@@ -30,7 +30,7 @@ export const SEGS = [
  ['05a', 0, 'R10'], ['05b', 0, 'R11'], ['05c', 0, 'R12'], ['05d', 0, 'R13'], ['05e', 0], ['05f', 1],
  ['06a', 0], ['06b', 1], ['06c', 0, 'R14'], ['06d', 0],
  ['07a', 0], ['07b', 1],
- ['08a', 0, 'R15'], ['08b', 0], ['08c', 1],
+ ['08a', 0, 'R15'], ['08b', 0, 'R15b'], ['08c', 0], ['08d', 1],
  ['09a', 0, 'R16'], ['09b', 0, 'R17'], ['09c', 0, 'R18'], ['09d', 0], ['09e', 1], ['09f', 0, 'R19'], ['09g', 0], ['09h', 1],
  ['10a', 0], ['10b', 1], ['10c', 0],
 ].map(([name, page, ask]) => ({name, page, ask: ask ?? null}));
@@ -449,16 +449,18 @@ export async function cxRight(c, ctx, key, over) {
  const a = await c.codexArea(), right = a.x + a.w - 10, o = await cx(c, ctx, over);
  const seen = async () => { const b = await cx(c, ctx, key); return b.x >= a.x && b.w >= Math.min(160, b.text.length * 6) ? b : null; };
  if (await seen()) return;
- await c.move(o.x + Math.min(o.w, right - o.x) / 2, o.y + o.h / 2); await c.gate(); await ctx.draw.end('굴리기');   // 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다(reveal과 같다)
+ await c.move(Math.max(a.x + 20, Math.min(right - 20, o.x + Math.min(o.w, right - o.x) / 2)), o.y + o.h / 2); await c.gate(); await ctx.draw.end('굴리기');   // 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다(reveal과 같다). 휠 자리는 Codex 칸 안으로 묶는다
  for (let k = 0; k < 8; k++) { await c.serial(() => ctx.p.mouse.wheel(160, 0)); await ctx.sleep(250); if (await seen()) { await ctx.sleep(300); return; } }
  stop(ctx, 'Codex 답의 표를 옆으로 굴려도 FIND.' + key + '의 칸이 보이는 폭에 오지 않음');
 }
 // Codex 답 안에서 옆으로 굴려 둔 칸(넓은 표)의 굴린 값들 — 되돌리기 · 구간 끝 확인용(웹뷰 프레임 안의 overflow-x 칸)
 export const codexScrollX = (p) => Promise.all(p.frames().filter(f => f !== p.mainFrame()).map(f => f.evaluate(() => [...document.querySelectorAll('*')].filter(e => e.scrollLeft > 0).map(e => Math.round(e.scrollLeft))).catch(() => []))).then(r => r.flat());
+// Codex 대화 칸(아래부터 쌓는 column-reverse 칸 — 맨 아래가 0)의 굴린 값. 휠로 끝까지 굴리면 맨 아래보다 1px(0.8 CSS px) 더 내려가 양수가 된다 — 구간 끝 기록이 이 값을 남기고 되돌리기가 그 값으로 맞춘다(0으로만 맞추다 wo06d-r5 → wo07a-r1에서 대화 칸이 1px 튀었다).
+export const codexTop = (p) => Promise.all(p.frames().filter(f => f !== p.mainFrame()).map(f => f.evaluate(() => [...document.querySelectorAll('*')].filter(e => getComputedStyle(e).flexDirection === 'column-reverse' && e.scrollHeight > e.clientHeight + 2).map(e => e.scrollTop)).catch(() => []))).then(r => r.flat());
 // cxRight로 옆으로 굴린 표를 왼쪽 끝으로 돌려놓는다(구간 끝 화면이 앞뒤 구간과 같은 자리 — 되돌리기는 옆 굴림을 늘 0으로 둔다, wo-reset.mjs).
 export async function cxLeft(c, ctx, over) {
  const a = await c.codexArea(), right = a.x + a.w - 10, o = await cx(c, ctx, over);
- await c.move(o.x + Math.min(o.w, right - o.x) / 2, o.y + o.h / 2); await c.gate(); await ctx.draw.end('굴리기');
+ await c.move(Math.max(a.x + 20, Math.min(right - 20, o.x + Math.min(o.w, right - o.x) / 2)), o.y + o.h / 2); await c.gate(); await ctx.draw.end('굴리기');   // 옆으로 굴린 표에서는 줄의 왼쪽 끝이 칸 밖이라 휠 자리를 칸 안으로 묶는다(wo06d-dry2)
  for (let k = 0; k < 8; k++) { await c.serial(() => ctx.p.mouse.wheel(-160, 0)); await ctx.sleep(250); if (!(await c.serial(() => codexScrollX(ctx.p))).length) return; }
  stop(ctx, 'Codex 답의 표를 왼쪽 끝으로 돌려놓지 못함');
 }
@@ -543,6 +545,9 @@ export async function keepEnd(c, ctx, seg) {
   const tabsX = document.querySelector('.part.editor .tabs-container')?.scrollLeft ?? null;   // 탭 줄을 옆으로 굴린 값 — 되돌리기가 탭을 닫고 다시 열면 이 값이 달라져 이음새에서 탭 줄이 튀었다(wo03e-r1 → wo03f-r2)
   return {tabs, active, top, scroll, selected, open, term, cmd, termRows, tabsX};
  }, PROMPT));
+ const tops = await c.serial(() => codexTop(ctx.p));
+ if (tops.length !== 1) stop(ctx, '구간 끝에 Codex 대화 칸(column-reverse)이 ' + tops.length + '개 — 끝 기록에 굴린 값을 남기지 못함');
+ s.cxTop = tops[0];
  s.focus = await c.serial(() => ctx.p.evaluate(zoneInPage));   // 입력 초점 자리(codex · editor · terminal …) — 되돌리기가 되살린다. 편집기에 초점이 있으면 커서가 놓인 낱말에 회색 상자가 떠 이음새에서 튀었다(2026-11-29 02b → 02c)
  const dir = ctx.out.replace(/\\/g, '/').replace(/\/[^/]+$/, '') + '/_wo';
  await fsp.mkdir(dir, {recursive: true});
@@ -702,7 +707,8 @@ export const FIND = {
  // R13 답(wo0514): 내 답과 코드 줄을 짝지은 대목
  r13Map: ['ul', '같은 태그는 같은 묶음'],   // wo05d-r1 답의 줄 목록
  // R14 답(wo0604): 근거 줄 field_notes.md:22
- r14Line: ['span.break-words', '22'],
+ r15Q: ['span.inline-markdown', '질문 3 · HYD-04 · P-PMP-SEAL-X', 'last'],   // wo08a-r1 답: 두 값을 한 질문(질문 3)으로 읽었다는 표기
+ r14Line: ['span.inline-markdown', 'field_notes.md:22', 0], r14H07: ['tr', 'HYD-07 모터'], r14H01: ['tr', 'HYD-01 구동 모터', 'last'],   // wo06c-r1 답: 메모 줄 표기는 글자 칸(첫 것 = HYD-01 줄), HYD-07 줄은 「까닭 확인 안 됨」
  // R16 답(wo0912): 후보 셋 · 고른 후보 · 그 줄의 「왜 답할 수 없는지」와 근거 줄
  r16All: ['ol', '설치'], r16Pick: ['li', '설치'], r16Why: ['li', '설치'],
  // R17 답(wo0918): Codex가 물어 온 속성 이름
@@ -723,7 +729,7 @@ export const PICK = {
  relPart: '구성 요소,부품',  // relations.csv에서 구성 요소 → 부품 줄(시작,종료 칸이 이어진 글)
  clash: 'HYD-02:유압 펌프',  // classes 화면 「식별자가 겹친 곳」 카드의 머리(구성 요소 식별자 틀에 따라 — wo0421)
  seat02: 'HYD-02:주 펌프 (A)', // names 화면 그림의 HYD-02 펌프 자리 노드 id(같은 모델끼리 맞춘 이름 — wo0416 · wo0417)
- pumpItem: '주 펌프 (A) 실물', // query 화면 대조 표의 HYD-02 펌프 실물 줄의 항목(wo0815)
+ pumpItem: '유압 펌프 실물', // query 화면 대조 표의 HYD-02 펌프 실물 줄의 항목(wo0815) — 기대 답은 HYD-02 원자료 이름 「유압 펌프」로 적혔다(expected.csv 13행, 2장 R1)
  hyd04: '1,HYD-04,',     // expected.csv에서 HYD-04로 묻는 줄의 앞머리(wo0813)
  noPart: '3,P-PMP-SEAL-X,', q4: '4,',
  codeLines: [10, 11, 15],   // wo05d-r1 R13 답이 짚은 quantity_rules.py 줄 — 같은 태그 10행 · 냉각수 유량 예외 11행 · 현장 지시계 15행(15~34행 묶음의 첫 설명 줄). 대본 wo0514의 차례대로

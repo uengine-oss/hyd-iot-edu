@@ -1,5 +1,5 @@
-// 06-2 구간 08c(둘째 페이지 — PAGE=1): F5 → 「기대 답과 같음 N/N」 · 「모든 줄이 …」 → 펌프 실물 줄 · RF-10 줄 · 없는 품번 줄 → 다를 때 할 일(칸 머리 셋 · 글상자). Codex 부탁 없음.
-// 시작: 둘째 페이지에 넣기 전 검증 화면(wo-07b 끝) — 앞 take wo-08b를 준다. 끝: 질문별 대조 화면.
+// 06-2 구간 08d(둘째 페이지 — PAGE=1): F5 → 「기대 답과 같음 N/N」 · 「모든 줄이 …」 → 펌프 실물 줄 · RF-10 줄 · 없는 품번 줄 → 다를 때 할 일(칸 머리 셋 · 글상자). Codex 부탁 없음.
+// 시작: 둘째 페이지에 넣기 전 검증 화면(wo-07b 끝) — 앞 take wo-08c를 준다. 끝: 질문별 대조 화면.
 // 같음이 아닌 줄이 나오면 대본 wo0814 조작 칸대로 그 줄을 Codex에 보이는 장면을 새 큐로 정한 뒤 찍는다 — 여기서는 멈춘다.
 import {atPhrase} from './lab-common.mjs';
 import {ui, PICK, guideIn, seamOut, resultStart, f5, verdict, verdictSub, cmpCell, cmpHead, pageTo, note, speechEnd, TITLE} from './wo-common.mjs';
@@ -30,5 +30,5 @@ export default async ctx => {
   await speechEnd(ctx); await c.note(null);
  }, {at: '무엇을 물었는지'});
  const cut = await seamOut(c, ctx, G);
- return {segment: 'wo-08c', page: 1, cut, aiRequests: 0, next: 'wo-09a: 새 질문 후보 · R16'};
+ return {segment: 'wo-08d', page: 1, cut, aiRequests: 0, next: 'wo-09a: 새 질문 후보 · R16'};
 };

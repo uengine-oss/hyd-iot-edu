@@ -19,6 +19,11 @@ export default async ctx => {
   for (const [p, t] of [['식별자가 겹치는 것은', '식별자가 겹치는 인스턴스가 없다'], ['필수 속성이 빠지지', '필수 속성이 빠지지 않았다'], ['적어도 하나라고 정한 관계가', '「적어도 하나」로 정한 관계가 빠진 인스턴스가 없다']]) {
    await atPhrase(ctx, p); const b = await pageTo(c, ctx, () => card(c, ctx, t, 'head'), 130, 900); await c.emph({box: b.box}, {shape: 'underline'});
   }
+  // 「한계를 필수로 … 서른 줄」은 필수 속성 카드, 「부품이 적어도 하나 … 모터 다섯 줄」은 적어도 하나 카드 — 셋째 카드 밑줄이 이 두 문장과 다음 큐 글상자까지 남았다(wo07b-r1)
+  for (const [p, t] of [['한계를 필수로', '필수 속성이 빠지지 않았다'], ['부품이 적어도 하나라고', '「적어도 하나」로 정한 관계가 빠진 인스턴스가 없다']]) {
+   await atPhrase(ctx, p); const b = await pageTo(c, ctx, () => card(c, ctx, t, 'head'), 130, 900); await c.emph({box: b.box}, {shape: 'underline'});
+  }
+  await atPhrase(ctx, '표에 적은 한 칸'); await c.clearEmph();
  }, {at: '구조 검사를 통과했다고'});
  await ctx.say('wo0713', async () => {
   await note(c, 'fix', NOTE.fix.lines.slice(0, 1));
