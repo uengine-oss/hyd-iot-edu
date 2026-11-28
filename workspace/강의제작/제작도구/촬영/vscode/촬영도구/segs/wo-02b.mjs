@@ -21,9 +21,8 @@ export default async ctx => {
    await atPhrase(ctx, '맞게 찾아왔습니다'); await toAnswer(c, ctx);
   }, {at: '줄 끝을 보면'});
   await ctx.say('wo0207', async () => {
-   await cxMark(c, ctx, 'r1Pump', 'box');
-   await atPhrase(ctx, '두 번째 질문의 줄들이'); await cxMark(c, ctx, 'r1Q2', 'box');
-  }, {at: '펌프에 달린 장치를 적는 줄'});
+   await cxMark(c, ctx, 'r1Q2', 'box');
+  }, {at: '두 번째 질문의 줄들이'});
   await ctx.say('wo0281', async () => {
    await paste(c, ctx, askOf('wo0281'));
    since = await send(c, ctx, '꼭 붙여요');

@@ -3,13 +3,14 @@
 // 하는 일(lab-common.mjs resetLab은 output/을 지우고 ZIP에서 되돌리므로 이 편에는 쓰지 않는다):
 //  ① 파일: 앞 첫 페이지 구간의 사본(_wo-<구간> — wo-reset-snap.mjs가 남김)으로 app/features · output을 통째로 바꿔 끼운다(앞 구간 끝과 같은 파일).
 //  ② 둘째 페이지 구간: F5 앞의 옛 결과 화면을 둘째 페이지에 띄운다 — 옛 화면을 낸 사본의 result.html로 잠깐 바꿔 끼워 열고, ①의 새 결과로 되돌린다(그 구간의 F5가 새 결과를 읽는다).
-//  ③ 첫 페이지 구간: 앞 첫 페이지 구간이 끝난 화면(<work>/_wo/<구간>.end.json — keepEnd가 적음)으로 탭 · 앞 탭의 첫 줄 · 펼친 폴더 · 터미널(지우고 마지막 명령을 다시 쳐 같은 끝 줄)을 맞추고, Codex 답을 끝까지 굴린다.
+//  ③ 첫 페이지 구간: 앞 첫 페이지 구간이 끝난 화면(<work>/_wo/<구간>.end.json — keepEnd가 적음)으로 펼친 폴더 · 탭(차례 그대로) · 앞 탭의 굴린 px를 맞추고 Codex 답을 끝까지 굴린 뒤, 탐색기에서 고른 행과 터미널의 보이는 줄이 같은지 본다.
+//     터미널은 되살리지 않는다(다르면 멈춘다) — 그래서 터미널에 명령을 치는 구간은 리허설하지 않고 찍는다.
 // Codex 대화는 되돌릴 수 없다 — 요청을 보낸 뒤에 멈춘 take는 다시 보내지 않고 WO_SINCE로 잇는다(판정/녹화모듈_06-2.md 「요청 뒤에 멈췄을 때」).
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {openPage, folderUrl, VIEW, NAV, WORK} from '../page.mjs';
 import {LABS, palette, focusedIn, trustFolder, showCodex} from './lab-common.mjs';
-import {SEGS, SNAP, RESULT, PROMPT} from './wo-common.mjs';
+import {SEGS, SNAP, RESULT} from './wo-common.mjs';
 
 const seg = process.env.SEG ?? '', i = SEGS.findIndex(s => s.name === seg);
 if (i < 0) throw Error('SEG=' + seg + ' — 구간 이름(' + SEGS.map(s => s.name).join(' · ') + ') (segs/wo-reset.mjs)');
@@ -51,17 +52,7 @@ if (S.page === 1) {
   for (let k = 0; k < 60 && !(await p.text()).includes('Codex'); k++) await p.waitForTimeout(1000);
   const all = (await fs.readdir(LAB, {recursive: true})).map(f => f.replace(/\\/g, '/')).filter(f => !f.includes('__pycache__'));
   const rel = name => { const h = all.filter(f => f.split('/').pop() === name); if (h.length !== 1) throw Error('탭 「' + name + '」의 파일이 ' + h.length + '개 (segs/wo-reset.mjs)'); return h[0]; };
-  await palette(p, 'View: Close All Editors');
-  for (const name of [...st.tabs.filter(t => t !== st.active), ...(st.active ? [st.active] : [])]) await palette(p, rel(name), true);
-  if (st.active && st.top > 1) {   // 앞 탭의 첫 줄을 끝 화면과 같게 — 편집기를 누르고 맨 위로 간 뒤 휠로 내린다
-   const e = await p.evaluate(() => { const b = [...document.querySelectorAll('.editor-instance')].map(x => x.getBoundingClientRect()).find(r => r.width > 0); return {x: b.x + 300, y: b.y + 200}; });
-   await p.mouse.click(e.x, e.y); await focusedIn(p, 'editor', '앞 탭 맨 위로'); await p.keyboard.press('Control+Home'); await p.waitForTimeout(300);
-   for (let k = 0; k < 30; k++) {
-    const top = await p.evaluate(() => { const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0); const A = ed.querySelector('.editor-scrollable').getBoundingClientRect(); const ns = [...ed.querySelectorAll('.margin-view-overlays .line-numbers')].map(x => ({k: Number(x.textContent.trim()), t: x.getBoundingClientRect().top})).filter(x => x.k && x.t >= A.top - 1).sort((a, b) => a.t - b.t); return [ns[0]?.k ?? 1, ns.length > 1 ? ns[1].t - ns[0].t : 20]; });
-    if (top[0] >= st.top) break;
-    await p.mouse.wheel(0, Math.min(800, (st.top - top[0]) * top[1])); await p.waitForTimeout(350);
-   }
-  }
+  // 펼친 폴더를 먼저 맞춘다 — 탭을 연 뒤에 접으면 탐색기에서 앞 탭 행이 골라진 표시가 사라진다(2026-11-28 wo-02a 되돌리기)
   await palette(p, 'File: Collapse Folders in Explorer');
   for (const f of st.open) {   // 펼친 폴더를 얕은 것부터 다시 편다
    const parts = f.split('/'), name = parts.at(-1), level = parts.length;
@@ -69,22 +60,35 @@ if (S.page === 1) {
    if (!r) throw Error('탐색기에 폴더 ' + f + '가 없음 (segs/wo-reset.mjs)');
    if (!r.open) { await p.mouse.click(r.x, r.y); await p.waitForTimeout(500); }
   }
-  const visible = () => p.evaluate(() => !!document.querySelector('.terminal-wrapper')?.checkVisibility());
-  if (st.term) {
-   if (!(await visible())) await palette(p, 'Terminal: Create New Terminal');
-   for (let k = 0; k < 20 && !(await p.evaluate(q => [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].some(d => d.textContent.includes(q)), PROMPT)); k++) await p.waitForTimeout(500);
-   await palette(p, 'Terminal: Clear'); await p.waitForTimeout(500);
-   if (st.cmd) {   // 끝 화면의 마지막 명령을 다시 쳐 터미널 끝 줄을 같게 만든다(같은 사본이라 같은 출력)
-    const q = await p.evaluate(() => { const rows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')]; const l = rows.filter(d => d.textContent.trim()).pop() ?? rows[0]; const b = l.getBoundingClientRect(); return {x: b.x + 300, y: b.y + b.height / 2}; });
-    await p.mouse.click(q.x, q.y); await focusedIn(p, 'terminal', '마지막 명령 다시 치기');
-    await p.keyboard.type(st.cmd, {delay: 20}); await p.keyboard.press('Enter'); await p.waitForTimeout(4000);
-   }
-  } else if (await visible()) await palette(p, 'View: Close Panel');
+  await palette(p, 'View: Close All Editors');
+  // 탭은 끝 화면의 차례대로 연 뒤 앞 탭을 한 번 더 불러 앞에 둔다 — 앞 탭을 마지막에 새로 열면 탭 줄의 차례가 바뀌어 이음새에서 튄다(새 탭은 앞 탭 오른쪽에 열린다)
+  for (const name of [...st.tabs, ...(st.active ? [st.active] : [])]) await palette(p, rel(name), true);
+  if (st.active) {   // 앞 탭을 끝 화면과 같은 px로 굴린다. 편집기는 휠 값 크기와 상관없이 휠 한 번에 50px씩 굴러서(2026-11-28 실측) 맨 위에서 휠로 한 번씩 맞춘다
+   if (!Number.isFinite(st.scroll)) throw Error('끝 기록에 앞 탭을 굴린 값(scroll)이 없음 — keepEnd가 적은 기록인지 본다: ' + endFile + ' (segs/wo-reset.mjs)');
+   const e = await p.evaluate(() => { const b = [...document.querySelectorAll('.editor-instance')].map(x => x.getBoundingClientRect()).find(r => r.width > 0); return {x: b.x + 300, y: b.y + 200}; });
+   await p.mouse.click(e.x, e.y); await focusedIn(p, 'editor', '앞 탭 맨 위로'); await p.keyboard.press('Control+Home'); await p.waitForTimeout(300);
+   const now = () => p.evaluate(() => -parseFloat([...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0).querySelector('.lines-content').style.top));
+   for (let k = 0; k < 80; k++) { const d = st.scroll - await now(); if (Math.abs(d) < 0.5) break; await p.mouse.wheel(0, Math.sign(d) * 10); await p.waitForTimeout(250); }
+  }
   const a = await p.evaluate(() => { const b = document.querySelector('.part.auxiliarybar').getBoundingClientRect(); return {x: b.x + b.width / 2, y: b.y + b.height * 0.5}; });
   await p.mouse.move(a.x, a.y); for (let k = 0; k < 12; k++) { await p.mouse.wheel(0, 3000); await p.waitForTimeout(150); }   // Codex 답을 끝까지
-  const out = await p.evaluate(() => ({tabs: [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent), active: document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null, terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility()}));
+  // 터미널은 되살리지 않는다 — 지우고 마지막 명령을 다시 치면 줄이 어긋나게 그려지고 앞 명령의 출력도 사라져 이음새에서 튀었다(2026-11-28). 보이는 줄이 끝 화면과 같은지만 보고, 다르면 멈춘다.
+  const out = await p.evaluate(() => {
+   const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0);
+   const path = []; let selected = null;
+   for (const e of document.querySelectorAll('.explorer-folders-view .monaco-list-row')) { const l = Number(e.getAttribute('aria-level')); path.length = l - 1; path[l - 1] = e.querySelector('.label-name')?.textContent.trim(); if (e.classList.contains('selected')) selected = path.slice(0, l).join('/'); }
+   return {tabs: [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent), active: document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null,
+    scroll: ed ? -parseFloat(ed.querySelector('.lines-content').style.top) : null, selected, terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(),
+    termRows: [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd())};
+  });
   await close();
-  console.log(JSON.stringify({...log, ui: '_wo/' + prev0 + '.end.json', want: {tabs: st.tabs, active: st.active, term: st.term, cmd: st.cmd}, got: out}));
-  if (out.active !== st.active || out.terminal !== st.term) throw Error('되돌린 화면이 끝 화면과 다름 — 위 want · got을 본다 (segs/wo-reset.mjs)');
+  const bad = [];
+  if (out.tabs.join() !== st.tabs.join() || out.active !== st.active) bad.push('탭');
+  if (st.active && Math.abs(out.scroll - st.scroll) >= 0.5) bad.push('앞 탭 굴린 자리 ' + out.scroll + 'px(끝 화면 ' + st.scroll + 'px)');
+  if ((out.selected ?? null) !== (st.selected ?? null)) bad.push('탐색기에서 고른 행 ' + out.selected + '(끝 화면 ' + st.selected + ')');
+  if (out.terminal !== st.term) bad.push('터미널 ' + (out.terminal ? '열림' : '닫힘'));
+  else if (st.term && out.termRows.join('\n') !== (st.termRows ?? []).join('\n')) bad.push('터미널의 보이는 줄 — 처음 다른 줄: ' + JSON.stringify(out.termRows.find((r, i) => r !== st.termRows?.[i]) ?? ''));
+  console.log(JSON.stringify({...log, ui: '_wo/' + prev0 + '.end.json', want: {tabs: st.tabs, active: st.active, scroll: st.scroll, selected: st.selected, term: st.term}, got: {...out, termRows: undefined}, bad}));
+  if (bad.length) throw Error('되돌린 화면이 끝 화면과 다름: ' + bad.join(' · ') + ' — 리허설이 터미널에 명령을 쳤으면 되돌릴 수 없다(그 구간은 리허설 없이 찍는다) (segs/wo-reset.mjs)');
  }
 }

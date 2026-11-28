@@ -3,7 +3,7 @@
 // 폴더를 닫고 여는 것은 웹 VS Code 페이지를 두 번 새로 읽는다 — 화살표와 그림 층이 사라지므로 길잡이를 먼저 걷고, 다시 연 뒤에 화살표와 길잡이를 다시 놓는다(녹화 브라우저로는 아직 해 보지 않았다 — 판정 문서 「미검증」).
 import {atPhrase} from './lab-common.mjs';
 import {newTerminal} from './lab-common.mjs';
-import {ui, LAB, QE, guideIn, guideHide, guideShow, seamOut, keepEnd, unfold, label, termRow, typeCmd, cmdDone, command, PROMPT} from './wo-common.mjs';
+import {ui, LAB, QE, guideIn, guideHide, guideShow, seamOut, keepEnd, unfold, label, termRow, command, PROMPT} from './wo-common.mjs';
 
 const FEATURES = ['classes.csv', 'decisions.csv', 'expected.csv', 'properties.csv', 'quantity_rules.py', 'relations.csv', 'row_rules.csv'];
 // 페이지를 새로 읽는 동안에도 견디는 기다림(문맥이 바뀌는 순간의 오류는 다시 본다)
@@ -49,7 +49,7 @@ export default async ctx => {
  }, {at: '파일 메뉴에서 폴더를'});
  await ctx.say('wo1083', async () => {
   await c.emph(termRow('새로 썼습니다'), {shape: 'underline'});
-  await typeCmd(c, ctx, 'python run.py query'); const t = Date.now(); await c.key('Enter'); await cmdDone(ctx, t);
+  await command(c, ctx, 'python run.py query');
  }, {at: '모델 파일을 새로 썼다고'});
  const cut = await seamOut(c, ctx, G);
  await keepEnd(c, ctx, '10a');
