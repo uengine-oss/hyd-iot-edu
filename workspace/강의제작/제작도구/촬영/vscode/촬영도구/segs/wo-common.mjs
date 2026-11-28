@@ -6,7 +6,7 @@
 // 녹화 전용: WO_SINCE=<보낸 시각 ms> = 요청을 보낸 뒤 멈춘 take를 잇는다(보내는 큐까지 건너뛰고 그 시각의 답을 기다린다 — 판정 문서 「요청 뒤에 멈췄을 때」).
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import {labUi, atPhrase, em, LABS, PAUSE, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexSubmit, codexWait, codexDone, zoneInPage} from './lab-common.mjs';
+import {labUi, atPhrase, em, LABS, PAUSE, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexSubmit, codexWait, codexDone, zoneInPage, edScrollX, codexScrollX, codexTop} from './lab-common.mjs';
 import {STEPS} from './wv-common.mjs';
 
 export const TEST = process.env.WO_TEST_LAB ?? null;
@@ -161,11 +161,6 @@ export async function reveal(c, ctx, n, m = n) {
 }
 // 편집기 줄을 짚는 한 걸음: 그 줄을 보이는 칸에 들이고 강조한다
 export async function mark(c, ctx, n, o = {}) { await reveal(c, ctx, n, o.to ?? n); await c.emph(await ln(c, ctx, n, o), {shape: o.shape ?? 'band', keep: o.keep, point: o.point}); }
-// 페이지 안: 앞에 보이는 편집기를 옆으로 굴린 값(px — .lines-content의 left가 그 값만큼 음수다)
-export function edScrollX() {
- const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(e => e.getBoundingClientRect().width > 0);
- return ed ? -parseFloat(ed.querySelector('.lines-content')?.style.left || '0') || 0 : 0;
-}
 // 페이지 안: 편집기 n행의 글 조각 sub가 놓인 가로 자리(편집기 밖이어도 잘리지 않은 값)와 보이는 칸의 좌우 · 세로 가운데
 function edSubX({n, sub}) {
  const norm = s => s.replace(/ /g, ' ');
@@ -454,9 +449,6 @@ export async function cxRight(c, ctx, key, over) {
  stop(ctx, 'Codex 답의 표를 옆으로 굴려도 FIND.' + key + '의 칸이 보이는 폭에 오지 않음');
 }
 // Codex 답 안에서 옆으로 굴려 둔 칸(넓은 표)의 굴린 값들 — 되돌리기 · 구간 끝 확인용(웹뷰 프레임 안의 overflow-x 칸)
-export const codexScrollX = (p) => Promise.all(p.frames().filter(f => f !== p.mainFrame()).map(f => f.evaluate(() => [...document.querySelectorAll('*')].filter(e => e.scrollLeft > 0).map(e => Math.round(e.scrollLeft))).catch(() => []))).then(r => r.flat());
-// Codex 대화 칸(아래부터 쌓는 column-reverse 칸 — 맨 아래가 0)의 굴린 값. 휠로 끝까지 굴리면 맨 아래보다 1px(0.8 CSS px) 더 내려가 양수가 된다 — 구간 끝 기록이 이 값을 남기고 되돌리기가 그 값으로 맞춘다(0으로만 맞추다 wo06d-r5 → wo07a-r1에서 대화 칸이 1px 튀었다).
-export const codexTop = (p) => Promise.all(p.frames().filter(f => f !== p.mainFrame()).map(f => f.evaluate(() => [...document.querySelectorAll('*')].filter(e => getComputedStyle(e).flexDirection === 'column-reverse' && e.scrollHeight > e.clientHeight + 2).map(e => e.scrollTop)).catch(() => []))).then(r => r.flat());
 // cxRight로 옆으로 굴린 표를 왼쪽 끝으로 돌려놓는다(구간 끝 화면이 앞뒤 구간과 같은 자리 — 되돌리기는 옆 굴림을 늘 0으로 둔다, wo-reset.mjs).
 export async function cxLeft(c, ctx, over) {
  const a = await c.codexArea(), right = a.x + a.w - 10, o = await cx(c, ctx, over);

@@ -127,6 +127,15 @@ export async function resultView(c, ctx, lab, title) {
 }
 
 // 페이지 안에서 실행: 지금 입력 초점이 있는 곳. Codex 채팅은 웹뷰 iframe이라 초점이 iframe 요소로 보인다.
+// 구간 끝 화면을 되돌리기가 그대로 맞추려고 재는 값(06-2 wo-reset · 07 wg-state가 함께 쓴다)
+// 페이지 안: 앞에 보이는 편집기를 옆으로 굴린 값(px — .lines-content의 left가 그 값만큼 음수다)
+export function edScrollX() {
+ const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(e => e.getBoundingClientRect().width > 0);
+ return ed ? -parseFloat(ed.querySelector('.lines-content')?.style.left || '0') || 0 : 0;
+}
+export const codexScrollX = (p) => Promise.all(p.frames().filter(f => f !== p.mainFrame()).map(f => f.evaluate(() => [...document.querySelectorAll('*')].filter(e => e.scrollLeft > 0).map(e => Math.round(e.scrollLeft))).catch(() => []))).then(r => r.flat());
+// Codex 대화 칸(아래부터 쌓는 column-reverse 칸 — 맨 아래가 0)의 굴린 값. 휠로 끝까지 굴리면 맨 아래보다 1px(0.8 CSS px) 더 내려가 양수가 된다 — 구간 끝 기록이 이 값을 남기고 되돌리기가 그 값으로 맞춘다(0으로만 맞추다 wo06d-r5 → wo07a-r1에서 대화 칸이 1px 튀었다).
+export const codexTop = (p) => Promise.all(p.frames().filter(f => f !== p.mainFrame()).map(f => f.evaluate(() => [...document.querySelectorAll('*')].filter(e => getComputedStyle(e).flexDirection === 'column-reverse' && e.scrollHeight > e.clientHeight + 2).map(e => e.scrollTop)).catch(() => []))).then(r => r.flat());
 export const zoneInPage = () => {
  const a = document.activeElement;
  if (!a || a === document.body) return 'none';

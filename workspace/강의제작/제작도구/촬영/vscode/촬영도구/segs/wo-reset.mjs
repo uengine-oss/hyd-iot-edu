@@ -9,8 +9,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {openPage, folderUrl, VIEW, NAV, WORK} from '../page.mjs';
-import {LABS, palette, focusedIn, trustFolder, showCodex, zoneInPage} from './lab-common.mjs';
-import {SEGS, SNAP, RESULT, codexScrollX, codexTop, edScrollX} from './wo-common.mjs';
+import {LABS, palette, focusedIn, trustFolder, showCodex, zoneInPage, codexScrollX, codexTop, edScrollX} from './lab-common.mjs';
+import {SEGS, SNAP, RESULT} from './wo-common.mjs';
 
 const seg = process.env.SEG ?? '', i = SEGS.findIndex(s => s.name === seg);
 if (i < 0) throw Error('SEG=' + seg + ' — 구간 이름(' + SEGS.map(s => s.name).join(' · ') + ') (segs/wo-reset.mjs)');

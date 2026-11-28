@@ -8,7 +8,7 @@
 // 리허설 전용 스위치(녹화에 주면 멈춘다): WG_NOSEND=1 = Codex 요청 구간(kind ask)에서 부탁 글을 넣고 보내기 직전까지 해 보고 보내지 않는다(학생 역 계정 한도를 쓰지 않는다 — 그 뒤 wg-reset.mjs가 입력칸을 비운다) ·
 // WG_NOCMD=1 = 터미널 명령을 치지 않고 그 자리만 센다(터미널 글은 되돌리기가 되살리지 않는다 — wg-state.mjs. 명령을 건너뛴 뒤의 터미널 출력 짚기와 터미널 기다림은 확인하지 않고 기록만 남긴다).
 import fs from 'node:fs/promises';
-import {labUi, atPhrase, em, LABS, PAUSE, termLine, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexType, codexSubmit, codexDone, newTerminal, resultView, page as resultPage} from './lab-common.mjs';
+import {labUi, atPhrase, em, LABS, PAUSE, termLine, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexType, codexSubmit, codexDone, newTerminal, resultView, page as resultPage, edScrollX, codexScrollX} from './lab-common.mjs';
 
 export const LAB = LABS.wg.dir, ROOT = LAB.slice(0, LAB.lastIndexOf('/'));
 export const RESULT = resultPage(LAB);
@@ -45,6 +45,10 @@ export const seg = spec => {
    if (q.hold) { await hold(c, ctx, q.hold); continue; }
    if (!q.steps) { await ctx.say(q.id, null, q.opt); await markSaid(ctx, q.id); continue; }
    await ctx.say(q.id, async () => { for (const [ph, act] of q.steps) { if (ph === END) await speechEnd(ctx); else if (ph != null) await atPhrase(ctx, ph); await act(c, ctx); } }, {at: q.at, ...q.opt});
+  }
+  if (!spec.page) {   // 구간 끝 화면은 늘 옆 굴림 0 — 되돌리기가 0으로 맞추므로 남으면 다음 구간 이음새에서 튄다(06-2 keepEnd와 같다)
+   if ((await c.serial(() => codexScrollX(ctx.p))).length) throw Error(spec.name + ': 구간 끝에 Codex 답의 표가 옆으로 굴려진 채 남음 — 그 구간 안에서 왼쪽 끝으로 돌려놓는다 (segs/wg-common.mjs)');
+   if (await c.serial(() => ctx.p.evaluate(edScrollX)) > 0.5) throw Error(spec.name + ': 구간 끝에 편집기가 옆으로 굴려진 채 남음 — 그 구간 안에서 왼쪽 끝으로 돌려놓는다 (segs/wg-common.mjs)');
   }
   return {segment: spec.name, next: spec.next ?? '', aiRequests: w.asks, ...(w.ans ? {answer: w.ans.message, codexMs: w.ans.ms, used: w.ans.used} : {}), waitLines: w.waited, ...(w.nosend ? {nosend: true} : {})};
  };

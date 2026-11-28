@@ -8,8 +8,8 @@
 // Codex 대화는 되돌릴 수 없다(대화 하나로 이어진다 — 보낸 부탁은 대화에 남는다). 그래서 Codex 요청 구간의 리허설은 WG_NOSEND=1로 보내기 직전까지만 하고, 이 되돌리기는 입력칸만 비운다.
 import fs from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
-import {resetLab, palette, trustFolder, showCodex, focusedIn} from './lab-common.mjs';
-import {openPage, folderUrl, NAV, VIEW} from '../page.mjs';
+import {resetLab, palette, trustFolder, showCodex, focusedIn, zoneInPage, codexScrollX, codexTop, edScrollX} from './lab-common.mjs';
+import {openPage, folderUrl, NAV, VIEW, WORK} from '../page.mjs';
 import {LAB, ROOT, RESULT, snapDir, ORDER, STAGES, FEATURES, PROMPT} from './wg-common.mjs';
 
 const PY = 'D:/work/study/hyd-iot-edu-system/.venv314/Scripts/python.exe';   // 녹화 밖 명령의 파이썬(랩은 3.13 이상 표준 라이브러리만 쓴다)
@@ -60,14 +60,17 @@ async function restoreOutput(snap) {
 
 // ── 화면(첫 페이지 웹 VS Code) ──
 const measure = p => p.evaluate(PROMPT => {
- const rows = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].map(e => ({level: +e.getAttribute('aria-level'), name: e.innerText.replace(/\s*\/\s*/g, '/').trim(), exp: e.getAttribute('aria-expanded')}));
- const stack = [], expanded = [];
- for (const r of rows) { stack.length = r.level - 1; stack[r.level - 1] = r.name; if (r.exp === 'true') expanded.push(stack.slice(0, r.level).join('/')); }
+ const rows = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].map(e => ({level: +e.getAttribute('aria-level'), name: e.innerText.replace(/\s*\/\s*/g, '/').trim(), exp: e.getAttribute('aria-expanded'), sel: e.classList.contains('selected')}));
+ const stack = [], expanded = []; let selected = null;   // selected = 탐색기에서 고른 행(앞 탭 파일 — 이음새에서 고른 표시가 튀지 않게 견준다)
+ for (const r of rows) { stack.length = r.level - 1; stack[r.level - 1] = r.name; if (r.exp === 'true') expanded.push(stack.slice(0, r.level).join('/')); if (r.sel) selected = stack.slice(0, r.level).join('/'); }
  const tabs = [...document.querySelectorAll('.tabs-container .tab')].map(t => ({name: t.querySelector('.label-name')?.textContent ?? '', active: t.classList.contains('active'), title: t.getAttribute('title') ?? t.querySelector('[title]')?.getAttribute('title') ?? ''}));
  const term = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(l => l.includes(PROMPT + ' python')).pop();
  const termRows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/ /g, ' ').trimEnd());
- return {expanded, tabs, term: term ? term.slice(term.indexOf(PROMPT) + PROMPT.length).trim() : null, termRows, terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(), folder: new URL(location.href).searchParams.get('folder')};
-}, PROMPT);
+ const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(e => e.getBoundingClientRect().width > 0);
+ const aux = (e => e ? (e.querySelector('.action-label')?.getAttribute('aria-label') || e.textContent || '').trim() : null)(document.querySelector('.part.auxiliarybar .composite-bar .action-item.checked'));
+ return {expanded, tabs, term: term ? term.slice(term.indexOf(PROMPT) + PROMPT.length).trim() : null, termRows, terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(), folder: new URL(location.href).searchParams.get('folder'),
+  scroll: ed ? -parseFloat(ed.querySelector('.lines-content')?.style.top ?? 'NaN') : null, tabsX: document.querySelector('.part.editor .tabs-container')?.scrollLeft ?? null, selected, aux};
+}, PROMPT).then(async m => ({...m, focus: await p.evaluate(zoneInPage), cxTop: (await codexTop(p))}));
 const tabPath = t => { const m = t.title.replace(/\\/g, '/').match(/graph-lab\/(.+)$/); const p = m ? m[1] : NAMES[t.name]; if (!p) stop('탭 「' + t.name + '」의 경로를 알 수 없음 — wg-state.mjs NAMES에 더한다'); return p; };
 const waitPrompt = async p => { for (let k = 0; k < 60; k++) { if (await p.evaluate(P => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].some(d => d.textContent.includes(P)), PROMPT)) return; await p.waitForTimeout(500); } stop('새 터미널의 프롬프트(' + PROMPT + ')가 30초 안에 뜨지 않음'); };
 async function terminalFresh(p) {
@@ -125,6 +128,15 @@ async function uiRestore(p, ui) {
   const b = await p.evaluate(n => { const e = [...document.querySelectorAll('.tabs-container .tab .label-name')].find(x => x.textContent === n); const r = e?.getBoundingClientRect(); return r && {x: r.x + r.width / 2, y: r.y + r.height / 2}; }, act.name);
   if (!b) stop('앞에 둘 탭이 없음: ' + act.name); await p.mouse.click(b.x, b.y); await p.waitForTimeout(500);
  }
+ if (act) {   // 앞 탭을 끝 화면과 같은 px로 굴린다 — 편집기는 휠 값 크기와 상관없이 휠 한 번에 50px씩 굴러(촬영준비 함정) 맨 위에서 휠로 맞춘다(06-2 wo-reset.mjs와 같다)
+  if (!Number.isFinite(ui.scroll)) stop('사본에 앞 탭을 굴린 값(scroll)이 없음 — 그 구간을 받아들인 뒤 SEG=<구간> ./run.sh reset wg-save.mjs로 다시 남긴다');
+  const e = await p.evaluate(() => { const b = [...document.querySelectorAll('.editor-instance')].map(x => x.getBoundingClientRect()).find(r => r.width > 0); return {x: b.x + 300, y: b.y + 200}; });
+  await p.mouse.click(e.x, e.y); await focusedIn(p, 'editor', '앞 탭 맨 위로'); await p.keyboard.press('Control+Home'); await p.waitForTimeout(300);
+  const now = () => p.evaluate(() => -parseFloat([...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0).querySelector('.lines-content').style.top));
+  for (let k = 0; k < 80; k++) { const d = ui.scroll - await now(); if (Math.abs(d) < 0.5) break; await p.mouse.wheel(0, Math.sign(d) * 10); await p.waitForTimeout(250); }
+ }
+ // 탭 줄을 끝 화면과 같은 값만큼 옆으로 — 탭을 닫고 다시 열면 앞 탭을 보이려고 탭 줄이 제멋대로 굴러 이음새에서 두 칸 밀렸다(06-2 wo03e-r1 → 03f-r2). 탭 줄 위 휠은 약 50px씩만 굴러 녹화 밖인 여기서 값을 넣는다
+ if (Number.isFinite(ui.tabsX)) { await p.evaluate(v => { document.querySelector('.part.editor .tabs-container').scrollLeft = v; }, ui.tabsX); await p.waitForTimeout(500); }
  if (!Array.isArray(ui.termRows)) stop('사본에 터미널의 보이는 줄(termRows)이 없음 — 그 구간을 받아들인 뒤 SEG=<구간> ./run.sh reset wg-save.mjs로 다시 남긴다');
  if (process.env.RETYPE === '1') {   // 녹화한 take가 명령을 친 뒤 멈췄을 때만(위 머리말) — 새 터미널에 끝 명령을 다시 친다. 결과는 아래에서 보이는 줄로 판정한다
   await terminalFresh(p);
@@ -134,8 +146,29 @@ async function uiRestore(p, ui) {
   }
  }
  await codexTidy(p);
+ await showCodex(p);   // 오른쪽 칸 앞 탭이 되돌리는 사이 저절로 Chat으로 바뀐 적이 있다(06-2 03f · 03l)
+ // 입력 초점을 끝 화면의 자리로 — 편집기에 초점이 남으면 커서가 놓인 낱말에 회색 상자가 떠 이음새에서 튀었다(06-2 02b → 02c). Codex 입력칸을 누르면 대화 칸이 1px 내려가므로 초점을 먼저 옮긴다
+ if (ui.focus === 'codex') {
+  for (const f of p.frames()) { if (f === p.mainFrame()) continue; try { const l = f.locator('[contenteditable=true]'); if (await l.count() && await l.first().isVisible()) { await l.first().click(); break; } } catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; } }
+  await p.waitForTimeout(400);
+ } else if (ui.focus === 'terminal') {
+  const t = await p.evaluate(() => { const b = document.querySelector('.terminal-wrapper .xterm-screen')?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height - 8}; });
+  if (!t) stop('끝 화면의 초점이 터미널인데 터미널이 없음'); await p.mouse.click(t.x, t.y); await p.waitForTimeout(300);
+ }
+ // Codex 대화 칸(아래부터 쌓는 column-reverse — 맨 아래가 0)은 휠로 끝까지 굴리면 0.8px 더 내려간다. 끝 화면의 값으로 둔다(0으로만 두다 06-2 wo06d-r5 → wo07a-r1에서 대화 칸이 1px 튀었다)
+ if (!Array.isArray(ui.cxTop) || ui.cxTop.length !== 1) stop('사본에 Codex 대화 칸 굴린 값(cxTop) 하나가 없음 — SEG=<구간> ./run.sh reset wg-save.mjs로 다시 남긴다');
+ for (const f of p.frames()) if (f !== p.mainFrame()) await f.evaluate(v => { for (const e of document.querySelectorAll('*')) { if (e.scrollLeft > 0) e.scrollLeft = 0; if (getComputedStyle(e).flexDirection === 'column-reverse' && e.scrollHeight > e.clientHeight + 2) e.scrollTop = v; } }, ui.cxTop[0]).catch(() => {});
+ await p.waitForTimeout(300);
+ if (ui.pointer) { await p.mouse.move(ui.pointer.x, ui.pointer.y); await p.waitForTimeout(600); }   // 실제 마우스를 앞 take가 끝난 화살표 자리로(답 위에 두면 그 답 아래에 시각 글자가 떠 이음새에서 튀었다 — 06-2 02d → 03a)
  const now = await measure(p);
  const bad = [];
+ if (!String(now.aux).startsWith('Codex')) bad.push('오른쪽 칸 앞 탭 ' + now.aux + '(Codex여야 한다)');
+ if (act && Math.abs(now.scroll - ui.scroll) >= 0.5) bad.push('앞 탭 굴린 자리 ' + now.scroll + 'px(사본 ' + ui.scroll + 'px)');
+ if (Number.isFinite(ui.tabsX) && Math.abs(now.tabsX - ui.tabsX) >= 1) bad.push('탭 줄 옆 굴림 ' + Math.round(now.tabsX) + 'px(사본 ' + Math.round(ui.tabsX) + 'px)');
+ if ((now.selected ?? null) !== (ui.selected ?? null)) bad.push('탐색기에서 고른 행 ' + now.selected + '(사본 ' + ui.selected + ')');
+ if ((ui.focus === 'codex' || ui.focus === 'terminal') && now.focus !== ui.focus) bad.push('입력 초점 ' + now.focus + '(사본 ' + ui.focus + ')');
+ if (now.cxTop.length !== 1 || Math.abs(now.cxTop[0] - ui.cxTop[0]) > 0.1) bad.push('Codex 대화 칸 굴린 값 ' + now.cxTop.join(' · ') + '(사본 ' + ui.cxTop[0] + ')');
+ if ((await codexScrollX(p)).length || await p.evaluate(edScrollX) > 0.5) bad.push('옆으로 굴린 칸이 남음(Codex 답 표 · 편집기 — 구간 끝 화면은 늘 0)');
  if (JSON.stringify([now.expanded, now.tabs.map(t => t.name), now.tabs.find(t => t.active)?.name]) !== JSON.stringify([ui.expanded, ui.tabs.map(t => t.name), ui.tabs.find(t => t.active)?.name])) bad.push('탐색기 · 탭');
  if (now.terminal !== ui.terminal) bad.push('터미널 ' + (now.terminal ? '열림' : '닫힘'));
  else if (JSON.stringify(now.termRows) !== JSON.stringify(ui.termRows)) bad.push('터미널의 보이는 줄 — 처음 다른 줄: ' + JSON.stringify(now.termRows.find((r, k) => r !== ui.termRows[k]) ?? ''));
@@ -159,6 +192,19 @@ async function page1Restore(p0, i, snap) {
 }
 
 // ── 사본 ──
+// 그 구간을 녹화한 가장 새 take(오류 없음)와 그 take가 끝난 화살표 자리 — 되돌리기가 실제 마우스를 그 자리에 둔다
+async function lastTake(seg) {
+ let best = null;
+ for (const d of await fs.readdir(WORK, {withFileTypes: true})) {
+  if (!d.isDirectory()) continue;
+  const f = WORK + '/' + d.name + '/timing.json', st = await fs.stat(f).catch(() => null);
+  if (!st || (best && st.mtimeMs <= best.m)) continue;
+  const t = JSON.parse(await fs.readFile(f, 'utf8'));
+  if (t.result?.segment !== seg || t.error) continue;
+  const m = t.motions?.at(-1); best = {m: st.mtimeMs, take: d.name, pointer: m ? {x: m.x, y: m.y} : null};
+ }
+ return best;
+}
 export async function saveState(seg) {
  const i = idx(seg), o = ORDER[i], dir = snapDir(seg);
  await fs.rm(dir, {recursive: true, force: true}); await fs.mkdir(dir, {recursive: true});
@@ -167,6 +213,7 @@ export async function saveState(seg) {
  const {p, close} = await openPage(0);
  try {
   const ui = await measure(p), pages = p.context().pages();
+  if (o.page === 0) { const t = await lastTake(seg); if (!t) stop(seg + '을 녹화한 take(timing.json의 result.segment · 오류 없음)를 ' + WORK + '에서 찾지 못함'); ui.take = t.take; ui.pointer = t.pointer; }
   const page1 = pages[1] ? {url: decodeURI(pages[1].url()), scrollY: await pages[1].evaluate(() => scrollY).catch(() => 0)} : null;
   const conn = await fs.readFile(LAB + '/.lab_connection.json', 'utf8').then(JSON.parse, () => null);
   if (STAGES.indexOf(o.db) > 0 && !conn) stop(seg + ' 뒤에는 랩 DB가 있어야 하는데(' + o.db + ') 연결 파일이 없음');
