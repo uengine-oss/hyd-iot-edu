@@ -22,8 +22,8 @@ export default async ctx => {
   await ctx.say('wo0409', async () => {
    await cxMark(c, ctx, 'r8Attr', 'band');
    await atPhrase(ctx, '실물을 따로 두는 길에서는'); await cxMark(c, ctx, 'r8Unit', 'band');
-   await atPhrase(ctx, '추천은 실물 쪽인데'); await cxMark(c, ctx, 'r8Rec', 'underline');
-   await atPhrase(ctx, '추천일 뿐'); await cxMark(c, ctx, 'r8End', 'underline');
+   await atPhrase(ctx, '추천은 실물 쪽이고'); await cxMark(c, ctx, 'r8Rec', 'underline');
+   await atPhrase(ctx, '자리와 장치를 나눠야'); await cxMark(c, ctx, 'r8RecWhy', 'band');
   }, {at: '일련번호를 속성으로 두는 길에서는'});
   await ctx.say('wo0411', async () => {
    await c.emph({pen: 'q1'}, {shape: 'underline', phrase: '그 자리에 어떤 장치(일련번호)가 달렸나'});
