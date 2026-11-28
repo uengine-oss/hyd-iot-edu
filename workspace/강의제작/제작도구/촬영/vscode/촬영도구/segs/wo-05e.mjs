@@ -15,7 +15,7 @@ export default async ctx => {
  await ctx.say('wo0514', async () => {
   await open(c, ctx, F); await reveal(c, ctx, 1); const [a, b] = await visibleLines(c, ctx); await c.emph(await ln(c, ctx, a, {to: b}), {shape: 'band'});
   await atPhrase(ctx, '볼 곳은 Codex가 짚어 준'); await cxMark(c, ctx, 'r13Map', 'band');
-  for (const [i, p] of ['태그가 같으면 같은 곳으로', '붙은 곳을 따른다는', '냉각수는 따로 둔다는'].entries()) { await atPhrase(ctx, p); await mark(c, ctx, PICK.codeLines[i]); }
+  for (const [i, p] of ['태그가 같으면 같은 곳으로', '냉각수는 따로 둔다는', '붙은 곳을 따른다는'].entries()) { await atPhrase(ctx, p); await mark(c, ctx, PICK.codeLines[i]); }
  }, {at: '코드가 채워졌습니다'});
  await ctx.say('wo0582', async () => { await command(c, ctx, 'python run.py quantities', 'python run.py quantities로'); }, {at: '규칙이 제대로 가르는지는'});
  const cut = await seamOut(c, ctx, G);

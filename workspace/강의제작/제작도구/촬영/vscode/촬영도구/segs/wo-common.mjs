@@ -694,11 +694,13 @@ export const FIND = {
  // wo04c-r1 답: 겹친 까닭 문단 · 일련번호 35행 문단 · 두 길의 표(속성 줄 — R3 답에도 「속성으로 둠」 줄이 있어 긴 글로) · 추천(strong)과 그 까닭 문단. 「결정은 아니다」 문장은 이 답에 없다
  r8Why: ['p', '같은 식별자가 된 것은'], r8Serial: ['p', '일련번호를 구성 요소 ID에 넣으면'], r8Attr: ['tr', '일련번호를 구성 요소의 속성으로 둠'], r8Unit: ['tr', '실물을 클래스로 따로 둠'], r8Rec: ['strong', '추천은'], r8RecWhy: ['p', '자리를 가리키고'],
  // R10 답(wo0505): 하나로 묶는 쪽 · 그 안의 센서 수 · 나누는 쪽 · HYD-07 지시계가 드는 묶음
- r10One: ['p', '하나로 묶'], r10Count: ['p', '13'], r10Split: ['p', '나누'], r10Ti: ['p', 'TI-1'],
+ // wo05a-r1 답: 묶는 기준마다 한 줄인 표(전부 한 묶음 · 열교환기 쪽 유온 TS1 · 쿨러 출구 · 탱크), 첫 문단의 굵은 「13개」, 끝 문단의 TI-1
+ r10One: ['tr', '온도 센서 전부 한 묶음'], r10Count: ['strong', '13개'], r10Split: ['tr', '열교환기 쪽 유온'], r10Ti: ['p', 'TI-1을 탱크 유온'],
  // R12 답(wo0511): 물어 온 센서 셋
- r12Q1: ['li', 'HYD-02'], r12Q2: ['li', 'HYD-07'], r12Q3: ['li', 'HYD-04'],
+ // wo05c-r2 답: 물음 셋이 표의 줄(HYD-02의 PS1 · FS1 · VS1)
+ r12Q1: ['tr', 'HYD-02:PS1', 'last'], r12Q2: ['tr', 'HYD-02:FS1', 'last'], r12Q3: ['tr', 'HYD-02:VS1', 'last'],   // 앞 답(R1 표)에도 같은 글이 든 줄이 있어 맨 뒤(R12) 것
  // R13 답(wo0514): 내 답과 코드 줄을 짝지은 대목
- r13Map: ['ul', 'quantity_rules.py'],
+ r13Map: ['ul', '같은 태그는 같은 묶음'],   // wo05d-r1 답의 줄 목록
  // R14 답(wo0604): 근거 줄 field_notes.md:22
  r14Line: ['span.break-words', '22'],
  // R16 답(wo0912): 후보 셋 · 고른 후보 · 그 줄의 「왜 답할 수 없는지」와 근거 줄
@@ -724,5 +726,5 @@ export const PICK = {
  pumpItem: '주 펌프 (A) 실물', // query 화면 대조 표의 HYD-02 펌프 실물 줄의 항목(wo0815)
  hyd04: '1,HYD-04,',     // expected.csv에서 HYD-04로 묻는 줄의 앞머리(wo0813)
  noPart: '3,P-PMP-SEAL-X,', q4: '4,',
- codeLines: [null, null, null],   // quantity_rules.py에서 내 답 ①②③이 들어간 줄 번호(wo0514 — Codex가 짚어 준 줄)
+ codeLines: [10, 11, 15],   // wo05d-r1 R13 답이 짚은 quantity_rules.py 줄 — 같은 태그 10행 · 냉각수 유량 예외 11행 · 현장 지시계 15행(15~34행 묶음의 첫 설명 줄). 대본 wo0514의 차례대로
 };

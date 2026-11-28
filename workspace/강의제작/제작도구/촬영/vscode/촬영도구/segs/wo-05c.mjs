@@ -16,7 +16,7 @@ export default async ctx => {
   await ctx.say('wo0581', async () => {
    await open(c, ctx, A + 'decisions.csv'); await mark(c, ctx, await lineHas(ctx, A + 'decisions.csv', '같은 물리량의 범위'));
    await atPhrase(ctx, '기대 답에도'); await open(c, ctx, A + 'expected.csv'); await mark(c, ctx, q2[0], {to: q2.at(-1)});
-   await atPhrase(ctx, '탱크 유온 묶음에'); await mark(c, ctx, await lineHas(ctx, A + 'expected.csv', '2,', '탱크 유온', 'HYD-07:TI-1'), {sub: 'HYD-07:TI-1', shape: 'underline'});
+   await atPhrase(ctx, '탱크 유온 묶음에'); await mark(c, ctx, await lineHas(ctx, A + 'expected.csv', '2,탱크 유온,,', 'HYD-07:TI-1'), {sub: 'HYD-07:TI-1', shape: 'underline'});   // 묶음 줄(항목 칸이 빈 줄 — wo05b-r1의 R11은 묶음 줄과 센서 값 줄을 함께 적었다)
   }, {at: '결정 표에 둘째 줄이'});
   await ctx.say('wo0510', async () => {
    await open(c, ctx, A + 'quantity_rules.py');
