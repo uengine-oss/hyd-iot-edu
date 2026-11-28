@@ -82,6 +82,7 @@ if (S.page === 1) {
   // 탭 줄을 끝 화면과 같은 값만큼 옆으로 굴린다(탭을 닫고 다시 열면 앞 탭을 보이려고 탭 줄이 제멋대로 굴러, 이음새에서 탭 줄이 두 칸 밀렸다 — wo03e-r1 → wo03f-r2).
   // 탭 줄 위 휠은 한 번에 약 50px씩만 굴러 끝 화면 값(VS Code가 앞 탭을 보이려고 정한 값)에 맞출 수 없어, 녹화 밖인 여기서는 값을 직접 넣는다(넣은 뒤 탭 자리가 끝 화면과 같음을 확인 — 2026-11-29).
   if (Number.isFinite(st.tabsX)) { await p.evaluate(v => { document.querySelector('.part.editor .tabs-container').scrollLeft = v; }, st.tabsX); await p.waitForTimeout(500); }
+  await showCodex(p);   // 오른쪽 칸 앞 탭이 되돌리는 사이 저절로 Chat으로 바뀐 적이 있다(2026-11-29 03f · 03l) — 초점을 되살리기 전에 Codex를 다시 앞에 둔다
   // 입력 초점을 끝 화면의 자리로(편집기에 초점이 남으면 커서가 놓인 낱말에 회색 상자가 떠 이음새에서 튄다 — 2026-11-29 02b → 02c). 끝 기록에 focus가 없는 옛 기록은 그 구간이 Codex 부탁 구간이면 codex로 본다.
   // Codex 입력칸을 누르면 대화 칸이 1px 내려가므로, 초점을 먼저 옮기고 그다음에 대화 칸을 맨 아래 자리로 맞춘다.
   const want = st.focus ?? (SEGS.find(s => s.name === prev0)?.ask ? 'codex' : null);
@@ -118,7 +119,7 @@ if (S.page === 1) {
     termRows: [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd())};
   });
   await close();
-  const bad = [];
+  const bad = [], trimRows = r => { const x = [...r]; while (x.length && !x.at(-1)) x.pop(); return x; };   // 맨 끝 빈 줄은 보이지 않는다 — 창을 새로 읽은 뒤 터미널 줄 수가 하나 늘었다(2026-11-29 03l)
   if (!String(out.aux).startsWith('Codex')) bad.push('오른쪽 칸 앞 탭 ' + out.aux + '(Codex여야 한다)');
   if (out.tabs.join() !== st.tabs.join() || out.active !== st.active) bad.push('탭');
   if (st.active && Math.abs(out.scroll - st.scroll) >= 0.5) bad.push('앞 탭 굴린 자리 ' + out.scroll + 'px(끝 화면 ' + st.scroll + 'px)');
@@ -126,7 +127,7 @@ if (S.page === 1) {
   if (out.scrollX > 0.5) bad.push('앞 탭이 옆으로 ' + out.scrollX + 'px 굴려져 있음(구간 끝 화면은 늘 0 — wo-common homeX)');
   if ((out.selected ?? null) !== (st.selected ?? null)) bad.push('탐색기에서 고른 행 ' + out.selected + '(끝 화면 ' + st.selected + ')');
   if (out.terminal !== st.term) bad.push('터미널 ' + (out.terminal ? '열림' : '닫힘'));
-  else if (st.term && out.termRows.join('\n') !== (st.termRows ?? []).join('\n')) bad.push('터미널의 보이는 줄 — 처음 다른 줄: ' + JSON.stringify(out.termRows.find((r, i) => r !== st.termRows?.[i]) ?? ''));
+  else if (st.term && trimRows(out.termRows).join('\n') !== trimRows(st.termRows ?? []).join('\n')) bad.push('터미널의 보이는 줄 — 처음 다른 줄: ' + JSON.stringify(out.termRows.find((r, i) => r !== st.termRows?.[i]) ?? ''));
   console.log(JSON.stringify({...log, ui: '_wo/' + prev0 + '.end.json', want: {tabs: st.tabs, active: st.active, scroll: st.scroll, selected: st.selected, term: st.term}, got: {...out, termRows: undefined}, bad}));
   if (bad.length) throw Error('되돌린 화면이 끝 화면과 다름: ' + bad.join(' · ') + ' — 리허설이 터미널에 명령을 쳤으면 되돌릴 수 없다(그 구간은 리허설 없이 찍는다) (segs/wo-reset.mjs)');
  }

@@ -9,7 +9,8 @@ export default async ctx => {
  await c.installPointer(ctx.prev ? null : {x: 900, y: 460});
  await ctx.begin();
  await ctx.say('wo0340', async () => {
-  for (const [i, f] of ['classes.csv', 'properties.csv', 'relations.csv'].entries()) await c.emph(label(f), {shape: 'box', keep: i > 0, point: i === 0});
+  const q = await c.explorerRow('classes.csv', 3);   // 화살표는 첫 행 이름 왼쪽(접기 화살표 자리)에 — 테두리의 기본 자리(오른쪽 아래 바깥)는 아래 행 이름 위라 전체 경로 툴팁이 떠 행을 가렸다(wo03l-r2, 촬영준비 함정)
+  for (const [i, f] of ['classes.csv', 'properties.csv', 'relations.csv'].entries()) await c.emph(label(f), {shape: 'box', keep: i > 0, point: i === 0, at: i === 0 ? {x: q.x - 34, y: q.y} : undefined});
   await atPhrase(ctx, '그 표가 여기서는'); await guideRing(G, 'm3');
  }, {at: '이걸로 표 세 장이'});
  const cut = await seamOut(c, ctx, G);

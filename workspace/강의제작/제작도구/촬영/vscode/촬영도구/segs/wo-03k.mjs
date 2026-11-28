@@ -11,10 +11,8 @@ export default async ctx => {
  const G = await guideIn(c, ctx, 'res', {items: ['todo'], ring: 'm2'});
  await c.installPointer(ctx.prev ? null : {x: 1400, y: 500});
  await ctx.begin();
- await ctx.say('wo0333', async () => {
-  await f5(c, ctx, 'relations', G);
-  await c.emph(verdict(), {shape: 'underline'});
-  await atPhrase(ctx, '상자가 클래스고'); for (const [i, k] of ['설비', '구성 요소', '센서', '물리량', '부품'].entries()) await c.emph(node(k), {shape: 'box', keep: i > 0, point: i === 0});
+ await f5(c, ctx, 'relations', G); await ctx.sleep(700);   // 첫 문장(「상자가 클래스고」)이 그림을 가리키므로 F5를 말 앞에 끝낸다 — 말과 함께 하면 상자 테두리가 늦어 0.4초만 보였다(wo03k-r1)
+ await ctx.say('wo0333', async () => { for (const [i, k] of ['설비', '구성 요소', '센서', '물리량', '부품'].entries()) await c.emph(node(k), {shape: 'box', keep: i > 0, point: i === 0});
   await atPhrase(ctx, '화살표 위에는'); await c.emph(edgeText('설비', '구성 요소'), {shape: 'underline'});
   await atPhrase(ctx, '아래 카드에는');
   const read = k => card(c, ctx, CARD[k], {li: '문장으로 읽기'});

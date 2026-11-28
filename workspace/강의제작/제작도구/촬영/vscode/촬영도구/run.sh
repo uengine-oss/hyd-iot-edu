@@ -52,6 +52,8 @@ case "$cmd" in
     # 앞 구간을 <이름>:<자른ms>로 주면 그 시각의 화살표 위치에서 잇는다(실패 조각의 마지막 위치를 쓰면 이음매에서 화살표가 튄다).
     elif [ -n "$prev" ]; then ptr=$("$PY" -c "import json;n,_,c=r'$prev'.partition(':');ms=json.load(open(r'$work/'+n+'/timing.json',encoding='utf8'))['motions'];ms=[m for m in ms if not c or m['start']<float(c)];m=ms[-1];print('{x:%.1f,y:%.1f}'%(m['x'],m['y']))") || exit 2; fi
     rurl=null; [ -n "$prev" ] && [ "${prev:0:1}" != "{" ] && [ "$page" = 0 ] && rurl=$("$PY" -c "import json;print(json.dumps(json.load(open(r'$work/${prev%%:*}/end-state.json',encoding='utf8'))['url']))")
+    # 첫 페이지 구간에 둘째 페이지(결과 화면) take를 앞 구간으로 주면 첫 페이지를 결과 화면 파일로 옮기려다 끊겨 웹 VS Code가 반쯤 닫힌 채 남았다(06-2 wo03l-r1) — 첫 페이지 구간의 앞 구간은 첫 페이지 take를 준다
+    case "$rurl" in null|\"http*) ;; *) echo "첫 페이지 구간인데 앞 구간 ${prev%%:*}의 주소가 웹 VS Code가 아니다($rurl) — 앞 첫 페이지 take를 준다"; exit 2;; esac
     pv=null; [ -n "$prev" ] && [ "${prev:0:1}" != "{" ] && pv="'${prev%%:*}'"
     js="const {run}=await import('$pre$here/ctrl.mjs');console.log(JSON.stringify(await run({name:'$n',module:'$seg',pointer:$ptr,resumeUrl:$rurl,pageIndex:$page,viewport:${VP:-null},audio:'$audio',prev:$pv})));"
     log="$work/$n.log";;
