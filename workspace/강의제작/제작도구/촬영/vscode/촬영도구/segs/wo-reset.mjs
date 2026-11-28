@@ -9,8 +9,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {openPage, folderUrl, VIEW, NAV, WORK} from '../page.mjs';
-import {LABS, palette, focusedIn, trustFolder, showCodex} from './lab-common.mjs';
-import {SEGS, SNAP, RESULT} from './wo-common.mjs';
+import {LABS, palette, focusedIn, trustFolder, showCodex, zoneInPage} from './lab-common.mjs';
+import {SEGS, SNAP, RESULT, codexScrollX} from './wo-common.mjs';
 
 const seg = process.env.SEG ?? '', i = SEGS.findIndex(s => s.name === seg);
 if (i < 0) throw Error('SEG=' + seg + ' — 구간 이름(' + SEGS.map(s => s.name).join(' · ') + ') (segs/wo-reset.mjs)');
@@ -70,8 +70,25 @@ if (S.page === 1) {
    const now = () => p.evaluate(() => -parseFloat([...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0).querySelector('.lines-content').style.top));
    for (let k = 0; k < 80; k++) { const d = st.scroll - await now(); if (Math.abs(d) < 0.5) break; await p.mouse.wheel(0, Math.sign(d) * 10); await p.waitForTimeout(250); }
   }
+  // 입력 초점을 끝 화면의 자리로(편집기에 초점이 남으면 커서가 놓인 낱말에 회색 상자가 떠 이음새에서 튄다 — 2026-11-29 02b → 02c). 끝 기록에 focus가 없는 옛 기록은 그 구간이 Codex 부탁 구간이면 codex로 본다.
+  // Codex 입력칸을 누르면 대화 칸이 1px 내려가므로, 초점을 먼저 옮기고 그다음에 대화 칸을 맨 아래 자리로 맞춘다.
+  const want = st.focus ?? (SEGS.find(s => s.name === prev0)?.ask ? 'codex' : null);
+  if (want === 'codex') {
+   for (const f of p.frames()) { if (f === p.mainFrame()) continue; try { const l = f.locator('[contenteditable=true]'); if (await l.count() && await l.first().isVisible()) { await l.first().click(); break; } } catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; } }
+   await p.waitForTimeout(400);
+  } else if (want === 'terminal') {
+   const t = await p.evaluate(() => { const b = document.querySelector('.terminal-wrapper .xterm-screen')?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height - 8}; });
+   if (!t) throw Error('끝 화면의 초점이 터미널인데 터미널이 없음 (segs/wo-reset.mjs)'); await p.mouse.click(t.x, t.y); await p.waitForTimeout(300);
+  }
+  const focus = await p.evaluate(zoneInPage);
+  if (want && focus !== want) throw Error('입력 초점을 ' + want + '로 되살리지 못함(지금 ' + focus + ') (segs/wo-reset.mjs)');
   const a = await p.evaluate(() => { const b = document.querySelector('.part.auxiliarybar').getBoundingClientRect(); return {x: b.x + b.width / 2, y: b.y + b.height * 0.5}; });
   await p.mouse.move(a.x, a.y); for (let k = 0; k < 12; k++) { await p.mouse.wheel(0, 3000); await p.waitForTimeout(150); }   // Codex 답을 끝까지
+  // Codex 답 안에서 옆으로 굴려 둔 표는 왼쪽 끝으로(구간 끝 화면은 늘 옆 굴림 0 — 표를 옆으로 굴리는 구간은 그 구간 안에서 되돌린다, wo-common cxLeft). 리허설이 굴려 둔 채 남긴 것을 지운다.
+  // 대화 칸(아래부터 쌓는 column-reverse 칸 — 맨 아래가 굴린 값 0)은 휠로 끝까지 굴리면 1px 더 내려가 녹화가 끝난 화면과 1px 어긋났다(2026-11-29 wo02a-r5 → 02b) — 정확히 0으로 둔다.
+  for (const f of p.frames()) if (f !== p.mainFrame()) await f.evaluate(() => { for (const e of document.querySelectorAll('*')) { if (e.scrollLeft > 0) e.scrollLeft = 0; if (getComputedStyle(e).flexDirection === 'column-reverse' && e.scrollHeight > e.clientHeight + 2) e.scrollTop = 0; } }).catch(() => {});
+  await p.waitForTimeout(300);
+  if ((await codexScrollX(p)).length) throw Error('Codex 답의 옆 굴림이 0으로 돌아가지 않음 (segs/wo-reset.mjs)');
   // 터미널은 되살리지 않는다 — 지우고 마지막 명령을 다시 치면 줄이 어긋나게 그려지고 앞 명령의 출력도 사라져 이음새에서 튀었다(2026-11-28). 보이는 줄이 끝 화면과 같은지만 보고, 다르면 멈춘다.
   const out = await p.evaluate(() => {
    const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0);

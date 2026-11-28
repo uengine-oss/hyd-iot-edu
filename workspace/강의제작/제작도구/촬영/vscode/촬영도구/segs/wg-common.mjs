@@ -5,7 +5,8 @@
 //   steps의 첫 조작은 at 구절에서, 다음 조작은 그 구절을 말하기 시작할 때(atPhrase), END는 그 큐의 말이 끝난 뒤에 한다. 구절이 큐 글에 차례대로 없으면 그 큐에서 멈춘다.
 // 녹화 답 · Codex가 쓴 파일 · 그 take의 결과 화면에 따라 달라지는 글은 맨 아래 FIND 표 한 곳에만 둔다. 지금 값은 완성본(graph-lab-completed.zip)과 강사 길로 돌린 결과 화면(판정/녹화모듈_07.md 「확인한 것」)의 글자다.
 // 대상이 없거나 여럿이면 큐 id를 대며 멈춘다(건너뛰지 않는다).
-// Codex 요청이 있는 구간(kind ask)의 리허설은 WG_NOSEND=1로 돌린다 — 부탁 글을 넣고 보내기 직전까지 해 보고 보내지 않는다(학생 역 계정 한도를 쓰지 않는다). 그 뒤 wg-reset.mjs가 입력칸을 비운다.
+// 리허설 전용 스위치(녹화에 주면 멈춘다): WG_NOSEND=1 = Codex 요청 구간(kind ask)에서 부탁 글을 넣고 보내기 직전까지 해 보고 보내지 않는다(학생 역 계정 한도를 쓰지 않는다 — 그 뒤 wg-reset.mjs가 입력칸을 비운다) ·
+// WG_NOCMD=1 = 터미널 명령을 치지 않고 그 자리만 센다(터미널 글은 되돌리기가 되살리지 않는다 — wg-state.mjs. 명령을 건너뛴 뒤의 터미널 출력 짚기와 터미널 기다림은 확인하지 않고 기록만 남긴다).
 import fs from 'node:fs/promises';
 import {labUi, atPhrase, em, LABS, PAUSE, termLine, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexType, codexSubmit, codexDone, newTerminal, resultView, page as resultPage} from './lab-common.mjs';
 
@@ -13,7 +14,7 @@ export const LAB = LABS.wg.dir, ROOT = LAB.slice(0, LAB.lastIndexOf('/'));
 export const RESULT = resultPage(LAB);
 export const snapDir = seg => ROOT + '/_' + seg;   // 사본 자리 = 촬영 폴더 옆 D:/HYD-Practice/wgp-<해시>/_<구간>/
 export const END = Symbol('말 끝');
-const NOSEND = process.env.WG_NOSEND === '1';
+const NOSEND = process.env.WG_NOSEND === '1', NOCMD = process.env.WG_NOCMD === '1';
 const PASTE_OVER = 400;   // 이보다 긴 부탁 글은 한 번에 붙여 넣는다(영상 V-14 — 긴 글은 붙여넣기). 짧은 글은 06-1 · 5분 예시처럼 빠르게 친다(codexType)
 const who = ctx => ctx.cueId ?? '(큐 밖)';
 const stop = (ctx, why) => { throw Error(who(ctx) + ': ' + why + ' (segs/wg-common.mjs)'); };
@@ -27,7 +28,8 @@ const pointerAt = (c, ctx) => c.serial(() => ctx.p.evaluate(() => { const r = do
 export const seg = spec => {
  for (const q of spec.cues) if (q.steps && q.at == null) throw Error(spec.name + ' ' + q.id + ': 조작이 있는 큐에 at 구절이 없다 (segs/wg-common.mjs seg)');
  const run = async ctx => {
-  const c = await labUi(ctx), w = ctx.__wg = {pens: new Map(), since: 0, ran: 0, ans: null, asks: 0, waited: [], nosend: false};
+  if (!ctx.rehearsal && (NOSEND || NOCMD)) throw Error(spec.name + ': WG_NOSEND · WG_NOCMD는 리허설(run.sh dry)에서만 준다 — 녹화하지 않고 멈춤 (segs/wg-common.mjs)');
+  const c = await labUi(ctx), w = ctx.__wg = {pens: new Map(), since: 0, ran: 0, ans: null, asks: 0, waited: [], nosend: false, nocmd: false};
   ctx.__wgSeg = spec.name;
   const url = await c.serial(() => ctx.p.url()), web = url.startsWith('http');
   if ((spec.page ?? 0) === 1 ? web : !web) throw Error(spec.name + ': ' + (spec.page ? '둘째 페이지(결과 화면) 구간 — PAGE=1 ./run.sh …로 돌린다' : '첫 페이지(웹 VS Code) 구간 — PAGE 없이 돌린다') + ' (지금 주소 ' + url.replace(/tkn=[^&]+/, 'tkn=…').slice(0, 80) + ')');
@@ -221,11 +223,12 @@ export const gotoLine = (n, seen) => async (c, ctx) => {
 // ── 터미널 ── 명령은 학생과 같은 글자로 친다(--no-open을 붙이지 않는다 — 영상 V-3).
 export const PROMPT = 'graph-lab>';
 const termRows = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd())));
-export const cmd = text => async (c, ctx) => { const q = await termLine(c, ctx, PROMPT); await c.clickAt(q.x + 300, q.y); await c.typeKeys(text); };
-export const enter = async (c, ctx) => { await c.key('Enter'); ctx.__wg.ran = Date.now(); };
+export const cmd = text => async (c, ctx) => { const q = await termLine(c, ctx, PROMPT); await c.clickAt(q.x + 300, q.y); if (NOCMD) { rep(ctx, {op: 'type', target: '터미널(WG_NOCMD — 치지 않음)', text}); return; } await c.typeKeys(text); };
+export const enter = async (c, ctx) => { if (NOCMD) { rep(ctx, {op: 'key', target: 'Enter(WG_NOCMD — 누르지 않음)'}); ctx.__wg.nocmd = true; return; } await c.key('Enter'); ctx.__wg.ran = Date.now(); };
 // 명령이 끝나기를 기다린다: 결과 파일이 Enter 뒤에 다시 쓰이고 터미널 끝 줄이 빈 프롬프트로 돌아올 때(앞 실행의 「결과: …」 줄이 화면에 남아 있어 그 글로는 가릴 수 없다).
 // after = 끝난 뒤 쉴 ms(기본 조작 결과 뒤 쉼). 첫 python run.py 구간은 결과 줄이 뜬 직후 0.7초쯤에 끝낸다(촬영준비 길 6 「결과 화면이 저절로 열리는 장면」).
 export const ran = ({timeout = 60000, after = PAUSE.result} = {}) => async (c, ctx) => {
+ if (ctx.__wg.nocmd) { rep(ctx, {op: 'wait', target: '명령 끝(WG_NOCMD — 치지 않아 기다리지 않음)'}); return; }
  const t0 = ctx.__wg.ran; if (!t0) stop(ctx, 'ran 앞에 enter가 없음');
  for (;;) {
   const m = await fs.stat(LAB + '/output/result.json').then(s => s.mtimeMs, () => 0), last = (await termRows(c, ctx)).filter(Boolean).at(-1) ?? '';
@@ -235,7 +238,10 @@ export const ran = ({timeout = 60000, after = PAUSE.result} = {}) => async (c, c
  }
  await ctx.sleep(after);
 };
-export const T = (has, shape = 'underline', o = {}) => E(em.term(has), shape, o);
+export const T = (has, shape = 'underline', o = {}) => async (c, ctx) => {
+ if (ctx.__wg.nocmd) { rep(ctx, {op: 'emph', target: '터미널 「' + has + '」(WG_NOCMD — 명령을 치지 않아 확인하지 않음)'}); return; }
+ await emph(c, ctx, em.term(has), shape, o);
+};
 const termHas = async (c, ctx, text) => (await termRows(c, ctx)).some(r => r.includes(text));
 // 터미널이 보이지 않으면 위 메뉴 줄로 새로 연다(폴더를 다시 연 뒤 — 13장).
 export const termEnsure = async (c, ctx) => { if (await c.serial(() => ctx.p.evaluate(() => !!document.querySelector('.terminal-wrapper')?.checkVisibility()))) return; await newTerminal(c, ctx); await ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows > div")].some(d => d.textContent.includes(' + JSON.stringify(PROMPT) + '))', 20000); };
@@ -276,11 +282,19 @@ export const ask = text => async (c, ctx) => {
  const t0 = Date.now(); await c.serial(() => ctx.p.keyboard.insertText(text)); rep(ctx, {op: 'type', target: 'Codex 입력칸(붙여넣기)', text, ms: Date.now() - t0});
  await ctx.sleep(400);
 };
+// 보낸 뒤에는 답 칸을 끝까지 굴린다 — 앞 답을 짚느라 위로 굴려 둔 채 보내면 패널이 새 부탁 · 진행 표시 · 답을 따라 내려가지 않아, 기다리는 동안 진행 표시가 화면에 없었다(06-2 wo02b-r1, 영상 V-13 「전송 → 정상 진행 신호 → 결과」).
 export const send = async (c, ctx) => {
  const w = ctx.__wg;
- if (ctx.rehearsal && NOSEND) { await c.gate(); rep(ctx, {op: 'key', target: 'Enter(보내지 않음 — WG_NOSEND=1 리허설)'}); w.nosend = true; return; }
+ if (NOSEND) { await c.gate(); rep(ctx, {op: 'key', target: 'Enter(보내지 않음 — WG_NOSEND=1 리허설)'}); w.nosend = true; await toBottom(c, ctx); return; }
  w.since = await codexSubmit(c, ctx); w.asks++; w.ans = null;
+ await toBottom(c, ctx);
 };
+// 답 칸을 맨 아래까지 굴린다(화살표를 답 칸 가운데로 옮긴 뒤 휠 — 굴리는 것은 말하지 않는다). 더 굴러가지 않으면 끝이다(06-2 wo-common.mjs toBottom과 같다).
+export async function toBottom(c, ctx) {
+ const v = await codexView(c, ctx); await c.move(v.x, (v.top + v.bottom) / 2);
+ for (let k = 0; k < 6; k++) { await c.serial(() => ctx.p.mouse.wheel(0, 3000)); await ctx.sleep(150); }
+ await ctx.sleep(300);
+}
 const frameHits = async (c, ctx, roots, phrase) => c.serial(async () => {
  const out = [];
  for (const f of ctx.p.frames()) {
@@ -341,7 +355,7 @@ const approve = async (c, ctx, h) => {
 // hold = {lines: [기다림 말 큐 …], term: '터미널에 뜰 글'(없으면 Codex 답), allow: [이 부탁이 쓰는 기능 파일 이름 …], approveCue: true(이 구간의 큐 표에 wg0415가 있다), timeout(ms)}
 async function hold(c, ctx, h) {
  const w = ctx.__wg;
- if (!h.term && w.nosend) {   // 리허설(WG_NOSEND=1): 보내지 않았으니 기다리지 않고, 큐 수를 맞추려고 기다림 말을 말로만 센다
+ if (h.term ? w.nocmd : w.nosend) {   // 리허설(WG_NOSEND=1 · WG_NOCMD=1): 보내거나 치지 않았으니 기다리지 않고, 큐 수를 맞추려고 기다림 말을 말로만 센다
   for (const id of h.lines ?? []) { await ctx.say(id); w.waited.push(id); }
   if (h.approveCue) { await ctx.say(UI.approveCue); w.waited.push(UI.approveCue); }
   return;

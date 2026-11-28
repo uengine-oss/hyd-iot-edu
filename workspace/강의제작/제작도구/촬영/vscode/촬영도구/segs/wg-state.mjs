@@ -2,7 +2,9 @@
 //   SEG=<구간> ./run.sh reset wg-save.mjs    그 구간을 녹화해 받아들인 직후 — 랩 폴더(app/features · output)와 화면 상태(탭 · 펼친 폴더 · 터미널 끝 명령 · 결과 화면)를 촬영 폴더 옆 _<구간>/에 남긴다
 //   SEG=<구간> ./run.sh reset wg-reset.mjs   그 구간의 시작 상태를 만든다 — 리허설(dry)이나 실패한 take 뒤. 바로 앞 구간의 사본이 있어야 한다(SEG=wg-01은 처음부터)
 //   REBUILD=1 … wg-reset.mjs                  랩 DB를 늘 다시 만든다(기본은 그 구간이 랩 DB 단계를 바꾸는 명령을 칠 때 · 연결된 랩 DB가 없을 때만)
-// 랩 DB를 다시 만드는 명령은 녹화 밖에서 이 PC의 파이썬으로 --no-open을 붙여 돌린다(학생 화면이 아니다). 터미널 끝 명령은 웹 VS Code의 새 터미널에 학생과 같은 글자로 다시 친다.
+// 랩 DB를 다시 만드는 명령은 녹화 밖에서 이 PC의 파이썬으로 --no-open을 붙여 돌린다(학생 화면이 아니다).
+// 터미널은 되살리지 않는다 — 지우고 끝 명령을 다시 치면 줄이 어긋나게 그려지고 앞 명령의 출력도 사라져 이음새에서 튀었다(06-2 2026-11-28). 보이는 줄이 사본과 같은지만 보고 다르면 멈춘다.
+//   그래서 터미널 명령을 치는 구간의 리허설은 WG_NOCMD=1로 한다. 녹화한 take가 명령을 친 뒤 멈췄으면 RETYPE=1 … wg-reset.mjs로 새 터미널에 끝 명령을 학생과 같은 글자로 다시 쳐 보고, 보이는 줄이 사본과 같을 때만 쓴다(다르면 멈춘다).
 // Codex 대화는 되돌릴 수 없다(대화 하나로 이어진다 — 보낸 부탁은 대화에 남는다). 그래서 Codex 요청 구간의 리허설은 WG_NOSEND=1로 보내기 직전까지만 하고, 이 되돌리기는 입력칸만 비운다.
 import fs from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
@@ -63,7 +65,8 @@ const measure = p => p.evaluate(PROMPT => {
  for (const r of rows) { stack.length = r.level - 1; stack[r.level - 1] = r.name; if (r.exp === 'true') expanded.push(stack.slice(0, r.level).join('/')); }
  const tabs = [...document.querySelectorAll('.tabs-container .tab')].map(t => ({name: t.querySelector('.label-name')?.textContent ?? '', active: t.classList.contains('active'), title: t.getAttribute('title') ?? t.querySelector('[title]')?.getAttribute('title') ?? ''}));
  const term = [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(l => l.includes(PROMPT + ' python')).pop();
- return {expanded, tabs, term: term ? term.slice(term.indexOf(PROMPT) + PROMPT.length).trim() : null, terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(), folder: new URL(location.href).searchParams.get('folder')};
+ const termRows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/ /g, ' ').trimEnd());
+ return {expanded, tabs, term: term ? term.slice(term.indexOf(PROMPT) + PROMPT.length).trim() : null, termRows, terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(), folder: new URL(location.href).searchParams.get('folder')};
 }, PROMPT);
 const tabPath = t => { const m = t.title.replace(/\\/g, '/').match(/graph-lab\/(.+)$/); const p = m ? m[1] : NAMES[t.name]; if (!p) stop('탭 「' + t.name + '」의 경로를 알 수 없음 — wg-state.mjs NAMES에 더한다'); return p; };
 const waitPrompt = async p => { for (let k = 0; k < 60; k++) { if (await p.evaluate(P => [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].some(d => d.textContent.includes(P)), PROMPT)) return; await p.waitForTimeout(500); } stop('새 터미널의 프롬프트(' + PROMPT + ')가 30초 안에 뜨지 않음'); };
@@ -122,16 +125,22 @@ async function uiRestore(p, ui) {
   const b = await p.evaluate(n => { const e = [...document.querySelectorAll('.tabs-container .tab .label-name')].find(x => x.textContent === n); const r = e?.getBoundingClientRect(); return r && {x: r.x + r.width / 2, y: r.y + r.height / 2}; }, act.name);
   if (!b) stop('앞에 둘 탭이 없음: ' + act.name); await p.mouse.click(b.x, b.y); await p.waitForTimeout(500);
  }
- await terminalFresh(p);
- if (ui.term) {
-  if (ui.term === 'python run.py') await fs.rm(LAB + '/output', {recursive: true, force: true});   // 첫 실행 줄(F5 안내가 없는 결과 줄)을 그대로 다시 찍는다
-  await typeInTerminal(p, ui.term);
+ if (!Array.isArray(ui.termRows)) stop('사본에 터미널의 보이는 줄(termRows)이 없음 — 그 구간을 받아들인 뒤 SEG=<구간> ./run.sh reset wg-save.mjs로 다시 남긴다');
+ if (process.env.RETYPE === '1') {   // 녹화한 take가 명령을 친 뒤 멈췄을 때만(위 머리말) — 새 터미널에 끝 명령을 다시 친다. 결과는 아래에서 보이는 줄로 판정한다
+  await terminalFresh(p);
+  if (ui.term) {
+   if (ui.term === 'python run.py') await fs.rm(LAB + '/output', {recursive: true, force: true});   // 첫 실행 줄(F5 안내가 없는 결과 줄)을 그대로 다시 찍는다
+   await typeInTerminal(p, ui.term);
+  }
  }
  await codexTidy(p);
  const now = await measure(p);
- const same = JSON.stringify([now.expanded, now.tabs.map(t => t.name), now.tabs.find(t => t.active)?.name, now.term]) === JSON.stringify([ui.expanded, ui.tabs.map(t => t.name), ui.tabs.find(t => t.active)?.name, ui.term]);
- if (!same) stop('되돌린 화면이 사본과 다름 — 사본 ' + JSON.stringify(ui) + ' · 지금 ' + JSON.stringify(now));
- return now;
+ const bad = [];
+ if (JSON.stringify([now.expanded, now.tabs.map(t => t.name), now.tabs.find(t => t.active)?.name]) !== JSON.stringify([ui.expanded, ui.tabs.map(t => t.name), ui.tabs.find(t => t.active)?.name])) bad.push('탐색기 · 탭');
+ if (now.terminal !== ui.terminal) bad.push('터미널 ' + (now.terminal ? '열림' : '닫힘'));
+ else if (JSON.stringify(now.termRows) !== JSON.stringify(ui.termRows)) bad.push('터미널의 보이는 줄 — 처음 다른 줄: ' + JSON.stringify(now.termRows.find((r, k) => r !== ui.termRows[k]) ?? ''));
+ if (bad.length) stop('되돌린 화면이 사본과 다름: ' + bad.join(' · ') + ' — 리허설이 터미널에 명령을 쳤으면 되돌릴 수 없다(WG_NOCMD=1로 리허설한다 · 녹화 take가 명령 뒤에 멈췄으면 RETYPE=1). 사본 ' + JSON.stringify({...ui, termRows: undefined}) + ' · 지금 ' + JSON.stringify({...now, termRows: undefined}));
+ return {...now, termRows: undefined};
 }
 
 // ── 둘째 페이지(결과 화면) ──

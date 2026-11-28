@@ -1,5 +1,5 @@
 // 06-2 구간 03d(둘째 페이지 — PAGE=1): F5 → 클래스 카드의 두 수(센서 41 → 41) · 「재는것」 15가지 → 구성 요소 41 → 40 · 맨 위 「겹치는 원자료 행 1곳」 → 길잡이에 「남은 일」. Codex 부탁 없음.
-// 시작: 둘째 페이지에 기대 답 화면(wo-02d 끝) — 앞 take wo-03c를 준다. 끝: 클래스와 식별자 화면, 길잡이에 남은 일.
+// 시작: 둘째 페이지에 기대 답 화면(wo-02e 끝) — 앞 take wo-03c를 준다. 끝: 클래스와 식별자 화면, 길잡이에 남은 일.
 import {atPhrase} from './lab-common.mjs';
 import {ui, guideIn, guideAdd, seamOut, resultStart, f5, verdict, card, pageTo, TITLE} from './wo-common.mjs';
 

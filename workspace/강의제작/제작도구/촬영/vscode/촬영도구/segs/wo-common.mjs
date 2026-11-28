@@ -6,7 +6,7 @@
 // 녹화 전용: WO_SINCE=<보낸 시각 ms> = 요청을 보낸 뒤 멈춘 take를 잇는다(보내는 큐까지 건너뛰고 그 시각의 답을 기다린다 — 판정 문서 「요청 뒤에 멈췄을 때」).
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import {labUi, atPhrase, em, LABS, PAUSE, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexSubmit, codexWait, codexDone} from './lab-common.mjs';
+import {labUi, atPhrase, em, LABS, PAUSE, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexSubmit, codexWait, codexDone, zoneInPage} from './lab-common.mjs';
 import {STEPS} from './wv-common.mjs';
 
 export const TEST = process.env.WO_TEST_LAB ?? null;
@@ -24,7 +24,7 @@ const rep = (ctx, o) => ctx.report?.push({cue: ctx.cueId, fail: false, ...o});
 // ── 구간 차례: 이름 · 페이지 · 그 구간이 보내는 Codex 부탁(R번호). 되돌리기(wo-reset.mjs)가 앞 구간 · 사본을 이 표로 찾는다 ──
 // 큐 나눔(판정 문서 「막힌 곳 ①」)을 대본에 넣은 뒤의 구간이다 — 나눔 전 큐 파일에는 wo0282 · wo0382~0385 · wo0484 · wo0485 · wo0582 · wo0681 · wo0881 · wo0981 · wo1081 · wo1082가 없다.
 export const SEGS = [
- ['01', 0], ['02a', 0, 'R1'], ['02b', 0, 'R2'], ['02c', 0], ['02d', 1],
+ ['01', 0], ['02a', 0, 'R1'], ['02b', 0, 'R2'], ['02c', 0, 'R2b'], ['02d', 0], ['02e', 1],
  ['03a', 0, 'R3'], ['03b', 0, 'R4'], ['03c', 0], ['03d', 1], ['03e', 0, 'R5'], ['03f', 0, 'R6'], ['03g', 0], ['03h', 1], ['03i', 0, 'R7'], ['03j', 0], ['03k', 1], ['03l', 0],
  ['04a', 0], ['04b', 1], ['04c', 0, 'R8'], ['04d', 0, 'R9'], ['04e', 0], ['04f', 1],
  ['05a', 0, 'R10'], ['05b', 0, 'R11'], ['05c', 0, 'R12'], ['05d', 0, 'R13'], ['05e', 0], ['05f', 1],
@@ -249,6 +249,7 @@ export const card = (c, ctx, title, part = 'card', within = null) => pageBox(c, 
  if (cards.length !== 1) return {error: '머리 글이 「' + title + '」인 카드가 ' + cards.length + '개' + (within ? '(「' + within + '」 칸 안)' : '')};
  const k = cards[0]; let el = k;
  if (part === 'head') el = k.querySelector('.ch b');
+ else if (part === 'ch') el = k.querySelector('.ch');   // 카드 머리 줄(제목과 줄 수 딱지) — 카드가 화면보다 길 때 카드 대신 짚는다
  else if (part === 'badge') el = k.querySelector('.ch .badge');
  else if (part?.li != null) {
   const name = l => (l.querySelector('span')?.textContent ?? l.textContent).trim(), all = [...k.querySelectorAll('li')];
@@ -356,7 +357,8 @@ export async function answer(c, ctx, since, timeout = 480000) {
 export async function waitSay(c, ctx, since, id, fn = null, at = null) {
  const q = ctx.__cue; if (q && !ctx.rehearsal) { const w = q.t0 + q.dur + PAUSE.cue - Date.now(); if (w > 0) await ctx.sleep(w); }
  if (!ctx.rehearsal && since != null && (await codexDone(since)).done) return false;
- if (fn) await ctx.say(id, fn, {gap: 0, at}); else { await ctx.say(id, null, {gap: 0}); await sayOnly(ctx, id); }
+ if (fn) { await ctx.say(id, fn, {gap: 0, at}); await speechEnd(ctx); await c.clearEmph(); }   // 조작이 붙은 기다림 말은 말이 끝나면 그 강조를 걷는다 — 답이 다 설 때까지 띠가 남았다가 이음새에서 사라졌다(2026-11-29 wo02a-r5 → wo02b-r2)
+ else { await ctx.say(id, null, {gap: 0}); await sayOnly(ctx, id); }
  return true;
 }
 // Codex 답 안의 요소(FIND 표의 [CSS, 든 글, 'last' | 번호?]) — 정확히 하나여야 한다(last면 아래쪽 마지막 것, 번호면 위에서 그 번째 것 — 0부터). 상자 {x, y, w, h}(바깥 문서 CSS px).
@@ -383,6 +385,25 @@ export async function cxRows(c, ctx, key, shape = 'band') {
  if (!l.length) stop(ctx, 'Codex 답에서 FIND.' + key + '의 요소가 보이는 칸에 없음');
  for (const [i, b] of l.entries()) await c.emph(em.box(b), {shape, keep: i > 0, point: i === 0});
  await shot(ctx, ctx.cueId + '-' + key);
+}
+// Codex 답의 넓은 표(답 칸보다 넓어 오른쪽 칸이 잘린 표)를 옆으로 굴려 key의 칸이 보이는 폭 안에 오게 한다. 굴리는 것은 말하지 않는다(영상 V-14).
+// 표는 옆으로 굴러가는 칸(overflow-x) 안에 있어, 화살표를 over의 요소(그 표의 줄) 위에 두고 옆 휠을 보낸다(2026-11-29 wo02a-r5 질문 3 표 — 852px 표가 518px 칸에 들어 근거 칸이 잘렸다).
+export async function cxRight(c, ctx, key, over) {
+ const a = await c.codexArea(), right = a.x + a.w - 10, o = await cx(c, ctx, over);
+ const seen = async () => { const b = await cx(c, ctx, key); return b.x >= a.x && b.w >= Math.min(160, b.text.length * 6) ? b : null; };
+ if (await seen()) return;
+ await c.move(o.x + Math.min(o.w, right - o.x) / 2, o.y + o.h / 2); await c.gate(); await ctx.draw.end('굴리기');   // 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다(reveal과 같다)
+ for (let k = 0; k < 8; k++) { await c.serial(() => ctx.p.mouse.wheel(160, 0)); await ctx.sleep(250); if (await seen()) { await ctx.sleep(300); return; } }
+ stop(ctx, 'Codex 답의 표를 옆으로 굴려도 FIND.' + key + '의 칸이 보이는 폭에 오지 않음');
+}
+// Codex 답 안에서 옆으로 굴려 둔 칸(넓은 표)의 굴린 값들 — 되돌리기 · 구간 끝 확인용(웹뷰 프레임 안의 overflow-x 칸)
+export const codexScrollX = (p) => Promise.all(p.frames().filter(f => f !== p.mainFrame()).map(f => f.evaluate(() => [...document.querySelectorAll('*')].filter(e => e.scrollLeft > 0).map(e => Math.round(e.scrollLeft))).catch(() => []))).then(r => r.flat());
+// cxRight로 옆으로 굴린 표를 왼쪽 끝으로 돌려놓는다(구간 끝 화면이 앞뒤 구간과 같은 자리 — 되돌리기는 옆 굴림을 늘 0으로 둔다, wo-reset.mjs).
+export async function cxLeft(c, ctx, over) {
+ const a = await c.codexArea(), right = a.x + a.w - 10, o = await cx(c, ctx, over);
+ await c.move(o.x + Math.min(o.w, right - o.x) / 2, o.y + o.h / 2); await c.gate(); await ctx.draw.end('굴리기');
+ for (let k = 0; k < 8; k++) { await c.serial(() => ctx.p.mouse.wheel(-160, 0)); await ctx.sleep(250); if (!(await c.serial(() => codexScrollX(ctx.p))).length) return; }
+ stop(ctx, 'Codex 답의 표를 왼쪽 끝으로 돌려놓지 못함');
 }
 // 「답으로 돌아온다」: Codex 답 칸의 빈 곳으로 화살표를 옮긴다
 export async function toAnswer(c, ctx) { const v = await codexView(c, ctx); await c.move(v.x + 120, v.top + (v.bottom - v.top) * 0.5); }
@@ -449,6 +470,7 @@ export const Q = ['q1', 'q2', 'q3'], QE = ['q1', 'q2', 'q3', 'exp', 'expT'];
 // 첫 페이지 구간의 끝 화면(탭 · 앞 탭 · 편집기 첫 줄과 굴린 px · 탐색기에서 고른 행 · 펼친 폴더 · 터미널과 보이는 줄 · 마지막 명령)을 <work>/_wo/<구간>.end.json에 적는다 — 다음 구간을 다시 찍을 때 wo-reset.mjs가 이 화면으로 되돌린다.
 // 모듈이 끝까지 돈 take만 적는다(멈춘 take는 적지 않는다). 리허설 · 녹화 모두 적고, 나중에 적은 것이 이긴다.
 export async function keepEnd(c, ctx, seg) {
+ if ((await c.serial(() => codexScrollX(ctx.p))).length) stop(ctx, '구간 끝에 Codex 답의 표가 옆으로 굴려진 채 남음 — 그 구간 안에서 cxLeft로 돌려놓는다(되돌리기는 옆 굴림을 0으로 둔다)');
  const s = await c.serial(() => ctx.p.evaluate(p => {
   const tabs = [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent);
   const active = document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null;
@@ -462,6 +484,7 @@ export async function keepEnd(c, ctx, seg) {
   const cmd = termRows.map(l => { const i = l.indexOf(p); return i >= 0 ? l.slice(i + p.length).trim() : ''; }).filter(Boolean).pop() ?? null;
   return {tabs, active, top, scroll, selected, open, term, cmd, termRows};
  }, PROMPT));
+ s.focus = await c.serial(() => ctx.p.evaluate(zoneInPage));   // 입력 초점 자리(codex · editor · terminal …) — 되돌리기가 되살린다. 편집기에 초점이 있으면 커서가 놓인 낱말에 회색 상자가 떠 이음새에서 튀었다(2026-11-29 02b → 02c)
  const dir = ctx.out.replace(/\\/g, '/').replace(/\/[^/]+$/, '') + '/_wo';
  await fsp.mkdir(dir, {recursive: true});
  await fsp.writeFile(dir + '/' + seg + '.end.json', JSON.stringify({...s, take: ctx.out.replace(/\\/g, '/').split('/').pop(), rehearsal: !!ctx.rehearsal, at: new Date().toISOString()}, null, 1));
@@ -585,7 +608,7 @@ export const NOTE = {
  ts46: {lines: ['TS1끼리: 48 · 48 · 48 · 46'], at: [720, 880]},
  sum35: {lines: ['구성 요소 41줄 − 빈 칸 5줄 − 떼어 낸 펌프 1줄 = 35'], at: [1100, 268]},
  fix: {lines: ['① 왜 걸렸는지 원자료 줄로 묻기(파일은 그대로)', '② 원자료가 맞으면 표의 그 줄 고치기', '③ parts → check'], at: [200, 760]},
- ask4: {title: '더 물을 것', lines: ['질문 ① 설비 HYD-04', '질문 ③ 품번 표기 RF-10 · 없는 품번 P-PMP-SEAL-X'], at: [450, 860]},
+ ask4: {title: '더 물을 것', lines: ['질문 ① 설비 HYD-04', '질문 ③ 없는 품번 P-PMP-SEAL-X'], at: [450, 860]},
  diff: {lines: ['다르면 — 물은 값 · 기대 답 · 실제 답을 함께 보이고 원인부터', '결과에 맞춰 기대 답을 바꾸지 않는다', '두 번 고쳐도 안 되면 새 대화'], at: [200, 760]},
 };
 
@@ -593,7 +616,9 @@ export const NOTE = {
 // FIND = Codex 답 안 요소 [웹뷰 안 CSS, 든 글, 'last'(여럿이면 아래쪽 것)]. 제목 h2 · h3, 굵은 글 strong, 목록 li, 표 table · tr · th, 문단 p, 줄 링크 span.break-words(촬영준비 길 6).
 export const FIND = {
  // R1 답(wo0206 · wo0207): 줄 끝의 근거 칸 · 질문 1 HYD-01 오일 쿨러 줄 · 갈래로 남긴 줄(질문 2)
- r1Evidence: ['th', '근거', 0], r1Oil: ['tr', '오일 쿨러'], r1Q2: ['table', '갈림점과 근거'],   // wo02a-r1 답: 근거 칸 머리가 표 셋에 있어 첫 표의 것, 펌프 실물은 갈래로 남기지 않음(KP-1904-221) — 질문 2 표만
+ // wo02a-r5 답: 근거 칸 머리가 질문 1 · 3 표에 있어 첫 표의 것, 펌프 실물은 갈래로 남기지 않음(KP-1904-221), 질문 2는 「물리량 묶음 후보」 표와 그 아래 「정할 때 답이 달라지는 지점」,
+ // 질문 3 표의 첫 줄이 P-PMP-SEAL(같은 글이 든 -HT · -22 줄이 뒤에 있어 0번째), 그 줄의 근거 칸은 components.csv 4 · 14행 — HYD-03(23행 PS-4510)이 빠졌다(wo0283)
+ r1Evidence: ['th', '근거', 0], r1Oil: ['tr', '오일 쿨러'], r1Q2: ['table', '물리량 묶음 후보'], r1Q2Note: ['strong', '정할 때 답이 달라지는 지점'], r1Seal: ['tr', 'P-PMP-SEAL', 0], r1SealEv: ['td', 'data/components.csv:4,14'], r1Alias: ['p', '다른 표기 검색의 예로'],
  // R2 답(wo0208): 적었다는 말
  r2Done: ['p', 'expected.csv'],
  // R3 답(wo0324 · wo0381 · wo0337): 첫째 덩어리(낱말 가르기 표)의 클래스 · 속성 · 관계 줄, 둘째 덩어리(속성으로만 둘 때 묶음 수), 셋째 덩어리(식별자 선택지 — 센서 · 구성 요소 · 부품)
@@ -632,6 +657,6 @@ export const PICK = {
  seat02: 'HYD-02:주 펌프 (A)', // names 화면 그림의 HYD-02 펌프 자리 노드 id(같은 모델끼리 맞춘 이름 — wo0416 · wo0417)
  pumpItem: '주 펌프 (A) 실물', // query 화면 대조 표의 HYD-02 펌프 실물 줄의 항목(wo0815)
  hyd04: '1,HYD-04,',     // expected.csv에서 HYD-04로 묻는 줄의 앞머리(wo0813)
- rf10: '3,RF-10,', noPart: '3,P-PMP-SEAL-X,', q4: '4,',
+ noPart: '3,P-PMP-SEAL-X,', q4: '4,',
  codeLines: [null, null, null],   // quantity_rules.py에서 내 답 ①②③이 들어간 줄 번호(wo0514 — Codex가 짚어 준 줄)
 };

@@ -1,5 +1,5 @@
 // 06-2 구간 03a(첫 페이지): 스키마 표 세 장 → 질문의 낱말을 가르는 기준 → R3(읽기 — 낱말 가르기 · 물리량 묶음 수 · 식별자 선택지)을 보내고, 기다리는 동안 더 물은 두 가지를 말한다. 답이 끝날 때까지.
-// 시작: wo-02d 끝(둘째 페이지) 다음 — 첫 페이지는 wo-02c 끝 화면(앞 take: wo-02c를 주면 화살표가 그 자리에서 시작한다). 끝: R3 답이 다 선 화면. 같은 대화에 이어 보낸다(새 대화를 열지 않는다).
+// 시작: wo-02e 끝(둘째 페이지) 다음 — 첫 페이지는 wo-02d 끝 화면(앞 take: wo-02d를 주면 화살표가 그 자리에서 시작한다). 끝: R3 답이 다 선 화면. 같은 대화에 이어 보낸다(새 대화를 열지 않는다).
 import {atPhrase} from './lab-common.mjs';
 import {ui, RESUME, QE, Q, guideIn, guideRing, guideHide, guideShow, guideErase, seamOut, keepEnd, open, mark, label, note, SORT, NOTE, speechEnd, paste, send, answer, askOf} from './wo-common.mjs';
 

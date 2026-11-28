@@ -1,4 +1,4 @@
-// 06-2 구간 08a(첫 페이지): 정답표의 약점 — expected.csv 지금 줄들 · 더 물을 것(글상자) → R15(쓰기 — HYD-04 · RF-10 · 없는 품번의 기대 답)를 보내고 답이 끝날 때까지.
+// 06-2 구간 08a(첫 페이지): 정답표의 약점 — expected.csv 지금 줄들 · 더 물을 것(글상자) → R15(쓰기 — HYD-04 · 없는 품번의 기대 답 — RF-10은 2장 R2가 이미 적어 빼었다)를 보내고 답이 끝날 때까지.
 // 시작: 첫 페이지는 wo-07a 끝 화면(사이에 둘째 페이지 wo-07b) — 앞 take wo-07a. 끝: R15 답이 선 화면 → 녹화 뒤 사본 SEG=08a.
 import {atPhrase} from './lab-common.mjs';
 import {ui, RESUME, QE, guideIn, seamOut, keepEnd, open, dataRows, visibleLines, ln, note, paste, send, answer, waitSay, askOf} from './wo-common.mjs';

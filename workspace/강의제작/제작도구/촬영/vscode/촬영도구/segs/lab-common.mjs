@@ -127,7 +127,7 @@ export async function resultView(c, ctx, lab, title) {
 }
 
 // 페이지 안에서 실행: 지금 입력 초점이 있는 곳. Codex 채팅은 웹뷰 iframe이라 초점이 iframe 요소로 보인다.
-const zoneInPage = () => {
+export const zoneInPage = () => {
  const a = document.activeElement;
  if (!a || a === document.body) return 'none';
  if (a.tagName === 'IFRAME' || a.closest('.part.auxiliarybar, .webview')) return 'codex';
@@ -347,12 +347,15 @@ export async function codexView(c, ctx) {
 }
 // get()이 돌려주는 상자가 보이는 칸 안(위에서 frac 높이쯤)에 올 때까지 패널 위에서 휠을 굴린다. 휠은 화살표가 있는 자리의 칸을 굴리므로 화살표를 패널 가운데로 먼저 옮긴다.
 // 답의 맨 위 · 맨 아래라 더 굴러가지 않으면 그 자리에서 멈추되, 대상이 보이는 칸 밖이면 멈춘다.
+// 「더 굴러가지 않음」은 휠을 두 번 연달아 보내도 대상이 움직이지 않을 때다 — 웹뷰가 휠 한 번을 받지 않은 순간이 있어, 한 번만 보고 멈추면 멀쩡한 답 보기가 실패했다(2026-11-29 wo02b-dry6).
 export async function codexScrollInto(c, ctx, get, frac = 0.25) {
  const v = await codexView(c, ctx), want = v.top + (v.bottom - v.top) * frac;
  await c.move(v.x, (v.top + v.bottom) / 2);
- let last = null;
+ let last = null, still = 0;
  for (let n = 0; n < 40; n++) {
-  const b = await get(), seen = b.y >= v.top && b.y + b.h <= v.bottom, stuck = last !== null && Math.abs(b.y - last) < 1;
+  const b = await get(), seen = b.y >= v.top && b.y + b.h <= v.bottom;
+  still = last !== null && Math.abs(b.y - last) < 1 ? still + 1 : 0;
+  const stuck = still >= 2;
   if (seen && (Math.abs(b.y - want) < 160 || stuck)) return b;
   if (stuck) break;
   last = b.y;

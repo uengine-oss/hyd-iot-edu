@@ -10,7 +10,10 @@ export default async ctx => {
  await ctx.begin();
  await ctx.say('wo0601', async () => {
   await guideRing(G, 'm2'); await c.emph({pen: 'q3'}, {shape: 'underline'});
-  await atPhrase(ctx, '구성 요소 표의 교체부품 칸을'); await open(c, ctx, 'data/components.csv'); await markAll(c, ctx, [11, 12, 21], {cell: 3, shape: 'underline'});
+  await atPhrase(ctx, '교체부품 칸을 다시 보면'); await open(c, ctx, 'data/components.csv');
+  await atPhrase(ctx, '사내 품번을 그대로'); await mark(c, ctx, 11, {cell: 3, shape: 'underline'});
+  await atPhrase(ctx, '예전 품번이나 제조사 번호를'); await markAll(c, ctx, [23, 21], {cell: 3, shape: 'underline'});
+  await atPhrase(ctx, '놓쳤던 세 줄이'); await markAll(c, ctx, [12, 21, 23]);   // 2장에서 Codex가 놓쳤던 세 줄(FB-6205 · HI-CC-45A · PS-4510)
  }, {at: '세 번째 질문이 남았습니다'});
  await ctx.say('wo0602', async () => {
   await open(c, ctx, 'app/features/classes.csv'); await mark(c, ctx, await lineOf(ctx, 'app/features/classes.csv', '부품,'), {cell: 2, shape: 'underline'});
