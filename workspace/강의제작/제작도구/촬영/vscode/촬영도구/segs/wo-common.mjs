@@ -30,7 +30,7 @@ export const SEGS = [
  ['05a', 0, 'R10'], ['05b', 0, 'R11'], ['05c', 0, 'R12'], ['05d', 0, 'R13'], ['05e', 0], ['05f', 1],
  ['06a', 0], ['06b', 1], ['06c', 0, 'R14'], ['06d', 0],
  ['07a', 0], ['07b', 1],
- ['08a', 0, 'R15'], ['08b', 0, 'R15b'], ['08c', 0], ['08d', 1],
+ ['08a', 0, 'R15'], ['08b', 0, 'R15b'], ['08c', 0], ['08d', 1], ['08e', 0, 'R15c'], ['08f', 0], ['08g', 1],
  ['09a', 0, 'R16'], ['09b', 0, 'R17'], ['09c', 0, 'R18'], ['09d', 0], ['09e', 1], ['09f', 0, 'R19'], ['09g', 0], ['09h', 1],
  ['10a', 0], ['10b', 1], ['10c', 0],
 ].map(([name, page, ask]) => ({name, page, ask: ask ?? null}));
@@ -153,8 +153,10 @@ export async function reveal(c, ctx, n, m = n) {
  for (let k = 0; k < 14; k++) {
   if (n >= v.first && m <= v.last && (n > v.first || v.first === 1)) return;
   if (!moved) { await c.move(v.x, v.y); await c.gate(); await ctx.draw.end('굴리기'); moved = true; }   // 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다
-  const dy = Math.max(-700, Math.min(700, (Math.max(1, n - 2) - v.first) * v.lh));
-  await c.serial(() => ctx.p.mouse.wheel(0, dy)); await ctx.sleep(450);
+  // 편집기는 휠 값의 크기와 상관없이 휠 한 번에 50px씩 구른다 — 휠 하나 보내고 0.45초씩 쉬니 27줄을 내려가는 데 5초 넘게 걸려 말보다 늦었다(wo08b-r1). 거리만큼 휠을 잇달아 보낸다
+  const dy = (Math.max(1, n - 2) - v.first) * v.lh, steps = Math.max(1, Math.min(40, Math.round(Math.abs(dy) / 50)));
+  for (let s = 0; s < steps; s++) { await c.serial(() => ctx.p.mouse.wheel(0, Math.sign(dy) * 50)); await ctx.sleep(35); }
+  await ctx.sleep(300);
   const w = await look(); if (w.first === v.first && w.last === v.last) break; v = w;
  }
  if (!(n >= v.first && m <= v.last)) stop(ctx, '편집기를 굴려도 ' + n + '~' + m + '행이 보이는 칸에 오지 않음');
@@ -335,6 +337,14 @@ export const cmpCell = (c, ctx, keys, col) => pageBox(c, ctx, ({keys, col}) => {
  if (trs.length !== 1) return {error: '짝이 「' + keys.join(' | ') + '」인 대조 줄이 ' + trs.length + '개'};
  const b = trs[0].cells[col].getBoundingClientRect(); return {box: [b.x, b.y, b.width, b.height], x: b.x + 20, y: b.y + b.height / 2};
 }, {keys, col}, '대조 표');
+// 대조 표에서 짝 칸이 keys로 시작하는 보이는 줄들(질문 1 · HYD-04처럼 한 설비의 줄을 함께 짚을 때) — 화면에 하나도 없으면 멈춘다.
+// all = true면 화면 밖 줄도 돌려준다(pageTo로 굴려 들일 자리를 잴 때 — cmpRows와 같다). 강조에는 보이는 줄만 쓴다
+export const cmpPrefixRows = (c, ctx, keys, all = false) => pageBox(c, ctx, ({keys, all}) => {
+ const out = [...document.querySelectorAll('.tbl.cmp')][0].querySelectorAll('tbody tr');
+ const rs = [...out].filter(r => { const ks = [...r.querySelectorAll('td.key span')].map(s => s.textContent.trim()); return keys.every((k, i) => ks[i] === k); }).map(r => r.getBoundingClientRect()).filter(b => all || (b.top > 0 && b.bottom < innerHeight - 4)).map(b => [b.x, b.y, b.width, b.height]);
+ if (!rs.length) return {error: '짝이 「' + keys.join(' | ') + '」로 시작하는 대조 줄이 ' + (all ? '없음' : '화면에 없음')};
+ return {rects: rs, x: rs[0][0] + 20, y: rs[0][1] + rs[0][3] / 2};
+}, {keys, all}, '대조 표');
 export const cmpHead = (c, ctx, name) => pageBox(c, ctx, name => {
  const th = [...document.querySelectorAll('.tbl.cmp')][0]?.querySelectorAll('th'); const h = th && [...th].filter(e => e.textContent.trim() === name);
  if (!h || h.length !== 1) return {error: '첫째 대조 표의 칸 머리 「' + name + '」이 ' + (h?.length ?? 0) + '개'};
@@ -665,7 +675,7 @@ export const NOTE = {
  sum35: {lines: ['구성 요소 41줄 − 빈 칸 5줄 − 떼어 낸 펌프 1줄 = 35'], at: [1100, 268]},
  fix: {lines: ['① 왜 걸렸는지 원자료 줄로 묻기(파일은 그대로)', '② 원자료가 맞으면 표의 그 줄 고치기', '③ parts → check'], at: [200, 760]},
  ask4: {title: '더 물을 것', lines: ['질문 ① 설비 HYD-04', '질문 ③ 없는 품번 P-PMP-SEAL-X'], at: [450, 860]},
- diff: {lines: ['다르면 — 물은 값 · 기대 답 · 실제 답을 함께 보이고 원인부터', '결과에 맞춰 기대 답을 바꾸지 않는다', '두 번 고쳐도 안 되면 새 대화'], at: [200, 760]},
+ diff: {lines: ['다르면 원인부터 — 화면이 짚으면 그 줄을 열어 보고, 아니면 물은 값 · 기대 답 · 실제 답을 Codex에', '기대 답은 결과가 아니라 원자료와 정한 꼴로만 고친다', '두 번 고쳐도 안 되면 새 대화'], at: [200, 760]},
 };
 
 // ── 찾는 글 표: 녹화 답 · Codex가 고친 파일에 따라 달라지는 글. 지금은 완성본과 v59 리허설로 맞춘 어림 — 녹화한 답을 보고 이 두 표만 고친다 ──
@@ -700,6 +710,7 @@ export const FIND = {
  r13Map: ['ul', '같은 태그는 같은 묶음'],   // wo05d-r1 답의 줄 목록
  // R14 답(wo0604): 근거 줄 field_notes.md:22
  r15Q: ['span.inline-markdown', '질문 3 · HYD-04 · P-PMP-SEAL-X', 'last'],   // wo08a-r1 답: 두 값을 한 질문(질문 3)으로 읽었다는 표기
+ r15Sent: ['div[class*="max-w-[77%]"]', '설비 HYD-04, 원자료에 없는 품번', 'last'],   // 보낸 R15 말풍선(배경이 있는 칸 — 그 안 글 칸이 아니라 말풍선 테두리)
  r14Line: ['span.inline-markdown', 'field_notes.md:22', 0], r14H07: ['tr', 'HYD-07 모터'], r14H01: ['tr', 'HYD-01 구동 모터', 'last'],   // wo06c-r1 답: 메모 줄 표기는 글자 칸(첫 것 = HYD-01 줄), HYD-07 줄은 「까닭 확인 안 됨」
  // R16 답(wo0912): 후보 셋 · 고른 후보 · 그 줄의 「왜 답할 수 없는지」와 근거 줄
  r16All: ['ol', '설치'], r16Pick: ['li', '설치'], r16Why: ['li', '설치'],
@@ -721,8 +732,8 @@ export const PICK = {
  relPart: '구성 요소,부품',  // relations.csv에서 구성 요소 → 부품 줄(시작,종료 칸이 이어진 글)
  clash: 'HYD-02:유압 펌프',  // classes 화면 「식별자가 겹친 곳」 카드의 머리(구성 요소 식별자 틀에 따라 — wo0421)
  seat02: 'HYD-02:주 펌프 (A)', // names 화면 그림의 HYD-02 펌프 자리 노드 id(같은 모델끼리 맞춘 이름 — wo0416 · wo0417)
- pumpItem: '유압 펌프 실물', // query 화면 대조 표의 HYD-02 펌프 실물 줄의 항목(wo0815) — 기대 답은 HYD-02 원자료 이름 「유압 펌프」로 적혔다(expected.csv 13행, 2장 R1)
- hyd04: '1,HYD-04,',     // expected.csv에서 HYD-04로 묻는 줄의 앞머리(wo0813)
+ pumpItem: '주 펌프 (A) 실물', // query 화면 대조 표의 HYD-02 펌프 실물 줄의 항목(wo0815) — 기대 답에는 원자료 이름 「유압 펌프 실물」로 적혔어도 대조 표의 짝 칸은 이름을 맞춘 이 글로 보인다(사본 result.json, opus 검토 2026-11-29)
+ hyd04: '1,HYD-04,', unit04: 'KP-2407-310', formCard: 'app/features/expected.csv:16', pump04Unit: '주 펌프 (A) 실물',   // R15b가 더한 HYD-04 펌프 실물 줄(components.csv:31의 일련번호 · 항목 이름 — wo0883 · wo0814), hyd04는 expected.csv에서 HYD-04로 묻는 줄의 앞머리(wo0813)
  noPart: '3,P-PMP-SEAL-X,', q4: '4,',
  codeLines: [10, 11, 15],   // wo05d-r1 R13 답이 짚은 quantity_rules.py 줄 — 같은 태그 10행 · 냉각수 유량 예외 11행 · 현장 지시계 15행(15~34행 묶음의 첫 설명 줄). 대본 wo0514의 차례대로
 };

@@ -22,10 +22,13 @@ export default async ctx => {
    await atPhrase(ctx, '근거 칸에는'); await mark(c, ctx, no, {cell: 4, shape: 'underline'});
    await atPhrase(ctx, '첫 번째 질문 줄은'); await mark(c, ctx, q1[0], {to: q1.at(-1)});
    await atPhrase(ctx, 'Codex 답을 다시 읽어 보면'); await cxMark(c, ctx, 'r15Q', 'underline');
+   await atPhrase(ctx, '정작 부탁 글에는'); await cxMark(c, ctx, 'r15Sent', 'box');   // 보낸 R15 말풍선 — 두 질문의 구분이 부탁 글에 없다
   }, {at: '더해진 줄을'});
+  const h1 = await linesHas(ctx, F, x => x.startsWith('1,HYD-01,'));
   await ctx.say('wo0882', async () => {
    await paste(c, ctx, askOf('wo0882'));
-   since = await send(c, ctx, '그대로 두라고 하고요');
+   await atPhrase(ctx, 'HYD-01 줄들과 같은 꼴로'); await mark(c, ctx, h1[0], {to: h1.at(-1)});   // 부탁 글이 본보기로 가리킨 HYD-01 질문 1 줄들
+   since = await send(c, ctx, '확인하겠다고 붙였어요');
   }, {at: '그래서 이번에는'});
  }
  const waited = [];

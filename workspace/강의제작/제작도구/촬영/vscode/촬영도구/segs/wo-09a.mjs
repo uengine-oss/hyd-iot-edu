@@ -1,5 +1,5 @@
 // 06-2 구간 09a(첫 페이지): 새 질문으로 한 바퀴 더 — 길잡이의 굽은 화살표를 덧긋고 R16(읽기 — 지금 스키마로 답할 수 없는 질문 후보 셋)을 보내고 답이 끝날 때까지.
-// 시작: 첫 페이지는 wo-08b 끝 화면(사이에 둘째 페이지 wo-08c) — 앞 take wo-08b. 끝: R16 답이 선 화면.
+// 시작: 첫 페이지는 wo-08f 끝 화면(사이에 둘째 페이지 wo-08g) — 앞 take wo-08f. 끝: R16 답이 선 화면.
 import {atPhrase} from './lab-common.mjs';
 import {ui, RESUME, QE, guideIn, seamOut, keepEnd, paste, send, answer, waitSay, askOf} from './wo-common.mjs';
 
