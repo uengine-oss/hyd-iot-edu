@@ -1,5 +1,5 @@
 // 06-2 구간 03f(첫 페이지): R5 답의 속성 쪽 보기(필수면 걸리는 줄 수 — 단위 · 한계, 센서 표 3행 · 메모 28행) · 단위 덩어리(HYD-03 PS1) · 자료형 후보 → R6(쓰기 — properties.csv)를 보내고 답이 끝날 때까지.
-// 시작: wo-03e 끝(R5 답이 선 화면, 앞 take를 준다). 끝: R6 답이 선 화면 → 녹화 뒤 사본 SEG=03f. 답을 짚는 글은 FIND(r5Unit · r5Limit · r5Ps1 · r5Types).
+// 시작: wo-03e 끝(R5 답이 선 화면, 앞 take를 준다). 끝: R6 답이 선 화면 → 녹화 뒤 사본 SEG=03f. 답을 짚는 글은 FIND(r5Unit · r5Limit · r5Raw · r5Conv · r5Types — wo03e-r1 답).
 import {atPhrase} from './lab-common.mjs';
 import {ui, RESUME, QE, guideIn, seamOut, keepEnd, open, tab, mark, cx, cxMark, toAnswer, paste, send, answer, waitSay, askOf} from './wo-common.mjs';
 
@@ -19,12 +19,14 @@ export default async ctx => {
    await atPhrase(ctx, '그래서 한계는'); await toAnswer(c, ctx);
   }, {at: '센서의 단위는 걸리는 줄이'});
   await ctx.say('wo0339', async () => {
-   await cxMark(c, ctx, 'r5Ps1', 'band');
-   await atPhrase(ctx, '그대로 담으면 18.2이고'); await cxMark(c, ctx, 'r5Ps1', 'underline', {scroll: false});
+   await cxMark(c, ctx, 'r5Raw', 'band');
+   await atPhrase(ctx, '그대로 담으면 18.2이고'); await cxMark(c, ctx, 'r5Raw', 'underline', {scroll: false});
+   await atPhrase(ctx, '한 단위로 맞추면 182'); await cxMark(c, ctx, 'r5Conv', 'underline');
+   await atPhrase(ctx, '나머지 하나는 HYD-04의'); await cxMark(c, ctx, 'r5Raw', 'underline');
    await atPhrase(ctx, '나머지 속성과 자료형은'); await cxMark(c, ctx, 'r5Types', 'band');
    await atPhrase(ctx, '이렇게 고른 것과 이유를'); await paste(c, ctx, askOf('wo0339'));
    since = await send(c, ctx, '속성 표를 채웁니다');
-  }, {at: 'Codex가 짚은 게'});
+  }, {at: 'Codex가 두 줄을 짚었는데'});
  }
  const waited = [];
  if (await waitSay(c, ctx, since, 'wo0396')) waited.push('wo0396');

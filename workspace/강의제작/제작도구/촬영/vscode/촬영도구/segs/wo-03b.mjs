@@ -15,8 +15,8 @@ export default async ctx => {
   await ctx.say('wo0324', async () => {
    await rowsOf(c, ctx, 'r3Class');
    await atPhrase(ctx, '그 대상에 딸린 값은 속성으로'); await rowsOf(c, ctx, 'r3Prop');
-   await atPhrase(ctx, '같은 말은 관계로'); await rowsOf(c, ctx, 'r3Rel');
-  }, {at: '설비, 구성 요소, 센서, 부품은'});
+   await atPhrase(ctx, '같은 말은 관계 후보로'); await rowsOf(c, ctx, 'r3Rel');
+  }, {at: '설비와 센서는'});
   const P = c.pen(PANELS);
   await ctx.say('wo0381', async () => {
    await cxMark(c, ctx, 'r3Groups', 'underline');
@@ -24,7 +24,7 @@ export default async ctx => {
    await atPhrase(ctx, '속성으로 두면 센서마다'); await guideHide(G); await P.draw('lt', 'l1', 'l2', 'l3', 'l4');
    await atPhrase(ctx, '유온을 대상 하나로'); await P.draw('rt', 'q');
    await atPhrase(ctx, '센서들을 거기에 이어'); await P.draw('r1', 'm1', 'r2', 'm2', 'r3', 'm3', 'r4', 'm4', 'mt');
-   await speechEnd(ctx); await P.hide(); await guideShow(G);
+   await atPhrase(ctx, '다만 Codex가 짚은 대로'); await P.hide(); await guideShow(G); await cxMark(c, ctx, 'r3NoAuto', 'underline');   // 녹화 답 wo03a-r1의 「클래스로 분리하는 것만으로 … 자동으로 줄지는 않습니다」
   }, {at: '열다섯 묶음으로'});
   await ctx.say('wo0337', async () => {
    await cxMark(c, ctx, 'r3SensorOpt', 'band'); await cxMark(c, ctx, 'r3SensorClash', 'band', {keep: true, point: false, scroll: false});

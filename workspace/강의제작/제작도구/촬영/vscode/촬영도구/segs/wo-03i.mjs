@@ -15,10 +15,11 @@ export default async ctx => {
   await ctx.say('wo0332', async () => {
    await cxIn(c, ctx, 'r5Read1', 0.15);   // 「VS Code로 돌아와 Codex 답을 굴려」 — R6 대화 위의 R5 답으로 올라간다
    await atPhrase(ctx, '설비는 구성 요소를 가진다'); await cxMark(c, ctx, 'r5Read1', 'band', {scroll: false});
-   await atPhrase(ctx, '구성 요소는 센서로'); await cxMark(c, ctx, 'r5Read2', 'band');
+   await atPhrase(ctx, '센서의 감시를'); await cxMark(c, ctx, 'r5Read2', 'band');
    await atPhrase(ctx, '센서는 물리량을'); await cxMark(c, ctx, 'r5Read3', 'band');
    await atPhrase(ctx, '구성 요소는 부품을'); await cxMark(c, ctx, 'r5Read4', 'band');
-   await atPhrase(ctx, '우리 첫 번째 질문이'); await c.emph({pen: 'q1'}, {shape: 'underline'});
+   await atPhrase(ctx, 'Codex도 짚었듯이'); await cxMark(c, ctx, 'r5Opp', 'underline');
+   await atPhrase(ctx, '첫 번째 질문이 설비에서'); await c.emph({pen: 'q1'}, {shape: 'underline'});
   }, {at: '아까 받은 답의'});
   await ctx.say('wo0334', async () => {
    await cxMark(c, ctx, 'r5CardAsset', 'underline');

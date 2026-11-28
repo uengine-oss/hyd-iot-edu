@@ -215,7 +215,7 @@ export const dataLines = async name => ['', ...(await fs.readFile(LAB + '/data/'
 // ── 터미널 ──
 // 터미널에서 글 from이 든 마지막 줄(after만큼 아래 줄)부터 그 뒤 글 to가 든 줄까지의 글자 자리(줄마다 하나) → 강조 대상 {rects}
 export const termRows = (c, ctx, from, to, after = 0) => c.serial(() => ctx.p.evaluate(({from, to, after}) => {
- const rs = [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')];
+ const rs = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')];
  let i0 = -1; rs.forEach((d, i) => { if (d.textContent.includes(from)) i0 = i; });
  const i1 = rs.findIndex((d, i) => i >= i0 && d.textContent.includes(to));
  if (i0 < 0 || i1 < 0) throw Error('터미널 줄 없음: ' + (i0 < 0 ? from : to));

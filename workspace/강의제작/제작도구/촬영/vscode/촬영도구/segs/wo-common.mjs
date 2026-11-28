@@ -25,7 +25,7 @@ const rep = (ctx, o) => ctx.report?.push({cue: ctx.cueId, fail: false, ...o});
 // 큐 나눔(판정 문서 「막힌 곳 ①」)을 대본에 넣은 뒤의 구간이다 — 나눔 전 큐 파일에는 wo0282 · wo0382~0385 · wo0484 · wo0485 · wo0582 · wo0681 · wo0881 · wo0981 · wo1081 · wo1082가 없다.
 export const SEGS = [
  ['01', 0], ['02a', 0, 'R1'], ['02b', 0, 'R2'], ['02c', 0, 'R2b'], ['02d', 0], ['02e', 1],
- ['03a', 0, 'R3'], ['03b', 0, 'R4'], ['03c', 0], ['03d', 1], ['03e', 0, 'R5'], ['03f', 0, 'R6'], ['03g', 0], ['03h', 1], ['03i', 0, 'R7'], ['03j', 0], ['03k', 1], ['03l', 0],
+ ['03a', 0, 'R3'], ['03b', 0, 'R4'], ['03c', 0, 'R4b'], ['03d', 1], ['03e', 0, 'R5'], ['03f', 0, 'R6'], ['03g', 0, 'R6b'], ['03h', 1], ['03i', 0, 'R7'], ['03j', 0], ['03k', 1], ['03l', 0],
  ['04a', 0], ['04b', 1], ['04c', 0, 'R8'], ['04d', 0, 'R9'], ['04e', 0], ['04f', 1],
  ['05a', 0, 'R10'], ['05b', 0, 'R11'], ['05c', 0, 'R12'], ['05d', 0, 'R13'], ['05e', 0], ['05f', 1],
  ['06a', 0], ['06b', 1], ['06c', 0, 'R14'], ['06d', 0],
@@ -61,6 +61,7 @@ export async function ui(ctx, page) {
  if (!ctx.rehearsal && (TEST || NOSEND || NOCMD)) throw Error('WO_TEST_LAB · WO_NOSEND · WO_NOCMD는 리허설(run.sh dry)에서만 준다 — 녹화하지 않고 멈춤 (segs/wo-common.mjs)');
  if (RESUME != null && !Number.isFinite(RESUME)) throw Error('WO_SINCE는 보낸 시각(ms 숫자) — 멈춘 take 폴더의 since.json 값 (segs/wo-common.mjs)');
  const web = ctx.p.url().startsWith('http');
+ if (!TEST && page === 0 && web) { const f = await ctx.p.evaluate(() => { const e = document.querySelector('.part.auxiliarybar .composite-bar .action-item.checked'); return e ? (e.querySelector('.action-label')?.getAttribute('aria-label') || e.textContent || '').trim() : null; }); if (!String(f).startsWith('Codex')) throw Error('오른쪽 칸 앞 탭이 Codex가 아니라 「' + f + '」 — 되돌리기(SEG=<구간> ./run.sh reset wo-reset.mjs)를 다시 부른다. Chat 탭이 저절로 앞에 나온 적이 있다(2026-11-29 wo03f-r1) (segs/wo-common.mjs ui)'); }
  if (!TEST && (page === 1 ? web : !web)) throw Error((page === 1 ? '둘째 페이지(결과 화면) 구간 — PAGE=1 ./run.sh …로 돌린다' : '첫 페이지(웹 VS Code) 구간 — PAGE 없이 돌린다') + ' (segs/wo-common.mjs ui)');
  return labUi(ctx);
 }
@@ -90,6 +91,7 @@ export async function open(c, ctx, rel) {
  const q = await c.explorerRow(name, level); await c.clickAt(q.x - 34, q.y); await c.key('Enter');
  await ctx.waitFor('document.querySelector(".tabs-container .tab.active .label-name")?.textContent === ' + JSON.stringify(name), 8000);
  await ctx.sleep(400);
+ if (await c.serial(() => ctx.p.evaluate(edScrollX)) > 0.5) stop(ctx, rel + '이 옆으로 굴린 채 열림 — 리허설이 굴려 둔 자리를 VS Code가 기억한 것이다. 그 파일을 열어 Home으로 왼쪽 끝에 두고 닫은 뒤 되돌리기를 다시 부른다');
 }
 // 열려 있는 탭을 앞에 둔다(탭을 누른다)
 export async function tab(c, ctx, name) {
@@ -159,6 +161,58 @@ export async function reveal(c, ctx, n, m = n) {
 }
 // 편집기 줄을 짚는 한 걸음: 그 줄을 보이는 칸에 들이고 강조한다
 export async function mark(c, ctx, n, o = {}) { await reveal(c, ctx, n, o.to ?? n); await c.emph(await ln(c, ctx, n, o), {shape: o.shape ?? 'band', keep: o.keep, point: o.point}); }
+// 페이지 안: 앞에 보이는 편집기를 옆으로 굴린 값(px — .lines-content의 left가 그 값만큼 음수다)
+export function edScrollX() {
+ const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(e => e.getBoundingClientRect().width > 0);
+ return ed ? -parseFloat(ed.querySelector('.lines-content')?.style.left || '0') || 0 : 0;
+}
+// 페이지 안: 편집기 n행의 글 조각 sub가 놓인 가로 자리(편집기 밖이어도 잘리지 않은 값)와 보이는 칸의 좌우 · 세로 가운데
+function edSubX({n, sub}) {
+ const norm = s => s.replace(/ /g, ' ');
+ const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(e => e.getBoundingClientRect().width > 0);
+ if (!ed) throw Error('보이는 편집기가 없음');
+ const A = ed.querySelector('.editor-scrollable').getBoundingClientRect();
+ const nums = [...ed.querySelectorAll('.margin-view-overlays .line-numbers')].map(e => ({k: Number(e.textContent.trim()), t: e.getBoundingClientRect().top})).filter(x => x.k).sort((a, b) => a.t - b.t);
+ const at = nums.findIndex(x => x.k === n); if (at < 0) throw Error('편집기에 ' + n + '행이 보이지 않음');
+ const top = nums[at].t, next = nums[at + 1]?.t ?? Infinity;
+ const els = [...ed.querySelectorAll('.view-lines .view-line')].filter(e => { const t = e.getBoundingClientRect().top; return t >= top - 2 && t < next - 2; });
+ const nodes = []; let all = '';
+ for (const el of els) { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let x; (x = w.nextNode());) { nodes.push([x, all.length]); all += norm(x.data); } }
+ const s = all.indexOf(sub); if (s < 0) throw Error(n + '행에 「' + sub + '」이 없음');
+ const pos = i => { const [x, o] = nodes.findLast(v => v[1] <= i); return [x, i - o]; };
+ const g = document.createRange(), a = pos(s), b = pos(s + sub.length - 1); g.setStart(a[0], a[1]); g.setEnd(b[0], b[1] + 1);
+ const r = g.getBoundingClientRect();
+ return {l: r.left, r: r.right, a: A.left, b: A.right, y: A.top + A.height * 0.55};
+}
+// 화살표 아래 편집기를 옆으로 dx px만큼 굴린다. 편집기는 휠 값의 크기와 상관없이 휠 한 번에 50px씩 굴러서(2026-11-29 실측 — 세로도 같다) 그만큼 휠을 잇달아 보낸다.
+async function wheelX(c, ctx, dx) {
+ const n = Math.ceil(Math.abs(dx) / 50), d = Math.sign(dx) * 100;
+ for (let i = 0; i < n; i++) await c.serial(() => ctx.p.mouse.wheel(d, 0));   // 쉬지 않고 잇달아 — 20ms씩 쉬면 1,500px에 3초가 걸려 말보다 늦었다(wo03c-r2)
+ await ctx.sleep(300);
+}
+// 편집기 오른쪽 밖에 있는 줄 안 조각을 짚는다: n행을 보이는 칸에 들이고, 조각이 칸 안에 들 때까지 편집기를 옆으로 굴린 뒤 강조한다.
+// 굴린 편집기는 그 구간 안에서 homeX로 왼쪽 끝에 돌려놓는다(keepEnd가 구간 끝의 옆 굴림을 잡는다).
+export async function markX(c, ctx, n, sub, o = {}) {
+ await reveal(c, ctx, n);
+ const look = () => c.serial(() => ctx.p.evaluate(edSubX, {n, sub})).catch(e => stop(ctx, String(e?.message ?? e).replace(/^page\.evaluate: (Error: )?/, '').split('\n')[0]));
+ let v = await look(), moved = false;
+ for (let k = 0; k < 4 && (v.r > v.b - 40 || v.l < v.a + 8); k++) {
+  if (!moved) { await c.move(v.a + (v.b - v.a) * 0.5, v.y); await c.gate(); await ctx.draw.end('굴리기'); moved = true; }
+  await wheelX(c, ctx, (v.l + v.r) / 2 - (v.a + (v.b - v.a) * 0.45));   // 조각을 칸 가운데쯤으로(오른쪽 끝에 붙이면 미니맵 옆이라 잘 안 보인다)
+  const w = await look(); if (Math.abs(w.l - v.l) < 0.5) break; v = w;
+ }
+ if (v.r > v.b - 24 || v.l < v.a) stop(ctx, '편집기를 옆으로 굴려도 ' + n + '행의 「' + sub + '」이 보이는 칸에 들지 않음');
+ await c.emph(await ln(c, ctx, n, {sub}), {shape: o.shape ?? 'underline', keep: o.keep, point: o.point});
+}
+// 옆으로 굴린 편집기를 왼쪽 끝(굴린 값 0)으로 돌려놓는다. 이미 0이면 아무것도 하지 않는다.
+export async function homeX(c, ctx) {
+ let sx = await c.serial(() => ctx.p.evaluate(edScrollX));
+ if (sx <= 0.5) return;
+ const y = await c.serial(() => ctx.p.evaluate(() => { const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(e => e.getBoundingClientRect().width > 0); const A = ed.querySelector('.editor-scrollable').getBoundingClientRect(); return [A.left + A.width * 0.5, A.top + A.height * 0.55]; }));
+ await c.move(y[0], y[1]); await c.gate(); await ctx.draw.end('굴리기');
+ for (let k = 0; k < 4 && sx > 0.5; k++) { await wheelX(c, ctx, -sx); sx = await c.serial(() => ctx.p.evaluate(edScrollX)); }
+ if (sx > 0.5) stop(ctx, '편집기를 왼쪽 끝으로 되돌리지 못함(옆 굴림 ' + sx + 'px)');
+}
 // 앞에 보이는 편집기의 데이터 줄(# 줄 · 칸 이름 줄 다음부터 끝까지) 번호 — Codex가 적은 줄을 셀 때
 export const dataRows = async (rel) => { const t = (await fsp.readFile(LAB + '/' + rel, 'utf8')).replace(/\r/g, '').split('\n'); const head = t.findIndex(x => x.trim() && !x.startsWith('#')); return {head: head + 1, first: head + 2, last: t.length - (t.at(-1) === '' ? 1 : 0), lines: t}; };
 // 파일에서 글이 starts로 시작하는 줄의 번호(편집기 줄 번호) — 하나가 아니면 멈춘다
@@ -175,7 +229,7 @@ export async function termFocus(c, ctx) {
  const z = () => c.serial(() => ctx.p.evaluate(() => { const a = document.activeElement; return !!a?.closest('.terminal-wrapper') && a.classList.contains('xterm-helper-textarea'); }));
  if (await z()) return;
  const q = await c.serial(() => ctx.p.evaluate(p => {
-  const rows = document.querySelector('.terminal-wrapper .xterm-rows'); if (!rows || !rows.checkVisibility()) return null;
+  const rows = document.querySelector('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *)'); if (!rows || !rows.checkVisibility()) return null;
   const l = [...rows.children].filter(d => d.textContent.includes(p)).pop() ?? [...rows.children].filter(d => d.textContent.trim()).pop();
   const b = (l ?? rows).getBoundingClientRect(); return {x: Math.min(b.x + 520, b.right - 40), y: b.y + b.height / 2};
  }, PROMPT));
@@ -190,7 +244,7 @@ export async function cmdDone(ctx, since, timeout = 30000) {
  const t0 = Date.now();
  for (;;) {
   const m = await fsp.stat(LAB + '/output/result.json').then(s => s.mtimeMs, () => 0);
-  const ready = m >= since - 50 && await ctx.serial(() => ctx.p.evaluate(p => { const rows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean); return !!rows.length && rows.at(-1).endsWith(p); }, PROMPT));
+  const ready = m >= since - 50 && await ctx.serial(() => ctx.p.evaluate(p => { const rows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean); return !!rows.length && rows.at(-1).endsWith(p); }, PROMPT));
   if (ready) return;
   if (Date.now() - t0 > timeout) stop(ctx, '명령이 ' + Math.round(timeout / 1000) + '초 안에 끝나지 않음(output/result.json · 프롬프트)');
   await ctx.sleep(150);
@@ -201,12 +255,14 @@ export async function command(c, ctx, cmd, phrase = null, enter = null) {
  if (phrase) await atPhrase(ctx, phrase);
  await typeCmd(c, ctx, cmd);
  if (enter) await atPhrase(ctx, enter);
- if (NOCMD) { rep(ctx, {op: 'key', target: 'Enter(WO_NOCMD — 누르지 않음)'}); return Date.now(); }
+ if (NOCMD) { rep(ctx, {op: 'key', target: 'Enter(WO_NOCMD — 누르지 않음)'}); ctx.__cmdSkipped = true; return Date.now(); }
  const t = Date.now(); await c.key('Enter'); await cmdDone(ctx, t);
  return t;
 }
 // 터미널에서 text가 든 마지막 줄(강조 대상 — 그 줄 글자만큼)
-export const termRow = text => ({sel: '.terminal-wrapper .xterm-rows > div', has: text, pick: 'last', tight: true});
+export const termRow = text => ({sel: '.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div', has: text, pick: 'last', tight: true});
+// 터미널 줄 강조 — WO_NOCMD 리허설에서 앞 명령을 치지 않았으면 그 출력이 없으므로 찾지 않고 기록만 남긴다(녹화에서는 늘 찾는다)
+export async function termMark(c, ctx, text, o = {}) { if (NOCMD && ctx.__cmdSkipped) { rep(ctx, {op: 'emph', target: '터미널 「' + text + '」(WO_NOCMD — 명령을 치지 않아 확인하지 않음)'}); return; } await c.emph(termRow(text), {shape: o.shape ?? 'underline', ...(o.phrase ? {phrase: o.phrase} : {}), keep: o.keep, point: o.point}); }
 
 // ── 결과 화면(둘째 페이지) ──
 // 구간 시작(녹화 전): 둘째 페이지에 이 랩의 결과 화면이 열려 있는지 보고 맨 위로 올린다. 학생 화면처럼 F5 앞의 옛 화면이다(새로 고침은 구간 안의 f5).
@@ -235,6 +291,7 @@ export async function pageTo(c, ctx, get, top = 130, bottom = 900) {
   const q = await get(); const y = q.y ?? q.box?.[1] ?? q.rects?.[0]?.[1];
   if (y > top && y < bottom) return q;
   if (last !== null && Math.abs(y - last) < 1) { if (y > 60 && y < 1037 - 60) return q; break; }   // 문서 끝 · 맨 위라 더 굴러가지 않으면 화면 안에 있는 것으로 됐다
+  if (last === null) await ctx.draw.end('굴리기');   // 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다(편집기 reveal과 같다 — wo03d-r1에서 앞 밑줄이 제자리에 남은 채 내용만 올라갔다)
   last = y;
   await c.serial(() => ctx.p.mouse.wheel(0, y >= bottom ? 240 : -240)); await ctx.sleep(400);
  }
@@ -370,7 +427,7 @@ export async function cx(c, ctx, key) {
  return last === 'last' ? l.at(-1) : l[0];
 }
 export async function cxAll(c, ctx, key) {
- const [css, has] = FIND[key] ?? stop(ctx, 'FIND 표에 「' + key + '」이 없음'), l = await codexBoxes(c, ctx, css, has);
+ const [css, has, , re] = FIND[key] ?? stop(ctx, 'FIND 표에 「' + key + '」이 없음'), l = (await codexBoxes(c, ctx, css, has)).filter(b => !re || re.test(b.text));   // 넷째 칸 = 요소 글 전체에 맞출 정규식(표의 줄을 첫 칸 · 분류로 고를 때)
  if (!l.length) stop(ctx, 'Codex 답에서 「' + has + '」이 든 ' + css + '이 없음 — 녹화한 답을 보고 FIND.' + key + '를 고친다');
  return l;
 }
@@ -471,6 +528,7 @@ export const Q = ['q1', 'q2', 'q3'], QE = ['q1', 'q2', 'q3', 'exp', 'expT'];
 // 모듈이 끝까지 돈 take만 적는다(멈춘 take는 적지 않는다). 리허설 · 녹화 모두 적고, 나중에 적은 것이 이긴다.
 export async function keepEnd(c, ctx, seg) {
  if ((await c.serial(() => codexScrollX(ctx.p))).length) stop(ctx, '구간 끝에 Codex 답의 표가 옆으로 굴려진 채 남음 — 그 구간 안에서 cxLeft로 돌려놓는다(되돌리기는 옆 굴림을 0으로 둔다)');
+ if (await c.serial(() => ctx.p.evaluate(edScrollX)) > 0.5) stop(ctx, '구간 끝에 편집기가 옆으로 굴려진 채 남음 — 그 구간 안에서 homeX로 돌려놓는다');
  const s = await c.serial(() => ctx.p.evaluate(p => {
   const tabs = [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent);
   const active = document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null;
@@ -480,9 +538,10 @@ export async function keepEnd(c, ctx, seg) {
   const path = [], open = []; let selected = null;
   for (const e of document.querySelectorAll('.explorer-folders-view .monaco-list-row')) { const l = Number(e.getAttribute('aria-level')); path.length = l - 1; path[l - 1] = e.querySelector('.label-name')?.textContent.trim(); if (e.getAttribute('aria-expanded') === 'true') open.push(path.slice(0, l).join('/')); if (e.classList.contains('selected')) selected = path.slice(0, l).join('/'); }
   const term = !!document.querySelector('.terminal-wrapper')?.checkVisibility();
-  const termRows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd());   // 보이는 터미널 줄(되돌리기가 같은지 견준다)
+  const termRows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd());   // 보이는 터미널 줄(되돌리기가 같은지 견준다)
   const cmd = termRows.map(l => { const i = l.indexOf(p); return i >= 0 ? l.slice(i + p.length).trim() : ''; }).filter(Boolean).pop() ?? null;
-  return {tabs, active, top, scroll, selected, open, term, cmd, termRows};
+  const tabsX = document.querySelector('.part.editor .tabs-container')?.scrollLeft ?? null;   // 탭 줄을 옆으로 굴린 값 — 되돌리기가 탭을 닫고 다시 열면 이 값이 달라져 이음새에서 탭 줄이 튀었다(wo03e-r1 → wo03f-r2)
+  return {tabs, active, top, scroll, selected, open, term, cmd, termRows, tabsX};
  }, PROMPT));
  s.focus = await c.serial(() => ctx.p.evaluate(zoneInPage));   // 입력 초점 자리(codex · editor · terminal …) — 되돌리기가 되살린다. 편집기에 초점이 있으면 커서가 놓인 낱말에 회색 상자가 떠 이음새에서 튀었다(2026-11-29 02b → 02c)
  const dir = ctx.out.replace(/\\/g, '/').replace(/\/[^/]+$/, '') + '/_wo';
@@ -622,11 +681,15 @@ export const FIND = {
  // R2 답(wo0208): 적었다는 말
  r2Done: ['p', 'expected.csv'],
  // R3 답(wo0324 · wo0381 · wo0337): 첫째 덩어리(낱말 가르기 표)의 클래스 · 속성 · 관계 줄, 둘째 덩어리(속성으로만 둘 때 묶음 수), 셋째 덩어리(식별자 선택지 — 센서 · 구성 요소 · 부품)
- r3Class: ['tr', '| 클래스'], r3Prop: ['tr', '속성'], r3Rel: ['tr', '관계'], r3Groups: ['p', '15'], r3SensorOpt: ['tr', '태그만'], r3SensorClash: ['tr', '설비 코드와 태그'], r3CompOpt: ['tr', '구성 요소'], r3PartOpt: ['tr', '사내 품번'],
+ // wo03a-r1 답: 첫 표의 줄 글은 「낱말 + 분류 + 원자료 + 메모」가 이어진 글 — 클래스(설비 · 센서)와 클래스 후보(구성 요소 · 부품), 속성(단위·정상값·한계), 관계 후보(속함 · 감시함 · 쓰임). 묶음 수는 둘째 덩어리 표의 칸 「15묶음」, 식별자 선택지는 셋째 덩어리 표
+ r3Class: ['tr', '클래스', null, /^(설비|구성 요소|센서|부품)클래스/], r3Prop: ['tr', '속성', null, /^단위·정상값·한계속성/], r3Rel: ['tr', '관계 후보', null, /^(구성 요소가 설비에 속함|센서가 구성 요소를 감시함|부품이 구성 요소에 쓰임)관계 후보/], r3Groups: ['td', '15묶음', 0], r3NoAuto: ['p', '자동으로 줄지는 않습니다'],
+ r3SensorOpt: ['tr', '태그만', 'last'], r3SensorClash: ['tr', '설비코드 + 태그', 'last'], r3CompOpt: ['tr', '설비코드 + 구성요소'], r3PartOpt: ['tr', '사내 품번', 0],
  // R5 답(wo0330 · wo0339 · wo0332 · wo0334 · wo0341 · wo0335): 속성 덩어리의 단위 · 한계 줄, 단위 덩어리의 HYD-03 PS1 줄, 자료형 후보, 관계 문장 넷, 카디널리티 줄, 적어도 하나 줄
- r5Unit: ['tr', '단위'], r5Limit: ['tr', '한계'], r5Ps1: ['tr', 'HYD-03'], r5Types: ['table', '자료형'],
- r5Read1: ['li', '가진다'], r5Read2: ['li', '감시된다'], r5Read3: ['li', '잰다'], r5Read4: ['li', '쓴다'],
- r5CardAsset: ['tr', '설비 → 구성 요소'], r5CardSensor: ['tr', '센서 → 물리량'], r5CardPart: ['tr', '구성 요소 → 부품'], r5Least: ['table', '적어도 하나'], r5LeastPart: ['tr', '부품'],
+ // wo03e-r1 답: 대화 위쪽 R3 답에도 「단위 · 한계」가 든 표 줄이 있어 R5 줄 머리 글(「센서 · 단위」 …)로 고른다. 단위 덩어리는 「적힌 그대로」 · 「기준 단위로 환산」 두 줄(HYD-03:PS1 · HYD-04:EPS1이 한 칸에),
+ // 관계 덩어리는 방향 · 읽는 문장 · 개수 · 카디널리티가 한 표(읽는 문장은 td), 그 아래 반대 방향 문단, 적어도 하나 표의 머리는 「선택지와 걸리는 원자료」
+ r5Unit: ['tr', '센서 · 단위'], r5Limit: ['tr', '센서 · 한계', 0], r5Raw: ['tr', '적힌 그대로'], r5Conv: ['tr', '기준 단위로 환산'], r5Types: ['table', '자료형'],
+ r5Read1: ['td', '설비는 구성 요소를 가진다'], r5Read2: ['td', '센서의 감시를 받는다'], r5Read3: ['td', '센서는 물리량을 잰다'], r5Read4: ['td', '부품을 사용한다'], r5Opp: ['p', '반대 방향으로'],
+ r5CardAsset: ['tr', '설비 → 구성 요소'], r5CardSensor: ['tr', '센서 → 물리량'], r5CardPart: ['tr', '구성 요소 → 부품'], r5Least: ['table', '선택지와 걸리는 원자료'], r5LeastPart: ['tr', '구성 요소–부품'],
  // R8 답(wo0422 · wo0409): 겹친 까닭 · 일련번호를 넣으면 걸리는 줄 · 속성으로 두는 길 · 실물을 두는 길 · 추천 · 끝 문장
  r8Why: ['p', '설비 코드'], r8Serial: ['p', '35'], r8Attr: ['strong', '속성으로'], r8Unit: ['strong', '실물을'], r8Rec: ['strong', '추천'], r8End: ['p', '결정은 아닙니다'],
  // R10 답(wo0505): 하나로 묶는 쪽 · 그 안의 센서 수 · 나누는 쪽 · HYD-07 지시계가 드는 묶음
@@ -650,7 +713,9 @@ export const PICK = {
  installed: 'installed', // 설치일 속성 이름(wo0914 · wo0916 — Codex가 이름을 스스로 지었으면 그 이름)
  limit: 'limit',         // 센서 한계 속성 이름(wo0331 · wo0605 — 3장에서 Codex가 지은 이름)
  tag: 'tag', unit: 'unit',
- idSensor: '{설비코드}:{태그}', idComp: '{설비코드}:{구성요소}', idPart: '{품번}', idQty: '{물리량}', idUnit: '{일련번호}',
+ idSensor: '{설비코드}:{태그}', idComp: '{설비코드}:{구성요소}', idPart: '{품번}',
+ idQty: '{물리량}', idUnit: '{일련번호}',
+ idSensorAsked: '설비코드 + 태그', idCompAsked: '설비코드 + 구성요소', idPartAsked: '품번',   // R4 답(wo03b-r1)이 처음 적은 꼴 — wo0326 · wo0386이 짚는다(R4b가 위의 {칸} 꼴로 고친다)
  relUnit: '구성 요소,', // relations.csv에서 자리 → 실물 줄의 칸(시작 · 종료 클래스 — 이 글과 '실물'이 함께 든 줄)
  relPart: '구성 요소,부품',  // relations.csv에서 구성 요소 → 부품 줄(시작,종료 칸이 이어진 글)
  clash: 'HYD-02:유압 펌프',  // classes 화면 「식별자가 겹친 곳」 카드의 머리(구성 요소 식별자 틀에 따라 — wo0421)

@@ -12,8 +12,8 @@ export default async ctx => {
  await ctx.begin();
  await ctx.say('wo0421', async () => {
   await f5(c, ctx, 'classes', G);
-  await atPhrase(ctx, '여전히 걸려 있습니다'); await c.emph(verdict(), {shape: 'underline'});
-  await atPhrase(ctx, '겹친 곳은'); const h = await pageTo(c, ctx, () => card(c, ctx, PICK.clash, 'head')); await c.emph({box: h.box}, {shape: 'underline'});
+  await atPhrase(ctx, '겹친 곳이 여전히'); await c.emph(verdict(), {shape: 'underline'});
+  await atPhrase(ctx, 'HYD-02의 유압 펌프이고'); const h = await pageTo(c, ctx, () => card(c, ctx, PICK.clash, 'head')); await c.emph({box: h.box}, {shape: 'underline'});
   await atPhrase(ctx, '13행과 14행이라고'); await c.emph({box: (await card(c, ctx, PICK.clash, {li: '겹친 원자료 행', chip: 'components.csv:13'})).box}, {shape: 'underline'});
   await atPhrase(ctx, '인스턴스 하나로 합쳐져요'); await pageTo(c, ctx, () => c.serial(() => ctx.p.evaluate(() => { const r = document.querySelector('.verdict span').getBoundingClientRect(); return {x: r.x, y: r.y}; })));
   await c.emph(verdictSub(), {shape: 'underline', phrase: '겹친 식별자 하나는 인스턴스 하나가 됩니다'});

@@ -64,22 +64,22 @@ const measure = p => p.evaluate(PROMPT => {
  const stack = [], expanded = [];
  for (const r of rows) { stack.length = r.level - 1; stack[r.level - 1] = r.name; if (r.exp === 'true') expanded.push(stack.slice(0, r.level).join('/')); }
  const tabs = [...document.querySelectorAll('.tabs-container .tab')].map(t => ({name: t.querySelector('.label-name')?.textContent ?? '', active: t.classList.contains('active'), title: t.getAttribute('title') ?? t.querySelector('[title]')?.getAttribute('title') ?? ''}));
- const term = [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(l => l.includes(PROMPT + ' python')).pop();
- const termRows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/ /g, ' ').trimEnd());
+ const term = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(l => l.includes(PROMPT + ' python')).pop();
+ const termRows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/ /g, ' ').trimEnd());
  return {expanded, tabs, term: term ? term.slice(term.indexOf(PROMPT) + PROMPT.length).trim() : null, termRows, terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(), folder: new URL(location.href).searchParams.get('folder')};
 }, PROMPT);
 const tabPath = t => { const m = t.title.replace(/\\/g, '/').match(/graph-lab\/(.+)$/); const p = m ? m[1] : NAMES[t.name]; if (!p) stop('탭 「' + t.name + '」의 경로를 알 수 없음 — wg-state.mjs NAMES에 더한다'); return p; };
-const waitPrompt = async p => { for (let k = 0; k < 60; k++) { if (await p.evaluate(P => [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].some(d => d.textContent.includes(P)), PROMPT)) return; await p.waitForTimeout(500); } stop('새 터미널의 프롬프트(' + PROMPT + ')가 30초 안에 뜨지 않음'); };
+const waitPrompt = async p => { for (let k = 0; k < 60; k++) { if (await p.evaluate(P => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].some(d => d.textContent.includes(P)), PROMPT)) return; await p.waitForTimeout(500); } stop('새 터미널의 프롬프트(' + PROMPT + ')가 30초 안에 뜨지 않음'); };
 async function terminalFresh(p) {
  for (let k = 0; k < 4; k++) { await palette(p, 'Terminal: Kill All Terminals'); await p.waitForTimeout(1500); if (!(await p.evaluate(() => document.querySelectorAll('.terminal-tabs-entry, .single-terminal-tab').length || document.querySelector('.terminal-wrapper')?.checkVisibility()))) break; }
  await palette(p, 'Terminal: Create New Terminal'); await waitPrompt(p); await p.waitForTimeout(1000);
 }
 async function typeInTerminal(p, text) {
- const r = await p.evaluate(P => { const l = [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].filter(d => d.textContent.includes(P)).pop(); const b = l.getBoundingClientRect(); return {x: b.x + 420, y: b.y + b.height / 2}; }, PROMPT);
+ const r = await p.evaluate(P => { const l = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].filter(d => d.textContent.includes(P)).pop(); const b = l.getBoundingClientRect(); return {x: b.x + 420, y: b.y + b.height / 2}; }, PROMPT);
  await p.mouse.click(r.x, r.y); await focusedIn(p, 'terminal', '터미널 명령 ' + text);
  const t0 = Date.now(); await p.keyboard.type(text, {delay: 10}); await focusedIn(p, 'terminal', '터미널 Enter'); await p.keyboard.press('Enter');
  for (;;) {
-  const m = await fs.stat(LAB + '/output/result.json').then(s => s.mtimeMs, () => 0), last = await p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean).pop() ?? '');
+  const m = await fs.stat(LAB + '/output/result.json').then(s => s.mtimeMs, () => 0), last = await p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean).pop() ?? '');
   if (m >= t0 - 300 && last.endsWith(PROMPT)) return;
   if (Date.now() - t0 > 120000) stop('터미널 명령이 120초 안에 끝나지 않음: ' + text);
   await p.waitForTimeout(300);

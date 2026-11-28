@@ -43,8 +43,8 @@ export default async ctx => {
   await unfold(c, ctx, 'app', 1); await unfold(c, ctx, 'features', 2);
   for (const [i, f] of FEATURES.entries()) await c.emph(label(f), {shape: 'band', keep: i > 0, point: i === 0});
   // 다시 연 창의 터미널: 되살아난 터미널이 보이면 그대로, 없으면 위 메뉴로 새 터미널을 연다(조작 칸에 없는 조작 — 판정 문서 「미검증」)
-  for (let k = 0; k < 16 && !(await c.serial(() => ctx.p.evaluate(p => [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].some(d => d.textContent.includes(p)), PROMPT))); k++) await ctx.sleep(500);
-  if (!(await c.serial(() => ctx.p.evaluate(p => [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].some(d => d.textContent.includes(p)), PROMPT)))) { await newTerminal(c, ctx); await ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows > div")].some(d => d.textContent.includes(' + JSON.stringify(PROMPT) + '))', 20000); }
+  for (let k = 0; k < 16 && !(await c.serial(() => ctx.p.evaluate(p => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].some(d => d.textContent.includes(p)), PROMPT))); k++) await ctx.sleep(500);
+  if (!(await c.serial(() => ctx.p.evaluate(p => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].some(d => d.textContent.includes(p)), PROMPT)))) { await newTerminal(c, ctx); await ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div")].some(d => d.textContent.includes(' + JSON.stringify(PROMPT) + '))', 20000); }
   await command(c, ctx, 'python run.py parts');
  }, {at: '파일 메뉴에서 폴더를'});
  await ctx.say('wo1083', async () => {

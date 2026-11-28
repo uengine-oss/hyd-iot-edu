@@ -125,7 +125,7 @@ const xshow = async (c, ctx, name, level, like = false) => {
  for (let n = 0; n < 12; n++) {
   const q = await xrow(c, ctx, name, level, like);
   if (!q.out) return q;
-  if (!n) { await c.move(q.vx, q.vy); await c.gate(); }
+  if (!n) { await c.move(q.vx, q.vy); await c.gate(); await ctx.draw.end('굴리기'); }   // 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다(06-2 wo03d-r1)
   await c.serial(() => ctx.p.mouse.wheel(0, q.out * 180)); await ctx.sleep(400);
  }
  stop(ctx, '탐색기를 굴려도 줄 「' + name + '」이 보이지 않음');
@@ -222,7 +222,7 @@ export const gotoLine = (n, seen) => async (c, ctx) => {
 
 // ── 터미널 ── 명령은 학생과 같은 글자로 친다(--no-open을 붙이지 않는다 — 영상 V-3).
 export const PROMPT = 'graph-lab>';
-const termRows = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd())));
+const termRows = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd())));
 export const cmd = text => async (c, ctx) => { const q = await termLine(c, ctx, PROMPT); await c.clickAt(q.x + 300, q.y); if (NOCMD) { rep(ctx, {op: 'type', target: '터미널(WG_NOCMD — 치지 않음)', text}); return; } await c.typeKeys(text); };
 export const enter = async (c, ctx) => { if (NOCMD) { rep(ctx, {op: 'key', target: 'Enter(WG_NOCMD — 누르지 않음)'}); ctx.__wg.nocmd = true; return; } await c.key('Enter'); ctx.__wg.ran = Date.now(); };
 // 명령이 끝나기를 기다린다: 결과 파일이 Enter 뒤에 다시 쓰이고 터미널 끝 줄이 빈 프롬프트로 돌아올 때(앞 실행의 「결과: …」 줄이 화면에 남아 있어 그 글로는 가릴 수 없다).
@@ -244,7 +244,7 @@ export const T = (has, shape = 'underline', o = {}) => async (c, ctx) => {
 };
 const termHas = async (c, ctx, text) => (await termRows(c, ctx)).some(r => r.includes(text));
 // 터미널이 보이지 않으면 위 메뉴 줄로 새로 연다(폴더를 다시 연 뒤 — 13장).
-export const termEnsure = async (c, ctx) => { if (await c.serial(() => ctx.p.evaluate(() => !!document.querySelector('.terminal-wrapper')?.checkVisibility()))) return; await newTerminal(c, ctx); await ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows > div")].some(d => d.textContent.includes(' + JSON.stringify(PROMPT) + '))', 20000); };
+export const termEnsure = async (c, ctx) => { if (await c.serial(() => ctx.p.evaluate(() => !!document.querySelector('.terminal-wrapper')?.checkVisibility()))) return; await newTerminal(c, ctx); await ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div")].some(d => d.textContent.includes(' + JSON.stringify(PROMPT) + '))', 20000); };
 
 // ── 폴더 닫고 다시 열기(13장 — 미검증: 메뉴 글자는 UI 표) ──
 const menuHas = async (c, ctx, has) => {
@@ -312,7 +312,7 @@ export const IU = (phrase, shape = 'underline') => async (c, ctx) => {
   if (hs.length !== 1) stop(ctx, 'Codex 입력칸에 「' + phrase + '」이 ' + hs.length + '곳 — 부탁 글(wg-common.mjs ASK)과 같은 글자인지 본다');
   const h = hs[0], dy = h[0][1] < top ? -80 : h.at(-1)[1] + h.at(-1)[3] > bot ? 80 : 0;
   if (!dy) return emph(c, ctx, {rects: h}, shape);
-  if (!n) await c.move(i.x, i.y);
+  if (!n) { await c.move(i.x, i.y); await ctx.draw.end('굴리기'); }
   await c.serial(() => ctx.p.mouse.wheel(0, dy)); await ctx.sleep(350);
  }
  stop(ctx, 'Codex 입력칸을 굴려도 「' + phrase + '」이 보이지 않음');

@@ -60,7 +60,7 @@ const labOf = key => { const l = LABS[key]; if (!l) throw Error('LABS에 없는 
 const aimed = (ctx, name, q) => { (ctx.__aims ??= []).push({...q, name}); if (ctx.__aims.length > 16) ctx.__aims.shift(); return {x: q.x, y: q.y}; };
 // 터미널에서 글이 text를 담은 마지막 줄의 앞쪽
 export const termLine = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => {
- const rows = document.querySelector('.terminal-wrapper .xterm-rows');
+ const rows = document.querySelector('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *)');
  if (!rows) throw Error('터미널 줄을 DOM에서 읽을 수 없음 — terminal.integrated.gpuAcceleration을 off로');
  const l = [...rows.children].filter(d => d.textContent.includes(text)).pop();
  if (!l) throw Error('터미널 줄 없음: ' + text);
@@ -70,7 +70,7 @@ export const termLine = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => 
 // 터미널에서 text가 담긴 줄이 보일 때까지 터미널 위에서 휠을 굴린다(up = 위로). 출력이 터미널 높이보다 길어 짚을 줄이 밀려 올라갔을 때 쓴다(회귀 dry p308-0210).
 // 터미널은 DOM에 보이는 줄만 그리므로, 줄을 찾으면 화면 안이다.
 export async function termScrollTo(c, ctx, text, up = true) {
- const seen = () => c.serial(() => ctx.p.evaluate(text => [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].some(d => d.textContent.includes(text)), text));
+ const seen = () => c.serial(() => ctx.p.evaluate(text => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].some(d => d.textContent.includes(text)), text));
  if (await seen()) return;
  const w = await c.serial(() => ctx.p.evaluate(() => { const b = document.querySelector('.terminal-wrapper').getBoundingClientRect(); return {x: b.x + b.width * 0.6, y: b.y + b.height / 2}; }));
  await c.move(w.x, w.y); await c.gate();
@@ -78,7 +78,7 @@ export async function termScrollTo(c, ctx, text, up = true) {
  throw Error('터미널을 굴려도 줄이 보이지 않음: ' + text);
 }
 // 터미널에 text가 담긴 줄이 뜰 때까지 기다린다
-export const termWait = (ctx, text, timeout = 15000) => ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows > div")].some(d => d.textContent.includes(' + JSON.stringify(text) + '))', timeout);
+export const termWait = (ctx, text, timeout = 15000) => ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div")].some(d => d.textContent.includes(' + JSON.stringify(text) + '))', timeout);
 // 편집기에서 글이 text로 시작하는 줄의 앞쪽(영역 = 편집기의 보이는 줄 칸 — 미리 그려 둔 줄이라도 그 칸 밖이면 화면 밖이다)
 export const lineAt = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => {
  const l = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].find(e => e.textContent.replace(/\u00a0/g, ' ').startsWith(text));
@@ -163,6 +163,8 @@ export async function palette(p, name, file = false) {
 }
 
 // 오른쪽 칸의 탭 「Chat | Codex」 가운데 Codex를 앞에 둔다(학생 화면처럼 두 탭이 다 있고, 새 프로필은 Chat이 앞에 있다). Codex 탭이 없으면 멈춘다.
+// 오른쪽 칸에서 앞에 있는 탭의 이름(Codex · Chat …) — 없으면 null
+export const auxFront = p => p.evaluate(() => { const e = [...document.querySelectorAll('.part.auxiliarybar .composite-bar .action-item.checked')][0]; return e ? (e.querySelector('.action-label')?.getAttribute('aria-label') || e.textContent || '').trim() : null; });
 export async function showCodex(p) {
  const tab = () => p.evaluate(() => { const e = [...document.querySelectorAll('.part.auxiliarybar .composite-bar .action-item')].find(x => (x.querySelector('.action-label')?.getAttribute('aria-label') || x.textContent || '').trim().startsWith('Codex')); if (!e) return null; const b = e.getBoundingClientRect(); return {x: b.x + b.width / 2, y: b.y + b.height / 2, on: e.classList.contains('checked')}; });
  let t = null; for (let k = 0; k < 20 && !(t = await tab()); k++) await p.waitForTimeout(1000);
@@ -482,7 +484,7 @@ export const tableHead = (c, ctx, name) => c.serial(() => ctx.p.evaluate(name =>
 // 강조 대상(c.emph의 첫 인자): 편집기에서 글이 text로 시작하는 줄 · 터미널에서 text가 든 마지막 줄(둘 다 그 줄의 글자가 차지한 폭만큼) · 결과 화면 표에서 첫 칸이 key인 줄(n을 주면 그 줄의 n번째 칸) · Codex 패널 안의 비율 상자(웹뷰라 글을 잴 수 없다 — 녹화 답 화면을 보고 정한다)
 export const em = {
  line: text => ({sel: '.editor-instance .view-lines .view-line', starts: text, tight: true}),
- term: text => ({sel: '.terminal-wrapper .xterm-rows > div', has: text, pick: 'last', tight: true}),
+ term: text => ({sel: '.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div', has: text, pick: 'last', tight: true}),
  row: (key, n = null) => ({sel: 'tbody tr', cell: [0, key], ...(n == null ? {} : {child: n})}),
  codex: (x0, y0, x1, y1) => ({codex: [x0, y0, x1, y1]}),
  box: b => ({box: [b.x, b.y, b.w, b.h]}),   // codexBoxes가 잰 Codex 답 안 요소 상자

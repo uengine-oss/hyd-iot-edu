@@ -10,7 +10,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {openPage, folderUrl, VIEW, NAV, WORK} from '../page.mjs';
 import {LABS, palette, focusedIn, trustFolder, showCodex, zoneInPage} from './lab-common.mjs';
-import {SEGS, SNAP, RESULT, codexScrollX} from './wo-common.mjs';
+import {SEGS, SNAP, RESULT, codexScrollX, edScrollX} from './wo-common.mjs';
 
 const seg = process.env.SEG ?? '', i = SEGS.findIndex(s => s.name === seg);
 if (i < 0) throw Error('SEG=' + seg + ' — 구간 이름(' + SEGS.map(s => s.name).join(' · ') + ') (segs/wo-reset.mjs)');
@@ -60,6 +60,15 @@ if (S.page === 1) {
    if (!r) throw Error('탐색기에 폴더 ' + f + '가 없음 (segs/wo-reset.mjs)');
    if (!r.open) { await p.mouse.click(r.x, r.y); await p.waitForTimeout(500); }
   }
+  // 닫기 전에 옆으로 굴린 탭은 왼쪽 끝으로 — VS Code는 닫은 파일의 굴린 자리를 기억해, 다음에 열 때 옆으로 굴린 채 연다(2026-11-29 wo03c-dry3이 굴린 채 멈춘 classes.csv)
+  for (const name of await p.evaluate(() => [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent))) {
+   const t = await p.evaluate(n => { const e = [...document.querySelectorAll('.tabs-container .tab')].find(x => x.querySelector('.label-name')?.textContent === n); const b = e?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height / 2}; }, name);
+   if (!t) continue; await p.mouse.click(t.x, t.y); await p.waitForTimeout(400);
+   if (await p.evaluate(edScrollX) <= 0.5) continue;
+   const e = await p.evaluate(() => { const b = [...document.querySelectorAll('.part.editor .editor-instance')].map(x => x.querySelector('.editor-scrollable').getBoundingClientRect()).find(r => r.width > 0); return {x: b.x + 200, y: b.y + 40}; });
+   await p.mouse.click(e.x, e.y); await p.keyboard.press('Home'); await p.waitForTimeout(400);
+   if (await p.evaluate(edScrollX) > 0.5) throw Error('탭 ' + name + '을 왼쪽 끝으로 되돌리지 못함 (segs/wo-reset.mjs)');
+  }
   await palette(p, 'View: Close All Editors');
   // 탭은 끝 화면의 차례대로 연 뒤 앞 탭을 한 번 더 불러 앞에 둔다 — 앞 탭을 마지막에 새로 열면 탭 줄의 차례가 바뀌어 이음새에서 튄다(새 탭은 앞 탭 오른쪽에 열린다)
   for (const name of [...st.tabs, ...(st.active ? [st.active] : [])]) await palette(p, rel(name), true);
@@ -70,6 +79,9 @@ if (S.page === 1) {
    const now = () => p.evaluate(() => -parseFloat([...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0).querySelector('.lines-content').style.top));
    for (let k = 0; k < 80; k++) { const d = st.scroll - await now(); if (Math.abs(d) < 0.5) break; await p.mouse.wheel(0, Math.sign(d) * 10); await p.waitForTimeout(250); }
   }
+  // 탭 줄을 끝 화면과 같은 값만큼 옆으로 굴린다(탭을 닫고 다시 열면 앞 탭을 보이려고 탭 줄이 제멋대로 굴러, 이음새에서 탭 줄이 두 칸 밀렸다 — wo03e-r1 → wo03f-r2).
+  // 탭 줄 위 휠은 한 번에 약 50px씩만 굴러 끝 화면 값(VS Code가 앞 탭을 보이려고 정한 값)에 맞출 수 없어, 녹화 밖인 여기서는 값을 직접 넣는다(넣은 뒤 탭 자리가 끝 화면과 같음을 확인 — 2026-11-29).
+  if (Number.isFinite(st.tabsX)) { await p.evaluate(v => { document.querySelector('.part.editor .tabs-container').scrollLeft = v; }, st.tabsX); await p.waitForTimeout(500); }
   // 입력 초점을 끝 화면의 자리로(편집기에 초점이 남으면 커서가 놓인 낱말에 회색 상자가 떠 이음새에서 튄다 — 2026-11-29 02b → 02c). 끝 기록에 focus가 없는 옛 기록은 그 구간이 Codex 부탁 구간이면 codex로 본다.
   // Codex 입력칸을 누르면 대화 칸이 1px 내려가므로, 초점을 먼저 옮기고 그다음에 대화 칸을 맨 아래 자리로 맞춘다.
   const want = st.focus ?? (SEGS.find(s => s.name === prev0)?.ask ? 'codex' : null);
@@ -89,19 +101,29 @@ if (S.page === 1) {
   for (const f of p.frames()) if (f !== p.mainFrame()) await f.evaluate(() => { for (const e of document.querySelectorAll('*')) { if (e.scrollLeft > 0) e.scrollLeft = 0; if (getComputedStyle(e).flexDirection === 'column-reverse' && e.scrollHeight > e.clientHeight + 2) e.scrollTop = 0; } }).catch(() => {});
   await p.waitForTimeout(300);
   if ((await codexScrollX(p)).length) throw Error('Codex 답의 옆 굴림이 0으로 돌아가지 않음 (segs/wo-reset.mjs)');
+  // 실제 마우스를 앞 take가 끝난 화살표 자리로(Codex 칸을 굴리느라 답 위에 두면 그 답 아래에 시각 글자가 떠 이음새에서 튀었다 — 2026-11-29 02d → 03a)
+  const prevTake = st.take && !st.rehearsal ? await fs.readFile(path.join(WORK, st.take, 'timing.json'), 'utf8').then(JSON.parse, () => null) : null;
+  const lastMove = prevTake?.motions?.at(-1);
+  if (st.take && !st.rehearsal && !lastMove) throw Error('앞 take ' + st.take + '의 마지막 화살표 자리를 읽지 못함 (segs/wo-reset.mjs)');
+  if (lastMove) { await p.mouse.move(lastMove.x, lastMove.y); await p.waitForTimeout(600); }
   // 터미널은 되살리지 않는다 — 지우고 마지막 명령을 다시 치면 줄이 어긋나게 그려지고 앞 명령의 출력도 사라져 이음새에서 튀었다(2026-11-28). 보이는 줄이 끝 화면과 같은지만 보고, 다르면 멈춘다.
   const out = await p.evaluate(() => {
    const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0);
    const path = []; let selected = null;
    for (const e of document.querySelectorAll('.explorer-folders-view .monaco-list-row')) { const l = Number(e.getAttribute('aria-level')); path.length = l - 1; path[l - 1] = e.querySelector('.label-name')?.textContent.trim(); if (e.classList.contains('selected')) selected = path.slice(0, l).join('/'); }
    return {tabs: [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent), active: document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null,
-    scroll: ed ? -parseFloat(ed.querySelector('.lines-content').style.top) : null, selected, terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(),
-    termRows: [...document.querySelectorAll('.terminal-wrapper .xterm-rows > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd())};
+    tabsX: document.querySelector('.part.editor .tabs-container')?.scrollLeft ?? null,
+    aux: (e => e ? (e.querySelector('.action-label')?.getAttribute('aria-label') || e.textContent || '').trim() : null)(document.querySelector('.part.auxiliarybar .composite-bar .action-item.checked')),
+    scroll: ed ? -parseFloat(ed.querySelector('.lines-content').style.top) : null, scrollX: ed ? -parseFloat(ed.querySelector('.lines-content').style.left || '0') || 0 : 0, selected, terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(),
+    termRows: [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd())};
   });
   await close();
   const bad = [];
+  if (!String(out.aux).startsWith('Codex')) bad.push('오른쪽 칸 앞 탭 ' + out.aux + '(Codex여야 한다)');
   if (out.tabs.join() !== st.tabs.join() || out.active !== st.active) bad.push('탭');
   if (st.active && Math.abs(out.scroll - st.scroll) >= 0.5) bad.push('앞 탭 굴린 자리 ' + out.scroll + 'px(끝 화면 ' + st.scroll + 'px)');
+  if (Number.isFinite(st.tabsX) && Math.abs(out.tabsX - st.tabsX) >= 1) bad.push('탭 줄 옆 굴림 ' + Math.round(out.tabsX) + 'px(끝 화면 ' + Math.round(st.tabsX) + 'px)');
+  if (out.scrollX > 0.5) bad.push('앞 탭이 옆으로 ' + out.scrollX + 'px 굴려져 있음(구간 끝 화면은 늘 0 — wo-common homeX)');
   if ((out.selected ?? null) !== (st.selected ?? null)) bad.push('탐색기에서 고른 행 ' + out.selected + '(끝 화면 ' + st.selected + ')');
   if (out.terminal !== st.term) bad.push('터미널 ' + (out.terminal ? '열림' : '닫힘'));
   else if (st.term && out.termRows.join('\n') !== (st.termRows ?? []).join('\n')) bad.push('터미널의 보이는 줄 — 처음 다른 줄: ' + JSON.stringify(out.termRows.find((r, i) => r !== st.termRows?.[i]) ?? ''));

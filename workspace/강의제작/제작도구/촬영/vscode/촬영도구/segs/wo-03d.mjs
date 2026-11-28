@@ -13,7 +13,7 @@ export default async ctx => {
   await f5(c, ctx, 'classes', G);
   await atPhrase(ctx, '센서는 마흔한 줄에'); const b = await pageTo(c, ctx, () => card(c, ctx, '센서', 'badge')); await c.emph({box: b.box}, {shape: 'underline'});
   await atPhrase(ctx, '맨 아래 카드에는'); const k = await pageTo(c, ctx, () => card(c, ctx, '15가지', 'head')); await c.emph({box: k.box}, {shape: 'underline'});
- }, {at: '카드 오른쪽에'});
+ }, {at: '이번에는 멈추지 않고'});
  await ctx.say('wo0343', async () => {
   const b = await pageTo(c, ctx, () => card(c, ctx, '구성 요소', 'badge')); await c.emph({box: b.box}, {shape: 'box'});
   await atPhrase(ctx, '맨 위에도'); await pageTo(c, ctx, () => c.serial(() => ctx.p.evaluate(() => { const r = document.querySelector('.verdict').getBoundingClientRect(); return {x: r.x, y: r.y + 140}; }))); await c.emph(verdict(), {shape: 'underline'});
