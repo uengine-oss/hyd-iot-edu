@@ -4,5 +4,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const f = F.wg1226;
 export default seg({name: 'wg-12p', page: 1, kind: 'result', next: 'wg-12q: python run.py usage',
  cues: [
-  {id: 'wg1226', at: '떼어 낸 진동 센서가', steps: [[null, f5(TITLE.sensors)], ['네 줄 모두 기대 답과', R(f.top, 'underline')], ['HYD-01의 센서는 그대로', R({cmp: f.pair[0], td: 3, css: '.chip', has: f.pair[1]}, 'box')], ['그 센서 옆에 떼어 냄이라는', R({cmp: f.ts[0], td: 3, css: '.chip', has: f.ts[1]}, 'box')]]},
+  {id: 'wg1226', at: '떼어 낸 진동 센서가', before: f5(TITLE.sensors), steps: [['네 줄 모두 기대 답과', R(f.top, 'underline')], ['HYD-01의 센서는 그대로', R({cmp: f.pair[0], td: 3, css: '.chip', has: f.pair[1]}, 'box')], ['그 센서 옆에 떼어 냄이라는', R({cmp: f.ts[0], td: 3, css: '.chip', has: f.ts[1]}, 'box')]]},
  ]});

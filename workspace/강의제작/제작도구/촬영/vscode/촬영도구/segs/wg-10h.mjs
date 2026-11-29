@@ -6,7 +6,7 @@ const THREE = P(W.THREE);
 const f = F.wg1009, g = F.wg1010;
 export default seg({name: 'wg-10h', page: 1, kind: 'result', next: 'wg-11a: python run.py changes',
  cues: [
-  {id: 'wg1009', at: '이번에는 모든 줄이', steps: [[null, all(f5(TITLE.usage), R(f.top, 'underline'))], ['아까 0줄이던 RF-10이', R({cmp: f.rf, td: 0}, 'band')], ['그림에도 물은 값에서 부품으로', R({sec: f.fig, css: '.gbox'}, 'box')],
+  {id: 'wg1009', at: '이번에는 모든 줄이', before: f5(TITLE.usage), steps: [[null, R(f.top, 'underline')], ['아까 0줄이던 RF-10이', R({cmp: f.rf, td: 0}, 'band')], ['그림에도 물은 값에서 부품으로', R({sec: f.fig, css: '.gbox'}, 'box')],
    ['없는 품번으로 물은 줄에는', R({cmp: f.noteRow, td: 3}, 'underline')]]},
   {id: 'wg1010', at: '커플링 부품을 쓰는 설비', steps: [[null, R({cmp: g.row, td: 3, css: '.chip', has: g.chip}, 'box')], ['둘째 칸까지', all(clr, THREE.show('s1', 's2', 's3', 'd1'), THREE.draw('d2'))], [END, THREE.hide()]]},
  ]});

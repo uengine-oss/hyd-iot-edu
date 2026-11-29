@@ -15,7 +15,7 @@ export default async ctx => {
   if (u4 !== 16) throw Error('wo0885: HYD-04 실물 줄이 16행이 아님(' + u4 + ') — 대본과 카드는 16행 (segs/wo-08e.mjs)');
   await ctx.say('wo0885', async () => {
    await open(c, ctx, F); await markX(c, ctx, 1, '「일련번호(지금)」');
-   await atPhrase(ctx, '바로 위 HYD-01 실물 줄에도'); await homeX(c, ctx); await mark(c, ctx, u1, {sub: 'KP-1904-221(지금)', shape: 'underline'});
+   await atPhrase(ctx, '위쪽 HYD-01 실물 줄에도'); await homeX(c, ctx); await mark(c, ctx, u1, {sub: 'KP-1904-221(지금)', shape: 'underline'});
    await atPhrase(ctx, '놓쳤어요'); await mark(c, ctx, u4, {sub: PICK.unit04, shape: 'box'});
   }, {at: '이번에는 화면이'});
   await ctx.say('wo0884', async () => {

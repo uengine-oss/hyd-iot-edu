@@ -1,6 +1,8 @@
 """구간 합성·측정. 구간별 원본 시간 유지(배속·중간 컷 없음), 구간 경계만 이어 붙인다.
 사용: python encode.py <출력이름> <구간[:여기까지 쓸 ms]> ...   (구간 = config.json work 아래 폴더)
-예: python encode.py Notion_합본 take-25d:185585 take-25u take-26 …  — 실패 조각은 이어 찍은 큐 시작 시각에서 자른다."""
+예: python encode.py Notion_합본 take-25d:185585 take-25u take-26 …  — 실패 조각은 이어 찍은 큐 시작 시각에서 자른다.
+ms를 주지 않으면 그 take의 timing.json result.cut(모듈이 구간 끝에서 강조 · 길잡이 · 그림을 걷기 직전 시각 — VS Code segs의 seamOut)까지 쓰고, 그것도 없으면 끝까지 쓴다.
+다음 구간이 녹화 전에 같은 그림을 다시 띄우므로, 걷는 프레임을 넣으면 이음새마다 그림이 사라졌다 다시 뜬다(06-2 합본 r1 — 54곳)."""
 import json, os, re, subprocess, sys, wave
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')
@@ -15,7 +17,7 @@ offset = 0.0
 for spec in specs:
     seg, _, cut = spec.partition(':')
     t = json.loads((base / seg / 'timing.json').read_text(encoding='utf-8'))
-    end_ms = float(cut) if cut else t['duration']
+    end_ms = float(cut) if cut else ((t.get('result') or {}).get('cut') or t['duration'])
     if t['error'] and not cut:
         raise RuntimeError(f'{seg}: errored take needs an explicit cut point: {t["error"][:120]}')
     for a in t['actions']:

@@ -4,5 +4,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const f = F.wg1304, chk = i => ({sec: f.sec, card: f.checks[i], css: '.ch b'});
 export default seg({name: 'wg-13d', page: 1, kind: 'result', next: 'wg-13e: 맺음(VS Code)',
  cues: [
-  {id: 'wg1304', at: '구조 검사 통과입니다', steps: [[null, all(f5(TITLE.check), R(f.top, 'underline'))], ['식별자가 겹치는 노드가 없는지', R(chk(0))], ['관계의 양 끝 노드가 실제로', R(chk(1))], ['관계의 시작과 끝이 스키마와', R(chk(2))], ['스키마에 없는 속성이', R(chk(3))]]},
+  {id: 'wg1304', at: '구조 검사 통과입니다', before: f5(TITLE.check), steps: [[null, R(f.top, 'underline')], ['식별자가 겹치는 노드가 없는지', R(chk(0))], ['관계의 양 끝 노드가 실제로', R(chk(1))], ['관계의 시작과 끝이 스키마와', R(chk(2))], ['스키마에 없는 속성이', R(chk(3))]]},
  ]});

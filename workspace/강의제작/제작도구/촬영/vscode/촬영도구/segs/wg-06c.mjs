@@ -6,7 +6,7 @@ const SUM5 = P(W.SUM5), PRED = P(W.predFig());
 const f = F.wg0606, card = i => ({sec: W.SEC6.sec, card: f.cards[i], cardHas: true});
 export default seg({name: 'wg-06c', page: 1, kind: 'result', next: 'wg-07a: 넣는 쿼리 부탁',
  cues: [
-  {id: 'wg0606', at: '다섯 가지 가운데', steps: [[null, all(f5(TITLE.probe), R(f.top, 'underline'))], ['첫 번째, CREATE로', R(card(0), 'box')], ['두 번째에서 DB가 거절', R({...card(0), css: '.badge'}, 'underline')],
+  {id: 'wg0606', at: '다섯 가지 가운데', before: f5(TITLE.probe), steps: [[null, R(f.top, 'underline')], ['첫 번째, CREATE로', R(card(0), 'box')], ['두 번째에서 DB가 거절', R({...card(0), css: '.badge'}, 'underline')],
    ['넣는 쿼리를 CREATE로 쓰면', R({...card(0), css: 'li', has: '해 본 쿼리 1'}, 'underline', {faint: true})], [null, R({...card(0), css: 'li', has: '해 본 쿼리 2'}, 'underline', {faint: true, keep: true})]]},
   {id: 'wg0607', at: '두 번째가 바로', steps: [[null, R(card(1), 'box')], ['DB는 거절했습니다', R({...card(1), css: '.badge'}, 'underline')], ['MERGE는 괄호 안에 적은 것이', R({...card(1), css: 'p', phrase: f.says[1]}, 'band')]]},
   {id: 'wg0608', at: '세 번째는 속성 이름을', steps: [[null, R(card(2), 'box')], ['DB는 그대로 받았고', R({...card(2), css: '.badge'}, 'underline')], ['같은 값을 식별자로 가진', R({...card(2), css: 'p', phrase: f.says[2]}, 'band')]]},

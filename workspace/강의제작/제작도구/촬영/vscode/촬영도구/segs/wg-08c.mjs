@@ -5,7 +5,7 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const f = F.wg0805;
 export default seg({name: 'wg-08c', page: 1, kind: 'result', next: 'wg-09a: 질문 2 부탁',
  cues: [
-  {id: 'wg0805', at: '맞았습니다', steps: [[null, all(f5(TITLE.sensors), R(f.top, 'underline'))], ['구성 요소와 센서의 짝 열 개가', R({cmp: f.pair}, 'band')], ['물리량 줄과 한계 줄도', R({cmp: f.qty}, 'band', {faint: true})],
+  {id: 'wg0805', at: '맞았습니다', before: f5(TITLE.sensors), steps: [[null, R(f.top, 'underline')], ['구성 요소와 센서의 짝 열 개가', R({cmp: f.pair}, 'band')], ['물리량 줄과 한계 줄도', R({cmp: f.qty}, 'band', {faint: true})],
    ['한계가 없는 센서는 0이 아니라', R({cmp: f.lim, td: 3, css: '.chip', has: f.none, nth: 0}, 'underline')], ['그 아래 그림에는', R({sec: f.fig, css: '.gbox'}, 'box')]]},
   {id: 'wg0806', at: '방금 한 일을 검증이라고', steps: [[null, note(['설계 때의 검증 — 넣기 전, 기록이 조건을 지켰나', '지금의 검증 — 넣은 뒤, 질문의 답이 맞나'], {at: 'tr'})], [END, noteOff]]},
  ]});

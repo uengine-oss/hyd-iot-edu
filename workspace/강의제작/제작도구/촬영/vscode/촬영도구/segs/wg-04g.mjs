@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const f = F.wg0417;
 export default seg({name: 'wg-04g', page: 1, kind: 'result', next: 'wg-05a: 유일 제약',
  cues: [
-  {id: 'wg0417', at: '질문마다 카드가', steps: [[null, all(f5(TITLE.expected), R(f.top, 'underline'))], ['한 장씩 생겼습니다', R({sec: f.sec, card: f.cards[0]}, 'box')], [null, R({sec: f.sec, card: f.cards[1]}, 'box', {keep: true})], [null, R({sec: f.sec, card: f.cards[2]}, 'box', {keep: true})]]},
+  {id: 'wg0417', at: '질문마다 카드가', before: f5(TITLE.expected), steps: [[null, R(f.top, 'underline')], ['한 장씩 생겼습니다', R({sec: f.sec, card: f.cards[0]}, 'box')], [null, R({sec: f.sec, card: f.cards[1]}, 'box', {keep: true})], [null, R({sec: f.sec, card: f.cards[2]}, 'box', {keep: true})]]},
  ]});

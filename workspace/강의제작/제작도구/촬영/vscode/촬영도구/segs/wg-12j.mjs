@@ -5,6 +5,6 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const f = F.wg1220, card = k => ({sec: f.sec, card: f.cards[k]});
 export default seg({name: 'wg-12j', page: 1, kind: 'result', next: 'wg-12k: python run.py status',
  cues: [
-  {id: 'wg1220', at: '값이 바뀐 노드가 다섯 개', steps: [[null, all(f5(TITLE.update), R(f.top, 'underline'))], ['HYD-02는 이름이', R(card('name'), 'box')], ['HYD-07은 상태가', R(card('h7'), 'box')], ['HYD-04의 압력 센서는', R(card('ps1'), 'box')],
+  {id: 'wg1220', at: '값이 바뀐 노드가 다섯 개', before: f5(TITLE.update), steps: [[null, R(f.top, 'underline')], ['HYD-02는 이름이', R(card('name'), 'box')], ['HYD-07은 상태가', R(card('h7'), 'box')], ['HYD-04의 압력 센서는', R(card('ps1'), 'box')],
    ['HYD-01의 진동 센서는', R(card('vs1'), 'box')], ['팬 베어링에는', R(card('fb'), 'box')], ['맨 위에는 같은 수정을', R(TOPS(f.again), 'underline')]]},
  ]});

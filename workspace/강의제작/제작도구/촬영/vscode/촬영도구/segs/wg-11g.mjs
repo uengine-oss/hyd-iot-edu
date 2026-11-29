@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const f = F.wg1113;
 export default seg({name: 'wg-11g', page: 1, kind: 'result', next: 'wg-12a: 기대 답 고치기 부탁',
  cues: [
-  {id: 'wg1113', at: '내가 정할 것 두 곳이 모두', steps: [[null, all(f5(TITLE.changes), R(TOPS(f.done), 'underline'))], ['고른 것과 근거가 카드에', R({sec: f.sec, card: f.points[0], css: '.badge'}, 'box')], [null, R({sec: f.sec, card: f.points[1], css: '.badge'}, 'box', {keep: true})]]},
+  {id: 'wg1113', at: '내가 정할 것 두 곳이 모두', before: f5(TITLE.changes), steps: [[null, R(TOPS(f.done), 'underline')], ['고른 것과 근거가 카드에', R({sec: f.sec, card: f.points[0], css: '.badge'}, 'box')], [null, R({sec: f.sec, card: f.points[1], css: '.badge'}, 'box', {keep: true})]]},
  ]});

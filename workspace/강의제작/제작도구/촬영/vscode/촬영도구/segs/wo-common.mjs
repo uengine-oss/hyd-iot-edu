@@ -280,6 +280,13 @@ export async function f5(c, ctx, cmd, G = null) {
  if (!t.startsWith(TITLE[cmd])) stop(ctx, 'F5 뒤 결과 화면 제목이 「' + TITLE[cmd] + '」로 시작하지 않음: ' + t + ' — 앞 구간에서 python run.py ' + cmd + '이 돌았는지 본다');
  if (G) { G.shown = false; await guideShow(G, false); }
 }
+// 결과 화면 구간의 첫 걸음: 말을 시작하기 전에 F5로 새 결과를 띄우고, 새 결과가 선 뒤에 말한다(학생도 F5를 누르고 새 결과를 본 뒤에 읽는다).
+// 말의 첫 구절에 F5를 걸었더니 새로 읽기에 1~2초가 걸려, 그동안 옛 결과가 보이는 채로 새 결과를 말했다(06-2 화면 대조 r1 — wo0327 · wo0914 등 8곳).
+export async function f5Before(c, ctx, cmd, G = null) {
+ if (!ctx.rehearsal) await ctx.sleep(300);   // 화면이 결과 화면으로 넘어온 뒤 한 박자 — 이음새 바로 다음 프레임에 새로 읽기가 시작되지 않게
+ await f5(c, ctx, cmd, G);
+ if (!ctx.rehearsal) await ctx.sleep(600);   // f5가 새 화면을 띄우고 0.5초 쉰 뒤 돌아오므로, 새 결과가 보인 뒤 약 1.1초에 말이 시작된다
+}
 // 결과 화면에서 get()의 대상이 화면 안(위 margin ~ 아래 margin)에 오게 휠로 굴린다(아래 · 위 모두). 화살표는 옮기지 않는다(굴리는 것은 말하지 않는다).
 export async function pageTo(c, ctx, get, top = 130, bottom = 900) {
  await c.gate();

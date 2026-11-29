@@ -43,6 +43,8 @@ export const seg = spec => {
   for (const q of spec.cues) {
    if (q.do) { await q.do(c, ctx); continue; }
    if (q.hold) { await hold(c, ctx, q.hold); continue; }
+   // q.before = 말을 시작하기 전의 조작(결과 화면의 F5). 말의 첫 구절에 F5를 걸면 새로 읽기에 1~2초가 걸려 옛 결과 위에서 새 결과를 말한다(06-2 화면 대조 r1 — 8곳) — 한 박자 쉬고 조작한 뒤, 새 결과가 선 다음에 말한다
+   if (q.before) { if (!ctx.rehearsal) await ctx.sleep(300); await q.before(c, ctx); if (!ctx.rehearsal) await ctx.sleep(600); }
    if (!q.steps) { await ctx.say(q.id, null, q.opt); await markSaid(ctx, q.id); continue; }
    await ctx.say(q.id, async () => { for (const [ph, act] of q.steps) { if (ph === END) await speechEnd(ctx); else if (ph != null) await atPhrase(ctx, ph); await act(c, ctx); } }, {at: q.at, ...q.opt});
   }
@@ -172,13 +174,17 @@ async function edFind(c, ctx, phrase, o = {}, far = 14) {
  let moved = false;
  for (let n = 0; n < far + 30; n++) {
   const hs = await edHits(c, ctx, phrase, o), h = hs.at(o.nth ?? 0);
-  const dy = !h ? (o.up ? -240 : 240) : h[0][1] < b.t + 4 ? -160 : h.at(-1)[1] + h.at(-1)[3] > b.b - 6 ? 160 : 0;
+  // 보이는 줄에 있으면 그 줄을 칸의 40% 높이로 들일 거리를, 아직 그려지지 않은 줄이면 한 번에 다섯 줄 남짓(250px)을 굴린다
+  const dy = !h ? (o.up ? -250 : 250) : (h[0][1] < b.t + 4 || h.at(-1)[1] + h.at(-1)[3] > b.b - 6) ? h[0][1] - (b.t + (b.b - b.t) * 0.4) : 0;
   const right = h && Math.max(...h.map(r => r[0] + r[2])), wide = h && right - h[0][0] > b.r - b.l - 40;
-  const dx = !h || dy ? 0 : h[0][0] < b.l + 6 ? Math.max(-400, h[0][0] - b.l - 60) : (!wide && right > b.r - 24) ? Math.min(400, right - b.r + 80) : 0;
+  const dx = !h || dy ? 0 : h[0][0] < b.l + 6 ? h[0][0] - b.l - 60 : (!wide && right > b.r - 24) ? right - b.r + 80 : 0;
   if (h && !dy && !dx) return h;
   if (!h && n >= far) break;
-  if (!moved) { await c.move(mid.x, mid.y); await c.gate(); moved = true; }
-  await c.serial(() => ctx.p.mouse.wheel(dx, dy)); await ctx.sleep(420);
+  if (!moved) { await c.move(mid.x, mid.y); await c.gate(); await ctx.draw.end('굴리기'); moved = true; }   // 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다(06-2 wo03d-r1)
+  // 편집기는 휠 값의 크기와 상관없이 휠 한 번에 50px씩 구른다(06-2 실측 — 가로 · 세로 같다). 휠 하나에 0.4초씩 쉬니 1,000px에 8초가 걸려 강조가 말보다 늦었다(06-2 wo08b-r1 · wo03c-r2) — 거리만큼 휠을 잇달아 보낸다
+  const d = dy || dx, steps = Math.max(1, Math.min(40, Math.round(Math.abs(d) / 50)));
+  for (let s = 0; s < steps; s++) { await c.serial(() => ctx.p.mouse.wheel(dy ? 0 : Math.sign(dx) * 50, dy ? Math.sign(dy) * 50 : 0)); await ctx.sleep(dy ? 35 : 0); }
+  await ctx.sleep(300);
  }
  stop(ctx, '편집기에서 「' + phrase + '」' + (o.line ? '(줄 「' + o.line + '」 안)' : '') + (o.after ? '(「' + o.after + '」 아래)' : '') + '을 찾지 못함 — 녹화한 파일의 글자에 맞춰 FIND 표를 고친다');
 }

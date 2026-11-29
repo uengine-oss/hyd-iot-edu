@@ -2,7 +2,7 @@
 // 시작: 둘째 페이지에 부품과 모델 화면(wo-06b 끝) — 앞 take wo-07a를 준다. 끝: 넣기 전 검증 화면(그래프 그림까지 굴린 채).
 // 결론이 「통과」가 아니면(실제로 걸린 곳) 대본 wo0712 조작 칸대로 그 장면을 새 큐로 정한 뒤 찍는다 — 여기서는 멈춘다.
 import {atPhrase} from './lab-common.mjs';
-import {ui, NOTE, guideIn, guideRing, seamOut, resultStart, f5, verdict, verdictSub, card, pageTo, note, speechEnd, TITLE} from './wo-common.mjs';
+import {ui, NOTE, guideIn, guideRing, seamOut, resultStart, f5Before, verdict, verdictSub, card, pageTo, note, speechEnd, TITLE} from './wo-common.mjs';
 
 export default async ctx => {
  const c = await ui(ctx, 1);
@@ -10,8 +10,8 @@ export default async ctx => {
  const G = await guideIn(c, ctx, 'res', {ring: 'm4'});
  await c.installPointer(ctx.prev ? null : {x: 1400, y: 500});
  await ctx.begin();
+ await f5Before(c, ctx, 'check', G);   // 새 결과가 선 뒤에 말한다(06-2 화면 대조 r1 — 말의 첫 구절에 F5를 걸어 옛 결과 위에서 새 결과를 말했다)
  await ctx.say('wo0712', async () => {
-  await f5(c, ctx, 'check', G);
   const st = await c.serial(() => ctx.p.evaluate(() => [document.querySelector('.verdict')?.className ?? '', document.querySelector('.verdict span')?.textContent ?? '']));
   if (!st[0].includes('v-ok')) throw Error('wo0712: 넣기 전 검증이 통과가 아님(' + st[0] + ') — 대본 wo0712 조작 칸대로 걸린 장면을 새 큐로 정한다');
   const counts = /노드 \d+개, 관계 \d+개/.exec(st[1])?.[0]; if (!counts) throw Error('wo0712: 결론 아래 글에 「노드 N개, 관계 M개」가 없음: ' + st[1]);

@@ -5,6 +5,6 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const f = F.wg0716, seekCard = i => ({sec: f.seek, card: f.cards[i], css: '.badge'});
 export default seg({name: 'wg-07c', page: 1, kind: 'result', next: 'wg-07d: python run.py repeat',
  cues: [
-  {id: 'wg0716', at: '들어갔네요', steps: [[null, all(f5(TITLE.load), R(f.top, 'underline'))], ['막대도 짝마다 똑같아졌습니다', R(f.bars, 'box')], ['바로 밑에는 값과 관계의 방향도', R(TOPS(f.same), 'underline')],
+  {id: 'wg0716', at: '들어갔네요', before: f5(TITLE.load), steps: [[null, R(f.top, 'underline')], ['막대도 짝마다 똑같아졌습니다', R(f.bars, 'box')], ['바로 밑에는 값과 관계의 방향도', R(TOPS(f.same), 'underline')],
    ['그 아래에는 우리가 쓴 쿼리 셋이', R(seekCard(0), 'underline')], [null, R(seekCard(1), 'underline', {keep: true})], [null, R(seekCard(2), 'underline', {keep: true})]]},
  ]});

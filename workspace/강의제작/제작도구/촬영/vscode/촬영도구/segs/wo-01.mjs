@@ -32,7 +32,7 @@ export default async ctx => {
   await c.move(1400, 395);   // 화살표를 ⑤ 칸 왼쪽 아래로(아래 「먼저 파일로 확인」 글을 가리지 않게) — features 테두리 자리(탐색기 ui 행)에 오래 두면 경로 툴팁이 아래 행을 가린다(wo01-r1, 촬영준비 함정)
   await F.ring('f5');   // ⑤ 칸을 「점선으로 바꿔」 — 그림 층에 점선이 없어 「지금 여기」 동그라미로 짚는다(판정 문서 「조작 칸대로 하기 어려운 큐」)
   await atPhrase(ctx, '파일로 먼저 해 봅니다'); await F.draw('fileT');
-  await atPhrase(ctx, '이 그림은 화면 위에 작게'); await F.hide(); await guideShow(G, false);   // 「화면 위쪽에 작게」 — 길잡이는 탐색기 아래 빈 곳에 둔다(판정 문서)
+  await atPhrase(ctx, '이 그림은 왼쪽 아래에'); await F.hide(); await guideShow(G, false);   // 길잡이는 탐색기 아래 빈 곳(화면 왼쪽 아래)에 둔다 — 말도 그 자리를 말한다(06-2 화면 대조 r1: 「올려다보세요」가 자리와 어긋났다)
  }, {at: '넣어서 물어보기는'});
  const cut = await seamOut(c, ctx, G);
  await keepEnd(c, ctx, '01');

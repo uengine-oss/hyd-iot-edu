@@ -5,6 +5,6 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const f = F.wg0904, row = (k, td) => ({sec: f.table, row: k, ...(td == null ? {} : {td})});
 export default seg({name: 'wg-09c', page: 1, kind: 'result', next: 'wg-10a: 질문 3 부탁',
  cues: [
-  {id: 'wg0904', at: '이번에도 기대 답과 같습니다', steps: [[null, all(f5(TITLE.parts), R(f.top, 'underline'))], ['결과 표를 펼쳐 보면', all(W.openMore, R(row(f.none), 'box'))], ['부품 자리는 없음이에요', R(row(f.none, 1), 'box')],
+  {id: 'wg0904', at: '이번에도 기대 답과 같습니다', before: f5(TITLE.parts), steps: [[null, R(f.top, 'underline')], ['결과 표를 펼쳐 보면', all(W.openMore, R(row(f.none), 'box'))], ['부품 자리는 없음이에요', R(row(f.none, 1), 'box')],
    ['그런데 답에는 전부 사내 품번으로', R(row(f.fan, 1), 'underline')], [null, R(row(f.flt, 1), 'underline', {keep: true})], ['그림에는 설비에서 구성 요소를', R({sec: f.fig, css: '.gbox'}, 'box')]]},
  ]});

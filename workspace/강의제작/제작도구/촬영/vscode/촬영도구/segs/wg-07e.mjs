@@ -6,5 +6,5 @@ const THREE = P(W.THREE);
 const f = F.wg0718;
 export default seg({name: 'wg-07e', page: 1, kind: 'result', next: 'wg-08a: 질문 1 부탁',
  cues: [
-  {id: 'wg0718', at: '다시 넣어도 그대로라고', steps: [[null, all(f5(TITLE.repeat), R(f.top, 'underline'))], ['개수도 그대로', R(f.bars, 'box')], ['이것으로 세 칸 가운데', all(clr, THREE.show('s1', 's2', 's3'), THREE.draw('d1'))], [END, THREE.hide()]]},
+  {id: 'wg0718', at: '다시 넣어도 그대로라고', before: f5(TITLE.repeat), steps: [[null, R(f.top, 'underline')], ['개수도 그대로', R(f.bars, 'box')], ['이것으로 세 칸 가운데', all(clr, THREE.show('s1', 's2', 's3'), THREE.draw('d1'))], [END, THREE.hide()]]},
  ]});

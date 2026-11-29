@@ -2,7 +2,7 @@
 // 시작: 둘째 페이지에 질문별 대조 화면(wo-08c 끝) — 앞 take wo-09d를 준다. 끝: 질문별 대조 화면(질문 4 다름).
 // 처음부터 같음이면 지금 스키마로 답이 되는 질문이라 다른 후보로 바꾼다(대본 wo0914) — 여기서는 멈춘다.
 import {atPhrase} from './lab-common.mjs';
-import {ui, guideIn, seamOut, resultStart, f5, verdict, cmpState, pageTo, TITLE} from './wo-common.mjs';
+import {ui, guideIn, seamOut, resultStart, f5Before, verdict, cmpState, pageTo, TITLE} from './wo-common.mjs';
 
 export default async ctx => {
  const c = await ui(ctx, 1);
@@ -10,8 +10,8 @@ export default async ctx => {
  const G = await guideIn(c, ctx, 'res', {ring: 'm5'});
  await c.installPointer(ctx.prev ? null : {x: 1400, y: 500});
  await ctx.begin();
+ await f5Before(c, ctx, 'query', G);   // 새 결과가 선 뒤에 말한다(06-2 화면 대조 r1 — 말의 첫 구절에 F5를 걸어 옛 결과 위에서 새 결과를 말했다)
  await ctx.say('wo0914', async () => {
-  await f5(c, ctx, 'query', G);
   await c.emph(verdict(), {shape: 'underline'});
   await atPhrase(ctx, '답 칸에는'); const s = await pageTo(c, ctx, () => cmpState(c, ctx, '다름', 0), 130, 900); await c.emph({box: s.box}, {shape: 'underline'});
   await c.emph({sel: '.tbl.cmp tr[data-st="다름"] td .chip.off', has: '답할 수 없음'}, {shape: 'box', keep: true});   // 다름 칸 밑줄을 남긴다 — 0.7초만 보였다(wo09e-r1)
