@@ -532,7 +532,7 @@ export const ASK = {
  wg0801: '`query.cypher`에 질문 1만 작성해 줘. 설비 코드를 $ 자리 하나로 받아 그 설비의 구성 요소 이름(component)과 거기 붙은 센서의 태그(tag), 그 센서가 재는 물리량의 이름(quantity), 단위 · 정상값 · 한계(limit)를 돌려줘. 없는 한계를 0으로 채우지 마. 질문 2와 3은 내가 결과를 본 뒤 하나씩 요청할게.',
  wg0901: '`query.cypher`에 질문 2만 더해 줘. 설비 코드를 $ 자리 하나로 받아 그 설비의 구성 요소마다 이어진 교체 부품의 사내 품번(part)과 품명을 돌려줘. 교체 부품이 없는 구성 요소도 빠지지 않게 「없음」으로 돌려줘. 질문 1은 그대로 두고, 질문 3은 내가 결과를 본 뒤 요청할게.',
  wg1001: '`query.cypher`에 질문 3을 더해 줘. 먼저 사내 품번을 $ 자리 하나로 받아 그 부품의 사내 품번(part)과 그 부품을 쓰는 설비 코드(asset), 설비의 상태(status)를 돌려주는 쿼리만 써 줘. 질문 1 · 2는 그대로 둬.',
- wg1004: '결과 화면에서 「같음」이 아닌 줄이야: 물은 값 RF-10, 기대 답 HYD-01 · HYD-02 · HYD-03 · HYD-04 · HYD-07, 실제 결과 0줄. 왜 다른지 쿼리와 모델 파일로 설명해 줘. 먼저 파일은 바꾸지 마.',
+ wg1004: '결과 화면에서 「같음」이 아닌 줄이야: 물은 값 RF-10, 기대 답 HYD-01=가동 · HYD-02=가동 · HYD-03=가동 · HYD-04=가동 · HYD-07=예비(보관), 실제 결과 0줄. 왜 다른지 쿼리와 모델 파일로 설명해 줘. 먼저 파일은 바꾸지 마.',
  wg1006: '질문 3 쿼리가 부품의 다른 이름(other_codes)으로도 찾게 고쳐 줘. 원자료에 없는 품번이면 note 열에 「원자료에 없는 품번」이라고 한 줄 돌려줘. 질문 1 · 2는 그대로 둬.',
  wg1104: '파일은 바꾸지 말고 `data/changes/`의 수정본을 살펴봐 줘. 불용이 된 설비와 목록에서 빠진 센서를 그래프에 상태로 남길 때와 지울 때 질문 1 · 3의 답이 각각 어떻게 달라지는지, 그리고 그래프를 보는 사람이 무엇을 보고 무엇을 못 보게 되는지 견줘 줘. 센서를 상태로 남기려면 스키마에 무엇을 더 정해야 하는지도 알려 주고, 추천과 이유도 말해 줘.',
  wg1111: '두 지점을 정했어. 「불용 결정 설비」는 「상태만 바꿔 남긴다」로, 이유는 수정본이 삭제가 아니라 수정으로 적었고 팔리기 전까지는 공장에 있는 설비라 들어간 부품을 물을 일이 남아서이고 열어 본 근거 줄은 data/changes/2026-10-20/equipment_changes.csv:3이야. 그래서 달라지는 답은 질문 3에서 HYD-07이 「불용(매각 예정)」 상태로 계속 나오는 거야. 「목록에서 빠진 센서」는 「떼어 냈다는 상태로 남긴다」로, 이유는 있었는데 고장으로 떼어 낸 센서가 원래 없던 것처럼 보이면 안 되기 때문이고 열어 본 근거 줄은 data/changes/2026-10-20/sensor_changes.csv:3이야. 그래서 달라지는 답은 질문 1에서 HYD-01의 VS1이 「떼어 냄」 상태로 센서 목록에 남는 거야. `decisions.csv`의 두 지점 줄에 적어 줘. 다른 파일은 바꾸지 마.',
@@ -726,13 +726,15 @@ export const FIND = {
  wg0902: {after: '// 질문 2', match: 'MATCH (asset:Asset {code: $asset_code})-[:HAS_COMPONENT]->(component:Component)', opt: 'OPTIONAL MATCH (component)-[:USES_PART]->(part:Part)', word: 'OPTIONAL'},   // 녹화 답 wg09a-r1(R11)
  wg0903: {from: '// 질문 2', to: 'RETURN component.name AS component, coalesce', co: "coalesce(part.part_no, '없음')"},
  wg0904: {top: TOP, table: '질문 2 — 물은 값 「HYD-02」 쿼리 결과', none: '구동 모터', fan: '쿨러 팬', flt: '리턴 필터', fig: '쿼리가 따라간 길 — 물은 값 「HYD-02」'},
- wg1002: {after: '// 질문 3', from: '// 질문 3', to: 'ORDER BY asset;', part: '{part_no: $part}', heads: ['-[:HAS_COMPONENT]->', '-[:USES_PART]->'], ret: 'RETURN p.part_no AS part'},
- wg1003: {top: TOP, same: 'P-CPL-ELM → status', diff: ['RF-10 → asset', 'PS-4510 → asset', 'HI-GS-22 → asset'], noteRow: 'P-PMP-SEAL-X → note', noteHas: '견줄 수 없음', rf: 'RF-10 → asset', card: {sec: '쿼리가 따라간 길 — 물은 값 「RF-10」', card: 'RF-10'}},
+ wg1002: {after: '// 질문 3', from: '// 질문 3', to: 'RETURN part.part_no AS part', part: '{part_no: $part_no}', heads: ['<-[:HAS_COMPONENT]-', '<-[:USES_PART]-'], head: '<-', ret: 'RETURN part.part_no AS part'},   // 녹화 답 wg10a-r1(R12) — 부품에서 출발해 머리가 왼쪽(<-)을 향한다
+ // 4장 R4가 적은 기대 답(질문 3 여섯 줄 · 볼_열 asset+status)
+ wg1003: {top: TOP, same: 'P-CPL-ELM → asset+status', diff: ['HI-GS-22 → asset+status', 'ROTEX-24-98A → asset+status', 'HI-RF-10 → asset+status', 'RF-10 → asset+status'], noteRow: 'P-PMP-SEAL-X → note', noteHas: '견줄 수 없음', rf: 'RF-10 → asset+status', card: {sec: '쿼리가 따라간 길 — 물은 값 「RF-10」', card: 'RF-10'}},
  wg1005: {why: {css: 'li, p', has: 'other_codes'}, line: 1289, seen: '"id": "P-RTN-FLT"', codes: ['"HI-RF-10"', '"RF-10"']},
- wg1007: {after: '// 질문 3', where: 'WHERE p.part_no = $part OR $part IN coalesce(p.other_codes, [])', left: 'p.part_no = $part', or: ' OR ', right: '$part IN coalesce(p.other_codes, [])', opt: 'OPTIONAL MATCH (p:Part)', word: 'OPTIONAL', when: "CASE WHEN p IS NULL THEN '원자료에 없는 품번'"},
- wg1008: {from: '// 질문 3', to: 'ORDER BY part, asset, component;'},
- wg1009: {top: TOP, rf: 'RF-10 → asset', fig: '쿼리가 따라간 길 — 물은 값 「RF-10」', noteRow: 'P-PMP-SEAL-X → note'},
- wg1010: {row: 'P-CPL-ELM → status', chip: '예비(보관)'},
+ // 녹화 답 wg10f-r1(R14) — 변수 part · 자리 $part_no · 여러 줄
+ wg1007: {after: '// 질문 3', where: 'WHERE part.part_no = $part_no OR $part_no IN coalesce(part.other_codes, [])', left: 'part.part_no = $part_no', or: ' OR ', right: '$part_no IN coalesce(part.other_codes, [])', opt: 'OPTIONAL MATCH (part:Part)', word: 'OPTIONAL', when: "CASE WHEN part IS NULL THEN '원자료에 없는 품번'"},
+ wg1008: {from: '// 질문 3', to: "       CASE WHEN part IS NULL"},
+ wg1009: {top: TOP, rf: 'RF-10 → asset+status', fig: '쿼리가 따라간 길 — 물은 값 「RF-10」', noteRow: 'P-PMP-SEAL-X → note'},
+ wg1010: {row: 'P-CPL-ELM → asset+status', chip: 'HYD-07=예비(보관)'},
  // 11장 — 결과 화면(changes) · ※ 견줌 답 · 수정본 · schema.json · decisions.csv(Codex가 씀)
  wg1102: {top: TOP, name: ['HYD-02', '→'], h7: ['HYD-07', '예비(보관) → 불용(매각 예정)'], ps1: ['HYD-04 · PS1', '140 → 145'], vs1: 'HYD-01 · VS1', fb: 'P-FAN-BRG · FB-6205-2RS'},
  wg1103: {sec: '수정본의 줄마다', note: '「삭제」는 그 담당의 목록에서 빠진 줄이고, 그래프에서 어떻게 할지는 내가 정합니다', decide: '내가 정할 것', points: ['불용 결정 설비', '목록에서 빠진 센서'], ways: ['길 1 — 지우지 않고 상태만 바꿔 남긴다', '길 2 — 그래프에서 지운다']},
