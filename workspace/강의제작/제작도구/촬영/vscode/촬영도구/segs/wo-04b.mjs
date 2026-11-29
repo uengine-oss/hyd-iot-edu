@@ -2,7 +2,7 @@
 // 시작: 둘째 페이지에 관계와 카디널리티 화면(wo-03k 끝) — 앞 take wo-04a를 준다. 끝: 클래스와 식별자 화면.
 // 「구석의 질문 글상자 ①」 — 결과 화면의 길잡이에는 질문 줄을 두지 않아(자리 — 판정 문서) 질문 ①을 글상자로 잠깐 띄워 짚는다.
 import {atPhrase} from './lab-common.mjs';
-import {ui, PICK, guideIn, guideErase, guideRing, seamOut, resultStart, f5, verdict, verdictSub, card, pageTo, note, speechEnd, TITLE} from './wo-common.mjs';
+import {ui, PICK, guideIn, guideErase, guideRing, seamOut, resultStart, f5Before, verdict, verdictSub, card, pageTo, note, speechEnd, TITLE} from './wo-common.mjs';
 
 export default async ctx => {
  const c = await ui(ctx, 1);
@@ -10,8 +10,8 @@ export default async ctx => {
  const G = await guideIn(c, ctx, 'res', {items: ['todo'], ring: 'm3'});
  await c.installPointer(ctx.prev ? null : {x: 1400, y: 500});
  await ctx.begin();
+ await f5Before(c, ctx, 'classes', G);   // 새 결과가 선 뒤에 말한다(06-2 화면 대조 r1 · r2 — 말의 첫 구절에 F5를 걸어 옛 결과 위에서 새 결과를 말했다)
  await ctx.say('wo0421', async () => {
-  await f5(c, ctx, 'classes', G);
   await atPhrase(ctx, '겹친 곳이 여전히'); await c.emph(verdict(), {shape: 'underline'});
   await atPhrase(ctx, 'HYD-02의 유압 펌프이고'); const h = await pageTo(c, ctx, () => card(c, ctx, PICK.clash, 'head')); await c.emph({box: h.box}, {shape: 'underline'});
   await atPhrase(ctx, '13행과 14행이라고'); await c.emph({box: (await card(c, ctx, PICK.clash, {li: '겹친 원자료 행', chip: 'components.csv:13'})).box}, {shape: 'underline'});

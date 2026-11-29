@@ -1,7 +1,7 @@
 // 06-2 구간 03h(둘째 페이지 — PAGE=1): F5 → 「속성 N개가 원자료 행과 모두 맞습니다」 · 센서 카드의 필수 · 원자료 칸 · 줄 끝 값 → 「자세히 보기」를 펴고 limit의 빈 행 30. Codex 부탁 없음.
 // 시작: 둘째 페이지에 클래스와 식별자 화면(wo-03d 끝) — 앞 take wo-03g를 준다. 끝: 속성과 자료형 화면(자세히 보기를 편 채).
 import {atPhrase} from './lab-common.mjs';
-import {ui, PICK, guideIn, seamOut, resultStart, f5, verdict, card, foldCell, pageTo, TITLE} from './wo-common.mjs';
+import {ui, PICK, guideIn, seamOut, resultStart, f5Before, verdict, card, foldCell, pageTo, TITLE} from './wo-common.mjs';
 
 export default async ctx => {
  const c = await ui(ctx, 1);
@@ -9,8 +9,8 @@ export default async ctx => {
  const G = await guideIn(c, ctx, 'res', {items: ['todo'], ring: 'm2'});
  await c.installPointer(ctx.prev ? null : {x: 1400, y: 500});
  await ctx.begin();
+ await f5Before(c, ctx, 'properties', G);   // 새 결과가 선 뒤에 말한다(06-2 화면 대조 r1 · r2 — 말의 첫 구절에 F5를 걸어 옛 결과 위에서 새 결과를 말했다)
  await ctx.say('wo0331', async () => {
-  await f5(c, ctx, 'properties', G);
   const st = await c.serial(() => ctx.p.evaluate(() => document.querySelector('.verdict')?.className ?? ''));
   if (!st.includes('v-ok')) throw Error('wo0331: 속성 화면의 결론이 「모두 맞습니다」가 아님(' + st + ') — 대본 「Codex 답에 맞출 큐」의 「걸리는 장면」을 새 큐로 정한다');
   await atPhrase(ctx, '모두 맞다고 나왔네요'); await c.emph(verdict(), {shape: 'underline'});

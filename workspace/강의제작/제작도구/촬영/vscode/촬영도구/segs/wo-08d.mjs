@@ -2,7 +2,7 @@
 // 시작: 둘째 페이지에 넣기 전 검증 화면(wo-07b 끝) — 앞 take wo-08c를 준다. 끝: 질문별 대조 화면. 녹화 답 wo08b-r1(R15b)에 맞춘 구간 — 대본이 미리 정한 갈래(같음이 아닌 줄이 실제로 나오면 꾸미지 않고 그 장면으로), opus 검토 2.
 // 카드 아래 작은 글(「꼴이 틀린 줄은 … 「실제 없음」이 됩니다」)은 이 줄과 맞지 않아 짚지 않는다.
 import {atPhrase} from './lab-common.mjs';
-import {ui, PICK, NOTE, guideIn, seamOut, resultStart, f5, verdictSub, cmpState, cmpHead, card, pageTo, note, speechEnd, TITLE} from './wo-common.mjs';
+import {ui, PICK, NOTE, guideIn, seamOut, resultStart, f5Before, verdictSub, cmpState, cmpHead, card, pageTo, note, speechEnd, TITLE} from './wo-common.mjs';
 
 const K = () => PICK.formCard;
 export default async ctx => {
@@ -11,8 +11,8 @@ export default async ctx => {
  const G = await guideIn(c, ctx, 'res', {ring: 'm5'});
  await c.installPointer(ctx.prev ? null : {x: 1400, y: 500});
  await ctx.begin();
+ await f5Before(c, ctx, 'query', G);   // 새 결과가 선 뒤에 말한다(06-2 화면 대조 r1 · r2 — 말의 첫 구절에 F5를 걸어 옛 결과 위에서 새 결과를 말했다)
  await ctx.say('wo0814', async () => {
-  await f5(c, ctx, 'query', G);
   const [cls, sub, key] = await c.serial(() => ctx.p.evaluate(() => [document.querySelector('.verdict')?.className ?? '', document.querySelector('.verdict span')?.textContent ?? '', [...(document.querySelector('.tbl.cmp tbody tr[data-st="다름"] td.key')?.querySelectorAll('span') ?? [])].map(s => s.textContent.trim()).join(' | ')]));
   if (cls.includes('v-ok') || !sub.startsWith('다름 1줄')) throw Error('wo0814: 질문별 대조가 「다름 1줄」이 아님(' + cls + ' · ' + sub + ') (segs/wo-08d.mjs)');
   if (key !== '1 | HYD-04 | ' + PICK.pump04Unit) throw Error('wo0814: 다름 줄이 「' + key + '」 — 대본은 HYD-04 펌프 실물 줄 (segs/wo-08d.mjs)');

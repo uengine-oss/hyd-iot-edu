@@ -329,13 +329,38 @@ export const IU = (phrase, shape = 'underline') => async (c, ctx) => {
 };
 // Codex 답 안의 자리. find = '글 조각'(그 글자 자리, 대화에서 마지막 것) | {css, has, exact, nth}(그 요소의 상자, 마지막 것 — nth: -2면 끝에서 둘째). 짚기 전에 보이는 칸으로 굴린다.
 const cGet = (c, ctx, find) => async () => {
- if (typeof find === 'string') { const hs = await frameHits(c, ctx, 'body', find); if (!hs.length) stop(ctx, 'Codex 답에 「' + find + '」이 없음 — FIND 표를 녹화 답에 맞춘다'); const h = hs.at(-1), u = union(h); return {...u, rects: h}; }
+ if (typeof find === 'string') { const hs = await frameHits(c, ctx, 'body', find); if (!hs.length) stop(ctx, 'Codex 답에 「' + find + '」이 없음 — FIND 표를 녹화 답에 맞춘다'); const h = hs.at(-1), u = union(h), a = await c.codexArea(); return {...u, rects: h, cut: u.x + u.w > a.x + a.w - 8}; }   // 글 조각이 칸 오른쪽 밖(넓은 표의 잘린 칸)에 있으면 cut
  const l = (await codexBoxes(c, ctx, find.css, find.has ?? null)).filter(b => !find.exact || b.text === find.has), b = l.at(find.nth ?? -1);
  if (!b) stop(ctx, 'Codex 답에 ' + find.css + (find.has ? ' 「' + find.has + '」' : '') + '이 ' + l.length + '개 — FIND 표를 녹화 답에 맞춘다');
  return b;
 };
-export const X = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await codexScrollInto(c, ctx, cGet(c, ctx, find), o.frac ?? 0.3); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, o); };
-export const XK = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await cGet(c, ctx, find)(), v = await codexView(c, ctx); if (b.y < v.top || b.y + b.h > v.bottom) stop(ctx, '함께 짚을 대상이 보이는 칸 밖 — ' + JSON.stringify(find)); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, {keep: true, ...o}); };
+// 짚는 요소가 넓은 표의 줄이라 오른쪽이 칸 밖으로 잘렸으면 멈춘다 — 말이 그 오른쪽 칸을 읽으면 XR로 옆으로 굴려 그 칸을 짚고, 왼쪽 칸만 읽으면 {clipOk: true}를 준다.
+// 06-2는 잘린 칸의 값을 말로만 읽은 곳이 넷 나왔다(화면 대조 r2 — 학생은 말한 값을 화면에서 찾지 못한다).
+const clipCheck = (ctx, b, find, o) => { if (b.cut && !o.clipOk) stop(ctx, 'Codex 답에서 짚는 ' + JSON.stringify(find) + '이 칸 오른쪽 밖으로 잘림 — 말이 읽는 칸이 오른쪽이면 XR(칸, 줄)로 옆으로 굴려 짚고 XL(줄)로 되돌린다. 왼쪽 칸만 읽으면 {clipOk: true}'); };
+export const X = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await codexScrollInto(c, ctx, cGet(c, ctx, find), o.frac ?? 0.3); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, o); };
+// 넓은 표의 오른쪽 칸 cell을 짚는다: 줄 over 위에 화살표를 두고 옆 휠로 굴려 cell이 보이는 폭에 오게 한 뒤 강조한다. 굴리는 것은 말하지 않는다(영상 V-14). 그 구간 안에서 XL(over)로 왼쪽 끝에 돌려놓는다(구간 끝 확인).
+export const XR = (cell, over, shape = 'underline', o = {}) => async (c, ctx) => {
+ const a = await c.codexArea(), right = a.x + a.w - 10;
+ await codexScrollInto(c, ctx, cGet(c, ctx, over), o.frac ?? 0.3);
+ const seen = async () => { const b = await cGet(c, ctx, cell)(); return b.x >= a.x && !b.cut && b.x + (b.w ?? 0) <= right ? b : null; };
+ let b = await seen();
+ if (!b) {
+  const r = await cGet(c, ctx, over)();
+  await c.move(Math.max(a.x + 20, Math.min(right - 20, r.x + Math.min(r.w, right - r.x) / 2)), r.y + r.h / 2); await c.gate(); await ctx.draw.end('굴리기');   // 휠 자리는 Codex 칸 안으로 묶는다(06-2 cxRight)
+  for (let k = 0; k < 8 && !b; k++) { await c.serial(() => ctx.p.mouse.wheel(160, 0)); await ctx.sleep(250); b = await seen(); }
+  if (!b) stop(ctx, 'Codex 답의 표를 옆으로 굴려도 ' + JSON.stringify(cell) + '이 보이는 폭에 오지 않음');
+  await ctx.sleep(300);
+ }
+ await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, o);
+};
+export const XL = over => async (c, ctx) => {
+ if (!(await c.serial(() => codexScrollX(ctx.p))).length) return;
+ const a = await c.codexArea(), right = a.x + a.w - 10, r = await cGet(c, ctx, over)();
+ await c.move(Math.max(a.x + 20, Math.min(right - 20, r.x + Math.min(r.w, right - r.x) / 2)), r.y + r.h / 2); await c.gate(); await ctx.draw.end('굴리기');
+ for (let k = 0; k < 8; k++) { await c.serial(() => ctx.p.mouse.wheel(-160, 0)); await ctx.sleep(250); if (!(await c.serial(() => codexScrollX(ctx.p))).length) return; }
+ stop(ctx, 'Codex 답의 표를 왼쪽 끝으로 돌려놓지 못함');
+};
+export const XK = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await cGet(c, ctx, find)(), v = await codexView(c, ctx); if (b.y < v.top || b.y + b.h > v.bottom) stop(ctx, '함께 짚을 대상이 보이는 칸 밖 — ' + JSON.stringify(find)); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, {keep: true, ...o}); };
 export const codexE = (shape = 'box', o = {}) => E(em.codex(0.02, 0.06, 0.98, 0.9), shape, o);
 // 승인 창(조건부 — 대본 wg0415): 「Default permissions」에서는 작업 폴더 안 쓰기에 창이 뜨지 않는다(촬영준비 길 9). 뜨면 창의 글에 이 부탁의 기능 파일(allow)이 있을 때만 Allow once를 누르고,
 // 그 편에서 처음이면 wg0415를 말하며 누른다. features 밖의 파일이나 명령 실행(python run.py)을 묻는 창이면 누르지 않고 멈춘다 — 대본 제작 확인용대로 Deny 장면을 새 큐로 쓴다.

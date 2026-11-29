@@ -344,7 +344,7 @@ export async function codexBoxes(c, ctx, css, has = null) {
     for (let i = 0; i < n; i++) {
      const e = l.nth(i); if (!(await e.isVisible())) continue;
      const text = ((await e.textContent()) ?? '').trim(); if (has != null && !text.includes(has)) continue;
-     const b = await e.boundingBox(); if (b) out.push({x: b.x, y: b.y, w: Math.min(b.width, right - b.x), h: b.height, text});
+     const b = await e.boundingBox(); if (b) out.push({x: b.x, y: b.y, w: Math.min(b.width, right - b.x), h: b.height, text, cut: b.x + b.width > right + 2});   // cut = 넓은 표라 오른쪽이 칸 밖으로 잘림(w는 보이는 폭까지)
     }
    } catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; }
   }

@@ -2,7 +2,7 @@
 // 시작: 둘째 페이지에 06-1 끝의 결과 화면(F5 앞의 옛 화면)이 열려 있다 — 앞 take wo-02d를 준다. 끝: 기대 답 화면.
 // 결론이 「근거로 적은 줄이 맞지 않는 줄」(볼 곳 있음)이면 대본 wo0209 조작 칸대로 근거를 고치는 장면을 새 큐로 정한 뒤 찍는다 — 여기서는 멈춘다.
 import {atPhrase} from './lab-common.mjs';
-import {ui, guideIn, seamOut, resultStart, f5, verdict, card, pageTo} from './wo-common.mjs';
+import {ui, guideIn, seamOut, resultStart, f5Before, verdict, card, pageTo} from './wo-common.mjs';
 
 export default async ctx => {
  const c = await ui(ctx, 1);
@@ -10,8 +10,8 @@ export default async ctx => {
  const G = await guideIn(c, ctx, 'res', {ring: 'm1'});
  await c.installPointer(ctx.prev ? null : {x: 1400, y: 500});
  await ctx.begin();
+ await f5Before(c, ctx, 'expected', G);   // 새 결과가 선 뒤에 말한다(06-2 화면 대조 r1 · r2 — 말의 첫 구절에 F5를 걸어 옛 결과 위에서 새 결과를 말했다)
  await ctx.say('wo0209', async () => {
-  await f5(c, ctx, 'expected', G);
   const st = await c.serial(() => ctx.p.evaluate(() => document.querySelector('.verdict')?.className ?? ''));
   if (!st.includes('v-info')) throw Error('wo0209: 기대 답 화면의 결론이 「정했습니다」가 아님(' + st + ') — 대본 wo0209 조작 칸의 「근거를 고치는 장면」을 새 큐로 정한다');
   await atPhrase(ctx, '맨 위에 몇 곳인지'); await c.emph(verdict(), {shape: 'underline'});
