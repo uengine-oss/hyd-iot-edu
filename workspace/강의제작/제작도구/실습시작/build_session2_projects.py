@@ -24,10 +24,14 @@ import session2_graph_project as GP
 DEST = ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩'
 # 실전반 두 랩은 같은 생성 길에 공장 규모 자료와 끝의 구매팀 응용만 얹는다(코딩랩 K-10 — session2_factory*.py). 통합반 산출물은 과정 인자의 기본값으로 예전과 같은 바이트가 나온다.
 COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v32-practical', 'graph-lab': 'v32-practical'})}
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v33-practical', 'graph-lab': 'v33-practical'})}
 # 그래프 랩 v33-lab(2026-11-18): 장난감 시험 two_turn에서 AI가 「다 해 줘」에 기능 파일 둘을 한 번에 고치고 update.cypher에 불용 설비 처리(정할 지점)를 학생 선택 없이 써 넣어, 랩별 경계 두 줄을 더함(GRAPH_RULE). 설계 랩은 v32-lab 그대로다.
 # v34-lab(2026-11-18): 학생 역 리허설(판정/리허설_i2v32_ontology.md · 리허설_i2v33_graph.md)의 막힐 자리 — 기대 답 틀의 칸 뜻(기준 단위 · 질문 3 항목), 가이드 문장 여덟 곳, 칸 수가 다른 CSV 줄을 파일:줄로 짚고 멈춤.
-VERSIONS = {'ontology-lab': 'v64-lab', 'graph-lab': 'v64-lab'}
+VERSIONS = {'ontology-lab': 'v65-lab', 'graph-lab': 'v65-lab'}
+# v65-lab(통합반 두 랩) · v33-practical(실전반 두 랩) — 2026-11-29, 영상 다시 찍기 전 학생 역 Codex 부탁 시험(작업 폴더 판정/부탁시험_06-2.md · 부탁시험_07.md 「2차 시험」)에서 Codex가 표와 결과 열 이름을 돌 때마다 다르게 망가뜨린 자리를
+#   랩이 Codex에게 주는 약속에서 막는다(판정/랩고침_안내줄.md): AGENTS.md 글자표 줄(UTF8_RULE)이 표는 맨 위 # 줄을 둔 채 csv 모듈로 읽고 다시 쓰고 · Export-Csv와 한글 코드의 PowerShell 파이프를 쓰지 않게,
+#   그래프 랩 query.cypher 머리 줄이 결과 열 이름을 기대 답의 볼_열과 같게, 두 랩 expected.csv 머리 줄의 근거 칸이 줄 여럿을 「 · 」로 잇게(session2_answers).
+#   설계 랩 완성본의 질문 4는 상태 조건 없이 「설비.installed 가장 이른」 → HYD-07(session2_answers.lap_question — 영상 06-2의 질문과 답). 제공 코드 · 가이드 · 자료는 앞 판과 같은 바이트다.
 # v64-lab(통합반 두 랩) · v32-practical(실전반 두 랩) — 2026-11-28, 받기 시험 v63 · v31(작업 폴더 판정/받기시험_v63_v31.md 9절 나4 ~ 나6 · 가14 ~ 가16)에서 나온 것을 한 판에(판정/랩고침_실행기록_v64_v32.md):
 #   설계 랩 — 질문 대조 화면(query)도 근거 칸의 파일:줄을 원자료에 대어 꼴 카드처럼 먼저 짚는다(가이드는 기대 답 화면을 앞 단계에서만 실행하게 해, 뒤 단계에서 더한 줄이 끝까지 검사받지 않았다 — session2_steps ask),
 #   속성 화면(표를 적기 전 · 뒤)은 모델에 담지 않기로 행 처리 표에 적은 줄을 세지 않아 넣기 전 검증과 같은 줄을 본다(session2_model_tool.kept), 관계 화면의 「가장 많은 곳」은 같은 수인 곳을 모두 댄다(links_view),
@@ -179,9 +183,15 @@ NOT_DECIDED = ('- 「권장안대로」 · 「알아서」 · 「다 해 줘」�
                '추천안을 냈더라도 학생이 그 추천을 받아들인다고 말하고 이유를 대야 결정이고, `decisions.csv`의 근거 칸에는 그 이유를 학생의 말로 적는다. '
                '그때까지는 무엇을 정해야 하는지와 선택지 · 각 선택의 결과를 쉬운 말로 다시 묻는다.')
 
-# 한글 파일의 글자표(남은일 「코딩 랩 학생 역 리허설」 ② — Codex가 PowerShell로 읽고 쓰다 한글이 깨졌다). 제공 코드는 UTF-8이 아닌 파일을 파일:줄로 짚고 멈춘다.
-UTF8_RULE = ('- 파일은 모두 UTF-8(BOM 없음)이다. 읽고 쓸 때 글자표를 UTF-8로 밝힌다 — PowerShell로 읽을 때는 `Get-Content -Encoding utf8 <파일>`, '
-             '한글이 든 파일을 `>` · `Out-File` · `Set-Content`로 쓰지 않는다. 읽은 글의 한글이 깨져 보이면 그 내용으로 답하지 말고 UTF-8로 다시 읽는다.')
+# 한글 파일의 글자표와 표 쓰기(남은일 「코딩 랩 학생 역 리허설」 ② — Codex가 PowerShell로 읽고 쓰다 한글이 깨졌다). 제공 코드는 UTF-8이 아닌 파일을 파일:줄로 짚고 멈춘다.
+# v65-lab · v33-practical(2026-11-29 부탁 시험 06-2 · 07 2차): Codex가 표를 쓰다 네 길로 망가뜨렸다 — 쉼표 든 값을 따옴표 없이 써 칸이 밀림, 한글 코드를 PowerShell 파이프로 python에 넘겨 ?로 깨짐,
+# 끝 줄바꿈 없는 표에 줄을 덧붙여 앞 줄에 붙음, Import-Csv/Export-Csv로 통째로 다시 써 맨 위 # 줄이 지워지고 모든 칸이 따옴표로 바뀜. 한 줄에서 넷을 막는다.
+UTF8_RULE = ('- 파일은 모두 UTF-8(BOM 없음)이고, 읽고 쓸 때 글자표를 UTF-8로 밝힌다. PowerShell로 읽을 때는 `Get-Content -Encoding utf8 <파일>`을 쓰고, '
+             '한글이 든 파일을 `>` · `Out-File` · `Set-Content` · `Export-Csv`로 쓰지 않는다. '
+             '표(CSV)는 맨 위 `#` 줄을 글 그대로 둔 채 그 아래 표를 파이썬 `csv` 모듈로 읽어 고친 뒤 다시 써서, 쉼표가 든 칸은 큰따옴표로 감싸지고 마지막 줄도 줄바꿈으로 끝나게 한다'
+             '(줄바꿈 없이 끝난 표에 줄을 덧붙이면 앞 줄에 붙는다). '
+             "한글이 든 코드는 PowerShell 파이프(`@'…'@ | python -`)로 python에 넘기지 않는다(파이프를 지나며 한글이 ?로 바뀐다). "
+             '읽은 글의 한글이 깨져 보이면 그 내용으로 답하지 말고 UTF-8로 다시 읽는다.')
 
 # 통합반 설계 랩의 랩별 경계 — 이 랩에는 랩 DB가 없고, 판단 함수 파일은 하나다. 표는 가이드가 한 요청에 둘셋을 맞추게 하므로 「요청받은 것만」으로 적는다(검토 지적, 코딩랩 K-6).
 # 스키마 표 세 장도 학생이 고르기 전에는 쓰지 않는다(v58 검토 — 「표 다 채워 줘」에 식별자 · 필수 · 방향 · 카디널리티를 AI가 정했다).

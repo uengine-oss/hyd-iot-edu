@@ -563,11 +563,11 @@ def schema_choices(folder, branch):
         return {'quantities_with_mixed_units': len(mixed), 'rows_different': len(got)}
     tried('sensor-numbers-as-written', {'properties.csv': text('properties.csv').replace(',수,아니오,기준 단위,', ',수,아니오,적힌 그대로,')}, unit_as_written)
 
-    # 둘째 바퀴 — 새 질문(질문 4): 가동 중인 설비 가운데 가장 먼저 설치한 것. 기대 답은 원자료(설비 대장)에서 따로 세고, 세 질문만 보던 스키마에는 설치일 속성이 없다.
+    # 둘째 바퀴 — 새 질문(질문 4): 설치일이 가장 이른 설비(상태 조건 없음 — 영상 06-2의 질문). 기대 답은 원자료(설비 대장)에서 따로 세고, 세 질문만 보던 스키마에는 설치일 속성이 없다.
     assert '설비,installed,' not in text('properties.csv'), '세 질문만 답하는 참조 스키마에 둘째 바퀴의 속성이 미리 들어 있음'
-    running = [r for r in assets if r['상태'] == '가동']
-    first = min(r['설치일'] for r in running)
-    want = ' · '.join(sorted(r['설비코드'] for r in running if r['설치일'] == first))
+    first = min(r['설치일'] for r in assets)
+    want = ' · '.join(sorted(r['설비코드'] for r in assets if r['설치일'] == first))
+    assert want == 'HYD-07', want      # 영상 06-2가 보이는 답(설비 대장의 예비(보관) 설비, 2017-09-11)
     asked = A.lap_question()
     assert asked[3] == want, (asked, want)
     line = P.convert(','.join(asked)) + '\n'
