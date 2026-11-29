@@ -1,10 +1,9 @@
 import * as W from './wg-common.mjs';
-const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, closeFolder, reopenFolder, ask, send, IU, X, XK, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, TOP, TOPS, TITLE, ASK, FIND: F} = W;
-// 07편 구간 07c(둘째 페이지 — PAGE=1): 결과 화면 F5 — 개수 · 값 · 방향이 모델 파일과 같다, 내 쿼리가 노드를 찾는 법.
-// 시작: 둘째 페이지에 06c의 결과 화면(넣기 전 실험), output/result.html = load. 끝: 같은 화면.
-const f = F.wg0716, seekCard = i => ({sec: f.seek, card: f.cards[i], css: '.badge'});
-export default seg({name: 'wg-07c', page: 1, kind: 'result', next: 'wg-07d: python run.py repeat',
+const {seg, ask, send, ASK} = W;
+// 07편 구간 07c(첫 페이지 — Codex 요청, 리허설은 WG_NOSEND=1): 관계 쿼리 두 개의 양 끝을 MERGE 대신 MATCH로 찾게 고치라는 짧은 부탁(R9 — 녹화 답 R8). 승인 창이 뜨면 load.cypher일 때만 말 없이 Allow once.
+// 시작: wg-07b 끝. 끝: 답이 다 선 화면.
+export default seg({name: 'wg-07c', page: 0, kind: 'ask', next: 'wg-07d: 고친 관계 쿼리 읽기 · python run.py load',
  cues: [
-  {id: 'wg0716', at: '들어갔네요', before: f5(TITLE.load), steps: [[null, R(f.top, 'underline')], ['막대도 짝마다 똑같아졌습니다', R(f.bars, 'box')], ['바로 밑에는 값과 관계의 방향도', R(TOPS(f.same), 'underline')],
-   ['그 아래에는 우리가 쓴 쿼리 셋이', R(seekCard(0), 'underline')], [null, R(seekCard(1), 'underline', {keep: true})], [null, R(seekCard(2), 'underline', {keep: true})]]},
+  {id: 'wg0782', at: '부탁은 짧습니다', steps: [[null, ask(ASK.wg0782)], ['다른 파일은 건드리지 말라고 붙이죠', send]]},
+  {hold: {lines: [], allow: ['load.cypher']}},
  ]});

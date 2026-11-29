@@ -6,5 +6,5 @@ const f = F.wg0508;
 export default seg({name: 'wg-05c', page: 1, kind: 'result', next: 'wg-06a: 넣기 전 실험',
  cues: [
   {id: 'wg0508', at: '종류 여섯 개 모두', before: f5(TITLE.constraints), steps: [[null, R(f.top, 'underline')], ['레이블마다 자물쇠가', R({sec: f.sec, css: '.cards'}, 'box')], ['설비 카드를 보면', R({sec: f.sec, card: f.card, css: 'p'}, 'band')],
-   ['그 밑의 영어 문장은', R({sec: f.sec, card: f.card, css: 'li', phrase: f.said}, 'underline')], ['시험하느라 만든 노드는', R({sec: f.sec, css: 'p.note', phrase: f.back}, 'underline')]]},
+   ['그 밑의 영어 문장은', R({sec: f.sec, card: f.card, css: 'li .chip'}, 'box')], ['시험하느라 만든 노드는', R({sec: f.sec, css: 'p.note', phrase: f.back}, 'underline')]]},
  ]});
