@@ -1,9 +1,9 @@
 import * as W from './wg-common.mjs';
-const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, closeFolder, reopenFolder, ask, send, IU, X, XK, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, TOP, TOPS, TITLE, ASK, FIND: F} = W;
-// 07편 구간 04g(둘째 페이지 — PAGE=1): 결과 화면 F5 — 기대 답 카드.
-// 시작: 둘째 페이지에 02d의 결과 화면(랩 DB 준비), output/result.html = expected. 끝: 같은 화면.
-const f = F.wg0417;
-export default seg({name: 'wg-04g', page: 1, kind: 'result', next: 'wg-05a: 유일 제약',
+const {seg, ask, send, ASK} = W;
+// 07편 구간 04g(첫 페이지 — Codex 요청, 리허설은 WG_NOSEND=1): 근거 칸의 줄 번호를 원자료와 맞춰 고치라는 짧은 부탁(R5 — 녹화 답 wg04e-r1의 HYD-04 줄 번호 틀림). 답이 늦으면 기다림 말 wg0495. 승인 창이 뜨면 expected.csv일 때만 말 없이 Allow once.
+// 시작: wg-04f 끝. 끝: 답이 다 선 화면.
+export default seg({name: 'wg-04g', page: 0, kind: 'ask', next: 'wg-04h: 고친 근거 확인 · python run.py expected',
  cues: [
-  {id: 'wg0417', at: '질문마다 카드가', before: f5(TITLE.expected), steps: [[null, R(f.top, 'underline')], ['한 장씩 생겼습니다', R({sec: f.sec, card: f.cards[0]}, 'box')], [null, R({sec: f.sec, card: f.cards[1]}, 'box', {keep: true})], [null, R({sec: f.sec, card: f.cards[2]}, 'box', {keep: true})]]},
+  {id: 'wg0488', at: '근거 칸만 고치는', steps: [[null, ask(ASK.wg0488)], ['그대로 두라고 붙이고요', send]]},
+  {hold: {lines: ['wg0495'], allow: ['expected.csv']}},
  ]});

@@ -179,8 +179,8 @@ async function edFind(c, ctx, phrase, o = {}, far = 14) {
  let moved = false, last = null;
  for (let n = 0; n < far + 30; n++) {
   let h = (await edHits(c, ctx, phrase, o)).at(o.nth ?? 0);
-  // 보이는 줄에 있으면 그 줄을 칸의 40% 높이로 들일 거리를, 아직 그려지지 않은 줄이면 한 번에 다섯 줄 남짓(250px)을 굴린다
-  const dy = !h ? (o.up ? -250 : 250) : (h[0][1] < b.t + 4 || h.at(-1)[1] + h.at(-1)[3] > b.b - 6) ? h[0][1] - (b.t + (b.b - b.t) * 0.4) : 0;
+  // 보이는 줄에 있으면 그 줄을 칸의 40% 높이로 들일 거리를, 아직 그려지지 않은 줄이면 한 번에 칸 높이의 80%를 굴린다(새로 보이는 줄이 앞 화면과 겹쳐 건너뛰지 않는다 — 다섯 줄씩 굴리던 때는 graph.json 187행까지 11초가 걸려 말보다 늦었다: 07 wg04d-r1)
+  const dy = !h ? (o.up ? -1 : 1) * Math.max(250, (b.b - b.t) * 0.8) : (h[0][1] < b.t + 4 || h.at(-1)[1] + h.at(-1)[3] > b.b - 6) ? h[0][1] - (b.t + (b.b - b.t) * 0.4) : 0;
   const right = h && Math.max(...h.map(r => r[0] + r[2])), wide = h && right - h[0][0] > b.r - b.l - 40;
   // 왼쪽으로는 글이 실제로 칸 밖에 있을 때만 굴린다 — 1열에서 시작하는 줄은 칸 왼쪽 끝에 딱 붙어 있어, 「끝 + 6px 안쪽」을 잘림으로 보면 더 굴러가지 않는 왼쪽으로 끝없이 굴렸다(07 wg03b-d4~d6)
   const dx = !h || dy ? 0 : h[0][0] < b.l - 2 ? h[0][0] - b.l - 60 : (!wide && right > b.r - 24) ? right - b.r + 80 : 0;
@@ -523,7 +523,8 @@ export const ASK = {
  wg0302: '파일은 바꾸지 말고 `data/model/schema.json`과 `graph.json`을 살펴봐 줘. 종류마다 몇 개인지, 관계는 몇 개이고 어느 쪽에서 어느 쪽으로 가는지, 식별자는 어떻게 지었는지 알려 주고, 원자료 줄 수와 다른 곳이 있으면 원자료 줄(파일:줄)로 까닭을 짚어 줘.',
  wg0409: '파일은 바꾸지 말고, 설비마다 한계가 없는 센서 · 교체 부품이 없는 구성 요소 · 원자료에 사내 품번과 다른 표기로 적힌 교체 부품이 몇 줄씩 있는지 표로 보여 줘. 예 줄은 파일:줄로 짚어 줘.',
  wg0411: '세 역량 질문의 기대 답 후보를 원자료와 제공 모델에서 찾아 근거 줄(파일:줄)과 함께 표로 보여 줘. ① 설비의 구성 요소마다 어떤 센서가 붙는가? ② 설비의 구성 요소마다 어떤 교체 부품이 들어가는가? ③ 부품을 어느 설비가 쓰고 그 설비의 상태는 무엇인가? 다른 표기(예전 품번 · 제조사 품번 · 표기 변형)나 원자료에 없는 품번으로 물으면 어떻게 무엇으로 구별되는가? 질문 1은 설비 HYD-01로, 질문 2는 설비 HYD-02로 물어 줘. 꼴은 `expected.csv` 빈 틀의 첫 줄을 따르고, 볼_열은 component · tag · quantity · limit · part · asset · status · note 가운데 그 줄에 맞는 이름으로 붙여 줘. 질문 1은 같은 설비로 볼_열이 component+tag, tag+quantity, tag+limit인 줄을 하나씩 두고(기대 답은 결과 줄마다 「값=값」), 한계가 없는 센서는 「없음」으로 적어 줘. 질문 2의 부품은 사내 품번으로 적고, 교체 부품이 없는 구성 요소는 빠지지 않게 품번 칸을 「없음」으로 적어 줘. 원자료에 없는 품번으로 물은 줄은 볼_열을 note로, 기대 답을 「원자료에 없는 품번」으로 적어 줘. 질문 3은 수정본에서 상태가 바뀌는 설비가 쓰는 부품과 그 부품의 다른 표기로 묻고, 수정본을 반영하기 전의 답으로 해 줘. 파일은 바꾸지 마.',
- wg0414: '방금 표에서 내가 근거 줄을 열어 본 질문 1의 HYD-01 component+tag 줄은 맞았어. 표의 줄을 `expected.csv`에 적어 줘. 다른 파일은 바꾸지 마.',
+ wg0414: '방금 표에서 내가 근거 줄을 열어 본 질문 1의 HYD-01 component+tag 줄은 맞았어. 아래 세 가지를 고쳐서 표의 줄을 `expected.csv`에 적어 줘. ① 질문 2의 구성 요소는 원자료에 적힌 이름이 아니라 `data/model/graph.json`의 구성 요소 노드에 든 name으로 적어 줘. ② 질문 3은 줄마다 HYD-07 한 대만 적지 말고, 그 줄의 부품을 쓰는 설비를 모두 적어 줘. `data/components.csv`의 교체부품 칸을 한 줄씩 `data/part_aliases.csv`의 다른표기와 맞춰 사내 품번으로 바꾼 다음 모아 줘. ③ 질문 3에 사내 품번 P-CPL-ELM으로 묻는 줄을 다른 질문 3 줄과 같은 꼴로 더하고(②처럼 쓰는 설비를 모두), 원자료에 없는 품번 P-PMP-SEAL-X로 묻는 줄(볼_열 note, 기대 답 「원자료에 없는 품번」)도 더해 줘. 고치거나 더한 줄은 근거 줄과 함께 알려 줘. 내가 열어서 확인할게. 다른 파일은 바꾸지 마.',
+ wg0488: 'expected.csv 근거 칸의 data/components.csv 줄 번호가 원자료와 다른 곳이 있어. HYD-04의 커플링은 33행인데 35로, HYD-04의 리턴 필터는 35행인데 36으로 적혔어. 근거 칸의 줄 번호를 원자료에서 다시 찾아 모두 맞춰 줘. 기대_답 칸과 다른 파일은 바꾸지 마.',
  wg0503: '`data/model/schema.json`의 종류(레이블)마다 식별자 `id`에 유일 제약을 거는 쿼리를 `constraints.cypher`에 작성해 줘. 다시 실행해도 오류가 나지 않게 IF NOT EXISTS를 쓰고 쿼리 끝에 ;를 붙여 줘. 데이터를 넣는 쿼리와 다른 파일은 아직 작성하지 마. 작성한 뒤 쿼리 한 줄이 무엇을 하는지 쉬운 말로 풀어 줘.',
  wg0604: '파일은 바꾸지 말고 예측해 줘. 식별자 id에 유일 제약이 걸린 그래프 DB에 ① 같은 노드를 CREATE로 두 번 넣으면 ② MERGE의 패턴에 id와 name을 함께 적었는데 name이 조금 다른 줄을 넣으면 ③ MERGE 패턴의 속성 이름을 id 대신 ID로 적으면 ④ 관계의 화살표를 모델과 거꾸로 넣으면 ⑤ 끝 노드가 아직 없는 관계를 넣으면, 각각 DB가 거절할지 받아 줄지와 그 까닭을 한 줄씩 말해 줘.',
  wg0703: '`load.cypher`에 쿼리 셋을 써 줘. ① Asset 노드: 행은 `data/equipment.csv`의 줄 그대로 넘어오니, `data/model/schema.json`에서 식별자를 무엇으로 짓고 어느 열을 어느 속성에 넣는지 찾아 그대로 옮겨 줘. 스키마에서 자료형이 날짜인 속성은 date(…)로 바꿔 넣어 줘. MERGE의 패턴에는 바뀌지 않는 식별자만 적고 나머지 값은 처음 만들 때만 넣어 줘(ON CREATE SET). ② 설비와 구성 요소를 잇는 관계 ③ 구성 요소와 부품을 잇는 관계: 양 끝 노드를 `schema.json`의 레이블과 식별자로 찾아 MERGE로 잇고, ③에는 관계에 붙는 값(row.props.source_text)도 처음 만들 때 넣어 줘. 노드 쿼리를 관계 쿼리보다 먼저 적고, 행은 $rows로 받고, 쿼리마다 바로 위에 `// 넣을 것: <종류 또는 관계 이름>`을 적어 줘. 다른 파일은 바꾸지 마.',
@@ -670,8 +671,19 @@ export const FIND = {
  // 4장 — ※ 설비마다 줄 수 표 · 기대 답 후보 표. sensors.csv 2~11행. expected.csv(Codex가 씀)
  wg0410: {hyd01: {css: 'tr', has: 'HYD-01'}, lim01: {css: 'td', has: '7', exact: true, nth: -4, glyph: true}, hyd02: {css: 'tr', has: 'HYD-02'},   // 녹화 답 wg04a-r1의 표(설비 · 한계 없는 센서 · 교체 부품 없는 구성요소 · 다른 표기 — HYD-01 7 · 1 · 0, HYD-02 7 · 1 · 3, HYD-03 7 · 1 · 6, HYD-04 7 · 1 · 0, HYD-07 2 · 1 · 0, 합계) — 칸은 끝에서 센 차례로 짚는다
   none02: {css: 'td', has: '1', exact: true, nth: -4, glyph: true}, alias02: {css: 'td', has: '3', exact: true, nth: -1, glyph: true}},
- wg0412: {basis: 'data/sensors.csv'},
+ wg0412: {basis: {css: 'td', has: 'schema.json:122', glyph: true}, row: {css: 'tr', has: 'component+tag'}},   // 근거 칸은 표 오른쪽 끝이라 잘려 있다 — 옆으로 굴려 짚고 wg0413 첫머리에서 되돌린다(R3 wg04c-r1)
  wg0413: {pair: {css: 'tr', has: 'component+tag'}, first: 'HYD-01,TS1,', last: 'HYD-01,VS1,', cell: '오일 쿨러', tag: 'TS1', one: '오일 쿨러=TS1', none: 'TS2=없음'},
+ // 녹화 답 wg04c-r1(R3)의 틀린 곳 셋 — 질문 2는 원자료 이름, 질문 3은 HYD-07 한 대로만, 없는 품번 줄은 비움 · 다른 표기로만 물음(대본 wg0481 ~ wg0483). 표는 Codex 칸보다 넓어 오른쪽이 잘린다
+ wg0481: {row: {css: 'tr', has: 'component+part'}, none: '모터=없음', q1: '오일 쿨러=TS1', raw: '쿨러=P-CLR-CORE · 팬=P-FAN-BRG', model: '"id": "HYD-02:오일 쿨러"'},
+ wg0482: {row: {css: 'tr', has: 'ROTEX-24-98A'}, ans: 'P-CPL-ELM=HYD-07=예비(보관)', head: {css: 'h3', has: '부품 별칭 조회'},
+  cpl: ['HYD-01,동력,커플링,', 'HYD-02,동력,커플링,', 'HYD-03,동력,축 커플링,', 'HYD-04,동력,커플링,', 'HYD-07,동력,커플링,'], rotex: 'ROTEX-24-98A',
+  rtn: ['HYD-01,저장·여과,리턴 필터,', 'HYD-02,저장·여과,리턴 필터,', 'HYD-03,저장·여과,리턴 필터,', 'HYD-04,저장·여과,리턴 필터,', 'HYD-07,저장·여과,리턴 필터,'],
+  hirf: {css: 'tr', has: 'HI-RF-10'}, rf: {css: 'tr', has: 'RF-10', nth: -1}},
+ wg0483: {table: {css: 'table', has: 'HI-GS-22'}, gap: {css: 'p', has: '원자료에 없는 품번을 묻는 행은'}, asks: ['HI-GS-22', 'ROTEX-24-98A', 'HI-RF-10', 'RF-10'].map(v => ({css: 'td', has: v, exact: true, glyph: true}))},
+ // 녹화 답 wg04e-r1(R4)이 적은 expected.csv — 고친 곳 확인(wg0486)과 근거 칸 줄 번호의 틀림(wg0487: HYD-04 커플링 35 → 실제 33, 리턴 필터 36 → 실제 35)
+ wg0486: {q2: '2,HYD-02,', name: '오일 쿨러=P-CLR-CORE', none: '구동 모터=없음', rotex: '3,ROTEX-24-98A,', cpl: '3,P-CPL-ELM,', h07: 'HYD-07=예비(보관)', x: '3,P-PMP-SEAL-X,'},
+ wg0487: {rotexBasis: 'data/components.csv:6 · 16 · 25 · 35 · 40', r35: 'HYD-04,저장·여과,리턴 필터,', r33: 'HYD-04,동력,커플링,', hirf: '3,HI-RF-10,', hirfBasis: 'data/components.csv:8 · 18 · 27 · 36 · 42'},
+ wg0489: {cpl: '25 · 33 · 40', hirf: '3,HI-RF-10,', rtn: '27 · 35 · 42'},   // R5가 고친 근거 칸 — 녹화 답에 맞춘다
  wg0416: {head: '질문,물을_값,볼_열,기대_답,근거', first: '1,HYD-01,component+tag', last: '3,P-PMP-SEAL-X', both: 'component+tag'},
  wg0417: {top: TOP, sec: '질문마다 내가 정한 기대 답', cards: ['질문 1', '질문 2', '질문 3']},
  // 5장 — ※ constraints.cypher(쿼리 여섯 줄, 맨 위 // 메모). 결과 화면(constraints)
@@ -757,7 +769,7 @@ const D = ['none', 'empty', 'constrained', 'loaded', 'updated'];
 export const ORDER = [
  ['wg-01', 0, 'say', [], 0], ['wg-02a', 0, 'run', ['python run.py'], 0], ['wg-02b', 1, 'result', [], 0], ['wg-02c', 0, 'run', ['python run.py db'], 1], ['wg-02d', 1, 'result', [], 1],
  ['wg-03a', 0, 'ask', [], 1], ['wg-03b', 0, 'view', [], 1],
- ['wg-04a', 0, 'ask', [], 1], ['wg-04b', 0, 'view', [], 1], ['wg-04c', 0, 'ask', [], 1], ['wg-04d', 0, 'view', [], 1], ['wg-04e', 0, 'ask', [], 1], ['wg-04f', 0, 'view', ['python run.py expected'], 1], ['wg-04g', 1, 'result', [], 1],
+ ['wg-04a', 0, 'ask', [], 1], ['wg-04b', 0, 'view', [], 1], ['wg-04c', 0, 'ask', [], 1], ['wg-04d', 0, 'view', [], 1], ['wg-04e', 0, 'ask', [], 1], ['wg-04f', 0, 'view', [], 1], ['wg-04g', 0, 'ask', [], 1], ['wg-04h', 0, 'view', ['python run.py expected'], 1], ['wg-04i', 1, 'result', [], 1],
  ['wg-05a', 0, 'ask', [], 1], ['wg-05b', 0, 'view', ['python run.py constraints'], 2], ['wg-05c', 1, 'result', [], 2],
  ['wg-06a', 0, 'ask', [], 2], ['wg-06b', 0, 'view', ['python run.py probe'], 2], ['wg-06c', 1, 'result', [], 2],
  ['wg-07a', 0, 'ask', [], 2], ['wg-07b', 0, 'view', ['python run.py load'], 3], ['wg-07c', 1, 'result', [], 3], ['wg-07d', 0, 'run', ['python run.py repeat'], 3], ['wg-07e', 1, 'result', [], 3],

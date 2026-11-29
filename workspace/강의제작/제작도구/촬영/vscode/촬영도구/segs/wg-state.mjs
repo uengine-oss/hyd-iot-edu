@@ -100,7 +100,7 @@ async function codexTidy(p) {
  if (!a) stop('Codex 패널이 열려 있지 않음');
  await p.mouse.move(a.x, a.y); for (let k = 0; k < 6; k++) { await p.mouse.wheel(0, 3000); await p.waitForTimeout(250); }   // 답 끝으로(요청 구간이 끝난 화면처럼)
 }
-async function uiRestore(p, ui) {
+async function uiRestore(p, ui, hist = []) {
  if (ui.folder !== '/' + LAB) stop('사본의 화면이 이 랩 폴더가 아님: ' + ui.folder);
  const open = URL.canParse(p.url()) ? new URL(p.url()).searchParams.get('folder') : null;
  if (open !== '/' + LAB) { await p.goto(await folderUrl(LAB), NAV); await p.waitForSelector('.monaco-workbench', {timeout: 60000}); await p.waitForTimeout(6000); await trustFolder(p); await showCodex(p); }
@@ -150,11 +150,14 @@ async function uiRestore(p, ui) {
  // 탭 줄을 끝 화면과 같은 값만큼 옆으로 — 탭을 닫고 다시 열면 앞 탭을 보이려고 탭 줄이 제멋대로 굴러 이음새에서 두 칸 밀렸다(06-2 wo03e-r1 → 03f-r2). 탭 줄 위 휠은 약 50px씩만 굴러 녹화 밖인 여기서 값을 넣는다
  if (Number.isFinite(ui.tabsX)) { await p.evaluate(v => { document.querySelector('.part.editor .tabs-container').scrollLeft = v; }, ui.tabsX); await p.waitForTimeout(500); }
  if (!Array.isArray(ui.termRows)) stop('사본에 터미널의 보이는 줄(termRows)이 없음 — 그 구간을 받아들인 뒤 SEG=<구간> ./run.sh reset wg-save.mjs로 다시 남긴다');
- if (process.env.RETYPE === '1') {   // 녹화한 take가 명령을 친 뒤 멈췄을 때만(위 머리말) — 새 터미널에 끝 명령을 다시 친다. 결과는 아래에서 보이는 줄로 판정한다
+ if (+process.env.RETYPE >= 1) {   // 녹화한 take가 명령을 친 뒤 멈췄을 때만(위 머리말) — 새 터미널에 끝 명령을 다시 친다. 결과는 아래에서 보이는 줄로 판정한다
+  // RETYPE=N(2 이상)은 그 구간 앞까지 친 명령 가운데 끝 N개를 차례로 친다 — 보이는 줄이 앞 명령의 출력에서 시작하면 끝 명령 하나로는 위쪽 줄이 비었다(07 wg04h-r1 뒤: python run.py 출력 + python run.py db)
   await terminalFresh(p);
-  if (ui.term) {
-   if (ui.term === 'python run.py') await fs.rm(LAB + '/output', {recursive: true, force: true});   // 첫 실행 줄(F5 안내가 없는 결과 줄)을 그대로 다시 찍는다
-   await typeInTerminal(p, ui.term);
+  const list = +process.env.RETYPE === 1 ? (ui.term ? [ui.term] : []) : hist.slice(-process.env.RETYPE);
+  if (+process.env.RETYPE > 1 && list.at(-1) !== ui.term) stop('RETYPE=' + process.env.RETYPE + '의 끝 명령(' + list.at(-1) + ')이 사본의 끝 명령(' + ui.term + ')과 다름');
+  for (const t of list) {
+   if (t === 'python run.py') await fs.rm(LAB + '/output', {recursive: true, force: true});   // 첫 실행 줄(F5 안내가 없는 결과 줄)을 그대로 다시 찍는다
+   await typeInTerminal(p, t);
   }
  }
  await codexTidy(p);
@@ -269,7 +272,7 @@ export async function resetTo(seg) {
  const {p, close} = await openPage(0);
  try {
   await p.cdp('Emulation.setDeviceMetricsOverride', {...VIEW, mobile: false});   // 녹화와 같은 화면 값(resetLab과 같다)
-  if (target.page === 0) out.ui = await uiRestore(p, st.ui);
+  if (target.page === 0) out.ui = await uiRestore(p, st.ui, ORDER.slice(0, i).flatMap(o => o.cmds));
   await restoreOutput(snap);
   if (seg !== 'wg-02b') out.result = await page1Restore(p, i, snap);
  } finally { await close(); }
