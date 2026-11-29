@@ -719,12 +719,12 @@ export const FIND = {
  wg0716: {top: TOP, bars: {sec: '모델 파일 ↔ 랩 DB 개수', css: '.bars'}, same: '값과 관계의 방향도 모델 파일과 같습니다', seek: '내 쿼리가 노드를 찾는 법', cards: ['Asset', 'HAS_COMPONENT', 'USES_PART']},
  wg0718: {top: TOP, bars: {sec: '같은 적재를 한 번 더', css: '.bars'}},
  // 8 · 9 · 10장 — ※ query.cypher(Codex가 씀) · graph.json · 결과 화면(sensors · parts · usage)
- wg0802: {match: 'MATCH (a:Asset', asset: '(a:Asset {code: $asset})', slot: '$asset', rels: ['-[:HAS_COMPONENT]->', '-[:MONITORED_BY]->', '-[:OBSERVES]->']},
- wg0803: {ret: 'RETURN c.name AS component', as: ['AS component', 'AS tag', 'AS quantity', 'AS limit'], cols: ['component+tag', 'tag+quantity', 'tag+limit']},
- wg0804: {from: '// 질문 1', to: 'ORDER BY component, tag'},
+ wg0802: {match: 'MATCH (asset:Asset', asset: '(asset:Asset {code: $asset_code})', slot: '$asset_code', rels: ['-[:HAS_COMPONENT]->', '-[:MONITORED_BY]->', '-[:OBSERVES]->']},
+ wg0803: {ret: 'RETURN component.name AS component', as: ['AS component', 'AS tag', 'AS quantity', 'AS limit'], cols: ['component+tag', 'tag+quantity', 'tag+limit']},
+ wg0804: {from: '// 질문 1', to: 'RETURN component.name'},   // 녹화 답 wg08a-r1(R10) — 두 줄(ORDER BY 없음)
  wg0805: {top: TOP, pair: 'HYD-01 → component+tag', qty: 'HYD-01 → tag+quantity', lim: 'HYD-01 → tag+limit', none: '=없음', fig: '쿼리가 따라간 길 — 물은 값 「HYD-01」'},
- wg0902: {after: '// 질문 2', match: 'MATCH (a:Asset {code: $asset})-[:HAS_COMPONENT]->(c:Component)', opt: 'OPTIONAL MATCH (c)-[:USES_PART]->(p:Part)', word: 'OPTIONAL'},
- wg0903: {from: '// 질문 2', to: 'ORDER BY component;'},
+ wg0902: {after: '// 질문 2', match: 'MATCH (asset:Asset {code: $asset_code})-[:HAS_COMPONENT]->(component:Component)', opt: 'OPTIONAL MATCH (component)-[:USES_PART]->(part:Part)', word: 'OPTIONAL'},   // 녹화 답 wg09a-r1(R11)
+ wg0903: {from: '// 질문 2', to: 'RETURN component.name AS component, coalesce', co: "coalesce(part.part_no, '없음')"},
  wg0904: {top: TOP, table: '질문 2 — 물은 값 「HYD-02」 쿼리 결과', none: '구동 모터', fan: '쿨러 팬', flt: '리턴 필터', fig: '쿼리가 따라간 길 — 물은 값 「HYD-02」'},
  wg1002: {after: '// 질문 3', from: '// 질문 3', to: 'ORDER BY asset;', part: '{part_no: $part}', heads: ['-[:HAS_COMPONENT]->', '-[:USES_PART]->'], ret: 'RETURN p.part_no AS part'},
  wg1003: {top: TOP, same: 'P-CPL-ELM → status', diff: ['RF-10 → asset', 'PS-4510 → asset', 'HI-GS-22 → asset'], noteRow: 'P-PMP-SEAL-X → note', noteHas: '견줄 수 없음', rf: 'RF-10 → asset', card: {sec: '쿼리가 따라간 길 — 물은 값 「RF-10」', card: 'RF-10'}},
