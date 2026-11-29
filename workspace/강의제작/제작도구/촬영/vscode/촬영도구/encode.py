@@ -5,6 +5,8 @@ ms를 주지 않으면 그 take의 timing.json result.cut(모듈이 구간 끝�
 다음 구간이 녹화 전에 같은 그림을 다시 띄우므로, 걷는 프레임을 넣으면 이음새마다 그림이 사라졌다 다시 뜬다(06-2 합본 r1 — 54곳)."""
 import json, os, re, subprocess, sys, wave
 from pathlib import Path
+import numpy as np
+from PIL import Image, ImageDraw
 sys.stdout.reconfigure(encoding='utf-8')
 from common import WORK as base, AUDIO as audio, ffmpeg
 ff = ffmpeg()
@@ -12,13 +14,31 @@ name, specs = sys.argv[1], sys.argv[2:]
 dest = base / name
 dest.mkdir(exist_ok=True)
 SR = 44100
+VIEW_W = json.loads((Path(__file__).resolve().parent / 'config.json').read_text(encoding='utf-8'))['viewport']['width']   # 화살표 자리(CSS px) → 프레임 px
 lines, cues, motions, clicks, segs = [], [], [], [], []
+def stamp(ms):
+    ms = round(ms); m, s = divmod(ms, 60000); return f'{m:02}:{s // 1000:02}.{s % 1000:03}'
 offset = 0.0
 # 멈춰 늘리기(환경변수 HOLDS = JSON [{segment, at, ms, why}]): 그 take의 시각 at(ms, 녹화 시계)에 떠 있던 화면을 ms만큼 멈춰 두고, 그 뒤의 화면 · 말 · 움직임을 ms만큼 늦춘다.
 # 말만 고친 문장이 녹화 때 문장보다 길 때, 다시 찍지 않고 늘어난 만큼 화면을 멈춰 소리와 맞춘다(영상 V-14 · 공통 C-6의 「합본에서 손봄」 — 07 검토8).
 hp = os.environ.get('HOLDS')
 holds = json.loads(Path(hp).read_text(encoding='utf-8')) if hp else []
 hold_used = set()
+# 빼기(환경변수 CUTS = JSON [{segment, from, to, why, cue?, jump?}]): 그 take의 [from, to) ms(녹화 시계)를 화면 · 말 · 움직임에서 함께 뺀다 — HOLDS의 반대.
+# 말 없는 Codex 기다림을 줄이거나, 대본에서 덜어 낸 큐 · 문장을 다시 찍지 않고 덜 때 쓴다(영상 길 18 · 촬영준비 길 7, 07 · 06-2 길이 줄이기).
+# 큐를 통째로 덮는 빼기는 그 큐가 큐 JSON(HYD_CUES)에서 지워져 있어야 하고, 큐의 말 일부를 덮는 빼기는 cue에 그 큐 id를 적고 음성 캐시 기록의 cuts
+# (줄이기.py가 문장을 덜어 내며 남긴 원래 음성의 자른 자리)와 같은 길이여야 한다. 화살표 이동이 경계에 걸리거나, 빼는 동안 화살표 · 펜 그림이 바뀌거나,
+# 빼는 동안 그은 강조가 뒤에 남거나, 빼기 앞뒤에 떠 있는 화면의 글 · 그림이 바뀌면 멈춘다 — 끊김 없이 이어지는 자리를 다시 고르거나, 알고도 두는 것이면 jump에 까닭을 적는다.
+# wait: true(줄이기.py가 말 없는 Codex 기다림에 단다)면 오른쪽 Codex 칸의 진행 줄이 바뀌는 것은 견주지 않는다.
+cp = os.environ.get('CUTS')
+cutlist = json.loads(Path(cp).read_text(encoding='utf-8')) if cp else []
+cut_used = set()
+CHECK = os.environ.get('CUTS_CHECK') == '1'   # 1이면 빼기 자리의 문제를 모두 찍고 합성하지 않는다(줄이기.py로 자리를 고를 때)
+problems = []
+cue_file = {c['id']: c['text'] for f in filter(None, os.environ.get('HYD_CUES', '').split(';')) for c in json.loads(Path(f).read_text(encoding='utf-8'))['cues']}
+if cutlist and not cue_file:
+    raise RuntimeError('빼기(CUTS)는 큐 JSON(HYD_CUES)과 함께 준다 — 통째로 뺀 큐가 대본에서 지워졌는지 그 파일로 본다')
+norm = lambda s: ' '.join(s.split())
 for spec in specs:
     seg, _, cut = spec.partition(':')
     t = json.loads((base / seg / 'timing.json').read_text(encoding='utf-8'))
@@ -28,12 +48,43 @@ for spec in specs:
         if not 0 < h['at'] < end_ms or h['ms'] <= 0:
             raise RuntimeError(f"{seg}: 멈춰 늘리기 자리가 구간 밖이거나 길이가 0 이하: {h}")
         hold_used.add(holds.index(h))
-    sh = lambda x, hs=hs: x + sum(h['ms'] for h in hs if x > h['at'])   # at 뒤의 것만 늦춘다(at에 떠 있던 화면이 늘어난다)
+    cs = sorted([c for c in cutlist if c['segment'] == seg], key=lambda c: c['from'])
+    for c in cs:
+        cut_used.add(cutlist.index(c))
+        if not 0 <= c['from'] < c['to'] <= end_ms:
+            raise RuntimeError(f"{seg}: 빼기 자리가 구간 밖이거나 길이가 0 이하(구간은 0~{end_ms:.0f}ms): {c}")
+        if any(c['from'] <= h['at'] < c['to'] for h in hs):
+            raise RuntimeError(f"{seg}: 빼는 자리 안에 멈춰 늘리기가 있다 — 둘 중 하나를 옮긴다: {c}")
+    for c0, c1 in zip(cs, cs[1:]):
+        if c1['from'] < c0['to']:
+            raise RuntimeError(f"{seg}: 빼기 두 자리가 겹친다: {c0} · {c1}")
+    hsh = lambda x, hs=hs: x + sum(h['ms'] for h in hs if x > h['at'])   # 멈춰 늘리기만 — at 뒤의 것만 늦춘다(at에 떠 있던 화면이 늘어난다)
+    sh = lambda x, hsh=hsh, cs=cs: hsh(x) - sum(min(max(x - c['from'], 0), c['to'] - c['from']) for c in cs)   # 빼는 자리 안의 시각은 그 자리 첫머리로 모인다
     if t['error'] and not cut:
         raise RuntimeError(f'{seg}: errored take needs an explicit cut point: {t["error"][:120]}')
     for a in t['actions']:
         if a['time'] < end_ms and a['time'] + a['duration'] > end_ms:
             raise RuntimeError(f'{seg}: cut {end_ms} splits speech {a["id"]}')
+    # 빼는 자리가 화면을 끊김 없이 잇는지 — 화살표 자리 · 펜 그림 · 강조를 빼기 앞뒤로 견준다
+    def ptr(x, t=t):
+        done = [m for m in t['motions'] if m['end'] <= x]
+        if done:
+            m = max(done, key=lambda m: m['end']); return m['x'], m['y']
+        first = min(t['motions'], key=lambda m: m['start'], default=None)
+        return (first['from']['x'], first['from']['y']) if first else None
+    for c in cs:
+        f0, f1, what = c['from'], c['to'], []
+        for m in t['motions']:
+            if m['start'] < f0 < m['end'] or m['start'] < f1 < m['end']:
+                problems.append(f"{seg}: 빼기 경계에 화살표 이동이 걸린다({m['start']}~{m['end']}ms) — 화살표가 멈춘 자리로 경계를 옮긴다: {c}")
+        p0, p1 = ptr(f0), ptr(f1)
+        if p0 and p1 and max(abs(p0[0] - p1[0]), abs(p0[1] - p1[1])) > 3:
+            what.append(f'화살표가 ({p0[0]:.0f},{p0[1]:.0f}) → ({p1[0]:.0f},{p1[1]:.0f})로 뛴다')
+        what += [f"펜 그림 {d['op']} {d.get('ids') or ''}({d['time']}ms)" for d in t.get('drawings', []) if f0 <= d['time'] < f1]
+        what += [f"빼는 자리에서 그은 강조({h['cue']} {h['shape']} {h['start']}~{h['end']}ms)가 뒤에 남는다" for h in t.get('highlights', []) if f0 <= h['start'] < f1 and h['end'] > f1]
+        if what and not c.get('jump'):
+            problems.append(f"{seg}: 빼기 앞뒤 화면이 이어지지 않는다 — " + ' · '.join(what) + f" — 자리를 다시 고르거나 jump에 까닭을 적는다: {c}")
+        c['_seen'] = what
     fr = sorted(t['frames'], key=lambda f: f['sourceTimestamp'])
     # 녹화 시계 0(첫 프레임을 받은 때) 이전에 만들어진 프레임 가운데 마지막 하나만 시작 화면으로 쓴다. 그보다 앞선 것은 녹화 밖에서
     # 화면 상태를 되돌리기 전의 화면이다. 모두 시각 0에 두면 1ms짜리로 남아 이음새의 30fps 표본에 뽑혔다
@@ -43,30 +94,98 @@ for spec in specs:
     fr = fr[dropped:]
     times = [max(0.0, f['sourceTimestamp'] * 1000 - t['start']) for f in fr]
     keep = [(f, x) for f, x in zip(fr, times) if x < end_ms]
+    # 빼기 앞뒤에 떠 있는 화면을 견준다 — 화살표 둘레 밖에서 글 · 그림이 바뀌면(빼는 동안 터미널 출력이 뜨거나 파일이 열림) 말과 화면이 어긋날 수 있어 멈춘다.
+    # 빼기마다 앞(왼쪽) · 뒤(오른쪽) 화면과 바뀐 자리(빨간 테두리)를 <출력>/빼기이음/에 남긴다 — 작업자가 한 장씩 본다.
+    for n, c in enumerate(cs):
+        shown = lambda x: max([k for k in keep if k[1] <= x], key=lambda k: k[1])[0]
+        A0, B0 = (Image.open(base / seg / shown(x)['file']).convert('L') for x in (c['from'], min(c['to'], end_ms - 1)))
+        d = np.abs(np.asarray(A0, np.int16) - np.asarray(B0, np.int16)) > 40
+        if c.get('wait'):   # 말 없는 Codex 기다림을 줄인 자리는 오른쪽 Codex 칸의 진행 줄이 바뀌는 것이 당연하다 — 그 칸 밖만 견준다
+            d[:, int(A0.width * 1340 / 1920):] = False
+        for p in (ptr(c['from']), ptr(c['to'])):
+            if p:
+                sx = A0.width / VIEW_W; px, py = int(p[0] * sx), int(p[1] * sx)
+                d[max(0, py - 40):py + 60, max(0, px - 40):px + 50] = False
+        ys, xs = np.nonzero(d)
+        if len(ys) > 400:
+            box = (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
+            c['_seen'] = c.get('_seen', []) + [f'화면 글이 바뀐다(바뀐 점 {len(ys)}개, 자리 {box})']
+            if not c.get('jump'):
+                problems.append(f"{seg}: 빼기 앞뒤에 화면 글 · 그림이 바뀐다(바뀐 점 {len(ys)}개, 자리 {box}) — 빼는 동안 일어난 화면 변화가 말과 어긋나지 않는지 {dest.name}/빼기이음/ 그림으로 보고, 괜찮으면 jump에 까닭을 적는다: {c}")
+        sheet = Image.new('RGB', (1920, 560), 'white')
+        for i, im in enumerate((A0, B0)):
+            sheet.paste(im.convert('RGB').resize((950, 534)), (i * 970, 26))
+        if len(ys) > 400:
+            dr = ImageDraw.Draw(sheet); k = 950 / A0.width
+            dr.rectangle((970 + box[0] * k, 26 + box[1] * k, 970 + box[2] * k, 26 + box[3] * k), outline='red', width=3)
+        (dest / '빼기이음').mkdir(exist_ok=True)
+        sheet.save(dest / '빼기이음' / f"{seg}_{c['from']:.0f}.jpg", quality=80)
+    for c in cs:   # 빼는 자리 안의 프레임은 버리고, to에 떠 있던 프레임(자리 안 마지막 프레임)만 to에 다시 둔다 — 빼기 뒤 첫 화면이 된다
+        inside = [k for k in keep if c['from'] <= k[1] < c['to']]
+        keep = [k for k in keep if not c['from'] <= k[1] < c['to']]
+        if inside and c['to'] < end_ms and not any(k[1] == c['to'] for k in keep):
+            keep = sorted(keep + [(inside[-1][0], float(c['to']))], key=lambda k: k[1])
     for i, (f, x) in enumerate(keep):
         nxt = keep[i + 1][1] if i + 1 < len(keep) else end_ms
         lines += [f"file '{(base / seg / f['file']).as_posix()}'", 'option framerate 1000', f'duration {max(0.001, (sh(nxt) - sh(x)) / 1000):.6f}']
     for a in t['actions']:
-        if a['time'] < end_ms:
-            cues.append({**a, 'segment': seg, 'g': offset + sh(a['time'])})
-            # 자막 글은 지금 음성 캐시의 글이다. 녹화 뒤 음성만 다시 산 큐(녹화 때 글과 다름)는 큐 JSON(HYD_CUES)의 글과 같아야 하고,
-            # 아니면 멈춘다. 그 큐는 아래에서 녹화 때와 같은 시작에 넣고, 녹화 때 문장보다 0.1초 넘게 길면 멈춘다(take timing의 옛 글로 자막을 만들던 결함, m05-610).
-            now = json.loads((audio / (a['id'] + '.json')).read_text(encoding='utf-8'))['text']
-            if now != a['text']:
-                src = [c for f in filter(None, os.environ.get('HYD_CUES', '').split(';')) for c in json.loads(Path(f).read_text(encoding='utf-8'))['cues'] if c['id'] == a['id']]
-                if len(src) != 1 or src[0]['text'] != now:
-                    raise RuntimeError(f"{seg} {a['id']}: 음성 캐시의 글이 녹화 때와 다르고, 큐 JSON(환경변수 HYD_CUES)의 글과도 맞지 않음 — 큐 JSON · 음성을 맞춘 뒤 합성한다")
-                cues[-1].update(text=now, recached=True)
+        if a['time'] >= end_ms:
+            continue
+        a0, a1 = a['time'], a['time'] + a['duration']
+        ov = [(c, max(a0, c['from']), min(a1, c['to'])) for c in cs if max(a0, c['from']) < min(a1, c['to'])]
+        if any(x0 <= a0 and x1 >= a1 for _, x0, x1 in ov):   # 큐를 통째로 뺀다 — 대본 · 큐 JSON에서도 지워져 있어야 한다
+            if a['id'] in cue_file:
+                raise RuntimeError(f"{seg} {a['id']}: 빼기가 이 큐의 말을 통째로 덮는데 큐 JSON(HYD_CUES)에 아직 있다 — 대본에서 지우고 큐 파일을 다시 만든다")
+            continue
+        g, expect = offset + sh(a0), None
+        if ov:   # 큐의 말 일부를 뺀다 — 줄이기.py가 음성 캐시에 남긴 자른 자리(원래 음성의 ms)와 길이가 같아야 한다
+            meta = json.loads((audio / (a['id'] + '.json')).read_text(encoding='utf-8'))
+            rec = meta.get('cuts') or []
+            if any(c.get('cue') != a['id'] for c, _, _ in ov):
+                raise RuntimeError(f"{seg} {a['id']}: 빼기가 이 큐의 말 일부를 덮는데 그 빼기의 cue가 이 큐가 아니다 — 문장을 덜 때는 줄이기.py가 만든 빼기를 쓰고, 큐 사이 쉼만 뺄 때는 말에 걸리지 않게 자리를 고른다")
+            if len(rec) != len(ov):
+                raise RuntimeError(f"{seg} {a['id']}: 음성 캐시의 자른 자리 수({len(rec)})가 이 큐에 걸린 빼기 수({len(ov)})와 다르다 — 줄이기.py로 그 문장을 덜어 낸다")
+            for (c, x0, x1), r in zip(ov, sorted(rec, key=lambda r: r['from_ms'])):
+                y0, y1 = hsh(x0) - hsh(a0), hsh(x1) - hsh(a0)
+                if abs(y0 - r['from_ms']) > 30 or abs(y1 - r['to_ms']) > 30:
+                    raise RuntimeError(f"{seg} {a['id']}: 빼는 자리 {y0:.0f}~{y1:.0f}ms(큐 머리부터)가 음성에서 자른 자리 {r['from_ms']}~{r['to_ms']}ms와 다르다")
+            text = meta['before_cuts']['text']
+            for r in rec:
+                if text.count(r['drop']) != 1:
+                    raise RuntimeError(f"{seg} {a['id']}: 덜어 낸 문장이 자르기 전 글에 한 번이 아니다: {r['drop'][:60]}")
+                text = text.replace(r['drop'], '', 1)
+            if norm(text) != norm(meta['text']):
+                raise RuntimeError(f"{seg} {a['id']}: 자르기 전 글에서 덜어 낸 문장을 뺀 글이 음성 캐시의 지금 글과 다르다")
+            expect = meta['before_cuts']['duration_ms'] - sum(r['to_ms'] - r['from_ms'] for r in rec)
+        # 조작 시각은 녹화 시계 그대로 옮긴다(멈춰 늘리기 · 빼기를 거친 합본 시각 — 합성 기록 cue_timeline)
+        cues.append({**a, 'segment': seg, 'g': g, 'cut_ms': sum(x1 - x0 for _, x0, x1 in ov), 'cut_expect_ms': expect,
+                     'm': {k: offset + sh(a[k]) for k in ('actionStart', 'actionEnd', 'commit') if a.get(k) is not None}})
+        # 자막 글은 지금 음성 캐시의 글이다. 녹화 뒤 음성만 다시 산 큐(녹화 때 글과 다름 — 문장을 덜어 낸 큐도)는 큐 JSON(HYD_CUES)의 글과 같아야 하고,
+        # 아니면 멈춘다. 그 큐는 아래에서 녹화 때와 같은 시작에 넣고, 녹화 때 문장(덜어 낸 만큼 뺀 길이)보다 0.1초 넘게 길면 멈춘다(take timing의 옛 글로 자막을 만들던 결함, m05-610).
+        now = json.loads((audio / (a['id'] + '.json')).read_text(encoding='utf-8'))['text']
+        if now != a['text']:
+            if cue_file.get(a['id']) != now:
+                raise RuntimeError(f"{seg} {a['id']}: 음성 캐시의 글이 녹화 때와 다르고, 큐 JSON(환경변수 HYD_CUES)의 글과도 맞지 않음 — 큐 JSON · 음성을 맞춘 뒤 합성한다")
+            cues[-1].update(text=now, recached=True)
+        elif ov:
+            raise RuntimeError(f"{seg} {a['id']}: 말 일부를 뺐는데 음성 캐시의 글이 녹화 때 글 그대로다")
     for m in t['motions']:
         if m['end'] <= end_ms:
             v = [x for x in times if m['start'] <= x <= m['end']]
             g = [b - a for a, b in zip([m['start']] + v, v + [m['end']])]
             motions.append({'segment': seg, 'start_ms': round(offset + sh(m['start'])), 'duration_ms': m['end'] - m['start'], 'planned_ms': m.get('planned_ms'), 'frames': len(v), 'max_gap_ms': round(max(g))})
     st = json.loads((base / seg / 'end-state.json').read_text(encoding='utf-8'))
-    segs.append({'segment': seg, 'used_ms': end_ms, 'recorded_ms': t['duration'], 'error': t['error'], 'end_url': st['url'], 'dropped_prestart': dropped, **({'held': [{'at': h['at'], 'ms': h['ms']} for h in hs]} if hs else {})})
+    segs.append({'segment': seg, 'used_ms': end_ms, 'recorded_ms': t['duration'], 'error': t['error'], 'end_url': st['url'], 'dropped_prestart': dropped,
+                 **({'held': [{'at': h['at'], 'ms': h['ms']} for h in hs]} if hs else {}),
+                 **({'cut': [{'from': c['from'], 'to': c['to'], 'at': stamp(offset + sh(c['from'])), 'why': c.get('why'), **({'jump': c['jump'], 'seen': c['_seen']} if c.get('jump') else {})} for c in cs]} if cs else {})})
     offset += sh(end_ms)
 if len(hold_used) != len(holds):
     raise RuntimeError('구간 목록에 없는 멈춰 늘리기: ' + json.dumps([h for i, h in enumerate(holds) if i not in hold_used], ensure_ascii=False))
+if len(cut_used) != len(cutlist):
+    raise RuntimeError('구간 목록에 없는 빼기: ' + json.dumps([c for i, c in enumerate(cutlist) if i not in cut_used], ensure_ascii=False))
+if problems or CHECK:
+    print('\n'.join(problems) or '빼기 자리 문제 없음', f'\n(빼기 {len(cutlist)}곳 · 문제 {len(problems)} · 합본 길이 {offset / 60000:.2f}분)')
+    sys.exit(1 if problems else 0)
 for c in st['clicks']:
     clicks.append({'x': c['x'], 'y': c['y'], 'dx': round(c['px'] - c['x'], 2), 'dy': round(c['py'] - c['y'], 2), 'gliding': c.get('gliding')})
 # 마지막 프레임의 duration은 다음 항목이 있어야 지켜진다. 끝에 같은 그림을 한 번 더 넣되 option framerate가 빠지면 ffmpeg가 무시해
@@ -97,9 +216,11 @@ with wave.open(str(dest / 'narration.wav'), 'wb') as w:
             s += max(0, orig - n); a['override'] = o['file']
         elif a.get('recached'):
             pcm = subprocess.check_output([ff, '-v', 'error', '-i', str(src), '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'])
-            n, orig = len(pcm) // 2, round(a['duration'] / 1000 * SR)
+            n, orig = len(pcm) // 2, round((a['duration'] - a['cut_ms']) / 1000 * SR)   # 문장을 덜어 낸 큐는 덜어 낸 만큼 짧아야 한다
             if n > max(orig + SR // 10, room):
                 raise RuntimeError(f"다시 산 음성이 다음 말 0.3초 전을 넘음: {a['segment']} {a['id']} {n / SR:.2f}s > 남은 자리 {room / SR:.2f}s (녹화 때 문장 {orig / SR:.2f}s)")
+            if a['cut_expect_ms'] is not None and abs(n / SR * 1000 - a['cut_expect_ms']) > 60:
+                raise RuntimeError(f"문장을 덜어 낸 음성의 길이가 자르기 전 길이에서 자른 만큼 뺀 값과 다름: {a['segment']} {a['id']} {n / SR * 1000:.0f}ms ≠ {a['cut_expect_ms']}ms")
             a['duration'] = round(n / SR * 1000)   # 시작은 녹화 때 그대로 — 조작 시점이 큐 시작에서 잰 대사 속 구절 자리라서(m05-610: 고친 곳은 끝 문장, 조작은 앞 3.7초)
         if s < cursor:
             raise RuntimeError('Overlapping speech ' + a['id'])
@@ -121,20 +242,18 @@ for stream in ('v', 'a'):
     got = int(h) * 3600 + int(m) * 60 + float(s)
     if abs(got - offset / 1000) > 0.1:
         raise RuntimeError(f'{mp4.name}: {stream} stream {got:.2f}s != segments {offset / 1000:.2f}s')
-def stamp(ms):
-    ms = round(ms); m, s = divmod(ms, 60000); return f'{m:02}:{s // 1000:02}.{s % 1000:03}'
 (dest / '자막.srt').write_text('\n\n'.join(f"{i+1}\n00:{stamp(a['g']).replace('.', ',')} --> 00:{stamp(a['g'] + a['duration']).replace('.', ',')}\n{a['text']}" for i, a in enumerate(cues)) + '\n', encoding='utf-8')
 rows = []
 for i, a in enumerate(cues):
-    r = {'id': a['id'], 'speech': [stamp(a['g']), stamp(a['g'] + a['duration'])], **({'recached': True} if a.get('recached') else {})}
+    r = {'id': a['id'], 'speech': [stamp(a['g']), stamp(a['g'] + a['duration'])], **({'recached': True} if a.get('recached') else {}), **({'cut_ms': a['cut_ms']} if a['cut_ms'] else {})}
     if a.get('actionStart') is not None:
-        o = a['g'] - a['time']
-        r['action'] = [stamp(o + a['actionStart']), stamp(o + a['actionEnd']) if a.get('actionEnd') is not None else None]
-        r['commit'] = stamp(o + a['commit']) if a.get('commit') else None
-        r['commit_before_speech_end_ms'] = round(a['g'] + a['duration'] - (o + a['commit'])) if a.get('commit') else None
+        m = a['m']
+        r['action'] = [stamp(m['actionStart']), stamp(m['actionEnd']) if 'actionEnd' in m else None]
+        r['commit'] = stamp(m['commit']) if m.get('commit') else None
+        r['commit_before_speech_end_ms'] = round(a['g'] + a['duration'] - m['commit']) if m.get('commit') else None
         nxt = cues[i + 1] if i + 1 < len(cues) else None
-        if nxt and a.get('actionEnd') is not None:
-            r['next_speech_after_action_ms'] = round(nxt['g'] - (o + a['actionEnd']))
+        if nxt and 'actionEnd' in m:
+            r['next_speech_after_action_ms'] = round(nxt['g'] - m['actionEnd'])
     rows.append(r)
 gaps = [m['max_gap_ms'] for m in motions]
 report = {'output': mp4.name, 'duration_s': round(total, 3), 'source': '1920x1080 JPEG85 screencast, UI 150%', 'output_fps': 30,
