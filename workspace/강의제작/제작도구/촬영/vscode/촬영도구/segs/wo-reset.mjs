@@ -100,7 +100,7 @@ if (S.page === 1) {
   // Codex 답 안에서 옆으로 굴려 둔 표는 왼쪽 끝으로(구간 끝 화면은 늘 옆 굴림 0 — 표를 옆으로 굴리는 구간은 그 구간 안에서 되돌린다, wo-common cxLeft). 리허설이 굴려 둔 채 남긴 것을 지운다.
   // 대화 칸(아래부터 쌓는 column-reverse 칸 — 맨 아래가 굴린 값 0)은 휠로 끝까지 굴리면 1px 더 내려가(양수 0.8) 녹화가 끝난 화면과 1px 어긋났다(2026-11-29 wo02a-r5 → 02b) — 끝 기록의 값(cxTop)으로 둔다.
   // 0으로만 두면, 구간 안에서 답을 굴렸다가 끝까지 되돌린 take(끝 값 0.8) 다음 구간에서 대화 칸이 1px 튀었다(wo06d-r5 → wo07a-r1). cxTop이 없는 옛 기록은 0.
-  const cxTop = Number.isFinite(st.cxTop) ? st.cxTop : 0;
+  const cxTop = st.cxTop === null ? null : Number.isFinite(st.cxTop) ? st.cxTop : 0;   // null = 끝 화면에 대화 칸이 없었다(폴더를 다시 연 창 — 작업 목록)
   for (const f of p.frames()) if (f !== p.mainFrame()) await f.evaluate(v => { for (const e of document.querySelectorAll('*')) { if (e.scrollLeft > 0) e.scrollLeft = 0; if (getComputedStyle(e).flexDirection === 'column-reverse' && e.scrollHeight > e.clientHeight + 2) e.scrollTop = v; } }, cxTop).catch(() => {});
   await p.waitForTimeout(300);
   if ((await codexScrollX(p)).length) throw Error('Codex 답의 옆 굴림이 0으로 돌아가지 않음 (segs/wo-reset.mjs)');
@@ -131,7 +131,7 @@ if (S.page === 1) {
   if (st.open && out.open.join('|') !== st.open.join('|')) bad.push('펼친 폴더 ' + out.open.join(' · ') + '(끝 화면 ' + st.open.join(' · ') + ')');
   if (out.scrollX > 0.5) bad.push('앞 탭이 옆으로 ' + out.scrollX + 'px 굴려져 있음(구간 끝 화면은 늘 0 — wo-common homeX)');
   if ((out.selected ?? null) !== (st.selected ?? null)) bad.push('탐색기에서 고른 행 ' + out.selected + '(끝 화면 ' + st.selected + ')');
-  if (tops.length !== 1 || Math.abs(tops[0] - cxTop) > 0.1) bad.push('Codex 대화 칸 굴린 값 ' + tops.join(' · ') + '(끝 화면 ' + cxTop + ')');
+  if (cxTop === null ? tops.length !== 0 : (tops.length !== 1 || Math.abs(tops[0] - cxTop) > 0.1)) bad.push('Codex 대화 칸 굴린 값 ' + tops.join(' · ') + '(끝 화면 ' + cxTop + ')');
   if (out.terminal !== st.term) bad.push('터미널 ' + (out.terminal ? '열림' : '닫힘'));
   else if (st.term && trimRows(out.termRows).join('\n') !== trimRows(st.termRows ?? []).join('\n')) bad.push('터미널의 보이는 줄 — 처음 다른 줄: ' + JSON.stringify(out.termRows.find((r, i) => r !== st.termRows?.[i]) ?? ''));
   console.log(JSON.stringify({...log, ui: '_wo/' + prev0 + '.end.json', want: {tabs: st.tabs, active: st.active, scroll: st.scroll, selected: st.selected, term: st.term}, got: {...out, termRows: undefined}, bad}));

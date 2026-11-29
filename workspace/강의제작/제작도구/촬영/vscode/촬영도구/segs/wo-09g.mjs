@@ -11,7 +11,7 @@ export default async ctx => {
  await ctx.begin();
  await ctx.say('wo0916', async () => {
   await open(c, ctx, 'app/features/properties.csv'); await mark(c, ctx, n);
-  await atPhrase(ctx, '자료형은 날짜고요'); await mark(c, ctx, n, {cell: 3, shape: 'underline'});
+  await atPhrase(ctx, '자료형은 날짜고요'); await mark(c, ctx, n, {cell: 3, shape: 'underline', keep: true});   // 같은 줄이라 띠를 남긴다(파일을 여는 사이 띠가 짧게 지나가던 자리 — wo09d-r1)
   await command(c, ctx, 'python run.py parts', 'parts로 모델을');
   await command(c, ctx, 'python run.py check', 'check로 검증하고');
   await command(c, ctx, 'python run.py query', 'query로 다시 묻습니다');

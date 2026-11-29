@@ -14,7 +14,7 @@ export default async ctx => {
   await f5(c, ctx, 'query', G);
   await c.emph(verdict(), {shape: 'underline'});
   await atPhrase(ctx, '답 칸에는'); const s = await pageTo(c, ctx, () => cmpState(c, ctx, '다름', 0), 130, 900); await c.emph({box: s.box}, {shape: 'underline'});
-  await c.emph({sel: '.tbl.cmp tr[data-st="다름"] td .chip.off', has: '답할 수 없음'}, {shape: 'box'});
+  await c.emph({sel: '.tbl.cmp tr[data-st="다름"] td .chip.off', has: '답할 수 없음'}, {shape: 'box', keep: true});   // 다름 칸 밑줄을 남긴다 — 0.7초만 보였다(wo09e-r1)
  }, {at: '질문 4 줄만'});
  const cut = await seamOut(c, ctx, G);
  return {segment: 'wo-09e', page: 1, cut, aiRequests: 0, next: 'wo-09f: R19(속성 표에 설치일) — 첫 페이지'};

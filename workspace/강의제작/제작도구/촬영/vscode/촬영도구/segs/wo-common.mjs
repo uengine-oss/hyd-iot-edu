@@ -290,7 +290,9 @@ export async function pageTo(c, ctx, get, top = 130, bottom = 900) {
   if (last !== null && Math.abs(y - last) < 1) { if (y > 60 && y < 1037 - 60) return q; break; }   // 문서 끝 · 맨 위라 더 굴러가지 않으면 화면 안에 있는 것으로 됐다
   if (last === null) await ctx.draw.end('굴리기');   // 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다(편집기 reveal과 같다 — wo03d-r1에서 앞 밑줄이 제자리에 남은 채 내용만 올라갔다)
   last = y;
-  await c.serial(() => ctx.p.mouse.wheel(0, y >= bottom ? 240 : -240)); await ctx.sleep(400);
+  // 남은 거리만큼(240~900px) 한 번에 굴린다 — 240px씩 0.4초 쉬며 굴리니 긴 대조 표 끝까지 5초가 걸려 대상 강조가 말보다 늦었다(wo09e-r1)
+  const want = y - (top + bottom) / 2, d = Math.sign(want) * Math.min(Math.max(Math.abs(want), 240), 900);
+  await c.serial(() => ctx.p.mouse.wheel(0, d)); await ctx.sleep(250);
  }
  stop(ctx, '결과 화면에서 대상이 화면 안에 오지 않음');
 }
@@ -548,8 +550,8 @@ export async function keepEnd(c, ctx, seg) {
   return {tabs, active, top, scroll, selected, open, term, cmd, termRows, tabsX};
  }, PROMPT));
  const tops = await c.serial(() => codexTop(ctx.p));
- if (tops.length !== 1) stop(ctx, '구간 끝에 Codex 대화 칸(column-reverse)이 ' + tops.length + '개 — 끝 기록에 굴린 값을 남기지 못함');
- s.cxTop = tops[0];
+ if (tops.length > 1) stop(ctx, '구간 끝에 Codex 대화 칸(column-reverse)이 ' + tops.length + '개 — 끝 기록에 굴린 값을 남기지 못함');
+ s.cxTop = tops[0] ?? null;   // 폴더를 닫았다 다시 연 창은 Codex 칸이 대화가 아니라 작업 목록이라 대화 칸이 없다(wo10a-r1) — null로 남기고 되돌리기는 대화 칸이 없는지만 본다
  s.focus = await c.serial(() => ctx.p.evaluate(zoneInPage));   // 입력 초점 자리(codex · editor · terminal …) — 되돌리기가 되살린다. 편집기에 초점이 있으면 커서가 놓인 낱말에 회색 상자가 떠 이음새에서 튀었다(2026-11-29 02b → 02c)
  const dir = ctx.out.replace(/\\/g, '/').replace(/\/[^/]+$/, '') + '/_wo';
  await fsp.mkdir(dir, {recursive: true});
@@ -713,13 +715,13 @@ export const FIND = {
  r15Sent: ['div[class*="max-w-[77%]"]', '설비 HYD-04, 원자료에 없는 품번', 'last'],   // 보낸 R15 말풍선(배경이 있는 칸 — 그 안 글 칸이 아니라 말풍선 테두리)
  r14Line: ['span.inline-markdown', 'field_notes.md:22', 0], r14H07: ['tr', 'HYD-07 모터'], r14H01: ['tr', 'HYD-01 구동 모터', 'last'],   // wo06c-r1 답: 메모 줄 표기는 글자 칸(첫 것 = HYD-01 줄), HYD-07 줄은 「까닭 확인 안 됨」
  // R16 답(wo0912): 후보 셋 · 고른 후보 · 그 줄의 「왜 답할 수 없는지」와 근거 줄
- r16All: ['ol', '설치'], r16Pick: ['li', '설치'], r16Why: ['li', '설치'],
+ r16All: ['table', '설치일이 가장 이른 설비'], r16Pick: ['tr', '설치일이 가장 이른 설비'], r16Why: ['td', '설비 클래스에'],   // wo09a-r1 답: 후보 셋이 표(질문 후보 · 지금 답할 수 없는 이유 · 원자료 근거), 고른 것은 1번
  // R17 답(wo0918): Codex가 물어 온 속성 이름
- r17Ask: ['p', '속성 이름'],
+ r17Ask: ['p', '설치일 속성 이름을 정해', 'last'],   // wo09b-r1 답: 「설치일 속성 이름을 정해 주시면 …」(앞 답에도 「속성 이름」이 든 문단이 있어 글을 좁힘)
 };
 // PICK = 고친 파일 · 답에서 고르는 값(편집기 줄의 앞머리 · 후보 번호 · 속성 이름). 완성본 · 대본 조작 칸의 값으로 채운 어림.
 export const PICK = {
- candidate: null,        // R16 답에서 강사가 고른 후보 번호(wo0912 부탁의 ○) — 녹화 답을 보고 채운다
+ candidate: 1,           // R16 답에서 강사가 고른 후보 번호(wo0912 부탁의 ○) — wo09a-r1 답의 「설치일이 가장 이른 설비는 무엇인가?」
  candidateExtra: '',     // 후보가 「2020년 전에 설치한 설비」처럼 다른 꼴로 오면 '가동 중인 설비 가운데 가장 이른 것으로 물을게.'(대본 wo0912 조작 칸)
  askedName: true,        // R17에 Codex가 속성 이름을 되물었는가(묻지 않았으면 09c 구간과 wo0918을 뺀다 — 대본 wo0918 조작 칸)
  installed: 'installed', // 설치일 속성 이름(wo0914 · wo0916 — Codex가 이름을 스스로 지었으면 그 이름)

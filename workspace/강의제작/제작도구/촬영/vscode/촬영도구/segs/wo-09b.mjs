@@ -14,7 +14,7 @@ export default async ctx => {
  let since = RESUME;
  if (since == null) await ctx.say('wo0912', async () => {
   await cxMark(c, ctx, 'r16All', 'band');
-  await atPhrase(ctx, '저는 이걸로 할게요'); await cxMark(c, ctx, 'r16Pick', 'box');
+  await atPhrase(ctx, '저는 첫 번째 걸로'); await cxMark(c, ctx, 'r16Pick', 'box');
   await atPhrase(ctx, '지금은 답할 수 없다고'); await cxMark(c, ctx, 'r16Why', 'underline');
   await atPhrase(ctx, '하는 순서는 처음과'); await paste(c, ctx, text);
   since = await send(c, ctx, '한 줄 적게 합니다');

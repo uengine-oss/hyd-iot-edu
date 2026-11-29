@@ -7,7 +7,7 @@ const D = 'app/features/decisions.csv';
 export default async ctx => {
  const c = await ui(ctx, 0);
  const d1 = await lineHas(ctx, D, '구성 요소 자리와 그 실물'), d2 = await lineHas(ctx, D, '같은 물리량의 범위');
- const G = await guideIn(c, ctx, 'vs', {items: QE, ring: 'm5'});
+ const G = await guideIn(c, ctx, 'vs', {items: QE});   // 동그라미 없이 — 10a가 폴더를 다시 연 뒤 길잡이를 동그라미 없이 다시 띄우고 끝나, ⑤ 동그라미가 이음새에서 갑자기 생겼다(wo10c-r2)
  await c.installPointer(ctx.prev ? null : {x: 900, y: 460});
  await ctx.begin();
  await ctx.say('wo1082', async () => { await c.emph(label('features'), {shape: 'box'}); }, {at: 'features의 표와 규칙에'});
@@ -25,7 +25,7 @@ export default async ctx => {
  await ctx.say('wo1003', async () => {
   await F.hide(); await guideShow(G, false);
   await open(c, ctx, D); await mark(c, ctx, Math.min(d1, d2), {to: Math.max(d1, d2)});
-  await atPhrase(ctx, '왜 그렇게 골랐고'); for (const [i, k] of [1, 2, 3].entries()) await mark(c, ctx, 3, {cell: k, shape: 'underline', keep: i > 0, point: i === 0});   // 고른_것 · 근거 · 바뀌는_답 칸(칸 머리 — 줄의 근거 · 바뀌는_답은 편집기 오른쪽 밖으로 길다)
+  await atPhrase(ctx, '왜 그렇게 골랐고'); for (const [i, k] of [1, 2, 3].entries()) await mark(c, ctx, 3, {cell: k, shape: 'underline', keep: true, point: i === 0});   // 두 줄 띠를 남긴다 — 0.4초만 보였다(wo10c-r1)   // 고른_것 · 근거 · 바뀌는_답 칸(칸 머리 — 줄의 근거 · 바뀌는_답은 편집기 오른쪽 밖으로 길다)
  }, {at: '결정 표의 두 줄을'});
  const S = c.pen(STEPS2);
  await ctx.say('wo1004', async () => {

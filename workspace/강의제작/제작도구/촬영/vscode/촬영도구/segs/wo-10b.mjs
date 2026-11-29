@@ -13,8 +13,9 @@ export default async ctx => {
  ctx.__said = true;   // lab-common labUi: 01이 아닌 구간 첫 큐 앞의 경계 쉼(PAUSE.segment − tail)을 건너뛴다 — 한 문장의 뒤쪽이다
  await ctx.say('wo1081', async () => {
   await f5(c, ctx, 'query', G);
-  await atPhrase(ctx, '똑같네요'); await c.emph(verdict(), {shape: 'underline'});
+  await c.emph(verdict(), {shape: 'underline'});   // F5 바로 뒤에 — 「똑같네요」에 맞추니 말이 끝난 뒤 0.4초만 보였다(wo10b-r1, 말이 1.8초)
  }, {at: '답도 아까와'});
+ if (!ctx.rehearsal) await ctx.sleep(1200);   // 같은 답이 뜬 화면을 잠깐 둔다
  const cut = await seamOut(c, ctx, G);
  return {segment: 'wo-10b', page: 1, cut, aiRequests: 0, next: 'wo-10c: features에 남은 것 · 되짚기 · 결정 표 · 끝'};
 };

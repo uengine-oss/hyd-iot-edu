@@ -14,8 +14,9 @@ export default async ctx => {
   const st = await c.serial(() => ctx.p.evaluate(() => document.querySelector('.verdict')?.className ?? ''));
   if (!st.includes('v-ok')) throw Error('wo0917: 설치일 속성을 더한 뒤에도 모두 같음이 아님(' + st + ') — 그 줄을 Codex에 보이는 장면을 새 큐로 정한다');
   await atPhrase(ctx, '이번에는 질문 4까지'); await c.emph(verdict(), {shape: 'underline'});
-  await pageTo(c, ctx, () => cmpRows(c, ctx, ['4'], true), 130, 900); await c.emph({rects: (await cmpRows(c, ctx, ['4'])).rects}, {shape: 'box'});
-  await atPhrase(ctx, '앞의 세 질문도'); await c.emph({rects: (await cmpRows(c, ctx, ['1', '2', '3'])).rects}, {shape: 'band'});
+  // 결론 밑줄을 그 문장 끝까지 두었다가 굴린다 — 밑줄 바로 뒤에 굴려 0.2초만 보였다(wo09h-r1). 세 질문 띠는 질문 4 테두리를 남긴 채 더한다
+  await atPhrase(ctx, '모든 줄이 같습니다'); await pageTo(c, ctx, () => cmpRows(c, ctx, ['4'], true), 130, 900); await c.emph({rects: (await cmpRows(c, ctx, ['4'])).rects}, {shape: 'box'});
+  await atPhrase(ctx, '앞의 세 질문도'); await c.emph({rects: (await cmpRows(c, ctx, ['1', '2', '3'])).rects}, {shape: 'band', keep: true});
   await atPhrase(ctx, '한 바퀴 더'); await c.clearEmph();
   for (const id of ['m1', 'm2', 'm3', 'm4', 'm5', 'mb']) await G.g.trace(id, {keep: true});
  }, {at: '검증은 그대로 통과했고'});
