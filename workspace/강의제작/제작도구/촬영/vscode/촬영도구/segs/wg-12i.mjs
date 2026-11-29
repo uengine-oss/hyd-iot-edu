@@ -10,6 +10,6 @@ export default seg({name: 'wg-12i', page: 0, kind: 'view', next: 'wg-12j: 결과
   {id: 'wg1216', at: '쿼리는 네 개이고', steps: [[null, open('update.cypher', 3)], [null, L(a.marks[0], 'underline')], [null, L(a.marks[1], 'underline', {keep: true})], [null, L(a.marks[2], 'underline', {keep: true})], [null, L(a.marks[3], 'underline', {keep: true})],
    ['첫 번째는 설비 수정본의', L(a.marks[0], 'band', {up: true})], ['그다음 MATCH가', ED(a.key, 'box')], ['SET이 속성마다', ED(a.set)], ['찾을 때 쓴 값이 이름이 아니라', ED(a.key, 'box')]]},
   {id: 'wg1217', at: '두 번째는 센서의 수정 줄', steps: [[null, L(a.marks[1], 'band')], ['toFloat이라는 낱말이', ED(b.float, 'box')], ['세 번째가 삭제 줄을 받는', L(a.marks[2], 'band')], ['센서를 찾아서 상태에', ED(b.set3, 'band')], ['적는 자리도 방금 스키마에', EDin(b.set3, b.prop, 'box')]]},
-  {id: 'wg1218', at: '네 번째는 추가 줄', steps: [[null, EDL(c4.from, c4.to, 'band')], ['CASE라는 절로', ED(c4.case, 'box', {after: c4.from})], ['이미 있으면 목록을 그대로', ED(c4.when, 'underline')]]},
+  {id: 'wg1218', at: '네 번째는 추가 줄', steps: [[null, EDL(c4.from, c4.to, 'band')], ['그다음 CASE로', ED(c4.case, 'box', {after: c4.from})], ['이미 있으면 목록을 그대로', ED(c4.when, 'underline')]]},
   {id: 'wg1219', at: '파일 전체를 한 문장으로', steps: [['update로 돌립니다', cmd('python run.py update')], [END, enter], [null, ran()]]},
  ]});

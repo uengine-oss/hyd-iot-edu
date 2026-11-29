@@ -7,7 +7,7 @@ export default seg({name: 'wg-05a', page: 0, kind: 'ask', next: 'wg-05b: constra
  cues: [
   {id: 'wg0501', at: '이론에서 본 대로', steps: [[null, MAP.show('m1', 'm2', 'm3')], ['조건은 따라 들어가지 않습니다', MAP.draw('m4')]]},
   {id: 'wg0502', at: 'DB에 직접 걸어 둬야', steps: [[null, MAP.draw('m5')], [END, MAP.hide()]]},
-  {id: 'wg0503', at: '이 제약 쿼리 파일에', steps: [[null, XE('constraints.cypher', 3)], ['써 달라고 했어요', ask(ASK.wg0503)], ['당부를 두 가지 붙였습니다', send]]},
+  {id: 'wg0503', at: '이 제약 쿼리 파일에', steps: [[null, XE('constraints.cypher', 3)], ['써 달라고 적을게요', ask(ASK.wg0503)], ['당부를 두 가지 붙이고요', send]]},
   {id: 'wg0504'},
   {hold: {lines: [], allow: ['constraints.cypher']}},
  ]});

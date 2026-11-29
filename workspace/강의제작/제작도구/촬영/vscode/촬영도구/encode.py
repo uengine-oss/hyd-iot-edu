@@ -14,10 +14,21 @@ dest.mkdir(exist_ok=True)
 SR = 44100
 lines, cues, motions, clicks, segs = [], [], [], [], []
 offset = 0.0
+# 멈춰 늘리기(환경변수 HOLDS = JSON [{segment, at, ms, why}]): 그 take의 시각 at(ms, 녹화 시계)에 떠 있던 화면을 ms만큼 멈춰 두고, 그 뒤의 화면 · 말 · 움직임을 ms만큼 늦춘다.
+# 말만 고친 문장이 녹화 때 문장보다 길 때, 다시 찍지 않고 늘어난 만큼 화면을 멈춰 소리와 맞춘다(영상 V-14 · 공통 C-6의 「합본에서 손봄」 — 07 검토8).
+hp = os.environ.get('HOLDS')
+holds = json.loads(Path(hp).read_text(encoding='utf-8')) if hp else []
+hold_used = set()
 for spec in specs:
     seg, _, cut = spec.partition(':')
     t = json.loads((base / seg / 'timing.json').read_text(encoding='utf-8'))
     end_ms = float(cut) if cut else ((t.get('result') or {}).get('cut') or t['duration'])
+    hs = [h for h in holds if h['segment'] == seg]
+    for h in hs:
+        if not 0 < h['at'] < end_ms or h['ms'] <= 0:
+            raise RuntimeError(f"{seg}: 멈춰 늘리기 자리가 구간 밖이거나 길이가 0 이하: {h}")
+        hold_used.add(holds.index(h))
+    sh = lambda x, hs=hs: x + sum(h['ms'] for h in hs if x > h['at'])   # at 뒤의 것만 늦춘다(at에 떠 있던 화면이 늘어난다)
     if t['error'] and not cut:
         raise RuntimeError(f'{seg}: errored take needs an explicit cut point: {t["error"][:120]}')
     for a in t['actions']:
@@ -34,10 +45,10 @@ for spec in specs:
     keep = [(f, x) for f, x in zip(fr, times) if x < end_ms]
     for i, (f, x) in enumerate(keep):
         nxt = keep[i + 1][1] if i + 1 < len(keep) else end_ms
-        lines += [f"file '{(base / seg / f['file']).as_posix()}'", 'option framerate 1000', f'duration {max(0.001, (nxt - x) / 1000):.6f}']
+        lines += [f"file '{(base / seg / f['file']).as_posix()}'", 'option framerate 1000', f'duration {max(0.001, (sh(nxt) - sh(x)) / 1000):.6f}']
     for a in t['actions']:
         if a['time'] < end_ms:
-            cues.append({**a, 'segment': seg, 'g': offset + a['time']})
+            cues.append({**a, 'segment': seg, 'g': offset + sh(a['time'])})
             # 자막 글은 지금 음성 캐시의 글이다. 녹화 뒤 음성만 다시 산 큐(녹화 때 글과 다름)는 큐 JSON(HYD_CUES)의 글과 같아야 하고,
             # 아니면 멈춘다. 그 큐는 아래에서 녹화 때와 같은 시작에 넣고, 녹화 때 문장보다 0.1초 넘게 길면 멈춘다(take timing의 옛 글로 자막을 만들던 결함, m05-610).
             now = json.loads((audio / (a['id'] + '.json')).read_text(encoding='utf-8'))['text']
@@ -50,10 +61,12 @@ for spec in specs:
         if m['end'] <= end_ms:
             v = [x for x in times if m['start'] <= x <= m['end']]
             g = [b - a for a, b in zip([m['start']] + v, v + [m['end']])]
-            motions.append({'segment': seg, 'start_ms': round(offset + m['start']), 'duration_ms': m['end'] - m['start'], 'planned_ms': m.get('planned_ms'), 'frames': len(v), 'max_gap_ms': round(max(g))})
+            motions.append({'segment': seg, 'start_ms': round(offset + sh(m['start'])), 'duration_ms': m['end'] - m['start'], 'planned_ms': m.get('planned_ms'), 'frames': len(v), 'max_gap_ms': round(max(g))})
     st = json.loads((base / seg / 'end-state.json').read_text(encoding='utf-8'))
-    segs.append({'segment': seg, 'used_ms': end_ms, 'recorded_ms': t['duration'], 'error': t['error'], 'end_url': st['url'], 'dropped_prestart': dropped})
-    offset += end_ms
+    segs.append({'segment': seg, 'used_ms': end_ms, 'recorded_ms': t['duration'], 'error': t['error'], 'end_url': st['url'], 'dropped_prestart': dropped, **({'held': [{'at': h['at'], 'ms': h['ms']} for h in hs]} if hs else {})})
+    offset += sh(end_ms)
+if len(hold_used) != len(holds):
+    raise RuntimeError('구간 목록에 없는 멈춰 늘리기: ' + json.dumps([h for i, h in enumerate(holds) if i not in hold_used], ensure_ascii=False))
 for c in st['clicks']:
     clicks.append({'x': c['x'], 'y': c['y'], 'dx': round(c['px'] - c['x'], 2), 'dy': round(c['py'] - c['y'], 2), 'gliding': c.get('gliding')})
 # 마지막 프레임의 duration은 다음 항목이 있어야 지켜진다. 끝에 같은 그림을 한 번 더 넣되 option framerate가 빠지면 ffmpeg가 무시해
