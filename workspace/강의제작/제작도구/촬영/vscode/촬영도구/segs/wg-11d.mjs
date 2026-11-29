@@ -6,8 +6,8 @@ const f = F.wg1106, a = F.wg1107, b = F.wg1108, s = F.wg1109;
 export default seg({name: 'wg-11d', page: 0, kind: 'view', next: 'wg-11e: 결정을 적어 달라는 부탁',
  cues: [
   {id: 'wg1106', at: '먼저 HYD-07이에요', steps: [[null, X(f.keep7, 'band')], ['지우면 그 줄이 답에서', X(f.drop7, 'band')], ['센서 쪽은, 남기면', X(f.keepS, 'band')], ['지우면 열 개가 아홉 개가', X(f.dropS, 'band')], ['센서를 남기려면 스키마에', X(f.schema)], ['추천과 이유도 적어 줬어요', X(f.pick)]]},
-  {id: 'wg1107', at: 'HYD-07부터 보죠', steps: [[null, open('equipment_changes.csv', 3)], ['변경 칸을 보면', LP(a.line, a.how, 'box')], ['매각 예정이라는 말은', LP(a.line, a.state)], [null, LP(a.line, a.memo, 'underline', {keep: true})]]},
-  {id: 'wg1108', at: '센서는 변경 칸이 삭제라서', steps: [[null, open('sensor_changes.csv', 3)], [null, LP(b.line, b.how, 'box')], ['비고를 읽어 봐도', LP(b.line, b.memo)]]},
+  {id: 'wg1107', at: 'HYD-07부터 보죠', steps: [[null, open('equipment_changes.csv', 4)], ['변경 칸을 보면', LP(a.line, a.how, 'box')], ['매각 예정이라는 말은', LP(a.line, a.state)], [null, LP(a.line, a.memo, 'underline', {keep: true})]]},
+  {id: 'wg1108', at: '센서는 변경 칸이 삭제라서', steps: [[null, open('sensor_changes.csv', 4)], [null, LP(b.line, b.how, 'box')], ['비고를 읽어 봐도', LP(b.line, b.memo)]]},
   {id: 'wg1109', at: '우리 스키마의 센서에는', steps: [[null, open('schema.json', 3)], [null, ED(s.asset)], ['상태 속성이 없어요', EDL(s.from, s.to, 'box')], ['스키마도 그만큼 넓혀야', closeTab('schema.json')]]},
   {id: 'wg1110'},
  ]});

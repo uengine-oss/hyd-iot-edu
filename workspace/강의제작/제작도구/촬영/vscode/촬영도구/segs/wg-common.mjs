@@ -94,7 +94,7 @@ const union = rs => { const x = Math.min(...rs.map(r => r[0])), y = Math.min(...
 // ── 강조 · 글상자 · 펜 그림 ── 모양은 영상 V-11(띠 band · 밑줄 underline · 테두리 box · 동그라미 circle). o.faint = 대본의 「흐린 …」.
 // 그림 층(../draw.mjs)에 흐린 모양이 없어, 방금 그린 강조의 색만 옅게 바꾼다(06-1 wv-common.mjs의 faint와 같은 방법 — 공용 도구로 옮길 거리, 판정/녹화모듈_07.md).
 export async function emph(c, ctx, target, shape = 'band', o = {}) {
- await c.emph(target, {shape, ...(o.keep != null ? {keep: o.keep} : {}), ...(o.phrase ? {phrase: o.phrase} : {})});
+ await c.emph(target, {shape, ...(o.keep != null ? {keep: o.keep} : {}), ...(o.phrase ? {phrase: o.phrase} : {}), ...(o.at ? {at: o.at} : {})});
  if (!o.faint) return;
  const ok = await c.serial(() => ctx.p.evaluate(() => {
   const g = [...document.querySelectorAll('#recording-draw [data-mark]')].pop(); if (!g) return false;
@@ -119,12 +119,12 @@ export const PE = (id, shape = 'box', o = {}) => E({pen: id}, shape, o);
 
 // ── 탐색기 ── level = 폴더 깊이(aria-level, 랩 폴더 바로 아래가 1). like = 한 줄로 합쳐 보이는 폴더(changes/2026-10-20)처럼 이름이 줄 글의 일부일 때.
 const xrow = (c, ctx, name, level, like = false) => c.serial(() => ctx.p.evaluate(({name, level, like}) => {
- const rs = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].filter(e => (level == null || e.getAttribute('aria-level') === String(level)) && (like ? e.innerText.replace(/\s+/g, '').includes(name) : e.innerText.trim() === name));
+ const rs = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].filter(e => (level == null || e.getAttribute('aria-level') === String(level)) && (like ? e.innerText.replace(/\s+/g, '').replace(/\\/g, '/').includes(name) : e.innerText.trim() === name));
  if (rs.length !== 1) throw Error('탐색기 줄 「' + name + '」' + (level == null ? '' : '(깊이 ' + level + ')') + '이 ' + rs.length + '개');
  const l = (rs[0].querySelector('.label-name') ?? rs[0]).getBoundingClientRect(), v = document.querySelector('.explorer-folders-view').getBoundingClientRect();
  return {x: Math.max(v.left + 10, l.x - 14), y: l.y + l.height / 2, open: rs[0].getAttribute('aria-expanded'), out: l.top < v.top ? -1 : l.bottom > v.bottom ? 1 : 0, vx: v.left + v.width / 2, vy: v.top + v.height / 2};
 }, {name, level, like}));
-const xseen = (ctx, name, level, like = false) => ctx.waitFor('[...document.querySelectorAll(".explorer-folders-view .monaco-list-row")].some(e => ' + (level == null ? '' : 'e.getAttribute("aria-level") === "' + level + '" && ') + (like ? 'e.innerText.replace(/\s+/g, "").includes(' + JSON.stringify(name) + ')' : 'e.innerText.trim() === ' + JSON.stringify(name)) + ')', 15000);
+const xseen = (ctx, name, level, like = false) => ctx.waitFor('[...document.querySelectorAll(".explorer-folders-view .monaco-list-row")].some(e => ' + (level == null ? '' : 'e.getAttribute("aria-level") === "' + level + '" && ') + (like ? 'e.innerText.replace(/\\s+/g, "").replace(/\\\\/g, "/").includes(' + JSON.stringify(name) + ')' : 'e.innerText.trim() === ' + JSON.stringify(name)) + ')', 15000);
 // 줄이 탐색기의 보이는 칸에 오도록 탐색기 위에서 휠로 굴린다(말하지 않는 스크롤 — 영상 V-14). 펼친 폴더가 많아 줄이 칸 밖으로 밀렸을 때.
 const xshow = async (c, ctx, name, level, like = false) => {
  await xseen(ctx, name, level, like);
@@ -137,13 +137,18 @@ const xshow = async (c, ctx, name, level, like = false) => {
  stop(ctx, '탐색기를 굴려도 줄 「' + name + '」이 보이지 않음');
 };
 // 접힌 폴더만 눌러 편다(펴져 있으면 화살표만 옮긴다 — 앞 take가 남긴 펼침을 거꾸로 접지 않는다). fold는 그 반대.
+// 하나뿐인 하위 폴더를 가진 폴더(data/changes → 2026-10-20)는 펼치기 전에는 「changes」 한 줄이고, 펼치면 「changes6-10-20」 한 줄(합친 꼴 — 깊이가 하나 늘어난다)과 그 안의 파일이 뜬다.
+// 그래서 접힌 그 줄을 눌러 펴고, 안에 든 파일 줄(child)이 뜰 때까지 기다린다(07 wg04a-d1 — 펼치기 전부터 합친 꼴이 있다고 보고 멈췄다).
+export const unfoldTo = (name, level, child) => async (c, ctx) => { const q = await xshow(c, ctx, name, level); if (q.open !== 'true') await c.clickAt(q.x, q.y); else await c.move(q.x, q.y); await xseen(ctx, child); await ctx.sleep(400); };
 export const unfold = (name, level, like) => async (c, ctx) => { const q = await xshow(c, ctx, name, level, like); if (q.open === 'true') return c.move(q.x, q.y); await c.clickAt(q.x, q.y); await ctx.sleep(500); if ((await xrow(c, ctx, name, level, like)).open !== 'true') stop(ctx, '탐색기 폴더 「' + name + '」이 펴지지 않음'); };
 export const fold = (name, level, like) => async (c, ctx) => { const q = await xshow(c, ctx, name, level, like); if (q.open !== 'true') return c.move(q.x, q.y); await c.clickAt(q.x, q.y); await ctx.sleep(400); };
 export const XE = (name, level, shape = 'underline', o = {}) => async (c, ctx) => { await xshow(c, ctx, name, level); await emph(c, ctx, {sel: '.explorer-folders-view .monaco-list-row' + (level == null ? '' : '[aria-level="' + level + '"]') + ' .label-name', text: name}, shape, o); };
 export const rootE = (shape = 'underline') => E({sel: '.pane-header[aria-label^="Explorer Section:"] .title'}, shape);
 const tabIs = (ctx, name) => ctx.waitFor('document.querySelector(".tabs-container .tab.active .label-name")?.textContent === ' + JSON.stringify(name), 15000);
+// 탭이 바뀌어도 편집기 본문은 잠깐 앞 파일을 그린다 — 그 사이에 줄을 찾으면 앞 파일을 굴려 버렸다(07 wg03b-d4: graph.json 다음 components.csv). 편집기 위 경로 줄(breadcrumbs)에 그 파일 이름이 들 때까지 기다린다
+const contentIs = (ctx, name) => ctx.waitFor('[...document.querySelectorAll(".part.editor .breadcrumbs-control .monaco-breadcrumb-item")].filter(e => e.checkVisibility()).some(e => e.textContent.trim() === ' + JSON.stringify(name) + ')', 15000);   // 끝이 아니라 들어 있는지 — JSON 파일은 경로 뒤에 문서 안 자리(기호)가 붙는다
 // 파일 열기: 탐색기의 그 줄을 누르고 Enter(한 번 누르기는 고르기만 한다 — 촬영준비 길 4). 위쪽 폴더는 먼저 unfold로 편다. 이미 열린 탭이면 그 탭이 앞에 온다.
-export const open = (name, level) => async (c, ctx) => { const q = await xshow(c, ctx, name, level); await c.clickAt(q.x, q.y); await c.key('Enter'); await tabIs(ctx, name); await ctx.sleep(600); };
+export const open = (name, level) => async (c, ctx) => { const q = await xshow(c, ctx, name, level); await c.clickAt(q.x, q.y); await c.key('Enter'); await tabIs(ctx, name); await contentIs(ctx, name); await ctx.sleep(600); };
 export const closeTab = name => async (c, ctx) => {
  await tabIs(ctx, name); await c.clickSel('.tabs-container .tab.active .tab-actions .action-label');
  await ctx.waitFor('![...document.querySelectorAll(".tabs-container .tab .label-name")].some(e => e.textContent === ' + JSON.stringify(name) + ')', 8000);
@@ -171,14 +176,17 @@ async function edHits(c, ctx, phrase, o = {}) {
 }
 async function edFind(c, ctx, phrase, o = {}, far = 14) {
  const b = await edBox(c, ctx), mid = {x: b.l + Math.min(700, (b.r - b.l) * 0.7), y: b.t + (b.b - b.t) * 0.55};
- let moved = false;
+ let moved = false, last = null;
  for (let n = 0; n < far + 30; n++) {
-  const hs = await edHits(c, ctx, phrase, o), h = hs.at(o.nth ?? 0);
+  let h = (await edHits(c, ctx, phrase, o)).at(o.nth ?? 0);
   // 보이는 줄에 있으면 그 줄을 칸의 40% 높이로 들일 거리를, 아직 그려지지 않은 줄이면 한 번에 다섯 줄 남짓(250px)을 굴린다
   const dy = !h ? (o.up ? -250 : 250) : (h[0][1] < b.t + 4 || h.at(-1)[1] + h.at(-1)[3] > b.b - 6) ? h[0][1] - (b.t + (b.b - b.t) * 0.4) : 0;
   const right = h && Math.max(...h.map(r => r[0] + r[2])), wide = h && right - h[0][0] > b.r - b.l - 40;
-  const dx = !h || dy ? 0 : h[0][0] < b.l + 6 ? h[0][0] - b.l - 60 : (!wide && right > b.r - 24) ? right - b.r + 80 : 0;
+  // 왼쪽으로는 글이 실제로 칸 밖에 있을 때만 굴린다 — 1열에서 시작하는 줄은 칸 왼쪽 끝에 딱 붙어 있어, 「끝 + 6px 안쪽」을 잘림으로 보면 더 굴러가지 않는 왼쪽으로 끝없이 굴렸다(07 wg03b-d4~d6)
+  const dx = !h || dy ? 0 : h[0][0] < b.l - 2 ? h[0][0] - b.l - 60 : (!wide && right > b.r - 24) ? right - b.r + 80 : 0;
   if (h && !dy && !dx) return h;
+  if (h && last && Math.abs(last[0] - h[0][0]) < 1 && Math.abs(last[1] - h[0][1]) < 1) return h;   // 굴렸는데 자리가 그대로면 더 굴러가지 않는 것 — 보이는 그 자리를 쓴다
+  last = h ? [h[0][0], h[0][1]] : null;
   if (!h && n >= far) break;
   if (!moved) { await c.move(mid.x, mid.y); await c.gate(); await ctx.draw.end('굴리기'); moved = true; }   // 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다(06-2 wo03d-r1)
   // 편집기는 휠 값의 크기와 상관없이 휠 한 번에 50px씩 구른다(06-2 실측 — 가로 · 세로 같다). 휠 하나에 0.4초씩 쉬니 1,000px에 8초가 걸려 강조가 말보다 늦었다(06-2 wo08b-r1 · wo03c-r2) — 거리만큼 휠을 잇달아 보낸다
@@ -330,14 +338,16 @@ export const IU = (phrase, shape = 'underline') => async (c, ctx) => {
 // Codex 답 안의 자리. find = '글 조각'(그 글자 자리, 대화에서 마지막 것) | {css, has, exact, nth}(그 요소의 상자, 마지막 것 — nth: -2면 끝에서 둘째). 짚기 전에 보이는 칸으로 굴린다.
 const cGet = (c, ctx, find) => async () => {
  if (typeof find === 'string') { const hs = await frameHits(c, ctx, 'body', find); if (!hs.length) stop(ctx, 'Codex 답에 「' + find + '」이 없음 — FIND 표를 녹화 답에 맞춘다'); const h = hs.at(-1), u = union(h), a = await c.codexArea(); return {...u, rects: h, cut: u.x + u.w > a.x + a.w - 8}; }   // 글 조각이 칸 오른쪽 밖(넓은 표의 잘린 칸)에 있으면 cut
- const l = (await codexBoxes(c, ctx, find.css, find.has ?? null)).filter(b => !find.exact || b.text === find.has), b = l.at(find.nth ?? -1);
+ const l = (await codexBoxes(c, ctx, find.css, find.has ?? null, {glyph: find.glyph})).filter(b => !find.exact || b.text === find.has), b = l.at(find.nth ?? -1);
  if (!b) stop(ctx, 'Codex 답에 ' + find.css + (find.has ? ' 「' + find.has + '」' : '') + '이 ' + l.length + '개 — FIND 표를 녹화 답에 맞춘다');
  return b;
 };
 // 짚는 요소가 넓은 표의 줄이라 오른쪽이 칸 밖으로 잘렸으면 멈춘다 — 말이 그 오른쪽 칸을 읽으면 XR로 옆으로 굴려 그 칸을 짚고, 왼쪽 칸만 읽으면 {clipOk: true}를 준다.
 // 06-2는 잘린 칸의 값을 말로만 읽은 곳이 넷 나왔다(화면 대조 r2 — 학생은 말한 값을 화면에서 찾지 못한다).
 const clipCheck = (ctx, b, find, o) => { if (b.cut && !o.clipOk) stop(ctx, 'Codex 답에서 짚는 ' + JSON.stringify(find) + '이 칸 오른쪽 밖으로 잘림 — 말이 읽는 칸이 오른쪽이면 XR(칸, 줄)로 옆으로 굴려 짚고 XL(줄)로 되돌린다. 왼쪽 칸만 읽으면 {clipOk: true}'); };
-export const X = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await codexScrollInto(c, ctx, cGet(c, ctx, find), o.frac ?? 0.3); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, o); };
+// 글자 폭으로 짚는 값(find.glyph — 표 칸의 숫자 하나)은 화살표를 그 값 오른쪽 빈자리에 둔다. 기본 자리(대상 왼쪽 26px)는 옆 칸 글자를 가렸다(07 wg04b-r3의 HYD-01).
+const glyphAt = (find, b, o) => find?.glyph && !o.at ? {...o, at: {x: b.x + b.w + 10, y: b.y + b.h / 2 - 4}} : o;
+export const X = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await codexScrollInto(c, ctx, cGet(c, ctx, find), o.frac ?? 0.3); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, glyphAt(find, b, o)); };
 // 넓은 표의 오른쪽 칸 cell을 짚는다: 줄 over 위에 화살표를 두고 옆 휠로 굴려 cell이 보이는 폭에 오게 한 뒤 강조한다. 굴리는 것은 말하지 않는다(영상 V-14). 그 구간 안에서 XL(over)로 왼쪽 끝에 돌려놓는다(구간 끝 확인).
 export const XR = (cell, over, shape = 'underline', o = {}) => async (c, ctx) => {
  const a = await c.codexArea(), right = a.x + a.w - 10;
@@ -360,7 +370,7 @@ export const XL = over => async (c, ctx) => {
  for (let k = 0; k < 8; k++) { await c.serial(() => ctx.p.mouse.wheel(-160, 0)); await ctx.sleep(250); if (!(await c.serial(() => codexScrollX(ctx.p))).length) return; }
  stop(ctx, 'Codex 답의 표를 왼쪽 끝으로 돌려놓지 못함');
 };
-export const XK = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await cGet(c, ctx, find)(), v = await codexView(c, ctx); if (b.y < v.top || b.y + b.h > v.bottom) stop(ctx, '함께 짚을 대상이 보이는 칸 밖 — ' + JSON.stringify(find)); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, {keep: true, ...o}); };
+export const XK = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await cGet(c, ctx, find)(), v = await codexView(c, ctx); if (b.y < v.top || b.y + b.h > v.bottom) stop(ctx, '함께 짚을 대상이 보이는 칸 밖 — ' + JSON.stringify(find)); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, glyphAt(find, b, {keep: true, ...o})); };
 export const codexE = (shape = 'box', o = {}) => E(em.codex(0.02, 0.06, 0.98, 0.9), shape, o);
 // 승인 창(조건부 — 대본 wg0415): 「Default permissions」에서는 작업 폴더 안 쓰기에 창이 뜨지 않는다(촬영준비 길 9). 뜨면 창의 글에 이 부탁의 기능 파일(allow)이 있을 때만 Allow once를 누르고,
 // 그 편에서 처음이면 wg0415를 말하며 누른다. features 밖의 파일이나 명령 실행(python run.py)을 묻는 창이면 누르지 않고 멈춘다 — 대본 제작 확인용대로 Deny 장면을 새 큐로 쓴다.
@@ -654,11 +664,12 @@ export const FIND = {
  wg0202: {top: TOP, map: {sec: '사용할 모델 — 종류마다 인스턴스 수와 관계', css: '.gbox'}},
  wg0206: {top: TOP, model: {barcol: 'a'}, lab: {barcol: 'b'}, zero: {bar: '노드', col: 'b'}},
  // 3장 — ※ 답: 종류별 개수 표 · 관계 표 · 식별자 문장 · 41줄 → 40개 설명. components.csv 13 · 14행
- wg0304: {table: {css: 'table', has: 'Component'}, kinds: ['Asset', 'Component', 'Sensor', 'Quantity', 'Part', 'Unit'].map(k => ({css: 'td', has: k, exact: true})), id: {css: 'li, p', has: '식별자'}},
+ wg0304: {table: {css: 'table', has: 'Component'}, kinds: ['Asset(설비)', 'Component(구성요소)', 'Sensor(센서)', 'Quantity(물리량)', 'Part(부품)', 'Unit(실물 장치)'].map(k => ({css: 'td', has: k, exact: true})), id: {css: 'p', has: 'identity'}, asset: {css: 'li', has: 'Asset: 설비코드'}, idLine: '"id": "HYD-01"'},   // 녹화 답 wg03a-r1 — 식별자 짓는 법은 「identity 규칙」 문단과 종류마다의 줄, id 속성은 모델 파일 8행
  wg0305: {table: {css: 'table', has: 'HAS_COMPONENT'}, ends: ['Asset → Component', 'Component → Sensor', 'Component → Part', 'Sensor → Quantity', 'Component → Unit']},
- wg0306: {why: {css: 'li, p', has: '41'}, l13: 'HYD-02,동력,유압 펌프,PMP-SEAL', l14: 'HYD-02,동력,유압 펌프,P-PMP-SEAL', s13: 'KP-1902-551', s14: 'KP-2603-114'},
+ wg0306: {why: {css: 'p', has: '42줄'}, names: {css: 'li', has: '구성요소 이름은'}, l13: 'HYD-02,동력,유압 펌프,PMP-SEAL', l14: 'HYD-02,동력,유압 펌프,P-PMP-SEAL', s13: 'KP-1902-551', s14: 'KP-2603-114'},
  // 4장 — ※ 설비마다 줄 수 표 · 기대 답 후보 표. sensors.csv 2~11행. expected.csv(Codex가 씀)
- wg0410: {hyd01: {css: 'tr', has: 'HYD-01'}, hyd02a: {css: 'tr', has: 'HYD-02'}, hyd02b: {css: 'tr', has: 'HYD-02'}},
+ wg0410: {hyd01: {css: 'tr', has: 'HYD-01'}, lim01: {css: 'td', has: '7', exact: true, nth: -4, glyph: true}, hyd02: {css: 'tr', has: 'HYD-02'},   // 녹화 답 wg04a-r1의 표(설비 · 한계 없는 센서 · 교체 부품 없는 구성요소 · 다른 표기 — HYD-01 7 · 1 · 0, HYD-02 7 · 1 · 3, HYD-03 7 · 1 · 6, HYD-04 7 · 1 · 0, HYD-07 2 · 1 · 0, 합계) — 칸은 끝에서 센 차례로 짚는다
+  none02: {css: 'td', has: '1', exact: true, nth: -4, glyph: true}, alias02: {css: 'td', has: '3', exact: true, nth: -1, glyph: true}},
  wg0412: {basis: 'data/sensors.csv'},
  wg0413: {pair: {css: 'tr', has: 'component+tag'}, first: 'HYD-01,TS1,', last: 'HYD-01,VS1,', cell: '오일 쿨러', tag: 'TS1', one: '오일 쿨러=TS1', none: 'TS2=없음'},
  wg0416: {head: '질문,물을_값,볼_열,기대_답,근거', first: '1,HYD-01,component+tag', last: '3,P-PMP-SEAL-X', both: 'component+tag'},

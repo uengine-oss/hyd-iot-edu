@@ -60,9 +60,10 @@ async function restoreOutput(snap) {
 
 // ── 화면(첫 페이지 웹 VS Code) ──
 const measure = p => p.evaluate(PROMPT => {
- const rows = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].map(e => ({level: +e.getAttribute('aria-level'), name: e.innerText.replace(/\s*\/\s*/g, '/').trim(), exp: e.getAttribute('aria-expanded'), sel: e.classList.contains('selected')}));
+ const rows = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].map(e => ({level: +e.getAttribute('aria-level'), name: e.innerText.replace(/\s*[\\/]\s*/g, '/').trim(), exp: e.getAttribute('aria-expanded'), sel: e.classList.contains('selected')}));
  const stack = [], expanded = []; let selected = null;   // selected = 탐색기에서 고른 행(앞 탭 파일 — 이음새에서 고른 표시가 튀지 않게 견준다)
- for (const r of rows) { stack.length = r.level - 1; stack[r.level - 1] = r.name; if (r.exp === 'true') expanded.push(stack.slice(0, r.level).join('/')); if (r.sel) selected = stack.slice(0, r.level).join('/'); }
+ for (const r of rows) { const parts = r.name.split('/'); stack.length = r.level - parts.length; parts.forEach((n, i) => { stack[r.level - parts.length + i] = n; });   // 합친 폴더 줄(changes\\2026-10-20)은 마지막 칸의 깊이에 놓인다 — 칸마다 그 깊이에 적는다
+  if (r.exp === 'true') expanded.push(stack.slice(0, r.level).join('/')); if (r.sel) selected = stack.slice(0, r.level).join('/'); }
  const tabs = [...document.querySelectorAll('.tabs-container .tab')].map(t => ({name: t.querySelector('.label-name')?.textContent ?? '', active: t.classList.contains('active'), title: t.getAttribute('title') ?? t.querySelector('[title]')?.getAttribute('title') ?? ''}));
  const term = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(l => l.includes(PROMPT + ' python')).pop();
  const termRows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/ /g, ' ').trimEnd());
@@ -103,17 +104,28 @@ async function uiRestore(p, ui) {
  if (ui.folder !== '/' + LAB) stop('사본의 화면이 이 랩 폴더가 아님: ' + ui.folder);
  const open = URL.canParse(p.url()) ? new URL(p.url()).searchParams.get('folder') : null;
  if (open !== '/' + LAB) { await p.goto(await folderUrl(LAB), NAV); await p.waitForSelector('.monaco-workbench', {timeout: 60000}); await p.waitForTimeout(6000); await trustFolder(p); await showCodex(p); }
- for (let k = 0; ; k++) { if ((await p.text()).includes('Ask Codex anything')) break; if (k >= 60) stop('Codex 패널이 60초 안에 뜨지 않음'); await p.waitForTimeout(1000); }
+ // 입력칸 안내 글(새 대화 화면 「Ask Codex anything」 · 대화가 있는 화면 「Ask for follow-up changes」)이 보이면 Codex 칸이 뜬 것이다. 리허설(WG_NOSEND=1)이 입력칸에 부탁 글을 남겼으면 안내 글이 가려지므로, 입력칸이 보이면 먼저 비운다(codexTidy)
+ for (let k = 0; ; k++) { const tx = await p.text(); if (tx.includes('Ask Codex anything') || tx.includes('Ask for follow-up')) break; if (k % 5 === 4) await codexTidy(p).catch(() => {}); if (k >= 60) stop('Codex 패널이 60초 안에 뜨지 않음'); await p.waitForTimeout(1000); }
  await palette(p, 'View: Close All Editors');
  await palette(p, 'File: Collapse Folders in Explorer'); await p.waitForTimeout(800);
+ await palette(p, 'File: Refresh Explorer'); await p.waitForTimeout(1000);   // 한 번 펼친 폴더는 접어도 합친 꼴(changes\\2026-10-20)로 남는다 — 새로 고치면 처음 꼴(changes)로 돌아간다(07 wg04a-d1)
  for (const path of ui.expanded) {   // 위 폴더부터 차례로 편다
-  const r = await p.evaluate(path => {
-   const rows = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')], stack = [];
-   for (const e of rows) { const lv = +e.getAttribute('aria-level'); stack.length = lv - 1; stack[lv - 1] = e.innerText.replace(/\s*\/\s*/g, '/').trim(); if (stack.slice(0, lv).join('/') === path) { const b = (e.querySelector('.label-name') ?? e).getBoundingClientRect(); return {x: b.x + 10, y: b.y + b.height / 2, exp: e.getAttribute('aria-expanded')}; } }
-   return null;
-  }, path);
-  if (!r) stop('탐색기에서 펼칠 폴더를 찾지 못함: ' + path);
-  if (r.exp !== 'true') { await p.mouse.click(r.x, r.y); await p.waitForTimeout(600); }
+  for (let k = 0; ; k++) {
+   const r = await p.evaluate(path => {
+    const rows = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')], stack = []; let pre = null;
+    for (const e of rows) {
+     const lv = +e.getAttribute('aria-level'), parts = e.innerText.replace(/\s*[\\/]\s*/g, '/').trim().split('/');
+     stack.length = lv - parts.length; parts.forEach((n, i) => { stack[lv - parts.length + i] = n; });
+     const here = stack.slice(0, lv).join('/'), b = (e.querySelector('.label-name') ?? e).getBoundingClientRect(), at = {x: b.x + 10, y: b.y + b.height / 2, exp: e.getAttribute('aria-expanded')};
+     if (here === path) return at;
+     if (path.startsWith(here + '/') && at.exp === 'false') pre = {...at, pre: here};   // 합친 줄이 접혀 있으면 앞 칸 이름만 보인다
+    }
+    return pre;
+   }, path);
+   if (!r || k >= 3) stop('탐색기에서 펼칠 폴더를 찾지 못함: ' + path);
+   if (r.exp !== 'true') { await p.mouse.click(r.x, r.y); await p.waitForTimeout(800); }
+   if (!r.pre) break;
+  }
  }
  for (const t of ui.tabs) {
   const path = tabPath(t), name = path.split('/').pop();
@@ -148,16 +160,30 @@ async function uiRestore(p, ui) {
  await codexTidy(p);
  await showCodex(p);   // 오른쪽 칸 앞 탭이 되돌리는 사이 저절로 Chat으로 바뀐 적이 있다(06-2 03f · 03l)
  // 입력 초점을 끝 화면의 자리로 — 편집기에 초점이 남으면 커서가 놓인 낱말에 회색 상자가 떠 이음새에서 튀었다(06-2 02b → 02c). Codex 입력칸을 누르면 대화 칸이 1px 내려가므로 초점을 먼저 옮긴다
+ if (ui.selected && !ui.tabs.length && (await measure(p)).selected !== ui.selected) {
+  const at = await p.evaluate(path => { let stack = []; for (const e of document.querySelectorAll('.explorer-folders-view .monaco-list-row')) { const lv = +e.getAttribute('aria-level'), parts = e.innerText.replace(/\s*[\\/]\s*/g, '/').trim().split('/'); stack.length = lv - parts.length; parts.forEach((n, i) => { stack[lv - parts.length + i] = n; }); if (stack.slice(0, lv).join('/') === path) { const b = (e.querySelector('.label-name') ?? e).getBoundingClientRect(); return {x: b.x + 10, y: b.y + b.height / 2}; } } return null; }, ui.selected);
+  if (!at) stop('탐색기에서 골라 둘 행을 찾지 못함: ' + ui.selected);
+  await p.mouse.click(at.x, at.y); await p.waitForTimeout(800);
+  // 탭의 닫기 단추로 닫는다 — 열었다 닫은 파일의 행이 골라진 채 남는다(3장 끝 graph.json). 명령(Close All Editors)으로 닫으면 고름까지 지워졌다
+  const x = await p.evaluate(() => { const t = document.querySelector('.tabs-container .tab.active .tab-actions .action-label')?.getBoundingClientRect(); return t && {x: t.x + t.width / 2, y: t.y + t.height / 2}; });
+  if (!x) stop('골라 둘 행을 연 탭의 닫기 단추가 없음: ' + ui.selected);
+  await p.mouse.move(x.x, x.y); await p.waitForTimeout(300); await p.mouse.click(x.x, x.y); await p.waitForTimeout(600);
+ }
+ // 사본에 고른 행이 없는데 리허설 등이 탐색기 행을 골라 두었으면, 탐색기에 초점을 주고 Esc로 고름을 지운다(그 뒤 초점은 아래에서 끝 화면의 자리로 되살린다)
+ if (!ui.selected && await p.evaluate(() => !!document.querySelector('.explorer-folders-view .monaco-list-row.selected'))) { await palette(p, 'File: Focus on Files Explorer'); await p.keyboard.press('Escape'); await p.waitForTimeout(400); }
  if (ui.focus === 'codex') {
   for (const f of p.frames()) { if (f === p.mainFrame()) continue; try { const l = f.locator('[contenteditable=true]'); if (await l.count() && await l.first().isVisible()) { await l.first().click(); break; } } catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; } }
   await p.waitForTimeout(400);
  } else if (ui.focus === 'terminal') {
   const t = await p.evaluate(() => { const b = document.querySelector('.terminal-wrapper .xterm-screen')?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height - 8}; });
   if (!t) stop('끝 화면의 초점이 터미널인데 터미널이 없음'); await p.mouse.click(t.x, t.y); await p.waitForTimeout(300);
+ } else if (ui.focus === 'none') {   // 끝 화면에 입력 초점이 없었으면 푼다 — 되살리느라 누른 탐색기에 초점이 남으면 고른 행에 초점 테두리가 생긴다
+  await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(200);
  }
  // Codex 대화 칸(아래부터 쌓는 column-reverse — 맨 아래가 0)은 휠로 끝까지 굴리면 0.8px 더 내려간다. 끝 화면의 값으로 둔다(0으로만 두다 06-2 wo06d-r5 → wo07a-r1에서 대화 칸이 1px 튀었다)
- if (!Array.isArray(ui.cxTop) || ui.cxTop.length !== 1) stop('사본에 Codex 대화 칸 굴린 값(cxTop) 하나가 없음 — SEG=<구간> ./run.sh reset wg-save.mjs로 다시 남긴다');
- for (const f of p.frames()) if (f !== p.mainFrame()) await f.evaluate(v => { for (const e of document.querySelectorAll('*')) { if (e.scrollLeft > 0) e.scrollLeft = 0; if (getComputedStyle(e).flexDirection === 'column-reverse' && e.scrollHeight > e.clientHeight + 2) e.scrollTop = v; } }, ui.cxTop[0]).catch(() => {});
+ // 대화가 아직 없는 화면(첫 부탁 앞 — 새 대화 화면)은 대화 칸이 없어 빈 목록이다. 그때는 지금도 없어야 하고 굴릴 것이 없다(06-2 wo-reset.mjs와 같다)
+ if (!Array.isArray(ui.cxTop) || ui.cxTop.length > 1) stop('사본의 Codex 대화 칸 굴린 값(cxTop)이 ' + JSON.stringify(ui.cxTop) + ' — SEG=<구간> ./run.sh reset wg-save.mjs로 다시 남긴다');
+ for (const f of p.frames()) if (f !== p.mainFrame()) await f.evaluate(v => { for (const e of document.querySelectorAll('*')) { if (e.scrollLeft > 0) e.scrollLeft = 0; if (v !== null && getComputedStyle(e).flexDirection === 'column-reverse' && e.scrollHeight > e.clientHeight + 2) e.scrollTop = v; } }, ui.cxTop.length ? ui.cxTop[0] : null).catch(() => {});
  await p.waitForTimeout(300);
  if (ui.pointer) { await p.mouse.move(ui.pointer.x, ui.pointer.y); await p.waitForTimeout(600); }   // 실제 마우스를 앞 take가 끝난 화살표 자리로(답 위에 두면 그 답 아래에 시각 글자가 떠 이음새에서 튀었다 — 06-2 02d → 03a)
  const now = await measure(p);
@@ -166,8 +192,8 @@ async function uiRestore(p, ui) {
  if (act && Math.abs(now.scroll - ui.scroll) >= 0.5) bad.push('앞 탭 굴린 자리 ' + now.scroll + 'px(사본 ' + ui.scroll + 'px)');
  if (Number.isFinite(ui.tabsX) && Math.abs(now.tabsX - ui.tabsX) >= 1) bad.push('탭 줄 옆 굴림 ' + Math.round(now.tabsX) + 'px(사본 ' + Math.round(ui.tabsX) + 'px)');
  if ((now.selected ?? null) !== (ui.selected ?? null)) bad.push('탐색기에서 고른 행 ' + now.selected + '(사본 ' + ui.selected + ')');
- if ((ui.focus === 'codex' || ui.focus === 'terminal') && now.focus !== ui.focus) bad.push('입력 초점 ' + now.focus + '(사본 ' + ui.focus + ')');
- if (now.cxTop.length !== 1 || Math.abs(now.cxTop[0] - ui.cxTop[0]) > 0.1) bad.push('Codex 대화 칸 굴린 값 ' + now.cxTop.join(' · ') + '(사본 ' + ui.cxTop[0] + ')');
+ if ((ui.focus === 'codex' || ui.focus === 'terminal' || ui.focus === 'none') && now.focus !== ui.focus) bad.push('입력 초점 ' + now.focus + '(사본 ' + ui.focus + ')');
+ if (now.cxTop.length !== ui.cxTop.length || (ui.cxTop.length && Math.abs(now.cxTop[0] - ui.cxTop[0]) > 0.1)) bad.push('Codex 대화 칸 굴린 값 ' + JSON.stringify(now.cxTop) + '(사본 ' + JSON.stringify(ui.cxTop) + ')');
  if ((await codexScrollX(p)).length || await p.evaluate(edScrollX) > 0.5) bad.push('옆으로 굴린 칸이 남음(Codex 답 표 · 편집기 — 구간 끝 화면은 늘 0)');
  if (JSON.stringify([now.expanded, now.tabs.map(t => t.name), now.tabs.find(t => t.active)?.name]) !== JSON.stringify([ui.expanded, ui.tabs.map(t => t.name), ui.tabs.find(t => t.active)?.name])) bad.push('탐색기 · 탭');
  if (now.terminal !== ui.terminal) bad.push('터미널 ' + (now.terminal ? '열림' : '닫힘'));

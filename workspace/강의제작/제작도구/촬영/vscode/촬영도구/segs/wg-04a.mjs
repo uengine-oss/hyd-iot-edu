@@ -13,8 +13,8 @@ export default seg({name: 'wg-04a', page: 0, kind: 'ask', next: 'wg-04b: 줄 수
   {id: 'wg0405', at: '다음은 교체 부품이 없는', steps: [[null, N('② 구성 요소마다')], ['부품 자리를 없음으로', ANS.draw('a2')], ['센서의 한계도', N('① 설비의')], ['이것도 없음으로', ANS.draw('a3')]]},
   {id: 'wg0406', at: '첫 번째 질문의 답을', steps: [[null, N('① 설비의')], ['이걸 막으려고 답을 짝으로', ANS.draw('a4')]]},
   {id: 'wg0407', at: '두 번째 질문에서는', steps: [[null, N('② 구성 요소마다')], ['그래프에서는 부품을 사내 품번 하나로', ANS.draw('a5')]]},
-  {id: 'wg0408', at: '세 번째 질문에는', steps: [[null, all(noteOff, ANS.hide())], ['changes라는 폴더가', unfold('changes/2026-10-20', 2, true)],
-   ['바뀐 내용만 모아서', XE('equipment_changes.csv', 3)], [null, XE('notes.md', 3, 'underline', {keep: true})], [null, XE('part_alias_changes.csv', 3, 'underline', {keep: true})], [null, XE('sensor_changes.csv', 3, 'underline', {keep: true})]]},
+  {id: 'wg0408', at: '세 번째 질문에는', steps: [[null, all(noteOff, ANS.hide())], ['changes라는 폴더가', W.unfoldTo('changes', 2, 'equipment_changes.csv')],
+   ['바뀐 내용만 모아서', XE('equipment_changes.csv', 4)], [null, XE('notes.md', 4, 'underline', {keep: true})], [null, XE('part_alias_changes.csv', 4, 'underline', {keep: true})], [null, XE('sensor_changes.csv', 4, 'underline', {keep: true})]]},
   {id: 'wg0409', at: '마지막으로 정할 게', steps: [[null, ask(ASK.wg0409)], ['몇 개씩 있는지부터', send]]},
   {hold: {lines: []}},
  ]});

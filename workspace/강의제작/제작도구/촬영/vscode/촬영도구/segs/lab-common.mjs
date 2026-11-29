@@ -333,7 +333,7 @@ export async function codexEl(c, ctx, want) {
 // Codex 답 안의 요소 상자들(바깥 문서 CSS px, 위에서 아래 차례). css = 웹뷰 안 CSS 선택자, has = 그 글이 든 것만. 웹뷰라 em.line처럼 바깥 문서에서 잴 수 없어 프레임을 따라 들어가 잰다.
 // 강조는 em.box(상자)로 준다. 상자는 패널 밖으로 굴러간 자리일 수 있으니, 짚기 전에 codexScrollInto로 보이는 칸에 들인다.
 // 가로로는 패널 안에 보이는 만큼만 돌려준다 — 패널보다 넓은 표는 오른쪽이 잘려 보이고, 잘린 데까지 그리면 강조가 화면 밖으로 나간다(wv06b-dry2, 2026-11-27). 강조 둘레 여백(8px)만큼 띄운다.
-export async function codexBoxes(c, ctx, css, has = null) {
+export async function codexBoxes(c, ctx, css, has = null, o = {}) {   // o.glyph: 요소 상자 대신 그 안 글자의 폭으로(표 칸의 값 하나에 밑줄 — 칸 전체 폭이면 옆 칸 밑줄과 이어져 한 줄로 보였다: 07 wg04b-r2)
  const a = await c.codexArea(), right = a.x + a.w - 10;
  return c.serial(async () => {
   const out = [];
@@ -344,7 +344,9 @@ export async function codexBoxes(c, ctx, css, has = null) {
     for (let i = 0; i < n; i++) {
      const e = l.nth(i); if (!(await e.isVisible())) continue;
      const text = ((await e.textContent()) ?? '').trim(); if (has != null && !text.includes(has)) continue;
-     const b = await e.boundingBox(); if (b) out.push({x: b.x, y: b.y, w: Math.min(b.width, right - b.x), h: b.height, text, cut: b.x + b.width > right + 2});   // cut = 넓은 표라 오른쪽이 칸 밖으로 잘림(w는 보이는 폭까지)
+     let b = await e.boundingBox();
+     if (b && o.glyph) { const d = await e.evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); const g = r.getBoundingClientRect(), k = el.getBoundingClientRect(); return {dx: g.x - k.x, dy: g.y - k.y, w: g.width, h: g.height}; }); b = {x: b.x + d.dx, y: b.y + d.dy, width: d.w, height: d.h}; }
+     if (b) out.push({x: b.x, y: b.y, w: Math.min(b.width, right - b.x), h: b.height, text, cut: b.x + b.width > right + 2});   // cut = 넓은 표라 오른쪽이 칸 밖으로 잘림(w는 보이는 폭까지)
     }
    } catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; }
   }

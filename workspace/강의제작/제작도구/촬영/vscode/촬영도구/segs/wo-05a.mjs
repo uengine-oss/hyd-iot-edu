@@ -25,7 +25,7 @@ export default async ctx => {
   }, {at: 'HYD-02의 TS1을'});
   await ctx.say('wo0503', async () => {
    await note(c, 'ways');   // 글상자를 걷고 두 길을 글로 — 글상자는 하나라 바꿔 띄운다
-   await atPhrase(ctx, '결정 표의 둘째 줄'); await guideAdd(G, 'dec5');
+   await atPhrase(ctx, '결정 표 5행'); await guideAdd(G, 'dec5');
    await atPhrase(ctx, '하는 순서는 펌프 때와'); await guideErase(G, 'dec5'); await paste(c, ctx, askOf('wo0503'));
    since = await send(c, ctx, '같이 물어 둡니다');
   }, {at: '길은 이번에도'});

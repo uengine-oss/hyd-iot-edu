@@ -69,7 +69,9 @@ with wave.open(str(dest / 'narration.wav'), 'wb') as w:
     ovp = os.environ.get('VOICE_OVERRIDES')
     ov = json.loads(Path(ovp).read_text(encoding='utf-8')) if ovp else []
     used = set()
-    for a in cues:
+    for i, a in enumerate(cues):
+        # 고친 음성이 녹화 때 문장보다 길어도 다음 말 0.3초 전까지는 된다(그 뒤로 넘으면 두 말이 겹치거나 붙는다). 끝 큐는 영상 끝까지.
+        room = (round(cues[i + 1]['g'] / 1000 * SR) if i + 1 < len(cues) else round(total * SR)) - round(a['g'] / 1000 * SR) - SR * 3 // 10
         src, s, pcm = audio / (a['id'] + '.mp3'), round(a['g'] / 1000 * SR), None
         hit = [i for i, o in enumerate(ov) if o['segment'] == a['segment'] and abs(o['time'] - a['time']) < 5]
         if hit:
@@ -77,14 +79,14 @@ with wave.open(str(dest / 'narration.wav'), 'wb') as w:
             src = (Path(ovp).parent / o['file']).resolve()
             pcm = subprocess.check_output([ff, '-v', 'error', '-i', str(src), '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'])
             n, orig = len(pcm) // 2, round(a['duration'] / 1000 * SR)
-            if n > orig + SR // 10:
-                raise RuntimeError(f"Override longer than recorded speech: {a['segment']} {a['id']} {n / SR:.2f}s > {orig / SR:.2f}s")
+            if n > max(orig + SR // 10, room):
+                raise RuntimeError(f"Override longer than recorded speech and runs into the next cue: {a['segment']} {a['id']} {n / SR:.2f}s > {orig / SR:.2f}s (room {room / SR:.2f}s)")
             s += max(0, orig - n); a['override'] = o['file']
         elif a.get('recached'):
             pcm = subprocess.check_output([ff, '-v', 'error', '-i', str(src), '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'])
             n, orig = len(pcm) // 2, round(a['duration'] / 1000 * SR)
-            if n > orig + SR // 10:
-                raise RuntimeError(f"다시 산 음성이 녹화 때 문장보다 김: {a['segment']} {a['id']} {n / SR:.2f}s > {orig / SR:.2f}s")
+            if n > max(orig + SR // 10, room):
+                raise RuntimeError(f"다시 산 음성이 다음 말 0.3초 전을 넘음: {a['segment']} {a['id']} {n / SR:.2f}s > 남은 자리 {room / SR:.2f}s (녹화 때 문장 {orig / SR:.2f}s)")
             a['duration'] = round(n / SR * 1000)   # 시작은 녹화 때 그대로 — 조작 시점이 큐 시작에서 잰 대사 속 구절 자리라서(m05-610: 고친 곳은 끝 문장, 조작은 앞 3.7초)
         if s < cursor:
             raise RuntimeError('Overlapping speech ' + a['id'])

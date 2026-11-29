@@ -25,9 +25,9 @@ export default async ctx => {
   }, {at: '이 답을 그대로 적어 보내면서'});
  }
  await ctx.say('wo0513', async () => {
-  await open(c, ctx, 'data/sensors.csv'); await mark(c, ctx, 10, {cell: 1, shape: 'underline'}); await mark(c, ctx, 10, {cell: 4, shape: 'underline', keep: true, point: false});
+  await open(c, ctx, 'data/sensors.csv'); await mark(c, ctx, 10, {cell: 1, shape: 'underline'}); await mark(c, ctx, 10, {cell: 4, shape: 'underline', keep: true, point: false});   // 10행과 40행은 한 화면에 들지 않아, 말은 행 번호 대신 「HYD-01부터 03까지」로 한다(06-2 화면 대조 r3 · r4)
   await atPhrase(ctx, '40행'); await mark(c, ctx, 40); await mark(c, ctx, 40, {cell: 1, shape: 'underline', keep: true, point: false}); await mark(c, ctx, 40, {cell: 4, shape: 'box', keep: true, point: false});
- }, {at: '10행 HYD-01과'});
+ }, {at: 'HYD-01부터 03까지의'});
  const waited = [];
  if (await waitSay(c, ctx, since, 'wo0595')) waited.push('wo0595');
  const r = await answer(c, ctx, since);

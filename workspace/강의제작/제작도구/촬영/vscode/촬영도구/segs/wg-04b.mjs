@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const f = F.wg0410;
 export default seg({name: 'wg-04b', page: 0, kind: 'view', next: 'wg-04c: 기대 답 후보 부탁',
  cues: [
-  {id: 'wg0410', at: '첫 번째 질문은 HYD-01로', steps: [[null, X(f.hyd01)], ['두 번째 질문은 HYD-02로', X(f.hyd02a)], ['부품 번호도 예전 품번이나', XK(f.hyd02b)]]},
+  {id: 'wg0410', at: '첫 번째 질문은 HYD-01로', steps: [[null, X(f.hyd01, 'band')], ['한계가 없는 센서가 여럿이라', XK(f.lim01)], ['두 번째 질문은 HYD-02로', X(f.hyd02, 'band')], ['교체 부품이 없는 모터가', XK(f.none02)], ['부품 번호도 예전 품번이나', XK(f.alias02)]]},
  ]});

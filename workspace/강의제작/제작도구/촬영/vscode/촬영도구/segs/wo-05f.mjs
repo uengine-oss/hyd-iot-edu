@@ -18,10 +18,12 @@ export default async ctx => {
   await atPhrase(ctx, 'HYD-04의 냉각수 유량이네요'); await c.emph({box: (await card(c, ctx, 'HYD-04:FS2', {li: '붙인 물리량 이름'})).box}, {shape: 'underline'}); await c.emph({box: (await card(c, ctx, 'HYD-04:FS2', {li: '원자료 행'})).box}, {shape: 'underline', keep: true, point: false});
  }, {at: '센서 마흔한 개가'});
  await ctx.say('wo0516', async () => {
-  const b = await pageTo(c, ctx, () => card(c, ctx, 'HYD-03:PS1', 'badge'), 130, 760); await c.emph({box: b.box}, {shape: 'underline'});
+  // 「그 아래에는」에서 단위 카드로 굴려 짚는다 — 첫 문장에 조작이 없어 앞 카드 밑줄이 6초 남고 단위 카드가 화면 아래 끝에 걸려 있었다(06-2 화면 대조 r4)
+  const k = await pageTo(c, ctx, () => card(c, ctx, 'HYD-03:PS1', 'card'), 130, 760); await c.emph({box: k.box}, {shape: 'box'});
+  await atPhrase(ctx, 'HYD-03의 토출 압력이'); const b = await card(c, ctx, 'HYD-03:PS1', 'badge'); await c.emph({box: b.box}, {shape: 'underline'});
   await c.emph({box: (await card(c, ctx, 'HYD-03:PS1', {li: '원래 정상값'})).box}, {shape: 'underline', keep: true, point: false}); await c.emph({box: (await card(c, ctx, 'HYD-03:PS1', {li: '바꾼 정상값'})).box}, {shape: 'underline', keep: true, point: false});
   await atPhrase(ctx, '옆 카드의 HYD-04 모터'); await c.emph({box: (await card(c, ctx, 'HYD-04:EPS1', 'badge')).box}, {shape: 'underline'});
- }, {at: 'HYD-03의 토출 압력이'});
+ }, {at: '그 아래에는 단위를'});
  const cut = await seamOut(c, ctx, G);
  return {segment: 'wo-05f', page: 1, cut, aiRequests: 0, next: 'wo-06a: 교체부품 칸 · 품번 표 · python run.py parts'};
 };
