@@ -60,7 +60,7 @@ const labOf = key => { const l = LABS[key]; if (!l) throw Error('LABS에 없는 
 const aimed = (ctx, name, q) => { (ctx.__aims ??= []).push({...q, name}); if (ctx.__aims.length > 16) ctx.__aims.shift(); return {x: q.x, y: q.y}; };
 // 터미널에서 글이 text를 담은 마지막 줄의 앞쪽
 export const termLine = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => {
- const rows = document.querySelector('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *)');
+ const rows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *)')].find(r => r.closest('.terminal-wrapper').getBoundingClientRect().height > 0);
  if (!rows) throw Error('터미널 줄을 DOM에서 읽을 수 없음 — terminal.integrated.gpuAcceleration을 off로');
  const l = [...rows.children].filter(d => d.textContent.includes(text)).pop();
  if (!l) throw Error('터미널 줄 없음: ' + text);
@@ -72,7 +72,7 @@ export const termLine = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => 
 export async function termScrollTo(c, ctx, text, up = true) {
  const seen = () => c.serial(() => ctx.p.evaluate(text => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].some(d => d.textContent.includes(text)), text));
  if (await seen()) return;
- const w = await c.serial(() => ctx.p.evaluate(() => { const b = document.querySelector('.terminal-wrapper').getBoundingClientRect(); return {x: b.x + b.width * 0.6, y: b.y + b.height / 2}; }));
+ const w = await c.serial(() => ctx.p.evaluate(() => { const b = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0).getBoundingClientRect(); return {x: b.x + b.width * 0.6, y: b.y + b.height / 2}; }));
  await c.move(w.x, w.y); await c.gate();
  for (let n = 0; n < 20; n++) { await c.serial(() => ctx.p.mouse.wheel(0, up ? -120 : 120)); await ctx.sleep(300); if (await seen()) return; }
  throw Error('터미널을 굴려도 줄이 보이지 않음: ' + text);
@@ -109,7 +109,7 @@ export async function firstView(c, ctx, root) {
   title: document.querySelector('.tabs-container .tab.active .label-name')?.textContent,
   root: document.querySelector('.pane-header[aria-label^="Explorer Section:"]')?.innerText,
   rows: [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].map(e => e.innerText.trim()),
-  terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(),
+  terminal: [...document.querySelectorAll('.terminal-wrapper')].some(w => w.checkVisibility()),
  })));
  if (view.title !== 'README.md' || view.root?.toLowerCase() !== root || view.w !== VIEW_W || Math.abs(view.dpr - 1.25) > 0.01 || view.rows.includes('output') || view.terminal) throw Error('첫 화면 조건 불일치(화면 폭 기대 ' + VIEW_W + '): ' + JSON.stringify(view));
  const snap = await c.serial(() => ctx.p.text());
@@ -269,7 +269,7 @@ export async function resetLab(key, {restore = [], top = [], reload = false} = {
  // 터미널 칸이 닫힌 창(새 프로필)에서는 되살아난 터미널이 화면에 없다가, 녹화 구간이 새 터미널을 열 때 목록에 경고 표시와 함께 나타난다. 그래서 보이는 터미널이 없어도 닫는 명령을 한 번은 보낸다.
  for (let k = 0; k < 4; k++) {
   await p.waitForTimeout(1500);
-  if (k && !(await p.evaluate(() => !!document.querySelector('.terminal-wrapper')?.checkVisibility() || document.querySelectorAll('.terminal-tabs-entry, .single-terminal-tab').length > 0))) break;
+  if (k && !(await p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper')].some(w => w.checkVisibility()) || document.querySelectorAll('.terminal-tabs-entry, .single-terminal-tab').length > 0))) break;
   await command('Terminal: Kill All Terminals');
  }
  if (readme) {
@@ -288,7 +288,7 @@ export async function resetLab(key, {restore = [], top = [], reload = false} = {
   root: document.querySelector('.pane-header[aria-label^="Explorer Section:"]')?.innerText,
   tabs: [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent),
   rows: [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].map(e => e.innerText.trim()),
-  terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(),
+  terminal: [...document.querySelectorAll('.terminal-wrapper')].some(w => w.checkVisibility()),
   restricted: [...document.querySelectorAll('.statusbar-item')].some(e => e.innerText.includes('Restricted Mode')),
   screenReader: [...document.querySelectorAll('.statusbar-item')].some(e => e.innerText.includes('Screen Reader')),
  }));

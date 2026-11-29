@@ -62,7 +62,7 @@ export const pause = ms => async (c, ctx) => { if (!ctx.rehearsal) await ctx.sle
 async function settle(c, ctx) {
  await ctx.sleep(1200);
  for (let n = 0; n < 40; n++) {
-  const shown = await c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.part.panel *')].some(e => !e.children.length && /^\s*\d+\s*x\s*\d+\s*$/.test(e.textContent) && e.getBoundingClientRect().width > 0)));
+  const shown = await c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.part.panel *')].some(e => !e.children.length && /^\s*\d+\s*x\s*\d+\s*$/.test(e.textContent) && e.getBoundingClientRect().width > 0 && getComputedStyle(e).opacity !== '0')));   // 다 사라진 표시는 투명(opacity 0)으로 남는다(07 13c — 터미널 크기를 고정했다 푼 뒤)
   if (!shown) return;
   await ctx.sleep(250);
  }
@@ -148,9 +148,17 @@ const tabIs = (ctx, name) => ctx.waitFor('document.querySelector(".tabs-containe
 // 탭이 바뀌어도 편집기 본문은 잠깐 앞 파일을 그린다 — 그 사이에 줄을 찾으면 앞 파일을 굴려 버렸다(07 wg03b-d4: graph.json 다음 components.csv). 편집기 위 경로 줄(breadcrumbs)에 그 파일 이름이 들 때까지 기다린다
 const contentIs = (ctx, name) => ctx.waitFor('[...document.querySelectorAll(".part.editor .breadcrumbs-control .monaco-breadcrumb-item")].filter(e => e.checkVisibility()).some(e => e.textContent.trim() === ' + JSON.stringify(name) + ')', 15000);   // 끝이 아니라 들어 있는지 — JSON 파일은 경로 뒤에 문서 안 자리(기호)가 붙는다
 // 파일 열기: 탐색기의 그 줄을 누르고 Enter(한 번 누르기는 고르기만 한다 — 촬영준비 길 4). 위쪽 폴더는 먼저 unfold로 편다. 이미 열린 탭이면 그 탭이 앞에 온다.
-export const open = (name, level) => async (c, ctx) => { const q = await xshow(c, ctx, name, level); await c.clickAt(q.x, q.y); await c.key('Enter'); await tabIs(ctx, name); await contentIs(ctx, name); await ctx.sleep(600); };
+// 앞 탭이 탭 줄의 보이는 칸 밖이면 들인다 — 탭이 열 개쯤일 때 VS Code가 새로 연 탭을 칸에 들이지 않았고, 그 탭의 닫기 단추를 누른다는 것이 오른쪽 칸의 Chat 탭을 눌렀다(07 wg13c-d3)
+const revealTab = async (c, ctx) => {
+ await c.serial(() => ctx.p.evaluate(() => { const s = document.querySelector('.part.editor .tabs-container'), t = s?.querySelector('.tab.active'); if (!t) return; const a = t.getBoundingClientRect(), b = s.getBoundingClientRect(); if (a.right > b.right + 1) s.scrollLeft += a.right - b.right + 8; else if (a.left < b.left - 1) s.scrollLeft += a.left - b.left - 8; }));
+ await ctx.sleep(300);
+};
+export const open = (name, level) => async (c, ctx) => { const q = await xshow(c, ctx, name, level); await c.clickAt(q.x, q.y); await c.key('Enter'); await tabIs(ctx, name); await revealTab(c, ctx); await contentIs(ctx, name); await ctx.sleep(600); };
 export const closeTab = name => async (c, ctx) => {
- await tabIs(ctx, name); await c.clickSel('.tabs-container .tab.active .tab-actions .action-label');
+ await tabIs(ctx, name); await revealTab(c, ctx);
+ const inside = await c.serial(() => ctx.p.evaluate(() => { const s = document.querySelector('.part.editor .tabs-container'), x = s?.querySelector('.tab.active .tab-actions .action-label'); if (!x) return false; const a = x.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }));
+ if (!inside) stop(ctx, '닫을 탭 「' + name + '」의 닫기 단추가 탭 줄의 보이는 칸 밖');
+ await c.clickSel('.tabs-container .tab.active .tab-actions .action-label');
  await ctx.waitFor('![...document.querySelectorAll(".tabs-container .tab .label-name")].some(e => e.textContent === ' + JSON.stringify(name) + ')', 8000);
 };
 // 열려 있는 탭으로 옮긴다(이미 앞이면 그대로). 탭이 많아 그 탭이 탭 줄의 보이는 칸 밖이면, 그 자리를 누르지 않고 탐색기의 그 파일(level 깊이)로 앞에 둔다.
@@ -167,9 +175,17 @@ export const tab = (name, level = 3) => async (c, ctx) => {
 const VL = '.part.editor .editor-instance .view-lines .view-line';
 const edBox = (c, ctx) => c.serial(() => ctx.p.evaluate(() => { const b = [...document.querySelectorAll('.part.editor .editor-instance .editor-scrollable')].map(e => e.getBoundingClientRect()).find(r => r.width > 0 && r.height > 0); if (!b) throw Error('열린 편집기가 없음'); return {l: b.left, t: b.top, r: b.right, b: b.bottom}; }));
 const lineHits = (c, ctx, starts) => c.serial(() => ctx.p.evaluate(({VL, starts}) => [...document.querySelectorAll(VL)].filter(e => e.textContent.replace(/\u00a0/g, ' ').startsWith(starts)).map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }), {VL, starts}));
-async function edHits(c, ctx, phrase, o = {}) {
+// 보이는 줄의 줄 번호(왼쪽 번호 칸) — [번호, y, 높이]
+const lineNos = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.part.editor .editor-instance .margin .line-numbers')].map(e => { const b = e.getBoundingClientRect(); return [Number(e.textContent.trim()), b.y, b.height]; }).filter(r => r[2] > 0 && r[0] > 0)));
+const lineNoAt = (ns, y) => (ns.find(n => y >= n[1] - 3 && y < n[1] + n[2] - 1) ?? [null])[0];
+// st = 한 번의 찾기 동안 남기는 것: after 글이 든 줄의 번호. 대상이 그 줄보다 한 칸 높이 넘게 아래면 굴리는 사이 after 줄이 칸 위로 사라지므로, 그 뒤로는 줄 번호로 가른다(07 wg13c-r1 — 터미널이 열려 편집기가 짧을 때 「"Sensor": {」 아래 열두 줄의 상태 줄을 찾다 멈췄다)
+async function edHits(c, ctx, phrase, o = {}, st = {}) {
  let hs = byPlace((await c.serial(() => ctx.p.evaluate(textHits, {roots: VL, phrase}))).hits);
- if (o.after != null) { const a = byPlace((await c.serial(() => ctx.p.evaluate(textHits, {roots: VL, phrase: o.after}))).hits)[0]; hs = a ? hs.filter(h => h[0][1] > a[0][1] + 2) : []; }
+ if (o.after != null) {
+  const a = byPlace((await c.serial(() => ctx.p.evaluate(textHits, {roots: VL, phrase: o.after}))).hits)[0], ns = await lineNos(c, ctx);
+  if (a) { st.after = lineNoAt(ns, a[0][1]) ?? st.after; hs = hs.filter(h => h[0][1] > a[0][1] + 2); }
+  else hs = st.after == null ? [] : hs.filter(h => (lineNoAt(ns, h[0][1]) ?? 0) > st.after);
+ }
  if (o.line != null) { const ls = await lineHits(c, ctx, o.line); hs = hs.filter(h => ls.some(l => Math.abs(l[1] - h[0][1]) < l[3] / 2)); }
  if (o.inside != null) { const box = byPlace((await c.serial(() => ctx.p.evaluate(textHits, {roots: VL, phrase: o.inside}))).hits); hs = hs.filter(h => box.some(b => Math.abs(b[0][1] - h[0][1]) < 3 && h[0][0] >= b[0][0] - 1 && h[0][0] + h[0][2] <= b.at(-1)[0] + b.at(-1)[2] + 1)); }
  return hs;
@@ -177,10 +193,13 @@ async function edHits(c, ctx, phrase, o = {}) {
 async function edFind(c, ctx, phrase, o = {}, far = 14) {
  const b = await edBox(c, ctx), mid = {x: b.l + Math.min(700, (b.r - b.l) * 0.7), y: b.t + (b.b - b.t) * 0.55};
  let moved = false, last = null;
+ const st = {};
  for (let n = 0; n < far + 30; n++) {
-  let h = (await edHits(c, ctx, phrase, o)).at(o.nth ?? 0);
+  let h = (await edHits(c, ctx, phrase, o, st)).at(o.nth ?? 0);
   // 보이는 줄에 있으면 그 줄을 칸의 40% 높이로 들일 거리를, 아직 그려지지 않은 줄이면 한 번에 칸 높이의 80%를 굴린다(새로 보이는 줄이 앞 화면과 겹쳐 건너뛰지 않는다 — 다섯 줄씩 굴리던 때는 graph.json 187행까지 11초가 걸려 말보다 늦었다: 07 wg04d-r1)
-  const dy = !h ? (o.up ? -1 : 1) * Math.max(250, (b.b - b.t) * 0.8) : (h[0][1] < b.t + 4 || h.at(-1)[1] + h.at(-1)[3] > b.b - 6) ? h[0][1] - (b.t + (b.b - b.t) * 0.4) : 0;
+  // o.pos = 그 줄을 둘 높이(칸 위에서 비율) — 주면 보이는 줄이어도 그 높이로 옮긴다(머리 줄과 그 아래 줄을 한 화면에 함께 보일 때 — 07 wg13c: 「"Sensor": {」를 위쪽에)
+  const want = b.t + (b.b - b.t) * (o.pos ?? 0.4);
+  const dy = !h ? (o.up ? -1 : 1) * Math.max(250, (b.b - b.t) * 0.8) : (o.pos != null ? Math.abs(h[0][1] - want) > 24 : (h[0][1] < b.t + 4 || h.at(-1)[1] + h.at(-1)[3] > b.b - 6)) ? h[0][1] - want : 0;
   const right = h && Math.max(...h.map(r => r[0] + r[2])), wide = h && right - h[0][0] > b.r - b.l - 40;
   // 왼쪽으로는 글이 실제로 칸 밖에 있을 때만 굴린다 — 1열에서 시작하는 줄은 칸 왼쪽 끝에 딱 붙어 있어, 「끝 + 6px 안쪽」을 잘림으로 보면 더 굴러가지 않는 왼쪽으로 끝없이 굴렸다(07 wg03b-d4~d6)
   const dx = !h || dy ? 0 : h[0][0] < b.l - 2 ? h[0][0] - b.l - 60 : (!wide && right > b.r - 24) ? right - b.r + 80 : 0;
@@ -240,7 +259,8 @@ export const gotoLine = (n, seen) => async (c, ctx) => {
 
 // ── 터미널 ── 명령은 학생과 같은 글자로 친다(--no-open을 붙이지 않는다 — 영상 V-3).
 export const PROMPT = 'graph-lab>';
-const termRows = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd())));
+// 보이는 터미널의 줄만 — 터미널이 둘이면 숨은 쪽도 줄을 그려 둔다(07 13장, wg-state.mjs measure와 같다)
+const termRows = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...([...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0)?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [])].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd())));
 export const cmd = text => async (c, ctx) => { const q = await termLine(c, ctx, PROMPT); await c.clickAt(q.x + 300, q.y); if (NOCMD) { rep(ctx, {op: 'type', target: '터미널(WG_NOCMD — 치지 않음)', text}); return; } await c.typeKeys(text); };
 export const enter = async (c, ctx) => { if (NOCMD) { rep(ctx, {op: 'key', target: 'Enter(WG_NOCMD — 누르지 않음)'}); ctx.__wg.nocmd = true; return; } await c.key('Enter'); ctx.__wg.ran = Date.now(); };
 // 명령이 끝나기를 기다린다: 결과 파일이 Enter 뒤에 다시 쓰이고 터미널 끝 줄이 빈 프롬프트로 돌아올 때(앞 실행의 「결과: …」 줄이 화면에 남아 있어 그 글로는 가릴 수 없다).
@@ -262,7 +282,7 @@ export const T = (has, shape = 'underline', o = {}) => async (c, ctx) => {
 };
 const termHas = async (c, ctx, text) => (await termRows(c, ctx)).some(r => r.includes(text));
 // 터미널이 보이지 않으면 위 메뉴 줄로 새로 연다(폴더를 다시 연 뒤 — 13장).
-export const termEnsure = async (c, ctx) => { if (await c.serial(() => ctx.p.evaluate(() => !!document.querySelector('.terminal-wrapper')?.checkVisibility()))) return; await newTerminal(c, ctx); await ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div")].some(d => d.textContent.includes(' + JSON.stringify(PROMPT) + '))', 20000); };
+export const termEnsure = async (c, ctx) => { if (await c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper')].some(w => w.checkVisibility())))) return; await newTerminal(c, ctx); await ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div")].some(d => d.textContent.includes(' + JSON.stringify(PROMPT) + '))', 20000); };
 
 // ── 폴더 닫고 다시 열기(13장 — 미검증: 메뉴 글자는 UI 표) ──
 const menuHas = async (c, ctx, has) => {
@@ -751,19 +771,21 @@ export const FIND = {
  wg1205: {cpl: '3,P-CPL-ELM', status: '불용(매각 예정)', pairRow: '1,HYD-01,component+tag', pair: '쿨러 팬=VS1', tsRow: '1,HYD-01,tag+status', ts: 'VS1=떼어 냄', added: '3,FB-6205-2RS'},
  wg1206: {table: {css: 'table', has: 'Sensor'}},
  wg1207: {head: '클래스,속성,자료형,필수,근거'},
- wg1208: {asks: {css: 'ol, ul', has: '자료형'}},
+ wg1208: {asks: {css: 'p', has: '필수 여부를 선택해'}},   // 녹화 답 wg12c-r1(R18) — 물음 셋이 한 문단(목록이 아님)
  wg1209: {row: 'Sensor,status,글자,아니오'},
- wg1211: {status: 's.status AS status', from: '// 질문 2', to: 'ORDER BY part, asset, component;'},
- wg1215: {table: {css: 'table', has: '설비코드'}, rows: [{css: 'tr', has: '설비코드'}, {css: 'tr', has: '설비명'}, {css: 'tr', has: '상태'}, {css: 'tr', has: '태그'}, {css: 'tr', has: '한계'}]},
- wg1216: {marks: ['// 반영할 것: equipment_changes.csv 수정', '// 반영할 것: sensor_changes.csv 수정', '// 반영할 것: sensor_changes.csv 삭제', '// 반영할 것: part_alias_changes.csv 추가'], q1: 'UNWIND $rows AS row MATCH (a:Asset', key: '{id: row.설비코드}', set: 'SET a.name = row.설비명, a.status = row.상태'},
- wg1217: {q2: "UNWIND $rows AS row MATCH (s:Sensor {id: row.설비코드 + ':' + row.태그}) SET s.normal", float: 'toFloat(row.한계)', q3: "UNWIND $rows AS row MATCH (s:Sensor {id: row.설비코드 + ':' + row.태그}) SET s.status", set3: "SET s.status = '떼어 냄'", prop: 's.status'},
- wg1218: {from: 'UNWIND $rows AS row MATCH (p:Part', to: 'SET p.other_codes', where: 'WHERE NOT row.다른표기 IN coalesce(p.other_codes, [])'},
- wg1219: {from: '// 반영할 것: equipment_changes.csv 수정', to: 'SET p.other_codes'},
+ wg1211: {status: 'sensor.status AS status', from: '// 질문 1', to: 'RETURN component.name AS component, sensor.tag'},   // 녹화 답 wg12f-r1(R20)
+ // 녹화 답 wg12h-r1(R21) — 짝 표는 파일마다 한 줄(칸이 길어 오른쪽이 잘린다), 쿼리는 여러 줄 · 변수 asset · sensor · part, 새 표기는 CASE로 가른다
+ wg1215: {table: {css: 'table', has: 'equipment_changes.csv'}, eq: {css: 'tr', has: 'equipment_changes.csv'}, se: {css: 'tr', has: 'sensor_changes.csv'},
+  id: '설비코드 → Asset 식별자 조회', name: '설비명 → name', status: '상태 → status', sid: '설비코드+태그로 Sensor 식별', limit: '한계 → limit'},
+ wg1216: {marks: ['// 반영할 것: equipment_changes.csv 수정', '// 반영할 것: sensor_changes.csv 수정', '// 반영할 것: sensor_changes.csv 삭제', '// 반영할 것: part_alias_changes.csv 추가'], key: '{id: row.`설비코드`}', set: 'SET asset.code'},
+ wg1217: {float: 'toFloat(row.`한계`)', set3: "SET sensor.status = '떼어 냄'", prop: 'sensor.status'},
+ wg1218: {from: '// 반영할 것: part_alias_changes.csv 추가', to: 'END;', when: 'WHEN row.`다른표기` IN codes THEN codes', case: 'CASE'},
+ wg1219: {from: '// 반영할 것: equipment_changes.csv 수정', to: 'END;'},
  wg1220: {top: TOP, sec: '바뀐 노드', cards: {name: 'HYD-02', h7: 'HYD-07', ps1: 'HYD-04:PS1', vs1: 'HYD-01:VS1', fb: 'P-FAN-BRG'}, again: '같은 수정을 한 번 더 실행해도 더 바뀐 것이 없습니다'},
  wg1222: {top: TOP, lab: {barcol: 'b'}},
  wg1224: {top: TOP},
  wg1226: {top: TOP, pair: ['HYD-01 → component+tag', '쿨러 팬=VS1'], ts: ['HYD-01 → tag+status', 'VS1=떼어 냄']},
- wg1228: {top: TOP, cpl: ['P-CPL-ELM → status', '불용(매각 예정)'], fb: 'FB-6205-2RS → asset'},
+ wg1228: {top: TOP, cpl: ['P-CPL-ELM → asset+status', 'HYD-07=불용(매각 예정)'], fb: 'FB-6205-2RS → asset+status'},
  // 13장 — 터미널 · 꺼낸 스키마 · 결과 화면(db · check)
  wg1302: {top: TOP, lab: {barcol: 'b'}},
  wg1303: {saved: '랩 DB의 그래프를 저장했습니다', savedPhrase: '랩 DB의 그래프를 저장했습니다 — 노드 114개 · 관계 163개', sensor: '"Sensor": {', status: '"status": "string"'},

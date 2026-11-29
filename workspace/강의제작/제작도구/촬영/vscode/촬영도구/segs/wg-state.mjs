@@ -65,25 +65,30 @@ const measure = p => p.evaluate(PROMPT => {
  for (const r of rows) { const parts = r.name.split('/'); stack.length = r.level - parts.length; parts.forEach((n, i) => { stack[r.level - parts.length + i] = n; });   // 합친 폴더 줄(changes\\2026-10-20)은 마지막 칸의 깊이에 놓인다 — 칸마다 그 깊이에 적는다
   if (r.exp === 'true') expanded.push(stack.slice(0, r.level).join('/')); if (r.sel) selected = stack.slice(0, r.level).join('/'); }
  const tabs = [...document.querySelectorAll('.tabs-container .tab')].map(t => ({name: t.querySelector('.label-name')?.textContent ?? '', active: t.classList.contains('active'), title: t.getAttribute('title') ?? t.querySelector('[title]')?.getAttribute('title') ?? ''}));
- const term = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(l => l.includes(PROMPT + ' python')).pop();
- const termRows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/ /g, ' ').trimEnd());
+ // 터미널 줄은 보이는 터미널 하나에서만 — 터미널이 둘이면 숨은 쪽도 줄을 그려 두어, 모든 칸을 읽으면 두 터미널의 줄이 섞였다(07 13장: 폴더를 다시 열어 터미널이 둘)
+ const vrows = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0)?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [];
+ const term = [...vrows].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(l => l.includes(PROMPT + ' python')).pop();
+ const termRows = [...vrows].map(d => d.textContent.replace(/ /g, ' ').trimEnd());
  const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(e => e.getBoundingClientRect().width > 0);
  const aux = (e => e ? (e.querySelector('.action-label')?.getAttribute('aria-label') || e.textContent || '').trim() : null)(document.querySelector('.part.auxiliarybar .composite-bar .action-item.checked'));
- return {expanded, tabs, term: term ? term.slice(term.indexOf(PROMPT) + PROMPT.length).trim() : null, termRows, terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(), folder: new URL(location.href).searchParams.get('folder'),
+ return {expanded, tabs, term: term ? term.slice(term.indexOf(PROMPT) + PROMPT.length).trim() : null, termRows, terminal: [...document.querySelectorAll('.terminal-wrapper')].some(w => w.checkVisibility()), folder: new URL(location.href).searchParams.get('folder'),
   scroll: ed ? -parseFloat(ed.querySelector('.lines-content')?.style.top ?? 'NaN') : null, tabsX: document.querySelector('.part.editor .tabs-container')?.scrollLeft ?? null, selected, aux};
 }, PROMPT).then(async m => ({...m, focus: await p.evaluate(zoneInPage), cxTop: (await codexTop(p))}));
 const tabPath = t => { const m = t.title.replace(/\\/g, '/').match(/graph-lab\/(.+)$/); const p = m ? m[1] : NAMES[t.name]; if (!p) stop('탭 「' + t.name + '」의 경로를 알 수 없음 — wg-state.mjs NAMES에 더한다'); return p; };
-const waitPrompt = async p => { for (let k = 0; k < 60; k++) { if (await p.evaluate(P => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].some(d => d.textContent.includes(P)), PROMPT)) return; await p.waitForTimeout(500); } stop('새 터미널의 프롬프트(' + PROMPT + ')가 30초 안에 뜨지 않음'); };
-async function terminalFresh(p) {
+// 보이는 터미널의 줄(페이지 안에서 부르는 함수 글 — evaluate에 넘긴다)
+const VIS_ROWS = "([...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0)?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [])";
+const waitPrompt = async p => { for (let k = 0; k < 60; k++) { if (await p.evaluate('[...' + VIS_ROWS + '].some(d => d.textContent.includes(' + JSON.stringify(PROMPT) + '))')) return; await p.waitForTimeout(500); } stop('새 터미널의 프롬프트(' + PROMPT + ')가 30초 안에 뜨지 않음'); };
+// n = 열 터미널 수(TERMS) — 폴더를 닫았다 다시 연 뒤에는 서버가 살려 둔 터미널과 새 터미널 둘이 목록에 있어(오른쪽에 터미널 목록이 뜨고 줄 수도 16 — 하나면 목록이 없고 15줄) 그 끝 화면을 되살릴 때 2를 준다(07 13c)
+async function terminalFresh(p, n = 1) {
  for (let k = 0; k < 4; k++) { await palette(p, 'Terminal: Kill All Terminals'); await p.waitForTimeout(1500); if (!(await p.evaluate(() => document.querySelectorAll('.terminal-tabs-entry, .single-terminal-tab').length || document.querySelector('.terminal-wrapper')?.checkVisibility()))) break; }
- await palette(p, 'Terminal: Create New Terminal'); await waitPrompt(p); await p.waitForTimeout(1000);
+ for (let k = 0; k < n; k++) { await palette(p, 'Terminal: Create New Terminal'); await waitPrompt(p); await p.waitForTimeout(1000); }
 }
 async function typeInTerminal(p, text) {
- const r = await p.evaluate(P => { const l = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].filter(d => d.textContent.includes(P)).pop(); const b = l.getBoundingClientRect(); return {x: b.x + 420, y: b.y + b.height / 2}; }, PROMPT);
+ const r = await p.evaluate(P => { const l = [...([...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0)?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [])].filter(d => d.textContent.includes(P)).pop(); const b = l.getBoundingClientRect(); return {x: b.x + 420, y: b.y + b.height / 2}; }, PROMPT);
  await p.mouse.click(r.x, r.y); await focusedIn(p, 'terminal', '터미널 명령 ' + text);
  const t0 = Date.now(); await p.keyboard.type(text, {delay: 10}); await focusedIn(p, 'terminal', '터미널 Enter'); await p.keyboard.press('Enter');
  for (;;) {
-  const m = await fs.stat(LAB + '/output/result.json').then(s => s.mtimeMs, () => 0), last = await p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean).pop() ?? '');
+  const m = await fs.stat(LAB + '/output/result.json').then(s => s.mtimeMs, () => 0), last = await p.evaluate(() => [...([...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0)?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [])].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean).pop() ?? '');
   if (m >= t0 - 300 && last.endsWith(PROMPT)) return;
   if (Date.now() - t0 > 120000) stop('터미널 명령이 120초 안에 끝나지 않음: ' + text);
   await p.waitForTimeout(300);
@@ -101,7 +106,7 @@ async function codexTidy(p) {
  await p.mouse.move(a.x, a.y); for (let k = 0; k < 6; k++) { await p.mouse.wheel(0, 3000); await p.waitForTimeout(250); }   // 답 끝으로(요청 구간이 끝난 화면처럼)
 }
 async function uiRestore(p, ui, hist = []) {
- if (ui.folder !== '/' + LAB) stop('사본의 화면이 이 랩 폴더가 아님: ' + ui.folder);
+ if (ui.folder?.toLowerCase() !== ('/' + LAB).toLowerCase()) stop('사본의 화면이 이 랩 폴더가 아님: ' + ui.folder);   // 「Open Recent」로 다시 연 폴더는 드라이브 글자가 소문자로 남는다(07 wg13a-r1)
  const open = URL.canParse(p.url()) ? new URL(p.url()).searchParams.get('folder') : null;
  if (open !== '/' + LAB) { await p.goto(await folderUrl(LAB), NAV); await p.waitForSelector('.monaco-workbench', {timeout: 60000}); await p.waitForTimeout(6000); await trustFolder(p); await showCodex(p); }
  // 입력칸 안내 글(새 대화 화면 「Ask Codex anything」 · 대화가 있는 화면 「Ask for follow-up changes」)이 보이면 Codex 칸이 뜬 것이다. 리허설(WG_NOSEND=1)이 입력칸에 부탁 글을 남겼으면 안내 글이 가려지므로, 입력칸이 보이면 먼저 비운다(codexTidy)
@@ -137,7 +142,8 @@ async function uiRestore(p, ui, hist = []) {
  }
  const act = ui.tabs.find(t => t.active);
  if (act && !(await p.evaluate(n => document.querySelector('.tabs-container .tab.active .label-name')?.textContent === n, act.name))) {
-  const b = await p.evaluate(n => { const e = [...document.querySelectorAll('.tabs-container .tab .label-name')].find(x => x.textContent === n); const r = e?.getBoundingClientRect(); return r && {x: r.x + r.width / 2, y: r.y + r.height / 2}; }, act.name);
+  const b = await p.evaluate(n => { const e = [...document.querySelectorAll('.tabs-container .tab .label-name')].find(x => x.textContent === n); e?.closest('.tab')?.scrollIntoView({inline: 'nearest', block: 'nearest'}); const r = e?.getBoundingClientRect(); return r && {x: r.x + r.width / 2, y: r.y + r.height / 2}; }, act.name);   // 탭이 여럿이면 앞에 둘 탭이 탭 줄 밖에 있어 눌리지 않았다(07 wg-12c) — 먼저 들인다(탭 줄 굴림 값은 아래에서 끝 화면 값으로 맞춘다)
+  await p.waitForTimeout(300);
   if (!b) stop('앞에 둘 탭이 없음: ' + act.name); await p.mouse.click(b.x, b.y); await p.waitForTimeout(500);
  }
  if (act) {   // 앞 탭을 끝 화면과 같은 px로 굴린다 — 편집기는 휠 값 크기와 상관없이 휠 한 번에 50px씩 굴러(촬영준비 함정) 맨 위에서 휠로 맞춘다(06-2 wo-reset.mjs와 같다)
@@ -152,12 +158,19 @@ async function uiRestore(p, ui, hist = []) {
  if (!Array.isArray(ui.termRows)) stop('사본에 터미널의 보이는 줄(termRows)이 없음 — 그 구간을 받아들인 뒤 SEG=<구간> ./run.sh reset wg-save.mjs로 다시 남긴다');
  if (+process.env.RETYPE >= 1) {   // 녹화한 take가 명령을 친 뒤 멈췄을 때만(위 머리말) — 새 터미널에 끝 명령을 다시 친다. 결과는 아래에서 보이는 줄로 판정한다
   // RETYPE=N(2 이상)은 그 구간 앞까지 친 명령 가운데 끝 N개를 차례로 친다 — 보이는 줄이 앞 명령의 출력에서 시작하면 끝 명령 하나로는 위쪽 줄이 비었다(07 wg04h-r1 뒤: python run.py 출력 + python run.py db)
-  await terminalFresh(p);
-  const list = +process.env.RETYPE === 1 ? (ui.term ? [ui.term] : []) : hist.slice(-process.env.RETYPE);
+  await terminalFresh(p, +process.env.TERMS || 1);
+  const list =+process.env.RETYPE === 1 ? (ui.term ? [ui.term] : []) : hist.slice(-process.env.RETYPE);
   if (+process.env.RETYPE > 1 && list.at(-1) !== ui.term) stop('RETYPE=' + process.env.RETYPE + '의 끝 명령(' + list.at(-1) + ')이 사본의 끝 명령(' + ui.term + ')과 다름');
   for (const t of list) {
    if (t === 'python run.py') await fs.rm(LAB + '/output', {recursive: true, force: true});   // 첫 실행 줄(F5 안내가 없는 결과 줄)을 그대로 다시 찍는다
    await typeInTerminal(p, t);
+  }
+  // 사본의 맨 아래가 빈 줄이면 — 15줄로 뜬 터미널이 뒤에 16줄로 늘며 맨 아래에 빈 줄을 더한 화면이다(터미널이 하나 → 둘). 다시 친 터미널은 프롬프트가 맨 아래라 한 줄 위로 밀려 보이므로,
+  // 한 줄 적게 고정했다가 풀어 같은 일을 겪게 한다(Terminal: Set Fixed Dimensions — 열은 비우고 줄만, 다음에 둘 다 비우면 칸에 맞춰 다시 늘며 맨 아래에 빈 줄이 생긴다. 07 13c 앞 실측)
+  const vis = await p.evaluate('[...' + VIS_ROWS + "].map(d => d.textContent.replace(/\\u00a0/g, ' ').trimEnd())");
+  if (ui.termRows.at(-1) === '' && vis.at(-1) !== '' && vis.length === ui.termRows.length) {
+   const dims = async row => { await palette(p, 'Terminal: Set Fixed Dimensions'); await p.waitForTimeout(600); await p.keyboard.press('Enter'); await p.waitForTimeout(600); if (row) await p.keyboard.type(row); await p.keyboard.press('Enter'); await p.waitForTimeout(1200); };
+   await dims(String(vis.length - 1)); await dims('');
   }
  }
  await codexTidy(p);
@@ -178,7 +191,7 @@ async function uiRestore(p, ui, hist = []) {
   for (const f of p.frames()) { if (f === p.mainFrame()) continue; try { const l = f.locator('[contenteditable=true]'); if (await l.count() && await l.first().isVisible()) { await l.first().click(); break; } } catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; } }
   await p.waitForTimeout(400);
  } else if (ui.focus === 'terminal') {
-  const t = await p.evaluate(() => { const b = document.querySelector('.terminal-wrapper .xterm-screen')?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height - 8}; });
+  const t = await p.evaluate(() => { const b = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0)?.querySelector('.xterm-screen')?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height - 8}; });
   if (!t) stop('끝 화면의 초점이 터미널인데 터미널이 없음'); await p.mouse.click(t.x, t.y); await p.waitForTimeout(300);
  } else if (ui.focus === 'none') {   // 끝 화면에 입력 초점이 없었으면 푼다 — 되살리느라 누른 탐색기에 초점이 남으면 고른 행에 초점 테두리가 생긴다
   await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(200);
