@@ -357,7 +357,7 @@ export const XR = (cell, over, shape = 'underline', o = {}) => async (c, ctx) =>
  if (!b) {
   const r = await cGet(c, ctx, over)();
   await c.move(Math.max(a.x + 20, Math.min(right - 20, r.x + Math.min(r.w, right - r.x) / 2)), r.y + r.h / 2); await c.gate(); await ctx.draw.end('굴리기');   // 휠 자리는 Codex 칸 안으로 묶는다(06-2 cxRight)
-  for (let k = 0; k < 8 && !b; k++) { await c.serial(() => ctx.p.mouse.wheel(160, 0)); await ctx.sleep(250); b = await seen(); }
+  for (let k = 0; k < 30 && !b; k++) { await c.serial(() => ctx.p.mouse.wheel(160, 0)); await ctx.sleep(250); b = await seen(); }
   if (!b) stop(ctx, 'Codex 답의 표를 옆으로 굴려도 ' + JSON.stringify(cell) + '이 보이는 폭에 오지 않음');
   await ctx.sleep(300);
  }
@@ -367,7 +367,7 @@ export const XL = over => async (c, ctx) => {
  if (!(await c.serial(() => codexScrollX(ctx.p))).length) return;
  const a = await c.codexArea(), right = a.x + a.w - 10, r = await cGet(c, ctx, over)();
  await c.move(Math.max(a.x + 20, Math.min(right - 20, r.x + Math.min(r.w, right - r.x) / 2)), r.y + r.h / 2); await c.gate(); await ctx.draw.end('굴리기');
- for (let k = 0; k < 8; k++) { await c.serial(() => ctx.p.mouse.wheel(-160, 0)); await ctx.sleep(250); if (!(await c.serial(() => codexScrollX(ctx.p))).length) return; }
+ for (let k = 0; k < 40; k++) { await c.serial(() => ctx.p.mouse.wheel(-160, 0)); await ctx.sleep(k < 8 ? 250 : 60); if (!(await c.serial(() => codexScrollX(ctx.p))).length) return; }   // 칸이 긴 표는 몇천 px를 굴려 둔다(11장 R15 견줌 표) — 여덟 번 뒤로는 빨리
  stop(ctx, 'Codex 답의 표를 왼쪽 끝으로 돌려놓지 못함');
 };
 export const XK = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await cGet(c, ctx, find)(), v = await codexView(c, ctx); if (b.y < v.top || b.y + b.h > v.bottom) stop(ctx, '함께 짚을 대상이 보이는 칸 밖 — ' + JSON.stringify(find)); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, glyphAt(find, b, {keep: true, ...o})); };
@@ -738,10 +738,12 @@ export const FIND = {
  // 11장 — 결과 화면(changes) · ※ 견줌 답 · 수정본 · schema.json · decisions.csv(Codex가 씀)
  wg1102: {top: TOP, name: ['HYD-02', '→'], h7: ['HYD-07', '예비(보관) → 불용(매각 예정)'], ps1: ['HYD-04 · PS1', '140 → 145'], vs1: 'HYD-01 · VS1', fb: 'P-FAN-BRG · FB-6205-2RS'},
  wg1103: {sec: '수정본의 줄마다', note: '「삭제」는 그 담당의 목록에서 빠진 줄이고, 그래프에서 어떻게 할지는 내가 정합니다', decide: '내가 정할 것', points: ['불용 결정 설비', '목록에서 빠진 센서'], ways: ['길 1 — 지우지 않고 상태만 바꿔 남긴다', '길 2 — 그래프에서 지운다']},
- wg1106: {keep7: {css: 'li, td, p', has: 'HYD-07'}, drop7: {css: 'li, td, p', has: '쓰는 설비'}, keepS: {css: 'li, td, p', has: 'VS1'}, dropS: {css: 'li, td, p', has: '아홉'}, schema: {css: 'li, p', has: '스키마'}, pick: {css: 'li, p, strong', has: '추천'}},
+ // 녹화 답 wg11c-r1(R15)의 견줌 표 칸(글 안의 코드 꼴은 화면에 역따옴표 없이 그려진다)
+ wg1106: {row7: {css: 'tr', has: '불용 설비 HYD-07'}, rowS: {css: 'tr', has: '철거된 센서'}, keep7: '질문 3은 HYD-07이 쓰는 부품 행을 계속 반환하고', drop7: '질문 3에서도 HYD-07의 부품 사용 행이 사라집니다',
+  keepS: '센서에 철거 상태를 표시해도', dropS: '질문 1에서 VS1만 빠지고', schema: {css: 'p', has: '선택 속성'}, pick: {css: 'strong', has: '추천은'}},
  wg1107: {line: '수정,HYD-07', how: '수정', state: '불용(매각 예정)', memo: '2026-10-20 불용 결정'},
  wg1108: {line: '삭제,HYD-01', how: '삭제', memo: '2026-10-19 센서 고장으로 떼어 냄'},
- wg1109: {asset: '"status": "string"', from: '"Sensor": {', to: '"limit_direction": "string"'},
+ wg1109: {asset: '"status": "string"', head: '"Sensor": {', last: '"limit_direction": "string"'},
  wg1112: {a: '불용 결정 설비,', b: '목록에서 빠진 센서,'},
  wg1113: {done: '내가 정할 것 2곳 가운데 2곳을 정했습니다', sec: '내가 정할 것', points: ['불용 결정 설비', '목록에서 빠진 센서']},
  // 12장 — ※ expected.csv 고침 · 개수 표 · 물음 셋 · schema_additions.csv · query.cypher · 열 → 속성 표 · update.cypher(쿼리 넷) · 결과 화면(update · status · repeat · sensors · usage)
