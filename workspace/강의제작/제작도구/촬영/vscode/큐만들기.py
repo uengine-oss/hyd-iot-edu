@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 VOICE_NOW, MODEL = 'tlxL9ilynpbOVf9sZXKh', 'eleven_v4'      # 영상 V-4
-READ_AS = {'DB': '디비'}
+READ_AS = {'DB': '디비', 'db': '디비'}
 CHAPTER = re.compile(r'^## (\d+)\. ')
 ROW = re.compile(r'^\|\s*([a-z]+)(\d{2})(\d{2})\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*$')
 
