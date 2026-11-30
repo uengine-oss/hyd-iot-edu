@@ -1,7 +1,7 @@
 """촬영도구 공통 설정: config.json의 근거 폴더 · 음성 캐시, 환경변수의 ffmpeg 위치. 값이 없으면 어디가 비었는지 알리고 멈춘다.
 음성 캐시는 환경변수 HYD_AUDIO(이 폴더 기준 상대 경로 또는 절대 경로)로 다른 도구의 캐시를 고른다(예: 포털 지식 지도 큐는 HYD_AUDIO=../../포털/음성). run.sh · encode.py가 이 값을 쓴다.
 음성은 포털 촬영도구 voice.py가 --도구 vscode로 이 도구 config.json의 audio에 산다(촬영준비 길 5)."""
-import json, os, shutil
+import json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -17,3 +17,33 @@ def ffmpeg():
     if not ff:
         raise SystemExit('ffmpeg 없음: 환경변수 FFMPEG에 ffmpeg.exe 경로를 넣거나 PATH에 추가한다 (촬영도구/common.py)')
     return ff
+
+
+# 이 PC의 무료 받아쓰기(스킬 meeting-minutes와 같은 환경 · 모델) — 줄이기.py · 말시각.py가 쓴다
+STT_PY = Path('D:/work/claude-skills/.venv-stt/Scripts/python.exe')
+STT_MODEL = Path('D:/work/claude-skills/.stt-models/fw-large-v3-turbo')
+bare = lambda s: re.sub(r'[\s.,?!·…"\'“”‘’()\-—:;]', '', s)   # 받아 적은 글과 견줄 때 빈칸 · 문장부호를 뺀다
+
+
+def transcribe(files):
+    """받아쓰기: 파일마다 낱말 [(글, 시작초, 끝초)] — faster-whisper large-v3-turbo(int8, CPU)."""
+    if not STT_PY.exists() or not (STT_MODEL / 'model.bin').exists():
+        sys.exit(f'받아쓰기 환경이 없다: {STT_PY} · {STT_MODEL} (스킬 meeting-minutes의 .venv-stt · .stt-models)')
+    code = r'''
+import json, sys, subprocess
+import numpy as np
+from faster_whisper import WhisperModel
+ff, model_dir, files = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+m = WhisperModel(model_dir, device="cpu", compute_type="int8")
+out = {}
+for f in files:
+    b = subprocess.run([ff, "-v", "error", "-i", f, "-f", "s16le", "-ac", "1", "-ar", "16000", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(b, np.int16).astype(np.float32) / 32768.0
+    segs, _ = m.transcribe(x, language="ko", word_timestamps=True, beam_size=5, vad_filter=False, condition_on_previous_text=False)
+    out[f] = [(w.word, w.start, w.end) for s in segs for w in (s.words or [])]
+print(json.dumps(out, ensure_ascii=False))
+'''
+    r = subprocess.run([str(STT_PY), '-I', '-X', 'utf8', '-c', code, ffmpeg(), str(STT_MODEL), json.dumps([str(f) for f in files])], capture_output=True, text=True, encoding='utf-8')
+    if r.returncode:
+        sys.exit('받아쓰기 실패: ' + r.stderr[-1500:])
+    return {k: v for k, v in json.loads(r.stdout.strip().splitlines()[-1]).items()}

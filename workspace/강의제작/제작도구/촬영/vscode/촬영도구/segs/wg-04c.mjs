@@ -1,9 +1,9 @@
+// 07편 구간 04c(둘째 페이지 — PAGE=1): 결과 화면 F5(말 앞) — 종류마다 걸린 자물쇠 · 「거절」 카드.
+// 시작: 둘째 페이지에 03f의 결과 화면(기대 답), output/result.html = constraints. 끝: 같은 화면.
 import * as W from './wg-common.mjs';
-const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, closeFolder, reopenFolder, ask, send, IU, X, XK, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, TOP, TOPS, TITLE, ASK, FIND: F} = W;
-// 07편 구간 04c(첫 페이지 — Codex 요청, 리허설은 WG_NOSEND=1): 정한 것을 모두 담은 기대 답 후보 부탁(긴 글이라 붙여 넣는다). 답이 늦으면 기다림 말 wg0491.
-// 시작: wg-04b 끝. 끝: 후보 표가 다 선 화면.
-export default seg({name: 'wg-04c', page: 0, kind: 'ask', next: 'wg-04d: 후보 표 · 근거 줄 열기',
+const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
+const g = F.wg0508;
+export default seg({name: 'wg-04c', page: 1, kind: 'result', next: 'wg-05a: 넣기 전 실험',
  cues: [
-  {id: 'wg0411', at: '이제 지금까지 정한 것을 모두', steps: [[null, ask(ASK.wg0411)], ['파일은 바꾸지 말라고 적었어요', send]]},
-  {hold: {lines: ['wg0491']}},
+  {id: 'wg0455', at: '종류마다 자물쇠가', before: f5(TITLE.constraints), steps: [[null, R(g.top, 'underline')], [null, R({sec: g.sec, css: '.cards'}, 'band')], ['같은 아이디로 노드를 두 번', R({sec: g.sec, card: g.card, css: 'li .chip'}, 'box')]]},
  ]});

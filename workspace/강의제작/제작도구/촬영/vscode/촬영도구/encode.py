@@ -2,11 +2,12 @@
 사용: python encode.py <출력이름> <구간[:여기까지 쓸 ms]> ...   (구간 = config.json work 아래 폴더)
 예: python encode.py Notion_합본 take-25d:185585 take-25u take-26 …  — 실패 조각은 이어 찍은 큐 시작 시각에서 자른다.
 ms를 주지 않으면 그 take의 timing.json result.cut(모듈이 구간 끝에서 강조 · 길잡이 · 그림을 걷기 직전 시각 — VS Code segs의 seamOut)까지 쓰고, 그것도 없으면 끝까지 쓴다.
-다음 구간이 녹화 전에 같은 그림을 다시 띄우므로, 걷는 프레임을 넣으면 이음새마다 그림이 사라졌다 다시 뜬다(06-2 합본 r1 — 54곳)."""
+다음 구간이 녹화 전에 같은 그림을 다시 띄우므로, 걷는 프레임을 넣으면 이음새마다 그림이 사라졌다 다시 뜬다(06-2 합본 r1 — 54곳).
+환경변수(모두 JSON 파일 경로): HOLDS 멈춰 늘리기 · CUTS 빼기 · TURNS 장 넘김 · VOICE_OVERRIDES 음성 교체 — 쓰는 법은 아래 그 자리의 주석."""
 import json, os, re, subprocess, sys, wave
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 sys.stdout.reconfigure(encoding='utf-8')
 from common import WORK as base, AUDIO as audio, ffmpeg
 ff = ffmpeg()
@@ -33,12 +34,92 @@ hold_used = set()
 cp = os.environ.get('CUTS')
 cutlist = json.loads(Path(cp).read_text(encoding='utf-8')) if cp else []
 cut_used = set()
+# 장 넘김(환경변수 TURNS = JSON [{segment, image?, stand?}] — 영상 V-5의 편집점): segment(장의 첫 take) 앞의 이음새를 넘긴다. 앞 화면이 흐려지며 어두워지고, 길잡이 그림(image — 다음 칸을
+# 짚은 1920×1080 투명 PNG, 넘김그림.mjs가 펜 그림 정의로 만든다. 경로는 TURNS 파일의 폴더 기준)이 stand ms(기본 1000) 서 있는 동안 뒤 배경이 다음 화면으로 바뀐 뒤, 새 화면이 또렷해진다.
+# image가 없으면 0.4초 겹쳐 녹인다(장 안에서 화면이 조금 튀는 자리 · 다시 찍어 끼운 구간 — 노션 encode.py의 ~x). 앞뒤 take의 화면은 같지 않아도 된다.
+# hold(ms)를 주면 넘기지 않고, 이 구간 머리 hold ms 동안 앞 구간의 끝 화면을 멈춰 보인다(그동안의 말이 앞 화면을 설명할 때 — 노션 encode.py의 ~hold=ms). 소리는 그대로다.
+# 넘김은 앞 take의 마지막 말 · 조작 0.1초 뒤와 다음 take의 첫 말 · 조작 0.2초 앞 사이에만 놓는다. 기본 길이 2.0초는 구간 쉼 2.3초(영상 V-14)에 꼭 들어가 길이가 그대로이고, 사이가 모자라면
+# 모자란 만큼만 화면을 멈춰 늘린다(합성 기록 turns의 pad_ms). 말이 넘김에 걸리면(다시 산 음성이 길어짐) 멈춘다. 넘김마다 다섯 때의 그림을 <출력>/넘김/<구간>.jpg에 남긴다 — 작업자가 한 장씩 본다.
+tp = os.environ.get('TURNS')
+turnlist = json.loads(Path(tp).read_text(encoding='utf-8')) if tp else []
+turn_by = {}
+for q in turnlist:
+    seg = q['segment']
+    if set(q) - {'segment', 'image', 'stand', 'hold', 'ms', 'out', 'in'} or (q.get('hold') is not None and (q.get('image') or not 0 < q['hold'])) or seg in turn_by or seg not in [x.partition(':')[0] for x in specs[1:]]:
+        raise RuntimeError(f'장 넘김: 모르는 칸이 있거나, 같은 구간이 둘이거나, 구간 목록의 둘째부터에 없는 구간: {q}')
+    if q.get('image'):
+        g = Image.open(Path(tp).parent / q['image'])
+        if g.mode != 'RGBA' or g.size != (1920, 1080) or g.getchannel('A').getextrema()[0] != 0:
+            raise RuntimeError(f"장 넘김 {seg}: 길잡이 그림이 1920×1080 투명 PNG가 아님: {q['image']} ({g.mode} {g.size})")
+    turn_by[seg] = q
+turns, prev = [], None   # prev = 앞 구간의 화면들(앞 화면이 사라지는 동안 쓴다)
+ease = lambda u: (lambda x: x * x * (3 - 2 * x))(min(1.0, max(0.0, u)))
 CHECK = os.environ.get('CUTS_CHECK') == '1'   # 1이면 빼기 자리의 문제를 모두 찍고 합성하지 않는다(줄이기.py로 자리를 고를 때)
 problems = []
 cue_file = {c['id']: c['text'] for f in filter(None, os.environ.get('HYD_CUES', '').split(';')) for c in json.loads(Path(f).read_text(encoding='utf-8'))['cues']}
 if cutlist and not cue_file:
     raise RuntimeError('빼기(CUTS)는 큐 JSON(HYD_CUES)과 함께 준다 — 통째로 뺀 큐가 대본에서 지워졌는지 그 파일로 본다')
 norm = lambda s: ' '.join(s.split())
+
+
+def show(frames, at):   # 그 시각에 떠 있는 화면
+    return [f for f, x in frames if x <= at][-1] if frames[0][1] <= at else frames[0][0]
+
+
+def place(frames, lo, hi):   # 화면들을 [lo, hi) ms 안에서 concat 줄로
+    out = []
+    for i, (f, x) in enumerate(frames):
+        a, b = max(x, lo), min(frames[i + 1][1] if i + 1 < len(frames) else hi, hi)
+        if i + 1 < len(frames) and frames[i + 1][1] <= lo:
+            continue
+        if b > a:
+            out += [f"file '{f.as_posix()}'", 'option framerate 1000', f'duration {(b - a) / 1000:.6f}']
+    return out
+
+
+def turn(q, A, B, B_first, B_end):   # 앞 구간 A(prev)와 다음 구간 B의 화면들 사이에 넘김을 놓는다 → (concat 줄, 앞 구간에서 덮는 ms, 다음 구간에서 덮는 ms, 멈춰 늘리는 ms, 길이)
+    guide = Image.open(Path(tp).parent / q['image']) if q.get('image') else None
+    OUT, STAND, IN = (q.get('out', 450), q.get('stand', 1000), q.get('in', 550)) if guide else (0, q.get('ms', 400), 0)   # 길이는 이음새마다 고른다(ms) — 기본은 길잡이 넘김 0.45 + 1.0 + 0.55초, 겹침 0.4초
+    T = OUT + STAND + IN
+    freeA, freeB = max(0.0, A['end'] - A['last'] - 100), max(0.0, min(B_first, B_end) - 200)
+    tail = min(freeA, OUT or T / 2)
+    head = min(freeB, T - tail)
+    tail += min(freeA - tail, T - tail - head)
+    pad = T - tail - head
+    if tail > A['end'] - A['head']:
+        raise RuntimeError(f"장 넘김 {q['segment']}: 앞 구간이 짧아 두 넘김이 겹친다")
+    sharp, soft = {}, {}
+
+    def S(f):
+        return sharp.setdefault(f, Image.open(f).convert('RGB')) if f not in sharp else sharp[f]
+
+    def F(f):   # 흐리고 어둡게 한 배경 — 앞뒤 화면의 글이 겹쳐 읽히지 않게
+        if f not in soft:
+            soft[f] = ImageEnhance.Brightness(S(f).filter(ImageFilter.GaussianBlur(16))).enhance(0.32)
+        return soft[f]
+    d = dest / '넘김'; d.mkdir(exist_ok=True)
+    out, n, pics = [], round(T * 30 / 1000), []
+    marks = [round(k * T / n) for k in range(n + 1)]
+    for k in range(n):
+        u = (marks[k] + marks[k + 1]) / 2
+        fa, fb = show(A['frames'], min(A['end'] - tail + u, A['end'])), show(B, max(0.0, u - tail - pad))
+        if guide is None:
+            im = Image.blend(S(fa), S(fb), ease(u / T))
+        else:
+            im = Image.blend(S(fa), F(fa), ease(u / OUT)) if u < OUT else Image.blend(F(fb), S(fb), ease((u - OUT - STAND) / IN)) if u >= OUT + STAND else Image.blend(F(fa), F(fb), ease((u - OUT) / STAND))
+            g = ease((u - OUT * 0.3) / (OUT * 0.7)) * (1 - ease((u - OUT - STAND) / (IN * 0.6)))
+            im = Image.composite(guide.convert('RGB'), im, guide.getchannel('A').point(lambda a, g=g: round(a * g)))
+        f = d / f"{q['segment']}_{k:03}.jpg"
+        im.save(f, quality=92)
+        out += [f"file '{f.as_posix()}'", 'option framerate 1000', f'duration {(marks[k + 1] - marks[k]) / 1000:.6f}']
+        pics.append(im)
+    sheet = Image.new('RGB', (5 * 640 + 40, 360), 'white')
+    for i, k in enumerate((0, n // 4, n // 2, n * 3 // 4, n - 1)):
+        sheet.paste(pics[k].resize((640, 360)), (i * 650, 0))
+    sheet.save(d / f"{q['segment']}.jpg", quality=80)
+    return out, tail, head, pad, T
+
+
 for spec in specs:
     seg, _, cut = spec.partition(':')
     t = json.loads((base / seg / 'timing.json').read_text(encoding='utf-8'))
@@ -125,6 +206,26 @@ for spec in specs:
         keep = [k for k in keep if not c['from'] <= k[1] < c['to']]
         if inside and c['to'] < end_ms and not any(k[1] == c['to'] for k in keep):
             keep = sorted(keep + [(inside[-1][0], float(c['to']))], key=lambda k: k[1])
+    if turn_by:
+        shots, E, head = [(base / seg / f['file'], sh(x)) for f, x in keep], sh(end_ms), 0.0
+        # 이 take에서 말 · 조작 · 강조 · 그림이 있는 때(합본 시계로 옮긴 ms). 녹화를 시작하기 전에 띄운 그림의 기록(녹화 시계 밖)은 세지 않는다
+        when = [(a['time'], a['time'] + a['duration']) for a in t['actions']] + [(a['actionStart'], a.get('actionEnd') or a['actionStart']) for a in t['actions'] if a.get('actionStart') is not None]
+        when += [(m['start'], m['end']) for m in t['motions']] + [(h['start'], h['end']) for h in t.get('highlights', []) if h['start'] is not None] + [(x['time'], x['time']) for x in t.get('drawings', [])]
+        when = [(a, b) for a, b in when if 0 <= a < end_ms and not any(c['from'] <= a and b is not None and b <= c['to'] for c in cs)]
+        if seg in turn_by and turn_by[seg].get('hold') is not None:   # 이 구간 머리 동안 앞 구간 끝 화면을 멈춰 보인다
+            head = min(float(turn_by[seg]['hold']), E)
+            lines += [f"file '{prev['frames'][-1][0].as_posix()}'", 'option framerate 1000', f'duration {head / 1000:.6f}']
+            turns.append({'segment': seg, 'from': offset, 'to': offset + head, 'hold_ms': round(head), 'ms': head})
+        elif seg in turn_by:
+            q = turn_by[seg]
+            add, tail, head, pad, T = turn(q, prev, shots, min([sh(a) for a, _ in when], default=E), E)
+            lines[prev['at']:] = place(prev['frames'], prev['head'], prev['end'] - tail) + add
+            turns.append({'segment': seg, 'from': offset - tail, 'to': offset - tail + T, 'tail_ms': round(tail), 'head_ms': round(head), 'pad_ms': round(pad), 'ms': T, **({'image': q['image']} if q.get('image') else {})})
+            offset += pad
+        prev = {'at': len(lines), 'frames': shots, 'head': head, 'end': E, 'last': max([sh(b) for _, b in when if b is not None and b <= end_ms], default=0.0)}
+        if seg in turn_by:
+            lines += place(shots, head, E)
+            keep = []   # 아래에서 다시 쓰지 않는다
     for i, (f, x) in enumerate(keep):
         nxt = keep[i + 1][1] if i + 1 < len(keep) else end_ms
         lines += [f"file '{(base / seg / f['file']).as_posix()}'", 'option framerate 1000', f'duration {max(0.001, (sh(nxt) - sh(x)) / 1000):.6f}']
@@ -228,6 +329,9 @@ with wave.open(str(dest / 'narration.wav'), 'wb') as w:
         if pcm is None:
             pcm = subprocess.check_output([ff, '-v', 'error', '-i', str(src), '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'])
         w.writeframesraw(pcm); cursor = s + len(pcm) // 2
+        for q in turns:   # 말이 넘김에 걸리면 길잡이 그림 위에서 말이 이어지거나 잘려 들린다
+            if 'hold_ms' not in q and s / SR * 1000 < q['to'] and cursor / SR * 1000 > q['from']:
+                raise RuntimeError(f"장 넘김 {q['segment']}({stamp(q['from'])}~{stamp(q['to'])})에 말 {a['id']}({stamp(s / SR * 1000)}~{stamp(cursor / SR * 1000)})이 걸림 — 다시 산 음성이 길면 HOLDS로 그 자리 화면을 멈춰 늘린다")
     if len(used) != len(ov):
         raise RuntimeError('Unmatched voice overrides: ' + json.dumps([o for i, o in enumerate(ov) if i not in used], ensure_ascii=False))
     w.writeframesraw(b'\0\0' * max(0, round(total * SR) - cursor))
@@ -261,6 +365,8 @@ report = {'output': mp4.name, 'duration_s': round(total, 3), 'source': '1920x108
           'motion_summary': {'count': len(motions), 'max_gap_ms_max': max(gaps), 'over_100ms': [m for m in motions if m['max_gap_ms'] >= 100]},
           'motions': motions, 'decode': 'passed', 'voice': '안치윤 (기존 캐시 재사용, 신규 생성 0)',
           'not_verified': ['직접 청취(도구 없음)', '스크롤 조작(이 구간에 없음)', '사용자 재생 확인']}
+if turns:
+    report['turns'] = [{**q, 'from': stamp(q['from']), 'to': stamp(q['to'])} for q in turns]
 (dest / 'verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
 print(json.dumps({k: report[k] for k in ['duration_s', 'speech_cues', 'motion_summary', 'segments']}, ensure_ascii=False, indent=1))
 print(json.dumps(clicks))

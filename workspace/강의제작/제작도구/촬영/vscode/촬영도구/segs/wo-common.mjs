@@ -1,65 +1,79 @@
-// 통합 2회차 06-2편 「온톨로지 설계」(큐 wo0101~wo1004)의 구간들(wo-*.mjs)이 함께 쓰는 것: 구간 차례(SEGS) · 부탁 글(대본에서 읽음) · 펜 그림 · 글상자 글 · 찾는 글 표(FIND · PICK) · 짚기 도구 · 녹화 밖 되돌리기 도구.
-// 구간 표 · 녹화 차례 · 되돌리기 계획은 작업 폴더 판정/녹화모듈_06-2.md. 조작 층은 lab-common.mjs의 labUi(ctx). 06-1 모듈(wv-common.mjs)의 도구는 그 편 작업자가 고쳐 가는 중이라 쓰지 않고, 06-1 wv0109와 「같은 세 칸」인 펜 그림 STEPS만 그쪽 정의를 그대로 받는다.
+// 통합 2회차 06-2편 「온톨로지 설계」(2026-11-30 쉬운 말 판 — 큐 wo0151~wo1004, 42구간)의 구간들(wo-*.mjs)이 함께 쓰는 것: 구간 차례(SEGS) · 구간 틀(seg) · 부탁 글(대본에서 읽음 askNo) · 쓰면서 말하기의 짝(ALONG) · 펜 그림 · 글상자 글 · 찾는 글 표(FIND · PICK) · 짚기 도구 · 녹화 밖 되돌리기 도구.
+// 조작 층은 lab-common.mjs의 labUi(ctx). 쓰는 법은 작업 폴더 판정/도구기능_1130.md와 촬영준비 길 9.
 // 한 구간은 한 페이지에서 돈다 — 웹 VS Code는 첫 페이지(PAGE 없음), 결과 화면(output/result.html)은 둘째 페이지(PAGE=1). 대상이 없거나 여럿이면 큐 id를 대며 멈춘다(건너뛰지 않는다).
 // 녹화 답에 따라 달라지는 글(Codex 답의 낱말 · 고친 파일의 줄 · 후보 번호)은 맨 아래 FIND · PICK 표 한 곳에만 둔다. 지금 값은 완성본(ontology-lab-completed.zip)과 v59 학생 역 리허설로 맞춘 어림이고, 녹화한 답 · 파일을 보고 그 표만 고친다.
 // 환경변수(모두 리허설 run.sh dry 전용 — 녹화에 주면 멈춘다): WO_NOSEND=1 = 부탁 글을 넣기까지 해 보고 보내지 않는다(입력칸을 비움, 한도를 쓰지 않음) · WO_NOCMD=1 = 터미널 명령을 치지 않고 그 자리만 센다(터미널 글은 되돌리기가 되살리지 못한다 — wo-reset.mjs) · WO_TEST_LAB=<폴더> = 결과 화면 구간을 그 폴더의 결과 화면으로 시험.
-// 녹화 전용: WO_SINCE=<보낸 시각 ms> = 요청을 보낸 뒤 멈춘 take를 잇는다(보내는 큐까지 건너뛰고 그 시각의 답을 기다린다 — 판정 문서 「요청 뒤에 멈췄을 때」).
+// 녹화 전용: WO_SINCE=last(또는 보낸 시각 ms) = 요청을 보낸 뒤 멈춘 take를 잇는다 — 보내는 큐까지 건너뛰고(다시 보내지 않는다) 그 부탁의 답을 기다리는 데서부터 다시 찍는다. last는 마지막으로 보낸 take의 기록(<work>/_wo/since.json)에서 시각을 받는다.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import {labUi, atPhrase, em, LABS, PAUSE, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexSubmit, codexWait, codexDone, zoneInPage, edScrollX, codexScrollX, codexTop} from './lab-common.mjs';
-import {STEPS} from './wv-common.mjs';
+import {labUi, atPhrase, em, LABS, PAUSE, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexSubmit, codexWait, codexDone, zoneInPage, edScrollX, codexScrollX, codexTop, cueKey, askAlong, cutPairs, asksIn} from './lab-common.mjs';
 
 export const TEST = process.env.WO_TEST_LAB ?? null;
 export const LAB = (TEST ?? LABS.wo.dir).replace(/\\/g, '/');
 export const SNAP = LABS.wo.dir.slice(0, LABS.wo.dir.lastIndexOf('/'));   // 사본 자리 = 촬영 폴더 옆 D:/HYD-Practice/wvp-<해시>/_wo-<구간>/
 export const NOSEND = process.env.WO_NOSEND === '1';
 export const NOCMD = process.env.WO_NOCMD === '1';
-export const RESUME = process.env.WO_SINCE ? Number(process.env.WO_SINCE) : null;
+export let RESUME = process.env.WO_SINCE && process.env.WO_SINCE !== 'last' ? Number(process.env.WO_SINCE) : null;   // WO_SINCE=last면 ui()가 앞 take의 기록(<work>/_wo/since.json)에서 받아 채운다
 export const PROMPT = 'ontology-lab>';
 export const RESULT = () => 'file:///' + LAB + '/output/result.html';
 const who = ctx => ctx.cueId ?? '(큐 밖)';
 const stop = (ctx, why) => { throw Error(who(ctx) + ': ' + why + ' (segs/wo-common.mjs)'); };
 const rep = (ctx, o) => ctx.report?.push({cue: ctx.cueId, fail: false, ...o});
 
-// ── 구간 차례: 이름 · 페이지 · 그 구간이 보내는 Codex 부탁(R번호). 되돌리기(wo-reset.mjs)가 앞 구간 · 사본을 이 표로 찾는다 ──
-// 큐 나눔(판정 문서 「막힌 곳 ①」)을 대본에 넣은 뒤의 구간이다 — 나눔 전 큐 파일에는 wo0282 · wo0382~0385 · wo0484 · wo0485 · wo0582 · wo0681 · wo0881 · wo0981 · wo1081 · wo1082가 없다.
+// ── 구간 차례: 이름 · 페이지(0 = 웹 VS Code, 1 = 결과 화면 PAGE=1) · 그 구간이 보내는 Codex 부탁(대본 「부탁 글」의 번호). 되돌리기(wo-reset.mjs)가 앞 구간 · 사본을 이 표로 찾는다 ──
+// 큐 파일(통합_02_06-2_온톨로지설계_큐.json)의 구간과 같아야 한다 — ../구간검사.mjs가 견준다.
+// 04d · 06d는 부탁을 보낸 뒤 답을 기다리지 않고 끝난다(기다리는 동안 명령 → 결과 화면 04e · 06e → 돌아온 04f · 06f가 sentAt으로 그 답을 이어 기다린다).
 export const SEGS = [
- ['01', 0], ['02a', 0, 'R1'], ['02b', 0, 'R2'], ['02c', 0, 'R2b'], ['02d', 0], ['02e', 1],
- ['03a', 0, 'R3'], ['03b', 0, 'R4'], ['03c', 0, 'R4b'], ['03d', 1], ['03e', 0, 'R5'], ['03f', 0, 'R6'], ['03g', 0, 'R6b'], ['03h', 1], ['03i', 0, 'R7'], ['03j', 0], ['03k', 1], ['03l', 0],
- ['04a', 0], ['04b', 1], ['04c', 0, 'R8'], ['04d', 0, 'R9'], ['04e', 0], ['04f', 1],
- ['05a', 0, 'R10'], ['05b', 0, 'R11'], ['05c', 0, 'R12'], ['05d', 0, 'R13'], ['05e', 0], ['05f', 1],
- ['06a', 0], ['06b', 1], ['06c', 0, 'R14'], ['06d', 0],
+ ['01', 0], ['02a', 0], ['02b', 0, '①'], ['02c', 0], ['02d', 0, '②'], ['02e', 0], ['02f', 1],
+ ['03a', 0], ['03b', 0, '③'], ['03c', 0], ['03d', 0, '④'], ['03e', 0], ['03f', 1],
+ ['04a', 0, '⑤'], ['04b', 0], ['04c', 0, '⑥'], ['04d', 0, '⑦'], ['04e', 1], ['04f', 0], ['04g', 1],
+ ['05a', 0], ['05b', 0, '⑧'], ['05c', 0], ['05d', 0, '⑨'], ['05e', 0],
+ ['06a', 0], ['06b', 0, '⑩'], ['06c', 0], ['06d', 0, '⑪'], ['06e', 1], ['06f', 0], ['06g', 0], ['06h', 1],
  ['07a', 0], ['07b', 1],
- ['08a', 0, 'R15'], ['08b', 0, 'R15b'], ['08c', 0], ['08d', 1], ['08e', 0, 'R15c'], ['08f', 0], ['08g', 1],
- ['09a', 0, 'R16'], ['09b', 0, 'R17'], ['09c', 0, 'R18'], ['09d', 0], ['09e', 1], ['09f', 0, 'R19'], ['09g', 0], ['09h', 1],
- ['10a', 0], ['10b', 1], ['10c', 0],
+ ['08a', 0], ['08b', 1], ['08c', 0, '⑫'], ['08d', 0], ['08e', 1],
+ ['09', 0], ['10', 0],
 ].map(([name, page, ask]) => ({name, page, ask: ask ?? null}));
 
 // ── 결과 화면 제목(명령 → 화면 제목 앞머리, app/utils/actions.py COMMANDS) ──
 export const TITLE = {sources: '원자료', expected: '기대 답', classes: '클래스와 식별자', properties: '속성과 자료형', relations: '관계와 카디널리티', names: '구성 요소 이름과 실물', quantities: '물리량과 센서', parts: '부품과 모델', query: '질문별 대조', check: '넣기 전 검증'};
 
-// ── 부탁 글: 정본 대본의 조작 칸 「입력: ``…``」을 그대로 읽는다(대본이 한 곳의 주인 — 대본을 고치면 여기는 저절로 따라간다) ──
+// ── 부탁 글: 정본 대본 「제작 확인용 — 부탁 글」의 번호 줄(① …)을 그대로 읽는다(대본이 한 곳의 주인 — 모듈에 사본을 두지 않고, 대본을 고치면 여기는 저절로 따라간다) ──
 export const SCRIPT = 'D:/work/study/hyd-iot-edu-system/workspace/강의제작/산출물/통합반/실습/02회차/대본/06_2_실습_온톨로지설계.md';
-const BODY = fs.readFileSync(SCRIPT, 'utf8').split('# 촬영 본문 끝')[0].split('\n');
-export function askOf(id) {
- const r = BODY.find(l => l.startsWith('| ' + id + ' |'));
- if (!r) throw Error(id + ': 정본 대본에 이 큐의 표 줄이 없음 — 판정/녹화모듈_06-2.md 「막힌 곳 ①」의 큐 나눔을 대본에 넣었는지 본다 (segs/wo-common.mjs askOf)');
- const m = /입력: ``([\s\S]+?)``/.exec(r);
- if (!m) throw Error(id + ': 대본 조작 칸에 「입력: ``…``」이 없음 (segs/wo-common.mjs askOf)');
- return m[1];
-}
-// 녹화 답에 따라 채우는 부탁(대본이 「○는 녹화 답의 번호」라고 정한 자리)
-export function ask17() {
- if (PICK.candidate == null) throw Error('wo0912: R16 답에서 고른 후보 번호가 없음 — segs/wo-common.mjs PICK.candidate를 녹화 답의 번호로 채운다');
- const t = askOf('wo0912');
- if (!t.includes('후보 ○번으로 할게.')) throw Error('wo0912: 대본 부탁 글에 「후보 ○번으로 할게.」가 없음 (segs/wo-common.mjs ask17)');
- return t.replace('후보 ○번으로 할게.', '후보 ' + PICK.candidate + '번으로 할게.' + (PICK.candidateExtra ? ' ' + PICK.candidateExtra : ''));
+const ASKS = asksIn(SCRIPT);
+export function askNo(no) { if (!ASKS[no]) throw Error('부탁 ' + no + ': 정본 대본 「부탁 글」에 이 번호 줄이 없음 (segs/wo-common.mjs askNo)'); return ASKS[no]; }
+// 쓰면서 말하기의 짝(영상 V-13 「부탁 글을 말없이 써 넣지 않는다」): 큐 → [부탁 번호, [[말 속 구절, 그 조각의 끝 글], …, [마지막 구절]]] — lab-common cutPairs가 부탁 글을 끝 글에서 잘라 조각을 만든다.
+// 구절은 그 조각의 뜻을 말하기 시작하는 자리다(글이 말보다 앞서지 않는다). 말이나 부탁 글을 고치면 ../부탁검사.mjs가 구절 · 끝 글 · 글이 말 안에 드는지를 다시 본다.
+export const ALONG = {
+ wo0261: ['①', [['어디에 쓸지부터', '쓸 거야.'], ['이어서 질문 셋을', '같이 쓰는지야.'], ['정답을 질문마다 표 하나로', '짧게 보여 줘.'], ['줄마다 어느 파일 몇째 줄인지도', '붙여 줘.'], ['번호가 여러 개인 부품은', '세어 줘.'], ['아직 보기만 할 거라', '고치지 마.'], ['끝으로 제가 정해야']]],
+ wo0255: ['②', [['이대로 받겠다는 말부터', '받을게.'], ['아직 안 정한 두 번째 질문 줄과', '적어 줘.'], ['세 번째 질문은 사내 품번으로', '적어 줘.'], ['한 줄만 넣는 건', '더할 거야.'], ['다른 파일은 건드리지 말라는']]],
+ wo0363: ['③', [['묻기만 할 거라', '나눠 줘.'], ['낱말마다 원자료', '붙여 주고.'], ['물리량을 센서의 속성으로만', '달라지는지,'], ['식별자는 설비가 달라도', '알려 줘.'], ['펌프 자리와 실물은 뒤에서']]],
+ wo0357: ['④', [['이대로 클래스 표에', '`classes.csv`에 적어 줘.'], ['클래스마다 무엇을 인스턴스 하나로', '내 이유를 적어 줘.'], ['실물은 아직 안 골랐으니']]],
+ wo0467: ['⑤', [['묻기만 하는 거니', '보여 줘.'], ['속성은 자료형과', '몇 개인지.'], ['관계는 화살표 방향과', '말이 되는지,'], ['지금 몇 개씩 이어져', '몇 개인지.'], ['줄마다 추천과 이유를', '붙이고,'], ['실물은 아직 안 골랐으니']]],
+ wo0468: ['⑥', [['정한 대로 적어 달라고', '다 넣고,'], ['구성 요소에는 다른 이름도', '담고,'], ['단위는 필수로 하고', '비워도 되게.'], ['정상값과 한계는 설비끼리', '담을게.'], ['속성 이름은 영어로', '적어 줘.'], ['실물은 아직 안 골랐으니']]],
+ wo0463: ['⑦', [['방향과 읽는 말은 보여 준 그대로', '걸로 할게.'], ['펌프 하나가 씰 키트와', '있잖아.'], ['적어도 하나는 없으면', '걸게.'], ['어느 쪽이 그런지도', '적어 줘.'], ['실물을 잇는 줄은']]],
+ wo0552: ['⑧', [['먼저 파일은 고치지 말고', '됐어?'], ['식별자에 일련번호를 넣는 길이', '있어?'], ['표를 끝까지 세어', '세어 줘.'], ['끝으로 두 길에서']]],
+ wo0563: ['⑨', [['고른 것과 함께', '바뀌는 거라서야.'], ['결정 표, 그리고 기대 답에는', '더해 줘.'], ['HYD-02는 지금 단 펌프와', '같이 적고.'], ['떼어 낸 펌프를 적는 표와', '맞춰 줘.'], ['근거에는 열어 본', '적고,'], ['quantity_rules라는 파일은']]],
+ wo0655: ['⑩', [['고른 것과 이유를', '해서야.'], ['이동식 설비의 유온계는', '넣어 줘.'], ['적을 곳은 결정 표와', '더해 줘.'], ['묶음 이름도 원자료에']]],
+ wo0659: ['⑪', [['태그가 같으면 같이 묶고', '묶어 줘.'], ['냉각수 유량을 재는 FS2는', '따로 두고,'], ['현장 지시계는 붙은 곳을', '규칙을 넣어 줘.'], ['센서를 하나씩 적지 말고', '가르게 해 줘.'], ['다 쓰면 제가 정한']]],
+ wo0854: ['⑫', [['하나씩 적을게요', '싶어.'], ['첫 번째 질문을 HYD-04로도', '물을 때,'], ['세 번째 질문은 PS-4510으로', '물을 때,'], ['마지막은 원자료에 아예 없는 품번', '물을 때야.'], ['셋 다 정답은 원자료에서']]],
+};
+// 쓰면서 말하는 큐 하나: 구절마다 한 조각씩 써 넣고 말 끝에서 보낸다. 돌려주는 값 = 보낸 시각(WO_NOSEND 리허설은 null).
+export async function along(c, ctx, id) {
+ const spec = ALONG[id]; if (!spec) throw Error(id + ': ALONG 표에 없는 큐 (segs/wo-common.mjs along)');
+ const text = askNo(spec[0]), pairs = cutPairs(id, text, spec[1]); let since = null;
+ await ctx.say(id, async () => { since = await askAlong(c, ctx, text, pairs, () => send(c, ctx)); }, {at: pairs[0][0]});
+ return since;
 }
 
 // ── 조작 층 받기: 리허설 전용 환경변수가 녹화에 섞이면 멈춘다. 페이지가 그 구간의 페이지인지 본다 ──
 export async function ui(ctx, page) {
  if (!ctx.rehearsal && (TEST || NOSEND || NOCMD)) throw Error('WO_TEST_LAB · WO_NOSEND · WO_NOCMD는 리허설(run.sh dry)에서만 준다 — 녹화하지 않고 멈춤 (segs/wo-common.mjs)');
- if (RESUME != null && !Number.isFinite(RESUME)) throw Error('WO_SINCE는 보낸 시각(ms 숫자) — 멈춘 take 폴더의 since.json 값 (segs/wo-common.mjs)');
+ if (process.env.WO_SINCE === 'last') {   // 보낸 부탁은 되돌릴 수 없다 — 보낸 뒤에 멈춘 take는 다시 보내지 않고, 마지막으로 보낸 시각을 기록에서 받아 보낸 뒤만 다시 찍는다
+  const s = await fsp.readFile(woDir(ctx) + '/since.json', 'utf8').then(JSON.parse, () => null);
+  if (!Number.isFinite(s?.since)) throw Error('WO_SINCE=last인데 보낸 기록(' + woDir(ctx) + '/since.json)이 없음 — 보낸 take가 없다 (segs/wo-common.mjs)');
+  RESUME = s.since; console.log('WO_SINCE=last → ' + s.cue + '이 보낸 시각 ' + s.since + '(' + new Date(s.since).toLocaleTimeString() + ')부터 잇는다');
+ }
+ if (RESUME != null && !Number.isFinite(RESUME)) throw Error('WO_SINCE는 보낸 시각(ms 숫자)이나 last — 멈춘 take 폴더의 since.json 값 (segs/wo-common.mjs)');
  const web = ctx.p.url().startsWith('http');
  if (!TEST && page === 0 && web) { const f = await ctx.p.evaluate(() => { const e = document.querySelector('.part.auxiliarybar .composite-bar .action-item.checked'); return e ? (e.querySelector('.action-label')?.getAttribute('aria-label') || e.textContent || '').trim() : null; }); if (!String(f).startsWith('Codex')) throw Error('오른쪽 칸 앞 탭이 Codex가 아니라 「' + f + '」 — 되돌리기(SEG=<구간> ./run.sh reset wo-reset.mjs)를 다시 부른다. Chat 탭이 저절로 앞에 나온 적이 있다(2026-11-29 wo03f-r1) (segs/wo-common.mjs ui)'); }
  if (!TEST && (page === 1 ? web : !web)) throw Error((page === 1 ? '둘째 페이지(결과 화면) 구간 — PAGE=1 ./run.sh …로 돌린다' : '첫 페이지(웹 VS Code) 구간 — PAGE 없이 돌린다') + ' (segs/wo-common.mjs ui)');
@@ -236,24 +250,42 @@ export async function termFocus(c, ctx) {
 }
 // 명령을 친다(typeKeys — 학생과 같은 글자, --no-open 없이). 친 뒤 Enter는 부르는 쪽이 atPhrase로 시점을 정해 c.key('Enter')로 한다.
 export async function typeCmd(c, ctx, cmd) { await termFocus(c, ctx); if (NOCMD) { rep(ctx, {op: 'type', target: '터미널(WO_NOCMD — 치지 않음)', text: cmd}); return; } await c.typeKeys(cmd); }
-// Enter 뒤 그 명령이 끝나기를 기다린다: output/result.json이 새로 써지고, 터미널 마지막 줄이 다시 프롬프트다(옛 출력의 「결과:」 줄에 속지 않는다).
-export async function cmdDone(ctx, since, timeout = 30000) {
- const t0 = Date.now();
+// 터미널의 보이는 줄(빈 줄은 뺀다)
+const termText = ctx => ctx.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean)));
+// 결과 화면 파일의 제목(<title>) — 파일이 없거나 쓰는 중이라 끝(</html>)이 없으면 null
+const pageTitle = html => html?.trimEnd().endsWith('</html>') ? /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? null : null;
+const resultHtml = () => fsp.readFile(LAB + '/output/result.html', 'utf8').catch(() => null);
+const woDir = ctx => ctx.out.replace(/\\/g, '/').replace(/\/[^/]+$/, '') + '/_wo';   // 구간을 넘어 쓰는 기록: <구간>.end.json(keepEnd) · ran.html · ran.json(cmdDone) · since.json(send)
+// Enter 뒤 그 명령이 끝나기를 기다린다: 결과 화면 파일이 그 명령의 제목으로 새로 써지고, 터미널 마지막 줄이 다시 프롬프트다(옛 출력의 「결과:」 줄에 속지 않는다).
+// Codex가 일하는 동안 치는 명령이면 Codex도 제 명령을 돌려 같은 결과 파일을 덮어쓸 수 있다(06-2 ⑪ — AGENTS.md가 판단 함수를 쓰면 돌려 보이게 한다). 그래서 이 명령이 쓴 결과 화면을 _wo/ran.html에 남기고, f5가 새로 고치기 전에 파일이 그것과 다르면 되돌려 놓는다.
+export async function cmdDone(ctx, since, cmd, timeout = 30000) {
+ const key = cmd.replace(/^python run\.py\s*/, '') || 'sources', want = TITLE[key]; if (!want) stop(ctx, 'TITLE 표에 없는 명령: ' + cmd);
+ const t0 = Date.now(); let mine = null, seen = null;
  for (;;) {
-  const m = await fsp.stat(LAB + '/output/result.json').then(s => s.mtimeMs, () => 0);
-  const ready = m >= since - 50 && await ctx.serial(() => ctx.p.evaluate(p => { const rows = [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean); return !!rows.length && rows.at(-1).endsWith(p); }, PROMPT));
-  if (ready) return;
-  if (Date.now() - t0 > timeout) stop(ctx, '명령이 ' + Math.round(timeout / 1000) + '초 안에 끝나지 않음(output/result.json · 프롬프트)');
-  await ctx.sleep(150);
+  if (await fsp.stat(LAB + '/output/result.html').then(s => s.mtimeMs, () => 0) >= since - 50) { const h = await resultHtml(), t = pageTitle(h); if (t?.startsWith(want)) mine = h; else seen = t ?? seen; }
+  const ready = (await termText(ctx)).at(-1)?.endsWith(PROMPT);
+  if (mine && ready) break;
+  if (Date.now() - t0 > timeout) stop(ctx, '명령 「' + cmd + '」이 ' + Math.round(timeout / 1000) + '초 안에 끝나지 않음(결과 화면: ' + (mine ? '새로 씀' : seen ? '다른 명령의 「' + seen + '」' : '그대로') + ', 터미널: ' + (ready ? '프롬프트' : '도는 중') + ')');
+  await ctx.sleep(100);
  }
+ await fsp.mkdir(woDir(ctx), {recursive: true});
+ await fsp.writeFile(woDir(ctx) + '/ran.html', mine); await fsp.writeFile(woDir(ctx) + '/ran.json', JSON.stringify({cmd: key, lab: LAB, at: since, cue: ctx.cueId}));
 }
 // 명령 하나를 큐 안에서: phrase를 말할 때 치고, enter를 말할 때(없으면 바로) Enter, 끝나기를 기다린다. 돌려주는 값 = Enter 시각.
+// 친 글이 터미널에 그대로 있는지 본 뒤 Enter를 누른다 — Codex가 일하는 동안 웹뷰가 초점을 가져가면 글자가 빠진 명령이 돈다(글자마다의 초점 검사는 c.typeKeys).
 export async function command(c, ctx, cmd, phrase = null, enter = null) {
  if (phrase) await atPhrase(ctx, phrase);
  await typeCmd(c, ctx, cmd);
  if (enter) await atPhrase(ctx, enter);
  if (NOCMD) { rep(ctx, {op: 'key', target: 'Enter(WO_NOCMD — 누르지 않음)'}); ctx.__cmdSkipped = true; return Date.now(); }
- const t = Date.now(); await c.key('Enter'); await cmdDone(ctx, t);
+ const bare = s => s.replace(/\s/g, '');
+ for (let k = 0; ; k++) {   // 긴 줄은 화면에서 꺾이므로 끝 세 줄을 빈칸 없이 이어 본다
+  const tail = bare((await termText(ctx)).slice(-3).join(''));
+  if (tail.endsWith(bare(PROMPT + cmd))) break;
+  if (k >= 10) stop(ctx, '터미널에 친 글이 「' + cmd + '」과 다름 — Enter를 누르지 않고 멈춤(보이는 끝: ' + tail.slice(-60) + ')');
+  await ctx.sleep(100);
+ }
+ const t = Date.now(); await c.key('Enter'); await cmdDone(ctx, t, cmd);
  return t;
 }
 // 터미널에서 text가 든 마지막 줄(강조 대상 — 그 줄 글자만큼)
@@ -270,7 +302,14 @@ export async function resultStart(c, ctx, title) {
  await c.serial(() => ctx.p.evaluate(() => scrollTo(0, 0)));
 }
 // 학생의 F5: 둘째 페이지를 새로 읽는다(CDP로 보낸 F5 키는 file:// 문서를 다시 읽지 않았다 — 촬영준비 길 6). 새 문서에는 화살표 · 그림 층이 없으므로 같은 자리에 화살표를 다시 놓고 길잡이 그림을 다시 띄운다.
+// 앞 구간에서 이 명령을 돌린 뒤 Codex가 제 명령으로 결과 파일을 덮어썼으면, 이 명령이 쓴 결과 화면(_wo/ran.html)을 되돌려 놓고 새로 읽는다 — 되돌렸다고 로그와 take 폴더(결과화면_되돌림.json)에 남긴다.
 export async function f5(c, ctx, cmd, G = null) {
+ const file = pageTitle(await resultHtml()), ran = await fsp.readFile(woDir(ctx) + '/ran.json', 'utf8').then(JSON.parse, () => null);
+ if (!file?.startsWith(TITLE[cmd]) && ran?.cmd === cmd && ran.lab === LAB) {
+  await fsp.writeFile(LAB + '/output/result.html', await fsp.readFile(woDir(ctx) + '/ran.html'));
+  await fsp.writeFile(ctx.out + '/결과화면_되돌림.json', JSON.stringify({cue: ctx.cueId, cmd, overwritten: file, ran}));
+  console.log('결과 화면 되돌림: 파일이 「' + file + '」로 덮여 있어 ' + ran.cue + '의 python run.py ' + cmd + ' 결과로 되돌림');
+ }
  const at = await c.serial(() => ctx.p.evaluate(() => { const r = document.getElementById('recording-pointer')?.getBoundingClientRect(); return r ? {x: r.x, y: r.y} : null; }));
  await c.gate(); await ctx.draw.end('F5');
  await c.serial(() => ctx.p.reload()); await ctx.sleep(500);
@@ -406,9 +445,18 @@ export async function send(c, ctx, phrase = null) {
   return null;
  }
  const since = await codexSubmit(c, ctx);
- await fsp.writeFile(ctx.out + '/since.json', JSON.stringify({since, cue: ctx.cueId}));
+ await fsp.mkdir(woDir(ctx), {recursive: true});
+ for (const f of [ctx.out, woDir(ctx)]) await fsp.writeFile(f + '/since.json', JSON.stringify({since, cue: ctx.cueId}));
  await toBottom(c, ctx);
  return since;
+}
+// 앞 구간에서 큐 cue가 보낸 부탁의 보낸 시각 — 기다리는 동안 명령 · 결과 화면을 다녀온 구간이 그 부탁의 답을 이어 기다릴 때 쓴다. 보내지 않은 리허설은 null, 다른 부탁이 마지막이면 멈춘다(나중에 그 구간만 다시 찍을 때는 WO_SINCE를 준다).
+export async function sentAt(ctx, cue) {
+ if (RESUME != null) return RESUME;
+ if (ctx.rehearsal && NOSEND) return null;
+ const s = await fsp.readFile(woDir(ctx) + '/since.json', 'utf8').then(JSON.parse, () => null);
+ if (s?.cue !== cue) throw Error(cue + ': 마지막으로 보낸 부탁이 이 큐가 아니라 ' + (s?.cue ?? '없음') + ' — 앞 구간을 먼저 찍거나, 그 take의 since.json 값을 WO_SINCE로 준다 (segs/wo-common.mjs sentAt)');
+ return s.since;
 }
 // 답 칸을 맨 아래까지 굴린다(화살표를 답 칸 가운데로 옮긴 뒤 휠 — 굴리는 것은 말하지 않는다). 더 굴러가지 않으면 끝이다.
 export async function toBottom(c, ctx) {
@@ -423,10 +471,16 @@ export async function answer(c, ctx, since, timeout = 480000) {
  if (ctx.rehearsal) { await c.serial(() => ctx.p.screenshot({path: ctx.out + '/답.png'})); await fsp.writeFile(ctx.out + '/답.md', r.message ?? ''); }
  return r;
 }
-// 기다림 말(영상 V-14) 하나: 앞 말이 끝나고 큐 사이 쉼까지 기다린 뒤, 답이 아직이면 말한다(fn = 그 말에 붙은 조작, 없으면 말만). 말했으면 true.
+// 기다림 말(영상 V-14) 하나: 앞 말이 끝나면 남은 강조를 걷고 큐 사이 쉼(구간의 첫 말이면 구간 쉼)까지 기다린 뒤, 답이 아직이면 말한다(fn = 그 말에 붙은 조작, 없으면 말만). 말했으면 true.
+// 대본의 「기다리는 동안(`waitLines`)」은 waitSay, 「기다리는 동안(늘)」은 always(답이 먼저 와도 끝까지 한다)로 한다. 기다리는 동안 명령을 치고 결과 화면을 보고 돌아오는 차례는 촬영준비 길 9.
 // 리허설은 말 길이가 0이라 늘 말하는 것으로 센다(조작 검사). lab-common의 waitLines는 조작을 받지 않아 여기 둔다.
+export const always = (c, ctx, id, fn = null, at = null) => waitSay(c, ctx, null, id, fn, at);
 export async function waitSay(c, ctx, since, id, fn = null, at = null) {
- const q = ctx.__cue; if (q && !ctx.rehearsal) { const w = q.t0 + q.dur + PAUSE.cue - Date.now(); if (w > 0) await ctx.sleep(w); }
+ await speechEnd(ctx); await ctx.draw.end('다음 기다림 말');
+ if (!ctx.rehearsal) {
+  const q = ctx.__cue; if (q) { const w = q.t0 + q.dur + PAUSE.cue - Date.now(); if (w > 0) await ctx.sleep(w); }
+  else if (!ctx.__said && cueKey(id).seg !== '01') { ctx.__said = true; await ctx.sleep(PAUSE.segment - PAUSE.tail); }   // 구간 쉼을 먼저 쉰 뒤 답이 왔는지 본다(labUi의 ctx.say가 쉬면 그 사이 온 답을 모른다)
+ }
  if (!ctx.rehearsal && since != null && (await codexDone(since)).done) return false;
  if (fn) { await ctx.say(id, fn, {gap: 0, at}); await speechEnd(ctx); await c.clearEmph(); }   // 조작이 붙은 기다림 말은 말이 끝나면 그 강조를 걷는다 — 답이 다 설 때까지 띠가 남았다가 이음새에서 사라졌다(2026-11-29 wo02a-r5 → wo02b-r2)
  else { await ctx.say(id, null, {gap: 0}); await sayOnly(ctx, id); }
@@ -481,36 +535,31 @@ export async function toAnswer(c, ctx) { const v = await codexView(c, ctx); awai
 // ── 화면 위 그림: 길잡이(작은 다섯 칸 그림 + 세 역량 질문 + 남은 일) · 큰 그림들 · 글상자 ──
 // 펜 그림은 한 번에 하나, 글상자도 하나다(draw.mjs). 길잡이는 펜 그림이라, 큰 그림을 그리는 큐에서는 길잡이를 걷고 그 큰 그림이 끝나면 다시 띄운다.
 // 구간이 끝날 때 펜 그림 · 글상자가 떠 있으면 녹화가 멈추므로(ctrl.mjs) 구간 끝에서 걷고, 그 걷는 모습은 합성 때 잘라 낸다(seamOut이 돌려주는 cut = 걷기 직전 시각 → encode.py <take>:<cut>). 다음 구간은 녹화 전에 같은 그림을 다시 띄운다(seamIn).
-const MINI = ['①\n질문', '②\n낱말', '③\n표', '④\n검증', '⑤\n묻기'];
-const QUESTION = ['① 구성 요소마다 어떤 센서가 붙고,\n    그 자리에 어떤 장치(일련번호)가 달렸나', '② 같은 물리량을 재는 센서는 어느 것이고\n    단위 · 정상값 · 한계는', '③ 부품을 어느 설비가 함께 쓰나\n    — 예전 품번 · 다른 표기로 물어도'];
+const MINI = ['①\n질문', '②\n기대 답', '③\n표', '④\n검증', '⑤\n묻기'];   // 대본 wo0152의 다섯 칸: 역량 질문 → 기대 답 → 스키마 표 → 넣기 전 검증 → 물어서 확인
 // where = 'vs'(웹 VS Code — 탐색기 아래 빈 곳) | 'res'(결과 화면 — 오른쪽 위 머리 옆). 좌표는 프레임 px(1920×1080) — 리허설 프레임으로 자리를 맞춘다(판정 문서 「미검증」).
 export function guideDef(where) {
  if (where === 'vs') {
   const x0 = 68, y0 = 730, w = 60, h = 44, step = 70;   // 판 맨 위 690 — output · data · features를 다 펼친 탐색기 줄(약 690까지) 아래
   return {id: '길잡이', board: [56, 690, 366, 292], items: [
    ...MINI.map((t, i) => ({id: 'm' + (i + 1), kind: 'box', at: [x0 + i * step, y0, w, h], text: t, size: 0.42})),
-   {id: 'mb', kind: 'arrow', from: 'm5', to: 'm2', route: 'under', drop: 12},
-   {id: 'mbT', kind: 'text', at: [232, 791], text: '막히면 고친다', size: 0.42},
-   {id: 'exp', kind: 'arrow', from: 'm1', to: 'm5', route: 'over', drop: 12},
-   {id: 'expT', kind: 'text', at: [68, 694], text: '기대 답 — 먼저 적어 둔다', size: 0.42, color: 'red'},
-   ...QUESTION.map((t, i) => ({id: 'q' + (i + 1), kind: 'text', at: [68, 816 + i * 50], text: t, size: 0.46})),
-   {id: 'todo', kind: 'text', at: [68, 958], text: '남은 일 — 겹친 식별자 1곳', size: 0.5, color: 'red'},
-   {id: 'dec5', kind: 'text', at: [68, 958], text: 'decisions.csv 5행 — 같은 물리량의 범위', size: 0.46, color: 'red'},
+   {id: 'mb', kind: 'arrow', from: 'm5', to: 'm3', route: 'under', drop: 12},
+   {id: 'mbT', kind: 'text', at: [262, 791], text: '막히면 고친다', size: 0.42},
+   {id: 'todo', kind: 'text', at: [68, 826], text: 'HYD-02 펌프 13 · 14행 — 뒤에서', size: 0.5, color: 'red'},
   ]};
  }
  if (where === 'res') {
   const x0 = 1096, y0 = 30, w = 108, h = 40, step = 128;
   return {id: '길잡이', board: [1080, 14, 660, 120], items: [
    ...MINI.map((t, i) => ({id: 'm' + (i + 1), kind: 'box', at: [x0 + i * step, y0, w, h], text: t.replace('\n', ' '), size: 0.45})),
-   {id: 'mb', kind: 'arrow', from: 'm5', to: 'm2', route: 'under', drop: 10},
-   {id: 'mbT', kind: 'text', at: [1300, 88], text: '막히면 고친다', size: 0.42},
-   {id: 'todo', kind: 'text', at: [1096, 108], text: '남은 일 — 겹친 식별자 1곳', size: 0.5, color: 'red'},
+   {id: 'mb', kind: 'arrow', from: 'm5', to: 'm3', route: 'under', drop: 10},
+   {id: 'mbT', kind: 'text', at: [1420, 88], text: '막히면 고친다', size: 0.42},
+   {id: 'todo', kind: 'text', at: [1096, 108], text: 'HYD-02 펌프 13 · 14행 — 뒤에서', size: 0.5, color: 'red'},
   ]};
  }
  throw Error('길잡이 자리는 vs | res — ' + where);
 }
 const GUIDE_BASE = ['m1', 'm2', 'm3', 'm4', 'm5', 'mb', 'mbT'];
-// 녹화 전(ctx.begin 앞): 앞 구간 끝과 같은 길잡이를 띄운다(긋는 움직임 없이). items = 더 띄울 칸(q1~q3 · exp · expT · todo), ring = 「지금 여기」 동그라미 칸. 조작 기록에는 남기지 않는다(큐 밖).
+// 녹화 전(ctx.begin 앞): 앞 구간 끝과 같은 길잡이를 띄운다(긋는 움직임 없이). items = 더 띄울 칸(todo), ring = 「지금 여기」 동그라미 칸. 조작 기록에는 남기지 않는다(큐 밖).
 // 돌려주는 G = {where, items, ring, g(큐 안 조작용 — 조작 기록에 남는다), shown}.
 export async function guideIn(c, ctx, where, {items = [], ring = null} = {}) {
  const def = guideDef(where), base = ctx.draw.pen(def, (x, y) => c.move(x, y));
@@ -536,7 +585,6 @@ export async function seamOut(c, ctx, G = null, {note = false, figs = []} = {}) 
  const times = [...marks.map(h => h.end), ...ctx.draw.log.slice(n0).map(l => l.time)].filter(t => t != null);
  return times.length ? Math.max(0, Math.round(Math.min(...times) - 40)) : null;
 }
-export const Q = ['q1', 'q2', 'q3'], QE = ['q1', 'q2', 'q3', 'exp', 'expT'];
 // 첫 페이지 구간의 끝 화면(탭 · 앞 탭 · 편집기 첫 줄과 굴린 px · 탐색기에서 고른 행 · 펼친 폴더 · 터미널과 보이는 줄 · 마지막 명령)을 <work>/_wo/<구간>.end.json에 적는다 — 다음 구간을 다시 찍을 때 wo-reset.mjs가 이 화면으로 되돌린다.
 // 모듈이 끝까지 돈 take만 적는다(멈춘 take는 적지 않는다). 리허설 · 녹화 모두 적고, 나중에 적은 것이 이긴다.
 export async function keepEnd(c, ctx, seg) {
@@ -560,7 +608,7 @@ export async function keepEnd(c, ctx, seg) {
  if (tops.length > 1) stop(ctx, '구간 끝에 Codex 대화 칸(column-reverse)이 ' + tops.length + '개 — 끝 기록에 굴린 값을 남기지 못함');
  s.cxTop = tops[0] ?? null;   // 폴더를 닫았다 다시 연 창은 Codex 칸이 대화가 아니라 작업 목록이라 대화 칸이 없다(wo10a-r1) — null로 남기고 되돌리기는 대화 칸이 없는지만 본다
  s.focus = await c.serial(() => ctx.p.evaluate(zoneInPage));   // 입력 초점 자리(codex · editor · terminal …) — 되돌리기가 되살린다. 편집기에 초점이 있으면 커서가 놓인 낱말에 회색 상자가 떠 이음새에서 튀었다(2026-11-29 02b → 02c)
- const dir = ctx.out.replace(/\\/g, '/').replace(/\/[^/]+$/, '') + '/_wo';
+ const dir = woDir(ctx);
  await fsp.mkdir(dir, {recursive: true});
  await fsp.writeFile(dir + '/' + seg + '.end.json', JSON.stringify({...s, take: ctx.out.replace(/\\/g, '/').split('/').pop(), rehearsal: !!ctx.rehearsal, at: new Date().toISOString()}, null, 1));
 }
@@ -605,24 +653,55 @@ export const tableRows = (c, ctx, text, n = null) => pageBox(c, ctx, ({text, n})
 export async function noteIn(ctx, key) { await ctx.draw.note(NOTE[key].lines, {title: NOTE[key].title, at: NOTE[key].at}); }
 export const note = (c, key, lines = null) => c.note(lines ?? NOTE[key].lines, {title: NOTE[key].title, at: NOTE[key].at});
 
-// 펜 그림 정의(프레임 px). 06-1 wv0109의 세 칸(STEPS)은 그 편의 정의를 그대로 쓰고 이 편의 글만 더한다.
-for (const id of ['s1', 's2', 's3', 'a12', 'a23']) if (!STEPS.items.some(i => i.id === id)) throw Error('wv-common.mjs STEPS에 「' + id + '」이 없음 — 06-1 wv0109와 같은 세 칸을 쓰는 이 편(wo0101 · wo1004)을 맞춘다 (segs/wo-common.mjs)');
-export const STEPS2 = {...STEPS, items: [...STEPS.items,
- {id: 'goal', kind: 'text', at: [210, 346], text: '목표 — 보전팀이 물으면 바로 답이 나오는 지식', color: 'red'},
- {id: 'ok1', kind: 'text', at: [574, 436], text: '✓', size: 1.4, color: 'red'},
- {id: 'ok2', kind: 'text', at: [1114, 436], text: '✓', size: 1.4, color: 'red'},
-]};
+// ── 구간 틀: 구간 모듈은 `export default seg('<구간>', {…}, async (c, ctx, G) => { 큐들 })` 한 묶음이다 ──
+// 틀이 하는 일: 페이지 확인(ui) → 결과 화면 구간이면 앞 결과 화면 제목 확인(from) → 길잡이(ring · items)와 글상자(note)를 앞 구간 끝과 같게 다시 띄움 → 시작 상태 확인(check) → 화살표 · 녹화 시작 →
+// 결과 화면 구간이면 F5를 첫 말 앞에(f5) → 큐들 → 구간 끝(seamOut — 강조 · 길잡이 · 글상자를 걷고 자를 시각 cut을 돌려준다) → 첫 페이지 구간이면 끝 화면 기록(keepEnd).
+// o = {ring: 길잡이 동그라미 칸(m1~m5), items: 길잡이에 더 띄울 것(['todo']), note: 앞 구간부터 떠 있는 글상자(NOTE의 키), from: 앞 결과 화면(TITLE의 키 — null이면 안 봄), f5: 이 구간이 새로 읽는 결과 화면(TITLE의 키), guide: false면 길잡이 없이 시작, check: (c, ctx) => 시작 상태 확인}
+// 큐들이 돌려준 값(답 · 걸린 시간 등)은 take 결과에 그대로 실린다.
+export const seg = (name, o, body) => async ctx => {
+ const S = SEGS.find(x => x.name === name); if (!S) throw Error('SEGS 표에 없는 구간: ' + name + ' (segs/wo-common.mjs seg)');
+ const c = await ui(ctx, S.page);
+ if (S.page === 1) await resultStart(c, ctx, o.from ? TITLE[o.from] : null);
+ const G = o.guide === false ? {where: 'vs', items: [], ring: null, def: guideDef('vs'), g: c.pen(guideDef('vs')), shown: false, ctx} : await guideIn(c, ctx, S.page ? 'res' : 'vs', {items: o.items ?? [], ring: o.ring ?? null});
+ if (o.note) await noteIn(ctx, o.note);
+ if (o.check) await o.check(c, ctx);
+ await c.installPointer(ctx.prev ? null : (S.page ? {x: 1400, y: 500} : {x: 1500, y: 600}));
+ await ctx.begin();
+ if (o.f5) await f5Before(c, ctx, o.f5, G);
+ const r = (await body(c, ctx, G)) ?? {};
+ const cut = await seamOut(c, ctx, G, {note: true});
+ if (S.page === 0) await keepEnd(c, ctx, name);
+ return {segment: 'wo-' + name, page: S.page, cut, ask: S.ask, aiRequests: S.ask && r.since != null ? 1 : 0, ...r};
+};
+// 부탁을 보내고 답까지 기다리는 구간의 뒤쪽: 「늘」 큐들 → (답이 아직일 때만) waitLines 큐들 → 답. 돌려주는 값은 take 결과에 싣는다.
+// waits = [[큐 id, 조작?, at?], …](기다리는 동안(늘)), lines = [큐 id, …](기다리는 동안(`waitLines`))
+export async function waitFor(c, ctx, since, waits = [], lines = []) {
+ for (const [id, fn, at] of waits) await always(c, ctx, id, fn ?? null, at ?? null);
+ const said = []; for (const id of lines) if (await waitSay(c, ctx, since, id)) said.push(id);
+ const r = await answer(c, ctx, since);
+ return {since, answer: r.message, codexMs: r.ms, used: r.used, waitLines: said};
+}
+export const click = (c, ctx) => codexFocus(c, ctx);                                        // Codex 입력칸을 누른다
+export const py = (c, ctx, name, phrase = null, enter = null) => command(c, ctx, 'python run.py ' + name, phrase, enter);   // 터미널에 python run.py <할 일> → Enter → 끝날 때까지
+export const xmark = (c, name, shape = 'band', o = {}) => c.emph(label(name), {shape, ...o});   // 탐색기 행의 이름
+export const top = (c, shape = 'underline') => c.emph(verdict(), {shape});                     // 결과 화면 맨 위 결과 줄
+// 결과 화면 맨 위 결과 줄이 대본대로인지(ok = 'v-ok' | 'v-info' …) — 아니면 말하지 않고 멈춘다(대본 「Codex 답에 맞출 큐」대로 그 장면을 정한다)
+export async function verdictIs(c, ctx, cls) { const st = await c.serial(() => ctx.p.evaluate(() => document.querySelector('.verdict')?.className ?? '')); if (!st.includes(cls)) stop(ctx, '결과 화면 맨 위 결과가 ' + cls + '가 아니라 「' + st + '」 — 대본의 말과 다른 결과다'); }
+// 글상자를 줄 수를 늘려 가며 켠다: noteUp(c, 'cq', 2) = 앞 두 줄
+export const noteUp = (c, key, n) => note(c, key, NOTE[key].lines.slice(0, n));
+
+// 펜 그림 정의(프레임 px)
 const FX = [160, 492, 824, 1156, 1488];
-// 설계 흐름 다섯 칸(wo0102 · wo0103 · wo1002) — 판은 화면 가운데
+// 설계 흐름 다섯 칸(wo0152) — 판은 화면 가운데. 역량 질문 → 기대 답 → 스키마 표 → 넣기 전 검증 → 물어서 확인, 끝 칸에서 셋째 칸으로 돌아가는 굽은 화살표
 export const FLOW = {id: '설계 흐름', board: [120, 186, 1680, 480], items: [
  {id: 'f1', kind: 'box', at: [FX[0], 330, 280, 110], text: '① 역량 질문'},
- {id: 'f2', kind: 'box', at: [FX[1], 330, 280, 110], text: '② 낱말을\n클래스·속성·관계로', size: 0.82},
- {id: 'f3', kind: 'box', at: [FX[2], 330, 280, 110], text: '③ 표에 적기'},
+ {id: 'f2', kind: 'box', at: [FX[1], 330, 280, 110], text: '② 기대 답'},
+ {id: 'f3', kind: 'box', at: [FX[2], 330, 280, 110], text: '③ 스키마 표'},
  {id: 'f4', kind: 'box', at: [FX[3], 330, 280, 110], text: '④ 넣기 전 검증'},
- {id: 'f5', kind: 'box', at: [FX[4], 330, 280, 110], text: '⑤ 넣어서 물어보기', size: 0.92},
+ {id: 'f5', kind: 'box', at: [FX[4], 330, 280, 110], text: '⑤ 물어서 확인'},
  {id: 'a12', kind: 'arrow', from: 'f1', to: 'f2'}, {id: 'a23', kind: 'arrow', from: 'f2', to: 'f3'}, {id: 'a34', kind: 'arrow', from: 'f3', to: 'f4'}, {id: 'a45', kind: 'arrow', from: 'f4', to: 'f5'},
- {id: 'back', kind: 'arrow', from: 'f5', to: 'f2', route: 'over', drop: 70},
- {id: 'backT', kind: 'text', at: [860, 204], text: '막히면 고친다', color: 'red'},
+ {id: 'back', kind: 'arrow', from: 'f5', to: 'f3', route: 'over', drop: 70},
+ {id: 'backT', kind: 'text', at: [1040, 204], text: '막히면 고친다', color: 'red'},
  {id: 'fileT', kind: 'text', at: [1500, 462], text: '먼저 파일로 확인', size: 0.85, color: 'red'},
  {id: 'pump', kind: 'text', at: [500, 462], text: '펌프 — 자리와 실물', size: 0.8},
  {id: 'temp', kind: 'text', at: [500, 506], text: '온도 — 재는 곳마다', size: 0.8},
@@ -666,6 +745,11 @@ export const SEAT = {id: '펌프 자리', board: [440, 196, 896, 640], items: [
 // 글상자(대본 조작 칸의 글 그대로 — 한 줄이 넓으면 둘로 나눴다). at = 왼쪽 위 프레임 px — 기본 자리(오른쪽 위)는 Codex 답 칸을 가린다.
 // 편집기 줄을 짚는 동안 띄우는 글상자는 터미널 칸(y 830~)에 둔다(편집기 줄을 가리지 않게 — 그 큐에서 터미널은 짚지 않는다). 결과 화면 글상자는 짚는 결론 줄을 가리지 않는 자리.
 export const NOTE = {
+ // ── 2026-11-30 쉬운 말 판(대본 조작 칸의 글) ──
+ cq: {title: '역량 질문', lines: ['1. HYD-01의 구성 요소마다 붙은 센서와 거기 달린 펌프(일련번호)', '2. 같은 것을 재는 센서끼리 단위 · 정상값 · 한계', '3. 펌프 축 씰 키트를 함께 쓰는 설비 — 다른 번호로 물어도'], at: [450, 700]},   // wo0251 ~ 2장 끝. 편집기 아래쪽(짚는 줄은 위쪽으로 들인다) — 리허설 프레임으로 자리를 맞춘다
+ seat: {lines: ['자리 = 301호', '실물 = 사는 사람', '센서 = 초인종'], at: [700, 700]},   // wo0403
+ rel: {title: '관계', lines: ['설비 → 구성 요소 — 설비에 구성 요소가 있다', '구성 요소 → 센서 — 구성 요소에 센서가 붙어 있다', '센서 → 물리량 — 센서는 물리량을 잰다', '구성 요소 → 부품 — 구성 요소는 이 부품을 교체부품으로 쓴다'], at: [450, 240]},   // wo0458 ~ wo0460 — 읽는 말은 녹화한 ⑤ 답대로 고친다(대본 「Codex 답에 맞출 큐」)
+ self: {title: '스스로 해 보기 — 설치일이 가장 이른 설비', lines: ['기대 답(4번)', 'query로 막힘 보기', '속성 한 줄', 'parts · check · query'], at: [450, 700]},   // wo0957 · wo0958
  q3: {lines: ['① 구성 요소마다 어떤 센서가 붙고, 그 자리에 어떤 장치(일련번호)가 달렸나', '② 같은 물리량을 재는 센서는 어느 것이고 단위 · 정상값 · 한계는', '③ 부품을 어느 설비가 함께 쓰나 — 예전 품번 · 다른 표기로 물어도'], at: [450, 470]},
  q1: {lines: ['① 구성 요소마다 어떤 센서가 붙고, 그 자리에 어떤 장치(일련번호)가 달렸나'], at: [200, 880]},
  qBig: {lines: ['① 구성 요소마다 어떤 센서가 붙고,', '    그 자리에 어떤 장치(일련번호)가 달렸나', '② 같은 물리량을 재는 센서는 어느 것이고', '    단위 · 정상값 · 한계는', '③ 부품을 어느 설비가 함께 쓰나', '    — 예전 품번 · 다른 표기로 물어도'], at: [450, 150]},
@@ -690,6 +774,15 @@ export const NOTE = {
 // ── 찾는 글 표: 녹화 답 · Codex가 고친 파일에 따라 달라지는 글. 지금은 완성본과 v59 리허설로 맞춘 어림 — 녹화한 답을 보고 이 두 표만 고친다 ──
 // FIND = Codex 답 안 요소 [웹뷰 안 CSS, 든 글, 'last'(여럿이면 아래쪽 것)]. 제목 h2 · h3, 굵은 글 strong, 목록 li, 표 table · tr · th, 문단 p, 줄 링크 span.break-words(촬영준비 길 6).
 export const FIND = {
+ // ── 2026-11-30 쉬운 말 판: 부탁 ①~⑫의 답에서 짚는 대상. 지금 값은 부탁 글이 시킨 꼴(「질문마다 표 하나」 등)로 어림한 것이라, 녹화한 답을 보고 이 줄들만 고친다(없거나 여럿이면 그 큐에서 멈춘다) ──
+ a1T1: ['table', 'HYD-01', 0], a1T2: ['table', '정상값', 0], a1T3: ['table', 'P-PMP-SEAL', 'last'],   // wo0254: 1번 · 2번 · 3번 표
+ a1Q2Note: ['p', '정해야'], a1Pump: ['tr', 'KP-1904-221', 0], a1Seal: ['tr', 'P-PMP-SEAL', 0],          // 2번의 「정할 곳」 글 · 1번 펌프 줄 · 3번 씰 키트 줄
+ a3Table: ['table', '클래스', 'last'], a3Class: ['tr', '클래스', null, /클래스$|클래스[^가-힣]/], a3Prop: ['tr', '속성', null, /속성/], a3Rel: ['tr', '관계', null, /관계/], a3Ev: ['th', '원자료', 'last'], a3Qty: ['tr', '물리량', 'last'],   // wo0354
+ a3QtyBlock: ['table', '속성으로만', 'last'], a3QtyAttr: ['tr', '속성으로만', 'last'], a3QtyClass: ['tr', '클래스로', 'last'],   // wo0355
+ a3IdSensor: ['tr', '센서', 'last'], a3IdComp: ['tr', '구성 요소', 'last'], a3IdPart: ['tr', '부품', 'last'],   // wo0356: 식별자 추천 줄
+ a5Props: ['table', '자료형', 'last'], a5Unit: ['tr', '단위', 'last'], a5Limit: ['tr', '한계', 'last'], a5Types: ['th', '자료형', 'last'],   // wo0456 · wo0457
+ a8Count: ['strong', '35', 'last'], a8Attr: ['tr', '속성으로', 'last'], a8Unit: ['tr', '실물을', 'last'], a8Rec: ['p', '추천', 'last'],   // wo0553 · wo0554
+ a11Lines: ['ul', 'quantity_rules.py', 'last'],   // wo0660: Codex가 짚은 코드 줄 목록
  // R1 답(wo0206 · wo0207): 줄 끝의 근거 칸 · 질문 1 HYD-01 오일 쿨러 줄 · 갈래로 남긴 줄(질문 2)
  // wo02a-r5 답: 근거 칸 머리가 질문 1 · 3 표에 있어 첫 표의 것, 펌프 실물은 갈래로 남기지 않음(KP-1904-221), 질문 2는 「물리량 묶음 후보」 표와 그 아래 「정할 때 답이 달라지는 지점」,
  // 질문 3 표의 첫 줄이 P-PMP-SEAL(같은 글이 든 -HT · -22 줄이 뒤에 있어 0번째), 그 줄의 근거 칸은 components.csv 4 · 14행 — HYD-03(23행 PS-4510)이 빠졌다(wo0283)
@@ -728,6 +821,13 @@ export const FIND = {
 };
 // PICK = 고친 파일 · 답에서 고르는 값(편집기 줄의 앞머리 · 후보 번호 · 속성 이름). 완성본 · 대본 조작 칸의 값으로 채운 어림.
 export const PICK = {
+ // ── 2026-11-30 쉬운 말 판(녹화한 답 · 파일을 보고 고친다) ──
+ limitRow: 'limit_value',     // properties 결과 화면 「자세히 보기」의 한계 줄 이름(wo0462 — 3차 시험은 limit_value)
+ codeMarks: [15, 17, 20],     // wo0660: quantity_rules.py에서 Codex가 짚은 자리 셋(같이 묶기 · 냉각수는 따로 · 지시계) — 6차 시험 답은 15~18행에 앞의 둘, 20~48행에 지시계
+ exp04: '1,HYD-04,', expAlias: '3,PS-4510,', expNone: '3,P-PMP-SEAL-X,',   // wo0856: expected.csv에 ⑫가 더한 줄의 앞머리
+ exp1: '1,HYD-01,', exp3: '3,P-PMP-SEAL,', exp2: '2,',      // wo0259 · wo0657
+ relCards: ['설비 → 있다 → 구성 요소', '구성 요소 → 붙어 있다 → 센서'],   // wo0465: relations 결과 화면 카드 머리(시작 → 읽는 말 → 종료) — Codex가 relations.csv에 적은 읽는 말로 고친다
+ pump01: 'KP-1904-221', pump02now: 'KP-2603-114',           // wo0559: expected.csv의 HYD-01 · HYD-02 펌프 줄에 든 일련번호
  candidate: 1,           // R16 답에서 강사가 고른 후보 번호(wo0912 부탁의 ○) — wo09a-r1 답의 「설치일이 가장 이른 설비는 무엇인가?」
  candidateExtra: '',     // 후보가 「2020년 전에 설치한 설비」처럼 다른 꼴로 오면 '가동 중인 설비 가운데 가장 이른 것으로 물을게.'(대본 wo0912 조작 칸)
  askedName: true,        // R17에 Codex가 속성 이름을 되물었는가(묻지 않았으면 09c 구간과 wo0918을 뺀다 — 대본 wo0918 조작 칸)

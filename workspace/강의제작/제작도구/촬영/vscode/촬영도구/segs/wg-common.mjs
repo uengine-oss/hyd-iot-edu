@@ -1,4 +1,4 @@
-// 통합 2회차 07편 「그래프 구현과 검증」(큐 wg0101~wg1308)의 구간들이 함께 쓰는 것: 구간 틀(seg) · 조작 낱개 · 부탁 글(ASK) · 펜 그림 · 찾는 글 표(FIND) · 구간 차례(ORDER).
+// 통합 2회차 07편 「그래프 구현과 검증」(2026-11-30 쉬운 말 판 — 큐 wg0151~wg1257, 56구간)의 구간들이 함께 쓰는 것: 구간 틀(seg) · 조작 낱개 · 부탁 글(대본에서 읽음 askNo) · 펜 그림 · 길잡이 · 찾는 글 표(FIND) · 구간 차례(ORDER).
 // 대본 정본: 산출물/통합반/실습/02회차/대본/07_실습_그래프구현과검증.md. 구간 표 · 녹화 차례 · 되돌리기는 작업 폴더 판정/녹화모듈_07.md, 되돌리기 · 사본 코드는 wg-state.mjs.
 // 구간 모듈(wg-NN · wg-NNx.mjs)은 `export default seg({…})` 한 줄 묶음이다. cues의 한 칸은
 //   {id} 말만 · {id, at, steps: [[구절 | null | END, 조작], …]} 말하며 조작 · {hold: {…}} 답 · 터미널 기다림(기다림 말 포함) · {do: 조작} 말 사이의 조작.
@@ -8,7 +8,7 @@
 // 리허설 전용 스위치(녹화에 주면 멈춘다): WG_NOSEND=1 = Codex 요청 구간(kind ask)에서 부탁 글을 넣고 보내기 직전까지 해 보고 보내지 않는다(학생 역 계정 한도를 쓰지 않는다 — 그 뒤 wg-reset.mjs가 입력칸을 비운다) ·
 // WG_NOCMD=1 = 터미널 명령을 치지 않고 그 자리만 센다(터미널 글은 되돌리기가 되살리지 않는다 — wg-state.mjs. 명령을 건너뛴 뒤의 터미널 출력 짚기와 터미널 기다림은 확인하지 않고 기록만 남긴다).
 import fs from 'node:fs/promises';
-import {labUi, atPhrase, em, LABS, PAUSE, termLine, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexType, codexSubmit, codexDone, newTerminal, resultView, page as resultPage, edScrollX, codexScrollX} from './lab-common.mjs';
+import {labUi, atPhrase, em, LABS, PAUSE, termLine, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexType, askAlong, cutPairs, asksIn, codexSubmit, codexDone, newTerminal, resultView, page as resultPage, edScrollX, codexScrollX} from './lab-common.mjs';
 
 export const LAB = LABS.wg.dir, ROOT = LAB.slice(0, LAB.lastIndexOf('/'));
 export const RESULT = resultPage(LAB);
@@ -38,6 +38,9 @@ export const seg = spec => {
   else if (spec.page === 1 && decodeURI(url) !== RESULT) throw Error(spec.name + ': 둘째 페이지에 이 랩의 결과 화면이 열려 있지 않음 — SEG=' + spec.name + ' ./run.sh reset wg-reset.mjs');
   if (!spec.page) await settle(c, ctx);
   await spec.check?.(c, ctx);
+  // 길잡이(spec.guide — 'g1' | 'g2' | 'g3' = 그 칸에 동그라미, null = 동그라미 없이, 안 주면 띄우지 않는다)와 글상자(spec.note = {lines, at, title})를 앞 구간 끝과 같게 녹화 전에 다시 띄운다
+  if (spec.guide !== undefined) { const g = ctx.draw.pen(GUIDE, (x, y) => c.move(x, y)); await g.show('g1', 'g2', 'g3'); if (spec.guide) await g.ring(spec.guide); }
+  if (spec.note) await ctx.draw.note(spec.note.lines, {title: spec.note.title, at: spec.note.at});
   await c.installPointer(ctx.prev ? null : ptr);
   await ctx.begin();
   for (const q of spec.cues) {
@@ -52,7 +55,14 @@ export const seg = spec => {
    if ((await c.serial(() => codexScrollX(ctx.p))).length) throw Error(spec.name + ': 구간 끝에 Codex 답의 표가 옆으로 굴려진 채 남음 — 그 구간 안에서 왼쪽 끝으로 돌려놓는다 (segs/wg-common.mjs)');
    if (await c.serial(() => ctx.p.evaluate(edScrollX)) > 0.5) throw Error(spec.name + ': 구간 끝에 편집기가 옆으로 굴려진 채 남음 — 그 구간 안에서 왼쪽 끝으로 돌려놓는다 (segs/wg-common.mjs)');
   }
-  return {segment: spec.name, next: spec.next ?? '', aiRequests: w.asks, ...(w.ans ? {answer: w.ans.message, codexMs: w.ans.ms, used: w.ans.used} : {}), waitLines: w.waited, ...(w.nosend ? {nosend: true} : {})};
+  // 구간 끝: 마지막 말이 끝나고 꼬리를 둔 뒤 남은 강조 · 길잡이 · 글상자를 걷는다. cut = 걷기 직전 시각(encode.py가 거기까지만 쓴다 — 다음 구간이 녹화 전에 같은 그림을 다시 띄우므로 이음새에서 그림이 깜빡이지 않는다)
+  await speechEnd(ctx); if (!ctx.rehearsal) await ctx.sleep(PAUSE.tail);
+  const open0 = ctx.draw.marks.filter(h => h.end == null), n0 = ctx.draw.log.length, left = ctx.draw.left();
+  await c.clearEmph();
+  if (left.some(x => x.includes('펜 그림'))) { if (!left.some(x => x.includes(GUIDE.id))) throw Error(spec.name + ': 구간 끝에 길잡이가 아닌 ' + left.join(' · ') + '이 떠 있음 — 그 큐 안에서 걷는다 (segs/wg-common.mjs)'); await c.pen(GUIDE).hide(); }
+  if (left.includes('글상자')) await c.note(null);
+  const times = [...open0.map(h => h.end), ...ctx.draw.log.slice(n0).map(l => l.time)].filter(t => t != null), cut = times.length ? Math.max(0, Math.round(Math.min(...times) - 40)) : null;
+  return {segment: spec.name, cut, next: spec.next ?? '', aiRequests: w.asks, ...(w.ans ? {answer: w.ans.message, codexMs: w.ans.ms, used: w.ans.used} : {}), waitLines: w.waited, ...(w.nosend ? {nosend: true} : {})};
  };
  run.spec = spec; return run;
 };
@@ -311,7 +321,7 @@ export const reopenFolder = async (c, ctx) => {
  await settled(c, ctx, at0, true);
 };
 
-// ── Codex ── 한 편이 대화 하나로 이어진다(대본에 새 대화를 여는 조작이 없다). ask = 입력칸에 부탁 글 넣기, send = 보내기, hold = 답이 끝날 때까지(기다림 말 · 승인 창).
+// ── Codex ── 한 편이 대화 하나로 이어진다(대본에 새 대화를 여는 조작이 없다). ask = 입력칸에 부탁 글 넣기, along = 말에 맞춰 한 구절씩 써 넣고 보내기, send = 보내기, hold = 답이 끝날 때까지(기다림 말 · 승인 창).
 export const ask = text => async (c, ctx) => {
  await codexFocus(c, ctx);
  if (text.length <= PASTE_OVER) return codexType(c, ctx, text);
@@ -320,6 +330,9 @@ export const ask = text => async (c, ctx) => {
  const t0 = Date.now(); await c.serial(() => ctx.p.keyboard.insertText(text)); rep(ctx, {op: 'type', target: 'Codex 입력칸(붙여넣기)', text, ms: Date.now() - t0});
  await ctx.sleep(400);
 };
+// 부탁을 쓰면서 말하고 말 끝에서 보낸다(lab-common askAlong · cutPairs) — 그 큐의 걸음은 [null, along('부탁 번호', [[말 속 구절, 그 조각의 끝 글], …, [마지막 구절]])]다(askAlong이 첫 구절을 스스로 기다린다). 앞에 다른 조작이 없는 큐는 at에 첫 구절을 준다.
+export const along = (no, cuts) => (c, ctx) => { const text = askNo(no); return askAlong(c, ctx, text, cutPairs(ctx.cueId, text, cuts), () => send(c, ctx)); };
+export const inp = (c, ctx) => codexFocus(c, ctx);   // Codex 입력칸을 누른다
 // 보낸 뒤에는 답 칸을 끝까지 굴린다 — 앞 답을 짚느라 위로 굴려 둔 채 보내면 패널이 새 부탁 · 진행 표시 · 답을 따라 내려가지 않아, 기다리는 동안 진행 표시가 화면에 없었다(06-2 wo02b-r1, 영상 V-13 「전송 → 정상 진행 신호 → 결과」).
 export const send = async (c, ctx) => {
  const w = ctx.__wg;
@@ -533,35 +546,27 @@ export const TOP = {top: true, css: '.verdict strong'};
 export const TOPS = phrase => ({top: true, css: '.verdict span', ...(phrase ? {phrase} : {})});
 
 // ── 화면 글(영어 화면) · 조건부 큐 ── 녹화 화면에서 글자가 다르면 여기만 고친다(미검증: 승인 창 · 폴더 닫기 · 최근 폴더 메뉴의 글자)
-export const UI = {allow: 'Allow once', approveCue: 'wg0415', file: 'File', closeFolder: 'Close Folder', openRecent: 'Open Recent', recentHas: 'wgp-ba8da7d5'};
+export const UI = {allow: 'Allow once', approveCue: null, file: 'File', closeFolder: 'Close Folder', openRecent: 'Open Recent', recentHas: 'wgp-f8e42da6'};
 // 결과 화면의 제목 앞머리(랩 actions.py COMMANDS의 이름)
 export const TITLE = {sources: '원자료와 모델', db: '랩 DB 준비', status: '모델과 DB 개수', expected: '기대 답', constraints: '유일 제약 걸기', probe: '넣기 전 실험', load: '모델 적재', repeat: '같은 적재 다시 실행',
  sensors: '설비별 센서', parts: '설비별 교체 부품', usage: '부품의 사용 설비', changes: '수정본 살펴보기', update: '수정본 반영', export: '그래프 저장', check: '구조 검사'};
 
 // ── 부탁 글(대본 조작 칸의 글 그대로 — 대본을 고치면 여기도 고친다) ──
-export const ASK = {
- wg0302: '파일은 바꾸지 말고 `data/model/schema.json`과 `graph.json`을 살펴봐 줘. 종류마다 몇 개인지, 관계는 몇 개이고 어느 쪽에서 어느 쪽으로 가는지, 식별자는 어떻게 지었는지 알려 주고, 원자료 줄 수와 다른 곳이 있으면 원자료 줄(파일:줄)로 까닭을 짚어 줘.',
- wg0409: '파일은 바꾸지 말고, 설비마다 한계가 없는 센서 · 교체 부품이 없는 구성 요소 · 원자료에 사내 품번과 다른 표기로 적힌 교체 부품이 몇 줄씩 있는지 표로 보여 줘. 예 줄은 파일:줄로 짚어 줘.',
- wg0411: '세 역량 질문의 기대 답 후보를 원자료와 제공 모델에서 찾아 근거 줄(파일:줄)과 함께 표로 보여 줘. ① 설비의 구성 요소마다 어떤 센서가 붙는가? ② 설비의 구성 요소마다 어떤 교체 부품이 들어가는가? ③ 부품을 어느 설비가 쓰고 그 설비의 상태는 무엇인가? 다른 표기(예전 품번 · 제조사 품번 · 표기 변형)나 원자료에 없는 품번으로 물으면 어떻게 무엇으로 구별되는가? 질문 1은 설비 HYD-01로, 질문 2는 설비 HYD-02로 물어 줘. 꼴은 `expected.csv` 빈 틀의 첫 줄을 따르고, 볼_열은 component · tag · quantity · limit · part · asset · status · note 가운데 그 줄에 맞는 이름으로 붙여 줘. 질문 1은 같은 설비로 볼_열이 component+tag, tag+quantity, tag+limit인 줄을 하나씩 두고(기대 답은 결과 줄마다 「값=값」), 한계가 없는 센서는 「없음」으로 적어 줘. 질문 2의 부품은 사내 품번으로 적고, 교체 부품이 없는 구성 요소는 빠지지 않게 품번 칸을 「없음」으로 적어 줘. 원자료에 없는 품번으로 물은 줄은 볼_열을 note로, 기대 답을 「원자료에 없는 품번」으로 적어 줘. 질문 3은 수정본에서 상태가 바뀌는 설비가 쓰는 부품과 그 부품의 다른 표기로 묻고, 수정본을 반영하기 전의 답으로 해 줘. 파일은 바꾸지 마.',
- wg0414: '방금 표에서 내가 근거 줄을 열어 본 질문 1의 HYD-01 component+tag 줄은 맞았어. 아래 세 가지를 고쳐서 표의 줄을 `expected.csv`에 적어 줘. ① 질문 2의 구성 요소는 원자료에 적힌 이름이 아니라 `data/model/graph.json`의 구성 요소 노드에 든 name으로 적어 줘. ② 질문 3은 줄마다 HYD-07 한 대만 적지 말고, 그 줄의 부품을 쓰는 설비를 모두 적어 줘. `data/components.csv`의 교체부품 칸을 한 줄씩 `data/part_aliases.csv`의 다른표기와 맞춰 사내 품번으로 바꾼 다음 모아 줘. ③ 질문 3에 사내 품번 P-CPL-ELM으로 묻는 줄을 다른 질문 3 줄과 같은 꼴로 더하고(②처럼 쓰는 설비를 모두), 원자료에 없는 품번 P-PMP-SEAL-X로 묻는 줄(볼_열 note, 기대 답 「원자료에 없는 품번」)도 더해 줘. 고치거나 더한 줄은 근거 줄과 함께 알려 줘. 내가 열어서 확인할게. 다른 파일은 바꾸지 마.',
- wg0488: 'expected.csv 근거 칸의 data/components.csv 줄 번호가 원자료와 다른 곳이 있어. HYD-04의 커플링은 33행인데 35로, HYD-04의 리턴 필터는 35행인데 36으로 적혔어. 근거 칸의 줄 번호를 원자료에서 다시 찾아 모두 맞춰 줘. 기대_답 칸과 다른 파일은 바꾸지 마.',
- wg0503: '`data/model/schema.json`의 종류(레이블)마다 식별자 `id`에 유일 제약을 거는 쿼리를 `constraints.cypher`에 작성해 줘. 다시 실행해도 오류가 나지 않게 IF NOT EXISTS를 쓰고 쿼리 끝에 ;를 붙여 줘. 데이터를 넣는 쿼리와 다른 파일은 아직 작성하지 마. 작성한 뒤 쿼리 한 줄이 무엇을 하는지 쉬운 말로 풀어 줘.',
- wg0604: '파일은 바꾸지 말고 예측해 줘. 식별자 id에 유일 제약이 걸린 그래프 DB에 ① 같은 노드를 CREATE로 두 번 넣으면 ② MERGE의 패턴에 id와 name을 함께 적었는데 name이 조금 다른 줄을 넣으면 ③ MERGE 패턴의 속성 이름을 id 대신 ID로 적으면 ④ 관계의 화살표를 모델과 거꾸로 넣으면 ⑤ 끝 노드가 아직 없는 관계를 넣으면, 각각 DB가 거절할지 받아 줄지와 그 까닭을 한 줄씩 말해 줘.',
- wg0703: '`load.cypher`에 쿼리 셋을 써 줘. ① Asset 노드: 행은 `data/equipment.csv`의 줄 그대로 넘어오니, `data/model/schema.json`에서 식별자를 무엇으로 짓고 어느 열을 어느 속성에 넣는지 찾아 그대로 옮겨 줘. 스키마에서 자료형이 날짜인 속성은 date(…)로 바꿔 넣어 줘. MERGE의 패턴에는 바뀌지 않는 식별자만 적고 나머지 값은 처음 만들 때만 넣어 줘(ON CREATE SET). ② 설비와 구성 요소를 잇는 관계 ③ 구성 요소와 부품을 잇는 관계: 양 끝 노드를 `schema.json`의 레이블과 식별자로 찾아 MERGE로 잇고, ③에는 관계에 붙는 값(row.props.source_text)도 처음 만들 때 넣어 줘. 노드 쿼리를 관계 쿼리보다 먼저 적고, 행은 $rows로 받고, 쿼리마다 바로 위에 `// 넣을 것: <종류 또는 관계 이름>`을 적어 줘. 다른 파일은 바꾸지 마.',
- wg0782: 'load.cypher의 관계 쿼리 두 개(HAS_COMPONENT · USES_PART)에서 양 끝 노드는 이미 넣은 노드를 찾기만 하게 MERGE 대신 MATCH로 바꿔 줘. 관계를 긋는 MERGE 줄과 ON CREATE SET은 그대로 두고, Asset 쿼리와 다른 파일은 바꾸지 마.',
- wg0801: '`query.cypher`에 질문 1만 작성해 줘. 설비 코드를 $ 자리 하나로 받아 그 설비의 구성 요소 이름(component)과 거기 붙은 센서의 태그(tag), 그 센서가 재는 물리량의 이름(quantity), 단위 · 정상값 · 한계(limit)를 돌려줘. 없는 한계를 0으로 채우지 마. 질문 2와 3은 내가 결과를 본 뒤 하나씩 요청할게.',
- wg0901: '`query.cypher`에 질문 2만 더해 줘. 설비 코드를 $ 자리 하나로 받아 그 설비의 구성 요소마다 이어진 교체 부품의 사내 품번(part)과 품명을 돌려줘. 교체 부품이 없는 구성 요소도 빠지지 않게 「없음」으로 돌려줘. 질문 1은 그대로 두고, 질문 3은 내가 결과를 본 뒤 요청할게.',
- wg1001: '`query.cypher`에 질문 3을 더해 줘. 먼저 사내 품번을 $ 자리 하나로 받아 그 부품의 사내 품번(part)과 그 부품을 쓰는 설비 코드(asset), 설비의 상태(status)를 돌려주는 쿼리만 써 줘. 질문 1 · 2는 그대로 둬.',
- wg1004: '결과 화면에서 「같음」이 아닌 줄이야: 물은 값 RF-10, 기대 답 HYD-01=가동 · HYD-02=가동 · HYD-03=가동 · HYD-04=가동 · HYD-07=예비(보관), 실제 결과 0줄. 왜 다른지 쿼리와 모델 파일로 설명해 줘. 먼저 파일은 바꾸지 마.',
- wg1006: '질문 3 쿼리가 부품의 다른 이름(other_codes)으로도 찾게 고쳐 줘. 원자료에 없는 품번이면 note 열에 「원자료에 없는 품번」이라고 한 줄 돌려줘. 질문 1 · 2는 그대로 둬.',
- wg1104: '파일은 바꾸지 말고 `data/changes/`의 수정본을 살펴봐 줘. 불용이 된 설비와 목록에서 빠진 센서를 그래프에 상태로 남길 때와 지울 때 질문 1 · 3의 답이 각각 어떻게 달라지는지, 그리고 그래프를 보는 사람이 무엇을 보고 무엇을 못 보게 되는지 견줘 줘. 센서를 상태로 남기려면 스키마에 무엇을 더 정해야 하는지도 알려 주고, 추천과 이유도 말해 줘.',
- wg1111: '두 지점을 정했어. 「불용 결정 설비」는 「상태만 바꿔 남긴다」로, 이유는 수정본이 삭제가 아니라 수정으로 적었고 팔리기 전까지는 공장에 있는 설비라 들어간 부품을 물을 일이 남아서이고 열어 본 근거 줄은 data/changes/2026-10-20/equipment_changes.csv:3이야. 그래서 달라지는 답은 질문 3에서 HYD-07이 「불용(매각 예정)」 상태로 계속 나오는 거야. 「목록에서 빠진 센서」는 「떼어 냈다는 상태로 남긴다」로, 이유는 있었는데 고장으로 떼어 낸 센서가 원래 없던 것처럼 보이면 안 되기 때문이고 열어 본 근거 줄은 data/changes/2026-10-20/sensor_changes.csv:3이야. 그래서 달라지는 답은 질문 1에서 HYD-01의 VS1이 「떼어 냄」 상태로 센서 목록에 남는 거야. `decisions.csv`의 두 지점 줄에 적어 줘. 다른 파일은 바꾸지 마.',
- wg1202: '`decisions.csv`의 내 선택대로 수정본을 반영한 뒤의 답으로 `expected.csv`의 질문 1 · 3 줄을 고치고, 수정본에 새로 등록된 표기로 물은 질문 3 줄을 하나 더해 줘. 질문 1은 목록에서 빠진 센서가 붙은 설비로 물은 줄을 두고, 센서를 상태로 남기기로 했으면 그 설비로 볼_열이 tag+status인 줄도 하나 더해 줘(상태가 없는 센서는 「없음」). 다른 파일은 바꾸지 말고, 반영한 뒤 종류마다 있어야 할 개수를 원자료와 수정본의 줄로 세어 알려 줘.',
- wg1207: '센서에 둘 상태 속성의 이름과 자료형, 필수 여부를 나에게 물어보고, 내 답대로 `schema_additions.csv`에 한 줄 적어 줘. 다른 파일은 바꾸지 마.',
- wg1208: '이름은 status, 자료형은 글자, 필수는 아니오로 해 줘. 이유는 떼어 낸 센서를 지우지 않고 남기려면 그 상태를 적을 자리가 있어야 해서이고, 열어 본 근거 줄은 data/changes/2026-10-20/sensor_changes.csv:3이야.',
- wg1210: '`query.cypher`의 질문 1이 방금 정한 센서의 상태 속성도 status 열로 돌려주게 고쳐 줘. 질문 2 · 3은 그대로 둬.',
- wg1212: '수정본을 `update.cypher`에 반영해 줘. 먼저 수정본의 열 이름을 모델의 어느 속성에 넣는지 표로 보여 줘. 쿼리마다 바로 위에 `// 반영할 것: <수정본 파일 이름> <변경>`을 적고 그 줄들을 $rows로 받아, 식별자로 노드를 찾아 수정본에 적힌 칸만 고쳐 줘(수정본에 없는 다른 속성은 건드리지 마). 설비 코드 같은 수정본의 값은 쿼리에 적지 말고 row의 칸으로 받아 줘. 수로 담을 값은 수로, 날짜로 담을 값은 날짜로 바꿔 넣고, 새 표기는 이미 있으면 다시 더하지 않게 해 줘. 불용 설비와 삭제 줄은 `decisions.csv`의 내 선택대로 하고(상태로 남기는 센서는 `schema_additions.csv`에 정한 속성에 적어 줘), 지우는 범위가 분명하지 않으면 쓰기 전에 물어봐.',
-};
+// 부탁 글: 정본 대본 「제작 확인용 — 부탁 글」의 번호 줄(① …)을 그대로 읽는다(대본이 한 곳의 주인 — 모듈에 사본을 두지 않는다)
+export const SCRIPT = 'D:/work/study/hyd-iot-edu-system/workspace/강의제작/산출물/통합반/실습/02회차/대본/07_실습_그래프구현과검증.md';
+const ASKS = asksIn(SCRIPT);
+export function askNo(no) { if (!ASKS[no]) throw Error('부탁 ' + no + ': 정본 대본 「부탁 글」에 이 번호 줄이 없음 (segs/wg-common.mjs askNo)'); return ASKS[no]; }
+// 길잡이: 오늘 할 일 세 칸을 작게 줄여 왼쪽 아래(탐색기 아래 빈 곳)에 둔 것 — 장마다 지금 칸에 동그라미(대본 wg0152 · wg0451 · wg0751 · wg1051). 자리는 리허설 프레임으로 맞춘다.
+export const GUIDE = {id: '길잡이', board: [56, 700, 366, 110], items: [
+ {id: 'g1', kind: 'box', at: [68, 730, 100, 50], text: '①\n넣는다', size: 0.42},
+ {id: 'g2', kind: 'box', at: [186, 730, 100, 50], text: '②\n묻는다', size: 0.42},
+ {id: 'g3', kind: 'box', at: [304, 730, 100, 50], text: '③\n고친다', size: 0.42},
+]};
+// 글상자 글(대본 조작 칸)
+export const QN = ['① 구성 요소마다 붙은 센서', '② 구성 요소마다 교체 부품', '③ 부품을 쓰는 설비와 그 상태'], QN_SET = [QN[0] + ' — HYD-01', QN[1] + ' — HYD-02', QN[2]];
+export const QN_AT = [460, 96], QN_CORNER = [60, 560];   // 편집기 위 · 구석(탐색기 칸, 길잡이 위)
+export const FIVE = ['같은 노드를 CREATE로 두 번', 'MERGE의 이름이 살짝 다름', 'id를 ID로', '화살표를 거꾸로', '끝 노드가 없는 관계'], FIVE_AT = [460, 96];
+export const SUM = ['MERGE로', '괄호 안엔 식별자만', '노드 먼저', '방향과 이름은 읽어서', '넣은 뒤 개수'];
 
 // ── 펜 그림(프레임 px 1920×1080 — 웹 VS Code의 편집기 칸은 가로 약 430~1340, 터미널은 아래 약 750부터. 결과 화면 구간의 그림은 결과 화면 위) ──
 // 여는 말: 모델 파일 두 장 → 그래프 DB → 보전팀의 질문과 답(원통 모양이 그림 층에 없어 「그래프 DB」 칸으로 그린다)
@@ -580,6 +585,7 @@ export const THREE = {id: '오늘 할 일 세 칸', board: [450, 140, 880, 500],
  {id: 's2', kind: 'box', at: [760, 230, 270, 96], text: '② 묻는다 ·\n기대 답과 맞춘다'},
  {id: 's3', kind: 'box', at: [1060, 230, 250, 96], text: '③ 바뀐 것만\n고친다'},
  {id: 'd1', kind: 'text', at: [590, 335], text: '✓', color: 'red', size: 1.5}, {id: 'd2', kind: 'text', at: [880, 335], text: '✓', color: 'red', size: 1.5}, {id: 'd3', kind: 'text', at: [1170, 335], text: '✓', color: 'red', size: 1.5},
+ {id: 'mine', kind: 'text', at: [500, 400], text: '정해서 시키고 · 읽고 · 맞춰 본다'},
  {id: 'l1', kind: 'text', at: [500, 420], text: '받기 전 — 들어갈 것을 정해 말한다'},
  {id: 'l2', kind: 'text', at: [500, 485], text: '받은 뒤 — 돌리기 전에 읽는다'},
  {id: 'l3', kind: 'text', at: [500, 550], text: '돌린 뒤 — 개수 · 기대 답에 댄다'},
@@ -682,6 +688,13 @@ export const predFig = () => ({id: 'Codex의 예측', board: [1215, 440, 485, 46
 // ── 찾는 글 표 ── 녹화한 답 · Codex가 쓴 파일 · 그 take의 결과 화면에 맞춰 여기만 고친다. 지금 값: 완성본 파일의 글자와 강사 길로 돌린 결과 화면(판정/녹화모듈_07.md 「확인한 것」).
 // Codex 답의 자리: '글 조각'(그 글자 자리) 또는 {css, has, exact, nth}(그 요소). 표는 table, 표의 줄 tr · 칸 td, 굵은 글은 strong, 목록은 li, 문단은 p(촬영준비 길 6). ※ 는 녹화 답을 받아 본 적 없는 어림.
 export const FIND = {
+ // ── 2026-11-30 쉬운 말 판: 새 큐가 짚는 대상 가운데 옛 표에 없던 것. 부탁 글이 시킨 꼴로 어림한 값이라 녹화한 답 · 결과 화면을 보고 이 줄들만 고친다(없거나 여럿이면 그 큐에서 멈춘다) ──
+ wg0355: {table: {css: 'table', has: 'TS1'}, row: {css: 'tr', has: 'TS1'}, line: 'HYD-01,TS1,', seat: '오일 쿨러', qty: '유온,℃', limit: '65'},   // ① 답의 1번 표 · TS1 줄, sensors.csv의 HYD-01 TS1 줄
+ wg0356: {table: {css: 'table', has: 'RF-10'}, rf: {css: 'tr', has: 'RF-10'}, none: {css: 'tr', has: 'P-PMP-SEAL-X'}},   // ① 답의 3번 표
+ wg0358: {pair: {sec: '질문마다 내가 정한 기대 답', card: '질문 1', cardHas: true, css: 'li', has: '+'}},   // expected 결과 화면 1번 카드의 「구성요소+센서」 줄
+ wg0953: {same: 'P-RTN-FLT → asset+status', rf: 'RF-10 → asset+status', none: 'P-PMP-SEAL-X → note', h07: 'HYD-07=예비(보관)', h07new: 'HYD-07=불용(매각 예정)', added: 'FB-6205-2RS → asset+status'},   // usage 결과 화면 대조 표의 둘째 칸(물은 값 → 볼_열) — 열 이름은 expected.csv에 Codex가 적은 이름
+ wg1056: {note: ['equipment_changes.csv — 변경: 수정', 'HYD-07 · 상태 → 불용(매각 예정)']},
+ wg1156: {h07: '3,P-RTN-FLT', status: '불용(매각 예정)', ts: 'VS1=떼어 냄', added: '3,FB-6205-2RS'},   // ⑭가 고친 expected.csv의 줄
  // 2장 결과 화면(sources · db)
  wg0202: {top: TOP, map: {sec: '사용할 모델 — 종류마다 인스턴스 수와 관계', css: '.gbox'}},
  wg0206: {top: TOP, model: {barcol: 'a'}, lab: {barcol: 'b'}, zero: {bar: '노드', col: 'b'}},
@@ -797,19 +810,17 @@ export const FIND = {
 const D = ['none', 'empty', 'constrained', 'loaded', 'updated'];
 export const ORDER = [
  ['wg-01', 0, 'say', [], 0], ['wg-02a', 0, 'run', ['python run.py'], 0], ['wg-02b', 1, 'result', [], 0], ['wg-02c', 0, 'run', ['python run.py db'], 1], ['wg-02d', 1, 'result', [], 1],
- ['wg-03a', 0, 'ask', [], 1], ['wg-03b', 0, 'view', [], 1],
- ['wg-04a', 0, 'ask', [], 1], ['wg-04b', 0, 'view', [], 1], ['wg-04c', 0, 'ask', [], 1], ['wg-04d', 0, 'view', [], 1], ['wg-04e', 0, 'ask', [], 1], ['wg-04f', 0, 'view', [], 1], ['wg-04g', 0, 'ask', [], 1], ['wg-04h', 0, 'view', ['python run.py expected'], 1], ['wg-04i', 1, 'result', [], 1],
- ['wg-05a', 0, 'ask', [], 1], ['wg-05b', 0, 'view', ['python run.py constraints'], 2], ['wg-05c', 1, 'result', [], 2],
- ['wg-06a', 0, 'ask', [], 2], ['wg-06b', 0, 'view', ['python run.py probe'], 2], ['wg-06c', 1, 'result', [], 2],
- ['wg-07a', 0, 'ask', [], 2], ['wg-07b', 0, 'view', [], 2], ['wg-07c', 0, 'ask', [], 2], ['wg-07d', 0, 'view', ['python run.py load'], 3], ['wg-07e', 1, 'result', [], 3], ['wg-07f', 0, 'run', ['python run.py repeat'], 3], ['wg-07g', 1, 'result', [], 3],
- ['wg-08a', 0, 'ask', [], 3], ['wg-08b', 0, 'view', ['python run.py sensors'], 3], ['wg-08c', 1, 'result', [], 3],
- ['wg-09a', 0, 'ask', [], 3], ['wg-09b', 0, 'view', ['python run.py parts'], 3], ['wg-09c', 1, 'result', [], 3],
- ['wg-10a', 0, 'ask', [], 3], ['wg-10b', 0, 'view', ['python run.py usage'], 3], ['wg-10c', 1, 'result', [], 3], ['wg-10d', 0, 'ask', [], 3], ['wg-10e', 0, 'view', [], 3], ['wg-10f', 0, 'ask', [], 3], ['wg-10g', 0, 'view', ['python run.py usage'], 3], ['wg-10h', 1, 'result', [], 3],
- ['wg-11a', 0, 'run', ['python run.py changes'], 3], ['wg-11b', 1, 'result', [], 3], ['wg-11c', 0, 'ask', [], 3], ['wg-11d', 0, 'view', [], 3], ['wg-11e', 0, 'ask', [], 3], ['wg-11f', 0, 'view', ['python run.py changes'], 3], ['wg-11g', 1, 'result', [], 3],
- ['wg-12a', 0, 'ask', [], 3], ['wg-12b', 0, 'view', [], 3], ['wg-12c', 0, 'ask', [], 3], ['wg-12d', 0, 'ask', [], 3], ['wg-12e', 0, 'view', [], 3], ['wg-12f', 0, 'ask', [], 3], ['wg-12g', 0, 'view', [], 3], ['wg-12h', 0, 'ask', [], 3],
- ['wg-12i', 0, 'view', ['python run.py update'], 4], ['wg-12j', 1, 'result', [], 4], ['wg-12k', 0, 'run', ['python run.py status'], 4], ['wg-12l', 1, 'result', [], 4], ['wg-12m', 0, 'run', ['python run.py repeat'], 4], ['wg-12n', 1, 'result', [], 4],
- ['wg-12o', 0, 'run', ['python run.py sensors'], 4], ['wg-12p', 1, 'result', [], 4], ['wg-12q', 0, 'run', ['python run.py usage'], 4], ['wg-12r', 1, 'result', [], 4],
- ['wg-13a', 0, 'run', ['python run.py db'], 4], ['wg-13b', 1, 'result', [], 4], ['wg-13c', 0, 'run', ['python run.py export', 'python run.py check'], 4], ['wg-13d', 1, 'result', [], 4], ['wg-13e', 0, 'say', [], 4],
+ ['wg-03a', 0, 'say', [], 1], ['wg-03b', 0, 'ask', [], 1], ['wg-03c', 0, 'view', [], 1], ['wg-03d', 0, 'ask', [], 1], ['wg-03e', 0, 'run', ['python run.py expected'], 1], ['wg-03f', 1, 'result', [], 1],
+ ['wg-04a', 0, 'ask', [], 1], ['wg-04b', 0, 'view', ['python run.py constraints'], 2], ['wg-04c', 1, 'result', [], 2],
+ ['wg-05a', 0, 'ask', [], 2], ['wg-05b', 0, 'view', ['python run.py probe'], 2], ['wg-05c', 1, 'result', [], 2],
+ ['wg-06a', 0, 'ask', [], 2], ['wg-06b', 0, 'view', ['python run.py load'], 3], ['wg-06c', 1, 'result', [], 3], ['wg-06d', 0, 'run', ['python run.py repeat'], 3], ['wg-06e', 1, 'result', [], 3],
+ ['wg-07a', 0, 'ask', [], 3], ['wg-07b', 0, 'view', ['python run.py sensors'], 3], ['wg-07c', 1, 'result', [], 3],
+ ['wg-08a', 0, 'ask', [], 3], ['wg-08b', 0, 'view', ['python run.py parts'], 3], ['wg-08c', 1, 'result', [], 3],
+ ['wg-09a', 0, 'ask', [], 3], ['wg-09b', 0, 'view', ['python run.py usage'], 3], ['wg-09c', 1, 'result', [], 3], ['wg-09d', 0, 'ask', [], 3], ['wg-09e', 0, 'ask', [], 3], ['wg-09f', 0, 'view', ['python run.py usage'], 3], ['wg-09g', 1, 'result', [], 3],
+ ['wg-10a', 0, 'run', ['python run.py changes'], 3], ['wg-10b', 1, 'result', [], 3], ['wg-10c', 0, 'ask', [], 3], ['wg-10d', 0, 'view', [], 3], ['wg-10e', 0, 'ask', [], 3], ['wg-10f', 0, 'run', ['python run.py changes'], 3], ['wg-10g', 1, 'result', [], 3],
+ ['wg-11a', 0, 'ask', [], 3], ['wg-11b', 0, 'ask', [], 3], ['wg-11c', 0, 'ask', [], 3], ['wg-11d', 0, 'ask', [], 3], ['wg-11e', 0, 'view', ['python run.py update'], 4], ['wg-11f', 1, 'result', [], 4],
+ ['wg-11g', 0, 'run', ['python run.py repeat'], 4], ['wg-11h', 1, 'result', [], 4], ['wg-11i', 0, 'run', ['python run.py sensors'], 4], ['wg-11j', 1, 'result', [], 4], ['wg-11k', 0, 'run', ['python run.py usage'], 4], ['wg-11l', 1, 'result', [], 4],
+ ['wg-12a', 0, 'run', ['python run.py export', 'python run.py check'], 4], ['wg-12b', 1, 'result', [], 4],
 ].map(([seg, page, kind, cmds, db]) => ({seg, page, kind, cmds, db: D[db]}));
 export const STAGES = D;
 export const FEATURES = ['constraints.cypher', 'decisions.csv', 'expected.csv', 'load.cypher', 'query.cypher', 'schema_additions.csv', 'update.cypher'].map(f => 'app/features/' + f);

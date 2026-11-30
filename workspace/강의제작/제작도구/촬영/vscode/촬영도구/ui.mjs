@@ -22,6 +22,8 @@ export function installPointerInPage(pos){
    a.onfinish=()=>{e.style.transform=`translate(${x}px,${y}px)`;a.cancel();if(window.__glide===a)window.__glide='hold';};};
 }
 
+// c.typeFast가 글자 하나를 넣는 데 걸리는 실제 시간(ms) — 적은 쉼 30~45ms에 Windows 타이머와 호출이 얹힌 값(리허설 기록 17개의 중앙값 51.4). 글이 말 안에 다 들어가는지 셈하는 데 쓴다(segs/lab-common.mjs askAlong).
+export const TYPE_MS=52;
 export async function vscode(ctx){
  const raw=ctx.p,sleep=ctx.sleep,q1=fn=>ctx.serial(fn);
  const gs={lastMoveEnd:0};
@@ -72,7 +74,8 @@ export async function vscode(ctx){
  c.type=async(text,aside)=>{if(aside)await c.move(aside.x,aside.y);await gate();await hlEnd('입력');let i=0;for(const ch of text){await q1(()=>raw.keyboard.insertText(ch));await sleep([70,85,60,95,75][i++%5]);}};
  c.key=async k=>{await gate();await hlEnd('입력');await q1(()=>raw.keyboard.press(k));await sleep(200);};
  // 터미널: 열려 있지 않으면 Ctrl+` 로 연다. 명령은 typeKeys 뒤 Enter(터미널은 insertText로 넣은 글자를 받지 않는다).
- c.typeKeys=async text=>{await gate();await hlEnd('입력');await q1(()=>raw.keyboard.type(text,{delay:45}));};
+ // before를 주면 글자마다 치기 직전에 그것을 부른다(초점 검사 — Codex가 일하는 동안 웹뷰가 초점을 가져가면 남은 글자가 Codex 입력칸으로 간다).
+ c.typeKeys=async(text,before)=>{await gate();await hlEnd('입력');if(!before)return q1(()=>raw.keyboard.type(text,{delay:45}));for(const ch of text){await before();await q1(()=>raw.keyboard.type(ch));await sleep(30);}};
  c.terminalOpen=async()=>{const open=await q1(()=>raw.evaluate(()=>!!document.querySelector('.terminal-wrapper')?.checkVisibility()));if(!open)await c.key('Control+Backquote');await sleep(1500);};
  // 오른쪽 버튼(VS Code 탐색기 Copy·Paste 메뉴). 메뉴 항목은 clickSel('.context-view .action-label','Copy')로 누른다.
  c.rightClickSel=async(selector,text)=>{const q=await c.hoverSel(selector,text);await gate();await q1(()=>raw.mouse.click(q.x,q.y,{button:'right'}));await sleep(400);};
@@ -85,8 +88,8 @@ export async function vscode(ctx){
  c.explorerRow=async(name,level)=>q1(()=>raw.evaluate(({name,level})=>{const r=[...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].filter(e=>e.getAttribute('aria-level')===String(level)&&e.querySelector('.label-name')?.textContent.trim()===name);if(r.length!==1)return{error:`explorer ${name} level ${level} matched ${r.length}`};const b=r[0].querySelector('.label-name').getBoundingClientRect();return{x:b.x+b.width/2,y:b.y+b.height/2};},{name,level})).then(r=>{if(r.error)throw Error(r.error);return r;});
  // 편집기에서 글이 정확히 text로 시작하는 줄의 끝(글 오른쪽 6px)을 누른다 — 그 줄 끝에 커서가 놓인다.
  c.lineEnd=async text=>{const q=await q1(()=>raw.evaluate(text=>{const ls=[...document.querySelectorAll('.editor-instance .view-lines .view-line')].filter(e=>e.textContent.replace(/ /g,' ').startsWith(text));if(ls.length!==1)return{error:`line ${text} matched ${ls.length}`};const sp=ls[0].querySelector('span');const b=sp.getBoundingClientRect();return{x:b.right+6,y:b.y+b.height/2};},text));if(q.error)throw Error(q.error);await c.clickAt(q.x,q.y);};
- // 빠른 입력(표 행처럼 긴 기록). 글자당 30~45ms.
- c.typeFast=async text=>{await gate();await hlEnd('입력');let i=0;for(const ch of text){await q1(()=>raw.keyboard.insertText(ch));await sleep([32,40,36,45][i++%4]);}};
+ // 빠른 입력(표 행처럼 긴 기록). 글자당 쉼 30~45ms, 실제로는 TYPE_MS. before는 typeKeys와 같다.
+ c.typeFast=async(text,before)=>{await gate();await hlEnd('입력');let i=0;for(const ch of text){if(before)await before();await q1(()=>raw.keyboard.insertText(ch));await sleep([32,40,36,45][i++%4]);}};
  // 스크롤 영역을 부드럽게 굴린다(브라우저 smooth 스크롤). 화살표는 그 영역 안 빈 곳(at)으로 먼저 옮긴다.
  c.scrollBy=async(selector,dy,at)=>{if(at)await c.move(at.x,at.y);await hlEnd('굴리기');await q1(()=>raw.evaluate(({selector,dy})=>document.querySelector(selector).scrollBy({top:dy,behavior:'smooth'}),{selector,dy}));await sleep(900);};
  c.scrollTo=async(selector,top,at)=>{if(at)await c.move(at.x,at.y);await hlEnd('굴리기');await q1(()=>raw.evaluate(({selector,top})=>document.querySelector(selector).scrollTo({top,behavior:'smooth'}),{selector,top}));await sleep(900);};

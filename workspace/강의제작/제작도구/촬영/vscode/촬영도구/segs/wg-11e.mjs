@@ -1,9 +1,11 @@
+// 07편 구간 11e(첫 페이지): ⑯ 답의 짝 표(설비코드 · 설비명 · 상태) → update.cypher의 설비 수정 쿼리(MATCH · SET) → 터미널에 python run.py update. 찾는 글은 FIND.wg1215 · wg1216(녹화한 답 · 쿼리 글자에 맞춘다).
+// 시작: wg-11d 끝. 끝: 터미널에 update 출력. 랩 DB: 적재 → 수정본 반영.
 import * as W from './wg-common.mjs';
-const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, closeFolder, reopenFolder, ask, send, IU, X, XK, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, TOP, TOPS, TITLE, ASK, FIND: F} = W;
-// 07편 구간 11e(첫 페이지 — Codex 요청, 리허설은 WG_NOSEND=1): 고른 두 길과 이유 · 근거 줄 · 바뀌는 답을 결정 표에 적게 한다(긴 글이라 붙여 넣는다).
-// 시작: wg-11d 끝. 끝: 답이 다 선 화면.
-export default seg({name: 'wg-11e', page: 0, kind: 'ask', next: 'wg-11f: decisions.csv · python run.py changes',
+const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
+const t = F.wg1215, q = F.wg1216;
+export default seg({name: 'wg-11e', page: 0, kind: 'view', guide: 'g3', next: 'wg-11f: 결과 화면 F5',
  cues: [
-  {id: 'wg1111', at: '고른 것은 결정 표에', steps: [[null, ask(ASK.wg1111)], ['Codex가 적게 해요', send]]},
-  {hold: {lines: [], allow: ['decisions.csv']}},
+  {id: 'wg1159', at: '짝지은 표가 먼저 왔네요', steps: [[null, X(t.table, 'box', {clipOk: true})], ['설비코드 열은 설비 노드를', XR(t.id, t.eq)], ['설비명은 name으로', XR(t.name, t.eq)], ['상태는 status로', XR(t.status, t.eq)],
+   ['쿼리는 설비 수정 줄을 받는', all(XL(t.eq), open('update.cypher', 3), L(q.marks[0], 'band'))], ['Asset을 MATCH로 찾고', ED('MATCH', 'underline', {after: q.marks[0]})], ['SET으로 수정본의 값을', ED(q.set, 'underline')]]},
+  {id: 'wg1160', at: 'update로 돌려 봅니다', steps: [[null, cmd('python run.py update')], [END, enter], [null, ran()]]},
  ]});

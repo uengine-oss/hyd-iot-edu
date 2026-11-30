@@ -1,12 +1,10 @@
+// 07편 구간 10b(둘째 페이지 — PAGE=1): 결과 화면 F5(말 앞) — 수정본 카드 다섯 장을 말에 맞춰. 찾는 글은 FIND.wg1102.
+// 시작: 둘째 페이지에 09g의 결과 화면(부품의 사용 설비), output/result.html = changes. 끝: 같은 화면.
 import * as W from './wg-common.mjs';
-const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, closeFolder, reopenFolder, ask, send, IU, X, XK, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, TOP, TOPS, TITLE, ASK, FIND: F} = W;
-const REL = P(W.REL);
-// 07편 구간 10b(첫 페이지): 작은 질문 3 쿼리를 읽고(화살표 머리는 넣을 때 그은 그대로) python run.py usage. 찾는 글은 FIND.wg1002(「// 질문 3」 아래에서만 찾는다).
-// 시작: wg-10a 끝. 끝: 터미널에 usage 출력.
-const f = F.wg1002, q = {after: f.after};
-export default seg({name: 'wg-10b', page: 0, kind: 'view', next: 'wg-10c: 결과 화면 F5',
+const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
+const h = F.wg1102;
+export default seg({name: 'wg-10b', page: 1, kind: 'result', next: 'wg-10c: 남길지 지울지 묻기',
  cues: [
-  {id: 'wg1002', at: '짧은 쿼리가 왔습니다', steps: [[null, all(tab('query.cypher'), EDL(f.from, f.to, 'band'))], ['사내 품번이 받은 값과 같은', ED(f.part, 'underline', q)], ['사내 품번과 설비 코드, 설비의 상태를', L(f.ret, 'underline')],
-   ['화살표 머리도 봐야죠', REL.show(...W.REL_ALL)], ['머리는 넣을 때 그은 그대로', ED(f.head, 'box', {...q, inside: f.heads[0]})], [null, ED(f.head, 'box', {...q, inside: f.heads[1], keep: true})], [null, PE('has', 'box', {keep: true})], [null, PE('uses', 'box', {keep: true})],
-   ['usage로 돌려', all(REL.hide(), cmd('python run.py usage'))], ['볼게요', enter], [null, ran()]]},
+  {id: 'wg1052', at: '수정본은 다섯 줄입니다', before: f5(TITLE.changes), steps: [[null, R(h.top, 'underline')], ['HYD-02는 설비 이름이', R({card: h.name[0], css: 'li', has: h.name[1]}, 'underline')], ['이동식 예비 설비인 HYD-07은', R({card: h.h7[0], css: 'li', has: h.h7[1]}, 'underline')],
+   ['팬 베어링에는 새 번호가', R({card: h.fb}, 'box')], ['HYD-01의 팬 진동 센서는', R({card: h.vs1}, 'box')], ['HYD-04의 압력 센서는', R({card: h.ps1[0], css: 'li', has: h.ps1[1]}, 'underline')]]},
  ]});

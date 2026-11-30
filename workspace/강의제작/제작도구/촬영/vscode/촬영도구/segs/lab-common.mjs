@@ -7,12 +7,14 @@
 //  ② 글 · 키를 보내기 직전에 입력 초점을 본다. 터미널 글은 터미널, 편집기 글은 편집기에서만, Enter는 터미널 · 탐색기 · 명령 창에서만 보낸다.
 //     Codex 웹뷰(iframe)나 다른 곳에 초점이 있으면 fail로 멈춘다 — 글이 Codex 입력칸으로 가서 전송되지 않게 한다.
 //  ③ ctx.say를 감싸 지금 큐의 글과 시작 시각을 들고 있다. 한 큐 안의 둘째 조작은 고정 sleep 대신 atPhrase(ctx, '구절')로 그 구절을 말할 때 한다.
+//     구절 시각은 글자 비율 어림이고, 긴 큐에서는 실제 말과 4초까지 어긋난다(받아쓰기 실측 6큐). <work>/말시각/<큐>.json(../말시각.py)이 있는 큐는 그 실제 시각을 쓴다.
 //     dry는 at 구절이 큐 JSON(LABS의 cues)의 글에 차례대로 있는지 본다. 말만 하는 큐는 op 'say' 한 줄로 세어, dry.json의 cues가 그 구간의 큐 수와 같다.
 //  ④ 강조 · 펜 그림 · 글상자(../draw.mjs — c.emph · c.clearEmph · c.pen · c.note)도 조작으로 세어 ctx.report에 op 'emph' · 'pen' · 'note'로 남긴다.
 //     자주 짚는 대상은 아래 em.line · em.term · em.row · em.codex로 만든다.
 
 import fs from 'node:fs/promises';
-import {vscode} from '../ui.mjs';
+import {readFileSync} from 'node:fs';
+import {vscode, TYPE_MS} from '../ui.mjs';
 import {openPage, folderUrl, VIEW, NAV} from '../page.mjs';
 
 // 페이지가 읽는 화면 폭(innerWidth). 녹화 브라우저의 실제 픽셀 폭 2304를 배율로 나눈 값이다(../config.json viewport — 1843 × 1.2497은 올림되어 2304가 되고, 페이지는 1844로 읽는다).
@@ -38,10 +40,12 @@ export const LABS = {
  p209: {dir: 'D:/HYD-Practice/p209p-d3849a15/condition-table-lab', zip: OUT + '실전반/실습/02회차/랩/condition-table-lab.zip', features: 5, cues: '실전_02_09_조치조건표_큐.json'},
  p305: {dir: 'D:/HYD-Practice/p305p-a187ceba/action-review-lab', zip: OUT + '실전반/실습/03회차/랩/action-review-lab.zip', features: 5, cues: '실전_03_05_조치검토_큐.json'},
  p307: {dir: 'D:/HYD-Practice/p307p-e0076eb3/condition-extract-lab', zip: OUT + '실전반/실습/03회차/랩/condition-extract-lab.zip', features: 8, cues: '실전_03_07_지식추출_큐.json'},
- wv: {dir: 'D:/HYD-Practice/wvp-4f7cf853/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 7, cues: '통합_02_06-1_VSCode랩시작하기_큐.json', readme: false},
+ // 06-1만 v64 폴더에서 찍는다: 9장이 다시 여는 찍어 둔 Codex 대화(wv08-b2)가 이 폴더에 묶여 있고, 다시 쓰는 5 ~ 8 · 10장 터미널에 이 폴더 이름이 보인다.
+ // 06-1 화면에 나오는 자료 일곱과 AGENTS.md 1 ~ 8행은 v68과 바이트까지 같다. ZIP은 git 9f2199dba의 판을 녹화 원본 자리에 꺼내 둔 것(메인 2026-11-30).
+ wv: {dir: 'D:/HYD-Practice/wvp-4f7cf853/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v64_4f7cf853.zip', features: 7, cues: '통합_02_06-1_VSCode랩시작하기_큐.json', readme: false},
  // wo = 06-2는 06-1을 찍은 그 폴더에 이어 찍는다(학생이 06-1에서 연 폴더에서 설계를 시작한다). 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
- wo: {dir: 'D:/HYD-Practice/wvp-4f7cf853/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 7, cues: '통합_02_06-2_온톨로지설계_큐.json', readme: false},
- wg: {dir: 'D:/HYD-Practice/wgp-ba8da7d5/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 7, cues: '통합_02_07_그래프구현과검증_큐.json', readme: false},
+ wo: {dir: 'D:/HYD-Practice/wvp-12a5d8ec/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 7, cues: '통합_02_06-2_온톨로지설계_큐.json', readme: false},
+ wg: {dir: 'D:/HYD-Practice/wgp-f8e42da6/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 7, cues: '통합_02_07_그래프구현과검증_큐.json', readme: false},
  // ws = 06-2 4장을 랩 한 바퀴 5분으로 줄인 예시(판정/샘플5분_대본.md). 폴더는 06-2 2 · 3장을 학생 역 Codex로 마친 상태로 만든 뒤 쓰고(app/features의 표를 Codex가 채웠다), 그 상태의 사본을 옆 폴더 _3장끝/에 둔다.
  // resetLab은 output/을 지우므로 첫 구간(결과 화면) 전에 녹화 밖에서 python run.py design을 다시 돌린다. 요청 구간을 다시 찍으려면 _3장끝/의 features를 되돌려 놓는다.
  ws: {dir: 'D:/HYD-Practice/wsp-c9e8ebbb/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 6, cues: '통합_02_샘플5분_큐.json', readme: false},
@@ -387,6 +391,86 @@ export async function codexType(c, ctx, text) {
  if (await c.serial(() => ctx.p.evaluate(zoneInPage)) !== 'codex') throw Error((ctx.cueId ?? '(큐 밖)') + ': 입력 초점이 Codex가 아님 — 글을 보내지 않고 멈춤 (segs/lab-common.mjs codexType)');
  const t0 = Date.now(); await c.typeFast(text); ctx.report?.push({cue: ctx.cueId, op: 'type', target: 'Codex 입력칸', text, ms: Date.now() - t0, fail: false});
 }
+// 부탁을 쓰면서 말한다(영상 V-13 「부탁 글을 말없이 써 넣지 않는다」): 말의 구절마다 글 한 조각씩 입력칸에 써 넣고, 말 끝에서 보낸다. ctx.say의 조작 안에서 쓰고 at은 첫 구절이다.
+//   await ctx.say('wo0261', async () => { since = await askAlong(c, ctx, 부탁글, 짝, () => send(c, ctx)); }, {at: 짝[0][0]});
+// 짝 = [[말 속 구절, 써 넣을 글 조각], …] — 구절은 말의 차례, 조각은 글의 차례이고 조각을 이은 글이 부탁 글과 글자까지 같아야 한다. 조각은 그 구절을 말하기 시작할 때(말 시각 + 0.25초)부터 들어가 글이 말보다 앞서지 않고, 앞 조각이 길면 뒤 조각은 그만큼 밀린다.
+// send = 그 편의 보내기(wo-common · wg-common의 send — WO_NOSEND · WG_NOSEND는 거기서 걸린다). 돌려주는 값 = send가 돌려준 값(보낸 시각).
+// 보내기 전에 큐 id를 대며 멈추는 것: 말 시각이 없음(녹화) · 글에 줄바꿈이 있음(입력칸이 insertText의 줄바꿈을 Enter로 읽어 보내기를 시작한다 — 촬영준비 「함정」) · 짝을 이은 글이 부탁 글과 다름 · 구절이 말에 차례대로 없음 ·
+// 글이 말 끝까지 다 들어갈 수 없음(글자당 TYPE_MS로 셈 — 여기까지는 한 글자도 넣기 전) · 입력칸에 남은 글 · 초점이 Codex가 아님(글자마다 봄) · 넣은 글이 입력칸 글과 다름 · 다 넣었을 때 말이 이미 끝남.
+export const SAY_MS = 133;   // 말 길이 어림: 큐 글 한 글자에 걸리는 때(음성 406큐의 평균)
+export async function askAlong(c, ctx, ask, pairs, send) {
+ const q = ctx.__cue, no = why => { ctx.report?.push({cue: ctx.cueId, op: 'askAlong', target: 'Codex 입력칸', fail: true, why}); throw Error((ctx.cueId ?? '(큐 밖)') + ': ' + why + ' (segs/lab-common.mjs askAlong)'); };
+ if (!q || q.id !== ctx.cueId) no('ctx.say의 조작 안에서, at을 첫 구절로 주고 쓴다');
+ if (!Array.isArray(pairs) || !pairs.length || pairs.some(x => !Array.isArray(x) || x.length !== 2 || x.some(s => typeof s !== 'string' || !s))) no('짝이 [[말 속 구절, 글 조각], …] 꼴이 아님');
+ if (!ctx.rehearsal && !q.marks) no('말 시각이 없음 — 글자 비율 어림으로는 글이 말보다 몇 초 앞설 수 있다. 말시각.py로 이 큐의 말 시각을 만든 뒤 찍는다');
+ if (/[\r\n]/.test(ask)) no('부탁 글에 줄바꿈이 있음 — Codex 입력칸이 줄바꿈을 Enter로 읽어 보내기를 시작한다. 한 문단으로 쓴다');
+ const joined = pairs.map(x => x[1]).join('');
+ if (joined !== ask) { let i = 0; while (joined[i] === ask[i]) i++; no('짝을 이은 글이 부탁 글과 ' + (i + 1) + '번째 글자부터 다름 — 짝 「…' + joined.slice(Math.max(0, i - 12), i + 12) + '…」, 부탁 글 「…' + ask.slice(Math.max(0, i - 12), i + 12) + '…」'); }
+ // 시간 셈: 조각마다 (구절을 말하기 시작하는 때 + 0.25초, 앞 조각이 끝나는 때) 가운데 늦은 때부터 글자당 TYPE_MS(첫 조각은 입력칸을 누르는 0.7초 뒤). 말 길이는 음성 · 말 시각, 둘 다 없는 리허설은 글자 수로 어림한다(SAY_MS).
+ const dur = q.dur || q.said || q.text.length * SAY_MS, fit = alongFit({text: q.text, dur, marks: q.marks, from: q.from}, pairs);
+ if (fit.error) no(fit.error);
+ const {end, late} = fit;
+ if (end > dur - 250) no('글이 말 끝까지 다 들어가지 못함 — 말 ' + (dur / 1000).toFixed(1) + '초, 글이 끝나는 때 ' + (end / 1000).toFixed(1) + '초(글자당 ' + TYPE_MS + 'ms). 구절을 앞으로 옮기거나 글을 줄인다');
+ ctx.commitAt = 0; await codexFocus(c, ctx);   // 구절이 시작할 때 누르고 쓴다(ctx.say · atPhrase가 정한 「구절 끝 250ms 전」을 쓰지 않는다)
+ const left = await composerText(ctx); if (left) no('입력칸에 남은 글이 있음 — 「' + left.slice(0, 40) + '」');
+ const guard = async () => { if (await c.serial(() => ctx.p.evaluate(zoneInPage)) !== 'codex') no('입력 초점이 Codex가 아님 — 더 넣지 않고, 보내지 않고 멈춤'); };
+ let done = ''; const t0 = Date.now();
+ for (const [phrase, piece] of pairs) {
+  await atPhrase(ctx, phrase); ctx.commitAt = 0; await guard();
+  await c.typeFast(piece, guard); done += piece;
+  const got = await composerText(ctx); if (done === ask ? got !== ask : got.trimEnd() !== done.trimEnd()) no('입력칸의 글이 넣은 글과 다름 — 입력칸 「…' + got.slice(-30) + '」, 넣은 글 「…' + done.slice(-30) + '」');
+ }
+ ctx.report?.push({cue: ctx.cueId, op: 'type', target: 'Codex 입력칸(쓰면서)', text: ask, ms: Date.now() - t0, pieces: pairs.length, lateMs: Math.round(late), spareMs: Math.round(dur - 250 - end), fail: false});   // lateMs = 글이 말보다 가장 늦은 조각의 늦음(셈), spareMs = 글이 다 들어간 뒤 말 끝까지 남는 때(셈)
+ if (!ctx.rehearsal) { if (Date.now() > q.t0 + q.dur) no('글을 다 넣었을 때 말이 이미 끝남(' + (Date.now() - q.t0 - q.dur) + 'ms 늦음) — 보내지 않고 멈춤'); ctx.commitAt = q.t0 + q.dur - 250; }   // 말 끝 약 250ms 전에 보낸다(send의 gate가 기다린다)
+ return send();
+}
+// 대본 파일 → {번호: 부탁 글}. 정본 대본 「제작 확인용」의 「### 부탁 글」 절에서 번호(① ② …)로 시작하는 줄을 그대로 읽는다 — 부탁 글의 주인은 대본 한 곳이다.
+export function asksIn(file) {
+ const t = readFileSync(file, 'utf8').replace(/\r/g, ''), i = t.indexOf('\n### 부탁 글');
+ if (i < 0) throw Error(file + ': 「### 부탁 글」 절이 없음 (segs/lab-common.mjs asksIn)');
+ const out = {};
+ for (const l of t.slice(i + 5).split('\n### ')[0].split('\n')) { const m = /^([①-⑳]) (.+)$/.exec(l); if (m) { if (out[m[1]]) throw Error(file + ': 부탁 ' + m[1] + '이 둘 (segs/lab-common.mjs asksIn)'); out[m[1]] = m[2].trim(); } }
+ if (!Object.keys(out).length) throw Error(file + ': 「### 부탁 글」 절에 번호 줄(① …)이 없음 (segs/lab-common.mjs asksIn)');
+ return out;
+}
+// 짝을 짧게 적는 법: [[말 속 구절, 그 조각의 끝 글], …] — 부탁 글을 앞에서부터 「끝 글」이 끝나는 자리(뒤따르는 빈칸 포함)에서 잘라 조각을 만든다. 마지막 짝은 끝 글 없이 [구절]만 적고 남은 글 전부를 받는다.
+// 부탁 글은 대본 「제작 확인용 — 부탁 글」 한 곳에만 두고(모듈에 사본을 두지 않는다), 모듈은 어디서 끊어 어느 구절에 쓸지만 적는다. 끝 글이 남은 글에 없거나, 마지막 짝에 끝 글이 있거나, 남는 글이 없으면 큐 id를 대며 멈춘다.
+export function cutPairs(id, ask, cuts) {
+ const no = why => { throw Error(id + ': ' + why + ' (segs/lab-common.mjs cutPairs)'); };
+ if (!Array.isArray(cuts) || !cuts.length) no('짝이 없음');
+ let from = 0; const out = [];
+ cuts.forEach((x, k) => {
+  const last = k === cuts.length - 1, [phrase, upto] = x;
+  if (typeof phrase !== 'string' || !phrase) no((k + 1) + '번째 짝에 말 속 구절이 없음');
+  if (last) { if (upto != null) no('마지막 짝에는 끝 글을 적지 않는다(남은 글 전부를 받는다) — 「' + upto + '」'); if (from >= ask.length) no('마지막 짝이 받을 글이 남지 않음'); out.push([phrase, ask.slice(from)]); return; }
+  if (typeof upto !== 'string' || !upto) no((k + 1) + '번째 짝에 끝 글이 없음');
+  const i = ask.indexOf(upto, from); if (i < 0) no((k + 1) + '번째 짝의 끝 글 「' + upto + '」이 부탁 글의 남은 자리(' + (from + 1) + '번째 글자부터)에 없음 — 대본의 부탁 글이 바뀌었는지 본다');
+  let to = i + upto.length; while (ask[to] === ' ') to++;
+  out.push([phrase, ask.slice(from, to)]); from = to;
+ });
+ return out;
+}
+// 글이 말 안에 다 들어가는지 미리 셈한다(askAlong과 같은 셈 — 녹화 없이 도는 검사 ../부탁검사.mjs도 쓴다). q = {text, dur(ms), marks?, from?}. 돌려주는 값 = {end(글이 끝나는 때), late(글이 말보다 가장 늦는 조각), spare(말 끝 250ms 전까지 남는 때)} 또는 {error}
+export function alongFit(q, pairs) {
+ let from = q.from ?? 0, end = 0, late = 0;
+ for (const [phrase, piece] of pairs) {
+  const i = q.text.indexOf(phrase, from);
+  if (i < 0) return {error: (q.text.includes(phrase) ? '앞 구절보다 앞에 있는 구절' : '큐 글에 없는 구절') + ' — ' + phrase};
+  from = i + phrase.length; const at = msAt(q, i, q.dur) + 250 + (end ? 0 : 700); late = Math.max(late, end - at); end = Math.max(end, at) + [...piece].length * TYPE_MS;
+ }
+ return {end, late, spare: q.dur - 250 - end};
+}
+// Codex 입력칸(ProseMirror)의 글 — 문단 사이와 줄바꿈은 줄바꿈 글자, 안내 글만 있는 빈 칸은 빈 글.
+export const composerText = ctx => ctx.serial(async () => {
+ const hits = [];
+ for (const f of ctx.p.frames()) {
+  if (f === ctx.p.mainFrame()) continue;
+  try { const l = f.locator('[contenteditable=true]'), n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) hits.push(await l.nth(i).evaluate(e => [...e.children].map(p => [...p.childNodes].map(n => n.nodeName === 'BR' ? (n.classList.contains('ProseMirror-trailingBreak') ? '' : '\n') : n.textContent).join('')).join('\n').replace(/\u00a0/g, ' '))); }
+  catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; }
+ }
+ if (hits.length !== 1) throw Error((ctx.cueId ?? '(큐 밖)') + ': Codex 입력칸이 ' + hits.length + '개 (segs/lab-common.mjs composerText)');
+ return hits[0];
+});
 // Enter로 보낸다(실제 요청이 나간다 — 리허설도 같다). 돌려주는 값 = 보낸 시각(codexWait의 since).
 export async function codexSubmit(c, ctx) {
  await c.gate();
@@ -502,12 +586,24 @@ export const em = {
 };
 
 // ── 조작 층: ../ui.mjs의 vscode(ctx) + 조작 기록 · 화면 안 검사 · 입력 초점 검사 · 말 시점(맨 위 머리말 ①②③) ──
+// 말 시각(../말시각.py가 음성을 받아 적어 만든다): [[글자 자리, ms], …]. 녹화 때 지금 음성과 다른 판이면 멈추고, 파일이 없으면 null(글자 비율 어림).
+const speechMarks = async (ctx, id, text, dur) => {
+ const f = ctx.out.replace(/\\/g, '/').replace(/\/[^/]+$/, '') + '/말시각/' + id + '.json', m = await fs.readFile(f, 'utf8').then(JSON.parse, () => null);
+ if (m && (m.text !== text || (dur && m.duration_ms !== dur))) { if (ctx.rehearsal) return null; throw Error(id + ': 말 시각이 지금 음성과 다른 판 — 말시각.py를 다시 돌린다(' + f + ')'); }
+ return m;
+};
+// 큐 q의 글자 자리 i를 말하는 때(ms, 큐 머리부터) — 말 시각이 있으면 그 사이를 잇고, 없으면 글자 비율
+const msAt = (q, i, dur = q.dur) => {
+ if (!q.marks) return dur * i / q.text.length;
+ const k = q.marks.findIndex(m => m[0] >= i), [i1, t1] = q.marks[k], [i0, t0] = q.marks[Math.max(0, k - 1)];
+ return i1 === i0 ? t1 : t0 + (t1 - t0) * (i - i0) / (i1 - i0);
+};
 const cueText = async (ctx, id) => {
- if (!ctx.rehearsal) { const a = JSON.parse(await fs.readFile(ctx.audio + '/' + id + '.json', 'utf8')); return {text: a.text, dur: a.duration_ms}; }
+ if (!ctx.rehearsal) { const a = JSON.parse(await fs.readFile(ctx.audio + '/' + id + '.json', 'utf8')); return {text: a.text, dur: a.duration_ms, marks: (await speechMarks(ctx, id, a.text, a.duration_ms))?.marks ?? null}; }
  const file = CUES + labOf(cueKey(id).key).cues;
  const q = JSON.parse(await fs.readFile(file, 'utf8')).cues.find(x => x.id === id);   // 큐 파일 꼴은 포털과 같다: {voice_id, model_id, cues: [{id, segment, text}]}
  if (!q) throw Error(id + ': 큐 JSON에 없는 큐 — ' + file);
- return {text: q.text, dur: 0};
+ const m = await speechMarks(ctx, id, q.text, 0); return {text: q.text, dur: 0, marks: m?.marks ?? null, said: m?.duration_ms ?? 0};   // said = 리허설에서도 아는 말 길이(말 시각이 있을 때) — askAlong의 시간 셈에만 쓴다
 };
 export async function labUi(ctx) {
  const c = await vscode(ctx);
@@ -534,7 +630,7 @@ export async function labUi(ctx) {
  c.clickAt = async (x, y) => { const o = await check('click', x, y); inner++; try { await base.clickAt(x, y); } finally { inner--; } rep({...o, fail: false}); };
  c.clickSel = async (selector, text) => { inner++; try { await base.clickSel(selector, text); } finally { inner--; } rep({op: 'click', target: text ?? selector, fail: false}); };
  c.menuItem = async text => { inner++; try { await base.menuItem(text); } finally { inner--; } rep({op: 'click', target: '메뉴 ' + text, fail: false}); };
- c.typeKeys = async text => { const o = {op: 'type', target: '터미널', text}; await c.gate(); await needZone(o, 'typeKeys'); const t0 = Date.now(); await base.typeKeys(text); rep({...o, ms: Date.now() - t0, fail: false}); };
+ c.typeKeys = async text => { const o = {op: 'type', target: '터미널', text}; await c.gate(); const t0 = Date.now(); await base.typeKeys(text, () => needZone(o, 'typeKeys')); rep({...o, ms: Date.now() - t0, fail: false}); };
  c.type = async (text, aside) => { const o = {op: 'type', target: '편집기', text}; if (aside) await c.move(aside.x, aside.y); await c.gate(); await needZone(o, 'type'); const t0 = Date.now(); await base.type(text); rep({...o, ms: Date.now() - t0, fail: false}); };
  c.key = async k => { const o = {op: 'key', target: k}; await c.gate(); const z = await needZone(o, k === 'Enter' ? 'Enter' : 'key'); await base.key(k); rep({...o, zone: z, fail: false}); };
  // 강조 · 펜 그림 · 글상자: 대상이 없거나 화면 밖이면 ../draw.mjs가 큐 id를 대며 멈추고, 아래 ctx.say가 그 실패를 한 줄로 남긴다.
@@ -553,9 +649,10 @@ export async function labUi(ctx) {
   const i = opt.at != null ? q.text.indexOf(opt.at) : -1;
   if (opt.at != null && i < 0) bad({op: 'at', target: opt.at}, '큐 글에 없는 at 구절');
   if (!fn) { rep({op: 'say', target: '말만', fail: false}); return say(id, fn, opt); }
+  if (q.marks && q.dur && i >= 0) opt = {pointFrac: msAt(q, i) / q.dur, commitFrac: msAt(q, i + opt.at.length) / q.dur, ...opt};   // 말 시각이 있으면 첫 조작도 실제 시각에
   return say(id, async () => {
    const frac = opt.pointFrac ?? (i >= 0 ? Math.max(0, (i - 1) / q.text.length) : null);   // ../ctrl.mjs cue()가 첫 조작을 시작한 시점과 같은 계산
-   ctx.__cue = {id, text: q.text, dur: q.dur, from: Math.max(i, 0), t0: frac == null ? null : Date.now() - Math.round(q.dur * frac) - (opt.pointDelay ?? 250)};
+   ctx.__cue = {id, text: q.text, dur: q.dur, marks: q.marks, said: q.said, from: Math.max(i, 0), t0: frac == null ? null : Date.now() - Math.round(q.dur * frac) - (opt.pointDelay ?? 250)};
    const n0 = ctx.report?.length;
    // 대상을 못 찾는 등 조작 중의 오류는 fail 한 줄로 남기고 멈춘다(앞에서 이미 fail을 남긴 오류는 그대로 멈춘다).
    try { await fn(); } catch (e) { if (ctx.report && !ctx.report.slice(n0).some(r => r.fail)) rep({op: 'find', target: '대상', fail: true, why: String(e?.message ?? e).replace(/^page\.evaluate: (Error: )?/, '').split(String.fromCharCode(10))[0].slice(0, 300)}); throw e; }
@@ -565,7 +662,7 @@ export async function labUi(ctx) {
  return c;
 }
 // 한 큐 안의 다음 조작을 그 구절을 말하기 시작할 때 한다(고정 sleep 대신). 클릭 · 입력은 그 구절이 끝나기 약 250ms 전에 실행된다(gate = ctx.commitAt).
-// 시각 계산은 ../ctrl.mjs cue()의 at과 같다(글자 비율 어림). 구절은 앞 구절보다 뒤에 있어야 한다. dry는 기다리지 않고 구절만 확인한다.
+// 시각 계산은 ../ctrl.mjs cue()의 at과 같다(글자 비율 어림, 말 시각이 있으면 그 시각). 구절은 앞 구절보다 뒤에 있어야 한다. dry는 기다리지 않고 구절만 확인한다.
 export async function atPhrase(ctx, phrase) {
  const q = ctx.__cue;
  if (!q || q.id !== ctx.cueId) throw Error('atPhrase는 labUi(ctx)가 감싼 ctx.say의 조작 안에서만 쓴다: ' + phrase);
@@ -574,7 +671,7 @@ export async function atPhrase(ctx, phrase) {
  q.from = i + phrase.length;
  if (ctx.rehearsal) return;
  if (q.t0 == null) throw Error(q.id + ': 첫 조작에 at이 없어 말 시점을 셀 수 없음 — ctx.say에 {at}을 준다');
- const L = q.text.length, w = q.t0 + Math.round(q.dur * Math.max(0, (i - 1) / L)) + 250 - Date.now();
+ const w = q.t0 + Math.round(msAt(q, Math.max(0, i - 1))) + 250 - Date.now();
  if (w > 0) await ctx.sleep(w);
- ctx.commitAt = q.t0 + Math.round(q.dur * (i + phrase.length) / L) - 250;
+ ctx.commitAt = q.t0 + Math.round(msAt(q, i + phrase.length)) - 250;
 }

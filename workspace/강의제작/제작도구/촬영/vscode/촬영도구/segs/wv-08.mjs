@@ -4,7 +4,7 @@
 // wv0806이 끝났는데 답이 아직이면 기다림 말 wv0891 · wv0892를 차례로 하고(waitLines), 그래도 남는 기다림은 말 없이 둔다. 답이 먼저 끝나면 wv0806을 마친 뒤 끝낸다.
 // 보낸 뒤 끝에 붙인 말은 편집기 위 글상자로 짚는다 — Codex가 답을 쓰는 동안 패널이 저절로 굴러가, 보낸 말풍선을 짚은 띠가 엉뚱한 줄 위에 남았다(wv08-b1).
 import {labUi, atPhrase, em, codexEl, codexFocus, codexSubmit, codexWait, waitLines} from './lab-common.mjs';
-import {ASK1, ASK2, ASK3, PART, codexPaste, cxRects, note, speechEnd} from './wv-common.mjs';
+import {ASK1, ASK2, ASK3, PART, codexPaste, cxRects, note, speechEnd, blankChat} from './wv-common.mjs';
 
 const INPUT = ['[contenteditable=true]', ASK1.slice(0, 12)];   // 글을 넣은 입력칸
 
@@ -18,8 +18,7 @@ export default async ctx => {
   const b = await codexEl(c, ctx, {label: 'New chat'});
   await c.emph(em.box({x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h}), {shape: 'box'});
   await atPhrase(ctx, '대화를 새로 열게요'); await c.clickAt(b.x, b.y);
-  const blank = t => t.includes('Ask Codex anything') && !t.includes('Worked for');   // 빈 새 대화: 입력칸 안내 글이 있고 앞 답의 「Worked for Ns」 줄이 없다
-  for (let k = 0; !blank(await c.serial(() => ctx.p.text())); k++) { if (k >= 20) throw Error('wv0801: 새 대화를 눌러도 빈 대화가 뜨지 않음 (segs/wv-08.mjs)'); await ctx.sleep(500); }
+  await blankChat(c, ctx);
  }, {at: '새 대화 단추를'});
  await ctx.say('wv0802', async () => {
   await codexFocus(c, ctx); await codexPaste(c, ctx, ASK1);
@@ -47,7 +46,7 @@ export default async ctx => {
   await atPhrase(ctx, '모르는 것은 먼저'); await c.emph({note: 3}, {shape: 'band'});
   await speechEnd(ctx); await c.clearEmph(); await c.note(null);
  }, {at: '파일을 바꾸지 말라고'});
- const waited = await waitLines(ctx, since, ['wv0891', 'wv0892']);
+ const waited = await waitLines(ctx, since, [])   // 2026-11-30 판: 기다림 말(wv0891 · wv0892)은 대본에서 빠졌다 — 찍어 둔 take(wv08-b2)에서도 말하지 않았다;
  const r = await codexWait(ctx, since);
  if (ctx.rehearsal) { await c.serial(() => ctx.p.screenshot({path: ctx.out + '/답.png'})); await ctx.fs.writeFile(ctx.out + '/답.md', r.message ?? ''); }
  return {segment: 'wv-08', next: 'wv-09a: 답을 원자료와 맞춰 보기', aiRequests: 1, answer: r.message, codexMs: r.ms, used: r.used, waitLines: waited};

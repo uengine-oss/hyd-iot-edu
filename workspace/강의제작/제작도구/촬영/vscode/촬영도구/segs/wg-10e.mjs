@@ -1,9 +1,10 @@
+// 07편 구간 10e(첫 페이지 — Codex 요청 ⑫, 리허설은 WG_NOSEND=1): 부탁 ⑫를 쓰면서 말하고 보냄 → 기다리는 동안 지우는 쪽이 맞을 때 → 답이 설 때까지. Codex가 decisions.csv 두 줄을 쓴다.
+// 시작: wg-10d 끝. 끝: ⑫ 답이 다 선 화면.
 import * as W from './wg-common.mjs';
-const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, closeFolder, reopenFolder, ask, send, IU, X, XK, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, TOP, TOPS, TITLE, ASK, FIND: F} = W;
-// 07편 구간 10e(첫 페이지): 까닭 답(other_codes) → graph.json의 P-RTN-FLT 노드(1289행 근처)의 other_codes를 열어 보이고 닫는다. 찾는 글은 FIND.wg1005.
-// 시작: wg-10d 끝. 끝: graph.json을 닫은 화면.
-const f = F.wg1005;
-export default seg({name: 'wg-10e', page: 0, kind: 'view', next: 'wg-10f: 다른 이름으로도 찾게 고치기',
+const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
+export default seg({name: 'wg-10e', page: 0, kind: 'ask', guide: 'g3', next: 'wg-10f: python run.py changes 다시',
  cues: [
-  {id: 'wg1005', at: 'RF-10은 사내 품번이 아니라', steps: [[null, X(f.why, 'band')], ['다른 이름을 모아 둔 목록 속성에', all(open('graph.json', 3), gotoLine(f.line, f.seen))], [null, ED(f.codes[0])], [null, ED(f.codes[1], 'underline', {keep: true})], ['원인을 알았으니', closeTab('graph.json')]]},
+  {id: 'wg1061', at: '둘 다 상태로 남기겠다고', steps: [[null, along('⑫', [['둘 다 상태로 남기겠다고', '남길게.'], ['이 설비가 이 부품을 썼다는 기록', '있어서야.'], ['어느 칸에 무엇을 적을지도', '두 줄에 적어 줘.'], ['이유와 열어 본 줄은 근거 칸에']])]]},
+  {id: 'wg1057'},
+  {hold: {lines: [], allow: ['decisions.csv']}},
  ]});

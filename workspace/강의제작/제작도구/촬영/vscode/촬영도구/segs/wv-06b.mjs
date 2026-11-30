@@ -1,41 +1,31 @@
-// 통합 2회차 06-1편 구간 06b(첫 페이지 — 웹 VS Code): 막연한 부탁의 끝난 답을 위에서부터 보고(굵은 항목 이름), 보낸 부탁의 「정리」와 답 끝 문장을 짚은 뒤, 블랙박스 펜 그림. Codex를 다시 부르지 않는다(촬영준비 길 9).
-// 시작: wv-06a 끝(답이 다 선 화면 — 패널이 답 끝으로 굴러가 있다). 앞 take: wv-06a. 끝: 같은 답(굴린 자리 그대로), 강조 · 펜 그림 없음.
-// 답은 녹화할 때마다 다르다 — 아래 표 A만 녹화한 답(wv-06a take의 timing.json result.answer와 그 화면)에 맞춰 고친다. 찾는 꼴은 wv-common.mjs 「Codex 패널」 머리말.
-// 답에 그 요소가 없거나 여럿이면 그 큐 id를 대며 멈춘다(건너뛰지 않는다). 대본도 「Codex 답에 맞출 큐」대로 그 답의 사실에 맞춘다(wv0603 · wv0604 — 줄 링크 · 끝 문장이 없는 답이면 그 문장과 이 표의 그 줄을 함께 뺀다).
-import {labUi, atPhrase} from './lab-common.mjs';
-import {ASK_VAGUE, BLACKBOX, cxBox, cxRects, cxScroll, settle, answerScroll, speechEnd} from './wv-common.mjs';
+// 2026-11-30 판의 구간 이름은 wv-06b다(6장 첫머리에 새 큐 wv0651의 구간 wv-06a가 생겼다). 찍어 둔 take 이름은 wv06a-b1 그대로 — 이 장은 다시 찍지 않고 그 take를 쓴다.
+// 통합 2회차 06-1편 구간 06a(첫 페이지 — 웹 VS Code): 막연한 부탁 「현장 메모 정리해 줘」를 Codex에 보내고, 답이 끝날 때까지 기다리며 지금 무엇을 하는지 말한다(자르지 않는다 — 영상 V-14).
+// 시작: wv-05 끝(빈 Codex 새 대화, 터미널에 첫 실행 출력, 편집기에 field_notes.md · equipment.csv). 앞 take: wv-05. 끝: Codex 답이 다 선 화면(그 답을 보는 말은 다음 구간 wv-06b).
+// 실제 요청을 보낸다 — 리허설도 같다(CODEX_HOME=… ./run.sh dry|rec …, 촬영준비 길 9). 끝난 답은 돌려주는 값 answer로 timing.json result에 남고, 다음 구간 wv-06b 머리의 표를 그 답으로 맞춘다.
+// wv0602가 끝났는데 답이 아직이면 기다림 말 wv0691 · wv0692를 차례로 하고(waitLines — 답이 오면 남은 말은 건너뛴다), 그래도 남는 기다림은 말 없이 둔다.
+import {labUi, atPhrase, codexFocus, codexType, codexSubmit, codexWait, waitLines, em} from './lab-common.mjs';
+import {ASK_VAGUE, faint, speechEnd} from './wv-common.mjs';
 
-// ── 녹화 답에 맞출 표(이 표만 고친다). 지금 값은 본 촬영 take wv06a-b1(2026-11-28)의 답이다 — 제목 없이 굵은 항목 이름, 줄 링크 없음 ──
-const A = {
- top: ['strong', '2026-10-15 기준'],                               // 답의 맨 위 굵은 글 — 답을 맨 위로 올리는 자리
- heads: [['strong', '설비:', '설비,'], ['strong', '구성 요소:', '구성 요소,'], ['strong', '센서:', '센서처럼']],   // wv0603 굵은 항목 이름 [CSS, 든 글, 밑줄을 긋는 말]
- last: ['*', '이 내용만으로 별칭을 하나로 통일하거나'],              // wv0604 「답 맨 끝 문장을」 — 그 문장(띠)
-};
-const SENT = ['*', ASK_VAGUE, 'last'];   // 보낸 부탁 글(패널 위 대화 제목에도 같은 글이 있어 아래쪽 말풍선을 고른다)
+// 진행 표시가 뜨는 자리(Codex 패널 안 비율 상자 — 보낸 부탁 아래 「Working for Ns」부터 「Running command」 줄까지). 웹뷰의 바뀌는 글은 잴 수 없어 리허설 화면(wv06a-dry1/일하는중.png)을 보고 정했다.
+// 대본 「진행 표시(흐린 테두리)」 — 녹화 전 맞춤: 녹화 답의 진행 표시 모양을 보고 고친다.
+const WORKING = em.codex(0.02, 0.17, 0.98, 0.34);
 
 export default async ctx => {
  const c = await labUi(ctx);
- await cxBox(c, ctx, A.top);   // 시작 화면에 그 답이 있는지 먼저 본다
- await settle(c, ctx, {answer: 'end'});   // 녹화 전: 리허설이 굴린 답을 wv-06a 끝(답 끝까지 내려간 패널)으로 되돌린다
- await c.installPointer(ctx.prev ? null : {x: 1500, y: 600});
+ if (!(await c.serial(() => ctx.p.text())).includes('Ask Codex anything')) throw Error('빈 Codex 새 대화가 아님 — wv-05 끝 상태에서 시작한다 (segs/wv-06a.mjs)');
+ await c.installPointer(ctx.prev ? null : {x: 900, y: 460});
  await ctx.begin();
- await ctx.say('wv0603', async () => {
-  await cxScroll(c, ctx, A.top, 0.02);   // 끝난 답을 위에서부터 본다
-  for (const [css, has, at] of A.heads) { await atPhrase(ctx, at); await cxScroll(c, ctx, [css, has], 0.3, true); await c.emph(await cxRects(c, ctx, [css, has]), {shape: 'underline'}); }
- }, {at: '한 줄 보냈는데'});
- await ctx.say('wv0604', async () => {
-  await cxScroll(c, ctx, SENT, 0.1, true);   // 보낸 부탁이 보이는 데까지 올린다
-  await atPhrase(ctx, '정리라는 말은'); await c.emph(await cxRects(c, ctx, SENT, '정리'), {shape: 'underline'});
-  await atPhrase(ctx, '답 맨 끝 문장을'); await cxScroll(c, ctx, A.last, 0.55, true); await c.emph(await cxRects(c, ctx, A.last, A.last[1]), {shape: 'band'});
- }, {at: '제가 한 말은'});
- await ctx.say('wv0605', async () => { await c.clearEmph(); }, {at: '그러니 이게'});
- const box = c.pen(BLACKBOX);
- await ctx.say('wv0606', async () => {
-  await box.draw('ask');
-  await atPhrase(ctx, '어느 행을 고쳤는지'); await box.draw('in', 'bb');
-  await atPhrase(ctx, '엉뚱한 답이 나와도'); await box.draw('ex', 'out');
-  await atPhrase(ctx, '블랙박스라고'); await box.draw('name');
-  await speechEnd(ctx); await box.hide();
- }, {at: '표를 알아서'});
- return {segment: 'wv-06b', next: 'wv-07: AI를 어디에 두고 일할까', aiRequests: 0, answerScroll: await answerScroll(c, ctx)};
+ let since = 0;
+ await ctx.say('wv0601', async () => {
+  await codexFocus(c, ctx);
+  await atPhrase(ctx, ASK_VAGUE); await codexType(c, ctx, ASK_VAGUE);
+  await atPhrase(ctx, '보냅니다'); since = await codexSubmit(c, ctx);
+ }, {at: '오른쪽 대화 칸에'});
+ // 진행 표시 테두리는 그 말이 끝날 때 걷는다 — 남겨 두면 답이 올라와 패널이 굴러간 뒤 엉뚱한 줄을 둘러싼다(wv06a-r1, 2026-11-27).
+ await ctx.say('wv0602', async () => { await faint(c, ctx, WORKING, {shape: 'box'}); await speechEnd(ctx); await c.clearEmph(); }, {at: '지금 화면에 올라오는 글이'});
+ if (ctx.rehearsal) await ctx.sleep(6000).then(() => c.serial(() => ctx.p.screenshot({path: ctx.out + '/일하는중.png'})));   // 리허설만: 일하는 동안의 패널 모습을 남겨 비율 상자를 맞춘다
+ const waited = await waitLines(ctx, since, [])   // 2026-11-30 판: 답이 늦을 때만 하던 기다림 말(wv0691 · wv0692)은 대본에서 빠졌다 — 찍어 둔 take(wv06a-b1)에서도 말하지 않았다;
+ const r = await codexWait(ctx, since);
+ if (ctx.rehearsal) { await c.serial(() => ctx.p.screenshot({path: ctx.out + '/답.png'})); await ctx.fs.writeFile(ctx.out + '/답.md', r.message ?? ''); }
+ return {segment: 'wv-06b', next: 'wv-06b: 끝난 답 보기', aiRequests: 1, answer: r.message, codexMs: r.ms, used: r.used, waitLines: waited};
 };

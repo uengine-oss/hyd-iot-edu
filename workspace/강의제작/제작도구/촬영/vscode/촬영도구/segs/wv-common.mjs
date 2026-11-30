@@ -31,6 +31,11 @@ export const PART = {
 
 // 글상자(대본 조작 칸의 글). 자리는 프레임 px — 편집기(x 약 430~1330) 위에 두어 Codex 패널을 가리지 않는다.
 export const NOTE = {
+ // ── 2026-11-30 쉬운 말 판(대본 조작 칸의 글) ──
+ open: {title: '랩 여는 차례', lines: ['① 받는다', '② 푼다', '③ VS Code에서 안쪽 폴더를 연다', '④ 신뢰'], at: [470, 300]},   // wv0251
+ lab: {title: '랩은 늘 이 짜임', lines: ['data — 받은 자료(읽기만)', 'app/features — 우리가 채우는 곳', 'AGENTS.md — AI에게 하는 당부', 'run.py — 실행', 'output — 결과가 쌓이는 곳'], at: [470, 300]},   // wv0352
+ mixed: {lines: ['다른 것인데 이름이 같다 — TS1 × 4대', '같은 것인데 이름이 다르다 — 부품 하나에 번호 여럿'], at: [450, 700]},   // wv0953
+ todo2: {title: '스키마를 정하며 풀 것', lines: ['TS1 × 4대', '번호가 여럿인 부품'], at: [470, 300]},   // wv1251
  vibe: {lines: ['바이브 코딩 — 말로 시키고, 결과는 내가 판단한다'], at: [470, 330]},
  asked: {title: '물은 것 넷', lines: ['① 파일이 다 있나', '② 표마다 몇 행 · 한 행의 뜻', '③ 표끼리 이어지는 칸', '④ 엇갈리게 적힌 곳'], at: [450, 700]},
  rows: {at: [450, 850]},   // 9장 「Codex가 적은 행」 — 터미널 위 구석
@@ -39,10 +44,27 @@ export const NOTE = {
  tail: {title: '끝에 붙인 말', lines: ['어느 표 몇 행인지 예를 들고, 개수도 함께 알려 줘', '파일은 바꾸지 말고', '모르는 것은 먼저 물어봐 줘'], at: [470, 300]},
  todo: {title: '스키마를 정하며 풀 것', lines: ['TS1 × 4대(무엇으로 구별?)', '번호가 여럿인 부품', '오일 쿨러와 열교환기(무엇을 같은 것으로?)'], at: [470, 300]},
 };
-export const note = (c, key, extra = {}) => c.note(NOTE[key].lines, {title: NOTE[key].title, at: NOTE[key].at, ...extra});
+export const note = (c, key, {n = null, ...extra} = {}) => c.note(n ? NOTE[key].lines.slice(0, n) : NOTE[key].lines, {title: NOTE[key].title, at: NOTE[key].at, ...extra});   // n = 앞 n줄만(한 줄씩 켤 때)
 
 // ── 말 · 리허설 ──
 // 지금 큐의 말이 끝날 때까지 기다린다(리허설은 말 길이가 0이라 기다리지 않는다)
+// 새 대화 단추를 누른 뒤 빈 새 대화가 뜰 때까지 기다린다: 입력칸 안내 글이 있고 앞 답의 「Worked for Ns」 줄이 없다(10초 안에 안 뜨면 그 큐에서 멈춘다)
+export async function blankChat(c, ctx) {
+ const blank = t => t.includes('Ask Codex anything') && !t.includes('Worked for');
+ for (let k = 0; !blank(await c.serial(() => ctx.p.text())); k++) { if (k >= 20) throw Error((ctx.cueId ?? '(큐 밖)') + ': 새 대화를 눌러도 빈 대화가 뜨지 않음 (segs/wv-common.mjs blankChat)'); await ctx.sleep(500); }
+}
+// 녹화 전 시작 상태 확인 · 맞춤(큐 밖). 정적 검사(../구간검사.mjs)는 이 안을 돌리지 않는다(화면이 없다)
+export const pre = (ctx, fn) => fn();
+// 구간 끝: 마지막 말이 끝나고 꼬리를 둔 뒤 남은 강조 · 펜 그림(figs) · 글상자를 걷는다. 돌려주는 값 = 걷기 직전 시각(take 결과의 cut — encode.py가 거기까지만 쓴다)
+export async function seam(c, ctx, ...figs) {
+ await speechEnd(ctx); if (!ctx.rehearsal) await ctx.sleep(400);
+ const open = ctx.draw.marks.filter(h => h.end == null), n0 = ctx.draw.log.length, left = ctx.draw.left();
+ await c.clearEmph();
+ if (left.some(x => x.includes('펜 그림'))) for (const f of figs) await f.hide();
+ if (left.includes('글상자')) await c.note(null);
+ const times = [...open.map(h => h.end), ...ctx.draw.log.slice(n0).map(l => l.time)].filter(t => t != null);
+ return times.length ? Math.max(0, Math.round(Math.min(...times) - 40)) : null;
+}
 export const speechEnd = async ctx => { const q = ctx.__cue; if (!ctx.rehearsal && q?.t0 != null) { const w = q.t0 + q.dur - Date.now(); if (w > 0) await ctx.sleep(w); } };
 // 리허설만: 지금 화면을 <리허설 폴더>/<이름>.jpg로 남긴다(강조가 말한 대상에 그려졌는지 눈으로 본다 — 리허설은 프레임을 저장하지 않는다). 녹화 때는 아무것도 하지 않는다.
 export const snap = async (ctx, name) => { if (!ctx.rehearsal) return; await ctx.sleep(350); await ctx.serial(() => ctx.p.screenshot({path: ctx.out + '/' + name + '.jpg', type: 'jpeg', quality: 60})); };
@@ -498,7 +520,14 @@ export const STEPS = {id: '세 걸음', board: [140, 330, 1640, 420], items: [
  {id: 's2', kind: 'box', at: [750, 430, 420, 130], text: '② 스키마 정하고\n옮겨 담기'},
  {id: 's3', kind: 'box', at: [1290, 430, 420, 130], text: '③ 그래프 DB에 넣고\n묻기'},
  {id: 'a12', kind: 'arrow', from: 's1', to: 's2'}, {id: 'a23', kind: 'arrow', from: 's2', to: 's3'},
- {id: 'how', kind: 'text', at: [225, 610], text: 'AI와 함께 · 결과를 믿는 법'},
+ {id: 'how', kind: 'text', at: [225, 610], text: 'AI에게 시키고 · 믿는 법'},
+]};
+// 길잡이: 세 걸음을 작게 줄여 왼쪽 아래에 둔 것(wv0154 끝 · wv1251 「①에 체크」 · wv1253 「② 테두리」). 찍어 둔 장(5 ~ 8 · 10장)의 화면에는 없다
+export const MINI = {id: '길잡이', board: [56, 700, 366, 110], items: [
+ {id: 'g1', kind: 'box', at: [68, 730, 100, 50], text: '①\n살피기', size: 0.42},
+ {id: 'g2', kind: 'box', at: [186, 730, 100, 50], text: '②\n스키마', size: 0.42},
+ {id: 'g3', kind: 'box', at: [304, 730, 100, 50], text: '③\n그래프 DB', size: 0.42},
+ {id: 'ok1', kind: 'text', at: [150, 712], text: '✓', size: 0.9, color: 'red'},
 ]};
 // 6장: 블랙박스 — 판은 편집기 위(Codex 답을 가리지 않게 x 1330 안)
 export const BLACKBOX = {id: '블랙박스', board: [420, 300, 900, 380], items: [

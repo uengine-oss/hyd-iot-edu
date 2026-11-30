@@ -1,17 +1,34 @@
-// 06-2 구간 04a(첫 페이지): 「아까 표시해 둔 그 한 곳으로」 — 길잡이의 남은 일에 테두리 → python run.py classes(말 뒤에 친다). Codex 부탁 없음.
-// 시작: wo-03l 끝 화면. 끝: 터미널에 결과 줄 — 다음은 wo-04b(PAGE=1). 큐 wo0484는 대본 wo0421을 나눈 앞쪽(판정 문서 「막힌 곳 ①」).
-import {ui, QE, guideIn, seamOut, keepEnd, speechEnd, command} from './wo-common.mjs';
-
-export default async ctx => {
- const c = await ui(ctx, 0);
- const G = await guideIn(c, ctx, 'vs', {items: [...QE, 'todo'], ring: 'm3'});
- await c.installPointer(ctx.prev ? null : {x: 900, y: 460});
- await ctx.begin();
- await ctx.say('wo0484', async () => {
-  await c.emph({pen: 'todo'}, {shape: 'box'});
-  await speechEnd(ctx); await command(c, ctx, 'python run.py classes');   // 「classes를 다시 돌려 보면」은 다음 구간 첫 말 — 말이 끝난 뒤에 친다
- }, {at: '아까 표시해 둔'});
- const cut = await seamOut(c, ctx, G);
- await keepEnd(c, ctx, '04a');
- return {segment: 'wo-04a', page: 0, cut, aiRequests: 0, next: 'wo-04b: 결과 화면(PAGE=1) F5 — 겹친 곳'};
-};
+// 06-2 구간 04a(첫 페이지 — Codex 요청 ⑤, 리허설은 WO_NOSEND=1): Codex 입력칸 → 부탁 ⑤를 쓰면서 말하고 보냄 → 기다리는 동안 겹친 13 · 14행(일련번호 · 비고) · 자리와 실물(301호 글상자) · 「뒤에서」 표시 · PS1의 단위(bar · MPa) · 답에서 볼 것 → 답이 설 때까지.
+// 시작: 03e 끝 화면(03f는 둘째 페이지). 끝: ⑤ 답이 다 선 화면, 길잡이 옆에 「HYD-02 펌프 13 · 14행 — 뒤에서」.
+import {atPhrase} from './lab-common.mjs';
+import * as W from './wo-common.mjs';
+export default W.seg('04a', {ring: 'm3'}, async (c, ctx, G) => {
+ let since = W.RESUME;
+ if (since == null) {
+  await ctx.say('wo0451', () => W.click(c, ctx), {at: '먼저 받아 보겠습니다'});
+  since = await W.along(c, ctx, 'wo0467');
+ }
+ return W.waitFor(c, ctx, since, [
+  ['wo0395'],
+  ['wo0362', async () => {
+   await W.open(c, ctx, 'data/components.csv'); await W.markAll(c, ctx, [13, 14]);
+   await atPhrase(ctx, '뒤쪽의 일련번호를 보세요'); await W.markAll(c, ctx, [13, 14], {cell: 4, shape: 'underline'});
+   await atPhrase(ctx, '13행은 3월 11일에'); await W.mark(c, ctx, 13, {cell: 6, shape: 'underline'});
+   await atPhrase(ctx, '14행은 그날 교체해서'); await W.mark(c, ctx, 14, {cell: 6, shape: 'underline'});
+  }, '구성 요소 표 13행과 14행입니다'],
+  ['wo0403', async () => {
+   await W.noteUp(c, 'seat', 1);
+   await atPhrase(ctx, '거기 사는 사람입니다'); await W.noteUp(c, 'seat', 2);
+   await atPhrase(ctx, '센서가 바로 그 초인종이에요'); await W.noteUp(c, 'seat', 3);
+   await atPhrase(ctx, 'decisions 첫째 줄에'); await c.note(null); await W.open(c, ctx, 'app/features/decisions.csv'); await W.mark(c, ctx, 4);
+  }, '아파트로 치면 301호와'],
+  ['wo0361', () => W.guideAdd(G, 'todo'), '잊지 않게 여기 표시해'],
+  ['wo0453', async () => {
+   await W.open(c, ctx, 'data/sensors.csv'); await W.reveal(c, ctx, 5, 35); await W.mark(c, ctx, 5);
+   await atPhrase(ctx, '세 대는 단위가 bar이고'); await W.markAll(c, ctx, [5, 15, 35]);
+   await atPhrase(ctx, 'HYD-03만 단위가 MPa'); await W.mark(c, ctx, 25); await W.mark(c, ctx, 25, {cell: 5, shape: 'underline', keep: true, point: false}); await W.mark(c, ctx, 25, {cell: 6, shape: 'underline', keep: true, point: false});
+   await atPhrase(ctx, '우리 질문은 설비끼리'); await c.clearEmph();
+  }, 'PS1을 설비마다 찾아볼게요'],
+  ['wo0452'],
+ ]);
+});

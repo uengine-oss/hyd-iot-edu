@@ -16,14 +16,11 @@ import argparse, difflib, json, os, re, shutil, subprocess, sys, wave
 from pathlib import Path
 import numpy as np
 sys.stdout.reconfigure(encoding='utf-8')
-from common import WORK, AUDIO, ffmpeg
+from common import WORK, AUDIO, ffmpeg, bare, transcribe
 
-STT_PY = Path('D:/work/claude-skills/.venv-stt/Scripts/python.exe')      # 이 PC의 무료 받아쓰기(스킬 meeting-minutes와 같은 환경 · 모델)
-STT_MODEL = Path('D:/work/claude-skills/.stt-models/fw-large-v3-turbo')
 SR = 44100
 SENT = re.compile(r'(?<=[.?!])\s+')
 norm = lambda s: ' '.join(s.split())
-bare = lambda s: re.sub(r'[\s.,?!·…"\'“”‘’()\-—:;]', '', s)
 
 ap = argparse.ArgumentParser()
 ap.add_argument('takes'); ap.add_argument('plan'); ap.add_argument('cues'); ap.add_argument('out')
@@ -73,30 +70,6 @@ def silences(x, thr_db=-40, min_s=0.12):
             i += 1
     loud = np.where(~q)[0]
     return out, (loud[0] * win if len(loud) else 0), ((loud[-1] + 1) * win if len(loud) else len(x))
-
-
-def transcribe(files):
-    """받아쓰기: 파일마다 낱말 [(글, 시작초, 끝초)] — faster-whisper large-v3-turbo(int8, CPU)."""
-    if not STT_PY.exists() or not (STT_MODEL / 'model.bin').exists():
-        sys.exit(f'받아쓰기 환경이 없다: {STT_PY} · {STT_MODEL} (스킬 meeting-minutes의 .venv-stt · .stt-models)')
-    code = r'''
-import json, sys, subprocess
-import numpy as np
-from faster_whisper import WhisperModel
-ff, model_dir, files = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
-m = WhisperModel(model_dir, device="cpu", compute_type="int8")
-out = {}
-for f in files:
-    b = subprocess.run([ff, "-v", "error", "-i", f, "-f", "s16le", "-ac", "1", "-ar", "16000", "-"], capture_output=True, check=True).stdout
-    x = np.frombuffer(b, np.int16).astype(np.float32) / 32768.0
-    segs, _ = m.transcribe(x, language="ko", word_timestamps=True, beam_size=5, vad_filter=False, condition_on_previous_text=False)
-    out[f] = [(w.word, w.start, w.end) for s in segs for w in (s.words or [])]
-print(json.dumps(out, ensure_ascii=False))
-'''
-    r = subprocess.run([str(STT_PY), '-I', '-X', 'utf8', '-c', code, FF, str(STT_MODEL), json.dumps([str(f) for f in files])], capture_output=True, text=True, encoding='utf-8')
-    if r.returncode:
-        sys.exit('받아쓰기 실패: ' + r.stderr[-1500:])
-    return {k: v for k, v in json.loads(r.stdout.strip().splitlines()[-1]).items()}
 
 
 def sentence_times(words, sents):

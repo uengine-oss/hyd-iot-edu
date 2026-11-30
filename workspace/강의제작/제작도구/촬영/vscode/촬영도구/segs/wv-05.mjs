@@ -21,6 +21,6 @@ export default async ctx => {
   await atPhrase(ctx, '이 폴더 안에서'); await c.emph(await area(c, ctx, '.part.sidebar'), {shape: 'box'});
   await snap(ctx, 'wv0502-explorer');
  }, {at: '오른쪽에 열려 있는 이 칸이'});
- await ctx.say('wv0503', async () => { await c.clearEmph(); }, {at: '이런 도구가'});
+ // 2026-11-30 판: wv0503은 대본에서 빠졌다 — 찍어 둔 take(wv05-r1)는 wv0503 앞에서 자른다(encode.py wv05-r1:77800)
  return {segment: 'wv-05', next: 'wv-06a: 막연한 부탁(Codex 요청)', aiRequests: 0};
 };
