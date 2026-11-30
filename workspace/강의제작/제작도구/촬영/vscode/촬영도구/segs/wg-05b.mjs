@@ -4,5 +4,5 @@ import * as W from './wg-common.mjs';
 const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
 export default seg({name: 'wg-05b', page: 0, kind: 'view', guide: 'g1', note: {lines: W.FIVE, at: W.FIVE_AT}, next: 'wg-05c: 결과 화면 F5',
  cues: [
-  {id: 'wg0552', at: 'Codex는 앞의 둘은 막고', steps: [[null, all(noteOff, X(F.wg0605.list, 'box'))], ['python run.py probe입니다', cmd('python run.py probe')], [END, enter], [null, ran()]]},
+  {id: 'wg0552', at: 'Codex는 첫째와 둘째는', steps: [[null, all(noteOff, X(F.wg0605.list, 'box'))], ['python run.py probe입니다', cmd('python run.py probe')], [END, enter], [null, ran()]]},
  ]});

@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const b = F.wg0953;
 export default seg({name: 'wg-09c', page: 1, kind: 'result', next: 'wg-09d: 왜 0줄인지 묻기',
  cues: [
-  {id: 'wg0953', at: '셋 가운데 한 줄만', before: f5(TITLE.usage), steps: [[null, R(TOP, 'underline')], ['사내 품번으로 물은 줄은 같고', R({cmp: b.same, td: 0}, 'underline')], ['다른 번호로 물은 줄은 0줄', R({cmp: b.rf, td: 0}, 'underline')], ['없는 번호로 물은 줄도 빨갛게', R({cmp: b.none}, 'box')]]},
+  {id: 'wg0953', at: '셋 가운데 한 줄만', before: f5(TITLE.usage), steps: [[null, R(TOP, 'underline')], ['사내 품번으로 물은 줄은 같고', R({cmp: b.same, td: 0}, 'underline')], ['다른 번호로 물은 줄은 0줄', R({cmp: b.rf, td: 0}, 'underline')], ['없는 번호로 물은 줄도 다르다고', R({cmp: b.none}, 'box')]]},
  ]});

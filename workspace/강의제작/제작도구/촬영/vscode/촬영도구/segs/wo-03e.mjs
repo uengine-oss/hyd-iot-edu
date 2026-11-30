@@ -7,8 +7,8 @@ export default W.seg('03e', {ring: 'm3', check: async () => { const d = await W.
  await ctx.say('wo0358', async () => {
   await W.open(c, ctx, F); const d = await W.dataRows(F);
   await W.mark(c, ctx, d.head, {cell: 1, shape: 'box'});
-  await atPhrase(ctx, '식별자 짓는 법이'); await W.mark(c, ctx, d.head, {cell: 2, shape: 'box'});
-  await atPhrase(ctx, '근거 칸에는'); await W.mark(c, ctx, d.head, {cell: 3, shape: 'underline'});
+  await atPhrase(ctx, '식별자 짓는 법,'); await W.mark(c, ctx, d.head, {cell: 2, shape: 'box'});
+  await atPhrase(ctx, '근거 칸의 이유까지'); await W.mark(c, ctx, d.head, {cell: 3, shape: 'underline'});
   await W.py(c, ctx, 'classes', 'python run.py classes로');
- }, {at: '클래스마다 한 문장과'});
+ }, {at: '클래스마다 무엇을 하나로'});
 });

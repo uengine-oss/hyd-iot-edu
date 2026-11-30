@@ -5,8 +5,8 @@ import * as W from './wo-common.mjs';
 export default W.seg('06d', {ring: 'm3'}, async (c, ctx) => {
  const since = W.RESUME ?? await W.along(c, ctx, 'wo0659');
  await W.always(c, ctx, 'wo0664', async () => {
-  await W.open(c, ctx, 'data/sensors.csv'); await W.reveal(c, ctx, 10, 40); await W.markAll(c, ctx, [10, 20, 30]);
-  await atPhrase(ctx, '40행 HYD-04의 FS2만'); await W.mark(c, ctx, 40); await W.mark(c, ctx, 40, {cell: 4, shape: 'underline', keep: true, point: false});
+  await W.open(c, ctx, 'data/sensors.csv'); await W.reveal(c, ctx, 10, 30); await W.markAll(c, ctx, [10, 20, 30]);   // 10~40행(31줄)은 편집기(30줄)에 한 번에 안 든다 — 40행을 말할 때 한 번 굴려 30 · 40행을 함께 보인다
+  await atPhrase(ctx, '40행 HYD-04의 FS2만'); await W.reveal(c, ctx, 20, 40); await W.markAll(c, ctx, [30, 40]); await W.mark(c, ctx, 40, {cell: 4, shape: 'underline', keep: true, point: false});
  }, 'HYD-01부터 03까지의 FS2는');
  await W.always(c, ctx, 'wo0665', () => W.py(c, ctx, 'names'), 'python run.py names입니다');
  return {since, waiting: 'wo-06f가 이 부탁(wo0659)의 답을 기다린다'};

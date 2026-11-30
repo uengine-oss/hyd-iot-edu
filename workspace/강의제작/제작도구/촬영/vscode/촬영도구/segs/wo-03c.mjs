@@ -7,9 +7,9 @@ export default W.seg('03c', {ring: 'm3', check: (c, ctx) => W.cx(c, ctx, 'a3Tabl
   await W.cxMark(c, ctx, 'a3Table', 'box');
   await atPhrase(ctx, '설비와 구성 요소, 센서, 부품은'); await W.cxRows(c, ctx, 'a3Class');
   await atPhrase(ctx, '단위와 정상값, 한계는'); await W.cxRows(c, ctx, 'a3Prop');
-  await atPhrase(ctx, '붙어 있다, 잰다, 쓴다는'); await W.cxRows(c, ctx, 'a3Rel');
-  await atPhrase(ctx, '줄마다 어느 칸인지도'); await W.cxMark(c, ctx, 'a3Ev', 'underline');
-  await atPhrase(ctx, '물리량만 아직'); await W.cxMark(c, ctx, 'a3Qty', 'underline');
+  await atPhrase(ctx, '붙어 있다, 잰다, 쓴다 같은'); await W.cxRows(c, ctx, 'a3Rel');
+  await atPhrase(ctx, '줄마다 원자료의 어느 칸인지도'); await W.cxRight(c, ctx, 'a3Ev', 'a3Qty'); await W.cxMark(c, ctx, 'a3Ev', 'underline');   // 원자료 칸이 답 칸 오른쪽 밖이면 옆으로 굴려 보인다(리허설 rh30-wo03c)
+  await atPhrase(ctx, '물리량만 아직'); await W.cxLeft(c, ctx, 'a3Qty'); await W.cxMark(c, ctx, 'a3Qty', 'underline');
  }, {at: '낱말 표를 보면'});
  await ctx.say('wo0355', async () => {
   await W.cxMark(c, ctx, 'a3QtyBlock', 'box');

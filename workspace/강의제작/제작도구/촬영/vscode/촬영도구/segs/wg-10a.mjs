@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const GD = P(W.GUIDE);
 export default seg({name: 'wg-10a', page: 0, kind: 'run', guide: 'g2', next: 'wg-10b: 결과 화면 F5',
  cues: [
-  {id: 'wg1051', at: '이제 남은 칸은 하나', steps: [[null, GD.ring('g3')], ['changes로 무엇이 들었는지부터', cmd('python run.py changes')], [END, enter], [null, ran()]]},
+  {id: 'wg1051', at: '오늘 할 일 셋 가운데', steps: [[null, GD.ring('g3')], ['changes로 수정본에 무엇이', cmd('python run.py changes')], [END, enter], [null, ran()]]},
  ]});

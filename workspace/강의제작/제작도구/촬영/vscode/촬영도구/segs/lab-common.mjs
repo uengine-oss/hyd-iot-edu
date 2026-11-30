@@ -350,7 +350,7 @@ export async function codexBoxes(c, ctx, css, has = null, o = {}) {   // o.glyph
      const text = ((await e.textContent()) ?? '').trim(); if (has != null && !text.includes(has)) continue;
      let b = await e.boundingBox();
      if (b && o.glyph) { const d = await e.evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); const g = r.getBoundingClientRect(), k = el.getBoundingClientRect(); return {dx: g.x - k.x, dy: g.y - k.y, w: g.width, h: g.height}; }); b = {x: b.x + d.dx, y: b.y + d.dy, width: d.w, height: d.h}; }
-     if (b) out.push({x: b.x, y: b.y, w: Math.min(b.width, right - b.x), h: b.height, text, cut: b.x + b.width > right + 2});   // cut = 넓은 표라 오른쪽이 칸 밖으로 잘림(w는 보이는 폭까지)
+     if (b) { const x0 = Math.max(b.x, a.x + 10); out.push({x: x0, y: b.y, w: Math.max(0, Math.min(b.x + b.width, right) - x0), h: b.height, text, cut: b.x + b.width > right + 2}); }   // cut = 넓은 표라 오른쪽이 칸 밖으로 잘림(w는 보이는 폭까지). 옆으로 굴린 표는 왼쪽도 답 칸에서 자른다 — 자르지 않으면 줄의 띠가 편집기 위까지 그려졌다(리허설 rh30-wo02cb)
     }
    } catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; }
   }

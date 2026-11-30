@@ -35,7 +35,9 @@ async function dryRun(opts,audio,out){
  const ctx={p,serial,sleep,fs,out,audio,rehearsal:true,report,commitAt:0,prev:null,recordMotion:()=>{},begin:async()=>{},
   waitFor:async(fn,timeout=12000)=>{const a=Date.now();while(!(await serial(()=>p.evaluate(fn)))){if(Date.now()-a>timeout)throw Error('Expected page state did not appear');await sleep(100);}},
   say:async(id,fn)=>{ctx.cueId=id;if(fn){ctx.commitAt=0;await fn();}}};
- ctx.draw=drawLayer({p,serial,sleep,clock:()=>Date.now()-t0,cue:()=>ctx.cueId});await ctx.draw.reset();
+ // DRY_SHOTS=1: 강조 · 펜 그림 · 글상자를 그릴 때마다 그 화면을 <리허설 폴더>/shots/<차례>-<큐>-<무엇>.jpg로 남긴다(리허설에는 프레임이 없어, 짚은 자리가 맞는지 이 그림으로 본다).
+ let shots=0;const snap=process.env.DRY_SHOTS==='1'?async what=>{await fs.mkdir(out+'/shots',{recursive:true});await sleep(250);await serial(()=>p.screenshot({path:out+'/shots/'+String(++shots).padStart(3,'0')+'-'+(ctx.cueId??'큐밖')+'-'+what+'.jpg',type:'jpeg',quality:55,scale:'css'}));}:null;
+ ctx.draw=drawLayer({p,serial,sleep,clock:()=>Date.now()-t0,cue:()=>ctx.cueId,snap});await ctx.draw.reset();
  // 녹화와 같은 조건: screencast를 돌려 프레임은 받는 즉시 ACK만 한다(저장 없음). screencast 없이 두면 도중에 화면 크기 설정이 풀렸다(리허설 d05-8, CSS 1280 → 864).
  let live=true;await serial(()=>p.cdp('Page.startScreencast',{format:'jpeg',quality:30,maxWidth:640,maxHeight:360,everyNthFrame:1}));
  const pump=(async()=>{while(live){for(const e of await serial(()=>p.events()))if(e.method==='Page.screencastFrame')serial(()=>p.cdp('Page.screencastFrameAck',{sessionId:e.params.sessionId})).catch(()=>{});await sleep(30);}})().catch(()=>{});

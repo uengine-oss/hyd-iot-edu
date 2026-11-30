@@ -5,12 +5,12 @@ import * as W from './wo-common.mjs';
 export default W.seg('02a', {}, async (c, ctx, G) => {
  await ctx.say('wo0251', async () => {
   await W.guideRing(G, 'm1');
-  await atPhrase(ctx, '현장 메모 맨 아래에'); await W.open(c, ctx, 'data/field_notes.md'); await W.reveal(c, ctx, 31, 35);
+  await atPhrase(ctx, '현장 메모 맨 아래에'); await W.open(c, ctx, 'data/field_notes.md'); await W.reveal(c, ctx, 23, 35);   // 23행(일련번호 줄)까지 한 화면에 — 31행부터 들이면 23행이 위로 밀려 「일련번호로 어느 것인지도」에서 짚을 줄이 없었다(리허설 rh30-wo02a)
   await atPhrase(ctx, '첫 줄은 어느 설비의'); await W.mark(c, ctx, 33);
-  await atPhrase(ctx, '둘째 줄은 같은 것을'); await W.mark(c, ctx, 34);
+  await atPhrase(ctx, '둘째 줄은 온도면 온도'); await W.mark(c, ctx, 34);
   await atPhrase(ctx, '셋째 줄은 어느 부품을'); await W.mark(c, ctx, 35, {sub: '어느 부품을 어느 설비가 함께 쓰는가', shape: 'underline'});
   await atPhrase(ctx, '예전 품번이나 다른 표기로'); await W.mark(c, ctx, 35, {sub: '예전 품번이나 다른 표기로 물어도 찾을 수 있는가', shape: 'underline'});
-  await atPhrase(ctx, '일련번호로 어느 것인지도'); await W.mark(c, ctx, 23);
+  await atPhrase(ctx, '일련번호로 어느 펌프인지도'); await W.mark(c, ctx, 23);
   await atPhrase(ctx, 'HYD-01 한 대로'); await W.noteUp(c, 'cq', 1);
   await atPhrase(ctx, '부품은 펌프 축 씰 키트로'); await W.noteUp(c, 'cq', 3);
   await atPhrase(ctx, '원자료에서 찾아 달라고'); await W.click(c, ctx);

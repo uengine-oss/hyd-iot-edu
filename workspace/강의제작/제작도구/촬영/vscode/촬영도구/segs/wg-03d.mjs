@@ -4,7 +4,7 @@ import * as W from './wg-common.mjs';
 const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
 export default seg({name: 'wg-03d', page: 0, kind: 'ask', guide: null, next: 'wg-03e: python run.py expected',
  cues: [
-  {id: 'wg0359', at: '이대로 받겠다고 말해 줍니다', steps: [[null, along('②', [['이대로 받겠다고 말해 줍니다', '맞네.'], ['expected 파일을 먼저 열어 보고']])]]},
+  {id: 'wg0359', at: '그대로 기대 답으로 받겠다고', steps: [[null, along('②', [['그대로 기대 답으로 받겠다고', '맞네.'], ['expected 파일을 먼저 열어 보고']])]]},
   {id: 'wg0360'},
   {hold: {lines: [], allow: ['expected.csv']}},
  ]});

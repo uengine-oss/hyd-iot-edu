@@ -5,6 +5,6 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const m = F.wg1106;
 export default seg({name: 'wg-10d', page: 0, kind: 'view', guide: 'g3', next: 'wg-10e: 결정 적기 부탁',
  cues: [
-  {id: 'wg1055', at: '답을 보면, 남길 경우', steps: [[null, X(m.row7, 'band', {clipOk: true})], ['센서는 남기면', X(m.rowS, 'band', {clipOk: true})], ['센서를 상태로 남기려면', X(m.schema, 'underline')], ['추천은 둘 다 남기는', X(m.pick, 'underline')]]},
+  {id: 'wg1055', at: '답을 보면, 남길 경우', steps: [[null, X(m.row7, 'band', {clipOk: true})], ['센서는 남기면', X(m.rowS, 'band', {clipOk: true})], ['센서를 상태로 남기려면', X(m.schema, 'underline')], ['Codex의 추천은 설비와 센서를', X(m.pick, 'underline')]]},
   {id: 'wg1056', at: '수정본의 변경 칸이 삭제가 아니라', steps: [[null, note(F.wg1056.note, {at: W.QN_AT})], ['팬 진동 센서는', noteOff], [END, inp]]},
  ]});

@@ -19,7 +19,7 @@ export default async ctx => {
  await ctx.begin();
  await ctx.say('wv0452', async () => {
   const v = await boxOf(c, ctx, '.verdict strong'); await c.emph({sel: '.verdict strong'}, {shape: 'underline', at: {x: v.box[0] - 26, y: v.box[1] + v.box[3] / 2 - 6}});
-  await atPhrase(ctx, '설비 대장이 5행이네요'); await c.emph(await boxOf(c, ctx, node(S1, 'equipment.csv', 'text.s')), {shape: 'underline', at: await nodeAt(S1, 'equipment.csv')}); await c.emph(await boxOf(c, ctx, node(S1, 'equipment.csv', 'text.t')), {shape: 'underline', keep: true, point: false});
+  await atPhrase(ctx, '설비 표가 5행이네요'); await c.emph(await boxOf(c, ctx, node(S1, 'equipment.csv', 'text.s')), {shape: 'underline', at: await nodeAt(S1, 'equipment.csv')}); await c.emph(await boxOf(c, ctx, node(S1, 'equipment.csv', 'text.t')), {shape: 'underline', keep: true, point: false});
   await atPhrase(ctx, '상자도 다섯 개니까');
   for (const [i, f] of ['equipment.csv', 'components.csv', 'sensors.csv', 'spare_parts.csv', 'part_aliases.csv'].entries()) await faint(c, ctx, await boxOf(c, ctx, node(S1, f)), {shape: 'box', keep: i > 0, point: false});
   await atPhrase(ctx, '아래쪽 그림은 data 폴더에서'); await scroll(240, () => c.serial(() => ctx.p.evaluate(s => { const b = document.querySelector(s).getBoundingClientRect(); return b.bottom <= innerHeight - 12 || innerHeight + scrollY >= document.documentElement.scrollHeight - 2; }, S2)));

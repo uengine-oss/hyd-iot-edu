@@ -5,7 +5,7 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const GD = P(W.GUIDE);
 export default seg({name: 'wg-04a', page: 0, kind: 'ask', guide: null, next: 'wg-04b: constraints.cypher 읽기',
  cues: [
-  {id: 'wg0451', at: '유일 제약부터 걸겠습니다', steps: [[null, GD.ring('g1')], [null, along('③', [['종류마다 아이디가 겹치지 않게', '써 줘.'], ['두 번 돌려도 오류가', '해 주고,'], ['다 쓰고 나면 한 줄이']])]]},
+  {id: 'wg0451', at: '유일 제약부터 걸겠습니다', steps: [[null, GD.ring('g1')], [null, along('③', [['종류마다 식별자가 겹치지 않게', '써 줘.'], ['두 번 돌려도 오류가', '해 주고,'], ['쿼리를 다 쓰고 나면']])]]},
   {id: 'wg0452'},
   {hold: {lines: [], allow: ['constraints.cypher']}},
  ]});

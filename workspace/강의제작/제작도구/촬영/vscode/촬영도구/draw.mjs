@@ -184,7 +184,8 @@ export function drawInPage(a){
 }
 
 // clock() = 녹화 시계 ms, cue() = 지금 큐 id. p · serial · sleep은 ctrl.mjs의 것.
-export function drawLayer({p,serial,sleep,clock,cue}){
+// snap(이름) = 리허설이 그릴 때마다 화면을 남기는 함수(ctrl.mjs dryRun, DRY_SHOTS=1일 때만 준다 — 녹화는 주지 않는다)
+export function drawLayer({p,serial,sleep,clock,cue,snap=null}){
  const who=()=>cue()??'(큐 밖)';
  const run=(fn,arg)=>serial(()=>p.evaluate(fn,arg));
  const page=async(what,arg)=>{const r=await run(drawInPage,{...arg,style:STYLE});if(r?.error)throw Error(`${who()}: ${what} — ${r.error}`);return r;};
@@ -207,7 +208,7 @@ export function drawLayer({p,serial,sleep,clock,cue}){
   await hl.mark(run,sleep,q,before);
   const i=hl.list.length-1;
   try{await page(`강조(${shape})`,{op:'mark',id:i,shape,rects:hl.list[i].rects});}catch(e){hl.list[i].end=clock();hl.list[i].endBy='그리지 못함';gone.add(i);await sync();throw e;}
-  await sync();return hl.list[i];
+  await sync();await snap?.('강조-'+shape);return hl.list[i];
  };
  // 펜 그림: def = {id, board:[x, y, w, h], items:[{id, kind:'box', at:[x, y, w, h], text, fill:'black'(속을 까맣게 — 생략 가능)} | {id, kind:'arrow', from, to, route:'under'|'over', drop} | {id, kind:'text', at:[x, y], text, size, color:'red'}]} — 프레임 px.
  d.pen=(def,move)=>{
@@ -216,7 +217,7 @@ export function drawLayer({p,serial,sleep,clock,cue}){
   const ids=def.items.map(i=>i.id);if(new Set(ids).size!==ids.length||ids.some(i=>!i))bad('items의 id가 비었거나 겹침');
   for(const it of def.items)if(!KINDS.includes(it.kind))bad(`「${it.id}」의 종류 ${it.kind} — ${KINDS.join(' | ')}`);
   const known=list=>{for(const id of list)if(!ids.includes(id))throw Error(`${who()}: 펜 그림 「${def.id}」의 정의에 없는 것: ${id}`);return list;};
-  const put=async(what,list,animate)=>{const r=await page('펜 그림',{op:'pen',fig:def.id,board:def.board,items:def.items,ids:list.length?known(list):ids,animate});figure=def.id;note_({pen:def.id,op:what,ids:list.length?list:ids});await sleep(r.dur+60);};
+  const put=async(what,list,animate)=>{const r=await page('펜 그림',{op:'pen',fig:def.id,board:def.board,items:def.items,ids:list.length?known(list):ids,animate});figure=def.id;note_({pen:def.id,op:what,ids:list.length?list:ids});await sleep(r.dur+60);await snap?.('펜-'+what);};
   const mark=async(kind,id,o={})=>{await d.end('다음 대상');const r=await page('펜 그림',{op:'pen-mark',fig:def.id,kind,id:known([id])[0],keep:o.keep});note_({pen:def.id,op:kind,ids:[id]});await sleep(r.dur+60);};
   return {
    draw:(...list)=>put('draw',list,true),          // 한 획씩 긋는다(준 차례대로, 없으면 전부)
@@ -233,7 +234,7 @@ export function drawLayer({p,serial,sleep,clock,cue}){
  d.note=async(lines,o={})=>{
   if(lines!=null&&(!Array.isArray(lines)||!lines.length||lines.some(s=>typeof s!=='string'||!s)))throw Error(`${who()}: 글상자 — 줄 글 목록이 비었거나 글이 아님`);
   if(lines==null)await d.end('글상자 걷기');
-  const r=await page('글상자',{op:'note',lines,title:o.title,at:o.at});note=lines!=null;note_({note:lines?lines.length:0});await sleep(r.dur+60);
+  const r=await page('글상자',{op:'note',lines,title:o.title,at:o.at});note=lines!=null;note_({note:lines?lines.length:0});await sleep(r.dur+60);if(lines!=null)await snap?.('글상자');
  };
  return d;
 }

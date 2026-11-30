@@ -255,7 +255,7 @@ export async function saveState(seg) {
  const {p, close} = await openPage(0);
  try {
   const ui = await measure(p), pages = p.context().pages();
-  if (o.page === 0) { const t = await lastTake(seg); if (!t) stop(seg + '을 녹화한 take(timing.json의 result.segment · 오류 없음)를 ' + WORK + '에서 찾지 못함'); ui.take = t.take; ui.pointer = t.pointer; }
+  if (o.page === 0) { const t = await lastTake(seg); if (!t && process.env.SAVE_NOTAKE !== '1') stop(seg + '을 녹화한 take(timing.json의 result.segment · 오류 없음)를 ' + WORK + '에서 찾지 못함 — 리허설(dry) 뒤의 사본이면 SAVE_NOTAKE=1을 준다'); ui.take = t?.take ?? null; ui.pointer = t?.pointer ?? null; }   // SAVE_NOTAKE=1: 녹화한 take 없이(리허설 뒤) 남긴다 — 화살표 자리는 비운다(되돌리기가 화살표를 옮기지 않는다)
   const page1 = pages[1] ? {url: decodeURI(pages[1].url()), scrollY: await pages[1].evaluate(() => scrollY).catch(() => 0)} : null;
   const conn = await fs.readFile(LAB + '/.lab_connection.json', 'utf8').then(JSON.parse, () => null);
   if (STAGES.indexOf(o.db) > 0 && !conn) stop(seg + ' 뒤에는 랩 DB가 있어야 하는데(' + o.db + ') 연결 파일이 없음');

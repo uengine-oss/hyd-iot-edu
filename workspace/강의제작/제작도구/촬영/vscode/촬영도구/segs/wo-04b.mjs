@@ -8,5 +8,5 @@ export default W.seg('04b', {ring: 'm3', items: ['todo'], check: (c, ctx) => W.c
   await atPhrase(ctx, '센서의 단위는 필수로'); await W.cxMark(c, ctx, 'a5Unit', 'underline');
   await atPhrase(ctx, '한계는 필수로 두면'); await W.cxMark(c, ctx, 'a5Limit', 'underline');
  }, {at: '속성 쪽부터 보면'});
- await ctx.say('wo0457', () => W.cxMark(c, ctx, 'a5Types', 'band'), {at: '자료형도 견줄 값은'});
+ await ctx.say('wo0457', () => W.cxMark(c, ctx, 'a5Types', 'band'), {at: '자료형도 크기를 견줄 값은'});
 });

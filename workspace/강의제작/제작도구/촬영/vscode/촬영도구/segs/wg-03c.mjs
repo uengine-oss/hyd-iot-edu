@@ -6,6 +6,6 @@ const f = F.wg0355, g = F.wg0356;
 export default seg({name: 'wg-03c', page: 0, kind: 'view', guide: null, next: 'wg-03d: 부탁 ②',
  cues: [
   {id: 'wg0355', at: '1번 표에서 TS1 줄을', steps: [[null, X(f.table, 'box', {clipOk: true})], [null, X(f.row, 'band', {clipOk: true})], ['센서 표에서 HYD-01의 TS1 줄을', all(open('sensors.csv', 2), L(f.line, 'band'))],
-   ['붙은 곳이 오일 쿨러', LP(f.line, f.seat, 'underline', {keep: true})], ['재는 것이 유온', LP(f.line, f.qty, 'underline', {keep: true})], ['한계가 65입니다', LP(f.line, f.limit, 'underline', {keep: true})], ['맞게 찾아왔어요', clr]]},
+   ['이 센서가 붙은 구성 요소와', LP(f.line, f.seat, 'underline', {keep: true})], ['재는 물리량,', LP(f.line, f.qty, 'underline', {keep: true})], ['한계 세 칸이', LP(f.line, f.limit, 'underline', {keep: true})], ['맞게 찾아왔어요', clr]]},
   {id: 'wg0356', at: '3번에는 리턴 필터를 쓰는', steps: [[null, X(g.table, 'box', {clipOk: true})], ['다른 번호 RF-10으로 물은 줄도', X(g.rf, 'band', {clipOk: true})], ['없는 번호로 물은 줄에는', X(g.none, 'underline', {clipOk: true})]]},
  ]});

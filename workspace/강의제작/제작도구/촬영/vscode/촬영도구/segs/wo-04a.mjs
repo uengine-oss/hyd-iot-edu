@@ -24,8 +24,9 @@ export default W.seg('04a', {ring: 'm3'}, async (c, ctx, G) => {
   }, '아파트로 치면 301호와'],
   ['wo0361', () => W.guideAdd(G, 'todo'), '잊지 않게 여기 표시해'],
   ['wo0453', async () => {
-   await W.open(c, ctx, 'data/sensors.csv'); await W.reveal(c, ctx, 5, 35); await W.mark(c, ctx, 5);
-   await atPhrase(ctx, '세 대는 단위가 bar이고'); await W.markAll(c, ctx, [5, 15, 35]);
+   await W.open(c, ctx, 'data/sensors.csv'); await W.reveal(c, ctx, 5, 25); await W.mark(c, ctx, 5);   // 5~35행(31줄)은 터미널이 열린 편집기(30줄)에 한 번에 안 든다 — 5 · 15행을 먼저 짚고 190을 말할 때 한 번 굴려 15 · 35행, 이어서 25행을 짚는다(리허설 rh30-wo04a)
+   await atPhrase(ctx, '세 대는 단위가 bar이고'); await W.markAll(c, ctx, [5, 15]);
+   await atPhrase(ctx, '아니면 190입니다'); await W.reveal(c, ctx, 15, 35); await W.markAll(c, ctx, [15, 35]);
    await atPhrase(ctx, 'HYD-03만 단위가 MPa'); await W.mark(c, ctx, 25); await W.mark(c, ctx, 25, {cell: 5, shape: 'underline', keep: true, point: false}); await W.mark(c, ctx, 25, {cell: 6, shape: 'underline', keep: true, point: false});
    await atPhrase(ctx, '우리 질문은 설비끼리'); await c.clearEmph();
   }, 'PS1을 설비마다 찾아볼게요'],

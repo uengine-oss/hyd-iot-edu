@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 export default seg({name: 'wg-02a', page: 0, kind: 'run', guide: null, next: 'wg-02b: 결과 화면(PAGE=1)',
  check: async (c, ctx) => { if (await ctx.fs.stat(W.LAB + '/output/result.html').then(() => true, () => false)) throw Error('wg-02a: output/result.html이 이미 있음 — 첫 실행이 아니다(SEG=wg-02a ./run.sh reset wg-reset.mjs)'); },
  cues: [
-  {id: 'wg0251', at: 'app 안의 features 폴더입니다', steps: [[null, unfold('app', 1)], [null, XE('features', 2, 'box')], ['python run.py를 쳐 주세요', all(fold('app', 1), cmd('python run.py'))], ['이 랩의 결과 화면이', enter], [null, ran({after: 700})]]},
+  {id: 'wg0251', at: 'app 안의 features 폴더에', steps: [[null, unfold('app', 1)], [null, XE('features', 2, 'box')], ['python run.py를 쳐 주세요', all(fold('app', 1), cmd('python run.py'))], ['이 랩의 결과 화면이', enter], [null, ran({after: 700})]]},
  ]});

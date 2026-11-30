@@ -163,7 +163,10 @@ const revealTab = async (c, ctx) => {
  await c.serial(() => ctx.p.evaluate(() => { const s = document.querySelector('.part.editor .tabs-container'), t = s?.querySelector('.tab.active'); if (!t) return; const a = t.getBoundingClientRect(), b = s.getBoundingClientRect(); if (a.right > b.right + 1) s.scrollLeft += a.right - b.right + 8; else if (a.left < b.left - 1) s.scrollLeft += a.left - b.left - 8; }));
  await ctx.sleep(300);
 };
-export const open = (name, level) => async (c, ctx) => { const q = await xshow(c, ctx, name, level); await c.clickAt(q.x, q.y); await c.key('Enter'); await tabIs(ctx, name); await revealTab(c, ctx); await contentIs(ctx, name); await ctx.sleep(600); };
+// 그 파일이 든 폴더가 접혀 있으면 먼저 편다(02a가 app을 접고 끝나고, data는 처음부터 접혀 있다 — 접힌 채 파일 행을 기다리다 멈췄다: 리허설 rh30-wg03c)
+const parentsOf = name => { const rel = [...FEATURES, 'data/sensors.csv', 'data/components.csv', 'data/equipment.csv'].find(f => f.split('/').pop() === name); return rel ? rel.split('/').slice(0, -1) : []; };
+export const open = (name, level) => async (c, ctx) => { const ps = parentsOf(name); if (ps.length === level - 1) for (const [i, d] of ps.entries()) { const r = await xshow(c, ctx, d, i + 1); if (r.open !== 'true') { await c.clickAt(r.x, r.y); await ctx.sleep(500); } }
+ const q = await xshow(c, ctx, name, level); await c.clickAt(q.x, q.y); await c.key('Enter'); await tabIs(ctx, name); await revealTab(c, ctx); await contentIs(ctx, name); await ctx.sleep(600); };
 export const closeTab = name => async (c, ctx) => {
  await tabIs(ctx, name); await revealTab(c, ctx);
  const inside = await c.serial(() => ctx.p.evaluate(() => { const s = document.querySelector('.part.editor .tabs-container'), x = s?.querySelector('.tab.active .tab-actions .action-label'); if (!x) return false; const a = x.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }));
@@ -202,7 +205,7 @@ async function edHits(c, ctx, phrase, o = {}, st = {}) {
 }
 async function edFind(c, ctx, phrase, o = {}, far = 14) {
  const b = await edBox(c, ctx), mid = {x: b.l + Math.min(700, (b.r - b.l) * 0.7), y: b.t + (b.b - b.t) * 0.55};
- let moved = false, last = null;
+ let moved = false, last = null, flipped = false;
  const st = {};
  for (let n = 0; n < far + 30; n++) {
   let h = (await edHits(c, ctx, phrase, o, st)).at(o.nth ?? 0);
@@ -216,7 +219,7 @@ async function edFind(c, ctx, phrase, o = {}, far = 14) {
   if (h && !dy && !dx) return h;
   if (h && last && Math.abs(last[0] - h[0][0]) < 1 && Math.abs(last[1] - h[0][1]) < 1) return h;   // 굴렸는데 자리가 그대로면 더 굴러가지 않는 것 — 보이는 그 자리를 쓴다
   last = h ? [h[0][0], h[0][1]] : null;
-  if (!h && n >= far) break;
+  if (!h && n >= far) { if (flipped) break; flipped = true; o = {...o, up: !o.up}; n = -2 * far; }   // 끝까지 굴려도 없으면 반대쪽으로 한 번 훑는다 — 앞 구간이 파일 아래쪽을 보고 끝났는데 찾는 줄이 위에 있었다(리허설 rh30-wg11d: query.cypher 1번의 상태 줄)
   if (!moved) { await c.move(mid.x, mid.y); await c.gate(); await ctx.draw.end('굴리기'); moved = true; }   // 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다(06-2 wo03d-r1)
   // 편집기는 휠 값의 크기와 상관없이 휠 한 번에 50px씩 구른다(06-2 실측 — 가로 · 세로 같다). 휠 하나에 0.4초씩 쉬니 1,000px에 8초가 걸려 강조가 말보다 늦었다(06-2 wo08b-r1 · wo03c-r2) — 거리만큼 휠을 잇달아 보낸다
   const d = dy || dx, steps = Math.max(1, Math.min(40, Math.round(Math.abs(d) / 50)));
@@ -231,6 +234,8 @@ export const ED = (phrase, shape = 'underline', o = {}) => async (c, ctx) => { c
 export const EDin = (inside, sub, shape = 'box', o = {}) => ED(sub, shape, {...o, inside});
 export const LP = (starts, phrase, shape = 'underline', o = {}) => ED(phrase, shape, {...o, line: starts});
 export const edSee = (phrase, o = {}) => async (c, ctx) => { await edFind(c, ctx, phrase, o); };
+// 옆으로 굴린 편집기를 왼쪽 끝으로 돌려놓는다(굴려 있지 않으면 아무것도 하지 않는다). 한 줄로 긴 쿼리의 오른쪽 조각을 짚은 뒤 — 구간 끝 화면은 늘 옆 굴림 0이어야 한다(리허설 rh30-wg07b: Codex가 MATCH 네 걸음을 한 줄에 썼다)
+export const edLeft = async (c, ctx) => { let x = await c.serial(() => ctx.p.evaluate(edScrollX)); if (x <= 0.5) return; const b = await edBox(c, ctx); await c.move(b.l + Math.min(700, (b.r - b.l) * 0.7), b.t + (b.b - b.t) * 0.55); await c.gate(); await ctx.draw.end('굴리기'); for (let k = 0; k < 80 && x > 0.5; k++) { await c.serial(() => ctx.p.mouse.wheel(-50, 0)); await ctx.sleep(20); x = await c.serial(() => ctx.p.evaluate(edScrollX)); } await ctx.sleep(250); if (x > 0.5) stop(ctx, '편집기를 왼쪽 끝으로 돌려놓지 못함'); };
 // 줄 하나(그 글로 시작하는 줄 — 보이는 폭까지)
 export const L = (starts, shape = 'band', o = {}) => async (c, ctx) => {
  await edFind(c, ctx, starts, {...o, line: starts});
@@ -271,7 +276,7 @@ export const gotoLine = (n, seen) => async (c, ctx) => {
 export const PROMPT = 'graph-lab>';
 // 보이는 터미널의 줄만 — 터미널이 둘이면 숨은 쪽도 줄을 그려 둔다(07 13장, wg-state.mjs measure와 같다)
 const termRows = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...([...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0)?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [])].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd())));
-export const cmd = text => async (c, ctx) => { const q = await termLine(c, ctx, PROMPT); await c.clickAt(q.x + 300, q.y); if (NOCMD) { rep(ctx, {op: 'type', target: '터미널(WG_NOCMD — 치지 않음)', text}); return; } await c.typeKeys(text); };
+export const cmd = text => async (c, ctx) => { await edLeft(c, ctx); const q = await termLine(c, ctx, PROMPT); await c.clickAt(q.x + 300, q.y); if (NOCMD) { rep(ctx, {op: 'type', target: '터미널(WG_NOCMD — 치지 않음)', text}); return; } await c.typeKeys(text); };
 export const enter = async (c, ctx) => { if (NOCMD) { rep(ctx, {op: 'key', target: 'Enter(WG_NOCMD — 누르지 않음)'}); ctx.__wg.nocmd = true; return; } await c.key('Enter'); ctx.__wg.ran = Date.now(); };
 // 명령이 끝나기를 기다린다: 결과 파일이 Enter 뒤에 다시 쓰이고 터미널 끝 줄이 빈 프롬프트로 돌아올 때(앞 실행의 「결과: …」 줄이 화면에 남아 있어 그 글로는 가릴 수 없다).
 // after = 끝난 뒤 쉴 ms(기본 조작 결과 뒤 쉼). 첫 python run.py 구간은 결과 줄이 뜬 직후 0.7초쯤에 끝낸다(촬영준비 길 6 「결과 화면이 저절로 열리는 장면」).
@@ -542,6 +547,13 @@ export const openMore = async (c, ctx) => {
  await c.clickAt(r.box[0] + 60, r.box[1] + r.box[3] / 2); await ctx.sleep(500);
  if (!(await c.serial(() => ctx.p.evaluate(() => document.querySelector('details.more').open)))) stop(ctx, '「자세히 보기」가 펴지지 않음');
 };
+// 편 「자세히 보기」를 다시 접는다(대본 wg1161 「→ 접음」 — 접어 두지 않으면 그 아래 근거 표가 길게 남아 맨 위로 돌아가는 굴림이 길어진다)
+export const closeMore = async (c, ctx) => {
+ if (!(await c.serial(() => ctx.p.evaluate(() => document.querySelector('details.more')?.open)))) return;
+ const r = await see({css: 'details.more > summary'}, {box: true})(c, ctx);
+ await c.clickAt(r.box[0] + 60, r.box[1] + r.box[3] / 2); await ctx.sleep(500);
+ if (await c.serial(() => ctx.p.evaluate(() => document.querySelector('details.more').open))) stop(ctx, '「자세히 보기」가 접히지 않음');
+};
 export const TOP = {top: true, css: '.verdict strong'};
 export const TOPS = phrase => ({top: true, css: '.verdict span', ...(phrase ? {phrase} : {})});
 
@@ -691,8 +703,8 @@ export const FIND = {
  // ── 2026-11-30 쉬운 말 판: 새 큐가 짚는 대상 가운데 옛 표에 없던 것. 부탁 글이 시킨 꼴로 어림한 값이라 녹화한 답 · 결과 화면을 보고 이 줄들만 고친다(없거나 여럿이면 그 큐에서 멈춘다) ──
  wg0355: {table: {css: 'table', has: 'TS1'}, row: {css: 'tr', has: 'TS1'}, line: 'HYD-01,TS1,', seat: '오일 쿨러', qty: '유온,℃', limit: '65'},   // ① 답의 1번 표 · TS1 줄, sensors.csv의 HYD-01 TS1 줄
  wg0356: {table: {css: 'table', has: 'RF-10'}, rf: {css: 'tr', has: 'RF-10'}, none: {css: 'tr', has: 'P-PMP-SEAL-X'}},   // ① 답의 3번 표
- wg0358: {pair: {sec: '질문마다 내가 정한 기대 답', card: '질문 1', cardHas: true, css: 'li', has: '+'}},   // expected 결과 화면 1번 카드의 「구성요소+센서」 줄
- wg0953: {same: 'P-RTN-FLT → asset+status', rf: 'RF-10 → asset+status', none: 'P-PMP-SEAL-X → note', h07: 'HYD-07=예비(보관)', h07new: 'HYD-07=불용(매각 예정)', added: 'FB-6205-2RS → asset+status'},   // usage 결과 화면 대조 표의 둘째 칸(물은 값 → 볼_열) — 열 이름은 expected.csv에 Codex가 적은 이름
+ wg0358: {pair: {sec: '질문마다 내가 정한 기대 답', card: '질문 1', cardHas: true, css: 'li', has: '+센서'}},   // expected 결과 화면 1번 카드의 「구성요소+센서」 줄
+ wg0953: {same: 'P-RTN-FLT → 설비+상태', rf: 'RF-10 → 설비+상태', none: 'P-PMP-SEAL-X → 설명', h07: 'HYD-07=예비(보관)', h07new: 'HYD-07=불용(매각 예정)', added: 'FB-6205-2RS → 설비+상태'},   // usage 결과 화면 대조 표의 둘째 칸(물은 값 → 볼_열) — 열 이름은 expected.csv에 Codex가 적은 이름
  wg1056: {note: ['equipment_changes.csv — 변경: 수정', 'HYD-07 · 상태 → 불용(매각 예정)']},
  wg1156: {h07: '3,P-RTN-FLT', status: '불용(매각 예정)', ts: 'VS1=떼어 냄', added: '3,FB-6205-2RS'},   // ⑭가 고친 expected.csv의 줄
  // 2장 결과 화면(sources · db)
@@ -705,10 +717,10 @@ export const FIND = {
  // 4장 — ※ 설비마다 줄 수 표 · 기대 답 후보 표. sensors.csv 2~11행. expected.csv(Codex가 씀)
  wg0410: {hyd01: {css: 'tr', has: 'HYD-01'}, lim01: {css: 'td', has: '7', exact: true, nth: -4, glyph: true}, hyd02: {css: 'tr', has: 'HYD-02'},   // 녹화 답 wg04a-r1의 표(설비 · 한계 없는 센서 · 교체 부품 없는 구성요소 · 다른 표기 — HYD-01 7 · 1 · 0, HYD-02 7 · 1 · 3, HYD-03 7 · 1 · 6, HYD-04 7 · 1 · 0, HYD-07 2 · 1 · 0, 합계) — 칸은 끝에서 센 차례로 짚는다
   none02: {css: 'td', has: '1', exact: true, nth: -4, glyph: true}, alias02: {css: 'td', has: '3', exact: true, nth: -1, glyph: true}},
- wg0412: {basis: {css: 'td', has: 'schema.json:122', glyph: true}, row: {css: 'tr', has: 'component+tag'}},   // 근거 칸은 표 오른쪽 끝이라 잘려 있다 — 옆으로 굴려 짚고 wg0413 첫머리에서 되돌린다(R3 wg04c-r1)
- wg0413: {pair: {css: 'tr', has: 'component+tag'}, first: 'HYD-01,TS1,', last: 'HYD-01,VS1,', cell: '오일 쿨러', tag: 'TS1', one: '오일 쿨러=TS1', none: 'TS2=없음'},
+ wg0412: {basis: {css: 'td', has: 'schema.json:122', glyph: true}, row: {css: 'tr', has: '구성 요소+센서'}},   // 근거 칸은 표 오른쪽 끝이라 잘려 있다 — 옆으로 굴려 짚고 wg0413 첫머리에서 되돌린다(R3 wg04c-r1)
+ wg0413: {pair: {css: 'tr', has: '구성 요소+센서'}, first: 'HYD-01,TS1,', last: 'HYD-01,VS1,', cell: '오일 쿨러', tag: 'TS1', one: '오일 쿨러=TS1', none: 'TS2=없음'},
  // 녹화 답 wg04c-r1(R3)의 틀린 곳 셋 — 질문 2는 원자료 이름, 질문 3은 HYD-07 한 대로만, 없는 품번 줄은 비움 · 다른 표기로만 물음(대본 wg0481 ~ wg0483). 표는 Codex 칸보다 넓어 오른쪽이 잘린다
- wg0481: {row: {css: 'tr', has: 'component+part'}, none: '모터=없음', q1: '오일 쿨러=TS1', raw: '쿨러=P-CLR-CORE · 팬=P-FAN-BRG', model: '"id": "HYD-02:오일 쿨러"'},
+ wg0481: {row: {css: 'tr', has: '구성 요소+부품'}, none: '모터=없음', q1: '오일 쿨러=TS1', raw: '쿨러=P-CLR-CORE · 팬=P-FAN-BRG', model: '"id": "HYD-02:오일 쿨러"'},
  wg0482: {row: {css: 'tr', has: 'ROTEX-24-98A'}, ans: 'P-CPL-ELM=HYD-07=예비(보관)', head: {css: 'h3', has: '부품 별칭 조회'},
   cpl: ['HYD-01,동력,커플링,', 'HYD-02,동력,커플링,', 'HYD-03,동력,축 커플링,', 'HYD-04,동력,커플링,', 'HYD-07,동력,커플링,'], rotex: 'ROTEX-24-98A',
   rtn: ['HYD-01,저장·여과,리턴 필터,', 'HYD-02,저장·여과,리턴 필터,', 'HYD-03,저장·여과,리턴 필터,', 'HYD-04,저장·여과,리턴 필터,', 'HYD-07,저장·여과,리턴 필터,'],
@@ -718,7 +730,7 @@ export const FIND = {
  wg0486: {q2: '2,HYD-02,', name: '오일 쿨러=P-CLR-CORE', none: '구동 모터=없음', rotex: '3,ROTEX-24-98A,', cpl: '3,P-CPL-ELM,', h07: 'HYD-07=예비(보관)', x: '3,P-PMP-SEAL-X,'},
  wg0487: {rotexBasis: 'data/components.csv:6 · 16 · 25 · 35 · 40', r35: 'HYD-04,저장·여과,리턴 필터,', r33: 'HYD-04,동력,커플링,', hirf: '3,HI-RF-10,', hirfBasis: 'data/components.csv:8 · 18 · 27 · 36 · 42'},
  wg0489: {cpl: '25 · 33 · 40', hirf: '3,HI-RF-10,', rtn: '27 · 35 · 42'},   // R5가 고친 근거 칸 — 녹화 답에 맞춘다
- wg0416: {head: '질문,물을_값,볼_열,기대_답,근거', first: '1,HYD-01,component+tag', last: '3,P-PMP-SEAL-X', both: 'component+tag'},
+ wg0416: {head: '질문,물을_값,볼_열,기대_답,근거', first: '1,HYD-01,구성 요소+센서', last: '3,P-PMP-SEAL-X', both: '구성 요소+센서'},
  wg0417: {top: TOP, sec: '질문마다 내가 정한 기대 답', cards: ['질문 1', '질문 2', '질문 3']},
  // 5장 — ※ constraints.cypher(쿼리 여섯 줄, 맨 위 // 메모). 결과 화면(constraints)
  wg0505: {memo: '//', first: 'CREATE CONSTRAINT asset_id', last: 'CREATE CONSTRAINT unit_id'},
@@ -726,7 +738,7 @@ export const FIND = {
  wg0507: {second: 'CREATE CONSTRAINT component_id'},
  wg0508: {top: TOP, sec: '종류마다 걸린 자물쇠', card: 'Asset', said: 'DB가 한 말 — 같은 식별자의 노드가 이미 있다는 뜻', back: '시험한 노드는 되돌렸습니다'},
  // 6장 — ※ Codex의 예측 다섯 줄(답) · 결과 화면(probe). wg0612 lines는 녹화 답의 예측을 줄여 적고, hit는 카드와 맞은 줄 번호(1~5)다 — 대본 wg0612의 ○도 그 수로 맞춘다
- wg0605: {list: {css: 'ol, ul', has: '거절'}},
+ wg0605: {list: {css: 'ol, ul', has: '막힙니다'}},
  wg0606: {top: TOP, cards: ['CREATE로 같은 줄을 두 번 넣으면', 'MERGE 패턴에 식별자 말고 name까지', 'MERGE 패턴의 속성 이름을 id가 아니라 ID로', '화살표를 거꾸로(Component → Asset)', '끝 노드가 아직 없는 관계를 넣으면'],
   says: [null, '패턴 전체(식별자와 name)가 같은 노드를 찾지 못해 새로 만들려다 DB가 거절했습니다', '같은 값을 식별자로 가진 노드가 2개입니다', '모델의 방향(Asset → Component)으로 물으면 0행, 거꾸로 물으면 1행입니다', '만든 관계는 0개입니다 — 끝 노드를 찾지 못한 줄은 아무 말 없이 빠집니다'],
   note: 'DB가 거절하는 것은 유일 제약이 지키는 것뿐이고, 오류 없이 받아 준 것은 넣는 사람이 쿼리와 개수로 확인해야 합니다'},
@@ -736,44 +748,44 @@ export const FIND = {
  wg0702: {raw: 'Asset의 행은 data/equipment.csv의 줄 그대로입니다', head: '설비코드,설비명', name: '"name": "설비명"', status: '"status": "상태"', id: '"Asset": "{설비코드}"'},
  wg0704: {mark: '// 넣을 것: Asset', rows: '$rows'},
  wg0705: {unwind: 'UNWIND', asRow: 'AS row'},
- wg0706: {merge: 'MERGE (asset:Asset {id: row.`설비코드`})', label: ':Asset', key: '{id: row.`설비코드`}', id: 'id', val: 'row.`설비코드`'},   // 녹화 답 wg07a-r1(R8) — 여러 줄 · 변수 asset · 열 이름 백틱
- wg0707: {set: 'SET', name: 'asset.name = row.`설비명`', status: 'asset.status = row.`상태`', date: 'asset.installed = date(row.`설치일`)', on: 'ON CREATE',
-  pairs: ['asset.code = row.`설비코드`', 'asset.name = row.`설비명`', 'asset.model = row.`모델`', 'asset.status = row.`상태`', 'asset.maker = row.`제조사`', 'asset.serial = row.`일련번호`', 'asset.functional_location = row.`기능위치`', 'asset.installed = date(row.`설치일`)']},
- wg0708: {line: 'MERGE (asset:Asset {id: row.`'},
- wg0709: {from: '// 넣을 것: Asset', to: '  asset.installed = date'},
- wg0781: {from: '// 넣을 것: HAS_COMPONENT', to: 'MERGE (asset)-[:HAS_COMPONENT]->(component);', a: 'row.a', b: 'row.b', m1: 'MERGE (asset:Asset {id: row.a})', m2: 'MERGE (component:Component {id: row.b})'},
+ wg0706: {merge: 'MERGE (n:Asset {id: row.`설비코드`})', label: ':Asset', key: '{id: row.`설비코드`}', id: 'id', val: 'row.`설비코드`'},   // 녹화 답 wg07a-r1(R8) — 여러 줄 · 변수 asset · 열 이름 백틱
+ wg0707: {set: 'SET', name: 'n.name = row.`설비명`', status: 'n.status = row.`상태`', date: 'n.installed = date(row.`설치일`)', on: 'ON CREATE',
+  pairs: ['n.code = row.`설비코드`', 'n.name = row.`설비명`', 'n.model = row.`모델`', 'n.status = row.`상태`', 'n.maker = row.`제조사`', 'n.serial = row.`일련번호`', 'n.functional_location = row.`기능위치`', 'n.installed = date(row.`설치일`)']},
+ wg0708: {line: 'MERGE (n:Asset {id: row.`'},
+ wg0709: {from: '// 넣을 것: Asset', to: '              n.installed = date'},
+ wg0781: {from: '// 넣을 것: HAS_COMPONENT', to: 'MERGE (a)-[:HAS_COMPONENT]->(b);', a: 'row.a', b: 'row.b', m1: 'MERGE (a:Asset {id: row.a})', m2: 'MERGE (b:Component {id: row.b})'},
  // 녹화 답 wg07c-r1(R9) — 관계 쿼리는 여러 줄 · 양 끝을 MATCH 두 줄로 · 변수 asset · component · part · relation
- wg0710: {from: '// 넣을 것: HAS_COMPONENT', to: 'MERGE (asset)-[:HAS_COMPONENT]->(component);', match: 'MATCH (asset:Asset {id: row.a})', match2: 'MATCH (component:Component {id: row.b})', rel: 'MERGE (asset)-[:HAS_COMPONENT]->(component)'},
- wg0711: {la: '(asset:Asset {id: row.a})', lb: '(component:Component {id: row.b})', a: ':Asset', b: ':Component'},
- wg0712: {merge: 'MERGE (asset)-[:HAS_COMPONENT]->(component)', head: '->'},
+ wg0710: {from: '// 넣을 것: HAS_COMPONENT', to: 'MERGE (a)-[:HAS_COMPONENT]->(b);', match: 'MATCH (a:Asset {id: row.a})', match2: 'MATCH (b:Component {id: row.b})', rel: 'MERGE (a)-[:HAS_COMPONENT]->(b)'},
+ wg0711: {la: '(a:Asset {id: row.a})', lb: '(b:Component {id: row.b})', a: ':Asset', b: ':Component'},
+ wg0712: {merge: 'MERGE (a)-[:HAS_COMPONENT]->(b)', head: '->'},
  wg0713: {marks: ['// 넣을 것: Asset', '// 넣을 것: HAS_COMPONENT', '// 넣을 것: USES_PART']},
- wg0714: {from: '// 넣을 것: USES_PART', to: 'ON CREATE SET relation.source_text', la: '(component:Component {id: row.a})', lb: '(part:Part {id: row.b})', a: ':Component', b: ':Part', rel: '-[relation:USES_PART]->', set: 'ON CREATE SET relation.source_text = row.props.source_text',
+ wg0714: {from: '// 넣을 것: USES_PART', to: 'ON CREATE SET r.source_text', la: '(a:Component {id: row.a})', lb: '(b:Part {id: row.b})', a: ':Component', b: ':Part', rel: '-[r:USES_PART]->', set: 'ON CREATE SET r.source_text = row.props.source_text',
   l3: 'HYD-01,냉각,쿨러 팬', p3: '팬 베어링 (P-FAN-BRG)', l12: 'HYD-02,냉각,팬,', p12: 'FB-6205'},
  wg0716: {top: TOP, bars: {sec: '모델 파일 ↔ 랩 DB 개수', css: '.bars'}, same: '값과 관계의 방향도 모델 파일과 같습니다', seek: '내 쿼리가 노드를 찾는 법', cards: ['Asset', 'HAS_COMPONENT', 'USES_PART']},
  wg0718: {top: TOP, bars: {sec: '같은 적재를 한 번 더', css: '.bars'}},
  // 8 · 9 · 10장 — ※ query.cypher(Codex가 씀) · graph.json · 결과 화면(sensors · parts · usage)
- wg0802: {match: 'MATCH (asset:Asset', asset: '(asset:Asset {code: $asset_code})', slot: '$asset_code', rels: ['-[:HAS_COMPONENT]->', '-[:MONITORED_BY]->', '-[:OBSERVES]->']},
- wg0803: {ret: 'RETURN component.name AS component', as: ['AS component', 'AS tag', 'AS quantity', 'AS limit'], cols: ['component+tag', 'tag+quantity', 'tag+limit']},
- wg0804: {from: '// 질문 1', to: 'RETURN component.name'},   // 녹화 답 wg08a-r1(R10) — 두 줄(ORDER BY 없음)
- wg0805: {top: TOP, pair: 'HYD-01 → component+tag', qty: 'HYD-01 → tag+quantity', lim: 'HYD-01 → tag+limit', none: '=없음', fig: '쿼리가 따라간 길 — 물은 값 「HYD-01」'},
- wg0902: {after: '// 질문 2', match: 'MATCH (asset:Asset {code: $asset_code})-[:HAS_COMPONENT]->(component:Component)', opt: 'OPTIONAL MATCH (component)-[:USES_PART]->(part:Part)', word: 'OPTIONAL'},   // 녹화 답 wg09a-r1(R11)
- wg0903: {from: '// 질문 2', to: 'RETURN component.name AS component, coalesce', co: "coalesce(part.part_no, '없음')"},
+ wg0802: {match: 'MATCH (a:Asset', asset: '(a:Asset {code: $code})', slot: '$code', rels: ['-[:HAS_COMPONENT]->', '-[:MONITORED_BY]->', '-[:OBSERVES]->']},
+ wg0803: {ret: 'RETURN c.name AS `구성 요소`', as: ['AS `구성 요소`', 'AS 센서', 'AS 물리량', 'AS 한계'], cols: ['구성 요소+센서', '센서+물리량', '센서+한계']},
+ wg0804: {from: '// 질문 1', to: 'RETURN c.name'},   // 녹화 답 wg08a-r1(R10) — 두 줄(ORDER BY 없음)
+ wg0805: {top: TOP, pair: 'HYD-01 → 구성 요소+센서', qty: 'HYD-01 → 센서+물리량', lim: 'HYD-01 → 센서+한계', none: '=없음', fig: '쿼리가 따라간 길 — 물은 값 「HYD-01」'},
+ wg0902: {after: '// 질문 2', match: 'MATCH (a:Asset {code: $code})-[:HAS_COMPONENT]->(c:Component)', opt: 'OPTIONAL MATCH (c)-[:USES_PART]->(p:Part)', word: 'OPTIONAL'},   // 녹화 답 wg09a-r1(R11)
+ wg0903: {from: '// 질문 2', to: '       coalesce(p.name', co: "coalesce(p.part_no, '없음')"},
  wg0904: {top: TOP, table: '질문 2 — 물은 값 「HYD-02」 쿼리 결과', none: '구동 모터', fan: '쿨러 팬', flt: '리턴 필터', fig: '쿼리가 따라간 길 — 물은 값 「HYD-02」'},
- wg1002: {after: '// 질문 3', from: '// 질문 3', to: 'RETURN part.part_no AS part', part: '{part_no: $part_no}', heads: ['<-[:HAS_COMPONENT]-', '<-[:USES_PART]-'], head: '<-', ret: 'RETURN part.part_no AS part'},   // 녹화 답 wg10a-r1(R12) — 부품에서 출발해 머리가 왼쪽(<-)을 향한다
- // 4장 R4가 적은 기대 답(질문 3 여섯 줄 · 볼_열 asset+status)
- wg1003: {top: TOP, same: 'P-CPL-ELM → asset+status', diff: ['HI-GS-22 → asset+status', 'ROTEX-24-98A → asset+status', 'HI-RF-10 → asset+status', 'RF-10 → asset+status'], noteRow: 'P-PMP-SEAL-X → note', noteHas: '견줄 수 없음', rf: 'RF-10 → asset+status', card: {sec: '쿼리가 따라간 길 — 물은 값 「RF-10」', card: 'RF-10'}},
+ wg1002: {after: '// 질문 3', from: '// 질문 3', to: 'RETURN a.code AS 설비', part: '{part_no: $part_no}', heads: ['<-[:HAS_COMPONENT]-', '<-[:USES_PART]-'], head: '<-', ret: 'RETURN a.code AS 설비'},   // 녹화 답 wg10a-r1(R12) — 부품에서 출발해 머리가 왼쪽(<-)을 향한다
+ // 4장 R4가 적은 기대 답(질문 3 여섯 줄 · 볼_열 설비+상태)
+ wg1003: {top: TOP, same: 'P-CPL-ELM → 설비+상태', diff: ['HI-GS-22 → 설비+상태', 'ROTEX-24-98A → 설비+상태', 'HI-RF-10 → 설비+상태', 'RF-10 → 설비+상태'], noteRow: 'P-PMP-SEAL-X → 설명', noteHas: '견줄 수 없음', rf: 'RF-10 → 설비+상태', card: {sec: '쿼리가 따라간 길 — 물은 값 「RF-10」', card: 'RF-10'}},
  wg1005: {why: {css: 'li, p', has: 'other_codes'}, line: 1289, seen: '"id": "P-RTN-FLT"', codes: ['"HI-RF-10"', '"RF-10"']},
  // 녹화 답 wg10f-r1(R14) — 변수 part · 자리 $part_no · 여러 줄
- wg1007: {after: '// 질문 3', where: 'WHERE part.part_no = $part_no OR $part_no IN coalesce(part.other_codes, [])', left: 'part.part_no = $part_no', or: ' OR ', right: '$part_no IN coalesce(part.other_codes, [])', opt: 'OPTIONAL MATCH (part:Part)', word: 'OPTIONAL', when: "CASE WHEN part IS NULL THEN '원자료에 없는 품번'"},
- wg1008: {from: '// 질문 3', to: "       CASE WHEN part IS NULL"},
- wg1009: {top: TOP, rf: 'RF-10 → asset+status', fig: '쿼리가 따라간 길 — 물은 값 「RF-10」', noteRow: 'P-PMP-SEAL-X → note'},
- wg1010: {row: 'P-CPL-ELM → asset+status', chip: 'HYD-07=예비(보관)'},
+ wg1007: {after: '// 질문 3', where: 'WHERE p.part_no = $part_no', left: 'p.part_no = $part_no', or: 'OR $part_no IN', right: '$part_no IN coalesce(p.other_codes, [])', opt: 'OPTIONAL MATCH (p:Part)', word: 'OPTIONAL', when: "CASE WHEN p IS NULL THEN '원자료에 없는 품번'"},
+ wg1008: {from: '// 질문 3', to: "       CASE WHEN p IS NULL"},
+ wg1009: {top: TOP, rf: 'RF-10 → 설비+상태', fig: '쿼리가 따라간 길 — 물은 값 「RF-10」', noteRow: 'P-PMP-SEAL-X → 설명'},
+ wg1010: {row: 'P-CPL-ELM → 설비+상태', chip: 'HYD-07=예비(보관)'},
  // 11장 — 결과 화면(changes) · ※ 견줌 답 · 수정본 · schema.json · decisions.csv(Codex가 씀)
  wg1102: {top: TOP, name: ['HYD-02', '→'], h7: ['HYD-07', '예비(보관) → 불용(매각 예정)'], ps1: ['HYD-04 · PS1', '140 → 145'], vs1: 'HYD-01 · VS1', fb: 'P-FAN-BRG · FB-6205-2RS'},
  wg1103: {sec: '수정본의 줄마다', note: '「삭제」는 그 담당의 목록에서 빠진 줄이고, 그래프에서 어떻게 할지는 내가 정합니다', decide: '내가 정할 것', points: ['불용 결정 설비', '목록에서 빠진 센서'], ways: ['길 1 — 지우지 않고 상태만 바꿔 남긴다', '길 2 — 그래프에서 지운다']},
  // 녹화 답 wg11c-r1(R15)의 견줌 표 칸(글 안의 코드 꼴은 화면에 역따옴표 없이 그려진다)
- wg1106: {row7: {css: 'tr', has: '불용 설비 HYD-07'}, rowS: {css: 'tr', has: '철거된 센서'}, keep7: '질문 3은 HYD-07이 쓰는 부품 행을 계속 반환하고', drop7: '질문 3에서도 HYD-07의 부품 사용 행이 사라집니다',
-  keepS: '센서에 철거 상태를 표시해도', dropS: '질문 1에서 VS1만 빠지고', schema: {css: 'p', has: '선택 속성'}, pick: {css: 'strong', has: '추천은'}},
+ wg1106: {row7: {css: 'tr', has: 'HYD-07을 불용'}, rowS: {css: 'tr', has: 'VS1을 상태와 함께 남김'}, keep7: '3번은 리턴 필터 사용 설비에 HYD-07과 새 상태가 나옵니다', drop7: '3번에서 HYD-07 행은 빠집니다',
+  keepS: 'VS1이 기존처럼 답에 나옵니다', dropS: '쿨러 팬의 VS1 행이 빠집니다', schema: {css: 'p', has: '상태 속성'}, pick: {css: 'strong', has: '제 추천은'}},
  wg1107: {line: '수정,HYD-07', how: '수정', state: '불용(매각 예정)', memo: '2026-10-20 불용 결정'},
  wg1108: {line: '삭제,HYD-01', how: '삭제', memo: '2026-10-19 센서 고장으로 떼어 냄'},
  wg1109: {asset: '"status": "string"', head: '"Sensor": {', last: '"limit_direction": "string"'},
@@ -781,24 +793,24 @@ export const FIND = {
  wg1113: {done: '내가 정할 것 2곳 가운데 2곳을 정했습니다', sec: '내가 정할 것', points: ['불용 결정 설비', '목록에서 빠진 센서']},
  // 12장 — ※ expected.csv 고침 · 개수 표 · 물음 셋 · schema_additions.csv · query.cypher · 열 → 속성 표 · update.cypher(쿼리 넷) · 결과 화면(update · status · repeat · sensors · usage)
  wg1201: {set: 'ON CREATE SET'},
- wg1205: {cpl: '3,P-CPL-ELM', status: '불용(매각 예정)', pairRow: '1,HYD-01,component+tag', pair: '쿨러 팬=VS1', tsRow: '1,HYD-01,tag+status', ts: 'VS1=떼어 냄', added: '3,FB-6205-2RS'},
+ wg1205: {cpl: '3,P-CPL-ELM', status: '불용(매각 예정)', pairRow: '1,HYD-01,구성 요소+센서', pair: '쿨러 팬=VS1', tsRow: '1,HYD-01,센서+상태', ts: 'VS1=떼어 냄', added: '3,FB-6205-2RS'},
  wg1206: {table: {css: 'table', has: 'Sensor'}},
  wg1207: {head: '클래스,속성,자료형,필수,근거'},
  wg1208: {asks: {css: 'p', has: '필수 여부를 선택해'}},   // 녹화 답 wg12c-r1(R18) — 물음 셋이 한 문단(목록이 아님)
  wg1209: {row: 'Sensor,status,글자,아니오'},
- wg1211: {status: 'sensor.status AS status', from: '// 질문 1', to: 'RETURN component.name AS component, sensor.tag'},   // 녹화 답 wg12f-r1(R20)
+ wg1211: {status: 's.status AS 상태', from: '// 질문 1', to: '       s.status AS 상태'},   // 녹화 답 wg12f-r1(R20)
  // 녹화 답 wg12h-r1(R21) — 짝 표는 파일마다 한 줄(칸이 길어 오른쪽이 잘린다), 쿼리는 여러 줄 · 변수 asset · sensor · part, 새 표기는 CASE로 가른다
- wg1215: {table: {css: 'table', has: 'equipment_changes.csv'}, eq: {css: 'tr', has: 'equipment_changes.csv'}, se: {css: 'tr', has: 'sensor_changes.csv'},
-  id: '설비코드 → Asset 식별자 조회', name: '설비명 → name', status: '상태 → status', sid: '설비코드+태그로 Sensor 식별', limit: '한계 → limit'},
- wg1216: {marks: ['// 반영할 것: equipment_changes.csv 수정', '// 반영할 것: sensor_changes.csv 수정', '// 반영할 것: sensor_changes.csv 삭제', '// 반영할 것: part_alias_changes.csv 추가'], key: '{id: row.`설비코드`}', set: 'SET asset.code'},
- wg1217: {float: 'toFloat(row.`한계`)', set3: "SET sensor.status = '떼어 냄'", prop: 'sensor.status'},
- wg1218: {from: '// 반영할 것: part_alias_changes.csv 추가', to: 'END;', when: 'WHEN row.`다른표기` IN codes THEN codes', case: 'CASE'},
+ wg1215: {table: {css: 'table', has: '수정본 열'}, eq: {css: 'tr', has: 'Asset.id'}, se: {css: 'tr', has: 'Sensor.id'},
+  id: 'Asset.id', name: '설비명', status: '상태', sid: 'Sensor.id', limit: '한계'},
+ wg1216: {marks: ['// 반영할 것: equipment_changes.csv 수정', '// 반영할 것: sensor_changes.csv 수정', '// 반영할 것: sensor_changes.csv 삭제', '// 반영할 것: part_alias_changes.csv 추가'], key: '{id: row.`설비코드`}', set: 'SET n.name'},
+ wg1217: {float: 'toFloat(row.`한계`)', set3: "SET n.status = '떼어 냄'", prop: 'n.status'},
+ wg1218: {from: '// 반영할 것: part_alias_changes.csv 추가', to: 'END;', when: 'WHEN row.`다른표기` IN coalesce(n.other_codes, [])', case: 'CASE'},
  wg1219: {from: '// 반영할 것: equipment_changes.csv 수정', to: 'END;'},
- wg1220: {top: TOP, sec: '바뀐 노드', cards: {name: 'HYD-02', h7: 'HYD-07', ps1: 'HYD-04:PS1', vs1: 'HYD-01:VS1', fb: 'P-FAN-BRG'}, again: '같은 수정을 한 번 더 실행해도 더 바뀐 것이 없습니다'},
+ wg1220: {top: TOP, sec: '바뀐 노드', cards: {name: 'HYD-02', h7: 'HYD-07', ps1: 'HYD-04:PS1', vs1: 'HYD-01:VS1', fb: 'P-FAN-BRG'}, again: '같은 수정을 한 번 더 실행해도 더 바뀐 것이 없습니다', count: {sec: '지금 개수', css: '.stats'}},   // count = 「자세히 보기」 안 「지금 개수」(노드 114 · 관계 163)
  wg1222: {top: TOP, lab: {barcol: 'b'}},
  wg1224: {top: TOP},
- wg1226: {top: TOP, pair: ['HYD-01 → component+tag', '쿨러 팬=VS1'], ts: ['HYD-01 → tag+status', 'VS1=떼어 냄']},
- wg1228: {top: TOP, cpl: ['P-CPL-ELM → asset+status', 'HYD-07=불용(매각 예정)'], fb: 'FB-6205-2RS → asset+status'},
+ wg1226: {top: TOP, pair: ['HYD-01 → 구성 요소+센서', '쿨러 팬=VS1'], ts: ['HYD-01 → 센서+상태', 'VS1=떼어 냄']},
+ wg1228: {top: TOP, cpl: ['P-CPL-ELM → 설비+상태', 'HYD-07=불용(매각 예정)'], fb: 'FB-6205-2RS → 설비+상태'},
  // 13장 — 터미널 · 꺼낸 스키마 · 결과 화면(db · check)
  wg1302: {top: TOP, lab: {barcol: 'b'}},
  wg1303: {saved: '랩 DB의 그래프를 저장했습니다', savedPhrase: '랩 DB의 그래프를 저장했습니다 — 노드 114개 · 관계 163개', sensor: '"Sensor": {', status: '"status": "string"'},

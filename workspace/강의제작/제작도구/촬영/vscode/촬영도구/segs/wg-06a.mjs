@@ -4,9 +4,9 @@ import * as W from './wg-common.mjs';
 const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
 export default seg({name: 'wg-06a', page: 0, kind: 'ask', guide: 'g1', next: 'wg-06b: load.cypher 읽기',
  cues: [
-  {id: 'wg0651', at: '실험에서 알게 된 걸', steps: [[null, inp]]},
+  {id: 'wg0651', at: '방금 실험에서 정한', steps: [[null, inp]]},
   {id: 'wg0662', at: '다시 돌려도 늘어나지 않게', steps: [[null, along('⑤', [['다시 돌려도 늘어나지 않게', '없을 때만 만들고,'], ['나머지 값은 처음 만들 때만', '넣어 줘.'], ['관계는 양 끝을 레이블과', '건너뛰어 줘.'], ['구성 요소와 부품의 관계에는', '같이 넣고,'], ['설치일은 날짜로', '날짜로 넣어 줘.'], ['끝으로 노드 쿼리를']])]]},
   {id: 'wg0652', at: '방금 말한 덮어쓰기는', steps: [[null, X('처음 만들 때만', 'underline')]]},
-  {id: 'wg0653', at: '레이블을 같이 적게 한 건', steps: [[null, X('레이블이랑 식별자로', 'underline')], ['원자료에 적힌 번호는 부품이 아니라', X('원자료에 적힌 번호도', 'underline')]]},
+  {id: 'wg0653', at: '레이블을 같이 적게 한 건', steps: [[null, X('레이블이랑 식별자로', 'underline')], ['원자료에 적힌 번호는 부품 노드가 아니라', X('원자료에 적힌 번호도', 'underline')]]},
   {hold: {lines: [], allow: ['load.cypher']}},
  ]});

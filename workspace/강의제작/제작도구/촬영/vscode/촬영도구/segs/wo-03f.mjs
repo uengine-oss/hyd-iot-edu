@@ -6,7 +6,7 @@ export default W.seg('03f', {ring: 'm3', from: 'expected', f5: 'classes'}, async
  await ctx.say('wo0359', async () => {
   const b = await W.pageTo(c, ctx, () => W.card(c, ctx, '센서', 'badge')); await c.emph({box: b.box}, {shape: 'underline'});
   await atPhrase(ctx, '구성 요소는 마흔한 줄에'); const k = await W.pageTo(c, ctx, () => W.card(c, ctx, '구성 요소', 'badge')); await c.emph({box: k.box}, {shape: 'underline'});
-  await atPhrase(ctx, '맨 위에도 겹친 곳이'); await W.pageTo(c, ctx, () => c.serial(() => ctx.p.evaluate(() => { const r = document.querySelector('.verdict').getBoundingClientRect(); return {x: r.x, y: r.y + 140}; }))); await W.top(c);
+  await atPhrase(ctx, '맨 위에도 식별자가 겹치는'); await W.pageTo(c, ctx, () => c.serial(() => ctx.p.evaluate(() => { const r = document.querySelector('.verdict').getBoundingClientRect(); return {x: r.x, y: r.y + 140}; }))); await W.top(c);
   await atPhrase(ctx, '아래 카드를 보니'); const h = await W.pageTo(c, ctx, () => W.card(c, ctx, W.PICK.clash, {li: '겹친 원자료 행'})); await c.emph({box: h.box}, {shape: 'band'});
  }, {at: '센서는 마흔한 줄에'});
  await W.say(ctx, 'wo0360');

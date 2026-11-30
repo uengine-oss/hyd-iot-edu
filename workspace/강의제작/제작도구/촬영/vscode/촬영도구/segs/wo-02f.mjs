@@ -6,8 +6,7 @@ export default W.seg('02f', {ring: 'm1', from: null, f5: 'expected'}, async (c, 
  await ctx.say('wo0260', async () => {
   await W.verdictIs(c, ctx, 'v-info');
   await atPhrase(ctx, '기대 답을 정했다고만'); await W.top(c);
-  await atPhrase(ctx, '아래 카드에는 질문마다'); const k = await W.pageTo(c, ctx, () => W.card(c, ctx, '질문 1', 'ch')); await c.emph({box: k.box}, {shape: 'box'}); await c.emph({box: (await W.card(c, ctx, '질문 3', 'ch')).box}, {shape: 'box', keep: true, point: false});
-  await atPhrase(ctx, '두 번째 질문 카드는'); await c.emph({box: (await W.card(c, ctx, '질문 1', 'ch')).box}, {shape: 'underline'}); await c.emph({box: (await W.card(c, ctx, '질문 3', 'ch')).box}, {shape: 'underline', keep: true, point: false});
+  await atPhrase(ctx, '아래 카드 가운데'); const k = await W.pageTo(c, ctx, () => W.card(c, ctx, '질문 1', 'ch')); await c.emph({box: k.box}, {shape: 'box'}); await c.emph({box: (await W.card(c, ctx, '질문 3', 'ch')).box}, {shape: 'box', keep: true, point: false});
   await atPhrase(ctx, '다만 이 명령은'); await c.clearEmph();
- }, {at: '이 명령은 근거로 적힌'});
+ }, {at: '어긋난 줄이 있었다면'});
 });

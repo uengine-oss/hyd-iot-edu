@@ -11,7 +11,7 @@ export default W.seg('05e', {ring: 'm3'}, async (c, ctx) => {
   await atPhrase(ctx, 'HYD-02의 펌프 줄에는'); const n = await W.lineHas(ctx, X + 'expected.csv', '1,HYD-02,', W.PICK.pump02now); await W.mark(c, ctx, n);
   await atPhrase(ctx, '괄호 안에 지금과 지난으로'); await W.mark(c, ctx, n, {sub: '(지금)', shape: 'underline', keep: true}); await W.mark(c, ctx, n, {sub: '(지난)', shape: 'underline', keep: true, point: false});
   await atPhrase(ctx, '클래스 표에는 일련번호로'); await W.open(c, ctx, X + 'classes.csv'); await W.mark(c, ctx, await W.lineOf(ctx, X + 'classes.csv', '실물,'));
-  await atPhrase(ctx, '관계 표에는 자리에서'); await W.open(c, ctx, X + 'relations.csv'); const r = await W.lineHas(ctx, X + 'relations.csv', '구성 요소', '실물'); await W.mark(c, ctx, r);
+  await atPhrase(ctx, '관계 표에는 펌프 자리에서'); await W.open(c, ctx, X + 'relations.csv'); const r = await W.lineHas(ctx, X + 'relations.csv', '구성 요소', '실물'); await W.mark(c, ctx, r);
   await atPhrase(ctx, '1 대 N입니다'); await W.mark(c, ctx, r, {sub: '1:N', shape: 'underline', keep: true});
  }, {at: '결정 표 첫째 줄에'});
 });

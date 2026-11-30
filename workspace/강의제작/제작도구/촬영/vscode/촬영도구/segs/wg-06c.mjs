@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const u = F.wg0716;
 export default seg({name: 'wg-06c', page: 1, kind: 'result', next: 'wg-06d: python run.py repeat',
  cues: [
-  {id: 'wg0659', at: '모델 파일과 랩 DB의 막대가', before: f5(TITLE.load), steps: [[null, R(u.bars, 'box')], ['맨 위 줄에는 값과 관계의 방향도', R(TOPS(u.same), 'underline')], ['아래 카드에는 우리 쿼리 셋이', R({sec: u.seek, css: '.cards'}, 'box')]]},
+  {id: 'wg0659', at: '모델 파일과 랩 DB의 막대가', before: f5(TITLE.load), steps: [[null, R(u.bars, 'box')], ['맨 위 줄에는 값과 관계의 방향도', R(TOPS(u.same), 'underline')], ['아래 카드에는 우리가 받은 쿼리 셋이', R({sec: u.seek, css: '.cards'}, 'box')]]},
  ]});

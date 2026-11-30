@@ -6,9 +6,6 @@ export default W.seg('04e', {ring: 'm3', items: ['todo'], from: 'classes', f5: '
  const li = name => W.card(c, ctx, '센서', {li: name, name: true}), P = W.PICK;
  await W.always(c, ctx, 'wo0462', async () => {
   await W.verdictIs(c, ctx, 'v-ok'); await W.top(c);
-  await atPhrase(ctx, '속성마다 필수인지 아닌지가'); await W.pageTo(c, ctx, () => li(P.tag + ' (필수)'));
-  await c.emph({box: (await li(P.tag + ' (필수)')).box}, {shape: 'underline'}); await c.emph({box: (await li(P.unit + ' (필수)')).box}, {shape: 'underline', keep: true, point: false});
-  await atPhrase(ctx, '바로 옆에는 원자료의'); await c.emph({box: (await W.card(c, ctx, '센서', {li: P.tag + ' (필수)', chip: '태그 칸'})).box}, {shape: 'underline'});
   await atPhrase(ctx, '맨 아래 자세히 보기를'); await W.pageTo(c, ctx, () => c.serial(() => ctx.p.evaluate(() => { const b = document.querySelector('details.more > summary').getBoundingClientRect(); return {x: b.x + 40, y: b.y + b.height / 2}; })), 130, 700);
   await c.clickSel('details.more > summary');
   const cell = () => W.foldCell(c, ctx, '속성마다 원자료에 채워진 행', ['센서', P.limitRow], 7);

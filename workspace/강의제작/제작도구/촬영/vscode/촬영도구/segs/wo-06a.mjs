@@ -9,11 +9,11 @@ export default W.seg('06a', {ring: 'm3'}, async (c, ctx) => {
   await W.open(c, ctx, S); const ts = await W.linesHas(ctx, S, x => x.split(',')[5] === '℃');
   if (ts.length !== 13) throw Error('wo0653: sensors.csv의 온도 센서(단위 ℃)가 ' + ts.length + '줄 — 대본은 열세 개');
   for (const n of ts) { await W.mark(c, ctx, n, {point: n === ts[0]}); await ctx.sleep(ctx.rehearsal ? 0 : 280); }   // 열세 줄은 한 화면에 들지 않아 한 줄씩 차례로 짚는다
-  await atPhrase(ctx, '네 대의 TS1을 나란히'); await W.reveal(c, ctx, 2, 32); await W.markAll(c, ctx, [2, 12, 22, 32]);
-  await atPhrase(ctx, 'HYD-04만 46도예요'); await W.mark(c, ctx, 32, {cell: 6, shape: 'underline', keep: true});
+  await atPhrase(ctx, '네 대의 TS1을 나란히'); await W.reveal(c, ctx, 2, 22); await W.markAll(c, ctx, [2, 12, 22]);   // 2~32행(31줄)은 편집기(30줄)에 한 번에 안 든다 — 48도 세 줄을 먼저 짚고 HYD-04를 말할 때 한 번 굴려 12 · 22 · 32행을 함께 보인다(리허설 rh30-wo04a와 같은 까닭)
+  await atPhrase(ctx, 'HYD-04만 46도예요'); await W.reveal(c, ctx, 12, 32); await W.markAll(c, ctx, [12, 22, 32]); await W.mark(c, ctx, 32, {cell: 6, shape: 'underline', keep: true});
  }, {at: '온도를 재는 센서는'});
  await ctx.say('wo0654', async () => {
   await c.clearEmph();
-  await atPhrase(ctx, '온도 재는 곳을 세기만'); await W.click(c, ctx);
- }, {at: '그래서 재는 곳마다 나누겠습니다'});
+  await atPhrase(ctx, '탱크 유온에 넣겠습니다'); await W.click(c, ctx);
+ }, {at: '그래서 재는 지점마다 나누겠습니다'});
 });

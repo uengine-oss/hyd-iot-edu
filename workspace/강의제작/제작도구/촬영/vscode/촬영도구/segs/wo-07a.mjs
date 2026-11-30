@@ -3,5 +3,5 @@
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 export default W.seg('07a', {ring: 'm3'}, async (c, ctx) => {
- await ctx.say('wo0751', () => W.py(c, ctx, 'parts'), {at: 'python run.py parts인데'});
+ await ctx.say('wo0751', () => W.py(c, ctx, 'parts'), {at: 'python run.py parts입니다'});
 });

@@ -5,7 +5,7 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const GD = P(W.GUIDE);
 export default seg({name: 'wg-07a', page: 0, kind: 'ask', guide: 'g1', next: 'wg-07b: query.cypher 1번 읽기',
  cues: [
-  {id: 'wg0751', at: '그래프가 다 찼으니', steps: [[null, GD.ring('g2')], ['그러니 1번만 먼저', inp]]},
+  {id: 'wg0751', at: '모델이 그래프 DB에 다 들어갔으니', steps: [[null, GD.ring('g2')], ['그러니 1번 질문만 먼저', inp]]},
   {id: 'wg0755', at: '설비 코드를 하나 받아서', steps: [[null, along('⑥', [['설비 코드를 하나 받아서', '돌려줘.'], ['열 이름은 기대 답에 적은', '해 주고,'], ['구성요소 더하기 센서처럼 이어 적은', '나눠 줘.'], ['한계가 없는 센서는 0으로', '비워 둬.'], ['2번과 3번은 결과를 보고']])]]},
   {id: 'wg0752'},
   {hold: {lines: [], allow: ['query.cypher']}},

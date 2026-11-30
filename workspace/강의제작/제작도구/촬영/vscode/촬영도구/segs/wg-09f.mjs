@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const w7 = F.wg1007;
 export default seg({name: 'wg-09f', page: 0, kind: 'view', guide: 'g2', next: 'wg-09g: 결과 화면 F5',
  cues: [
-  {id: 'wg0955', at: '달라진 곳을 보죠', steps: [[null, all(tab('query.cypher'), ED(w7.where, 'band'))], ['그 안에 OR가 있습니다', ED(w7.or, 'underline')], ['또 찾는 줄 앞에 OPTIONAL이', ED(w7.opt, 'underline')], ['그 줄에 CASE가', ED(w7.when, 'underline')], ['다시 usage예요', cmd('python run.py usage')], [END, enter], [null, ran()]]},
+  {id: 'wg0955', at: '달라진 줄을 보죠', steps: [[null, all(tab('query.cypher'), ED(w7.where, 'band'))], ['그 안에 OR가 있습니다', ED(w7.or, 'underline')], ['또 그 줄 맨 앞에 OPTIONAL이', ED(w7.opt, 'underline')], ['그 줄에 CASE가', ED(w7.when, 'underline')], ['다시 usage예요', cmd('python run.py usage')], [END, enter], [null, ran()]]},
  ]});

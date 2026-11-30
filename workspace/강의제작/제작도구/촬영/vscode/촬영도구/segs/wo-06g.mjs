@@ -6,9 +6,9 @@ export default W.seg('06g', {ring: 'm3', check: (c, ctx) => W.cx(c, ctx, 'a11Lin
  const R = 'app/features/quantity_rules.py', [a, b, d] = W.PICK.codeMarks;
  await ctx.say('wo0660', async () => {
   await W.cxMark(c, ctx, 'a11Lines', 'box');
-  await atPhrase(ctx, '태그가 같으면 같이 묶는다는 게 여기'); await W.open(c, ctx, R); await W.mark(c, ctx, a);
-  await atPhrase(ctx, '냉각수는 따로 둔다는 게'); await W.mark(c, ctx, b);
-  await atPhrase(ctx, '지시계는 붙은 곳을 따른다는'); await W.mark(c, ctx, d);
+  await atPhrase(ctx, '태그가 같으면 같이 묶는다는 규칙이'); await W.open(c, ctx, R); if (Math.max(a, b, d) - Math.min(a, b, d) <= 24) await W.reveal(c, ctx, Math.min(a, b, d), Math.max(a, b, d)); await W.mark(c, ctx, a);   // 세 줄이 한 화면에 들면 먼저 함께 들인다(줄마다 굴리면 앞 강조가 지워지고 화면이 세 번 튄다)
+  await atPhrase(ctx, '냉각수를 따로 두는 줄'); await W.mark(c, ctx, b);
+  await atPhrase(ctx, '지시계가 달린 장치를 따르는'); await W.mark(c, ctx, d);
   await W.py(c, ctx, 'quantities', 'python run.py quantities로');
- }, {at: 'Codex가 짚어 준 데뿐입니다'});
+ }, {at: 'Codex가 짚어 준 줄뿐입니다'});
 });

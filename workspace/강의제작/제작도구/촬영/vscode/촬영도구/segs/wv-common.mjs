@@ -553,7 +553,7 @@ export const ROLE = {id: 'AI와 일하는 자리', board: [420, 240, 900, 540], 
 ]};
 // 9장: 표가 이어지는 칸 — 설비코드로 셋, 품번으로 둘 더. 판은 편집기 위(x 1320 안), 아래 「물은 것 넷」 글상자(y 700~)와 겹치지 않게 y 670까지.
 export const LINKS = {id: '표가 이어지는 칸', board: [440, 220, 880, 450], items: [
- {id: 'eq', kind: 'box', at: [480, 290, 230, 80], text: '설비 대장', size: 0.9},
+ {id: 'eq', kind: 'box', at: [480, 290, 230, 80], text: '설비 표', size: 0.9},
  {id: 'se', kind: 'box', at: [1060, 290, 230, 80], text: '센서 표', size: 0.9},
  {id: 'co', kind: 'box', at: [770, 420, 230, 80], text: '구성 요소 표', size: 0.9},
  {id: 'e_c', kind: 'arrow', from: 'eq', to: 'co'}, {id: 'e_s', kind: 'arrow', from: 'eq', to: 'se'},

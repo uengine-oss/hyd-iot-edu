@@ -7,5 +7,5 @@ export default seg({name: 'wg-04b', page: 0, kind: 'view', guide: 'g1', next: 'w
  cues: [
   {id: 'wg0453', at: '한 줄만 쿼리와 맞대어', steps: [[null, all(open('constraints.cypher', 3), L(a.first, 'band'))], ['맨 앞의 CREATE CONSTRAINT는', LP(a.first, f.create)], ['바로 뒤의 낱말은', LP(a.first, f.name)], ['그다음 IF NOT EXISTS는', ED(f.ifnot, 'underline')],
    ['FOR 뒤에는 Asset 레이블이', ED(f.forNode, 'underline')], ['끝의 REQUIRE 뒤에는', ED(f.req, 'underline')], ['종류가 여섯이라', EDL(a.first, a.last, 'band', {faint: true})]]},
-  {id: 'wg0454', at: 'python run.py constraints로', steps: [[null, cmd('python run.py constraints')], [END, enter], [null, ran()]]},
+  {id: 'wg0454', at: 'python run.py constraints를', steps: [[null, cmd('python run.py constraints')], [END, enter], [null, ran()]]},
  ]});

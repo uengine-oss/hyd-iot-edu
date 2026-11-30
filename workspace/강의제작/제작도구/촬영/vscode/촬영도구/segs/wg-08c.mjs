@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const t = F.wg0904;
 export default seg({name: 'wg-08c', page: 1, kind: 'result', next: 'wg-09a: 질문 3 첫 조각',
  cues: [
-  {id: 'wg0853', at: '이것도 기대 답과 같네요', before: f5(TITLE.parts), steps: [[null, R(t.top, 'underline')], ['모터 줄에는 없음이', all(openMore, R({sec: t.table, row: t.none}, 'underline'))], ['다른 번호로 적혀 있던 부품들도', R({sec: t.table, row: t.fan}, 'underline')]]},
+  {id: 'wg0853', at: '2번도 기대 답과 같네요', before: f5(TITLE.parts), steps: [[null, R(t.top, 'underline')], ['모터 줄에는 없음이', all(openMore, R({sec: t.table, row: t.none}, 'underline'))], ['다른 번호로 적혀 있던 부품들도', R({sec: t.table, row: t.fan}, 'underline')]]},
  ]});

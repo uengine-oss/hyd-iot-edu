@@ -16,8 +16,8 @@ export default W.seg('05d', {ring: 'm3'}, async (c, ctx) => {
   ['wo0558', async () => {
    await W.open(c, ctx, S); await W.mark(c, ctx, 12); await W.mark(c, ctx, 12, {cell: 4, shape: 'underline', keep: true, point: false});
    await atPhrase(ctx, '맨 아래 이동식 예비 설비의'); await W.mark(c, ctx, 41);
-   await atPhrase(ctx, '재는것이 유온이라고'); await W.mark(c, ctx, 41, {cell: 4, shape: 'underline', keep: true});
-   await atPhrase(ctx, '붙은 곳은 탱크입니다'); await W.mark(c, ctx, 41, {cell: 3, shape: 'underline', keep: true});
+   await atPhrase(ctx, '이름은 유온이라고'); await W.mark(c, ctx, 41, {cell: 4, shape: 'underline', keep: true});
+   await atPhrase(ctx, '달린 장치는 탱크입니다'); await W.mark(c, ctx, 41, {cell: 3, shape: 'underline', keep: true});
   }, 'HYD-02의 TS1은'],
   ['wo0652'],
  ]);

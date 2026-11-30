@@ -6,5 +6,5 @@ const v = F.wg0802;
 export default seg({name: 'wg-07b', page: 0, kind: 'view', guide: 'g2', next: 'wg-07c: 결과 화면 F5',
  cues: [
   {id: 'wg0753', at: '쿼리가 왔습니다', steps: [[null, all(open('query.cypher', 3), ED(v.match, 'band'))], ['설비에서 구성 요소로,', ED(v.rels[0], 'underline')], ['구성 요소에서 센서로,', ED(v.rels[1], 'underline', {keep: true})], ['센서에서 물리량으로요', ED(v.rels[2], 'underline', {keep: true})],
-   ['달러 표시 자리로', ED(v.slot, 'underline')], ['sensors로 돌려 볼게요', cmd('python run.py sensors')], [END, enter], [null, ran()]]},
+   ['달러 표시가 붙은 빈자리를', ED(v.slot, 'underline')], ['sensors로 돌려 볼게요', cmd('python run.py sensors')], [END, enter], [null, ran()]]},
  ]});

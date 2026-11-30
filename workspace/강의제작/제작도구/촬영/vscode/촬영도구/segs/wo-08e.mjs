@@ -8,8 +8,8 @@ export default W.seg('08e', {ring: 'm5', from: 'check', f5: 'query'}, async (c, 
   await W.verdictIs(c, ctx, 'v-ok'); await W.top(c);
   await atPhrase(ctx, '새로 넣은 HYD-04도'); await rows('1', 'HYD-04', '수냉 열교환기');
   await atPhrase(ctx, 'HYD-02 펌프 줄에는'); await rows('1', 'HYD-02', W.PICK.pumpItem);
-  await atPhrase(ctx, 'PS-4510으로 물으니'); await rows('3', 'PS-4510');
-  await atPhrase(ctx, '없는 품번에는 없음이'); await rows('3', 'P-PMP-SEAL-X');
+  await atPhrase(ctx, 'PS-4510으로 물은 줄에는'); await rows('3', 'PS-4510');
+  await atPhrase(ctx, '없는 품번으로 물은 줄에는'); await rows('3', 'P-PMP-SEAL-X');
   await atPhrase(ctx, '일련번호로 답합니다'); await rows('1', 'HYD-01', W.PICK.pumpItem);
  }, {at: '모든 줄이 기대 답과 같다고'});
 });
