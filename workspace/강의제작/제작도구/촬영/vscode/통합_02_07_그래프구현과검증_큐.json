@@ -3,7 +3,8 @@
   "model_id": "eleven_v4",
   "read_as": {
     "DB": "디비",
-    "db": "디비"
+    "db": "디비",
+    "Neo4j": "네오포제이"
   },
   "cues": [
     {
