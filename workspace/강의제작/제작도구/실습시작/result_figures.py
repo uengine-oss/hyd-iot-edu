@@ -97,8 +97,8 @@ def walk_figure(title, walk, asked, note=''):
         return None
     holds = lambda n: any(v == asked or (isinstance(v, list) and asked in v) for v in n['props'].values())
     more = []
-    if walk['lost']:
-        more.append(f'WITH 뒤로 넘어가지 않은 패턴 {walk["lost"]}개는 그리지 못했습니다.')
+    if walk['inner']:
+        more.append('하위 쿼리({ })와 목록([ ]) 안의 패턴이 지난 길은 그리지 않았습니다.')
     if walk['cut']:
         more.append('LIMIT · SKIP으로 줄이기 전에 지난 길을 모두 그렸습니다.')
     return graph(title, [graph_node(n, mark='ask' if holds(n) else '') for n in walk['nodes']],

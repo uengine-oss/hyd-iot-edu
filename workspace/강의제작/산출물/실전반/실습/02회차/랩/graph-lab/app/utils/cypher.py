@@ -531,14 +531,20 @@ def questions(path):
     return out
 
 
-CLAUSE = re.compile(r'\b(OPTIONAL\s+MATCH|MATCH|WHERE|WITH|RETURN|UNWIND|CALL|ORDER\s+BY|SKIP|LIMIT|UNION|CREATE|MERGE|SET|DELETE|DETACH|REMOVE|FOREACH|LOAD\s+CSV)\b', re.I)
+CLAUSE = re.compile(r'(?<![.\w$:])(?<!\bAS )(OPTIONAL\s+MATCH|MATCH|WHERE|WITH|RETURN|UNWIND|CALL|ORDER\s+BY|(?:SKIP|LIMIT)(?=\s+[\d$])|UNION|CREATE|MERGE|SET|DELETE|DETACH|REMOVE|FOREACH|LOAD\s+CSV)\b', re.I)
 
 
 WRITES = {'CREATE', 'MERGE', 'SET', 'DELETE', 'DETACH', 'REMOVE', 'FOREACH', 'LOAD CSV'}
 
 
-def top_level(text):
-    """쿼리 글과 같은 길이의 글 — 따옴표 · 주석 · 괄호((), [], {}) 안은 빈칸으로 바꿔, 맨 바깥에 적힌 절 이름과 쉼표만 남긴다."""
+AGGREGATE = re.compile(r'\b(count|collect|sum|avg|min|max|stdevp?|percentile(?:cont|disc))\s*\(', re.I)
+
+
+INNER = re.compile(r'\{[^{}]*\bMATCH\b|\[\s*(?:\w+\s*=\s*)?\([^()]*\)\s*<?-', re.I)
+
+
+def top_level(text, inside=False):
+    """쿼리 글과 같은 길이의 글 — 따옴표 · 주석 · 괄호((), [], {}) 안은 빈칸으로 바꿔, 맨 바깥에 적힌 절 이름과 쉼표만 남긴다. inside = 괄호 안은 남기고 따옴표 · 주석만 지운다."""
     out, depth, i, n = [], 0, 0, len(text)
     while i < n:
         ch = text[i]
@@ -561,7 +567,7 @@ def top_level(text):
         else:
             if ch in ')]}':
                 depth = max(0, depth - 1)
-            out.append(ch if depth == 0 and ch not in '([{' or ch == '\n' else ' ')
+            out.append(ch if inside or depth == 0 and ch not in '([{' or ch == '\n' else ' ')
             if ch in '([{':
                 depth += 1
             i += 1
@@ -569,10 +575,11 @@ def top_level(text):
 
 
 def path_query(text):
-    """조회 쿼리 → (같은 패턴을 그대로 두고 패턴마다 경로 이름을 붙여 RETURN *로 끝낸 쿼리, 붙인 경로 수, 뺀 꼬리에 LIMIT · SKIP이 있었는가).
-    쿼리가 랩 DB에서 실제로 지난 노드와 관계를 받으려고 쓴다. 학생의 쿼리 파일은 바꾸지 않는다. 읽지 못하는 꼴이면 그 까닭을 말하며 멈춘다."""
-    flat = top_level(text)
-    marks = [(m.start(), m.end(), re.sub(r'\s+', ' ', m.group(1).upper())) for m in CLAUSE.finditer(flat)]
+    """조회 쿼리 → (같은 패턴을 그대로 두고 패턴마다 경로 이름을 붙여 RETURN *로 끝낸 쿼리, 끝의 경로 이름들, 첫 WITH · UNWIND · CALL 앞까지만 자른 쿼리(없으면 None), 뺀 꼬리에 LIMIT · SKIP이 있었는가).
+    쿼리가 랩 DB에서 실제로 지난 노드와 관계를 받으려고 쓴다. 학생의 쿼리 파일은 바꾸지 않는다. 읽지 못하는 꼴이면 그 까닭을 말하며 멈춘다.
+    WITH는 적지 않은 이름을 버리므로 경로도 함께 넘긴다 — 줄을 묶는 WITH(DISTINCT · count · collect 등)에는 collect(경로)로 넘겨 묶는 기준을 바꾸지 않는다. 그래서 뒤의 조건이 남긴 묶음의 길만 남는다."""
+    flat, plain = top_level(text), top_level(text, True)
+    marks = [(m.start(), m.end(), re.sub(r'\s+', ' ', m.group(1).upper())) for m in CLAUSE.finditer(flat) if not re.search(r'\b(STARTS|ENDS)\s+$', flat[:m.start()], re.I)]
     wrote = sorted({k for _, _, k in marks if k in WRITES})
     if wrote:
         raise RuntimeError('데이터를 바꾸는 절(' + ' · '.join(wrote) + ')이 있는 쿼리라 길을 보려고 다시 실행하지 않았습니다.')
@@ -581,44 +588,60 @@ def path_query(text):
     ends = [i for i, m in enumerate(marks) if m[2] == 'RETURN']
     if not ends:
         raise RuntimeError('맨 바깥에 RETURN이 없어 어디까지가 패턴인지 읽지 못했습니다.')
-    out, pos, named = [], 0, 0
+    out, pos, paths, early = [], 0, [], None      # paths = 패턴마다 [지금 그 길을 담은 이름, WITH로 넘길 때 쓰는 이름]
     for i, (start, end, kind) in enumerate(marks[:ends[-1]]):
-        if kind not in ('MATCH', 'OPTIONAL MATCH'):
-            continue
         stop = marks[i + 1][0]
-        cuts = [end] + [end + k for k, ch in enumerate(flat[end:stop]) if ch == ','] + [stop]
-        pieces = []
-        for a, b in zip(cuts, cuts[1:]):
-            piece = text[a:b].lstrip(',')
-            if re.match(r'\s*[A-Za-z_]\w*\s*=', flat[a:b].lstrip(',')):      # 이미 경로 이름이 있는 패턴
-                pieces.append(piece)
-            else:
-                named += 1
-                pieces.append(f' path_for_picture_{named} = ' + piece.strip() + ' ')
-        out.append(text[pos:end] + ','.join(pieces))
-        pos = stop
-    if not out:
+        if paths and early is None and kind in ('WITH', 'UNWIND', 'CALL'):
+            early = ''.join(out) + text[pos:start] + 'RETURN *'
+        if kind in ('MATCH', 'OPTIONAL MATCH'):
+            cuts = [end] + [end + k for k, ch in enumerate(flat[end:stop]) if ch == ','] + [stop]
+            pieces = []
+            for a, b in zip(cuts, cuts[1:]):
+                piece, alias = text[a:b].lstrip(','), f'path_for_picture_{len(paths) + 1}'
+                own = re.match(r'\s*([^\W\d]\w*)\s*=', flat[a:b].lstrip(','))      # 이미 경로 이름이 있는 패턴
+                paths.append([own.group(1) if own else alias, alias])
+                pieces.append(piece if own else f' {alias} = ' + piece.lstrip())      # 끝의 줄바꿈은 둔다 — 줄 끝 주석이 다음 절을 삼키지 않게
+            out.append(text[pos:end] + ','.join(pieces))
+            pos = stop
+        elif kind == 'WITH' and paths:
+            body = plain[end:stop].strip()
+            distinct = re.match(r'DISTINCT\b\s*', body, re.I)
+            grouped = bool(distinct or AGGREGATE.search(body))
+            if body[distinct.end() if distinct else 0:].startswith('*'):      # 모두 넘기는 WITH는 경로도 넘긴다
+                if AGGREGATE.search(body):
+                    raise RuntimeError('WITH *와 묶는 함수(count · collect 등)를 함께 쓴 쿼리는 길을 더하면 묶는 기준이 달라져 길을 읽지 않았습니다.')
+                continue
+            out.append(text[pos:stop] + ''.join(f', collect({now}) AS {alias}' if grouped else f', {now} AS {alias}' for now, alias in paths) + '\n')
+            paths = [[alias, alias] for _, alias in paths]
+            pos = stop
+    if not paths:
         raise RuntimeError('맨 바깥에 MATCH 패턴이 없어 따라간 길을 읽지 못했습니다.')
     tail = flat[marks[ends[-1]][0]:]
-    return ''.join(out) + text[pos:marks[ends[-1]][0]] + 'RETURN *', named, bool(re.search(r'(?<![.\w])(LIMIT|SKIP)\s+[\d$]', tail, re.I))
+    return ''.join(out) + text[pos:marks[ends[-1]][0]] + 'RETURN *', [now for now, _ in paths], early, bool(re.search(r'(?<![.\w])(LIMIT|SKIP)\s+[\d$]', tail, re.I))
 
 
 def walked(path, number, params):
-    """`// 질문 <번호>` 쿼리의 패턴이 랩 DB에서 실제로 지난 노드와 관계. {'nodes': [{'labels', 'props'}], 'rels': [(유형, 시작 id, 끝 id)], 'lost': 그리지 못한 패턴 수, 'cut': LIMIT · SKIP이 있었는가}.
-    결과 열을 무엇으로 돌려주든(식별자 · 이름) 패턴이 같으면 같은 길이다. 읽지 못하면 까닭을 RuntimeError로 알린다."""
+    """`// 질문 <번호>` 쿼리의 패턴이 랩 DB에서 실제로 지난 노드와 관계. {'nodes': [{'labels', 'props'}], 'rels': [(유형, 시작 id, 끝 id)], 'cut': LIMIT · SKIP이 있었는가,
+    'inner': 그리지 않은 안쪽 패턴이 있는가, 'passed': 끝까지 남은 길은 없지만 앞의 MATCH에 맞는 노드는 있었는가}. 결과 열을 무엇으로 돌려주든(식별자 · 이름) 패턴이 같으면 같은 길이다. 읽지 못하면 까닭을 RuntimeError로 알린다."""
     line, text = questions(path)[str(number)]
-    query, named, cut = path_query(text)
-    need = sorted(set(PARAM.findall(query)))
-    body = json.dumps({'statements': [{'statement': query, 'parameters': {k: params[k] for k in need if k in params}, 'resultDataContents': ['graph']}]}).encode()
-    req = urllib.request.Request(endpoint(), body, {'Content-Type': 'application/json', 'Accept': 'application/json'})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            data = json.loads(r.read())
-    except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
-        raise LabDbOff(f'랩 DB 꺼짐 — 연결하지 못했습니다({e}). python run.py db 로 DB를 다시 준비하세요.')
-    if data.get('errors'):
-        raise RuntimeError('패턴에 경로 이름을 붙여 다시 실행하니 DB가 받지 않았습니다 — ' + '; '.join(e.get('message', '').split('\n')[0] for e in data['errors']))
-    result = data['results'][0]
+    query, names, early, cut = path_query(text)
+
+    def run(statement):
+        need = sorted(set(PARAM.findall(statement)))
+        body = json.dumps({'statements': [{'statement': statement, 'parameters': {k: params[k] for k in need if k in params}, 'resultDataContents': ['graph']}]}).encode()
+        req = urllib.request.Request(endpoint(), body, {'Content-Type': 'application/json', 'Accept': 'application/json'})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = json.loads(r.read())
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+            raise LabDbOff(f'랩 DB 꺼짐 — 연결하지 못했습니다({e}). python run.py db 로 DB를 다시 준비하세요.')
+        if data.get('errors'):
+            raise RuntimeError('패턴에 경로 이름을 붙여 다시 실행하니 DB가 받지 않았습니다 — ' + '; '.join(e.get('message', '').split('\n')[0] for e in data['errors']))
+        return data['results'][0]
+
+    result = run(query)
+    if not set(names) <= set(result['columns']):
+        raise RuntimeError('패턴이 지난 길을 쿼리 끝까지 넘기지 못했습니다.')
     nodes, rels, key = {}, [], {}
     for item in result['data']:
         for n in item['graph']['nodes']:
@@ -628,8 +651,8 @@ def walked(path, number, params):
         for r in item['graph']['relationships']:
             if r['startNode'] in key and r['endNode'] in key:
                 rels.append((r['type'], key[r['startNode']], key[r['endNode']]))
-    kept = sum(1 for c in result['columns'] if c.startswith('path_for_picture_'))
-    return {'nodes': list(nodes.values()), 'rels': list(dict.fromkeys(rels)), 'lost': named - kept, 'cut': cut}
+    passed = not nodes and early is not None and any(item['graph']['nodes'] for item in run(early)['data'])
+    return {'nodes': list(nodes.values()), 'rels': list(dict.fromkeys(rels)), 'cut': cut, 'inner': bool(INNER.search(top_level(text, True))), 'passed': passed}
 
 
 def query(path, number=None, params=None):

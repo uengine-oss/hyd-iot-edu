@@ -497,7 +497,9 @@ def ask_question(number):
                 blocks.append(R.cards(head, [dict(title='이 쿼리에서 길을 읽지 못했습니다', icon='warn', state='warn', text=str(e) + ' 그림만 없고, 아래 쿼리 결과와 기대 답 대조는 그대로입니다.')]))
             if walk is not None:
                 blocks.append(R.walk_figure(head, walk, asked, note='쿼리의 MATCH 패턴이 랩 DB에서 실제로 지난 노드와 관계입니다. 굵은 테두리 = 물은 값.')
-                              or R.cards(head, [dict(title=asked, icon='warn', state='warn', badge='맞는 노드 없음',
+                              or R.cards(head, [dict(title=asked, icon='warn', state='warn', badge='뒤에서 모두 걸러짐',
+                                                     text='앞의 MATCH에 맞는 노드는 있지만, 그 뒤의 절에서 모두 걸러져 쿼리 끝까지 남은 길이 없습니다.') if walk['passed'] else
+                                                dict(title=asked, icon='warn', state='warn', badge='맞는 노드 없음',
                                                      text='이 값으로 물으니 쿼리의 MATCH 패턴에 맞는 노드가 랩 DB에 하나도 없습니다. 그래서 따라간 길이 없습니다.')]))
         blocks.append(R.folded(R.table(f'질문 {number} — 물은 값 「{asked}」 쿼리 결과', cols, [[shown(v) for v in row] for row in data])))
         for r in rows:

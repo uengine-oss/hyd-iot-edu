@@ -205,6 +205,75 @@ def walk_trials(folder, graph):
     return [{'walked_path': 'sensors · parts · usage', 'only_pattern_relations': True, 'same_when_columns_are_names': True, 'unreadable_query_says_why': True}]
 
 
+def walk_shapes(folder, graph):
+    """「쿼리가 따라간 길」이 쿼리를 어떤 꼴로 써도 사실인가(두 반이 같이 쓴다) — 부품에서 설비를 찾는 질문 3을 여러 꼴(WITH로 묶기 · OPTIONAL MATCH · OR · CASE · 줄 끝 주석 · 걸러지는 조건)로 써서 실제로 돌리고,
+    꼴마다 그림의 노드 · 관계와 쿼리 결과의 설비가 넣은 모델에서 따로 센 길과 같은지, 「맞는 노드 없음」은 정말 맞는 부품이 없을 때만 나오는지 본다.
+    부탁 시험 07 4차: 학생 역 Codex가 쓴 아래 첫 쿼리에 5줄이 나왔는데 화면은 「맞는 노드 없음」이라고 했다(WITH가 길을 버림)."""
+    import csv, io
+    query, expected = folder / 'app/features/query.cypher', folder / 'app/features/expected.csv'
+    kept = query.read_bytes(), expected.read_bytes()
+    props, kind = {n['props']['id']: n['props'] for n in graph['nodes']}, {n['props']['id']: n['labels'][0] for n in graph['nodes']}
+    ends = lambda t, b: [r['a'] for r in graph['rels'] if r['type'] == t and r['b'] == b]
+    roads = {}      # 부품 → [(설비, 구성 요소)]
+    for part in (i for i, k in kind.items() if k == 'Part'):
+        roads[part] = [(a, c) for c in ends('USES_PART', part) for a in ends('HAS_COMPONENT', c)]
+    part = max((i for i in roads if props[i].get('other_codes')), key=lambda i: (len({a for a, _ in roads[i]}), i))
+    asks = {props[part]['part_no']: part, props[part]['other_codes'][0]: part, 'NO-SUCH-PART': None}
+    assert len({a for a, _ in roads[part]}) >= 3, (part, roads[part])
+    way, cond, out = '(a:Asset)-[:HAS_COMPONENT]->(c:Component)-[:USES_PART]->(p:Part)', '(p.part_no = $part_no OR $part_no IN coalesce(p.other_codes, []))', 'RETURN DISTINCT a.code AS 설비'
+    back = '(p)<-[:USES_PART]-(c:Component)<-[:HAS_COMPONENT]-(a:Asset)'
+    every, first_two, nothing = (lambda xs: xs), (lambda xs: xs[:2]), (lambda xs: [])
+    shapes = {      # 꼴 → (쿼리, 끝까지 남는 설비)
+        'collect-count-unwind-case': (f"OPTIONAL MATCH (p:Part) WHERE p.part_no = $part_no OR $part_no IN coalesce(p.other_codes, []) OPTIONAL MATCH {back} WITH collect(DISTINCT {{asset: a.code, status: a.status}}) AS assets, count(DISTINCT p) AS parts "
+                                      "UNWIND CASE WHEN parts = 0 THEN [null] ELSE assets END AS x RETURN x.asset AS 설비, CASE WHEN parts = 0 THEN '원자료에 없는 품번' ELSE null END AS 설명", every),
+        'optional-match-case-in-return': (f"OPTIONAL MATCH (p:Part) WHERE {cond} OPTIONAL MATCH {back} RETURN DISTINCT a.code AS 설비, CASE WHEN p IS NULL THEN '원자료에 없는 품번' END AS 설명", every),
+        'with-distinct': (f'MATCH {way} WHERE {cond} WITH DISTINCT a {out}', every),
+        'with-filter-then-match': (f'MATCH (p:Part) WITH p WHERE {cond} MATCH {back} {out}', every),
+        'grouped-twice': (f'MATCH {way} WHERE {cond} WITH a, p, count(c) AS n WITH p, collect(DISTINCT a) AS assets UNWIND assets AS a {out}', every),
+        'group-condition-on-anonymous-pattern': ('MATCH (a:Asset)-[:HAS_COMPONENT]->(:Component)-[:USES_PART]->(p:Part) WITH p, count(*) AS n, collect(DISTINCT a) AS assets '
+                                                f'WHERE n >= {len(roads[part])} AND {cond} UNWIND assets AS a {out}', every),
+        'case-in-with': (f"MATCH {way} WHERE {cond} WITH a, CASE WHEN p.part_no = $part_no THEN '사내 품번' ELSE '다른 표기' END AS how {out}", every),
+        'own-path-name': (f'MATCH road = {way} WHERE {cond} WITH a, length(road) AS n {out}', every),
+        'starts-with': (f"MATCH {way} WHERE {cond} AND p.part_no STARTS WITH 'P' WITH a, p {out}", every),
+        'comment-after-pattern': (f'MATCH {way} // 설비에서 부품까지\nWHERE {cond} // 품번이나 다른 표기\nWITH a // 설비만\n{out}', every),
+        'order-limit': (f'MATCH {way} WHERE {cond} WITH DISTINCT a ORDER BY a.code LIMIT 2 {out}', first_two),
+        'group-condition-drops-all': (f'MATCH {way} WHERE {cond} WITH a, count(c) AS n WHERE n > 999 {out}', nothing),
+        'empty-unwind': (f'MATCH (p:Part) WHERE {cond} WITH p UNWIND [] AS x RETURN x AS 설비', nothing),
+    }
+    records = []
+    try:
+        text = kept[1].decode('utf-8').splitlines()
+        rows = [x for x in text if x.startswith('#') or next(csv.reader(io.StringIO(x)), [''])[0] != '3']
+        expected.write_text('\n'.join(rows + [f'3,{a},설비,x,x' for a in asks]) + '\n', encoding='utf-8', newline='\n')
+        head = kept[0].decode('utf-8')
+        head = head[:head.index('// 질문 3')]
+        for name, (cypher, left) in shapes.items():
+            query.write_text(head + '// 질문 3\n' + cypher + ';\n', encoding='utf-8', newline='\n')
+            blocks = result(folder, 'usage')
+            for asked, found in asks.items():
+                assets = left(sorted({props[a]['code'] for a, _ in roads[found]})) if found else []
+                road = [(a, c) for a, c in roads[found] if props[a]['code'] in assets] if found else []
+                want = sorted({('HAS_COMPONENT', a, c) for a, c in road} | {('USES_PART', c, found) for _, c in road})
+                table = next(b for b in blocks if b['kind'] == 'table' and f'물은 값 「{asked}」' in b['title'])
+                got = sorted(x for x in (r[table['columns'].index('설비')] for r in table['rows']) if x in {p.get('code') for p in props.values()})
+                assert got == assets, (name, asked, '쿼리 결과의 설비', got, assets)
+                shown = next(b for b in blocks if b.get('title', '').startswith('쿼리가 따라간 길') and f'「{asked}」' in b['title'])
+                if want:
+                    assert shown['kind'] == 'graph', (name, asked, f'결과 {len(got)}줄인데 화면은', shown['items'][0])
+                    links = sorted((l['text'], l['a'], l['b']) for l in shown['links'])
+                    assert links == want and {n['id'] for n in shown['nodes']} == {x for _, a, b in want for x in (a, b)}, (name, asked, '그림의 길', len(links), len(want))
+                else:
+                    assert shown['kind'] == 'cards', (name, asked, '남은 길이 없는데 그림을 그림', [n['id'] for n in shown['nodes']][:5])
+                    none = shown['items'][0]['badge'] == '맞는 노드 없음'
+                    filtered = name in ('with-filter-then-match', 'group-condition-on-anonymous-pattern')      # 물은 값과 상관없이 부품을 다 맞춘 뒤 WITH에서 거르는 꼴 — 앞의 MATCH에는 맞는 노드가 있다
+                    assert none == (found is None and not filtered), (name, asked, '맞는 부품이 있는데 「맞는 노드 없음」이거나 그 반대', shown['items'][0])
+        records.append({'walk_shapes': sorted(shapes), 'asked': list(asks), 'road_nodes_rels_equal_model': True, 'says_no_match_only_when_none': True})
+    finally:
+        query.write_bytes(kept[0])
+        expected.write_bytes(kept[1])
+    return records
+
+
 def constraint_view(folder):
     blocks = result(folder, 'constraints')
     table = next(b for b in blocks if b['kind'] == 'table' and b['title'].startswith('종류마다'))
@@ -690,6 +759,7 @@ def trials(starter, work):
             before = equal_answers(result(folder, 'usage'))
             if change == '남김':
                 records += walk_trials(folder, graph)
+                records += walk_shapes(folder, graph)
                 records += wrong_choices_before_update(folder, graph)
             # 빈 결정이면 멈춤: 정한_것.csv 지점 줄이 비어 있으면 그 결정을 쓰는 기능(수정본 반영)이 그 줄을 짚고 멈춘다
             decisions = folder / 'app/features/decisions.csv'

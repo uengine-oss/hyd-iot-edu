@@ -262,6 +262,7 @@ def trials(starter, work):
                 assert len(off) == 3 and all(r['key'].startswith(ASK['sensors']) for r in off), off
                 records.append({'wrong': '질문 1의 기대 답에 붙은곳이 「설비 전체」인 센서까지 넣음', 'result': f'질문 1 대조 3줄이 모두 다름 — 쿼리는 설비 → 구성 요소 → 센서 길만 따라가 그 센서를 돌려주지 않는다(기대 「…{off[0]["cells"][0][0][-28:]}」)'})
                 expectation(folder, purchase=False)
+                records += T.walk_shapes(folder, initial)
                 records += supply_wrong(folder, T.schema_in_use(folder), provided, later)
                 back = result(folder, 'reset')      # CREATE로 겹쳐 넣은 관계를 비우고 참조 쿼리로 다시 넣는다
                 assert back[0]['state'] == 'ok' and '모델 파일대로 돌아왔습니다' in back[0]['detail'], back[0]
