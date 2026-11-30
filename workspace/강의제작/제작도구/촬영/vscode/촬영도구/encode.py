@@ -263,13 +263,18 @@ for spec in specs:
                      'm': {k: offset + sh(a[k]) for k in ('actionStart', 'actionEnd', 'commit') if a.get(k) is not None}})
         # 자막 글은 지금 음성 캐시의 글이다. 녹화 뒤 음성만 다시 산 큐(녹화 때 글과 다름 — 문장을 덜어 낸 큐도)는 큐 JSON(HYD_CUES)의 글과 같아야 하고,
         # 아니면 멈춘다. 그 큐는 아래에서 녹화 때와 같은 시작에 넣고, 녹화 때 문장(덜어 낸 만큼 뺀 길이)보다 0.1초 넘게 길면 멈춘다(take timing의 옛 글로 자막을 만들던 결함, m05-610).
-        now = json.loads((audio / (a['id'] + '.json')).read_text(encoding='utf-8'))['text']
+        meta_now = json.loads((audio / (a['id'] + '.json')).read_text(encoding='utf-8'))
+        now = meta_now['text']
         if now != a['text']:
             if cue_file.get(a['id']) != now:
                 raise RuntimeError(f"{seg} {a['id']}: 음성 캐시의 글이 녹화 때와 다르고, 큐 JSON(환경변수 HYD_CUES)의 글과도 맞지 않음 — 큐 JSON · 음성을 맞춘 뒤 합성한다")
             cues[-1].update(text=now, recached=True)
         elif ov:
             raise RuntimeError(f"{seg} {a['id']}: 말 일부를 뺐는데 음성 캐시의 글이 녹화 때 글 그대로다")
+        elif abs(meta_now['duration_ms'] - a['duration']) > 60:
+            # 글은 그대로이고 길이만 바뀐 음성(문장바꾸기.py의 쉼 늘리기) — 다시 산 음성처럼 다음 말까지의 자리를 재고 자막 길이를 지금 음성으로 고친다.
+            # 이 갈래가 없으면 자막 끝이 녹화 때 길이로 남고 길이 검사를 건너뛴다(06-2 wo0756 화면 대조 고침에서 찾음).
+            cues[-1].update(recached=True)
     for m in t['motions']:
         if m['end'] <= end_ms:
             v = [x for x in times if m['start'] <= x <= m['end']]
