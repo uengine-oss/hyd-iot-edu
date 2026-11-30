@@ -1,13 +1,17 @@
 """웹 VS Code 실습 대본의 표에서 큐 JSON을 만든다. 큐 JSON은 손으로 고치지 않고 대본을 고친 뒤 이 도구로 다시 만든다.
 언제: 실습 대본(코딩 랩 영상)의 발화를 고친 뒤 · 음성 견적과 녹화 전에.
-사용: <py> 큐만들기.py <대본.md> <큐 파일 이름(이 폴더)> [--목소리 <음성 ID>] [--나눔 <큐 id>] [--나눔 <큐 id>] …
+사용: <py> 큐만들기.py <대본.md> <큐 파일 이름(이 폴더)> [--목소리 <음성 ID>]
 - 대본의 `# 촬영 본문 끝` 앞에 있는 표 줄 `| <큐 id> | 발화 | 조작 |`이 큐 하나이고, 글은 발화 칸 그대로다(큐 id 꼴은 `<영문 접두><장 2자리><번호 2자리>`, 예: wv0601).
 - 구간(segment)은 녹화 모듈 파일 이름 `<접두>-<장 2자리>.mjs`이다. 장은 그 표가 놓인 절 제목 `## <장 번호>. …`의 번호다 — 음성을 다시 쓰려고 앞 판 id를 지닌 채
-  다른 장으로 옮긴 큐가 있어 큐 id의 장 자리로 가르지 않는다(예: 06-2 4장의 wo0395). 한 장을 둘 이상의 구간으로 찍으면 새 구간을 여는 큐마다 --나눔을 한 번씩 되풀이해 주고(--나눔 하나에 큐 id 하나),
-  그 장의 구간은 차례로 `<접두>-<장>a.mjs` · `b` · `c`가 된다(예: Codex 요청과 그 답 보기를 나눠 찍는 장 — 촬영준비 길 9).
-- 목소리는 영상 V-4가 정한다(기본은 지금 계정의 목소리). 그 계정의 키가 없어 옛 계정 목소리로 사는 편은 --목소리로 준다 — 한 편 안에서는 목소리가 하나여야 한다.
+  다른 장으로 옮긴 큐가 있어 큐 id의 장 자리로 가르지 않는다(예: 06-2 4장의 wo0395). 한 장을 둘 이상의 구간으로 찍으면, 새 구간을 여는 큐 id를 대본의 `# 촬영 본문 끝` 아래
+  한 줄 `구간 나눔: <큐 id> <큐 id> …`에 적는다(대본이 이 값의 한 곳이다 — 명령에 손으로 옮겨 치지 않는다). 그 장의 구간은 차례로 `<접두>-<장>a.mjs` · `b` · `c`가 된다
+  (예: Codex 요청과 그 답 보기를 나눠 찍는 장 — 촬영준비 길 9).
+- 목소리는 영상 V-4가 정한다. 큐 파일이 이미 있으면 그 파일의 목소리를 그대로 쓴다(한 편 안에서는 목소리가 하나여야 한다). 새 편은 지금 계정의 목소리이고,
+  그 계정의 키가 없어 옛 계정 목소리로 사는 새 편만 --목소리로 준다. 이미 있는 큐 파일과 다른 --목소리를 주면 멈춘다 — 편의 목소리를 바꾸면 음성을 전부 다시 사야 하기 때문이다.
 - read_as: 「DB」는 음성에 「디비」로 보낸다(포털 voice.py 머리말 — 끊어 읽는 목소리).
-- 큐 id가 겹치거나, 발화가 비었거나, 절 제목에 장 번호가 없거나, --나눔의 큐가 대본에 없으면 그 큐 id를 대며 멈춘다.
+- 조작 칸이 「<구절>」에서 하라고 적은 구절이 그 큐의 발화에 없으면 멈춘다 — 말을 고치다 조작 신호 구절을 지우면 녹화 모듈이 그 자리를 못 찾기 때문이다.
+- 큐 id가 겹치거나, 발화가 비었거나, 절 제목에 장 번호가 없거나, 구간 나눔의 큐가 대본에 없거나, 대본에 구간 나눔 줄이 없는데 지금 큐 파일은 장을 나눠 두었으면
+  그 자리를 대며 멈춘다.
 """
 import json, re, sys
 from pathlib import Path
@@ -33,16 +37,26 @@ def opt_values(args, name, many=False):
 
 def main(argv):
     args = list(argv)
-    voice = (opt_values(args, '--목소리') or [VOICE_NOW])[0]
-    splits = set(opt_values(args, '--나눔', many=True))
+    given_voice = (opt_values(args, '--목소리') or [None])[0]
     if len(args) != 2 or any(a.startswith('--') for a in args):
-        sys.exit(__doc__.split('\n')[2])
+        sys.exit(__doc__.split('\n')[2] + ('\n--나눔은 없앴다 — 구간 나눔은 대본의 `구간 나눔:` 줄에 적는다' if '--나눔' in args else ''))
     src, name = Path(args[0]), args[1]
-    body = src.read_text(encoding='utf-8')
-    if '# 촬영 본문 끝' not in body:
+    out = HERE / name
+    old = json.loads(out.read_text(encoding='utf-8')) if out.exists() else None
+    if old and given_voice and given_voice != old['voice_id']:
+        sys.exit(f'{out.name}: 이 편의 목소리는 {old["voice_id"]}인데 --목소리 {given_voice}를 받았다 — 편 안에서 목소리를 바꾸지 않는다(영상 V-4)')
+    voice = old['voice_id'] if old else (given_voice or VOICE_NOW)
+    text_all = src.read_text(encoding='utf-8')
+    if '# 촬영 본문 끝' not in text_all:
         sys.exit(f'{src}: `# 촬영 본문 끝` 줄이 없다')
-    body = body.split('# 촬영 본문 끝')[0]
-    rows, seen, ch = [], set(), None      # rows = (접두, 장, 큐 id, 발화)
+    body, tail = text_all.split('# 촬영 본문 끝', 1)
+    split_lines = [l for l in tail.splitlines() if l.startswith('구간 나눔:')]
+    if len(split_lines) > 1:
+        sys.exit(f'{src}: `구간 나눔:` 줄이 둘 이상이다')
+    splits = set(split_lines[0].split(':', 1)[1].split()) if split_lines else set()
+    if not split_lines and old and any(c['segment'][:-4][-1].isalpha() for c in old['cues']):
+        sys.exit(f'{src}: 대본에 `구간 나눔:` 줄이 없는데 지금 {out.name}은 장을 구간으로 나눠 두었다 — 나눔을 대본에 적는다')
+    rows, seen, ch, bad = [], set(), None, []      # rows = (접두, 장, 큐 id, 발화)
     for n, line in enumerate(body.splitlines(), 1):
         if line.startswith('## '):
             h = CHAPTER.match(line)
@@ -60,6 +74,9 @@ def main(argv):
             sys.exit(f'{src}:{n}: 큐가 놓인 절 제목이 `## <장 번호>. …` 꼴이 아니다 — {cid}')
         seen.add(cid)
         rows.append((pre, ch, cid, text))
+        bad += [f'{src}:{n}: {cid} 조작 칸의 신호 「{ph}」가 발화에 없다' for ph in re.findall(r'「([^」]+)」에서', m.group(5)) if ph not in text]
+    if bad:
+        sys.exit('\n'.join(bad))
     cues = []
     part = {}      # 장 → 지금 구간 글자(나눔이 있는 장만)
     split_ch = {c for _, c, i, _ in rows if i in splits}
@@ -77,8 +94,7 @@ def main(argv):
         sys.exit(f'{src}: 큐 표 줄이 없다')
     missing = sorted(splits - seen)
     if missing:
-        sys.exit(f'{src}: --나눔의 큐가 대본에 없다 — {", ".join(missing)}')
-    out = HERE / name
+        sys.exit(f'{src}: 구간 나눔의 큐가 대본에 없다 — {", ".join(missing)}')
     data = {'voice_id': voice, 'model_id': MODEL, 'read_as': READ_AS, 'cues': cues}
     with open(out, 'w', encoding='utf-8', newline='') as f:
         f.write(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
