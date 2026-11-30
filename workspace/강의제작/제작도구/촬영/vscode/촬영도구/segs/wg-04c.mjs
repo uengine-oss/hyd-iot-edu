@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const g = F.wg0508;
 export default seg({name: 'wg-04c', page: 1, kind: 'result', next: 'wg-05a: 넣기 전 실험',
  cues: [
-  {id: 'wg0455', at: '종류마다 자물쇠가', before: f5(TITLE.constraints), steps: [[null, R(g.top, 'underline')], [null, R({sec: g.sec, css: '.cards'}, 'band')], ['같은 식별자로 노드를 두 번', R({sec: g.sec, card: g.card, css: 'li .chip'}, 'box')]]},
+  {id: 'wg0455', at: '종류마다 자물쇠가', before: f5(TITLE.constraints), steps: [[null, R(g.top, 'underline')], ['제약이 정말 막아 주는지는', R({sec: g.sec, css: '.cards'}, 'band')], ['같은 식별자로 노드를 두 번', R({sec: g.sec, card: g.card, css: 'li .chip'}, 'box')]]},
  ]});

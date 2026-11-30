@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const s = F.wg0417;
 export default seg({name: 'wg-03f', page: 1, kind: 'result', next: 'wg-04a: 유일 제약 부탁',
  cues: [
-  {id: 'wg0358', at: '카드로 정리됐습니다', before: f5(TITLE.expected), steps: [[null, R(s.top, 'underline')], [null, R({sec: s.sec, css: '.cards'}, 'box')], ['1번 카드의 구성요소 더하기 센서처럼', R(F.wg0358.pair, 'underline')]]},
+  {id: 'wg0358', at: '질문마다 무엇을 물으면', before: f5(TITLE.expected), steps: [[null, R(s.top, 'underline')], ['카드로 정리됐습니다', R({sec: s.sec, css: '.cards'}, 'box')], ['1번 카드의 구성요소 더하기 센서처럼', R(F.wg0358.pair, 'underline')]]},
  ]});

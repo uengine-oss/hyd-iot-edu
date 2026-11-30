@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const g = F.wg1113;
 export default seg({name: 'wg-10g', page: 1, kind: 'result', next: 'wg-11a: 센서 상태 속성 부탁',
  cues: [
-  {id: 'wg1059', at: '우리가 정해 줘야 한다던 두 줄이', before: f5(TITLE.changes), steps: [[null, R({sec: g.sec, card: g.points[0], css: '.badge'}, 'underline')], [null, R({sec: g.sec, card: g.points[1], css: '.badge'}, 'underline', {keep: true})]]},
+  {id: 'wg1059', at: '우리가 정해 줘야 한다던 두 줄이', before: all(f5(TITLE.changes), see({sec: g.sec, card: g.points[0], css: '.badge'}, {})), steps: [[null, R({sec: g.sec, card: g.points[0], css: '.badge'}, 'underline')], [null, R({sec: g.sec, card: g.points[1], css: '.badge'}, 'underline', {keep: true})]]},
  ]});

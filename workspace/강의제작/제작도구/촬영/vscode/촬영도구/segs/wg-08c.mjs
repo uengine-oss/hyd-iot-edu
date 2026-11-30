@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const t = F.wg0904;
 export default seg({name: 'wg-08c', page: 1, kind: 'result', next: 'wg-09a: 질문 3 첫 조각',
  cues: [
-  {id: 'wg0853', at: '2번도 기대 답과 같네요', before: f5(TITLE.parts), steps: [[null, R(t.top, 'underline')], ['모터 줄에는 없음이', all(openMore, R({sec: t.table, row: t.none}, 'underline'))], ['다른 번호로 적혀 있던 부품들도', R({sec: t.table, row: t.fan}, 'underline')]]},
+  {id: 'wg0853', at: '2번도 기대 답과 같네요', before: f5(TITLE.parts), steps: [[null, R(t.top, 'underline')], ['모터 줄에는 없음이', R(t.noneChip, 'box')], ['다른 번호로 적혀 있던 부품들도', R(t.fanChip, 'box')]]},   // 말이 8.6초라 「자세히 보기」 표까지 굴려 펴면 강조가 말보다 늦는다 — 같은 값이 맨 위 대조 표의 「답 — 실제」 칸에 있어 거기서 짚는다(원자료에 FB-6205로 적혀 있던 팬 베어링이 사내 품번으로)
  ]});

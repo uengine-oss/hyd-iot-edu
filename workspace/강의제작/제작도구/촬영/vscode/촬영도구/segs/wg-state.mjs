@@ -296,7 +296,8 @@ export async function resetTo(seg) {
 }
 // 편의 시작: 촬영 폴더를 새 상태로(lab-common resetLab — 랩 DB · output · 기능 파일을 ZIP 그대로, 새 대화) → 지난 사본과 승인 말 기록을 지움 → 터미널 하나를 연다.
 async function fullStart() {
- await resetLab('wg', {reload: true, restore: FEATURES});
+ // top = 이 편이 여는 파일을 맨 위 · 왼쪽 끝으로 올려 닫는다 — VS Code는 닫은 파일의 굴린 자리를 기억해, 리허설이 굴려 둔 자리로 다시 연다(06-2 r1130-wo02e: expected.csv가 11행부터 열려 멈췄다)
+ await resetLab('wg', {reload: true, restore: FEATURES, top: [...FEATURES, 'data/sensors.csv', 'data/components.csv', 'data/equipment.csv']});
  for (const d of await fs.readdir(ROOT)) if (d.startsWith('_wg-')) await fs.rm(ROOT + '/' + d, {recursive: true, force: true});
  await fs.rm(MARK, {force: true});
  const {p, close} = await openPage(0);
