@@ -172,7 +172,7 @@ def before_after(out_dir, ref, paths):
                 a, b = split(before[it[1]]), split(it[2])
                 for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b).get_opcodes():
                     if op != 'equal':
-                        sent += [f'  - 앞: {x}' for x in a[i1:i2]] + [f'  + 뒤: {x}' for x in b[j1:j2]]
+                        sent += [f'  - 고치기 전: {x}' for x in a[i1:i2]] + [f'  + 고친 뒤: {x}' for x in b[j1:j2]]
                 sent.append('')
         changed = sum(1 for it in cues if it[1] in before and before[it[1]] != it[2])
         added = [it[1] for it in cues if it[1] not in before]
@@ -197,7 +197,7 @@ def before_after(out_dir, ref, paths):
             '<p>노란 칸은 말이 바뀐 큐, 초록 칸은 새로 넣은 큐, 회색 글은 그대로인 큐입니다. ✍ = 부탁을 쓰면서 하는 말, ⏳ = 기다리는 동안 하는 말.</p>'
             f'<nav>{"".join(nav)}</nav>{"".join(blocks)}</html>')
     (out_dir / '전후.html').write_text(page, encoding='utf-8', newline='')
-    (out_dir / '문장앞뒤.md').write_text(f'# 바뀐 큐의 문장 앞뒤 — 앞 판 {ref}\n\n「- 앞」은 빠지거나 바뀌기 전 문장, 「+ 뒤」는 지금 문장이다.\n'
+    (out_dir / '문장앞뒤.md').write_text(f'# 고치기 전과 고친 뒤 — 바뀐 문장만 ({ref} 판과 견줌)\n\n「고치기 전」은 원래 대본에 있던 문장, 「고친 뒤」는 지금 대본에 들어간 문장입니다. 「고친 뒤」만 있으면 새로 넣은 문장, 「고치기 전」만 있으면 뺀 문장입니다.\n'
                                        + '\n'.join(sent) + '\n', encoding='utf-8', newline='')
     print(f'{out_dir}: 전후.html · 문장앞뒤.md · 말만 {len(paths)}개')
 
