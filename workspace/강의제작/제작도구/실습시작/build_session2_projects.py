@@ -24,10 +24,15 @@ import session2_graph_project as GP
 DEST = ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩'
 # 실전반 두 랩은 같은 생성 길에 공장 규모 자료와 끝의 구매팀 응용만 얹는다(코딩랩 K-10 — session2_factory*.py). 통합반 산출물은 과정 인자의 기본값으로 예전과 같은 바이트가 나온다.
 COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v33-practical', 'graph-lab': 'v33-practical'})}
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v34-practical', 'graph-lab': 'v34-practical'})}
 # 그래프 랩 v33-lab(2026-11-18): 장난감 시험 two_turn에서 AI가 「다 해 줘」에 기능 파일 둘을 한 번에 고치고 update.cypher에 불용 설비 처리(정할 지점)를 학생 선택 없이 써 넣어, 랩별 경계 두 줄을 더함(GRAPH_RULE). 설계 랩은 v32-lab 그대로다.
 # v34-lab(2026-11-18): 학생 역 리허설(판정/리허설_i2v32_ontology.md · 리허설_i2v33_graph.md)의 막힐 자리 — 기대 답 틀의 칸 뜻(기준 단위 · 질문 3 항목), 가이드 문장 여덟 곳, 칸 수가 다른 CSV 줄을 파일:줄로 짚고 멈춤.
-VERSIONS = {'ontology-lab': 'v65-lab', 'graph-lab': 'v65-lab'}
+VERSIONS = {'ontology-lab': 'v66-lab', 'graph-lab': 'v66-lab'}
+# v66-lab(통합반 두 랩) · v34-practical(실전반 두 랩) — 2026-11-30, 학생 역 Codex 부탁 시험 06-2 3차(판정/부탁시험_06-2.md 「3차 시험」)에서 Codex가 헛돈 자리(판정/랩고침_안내줄.md):
+#   네 랩 AGENTS.md의 글자표 · 표 줄(UTF8_RULE) — 표의 맨 위 # 줄이 여럿일 수 있음(decisions.csv는 두 줄 — validate가 실제 줄 수와 맞춰 본다)을 말하고,
+#   개수 · 빈칸 · 겹침 · 가장 크거나 이른 것은 눈으로 훑거나 낱말로 걸러 찾지 않고 파이썬으로 표 전체를 읽어 찾게 하며, 파이썬 코드는 -X utf8로 돌리게 한다.
+#   두 반 설계 랩 — 기대 답 화면이 질문 3 줄의 빈 항목(물을 값이 예비품 목록의 품번이나 품번 교차표의 다른 표기로 찾아지는 줄)을 짚는다(session2_steps expected_form).
+#   가이드 · 빈 틀 · 자료 · 그래프 랩의 제공 코드는 앞 판과 같은 바이트다.
 # v65-lab(통합반 두 랩) · v33-practical(실전반 두 랩) — 2026-11-29, 영상 다시 찍기 전 학생 역 Codex 부탁 시험(작업 폴더 판정/부탁시험_06-2.md · 부탁시험_07.md 「2차 시험」)에서 Codex가 표와 결과 열 이름을 돌 때마다 다르게 망가뜨린 자리를
 #   랩이 Codex에게 주는 약속에서 막는다(판정/랩고침_안내줄.md): AGENTS.md 글자표 줄(UTF8_RULE)이 표는 맨 위 # 줄을 둔 채 csv 모듈로 읽고 다시 쓰고 · Export-Csv와 한글 코드의 PowerShell 파이프를 쓰지 않게,
 #   그래프 랩 query.cypher 머리 줄이 결과 열 이름을 기대 답의 볼_열과 같게, 두 랩 expected.csv 머리 줄의 근거 칸이 줄 여럿을 「 · 」로 잇게(session2_answers).
@@ -186,9 +191,13 @@ NOT_DECIDED = ('- 「권장안대로」 · 「알아서」 · 「다 해 줘」�
 # 한글 파일의 글자표와 표 쓰기(남은일 「코딩 랩 학생 역 리허설」 ② — Codex가 PowerShell로 읽고 쓰다 한글이 깨졌다). 제공 코드는 UTF-8이 아닌 파일을 파일:줄로 짚고 멈춘다.
 # v65-lab · v33-practical(2026-11-29 부탁 시험 06-2 · 07 2차): Codex가 표를 쓰다 네 길로 망가뜨렸다 — 쉼표 든 값을 따옴표 없이 써 칸이 밀림, 한글 코드를 PowerShell 파이프로 python에 넘겨 ?로 깨짐,
 # 끝 줄바꿈 없는 표에 줄을 덧붙여 앞 줄에 붙음, Import-Csv/Export-Csv로 통째로 다시 써 맨 위 # 줄이 지워지고 모든 칸이 따옴표로 바뀜. 한 줄에서 넷을 막는다.
-UTF8_RULE = ('- 파일은 모두 UTF-8(BOM 없음)이고, 읽고 쓸 때 글자표를 UTF-8로 밝힌다. PowerShell로 읽을 때는 `Get-Content -Encoding utf8 <파일>`을 쓰고, '
+# v66-lab · v34-practical(2026-11-30 부탁 시험 06-2 3차): 「맨 위 # 줄」을 한 줄로 읽어 # 줄이 둘인 decisions.csv에서 네 번 실패하고 다시 썼고 「—」를 찍다 cp949에서 한 번 멈췄으며(한 부탁이 267초), 표를 눈으로 세어 35를 24로, 낱말로 걸러 읽어 가장 이른 설치일의 줄을 놓쳤다.
+COMMENT_LINES = {'decisions.csv': 2}      # app/features의 표마다 맨 위 # 줄 수 — 적지 않은 표는 한 줄이다. UTF8_RULE의 문장이 이 수를 말하고, validate가 만든 랩의 실제 줄 수와 맞춰 본다
+UTF8_RULE = ('- 파일은 모두 UTF-8(BOM 없음)이고, 읽고 쓸 때 글자표를 UTF-8로 밝힌다. PowerShell로 읽을 때는 `Get-Content -Encoding utf8 <파일>`을 쓰고, 파이썬 코드는 `python -X utf8`로 돌리며(빼면 찍은 한글이 깨지거나 「—」에서 멈춘다), '
              '한글이 든 파일을 `>` · `Out-File` · `Set-Content` · `Export-Csv`로 쓰지 않는다. '
-             '표(CSV)는 맨 위 `#` 줄을 글 그대로 둔 채 그 아래 표를 파이썬 `csv` 모듈로 읽어 고친 뒤 다시 써서, 쉼표가 든 칸은 큰따옴표로 감싸지고 마지막 줄도 줄바꿈으로 끝나게 한다'
+             '표(CSV)에서 개수 · 빈칸 · 겹침 · 가장 크거나 이른 것은 눈으로 훑거나 낱말로 걸러 찾지 말고 파이썬으로 표 전체를 읽어 찾는다. '
+             '`app/features/`의 표를 고칠 때는 맨 위에서 `#`으로 시작하는 줄(`decisions.csv`는 두 줄, 나머지 표는 한 줄)을 모두 글 그대로 둔 채 그 아래 칸 이름 줄부터 파이썬 `csv` 모듈로 읽어 고친 뒤 다시 써서, '
+             '쉼표가 든 칸은 큰따옴표로 감싸지고 마지막 줄도 줄바꿈으로 끝나게 한다'
              '(줄바꿈 없이 끝난 표에 줄을 덧붙이면 앞 줄에 붙는다). '
              "한글이 든 코드는 PowerShell 파이프(`@'…'@ | python -`)로 python에 넘기지 않는다(파이프를 지나며 한글이 ?로 바뀐다). "
              '읽은 글의 한글이 깨져 보이면 그 내용으로 답하지 말고 UTF-8로 다시 읽는다.')
@@ -440,6 +449,12 @@ def build_graph(folder, course='통합반'):
 
 def validate(folder, L, steps, course='통합반'):
     issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
+    for path in sorted((folder / 'app/features').glob('*.csv')):      # AGENTS.md가 말하는 맨 위 # 줄 수 = 실제 줄 수
+        lines = path.read_text(encoding='utf-8').splitlines()
+        top = next((i for i, x in enumerate(lines) if not x.startswith('#')), len(lines))
+        below = sum(x.startswith('#') for x in lines[top:])
+        if top != COMMENT_LINES.get(path.name, 1) or below:
+            issues.append(f'{path}: # 줄이 맨 위에 {top}줄 · 그 아래에 {below}줄입니다 — AGENTS.md(UTF8_RULE)는 맨 위 {COMMENT_LINES.get(path.name, 1)}줄이라고 말합니다.')
     if issues:
         raise ValueError(issues)
     pack(folder)

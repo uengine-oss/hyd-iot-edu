@@ -239,6 +239,7 @@ def expected_form(rows, lines):
     places = set(r['구성요소'] for r in src('구성요소_목록.csv')) | set(x for x in [getattr(M, 'ASSET_WIDE', '')] if x)
     sensors = set(f"{{r['설비코드']}}:{{r['태그']}}" for r in src('센서_목록.csv'))
     parts = set(r['품번'] for r in src('예비품_목록.csv'))
+    marks = set(r['다른표기'] for r in src('품번_교차표.csv') if r['사내품번'] in parts)      # 질문 3이 사내 품번과 함께 찾는 글(모델의 「다른표기」와 같은 값)
     try:
         split = '실물' in M.read_classes()
     except (M.Blank, M.Stop):
@@ -269,6 +270,8 @@ def expected_form(rows, lines):
         elif q == '3':
             if item and item not in parts:
                 say(M.josa(f'항목 「{{item}}」', '은/는') + ' 예비품 목록에 적힌 사내 품번이 아닙니다', '항목 칸에는 물은 표기가 가리키는 사내 품번을 적습니다(원자료에 없는 품번으로 물은 줄이면 비웁니다)')
+            elif not item and asked in parts | marks:
+                say(M.josa(f'물을_값 「{{asked}}」', '은/는') + ' 예비품 목록이나 품번 교차표에 적힌 품번 · 표기인데 항목이 비었습니다', '항목 칸에는 물은 품번 · 표기가 가리키는 사내 품번을 적습니다(사내 품번으로 물었으면 그 품번 그대로 — 원자료에 없는 품번으로 물은 줄만 비웁니다)')
             elif answer not in ('없음', '쓰는 설비 없음') and not all(p in assets for p in pieces):
                 say('기대_답에 설비 코드가 아닌 값이 있습니다 — ' + ' · '.join([p for p in pieces if p not in assets][:3]), '기대_답 칸에는 그 부품을 쓰는 설비 코드들을 「 · 」로 이어 적습니다(원자료에 없는 품번은 「없음」)')
         elif q == '4':

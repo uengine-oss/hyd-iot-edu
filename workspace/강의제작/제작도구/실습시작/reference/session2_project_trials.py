@@ -184,6 +184,46 @@ def evidence_trial(folder):
             'query_screen_points_same_lines': len(again), 'query_verdict': asked[0]['state'], 'cited': [v[0] for v in wrong.values()]}
 
 
+def blank_item_trial(folder):
+    """기대 답 표의 질문 3 줄에서 항목 칸만 비운 사본을 기대 답 화면과 질문 대조 화면이 그 줄(파일:줄)로 짚는가 — 두 반 설계 랩이 같이 쓴다. 채운 랩 폴더(모델까지 만든 사본)에서 돌리고 기대 답 표는 되돌린다.
+    걸려야 하는 줄은 물을 값이 예비품 목록의 품번이거나 품번 교차표의 다른 표기인 줄이다. 원자료에 없는 품번으로 물어 항목을 비운 줄과 참조 답 그대로는 하나도 걸리지 않아야 한다.
+    비운 채로는 질문 대조에서 「실제 없음」과 「기대 밖」이 되어 8장에서야 드러났다(부탁 시험 06-2 3차)."""
+    import csv, io
+    path = folder / 'app/features/expected.csv'
+    kept = path.read_bytes()
+    column = lambda name, col: {r[col] for r in csv.DictReader(io.StringIO((folder / 'data' / name).read_text(encoding='utf-8-sig')))}
+    numbers, marks = column('spare_parts.csv', '품번'), column('part_aliases.csv', '다른표기')
+    cards = lambda action: {c['title'].rsplit(':', 1)[1]: json.dumps(c['lines'], ensure_ascii=False) for b in blocks(folder, action) if b['kind'] == 'cards' and b['title'].startswith('꼴이 맞지 않는') for c in b['items']}
+    assert blocks(folder, 'expected')[0]['state'] == 'info' and not cards('expected') and not cards('query'), '꼴이 맞는 참조 답이 걸림'
+    want, absent, out = {}, [], []
+    for n, text in enumerate(kept.decode('utf-8').splitlines(), 1):
+        row = next(csv.reader([text])) if not text.startswith('#') else []
+        if row and row[0] == '3' and row[2]:
+            want[str(n)], row[2] = row[1], ''
+            buf = io.StringIO()
+            csv.writer(buf, lineterminator='').writerow(row)
+            text = buf.getvalue()
+        elif row and row[0] == '3':
+            absent.append(row[1])
+        out.append(text)
+    assert set(want.values()) <= numbers | marks and set(want.values()) & numbers and set(want.values()) & marks, want      # 사내 품번으로 물은 줄과 다른 표기로 물은 줄이 다 있어야 둘을 다 본다
+    assert absent and not set(absent) & (numbers | marks), absent      # 원자료에 없는 품번으로 물어 비워 둔 줄 — 걸리면 안 된다
+    try:
+        path.write_text('\n'.join(out) + '\n', encoding='utf-8', newline='\n')
+        first, hit = blocks(folder, 'expected')[0], cards('expected')
+        assert first['state'] == 'bad' and f'꼴이 맞지 않는 줄 {len(want)}곳' in first['text'], first
+        assert set(hit) == set(want), (sorted(hit), sorted(want))
+        for n, asked in want.items():
+            assert f'물을_값 「{asked}」' in hit[n] and '항목이 비었습니다' in hit[n] and '가리키는 사내 품번을 적습니다' in hit[n] and '그 품번 그대로' in hit[n], (asked, hit[n])
+        assert cards('query') == hit      # 질문 대조도 같은 카드를 먼저 보인다
+        lost = [r['key'] for b in blocks(folder, 'query') if b['kind'] == 'compare' for r in b['rows'] if r['state'] == '실제 없음']
+        assert len(lost) == len(want) and all(k.startswith('3 |') for k in lost), lost      # 비운 줄은 실제로 모델의 답과 짝이 맞지 않는다
+    finally:
+        path.write_bytes(kept)
+    assert not cards('expected') and not cards('query')
+    return {'blank_item_lines_pointed': sorted(want, key=int), 'asked': list(want.values()), 'absent_part_rows_not_pointed': absent, 'query_shows_same_card': True, 'rows_not_found_in_model': len(lost)}
+
+
 def put(folder, files, convert=False):
     for name, text in files.items():
         target = folder / (P.convert(name) if convert else name)
@@ -644,6 +684,8 @@ def schema_choices(folder, branch):
     tried('expected-rows-in-wrong-form', {'expected.csv': text('expected.csv') + f'2,{qname},센서 목록,{sensor},x\n2,{sensor},{qname},℃ · 48 · 65 · 상한,x\n1,{assets[0]["설비코드"]},없는 구성 요소,TS1,x\n1,{assets[0]["설비코드"]},없는 구성,TS1,x\n'}, bad_form)
     # 기대 답의 근거 줄을 틀린 줄로 적으면: 답 값은 맞아 질문 대조는 같음이지만, 기대 답 화면이 그 줄을 원자료에 대어 짚는다
     out.append({'schema_choice': 'expected-evidence-lines-wrong', **evidence_trial(folder)})
+    # 질문 3 줄의 항목을 비우면: 모델을 만들기 전에 기대 답 화면이 그 줄을 짚는다
+    out.append({'schema_choice': 'expected-part-rows-without-item', **blank_item_trial(folder)})
 
     # 속성 표 · 관계 표를 적기 전에 실행하면: 멈추지 않고, 누가 세어도 같은 개수(칸마다 빈 줄 · 클래스 짝마다 이어짐)를 원자료에서 세어 보인다
     def before_tables():

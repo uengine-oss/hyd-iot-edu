@@ -338,6 +338,13 @@ def wrong_choices(starter, work):
                 f'— 질문 대조 {got["query_rows_still_same"]}줄은 그대로 같음')
     case('expected-evidence-lines-wrong', wrong_evidence, supply='늦은 줄')
 
+    def blank_items(new):      # 질문 3 줄의 항목을 비움 → 기대 답 화면이 그 줄을 짚는다(통합반과 같은 시험)
+        T.command(new, 'run.py', 'supply', '--no-open')
+        got = T.blank_item_trial(new)
+        return (f'기대 답 화면이 항목을 비운 질문 3 줄(expected.csv:{" · ".join(got["blank_item_lines_pointed"])} — {" · ".join(got["asked"])})을 짚고 질문 대조도 같은 카드를 먼저 보임. '
+                f'원자료에 없는 품번으로 물어 비운 줄({" · ".join(got["absent_part_rows_not_pointed"])})과 참조 기대 답은 걸지 않음')
+    case('expected-part-rows-without-item', blank_items, supply='늦은 줄')
+
     def bundles(new):      # 한 공급사의 견적 둘을 「 / 」로 이은 답 — 값이 묶음을 넘어 섞이면 다르고, 칩은 묶음끼리 놓인다(받기 시험 가11)
         import importlib.util
         T.command(new, 'run.py', 'supply', '--no-open')
