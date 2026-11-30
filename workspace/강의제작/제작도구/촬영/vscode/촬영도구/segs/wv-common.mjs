@@ -33,7 +33,7 @@ export const PART = {
 export const NOTE = {
  // ── 2026-11-30 쉬운 말 판(대본 조작 칸의 글) ──
  open: {title: '랩 여는 차례', lines: ['① 받는다', '② 푼다', '③ VS Code에서 안쪽 폴더를 연다', '④ 신뢰'], at: [470, 300]},   // wv0251
- lab: {title: '랩은 늘 이 짜임', lines: ['data — 받은 자료(읽기만)', 'app/features — 우리가 채우는 곳', 'AGENTS.md — AI에게 하는 당부', 'run.py — 실행', 'output — 결과가 쌓이는 곳'], at: [470, 300]},   // wv0352
+ lab: {title: '랩은 늘 이 짜임', lines: ['data — 받은 자료(읽기만)', 'app/features — 우리가 채우는 곳', 'AGENTS.md — AI가 늘 지킬 규칙', 'run.py — 실행', 'output — 결과가 쌓이는 곳'], at: [470, 300]},   // wv0352
  mixed: {lines: ['다른 것인데 이름이 같다 — TS1 × 4대', '같은 것인데 이름이 다르다 — 부품 하나에 번호 여럿'], at: [450, 700]},   // wv0953
  todo2: {title: '스키마를 정하며 풀 것', lines: ['TS1 × 4대', '번호가 여럿인 부품'], at: [470, 300]},   // wv1251
  vibe: {lines: ['바이브 코딩 — 말로 시키고, 결과는 내가 판단한다'], at: [470, 330]},

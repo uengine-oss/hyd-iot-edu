@@ -26,7 +26,7 @@ export default async ctx => {
   await atPhrase(ctx, 'app은 랩을 돌리는 코드인데'); await fold(c, ctx, 'app', 1, true);
   await atPhrase(ctx, '그 가운데 ui와 utils는'); await faint(c, ctx, label('ui'), {shape: 'band', at: await twistie(c, ctx, 'ui', 2)}); await faint(c, ctx, label('utils'), {shape: 'band', keep: true, point: false});
   await atPhrase(ctx, '우리가 AI와 함께 채울 폴더는'); await note(c, 'lab', {n: 2}); await c.emph(label('features'), {shape: 'box', at: await twistie(c, ctx, 'features', 2)});
-  await atPhrase(ctx, 'AGENTS.md는 AI에게'); await note(c, 'lab', {n: 3}); await c.emph(label('AGENTS.md'), {shape: 'band'});
+  await atPhrase(ctx, 'AGENTS.md는 AI가 늘'); await note(c, 'lab', {n: 3}); await c.emph(label('AGENTS.md'), {shape: 'band'});
   await atPhrase(ctx, 'run.py는 랩을 실행할 때'); await note(c, 'lab', {n: 4}); await c.emph(label('run.py'), {shape: 'band'});
   await atPhrase(ctx, 'output이라는 폴더가 생기고'); await c.clearEmph(); await note(c, 'lab', {n: 5});
   await atPhrase(ctx, '오늘은 data 폴더에 든'); await c.note(null); await fold(c, ctx, 'app', 1, false); await fold(c, ctx, 'data', 1, true);
