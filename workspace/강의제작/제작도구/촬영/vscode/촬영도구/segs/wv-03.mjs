@@ -23,8 +23,8 @@ export default async ctx => {
  await ctx.say('wv0352', async () => {
   await c.emph({sel: '.pane-header[aria-label^="Explorer Section:"] .title'}, {shape: 'underline'});
   await atPhrase(ctx, 'data에는 받은 자료가'); await note(c, 'lab', {n: 1}); await c.emph(label('data'), {shape: 'band'});
-  await atPhrase(ctx, 'app은 랩을 돌리는 코드입니다'); await fold(c, ctx, 'app', 1, true);
-  await atPhrase(ctx, 'app 안의 ui와 utils는'); await faint(c, ctx, label('ui'), {shape: 'band', at: await twistie(c, ctx, 'ui', 2)}); await faint(c, ctx, label('utils'), {shape: 'band', keep: true, point: false});
+  await atPhrase(ctx, 'app은 랩을 돌리는 코드인데'); await fold(c, ctx, 'app', 1, true);
+  await atPhrase(ctx, '그 가운데 ui와 utils는'); await faint(c, ctx, label('ui'), {shape: 'band', at: await twistie(c, ctx, 'ui', 2)}); await faint(c, ctx, label('utils'), {shape: 'band', keep: true, point: false});
   await atPhrase(ctx, '우리가 AI와 함께 채울 폴더는'); await note(c, 'lab', {n: 2}); await c.emph(label('features'), {shape: 'box', at: await twistie(c, ctx, 'features', 2)});
   await atPhrase(ctx, 'AGENTS.md는 AI에게'); await note(c, 'lab', {n: 3}); await c.emph(label('AGENTS.md'), {shape: 'band'});
   await atPhrase(ctx, 'run.py는 랩을 실행할 때'); await note(c, 'lab', {n: 4}); await c.emph(label('run.py'), {shape: 'band'});

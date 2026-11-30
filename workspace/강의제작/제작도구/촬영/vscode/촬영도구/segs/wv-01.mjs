@@ -15,7 +15,7 @@ export default async ctx => {
  }, {at: '이론에서는 온톨로지 스키마를'});
  await ctx.say('wv0152', async () => {
   await intro.hide();
-  await atPhrase(ctx, '맨 아래층은 설비 바탕입니다'); await layers.draw('L1', 'L1t');
+  await atPhrase(ctx, '맨 아래층은 설비 바탕'); await layers.draw('L1', 'L1t');
   await atPhrase(ctx, '그 위에 작업 절차와 판단 조건이'); await layers.draw('L2');
   await atPhrase(ctx, '맨 위에는 여러 문서에서'); await layers.draw('L3');
   await atPhrase(ctx, '이번 2회차에 맨 아래층을'); await layers.draw('r2'); await layers.ring('L1');

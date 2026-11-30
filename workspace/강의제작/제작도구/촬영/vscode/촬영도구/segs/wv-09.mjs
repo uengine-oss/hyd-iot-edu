@@ -40,7 +40,7 @@ export default async ctx => {
  }, {at: 'Codex는 파일이 다 있다고'});
  await ctx.say('wv0953', async () => {
   await c.note(null); await cxScroll(c, ctx, A.sameTag, 0.3, true); await c.emph(await cxRects(c, ctx, A.sameTag), {shape: 'band'});
-  await atPhrase(ctx, '센서는 넷인데 이름이 하나니까'); await note(c, 'mixed', {n: 1});
+  await atPhrase(ctx, 'TS1이라고만 해서는'); await note(c, 'mixed', {n: 1});
   await atPhrase(ctx, '거꾸로 부품은 하나인데'); await cxScroll(c, ctx, A.aliases, 0.55); await c.emph(await cxRects(c, ctx, A.aliases), {shape: 'band'});
   await atPhrase(ctx, '적는 사람마다 다른 번호를'); await note(c, 'mixed', {n: 2});
   await speechEnd(ctx); await c.note(null);
@@ -50,7 +50,7 @@ export default async ctx => {
   for (const n of A.rows) { await editorShow(c, ctx, n); await c.emph(await rows(c, ctx, n), {shape: 'band'}); await c.emph(await rows(c, ctx, n, n, 'TS1'), {shape: 'underline', keep: true, point: false}); await ctx.sleep(ctx.rehearsal ? 0 : 500); }
   await atPhrase(ctx, '근거로 메모 17행을 댔습니다'); await openFile(c, ctx, 'field_notes.md', 2); await editorShow(c, ctx, A.memoSaid, A.memoReal[0]); await c.emph(lineNo(A.memoSaid), {shape: 'box'});   // 빈 줄이라 줄 번호 칸의 숫자를 두른다
   await atPhrase(ctx, '27행에 있습니다'); await c.emph(await rows(c, ctx, A.memoReal[0]), {shape: 'band'});
-  await atPhrase(ctx, 'AI는 대개 이렇게 틀려요'); await c.clearEmph(); await toAnswer(c, ctx);
+  await atPhrase(ctx, 'AI는 대개 이렇게'); await c.clearEmph(); await toAnswer(c, ctx);
  }, {at: 'Codex가 적어 준 센서 표의 행들을'});
  await ctx.say('wv0955', async () => {
   await cxScroll(c, ctx, A.lastP, 0.7); await c.emph(await cxRects(c, ctx, A.lastP, A.lastBand), {shape: 'band'});
