@@ -23,26 +23,26 @@ export default async ctx => {
  await ctx.say('wv0352', async () => {
   await c.emph({sel: '.pane-header[aria-label^="Explorer Section:"] .title'}, {shape: 'underline'});
   await atPhrase(ctx, 'data에는 받은 자료가'); await note(c, 'lab', {n: 1}); await c.emph(label('data'), {shape: 'band'});
-  await atPhrase(ctx, 'app은 랩을 돌리는 코드예요'); await fold(c, ctx, 'app', 1, true);
-  await atPhrase(ctx, '그 안의 ui와 utils는'); await faint(c, ctx, label('ui'), {shape: 'band', at: await twistie(c, ctx, 'ui', 2)}); await faint(c, ctx, label('utils'), {shape: 'band', keep: true, point: false});
-  await atPhrase(ctx, '우리가 AI와 함께 채울 곳은'); await note(c, 'lab', {n: 2}); await c.emph(label('features'), {shape: 'box', at: await twistie(c, ctx, 'features', 2)});
+  await atPhrase(ctx, 'app은 랩을 돌리는 코드입니다'); await fold(c, ctx, 'app', 1, true);
+  await atPhrase(ctx, 'app 안의 ui와 utils는'); await faint(c, ctx, label('ui'), {shape: 'band', at: await twistie(c, ctx, 'ui', 2)}); await faint(c, ctx, label('utils'), {shape: 'band', keep: true, point: false});
+  await atPhrase(ctx, '우리가 AI와 함께 채울 폴더는'); await note(c, 'lab', {n: 2}); await c.emph(label('features'), {shape: 'box', at: await twistie(c, ctx, 'features', 2)});
   await atPhrase(ctx, 'AGENTS.md는 AI에게'); await note(c, 'lab', {n: 3}); await c.emph(label('AGENTS.md'), {shape: 'band'});
-  await atPhrase(ctx, 'run.py는 실행할 때'); await note(c, 'lab', {n: 4}); await c.emph(label('run.py'), {shape: 'band'});
-  await atPhrase(ctx, 'output이라는 폴더가 생겨서'); await c.clearEmph(); await note(c, 'lab', {n: 5});
-  await atPhrase(ctx, '오늘 볼 건 data'); await c.note(null); await fold(c, ctx, 'app', 1, false); await fold(c, ctx, 'data', 1, true);
+  await atPhrase(ctx, 'run.py는 랩을 실행할 때'); await note(c, 'lab', {n: 4}); await c.emph(label('run.py'), {shape: 'band'});
+  await atPhrase(ctx, 'output이라는 폴더가 생기고'); await c.clearEmph(); await note(c, 'lab', {n: 5});
+  await atPhrase(ctx, '오늘은 data 폴더에 든'); await c.note(null); await fold(c, ctx, 'app', 1, false); await fold(c, ctx, 'data', 1, true);
  }, {at: '이 랩의 이름은 ontology-lab이에요'});
  await ctx.say('wv0353', async () => {
   await faint(c, ctx, label('relationships.json'), {shape: 'band', at: await twistie(c, ctx, 'relationships.json', 2)});
   await atPhrase(ctx, '우리는 메모부터 열어 볼게요'); await openFile(c, ctx, 'field_notes.md', 2);
-  await atPhrase(ctx, '받는 사람에 설비 지식 정리 담당'); await c.emph(em.line('받는 사람:'), {shape: 'underline'});
-  await atPhrase(ctx, '어디서 왔는지가 파일마다');
+  await atPhrase(ctx, '받는 사람 칸에 설비 지식 정리 담당'); await c.emph(em.line('받는 사람:'), {shape: 'underline'});
+  await atPhrase(ctx, '파일을 내보낸 시스템과 적은 사람이');
   await c.emph(em.line('| `equipment.csv`'), {shape: 'underline', phrase: 'CMMS 설비 대장', at: await gutter(c, ctx, await lines(c, ctx, '| `equipment.csv`'))});
   for (const [l, p] of [['| `components.csv`', '설비별 담당자 작성'], ['| `sensors.csv`', 'SCADA 태그 목록 + 점검표'], ['| `spare_parts.csv`', 'ERP 자재'], ['| `part_aliases.csv`', '구매팀']]) await c.emph(em.line(l), {shape: 'underline', phrase: p, keep: true, point: false});
   await atPhrase(ctx, '표도 하나 열어 봅니다'); await openFile(c, ctx, 'equipment.csv', 2);
   await atPhrase(ctx, 'CSV라고 해요'); await c.emph(tabName(), {shape: 'underline', phrase: '.csv'});
   await atPhrase(ctx, '맨 윗줄은 칸 이름이고'); await c.emph(em.line('설비코드,설비명'), {shape: 'band'});
   await atPhrase(ctx, '가로 한 줄이 설비 한 대'); await c.emph(em.line(eqLine(1)), {shape: 'band'});
-  await atPhrase(ctx, '왼쪽 숫자로 봐요'); await c.emph(lineNo(2), {shape: 'box'});
+  await atPhrase(ctx, '왼쪽 숫자가 몇 번째 행인지를'); await c.emph(lineNo(2), {shape: 'box'});
   await atPhrase(ctx, '2행부터 6행까지'); await c.emph(await lines(c, ctx, eqLine(1), eqLine(7)), {shape: 'band'});
  }, {at: 'relationships라는 파일이'});
  return {segment: 'wv-03', next: 'wv-04a: 첫 실행 명령', aiRequests: 0};

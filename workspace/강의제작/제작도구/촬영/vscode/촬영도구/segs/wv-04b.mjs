@@ -22,7 +22,7 @@ export default async ctx => {
   await atPhrase(ctx, '설비 대장이 5행이네요'); await c.emph(await boxOf(c, ctx, node(S1, 'equipment.csv', 'text.s')), {shape: 'underline', at: await nodeAt(S1, 'equipment.csv')}); await c.emph(await boxOf(c, ctx, node(S1, 'equipment.csv', 'text.t')), {shape: 'underline', keep: true, point: false});
   await atPhrase(ctx, '상자도 다섯 개니까');
   for (const [i, f] of ['equipment.csv', 'components.csv', 'sensors.csv', 'spare_parts.csv', 'part_aliases.csv'].entries()) await faint(c, ctx, await boxOf(c, ctx, node(S1, f)), {shape: 'box', keep: i > 0, point: false});
-  await atPhrase(ctx, '아래쪽 그림은 아까 그'); await scroll(240, () => c.serial(() => ctx.p.evaluate(s => { const b = document.querySelector(s).getBoundingClientRect(); return b.bottom <= innerHeight - 12 || innerHeight + scrollY >= document.documentElement.scrollHeight - 2; }, S2)));
+  await atPhrase(ctx, '아래쪽 그림은 data 폴더에서'); await scroll(240, () => c.serial(() => ctx.p.evaluate(s => { const b = document.querySelector(s).getBoundingClientRect(); return b.bottom <= innerHeight - 12 || innerHeight + scrollY >= document.documentElement.scrollHeight - 2; }, S2)));
   { const h = await boxOf(c, ctx, S2 + ' h3'); await faint(c, ctx, {sel: S2 + ' h3'}, {shape: 'band', at: {x: h.box[0] - 26, y: h.box[1] + h.box[3] / 2 - 6}}); }
   await speechEnd(ctx); await scroll(-480, () => c.serial(() => ctx.p.evaluate(() => scrollY <= 0)));   // 맨 위로 되돌린다(말하지 않는다)
  }, {at: '맨 위에 원자료 표 다섯 개를'});

@@ -15,8 +15,8 @@ export default async ctx => {
  const mini = c.pen(MINI);
  await ctx.say('wv1251', async () => {
   await closeTab(c, ctx, 'AGENTS.md'); await toAnswer(c, ctx); await mini.show('g1', 'g2', 'g3'); await mini.draw('ok1');
-  await atPhrase(ctx, '스키마를 정하면서 풀어야 할 곳 두 군데'); await note(c, 'todo2', {n: 1});
-  await atPhrase(ctx, '그리고 번호가 여럿 붙은 부품'); await note(c, 'todo2', {n: 2});
+  await atPhrase(ctx, '스키마를 정하면서 풀어야 할 문제 두 가지'); await note(c, 'todo2', {n: 1});
+  await atPhrase(ctx, '다른 하나는 번호가 여럿 붙은 부품'); await note(c, 'todo2', {n: 2});
  }, {at: '이렇게 세 걸음 가운데 첫 걸음'});
  await ctx.say('wv1252');
  await ctx.say('wv1253', async () => {

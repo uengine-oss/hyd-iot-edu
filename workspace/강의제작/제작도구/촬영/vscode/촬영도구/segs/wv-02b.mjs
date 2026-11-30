@@ -12,8 +12,8 @@ export default async ctx => {
   await note(c, 'open', {n: 1});
   await atPhrase(ctx, '압축을 풀고'); await note(c, 'open', {n: 2});
   await atPhrase(ctx, 'VS Code에서 안쪽 폴더를 열고'); await note(c, 'open', {n: 3});
-  await atPhrase(ctx, '물어보면 신뢰를 누르는'); await note(c, 'open', {n: 4});
+  await atPhrase(ctx, '신뢰한다는 쪽을 누릅니다'); await note(c, 'open', {n: 4});
   await speechEnd(ctx); await c.note(null);
- }, {at: '클래스룸에서 받고'});
+ }, {at: '클래스룸에서 압축 파일을 받고'});
  return {segment: 'wv-02b', next: 'wv-03: VS Code 화면과 랩 폴더', aiRequests: 0};
 };

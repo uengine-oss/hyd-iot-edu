@@ -37,7 +37,7 @@ export default async ctx => {
   await atPhrase(ctx, '행 수도 결과 화면의 숫자와'); const t = await cxScroll(c, ctx, ['table', A.table], 0.2, true); await c.emph(em.box(t), {shape: 'box'}); await inset?.show(t.y - 40);
   await atPhrase(ctx, '표끼리는 설비 코드로'); await inset?.hide(); await cxScroll(c, ctx, A.key, 0.3, true); await c.emph(await cxRects(c, ctx, A.key, A.keyWord), {shape: 'band'});
   await atPhrase(ctx, '이론에서 본 공통 식별자가'); await c.clearEmph();
- }, {at: '파일은 다 있다고 하고'});
+ }, {at: 'Codex는 파일이 다 있다고'});
  await ctx.say('wv0953', async () => {
   await c.note(null); await cxScroll(c, ctx, A.sameTag, 0.3, true); await c.emph(await cxRects(c, ctx, A.sameTag), {shape: 'band'});
   await atPhrase(ctx, '센서는 넷인데 이름이 하나니까'); await note(c, 'mixed', {n: 1});
@@ -48,14 +48,14 @@ export default async ctx => {
  await ctx.say('wv0954', async () => {
   await openFile(c, ctx, 'sensors.csv', 2); await editorShow(c, ctx, 1, A.rows[1]);
   for (const n of A.rows) { await editorShow(c, ctx, n); await c.emph(await rows(c, ctx, n), {shape: 'band'}); await c.emph(await rows(c, ctx, n, n, 'TS1'), {shape: 'underline', keep: true, point: false}); await ctx.sleep(ctx.rehearsal ? 0 : 500); }
-  await atPhrase(ctx, '메모 17행을 댔는데'); await openFile(c, ctx, 'field_notes.md', 2); await editorShow(c, ctx, A.memoSaid, A.memoReal[0]); await c.emph(lineNo(A.memoSaid), {shape: 'box'});   // 빈 줄이라 줄 번호 칸의 숫자를 두른다
+  await atPhrase(ctx, '근거로 메모 17행을 댔습니다'); await openFile(c, ctx, 'field_notes.md', 2); await editorShow(c, ctx, A.memoSaid, A.memoReal[0]); await c.emph(lineNo(A.memoSaid), {shape: 'box'});   // 빈 줄이라 줄 번호 칸의 숫자를 두른다
   await atPhrase(ctx, '27행에 있습니다'); await c.emph(await rows(c, ctx, A.memoReal[0]), {shape: 'band'});
-  await atPhrase(ctx, 'AI는 대개 이런 식으로'); await c.clearEmph(); await toAnswer(c, ctx);
+  await atPhrase(ctx, 'AI는 대개 이렇게 틀려요'); await c.clearEmph(); await toAnswer(c, ctx);
  }, {at: 'Codex가 적어 준 센서 표의 행들을'});
  await ctx.say('wv0955', async () => {
   await cxScroll(c, ctx, A.lastP, 0.7); await c.emph(await cxRects(c, ctx, A.lastP, A.lastBand), {shape: 'band'});
   await atPhrase(ctx, '지금은 답하지 말고'); await faint(c, ctx, await codexInput(c, ctx), {shape: 'box'});   // 비어 있는 Codex 입력칸(흐린 테두리)
- }, {at: '답 맨 끝에는'});
+ }, {at: 'Codex는 답 맨 끝에'});
  const cut = await seam(c, ctx);
  return {segment: 'wv-09', cut, next: 'wv-10(찍은 것): 이렇게 말하는 대신 이렇게', aiRequests: 0, answerScroll: await answerScroll(c, ctx)};
 };

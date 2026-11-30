@@ -32,7 +32,7 @@ export default async ctx => {
   await sit.hide();
   await atPhrase(ctx, '먼저 자료를 살피고'); await steps.draw('s1');
   await atPhrase(ctx, '다음으로 스키마를 정해서'); await steps.draw('a12', 's2');
-  await atPhrase(ctx, '마지막으로 그래프 DB라는'); await steps.draw('a23', 's3');
+  await atPhrase(ctx, '마지막으로 그렇게 담은 자료를'); await steps.draw('a23', 's3');
   await atPhrase(ctx, '그 첫 걸음, 자료 살피기입니다'); await steps.ring('s1');
   await atPhrase(ctx, '돌아온 답을 믿을 수 있게'); await steps.draw('how');
   await speechEnd(ctx); await steps.hide(); await mini.show('g1', 'g2', 'g3'); await mini.ring('g1');
