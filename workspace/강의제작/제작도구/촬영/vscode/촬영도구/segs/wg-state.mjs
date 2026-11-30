@@ -212,10 +212,14 @@ async function uiRestore(p, ui, hist = []) {
  if (now.cxTop.length !== ui.cxTop.length || (ui.cxTop.length && Math.abs(now.cxTop[0] - ui.cxTop[0]) > 0.1)) bad.push('Codex 대화 칸 굴린 값 ' + JSON.stringify(now.cxTop) + '(사본 ' + JSON.stringify(ui.cxTop) + ')');
  if ((await codexScrollX(p)).length || await p.evaluate(edScrollX) > 0.5) bad.push('옆으로 굴린 칸이 남음(Codex 답 표 · 편집기 — 구간 끝 화면은 늘 0)');
  if (JSON.stringify([now.expanded, now.tabs.map(t => t.name), now.tabs.find(t => t.active)?.name]) !== JSON.stringify([ui.expanded, ui.tabs.map(t => t.name), ui.tabs.find(t => t.active)?.name])) bad.push('탐색기 · 탭');
+ // 랩 DB를 다시 만들면(REBUILD=1 · 단계가 바뀌는 되돌리기) docker가 포트를 새로 고른다(랩 app/utils/db.py의 `-p 127.0.0.1::7474`). 그 뒤 다시 친 python run.py db의 Browser · Connect URL 줄은 포트 숫자만 다를 수밖에 없으므로
+ // 그 숫자를 빼고 견주고, 숫자만 다른 줄은 portDiff로 알린다 — 그 이음새는 합성에서 짧게 겹쳐 녹인다(영상 V-5, 07 2026-12-01 03a → 03b)
+ const port = rs => rs.map(r => r.replace(/(127\.0\.0\.1(?::|%3A))\d+/g, '$1#'));
  if (now.terminal !== ui.terminal) bad.push('터미널 ' + (now.terminal ? '열림' : '닫힘'));
- else if (JSON.stringify(now.termRows) !== JSON.stringify(ui.termRows)) bad.push('터미널의 보이는 줄 — 처음 다른 줄: ' + JSON.stringify(now.termRows.find((r, k) => r !== ui.termRows[k]) ?? ''));
+ else if (JSON.stringify(port(now.termRows)) !== JSON.stringify(port(ui.termRows))) bad.push('터미널의 보이는 줄 — 처음 다른 줄: ' + JSON.stringify(now.termRows.find((r, k) => r !== ui.termRows[k]) ?? ''));
  if (bad.length) stop('되돌린 화면이 사본과 다름: ' + bad.join(' · ') + ' — 리허설이 터미널에 명령을 쳤으면 되돌릴 수 없다(WG_NOCMD=1로 리허설한다 · 녹화 take가 명령 뒤에 멈췄으면 RETYPE=1). 사본 ' + JSON.stringify({...ui, termRows: undefined}) + ' · 지금 ' + JSON.stringify({...now, termRows: undefined}));
- return {...now, termRows: undefined};
+ const portDiff = now.termRows.filter((r, k) => r !== ui.termRows[k]);
+ return {...now, termRows: undefined, ...(portDiff.length ? {portDiff} : {})};
 }
 
 // ── 둘째 페이지(결과 화면) ──
