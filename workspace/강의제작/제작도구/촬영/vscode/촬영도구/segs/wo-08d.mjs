@@ -4,12 +4,15 @@ import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 const E = 'app/features/expected.csv';
 export default W.seg('08d', {ring: 'm5'}, async (c, ctx) => {
+ // 말 첫 문장(4초)에 세 곳을 짚는다 — 말에 맞춰 파일을 열면 HYD-04 줄 띠와 PS-4510 줄 띠가 0.4초씩만 떴다(r1130-wo08d). 파일은 말보다 먼저 열어 그 줄들을 들여 두고, 띠는 앞 것을 둔 채 더한다
+ await W.open(c, ctx, E); const ns = await W.linesHas(ctx, E, x => x.startsWith(W.PICK.exp04));
+ if (!ns.length) throw Error('wo0856: expected.csv에 HYD-04로 묻는 줄이 없음 — ⑫ 답을 본다');
+ const alias = await W.lineOf(ctx, E, W.PICK.expAlias), none = await W.lineOf(ctx, E, W.PICK.expNone);
+ await W.reveal(c, ctx, Math.min(ns[0], alias, none), Math.max(ns.at(-1), alias, none));
  await ctx.say('wo0856', async () => {
-  await W.open(c, ctx, E); const ns = await W.linesHas(ctx, E, x => x.startsWith(W.PICK.exp04));
-  if (!ns.length) throw Error('wo0856: expected.csv에 HYD-04로 묻는 줄이 없음 — ⑫ 답을 본다');
-  await W.reveal(c, ctx, ns[0], ns.at(-1)); await c.emph(await W.ln(c, ctx, ns[0], {to: ns.at(-1)}), {shape: 'band'});
-  await atPhrase(ctx, 'PS-4510 줄,'); await W.mark(c, ctx, await W.lineOf(ctx, E, W.PICK.expAlias));
-  await atPhrase(ctx, '없는 품번 줄이'); const n = await W.lineOf(ctx, E, W.PICK.expNone); await W.mark(c, ctx, n); await W.mark(c, ctx, n, {sub: '없음', shape: 'underline', keep: true, point: false});
+  await c.emph(await W.ln(c, ctx, ns[0], {to: ns.at(-1)}), {shape: 'band'});
+  await atPhrase(ctx, 'PS-4510 줄,'); await W.mark(c, ctx, alias, {keep: true});
+  await atPhrase(ctx, '없는 품번 줄이'); await W.mark(c, ctx, none, {keep: true}); await W.mark(c, ctx, none, {sub: '없음', shape: 'underline', keep: true, point: false});
   await W.py(c, ctx, 'query', 'python run.py query로');
  }, {at: 'HYD-04 줄들과'});
 });

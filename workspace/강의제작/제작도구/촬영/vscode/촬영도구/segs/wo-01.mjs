@@ -15,7 +15,7 @@ export default W.seg('01', {guide: false, check: async (c, ctx) => {
   await atPhrase(ctx, '넣기 전에 검증해요'); await F.draw('a34', 'f4');
   await atPhrase(ctx, '실제로 물어보고'); await F.draw('a45', 'f5');
   await atPhrase(ctx, '표로 돌아가 고칩니다'); await F.draw('back', 'backT');
-  await atPhrase(ctx, 'features 폴더 안의'); await W.unfold(c, ctx, 'app', 1); await W.unfold(c, ctx, 'features', 2); await W.xmark(c, 'features', 'box');
+  await atPhrase(ctx, 'features 폴더 안의'); await W.unfold(c, ctx, 'app', 1); await W.unfold(c, ctx, 'features', 2); await W.xfolder(c, 'features', 2);
   await atPhrase(ctx, '왼쪽 아래에 작게'); await F.hide(); await W.guideShow(G, false);
  }, {at: '먼저 보전팀에게 답해 줘야 할'});
 });

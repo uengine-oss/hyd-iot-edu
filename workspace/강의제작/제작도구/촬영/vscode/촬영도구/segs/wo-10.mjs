@@ -3,7 +3,7 @@
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 export default W.seg('10', {ring: 'm5'}, async (c, ctx) => {
- await ctx.say('wo1052', () => W.xmark(c, 'features', 'box'), {at: 'features의 표와 규칙만'});
+ await ctx.say('wo1052', () => W.xfolder(c, 'features', 2), {at: 'features의 표와 규칙만'});
  await ctx.say('wo1082', async () => {
   for (const f of ['classes.csv', 'decisions.csv', 'expected.csv', 'properties.csv', 'quantity_rules.py', 'relations.csv', 'row_rules.csv']) { await W.xmark(c, f, 'band', {point: f === 'classes.csv'}); await ctx.sleep(ctx.rehearsal ? 0 : 320); }
   await atPhrase(ctx, 'VS Code를 껐다 켠 다음'); await c.clearEmph();

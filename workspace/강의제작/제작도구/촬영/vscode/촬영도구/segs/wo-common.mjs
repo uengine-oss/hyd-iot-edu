@@ -26,7 +26,7 @@ const rep = (ctx, o) => ctx.report?.push({cue: ctx.cueId, fail: false, ...o});
 export const SEGS = [
  ['01', 0], ['02a', 0], ['02b', 0, '①'], ['02c', 0], ['02d', 0, '②'], ['02e', 0], ['02f', 1],
  ['03a', 0], ['03b', 0, '③'], ['03c', 0], ['03d', 0, '④'], ['03e', 0], ['03f', 1],
- ['04a', 0, '⑤'], ['04b', 0], ['04c', 0, '⑥'], ['04d', 0, '⑦'], ['04e', 1], ['04f', 0], ['04g', 1],
+ ['04a', 0, '⑤'], ['04b', 0], ['04c', 0, '⑥'], ['04d', 0, '⑦'], ['04e', 1], ['04f', 0], ['04g', 1], ['04h', 0, '⑬'],
  ['05a', 0], ['05b', 0, '⑧'], ['05c', 0], ['05d', 0, '⑨'], ['05e', 0],
  ['06a', 0], ['06b', 0, '⑩'], ['06c', 0], ['06d', 0, '⑪'], ['06e', 1], ['06f', 0], ['06g', 0], ['06h', 1],
  ['07a', 0], ['07b', 1],
@@ -51,6 +51,7 @@ export const ALONG = {
  wo0467: ['⑤', [['묻기만 하는 거니', '보여 줘.'], ['속성 표에서는 자료형과', '몇 개인지.'], ['관계 표에서는 화살표를', '말이 되는지,'], ['지금 몇 개씩 이어져', '몇 개인지.'], ['줄마다 추천과 이유를', '붙이고,'], ['실물은 아직 안 골랐으니']]],
  wo0468: ['⑥', [['정한 대로 적어 달라고', '다 넣고,'], ['구성 요소에는 다른 이름도', '다른 이름도 담고,'], ['부품에는 다른 번호를', '다른 번호도 담고,'], ['단위는 필수로 하고', '비워도 되게.'], ['정상값과 한계는 설비끼리', '담을게.'], ['속성 이름은 영어로', '적어 줘.'], ['실물은 아직 안 골랐으니']]],
  wo0463: ['⑦', [['화살표 방향과 읽는 말은', '걸로 할게.'], ['펌프 하나가 씰 키트와', '있잖아.'], ['적어도 하나는 없으면', '걸게.'], ['설비 없는 구성 요소와', '적어 줘.'], ['실물을 잇는 줄은']]],
+ wo0487: ['⑬', [['관계 표에서 구성 요소와 부품 사이의', '고쳐 줘.'], ['같은 씰 키트를 여러 설비의', '여럿이어야 해.'], ['고칠 곳은 이 한 줄이니']]],   // 녹화에서 더한 다시 부탁(⑦ 답이 구성 요소 → 부품을 1:N으로 적음 — r1130-wo04f)
  wo0552: ['⑧', [['먼저 파일은 고치지 말고', '됐어?'], ['식별자에 일련번호를 넣으면', '있어?'], ['표를 끝까지 세어', '세어 줘.'], ['끝으로 두 길에서']]],
  wo0563: ['⑨', [['실물을 따로 둔다는 선택과 함께', '바뀌는 거라서야.'], ['먼저 결정 표에 적으라고', '더해 줘.'], ['HYD-02는 지금 단 펌프와', '같이 적고.'], ['떼어 낸 펌프를 적는 표와', '맞춰 줘.'], ['근거에는 열어 본', '적고,'], ['quantity_rules라는 파일은']]],
  wo0655: ['⑩', [['재는 지점마다 나눈다는 선택과', '해서야.'], ['이동식 설비의 유온계는', '넣어 줘.'], ['적을 파일은 결정 표와', '더해 줘.'], ['묶음 이름도 원자료에']]],
@@ -504,8 +505,8 @@ export const cxIn = (c, ctx, key, frac = 0.3) => codexScrollInto(c, ctx, () => c
 // 답 안 요소 강조 한 걸음
 export async function cxMark(c, ctx, key, shape = 'band', o = {}) { const b = o.scroll === false ? await cx(c, ctx, key) : await cxIn(c, ctx, key, o.frac ?? 0.3); await c.emph(em.box(b), {shape, keep: o.keep, point: o.point}); await shot(ctx, ctx.cueId + '-' + key); return b; }   // 리허설은 짚은 화면을 그림으로 남긴다(답 안 강조가 제자리에 그려졌는지 녹화 전에 본다)
 // key의 요소가 여럿인 덩어리(답 표의 줄들): 첫 것을 보이는 칸에 들인 뒤, 보이는 것을 모두 함께 짚는다
-export async function cxRows(c, ctx, key, shape = 'band') {
- await codexScrollInto(c, ctx, async () => (await cxAll(c, ctx, key))[0], 0.2);
+export async function cxRows(c, ctx, key, shape = 'band', o = {}) {   // o.scroll === false: 이미 들여 둔 표의 줄 — 다시 들이지 않는다(들일 때마다 화살표가 답 칸 가운데를 다녀와 1.5초가 든다)
+ if (o.scroll !== false) await codexScrollInto(c, ctx, async () => (await cxAll(c, ctx, key))[0], 0.2);
  const v = await codexView(c, ctx), l = (await cxAll(c, ctx, key)).filter(b => b.y >= v.top && b.y + b.h <= v.bottom);
  if (!l.length) stop(ctx, 'Codex 답에서 FIND.' + key + '의 요소가 보이는 칸에 없음');
  for (const [i, b] of l.entries()) await c.emph(em.box(b), {shape, keep: i > 0, point: i === 0});
@@ -684,6 +685,8 @@ export async function waitFor(c, ctx, since, waits = [], lines = []) {
 export const click = (c, ctx) => codexFocus(c, ctx);                                        // Codex 입력칸을 누른다
 export const py = (c, ctx, name, phrase = null, enter = null) => command(c, ctx, 'python run.py ' + name, phrase, enter);   // 터미널에 python run.py <할 일> → Enter → 끝날 때까지
 export const xmark = (c, name, shape = 'band', o = {}) => c.emph(label(name), {shape, ...o});   // 탐색기 행의 이름
+// 탐색기 폴더 행에 테두리 — 화살표는 그 행의 접기 화살표 자리에 둔다. 테두리의 기본 화살표 자리(오른쪽 아래 바깥)는 아래 파일 행 위라, 거기 오래 머물면 그 파일의 전체 경로 툴팁이 떠 아래 행을 가렸다(r1130-wo01: 말 끝까지 30초)
+export async function xfolder(c, name, level) { const q = await c.explorerRow(name, level); await c.emph(label(name), {shape: 'box', at: {x: q.x - 34, y: q.y}}); }
 export const top = (c, shape = 'underline') => c.emph(verdict(), {shape});                     // 결과 화면 맨 위 결과 줄
 // 결과 화면 맨 위 결과 줄이 대본대로인지(ok = 'v-ok' | 'v-info' …) — 아니면 말하지 않고 멈춘다(대본 「Codex 답에 맞출 큐」대로 그 장면을 정한다)
 export async function verdictIs(c, ctx, cls) { const st = await c.serial(() => ctx.p.evaluate(() => document.querySelector('.verdict')?.className ?? '')); if (!st.includes(cls)) stop(ctx, '결과 화면 맨 위 결과가 ' + cls + '가 아니라 「' + st + '」 — 대본의 말과 다른 결과다'); }
@@ -748,7 +751,7 @@ export const NOTE = {
  // ── 2026-11-30 쉬운 말 판(대본 조작 칸의 글) ──
  cq: {title: '역량 질문', lines: ['1. HYD-01의 구성 요소마다 붙은 센서와 거기 달린 펌프(일련번호)', '2. 같은 것을 재는 센서끼리 단위 · 정상값 · 한계', '3. 펌프 축 씰 키트를 함께 쓰는 설비 — 다른 번호로 물어도'], at: [450, 700]},   // wo0251 ~ 2장 끝. 편집기 아래쪽(짚는 줄은 위쪽으로 들인다) — 리허설 프레임으로 자리를 맞춘다
  seat: {lines: ['자리 = 301호', '실물 = 사는 사람', '센서 = 초인종'], at: [700, 700]},   // wo0403
- rel: {title: '관계', lines: ['설비 → 구성 요소 — 설비에 구성 요소가 있다', '구성 요소 → 센서 — 구성 요소에 센서가 붙어 있다', '센서 → 물리량 — 센서는 물리량을 잰다', '구성 요소 → 부품 — 구성 요소는 이 부품을 교체부품으로 쓴다'], at: [450, 240]},   // wo0458 ~ wo0460 — 읽는 말은 녹화한 ⑤ 답대로 고친다(대본 「Codex 답에 맞출 큐」)
+ rel: {title: '관계', lines: ['설비 → 구성 요소 — 설비에 구성 요소가 있다', '구성 요소 → 센서 — 구성 요소에 센서가 붙어 있다', '센서 → 물리량 — 센서가 물리량을 잰다', '구성 요소 → 부품 — 구성 요소가 부품을 사용한다'], at: [450, 240]},   // wo0458 ~ wo0460 — 읽는 말은 녹화한 ⑤ 답대로 고친다(대본 「Codex 답에 맞출 큐」)
  self: {title: '스스로 해 보기 — 설치일이 가장 이른 설비', lines: ['기대 답(4번)', 'query로 막힘 보기', '속성 한 줄', 'parts · check · query'], at: [450, 700]},   // wo0957 · wo0958
  q3: {lines: ['① 구성 요소마다 어떤 센서가 붙고, 그 자리에 어떤 장치(일련번호)가 달렸나', '② 같은 물리량을 재는 센서는 어느 것이고 단위 · 정상값 · 한계는', '③ 부품을 어느 설비가 함께 쓰나 — 예전 품번 · 다른 표기로 물어도'], at: [450, 470]},
  q1: {lines: ['① 구성 요소마다 어떤 센서가 붙고, 그 자리에 어떤 장치(일련번호)가 달렸나'], at: [200, 880]},
@@ -775,13 +778,13 @@ export const NOTE = {
 // FIND = Codex 답 안 요소 [웹뷰 안 CSS, 든 글, 'last'(여럿이면 아래쪽 것)]. 제목 h2 · h3, 굵은 글 strong, 목록 li, 표 table · tr · th, 문단 p, 줄 링크 span.break-words(촬영준비 길 6).
 export const FIND = {
  // ── 2026-11-30 쉬운 말 판: 부탁 ①~⑫의 답에서 짚는 대상. 지금 값은 부탁 글이 시킨 꼴(「질문마다 표 하나」 등)로 어림한 것이라, 녹화한 답을 보고 이 줄들만 고친다(없거나 여럿이면 그 큐에서 멈춘다) ──
- a1T1: ['table', '오일 쿨러', 0], a1T2: ['table', '정상값', 0], a1T3: ['table', 'P-PMP-SEAL', 'last'],   // wo0254: 1번 · 2번 · 3번 표
- a1Q2Note: ['p', '묶는 기준에 따라'], a1Pump: ['strong', 'KP-1904-221', 0], a1Seal: ['tr', 'P-PMP-SEAL', 0], a1SealEv: ['td', 'spare_parts.csv', 0],          // 2번의 「정할 곳」 글 · 1번 펌프 줄 · 3번 씰 키트 줄
- a3Table: ['table', '클래스 후보', 0], a3Class: ['tr', '클래스 후보', null, /^클래스 후보(?! 또는)/], a3Prop: ['tr', '속성', null, /^속성/], a3Rel: ['tr', '관계', null, /^관계/], a3Ev: ['th', '원자료', 'last'], a3Qty: ['tr', '클래스 후보 또는', 0],   // wo0354
- a3QtyBlock: ['table', '속성으로만', 'last'], a3QtyAttr: ['tr', '속성으로만', 'last'], a3QtyClass: ['tr', '클래스로', 'last'],   // wo0355
- a3IdSensor: ['tr', '센서', 'last'], a3IdComp: ['tr', '구성 요소', 'last'], a3IdPart: ['tr', '부품', 'last'],   // wo0356: 식별자 추천 줄
- a5Props: ['table', '자료형', 'last'], a5Unit: ['tr', '단위', 'last'], a5Limit: ['tr', '센서 · 한계', 0], a5Types: ['th', '자료형', 'last'],   // wo0456 · wo0457
- a8Count: ['strong', '35개', 'last'], a8Attr: ['tr', '속성으로', 'last'], a8Unit: ['tr', '실물을', 'last'], a8Rec: ['p', '추천', 'last'],   // wo0553 · wo0554
+ a1T1: ['table', '오일 쿨러', 0], a1T2: ['table', '측정 항목', 0], a1T3: ['table', 'P-PMP-SEAL', 'last'],   // wo0254: 1번 · 2번 · 3번 표
+ a1Q2Note: ['strong', '묶는 기준에 따라', 'last'], a1Pump: ['td', 'KP-1904-221', 0], a1Seal: ['tr', 'P-PMP-SEAL', 0], a1SealEv: ['td', 'spare_parts.csv', 0],          // 2번의 「정할 곳」 글 · 1번 펌프 줄 · 3번 씰 키트 줄
+ a3Table: ['table', '질문에 나오는 말', 0], a3Class: ['tr', '클래스', null, /^클래스(설비설비|구성 요소, 펌프 자리|센서센서|씰 키트·부품)/], a3Prop: ['tr', '속성', null, /^속성단위, 정상값/], a3Rel: ['tr', '관계', null, /^관계/], a3Ev: ['th', '원자료', 'last'], a3Qty: ['tr', '센서가 재는 것·물리량', 0],   // wo0354 — r1130-wo03b 답: 첫 표의 줄 글은 「종류 + 질문에 나오는 말 + 추천 모델링 + 원자료 표·칸」이 이어진 글
+ a3QtyBlock: ['table', '속성으로만', 'last'], a3QtyAttr: ['tr', '속성으로만', 'last'], a3QtyClass: ['tr', '클래스를 둠', 'last'],   // wo0355
+ a3IdSensor: ['tr', '센서:HYD-01:TS1', 0], a3IdComp: ['tr', '미정: 설비별 자리면', 0], a3IdPart: ['tr', '부품:P-PMP-SEAL', 0],   // wo0356: 식별자 추천 줄(구성 요소 자리 줄은 「미정 — 설비별 자리면 설비코드와 구성요소 이름을 조합」)
+ a5Props: ['table', '자료형', 'last'], a5Unit: ['tr', '센서 · 단위', 0], a5Limit: ['tr', '센서 · 한계', 0], a5Types: ['th', '자료형', 'last'],   // wo0456 · wo0457
+ a8Count: ['strong', '35행은 ID를 만들 수 없습니다', 0], a8Attr: ['tr', '일련번호를 구성 요소의 속성으로 둠', 'last'], a8Unit: ['tr', '펌프 실물을 별도 클래스로 둠', 'last'], a8Rec: ['p', '추천: 실물 클래스를', 'last'],   // wo0553 · wo0554
  a11Lines: ['ul', '현장 지시계', 'last'],   // wo0660: Codex가 짚은 코드 줄 목록
  // R1 답(wo0206 · wo0207): 줄 끝의 근거 칸 · 질문 1 HYD-01 오일 쿨러 줄 · 갈래로 남긴 줄(질문 2)
  // wo02a-r5 답: 근거 칸 머리가 질문 1 · 3 표에 있어 첫 표의 것, 펌프 실물은 갈래로 남기지 않음(KP-1904-221), 질문 2는 「물리량 묶음 후보」 표와 그 아래 「정할 때 답이 달라지는 지점」,
@@ -823,7 +826,7 @@ export const FIND = {
 export const PICK = {
  // ── 2026-11-30 쉬운 말 판(녹화한 답 · 파일을 보고 고친다) ──
  limitRow: 'limit_value',     // properties 결과 화면 「자세히 보기」의 한계 줄 이름(wo0462 — 3차 시험은 limit_value)
- codeMarks: [59, 53, 46],     // wo0660: quantity_rules.py에서 Codex가 짚은 자리 셋(같이 묶기 · 냉각수는 따로 · 지시계) — 6차 시험 답은 15~18행에 앞의 둘, 20~48행에 지시계
+ codeMarks: [54, 48, 57],     // wo0660: quantity_rules.py에서 Codex가 짚은 자리 셋(같이 묶기 · 냉각수는 따로 · 지시계) — 6차 시험 답은 15~18행에 앞의 둘, 20~48행에 지시계
  exp04: '1,HYD-04,', expAlias: '3,PS-4510,', expNone: '3,P-PMP-SEAL-X,',   // wo0856: expected.csv에 ⑫가 더한 줄의 앞머리
  exp1: '1,HYD-01,', exp3: '3,P-PMP-SEAL,', exp2: '2,',      // wo0259 · wo0657
  relCards: [{from: '설비', to: '구성 요소'}, {from: '구성 요소', to: '센서'}],   // wo0465: relations 결과 화면 카드(머리 = 시작 → 읽는 말 → 종료)를 시작 · 종료 클래스로 찾는다 — 읽는 말은 Codex가 relations.csv에 적은 대로라 글로 찾으면 take마다 고쳐야 했다(리허설 rh30-wo04g)

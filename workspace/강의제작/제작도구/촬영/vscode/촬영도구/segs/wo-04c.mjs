@@ -9,8 +9,8 @@ export default W.seg('04c', {ring: 'm3', items: ['todo']}, async (c, ctx) => {
   ['wo0458', async () => {
    await W.noteUp(c, 'rel', 1);
    await atPhrase(ctx, '구성 요소에 센서가 붙어 있다'); await W.noteUp(c, 'rel', 2);
-   await atPhrase(ctx, '센서는 물리량을 잰다'); await W.noteUp(c, 'rel', 3);
-   await atPhrase(ctx, '구성 요소는 이 부품을'); await W.noteUp(c, 'rel', 4);
+   await atPhrase(ctx, '센서가 물리량을 잰다'); await W.noteUp(c, 'rel', 3);
+   await atPhrase(ctx, '구성 요소가 부품을 사용한다'); await W.noteUp(c, 'rel', 4);
   }, '설비에 구성 요소가 있다'],
   ['wo0459', async () => {
    await c.emph({note: 4}, {shape: 'underline'});

@@ -8,5 +8,5 @@ export default W.seg('05c', {ring: 'm3', check: (c, ctx) => W.cx(c, ctx, 'a8Attr
   await atPhrase(ctx, '속성으로 두는 길에서는'); await W.cxMark(c, ctx, 'a8Attr', 'band');
   await atPhrase(ctx, '실물을 따로 두는 길에서는'); await W.cxMark(c, ctx, 'a8Unit', 'band');
  }, {at: '일련번호 칸이 빈 서른다섯 줄은'});
- await ctx.say('wo0554', () => W.cxMark(c, ctx, 'a8Rec', 'underline'), {at: 'Codex도 실물 쪽을'});
+ await ctx.say('wo0554', () => W.cxMark(c, ctx, 'a8Rec', 'band'), {at: 'Codex도 실물 쪽을'});
 });

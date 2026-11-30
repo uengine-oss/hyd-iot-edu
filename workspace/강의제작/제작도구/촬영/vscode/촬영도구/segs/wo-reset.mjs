@@ -10,7 +10,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {openPage, folderUrl, VIEW, NAV, WORK} from '../page.mjs';
 import {LABS, palette, focusedIn, trustFolder, showCodex, zoneInPage, codexScrollX, codexTop, edScrollX} from './lab-common.mjs';
-import {SEGS, SNAP, RESULT} from './wo-common.mjs';
+import {SEGS, SNAP, RESULT, PROMPT} from './wo-common.mjs';
 
 const seg = process.env.SEG ?? '', i = SEGS.findIndex(s => s.name === seg);
 if (i < 0) throw Error('SEG=' + seg + ' — 구간 이름(' + SEGS.map(s => s.name).join(' · ') + ') (segs/wo-reset.mjs)');
@@ -18,6 +18,23 @@ const S = SEGS[i], LAB = LABS.wo.dir;
 const page0Before = k => SEGS.slice(0, k).reverse().find(s => s.page === 0)?.name ?? '00';
 const prev0 = page0Before(i);
 const snap = name => SNAP + '/_wo-' + name;
+// 랩의 글 파일(data · app/features · AGENTS.md · run.py)을 하나씩 열어 맨 위 · 왼쪽 끝으로 올린 뒤 모두 닫는다. VS Code는 닫은 파일의 굴린 자리를 기억해 다음에 그 자리로 연다 —
+// 리허설이 아래로 굴려 둔 expected.csv가 녹화에서 11행부터 열려, 짚을 3행이 화면에 없어 멈췄다(r1130-wo02e). 편 첫 화면을 만들 때 늘 하고, 찍는 도중에는 WO_TOPS=1을 주고 되돌릴 때 한다.
+async function topAll(p) {
+ const files = (await fs.readdir(LAB, {recursive: true})).map(f => f.replace(/\\/g, '/')).filter(f => /^(data\/[^/]+|app\/features\/[^/]+|AGENTS\.md|run\.py)$/.test(f) && /\.(csv|md|py|json)$/.test(f));
+ for (const f of files) {
+  await palette(p, f, true);
+  const name = f.split('/').pop();
+  for (let k = 0; k < 30 && await p.evaluate(n => document.querySelector('.tabs-container .tab.active .label-name')?.textContent !== n, name); k++) await p.waitForTimeout(200);
+  if (await p.evaluate(n => document.querySelector('.tabs-container .tab.active .label-name')?.textContent !== n, name)) throw Error('맨 위로: ' + f + '을 열지 못함 (segs/wo-reset.mjs topAll)');
+  const e = await p.evaluate(() => { const b = [...document.querySelectorAll('.part.editor .editor-instance')].map(x => x.getBoundingClientRect()).find(r => r.width > 0 && r.height > 0); return b && {x: b.x + 300, y: b.y + 200}; });
+  await p.mouse.click(e.x, e.y); await focusedIn(p, 'editor', f + ' 맨 위로'); await p.keyboard.press('Control+Home'); await p.waitForTimeout(300);
+  const at = await p.evaluate(() => { const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0); return {top: -parseFloat(ed.querySelector('.lines-content').style.top) || 0, left: -parseFloat(ed.querySelector('.lines-content').style.left || '0') || 0}; });
+  if (at.top > 0.5 || at.left > 0.5) throw Error('맨 위로: ' + f + '이 맨 위 · 왼쪽 끝으로 가지 않음 ' + JSON.stringify(at) + ' (segs/wo-reset.mjs topAll)');
+ }
+ await palette(p, 'View: Close All Editors');
+ return files.length;
+}
 await fs.access(snap(prev0)).catch(() => { throw Error('사본 ' + snap(prev0) + '이 없음 — 그 구간을 받아들인 뒤 SEG=' + prev0 + ' ./run.sh reset wo-reset-snap.mjs를 불렀는지 본다 (segs/wo-reset.mjs)'); });
 const put = async (from, only = null) => {
  for (const d of only ? ['output'] : ['app/features', 'output']) {
@@ -43,7 +60,72 @@ if (S.page === 1) {
 } else {
  const endFile = path.join(WORK, '_wo', prev0 + '.end.json');
  const st = await fs.readFile(endFile, 'utf8').then(JSON.parse, () => null);
- if (!st) { console.log(JSON.stringify({...log, ui: '없음 — ' + endFile + '이 없다(06-1 끝 화면이면 06-1 모듈 쪽에서 맞춘다)'})); }
+ if (!st && seg !== '01') throw Error('끝 기록 ' + endFile + '이 없음 — 앞 구간 ' + prev0 + '을 먼저 찍는다 (segs/wo-reset.mjs)');
+ if (!st) {
+  // 편 첫 화면(SEG=01, 앞 구간의 끝 기록 00.end.json이 없을 때): 06-1이 끝난 화면을 새로 만든다 — 폴더를 새로 열어 Codex 새 대화, 탭 field_notes.md · equipment.csv, 탐색기 app · data 펼침,
+  // 새 터미널에 첫 `python run.py` 출력(output/을 지우고 쳐서 첫 실행 꼴), 둘째 페이지에 그 결과 화면. 편 사이는 편집점이라 06-1 끝 프레임과 픽셀까지 맞추지 않는다.
+  // 리허설이 남긴 탭 · 터미널 출력 · 대화를 모두 걷는다(촬영준비 함정 「녹화 브라우저는 하나라서」). Codex 요청은 보내지 않는다.
+  await fs.rm(LAB + '/output', {recursive: true, force: true});
+  const {p, close} = await openPage(0);
+  await p.cdp('Emulation.setDeviceMetricsOverride', {...VIEW, mobile: false});
+  await p.goto(await folderUrl(LAB), NAV); await p.waitForSelector('.monaco-workbench', {timeout: 60000}); await p.waitForTimeout(6000);
+  await trustFolder(p); await showCodex(p);
+  const newChat = t => t.includes('Ask Codex anything') && t.includes('Get Plus') && !t.includes('Worked for');
+  for (let k = 0; !newChat(await p.text()); k++) { if (k >= 60) throw Error('편 첫 화면: Codex 새 대화 화면이 60초 안에 뜨지 않음 (segs/wo-reset.mjs)'); await p.waitForTimeout(1000); }
+  await p.waitForTimeout(1500);
+  await palette(p, 'View: Close All Editors');
+  await topAll(p);
+  await palette(p, 'File: Collapse Folders in Explorer');
+  for (let k = 0; k < 4; k++) {   // 서버가 살려 둔 지난 터미널은 늦게 되살아난다(lab-common resetLab과 같은 까닭)
+   await p.waitForTimeout(1500);
+   if (k && !(await p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper')].some(w => w.checkVisibility()) || document.querySelectorAll('.terminal-tabs-entry, .single-terminal-tab').length > 0))) break;
+   await palette(p, 'Terminal: Kill All Terminals');
+  }
+  for (const f of ['data/field_notes.md', 'data/equipment.csv']) {
+   await palette(p, f, true);
+   const name = f.split('/').pop();
+   for (let k = 0; k < 30 && await p.evaluate(n => document.querySelector('.tabs-container .tab.active .label-name')?.textContent !== n, name); k++) await p.waitForTimeout(200);
+  }
+  const folder = (name, level) => p.evaluate(({name, level}) => { const e = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].find(x => x.getAttribute('aria-level') === String(level) && x.querySelector('.label-name')?.textContent.trim() === name); if (!e) return null; const b = e.getBoundingClientRect(); return {x: b.x + 40, y: b.y + b.height / 2, open: e.getAttribute('aria-expanded') === 'true'}; }, {name, level});
+  for (const name of ['data', 'app']) { const r = await folder(name, 1); if (!r) throw Error('편 첫 화면: 탐색기에 폴더 ' + name + '가 없음 (segs/wo-reset.mjs)'); if (!r.open) { await p.mouse.click(r.x, r.y); await p.waitForTimeout(600); } }
+  await palette(p, 'Terminal: Create New Terminal');
+  const rows = () => p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/ /g, ' ').trimEnd()).filter(Boolean));
+  const promptLast = r => r.length > 0 && r.at(-1).trimEnd().endsWith('ontology-lab>');
+  for (let k = 0; !promptLast(await rows()); k++) { if (k >= 40) throw Error('편 첫 화면: 새 터미널의 프롬프트가 뜨지 않음 (segs/wo-reset.mjs)'); await p.waitForTimeout(500); }
+  const first = await rows();
+  if (first.length !== 1) throw Error('편 첫 화면: 새 터미널의 첫 줄이 프롬프트 하나가 아님 — ' + JSON.stringify(first) + ' (segs/wo-reset.mjs)');
+  const t = await p.evaluate(() => { const b = document.querySelector('.terminal-wrapper .xterm-screen')?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height - 8}; });
+  await p.mouse.click(t.x, t.y); await p.waitForTimeout(300); await focusedIn(p, 'terminal', '첫 실행 명령');
+  await p.keyboard.type('python run.py', {delay: 40}); await p.waitForTimeout(300); await focusedIn(p, 'terminal', '첫 실행 Enter'); await p.keyboard.press('Enter');
+  for (let k = 0; ; k++) { const r = await rows(); if (r.includes('결과: output/result.html') && promptLast(r)) break; if (k >= 60) throw Error('편 첫 화면: python run.py가 30초 안에 끝나지 않음 — ' + JSON.stringify(r.slice(-3)) + ' (segs/wo-reset.mjs)'); await p.waitForTimeout(500); }
+  await showCodex(p);
+  await p.mouse.move(1200, 480); await p.waitForTimeout(800);
+  const text = await p.text();
+  const out = await p.evaluate(() => ({
+   root: document.querySelector('.pane-header[aria-label^="Explorer Section:"]')?.innerText ?? '',
+   tabs: [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent), active: document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null,
+   open: [...document.querySelectorAll('.explorer-folders-view .monaco-list-row[aria-expanded="true"] .label-name')].map(e => e.textContent.trim()),
+   terms: document.querySelectorAll('.terminal-tabs-entry').length, restricted: [...document.querySelectorAll('.statusbar-item')].some(e => e.innerText.includes('Restricted Mode')),
+  }));
+  out.termRows = await rows(); out.codexNew = newChat(text); out.model = /6-Luna\s*Medium/.test(text);
+  await p.screenshot({path: path.join(WORK, '_wo', '첫화면.jpg'), type: 'jpeg', quality: 70}).catch(() => {});
+  await close();
+  const {p: q, close: close1} = await openPage(1);
+  await q.cdp('Emulation.setDeviceMetricsOverride', {...VIEW, mobile: false});
+  await q.goto(RESULT(), {waitUntil: 'load'}); await q.evaluate(() => scrollTo(0, 0)); await q.waitForTimeout(500);
+  out.result = await q.title();
+  await close1();
+  console.log(JSON.stringify({...log, ui: '편 첫 화면을 새로 만듦', got: out}));
+  const bad = [];
+  if (!out.root.toLowerCase().includes('ontology-lab')) bad.push('열린 폴더 ' + out.root);
+  if (out.tabs.join() !== 'field_notes.md,equipment.csv' || out.active !== 'equipment.csv') bad.push('탭 ' + out.tabs.join(' · '));
+  if (out.open.join() !== 'app,data') bad.push('펼친 폴더 ' + out.open.join(' · '));
+  if (out.terms > 1) bad.push('터미널 ' + out.terms + '개');
+  if (out.restricted) bad.push('Restricted Mode');
+  if (!out.codexNew) bad.push('Codex 칸이 새 대화 화면이 아님');
+  if (!out.model) bad.push('Codex 모델 표시가 「6-Luna Medium」이 아님 — 서버의 CODEX_HOME을 본다(촬영준비 길 1)');
+  if (bad.length) throw Error('편 첫 화면이 다름: ' + bad.join(' · ') + ' (segs/wo-reset.mjs)');
+ }
  else {
   const {p, close} = await openPage(0);
   await p.cdp('Emulation.setDeviceMetricsOverride', {...VIEW, mobile: false});
@@ -52,9 +134,10 @@ if (S.page === 1) {
   for (let k = 0; k < 60 && !(await p.text()).includes('Codex'); k++) await p.waitForTimeout(1000);
   const all = (await fs.readdir(LAB, {recursive: true})).map(f => f.replace(/\\/g, '/')).filter(f => !f.includes('__pycache__'));
   const rel = name => { const h = all.filter(f => f.split('/').pop() === name); if (h.length !== 1) throw Error('탭 「' + name + '」의 파일이 ' + h.length + '개 (segs/wo-reset.mjs)'); return h[0]; };
+  if (process.env.WO_TOPS === '1') log.tops = await topAll(p);
   // (폴더 맞추기보다 먼저 — 탭을 누르면 탐색기가 그 파일 자리를 저절로 펼쳐, 리허설이 연 output 폴더가 펼친 채 남았다: 2026-11-29 wo06d) 닫기 전에 옆으로 굴린 탭은 왼쪽 끝으로 — VS Code는 닫은 파일의 굴린 자리를 기억해, 다음에 열 때 옆으로 굴린 채 연다(2026-11-29 wo03c-dry3이 굴린 채 멈춘 classes.csv)
   for (const name of await p.evaluate(() => [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent))) {
-   const t = await p.evaluate(n => { const e = [...document.querySelectorAll('.tabs-container .tab')].find(x => x.querySelector('.label-name')?.textContent === n); const b = e?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height / 2}; }, name);
+   const t = await p.evaluate(n => { const e = [...document.querySelectorAll('.tabs-container .tab')].find(x => x.querySelector('.label-name')?.textContent === n); e?.scrollIntoView({inline: 'center', block: 'nearest'}); const b = e?.getBoundingClientRect(), k = document.querySelector('.part.editor .tabs-container')?.getBoundingClientRect(); return b && k && b.x >= k.x && b.right <= k.right + 1 ? {x: b.x + b.width / 2, y: b.y + b.height / 2} : null; }, name);   // 탭이 열 개를 넘으면 탭 줄 밖(오른쪽)의 탭 자리가 Codex 칸 머리의 「Maximize」 단추에 닿아, 눌렀더니 Codex 칸이 창 가득 커졌다(06g 되돌리기) — 탭을 탭 줄 안으로 들인 뒤 누르고, 안에 없으면 누르지 않는다
    if (!t) continue; await p.mouse.click(t.x, t.y); await p.waitForTimeout(400);
    if (await p.evaluate(edScrollX) <= 0.5) continue;
    const e = await p.evaluate(() => { const b = [...document.querySelectorAll('.part.editor .editor-instance')].map(x => x.querySelector('.editor-scrollable').getBoundingClientRect()).find(r => r.width > 0); return {x: b.x + 200, y: b.y + 40}; });
@@ -72,6 +155,29 @@ if (S.page === 1) {
   await palette(p, 'View: Close All Editors');
   // 탭은 끝 화면의 차례대로 연 뒤 앞 탭을 한 번 더 불러 앞에 둔다 — 앞 탭을 마지막에 새로 열면 탭 줄의 차례가 바뀌어 이음새에서 튄다(새 탭은 앞 탭 오른쪽에 열린다)
   for (const name of [...st.tabs, ...(st.active ? [st.active] : [])]) await palette(p, rel(name), true);
+  // (앞 탭을 굴리고 초점을 되살리기 전에 한다 — 뒤에 하면 초점이 터미널에 남는다) 터미널 되살리기(WO_TERM=1 — 그 구간이 터미널에 명령을 친 take를 다시 찍을 때만): 터미널을 닫고 새로 열어, 끝 화면에 보이던 명령들을 차례로 다시 친다.
+  // 첫 `python run.py`는 output/이 없을 때의 첫 실행 꼴이라 output/을 지우고 치고, 다 친 뒤 파일을 사본으로 다시 되돌린다. 다시 친 줄이 끝 화면과 다르면(그때와 파일이 달라 출력이 다름 · 위로 밀린 줄) 아래 견주기가 멈춘다.
+  if (process.env.WO_TERM === '1' && st.term) {
+   // WO_TERM_CMDS=<할 일>,… : 다시 칠 명령을 직접 준다 — 끝 화면 맨 위에 앞 명령의 출력 꼬리만 보이고 그 명령 줄은 위로 밀려 있을 때(예: parts,check)
+   const cmds = process.env.WO_TERM_CMDS ? process.env.WO_TERM_CMDS.split(',').map(x => ('python run.py ' + x).trim()) : (st.termRows ?? []).map(l => { const i = l.indexOf(PROMPT); return i >= 0 ? l.slice(i + PROMPT.length).trim() : ''; }).filter(Boolean);
+   const rows = () => p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/ /g, ' ').trimEnd()).filter(Boolean));
+   const idle = r => r.length > 0 && r.at(-1).trimEnd().endsWith(PROMPT);
+   await fs.rm(LAB + '/output', {recursive: true, force: true});
+   for (let k = 0; k < 4; k++) { await p.waitForTimeout(1200); if (k && !(await p.evaluate(() => document.querySelectorAll('.terminal-tabs-entry, .single-terminal-tab').length > 0 || [...document.querySelectorAll('.terminal-wrapper')].some(w => w.checkVisibility())))) break; await palette(p, 'Terminal: Kill All Terminals'); }
+   await palette(p, 'Terminal: Create New Terminal');
+   for (let k = 0; !idle(await rows()); k++) { if (k >= 40) throw Error('터미널 되살리기: 새 터미널의 프롬프트가 뜨지 않음 (segs/wo-reset.mjs)'); await p.waitForTimeout(500); }
+   // WO_TERM_SNAP=<할 일>=<구간>,… : 그 명령을 칠 때의 파일로 잠깐 바꿔 끼운다 — 그 뒤 표가 바뀌어 지금 파일로 치면 출력이 달라지는 명령(예: relations=04f — 그때는 관계 4줄, 지금은 실물 줄까지 5줄)
+   const at = Object.fromEntries((process.env.WO_TERM_SNAP ?? '').split(',').filter(Boolean).map(x => x.split('=')));
+   for (const cmd of cmds) {
+    await put(snap(at[cmd.split(' ').pop()] ?? prev0));
+    const t = await p.evaluate(() => { const b = document.querySelector('.terminal-wrapper .xterm-screen')?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height - 8}; });
+    await p.mouse.click(t.x, t.y); await p.waitForTimeout(300); await focusedIn(p, 'terminal', '터미널 되살리기 ' + cmd);
+    const n0 = (await rows()).length;
+    await p.keyboard.type(cmd, {delay: 30}); await p.waitForTimeout(300); await focusedIn(p, 'terminal', '터미널 되살리기 Enter'); await p.keyboard.press('Enter');
+    for (let k = 0; ; k++) { const r = await rows(); if (idle(r) && r.length > n0) break; if (k >= 120) throw Error('터미널 되살리기: ' + cmd + '이 60초 안에 끝나지 않음 (segs/wo-reset.mjs)'); await p.waitForTimeout(500); }
+   }
+   await put(snap(prev0)); log.term = cmds;
+  }
   if (st.active) {   // 앞 탭을 끝 화면과 같은 px로 굴린다. 편집기는 휠 값 크기와 상관없이 휠 한 번에 50px씩 굴러서(2026-11-28 실측) 맨 위에서 휠로 한 번씩 맞춘다
    if (!Number.isFinite(st.scroll)) throw Error('끝 기록에 앞 탭을 굴린 값(scroll)이 없음 — keepEnd가 적은 기록인지 본다: ' + endFile + ' (segs/wo-reset.mjs)');
    const e = await p.evaluate(() => { const b = [...document.querySelectorAll('.editor-instance')].map(x => x.getBoundingClientRect()).find(r => r.width > 0); return {x: b.x + 300, y: b.y + 200}; });

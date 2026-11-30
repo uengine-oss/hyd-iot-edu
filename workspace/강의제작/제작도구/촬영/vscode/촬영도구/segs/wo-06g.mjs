@@ -4,11 +4,13 @@ import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 export default W.seg('06g', {ring: 'm3', check: (c, ctx) => W.cx(c, ctx, 'a11Lines')}, async (c, ctx) => {
  const R = 'app/features/quantity_rules.py', [a, b, d] = W.PICK.codeMarks;
+ // 말 24초에 파일을 열고 세 줄을 짚는다 — 「줄뿐입니다」 뒤에 열면 여는 데 6초가 걸려 앞 두 줄의 띠가 0.4초씩만 떴다(r1130-wo06g). 말 첫머리에 파일을 열어 세 줄을 들여 두고, 줄 띠는 앞 것을 둔 채 더한다
  await ctx.say('wo0660', async () => {
-  await W.cxMark(c, ctx, 'a11Lines', 'box');
-  await atPhrase(ctx, '태그가 같으면 같이 묶는다는 규칙이'); await W.open(c, ctx, R); if (Math.max(a, b, d) - Math.min(a, b, d) <= 24) await W.reveal(c, ctx, Math.min(a, b, d), Math.max(a, b, d)); await W.mark(c, ctx, a);   // 세 줄이 한 화면에 들면 먼저 함께 들인다(줄마다 굴리면 앞 강조가 지워지고 화면이 세 번 튄다)
-  await atPhrase(ctx, '냉각수를 따로 두는 줄'); await W.mark(c, ctx, b);
-  await atPhrase(ctx, '지시계가 달린 장치를 따르는'); await W.mark(c, ctx, d);
+  await W.open(c, ctx, R); if (Math.max(a, b, d) - Math.min(a, b, d) <= 24) await W.reveal(c, ctx, Math.min(a, b, d), Math.max(a, b, d));
+  await atPhrase(ctx, 'Codex가 짚어 준 줄뿐입니다'); await W.cxMark(c, ctx, 'a11Lines', 'box');
+  await atPhrase(ctx, '태그가 같으면 같이 묶는다는 규칙이'); await W.mark(c, ctx, a);
+  await atPhrase(ctx, '냉각수를 따로 두는 줄'); await W.mark(c, ctx, b, {keep: true});
+  await atPhrase(ctx, '지시계가 달린 장치를 따르는'); await W.mark(c, ctx, d, {keep: true});
   await W.py(c, ctx, 'quantities', 'python run.py quantities로');
- }, {at: 'Codex가 짚어 준 줄뿐입니다'});
+ }, {at: '코드가 채워졌네요'});
 });

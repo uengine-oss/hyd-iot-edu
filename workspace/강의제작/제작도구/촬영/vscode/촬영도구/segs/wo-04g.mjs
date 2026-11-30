@@ -11,4 +11,9 @@ export default W.seg('04g', {ring: 'm3', items: ['todo'], from: 'properties', f5
   await atPhrase(ctx, '오일 쿨러에 유온 센서가'); const b = await W.pageTo(c, ctx, () => read(1), 130, 980); await c.emph({box: b.box}, {shape: 'band'});
   await atPhrase(ctx, '화살표를 거꾸로 그었다면'); await c.clearEmph();
  }, {at: '상자가 클래스고'});
+ // 녹화에서 더한 큐: ⑦ 답이 구성 요소 → 부품을 1:N으로 적었다(정한 것은 N:M — 그대로면 7장 parts가 「확인 필요」로 멈춘다). 그 카드의 카디널리티 줄을 짚고, 다음 구간 04h가 그 부분만 다시 부탁한다
+ await ctx.say('wo0486', async () => {
+  const k = await W.pageTo(c, ctx, () => W.card(c, ctx, {from: '구성 요소', to: '부품'}, {li: '카디널리티'}), 130, 900); await c.emph({box: k.box}, {shape: 'band'});
+  await atPhrase(ctx, '표를 처음부터 다시'); await c.clearEmph();
+ }, {at: '구성 요소에서 부품으로 가는'});
 });

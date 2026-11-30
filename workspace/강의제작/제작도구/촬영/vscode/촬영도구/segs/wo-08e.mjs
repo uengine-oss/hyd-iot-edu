@@ -10,6 +10,6 @@ export default W.seg('08e', {ring: 'm5', from: 'check', f5: 'query'}, async (c, 
   await atPhrase(ctx, 'HYD-02 펌프 줄에는'); await rows('1', 'HYD-02', W.PICK.pumpItem);
   await atPhrase(ctx, 'PS-4510으로 물은 줄에는'); await rows('3', 'PS-4510');
   await atPhrase(ctx, '없는 품번으로 물은 줄에는'); await rows('3', 'P-PMP-SEAL-X');
-  await atPhrase(ctx, '일련번호로 답합니다'); await rows('1', 'HYD-01', W.PICK.pumpItem);
+  await atPhrase(ctx, '처음 세운 질문대로'); await rows('1', 'HYD-01', W.PICK.pumpItem);
  }, {at: '모든 줄이 기대 답과 같다고'});
 });
