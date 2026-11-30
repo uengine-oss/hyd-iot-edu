@@ -42,7 +42,7 @@ export default async ctx => {
   await atPhrase(ctx, 'CSV라고 해요'); await c.emph(tabName(), {shape: 'underline', phrase: '.csv'});
   await atPhrase(ctx, '맨 윗줄은 칸 이름이고'); await c.emph(em.line('설비코드,설비명'), {shape: 'band'});
   await atPhrase(ctx, '가로 한 줄이 설비 한 대'); await c.emph(em.line(eqLine(1)), {shape: 'band'});
-  await atPhrase(ctx, '왼쪽 숫자가 몇 번째 행인지를'); await c.emph(lineNo(2), {shape: 'box'});
+  await atPhrase(ctx, '왼쪽 숫자가 몇 번째 행인지'); await c.emph(lineNo(2), {shape: 'box'});
   await atPhrase(ctx, '2행부터 6행까지'); await c.emph(await lines(c, ctx, eqLine(1), eqLine(7)), {shape: 'band'});
  }, {at: 'relationships라는 파일이'});
  return {segment: 'wv-03', next: 'wv-04a: 첫 실행 명령', aiRequests: 0};

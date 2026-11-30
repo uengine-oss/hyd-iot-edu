@@ -14,11 +14,11 @@ export default async ctx => {
  await ctx.begin();
  await ctx.say('wv1151', async () => {
   { const q = await twistie(c, ctx, 'AGENTS.md', 1); await c.move(q.x, q.y); } await openFile(c, ctx, 'AGENTS.md', 1);
-  await atPhrase(ctx, 'AI가 이 폴더에서 일하는 동안'); await under(c, ctx, 1);
+  await atPhrase(ctx, '그런 당부를 규칙으로 적어 둔'); await under(c, ctx, 1);
   await atPhrase(ctx, '위쪽을 보면 data와 이미'); await under(c, ctx, 3); await under(c, ctx, 4, {keep: true, point: false});
   await atPhrase(ctx, '6행에는 사람이 자료를 물으면'); await c.emph(await rows(c, ctx, 6), {shape: 'band'});
   await atPhrase(ctx, '7행에는 원자료만으로'); await c.emph(await rows(c, ctx, 7), {shape: 'band'});
-  await atPhrase(ctx, '행을 예로 들어 달라는 말이 이렇게'); await c.clearEmph();
+  await atPhrase(ctx, '행을 예로 들어 달라는 말은 이렇게'); await c.clearEmph();
  }, {at: '아까 이름만 보고 넘어간 AGENTS.md가'});
  return {segment: 'wv-11', next: 'wv-12: 맺음', aiRequests: 0, answerScroll: await answerScroll(c, ctx)};
 };

@@ -5,7 +5,7 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const t = F.wg1215, q = F.wg1216;
 export default seg({name: 'wg-11e', page: 0, kind: 'view', guide: 'g3', next: 'wg-11f: 결과 화면 F5',
  cues: [
-  {id: 'wg1159', at: '짝지은 표가 먼저 왔네요', steps: [[null, X(t.table, 'box', {clipOk: true})], ['설비코드 열로 설비 노드를', XR(t.id, t.eq)], ['설비명과', XR(t.name, t.eq)], ['상태 열만', XR(t.status, t.eq)],
-   ['설비 수정 줄을 받는 쿼리', all(XL(t.eq), open('update.cypher', 3), L(q.marks[0], 'band'))], ['Asset을 MATCH로 찾고', ED('MATCH', 'underline', {after: q.marks[0]})], ['SET으로 설비명은', ED(q.set, 'underline')]]},
+  {id: 'wg1159', at: '짝지은 표가 먼저 왔네요', steps: [[null, X(t.table, 'box', {clipOk: true})], ['설비코드 열로 설비 노드를', XR(t.id, t.eq)], ['설비명 열과', XR(t.name, t.eq)], ['상태 열의 값만', XR(t.status, t.eq)],
+   ['설비를 고치는 쿼리', all(XL(t.eq), open('update.cypher', 3), L(q.marks[0], 'band'))], ['Asset을 MATCH로 찾고', ED('MATCH', 'underline', {after: q.marks[0]})], ['SET으로 설비명은', ED(q.set, 'underline')]]},
   {id: 'wg1160', at: 'python run.py update로', steps: [[null, cmd('python run.py update')], [END, enter], [null, ran()]]},
  ]});

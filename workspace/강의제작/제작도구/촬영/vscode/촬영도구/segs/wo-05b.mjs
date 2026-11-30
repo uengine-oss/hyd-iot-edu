@@ -11,6 +11,6 @@ export default W.seg('05b', {ring: 'm3'}, async (c, ctx) => {
    await atPhrase(ctx, 'HYD-01은 오일 쿨러'); await W.markAll(c, ctx, [2, 11, 21], {cell: 2, shape: 'underline'});
    await atPhrase(ctx, '번호만 달리 적혔을 뿐'); await W.mark(c, ctx, 21, {cell: 3, shape: 'underline'});
    await atPhrase(ctx, '이렇게 누가 해도'); await W.open(c, ctx, 'data/part_aliases.csv'); await W.mark(c, ctx, 10);
-  }, '같은 장치를 적는 사람마다'],
+  }, '같은 장치인데도 적는 사람마다'],
  ]);
 });

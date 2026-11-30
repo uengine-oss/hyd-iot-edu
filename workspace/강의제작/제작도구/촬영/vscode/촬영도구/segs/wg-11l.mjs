@@ -5,5 +5,5 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const b = F.wg0953;
 export default seg({name: 'wg-11l', page: 1, kind: 'result', next: 'wg-12a: export · check',
  cues: [
-  {id: 'wg1165', at: 'HYD-07이 이제 안 쓰는', before: f5(TITLE.usage), steps: [[null, R({cmp: b.same, td: 3, css: '.chip', has: b.h07new}, 'underline')], ['새 번호로 물은 줄도', R({cmp: b.added}, 'band')], ['모든 줄이 기대 답과 같습니다', R(TOP, 'underline')]]},
+  {id: 'wg1165', at: 'HYD-07의 상태가 이제', before: f5(TITLE.usage), steps: [[null, R({cmp: b.same, td: 3, css: '.chip', has: b.h07new}, 'underline')], ['새 번호로 물은 줄도', R({cmp: b.added}, 'band')], ['모든 줄이 기대 답과 같습니다', R(TOP, 'underline')]]},
  ]});
