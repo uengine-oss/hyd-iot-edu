@@ -41,14 +41,14 @@
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "설계한 온톨로지를 그래프 DB에 구현하고 검증하기",
-      "version": "v35-practical",
+      "version": "v36-practical",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "f6896303bb21bc1425d954b1ed347aefbefb5235b43f0ff918cec5cdfe3b2bd5",
+      "sha256": "b60721e3734cb750c59246998b85c5b9662625f1598cbe09a58d017bce748115",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "랩 DB 준비하기",
-        "Codex에게 물어 제공 모델 파악하기",
+        "넣을 모델을 결과 화면에서 보기",
         "역량 질문과 기대 답 정하기",
         "같은 식별자가 둘 생기지 않게 하기: 유일 제약",
         "넣기 전에 DB에 물어보기: 예측하고 실제 답 보기",
@@ -65,7 +65,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "6e8ecfa81b73f8894705c15726c4605b42862970a1036123ca188ad77b39195f"
+        "sha256": "9cbb66526aecd5fe9df89962d7a4bc89f9bd428801920705b7c0029882ae3d57"
       }
     },
     {
@@ -73,10 +73,10 @@
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "설비 정보를 체계화하는 온톨로지 직접 설계하기",
-      "version": "v35-practical",
+      "version": "v36-practical",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "5b66d494529305fa4382a7eefb082b1efa2f7e1df7c856d1f4b1f677512bc1bb",
+      "sha256": "07dfc09fb7d301d99921f8e392d80074ca00df18fe76a23e6acc87dfebd13500",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -87,7 +87,7 @@
         "같은 대상으로 볼 범위 정하기: 같은 물리량",
         "식별자와 다른 이름 잇기: 부품과 품번 표기",
         "넣기 전 검증과 역량 질문으로 확인하기",
-        "새 질문으로 스키마 한 번 더 고치기",
+        "새 질문을 스스로 풀기: 스키마 한 번 더 고치기",
         "구매팀이 묻는 것과 공급 자료 파악하기",
         "구매팀 질문의 기대 답 정하기",
         "스키마에 공급사와 견적 더하기: 견적 두 줄",
@@ -97,7 +97,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "5b448532e0336449f68625d6c31eb937a6cf22552218b6071fd1651ced41d1a3"
+        "sha256": "3349951ae513531584c5a4fddc6dc8bec009bf703b721014f9125f72d998d80e"
       }
     },
     {
@@ -229,14 +229,14 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "설계한 온톨로지를 그래프 DB에 구현하고 검증하기",
-      "version": "v67-lab",
+      "version": "v68-lab",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "7e80422eed15f3c3e76c26d57b3c678fee7b2d7f8ddfa0d8da458520ab98759f",
+      "sha256": "f8e42da6eb7a6ce4a1209e042820d85d8a4dd27addeec8ffbb08b06650951241",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "랩 DB 준비하기",
-        "Codex에게 물어 제공 모델 파악하기",
+        "넣을 모델을 결과 화면에서 보기",
         "역량 질문과 기대 답 정하기",
         "같은 식별자가 둘 생기지 않게 하기: 유일 제약",
         "넣기 전에 DB에 물어보기: 예측하고 실제 답 보기",
@@ -251,7 +251,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "d2a0159b4b80b8aaaf3c0e581df2694f2e73a73249f0079051f3471134516634"
+        "sha256": "9ad7d7c6fd36226ac61a5eccddacaf19d496baffe6f11a154505a81c6f783e0f"
       }
     },
     {
@@ -259,10 +259,10 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "설비 정보를 체계화하는 온톨로지 직접 설계하기",
-      "version": "v67-lab",
+      "version": "v68-lab",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "cf089c778a281a9c0948ee7b3235ac2e79b564f0a525a45965e5c3d481884e39",
+      "sha256": "12a5d8eca1eb876b5cbdb13a70574c9621de20d123237f33f11fdafb909beb26",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -273,13 +273,13 @@
         "같은 대상으로 볼 범위 정하기: 같은 물리량",
         "식별자와 다른 이름 잇기: 부품과 품번 표기",
         "넣기 전 검증과 역량 질문으로 확인하기",
-        "새 질문으로 스키마 한 번 더 고치기",
+        "새 질문을 스스로 풀기: 스키마 한 번 더 고치기",
         "저장하고 다시 확인하기"
       ],
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "a7b60857b87be4e1e39eb5ea38d1f893739180fdee37877618155a616e5f67f8"
+        "sha256": "0606f1f4eb203be691d2ee68abaf2b22c727cf9a5aa3bd662aa004b646a3788d"
       }
     },
     {

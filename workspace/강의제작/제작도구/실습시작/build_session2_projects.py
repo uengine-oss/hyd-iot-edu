@@ -24,10 +24,14 @@ import session2_graph_project as GP
 DEST = ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩'
 # 실전반 두 랩은 같은 생성 길에 공장 규모 자료와 끝의 구매팀 응용만 얹는다(코딩랩 K-10 — session2_factory*.py). 통합반 산출물은 과정 인자의 기본값으로 예전과 같은 바이트가 나온다.
 COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v35-practical', 'graph-lab': 'v35-practical'})}
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v36-practical', 'graph-lab': 'v36-practical'})}
 # 그래프 랩 v33-lab(2026-11-18): 장난감 시험 two_turn에서 AI가 「다 해 줘」에 기능 파일 둘을 한 번에 고치고 update.cypher에 불용 설비 처리(정할 지점)를 학생 선택 없이 써 넣어, 랩별 경계 두 줄을 더함(GRAPH_RULE). 설계 랩은 v32-lab 그대로다.
 # v34-lab(2026-11-18): 학생 역 리허설(판정/리허설_i2v32_ontology.md · 리허설_i2v33_graph.md)의 막힐 자리 — 기대 답 틀의 칸 뜻(기준 단위 · 질문 3 항목), 가이드 문장 여덟 곳, 칸 수가 다른 CSV 줄을 파일:줄로 짚고 멈춤.
-VERSIONS = {'ontology-lab': 'v67-lab', 'graph-lab': 'v67-lab'}
+VERSIONS = {'ontology-lab': 'v68-lab', 'graph-lab': 'v68-lab'}
+# v68-lab(통합반 두 랩) · v36-practical(실전반 두 랩) — 2026-11-30, 가이드만: 단계의 차례와 부탁 글을 새 실습 대본 06-1 · 06-2 · 07(사용자 2026-11-30 확정)과 맞춤(판정/가이드맞춤_1130.md).
+#   「정답 보기」의 부탁 글은 대본이 보내는 글 그대로(session2_requests — 06-2 열둘 · 07 열여섯 · 새 질문의 본보기 둘)이고, 구절마다 그 말을 넣은 까닭을 붙인다. 설계 01은 앞으로 모든 랩의 여는 차례 · 이름 · 짜임, 그래프 01은 그것을 한 줄로.
+#   설계 02 막연한 부탁과 갖춘 부탁, 07 온도는 원자료를 직접 보고 고름(names를 06에서 옮김), 08 Codex에게 묻지 않음, 09 더할 물음 셋은 값마다 질문을 밝힘, 10 새 질문은 스스로, 11 다시 열어 query. 그래프 03은 묻지 않고 결과 화면으로, 12는 스키마 → 기대 답 → 질문 1 → 반영, 13은 꺼내기 · 검사 뒤 스스로 다시 열기.
+#   실전반은 같은 글을 쓰는 곳만 맞추고, 공장 규모 자료에서 사실이 다른 부탁(설계 03 · 05의 둘 · 06의 하나 · 07 · 08 · 09, 그래프 04)은 리허설을 거친 앞 판 글을 쓴다(session2_factory_lab.factory_asks). 설계 02의 갖춘 부탁은 통합반 글에서 파일 수(여덟)와 살필 표만 바꾼다. 랩 폴더 · AGENTS.md · 빈 틀 · 자료는 앞 판과 같은 바이트다.
 # v67-lab(통합반 두 랩) · v35-practical(실전반 두 랩) — 2026-11-30, 부탁 시험 4차(판정/부탁시험_06-2.md · 부탁시험_07.md 「4차 시험(v66)」)에서 나온 것(판정/랩고침_안내줄.md):
 #   네 랩 AGENTS.md의 글자표 · 표 줄(UTF8_RULE) — 파일을 만들고 고치는 일은 편집 도구(apply_patch), 파이썬은 표를 읽어 찾기만. v66에서 파이썬 안내가 파일 쓰기까지 번져 표가 한 줄로 뭉개지고 $rows가 사라지고 한글이 ?가 됐다.
 #   그래프 랩 — 질문 화면의 「쿼리가 따라간 길」이 WITH를 지나도 길을 잃지 않고, 줄 끝 주석이 다음 조건을 삼키지 않으며, 뒤 절에서 걸러진 것과 맞는 노드가 없는 것을 가른다(lab_cypher.path_query · walked).

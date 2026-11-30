@@ -217,11 +217,17 @@ def purpose():
 
 def graph_guide(model):
     """실전반 그래프 랩 가이드 단계 — 통합반 단계(session2_project_guides.graph)를 그대로 받아 공장 규모 자료의 사실만 바꾸고, 끝의 저장 · 검사 앞에 구매팀 응용 두 단계를 둔다.
+    부탁 글은 통합반과 같고, 04단계(기대 답)만 실전반 글을 쓴다 — 통합반 글은 「설비 전체」에 붙은 센서를 답에 넣을지 정하지 않고, 물을 설비를 이미 골라 두었다.
     model = 제공 모델의 인스턴스 데이터(화면에 나올 수를 원자료 줄 수와 함께 적는다)."""
     import build_labs as B
     import lab_frame as F
     import session2_project_guides as G
-    steps = G.graph()
+    import session2_requests as R
+    steps = G.graph(dict(expect=(
+        R.ask('세 역량 질문의 기대 답 후보를 원자료와 제공 모델에서 찾아 근거 줄(파일:줄)과 함께 표로 보여 줘. ' + G.GRAPH_QUESTIONS + ' 질문 1은 설비 ○○로, 질문 2는 설비 ○○로 물어 줘. 꼴은 `expected.csv` 빈 틀의 첫 줄을 따르고, 볼_열은 component · tag · quantity · limit · part · asset · status · note 가운데 그 줄에 맞는 이름으로 붙여 줘. '
+              '질문 1은 같은 설비로 볼_열이 component+tag, tag+quantity, tag+limit인 줄을 하나씩 두고(기대 답은 결과 줄마다 「값=값」), 한계가 없는 센서는 「없음」으로 적어 줘. 질문 2의 부품은 사내 품번으로 적고, 교체 부품이 없는 구성 요소는 빠지지 않게 품번 칸을 「없음」으로 적어 줘. '
+              '원자료에 없는 품번으로 물은 줄은 볼_열을 note로, 기대 답을 「원자료에 없는 품번」으로 적어 줘. 질문 3은 수정본에서 상태가 바뀌는 설비가 쓰는 부품과 그 부품의 다른 표기로 묻고, 수정본을 반영하기 전의 답으로 해 줘. 파일은 바꾸지 마.', note=R.FULL['note']),
+        R.ask('방금 표에서 내가 근거 줄을 열어 본 ○○ 줄은 맞았어. 표의 줄을 `expected.csv`에 적어 줘. 다른 파일은 바꾸지 마.'))))
     li = lambda text: f'<li>{F.inline(text)}</li>'
     count = lambda label: sum(1 for n in model['nodes'] if n['labels'] == [label])
     raw = lambda name: len(B.numbered(name))
