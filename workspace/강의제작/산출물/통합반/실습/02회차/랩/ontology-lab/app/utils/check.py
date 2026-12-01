@@ -7,7 +7,7 @@ for _stream in (sys.stdout, sys.stderr):
 import hashlib as _h
 _PROVIDED = {
  "app/ui/render.py": "2fd40db2f39dcc9e53c288110867f2fe029e284f3cdd3efb6f0b28c3cd596573",
- "app/utils/actions.py": "dcd711a708ead927ad80a14bfed97d64ea987c13ec00c4ba6467664a62e241c0",
+ "app/utils/actions.py": "158c84a4feec7ff4640b4ba1619d33591ae156fed42dcabce919e8396b0bcf23",
  "app/utils/model.py": "b5409101d86ae6bbd00392e1454154208d3cb8ca1bc46d9fd5967a789e0b7afb",
  "app/utils/results.py": "82217578cca99479285a4e5e81aee1648623f72f2aadc21d86d8e04387ae619b",
  "run.py": "719e59ea92ccad25b31355ef67fd096c0ff47751ae8cbb0944420d185f38d10f"
@@ -183,4 +183,4 @@ if spread:
 errors = _pre + errors
 if errors:
     print(f'구조 확인 필요 {len(errors)}건');print('\n'.join(errors[:40])+('\n…' if len(errors)>40 else ''));sys.exit(1)
-print(f'구조 검사 통과: 노드 {len(nodes)}개, 관계 {len(rels)}개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요.')
+print(f'구조 검사 통과: 노드 {len(nodes)}개, 관계 {len(rels)}개. 여기서 본 것은 구조뿐입니다. 값의 뜻과 단위, 질문의 답이 맞는지는 원자료 · 기대 답과 견줘 따로 확인합니다.')

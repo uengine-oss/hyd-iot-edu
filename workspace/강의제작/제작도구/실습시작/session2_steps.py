@@ -31,7 +31,7 @@ def numbers(text):
 
 
 def same(expected, actual):
-    """대조 화면은 적은 글을 그대로 보이고, 같음 여부는 조각의 순서와 숫자 표기(35 = 35.0)를 떼고 견준다 — 그 사실은 대조 표 아래 SAME_NOTE로 밝힌다.
+    """대조 화면은 적은 글을 그대로 보이고, 같음 여부는 조각의 순서와 숫자 표기의 차이(35 = 35.0)를 따지지 않고 견준다 — 그 사실은 대조 표 아래 SAME_NOTE로 밝힌다.
     「 / 」로 이은 묶음(한 공급사의 견적 여럿처럼 값 한 벌이 여럿인 답)은 묶음끼리 견준다 — 묶음의 차례는 떼지만, 값이 묶음을 넘어 섞이면 다르다.
     일련번호와 그 뒤의 (지금) · (지난) 사이를 띄어 쓴 것은 붙여 쓴 것과 같게 본다(「KP-1904-221 (지금)」 = 「KP-1904-221(지금)」) — 표시는 바로 앞 조각에만 붙으므로, 지금과 지난을 바꿔 적은 답은 그대로 다르다."""
     tight = lambda text: re.sub(r'\\s+(?=\\((?:지금|지난)\\))', '', str(text or ''))
@@ -39,7 +39,7 @@ def same(expected, actual):
     return bundles(expected) == bundles(actual)
 
 
-SAME_NOTE = '값은 「 · 」로 나눈 조각의 순서와 숫자 표기(35와 35.0, 0.30과 0.3)를 떼고 견줍니다. 줄 순서도 보지 않습니다.'
+SAME_NOTE = '값을 견줄 때 「 · 」로 나눈 조각의 순서와 숫자 표기의 차이(35와 35.0, 0.30과 0.3)는 따지지 않습니다. 줄 순서도 보지 않습니다.'
 
 
 def shown(value):
@@ -116,6 +116,7 @@ CHECKS = [('노드마다 글자로 된 식별자가 있다', '문자열 id가 �
           ('필수 속성이 빠지지 않았다', '필수 속성'), ('속성 값의 자료형과 허용 값이 스키마와 맞다', '이어야 함|허용 값'), ('관계의 양 끝 노드가 실제로 있다', '없는 관계 끝점'),
           ('같은 관계가 두 번 들어가지 않았다', '중복 관계'), ('관계 이름과 시작 · 끝 종류가 스키마와 맞다', '스키마에 없는 관계|시작 종류가 다름|끝 종류가 다름|관계 이름이 없습니다'),
           ('카디널리티를 넘는 연결이 없다', '카디널리티|cardinality'), ('제공 코드가 받은 그대로다', '제공 파일이'), ('결정 기록의 칸이 다 찼다', '정한_것.csv')]
+CHECK_NOTE = ''      # 구조 검사 카드 아래에 둘 풀이 — 그 랩의 가이드가 풀지 않은 낱말이 항목 이름에 있을 때만 그 랩이 채운다
 
 
 def run_check():
@@ -135,7 +136,7 @@ def run_check():
             items.append(dict(title=name, icon='bad' if hit else 'ok', state='bad' if hit else '', badge=f'{{len(hit)}}건' if hit else '', lines=hit[:3]))
         if left:
             items.append(dict(title='그 밖에 확인할 것', icon='bad', state='bad', badge=f'{{len(left)}}건', lines=left[:5]))
-        cards = [R.cards('구조 검사가 맞춰 본 것', items)]
+        cards = [R.cards('구조 검사가 맞춰 본 것', items, note=CHECK_NOTE)]
     if not ok:
         return [R.error('python check.py — 구조 확인 필요', text)] + cards
     made = HERE / '결과/graph.json'
@@ -664,7 +665,7 @@ def ask(previous):
     value = lambda r: str(r['질문']).strip() == '2' and bool(r.get('항목'))   # 질문 2 센서 값은 차례까지 같아야 한다
     exact = lambda e, a: [x.strip() for x in str(e).split('·')] == [x.strip() for x in str(a).split('·')]
     note = (f'기대 답에 적은 항목만 견줍니다(모델이 더 돌려준 {{len(got) - len(keep)}}줄은 표에 넣지 않음). '
-            '물을 값과 답은 설비 코드 · 사내 품번처럼 현장이 쓰는 값이라 식별자와 속성 이름을 어떻게 지었든 같은 값으로 묻습니다. 질문 1의 항목은 원자료 이름으로 적어도 그 구성 요소의 다른 이름으로 찾습니다. '
+            '물을 값과 답은 설비 코드 · 사내 품번처럼 현장이 쓰는 값이라 식별자와 속성 이름을 어떻게 지었든 같은 값으로 묻습니다. 질문 1의 항목은 원자료 이름으로 적어도 그 구성 요소의 다른 이름으로 찾고, 이 표에는 모델에 담긴 이름(같은 모델의 설비끼리 하나로 맞춘 이름)으로 보입니다. '
             '「실제 없음」은 기대 답의 항목이 모델에 없는 것입니다(이름을 다르게 적었거나 모델이 그 인스턴스를 만들지 않음). 「기대 밖」은 모델이 더 돌려준 항목입니다. '
             '「답할 수 없음」은 그 답에 필요한 원자료 칸을 담은 속성이 내 스키마에 없다는 뜻이고, 「견줄 수 없음」은 그 속성의 자료형으로는 크기나 앞뒤를 견줄 수 없다는 뜻입니다. 관계는 화살표를 어느 쪽에서 그었든 따라가 찾습니다. '
             '모델의 답 「없음」은 물은 품번 · 표기 · 설비 · 물리량이 모델에 없다는 뜻이고, 「쓰는 설비 없음」은 부품은 모델에 있지만 그 부품에 이은 구성 요소가 없다는 뜻입니다. ' + SAME_NOTE)
@@ -723,6 +724,7 @@ CHANGE = {change!r}
 DECIDE = {decide!r}   # 기능마다 쓰는 결정 지점(질문 번호 · update)
 STUDENT = {student!r}   # 내 적재 쿼리 몫 — 종류(레이블) 이름이거나 두 클래스의 짝(그 짝을 잇는 관계 이름은 스키마에서 읽는다). 비어 있으면 적재 쿼리를 모두 내가 쓴다
 RAW = {raw!r}   # 원자료 표의 줄을 적힌 그대로 받는 종류(열 이름 → 속성 짝을 내 쿼리가 정한다)
+ASKED = ['1', '2', '3']   # 이 랩의 명령이 쿼리로 묻는 질문 번호 — 기대 답 표의 질문 칸과 쿼리 파일의 「// 질문 N」이 이 번호로 만난다(질문을 더 묻는 랩은 여기에 얹는다)
 
 
 def db(fn, *a):
@@ -798,11 +800,39 @@ def pair_cards(off):
                         '이 카드를 Codex에게 보여 주고, 기대 답의 값은 그대로 둔 채 꼴만 맞게 고쳐 달라고 합니다.')
 
 
+def question_form(rows, lines):
+    """기대 답 줄마다 질문 칸이 이 랩이 묻는 질문 번호(ASKED)인지 — [(파일:줄, 적힌 글, 어긋난 곳, 이렇게 적습니다)]. 번호를 짐작해 고쳐 받지 않는다(「질문 1」을 1로 읽지 않는다).
+    질문 화면은 질문 칸이 그 번호와 글자까지 같은 줄만 견주므로, 「질문 1」 · 「1번」 · 「①」로 적은 줄은 어느 질문 화면에서도 견주지 못한 채 「기대 답이 없다」로만 드러난다 — 적은 그 자리에서 짚는다."""
+    out = []
+    for line, r in zip(lines, rows):
+        q = str(r.get('질문') or '').strip()
+        if q in ASKED:
+            continue
+        what = f'질문 칸에 적힌 글 「{{q}}」: ' + ('이 랩이 묻는 질문 번호가 아닙니다' if q.isascii() and q.isdigit() else '숫자만으로 된 번호가 아닙니다')
+        out.append((f'결과/기대_답.csv:{{line}}', q, what,
+                    f'질문 칸에는 결과/query.cypher의 「// 질문 N」에 적는 번호만 숫자로 적습니다(예: {{ASKED[0]}} — 「질문 {{ASKED[0]}}」 · 「{{ASKED[0]}}번」이 아님). 이 랩이 묻는 질문은 {{" · ".join(ASKED)}}입니다'))
+    return out
+
+
+def question_cards_off(off):
+    return R.cards(f'질문 칸이 번호가 아닌 기대 답 줄 {{len(off)}}곳', [dict(title=where, badge=f'적힌 글: {{q}}', state='bad', icon='warn', lines=[('어긋난 곳', what, '글'), ('이렇게 적습니다', fix, '글')]) for where, q, what, fix in off[:24]], wide=True,
+                   note='값이 맞는지가 아니라 질문 칸에 무엇을 적었는지만 본 것입니다. 질문 화면(python run.py sensors 등)은 질문 칸이 그 번호와 글자까지 같은 줄만 찾아 견주므로, 이 줄들은 이대로면 어느 질문에서도 견주지 못합니다. '
+                        '이 카드를 Codex에게 보여 주고, 기대 답의 다른 칸은 그대로 둔 채 질문 칸만 번호로 고쳐 달라고 합니다.')
+
+
+def question_verdict(qoff, total):
+    """질문 칸이 어긋난 줄이 있을 때의 결론 줄 — 터미널에는 카드가 보이지 않으므로 파일:줄과 고칠 말을 결론 줄이 함께 말한다."""
+    where = ' · '.join(x[0].rsplit(':', 1)[1] for x in qoff[:8]) + (' …' if len(qoff) > 8 else '')
+    return R.verdict('bad', f'기대 답 {{total}}줄 가운데 질문 칸이 번호가 아닌 줄 {{len(qoff)}}곳', f'결과/기대_답.csv:{{where}}줄을 봅니다. {{qoff[0][2]}}. {{qoff[0][3]}}.')
+
+
 def expected(previous):
     rows = expected_rows(['질문', '물을_값', '볼_열', '기대_답', '근거'], ['질문', '물을_값', '볼_열'])
+    qoff = question_form(rows, expected_lines())
     off = pair_form(rows, expected_lines())
-    return [R.verdict('bad', f'기대 답 {{len(rows)}}줄 가운데 볼_열과 꼴이 맞지 않는 줄 {{len(off)}}곳', '아래 카드에서 어떻게 적어야 하는지 보고 그 줄을 고칩니다.') if off else
-            R.verdict('info', f'기대 답 {{len(rows)}}줄을 정했습니다', '쿼리 결과를 이 답과 견줍니다. 볼_열은 쿼리 결과에서 견줄 열의 이름입니다.')] + ([pair_cards(off)] if off else []) + [
+    return [question_verdict(qoff, len(rows)) if qoff else
+            R.verdict('bad', f'기대 답 {{len(rows)}}줄 가운데 볼_열과 꼴이 맞지 않는 줄 {{len(off)}}곳', '아래 카드에서 어떻게 적어야 하는지 보고 그 줄을 고칩니다.') if off else
+            R.verdict('info', f'기대 답 {{len(rows)}}줄을 정했습니다', '쿼리 결과를 이 답과 견줍니다. 볼_열은 쿼리 결과에서 견줄 열의 이름입니다.')] + ([question_cards_off(qoff)] if qoff else []) + ([pair_cards(off)] if off else []) + [
             question_cards(rows, lambda r: r['물을_값'] + ' → ' + r['볼_열']),
             R.folded(R.table('내가 정한 기대 답', ['질문', '물을_값', '볼_열', '기대_답', '근거'], rows))]
 
@@ -1090,14 +1120,24 @@ def ask_question(number):
         qs = C.questions(path)
     except RuntimeError as e:
         raise R.Stop(str(e))
+    odd = [(k, qs[k][0]) for k in qs if k not in ASKED]      # 「// 질문 ①」 · 「// 질문 1번」처럼 번호 꼴이 다른 쿼리는 어느 명령도 찾지 못한다 — 「아직 없습니다」로 넘기지 않고 그 줄을 짚는다
+    if str(number) not in qs and odd:
+        raise R.Stop(' / '.join(f'결과/query.cypher:{{at_line}}: 「// 질문 {{k}}」' for k, at_line in odd) + f' — 질문 번호는 숫자만 적습니다(이 랩이 묻는 질문: {{" · ".join(ASKED)}}). 그래서 「// 질문 {{number}}」 쿼리를 찾지 못했습니다.')
     if str(number) not in qs:
-        raise R.Blank(f'결과/query.cypher에 「// 질문 {{number}}」 조회가 아직 없습니다.')
+        raise R.Blank(f'결과/query.cypher에 「// 질문 {{number}}」 조회가 아직 없습니다.' + (f' 지금 있는 번호: {{" · ".join(sorted(qs))}}' if qs else ''))
+    qoff = question_form(every, [at[id(r)] for r in every])
+    if not rows:      # 이 질문의 기대 답 줄이 없다 — 물을 값 없이 쿼리를 실행해 「0행」을 보이지 않는다(04단계를 안 한 것인지, 질문 칸을 다르게 적은 것인지부터 말한다)
+        if qoff:
+            head = question_verdict(qoff, len(every))
+            return [dict(head, text=f'기대 답 표에 질문 칸이 {{number}}인 줄이 없습니다 — 질문 칸이 번호가 아닌 줄 {{len(qoff)}}곳'), question_cards_off(qoff)] + browser()
+        there = list(dict.fromkeys(r['질문'] for r in every))
+        raise R.Blank(f'결과/기대_답.csv에 질문 칸이 {{number}}인 줄이 아직 없습니다' + (f'(지금 적힌 질문 번호: {{" · ".join(there)}})' if there else '') + f' — 질문 {{number}}의 기대 답을 먼저 적은 뒤 실행합니다.')
     line, text = qs[str(number)]
     names = sorted(set(C.PARAM.findall(text)))
     if len(names) > 1:
         raise R.Stop(f'결과/query.cypher:{{line}}: 질문 {{number}}의 $ 자리가 {{len(names)}}개({{", ".join(names)}}) — 물을 값 하나를 $ 자리 하나로 받습니다.')
     blocks, exp, act, blanks, absent = [], [], [], 0, []
-    for asked in list(dict.fromkeys(r['물을_값'] for r in rows)) or ['']:      # 같은 값은 한 번만 묻고, 그 결과의 열마다 기대 답과 견준다
+    for asked in list(dict.fromkeys(r['물을_값'] for r in rows)):      # 같은 값은 한 번만 묻고, 그 결과의 열마다 기대 답과 견준다
         params = {{names[0]: asked}} if names else {{}}
         (_, _, cols, data), = db(C.query, path, str(number), params)
         if asked:
@@ -1150,7 +1190,7 @@ def ask_question(number):
         head = dict(head, detail=f'쿼리 결과에 볼_열 이름과 같은 열이 없어 견주지 못한 줄 {{len(absent)}}줄 — 없는 열: {{" · ".join(dict.fromkeys(a[2] for a in absent))}} / 쿼리가 돌려준 열: {{absent[0][3]}}. '
                                   '값이 아니라 열 이름이 다른 것입니다. 바로 아래 카드를 Codex에게 붙여 넣어 쿼리의 결과 열 이름을 맞춥니다.')
     off = pair_form(rows, [at[id(r)] for r in rows])
-    return [head] + ([pair_cards(off)] if off else []) + blocks + browser()
+    return [head] + ([question_cards_off(qoff)] if qoff else []) + ([pair_cards(off)] if off else []) + blocks + browser()
 
 
 def q1(previous):

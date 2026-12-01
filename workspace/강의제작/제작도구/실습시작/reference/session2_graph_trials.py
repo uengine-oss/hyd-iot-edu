@@ -477,6 +477,38 @@ def wrong_choices_before_update(folder, graph):
         path.write_bytes(kept)
     assert result(folder, 'expected')[0]['state'] == 'info' and not cards_of(result(folder, 'sensors'), '볼_열과 꼴이 맞지 않는 기대 답 줄')
     out.append({'wrong_choice': 'expected-pairs-collapsed', 'expected_screen_points_line': card[0]['title'], 'question_row_still_differs': off[0]})
+    # v71 — 기대 답의 질문 칸에 번호 대신 「질문 1」을 적으면(학생 역 리허설 v70의 08단계 막힘): 기대 답 화면이 그 줄들을 파일:줄로 짚고, 질문 화면은 물을 값 없이 쿼리를 돌리지 않고 멈춘다(「질문 1」을 1로 고쳐 받지 않는다)
+    kept = path.read_bytes()
+    head, body = kept.decode('utf-8').split('\n', 1)
+    table = list(csv.reader(io.StringIO(body)))
+    marked = [i for i, r in enumerate(table) if i and r and r[0] == '1']
+    for i in marked:
+        table[i] = ['질문 1'] + table[i][1:]
+    buf = io.StringIO()
+    csv.writer(buf, lineterminator='\n').writerows(table)
+    path.write_text(head + '\n' + buf.getvalue(), encoding='utf-8', newline='\n')
+    try:
+        shown = result(folder, 'expected')
+        card = cards_of(shown, '질문 칸이 번호가 아닌 기대 답 줄')
+        assert shown[0]['state'] == 'bad' and '질문 칸이 번호가 아닌 줄' in shown[0]['text'] and 'app/features/expected.csv:' in shown[0]['detail'] and '번호만 숫자로' in shown[0]['detail'], shown[0]
+        assert marked and [c['title'] for c in card] == [f'app/features/expected.csv:{i + 2}' for i in marked], (marked, card)
+        asked = result(folder, 'sensors')
+        assert asked[0]['kind'] == 'verdict' and asked[0]['state'] == 'bad' and '질문 칸이 1인 줄이 없습니다' in asked[0]['text'], asked[0]
+        assert len(cards_of(asked, '질문 칸이 번호가 아닌 기대 답 줄')) == len(marked) and not [b for b in asked if b['kind'] in ('compare', 'table')], [b['kind'] for b in asked]
+        other = result(folder, 'parts')      # 다른 질문은 그대로 견주고, 어긋난 줄의 카드를 함께 보인다
+        assert [r['state'] for b in other if b['kind'] == 'compare' for r in b['rows']] and len(cards_of(other, '질문 칸이 번호가 아닌 기대 답 줄')) == len(marked)
+    finally:
+        path.write_bytes(kept)
+    assert result(folder, 'expected')[0]['state'] == 'info' and not cards_of(result(folder, 'sensors'), '질문 칸이 번호가 아닌 기대 답 줄')
+    out.append({'wrong_choice': 'expected-question-not-a-number', 'expected_screen_points_lines': [c['title'] for c in card], 'question_screen_said': asked[0]['text']})
+    # v71 — 쿼리 파일의 질문 주석을 「// 질문 ①」로 적으면: 「아직 없습니다」가 아니라 그 줄을 짚고 멈춘다
+    qpath, qkept = swapped(folder, 'query.cypher', '// 질문 1', '// 질문 ①')
+    try:
+        said = command(folder, 'run.py', 'sensors', '--no-open', ok=False)
+        assert 'app/features/query.cypher:' in said and '「// 질문 ①」' in said and '숫자만' in said, said
+    finally:
+        qpath.write_bytes(qkept)
+    out.append({'wrong_choice': 'query-question-mark-not-a-number', 'stopped_with': said})
     # 질문 1에서 물리량으로 가는 걸음을 빼고 그 칸에 단위를 돌려주면: 태그와 물리량의 짝 줄이 「다름」이다(값을 모아만 견주던 앞 판에서는 「같음」이었다)
     path, kept = swapped(folder, 'query.cypher', '-[:OBSERVES]->(q:Quantity)\nRETURN c.name AS component, s.tag AS tag, q.name AS quantity,', '\nRETURN c.name AS component, s.tag AS tag, s.unit AS quantity,')
     try:
