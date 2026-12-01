@@ -168,8 +168,10 @@ if (S.page === 1) {
    for (let k = 0; !idle(await rows()); k++) { if (k >= 40) throw Error('터미널 되살리기: 새 터미널의 프롬프트가 뜨지 않음 (segs/wo-reset.mjs)'); await p.waitForTimeout(500); }
    // WO_TERM_SNAP=<할 일>=<구간>,… : 그 명령을 칠 때의 파일로 잠깐 바꿔 끼운다 — 그 뒤 표가 바뀌어 지금 파일로 치면 출력이 달라지는 명령(예: relations=04f — 그때는 관계 4줄, 지금은 실물 줄까지 5줄)
    const at = Object.fromEntries((process.env.WO_TERM_SNAP ?? '').split(',').filter(Boolean).map(x => x.split('=')));
-   for (const cmd of cmds) {
+   const firstRun = (st.termRows ?? []).some(l => l.trimEnd() === '결과: output/result.html');   // 끝 화면에 첫 실행 꼴의 결과 줄(F5 안내 없음)이 있다
+   for (const [k, cmd] of cmds.entries()) {
     await put(snap(at[cmd.split(' ').pop()] ?? prev0));
+    if (k === 0 && firstRun) await fs.rm(LAB + '/output', {recursive: true, force: true});   // put이 사본의 output을 되살려, 첫 명령이 「열린 화면에서 F5로 새로 고침합니다」 꼴로 찍혀 끝 화면과 달랐다(2026-12-01 SEG=02b) — 첫 실행 꼴이면 첫 명령 앞에 다시 지운다
     const t = await p.evaluate(() => { const b = document.querySelector('.terminal-wrapper .xterm-screen')?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height - 8}; });
     await p.mouse.click(t.x, t.y); await p.waitForTimeout(300); await focusedIn(p, 'terminal', '터미널 되살리기 ' + cmd);
     const n0 = (await rows()).length;

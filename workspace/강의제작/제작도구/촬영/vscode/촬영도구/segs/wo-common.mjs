@@ -6,7 +6,7 @@
 // 녹화 전용: WO_SINCE=last(또는 보낸 시각 ms) = 요청을 보낸 뒤 멈춘 take를 잇는다 — 보내는 큐까지 건너뛰고(다시 보내지 않는다) 그 부탁의 답을 기다리는 데서부터 다시 찍는다. last는 마지막으로 보낸 take의 기록(<work>/_wo/since.json)에서 시각을 받는다.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import {labUi, atPhrase, em, LABS, PAUSE, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexSubmit, codexWait, codexDone, zoneInPage, edScrollX, codexScrollX, codexTop, cueKey, askAlong, cutPairs, asksIn} from './lab-common.mjs';
+import {labUi, atPhrase, em, LABS, PAUSE, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexSubmit, codexWait, codexDone, noteSent, lastSent, zoneInPage, edScrollX, codexScrollX, codexTop, cueKey, askAlong, cutPairs, asksIn} from './lab-common.mjs';
 
 export const TEST = process.env.WO_TEST_LAB ?? null;
 export const LAB = (TEST ?? LABS.wo.dir).replace(/\\/g, '/');
@@ -79,7 +79,7 @@ export async function ui(ctx, page) {
  if (process.env.WO_SINCE === 'last') {   // 보낸 부탁은 되돌릴 수 없다 — 보낸 뒤에 멈춘 take는 다시 보내지 않고, 마지막으로 보낸 시각을 기록에서 받아 보낸 뒤만 다시 찍는다
   const s = await fsp.readFile(woDir(ctx) + '/since.json', 'utf8').then(JSON.parse, () => null);
   if (!Number.isFinite(s?.since)) throw Error('WO_SINCE=last인데 보낸 기록(' + woDir(ctx) + '/since.json)이 없음 — 보낸 take가 없다 (segs/wo-common.mjs)');
-  RESUME = s.since; console.log('WO_SINCE=last → ' + s.cue + '이 보낸 시각 ' + s.since + '(' + new Date(s.since).toLocaleTimeString() + ')부터 잇는다');
+  RESUME = s.since; if (s.head) noteSent(s.since, s.head); console.log('WO_SINCE=last → ' + s.cue + '이 보낸 시각 ' + s.since + '(' + new Date(s.since).toLocaleTimeString() + ')부터 잇는다');   // head = 보낸 부탁 글의 머리 — lab-common codexDone이 그 글이 든 대화 기록만 읽게(같은 계정의 다른 대화 끝남을 우리 답으로 읽지 않게, 07 r1201f-wg07a)
  }
  if (RESUME != null && !Number.isFinite(RESUME)) throw Error('WO_SINCE는 보낸 시각(ms 숫자)이나 last — 멈춘 take 폴더의 since.json 값 (segs/wo-common.mjs)');
  const web = ctx.p.url().startsWith('http');
@@ -454,7 +454,8 @@ export async function send(c, ctx, phrase = null) {
  }
  const since = await codexSubmit(c, ctx);
  await fsp.mkdir(woDir(ctx), {recursive: true});
- for (const f of [ctx.out, woDir(ctx)]) await fsp.writeFile(f + '/since.json', JSON.stringify({since, cue: ctx.cueId}));
+ const head = lastSent()?.since === since ? lastSent().head : null;   // 보낸 부탁 글의 머리(lab-common codexSubmit이 남김) — 이어 찍는 take가 noteSent로 되살린다
+ for (const f of [ctx.out, woDir(ctx)]) await fsp.writeFile(f + '/since.json', JSON.stringify({since, cue: ctx.cueId, head}));
  await toBottom(c, ctx);
  return since;
 }
@@ -464,6 +465,7 @@ export async function sentAt(ctx, cue) {
  if (ctx.rehearsal && NOSEND) return null;
  const s = await fsp.readFile(woDir(ctx) + '/since.json', 'utf8').then(JSON.parse, () => null);
  if (s?.cue !== cue) throw Error(cue + ': 마지막으로 보낸 부탁이 이 큐가 아니라 ' + (s?.cue ?? '없음') + ' — 앞 구간을 먼저 찍거나, 그 take의 since.json 값을 WO_SINCE로 준다 (segs/wo-common.mjs sentAt)');
+ if (s.head) noteSent(s.since, s.head);   // 다른 take(다른 프로세스)가 보낸 부탁 — 그 글이 든 대화 기록만 읽게 되살린다
  return s.since;
 }
 // 답 칸을 맨 아래까지 굴린다(화살표를 답 칸 가운데로 옮긴 뒤 휠 — 굴리는 것은 말하지 않는다). 더 굴러가지 않으면 끝이다.
