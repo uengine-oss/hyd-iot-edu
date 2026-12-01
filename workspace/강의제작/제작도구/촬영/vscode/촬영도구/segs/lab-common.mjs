@@ -551,7 +551,7 @@ export async function waitLines(ctx, since, ids) {
  return said;
 }
 const waitLineDur = async (ctx, id) => ctx.rehearsal ? 0 : JSON.parse(await fs.readFile(ctx.audio + '/' + id + '.json', 'utf8')).duration_ms;
-// 그림 한 장을 화면 가득 띄운다(녹화 전) — 웹 VS Code 밖의 화면(06-1 여는 장의 사용자 녹화 첫 프레임) 위에 펜 그림 · 글상자를 그릴 때 쓴다. file = 그림의 절대 경로.
+// 그림 한 장을 화면 가득 띄운다(녹화 전) — 웹 VS Code 밖의 화면(06-1 여는 장 — 데스크톱 장면 사진, 촬영준비 길 10) 위에 펜 그림 · 글상자를 그릴 때 쓴다. file = 그림의 절대 경로.
 // 16:9가 아니면 찌그러지므로 멈춘다. 둘째 페이지에서 쓴다(PAGE=1 — 첫 페이지의 웹 VS Code를 떠나지 않게).
 export async function imageView(c, ctx, file) {
  if (ctx.p.url().startsWith('http')) throw Error('그림은 웹 VS Code 페이지가 아닌 둘째 페이지에 띄운다 — PAGE=1 ./run.sh … (segs/lab-common.mjs imageView)');

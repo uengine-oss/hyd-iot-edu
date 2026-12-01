@@ -1,0 +1,30 @@
+[
+ {
+  "segment": "r1130-wg02a",
+  "hold": 31290
+ },
+ {
+  "segment": "r1201f-wg03b"
+ },
+ {
+  "segment": "r1201f-wg04a",
+  "image": "그림/s1.png"
+ },
+ {
+  "segment": "r1201f-wg05b"
+ },
+ {
+  "segment": "r1201f-wg06b"
+ },
+ {
+  "segment": "r1201f-wg07a",
+  "image": "그림/s2.png"
+ },
+ {
+  "segment": "r1201f-wg07b"
+ },
+ {
+  "segment": "r1201f-wg10a",
+  "image": "그림/s3.png"
+ }
+]
