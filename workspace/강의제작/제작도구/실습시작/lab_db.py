@@ -5,9 +5,19 @@ HERE=Path(__file__).resolve().parent
 STATE=HERE/'랩_연결.json'
 IMAGE='neo4j:5.26-community'
 
+class DockerOff(RuntimeError):
+    """Docker에 닿지 못했다(Docker Desktop이 꺼져 있거나 아직 다 뜨지 않았거나 깔려 있지 않다) — Docker의 영어 오류 대신 할 일을 말한다."""
+
+DOCKER_OFF='Docker Desktop이 켜져 있지 않습니다 — Docker Desktop을 켜고 다 뜰 때까지 기다린 뒤 python lab_db.py 를 다시 실행하세요.'
+
 def docker(*args):
-    result=subprocess.run(['docker',*args],capture_output=True,text=True,encoding='utf-8',errors='replace')
-    if result.returncode:raise RuntimeError(result.stderr.strip() or 'Docker 실행을 확인하세요.')
+    run=lambda *a:subprocess.run(['docker',*a],capture_output=True,text=True,encoding='utf-8',errors='replace')
+    try:result=run(*args)
+    except FileNotFoundError:raise DockerOff(DOCKER_OFF) from None      # docker 명령이 없다
+    if result.returncode:
+        # 실패한 까닭이 Docker에 닿지 못한 것인지는 오류 글로 짐작하지 않고 Docker에게 다시 물어 가른다. 닿는데도 실패한 것(없는 컨테이너 등)은 Docker의 글 그대로 낸다.
+        if run('version','--format','{{.Server.Version}}').returncode:raise DockerOff(DOCKER_OFF)
+        raise RuntimeError(result.stderr.strip() or 'Docker 실행을 확인하세요.')
     return result.stdout.strip()
 
 def create():

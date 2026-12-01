@@ -226,6 +226,7 @@ def supply_wrong(folder, schema, graph, later):
 def trials(starter, work):
     import build_session2_projects as S
     records, usage, sensors = T.student_condition_selftest(starter, work, 'sources'), {}, {}
+    records += T.docker_off(starter, work)
     (renamed, new_name), (retired, status) = D.LAB_RENAMED, D.LAB_RETIRED
     provided = json.loads((starter / 'data/model/graph.json').read_text(encoding='utf-8'))
     schema = json.loads((starter / 'data/model/schema.json').read_text(encoding='utf-8'))

@@ -7,8 +7,8 @@ for _stream in (sys.stdout, sys.stderr):
 import hashlib as _h
 _PROVIDED = {
  "app/ui/render.py": "2fd40db2f39dcc9e53c288110867f2fe029e284f3cdd3efb6f0b28c3cd596573",
- "app/utils/actions.py": "158c84a4feec7ff4640b4ba1619d33591ae156fed42dcabce919e8396b0bcf23",
- "app/utils/model.py": "b5409101d86ae6bbd00392e1454154208d3cb8ca1bc46d9fd5967a789e0b7afb",
+ "app/utils/actions.py": "242222db16d633651a6e02af2da1dbb3e5e198b86a747978ab0f918e8c6a253f",
+ "app/utils/model.py": "e1e492b66731d683916244d749e2917f914e6c7249c1e2ec5e49307188892e70",
  "app/utils/results.py": "82217578cca99479285a4e5e81aee1648623f72f2aadc21d86d8e04387ae619b",
  "run.py": "719e59ea92ccad25b31355ef67fd096c0ff47751ae8cbb0944420d185f38d10f"
 }
@@ -160,7 +160,7 @@ for r in rels if isinstance(rels,list) else []:
     if a in labels_by_id and b in labels_by_id:
         k=(r.get('type'),'/'.join(labels_by_id[a]),'/'.join(labels_by_id[b]));spread[k]=spread.get(k,0)+1
 if spread:
-    print('참고: 관계마다 어느 종류에서 어느 종류로 이어졌는지(원자료의 행 수·붙은 곳과 대조하세요)')
+    print('참고: 관계마다 어느 종류에서 어느 종류로 몇 개 이어졌는지입니다.')
     for (t,x,y),n in sorted(spread.items()):print(f'  {t}: {x} → {y} {n}개')
     # 같은 관계가 포함하는 쪽(위)과 포함되는 쪽(아래)에 함께 붙는 종류가 있으면, 아래를 거치지 않고 위에 바로 붙은 대상을 따로 센다.
     # 관계 방향은 학생이 정하므로(센서→설비로 둘 수도 있음) 붙음은 양쪽 방향으로 본다. 포함(위→아래)은 정의된 방향 그대로.

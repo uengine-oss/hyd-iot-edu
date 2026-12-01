@@ -7,9 +7,9 @@ for _stream in (sys.stdout, sys.stderr):
 import hashlib as _h
 _PROVIDED = {
  "app/ui/render.py": "2fd40db2f39dcc9e53c288110867f2fe029e284f3cdd3efb6f0b28c3cd596573",
- "app/utils/actions.py": "770c66c1e4bf71d7346237aa909cabddb4332053084324a064a80a264a2afb24",
- "app/utils/cypher.py": "2d715ee335f00d81390f304d77a1ce4484b114b6ac48c8ca2bf3933fa6edf0d9",
- "app/utils/db.py": "c5c30d996a68370af862ac30f2f573579cc3641aacf96887f2903992fe04b708",
+ "app/utils/actions.py": "398a81047fa5691ce4fa1fcbfcf4766231f3f793b2ac88230e0e9de6372e91d2",
+ "app/utils/cypher.py": "6ef1d7a1fb015e4781f1180f48fb4da69a6456777511ae71f6317486b25060e4",
+ "app/utils/db.py": "7e06d8951c97e8585d877b40093e6a0bcc6ed4e5153ed7f64d603cdaaa907ea0",
  "app/utils/results.py": "82217578cca99479285a4e5e81aee1648623f72f2aadc21d86d8e04387ae619b",
  "run.py": "719e59ea92ccad25b31355ef67fd096c0ff47751ae8cbb0944420d185f38d10f"
 }
@@ -161,7 +161,7 @@ for r in rels if isinstance(rels,list) else []:
     if a in labels_by_id and b in labels_by_id:
         k=(r.get('type'),'/'.join(labels_by_id[a]),'/'.join(labels_by_id[b]));spread[k]=spread.get(k,0)+1
 if spread:
-    print('참고: 관계마다 어느 종류에서 어느 종류로 이어졌는지(원자료의 행 수·붙은 곳과 대조하세요)')
+    print('참고: 관계마다 어느 종류에서 어느 종류로 몇 개 이어졌는지입니다.')
     for (t,x,y),n in sorted(spread.items()):print(f'  {t}: {x} → {y} {n}개')
     # 같은 관계가 포함하는 쪽(위)과 포함되는 쪽(아래)에 함께 붙는 종류가 있으면, 아래를 거치지 않고 위에 바로 붙은 대상을 따로 센다.
     # 관계 방향은 학생이 정하므로(센서→설비로 둘 수도 있음) 붙음은 양쪽 방향으로 본다. 포함(위→아래)은 정의된 방향 그대로.

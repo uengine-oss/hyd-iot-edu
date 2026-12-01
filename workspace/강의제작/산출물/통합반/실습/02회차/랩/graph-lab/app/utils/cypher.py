@@ -42,6 +42,8 @@ def endpoint():
     state = json.loads(STATE.read_text(encoding='utf-8'))
     try:
         info = json.loads(local_db.docker('inspect', state['container']))[0]
+    except local_db.DockerOff as e:      # Docker Desktop이 꺼져 있다 — 컨테이너가 없는 것과 가른다
+        raise LabDbOff(str(e))
     except RuntimeError:      # 컨테이너가 없다(폴더를 옮겨 왔거나 그 DB가 지워짐) — Docker의 영어 오류 대신 할 일을 말한다
         raise LabDbOff('이 폴더의 랩 DB가 이 PC의 Docker에 없습니다. Docker Desktop이 켜져 있는지 보고 python run.py db로 다시 준비합니다.')
     if info['Config']['Labels'].get('hyd.practice.id') != state['id']:

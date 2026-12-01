@@ -6,9 +6,12 @@ def db_source(constraints_first=False):
     """constraints_first = 유일 제약 걸음이 넣기 앞에 있는 랩(통합반 그래프 랩): 새 랩 DB 안내가 그 차례를 말한다(검토 「나」 — 가이드 13단계 접힌 안내와 같은 첫 걸음)."""
     text = (P.HERE / 'lab_db.py').read_text(encoding='utf-8').replace(
         'Path(__file__).resolve().parent', 'Path(__file__).resolve().parents[2]').replace('랩_연결.json', '.lab_connection.json')
+    text = renamed(text, DB_COMMAND)
     return renamed(text, DB_FIRST) if constraints_first else text
 
 
+# 이 랩에서 랩 DB를 띄우는 명령은 python run.py db다 — Docker에 닿지 못했을 때의 안내가 그 명령을 말한다
+DB_COMMAND = [('python lab_db.py 를 다시 실행하세요.', 'python run.py db를 다시 실행합니다.')]
 DB_FIRST = [
     ('새 DB는 비어 있으니, 저장해 둔 적재 · 수정 파일을 같은 순서로 다시 실행하세요.', '새 DB는 비어 있으니, 저장해 둔 제약 · 적재 · 수정 쿼리 파일을 그 차례로 다시 실행하세요.'),
     ('새로 만든 랩 DB라 비어 있습니다. 적재부터 다시 실행하세요.', '새로 만든 랩 DB라 비어 있습니다. python run.py constraints → load → update 차례로 다시 실행하세요.'),
@@ -86,6 +89,8 @@ def endpoint():
     state = json.loads(STATE.read_text(encoding='utf-8'))
     try:
         info = json.loads(local_db.docker('inspect', state['container']))[0]
+    except local_db.DockerOff as e:      # Docker Desktop이 꺼져 있다 — 컨테이너가 없는 것과 가른다
+        raise LabDbOff(str(e))
     except RuntimeError:      # 컨테이너가 없다(폴더를 옮겨 왔거나 그 DB가 지워짐) — Docker의 영어 오류 대신 할 일을 말한다
         raise LabDbOff('이 폴더의 랩 DB가 이 PC의 Docker에 없습니다. Docker Desktop이 켜져 있는지 보고 python run.py db로 다시 준비합니다.')
     if info['Config']['Labels'].get('hyd.practice.id') != state['id']:
@@ -124,7 +129,7 @@ def sources(previous):
 
 def prepare(previous):
     from app.utils import db as local_db
-    local_db.prepare()
+    db(local_db.prepare)      # Docker에 닿지 못했거나 랩 DB가 제때 뜨지 않은 까닭은 제공 코드의 줄이 아니라 할 일로 말한다(run.py의 「확인 필요」)
     return start(previous)
 
 

@@ -251,7 +251,7 @@ def expected_form(rows, lines):
     try:
         split = '실물' in M.read_classes()
     except (M.Blank, M.Stop):
-        split = False
+        split = None      # 클래스 표를 아직 다 적지 않았다 — 실물 줄의 꼴은 어느 쪽으로도 가르지 않는다
     ask = re.compile(r'\\s*(.+?)\\.(\\S+?)\\s*(' + '|'.join(re.escape(f) for f in M.FILTERS) + r')\\s*(.*?)\\s*')
     out = []
     for line, r in zip(lines, rows):
@@ -266,6 +266,9 @@ def expected_form(rows, lines):
                 say(M.josa(f'항목 「{{item}}」', '은/는') + ' 구성 요소 목록에 적힌 구성 요소 이름이 아닙니다', '항목 칸에는 그 설비의 구성 요소 이름을 원자료에 적힌 그대로 적습니다(그 자리에 달린 장치를 묻는 줄이면 「구성 요소 이름 실물」)')
             elif split and item.endswith('실물') and answer != '없음' and not all(p.endswith(('(지금)', '(지난)')) for p in pieces):
                 say('실물을 클래스로 따로 둔 스키마인데 기대_답의 일련번호에 (지금) · (지난)이 붙지 않았습니다', '기대_답 칸에는 「일련번호(지금)」 · 「일련번호(지난)」 꼴로 적습니다')
+            elif split is False and item.endswith('실물') and any(p.endswith(('(지금)', '(지난)')) for p in pieces):      # 따로 두지 않은 모델은 일련번호만 낸다 — 붙여 적은 줄은 질문 대조에서 까닭 없이 「다름」이 된다
+                say('실물을 클래스로 따로 두지 않은 스키마인데 기대_답의 일련번호에 (지금) · (지난)이 붙었습니다',
+                    '기대_답 칸에는 일련번호만 적습니다. (지금) · (지난)은 실물을 클래스로 따로 둔 스키마에서만 붙입니다(따로 두기로 했으면 클래스 표에 실물 줄부터 적습니다)')
             elif not item.endswith('실물') and answer != '없음' and [w for w in re.split(r'[·,\\s]+', answer) if w and w not in tags.get(asked, ())]:
                 say(f'기대_답에 {{asked}}의 센서 태그가 아닌 글이 있습니다 — ' + ' · '.join([w for w in re.split(r'[·,\\s]+', answer) if w and w not in tags.get(asked, ())][:4]),
                     '기대_답 칸에는 그 구성 요소에 붙은 센서의 태그만 「 · 」로 이어 적습니다(센서 목록의 태그 칸에 적힌 글자 그대로). 센서가 없는 구성 요소는 다른 말을 붙이지 않고 「없음」 한 낱말로 적습니다')
@@ -300,7 +303,7 @@ def expected_form(rows, lines):
 
 def form_cards(off):
     return R.cards(f'꼴이 맞지 않는 기대 답 줄 {{len(off)}}곳', [dict(title=where, badge='질문 ' + q, state='bad', icon='warn', lines=[('어긋난 곳', what, '글'), ('이렇게 적습니다', fix, '글')]) for where, q, what, fix in off[:24]], wide=True,
-                   note='값이 맞는지가 아니라 무엇을 어느 칸에 적었는지만 본 것입니다. 꼴이 틀린 줄은 모델이 내는 답과 짝이 맞지 않아 질문 대조에서 「실제 없음」이 됩니다. '
+                   note='값이 맞는지가 아니라 무엇을 어느 칸에 적었는지만 본 것입니다. 꼴이 틀린 줄은 모델이 내는 답과 짝이 맞지 않아 질문 대조에서 「실제 없음」이나 「다름」이 됩니다. '
                         '이 카드를 Codex에게 보여 주고, 기대 답의 값은 그대로 둔 채 칸만 맞게 고쳐 달라고 합니다. 칸마다의 뜻은 결과/기대_답.csv 첫 줄에 있습니다.')
 
 
@@ -395,6 +398,8 @@ def evidence_cards(off):
 
 def expected(previous):
     rows = expected_rows(['질문', '물을_값', '기대_답', '근거'], KEY)
+    if not rows:      # 빈 표를 「0줄을 정했습니다」로 받지 않는다
+        raise R.Blank('결과/기대_답.csv에 기대 답 줄이 아직 없습니다 — 기대 답을 적은 뒤 다시 실행합니다.')
     off = expected_form(rows, expected_lines())
     cited = evidence_off(rows, expected_lines())
     return [R.verdict('bad', f'기대 답 {{len(rows)}}줄 가운데 꼴이 맞지 않는 줄 {{len(off)}}곳', '아래 카드에서 무엇을 어느 칸에 적어야 하는지 보고 그 줄을 고칩니다.') if off else
@@ -665,7 +670,7 @@ def ask(previous):
     value = lambda r: str(r['질문']).strip() == '2' and bool(r.get('항목'))   # 질문 2 센서 값은 차례까지 같아야 한다
     exact = lambda e, a: [x.strip() for x in str(e).split('·')] == [x.strip() for x in str(a).split('·')]
     note = (f'기대 답에 적은 항목만 견줍니다(모델이 더 돌려준 {{len(got) - len(keep)}}줄은 표에 넣지 않음). '
-            '물을 값과 답은 설비 코드 · 사내 품번처럼 현장이 쓰는 값이라 식별자와 속성 이름을 어떻게 지었든 같은 값으로 묻습니다. 질문 1의 항목은 원자료 이름으로 적어도 그 구성 요소의 다른 이름으로 찾고, 이 표에는 모델에 담긴 이름(같은 모델의 설비끼리 하나로 맞춘 이름)으로 보입니다. '
+            '물을 값과 답은 설비 코드 · 사내 품번처럼 현장이 쓰는 값이라 식별자와 속성 이름을 어떻게 지었든 같은 값으로 묻습니다. 구성 요소의 「다른이름」 칸을 속성으로 담았으면, 질문 1의 항목은 원자료 이름으로 적어도 그 구성 요소의 다른 이름으로 찾고 이 표에는 모델에 담긴 이름(같은 모델의 설비끼리 하나로 맞춘 이름)으로 보입니다. '
             '「실제 없음」은 기대 답의 항목이 모델에 없는 것입니다(이름을 다르게 적었거나 모델이 그 인스턴스를 만들지 않음). 「기대 밖」은 모델이 더 돌려준 항목입니다. '
             '「답할 수 없음」은 그 답에 필요한 원자료 칸을 담은 속성이 내 스키마에 없다는 뜻이고, 「견줄 수 없음」은 그 속성의 자료형으로는 크기나 앞뒤를 견줄 수 없다는 뜻입니다. 관계는 화살표를 어느 쪽에서 그었든 따라가 찾습니다. '
             '모델의 답 「없음」은 물은 품번 · 표기 · 설비 · 물리량이 모델에 없다는 뜻이고, 「쓰는 설비 없음」은 부품은 모델에 있지만 그 부품에 이은 구성 요소가 없다는 뜻입니다. ' + SAME_NOTE)
@@ -787,7 +792,7 @@ def pair_form(rows, lines):
             odd = [x for x in pieces if x.count('=') != len(cols) - 1]
             if odd:
                 say(f'볼_열 「{{r["볼_열"]}}」은 두 열을 짝지어 견주는 줄인데, 기대_답의 조각 「{{odd[0]}}」이 「값=값」 짝이 아닙니다' + (f'(이런 조각 {{len(odd)}}개)' if len(odd) > 1 else ''),
-                    f'쿼리 결과 줄마다 「{{cols[0]}}의 값={{cols[-1]}}의 값」을 하나씩 다 적어 「 · 」로 잇습니다 — 왼쪽 값이 같아도 짝마다 다시 적습니다(「오일 쿨러=TS1 · 오일 쿨러=TS2」, 「오일 쿨러=TS1 · TS2」는 아님). '
+                    f'쿼리 결과 줄마다 「{{cols[0]}}의 값={{cols[-1]}}의 값」을 하나씩 다 적어 「 · 」로 잇습니다 — 왼쪽 값이 같아도 짝마다 다시 적습니다(왼쪽 값 「가」에 오른쪽 값이 「1」 · 「2」 둘이면 「가=1 · 가=2」, 「가=1 · 2」는 아님). '
                     '쿼리가 0행을 돌려줄 줄이면 「0줄」, 설명 한 줄만 돌려줄 줄이면 볼_열을 그 설명이 담길 열 이름 하나로 바꿉니다')
         elif len(cols) == 1 and any('=' in x for x in pieces):
             say(f'볼_열 「{{r["볼_열"]}}」은 열 하나인데 기대_답에 「값=값」 짝이 적혀 있습니다', '두 열을 짝지어 견주려면 볼_열을 「열+열」로 적고, 한 열만 보려면 기대_답에 그 열의 값만 「 · 」로 이어 적습니다')
@@ -828,6 +833,8 @@ def question_verdict(qoff, total):
 
 def expected(previous):
     rows = expected_rows(['질문', '물을_값', '볼_열', '기대_답', '근거'], ['질문', '물을_값', '볼_열'])
+    if not rows:      # 빈 표를 「0줄을 정했습니다」로 받지 않는다
+        raise R.Blank('결과/기대_답.csv에 기대 답 줄이 아직 없습니다 — 기대 답을 적은 뒤 다시 실행합니다.')
     qoff = question_form(rows, expected_lines())
     off = pair_form(rows, expected_lines())
     return [question_verdict(qoff, len(rows)) if qoff else
@@ -1120,7 +1127,9 @@ def ask_question(number):
         qs = C.questions(path)
     except RuntimeError as e:
         raise R.Stop(str(e))
-    odd = [(k, qs[k][0]) for k in qs if k not in ASKED]      # 「// 질문 ①」 · 「// 질문 1번」처럼 번호 꼴이 다른 쿼리는 어느 명령도 찾지 못한다 — 「아직 없습니다」로 넘기지 않고 그 줄을 짚는다
+    written = R.read_text(path)[0].splitlines()
+    noted = lambda k, start: next((n for n in range(min(start, len(written)), 0, -1) for m in [C.QUESTION.match(written[n - 1])] if m and m.group(1) == k), start)      # 그 쿼리 위의 「// 질문 k」 주석이 적힌 줄(쿼리 시작 줄에서 위로 찾는다)
+    odd = [(k, noted(k, qs[k][0])) for k in qs if k not in ASKED]      # 「// 질문 ①」 · 「// 질문 1번」처럼 번호 꼴이 다른 쿼리는 어느 명령도 찾지 못한다 — 「아직 없습니다」로 넘기지 않고 그 주석 줄을 짚는다
     if str(number) not in qs and odd:
         raise R.Stop(' / '.join(f'결과/query.cypher:{{at_line}}: 「// 질문 {{k}}」' for k, at_line in odd) + f' — 질문 번호는 숫자만 적습니다(이 랩이 묻는 질문: {{" · ".join(ASKED)}}). 그래서 「// 질문 {{number}}」 쿼리를 찾지 못했습니다.')
     if str(number) not in qs:
@@ -1173,8 +1182,10 @@ def ask_question(number):
     if absent:
         blocks.insert(0, R.cards('기대 답의 볼_열이 쿼리 결과에 없습니다', [dict(title=where, badge=f'없는 열: {{lost}}', state='bad', icon='warn',
                                  lines=[('기대 답이 보려는 열', wanted), ('쿼리가 돌려준 열', had), ('쿼리', f'결과/query.cypher:{{line}}')]) for where, wanted, lost, had in absent],
-                                 note='값이 틀린 것이 아니라 열 이름이 달라 견주지 못한 것입니다. 볼_열은 기대 답 표에서 쿼리 결과의 어느 열을 견줄지 적은 칸이고, 결과 화면은 볼_열에 적은 이름과 글자까지 같은 열을 쿼리 결과에서 찾습니다(「설비+상태」면 「설비」 열과 「상태」 열 둘). '
+                                 note='값이 틀린 것이 아니라 볼_열에 적은 이름의 열이 쿼리 결과에 없어 견주지 못한 것입니다. 볼_열은 기대 답 표에서 쿼리 결과의 어느 열을 견줄지 적은 칸이고, 결과 화면은 볼_열에 적은 이름과 글자까지 같은 열을 쿼리 결과에서 찾습니다(「설비+상태」면 「설비」 열과 「상태」 열 둘). '
+                                      '쿼리가 그 값을 다른 이름의 열로 돌려주고 있으면 '
                                       f'이 카드를 Codex에게 붙여 넣고 이렇게 부탁합니다: 「결과/query.cypher 질문 {{number}}의 결과 열 이름(RETURN의 AS 뒤)을 기대 답 표의 볼_열에 적은 이름과 글자까지 같게 바꿔 줘. 쿼리의 다른 곳과 기대 답은 그대로 둬.」 '
+                                      '쿼리가 그 값을 아직 돌려주지 않는 것이면(쿼리를 작게 만들어 넓히기 전처럼) 이름을 바꿀 열이 없으니, 그 값을 볼_열에 적은 이름의 열로 돌려주게 쿼리를 더 쓴 뒤 다시 실행합니다. '
                                       '볼_열을 잘못 적은 것이면 기대 답의 그 칸을 고칩니다. 다른 줄은 아래에서 그대로 견줬습니다.'))
     if exp:
         blocks.insert(0, R.compare(f'질문 {{number}} 기대 답 ↔ 조회 결과(볼_열의 값)', '짝', exp, act, ['답'], same=same_answer,
@@ -1188,7 +1199,7 @@ def ask_question(number):
     head = tally(blocks)
     if absent:      # 「같음 0/3」만으로는 값이 틀린 것으로 읽힌다 — 열 이름이 달라 견주지 못한 줄이라는 것과 두 쪽의 열 이름을 결론 줄이 말한다
         head = dict(head, detail=f'쿼리 결과에 볼_열 이름과 같은 열이 없어 견주지 못한 줄 {{len(absent)}}줄 — 없는 열: {{" · ".join(dict.fromkeys(a[2] for a in absent))}} / 쿼리가 돌려준 열: {{absent[0][3]}}. '
-                                  '값이 아니라 열 이름이 다른 것입니다. 바로 아래 카드를 Codex에게 붙여 넣어 쿼리의 결과 열 이름을 맞춥니다.')
+                                  '값이 틀린 것이 아니라 그 이름의 열이 쿼리 결과에 없는 것입니다. 쿼리가 다른 이름으로 돌려주고 있으면 열 이름을 맞추고, 아직 돌려주지 않는 열이면 쿼리가 그 열을 돌려주게 더 씁니다 — 바로 아래 카드를 봅니다.')
     off = pair_form(rows, [at[id(r)] for r in rows])
     return [head] + ([question_cards_off(qoff)] if qoff else []) + ([pair_cards(off)] if off else []) + blocks + browser()
 

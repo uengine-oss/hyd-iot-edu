@@ -241,7 +241,7 @@ def expected_form(rows, lines):
     try:
         split = '실물' in M.read_classes()
     except (M.Blank, M.Stop):
-        split = False
+        split = None      # 클래스 표를 아직 다 적지 않았다 — 실물 줄의 꼴은 어느 쪽으로도 가르지 않는다
     ask = re.compile(r'\s*(.+?)\.(\S+?)\s*(' + '|'.join(re.escape(f) for f in M.FILTERS) + r')\s*(.*?)\s*')
     out = []
     for line, r in zip(lines, rows):
@@ -256,6 +256,9 @@ def expected_form(rows, lines):
                 say(M.josa(f'항목 「{item}」', '은/는') + ' 구성 요소 목록에 적힌 구성 요소 이름이 아닙니다', '항목 칸에는 그 설비의 구성 요소 이름을 원자료에 적힌 그대로 적습니다(그 자리에 달린 장치를 묻는 줄이면 「구성 요소 이름 실물」)')
             elif split and item.endswith('실물') and answer != '없음' and not all(p.endswith(('(지금)', '(지난)')) for p in pieces):
                 say('실물을 클래스로 따로 둔 스키마인데 기대_답의 일련번호에 (지금) · (지난)이 붙지 않았습니다', '기대_답 칸에는 「일련번호(지금)」 · 「일련번호(지난)」 꼴로 적습니다')
+            elif split is False and item.endswith('실물') and any(p.endswith(('(지금)', '(지난)')) for p in pieces):      # 따로 두지 않은 모델은 일련번호만 낸다 — 붙여 적은 줄은 질문 대조에서 까닭 없이 「다름」이 된다
+                say('실물을 클래스로 따로 두지 않은 스키마인데 기대_답의 일련번호에 (지금) · (지난)이 붙었습니다',
+                    '기대_답 칸에는 일련번호만 적습니다. (지금) · (지난)은 실물을 클래스로 따로 둔 스키마에서만 붙입니다(따로 두기로 했으면 클래스 표에 실물 줄부터 적습니다)')
             elif not item.endswith('실물') and answer != '없음' and [w for w in re.split(r'[·,\s]+', answer) if w and w not in tags.get(asked, ())]:
                 say(f'기대_답에 {asked}의 센서 태그가 아닌 글이 있습니다 — ' + ' · '.join([w for w in re.split(r'[·,\s]+', answer) if w and w not in tags.get(asked, ())][:4]),
                     '기대_답 칸에는 그 구성 요소에 붙은 센서의 태그만 「 · 」로 이어 적습니다(센서 목록의 태그 칸에 적힌 글자 그대로). 센서가 없는 구성 요소는 다른 말을 붙이지 않고 「없음」 한 낱말로 적습니다')
@@ -290,7 +293,7 @@ def expected_form(rows, lines):
 
 def form_cards(off):
     return R.cards(f'꼴이 맞지 않는 기대 답 줄 {len(off)}곳', [dict(title=where, badge='질문 ' + q, state='bad', icon='warn', lines=[('어긋난 곳', what, '글'), ('이렇게 적습니다', fix, '글')]) for where, q, what, fix in off[:24]], wide=True,
-                   note='값이 맞는지가 아니라 무엇을 어느 칸에 적었는지만 본 것입니다. 꼴이 틀린 줄은 모델이 내는 답과 짝이 맞지 않아 질문 대조에서 「실제 없음」이 됩니다. '
+                   note='값이 맞는지가 아니라 무엇을 어느 칸에 적었는지만 본 것입니다. 꼴이 틀린 줄은 모델이 내는 답과 짝이 맞지 않아 질문 대조에서 「실제 없음」이나 「다름」이 됩니다. '
                         '이 카드를 Codex에게 보여 주고, 기대 답의 값은 그대로 둔 채 칸만 맞게 고쳐 달라고 합니다. 칸마다의 뜻은 app/features/expected.csv 첫 줄에 있습니다.')
 
 
@@ -385,6 +388,8 @@ def evidence_cards(off):
 
 def expected(previous):
     rows = expected_rows(['질문', '물을_값', '기대_답', '근거'], KEY)
+    if not rows:      # 빈 표를 「0줄을 정했습니다」로 받지 않는다
+        raise R.Blank('app/features/expected.csv에 기대 답 줄이 아직 없습니다 — 기대 답을 적은 뒤 다시 실행합니다.')
     off = expected_form(rows, expected_lines())
     cited = evidence_off(rows, expected_lines())
     return [R.verdict('bad', f'기대 답 {len(rows)}줄 가운데 꼴이 맞지 않는 줄 {len(off)}곳', '아래 카드에서 무엇을 어느 칸에 적어야 하는지 보고 그 줄을 고칩니다.') if off else
@@ -655,7 +660,7 @@ def ask(previous):
     value = lambda r: str(r['질문']).strip() == '2' and bool(r.get('항목'))   # 질문 2 센서 값은 차례까지 같아야 한다
     exact = lambda e, a: [x.strip() for x in str(e).split('·')] == [x.strip() for x in str(a).split('·')]
     note = (f'기대 답에 적은 항목만 견줍니다(모델이 더 돌려준 {len(got) - len(keep)}줄은 표에 넣지 않음). '
-            '물을 값과 답은 설비 코드 · 사내 품번처럼 현장이 쓰는 값이라 식별자와 속성 이름을 어떻게 지었든 같은 값으로 묻습니다. 질문 1의 항목은 원자료 이름으로 적어도 그 구성 요소의 다른 이름으로 찾고, 이 표에는 모델에 담긴 이름(같은 모델의 설비끼리 하나로 맞춘 이름)으로 보입니다. '
+            '물을 값과 답은 설비 코드 · 사내 품번처럼 현장이 쓰는 값이라 식별자와 속성 이름을 어떻게 지었든 같은 값으로 묻습니다. 구성 요소의 「다른이름」 칸을 속성으로 담았으면, 질문 1의 항목은 원자료 이름으로 적어도 그 구성 요소의 다른 이름으로 찾고 이 표에는 모델에 담긴 이름(같은 모델의 설비끼리 하나로 맞춘 이름)으로 보입니다. '
             '「실제 없음」은 기대 답의 항목이 모델에 없는 것입니다(이름을 다르게 적었거나 모델이 그 인스턴스를 만들지 않음). 「기대 밖」은 모델이 더 돌려준 항목입니다. '
             '「답할 수 없음」은 그 답에 필요한 원자료 칸을 담은 속성이 내 스키마에 없다는 뜻이고, 「견줄 수 없음」은 그 속성의 자료형으로는 크기나 앞뒤를 견줄 수 없다는 뜻입니다. 관계는 화살표를 어느 쪽에서 그었든 따라가 찾습니다. '
             '모델의 답 「없음」은 물은 품번 · 표기 · 설비 · 물리량이 모델에 없다는 뜻이고, 「쓰는 설비 없음」은 부품은 모델에 있지만 그 부품에 이은 구성 요소가 없다는 뜻입니다. ' + SAME_NOTE)

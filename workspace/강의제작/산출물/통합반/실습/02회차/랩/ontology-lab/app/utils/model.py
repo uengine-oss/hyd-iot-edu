@@ -232,7 +232,9 @@ def read_classes():
         out[k] = {'id': r['ID_만드는_법'], '의미': r['의미'], '줄': line}
     miss = [k for k in KINDS if k not in out]
     if miss:
-        raise Stop('app/features/classes.csv: 아직 적지 않은 클래스 — ' + ', '.join(miss))
+        raise Stop('app/features/classes.csv: 아직 적지 않은 클래스 — ' + ', '.join(miss)
+                   + (f'. 이 랩의 모델에는 {" · ".join(KINDS)} 클래스가 모두 있어야 합니다(물리량은 질문 2가 같은 물리량을 재는 센서를 모아 묻기 때문에, 센서의 속성으로만 두지 않고 클래스로 둡니다).'
+                      if '물리량' in miss and len(miss) < len(KINDS) else ''))      # 표를 적다가 물리량을 뺀 경우에만 까닭을 댄다(빈 표의 첫 화면 글은 그대로)
     return out
 
 

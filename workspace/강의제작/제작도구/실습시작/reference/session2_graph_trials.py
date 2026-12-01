@@ -779,8 +779,30 @@ def my_model(starter, work):
              'answers_same_rows': {a: len(v) for a, v in answers.items()}, 'update': 'ok', 'check': 'pass'}]
 
 
+def docker_off(starter, work):
+    """v72 — Docker에 닿지 못하는 PC(Docker Desktop이 꺼져 있음)에서 랩 DB를 준비하면: 제공 코드의 줄과 Docker의 영어 오류가 아니라 할 일을 말하고 멈춘다.
+    없는 주소를 DOCKER_HOST로 주어 닿지 못하게 한다 — 컨테이너도 연결 파일도 생기지 않는다."""
+    import os
+    folder = work / 'docker-off' / starter.name
+    shutil.copytree(starter, folder, ignore=shutil.ignore_patterns('__pycache__', 'output', '.lab_connection.json'))
+    kept = os.environ.get('DOCKER_HOST')
+    os.environ['DOCKER_HOST'] = 'npipe:////./pipe/hyd_trial_no_docker_here' if os.name == 'nt' else 'unix:///nonexistent/hyd_trial_no_docker.sock'
+    try:
+        said = command(folder, 'run.py', 'db', '--no-open', ok=False)
+    finally:
+        if kept is None:
+            del os.environ['DOCKER_HOST']
+        else:
+            os.environ['DOCKER_HOST'] = kept
+    assert 'Docker Desktop이 켜져 있지 않습니다' in said and 'python run.py db를 다시 실행합니다' in said, said
+    assert '실행 확인 필요' not in said and 'db.py' not in said and 'failed to connect' not in said, said
+    assert not (folder / '.lab_connection.json').exists()
+    return [{'docker': 'unreachable', 'said_what_to_do': True, 'no_code_line_or_english_error': True, 'no_connection_file': True}]
+
+
 def trials(starter, work):
     records, usage, sensors = student_condition_selftest(starter, work, 'sources'), {}, {}
+    records += docker_off(starter, work)
     (renamed, new_name), (retired, status) = D.LAB_RENAMED, D.LAB_RETIRED
     truth = D.TRUTH['assets']
     counted = {a: {'Component': len(t['components']), 'Sensor': len(t['sensors']), 'Unit': sum(1 for (x, _) in D.SERIALS if x == a) + (D.REMOVED_PUMP[0] == a)}
