@@ -5,7 +5,8 @@
 분류: 「이론 교재 · NN회차.pptx」 → 1 이론 교재(두 반 · 온라인 · 현장 수업이 같이 쓰는 한 벌이라 반 이름과 수업 방식을 붙이지 않는다 — 공통 C-4)
       「완성본」이 든 ZIP → 2 실습 자료의 「완성본 · …」
       「실습」으로 시작하는 ZIP(코딩 랩) · HTML(도구 실습의 한 파일 가이드) → 2 실습 자료
-      앞에 붙은 「NN 」 번호는 뗀다. 분류되지 않는 파일이 하나라도 있으면 아무것도 만들지 않고 멈춘다.
+      `<랩 폴더>.zip`(영어 소문자 · 숫자 · 줄표, 끝이 `-lab`) → 2 실습 자료에 그 이름 그대로(배포 B-4의 예외 — 영상이 그 이름으로 받아 푼다)
+      앞에 붙은 「NN 」 번호는 뗀다(그 번호가 정리판의 차례다). 분류되지 않는 파일이 하나라도 있으면 아무것도 만들지 않고 멈춘다.
 """
 import re
 import shutil
@@ -14,6 +15,7 @@ from pathlib import Path
 
 GROUPS = ("1 이론 교재", "2 실습 자료")
 THEORY = re.compile(r"이론 교재 · \d\d회차\.pptx")
+LAB_ZIP = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*-lab\.zip")
 
 
 def classify(name):
@@ -23,6 +25,8 @@ def classify(name):
     if "완성본" in n and n.endswith(".zip"):
         return GROUPS[1], "완성본 · " + n.replace(" 완성본", "")
     if n.startswith("실습") and n.endswith((".zip", ".html")):
+        return GROUPS[1], n
+    if LAB_ZIP.fullmatch(n):
         return GROUPS[1], n
     return None
 
