@@ -8,7 +8,7 @@ import {VIEW} from '../page.mjs';
 
 export const LAB = LABS.wv.dir;
 // 1장 펜 그림의 배경(1920×1080). 지금은 임시 그림이다 — 사용자 녹화가 오면 그 첫 프레임을 뽑아(촬영준비 길 6: ffmpeg -i <사용자 녹화> -frames:v 1 <첫프레임.png>) 이 경로를 사용자 녹화 첫 프레임으로 바꾼다.
-export const FIRST_FRAME = 'D:/work/study/hyd-iot-edu-system/작업/2026-11-19_통합2-VSCode-실습영상/임시그림/첫화면_임시.png';
+export const FIRST_FRAME = 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/사용자녹화/첫화면_빈VSCode_p1201.png';
 export const RESULT_TITLE = '원자료';   // python run.py 결과 화면의 제목 앞머리
 export const PROMPT = 'ontology-lab>';   // 터미널 프롬프트의 끝
 
