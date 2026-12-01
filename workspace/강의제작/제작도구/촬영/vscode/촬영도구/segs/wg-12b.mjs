@@ -1,5 +1,5 @@
 // 07편 구간 12b(둘째 페이지 — PAGE=1): 결과 화면 F5(말 앞) — 「구조 검사 통과」 → 오늘 할 일 세 칸을 다시 크게 띄워 칸마다 테두리 → 자기 말로 설명해 보기 → 맺는 말(그림을 걷고 결과 화면으로 끝).
-// 시작: 둘째 페이지에 11l의 결과 화면(부품의 사용 설비), output/result.html = check. 끝: 구조 검사 결과 화면.
+// 시작: 둘째 페이지에 11n의 결과 화면(부품의 사용 설비), output/result.html = check. 끝: 구조 검사 결과 화면.
 import * as W from './wg-common.mjs';
 const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
 const THREE = P(W.THREE);

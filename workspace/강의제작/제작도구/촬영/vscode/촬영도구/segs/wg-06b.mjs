@@ -1,5 +1,5 @@
 // 07편 구간 06b(첫 페이지): load.cypher의 쿼리 셋을 읽는다(설비 쿼리의 $rows · UNWIND · MERGE · ON CREATE SET · date → 관계 쿼리의 MATCH · 화살표 머리 · 번호를 남기는 줄 · 쿼리 차례) → 터미널에 python run.py load.
-// 시작: wg-06a 끝. 끝: 터미널에 load 출력. 랩 DB: 유일 제약 → 적재. 찾는 글은 FIND.wg0704 ~ wg0714 — Codex가 쓴 쿼리 글자에 맞춘다(대본 「Codex 답에 맞출 큐」).
+// 시작: wg-06a 끝(⑦ 답이 선 화면). 끝: 터미널에 load 출력. 랩 DB: 유일 제약 → 적재. 찾는 글은 FIND.wg0704 ~ wg0714 — Codex가 쓴 쿼리 글자에 맞춘다(대본 「Codex 답에 맞출 큐」).
 import * as W from './wg-common.mjs';
 const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
 export default seg({name: 'wg-06b', page: 0, kind: 'view', guide: 'g1', next: 'wg-06c: 결과 화면 F5',

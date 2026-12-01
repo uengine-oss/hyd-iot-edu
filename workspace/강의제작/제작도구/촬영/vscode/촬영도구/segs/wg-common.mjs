@@ -1,16 +1,17 @@
-// 통합 2회차 07편 「그래프 구현과 검증」(2026-11-30 쉬운 말 판 — 큐 wg0151~wg1257, 56구간)의 구간들이 함께 쓰는 것: 구간 틀(seg) · 조작 낱개 · 부탁 글(대본에서 읽음 askNo) · 펜 그림 · 길잡이 · 찾는 글 표(FIND) · 구간 차례(ORDER).
+// 통합 2회차 07편 「그래프 구현과 검증」(2026-12-01 부탁 나눔 판 — 큐 111개 wg0151~wg1257, 59구간 · 부탁 ①~⑳)의 구간들이 함께 쓰는 것: 구간 틀(seg) · 조작 낱개 · 부탁 글(대본에서 읽음 askNo) · 펜 그림 · 길잡이 · 찾는 글 표(FIND) · 구간 차례(ORDER).
 // 대본 정본: 산출물/통합반/실습/02회차/대본/07_실습_그래프구현과검증.md. 구간 표 · 녹화 차례 · 되돌리기는 작업 폴더 판정/녹화모듈_07.md, 되돌리기 · 사본 코드는 wg-state.mjs.
 // 구간 모듈(wg-NN · wg-NNx.mjs)은 `export default seg({…})` 한 줄 묶음이다. cues의 한 칸은
 //   {id} 말만 · {id, at, steps: [[구절 | null | END, 조작], …]} 말하며 조작 · {hold: {…}} 답 · 터미널 기다림(기다림 말 포함) · {do: 조작} 말 사이의 조작.
 //   steps의 첫 조작은 at 구절에서, 다음 조작은 그 구절을 말하기 시작할 때(atPhrase), END는 그 큐의 말이 끝난 뒤에 한다. 구절이 큐 글에 차례대로 없으면 그 큐에서 멈춘다.
 // 녹화 답 · Codex가 쓴 파일 · 그 take의 결과 화면에 따라 달라지는 글은 맨 아래 FIND 표 한 곳에만 둔다. 지금 값은 완성본(graph-lab-completed.zip)과 강사 길로 돌린 결과 화면(판정/녹화모듈_07.md 「확인한 것」)의 글자다.
 // 대상이 없거나 여럿이면 큐 id를 대며 멈춘다(건너뛰지 않는다).
-// 리허설 전용 스위치(녹화에 주면 멈춘다): WG_NOSEND=1 = Codex 요청 구간(kind ask)에서 부탁 글을 넣고 보내기 직전까지 해 보고 보내지 않는다(학생 역 계정 한도를 쓰지 않는다 — 그 뒤 wg-reset.mjs가 입력칸을 비운다) ·
+// 리허설 전용 스위치(녹화에 주면 멈춘다): WG_NOSEND=1 = Codex 요청 구간에서 부탁 글을 넣고 보내기 직전까지 해 보고 보내지 않는다(학생 역 계정 한도를 쓰지 않는다). 보내는 자리에서 넣은 글을 지워 다음 구간을 빈 입력칸에서 잇게 하고,
+//   보낸 적이 없어 화면에 없는 Codex 답 · 말풍선을 짚는 조작(X · XK · XR · XL)은 하지 않고 기록만 남긴다(답은 녹화에서 처음 짚는다 — 답을 짚는 걸음은 늘 다음 부탁을 보내기 전이라, 녹화에서 못 찾고 멈춰도 보낸 부탁이 헛되지 않는다) ·
 // 녹화 전용: WG_SINCE=last = 부탁을 보낸 뒤에 멈춘 take를 잇는다 — 보낸 부탁은 되돌릴 수 없으므로 다시 보내지 않고, 그 구간의 보내는 큐까지 건너뛴 뒤 「기다리는 동안」 큐와 답 기다림부터 다시 찍는다(보낸 때는 촬영 폴더 옆 _wg-since.json — send가 적는다. 06-2의 WO_SINCE와 같다). 건너뛴 큐가 길잡이 동그라미를 옮겼으면 WG_RING=g1처럼 그 칸을 함께 준다.
 // 녹화 전용: WG_FROM=<큐 id> · WG_UNTIL=<큐 id> = 한 구간을 여러 take로 나눠 찍는다 — 그 큐부터 · 그 큐(와 바로 뒤의 기다림)까지만 돈다. 녹화한 답을 보고 말을 맞춰야 하는 큐가 같은 구간 뒤쪽에 있을 때.
 // WG_NOCMD=1 = 터미널 명령을 치지 않고 그 자리만 센다(터미널 글은 되돌리기가 되살리지 않는다 — wg-state.mjs. 명령을 건너뛴 뒤의 터미널 출력 짚기와 터미널 기다림은 확인하지 않고 기록만 남긴다).
 import fs from 'node:fs/promises';
-import {labUi, atPhrase, em, LABS, PAUSE, termLine, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexType, askAlong, cutPairs, asksIn, codexSubmit, codexDone, newTerminal, resultView, page as resultPage, edScrollX, codexScrollX} from './lab-common.mjs';
+import {labUi, atPhrase, em, LABS, PAUSE, termLine, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexType, askAlong, cutPairs, asksIn, codexSubmit, codexDone, newTerminal, resultView, page as resultPage, edScrollX, codexScrollX, composerText, zoneInPage} from './lab-common.mjs';
 
 export const LAB = LABS.wg.dir, ROOT = LAB.slice(0, LAB.lastIndexOf('/'));
 export const RESULT = resultPage(LAB);
@@ -201,7 +202,8 @@ export const tab = (name, level = 3) => async (c, ctx) => {
 // ── 편집기 ── 대상은 보이는 줄에서 글로 찾고(편집기는 화면에 보이는 줄만 그린다), 칸 밖이면 휠로 들인다(긴 한 줄 쿼리는 옆으로). 강조 상자는 편집기 칸의 보이는 폭까지만 쓴다(긴 줄의 띠가 화면 밖으로 나가지 않게).
 // o.nth = 같은 글이 여럿일 때 위에서 몇째(0 · -1), o.after = 그 글이 든 줄보다 아래에서만(같은 쿼리 꼴이 여러 질문에 있을 때 「// 질문 3」처럼), o.line = 그 글로 시작하는 줄 안에서만, o.inside = 그 글 자리 안에서만(줄 안의 조각의 조각).
 const VL = '.part.editor .editor-instance .view-lines .view-line';
-const edBox = (c, ctx) => c.serial(() => ctx.p.evaluate(() => { const b = [...document.querySelectorAll('.part.editor .editor-instance .editor-scrollable')].map(e => e.getBoundingClientRect()).find(r => r.width > 0 && r.height > 0); if (!b) throw Error('열린 편집기가 없음'); return {l: b.left, t: b.top, r: b.right, b: b.bottom}; }));
+// 오른쪽 끝은 미니맵(편집기 오른쪽의 작은 축소판) 왼쪽까지 — 미니맵이 글 위에 겹쳐 그려져, 거기까지 굴려 짚은 조각은 미니맵 밑에 깔렸다(07 리허설 d1201d-wg11d: 긴 기대 답 줄 끝의 「VS1=떼어 냄」)
+const edBox = (c, ctx) => c.serial(() => ctx.p.evaluate(() => { const e = [...document.querySelectorAll('.part.editor .editor-instance .editor-scrollable')].find(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; }); if (!e) throw Error('열린 편집기가 없음'); const b = e.getBoundingClientRect(), m = e.closest('.monaco-editor')?.querySelector('.minimap')?.getBoundingClientRect(); return {l: b.left, t: b.top, r: m && m.width > 0 && m.left > b.left + 200 ? Math.min(b.right, m.left) : b.right, b: b.bottom}; }));
 const lineHits = (c, ctx, starts) => c.serial(() => ctx.p.evaluate(({VL, starts}) => [...document.querySelectorAll(VL)].filter(e => e.textContent.replace(/\u00a0/g, ' ').startsWith(starts)).map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }), {VL, starts}));
 // 보이는 줄의 줄 번호(왼쪽 번호 칸) — [번호, y, 높이]
 const lineNos = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.part.editor .editor-instance .margin .line-numbers')].map(e => { const b = e.getBoundingClientRect(); return [Number(e.textContent.trim()), b.y, b.height]; }).filter(r => r[2] > 0 && r[0] > 0)));
@@ -356,7 +358,12 @@ export const inp = (c, ctx) => codexFocus(c, ctx);   // Codex 입력칸을 누�
 // 보낸 뒤에는 답 칸을 끝까지 굴린다 — 앞 답을 짚느라 위로 굴려 둔 채 보내면 패널이 새 부탁 · 진행 표시 · 답을 따라 내려가지 않아, 기다리는 동안 진행 표시가 화면에 없었다(06-2 wo02b-r1, 영상 V-13 「전송 → 정상 진행 신호 → 결과」).
 export const send = async (c, ctx) => {
  const w = ctx.__wg;
- if (NOSEND) { await c.gate(); rep(ctx, {op: 'key', target: 'Enter(보내지 않음 — WG_NOSEND=1 리허설)'}); w.nosend = true; await toBottom(c, ctx); return; }
+ if (NOSEND) {   // 리허설: 보내지 않고, 넣은 글을 지워 보낸 뒤처럼 빈 입력칸으로 둔다(다음 구간의 쓰면서 말하기가 빈 칸에서 시작한다 — 머리말)
+  await c.gate(); rep(ctx, {op: 'key', target: 'Enter(보내지 않음 — WG_NOSEND=1 리허설)'}); w.nosend = true;
+  if (await c.serial(() => ctx.p.evaluate(zoneInPage)) !== 'codex') stop(ctx, 'WG_NOSEND: 넣은 부탁 글을 지우려는데 입력 초점이 Codex가 아님');
+  await c.serial(() => ctx.p.keyboard.press('Control+a')); await c.serial(() => ctx.p.keyboard.press('Backspace')); await ctx.sleep(300);
+  if (await composerText(ctx)) stop(ctx, 'WG_NOSEND: 넣은 부탁 글이 입력칸에서 지워지지 않음');
+  await toBottom(c, ctx); return; }
  w.since = await codexSubmit(c, ctx); w.asks++; w.ans = null;
  await fs.writeFile(SINCE, JSON.stringify({seg: ctx.__wgSeg, cue: ctx.cueId, since: w.since}));
  await toBottom(c, ctx);
@@ -401,9 +408,12 @@ const cGet = (c, ctx, find) => async () => {
 const clipCheck = (ctx, b, find, o) => { if (b.cut && !o.clipOk) stop(ctx, 'Codex 답에서 짚는 ' + JSON.stringify(find) + '이 칸 오른쪽 밖으로 잘림 — 말이 읽는 칸이 오른쪽이면 XR(칸, 줄)로 옆으로 굴려 짚고 XL(줄)로 되돌린다. 왼쪽 칸만 읽으면 {clipOk: true}'); };
 // 글자 폭으로 짚는 값(find.glyph — 표 칸의 숫자 하나)은 화살표를 그 값 오른쪽 빈자리에 둔다. 기본 자리(대상 왼쪽 26px)는 옆 칸 글자를 가렸다(07 wg04b-r3의 HYD-01).
 const glyphAt = (find, b, o) => find?.glyph && !o.at ? {...o, at: {x: b.x + b.w + 10, y: b.y + b.h / 2 - 4}} : o;
-export const X = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await codexScrollInto(c, ctx, cGet(c, ctx, find), o.frac ?? 0.3); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, glyphAt(find, b, o)); };
+// WG_NOSEND 리허설에서는 Codex 답 · 보낸 말풍선이 화면에 없으므로 짚지 않고 기록만 남긴다(머리말)
+const noAnswer = (ctx, find) => { if (!NOSEND) return false; rep(ctx, {op: 'emph', target: 'Codex 답 ' + JSON.stringify(find).slice(0, 80) + '(WG_NOSEND — 보내지 않아 답이 없음, 짚지 않음)'}); return true; };
+export const X = (find, shape = 'underline', o = {}) => async (c, ctx) => { if (noAnswer(ctx, find)) return; const b = await codexScrollInto(c, ctx, cGet(c, ctx, find), o.frac ?? 0.3); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, glyphAt(find, b, o)); };
 // 넓은 표의 오른쪽 칸 cell을 짚는다: 줄 over 위에 화살표를 두고 옆 휠로 굴려 cell이 보이는 폭에 오게 한 뒤 강조한다. 굴리는 것은 말하지 않는다(영상 V-14). 그 구간 안에서 XL(over)로 왼쪽 끝에 돌려놓는다(구간 끝 확인).
 export const XR = (cell, over, shape = 'underline', o = {}) => async (c, ctx) => {
+ if (noAnswer(ctx, cell)) return;
  const a = await c.codexArea(), right = a.x + a.w - 10;
  await codexScrollInto(c, ctx, cGet(c, ctx, over), o.frac ?? 0.3);
  const seen = async () => { const b = await cGet(c, ctx, cell)(); return b.x >= a.x && !b.cut && b.x + (b.w ?? 0) <= right ? b : null; };
@@ -418,13 +428,14 @@ export const XR = (cell, over, shape = 'underline', o = {}) => async (c, ctx) =>
  await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, o);
 };
 export const XL = over => async (c, ctx) => {
+ if (noAnswer(ctx, over)) return;
  if (!(await c.serial(() => codexScrollX(ctx.p))).length) return;
  const a = await c.codexArea(), right = a.x + a.w - 10, r = await cGet(c, ctx, over)();
  await c.move(Math.max(a.x + 20, Math.min(right - 20, r.x + Math.min(r.w, right - r.x) / 2)), r.y + r.h / 2); await c.gate(); await ctx.draw.end('굴리기');
  for (let k = 0; k < 40; k++) { await c.serial(() => ctx.p.mouse.wheel(-160, 0)); await ctx.sleep(k < 8 ? 250 : 60); if (!(await c.serial(() => codexScrollX(ctx.p))).length) return; }   // 칸이 긴 표는 몇천 px를 굴려 둔다(11장 R15 견줌 표) — 여덟 번 뒤로는 빨리
  stop(ctx, 'Codex 답의 표를 왼쪽 끝으로 돌려놓지 못함');
 };
-export const XK = (find, shape = 'underline', o = {}) => async (c, ctx) => { const b = await cGet(c, ctx, find)(), v = await codexView(c, ctx); if (b.y < v.top || b.y + b.h > v.bottom) stop(ctx, '함께 짚을 대상이 보이는 칸 밖 — ' + JSON.stringify(find)); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, glyphAt(find, b, {keep: true, ...o})); };
+export const XK = (find, shape = 'underline', o = {}) => async (c, ctx) => { if (noAnswer(ctx, find)) return; const b = await cGet(c, ctx, find)(), v = await codexView(c, ctx); if (b.y < v.top || b.y + b.h > v.bottom) stop(ctx, '함께 짚을 대상이 보이는 칸 밖 — ' + JSON.stringify(find)); clipCheck(ctx, b, find, o); await emph(c, ctx, b.rects ? {rects: b.rects} : em.box(b), shape, glyphAt(find, b, {keep: true, ...o})); };
 export const codexE = (shape = 'box', o = {}) => E(em.codex(0.02, 0.06, 0.98, 0.9), shape, o);
 // 승인 창(조건부 — 대본 wg0415): 「Default permissions」에서는 작업 폴더 안 쓰기에 창이 뜨지 않는다(촬영준비 길 9). 뜨면 창의 글에 이 부탁의 기능 파일(allow)이 있을 때만 Allow once를 누르고,
 // 그 편에서 처음이면 wg0415를 말하며 누른다. features 밖의 파일이나 명령 실행(python run.py)을 묻는 창이면 누르지 않고 멈춘다 — 대본 제작 확인용대로 Deny 장면을 새 큐로 쓴다.
@@ -718,10 +729,15 @@ export const predFig = () => ({id: 'Codex의 예측', board: [1215, 440, 485, 46
 export const FIND = {
  // ── 2026-11-30 쉬운 말 판: 새 큐가 짚는 대상 가운데 옛 표에 없던 것. 부탁 글이 시킨 꼴로 어림한 값이라 녹화한 답 · 결과 화면을 보고 이 줄들만 고친다(없거나 여럿이면 그 큐에서 멈춘다) ──
  wg0355: {table: {css: 'table', has: 'TS1'}, row: {css: 'tr', has: 'TS1'}, line: 'HYD-01,TS1,', seat: '오일 쿨러', qty: '유온,℃', limit: '65'},   // ① 답의 1번 표 · TS1 줄, sensors.csv의 HYD-01 TS1 줄
- wg0356: {table: {css: 'table', has: 'RF-10'}, same: {css: 'tr', has: 'P-RTN-FLT'}, sameN: [-5, -4, -3, -2, -1], rf: {css: 'tr', has: 'RF-10'}, rfN: [0, 1, 2, 3, 4], none: {css: 'tr', has: 'P-PMP-SEAL-X'}},   // ① 답의 3번 표(녹화 답 r1201b-wg03b — 물은 값 · 설비마다 한 줄: 사내 품번 다섯 줄 · RF-10 다섯 줄 · 없는 품번 한 줄. 사내 품번 줄은 2번 표의 리턴 필터 줄 뒤의 끝 다섯)
+ // ── 2026-12-01 부탁 나눔 판: ① ② ③이 표를 하나씩 따로 준다. 값은 녹화 밖 시험 답(판정/시험_부탁_07_1201.md — a3 · f2)의 꼴로 미리 맞췄고, 녹화한 답이 다르면 이 줄들만 고친다 ──
+ wg0362: {table: {css: 'table', has: '구동 모터'}, fan: {css: 'tr', has: '쿨러 팬'}, motor: {css: 'tr', has: '구동 모터'}, none: {css: 'td', has: '없음', exact: true, glyph: true}},   // ② 답의 표(모델의 구성 요소마다 한 줄 — ① 표에도 「쿨러 팬」 · 「구동 모터」 · 「없음」이 있어 늘 마지막 것, 곧 ② 표의 것을 짚는다)
+ wg0356: {table: {css: 'table', has: 'P-PMP-SEAL-X'}, same: {css: 'tr', has: 'P-RTN-FLT'}, rf: {css: 'tr', has: 'RF-10'}, none: {css: 'tr', has: 'P-PMP-SEAL-X'}},   // ③ 답의 표(물은 번호마다 한 줄 — 사내 품번 · RF-10 · 없는 품번. 사내 품번 줄은 ② 표의 리턴 필터 줄보다 뒤)
+ wg1168: {added: '센서+상태'},   // ⑯ 답이 「질문 1의 센서+상태 행을 추가했습니다」로 짚는 줄(시험 a3 · f2)
+ wg1171: {table: {css: 'table', has: 'Asset.name'}, id: 'Asset.id', name: 'Asset.name', status: 'Asset.status', limit: 'Sensor.limit'},   // ⑲ 답의 짝 표(지금 ⑲ 글은 보내 보지 않았다 — 앞 글의 답 a3 · f2 · 11-30이 이 이름으로 왔다)
+ wg1055: {table: {css: 'table', has: '센서를 지'}, keepA: {css: 'tr', has: '설비를 상태로'}, dropA: {css: 'tr', has: '설비를 지'}, keepS: {css: 'tr', has: '센서를 상태로'}, dropS: {css: 'tr', has: '센서를 지'}, schema: {css: 'td', has: '상태 속성', glyph: true}, pick: {css: 'strong', has: '추천'}},   // ⑬ 답의 견줌 표(줄 넷: 설비를 상태로 남김 · 설비를 지움 · 센서를 상태로 남김 · 센서를 지움 — 시험 a3 · f2)
+ wg1063: {note: ['HYD-07', '변경: 수정', '상태: 불용(매각 예정)'], how: '변경: 수정'},   // 대본 wg1063의 글상자(수정본 equipment_changes.csv:3)
  wg0358: {pair: {sec: '질문마다 내가 정한 기대 답', card: '질문 1', cardHas: true, css: 'li', has: '+센서'}},   // expected 결과 화면 1번 카드의 「구성요소+센서」 줄
- wg0953: {same: 'P-RTN-FLT → 설비+상태', rf: 'RF-10 → 설비+상태', none: 'P-PMP-SEAL-X → 설명', h07: 'HYD-07=예비(보관)', h07new: 'HYD-07=불용(매각 예정)', added: 'FB-6205-2RS → 설비+상태'},   // usage 결과 화면 대조 표의 둘째 칸(물은 값 → 볼_열) — 열 이름은 expected.csv에 Codex가 적은 이름
- wg1056: {note: ['equipment_changes.csv — 변경: 수정', 'HYD-07 · 상태 → 불용(매각 예정)']},
+ wg0953: {same: 'P-RTN-FLT → 설비+상태', rf: 'RF-10 → 설비+상태', none: 'P-PMP-SEAL-X → 설비', h07: 'HYD-07=예비(보관)', h07new: 'HYD-07=불용(매각 예정)', added: 'FB-6205-2RS → 설비+상태'},   // usage 결과 화면 대조 표의 둘째 칸(물은 값 → 볼_열) — 열 이름은 expected.csv에 Codex가 적은 이름
  wg1156: {h07: '3,P-RTN-FLT', status: '불용(매각 예정)', ts: 'VS1=떼어 냄', added: '3,FB-6205-2RS'},   // ⑭가 고친 expected.csv의 줄
  // 2장 결과 화면(sources · db)
  wg0202: {top: TOP, map: {sec: '사용할 모델 — 종류마다 인스턴스 수와 관계', css: '.gbox'}},
@@ -754,7 +770,7 @@ export const FIND = {
  wg0507: {second: 'CREATE CONSTRAINT component_id'},
  wg0508: {top: TOP, sec: '종류마다 걸린 자물쇠', card: 'Asset', said: 'DB가 한 말 — 같은 식별자의 노드가 이미 있다는 뜻', back: '시험한 노드는 되돌렸습니다'},
  // 6장 — ※ Codex의 예측 다섯 줄(답) · 결과 화면(probe). wg0612 lines는 녹화 답의 예측을 줄여 적고, hit는 카드와 맞은 줄 번호(1~5)다 — 대본 wg0612의 ○도 그 수로 맞춘다
- wg0605: {list: {css: 'table', has: '까닭과 결과'}},   // 녹화 답 r1201c-wg05a — 예측이 표 하나(경우 · 예측 · 까닭과 결과)
+ wg0605: {list: {css: 'table', has: 'MERGE'}},   // ⑥ 답의 예측 표(녹화 답 r1201c-wg05a · 시험 f2 — 표 하나. 시험 a3는 글머리 목록으로 왔다 — 그러면 {css: 'ul'}로)
  wg0606: {top: TOP, cards: ['CREATE로 같은 줄을 두 번 넣으면', 'MERGE 패턴에 식별자 말고 name까지', 'MERGE 패턴의 속성 이름을 id가 아니라 ID로', '화살표를 거꾸로(Component → Asset)', '끝 노드가 아직 없는 관계를 넣으면'],
   says: [null, '패턴 전체(식별자와 name)가 같은 노드를 찾지 못해 새로 만들려다 DB가 거절했습니다', '같은 값을 식별자로 가진 노드가 2개입니다', '모델의 방향(Asset → Component)으로 물으면 0행, 거꾸로 물으면 1행입니다', '만든 관계는 0개입니다 — 끝 노드를 찾지 못한 줄은 아무 말 없이 빠집니다'],
   note: 'DB가 거절하는 것은 유일 제약이 지키는 것뿐이고, 오류 없이 받아 준 것은 넣는 사람이 쿼리와 개수로 확인해야 합니다'},
@@ -790,7 +806,7 @@ export const FIND = {
  wg1002: {after: '// 질문 3', from: '// 질문 3', to: 'RETURN a.code AS 설비', part: '{part_no: $part_no}', heads: ['-[:HAS_COMPONENT]->', '-[:USES_PART]->'], head: '->', ret: 'RETURN a.code AS 설비'},   // 녹화 답 wg10a-r1(R12) — 부품에서 출발해 머리가 왼쪽(<-)을 향한다
  // 4장 R4가 적은 기대 답(질문 3 여섯 줄 · 볼_열 설비+상태)
  wg1003: {top: TOP, same: 'P-CPL-ELM → 설비+상태', diff: ['HI-GS-22 → 설비+상태', 'ROTEX-24-98A → 설비+상태', 'HI-RF-10 → 설비+상태', 'RF-10 → 설비+상태'], noteRow: 'P-PMP-SEAL-X → 설명', noteHas: '견줄 수 없음', rf: 'RF-10 → 설비+상태', card: {sec: '쿼리가 따라간 길 — 물은 값 「RF-10」', card: 'RF-10'}},
- wg1005: {why: 'other_codes', line: 1289, seen: '"id": "P-RTN-FLT"', codes: ['"HI-RF-10"', '"RF-10"']},
+ wg1005: {why: 'other_codes', link: {css: 'span.break-words', has: 'line 12'}, line: 1289, seen: '"id": "P-RTN-FLT"', codes: ['"HI-RF-10"', '"RF-10"']},
  // 녹화 답 wg10f-r1(R14) — 변수 part · 자리 $part_no · 여러 줄
  wg1007: {after: '// 질문 3', where: 'WHERE p.part_no = $part_no', left: 'p.part_no = $part_no', or: 'OR $part_no IN', right: '$part_no IN coalesce(p.other_codes, [])', opt: 'OPTIONAL MATCH (p:Part)', word: 'OPTIONAL', when: "CASE WHEN p IS NULL THEN '원자료에 없는 품번'"},
  wg1008: {from: '// 질문 3', to: "       CASE WHEN p IS NULL"},
@@ -799,9 +815,6 @@ export const FIND = {
  // 11장 — 결과 화면(changes) · ※ 견줌 답 · 수정본 · schema.json · decisions.csv(Codex가 씀)
  wg1102: {top: TOP, name: ['HYD-02', '→'], h7: ['HYD-07', '예비(보관) → 불용(매각 예정)'], ps1: ['HYD-04 · PS1', '140 → 145'], vs1: 'HYD-01 · VS1', fb: 'P-FAN-BRG · FB-6205-2RS'},
  wg1103: {sec: '수정본의 줄마다', note: '「삭제」는 그 담당의 목록에서 빠진 줄이고, 그래프에서 어떻게 할지는 내가 정합니다', decide: '내가 정할 것', points: ['불용 결정 설비', '목록에서 빠진 센서'], ways: ['길 1 — 지우지 않고 상태만 바꿔 남긴다', '길 2 — 그래프에서 지운다']},
- // 녹화 답 wg11c-r1(R15)의 견줌 표 칸(글 안의 코드 꼴은 화면에 역따옴표 없이 그려진다)
- wg1106: {row7: '불용 결정 설비 HYD-07', rowS: '목록에서 빠진 HYD-01의 VS1 센서', keep7: '3번은 리턴 필터 사용 설비에 HYD-07과 새 상태가 나옵니다', drop7: '3번에서 HYD-07 행은 빠집니다',
-  keepS: 'VS1이 기존처럼 답에 나옵니다', dropS: '쿨러 팬의 VS1 행이 빠집니다', schema: '센서를 상태와 함께 남기려면 스키마에', pick: {css: 'strong', has: '남기는 것'}},   // 녹화 답 r1130-wg10c — 견줌 표의 줄이 길어 줄 머리(대상 칸)를 짚는다
  wg1107: {line: '수정,HYD-07', how: '수정', state: '불용(매각 예정)', memo: '2026-10-20 불용 결정'},
  wg1108: {line: '삭제,HYD-01', how: '삭제', memo: '2026-10-19 센서 고장으로 떼어 냄'},
  wg1109: {asset: '"status": "string"', head: '"Sensor": {', last: '"limit_direction": "string"'},
@@ -816,9 +829,7 @@ export const FIND = {
  wg1209: {row: 'Sensor,status,글자,아니오'},
  wg1211: {status: 's.status AS 상태', from: '// 질문 1', to: '       s.status AS 상태'},   // 녹화 답 wg12f-r1(R20)
  // 녹화 답 wg12h-r1(R21) — 짝 표는 파일마다 한 줄(칸이 길어 오른쪽이 잘린다), 쿼리는 여러 줄 · 변수 asset · sensor · part, 새 표기는 CASE로 가른다
- wg1215: {table: {css: 'table', has: '수정본 열'}, eq: {css: 'tr', has: 'Asset.id'}, se: {css: 'tr', has: 'Sensor.id'},
-  id: 'Asset.id로 노드를 찾음', name: 'Asset.name', status: 'Asset.status', sid: 'Sensor.id', limit: '한계'},   // 녹화 답 r1130-wg11d — 짝 표의 둘째 칸에 속성 이름이 있다
- wg1216: {marks: ['// 반영할 것: equipment_changes.csv 수정', '// 반영할 것: sensor_changes.csv 수정', '// 반영할 것: sensor_changes.csv 삭제', '// 반영할 것: part_alias_changes.csv 추가'], key: '{id: row.`설비코드`}', match: 'MATCH (n:Asset {id: row.`설비코드`})', set: 'SET n.name = row.`설비명`', set2: 'SET n.status = row.`상태`', each: 'FOREACH (item IN CASE WHEN n.name'},   // 녹화 답 r1130-wg11d — SET을 FOREACH · CASE로 감쌌다
+ wg1216: {marks: ['// 반영할 것: equipment_changes.csv 수정', '// 반영할 것: sensor_changes.csv 수정', '// 반영할 것: sensor_changes.csv 삭제', '// 반영할 것: part_alias_changes.csv 추가'], mark0: 'equipment_changes.csv 수정', key: '{id: row', match: ':Asset {id: row', set: 'name = row', set2: 'status = row', each: 'FOREACH (item IN CASE WHEN n.name'},   // ⑳이 쓴 update.cypher(11-30 녹화 · 시험 a3 · f2에 함께 맞는 조각). each는 11-30 녹화 꼴 — 시험 둘은 FOREACH · CASE 없이 왔다(wg-11g 머리말)
  wg1217: {float: 'toFloat(row.`한계`)', set3: "SET n.status = '떼어 냄'", prop: 'n.status'},
  wg1218: {from: '// 반영할 것: part_alias_changes.csv 추가', to: 'END;', when: 'WHEN row.`다른표기` IN coalesce(n.other_codes, [])', case: 'CASE'},
  wg1219: {from: '// 반영할 것: equipment_changes.csv 수정', to: 'END;'},
@@ -838,7 +849,7 @@ export const FIND = {
 const D = ['none', 'empty', 'constrained', 'loaded', 'updated'];
 export const ORDER = [
  ['wg-01', 0, 'say', [], 0], ['wg-02a', 0, 'run', ['python run.py'], 0], ['wg-02b', 1, 'result', [], 0], ['wg-02c', 0, 'run', ['python run.py db'], 1], ['wg-02d', 1, 'result', [], 1],
- ['wg-03a', 0, 'say', [], 1], ['wg-03b', 0, 'ask', [], 1], ['wg-03c', 0, 'view', [], 1], ['wg-03d', 0, 'ask', [], 1], ['wg-03e', 0, 'run', ['python run.py expected'], 1], ['wg-03f', 1, 'result', [], 1],
+ ['wg-03a', 0, 'say', [], 1], ['wg-03b', 0, 'ask', [], 1], ['wg-03c', 0, 'ask', [], 1], ['wg-03d', 0, 'ask', [], 1], ['wg-03e', 0, 'ask', [], 1], ['wg-03f', 0, 'run', ['python run.py expected'], 1], ['wg-03g', 1, 'result', [], 1],
  ['wg-04a', 0, 'ask', [], 1], ['wg-04b', 0, 'view', ['python run.py constraints'], 2], ['wg-04c', 1, 'result', [], 2],
  ['wg-05a', 0, 'ask', [], 2], ['wg-05b', 0, 'view', ['python run.py probe'], 2], ['wg-05c', 1, 'result', [], 2],
  ['wg-06a', 0, 'ask', [], 2], ['wg-06b', 0, 'view', ['python run.py load'], 3], ['wg-06c', 1, 'result', [], 3], ['wg-06d', 0, 'run', ['python run.py repeat'], 3], ['wg-06e', 1, 'result', [], 3],
@@ -846,8 +857,8 @@ export const ORDER = [
  ['wg-08a', 0, 'ask', [], 3], ['wg-08b', 0, 'view', ['python run.py parts'], 3], ['wg-08c', 1, 'result', [], 3],
  ['wg-09a', 0, 'ask', [], 3], ['wg-09b', 0, 'view', ['python run.py usage'], 3], ['wg-09c', 1, 'result', [], 3], ['wg-09d', 0, 'ask', [], 3], ['wg-09e', 0, 'ask', [], 3], ['wg-09f', 0, 'view', ['python run.py usage'], 3], ['wg-09g', 1, 'result', [], 3],
  ['wg-10a', 0, 'run', ['python run.py changes'], 3], ['wg-10b', 1, 'result', [], 3], ['wg-10c', 0, 'ask', [], 3], ['wg-10d', 0, 'view', [], 3], ['wg-10e', 0, 'ask', [], 3], ['wg-10f', 0, 'run', ['python run.py changes'], 3], ['wg-10g', 1, 'result', [], 3],
- ['wg-11a', 0, 'ask', [], 3], ['wg-11b', 0, 'ask', [], 3], ['wg-11c', 0, 'ask', [], 3], ['wg-11d', 0, 'ask', [], 3], ['wg-11e', 0, 'view', ['python run.py update'], 4], ['wg-11f', 1, 'result', [], 4],
- ['wg-11g', 0, 'run', ['python run.py repeat'], 4], ['wg-11h', 1, 'result', [], 4], ['wg-11i', 0, 'run', ['python run.py sensors'], 4], ['wg-11j', 1, 'result', [], 4], ['wg-11k', 0, 'run', ['python run.py usage'], 4], ['wg-11l', 1, 'result', [], 4],
+ ['wg-11a', 0, 'ask', [], 3], ['wg-11b', 0, 'ask', [], 3], ['wg-11c', 0, 'ask', [], 3], ['wg-11d', 0, 'ask', [], 3], ['wg-11e', 0, 'ask', [], 3], ['wg-11f', 0, 'ask', [], 3], ['wg-11g', 0, 'view', ['python run.py update'], 4], ['wg-11h', 1, 'result', [], 4],
+ ['wg-11i', 0, 'run', ['python run.py repeat'], 4], ['wg-11j', 1, 'result', [], 4], ['wg-11k', 0, 'run', ['python run.py sensors'], 4], ['wg-11l', 1, 'result', [], 4], ['wg-11m', 0, 'run', ['python run.py usage'], 4], ['wg-11n', 1, 'result', [], 4],
  ['wg-12a', 0, 'run', ['python run.py export', 'python run.py check'], 4], ['wg-12b', 1, 'result', [], 4],
 ].map(([seg, page, kind, cmds, db]) => ({seg, page, kind, cmds, db: D[db]}));
 export const STAGES = D;

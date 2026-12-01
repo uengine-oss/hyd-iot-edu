@@ -394,6 +394,7 @@ export async function codexType(c, ctx, text) {
 // 부탁을 쓰면서 말한다(영상 V-13 「부탁 글을 말없이 써 넣지 않는다」): 말의 구절마다 글 한 조각씩 입력칸에 써 넣고, 말 끝에서 보낸다. ctx.say의 조작 안에서 쓰고 at은 첫 구절이다.
 //   await ctx.say('wo0261', async () => { since = await askAlong(c, ctx, 부탁글, 짝, () => send(c, ctx)); }, {at: 짝[0][0]});
 // 짝 = [[말 속 구절, 써 넣을 글 조각], …] — 구절은 말의 차례, 조각은 글의 차례이고 조각을 이은 글이 부탁 글과 글자까지 같아야 한다. 조각은 그 구절을 말하기 시작할 때(말 시각 + 0.25초)부터 들어가 글이 말보다 앞서지 않고, 앞 조각이 길면 뒤 조각은 그만큼 밀린다.
+//   [말 속 구절, '', 조작(c, ctx)] = 쓰는 사이에 그 구절에서 하는 조작(글 조각 없음 — 다른 곳의 줄을 짚기 등). 입력 초점은 Codex에 남아야 한다(짚기는 화살표만 옮긴다). 짚은 강조는 다음 조각을 쓰기 시작할 때 지워진다(입력이 강조를 지운다 — ../ui.mjs).
 // send = 그 편의 보내기(wo-common · wg-common의 send — WO_NOSEND · WG_NOSEND는 거기서 걸린다). 돌려주는 값 = send가 돌려준 값(보낸 시각).
 // 보내기 전에 큐 id를 대며 멈추는 것: 말 시각이 없음(녹화) · 글에 줄바꿈이 있음(입력칸이 insertText의 줄바꿈을 Enter로 읽어 보내기를 시작한다 — 촬영준비 「함정」) · 짝을 이은 글이 부탁 글과 다름 · 구절이 말에 차례대로 없음 ·
 // 글이 말 끝까지 다 들어갈 수 없음(글자당 TYPE_MS로 셈 — 여기까지는 한 글자도 넣기 전) · 입력칸에 남은 글 · 초점이 Codex가 아님(글자마다 봄) · 넣은 글이 입력칸 글과 다름 · 다 넣었을 때 말이 이미 끝남.
@@ -401,7 +402,7 @@ export const SAY_MS = 133;   // 말 길이 어림: 큐 글 한 글자에 걸리�
 export async function askAlong(c, ctx, ask, pairs, send) {
  const q = ctx.__cue, no = why => { ctx.report?.push({cue: ctx.cueId, op: 'askAlong', target: 'Codex 입력칸', fail: true, why}); throw Error((ctx.cueId ?? '(큐 밖)') + ': ' + why + ' (segs/lab-common.mjs askAlong)'); };
  if (!q || q.id !== ctx.cueId) no('ctx.say의 조작 안에서, at을 첫 구절로 주고 쓴다');
- if (!Array.isArray(pairs) || !pairs.length || pairs.some(x => !Array.isArray(x) || x.length !== 2 || x.some(s => typeof s !== 'string' || !s))) no('짝이 [[말 속 구절, 글 조각], …] 꼴이 아님');
+ if (!Array.isArray(pairs) || !pairs.length || pairs.some(x => !Array.isArray(x) || typeof x[0] !== 'string' || !x[0] || typeof x[1] !== 'string' || (x.length === 2 ? !x[1] : x.length !== 3 || x[1] !== '' || typeof x[2] !== 'function')) || !pairs.at(-1)[1]) no('짝이 [[말 속 구절, 글 조각] | [말 속 구절, \'\', 조작], …] 꼴이 아님(마지막은 글 조각)');
  if (!ctx.rehearsal && !q.marks) no('말 시각이 없음 — 글자 비율 어림으로는 글이 말보다 몇 초 앞설 수 있다. 말시각.py로 이 큐의 말 시각을 만든 뒤 찍는다');
  if (/[\r\n]/.test(ask)) no('부탁 글에 줄바꿈이 있음 — Codex 입력칸이 줄바꿈을 Enter로 읽어 보내기를 시작한다. 한 문단으로 쓴다');
  const joined = pairs.map(x => x[1]).join('');
@@ -415,8 +416,10 @@ export async function askAlong(c, ctx, ask, pairs, send) {
  const left = await composerText(ctx); if (left) no('입력칸에 남은 글이 있음 — 「' + left.slice(0, 40) + '」');
  const guard = async () => { if (await c.serial(() => ctx.p.evaluate(zoneInPage)) !== 'codex') no('입력 초점이 Codex가 아님 — 더 넣지 않고, 보내지 않고 멈춤'); };
  let done = ''; const t0 = Date.now();
- for (const [phrase, piece] of pairs) {
-  await atPhrase(ctx, phrase); ctx.commitAt = 0; await guard();
+ for (const [phrase, piece, act] of pairs) {
+  await atPhrase(ctx, phrase);
+  if (act) { await act(c, ctx); await guard(); continue; }   // 쓰는 사이의 조작(위 짝 설명) — 글은 넣지 않는다
+  ctx.commitAt = 0; await guard();
   await c.typeFast(piece, guard); done += piece;
   const got = await composerText(ctx); if (done === ask ? got !== ask : got.trimEnd() !== done.trimEnd()) no('입력칸의 글이 넣은 글과 다름 — 입력칸 「…' + got.slice(-30) + '」, 넣은 글 「…' + done.slice(-30) + '」');
  }
@@ -435,11 +438,13 @@ export function asksIn(file) {
 }
 // 짝을 짧게 적는 법: [[말 속 구절, 그 조각의 끝 글], …] — 부탁 글을 앞에서부터 「끝 글」이 끝나는 자리(뒤따르는 빈칸 포함)에서 잘라 조각을 만든다. 마지막 짝은 끝 글 없이 [구절]만 적고 남은 글 전부를 받는다.
 // 부탁 글은 대본 「제작 확인용 — 부탁 글」 한 곳에만 두고(모듈에 사본을 두지 않는다), 모듈은 어디서 끊어 어느 구절에 쓸지만 적는다. 끝 글이 남은 글에 없거나, 마지막 짝에 끝 글이 있거나, 남는 글이 없으면 큐 id를 대며 멈춘다.
+// 짝 사이에 {at: '말 속 구절', do: 조작}을 두면 쓰는 사이 그 구절에서 그 조작을 한다(글을 자르지 않는다 — askAlong의 [구절, '', 조작]). 마지막 짝으로는 두지 않는다.
 export function cutPairs(id, ask, cuts) {
  const no = why => { throw Error(id + ': ' + why + ' (segs/lab-common.mjs cutPairs)'); };
  if (!Array.isArray(cuts) || !cuts.length) no('짝이 없음');
  let from = 0; const out = [];
  cuts.forEach((x, k) => {
+  if (!Array.isArray(x)) { if (typeof x?.at !== 'string' || !x.at || typeof x.do !== 'function') no((k + 1) + '번째 짝이 [구절, 끝 글]도 {at: 구절, do: 조작}도 아님'); if (k === cuts.length - 1) no('마지막 짝은 쓰는 조각이어야 함(조작 짝 {at, do}로 끝나지 않는다)'); out.push([x.at, '', x.do]); return; }
   const last = k === cuts.length - 1, [phrase, upto] = x;
   if (typeof phrase !== 'string' || !phrase) no((k + 1) + '번째 짝에 말 속 구절이 없음');
   if (last) { if (upto != null) no('마지막 짝에는 끝 글을 적지 않는다(남은 글 전부를 받는다) — 「' + upto + '」'); if (from >= ask.length) no('마지막 짝이 받을 글이 남지 않음'); out.push([phrase, ask.slice(from)]); return; }
@@ -450,13 +455,15 @@ export function cutPairs(id, ask, cuts) {
  });
  return out;
 }
-// 글이 말 안에 다 들어가는지 미리 셈한다(askAlong과 같은 셈 — 녹화 없이 도는 검사 ../부탁검사.mjs도 쓴다). q = {text, dur(ms), marks?, from?}. 돌려주는 값 = {end(글이 끝나는 때), late(글이 말보다 가장 늦는 조각), spare(말 끝 250ms 전까지 남는 때)} 또는 {error}
+// 글이 말 안에 다 들어가는지 미리 셈한다(askAlong과 같은 셈 — 녹화 없이 도는 검사 ../구간검사.mjs도 쓴다). q = {text, dur(ms), marks?, from?}. 돌려주는 값 = {end(글이 끝나는 때), late(글이 말보다 가장 늦는 조각), spare(말 끝 250ms 전까지 남는 때)} 또는 {error}
 export function alongFit(q, pairs) {
  let from = q.from ?? 0, end = 0, late = 0;
  for (const [phrase, piece] of pairs) {
   const i = q.text.indexOf(phrase, from);
   if (i < 0) return {error: (q.text.includes(phrase) ? '앞 구절보다 앞에 있는 구절' : '큐 글에 없는 구절') + ' — ' + phrase};
-  from = i + phrase.length; const at = msAt(q, i, q.dur) + 250 + (end ? 0 : 700); late = Math.max(late, end - at); end = Math.max(end, at) + [...piece].length * TYPE_MS;
+  from = i + phrase.length;
+  if (!piece) continue;   // 쓰는 사이의 조작 짝 — 글을 넣지 않으므로 시간 셈에 들지 않는다(구절 차례만 본다)
+  const at = msAt(q, i, q.dur) + 250 + (end ? 0 : 700); late = Math.max(late, end - at); end = Math.max(end, at) + [...piece].length * TYPE_MS;
  }
  return {end, late, spare: q.dur - 250 - end};
 }
