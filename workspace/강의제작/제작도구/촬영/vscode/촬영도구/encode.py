@@ -28,7 +28,7 @@ hold_used = set()
 # 빼기(환경변수 CUTS = JSON [{segment, from, to, why, cue?, jump?}]): 그 take의 [from, to) ms(녹화 시계)를 화면 · 말 · 움직임에서 함께 뺀다 — HOLDS의 반대.
 # 말 없는 Codex 기다림을 줄이거나, 대본에서 덜어 낸 큐 · 문장을 다시 찍지 않고 덜 때 쓴다(영상 길 18 · 촬영준비 길 7, 07 · 06-2 길이 줄이기).
 # 큐를 통째로 덮는 빼기는 그 큐가 큐 JSON(HYD_CUES)에서 지워져 있어야 하고, 큐의 말 일부를 덮는 빼기는 cue에 그 큐 id를 적고 음성 캐시 기록의 cuts
-# (줄이기.py가 문장을 덜어 내며 남긴 원래 음성의 자른 자리)와 같은 길이여야 한다. 화살표 이동이 경계에 걸리거나, 빼는 동안 화살표 · 펜 그림이 바뀌거나,
+# (줄이기.py가 문장을 덜어 내며 남긴 원래 음성의 자른 자리)와 같은 길이여야 한다. 화살표 이동이 경계에 걸리거나, 빼는 동안 화살표 · 펜 그림 · 글상자가 바뀌거나,
 # 빼는 동안 그은 강조가 뒤에 남거나, 빼기 앞뒤에 떠 있는 화면의 글 · 그림이 바뀌면 멈춘다 — 끊김 없이 이어지는 자리를 다시 고르거나, 알고도 두는 것이면 jump에 까닭을 적는다.
 # wait: true(줄이기.py가 말 없는 Codex 기다림에 단다)면 오른쪽 Codex 칸의 진행 줄이 바뀌는 것은 견주지 않는다.
 cp = os.environ.get('CUTS')
@@ -60,6 +60,14 @@ cue_file = {c['id']: c['text'] for f in filter(None, os.environ.get('HYD_CUES', 
 if cutlist and not cue_file:
     raise RuntimeError('빼기(CUTS)는 큐 JSON(HYD_CUES)과 함께 준다 — 통째로 뺀 큐가 대본에서 지워졌는지 그 파일로 본다')
 norm = lambda s: ' '.join(s.split())
+
+
+def drawn(d):   # 그림 층 기록(timing.json drawings — draw.mjs의 note_) 한 줄을 빼기 검사의 말로. 꼴은 둘이다: 펜 그림 {pen, op, ids?}, 글상자 {note: 띄운 줄 수(0이면 걷기)}
+    if 'op' in d:
+        return f"펜 그림 {d['op']} {d.get('ids') or ''}({d['time']}ms)"
+    if 'note' in d:
+        return f"글상자 {'걷기' if d['note'] == 0 else str(d['note']) + '줄 띄우기'}({d['time']}ms)"
+    raise RuntimeError(f"그림 층 기록의 꼴을 모른다(draw.mjs note_가 남기는 펜 그림 · 글상자가 아님) — 큐 {d.get('cue')} {d.get('time')}ms: {d}")
 
 
 def show(frames, at):   # 그 시각에 떠 있는 화면
@@ -161,7 +169,7 @@ for spec in specs:
         p0, p1 = ptr(f0), ptr(f1)
         if p0 and p1 and max(abs(p0[0] - p1[0]), abs(p0[1] - p1[1])) > 3:
             what.append(f'화살표가 ({p0[0]:.0f},{p0[1]:.0f}) → ({p1[0]:.0f},{p1[1]:.0f})로 뛴다')
-        what += [f"펜 그림 {d['op']} {d.get('ids') or ''}({d['time']}ms)" for d in t.get('drawings', []) if f0 <= d['time'] < f1]
+        what += [drawn(d) for d in t.get('drawings', []) if f0 <= d['time'] < f1]
         what += [f"빼는 자리에서 그은 강조({h['cue']} {h['shape']} {h['start']}~{h['end']}ms)가 뒤에 남는다" for h in t.get('highlights', []) if f0 <= h['start'] < f1 and h['end'] > f1]
         if what and not c.get('jump'):
             problems.append(f"{seg}: 빼기 앞뒤 화면이 이어지지 않는다 — " + ' · '.join(what) + f" — 자리를 다시 고르거나 jump에 까닭을 적는다: {c}")
