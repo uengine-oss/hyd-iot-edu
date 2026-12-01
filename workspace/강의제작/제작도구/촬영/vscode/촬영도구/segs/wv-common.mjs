@@ -128,6 +128,14 @@ export async function closeTab(c, ctx, name) {
  await c.clickSel('.tabs-container .tab.active .tab-actions .action-label');
  await ctx.waitFor('![...document.querySelectorAll(".tabs-container .tab .label-name")].some(e => e.textContent === ' + JSON.stringify(name) + ')', 8000);
 }
+// 녹화 밖(상태 맞춤): 이름이 name인 편집기 탭 하나를 그 탭의 닫기 단추로 닫는다(앞 탭이 아니어도 된다). p = 페이지.
+// 명령 창에 「View: Close Editor」를 치면 최근에 쓴 「View: Close All Editors」가 먼저 골라져 탭이 모두 닫혔다(wv-reset-11 리허설, 2026-12-01) — 그래서 명령 창을 쓰지 않는다.
+export async function closeTabNamed(p, name) {
+ const n = await p.evaluate(name => { const t = [...document.querySelectorAll('.tabs-container .tab')].filter(x => x.querySelector('.label-name')?.textContent === name); if (t.length === 1) t[0].querySelector('.tab-actions .action-label')?.click(); return t.length; }, name);
+ if (n !== 1) throw Error('편집기 탭 ' + name + '이 ' + n + '개 (segs/wv-common.mjs closeTabNamed)');
+ for (let k = 0; k < 40 && await p.evaluate(name => [...document.querySelectorAll('.tabs-container .tab .label-name')].some(e => e.textContent === name), name); k++) await p.waitForTimeout(200);
+ if (await p.evaluate(name => [...document.querySelectorAll('.tabs-container .tab .label-name')].some(e => e.textContent === name), name)) throw Error('편집기 탭 ' + name + '이 닫히지 않음 (segs/wv-common.mjs closeTabNamed)');
+}
 // 열린 편집기 탭 이름들(앞뒤 차례)
 export const tabs = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent)));
 
@@ -453,7 +461,7 @@ export async function settle(c, ctx, {tabs = null, active = null, top = false, a
  // 화살표 자리를 먼저 적어 둔다 — 명령 창을 여는 누르기가 실제 마우스를 옮기면 그려 둔 화살표도 따라가므로(ui.mjs) 끝에 그 자리로 되돌린다(t-wv-settle3)
  const q0 = await c.serial(() => p.evaluate(() => { const r = document.getElementById('recording-pointer')?.getBoundingClientRect(); return r ? {x: r.x, y: r.y} : null; }));
  if (tabs) {
-  for (const t of await now()) if (!tabs.includes(t)) { await c.serial(() => palette(p, t, true)); await c.serial(() => palette(p, 'View: Close Editor')); }
+  for (const t of await now()) if (!tabs.includes(t)) await c.serial(() => closeTabNamed(p, t));
   for (const t of tabs) if (!(await now()).includes(t)) await c.serial(() => palette(p, t, true));
   const got = await now(); if (got.join() !== tabs.join()) throw Error('녹화 전 상태 맞춤: 편집기 탭이 ' + got.join(' · ') + ' — 앞 take 끝은 ' + tabs.join(' · ') + ' (segs/wv-common.mjs settle)');
  }
