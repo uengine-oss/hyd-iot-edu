@@ -473,6 +473,8 @@ def properties(previous):
     held = set((r['클래스'], r['칸']) for r in rows)
     lost = [(k, c, q) for k, c, q in ASKED_CELLS if k in cls and (k, c) not in held]
     if lost:      # 속성 표는 받지만 끝의 질문 대조에서야 「없음」 · 「답할 수 없음」으로 드러나는 빈 곳 — 속성을 정하는 이 자리에서 말한다(담을지는 내가 정한다)
+        if out[0]['state'] == 'ok':      # 결론 줄만 읽고 지나치지 않게 — 아래 카드가 있다는 것을 결론 줄이 말한다
+            out[0] = R.verdict('warn', f'속성 {{len(rows)}}개가 원자료 행과 맞습니다 — 다만 세 질문이 답을 꺼내는 칸 {{len(lost)}}개를 담지 않았습니다', '아래 카드에서 어느 칸인지 보고, 담을지 내가 정해 Codex에게 말합니다. 담지 않으면 질문 대조에서 그 값이 「없음」이나 「답할 수 없음」으로 나옵니다.')
         out.append(R.cards(f'세 질문이 답을 꺼내는 칸 가운데 속성으로 담지 않은 칸 {{len(lost)}}개', [dict(title=f'{{k}}의 「{{c}}」 칸', kind=k, state='warn', icon='warn', badge='질문 ' + q,
                            lines=[('담지 않으면', f'질문 {{q}}의 답에서 이 값이 「없음」이나 「답할 수 없음」으로 나옵니다', '글')]) for k, c, q in lost],
                            note='틀린 것은 아닙니다 — 무엇을 속성으로 담을지는 내가 정합니다. 다만 질문 대조(python run.py query)는 이 칸을 담은 속성에서 답을 꺼내므로, 기대 답에 이 값을 적었다면 다르다고 나옵니다. '

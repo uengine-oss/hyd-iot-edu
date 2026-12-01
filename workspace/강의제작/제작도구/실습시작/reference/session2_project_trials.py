@@ -731,6 +731,8 @@ def schema_choices(folder, branch):
     def asked_cell_not_kept():      # 질문 2가 값을 꺼내는 칸(센서의 단위 · 한계구분)을 속성으로 담지 않으면: 속성 화면이 그 칸을 알리고(멈추지 않음), 질문 대조에서는 그 값이 달라진다
         hit = cards('properties', '세 질문이 답을 꺼내는 칸 가운데 속성으로 담지 않은 칸')
         assert sorted(c['title'] for c in hit) == ['센서의 「단위」 칸', '센서의 「한계구분」 칸'], hit
+        first = blocks(folder, 'properties')[0]
+        assert first['state'] == 'warn' and '칸 2개를 담지 않았습니다' in first['text'], first
         command(folder, 'run.py', 'parts', '--no-open')
         off = [x for x in states() if x[1] != '같음']
         assert off and all('없음' in a for _, _, a in off), off
