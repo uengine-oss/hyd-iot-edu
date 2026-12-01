@@ -19,8 +19,9 @@
   - 「멈춤」: 말 끝부터 다음 말 시작 사이에서 화면이 그대로(이웃 프레임 차이 0.5 미만)인 가장 긴 길이. 3초 이상이면 `멈춤.json`에 적는다 —
     말도 움직임도 없이 화면이 서 있는 곳(영상 V-14)이라, 쉼넣기 「잘라낼」로 줄일지 그 자리가 따라 해 볼 시간인지 사람이 가른다.
   - 대조판 `판/판_NNN.jpg`: 한 장에 단위 셋, 줄마다 id · 시각 · 변화 · 말 전문 · 프레임 셋(512×288). `단위.json`에 단위 목록을 쓴다.
-  - --미끼 N: 판정자가 실제로 화면과 말을 견주는지 재려고, N개 단위의 말을 멀리 떨어진 다른 단위의 말로 바꿔 판에 그린다.
-    정답은 --미끼답 파일에만 쓴다(출력 폴더 밖에 두어 판정자가 보지 못하게 한다). 판정자는 미끼를 모른 채 판정한다.
+  - --미끼 N: 판정자가 실제로 화면과 말을 견주는지 재려고, N개 단위의 말을 멀리 떨어진 다른 단위(미끼가 아닌 단위)의 말로 바꿔 판에 그린다.
+    판 · 단위.json · 멈춤.json · 화면 출력(후보 줄)은 모두 바뀐 말만 쓰고, 원래 말은 --미끼답 파일의 「원래」에만 쓴다(출력 폴더 밖에 두어
+    판정자가 보지 못하게 한다 — 뽑기 출력을 기록 파일로 남길 때도 출력 폴더 밖에 둔다). 판정자는 미끼를 모른 채 판정한다.
 
 판정.json(판정자가 쓴다): {"본 단위": 수, "걸림": [{"id", "시각", "말", "화면", "갈래", "고칠 말"}], "확인불가": [{"id", "까닭"}]}
   갈래 = 이미 그 상태 | 화면에 없음 | 행위 누락 | 예고 미이행 | 순서 어긋남 | 결과 앞질러 말함 | 화면과 다른 값 · 이름 | 학생 화면과 다름 | 그 밖
@@ -238,8 +239,10 @@ def cmd_뽑기(video, srt, out, args):
     if blocks[-1]['e'] > dur + 0.2:
         fail(f'자막 끝 {blocks[-1]["e"]:.2f}초가 영상 {dur:.2f}초보다 김 — 영상과 자막의 판이 다름')
     units = plan_times(load_units(args, blocks), dur)
-    stall = scan(video, units, dur)
-    decoy = {}
+    # 미끼는 판을 그리기 전에 정하고, 미끼 단위의 글을 바뀐 말로 갈아 끼운 뒤에 후보 · 멈춤 · 판 · 단위.json · 출력을 만든다.
+    # 그래야 원래 말이 판정자가 여는 자리(출력 폴더 · 뽑기 출력)에 남지 않는다 — 07 1201 독립 판정자가 멈춤.json의 「말」과 뽑기 기록의 후보 줄에서
+    # 원래 말을 찾았다. 원래 말은 폴더 밖 미끼 답 파일의 「원래」에만 둔다. 바뀐 말은 미끼가 아닌 단위의 글에서만 빌려, 다른 미끼의 원래 말이 판에 나오지 않게 한다.
+    decoy, orig = {}, {}
     n = int(args.get('미끼') or 0)
     if n:
         if not args.get('미끼답'):
@@ -248,12 +251,20 @@ def cmd_뽑기(video, srt, out, args):
             fail('--미끼답 파일을 출력 폴더 밖에 두어야 판정자가 보지 못한다')
         rng = random.Random(args.get('씨앗') or 7)
         idx = rng.sample(range(len(units)), min(n, len(units)))
+        src = [j for j in range(len(units)) if j not in idx]
+        if not src:
+            fail(f'미끼 {n}개가 단위 {len(units)}개를 다 덮어 바뀐 말을 빌려 올 단위가 없음')
         for i in idx:
-            far = [j for j in range(len(units)) if abs(j - i) >= 20] or [j for j in range(len(units)) if j != i]
+            far = [j for j in src if abs(j - i) >= 20] or src
             decoy[units[i]['id']] = units[rng.choice(far)]['text']
-        Path(args['미끼답']).write_text(json.dumps({'영상': str(video), '미끼': decoy}, ensure_ascii=False, indent=1), encoding='utf-8')
-    draw_sheets(units, out, lambda u: decoy.get(u['id'], u['text']))
-    rows = [{k: v for k, v in u.items() if not k.startswith('_') and k != '창'} | {'text': decoy.get(u['id'], u['text'])} for u in units]
+        for u in units:
+            if u['id'] in decoy:
+                orig[u['id']] = u['text']
+                u['text'] = decoy[u['id']]
+        Path(args['미끼답']).write_text(json.dumps({'영상': str(video), '미끼': decoy, '원래': orig}, ensure_ascii=False, indent=1), encoding='utf-8')
+    stall = scan(video, units, dur)
+    draw_sheets(units, out, lambda u: u['text'])
+    rows = [{k: v for k, v in u.items() if not k.startswith('_') and k != '창'} for u in units]
     (out / '단위.json').write_text(json.dumps({'영상': str(video), '자막': str(srt), '단위': rows}, ensure_ascii=False, indent=1), encoding='utf-8')
     (out / '멈춤.json').write_text(json.dumps(stall, ensure_ascii=False, indent=1), encoding='utf-8')
     print(f'멈춤 후보(말 사이 {STALL}초 넘게 화면이 그대로) {len(stall)} — 멈춤.json')
@@ -308,7 +319,8 @@ def cmd_채점(out, verdict, args):
 
 def cmd_시험():
     """깨뜨린 입력이 잡히는지 본다: ① 정지 화면 위 조작 말 → 후보 ② 움직이는 화면 위 조작 말 → 후보 아님
-    ③ 큐 글과 다른 자막 → 멈춤 ④ 영상보다 긴 자막 → 멈춤 ⑤ 미끼를 놓친 판정 → 채점 불통과 ⑥ 다 잡은 판정 → 통과 ⑦ 말 사이 정지 화면 → 멈춤 ⑧ 말 사이 움직이는 화면 → 멈춤 아님."""
+    ③ 큐 글과 다른 자막 → 멈춤 ④ 영상보다 긴 자막 → 멈춤 ⑤ 미끼를 놓친 판정 → 채점 불통과 ⑥ 다 잡은 판정 → 통과 ⑦ 말 사이 정지 화면 → 멈춤 ⑧ 말 사이 움직이는 화면 → 멈춤 아님
+    ⑨ 미끼의 원래 말 → 출력 폴더 · 뽑기 출력에 없고 미끼 답 파일에만 있음."""
     tmp = Path(tempfile.mkdtemp(prefix='화면대조_시험_'))
     ff = tool('ffmpeg')
     v = tmp / 'v.mp4'
@@ -355,6 +367,23 @@ def cmd_시험():
     st = {x['id'] for x in json.loads((tmp / 'o5' / '멈춤.json').read_text(encoding='utf-8'))}
     ok.append(('⑦ 말 사이 4초 정지 화면은 멈춤 후보', '#1' in st))
     ok.append(('⑧ 말 사이 3초 움직이는 화면은 멈춤 아님', '#3' not in st))
+    # ⑨ 미끼의 원래 말이 판정자가 여는 자리(출력 폴더의 글 파일 · 뽑기 출력)에 하나도 없다. #1은 정지 화면 위 조작 말이라 원래 말 그대로면
+    # 멈춤.json(말 사이 4초 정지)과 후보 줄에 찍히는 단위다 — 씨앗 6 · 9 · 13은 #1을 미끼로 고른다(옛 길은 여기서 원래 말을 흘렸다).
+    # 원래 말이 답 파일에는 있는지도 함께 본다(찾는 법이 실제로 찾는지).
+    import contextlib, io
+    s3 = tmp / 's3.srt'
+    s3.write_text('1@00:00:00,500 --> 00:00:01,000@저장 버튼을 누르겠습니다.@@2@00:00:05,000 --> 00:00:05,800@여기는 설명이에요.@@'
+                  '3@00:00:06,500 --> 00:00:08,000@색을 파란색으로 바꿀게요.@@4@00:00:11,000 --> 00:00:11,500@끝입니다.@'.replace('@', chr(10)), encoding='utf-8')
+    for seed in ('6', '9', '13'):
+        key6, o6, said = tmp / f'답6_{seed}.json', tmp / f'o6_{seed}', io.StringIO()
+        with contextlib.redirect_stdout(said):
+            cmd_뽑기(str(v), str(s3), str(o6), {'미끼': 2, '미끼답': str(key6), '씨앗': seed})
+        ans = json.loads(key6.read_text(encoding='utf-8'))
+        seen = said.getvalue() + ''.join(f.read_text(encoding='utf-8') for f in o6.rglob('*.json'))
+        leak = [i for i, t in ans['원래'].items() if t in seen]
+        stall6 = {x['id'] for x in json.loads((o6 / '멈춤.json').read_text(encoding='utf-8'))}
+        ok.append((f'⑨ 미끼 원래 말이 출력 폴더 · 뽑기 출력에 없음(씨앗 {seed}, 미끼 {sorted(ans["원래"])})', len(ans['원래']) == 2 and '#1' in ans['원래']
+                   and '#1' in stall6 and not leak and all(t in key6.read_text(encoding='utf-8') for t in ans['원래'].values())))
     shutil.rmtree(tmp, ignore_errors=True)
     for name, r in ok:
         print(('통과 ' if r else '실패 ') + name)
