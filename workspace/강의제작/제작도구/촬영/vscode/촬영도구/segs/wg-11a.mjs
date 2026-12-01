@@ -5,7 +5,7 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 export default seg({name: 'wg-11a', page: 0, kind: 'ask', guide: 'g3', next: 'wg-11b: 기대 답 1번 고치기 부탁',
  cues: [
   {id: 'wg1151', at: '그 표에 한 줄만 더하면', steps: [[null, inp]]},
-  {id: 'wg1152', at: '이름은 status로 해 달라고', steps: [[null, along('⑮', [['이름은 status로 해 달라고', '이름은 status,'], ['자료형은 글자, 필수는 아니라고', '필수는 아니야.'], ['떼어 낸 센서에는 떼어 냄이라고', '적을 거야.'], ['지우지 않고 남겨 두려는']])]]},
+  {id: 'wg1152', at: '상태를 담을 속성을 더하고', steps: [[null, along('⑮', [['상태를 담을 속성을 더하고', '이름은 status,'], ['자료형은 글자, 필수는 아니오로', '「아니오」로.'], ['떼어 낸 센서에는 떼어 냄이라고', '적을 거야.'], ['지우지 않고 남겨 두려는']])]]},
   {id: 'wg1166'},
   {hold: {lines: [], allow: ['schema_additions.csv']}},
  ]});

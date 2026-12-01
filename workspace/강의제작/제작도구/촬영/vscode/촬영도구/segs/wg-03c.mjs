@@ -9,7 +9,7 @@ export default seg({name: 'wg-03c', page: 0, kind: 'ask', guide: null, note: {li
  cues: [
   {id: 'wg0355', at: '1번 표에서 TS1 줄을', steps: [[null, X(f.table, 'box', {clipOk: true})], [null, XK(f.row, 'band', {clipOk: true})], ['이 줄 하나만 원자료에서', open('sensors.csv', 2)], ['센서 표에서 HYD-01의 TS1 줄을', L(f.line, 'band')],
    ['이 센서가 붙은 구성 요소와', LP(f.line, f.seat, 'underline', {keep: true})], ['재는 물리량,', LP(f.line, f.qty, 'underline', {keep: true})], ['한계 세 칸이', LP(f.line, f.limit, 'underline', {keep: true})], ['맞게 찾아왔어요', clr], [END, inp]]},
-  {id: 'wg0361', at: '이어서 2번입니다', steps: [[null, along('②', [{at: '이어서 2번입니다', do: N(2, 'box')}, ['교체 부품을 원자료에서', '보여 줘.'], ['표는 모델에 있는 구성 요소마다', '이름으로,'], ['부품은 사내 품번으로', '적어 줘.'], ['부품이 없는 구성 요소는', '남겨 줘.'], ['파일은 이번에도']])]]},
+  {id: 'wg0361', at: '이어서 2번입니다', steps: [[null, along('②', [{at: '이어서 2번입니다', do: N(2, 'box')}, ['교체 부품을 원자료에서', '보여 줘.'], ['표는 모델에 있는 구성 요소마다', '이름으로,'], ['부품은 사내 품번으로', '적어 줘.'], ['다른 번호로 적힌 부품은', '바꿔 줘.'], ['부품이 없는 구성 요소는', '남겨 줘.'], ['파일은 이번에도']])]]},
   {id: 'wg0365', at: '3번은 리턴 필터라는', steps: [[null, N(3, 'box')], [END, clr]]},
   {hold: {lines: []}},
  ]});

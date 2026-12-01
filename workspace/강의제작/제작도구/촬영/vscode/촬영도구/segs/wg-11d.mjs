@@ -6,7 +6,7 @@ const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, 
 const n = F.wg1156;
 export default seg({name: 'wg-11d', page: 0, kind: 'ask', guide: 'g3', next: 'wg-11e: 상태 조각 보기 · 부탁 ⑲',
  cues: [
-  {id: 'wg1156', at: '리턴 필터를 쓰는 설비 가운데', steps: [[null, all(open('expected.csv', 3), LP(n.h07, n.status, 'underline'))], ['팬 진동 센서의 상태가 떼어 냄으로', ED(n.ts, 'underline')], ['새 번호로 묻는 줄도', L(n.added, 'band')], ['기대 답에 상태가 생겼으니', pause(0)], [null, along('⑱', [['1번 쿼리도 그 상태를 돌려주게']])]]},
+  {id: 'wg1156', at: '리턴 필터를 쓰는 설비 가운데', steps: [[null, all(open('expected.csv', 3), LP(n.h07, n.status, 'underline'))], ['팬 진동 센서의 상태가 떼어 냄으로', ED(n.ts, 'underline')], ['새 번호로 묻는 줄도', L(n.added, 'band')], ['기대 답에 상태가 생겼으니', pause(0)], [null, along('⑱', [['1번 쿼리도 그 상태를 돌려주게', '고쳐 줘.'], ['열 이름은 기대 답에 적은 대로']])]]},
   {id: 'wg1173'},
   {hold: {lines: [], allow: ['query.cypher']}},
  ]});

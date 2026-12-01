@@ -482,9 +482,18 @@ export const composerText = ctx => ctx.serial(async () => {
 export async function codexSubmit(c, ctx) {
  await c.gate();
  if (await c.serial(() => ctx.p.evaluate(zoneInPage)) !== 'codex') throw Error((ctx.cueId ?? '(큐 밖)') + ': 입력 초점이 Codex가 아님 — Enter를 보내지 않고 멈춤 (segs/lab-common.mjs codexSubmit)');
+ const text = await composerText(ctx);
  const since = Date.now(); await c.serial(() => ctx.p.keyboard.press('Enter')); ctx.report?.push({cue: ctx.cueId, op: 'key', target: 'Enter', zone: 'codex', fail: false});
+ noteSent(since, text);
  return since;
 }
+// 보낸 부탁의 머리 글 — codexDone이 그 부탁이 든 대화 기록만 읽게 한다. 같은 계정(CODEX_HOME)으로 다른 대화가 같은 때 돌면 그 대화의 task_complete를
+// 우리 답으로 잘못 읽었다(07 r1201f-wg07a: 같은 때 돈 다른 시험 대화의 끝남을 읽어, 보낸 지 1초 만에 답이 왔다고 보고 구간을 끝냈다 — 2026-12-01).
+// 보낸 뒤 멈춘 take를 잇는 길(WG_SINCE)은 남겨 둔 보낸 시각과 머리 글로 noteSent를 다시 부른다.
+let SENT = null;
+export const sentHead = text => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+export const noteSent = (since, text) => { SENT = {since, head: sentHead(text)}; };
+export const lastSent = () => SENT;
 // 응답이 끝나기를 기다린다(촬영준비 길 9): 화면이 아니라 <CODEX_HOME>/sessions의 rollout 기록에서 since 뒤의 task_complete를 찾는다.
 // CODEX_HOME은 웹 VS Code 서버를 켠 값(촬영준비 길 1)을 실행할 때 환경변수로 준다(CODEX_HOME=… ./run.sh rec …).
 // 돌려주는 값 = {message: 끝난 답, used: 계정 한도 사용률 %, ms: 보낸 뒤 걸린 시간, file}. 기록에 오류 사건이 있으면 그 글로 멈춘다(한도 · 로그인).
@@ -493,25 +502,30 @@ export async function codexDone(since) {
  const home = process.env.CODEX_HOME;
  if (!home) throw Error('CODEX_HOME 없음 — 웹 VS Code 서버를 켠 값(촬영준비 길 1)을 CODEX_HOME=… ./run.sh 앞에 준다 (segs/lab-common.mjs codexDone)');
  const root = home.replace(/\\/g, '/') + '/sessions';
- let seen = [];
+ const head = SENT && SENT.since === since ? SENT.head : null;
+ let seen = null;   // 우리 대화(head가 없으면 마지막으로 읽은 대화)의 보낸 뒤 사건들
  for (const rel of await fs.readdir(root, {recursive: true})) {
   const file = root + '/' + rel.replace(/\\/g, '/');
   // 같은 대화에 이어 보낸 부탁은 그 대화의 기록 파일 끝에 덧붙는데, Windows는 Codex가 열어 둔 채 쓰는 파일의 수정 시각을 바로 갱신하지 않는다
   // (ws01e-r1: 마지막 기록 15:58:37인데 파일 시각은 15:54:12 — 「보낸 뒤 바뀐 파일」만 읽어 답이 끝난 것을 3분 동안 못 찾고 멈췄다, 2026-11-27).
   // 그래서 파일은 여섯 시간 안에 바뀐 것을 넓게 읽고, 보낸 뒤의 기록인지는 아래 줄마다의 시각으로만 가린다.
   if (!/rollout-[^/]*\.jsonl$/.test(file) || (await fs.stat(file)).mtimeMs < since - 6 * 3600e3) continue;
-  let used = null; seen = [];
+  let used = null, mine = !head, events = [];
   for (const line of (await fs.readFile(file, 'utf8')).split('\n')) {
    if (!line.trim()) continue;
    let o; try { o = JSON.parse(line); } catch { continue; }   // 쓰는 중인 마지막 줄
-   if (Date.parse(o.timestamp) < since - 2000) continue;
-   const p = o.payload ?? {}; seen.push(p.type ?? o.type);
+   const t = Date.parse(o.timestamp);
+   if (t < since - 2000) continue;
+   const p = o.payload ?? {};
+   // 우리가 보낸 부탁이 든 대화만 읽는다(위 SENT). 다른 시험이 같은 부탁 글을 보낼 수 있으므로, 보낸 뒤 15초 안에 기록된 부탁 줄만 우리 것으로 본다.
+   if (!mine) { if (t <= since + 15000 && o.type === 'response_item' && p.type === 'message' && p.role === 'user' && sentHead((p.content ?? []).map(x => x?.text ?? '').join(' ')).includes(head)) { mine = true; seen = events; } continue; }
+   events.push(p.type ?? o.type); if (!head) seen = events;
    if (p.rate_limits?.primary) used = p.rate_limits.primary.used_percent;
    if (o.type === 'event_msg' && /error/.test(p.type ?? '')) throw Error('Codex 오류 사건 ' + p.type + ': ' + String(p.message ?? JSON.stringify(p)).slice(0, 400) + ' (' + file + ')');
    if (o.type === 'event_msg' && p.type === 'task_complete') return {done: true, message: p.last_agent_message, used, ms: Date.parse(o.timestamp) - since, file};
   }
  }
- return {done: false, seen};
+ return {done: false, seen: seen ?? (head ? ['(보낸 부탁 「' + head + '」이 든 대화 기록을 아직 못 찾음)'] : [])};
 }
 export async function codexWait(ctx, since, timeout = 180000) {
  for (;;) {

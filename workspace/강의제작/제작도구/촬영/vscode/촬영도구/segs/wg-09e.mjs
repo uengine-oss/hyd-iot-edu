@@ -5,7 +5,7 @@ import * as W from './wg-common.mjs';
 const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
 export default seg({name: 'wg-09e', page: 0, kind: 'ask', guide: 'g2', next: 'wg-09f: 넓힌 쿼리 읽기',
  cues: [
-  {id: 'wg0954', at: '다른 번호를 모아 둔 목록 속성에', steps: [[null, X(F.wg1005.why, 'underline')], ['들어 있다고 하네요', X(F.wg1005.link, 'underline', {clipOk: true})], ['까닭을 알았으니', pause(0)], [null, along('⑫', [['다른 번호로도 찾게 넓혀 달라고', '넓혀 줘.'], ['찾는 자리는 부품에 모아 둔', '목록에서만 찾고,'], ['여러 덩어리로 나누지 말고', '쓰고,'], ['없는 번호면 아무것도 안 나오게']])]]},
+  {id: 'wg0954', at: '다른 번호를 모아 둔 목록 속성에', steps: [[null, X(F.wg1005.why, 'underline')], ['들어 있다고 하네요', X(F.wg1005.link, 'underline', {clipOk: true})], ['까닭을 알았으니', pause(0)], [null, along('⑫', [['다른 번호로도 찾게 넓혀 달라고', '넓혀 줘.'], ['찾는 자리는 부품에 모아 둔', '목록에서만 찾고,'], ['여러 덩어리로 나누지 말고', '쓰고,'], ['없는 번호면 아무것도 안 나오게', '돌려줘.'], ['열 이름은 지금 그대로']])]]},
   {id: 'wg0958'},
   {hold: {lines: [], allow: ['query.cypher']}},
  ]});

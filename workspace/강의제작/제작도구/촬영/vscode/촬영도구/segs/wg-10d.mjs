@@ -7,6 +7,6 @@ const m = F.wg1055;
 export default seg({name: 'wg-10d', page: 0, kind: 'view', guide: 'g3', next: 'wg-10e: 결정 적기 부탁',
  cues: [
   {id: 'wg1055', at: '답을 보면, 남길 경우', steps: [[null, X(m.table, 'box', {clipOk: true})], ['HYD-07은 리턴 필터를', XK(m.keepA, 'band', {clipOk: true})], ['지우면 HYD-07 줄이', XK(m.dropA, 'band', {clipOk: true})],
-   ['센서는 남기면', X(m.keepS, 'band', {clipOk: true})], ['지우면 센서가 하나', XK(m.dropS, 'band', {clipOk: true})], ['센서를 상태로 남기려면', X(m.schema, 'underline', {clipOk: true})], ['Codex의 추천은', X(m.pick, 'underline', {clipOk: true})]]},
+   ['센서는 남기면', X(m.keepS, 'band', {clipOk: true})], ['지우면 센서가 하나', XK(m.dropS, 'band', {clipOk: true})], ['센서를 상태로 남기려면', XR(m.schema, m.keepS, 'underline')], ['Codex의 추천은', all(XL(m.keepS), X(m.pick, 'underline', {clipOk: true}))]]},   // 「스키마에 더 정할 것」은 넷째 칸이라 칸 밖 — 표를 옆으로 굴려 짚고 추천 앞에서 되돌린다(r1201f-wg10c 답, 리허설 d1201f-wg10d)
   {id: 'wg1056', at: '이유는 아까 본 수정본에', steps: [[END, inp]]},
  ]});

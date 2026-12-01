@@ -4,6 +4,6 @@ import * as W from './wg-common.mjs';
 const {seg, END, E, N, P, PE, XE, rootE, open, closeTab, tab, unfold, fold, ED, EDin, LP, L, LS, EDL, edSee, gotoLine, cmd, enter, ran, T, termEnsure, along, inp, send, IU, X, XK, XR, XL, codexE, R, see, pin, f5, openMore, note, noteOff, all, clr, pause, TOP, TOPS, TITLE, FIND: F} = W;
 export default seg({name: 'wg-09a', page: 0, kind: 'ask', guide: 'g2', next: 'wg-09b: 3번 쿼리 읽기',
  cues: [
-  {id: 'wg0951', at: '먼저 작게 해 보자고', steps: [[null, along('⑩', [['먼저 작게 해 보자고', '해 보자.'], ['첫 조각으로 사내 품번 하나를']])]]},
+  {id: 'wg0951', at: '먼저 작게 해 보자고', steps: [[null, along('⑩', [['먼저 작게 해 보자고', '해 보자.'], ['첫 조각으로 사내 품번 하나를', '더해 줘.'], ['열 이름은 이번에도']])]]},
   {hold: {lines: [], allow: ['query.cypher']}},
  ]});
