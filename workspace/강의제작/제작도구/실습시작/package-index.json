@@ -41,10 +41,10 @@
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "설계한 온톨로지를 그래프 DB에 구현하고 검증하기",
-      "version": "v40-practical",
+      "version": "v41-practical",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "bd1aab7969057ae03fc80afd82bc7af553e67a98c7ffb7a0d805c9d372c0eeca",
+      "sha256": "04a158cb60d06e7f59002ab76b4deb43b569fdc57a4acd607d71a5d4959f2d9a",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "랩 DB 준비하기",
@@ -65,7 +65,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "b70e2bf2cad18667a14d628e1b63ec5bb7c9b5a6f4e4e7d03942948cab76a061"
+        "sha256": "ba0152dcc4a58b73290f4113e4170c4cb2ff77e57164c9f53dd11d755cb1e306"
       }
     },
     {
@@ -73,10 +73,10 @@
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "설비 정보를 체계화하는 온톨로지 직접 설계하기",
-      "version": "v40-practical",
+      "version": "v41-practical",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "cee6640749431b984780e2f1105e56d3852c277f9806030bf94b3b70db3ea998",
+      "sha256": "a45bd47a172314c3577d10735969adecc2435923d1c105cd06759245eb5ae4dc",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -97,7 +97,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "c65131cd9949007c836dbe300eb76ae3b0972958843bac8083b7af494d3b372c"
+        "sha256": "4bd7091f394a4539bab344d97c8c5257347d480dc7c23c6f71bcd7c7d9ca7261"
       }
     },
     {
@@ -229,10 +229,10 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "설계한 온톨로지를 그래프 DB에 구현하고 검증하기",
-      "version": "v72-lab",
+      "version": "v73-lab",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "947a9584bb39cdb4a8e023c6e568444973ddccc6f721f06fa6c0e1dd268c2437",
+      "sha256": "e651ef692d5df7bac243a1bbaf99d3003baec6554480e92867bbeda6048350a5",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "랩 DB 준비하기",
@@ -251,7 +251,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "d1c4f07567ae37bd88d0fb478ada4e3a060455de1b1278ff78046c314147a61d"
+        "sha256": "a6d992b28c84b65d0a9f73982a0a0b5a77e75e259433148615d4a56b77a7e91b"
       }
     },
     {
@@ -259,10 +259,10 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "설비 정보를 체계화하는 온톨로지 직접 설계하기",
-      "version": "v72-lab",
+      "version": "v73-lab",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "6e3fb685abc441e4ba8d200b97fcaa483e2d01f2714360dd080c239df5685aea",
+      "sha256": "2caaeca029d8a18e66a8664c15104e5656d89fd60406bd75a65c72d2b51da168",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -279,7 +279,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "ea5451a6ec563105613c86c97087165dafbe8739e031f568776b0a3e09f178e7"
+        "sha256": "5ad566de1f0ac42df2f78abf44a2d5c2d59e536c7ad458d924abd5cfb1ce3784"
       }
     },
     {

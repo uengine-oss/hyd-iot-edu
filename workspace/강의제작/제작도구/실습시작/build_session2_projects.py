@@ -24,10 +24,13 @@ import session2_graph_project as GP
 DEST = ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩'
 # 실전반 두 랩은 같은 생성 길에 공장 규모 자료와 끝의 구매팀 응용만 얹는다(코딩랩 K-10 — session2_factory*.py). 통합반 산출물은 과정 인자의 기본값으로 예전과 같은 바이트가 나온다.
 COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v40-practical', 'graph-lab': 'v40-practical'})}
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v41-practical', 'graph-lab': 'v41-practical'})}
 # 그래프 랩 v33-lab(2026-11-18): 장난감 시험 two_turn에서 AI가 「다 해 줘」에 기능 파일 둘을 한 번에 고치고 update.cypher에 불용 설비 처리(정할 지점)를 학생 선택 없이 써 넣어, 랩별 경계 두 줄을 더함(GRAPH_RULE). 설계 랩은 v32-lab 그대로다.
 # v34-lab(2026-11-18): 학생 역 리허설(판정/리허설_i2v32_ontology.md · 리허설_i2v33_graph.md)의 막힐 자리 — 기대 답 틀의 칸 뜻(기준 단위 · 질문 3 항목), 가이드 문장 여덟 곳, 칸 수가 다른 CSV 줄을 파일:줄로 짚고 멈춤.
-VERSIONS = {'ontology-lab': 'v72-lab', 'graph-lab': 'v72-lab'}
+# v73-lab(통합반 두 랩) · v41-practical(실전반 두 랩) — 2026-12-02, 랩을 만들지 않은 검토자가 v72를 학생 자리에서 끝까지 따라 해 낸 지적 12건(판정/검토_v72_학생자리.md → 판정/랩고침_v73_1202.md): 가이드의 토글 밖 문장만 고쳤다 —
+#   그래프 13 확인에 구조 검사가 걸렸을 때 갈 길(카드 → 12단계 쿼리 고침 → reset · update · export · check), 04 물을 대상을 고르는 잣대, 12 센서를 남긴 갈래에만 드는 항목의 조건, 설계 03 · 06 · 07의 줄 꼴 · 펌프 줄 · 결정 줄 · 단위 카드 확인, 두 랩 01의 영어 메뉴 이름과 결과 화면 다시 여는 법.
+#   랩 폴더 · 완성본 · 「정답 보기」 토글은 v72와 같은 바이트다.
+VERSIONS = {'ontology-lab': 'v73-lab', 'graph-lab': 'v73-lab'}
 # v72-lab(통합반 두 랩) · v40-practical(실전반 두 랩) — 2026-12-01 밤, 랩을 만들지 않은 검토자 둘이 v71을 학생 자리에서 읽어 낸 지적(판정/검토_v71_ontology_학생자리.md · 검토_v71_graph_학생자리.md → 판정/랩고침_v72_1201.md,
 #   사용자 「현장에서도 잘되도록 … 영상에서만 잘되면끝이아님」 · 「안나와도 교정을 할수잇는 수준」 · 「가드레일을 더 견고하게 … 해피패스아닌선에서」):
 #   스스로 바로잡기 — Docker에 닿지 못한 랩 DB 준비가 제공 코드의 줄과 Docker의 영어 오류 대신 할 일을 말한다(lab_db.DockerOff — 공용 원본, 그래프 랩은 run.py의 「확인 필요」로),
