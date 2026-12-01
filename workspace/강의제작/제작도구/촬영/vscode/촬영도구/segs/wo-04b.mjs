@@ -15,7 +15,7 @@ export default W.seg('04b', {ring: 'm3', items: ['todo'], check: (c, ctx) => W.R
  return W.waitFor(c, ctx, since, [
   ['wo0456', async () => {
    await W.note(c, 'prop');
-   await atPhrase(ctx, '걸리는 줄이 없다고'); await c.emph({note: 1}, {shape: 'underline', phrase: '걸리는 줄 0'});
+   await atPhrase(ctx, '빈 줄이 없다고'); await c.emph({note: 1}, {shape: 'underline', phrase: '빈 줄 0'});
    await atPhrase(ctx, '서른 줄이'); await c.emph({note: 2}, {shape: 'underline', phrase: '걸리는 줄 30'});
   }, '속성 표 답을 보면'],
   ['wo0457', async () => {

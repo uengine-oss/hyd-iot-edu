@@ -8,8 +8,8 @@ export default W.seg('02c', {ring: 'm1', note: 'cq', check: (c, ctx) => W.RESUME
  if (since == null) {
   await ctx.say('wo0254', async () => {
    await W.cxMark(c, ctx, 'a1T', 'box', {frac: 0.15});
-   await atPhrase(ctx, '줄 끝마다 파일 이름과'); await W.cxMark(c, ctx, 'a1Ev', 'underline', {scroll: false, keep: true});   // 표 테두리를 둔 채 — 두 구절이 1초 남짓 사이라 테두리만 따로 두면 곧 지워진다(11-30 녹화 「되풀이된 꼴」)
-   await atPhrase(ctx, '펌프는 적힌 번호만'); await W.cxMark(c, ctx, 'a1Pump', 'underline');
+   await atPhrase(ctx, '줄 끝마다 파일 이름과'); await W.cxRight(c, ctx, 'a1Ev', 'a1T'); await W.cxMark(c, ctx, 'a1Ev', 'underline', {scroll: false, keep: true});   // 표 테두리를 둔 채 — 두 구절이 1초 남짓 사이라 테두리만 따로 두면 곧 지워진다(11-30 녹화 「되풀이된 꼴」)
+   await atPhrase(ctx, '펌프는 적힌 번호만'); await W.cxLeft(c, ctx, 'a1T'); await W.cxMark(c, ctx, 'a1Pump', 'underline');   // 옆으로 굴린 표는 다음 대상 앞에 왼쪽 끝으로(구간 끝은 늘 옆 굴림 0)
    await atPhrase(ctx, '이어서 세 번째 질문을'); await W.click(c, ctx);
   }, {at: '구성 요소마다 한 줄씩이고'});
   since = await W.along(c, ctx, 'wo0266');
