@@ -44,8 +44,9 @@ export const LABS = {
  // 06-1 화면에 나오는 자료 일곱과 AGENTS.md 1 ~ 8행은 v68과 바이트까지 같다. ZIP은 git 9f2199dba의 판을 녹화 원본 자리에 꺼내 둔 것(메인 2026-11-30).
  wv: {dir: 'D:/HYD-Practice/wvp-4f7cf853/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v64_4f7cf853.zip', features: 7, cues: '통합_02_06-1_VSCode랩시작하기_큐.json', readme: false},
  // wo = 06-2는 06-1을 찍은 그 폴더에 이어 찍는다(학생이 06-1에서 연 폴더에서 설계를 시작한다). 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
- wo: {dir: 'D:/HYD-Practice/wvp-12a5d8ec/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 7, cues: '통합_02_06-2_온톨로지설계_큐.json', readme: false},
- wg: {dir: 'D:/HYD-Practice/wgp-f8e42da6/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 7, cues: '통합_02_07_그래프구현과검증_큐.json', readme: false},
+ // wo · wg의 ZIP은 녹화한 판(v68-lab)을 녹화 원본 자리에 복사해 둔 것이다(2026-12-01): 산출물의 ZIP은 v69-lab(가드레일)으로 바뀌어 촬영 폴더 지문(12a5d8ec · f8e42da6)과 다르다. 영상 화면에 나오는 빈 틀 · 자료 · AGENTS.md 앞줄은 v69와 같은 바이트다.
+ wo: {dir: 'D:/HYD-Practice/wvp-12a5d8ec/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v68_12a5d8ec.zip', features: 7, cues: '통합_02_06-2_온톨로지설계_큐.json', readme: false},
+ wg: {dir: 'D:/HYD-Practice/wgp-f8e42da6/graph-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_v68_f8e42da6.zip', features: 7, cues: '통합_02_07_그래프구현과검증_큐.json', readme: false},
  // ws = 06-2 4장을 랩 한 바퀴 5분으로 줄인 예시(판정/샘플5분_대본.md). 폴더는 06-2 2 · 3장을 학생 역 Codex로 마친 상태로 만든 뒤 쓰고(app/features의 표를 Codex가 채웠다), 그 상태의 사본을 옆 폴더 _3장끝/에 둔다.
  // resetLab은 output/을 지우므로 첫 구간(결과 화면) 전에 녹화 밖에서 python run.py design을 다시 돌린다. 요청 구간을 다시 찍으려면 _3장끝/의 features를 되돌려 놓는다.
  ws: {dir: 'D:/HYD-Practice/wsp-c9e8ebbb/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 6, cues: '통합_02_샘플5분_큐.json', readme: false},

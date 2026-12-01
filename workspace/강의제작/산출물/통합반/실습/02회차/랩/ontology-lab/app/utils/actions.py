@@ -25,8 +25,10 @@ def numbers(text):
 
 def same(expected, actual):
     """대조 화면은 적은 글을 그대로 보이고, 같음 여부는 조각의 순서와 숫자 표기(35 = 35.0)를 떼고 견준다 — 그 사실은 대조 표 아래 SAME_NOTE로 밝힌다.
-    「 / 」로 이은 묶음(한 공급사의 견적 여럿처럼 값 한 벌이 여럿인 답)은 묶음끼리 견준다 — 묶음의 차례는 떼지만, 값이 묶음을 넘어 섞이면 다르다."""
-    bundles = lambda text: sorted(norm(numbers(b)) for b in str(text or '').split(' / '))
+    「 / 」로 이은 묶음(한 공급사의 견적 여럿처럼 값 한 벌이 여럿인 답)은 묶음끼리 견준다 — 묶음의 차례는 떼지만, 값이 묶음을 넘어 섞이면 다르다.
+    일련번호와 그 뒤의 (지금) · (지난) 사이를 띄어 쓴 것은 붙여 쓴 것과 같게 본다(「KP-1904-221 (지금)」 = 「KP-1904-221(지금)」) — 표시는 바로 앞 조각에만 붙으므로, 지금과 지난을 바꿔 적은 답은 그대로 다르다."""
+    tight = lambda text: re.sub(r'\s+(?=\((?:지금|지난)\))', '', str(text or ''))
+    bundles = lambda text: sorted(norm(numbers(b)) for b in tight(text).split(' / '))
     return bundles(expected) == bundles(actual)
 
 
@@ -228,6 +230,9 @@ def expected_form(rows, lines):
     assets = set(r['설비코드'] for r in src('equipment.csv'))
     places = set(r['구성요소'] for r in src('components.csv')) | set(x for x in [getattr(M, 'ASSET_WIDE', '')] if x)
     sensors = set(f"{r['설비코드']}:{r['태그']}" for r in src('sensors.csv'))
+    tags = {}      # 설비 코드 → 그 설비의 센서 태그들(질문 1의 답에 올 수 있는 글)
+    for r in src('sensors.csv'):
+        tags.setdefault(r['설비코드'], set()).add(r['태그'])
     parts = set(r['품번'] for r in src('spare_parts.csv'))
     marks = set(r['다른표기'] for r in src('part_aliases.csv') if r['사내품번'] in parts)      # 질문 3이 사내 품번과 함께 찾는 글(모델의 「다른표기」와 같은 값)
     try:
@@ -248,6 +253,9 @@ def expected_form(rows, lines):
                 say(M.josa(f'항목 「{item}」', '은/는') + ' 구성 요소 목록에 적힌 구성 요소 이름이 아닙니다', '항목 칸에는 그 설비의 구성 요소 이름을 원자료에 적힌 그대로 적습니다(그 자리에 달린 장치를 묻는 줄이면 「구성 요소 이름 실물」)')
             elif split and item.endswith('실물') and answer != '없음' and not all(p.endswith(('(지금)', '(지난)')) for p in pieces):
                 say('실물을 클래스로 따로 둔 스키마인데 기대_답의 일련번호에 (지금) · (지난)이 붙지 않았습니다', '기대_답 칸에는 「일련번호(지금)」 · 「일련번호(지난)」 꼴로 적습니다')
+            elif not item.endswith('실물') and answer != '없음' and [w for w in re.split(r'[·,\s]+', answer) if w and w not in tags.get(asked, ())]:
+                say(f'기대_답에 {asked}의 센서 태그가 아닌 글이 있습니다 — ' + ' · '.join([w for w in re.split(r'[·,\s]+', answer) if w and w not in tags.get(asked, ())][:4]),
+                    '기대_답 칸에는 그 구성 요소에 붙은 센서의 태그만 「 · 」로 이어 적습니다(센서 목록의 태그 칸에 적힌 글자 그대로). 센서가 없는 구성 요소는 다른 말을 붙이지 않고 「없음」 한 낱말로 적습니다')
         elif q == '2':
             if asked in sensors or asked in assets:
                 say(f'물을_값 「{asked}」에 물리량 이름이 아니라 센서나 설비가 적혀 있습니다', '물을_값 칸에는 물리량 이름을 적고, 센서 하나의 값을 보는 줄이면 그 센서를 항목 칸에 설비코드:태그로 적습니다')
@@ -432,6 +440,11 @@ def properties_before():
                          '빈 줄이 왜 비었는지는 그 줄을 열어 보거나 Codex에게 원자료 줄로 물어봅니다. 속성 표를 적은 뒤 이 명령을 다시 실행하면 내가 정한 속성을 원자료에 대어 본 화면이 나옵니다.')]
 
 
+# 세 질문이 답을 꺼내는 원자료 칸(M.answers가 그 칸을 담은 속성으로 찾는다) — (클래스, 칸, 질문)
+ASKED_CELLS = [('설비', '설비코드', '1 · 2 · 3'), ('구성 요소', '구성요소', '1'), ('센서', '태그', '1 · 2'), ('물리량', '물리량', '2'),
+               ('센서', '단위', '2'), ('센서', '정상값', '2'), ('센서', '한계', '2'), ('센서', '한계구분', '2'), ('부품', '품번', '3')]
+
+
 def properties(previous):
     cls, props, rows = guarded(M.properties_view)
     if not rows:
@@ -447,6 +460,15 @@ def properties(previous):
            R.verdict('ok', f'속성 {len(rows)}개가 원자료 행과 모두 맞습니다', '필수로 정한 속성은 모든 행에 값이 있고, 값은 정한 자료형으로 읽힙니다.'),
            R.cards('내가 정한 스키마 — 클래스마다 속성(왼쪽)과 그 속성에 들어갈 원자료의 첫 값(오른쪽 끝)', cards,
                    note='속성 이름 · 원자료 칸 · 자료형 · 필수는 스키마이고, 줄 끝의 값은 그 스키마대로 옮겨질 인스턴스 데이터의 한 예입니다.', wide=True)]
+    held = set((r['클래스'], r['칸']) for r in rows)
+    lost = [(k, c, q) for k, c, q in ASKED_CELLS if k in cls and (k, c) not in held]
+    if lost:      # 속성 표는 받지만 끝의 질문 대조에서야 「없음」 · 「답할 수 없음」으로 드러나는 빈 곳 — 속성을 정하는 이 자리에서 말한다(담을지는 내가 정한다)
+        if out[0]['state'] == 'ok':      # 결론 줄만 읽고 지나치지 않게 — 아래 카드가 있다는 것을 결론 줄이 말한다
+            out[0] = R.verdict('warn', f'속성 {len(rows)}개가 원자료 행과 맞습니다 — 다만 세 질문이 답을 꺼내는 칸 {len(lost)}개를 담지 않았습니다', '아래 카드에서 어느 칸인지 보고, 담을지 내가 정해 Codex에게 말합니다. 담지 않으면 질문 대조에서 그 값이 「없음」이나 「답할 수 없음」으로 나옵니다.')
+        out.append(R.cards(f'세 질문이 답을 꺼내는 칸 가운데 속성으로 담지 않은 칸 {len(lost)}개', [dict(title=f'{k}의 「{c}」 칸', kind=k, state='warn', icon='warn', badge='질문 ' + q,
+                           lines=[('담지 않으면', f'질문 {q}의 답에서 이 값이 「없음」이나 「답할 수 없음」으로 나옵니다', '글')]) for k, c, q in lost],
+                           note='틀린 것은 아닙니다 — 무엇을 속성으로 담을지는 내가 정합니다. 다만 질문 대조(python run.py query)는 이 칸을 담은 속성에서 답을 꺼내므로, 기대 답에 이 값을 적었다면 다르다고 나옵니다. '
+                                '담으려면 Codex에게 이 카드를 보여 주고 「이 칸을 그 클래스의 속성으로 더해 줘. 자료형과 필수는 내가 정할게」라고 부탁합니다.', wide=True))
     if bad:
         out.append(R.cards('원자료와 어긋나는 속성', [dict(title=f"{r['클래스']}의 {r['속성']}", kind=r['클래스'], state='bad', icon='warn',
                            badge=' · '.join(x for x in [f"필수인데 빈 행 {len(r['빈칸'])}" if r['필수'] and r['빈칸'] else '', f"{r['자료형']}로 읽을 수 없는 값 {len(r['안맞음'])}" if r['안맞음'] else ''] if x),

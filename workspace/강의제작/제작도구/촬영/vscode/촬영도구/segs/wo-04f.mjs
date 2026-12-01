@@ -4,7 +4,7 @@ import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 let since = null;
 export default W.seg('04f', {ring: 'm3', items: ['todo'], check: async (c, ctx) => { since = await W.sentAt(ctx, 'wo0463'); }}, async (c, ctx) => {
- const r = await W.waitFor(c, ctx, since, [['wo0394']]);
+ const r = await W.waitFor(c, ctx, since);   // 기다리는 동안 하던 화살표 방향 곁말 wo0394는 2026-12-01 합성 뒤 덜었다
  await ctx.say('wo0464', () => W.py(c, ctx, 'relations'), {at: 'python run.py relations를'});
  return {...r, since: null, waitedFor: 'wo0463'};
 });

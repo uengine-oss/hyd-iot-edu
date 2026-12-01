@@ -25,8 +25,10 @@ def numbers(text):
 
 def same(expected, actual):
     """대조 화면은 적은 글을 그대로 보이고, 같음 여부는 조각의 순서와 숫자 표기(35 = 35.0)를 떼고 견준다 — 그 사실은 대조 표 아래 SAME_NOTE로 밝힌다.
-    「 / 」로 이은 묶음(한 공급사의 견적 여럿처럼 값 한 벌이 여럿인 답)은 묶음끼리 견준다 — 묶음의 차례는 떼지만, 값이 묶음을 넘어 섞이면 다르다."""
-    bundles = lambda text: sorted(norm(numbers(b)) for b in str(text or '').split(' / '))
+    「 / 」로 이은 묶음(한 공급사의 견적 여럿처럼 값 한 벌이 여럿인 답)은 묶음끼리 견준다 — 묶음의 차례는 떼지만, 값이 묶음을 넘어 섞이면 다르다.
+    일련번호와 그 뒤의 (지금) · (지난) 사이를 띄어 쓴 것은 붙여 쓴 것과 같게 본다(「KP-1904-221 (지금)」 = 「KP-1904-221(지금)」) — 표시는 바로 앞 조각에만 붙으므로, 지금과 지난을 바꿔 적은 답은 그대로 다르다."""
+    tight = lambda text: re.sub(r'\s+(?=\((?:지금|지난)\))', '', str(text or ''))
+    bundles = lambda text: sorted(norm(numbers(b)) for b in tight(text).split(' / '))
     return bundles(expected) == bundles(actual)
 
 
@@ -186,9 +188,42 @@ def start(previous):
             ] + browser()
 
 
+def expected_lines():
+    text, _ = R.read_text(HERE / 'app/features/expected.csv')
+    return [i for i, x in enumerate(text.splitlines(), 1) if x.strip() and not x.lstrip().startswith('#')][1:]      # 기대 답 행의 편집기 줄 번호
+
+
+def pair_form(rows, lines):
+    """기대 답 줄마다 볼_열과 기대_답의 꼴이 서로 맞는지 — [(파일:줄, 질문, 어긋난 곳, 이렇게 적습니다)]. 값이 맞는지는 보지 않는다(그것은 쿼리 결과와의 대조가 본다).
+    「열+열」 줄은 조각마다 「값=값」 짝이어야 하고, 열 하나인 줄에는 짝이 없어야 한다. 이 꼴이 어긋난 줄은 쿼리가 맞아도 대조에서 「다름」이 된다."""
+    out = []
+    for line, r in zip(lines, rows):
+        cols = [c.strip() for c in str(r.get('볼_열') or '').split('+')]
+        answer = str(r.get('기대_답') or '').strip()
+        pieces = [x.strip() for x in re.split(r'\s*·\s*', answer) if x.strip()]
+        say = lambda what, fix: out.append((f'app/features/expected.csv:{line}', str(r.get('질문') or '').strip(), what, fix))
+        if len(cols) > 1 and answer != '0줄':
+            odd = [x for x in pieces if x.count('=') != len(cols) - 1]
+            if odd:
+                say(f'볼_열 「{r["볼_열"]}」은 두 열을 짝지어 견주는 줄인데, 기대_답의 조각 「{odd[0]}」이 「값=값」 짝이 아닙니다' + (f'(이런 조각 {len(odd)}개)' if len(odd) > 1 else ''),
+                    f'쿼리 결과 줄마다 「{cols[0]}의 값={cols[-1]}의 값」을 하나씩 다 적어 「 · 」로 잇습니다 — 왼쪽 값이 같아도 짝마다 다시 적습니다(「오일 쿨러=TS1 · 오일 쿨러=TS2」, 「오일 쿨러=TS1 · TS2」는 아님). '
+                    '쿼리가 0행을 돌려줄 줄이면 「0줄」, 설명 한 줄만 돌려줄 줄이면 볼_열을 그 설명이 담길 열 이름 하나로 바꿉니다')
+        elif len(cols) == 1 and any('=' in x for x in pieces):
+            say(f'볼_열 「{r["볼_열"]}」은 열 하나인데 기대_답에 「값=값」 짝이 적혀 있습니다', '두 열을 짝지어 견주려면 볼_열을 「열+열」로 적고, 한 열만 보려면 기대_답에 그 열의 값만 「 · 」로 이어 적습니다')
+    return out
+
+
+def pair_cards(off):
+    return R.cards(f'볼_열과 꼴이 맞지 않는 기대 답 줄 {len(off)}곳', [dict(title=where, badge='질문 ' + q, state='bad', icon='warn', lines=[('어긋난 곳', what, '글'), ('이렇게 적습니다', fix, '글')]) for where, q, what, fix in off[:24]], wide=True,
+                   note='값이 맞는지가 아니라 볼_열과 기대_답의 꼴이 서로 맞는지만 본 것입니다. 꼴이 어긋난 줄은 쿼리가 맞아도 대조에서 「다름」이 됩니다. '
+                        '이 카드를 Codex에게 보여 주고, 기대 답의 값은 그대로 둔 채 꼴만 맞게 고쳐 달라고 합니다.')
+
+
 def expected(previous):
     rows = expected_rows(['질문', '물을_값', '볼_열', '기대_답', '근거'], ['질문', '물을_값', '볼_열'])
-    return [R.verdict('info', f'기대 답 {len(rows)}줄을 정했습니다', '쿼리 결과를 이 답과 견줍니다.'),
+    off = pair_form(rows, expected_lines())
+    return [R.verdict('bad', f'기대 답 {len(rows)}줄 가운데 볼_열과 꼴이 맞지 않는 줄 {len(off)}곳', '아래 카드에서 어떻게 적어야 하는지 보고 그 줄을 고칩니다.') if off else
+            R.verdict('info', f'기대 답 {len(rows)}줄을 정했습니다', '쿼리 결과를 이 답과 견줍니다.')] + ([pair_cards(off)] if off else []) + [
             question_cards(rows, lambda r: r['물을_값'] + ' → ' + r['볼_열']),
             R.folded(R.table('내가 정한 기대 답', ['질문', '물을_값', '볼_열', '기대_답', '근거'], rows))]
 
@@ -519,7 +554,9 @@ def ask_question(number):
     if absent:
         blocks.insert(0, R.cards('기대 답의 볼_열이 쿼리 결과에 없습니다', [dict(title=where, badge=f'없는 열: {lost}', state='bad', icon='warn',
                                  lines=[('기대 답이 보려는 열', wanted), ('쿼리가 돌려준 열', had), ('쿼리', f'app/features/query.cypher:{line}')]) for where, wanted, lost, had in absent],
-                                 note='쿼리가 그 열을 돌려주게 고치거나(RETURN … AS 열 이름), 기대 답의 볼_열을 쿼리가 돌려주는 열 이름으로 맞춥니다. 다른 줄은 아래에서 그대로 견줬습니다.'))
+                                 note='값이 틀린 것이 아니라 열 이름이 달라 견주지 못한 것입니다. 결과 화면은 볼_열에 적은 이름과 글자까지 같은 열을 쿼리 결과에서 찾습니다(「설비+상태」면 「설비」 열과 「상태」 열 둘). '
+                                      f'이 카드를 Codex에게 붙여 넣고 이렇게 부탁합니다: 「app/features/query.cypher 질문 {number}의 결과 열 이름(RETURN의 AS 뒤)을 기대 답 표의 볼_열에 적은 이름과 글자까지 같게 바꿔 줘. 쿼리의 다른 곳과 기대 답은 그대로 둬.」 '
+                                      '볼_열을 잘못 적은 것이면 기대 답의 그 칸을 고칩니다. 다른 줄은 아래에서 그대로 견줬습니다.'))
     if exp:
         blocks.insert(0, R.compare(f'질문 {number} 기대 답 ↔ 쿼리 결과(볼_열의 값)', '짝', exp, act, ['답'], same=same_answer,
                                    note=SAME_NOTE + ' 볼_열을 「열+열」로 적은 줄은 결과 줄마다 두 열의 값을 「=」로 짝지어 견줍니다(값이 같아도 짝이 다르면 다름). ' + (f'볼_열에서 빈 글자 {blanks}칸을 값 없음(null)과 같은 「없음」으로 견줬습니다. 쿼리가 값이 없는 칸을 빈 글자로 바꾸고 있습니다 — 값 없음은 null로 돌려주는 편이 다른 쿼리와 섞이지 않습니다.' if blanks else '')))
@@ -529,7 +566,12 @@ def ask_question(number):
                                  lines=[('쿼리', f'app/features/query.cypher:{line}'), ('견준 것', f'{k}(날짜 속성) ↔ {lit}(글자)', '글')]) for k, lit in texted],
                                  note='랩 DB에서 이 속성은 날짜이고, 따옴표로 적은 값은 글자입니다. 날짜와 글자는 자료형이 달라 견준 조건이 참이 되지 않으므로, 이 조건에 걸린 줄은 오류 없이 모두 걸러집니다. '
                                       "글자를 date('2026-10-15')처럼 날짜로 바꿔 견줍니다."))
-    return [tally(blocks)] + blocks + browser()
+    head = tally(blocks)
+    if absent:      # 「같음 0/3」만으로는 값이 틀린 것으로 읽힌다 — 열 이름이 달라 견주지 못한 줄이라는 것과 두 쪽의 열 이름을 결론 줄이 말한다
+        head = dict(head, detail=f'쿼리 결과에 볼_열 이름과 같은 열이 없어 견주지 못한 줄 {len(absent)}줄 — 없는 열: {" · ".join(dict.fromkeys(a[2] for a in absent))} / 쿼리가 돌려준 열: {absent[0][3]}. '
+                                  '값이 아니라 열 이름이 다른 것입니다. 바로 아래 카드를 Codex에게 붙여 넣어 쿼리의 결과 열 이름을 맞춥니다.')
+    off = pair_form(rows, [at[id(r)] for r in rows])
+    return [head] + ([pair_cards(off)] if off else []) + blocks + browser()
 
 
 def q1(previous):
