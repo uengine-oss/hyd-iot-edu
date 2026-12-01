@@ -1,11 +1,10 @@
-// 06-2 구간 02b(첫 페이지 — Codex 요청 ①, 리허설은 WO_NOSEND=1): 부탁 ①을 쓰면서 말하고 보냄 → 기다리는 동안 기대 답이 왜 먼저인지 · decisions.csv의 두 줄 → 답이 설 때까지.
-// 시작: 02a 끝(입력 초점 Codex). 끝: ① 답이 다 선 화면.
+// 06-2 구간 02b(첫 페이지 — Codex 요청 ①, 새 대화의 첫 부탁 · 리허설은 WO_NOSEND=1): 부탁 ①(1번 정답)을 쓰면서 말하고 보냄 → 기다리는 동안 decisions.csv의 두 줄(늘) → 답이 설 때까지.
+// 시작: 02a 끝(11-30 take r1130-wo02a — 입력 초점 Codex, Codex 칸은 빈 새 대화). 끝: ① 답이 다 선 화면.
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
-export default W.seg('02b', {ring: 'm1', note: 'cq'}, async (c, ctx, G) => {
+export default W.seg('02b', {ring: 'm1', note: 'cq'}, async (c, ctx) => {
  const since = W.RESUME ?? await W.along(c, ctx, 'wo0261');
  return W.waitFor(c, ctx, since, [
-  ['wo0252', async () => { await W.guideRing(G, 'm2'); await W.speechEnd(ctx); await W.guideRing(G, 'm1'); }, '미리 적어 둔 답을 기대 답이라고'],
   ['wo0256', async () => {
    await W.open(c, ctx, 'app/features/decisions.csv');
    await atPhrase(ctx, '첫 줄은 구성 요소 자리와'); await W.mark(c, ctx, 4);

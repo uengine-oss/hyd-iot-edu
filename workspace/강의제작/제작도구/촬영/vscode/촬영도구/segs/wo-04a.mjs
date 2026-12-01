@@ -1,5 +1,5 @@
-// 06-2 구간 04a(첫 페이지 — Codex 요청 ⑤, 리허설은 WO_NOSEND=1): Codex 입력칸 → 부탁 ⑤를 쓰면서 말하고 보냄 → 기다리는 동안 겹친 13 · 14행(일련번호 · 비고) · 자리와 실물(301호 글상자) · 「뒤에서」 표시 · PS1의 단위(bar · MPa) · 답에서 볼 것 → 답이 설 때까지.
-// 시작: 03e 끝 화면(03f는 둘째 페이지). 끝: ⑤ 답이 다 선 화면, 길잡이 옆에 「HYD-02 펌프 13 · 14행 — 뒤에서」.
+// 06-2 구간 04a(첫 페이지 — Codex 요청 ⑥, 리허설은 WO_NOSEND=1): Codex 입력칸 → 부탁 ⑥(속성 표에서 정할 것)을 쓰면서 말하고 보냄 → 기다리는 동안(늘) 겹친 13 · 14행(일련번호 · 비고) · 자리와 실물(301호 글상자) · 「뒤에서」 표시 · PS1의 단위(bar · MPa) → 답이 설 때까지.
+// 시작: 03e 끝 화면(03f는 둘째 페이지). 끝: ⑥ 답이 다 선 화면, 길잡이 옆에 「HYD-02 펌프 13 · 14행 — 뒤에서」. (2026-12-01: wo0395를 빼고 wo0452는 04b 첫 큐로 옮김)
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 export default W.seg('04a', {ring: 'm3'}, async (c, ctx, G) => {
@@ -9,7 +9,6 @@ export default W.seg('04a', {ring: 'm3'}, async (c, ctx, G) => {
   since = await W.along(c, ctx, 'wo0467');
  }
  return W.waitFor(c, ctx, since, [
-  ['wo0395'],
   ['wo0362', async () => {
    await W.open(c, ctx, 'data/components.csv'); await W.markAll(c, ctx, [13, 14]);
    await atPhrase(ctx, '뒤쪽의 일련번호를 보세요'); await W.markAll(c, ctx, [13, 14], {cell: 4, shape: 'underline'});
@@ -30,6 +29,5 @@ export default W.seg('04a', {ring: 'm3'}, async (c, ctx, G) => {
    await atPhrase(ctx, 'HYD-03만 단위가 MPa'); await W.mark(c, ctx, 25); await W.mark(c, ctx, 25, {cell: 5, shape: 'underline', keep: true, point: false}); await W.mark(c, ctx, 25, {cell: 6, shape: 'underline', keep: true, point: false});
    await atPhrase(ctx, '우리 질문은 설비끼리'); await c.clearEmph();
   }, 'PS1을 설비마다 찾아볼게요'],
-  ['wo0452'],
  ]);
 });

@@ -1,13 +1,7 @@
-// 06-2 구간 02e(첫 페이지): expected.csv에 들어간 줄 → 터미널에 python run.py expected. Codex 부탁 없음.
-// 시작: 02d 끝. 끝: 터미널에 expected 결과 — 다음은 02f(PAGE=1, F5).
-import {atPhrase} from './lab-common.mjs';
+// 06-2 구간 02e(첫 페이지 — Codex 요청 ③, 리허설은 WO_NOSEND=1): 부탁 ③(기대 답 적기)을 쓰면서 말하고 보냄 → 기다리는 동안 기대 답을 어디에 쓰는지(늘, 길잡이 끝 칸) → 답이 설 때까지. Codex가 expected.csv를 쓴다.
+// 시작: 02d 끝(part_aliases.csv가 앞에 있는 화면). 끝: ③ 답이 다 선 화면. (옛 02d — 2026-12-01 부탁 나눔으로 이름이 밀림)
 import * as W from './wo-common.mjs';
-const F = 'app/features/expected.csv';
-export default W.seg('02e', {ring: 'm1', note: 'cq', check: async () => { const d = await W.dataRows(F); if (d.last < d.first) throw Error('expected.csv에 데이터 줄이 없음 — ② 답(Codex가 적었는지 · 되물었는지)을 본다'); }}, async (c, ctx) => {
- await ctx.say('wo0259', async () => {
-  await W.open(c, ctx, F); const d = await W.dataRows(F), [, last] = await W.visibleLines(c, ctx);
-  await c.emph(await W.ln(c, ctx, d.first, {to: Math.min(d.last, last)}), {shape: 'band'});
-  await atPhrase(ctx, '명령으로 한꺼번에'); await c.note(null);   // 역량 질문 글상자가 터미널 위에 떠 있어 치는 명령이 글상자 뒤에 가렸다(r1130-wo02eb) — 터미널로 가기 전에 걷는다(3장 첫머리에서 걷던 것을 여기로 당김)
-  await W.py(c, ctx, 'expected', '터미널에 python run.py expected', '뒤에 붙인 expected가');
- }, {at: 'expected에 첫 번째와'});
+export default W.seg('02e', {ring: 'm1', note: 'cq'}, async (c, ctx) => {
+ const since = W.RESUME ?? await W.along(c, ctx, 'wo0255');
+ return W.waitFor(c, ctx, since, [['wo0257', () => c.emph({pen: 'm5'}, {shape: 'box'}), '그림의 마지막 칸에서']]);
 });

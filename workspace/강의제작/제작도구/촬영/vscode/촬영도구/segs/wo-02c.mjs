@@ -1,19 +1,20 @@
-// 06-2 구간 02c(첫 페이지): ① 답 보기 — 표 셋 · 2번의 「정할 곳」 · 1번 펌프 줄 · 3번 씰 키트 줄을 원자료(components.csv 23행 · part_aliases.csv 2행)와 맞춰 본다. Codex 부탁 없음.
-// 시작: 02b 끝(① 답이 선 화면). 답을 짚는 글은 wo-common.mjs FIND(a1*) — 녹화한 답에 맞춘다.
+// 06-2 구간 02c(첫 페이지 — Codex 요청 ②, 리허설은 WO_NOSEND=1): ① 답 보기(1번 표 · 근거 칸 · 펌프 일련번호) → Codex 입력칸 → 부탁 ②(3번 정답)를 쓰면서 말하고 보냄 → 기다리는 동안 왜 답이 먼저인가(늘, 길잡이 둘째 칸) → 답이 설 때까지.
+// 시작: 02b 끝(① 답이 선 화면). 끝: ② 답이 다 선 화면. 답을 짚는 글은 wo-common.mjs FIND(a1*) — 녹화한 ① 답에 맞춘다.
+// 답 보기와 다음 부탁을 한 구간에 둔다 — 답 보기가 Codex 칸 안에서만 끝나 파일을 열지 않는다(고침 목록 5절).
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
-export default W.seg('02c', {ring: 'm1', note: 'cq', check: (c, ctx) => W.cx(c, ctx, 'a1T1')}, async (c, ctx) => {
- await ctx.say('wo0254', async () => {
-  await W.cxMark(c, ctx, 'a1T1', 'band');
-  await atPhrase(ctx, '두 번째 질문은'); await W.cxMark(c, ctx, 'a1T2', 'band');
-  await atPhrase(ctx, '정할 문제라고'); await W.cxMark(c, ctx, 'a1Q2Note', 'underline');
-  await atPhrase(ctx, '펌프는 번호를'); await W.cxMark(c, ctx, 'a1Pump', 'underline');
-  await atPhrase(ctx, '세 번째 질문에서는'); await W.cxMark(c, ctx, 'a1T3', 'band');
-  await atPhrase(ctx, '세 대 가운데'); await W.cxRight(c, ctx, 'a1SealEv', 'a1Seal'); await W.cxMark(c, ctx, 'a1Seal', 'band', {scroll: false});   // (T3 표를 이미 들였으니 다시 들이지 않는다 — 화살표가 한 번 더 오가는 1.5초 동안 말이 지나가, 씰 키트 줄의 띠가 0.0초만 떴다: r1130-wo02c) 근거 칸이 답 칸 오른쪽 밖이면 옆으로 굴려 보인다 — 표가 답 칸보다 넓어 「HYD-03 · 23행」이 화면에 없었다(리허설 rh30-wo02c)
-  await atPhrase(ctx, '교체부품 칸에'); await W.open(c, ctx, 'data/components.csv'); await W.mark(c, ctx, 23);   // 「근거가 구성 요소 표 23행」에서 열면 답의 씰 키트 줄 띠가 뜨자마자 화살표가 떠나 지워졌다 — 그 줄을 말하는 동안은 답에 두고, 칸을 말할 때 표를 연다
-  await W.mark(c, ctx, 23, {cell: 3, shape: 'underline', keep: true});   // 표가 열리고 23행을 들이는 데 3초쯤 걸려 말이 이미 PS-4510에 와 있다 — 띠와 밑줄을 함께 둔다(띠만 0.4초 떴다 지워졌다)
-  await atPhrase(ctx, '품번 표예요'); await W.open(c, ctx, 'data/part_aliases.csv');
-  await atPhrase(ctx, '2행을 보니'); await W.mark(c, ctx, 2);
-  await atPhrase(ctx, '여러분이 받은 답은'); await W.cxLeft(c, ctx, 'a1Seal'); await c.clearEmph();
- }, {at: '줄 끝마다 파일 이름과'});
+export default W.seg('02c', {ring: 'm1', note: 'cq', check: (c, ctx) => W.RESUME == null ? W.cx(c, ctx, 'a1T') : null}, async (c, ctx, G) => {
+ let since = W.RESUME;
+ if (since == null) {
+  await ctx.say('wo0254', async () => {
+   await W.cxMark(c, ctx, 'a1T', 'box', {frac: 0.15});
+   await atPhrase(ctx, '줄 끝마다 파일 이름과'); await W.cxMark(c, ctx, 'a1Ev', 'underline', {scroll: false, keep: true});   // 표 테두리를 둔 채 — 두 구절이 1초 남짓 사이라 테두리만 따로 두면 곧 지워진다(11-30 녹화 「되풀이된 꼴」)
+   await atPhrase(ctx, '펌프는 적힌 번호만'); await W.cxMark(c, ctx, 'a1Pump', 'underline');
+   await atPhrase(ctx, '이어서 세 번째 질문을'); await W.click(c, ctx);
+  }, {at: '구성 요소마다 한 줄씩이고'});
+  since = await W.along(c, ctx, 'wo0266');
+ }
+ return W.waitFor(c, ctx, since, [
+  ['wo0252', async () => { await W.guideRing(G, 'm2'); await W.speechEnd(ctx); await W.guideRing(G, 'm1'); }, '미리 적어 둔 답을 기대 답이라고'],
+ ]);
 });

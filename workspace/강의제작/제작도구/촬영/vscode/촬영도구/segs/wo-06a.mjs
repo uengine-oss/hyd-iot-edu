@@ -1,5 +1,5 @@
-// 06-2 구간 06a(첫 페이지): decisions 5행 → sensors.csv의 온도 센서 열세 줄 · TS1 네 줄(정상값 46) → 재는 곳마다 나누기로 → Codex 입력칸. Codex 부탁 없음(다음 06b가 ⑩을 보낸다).
-// 시작: 05e 끝. 끝: 입력 초점 Codex.
+// 06-2 구간 06a(첫 페이지): decisions 5행 → sensors.csv의 온도 센서 열세 줄 · TS1 네 줄(정상값 46) → 재는 곳마다 나누기로 → Codex 입력칸. Codex 부탁 없음(다음 06b가 ⑭를 보낸다).
+// 시작: 05i 끝. 끝: 입력 초점 Codex.
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 const S = 'data/sensors.csv';

@@ -1,14 +1,18 @@
-// 06-2 구간 06e(둘째 페이지 — PAGE=1): Codex가 일하는 동안. F5(말 앞) → 「자리 5 · 실물 6」 → 그림의 HYD-02 펌프 자리와 실물 둘 → 자리 이름 「주 펌프 (A)」. Codex 부탁 없음.
-// 시작: 둘째 페이지에 관계와 카디널리티 화면(04g 끝). 끝: 구성 요소 이름과 실물 화면 — 다음은 06f(첫 페이지).
-// Codex가 그 사이 제 명령으로 결과 파일을 덮어썼으면 F5가 06d의 names 결과로 되돌려 읽는다(take 폴더 결과화면_되돌림.json).
+// 06-2 구간 06e(첫 페이지): ⑮가 더한 expected.csv의 2번 줄 묶음 → 묶음마다 센서 목록 줄 → 탱크 유온의 HYD-07 값 줄 → Codex 입력칸. Codex 부탁 없음(다음 06f가 ⑯을 보낸다).
+// 시작: 06d 끝(⑮ 답이 선 화면). 끝: 입력 초점 Codex. 줄은 PICK(exp2 · tankH07)로 고른다 — Codex가 적은 파일에 맞춘다. (옛 06c — 결정 표는 06c로 나뉨)
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
-export default W.seg('06e', {ring: 'm3', from: 'relations', f5: 'names'}, async (c, ctx) => {
- const P = W.PICK, nodeAt = id => c.serial(() => ctx.p.evaluate(id => { const e = document.querySelector('g.n[data-id="' + CSS.escape(id) + '"]'); if (!e) return {error: '그림에 노드 없음: ' + id}; const b = e.getBoundingClientRect(); return {x: b.x + b.width / 2, y: b.y + b.height / 2}; }, id)).then(r => { if (r.error) throw Error(ctx.cueId + ': ' + r.error + ' — PICK.seat02를 본다 (segs/wo-06e.mjs)'); return r; });
- await W.always(c, ctx, 'wo0560', async () => {
-  await W.top(c);
-  await atPhrase(ctx, '그림을 보면 HYD-02의 펌프 자리에'); await W.pageTo(c, ctx, () => nodeAt(P.seat02 + '|KP-1902-551'));
-  await c.emph(W.node(P.seat02), {shape: 'box'}); await c.emph(W.node(P.seat02 + '|KP-2603-114'), {shape: 'box', keep: true, point: false}); await c.emph(W.node(P.seat02 + '|KP-1902-551'), {shape: 'box', keep: true, point: false});
-  await atPhrase(ctx, '주 펌프 (A)로 나왔는데'); await c.emph({sel: 'g.n[data-id="' + P.seat02 + '"] text.t'}, {shape: 'underline'});
- }, '구성 요소 자리 다섯 곳에');
+const E = 'app/features/expected.csv';
+export default W.seg('06e', {ring: 'm3'}, async (c, ctx) => {
+ // 말이 16초에 짚을 곳이 셋이라 파일을 말보다 먼저 열어 2번 줄들을 들인다(11-30 「되풀이된 꼴」)
+ await W.open(c, ctx, E); const ns = await W.linesHas(ctx, E, x => x.startsWith(W.PICK.exp2));
+ if (!ns.length) throw Error('wo0657: expected.csv에 2번 질문 줄이 없음 — ⑮ 답을 본다 (segs/wo-06e.mjs)');
+ const lists = await W.linesHas(ctx, E, x => x.startsWith(W.PICK.exp2) && x.split(',')[2] === '');   // 항목이 빈 줄 = 묶음마다 센서 목록 줄(expected.csv 1행 설명)
+ await W.reveal(c, ctx, ns[0], Math.min(ns.at(-1), ns[0] + 20));
+ await ctx.say('wo0657', async () => {
+  const [, last] = await W.visibleLines(c, ctx); await c.emph(await W.ln(c, ctx, ns[0], {to: Math.min(ns.at(-1), last)}), {shape: 'band'});
+  await atPhrase(ctx, '센서 목록 줄이'); await W.markAll(c, ctx, lists, {shape: 'underline', keep: true});
+  await atPhrase(ctx, '탱크 유온 묶음에는 이동식'); await W.mark(c, ctx, await W.lineOf(ctx, E, W.PICK.tankH07), {shape: 'underline', keep: true});
+  await atPhrase(ctx, '이제 규칙을 코드에 넣어 달라고'); await W.click(c, ctx);
+ }, {at: '기대 답에 두 번째 질문 줄들이'});
 });

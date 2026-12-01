@@ -3,7 +3,7 @@
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 const F = 'app/features/classes.csv';
-export default W.seg('03e', {ring: 'm3', check: async () => { const d = await W.dataRows(F); if (d.last < d.first) throw Error('classes.csv에 데이터 줄이 없음 — ④ 답(Codex가 적었는지 · 되물었는지)을 본다'); }}, async (c, ctx) => {
+export default W.seg('03e', {ring: 'm3', check: async () => { const d = await W.dataRows(F); if (d.last < d.first) throw Error('classes.csv에 데이터 줄이 없음 — ⑤ 답(Codex가 적었는지 · 되물었는지)을 본다'); }}, async (c, ctx) => {
  await ctx.say('wo0358', async () => {
   await W.open(c, ctx, F); const d = await W.dataRows(F);
   await W.mark(c, ctx, d.head, {cell: 1, shape: 'box'});

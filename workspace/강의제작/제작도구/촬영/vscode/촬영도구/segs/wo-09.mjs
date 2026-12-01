@@ -1,5 +1,5 @@
 // 06-2 구간 09(첫 페이지): 새 질문은 학생이 — 길잡이의 굽은 화살표 → equipment.csv 설치일 칸 → 「스스로 해 보기」 글상자를 한 줄씩. Codex 부탁 없음(㉮ ㉯는 보내지 않는다).
-// 시작: 08d 끝 화면(08e는 둘째 페이지). 끝: 글상자를 걷은 화면.
+// 시작: 08f 끝 화면(08g는 둘째 페이지). 끝: 글상자를 걷은 화면.
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 export default W.seg('09', {ring: 'm5'}, async (c, ctx, G) => {

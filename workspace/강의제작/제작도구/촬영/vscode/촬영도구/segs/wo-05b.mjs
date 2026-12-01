@@ -1,5 +1,5 @@
-// 06-2 구간 05b(첫 페이지 — Codex 요청 ⑧, 리허설은 WO_NOSEND=1): 부탁 ⑧을 쓰면서 말하고 보냄 → 기다리는 동안 실물을 세우는 값 · 구성 요소 이름 맞추기(2 · 11 · 21행, part_aliases 10행) → 답이 설 때까지.
-// 시작: 05a 끝. 끝: ⑧ 답이 다 선 화면.
+// 06-2 구간 05b(첫 페이지 — Codex 요청 ⑩, 리허설은 WO_NOSEND=1): 부탁 ⑩(담는 길 셋 견주기)을 쓰면서 말하고 보냄 → 기다리는 동안 실물을 세우는 값 · 구성 요소 이름 맞추기(2 · 11 · 21행, part_aliases 10행) → 답이 설 때까지.
+// 시작: 05a 끝. 끝: ⑩ 답이 다 선 화면.
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 export default W.seg('05b', {ring: 'm3'}, async (c, ctx) => {

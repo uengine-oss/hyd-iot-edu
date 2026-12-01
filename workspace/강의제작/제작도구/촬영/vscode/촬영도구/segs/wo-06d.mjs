@@ -1,13 +1,14 @@
-// 06-2 구간 06d(첫 페이지 — Codex 요청 ⑪, 리허설은 WO_NOSEND=1): 부탁 ⑪을 쓰면서 말하고 보냄 → Codex가 코드를 쓰는 동안 FS2 네 줄 확인 · 터미널에 python run.py names. 답을 기다리지 않고 끝난다.
-// 시작: 06c 끝. 끝: 터미널에 names 결과, Codex는 일하는 중 — 다음은 06e(PAGE=1, F5), 그다음 06f가 이 부탁의 답을 이어 기다린다(sentAt).
+// 06-2 구간 06d(첫 페이지 — Codex 요청 ⑮, 리허설은 WO_NOSEND=1): 부탁 ⑮(2번 기대 답 — 온도 묶음 셋)를 쓰면서 말하고 보냄 → 기다리는 동안(늘) quantity_rules.py(화면만) · 갈리는 센서(메모 26 · 27 · 20행) → 답이 설 때까지. Codex가 expected.csv에 2번 줄을 더한다.
+// 시작: 06c 끝(입력 초점 Codex). 끝: ⑮ 답이 다 선 화면. (옛 06b의 기다림 말)
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
 export default W.seg('06d', {ring: 'm3'}, async (c, ctx) => {
- const since = W.RESUME ?? await W.along(c, ctx, 'wo0659');
- await W.always(c, ctx, 'wo0664', async () => {
-  await W.open(c, ctx, 'data/sensors.csv'); await W.reveal(c, ctx, 10, 30); await W.markAll(c, ctx, [10, 20, 30]);   // 10~40행(31줄)은 편집기(30줄)에 한 번에 안 든다 — 40행을 말할 때 한 번 굴려 30 · 40행을 함께 보인다
-  await atPhrase(ctx, '40행 HYD-04의 FS2만'); await W.reveal(c, ctx, 20, 40); await W.markAll(c, ctx, [30, 40]); await W.mark(c, ctx, 40, {cell: 4, shape: 'underline', keep: true, point: false});
- }, 'HYD-01부터 03까지의 FS2는');
- await W.always(c, ctx, 'wo0665', () => W.py(c, ctx, 'names'), 'python run.py names입니다');
- return {since, waiting: 'wo-06f가 이 부탁(wo0659)의 답을 기다린다'};
+ const since = W.RESUME ?? await W.along(c, ctx, 'wo0667');
+ return W.waitFor(c, ctx, since, [
+  ['wo0656', () => W.open(c, ctx, 'app/features/quantity_rules.py'), 'quantity_rules가 그 규칙을'],
+  ['wo0658', async () => {
+   await W.open(c, ctx, 'data/field_notes.md'); await W.markAll(c, ctx, [26, 27]);
+   await atPhrase(ctx, 'HYD-04의 FS2는'); await W.mark(c, ctx, 20);
+  }, '메모에 이 파워팩들은'],
+ ]);
 });
