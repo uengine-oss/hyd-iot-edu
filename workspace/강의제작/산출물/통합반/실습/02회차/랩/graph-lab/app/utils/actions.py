@@ -171,7 +171,7 @@ def browser():
         url = json.loads(C.STATE.read_text(encoding='utf-8')).get('browser')
     except (OSError, ValueError):
         url = None
-    return [R.link('Neo4j Browser에서 이 랩 DB 열기', url, note='연결 창이 뜨면 Database user에 neo4j, Password는 비워 두고 Connect.')] if url else []
+    return [R.link('Neo4j Browser에서 이 랩 DB 열기', url, note='연결 창이 뜨면 Database user에 neo4j를 적고, Password는 비워 둔 채 Connect를 누릅니다.')] if url else []
 
 
 def start(previous):
@@ -182,7 +182,7 @@ def start(previous):
     empty = not any(have.values())
     return [R.verdict('info', '랩 DB가 비어 있습니다 (노드 0개)', f'모델 파일에는 노드 {model["노드"]}개 · 관계 {model["관계"]}개가 있습니다.') if empty else
             R.verdict('ok', f'랩 DB와 모델 파일의 개수가 같습니다 — 노드 {have.get("노드", 0)}개 · 관계 {have.get("관계", 0)}개') if not differ else
-            R.verdict('info', f'랩 DB에 노드 {have.get("노드", 0)}개 · 관계 {have.get("관계", 0)}개', f'모델 파일과 개수가 다른 항목 {len(differ)}개 — 적재나 수정이 반영된 것인지 봅니다.'),
+            R.verdict('info', f'랩 DB에 노드 {have.get("노드", 0)}개 · 관계 {have.get("관계", 0)}개', f'모델 파일과 개수가 다른 항목이 {len(differ)}개 있습니다({" · ".join(differ[:6])}{" 등" if len(differ) > 6 else ""}). 아래 막대에서 그 항목을 보고, 수정본을 반영해 달라진 것인지 확인합니다.'),
             R.count_bars('모델 파일과 지금 랩 DB의 개수', ('모델 파일', '랩 DB'), model, have),
             R.folded(R.table(f'모델 파일({R.rel(path)})과 지금 랩 DB의 개수', ['항목', '모델 파일', '랩 DB'], rows)),
             ] + browser()
@@ -223,7 +223,7 @@ def expected(previous):
     rows = expected_rows(['질문', '물을_값', '볼_열', '기대_답', '근거'], ['질문', '물을_값', '볼_열'])
     off = pair_form(rows, expected_lines())
     return [R.verdict('bad', f'기대 답 {len(rows)}줄 가운데 볼_열과 꼴이 맞지 않는 줄 {len(off)}곳', '아래 카드에서 어떻게 적어야 하는지 보고 그 줄을 고칩니다.') if off else
-            R.verdict('info', f'기대 답 {len(rows)}줄을 정했습니다', '쿼리 결과를 이 답과 견줍니다.')] + ([pair_cards(off)] if off else []) + [
+            R.verdict('info', f'기대 답 {len(rows)}줄을 정했습니다', '쿼리 결과를 이 답과 견줍니다. 볼_열은 쿼리 결과에서 견줄 열의 이름입니다.')] + ([pair_cards(off)] if off else []) + [
             question_cards(rows, lambda r: r['물을_값'] + ' → ' + r['볼_열']),
             R.folded(R.table('내가 정한 기대 답', ['질문', '물을_값', '볼_열', '기대_답', '근거'], rows))]
 
@@ -311,7 +311,7 @@ def seek_cards():
         said.append((where, target, ' · '.join(ops) or '찾기 없음'))
     return [R.cards('내 쿼리가 노드를 찾는 법 — DB에 미리 물어본 답', items,
                     note='유일 제약을 건 식별자를 레이블과 함께 적으면 DB가 그 노드를 바로 찾습니다. 레이블 없이 식별자만 적으면 모든 종류의 노드를 하나씩 다 보고, 다른 종류에 같은 식별자가 있으면 그 노드에도 이어집니다.'),
-            R.folded(R.table('DB가 답한 찾는 법 원문(EXPLAIN)', ['쿼리', '넣을 것', 'DB가 쓴 이름'], said,
+            R.folded(R.table('DB가 답한 찾는 법 원문 — 쿼리 앞에 EXPLAIN을 붙여, 실행하지 않고 물어본 답', ['쿼리', '넣을 것', 'DB가 쓴 이름'], said,
                              note='DB가 쓴 이름에 Seek가 있으면 바로 찾는 것이고, Scan이 있으면 하나씩 다 보는 것입니다.'))] if items else []
 
 
@@ -416,7 +416,7 @@ def again(previous):
     cards += [dict(title=str(x), badge='관계가 늘어남', state='bad') for x in moved['늘어난 관계'][:12]]
     cards += [dict(title=f'{x[0]}', badge='관계의 값이 바뀜', state='bad', lines=[(x[1], f'{shown(x[2])} → {shown(x[3])}')]) for x in moved['속성 바뀐 관계'][:12]]
     said = ' · '.join(f'{k} {len(v)}' for k, v in moved.items() if v)
-    return [R.verdict('bad', '다시 넣으니 달라졌습니다 — ' + said, '아래 카드에서 무엇이 달라졌는지 봅니다.') if cards else
+    return [R.verdict('bad', '다시 넣으니 달라졌습니다 — ' + said, '아래 카드에서 무엇이 달라졌는지 봅니다.' + (' 「다시 생김」은 랩 DB에 없던 노드가 모델 파일대로 다시 들어온 것입니다. 수정본을 반영해 지운 노드도 다시 넣으면 이렇게 돌아옵니다.' if moved['늘어난 노드'] else '')) if cards else
             R.verdict('ok', f'다시 넣어도 그대로입니다 — 노드 {n2.get("노드", 0)}개 · 관계 {n2.get("관계", 0)}개, 값도 그대로', '같은 적재를 한 번 더 실행했지만 늘어난 것도, 바뀐 값도 없습니다.'),
             R.count_bars('같은 적재를 한 번 더 — 앞과 뒤의 개수', ('한 번 더 넣기 전', '한 번 더 넣은 뒤'), n1, n2)] + (
             [R.cards('한 번 더 넣어서 달라진 것', cards, wide=True,
@@ -531,7 +531,7 @@ def ask_question(number):
                 walk = None
                 blocks.append(R.cards(head, [dict(title='이 쿼리에서 길을 읽지 못했습니다', icon='warn', state='warn', text=str(e) + ' 그림만 없고, 아래 쿼리 결과와 기대 답 대조는 그대로입니다.')]))
             if walk is not None:
-                blocks.append(R.walk_figure(head, walk, asked, note='쿼리의 MATCH 패턴이 랩 DB에서 실제로 지난 노드와 관계입니다. 굵은 테두리 = 물은 값.')
+                blocks.append(R.walk_figure(head, walk, asked, note='쿼리의 MATCH 패턴이 랩 DB에서 실제로 지난 노드와 관계입니다. 굵은 테두리가 물은 값입니다.')
                               or R.cards(head, [dict(title=asked, icon='warn', state='warn', badge='뒤에서 모두 걸러짐',
                                                      text='앞의 MATCH에 맞는 노드는 있지만, 그 뒤의 절에서 모두 걸러져 쿼리 끝까지 남은 길이 없습니다.') if walk['passed'] else
                                                 dict(title=asked, icon='warn', state='warn', badge='맞는 노드 없음',
@@ -554,7 +554,7 @@ def ask_question(number):
     if absent:
         blocks.insert(0, R.cards('기대 답의 볼_열이 쿼리 결과에 없습니다', [dict(title=where, badge=f'없는 열: {lost}', state='bad', icon='warn',
                                  lines=[('기대 답이 보려는 열', wanted), ('쿼리가 돌려준 열', had), ('쿼리', f'app/features/query.cypher:{line}')]) for where, wanted, lost, had in absent],
-                                 note='값이 틀린 것이 아니라 열 이름이 달라 견주지 못한 것입니다. 결과 화면은 볼_열에 적은 이름과 글자까지 같은 열을 쿼리 결과에서 찾습니다(「설비+상태」면 「설비」 열과 「상태」 열 둘). '
+                                 note='값이 틀린 것이 아니라 열 이름이 달라 견주지 못한 것입니다. 볼_열은 기대 답 표에서 쿼리 결과의 어느 열을 견줄지 적은 칸이고, 결과 화면은 볼_열에 적은 이름과 글자까지 같은 열을 쿼리 결과에서 찾습니다(「설비+상태」면 「설비」 열과 「상태」 열 둘). '
                                       f'이 카드를 Codex에게 붙여 넣고 이렇게 부탁합니다: 「app/features/query.cypher 질문 {number}의 결과 열 이름(RETURN의 AS 뒤)을 기대 답 표의 볼_열에 적은 이름과 글자까지 같게 바꿔 줘. 쿼리의 다른 곳과 기대 답은 그대로 둬.」 '
                                       '볼_열을 잘못 적은 것이면 기대 답의 그 칸을 고칩니다. 다른 줄은 아래에서 그대로 견줬습니다.'))
     if exp:
@@ -653,7 +653,7 @@ def change(previous):
                      note='수정본의 이 줄들은 어느 쿼리도 받지 않아 그래프에 반영되지 않았습니다. 지우지 않고 남기기로 한 줄도, 남긴다는 것을 그래프에 적는 쿼리가 있어야 합니다.')] if lost else []) + (
             [R.cards('DB에서 아무것도 바꾸지 않은 수정본 줄', [dict(title=where, badge=how, state='warn', icon='warn') for where, how in idle],
                      note='이 줄을 받은 쿼리가 맞는 노드를 찾지 못했거나, 이미 반영돼 있어 바꿀 것이 없었습니다. 처음 반영인데 여기 나오면 쿼리가 그 줄의 대상을 무엇으로 찾는지 봅니다.')] if idle else []) + (
-            [R.pair('바뀐 노드를 넣은 직후와 지금으로 나란히', left, right, note='굵은 테두리 = 값이 바뀐 노드(아래 글 = 그때의 값), 점선 = 수정 뒤 사라지는 노드. 16개까지만 그립니다.')] if d['사라진 노드'] or d['늘어난 노드'] else []) + ([R.count_bars('넣은 직후 ↔ 지금 개수', ('넣은 직후', '지금'), R.graph_counts(model), R.graph_counts(after))]
+            [R.pair('바뀐 노드를 넣은 직후와 지금으로 나란히', left, right, note='굵은 테두리는 값이 바뀐 노드이고, 그 아래 글은 그때의 값입니다. 점선은 수정 뒤 사라지는 노드입니다. 노드는 16개까지만 그립니다.')] if d['사라진 노드'] or d['늘어난 노드'] else []) + ([R.count_bars('넣은 직후 ↔ 지금 개수', ('넣은 직후', '지금'), R.graph_counts(model), R.graph_counts(after))]
                                       if len(model['nodes']) != len(after['nodes']) or len(model['rels']) != len(after['rels']) else []) + [
             R.folded(R.table('수정본 줄마다 받은 쿼리와 이번 실행에서 DB가 바꾼 것', ['수정본 줄', '변경', '쿼리', '바뀐 것'], applied)),
             R.folded(R.table('넣은 직후 → 지금', ['바뀜', '개수', '대상'], rows)),
@@ -664,8 +664,8 @@ def sources(previous):
     path, counts = graph_counts()
     _, model = C.model_graph()
     files = [(p.name, len(R.read_table(p))) for p in sorted((HERE / 'data').glob('*.csv'))]
-    return [R.verdict('info', f'사용할 모델에 노드 {counts["노드"]}개 · 관계 {counts["관계"]}개가 있습니다', f'{R.rel(path)} · 원자료 표 {len(files)}개'),
-            R.class_map('사용할 모델 — 종류마다 인스턴스 수와 관계', model, note='상자 = 종류(클래스), 오른쪽 수 = 인스턴스 수, 화살표의 글 = 관계 이름과 수.'),
+    return [R.verdict('info', f'사용할 모델에 노드 {counts["노드"]}개 · 관계 {counts["관계"]}개가 있습니다', f'모델 파일은 {R.rel(path)}이고, 원자료 표는 {len(files)}개입니다.'),
+            R.class_map('사용할 모델 — 종류마다 인스턴스 수와 관계', model, note='상자는 종류(클래스)이고 오른쪽 수는 인스턴스 수입니다. 화살표 위의 글은 관계 이름과 그 관계의 수입니다.'),
             R.counts('원자료 파일마다 행 수', files),
             R.folded(R.counts('사용할 모델: ' + R.rel(path), sorted(counts.items())))]
 
@@ -686,7 +686,7 @@ def export(previous):
     graph = db(C.export_graph)
     save_json('graph.json', graph)
     save_json('schema.json', db(C.schema_in_use))      # 모델의 스키마에 내가 더한 속성(app/features/schema_additions.csv)을 얹은 것
-    return [R.verdict('ok', f'랩 DB의 그래프를 저장했습니다 — 노드 {len(graph["nodes"])}개 · 관계 {len(graph["rels"])}개', 'output/schema.json(종류와 관계) · output/graph.json(노드와 관계)'),
+    return [R.verdict('ok', f'랩 DB의 그래프를 저장했습니다 — 노드 {len(graph["nodes"])}개 · 관계 {len(graph["rels"])}개', '종류와 관계는 output/schema.json에, 노드와 관계는 output/graph.json에 적었습니다.'),
             R.class_map('저장한 그래프 — 종류마다 노드 수와 관계', graph)]
 
 

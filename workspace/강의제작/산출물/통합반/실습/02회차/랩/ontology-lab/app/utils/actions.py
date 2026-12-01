@@ -201,10 +201,12 @@ def table_links(tables):
 def sources(previous):
     tables = dict((p.name, R.read_table(p)) for p in sorted((HERE / 'data').glob('*.csv')))
     rows = [(name, len(t)) for name, t in tables.items()]
-    out = [R.verdict('info', f'원자료 표 {len(rows)}개 · {sum(n for _, n in rows)}행을 읽었습니다', '표와 표는 같은 값이 나오는 칸으로 이어집니다.'),
+    links = table_links(tables)
+    shared = [label for _, _, label, _ in links if ' ' not in label]      # 두 표에서 이름까지 같은 칸(설비코드처럼) — 결론 줄이 드는 예
+    out = [R.verdict('info', f'원자료 표 {len(rows)}개 · {sum(n for _, n in rows)}행을 읽었습니다', f'표끼리는 {shared[0]}처럼 같은 값이 적힌 칸으로 이어집니다.' if shared else '표끼리는 같은 값이 적힌 칸으로 이어집니다.'),
            R.graph('원자료 표가 이어지는 칸', [R.node(name, '원자료 표', sub=f'{len(t)}행', props=dict(열=' · '.join(t[0]) if t else '', 행=len(t))) for name, t in tables.items()],
-                   [R.edge(a, b, f'{label} ({n}값)') for a, b, label, n in table_links(tables)],
-                   note='화살표 = 한 표에서 줄마다 값이 다른 칸(열쇠)의 값을 다른 표가 쓰는 곳. 괄호 = 두 표에 함께 나온 값의 수.'),
+                   [R.edge(a, b, f'{label} ({n}값)') for a, b, label, n in links],
+                   note='화살표는 한 표의 칸에 적힌 값을 다른 표가 받아 쓴다는 뜻입니다. 화살표 위의 글은 두 표를 잇는 칸 이름이고, 괄호 안의 수는 두 표에 함께 나온 값의 개수입니다.'),
            R.folded(R.counts('원자료 파일마다 행 수(머리줄 뺌)', rows))]
     drawing = HERE / 'data/relationships.json'
     if drawing.is_file():   # 그림 도구 JSON은 편집기로 열면 그림이 아니라 글이라, 여기서 그림으로 보인다
@@ -412,7 +414,7 @@ def classes(previous):
     out = [R.verdict('bad', f'식별자 틀에 쓴 칸이 빈 원자료 행이 있습니다 — {sum(n for _, n, _ in blank)}행', '그 칸이 모든 행에 적혀 있는지 원자료에서 봅니다.') if blank else
            R.verdict('warn', f'식별자가 겹치는 원자료 행 {len(clash)}곳', '겹친 식별자 하나는 인스턴스 하나가 됩니다 — 같은 대상인지 그 원자료 줄로 봅니다.') if clash else
            R.verdict('ok', '식별자가 겹치는 원자료 행이 없습니다', f'클래스 {len(cls)}개'),
-           R.cards('내가 정한 클래스 — 의미와 식별자', items, note='오른쪽 수 = 그 클래스의 원자료 행 수와, 내 식별자 틀로 지었을 때 서로 다른 식별자 수. 두 수가 다르면 식별자가 겹친 행이 있습니다.', wide=True)]
+           R.cards('내가 정한 클래스 — 의미와 식별자', items, note='오른쪽 수는 그 클래스의 원자료 행 수와, 내가 정한 식별자 만드는 법으로 지었을 때 나오는 서로 다른 식별자 수입니다. 두 수가 다르면 식별자가 겹친 행이 있습니다.', wide=True)]
     if blank:
         out.append(R.cards('식별자 틀에 쓴 칸이 빈 행', [dict(title=k, kind=k, badge=f'{n}행', state='bad', icon='warn', lines=[('빈 원자료 행', rows)]) for k, n, rows in blank],
                            note='빈 값으로 지은 식별자는 서로 겹칩니다. 그 클래스의 모든 행에 값이 있는 칸으로 짓습니다.'))
@@ -432,11 +434,11 @@ def properties_before():
     lines = lambda c: ', '.join(f"{c['파일']}:{n}" for n in c['빈칸'][:8]) + (f" … 외 {len(c['빈칸']) - 8}줄" if len(c['빈칸']) > 8 else '')
     some = [c for c in cols if c['빈칸']]
     return [R.verdict('info', '속성 표를 아직 적지 않았습니다 — 클래스마다 쓸 수 있는 칸과 값이 빈 줄을 먼저 봅니다',
-                      f'값이 빈 줄이 있는 칸 {len(some)}개. 어느 칸을 속성으로 담고 필수로 둘지는 내가 정합니다.'),
+                      f'값이 빈 줄이 있는 칸은 {len(some)}개입니다. 어느 칸을 속성으로 담고 필수로 둘지는 내가 정합니다.'),
             R.table('클래스마다 쓸 수 있는 칸 — 값이 빈 원자료 줄', ['클래스', '원자료 칸', '원자료 줄', '빈 줄', '빈 줄의 자리', '수로 읽히는 값', '날짜로 읽히는 값', '첫 값'],
                     [(c['클래스'], c['칸'], '제공 코드가 채움' if c['행'] is None else c['행'], '' if c['행'] is None else len(c['빈칸']), lines(c),
                       '' if c['행'] is None else c['수'], '' if c['행'] is None else c['날짜'], c['예']) for c in cols],
-                    note='원자료 줄을 센 수입니다(모델에 담지 않기로 app/features/row_rules.csv에 적은 줄은 뺌). 어떤 칸을 필수로 두면 그 칸의 「빈 줄」이 넣기 전 검증에서 걸리고, 자료형을 수나 날짜로 두면 그렇게 읽히지 않는 값이 걸립니다. '
+                    note='원자료 줄을 센 수입니다(모델에 담지 않기로 app/features/row_rules.csv에 적은 줄은 뺐습니다). 어떤 칸을 필수로 두면 그 칸의 「빈 줄」이 넣기 전 검증에서 걸리고, 자료형을 수나 날짜로 두면 그렇게 읽히지 않는 값이 걸립니다. '
                          '빈 줄이 왜 비었는지는 그 줄을 열어 보거나 Codex에게 원자료 줄로 물어봅니다. 속성 표를 적은 뒤 이 명령을 다시 실행하면 내가 정한 속성을 원자료에 대어 본 화면이 나옵니다.')]
 
 
@@ -494,7 +496,7 @@ def relations_before():
     return [R.verdict('info', '관계 표를 아직 적지 않았습니다 — 원자료 줄이 지금 어떻게 이어져 있는지 먼저 봅니다',
                       '카디널리티는 이어질 수 있는 개수라 지금 자료보다 넓게 정해도 됩니다. 화살표와 카디널리티, 적어도 하나는 내가 정합니다.'),
             R.cards('클래스 짝마다 지금 자료의 이어짐', items, wide=True,
-                    note='원자료 줄을 그대로 센 수입니다(모델에 담지 않기로 app/features/row_rules.csv에 적은 줄은 뺌). 어느 쪽을 「적어도 하나」로 두면 그쪽의 「하나도 없는」 대상이 넣기 전 검증에서 걸립니다. '
+                    note='원자료 줄을 그대로 센 수입니다(모델에 담지 않기로 app/features/row_rules.csv에 적은 줄은 뺐습니다). 어느 쪽을 「적어도 하나」로 두면 그쪽의 「하나도 없는」 대상이 넣기 전 검증에서 걸립니다. '
                          '센서와 물리량 사이는 내 규칙(app/features/quantity_rules.py)으로 센서를 묶은 뒤에 정해집니다. 관계 표를 적은 뒤 이 명령을 다시 실행하면 내가 정한 관계를 문장으로 읽은 화면이 나옵니다.')]
 
 
@@ -517,7 +519,7 @@ def relations(previous):
             ('정한 곳', f'app/features/relations.csv:{line}')]))
     return [R.verdict('info', f'관계 {len(links)}개를 정했습니다', '줄마다 「문장으로 읽기」가 말이 되는지 봅니다. 주어와 대상이 뒤바뀐 말이면 그 줄의 시작과 종료를 바꿉니다.'),
             R.graph('내가 설계한 클래스와 관계', [R.node(k, k, sub='식별자 ' + c['id']) for k, c in cls.items()], [R.edge(v[1], v[2], f'{v[6]} · {v[3]}') for v in links.values()],
-                    note='상자 = 클래스, 화살표 = 관계(시작 클래스 → 종료 클래스), 화살표의 글 = 읽는 말 · 카디널리티.'),
+                    note='상자는 클래스이고 화살표는 관계입니다. 화살표는 시작 클래스에서 종료 클래스로 향하고, 화살표 위의 글은 읽는 말과 카디널리티입니다.'),
             R.cards('관계마다 내가 정한 것 — 문장으로 읽기', items, wide=True,
                     note='「문장으로 읽기」는 원자료의 실제 한 쌍을 내가 그은 화살표대로 읽은 것입니다. 화살표가 나가는 쪽이 문장의 주어입니다. '
                          '카디널리티는 이어질 수 있는 개수이고, 적어도 하나는 빠지면 안 되는 연결입니다. 둘 다 모델을 만들 때 원자료의 실제 연결에 대어 봅니다.'),
@@ -543,7 +545,7 @@ def names(previous):
         many = [s for s, u in seats.items() if len(u) > 1]
         out += [R.verdict('info', f'구성 요소 자리 {len(seats)}곳에 실물 {len(info["실물"])}대', ('실물이 둘 이상 달렸던 자리: ' + ' · '.join(many)) if many else '자리마다 실물이 하나입니다.'),
                 R.graph('구성 요소 자리와 그 자리에 달린 실물(일련번호) — 지금 · 지난', nodes, links,
-                        note='왼쪽 = 구성 요소 자리, 오른쪽 = 그 자리에 달린 실물. 점선 = 지난 실물(교체되어 떼어 낸 것).',
+                        note='왼쪽이 구성 요소 자리이고 오른쪽이 그 자리에 달린 실물입니다. 점선은 교체되어 떼어 낸 지난 실물입니다.',
                         marks=dict(ask='실물이 둘 이상 달렸던 자리', gone='지난 실물'))]
     else:
         out.append(R.verdict('info', '실물을 따로 두지 않았습니다', '일련번호는 속성 표에 적었다면 구성 요소의 속성(지금 달린 것 하나)으로 담깁니다.'))
@@ -576,13 +578,13 @@ def sensors(previous):
     alone = [(v[0], k, *at[v[0]]) for k, v in sorted(groups.items()) if len(v) == 1]
     keep = info['단위_담는_법'] == '적힌 그대로'
     mixed = [r for r in info['단위'] if ' · ' in r[1]]
-    out = [R.verdict('info', f'센서 {len(info["센서"])}개가 물리량 {len(groups)}개로 묶였습니다', f'내 규칙이 다른 센서와 묶지 않은 센서 {len(alone)}개 — 정말 혼자 재는 것인지 봅니다.' if alone else '한 묶음이 물리량 하나입니다 — 내가 정한 범위대로 묶였는지 봅니다.'),
+    out = [R.verdict('info', f'센서 {len(info["센서"])}개가 물리량 {len(groups)}개로 묶였습니다', f'내 규칙이 다른 센서와 묶지 않은 센서가 {len(alone)}개 있습니다. 정말 혼자 재는 센서인지 확인합니다.' if alone else '한 묶음이 물리량 하나입니다. 내가 정한 범위대로 묶였는지 확인합니다.'),
            R.gather('센서가 물리량으로 묶인 모습', ('센서(설비:태그)', '물리량 · 기준 단위'),
                     [dict(left=sorted(v), mid=dict(text=k, kind='물리량', sub=base[k])) for k, v in sorted(groups.items())],
                     note='왼쪽 센서들이 오른쪽 물리량 하나를 잽니다. 같은 물리량이라고 본 센서끼리만 한 줄에 모입니다.')]
     if alone:
         out.append(R.cards('내 규칙이 다른 센서와 묶지 않은 센서', [dict(title=s, kind='센서', badge='혼자인 묶음', state='warn', lines=[('붙인 물리량 이름', q), ('원자료의 재는것', what), ('원자료 행', line)]) for s, q, line, what in alone],
-                           note='규칙이 이 센서를 어떤 센서와도 같은 물리량으로 보지 않았습니다. 혼자 재는 것이 맞는지, 규칙이 놓친 것인지는 그 원자료 줄과 같은 태그 · 같은 재는것의 다른 줄로 봅니다.'))
+                           note='규칙이 이 센서를 어떤 센서와도 같은 물리량으로 보지 않았습니다. 혼자 재는 것이 맞는지, 규칙이 놓친 것인지는 그 원자료 줄을 열어 태그나 「재는것」이 같은 다른 줄과 견줘 확인합니다.'))
     if info['변환']:
         out.append(R.cards('단위를 기준 단위로 바꾼 센서', [dict(title=r[1], badge=f'{r[3]} → {r[4]}', kind='센서', lines=[('물리량', r[2]), ('원래 정상값 / 한계', r[5]), ('바꾼 정상값 / 한계', r[6]), ('원자료 행', r[0])]) for r in info['변환']]))
     if keep and mixed:

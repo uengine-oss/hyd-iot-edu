@@ -211,10 +211,12 @@ def table_links(tables):
 def sources(previous):
     tables = dict((p.name, R.read_table(p)) for p in sorted((HERE / '자료').glob('*.csv')))
     rows = [(name, len(t)) for name, t in tables.items()]
-    out = [R.verdict('info', f'원자료 표 {{len(rows)}}개 · {{sum(n for _, n in rows)}}행을 읽었습니다', '표와 표는 같은 값이 나오는 칸으로 이어집니다.'),
+    links = table_links(tables)
+    shared = [label for _, _, label, _ in links if ' ' not in label]      # 두 표에서 이름까지 같은 칸(설비코드처럼) — 결론 줄이 드는 예
+    out = [R.verdict('info', f'원자료 표 {{len(rows)}}개 · {{sum(n for _, n in rows)}}행을 읽었습니다', f'표끼리는 {{shared[0]}}처럼 같은 값이 적힌 칸으로 이어집니다.' if shared else '표끼리는 같은 값이 적힌 칸으로 이어집니다.'),
            R.graph('원자료 표가 이어지는 칸', [R.node(name, '원자료 표', sub=f'{{len(t)}}행', props=dict(열=' · '.join(t[0]) if t else '', 행=len(t))) for name, t in tables.items()],
-                   [R.edge(a, b, f'{{label}} ({{n}}값)') for a, b, label, n in table_links(tables)],
-                   note='화살표 = 한 표에서 줄마다 값이 다른 칸(열쇠)의 값을 다른 표가 쓰는 곳. 괄호 = 두 표에 함께 나온 값의 수.'),
+                   [R.edge(a, b, f'{{label}} ({{n}}값)') for a, b, label, n in links],
+                   note='화살표는 한 표의 칸에 적힌 값을 다른 표가 받아 쓴다는 뜻입니다. 화살표 위의 글은 두 표를 잇는 칸 이름이고, 괄호 안의 수는 두 표에 함께 나온 값의 개수입니다.'),
            R.folded(R.counts('원자료 파일마다 행 수(머리줄 뺌)', rows))]
     drawing = HERE / '자료/관계그림.json'
     if drawing.is_file():   # 그림 도구 JSON은 편집기로 열면 그림이 아니라 글이라, 여기서 그림으로 보인다
@@ -422,7 +424,7 @@ def classes(previous):
     out = [R.verdict('bad', f'식별자 틀에 쓴 칸이 빈 원자료 행이 있습니다 — {{sum(n for _, n, _ in blank)}}행', '그 칸이 모든 행에 적혀 있는지 원자료에서 봅니다.') if blank else
            R.verdict('warn', f'식별자가 겹치는 원자료 행 {{len(clash)}}곳', '겹친 식별자 하나는 인스턴스 하나가 됩니다 — 같은 대상인지 그 원자료 줄로 봅니다.') if clash else
            R.verdict('ok', '식별자가 겹치는 원자료 행이 없습니다', f'클래스 {{len(cls)}}개'),
-           R.cards('내가 정한 클래스 — 의미와 식별자', items, note='오른쪽 수 = 그 클래스의 원자료 행 수와, 내 식별자 틀로 지었을 때 서로 다른 식별자 수. 두 수가 다르면 식별자가 겹친 행이 있습니다.', wide=True)]
+           R.cards('내가 정한 클래스 — 의미와 식별자', items, note='오른쪽 수는 그 클래스의 원자료 행 수와, 내가 정한 식별자 만드는 법으로 지었을 때 나오는 서로 다른 식별자 수입니다. 두 수가 다르면 식별자가 겹친 행이 있습니다.', wide=True)]
     if blank:
         out.append(R.cards('식별자 틀에 쓴 칸이 빈 행', [dict(title=k, kind=k, badge=f'{{n}}행', state='bad', icon='warn', lines=[('빈 원자료 행', rows)]) for k, n, rows in blank],
                            note='빈 값으로 지은 식별자는 서로 겹칩니다. 그 클래스의 모든 행에 값이 있는 칸으로 짓습니다.'))
@@ -442,11 +444,11 @@ def properties_before():
     lines = lambda c: ', '.join(f"{{c['파일']}}:{{n}}" for n in c['빈칸'][:8]) + (f" … 외 {{len(c['빈칸']) - 8}}줄" if len(c['빈칸']) > 8 else '')
     some = [c for c in cols if c['빈칸']]
     return [R.verdict('info', '속성 표를 아직 적지 않았습니다 — 클래스마다 쓸 수 있는 칸과 값이 빈 줄을 먼저 봅니다',
-                      f'값이 빈 줄이 있는 칸 {{len(some)}}개. 어느 칸을 속성으로 담고 필수로 둘지는 내가 정합니다.'),
+                      f'값이 빈 줄이 있는 칸은 {{len(some)}}개입니다. 어느 칸을 속성으로 담고 필수로 둘지는 내가 정합니다.'),
             R.table('클래스마다 쓸 수 있는 칸 — 값이 빈 원자료 줄', ['클래스', '원자료 칸', '원자료 줄', '빈 줄', '빈 줄의 자리', '수로 읽히는 값', '날짜로 읽히는 값', '첫 값'],
                     [(c['클래스'], c['칸'], '제공 코드가 채움' if c['행'] is None else c['행'], '' if c['행'] is None else len(c['빈칸']), lines(c),
                       '' if c['행'] is None else c['수'], '' if c['행'] is None else c['날짜'], c['예']) for c in cols],
-                    note='원자료 줄을 센 수입니다(모델에 담지 않기로 결과/행_처리.csv에 적은 줄은 뺌). 어떤 칸을 필수로 두면 그 칸의 「빈 줄」이 넣기 전 검증에서 걸리고, 자료형을 수나 날짜로 두면 그렇게 읽히지 않는 값이 걸립니다. '
+                    note='원자료 줄을 센 수입니다(모델에 담지 않기로 결과/행_처리.csv에 적은 줄은 뺐습니다). 어떤 칸을 필수로 두면 그 칸의 「빈 줄」이 넣기 전 검증에서 걸리고, 자료형을 수나 날짜로 두면 그렇게 읽히지 않는 값이 걸립니다. '
                          '빈 줄이 왜 비었는지는 그 줄을 열어 보거나 Codex에게 원자료 줄로 물어봅니다. 속성 표를 적은 뒤 이 명령을 다시 실행하면 내가 정한 속성을 원자료에 대어 본 화면이 나옵니다.')]
 
 
@@ -504,7 +506,7 @@ def relations_before():
     return [R.verdict('info', '관계 표를 아직 적지 않았습니다 — 원자료 줄이 지금 어떻게 이어져 있는지 먼저 봅니다',
                       '카디널리티는 이어질 수 있는 개수라 지금 자료보다 넓게 정해도 됩니다. 화살표와 카디널리티, 적어도 하나는 내가 정합니다.'),
             R.cards('클래스 짝마다 지금 자료의 이어짐', items, wide=True,
-                    note='원자료 줄을 그대로 센 수입니다(모델에 담지 않기로 결과/행_처리.csv에 적은 줄은 뺌). 어느 쪽을 「적어도 하나」로 두면 그쪽의 「하나도 없는」 대상이 넣기 전 검증에서 걸립니다. '
+                    note='원자료 줄을 그대로 센 수입니다(모델에 담지 않기로 결과/행_처리.csv에 적은 줄은 뺐습니다). 어느 쪽을 「적어도 하나」로 두면 그쪽의 「하나도 없는」 대상이 넣기 전 검증에서 걸립니다. '
                          '센서와 물리량 사이는 내 규칙(결과/quantity_rules.py)으로 센서를 묶은 뒤에 정해집니다. 관계 표를 적은 뒤 이 명령을 다시 실행하면 내가 정한 관계를 문장으로 읽은 화면이 나옵니다.')]
 
 
@@ -527,7 +529,7 @@ def relations(previous):
             ('정한 곳', f'결과/관계.csv:{{line}}')]))
     return [R.verdict('info', f'관계 {{len(links)}}개를 정했습니다', '줄마다 「문장으로 읽기」가 말이 되는지 봅니다. 주어와 대상이 뒤바뀐 말이면 그 줄의 시작과 종료를 바꿉니다.'),
             R.graph('내가 설계한 클래스와 관계', [R.node(k, k, sub='식별자 ' + c['id']) for k, c in cls.items()], [R.edge(v[1], v[2], f'{{v[6]}} · {{v[3]}}') for v in links.values()],
-                    note='상자 = 클래스, 화살표 = 관계(시작 클래스 → 종료 클래스), 화살표의 글 = 읽는 말 · 카디널리티.'),
+                    note='상자는 클래스이고 화살표는 관계입니다. 화살표는 시작 클래스에서 종료 클래스로 향하고, 화살표 위의 글은 읽는 말과 카디널리티입니다.'),
             R.cards('관계마다 내가 정한 것 — 문장으로 읽기', items, wide=True,
                     note='「문장으로 읽기」는 원자료의 실제 한 쌍을 내가 그은 화살표대로 읽은 것입니다. 화살표가 나가는 쪽이 문장의 주어입니다. '
                          '카디널리티는 이어질 수 있는 개수이고, 적어도 하나는 빠지면 안 되는 연결입니다. 둘 다 모델을 만들 때 원자료의 실제 연결에 대어 봅니다.'),
@@ -553,7 +555,7 @@ def names(previous):
         many = [s for s, u in seats.items() if len(u) > 1]
         out += [R.verdict('info', f'구성 요소 자리 {{len(seats)}}곳에 실물 {{len(info["실물"])}}대', ('실물이 둘 이상 달렸던 자리: ' + ' · '.join(many)) if many else '자리마다 실물이 하나입니다.'),
                 R.graph('구성 요소 자리와 그 자리에 달린 실물(일련번호) — 지금 · 지난', nodes, links,
-                        note='왼쪽 = 구성 요소 자리, 오른쪽 = 그 자리에 달린 실물. 점선 = 지난 실물(교체되어 떼어 낸 것).',
+                        note='왼쪽이 구성 요소 자리이고 오른쪽이 그 자리에 달린 실물입니다. 점선은 교체되어 떼어 낸 지난 실물입니다.',
                         marks=dict(ask='실물이 둘 이상 달렸던 자리', gone='지난 실물'))]
     else:
         out.append(R.verdict('info', '실물을 따로 두지 않았습니다', '일련번호는 속성 표에 적었다면 구성 요소의 속성(지금 달린 것 하나)으로 담깁니다.'))
@@ -586,13 +588,13 @@ def sensors(previous):
     alone = [(v[0], k, *at[v[0]]) for k, v in sorted(groups.items()) if len(v) == 1]
     keep = info['단위_담는_법'] == '적힌 그대로'
     mixed = [r for r in info['단위'] if ' · ' in r[1]]
-    out = [R.verdict('info', f'센서 {{len(info["센서"])}}개가 물리량 {{len(groups)}}개로 묶였습니다', f'내 규칙이 다른 센서와 묶지 않은 센서 {{len(alone)}}개 — 정말 혼자 재는 것인지 봅니다.' if alone else '한 묶음이 물리량 하나입니다 — 내가 정한 범위대로 묶였는지 봅니다.'),
+    out = [R.verdict('info', f'센서 {{len(info["센서"])}}개가 물리량 {{len(groups)}}개로 묶였습니다', f'내 규칙이 다른 센서와 묶지 않은 센서가 {{len(alone)}}개 있습니다. 정말 혼자 재는 센서인지 확인합니다.' if alone else '한 묶음이 물리량 하나입니다. 내가 정한 범위대로 묶였는지 확인합니다.'),
            R.gather('센서가 물리량으로 묶인 모습', ('센서(설비:태그)', '물리량 · 기준 단위'),
                     [dict(left=sorted(v), mid=dict(text=k, kind='물리량', sub=base[k])) for k, v in sorted(groups.items())],
                     note='왼쪽 센서들이 오른쪽 물리량 하나를 잽니다. 같은 물리량이라고 본 센서끼리만 한 줄에 모입니다.')]
     if alone:
         out.append(R.cards('내 규칙이 다른 센서와 묶지 않은 센서', [dict(title=s, kind='센서', badge='혼자인 묶음', state='warn', lines=[('붙인 물리량 이름', q), ('원자료의 재는것', what), ('원자료 행', line)]) for s, q, line, what in alone],
-                           note='규칙이 이 센서를 어떤 센서와도 같은 물리량으로 보지 않았습니다. 혼자 재는 것이 맞는지, 규칙이 놓친 것인지는 그 원자료 줄과 같은 태그 · 같은 재는것의 다른 줄로 봅니다.'))
+                           note='규칙이 이 센서를 어떤 센서와도 같은 물리량으로 보지 않았습니다. 혼자 재는 것이 맞는지, 규칙이 놓친 것인지는 그 원자료 줄을 열어 태그나 「재는것」이 같은 다른 줄과 견줘 확인합니다.'))
     if info['변환']:
         out.append(R.cards('단위를 기준 단위로 바꾼 센서', [dict(title=r[1], badge=f'{{r[3]}} → {{r[4]}}', kind='센서', lines=[('물리량', r[2]), ('원래 정상값 / 한계', r[5]), ('바꾼 정상값 / 한계', r[6]), ('원자료 행', r[0])]) for r in info['변환']]))
     if keep and mixed:
@@ -748,7 +750,7 @@ def browser():
         url = json.loads(C.STATE.read_text(encoding='utf-8')).get('browser')
     except (OSError, ValueError):
         url = None
-    return [R.link('Neo4j Browser에서 이 랩 DB 열기', url, note='연결 창이 뜨면 Database user에 neo4j, Password는 비워 두고 Connect.')] if url else []
+    return [R.link('Neo4j Browser에서 이 랩 DB 열기', url, note='연결 창이 뜨면 Database user에 neo4j를 적고, Password는 비워 둔 채 Connect를 누릅니다.')] if url else []
 
 
 def start(previous):
@@ -759,7 +761,7 @@ def start(previous):
     empty = not any(have.values())
     return [R.verdict('info', '랩 DB가 비어 있습니다 (노드 0개)', f'모델 파일에는 노드 {{model["노드"]}}개 · 관계 {{model["관계"]}}개가 있습니다.') if empty else
             R.verdict('ok', f'랩 DB와 모델 파일의 개수가 같습니다 — 노드 {{have.get("노드", 0)}}개 · 관계 {{have.get("관계", 0)}}개') if not differ else
-            R.verdict('info', f'랩 DB에 노드 {{have.get("노드", 0)}}개 · 관계 {{have.get("관계", 0)}}개', f'모델 파일과 개수가 다른 항목 {{len(differ)}}개 — 적재나 수정이 반영된 것인지 봅니다.'),
+            R.verdict('info', f'랩 DB에 노드 {{have.get("노드", 0)}}개 · 관계 {{have.get("관계", 0)}}개', f'모델 파일과 개수가 다른 항목이 {{len(differ)}}개 있습니다({{" · ".join(differ[:6])}}{{" 등" if len(differ) > 6 else ""}}). 아래 막대에서 그 항목을 보고, 수정본을 반영해 달라진 것인지 확인합니다.'),
             R.count_bars('모델 파일과 지금 랩 DB의 개수', ('모델 파일', '랩 DB'), model, have),
             R.folded(R.table(f'모델 파일({{R.rel(path)}})과 지금 랩 DB의 개수', ['항목', '모델 파일', '랩 DB'], rows)),
             ] + browser()
@@ -800,7 +802,7 @@ def expected(previous):
     rows = expected_rows(['질문', '물을_값', '볼_열', '기대_답', '근거'], ['질문', '물을_값', '볼_열'])
     off = pair_form(rows, expected_lines())
     return [R.verdict('bad', f'기대 답 {{len(rows)}}줄 가운데 볼_열과 꼴이 맞지 않는 줄 {{len(off)}}곳', '아래 카드에서 어떻게 적어야 하는지 보고 그 줄을 고칩니다.') if off else
-            R.verdict('info', f'기대 답 {{len(rows)}}줄을 정했습니다', '쿼리 결과를 이 답과 견줍니다.')] + ([pair_cards(off)] if off else []) + [
+            R.verdict('info', f'기대 답 {{len(rows)}}줄을 정했습니다', '쿼리 결과를 이 답과 견줍니다. 볼_열은 쿼리 결과에서 견줄 열의 이름입니다.')] + ([pair_cards(off)] if off else []) + [
             question_cards(rows, lambda r: r['물을_값'] + ' → ' + r['볼_열']),
             R.folded(R.table('내가 정한 기대 답', ['질문', '물을_값', '볼_열', '기대_답', '근거'], rows))]
 
@@ -888,7 +890,7 @@ def seek_cards():
         said.append((where, target, ' · '.join(ops) or '찾기 없음'))
     return [R.cards('내 쿼리가 노드를 찾는 법 — DB에 미리 물어본 답', items,
                     note='유일 제약을 건 식별자를 레이블과 함께 적으면 DB가 그 노드를 바로 찾습니다. 레이블 없이 식별자만 적으면 모든 종류의 노드를 하나씩 다 보고, 다른 종류에 같은 식별자가 있으면 그 노드에도 이어집니다.'),
-            R.folded(R.table('DB가 답한 찾는 법 원문(EXPLAIN)', ['쿼리', '넣을 것', 'DB가 쓴 이름'], said,
+            R.folded(R.table('DB가 답한 찾는 법 원문 — 쿼리 앞에 EXPLAIN을 붙여, 실행하지 않고 물어본 답', ['쿼리', '넣을 것', 'DB가 쓴 이름'], said,
                              note='DB가 쓴 이름에 Seek가 있으면 바로 찾는 것이고, Scan이 있으면 하나씩 다 보는 것입니다.'))] if items else []
 
 
@@ -993,7 +995,7 @@ def again(previous):
     cards += [dict(title=str(x), badge='관계가 늘어남', state='bad') for x in moved['늘어난 관계'][:12]]
     cards += [dict(title=f'{{x[0]}}', badge='관계의 값이 바뀜', state='bad', lines=[(x[1], f'{{shown(x[2])}} → {{shown(x[3])}}')]) for x in moved['속성 바뀐 관계'][:12]]
     said = ' · '.join(f'{{k}} {{len(v)}}' for k, v in moved.items() if v)
-    return [R.verdict('bad', '다시 넣으니 달라졌습니다 — ' + said, '아래 카드에서 무엇이 달라졌는지 봅니다.') if cards else
+    return [R.verdict('bad', '다시 넣으니 달라졌습니다 — ' + said, '아래 카드에서 무엇이 달라졌는지 봅니다.' + (' 「다시 생김」은 랩 DB에 없던 노드가 모델 파일대로 다시 들어온 것입니다. 수정본을 반영해 지운 노드도 다시 넣으면 이렇게 돌아옵니다.' if moved['늘어난 노드'] else '')) if cards else
             R.verdict('ok', f'다시 넣어도 그대로입니다 — 노드 {{n2.get("노드", 0)}}개 · 관계 {{n2.get("관계", 0)}}개, 값도 그대로', '같은 적재를 한 번 더 실행했지만 늘어난 것도, 바뀐 값도 없습니다.'),
             R.count_bars('같은 적재를 한 번 더 — 앞과 뒤의 개수', ('한 번 더 넣기 전', '한 번 더 넣은 뒤'), n1, n2)] + (
             [R.cards('한 번 더 넣어서 달라진 것', cards, wide=True,
@@ -1108,7 +1110,7 @@ def ask_question(number):
                 walk = None
                 blocks.append(R.cards(head, [dict(title='이 쿼리에서 길을 읽지 못했습니다', icon='warn', state='warn', text=str(e) + ' 그림만 없고, 아래 쿼리 결과와 기대 답 대조는 그대로입니다.')]))
             if walk is not None:
-                blocks.append(R.walk_figure(head, walk, asked, note='쿼리의 MATCH 패턴이 랩 DB에서 실제로 지난 노드와 관계입니다. 굵은 테두리 = 물은 값.')
+                blocks.append(R.walk_figure(head, walk, asked, note='쿼리의 MATCH 패턴이 랩 DB에서 실제로 지난 노드와 관계입니다. 굵은 테두리가 물은 값입니다.')
                               or R.cards(head, [dict(title=asked, icon='warn', state='warn', badge='뒤에서 모두 걸러짐',
                                                      text='앞의 MATCH에 맞는 노드는 있지만, 그 뒤의 절에서 모두 걸러져 쿼리 끝까지 남은 길이 없습니다.') if walk['passed'] else
                                                 dict(title=asked, icon='warn', state='warn', badge='맞는 노드 없음',
@@ -1131,7 +1133,7 @@ def ask_question(number):
     if absent:
         blocks.insert(0, R.cards('기대 답의 볼_열이 쿼리 결과에 없습니다', [dict(title=where, badge=f'없는 열: {{lost}}', state='bad', icon='warn',
                                  lines=[('기대 답이 보려는 열', wanted), ('쿼리가 돌려준 열', had), ('쿼리', f'결과/query.cypher:{{line}}')]) for where, wanted, lost, had in absent],
-                                 note='값이 틀린 것이 아니라 열 이름이 달라 견주지 못한 것입니다. 결과 화면은 볼_열에 적은 이름과 글자까지 같은 열을 쿼리 결과에서 찾습니다(「설비+상태」면 「설비」 열과 「상태」 열 둘). '
+                                 note='값이 틀린 것이 아니라 열 이름이 달라 견주지 못한 것입니다. 볼_열은 기대 답 표에서 쿼리 결과의 어느 열을 견줄지 적은 칸이고, 결과 화면은 볼_열에 적은 이름과 글자까지 같은 열을 쿼리 결과에서 찾습니다(「설비+상태」면 「설비」 열과 「상태」 열 둘). '
                                       f'이 카드를 Codex에게 붙여 넣고 이렇게 부탁합니다: 「결과/query.cypher 질문 {{number}}의 결과 열 이름(RETURN의 AS 뒤)을 기대 답 표의 볼_열에 적은 이름과 글자까지 같게 바꿔 줘. 쿼리의 다른 곳과 기대 답은 그대로 둬.」 '
                                       '볼_열을 잘못 적은 것이면 기대 답의 그 칸을 고칩니다. 다른 줄은 아래에서 그대로 견줬습니다.'))
     if exp:
@@ -1228,7 +1230,7 @@ def change(previous):
                      note='수정본의 이 줄들은 어느 쿼리도 받지 않아 그래프에 반영되지 않았습니다. 지우지 않고 남기기로 한 줄도, 남긴다는 것을 그래프에 적는 쿼리가 있어야 합니다.')] if lost else []) + (
             [R.cards('DB에서 아무것도 바꾸지 않은 수정본 줄', [dict(title=where, badge=how, state='warn', icon='warn') for where, how in idle],
                      note='이 줄을 받은 쿼리가 맞는 노드를 찾지 못했거나, 이미 반영돼 있어 바꿀 것이 없었습니다. 처음 반영인데 여기 나오면 쿼리가 그 줄의 대상을 무엇으로 찾는지 봅니다.')] if idle else []) + (
-            [R.pair('바뀐 노드를 넣은 직후와 지금으로 나란히', left, right, note='굵은 테두리 = 값이 바뀐 노드(아래 글 = 그때의 값), 점선 = 수정 뒤 사라지는 노드. 16개까지만 그립니다.')] if d['사라진 노드'] or d['늘어난 노드'] else []) + ([R.count_bars('넣은 직후 ↔ 지금 개수', ('넣은 직후', '지금'), R.graph_counts(model), R.graph_counts(after))]
+            [R.pair('바뀐 노드를 넣은 직후와 지금으로 나란히', left, right, note='굵은 테두리는 값이 바뀐 노드이고, 그 아래 글은 그때의 값입니다. 점선은 수정 뒤 사라지는 노드입니다. 노드는 16개까지만 그립니다.')] if d['사라진 노드'] or d['늘어난 노드'] else []) + ([R.count_bars('넣은 직후 ↔ 지금 개수', ('넣은 직후', '지금'), R.graph_counts(model), R.graph_counts(after))]
                                       if len(model['nodes']) != len(after['nodes']) or len(model['rels']) != len(after['rels']) else []) + [
             R.folded(R.table('수정본 줄마다 받은 쿼리와 이번 실행에서 DB가 바꾼 것', ['수정본 줄', '변경', '쿼리', '바뀐 것'], applied)),
             R.folded(R.table('넣은 직후 → 지금', ['바뀜', '개수', '대상'], rows)),

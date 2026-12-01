@@ -26,7 +26,7 @@ def renamed(text, pairs):
 
 # 과정 용어 장부의 이름 — 「쿼리」 하나(조회 · 문장으로 달리 부르지 않는다), MERGE의 패턴에 적는 식별자. 실전반 랩은 이 바꿈을 거치지 않는다(다시 만들 때 함께 맞춘다).
 CYPHER_TERMS = [
-    ('실행할 문장이 없습니다. 현재 기능의 문장을 작성한 뒤 실행합니다.', '실행할 쿼리가 없습니다. 현재 기능의 쿼리를 작성한 뒤 실행합니다.'),
+    ('실행할 문장이 없습니다. 현재 기능의 문장을 작성한 뒤 실행합니다.', '실행할 쿼리가 없습니다. 이 파일에 쿼리를 적은 뒤 다시 실행합니다.'),
     ('전체를 지우는 문장은 이 랩에서 실행하지 않습니다.', '전체를 지우는 쿼리는 이 랩에서 실행하지 않습니다.'),
     ('$ 자리가 있는 문장입니다 — 조회 기능에서 {path} --param 이름=값 으로 실행합니다.', '$ 자리가 있는 쿼리입니다 — 이 기능은 $ 자리 없는 쿼리만 실행합니다.'),
     ('문장 바로 위에 `// 넣을 것: <종류 또는 관계>` 주석이 한 줄 있어야 합니다(있는 종류: {", ".join(sorted(nodes))} / 관계: {", ".join(sorted(rels))}).',
@@ -116,8 +116,8 @@ def sources(previous):
     path, counts = graph_counts()
     _, model = C.model_graph()
     files = [(p.name, len(R.read_table(p))) for p in sorted((HERE / 'data').glob('*.csv'))]
-    return [R.verdict('info', f'사용할 모델에 노드 {counts["노드"]}개 · 관계 {counts["관계"]}개가 있습니다', f'{R.rel(path)} · 원자료 표 {len(files)}개'),
-            R.class_map('사용할 모델 — 종류마다 인스턴스 수와 관계', model, note='상자 = 종류(클래스), 오른쪽 수 = 인스턴스 수, 화살표의 글 = 관계 이름과 수.'),
+    return [R.verdict('info', f'사용할 모델에 노드 {counts["노드"]}개 · 관계 {counts["관계"]}개가 있습니다', f'모델 파일은 {R.rel(path)}이고, 원자료 표는 {len(files)}개입니다.'),
+            R.class_map('사용할 모델 — 종류마다 인스턴스 수와 관계', model, note='상자는 종류(클래스)이고 오른쪽 수는 인스턴스 수입니다. 화살표 위의 글은 관계 이름과 그 관계의 수입니다.'),
             R.counts('원자료 파일마다 행 수', files),
             R.folded(R.counts('사용할 모델: ' + R.rel(path), sorted(counts.items())))]
 
@@ -138,7 +138,7 @@ def export(previous):
     graph = db(C.export_graph)
     save_json('graph.json', graph)
     save_json('schema.json', db(C.schema_in_use))      # 모델의 스키마에 내가 더한 속성(app/features/schema_additions.csv)을 얹은 것
-    return [R.verdict('ok', f'랩 DB의 그래프를 저장했습니다 — 노드 {len(graph["nodes"])}개 · 관계 {len(graph["rels"])}개', 'output/schema.json(종류와 관계) · output/graph.json(노드와 관계)'),
+    return [R.verdict('ok', f'랩 DB의 그래프를 저장했습니다 — 노드 {len(graph["nodes"])}개 · 관계 {len(graph["rels"])}개', '종류와 관계는 output/schema.json에, 노드와 관계는 output/graph.json에 적었습니다.'),
             R.class_map('저장한 그래프 — 종류마다 노드 수와 관계', graph)]
 
 

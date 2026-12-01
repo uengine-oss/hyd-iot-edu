@@ -785,7 +785,7 @@ def schema_choices(folder, branch):
         cols = next(b for b in blocks(folder, 'properties') if b['kind'] == 'table')
         row = next(r for r in cols['rows'] if (r[0], r[1]) == ('센서', '한계'))
         assert (row[2], row[3]) == (len(sensors) - 1, empty - 1) and f'sensors.csv:{gone},' not in row[4] + ',', row
-        assert '적은 줄은 뺌' in cols['note'], cols['note']
+        assert '적은 줄은 뺐습니다' in cols['note'], cols['note']
         return {'sensor_rows_counted': row[2], 'blank_limit_rows': row[3]}
     tried('dropped-row-not-counted-before-tables', {'row_rules.csv': rule, 'properties.csv': '\n'.join(text('properties.csv').splitlines()[:2]) + '\n'}, dropped_before)
     command(folder, 'run.py', 'check', '--no-open')

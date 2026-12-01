@@ -115,7 +115,7 @@ def grid(columns, rows, marks=None, compare_rows=False):
                                                     for j, c in enumerate(r)) + '</tr>'
     tools = '<input class="f" placeholder="글자로 거르기">' if len(rows) > 8 else ''
     if big:
-        tools += f'<button class="t more">모두 보기</button> <small>{len(rows)}행 가운데 {FOLD}행만 보임</small>'
+        tools += f'<button class="t more">모두 보기</button> <small>{len(rows)}행 가운데 {FOLD}행만 보입니다</small>'
     if compare_rows:
         tools += '<button class="t only">같음 줄 숨기기</button>'
     return f'<div class="tbl">{tools}<table><thead>{head}</thead><tbody>{body}</tbody></table></div>'
@@ -278,7 +278,7 @@ def svg_graph(b):
     for m, word in (('ask', '물은 값'), ('hit', '따라간 길'), ('bad', '볼 곳'), ('new', '새로 생김'), ('gone', '사라짐'), ('dim', '둘레의 다른 대상')):
         if m in marks:
             legend += f'<span><i class="m-{m}"></i>{e((b.get("marks") or {}).get(m, word))}</span>'
-    return legend + '<small>노드에 마우스를 올리면 속성</small></div><div class="gbox">' + ''.join(out) + '</div>'
+    return legend + '<small>노드에 마우스를 올리면 그 노드의 속성이 보입니다</small></div><div class="gbox">' + ''.join(out) + '</div>'
 
 
 # ───────────── 블록 하나 그리기 ─────────────
@@ -379,7 +379,7 @@ def render_block(b, previous=None, current=None):
                 + (f'<details class="hint"><summary>견주는 법</summary><p class="note">{e(b["note"])}</p></details>' if b.get('note') else ''))
     if k == 'diff':
         if not b['rows']:
-            return title + f'<div class="calm"><i class="dot ok"></i>늘어남 · 사라짐 · 값 바뀜 없음 <small>(같은 항목 {b["same"]}개)</small></div>' + tail
+            return title + f'<div class="calm"><i class="dot ok"></i>늘어나거나 사라지거나 값이 바뀐 항목이 없습니다 <small>(같은 항목 {b["same"]}개)</small></div>' + tail
         return title + f'<p class="note">같은 항목 {b["same"]}개</p>' + grid(['항목', '바뀜', '전', '후'], b['rows'], [r[1] for r in b['rows']]) + tail
     raise ValueError(f'모르는 블록 종류 {k!r}')
 

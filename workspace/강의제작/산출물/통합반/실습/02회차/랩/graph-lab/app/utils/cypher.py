@@ -94,7 +94,7 @@ def statements(text):
 
 def guard(path, parts):
     if not parts:
-        raise RuntimeError(f'{path}: 실행할 쿼리가 없습니다. 현재 기능의 쿼리를 작성한 뒤 실행합니다.')
+        raise RuntimeError(f'{path}: 실행할 쿼리가 없습니다. 이 파일에 쿼리를 적은 뒤 다시 실행합니다.')
     for line, s, _ in parts:
         if WIPE.search(s):
             raise RuntimeError(f'{path}:{line}: 전체를 지우는 쿼리는 이 랩에서 실행하지 않습니다. 필요한 대상만 고치세요.')
