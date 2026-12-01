@@ -11,7 +11,8 @@
   남김(기본 12초 — 앞쪽 남김-끝, 뒤쪽 「끝」(기본 4초) — 답이 다 서는 모습)만 남기고 가운데를 뺀다(빼기에 wait: true — encode.py가 Codex 칸의 진행 줄 바뀜은 견주지 않는다).
   그 사이에서 덜어 낸 큐는 말만 뺀다.
 - 경계가 화살표 이동에 걸리면 이동 밖으로 옮긴다. 그 밖의 화면 어긋남(화살표 자리 · 펜 그림 · 남는 강조)은 encode.py가 CUTS_CHECK=1로 모두 찍는다.
-- 큐 파일과 음성 캐시의 글이 다르거나, 문장 수가 said와 다르거나, 경계 둘레에 쉼이 없거나, 덜기.json의 큐가 take에 없으면 그 큐 id를 대며 멈춘다."""
+- 큐 파일과 음성 캐시의 글이 다르거나, 문장 수가 said와 다르거나, 경계 둘레에 쉼이 없거나, 덜기.json의 큐가 take에 없거나, 이미 자른 큐의 --보관 원래 음성 기록이
+  before_cuts와 다르면(덜어 낸 뒤 문장바꾸기.py가 고쳐 그 기록을 맞춘 큐 — 원래 음성으로 다시 자르면 고친 말이 사라진다) 그 큐 id를 대며 멈춘다."""
 import argparse, difflib, json, os, re, shutil, subprocess, sys, wave
 from pathlib import Path
 import numpy as np
@@ -145,6 +146,10 @@ src = {cid: ((keep_dir / (cid + '.mp3')) if (meta.get('before_cuts') and keep_di
 for cid, (meta, _, _) in part.items():
     if meta.get('before_cuts') and not (keep_dir and (keep_dir / (cid + '.mp3')).exists()):
         sys.exit(f'{cid}: 이미 자른 음성인데 --보관 폴더에 원래 음성이 없다')
+    kept = keep_dir / (cid + '.json') if meta.get('before_cuts') else None   # 보관한 원래 음성이 자르기 전 기록 그대로인가(덜어 낸 뒤 문장바꾸기.py가 고친 큐는 다르다)
+    if kept and (not kept.exists() or any(json.loads(kept.read_text(encoding='utf-8')).get(k) != meta['before_cuts'][k] for k in ('text', 'said', 'duration_ms'))):
+        sys.exit(f'{cid}: --보관 폴더의 원래 음성 기록({kept.name})이 자르기 전 기록(before_cuts)과 다르다 — 덜어 낸 뒤 문장바꾸기.py로 고친 큐라, 원래 음성으로 다시 자르면'
+                 ' 고친 말이 사라진다. 보관한 원래 mp3 · json을 음성 캐시에 되돌려 문장바꾸기.py를 다시 돌린 뒤 던다')
 words = transcribe(list(src.values())) if part else {}
 report = []
 for cid, (meta, sents, drop) in part.items():
