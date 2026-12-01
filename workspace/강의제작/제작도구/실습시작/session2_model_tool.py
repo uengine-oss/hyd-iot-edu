@@ -428,7 +428,8 @@ def quantity_map(src, rows_done, assets, place_of):
         name = ask(mod, 'quantity_name', str, [dict(m) for _, m in members])
         if name in named:
             raise Stop(f'결과/quantity_rules.py: 서로 다른 묶음 둘에 같은 물리량 이름 「{name}」을 붙였습니다 — {named[name]} · {members[0][1]["줄"]}. '
-                       '같은 물리량이면 same_quantity가 묶게 하고, 다른 물리량이면 이름을 달리합니다.')
+                       '같은 물리량이면 same_quantity가 묶게 하고, 다른 물리량이면 이름을 달리합니다. 이 둘을 같은 묶음으로 정했으면 이름을 바꿔서는 풀리지 않습니다 — '
+                       '묶음은 same_quantity가 True를 돌려준 짝으로만 이어지니, 그 두 줄의 센서를 넣어 same_quantity가 True를 돌려주는지부터 봅니다.')
         named[name] = members[0][1]['줄']
         for line, _ in members:
             out[line] = name

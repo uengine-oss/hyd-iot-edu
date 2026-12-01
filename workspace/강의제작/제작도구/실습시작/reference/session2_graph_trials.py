@@ -443,9 +443,40 @@ def wrong_choices_before_update(folder, graph):
         off = [r['key'] for r in rows if r['state'] != '같음']
         card = cards_of(shown, '기대 답의 볼_열이 쿼리 결과에 없습니다')
         assert len(lost) == 1 and len(off) == len(B.GRAPH_ASK['aliases']) + 1 and len(card) == 1 and card[0]['title'].startswith('app/features/expected.csv:'), (off, card)
+        # v69 — 결론 줄과 카드가 「값이 아니라 열 이름이 다르다」는 것과 두 쪽의 열 이름, Codex에게 붙일 말을 댄다
+        note = next(b['note'] for b in shown if b['kind'] == 'cards' and b['title'].startswith('기대 답의 볼_열이 쿼리 결과에 없습니다'))
+        assert '견주지 못한 줄 1줄' in shown[0]['detail'] and '없는 열: note' in shown[0]['detail'] and '쿼리가 돌려준 열: ' in shown[0]['detail'], shown[0]
+        assert 'Codex에게 붙여 넣고' in note and 'app/features/query.cypher 질문 3' in note, note
     finally:
         path.write_bytes(kept)
     out.append({'wrong_choice': 'usage-built-small-first', 'screen_does_not_stop': True, 'rows_different': len(off), 'of_rows': len(rows), 'missing_column_named_with_line': card[0]['title']})
+    # v69 — 기대 답의 짝 줄에서 왼쪽 값을 한 번만 적으면(「오일 쿨러=TS1 · TS2」): 기대 답 화면이 그 줄을 짚고, 질문 화면에서도 그 줄은 「다름」이다(받아 주지 않는다)
+    import csv, io
+    path = folder / 'app/features/expected.csv'
+    kept = path.read_bytes()
+    head, body = kept.decode('utf-8').split('\n', 1)
+    table = list(csv.reader(io.StringIO(body)))
+    at, row = next((i, r) for i, r in enumerate(table) if i and r and r[0] == '1' and '+' in r[2] and len(set(x.split('=')[0] for x in r[3].split(' · '))) < len(r[3].split(' · ')))
+    seen, pieces = set(), []
+    for x in row[3].split(' · '):
+        left, right = x.split('=')
+        pieces.append(right if left in seen else x)
+        seen.add(left)
+    table[at] = row[:3] + [' · '.join(pieces)] + row[4:]
+    buf = io.StringIO()
+    csv.writer(buf, lineterminator='\n').writerows(table)
+    path.write_text(head + '\n' + buf.getvalue(), encoding='utf-8', newline='\n')
+    try:
+        shown = result(folder, 'expected')
+        card = cards_of(shown, '볼_열과 꼴이 맞지 않는 기대 답 줄')
+        assert shown[0]['state'] == 'bad' and len(card) == 1 and card[0]['title'] == f'app/features/expected.csv:{at + 2}' and '「값=값」 짝이 아닙니다' in json.dumps(card[0]['lines'], ensure_ascii=False), (shown[0], card)
+        asked = result(folder, 'sensors')
+        off = [r['key'] for b in asked if b['kind'] == 'compare' for r in b['rows'] if r['state'] != '같음']
+        assert len(off) == 1 and row[2] in off[0] and len(cards_of(asked, '볼_열과 꼴이 맞지 않는 기대 답 줄')) == 1, off
+    finally:
+        path.write_bytes(kept)
+    assert result(folder, 'expected')[0]['state'] == 'info' and not cards_of(result(folder, 'sensors'), '볼_열과 꼴이 맞지 않는 기대 답 줄')
+    out.append({'wrong_choice': 'expected-pairs-collapsed', 'expected_screen_points_line': card[0]['title'], 'question_row_still_differs': off[0]})
     # 질문 1에서 물리량으로 가는 걸음을 빼고 그 칸에 단위를 돌려주면: 태그와 물리량의 짝 줄이 「다름」이다(값을 모아만 견주던 앞 판에서는 「같음」이었다)
     path, kept = swapped(folder, 'query.cypher', '-[:OBSERVES]->(q:Quantity)\nRETURN c.name AS component, s.tag AS tag, q.name AS quantity,', '\nRETURN c.name AS component, s.tag AS tag, s.unit AS quantity,')
     try:

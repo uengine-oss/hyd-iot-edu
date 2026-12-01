@@ -267,6 +267,38 @@ def model_answers(branch, graph):
             'units': {k: sorted(v) for k, v in sorted(units.items())}}, serials
 
 
+def marker_trials(folder):
+    """v69 — 실물을 따로 둔 갈래에서: 일련번호와 (지금) · (지난) 사이의 띄어쓰기는 받아 주되, 그 차이를 받아도 틀린 답(지금과 지난을 바꿈 · 표시를 뺌)은 그대로 다르다."""
+    path = folder / 'app/features/expected.csv'
+    kept = path.read_bytes()
+    head, body = kept.decode('utf-8').split('\n', 1)      # 머리 설명 줄에도 (지금) · (지난)이 있어 자료 줄만 바꾼다
+    assert '(지금)' in body and '(지난)' in body, '이 갈래의 기대 답에 실물 줄이 없습니다'
+    states = lambda: [(r['key'], r['state']) for b in blocks(folder, 'query') if b['kind'] == 'compare' for r in b['rows']]
+    out = []
+
+    def tried(name, text, check):
+        assert text != body, name
+        path.write_text(head + '\n' + text, encoding='utf-8', newline='\n')
+        try:
+            out.append({'marker': name, **check(states())})
+        finally:
+            path.write_bytes(kept)
+
+    def spaced(got):
+        assert got and all(state == '같음' for _, state in got), [x for x in got if x[1] != '같음']
+        return {'all_rows_same': len(got)}
+    tried('written-with-space', body.replace('(지금)', ' (지금)').replace('(지난)', ' (지난)'), spaced)
+
+    def differs(got):
+        off = [k for k, state in got if state != '같음']
+        assert off and all('실물' in k for k in off), off
+        return {'rows_different': len(off)}
+    tried('swapped-still-differs', body.replace('(지금)', ' (@)').replace('(지난)', ' (지금)').replace('(@)', '(지난)'), differs)
+    tried('dropped-still-differs', body.replace('(지난)', '', 1), differs)
+    assert all(state == '같음' for _, state in states())
+    return out
+
+
 def ontology(starter, work):
     records, answers = [], {}
     for branch in B.REFERENCE_BRANCHES['통합반']:
@@ -295,6 +327,8 @@ def ontology(starter, work):
                         'model_equals_truth': True, 'repeat_equal': True, 'answers_same_rows': len(rows), 'answers': answers[branch]})
         if branch == 'E':
             records.append(other_identifiers(starter, work, answers['E'], exp))
+        if split and not any('marker' in r for r in records):
+            records += marker_trials(new)
         if branch == 'A':
             records += field_damage(new, files)
             records += schema_choices(new, branch)
@@ -682,6 +716,27 @@ def schema_choices(folder, branch):
         assert len(lost) >= 2, lost      # 꼴이 틀린 줄은 대조에서 「실제 없음」이 된다 — 그 까닭을 위 카드가 말한다
         return {'lines_pointed': sorted(hit), 'query_shows_same_card': True, 'rows_not_found_in_model': len(lost), 'particle_follows_final_consonant': True}
     tried('expected-rows-in-wrong-form', {'expected.csv': text('expected.csv') + f'2,{qname},센서 목록,{sensor},x\n2,{sensor},{qname},℃ · 48 · 65 · 상한,x\n1,{assets[0]["설비코드"]},없는 구성 요소,TS1,x\n1,{assets[0]["설비코드"]},없는 구성,TS1,x\n'}, bad_form)
+    # v69 — 받아 주는 사소한 차이와, 그 차이를 받아도 틀린 선택은 그대로 다르다는 것
+    marked = text('expected.csv')
+
+    def no_sensor_in_words():      # 센서 자리에 「기록 없음」처럼 태그가 아닌 글을 적으면 기대 답 화면이 그 줄을 짚고 「없음」 한 낱말을 말한다
+        first = blocks(folder, 'expected')[0]
+        hit = form_cards('expected')
+        assert first['state'] == 'bad' and len(hit) == 1 and '센서 태그가 아닌 글' in list(hit.values())[0] and '「없음」 한 낱말' in list(hit.values())[0], (first, hit)
+        return {'lines_pointed': sorted(hit)}
+    plain = next(x for x in marked.split('\n') if x.startswith('1,') and '실물' not in x.split(',')[2])
+    cells = plain.split(',')
+    tried('no-sensor-written-in-words', {'expected.csv': marked.replace(plain, ','.join(cells[:3] + ['기록 없음'] + cells[4:]))}, no_sensor_in_words)
+
+    def asked_cell_not_kept():      # 질문 2가 값을 꺼내는 칸(센서의 단위 · 한계구분)을 속성으로 담지 않으면: 속성 화면이 그 칸을 알리고(멈추지 않음), 질문 대조에서는 그 값이 달라진다
+        hit = cards('properties', '세 질문이 답을 꺼내는 칸 가운데 속성으로 담지 않은 칸')
+        assert sorted(c['title'] for c in hit) == ['센서의 「단위」 칸', '센서의 「한계구분」 칸'], hit
+        command(folder, 'run.py', 'parts', '--no-open')
+        off = [x for x in states() if x[1] != '같음']
+        assert off and all('없음' in a for _, _, a in off), off
+        return {'cells_told': 2, 'rows_different': len(off)}
+    tried('asked-cells-not-in-schema', {'properties.csv': '\n'.join(x for x in text('properties.csv').split('\n') if not (x.startswith('센서,') and x.split(',')[2] in ('단위', '한계구분')))}, asked_cell_not_kept)
+
     # 기대 답의 근거 줄을 틀린 줄로 적으면: 답 값은 맞아 질문 대조는 같음이지만, 기대 답 화면이 그 줄을 원자료에 대어 짚는다
     out.append({'schema_choice': 'expected-evidence-lines-wrong', **evidence_trial(folder)})
     # 질문 3 줄의 항목을 비우면: 모델을 만들기 전에 기대 답 화면이 그 줄을 짚는다
