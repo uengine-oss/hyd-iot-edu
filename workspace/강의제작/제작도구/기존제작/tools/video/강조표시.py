@@ -29,7 +29,7 @@ FONT = Path(os.environ.get("EMPH_FONT") or "C:/Windows/Fonts/malgunbd.ttf")
 FPS, DRAW, FADE, SS, RED = 30, 0.45, 0.25, 2, (229, 57, 53)
 W, H = 1920, 1080
 PIECES = HERE / "조각_저장" / "강조"   # 장 조각 보관함 — 저장소에 올리지 않는다(동기화.py SKIP_DIRS). 지워도 다시 만들어진다
-VERSION = "장조각-1"   # 조각을 만드는 방법이 바뀌면 올린다(옛 조각을 쓰지 않게)
+VERSION = "장조각-2"   # 조각을 만드는 방법이 바뀌면 올린다(옛 조각을 쓰지 않게)
 
 
 def stop(msg): sys.exit(f"강조표시: {msg}")
@@ -187,7 +187,9 @@ def path(m):
     if m["모양"] == "네모":   # 왼쪽 위에서 시작해 시계 방향으로 돌고 시작 모서리를 조금 지나친다
         x1, y1, x2, y2 = m["상자"]; c = [(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1)]
         out = []
-        for a, b in zip(c, c[1:]): out += line_pts(a, b, rnd, n=30, wob=2)[1:]
+        for i, (a, b) in enumerate(zip(c, c[1:])):   # 첫 변만 시작 모서리를 넣는다 — 빼면 긴 네모는 첫 점이 모서리에서 변 길이의 1/30만큼 떨어져 지나친 끝과 만나지 못한다
+            seg = line_pts(a, b, rnd, n=30, wob=2)
+            out += seg if i == 0 else seg[1:]
         return out + line_pts((x1, y1), (x1 + min(30, (x2 - x1) * 0.15), y1 + rnd.uniform(-2, 2)), rnd, n=6)[1:]
     if m["모양"] == "화살표":
         return line_pts(m["시작"], m["끝"], rnd, wob=10)

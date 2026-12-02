@@ -777,7 +777,7 @@ def n48():
         f.lab(nm, "", 220, cy - 19, 220)
         f.add([line(350, cy - H / 2 + 14, 350, cy + H / 2 - 14, stroke=GREY, sw=2.5)])
         for k, (o, unit) in enumerate(outs):
-            tcard(f, X0 + CW_ / 2 + k * (CW_ + 14), cy, CW_, 58, o, unit)
+            tcard(f, X0 + CW_ / 2 + k * (CW_ + 14), cy, CW_, 64, o, unit)
         if not outs:
             f.lab("", "이 다섯 성과 가운데에는 없다", X0 + CW_ / 2, cy - 16, 340)
     y = foot(f, "단위가 저마다 달라 그대로는 더하지도 견주지도 못한다", 3 * P + H + 24)
