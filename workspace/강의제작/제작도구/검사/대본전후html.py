@@ -145,14 +145,16 @@ def section(sec):
         same_text = '\n\n'.join(paras) == '\n\n'.join(op)
         # 고침 꼴이라도 장을 통째로 다시 쓴 장(옛 낭독과 닮은 정도가 절반 아래)은 낱말 전후가 뒤엉켜 읽을 수 없으므로 새로 꼴로 보인다
         rewritten = mode == '고침' and op and not same_text and difflib.SequenceMatcher(None, '\n'.join(op), '\n'.join(paras), autojunk=False).ratio() < 0.5
-        if mode == '고침' and sec.get('바뀐장만') and same_text and n not in changed_screens:
+        covered = range(n, n_end + 1)   # 「## [SLIDE 39~40]」처럼 한 구간이 덮는 장 모두 — 뒷장 그림도 확정받을 화면이다
+        screen_changed = any(k in changed_screens for k in covered)
+        if mode == '고침' and sec.get('바뀐장만') and same_text and not screen_changed:
             continue
         n_shown += 1
         label = f'{n}' if n_end == n else f'{n}~{n_end}'
         tag = ''
         if on is None:
             tag = '<span class="tag new">새 장</span>'
-        elif n in changed_screens:
+        elif screen_changed:
             tag = '<span class="tag scr">화면 바뀜</span>'
         if mode == '고침' and not same_text and op:
             tag += '<span class="tag txt">' + ('낭독 새로 씀' if rewritten else '낭독 바뀜') + '</span>'
@@ -160,12 +162,15 @@ def section(sec):
             tag += '<span class="tag txt">낭독 바뀜</span>'
         rewritten = rewritten or (mode == '고침' and not op)   # 옛 판에 없는 새 장은 새 낭독만 보인다
         parts.append(f'<article id="s{sec.get("키", "")}{n}"><h3>{label}장 · {E(title)} {tag}</h3>')
-        nimg = img(Path(sec['새그림']) / f's-{n:02d}.png') if sec.get('새그림') else None
-        oimg = img(Path(sec['옛그림']) / f's-{on:02d}.png') if (n in changed_screens and on and sec.get('옛그림')) else None
-        if oimg and nimg:
-            parts.append(f'<div class="two"><figure><img src="{oimg}"><figcaption>옛 화면</figcaption></figure><figure><img src="{nimg}"><figcaption>새 화면</figcaption></figure></div>')
-        elif nimg:
-            parts.append(f'<figure><img src="{nimg}"></figure>')
+        for k in covered:
+            ok = old_no(k, sec)
+            nimg = img(Path(sec['새그림']) / f's-{k:02d}.png') if sec.get('새그림') else None
+            oimg = img(Path(sec['옛그림']) / f's-{ok:02d}.png') if (k in changed_screens and ok and sec.get('옛그림')) else None
+            cap = f'{k}장 · ' if n_end != n else ''
+            if oimg and nimg:
+                parts.append(f'<div class="two"><figure><img src="{oimg}"><figcaption>{cap}옛 화면</figcaption></figure><figure><img src="{nimg}"><figcaption>{cap}새 화면</figcaption></figure></div>')
+            elif nimg:
+                parts.append(f'<figure><img src="{nimg}">' + (f'<figcaption>{k}장</figcaption>' if cap else '') + '</figure>')
         if mode == '나란히':
             heads = f'<div class="lab">{E(sec.get("옛이름", "옛 판"))}</div><div class="lab">{E(sec.get("새이름", "새 판"))}</div>'
             if len(op) == len(paras):   # 옛 판 문단을 새 판 문단에 맞춰 둔 경우: 문단끼리 한 줄씩 나란히

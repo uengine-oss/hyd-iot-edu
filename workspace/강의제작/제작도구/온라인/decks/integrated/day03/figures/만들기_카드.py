@@ -97,9 +97,41 @@ def dash_line(x1, y1, x2, y2, color=NAVY, sw=SW, on=10, off=8):
     return o
 
 
-def dash_rect(x, y, w, h, color=NAVY, sw=SW, on=12, off=9):
-    return (dash_line(x, y, x + w, y, color, sw, on, off) + dash_line(x + w, y, x + w, y + h, color, sw, on, off)
-            + dash_line(x + w, y + h, x, y + h, color, sw, on, off) + dash_line(x, y + h, x, y, color, sw, on, off))
+def dash_rect(x, y, w, h, color=NAVY, sw=SW, on=12, off=9, r=0):
+    """점선 사각형. r을 주면 나란한 실선 상자(rect의 rx)와 같은 둥근 모서리로, 둘레를 따라 점선 토막을 놓는다."""
+    if not r:
+        return (dash_line(x, y, x + w, y, color, sw, on, off) + dash_line(x + w, y, x + w, y + h, color, sw, on, off)
+                + dash_line(x + w, y + h, x, y + h, color, sw, on, off) + dash_line(x, y + h, x, y, color, sw, on, off))
+    r = min(r, w / 2, h / 2)
+    arc = math.pi * r / 2
+    # 둘레 조각: (길이, 위치 함수) — 위 변에서 시계 방향
+    def seg(x1, y1, x2, y2):
+        return (math.hypot(x2 - x1, y2 - y1), lambda s, L: (x1 + (x2 - x1) * s / L, y1 + (y2 - y1) * s / L))
+
+    def quarter(cx, cy, a0):
+        return (arc, lambda s, L: (cx + r * math.cos(a0 + s / r), cy + r * math.sin(a0 + s / r)))
+
+    parts = [seg(x + r, y, x + w - r, y), quarter(x + w - r, y + r, -math.pi / 2), seg(x + w, y + r, x + w, y + h - r), quarter(x + w - r, y + h - r, 0),
+             seg(x + w - r, y + h, x + r, y + h), quarter(x + r, y + h - r, math.pi / 2), seg(x, y + h - r, x, y + r), quarter(x + r, y + r, math.pi)]
+    parts = [p for p in parts if p[0] > 0]
+    total = sum(L for L, _ in parts)
+
+    def at(t):
+        for L, fn in parts:
+            if t <= L:
+                return fn(t, L)
+            t -= L
+        L, fn = parts[-1]
+        return fn(L, L)
+
+    o, t = [], 0.0
+    while t < total - 1:
+        e = min(t + on, total)
+        n = max(2, int((e - t) / 2) + 1)
+        pts = [at(t + (e - t) * i / (n - 1)) for i in range(n)]
+        o.append(path("M " + " L ".join(f"{px:.1f},{py:.1f}" for px, py in pts), stroke=color, sw=sw))
+        t = e + off
+    return o
 
 
 def g(cx, cy, k, parts, boost=None):
