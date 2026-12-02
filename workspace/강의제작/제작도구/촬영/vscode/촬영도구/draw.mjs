@@ -138,7 +138,7 @@ export function drawInPage(a){
   }
   return {dur:t};
  }
- // 펜 그림 위에 덧긋기: ring = 칸 둘레에 「지금 여기」 동그라미, trace = 이미 그은 획을 빨갛게 덧긋는다. keep이 없으면 앞의 덧그은 것을 지운다.
+ // 펜 그림 위에 덧긋기: ring = 칸 둘레에 「지금 여기」 동그라미(칸에서 pad 띄움 — 정의의 ringPad, 없으면 STYLE.ringPad), trace = 이미 그은 획을 빨갛게 덧긋는다. keep이 없으면 앞의 덧그은 것을 지운다.
  if(a.op==='pen-mark'){
   const f=fig();if(!f)return {error:`펜 그림 「${a.fig}」이 떠 있지 않음`};
   const e=part(f,a.id);if(!e)return {error:`펜 그림 「${a.fig}」에 그려져 있지 않음: ${a.id}`};
@@ -149,7 +149,7 @@ export function drawInPage(a){
    q.style.strokeDasharray=len;q.style.strokeDashoffset=len;q.animate([{strokeDashoffset:len},{strokeDashoffset:0}],{duration:ms,delay:t,fill:'forwards',easing:'ease-in-out'});t+=ms+60;};
   if(a.kind==='trace'){const ps=[...f.querySelectorAll(`[data-stroke="${CSS.escape(a.id)}"] path`)];if(!ps.length)return {error:`덧그을 획이 없음: ${a.id}`};for(const q of ps)stroke(q.getAttribute('d'),S.penLine*k*1.5);}
   else{   // 칸을 두르는 둥근 고리. 왼쪽 위에서 시작해 한 바퀴를 조금 넘겨 돈다(손으로 친 동그라미)
-   const b=(f.querySelector(`[data-stroke="${CSS.escape(a.id)}"]`)||e).getBoundingClientRect(),p=S.ringPad*k,x=b.x-p,y=b.y-p,w=b.width+2*p,h=b.height+2*p,r=Math.min(h/2,w/2,34*k);
+   const b=(f.querySelector(`[data-stroke="${CSS.escape(a.id)}"]`)||e).getBoundingClientRect(),p=(a.pad??S.ringPad)*k,x=b.x-p,y=b.y-p,w=b.width+2*p,h=b.height+2*p,r=Math.min(h/2,w/2,34*k);
    if(!inside(x-4*k,y-4*k,w+8*k,h+8*k))return {error:`동그라미가 화면 밖 — ${a.id}`};
    const tmp=document.createElementNS(NS,'path');tmp.setAttribute('d',`M ${x+r} ${y} L ${x+w-r} ${y} A ${r} ${r} 0 0 1 ${x+w} ${y+r} L ${x+w} ${y+h-r} A ${r} ${r} 0 0 1 ${x+w-r} ${y+h} L ${x+r} ${y+h} A ${r} ${r} 0 0 1 ${x} ${y+h-r} L ${x} ${y+r} A ${r} ${r} 0 0 1 ${x+r} ${y} Z`);svg.append(tmp);
    const len=tmp.getTotalLength(),n=80,cx=x+w/2,cy=y+h/2,pts=[];
@@ -210,7 +210,7 @@ export function drawLayer({p,serial,sleep,clock,cue,snap=null}){
   try{await page(`강조(${shape})`,{op:'mark',id:i,shape,rects:hl.list[i].rects});}catch(e){hl.list[i].end=clock();hl.list[i].endBy='그리지 못함';gone.add(i);await sync();throw e;}
   await sync();await snap?.('강조-'+shape);return hl.list[i];
  };
- // 펜 그림: def = {id, board:[x, y, w, h], items:[{id, kind:'box', at:[x, y, w, h], text, fill:'black'(속을 까맣게 — 생략 가능)} | {id, kind:'arrow', from, to, route:'under'|'over', drop} | {id, kind:'text', at:[x, y], text, size, color:'red'}]} — 프레임 px.
+ // 펜 그림: def = {id, board:[x, y, w, h], ringPad?(고리가 칸에서 띄우는 px — 칸 사이가 좁은 그림), items:[{id, kind:'box', at:[x, y, w, h], text, fill:'black'(속을 까맣게 — 생략 가능)} | {id, kind:'arrow', from, to, route:'under'|'over', drop} | {id, kind:'text', at:[x, y], text, size, color:'red'}]} — 프레임 px.
  d.pen=(def,move)=>{
   const bad=m=>{throw Error(`${who()}: 펜 그림 정의 — ${m}`);};
   if(!def?.id||!Array.isArray(def.board)||def.board.length!==4||!Array.isArray(def.items))bad('{id, board:[x, y, w, h], items:[…]} 꼴이 아님');
@@ -218,7 +218,7 @@ export function drawLayer({p,serial,sleep,clock,cue,snap=null}){
   for(const it of def.items)if(!KINDS.includes(it.kind))bad(`「${it.id}」의 종류 ${it.kind} — ${KINDS.join(' | ')}`);
   const known=list=>{for(const id of list)if(!ids.includes(id))throw Error(`${who()}: 펜 그림 「${def.id}」의 정의에 없는 것: ${id}`);return list;};
   const put=async(what,list,animate)=>{const r=await page('펜 그림',{op:'pen',fig:def.id,board:def.board,items:def.items,ids:list.length?known(list):ids,animate});figure=def.id;note_({pen:def.id,op:what,ids:list.length?list:ids});await sleep(r.dur+60);await snap?.('펜-'+what);};
-  const mark=async(kind,id,o={})=>{await d.end('다음 대상');const r=await page('펜 그림',{op:'pen-mark',fig:def.id,kind,id:known([id])[0],keep:o.keep});note_({pen:def.id,op:kind,ids:[id]});await sleep(r.dur+60);};
+  const mark=async(kind,id,o={})=>{await d.end('다음 대상');const r=await page('펜 그림',{op:'pen-mark',fig:def.id,kind,id:known([id])[0],keep:o.keep,pad:def.ringPad});note_({pen:def.id,op:kind,ids:[id]});await sleep(r.dur+60);};
   return {
    draw:(...list)=>put('draw',list,true),          // 한 획씩 긋는다(준 차례대로, 없으면 전부)
    show:(...list)=>put('show',list,false),         // 긋는 움직임 없이 띄운다(없으면 전부) — 「다시 띄우기」

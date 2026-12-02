@@ -616,20 +616,14 @@ export const FLOW = {id: '파일에서 그래프 DB로', board: [450, 170, 880, 
  {id: 'ask', kind: 'box', at: [1090, 300, 210, 110], text: '보전팀의 질문\n→ 답'},
  {id: 'a1', kind: 'arrow', from: 'schema', to: 'db'}, {id: 'a2', kind: 'arrow', from: 'data', to: 'db'}, {id: 'a3', kind: 'arrow', from: 'db', to: 'ask'},
 ]};
-// 세 칸(오늘 할 일) — 1장에서 긋고 7 · 10 · 11 · 12 · 13장에서 같은 정의로 다시 띄운다(대본은 「글상자 세 칸」 — 한 칸씩 켜고 끝난 표시 · 「식별자」 선을 긋는 일은 글상자로 할 수 없어 펜 그림 칸으로 그린다).
-// pre = 준비, l1~l3 = AI가 쓴 쿼리 앞뒤로 우리가 하는 일, d1~d3 = 끝난 표시, key · k1~k3 = 세 번 모두 기댄 것
-export const THREE = {id: '오늘 할 일 세 칸', board: [450, 140, 880, 500], items: [
- {id: 'pre', kind: 'text', at: [485, 165], text: '준비 — 견줄 것 마련하기', size: 0.85},
- {id: 's1', kind: 'box', at: [480, 230, 250, 96], text: '① 넣는다'},
- {id: 's2', kind: 'box', at: [760, 230, 270, 96], text: '② 묻는다 ·\n기대 답과 맞춘다'},
- {id: 's3', kind: 'box', at: [1060, 230, 250, 96], text: '③ 바뀐 것만\n고친다'},
- {id: 'd1', kind: 'text', at: [590, 335], text: '✓', color: 'red', size: 1.5}, {id: 'd2', kind: 'text', at: [880, 335], text: '✓', color: 'red', size: 1.5}, {id: 'd3', kind: 'text', at: [1170, 335], text: '✓', color: 'red', size: 1.5},
- {id: 'mine', kind: 'text', at: [500, 400], text: '정해서 시키고 · 읽고 · 맞춰 본다'},
- {id: 'l1', kind: 'text', at: [500, 420], text: '받기 전 — 들어갈 것을 정해 말한다'},
- {id: 'l2', kind: 'text', at: [500, 485], text: '받은 뒤 — 돌리기 전에 읽는다'},
- {id: 'l3', kind: 'text', at: [500, 550], text: '돌린 뒤 — 개수 · 기대 답에 댄다'},
- {id: 'key', kind: 'box', at: [785, 520, 220, 84], text: '식별자'},
- {id: 'k1', kind: 'arrow', from: 'key', to: 's1'}, {id: 'k2', kind: 'arrow', from: 'key', to: 's2'}, {id: 'k3', kind: 'arrow', from: 'key', to: 's3'},
+// 세 칸(오늘 할 일) — 1장(wg0152)에서 긋고 맺음(wg1255)에서 다시 띄운다. 장 넘김 그림(합성/통합_02_07/그림/s1~s3.png)도 이 정의로 만든다(넘김그림.mjs).
+// 칸 셋은 같은 꼴(260×96, 칸 사이 30, 판 안 좌우 여백 20)이고, mine = 우리 몫(정해서 시키고 · 읽고 · 맞춰 본다 — 맺음 말이 세는 셋)은 칸 왼쪽 끝에 맞춘다.
+// 판은 내용에 맞춘 높이(위아래 여백 40 · 42)이고 위 끝 250은 맺음 결과 화면 머리 「구조 검사 통과」와 그 밑줄(y 235까지)을 비켜 간다(판 그림자 포함).
+export const THREE = {id: '오늘 할 일 세 칸', board: [450, 250, 880, 270], items: [
+ {id: 's1', kind: 'box', at: [470, 290, 260, 96], text: '① 넣는다'},
+ {id: 's2', kind: 'box', at: [760, 290, 260, 96], text: '② 묻고\n기대 답과 맞춘다'},
+ {id: 's3', kind: 'box', at: [1050, 290, 260, 96], text: '③ 바뀐 것만\n고친다'},
+ {id: 'mine', kind: 'text', at: [470, 440], text: '정해서 시키고 · 읽고 · 맞춰 본다'},
 ]};
 // 모델이 그래프 DB에 들어가는 모양 석 줄(3장) + 조건은 따라 들어가지 않는다(5장)
 export const MAP = {id: '모델이 들어가는 모양', board: [450, 150, 880, 400], items: [

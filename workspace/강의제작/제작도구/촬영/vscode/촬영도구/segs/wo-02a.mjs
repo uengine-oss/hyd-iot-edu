@@ -13,6 +13,7 @@ export default W.seg('02a', {}, async (c, ctx, G) => {
   await atPhrase(ctx, '일련번호로 어느 펌프인지도'); await W.mark(c, ctx, 23);
   await atPhrase(ctx, 'HYD-01 한 대로'); await W.noteUp(c, 'cq', 1);
   await atPhrase(ctx, '부품은 펌프 축 씰 키트로'); await W.noteUp(c, 'cq', 3);
+  await atPhrase(ctx, '어떤 답이 나와야'); await W.guideRing(G, 'm2');   // 기대 답을 찾으러 가는 차례 — 2장은 ② 칸(디테일 그림 판정 06-2 1번)
   await atPhrase(ctx, '원자료에서 찾아 달라고'); await W.click(c, ctx);
  }, {at: '첫 칸, 역량 질문은'});
  await W.say(ctx, 'wo0265');

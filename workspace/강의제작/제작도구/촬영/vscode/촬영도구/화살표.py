@@ -1,5 +1,5 @@
 """이미 찍은 take의 프레임에서 표시 포인터(흰 화살표 — ui.mjs installPointerInPage)를 찾고 뜨는 함수. 다시 찍지 않고 프레임을 고치는 도구가 같이 쓴다:
-덧그림.py(옛 그림을 덮는 동안 지나가는 화살표를 다시 얹는다)와 합성/통합_02_06-1/덮기_8장.py.
+덧그림.py(옛 그림을 덮는 동안 지나가는 화살표를 다시 얹고, 강조를 다른 대상으로 옮길 때 화살표 길도 옮긴다)와 합성/통합_02_06-1/덮기_8장.py.
 - 좌표는 프레임 px(1920×1080), 화살표 기록(timing.json motions)은 CSS px다 — 둘 사이 배율은 그 도구 config.json의 viewport로 잰다(1920 / width).
 - 찾기는 둘이다. locate는 화살표의 흰 속(몸통 — 그 take에서 cut_pointer로 뜬 bool 배열)이 가장 흰 자리를 고르고(덮기_8장 — 어두운 Codex 칸),
   match는 같은 화면 값으로 그린 화살표 그림(덧그림.py가 덧그림.mjs로 그린다)과 흰 속 · 검은 테를 함께 견준다(흰 바탕 위에서도 헷갈리지 않는다 — 덧그림.py).
@@ -56,21 +56,27 @@ def locate(a, core, guess, win=30):
     return (float(e[k]), int(x0 + k[1]), int(y0 + k[0]))
 
 
-def match(a, rgb, msk, area):
+def match(a, rgb, msk, area, edge=False):
     """그린 화살표 그림(rgb · msk — 덧그림.py가 녹화와 같은 화면 값으로 그려 뜬 것, msk는 거의 불투명한 점)이 a의 어디에 있는지 — area = (x0, y0, x1, y1)은 그림 왼쪽 위가 올 수 있는 범위(프레임 px).
-    흰 속만 보는 locate와 달리 검은 테까지 견주므로 흰 바탕(결과 화면) 위에서도 헷갈리지 않는다. 돌려주는 것: (점마다 RGB 차의 평균, x, y). 그림이 화면 밖으로 나가는 자리는 세지 않는다."""
+    흰 속만 보는 locate와 달리 검은 테까지 견주므로 흰 바탕(결과 화면) 위에서도 헷갈리지 않는다. 돌려주는 것: (점마다 RGB 차의 평균, x, y). 그림이 화면 밖으로 나가는 자리는 세지 않는다 —
+    edge면 화면 오른쪽 · 아래 끝에 걸쳐 반 넘게 보이는 자리도 센다(보이는 점만 견준다 — 화살표를 화면 끝에 둔 강조)."""
     H, W = a.shape[:2]
     h, w = msk.shape
     x0, y0 = max(0, int(area[0])), max(0, int(area[1]))
-    x1, y1 = min(W - w, int(area[2])), min(H - h, int(area[3]))
+    x1, y1 = min(W - (w // 2 if edge else w), int(area[2])), min(H - (h // 2 if edge else h), int(area[3]))
     if x1 < x0 or y1 < y0:
         return (np.inf, x0, y0)
     nx, ny = x1 - x0 + 1, y1 - y0 + 1
-    reg = a[y0:y1 + h, x0:x1 + w].astype(np.float32)
-    tot = np.zeros((ny, nx), np.float32)
+    reg = np.zeros((ny + h - 1, nx + w - 1, 3), np.float32)
+    ok = np.zeros((ny + h - 1, nx + w - 1), np.float32)
+    part = a[y0:y1 + h, x0:x1 + w].astype(np.float32)
+    reg[:part.shape[0], :part.shape[1]] = part
+    ok[:part.shape[0], :part.shape[1]] = 1
+    tot, cnt = np.zeros((ny, nx), np.float32), np.zeros((ny, nx), np.float32)
     for dy, dx in zip(*np.nonzero(msk)):
-        tot += np.abs(reg[dy:dy + ny, dx:dx + nx] - rgb[dy, dx]).sum(axis=2)
-    e = tot / (3 * msk.sum())
+        tot += np.abs(reg[dy:dy + ny, dx:dx + nx] - rgb[dy, dx]).sum(axis=2) * ok[dy:dy + ny, dx:dx + nx]
+        cnt += ok[dy:dy + ny, dx:dx + nx]
+    e = np.where(cnt >= msk.sum() / 2, tot / (3 * np.maximum(cnt, 1)), np.inf)
     k = np.unravel_index(np.argmin(e), e.shape)
     return (float(e[k]), int(x0 + k[1]), int(y0 + k[0]))
 
@@ -79,3 +85,8 @@ def grow(m):
     """bool 배열을 한 점 넓힌다(가장자리에서 반대편으로 넘어가지 않게)."""
     p = np.pad(m, 1)
     return p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+
+
+def glide_ms(dist):
+    """녹화 화살표가 dist(CSS px)를 움직이는 시간(ms) — ui.mjs moveCore와 같은 셈."""
+    return round(max(260, min(620, 200 + dist * 0.4)))

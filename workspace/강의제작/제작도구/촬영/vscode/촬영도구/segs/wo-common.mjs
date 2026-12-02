@@ -553,27 +553,26 @@ export async function toAnswer(c, ctx) { const v = await codexView(c, ctx); awai
 // ── 화면 위 그림: 길잡이(작은 다섯 칸 그림 + 세 역량 질문 + 남은 일) · 큰 그림들 · 글상자 ──
 // 펜 그림은 한 번에 하나, 글상자도 하나다(draw.mjs). 길잡이는 펜 그림이라, 큰 그림을 그리는 큐에서는 길잡이를 걷고 그 큰 그림이 끝나면 다시 띄운다.
 // 구간이 끝날 때 펜 그림 · 글상자가 떠 있으면 녹화가 멈추므로(ctrl.mjs) 구간 끝에서 걷고, 그 걷는 모습은 합성 때 잘라 낸다(seamOut이 돌려주는 cut = 걷기 직전 시각 → encode.py <take>:<cut>). 다음 구간은 녹화 전에 같은 그림을 다시 띄운다(seamIn).
-const MINI = ['①\n질문', '②\n기대 답', '③\n표', '④\n검증', '⑤\n묻기'];   // 대본 wo0152의 다섯 칸: 역량 질문 → 기대 답 → 스키마 표 → 넣기 전 검증 → 물어서 확인
-// where = 'vs'(웹 VS Code — 탐색기 아래 빈 곳) | 'res'(결과 화면 — 오른쪽 위 머리 옆). 좌표는 프레임 px(1920×1080) — 리허설 프레임으로 자리를 맞춘다(판정 문서 「미검증」).
+const MINI = ['①\n질문', '②\n기대 답', '③\n스키마', '④\n검증', '⑤\n확인'];   // 대본 wo0152의 다섯 칸: 역량 질문 → 기대 답 → 스키마 표 → 넣기 전 검증 → 물어서 확인(③ · ⑤는 말 「셋째 칸, 스키마」 · 「물어서 확인하는 칸」과 같은 이름)
+// GUIDE_VS = 웹 VS Code(탐색기 아래 빈 곳), GUIDE_RES = 결과 화면(오른쪽 위 머리 옆). 좌표는 프레임 px(1920×1080). guideDef(where)는 둘 가운데 하나를 돌려준다(덧그림.json은 wo-common.mjs#GUIDE_VS로 부른다).
+// GUIDE_VS는 06-1 MINI · 07 GUIDE와 같은 꼴이다(판 위 끝 700 · 폭 366, 칸 높이 50 · 글 size 0.42 두 줄). 칸이 다섯이라 칸 폭은 64(안 폭 40 — 「기대 답」이 한 줄), 칸 사이 8이고,
+// 고리는 칸에서 4만 띄운다(ringPad — 기본 12면 옆 칸 테두리를 가로지른다). 판이 06-1 · 07(높이 110)보다 높은 까닭은 칸 아래로 도는 「막히면 고친다」 화살표와 남은 일 줄(todo) 때문이다.
+// 화살표 drop 26 = 머리(16)가 꺾는 깊이 안에 들고 세로 획이 거꾸로 돌지 않는 깊이(칸에서 띄움 8 + 모서리 18).
+export const GUIDE_VS = {id: '길잡이', board: [56, 700, 366, 165], ringPad: 4, items: [
+ ...MINI.map((t, i) => ({id: 'm' + (i + 1), kind: 'box', at: [63 + i * 72, 730, 64, 50], text: t, size: 0.42})),
+ {id: 'mb', kind: 'arrow', from: 'm5', to: 'm3', route: 'under', drop: 26},
+ {id: 'mbT', kind: 'text', at: [272, 812], text: '막히면 고친다', size: 0.42},
+ {id: 'todo', kind: 'text', at: [68, 836], text: 'HYD-02 펌프 13 · 14행 — 뒤에서', size: 0.5, color: 'red'},
+]};
+export const GUIDE_RES = {id: '길잡이', board: [1080, 14, 660, 120], items: [
+ ...MINI.map((t, i) => ({id: 'm' + (i + 1), kind: 'box', at: [1096 + i * 128, 30, 108, 40], text: t.replace('\n', ' '), size: 0.45})),
+ {id: 'mb', kind: 'arrow', from: 'm5', to: 'm3', route: 'under', drop: 10},
+ {id: 'mbT', kind: 'text', at: [1420, 88], text: '막히면 고친다', size: 0.42},
+ {id: 'todo', kind: 'text', at: [1096, 108], text: 'HYD-02 펌프 13 · 14행 — 뒤에서', size: 0.5, color: 'red'},
+]};
 export function guideDef(where) {
- if (where === 'vs') {
-  const x0 = 68, y0 = 730, w = 60, h = 44, step = 70;   // 판 맨 위 690 — output · data · features를 다 펼친 탐색기 줄(약 690까지) 아래
-  return {id: '길잡이', board: [56, 690, 366, 292], items: [
-   ...MINI.map((t, i) => ({id: 'm' + (i + 1), kind: 'box', at: [x0 + i * step, y0, w, h], text: t, size: 0.42})),
-   {id: 'mb', kind: 'arrow', from: 'm5', to: 'm3', route: 'under', drop: 12},
-   {id: 'mbT', kind: 'text', at: [262, 791], text: '막히면 고친다', size: 0.42},
-   {id: 'todo', kind: 'text', at: [68, 826], text: 'HYD-02 펌프 13 · 14행 — 뒤에서', size: 0.5, color: 'red'},
-  ]};
- }
- if (where === 'res') {
-  const x0 = 1096, y0 = 30, w = 108, h = 40, step = 128;
-  return {id: '길잡이', board: [1080, 14, 660, 120], items: [
-   ...MINI.map((t, i) => ({id: 'm' + (i + 1), kind: 'box', at: [x0 + i * step, y0, w, h], text: t.replace('\n', ' '), size: 0.45})),
-   {id: 'mb', kind: 'arrow', from: 'm5', to: 'm3', route: 'under', drop: 10},
-   {id: 'mbT', kind: 'text', at: [1420, 88], text: '막히면 고친다', size: 0.42},
-   {id: 'todo', kind: 'text', at: [1096, 108], text: 'HYD-02 펌프 13 · 14행 — 뒤에서', size: 0.5, color: 'red'},
-  ]};
- }
+ if (where === 'vs') return GUIDE_VS;
+ if (where === 'res') return GUIDE_RES;
  throw Error('길잡이 자리는 vs | res — ' + where);
 }
 const GUIDE_BASE = ['m1', 'm2', 'm3', 'm4', 'm5', 'mb', 'mbT'];
