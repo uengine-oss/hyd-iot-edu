@@ -1,15 +1,18 @@
-"""구간 합성·측정. 구간별 원본 시간 유지(배속·중간 컷 없음), 구간 경계만 이어 붙인다.
-사용: python encode.py <출력이름> <구간[:여기까지 쓸 ms]> ...   (구간 = config.json work 아래 폴더)
-예: python encode.py Notion_합본 take-25d:185585 take-25u take-26 …  — 실패 조각은 이어 찍은 큐 시작 시각에서 자른다.
-ms를 주지 않으면 그 take의 timing.json result.cut(모듈이 구간 끝에서 강조 · 길잡이 · 그림을 걷기 직전 시각 — VS Code segs의 seamOut)까지 쓰고, 그것도 없으면 끝까지 쓴다.
+"""구간 합성·측정. 구간별 원본 시간 유지(배속·중간 컷 없음), 구간 경계만 이어 붙인다. 합성.py가 부른다(장 정보 CHAPTERS를 그것이 준다 — 굽기는 장토막.py).
+사용(합성.py 안): python encode.py <출력이름> <구간[:여기까지 쓸 ms]> ...   (구간 = config.json work 아래 폴더) — 실패 조각은 이어 찍은 큐 시작 시각에서 자른다.
+ms를 주지 않으면 그 take의 timing.json result.cut(모듈이 구간 끝에서 강조 · 길잡이 · 그림을 걷기 직전 시각 — 단계조작.mjs 끝맺기, 옛 take는 wo-common seamOut)까지 쓰고, 그것도 없으면 끝까지 쓴다.
 다음 구간이 녹화 전에 같은 그림을 다시 띄우므로, 걷는 프레임을 넣으면 이음새마다 그림이 사라졌다 다시 뜬다(06-2 합본 r1 — 54곳).
-환경변수(모두 JSON 파일 경로): HOLDS 멈춰 늘리기 · CUTS 빼기 · TURNS 장 넘김 · VOICE_OVERRIDES 음성 교체 — 쓰는 법은 아래 그 자리의 주석."""
+환경변수(모두 JSON 파일 경로): HOLDS 멈춰 늘리기 · CUTS 빼기 · TURNS 장 넘김 · VOICE_OVERRIDES 음성 교체 — 쓰는 법은 아래 그 자리의 주석, CHAPTERS 장 정보(장토막.py chapters).
+ESTIMATE=1(합성.py --어림): 음성을 사기 전 미리보기 — 글자 수로 어림해 맞춘 말(맞춘 take의 말 기록에 어림: true)을 받아, 말마다 그 길이의 소리 없는 자리를 넣고(산 음성이 있는 큐도
+  소리는 넣지 않는다) 큐 글을 어림 시각에 mp4의 자막 칸(mov_text — 화면에 굽지 않음)으로 싼다. 이 값 없이 어림 말을 받거나, 이 값으로 음성 교체 · 말 일부 빼기를 받으면 멈춘다.
+나오는 것(<work>/<출력이름>/): mp4 · frames.concat · narration.wav · 자막.srt · verification.json · 장토막.json(장마다 지문 · 다시 씀) · _장토막/ · 넘김/ · 빼기이음/."""
 import json, os, subprocess, sys, wave
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 sys.stdout.reconfigure(encoding='utf-8')
 from common import WORK as base, AUDIO as audio, ffmpeg
+from 장토막 import bake
 ff = ffmpeg()
 name, specs = sys.argv[1], sys.argv[2:]
 dest = base / name
@@ -55,6 +58,7 @@ for q in turnlist:
 turns, prev = [], None   # prev = 앞 구간의 화면들(앞 화면이 사라지는 동안 쓴다)
 ease = lambda u: (lambda x: x * x * (3 - 2 * x))(min(1.0, max(0.0, u)))
 CHECK = os.environ.get('CUTS_CHECK') == '1'   # 1이면 빼기 자리의 문제를 모두 찍고 합성하지 않는다(줄이기.py로 자리를 고를 때)
+EST = os.environ.get('ESTIMATE') == '1'       # 소리 없는 미리보기(머리말 ESTIMATE)
 problems = []
 cue_file = {c['id']: c['text'] for f in filter(None, os.environ.get('HYD_CUES', '').split(';')) for c in json.loads(Path(f).read_text(encoding='utf-8'))['cues']}
 if cutlist and not cue_file:
@@ -62,7 +66,9 @@ if cutlist and not cue_file:
 norm = lambda s: ' '.join(s.split())
 
 
-def drawn(d):   # 그림 층 기록(timing.json drawings — draw.mjs의 note_) 한 줄을 빼기 검사의 말로. 꼴은 둘이다: 펜 그림 {pen, op, ids?}, 글상자 {note: 띄운 줄 수(0이면 걷기)}
+def drawn(d):   # 그림 층 기록(timing.json drawings — draw.mjs) 한 줄을 빼기 검사의 말로. 꼴은 셋이다: 펜 그림 {pen, op, ids?}, 글상자 {note: 띄운 줄 수(0이면 걷기)}, 그림 한 장 {image, op}
+    if 'image' in d:
+        return f"그림 한 장 {d['image']} {d['op']}({d['time']}ms)"
     if 'op' in d:
         return f"펜 그림 {d['op']} {d.get('ids') or ''}({d['time']}ms)"
     if 'note' in d:
@@ -131,6 +137,11 @@ def turn(q, A, B, B_first, B_end):   # 앞 구간 A(prev)와 다음 구간 B의 
 for spec in specs:
     seg, _, cut = spec.partition(':')
     t = json.loads((base / seg / 'timing.json').read_text(encoding='utf-8'))
+    if t.get('silent'):   # 말 없이 찍은 take에는 말 길이가 없고 그림이 숨겨져 있다 — 맞추기(맞춤.py)와 얹기(얹기.py)를 거친 take를 준다(합성.py가 한다)
+        raise RuntimeError(f'{seg}: 말 없이 찍은 take(silent: true)다 — 맞추기를 거친 take를 준다(합성.py <편 폴더> <출력>이 맞추기 · 얹기를 거쳐 부른다)')
+    hid = [d for d in t.get('drawings', []) + t.get('highlights', []) if d.get('hidden')]
+    if hid:
+        raise RuntimeError(f'{seg}: 숨긴 그림 기록 {len(hid)}개가 아직 얹히지 않았다 — 얹기.py로 얹은 take를 준다(합성.py가 한다)')
     end_ms = float(cut) if cut else ((t.get('result') or {}).get('cut') or t['duration'])
     hs = [h for h in holds if h['segment'] == seg]
     for h in hs:
@@ -240,6 +251,8 @@ for spec in specs:
     for a in t['actions']:
         if a['time'] >= end_ms:
             continue
+        if a.get('어림') and not EST:
+            raise RuntimeError(f"{seg} {a['id']}: 글자 수로 어림해 맞춘 말이다 — 소리 없는 미리보기(합성.py --어림, ESTIMATE=1)로만 굽는다. 음성을 산 뒤 다시 맞춰 굽는다")
         a0, a1 = a['time'], a['time'] + a['duration']
         ov = [(c, max(a0, c['from']), min(a1, c['to'])) for c in cs if max(a0, c['from']) < min(a1, c['to'])]
         if any(x0 <= a0 and x1 >= a1 for _, x0, x1 in ov):   # 큐를 통째로 뺀다 — 대본 · 큐 JSON에서도 지워져 있어야 한다
@@ -248,6 +261,8 @@ for spec in specs:
             continue
         g, expect = offset + sh(a0), None
         if ov:   # 큐의 말 일부를 뺀다 — 줄이기.py가 음성 캐시에 남긴 자른 자리(원래 음성의 ms)와 길이가 같아야 한다
+            if a.get('어림'):
+                raise RuntimeError(f"{seg} {a['id']}: 빼기가 어림 말의 일부를 덮는다 — 말 없이 찍은 take의 빼기는 맞추기가 정한다(CUTS에 적지 않는다)")
             meta = json.loads((audio / (a['id'] + '.json')).read_text(encoding='utf-8'))
             rec = meta.get('cuts') or []
             if any(c.get('cue') != a['id'] for c, _, _ in ov):
@@ -269,6 +284,8 @@ for spec in specs:
         # 조작 시각은 녹화 시계 그대로 옮긴다(멈춰 늘리기 · 빼기를 거친 합본 시각 — 합성 기록 cue_timeline)
         cues.append({**a, 'segment': seg, 'g': g, 'cut_ms': sum(x1 - x0 for _, x0, x1 in ov), 'cut_expect_ms': expect,
                      'm': {k: offset + sh(a[k]) for k in ('actionStart', 'actionEnd', 'commit') if a.get(k) is not None}})
+        if a.get('어림'):   # 음성이 없다 — 자막 글은 맞추기가 넣은 큐 파일 글, 길이는 어림 그대로
+            continue
         # 자막 글은 지금 음성 캐시의 글이다. 녹화 뒤 음성만 다시 산 큐(녹화 때 글과 다름 — 문장을 덜어 낸 큐도)는 큐 JSON(HYD_CUES)의 글과 같아야 하고,
         # 아니면 멈춘다. 그 큐는 아래에서 녹화 때와 같은 시작에 넣고, 녹화 때 문장(덜어 낸 만큼 뺀 길이)보다 0.1초 넘게 길면 멈춘다(take timing의 옛 글로 자막을 만들던 결함, m05-610).
         meta_now = json.loads((audio / (a['id'] + '.json')).read_text(encoding='utf-8'))
@@ -314,13 +331,17 @@ with wave.open(str(dest / 'narration.wav'), 'wb') as w:
     # 고친 문장이 원래 문장이 끝나던 시점에 끝나도록 오른쪽에 맞춘다(조작이 말 직후에 그대로 온다). 원래보다 길면 멈춘다.
     ovp = os.environ.get('VOICE_OVERRIDES')
     ov = json.loads(Path(ovp).read_text(encoding='utf-8')) if ovp else []
+    if EST and ov:
+        raise RuntimeError('어림 굽기(ESTIMATE=1)는 음성 교체(VOICE_OVERRIDES)를 받지 않는다 — 교체는 산 음성으로 합칠 때 준다')
     used = set()
     for i, a in enumerate(cues):
         # 고친 음성이 녹화 때 문장보다 길어도 다음 말 0.3초 전까지는 된다(그 뒤로 넘으면 두 말이 겹치거나 붙는다). 끝 큐는 영상 끝까지.
         room = (round(cues[i + 1]['g'] / 1000 * SR) if i + 1 < len(cues) else round(total * SR)) - round(a['g'] / 1000 * SR) - SR * 3 // 10
         src, s, pcm = audio / (a['id'] + '.mp3'), round(a['g'] / 1000 * SR), None
         hit = [i for i, o in enumerate(ov) if o['segment'] == a['segment'] and abs(o['time'] - a['time']) < 5]
-        if hit:
+        if a.get('어림'):   # 어림 말 — 그 길이만큼 소리 없는 자리(겹침 · 넘김 검사는 산 음성과 같은 셈으로 돈다)
+            pcm = b'\0\0' * round(a['duration'] / 1000 * SR)
+        elif hit:
             o = ov[hit[0]]; used.add(hit[0])
             src = (Path(ovp).parent / o['file']).resolve()
             pcm = subprocess.check_output([ff, '-v', 'error', '-i', str(src), '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'])
@@ -341,6 +362,8 @@ with wave.open(str(dest / 'narration.wav'), 'wb') as w:
         w.writeframesraw(b'\0\0' * (s - cursor))
         if pcm is None:
             pcm = subprocess.check_output([ff, '-v', 'error', '-i', str(src), '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'])
+        if EST:   # 어림 판은 소리가 없다 — 산 음성이 있는 큐(말이 구워진 take · 엮은 장면)도 그 길이만큼 자리만 잡는다
+            pcm = bytes(len(pcm))
         w.writeframesraw(pcm); cursor = s + len(pcm) // 2
         for q in turns:   # 말이 넘김에 걸리면 길잡이 그림 위에서 말이 이어지거나 잘려 들린다
             if 'hold_ms' not in q and s / SR * 1000 < q['to'] and cursor / SR * 1000 > q['from']:
@@ -349,9 +372,11 @@ with wave.open(str(dest / 'narration.wav'), 'wb') as w:
         raise RuntimeError('Unmatched voice overrides: ' + json.dumps([o for i, o in enumerate(ov) if i not in used], ensure_ascii=False))
     w.writeframesraw(b'\0\0' * max(0, round(total * SR) - cursor))
 mp4 = dest / f'{name}_안치윤_1080p.mp4'
-subprocess.run([ff, '-y', '-v', 'warning', '-f', 'concat', '-safe', '0', '-i', str(dest / 'frames.concat'), '-i', str(dest / 'narration.wav'),
-                '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', str(mp4)], check=True)
-subprocess.run([ff, '-v', 'error', '-i', str(mp4), '-f', 'null', '-'], check=True)
+# 굽기는 장토막.py 한 길이다 — 장마다 구운 화면 토막을 보관함에서 다시 쓰거나 새로 굽고, 말은 통째로 aac로 구워 장 이름과 함께 싼다(토막 · 이음새 · 소리 디코드 검사 포함).
+# 장 정보는 합성.py가 환경변수 CHAPTERS(json 파일)로 준다 — 이 파일을 합성.py 밖에서 부르지 않는다.
+if not os.environ.get('CHAPTERS'):
+    raise RuntimeError('장 정보(환경변수 CHAPTERS)가 없다 — encode.py는 합성.py가 부른다(합성.py <편 폴더> <출력>)')
+bake(dest / 'frames.concat', dest / 'narration.wav', mp4, json.loads(Path(os.environ['CHAPTERS']).read_text(encoding='utf-8')), ff)
 # 끝까지 디코드된다고 길이가 맞는 것은 아니다(v10 · v11 첫 합성이 끝인사를 잘라 먹고도 통과). 영상 · 음성 각각 스트림 길이(표본 길이의 합)를 재서 구간 합계와 비교한다.
 # ffmpeg -c copy의 마지막 time=은 마지막 패킷의 시작이라 화면을 실제보다 0.07초쯤 짧게 재어, 맞는 영상이 걸리거나 겨우 지났다(12-03 06-2 0.10초 · 07 0.086초).
 probe = Path(ff).with_name('ffprobe' + Path(ff).suffix)
@@ -361,6 +386,16 @@ for stream in ('v', 'a'):
     if abs(got - offset / 1000) > 0.1:
         raise RuntimeError(f'{mp4.name}: {stream} stream {got:.2f}s != segments {offset / 1000:.2f}s')
 (dest / '자막.srt').write_text('\n\n'.join(f"{i+1}\n00:{stamp(a['g']).replace('.', ',')} --> 00:{stamp(a['g'] + a['duration']).replace('.', ',')}\n{a['text']}" for i, a in enumerate(cues)) + '\n', encoding='utf-8')
+if EST:   # 소리 없는 미리보기 — 큐 글을 어림 시각에 자막 칸(mov_text)으로 싼다. 다시 뽑은 자막 글 · 장 수가 넣은 것과 다르면 멈춘다
+    tmp = mp4.with_name(mp4.stem + '.자막넣는중.mp4')
+    subprocess.run([ff, '-v', 'error', '-y', '-i', str(mp4), '-i', str(dest / '자막.srt'), '-map', '0', '-map', '1', '-c', 'copy', '-c:s', 'mov_text',
+                    '-metadata:s:s:0', 'language=kor', '-movie_timescale', '1000', str(tmp)], check=True)
+    back = subprocess.run([ff, '-v', 'error', '-i', str(tmp), '-map', '0:s:0', '-f', 'srt', '-'], capture_output=True, check=True).stdout.decode('utf-8')
+    got = [b.split('\n', 2)[2].strip() for b in back.replace('\r', '').strip().split('\n\n')]
+    nch = [len(json.loads(subprocess.run([str(probe), '-v', 'error', '-show_chapters', '-of', 'json', str(f)], capture_output=True, check=True).stdout)['chapters']) for f in (mp4, tmp)]
+    if got != [a['text'] for a in cues] or nch[0] != nch[1]:
+        raise RuntimeError(f'{mp4.name}: 자막 칸을 싼 판에서 다시 뽑은 자막 {len(got)}개 · 장 {nch[1]}개가 넣은 자막 {len(cues)}개 · 장 {nch[0]}개와 다르다 ({tmp})')
+    os.replace(tmp, mp4)
 rows = []
 for i, a in enumerate(cues):
     r = {'id': a['id'], 'speech': [stamp(a['g']), stamp(a['g'] + a['duration'])], **({'recached': True} if a.get('recached') else {}), **({'cut_ms': a['cut_ms']} if a['cut_ms'] else {})}
@@ -377,7 +412,7 @@ gaps = [m['max_gap_ms'] for m in motions]
 report = {'output': mp4.name, 'duration_s': round(total, 3), 'source': '1920x1080 JPEG85 screencast, UI 150%', 'output_fps': 30,
           'segments': segs, 'speech_cues': len(cues), 'cue_timeline': rows, 'clicks': clicks,
           'motion_summary': {'count': len(motions), 'max_gap_ms_max': max(gaps), 'over_100ms': [m for m in motions if m['max_gap_ms'] >= 100]},
-          'motions': motions, 'decode': 'passed', 'voice': '안치윤 (기존 캐시 재사용, 신규 생성 0)',
+          'motions': motions, 'decode': 'passed', 'voice': '어림 — 소리 없음(말 길이는 글자 수로 어림, 자막 칸에 큐 글)' if EST else '안치윤 (기존 캐시 재사용, 신규 생성 0)',
           'not_verified': ['직접 청취(도구 없음)', '스크롤 조작(이 구간에 없음)', '사용자 재생 확인']}
 if turns:
     report['turns'] = [{**q, 'from': stamp(q['from']), 'to': stamp(q['to'])} for q in turns]

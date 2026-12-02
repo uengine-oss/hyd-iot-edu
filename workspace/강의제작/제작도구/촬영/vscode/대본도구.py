@@ -6,8 +6,9 @@
   <py> 대본도구.py 넣기 <결과.md> <대본.md> <큐 id …>
   <py> 대본도구.py 전후 <출력 폴더> <앞 판 git 판> <대본.md …>
 - 길이: 오프라인 ≈ 기다림 밖의 말 + Σ(부탁마다 Codex 기다림과 그 뒤 「기다리는 동안」 말 가운데 긴 쪽) + 조작(말 전체의 7%),
-  편집 뒤 ≈ 말 전체 + Σ(부탁마다 말 뒤에 남는 기다림, 많아야 12초) + 조작. 말 길이는 `../시간계수.json`의 글자 계수로 센다(실제 음성보다 1~3% 길게 나왔다).
-  조작 칸이 「쓰면서」로 시작하는 큐 하나가 부탁 하나다. 기다림 값은 학생 역 Codex 리허설에서 잰 답 시간이고, 값의 수가 부탁 수와 다르면 멈춘다.
+  편집 뒤 ≈ 말 전체 + Σ(부탁마다 말 뒤에 남는 기다림, 많아야 10초(`KEEP` — 맞추기(촬영도구/맞춤.py 「기다림」 기본값)가 말 없는 Codex 기다림에서 남기는 길이)) + 조작.
+  말 길이는 `../시간계수.json`의 글자 계수로 센다(실제 음성보다 1~3% 길게 나왔다). 조작 칸이 「쓰면서」로 시작하는 큐 하나가 부탁 하나다.
+  기다림 값은 말 없는 녹화에서 잰 Codex 답 시간(그 take의 measure.py 「Codex 답」 줄)이고, 값의 수가 부탁 수와 다르면 멈춘다.
 - 대조: 윤문 결과가 바꾸면 안 되는 것(큐 id와 차례 · 절 제목 줄 · 조작 칸 · 고정 큐의 발화)을 지켰는지 본다. 고정 큐는 조작 칸에 「앞 판 큐 그대로」나
   「찍은 것 다시 씀」이 있는 큐다(음성이나 녹화를 이미 쓴 큐). 어긋나면 큐를 대고 끝 코드 1.
 - 넣기: 결과에서 지정한 큐의 발화 칸만 대본으로 옮긴다(조작 칸 · 다른 큐는 그대로). 지정한 큐가 어느 쪽에 없거나 고정 큐면 아무것도 쓰지 않고 멈춘다.
@@ -53,6 +54,9 @@ def rows_of(path, text=None, need_end=True):
     return rows, heads
 
 
+KEEP = 10.0   # 맞추기가 남기는 말 없는 기다림(초) — 촬영도구/맞춤.py 맞추기()의 기다림 기본값 10000ms와 같아야 한다
+
+
 def length(path, waits_arg=''):
     co = json.loads((HERE.parent / '시간계수.json').read_text(encoding='utf-8'))['speech']
 
@@ -82,7 +86,7 @@ def length(path, waits_arg=''):
         w = waits[n] if waits else 0.0
         n += 1
         offline_wait += max(w, talk)
-        edit_wait += talk + min(max(w - talk, 0.0), 12.0)
+        edit_wait += talk + min(max(w - talk, 0.0), KEEP)
     ops = total * 0.07
     note = '' if waits else ' (기다림 값 없음 — Codex 기다림을 0으로 셈)'
     print(f'부탁 {sends}개 · 말 전체 {total / 60:.1f}분(기다림 밖 {outside / 60:.1f} · 기다림 안 {(total - outside) / 60:.1f})'

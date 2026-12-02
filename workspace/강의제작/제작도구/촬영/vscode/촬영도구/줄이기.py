@@ -11,6 +11,9 @@
   남김(기본 12초 — 앞쪽 남김-끝, 뒤쪽 「끝」(기본 4초) — 답이 다 서는 모습)만 남기고 가운데를 뺀다(빼기에 wait: true — encode.py가 Codex 칸의 진행 줄 바뀜은 견주지 않는다).
   그 사이에서 덜어 낸 큐는 말만 뺀다.
 - 경계가 화살표 이동에 걸리면 이동 밖으로 옮긴다. 그 밖의 화면 어긋남(화살표 자리 · 펜 그림 · 남는 강조)은 encode.py가 CUTS_CHECK=1로 모두 찍는다.
+- 빼는 길이(녹화 시계)는 0.1초(STEP)의 배수로 내려 적는다 — 장토막.py가 장을 0.1초 격자에서 자르므로, 배수가 아니면 그 뒤 장이 모두 다시 구워진다. 줄이는 몫은 말을 자르지 않는 쪽으로 남긴다:
+  문장 덜기는 덜 문장 앞 쉼의 뒤쪽(첫 문장이면 말머리 앞)부터, 모자라면 덜 문장 뒤 쉼의 앞쪽에서 — 음성과 화면을 같이 — 쉼 안에서만(말소리에서 0.02초 떨어져) 옮기고, 쉼이 모자라면 그 큐 id를 대며 멈춘다.
+  통째 덜기 · 말 없는 기다림 빼기는 빼는 끝을 당겨(그 자리가 화살표 이동이면 처음을 밀어) 화면만 조금 더 남긴다.
 - 큐 파일과 음성 캐시의 글이 다르거나, 문장 수가 said와 다르거나, 경계 둘레에 쉼이 없거나, 덜기.json의 큐가 take에 없거나, 이미 자른 큐의 --보관 원래 음성 기록이
   before_cuts와 다르면(덜어 낸 뒤 문장바꾸기.py가 고쳐 그 기록을 맞춘 큐 — 원래 음성으로 다시 자르면 고친 말이 사라진다) 그 큐 id를 대며 멈춘다."""
 import argparse, difflib, json, os, re, shutil, subprocess, sys, wave
@@ -20,6 +23,8 @@ sys.stdout.reconfigure(encoding='utf-8')
 from common import WORK, AUDIO, ffmpeg, bare, transcribe
 
 SR = 44100
+STEP = 100.0              # ms — 빼는 길이의 단위(장토막.py의 0.1초 격자)
+MARGIN = int(0.02 * SR)   # 줄인 몫을 남길 쉼이 말소리에서 떨어질 거리
 SENT = re.compile(r'(?<=[.?!])\s+')
 norm = lambda s: ' '.join(s.split())
 
@@ -162,13 +167,13 @@ for cid, (meta, sents, drop) in part.items():
     if st is None:
         sys.exit(f'{cid}: 받아 적은 글을 문장에 맞대지 못함(같음 {ratio:.2f}) — 그 큐는 손으로 자리를 정한다')
 
-    def gap(k):   # 문장 k(0부터)와 k+1 사이의 쉼 — 앞 문장 끝 낱말 끝 ~ 뒤 문장 첫 낱말 시작 둘레에서 가장 긴 쉼의 한가운데
+    def gap(k):   # 문장 k(0부터)와 k+1 사이의 쉼 — 앞 문장 끝 낱말 끝 ~ 뒤 문장 첫 낱말 시작 둘레에서 가장 긴 쉼의 (한가운데, 처음, 끝)
         lo, hi = (st[k][1] - 0.25) * SR, (st[k + 1][0] + 0.25) * SR
         c = [s for s in sil if s[1] > lo and s[0] < hi]
         if not c:
             sys.exit(f'{cid}: {k + 1}·{k + 2}번 문장 사이({st[k][1]:.2f}~{st[k + 1][0]:.2f}초)에 쉼이 없다')
         s = max(c, key=lambda s: s[1] - s[0])
-        return (s[0] + s[1]) // 2
+        return (s[0] + s[1]) // 2, s[0], s[1]
     groups, g = [], []
     for i in drop:
         if g and i == g[-1] + 1:   # 이어진 문장들은 한 번에 자른다
@@ -178,8 +183,24 @@ for cid, (meta, sents, drop) in part.items():
     recs, ranges = [], []
     for g in groups:
         i0, i1 = g[0] - 1, g[-1] - 1
-        y0 = max(0, onset - int(0.05 * SR)) if i0 == 0 else gap(i0 - 1)   # 첫 문장은 첫 소리 0.05초 앞(말머리의 숨 · 첫 소리 조각이 남지 않게)
-        y1 = len(X) if i1 == len(sents) - 1 else gap(i1)
+        if i0 == 0:   # 첫 문장은 첫 소리 0.05초 앞(말머리의 숨 · 첫 소리 조각이 남지 않게)
+            y0 = max(0, onset - int(0.05 * SR)); room0 = max(0, onset - MARGIN - y0)
+        else:
+            y0, _, q1 = gap(i0 - 1); room0 = max(0, q1 - MARGIN - y0)
+        end = i1 == len(sents) - 1   # 끝 문장: 음성 끝까지 — 녹화 시계로는 그 큐 말 끝까지라 끝은 옮기지 않는다
+        if end:
+            y1, room1 = len(X), 0
+        else:
+            y1, q0, _ = gap(i1); room1 = max(0, y1 - (q0 + MARGIN))
+        # 빼는 길이(녹화 시계)를 STEP 배수로 내린다 — 줄일 몫을 덜 문장 앞 쉼의 뒤쪽에, 모자라면 덜 문장 뒤 쉼의 앞쪽에 남긴다(음성 · 화면 같이)
+        x0, x1 = to_take(a, y0 / SR * 1000, hs), (a['time'] + a['duration'] if end else to_take(a, y1 / SR * 1000, hs))
+        r = (x1 - x0) % STEP
+        need = 0 if r < 0.05 or STEP - r < 0.05 else int(round(r / 1000 * SR))
+        d0 = min(need, room0); d1 = need - d0
+        if d1 > room1:
+            sys.exit(f'{cid}: 덜 문장 {g} 자리의 빼는 길이 {x1 - x0:.1f}ms를 0.1초 배수로 내릴 쉼이 모자람 — {r:.1f}ms를 줄여야 하는데 둘레 쉼에 남길 자리가 '
+                     f'{(room0 + room1) / SR * 1000:.0f}ms뿐(말을 자르게 된다) — 그 문장은 손으로 자리를 정한다')
+        y0 += d0; y1 -= d1
         ranges.append((y0, y1))
         recs.append({'from_ms': round(y0 / SR * 1000, 1), 'to_ms': round(y1 / SR * 1000, 1), 'drop': ' '.join(sents[i0:i1 + 1])})
     pieces = [X[b:c].astype(np.float64) for b, c in zip([0] + [r[1] for r in ranges], [r[0] for r in ranges] + [len(X)])]
@@ -201,9 +222,13 @@ for cid, (meta, sents, drop) in part.items():
         if r['to_ms'] >= len(X) / SR * 1000 - 1:   # 끝 문장: 음성 끝까지 자르면 녹화 시계로는 그 큐 말 끝까지 — 기록도 그 길이로(encode.py가 맞대 본다)
             x1 = a['time'] + a['duration']
             r['to_ms'] = round(hsh(x1) - hsh(a['time']), 1)
+            x1r = round(x1, 1); x0r = round(x1r - STEP * round((x1r - x0) / STEP), 1); moved = abs(x0r - x0)
         else:
             x1 = to_take(a, r['to_ms'], hs)
-        cuts.append({'segment': seg, 'from': round(x0, 1), 'to': round(x1, 1), 'cue': cid, 'why': f"{cid} 문장 {','.join(map(str, drop))} 덜기"})
+            x0r = round(x0, 1); x1r = round(x0r + STEP * round((x1 - x0r) / STEP), 1); moved = abs(x1r - x1)
+        if moved > 0.5:   # 위에서 음성 자리를 STEP 배수로 내렸으니 반올림 몫만 남아야 한다
+            sys.exit(f'{cid}: 빼는 자리 {x0:.1f}~{x1:.1f}ms가 0.1초 배수에서 {moved:.1f}ms 벗어남(줄이기.py 셈 결함)')
+        cuts.append({'segment': seg, 'from': x0r, 'to': x1r, 'cue': cid, 'why': f"{cid} 문장 {','.join(map(str, drop))} 덜기"})
     report.append({'cue': cid, 'drop': drop, 'cut_s': round(sum(c - b for b, c in ranges) / SR, 2), 'match': round(ratio, 3)})
     if A.dry:
         continue
@@ -270,6 +295,21 @@ for c in cuts:
         p['to'] = max(p['to'], c['to']); p['why'] += ' · ' + c['why']
     else:
         merged.append(dict(c))
+# 통째 덜기 · 말 없는 기다림 빼기의 길이를 STEP 배수로 내린다 — 빼는 끝을 당겨(화살표 이동에 걸리면 처음을 밀어) 화면만 조금 더 남긴다(말은 없다). 문장 덜기는 위에서 음성과 함께 맞췄다
+for c in merged:
+    if c.get('cue'):
+        continue
+    mot = T[c['segment']][0]['motions']
+    inmove = lambda x: any(m['start'] < x < m['end'] for m in mot)
+    r = (c['to'] - c['from']) % STEP
+    if 0.05 <= r <= STEP - 0.05:
+        if not inmove(c['to'] - r):
+            c['to'] -= r
+        elif not inmove(c['from'] + r):
+            c['from'] += r
+        else:
+            sys.exit(f"{c['segment']} {c['from']:.0f}~{c['to']:.0f}ms: 빼는 길이를 0.1초 배수로 내리면 양 끝이 화살표 이동에 걸린다 — {c['why']}")
+    c['from'] = round(c['from'], 1); c['to'] = round(c['from'] + STEP * round((c['to'] - c['from']) / STEP), 1)
 Path(A.out).write_bytes(json.dumps(merged, ensure_ascii=False, indent=1).encode('utf-8'))
 saved = sum(c['to'] - c['from'] for c in merged) / 60000
 print(json.dumps({'cuts': len(merged), 'saved_min': round(saved, 2), 'sentence_cues': report}, ensure_ascii=False, indent=1))

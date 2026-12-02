@@ -3,8 +3,8 @@
 // 실제 요청을 보낸다 — 리허설도 같다(CODEX_HOME=… ./run.sh dry|rec …, 촬영준비 길 9). 끝난 답은 돌려주는 값 answer로 timing.json result에 남고, wv-09a · wv-09b 머리의 표와 대본 9장 「Codex 답에 맞출 큐」를 그 답으로 맞춘다.
 // wv0806이 끝났는데 답이 아직이면 기다림 말 wv0891 · wv0892를 차례로 하고(waitLines), 그래도 남는 기다림은 말 없이 둔다. 답이 먼저 끝나면 wv0806을 마친 뒤 끝낸다.
 // 보낸 뒤 끝에 붙인 말은 편집기 위 글상자로 짚는다 — Codex가 답을 쓰는 동안 패널이 저절로 굴러가, 보낸 말풍선을 짚은 띠가 엉뚱한 줄 위에 남았다(wv08-b1).
-import {labUi, atPhrase, em, codexEl, codexFocus, codexSubmit, codexWait, waitLines} from './lab-common.mjs';
-import {ASK1, ASK2, ASK3, PART, codexPaste, cxRects, note, speechEnd, blankChat} from './wv-common.mjs';
+import {labUi, atPhrase, em, codexEl, codexFocus, codexSubmit, codexWait, waitLines, blankChat} from './lab-common.mjs';
+import {ASK1, ASK2, ASK3, PART, codexPaste, cxRects, note, speechEnd} from './wv-common.mjs';
 
 const INPUT = ['[contenteditable=true]', ASK1.slice(0, 12)];   // 글을 넣은 입력칸
 

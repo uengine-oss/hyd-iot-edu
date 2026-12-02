@@ -4,12 +4,14 @@
 #   ./run.sh up | down                                     녹화 브라우저 띄우기(이미 떠 있으면 그대로) · 끄기(포트가 내려갔는지 확인)
 #   ./run.sh prep [랩 폴더 절대 경로]                        녹화 브라우저의 웹 VS Code 사용자 설정을 config.json settings로 맞추고 화면을 잰다(prep.mjs)
 #   ./run.sh reset <되돌리기 모듈(segs/ 기준)>                녹화 밖 상태 맞춤(segs/<편>-reset.mjs)
-#   ./run.sh dry <이름> <구간 모듈(segs/ 기준)>               리허설: 녹화 · 프레임 저장 · 음성 대기 없이 조작만 실제로 해 보고 큐마다 검사(dry.json). 실패면 종료 코드 1
-#   ./run.sh rec <이름> <구간 모듈> [앞 구간 이름[:자른 ms] | '{x:..,y:..}']   구간 하나 녹화 → 실측. 앞 구간 끝(또는 자른 시점)의 포인터에서 시작한다
+#   ./run.sh dry <이름> <구간 모듈(segs/ 기준) | 단계표#구간>  리허설: 녹화 · 프레임 저장 없이 조작만 실제로 해 보고 큐마다 검사(dry.json — 그림 층은 화면에 그린다). 실패면 종료 코드 1
+#   ./run.sh rec <이름> <구간 모듈 | 단계표#구간> [앞 구간 이름[:자른 ms] | '{x:..,y:..}']   구간 하나 말 없이 녹화 → 실측. 단계표#구간(지금 폴더 기준 · 절대 경로)이면 단계실행.mjs가 그 구간을 돈다(꼴은 그 머리말).
+#                                                           음성을 기다리지 않고 조작만 찍어 닻 · 글 지도를 남기고 그림 층은 그리지 않는다
+#                                                           (ctrl.mjs 머리말 — 말에 맞춘 쉼 · 그림은 합칠 때). 큐 글은 촬영/vscode/*_큐.json에서 읽는다. 앞 구간 끝(또는 자른 시점)의 포인터에서 시작한다
 #   ./run.sh measure <이름>                                 녹화 하나 다시 실측
 #   PAGE=1 ./run.sh rec|dry …                               녹화 브라우저의 둘째 페이지(랩 결과 화면)에서 돈다. 앞 구간 주소로 되돌아가지 않는다
 #   VP='{width:..,height:..,dsf:..}' ./run.sh rec|dry …      config.json viewport와 다른 화면 값으로 돈다
-#   HYD_AUDIO=<음성 캐시 폴더> ./run.sh rec …                 다른 음성 캐시(common.py). 앞 구간 이름은 구간 모듈에 ctx.prev(앞 take의 timing.json result)로도 넘어간다
+#   HYD_AUDIO=<음성 캐시 폴더> ./run.sh rec …                 다른 음성 캐시(common.py) — 구간 모듈에 ctx.audio로 넘어간다(웹 VS Code 랩 녹화는 읽지 않는다). 앞 구간 이름은 구간 모듈에 ctx.prev(앞 take의 timing.json result)로도 넘어간다
 # 같은 녹화 브라우저에 붙는 다른 실행(run-*.mjs)이 돌고 있으면 시작하지 않는다. 실행 전에 돌릴 파일의 문법을 node --check로 본다. 시간 초과(TMO초, 기본 900)에는 그 실행만 끊고 브라우저는 둔다.
 set -u
 . "$(dirname "$0")/../../포털/촬영도구/env.sh"
@@ -22,8 +24,16 @@ case "$cmd" in
   down) browser_down "$here/config.json" "$work"; exit $?;;
   measure) cd "$here" && "$PY" measure.py "$1"; exit $?;;
   prep|reset|dry|rec) ;;
-  *) sed -n 2,13p "$0"; exit 2;;
+  *) sed -n 2,15p "$0"; exit 2;;
 esac
+# 단계표#구간: 표 파일을 절대 경로로 STEPS에 두고 구간 모듈 자리에 단계실행.mjs를 준다(단계실행.mjs default가 STEPS를 읽는다). 표 파일이 없으면 멈춘다.
+if [ "$cmd" = dry ] || [ "$cmd" = rec ]; then
+  case "${2:-}" in *#*)
+    tbl="${2%#*}"; [ -f "$tbl" ] || { echo "단계표 파일 없음: $tbl (지금 폴더 $(pwd) 기준 · 절대 경로)"; exit 2; }
+    export STEPS="$(cd "$(dirname "$tbl")" && pwdw)/$(basename "$tbl")#${2##*#}"
+    set -- "$1" "../단계실행.mjs" "${@:3}";;
+  esac
+fi
 # 문법은 이번에 돌릴 파일만 본다(구간 모듈 70여 개를 모두 보면 2분이 걸린다). 그 파일이 불러오는 다른 파일의 문법 오류는 node가 파일 · 줄을 대며 멈춘다.
 case "$cmd" in prep) chk="prep.mjs";; reset) chk="segs/$1";; *) chk="ctrl.mjs segs/$2";; esac
 for f in $chk; do [ -f "$here/$f" ] || { echo "파일 없음: $here/$f"; exit 2; }; node --check "$here/$f" || { echo "SYNTAX ERROR in $f: 돌리지 않음"; exit 2; }; done

@@ -1,9 +1,11 @@
 // 화면 위 그림 층(draw.mjs)과 녹화 제어(ctrl.mjs)의 자가시험 — 녹화 브라우저(run.sh up)와 웹 VS Code 없이, 이 PC의 Playwright(포털 촬영도구 env.mjs가 찾는 자리)로 띄운 흉내 화면에서 돈다.
 //   node draw_check.mjs [출력 폴더]        기본 출력 = <work>/draw-check-<시각>/ (work = config.json)
-// 하는 일: ① ctrl.mjs의 run()으로 흉내 화면을 실제로 녹화한다(구간 = 이 파일의 default) — 강조 넷(띠 · 밑줄 · 테두리 · 함께 두기), Codex 패널 비율 상자,
-//   펜 그림(한 획씩 긋기 · 걷기 · 다시 띄우기 · 지금 여기 동그라미 · 덧긋기 · 덧쓰기), 글상자와 그 줄 강조. 조작마다 화면의 그림 층을 재어 어긋나면 멈춘다.
-//   녹화가 남긴 timing.json의 강조마다 떠 있을 때와 지워진 뒤의 프레임을 <출력>/확인/에 뽑는다(눈으로 본다: 글을 가리는지, 이웃 줄을 가로지르는지, 흔적이 남는지).
-//   ② 말만 하는 큐 둘로 ctrl.mjs의 기본 큐 쉼(1300ms)을 잰다. ③ 일부러 깨뜨린 입력 아홉을 리허설(dry)로 돌려, 모두 큐 id를 대며 멈추는지 본다.
+// 하는 일: ① ctrl.mjs의 run()으로 흉내 화면을 실제로 말 없이 녹화한다(구간 = 이 파일의 default, 큐 글은 <출력>/cues/dc_큐.json — 녹화는 큐 글을 큐 파일에서 읽는다) — 강조 넷(띠 · 밑줄 · 테두리 · 함께 두기),
+//   Codex 패널 비율 상자, 펜 그림(한 획씩 긋기 · 걷기 · 다시 띄우기 · 지금 여기 동그라미 · 덧긋기 · 덧쓰기), 글상자와 그 줄 강조. 조작마다 (숨겨 그린) 그림 층을 재어 어긋나면 멈춘다.
+//   녹화는 그림 층을 화면에 그리지 않으므로(draw.mjs 머리말), 띠가 떠 있던 때의 녹화 프레임에 띠 색이 없는지 재고, 기록을 replayOps로 다시 그려 그 프레임에 얹은 그림에는 띠 색이 있는지 잰다.
+//   강조마다 떠 있을 때와 지워진 뒤, 펜 그림 · 글상자 기록마다 다시 그려 얹은 그림을 <출력>/확인/에 뽑는다(눈으로 본다: 글을 가리는지, 이웃 줄을 가로지르는지, 흔적이 남는지).
+//   ② 말만 하는 큐 둘로 큐 사이 쉼을 잰다 — 녹화는 말을 기다리지 않고(두 큐 사이에 조작이 없으면 바로 다음 큐) 큐 시작 닻에 gap 1300ms(영상 V-14)를 남긴다.
+//   ③ 일부러 깨뜨린 입력 열(아래 BAD — dc-9001 ~ dc-9010)을 리허설(dry)로 돌려, 모두 큐 id를 대며 멈추는지 본다.
 // 끝줄 「그림 층 자가시험 통과」가 나오고 종료 코드가 0이면 통과다. 실제 웹 VS Code의 선택자 · Codex 답의 자리는 이 시험이 보지 않는다 — 구간 모듈의 run.sh dry가 본다.
 import fs from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -172,35 +174,56 @@ if(!new URL(import.meta.url).search){
  const CFG=JSON.parse(await fs.readFile(HERE+'config.json','utf8'));
  const work=fileURLToPath(new URL(CFG.work+'/',SELF)).replace(/\\/g,'/').replace(/\/$/,'');
  const out=(process.argv[2]||work+'/draw-check-'+new Date().toISOString().replace(/[-:T]/g,'').slice(0,14)).replace(/\\/g,'/');
- const audio=out+'/audio';await fs.mkdir(audio,{recursive:true});
- for(const [id,[text,duration_ms]] of Object.entries(CUES))await fs.writeFile(audio+'/'+id+'.json',JSON.stringify({text,duration_ms}));
+ // 큐 파일: 녹화는 큐 글을 큐 파일 폴더에서 읽는다(ctrl.mjs cueText) — 이 시험의 큐를 <출력>/cues/dc_큐.json에 둔다. 음성은 쓰지 않는다(말 없는 녹화)
+ const cues=out+'/cues';await fs.mkdir(cues,{recursive:true});
+ await fs.writeFile(cues+'/dc_큐.json',JSON.stringify({cues:Object.entries(CUES).map(([id,[text]])=>({id,segment:'draw_check.mjs',text}))}));
  const browser=await playwright().chromium.launch();const VP={width:1920,height:1080,dsf:1};   // 헤드리스 Chromium의 screencast는 CSS 크기로 프레임을 준다 — 프레임 1920×1080을 받으려고 배율 1로 둔다(실제 녹화는 CSS 1843×1037)
  const page=await browser.newPage({viewport:{width:VP.width,height:VP.height},deviceScaleFactor:VP.dsf});await page.setContent(PAGE);
  const {run}=await import(new URL('ctrl.mjs',SELF).href);
  const fail=[];const check=(ok,msg,got)=>{if(!ok){fail.push(msg+(got===undefined?'':' — '+JSON.stringify(got)).slice(0,600));console.log('  실패: '+fail.at(-1));}};
- const base={work:out,audio,viewport:VP,page};   // 녹화 브라우저 대신 이 흉내 화면을 ctrl.mjs에 넘긴다(page.mjs wrap이 CDP 세션을 단다)
+ const base={work:out,cues,viewport:VP,page};   // 녹화 브라우저 대신 이 흉내 화면을 ctrl.mjs에 넘긴다(page.mjs wrap이 CDP 세션을 단다)
  try{
   // ① 녹화
   const r=await run({...base,name:'rec',moduleUrl:SELF,pointer:{x:700,y:400}});
   check(!r.error,'녹화가 오류로 끝났다',r.error);
   const t=JSON.parse(await fs.readFile(out+'/rec/timing.json','utf8')),hs=t.highlights||[];
+  check(t.silent===true&&hs.every(h=>h.hidden)&&(t.drawings||[]).every(d=>d.hidden),'말 없는 녹화 기록(silent · 그림 기록마다 hidden)이 아니다');
   console.log(`녹화 ${Math.round(t.duration/100)/10}초 · 프레임 ${t.frames.length} · 큐 ${t.actions.length} · 강조 ${hs.length} · 그림 기록 ${t.drawings?.length}`);
   check(t.actions.length===7,'큐 수 7',t.actions.length);check(hs.length===12,'강조 수 12',hs.length);
   check(hs.every(h=>h.end>h.start&&h.rects.length),'강조마다 시작 < 끝 · 상자',hs.filter(h=>!(h.end>h.start)));
   const by=k=>hs.filter(h=>h.endBy===k).length;
   check(by('다음 강조')===7&&by('커서 이동')===1&&by('다음 대상')===1&&by('글상자 걷기')===2&&by('구간 끝')===1,'끝난 까닭',hs.map(h=>h.cue+' '+h.shape+' '+h.endBy));
-  const last=hs.at(-1),sp=t.actions.at(-1);check(last&&last.endBy==='구간 끝'&&Math.abs(last.end-(sp.time+sp.duration))<250,'구간 끝 강조는 마지막 말이 끝날 때 지워진다',{end:last?.end,speech:sp.time+sp.duration});
+  // 구간 끝까지 남은 강조는 마지막 말이 끝날 때 지운다 — 말 없는 녹화에서는 마지막 큐의 말 끝 닻(speech_end) 뒤, 구간 끝 닻(seg_end) 앞에 지워져야 맞추기가 그 지움을 말 끝에 놓는다
+  const last=hs.at(-1),sp=t.actions.at(-1),an=t.anchors||[],se=an.find(a=>a.kind==='speech_end'&&a.cue===sp?.id),ge=an.find(a=>a.kind==='seg_end');
+  check(last&&last.endBy==='구간 끝'&&se&&ge&&last.end>=se.rec&&last.end<=ge.rec,'구간 끝 강조는 마지막 말 끝 닻과 구간 끝 닻 사이에 지워진다',{end:last?.end,speech_end:se?.rec,seg_end:ge?.rec});
   check(await page.evaluate(()=>!document.querySelector('#recording-draw [data-mark], #recording-draw [data-fig], #recording-draw [data-note]')),'녹화 뒤 화면에 그림 층이 남았다');
-  // 확인 프레임: 화면이 바뀔 때만 프레임이 오므로, 그 시각의 화면 = 그 시각보다 앞선 마지막 프레임
+  // 확인 그림: 화면이 바뀔 때만 프레임이 오므로, 그 시각의 화면 = 그 시각보다 앞선 마지막 프레임. 녹화 프레임에는 그림이 없으므로 그 시각까지의 기록을 replayOps로 빈 페이지에 다시 그려 얹는다.
   const fr=[...t.frames].sort((a,b)=>a.time-b.time),at=ms=>fr.filter(f=>f.time<=ms).at(-1)??fr[0];
+  const {replayOps,drawInPage}=await import(new URL('draw.mjs',SELF).href),ops=replayOps(t);
+  const lay=await browser.newPage({viewport:{width:VP.width,height:VP.height},deviceScaleFactor:VP.dsf});await lay.setContent('<!doctype html><body style="margin:0;background:transparent"></body>');
+  const pix=await browser.newPage({viewport:{width:VP.width,height:VP.height}});
+  // 얹은 그림(JPEG) 한 장: ms까지의 그림 기록을 다시 그려(움직임은 끝낸 모습) 그 시각 녹화 프레임 위에 얹는다
+  const overlay=async ms=>{await lay.evaluate(drawInPage,{op:'reset'});for(const o of ops.filter(o=>o.t<=ms)){const e=await lay.evaluate(drawInPage,o.arg);if(e?.error)throw Error('다시 그리기 '+o.arg.op+' '+o.t+'ms: '+e.error);}
+   await lay.evaluate(()=>{for(const a of document.getAnimations())a.finish();});const png=(await lay.screenshot({omitBackground:true})).toString('base64'),jpg=(await fs.readFile(out+'/rec/'+at(ms).file)).toString('base64');
+   await pix.setContent(`<body style="margin:0"><img src="data:image/jpeg;base64,${jpg}" style="position:absolute;left:0;top:0"><img src="data:image/png;base64,${png}" style="position:absolute;left:0;top:0"></body>`);
+   return pix.screenshot({type:'jpeg',quality:85});};
+  // 띠 색 점 수(그 상자 둘레) — 띠는 반투명 노랑이라 어두운 바탕 위에서 R · G가 높고 B가 낮다
+  const yellow=(buf,rects)=>pix.evaluate(async({src,rects})=>{const im=new Image();im.src=src;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const g=cv.getContext('2d');g.drawImage(im,0,0);let n=0;
+   for(const [x,y,w,h] of rects){const d=g.getImageData(Math.max(0,x-4),Math.max(0,y-4),w+8,h+8).data;for(let i=0;i<d.length;i+=4)if(d[i]>95&&d[i+1]>80&&d[i+2]<45&&d[i]-d[i+2]>60)n++;}return n;},{src:'data:image/jpeg;base64,'+buf.toString('base64'),rects});
+  const bands=hs.filter(h=>h.shape==='band'&&h.end-h.start>400);
+  for(const h of bands){const ms=(h.start+h.end)/2,raw=await fs.readFile(out+'/rec/'+at(ms).file),put=await overlay(ms);
+   const a=await yellow(raw,h.rects),b=await yellow(put,h.rects);check(a<50&&b>200,'띠가 녹화 프레임에는 없고 다시 그려 얹으면 있다('+h.cue+')',{녹화:a,얹음:b});}
   await fs.mkdir(out+'/확인',{recursive:true});let n=0;
-  const keep=async(ms,label)=>{const f=at(ms);await fs.copyFile(out+'/rec/'+f.file,out+'/확인/'+String(++n).padStart(2,'0')+'_'+label+'.jpg');};
+  const keep=async(ms,label)=>{await fs.writeFile(out+'/확인/'+String(++n).padStart(2,'0')+'_'+label+'.jpg',await overlay(ms));};
   for(const [i,h] of hs.entries()){await keep(Math.min(h.end-60,h.start+700),h.cue+'_강조'+(i+1)+'_'+h.shape);if(['커서 이동','다음 대상','글상자 걷기','구간 끝'].includes(h.endBy))await keep(h.end+380,h.cue+'_강조'+(i+1)+'_지운뒤');}
   const ds=t.drawings||[];for(const [i,d] of ds.entries()){const next=ds[i+1]?.time??d.time+2500;await keep(Math.min(next-40,d.time+2500),d.cue+'_'+(d.pen?'펜_'+d.op+(d.ids?'_'+d.ids.join('+'):''):'글상자_'+d.note+'줄'));}
   // ② 기본 큐 쉼
   const g=await run({...base,name:'gap',moduleUrl:SELF+'?case=gap',pointer:{x:700,y:400}});check(!g.error,'쉼 녹화 오류',g.error);
-  const ga=JSON.parse(await fs.readFile(out+'/gap/timing.json','utf8')).actions,gap=ga[1].time-(ga[0].time+ga[0].duration);
-  console.log('기본 큐 쉼 '+gap+'ms');check(gap>=1290&&gap<1400,'ctrl.mjs의 기본 큐 쉼이 1300ms가 아니다(타이머 오차 10ms까지)',gap);
+  // 녹화는 말(첫 큐 1.2초)을 기다리지 않는다: 말만 하는 두 큐 사이에는 조작이 없어 화면이 이미 서 있으므로 새로 쉬지 않고 바로 다음 큐로 간다(말을 기다렸다면 1.2 + 1.3 = 2.5초).
+  // 큐 쉼 1300ms(영상 V-14)는 큐 시작 닻의 gap으로 남아 합칠 때 쉰다.
+  const gs=JSON.parse(await fs.readFile(out+'/gap/timing.json','utf8')).anchors.filter(a=>a.kind==='cue_start'),gap=gs[1]?.rec-gs[0]?.rec;
+  console.log('두 큐 시작 사이 '+gap+'ms · 큐 시작 닻 gap '+gs.map(a=>a.gap).join(' · '));
+  check(gs.length===2&&gs.every(a=>a.gap===1300)&&gap>=0&&gap<1200,'큐 시작 닻에 기본 큐 쉼 1300ms가 남고, 녹화는 말을 기다리지 않는다',{gap,gaps:gs.map(a=>a.gap)});
   // ③ 깨뜨린 입력: 리허설이 큐 id와 까닭을 대며 실패해야 하고, 화면에 아무것도 남기지 않는다
   for(const [name,[id,why]] of Object.entries(BROKEN)){
    const d=await run({...base,name:'x-'+name,moduleUrl:SELF+'?case='+name,dry:true});

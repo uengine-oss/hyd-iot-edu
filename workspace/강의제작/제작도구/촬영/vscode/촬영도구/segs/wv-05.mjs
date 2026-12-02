@@ -1,8 +1,8 @@
 // 통합 2회차 06-1편 구간 05(첫 페이지 — 웹 VS Code): 바이브 코딩과 Codex — output을 접고, 바이브 코딩 한 줄 글상자, Codex 패널과 탐색기를 짚는다. Codex를 부르지 않는다.
 // 시작: wv-04c 끝(output이 펴짐, 터미널 출력, 편집기에 field_notes.md · equipment.csv, 빈 Codex 새 대화). 앞 take: wv-04c.
 // 끝: output이 접힘, 강조 · 글상자 없음, 빈 Codex 새 대화(다음 wv-06a가 막연한 부탁을 보낸다).
-import {labUi, atPhrase, em} from './lab-common.mjs';
-import {area, fold, note, speechEnd, snap} from './wv-common.mjs';
+import {labUi, atPhrase, em, area, fold} from './lab-common.mjs';
+import {note, speechEnd, snap} from './wv-common.mjs';
 
 export default async ctx => {
  const c = await labUi(ctx);

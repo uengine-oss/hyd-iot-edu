@@ -1,7 +1,7 @@
 // 통합 2회차 06-1편 구간 03(첫 페이지 — 웹 VS Code): 화면 네 군데(탐색기 · 편집기 · 대화 칸 · 새 터미널) → 랩 폴더의 짜임(글상자 「랩은 늘 이 짜임」과 탐색기 행) → data의 메모와 설비 대장(CSV · 행). Codex를 부르지 않는다.
 // 시작: wv-02b 끝(탭 없음, 터미널 닫힘, 탐색기 app · data · AGENTS.md · run.py, output 없음, 빈 Codex 새 대화). 끝: 터미널 열림, data가 펴짐, 편집기에 field_notes.md · equipment.csv(앞).
-import {labUi, atPhrase, em, exists, newTerminal, termWait, afterResult} from './lab-common.mjs';
-import {LAB, PROMPT, label, twistie, fold, openFile, tabName, lineNo, lines, area, codexInput, gutter, faint, note, pre} from './wv-common.mjs';
+import {labUi, atPhrase, em, exists, newTerminal, termWait, afterResult, label, twistie, fold, openFile, tabName, lineNo, lines, area, codexInput, gutter, faint, pre} from './lab-common.mjs';
+import {LAB, PROMPT, note} from './wv-common.mjs';
 const eqLine = n => 'HYD-0' + n + ',';   // equipment.csv 2~6행(HYD-01 · 02 · 03 · 04 · 07)
 
 export default async ctx => {

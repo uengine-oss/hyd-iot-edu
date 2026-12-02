@@ -3,8 +3,8 @@
 // 시작: wv-05 끝(빈 Codex 새 대화, 터미널에 첫 실행 출력, 편집기에 field_notes.md · equipment.csv). 앞 take: wv-05. 끝: Codex 답이 다 선 화면(그 답을 보는 말은 다음 구간 wv-06b).
 // 실제 요청을 보낸다 — 리허설도 같다(CODEX_HOME=… ./run.sh dry|rec …, 촬영준비 길 9). 끝난 답은 돌려주는 값 answer로 timing.json result에 남고, 다음 구간 wv-06b 머리의 표를 그 답으로 맞춘다.
 // wv0602가 끝났는데 답이 아직이면 기다림 말 wv0691 · wv0692를 차례로 하고(waitLines — 답이 오면 남은 말은 건너뛴다), 그래도 남는 기다림은 말 없이 둔다.
-import {labUi, atPhrase, codexFocus, codexType, codexSubmit, codexWait, waitLines, em} from './lab-common.mjs';
-import {ASK_VAGUE, faint, speechEnd} from './wv-common.mjs';
+import {labUi, atPhrase, codexFocus, codexType, codexSubmit, codexWait, waitLines, em, faint} from './lab-common.mjs';
+import {ASK_VAGUE, speechEnd} from './wv-common.mjs';
 
 // 진행 표시가 뜨는 자리(Codex 패널 안 비율 상자 — 보낸 부탁 아래 「Working for Ns」부터 「Running command」 줄까지). 웹뷰의 바뀌는 글은 잴 수 없어 리허설 화면(wv06a-dry1/일하는중.png)을 보고 정했다.
 // 대본 「진행 표시(흐린 테두리)」 — 녹화 전 맞춤: 녹화 답의 진행 표시 모양을 보고 고친다.

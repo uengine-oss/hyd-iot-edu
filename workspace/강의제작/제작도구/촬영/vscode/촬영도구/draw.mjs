@@ -1,8 +1,13 @@
-// 화면 위 그림 층(웹 VS Code 녹화) — 강조 · 펜 그림 · 글상자. 화살표(ui.mjs)처럼 페이지에 그려 화면과 함께 녹화한다.
+// 화면 위 그림 층(웹 VS Code) — 강조 · 펜 그림 · 글상자 · 그림 한 장(결과 화면 그림).
 // ctrl.mjs가 구간마다 drawLayer로 만들어 ctx.draw에 두고, ui.mjs의 c.emph · c.clearEmph · c.pen · c.note가 부른다(쓰는 법은 촬영준비 「길」 6).
-// - 강조(영상 V-14 · V-11): 대상 재기 · 모양 · 시작과 끝 · 멈춤 규칙은 포털 hl.mjs 그대로다(highlighter). 포털 · Neo4j · ARROWS는 화살표와 강조를 합성 때 그리고,
-//   이 도구는 화살표를 페이지에 그리므로 강조도 페이지에 그린다. 모양 값(STYLE)은 포털 encode.py의 HL · 이론 강조표시.py와 같은 값이고 프레임 px(1920×1080)이다.
-//   기록은 timing.json의 highlights(hl.mjs와 같은 꼴)다. 이 층에서는 펜 그림의 동그라미 · 덧긋기가 시작할 때, 그림이나 글상자를 걷을 때에도 앞 강조를 지운다.
+// - 녹화(run.sh rec — 말 없는 녹화)는 그림 층을 화면에 그리지 않는다(hidden): 층을 visibility:hidden으로 페이지에 두어 자리 · 크기 · 대상 재기 · 시작과 끝 규칙은 그대로 돌고
+//   프레임에는 찍히지 않으며, 다시 그릴 값을 모두 timing.json에 남긴다(꼴은 ctrl.mjs 머리말 — highlights · drawings에 hidden: true, 펜 그림 정의는 figures에 한 번). 그림은 합칠 때 얹는다.
+//   리허설(run.sh dry)은 화면에 그린다(DRY_SHOTS=1의 그림으로 짚은 자리를 본다). 화살표(ui.mjs)는 실제 조작이라 늘 화면에 있다.
+// - 녹화 밖에서 같은 그림을 다시 그리는 길(합칠 때 얹는 쪽이 부른다): replayOps(timing.json) → [{t, cue, arg}] 녹화 시각 차례. 녹화와 같은 화면 값(config.json viewport)의 빈 페이지에서
+//   arg마다 page.evaluate(drawInPage, arg)를 그 시각에 부르면 녹화 때 층이 받은 것과 같은 일을 같은 차례로 한다(image의 arg.src는 부르는 쪽이 arg.file을 읽어 data URL로 넣는다).
+// - 강조(영상 V-14 · V-11): 대상 재기 · 모양 · 시작과 끝 · 멈춤 규칙은 포털 hl.mjs 그대로다(highlighter). 모양 값(STYLE)은 포털 encode.py의 HL · 이론 강조표시.py와 같은 값이고 프레임 px(1920×1080)이다.
+//   faint: true = 대본의 「흐린 띠 · 흐린 테두리」(지금 말의 중심이 아니라 둘레를 보일 때 — 색만 옅게).
+//   기록은 timing.json의 highlights(hl.mjs와 같은 꼴, rects는 CSS px)다. 이 층에서는 펜 그림의 동그라미 · 덧긋기가 시작할 때, 그림이나 글상자를 걷을 때에도 앞 강조를 지운다.
 //   대상 꼴: {sel, text | starts | has | cell:[n, 글], pick:'last', child:n, tight:true} = 바깥 문서에서 보이는 요소 하나, {codex:[x0, y0, x1, y1]} = Codex 패널 안 비율 상자(웹뷰라 글을 잴 수 없다),
 //   {pen:'이름'} = 떠 있는 펜 그림의 칸 글 · 획, {note:줄 번호 | '줄에 든 글'} = 글상자의 줄, {box:[x, y, w, h]} · {rects:[…]} = CSS px 상자.
 // - 펜 그림: 그림 하나를 정의(판 · 칸 · 화살표 · 글)로 두고, 말에 맞춰 한 획씩 긋거나(draw) 긋는 움직임 없이 다시 띄우고(show) 걷는다(hide). 좌표는 프레임 px이다.
@@ -20,8 +25,11 @@ const KINDS=['box','arrow','text'];
 export function drawInPage(a){
  try{
  const k=innerWidth/1920,S=a.style,NS='http://www.w3.org/2000/svg',rgb=c=>'rgb('+c.join(',')+')';
+ // a.hidden = 말 없는 녹화: 층을 visibility:hidden으로 둔다(자리는 재지만 프레임에 찍히지 않는다 — 머리말)
  const root=make=>{let r=document.getElementById('recording-draw');if(!r&&make){r=document.createElement('div');r.id='recording-draw';r.setAttribute('aria-hidden','true');
-  r.style.cssText='position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483646;overflow:hidden';document.documentElement.append(r);}return r;};
+  r.style.cssText='position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483646;overflow:hidden'+(a.hidden?';visibility:hidden':'');document.documentElement.append(r);}
+  if(r&&make&&(r.style.visibility==='hidden')!==!!a.hidden)throw Error('그림 층이 '+(a.hidden?'보이게':'숨겨')+' 떠 있는데 '+(a.hidden?'숨겨':'보이게')+' 그리라고 함 — 구간 시작의 reset을 거치지 않았다');
+  return r;};
  const norm=s=>s.replace(/ /g,' ');
  const vis=e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&e.checkVisibility({checkVisibilityCSS:true});};
  const inside=(x,y,w,h)=>x>=0&&y>=0&&x+w<=innerWidth&&y+h<=innerHeight;
@@ -83,8 +91,20 @@ export function drawInPage(a){
    add(x1-p,y1-p,x2-x1+2*p,y2-y1+2*p,`border:${L}px solid ${rgb(S.red)};border-radius:${S.radius*k}px`).animate([{opacity:0},{opacity:1}],{duration:180});}
   else{g.remove();return {error:'모르는 모양 '+a.shape};}
   const bad=out.find(b=>!inside(...b));if(bad){g.remove();return {error:`그릴 자리가 화면 ${innerWidth}×${innerHeight} 밖 — ${JSON.stringify(bad)}`};}
+  if(a.faint)for(const e of g.children){   // 흐린 강조: 테두리 · 동그라미는 옅은 빨강 선, 띠는 옅은 노랑, 밑줄은 옅은 빨강
+   if(e.style.borderTopWidth)e.style.borderColor=`rgba(${S.red.join(',')},0.4)`;else if(a.shape==='band')e.style.backgroundColor=`rgba(${S.yellow.join(',')},0.2)`;else e.style.backgroundColor=`rgba(${S.red.join(',')},0.4)`;}
   return {boxes:out};
  }
+ // 그림 한 장(결과 화면 그림 — segs/wv-common.mjs resultInset): src = data URL, box = [x, y, w, h] CSS px, id = 이름. image-hide로 걷는다.
+ if(a.op==='image'){
+  if(!a.src||!Array.isArray(a.box)||a.box.length!==4)return {error:'그림 한 장 — src(data URL)와 box [x, y, w, h]가 있어야 함'};
+  if(root()?.querySelector(`[data-image="${CSS.escape(a.id)}"]`))return {error:`그림 「${a.id}」이 이미 떠 있음`};
+  const [x,y,w,h]=a.box;if(!inside(x,y,w,h))return {error:`그림 「${a.id}」이 화면 밖 — ${JSON.stringify(a.box.map(R))}`};
+  const b=el('div',`position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${10*k}px;overflow:hidden;background:#fff;box-shadow:0 ${10*k}px ${44*k}px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.25)`,root(true));
+  b.dataset.image=a.id;const img=el('img',`display:block;width:${w}px;height:${h}px`,b);img.src=a.src;b.animate([{opacity:0},{opacity:1}],{duration:200});return {dur:260};
+ }
+ if(a.op==='image-hide'){const b=root()?.querySelector(`[data-image="${CSS.escape(a.id)}"]`);if(!b)return {error:`걷을 그림 「${a.id}」이 떠 있지 않음`};
+  b.removeAttribute('data-image');b.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'}).onfinish=()=>b.remove();return {dur:260};}
  if(a.op==='unmark'){for(const id of a.ids){const g=root()?.querySelector(`[data-mark="${id}"]`);if(!g)return {error:'지울 강조가 화면에 없음 — '+id};
    g.removeAttribute('data-mark');g.animate([{opacity:1},{opacity:0}],{duration:150,fill:'forwards'}).onfinish=()=>g.remove();}return {};}
 
@@ -183,21 +203,51 @@ export function drawInPage(a){
  }catch(e){return {error:String(e?.message||e)};}
 }
 
+// 녹화 기록(timing.json의 highlights · drawings · figures)을 다시 그릴 일의 차례로 바꾼다 — 녹화 밖에서 같은 그림을 그리는 쪽(합칠 때 얹기)이 부른다(머리말).
+// 돌려주는 값 = [{t(녹화 시각 ms), cue, arg}] 시각 차례(같은 시각은 녹화 때 차례). arg는 drawInPage에 그대로 준다(style 포함). 기록에 다시 그릴 값이 없으면 그 기록을 대며 멈춘다.
+//   강조 h(highlights의 차례 i): h.start에 {op:'mark', id:i, shape, rects, faint}, h.end에 {op:'unmark', ids:[i]} · 펜 그림: figures[id]의 정의로 pen · pen-mark · pen-erase · pen-hide ·
+//   글상자: note(lines가 없으면 걷기) · 그림 한 장: image(arg.file = take 폴더 기준 그림 파일 — 부르는 쪽이 읽어 arg.src = data URL로 넣는다) · image-hide.
+export function replayOps(t){
+ const out=[],bad=(x,m)=>{throw Error(`다시 그릴 값이 없음(draw.mjs replayOps) — ${m}: ${JSON.stringify(x).slice(0,300)}`);};
+ (t.highlights||[]).forEach((h,i)=>{
+  if(!Array.isArray(h.rects)||!h.rects.length||h.start==null||!h.shape)bad(h,'강조 '+i);
+  out.push({t:h.start,cue:h.cue,arg:{op:'mark',id:i,shape:h.shape,rects:h.rects,...(h.faint?{faint:true}:{}),style:STYLE}});
+  if(h.end!=null)out.push({t:h.end,cue:h.cue,arg:{op:'unmark',ids:[i],style:STYLE}});
+ });
+ for(const d of t.drawings||[]){
+  let arg;
+  if(d.pen!=null){const def=t.figures?.[d.pen];if(!def)bad(d,'펜 그림 정의 「'+d.pen+'」이 figures에 없음');const base={fig:def.id,style:STYLE};
+   if(d.op==='draw'||d.op==='show')arg={...base,op:'pen',board:def.board,items:def.items,ids:d.ids?.length?d.ids:def.items.map(i=>i.id),animate:d.op==='draw'};
+   else if(d.op==='ring'||d.op==='trace')arg={...base,op:'pen-mark',kind:d.op,id:d.ids[0],keep:!!d.keep,pad:def.ringPad};
+   else if(d.op==='unmark')arg={...base,op:'pen-erase',marks:true};
+   else if(d.op==='erase')arg={...base,op:'pen-erase',ids:d.ids};
+   else if(d.op==='hide')arg={...base,op:'pen-hide'};
+   else bad(d,'모르는 펜 그림 op');}
+  else if(d.note!=null){if(d.note&&!Array.isArray(d.lines))bad(d,'글상자 줄 글(lines)');arg=d.note?{op:'note',lines:d.lines,title:d.title,at:d.at,style:STYLE}:{op:'note',style:STYLE};}
+  else if(d.image!=null){if(d.op==='show'){if(!d.file||!Array.isArray(d.box))bad(d,'그림 파일 · 자리');arg={op:'image',id:d.image,file:d.file,box:d.box,style:STYLE};}else arg={op:'image-hide',id:d.image,style:STYLE};}
+  else bad(d,'모르는 그림 기록');
+  out.push({t:d.time,cue:d.cue,arg});
+ }
+ return out.map((x,i)=>[x,i]).sort((a,b)=>a[0].t-b[0].t||a[1]-b[1]).map(x=>x[0]);
+}
+
 // clock() = 녹화 시계 ms, cue() = 지금 큐 id. p · serial · sleep은 ctrl.mjs의 것.
+// hidden = 말 없는 녹화(그림 층을 화면에 그리지 않고 다시 그릴 값만 남긴다 — 머리말). 기록마다 hidden: true를 단다.
 // snap(이름) = 리허설이 그릴 때마다 화면을 남기는 함수(ctrl.mjs dryRun, DRY_SHOTS=1일 때만 준다 — 녹화는 주지 않는다)
-export function drawLayer({p,serial,sleep,clock,cue,snap=null}){
+export function drawLayer({p,serial,sleep,clock,cue,snap=null,hidden=false}){
  const who=()=>cue()??'(큐 밖)';
  const run=(fn,arg)=>serial(()=>p.evaluate(fn,arg));
- const page=async(what,arg)=>{const r=await run(drawInPage,{...arg,style:STYLE});if(r?.error)throw Error(`${who()}: ${what} — ${r.error}`);return r;};
- const hl=highlighter({clock,cue:who}),gone=new Set(),log=[];let figure=null,note=false;
- const note_=(o)=>log.push({cue:who(),time:clock(),...o});
+ const page=async(what,arg)=>{const r=await run(drawInPage,{...arg,style:STYLE,hidden});if(r?.error)throw Error(`${who()}: ${what} — ${r.error}`);return r;};
+ const hl=highlighter({clock,cue:who}),gone=new Set(),log=[],figures={};let figure=null,note=false;const images=new Set();
+ const H=hidden?{hidden:true}:{};
+ const note_=(o)=>log.push({cue:who(),time:clock(),...o,...H});
  // 끝난 강조를 화면에서 지운다
  const sync=async()=>{const ids=hl.list.map((h,i)=>h.end!=null&&!gone.has(i)?i:-1).filter(i=>i>=0);if(!ids.length)return;ids.forEach(i=>gone.add(i));await page('강조 지우기',{op:'unmark',ids});};
- const d={marks:hl.list,log};
- d.reset=async()=>{await run(drawInPage,{op:'reset'});figure=null;note=false;};
+ const d={marks:hl.list,log,figures};
+ d.reset=async()=>{await run(drawInPage,{op:'reset'});figure=null;note=false;images.clear();};
  d.end=async why=>{if(!hl.list.some(h=>h.end==null))return false;hl.end(why);await sync();return true;};
- d.left=()=>[figure&&`펜 그림 「${figure}」`,note&&'글상자'].filter(Boolean);
- // 강조: target = 대상(머리말의 꼴), o = {shape(기본 band), phrase, keep, at({x, y} 화살표를 둘 자리), point(false면 화살표를 옮기지 않는다)}. move = 화살표 옮기기(강조를 끝내지 않는 것).
+ d.left=()=>[figure&&`펜 그림 「${figure}」`,note&&'글상자',...[...images].map(i=>`그림 「${i}」`)].filter(Boolean);
+ // 강조: target = 대상(머리말의 꼴), o = {shape(기본 band), phrase, keep, at({x, y} 화살표를 둘 자리), point(false면 화살표를 옮기지 않는다), faint(흐리게)}. move = 화살표 옮기기(강조를 끝내지 않는 것).
  d.emph=async(target,o={},move)=>{
   const shape=o.shape||'band';
   const t=await page('강조 대상',{op:'target',spec:target,phrase:o.phrase});
@@ -207,18 +257,26 @@ export function drawLayer({p,serial,sleep,clock,cue,snap=null}){
    const [x,y,w,h]=before[0];const at=o.at||(o.phrase?{x:x+w/2,y:y+h+6}:shape==='box'||shape==='circle'?{x:x+w+9,y:y+h+9}:{x:Math.max(4,x-26),y:y+h/2-6});await move(at.x,at.y);}
   await hl.mark(run,sleep,q,before);
   const i=hl.list.length-1;
-  try{await page(`강조(${shape})`,{op:'mark',id:i,shape,rects:hl.list[i].rects});}catch(e){hl.list[i].end=clock();hl.list[i].endBy='그리지 못함';gone.add(i);await sync();throw e;}
+  if(o.faint)hl.list[i].faint=true;if(hidden)hl.list[i].hidden=true;
+  try{await page(`강조(${shape})`,{op:'mark',id:i,shape,rects:hl.list[i].rects,faint:!!o.faint});}catch(e){hl.list[i].end=clock();hl.list[i].endBy='그리지 못함';gone.add(i);await sync();throw e;}
   await sync();await snap?.('강조-'+shape);return hl.list[i];
  };
+ // 그림 한 장: id = 이름, src = data URL, file = take 폴더 기준 그 그림 파일(다시 그릴 때 읽는다 — 부르는 쪽이 저장한다), box = [x, y, w, h] CSS px. 걷기는 imageHide(id).
+ d.image=async(id,{src,file,box})=>{
+  if(!file)throw Error(`${who()}: 그림 한 장 「${id}」 — 다시 그릴 그림 파일(file)이 없음`);
+  const r=await page('그림 한 장',{op:'image',id,src,box});images.add(id);note_({image:id,op:'show',file,box:box.map(v=>Math.round(v*10)/10)});await sleep(r.dur);};
+ d.imageHide=async id=>{await d.end('그림 걷기');const r=await page('그림 한 장 걷기',{op:'image-hide',id});images.delete(id);note_({image:id,op:'hide'});await sleep(r.dur);};
  // 펜 그림: def = {id, board:[x, y, w, h], ringPad?(고리가 칸에서 띄우는 px — 칸 사이가 좁은 그림), items:[{id, kind:'box', at:[x, y, w, h], text, fill:'black'(속을 까맣게 — 생략 가능)} | {id, kind:'arrow', from, to, route:'under'|'over', drop} | {id, kind:'text', at:[x, y], text, size, color:'red'}]} — 프레임 px.
+ // 정의는 figures[id]에 한 번 남는다(다시 그릴 값). 같은 id로 다른 정의를 쓰면 멈춘다(어느 정의로 그렸는지 기록이 갈린다).
  d.pen=(def,move)=>{
   const bad=m=>{throw Error(`${who()}: 펜 그림 정의 — ${m}`);};
   if(!def?.id||!Array.isArray(def.board)||def.board.length!==4||!Array.isArray(def.items))bad('{id, board:[x, y, w, h], items:[…]} 꼴이 아님');
   const ids=def.items.map(i=>i.id);if(new Set(ids).size!==ids.length||ids.some(i=>!i))bad('items의 id가 비었거나 겹침');
   for(const it of def.items)if(!KINDS.includes(it.kind))bad(`「${it.id}」의 종류 ${it.kind} — ${KINDS.join(' | ')}`);
+  const copy=JSON.parse(JSON.stringify(def));if(figures[def.id]&&JSON.stringify(figures[def.id])!==JSON.stringify(copy))bad(`같은 id 「${def.id}」로 다른 정의를 씀 — 정의마다 id를 달리한다`);figures[def.id]=copy;
   const known=list=>{for(const id of list)if(!ids.includes(id))throw Error(`${who()}: 펜 그림 「${def.id}」의 정의에 없는 것: ${id}`);return list;};
   const put=async(what,list,animate)=>{const r=await page('펜 그림',{op:'pen',fig:def.id,board:def.board,items:def.items,ids:list.length?known(list):ids,animate});figure=def.id;note_({pen:def.id,op:what,ids:list.length?list:ids});await sleep(r.dur+60);await snap?.('펜-'+what);};
-  const mark=async(kind,id,o={})=>{await d.end('다음 대상');const r=await page('펜 그림',{op:'pen-mark',fig:def.id,kind,id:known([id])[0],keep:o.keep,pad:def.ringPad});note_({pen:def.id,op:kind,ids:[id]});await sleep(r.dur+60);};
+  const mark=async(kind,id,o={})=>{await d.end('다음 대상');const r=await page('펜 그림',{op:'pen-mark',fig:def.id,kind,id:known([id])[0],keep:o.keep,pad:def.ringPad});note_({pen:def.id,op:kind,ids:[id],...(o.keep?{keep:true}:{})});await sleep(r.dur+60);};
   return {
    draw:(...list)=>put('draw',list,true),          // 한 획씩 긋는다(준 차례대로, 없으면 전부)
    show:(...list)=>put('show',list,false),         // 긋는 움직임 없이 띄운다(없으면 전부) — 「다시 띄우기」
@@ -234,7 +292,8 @@ export function drawLayer({p,serial,sleep,clock,cue,snap=null}){
  d.note=async(lines,o={})=>{
   if(lines!=null&&(!Array.isArray(lines)||!lines.length||lines.some(s=>typeof s!=='string'||!s)))throw Error(`${who()}: 글상자 — 줄 글 목록이 비었거나 글이 아님`);
   if(lines==null)await d.end('글상자 걷기');
-  const r=await page('글상자',{op:'note',lines,title:o.title,at:o.at});note=lines!=null;note_({note:lines?lines.length:0});await sleep(r.dur+60);if(lines!=null)await snap?.('글상자');
+  const r=await page('글상자',{op:'note',lines,title:o.title,at:o.at});note=lines!=null;
+  note_(lines?{note:lines.length,lines:[...lines],...(o.title!=null?{title:o.title}:{}),...(o.at!=null?{at:o.at}:{})}:{note:0});await sleep(r.dur+60);if(lines!=null)await snap?.('글상자');
  };
  return d;
 }

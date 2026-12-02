@@ -1,20 +1,26 @@
 """덧그림 — 이미 찍은 웹 VS Code take에서 녹화 때 그린 그림 층(펜 그림 · 글상자 · 강조)을 지우고 바른 그림을 얹은 새 take를 만든다. 다시 찍지 않는다(공통 C-6 「합본에서 화면을 손본다」).
 take에는 원본 프레임과 그림 기록(timing.json drawings — 큐 · 시각 · 펜 정의 id · op · ids, highlights — 강조 상자 · 시각, motions — 화살표 이동)이 남아 있으므로, 옛 그림이 떠 있던 자리를
 깨끗한 화면으로 덮고 같은 op를 같은 시각(또는 고친 시각)에 새 정의로 다시 그린다.
-사용(Git Bash, 이 폴더에서): PYTHONUTF8=1 <py> 덧그림.py <덧그림.json> [--다시] [--나란히 N]
+사용(Git Bash, 이 폴더에서): PYTHONUTF8=1 <py> 덧그림.py <덧그림.json> [--다시] [--나란히 N] [--견적]
   합성.py는 편 폴더에 덧그림.json이 있으면 굽기전 손질 다음, 굽기 전에 부른다. takes.txt에는 out 이름을 쓴다.
-  --나란히 N: 덧그림.json의 칸(take)을 N개씩 따로 프로세스로 함께 만든다(기본 1 — 차례대로). take마다 out 폴더 · 그리는 폴더(_그림) · 브라우저가 따로라 서로 덮어쓰지 않는다.
+  --견적: 만들지 않고 칸마다 「그대로(지문이 같음) / 다시 만듦」과 풀어 낸 말 시각만 찍는다(고친 뒤 다시 만들 칸 수를 미리 안다).
+  --나란히 N: 덧그림.json의 칸(take)을 N개씩 따로 프로세스로 함께 만든다(기본 1 — 차례대로). take마다 out 폴더 · 그리는 폴더(_그림) · 브라우저가 따로라 서로 덮어쓰지 않고,
+  쓸 코어(환경변수 HYD_CORES, 없으면 이 PC 코어 수)를 N으로 나눠 칸마다 준다(그 칸이 함께 띄우는 그리는 브라우저 수 — 얹기.py draw · 나란히).
   이 PC(12코어 · 15.7GB)는 4가 알맞다 — 한 take가 프레임 · 그림 캐시로 1 ~ 1.5GB, 브라우저 0.3GB를 쓴다. 칸마다 출력은 끝난 차례로 [out] 머리를 달아 한꺼번에 찍고, 하나라도 멈추면 다 돈 뒤 멈춘 칸을 대며 멈춘다.
   잠금: out을 만드는 동안 <work>/<out>.잠금(pid · 시작 시각)을 두어, 다른 프로세스가 같은 out을 만들려 하면 멈춘다(같은 take를 두 작업자가 함께 만들어 반쯤 쓰이는 것을 막는다).
   잠금을 둔 프로세스가 이미 없으면(강제로 끈 뒤) 그 잠금을 알리고 걷는다 — 반쯤 쓰인 out은 덧그림.json의 지문 · 쓴 파일 sha256이 맞지 않아 다시 만든다.
-  입력(덧그림.json의 그 칸 · 원래 take의 timing.json과 프레임 바이트 · 이 도구와 그리는 쪽 파일 · 그리는 브라우저 판 · 정의 모듈 · 덮개로 쓴 이웃 take 프레임 · 말 시각을 쓰면 그 음성 기록 ·
-  말시각 · 편 폴더 HOLDS.json · CUTS.json)이 그대로면 out을 다시 만들지 않고, --다시면 지우고 다시 만든다. 같은 입력에서 늘 같은 바이트가 나온다.
+  입력이 그대로면 out을 다시 만들지 않고, --다시면 지우고 다시 만든다. 같은 입력 · 같은 그림 보관함에서는 늘 같은 바이트가 나온다(보관함 — 얹기.py 머리말 「빠르게」). 입력 지문(fingerprint)에는 결과에 닿는 것만 넣는다:
+  덧그림.json의 그 칸, 계획을 푼 값(그릴 갈래 · op 시각 — 말 시각 · HOLDS · CUTS를 푼 결과 · 쓰는 정의의 값 그 자체 · 할 일), 원래 take의 timing.json과 프레임 바이트, 덮개로 쓴 이웃 take 프레임,
+  이 도구에서 결과를 정하는 코드(문서 글 · 주석 · 계획 · 명령 줄 · 잠금 코드는 뺀 구문 — 계획은 푼 값으로 든다), 얹기.py의 그리기 · 그린 그림 코드, 화살표.py,
+  그리는 쪽 코드(덧그림.mjs --지문 — 페이지에 넣는 함수 글 · STYLE), 화면 값 · 그리는 브라우저 · 파이썬 · numpy · Pillow 판(얹기.py env_digest).
+  그래서 이 파일의 머리말 · 주석 · 계획 코드, 정의 모듈의 다른 정의, 편 폴더 HOLDS · CUTS의 다른 take 줄, draw.mjs의 녹화 제어 쪽을 고쳐도 다시 만들지 않는다.
 덧그림.json = [{take, out, why, fixes: [fix, …], look?: [ms, …]}] — out은 config.json work 아래 새 take 이름(원래 take는 남긴다), look은 확인 그림에 더 넣을 시각.
   시각은 모두 그 take의 녹화 시계 ms다(timing.json의 drawings · highlights · motions와 같은 시계 — 프레임은 sourceTimestamp × 1000 − start, encode.py와 같은 셈). 녹화를 시작하기 전에 띄운 그림
   (seg 틀이 앞 구간 끝 그림을 다시 띄운 것 — 기록에는 날짜 시각으로 남는다)은 start를 뺀 음수 ms다. 좌표는 프레임 px(1920×1080)다.
-  시각을 받는 칸(ops의 t · emph의 from · to)에는 ms 대신 말 시각 {cue, phrase}를 줄 수 있다 — 그 큐의 지금 음성(음성 캐시 <큐>.json)에서 구절이 시작하는 때를 <work>/말시각/<큐>.json
-  (말시각.py)으로 재어 take의 그 큐 말 시작에 더하고, 편 폴더 HOLDS.json의 멈춤(그 큐 말 안에서 화면만 멈춘 것)만큼 take 시계로 되돌린다. 구절이 음성에 한 번만 있어야 하고, 말시각이 없거나
-  지금 음성과 다른 판이거나, 구절이 빼기(CUTS.json)에 들면 멈춘다.
+  시각을 받는 칸(ops의 t · emph의 from · to)에는 ms 대신 말 시각 {cue, phrase}를 줄 수 있다 — 그 큐의 지금 음성(음성 캐시 <큐>.json)에서 구절이 시작하는 때를 말시각(닻셈.py 말시각_파일 — <work>/말시각/<큐>@<음성 sha256 앞 16자>.json)
+  으로 재어 take의 그 큐 말 시작에 더하고(얹기.py phrase_at), 편 폴더 HOLDS.json의 멈춤(그 큐 말 안에서 화면만 멈춘 것)만큼 take 시계로 되돌린다. HOLDS · CUTS의 줄은
+  원래 take 이름이나 out 이름(takes.txt가 out을 쓰므로 보통 out이다)으로 찾는다 — 둘 다 적혀 있으면 어느 것이 맞는지 모르므로 멈춘다. 구절이 음성에 한 번만 있어야 하고,
+  말시각이 없거나 지금 음성과 다른 판이거나, 구절이 빼기(CUTS.json)에 들면 멈춘다.
 fix(하나의 꼴 {kind, …}, 적은 차례대로 한다 — 앞 fix가 고친 프레임의 같은 자리를 또 고치면 멈춘다):
   pen   {kind: 'pen', def: '<segs/ 모듈>#<정의 이름>', old?, ops?, note?, emph?, plate?} — 그 take에서 정의 id가 같은 펜 그림의 op(draw · show · ring · trace · unmark · erase · hide)를
         모두 새 정의로 다시 놓는다. 녹화 기록의 ids가 새 정의에 다 있어야 한다(없으면 그리기 전에 멈춘다 — 기록을 그대로 다시 놓을 수 있게 정의를 짠다). ring의 keep은 기록에 없어 녹화 기본값
@@ -44,7 +50,8 @@ fix(하나의 꼴 {kind, …}, 적은 차례대로 한다 — 앞 fix가 고친 
         녹화처럼 칠해지며 나타난다. rects는 프레임 px, css: true면 녹화 기록(highlights)의 CSS px 그대로)를 얹는다. 얹은 것은 box 밖에도 그대로 그려진다.
         덮는 동안 box에서 새로 칠해지는 기록 강조는 덮개 위에 강조만 다시 그린다(녹화 상자 · 시각 그대로 — 깜빡인 테두리를 두는 동안 그 안에 쌓이는 밑줄).
   still {kind: 'still', from, to, src: ms} — [from, to)의 프레임을 src 시각의 프레임 한 장으로 바꾼다(0.1~0.3초 깜빡임). 1초를 넘거나 그 앞뒤로 화살표가 움직이면 멈춘다.
-그리기: 덧그림.mjs가 녹화 브라우저와 같은 띄우기 값 · 화면 값(config.json viewport — innerWidth 1844 · 배율 1.2497, 실제 픽셀 2304×1296)으로 draw.mjs를 불러 그린다. 판이 서서히 나타나고
+그리기: 덧그림.mjs가 녹화 브라우저와 같은 띄우기 값 · 화면 값(config.json viewport — innerWidth 1844 · 배율 1.2497, 실제 픽셀 2304×1296)으로 draw.mjs를 불러 그린다(부르는 길 · 그린 그림 읽기는
+  얹기.py의 draw · Render — 말 없이 찍은 take에 그림을 얹는 길과 같은 것을 쓴다). 판이 서서히 나타나고
   한 획씩 그어지는 움직임까지 녹화와 같은 차례 · 시간으로 찍히고, 그 그림을 2304×1296 판에서 1920×1080으로 줄여(Hamming) 얹는다. 옛 정의로 다시 그려 녹화 프레임과 견준 차는 다 그린 모습에서
   평균 0.4(0~255, JPEG 85로 맞춘 뒤 — r1201-wv01b 45 · 61.9 · 66초)였고, op의 기록 시각과 화면에 나타난 때의 차는 20~50ms라(한두 프레임) 기록 시각에 그대로 놓는다.
   녹화 프레임은 화면이 바뀔 때만 찍혀 있으므로, 새 그림 · 강조 · 옮긴 화살표가 움직이는 동안은 1/30초마다 프레임을 끼워 넣는다(encode.py는 프레임마다 그 sourceTimestamp부터 다음 프레임까지 보인다).
@@ -82,8 +89,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.stdout.reconfigure(encoding='utf-8')
-from common import AUDIO, WORK
+from common import WORK
 from 화살표 import gliding, glide_ms, grow, match, ptr_css
+from 얹기 import Render, code_digest, draw as draw_tracks, env_digest, page_digest, phrase_at
 
 HERE = Path(__file__).resolve().parent
 CFG = json.loads((HERE / 'config.json').read_text(encoding='utf-8'))
@@ -109,11 +117,10 @@ LINK = 300                                                  # 강조를 짚으�
 STILL_MAX = 1000
 CELL = (640, 380)                                           # 확인 그림 한 칸(원래 · 고친 것 한 장씩)의 최대 크기
 FONT = ImageFont.truetype('C:/Windows/Fonts/malgun.ttf', 15)              # 확인 그림의 글씨(이 PC 전용 도구)
-_PW = HERE.parent.parent / '포털' / '촬영도구'                # 그리는 브라우저 판(Playwright가 받은 Chromium)도 입력이다 — 판이 바뀌면 그림이 조금 달라진다
-TOOL_FILES = [HERE / f for f in ('덧그림.py', '덧그림.mjs', 'draw.mjs', '화살표.py', 'ui.mjs', 'config.json')] + [_PW / 'hl.mjs']
-_PW = (_PW / json.loads((_PW / 'config.json').read_text(encoding='utf-8'))['pc' if sys.platform == 'win32' else 'cloud']['playwright']).resolve()
-TOOL_FILES += [_PW / 'package.json', _PW.parent / 'playwright-core' / 'browsers.json']
 PEN_OPS = ('draw', 'show', 'ring', 'trace', 'unmark', 'erase', 'hide')
+SCHEME = '덧그림 지문 2'                                     # 지문을 짓는 법 — 바꾸면 모든 out을 한 번 다시 만든다
+PLAN_ONLY = ('when', 'plan', 'plan_pen', 'extra', 'edit', 'note_ops', 'add_life', 'other_frame', 'def_info')   # 결과는 계획을 푼 값(plan_state)으로 지문에 든다
+NO_OUTPUT = ('where', 'fingerprint', 'plan_state', 'same', 'alive', 'Lock', 'build', 'main', 'SCHEME', 'PLAN_ONLY', 'NO_OUTPUT')   # 결과에 닿지 않는 것(멈춤 글 · 잠금 · 명령 줄)
 
 
 def fail(msg):
@@ -151,12 +158,6 @@ def cells_of(r, pad=1):                                     # 상자가 닿는 J
 
 def css_box(rects, pad=HL_PAD):                             # 기록 강조 상자(CSS px) → 프레임 px 둘레
     return [clip(((x - 0) * S - pad, y * S - pad, (x + w) * S + pad, (y + h) * S + pad)) for x, y, w, h in rects]
-
-
-def ms_at(marks, i):                                        # 말 시각 기록에서 글자 자리 i를 말하는 때(segs/lab-common.mjs msAt와 같은 셈)
-    k = next(j for j, m in enumerate(marks) if m[0] >= i)
-    (i1, t1), (i0, t0) = marks[k], marks[max(0, k - 1)]
-    return t1 if i1 == i0 else t0 + (t1 - t0) * (i - i0) / (i1 - i0)
 
 
 class Take:
@@ -263,60 +264,16 @@ def cell_mask(cells, box):                                  # 칸 목록 → box
     return m
 
 
-def def_info(ref):                                          # 펜 그림 정의의 id와 칸 id들 — 덧그림.mjs가 모듈을 불러 알려 준다
+def def_info(ref):                                          # 펜 그림 정의의 id · 칸 id들 · 정의 값 — 덧그림.mjs가 모듈을 불러 알려 준다
     file = ref.split('#')[0]
     p = Path(file) if Path(file).is_absolute() else HERE / 'segs' / file
     if '#' not in ref or not p.is_file():
         fail(f"정의는 '<segs/ 모듈>#<정의 이름>'이다 — 모듈 {p}가 없거나 #이 없다: {ref}")
     r = subprocess.run(['node', str(HERE / '덧그림.mjs'), '--정의', ref], cwd=HERE, capture_output=True, text=True, encoding='utf-8')
     info = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else None
-    if not info:
+    if not info or 'def' not in info:
         fail(f'정의를 읽지 못했다: {ref} {r.stderr[-400:]}')
-    return {**info, 'path': p}
-
-
-class Render:
-    """덧그림.mjs로 그린 그림 한 갈래(track) — 시각마다 1920×1080 RGBA(float)를 돌려준다."""
-    def __init__(self, root, name):
-        m = json.loads((root / f'{name}.json').read_text(encoding='utf-8'))
-        self.root, self.samples, self.durs = root, m['samples'], m['durs']
-        self.marks, self.cores = m.get('marks', {}), m.get('cores', {})
-        self.ts = [s['t'] for s in self.samples]
-        self.cache, self.box, self.core, self.amax = {}, None, None, None
-        k = 1920 / CANVAS[0]
-        layer = bool(self.cores)                            # 펜 그림 · 글상자를 함께 그린 갈래 — 그림마다 닿는 자리를 따로 잴 수 있게 모든 시각의 불투명도 최댓값을 둔다
-        for s in self.samples:                              # 그림이 닿는 자리(모든 시각의 합 — 실제 픽셀의 투명하지 않은 둘레를 프레임 px로, 줄일 때 번지는 2px까지)와 반 넘게 가리는 자리(판 · 상자)
-            al = Image.open(root / s['file']).getchannel('A')
-            if layer:
-                a = np.asarray(al)
-                self.amax = a.copy() if self.amax is None else np.maximum(self.amax[:a.shape[0], :a.shape[1]], a)
-            b, c = al.getbbox(), al.point(lambda v: 255 if v >= 128 else 0).getbbox()
-            if b:
-                self.box = union(self.box, clip((b[0] * k - 2, b[1] * k - 2, b[2] * k + 2, b[3] * k + 2)))
-            if c:
-                self.core = union(self.core, clip((c[0] * k, c[1] * k, c[2] * k, c[3] * k)))
-
-    def reach(self, near):                                  # near(프레임 px) 안에서 그림이 닿은(불투명도 > 0) 둘레 — 프레임 px, 줄일 때 번지는 2px까지
-        k = CANVAS[0] / 1920
-        x0, y0, x1, y1 = (int(near[0] * k), int(near[1] * k), int(math.ceil(near[2] * k)), int(math.ceil(near[3] * k)))
-        a = self.amax[y0:y1, x0:x1]
-        ys, xs = np.nonzero(a > 0)
-        if not len(ys):
-            return None
-        return clip(((x0 + xs.min()) / k - 2, (y0 + ys.min()) / k - 2, (x0 + xs.max() + 1) / k + 2, (y0 + ys.max() + 1) / k + 2))
-
-    def load(self, file):
-        if file not in self.cache:
-            if len(self.cache) > 24:
-                self.cache.clear()
-            im = Image.open(self.root / file).convert('RGBA')
-            c = Image.new('RGBA', CANVAS, (0, 0, 0, 0)); c.paste(im, (0, 0))   # 스크린샷은 2303 폭으로 온다 — 녹화처럼 2304 판에 두고 줄여야 자리가 맞는다
-            self.cache[file] = np.asarray(c.resize((1920, 1080), Image.HAMMING)).astype(np.float32)
-        return self.cache[file]
-
-    def at(self, ms):                                       # ms에 떠 있는 그림 파일(첫 op 앞이면 None)
-        i = int(np.searchsorted(self.ts, ms, side='right')) - 1
-        return None if i < 0 else self.samples[i]['file']
+    return info
 
 
 class Build:
@@ -329,7 +286,7 @@ class Build:
         self.e, self.src, self.out, self.folder = entry, Take(entry['take']), WORK / entry['out'], folder
         self.v = [{'x': x, 'base': p, 'layers': [], 'orig': f} for f, x, p in self.src.frames]   # 고칠 프레임 목록(시각 차례) — fix가 끼우고 층을 얹는다
         self.plates, self.tracks, self.tracks2, self.tasks, self.defs, self.checks, self.looks = {}, [], [], [], {}, [], []
-        self.ptr, self.inputs, self.motions, self.others_t, self.note_lines = None, set(), None, {}, []
+        self.ptr, self.inputs, self.motions, self.others_t, self.note_lines, self.resolved = None, set(), None, {}, [], []
 
     def where(self, what):
         return f"{self.e['take']} {what}"
@@ -340,30 +297,13 @@ class Build:
             return float(v)
         if not (isinstance(v, dict) and set(v) == {'cue', 'phrase'}):
             fail(self.where(f'{what}: 시각은 ms 수나 말 시각 {{cue, phrase}}다 — {v}'))
-        t, cue, ph = self.src.t, v['cue'], v['phrase']
-        acts = [a for a in t['actions'] if a['id'] == cue]
-        if len(acts) != 1:
-            fail(self.where(f'{what}: 말 시각 {v} — 이 take에서 큐 {cue}의 말이 {len(acts)}번이다'))
-        a = acts[0]
-        vf, mf = AUDIO / f'{cue}.json', WORK / '말시각' / f'{cue}.json'
-        if not vf.is_file():
-            fail(self.where(f'{what}: 음성 기록이 없다 {vf}'))
-        voice = json.loads(vf.read_text(encoding='utf-8'))
-        if not mf.is_file():
-            fail(self.where(f'{what}: 말 시각 기록이 없다 {mf} — 이 폴더에서 PYTHONUTF8=1 <py> 말시각.py {cue}로 먼저 잰다(글자 비율 어림은 4초까지 틀린다)'))
-        m = json.loads(mf.read_text(encoding='utf-8'))
-        if (m['text'], m['duration_ms']) != (voice['text'], voice['duration_ms']):
-            fail(self.where(f'{what}: 말 시각 기록 {mf}이 지금 음성과 다른 판이다 — 말시각.py {cue}를 다시 돌린다'))
-        n = voice['text'].count(ph)
-        if n != 1:
-            fail(self.where(f'{what}: 구절 「{ph}」이 큐 {cue}의 지금 음성 글에 {n}번 있다 — 한 번만 나오는 구절을 준다'))
-        x = a['time'] + ms_at(m['marks'], voice['text'].index(ph))
-        self.inputs |= {vf, mf}
+        x, a = phrase_at(self.src.t, v['cue'], v['phrase'], f"덧그림 멈춤: {self.where(what)}")
+        names = (self.e['take'], self.e['out'])             # takes.txt는 out을 쓰므로 편 폴더 HOLDS · CUTS도 보통 out 이름이다(원래 이름만 보면 그 멈춤을 놓친다)
         for k in ('HOLDS', 'CUTS'):
             p = self.folder / f'{k}.json'
-            rows = [r for r in json.loads(p.read_text(encoding='utf-8')) if r['segment'] == self.e['take']] if p.is_file() else []
-            if p.is_file():
-                self.inputs.add(p)
+            rows = [r for r in json.loads(p.read_text(encoding='utf-8')) if r['segment'] in names] if p.is_file() else []
+            if len({r['segment'] for r in rows}) > 1:
+                fail(self.where(f"{what}: {p.name}에 이 take가 두 이름({names[0]} · {names[1]})으로 다 적혀 있다 — takes.txt가 쓰는 이름 하나로 모은다"))
             if k == 'HOLDS':                                # 그 큐 말 안에서 화면만 멈춘 자리 — 말은 그대로 흐르므로 take 시계로는 그만큼 앞이다
                 for h in sorted(rows, key=lambda r: r['at']):
                     if a['time'] < h['at'] < x:
@@ -371,7 +311,8 @@ class Build:
             else:
                 for c in rows:
                     if c['from'] <= x < c['to']:
-                        fail(self.where(f"{what}: 구절 「{ph}」({x:.0f}ms)이 빼기 [{c['from']}, {c['to']})에 든다 — 그 말은 영상에 없다"))
+                        fail(self.where(f"{what}: 구절 「{v['phrase']}」({x:.0f}ms)이 빼기 [{c['from']}, {c['to']})에 든다 — 그 말은 영상에 없다"))
+        self.resolved.append({'what': what, 'at': v, 'ms': round(x, 1)})
         return round(x, 1)
 
     # ── 계획: 그리기 전에 입력을 모두 본다 ──
@@ -1393,7 +1334,9 @@ class Build:
                 buf = io.BytesIO(); Image.fromarray(self.compose(q, renders)).save(buf, 'JPEG', quality=95)
                 b = buf.getvalue(); s = sha(b)
                 if s not in by_sha:
-                    name = f"frames/g{round(q['x'] * 10):09d}.jpg"
+                    name, n = f"frames/g{round(q['x'] * 10):09d}.jpg", 1
+                    while name in written:                  # 0.1ms 안의 두 때가 다른 그림이면 이름이 겹친다 — 겹치면 뒤에 번호를 단다(덮어쓰면 앞 때가 뒤 그림을 보인다)
+                        n += 1; name = f"frames/g{round(q['x'] * 10):09d}-{n}.jpg"
                     (self.out / name).write_bytes(b)
                     by_sha[s] = name; written[name] = s
                 f['file'] = by_sha[s]
@@ -1447,22 +1390,35 @@ class Build:
         out.save(self.out / '덧그림확인.jpg', quality=85)
 
 
-def fingerprint(entry, take, defs, inputs):
-    h = hashlib.sha256()
+def plan_state(B):
+    """계획을 푼 값 — 그릴 갈래(op 시각 · 정의 이름) · 할 일(풀어 둔 강조 · 덮개 · 받아들일 자리) · 글상자 줄 수 바꿈 · 쓰는 정의의 값. 계획 코드는 이 값으로만 결과에 닿는다.
+    Build에 계획이 남긴 것은 모두 넣는다(새로 생긴 속성도) — 원래 take(지문에 바이트로 듦) · 그 프레임 목록 · 경로 · 함수만 뺀다. json에 못 담는 값이 생기면 멈춘다."""
+    skip = {'e', 'src', 'out', 'folder', 'v', 'near', 'inputs', 'others_t', 'resolved'}
+    state = {k: v for k, v in vars(B).items() if k not in skip}
+    state['defs'] = {k: v['def'] for k, v in B.defs.items()}
+
+    def enc(o):
+        if isinstance(o, Path):
+            return o.as_posix()
+        raise TypeError(f'덧그림 지문: 계획 값에 json으로 못 담는 것이 있다({type(o).__name__}) — plan_state가 그 속성을 어떻게 담을지 정한다')
+    return json.dumps(state, ensure_ascii=False, sort_keys=True, default=enc)
+
+
+def fingerprint(entry, B):
+    h = hashlib.sha256(SCHEME.encode('utf-8'))
     h.update(json.dumps(entry, ensure_ascii=False, sort_keys=True).encode('utf-8'))
-    for p in TOOL_FILES + sorted({d['path'] for d in defs.values()}) + sorted(inputs):
+    h.update(plan_state(B).encode('utf-8'))
+    h.update(code_digest(HERE / '덧그림.py', skip=PLAN_ONLY + NO_OUTPUT).encode('utf-8'))
+    h.update(code_digest(HERE / '얹기.py', only=('Render', 'draw', 'clip', 'union', '그림판', '그림둘레', 'CANVAS', 'S', 'VW')).encode('utf-8'))
+    h.update(code_digest(HERE / '화살표.py').encode('utf-8'))
+    h.update(page_digest(('drawInPage', 'STYLE', 'measureInPage', 'installPointerInPage', 'self')).encode('utf-8'))   # replay 갈래(얹기만 씀)는 뺀다
+    h.update(env_digest().encode('utf-8'))
+    for p in sorted(B.inputs):                              # 덮개로 쓴 이웃 take 프레임
         h.update(p.name.encode('utf-8')); h.update(p.read_bytes())
-    h.update(take.raw)
-    for f, x, p in take.frames:                             # 원래 프레임 바이트까지 — 굽기전 손질이 같은 이름으로 다시 만든 take도 바뀌면 알아챈다
+    h.update(B.src.raw)
+    for f, x, p in B.src.frames:                            # 원래 프레임 바이트까지 — 굽기전 손질이 같은 이름으로 다시 만든 take도 바뀌면 알아챈다
         h.update(p.read_bytes())
     return h.hexdigest()
-
-
-def draw(work, tracks, what):
-    (work / '일감.json').write_bytes(json.dumps({'out': str(work), 'fps': 30, 'tracks': tracks}, ensure_ascii=False).encode('utf-8'))
-    if subprocess.run(['node', str(HERE / '덧그림.mjs'), str(work / '일감.json')], cwd=HERE).returncode:
-        fail(f"{what}: 덧그림.mjs가 멈췄다(위 줄)")
-    return {t['name']: Render(work, t['name']) for t in tracks}
 
 
 def alive(pid):                                             # 그 pid의 프로세스가 아직 도는가
@@ -1512,32 +1468,44 @@ class Lock:
         return False
 
 
-def build(entry, again, folder):
+def build(entry, again, folder, plan_only=False):
+    if plan_only:                                           # --견적: 만들지 않고 다시 만들지만 알린다
+        B = Build(entry, folder)
+        B.plan()
+        fp = fingerprint(entry, B)
+        print(f"덧그림 견적: {entry['out']} — {'그대로(지문 ' + fp[:12] + ')' if same(B, fp) and not again else '다시 만듦'}"
+              + ''.join(f"\n  말 시각 {r['what']} {json.dumps(r['at'], ensure_ascii=False)} → {r['ms']:g}ms" for r in B.resolved), flush=True)
+        return
     with Lock(entry['out']):
         build_locked(entry, again, folder)
+
+
+def same(B, fp):                                            # out이 이 지문으로 다 만들어져 있는가(쓴 파일 sha256까지)
+    rep = B.out / '덧그림.json'
+    if not rep.is_file():
+        return False
+    old = json.loads(rep.read_text(encoding='utf-8'))
+    return old.get('fingerprint') == fp and (B.out / 'timing.json').is_file() and sha((B.out / 'timing.json').read_bytes()) == old.get('timing_sha256') \
+        and all((B.out / f).is_file() and sha((B.out / f).read_bytes()) == s for f, s in old['written'].items())
 
 
 def build_locked(entry, again, folder):
     B = Build(entry, folder)
     B.plan()
-    fp = fingerprint(entry, B.src, B.defs, B.inputs)
-    rep = B.out / '덧그림.json'
-    if rep.is_file() and not again:
-        old = json.loads(rep.read_text(encoding='utf-8'))
-        if old.get('fingerprint') == fp and (B.out / 'timing.json').is_file() and sha((B.out / 'timing.json').read_bytes()) == old.get('timing_sha256') \
-                and all((B.out / f).is_file() and sha((B.out / f).read_bytes()) == s for f, s in old['written'].items()):
-            print(f"덧그림 그대로: {entry['out']} — 입력이 같다(지문 {fp[:12]})", flush=True)
-            return
+    fp = fingerprint(entry, B)
+    if not again and same(B, fp):
+        print(f"덧그림 그대로: {entry['out']} — 입력이 같다(지문 {fp[:12]})", flush=True)
+        return
     if B.out.exists():
         shutil.rmtree(B.out)
     (B.out / 'frames').mkdir(parents=True)
     work = B.out / '_그림'
     work.mkdir()
-    renders = draw(work, B.tracks, entry['take'])
+    renders = draw_tracks(work, B.tracks, f"덧그림 멈춤: {entry['take']}")
     B.prepare(renders)
     if B.tracks2:                                           # 2차: 다시 그릴 강조(덮는 자리가 정해진 뒤에야 고를 수 있다)
         w2 = B.out / '_그림2'; w2.mkdir()
-        renders.update(draw(w2, B.tracks2, entry['take'] + ' 강조'))
+        renders.update(draw_tracks(w2, B.tracks2, f"덧그림 멈춤: {entry['take']} 강조"))
     B.execute(renders)
     patched, inserted, written = B.write(renders, fp)
     shutil.rmtree(work)
@@ -1560,7 +1528,7 @@ def main(argv):
             par, one = (v, one) if name == '--나란히' else (par, v)
     flags = {a for a in argv if a.startswith('--')}
     rest = [a for a in argv if not a.startswith('--')]
-    if len(rest) != 1 or flags - {'--다시'} or par < 1:
+    if len(rest) != 1 or flags - {'--다시', '--견적'} or par < 1:
         sys.exit(__doc__)
     spec_path = Path(rest[0]).resolve()
     if not spec_path.is_file():
@@ -1571,6 +1539,10 @@ def main(argv):
     outs = [e.get('out') for e in spec]
     if len(set(outs)) != len(outs):
         fail(f'{spec_path}: 같은 out 이름이 둘 이상이다: {outs}')
+    if '--견적' in flags:
+        for e in spec:
+            build(e, '--다시' in flags, spec_path.parent, plan_only=True)
+        return
     if one is not None:
         if not 0 <= one < len(spec):
             fail(f'{spec_path}: --칸 {one} — 칸은 0 ~ {len(spec) - 1}')
@@ -1582,11 +1554,12 @@ def main(argv):
         return
     def run(i):                                             # 칸 하나를 따로 프로세스로(그리는 폴더 · 브라우저 · 잠금이 칸마다 따로)
         cmd = [sys.executable, str(Path(__file__).resolve()), str(spec_path), '--칸', str(i)] + (['--다시'] if '--다시' in flags else [])
-        r = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True, encoding='utf-8', env=dict(os.environ, PYTHONUTF8='1'))
+        r = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True, encoding='utf-8', env=dict(os.environ, PYTHONUTF8='1', HYD_CORES=str(share)))
         head = f"[{spec[i]['out']}] "
         print(''.join(head + l + '\n' for l in (r.stdout + r.stderr).splitlines()), end='', flush=True)
         return i, r.returncode
     t0 = time.time()
+    share = max(1, int(os.environ.get('HYD_CORES') or os.cpu_count() or 4) // par)
     with ThreadPoolExecutor(par) as ex:
         res = list(ex.map(run, range(len(spec))))
     bad = [spec[i]['out'] for i, rc in res if rc]

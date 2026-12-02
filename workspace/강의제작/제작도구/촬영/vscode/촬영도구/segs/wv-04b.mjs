@@ -1,7 +1,7 @@
 // 통합 2회차 06-1편 구간 04b(둘째 페이지 — PAGE=1, 앞 구간 wv-04a를 준다): 저절로 열린 결과 화면 — 맨 위 결론 줄 · 설비 대장 상자의 5행 · 상자 다섯 · 아래 「출발 그림」 → 맨 위로 → 닫지 말고 F5(말만).
 // 시작: wv-04a 끝(output/result.html = 원자료 화면) — 녹화 전에 resultView로 연다. 끝: 결과 화면 맨 위.
-import {labUi, atPhrase, resultView} from './lab-common.mjs';
-import {LAB, RESULT_TITLE, boxOf, freeAt, faint, speechEnd} from './wv-common.mjs';
+import {labUi, atPhrase, resultView, faint} from './lab-common.mjs';
+import {LAB, RESULT_TITLE, boxOf, freeAt, speechEnd} from './wv-common.mjs';
 const S1 = 'main > section:nth-of-type(1)', S2 = 'main > section:nth-of-type(2)';   // 「원자료 표가 이어지는 칸」 · 「출발 그림 …」
 const node = (sec, id, part = 'rect.p') => sec + ' svg.g g.n[data-id="' + id + '"] ' + part;   // rect.p = 상자, text.t = 이름, text.s = 행 수
 

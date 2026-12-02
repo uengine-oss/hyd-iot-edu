@@ -1,7 +1,7 @@
 // 통합 2회차 06-1편 구간 04a(첫 페이지 — 웹 VS Code): 터미널에 python run.py → Enter. 결과 줄이 뜬 직후 0.7초에 끝낸다(다음 wv-04b가 저절로 열린 결과 화면처럼 잇는다 — 촬영준비 길 6).
 // 시작: wv-03 끝(터미널 열림, output 없음). 끝: 터미널에 「결과: output/result.html」.
-import {labUi, atPhrase, exists, termLine, termWait} from './lab-common.mjs';
-import {LAB, PROMPT, pre} from './wv-common.mjs';
+import {labUi, atPhrase, exists, termLine, termWait, pre} from './lab-common.mjs';
+import {LAB, PROMPT} from './wv-common.mjs';
 
 export default async ctx => {
  const c = await labUi(ctx);

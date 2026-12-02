@@ -1,7 +1,8 @@
 """06-1 6장 늘이기 — 막연한 부탁을 보낸 take(wv06a-b1)에서 Codex는 8초 만에 일을 끝내는데, 그 일을 풀어 주는 말 wv0602는 25초다.
 그래서 말이 「들여다보는 중이죠 · 영어가 섞인 글이 휙휙 지나가는데」라고 할 때 화면은 이미 일을 끝내고 한국어 답을 쓰고 있었다(2026-12-02 독립 화면 대조 wv0602).
 말은 그대로 두고 화면의 차례만 말에 맞춘 take wv06a-b1r를 만든다 — 음성을 새로 사지 않는다(공통 C-6 「합본에서 화면을 손본다」).
-사용(Git Bash): PYTHONUTF8=1 <py> 늘이기_6장.py   — 부를 때마다 wv06a-b1r를 지우고 같은 입력에서 같은 바이트로 다시 만든다. 촬영도구/합성.py가 이 편 폴더의 편.json 「굽기전」대로 굽기 전에 부른다.
+사용(Git Bash): PYTHONUTF8=1 <py> 늘이기_6장.py   — 입력(이 스크립트 · wv06a-b1 · numpy · Pillow 판 — 촬영도구/얹기.py 손질지문)이 같고 늘이기.json에 적은 쓴 파일이 그대로면
+  다시 만들지 않는다. 아니면 wv06a-b1r를 지우고 같은 입력에서 같은 바이트로 다시 만든다. 촬영도구/합성.py가 이 편 폴더의 편.json 「굽기전」대로 굽기 전에 부른다.
 - 하는 일: 녹화 시계 τ(ms)를 새 시계로 옮긴다. τ ≤ A는 그대로(말 wv0602의 「지금 화면에 올라오는 글이」에 맞춘 화살표 이동 · 빨간 테두리가 여기까지),
   A < τ ≤ B(Codex가 일하는 동안 — 「Working for 4s ~ 8s」, 영어 줄 「Ran Get-ChildItem …」 · 「Ran Get-Content … field_notes.md」)는 k배로 느리게(B가 D만큼 늦게 오게),
   B < τ ≤ C(일을 접고 한국어 답을 써 내려가는 동안)는 D만큼 늦게, C < τ ≤ C + D(답이 다 선 뒤 말없이 같은 화면 — 입력칸 커서만 깜박임)의 프레임은 버리고, 그 뒤는 그대로 둔다.
@@ -59,6 +60,12 @@ def move(x):   # 녹화 시계 → 새 시계(ms). 버리는 프레임이면 Non
 src = WORK / TAKE
 if not (src / 'timing.json').exists():
     fail(f'원래 take가 없다: {src}')
+sys.path.insert(0, str(TOOLS))
+from 얹기 import 손질지문, 손질그대로   # 입력이 같으면 다시 만들지 않는다 — 지문 셈은 촬영도구/얹기.py 한 곳(덧그림 · 얹기와 같은 꼴)
+FP = 손질지문(__file__, [TAKE])
+if 손질그대로(OUT, '늘이기.json', FP):
+    print(f'늘이기 그대로: {OUT} — 입력(이 스크립트 · {TAKE})이 같고 쓴 파일이 그대로다(지문 {FP[:12]})')
+    sys.exit(0)
 t = json.loads((src / 'timing.json').read_text(encoding='utf-8'))
 lo, hi = A, C + D
 inside = lambda x: x is not None and lo < x <= hi
@@ -141,7 +148,9 @@ moved = sum(1 for f in fr if A < rel(f) <= C)
 rec = {'take': TAKE, 'out': OUT, 'A_ms': A, 'B_ms': B, 'C_ms': C, 'D_ms': D, 'k': round(K, 4),
        'frames_in': len(fr), 'frames_out': len(new), 'moved': moved, 'dropped': len(dropped), 'dropped_files': dropped,
        'cover': {'from_ms': COVER_FROM, 'box': BOX, 'clean': clean['file'], 'clean_ms': round(newx(clean)), 'frames': len(covered), 'inner_worst': cover_worst, 'covered': covered},
-       'timing_sha256': hashlib.sha256(blob).hexdigest(),
+       'timing_sha256': hashlib.sha256(blob).hexdigest(), 'fingerprint': FP,
+       'written': {'timing.json': hashlib.sha256(blob).hexdigest(), 'end-state.json': hashlib.sha256((out / 'end-state.json').read_bytes()).hexdigest(),
+                   **{c['file']: c['sha256'] for c in covered}},
        'why': '독립 화면 대조 wv0602 — 말이 「일하는 중」이라고 할 때 화면이 이미 답을 쓰고 있던 것을, 말은 그대로 두고 Codex가 일하는 화면을 느리게 · 답이 선 뒤 말없이 서 있던 화면을 줄여 맞춘다. '
               '06-1 디테일 그림 판정 3번 — 답이 다 선 뒤에도 남던 흐린 테두리를 걷힌 뒤 프레임으로 덮는다'}
 (out / '늘이기.json').write_bytes(json.dumps(rec, ensure_ascii=False, indent=1).encode('utf-8'))

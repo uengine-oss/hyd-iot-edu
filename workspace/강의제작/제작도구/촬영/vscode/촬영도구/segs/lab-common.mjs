@@ -6,14 +6,17 @@
 //     대상이 그 영역(편집기 · 터미널 · 화면) 밖이면 fail을 남기고 멈춘다. 대상을 못 찾으면 찾는 함수가 멈춘다(dry.json error).
 //  ② 글 · 키를 보내기 직전에 입력 초점을 본다. 터미널 글은 터미널, 편집기 글은 편집기에서만, Enter는 터미널 · 탐색기 · 명령 창에서만 보낸다.
 //     Codex 웹뷰(iframe)나 다른 곳에 초점이 있으면 fail로 멈춘다 — 글이 Codex 입력칸으로 가서 전송되지 않게 한다.
-//  ③ ctx.say를 감싸 지금 큐의 글과 시작 시각을 들고 있다. 한 큐 안의 둘째 조작은 고정 sleep 대신 atPhrase(ctx, '구절')로 그 구절을 말할 때 한다.
-//     구절 시각은 글자 비율 어림이고, 긴 큐에서는 실제 말과 4초까지 어긋난다(받아쓰기 실측 6큐). <work>/말시각/<큐>.json(../말시각.py)이 있는 큐는 그 실제 시각을 쓴다.
-//     dry는 at 구절이 큐 JSON(LABS의 cues)의 글에 차례대로 있는지 본다. 말만 하는 큐는 op 'say' 한 줄로 세어, dry.json의 cues가 그 구간의 큐 수와 같다.
+//  ③ ctx.say를 감싸 지금 큐의 글을 들고 있다. 한 큐 안의 둘째 조작은 고정 sleep 대신 atPhrase(ctx, '구절')로 그 구절 자리에 한다.
+//     녹화(말 없는 녹화 — ../ctrl.mjs)는 말을 기다리지 않는다: atPhrase는 앞 조작 뒤 화면이 서기를 기다려(ctx.settle) 그 자리에 닻 phrase를 남기고 바로 조작한다.
+//     말에 맞춘 쉼 · 시점(구간 쉼 · 큐 쉼 · 구절 · 쓰면서 말하기의 글 조각 · 기다림 말 · 결과 뒤 쉼)은 닻에 값으로 남고, 합칠 때 음성 길이 · 말 시각으로 다시 셈한다(닻의 꼴은 ../ctrl.mjs 머리말).
+//     dry는 at 구절이 큐 파일의 글에 차례대로 있는지 본다. 말만 하는 큐는 op 'say' 한 줄로 세어, dry.json의 cues가 그 구간의 큐 수와 같다.
 //  ④ 강조 · 펜 그림 · 글상자(../draw.mjs — c.emph · c.clearEmph · c.pen · c.note)도 조작으로 세어 ctx.report에 op 'emph' · 'pen' · 'note'로 남긴다.
 //     자주 짚는 대상은 아래 em.line · em.term · em.row · em.codex로 만든다.
 
 import fs from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {vscode, TYPE_MS} from '../ui.mjs';
 import {openPage, folderUrl, VIEW, NAV} from '../page.mjs';
 
@@ -27,7 +30,6 @@ export const page = lab => 'file:///' + lab + '/output/result.html';
 // 촬영 폴더는 ZIP을 새로 푼 D:/HYD-Practice/<접두>p-<ZIP sha256 앞 8자리>/<랩>이다. 작업 폴더가 아니라 ZIP 판에 묶여 있어 `동기화.py 정리 --실행`이 지우지 않는다(CLAUDE.md 1절).
 // ZIP이 바뀌면 resetLab이 멈춘다. 그때 표를 고치는 작업자는 새 ZIP을 새 폴더에 풀어 이 표를 고치고, 옛 폴더를 그 안 랩 DB(.lab_connection.json의 id와 라벨 hyd.practice.id가 같은 컨테이너, docker rm -f -v)와 함께 지운다.
 const OUT = 'D:/work/study/hyd-iot-edu-system/workspace/강의제작/산출물/';
-const CUES = decodeURIComponent(new URL('../../', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 export const LABS = {
  i206: {dir: 'D:/HYD-Practice/i206p-de28cdbd/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 13, cues: '통합_02_06_온톨로지설계_큐.json'},
  i207: {dir: 'D:/HYD-Practice/i207p-3b60ca65/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '통합_02_07_그래프구현_큐.json'},
@@ -53,11 +55,19 @@ export const LABS = {
  p308: {dir: 'D:/HYD-Practice/p308p-f1a55b73/work-card-lab', zip: OUT + '실전반/실습/03회차/랩/work-card-lab.zip', features: 10, cues: '실전_03_08_작업카드_큐.json'},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
-// 구간 경계: ctrl.mjs는 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 쉼 없이 시작한다(첫 큐에는 앞 말이 없어 gap이 먹지 않는다).
-// 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다(녹화 때만). 앞 구간이 말보다 늦게 끝난 조작으로 닫히면 그만큼 길어진다.
+// 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
+// 녹화는 이 쉼을 자지 않고 닻에 값으로 남긴다(큐 시작 cue_start의 gap · lead, 결과 뒤 settled의 rest, 구간 끝 seg_end의 tail) — 합칠 때 그 값으로 쉰다.
 export const PAUSE = {cue: 1300, result: 2000, segment: 2300, tail: 400};
-// 조작 결과(열린 탭 · 터미널 프롬프트 · 실행 출력)가 화면에 뜬 것을 확인한 뒤 다음 말 전에 쉰다
-export const afterResult = ctx => ctx.sleep(PAUSE.result);
+// 말에 맞춘 쉼 ms: 녹화는 앞 조작 뒤 화면이 서기를 기다려 그 자리에 rest로 남기고(합칠 때 쉰다), 리허설은 말이 없으니 쉬지 않는다.
+export const rest = (ctx, ms) => ctx.silent ? ctx.settle({rest: ms}) : null;
+// 조작 결과(열린 탭 · 터미널 프롬프트 · 실행 출력)가 화면에 뜬 것을 확인한 뒤 다음 말 전에 쉰다(리허설은 결과가 그려지도록 실제로 쉰다)
+export const afterResult = ctx => ctx.silent ? rest(ctx, PAUSE.result) : ctx.sleep(PAUSE.result);
+// 지금 큐의 말이 끝난 뒤에 할 조작 앞: 녹화는 화면이 서기를 기다려 닻 speech_end를 남긴다(합칠 때 그 큐의 말 끝까지 그 자리를 멈춰 늘린다). 리허설은 기다리지 않는다.
+export async function speechEnd(ctx) { if (!ctx.silent) return; await ctx.settle(); ctx.anchor('speech_end'); }
+// 구간 끝(구간 모듈이 남은 그림을 걷기 직전): 화면이 선 뒤 지금 큐의 말 끝을 적고, 화면이 다시 설 때까지(../ctrl.mjs ctx.stand — Codex가 일하는 중에 끝나는 구간 06-2 wo-04d · wo-06d도
+// 잠깐씩 서는 틈을 기다린다) 기다려 구간 끝을 적는다 — 맞추기가 남은 말만큼 그 화면을 멈춰 늘린다. 한도 안에 서지 않으면 seg_end에 still: false(measure.py가 짚는다).
+// 돌려주는 값 = 자를 자리(result.cut — 합칠 때 그 자리에 tail만큼 더 보인 뒤가 끝). 리허설은 null(자를 자리가 없다). wv-common seam · ../단계조작.mjs 끝맺기(단계 실행기 · wo-common · wg-common 구간 틀)가 부른다.
+export async function segEnd(ctx) { if (!ctx.silent) return null; await speechEnd(ctx); const s = await ctx.stand(); return Math.round(ctx.anchor('seg_end', {tail: PAUSE.tail, always: true, ...(s.still ? {} : {still: false})}).rec); }
 export const cueKey = id => { const m = /^([a-z]+\d*)-(\d{2})/.exec(id) || /^([a-z]+)(\d{2})\d{2}$/.exec(id); if (!m) throw Error('큐 id 꼴이 아님: ' + id + ' (segs/lab-common.mjs cueKey)'); return {key: m[1], seg: m[2]}; };
 const labOf = key => { const l = LABS[key]; if (!l) throw Error('LABS에 없는 접두: ' + key + ' (segs/lab-common.mjs)'); return l; };
 
@@ -397,35 +407,40 @@ export async function codexType(c, ctx, text) {
 // 짝 = [[말 속 구절, 써 넣을 글 조각], …] — 구절은 말의 차례, 조각은 글의 차례이고 조각을 이은 글이 부탁 글과 글자까지 같아야 한다. 조각은 그 구절을 말하기 시작할 때(말 시각 + 0.25초)부터 들어가 글이 말보다 앞서지 않고, 앞 조각이 길면 뒤 조각은 그만큼 밀린다.
 //   [말 속 구절, '', 조작(c, ctx)] = 쓰는 사이에 그 구절에서 하는 조작(글 조각 없음 — 다른 곳의 줄을 짚기 등). 입력 초점은 Codex에 남아야 한다(짚기는 화살표만 옮긴다). 짚은 강조는 다음 조각을 쓰기 시작할 때 지워진다(입력이 강조를 지운다 — ../ui.mjs).
 // send = 그 편의 보내기(wo-common · wg-common의 send — WO_NOSEND · WG_NOSEND는 거기서 걸린다). 돌려주는 값 = send가 돌려준 값(보낸 시각).
-// 보내기 전에 큐 id를 대며 멈추는 것: 말 시각이 없음(녹화) · 글에 줄바꿈이 있음(입력칸이 insertText의 줄바꿈을 Enter로 읽어 보내기를 시작한다 — 촬영준비 「함정」) · 짝을 이은 글이 부탁 글과 다름 · 구절이 말에 차례대로 없음 ·
-// 글이 말 끝까지 다 들어갈 수 없음(글자당 TYPE_MS로 셈 — 여기까지는 한 글자도 넣기 전) · 입력칸에 남은 글 · 초점이 Codex가 아님(글자마다 봄) · 넣은 글이 입력칸 글과 다름 · 다 넣었을 때 말이 이미 끝남.
+// 보내기 전에 큐 id를 대며 멈추는 것: 글에 줄바꿈이 있음(입력칸이 insertText의 줄바꿈을 Enter로 읽어 보내기를 시작한다 — 촬영준비 「함정」) · 짝을 이은 글이 부탁 글과 다름 · 구절이 말에 차례대로 없음 ·
+// 입력칸에 남은 글 · 초점이 Codex가 아님(글자마다 봄) · 넣은 글이 입력칸 글과 다름. 리허설은 글이 말 끝까지 다 들어갈 수 있는지도 본다(글자당 TYPE_MS, 말 길이는 말 시각 또는 글자 수 어림 —
+// 녹화는 음성이 없어 보지 않는다: 합칠 때 음성 길이 · 말 시각으로 맞추기가 판정한다).
+// 녹화는 말을 기다리지 않는다: 조각마다 그 구절 자리(atPhrase — 닻 phrase)에서 바로 쓰고, 쓰기 시작 · 끝을 닻 piece {phrase, n, text, rec, rec_end}로 남긴다. 다 쓰면 「말 끝 250ms 전에 보냄」을 실행 닻 commit으로 남기고 보낸다.
 export const SAY_MS = 133;   // 말 길이 어림: 큐 글 한 글자에 걸리는 때(음성 406큐의 평균)
 export async function askAlong(c, ctx, ask, pairs, send) {
  const q = ctx.__cue, no = why => { ctx.report?.push({cue: ctx.cueId, op: 'askAlong', target: 'Codex 입력칸', fail: true, why}); throw Error((ctx.cueId ?? '(큐 밖)') + ': ' + why + ' (segs/lab-common.mjs askAlong)'); };
  if (!q || q.id !== ctx.cueId) no('ctx.say의 조작 안에서, at을 첫 구절로 주고 쓴다');
  if (!Array.isArray(pairs) || !pairs.length || pairs.some(x => !Array.isArray(x) || typeof x[0] !== 'string' || !x[0] || typeof x[1] !== 'string' || (x.length === 2 ? !x[1] : x.length !== 3 || x[1] !== '' || typeof x[2] !== 'function')) || !pairs.at(-1)[1]) no('짝이 [[말 속 구절, 글 조각] | [말 속 구절, \'\', 조작], …] 꼴이 아님(마지막은 글 조각)');
- if (!ctx.rehearsal && !q.marks) no('말 시각이 없음 — 글자 비율 어림으로는 글이 말보다 몇 초 앞설 수 있다. 말시각.py로 이 큐의 말 시각을 만든 뒤 찍는다');
  if (/[\r\n]/.test(ask)) no('부탁 글에 줄바꿈이 있음 — Codex 입력칸이 줄바꿈을 Enter로 읽어 보내기를 시작한다. 한 문단으로 쓴다');
  const joined = pairs.map(x => x[1]).join('');
  if (joined !== ask) { let i = 0; while (joined[i] === ask[i]) i++; no('짝을 이은 글이 부탁 글과 ' + (i + 1) + '번째 글자부터 다름 — 짝 「…' + joined.slice(Math.max(0, i - 12), i + 12) + '…」, 부탁 글 「…' + ask.slice(Math.max(0, i - 12), i + 12) + '…」'); }
- // 시간 셈: 조각마다 (구절을 말하기 시작하는 때 + 0.25초, 앞 조각이 끝나는 때) 가운데 늦은 때부터 글자당 TYPE_MS(첫 조각은 입력칸을 누르는 0.7초 뒤). 말 길이는 음성 · 말 시각, 둘 다 없는 리허설은 글자 수로 어림한다(SAY_MS).
- const dur = q.dur || q.said || q.text.length * SAY_MS, fit = alongFit({text: q.text, dur, marks: q.marks, from: q.from}, pairs);
- if (fit.error) no(fit.error);
- const {end, late} = fit;
- if (end > dur - 250) no('글이 말 끝까지 다 들어가지 못함 — 말 ' + (dur / 1000).toFixed(1) + '초, 글이 끝나는 때 ' + (end / 1000).toFixed(1) + '초(글자당 ' + TYPE_MS + 'ms). 구절을 앞으로 옮기거나 글을 줄인다');
- ctx.commitAt = 0; await codexFocus(c, ctx);   // 구절이 시작할 때 누르고 쓴다(ctx.say · atPhrase가 정한 「구절 끝 250ms 전」을 쓰지 않는다)
+ // 시간 셈(리허설): 조각마다 (구절을 말하기 시작하는 때 + 0.25초, 앞 조각이 끝나는 때) 가운데 늦은 때부터 글자당 TYPE_MS(첫 조각은 입력칸을 누르는 0.7초 뒤). 말 길이는 말 시각, 없으면 글자 수로 어림한다(SAY_MS).
+ let fit = null, dur = null;
+ if (!ctx.silent) {
+  dur = q.said || q.text.length * SAY_MS; fit = alongFit({text: q.text, dur, marks: q.marks, from: q.from}, pairs);
+  if (fit.error) no(fit.error);
+  if (fit.end > dur - 250) no('글이 말 끝까지 다 들어가지 못함 — 말 ' + (dur / 1000).toFixed(1) + '초, 글이 끝나는 때 ' + (fit.end / 1000).toFixed(1) + '초(글자당 ' + TYPE_MS + 'ms). 구절을 앞으로 옮기거나 글을 줄인다');
+ } else { let from = q.from ?? 0; for (const [phrase] of pairs) { const i = q.text.indexOf(phrase, from); if (i < 0) no((q.text.includes(phrase) ? '앞 구절보다 앞에 있는 구절' : '큐 글에 없는 구절') + ' — ' + phrase); from = i + phrase.length; } }   // 녹화: 한 글자도 넣기 전에 구절 차례만 본다(시간은 합칠 때)
+ ctx.commitAt = 0; ctx.commitMark = null; await codexFocus(c, ctx);   // 구절이 시작할 때 누르고 쓴다(ctx.say · atPhrase가 정한 「구절 끝 250ms 전」을 쓰지 않는다)
  const left = await composerText(ctx); if (left) no('입력칸에 남은 글이 있음 — 「' + left.slice(0, 40) + '」');
  const guard = async () => { if (await c.serial(() => ctx.p.evaluate(zoneInPage)) !== 'codex') no('입력 초점이 Codex가 아님 — 더 넣지 않고, 보내지 않고 멈춤'); };
- let done = ''; const t0 = Date.now();
+ let done = '', n = 0; const t0 = Date.now();
  for (const [phrase, piece, act] of pairs) {
   await atPhrase(ctx, phrase);
   if (act) { await act(c, ctx); await guard(); continue; }   // 쓰는 사이의 조작(위 짝 설명) — 글은 넣지 않는다
-  ctx.commitAt = 0; await guard();
+  ctx.commitAt = 0; ctx.commitMark = null; await guard();
+  const r0 = ctx.silent ? ctx.rec() : null;
   await c.typeFast(piece, guard); done += piece;
+  if (ctx.silent) ctx.anchor('piece', {rec: r0, rec_end: ctx.rec(), phrase, n: ++n, text: piece});
   const got = await composerText(ctx); if (done === ask ? got !== ask : got.trimEnd() !== done.trimEnd()) no('입력칸의 글이 넣은 글과 다름 — 입력칸 「…' + got.slice(-30) + '」, 넣은 글 「…' + done.slice(-30) + '」');
  }
- ctx.report?.push({cue: ctx.cueId, op: 'type', target: 'Codex 입력칸(쓰면서)', text: ask, ms: Date.now() - t0, pieces: pairs.length, lateMs: Math.round(late), spareMs: Math.round(dur - 250 - end), fail: false});   // lateMs = 글이 말보다 가장 늦은 조각의 늦음(셈), spareMs = 글이 다 들어간 뒤 말 끝까지 남는 때(셈)
- if (!ctx.rehearsal) { if (Date.now() > q.t0 + q.dur) no('글을 다 넣었을 때 말이 이미 끝남(' + (Date.now() - q.t0 - q.dur) + 'ms 늦음) — 보내지 않고 멈춤'); ctx.commitAt = q.t0 + q.dur - 250; }   // 말 끝 약 250ms 전에 보낸다(send의 gate가 기다린다)
+ ctx.report?.push({cue: ctx.cueId, op: 'type', target: 'Codex 입력칸(쓰면서)', text: ask, ms: Date.now() - t0, pieces: pairs.length, ...(fit ? {lateMs: Math.round(fit.late), spareMs: Math.round(dur - 250 - fit.end)} : {}), fail: false});   // lateMs = 글이 말보다 가장 늦은 조각의 늦음(셈), spareMs = 글이 다 들어간 뒤 말 끝까지 남는 때(셈)
+ if (ctx.silent) { ctx.commitAt = 0; ctx.commitMark = {commit_char: q.text.length, lead: 250, why: '쓰면서 말하기 — 말 끝 250ms 전에 보냄'}; }   // send의 gate가 실행 닻 commit으로 남긴다
  return send();
 }
 // 대본 파일 → {번호: 부탁 글}. 정본 대본 「제작 확인용」의 「### 부탁 글」 절에서 번호(① ② …)로 시작하는 줄을 그대로 읽는다 — 부탁 글의 주인은 대본 한 곳이다.
@@ -486,6 +501,7 @@ export async function codexSubmit(c, ctx) {
  const text = await composerText(ctx);
  const since = Date.now(); await c.serial(() => ctx.p.keyboard.press('Enter')); ctx.report?.push({cue: ctx.cueId, op: 'key', target: 'Enter', zone: 'codex', fail: false});
  noteSent(since, text);
+ if (ctx.silent) ctx.anchor('submit', {rec: ctx.rec(since), text});   // 보낼 때마다 닻(맞추기가 답 기다림을 이 자리부터 센다)
  return since;
 }
 // 보낸 부탁의 머리 글 — codexDone이 그 부탁이 든 대화 기록만 읽게 한다. 같은 계정(CODEX_HOME)으로 다른 대화가 같은 때 돌면 그 대화의 task_complete를
@@ -528,29 +544,59 @@ export async function codexDone(since) {
  }
  return {done: false, seen: seen ?? (head ? ['(보낸 부탁 「' + head + '」이 든 대화 기록을 아직 못 찾음)'] : [])};
 }
+// 녹화는 답이 끝나면 닻 answer_done(rec = 기록의 task_complete 때, seen = 녹화가 알아챈 때, ms = 보낸 뒤 걸린 때)을 남기고 답을 위에서 아래로 한 번 굴려 글 지도를 남긴다(answerPass).
 export async function codexWait(ctx, since, timeout = 180000) {
  for (;;) {
   const r = await codexDone(since);
-  if (r.done) return r;
+  if (r.done) { if (ctx.silent) { answerDone(ctx, since, r); await answerPass(ctx); } return r; }
   if (Date.now() - since > timeout) throw Error('Codex 응답이 ' + Math.round(timeout / 1000) + '초 안에 끝나지 않음 — 마지막 사건: ' + r.seen.slice(-5).join(' · ') + ' (segs/lab-common.mjs codexWait)');
   await ctx.sleep(1000);
  }
 }
-// 기다림 말(영상 V-14): 앞 말이 끝날 때까지 기다린 뒤, 답이 아직이면 ids를 차례로 말한다 — 말할 때마다 다시 보고, 답이 오면 남은 말은 건너뛴다. 돌려주는 값 = 말한 큐 id 목록.
-// 리허설은 말 길이가 0이라 답보다 먼저 오므로, 기다림 말 큐도 조작 검사에 세려고 늘 말하는 것으로 센다.
-// 말할지는 큐 사이 쉼(PAUSE.cue)까지 지난 뒤 — 말이 막 시작하려는 때 — 정하고, 말하기로 하면 쉼 없이 바로 시작한다(그 쉼 동안 답이 오면 건너뛴다).
+// 답 끝 닻(녹화). r = codexDone이 돌려준 끝난 답. 같은 부탁의 끝을 두 번 적지 않는다.
+export function answerDone(ctx, since, r) {
+ if (ctx.__answered === since) return;
+ ctx.__answered = since;
+ ctx.anchor('answer_done', {rec: ctx.rec(since + r.ms), seen: ctx.rec(), ms: r.ms, since: ctx.rec(since)});
+}
+// 답 굴리기(녹화): 답이 다 선 뒤 Codex 대화 칸을 맨 위로 올리고, 보이는 칸의 70%씩 맨 아래까지 내리며 멈출 때마다 화면이 서기를 기다려 닻 settled(pass = 몇째 멈춤)와 글 지도를 남긴 뒤,
+// 처음 굴린 자리로 되돌린다(구간 모듈의 다음 조작은 굴리기 전과 같은 화면에서 한다). 닻 answer_pass {rec(시작), rec_end, steps}. 합칠 때 말이 짚는 차례에 맞춰 그 굴림을 멈춰 늘리거나 뺀다.
+// 굴릴 칸 = Codex 웹뷰 안에서 가장 넓은 굴리는 칸(아래부터 쌓는 column-reverse 칸은 맨 아래가 0이고 위로 갈수록 음수). 답이 한 화면에 다 들어와 굴릴 칸이 없으면 글 지도 하나만 남긴다.
+export async function answerPass(ctx) {
+ const SC = `(() => { let best = null, area = 0; for (const e of document.querySelectorAll('*')) { const st = getComputedStyle(e); if (!/(auto|scroll)/.test(st.overflowY) || e.scrollHeight <= e.clientHeight + 20 || !e.getClientRects().length) continue; const a = e.clientWidth * e.clientHeight; if (a > area) { area = a; best = e; } } return best; })()`;
+ const look = async () => {   // [frame, {top, min, max, page, area}] — 가장 넓은 굴리는 칸
+  const hits = [];
+  for (const f of ctx.p.frames()) {
+   if (f === ctx.p.mainFrame()) continue;
+   try { const r = await f.evaluate('(() => { const e = ' + SC + '; if (!e) return null; const rev = getComputedStyle(e).flexDirection === "column-reverse", span = e.scrollHeight - e.clientHeight; return {top: e.scrollTop, min: rev ? -span : 0, max: rev ? 0 : span, page: e.clientHeight, area: e.clientWidth * e.clientHeight}; })()'); if (r) hits.push([f, r]); }
+   catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; }
+  }
+  return hits.sort((a, b) => b[1].area - a[1].area)[0] ?? null;
+ };
+ const go = async (f, top) => {   // 부드럽게 굴리고 멈출 때까지 기다린다(100ms 간격 두 번 같은 값)
+  await ctx.serial(() => f.evaluate('(t => { const e = ' + SC + '; e.scrollTo({top: t, behavior: "smooth"}); })(' + top + ')'));
+  let last = null, same = 0;
+  for (let k = 0; k < 60 && same < 2; k++) { await ctx.sleep(100); const v = await ctx.serial(() => f.evaluate('(() => ' + SC + '?.scrollTop ?? null)()')); same = last !== null && Math.abs(v - last) < 0.5 ? same + 1 : 0; last = v; }
+  if (same < 2) throw Error((ctx.cueId ?? '(큐 밖)') + ': 답 굴리기 — Codex 대화 칸이 6초 안에 멈추지 않음 (segs/lab-common.mjs answerPass)');
+  return last;
+ };
+ const r0 = ctx.rec(), s0 = await ctx.serial(look);
+ if (!s0) { await ctx.settle({pass: 0}); ctx.anchor('answer_pass', {rec: r0, rec_end: ctx.rec(), steps: 0}); return 0; }
+ const [f, s] = s0, step = Math.max(80, s.page * 0.7);
+ let n = 0, at = await go(f, s.min); await ctx.settle({pass: ++n});
+ while (at < s.max - 1) { at = await go(f, Math.min(s.max, at + step)); await ctx.settle({pass: ++n}); }
+ if (Math.abs(at - s.top) >= 1) { await go(f, s.top); }
+ ctx.anchor('answer_pass', {rec: r0, rec_end: ctx.rec(), steps: n});
+ return n;
+}
+// 기다림 말(영상 V-14): 답이 늦을 때만 하는 말 ids. 녹화는 말하지 않고 닻 wait_start {lines: ids}를 남긴다 — 합칠 때 답이 걸린 때와 말 길이로 넣을 말을 정한다. 돌려주는 값 = 말한 큐 id 목록(녹화는 늘 빈 목록).
+// 리허설은 기다림 말 큐도 조작 검사에 세려고 늘 말하는 것으로 센다.
 export async function waitLines(ctx, since, ids) {
+ if (ctx.silent) { ctx.anchor('wait_start', {lines: [...ids], since: ctx.rec(since)}); return []; }
  const said = [];
- for (const id of ids) {
-  const q = ctx.__cue; if (q && !ctx.rehearsal) { const w = q.t0 + q.dur + PAUSE.cue - Date.now(); if (w > 0) await ctx.sleep(w); }
-  if (!ctx.rehearsal && (await codexDone(since)).done) break;
-  await ctx.say(id, null, {gap: 0}); said.push(id);
-  ctx.__cue = {id, text: '', dur: await waitLineDur(ctx, id), from: 0, t0: Date.now()};
- }
- if (said.length && !ctx.rehearsal) { const q = ctx.__cue, w = q.t0 + q.dur - Date.now(); if (w > 0) await ctx.sleep(w); }
+ for (const id of ids) { await ctx.say(id, null, {gap: 0}); said.push(id); ctx.__cue = {id, text: '', from: 0, t0: Date.now(), dur: 0}; }
  return said;
 }
-const waitLineDur = async (ctx, id) => ctx.rehearsal ? 0 : JSON.parse(await fs.readFile(ctx.audio + '/' + id + '.json', 'utf8')).duration_ms;
 // 그림 한 장을 화면 가득 띄운다(녹화 전) — 웹 VS Code 밖의 화면(06-1 여는 장 — 데스크톱 장면 사진, 촬영준비 길 10) 위에 펜 그림 · 글상자를 그릴 때 쓴다. file = 그림의 절대 경로.
 // 16:9가 아니면 찌그러지므로 멈춘다. 둘째 페이지에서 쓴다(PAGE=1 — 첫 페이지의 웹 VS Code를 떠나지 않게).
 export async function imageView(c, ctx, file) {
@@ -607,25 +653,136 @@ export const em = {
  box: b => ({box: [b.x, b.y, b.w, b.h]}),   // codexBoxes가 잰 Codex 답 안 요소 상자
 };
 
-// ── 조작 층: ../ui.mjs의 vscode(ctx) + 조작 기록 · 화면 안 검사 · 입력 초점 검사 · 말 시점(맨 위 머리말 ①②③) ──
-// 말 시각(../말시각.py가 음성을 받아 적어 만든다): [[글자 자리, ms], …]. 녹화 때 지금 음성과 다른 판이면 멈추고, 파일이 없으면 null(글자 비율 어림).
-const speechMarks = async (ctx, id, text, dur) => {
- const f = ctx.out.replace(/\\/g, '/').replace(/\/[^/]+$/, '') + '/말시각/' + id + '.json', m = await fs.readFile(f, 'utf8').then(JSON.parse, () => null);
- if (m && (m.text !== text || (dur && m.duration_ms !== dur))) { if (ctx.rehearsal) return null; throw Error(id + ': 말 시각이 지금 음성과 다른 판 — 말시각.py를 다시 돌린다(' + f + ')'); }
- return m;
+// ── 시작 확인 · 흐린 강조 · Codex 새 대화와 입력칸 · 탐색기 · 탭 · 편집기 · 칸 상자: 구간 모듈과 단계 실행기(../단계실행.mjs)가 함께 쓴다 ──
+// 대상이 없거나 여럿이면 큐 id를 대며 멈춘다. 편 전용 값(랩 폴더 · 부탁 글 · 그림 정의)은 편 공용 모듈(<접두>-common.mjs)에 둔다.
+// 녹화 전 시작 상태 확인 · 맞춤(큐 밖). 정적 검사(../구간검사.mjs)는 이 안을 돌리지 않는다(화면이 없다)
+export const pre = (ctx, fn) => fn();
+// 대본의 「흐린 띠 · 흐린 테두리」(지금 말의 중심이 아니라 둘레를 보일 때) — 그림 층의 흐린 강조(../draw.mjs faint). 기록(timing.json highlights)에 faint: true로 남아 합칠 때도 흐리게 얹힌다.
+export async function faint(c, ctx, target, o = {}) {
+ await c.emph(target, {...o, faint: true});
+ ctx.report?.push({cue: ctx.cueId, op: 'emph', target: '흐리게', fail: false});
+}
+// 새 대화 단추를 누른 뒤 빈 새 대화가 뜰 때까지 기다린다: 입력칸 안내 글이 있고 앞 답의 「Worked for Ns」 줄이 없다(10초 안에 안 뜨면 그 큐에서 멈춘다)
+export async function blankChat(c, ctx) {
+ const blank = t => t.includes('Ask Codex anything') && !t.includes('Worked for');
+ for (let k = 0; !blank(await c.serial(() => ctx.p.text())); k++) { if (k >= 20) throw Error((ctx.cueId ?? '(큐 밖)') + ': 새 대화를 눌러도 빈 대화가 뜨지 않음 (segs/lab-common.mjs blankChat)'); await ctx.sleep(500); }
+}
+// Codex 요청 입력칸의 상자(테두리로 짚는다)
+export const codexInput = async (c, ctx) => { const q = await codexEl(c, ctx, {input: true}); return em.box({x: q.x - q.w / 2, y: q.y - q.h / 2, w: q.w, h: q.h}); };
+// 탐색기
+export const label = name => ({sel: '.explorer-folders-view .monaco-list-row .label-name', text: name});   // 강조 대상: 탐색기 행의 이름 글자
+// 탐색기 행을 짚는 화살표 자리: 이름 왼쪽의 접기 화살표 칸(파일 아이콘보다 왼쪽). 이름이나 아이콘 위에 서면 전체 경로 풍선이 떠 아래 행을 가린다(촬영준비 함정 — wv03-dry2의 components.csv).
+// 위 row(이름 가운데에서 34px 왼쪽)는 긴 이름에서 아직 글자 위라 쓰지 않는다.
+export const twistie = (c, ctx, name, level) => c.serial(() => ctx.p.evaluate(({name, level}) => { const r = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].filter(e => e.getAttribute('aria-level') === String(level) && e.querySelector('.label-name')?.textContent.trim() === name); if (r.length !== 1) throw Error('탐색기 행 ' + name + '(깊이 ' + level + ')이 ' + r.length + '개'); const b = r[0].querySelector('.label-name').getBoundingClientRect(); return {x: b.left - 30, y: b.top + b.height / 2}; }, {name, level}));
+// 탐색기 폴더 행(이름 · 깊이)이 펴져 있는가 — 'true' | 'false', 그 행이 없으면 null(fold · wo-common unfold가 쓴다)
+export const expanded = (c, ctx, name, level) => c.serial(() => ctx.p.evaluate(({name, level}) => [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].find(e => e.getAttribute('aria-level') === String(level) && e.querySelector('.label-name')?.textContent.trim() === name)?.getAttribute('aria-expanded') ?? null, {name, level}));
+// 폴더를 눌러 펴거나(open = true) 접는다 — 접기 화살표 칸을 누른다(twistie). 이미 그 상태면 앞 구간의 끝 상태가 어긋난 것이므로 큐 id를 대며 멈춘다(누르면 거꾸로 된다).
+export async function fold(c, ctx, name, level, open) {
+ const now = await expanded(c, ctx, name, level);
+ if (now === null) throw Error(ctx.cueId + ': 탐색기에 폴더 ' + name + '(깊이 ' + level + ')가 없음 (segs/lab-common.mjs fold)');
+ if ((now === 'true') === open) throw Error(ctx.cueId + ': 탐색기 폴더 ' + name + '가 이미 ' + (open ? '펴져' : '접혀') + ' 있음 — 앞 구간의 끝 상태가 아니다 (segs/lab-common.mjs fold)');
+ const q = await twistie(c, ctx, name, level); await c.clickAt(q.x, q.y);
+ await ctx.waitFor('[...document.querySelectorAll(".explorer-folders-view .monaco-list-row")].find(e => e.getAttribute("aria-level") === "' + level + '" && e.querySelector(".label-name")?.textContent.trim() === ' + JSON.stringify(name) + ')?.getAttribute("aria-expanded") === "' + open + '"', 8000);
+}
+// 탐색기의 파일을 연다(행을 누른 뒤 Enter — 촬영준비 길 4, 누르는 자리는 이름 왼쪽 twistie). 이미 열린 탭이면 그 탭이 앞에 온다.
+export async function openFile(c, ctx, name, level) {
+ await rowSeen(ctx, name, level);
+ const f = await twistie(c, ctx, name, level); await c.clickAt(f.x, f.y); await c.key('Enter');
+ await ctx.waitFor('document.querySelector(".tabs-container .tab.active .label-name")?.textContent === ' + JSON.stringify(name));
+ await ctx.sleep(400);
+}
+// 앞에 있는 편집기 탭을 닫는다(탭의 닫기 단추)
+export async function closeTab(c, ctx, name) {
+ const on = await c.serial(() => ctx.p.evaluate(() => document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null));
+ if (on !== name) throw Error(ctx.cueId + ': 앞에 있는 탭이 ' + name + '이 아니라 ' + on + ' (segs/lab-common.mjs closeTab)');
+ await c.clickSel('.tabs-container .tab.active .tab-actions .action-label');
+ await ctx.waitFor('![...document.querySelectorAll(".tabs-container .tab .label-name")].some(e => e.textContent === ' + JSON.stringify(name) + ')', 8000);
+}
+// 편집기
+export const tabName = (name = null) => name ? {sel: '.tabs-container .tab .label-name', text: name} : {sel: '.tabs-container .tab.active .label-name'};   // 편집기 탭의 파일 이름
+export const lineNo = n => ({sel: '.editor-instance .margin-view-overlays .line-numbers', text: String(n)});   // 줄 번호 칸의 숫자
+// 편집기 줄들의 글자 자리(줄마다 하나) — from으로 시작하는 줄부터 to로 시작하는 줄까지. more = true면 to 줄이 꺾여 이어진 화면 줄(빈 줄 앞까지)도 넣는다.
+// 돌려주는 값은 강조 대상 {rects}다. 띠는 줄마다, 테두리는 모두를 두르는 상자 하나로 그려진다(draw.mjs). 글자가 편집기 오른쪽 밖으로 나간 줄은 보이는 데까지만 잰다.
+export const lines = (c, ctx, from, to = from, more = false) => c.serial(() => ctx.p.evaluate(({from, to, more}) => {
+ const norm = s => s.replace(/\u00a0/g, ' ');
+ const ls = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].filter(e => e.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+ const i0 = ls.findIndex(e => norm(e.textContent).startsWith(from)); let i1 = ls.findIndex(e => norm(e.textContent).startsWith(to));
+ if (i0 < 0 || i1 < i0) throw Error('편집기에 줄 없음: ' + (i0 < 0 ? from : to));
+ if (more) while (i1 + 1 < ls.length && norm(ls[i1 + 1].textContent).trim() !== '') i1++;
+ const A = (ls[i0].closest('.editor-scrollable') || ls[i0].closest('.monaco-editor')).getBoundingClientRect(), out = [];
+ for (const e of ls.slice(i0, i1 + 1)) {
+  const g = document.createRange(); g.selectNodeContents(e); let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const q of g.getClientRects()) { if (q.width <= 0 || q.height <= 0) continue; l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); }
+  if (r === -Infinity) continue;
+  if (t < A.top - 1 || b > A.bottom + 1) throw Error('편집기 줄이 보이는 칸 밖으로 굴러가 있음: ' + norm(e.textContent).slice(0, 30));
+  r = Math.min(r, A.right - 24); if (r > l) out.push([l, t, r - l, b - t]);
+ }
+ if (!out.length) throw Error('편집기 줄에 글자가 없음: ' + from);
+ return {rects: out};
+}, {from, to, more}));
+// 편집기를 굴려 줄 번호 n~m이 모두 보이는 칸 안에 오게 한다(화살표를 편집기 빈 곳으로 옮긴 뒤 휠 — 굴리기는 말하지 않는다, 영상 V-14)
+export async function editorShow(c, ctx, n, m = n) {
+ const read = () => c.serial(() => ctx.p.evaluate(({n, m}) => {
+  const vis = e => { const b = e.getBoundingClientRect(); return b.height > 0 && b.width > 0; };
+  const sc = [...document.querySelectorAll('.editor-instance .editor-scrollable')].find(vis); if (!sc) return null;
+  const A = sc.getBoundingClientRect();
+  const nums = [...document.querySelectorAll('.editor-instance .margin-view-overlays .line-numbers')].filter(vis).map(e => ({k: Number(e.textContent.trim()), b: e.getBoundingClientRect()})).filter(x => x.k > 0 && x.b.top >= A.top - 1 && x.b.bottom <= A.bottom + 1).sort((a, b) => a.k - b.k);
+  if (!nums.length) return null;
+  const lh = nums.length > 1 ? (nums.at(-1).b.top - nums[0].b.top) / (nums.at(-1).k - nums[0].k) : 19;
+  return {first: nums[0].k, last: nums.at(-1).k, lh, x: A.x + A.width * 0.7, y: A.y + A.height * 0.5};
+ }, {n, m}));
+ let v = await read(); if (!v) throw Error(ctx.cueId + ': 보이는 편집기가 없음 (segs/lab-common.mjs editorShow)');
+ if (v.first <= n && v.last >= m) return;
+ await c.move(v.x, v.y); await c.gate();
+ let f = 1, last = null;
+ for (let k = 0; k < 20; k++) {
+  const up = v.first > n, dy = up ? (n - v.first - 1) * v.lh : (m - v.last + 1) * v.lh;
+  if (k && up !== last) f /= 2; last = up;   // 넘쳐 굴러 방향이 바뀌면 한 번에 굴리는 양을 줄인다
+  await c.serial(() => ctx.p.mouse.wheel(0, Math.round(dy * f))); await ctx.sleep(450);
+  v = await read(); if (v && v.first <= n && v.last >= m) return;
+ }
+ throw Error(ctx.cueId + ': 편집기를 굴려도 줄 ' + n + '~' + m + '이 함께 보이지 않음 (segs/lab-common.mjs editorShow)');
+}
+// 편집기를 맨 위로 굴린다(화살표를 편집기 빈 곳으로 옮긴 뒤 휠) — first = 그 파일 첫 줄의 앞 글
+export async function editorTop(c, ctx, first) {
+ const e = await c.serial(() => ctx.p.evaluate(() => { const b = document.querySelector('.editor-instance .editor-scrollable').getBoundingClientRect(); return {x: b.x + b.width * 0.75, y: b.y + b.height * 0.6}; }));
+ await c.move(e.x, e.y); await c.gate();
+ const seen = () => c.serial(() => ctx.p.evaluate(first => { const A = document.querySelector('.editor-instance .editor-scrollable').getBoundingClientRect(); const l = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].find(x => x.textContent.replace(/\u00a0/g, ' ').startsWith(first)); return !!l && l.getBoundingClientRect().top >= A.top - 1; }, first));
+ for (let n = 0; n < 20; n++) { if (await seen()) return; await c.serial(() => ctx.p.mouse.wheel(0, -480)); await ctx.sleep(450); }
+ throw Error(ctx.cueId + ': 편집기를 올려도 첫 줄이 보이지 않음 — ' + first + ' (segs/lab-common.mjs editorTop)');
+}
+// 편집기 줄을 짚는 화살표 자리: 그 줄 왼쪽 줄 번호 칸 옆(글을 덮지 않는다). t = 강조 대상({rects} · {box})
+export const gutter = (c, ctx, t) => c.serial(() => ctx.p.evaluate(r => { const v = [...document.querySelectorAll('.editor-instance .view-lines')].find(e => e.getBoundingClientRect().height > 0); if (!v) throw Error('보이는 편집기가 없음'); const b = v.getBoundingClientRect(); return {x: b.x - 22, y: r[1] + r[3] / 2 - 6}; }, (t.rects ?? [t.box])[0]));
+// 화면의 칸
+// 바깥 문서의 요소 하나를 안쪽으로 inset만큼 줄인 상자(테두리가 화면 밖으로 나가지 않게) — 탐색기 칸 · 편집기 칸
+export const area = (c, ctx, sel, inset = 10) => c.serial(() => ctx.p.evaluate(({sel, inset}) => {
+ const es = [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0);
+ if (es.length !== 1) throw Error('보이는 칸이 ' + es.length + '개: ' + sel);
+ const b = es[0].getBoundingClientRect(); return {box: [b.x + inset, b.y + inset, b.width - 2 * inset, b.height - 2 * inset]};
+}, {sel, inset}));
+
+// ── 조작 층: ../ui.mjs의 vscode(ctx) + 조작 기록 · 화면 안 검사 · 입력 초점 검사 · 말 자리(맨 위 머리말 ①②③) ──
+// 말 시각(../말시각.py): [[글자 자리, ms], …]. 기록 자리 이름 짓기의 정본은 ../닻셈.py 말시각_파일(<work>/말시각/<큐>@<음성 mp3 sha256 앞 16자>.json — 음성 바이트로 짓는다).
+// 말시각읽기(work, 음성 폴더, 큐, 지금 큐 글) → {dur: 음성 길이 ms, marks} — 음성 기록 · 음성이 없거나 음성 글이 지금 글과 다르면 null, 말시각 기록이 없거나 그 음성과 다른 판이면 marks: null.
+// 리허설(쓰면서 말하기의 글이 말 안에 다 드는지)과 녹화 전 검사(단계실행.mjs · 구간검사.mjs)만 읽는다 — marks가 없으면 글자 수로 어림한다. 녹화는 읽지 않는다.
+export const 말시각읽기 = (work, audio, id, text) => {
+ let a, mp3; try { a = JSON.parse(readFileSync(path.join(audio, id + '.json'), 'utf8')); mp3 = readFileSync(path.join(audio, id + '.mp3')); } catch { return null; }
+ if (a.text !== text) return null;
+ let m = null; try { m = JSON.parse(readFileSync(path.join(work, '말시각', `${id}@${createHash('sha256').update(mp3).digest('hex').slice(0, 16)}.json`), 'utf8')); } catch {}
+ return {dur: a.duration_ms, marks: m && m.text === text && m.duration_ms === a.duration_ms ? m.marks : null};
 };
+const speechMarks = (ctx, id, text) => { const r = 말시각읽기(ctx.out.replace(/\\/g, '/').replace(/\/[^/]+$/, ''), ctx.audio, id, text); return r?.marks ? {marks: r.marks, duration_ms: r.dur} : null; };
 // 큐 q의 글자 자리 i를 말하는 때(ms, 큐 머리부터) — 말 시각이 있으면 그 사이를 잇고, 없으면 글자 비율
 const msAt = (q, i, dur = q.dur) => {
  if (!q.marks) return dur * i / q.text.length;
  const k = q.marks.findIndex(m => m[0] >= i), [i1, t1] = q.marks[k], [i0, t0] = q.marks[Math.max(0, k - 1)];
  return i1 === i0 ? t1 : t0 + (t1 - t0) * (i - i0) / (i1 - i0);
 };
+// 큐 글: 녹화 · 리허설 모두 녹화 제어가 읽는 큐 파일(ctx.cueText — ../ctrl.mjs)에서. 리허설만 말 시각이 있으면 그 말 길이(said)를 들고 있다 — askAlong의 시간 셈에만 쓴다.
 const cueText = async (ctx, id) => {
- if (!ctx.rehearsal) { const a = JSON.parse(await fs.readFile(ctx.audio + '/' + id + '.json', 'utf8')); return {text: a.text, dur: a.duration_ms, marks: (await speechMarks(ctx, id, a.text, a.duration_ms))?.marks ?? null}; }
- const file = CUES + labOf(cueKey(id).key).cues;
- const q = JSON.parse(await fs.readFile(file, 'utf8')).cues.find(x => x.id === id);   // 큐 파일 꼴은 포털과 같다: {voice_id, model_id, cues: [{id, segment, text}]}
- if (!q) throw Error(id + ': 큐 JSON에 없는 큐 — ' + file);
- const m = await speechMarks(ctx, id, q.text, 0); return {text: q.text, dur: 0, marks: m?.marks ?? null, said: m?.duration_ms ?? 0};   // said = 리허설에서도 아는 말 길이(말 시각이 있을 때) — askAlong의 시간 셈에만 쓴다
+ const q = await ctx.cueText(id);
+ if (ctx.silent) return {text: q.text, dur: null, marks: null};
+ const m = await speechMarks(ctx, id, q.text); return {text: q.text, dur: 0, marks: m?.marks ?? null, said: m?.duration_ms ?? 0};
 };
 export async function labUi(ctx) {
  const c = await vscode(ctx);
@@ -661,20 +818,19 @@ export async function labUi(ctx) {
  c.clearEmph = async () => { await base.clearEmph(); rep({op: 'emph', target: '지움', fail: false}); };
  c.pen = def => { const f = base.pen(def); for (const k of Object.keys(f)) { const fn = f[k]; f[k] = async (...a) => { await fn(...a); rep({op: 'pen', target: def.id + ' ' + k + (a.length ? ' ' + a.map(tag).join(' ') : ''), fail: false}); }; } return f; };
  c.note = async (lines, o) => { await base.note(lines, o); rep({op: 'note', target: lines ? '띄움 ' + lines.length + '줄' : '걷음', fail: false}); };
- // ctx.say: 지금 큐의 글과 시작 시각을 들고, at 구절이 큐 글에 있는지 보며, 조작이 있는 큐가 조작을 하나도 남기지 않으면 멈춘다.
+ // ctx.say: 지금 큐의 글을 들고, at 구절이 큐 글에 있는지 보며, 조작이 있는 큐가 조작을 하나도 남기지 않으면 멈춘다.
+ // 구간 첫 큐(01이 아닌 구간)는 경계 쉼 segment − tail을 lead로 준다(녹화는 자지 않고 큐 시작 닻에 남긴다).
  const say = ctx.say;
  ctx.say = async (id, fn, opt = {}) => {
   opt = {gap: PAUSE.cue, ...opt};
-  if (!ctx.__said) { ctx.__said = true; if (!ctx.rehearsal && cueKey(id).seg !== '01') await ctx.sleep(PAUSE.segment - PAUSE.tail); }
+  if (!ctx.__said) { ctx.__said = true; if (cueKey(id).seg !== '01') opt = {lead: PAUSE.segment - PAUSE.tail, ...opt}; }
   ctx.cueId = id;
   const q = await cueText(ctx, id);
   const i = opt.at != null ? q.text.indexOf(opt.at) : -1;
   if (opt.at != null && i < 0) bad({op: 'at', target: opt.at}, '큐 글에 없는 at 구절');
   if (!fn) { rep({op: 'say', target: '말만', fail: false}); return say(id, fn, opt); }
-  if (q.marks && q.dur && i >= 0) opt = {pointFrac: msAt(q, i) / q.dur, commitFrac: msAt(q, i + opt.at.length) / q.dur, ...opt};   // 말 시각이 있으면 첫 조작도 실제 시각에
   return say(id, async () => {
-   const frac = opt.pointFrac ?? (i >= 0 ? Math.max(0, (i - 1) / q.text.length) : null);   // ../ctrl.mjs cue()가 첫 조작을 시작한 시점과 같은 계산
-   ctx.__cue = {id, text: q.text, dur: q.dur, marks: q.marks, said: q.said, from: Math.max(i, 0), t0: frac == null ? null : Date.now() - Math.round(q.dur * frac) - (opt.pointDelay ?? 250)};
+   ctx.__cue = {id, text: q.text, dur: q.dur, marks: q.marks, said: q.said, from: Math.max(i, 0), t0: Date.now()};
    const n0 = ctx.report?.length;
    // 대상을 못 찾는 등 조작 중의 오류는 fail 한 줄로 남기고 멈춘다(앞에서 이미 fail을 남긴 오류는 그대로 멈춘다).
    try { await fn(); } catch (e) { if (ctx.report && !ctx.report.slice(n0).some(r => r.fail)) rep({op: 'find', target: '대상', fail: true, why: String(e?.message ?? e).replace(/^page\.evaluate: (Error: )?/, '').split(String.fromCharCode(10))[0].slice(0, 300)}); throw e; }
@@ -683,17 +839,17 @@ export async function labUi(ctx) {
  };
  return c;
 }
-// 한 큐 안의 다음 조작을 그 구절을 말하기 시작할 때 한다(고정 sleep 대신). 클릭 · 입력은 그 구절이 끝나기 약 250ms 전에 실행된다(gate = ctx.commitAt).
-// 시각 계산은 ../ctrl.mjs cue()의 at과 같다(글자 비율 어림, 말 시각이 있으면 그 시각). 구절은 앞 구절보다 뒤에 있어야 한다. dry는 기다리지 않고 구절만 확인한다.
+// 한 큐 안의 다음 조작을 그 구절 자리에서 한다(고정 sleep 대신). 합칠 때 그 구절을 말하기 시작할 때(구절 앞 글자의 말 시각 + 250ms) 가리키고, 클릭 · 입력은 그 구절이 끝나기 약 250ms 전에 실행되게 맞춘다.
+// 녹화: 앞 조작 뒤 화면이 서기를 기다려(ctx.settle) 닻 phrase {phrase, point_char, commit_char}를 남기고 바로 조작한다 — 그 구절의 실행은 다음 gate가 닻 commit으로 남긴다(../ui.mjs).
+// 구절은 앞 구절보다 뒤에 있어야 한다. dry는 기다리지 않고 구절만 확인한다.
 export async function atPhrase(ctx, phrase) {
  const q = ctx.__cue;
  if (!q || q.id !== ctx.cueId) throw Error('atPhrase는 labUi(ctx)가 감싼 ctx.say의 조작 안에서만 쓴다: ' + phrase);
  const i = q.text.indexOf(phrase, q.from);
  if (i < 0) { const why = q.text.includes(phrase) ? '앞 구절보다 앞에 있는 구절' : '큐 글에 없는 구절'; ctx.report?.push({cue: q.id, op: 'at', target: phrase, fail: true, why}); throw Error(q.id + ': ' + why + ' — ' + phrase); }
  q.from = i + phrase.length;
- if (ctx.rehearsal) return;
- if (q.t0 == null) throw Error(q.id + ': 첫 조작에 at이 없어 말 시점을 셀 수 없음 — ctx.say에 {at}을 준다');
- const w = q.t0 + Math.round(msAt(q, Math.max(0, i - 1))) + 250 - Date.now();
- if (w > 0) await ctx.sleep(w);
- ctx.commitAt = q.t0 + Math.round(msAt(q, i + phrase.length)) - 250;
+ if (!ctx.silent) return;
+ await ctx.settle();
+ ctx.anchor('phrase', {phrase, point_char: Math.max(0, i - 1), commit_char: i + phrase.length});
+ ctx.commitAt = 0; ctx.commitMark = {phrase, commit_char: i + phrase.length, lead: 250};
 }

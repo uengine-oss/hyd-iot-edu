@@ -1,7 +1,7 @@
 // 통합 2회차 06-1편 구간 12(첫 페이지 — 웹 VS Code): 맺음 — 길잡이 ①에 체크 · 글상자 「스키마를 정하며 풀 것」 → 코드는 읽지 않았다 → 글상자를 걷고 길잡이 ② 테두리(다음은 스키마 정하기) → 닫지 말고 그대로.
 // 시작: wv-11 끝(앞 탭 AGENTS.md, 갖춘 부탁의 답이 남은 Codex 대화). 끝(06-1 끝 프레임 = 06-2 첫 화면): Codex 답이 남은 VS Code, 글상자 없음(합성은 result.cut까지 — 길잡이를 걷는 모습은 잘린다).
-import {labUi, atPhrase} from './lab-common.mjs';
-import {MINI, closeTab, note, toAnswer, settle, speechEnd, pre, seam} from './wv-common.mjs';
+import {labUi, atPhrase, closeTab, pre} from './lab-common.mjs';
+import {MINI, note, toAnswer, settle, speechEnd, seam} from './wv-common.mjs';
 
 export default async ctx => {
  const c = await labUi(ctx);

@@ -1,0 +1,360 @@
+// 단계 조작 — 단계 실행기(단계실행.mjs)가 부르는 화면 조작 가운데 segs/lab-common.mjs에 없는 것. 편 공용 모듈(segs/wo-common.mjs · segs/wg-common.mjs)에 그 편 전용 값
+//   (랩 폴더 · 프롬프트 · FIND 표)과 섞여 있던 일을 값 없이 받아, 어느 랩의 단계표에서나 쓴다. 대상의 글 · 선택자는 단계표가 준다.
+// 언제: 단계실행.mjs와 06-2 · 07 편 공용 모듈(segs/wo-common.mjs · segs/wg-common.mjs)이 불러 쓴다(혼자 돌리지 않는다). 그 모듈에는 편 전용 값(FIND 표 · 프롬프트 · 리허설 스위치)과
+//   제 꼴로 부르는 얇은 감싸기만 두고, 조작은 여기 한 곳에 둔다.
+// 대상이 없거나 여럿이면 큐 id를 대며 멈춘다(건너뛰지 않는다).
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {em, PAUSE, rest, segEnd, codexBoxes, codexScrollInto, codexScrollX, codexView, codexTop, noteSent, zoneInPage, edScrollX, palette, trustFolder, showCodex, focusedIn, faint} from './segs/lab-common.mjs';
+import {folderUrl, NAV} from './page.mjs';
+
+const stop = (ctx, why) => { throw Error((ctx.cueId ?? '(큐 밖)') + ': ' + why + ' (촬영도구/단계조작.mjs)'); };
+const rep = (ctx, o) => ctx.report?.push({cue: ctx.cueId, fail: false, ...o});
+const after = ctx => ctx.silent ? rest(ctx, PAUSE.result) : ctx.sleep(PAUSE.result);   // 결과 뒤 쉼(녹화는 자지 않고 닻 rest로)
+
+// ── 녹화를 시작하기 전: 녹화가 다시 건 화면 크기 때문에 터미널 가운데에 「125 x 22」 같은 크기 표시가 잠깐 뜬다(촬영준비 「함정」) — 사라진 뒤 시작한다(첫 페이지 구간) ──
+export async function 크기표시기다림(c, ctx) {
+ await ctx.sleep(1200);
+ for (let n = 0; n < 40; n++) {
+  const shown = await c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.part.panel *')].some(e => !e.children.length && /^\s*\d+\s*x\s*\d+\s*$/.test(e.textContent) && e.getBoundingClientRect().width > 0 && getComputedStyle(e).opacity !== '0')));
+  if (!shown) return;
+  await ctx.sleep(250);
+ }
+ throw Error('터미널 크기 표시(「N x N」)가 10초 뒤에도 남아 있음 (촬영도구/단계조작.mjs)');
+}
+
+// ── Codex 답 안의 요소: f = {css, has, nth: 0부터 | 'last' | null, src?: 그 값을 적은 자리(멈출 때 「녹화한 답을 보고 그 자리를 고친다」로 댄다 — 예 FIND.a1T)} — 하나여야 한다(nth가 없으면 정확히 하나) ──
+export async function 답상자(c, ctx, f) {
+ const l = await codexBoxes(c, ctx, f.css, f.has), what = '「' + f.has + '」이 든 ' + f.css, fix = f.src ? ' — 녹화한 답을 보고 ' + f.src + '를 고친다' : '';
+ if (f.nth === 'last') { if (!l.length) stop(ctx, 'Codex 답에 ' + what + '이 없음' + fix); return l.at(-1); }
+ if (f.nth != null) { if (!l[f.nth]) stop(ctx, 'Codex 답에 ' + what + '이 ' + l.length + '개 — ' + (f.nth + 1) + '번째가 없음' + fix); return l[f.nth]; }
+ if (l.length !== 1) stop(ctx, 'Codex 답에 ' + what + '이 ' + l.length + '개 — 하나여야 한다' + (fix || '(여럿이면 단계표에 N번째 · 마지막을 적는다)'));
+ return l[0];
+}
+// 답 안 요소를 짚는다. 기본은 보이는 칸의 위에서 o.frac(0.3) 높이쯤에 들인 뒤(lab-common codexScrollInto), o.scroll === false면 그 자리 그대로
+export async function 답짚기(c, ctx, f, shape, o = {}) {
+ const b = o.scroll === false ? await 답상자(c, ctx, f) : await codexScrollInto(c, ctx, () => 답상자(c, ctx, f), o.frac ?? 0.3);
+ await c.emph(em.box(b), {shape, ...(o.keep ? {keep: true} : {}), ...(o.point === false ? {point: false} : {})});
+}
+// 답의 넓은 표(답 칸보다 넓어 오른쪽이 잘린 표)를 옆으로 굴려 f의 칸이 보이는 폭에 오게 한다. 표는 옆으로 굴러가는 칸 안에 있어 화살표를 over(그 표) 위에 두고 옆 휠을 보낸다.
+// 굴리는 것은 말하지 않는다(영상 V-14). 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다. 다 보이면 굴리지 않는다.
+const 휠자리 = async (c, ctx, over) => { const a = await c.codexArea(), right = a.x + a.w - 10, o = await 답상자(c, ctx, over); return {x: Math.max(a.x + 20, Math.min(right - 20, o.x + Math.min(o.w, right - o.x) / 2)), y: o.y + o.h / 2, a}; };
+export async function 옆굴리기(c, ctx, f, over) {
+ const a = await c.codexArea();
+ const seen = async () => { const b = await 답상자(c, ctx, f); return b.x >= a.x && b.w >= Math.min(160, b.text.length * 6) && (!b.cut || b.w >= a.w * 0.8); };   // 잘린 칸은 다 보일 때까지(칸이 답 칸보다 넓으면 폭의 8할)
+ if (await seen()) return;
+ const q = await 휠자리(c, ctx, over); await c.move(q.x, q.y); await c.gate(); await ctx.draw.end('굴리기');
+ for (let k = 0; k < 8; k++) { await c.serial(() => ctx.p.mouse.wheel(160, 0)); await ctx.sleep(250); if (await seen()) { await ctx.sleep(300); rep(ctx, {op: 'scroll', target: 'Codex 답 옆으로 ' + f.has}); return; } }
+ stop(ctx, 'Codex 답의 표를 옆으로 굴려도 「' + f.has + '」이 든 ' + f.css + '이 보이는 폭에 오지 않음');
+}
+// 옆으로 굴린 표를 왼쪽 끝으로 돌려놓는다(구간 끝 화면은 늘 옆 굴림 0 — 되돌리기가 0으로 맞춘다). 굴린 표가 없으면 화살표를 옮기지 않는다(옮기면 그려 둔 강조가 까닭 없이 지워진다).
+export async function 옆되돌리기(c, ctx, over) {
+ if (!(await c.serial(() => codexScrollX(ctx.p))).length) return;
+ const q = await 휠자리(c, ctx, over); await c.move(q.x, q.y); await c.gate(); await ctx.draw.end('굴리기');
+ for (let k = 0; k < 8; k++) { await c.serial(() => ctx.p.mouse.wheel(-160, 0)); await ctx.sleep(250); if (!(await c.serial(() => codexScrollX(ctx.p))).length) { rep(ctx, {op: 'scroll', target: 'Codex 답 왼쪽 끝으로'}); return; } }
+ stop(ctx, 'Codex 답의 표를 왼쪽 끝으로 돌려놓지 못함');
+}
+
+// 부탁을 보낸 뒤(보내지 않은 리허설도) 답 칸을 맨 아래까지 굴린다 — 앞 답을 짚느라 위로 굴려 둔 채 보내면 패널이 새 부탁 · 진행 표시 · 답을 따라 내려가지 않아, 기다리는 동안 진행 표시가
+// 화면에 없었다(06-2 wo02b-r1). 화살표를 답 칸 가운데로 옮긴 뒤 휠 — 굴리는 것은 말하지 않는다.
+export async function 답끝으로(c, ctx) {
+ const v = await codexView(c, ctx); await c.move(v.x, (v.top + v.bottom) / 2);
+ for (let k = 0; k < 6; k++) { await c.serial(() => ctx.p.mouse.wheel(0, 3000)); await ctx.sleep(150); }
+ await ctx.sleep(300);
+}
+
+// ── 결과 화면(output/result.html — 랩 run.py가 쓰는 꼴: main > header · main > section의 h3 · .cards .card의 .ch b · tbody tr) ──
+// s = 범위 top(맨 위 머리) | sec(제목 h3에 든 글 — 그 칸, 「자세히 보기」 안 표 포함) · 그 안에서 card(카드 제목 글 — cardHas면 든 글) · cmp(대조 표의 둘째 칸 「물은 값 → 볼_열」) ·
+//   row(표의 첫 칸 글) · td(그 줄의 몇째 칸) · bar(막대 이름, col a | b) · barcol(막대 한 줄 a | b — 머리와 그 칸의 막대 모두를 상자 하나로) · css(그 안의 요소) · has(든 글) · exact(같은 글) ·
+//   nth(여럿 가운데 몇째 — 음수는 끝에서) · phrase(그 요소 안의 구절). 밑줄 · 띠는 글자 자리(구절이 있으면 구절), 테두리 · 동그라미는 요소 상자에 그린다.
+export const 결과찾기 = s => {
+ const norm = t => (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+ const vis = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && e.checkVisibility({checkVisibilityCSS: true}); };
+ let scopes = [document];
+ if (s.top) scopes = [document.querySelector('main > header')];
+ else if (s.sec != null) scopes = [...document.querySelectorAll('main > section, details.more .in')].filter(x => norm(x.querySelector('h3')?.textContent).includes(s.sec));
+ let es = [];
+ for (const sc of scopes) {
+  if (!sc) continue;
+  let base = [sc];
+  if (s.card != null) base = [...sc.querySelectorAll('.cards .card')].filter(cd => { const t = norm(cd.querySelector('.ch b')?.textContent); return s.cardHas ? t.includes(s.card) : t === s.card; });
+  if (s.cmp != null) base = [...sc.querySelectorAll('.tbl.cmp tbody tr')].filter(tr => norm(tr.cells[1]?.textContent) === s.cmp);
+  if (s.row != null) base = [...sc.querySelectorAll('tbody tr')].filter(tr => norm(tr.cells[0]?.textContent) === s.row);
+  if (s.td != null) base = base.map(tr => tr.cells?.[s.td]).filter(Boolean);
+  if (s.barcol != null) { const k = s.barcol === 'a' ? 0 : 1; base = [...sc.querySelectorAll('.bars')].map(bs => [bs.querySelectorAll('.bh')[k], ...[...bs.querySelectorAll('.bn')].map(n => k ? n.nextElementSibling?.nextElementSibling : n.nextElementSibling)].filter(Boolean)); }
+  if (s.bar != null) base = [...sc.querySelectorAll('.bars .bn')].filter(b => norm(b.textContent) === s.bar).map(b => s.col === 'a' ? b.nextElementSibling : s.col === 'b' ? b.nextElementSibling?.nextElementSibling : b).map(x => s.col ? x?.querySelector('em') : x).filter(Boolean);
+  if (s.barcol != null) { es.push(...base); continue; }
+  for (const b of base) es.push(...(s.css ? b.querySelectorAll(s.css) : [b]));
+ }
+ if (s.barcol != null) {   // 막대 한 줄(머리와 그 칸의 막대 모두) — 묶음 하나의 상자
+  const col = es.find(Array.isArray); if (!col || es.length !== 1) return {n: es.length};
+  const rs = col.map(e => e.getBoundingClientRect()), x = Math.min(...rs.map(r => r.left)), y = Math.min(...rs.map(r => r.top)), box = [x, y, Math.max(...rs.map(r => r.right)) - x, Math.max(...rs.map(r => r.bottom)) - y];
+  return {n: 1, box, rects: [box], vh: innerHeight, top: scrollY};
+ }
+ es = [...new Set(es)].filter(vis);
+ if (s.has != null) es = es.filter(e => norm(e.textContent).includes(s.has));
+ if (s.exact != null) es = es.filter(e => norm(e.textContent) === s.exact);
+ if (s.nth != null) es = es.length ? [es.at(s.nth)].filter(Boolean) : [];
+ if (es.length !== 1) return {n: es.length};
+ const e = es[0], b = e.getBoundingClientRect(), g = document.createRange();
+ if (s.phrase != null) {
+  const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), map = []; let flat = '', sp = true;
+  for (let n; (n = w.nextNode());) for (let i = 0; i < n.data.length; i++) { const ch = n.data[i].replace(/ /, ' '); if (/\s/.test(ch)) { if (sp) continue; sp = true; flat += ' '; map.push([n, i]); } else { sp = false; flat += ch; map.push([n, i]); } }
+  const want = norm(s.phrase), at = flat.indexOf(want);
+  if (at < 0 || flat.indexOf(want, at + 1) >= 0) return {n: -1, why: '구절 「' + s.phrase + '」이 대상 안에 ' + (at < 0 ? 0 : '여러') + '번'};
+  g.setStart(map[at][0], map[at][1]); const z = map[at + want.length - 1]; g.setEnd(z[0], z[1] + 1);
+ } else g.selectNodeContents(e);
+ const ls = [];   // 글자 상자를 줄마다 하나로
+ for (const q of g.getClientRects()) { if (q.width <= 0 || q.height <= 0) continue; const m = q.top + q.height / 2, l = ls.find(l => m > l[1] && m < l[3]); if (l) { l[0] = Math.min(l[0], q.left); l[1] = Math.min(l[1], q.top); l[2] = Math.max(l[2], q.right); l[3] = Math.max(l[3], q.bottom); } else ls.push([q.left, q.top, q.right, q.bottom]); }
+ return {n: 1, box: [b.x, b.y, b.width, b.height], rects: ls.map(l => [l[0], l[1], l[2] - l[0], l[3] - l[1]]), vh: innerHeight, top: scrollY};
+};
+const 결과지금 = (c, ctx, s) => c.serial(() => ctx.p.evaluate(결과찾기, s));
+const 묶음 = rs => { const x = Math.min(...rs.map(r => r[0])), y = Math.min(...rs.map(r => r[1])); return {x, y, w: Math.max(...rs.map(r => r[0] + r[2])) - x, h: Math.max(...rs.map(r => r[1] + r[3])) - y}; };
+// 대상이 화면 안(위 · 아래 70px 여백)에 다 들어올 때까지 휠로 굴린다(말하지 않는 스크롤 — 영상 V-14). o.box = 요소 상자로 잰다(테두리 · 동그라미), o.at === 'top'이면 화면 위쪽(70px)에 둔다.
+// 돌려주는 값 = 자리 잡은 대상의 잼(결과찾기).
+export async function 결과보이기(c, ctx, s, o = {}) {
+ let last = null;
+ for (let n = 0; n < 40; n++) {
+  const r = await 결과지금(c, ctx, s);
+  if (r.n !== 1) stop(ctx, '결과 화면에 보이는 대상이 ' + r.n + '개' + (r.why ? '(' + r.why + ')' : '') + ' — ' + JSON.stringify(s));
+  const u = 묶음(r.rects.length ? r.rects : [r.box]), H = o.box ? r.box[3] : u.h, Y = o.box ? r.box[1] : u.y;
+  const lo = 70, hi = Math.max(lo, r.vh - H - 70), want = o.at === 'top' ? lo : Math.min(hi, r.vh * 0.3), stuck = last !== null && Math.abs(r.top - last) < 1;
+  if ((o.at === 'top' ? Math.abs(Y - lo) < 30 : Y >= lo && Y <= hi) || (stuck && Y >= 0 && Y + H <= r.vh)) return r;
+  if (stuck) stop(ctx, '결과 화면을 굴려도 대상이 화면 안에 다 들어오지 않음(높이 ' + Math.round(H) + 'px) — ' + JSON.stringify(s));
+  last = r.top; await c.clearEmph();
+  await c.serial(() => ctx.p.mouse.wheel(0, Math.max(-600, Math.min(600, Y - want)))); await ctx.sleep(450);
+ }
+ stop(ctx, '결과 화면에서 대상이 자리를 잡지 못함 — ' + JSON.stringify(s));
+}
+// 결과 화면 대상을 짚는다. o = {keep(앞 강조를 남긴다 — 이미 들인 대상이라 굴리지 않는다), scroll: false(굴리지 않고 그 자리), point: false(화살표를 옮기지 않는다), at(화살표 자리), faint(흐리게 — lab-common faint)}
+export async function 결과짚기(c, ctx, s, shape, o = {}) {
+ const boxy = (shape === 'box' || shape === 'circle') && s.phrase == null;
+ if (!o.keep && o.scroll !== false) await 결과보이기(c, ctx, s, {box: boxy});
+ const r = await 결과지금(c, ctx, s); if (r.n !== 1) stop(ctx, '결과 화면 대상이 ' + r.n + '개 — ' + JSON.stringify(s));
+ const target = boxy ? {box: r.box} : {rects: r.rects}, opt = {shape, ...(o.keep ? {keep: true} : {}), ...(o.point === false ? {point: false} : {}), ...(o.at ? {at: o.at} : {})};
+ await (o.faint ? faint(c, ctx, target, opt) : c.emph(target, opt));
+}
+
+// ── 명령: 친 글이 터미널 끝에 그대로 있을 때만 Enter를 누른다(촬영준비 길 9 — 긴 줄은 화면에서 꺾이므로 끝 세 줄을 빈칸 없이 이어 본다) ──
+const termRows = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...([...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0)?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [])].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean)));
+export async function 친글확인(c, ctx, prompt, cmd) {
+ const bare = s => s.replace(/\s/g, '');
+ for (let k = 0; ; k++) {
+  const tail = bare((await termRows(c, ctx)).slice(-3).join(''));
+  if (tail.endsWith(bare(prompt + cmd))) return;
+  if (k >= 10) stop(ctx, '터미널에 친 글이 「' + cmd + '」과 다름 — Enter를 누르지 않고 멈춤(보이는 끝: ' + tail.slice(-60) + ')');
+  await ctx.sleep(100);
+ }
+}
+
+// ── 터미널 기다림(큐 밖): 명령을 친 뒤(엔터) 터미널에 text가 뜰 때까지. 녹화는 기다림 말을 하지 않고 닻 wait_start {lines, term}에 남기고, 끝나면 answer_done {term}을 남긴다
+//   (합칠 때 기다린 때와 말 길이로 넣을 말을 정하고 말 없는 기다림은 줄인다 — 닻셈). 리허설은 기다림 말을 말로 센다. ran = 엔터를 친 때. 끝난 뒤 결과 뒤 쉼.
+const termHas = async (c, ctx, text) => (await termRows(c, ctx)).some(r => r.includes(text));
+export async function 터미널기다림(c, ctx, ran, text, lines, timeout) {
+ if (!ran) stop(ctx, '터미널 기다림 앞에 엔터가 없음 — 기다림을 셀 처음(명령을 친 때)이 없다');
+ if (ctx.silent) ctx.anchor('wait_start', {lines: [...lines], term: text, since: ctx.rec(ran)});
+ else for (const id of lines) await ctx.say(id, null);
+ for (const t0 = Date.now(); !(await termHas(c, ctx, text));) {
+  if (Date.now() - t0 > timeout) stop(ctx, '터미널에 「' + text + '」이 ' + timeout / 1000 + '초 안에 뜨지 않음');
+  await ctx.sleep(1000);
+ }
+ if (ctx.silent) ctx.anchor('answer_done', {term: text, seen: ctx.rec(), since: ctx.rec(ran), ms: Date.now() - ran});
+ rep(ctx, {op: 'wait', target: '터미널 ' + text});
+ await after(ctx);
+}
+
+// ── 구간 끝: 말 끝과 구간 끝을 적고(lab-common segEnd) 남은 강조 · 펜 그림 · 글상자를 걷는다. 돌려주는 값 = 합칠 때 자를 자리(걷기 직전) ──
+// 다음 구간이 녹화 전에 같은 그림을 다시 띄우면(단계표 「녹화 전 그림」) 잘라 낸 합본에서 그림이 이음새를 넘어 그대로 떠 있다.
+export async function 끝맺기(c, ctx, pens) {
+ const cut = await segEnd(ctx), left = ctx.draw.left();
+ await c.clearEmph();
+ if (left.some(x => x.includes('펜 그림'))) for (const p of pens) await p.hide();
+ if (left.includes('글상자')) await c.note(null);
+ return cut;
+}
+
+// ── 보낸 부탁의 기록: <work>/_단계/보냄.json = {since, cue, head, 표, 구간} | {nosend: true, cue, 표, 구간} — 보낸 뒤의 구간(「- 앞 부탁:」)과 보낸 뒤 멈춘 take를 잇는 녹화(STEPS_SINCE=last)가 읽는다 ──
+const 보냄자리 = work => work + '/_단계/보냄.json';
+export async function 보냄적기(ctx, work, o) {
+ await fs.mkdir(work + '/_단계', {recursive: true});
+ for (const f of [보냄자리(work), ctx.out + '/보냄.json']) await fs.writeFile(f, JSON.stringify(o));
+}
+// 큐 cue가 보낸 부탁을 받는다: 보낸 시각(또는 'nosend' — 리허설에서 보내지 않음). 그 글이 든 대화 기록만 읽게 보낸 머리 글을 되살린다(lab-common noteSent).
+export async function 보냄읽기(ctx, work, cue, where) {
+ const s = await fs.readFile(보냄자리(work), 'utf8').then(JSON.parse, () => null);
+ if (s?.cue !== cue) stop(ctx, '마지막으로 보낸 부탁이 ' + cue + '가 아니라 ' + (s?.cue ?? '없음') + ' — ' + where + '(보낸 구간을 먼저 찍는다)');
+ if (s.nosend) { if (!ctx.rehearsal) stop(ctx, cue + '의 부탁은 리허설이라 보내지 않았다 — 녹화는 보낸 구간부터 찍는다'); return 'nosend'; }
+ if (s.head) noteSent(s.since, s.head);
+ return s.since;
+}
+
+// ── 구간 끝 화면: 적기 · 되살리기(06-2 keepEnd + wo-reset.mjs, 07 wg-state.mjs가 따로 하던 일을 하나로) ──
+// 적기: 구간이 끝날 때마다 <take>/끝화면.json = {표, 구간, 장, page, take, rehearsal, at, 화면}과 랩 파일 사본 <take>/랩사본/(app/features · output)을 남기고, 녹화(리허설이 아닌 take)면
+//   <work>/_단계/끝화면/<구간>.json에도 같은 것(사본 자리 포함)을 적는다 — 되살리기는 이것만 읽는다(리허설이 남긴 화면으로 되살리지 않는다).
+// 화면(첫 페이지) = 주소 · 탭(차례) · 앞 탭 · 앞 탭 첫 줄과 굴린 px · 탭 줄 옆 굴림 · 탐색기에서 고른 행 · 펼친 폴더 · 터미널(열림 · 보이는 줄 · 마지막 명령) · Codex 대화 칸 굴린 값 · 입력 초점,
+//   (둘째 페이지) = 주소 · 결과 화면 제목 · 세로 굴림. 구간 끝 화면은 늘 옆 굴림 0이다(Codex 답의 표 · 편집기 — 되살리기가 0으로 맞추므로 남으면 이음새에서 튄다).
+const trimRows = r => { const x = [...(r ?? [])]; while (x.length && !x.at(-1)) x.pop(); return x; };
+const 첫페이지읽기 = () => {
+ const ed = [...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0);
+ let top = null, scroll = null, scrollX = 0;
+ if (ed) {
+  const A = ed.querySelector('.editor-scrollable').getBoundingClientRect(), lc = ed.querySelector('.lines-content');
+  top = [...ed.querySelectorAll('.margin-view-overlays .line-numbers')].map(e => ({k: Number(e.textContent.trim()), t: e.getBoundingClientRect().top})).filter(x => x.k && x.t >= A.top - 1).sort((a, b) => a.t - b.t)[0]?.k ?? null;
+  scroll = -parseFloat(lc.style.top); scrollX = -parseFloat(lc.style.left || '0') || 0;
+ }
+ const path = [], open = []; let selected = null;
+ for (const e of document.querySelectorAll('.explorer-folders-view .monaco-list-row')) { const l = Number(e.getAttribute('aria-level')); path.length = l - 1; path[l - 1] = e.querySelector('.label-name')?.textContent.trim(); if (e.getAttribute('aria-expanded') === 'true') open.push(path.slice(0, l).join('/')); if (e.classList.contains('selected')) selected = path.slice(0, l).join('/'); }
+ const wrap = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0);
+ return {url: location.href.replace(/tkn=[^&]+/, 'tkn=REDACTED'), tabs: [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent), active: document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null,
+  top, scroll, scrollX, tabsX: document.querySelector('.part.editor .tabs-container')?.scrollLeft ?? null, selected, open, term: !!wrap?.checkVisibility(),
+  termRows: [...(wrap?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [])].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()),
+  aux: (e => e ? (e.querySelector('.action-label')?.getAttribute('aria-label') || e.textContent || '').trim() : null)(document.querySelector('.part.auxiliarybar .composite-bar .action-item.checked'))};
+};
+export async function 화면읽기(c, ctx, page, prompt) {
+ if (page === 1) return c.serial(() => ctx.p.evaluate(() => ({url: location.href, title: document.title, scrollY})));
+ const s = await c.serial(() => ctx.p.evaluate(첫페이지읽기)), tops = await c.serial(() => codexTop(ctx.p));
+ s.cmd = s.termRows.map(l => { const i = l.indexOf(prompt); return i >= 0 ? l.slice(i + prompt.length).trim() : ''; }).filter(Boolean).pop() ?? null;
+ s.cxTop = tops[0] ?? null; s.focus = await c.serial(() => ctx.p.evaluate(zoneInPage));
+ return s;
+}
+const 기록자리 = ctx => path.dirname(ctx.out.replace(/\\/g, '/')) + '/_단계/끝화면';
+const 랩쪽 = ['app/features', 'output'];   // 랩이 쓰는 자리(코딩랩 K-7 구현 파일 · run.py 결과) — data · AGENTS.md · run.py는 학생 ZIP 그대로라 되살리지 않는다
+export async function 끝화면적기(c, ctx, o) {
+ if (o.page === 0) {
+  if ((await c.serial(() => codexScrollX(ctx.p))).length) stop(ctx, '구간 끝에 Codex 답의 표가 옆으로 굴려진 채 남음 — 그 구간 안에서 옆 되돌리기로 돌려놓는다');
+  if (await c.serial(() => ctx.p.evaluate(edScrollX)) > 0.5) stop(ctx, '구간 끝에 편집기가 옆으로 굴려진 채 남음 — 그 구간 안에서 왼쪽 끝으로 돌려놓는다');
+ }
+ const 화면 = await 화면읽기(c, ctx, o.page, o.prompt), take = path.basename(ctx.out), 사본 = ctx.out.replace(/\\/g, '/') + '/랩사본';
+ for (const d of 랩쪽) { await fs.rm(사본 + '/' + d, {recursive: true, force: true}); if (await fs.stat(o.labDir + '/' + d).then(() => true, () => false)) await fs.cp(o.labDir + '/' + d, 사본 + '/' + d, {recursive: true}); }
+ const rec = {표: o.표, 구간: o.구간, 장: o.장, page: o.page, take, rehearsal: !!ctx.rehearsal, at: new Date().toISOString(), 사본, 화면, ...(o.랩DB !== undefined ? {랩DB: o.랩DB} : {})};
+ await fs.writeFile(ctx.out + '/끝화면.json', JSON.stringify(rec, null, 1));
+ if (!ctx.rehearsal) { await fs.mkdir(기록자리(ctx), {recursive: true}); await fs.writeFile(기록자리(ctx) + '/' + o.구간 + '.json', JSON.stringify(rec, null, 1)); }
+ return rec;
+}
+export const 끝기록읽기 = async (dir, name) => fs.readFile(dir + '/' + name + '.json', 'utf8').then(JSON.parse, () => null);
+export const 끝기록폴더 = 기록자리;
+// 되살릴 화면과 지금 화면의 다른 곳(되살리기가 끝난 뒤의 판정과 계획이 같이 쓴다)
+export function 화면다름(want, got) {
+ const bad = [], same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+ const folder = u => u ? new URL(u).searchParams.get('folder') : null;
+ if (want.url && got.url && folder(got.url) !== folder(want.url)) bad.push('열린 폴더 ' + folder(got.url));
+ if (got.aux != null && !String(got.aux).startsWith('Codex')) bad.push('오른쪽 칸 앞 탭 ' + got.aux + '(Codex여야 한다)');
+ if (!same(got.tabs, want.tabs) || got.active !== want.active) bad.push('탭 ' + (got.tabs ?? []).join(', ') + ' · 앞 ' + got.active);
+ if (want.active && Math.abs((got.scroll ?? 0) - want.scroll) >= 0.5) bad.push('앞 탭 굴린 자리 ' + got.scroll + 'px(끝 화면 ' + want.scroll + 'px)');
+ if (Number.isFinite(want.tabsX) && Math.abs((got.tabsX ?? 0) - want.tabsX) >= 1) bad.push('탭 줄 옆 굴림 ' + Math.round(got.tabsX ?? 0) + 'px(끝 화면 ' + Math.round(want.tabsX) + 'px)');
+ if (!same(got.open, want.open)) bad.push('펼친 폴더 ' + (got.open ?? []).join(' · ') + '(끝 화면 ' + (want.open ?? []).join(' · ') + ')');
+ if ((got.scrollX ?? 0) > 0.5) bad.push('앞 탭 옆 굴림 ' + got.scrollX + 'px');
+ if ((got.selected ?? null) !== (want.selected ?? null)) bad.push('탐색기에서 고른 행 ' + got.selected + '(끝 화면 ' + want.selected + ')');
+ const wc = want.cxTop === undefined ? 0 : want.cxTop;   // cxTop이 없는 옛 기록은 0
+ if (wc === null ? got.cxTop != null : got.cxTop == null || Math.abs(got.cxTop - wc) > 0.1) bad.push('Codex 대화 칸 굴린 값 ' + got.cxTop + '(끝 화면 ' + wc + ')');
+ if (want.focus && got.focus !== want.focus) bad.push('입력 초점 ' + got.focus + '(끝 화면 ' + want.focus + ')');
+ if (got.term !== want.term) bad.push('터미널 ' + (got.term ? '열림' : '닫힘'));
+ else if (want.term && trimRows(got.termRows).join('\n') !== trimRows(want.termRows).join('\n')) bad.push('터미널의 보이는 줄 — 처음 다른 줄: ' + JSON.stringify(trimRows(got.termRows).find((r, i) => r !== trimRows(want.termRows)[i]) ?? '(줄 수)'));
+ return bad;
+}
+// 랩 DB(07 wg-state.mjs dbRemove · dbBuild를 옮김): 랩 폴더의 .lab_connection.json과 그 컨테이너(라벨 hyd.practice.id = 연결 파일의 id — 랩 app/utils/db.py가 만든다)를 지우고,
+// 앞 구간이 끝난 단계까지 python run.py <할 일> --no-open을 녹화 밖에서 이 PC의 파이썬으로 차례대로 친다(학생 화면이 아니다 — 기능 파일은 앞 구간 사본으로 되돌린 뒤라 그때와 같은 쿼리가 돈다).
+// 다시 만들지 않는 때: 이 구간이 단계를 바꾸지 않고(표로 셈), 앞 단계가 「없음」이 아니면 컨테이너가 살아 있을 때 — 리허설이 같은 단계 안에서 넣은 것은 남는다(07과 같다, 의심되면 STEPS_REBUILD=1).
+const PY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../../.venv314/Scripts/python.exe');   // 이 PC의 개발 파이썬(CLAUDE.md 6절)
+const docker = (...a) => execFileSync('docker', a, {encoding: 'utf8'}).trim();
+async function 랩DB맞추기(labDir, db, rebuild) {
+ const conn = await fs.readFile(labDir + '/.lab_connection.json', 'utf8').then(JSON.parse, () => null);
+ const alive = !!conn && docker('ps', '-q', '--filter', 'name=^/' + conn.container + '$') !== '';
+ if (!db.바뀜 && !rebuild && (db.앞 === '없음' ? !conn : alive)) return false;
+ if (conn) {
+  if (docker('ps', '-a', '-q', '--filter', 'name=^/' + conn.container + '$')) {
+   const label = docker('inspect', '--format', '{{index .Config.Labels "hyd.practice.id"}}', conn.container);
+   if (label !== conn.id) throw Error('되살리기: 연결 파일과 랩 DB 컨테이너 라벨이 다름 — 지우지 않음: ' + conn.container + ' (촬영도구/단계조작.mjs)');
+   docker('rm', '-f', '-v', conn.container);   // 익명 볼륨까지(CLAUDE.md 4절)
+   if (docker('ps', '-a', '-q', '--filter', 'name=^/' + conn.container + '$')) throw Error('되살리기: 랩 DB 컨테이너가 지워지지 않음: ' + conn.container + ' (촬영도구/단계조작.mjs)');
+  }
+  await fs.rm(labDir + '/.lab_connection.json');
+ }
+ if (db.칠것.length && !(await fs.stat(PY).then(() => true, () => false))) throw Error('되살리기: 랩 DB를 다시 만들 파이썬이 없음 — ' + PY + ' (촬영도구/단계조작.mjs)');
+ for (const cmd of db.칠것) {
+  try { execFileSync(PY, ['run.py', cmd, '--no-open'], {cwd: labDir, env: {...process.env, PYTHONUTF8: '1'}, encoding: 'utf8', timeout: 180000}); }
+  catch (e) { throw Error('되살리기: 녹화 밖 명령 python run.py ' + cmd + ' 실패(종료 ' + e.status + '): ' + String(e.stdout ?? '').slice(-300) + String(e.stderr ?? '').slice(-300) + ' (촬영도구/단계조작.mjs)'); }
+ }
+ return true;
+}
+const 파일넣기 = async (labDir, 사본, only = null) => {
+ if (only) { for (const f of only) await fs.copyFile(사본 + '/output/' + f, labDir + '/output/' + f); return; }
+ for (const d of 랩쪽) { await fs.rm(labDir + '/' + d, {recursive: true, force: true}); if (await fs.stat(사본 + '/' + d).then(() => true, () => false)) await fs.cp(사본 + '/' + d, labDir + '/' + d, {recursive: true}); }
+};
+// 되살리기(녹화 밖 — 녹화 시작 앞에 부른다). 계획 = 단계실행.mjs 되살림계획: {파일: {사본}, 화면: {화면} | null, 옛결과: {사본} | null}. 녹화 브라우저의 지금 페이지(ctx.p)에서 직접 하고 조작 기록에 남기지 않는다.
+// 첫 페이지: 06-2 wo-reset.mjs의 차례 그대로 — 탭마다 왼쪽 끝으로 → 폴더 접고 끝 화면의 펼친 폴더를 얕은 것부터 → 편집기 모두 닫고 끝 화면 차례로 열고 앞 탭을 한 번 더 →
+//   (STEPS_RETYPE=1이면) 터미널을 새로 열어 끝 화면의 명령을 학생 글자로 다시 친다 → 앞 탭을 끝 화면 px로 → 탭 줄 옆 굴림 값 → Codex를 앞 탭으로 → 입력 초점 → Codex 답을 끝까지 · 옆 굴림 0 · 대화 칸 값 → 견주기.
+// 터미널은 기본으로 되살리지 않는다(지우고 다시 치면 줄이 어긋나게 그려졌다 — 06-2 2026-11-28) — 보이는 줄이 끝 화면과 다르면 멈추고, 다시 칠 때만 STEPS_RETYPE=1.
+// 둘째 페이지(F5 앞 옛 결과 화면): 옛 화면을 낸 사본의 result.html · result.json으로 잠깐 바꿔 끼워 다시 읽고, 지금 파일로 되돌린다(그 구간의 F5가 새 결과를 읽는다).
+// 랩 DB는 랩 파일을 되돌린 뒤 랩DB맞추기(위)로 앞 구간이 끝난 단계에 맞추고, 다시 만든 명령이 덮은 결과 파일은 사본으로 되돌린다.
+// Codex 대화는 되살릴 수 없다(대화 하나로 이어진다) — 입력칸에 남은 글만 본다.
+export async function 되살리기(ctx, plan, o) {
+ const p = ctx.p, wait = ms => p.waitForTimeout(ms);
+ await 파일넣기(o.labDir, plan.파일.사본);
+ if (plan.랩DB && !plan.랩DB.쓰지않음) await 랩DB맞추기(o.labDir, plan.랩DB, o.rebuild) && await 파일넣기(o.labDir, plan.파일.사본, ['result.html', 'result.json']);   // 다시 만든 명령이 결과 파일을 덮었으니 사본으로
+ if (plan.옛결과) {
+  await 파일넣기(o.labDir, plan.옛결과.사본, ['result.html', 'result.json']);
+  await p.reload({waitUntil: 'load'}); await p.evaluate(y => scrollTo(0, y), plan.옛결과.화면?.scrollY ?? 0); await wait(500);
+  await 파일넣기(o.labDir, plan.파일.사본, ['result.html', 'result.json']);
+  return {옛결과: await p.title()};
+ }
+ if (!plan.화면) return {};
+ const st = plan.화면.화면;
+ if (new URL(p.url()).searchParams.get('folder') !== new URL(st.url).searchParams.get('folder')) { await p.goto(await folderUrl(o.labDir), NAV); await p.waitForSelector('.monaco-workbench', {timeout: 60000}); await wait(6000); }
+ await trustFolder(p); await showCodex(p);
+ const all = (await fs.readdir(o.labDir, {recursive: true})).map(f => f.replace(/\\/g, '/')).filter(f => !f.includes('__pycache__'));
+ const rel = name => { const h = all.filter(f => f.split('/').pop() === name); if (h.length !== 1) throw Error('되살리기: 탭 「' + name + '」의 파일이 ' + h.length + '개 (촬영도구/단계조작.mjs)'); return h[0]; };
+ for (const name of await p.evaluate(() => [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent))) {   // 닫기 전에 옆으로 굴린 탭은 왼쪽 끝으로(VS Code는 닫은 파일의 굴린 자리를 기억한다)
+  const t = await p.evaluate(n => { const e = [...document.querySelectorAll('.tabs-container .tab')].find(x => x.querySelector('.label-name')?.textContent === n); e?.scrollIntoView({inline: 'center', block: 'nearest'}); const b = e?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height / 2}; }, name);
+  if (!t) continue; await p.mouse.click(t.x, t.y); await wait(400);
+  if (await p.evaluate(edScrollX) <= 0.5) continue;
+  const e = await p.evaluate(() => { const b = [...document.querySelectorAll('.part.editor .editor-instance')].map(x => x.querySelector('.editor-scrollable').getBoundingClientRect()).find(r => r.width > 0); return {x: b.x + 200, y: b.y + 40}; });
+  await p.mouse.click(e.x, e.y); await p.keyboard.press('Home'); await wait(400);
+  if (await p.evaluate(edScrollX) > 0.5) throw Error('되살리기: 탭 ' + name + '을 왼쪽 끝으로 되돌리지 못함 (촬영도구/단계조작.mjs)');
+ }
+ await palette(p, 'File: Collapse Folders in Explorer');   // 펼친 폴더를 먼저 — 탭을 연 뒤에 접으면 앞 탭 행이 골라진 표시가 사라진다
+ for (const f of st.open ?? []) {
+  const parts = f.split('/'), r = await p.evaluate(({name, level}) => { const e = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].find(x => x.getAttribute('aria-level') === String(level) && x.querySelector('.label-name')?.textContent.trim() === name); if (!e) return null; const b = e.getBoundingClientRect(); return {x: b.x + 30, y: b.y + b.height / 2, open: e.getAttribute('aria-expanded') === 'true'}; }, {name: parts.at(-1), level: parts.length});
+  if (!r) throw Error('되살리기: 탐색기에 폴더 ' + f + '가 없음 (촬영도구/단계조작.mjs)');
+  if (!r.open) { await p.mouse.click(r.x, r.y); await wait(500); }
+ }
+ await palette(p, 'View: Close All Editors');
+ for (const name of [...st.tabs, ...(st.active ? [st.active] : [])]) await palette(p, rel(name), true);   // 앞 탭을 한 번 더 불러 앞에 둔다(마지막에 새로 열면 탭 차례가 바뀐다)
+ if (o.retype && st.term) {   // 터미널을 닫고 새로 열어 끝 화면에 보이던 명령을 차례대로 다시 친다. 첫 실행 꼴(「결과: output/result.html」만)이면 output/을 지우고 친 뒤 파일을 사본으로 되돌린다
+  const rows = () => p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean));
+  const idle = r => r.length > 0 && r.at(-1).endsWith(o.prompt);
+  const cmds = (st.termRows ?? []).map(l => { const i = l.indexOf(o.prompt); return i >= 0 ? l.slice(i + o.prompt.length).trim() : ''; }).filter(Boolean);
+  await palette(p, 'Terminal: Kill All Terminals'); await wait(1200); await palette(p, 'Terminal: Create New Terminal');
+  for (let k = 0; !idle(await rows()); k++) { if (k >= 40) throw Error('되살리기: 새 터미널의 프롬프트가 뜨지 않음 (촬영도구/단계조작.mjs)'); await wait(500); }
+  if ((st.termRows ?? []).some(l => l.trimEnd() === '결과: output/result.html')) await fs.rm(o.labDir + '/output', {recursive: true, force: true});
+  for (const cmd of cmds) {
+   const t = await p.evaluate(() => { const b = document.querySelector('.terminal-wrapper .xterm-screen')?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height - 8}; });
+   await p.mouse.click(t.x, t.y); await wait(300); await focusedIn(p, 'terminal', '되살리기 ' + cmd);
+   const n0 = (await rows()).length; await p.keyboard.type(cmd, {delay: 30}); await wait(300); await focusedIn(p, 'terminal', '되살리기 Enter'); await p.keyboard.press('Enter');
+   for (let k = 0; ; k++) { const r = await rows(); if (idle(r) && r.length > n0) break; if (k >= 120) throw Error('되살리기: ' + cmd + '이 60초 안에 끝나지 않음 (촬영도구/단계조작.mjs)'); await wait(500); }
+  }
+  await 파일넣기(o.labDir, plan.파일.사본);
+ }
+ if (st.active) {   // 앞 탭을 끝 화면 px로 — 편집기는 휠 한 번에 50px씩 굴러 맨 위에서 휠 10씩 맞춘다
+  const e = await p.evaluate(() => { const b = [...document.querySelectorAll('.editor-instance')].map(x => x.getBoundingClientRect()).find(r => r.width > 0); return {x: b.x + 300, y: b.y + 200}; });
+  await p.mouse.click(e.x, e.y); await focusedIn(p, 'editor', '되살리기 앞 탭 맨 위로'); await p.keyboard.press('Control+Home'); await wait(300);
+  const now = () => p.evaluate(() => -parseFloat([...document.querySelectorAll('.part.editor .editor-instance')].find(x => x.getBoundingClientRect().width > 0).querySelector('.lines-content').style.top));
+  for (let k = 0; k < 80; k++) { const d = st.scroll - await now(); if (Math.abs(d) < 0.5) break; await p.mouse.wheel(0, Math.sign(d) * 10); await wait(250); }
+ }
+ if (Number.isFinite(st.tabsX)) { await p.evaluate(v => { document.querySelector('.part.editor .tabs-container').scrollLeft = v; }, st.tabsX); await wait(500); }   // 탭 줄 위 휠은 50px씩이라 값을 넣는다
+ await showCodex(p);
+ if (st.focus === 'codex') {   // 초점 먼저(Codex 입력칸을 누르면 대화 칸이 1px 내려간다), 그다음 대화 칸 값
+  for (const f of p.frames()) { if (f === p.mainFrame()) continue; try { const l = f.locator('[contenteditable=true]'); if (await l.count() && await l.first().isVisible()) { await l.first().click(); break; } } catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; } }
+  await wait(400);
+ } else if (st.focus === 'terminal') {
+  const t = await p.evaluate(() => { const b = document.querySelector('.terminal-wrapper .xterm-screen')?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height - 8}; });
+  if (!t) throw Error('되살리기: 끝 화면의 초점이 터미널인데 터미널이 없음 (촬영도구/단계조작.mjs)'); await p.mouse.click(t.x, t.y); await wait(300);
+ }
+ const a = await p.evaluate(() => { const b = document.querySelector('.part.auxiliarybar').getBoundingClientRect(); return {x: b.x + b.width / 2, y: b.y + b.height * 0.5}; });
+ await p.mouse.move(a.x, a.y); for (let k = 0; k < 12; k++) { await p.mouse.wheel(0, 3000); await wait(150); }
+ for (const f of p.frames()) if (f !== p.mainFrame()) await f.evaluate(v => { for (const e of document.querySelectorAll('*')) { if (e.scrollLeft > 0) e.scrollLeft = 0; if (v !== null && getComputedStyle(e).flexDirection === 'column-reverse' && e.scrollHeight > e.clientHeight + 2) e.scrollTop = v; } }, st.cxTop ?? null).catch(e => { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; });
+ await wait(300);
+ return {};
+}

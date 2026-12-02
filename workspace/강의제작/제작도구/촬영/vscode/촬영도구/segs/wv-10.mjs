@@ -2,8 +2,8 @@
 // 시작: wv-09b 끝(갖춘 부탁의 답이 남은 화면). 앞 take: wv-09b. 끝: 시작과 같은 화면, 펜 그림 · 글상자 없음.
 // 표의 다섯째 행(갈래마다 결과를 받아 보기)은 이 편에서 띄우지 않는다(대본 wv1004). 강사는 표 · 글상자의 글을 읽지 않는다.
 // 1행 왼쪽 칸: wv1001에 「현장 메모 정리해 줘」(L0)를 먼저 띄우고, wv1002에서 그 자리에 「정리해 줘」(L1)를 긋는다 — 그림 층에 줄어드는 움직임이 없어 지우고 긋는다(판정/녹화모듈_06-1.md).
-import {labUi, atPhrase} from './lab-common.mjs';
-import {INSTEAD, INSTEAD_LEFT, note, noteLines, penArea, faint, answerScroll, speechEnd, snap} from './wv-common.mjs';
+import {labUi, atPhrase, faint} from './lab-common.mjs';
+import {INSTEAD, INSTEAD_LEFT, note, noteLines, penArea, answerScroll, speechEnd, snap} from './wv-common.mjs';
 
 export default async ctx => {
  const c = await labUi(ctx);

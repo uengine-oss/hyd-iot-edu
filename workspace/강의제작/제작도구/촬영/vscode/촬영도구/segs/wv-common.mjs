@@ -1,10 +1,11 @@
-// 통합 2회차 06-1편(VS Code 랩 시작하기)의 구간들(wv-*.mjs)이 함께 쓰는 값 · 펜 그림 정의 · 짚기 도구. 조작 층은 lab-common.mjs의 labUi(ctx).
+// 통합 2회차 06-1편(VS Code 랩 시작하기)의 구간들(wv-*.mjs)이 함께 쓰는 값 · 펜 그림 정의 · 06-1에만 쓰는 짚기 도구. 조작 층은 lab-common.mjs의 labUi(ctx)이고, 탐색기 · 탭 · 편집기 · 흐린 강조 · 시작 확인(pre)처럼 다른 랩도 쓰는 조작은 lab-common.mjs에 있다.
 // 구간 차례 · 페이지 · 시작과 끝 상태 · 녹화 명령은 작업 폴더 판정/녹화모듈_06-1.md에 있다. 부탁 글 · 글상자 글 · 펜 그림 글은 정본 대본의 조작 칸 그대로다(대본을 고치면 여기도 고친다).
 // Codex 답에서 찾는 글(녹화할 때마다 답이 다르다)은 여기가 아니라 그 답을 짚는 구간 모듈(wv-06b · wv-09a · wv-09b) 머리의 표 한 곳에 둔다.
 // 좌표: 펜 그림 · 글상자 자리는 프레임 px(1920×1080), 그 밖은 페이지 CSS px(config.json viewport). Codex 패널은 프레임 x 약 1342부터라 9장처럼 답과 함께 보이는 판은 x 1330 안에 둔다.
 import fs from 'node:fs/promises';
-import {rowSeen, em, LABS, codexEl, codexScrollInto, codexView, palette} from './lab-common.mjs';
+import {LABS, codexScrollInto, codexView, palette, speechEnd, segEnd} from './lab-common.mjs';
 import {VIEW} from '../page.mjs';
+export {speechEnd};
 
 export const LAB = LABS.wv.dir;
 // 1장 펜 그림의 배경(1920×1080) — 2장 데스크톱 장면의 빈 VS Code 사진 t07(촬영준비 길 6 · 10). 사진을 바꾸면 이 경로만 바꾼다.
@@ -45,87 +46,33 @@ export const NOTE = {
 export const note = (c, key, {n = null, ...extra} = {}) => c.note(n ? NOTE[key].lines.slice(0, n) : NOTE[key].lines, {title: NOTE[key].title, at: NOTE[key].at, ...extra});   // n = 앞 n줄만(한 줄씩 켤 때)
 
 // ── 말 · 리허설 ──
-// 지금 큐의 말이 끝날 때까지 기다린다(리허설은 말 길이가 0이라 기다리지 않는다)
-// 새 대화 단추를 누른 뒤 빈 새 대화가 뜰 때까지 기다린다: 입력칸 안내 글이 있고 앞 답의 「Worked for Ns」 줄이 없다(10초 안에 안 뜨면 그 큐에서 멈춘다)
-export async function blankChat(c, ctx) {
- const blank = t => t.includes('Ask Codex anything') && !t.includes('Worked for');
- for (let k = 0; !blank(await c.serial(() => ctx.p.text())); k++) { if (k >= 20) throw Error((ctx.cueId ?? '(큐 밖)') + ': 새 대화를 눌러도 빈 대화가 뜨지 않음 (segs/wv-common.mjs blankChat)'); await ctx.sleep(500); }
-}
-// 녹화 전 시작 상태 확인 · 맞춤(큐 밖). 정적 검사(../구간검사.mjs)는 이 안을 돌리지 않는다(화면이 없다)
-export const pre = (ctx, fn) => fn();
-// 구간 끝: 마지막 말이 끝나고 꼬리를 둔 뒤 남은 강조 · 펜 그림(figs) · 글상자를 걷는다. 돌려주는 값 = 걷기 직전 시각(take 결과의 cut — encode.py가 거기까지만 쓴다)
+// speechEnd(ctx) = 지금 큐의 말이 끝난 뒤에 할 조작 앞(lab-common.mjs — 녹화는 기다리지 않고 닻 speech_end를 남긴다, 리허설은 그냥 간다)
+// 구간 끝: 말 끝과 구간 끝을 적고(lab-common.mjs segEnd — 녹화의 닻 speech_end · seg_end) 남은 강조 · 펜 그림(figs) · 글상자를 걷는다.
+// 돌려주는 값 = 자를 자리(take 결과의 cut — 구간 끝 닻의 녹화 시각, 합칠 때 그 자리에 꼬리 400ms를 더 보인 뒤가 끝). 걷는 그림은 녹화 화면에 그려지지 않으므로 자를 자리 뒤의 기록에만 남는다.
 export async function seam(c, ctx, ...figs) {
- await speechEnd(ctx); if (!ctx.rehearsal) await ctx.sleep(400);
- const open = ctx.draw.marks.filter(h => h.end == null), n0 = ctx.draw.log.length, left = ctx.draw.left();
+ const cut = await segEnd(ctx);
+ const left = ctx.draw.left();
  await c.clearEmph();
  if (left.some(x => x.includes('펜 그림'))) for (const f of figs) await f.hide();
  if (left.includes('글상자')) await c.note(null);
- const times = [...open.map(h => h.end), ...ctx.draw.log.slice(n0).map(l => l.time)].filter(t => t != null);
- return times.length ? Math.max(0, Math.round(Math.min(...times) - 40)) : null;
+ return cut;
 }
-export const speechEnd = async ctx => { const q = ctx.__cue; if (!ctx.rehearsal && q?.t0 != null) { const w = q.t0 + q.dur - Date.now(); if (w > 0) await ctx.sleep(w); } };
 // 리허설만: 지금 화면을 <리허설 폴더>/<이름>.jpg로 남긴다(강조가 말한 대상에 그려졌는지 눈으로 본다 — 리허설은 프레임을 저장하지 않는다). 녹화 때는 아무것도 하지 않는다.
 export const snap = async (ctx, name) => { if (!ctx.rehearsal) return; await ctx.sleep(350); await ctx.serial(() => ctx.p.screenshot({path: ctx.out + '/' + name + '.jpg', type: 'jpeg', quality: 60})); };
-// 이름 없는 대상 여럿을 한 말 동안 차례로 짚을 때(「숫자는 읽지 않는다」처럼 짚을 구절이 없는 자리): 구절 from에서 구절 to 사이를 k등분한 말 시점을 차례로 기다리는 함수를 돌려준다.
-// 시점 계산은 lab-common.mjs atPhrase와 같은 글자 비율 어림이다. 리허설은 기다리지 않고 구절만 확인한다.
+// 이름 없는 대상 여럿을 한 말 동안 차례로 짚을 때(「숫자는 읽지 않는다」처럼 짚을 구절이 없는 자리): 구절 from에서 구절 to 사이를 k등분한 글자 자리를 차례로 받는 함수를 돌려준다.
+// 녹화는 기다리지 않고, 앞 조작 뒤 화면이 서기를 기다려 그 글자 자리를 닻 phrase {phrase: null, point_char}로 남긴다(합칠 때 그 글자의 말 시각 + 250ms에 짚게 맞춘다). 리허설은 구절만 확인한다.
 export function between(ctx, from, to, k) {
  const q = ctx.__cue;
  if (!q || q.id !== ctx.cueId) throw Error('between은 labUi(ctx)가 감싼 ctx.say의 조작 안에서만 쓴다: ' + from);
  const a = q.text.indexOf(from), b = q.text.indexOf(to, a + 1);
  if (a < 0 || b < 0) { ctx.report?.push({cue: q.id, op: 'at', target: from + ' … ' + to, fail: true, why: '큐 글에 없는 구절(차례대로)'}); throw Error(q.id + ': 큐 글에 없는 구절 — ' + from + ' … ' + to + ' (segs/wv-common.mjs between)'); }
  return async i => {
-  if (ctx.rehearsal || q.t0 == null) return;
-  const w = q.t0 + Math.round(q.dur * (a + (b - a) * i / k) / q.text.length) + 250 - Date.now();
-  if (w > 0) await ctx.sleep(w);
+  if (!ctx.silent) return;
+  await ctx.settle(); ctx.anchor('phrase', {phrase: null, point_char: Math.round(a + (b - a) * i / k)});
  };
 }
 
-// ── 흐린 강조 ──
-// 대본의 「흐린 띠 · 흐린 테두리」(지금 말의 중심이 아니라 둘레를 보일 때): 그림 층(../draw.mjs)에 흐린 모양이 없어, 방금 그린 강조의 색만 옅게 바꾼다.
-// 강조의 시작 · 끝 시각 기록(timing.json highlights)은 그대로이고 모양 이름만 기록에 「흐리게」로 남는다. 그림 층에 흐린 모양이 생기면 이 함수를 지우고 그 모양을 쓴다.
-export async function faint(c, ctx, target, o = {}) {
- await c.emph(target, o);
- const ok = await c.serial(() => ctx.p.evaluate(() => {
-  const g = [...document.querySelectorAll('#recording-draw [data-mark]')].pop(); if (!g) return false;
-  for (const e of g.children) {
-   if (e.style.borderTopWidth) e.style.borderColor = 'rgba(229,57,53,0.4)';
-   else if (e.style.backgroundColor.startsWith('rgba(255, 214, 0')) e.style.backgroundColor = 'rgba(255,214,0,0.2)';
-   else e.style.backgroundColor = 'rgba(229,57,53,0.4)';
-  }
-  return true;
- }));
- if (!ok) throw Error(ctx.cueId + ': 흐리게 할 강조가 화면에 없음 (segs/wv-common.mjs faint)');
- ctx.report?.push({cue: ctx.cueId, op: 'emph', target: '흐리게', fail: false});
-}
-
 // ── 탐색기 ──
-export const label = name => ({sel: '.explorer-folders-view .monaco-list-row .label-name', text: name});   // 강조 대상: 탐색기 행의 이름 글자
-// 탐색기 행을 짚는 화살표 자리: 이름 왼쪽의 접기 화살표 칸(파일 아이콘보다 왼쪽). 이름이나 아이콘 위에 서면 전체 경로 풍선이 떠 아래 행을 가린다(촬영준비 함정 — wv03-dry2의 components.csv).
-// lab-common.mjs row(이름 가운데에서 34px 왼쪽)는 긴 이름에서 아직 글자 위라 쓰지 않는다.
-export const twistie = (c, ctx, name, level) => c.serial(() => ctx.p.evaluate(({name, level}) => { const r = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].filter(e => e.getAttribute('aria-level') === String(level) && e.querySelector('.label-name')?.textContent.trim() === name); if (r.length !== 1) throw Error('탐색기 행 ' + name + '(깊이 ' + level + ')이 ' + r.length + '개'); const b = r[0].querySelector('.label-name').getBoundingClientRect(); return {x: b.left - 30, y: b.top + b.height / 2}; }, {name, level}));
-const expanded = (c, ctx, name, level) => c.serial(() => ctx.p.evaluate(({name, level}) => [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].find(e => e.getAttribute('aria-level') === String(level) && e.querySelector('.label-name')?.textContent.trim() === name)?.getAttribute('aria-expanded') ?? null, {name, level}));
-// 폴더를 눌러 펴거나(open = true) 접는다 — 접기 화살표 칸을 누른다(twistie). 이미 그 상태면 앞 구간의 끝 상태가 어긋난 것이므로 큐 id를 대며 멈춘다(누르면 거꾸로 된다).
-export async function fold(c, ctx, name, level, open) {
- const now = await expanded(c, ctx, name, level);
- if (now === null) throw Error(ctx.cueId + ': 탐색기에 폴더 ' + name + '(깊이 ' + level + ')가 없음 (segs/wv-common.mjs fold)');
- if ((now === 'true') === open) throw Error(ctx.cueId + ': 탐색기 폴더 ' + name + '가 이미 ' + (open ? '펴져' : '접혀') + ' 있음 — 앞 구간의 끝 상태가 아니다 (segs/wv-common.mjs fold)');
- const q = await twistie(c, ctx, name, level); await c.clickAt(q.x, q.y);
- await ctx.waitFor('[...document.querySelectorAll(".explorer-folders-view .monaco-list-row")].find(e => e.getAttribute("aria-level") === "' + level + '" && e.querySelector(".label-name")?.textContent.trim() === ' + JSON.stringify(name) + ')?.getAttribute("aria-expanded") === "' + open + '"', 8000);
-}
-// 탐색기의 파일을 연다(행을 누른 뒤 Enter — 촬영준비 길 4, 누르는 자리는 이름 왼쪽 twistie). 이미 열린 탭이면 그 탭이 앞에 온다.
-export async function openFile(c, ctx, name, level) {
- await rowSeen(ctx, name, level);
- const f = await twistie(c, ctx, name, level); await c.clickAt(f.x, f.y); await c.key('Enter');
- await ctx.waitFor('document.querySelector(".tabs-container .tab.active .label-name")?.textContent === ' + JSON.stringify(name));
- await ctx.sleep(400);
-}
-// 앞에 있는 편집기 탭을 닫는다(탭의 닫기 단추)
-export async function closeTab(c, ctx, name) {
- const on = await c.serial(() => ctx.p.evaluate(() => document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null));
- if (on !== name) throw Error(ctx.cueId + ': 앞에 있는 탭이 ' + name + '이 아니라 ' + on + ' (segs/wv-common.mjs closeTab)');
- await c.clickSel('.tabs-container .tab.active .tab-actions .action-label');
- await ctx.waitFor('![...document.querySelectorAll(".tabs-container .tab .label-name")].some(e => e.textContent === ' + JSON.stringify(name) + ')', 8000);
-}
 // 녹화 밖(상태 맞춤): 이름이 name인 편집기 탭 하나를 그 탭의 닫기 단추로 닫는다(앞 탭이 아니어도 된다). p = 페이지.
 // 명령 창에 「View: Close Editor」를 치면 최근에 쓴 「View: Close All Editors」가 먼저 골라져 탭이 모두 닫혔다(wv-reset-11 리허설, 2026-12-01) — 그래서 명령 창을 쓰지 않는다.
 export async function closeTabNamed(p, name) {
@@ -138,27 +85,6 @@ export async function closeTabNamed(p, name) {
 export const tabs = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent)));
 
 // ── 편집기 ──
-export const tabName = (name = null) => name ? {sel: '.tabs-container .tab .label-name', text: name} : {sel: '.tabs-container .tab.active .label-name'};   // 편집기 탭의 파일 이름
-export const lineNo = n => ({sel: '.editor-instance .margin-view-overlays .line-numbers', text: String(n)});   // 줄 번호 칸의 숫자
-// 편집기 줄들의 글자 자리(줄마다 하나) — from으로 시작하는 줄부터 to로 시작하는 줄까지. more = true면 to 줄이 꺾여 이어진 화면 줄(빈 줄 앞까지)도 넣는다.
-// 돌려주는 값은 강조 대상 {rects}다. 띠는 줄마다, 테두리는 모두를 두르는 상자 하나로 그려진다(draw.mjs). 글자가 편집기 오른쪽 밖으로 나간 줄은 보이는 데까지만 잰다.
-export const lines = (c, ctx, from, to = from, more = false) => c.serial(() => ctx.p.evaluate(({from, to, more}) => {
- const norm = s => s.replace(/\u00a0/g, ' ');
- const ls = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].filter(e => e.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
- const i0 = ls.findIndex(e => norm(e.textContent).startsWith(from)); let i1 = ls.findIndex(e => norm(e.textContent).startsWith(to));
- if (i0 < 0 || i1 < i0) throw Error('편집기에 줄 없음: ' + (i0 < 0 ? from : to));
- if (more) while (i1 + 1 < ls.length && norm(ls[i1 + 1].textContent).trim() !== '') i1++;
- const A = (ls[i0].closest('.editor-scrollable') || ls[i0].closest('.monaco-editor')).getBoundingClientRect(), out = [];
- for (const e of ls.slice(i0, i1 + 1)) {
-  const g = document.createRange(); g.selectNodeContents(e); let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-  for (const q of g.getClientRects()) { if (q.width <= 0 || q.height <= 0) continue; l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); }
-  if (r === -Infinity) continue;
-  if (t < A.top - 1 || b > A.bottom + 1) throw Error('편집기 줄이 보이는 칸 밖으로 굴러가 있음: ' + norm(e.textContent).slice(0, 30));
-  r = Math.min(r, A.right - 24); if (r > l) out.push([l, t, r - l, b - t]);
- }
- if (!out.length) throw Error('편집기 줄에 글자가 없음: ' + from);
- return {rects: out};
-}, {from, to, more}));
 // 편집기에서 starts로 시작하는 첫 줄 안의 조각 sub가 차지한 자리. pick = 몇 번째 것인지(0부터) 또는 'all'(쉼표처럼 여럿을 함께). 같은 조각이 한 줄에 여러 번 나와 구절(phrase)로 못 짚는 자리에 쓴다.
 // 편집기 오른쪽 끝(미니맵 앞) 밖으로 나간 조각은 빼고, 보이는 조각이 없으면 멈춘다.
 export const piece = (c, ctx, starts, sub, pick = 0) => c.serial(() => ctx.p.evaluate(({starts, sub, pick}) => {
@@ -204,39 +130,6 @@ export const rows = (c, ctx, n, m = n, phrase = null) => c.serial(() => ctx.p.ev
  for (const l of ls) if (l[1] < A.top - 1 || l[3] > A.bottom + 1) throw Error('줄 ' + n + '이 편집기 보이는 칸 밖으로 굴러가 있음');
  return {rects: ls.map(l => [l[0], l[1], Math.min(l[2], A.right - 24) - l[0], l[3] - l[1]]).filter(r => r[2] > 0)};
 }, {n, m, phrase}));
-// 편집기를 굴려 줄 번호 n~m이 모두 보이는 칸 안에 오게 한다(화살표를 편집기 빈 곳으로 옮긴 뒤 휠 — 굴리기는 말하지 않는다, 영상 V-14)
-export async function editorShow(c, ctx, n, m = n) {
- const read = () => c.serial(() => ctx.p.evaluate(({n, m}) => {
-  const vis = e => { const b = e.getBoundingClientRect(); return b.height > 0 && b.width > 0; };
-  const sc = [...document.querySelectorAll('.editor-instance .editor-scrollable')].find(vis); if (!sc) return null;
-  const A = sc.getBoundingClientRect();
-  const nums = [...document.querySelectorAll('.editor-instance .margin-view-overlays .line-numbers')].filter(vis).map(e => ({k: Number(e.textContent.trim()), b: e.getBoundingClientRect()})).filter(x => x.k > 0 && x.b.top >= A.top - 1 && x.b.bottom <= A.bottom + 1).sort((a, b) => a.k - b.k);
-  if (!nums.length) return null;
-  const lh = nums.length > 1 ? (nums.at(-1).b.top - nums[0].b.top) / (nums.at(-1).k - nums[0].k) : 19;
-  return {first: nums[0].k, last: nums.at(-1).k, lh, x: A.x + A.width * 0.7, y: A.y + A.height * 0.5};
- }, {n, m}));
- let v = await read(); if (!v) throw Error(ctx.cueId + ': 보이는 편집기가 없음 (segs/wv-common.mjs editorShow)');
- if (v.first <= n && v.last >= m) return;
- await c.move(v.x, v.y); await c.gate();
- let f = 1, last = null;
- for (let k = 0; k < 20; k++) {
-  const up = v.first > n, dy = up ? (n - v.first - 1) * v.lh : (m - v.last + 1) * v.lh;
-  if (k && up !== last) f /= 2; last = up;   // 넘쳐 굴러 방향이 바뀌면 한 번에 굴리는 양을 줄인다
-  await c.serial(() => ctx.p.mouse.wheel(0, Math.round(dy * f))); await ctx.sleep(450);
-  v = await read(); if (v && v.first <= n && v.last >= m) return;
- }
- throw Error(ctx.cueId + ': 편집기를 굴려도 줄 ' + n + '~' + m + '이 함께 보이지 않음 (segs/wv-common.mjs editorShow)');
-}
-// 편집기를 맨 위로 굴린다(화살표를 편집기 빈 곳으로 옮긴 뒤 휠) — first = 그 파일 첫 줄의 앞 글
-export async function editorTop(c, ctx, first) {
- const e = await c.serial(() => ctx.p.evaluate(() => { const b = document.querySelector('.editor-instance .editor-scrollable').getBoundingClientRect(); return {x: b.x + b.width * 0.75, y: b.y + b.height * 0.6}; }));
- await c.move(e.x, e.y); await c.gate();
- const seen = () => c.serial(() => ctx.p.evaluate(first => { const A = document.querySelector('.editor-instance .editor-scrollable').getBoundingClientRect(); const l = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].find(x => x.textContent.replace(/\u00a0/g, ' ').startsWith(first)); return !!l && l.getBoundingClientRect().top >= A.top - 1; }, first));
- for (let n = 0; n < 20; n++) { if (await seen()) return; await c.serial(() => ctx.p.mouse.wheel(0, -480)); await ctx.sleep(450); }
- throw Error(ctx.cueId + ': 편집기를 올려도 첫 줄이 보이지 않음 — ' + first + ' (segs/wv-common.mjs editorTop)');
-}
-// 편집기 줄을 짚는 화살표 자리: 그 줄 왼쪽 줄 번호 칸 옆(글을 덮지 않는다). t = 강조 대상({rects} · {box})
-export const gutter = (c, ctx, t) => c.serial(() => ctx.p.evaluate(r => { const v = [...document.querySelectorAll('.editor-instance .view-lines')].find(e => e.getBoundingClientRect().height > 0); if (!v) throw Error('보이는 편집기가 없음'); const b = v.getBoundingClientRect(); return {x: b.x - 22, y: r[1] + r[3] / 2 - 6}; }, (t.rects ?? [t.box])[0]));
 // 랩 data 폴더의 파일을 줄 번호로 읽는다(lines[1] = 첫 줄). 9장처럼 원자료의 행을 짚는 구간이 줄 글을 손으로 옮겨 적지 않게 한다.
 export const dataLines = async name => ['', ...(await fs.readFile(LAB + '/data/' + name, 'utf8')).replace(/\r/g, '').split('\n')];
 
@@ -254,12 +147,6 @@ export const termRows = (c, ctx, from, to, after = 0) => c.serial(() => ctx.p.ev
 }, {from, to, after}));
 
 // ── 화면의 칸 · 그림 ──
-// 바깥 문서의 요소 하나를 안쪽으로 inset만큼 줄인 상자(테두리가 화면 밖으로 나가지 않게) — 탐색기 칸 · 편집기 칸
-export const area = (c, ctx, sel, inset = 10) => c.serial(() => ctx.p.evaluate(({sel, inset}) => {
- const es = [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0);
- if (es.length !== 1) throw Error('보이는 칸이 ' + es.length + '개: ' + sel);
- const b = es[0].getBoundingClientRect(); return {box: [b.x + inset, b.y + inset, b.width - 2 * inset, b.height - 2 * inset]};
-}, {sel, inset}));
 // 결과 화면(둘째 페이지)의 요소 하나의 상자 — SVG 글자처럼 글자 자리를 잴 수 없는 대상의 밑줄 · 테두리에 쓴다
 export const boxOf = (c, ctx, sel, pad = 0) => c.serial(() => ctx.p.evaluate(({sel, pad}) => {
  const es = [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0);
@@ -293,7 +180,8 @@ export const penArea = (c, ctx, ...ats) => c.serial(() => ctx.p.evaluate(ats => 
 // ── 결과 화면을 VS Code 옆에 띄우기(9장 wv0902 「결과 화면을 옆에 띄워 상자의 행 수와 나란히 보인 뒤 돌아온다」) ──
 // 한 구간은 한 페이지에서 찍고(촬영준비 길 6) wv0902는 한 큐 안에서 Codex 답 → 결과 화면 → 다시 답으로 오가므로 둘째 페이지로 넘어갈 수 없다.
 // 그래서 녹화 전에 같은 녹화 브라우저의 임시 페이지에서 학생의 결과 화면(output/result.html)을 열어 「원자료 표가 이어지는 칸」 칸을 그림으로 찍어 두고(배율 2),
-// 말에 맞춰 그 그림을 VS Code 위, Codex 패널 왼쪽에 띄웠다가 걷는다. 그림은 그림 층(#recording-draw) 안에 두어 구간 시작의 그림 층 비우기에 함께 지워진다.
+// 말에 맞춰 그 그림을 VS Code 위, Codex 패널 왼쪽에 띄웠다가 걷는다. 그림은 그림 층의 「그림 한 장」(../draw.mjs image)이라 녹화에는 그려지지 않고(hidden) 합칠 때 얹힌다 —
+// 그림 파일은 take 폴더의 그림/<이름>.png에 남고 자리는 기록(drawings의 image)에 남는다.
 // 돌려주는 값: show(top) — top = 그림 위 끝의 CSS y, hide(), count(파일 이름) = 그 상자의 「N행」 글자 자리(강조 대상 {box}), on() = 떠 있는가.
 export async function resultInset(c, ctx) {
  const pg = await ctx.p.context().newPage();
@@ -311,32 +199,30 @@ export async function resultInset(c, ctx) {
    return {clip: {x: x0, y: S.y + scrollY, width: x1 - x0, height: S.height}, counts};
   });
   if (!m) throw Error('결과 화면에 「원자료 표가 이어지는 칸」 그림이 없음 — 첫 실행(python run.py)의 결과인지 본다');
-  png = (await pg.screenshot({clip: m.clip})).toString('base64');
+  png = await pg.screenshot({clip: m.clip});
  } finally { await pg.close(); }
- const id = 'wv-inset';
+ const id = 'wv-inset', file = '그림/' + id + '.png';
+ await fs.mkdir(ctx.out + '/그림', {recursive: true}); await fs.writeFile(ctx.out + '/' + file, png);
  let shown = null;
  const it = {
-  on: () => c.serial(() => ctx.p.evaluate(id => !!document.getElementById(id), id)),
+  on: () => shown != null,
   show: async top => {
-   shown = await c.serial(() => ctx.p.evaluate(({id, png, m, top}) => {
-    let r = document.getElementById('recording-draw');
-    if (!r) { r = document.createElement('div'); r.id = 'recording-draw'; r.setAttribute('aria-hidden', 'true'); r.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483646;overflow:hidden'; document.documentElement.append(r); }
-    const panel = document.querySelector('.part.auxiliarybar')?.getBoundingClientRect(); if (!panel?.width) throw Error('Codex 패널이 열려 있지 않음');
+   if (shown) throw Error(ctx.cueId + ': 결과 화면 그림이 이미 떠 있음 (segs/wv-common.mjs resultInset)');
+   // 자리: Codex 패널 왼쪽, 위 끝 top(화면 안으로 맞춤) — 폭은 패널 왼쪽 여백까지, 비율은 찍은 그림 그대로
+   const at = await c.serial(() => ctx.p.evaluate(({m, top}) => {
+    const panel = document.querySelector('.part.auxiliarybar')?.getBoundingClientRect(); if (!panel?.width) return null;
     const w = Math.min(m.clip.width, panel.x - 70), k = w / m.clip.width, h = m.clip.height * k, x = panel.x - 24 - w, y = Math.max(40, Math.min(top, innerHeight - h - 40));
-    const box = document.createElement('div'); box.id = id; box.dataset.inset = '1';
-    box.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 10px 44px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.25)`;
-    const img = document.createElement('img'); img.src = 'data:image/png;base64,' + png; img.style.cssText = `display:block;width:${w}px;height:${h}px`; box.append(img);
-    r.append(box); box.animate([{opacity: 0}, {opacity: 1}], {duration: 200});
-    return {x, y, k};
-   }, {id, png, m, top}));
-   await ctx.sleep(260);
+    return {x, y, w, h, k};
+   }, {m, top}));
+   if (!at) throw Error(ctx.cueId + ': Codex 패널이 열려 있지 않음 — 결과 화면 그림의 자리를 잴 수 없음 (segs/wv-common.mjs resultInset)');
+   await ctx.draw.image(id, {src: 'data:image/png;base64,' + png.toString('base64'), file, box: [at.x, at.y, at.w, at.h]});
+   shown = at;
    ctx.report?.push({cue: ctx.cueId, op: 'note', target: '결과 화면 그림 띄움', fail: false});
   },
   hide: async () => {
-   await ctx.draw?.end('결과 화면 그림 걷기');
-   const was = await c.serial(() => ctx.p.evaluate(id => { const e = document.getElementById(id); if (!e) return false; e.id = ''; e.animate([{opacity: 1}, {opacity: 0}], {duration: 200, fill: 'forwards'}).onfinish = () => e.remove(); return true; }, id));
-   if (!was) throw Error(ctx.cueId + ': 걷을 결과 화면 그림이 없음 (segs/wv-common.mjs resultInset)');
-   shown = null; await ctx.sleep(260);
+   if (!shown) throw Error(ctx.cueId + ': 걷을 결과 화면 그림이 없음 (segs/wv-common.mjs resultInset)');
+   await ctx.draw.imageHide(id);
+   shown = null;
    ctx.report?.push({cue: ctx.cueId, op: 'note', target: '결과 화면 그림 걷음', fail: false});
   },
   count: file => {
@@ -418,8 +304,6 @@ export async function cxScroll(c, ctx, spec, frac = 0.25, lazy = false) {
 }
 // Codex 답 칸의 빈 곳(비율 좌표)으로 화살표를 옮긴다 — 「답으로 돌아온다」
 export async function toAnswer(c, ctx, fx = 0.5, fy = 0.45) { const q = await c.codexPoint(fx, fy); await c.move(q.x, q.y); }
-// Codex 요청 입력칸의 상자(테두리로 짚는다)
-export const codexInput = async (c, ctx) => { const q = await codexEl(c, ctx, {input: true}); return em.box({x: q.x - q.w / 2, y: q.y - q.h / 2, w: q.w, h: q.h}); };
 // 초점이 있는 Codex 입력칸에 글을 한 번에 붙여 넣는다(대본 「붙여 넣는다」 — 영상 V-14 「긴 명령은 붙여넣는다」). 초점이 Codex에 없으면 넣지 않고 멈추고, 넣은 글이 입력칸에 보이는지 확인한다.
 export async function codexPaste(c, ctx, text) {
  const inCodex = () => c.serial(() => ctx.p.evaluate(() => { const a = document.activeElement; return !!a && (a.tagName === 'IFRAME' || !!a.closest('.part.auxiliarybar, .webview')); }));

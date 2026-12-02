@@ -4,6 +4,7 @@
 //   {id} 말만 · {id, at, steps: [[구절 | null | END, 조작], …]} 말하며 조작 · {hold: {…}} 답 · 터미널 기다림(기다림 말 포함) · {do: 조작} 말 사이의 조작.
 //   steps의 첫 조작은 at 구절에서, 다음 조작은 그 구절을 말하기 시작할 때(atPhrase), END는 그 큐의 말이 끝난 뒤에 한다. 구절이 큐 글에 차례대로 없으면 그 큐에서 멈춘다.
 // 녹화 답 · Codex가 쓴 파일 · 그 take의 결과 화면에 따라 달라지는 글은 맨 아래 FIND 표 한 곳에만 둔다. 지금 값은 완성본(graph-lab-completed.zip)과 강사 길로 돌린 결과 화면(판정/녹화모듈_07.md 「확인한 것」)의 글자다.
+// 크기 표시 기다림 · 답 칸 맨 아래로 · 결과 화면 짚기(R · see · pin) · 터미널 기다림(hold term) · 구간 끝은 ../단계조작.mjs(단계 실행기와 같은 조작)를 부른다.
 // 대상이 없거나 여럿이면 큐 id를 대며 멈춘다(건너뛰지 않는다).
 // 리허설 전용 스위치(녹화에 주면 멈춘다): WG_NOSEND=1 = Codex 요청 구간에서 부탁 글을 넣고 보내기 직전까지 해 보고 보내지 않는다(학생 역 계정 한도를 쓰지 않는다). 보내는 자리에서 넣은 글을 지워 다음 구간을 빈 입력칸에서 잇게 하고,
 //   보낸 적이 없어 화면에 없는 Codex 답 · 말풍선을 짚는 조작(X · XK · XR · XL)은 하지 않고 기록만 남긴다(답은 녹화에서 처음 짚는다 — 답을 짚는 걸음은 늘 다음 부탁을 보내기 전이라, 녹화에서 못 찾고 멈춰도 보낸 부탁이 헛되지 않는다) ·
@@ -11,7 +12,9 @@
 // 녹화 전용: WG_FROM=<큐 id> · WG_UNTIL=<큐 id> = 한 구간을 여러 take로 나눠 찍는다 — 그 큐부터 · 그 큐(와 바로 뒤의 기다림)까지만 돈다. 녹화한 답을 보고 말을 맞춰야 하는 큐가 같은 구간 뒤쪽에 있을 때.
 // WG_NOCMD=1 = 터미널 명령을 치지 않고 그 자리만 센다(터미널 글은 되돌리기가 되살리지 않는다 — wg-state.mjs. 명령을 건너뛴 뒤의 터미널 출력 짚기와 터미널 기다림은 확인하지 않고 기록만 남긴다).
 import fs from 'node:fs/promises';
-import {labUi, atPhrase, em, LABS, PAUSE, termLine, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexType, askAlong, cutPairs, asksIn, codexSubmit, codexDone, noteSent, lastSent, newTerminal, resultView, page as resultPage, edScrollX, codexScrollX, composerText, zoneInPage} from './lab-common.mjs';
+import {labUi, atPhrase, em, LABS, PAUSE, termLine, codexEl, codexBoxes, codexView, codexScrollInto, codexFocus, codexType, askAlong, cutPairs, asksIn, codexSubmit, codexDone, noteSent, lastSent, newTerminal, resultView, page as resultPage, edScrollX, codexScrollX, composerText, zoneInPage, speechEnd, rest, answerDone, answerPass, faint} from './lab-common.mjs';
+import {크기표시기다림, 답끝으로, 결과보이기, 결과짚기, 터미널기다림, 끝맺기} from '../단계조작.mjs';   // 크기 표시 · 답 칸 맨 아래로 · 결과 화면 · 터미널 기다림 · 구간 끝은 단계조작 한 곳 — 여기에는 이 편의 꼴로 부르는 감싸기만
+export {speechEnd};
 
 export const LAB = LABS.wg.dir, ROOT = LAB.slice(0, LAB.lastIndexOf('/'));
 export const RESULT = resultPage(LAB);
@@ -23,9 +26,9 @@ const SINCE = ROOT + '/_wg-since.json';   // 마지막으로 보낸 부탁: {seg
 const who = ctx => ctx.cueId ?? '(큐 밖)';
 const stop = (ctx, why) => { throw Error(who(ctx) + ': ' + why + ' (segs/wg-common.mjs)'); };
 const rep = (ctx, o) => ctx.report?.push({cue: ctx.cueId, fail: false, ...o});
-export const speechEnd = async ctx => { const q = ctx.__cue; if (q && !ctx.rehearsal && q.t0 != null) { const w = q.t0 + q.dur - Date.now(); if (w > 0) await ctx.sleep(w); } };
+// speechEnd(ctx) = 지금 큐의 말이 끝난 뒤에 할 조작 앞(lab-common.mjs — 녹화는 기다리지 않고 닻 speech_end를 남긴다). steps의 END가 부른다.
 // 말만 하는 큐는 labUi가 「지금 큐」를 바꾸지 않는다 — 기다림 말(hold)이 앞 말의 끝을 알 수 있게 여기서 적어 둔다.
-const markSaid = async (ctx, id) => { ctx.__cue = {id, text: '', from: 0, t0: Date.now(), dur: ctx.rehearsal ? 0 : JSON.parse(await fs.readFile(ctx.audio + '/' + id + '.json', 'utf8')).duration_ms}; };
+const markSaid = async (ctx, id) => { ctx.__cue = {id, text: '', from: 0, t0: Date.now(), dur: 0}; };
 const pointerAt = (c, ctx) => c.serial(() => ctx.p.evaluate(() => { const r = document.getElementById('recording-pointer')?.getBoundingClientRect(); return r ? {x: r.x, y: r.y} : null; }));
 
 // ── 구간 틀 ── spec = {name, page(0 웹 VS Code · 1 결과 화면), kind(say · ask · view · run), first(결과 화면을 처음 여는 구간의 제목 앞머리), check(녹화 전 시작 상태 확인), cues, next}
@@ -40,7 +43,7 @@ export const seg = spec => {
   const ptr = spec.ptr ?? (spec.page ? {x: 1400, y: 300} : {x: 900, y: 460});
   if (spec.page === 1 && spec.first) { const at = await pointerAt(c, ctx); await resultView(c, ctx, LAB, spec.first); await c.installPointer(at ?? ptr); }   // 첫 결과 화면: 녹화 전에 열고, 앞 구간이 끝난 자리에 화살표를 다시 놓는다
   else if (spec.page === 1 && decodeURI(url) !== RESULT) throw Error(spec.name + ': 둘째 페이지에 이 랩의 결과 화면이 열려 있지 않음 — SEG=' + spec.name + ' ./run.sh reset wg-reset.mjs');
-  if (!spec.page) await settle(c, ctx);
+  if (!spec.page) await 크기표시기다림(c, ctx);
   await spec.check?.(c, ctx);
   // 길잡이(spec.guide — 'g1' | 'g2' | 'g3' = 그 칸에 동그라미, null = 동그라미 없이, 안 주면 띄우지 않는다)와 글상자(spec.note = {lines, at, title})를 앞 구간 끝과 같게 녹화 전에 다시 띄운다
   let skip = null, from = process.env.WG_FROM || null, until = process.env.WG_UNTIL || null;
@@ -63,7 +66,7 @@ export const seg = spec => {
    if (q.do) { await q.do(c, ctx); continue; }
    if (q.hold) { await hold(c, ctx, q.hold); continue; }
    // q.before = 말을 시작하기 전의 조작(결과 화면의 F5). 말의 첫 구절에 F5를 걸면 새로 읽기에 1~2초가 걸려 옛 결과 위에서 새 결과를 말한다(06-2 화면 대조 r1 — 8곳) — 한 박자 쉬고 조작한 뒤, 새 결과가 선 다음에 말한다
-   if (q.before) { if (!ctx.rehearsal) await ctx.sleep(300); await q.before(c, ctx); if (!ctx.rehearsal) await ctx.sleep(600); }
+   if (q.before) { await rest(ctx, 300); await q.before(c, ctx); await rest(ctx, 600); }   // 녹화는 자지 않고 닻 rest로 남긴다
    if (!q.steps) { await ctx.say(q.id, null, q.opt); await markSaid(ctx, q.id); continue; }
    await ctx.say(q.id, async () => { for (const [ph, act] of q.steps) { if (ph === END) await speechEnd(ctx); else if (ph != null) await atPhrase(ctx, ph); await act(c, ctx); } }, {at: q.at, ...q.opt});
   }
@@ -71,29 +74,17 @@ export const seg = spec => {
    if ((await c.serial(() => codexScrollX(ctx.p))).length) throw Error(spec.name + ': 구간 끝에 Codex 답의 표가 옆으로 굴려진 채 남음 — 그 구간 안에서 왼쪽 끝으로 돌려놓는다 (segs/wg-common.mjs)');
    if (await c.serial(() => ctx.p.evaluate(edScrollX)) > 0.5) throw Error(spec.name + ': 구간 끝에 편집기가 옆으로 굴려진 채 남음 — 그 구간 안에서 왼쪽 끝으로 돌려놓는다 (segs/wg-common.mjs)');
   }
-  // 구간 끝: 마지막 말이 끝나고 꼬리를 둔 뒤 남은 강조 · 길잡이 · 글상자를 걷는다. cut = 걷기 직전 시각(encode.py가 거기까지만 쓴다 — 다음 구간이 녹화 전에 같은 그림을 다시 띄우므로 이음새에서 그림이 깜빡이지 않는다)
-  await speechEnd(ctx); if (!ctx.rehearsal) await ctx.sleep(PAUSE.tail);
-  const open0 = ctx.draw.marks.filter(h => h.end == null), n0 = ctx.draw.log.length, left = ctx.draw.left();
-  await c.clearEmph();
-  if (left.some(x => x.includes('펜 그림'))) { if (!left.some(x => x.includes(GUIDE.id))) throw Error(spec.name + ': 구간 끝에 길잡이가 아닌 ' + left.join(' · ') + '이 떠 있음 — 그 큐 안에서 걷는다 (segs/wg-common.mjs)'); await c.pen(GUIDE).hide(); }
-  if (left.includes('글상자')) await c.note(null);
-  const times = [...open0.map(h => h.end), ...ctx.draw.log.slice(n0).map(l => l.time)].filter(t => t != null), cut = times.length ? Math.max(0, Math.round(Math.min(...times) - 40)) : null;
+  // 구간 끝: 말 끝과 구간 끝을 적고(../단계조작.mjs 끝맺기 — 녹화의 닻 speech_end · seg_end) 남은 강조 · 길잡이 · 글상자를 걷는다. cut = 구간 끝 닻(합칠 때 그 자리에 꼬리 PAUSE.tail을 더 보인 뒤가 끝 —
+  // 다음 구간이 녹화 전에 같은 그림을 다시 띄우므로 이음새에서 그림이 깜빡이지 않는다). 걷는 그림은 녹화 화면에 그려지지 않으므로 자를 자리 뒤의 기록에만 남는다.
+  const left = ctx.draw.left(), pen = left.some(x => x.includes('펜 그림'));
+  if (pen && !left.some(x => x.includes(GUIDE.id))) throw Error(spec.name + ': 구간 끝에 길잡이가 아닌 ' + left.join(' · ') + '이 떠 있음 — 그 큐 안에서 걷는다 (segs/wg-common.mjs)');
+  const cut = await 끝맺기(c, ctx, pen ? [c.pen(GUIDE)] : []);
   return {segment: spec.name, cut, next: spec.next ?? '', aiRequests: w.asks, ...(w.ans ? {answer: w.ans.message, codexMs: w.ans.ms, used: w.ans.used} : {}), waitLines: w.waited, ...(w.nosend ? {nosend: true} : {})};
  };
  run.spec = spec; return run;
 };
 export const all = (...acts) => async (c, ctx) => { for (const a of acts) await a(c, ctx); };
-export const pause = ms => async (c, ctx) => { if (!ctx.rehearsal) await ctx.sleep(ms); };
-// 녹화가 시작할 때 다시 건 화면 크기 때문에 터미널 가운데에 「125 x 22」 같은 크기 표시가 잠깐 뜬다(촬영준비 「함정」) — 그 글이 사라진 뒤 녹화를 시작한다.
-async function settle(c, ctx) {
- await ctx.sleep(1200);
- for (let n = 0; n < 40; n++) {
-  const shown = await c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.part.panel *')].some(e => !e.children.length && /^\s*\d+\s*x\s*\d+\s*$/.test(e.textContent) && e.getBoundingClientRect().width > 0 && getComputedStyle(e).opacity !== '0')));   // 다 사라진 표시는 투명(opacity 0)으로 남는다(07 13c — 터미널 크기를 고정했다 푼 뒤)
-  if (!shown) return;
-  await ctx.sleep(250);
- }
- throw Error('터미널 크기 표시(「N x N」)가 10초 뒤에도 남아 있음 (segs/wg-common.mjs settle)');
-}
+export const pause = ms => async (c, ctx) => { await rest(ctx, ms); };   // 말에 맞춘 쉼(녹화는 자지 않고 닻 rest로 남긴다)
 
 // ── 글자 자리 재기: roots(CSS) 안에서 phrase가 차지한 자리(줄마다 상자 하나). 바깥 문서와 Codex 웹뷰 프레임 안에서 같은 함수를 돌린다. 빈칸은 줄바꿈 없는 빈칸(편집기 · 터미널)을 보통 빈칸과 같게 본다 ──
 export const textHits = ({roots, phrase}) => {
@@ -118,21 +109,10 @@ const byPlace = hs => hs.sort((a, b) => a[0][1] - b[0][1] || a[0][0] - b[0][0]);
 const union = rs => { const x = Math.min(...rs.map(r => r[0])), y = Math.min(...rs.map(r => r[1])); return {x, y, w: Math.max(...rs.map(r => r[0] + r[2])) - x, h: Math.max(...rs.map(r => r[1] + r[3])) - y}; };
 
 // ── 강조 · 글상자 · 펜 그림 ── 모양은 영상 V-11(띠 band · 밑줄 underline · 테두리 box · 동그라미 circle). o.faint = 대본의 「흐린 …」.
-// 그림 층(../draw.mjs)에 흐린 모양이 없어, 방금 그린 강조의 색만 옅게 바꾼다(06-1 wv-common.mjs의 faint와 같은 방법 — 공용 도구로 옮길 거리, 판정/녹화모듈_07.md).
+// 흐린 강조는 lab-common faint(그림 층의 faint — 기록에 faint: true로 남아 합칠 때도 흐리게 얹힌다).
 export async function emph(c, ctx, target, shape = 'band', o = {}) {
- await c.emph(target, {shape, ...(o.keep != null ? {keep: o.keep} : {}), ...(o.phrase ? {phrase: o.phrase} : {}), ...(o.at ? {at: o.at} : {})});
- if (!o.faint) return;
- const ok = await c.serial(() => ctx.p.evaluate(() => {
-  const g = [...document.querySelectorAll('#recording-draw [data-mark]')].pop(); if (!g) return false;
-  for (const e of g.children) {
-   if (e.style.borderTopWidth) e.style.borderColor = 'rgba(229,57,53,0.4)';
-   else if (e.style.backgroundColor.startsWith('rgba(255, 214, 0')) e.style.backgroundColor = 'rgba(255,214,0,0.2)';
-   else e.style.backgroundColor = 'rgba(229,57,53,0.4)';
-  }
-  return true;
- }));
- if (!ok) stop(ctx, '흐리게 할 강조가 화면에 없음');
- rep(ctx, {op: 'emph', target: '흐리게'});
+ const opt = {shape, ...(o.keep != null ? {keep: o.keep} : {}), ...(o.phrase ? {phrase: o.phrase} : {}), ...(o.at ? {at: o.at} : {})};
+ await (o.faint ? faint(c, ctx, target, opt) : c.emph(target, opt));
 }
 export const E = (target, shape = 'band', o = {}) => (c, ctx) => emph(c, ctx, target, shape, o);
 export const clr = c => c.clearEmph();
@@ -306,13 +286,12 @@ export const ran = ({timeout = 60000, after = PAUSE.result} = {}) => async (c, c
   if (Date.now() - t0 > timeout) stop(ctx, '명령이 ' + timeout / 1000 + '초 안에 끝나지 않음(결과 파일 ' + (m >= t0 - 300 ? '새로 씀' : '그대로') + ', 터미널 끝 줄 「' + last.slice(-60) + '」)');
   await ctx.sleep(200);
  }
- await ctx.sleep(after);
+ if (ctx.silent) await rest(ctx, after); else await ctx.sleep(after);   // 녹화: 결과 뒤 쉼은 닻 rest로(합칠 때 쉰다)
 };
 export const T = (has, shape = 'underline', o = {}) => async (c, ctx) => {
  if (ctx.__wg.nocmd) { rep(ctx, {op: 'emph', target: '터미널 「' + has + '」(WG_NOCMD — 명령을 치지 않아 확인하지 않음)'}); return; }
  await emph(c, ctx, em.term(has), shape, o);
 };
-const termHas = async (c, ctx, text) => (await termRows(c, ctx)).some(r => r.includes(text));
 // 터미널이 보이지 않으면 위 메뉴 줄로 새로 연다(폴더를 다시 연 뒤 — 13장).
 export const termEnsure = async (c, ctx) => { if (await c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper')].some(w => w.checkVisibility())))) return; await newTerminal(c, ctx); await ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div")].some(d => d.textContent.includes(' + JSON.stringify(PROMPT) + '))', 20000); };
 
@@ -363,17 +342,11 @@ export const send = async (c, ctx) => {
   if (await c.serial(() => ctx.p.evaluate(zoneInPage)) !== 'codex') stop(ctx, 'WG_NOSEND: 넣은 부탁 글을 지우려는데 입력 초점이 Codex가 아님');
   await c.serial(() => ctx.p.keyboard.press('Control+a')); await c.serial(() => ctx.p.keyboard.press('Backspace')); await ctx.sleep(300);
   if (await composerText(ctx)) stop(ctx, 'WG_NOSEND: 넣은 부탁 글이 입력칸에서 지워지지 않음');
-  await toBottom(c, ctx); return; }
+  await 답끝으로(c, ctx); return; }
  w.since = await codexSubmit(c, ctx); w.asks++; w.ans = null;
  await fs.writeFile(SINCE, JSON.stringify({seg: ctx.__wgSeg, cue: ctx.cueId, since: w.since, head: lastSent()?.since === w.since ? lastSent().head : null}));   // head = 보낸 부탁의 머리 글(lab-common codexDone이 그 대화만 읽게)
- await toBottom(c, ctx);
+ await 답끝으로(c, ctx);
 };
-// 답 칸을 맨 아래까지 굴린다(화살표를 답 칸 가운데로 옮긴 뒤 휠 — 굴리는 것은 말하지 않는다). 더 굴러가지 않으면 끝이다(06-2 wo-common.mjs toBottom과 같다).
-export async function toBottom(c, ctx) {
- const v = await codexView(c, ctx); await c.move(v.x, (v.top + v.bottom) / 2);
- for (let k = 0; k < 6; k++) { await c.serial(() => ctx.p.mouse.wheel(0, 3000)); await ctx.sleep(150); }
- await ctx.sleep(300);
-}
 const frameHits = async (c, ctx, roots, phrase) => c.serial(async () => {
  const out = [];
  for (const f of ctx.p.frames()) {
@@ -463,6 +436,8 @@ const approve = async (c, ctx, h) => {
  return true;
 };
 // hold = {lines: [기다림 말 큐 …], term: '터미널에 뜰 글'(없으면 Codex 답), allow: [이 부탁이 쓰는 기능 파일 이름 …], approveCue: true(이 구간의 큐 표에 wg0415가 있다), timeout(ms)}
+// 녹화: 기다림 말은 말하지 않고 닻 wait_start {lines, term?}에 남기고(합칠 때 기다린 때와 말 길이로 넣을 말을 정한다), 기다림이 끝나면 닻 answer_done(터미널 기다림이면 term)을 남긴다.
+// 터미널 기다림은 ../단계조작.mjs 터미널기다림(앞 enter가 친 때부터 센다). Codex 답이면 답을 위에서 아래로 한 번 굴려 글 지도를 남긴다(lab-common answerPass). 끝난 뒤 쉼은 닻 rest로 남긴다.
 async function hold(c, ctx, h) {
  const w = ctx.__wg;
  if (h.term ? w.nocmd : w.nosend) {   // 리허설(WG_NOSEND=1 · WG_NOCMD=1): 보내거나 치지 않았으니 기다리지 않고, 큐 수를 맞추려고 기다림 말을 말로만 센다
@@ -470,94 +445,35 @@ async function hold(c, ctx, h) {
   if (h.approveCue) { await ctx.say(UI.approveCue); w.waited.push(UI.approveCue); }
   return;
  }
- if (!h.term && !w.since) stop(ctx, 'hold 앞에 send가 없음');
- const done = async () => h.term ? termHas(c, ctx, h.term) : (w.ans = await codexDone(w.since).then(r => r.done ? r : null)) != null;
- let said = false;
- for (const id of h.lines ?? []) {
-  const q = ctx.__cue; if (q && !ctx.rehearsal && q.t0 != null) { const t = q.t0 + q.dur + PAUSE.cue - Date.now(); if (t > 0) await ctx.sleep(t); }
-  if (!h.term && await approve(c, ctx, h)) continue;
-  if (!ctx.rehearsal && await done()) break;
-  await ctx.say(id, null, {gap: 0}); await markSaid(ctx, id); w.waited.push(id); said = true;
+ if (h.term) {
+  if (h.allow || h.approveCue) stop(ctx, '터미널 기다림에는 승인 창이 없다 — allow · approveCue는 Codex 답 기다림에만 준다');
+  await 터미널기다림(c, ctx, w.ran, h.term, h.lines ?? [], h.timeout ?? 420000);
+  if (!ctx.silent) for (const id of h.lines ?? []) { await markSaid(ctx, id); w.waited.push(id); }   // 리허설은 기다림 말을 말로 셌다 — 이 구간 결과의 waitLines에 싣는다
+  return;
  }
- if (said) await speechEnd(ctx);
+ if (!w.since) stop(ctx, 'hold 앞에 send가 없음');
+ const done = async () => (w.ans = await codexDone(w.since).then(r => r.done ? r : null)) != null;
+ if (ctx.silent) ctx.anchor('wait_start', {lines: [...(h.lines ?? [])], since: ctx.rec(w.since)});   // 기다림을 센 처음: 부탁을 보낸 때
+ else for (const id of h.lines ?? []) {   // 리허설: 기다림 말도 조작 검사에 세려고 늘 말한다
+  if (await approve(c, ctx, h)) continue;
+  await ctx.say(id, null); await markSaid(ctx, id); w.waited.push(id);
+ }
  for (const t0 = Date.now(), limit = h.timeout ?? 420000; !(await done());) {
-  if (!h.term) await approve(c, ctx, h);
-  if (Date.now() - t0 > limit) stop(ctx, (h.term ? '터미널에 「' + h.term + '」이 ' : 'Codex 답이 ') + limit / 1000 + '초 안에 오지 않음');
+  await approve(c, ctx, h);
+  if (Date.now() - t0 > limit) stop(ctx, 'Codex 답이 ' + limit / 1000 + '초 안에 오지 않음');
   await ctx.sleep(1000);
  }
+ if (ctx.silent) { answerDone(ctx, w.since, w.ans); await answerPass(ctx); }
  if (h.approveCue && ctx.rehearsal && !w.waited.includes(UI.approveCue)) { await ctx.say(UI.approveCue); w.waited.push(UI.approveCue); }
- if (!h.term && ctx.rehearsal) await fs.writeFile(ctx.out + '/답.md', w.ans.message ?? '');
- await ctx.sleep(PAUSE.result);
+ if (ctx.rehearsal) await fs.writeFile(ctx.out + '/답.md', w.ans.message ?? '');
+ if (ctx.silent) await rest(ctx, PAUSE.result); else await ctx.sleep(PAUSE.result);
 }
 
-// ── 결과 화면(둘째 페이지) ── 대상 spec(아래 rfind): top(맨 위 머리) | sec(제목 h3에 든 글 — 그 칸, 「자세히 보기」 안 표 포함) · card(카드 제목 글, cardHas면 든 글) · cmp(대조 표의 둘째 칸 「물은 값 → 볼_열」) · row(표의 첫 칸 글) · bar(막대 이름, col a | b) · barcol(막대 한 줄 a | b — 머리와 그 칸의 막대 모두) · td(그 줄의 몇째 칸) · css(그 안의 요소) · has(든 글) · exact(같은 글) · nth · phrase(그 요소 안의 구절).
+// ── 결과 화면(둘째 페이지) ── 대상 spec의 꼴(top · sec · card · cardHas · cmp · row · td · bar · col · barcol · css · has · exact · nth · phrase)은 ../단계조작.mjs 결과찾기 머리말.
 // 밑줄 · 띠는 글자 자리(구절이 있으면 구절), 테두리 · 동그라미는 요소 상자에 그린다.
-export const rfind = s => {
- const norm = t => (t ?? '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
- const vis = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && e.checkVisibility({checkVisibilityCSS: true}); };
- let scopes = [document];
- if (s.top) scopes = [document.querySelector('main > header')];
- else if (s.sec != null) scopes = [...document.querySelectorAll('main > section, details.more .in')].filter(x => norm(x.querySelector('h3')?.textContent).includes(s.sec));
- let es = [];
- for (const sc of scopes) {
-  if (!sc) continue;
-  let base = [sc];
-  if (s.card != null) base = [...sc.querySelectorAll('.cards .card')].filter(cd => { const t = norm(cd.querySelector('.ch b')?.textContent); return s.cardHas ? t.includes(s.card) : t === s.card; });
-  if (s.cmp != null) base = [...sc.querySelectorAll('.tbl.cmp tbody tr')].filter(tr => norm(tr.cells[1]?.textContent) === s.cmp);
-  if (s.row != null) base = [...sc.querySelectorAll('tbody tr')].filter(tr => norm(tr.cells[0]?.textContent) === s.row);
-  if (s.td != null) base = base.map(tr => tr.cells?.[s.td]).filter(Boolean);
-  if (s.barcol != null) { const k = s.barcol === 'a' ? 0 : 1; base = [...sc.querySelectorAll('.bars')].map(bs => [bs.querySelectorAll('.bh')[k], ...[...bs.querySelectorAll('.bn')].map(n => k ? n.nextElementSibling?.nextElementSibling : n.nextElementSibling)].filter(Boolean)); }
-  if (s.bar != null) base = [...sc.querySelectorAll('.bars .bn')].filter(b => norm(b.textContent) === s.bar).map(b => s.col === 'a' ? b.nextElementSibling : s.col === 'b' ? b.nextElementSibling?.nextElementSibling : b).map(x => s.col ? x?.querySelector('em') : x).filter(Boolean);
-  if (s.barcol != null) { es.push(...base); continue; }
-  for (const b of base) es.push(...(s.css ? b.querySelectorAll(s.css) : [b]));
- }
- if (s.barcol != null) {   // 막대 한 줄(머리와 그 칸의 막대 모두) — 묶음 하나의 상자
-  const col = es.find(Array.isArray); if (!col || es.length !== 1) return {n: es.length};
-  const rs = col.map(e => e.getBoundingClientRect()), x = Math.min(...rs.map(r => r.left)), y = Math.min(...rs.map(r => r.top)), box = [x, y, Math.max(...rs.map(r => r.right)) - x, Math.max(...rs.map(r => r.bottom)) - y];
-  return {n: 1, box, rects: [box], vh: innerHeight, top: scrollY};
- }
- es = [...new Set(es)].filter(vis);
- if (s.has != null) es = es.filter(e => norm(e.textContent).includes(s.has));
- if (s.exact != null) es = es.filter(e => norm(e.textContent) === s.exact);
- if (s.nth != null) es = es.length ? [es.at(s.nth)].filter(Boolean) : [];
- if (es.length !== 1) return {n: es.length};
- const e = es[0], b = e.getBoundingClientRect();
- const merge = rs => { const ls = []; for (const q of rs) { if (q.width <= 0 || q.height <= 0) continue; const m = q.top + q.height / 2, l = ls.find(l => m > l[1] && m < l[3]); if (l) { l[0] = Math.min(l[0], q.left); l[1] = Math.min(l[1], q.top); l[2] = Math.max(l[2], q.right); l[3] = Math.max(l[3], q.bottom); } else ls.push([q.left, q.top, q.right, q.bottom]); } return ls.map(l => [l[0], l[1], l[2] - l[0], l[3] - l[1]]); };
- const g = document.createRange();
- if (s.phrase != null) {
-  const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), raw = []; let flat = '', map = [], sp = true;
-  for (let n; (n = w.nextNode());) for (let i = 0; i < n.data.length; i++) { const ch = n.data[i].replace(/\u00a0/, ' '); if (/\s/.test(ch)) { if (sp) continue; sp = true; flat += ' '; map.push([n, i]); } else { sp = false; flat += ch; map.push([n, i]); } }
-  const want = norm(s.phrase), at = flat.indexOf(want);
-  if (at < 0 || flat.indexOf(want, at + 1) >= 0) return {n: -1, why: '구절 「' + s.phrase + '」이 대상 안에 ' + (at < 0 ? 0 : '여러') + '번'};
-  g.setStart(map[at][0], map[at][1]); const z = map[at + want.length - 1]; g.setEnd(z[0], z[1] + 1);
- } else g.selectNodeContents(e);
- const rects = merge([...g.getClientRects()]);
- return {n: 1, box: [b.x, b.y, b.width, b.height], rects, vh: innerHeight, top: scrollY};
-};
-const rnow = (c, ctx, spec) => c.serial(() => ctx.p.evaluate(rfind, spec));
-// 대상이 화면 안(위 70px · 아래 70px 여백)에 다 들어올 때까지 휠로 굴린다. at = 'top'이면 화면 위쪽에 둔다.
-export const see = (spec, o = {}) => async (c, ctx) => {
- let last = null;
- for (let n = 0; n < 40; n++) {
-  const r = await rnow(c, ctx, spec);
-  if (r.n !== 1) stop(ctx, '결과 화면에 보이는 대상이 ' + r.n + '개' + (r.why ? '(' + r.why + ')' : '') + ' — ' + JSON.stringify(spec) + ' — 그 take의 결과 화면에 맞춰 FIND 표를 고친다');
-  const u = union(r.rects.length ? r.rects : [r.box]), H = o.box ? r.box[3] : u.h, Y = o.box ? r.box[1] : u.y;
-  const lo = 70, hi = Math.max(lo, r.vh - H - 70), want = o.at === 'top' ? lo : Math.min(hi, r.vh * 0.3);
-  const ok = o.at === 'top' ? Math.abs(Y - lo) < 30 : (Y >= lo && Y <= hi);
-  const stuck = last !== null && Math.abs(r.top - last) < 1;
-  if (ok || (stuck && Y >= 0 && Y + H <= r.vh)) return r;
-  if (stuck) stop(ctx, '결과 화면을 굴려도 대상이 화면 안에 다 들어오지 않음(높이 ' + Math.round(H) + 'px) — ' + JSON.stringify(spec));
-  last = r.top; await c.clearEmph();
-  await c.serial(() => ctx.p.mouse.wheel(0, Math.max(-600, Math.min(600, Y - want)))); await ctx.sleep(450);
- }
- stop(ctx, '결과 화면에서 대상이 자리를 잡지 못함 — ' + JSON.stringify(spec));
-};
-export const R = (spec, shape = 'underline', o = {}) => async (c, ctx) => {
- const boxy = (shape === 'box' || shape === 'circle') && spec.phrase == null;
- if (!o.keep) await see(spec, {box: boxy})(c, ctx);
- const r = await rnow(c, ctx, spec); if (r.n !== 1) stop(ctx, '결과 화면 대상이 ' + r.n + '개 — ' + JSON.stringify(spec));
- await emph(c, ctx, boxy ? {box: r.box} : {rects: r.rects}, shape, o);
-};
+// 대상이 화면 안(위 70px · 아래 70px 여백)에 다 들어올 때까지 휠로 굴린다. o = {box(요소 상자로 잰다), at: 'top'(화면 위쪽에 둔다)} — ../단계조작.mjs 결과보이기. 돌려주는 값 = 그 대상의 잼.
+export const see = (spec, o = {}) => (c, ctx) => 결과보이기(c, ctx, spec, o);
+export const R = (spec, shape = 'underline', o = {}) => (c, ctx) => 결과짚기(c, ctx, spec, shape, o);   // o = {keep, scroll, point, at, faint} — ../단계조작.mjs 결과짚기
 export const pin = spec => async (c, ctx) => { await see(spec, {at: 'top', box: true})(c, ctx); };
 // 학생의 F5: 결과 화면을 다시 읽고(촬영준비 길 6) 제목을 확인한 뒤 화살표를 그 자리에 다시 놓는다. 굴려 둔 자리는 남으므로 맨 위로 휠을 굴린다(말하지 않는 스크롤 — 영상 V-14).
 export const f5 = title => async (c, ctx) => {

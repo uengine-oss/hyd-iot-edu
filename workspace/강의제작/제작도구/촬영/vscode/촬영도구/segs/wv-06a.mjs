@@ -2,8 +2,7 @@
 // 시작: 빈 Codex 새 대화가 보이는 화면(찍어 둔 wv05-r1의 끝 화면과 같게 — output이 접힌 채 선택됨, 편집기에 field_notes.md · equipment.csv(앞)). 끝: 같은 화면. Codex를 부르지 않는다.
 // 녹화 전(화면에 남지 않는다): 새 4장(wv-04a)의 첫 실행으로 생긴 output은 접혀 있지만 선택되지 않았다 — 찍어 둔 wv06a-b1 첫 화면은 output이 접힌 채 선택돼 있으므로
 // 접기 칸을 눌러 그 모습을 만들고, 화살표(run.sh가 앞 구간 wv05-r1:77800의 끝 자리에 그려 둔 것)를 그 자리로 되돌린다(settle과 같은 길).
-import {labUi} from './lab-common.mjs';
-import {pre, twistie} from './wv-common.mjs';
+import {labUi, pre, twistie} from './lab-common.mjs';
 
 export default async ctx => {
  const c = await labUi(ctx);

@@ -67,15 +67,28 @@ def match(a, rgb, msk, area, edge=False):
     if x1 < x0 or y1 < y0:
         return (np.inf, x0, y0)
     nx, ny = x1 - x0 + 1, y1 - y0 + 1
-    reg = np.zeros((ny + h - 1, nx + w - 1, 3), np.float32)
+    reg = np.zeros((3, ny + h - 1, nx + w - 1), np.float32)   # 빛깔 판마다 따로(마지막 축 3으로 더하면 느리다)
     ok = np.zeros((ny + h - 1, nx + w - 1), np.float32)
-    part = a[y0:y1 + h, x0:x1 + w].astype(np.float32)
-    reg[:part.shape[0], :part.shape[1]] = part
+    part = a[y0:y1 + h, x0:x1 + w]
+    reg[:, :part.shape[0], :part.shape[1]] = np.moveaxis(part, 2, 0)
     ok[:part.shape[0], :part.shape[1]] = 1
+    full = bool(ok.all())                                   # 찾는 범위가 모두 화면 안
     tot, cnt = np.zeros((ny, nx), np.float32), np.zeros((ny, nx), np.float32)
-    for dy, dx in zip(*np.nonzero(msk)):
-        tot += np.abs(reg[dy:dy + ny, dx:dx + nx] - rgb[dy, dx]).sum(axis=2) * ok[dy:dy + ny, dx:dx + nx]
-        cnt += ok[dy:dy + ny, dx:dx + nx]
+    ys, xs = np.nonzero(msk)
+    cols, inv = np.unique(rgb[ys, xs], axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    # 점마다의 차는 정수(0 ~ 765)이고 합도 2^24보다 작아 float32로 딱 맞으므로, 더하는 차례가 달라도 값이 같다 — 같은 빛깔의 점은 차 판을 한 번만 만든다
+    for k, c in enumerate(cols):
+        d = np.abs(reg[0] - c[0]); d += np.abs(reg[1] - c[1]); d += np.abs(reg[2] - c[2])
+        if not full:
+            d *= ok
+        for dy, dx in zip(ys[inv == k], xs[inv == k]):
+            tot += d[dy:dy + ny, dx:dx + nx]
+    if full:
+        cnt[:] = len(ys)
+    else:
+        for dy, dx in zip(ys, xs):
+            cnt += ok[dy:dy + ny, dx:dx + nx]
     e = np.where(cnt >= msk.sum() / 2, tot / (3 * np.maximum(cnt, 1)), np.inf)
     k = np.unravel_index(np.argmin(e), e.shape)
     return (float(e[k]), int(x0 + k[1]), int(y0 + k[0]))

@@ -1,7 +1,7 @@
 // 통합 2회차 06-1편 구간 11(첫 페이지 — 웹 VS Code): AGENTS.md를 열어 1행 · 3 · 4행 · 6행 · 7행을 짚는다(늘 지킬 당부는 파일로). Codex를 부르지 않는다.
 // 시작: 찍어 둔 wv-10의 끝 화면과 같게(갖춘 부탁의 답이 남은 Codex 대화, AGENTS.md는 닫힘). 끝: 앞 탭 AGENTS.md.
-import {labUi, atPhrase} from './lab-common.mjs';
-import {twistie, openFile, rows, gutter, answerScroll, pre} from './wv-common.mjs';
+import {labUi, atPhrase, twistie, openFile, gutter, pre} from './lab-common.mjs';
+import {rows, answerScroll} from './wv-common.mjs';
 const under = async (c, ctx, n, o = {}) => { const t = await rows(c, ctx, n); await c.emph(t, {shape: 'underline', at: await gutter(c, ctx, t), ...o}); };
 
 export default async ctx => {

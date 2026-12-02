@@ -2,8 +2,8 @@
 // 센서 표 2 · 12 · 22 · 32행 · 메모 17행(빈 줄)과 27행 → 답 끝 문단 · 빈 입력칸. Codex를 다시 부르지 않는다(촬영준비 길 9).
 // 시작: 찍어 둔 wv08-b2의 답이 선 화면(그 대화를 Codex 이력에서 다시 연다 — 그 대화는 옛 촬영 폴더 wvp-4f7cf853에 묶여 있다. 판정/도구기능_1130.md 「LABS 표」), 편집기에 field_notes.md · equipment.csv, data가 펴짐.
 // 답에 맞춘 표 A는 2026-11-28 본 촬영 답 wv08-b2의 글이다 — 대본 「녹화 답에 맞출 곳」대로 녹화 전에 그 화면과 같은지 본다. 답에 그 요소가 없거나 여럿이면 그 큐 id를 대며 멈춘다.
-import {labUi, atPhrase, em} from './lab-common.mjs';
-import {NOTE, note, openFile, rows, lineNo, editorShow, dataLines, faint, codexInput, resultInset, cxBox, cxRects, cxScroll, toAnswer, settle, answerScroll, speechEnd, pre, seam} from './wv-common.mjs';
+import {labUi, atPhrase, em, openFile, lineNo, editorShow, faint, codexInput, pre} from './lab-common.mjs';
+import {NOTE, note, rows, dataLines, resultInset, cxBox, cxRects, cxScroll, toAnswer, settle, answerScroll, speechEnd, seam} from './wv-common.mjs';
 const A = {
  top: ['h2', '파일 확인'],                                   // wv0951 끝난 답의 맨 위 제목
  allThere: ['p', '다섯 파일은 모두'], allPhrase: '다섯 파일은 모두 data/에 있습니다',   // wv0952 파일 확인 줄

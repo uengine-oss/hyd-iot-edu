@@ -1,6 +1,7 @@
 """06-1 8장 덮기 — 11-28에 찍은 8장 take(wv08-b2)에는 그 전에 찍다 만 갖춘 부탁 대화 둘이 남아, 강사가 그 부탁을 쓰기 전부터 화면에 그 글이 보인다.
 그 자리를 덮은 take wv08-b2p를 만든다(공통 C-6 「가린 자리를 바로 앞 화면의 같은 자리로 바꿔 끼우기」, 영상 V-2 「리허설이 남긴 상태」 — 2026-12-01 06-1 합성).
-사용(Git Bash): PYTHONUTF8=1 <py> 덮기_8장.py   — 촬영도구/합성.py가 이 편 폴더의 편.json 「굽기전」대로 굽기 전에 부른다. 부를 때마다 wv08-b2p를 지우고 같은 입력에서 같은 바이트로 다시 만든다.
+사용(Git Bash): PYTHONUTF8=1 <py> 덮기_8장.py   — 촬영도구/합성.py가 이 편 폴더의 편.json 「굽기전」대로 굽기 전에 부른다. 입력(이 스크립트 · wv08-b2 · wv07-b1 · wv06b-b1 ·
+  화살표.py · numpy · Pillow 판 — 촬영도구/얹기.py 손질지문)이 같고 덮기.json에 적은 쓴 파일이 그대로면 다시 만들지 않고, 아니면 wv08-b2p를 지우고 같은 입력에서 같은 바이트로 다시 만든다.
 - 바꾸지 않는 프레임은 새 take의 timing.json이 원래 take의 파일(../wv08-b2/frames/…)을 가리킨다. 바꾼 프레임만 wv08-b2p/frames/에 JPEG(품질 95)로 쓴다.
 - 1단계(「새 대화」 화면이 뜨기 전 — 그 대화와 답이 Codex 칸에 열려 있다): 칸 R 안을 7장 끝 화면(wv07-b1 — 막연한 부탁 대화)의 같은 칸으로 바꾼다. 화살표가
   7장과 같은 자리(8장 첫 이동 전)면 7장 끝 프레임 그대로, 화살표가 떠난 뒤에는 7장 끝 프레임에서 화살표 밑을 6장 뒤 take(wv06b-b1, 같은 대화 · 같은 굴림)의
@@ -71,6 +72,11 @@ CORE = MASK = None   # 화살표의 흰 몸통(모양) · 붙일 자리 — 아�
 t8, f8 = take(TAKE)
 t7, f7 = take(PREV)
 t6, f6 = take(PLATE)
+from 얹기 import 손질지문, 손질그대로   # 입력이 같으면 다시 만들지 않는다 — 지문 셈은 촬영도구/얹기.py 한 곳(덧그림 · 얹기와 같은 꼴)
+FP = 손질지문(__file__, [TAKE, PREV, PLATE], code=('화살표.py',))
+if 손질그대로(OUT, '덮기.json', FP):
+    print(f'덮기 그대로: {OUT} — 입력(이 스크립트 · {TAKE} · {PREV} · {PLATE} · 화살표.py)이 같고 쓴 파일이 그대로다(지문 {FP[:12]})')
+    sys.exit(0)
 P7 = img(PREV, f7[-1][0])                              # 7장 끝 화면(합성이 쓰는 끝 = take 끝)
 P8 = img(TAKE, at(f8, 0))                              # 8장 첫 화면
 F6 = img(PLATE, at(f6, PLATE_MS))
@@ -245,9 +251,12 @@ for f in t2['frames']:
     Image.fromarray(o.astype(np.uint8)).save(out / name, quality=95)
     f['file'] = name
     patched.append({'file': name, 'ms': round(x), 'stage': 1, 'pointer': list(hit[1:]), 'sha256': hashlib.sha256((out / name).read_bytes()).hexdigest()})
-(out / 'timing.json').write_bytes(json.dumps(t2, ensure_ascii=False, indent=1).encode('utf-8'))
+blob = json.dumps(t2, ensure_ascii=False, indent=1).encode('utf-8')
+(out / 'timing.json').write_bytes(blob)
 shutil.copy2(WORK / TAKE / 'end-state.json', out / 'end-state.json')
 (out / '덮기.json').write_bytes(json.dumps({
+    'fingerprint': FP, 'written': {'timing.json': hashlib.sha256(blob).hexdigest(), 'end-state.json': hashlib.sha256((out / 'end-state.json').read_bytes()).hexdigest(),
+                                   **{p['file']: p['sha256'] for p in patched}},
     'take': TAKE, 'prev_end': f"{PREV}/{f7[-1][0]['file']}", 'plate': f"{PLATE}/{at(f6, PLATE_MS)['file']}", 'R': R, 'B': B, 'E': E, 'pointer_at_start': [ax, ay],
     'click_ms': click, 'new_chat_ms': round(T_new), 'list_plate': f"{TAKE}/{at(f8, m2['end'] + 300)['file']}", 'list_rows': ROWS, 'list_shift_ms': round(T_shift), 'list_gone_ms': round(T_gone),
     'underline': {'cue': UL['cue'], 'start': UL['start'], 'end': UL['end'], 'band': BAND, 'clean': f"{TAKE}/{C3f['file']}", 'clean_ms': round(C3x)}, 'patched': patched, 'locate_worst': round(worst, 1),

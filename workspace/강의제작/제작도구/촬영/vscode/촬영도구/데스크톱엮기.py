@@ -2,19 +2,21 @@
 만든 것, 또는 ffmpeg gdigrab 녹화)를 그 큐들의 음성에 맞춰 엮어, encode.py가 그대로 읽는 take 폴더(1920×1080 프레임 · timing.json · end-state.json)를 만든다
 (영상 V-13 · V-14, 촬영준비 「데스크톱 장면」). 합성.py가 take 목록의 `=<엮기 json>` 줄마다 부른다.
 사용(Git Bash, 이 폴더에서 — 경로는 저장소 루트 기준):
-  FFMPEG=<ffmpeg> PYTHONUTF8=1 <py> 데스크톱엮기.py <엮기.json>                       — take를 만든다(같은 이름 폴더는 지우고 같은 입력에서 같은 바이트로 다시 만든다)
+  FFMPEG=<ffmpeg> PYTHONUTF8=1 <py> 데스크톱엮기.py <엮기.json>                       — take를 만든다. 입력(이 도구 · 엮기.json · 녹화 · 닻 큐의 음성 기록과 말시각 ·
+    큐 파일의 큐 차례 · ffmpeg 판 · numpy/Pillow 판 — 얹기.py 손질지문)이 같고 엮기.json에 적은 쓴 파일이 그대로면 다시 엮지 않고, 아니면 같은 이름 폴더를 지우고
+    같은 입력에서 같은 바이트로 다시 만든다(합성.py가 합칠 때마다 부른다)
   FFMPEG=<ffmpeg> PYTHONUTF8=1 <py> 데스크톱엮기.py --훑기 <녹화> [x,y,w,h] <그림 폴더>  — 닻을 고르려고: 화면이 바뀐 때와 자리를 찍고 그때마다 그림을 남긴다
 엮기.json = {"rec": 녹화, "take": 만들 take 이름, "cues": 그 편의 큐 파일, "crop": [x, y, w, h](16:9 — 작업 표시줄 · 가장자리를 뺀 자리, 1920×1080으로 맞춘다),
              "anchors": [{"cue": 큐 id, "at": "발화 속 구절", "ms": 그 구절을 말할 때 보일 녹화 시각(조작이 일어나는 때)}, …], "lead_ms"?, "tail_ms"?, "gap_ms"?, "keep_ms"?}
   사진엮기.py가 장면 json에서 이 파일을 쓴다(녹화를 직접 엮을 때만 손으로 쓴다).
-- 닻은 큐마다 하나 이상, 녹화 시각과 큐 차례가 모두 앞에서 뒤로다. 큐는 큐 파일의 차례 그대로 이어져야 한다. 구절의 말 시각은 <work>/말시각/<큐>.json(말시각.py)에서 읽는다.
+- 닻은 큐마다 하나 이상, 녹화 시각과 큐 차례가 모두 앞에서 뒤로다. 큐는 큐 파일의 차례 그대로 이어져야 한다. 구절의 말 시각은 말시각(닻셈.py 말시각_파일 — <work>/말시각/<큐>@<음성 sha256 앞 16자>.json)에서 읽는다.
 - 이웃한 두 닻 사이에 들어야 할 말 길이(같은 큐면 두 구절 사이, 다른 큐면 앞 큐 남은 말 + 큐 사이 쉼 gap_ms(기본 1300 — 영상 V-14) + 뒤 구절까지)보다
   녹화가 길면, 화면이 그대로인 동안(바뀐 점 STILL 이하가 이어진 때)만 앞뒤 keep_ms(기본 400)를 남기고 가운데를 덜어 낸다 — 화면이 바뀌는 동안은 자르지 않는다.
   녹화가 짧으면 그 사이에서 화면이 그대로인 때(뒤 닻에 가장 가까운 곳)를 멈춰 늘린다. 첫 닻 앞은 lead_ms(기본 1900 — 다른 take의 머리) + 첫 구절,
   끝 닻 뒤는 남은 말 + tail_ms(기본 600)다.
 - 멈추는 때: 큐 파일 · 음성 · 말 시각이 없음, 구절이 발화에 없음, 닻 차례가 어긋남, 같은 큐 안의 두 닻 사이를 화면이 바뀌는 동안이라 다 덜어 내지 못함(말이 조작과 어긋난다),
   늘릴 자리에 화면이 그대로인 때가 없음, crop이 16:9가 아님.
-- 남기는 것: <work>/<take>/(frames · timing.json · end-state.json · 엮기.json(쓴 값 · 덜어 낸 자리 · 늘린 자리 · 큐마다 말 시작과 큐 사이) · 엮기확인.jpg(닻마다 그 시각 앞뒤,
+- 남기는 것: <work>/<take>/(frames · timing.json · end-state.json · 엮기.json(입력 지문 · 쓴 파일 sha256 · 쓴 값 · 덜어 낸 자리 · 늘린 자리 · 큐마다 말 시작과 큐 사이) · 엮기확인.jpg(닻마다 그 시각 앞뒤,
   덜어 낸 자리마다 앞뒤)) · <work>/사용자녹화/첫프레임_<take>.png(이 장면의 첫 화면 — 앞 장의 펜 그림을 이 화면 위에 그릴 때 segs의 그림 경로로 준다)."""
 import hashlib, json, shutil, subprocess, sys
 from pathlib import Path
@@ -23,6 +25,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.stdout.reconfigure(encoding='utf-8')
 from common import ROOT, WORK, AUDIO, ffmpeg as find_ffmpeg
+from 닻셈 import 말시각_파일
+from 얹기 import 손질지문, 손질그대로                   # 입력이 같으면 다시 엮지 않는다 — 지문 셈은 얹기.py 한 곳(굽기전 손질과 같다)
 FPS, W, H, SW, SH = 30, 1920, 1080, 480, 270            # 프레임 · 바뀜을 재는 작은 크기(1/4)
 DT = 1000 / FPS
 STILL = 12                                              # 작은 크기에서 바뀐 점이 이 수 이하면 화면이 그대로다(입력 커서 깜박임 6점 · 작은 표시 9점 — 시험2 실측)
@@ -92,7 +96,7 @@ def skim(rec, crop, folder):   # --훑기: 바뀐 묶음(0.5초 넘게 쉬면 �
 
 def phrase_ms(cue, at):   # 큐 머리부터 그 구절을 말하는 때(ms) — 말시각.py 기록의 글자 자리 사이를 잇는다(segs/lab-common.mjs msAt과 같은 셈)
     a = json.loads((AUDIO / f'{cue}.json').read_text(encoding='utf-8'))
-    f = WORK / '말시각' / f'{cue}.json'
+    f = 말시각_파일(AUDIO, WORK / '말시각', cue)
     if not f.exists():
         fail(f'{cue}: 말 시각이 없다 — 촬영도구에서 FFMPEG=<ffmpeg> <py> 말시각.py {cue}')
     m = json.loads(f.read_text(encoding='utf-8'))
@@ -130,6 +134,12 @@ def build(spec_path):
     for a, b in zip(A, A[1:]):
         if a['cue'] == b['cue'] and b['q'] <= a['q']:
             fail(f"{a['cue']}: 같은 큐의 두 구절 차례가 발화와 다르다 — 「{a['at']}」 · 「{b['at']}」")
+    # 입력(이 도구 · 엮기 json · 녹화 · 닻 큐의 음성 기록과 말시각 · 큐 파일의 큐 차례 · ffmpeg 판)이 같고 엮기.json에 적은 쓴 파일이 그대로면 다시 엮지 않는다
+    ffv = subprocess.run([ffmpeg(), '-version'], capture_output=True, text=True, check=True).stdout.splitlines()[0]
+    fp = 손질지문(__file__, files=[spec_path, rec, *[AUDIO / f'{c}.json' for c in cues], *[(f'{c}.json', 말시각_파일(AUDIO, WORK / '말시각', c)) for c in cues]], extra=[' '.join(order), ffv])
+    if 손질그대로(take, '엮기.json', fp):
+        print(f'데스크톱 엮기 그대로: {take} — 입력(엮기 json · 녹화 · 닻 큐의 음성 기록과 말시각 · 큐 차례 · ffmpeg 판)이 같고 쓴 파일이 그대로다(지문 {fp[:12]})')
+        return
     ch = changes(rec, crop)
     n_rec = len(ch)
     still = [same for _, same in ch]
@@ -254,16 +264,19 @@ def build(spec_path):
               'result': {'desktop': True}}
     (out / 'timing.json').write_bytes(json.dumps(timing, ensure_ascii=False, indent=1).encode('utf-8'))
     (out / 'end-state.json').write_bytes(json.dumps({'url': 'desktop:' + rec.name, 'clicks': []}, ensure_ascii=False).encode('utf-8'))
+    pics = WORK / '사용자녹화'; pics.mkdir(exist_ok=True)
+    Image.fromarray(first_png).save(pics / f'첫프레임_{take}.png')
+    sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+    written = {f: sha(out / f) for f in ['timing.json', 'end-state.json', *[x['file'] for x in fl]]} | {f'../사용자녹화/첫프레임_{take}.png': sha(pics / f'첫프레임_{take}.png')}
     gaps = [round(b['time'] - (a['time'] + a['duration'])) for a, b in zip(acts, acts[1:])]
-    (out / '엮기.json').write_bytes(json.dumps({
+    (out / '엮기.json').write_bytes(json.dumps({   # 기록은 쓴 파일을 다 쓴 뒤 맨 끝에 — 중간에 멈추면 기록이 없어 다음에 다시 엮는다
+        'fingerprint': fp, 'written': written,
         'rec': spec['rec'], 'rec_sha256': hashlib.sha256(rec.read_bytes()).hexdigest(), 'cues': spec['cues'], 'crop': crop, 'lead_ms': lead, 'tail_ms': tail, 'gap_ms': gap, 'keep_ms': keep,
         'anchors': [{k: a[k] for k in ('cue', 'at', 'ms')} | {'phrase_ms': round(a['q']), 'take_ms': round(T(a['ms']))} for a in A],
         'cuts': [[round(c0), round(c1)] for c0, c1 in cuts], 'holds': [[round(at), round(d)] for at, d in holds],
         'speech': [{'id': a['id'], 'from': a['time'], 'to': a['time'] + a['duration']} for a in acts], 'gaps_ms': gaps,
         'left_unremoved_ms': [[w, round(v)] for w, v in rest], 'seam_points': seam, 'rec_ms': round(n_rec * DT), 'take_ms': round(end_T), 'frames': len(fl),
         'script_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}, ensure_ascii=False, indent=1).encode('utf-8'))
-    pics = WORK / '사용자녹화'; pics.mkdir(exist_ok=True)
-    Image.fromarray(first_png).save(pics / f'첫프레임_{take}.png')
     # 확인 그림: 닻마다 take 시각 앞 · 뒤 0.3초, 덜어 낸 자리마다 앞 · 뒤
     shown = lambda t: [f for f in fl if f['sourceTimestamp'] * 1000 <= t][-1]['file'] if fl[0]['sourceTimestamp'] * 1000 <= t else fl[0]['file']
     pairs = [(f"{a['cue']} 「{a['at']}」", T(a['ms']) - 300, T(a['ms']) + 300) for a in A] + [(f'덜어 냄 {c0 / 1000:.1f}~{c1 / 1000:.1f}s', T(c0) - 40, T(c0) + 1) for c0, c1 in cuts]

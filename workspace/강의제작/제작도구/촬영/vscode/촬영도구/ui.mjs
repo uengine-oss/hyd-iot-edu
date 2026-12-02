@@ -1,6 +1,7 @@
 // VS Code 웹(serve-web) 조작 층. 포인터·이동·gate는 Notion v10(../../notion/촬영도구/ui.mjs)에서 검증된 코드를 그대로 옮겼다.
 // - 표시 포인터: 페이지에 그린 흰 화살표를 컴포지터 애니메이션으로 움직이고, 실제 입력은 같은 경로 8단계(순간이동 없음).
-// - gate(): 큐가 정한 실행 시점(행동 문장 끝 약 250ms 전)까지 대기. 클릭·키·입력은 모두 gate를 거친다.
+// - gate(): 클릭·키·입력은 모두 gate를 거친다. 말 없는 녹화(ctrl.mjs rec)는 말을 기다리지 않고, 큐 · 구절이 정한 실행(누름 · 엔터)이 남아 있으면(ctx.commitMark)
+//   화살표가 멈춘 뒤 0.4초를 두고 그 실행의 닻 commit을 남긴다(합칠 때 그 자리를 멈춰 늘려 「행동 문장 끝 약 250ms 전」에 누르게 한다 — 닻의 꼴은 ctrl.mjs 머리말).
 // - Codex 채팅은 웹뷰 iframe이라 DOM으로 찾지 않는다. 바깥 문서의 웹뷰 영역 좌표로 누르고 키보드로 입력한다.
 // - 좌표는 CSS 픽셀이다(화면 값은 config.json viewport — CSS 1843×1037 × 배율 1.2497 → 실제 픽셀 2304×1296 → 프레임 1920×1080).
 // - 강조 · 펜 그림 · 글상자(draw.mjs, ctrl.mjs가 ctx.draw로 넘긴다): c.emph(대상, {shape, phrase, keep}) · c.clearEmph() · c.pen(정의) · c.note(줄 목록 | null).
@@ -27,7 +28,9 @@ export const TYPE_MS=52;
 export async function vscode(ctx){
  const raw=ctx.p,sleep=ctx.sleep,q1=fn=>ctx.serial(fn);
  const gs={lastMoveEnd:0};
- const gate=async()=>{const until=Math.max(ctx.commitAt||0,gs.lastMoveEnd+150);const w=until-Date.now();if(w>0)await sleep(w);ctx.committed??=Date.now();};
+ // 실행 닻 앞 0.4초는 화살표가 멈춰 있다 — 합칠 때 그 앞 화면이 선 자리에서 멈춰 늘릴 수 있게(맞춤.py는 멈출 자리 바로 앞 프레임들이 서 있어야 멈춰 늘린다)
+ const gate=async()=>{const until=Math.max(ctx.commitAt||0,gs.lastMoveEnd+(ctx.commitMark?400:150));const w=until-Date.now();if(w>0)await sleep(w);
+  if(ctx.commitMark){ctx.anchor('commit',ctx.commitMark);ctx.commitMark=null;}ctx.committed??=Date.now();};
  const pointerPos=()=>raw.evaluate(()=>{const r=document.getElementById('recording-pointer')?.getBoundingClientRect();if(!r)throw Error('Recording pointer missing');return{x:r.x,y:r.y};});
  const c={gate,serial:ctx.serial};
  const draw=ctx.draw||null,hlEnd=async why=>{if(draw)await draw.end(why);};
