@@ -52,7 +52,7 @@ fix(하나의 꼴 {kind, …}, 적은 차례대로 한다 — 앞 fix가 고친 
 삶 하나의 시각: 첫 op ~ 마지막 걷기(펜 그림 hide · 글상자 걷기). 깨끗한 프레임 = 첫 op보다 LEAD 앞에 떠 있던 프레임(녹화 전에 띄운 그림이면 없다), 걷힌 뒤 프레임 = 마지막 걷기 + FADE 뒤
   프레임 가운데 앞이나 다음 프레임과 그 자리가 같은(걷히는 움직임이 멈춘) 첫 프레임(걷힘이 녹화에서 50ms쯤 늦게 보이기도 해서 — SETTLE개 안에 멈추지 않으면 멈춘다).
   덮개 = 깨끗한 프레임(없으면 걷힌 뒤 프레임 · plate — 그 프레임의 화살표가 덮는 자리에 있으면, 이 take에서 그 자리에 옛 그림도 화살표도 없고 둘레가 덮개와 같은 가장 늦은 프레임에서,
-  그런 프레임이 없으면 둘레가 한 빛깔이거나 그 자리가 새 판 아래(93% 가림 — 7%만 비친다)일 때 둘레 빛깔로 걷어 낸다).
+  그런 프레임이 없으면 둘레가 한 빛깔이거나 그 자리 가운데 덮개가 보이는 곳(keep 밖)이 모두 새 판 아래(93% 가림 — 7%만 비친다)일 때 둘레 빛깔로 걷어 낸다).
 덮는 자리 R: 옛 그림 자리(op마다 그 op 바로 앞 프레임과 그 op가 다 그려진 뒤 프레임 — 첫 op는 깨끗한 프레임, 녹화 전 op는 take 첫 프레임과 걷힌 뒤 프레임, hide는 걷힌 뒤 프레임 — 이 다른 점을
   16px 칸으로 이은 덩어리 가운데 새 그림의 판 · 상자 자리에 칸이 든 것의 둘레, 판 그림자 끝까지)와 새 그림이 닿는 자리를 합친 둘레. 펜 그림 · 글상자를 함께 놓는 삶은 그림마다 그 그림의 op가
   바꾼 칸(녹화 전에 함께 띄운 그림이 한 덩어리면 칸마다 더 가까운 그림 몫)과 새 그림 자리(덧그림.mjs가 잰 판 · 글상자에서 SHADOW 안, 그린 그림이 닿은 둘레)를 그 그림이 떠 있는 동안만 덮는다.
@@ -126,6 +126,14 @@ def sha(b):
 
 def hit(a, b):                                              # 두 상자 (x0, y0, x1, y1)가 겹치는가
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def isect(a, b):                                            # 두 상자의 겹친 자리(겹칠 때만 쓴다)
+    return (max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3]))
+
+
+def inside(a, b):                                           # 상자 a가 b 안에 드는가
+    return b[0] <= a[0] and b[1] <= a[1] and a[2] <= b[2] and a[3] <= b[3]
 
 
 def union(a, b):
@@ -992,7 +1000,8 @@ class Build:
                     inner[gb[1] - ring[1]:gb[3] - ring[1], gb[0] - ring[0]:gb[2] - ring[0]] = True
                     rg = B16[ring[1]:ring[3], ring[0]:ring[2]][~inner]
                     users = [m for m in members if any(hit(gb, r) for r in m['regions'])]
-                    hidden = bool(users) and all(m['core'] and m['core'][0] <= gb[0] and m['core'][1] <= gb[1] and gb[2] <= m['core'][2] and gb[3] <= m['core'][3] for m in users)
+                    # 덮개가 보이는 자리(regions — keep은 이미 뺐다: keep에는 원래 프레임이 선다)에 걸친 칸이 모두 새 판 아래면 숨는다
+                    hidden = bool(users) and all(m['core'] and all(inside(isect(gb, r), m['core']) for r in m['regions'] if hit(gb, r)) for m in users)
                     if (rg.max(axis=0) - rg.min(axis=0)).max() > NOISE and not hidden:   # 새 판 아래(93% 가림)면 둘레 빛깔로 채워도 7%만 비친다
                         fail(self.where(f"{what}: 덮개({base[1]:.0f}ms)의 화살표 {pb}가 덮는 자리 안에 있는데, 이 take에 그 자리를 옛 그림 · 화살표 없이 보인 프레임이 없고 둘레도 한 빛깔이 아니라 걷어 낼 수 없다"
                                         f" — 화살표가 그 자리에 없는 이웃 take 프레임을 plate로 준다"))

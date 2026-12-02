@@ -2,9 +2,8 @@
 // 시작: 02e 끝 화면(글상자 「역량 질문」이 떠 있다). 끝: 글상자를 걷은 화면.
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
-export default W.seg('03a', {ring: 'm1'}, async (c, ctx, G) => {
+export default W.seg('03a', {ring: 'm3'}, async (c, ctx) => {   // 앞 장 넘김 그림이 ③을 짚고 들어온다(판정 17번)
  await ctx.say('wo0351', async () => {
-  await W.guideRing(G, 'm3');   // 역량 질문 글상자는 02e가 터미널로 가기 전에 걷는다
   await atPhrase(ctx, 'classes에는 클래스를'); await W.xmark(c, 'classes.csv');
   await atPhrase(ctx, 'properties에는 속성을'); await W.xmark(c, 'properties.csv');
   await atPhrase(ctx, 'relations에는 관계를'); await W.xmark(c, 'relations.csv');

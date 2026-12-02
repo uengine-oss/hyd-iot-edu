@@ -2,7 +2,7 @@
 // 시작: 02a 끝(11-30 take r1130-wo02a — 입력 초점 Codex, Codex 칸은 빈 새 대화). 끝: ① 답이 다 선 화면.
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
-export default W.seg('02b', {ring: 'm1', note: 'cq'}, async (c, ctx) => {
+export default W.seg('02b', {ring: 'm2', note: 'cq'}, async (c, ctx) => {
  const since = W.RESUME ?? await W.along(c, ctx, 'wo0261');
  return W.waitFor(c, ctx, since, [
   ['wo0256', async () => {

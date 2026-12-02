@@ -3,7 +3,7 @@
 // 답 보기와 다음 부탁을 한 구간에 둔다 — 답 보기가 Codex 칸 안에서만 끝나 파일을 열지 않는다(고침 목록 5절).
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
-export default W.seg('02c', {ring: 'm1', note: 'cq', check: (c, ctx) => W.RESUME == null ? W.cx(c, ctx, 'a1T') : null}, async (c, ctx, G) => {
+export default W.seg('02c', {ring: 'm2', note: 'cq', check: (c, ctx) => W.RESUME == null ? W.cx(c, ctx, 'a1T') : null}, async (c, ctx) => {
  let since = W.RESUME;
  if (since == null) {
   await ctx.say('wo0254', async () => {
@@ -15,6 +15,6 @@ export default W.seg('02c', {ring: 'm1', note: 'cq', check: (c, ctx) => W.RESUME
   since = await W.along(c, ctx, 'wo0266');
  }
  return W.waitFor(c, ctx, since, [
-  ['wo0252', async () => { await W.guideRing(G, 'm2'); await W.speechEnd(ctx); await W.guideRing(G, 'm1'); }, '미리 적어 둔 답을 기대 답이라고'],
+  ['wo0252'],   // 고리는 이 장 내내 ②에 있다 — 여기서 ②로 갔다 ①로 되돌아가던 것을 뺐다(디테일 그림 판정 06-2 1번)
  ]);
 });

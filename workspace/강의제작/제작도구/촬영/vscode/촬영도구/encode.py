@@ -4,7 +4,7 @@
 ms를 주지 않으면 그 take의 timing.json result.cut(모듈이 구간 끝에서 강조 · 길잡이 · 그림을 걷기 직전 시각 — VS Code segs의 seamOut)까지 쓰고, 그것도 없으면 끝까지 쓴다.
 다음 구간이 녹화 전에 같은 그림을 다시 띄우므로, 걷는 프레임을 넣으면 이음새마다 그림이 사라졌다 다시 뜬다(06-2 합본 r1 — 54곳).
 환경변수(모두 JSON 파일 경로): HOLDS 멈춰 늘리기 · CUTS 빼기 · TURNS 장 넘김 · VOICE_OVERRIDES 음성 교체 — 쓰는 법은 아래 그 자리의 주석."""
-import json, os, re, subprocess, sys, wave
+import json, os, subprocess, sys, wave
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
@@ -352,11 +352,12 @@ mp4 = dest / f'{name}_안치윤_1080p.mp4'
 subprocess.run([ff, '-y', '-v', 'warning', '-f', 'concat', '-safe', '0', '-i', str(dest / 'frames.concat'), '-i', str(dest / 'narration.wav'),
                 '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', str(mp4)], check=True)
 subprocess.run([ff, '-v', 'error', '-i', str(mp4), '-f', 'null', '-'], check=True)
-# 끝까지 디코드된다고 길이가 맞는 것은 아니다(v10 · v11 첫 합성이 끝인사를 잘라 먹고도 통과). 영상 · 음성 각각 끝 시각을 재서 구간 합계와 비교한다.
+# 끝까지 디코드된다고 길이가 맞는 것은 아니다(v10 · v11 첫 합성이 끝인사를 잘라 먹고도 통과). 영상 · 음성 각각 스트림 길이(표본 길이의 합)를 재서 구간 합계와 비교한다.
+# ffmpeg -c copy의 마지막 time=은 마지막 패킷의 시작이라 화면을 실제보다 0.07초쯤 짧게 재어, 맞는 영상이 걸리거나 겨우 지났다(12-03 06-2 0.10초 · 07 0.086초).
+probe = Path(ff).with_name('ffprobe' + Path(ff).suffix)
 for stream in ('v', 'a'):
-    log = subprocess.run([ff, '-hide_banner', '-i', str(mp4), '-map', f'0:{stream}', '-c', 'copy', '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace').stderr
-    h, m, s = re.findall(r'time=(\d+):(\d+):([\d.]+)', log)[-1]
-    got = int(h) * 3600 + int(m) * 60 + float(s)
+    got = float(subprocess.run([str(probe), '-v', 'error', '-select_streams', stream, '-show_entries', 'stream=duration', '-of', 'csv=p=0', str(mp4)],
+                               capture_output=True, text=True, check=True).stdout.strip())
     if abs(got - offset / 1000) > 0.1:
         raise RuntimeError(f'{mp4.name}: {stream} stream {got:.2f}s != segments {offset / 1000:.2f}s')
 (dest / '자막.srt').write_text('\n\n'.join(f"{i+1}\n00:{stamp(a['g']).replace('.', ',')} --> 00:{stamp(a['g'] + a['duration']).replace('.', ',')}\n{a['text']}" for i, a in enumerate(cues)) + '\n', encoding='utf-8')

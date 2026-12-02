@@ -2,7 +2,7 @@
 // 시작: 둘째 페이지에 06-1 끝의 결과 화면(제목은 보지 않는다) — 앞 take는 주지 않거나 앞 결과 화면 take를 준다. 끝: 기대 답 화면. (옛 02f)
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
-export default W.seg('02g', {ring: 'm1', from: null, f5: 'expected'}, async (c, ctx) => {
+export default W.seg('02g', {ring: 'm2', from: null, f5: 'expected'}, async (c, ctx) => {
  await ctx.say('wo0260', async () => {
   await W.verdictIs(c, ctx, 'v-info');
   await atPhrase(ctx, '기대 답을 정했다고만'); await W.top(c);

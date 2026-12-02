@@ -3,7 +3,7 @@
 // 대본 조작 칸의 「씰 키트 줄 띠」는 옛 ①(질문마다 표 — 줄이 부품)의 꼴이다. ② 답은 설비마다 한 줄이라, 말 「쓰는 설비 세 대 가운데 HYD-03은」에 맞춰 HYD-03 줄을 짚는다.
 import {atPhrase} from './lab-common.mjs';
 import * as W from './wo-common.mjs';
-export default W.seg('02d', {ring: 'm1', note: 'cq', check: (c, ctx) => W.cx(c, ctx, 'a2T')}, async (c, ctx) => {
+export default W.seg('02d', {ring: 'm2', note: 'cq', check: (c, ctx) => W.cx(c, ctx, 'a2T')}, async (c, ctx) => {
  await ctx.say('wo0267', async () => {
   await W.cxMark(c, ctx, 'a2T', 'box', {frac: 0.2});
   await atPhrase(ctx, '세 대 가운데'); await W.cxRight(c, ctx, 'a2Row03', 'a2Row03'); await W.cxMark(c, ctx, 'a2Row03', 'band', {scroll: false});   // 표가 답 칸보다 넓으면 옆으로 굴려 그 줄을 보인다(넓지 않으면 굴리지 않는다)

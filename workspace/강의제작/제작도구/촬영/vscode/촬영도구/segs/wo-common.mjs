@@ -578,10 +578,11 @@ export function guideDef(where) {
 const GUIDE_BASE = ['m1', 'm2', 'm3', 'm4', 'm5', 'mb', 'mbT'];
 // 녹화 전(ctx.begin 앞): 앞 구간 끝과 같은 길잡이를 띄운다(긋는 움직임 없이). items = 더 띄울 칸(todo), ring = 「지금 여기」 동그라미 칸. 조작 기록에는 남기지 않는다(큐 밖).
 // 돌려주는 G = {where, items, ring, g(큐 안 조작용 — 조작 기록에 남는다), shown}.
-export async function guideIn(c, ctx, where, {items = [], ring = null} = {}) {
+// trace = 녹화 전부터 빨갛게 덧그어 둘 획(굽은 화살표 mb — 앞 장 넘김 그림이 「막히면 고친다」를 짚고 들어오는 구간). 덧긋기는 고리를 지운다(draw.mjs pen-mark).
+export async function guideIn(c, ctx, where, {items = [], ring = null, trace = null} = {}) {
  const def = guideDef(where), base = ctx.draw.pen(def, (x, y) => c.move(x, y));
  const keep = items.filter(i => def.items.some(d => d.id === i));
- await base.show(...GUIDE_BASE, ...keep); if (ring) await base.ring(ring);
+ await base.show(...GUIDE_BASE, ...keep); if (ring) await base.ring(ring); if (trace) await base.trace(trace);
  return {where, items: keep, ring, def, g: c.pen(def), shown: true, ctx};
 }
 // 큐 안: 길잡이를 걷고(큰 그림 앞) · 다시 띄우고(같은 칸 · 같은 동그라미) · 칸을 더하고 · 지운다
@@ -673,13 +674,13 @@ export const note = (c, key, lines = null) => c.note(lines ?? NOTE[key].lines, {
 // ── 구간 틀: 구간 모듈은 `export default seg('<구간>', {…}, async (c, ctx, G) => { 큐들 })` 한 묶음이다 ──
 // 틀이 하는 일: 페이지 확인(ui) → 결과 화면 구간이면 앞 결과 화면 제목 확인(from) → 길잡이(ring · items)와 글상자(note)를 앞 구간 끝과 같게 다시 띄움 → 시작 상태 확인(check) → 화살표 · 녹화 시작 →
 // 결과 화면 구간이면 F5를 첫 말 앞에(f5) → 큐들 → 구간 끝(seamOut — 강조 · 길잡이 · 글상자를 걷고 자를 시각 cut을 돌려준다) → 첫 페이지 구간이면 끝 화면 기록(keepEnd).
-// o = {ring: 길잡이 동그라미 칸(m1~m5), items: 길잡이에 더 띄울 것(['todo']), note: 앞 구간부터 떠 있는 글상자(NOTE의 키), from: 앞 결과 화면(TITLE의 키 — null이면 안 봄), f5: 이 구간이 새로 읽는 결과 화면(TITLE의 키), guide: false면 길잡이 없이 시작, check: (c, ctx) => 시작 상태 확인}
+// o = {ring: 길잡이 동그라미 칸(m1~m5), trace: 녹화 전부터 덧그어 둘 획(mb — ring 대신), items: 길잡이에 더 띄울 것(['todo']), note: 앞 구간부터 떠 있는 글상자(NOTE의 키), from: 앞 결과 화면(TITLE의 키 — null이면 안 봄), f5: 이 구간이 새로 읽는 결과 화면(TITLE의 키), guide: false면 길잡이 없이 시작, check: (c, ctx) => 시작 상태 확인}
 // 큐들이 돌려준 값(답 · 걸린 시간 등)은 take 결과에 그대로 실린다.
 export const seg = (name, o, body) => async ctx => {
  const S = SEGS.find(x => x.name === name); if (!S) throw Error('SEGS 표에 없는 구간: ' + name + ' (segs/wo-common.mjs seg)');
  const c = await ui(ctx, S.page);
  if (S.page === 1) await resultStart(c, ctx, o.from ? TITLE[o.from] : null);
- const G = o.guide === false ? {where: 'vs', items: [], ring: null, def: guideDef('vs'), g: c.pen(guideDef('vs')), shown: false, ctx} : await guideIn(c, ctx, S.page ? 'res' : 'vs', {items: o.items ?? [], ring: o.ring ?? null});
+ const G = o.guide === false ? {where: 'vs', items: [], ring: null, def: guideDef('vs'), g: c.pen(guideDef('vs')), shown: false, ctx} : await guideIn(c, ctx, S.page ? 'res' : 'vs', {items: o.items ?? [], ring: o.ring ?? null, trace: o.trace ?? null});
  if (o.note) await noteIn(ctx, o.note);
  if (o.check) await o.check(c, ctx);
  await c.installPointer(ctx.prev ? null : (S.page ? {x: 1400, y: 500} : {x: 1500, y: 600}));
@@ -721,9 +722,6 @@ export const FLOW = {id: '설계 흐름', board: [120, 186, 1680, 480], items: [
  {id: 'a12', kind: 'arrow', from: 'f1', to: 'f2'}, {id: 'a23', kind: 'arrow', from: 'f2', to: 'f3'}, {id: 'a34', kind: 'arrow', from: 'f3', to: 'f4'}, {id: 'a45', kind: 'arrow', from: 'f4', to: 'f5'},
  {id: 'back', kind: 'arrow', from: 'f5', to: 'f3', route: 'over', drop: 70},
  {id: 'backT', kind: 'text', at: [1040, 204], text: '막히면 고친다', color: 'red'},
- {id: 'fileT', kind: 'text', at: [1500, 462], text: '먼저 파일로 확인', size: 0.85, color: 'red'},
- {id: 'pump', kind: 'text', at: [500, 462], text: '펌프 — 자리와 실물', size: 0.8},
- {id: 'temp', kind: 'text', at: [500, 506], text: '온도 — 재는 곳마다', size: 0.8},
 ]};
 // 글상자(대본 조작 칸의 글 그대로 — 한 줄이 넓으면 둘로 나눴다). at = 왼쪽 위 프레임 px — 기본 자리(오른쪽 위)는 Codex 답 칸을 가린다.
 // 편집기 줄을 짚는 동안 띄우는 글상자는 터미널 칸(y 830~)에 둔다(편집기 줄을 가리지 않게 — 그 큐에서 터미널은 짚지 않는다). 결과 화면 글상자는 짚는 결론 줄을 가리지 않는 자리.
@@ -733,7 +731,7 @@ export const NOTE = {
  seat: {lines: ['자리 = 301호', '실물 = 사는 사람', '센서 = 초인종'], at: [700, 700]},   // wo0403
  prop: {title: '속성 — 받은 답', lines: ['단위 — 원자료 단위 칸 빈 줄 0', '센서 한계(limit) — 필수로 두면 걸리는 줄 30', '자료형 수 — 정상값 · 한계', '자료형 글자 — 코드 · 이름 · 태그 · 품번 · 단위'], at: [450, 470]},   // wo0456 · wo0457 — Codex 칸은 ⑦을 쓰는 중이라 ⑥ 답을 편집기 위 글상자로 보인다. 녹화 r1201d-wo04a의 ⑥ 답(단위는 「물리량 · base_unit」 줄의 「원자료 단위 빈칸 0줄」, 센서 limit 30줄)에 맞춤
  rel: {title: '관계', lines: ['설비 → 구성 요소 — 설비가 구성 요소를 가진다', '구성 요소 → 센서 — 구성 요소가 센서를 달고 있다', '센서 → 물리량 — 센서가 물리량을 잰다', '구성 요소 → 부품 — 구성 요소가 교체부품을 쓴다'], at: [450, 240]},   // wo0458 ~ wo0460 — Codex 칸은 ⑧을 쓰는 중이라 ⑦ 답을 글상자로 보인다. 녹화 r1201d-wo04b의 ⑦ 답 읽는 말(가진다 · 달고 있다 · 잰다 · 교체부품을 쓴다)에 맞춤
- self: {title: '스스로 해 보기 — 설치일이 가장 이른 설비', lines: ['기대 답(4번)', 'query로 막힘 보기', '속성 한 줄', 'parts · check · query'], at: [450, 700]},   // wo0957 · wo0958
+ self: {title: '스스로 해 보기 — 설치일이 가장 이른 설비', lines: ['속성 이름 정하기', '기대 답(네 번째 질문)', 'query로 막힘 보기', '속성 한 줄 · properties', 'parts · check · query'], at: [450, 700]},   // wo0957 · wo0958 — 말의 차례(이름 정하기 → 기대 답 → query로 막힘 → 속성 한 줄 · properties → parts · check · query) 그대로(디테일 그림 판정 06-2 25번)
 };
 
 // ── 찾는 글 표: 녹화 답 · Codex가 고친 파일에 따라 달라지는 글 — 녹화한 답을 보고 이 두 표만 고친다 ──
