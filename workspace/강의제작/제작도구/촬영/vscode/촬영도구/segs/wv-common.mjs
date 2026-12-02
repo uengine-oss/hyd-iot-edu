@@ -481,35 +481,17 @@ export const INTRO = {id: '맨땅에서', board: [330, 330, 1260, 400], items: [
  {id: 'make', kind: 'box', at: [1110, 440, 400, 180], text: '맨땅에서\n직접 세우기'},
  {id: 'go', kind: 'arrow', from: 'past', to: 'make'},
 ]};
-// 1장: 층 셋(아래에서 위로) · 매뉴얼의 TS1 한 줄과 설비 네 대의 TS1 · 층마다 도는 고리 · 회차 · 회사 시스템의 표
-export const LAYERS = {id: '층 셋', board: [110, 110, 1700, 860], items: [
- {id: 'L1', kind: 'box', at: [330, 700, 1010, 150], text: ''},
- {id: 'L1t', kind: 'text', at: [360, 755], text: '설비 · 구성 요소 · 센서 · 부품'},
+// 1장: 층 셋(아래에서 위로)과 회차 이름표 — 세 칸이 같은 꼴(560×110, 칸 사이 50, 글은 칸 가운데)이고, 이름표는 글 가운데가 칸 세로 가운데에 온다.
+// 맨 아래 칸의 글만 따로(L1t) 두는 까닭: 06-1 1장 녹화(r1201-wv01b)가 `draw L1,L1t`로 그렸고, 덧그림.py가 그 기록을 그대로 이 정의로 다시 놓는다(합성/통합_02_06-1/덧그림.json).
+// L1t 자리는 칸 글과 같은 가운데 맞춤이다 — 글 폭 370.8 · 줄 높이 37.8(녹화 화면 값으로 잰 값)이라 [610 - 185.4, 755 - 18.9]. 판은 다 그린 모습(고리 포함, 프레임 px x 201~908 · y 377~826)을
+// 가운데에 두고(좌우 97 · 위아래 87), 바탕 그림(빈 VS Code)의 VS Code 무늬(x 715~965 · y 305~560)와 시작 안내 목록(x 687~986 · y 590~717)을 판 끝이 자르지 않게 다 덮는다. 칸이나 글을 바꾸면 셋을 다시 잰다.
+export const LAYERS = {id: '층 셋', board: [104, 290, 902, 624], items: [
+ {id: 'L1', kind: 'box', at: [330, 700, 560, 110], text: ''},
+ {id: 'L1t', kind: 'text', at: [425, 736], text: '설비 · 구성 요소 · 센서 · 부품'},
  {id: 'L2', kind: 'box', at: [330, 540, 560, 110], text: '작업 절차 · 판단 조건\n(매뉴얼에서 사람이 옮김)'},
  {id: 'L3', kind: 'box', at: [330, 380, 560, 110], text: '문서에서 AI가 뽑고\n사람이 확인한 지식'},
- // wv0106 — 큐 끝에서 지운다(LAYERS_EXTRA)
- {id: 'say', kind: 'box', at: [960, 560, 440, 80], text: '유온 TS1이 ○도를 넘으면 경보', size: 0.9},
- {id: 't1', kind: 'box', at: [800, 745, 120, 64], text: 'HYD-01\nTS1', size: 0.7},
- {id: 't2', kind: 'box', at: [930, 745, 120, 64], text: 'HYD-02\nTS1', size: 0.7},
- {id: 't3', kind: 'box', at: [1060, 745, 120, 64], text: 'HYD-03\nTS1', size: 0.7},
- {id: 't4', kind: 'box', at: [1190, 745, 120, 64], text: 'HYD-04\nTS1', size: 0.7},
- {id: 's1', kind: 'arrow', from: 'say', to: 't1'}, {id: 's2', kind: 'arrow', from: 'say', to: 't2'}, {id: 's3', kind: 'arrow', from: 'say', to: 't3'}, {id: 's4', kind: 'arrow', from: 'say', to: 't4'},
- {id: 'which', kind: 'text', at: [1420, 665], text: '어느 설비?'},
- {id: 'lost', kind: 'text', at: [1420, 555], text: '?', size: 1.8, color: 'red'},
- // wv0107 — 층 하나를 쌓는 고리
- {id: 'q', kind: 'box', at: [980, 180, 300, 80], text: '질문'},
- {id: 'a', kind: 'box', at: [1400, 180, 300, 80], text: '답 먼저 적기'},
- {id: 's', kind: 'box', at: [1400, 380, 300, 80], text: '스키마 · 담기'},
- {id: 'c', kind: 'box', at: [980, 380, 300, 80], text: '물어서 견주기'},
- {id: 'qa', kind: 'arrow', from: 'q', to: 'a'}, {id: 'as', kind: 'arrow', from: 'a', to: 's'}, {id: 'sc', kind: 'arrow', from: 's', to: 'c'}, {id: 'cq', kind: 'arrow', from: 'c', to: 'q'},
- {id: 'ok', kind: 'text', at: [590, 648], text: '✓', size: 1.3, color: 'red'},
- // wv0108 — 회차
- {id: 'r2', kind: 'text', at: [200, 755], text: '2회차'}, {id: 'r3', kind: 'text', at: [200, 575], text: '3회차'}, {id: 'r4', kind: 'text', at: [200, 415], text: '4회차'},
- // wv0105 — 바탕의 재료
- {id: 'src', kind: 'box', at: [1500, 730, 270, 90], text: '회사 시스템의 표'},
- {id: 'feed', kind: 'arrow', from: 'src', to: 'L1'},
+ {id: 'r2', kind: 'text', at: [200, 736], text: '2회차'}, {id: 'r3', kind: 'text', at: [200, 576], text: '3회차'}, {id: 'r4', kind: 'text', at: [200, 416], text: '4회차'},
 ]};
-export const LAYERS_EXTRA = ['say', 't1', 't2', 't3', 't4', 's1', 's2', 's3', 's4', 'which', 'lost'];
 // 1장: 상황 — 보전팀이 표 다섯 장과 메모 한 장을 보냈다
 export const SITUATION = {id: '상황', board: [240, 210, 1440, 640], items: [
  {id: 'team', kind: 'box', at: [320, 430, 300, 120], text: '보전팀'},

@@ -20,6 +20,8 @@ from PIL import Image, ImageDraw, ImageFont
 sys.stdout.reconfigure(encoding='utf-8')
 HERE = Path(__file__).resolve().parent
 TOOLS = HERE.parents[1] / '촬영도구'                    # 이 폴더 = 촬영/vscode/합성/<편>
+sys.path.insert(0, str(TOOLS))
+from 화살표 import cut_pointer, grow, locate, ptr_css   # 화살표 뜨기 · 찾기 · 기록 자리 — 덧그림.py와 같이 쓴다
 CFG = json.loads((TOOLS / 'config.json').read_text(encoding='utf-8'))
 WORK = (TOOLS / CFG['work']).resolve()
 S = 1920 / CFG['viewport']['width']                    # CSS px → 프레임 px
@@ -62,46 +64,6 @@ def sub(a, box):
 
 CORE = MASK = None   # 화살표의 흰 몸통(모양) · 붙일 자리 — 아래에서 8장 첫 화면의 실제 화살표로 뜬다(녹화마다 포인터 크기가 달라 정의로 그리지 않는다)
 
-
-def cut_pointer(a, clean, guess, win=40):   # 화살표가 있는 화면 a와 같은 화면에서 화살표만 떠난 clean으로 흰 몸통을 뜬다 → (몸통, 왼쪽 위 프레임 px)
-    x0, y0 = round(guess[0]) - win, round(guess[1]) - win
-    g, c = a.mean(axis=2)[y0:y0 + 2 * win, x0:x0 + 2 * win], clean.mean(axis=2)[y0:y0 + 2 * win, x0:x0 + 2 * win]
-    body = (g > 200) & (np.abs(g - c) > 40)
-    ys, xs = np.nonzero(body)
-    if len(ys) < 60:
-        fail(f'화살표 몸통을 뜨지 못했다({len(ys)}점) — 자리 {guess}')
-    return body[ys.min():ys.max() + 1, xs.min():xs.max() + 1], (int(x0 + xs.min()), int(y0 + ys.min()))
-
-
-def locate(a, guess, win=30):   # 화살표 몸통 왼쪽 위 프레임 px — guess 둘레 ±win에서 몸통 자리가 가장 흰 자리. (흰 정도에서 모자란 평균, x, y)
-    g = a.mean(axis=2)
-    ph, pw = CORE.shape
-    n, x0, y0 = 2 * win + 1, round(guess[0]) - win, round(guess[1]) - win
-    lack, ok = np.zeros((n + ph - 1, n + pw - 1)), np.zeros((n + ph - 1, n + pw - 1))   # 찾는 범위 + 몸통 크기 — 화면 밖은 셈에서 뺀다
-    ya, xa = max(0, y0), max(0, x0)
-    yb, xb = min(g.shape[0], y0 + lack.shape[0]), min(g.shape[1], x0 + lack.shape[1])
-    lack[ya - y0:yb - y0, xa - x0:xb - x0] = 255 - g[ya:yb, xa:xb]
-    ok[ya - y0:yb - y0, xa - x0:xb - x0] = 1
-    tot, cnt = np.zeros((n, n)), np.zeros((n, n))
-    for dy, dx in zip(*np.nonzero(CORE)):
-        tot += lack[dy:dy + n, dx:dx + n]; cnt += ok[dy:dy + n, dx:dx + n]
-    e = np.where(cnt >= CORE.sum() / 2, tot / np.maximum(cnt, 1), np.inf)   # 몸통이 절반 넘게 화면 안인 자리만
-    k = np.unravel_index(np.argmin(e), e.shape)
-    return (float(e[k]), int(x0 + k[1]), int(y0 + k[0]))
-
-
-def ptr_css(t, ms):   # 녹화 기록의 이동(ui.mjs __startGlide — smoothstep)으로 본 화살표 자리(CSS px)
-    ms_ = sorted(t['motions'], key=lambda m: m['start'])
-    pos = (ms_[0]['from']['x'], ms_[0]['from']['y'])
-    for m in ms_:
-        if ms < m['start']:
-            break
-        u = min(1.0, (ms - m['start']) / (m.get('planned_ms') or (m['end'] - m['start'])))
-        u = u * u * (3 - 2 * u)
-        pos = (m['from']['x'] + (m['x'] - m['from']['x']) * u, m['from']['y'] + (m['y'] - m['from']['y']) * u)
-    return pos
-
-
 t8, f8 = take(TAKE)
 t7, f7 = take(PREV)
 t6, f6 = take(PLATE)
@@ -123,7 +85,7 @@ for _ in range(2):
     MASK = MASK | np.roll(MASK, 1, 0) | np.roll(MASK, -1, 0) | np.roll(MASK, 1, 1) | np.roll(MASK, -1, 1)
 PH, PW = CORE.shape
 OFF = (ax - g0[0], ay - g0[1])                         # 기록의 화살표 자리(CSS → 프레임 px)에서 몸통 왼쪽 위까지
-A0, A7 = locate(P8, (ax, ay), 3), locate(P7, (ax, ay), 3)
+A0, A7 = locate(P8, CORE, (ax, ay), 3), locate(P7, CORE, (ax, ay), 3)
 if A0[0] > 25 or A7[0] > 25 or A0[1:] != (ax, ay) or A7[1:] != (ax, ay):
     fail(f'8장 첫 화살표와 7장 끝 화살표가 같은 자리가 아니다: 몸통 {ax},{ay} · 8장 {A0} · 7장 {A7}')
 # 채움 판: 7장 끝 화면에서 화살표 밑(몸통 상자 ±4px)을 6장 뒤 take의 같은 자리로
@@ -168,12 +130,6 @@ if T_gone is None or abs(T_gone - sent) > 2000 or T_gone - T_shift > 500:
 if any(LY[0] - 40 < m['y'] * S < LY[1] + 10 for m in t8['motions'] if m2['end'] < m['end'] and m['start'] < T_gone):
     fail('입력칸으로 간 뒤에 화살표가 다시 목록 자리로 온다 — 목록이 바뀌는 프레임에서 화살표를 붙여야 한다')
 
-
-def grow(m):   # 한 점 넓히기(가장자리에서 반대편으로 넘어가지 않게)
-    p = np.pad(m, 1)
-    return p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
-
-
 out = WORK / OUT
 if out.exists():
     shutil.rmtree(out)
@@ -195,7 +151,7 @@ for f in t2['frames']:
             gliding = any(m['start'] <= x <= m['end'] + 100 for m in t8['motions'])
             win = 90 if gliding else 30                # 긴 이동 중에는 기록으로 어림한 자리가 수십 px 벌어진다
             if g[1] + PH > LY[0] - 4 - win and g[1] < LY[1] + 4 + win:   # 화살표가 목록 둘레에 있으면 실제 자리를 찾아, 목록에 걸치면 그 몸통 점만 원래 프레임에서
-                hit = locate(a, g, win)
+                hit = locate(a, CORE, g, win)
                 if hit[0] > 25 and g[1] + PH > LY[0] - 4 and g[1] < LY[1] + 4:
                     fail(f"{f['file']}({x:.0f}ms): 목록 위 화살표를 찾지 못했다(가장 가까운 자리 {hit})")
                 if hit[0] > 25 or not (hit[2] + PH > LY[0] and hit[2] < LY[1]):
@@ -224,7 +180,7 @@ for f in t2['frames']:
         patched.append({'file': name, 'ms': round(x), 'stage': 2, **({'pointer': list(hit[1:])} if hit else {}), 'sha256': hashlib.sha256((out / name).read_bytes()).hexdigest()})
         continue
     px, py = ptr_css(t8, max(0.0, x))
-    hit = locate(a, (px * S + OFF[0], py * S + OFF[1]))
+    hit = locate(a, CORE, (px * S + OFF[0], py * S + OFF[1]))
     if hit[0] > 25:
         fail(f"{f['file']}({x:.0f}ms): 화살표를 찾지 못했다(가장 가까운 자리 {hit})")
     worst = max(worst, hit[0])

@@ -707,17 +707,6 @@ export const DEL = {id: '설비를 지우면', board: [450, 170, 880, 470], item
  {id: 'x', kind: 'text', at: [1000, 215], text: '✕', color: 'red', size: 2},
 ]};
 export const DEL_ALL = ['h7', 'c0', 'c1', 'c2', 'c3', 'c4', 'a0', 'a1', 'a2', 'a3', 'a4'];
-// 13장 맺음: 층 그림 — 06-1 여는 장(wv0102 · wv0108)의 층 그림(segs/wv-common.mjs LAYERS의 L1 · L1t · L2 · L3 · r2~r4)과 같은 자리 · 같은 글. 그 정의를 고치면 여기도 맞춘다(공용 자리로 옮길 거리 — 판정/녹화모듈_07.md).
-export const LAYER = {id: '층 셋', board: [110, 110, 1700, 860], items: [
- {id: 'L1', kind: 'box', at: [330, 700, 1010, 150], text: ''},
- {id: 'L1t', kind: 'text', at: [360, 755], text: '설비 · 구성 요소 · 센서 · 부품'},
- {id: 'L2', kind: 'box', at: [330, 540, 560, 110], text: '작업 절차 · 판단 조건\n(매뉴얼에서 사람이 옮김)'},
- {id: 'L3', kind: 'box', at: [330, 380, 560, 110], text: '문서에서 AI가 뽑고\n사람이 확인한 지식'},
- {id: 'r2', kind: 'text', at: [200, 755], text: '2회차'}, {id: 'r3', kind: 'text', at: [200, 575], text: '3회차'}, {id: 'r4', kind: 'text', at: [200, 415], text: '4회차'},
- {id: 'ok', kind: 'text', at: [1250, 735], text: '✓', color: 'red', size: 1.6},
- {id: 'v1', kind: 'text', at: [420, 648], text: '↓', color: 'red', size: 1.1}, {id: 'v2', kind: 'text', at: [600, 648], text: '↓', color: 'red', size: 1.1}, {id: 'v3', kind: 'text', at: [780, 648], text: '↓', color: 'red', size: 1.1},
- {id: 'v4', kind: 'text', at: [500, 488], text: '↓', color: 'red', size: 1.1}, {id: 'v5', kind: 'text', at: [700, 488], text: '↓', color: 'red', size: 1.1},
-]};
 // 6장 끝: Codex의 예측 다섯 줄(녹화 답을 줄여 적는다 — FIND.wg0612)과 맞은 줄의 체크
 export const predFig = () => ({id: 'Codex의 예측', board: [1215, 440, 485, 465], items: [
  {id: 'h', kind: 'text', at: [1240, 452], text: 'Codex의 예측', size: 0.8},

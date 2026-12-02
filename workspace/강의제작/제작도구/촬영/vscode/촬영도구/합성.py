@@ -6,11 +6,12 @@
   --빼기검사: 굽지 않고 빼기 자리의 문제와 합본 길이만 찍는다(encode.py CUTS_CHECK=1 — 앞뒤 그림은 <work>/<출력>/빼기이음/).
 편 폴더의 파일(경로는 따로 적지 않으면 저장소 루트 기준):
   편.json     {"큐": 큐 파일, "굽기전": [이 편 폴더의 파이썬 파일 …]} — 굽기전은 그 편 전용 손질(이미 찍은 take를 고쳐 새 take를 같은 바이트로 다시 만듦)로, 차례대로 부른다.
+  덧그림.json 있으면 덧그림.py로 이미 찍은 take의 그림 층(펜 그림 · 글상자 · 강조)을 고친 새 take를 만든다(꼴은 덧그림.py 머리말 — takes.txt에는 그 out 이름을 쓴다).
   takes.txt   take 차례(꼴은 common.py read_takes). `=<엮기 json>` 줄은 데스크톱엮기.py로 데스크톱 · 사진 장면을 take로 엮어 그 take를 넣는다.
   TURNS.json · CUTS.json · HOLDS.json   있으면 encode.py의 장 넘김 · 빼기 · 멈춰 늘리기로 준다(꼴은 encode.py 머리말, TURNS의 image는 이 편 폴더 기준).
-하는 일: 굽기전 → 엮기 → take들이 실제로 말한 큐(timing.json, 쓰는 끝 앞)를 큐 파일 차례와 견줌(하나도 빠짐없이 같은 차례여야 굽는다) → encode.py(이 폴더에서).
+하는 일: 굽기전 → 덧그림 → 엮기 → take들이 실제로 말한 큐(timing.json, 쓰는 끝 앞)를 큐 파일 차례와 견줌(하나도 빠짐없이 같은 차례여야 굽는다) → encode.py(이 폴더에서).
 멈추는 때: 출력 폴더가 이미 있음(합성 출력은 매번 새 이름 — 촬영 README 길 8), 편.json · takes.txt · 큐 파일 · 굽기전 파일 · 엮기 json · take의 timing.json이 없음,
-  --부분이 아닌데 `?` 줄이 남음, take 목록이 말하는 큐가 큐 파일 차례와 다름, 이음새가 take 목록의 둘째부터에 없음, 굽기전 · 엮기 · encode.py가 멈춤."""
+  --부분이 아닌데 `?` 줄이 남음, take 목록이 말하는 큐가 큐 파일 차례와 다름, 이음새가 take 목록의 둘째부터에 없음, 굽기전 · 덧그림 · 엮기 · encode.py가 멈춤."""
 import difflib, json, os, subprocess, sys
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')
@@ -52,6 +53,8 @@ def main(argv):
         if not (ep / f).is_file():
             fail(f'{ep / "편.json"}: 굽기전 파일이 없다: {ep / f}')
         subprocess.run([sys.executable, str(ep / f)], env=env, check=True)
+    if (ep / '덧그림.json').is_file():                    # 그림 층 고침 — 굽기전이 만든 take를 고칠 수도 있어 그 뒤에 부른다
+        subprocess.run([sys.executable, str(HERE / '덧그림.py'), str(ep / '덧그림.json')], env=env, check=True, cwd=HERE)
     specs, holes = [], []
     for n, kind, v in read_takes(ep / 'takes.txt'):
         if kind == '빈자리':
