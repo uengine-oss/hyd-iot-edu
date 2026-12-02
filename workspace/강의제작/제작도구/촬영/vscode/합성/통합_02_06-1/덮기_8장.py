@@ -8,10 +8,14 @@
   선 화살표)만 원래 프레임에서 가져온다.
 - 2단계(「새 대화」 화면 ~ 부탁을 보내 목록이 사라질 때): 새 대화 화면 위 「Tasks」 목록의 세 줄(그 대화 둘 · 「현장 메모 정리해 줘」)을 「현장 메모 정리해 줘」
   한 줄로 바꾼다 — 프레임마다 그 프레임의 셋째 줄(시각 글도 그 순간 그대로)을 첫 줄 자리로 올리고 둘째 · 셋째 줄 자리는 바탕으로 비운다. 목록 위에 걸친 화살표는 몸통을 찾아 그 점만, 보내는 순간 새 줄이 끼는 프레임은 바로 앞 덮은 목록 그대로(아래 「View all」 줄은 바탕) 둔다
+- 3단계(부탁을 보내 입력칸이 빈 때 ~ 그 안 마지막 대목 밑줄이 걷힌 뒤 첫 프레임): 보낸 때 떠 있던 밑줄(wv0804 「모르는 것은 먼저 물어봐 줘」)이 빈 입력칸에 약 11초 남아
+  「여기에 뭘 써야 하나」로 읽혔다(2026-12-02 06-1 디테일 그림 판정 5번). 그 밑줄 띠 자리를 밑줄이 걷힌 뒤 첫 프레임의 같은 자리로 바꾸고, 띠 둘레에 선 화살표는 몸통 점만 원래 프레임에서 둔다.
+  다시 찍으면 구간 wv-08.mjs가 보내기 전에 강조를 걷으므로 같은 화면이 된다.
 - 멈추는 때: 두 끝 화면이 R 밖에서 다름 · 단추 머리 줄 B에서 다름, 7장 끝과 6장 프레임이 채울 상자 둘레에서 다름, 화살표를 못 찾음, 「새 대화」 화면이 누른 때 뒤 0.4초
-  안에 안 뜸, 목록 줄 자리에 글이 없거나 줄 사이가 바탕이 아님, 목록이 부탁을 보낸 때(wv0804 말 끝) 둘레 2초 안에 사라지지 않음.
+  안에 안 뜸, 목록 줄 자리에 글이 없거나 줄 사이가 바탕이 아님, 목록이 부탁을 보낸 때(wv0804 말 끝) 둘레 2초 안에 사라지지 않음, 보낸 때 떠 있는 강조가 밑줄 하나가 아님,
+  3단계 프레임의 밑줄 띠 둘레 12px가 밑줄이 걷힌 뒤 프레임과 다름(그사이 입력칸이 바뀜 — 화살표 몸통은 뺀다).
 - 확인: wv08-b2p/덮기.json(입력 · 값 · 바꾼 프레임과 sha256), wv08-b2p/덮기확인.jpg(위 = 원래, 아래 = 덮은 것 — 7장 끝 · 0초 · 이동 중 · 단추 · 누름 ·
-  새 대화 · 쓰는 중 · 보낸 뒤)."""
+  새 대화 · 쓰는 중 · 보낸 뒤 · 빈 입력칸 밑줄 가운데 · 화살표 떠남 · 밑줄 걷힘)."""
 import hashlib, json, shutil, sys
 from pathlib import Path
 import numpy as np
@@ -129,6 +133,25 @@ if T_gone is None or abs(T_gone - sent) > 2000 or T_gone - T_shift > 500:
     fail(f'목록이 부탁을 보낸 때({sent}ms) 둘레 2초 안에 사라지지 않거나, 바뀌기 시작해서 사라질 때까지 0.5초를 넘는다: {T_shift} → {T_gone}')
 if any(LY[0] - 40 < m['y'] * S < LY[1] + 10 for m in t8['motions'] if m2['end'] < m['end'] and m['start'] < T_gone):
     fail('입력칸으로 간 뒤에 화살표가 다시 목록 자리로 온다 — 목록이 바뀌는 프레임에서 화살표를 붙여야 한다')
+# 3단계 준비: 부탁을 보낸 때(T_gone) 떠 있던 마지막 대목 밑줄(wv0804 「모르는 것은 먼저 물어봐 줘」) — 그 띠 자리 BAND와 밑줄이 다 걷힌 뒤 첫 프레임(같은 빈 입력칸)
+UL = [h for h in t8['highlights'] if h['start'] < T_gone < h['end']]
+if len(UL) != 1 or UL[0]['shape'] != 'underline':
+    fail(f'보낸 때({T_gone:.0f}ms)에 떠 있는 강조가 밑줄 하나가 아니다: {[(h["cue"], h["shape"], h["start"], h["end"]) for h in UL]}')
+UL = UL[0]
+C3f, C3x = next(((f, x) for f, x in f8 if x >= UL['end'] + 210), (None, None))   # 210 = 강조 지움 150ms + 여유(덧그림.py FADE와 같은 값)
+if C3f is None:
+    fail(f"밑줄이 걷힌({UL['end']}ms) 뒤 프레임이 없다")
+PC3 = img(TAKE, C3f)
+ref = img(TAKE, at(f8, (T_gone + UL['end']) / 2))      # 밑줄이 빈 입력칸에 선 프레임
+zone = np.zeros(inR.shape, bool)                       # 밑줄이 그려질 자리(글 칸 아래 0 ~ 20px)
+for r in UL['rects']:
+    zone[int((r[1] + r[3]) * S) - 2:int((r[1] + r[3]) * S) + 20, int(r[0] * S) - 8:int((r[0] + r[2]) * S) + 8] = True
+redm = zone & (ref[..., 0] > 150) & (ref[..., 1] < 110) & (ref[..., 2] < 110)
+if redm.sum() < 300:
+    fail(f'밑줄 자리에서 빨간 점을 찾지 못했다({redm.sum()}점) — 강조 기록 {UL["rects"]}')
+ys, xs = np.nonzero(redm)
+BAND = (int(xs.min()) - 3, int(ys.min()) - 3, int(xs.max()) + 4, int(ys.max()) + 4)   # 밑줄 띠(둥근 끝 · 흐린 가장자리까지)
+RING3 = np.zeros(inR.shape, bool); RING3[BAND[1] - 12:BAND[3] + 12, BAND[0] - 12:BAND[2] + 12] = True; RING3[BAND[1]:BAND[3], BAND[0]:BAND[2]] = False
 
 out = WORK / OUT
 if out.exists():
@@ -138,10 +161,33 @@ t2 = json.loads((WORK / TAKE / 'timing.json').read_text(encoding='utf-8'))
 patched, worst = [], 0.0
 for f in t2['frames']:
     x = f['sourceTimestamp'] * 1000 - t8['start']
-    if x >= T_gone:
+    if x >= C3x:
         f['file'] = f'../{TAKE}/' + f['file']
         continue
     a = img(TAKE, f)
+    if x >= T_gone:                                    # 3단계: 빈 입력칸의 밑줄 띠를 걷힌 뒤 프레임의 같은 자리로(띠에 걸친 화살표 몸통은 원래대로)
+        px, py = ptr_css(t8, x)
+        g = (px * S + OFF[0], py * S + OFF[1])
+        win = 90 if any(m['start'] <= x <= m['end'] + 100 for m in t8['motions']) else 30
+        M = np.zeros(inR.shape, bool)
+        if g[0] + PW > BAND[0] - 12 - win and g[0] < BAND[2] + 12 + win and g[1] + PH > BAND[1] - 12 - win and g[1] < BAND[3] + 12 + win:
+            hit = locate(a, CORE, g, win)
+            if hit[0] > 25:
+                fail(f"{f['file']}({x:.0f}ms): 밑줄 둘레의 화살표를 찾지 못했다(가장 가까운 자리 {hit})")
+            worst = max(worst, hit[0]); hx, hy = hit[1:]; w = min(PW, 1920 - hx)
+            M[hy:hy + PH, hx:hx + w] = MASK[:, :w]
+        Mc = grow(grow(M))                             # 둘레 검사에서는 화살표 가장자리 그림자(몸통 둘레 2px 밖)까지 뺀다
+        if (diff(a, PC3) & RING3 & ~Mc).sum():
+            ys, xs = np.nonzero(diff(a, PC3) & RING3 & ~Mc)
+            fail(f"{f['file']}({x:.0f}ms): 밑줄 띠 {BAND} 둘레 12px가 밑줄이 걷힌 뒤 프레임({C3x:.0f}ms)과 다르다({len(ys)}점, ({xs.min()},{ys.min()})~({xs.max()},{ys.max()})) — 그사이 입력칸이 바뀌었다")
+        o = a.copy()
+        o[BAND[1]:BAND[3], BAND[0]:BAND[2]] = PC3[BAND[1]:BAND[3], BAND[0]:BAND[2]]
+        o[M] = a[M]
+        name = 'frames/' + Path(f['file']).name
+        Image.fromarray(o.astype(np.uint8)).save(out / name, quality=95)
+        f['file'] = name
+        patched.append({'file': name, 'ms': round(x), 'stage': 3, **({'pointer': [int(v) for v in np.nonzero(M.any(axis=0))[0][[0, -1]]]} if M.any() else {}), 'sha256': hashlib.sha256((out / name).read_bytes()).hexdigest()})
+        continue
     if x >= T_new:                                     # 2단계: 목록을 「현장 메모 정리해 줘」 한 줄로
         o, hit = a.copy(), None
         if x < T_shift:
@@ -203,12 +249,15 @@ for f in t2['frames']:
 shutil.copy2(WORK / TAKE / 'end-state.json', out / 'end-state.json')
 (out / '덮기.json').write_bytes(json.dumps({
     'take': TAKE, 'prev_end': f"{PREV}/{f7[-1][0]['file']}", 'plate': f"{PLATE}/{at(f6, PLATE_MS)['file']}", 'R': R, 'B': B, 'E': E, 'pointer_at_start': [ax, ay],
-    'click_ms': click, 'new_chat_ms': round(T_new), 'list_plate': f"{TAKE}/{at(f8, m2['end'] + 300)['file']}", 'list_rows': ROWS, 'list_shift_ms': round(T_shift), 'list_gone_ms': round(T_gone), 'patched': patched, 'locate_worst': round(worst, 1),
+    'click_ms': click, 'new_chat_ms': round(T_new), 'list_plate': f"{TAKE}/{at(f8, m2['end'] + 300)['file']}", 'list_rows': ROWS, 'list_shift_ms': round(T_shift), 'list_gone_ms': round(T_gone),
+    'underline': {'cue': UL['cue'], 'start': UL['start'], 'end': UL['end'], 'band': BAND, 'clean': f"{TAKE}/{C3f['file']}", 'clean_ms': round(C3x)}, 'patched': patched, 'locate_worst': round(worst, 1),
     'script_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}, ensure_ascii=False, indent=1).encode('utf-8'))
 # 확인 그림: 위 = 원래, 아래 = 덮은 것(오른쪽 칸만 — x 1280부터)
 t3 = json.loads((out / 'timing.json').read_text(encoding='utf-8'))
 fl3 = sorted([(f, f['sourceTimestamp'] * 1000 - t8['start']) for f in t3['frames']], key=lambda k: k[1])
-picks = [('7장 끝', None), ('0초', 0), ('2초', 2000), ('이동 중', 3850), ('이동 끝', 4150), ('단추', 5000), ('누름', click + 10), ('새 대화', T_new), ('화살표 떠남', m2['start'] + 250), ('쓰는 중', 60000), ('새 줄 끼는 중', T_shift), ('보낸 뒤', T_gone)]
+m3 = next(m for m in t8['motions'] if m['start'] > T_gone)   # 보낸 뒤 화살표가 입력칸을 떠나는 이동
+picks = [('7장 끝', None), ('0초', 0), ('2초', 2000), ('이동 중', 3850), ('이동 끝', 4150), ('단추', 5000), ('누름', click + 10), ('새 대화', T_new), ('화살표 떠남', m2['start'] + 250), ('쓰는 중', 60000), ('새 줄 끼는 중', T_shift), ('보낸 뒤', T_gone),
+         ('빈 칸 밑줄 가운데', (T_gone + UL['end']) / 2), ('3단계 화살표 떠남', (m3['start'] + m3['end']) / 2), ('밑줄 걷힘 중', UL['end'] + 100), ('밑줄 걷힌 뒤', C3x)]
 cols = []
 for label, ms in picks:
     top = P7 if ms is None else img(TAKE, at(f8, ms))
@@ -222,4 +271,5 @@ sheet = Image.new('RGB', (len(cols) * 330, cols[0].height), 'white')
 for i, c in enumerate(cols):
     sheet.paste(c, (i * 330, 0))
 sheet.save(out / '덮기확인.jpg', quality=85)
-print(f'덮기 끝: {OUT} — 바꾼 프레임 {len(patched)}개(1단계 칸 0 ~ {T_new:.0f}ms · 누름 {click}ms, 2단계 목록 {T_new:.0f} ~ {T_gone:.0f}ms), 화살표 맞춤 가장 큰 차 {worst:.1f}, 확인 그림 {OUT}/덮기확인.jpg')
+print(f'덮기 끝: {OUT} — 바꾼 프레임 {len(patched)}개(1단계 칸 0 ~ {T_new:.0f}ms · 누름 {click}ms, 2단계 목록 {T_new:.0f} ~ {T_gone:.0f}ms, '
+      f'3단계 빈 입력칸 밑줄 {T_gone:.0f} ~ {C3x:.0f}ms {sum(p["stage"] == 3 for p in patched)}장), 화살표 맞춤 가장 큰 차 {worst:.1f}, 확인 그림 {OUT}/덮기확인.jpg')

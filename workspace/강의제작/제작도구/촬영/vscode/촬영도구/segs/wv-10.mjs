@@ -21,12 +21,14 @@ export default async ctx => {
  }, {at: '정리해 줘, 이거 좀 봐 줘'});
  await ctx.say('wv1003', async () => {
   await fig.draw('L3', 'L4');
-  await atPhrase(ctx, '적어 준 거죠'); await fig.draw('R3', 'T3', 'R4', 'T4');
+  // 오른쪽 3 · 4행은 그 칸을 말하는 구절에서 긋는다 — 말 끝(「적어 준 거죠」)에서 한꺼번에 그으면 설명을 듣는 4 ~ 10초 동안 칸이 비어 있었다(06-1 디테일 그림 판정 6번)
+  await atPhrase(ctx, '그래서 어느 표'); await fig.draw('R3', 'T3');
+  await atPhrase(ctx, '파일은 바꾸지 말고'); await fig.draw('R4', 'T4');
   await snap(ctx, 'wv1003');
  }, {at: '다르게 적힌 데 있으면 알려 줘, 알아서 해 줘'});
  await ctx.say('wv1004', async () => {
   await c.emph(await penArea(c, ctx, INSTEAD_LEFT), {shape: 'box'});
-  await atPhrase(ctx, '오른쪽에서 뭐가 빠졌는지');
+  await atPhrase(ctx, '네 가지 가운데 뭐가 빠졌는지');
   for (const [i, t] of ['T1', 'T2', 'T3', 'T4'].entries()) await c.emph({pen: t}, {shape: 'underline', ...(i ? {keep: true, point: false} : {})});   // 꼬리표 넷
   await snap(ctx, 'wv1004');
   await speechEnd(ctx); await fig.hide();

@@ -34,7 +34,7 @@ export default async ctx => {
  await ctx.say('wv0804', async () => {
   await codexPaste(c, ctx, ' ' + ASK3);
   for (const [k, at] of [['form', '어느 표의 몇 행이'], ['keep', '파일은 바꾸지 말 것'], ['ask', '먼저 물어볼 것']]) { await atPhrase(ctx, at); await c.emph(await cxRects(c, ctx, INPUT, PART[k]), {shape: 'underline'}); }
-  await atPhrase(ctx, '보내겠습니다'); since = await codexSubmit(c, ctx);
+  await atPhrase(ctx, '보내겠습니다'); await c.clearEmph(); since = await codexSubmit(c, ctx);   // 보내면 입력칸이 비므로 그 안의 밑줄을 먼저 걷는다 — 남기면 빈 칸에 빨간 줄만 12초 떴다(06-1 디테일 그림 판정 5번)
  }, {at: '여기에 답을 어떤 꼴로'});
  // 끝에 붙인 말은 보낸 말풍선이 아니라 편집기 위 글상자(NOTE.tail)로 짚는다 — Codex가 답을 쓰는 동안 패널이 저절로 굴러가 말풍선 위 띠가 엉뚱한 줄에 남았다(wv08-b1).
  await ctx.say('wv0805', async () => {

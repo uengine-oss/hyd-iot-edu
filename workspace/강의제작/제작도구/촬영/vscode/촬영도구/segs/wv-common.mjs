@@ -35,14 +35,12 @@ export const NOTE = {
  open: {title: '랩 여는 차례', lines: ['① 받는다', '② 푼다', '③ VS Code에서 안쪽 폴더를 연다', '④ 신뢰'], at: [470, 300]},   // wv0251
  lab: {title: '랩은 늘 이 짜임', lines: ['data — 받은 자료(읽기만)', 'app/features — 우리가 채우는 곳', 'AGENTS.md — AI가 늘 지킬 규칙', 'run.py — 실행', 'output — 결과가 쌓이는 곳'], at: [470, 300]},   // wv0352
  mixed: {lines: ['다른 것인데 이름이 같다 — TS1 × 4대', '같은 것인데 이름이 다르다 — 부품 하나에 번호 여럿'], at: [450, 700]},   // wv0953
- todo2: {title: '스키마를 정하며 풀 것', lines: ['TS1 × 4대', '번호가 여럿인 부품'], at: [470, 300]},   // wv1251
+ todo2: {title: '스키마를 정하며 풀 것', lines: ['설비 네 대에 똑같이 붙은 TS1', '번호가 여럿인 부품'], at: [470, 300]},   // wv1251 — 「TS1 × 4대」의 곱하기 기호를 말(「설비 네 대에 똑같이 붙은 TS1과」)과 같은 말로(06-1 디테일 그림 판정 24번)
  vibe: {lines: ['바이브 코딩 — 말로 시키고, 결과는 내가 판단한다'], at: [470, 330]},
  asked: {title: '물은 것 넷', lines: ['① 파일이 다 있나', '② 표마다 몇 행 · 한 행의 뜻', '③ 표끼리 이어지는 칸', '④ 엇갈리게 적힌 곳'], at: [450, 700]},
- rows: {at: [450, 850]},   // 9장 「Codex가 적은 행」 — 터미널 위 구석
  order: {lines: ['① 파일을 바꾸지 않고 파악', '② 나와야 할 답을 먼저 적기', '③ 추천을 따져 보고 결정', '④ 하나씩 작게 만들기', '⑤ 원자료와 맞춰 보기', '⑥ 고치기', '⑦ 다시 열어 확인'], at: [560, 170]},
  // 8장 「끝에 붙인 말」 — Codex가 답을 쓰는 동안 패널이 저절로 굴러가, 보낸 말풍선을 짚은 띠가 엉뚱한 줄 위에 남았다(wv08-b1, 2026-11-28). 그래서 그 세 대목을 편집기 위 글상자로 띄워 짚는다.
  tail: {title: '끝에 붙인 말', lines: ['어느 표 몇 행인지 예를 들고, 개수도 함께 알려 줘', '파일은 바꾸지 말고', '모르는 것은 먼저 물어봐 줘'], at: [470, 300]},
- todo: {title: '스키마를 정하며 풀 것', lines: ['TS1 × 4대(무엇으로 구별?)', '번호가 여럿인 부품', '오일 쿨러와 열교환기(무엇을 같은 것으로?)'], at: [470, 300]},
 };
 export const note = (c, key, {n = null, ...extra} = {}) => c.note(n ? NOTE[key].lines.slice(0, n) : NOTE[key].lines, {title: NOTE[key].title, at: NOTE[key].at, ...extra});   // n = 앞 n줄만(한 줄씩 켤 때)
 
@@ -492,25 +490,24 @@ export const LAYERS = {id: '층 셋', board: [104, 290, 902, 624], items: [
  {id: 'L3', kind: 'box', at: [330, 380, 560, 110], text: '문서에서 AI가 뽑고\n사람이 확인한 지식'},
  {id: 'r2', kind: 'text', at: [200, 736], text: '2회차'}, {id: 'r3', kind: 'text', at: [200, 576], text: '3회차'}, {id: 'r4', kind: 'text', at: [200, 416], text: '4회차'},
 ]};
-// 1장: 상황 — 보전팀이 표 다섯 장과 메모 한 장을 보냈다
-export const SITUATION = {id: '상황', board: [240, 210, 1440, 640], items: [
- {id: 'team', kind: 'box', at: [320, 430, 300, 120], text: '보전팀'},
- {id: 'me', kind: 'box', at: [1240, 430, 360, 120], text: '나\n(설비 지식 정리 담당)', size: 0.9},
+// 1장 판 셋(층 · 상황 · 세 걸음)은 바탕 그림 오른쪽 Copilot 칸(프레임 x 1625~)을 덮지 않게 x 1620 안에서 끝난다 — 덮으면 판 둘레에 잘린 영어 조각(「Sign In」 · 「Agent」)이 보였다(06-1 디테일 그림 판정 8번).
+// 1장: 상황 — 보전팀이 표 다섯 장과 메모 한 장을 보냈다. 판은 그리는 것(표 · 메모 y 330 ~ 「물으면 …」 글 끝 약 628)에 위아래 80씩.
+export const SITUATION = {id: '상황', board: [200, 250, 1420, 460], items: [
+ {id: 'team', kind: 'box', at: [280, 430, 300, 120], text: '보전팀'},
+ {id: 'me', kind: 'box', at: [1200, 430, 360, 120], text: '나\n(설비 지식 정리 담당)', size: 0.9},
  {id: 'send', kind: 'arrow', from: 'team', to: 'me'},
- {id: 'f1', kind: 'box', at: [690, 330, 72, 64], text: '표', size: 0.8}, {id: 'f2', kind: 'box', at: [774, 330, 72, 64], text: '표', size: 0.8}, {id: 'f3', kind: 'box', at: [858, 330, 72, 64], text: '표', size: 0.8},
- {id: 'f4', kind: 'box', at: [942, 330, 72, 64], text: '표', size: 0.8}, {id: 'f5', kind: 'box', at: [1026, 330, 72, 64], text: '표', size: 0.8},
- {id: 'memo', kind: 'box', at: [1114, 330, 90, 64], text: '메모', size: 0.8},
- {id: 'b1', kind: 'box', at: [300, 600, 420, 70], text: '어떤 센서가 붙어 있나?', size: 0.9},
- {id: 'b2', kind: 'box', at: [300, 690, 420, 70], text: '어느 설비가 같이 쓰나?', size: 0.9},
- {id: 'know', kind: 'text', at: [1250, 590], text: '물으면 답이 나오는 지식', color: 'red'},
+ {id: 'f1', kind: 'box', at: [650, 330, 72, 64], text: '표', size: 0.8}, {id: 'f2', kind: 'box', at: [734, 330, 72, 64], text: '표', size: 0.8}, {id: 'f3', kind: 'box', at: [818, 330, 72, 64], text: '표', size: 0.8},
+ {id: 'f4', kind: 'box', at: [902, 330, 72, 64], text: '표', size: 0.8}, {id: 'f5', kind: 'box', at: [986, 330, 72, 64], text: '표', size: 0.8},
+ {id: 'memo', kind: 'box', at: [1074, 330, 90, 64], text: '메모', size: 0.8},
+ {id: 'know', kind: 'text', at: [1210, 590], text: '물으면 답이 나오는 지식', color: 'red'},
 ]};
-// 1장: 이번 회차의 세 걸음
-export const STEPS = {id: '세 걸음', board: [140, 330, 1640, 420], items: [
- {id: 's1', kind: 'box', at: [210, 430, 420, 130], text: '① 자료 살피기'},
- {id: 's2', kind: 'box', at: [750, 430, 420, 130], text: '② 스키마 정하고\n옮겨 담기'},
- {id: 's3', kind: 'box', at: [1290, 430, 420, 130], text: '③ 그래프 DB에 넣고\n묻기'},
+// 1장: 이번 회차의 세 걸음 — 세 칸 같은 꼴(380×130, 사이 120), 「AI에게 …」는 ① 칸 가운데 아래
+export const STEPS = {id: '세 걸음', board: [140, 330, 1480, 420], items: [
+ {id: 's1', kind: 'box', at: [190, 430, 380, 130], text: '① 자료 살피기'},
+ {id: 's2', kind: 'box', at: [690, 430, 380, 130], text: '② 스키마 정하고\n옮겨 담기'},
+ {id: 's3', kind: 'box', at: [1190, 430, 380, 130], text: '③ 그래프 DB에 넣고\n묻기'},
  {id: 'a12', kind: 'arrow', from: 's1', to: 's2'}, {id: 'a23', kind: 'arrow', from: 's2', to: 's3'},
- {id: 'how', kind: 'text', at: [225, 610], text: 'AI에게 시키고 · 믿는 법'},
+ {id: 'how', kind: 'text', at: [230, 610], text: 'AI에게 시키고 · 믿는 법'},
 ]};
 // 길잡이: 세 걸음을 작게 줄여 왼쪽 아래에 둔 것(wv0154 끝 · wv1251 「①에 체크」 · wv1253 「② 테두리」). 찍어 둔 장(5 ~ 8 · 10장)의 화면에는 없다
 export const MINI = {id: '길잡이', board: [56, 700, 366, 110], items: [
@@ -519,62 +516,47 @@ export const MINI = {id: '길잡이', board: [56, 700, 366, 110], items: [
  {id: 'g3', kind: 'box', at: [304, 730, 100, 50], text: '③\n그래프 DB', size: 0.42},
  {id: 'ok1', kind: 'text', at: [150, 712], text: '✓', size: 0.9, color: 'red'},
 ]};
-// 6장: 블랙박스 — 판은 편집기 위(Codex 답을 가리지 않게 x 1330 안)
+// 6장: 블랙박스 — 판은 편집기 위(Codex 답을 가리지 않게 x 1330 안). 들어가는 칸 · 나오는 칸은 같은 꼴(210×100), 「블랙박스」 글은 검은 칸 가운데 위
 export const BLACKBOX = {id: '블랙박스', board: [420, 300, 900, 380], items: [
- {id: 'ask', kind: 'box', at: [460, 450, 240, 100], text: '알아서 해 줘'},
+ {id: 'ask', kind: 'box', at: [460, 450, 210, 100], text: '알아서 해 줘'},
  {id: 'bb', kind: 'box', at: [790, 430, 220, 140], text: '', fill: 'black'},
- {id: 'out', kind: 'box', at: [1090, 450, 190, 100], text: '결과'},
+ {id: 'out', kind: 'box', at: [1090, 450, 210, 100], text: '결과'},
  {id: 'in', kind: 'arrow', from: 'ask', to: 'bb'}, {id: 'ex', kind: 'arrow', from: 'bb', to: 'out'},
- {id: 'name', kind: 'text', at: [825, 360], text: '블랙박스', color: 'red'},
+ {id: 'name', kind: 'text', at: [844, 360], text: '블랙박스', color: 'red'},
 ]};
-// 7장: AI를 어디에 두고 일할까 — 왼쪽 ① 모를 때(나란히 물어 가며), 오른쪽 ② 알고 나면(내가 위에서 방향을 잡고 판단)
-export const ROLE = {id: 'AI와 일하는 자리', board: [420, 240, 900, 540], items: [
+// 7장: AI를 어디에 두고 일할까 — 왼쪽 ① 모를 때(나란히 물어 가며), 오른쪽 ② 알고 나면(내가 위에서 방향을 잡고 판단).
+// 사람 · AI 칸은 넷 모두 160×90, 이름표(k1 · k2)는 그 칸 가운데 위, 설명(t1 · t2)은 각 그림 가운데 아래. 판은 아래 터미널(y 약 692~) 앞에서 끝난다.
+export const ROLE = {id: 'AI와 일하는 자리', board: [420, 240, 900, 450], items: [
  {id: 'h1', kind: 'box', at: [470, 400, 160, 90], text: '사람'},
  {id: 'a1', kind: 'box', at: [750, 400, 160, 90], text: 'AI'},
  {id: 'ha', kind: 'arrow', from: 'h1', to: 'a1'},
  {id: 'ah', kind: 'arrow', from: 'a1', to: 'h1', route: 'under', drop: 40},
- {id: 'k1', kind: 'text', at: [460, 320], text: '무엇에 쓸지', size: 0.85},
- {id: 'k2', kind: 'text', at: [720, 320], text: '파일을 다 읽는다', size: 0.85},
- {id: 't1', kind: 'text', at: [470, 620], text: '① 모를 때\n물어 가며 파악'},
- {id: 'h2', kind: 'box', at: [1080, 320, 160, 80], text: '사람'},
- {id: 'a2', kind: 'box', at: [1080, 480, 160, 80], text: 'AI'},
+ {id: 'k1', kind: 'text', at: [487, 320], text: '무엇에 쓸지', size: 0.85},
+ {id: 'k2', kind: 'text', at: [739, 320], text: '파일을 다 읽는다', size: 0.85},
+ {id: 't1', kind: 'text', at: [595, 590], text: '① 모를 때\n물어 가며 파악'},
+ {id: 'h2', kind: 'box', at: [1080, 310, 160, 90], text: '사람'},
+ {id: 'a2', kind: 'box', at: [1080, 470, 160, 90], text: 'AI'},
  {id: 'down', kind: 'arrow', from: 'h2', to: 'a2'},
- {id: 't2', kind: 'text', at: [1000, 620], text: '② 알고 나면\n내가 방향을 잡고 판단'},
-]};
-// 9장: 표가 이어지는 칸 — 설비코드로 셋, 품번으로 둘 더. 판은 편집기 위(x 1320 안), 아래 「물은 것 넷」 글상자(y 700~)와 겹치지 않게 y 670까지.
-export const LINKS = {id: '표가 이어지는 칸', board: [440, 220, 880, 450], items: [
- {id: 'eq', kind: 'box', at: [480, 290, 230, 80], text: '설비 표', size: 0.9},
- {id: 'se', kind: 'box', at: [1060, 290, 230, 80], text: '센서 표', size: 0.9},
- {id: 'co', kind: 'box', at: [770, 420, 230, 80], text: '구성 요소 표', size: 0.9},
- {id: 'e_c', kind: 'arrow', from: 'eq', to: 'co'}, {id: 'e_s', kind: 'arrow', from: 'eq', to: 'se'},
- {id: 'code', kind: 'text', at: [810, 240], text: '설비코드', color: 'red'},
- {id: 'sp', kind: 'box', at: [480, 570, 230, 80], text: '예비품 표', size: 0.9},
- {id: 'al', kind: 'box', at: [1060, 570, 230, 80], text: '품번 표기 표\npart_aliases', size: 0.8},
- {id: 'c_p', kind: 'arrow', from: 'co', to: 'sp'}, {id: 'p_a', kind: 'arrow', from: 'al', to: 'sp'},
- {id: 'pn', kind: 'text', at: [470, 505], text: '교체부품 — 품번', color: 'red', size: 0.85},
-]};
-// 9장: 엇갈리게 적힌 곳 석 줄. 「물은 것 넷」 글상자가 떠 있는 동안이라 글상자가 아니라 펜 그림의 글로 띄운다(글상자는 한 번에 하나다). 석 줄 테두리는 penTexts로 짚는다.
-export const MIXED = {id: '엇갈린 곳', board: [440, 300, 880, 250], items: [
- {id: 'm1', kind: 'text', at: [480, 335], text: '다른 것인데 이름이 같다 — TS1 × 4대(HYD-01 ~ 04)', size: 0.85},
- {id: 'm2', kind: 'text', at: [480, 405], text: '같은 것인데 이름이 다르다 — 부품 하나에 번호 여럿', size: 0.85},
- {id: 'm3', kind: 'text', at: [480, 475], text: '같은 것일까? — 오일 쿨러와 열교환기', size: 0.85},
+ {id: 't2', kind: 'text', at: [1020, 590], text: '② 알고 나면\n내가 방향을 잡고 판단'},
 ]};
 // 10장: 이렇게 말하는 대신 → 이렇게(왼쪽 막연한 말 · 오른쪽 갖춘 말 · 끝에 꼬리표). 오른쪽 칸 글은 8장에서 실제로 보낸 부탁의 대목이다. 강사는 글을 읽지 않는다.
-const RY = [330, 450, 570, 690], LX = 220, RX = 760, RW = 760, TX = 1540;
-export const INSTEAD = {id: '이렇게 말하는 대신', board: [160, 200, 1620, 640], items: [
+// 왼쪽 칸 다섯(L0 ~ L4)은 모두 같은 폭(LW) — 한 칸만 두 배로 넓으면 같은 무리가 아닌 것처럼 보였다(06-1 디테일 그림 판정 7번). 판은 화면 가로 끝까지(양옆 탐색기 · Codex 답 글이 판 끝에 잘려 보이지 않게 — 같은 판정 27번.
+// 양끝 1px는 draw.mjs가 판이 화면 안인지 볼 때 소수 어긋남으로 걸리지 않게), 위아래는 옛 판과 같은 y 200 ~ 840(찍어 둔 wv10-b1에서 판 그림자 위로 편집기 스크롤 막대가 마우스 올림으로 잠깐 바뀐다).
+const RY = [330, 450, 570, 690], LX = 220, LW = 480, RX = 760, RW = 760, TX = 1540;
+export const INSTEAD = {id: '이렇게 말하는 대신', board: [1, 200, 1918, 640], items: [
  {id: 'ttl', kind: 'text', at: [220, 235], text: '이렇게 말하는 대신   →   이렇게'},
- {id: 'L0', kind: 'box', at: [LX, RY[0], 340, 90], text: '현장 메모 정리해 줘', size: 0.9},
- {id: 'L1', kind: 'box', at: [LX, RY[0], 220, 90], text: '정리해 줘', size: 0.9},
- {id: 'L2', kind: 'box', at: [LX, RY[1], 250, 90], text: '이거 좀 봐 줘', size: 0.9},
- {id: 'L3', kind: 'box', at: [LX, RY[2], 480, 90], text: '다르게 적힌 데 있으면 알려 줘', size: 0.9},
- {id: 'L4', kind: 'box', at: [LX, RY[3], 250, 90], text: '알아서 해 줘', size: 0.9},
+ {id: 'L0', kind: 'box', at: [LX, RY[0], LW, 90], text: '현장 메모 정리해 줘', size: 0.9},
+ {id: 'L1', kind: 'box', at: [LX, RY[0], LW, 90], text: '정리해 줘', size: 0.9},
+ {id: 'L2', kind: 'box', at: [LX, RY[1], LW, 90], text: '이거 좀 봐 줘', size: 0.9},
+ {id: 'L3', kind: 'box', at: [LX, RY[2], LW, 90], text: '다르게 적힌 데 있으면 알려 줘', size: 0.9},
+ {id: 'L4', kind: 'box', at: [LX, RY[3], LW, 90], text: '알아서 해 줘', size: 0.9},
  {id: 'R1', kind: 'box', at: [RX, RY[0], RW, 90], text: '○○을 만들려고 해. 그 전에 자료부터 알고 싶어', size: 0.8},
  {id: 'R2', kind: 'box', at: [RX, RY[1], RW, 90], text: '메모에 적힌 파일 다섯 개가 data 폴더에 있는지,\n표마다 몇 행인지', size: 0.8},
  {id: 'R3', kind: 'box', at: [RX, RY[2], RW, 90], text: '어느 표 몇 행인지 예를 들고, 개수도 함께 알려 줘', size: 0.8},
  {id: 'R4', kind: 'box', at: [RX, RY[3], RW, 90], text: '파일은 바꾸지 말고, 모르는 것은 먼저 물어봐 줘', size: 0.8},
- {id: 'T1', kind: 'text', at: [TX, RY[0] + 28], text: '무엇에 쓸지', size: 0.8, color: 'red'},
+ {id: 'T1', kind: 'text', at: [TX, RY[0] + 28], text: '어디에 쓸지', size: 0.8, color: 'red'},   // 꼬리표는 말(wv1002 · wv1004 「어디에 쓸 건지 · … · 지킬 것」)과 같은 이름
  {id: 'T2', kind: 'text', at: [TX, RY[1] + 12], text: '볼 자료와\n알고 싶은 것', size: 0.8, color: 'red'},
  {id: 'T3', kind: 'text', at: [TX, RY[2] + 28], text: '답의 꼴', size: 0.8, color: 'red'},
- {id: 'T4', kind: 'text', at: [TX, RY[3] + 12], text: '지킬 것 ·\n되묻게 하기', size: 0.8, color: 'red'},
+ {id: 'T4', kind: 'text', at: [TX, RY[3] + 28], text: '지킬 것', size: 0.8, color: 'red'},
 ]};
-export const INSTEAD_LEFT = [LX, RY[0], 480, RY[3] + 90 - RY[0]];   // 왼쪽 칸 전체(프레임 px)
+export const INSTEAD_LEFT = [LX, RY[0], LW, RY[3] + 90 - RY[0]];   // 왼쪽 칸 전체(프레임 px)

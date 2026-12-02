@@ -23,6 +23,7 @@ export default async ctx => {
  await ctx.say('wv0603', async () => {
   await cxScroll(c, ctx, A.top, 0.02);   // 끝난 답을 위에서부터 본다
   for (const [css, has, at] of A.heads) { await atPhrase(ctx, at); await cxScroll(c, ctx, [css, has], 0.3, true); await c.emph(await cxRects(c, ctx, [css, has]), {shape: 'underline'}); }
+  await atPhrase(ctx, '얼핏 봐서는'); await c.clearEmph();   // 마지막 「센서:」 밑줄만 다음 큐까지 남으면 그 항목에 뜻이 있는 것처럼 보였다(06-1 디테일 그림 판정 4번 — 찍어 둔 take는 덧그림 cover로 같게 고침)
  }, {at: '한 줄 보냈는데'});
  await ctx.say('wv0604', async () => {
   await cxScroll(c, ctx, SENT, 0.1, true);   // 보낸 부탁이 보이는 데까지 올린다
