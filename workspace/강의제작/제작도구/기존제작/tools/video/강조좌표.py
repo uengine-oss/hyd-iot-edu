@@ -7,6 +7,9 @@
 - 계획: {"표시": [{"장": 5, "문장": "…", "낱말": "…", "끝문장": "…"(없어도 됨), "찾을글": "화면 글" | ["글 하나", "글 둘"] | [["글", 1]], "대상": "…", "모양": "띠"(없으면 동그라미)}]}
   찾을글을 여럿 주면 합친 상자, ["글", 1]은 그 장에서 그 글의 둘째 자리. 찾을글 대신 "그림": [x, y, rx, ry]는 장의 큰 그림 안 좌표(그림 폭 1200 기준).
 - 결과: 표시마다 모양에 맞는 칸(「상자」 또는 「중심」 · 「반지름」). 좌표는 어림이다 — 최종 확인은 미리보기 · 영상 프레임으로 한다.
+  네모는 찾은 글을 품는 덱 그림의 칸(PPTX 그림 도형 「…:<이름>.svg」의 원본 SVG에서 테두리 있는 사각형)이 있으면 그 칸 테두리 바로 바깥을 두른다.
+  같은 무리의 칸은 그림 생성기가 같은 크기로 그리므로 네모도 같은 크기가 된다(글 둘레를 두르면 글 길이마다 크기가 달랐다 — 사용자 2026-12-02 「일관성도없음」).
+  칸 밖의 글(제목 아래 문장 · 표의 줄)은 글 둘레를 두른다.
 - --다시붙이기: 고친 문장에 달린 표시의 앵커(문장 · 끝문장)를 같은 장의 가장 닮은 새 문장(닮음 0.6 이상, 낱말이 한 번 있음)으로 옮겨 설정을 고쳐 쓴다.
   옮기지 못한 표시는 목록으로 내고 종료 1 — 사람이 그 표시만 고른다. 좌표 · 모양은 건드리지 않는다.
 - 문장 나누기는 강의영상.py cuts 그대로라 자막 문장과 같다. --위: 제목 띠로 보고 뺄 PDF 위 여백(점). 못 찾은 것은 전부 좌표와 함께 찍고 결과를 쓰지 않는다.
@@ -84,6 +87,60 @@ def circle(x0, y0, x1, y1, n, k):
     ry = h + (9 if n == 1 else 12)
     rx = max(min(w / (1 - (h / ry) ** 2) ** 0.5, w + 40), w + 12)
     return [round((x0 + x1) * k / 2), round((y0 + y1) * k / 2)], [round(rx), round(ry)]
+
+
+CARD_PAD = 3   # 칸 테두리 바깥 여유(px) — 테두리 선 위가 아니라 바로 바깥을 두른다(통합3 작업자가 손으로 맞춘 네모와 같은 값)
+
+
+def svg_cards(svg, place):
+    """덱 그림 SVG에서 테두리가 있는 사각형(카드 · 칸)을 영상 좌표 상자로 낸다. place = 그 그림이 장에 놓인 자리(영상 좌표 x0, y0, x1, y1).
+    돌린 사각형(아이콘 조각)과 작은 사각형은 뺀다. 같은 무리의 칸은 생성기가 같은 크기로 그리므로, 여기에 붙인 네모도 같은 크기가 된다."""
+    import xml.etree.ElementTree as ET
+    root = ET.parse(svg).getroot()
+    vb = [float(v) for v in re.split(r"[ ,]+", root.get("viewBox", "").strip())] if root.get("viewBox") else [0, 0, float(root.get("width")), float(root.get("height"))]
+    sx, sy = (place[2] - place[0]) / vb[2], (place[3] - place[1]) / vb[3]
+    out = []
+
+    def walk(el, tx, ty, s):
+        t = el.get("transform", "")
+        if "rotate" in t or "matrix" in t or "skew" in t: return
+        m = re.search(r"translate\(\s*([-\d.]+)[ ,]*([-\d.]*)\s*\)", t)
+        if m: tx, ty = tx + s * float(m[1]), ty + s * float(m[2] or 0)
+        m = re.search(r"scale\(\s*([-\d.]+)", t)
+        if m: s *= float(m[1])
+        if el.tag.endswith("rect") and el.get("stroke", "none") != "none" and float(el.get("stroke-width", "1") or 0) > 0:
+            x, y, w, h = (float(el.get(a, "0")) for a in ("x", "y", "width", "height"))
+            if w * s >= 40 and h * s >= 24:
+                x0, y0 = place[0] + (tx + s * (x - vb[0])) * sx, place[1] + (ty + s * (y - vb[1])) * sy
+                out.append((x0, y0, x0 + w * s * sx, y0 + h * s * sy))
+        for c in el: walk(c, tx, ty, s)
+
+    walk(root, 0.0, 0.0, 1.0)
+    return out
+
+
+def deck_cards(scripts):
+    """장 번호 → 그 장 그림의 칸 상자 목록(영상 좌표). 그림은 PPTX의 「…:<이름>.svg」 그림 도형이고 원본은 그 회차 덱 원고의 figures/에 있다."""
+    from pptx import Presentation
+    folder = Path(scripts).resolve()
+    nn = re.fullmatch(r"(\d\d)회차", folder.parent.name)
+    pptx = tool.deck_of(next(folder.glob("*.md")))
+    figs = folder.parents[4] / "제작도구" / "온라인" / "decks" / "integrated" / f"day{nn[1]}" / "figures" if nn else None
+    prs = Presentation(pptx); k = 1920 / prs.slide_width; out = {}
+    for n, slide in enumerate(prs.slides, 1):
+        for sh in slide.shapes:
+            name = sh.name.split(":", 1)[-1]
+            if sh.shape_type == 13 and name.endswith(".svg") and figs and (figs / name).exists():
+                out.setdefault(n, []).extend(svg_cards(figs / name, (sh.left * k, sh.top * k, (sh.left + sh.width) * k, (sh.top + sh.height) * k)))
+    return out
+
+
+def snap_card(cards, box, slack=4):
+    """글 상자를 품는 가장 작은 칸(영상 좌표, CARD_PAD만큼 바깥). 없으면 None."""
+    hit = [c for c in cards if c[0] - slack <= box[0] and c[1] - slack <= box[1] and c[2] + slack >= box[2] and c[3] + slack >= box[3]]
+    if not hit: return None
+    c = min(hit, key=lambda c: (c[2] - c[0]) * (c[3] - c[1]))
+    return [round(c[0]) - CARD_PAD, round(c[1]) - CARD_PAD, round(c[2]) + CARD_PAD, round(c[3]) + CARD_PAD]
 
 
 def figure(page, x, y, rx, ry, k, where):
@@ -205,7 +262,8 @@ def main():
     doc = fitz.open(a.pdf)
     k = 1920 / doc[0].rect.width
     bl = blocks(a.scripts)
-    errs, out = [], []
+    cards = deck_cards(a.scripts)
+    errs, out, snapped = [], [], [0, 0]
     for i, m in enumerate(json.loads(Path(a.plan).read_text(encoding="utf-8"))["표시"], 1):
         n = int(m["장"]); where = f"표시 {i} · {n}장"
         if n not in bl:
@@ -236,13 +294,17 @@ def main():
                     r["중심"], r["반지름"] = circle(x0, y0, x1, y1, cnt, k)
                 else:
                     r["상자"] = [round(x0 * k), round(y0 * k), round(x1 * k), round(y1 * k)]
+                    if r["모양"] == "네모":   # 칸 안의 글이면 글 둘레가 아니라 그 칸 테두리를 두른다 — 같은 무리 칸끼리 같은 크기(영상 V-11)
+                        c = snap_card(cards.get(n, []), r["상자"])
+                        snapped[c is None] += 1
+                        if c: r["상자"] = c
         except ValueError as ex:
             errs.append(str(ex))
         out.append(r)
     if errs:
         sys.exit("쓰지 않았다 — " + f"{len(errs)}건\n  " + "\n  ".join(errs))
     Path(a.out).write_text(json.dumps({"표시": out}, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
-    print(f"표시 {len(out)} · 장 {len({x['장'] for x in out})} → {a.out}")
+    print(f"표시 {len(out)} · 장 {len({x['장'] for x in out})} · 네모를 칸 테두리에 붙임 {snapped[0]} · 칸 밖 글이라 글 둘레 {snapped[1]} → {a.out}")
 
 
 if __name__ == "__main__":
