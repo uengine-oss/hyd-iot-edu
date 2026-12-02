@@ -17,9 +17,11 @@
 - 글씨 글꼴: 환경변수 `EMPH_FONT`(맑은 고딕 굵게 TTF 경로), 없으면 `C:/Windows/Fonts/malgunbd.ttf`.
 - 장 조각: 강조 전 영상을 장 구획(시간표의 행)마다 키프레임에서 무손실로 잘라, 장 조각마다 표시를 얹어 `조각_저장/강조/`에 보관한다.
   조각 이름은 원본 조각 · 그 장의 표시 · 인코딩 설정의 해시라, 다시 돌리면 바뀐 장만 인코딩하고 나머지는 보관본을 이어 붙인다(표시 하나를 고치면 그 장만).
+  장 조각은 `--일꾼` 수만큼 함께 만든다. 표시 그림은 표시마다 그 둘레 칸만 2배로 그려 줄여 붙인다(`layer_at` — 화면 전체를 그리던 때보다 상태당 약 8배 빠름).
 - --구간: 그 시각을 덮는 장 조각만 이어 시험본을 만든다. --확인: 표시가 다 그려진 시점의 프레임을 표시마다 저장한다(가림 · 위치를 눈으로 본다).
 """
 import argparse, hashlib, json, math, os, random, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -29,7 +31,7 @@ FONT = Path(os.environ.get("EMPH_FONT") or "C:/Windows/Fonts/malgunbd.ttf")
 FPS, DRAW, FADE, SS, RED = 30, 0.45, 0.25, 2, (229, 57, 53)
 W, H = 1920, 1080
 PIECES = HERE / "조각_저장" / "강조"   # 장 조각 보관함 — 저장소에 올리지 않는다(동기화.py SKIP_DIRS). 지워도 다시 만들어진다
-VERSION = "장조각-2"   # 조각을 만드는 방법이 바뀌면 올린다(옛 조각을 쓰지 않게)
+VERSION = "장조각-3"   # 조각을 만드는 방법이 바뀌면 올린다(옛 조각을 쓰지 않게) — 3: 표시 둘레 칸만 그림(layer_at)
 
 
 def stop(msg): sys.exit(f"강조표시: {msg}")
@@ -231,6 +233,57 @@ def draw_mark(img, m, e, alpha):
         img.alpha_composite(layer)
 
 
+PAD = 40   # 표시 둘레 여유(1배 px) — 선 굵기 · 손 떨림 · 화살촉 · 동그라미가 지나쳐 닫히는 끝이 칸 밖으로 나가지 않게
+
+
+def mark_box(m):
+    """표시 하나를 그릴 칸(1배 px, 짝수 자리에서 시작)."""
+    pts = []
+    if "상자" in m: x1, y1, x2, y2 = m["상자"]; pts += [(x1, y1), (x2, y2 + 14)]
+    if m["모양"] == "동그라미": (cx, cy), (rx, ry) = m["중심"], m["반지름"]; pts += [(cx - rx * 1.15, cy - ry * 1.15), (cx + rx * 1.15, cy + ry * 1.15)]
+    if m["모양"] == "글씨":
+        font = ImageFont.truetype(str(FONT), m.get("크기", 40))
+        l, t, r, b = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(tuple(m["중심"]), m["글"], font=font, anchor="mm"); pts += [(l, t), (r, b)]
+    if m.get("_path"): pts += [(x / SS, y / SS) for x, y in m["_path"]]
+    for f in ("시작", "끝"):
+        if f in m: pts.append(tuple(m[f]))
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return (max(0, int(min(xs)) - PAD) // 2 * 2, max(0, int(min(ys)) - PAD) // 2 * 2,
+            min(W, math.ceil(max(xs)) + PAD), min(H, math.ceil(max(ys)) + PAD))
+
+
+def moved(m, dx, dy):
+    """칸 안에 그리도록 좌표를 옮긴 사본(1배 좌표 · 2배 선 모두)."""
+    s = dict(m)
+    if "상자" in m: x1, y1, x2, y2 = m["상자"]; s["상자"] = [x1 - dx, y1 - dy, x2 - dx, y2 - dy]
+    for f in ("중심", "시작", "끝"):
+        if f in m: s[f] = [m[f][0] - dx, m[f][1] - dy]
+    if m.get("_path"): s["_path"] = [(x - dx * SS, y - dy * SS) for x, y in m["_path"]]
+    return s
+
+
+def layer_at(marks, st):
+    """그 상태의 표시 층(1배, 화면 전체 RGBA). 화면 전체를 2배로 그려 줄이면 상태마다 약 0.36초가 들어(통합3 48장 실측),
+    표시마다 그 둘레 칸만 2배로 그려 줄여 붙인다(약 0.04초). 칸이 겹치는 표시는 한 칸에 설정 순서대로 그린다 —
+    한 바탕에 그리던 때처럼 뒤 표시의 선이 앞 표시를 덮게(ImageDraw는 투명도를 섞지 않고 덮어 쓴다)."""
+    groups = []   # [칸, [(표시 번호, 그린 정도, 투명도) …]] — 겹치는 칸은 하나로 묶는다(묶어 커진 칸이 또 겹치면 다시 묶는다)
+    for item in st:
+        box, items = mark_box(marks[item[0]]), [item]
+        while True:
+            hit = [g for g in groups if box[0] < g[0][2] and g[0][0] < box[2] and box[1] < g[0][3] and g[0][1] < box[3]]
+            if not hit: break
+            for g in hit:
+                groups.remove(g); items += g[1]
+                box = (min(box[0], g[0][0]), min(box[1], g[0][1]), max(box[2], g[0][2]), max(box[3], g[0][3]))
+        groups.append([box, sorted(items)])
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    for (x0, y0, x1, y1), items in groups:
+        tile = Image.new("RGBA", ((x1 - x0) * SS, (y1 - y0) * SS), (0, 0, 0, 0))
+        for i, e, al in items: draw_mark(tile, moved(marks[i], x0, y0), e, al)
+        layer.alpha_composite(tile.resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
+    return layer
+
+
 def state_at(marks, t):
     """그 시각의 표시 상태. 같은 상태가 이어지는 동안은 그림 한 장으로 잇는다."""
     out = []
@@ -315,9 +368,7 @@ def overlay(ffmpeg, src, f0, f1, marks, font, tmp, k, lead=0):
         for j, (st, c) in enumerate(runs):
             png = blank
             if st:
-                img = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
-                for i, e, al in st: draw_mark(img, marks[i], e, al)
-                png = tmp / f"o{k:03d}_{j:05d}.png"; img.resize((W, H), Image.LANCZOS).save(png)
+                png = tmp / f"o{k:03d}_{j:05d}.png"; layer_at(marks, st).save(png, compress_level=1)   # 무손실 — 빠른 압축만 고른다
             body += f"file '{png.as_posix()}'\nduration {c / FPS:.5f}\n"
             lastpng = png
         lst = tmp / f"list{k:03d}.txt"; lst.write_text(body + f"file '{lastpng.as_posix()}'\n", encoding="utf-8")
@@ -332,11 +383,22 @@ def overlay(ffmpeg, src, f0, f1, marks, font, tmp, k, lead=0):
     return piece, 1
 
 
+def make_part(job):
+    """장 조각 하나: 강조 전 영상에서 그 장을 무손실로 잘라 표시를 얹는다(일꾼 프로세스가 돈다). 돌려준다: (조각, 새로 만들었으면 1)."""
+    ffmpeg, video, b0, b1, k, marks, font, tmp = job
+    src = Path(tmp) / f"src{k:03d}.mp4"   # 그 장의 강조 전 영상(키프레임에서 무손실로 자름)
+    subprocess.run([ffmpeg, "-v", "error", "-y", "-ss", f"{b0 + 0.001:.5f}", "-i", str(video), "-t", f"{b1 - b0 - 0.002:.5f}",
+                    "-an", "-c", "copy", str(src)], check=True)
+    return overlay(ffmpeg, src, round(b0 * FPS), round(b1 * FPS), marks, font, Path(tmp), k)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("video"); ap.add_argument("config"); ap.add_argument("out")
     ap.add_argument("--구간", nargs=2, type=float, dest="span"); ap.add_argument("--확인", dest="check")
     ap.add_argument("--ffmpeg", default="ffmpeg")
+    ap.add_argument("--일꾼", dest="workers", type=int, default=max(1, (os.cpu_count() or 3) // 3),
+                    help="장 조각을 함께 만드는 프로세스 수(기본: 코어 수의 1/3 — 세 편을 함께 돌려도 코어를 넘지 않게)")
     a = ap.parse_args()
     video = Path(a.video); rec = video.parent.parent / "_작업" / "영상_자막_기록"
     srt, table = rec / f"{video.stem}.srt", rec / f"{video.stem}_시간표.md"
@@ -358,16 +420,13 @@ def main():
         if not parts: stop("--구간이 영상 밖이다")
     t0, t1 = parts[0][1], parts[-1][2]
     font = font_sig(marks)
-    made, files = 0, []
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)   # 조각을 다 인코딩한 뒤 출력 폴더가 없어 멈추지 않게 미리 만든다
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        for k, (first, b0, b1) in enumerate(parts):
-            src = tmp / f"src{k:03d}.mp4"   # 그 장의 강조 전 영상(키프레임에서 무손실로 자름)
-            subprocess.run([a.ffmpeg, "-v", "error", "-y", "-ss", f"{b0 + 0.001:.5f}", "-i", str(video), "-t", f"{b1 - b0 - 0.002:.5f}",
-                            "-an", "-c", "copy", str(src)], check=True)
-            piece, new = overlay(a.ffmpeg, src, round(b0 * FPS), round(b1 * FPS), marks, font, tmp, k)
-            made += new; files.append(piece)
+        jobs = [(a.ffmpeg, str(video), b0, b1, k, marks, font, str(tmp)) for k, (first, b0, b1) in enumerate(parts)]
+        with ProcessPoolExecutor(a.workers) as ex:   # 장 조각은 서로 기대지 않는다 — 차례는 이어 붙일 때만 지킨다
+            done = list(ex.map(make_part, jobs))
+        files, made = [p for p, _ in done], sum(n for _, n in done)
         joined = tmp / "joined.mp4"; lst = tmp / "parts.txt"
         lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in files), encoding="utf-8")
         subprocess.run([a.ffmpeg, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined)], check=True)

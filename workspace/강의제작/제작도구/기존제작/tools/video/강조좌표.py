@@ -2,10 +2,13 @@
 언제: 덱마다 강조 계획을 쓸 때 — 글 위치 찾기 · 대본 대조를 다시 만들지 않으려고 쓴다. 뒤이어 강조미리보기.py로 그려 본다.
 명령: <py> workspace/강의제작/제작도구/기존제작/tools/video/강조좌표.py <렌더.pdf> <대본 폴더> <계획.json> --출력 <결과.json> [--위 104]
       <py> workspace/강의제작/제작도구/기존제작/tools/video/강조좌표.py --검사 <한 편의 대본.md> <강조_영상이름.json>
+      <py> workspace/강의제작/제작도구/기존제작/tools/video/강조좌표.py --다시붙이기 <한 편의 대본.md> <강조_영상이름.json>   # 대본 문장을 고친 뒤
 
 - 계획: {"표시": [{"장": 5, "문장": "…", "낱말": "…", "끝문장": "…"(없어도 됨), "찾을글": "화면 글" | ["글 하나", "글 둘"] | [["글", 1]], "대상": "…", "모양": "띠"(없으면 동그라미)}]}
   찾을글을 여럿 주면 합친 상자, ["글", 1]은 그 장에서 그 글의 둘째 자리. 찾을글 대신 "그림": [x, y, rx, ry]는 장의 큰 그림 안 좌표(그림 폭 1200 기준).
 - 결과: 표시마다 모양에 맞는 칸(「상자」 또는 「중심」 · 「반지름」). 좌표는 어림이다 — 최종 확인은 미리보기 · 영상 프레임으로 한다.
+- --다시붙이기: 고친 문장에 달린 표시의 앵커(문장 · 끝문장)를 같은 장의 가장 닮은 새 문장(닮음 0.6 이상, 낱말이 한 번 있음)으로 옮겨 설정을 고쳐 쓴다.
+  옮기지 못한 표시는 목록으로 내고 종료 1 — 사람이 그 표시만 고른다. 좌표 · 모양은 건드리지 않는다.
 - 문장 나누기는 강의영상.py cuts 그대로라 자막 문장과 같다. --위: 제목 띠로 보고 뺄 PDF 위 여백(점). 못 찾은 것은 전부 좌표와 함께 찍고 결과를 쓰지 않는다.
 """
 import argparse, json, re, sys, warnings
@@ -145,11 +148,53 @@ def check_config(script, config):
     print(f"{script.name}: 강조 {len(cfg['표시'])}개 · 대본 앵커·모양 문제 0")
 
 
+def reanchor(script, config):
+    """대본 문장을 고친 뒤 깨진 앵커(문장 · 끝문장)를 같은 장의 가장 닮은 새 문장으로 옮겨 설정 파일을 고쳐 쓴다.
+    낱말이 새 문장에 한 번 있어야 옮기고, 닮음이 0.6 아래이거나 낱말이 사라졌으면 옮기지 않고 목록으로 낸 뒤 종료 1 — 그 표시는 사람이 고른다."""
+    from difflib import SequenceMatcher
+    blocks = {first: (last, breath.sentences(text)) for first, last, text in tool.slides_text(script)}
+    for first, (last, sentences) in list(blocks.items()):
+        if last != first: blocks[last] = (last, sentences[1:])
+    cfg = json.loads(config.read_text(encoding="utf-8"))
+    moved, left = 0, []
+
+    def near(old, ss, after=-1):
+        if ss.count(old) == 1 and ss.index(old) > after: return old
+        best = max(((SequenceMatcher(None, old, s).ratio(), s) for j, s in enumerate(ss) if j > after and ss.count(s) == 1), default=(0, None))
+        return best[1] if best[0] >= 0.6 else None
+
+    for i, m in enumerate(cfg["표시"], 1):
+        n = m.get("장"); where = f"표시 {i} · {n}장"
+        if n not in blocks: left.append(f"{where}: 대본에 그 장이 없다"); continue
+        ss = blocks[n][1]
+        s = near(m["문장"], ss)
+        if s is None:
+            left.append(f"{where}: 문장 「{m['문장'][:40]}」과 닮은 새 문장이 없다"); continue
+        if s.count(m["낱말"]) != 1:
+            left.append(f"{where}: 새 문장 「{s[:40]}」에 낱말 「{m['낱말']}」이 한 번이 아니다"); continue
+        e = m.get("끝문장")
+        if e:
+            e2 = near(e, ss, ss.index(s))
+            if e2 is None: left.append(f"{where}: 끝문장 「{e[:40]}」의 닮은 새 문장이 시작 뒤에 없다"); continue
+        if s != m["문장"] or (e and e2 != e):
+            m["문장"] = s
+            if e: m["끝문장"] = e2
+            moved += 1
+    if moved:
+        config.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    print(f"{script.name}: 앵커를 옮긴 표시 {moved}개 · 사람이 고를 표시 {len(left)}개" + "".join(f"\n  {x}" for x in left))
+    if left: sys.exit(1)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     if sys.argv[1:2] == ["--검사"]:
         ap.add_argument("--검사", nargs=2, type=Path, metavar=("대본", "강조설정"))
         check_config(*ap.parse_args().검사)
+        return
+    if sys.argv[1:2] == ["--다시붙이기"]:
+        ap.add_argument("--다시붙이기", nargs=2, type=Path, metavar=("대본", "강조설정"))
+        reanchor(*ap.parse_args().다시붙이기)
         return
     import fitz
 

@@ -5,7 +5,8 @@
 - 대본: workspace/강의제작/산출물/<과정>/이론/NN회차/대본/*.md. `## [SLIDE NN]` 또는 `## [SLIDE NN~MM]` 구획만 읽고, 다른 `#`·`##` 제목에서 그 구획을 끝낸다.
   `>`로 시작하는 줄(제작 표시), `---`, 표 줄, `**`는 낭독하지 않는다
 - 슬라이드: 대본 폴더 위의 <과정>_NN일차.pptx를 LibreOffice로 PDF, pdftoppm으로 그림으로 바꾼다. 장 번호가 PPTX 장 수를 넘으면 멈춘다
-- 음성: ElevenLabs API(글자별 시간 포함). 장마다 따로 뽑아 저장해 두고, 글·음성·모델·속도가 같으면 다시 뽑지 않는다. --voice는 기본값이 없어 --dry 밖에서는 꼭 준다(영상.md V-4)
+- 음성: `음성_저장/`에 산 것만 쓴다(사는 길은 `음성사기.py` 하나 — 글자별 시간 포함, 기록에 크레딧을 남긴다). 없는 구획이 있으면 목록을 찍고 멈춘다.
+  `tts`는 `음성사기.py`가 불러 쓰는 사기 함수다. --voice는 기본값이 없어 --dry 밖에서는 꼭 준다(영상.md V-4)
 - 읽는 소리(said): 음성에는 대본 글을 그대로 보내지 않고 READ_AS의 낱말(앞뒤가 영문자가 아닌 자리)을 그 소리로, 밑줄로 이은 이름은 낱말마다 띄어 보낸다 —
   eleven_v4가 「DB」를 영어 철자처럼 끊어 읽고(사용자 2026-11-26 「DB 발음이 … 저번에 어색하던데」, 실습 촬영도구/voice.py의 read_as와 같은 바꿈) 밑줄을 「underscore」로 소리 내기 때문이다
   (HAS_COMPONENT → Has Component, 같은 voice.py 머리말). 바꾼 글은 글자 수가 같아야 하고(다르면 멈춘다), 받은 글자 정렬을 원래 글자로 되돌려 저장하므로
@@ -28,11 +29,12 @@ ap.add_argument("--target", type=float, default=0.0)
 ap.add_argument("--voice", default=None); ap.add_argument("--model", default="eleven_v4")
 ap.add_argument("--speed", type=float, default=0.80); ap.add_argument("--env", default="")
 ap.add_argument("--audio-ledger", help="이 제작에서 음성을 먼저 생성한 경우 실제 구획별 음성 지출 기록")
-ap.add_argument("--gap", type=float, default=1.6); ap.add_argument("--dry", action="store_true")
+ap.add_argument("--gap", type=float, default=2.0); ap.add_argument("--dry", action="store_true")
 ap.add_argument("--breath", action="store_true", help="쉴 자리를 쉼_저장/ 에서 읽는다")
 ap.add_argument("--natural", action="store_true", help="장 안에는 쉼을 넣지 않고 음성 모델이 읽은 그대로 둔다(장 넘김에만 쉼)")
-ap.add_argument("--pause-short", dest="pause_short", type=float, default=0.35); ap.add_argument("--pause-mid", dest="pause_mid", type=float, default=0.8); ap.add_argument("--pause-long", dest="pause_long", type=float, default=1.3)
-ap.add_argument("--pause-sentence", dest="pause_sentence", type=float, default=0.25); ap.add_argument("--pause-question", dest="pause_question", type=float, default=0.6); ap.add_argument("--pause-para", dest="pause_para", type=float, default=0.9)
+# 쉼 · 장 넘김 기본값은 영상.md V-14의 이론 굽기 값이다(그 값이 바뀌면 여기를 함께 고친다). 옛 값으로 구운 영상은 시간표 머리에 그 값이 적혀 있다
+ap.add_argument("--pause-short", dest="pause_short", type=float, default=0.45); ap.add_argument("--pause-mid", dest="pause_mid", type=float, default=1.0); ap.add_argument("--pause-long", dest="pause_long", type=float, default=2.0)
+ap.add_argument("--pause-sentence", dest="pause_sentence", type=float, default=0.35); ap.add_argument("--pause-question", dest="pause_question", type=float, default=1.0); ap.add_argument("--pause-para", dest="pause_para", type=float, default=1.2)
 a = ap.parse_args() if __name__ == "__main__" else ap.parse_args(["_", "_"])   # 음성견적.py가 이 파일의 함수 · 기본값을 불러 쓴다
 V4 = bool(re.match(r"eleven_v[34]", a.model))   # 빠르기 설정이 없는 모델. 읽은 그대로 두는 것이 기본이다
 if V4 and not a.breath: a.natural = True
@@ -263,11 +265,17 @@ def lv(k): return k[0] if isinstance(k, tuple) else None
 
 
 def prepare(S, name, study_waits=None):
-    """장별 음성(캐시에 없으면 산다 — 유료)과 문장 사이 쉼 자리를 정한다. 돌려준다: 구획 목록, 쓴 크레딧, 말한 시간 합, 쉼 배율, 학습 대기 합(초)."""
-    rows, spent = [], 0
+    """장별 음성(음성_저장에서만 읽는다)과 문장 사이 쉼 자리를 정한다. 돌려준다: 구획 목록, 장부의 크레딧 합, 말한 시간 합, 쉼 배율, 학습 대기 합(초).
+    음성은 `음성사기.py` 한 길로만 산다 — 굽다가 사면 음성 기록(장부)에 남지 않는다(통합2 01편 11장 세 번째 구매가 그렇게 기록 밖에 남았다).
+    캐시에 없는 구획이 있으면 그 목록을 찍고 멈춘다."""
+    rows, spent, missing = [], 0, []
     for i, (f, l, t) in enumerate(S):
-        mp3, al, cost = tts(t, S[i - 1][2] if i else "", S[i + 1][2] if i + 1 < len(S) else "")
-        spent += cost; rows.append({"first": f, "last": l, "text": t, "mp3": mp3, "al": al, "d": dur(mp3)})
+        h = cache_key(t, a.voice, a.model, a.speed)
+        mp3, js = CACHE / f"{h}.mp3", CACHE / f"{h}.json"
+        if not (mp3.exists() and js.exists()): missing.append(f"SLIDE {f if f == l else f'{f}~{l}'}({len(t)}자, 캐시 {h})"); continue
+        rows.append({"first": f, "last": l, "text": t, "mp3": mp3, "al": json.loads(js.read_text()), "d": dur(mp3)})
+    if missing:
+        sys.exit(f"{name}: 음성_저장에 없는 구획 {len(missing)}개 — 견적(음성견적.py)과 승인 뒤 음성사기.py로 사고 다시 굽는다: " + " · ".join(missing))
     if a.audio_ledger:
         ledger = json.loads(Path(a.audio_ledger).read_text(encoding="utf-8"))
         if spent or ledger["voice"] != a.voice:
