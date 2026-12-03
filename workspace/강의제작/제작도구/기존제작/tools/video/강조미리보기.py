@@ -29,7 +29,6 @@ for s, ms in sorted(by.items()):
     layer = Image.new("RGBA", (E.W * E.SS, E.H * E.SS), (0, 0, 0, 0))
     for m in ms:
         m["_path"] = E.path(m)
-        if m["모양"] == "글씨" and not E.FONT.exists(): continue
         E.draw_mark(layer, m, 1.0, 255)
     img = Image.alpha_composite(base, layer.resize((E.W, E.H), Image.LANCZOS))
     d = ImageDraw.Draw(img)

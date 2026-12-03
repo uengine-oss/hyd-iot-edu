@@ -1,4 +1,4 @@
-"""완성된 이론 영상에 강조 표시(손으로 그린 동그라미 · 띠 · 밑줄 · 네모 · 화살표 · 글씨)를 얹는다. 음성은 그대로 복사하므로 음성 비용이 들지 않는다.
+"""완성된 이론 영상에 강조 표시(손으로 그린 동그라미 · 띠 · 밑줄 · 네모 · 화살표)를 얹는다. 음성은 그대로 복사하므로 음성 비용이 들지 않는다.
 
     python 강조표시.py <영상.mp4> <강조.json> <출력.mp4> [--구간 시작초 끝초] [--확인 폴더]
 
@@ -6,15 +6,13 @@
 - 강조.json: {"표시": [표시, …]}. 표시 하나:
     {"장": 18, "문장": "자막 문장 그대로", "낱말": "문장 안에서 그리기 시작할 말", "끝문장": "지울 때 시작되는 문장(생략하면 그 장의 말이 끝날 때)",
      "모양": "동그라미", "중심": [x, y], "반지름": [rx, ry]}
-    {"장": …, "문장": …, "낱말": …, "모양": "글씨", "글": "포함", "중심": [x, y], "크기": 40}
     {"장": …, …, "모양": "띠" | "밑줄" | "네모", "상자": [x1, y1, x2, y2]}   # 띠 = 반투명 노란 형광펜(글 위에 덮어도 읽힌다), 밑줄 = 상자 아래 변 바로 밑, 네모 = 상자 둘레
     {"장": …, …, "모양": "화살표", "시작": [x, y], "끝": [x, y]}            # 끝이 가리키는 곳(촉)
   끝문장이 없는 표시에 "장끝까지": true를 주면 그 장의 말이 끝난 뒤에도 다음 장으로 넘어가기 직전까지 남는다(마지막 문장에서 뜨는 짧은 표시에 쓴다).
   어느 모양을 쓰는지: 둘레가 비어 있는 대상 하나 → 동그라미, 줄 간격이 촘촘한 글 한 줄 · 표의 한 행 → 띠나 밑줄,
-  칸 · 상자 하나 → 네모, 대상 둘레를 감쌀 자리가 없고 옆이 비어 있으면 → 화살표, 화면에 없는 말을 짧게 더할 때 → 글씨.
+  칸 · 상자 하나 → 네모, 대상 둘레를 감쌀 자리가 없고 옆이 비어 있으면 → 화살표. 화면에 없는 말을 글씨로 써 넣지 않는다(영상 V-10 · V-11).
   좌표는 1920x1080 영상 프레임 기준이다. 본보기: 강조표시_본보기/.
 - 찾지 못한 문장 · 낱말, 화면 밖 좌표, 뜻이 둘인 문장은 표시 위치를 적고 멈춘다.
-- 글씨 글꼴: 환경변수 `EMPH_FONT`(맑은 고딕 굵게 TTF 경로), 없으면 `C:/Windows/Fonts/malgunbd.ttf`.
 - 장 조각: 강조 전 영상을 장 구획(시간표의 행)마다 키프레임에서 무손실로 잘라, 장 조각마다 표시를 얹어 `조각_저장/강조/`에 보관한다.
   조각 이름은 원본 조각 · 그 장의 표시 · 인코딩 설정의 해시라, 다시 돌리면 바뀐 장만 인코딩하고 나머지는 보관본을 이어 붙인다(표시 하나를 고치면 그 장만).
   장 조각은 `--일꾼` 수만큼 함께 만든다. 표시 그림은 표시마다 그 둘레 칸만 2배로 그려 줄여 붙인다(`layer_at` — 화면 전체를 그리던 때보다 상태당 약 8배 빠름).
@@ -23,11 +21,10 @@
 import argparse, hashlib, json, math, os, random, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 CACHE = HERE / "음성_저장"
-FONT = Path(os.environ.get("EMPH_FONT") or "C:/Windows/Fonts/malgunbd.ttf")
 FPS, DRAW, FADE, SS, RED = 30, 0.45, 0.25, 2, (229, 57, 53)
 W, H = 1920, 1080
 PIECES = HERE / "조각_저장" / "강조"   # 장 조각 보관함 — 저장소에 올리지 않는다(동기화.py SKIP_DIRS). 지워도 다시 만들어진다
@@ -111,12 +108,6 @@ def shape_problem(mark):
         return f"모르는 모양 「{shape}」(쓸 수 있는 것: {' · '.join(SHAPES)})"
     for field in SHAPES[shape]:
         value = mark.get(field)
-        if field == "글":
-            if not isinstance(value, str) or not value.strip():
-                return "글씨에 표시할 글이 없음"
-            if not FONT.is_file():
-                return "글씨를 그릴 맑은 고딕 굵게 파일 없음(EMPH_FONT 확인)"
-            continue
         size = 4 if field == "상자" else 2
         if (not isinstance(value, (list, tuple)) or len(value) != size
                 or not all(type(x) in (int, float) and math.isfinite(x) for x in value)):
@@ -167,7 +158,7 @@ def plan(cfg, subs, slides):
     return marks
 
 
-SHAPES = {"동그라미": ("중심", "반지름"), "글씨": ("중심", "글"), "띠": ("상자",), "밑줄": ("상자",), "네모": ("상자",), "화살표": ("시작", "끝")}
+SHAPES = {"동그라미": ("중심", "반지름"), "띠": ("상자",), "밑줄": ("상자",), "네모": ("상자",), "화살표": ("시작", "끝")}
 YELLOW = (255, 214, 0)
 
 
@@ -223,14 +214,6 @@ def draw_mark(img, m, e, alpha):
             (sx, sy), (ex, ey) = m["시작"], m["끝"]; a = math.atan2(ey - sy, ex - sx); L = 26 * min(1, (e - 0.8) / 0.2)
             for da in (2.6, -2.6):
                 d.line([(ex * SS, ey * SS), ((ex + L * math.cos(a + da)) * SS, (ey + L * math.sin(a + da)) * SS)], fill=RED + (alpha,), width=5 * SS)
-    else:   # 글씨 — 왼쪽부터 써 나가듯 드러낸다
-        font = ImageFont.truetype(str(FONT), m.get("크기", 40) * SS)
-        cx, cy = m["중심"][0] * SS, m["중심"][1] * SS
-        l, t, r, b = ImageDraw.Draw(img).textbbox((cx, cy), m["글"], font=font, anchor="mm")
-        layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        ImageDraw.Draw(layer).text((cx, cy), m["글"], font=font, fill=RED + (alpha,), anchor="mm")
-        layer.paste((0, 0, 0, 0), (int(l + (r - l) * e), 0, img.size[0], img.size[1]))
-        img.alpha_composite(layer)
 
 
 PAD = 40   # 표시 둘레 여유(1배 px) — 선 굵기 · 손 떨림 · 화살촉 · 동그라미가 지나쳐 닫히는 끝이 칸 밖으로 나가지 않게
@@ -241,9 +224,6 @@ def mark_box(m):
     pts = []
     if "상자" in m: x1, y1, x2, y2 = m["상자"]; pts += [(x1, y1), (x2, y2 + 14)]
     if m["모양"] == "동그라미": (cx, cy), (rx, ry) = m["중심"], m["반지름"]; pts += [(cx - rx * 1.15, cy - ry * 1.15), (cx + rx * 1.15, cy + ry * 1.15)]
-    if m["모양"] == "글씨":
-        font = ImageFont.truetype(str(FONT), m.get("크기", 40))
-        l, t, r, b = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(tuple(m["중심"]), m["글"], font=font, anchor="mm"); pts += [(l, t), (r, b)]
     if m.get("_path"): pts += [(x / SS, y / SS) for x, y in m["_path"]]
     for f in ("시작", "끝"):
         if f in m: pts.append(tuple(m[f]))
@@ -343,9 +323,6 @@ def sha(path):
 ENC = ["-an", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "stillimage", "-g", str(25 * FPS)]
 
 
-def font_sig(marks): return sha(FONT) if any(m["모양"] == "글씨" for m in marks) else ""
-
-
 def overlay(ffmpeg, src, f0, f1, marks, font, tmp, k, lead=0):
     """강조 전 장 조각 하나(src, 소리 없음)에 표시를 얹은 조각을 보관함에서 찾거나 만든다. f0 · f1은 영상 전체의 30fps 프레임 번호(f0부터 f1 앞까지)다.
     lead: 조각 앞에 첫 프레임을 그만큼 되풀이한다(장바꿔끼우기.py가 앞 장 끝의 넘김 프레임을 새 장으로 덮을 때). 돌려준다: (조각, 새로 만들었으면 1)."""
@@ -419,7 +396,7 @@ def main():
         parts = [x for x in parts if x[2] > a.span[0] and x[1] < a.span[1]]
         if not parts: stop("--구간이 영상 밖이다")
     t0, t1 = parts[0][1], parts[-1][2]
-    font = font_sig(marks)
+    font = ""   # 조각 이름의 글꼴 칸 — 글씨 모양을 뺀 뒤에도 비워 두어, 글씨가 없던 편의 장 조각 이름이 그대로 맞는다
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)   # 조각을 다 인코딩한 뒤 출력 폴더가 없어 멈추지 않게 미리 만든다
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
