@@ -4,11 +4,11 @@
    "바탕": "workspace/강의제작/산출물/통합반/실습/02회차",
    "파일": [
     ["01 실습1 지식지도탐색.html", "랩/02일차_실습2_지식지도탐색.html", null],
-    ["02 ontology-lab.zip", "랩/ontology-lab.zip", null],
+    ["02 실습2 온톨로지 설계.zip", "랩/ontology-lab.zip", null],
     ["03 실습2 온톨로지 설계 · 가이드.html", "랩/ontology-lab_guide.html", ["랩/ontology-lab.zip", "ontology-lab_guide.html"]],
     ["04 실습3 관계조회.zip", "랩/02일차_실습1_관계조회.zip", null],
     ["05 실습3 관계조회 · 가이드.html", null, ["랩/02일차_실습1_관계조회.zip", "guide.html"]],
-    ["06 graph-lab.zip", "랩/graph-lab.zip", null],
+    ["06 실습4 그래프 구현과 검증.zip", "랩/graph-lab.zip", null],
     ["07 실습4 그래프 구현과 검증 · 가이드.html", "랩/graph-lab_guide.html", ["랩/graph-lab.zip", "graph-lab_guide.html"]],
     ["08 실습2 온톨로지 설계 완성본.zip", "완성본/ontology-lab-completed.zip", null],
     ["09 실습4 그래프 구현과 검증 완성본.zip", "완성본/graph-lab-completed.zip", null]
