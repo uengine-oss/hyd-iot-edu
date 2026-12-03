@@ -4,7 +4,8 @@
 //   말에 맞춘 쉼 · 멈춤은 합칠 때 맞추기(닻셈.py · 맞춤.py)가 아래 닻과 음성 길이 · 말 시각으로 다시 셈해 「맞춘 take」를 만든다. 그래서 녹화한 뒤 대본이 바뀌어도 조작 차례가 같으면 다시 찍지 않는다.
 //   큐 글은 큐 파일(opts.cues 폴더 — 기본 촬영/vscode/의 *_큐.json)에서 id로 읽는다(없거나 두 파일에 다른 글로 있으면 멈춤). 음성이 없어도 녹화된다.
 // ── 말 없는 take의 꼴(timing.json — 이 머리말이 정본이다. 맞추기 · 얹기 · measure.py · draw_check.mjs가 읽는다) ──
-//   {silent: true, start, frames, actions, motions, highlights, drawings, figures, anchors, textmap, duration, error, result}. 말 없는 take를 encode.py로 바로 굽지 않는다(맞추기를 거친다).
+//   {silent: true, start, frames, actions, motions, pointerEnd, highlights, drawings, figures, anchors, textmap, duration, error, result}. 말 없는 take를 encode.py로 바로 굽지 않는다(맞추기를 거친다).
+//   pointerEnd = 녹화가 끝날 때 표시 화살표가 서 있던 자리 {x, y}(CSS px) | null — 다음 구간이 그 자리에서 잇는다(run.sh). 화살표를 한 번도 움직이지 않은 구간(그림만 그리는 06-1 7장)은 motions가 비어 있어 이것만이 자리를 안다.
 //   actions[] = {id, text, time(= cue_start의 rec), actionSentence?, actionStart, commit, actionEnd} — 말 길이(duration)가 없다(말이 없는 take).
 //   anchors[] = {kind, cue, rec(녹화 시각 ms, 첫 프레임부터), …} 녹화 시각 차례(같은 rec는 적은 차례). 맞추기는 닻 앞에서 멈춰 늘린다(seg_end만 그 뒤에 더한다). kind와 더 붙는 칸:
 //     settled {map, rest?, pass?, still?} — 조작 뒤 화면이 섬(멈춰 늘릴 수 있는 자리): 마지막 프레임 뒤 QUIET(150ms) 새 프레임이 없을 때, QUIET_MAX(1초)까지만 기다리고 그래도 움직이면 still: false.
@@ -215,14 +216,15 @@ export async function run(opts){
   if(draw)await draw.end(error?'녹화 끝':'구간 끝').catch(()=>{});   // 오류로 끝난 take의 강조도 끝 시각을 남긴다
   recording=false;done=true;await capture;const duration=start===null?0:Date.now()-start;await writeQueue;
   // 끝 상태를 읽지 못하면(페이지가 닫힘 등) 그 까닭을 녹화 오류로 남긴다
-  const state={url:p.url().replace(/tkn=[^&]+/,'tkn=REDACTED'),clicks:[],pointer:null};
-  try{await p.cdp('Page.stopScreencast');state.clicks=await p.evaluate(()=>window.__tutorialClicks||[]);state.pointer=await p.evaluate(()=>window.__ptrStat||null);await fs.writeFile(out+'/end-text.txt',await p.text());}
+  const state={url:p.url().replace(/tkn=[^&]+/,'tkn=REDACTED'),clicks:[],pointer:null};let pointerEnd=null;
+  try{await p.cdp('Page.stopScreencast');state.clicks=await p.evaluate(()=>window.__tutorialClicks||[]);state.pointer=await p.evaluate(()=>window.__ptrStat||null);
+   pointerEnd=await p.evaluate(()=>{const e=document.getElementById('recording-pointer');if(!e)return null;const m=new DOMMatrix(getComputedStyle(e).transform);return {x:Math.round(m.m41*10)/10,y:Math.round(m.m42*10)/10};});await fs.writeFile(out+'/end-text.txt',await p.text());}
   catch(e){error??='끝 상태 읽기 실패: '+String(e?.message??e);}
   // 녹화 밖으로 숨긴 그림 층을 화면에서 걷는다(다음 실행 · 사람이 보는 화면에 숨은 층이 남지 않게)
   await serial(()=>p.evaluate(()=>document.getElementById('recording-draw')?.remove())).catch(e=>{error??='숨긴 그림 층 걷기 실패: '+String(e?.message??e);});
   await fs.writeFile(out+'/end-state.json',JSON.stringify(state,null,2));
   const ordered=anchors.map((a,i)=>[a,i]).sort((x,y)=>x[0].rec-y[0].rec||x[1]-y[1]).map(x=>x[0]);
-  await fs.writeFile(out+'/timing.json',JSON.stringify({silent:true,start,frames,actions,motions,highlights:draw?.marks??[],drawings:draw?.log??[],figures:draw?.figures??{},anchors:ordered,textmap,duration,error,result},null,2));
+  await fs.writeFile(out+'/timing.json',JSON.stringify({silent:true,start,frames,actions,motions,pointerEnd,highlights:draw?.marks??[],drawings:draw?.log??[],figures:draw?.figures??{},anchors:ordered,textmap,duration,error,result},null,2));
   await close().catch(e=>{error??='녹화 브라우저에서 떨어지지 못함: '+String(e?.message??e);});
   return {duration,frames:frames.length,cues:actions.length,anchors:anchors.length,textmap:textmap.length,error,result,url:state.url};
  }

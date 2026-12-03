@@ -60,7 +60,8 @@ case "$cmd" in
     ptr=null
     if [ "${prev:0:1}" = "{" ]; then ptr=$prev
     # 앞 구간을 <이름>:<자른ms>로 주면 그 시각의 화살표 위치에서 잇는다(실패 조각의 마지막 위치를 쓰면 이음매에서 화살표가 튄다).
-    elif [ -n "$prev" ]; then ptr=$("$PY" -c "import json;n,_,c=r'$prev'.partition(':');ms=json.load(open(r'$work/'+n+'/timing.json',encoding='utf8'))['motions'];ms=[m for m in ms if not c or m['start']<float(c)];m=ms[-1];print('{x:%.1f,y:%.1f}'%(m['x'],m['y']))") || exit 2; fi
+    # 자르지 않으면 앞 take가 끝날 때 화살표가 서 있던 자리(pointerEnd — ctrl.mjs), 그 기록이 없는 옛 take는 마지막 이동의 끝. 이동도 기록도 없으면 자리를 {x:..,y:..}로 받는다
+    elif [ -n "$prev" ]; then ptr=$("$PY" -c "import json,sys;n,_,c=r'$prev'.partition(':');t=json.load(open(r'$work/'+n+'/timing.json',encoding='utf8'));ms=[m for m in t['motions'] if not c or m['start']<float(c)];q=(None if c else t.get('pointerEnd')) or (ms[-1] if ms else None);q or sys.exit('앞 구간 '+n+'에 화살표 끝 자리(pointerEnd)도 이동 기록도 없다 — 화살표를 움직인 그 앞 take를 주거나 자리를 {x:..,y:..}로 준다 (run.sh)');print('{x:%.1f,y:%.1f}'%(q['x'],q['y']))") || exit 2; fi
     rurl=null; [ -n "$prev" ] && [ "${prev:0:1}" != "{" ] && [ "$page" = 0 ] && rurl=$("$PY" -c "import json;print(json.dumps(json.load(open(r'$work/${prev%%:*}/end-state.json',encoding='utf8'))['url']))")
     # 첫 페이지 구간에 둘째 페이지(결과 화면) take를 앞 구간으로 주면 첫 페이지를 결과 화면 파일로 옮기려다 끊겨 웹 VS Code가 반쯤 닫힌 채 남았다(06-2 wo03l-r1) — 첫 페이지 구간의 앞 구간은 첫 페이지 take를 준다
     case "$rurl" in null|\"http*) ;; *) echo "첫 페이지 구간인데 앞 구간 ${prev%%:*}의 주소가 웹 VS Code가 아니다($rurl) — 앞 첫 페이지 take를 준다"; exit 2;; esac
