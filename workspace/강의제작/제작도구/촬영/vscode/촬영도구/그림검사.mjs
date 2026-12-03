@@ -8,14 +8,15 @@
 //   node 그림검사.mjs wv@<뿌리> wo@<뿌리>                         편마다 다른 뿌리(vscode/ 짜임 — git 이력의 옛 판을 꺼낸 폴더)
 //   선택: --설정 <json>(기본 이 폴더 그림검사_설정.json) · --출력 <폴더>(기본 <work>/그림검사/<이름>) · --이름 <이름>(기본 지금판 | 옛판) · --그림판 없음
 //         --쓰인구간 <접두>=<takes.txt>(녹화 뒤에만 — 합성 편 폴더의 take 차례. take마다 녹화 원본 <work>/<take>/timing.json의 조작 기록에서 큐 id를 읽어
-//         (「<take>:<ms>」로 자른 take는 그 앞 기록만), 영상에 들어간 큐의 부름만 쓰임으로 친다. take의 구간 이름은 보지 않는다 — 큐를 옮긴 구간이 옛 이름으로
-//         찍혀 있다(wv06b-b1 = 지금 wv-06c의 큐). 녹화 전에는 주지 않는다 — 큐 파일의 구간이 곧 쓰일 구간이다)
+//         (「<take>:<ms>」로 자른 take는 그 앞 기록만), 영상에 들어간 큐의 부름만 쓰임으로 친다. take의 구간 이름은 보지 않는다 — 큐를 다른 구간으로 옮기면
+//         옛 구간 이름으로 찍힌 take가 남는다. 녹화 전에는 주지 않는다 — 큐 파일(대본 전 단계표면 그 표)의 구간이 곧 쓰일 구간이다)
 //         --부분(--쓰인구간과 함께 — 아직 다 찍지 않은 편, 합성.py --부분): 편이 다 있어야 판정되는 죽은 정의 · 죽은 칸 · 죽은 글상자 · 안 쓰는 구간 파일은 내지 않고 나머지만 본다
 //         --단계표 <접두>=<단계표.md>(합성 편 폴더의 단계표 — 단계실행.mjs 머리말): 구간 모듈 파일이 없는 구간은 그 표의 「### 구간」에서 그림 단계 · 녹화 전 그림 · 글상자 ·
-//         녹화 전 글상자 · 그림 칸 짚기를 쓰임으로 읽는다(표를 푸는 것은 그 뿌리의 단계실행.mjs 계획 · 정의풀기). 「### 그림 · 글상자」의 정의 주소만으로는 쓰임이 아니다
+//         녹화 전 글상자 · 그림 칸 짚기를 쓰임으로 읽는다(표를 푸는 것은 그 뿌리의 단계실행.mjs 계획 · 정의풀기). 「### 그림 · 글상자」의 정의 주소만으로는 쓰임이 아니다.
+//         표의 구간이 모두 대본 전(큐 칸이 빔)이면 구간 목록과 큐(자리 큐 <구간>-s<번호>)도 큐 파일이 아니라 표에서 읽는다 — 대본을 쓰기 전의 큐 파일은 옛 판이라 구간이 다르다
 // 나오는 것: 화면 글(편마다 어긋남 · 볼 곳) · <출력>/그림검사.json(모든 결과와 잰 값) · <출력>/그림판_<편>.png(편마다 펜 그림 정의를 다 그린 모습과 글상자를 한 장에 —
 //   걸린 칸은 분홍 점선 + 결과 번호, 배경 격자는 100px).
-// 종료 코드: 0 = 어긋남 없음(볼 곳은 있을 수 있음), 1 = 어긋남 있음, 2 = 쓰는 법이 틀림 · 돌리지 못함.
+// 종료 코드: 0 = 어긋남 없음(볼 곳은 있을 수 있음), 1 = 어긋남 있음, 2 = 쓰는 법이 틀림 · 돌리지 못함(구간 · 조작 하나라도 대역에서 돌리지 못했으면 — 그 뒤의 쓰임이 빠져 판정을 믿을 수 없다).
 //
 // 보는 것(갈래 — 어긋남은 확실한 것, 볼 곳은 사람이 먼저 볼 후보):
 //  무리 크기 · 무리 글자 크기 · 무리 줄 맞춤(무리검사.py): 한 정의 안 같은 줄(y)·같은 열(x)·같은 글·group으로 묶인 칸.
@@ -175,8 +176,7 @@ const PURE = {
 };
 const OVER = {
  lab: () => ({labUi: async () => C, atPhrase: async () => {}, askAlong: async () => null, waitLines: async () => [], imageView: async () => {}}),
- wv: R => ({seam: async () => null, settle: async () => {},
-  note: (c, key, o = {}) => { REC.keyNext = key; return R.note(c, key, o); }}),
+ wv: () => ({}),   // 06-1은 단계표로만 찍는다 — 구간 모듈이 없어 덮어쓸 것이 없다
  wo: R => ({
   seg: (name, o, body) => async ctx => {
    const S = R.SEGS?.find(x => x.name === name); if (!S) throw Error('SEGS 표에 없는 구간: ' + name);
@@ -236,7 +236,7 @@ for (const [i, p] of 편들.entries()) {
  p.cfg = JSON.parse(fs.readFileSync(p.tools + 'config.json', 'utf8'));
  const cueName = p.lab.LABS?.[p.pre]?.cues; if (!cueName) die(`${p.pre}: lab-common.mjs LABS에 큐 파일 이름이 없음`);
  p.cueFile = p.root + '/' + cueName;
- const cues = JSON.parse(fs.readFileSync(p.cueFile, 'utf8')).cues;
+ let cues = JSON.parse(fs.readFileSync(p.cueFile, 'utf8')).cues;
  p.segList = [...new Set(cues.map(q => q.segment))];
  p.manual = []; p.ran = [];
  REC.편 = p.pre;
@@ -245,6 +245,12 @@ for (const [i, p] of 편들.entries()) {
   p.STEP = await import(pathToFileURL(p.tools + '단계실행.mjs').href);
   try { p.table = p.STEP.표읽기(opt.단계표[p.pre]); } catch (e) { die(`--단계표 ${p.pre}: ${e.message}`); }
   if (p.table.meta['랩']?.v !== p.pre) die(`--단계표 ${p.pre}: 표 머리 「- 랩:」이 ${p.table.meta['랩']?.v ?? '(없음)'} — 이 편(${p.pre})의 표가 아님`);
+  // 표의 구간이 모두 대본 전이면 큐 파일은 옛 판이다(대본을 쓴 뒤 큐만들기.py가 새로 만든다) — 구간 목록과 큐는 표가 정한다. 풀지 못한 구간은 표구간이 그 까닭을 낸다
+  const names = [...p.table.segs.keys()], plans = new Map(names.map(n => { try { return [n, p.STEP.계획(p.table, n)]; } catch { return [n, null]; } }));
+  if (names.length && names.every(n => plans.get(n)?.mode !== '대본 뒤')) {
+   p.segList = names.map(n => n + '.mjs');
+   cues = names.flatMap(n => (plans.get(n)?.groups ?? []).filter(g => g.cue).map(g => ({id: g.cue, segment: n + '.mjs'})));
+  }
  }
  for (const seg of p.segList) {
   REC.seg = seg; REC.cue = null;
@@ -688,4 +694,6 @@ fs.writeFileSync(OUT + '/그림검사.json', JSON.stringify({때: new Date().toI
  글상자: p.notes.map(n => ({이름: n.name, 줄: n.lines, title: n.title ?? null, at: n.at ?? null, 상자: n.box, 구간: [...n.segs]}))})), 넘김, 결과, 그림판}, null, 1));
 console.log(lines.join('\n'));
 console.log(`\n합계: 어긋남 ${어긋남} · 볼 곳 ${결과.length - 어긋남}${opt.부분 ? '(부분 — ' + WHOLE.join(' · ') + '은 보지 않음)' : ''} · 결과 ${OUT}/그림검사.json${그림판.length ? '\n그림판: ' + 그림판.join(' · ') : ''}`);
-process.exit(어긋남 ? 1 : 0);
+const 못돌림 = 편들.reduce((n, p) => n + p.errs.length, 0);   // 돌리지 못한 구간 · 조작 — 쓰임이 빠진 판정이라 통과로 끝내지 않는다
+if (못돌림) console.error(`그림검사: 돌리지 못한 구간 · 조작 ${못돌림} — 위 「!」 줄을 고친 뒤 다시 돈다`);
+process.exit(못돌림 ? 2 : 어긋남 ? 1 : 0);

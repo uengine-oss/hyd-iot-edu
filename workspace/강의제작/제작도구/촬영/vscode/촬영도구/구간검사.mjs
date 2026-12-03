@@ -74,12 +74,12 @@ const OVER = {
   linesHas: async (ctx, rel, pred) => { const r = await REAL.ep.linesHas(ctx, rel, pred).catch(() => []); return r.length ? r : [1]; },
   dataRows: async rel => REAL.ep.dataRows(rel).catch(() => ({head: 1, first: 2, last: 2})),
  },
- // 07 · 06-1의 구간 틀은 표(spec)라서 조작을 돌리지 않고 표만 읽는다(아래 walk)
+ // 07의 구간 틀은 표(spec)라서 조작을 돌리지 않고 표만 읽는다(아래 walk)
  wg: {seg: spec => async ctx => walk(ctx, spec), along: (no, cuts) => ({__along: [no, cuts]})},
- // 06-1은 구간마다 손으로 짠 모듈이다(ctx.say를 바로 부른다). 시작 확인(lab-common pre)과 구간 끝(seam) · 녹화 전 화면 맞춤(settle)은 화면이 있어야 해서 돌리지 않는다
- wv: {seam: async () => null, settle: async () => {}},
+ // 06-1은 편 폴더의 단계표로만 찍는다 — 구간 모듈이 없어 덮어쓸 것이 없다(표는 아래 단계표 길이 읽는다)
+ wv: {},
 };
-// 표로 적은 구간(wg · wv): cues의 한 칸 = {id} · {id, at, steps: [[구절 | null | END, 조작], …]} · {id, wait: true}(답이 늦을 때만 하는 말) · {hold: {lines: [큐 …]}} · {do}
+// 표로 적은 구간(wg): cues의 한 칸 = {id} · {id, at, steps: [[구절 | null | END, 조작], …]} · {id, wait: true}(답이 늦을 때만 하는 말) · {hold: {lines: [큐 …]}} · {do}
 async function walk(ctx, spec) {
  for (const q of spec.cues ?? []) {
   if (q.hold) { for (const id of q.hold.lines ?? []) cue(id, 'wait'); continue; }

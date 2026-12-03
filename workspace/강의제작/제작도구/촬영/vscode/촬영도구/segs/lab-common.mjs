@@ -42,10 +42,9 @@ export const LABS = {
  p209: {dir: 'D:/HYD-Practice/p209p-d3849a15/condition-table-lab', zip: OUT + '실전반/실습/02회차/랩/condition-table-lab.zip', features: 5, cues: '실전_02_09_조치조건표_큐.json'},
  p305: {dir: 'D:/HYD-Practice/p305p-a187ceba/action-review-lab', zip: OUT + '실전반/실습/03회차/랩/action-review-lab.zip', features: 5, cues: '실전_03_05_조치검토_큐.json'},
  p307: {dir: 'D:/HYD-Practice/p307p-e0076eb3/condition-extract-lab', zip: OUT + '실전반/실습/03회차/랩/condition-extract-lab.zip', features: 8, cues: '실전_03_07_지식추출_큐.json'},
- // 06-1만 v64 폴더에서 찍는다: 9장이 다시 여는 찍어 둔 Codex 대화(wv08-b2)가 이 폴더에 묶여 있고, 다시 쓰는 5 ~ 8 · 10장 터미널에 이 폴더 이름이 보인다.
- // 06-1 화면에 나오는 자료 일곱과 AGENTS.md 1 ~ 8행은 v68과 바이트까지 같다. ZIP은 git 9f2199dba의 판을 녹화 원본 자리에 꺼내 둔 것(메인 2026-11-30).
- wv: {dir: 'D:/HYD-Practice/wvp-4f7cf853/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v64_4f7cf853.zip', features: 7, cues: '통합_02_06-1_VSCode랩시작하기_큐.json', readme: false},
- // wo = 06-2는 06-1을 찍은 그 폴더에 이어 찍는다(학생이 06-1에서 연 폴더에서 설계를 시작한다). 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
+ // wv = 06-1. 편 전체를 새 단계표(합성/통합_02_06-1/단계표.md)로 다시 찍는다(2026-12-03) — 산출물 ZIP을 그대로 푼 폴더다.
+ wv: {dir: 'D:/HYD-Practice/wvp-55b18aef/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 7, cues: '통합_02_06-1_VSCode랩시작하기_큐.json', readme: false},
+ // wo = 06-2를 찍은 폴더다. 다시 찍는 06-2는 06-1 8장의 Codex 대화를 이어 쓰므로 wv 폴더에서 찍고, 그때 이 줄을 wv와 같은 폴더 · ZIP으로 바꾼다. 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
  // wo · wg의 ZIP은 녹화한 판(v68-lab)을 녹화 원본 자리에 복사해 둔 것이다(2026-12-01): 산출물의 ZIP은 v69-lab(가드레일)으로 바뀌어 촬영 폴더 지문(12a5d8ec · f8e42da6)과 다르다. 영상 화면에 나오는 빈 틀 · 자료 · AGENTS.md 앞줄은 v69와 같은 바이트다.
  wo: {dir: 'D:/HYD-Practice/wvp-12a5d8ec/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v68_12a5d8ec.zip', features: 7, cues: '통합_02_06-2_온톨로지설계_큐.json', readme: false},
  wg: {dir: 'D:/HYD-Practice/wgp-f8e42da6/graph-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_v68_f8e42da6.zip', features: 7, cues: '통합_02_07_그래프구현과검증_큐.json', readme: false},
@@ -66,7 +65,7 @@ export const afterResult = ctx => ctx.silent ? rest(ctx, PAUSE.result) : ctx.sle
 export async function speechEnd(ctx) { if (!ctx.silent) return; await ctx.settle(); ctx.anchor('speech_end'); }
 // 구간 끝(구간 모듈이 남은 그림을 걷기 직전): 화면이 선 뒤 지금 큐의 말 끝을 적고, 화면이 다시 설 때까지(../ctrl.mjs ctx.stand — Codex가 일하는 중에 끝나는 구간 06-2 wo-04d · wo-06d도
 // 잠깐씩 서는 틈을 기다린다) 기다려 구간 끝을 적는다 — 맞추기가 남은 말만큼 그 화면을 멈춰 늘린다. 한도 안에 서지 않으면 seg_end에 still: false(measure.py가 짚는다).
-// 돌려주는 값 = 자를 자리(result.cut — 합칠 때 그 자리에 tail만큼 더 보인 뒤가 끝). 리허설은 null(자를 자리가 없다). wv-common seam · ../단계조작.mjs 끝맺기(단계 실행기 · wo-common · wg-common 구간 틀)가 부른다.
+// 돌려주는 값 = 자를 자리(result.cut — 합칠 때 그 자리에 tail만큼 더 보인 뒤가 끝). 리허설은 null(자를 자리가 없다). ../단계조작.mjs 끝맺기(단계 실행기 · wo-common · wg-common 구간 틀)가 부른다.
 export async function segEnd(ctx) { if (!ctx.silent) return null; await speechEnd(ctx); const s = await ctx.stand(); return Math.round(ctx.anchor('seg_end', {tail: PAUSE.tail, always: true, ...(s.still ? {} : {still: false})}).rec); }
 export const cueKey = id => { const m = /^([a-z]+\d*)-(\d{2})/.exec(id) || /^([a-z]+)(\d{2})\d{2}$/.exec(id); if (!m) throw Error('큐 id 꼴이 아님: ' + id + ' (segs/lab-common.mjs cueKey)'); return {key: m[1], seg: m[2]}; };
 const labOf = key => { const l = LABS[key]; if (!l) throw Error('LABS에 없는 접두: ' + key + ' (segs/lab-common.mjs)'); return l; };

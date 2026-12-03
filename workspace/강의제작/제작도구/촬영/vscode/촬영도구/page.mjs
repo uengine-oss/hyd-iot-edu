@@ -116,7 +116,11 @@ export async function openPage(n=0){
  const {playwright}=await import(new URL('../../포털/촬영도구/env.mjs',import.meta.url).href);
  const browser=await playwright().chromium.connectOverCDP(`http://127.0.0.1:${CFG.cdp}`).catch(e=>{throw Error(`녹화 브라우저(CDP ${CFG.cdp})에 붙지 못함 — ./run.sh up으로 먼저 띄운다 (촬영도구/page.mjs): ${String(e.message).split('\n')[0]}`);});
  const ctx=browser.contexts()[0];if(!ctx)throw Error('녹화 브라우저에 문맥이 없음 — ./run.sh down 뒤 up (촬영도구/page.mjs)');
- const pages=ctx.pages();
+ // 첫 페이지(0)는 늘 웹 VS Code를 띄운 페이지다 — 브라우저가 알려 주는 페이지 차례는 연 차례와 다를 수 있어서(2026-12-03 06-1 1장의 그림 화면을 둘째 페이지로 연 뒤
+ // 그 페이지가 0번으로 잡혀 3장 리허설이 「첫 페이지(웹 VS Code) 구간 — PAGE 없이」로 멈춤), 웹 VS Code 페이지를 앞에 두고 나머지는 브라우저 차례대로 둔다. 웹 VS Code가 둘이면 멈춘다
+ const all=ctx.pages(),web=all.filter(q=>q.url().startsWith(CFG.server));
+ if(web.length>1)throw Error(`녹화 브라우저에 웹 VS Code 페이지가 ${web.length}개 — ./run.sh down 뒤 up으로 다시 띄운다 (촬영도구/page.mjs)`);
+ const pages=[...web,...all.filter(q=>!web.includes(q))];
  if(!Number.isInteger(n)||n<0||n>pages.length)throw Error(`녹화 브라우저의 페이지는 ${pages.length}개 — ${n}번 페이지를 열 수 없음(0부터, 바로 다음 번호까지만 새로 연다) (촬영도구/page.mjs)`);
  const p=await wrap(pages[n]??await ctx.newPage());
  return {p,close:async()=>{await p.detach();await browser.close();}};

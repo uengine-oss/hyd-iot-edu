@@ -95,7 +95,7 @@ export function drawInPage(a){
    if(e.style.borderTopWidth)e.style.borderColor=`rgba(${S.red.join(',')},0.4)`;else if(a.shape==='band')e.style.backgroundColor=`rgba(${S.yellow.join(',')},0.2)`;else e.style.backgroundColor=`rgba(${S.red.join(',')},0.4)`;}
   return {boxes:out};
  }
- // 그림 한 장(결과 화면 그림 — segs/wv-common.mjs resultInset): src = data URL, box = [x, y, w, h] CSS px, id = 이름. image-hide로 걷는다.
+ // 그림 한 장(화면 위에 그림 파일 하나를 띄움 — 부르는 쪽은 아래 d.image): src = data URL, box = [x, y, w, h] CSS px, id = 이름. image-hide로 걷는다.
  if(a.op==='image'){
   if(!a.src||!Array.isArray(a.box)||a.box.length!==4)return {error:'그림 한 장 — src(data URL)와 box [x, y, w, h]가 있어야 함'};
   if(root()?.querySelector(`[data-image="${CSS.escape(a.id)}"]`))return {error:`그림 「${a.id}」이 이미 떠 있음`};

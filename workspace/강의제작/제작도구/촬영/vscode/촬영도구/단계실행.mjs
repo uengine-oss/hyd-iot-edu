@@ -20,7 +20,8 @@
 //   「### 글상자 <이름>」 아래 「- 제목: …」 · 「- 자리: x, y」(프레임 px) · 번호 줄 「1. …」, 또는 「- 정의: <모듈>#<경로>」(segs/ 기준 모듈이 내는 {lines, title?, at?} — 예 wo-common.mjs#NOTE.cq).
 //   「### 그림 <이름>」 아래 「- 정의: <모듈>#<경로>」 — 펜 그림 정의 {id, board, items}(꼴은 draw.mjs). 정의는 모듈 한 곳에 두고 단계표 · 넘김그림.mjs · 그림검사.mjs가 같은 이름으로 부른다.
 //   「### 구간 <접두>-<두 자리>[글자]」 — 큐 파일의 segment(<구간>.mjs)와 같은 이름. 그 아래 머리 줄 「- 페이지: 0 | 1」(기본 0 웹 VS Code · 1 결과 화면) ·
-//     「- 결과 화면: 「제목 앞머리」」(결과 화면을 처음 여는 페이지 1 구간 — 녹화 전에 연다) · 「- 시작: 탭 없음 | 탭 a, b · 터미널 닫힘 | 열림 · 탐색기 a, b · output 없음 | 있음」
+//     「- 결과 화면: 「제목 앞머리」」(결과 화면을 처음 여는 페이지 1 구간 — 녹화 전에 연다) · 「- 그림 화면: <1920×1080 그림의 절대 경로>」(웹 VS Code 밖의 화면 위에
+//     펜 그림 · 글상자를 그리는 페이지 1 구간 — 녹화 전에 둘째 페이지에 그 그림을 가득 띄운다, lab-common imageView. 16:9가 아니면 멈춘다) · 「- 시작: 탭 없음 | 탭 a, b · 터미널 닫힘 | 열림 · 탐색기 a, b · output 없음 | 있음」
 //     (녹화 전에 화면을 재고 다르면 멈춘다) · 「- 화살표: x, y」(앞 구간을 주지 않을 때 화살표 자리, CSS px) · 「- 다음: …」 ·
 //     「- 녹화 전 그림: <그림> <칸 …>[ · 고리 <칸>][ · 덧긋기 <획>]」 · 「- 녹화 전 글상자: <이름>」(앞 구간 끝에 떠 있던 것을 긋는 움직임 없이 다시 띄운다 — 조작 기록 밖) ·
 //     「- 앞 부탁: <큐>」(앞 구간에서 그 큐가 보낸 부탁의 답을 이 구간의 답 기다림이 잇는다 — 기다리는 동안 명령 · 결과 화면을 다녀온 뒤) ·
@@ -40,7 +41,7 @@
 //     없으면 녹화 제어가 끝을 적고, 그림 · 글상자가 떠 있으면 멈춘다).
 //   기다리는 동안 하는 말: 부탁 줄 뒤 · 답 기다림 줄 앞의 큐는 답이 먼저 와도 끝까지 하는 말(늘)이고 조작을 붙일 수 있다(그 말이 끝나면 걷을 강조는 「(말 끝) 짚기 지움」).
 //     답이 늦을 때만 하는 말은 답 기다림 · 터미널 기다림의 대상에 적는다(녹화는 하지 않고 닻에 남긴다 — 조작을 붙일 수 없다).
-//   짚을 대상: 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 ·
+//   짚을 대상: 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」(오른쪽 칸 위의 보기 탭 — Chat · Codex) · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 ·
 //     글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름(aria-label)」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] ·
 //     결과 칸 「제목 h3에 든 글」 [「CSS」] · 결과 카드 「카드 제목」 [「CSS」](결과 화면 대상은 화면 밖이면 굴려 들인다). 모양 칸은 「 · 」로 이은 낱말: 띠 | 밑줄 | 테두리 | 동그라미(하나) · 흐리게 ·
 //     이어서(앞 강조를 남긴다) · 화살표 없이 · 화살표 접기칸(탐색기 대상 — 경로 툴팁을 피해 접기 화살표 칸에) · 화살표 줄머리(편집기 줄 — 줄 번호 칸 옆에) · 조각 「줄 안의 글」 ·
@@ -69,7 +70,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, afterResult, codexEl, composerText, zoneInPage,
- askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, exists, codexFocus, lastSent, noteSent,
+ askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, imageView, exists, codexFocus, lastSent, noteSent,
  pre, fold, openFile, closeTab, twistie, label, tabName, lineNo, lines, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, 말시각읽기} from './segs/lab-common.mjs';
 import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 옆굴리기, 옆되돌리기, 결과짚기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
@@ -136,6 +137,7 @@ function 짚기대상(s) {
  const q = quoted(s), b = bare(s); let m;
  if (['탐색기 칸', '편집기 칸', 'Codex 칸', 'Codex 입력칸', '탐색기 머리', '탭'].includes(b) && !q.length) return {where: b};
  if (b === '탭' && q.length === 1) return {where: '탭', text: q[0]};
+ if (b === '칸 탭' && q.length === 1) return {where: '칸 탭', text: q[0]};
  if ((m = /^편집기 줄 「([^」]+)」(?:~「([^」]+)」)?$/.exec(s))) return {where: '편집기 줄', text: m[1], to: m[2] ?? null};
  if (b === '터미널' && q.length === 1) return {where: '터미널', text: q[0]};
  if (b === '글상자' && q.length === 1) return {where: '글상자', text: q[0]};
@@ -147,7 +149,7 @@ function 짚기대상(s) {
  if (b.startsWith('Codex 답')) return {where: 'Codex 답', find: 답대상(s)};
  if ((m = /^결과 (머리|칸|카드)(?: |$)/.exec(s))) { const need = m[1] === '머리' ? 0 : 1; if (q.length < need || q.length > need + 1 || bare(s) !== '결과 ' + m[1]) throw '결과 ' + m[1] + (need ? ' 「' + (m[1] === '칸' ? '제목 h3에 든 글' : '카드 제목') + '」' : '') + ' [「CSS」]'; return {where: '결과', spec: {...(m[1] === '머리' ? {top: true} : m[1] === '칸' ? {sec: q[0]} : {card: q[0]}), ...(q[need] != null ? {css: q[need]} : {})}}; }
  if ((m = /^탐색기 (.+)$/.exec(s)) && !['칸', '머리'].includes(m[1])) return {where: '탐색기', ...pathArg(m[1])};
- throw '짚을 대상 꼴 — 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 · 글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] · 결과 칸 「h3 글」 [「CSS」] · 결과 카드 「제목」 [「CSS」]';
+ throw '짚을 대상 꼴 — 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」 · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 · 글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] · 결과 칸 「h3 글」 [「CSS」] · 결과 카드 「제목」 [「CSS」]';
 }
 // Codex 답 안의 요소: 「Codex 답 「CSS」 「든 글」 [N번째 | 마지막]」 → {css, has, nth(0부터 | 'last' | null)}
 function 답대상(s) {
@@ -348,6 +350,14 @@ export function 계획(t, name) {
  if (s.meta['화살표']) { ptr = s.meta['화살표'].v.split(/[,\s]+/).filter(Boolean).map(Number); if (ptr.length !== 2 || ptr.some(x => !Number.isFinite(x))) bad(s.meta['화살표'].no, '화살표는 「x, y」(CSS px)'); }
  let first = null;
  if (s.meta['결과 화면']) try { first = one(s.meta['결과 화면'].v, '결과 화면 제목의 앞머리'); } catch (e) { bad(s.meta['결과 화면'].no, e); }
+ let image = null;
+ if (s.meta['그림 화면']) {
+  const m = s.meta['그림 화면']; image = m.v.replace(/\\/g, '/');
+  if (page !== 1) bad(m.no, '그림 화면은 둘째 페이지에 띄운다 — 구간 머리 「- 페이지: 1」');
+  if (first) bad(m.no, '한 구간에 결과 화면과 그림 화면을 함께 적음 — 하나만');
+  if (!path.isAbsolute(image) || !/\.(png|jpe?g)$/i.test(image)) bad(m.no, '그림 화면은 그림 파일(.png · .jpg)의 절대 경로');
+  else if (!fs.existsSync(image)) bad(m.no, '그림 화면 파일이 없음 — ' + image);
+ }
  // 녹화 전 그림 「<그림> <칸 …>[ · 고리 <칸>][ · 덧긋기 <획>]」 · 녹화 전 글상자 「<이름>」 · 앞 부탁 「<큐>」
  let prePen = null, preNote = null, prevAsk = null;
  if (s.meta['녹화 전 그림']) {
@@ -368,7 +378,7 @@ export function 계획(t, name) {
  stop();
  const 자리 = new Map();
  for (const g of groups.filter(g => g.kind === 'say')) for (const r of [...g.before, ...g.rows]) 자리.set(r, g.placeholder ? g.cue : null);
- return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk,
+ return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, image, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk,
   rows: s.rows.map(r => ({n: r.n, 단계: r.kind, 대상: r.target, 모양: r.shape, 구절: SPECIAL.includes(r.phrase) ? r.phrase : '', 자리: 자리.get(r) ?? null}))};
 }
 
@@ -417,6 +427,7 @@ async function 짚을것(c, ctx, a) {
   case '탐색기 머리': return {sel: '.pane-header[aria-label^="Explorer Section:"] .title'};
   case '탐색기': return label(a.name);
   case '탭': return tabName(a.text ?? null);
+  case '칸 탭': return {sel: '.part.auxiliarybar .composite-bar .action-item', has: a.text};   // 오른쪽 칸의 보기 탭(lab-common showCodex가 누르는 그 탭)
   case '편집기 줄': return a.to ? lines(c, ctx, a.text, a.to) : em.line(a.text);
   case '줄 번호': return lineNo(a.n);
   case '터미널': return em.term(a.text);
@@ -515,6 +526,7 @@ export function 구간(file, name) {
    if (P.page === 0 && await composerText(ctx)) throw Error(name + ': Codex 입력칸에 글이 남아 있음 — Codex 대화는 되살리지 않는다(지우고 찍는다) (촬영도구/단계실행.mjs)');
   }
   if (P.page === 1 && P.first) await resultView(c, ctx, P.labDir, P.first);
+  if (P.page === 1 && P.image) await imageView(c, ctx, P.image);
   if (P.page === 0) await 크기표시기다림(c, ctx);
   if (P.start) await pre(ctx, () => 시작확인(c, ctx, P));
   // 앞 구간 끝에 떠 있던 그림 · 글상자를 긋는 움직임 없이 다시 띄운다(큐 밖 — 조작 기록에 남지 않는다)

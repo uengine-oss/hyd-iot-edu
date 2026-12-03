@@ -2,7 +2,7 @@
 꼴 1 닻을 만들고(말없음), 그 녹화 때 음성으로 맞춰 원래 take와 견준다(항등). 바뀐 음성 · 말 없는 기다림 빼기 · 어림 · 큐 나눔과 합침 · 깨뜨린 입력도 본다.
 사용(Git Bash, 이 폴더에서): PYTHONUTF8=1 <py> 맞춤_자가시험.py <결과 폴더> [take …] [--깨뜨림]     (기본 take: r1201-wv03 r1201d-wo03b r1201d-wo08e)
   실제 말 없는 녹화: PYTHONUTF8=1 <py> 맞춤_자가시험.py <결과 폴더> --실물 <말 없는 take>:<같은 구간을 말을 기다리며 찍은 take>
-  시험 재료(이 PC에만 — 작업/촬영/vscode/): take r1201-wv03 · r1201d-wo03b · r1201d-wo08e(통합 2회차 06-1 · 06-2), 녹화 때 말시각 s1203-맞춤-말시각-녹화때/.
+  시험 재료(이 PC에만 — 작업/촬영/vscode/, 06-1의 옛 큐 파일은 git 커밋 CUE_REV에서): take r1201-wv03 · r1201d-wo03b · r1201d-wo08e(통합 2회차 06-1 · 06-2), 녹화 때 말시각 s1203-맞춤-말시각-녹화때/.
 나오는 것: <work>/s1203-맞춤-말없음-<take>(말 없는 take) · s1203-맞춤-<단위>-<take>(맞춘 take) 등, <결과 폴더>/<take>.json(견준 숫자) · 깨뜨림.json · 요약.json.
 이미 있는 출력 폴더는 지우고 다시 만든다(이 시험이 만든 s1203-맞춤-* 이름만). 말없음 만들기는 시험 전용이다 — 실제 말 없는 녹화의 닻은 녹화기(ctrl.mjs)가 남긴다.
 말없음이 원래 take에서 닻을 찾는 법(녹화기가 말을 기다리던 자리 — 닻 꼴은 닻셈.py 머리말 「읽는 것」):
@@ -36,6 +36,20 @@ def seg_src(name):   # 옛 take를 찍은 판의 구간 모듈 글
         raise SystemExit(f'{REC_REV}:{SEGS}{name}을 읽지 못했다 — {r.stderr.decode("utf-8", "replace")[:300]}')
     return r.stdout.decode('utf-8').replace(chr(13), '')
 CUEFILES = {'wv': 'workspace/강의제작/제작도구/촬영/vscode/통합_02_06-1_VSCode랩시작하기_큐.json', 'wo': 'workspace/강의제작/제작도구/촬영/vscode/통합_02_06-2_온톨로지설계_큐.json'}
+# 06-1은 새 단계표로 다시 찍어 큐 파일이 새 대본의 큐로 바뀐다 — 옛 take(r1201-wv03)의 큐는 그 take를 찍은 판의 큐 파일이 마지막으로 바뀐 커밋에서 꺼내 결과 폴더에 둔다
+CUE_REV = {'wv': '72af8be06'}
+
+
+def freeze_cues(out):
+    for pre, rev in CUE_REV.items():
+        r = subprocess.run(['git', '-C', str(ROOT), 'show', f'{rev}:{CUEFILES[pre]}'], capture_output=True)
+        if r.returncode:
+            raise SystemExit(f'{rev}:{CUEFILES[pre]}을 읽지 못했다 — {r.stderr.decode("utf-8", "replace")[:300]}')
+        p = out / f'옛큐_{pre}.json'
+        p.write_bytes(r.stdout)
+        CUEFILES[pre] = str(p.resolve())
+
+
 SCRIPT_WO = ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/대본/06_2_실습_온톨로지설계.md'
 MARKS_AT_REC = WORK / 's1203-맞춤-말시각-녹화때'   # 녹화 때 말시각을 떠 둔 곳(2026-12-03, 이 PC에만 — 그 뒤 wv0352 음성을 덜어 지금 말시각은 다른 판)
 KEEP_CUE = 800       # 녹화기: 화면이 선 뒤 0.8초 쉬고 큐 시작
@@ -526,6 +540,7 @@ def main(argv):
     ap.add_argument('--실물', help='<말 없는 take>:<원래 take> — 실제 말 없는 녹화를 지금 음성으로 맞춰 원래 take와 견준다(이것만 한다)')
     A = ap.parse_args(argv)
     OUT = Path(A.out); OUT.mkdir(parents=True, exist_ok=True)
+    freeze_cues(OUT)
     if A.실물:
         real_take(*A.실물.split(':'), OUT)
         return
