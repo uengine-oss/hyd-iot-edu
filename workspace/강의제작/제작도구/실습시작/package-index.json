@@ -259,10 +259,10 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "설비 정보를 체계화하는 온톨로지 직접 설계하기",
-      "version": "v73-lab",
+      "version": "v74-lab",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "2caaeca029d8a18e66a8664c15104e5656d89fd60406bd75a65c72d2b51da168",
+      "sha256": "55b18aefb0db6bb5ce44f07c2c8c79a8750fb0817572b87eb17f4d7211004f56",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -279,7 +279,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "5ad566de1f0ac42df2f78abf44a2d5c2d59e536c7ad458d924abd5cfb1ce3784"
+        "sha256": "75f8f6f70987beb0999bad7a499927d6474a5d342e574d88152b6884fb86df46"
       }
     },
     {
