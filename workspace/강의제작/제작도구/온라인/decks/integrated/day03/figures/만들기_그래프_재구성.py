@@ -2,8 +2,8 @@
 
 데이터: `workspace/강의제작/지침/사실표/통합반_02-04일차_기술사실표.md:626`(GET /api/kpi?period=24h, 2026-10-11) —
   HYD-01 2.53 · HYD-02 16.72 · HYD-03 14.55 ℃. 평균 11.27 ℃ = (2.53 + 16.72 + 14.55) ÷ 3
-  (지운 로컬 기록, Python statistics.mean 11.266…), 목표 10 ℃(`it/neo4j/v2/instances.cypher:53`).
-  KPI 실적은 최솟값(`it/process/procsvc/kpi.py:224-243`).
+  (지운 로컬 기록, Python statistics.mean 11.266…), 목표 10 ℃(`it/neo4j/v2/instances.cypher` 1절 「가치 계층」의 `msr:safety-margin` target).
+  KPI 실적은 최솟값(`it/process/procsvc/kpi.py`의 `calc_safety_margin`).
 꼴 · 색 · 글꼴은 같은 폴더의 `만들기_그래프.py`(조치 후보 예측 유온 그래프)와 같다.
 사용: uv run --no-project --with matplotlib python 만들기_그래프_재구성.py
 """
