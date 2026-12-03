@@ -25,7 +25,7 @@ def slide_roles(slides, sections, rows, review_marked):
         return roles, [], "D-2 장 번호·순서 확인"
     titles = [slide["title"] for slide in slides.values()]
     if (slides[1]["type"] != "표지" or titles[1:3] != ["학습목표", "목차"]
-            or titles[-6:-4] != ["오늘 다룬 핵심 개념과 주요 용어 정리", "Review Quiz: 핵심 흐름 되짚어보기"]
+            or titles[-6:-4] != ["핵심 개념과 주요 용어 정리", "Review Quiz: 핵심 흐름 되짚어보기"]
             or not all(t.startswith(f"Quiz {i}.") for i, t in enumerate(titles[-4:-1], 1))
             or titles[-1] != "정답과 판단 기준"):
         return roles, [], "D-2 도입·복습·퀴즈 자리 확인"
