@@ -11,15 +11,16 @@
       "이름": "2회차 01편 · 클래스와 인스턴스",
       "대본": "workspace/…/01_이론_클래스와인스턴스.md",           # 지금 판(작업 트리)
       "옛대본": "refs/heads/workspace:workspace/…/01_….md",      # git 판(ref:경로) 또는 파일 경로
-      "꼴": "새로" | "고침" | "나란히",  # 새로: 새 낭독을 본문으로 · 옛 낭독은 접어 둠 / 고침: 낱말 단위 전후(지운 말 · 넣은 말) / 나란히: 왼쪽 옛 판 · 오른쪽 새 판을 두 줄로 두고 바뀐 문장만 칠함(고친 곳이 많아 낱말 전후가 읽히지 않을 때)
+      "꼴": "새로" | "고침" | "나란히" | "문장",  # 새로: 새 낭독을 본문으로 · 옛 낭독은 접어 둠 / 고침: 낱말 단위 전후(지운 말 · 넣은 말) / 나란히: 왼쪽 옛 판 · 오른쪽 새 판을 두 줄로 두고 바뀐 문장만 칠함(고친 곳이 많아 낱말 전후가 읽히지 않을 때) / 문장: 이미 한 번 본 판 뒤에 손질한 곳만 — 바뀐 문장마다 전 · 후와 바로 앞 · 뒤 문장, 바뀐 장만(화면만 바뀐 장은 옛 · 새 화면, 낭독만 바뀐 장의 화면은 접어 둠)
       "옛이름": "astra 판", "새이름": "최종판",  # 나란히 꼴의 두 줄 머리(없으면 옛 판 · 새 판)
       "새그림": "작업/…/렌더/새판",   # 새 판 장 그림 폴더(s-NN.png)
       "옛그림": "workspace/…/슬라이드/통합반_02일차",  # 옛 판 장 그림 폴더(화면이 바뀐 장만 옛 그림을 함께 보인다)
-      "화면바뀐장": [29, 39, 48, 69],
+      "화면바뀐장": [29, 39, 48, 69],  # 또는 "자동"(옛 · 새 그림을 같은 도구 · 같은 해상도로 그렸을 때 그림을 견줘 고른다)
       "옛장": {"64": null, "65": 64},  # 새 장 번호 → 옛 장 번호(없으면 같은 번호, null이면 옛 판에 없는 새 장)
       "옛장밀림": [[65, 73, -1]],      # [시작, 끝, 더할 값] — 새 장 65~73은 옛 장 64~72
       "장": [1, 26],                 # 보일 장 범위(없으면 대본이 덮는 전부)
-      "바뀐장만": false              # 고침 꼴에서 낭독 · 화면이 같은 장은 뺄지
+      "바뀐장만": false,             # 고침 꼴에서 낭독 · 화면이 같은 장은 뺄지
+      "옛덱": "…/통합반_01일차.md", "새덱": "…"   # 문장 꼴에서 화면이 바뀐 장마다 화면 글 전 · 후(같으면 「간격 · 자리만」)를 적을 덱 원고 두 판(없으면 그림만)
     }
   ]
 }
@@ -28,7 +29,7 @@
 import base64, difflib, html, io, json, re, subprocess, sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 E = html.escape
 
@@ -78,6 +79,32 @@ def words_diff(a, b):
 
 def split_sents(text):
     return [s for s in re.split(r'(?<=[.?!])\s+|(?<=[.?!]」)\s+', text.strip()) if s]
+
+
+def two_lines(a, b):
+    """한 자리의 전 · 후를 두 줄로: 전 줄에는 지운 말만, 후 줄에는 넣은 말만 칠한다(한 줄에 섞으면 긴 고침이 읽히지 않는다)."""
+    sa, sb = re.findall(r'\S+|\s+', a), re.findall(r'\S+|\s+', b)
+    pa, pb = [], []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, sa, sb, autojunk=False).get_opcodes():
+        x, y = E(''.join(sa[i1:i2])), E(''.join(sb[j1:j2]))
+        pa.append(x if op == 'equal' else (f'<del>{x}</del>' if x.strip() else x))
+        pb.append(y if op == 'equal' else (f'<ins>{y}</ins>' if y.strip() else y))
+    return ''.join(pa), ''.join(pb)
+
+
+def sentence_changes(old_paras, new_paras):
+    """바뀐 자리마다 (앞 문장, 전, 후, 뒤 문장). 앞 · 뒤는 새 판에서 고친 자리 바로 곁의 문장(장 첫머리 · 끝이면 빈 글)."""
+    A = [s for p in old_paras for s in split_sents(p)]
+    B = [s for p in new_paras for s in split_sents(p)]
+    spans = []   # 바뀐 자리 사이에 그대로인 문장이 하나뿐이면 한 덩어리로 묶는다(그 문장이 앞 자리의 뒤 · 다음 자리의 앞으로 두 번 찍히지 않게)
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, A, B, autojunk=False).get_opcodes():
+        if op == 'equal':
+            continue
+        if spans and j1 - spans[-1][3] <= 1 and i1 - spans[-1][1] <= 1:
+            spans[-1][1], spans[-1][3] = i2, j2
+        else:
+            spans.append([i1, i2, j1, j2])
+    return [(B[j1 - 1] if j1 else '', ' '.join(A[i1:i2]), ' '.join(B[j1:j2]), B[j2] if j2 < len(B) else '') for i1, i2, j1, j2 in spans]
 
 
 def _norm(s):
@@ -131,11 +158,51 @@ def old_no(n, sec):
     return n
 
 
+def deck_words(text):
+    """덱 원고 → {장: [화면 글 줄]}. 「### 화면 내용」의 줄에서 노트 · 그림 파일 줄과 자리 숫자(「| 28.3,5.9,18」 같은 좌표) · 줄바꿈 자리(「 // 」)를 뺀다 —
+    남은 줄이 같으면 그 장은 글은 그대로이고 간격 · 자리만 바뀐 것이다."""
+    out = {}
+    for m in re.finditer(r'^## SLIDE (\d+)[^\n]*\n(.*?)(?=^## SLIDE |\Z)', text, re.S | re.M):
+        body = m[2].split('### 화면 구성')[0]
+        lines = []
+        for ln in body.splitlines():
+            s = ln.strip()
+            if not s or s.startswith(('###', '- 노트', '- 그림', '- 라벨', '- 유형')):
+                continue
+            s = re.sub(r'\s*\|\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+\s*$', '', s)
+            s = re.sub(r'\s*//\s*', ' ', s)   # 「 // 」는 칸 안 줄바꿈 자리라 글이 아니라 간격이다
+            s = re.sub(r'^-\s*', '', s)   # 원고의 목록 표시는 화면에 없는 글이다
+            lines.append(s)
+        out[int(m[1])] = lines
+    return out
+
+
+def screens_differ(sec, nums):
+    """「화면바뀐장": "자동"」 — 같은 렌더 도구 · 같은 해상도로 그린 옛 · 새 장 그림을 견줘 눈에 띄게 다른 장만 고른다
+    (밝기 차 48 넘는 점이 40개 넘으면 다름. 크기가 다르면 다름). 한쪽 그림이 없으면 멈춘다."""
+    out = []
+    for k in nums:
+        ok = old_no(k, sec)
+        if ok is None:
+            continue
+        a, b = Path(sec['옛그림']) / f's-{ok:02d}.png', Path(sec['새그림']) / f's-{k:02d}.png'
+        if not (a.exists() and b.exists()):
+            sys.exit(f'화면 자동 견주기: 그림 없음 — {a if not a.exists() else b}')
+        ia, ib = Image.open(a).convert('L'), Image.open(b).convert('L')
+        if ia.size != ib.size or sum(ImageChops.difference(ia, ib).point(lambda v: 255 if v > 48 else 0).histogram()[255:]) > 40:
+            out.append(k)
+    return out
+
+
 def section(sec):
     new = blocks(read_src(sec['대본']))
     old = blocks(read_src(sec['옛대본'])) if sec.get('옛대본') else {}
     lo, hi = sec.get('장', [min(new), max(new)])
+    if sec.get('화면바뀐장') == '자동':
+        sec['화면바뀐장'] = screens_differ(sec, [k for n in sorted(new) if lo <= n <= hi for k in range(n, new[n][2] + 1)])
+        print(f'{sec["이름"]}: 화면 바뀐 장 {sec["화면바뀐장"]}')
     mode, changed_screens = sec.get('꼴', '새로'), set(sec.get('화면바뀐장', []))
+    deck = (deck_words(read_src(sec['옛덱'])), deck_words(read_src(sec['새덱']))) if sec.get('옛덱') and sec.get('새덱') else None
     parts, n_shown = [f'<section><h2 class="sec">{E(sec["이름"])}</h2>'], 0
     whole = []
     for n in sorted(k for k in new if lo <= k <= hi):
@@ -147,7 +214,7 @@ def section(sec):
         rewritten = mode == '고침' and op and not same_text and difflib.SequenceMatcher(None, '\n'.join(op), '\n'.join(paras), autojunk=False).ratio() < 0.5
         covered = range(n, n_end + 1)   # 「## [SLIDE 39~40]」처럼 한 구간이 덮는 장 모두 — 뒷장 그림도 확정받을 화면이다
         screen_changed = any(k in changed_screens for k in covered)
-        if mode == '고침' and sec.get('바뀐장만') and same_text and not screen_changed:
+        if (mode == '문장' or (mode == '고침' and sec.get('바뀐장만'))) and same_text and not screen_changed:
             continue
         n_shown += 1
         label = f'{n}' if n_end == n else f'{n}~{n_end}'
@@ -158,10 +225,45 @@ def section(sec):
             tag = '<span class="tag scr">화면 바뀜</span>'
         if mode == '고침' and not same_text and op:
             tag += '<span class="tag txt">' + ('낭독 새로 씀' if rewritten else '낭독 바뀜') + '</span>'
+        changes = sentence_changes(op, paras) if mode == '문장' and op and not same_text else []
         if mode == '나란히' and not same_text:
             tag += '<span class="tag txt">낭독 바뀜</span>'
+        if changes:
+            tag += f'<span class="tag txt">문장 {len(changes)}곳</span>'
         rewritten = rewritten or (mode == '고침' and not op)   # 옛 판에 없는 새 장은 새 낭독만 보인다
         parts.append(f'<article id="s{sec.get("키", "")}{n}"><h3>{label}장 · {E(title)} {tag}</h3>')
+        if mode == '문장':
+            for prev, a, b, nxt in changes:
+                pa, pb = two_lines(a, b)
+                parts.append('<div class="chunk">'
+                             + (f'<p class="ctx">{E(prev)}</p>' if prev else '<p class="ctx edge">(장 첫머리)</p>')
+                             + (f'<p class="was"><span class="lab2">전</span>{pa}</p>' if a else '<p class="was"><span class="lab2">전</span><i>(없던 문장)</i></p>')
+                             + (f'<p class="now"><span class="lab2">후</span>{pb}</p>' if b else '<p class="now"><span class="lab2">후</span><i>(뺌)</i></p>')
+                             + (f'<p class="ctx">{E(nxt)}</p>' if nxt else '<p class="ctx edge">(장 끝 — 다음 장으로 이어짐)</p>')
+                             + '</div>')
+            if not op and not same_text:
+                parts.append('<div class="say">' + ''.join(f'<p>{E(p)}</p>' for p in paras) + '</div>')
+            for k in covered:
+                ok = old_no(k, sec)
+                nimg = img(Path(sec['새그림']) / f's-{k:02d}.png') if sec.get('새그림') else None
+                if k in changed_screens:
+                    oimg = img(Path(sec['옛그림']) / f's-{ok:02d}.png') if (ok and sec.get('옛그림')) else None
+                    if deck:
+                        a, b = deck[0].get(ok, []), deck[1].get(k, [])
+                        if a == b:
+                            parts.append('<p class="note">화면 글은 그대로이고, 간격 · 자리만 고쳤습니다.</p>')
+                        else:
+                            rows = []
+                            for o2, x1, x2, y1, y2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+                                if o2 != 'equal':
+                                    pa, pb = two_lines(' / '.join(a[x1:x2]), ' / '.join(b[y1:y2]))
+                                    rows.append(f'<p class="was"><span class="lab2">전</span>{pa or "<i>(없던 글)</i>"}</p><p class="now"><span class="lab2">후</span>{pb or "<i>(뺌)</i>"}</p>')
+                            parts.append('<div class="chunk scrtxt"><p class="ctx">화면 글이 바뀐 곳</p>' + ''.join(rows) + '</div>')
+                    parts.append(f'<div class="two"><figure><img src="{oimg or ""}"><figcaption>{k}장 · 전 화면</figcaption></figure><figure><img src="{nimg or ""}"><figcaption>{k}장 · 후 화면</figcaption></figure></div>')
+                elif nimg:
+                    parts.append(f'<details><summary>{k}장 화면 보기(바뀌지 않음)</summary><img src="{nimg}"></details>')
+            parts.append('</article>')
+            continue
         for k in covered:
             ok = old_no(k, sec)
             nimg = img(Path(sec['새그림']) / f's-{k:02d}.png') if sec.get('새그림') else None
@@ -210,6 +312,12 @@ details{margin:8px 0} summary{cursor:pointer;color:#1d4f91} .whole{background:#f
 nav a{margin-right:14px}
 .pair{align-items:start} .pair p{margin:8px 0} .lab{font-size:13px;font-weight:bold;color:#1d4f91;border-bottom:1px solid #d9dee8;margin-bottom:4px}
 .chg{background:#fff1b8} .gone{background:#eceff4;color:#5b6575}
+.chunk{border-left:4px solid #1d4f91;padding:2px 0 2px 12px;margin:14px 0} .chunk p{margin:4px 0}
+.ctx{color:#6b7484;font-size:15px} .edge{font-style:italic;font-size:13px}
+.was{background:#fff6f6;border-radius:6px;padding:4px 8px} .now{background:#f4fbf4;border-radius:6px;padding:4px 8px}
+.lab2{display:inline-block;font-size:12px;font-weight:bold;color:#fff;background:#8a96a8;border-radius:8px;padding:0 7px;margin-right:8px}
+.was .lab2{background:#c0392b} .now .lab2{background:#2e7d32}
+.note{font-size:14px;color:#5b6575;margin:6px 0} .scrtxt{border-left-color:#f2b33d}
 """
 
 
