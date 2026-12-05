@@ -77,7 +77,7 @@ def n07():
     f.add(disc(XA, cy, r, "worker") + disc(XB, cy, r, "worker"))
     f.add(arrow([(472, cy), (XA + r + 10, cy)]) + arrow([(728, cy), (XB - r - 10, cy)]))
     ys = (186, 276, 366)
-    rows = (("시작할 때", "설비를 세우고 잠근 뒤에", "설비를 세우기만 하고"), ("하는 방법", "정해진 방향과 도구로", "센 물줄기로 구석구석"),
+    rows = (("시작할 때", "설비를 세우고 잠근 뒤에", "설비를 세우기만 하고"), ("하는 방법", "배운 방향과 도구로", "센 물줄기로 구석구석"),
             ("끝내는 때", "다시 잰 값이 기준에 맞으면", "보기에 깨끗해지면"))
     for y, (nm, a, b) in zip(ys, rows):
         chip(f, 600 - 80, y - 23, 160, nm)
@@ -183,7 +183,7 @@ def n14():
     f = Fig("새판_14_순서와조건.svg")
     tops, h, w, x0 = (56, 152, 248), 80, 660, 400
     f.lab("정비 작업 SOP의 수행 단계", "", x0 + w / 2, 0, 460)
-    K.steps13(f, x0, w, tops, h, ("설비가 멈춰 있고 잠겨 있을 때만 덮개를 연다", "덮개를 연 다음에 정해진 방향으로 핀을 닦는다", "핀을 닦은 다음에 잠금을 풀고 설비를 다시 돌려 냉각 성능을 잰다"))
+    K.steps13(f, x0, w, tops, h, ("설비가 멈춰 있고 잠겨 있을 때만 덮개를 연다", "덮개를 연 다음에 정해진 방향으로 핀을 닦는다", "덮개를 닫고 잠금을 푼 다음에 설비를 다시 돌려 냉각 성능을 잰다"))
     f.lab("조건", "「~일 때만 한다」", 230, tops[0] + h / 2 - (LH_T + LH_D) / 2 - 6, 260, strong=True)
     f.lab("순서", "「~한 다음에 한다」", 230, (tops[1] + tops[2] + h) / 2 - (LH_T + LH_D) / 2 - 6, 260)
     f.add([path(f"M {x0 - 14},{tops[1] + 6} L {x0 - 26},{tops[1] + 6} L {x0 - 26},{tops[2] + h - 6} L {x0 - 14},{tops[2] + h - 6}", sw=3)])
@@ -402,7 +402,7 @@ def n27():
     rh, step = 54, 64
     r1, r2, r3 = y + 18, y + 18 + step, y + 18 + 2 * step
     H = r3 + rh + 18 - T
-    for cx, nm, d in ((LX, "SOP", "사람이 따라 할 차례 · 작업을 시작하기 전에 본다"), (RX, "DMN", "값으로 판정하는 표 · 조치를 고를 때 따진다")):
+    for cx, nm, d in ((LX, "SOP", "사람이 따라 할 차례 · 조치를 실제로 하기 바로 앞에 본다"), (RX, "DMN", "값으로 판정하는 표 · 조치를 고를 때 따진다")):
         panel(f, cx, T, W, H, nm, d, strong=False)
     x0, w = LX - W / 2 + 30, W - 60
     f.add([rect(x0, r2, w, rh, 12, fill=WHITE, sw=2.5)])
@@ -480,7 +480,7 @@ def n30():
         cell(f, LX + 125, cy, 200, 62, new)
     cy = y + span / 2
     cell(f, RX - 165, cy, 180, 62, "피한다", dashed=True)
-    f.lab("", "아직 흐린 말", RX - 165, cy + 31 + 8, 190)
+    f.lab("", "흐리던 말", RX - 165, cy + 31 + 8, 190)
     f.add(arrow([(RX - 75 + 8, cy), (RX - 5 - 8, cy)]))
     tcard(f, RX + 125, cy, 250, 118, "감점", "해도 되지만 견줄 때 / 불리하게 계산한다", hot=True, strong=True)
     a, b, by = LX - W / 2, RX + W / 2, T + H + 14
@@ -870,7 +870,7 @@ def n53():
     by = bot + 46
     f.add([line(xs[1], bot + 8, xs[1], by, stroke=BLUE, sw=5), line(xs[1], by, xs[3], by, stroke=BLUE, sw=5)] + arrow([(xs[3], by), (xs[3], bot + 10)], BLUE))
     f.lab("감점", "견줄 때 함께 계산한다", (xs[1] + xs[3]) / 2, by + 14, 260, strong=True)
-    return f.fin(ty, foot(f, "완화 조치를 골랐다면 원인은 남아, 근본 조치는 정비 요청으로 따로 남는다", by + 14 + 5 + LH_T + LH_D + 30))
+    return f.fin(ty, foot(f, "완화 조치를 골랐다면 원인은 그대로라, 근본 조치는 정비 요청으로 따로 남긴다", by + 14 + 5 + LH_T + LH_D + 30))
 
 
 def n54():
