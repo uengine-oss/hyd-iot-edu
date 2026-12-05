@@ -217,7 +217,7 @@ def n16():
         f.lab(nm, d, cx, H + 8, W)
     y = H + 8 + 5 + LH_T + 2 * LH_D + 20
     y = foot(f, "사람이 직접 조작하는 원격 수동 · 현장 제어에서는, 설비가 내려오는 명령을 받지 않는다", y)
-    f.lab("", "모드를 몇 가지로 나누고 무엇이라 부르는지는 설비마다 다르다 / 운전 모드를 바꾸는 것은 에너지를 끊는 잠금이 아니다", 600, y + 8, 800)
+    f.lab("", "모드를 몇 가지로 나누고 무엇이라 부르는지는 설비마다 다르다", 600, y + 8, 800)
     return f.fin(0, y + 8 + 2 * LH_D + 6)
 
 
@@ -472,7 +472,7 @@ def n30():
     f = Fig("새판_30_판단규칙의답.svg")
     LX, RX, W, T, H = 295, 905, 550, 0, 300
     y = panel(f, LX, T, W, H, "지금 해도 되나", "입력: 운전 모드 · 조치의 종류", strong=False)
-    panel(f, RX, T, W, H, "불리한 점은 없나", "입력: 어떤 조치인지 · 연속 운전 시간", strong=False)
+    panel(f, RX, T, W, H, "불리한 점은 없나", "입력: 조치 이름 · 연속 운전 시간", strong=False)
     span = T + H - y
     for cy, old, new in ((y + span / 3, "할 수 있다", "허용"), (y + 2 * span / 3, "할 수 없다", "제외")):
         cell(f, LX - 125, cy, 200, 62, old)
@@ -620,7 +620,7 @@ def n35():
     f = Fig("새판_35_물음에맞춰.svg")
     W = 520
     spec = ((300, "지금 해도 되나", ("입력: 운전 모드 · 조치의 종류",), "Priority", "함께 맞으면 제외가 먼저", "허용 · 제외 가운데 하나"),
-            (900, "불리한 점은 없나", ("입력: 어떤 조치인지 · 연속 운전 시간",), "Collect", "맞은 감점을 모두", "감점 목록"))
+            (900, "불리한 점은 없나", ("입력: 조치 이름 · 연속 운전 시간",), "Collect", "맞은 감점을 모두", "감점 목록"))
     T = 0
     for cx, q, ins, hp, d, o in spec:
         tcard(f, cx, T + 32, W, 64, q)
@@ -787,7 +787,7 @@ def n48():
         for k, (o, unit) in enumerate(outs):
             tcard(f, X0 + CW_ / 2 + k * (CW_ + 14), cy, CW_, 64, o, unit)
         if not outs:
-            f.lab("", "여기에 놓이는 성과는 없다", X0 + CW_ / 2, cy - 16, 340)
+            f.lab("", "다섯 가지 가운데 이 관점에 놓이는 성과는 없다", X0 + CW_ / 2 + 130, cy - 16, 600)
     return f.fin(0, foot(f, "성과를 네 관점에 놓아 보면 셈에 넣을 것을 빠뜨리지 않는다", 3 * P + H + 24))
 
 
@@ -806,7 +806,7 @@ def n50():
     for y, nm in zip(ys, ("원으로 견준다", "점수로 견준다")):
         f.add(arrow([(b1, y), (BX - BW / 2 - 8, y)]) + arrow([(BX + BW / 2 + 8, y), (ZX - r - 12, y)]) + disc(ZX, y, r, "scale"))
         f.lab(nm, "", ZX + r + 86, y - 19, 150)
-    return f.fin(ys[0] - BH / 2, foot(f, "바꾸는 값과 중요도는 사람이 잡은 값이라, 두 길의 순위가 다를 수 있다", ys[1] + BH / 2 + 34))
+    return f.fin(ys[0] - BH / 2, foot(f, "바꾸는 값과 중요도는 사람이 잡은 값이라, 두 방법의 순위가 다를 수 있다", ys[1] + BH / 2 + 34))
 
 
 def n51():
@@ -815,7 +815,7 @@ def n51():
     쿨러 핀 세척만 가정값이 클수록 내려가 그 선을 가로지른다."""
     f = Fig("새판_51_WhatIf.svg")
     AX0, AX1, top, bot = 140, 880, 150, 330
-    f.lab("가정값", "설비가 한 시간 서면 잃는 생산을 원으로 바꾸는 값", 250, 0, 460)
+    f.lab("가정값", "설비가 한 시간 서면 잃는 생산을 원으로 친 값", 250, 0, 460)
     f.add([line(500, 30, 860, 30, stroke=GREY, sw=8)] + [line(500 + i * 90, 18, 500 + i * 90, 42, stroke=GREY, sw=3) for i in range(5)]
           + [circle(635, 30, 15, fill=WHITE, sw=4.5)])
     f.add(arrow([(AX0, bot), (AX1 + 20, bot)], GREY, sw=5, size=16) + arrow([(AX0, bot), (AX0, top - 22)], GREY, sw=5, size=16))
@@ -908,7 +908,7 @@ def n54():
     y = pos["조치 방법"][1]
     f.add(arrow([(pos["조치 방법"][0] + CW_ + 8, y), (pos["성과 지표(KPI)"][0] - 8, y)]))
     f.lab("", "영향을 / 준다", 600, y - 62, 100)
-    return f.fin(0, foot(f, "한 예로, 고장 유형에서 관계를 따라가면 조치 방법 · 판단 규칙 · 성과 지표에 닿는다", T2 + BH + 24))
+    return f.fin(0, foot(f, "고장 유형에서 관계를 따라가면 조치 방법 · 판단 규칙 · 성과 지표에 닿는다", T2 + BH + 24))
 
 
 FIGS = [n05, n06, n07, n08, n09, n10, n11, n12, n13, n14, n15, n16, n17, n18, n19, n20, n21,
