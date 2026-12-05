@@ -1,4 +1,5 @@
-"""이미 만든 실습 영상을 다시 찍지 않고 고친다 — 말 사이에 쉼(멈춘 화면 + 무음)을 넣고, 바꾼 큐의 음성을 끼우고, 뺄 화면을 자른다.
+"""이미 만든 실습 영상을 다시 찍지 않고 고친다 — 말 사이에 쉼(멈춘 화면 + 무음)을 넣고, 바꾼 큐의 음성을 끼우고, 뺄 화면을 자르고(자른 자리를 겹쳐 녹일 수 있다),
+화면에 없는 글을 글상자로 띄운다.
 언제: 실습 영상의 말이 쉼 없이 붙었을 때(영상.md V-14), 녹화 원본 없이 몇 큐의 말만 바꿀 때(영상 길 18), 여는 부분 같은 화면을 뺄 때.
 화면은 그대로 두고 소리와 함께 늘리므로 말과 조작의 싱크가 지켜진다. 자막 · 장(chapter)도 같은 만큼 민다.
 
@@ -13,8 +14,10 @@
 계획.json — 「초안」이 자막과 큐에서 만들고, 사람이 읽어 고친다. 경로는 계획 파일 기준 상대 경로도 된다.
   {"영상": …, "자막": …, "쉼": {"큐": 1.0, "결과": 1.5, "전환": 1.8},
    "문장쉼": 0.5,                                   # (선택) 바꾼 큐의 새 음성 안 문장 사이를 이 초 이상으로 벌린다
-   "잘라낼": [[시작초, 끝초], …],                    # 옛 시각. 자막이 걸치면 멈춘다. 안에 통째로 든 단위는 함께 빠진다
-   "글상자": [{"단위": id, "글": 한 줄}],            # 그 단위의 말이 나오는 동안 화면 아래에 글을 띄운다(화면에 없는 명령 등)
+   "소리맞춤": "앞뒤",                               # (선택) 새 음성의 들리는 크기를 앞뒤 옛 말에 맞춘다 — 아래 「소리 크기」. 없으면 옛 방식(아래)
+   "잘라낼": [[시작초, 끝초], [시작초, 끝초, 녹임초], …],   # 옛 시각. 자막이 걸치면 멈춘다. 안에 통째로 든 단위는 함께 빠진다. 녹임초(선택)는 아래 「녹임」
+   "글상자": [{"단위": id, "글": 한 줄, "꼴": {…}}],  # 그 단위의 말이 나오는 동안(+1초) 글을 띄운다(화면에 없는 명령 등). 꼴이 없으면 화면 아래 가운데
+                                                    # 검은 반투명 네모(drawtext), 있으면 아래 「글상자 꼴」
    "단위": [{"id": 큐 id, "구간": 이름, "자막": [첫 번호, 끝 번호](0부터), "글": 옛 글,
             "쉼뒤": "잇기" | "큐" | "결과" | "전환" | "따라하기",   # 다음 단위와의 사이. 잇기 = 한 문맥이라 큐 쉼은 넣지 않고 「문장쉼」만 지킨다
             "따라하기초": 초,     # 쉼뒤가 따라하기일 때만, 꼭 준다. 학생이 강사와 같이 입력하거나 결과를 확인하는 화면 멈춤(영상 V-14)의
@@ -29,19 +32,46 @@
   「바꿈」의 붙임: 새글 끝 문장이 조작이면 앞, 아니면 뒤. 붙임 뒤인데 새글 가운데 조작 낱말이 있는 단위는 「가운데 조작 후보」로 찍는다 — 사람이 프레임을 보고 글자 · 조작초 · 붙임고정을 적는다.
   한 큐 안 문장 사이가 0.3초 미만인 곳은 「읽을 곳」으로 찍는다 — 한 문맥이 아니면 「자막」 묶음을 나눠 단위를 둘로 만든다.
 
+소리 크기(「소리맞춤」)
+  옛 방식(칸이 없을 때): 새 음성의 소리 큰 10ms 칸 dB 가운데값을 그 큐 옛 말의 같은 값에 맞춘다. 이 값은 귀에 들리는 크기와 어긋나, 관계 그림(1-08)에서
+  새 말이 옆 옛 말보다 평균 1.2 LU, 많게는 2.9 LU 작게 들렸다.
+  "앞뒤": 새 음성마다 들리는 크기(EBU R128 적분 라우드니스 — ffmpeg ebur128의 LUFS)를 재서, 결과 영상에서 그 단위 바로 앞 · 뒤에 남는 바뀌지 않은 옛 말
+  두 단위(이어 붙인 소리)의 들리는 크기에 맞춘다. 이득을 주고 최고점을 누른(limit) 뒤 다시 재서 0.15 LU 넘게 어긋나면 한 번 더 맞추고, 그래도 0.3 LU 넘게
+  어긋나거나 앞뒤에 바뀌지 않은 옛 말이 하나도 없으면 멈춘다. 잰 값(기준 단위 · 기준 LUFS · 새 음성 LUFS · 맞춘 LUFS · 새 시각)은 _시각.json 「바꾼 단위」의
+  「소리」에 남고, 검사가 결과 영상에서 그 새 말을 다시 재어 맞춘 값 ±0.5 LU 안인지 본다.
+  왜 앞뒤인가: 귀는 방금 들은 말과 견주어 크기 차를 듣는다. 1-08 계획에서 새 말이 낀 이웃 쌍 77곳의 크기 차(ebur128로 인코딩 없이 셈)는 앞뒤 기준이
+  평균 0.20 · 최대 1.1 LU(1 LU 넘는 곳 1), 편 전체 옛 말 기준(−21.5 LUFS)이 0.31 · 1.5 LU(6곳), 옛 방식이 1.22 · 3.7 LU(43곳)였다.
+  편 기준은 한 값이라, 옛 말이 단위마다 −23.0 ~ −20.4 LUFS로 다른 만큼 옆 옛 말과 벌어진다.
+
+녹임(「잘라낼」의 셋째 값 — 0.1초의 배수, 영상 길 17 끝의 0.1초 격자)
+  자른 자리 앞의 녹임초(앞 창)와 자른 구간 바로 뒤의 녹임초(뒤 창)를 겹친다. 화면은 ffmpeg xfade(fade)로 앞 창에서 뒤 창으로 서서히 바뀌고, 소리도 같은
+  길이로 겹쳐 바뀐다(영상 V-5 — 장 안에서 커서 · 강조가 튀는 자리). 결과는 자른 길이 + 녹임초만큼 짧아지고, 시각 표의 「잘라낸 프레임」은 [시작, 끝 + 녹임]
+  이다(뒤 창은 앞 창에 겹쳐 사라진다). 두 창에 자막이나 말소리가 있거나, 창이 영상 밖이거나 다른 자를 구간과 겹치면 멈춘다. 쉼 멈춤은 창 안에 두지 않는다.
+  검사가 녹임 바로 앞 · 가운데 · 바로 뒤 결과 프레임이 옛 앞 창 앞 · 두 창 섞음 · 뒤 창 다음 프레임과 맞는지 본다.
+
+글상자 꼴(「꼴」 — 주면 아래 칸을 다 적는다. 빠진 칸 · 모르는 칸 · 틀린 값은 글상자 번호를 대고 멈춘다)
+  {"자리": "왼쪽 위" | "오른쪽 위" | "왼쪽 아래" | "오른쪽 아래" | [x, y],   # 모서리면 「여백」이 화면 가장자리에서 상자 바깥까지 px,
+                                                                         # [x, y]면 상자 왼쪽 위 px(그때는 여백을 쓰지 않는다)
+   "여백": [가로, 세로], "바탕": "#RRGGBB", "글자색": "#RRGGBB", "크기": 글자 px(10~120), "굵게": true | false(맑은 고딕 Bold · 맑은 고딕),
+   "안쪽": [가로, 세로](글과 상자 테두리 사이 px), "투명도": 바탕의 투명도(0 = 꽉 찬 바탕 ~ 1 미만), "둥글기": 모서리 반지름 px}
+  상자 크기는 글 한 줄의 너비와 글꼴 높이(ascent + descent)에 안쪽을 더한 값이고, 화면 밖으로 나가면 멈춘다. 상자는 PNG로 그려(둥근 모서리 · 투명도)
+  overlay로 얹는다. 화면 px는 그 영상의 크기(1080p면 1920×1080) 기준이다.
+
 만들기가 하는 일
-  1. 바꾼 큐 — 옛 말 자리(첫 자막 −0.05초 ~ 끝 자막 +0.15초, 이웃 말은 건드리지 않음)를 비우고, 새 음성을 옛 말 크기에 맞춰 놓는다.
+  1. 바꾼 큐 — 옛 말 자리(첫 자막 −0.05초 ~ 끝 자막 +0.15초, 이웃 말은 건드리지 않음)를 비우고, 새 음성을 옛 말 크기에 맞춰(위 「소리 크기」) 놓는다.
      새 말이 길어 모자란 시간은 맞춘 자리 앞의 말이 모자라면 앞 틈에서, 뒤의 말이 모자라면 뒤 틈에서 화면을 멈춰 만든다(앞은 앞 틈, 뒤는 뒤 틈, 글자는 둘 다).
   2. 쉼 — 단위 사이(새 말 자리 기준)가 「쉼」의 값보다 짧으면 모자란 만큼 넣는다. 이미 긴 사이는 줄이지 않는다.
      넣는 자리는 두 말 사이에서 소리가 조용하고 화면 움직임이 가장 적은 프레임이다(같으면 늦은 쪽 = 조작 결과가 다 뜬 뒤).
      그 프레임을 되풀이하고 같은 길이의 무음을 넣는다.
-  3. 자르기 — 프레임 단위로 화면과 소리를 함께 뺀다. 자막 · 장 시각도 옮긴다.
-  4. 영상은 select + loop(+ drawtext) 필터로 한 번 인코딩한다(libx264 crf(환경 변수 CRF, 기본 18), 30 fps, 원본 소리 표본 빈도 · AAC 160k).
+  3. 자르기 — 프레임 단위로 화면과 소리를 함께 뺀다(녹임을 주면 위 「녹임」). 자막 · 장 시각도 옮긴다.
+  4. 영상은 select(+ 녹임의 split · trim · xfade) + loop(+ 꼴 없는 글상자 drawtext · 꼴 상자 overlay) 필터로 한 번 인코딩한다(libx264 crf(환경 변수 CRF,
+     기본 18), 30 fps, 원본 소리 표본 빈도 · AAC 160k). 새 칸을 쓰지 않은 계획은 칸이 생기기 전과 같은 필터 · 같은 명령이라 같은 출력이 나온다.
      디코드 · 출력은 프레임을 덧붙이지 않는다(passthrough) — 평균 빈도가 30이 아닌 원본에서 -r 30(cfr)은 끝에 프레임을 하나 더 붙인다(08 관계 그림).
-  5. 검사 — 소리와 화면 길이 ±0.1초, 프레임 수, 멈춘 자리마다 결과 프레임이 옛 프레임과 같은지(이음새에서 화면이 튀지 않음),
+  5. 검사 — 소리와 화면 길이 ±0.1초, 프레임 수, 멈춘 자리마다 결과 프레임이 옛 프레임과 같은지(이음새에서 화면이 튀지 않음 — 그 시각에 떠 있는
+     글상자 자리는 빼고 견준다. 옛 프레임에는 글상자가 없다), 녹인 자리의 프레임, 소리맞춤한 새 말의 들리는 크기,
      자막 블록마다 그 안에 말이 있고 시작 0.25초 안에 말이 시작되는지, 블록 사이 0.3초 이상 틈에 말이 없는지, 단위 사이가 쉼 기준 이상인지.
-  출력: <출력>.mp4 · <출력>.srt · <출력>_시각.json(옛 → 새 시각: 대본 · 가이드의 영상 시각은 Map.load(이 파일)로 옮긴다)
-        · <출력>_이음새.jpg(자른 자리와 움직임 중 멈춘 자리의 앞 · 뒤 장면 — 눈으로 본다).
+  출력: <출력>.mp4 · <출력>.srt · <출력>_시각.json(옛 → 새 시각: 대본 · 가이드의 영상 시각은 Map.load(이 파일)로 옮긴다. 녹임 · 소리 · 꼴 상자의 자리와 크기도 남는다)
+        · <출력>_이음새.jpg(자른 자리 — 녹인 자리는 녹임 가운데 — 와 움직임 중 멈춘 자리의 앞 · 뒤 장면, 눈으로 본다).
 말을 줄인 뒤
   이미 쉼이 든 영상의 말만 바꾸면 계획의 「쉼」 · 「문장쉼」을 0으로 둔다(값을 주면 옛 쉼 위에 더 얹혀 길어진다 — 통합 2회차 05에서 1022초가 1075초).
   새 말이 옛 말보다 짧거나 말을 뺀 자리는 화면이 말 없이 서 있게 된다. 작업자는 결과 영상에서 3초 넘는 말 틈마다 프레임 움직임을 보고,
@@ -49,7 +79,9 @@
   커서가 가는 길, 조작 결과가 뜨는 움직임, 학생이 막 들은 조작을 따라 할 2초 안팎은 남긴다. 몇 초를 남길지는 틈마다 그 화면을 보고 정한다.
   같은 출력 이름으로 만들기를 다시 돌리기 전에는 `ps -eo args`로 앞 만들기와 그 ffmpeg가 꺼졌는지 본다(둘이 한 mp4에 함께 쓰면 둘 다 깨진다).
 실패는 좌표를 대고 멈춘다: 겹치거나 거꾸로 가는 자막(번호 · 시각), 영상보다 긴 자막, 없는 음성 파일(단위 id · 경로), 자를 구간에 걸친 자막,
-조용한 프레임이 없는 틈(두 단위 id · 시각), 비운 자리 밖에 남은 옛 말, 새 음성에서 문장 사이를 못 찾음, 결과 길이 · 프레임 어긋남.
+조용한 프레임이 없는 틈(두 단위 id · 시각), 비운 자리 밖에 남은 옛 말, 새 음성에서 문장 사이를 못 찾음, 결과 길이 · 프레임 어긋남,
+모르는 소리맞춤 값 · 들리는 크기를 맞추지 못함(단위 id · LUFS), 0.1초의 배수가 아닌 녹임 · 녹임 창의 자막 · 말소리 · 영상 밖 · 다른 자를 구간과 겹침
+(잘라낼 번호 · 시각), 글상자의 모르는 칸 · 꼴의 빠진 칸 · 모르는 칸 · 틀린 값 · 화면 밖 상자(글상자 번호 · 자리 · 크기).
 """
 import json, math, os, re, subprocess, sys, tempfile
 from pathlib import Path
@@ -84,7 +116,12 @@ def gap_need(u, req):
     c = u.get('쉼뒤', '큐')
     return float(u['따라하기초']) if c == FOLLOW else req[c]
 FONTS = ('C:/Windows/Fonts/malgun.ttf', '/usr/share/fonts/malgun/malgun.ttf', '/usr/share/fonts/malgun/MALGUN.TTF')   # 이 PC · 클라우드(렌더환경_클라우드.sh가 넣는 자리)
+FONTS_BOLD = ('C:/Windows/Fonts/malgunbd.ttf', '/usr/share/fonts/malgun/malgunbd.ttf', '/usr/share/fonts/malgun/MALGUNBD.TTF')
 SCENE = 8.0      # 프레임 차이(96×54 회색 평균 절대차)가 이 값 이상이면 장면 전환 — 04 실측: 창 전환 · 스크롤 · 설치 창 다음 단계는 8~210, 진행 막대 · 커서는 1 아래
+LOUD = ('앞뒤',)  # 「소리맞춤」 값 — 머리말 「소리 크기」
+CORNERS = ('왼쪽 위', '오른쪽 위', '왼쪽 아래', '오른쪽 아래')
+STYLE = ('자리', '여백', '바탕', '글자색', '크기', '굵게', '안쪽', '투명도', '둥글기')   # 글상자 「꼴」의 칸 — 주면 다 적는다(좌표 자리는 여백을 쓰지 않는다)
+DRAWTEXT_PAD = 18   # 꼴 없는 글상자(drawtext)의 상자 둘레 여백 px — 검사가 그 자리를 가릴 때도 쓴다
 
 
 def fc_file(path):
@@ -144,7 +181,7 @@ def sentences(t):
 
 # ---------- 매체 ----------
 def probe(p):
-    j = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,r_frame_rate,nb_frames,sample_rate',
+    j = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,r_frame_rate,nb_frames,sample_rate,width,height',
                                             '-show_entries', 'format=duration', '-of', 'json', str(p)]).decode())
     v = next((s for s in j['streams'] if s['codec_type'] == 'video'), None)
     a = next((s for s in j['streams'] if s['codec_type'] == 'audio'), None)
@@ -166,6 +203,19 @@ def db10(x, sr):
 def speech_thr(d):
     loud = d[d > d.max() - 40]
     return float(np.median(loud)) - 25
+
+
+def loudness(x, sr, who):
+    """들리는 크기 — EBU R128(ITU-R BS.1770) 적분 라우드니스(LUFS)를 ffmpeg ebur128로 잰다(요약 값, 0.1 LU 단위). 잴 수 없으면 멈춘다."""
+    r = subprocess.run([ffmpeg(), '-hide_banner', '-nostats', '-f', 's16le', '-ar', str(sr), '-ac', '1', '-i', '-', '-af', 'ebur128=framelog=quiet',
+                        '-f', 'null', '-'], input=np.clip(x, -32768, 32767).astype(np.int16).tobytes(), capture_output=True)
+    m = re.findall(r'I:\s+(-?[\d.]+) LUFS', r.stderr.decode('utf-8', 'replace'))
+    if r.returncode or not m:
+        fail(f'{who}: 들리는 크기를 재지 못했다(ffmpeg ebur128 종료 {r.returncode})')
+    v = float(m[-1])
+    if v <= -70:
+        fail(f'{who}: 들리는 크기가 −70 LUFS 아래다 — 말소리가 없거나 0.4초보다 짧다')
+    return v
 
 
 def frames_gray(mp4):
@@ -380,6 +430,99 @@ def act_time(u, ss, spans):
     fail(f'단위 {u["id"]}: 조작 낱말 끝(글자 {end})이 새글의 문장 밖이다')
 
 
+# ---------- 글상자 꼴 ----------
+def hexrgb(s):
+    return tuple(int(s[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def box_style(g, i, W, H):
+    """글상자 i번의 꼴을 읽어 상자 자리 · 크기를 셈한다. 꼴이 없으면 None(drawtext — 화면 아래 가운데 검은 상자). 틀린 값은 좌표를 대고 멈춘다."""
+    who = f'글상자 {i}번(단위 {g.get("단위")})'
+    extra = sorted(set(g) - {'단위', '글', '꼴'})
+    if extra:
+        fail(f'{who}: 모르는 칸 {extra} — 글상자 칸은 단위 · 글 · 꼴이다')
+    st = g.get('꼴')
+    if st is None:
+        return None
+    if not isinstance(st, dict):
+        fail(f'{who}: 꼴 {st!r} — 칸 이름과 값의 묶음({" · ".join(STYLE)})으로 적는다')
+    coord = isinstance(st.get('자리'), list)
+    need = [k for k in STYLE if not (coord and k == '여백')]
+    miss, extra = [k for k in need if k not in st], sorted(set(st) - set(need))
+    if miss or extra:
+        fail(f'{who}: 꼴의 ' + ' · '.join(s for s in (f'빠진 칸 {miss}' if miss else '', f'모르는 칸 {extra}' if extra else '') if s)
+             + f' — 꼴은 {" · ".join(need)}를 다 적는다' + ('(좌표 자리는 여백을 쓰지 않는다)' if coord else ''))
+    px = lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0
+    pair = lambda v: isinstance(v, list) and len(v) == 2 and all(px(t) for t in v)
+
+    def bad(k, want):
+        fail(f'{who}: 꼴 {k} {st[k]!r} — {want}')
+    if coord and not pair(st['자리']):
+        bad('자리', '[x, y](0 이상 정수 px, 상자 왼쪽 위) 또는 ' + ' · '.join(CORNERS))
+    if not coord and st['자리'] not in CORNERS:
+        bad('자리', ' · '.join(CORNERS) + ' 가운데 하나 또는 [x, y]')
+    if not coord and not pair(st['여백']):
+        bad('여백', '[가로, 세로](화면 가장자리에서 상자 바깥까지, 0 이상 정수 px)')
+    for k in ('바탕', '글자색'):
+        if not (isinstance(st[k], str) and re.fullmatch(r'#[0-9a-fA-F]{6}', st[k])):
+            bad(k, '"#RRGGBB"')
+    if not (px(st['크기']) and 10 <= st['크기'] <= 120):
+        bad('크기', '글자 px, 10~120 정수')
+    if not isinstance(st['굵게'], bool):
+        bad('굵게', 'true · false')
+    if not pair(st['안쪽']):
+        bad('안쪽', '[가로, 세로](글과 상자 테두리 사이, 0 이상 정수 px)')
+    if not (isinstance(st['투명도'], (int, float)) and not isinstance(st['투명도'], bool) and 0 <= st['투명도'] < 1):
+        bad('투명도', '바탕의 투명도 0 이상 1 미만(0 = 꽉 찬 바탕)')
+    if not px(st['둥글기']):
+        bad('둥글기', '모서리 반지름, 0 이상 정수 px')
+    t = g['글']
+    if '\n' in t:
+        fail(f'{who}: 꼴을 준 글상자는 한 줄이다 — 글에 줄바꿈이 있다')
+    fonts = FONTS_BOLD if st['굵게'] else FONTS
+    font = next((f for f in fonts if Path(f).is_file()), None)
+    if not font:
+        fail(f'{who}: 맑은 고딕{" Bold" if st["굵게"] else ""}이 없다 — {" · ".join(fonts)} 중 하나에 둔다(클라우드는 CLAUDE.md 7절 「덱 렌더」의 글꼴 설치)')
+    from PIL import ImageFont
+    f = ImageFont.truetype(font, st['크기']); asc, desc = f.getmetrics()
+    w = math.ceil(f.getlength(t)) + 2 * st['안쪽'][0]; h = asc + desc + 2 * st['안쪽'][1]
+    if 2 * st['둥글기'] > min(w, h):
+        bad('둥글기', f'상자 {w}×{h}px 짧은 변의 절반({min(w, h) // 2}) 이하')
+    if coord:
+        x, y = st['자리']
+    else:
+        mx, my = st['여백']
+        x = mx if '왼쪽' in st['자리'] else W - mx - w
+        y = my if '위' in st['자리'] else H - my - h
+    if x < 0 or y < 0 or x + w > W or y + h > H:
+        fail(f'{who}: 상자 왼쪽 위 ({x}, {y}) · 크기 {w}×{h}px가 화면 {W}×{H} 밖으로 나간다 — 자리 {st["자리"]!r}'
+             + (f' · 여백 {st["여백"]}' if not coord else ''))
+    return {**st, 'font': font, 'x': x, 'y': y, 'w': w, 'h': h}
+
+
+def box_png(b, text, path):
+    """꼴 상자를 RGBA PNG로 그린다 — 둥근 바탕은 4배로 그려 줄여 가장자리를 부드럽게 하고, 글자는 제 크기로 그려 얹는다(글의 윗줄이 안쪽 세로 여백에 닿는다)."""
+    from PIL import Image, ImageDraw, ImageFont
+    S = 4
+    big = Image.new('RGBA', (b['w'] * S, b['h'] * S), (0, 0, 0, 0))
+    ImageDraw.Draw(big).rounded_rectangle([0, 0, b['w'] * S - 1, b['h'] * S - 1], radius=b['둥글기'] * S,
+                                          fill=hexrgb(b['바탕']) + (round(255 * (1 - b['투명도'])),))
+    bg = big.resize((b['w'], b['h']), Image.LANCZOS)
+    fg = Image.new('RGBA', bg.size, (0, 0, 0, 0))
+    ImageDraw.Draw(fg).text(tuple(b['안쪽']), text, font=ImageFont.truetype(b['font'], b['크기']), fill=hexrgb(b['글자색']) + (255,), anchor='la')
+    Image.alpha_composite(bg, fg).save(path)
+
+
+def box_area(rb, W, H):
+    """검사가 견주지 않을 글상자 자리(화면 px x0, y0, x1, y1). 기록 「글상자」 줄 [시작, 끝, 글(, 꼴 상자)] — 꼴 상자는 그린 자리,
+    꼴 없는 상자(drawtext)는 화면 아래 가운데에 서는 높이의 가로 띠 전체(글 너비는 drawtext가 정하므로 띠로 넉넉히 덮는다)."""
+    if len(rb) > 3:
+        (x, y), (w, h) = rb[3]['자리'], rb[3]['크기']
+        return x, y, x + w, y + h
+    fs = H / 30
+    return 0, H - H / 12 - 1.6 * fs - DRAWTEXT_PAD, W, H - H / 12 + 0.4 * fs + DRAWTEXT_PAD
+
+
 def build(pf, out):
     P = load_plan(pf); out = Path(out)
     if out.exists():
@@ -419,12 +562,20 @@ def build(pf, out):
                 fail(f'단위 {u["id"]}: 조작초 {c!r}가 옛 말 {u["s"]:.2f}~{u["e"]:.2f}초의 가운데(시작 +0.1 ~ 끝 −0.1초)에 있지 않다 — 끝의 조작이면 붙임 앞, 시작이면 뒤를 쓴다')
     if seen != len(B):
         fail(f'단위가 자막 {seen}번부터 {len(B) - seen}개를 덮지 않는다')
+    loud = P.get('소리맞춤')
+    if loud is not None and loud not in LOUD:
+        fail(f'소리맞춤 {loud!r} — {" · ".join(LOUD)}만 쓴다(편 전체 옛 말 기준을 쓰지 않는 까닭은 머리말 「소리 크기」), 옛 방식이면 칸을 지운다')
+    W, H = int(v['width']), int(v['height'])
+    styles = [box_style(g, i, W, H) for i, g in enumerate(P.get('글상자', []))]
     x = decode_audio(P['영상'], SR)
     x = np.concatenate([x, np.zeros(max(0, NF * spf - len(x)), np.float32)])[:NF * spf]
     d0 = db10(x, SR); thr = speech_thr(d0)
-    # 자르기
-    cuts = []
-    for c0, c1 in P.get('잘라낼', []):
+    # 자르기 — cutx는 (fa, fb, 녹임 장수), cuts는 시각을 셀 때 뺀 구간(녹임이 있으면 [fa, fb + 녹임) — 뒤 창이 앞 창에 겹쳐 사라지므로)
+    cutx = []
+    for j, c in enumerate(P.get('잘라낼', [])):
+        if not isinstance(c, list) or len(c) not in (2, 3):
+            fail(f'잘라낼 {j}번 {c!r}: [시작초, 끝초] 또는 [시작초, 끝초, 녹임초]로 적는다')
+        c0, c1 = c[0], c[1]
         fa, fb = round(c0 * FPS), round(c1 * FPS)
         if not 0 <= fa < fb <= NF:
             fail(f'잘라낼 {c0}-{c1}초가 영상(0-{NF / FPS:.2f}초) 밖이다')
@@ -434,7 +585,26 @@ def build(pf, out):
         for t in (fa / FPS, fb / FPS):
             if 0 < t < NF / FPS and d0[max(0, int(t * 100) - 2):int(t * 100) + 3].max() >= thr:
                 fail(f'잘라낼 {c0}-{c1}초: 자르는 자리 {t:.2f}초에 말소리가 있다')
-        cuts.append((fa, fb))
+        n = 0
+        if len(c) == 3:
+            z = c[2]
+            if isinstance(z, bool) or not isinstance(z, (int, float)) or z <= 0 or abs(z * 10 - round(z * 10)) > 1e-6:
+                fail(f'잘라낼 {j}번 {c0}-{c1}초: 녹임 {z!r}초 — 0.1초의 배수(0.1 · 0.2 · …)로 적는다(영상 길 17 끝의 0.1초 격자). 녹이지 않으면 셋째 값을 지운다')
+            n = round(z * FPS)
+            if fa - n < 0 or fb + n > NF:
+                fail(f'잘라낼 {j}번 {c0}-{c1}초: 녹임 {z}초의 앞 창({(fa - n) / FPS:.2f}초~) · 뒤 창(~{(fb + n) / FPS:.2f}초)이 영상(0-{NF / FPS:.2f}초) 밖이다')
+            for side, w0, w1 in (('앞', fa - n, fa), ('뒤', fb, fb + n)):
+                for i, (s, e, _) in enumerate(B):
+                    if s < w1 / FPS and e > w0 / FPS:
+                        fail(f'잘라낼 {j}번 {c0}-{c1}초: 녹임 {side} 창 {w0 / FPS:.2f}~{w1 / FPS:.2f}초에 자막 {i}번({s2t(s)}~{s2t(e)})이 걸친다'
+                             ' — 녹임을 줄이거나 자를 자리를 말에서 띄운다')
+                if d0[int(w0 / FPS * 100):int(math.ceil(w1 / FPS * 100))].max(initial=-60) >= thr:
+                    fail(f'잘라낼 {j}번 {c0}-{c1}초: 녹임 {side} 창 {w0 / FPS:.2f}~{w1 / FPS:.2f}초에 말소리가 있다 — 겹치면 두 소리가 섞인다')
+        cutx.append((fa, fb, n))
+    for p, q in zip(sorted(cutx), sorted(cutx)[1:]):
+        if p[1] + p[2] > q[0] - q[2]:
+            fail(f'잘라낼 {p[0] / FPS:.2f}-{p[1] / FPS:.2f}초와 {q[0] / FPS:.2f}-{q[1] / FPS:.2f}초가 (녹임 창까지) 겹친다')
+    cuts = [(fa, fb + n) for fa, fb, n in cutx]
     keep = [u for u in U if not any(u['s'] >= fa / FPS and u['e'] <= fb / FPS for fa, fb in cuts)]
     ids = {u['id'] for u in keep}
     for g in P.get('글상자', []):
@@ -463,26 +633,50 @@ def build(pf, out):
         od = d0[int(u['s'] * 100):int(u['e'] * 100)]
         u['old_db'] = float(np.median(od[od > thr])) if (od > thr).any() else None
         mute(lo, hi)
+    for fa, fb, n in cutx:                 # 녹임: 앞 창 소리를 뒤 창 소리로 서서히 바꾼다(뒤 창은 시각 셈의 cuts로 빠진다)
+        if n:
+            L = n * spf; wv = (np.arange(L, dtype=np.float32) + 0.5) / L
+            y[(fa - n) * spf:fa * spf] = y[(fa - n) * spf:fa * spf] * (1 - wv) + y[fb * spf:fb * spf + L] * wv
     d = db10(y, SR)
     quiet = lambda t, w=0.02: d[max(0, int((t - w) * 100)):int((t + w) * 100) + 1].max(initial=-60) < thr
+
+    def match_loud(k, u, vx):
+        """새 음성 vx를 앞뒤 바뀌지 않은 옛 말의 들리는 크기에 맞춘다 — 이득 → 최고점 제한 → 다시 재서 모자란 만큼 한 번 더."""
+        nb = [next((w for w in reversed(keep[:k]) if not (w.get('새음성') or w.get('뺌'))), None),
+              next((w for w in keep[k + 1:] if not (w.get('새음성') or w.get('뺌'))), None)]
+        nb = [w for w in nb if w]
+        if not nb:
+            fail(f'단위 {u["id"]}: 소리맞춤 앞뒤인데 앞뒤에 바뀌지 않은 옛 말 단위가 없다')
+        ref = loudness(np.concatenate([x[int(w['s'] * SR):int(w['e'] * SR)] for w in nb]), SR, f'단위 {u["id"]}의 기준 옛 말 {[w["id"] for w in nb]}')
+        raw = loudness(vx, SR, f'단위 {u["id"]}의 새 음성 {u["새음성"]}')
+        g = 10 ** ((ref - raw) / 20); vg = limit(vx * g, SR); got = loudness(vg, SR, f'단위 {u["id"]}의 맞춘 새 음성')
+        if abs(got - ref) >= 0.15:          # 최고점 제한이 깎은 만큼 한 번 더 올린다
+            g *= 10 ** ((ref - got) / 20); vg = limit(vx * g, SR); got = loudness(vg, SR, f'단위 {u["id"]}의 맞춘 새 음성')
+        if abs(got - ref) > 0.3:
+            fail(f'단위 {u["id"]}: 새 음성을 기준 {ref} LUFS(옛 말 {[w["id"] for w in nb]})에 맞추지 못했다 — 맞춘 뒤 {got} LUFS, 이득 {g:.2f}(최고점 제한이 깎는다)')
+        return vg, g, {'기준': [w['id'] for w in nb], '기준 LUFS': ref, '새 음성 LUFS': raw, '맞춘 LUFS': got}
     # 새 음성
-    for u in keep:
+    for k, u in enumerate(keep):
         if u.get('새음성'):
             vx, on, off, runs = voice_info(u['새음성'], SR, u['id'])
             ss = sentences(u['새글']); vd = db10(vx, SR)
             g = 10 ** ((u['old_db'] - float(np.median(vd[vd > vd.max() - 30]))) / 20) if u['old_db'] is not None else 1.0
             spans = split_times(on, off, runs, ss, u['id'], u['새음성'])
             vx, off, spans = widen(vx, SR, spans, P.get('문장쉼', 0.0))
-            u.update(vx=limit(vx * g, SR), on=on, off=off, ss=ss, gain=g, spans=spans)
+            if loud:
+                vg, g, u['소리'] = match_loud(k, u, vx)
+            else:
+                vg = limit(vx * g, SR)
+            u.update(vx=vg, on=on, off=off, ss=ss, gain=g, spans=spans)
             # 맞춤: 옛 영상 시각 at에 새 음성 파일 안 시각 vat를 놓는다 — 앞 = 옛 말 끝 · 새 말 끝, 뒤 = 옛 말 시작 · 새 말 시작, 글자 = 조작초 · 조작 낱말 끝
             u['at'], u['vat'] = {'앞': (u['e'], off), '뒤': (u['s'], on)}.get(u['붙임']) or (u['조작초'], act_time(u, ss, spans))
     # 틈과 멈출 프레임
     mot = motion(P['영상'], Path(pf).with_name(Path(P['영상']).stem + '_움직임.npy'))
     if len(mot) != NF:
         fail(f'움직임 표 프레임 {len(mot)} ≠ 영상 {NF}')
-    cutf = set()
-    for fa, fb in cuts:
-        cutf.update(range(fa, fb))
+    cutf = set()                           # 멈춤을 두지 않을 프레임: 빠지는 프레임과 녹임 앞 창(섞인 화면이라 옛 프레임과 다르다)
+    for fa, fb, n in cutx:
+        cutf.update(range(fa - n, fb + n))
 
     def pick(lo, hi, who):
         best = None
@@ -603,36 +797,53 @@ def build(pf, out):
             vx = u['vx'][max(0, -i0):]; i0 = max(0, i0)   # 영상 첫머리에 붙은 말이면 파일의 말 앞 무음만 잘라 낸다(말은 자르지 않는다)
             seg = vx[:max(0, len(Y) - i0)]; Y[i0:i0 + len(seg)] += seg
             blocks += [[T + p, T + q, t] for (p, q), t in zip(u['spans'], u['ss'])]   # 새 말은 옛 블록 수와 상관없이 문장마다 한 블록(긴 새 글이 한 블록에 몰리지 않게)
-        for gx in P.get('글상자', []):
+            if '소리' in u:
+                u['소리']['새 시각'] = [round(s, 3), round(e, 3)]   # 검사가 결과 영상에서 이 자리를 다시 잰다
+        for gi, gx in enumerate(P.get('글상자', [])):
             if gx['단위'] == u['id']:
-                s, e = span(k); boxes.append((s, e + 1.0, gx['글']))
+                s, e = span(k); boxes.append((s, e + 1.0, gx['글'], styles[gi]))
     if np.abs(Y).max() >= 32767:
         fail(f'새 음성을 얹은 소리가 넘친다(최고 {np.abs(Y).max():.0f}) — 이득 {[round(u.get("gain", 1), 2) for u in keep if u.get("새음성")]}')
     # 화면
     tmp = Path(tempfile.mkdtemp(prefix='쉼넣기_', dir=out.parent))
     fc = []
     if cuts:
-        fc.append("select='not(" + '+'.join(f'between(n\\,{fa}\\,{fb - 1})' for fa, fb in cuts) + ")'")
+        fc.append("select='not(" + '+'.join(f'between(n\\,{fa}\\,{fb - 1})' for fa, fb, n in cutx) + ")'")   # 녹임 뒤 창은 아래 녹임 단계가 뺀다
     fc.append(f'setpts=N/{FPS}/TB')
     removed = lambda k: sum(min(fb, k + 1) - fa for fa, fb in cuts if fa <= k)
-    for g in sorted(order, key=lambda g: -g['k']):
-        fc.append(f'loop=loop={g["n"]}:size=1:start={g["k"] - removed(g["k"]) + LOOP_SHIFT}')
-    fc.append(f'settb=1/{FPS},setpts=N')   # 프레임 하나가 1/30초 — 아래 출력은 passthrough라 덧붙이지 않는다
+    # 녹임 단계(앞에서부터): 그때 흐름에서 앞 창은 ps ~ ps+n-1, 뒤 창은 바로 뒤 n장 — 흐름을 앞 창 끝에서 둘로 나눠 xfade로 n장 겹친다
+    fades = [((fa - n) - removed(fa - n - 1), n) for fa, fb, n in sorted(cutx) if n]
+    tail = [f'loop=loop={g["n"]}:size=1:start={g["k"] - removed(g["k"]) + LOOP_SHIFT}' for g in sorted(order, key=lambda g: -g['k'])]
+    tail.append(f'settb=1/{FPS},setpts=N')   # 프레임 하나가 1/30초 — 아래 출력은 passthrough라 덧붙이지 않는다
     font = next((f for f in FONTS if Path(f).is_file()), None)
-    if boxes and not font:
+    if any(b[3] is None for b in boxes) and not font:
         fail(f'글상자에 쓸 맑은 고딕이 없다 — {" · ".join(FONTS)} 중 하나에 둔다(클라우드는 CLAUDE.md 7절 「덱 렌더」의 글꼴 설치)')
-    for i, (s, e, t) in enumerate(boxes):
+    pngs = []
+    for i, (s, e, t, b) in enumerate(boxes):
+        if b is not None:                  # 꼴 상자 — PNG로 그려 아래에서 overlay로 얹는다
+            pngs.append((tmp / f'box{i}.png', s, e, b)); box_png(b, t, pngs[-1][0]); continue
         (tmp / f'box{i}.txt').write_text(t, encoding='utf-8')
         esc = lambda p: str(p).replace('\\', '/').replace(':', '\\:')
-        fc.append(f"drawtext=fontfile='{esc(font)}':textfile='{esc(tmp / f'box{i}.txt')}':fontsize=h/30:fontcolor=white:box=1:boxcolor=black@0.75:"
-                  f"boxborderw=18:x=(w-text_w)/2:y=h-text_h-h/12:enable='between(t\\,{s:.3f}\\,{e:.3f})'")
-    (tmp / 'fc.txt').write_text('[0:v]' + ','.join(fc) + '[v]', encoding='utf-8')
+        tail.append(f"drawtext=fontfile='{esc(font)}':textfile='{esc(tmp / f'box{i}.txt')}':fontsize=h/30:fontcolor=white:box=1:boxcolor=black@0.75:"
+                    f"boxborderw={DRAWTEXT_PAD}:x=(w-text_w)/2:y=h-text_h-h/12:enable='between(t\\,{s:.3f}\\,{e:.3f})'")
+    if fades:
+        ch = ['[0:v]' + ','.join(fc + [f'settb=1/{FPS}', 'setpts=N']) + '[c0]']
+        for j, (ps, n) in enumerate(fades):
+            ch += [f'[c{j}]split[a{j}][b{j}]', f'[a{j}]trim=end_frame={ps + n}[a{j}t]', f'[b{j}]trim=start_frame={ps + n},setpts=PTS-STARTPTS[b{j}t]',
+                   f'[a{j}t][b{j}t]xfade=transition=fade:duration={n / FPS:.6f}:offset={ps / FPS:.6f},setpts=N[c{j + 1}]']
+        graph = ';'.join(ch) + f';[c{len(fades)}]' + ','.join(tail)
+    else:
+        graph = '[0:v]' + ','.join(fc + tail)
+    for j, (p, s, e, b) in enumerate(pngs):   # 입력 0 영상 · 1 소리 · 2 장, 꼴 상자 PNG는 3번부터
+        graph += f"[o{j}];[o{j}][{3 + j}:v]overlay=x={b['x']}:y={b['y']}:enable='between(t\\,{s:.3f}\\,{e:.3f})'"
+    (tmp / 'fc.txt').write_text(graph + '[v]', encoding='utf-8')
     wav = tmp / 'a.wav'
     subprocess.run([ffmpeg(), '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', str(wav)],
                    input=np.clip(Y, -32768, 32767).astype(np.int16).tobytes(), check=True)
     chs = [(m(s), m(e), t) for s, e, t in chapters(P['영상'])]
     meta = tmp / '장.txt'; write_chapters(meta, [c for c in chs if c[1] > c[0]])
-    subprocess.run([ffmpeg(), '-v', 'error', '-y', '-i', str(P['영상']), '-i', str(wav), '-i', str(meta), *fc_file(tmp / 'fc.txt'),
+    subprocess.run([ffmpeg(), '-v', 'error', '-y', '-i', str(P['영상']), '-i', str(wav), '-i', str(meta), *[a for p, *_ in pngs for a in ('-i', str(p))],
+                    *fc_file(tmp / 'fc.txt'),
                     '-map', '[v]', '-map', '1:a', '-map_chapters', '2', '-c:v', 'libx264', '-preset', 'medium', '-crf', str(CRF), '-pix_fmt', 'yuv420p',
                     '-fps_mode', 'passthrough', '-c:a', 'aac', '-b:a', '160k', '-ar', str(SR), '-ac', '1', '-movflags', '+faststart', str(out)], check=True)
     write_srt(out.with_suffix('.srt'), blocks)
@@ -642,11 +853,14 @@ def build(pf, out):
     rec = {'계획': str(Path(pf).resolve()), '원본': str(P['영상']), '원본 프레임': NF, '출력 프레임': NFo, **m.dump(),
            '멈춤': [{'자리': g['who'], '옛 시각': round(g['p'], 3), '초': round(g['n'] / FPS, 3), '움직임': round(g['mot'], 2)} for g in order],
            '바꾼 단위': [{'id': u['id'], '붙임': u['붙임'], '맞춘 옛 시각': round(u['at'], 2), '새 말 초': round(u['off'] - u['on'], 2), '옛 말 초': round(u['e'] - u['s'], 2),
-                      '이득': round(u['gain'], 2)} for u in keep if u.get('새음성')],
-           '뺀 단위': [u['id'] for u in U if u not in keep or u.get('뺌')], '글상자': [[round(s, 2), round(e, 2), t] for s, e, t in boxes]}
+                      '이득': round(u['gain'], 2), **({'소리': u['소리']} if '소리' in u else {})} for u in keep if u.get('새음성')],
+           '뺀 단위': [u['id'] for u in U if u not in keep or u.get('뺌')],
+           '글상자': [[round(s, 2), round(e, 2), t] + ([{'자리': [b['x'], b['y']], '크기': [b['w'], b['h']]}] if b else []) for s, e, t, b in boxes],
+           **({'녹임': [{'옛 시각': [round(fa / FPS, 3), round(fb / FPS, 3)], '초': round(n / FPS, 3), '프레임': [fa, fb, n]} for fa, fb, n in sorted(cutx) if n]}
+              if fades else {})}
     Path(str(out.with_suffix('')) + '_시각.json').write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding='utf-8')
     res = check(out, out.with_suffix('.srt'), plan=P, keep=keep, rec=rec, m=m, quiet_out=True)
-    sheet(out, cuts, order, m)
+    sheet(out, cutx, order, m)
     print(json.dumps({'출력': str(out), '길이': round(NFo / FPS, 2), '원본 길이': round(NF / FPS, 2), '늘어난 초': round((NFo - NF) / FPS, 2),
                       '멈춤 수': len(order), '바꾼 단위': len(rec['바꾼 단위']), '뺀 단위': len(rec['뺀 단위']), '검사': res}, ensure_ascii=False, indent=1))
 
@@ -665,7 +879,7 @@ def fill(pf, pairs):
                 fail(f'큐 {c["id"]}가 {now[c["id"]][2]}와 {qf}에 함께 있다')
             now[c['id']] = (c['text'], Path(vd), qf)
     B = read_srt((pf.parent / P['자막']) if not Path(P['자막']).is_absolute() else P['자막'])
-    cut = lambda u: any(c0 <= B[u['자막'][0]][0] and B[u['자막'][1]][1] <= c1 for c0, c1 in P.get('잘라낼', []))
+    cut = lambda u: any(c0 <= B[u['자막'][0]][0] and B[u['자막'][1]][1] <= c1 for c0, c1, *_ in P.get('잘라낼', []))   # 셋째 값(녹임)은 여기서 쓰지 않는다
     n = d = 0
     for u in P['단위']:
         if '붙임고정' in u and u['붙임고정'] is not True:
@@ -698,10 +912,11 @@ def fill(pf, pairs):
           f' · 붙임고정 {[u["id"] for u in P["단위"] if u.get("붙임고정")]} · 가운데 조작 후보(붙임 뒤인데 조작 낱말) {mid} — {pf}')
 
 
-def sheet(out, cuts, order, m):
-    """자른 자리와 움직임 중에 멈춘 자리(움직임 1 이상)의 앞 · 뒤 장면을 한 장에."""
+def sheet(out, cutx, order, m):
+    """자른 자리(녹인 자리는 녹임 가운데)와 움직임 중에 멈춘 자리(움직임 1 이상)의 앞 · 뒤 장면을 한 장에."""
     from PIL import Image, ImageDraw
-    pts = [('자름', m(fa / FPS)) for fa, fb in cuts] + [(f'멈춤 {g["who"]} 움직임 {g["mot"]:.1f}', m(g['p'])) for g in order if g['mot'] >= 1.0]
+    pts = [('자름', m(fa / FPS)) if not n else (f'녹임 {n / FPS:.1f}초', m(fa / FPS) - n / FPS / 2) for fa, fb, n in cutx] \
+        + [(f'멈춤 {g["who"]} 움직임 {g["mot"]:.1f}', m(g['p'])) for g in order if g['mot'] >= 1.0]
     if not pts:
         return
     end = probe(out)[2] - 0.1                # 영상 끝에 놓인 자른 자리에서 끝을 넘어 뽑지 않게
@@ -754,17 +969,42 @@ def check(mp4, srt, plan=None, keep=None, rec=None, m=None, quiet_out=False):
                 bad.append(f'자막 {i}→{i + 1}번 {s2t(B[i][1])}: {B[i + 1][0] - B[i][1]:.2f}초 < {c} {need}초')
     else:
         bad += [f'자막 {i}→{i + 1}번 {s2t(B[i][1])}: {B[i + 1][0] - B[i][1]:.2f}초 붙음' for i in range(len(B) - 1) if B[i + 1][0] - B[i][1] < 0.3]
-    if rec and plan and rec['멈춤(프레임 뒤에 장수)']:
+    if rec and plan and (rec['멈춤(프레임 뒤에 장수)'] or rec.get('녹임')):
+        W, H = int(v['width']), int(v['height'])
+        areas = [(b[0] - 0.05, b[1] + 0.05, box_area(b, W, H)) for b in rec.get('글상자', [])]
+
+        def dif(p, q, j):
+            """결과 프레임 j와 옛 프레임의 차이(96×54 회색 평균 절대차) — 결과 시각 j에 떠 있는 글상자 자리는 빼고 잰다(옛 프레임에는 글상자가 없다)."""
+            ok = np.ones((54, 96), bool)
+            for s, e, (x0, y0, x1, y1) in areas:
+                if s <= j / FPS <= e:
+                    ok[max(0, int(y0 / H * 54) - 1):math.ceil(y1 / H * 54) + 1, max(0, int(x0 / W * 96) - 1):math.ceil(x1 / W * 96) + 1] = False
+            return float(np.abs(p - q)[ok.ravel()].mean())
         want = {(k, n): round(m(k / FPS) * FPS) for k, n in rec['멈춤(프레임 뒤에 장수)']}
-        old = thumbs(plan['영상'], [k for k, n in want] + [k + 1 for k, n in want])
-        new = thumbs(mp4, [nk + j for (k, n), nk in want.items() for j in (0, n, n + 1)])
+        fades = [(fa, fb, n, round(m((fa - n) / FPS) * FPS)) for fa, fb, n in (f['프레임'] for f in rec.get('녹임', []))]   # 결과에서 녹임 첫 프레임 o
+        old = thumbs(plan['영상'], [k for k, n in want] + [k + 1 for k, n in want]
+                     + [i for fa, fb, n, o in fades for i in (fa - n - 1, fa - n + n // 2, fb + n // 2, fb + n) if i >= 0])
+        new = thumbs(mp4, [nk + j for (k, n), nk in want.items() for j in (0, n, n + 1)] + [i for fa, fb, n, o in fades for i in (o - 1, o + n // 2, o + n) if i >= 0])
         for (k, n), nk in want.items():
             if nk not in new or nk + n + 1 not in new:
                 bad.append(f'멈춤 옛 프레임 {k}: 결과 프레임 {nk}을 읽지 못했다'); continue
-            e0, e1, e2 = (float(np.abs(new[nk] - old[k]).mean()), float(np.abs(new[nk + n] - old[k]).mean()),
-                          float(np.abs(new[nk + n + 1] - old[k + 1]).mean()))
+            e0, e1, e2 = dif(new[nk], old[k], nk), dif(new[nk + n], old[k], nk + n), dif(new[nk + n + 1], old[k + 1], nk + n + 1)
             if max(e0, e1, e2) > 3.0:
                 bad.append(f'멈춤 옛 프레임 {k}({k / FPS:.2f}초) → 결과 {nk}~{nk + n}: 프레임이 맞지 않는다(차이 {e0:.1f} · {e1:.1f} · {e2:.1f})')
+        for fa, fb, n, o in fades:          # xfade fade: 녹임 i번째 장 = 앞 창 i번째 × (1 − i/n) + 뒤 창 i번째 × i/n, 녹임 뒤 첫 장 = 뒤 창 다음 프레임
+            i = n // 2
+            if o + n not in new or o + i not in new:
+                bad.append(f'녹임 옛 {fa / FPS:.2f}-{fb / FPS:.2f}초: 결과 프레임 {o}~{o + n}을 읽지 못했다'); continue
+            e0 = dif(new[o - 1], old[fa - n - 1], o - 1) if o >= 1 and fa - n >= 1 else 0.0
+            e1 = dif(new[o + i], old[fa - n + i] * (1 - i / n) + old[fb + i] * (i / n), o + i)
+            e2 = dif(new[o + n], old[fb + n], o + n)
+            if max(e0, e1, e2) > 3.0:
+                bad.append(f'녹임 옛 {fa / FPS:.2f}-{fb / FPS:.2f}초 → 결과 {o}~{o + n - 1}: 녹인 화면이 앞 · 섞음 · 뒤와 맞지 않는다(차이 {e0:.1f} · {e1:.1f} · {e2:.1f})')
+    for r in (rec or {}).get('바꾼 단위', []):
+        if '소리' in r:                     # 소리맞춤: 결과 영상에서 그 새 말을 다시 잰다(AAC로 다시 눌러도 ±0.5 LU 안)
+            s, e = r['소리']['새 시각']; got = loudness(x[int(s * SR):int(e * SR)], SR, f'결과의 단위 {r["id"]}')
+            if abs(got - r['소리']['맞춘 LUFS']) > 0.5:
+                bad.append(f'단위 {r["id"]} {s2t(s)}: 결과에서 잰 들리는 크기 {got} LUFS가 맞춘 {r["소리"]["맞춘 LUFS"]} LUFS와 0.5 LU 넘게 다르다')
     out = {'화면 초': round(va, 3), '소리 초': round(aa, 3), '자막': len(B), '문제': len(bad), '문제 목록': bad[:30]}
     if bad:
         if not quiet_out:
@@ -775,7 +1015,8 @@ def check(mp4, srt, plan=None, keep=None, rec=None, m=None, quiet_out=False):
 
 # ---------- 시험 ----------
 def selftest():
-    """작은 합성 영상으로 ① loop 필터의 프레임 의미 ② 정상 계획(쉼 · 바꿈 앞/뒤 · 자르기 · 글상자)의 결과 ③ 깨뜨린 입력의 실패 좌표를 본다."""
+    """작은 합성 영상으로 ① loop 필터의 프레임 의미 ② 정상 계획(쉼 · 바꿈 앞/뒤 · 자르기 · 글상자 · 멈춤 위 글상자 · 소리맞춤 · 글상자 꼴 · 녹임)의 결과
+    ③ 깨뜨린 입력의 실패 좌표를 본다."""
     import shutil
     ff = ffmpeg(); tmp = Path(tempfile.mkdtemp(prefix='쉼넣기시험_')); ok = []
     try:
@@ -877,6 +1118,91 @@ def selftest():
         s3 = tmp / '긴.srt'; write_srt(s3, [[a0 + 5, b0 + 5, f'문장 {i}.'] for i, (a0, b0) in enumerate(talk)])
         bad = json.loads(json.dumps(base)); bad['자막'] = str(s3); run('길이 안 맞는 자막', bad, r'마지막 자막 5번이 00:00:23,000에 끝나는데 영상은 20')
         bad = json.loads(json.dumps(base)); bad['잘라낼'] = [[12.5, 14.0]]; run('말에 걸친 자르기', bad, r'자막 4번\(00:00:12,000')
+        # 글상자가 떠 있는 동안 멈춘 프레임: 검사는 그 자리를 빼고 옛 프레임과 견준다 — 빼지 않으면 글상자 때문에 차이가 3을 넘는다(1-08 g109_2에서 멈췄다)
+        mk = json.loads(json.dumps(base)); mk['글상자'] = [{'단위': 'B', '글': 'git clone --depth 1 https://example.com/x.git'}]; run('멈춤 위 글상자', mk)
+        rm = json.loads((tmp / '멈춤 위 글상자_시각.json').read_text(encoding='utf-8')); mm = Map.load(tmp / '멈춤 위 글상자_시각.json')
+        under = [(k, j) for k, n in rm['멈춤(프레임 뒤에 장수)'] for j in range(round(mm(k / FPS) * FPS), round(mm(k / FPS) * FPS) + n + 1)
+                 if any(b[0] + 0.05 <= j / FPS <= b[1] - 0.05 for b in rm['글상자'])]   # 멈춘 결과 프레임 j(옛 프레임 k의 되풀이) 가운데 글상자가 떠 있는 것
+        assert under, f'시험이 글상자 아래 멈춤을 만들지 못했다(가림을 재지 못함): 멈춤 {rm["멈춤(프레임 뒤에 장수)"]} · 글상자 {rm["글상자"]}'
+        k, j = under[0]
+        raw = float(np.abs(thumbs(tmp / '멈춤 위 글상자.mp4', [j])[j] - thumbs(vid, [k])[k]).mean())
+        assert raw > 3.0, f'글상자가 멈춘 프레임을 3 넘게 바꾸지 않아 가림을 재지 못한다: {raw:.1f}'
+        ok.append(f'멈춤 위 글상자 결과: 글상자 자리를 빼고 견줌(빼지 않으면 차이 {raw:.1f})')
+        # 소리맞춤 앞뒤: 새 음성 B를 3 kHz로 바꾼다(K 가중이 dB보다 약 4 dB 크게 듣는 소리). 옛 방식(소리 큰 칸 dB 가운데값)은 앞뒤 옛 말(A · D, 220 Hz)보다
+        # 1.5 LU 넘게 크게 놓고, 소리맞춤은 0.5 LU 안에 놓아야 한다 — 기준 값은 원본에서 따로 잰다
+        nh = tmp / 'nh.wav'; yh = np.zeros(int(3.0 * SR), np.float32)
+        for a0, b0 in ((0.05, 1.3), (1.6, 2.95)):
+            sl = (ty >= a0) & (ty < b0); yh[sl] = 6000 * np.sin(2 * np.pi * 3000 * ty[sl])
+        subprocess.run([ff, '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', str(nh)], input=yh.astype(np.int16).tobytes(), check=True)
+        x0 = decode_audio(vid, SR); ref = loudness(np.concatenate([x0[int(1.0 * SR):int(4.0 * SR)], x0[int(12.0 * SR):int(13.5 * SR)]]), SR, '시험 기준')
+        got = {}
+        for name, lp in (('옛 방식 3k', None), ('소리맞춤 3k', '앞뒤')):
+            pl = json.loads(json.dumps(base)); pl['단위'][1]['새음성'] = str(nh)
+            if lp:
+                pl['소리맞춤'] = lp
+            run(name, pl)
+            Sx = read_srt(tmp / f'{name}.srt'); xo = decode_audio(tmp / f'{name}.mp4', SR)
+            got[name] = loudness(xo[int(Sx[2][0] * SR):int(Sx[3][1] * SR)], SR, f'시험 {name} B')
+        rB = next(u for u in json.loads((tmp / '소리맞춤 3k_시각.json').read_text(encoding='utf-8'))['바꾼 단위'] if u['id'] == 'B')
+        assert abs(got['옛 방식 3k'] - ref) > 1.5, f'시험이 옛 방식의 어긋남을 만들지 못했다: {got} · 기준 {ref}'
+        assert abs(got['소리맞춤 3k'] - ref) <= 0.5 and rB['소리']['기준'] == ['A', 'D'], (got, ref, rB)
+        ok.append(f'소리맞춤 결과: 기준 {ref} LUFS · 옛 방식 {got["옛 방식 3k"]} · 소리맞춤 {got["소리맞춤 3k"]} (기준 단위 {rB["소리"]["기준"]})')
+        bad = json.loads(json.dumps(base)); bad['소리맞춤'] = '편'; run('소리맞춤 값', bad, r"소리맞춤 '편'")
+        bad = json.loads(json.dumps(base)); bad['소리맞춤'] = '앞뒤'
+        for u in (bad['단위'][0], bad['단위'][3], bad['단위'][4]):
+            u.update({'새글': '새 첫째. 새 둘째.' if u['id'] == 'A' else '새 하나. 새 둘.', '새음성': str(nv), '붙임': '뒤'})
+        run('소리맞춤 옛 말 없음', bad, r'단위 A: 소리맞춤 앞뒤인데 앞뒤에 바뀌지 않은 옛 말 단위가 없다')
+        # 글상자 꼴: 오른쪽 위 · 여백 [6, 4]의 빨간 상자 — 상자 안 바탕은 빨강, 상자 왼쪽 밖은 회색 화면 그대로, 상자가 사라진 뒤에는 회색
+        sty = {'자리': '오른쪽 위', '여백': [6, 4], '바탕': '#ff0000', '글자색': '#ffffff', '크기': 12, '굵게': True, '안쪽': [4, 2], '투명도': 0.0, '둥글기': 3}
+        bx = json.loads(json.dumps(base)); bx['글상자'] = [{'단위': 'D', '글': 'ls', '꼴': sty}]; run('글상자 꼴', bx)
+        rb = json.loads((tmp / '글상자 꼴_시각.json').read_text(encoding='utf-8'))['글상자'][0]
+        (bx0, by0), (bw, bh) = rb[3]['자리'], rb[3]['크기']
+        assert bx0 + bw == 128 - 6 and by0 == 4, rb
+
+        def rgb_at(mp4, t):
+            o = subprocess.run([ff, '-v', 'error', '-ss', f'{t:.3f}', '-i', str(mp4), '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+                               capture_output=True, check=True).stdout
+            return np.frombuffer(o, np.uint8).reshape(72, 128, 3).astype(int)
+        fin, fout = rgb_at(tmp / '글상자 꼴.mp4', (rb[0] + rb[1]) / 2), rgb_at(tmp / '글상자 꼴.mp4', rb[1] + 0.3)
+        pin, pleft, pafter = fin[by0 + bh // 2, bx0 + 2], fin[by0 + bh // 2, bx0 - 6], fout[by0 + bh // 2, bx0 + 2]
+        assert pin[0] > 170 and pin[1] < 90 and pin[2] < 90, f'상자 안이 빨강이 아니다: {pin}'
+        assert max(pleft) - min(pleft) < 25 and max(pafter) - min(pafter) < 25, f'상자 밖 · 뒤가 회색이 아니다: {pleft} · {pafter}'
+        ok.append(f'글상자 꼴 결과: 자리 ({bx0}, {by0}) 크기 {bw}×{bh} · 안 {pin.tolist()} · 왼쪽 밖 {pleft.tolist()} · 사라진 뒤 {pafter.tolist()}')
+        for name, change, pat in (('꼴 빠진 칸', lambda s: s.pop('둥글기'), r"글상자 0번\(단위 D\): 꼴의 빠진 칸 \['둥글기'\]"),
+                                  ('꼴 모르는 칸', lambda s: s.update(그림자=1), r"꼴의 모르는 칸 \['그림자'\]"),
+                                  ('꼴 자리', lambda s: s.update(자리='가운데'), r"꼴 자리 '가운데'"),
+                                  ('꼴 색', lambda s: s.update(바탕='red'), r'꼴 바탕 \'red\' — "#RRGGBB"'),
+                                  ('꼴 화면 밖', lambda s: s.update(여백=[200, 4]), r'크기 \d+×\d+px가 화면 128×72 밖으로 나간다'),
+                                  ('꼴 좌표에 여백', lambda s: s.update(자리=[2, 2]), r"꼴의 모르는 칸 \['여백'\].*좌표 자리는 여백을 쓰지 않는다"),
+                                  ('꼴 투명도', lambda s: s.update(투명도=1), r'꼴 투명도 1 — 바탕의 투명도 0 이상 1 미만')):
+            st = dict(sty); change(st); bad = json.loads(json.dumps(base)); bad['글상자'] = [{'단위': 'D', '글': 'ls', '꼴': st}]; run(name, bad, pat)
+        bad = json.loads(json.dumps(base)); bad['글상자'] = [{'단위': 'D', '글': 'ls', '모양': sty}]; run('글상자 모르는 칸', bad, r"글상자 0번\(단위 D\): 모르는 칸 \['모양'\]")
+        # 녹임: 자른 자리(10.0~11.5초) 앞뒤 0.3초(9장)를 겹친다 — 앞 창은 밝기 115(9초대), 뒤 창은 195(11초대).
+        # 소리: 앞 창에만 조용한 100 Hz(말 기준 아래)를 깔아, 녹인 자리에서 그 소리가 줄어드는지 본다. 15.6초의 짧은 소리는 아래 「녹임 말소리」 시험 몫
+        x2 = x.copy(); sl = (tt >= 9.6) & (tt < 10.0); x2[sl] = 200 * np.sin(2 * np.pi * 100 * tt[sl])
+        sl = (tt >= 15.6) & (tt < 15.7); x2[sl] = 8000 * np.sin(2 * np.pi * 220 * tt[sl])
+        vid2, wav2 = tmp / 'v2.mp4', tmp / 'v2.wav'
+        subprocess.run([ff, '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', str(wav2)], input=x2.astype(np.int16).tobytes(), check=True)
+        subprocess.run([ff, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', '128x72', '-r', '30', '-i', '-', '-i', str(wav2),
+                        '-c:v', 'libx264', '-crf', '10', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', str(vid2)], input=frames.tobytes(), check=True)
+        fd = json.loads(json.dumps(base)); fd['영상'] = str(vid2); fd['잘라낼'] = [[10.0, 11.5, 0.3]]; run('녹임', fd)
+        r = json.loads((tmp / '녹임_시각.json').read_text(encoding='utf-8'))
+        assert r['녹임'][0]['프레임'] == [300, 345, 9] and r['잘라낸 프레임'] == [[300, 354]], (r['녹임'], r['잘라낸 프레임'])   # 뒤 창 9장은 앞 창에 겹쳐 사라진다
+        mf = Map.load(tmp / '녹임_시각.json'); o = round(mf(291 / FPS) * FPS)
+        th = thumbs(tmp / '녹임.mp4', [o - 1, o + 4, o + 9]); lv = [float(th[i].mean()) for i in (o - 1, o + 4, o + 9)]
+        assert abs(lv[0] - 115) <= 4 and abs(lv[1] - (115 + 80 * 4 / 9)) <= 4 and abs(lv[2] - 195) <= 4, f'녹임 밝기 앞 · 가운데 · 뒤 {lv}'
+        xf = decode_audio(tmp / '녹임.mp4', SR); w3 = [xf[int((o + 3 * i) / FPS * SR):int((o + 3 * i + 3) / FPS * SR)] for i in range(3)]
+        rms = [float(np.sqrt((s ** 2).mean())) for s in w3]
+        assert rms[2] < 0.6 * rms[0], f'녹인 자리에서 앞 창 소리가 줄지 않는다(셋으로 나눈 RMS {rms})'
+        ok.append(f'녹임 결과: 결과 프레임 {o}~{o + 8} · 밝기 앞 {lv[0]:.0f} · 가운데 {lv[1]:.0f} · 뒤 {lv[2]:.0f} · 앞 창 소리 RMS {[round(v) for v in rms]}')
+        for name, cuts_, pat in (('녹임 격자', [[10.0, 11.5, 0.25]], r'녹임 0.25초 — 0.1초의 배수'),
+                                 ('녹임 0', [[10.0, 11.5, 0]], r'녹임 0초 — 0.1초의 배수'),
+                                 ('녹임 자막', [[10.0, 11.5, 1.1]], r'녹임 앞 창 8.90~10.00초에 자막 3번'),
+                                 ('녹임 말소리', [[14.5, 15.5, 0.3]], r'녹임 뒤 창 15.50~15.80초에 말소리가 있다'),
+                                 ('녹임 영상 밖', [[19.5, 19.9, 0.3]], r'뒤 창\(~20.20초\)이 영상\(0-20.00초\) 밖이다'),
+                                 ('녹임 겹침', [[10.0, 11.5, 0.3], [11.6, 11.9]], r'10.00-11.50초와 11.60-11.90초가 \(녹임 창까지\) 겹친다'),
+                                 ('잘라낼 꼴', [[10.0]], r'잘라낼 0번 \[10.0\]: \[시작초, 끝초\] 또는')):
+            bad = json.loads(json.dumps(fd)); bad['잘라낼'] = cuts_; run(name, bad, pat)
         # 바꿈: 바뀐 큐(B, 끝 문장이 조작 → 앞) · 그대로인 큐 · 큐에 없는 단위(E → 뺌)를 채우고, 음성 기록 글이 옛 글이면 멈춘다
         vd = tmp / '음성'; vd.mkdir()
         shutil.copy(nv, vd / 'B.mp3'); (vd / 'B.json').write_text(json.dumps({'text': '새 글. 버튼을 누릅니다.'}, ensure_ascii=False), encoding='utf-8')

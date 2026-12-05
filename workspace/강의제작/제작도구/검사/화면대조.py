@@ -107,7 +107,7 @@ def load_units(args, blocks):
         plan = json.loads(Path(args['계획']).read_text(encoding='utf-8'))
         if plan.get('잘라낼') and not args.get('새글로'):   # 만든 영상에는 잘라낸 구간 안에 통째로 든 단위가 없다(쉼넣기 「잘라낼」)
             old = read_srt(Path(args['계획']).parent / plan['자막'])
-            cut = lambda u: any(a <= old[u['자막'][0]]['s'] and old[u['자막'][1]]['e'] <= b for a, b in plan['잘라낼'])
+            cut = lambda u: any(a <= old[u['자막'][0]]['s'] and old[u['자막'][1]]['e'] <= b for a, b, *_ in plan['잘라낼'])   # 셋째 값은 녹임(쉼넣기 머리말)
             plan['단위'] = [u for u in plan['단위'] if not cut(u)]
         if args.get('새글로'):   # 옛 게시본 · 옛 자막 위에 아직 음성을 사지 않은 새 글을 놓는다(길 18의 구매 전)
             us = units_from([{'id': u['id'], 'text': u['글']} for u in plan['단위']], blocks)
