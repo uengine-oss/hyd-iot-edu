@@ -151,6 +151,15 @@ def plc(cx, cy, st: St):
     return o
 
 
+def edge_gw(cx, cy, st: St):
+    """엣지 게이트웨이: 여러 규약으로 들어온 줄 셋이 상자 안에서 한 줄로 모여 나간다(PLC · 서버 그림과 다른 꼴, 20 · 40장)."""
+    o = [rect(cx - 54, cy - 40, 108, 80, 12, fill=st.fill, stroke=st.line)]
+    for dy in (-22, 0, 22):
+        o.append(path(f"M {cx - 38},{cy + dy} L {cx - 20},{cy + dy} L {cx},{cy}", stroke=st.line, sw=3.5))
+    o.append(arrow([(cx, cy), (cx + 40, cy)], BLUE if st is ON else st.line, sw=4.5, size=13))
+    return o
+
+
 def server(cx, cy, st: St):
     o = [rect(cx - 44, cy - 48, 88, 96, 8, fill=st.fill, stroke=st.line)]
     for dy in (-16, 16):
@@ -515,10 +524,13 @@ def dots(x1, y1, x2, y2, color=GREY, gap=16, r=3.2):
 def layers(focus: str) -> str:
     """focus: 'all' 또는 '79'(Layer 7~9 강조)."""
     o: list[str] = []
-    top, pitch, hgt = 40, 53, 47
+    top, pitch, hgt = 48, 52, 46               # 첫 줄을 머리 글(영역 이름)에서 한 줄 틈의 두 배쯤 띄운다
     zones = {9: "I", 8: "I", 7: "I", 6: "OI", 5: "I", 4: "I", 3: "DI", 2: "O", 1: "O"}
     icons = {9: approve_icon, 8: agent_icon, 7: graph_icon, 6: lambda x, y, st: monitor(x, y, st, "hmi"),
              5: cylinder_db, 4: lambda x, y, st: window(x, y, st, "detect"), 3: None, 2: server, 1: equip_mini}
+    # 아이콘마다 원점 기준 위 · 아래 끝. 모두 같은 높이(ICON_H)로 줄여 줄의 세로 가운데에 놓는다
+    span = {9: (-39, 39), 8: (-53, 32), 7: (-40, 40), 6: (-46, 47.5), 5: (-48, 51), 4: (-46, 46), 2: (-48, 48), 1: (-38, 46)}
+    ICON_H = 32
     for col, zx in (("O", 1040), ("D", 1100), ("I", 1160)):
         o.append(rect(zx - 24, top - 4, 48, pitch * 9 + 2, 12, fill=LIGHT, stroke="none", sw=0))
     for i, n in enumerate(range(9, 0, -1)):
@@ -529,9 +541,11 @@ def layers(focus: str) -> str:
         o.append(rect(14, y, 990, hgt, 10, fill=PALE if hot else LIGHT, stroke=SKY if hot else "none", sw=2.5 if hot else 0))
         yc = y + hgt / 2
         if n == 3:
-            o += g(58, yc, 0.42, logstrip(-84, 0, st))
+            o += g(58, yc, 0.42, logstrip(-60, 0, st, n=5))      # 칸 다섯: 다른 아이콘과 비슷한 폭
         else:
-            o += g(58, yc, 0.40, icons[n](0, 0, st))
+            a, b = span[n]
+            k = ICON_H / (b - a)
+            o += g(58, yc - (a + b) / 2 * k, k, icons[n](0, 0, st))
         for col, zx in (("O", 1040), ("D", 1100), ("I", 1160)):
             if col in zones[n]:
                 o.append(circle(zx, yc, 12, fill=SKY if not dim else GREY, stroke=NAVY if not dim else GREY, sw=3))
@@ -915,10 +929,10 @@ def data_command_routes() -> str:
         o.append(path(f"M {xb - 90},{yb} L {xa + 99},{yb}",
                       stroke=BLUE, sw=4, stroke_dasharray="10 8"))
         o.append(head(xa + 90, yb, math.pi, BLUE, 13))
-    o += plc(xs[0], yt, ON) + plc(xs[1], yt, NORM)
+    o += plc(xs[0], yt, ON) + edge_gw(xs[1], yt, ON)
     o += server(xs[2], yt, ON) + window(xs[3], yt, ON, "gate")
     o += logstrip(xs[4] - 72, yt, ON, n=6) + window(xs[5], yt, ON, "detect")
-    o += plc(xs[0], yb, ON) + plc(xs[1], yb, NORM)
+    o += plc(xs[0], yb, ON) + edge_gw(xs[1], yb, ON)
     o += server(xs[2], yb, ON)
     o.append('<g transform="translate(1750 0) scale(-1 1)">')
     o += window(xs[3], yb, ON, "gate")
@@ -932,6 +946,8 @@ def data_command_routes() -> str:
         pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
     o += [poly(pts, fill=WHITE, stroke=NAVY, sw=SW),
           circle(cx, cy, 18, fill=PALE, stroke=NAVY, sw=SW)]
+    # 오른쪽 끝: 올라간 값이 경보가 되고 앞에서 본 층들을 거쳐 승인까지 간 뒤 요청이 되어 내려온다(점선 = 이 그림에 그리지 않은 층들)
+    o += dash_line(xs[5], yt + 60, xs[5], yb - 64, NAVY, 3.5, 10, 8) + [head(xs[5], yb - 54, math.pi / 2, NAVY, 13)]
     return svg(o, 1500, 600)
 
 
@@ -1220,15 +1236,16 @@ def octagon(cx, cy, r, st: St):
 
 
 def plc_scan_loop() -> str:
-    """센서 → PLC를 감싼 읽기 · 판단 · 지시의 고리 → 구동기(팬). 아래 틈에 고리를 끊는 인터록 정지 표시."""
+    """센서 → PLC를 감싼 읽기 · 판단 · 지시의 고리(끊기지 않은 원) → 구동기(팬).
+    인터록 정지 표시는 고리에서 떼어 고리 아래에 따로 둔다 — 인터록은 다른 지시보다 먼저 설비를 세우는 것이지 스캔 고리를 끊는 것이 아니다."""
     cx, cy, r = 600, 250, 160
-    o = _arc(cx, cy, r, 192, 348) + _arc(cx, cy, r, 12, 74) + _arc(cx, cy, r, 106, 168)
+    o = _arc(cx, cy, r, 192, 348) + _arc(cx, cy, r, 12, 168)
     o += plc(cx, cy, ON)
-    o += thermo(200, 335, ON)
+    o += thermo(200, 298.6, ON, s=1.21)       # 온도계의 위아래 끝을 오른쪽 팬(193~317)과 맞춰 화살표 줄(y=255)이 가운데를 지나게
     o.append(arrow([(250, 255), (418, 255)], NAVY, sw=4.5))
     o.append(arrow([(782, 255), (918, 255)], NAVY, sw=4.5))
     o += fan(1000, 255, 62, ON)
-    o += octagon(cx, cy + r, 30, ON)
+    o += octagon(cx, cy + r + 52, 26, ON)   # 고리 아래 끝(410)에서 떨어진 자리. 이름표는 덱 라벨로 오른쪽에
     return svg(o)
 
 
@@ -1252,7 +1269,7 @@ def connect_p2p_broker() -> str:
 
 def event_log_band() -> str:
     """뒤에 덧붙여 쌓이는 기록 띠(오른쪽 끝 점선 칸이 새 기록), 오른쪽 생산자, 아래 소비자 셋이 각자 읽는다."""
-    x0, cw, ch, y = 230, 62, 74, 190
+    x0, cw, ch, y = 230, 62, 74, 150       # 맨 아래에 대표 제품 줄이 있는 장이라 머리 이름표 쪽으로 붙여 아래를 비운다
     n = 11
     o: list[str] = []
     for i in range(n):
@@ -1261,23 +1278,25 @@ def event_log_band() -> str:
         else:
             o.append(rect(x0 + i * cw, y - ch / 2, cw, ch, 4, fill=PALE if i >= n - 3 else LIGHT, stroke=NAVY, sw=3))
     o.append(arrow([(1015, y), (x0 + n * cw + 8, y)], BLUE, sw=5, size=16))
-    o += g(1085, y, 0.85, server(0, 0, ON))
+    o += g(1085, y, 0.85, window(0, 0, ON, "gate"))     # 생산자 = DMZ 중계(40장과 같은 그림). 브로커 그림과 다르게
     for cxc, part, k in ((360, bell(0, 0, ON, 1.9), 1.0), (600, cylinder_db(0, 0, ON), 0.8), (840, monitor(0, 0, ON, "trend"), 0.8)):
-        o.append(arrow([(cxc, y + ch / 2 + 10), (cxc, 345)], NAVY, sw=4))
-        o += g(cxc, 410, k, part)
+        o.append(arrow([(cxc, y + ch / 2 + 16), (cxc, y + 166)], NAVY, sw=4))     # 띠 아래 16, 아이콘 위 16
+        o += g(cxc, y + (212 if k == 1.0 else 220), k, part)                       # 종은 저장소 · 화면과 위 끝을 맞춘다
     return svg(o)
 
 
 def batch_vs_stream() -> str:
     """왼쪽: 통에 모았다가 정한 때(시계) 한꺼번에 처리 → 늦은 알림. 오른쪽: 흘러오는 기록을 관문에 바로 견주어 바로 알림."""
     o = dash_line(600, 40, 600, 500, GREY, 3, 10, 9)
-    o.append(rect(70, 210, 300, 200, 10, fill=WHITE, stroke=NAVY))
+    lx = 35                                   # 왼쪽 반의 왼끝. 종 아래 이름표와 가운데 점선 사이를 왼쪽 여백만큼 둔다
+    o.append(rect(lx, 210, 300, 200, 10, fill=WHITE, stroke=NAVY))
     for r_ in range(4):
         for c in range(7):
-            o.append(rect(88 + c * 39, 230 + r_ * 44, 30, 32, 4, fill=LIGHT, stroke=NAVY, sw=2.5))
-    o += [circle(220, 120, 40, fill=WHITE, stroke=NAVY), line(220, 120, 220, 92, stroke=NAVY, sw=4), line(220, 120, 242, 132, stroke=NAVY, sw=4)]
-    o.append(arrow([(380, 310), (468, 310)], NAVY, sw=4.5))
-    o += bell(515, 305, NORM, 1.6)
+            o.append(rect(lx + 18 + c * 39, 230 + r_ * 44, 30, 32, 4, fill=LIGHT, stroke=NAVY, sw=2.5))
+    o += [circle(lx + 150, 120, 40, fill=WHITE, stroke=NAVY), line(lx + 150, 120, lx + 150, 92, stroke=NAVY, sw=4),
+          line(lx + 150, 120, lx + 172, 132, stroke=NAVY, sw=4)]
+    o.append(arrow([(lx + 310, 310), (lx + 398, 310)], NAVY, sw=4.5))
+    o += bell(lx + 445, 305, NORM, 1.6)
     ys = 310
     for x in (650, 715, 780, 845):
         o.append(rect(x, ys - 18, 36, 36, 4, fill=LIGHT, stroke=NAVY, sw=2.5))
@@ -1426,7 +1445,7 @@ def cause_branches() -> str:
     o += gauge(800, yu, ON, r=26, hot=True)
     o.append(circle(800, yl, 46, fill=LIGHT, stroke=GREY, sw=3))
     o += gauge(800, yl, OFF, r=26)
-    o += [line(895, yl - 26, 947, yl + 26, stroke=BLUE, sw=6), line(947, yl - 26, 895, yl + 26, stroke=BLUE, sw=6)]
+    o += [line(935, yl - 26, 987, yl + 26, stroke=BLUE, sw=6), line(987, yl - 26, 935, yl + 26, stroke=BLUE, sw=6)]   # 위 이름표가 계기 원과 떨어지게 오른쪽으로
     o.append(circle(1052, yu, 52, fill=PALE, stroke=BLUE, sw=4))
     o += radiator(1022, yu - 26, 60, 52, ON, fins=7, r=6)
     return svg(o)
@@ -1456,16 +1475,18 @@ def agent_five_steps() -> str:
 
 def case_track() -> str:
     """사건 한 건(왼쪽 서류철)이 다섯 단계 정류장을 차례로 지나고, 셋째(승인)에서 사람을 기다리며, 단계마다 아래에 기록이 한 장씩 남는다."""
-    xs = (240, 435, 630, 825, 1020)
-    y = 230
-    o: list[str] = [line(150, y, 1020, y, stroke=GREY, sw=6)]
-    o += [rect(40, y - 44, 76, 88, 8, fill=PALE, stroke=NAVY), line(56, y - 18, 100, y - 18, stroke=NAVY, sw=3), line(56, y + 4, 100, y + 4, stroke=NAVY, sw=3)]
-    o.append(arrow([(122, y), (186, y)], BLUE, sw=5, size=15))
+    dx = 52                                   # 서류철부터 마지막 정류장까지를 그림 가로 가운데에 둔다
+    xs = tuple(x + dx for x in (240, 435, 630, 825, 1020))
+    y = 220
+    o: list[str] = [line(150 + dx, y, xs[-1], y, stroke=GREY, sw=6)]
+    o += [rect(40 + dx, y - 44, 76, 88, 8, fill=PALE, stroke=NAVY), line(56 + dx, y - 18, 100 + dx, y - 18, stroke=NAVY, sw=3),
+          line(56 + dx, y + 4, 100 + dx, y + 4, stroke=NAVY, sw=3)]
+    o.append(arrow([(122 + dx, y), (186 + dx, y)], BLUE, sw=5, size=15))
     for i, x in enumerate(xs):
         hot = i == 2
         o.append(circle(x, y, 46, fill=SKY if hot else WHITE, stroke=NAVY, sw=4))
-        o += dash_line(x, y + 50, x, 352, GREY, 3, 8, 7)
-        o += g(x, 400, 0.42, note_doc(0, 0, NORM))
+        o += dash_line(x, y + 60, x, y + 130, GREY, 3, 8, 7)      # 원 아래 12, 기록 위 12
+        o += g(x, y + 170, 0.42, note_doc(0, 0, NORM))
     for a, b in zip(xs, xs[1:]):
         o.append(arrow([(a + 50, y), (b - 52, y)], NAVY, sw=4, size=13))
     o += g(xs[2], y + 6, 0.62, person_icon(0, 0, ON))
@@ -1901,14 +1922,15 @@ def data_info_knowledge() -> str:
     cx, cy = x1 + w / 2, (s["tops"][1] + T) / 2
     o.append(line(cx - 86, cy, cx - 34, cy, stroke=NAVY, sw=3.5))
     o += _f_cell(cx - 118, cy, 64, hot=True)
-    dx, R = cx + 46, 80
+    dx, R = cx + 46, 74                       # 작은 원(쿨러)의 아래 끝이 그림 칸 경계(T)에서 큰 원의 위 틈만큼 떨어지게
+    cy -= 2
     o.append(circle(dx, cy, R, fill=WHITE, stroke=NAVY, sw=3))
-    o += thermo(dx - 22, cy + 36, ON, s=0.98, level=0.74)
-    o += dash_line(dx + 2, cy - 4, dx + 56, cy - 4, NAVY, 3, 8, 7)
-    o.append(arrow([(dx + 29, cy + 40), (dx + 29, cy - 46)], BLUE, sw=5.5, size=16))
-    bx, by = dx + 66, cy + 58
-    o.append(circle(bx, by, 33, fill=WHITE, stroke=NAVY, sw=3))
-    o += g(bx, by, 0.44, radiator(-44, -34, 88, 68, ON, fins=8, r=7), boost=1.6)
+    o += thermo(dx - 22, cy + 33, ON, s=0.92, level=0.74)
+    o += dash_line(dx + 2, cy - 4, dx + 52, cy - 4, NAVY, 3, 8, 7)
+    o.append(arrow([(dx + 27, cy + 37), (dx + 27, cy - 43)], BLUE, sw=5.5, size=16))
+    bx, by = dx + 60, cy + 50
+    o.append(circle(bx, by, 30, fill=WHITE, stroke=NAVY, sw=3))
+    o += g(bx, by, 0.40, radiator(-44, -34, 88, 68, ON, fins=8, r=7), boost=1.6)
     # 지식: 정보들이 이어진 것
     cx = x2 + w / 2
     P = {"pin": (cx, 88, 54), "rise": (cx - 104, 222, 50), "wash": (cx + 104, 222, 50)}
@@ -1931,7 +1953,8 @@ def memo_two_readings() -> str:
 
 
 # 51장: 위에 메모 한 장, 아래에 카드 넷. 메모에서 내려오는 가지는 증상 · 원인 · 조치에만 닿고, 메모에 없던 고장 유형 카드는 크고 연하늘이며 더하기 표시가 붙는다.
-F51 = dict(xs=(103, 441, 779, 1097), w=190, hw=230, top=160, h=272, htop=140, hh=312, r=66, hr=78, disc_y=250,
+# h · hh: 이름 줄 아래 끝에서 카드 바닥까지를 카드 윗선에서 원판 위 끝까지와 같게(보통 카드 24, 큰 카드 32)
+F51 = dict(xs=(103, 441, 779, 1097), w=190, hw=230, top=160, h=262, htop=140, hh=289, r=66, hr=78, disc_y=250,
            memo=(320, 6, 880, 94), bus_y=120)
 ROW4 = ("rise", "fm", "pin", "wash")
 
@@ -1983,20 +2006,22 @@ def ask_and_follow() -> str:
 
 # 53장: 두 정비 담당이 같은 고장의 까닭을 하나씩 적은 줄 둘. 컴퓨터가 이름을 맞춰 따라간 위 줄만 연하늘 바탕 · 파란 화살표이고,
 # 오른쪽은 물음과 찾은 답(연하늘) 칸이다.
-F53 = dict(rows=(126, 376), cause=(278, 264), fm=(698, 340), h=124, person_x=68)
+F53 = dict(rows=(126, 376), cause=(282, 264), fm=(700, 336), h=124, person_x=76.5, lane=887, box=(915, 282))   # 띠(3~890) 안쪽 좌우 여백 22.
+# person_x: 정비 담당 이름표(폭 약 110)가 띠 왼끝(3)과 원인 카드 왼끝(150) 사이 한가운데에 오게 한다(양쪽 약 18.5)
 
 
 def names_apart() -> str:
     s = F53
     o: list[str] = []
     for cy, kind, hot in ((s["rows"][0], "pin", True), (s["rows"][1], "fanbad", False)):
-        o.append(rect(3, cy - 118, 877, 236, 24, fill=PALE if hot else LIGHT, stroke="none", sw=0))
+        o.append(rect(3, cy - 118, s["lane"], 236, 24, fill=PALE if hot else LIGHT, stroke="none", sw=0))
         o += _f_disc(s["person_x"], cy - 20, 38, "person", ring=True)
         (cx, cw), (fx, fw) = s["cause"], s["fm"]
         o += _f_hcard(cx, cy, cw, s["h"], kind) + _f_hcard(fx, cy, fw, s["h"], "fm")
         o.append(arrow([(cx + cw / 2 + 10, cy), (fx - fw / 2 - 10, cy)], BLUE if hot else NAVY, sw=6, size=19))
-    o += _f_box(905, 96, 292, 130) + _f_box(905, 276, 292, 110, hot=True)
-    o.append(arrow([(1051, 236), (1051, 266)], BLUE, sw=6, size=17))
+    bx, bw = s["box"]
+    o += _f_box(bx, 96, bw, 130) + _f_box(bx, 276, bw, 110, hot=True)
+    o.append(arrow([(bx + bw / 2, 236), (bx + bw / 2, 266)], BLUE, sw=6, size=17))
     return svg(o, FW, FH)
 
 
@@ -2072,14 +2097,14 @@ def two_actions() -> str:
 
 # 59장: 센서 카드 둘(같은 항목 단위, 저마다의 값)과 원인 카드 하나(다른 항목 증거). 카드 아래 띠의 왼쪽 칸이 항목, 오른쪽 칸이 그 노드에 적은 값이다.
 # 원인 카드만 파란 테두리 · 하늘색 항목 칸.
-F59 = dict(xs=(173, 543, 1027), w=340, top=70, r=70, B=330, bot=414, item_w=104)
+F59 = dict(xs=(173, 543, 997), w=(340, 340, 400), top=70, r=70, B=330, bot=428, item_w=104)   # 원인 카드는 증거 값 두 줄이 들게 넓고, 띠는 두 줄 높이
 
 
 def property_evidence() -> str:
     s = F59
     top, B, bot, w = s["top"], s["B"], s["bot"], s["w"]
     o: list[str] = []
-    for cx, kind in zip(s["xs"], ("sensor", "sensor", "pin")):
+    for cx, w, kind in zip(s["xs"], w, ("sensor", "sensor", "pin")):
         hot = kind == "pin"
         x = cx - w / 2
         o += _f_banded(x, top, w, bot, B, PALE if hot else LIGHT, BLUE if hot else NAVY, 5 if hot else 3)
@@ -2091,7 +2116,7 @@ def property_evidence() -> str:
 
 # 61장: 종류 여덟을 3 × 3 칸의 가로 카드로. 왼쪽 열은 설비 쪽(센서 · 부품 · 설비, 옅은 바탕), 가운데 한복판이 고장 유형,
 # 위 줄을 따라 센서 → 증상 → … → 근거 문서로 읽는다. 화살표는 모두 곧고, 조치 → 원인 하나만 한 번 꺾는다. 방향은 덱 61장 제작 기준의 연결과 같다.
-F61 = dict(cols=(150, 610, 1060), rows=(64, 255, 446), w=252, h=104, hw=276, hh=128,
+F61 = dict(cols=(150, 610, 1060), rows=(72, 255, 438), w=252, h=104, hw=276, hh=128,
            nodes={"sen": (0, 0, "sensor"), "comp": (0, 1, "fan"), "asset": (0, 2, "equip"), "sym": (1, 0, "rise"), "fm": (1, 1, "fm"),
                   "cause": (1, 2, "pin"), "doc": (2, 0, "doc"), "act": (2, 1, "wash")})
 
@@ -2210,7 +2235,9 @@ def three_ways() -> str:
 
 # 64장: 한 줄 카드 넷(문서 → 사람 → 지식 그래프 → AI 에이전트)과, 문서에서 AI 에이전트로 바로 가는 아래 길.
 # 문서를 정해 둔 이름으로 옮겨 넣고 확인하는 사람 카드만 연하늘 · 파란 테두리로 강조한다.
-F64W = dict(xs=(150, 450, 750, 1050), w=240, top=24, h=322, r=56, disc_y=104, low_y=452)
+F64W = dict(xs=(150, 450, 750, 1050), w=240, top=24, h=284, r=56, disc_y=104, low_y=414, down=74, band=(-62, 74))
+# band = 문서 · 사람 · 지식 그래프 세 카드 위 옅은 띠(인제스천 이름표 자리)의 (위 끝, 높이) — 내리기 전 좌표
+# 카드 높이: 네 줄 글(이름 + 설명 세 줄)의 아래 끝에서 카드 바닥까지를 카드 윗선에서 원판 위 끝까지(24)와 같게. down = 그림을 세로 가운데로 내리는 양
 ROW64 = ("doc", "person", "graph", "agent")
 
 
@@ -2219,18 +2246,187 @@ def kg_with_search() -> str:
     xs, w, top, h = s["xs"], s["w"], s["top"], s["h"]
     ay, gap = s["disc_y"], 11
     o: list[str] = []
+    by, bh = s["band"]
+    o.append(rect(xs[0] - w / 2, by, xs[2] - xs[0] + w, bh, 16, fill=LIGHT, stroke="none", sw=0))   # 인제스천: 문서에서 지식 그래프까지
     for i in range(3):
         o.append(arrow([(xs[i] + w / 2 + gap, ay), (xs[i + 1] - w / 2 - gap, ay)], NAVY, sw=6, size=19))
     o.append(arrow([(xs[0], top + h + 10), (xs[0], s["low_y"]), (xs[3], s["low_y"]), (xs[3], top + h + 12)], NAVY, sw=6, size=19))
     for i, (x, kind) in enumerate(zip(xs, ROW64)):
         o += _f_vcard(x, top, w, h, s["r"], kind, i == 1, ay)
-    return svg(_f_down(o, 16), FW, FH)
+    return svg(_f_down(o, s["down"]), FW, FH)
 
 
-NEW_ONLY: set = {"같은물음_세방법.svg", "지식그래프_함께쓰기.svg", "경로2_1.svg", "경로2_2.svg", "데이터_명령_두경로.svg", "온톨로지_모양.svg", "온톨로지_문장읽기.svg", "약속_채움_두층.svg", "온톨로지_네가지.svg",
+# ── 1회차 큰 틀 고침(장 합침 · 나눔)에 쓰는 그림 ──
+def connect_p2p_pubsub() -> str:
+    """연결_점대점_브로커와 같은 그림에, 브로커 아래 메시지 한 통(토픽 라벨 자리)을 더한다. 20 · 21장을 합친 장.
+    맨 아래에 대표 제품 줄이 있는 장이라, 줄 셋을 머리 이름표 쪽으로 25 올려 아래 이름표와 그 줄 사이를 벌린다."""
+    ys = (125, 255, 385)
+    o = dash_line(600, 70, 600, 475, GREY, 3, 10, 9)
+    for ya in ys:
+        for yb in ys:
+            o.append(line(150, ya, 440, yb, stroke=NAVY, sw=2.5))
+    bx, by = 905, ys[1]
+    for y in ys:
+        o.append(line(760, y, bx - 42, by, stroke=BLUE, sw=3.5))
+        o.append(line(bx + 42, by, 1050, y, stroke=BLUE, sw=3.5))
+    for y in ys:
+        o += g(115, y, 0.55, edge_gw(0, 0, NORM)) + g(475, y, 0.55, monitor(0, 0, NORM, "trend"))   # 보내는 쪽 = 엣지(PLC 그림이 아니다)
+        o += g(725, y, 0.55, edge_gw(0, 0, NORM)) + g(1085, y, 0.55, monitor(0, 0, NORM, "trend"))
+    o += g(bx, by, 0.8, server(0, 0, ON))
+    o += envelope(bx, by + 76, ON)
+    return svg(o)
+
+
+def memo_typed() -> str:
+    """메모 다시 적기 첫 장: 메모_다시적기와 같은 자리의 메모 · 카드 넷(고장 유형은 크고 연하늘 · 더하기). 화살표는 아직 긋지 않는다."""
+    s = F51
+    xs, w, hw = s["xs"], s["w"], s["hw"] + 20     # 고장 유형 카드: 이름 좌우에 다른 카드만큼 틈이 남게(이 장은 카드 사이에 화살표가 없다)
+    o: list[str] = _f_memo(*s["memo"])
+    by = s["bus_y"]
+    o += dash_line(600, s["memo"][3] + 5, 600, by, GREY, 3.5, 8, 6)
+    o += dash_line(xs[0], by, xs[3], by, GREY, 3.5, 8, 6)
+    for i in (0, 2, 3):
+        o += _f_branch(xs[i], by, s["top"] - 5)
+    for i, kind in enumerate(ROW4):
+        hot = i == 1
+        o += _f_vcard(xs[i], s["htop"] if hot else s["top"], hw if hot else w, s["hh"] if hot else s["h"], s["hr"] if hot else s["r"],
+                      kind, hot, s["disc_y"])
+    o += _f_plus(xs[1] + hw / 2 - 8, s["htop"] + 8)
+    return svg(_f_down(o, 30), FW, FH)
+
+
+# 메모 다시 적기 둘째 장: 위 줄에 카드 넷(같은 차례), 사이에 이름 붙은 화살표 셋, 화살표마다 아래 칸에 그 화살표를 읽은 문장.
+F52B = dict(xs=(98, 439, 780, 1101), ws=(190, 230, 190, 190), top=24, h=272, r=66, disc_y=114, box=(372, 486), bw=250)
+
+
+def memo_arrows() -> str:
+    s = F52B
+    xs, ws, ay = s["xs"], s["ws"], s["disc_y"]
+    o: list[str] = []
+    for i, kind in enumerate(ROW4):
+        o += _f_vcard(xs[i], s["top"], ws[i], s["h"], s["r"], kind, False, ay)
+    gap = 11
+    ends = [((xs[0] + ws[0] / 2 + gap, ay), (xs[1] - ws[1] / 2 - gap, ay)),      # 증상 → 고장 유형
+            ((xs[2] - ws[2] / 2 - gap, ay), (xs[1] + ws[1] / 2 + gap, ay)),      # 원인 → 고장 유형
+            ((xs[3] - ws[3] / 2 - gap, ay), (xs[2] + ws[2] / 2 + gap, ay))]      # 조치 → 원인
+    y0, y1 = s["box"]
+    for a, b in ends:
+        mx = (a[0] + b[0]) / 2
+        o += dash_line(mx, ay + 16, mx, y0 - 4, GREY, 3.5, 8, 6)
+        o.append(rect(mx - s["bw"] / 2, y0, s["bw"], y1 - y0, 18, fill=PALE, stroke=NAVY, sw=3))
+        o.append(arrow([a, b], BLUE, sw=6, size=19))
+    return svg(o, FW, FH)
+
+
+def two_actions_named() -> str:
+    """조치_두화살표를 아래로 내리고, 위에 이름표 둘(카드 하나 = 노드, 화살표 하나 = 관계)을 둔다. 57장을 뺀 뒤 관계 장."""
+    s = F58
+    top, B, bot = s["top"], s["plain_bot"], s["band_bot"]
+    dy = top + 22 + s["r"]
+    o: list[str] = []
+    for key, kind in (("M", "fanmax"), ("R", "wash")):
+        cx, w = s[key]
+        o += _f_banded(cx - w / 2, top, w, bot, B, PALE, NAVY, 3) + _f_disc(cx, dy, s["r"], kind)
+    for key, kind in (("F", "fm"), ("C", "pin")):
+        cx, w = s[key]
+        o += _f_vcard(cx, top, w, B - top, s["r"], kind, False, dy)
+    edge = lambda key, sg: s[key][0] + sg * (s[key][1] / 2 + 10)
+    o.append(arrow([(edge("F", -1), dy), (edge("M", 1), dy)], BLUE, sw=6, size=19))
+    o.append(arrow([(edge("F", 1), dy), (edge("R", -1), dy)], BLUE, sw=6, size=19))
+    o.append(arrow([(edge("R", 1), dy), (edge("C", -1), dy)], NAVY, sw=6, size=19))
+    o = _f_down(o, 40)
+    # 이름표: 작은 카드(노드) · 작은 화살표(관계)
+    o.append(rect(200, 4, 310, 68, 16, fill=LIGHT, stroke="none", sw=0))
+    o.append(rect(550, 4, 450, 68, 16, fill=LIGHT, stroke="none", sw=0))
+    o.append(rect(224, 16, 36, 44, 8, fill=WHITE, stroke=NAVY, sw=3))
+    o.append(circle(242, 32, 8, fill=PALE, stroke=NAVY, sw=2.5))
+    o.append(arrow([(574, 38), (640, 38)], NAVY, sw=5, size=16))
+    return svg(o, FW, FH)
+
+
+F63S = dict(xs=(30, 630), w=540, top=122, T=292, B=444, bot=507, q=(330, 2, 870, 76), bus_y=94)
+
+
+def _ways_frame(hot=(), branch=(0, 1)):
+    s = F63S
+    xs, w, top, T, B, bot = s["xs"], s["w"], s["top"], s["T"], s["B"], s["bot"]
+    qx0, qy0, qx1, qy1 = s["q"]
+    o: list[str] = _f_box(qx0, qy0, qx1 - qx0, qy1 - qy0, r=18)
+    o += dash_line(600, qy1 + 5, 600, s["bus_y"], GREY, 3.5, 8, 6)
+    cs = [xs[i] + w / 2 for i in branch]
+    o += dash_line(min(cs + [600]), s["bus_y"], max(cs + [600]), s["bus_y"], GREY, 3.5, 8, 6)
+    for c in cs:
+        o += _f_branch(c, s["bus_y"], top - 5)
+    for i, x in enumerate(xs):
+        if i in hot:
+            o += _f_banded(x, top, w, bot, B, SKY, BLUE, 5, PALE, T)
+        else:
+            o += _f_banded(x, top, w, bot, B, PALE, NAVY, 3, LIGHT, T)
+            o.append(line(x + 2, B, x + w - 2, B, stroke=NAVY, sw=2))
+    return o
+
+
+def two_doc_ways() -> str:
+    """같은 물음을 문서를 읽히는 두 방법에: 왼쪽은 기록 묶음 전부를 AI에게, 오른쪽은 여섯 장 가운데 두 장만 골라 AI에게."""
+    s = F63S
+    o = _ways_frame()
+    cy = (s["top"] + s["T"]) / 2
+    x = s["xs"][0] + 80
+    ax = x + 78
+    px, py = x + 268, cy
+    for ox, oy in ((-28, -22), (-14, -11), (0, 0), (14, 11), (28, 22)):
+        o += g(px + ox, py + oy, 0.5, note_doc(0, 0, NORM), boost=1.6)
+    o.append(arrow([(px - 28 - 25 - 14, cy), (ax + 50 + 12, cy)], NAVY, sw=6, size=18))
+    o += _f_disc(ax, cy, 50, "agent", ring=True)
+    x = s["xs"][1] + 80
+    ax = x + 78
+    cols, rows = (x + 214, x + 272, x + 330), (cy - 36, cy + 36)      # 두 줄의 위아래 끝이 그림 칸(top~T)에서 25쯤 떨어진다
+    for ci, dx in enumerate(cols):
+        for dy in rows:
+            o += g(dx, dy, 0.36, note_doc(0, 0, NORM if ci == 0 else OFF), boost=1.8)
+    for dy in rows:
+        o.append(arrow([(cols[0] - 18 - 10, dy), (ax + 50 + 12, cy + (dy - cy) * 0.35)], BLUE, sw=5, size=16))
+    o += _f_disc(ax, cy, 50, "agent", ring=True)
+    return svg(o, FW, FH)
+
+
+def kg_query_way() -> str:
+    """같은 물음을 지식 그래프 조회에: 왼쪽은 물음 전에 기록의 원인을 지식 그래프에 옮겨 적는 일, 오른쪽(강조)은 AI가 고장 유형에서 원인 셋까지 모두 따라가는 조회."""
+    s = F63S
+    o = _ways_frame(hot=(1,), branch=(1,))
+    cy = (s["top"] + s["T"]) / 2
+    # 왼쪽: 흩어진 기록 세 장 → 지식 그래프(고장 유형과 원인 셋)
+    x = s["xs"][0] - 22                       # 그림 묶음(기록 세 장 ~ 원인 원)의 좌우 여백을 같게
+    for dx, dy in ((x + 92, cy - 22), (x + 160, cy + 20), (x + 228, cy - 16)):
+        o += g(dx, dy, 0.46, note_doc(0, 0, NORM), boost=1.6)
+    o.append(arrow([(x + 272, cy), (x + 330, cy)], NAVY, sw=6, size=18))
+    fm = (x + 384, cy, 24)
+    cs = [(x + 470, cy - 46, 18), (x + 494, cy, 18), (x + 470, cy + 46, 18)]      # 위아래 원이 그림 칸(top~T)에서 20쯤 떨어진다
+    for c in cs:
+        o += _edge_arrow(c, fm, NAVY, sw=4.5, size=14)
+    for cx_, cy_, cr in [fm] + cs:
+        o.append(circle(cx_, cy_, cr, fill=WHITE, stroke=NAVY, sw=3.5))
+    o.append(arrow([(s["xs"][0] + s["w"] + 10, 351), (s["xs"][1] - 12, 351)], BLUE, sw=6, size=17))
+    # 오른쪽: AI → 고장 유형 → 일으킨다를 거꾸로 따라 원인 셋이 모두
+    x = s["xs"][1] + 56
+    ax = x + 78
+    fm = (x + 236, cy, 25)                    # AI와 고장 유형 사이 화살표를 왼쪽 단의 화살표만큼 길게
+    cs = [(x + 350, cy - 46, 19), (x + 374, cy, 19), (x + 350, cy + 46, 19)]
+    o.append(arrow([(ax + 50 + 10, cy), (fm[0] - fm[2] - 10, cy)], BLUE, sw=6, size=17))
+    for c in cs:
+        o += _edge_arrow(c, fm, BLUE, sw=5, size=15)
+    o += _f_disc(ax, cy, 50, "agent", ring=True)
+    for cx_, cy_, cr in [fm] + cs:
+        o.append(circle(cx_, cy_, cr, fill=SKY, stroke=NAVY, sw=3.5))
+    return svg(o, FW, FH)
+
+
+NEW_ONLY: set = {"연결_점대점_발행구독.svg", "메모_종류적기.svg", "메모_화살표이름.svg", "조치_두화살표_이름표.svg", "같은물음_문서두방법.svg", "같은물음_지식그래프조회.svg", "같은물음_세방법.svg", "지식그래프_함께쓰기.svg", "경로2_1.svg", "경로2_2.svg", "데이터_명령_두경로.svg", "온톨로지_모양.svg", "온톨로지_문장읽기.svg", "약속_채움_두층.svg", "온톨로지_네가지.svg",
                  "값_같은숫자.svg", "메모_다시적기.svg", "물음_따라가기.svg", "조치_두화살표.svg",
                  "온톨로지_두띠.svg", "속성_증거.svg", "이름_제각각.svg", "관계_읽기찾기.svg", "메모_두읽기.svg",
-                 "통로_창고.svg", "원인후보_갈래.svg", "데이터_정보_지식.svg", "고장온톨로지_여덟종류.svg", "근거_두길.svg"}
+                 "통로_창고.svg", "원인후보_갈래.svg", "데이터_정보_지식.svg", "고장온톨로지_여덟종류.svg", "근거_두길.svg",
+                 # 여백 · 간격을 고친 그림
+                 "PLC_스캔고리.svg", "이벤트로그_띠.svg", "처리_배치_스트림.svg", "사건_단계.svg", "계층_0_전체.svg"}
 
 
 def main():
@@ -2258,7 +2454,7 @@ def main():
            "온톨로지_두띠.svg": ontology_two_bands(), "속성_증거.svg": property_evidence(),
            "이름_제각각.svg": names_apart(), "관계_읽기찾기.svg": read_and_search(),
            "데이터_정보_지식.svg": data_info_knowledge(), "고장온톨로지_여덟종류.svg": fault_ontology(), "근거_두길.svg": evidence_two_ways(),
-           "같은물음_세방법.svg": three_ways(), "지식그래프_함께쓰기.svg": kg_with_search()}
+           "같은물음_세방법.svg": three_ways(), "연결_점대점_발행구독.svg": connect_p2p_pubsub(), "메모_종류적기.svg": memo_typed(), "메모_화살표이름.svg": memo_arrows(), "조치_두화살표_이름표.svg": two_actions_named(), "같은물음_문서두방법.svg": two_doc_ways(), "같은물음_지식그래프조회.svg": kg_query_way(), "지식그래프_함께쓰기.svg": kg_with_search()}
     for name, text in out.items():
         assert "<text" not in text
         if (HERE / name).exists() and name not in NEW_ONLY:

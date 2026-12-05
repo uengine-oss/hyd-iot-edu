@@ -123,8 +123,13 @@ def fix(a, nn, scripts, cfg, out):
     sys.path.insert(0, str(HERE)); sys.argv = [sys.argv[0]]
     import 강의영상 as tool   # 구획 · 캐시 이름을 같은 함수로 낸다(사본 없음)
     head = (old.parent.parent / "_작업" / "영상_자막_기록" / f"{name}_시간표.md").read_text(encoding="utf-8").splitlines()[2]
-    voice = re.match(r"^- 음성 (\S+) ", head)[1]   # 낸 영상과 같은 목소리로만 산다(영상 V-4)
-    if voice != a.voice: stop(f"--voice {a.voice}가 낸 영상의 목소리 {voice}와 다르다 — 한 편에 두 목소리를 섞지 않는다(영상 V-4)")
+    voice = re.match(r"^- 음성 (\S+) ", head)[1]   # 바뀐 구획은 낸 영상과 같은 목소리로 산다(영상 V-4)
+    if voice != a.voice:
+        # V-4는 그 목소리의 키가 없으면 다른 계정의 같은 강사 목소리로 사서 섞어도 된다고 한다. 그러나 장바꿔끼우기.py는 한 편의 모든 구획을
+        # 시간표 머리의 목소리 하나로 캐시에서 읽고, 시간표 머리도 목소리를 하나만 적는다 — 섞인 편을 만들면 기록이 사실과 달라진다.
+        stop(f"--voice {a.voice}가 낸 영상의 목소리 {voice}와 다르다. 이 고침 길은 한 편을 한 목소리로만 바꿔 끼운다 — "
+             f"{voice}의 키가 있으면 --voice {voice}로 다시 돌린다. 키가 없으면 두 목소리를 섞어 끼우는 길이 아직 없으니 "
+             f"남은일 「이론 영상 제작 도구에 남은 줄일 길」 ④를 보고 멈춘다(V-4는 섞어도 된다고 하므로 편 전체를 다시 사는 길로 돌아가지 않는다)")
     S = tool.slides_text(s)
     new = [(f, l, t) for f, l, t in S if not (tool.CACHE / f"{tool.cache_key(t, voice, tool.a.model, tool.a.speed)}.mp3").exists()]
     extra = {int(x) for x in a.slides.split(",") if x.strip()}

@@ -7,6 +7,7 @@
 - 찾는 순서: ① --옛판 커밋의 같은 대본 파일이 쓴 쉼 ② 쉼_저장/ 전체. 앞에서 값이 하나로 정해지면 옮긴다. 값이 둘 이상이면 정하지 않고 「값여럿」으로, 어디에도 없으면 「새자리」로 낸다.
 - 저장 쓰기는 --쓰기 · --채움 때만이고, 자리가 다 찬 구획만 쓴다. 이미 값이 있는 파일은 덮지 않는다(값이 다르면 멈춘다). 한 구획에 크게(3)가 셋 이상이면 --쓰기는 사람이 읽어 가를 후보(「크게셋이상」)로 내고 쓰지 않으며, --채움은 사람이 읽고 정한 값이므로 쓰고 경고 줄만 낸다(영상.md V-12).
 - --파형: 음성 캐시가 있는 구획에서 쉼을 넣을 자리에 조용한 곳이 없는 곳을 굽기 전에 찾아 목록에 적는다(굽기가 거기서 멈춘다). ffmpeg가 PATH에 있어야 한다. 값 0이면 그 자리는 자르지 않는다.
+  받은 글자 시각이 그 구획 전체에서 실제 소리와 어긋난 구획(SHIFT_OK 밖)도 「글자시각어긋남」으로 적는다 — 쉼이 낱말 중간에 들어가므로 그 구획을 다시 산다. 음성을 산 바로 뒤에 돌린다(영상 길 7).
 """
 import argparse
 import array
@@ -84,6 +85,28 @@ def old_pairs(rel, commit, bdir, root, warn):
     return table
 
 
+# 글자 시각과 실제 소리의 어긋남: 문장 경계마다 가장 긴 침묵의 가운데가 경계(앞 글자 끝과 다음 글자 시작의 가운데)에서 얼마나 떨어졌는지의 중앙값.
+# 이 목소리는 글자 시각이 실제보다 조금 늦게 찍혀 -0.26 ~ -0.37초가 보통이다(통합1 2026-12-06 음성 66덩이 실측). 한 덩이만 +0.91초였고(03편 49장),
+# 그 덩이는 quiet_point가 「통과」시킨 경계까지 말 한가운데의 짧은 틈을 골라 쉼이 낱말 중간에 들어갈 뻔했다 — 다시 사니 -0.34초로 돌아왔다.
+SHIFT_OK = (-0.7, 0.0)
+
+
+def shift_of(data, c, fr=44100):
+    offs = []
+    for (e, s), _, _ in c:
+        best, run = [], []
+        for x in range(int((s + 1.2 - (e - 0.6)) / 0.01)):
+            t0 = e - 0.6 + x * 0.01
+            seg = data[int(t0 * fr):int(t0 * fr) + fr // 100]
+            if (max(abs(v) for v in seg) if seg else 0) <= tool.QUIET_MAX: run.append(t0)
+            else:
+                if len(run) > len(best): best = run
+                run = []
+        if len(run) > len(best): best = run
+        if best: offs.append((best[0] + best[-1]) / 2 - (e + s) / 2)
+    return sorted(offs)[len(offs) // 2] if len(offs) >= 2 else None
+
+
 def wave_check(block, levels, voice, ffmpeg_ok):
     """쉼을 넣을 자리 가운데 조용한 곳이 없는 자리."""
     first, _, text = block
@@ -96,6 +119,9 @@ def wave_check(block, levels, voice, ffmpeg_ok):
     data = array.array("h", raw)
     c, _ = tool.cuts({"al": al})
     bad = []
+    off = shift_of(data, c)
+    if off is not None and not (SHIFT_OK[0] <= off <= SHIFT_OK[1]):
+        bad.append({"장": first, "번호": 0, "종류": "글자시각어긋남", "값": None, "세기": None, "치우침": round(off, 2), "앞": "(구획 전체 — 다시 산다)"})
     for i, (win, kind, sent) in enumerate(c):
         level = levels[i] if i < len(levels) else None
         if level == 0 and kind == "s":   # 0초 쉼은 소리를 끊지 않는다

@@ -34,8 +34,12 @@ ap.add_argument("--breath", action="store_true", help="쉴 자리를 쉼_저장/
 ap.add_argument("--natural", action="store_true", help="장 안에는 쉼을 넣지 않고 음성 모델이 읽은 그대로 둔다(장 넘김에만 쉼)")
 # 쉼 · 장 넘김 기본값은 영상.md V-14의 이론 굽기 값이다(그 값이 바뀌면 여기를 함께 고친다). 옛 값으로 구운 영상은 시간표 머리에 그 값이 적혀 있다
 ap.add_argument("--pause-short", dest="pause_short", type=float, default=0.45); ap.add_argument("--pause-mid", dest="pause_mid", type=float, default=1.0); ap.add_argument("--pause-long", dest="pause_long", type=float, default=2.0)
-ap.add_argument("--pause-sentence", dest="pause_sentence", type=float, default=0.35); ap.add_argument("--pause-question", dest="pause_question", type=float, default=1.0); ap.add_argument("--pause-para", dest="pause_para", type=float, default=1.2)
+ap.add_argument("--pause-sentence", dest="pause_sentence", type=float, default=0.35); ap.add_argument("--pause-question", dest="pause_question", type=float, default=None); ap.add_argument("--pause-para", dest="pause_para", type=float, default=None)
 a = ap.parse_args() if __name__ == "__main__" else ap.parse_args(["_", "_"])   # 음성견적.py가 이 파일의 함수 · 기본값을 불러 쓴다
+# --breath(이론 굽기)는 자리마다 사람이 내용을 읽고 정한 단계(0~3)대로만 쉰다 — 물음표 · 문단 뒤라고 도구가 최소값으로 덮지 않는다(영상 V-14,
+# 사용자 2026-12-06 「도구는 그냥.. 도구일뿐 아닌가」). 옛 판 영상은 시간표 머리의 「물음 뒤 최소 · 문단 사이 최소」를 장바꿔끼우기.py가 읽어 그대로 쓴다
+if a.pause_question is None: a.pause_question = 0.0 if a.breath else 1.0
+if a.pause_para is None: a.pause_para = 0.0 if a.breath else 1.2
 V4 = bool(re.match(r"eleven_v[34]", a.model))   # 빠르기 설정이 없는 모델. 읽은 그대로 두는 것이 기본이다
 if V4 and not a.breath: a.natural = True
 CACHE = HERE / "음성_저장"
@@ -167,7 +171,8 @@ def sentence_mark(ch, i):
     if mark == i:
         return "" if i+1 < len(ch) and ch[i+1] in "’”』」" else ch[mark]
     tail = "".join(ch[i+1:i+12])
-    if tail and (not tail[0].isspace() or re.match(r"\s+(?:하고|라고|하며|라며|라는|라는지)(?:\s|$)",tail)):
+    # 「…맞나요?」 하고요.」처럼 인용 서술 뒤에 「요」 · 문장부호가 바로 붙어도 한 문장이다(쪼개면 물음 뒤 쉼이 문장 가운데 들어간다)
+    if tail and (not tail[0].isspace() or re.match(r"\s+(?:하고|라고|하며|라며|라는|라는지)요?(?:\s|[.,!?]|$)",tail)):
         return ""
     return ch[mark]
 
@@ -256,7 +261,7 @@ def breath(sents):
 
 
 def plen(k):
-    """쉼의 길이. 호흡 방식에서는 적어 둔 단계와, 물음 뒤·문단 사이의 최소 쉼 가운데 긴 쪽을 쓴다."""
+    """쉼의 길이. 호흡 방식에서는 적어 둔 단계를 쓴다 — 물음 뒤 · 문단 사이 최소는 새로 구울 때 0이고, 옛 판을 장바꿔끼우기.py로 고칠 때만 그 판 시간표 머리의 값이 걸린다."""
     LEN = {"s": a.pause_sentence, "q": a.pause_question, "para": a.pause_para, 0: 0.0, 1: a.pause_short, 2: a.pause_mid, 3: a.pause_long}
     return max(LEN[k[0]], {"s": 0.0, "q": a.pause_question, "para": a.pause_para}[k[1]]) if isinstance(k, tuple) else LEN[k]
 

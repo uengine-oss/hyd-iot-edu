@@ -61,7 +61,9 @@ CW = SLIDE_W - 2 * MX          # 내용 폭
 TITLE_PT, MSG_PT = 28, 16
 BODY_PT = 14
 BODY_Y, BODY_END = 1.78, 6.95
-LINE_SPACING = 1.22
+LINE_SPACING = 1.22            # 넘침 추정과 글자 키우기에 쓰는 줄 높이 어림(글자 크기의 배수)
+LINE_H = 1.318                 # 렌더에서 한 줄이 실제로 차지하는 높이(글자 크기의 배수) — 상자 안 덩어리의 자리를 잡을 때 쓴다
+                               # (LibreOffice · 맑은 고딕 · 줄 간격 1.1의 PDF 실측: 14pt 18.48pt, 16pt 21.09pt, 16.5pt 21.74pt)
 
 BODY_KINDS = ("흐름", "카드", "비교", "표", "단계", "강조", "그림", "삽화", "풀이", "구조", "파이프라인", "관계도",
               "코드", "문답")
@@ -107,8 +109,14 @@ class Item:
         return self.title[2:-2] if self.strong else self.title
 
     @property
+    def shown_title(self) -> str:
+        """카드 · 흐름 칸에 그리는 제목. ` // `는 제목 안에서 줄만 바꾸는 자리다(\v로 넘긴다 — 낱말 덩이로 끊을 때)."""
+        return self.plain_title.replace(" // ", "\v")
+
+    @property
     def lines(self) -> list[str]:
-        return [ln for ln in self.desc.split(" / ") if ln] if self.desc else []
+        """칸2의 줄들. ` / `가 줄(묶음표가 붙는 유형에서는 항목)을 나누고, ` // `는 한 줄 안에서 줄만 바꾸는 자리다(\v로 넘긴다)."""
+        return [ln.replace(" // ", "\v") for ln in self.desc.split(" / ") if ln] if self.desc else []
 
 
 @dataclass
@@ -323,7 +331,7 @@ def wrap_widths(text: str, pt: float, width_in: float) -> list[float]:
     """상자 폭에서 줄바꿈된 줄마다의 글자 폭(인치)."""
     per_em = pt / 72
     out = []
-    for para in plain(text).split("\n"):
+    for para in plain(text).replace("\v", "\n").split("\n"):   # \v = 문단 안 줄바꿈
         cur = 0.0
         for word in para.split(" "):
             w = sum(char_em(c) for c in word) * per_em
@@ -430,10 +438,11 @@ def add_text(sl, x, y, w, h, text, size, color, *, bold=False, align=PP_ALIGN.LE
              anchor=MSO_ANCHOR.TOP, hi_color=SKY_D, name=None, slide_no=0, max_lines=None,
              space_after=0, first_size=None, first_color=None, face=FONT, shrink_tail=True):
     text = UNIT_GLUE.sub("\\1\u00a0\\2", text)   # 숫자와 단위(55 ℃, 46.2 %)가 두 줄로 갈리지 않게 붙인다
+    est = text.replace("\v", "\n")               # \v(문단 안 줄바꿈)는 추정에서 줄 하나로 센다
     if shrink_tail and (not max_lines or max_lines > 1):
-        size = fit_tail(text, size, w, first_size, face)
+        size = fit_tail(est, size, w, first_size, face)
     if name:
-        FIT.check(slide_no, name, text, size, w, h, max_lines, first_size, mono=face == MONO)
+        FIT.check(slide_no, name, est, size, w, h, max_lines, first_size, mono=face == MONO)
     tb = sl.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = tb.text_frame
     tf.word_wrap = True
@@ -456,14 +465,17 @@ def add_text(sl, x, y, w, h, text, size, color, *, bold=False, align=PP_ALIGN.LE
             p._p.get_or_add_pPr().set("indent", str(-hang))
         base = (first_color or color) if first else color
         for k, chunk in enumerate(para_text.split("**")):
-            if not chunk:
-                continue
-            segs = [chunk] if face != MONO else [m for m in re.split(r"([^\x00-\x7f]+)", chunk) if m]
-            for seg in segs:   # 고정폭 글꼴에 없는 글자(℃ · 한글 · 화살표)는 덱 글꼴로 그려 다른 글꼴로 떨어지지 않게 한다
-                r = p.add_run()
-                r.text = seg
-                set_font(r, psize, hi_color if k % 2 else base, bold=bold or first or bool(k % 2),
-                         face=FONT if face == MONO and ord(seg[0]) > 0x7f else face)
+            for j, piece in enumerate(chunk.split("\v")):
+                if j:
+                    p.add_line_break()     # 같은 문단 안에서 줄만 바꾼다 — 저절로 넘어간 줄과 줄 사이가 같다
+                if not piece:
+                    continue
+                segs = [piece] if face != MONO else [m for m in re.split(r"([^\x00-\x7f]+)", piece) if m]
+                for seg in segs:   # 고정폭 글꼴에 없는 글자(℃ · 한글 · 화살표)는 덱 글꼴로 그려 다른 글꼴로 떨어지지 않게 한다
+                    r = p.add_run()
+                    r.text = seg
+                    set_font(r, psize, hi_color if k % 2 else base, bold=bold or first or bool(k % 2),
+                             face=FONT if face == MONO and ord(seg[0]) > 0x7f else face)
     return tb
 
 
@@ -508,13 +520,14 @@ def set_bg(sl, color):
     bg.fore_color.rgb = color
 
 
-def svg_to_png(svg: bytes, scale: float, prefix: str):
-    """SVG 글을 PNG 로. 캐시 열쇠는 그릴 글과 배율의 sha256 — 같은 그림은 다시 맞고, 내용 · 색 · 굵기 · 배율이 바뀌면 새로 그린다."""
-    out = ICON_CACHE / f"{prefix}_{hashlib.sha256(svg + repr(scale).encode()).hexdigest()[:24]}.png"
+def svg_to_png(svg: bytes, scale: float, prefix: str, alpha: bool = True):
+    """SVG 글을 PNG 로. 캐시 열쇠는 그릴 글과 배율(과 바탕)의 sha256 — 같은 그림은 다시 맞고, 내용 · 색 · 굵기 · 배율이 바뀌면 새로 그린다.
+    alpha=False면 흰 바탕에 그린다(투명한 자리가 검은 투명색이라, 렌더가 그림을 줄일 때 옅은 칸의 가장자리에 회색 선이 비친다)."""
+    out = ICON_CACHE / f"{prefix}_{hashlib.sha256(svg + repr(scale).encode() + (b'' if alpha else b'white')).hexdigest()[:24]}.png"
     if out.exists():
         return out
     doc = pymupdf.open(stream=svg, filetype="svg")
-    pix = doc[0].get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=True)
+    pix = doc[0].get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=alpha)
     if CHECK_ONLY:
         return io.BytesIO(pix.tobytes("png"))
     ICON_CACHE.mkdir(parents=True, exist_ok=True)
@@ -633,7 +646,7 @@ def render_cover(sl, s: Slide, _page):
     org = s.fields["기관"]
     add_text(sl, MX - 0.1, 0.92, 9.0, 0.5, org, 20, SKY_ON_DARK, bold=True, name="기관", slide_no=s.no, max_lines=1)
     add_box(sl, MX, 1.44, text_w(org, 20) + 0.1, 0.045, SKY, shape=MSO_SHAPE.RECTANGLE)
-    add_text(sl, MX, 1.86, 8.6, 0.46, s.fields["과정"], 18, SKY_ON_DARK, bold=True,
+    add_text(sl, MX - 0.1, 1.86, 8.7, 0.46, s.fields["과정"], 18, SKY_ON_DARK, bold=True,
              name="과정", slide_no=s.no, max_lines=1)
     lines = s.title.split(" / ")
     add_text(sl, MX - 0.1, 2.62, 9.2, 2.1, "\n".join(lines), 40, WHITE, bold=True, hi_color=SKY_ON_DARK,
@@ -665,7 +678,10 @@ def render_agenda(sl, s: Slide, page):
     top = 1.35
     n = len(s.items)
     rh = min(0.8, (BODY_END - top) / n)
-    y0 = top + (BODY_END - top - rh * n) / 2
+    slack = BODY_END - top - rh * n
+    # 줄들이 본문 높이를 거의 다 채우면(남는 높이 0.3인치 미만) 첫 줄을 밑줄 바로 아래에 둔다 — 밑줄이 첫 줄의 윗선이 되어
+    # 첫 줄 위아래가 다른 줄과 같아진다(가운데에 두면 첫 줄만 밑줄에서 0.15인치 더 떨어진다)
+    y0 = top + slack / 2 if slack >= 0.3 else 1.21
     for i, it in enumerate(s.items, 1):
         y = y0 + (i - 1) * rh
         add_text(sl, MX, y, 0.9, rh, f"{i:02d}", 22, SKY_D, bold=True, anchor=MSO_ANCHOR.MIDDLE)
@@ -723,11 +739,28 @@ def grow(base: float, cap: float, height_at, avail: float, step: float = 0.5, ta
 
 def item_block(sl, x, y, w, h, it: Item, slide_no, name, *, title_pt=17, desc_pt=BODY_PT, align=PP_ALIGN.LEFT,
                bullet=True, anchor=MSO_ANCHOR.TOP):
-    """요소 제목(굵게) + 설명 여러 줄을 한 상자에."""
-    body = bullets(it.lines) if bullet and len(it.lines) > 1 else "\n".join(it.lines)
-    text = it.plain_title + (f"\n{body}" if body else "")
+    """요소 제목(굵게) + 설명 여러 줄을 한 상자에. 묶음표를 붙이지 않는 설명 줄은 한 문단 안의 줄바꿈으로 넣는다
+    (문단으로 나누면 ` / `로 끊은 줄 사이만 문단 간격만큼 벌어져, 저절로 넘어간 줄과 줄 사이가 섞인다)."""
+    body = bullets(it.lines) if bullet and len(it.lines) > 1 else "\v".join(it.lines)
+    text = it.shown_title + (f"\n{body}" if body else "")
     add_text(sl, x, y, w, h, text, desc_pt, INK, align=align, first_size=title_pt, first_color=NAVY,
              name=name, slide_no=slide_no, space_after=4, anchor=anchor)
+
+
+def item_h(it: Item, w, title_pt, desc_pt, bullet=True) -> float:
+    """item_block이 폭 w의 상자에 넣은 글이 렌더에서 실제로 닿는 깊이(인치): 상자 위 끝에서 마지막 줄 글자의 아래 끝까지."""
+    lines = line_count(it.shown_title, title_pt, w - 0.2) * title_pt
+    gaps, last = 0, title_pt
+    if it.lines:
+        listed = bullet and len(it.lines) > 1
+        lines += line_count(bullets(it.lines) if listed else "\n".join(it.lines), desc_pt, w - 0.2) * desc_pt
+        gaps, last = 1 + (len(it.lines) - 1 if listed else 0), desc_pt      # gaps = 문단 사이(space_after 4pt)의 수
+    return 0.05 + (lines * LINE_H + gaps * 4 - last * 0.14) / 72    # 0.05 = 상자 안쪽 위 여백, 0.14 = 마지막 줄 글자 아래에 남는 줄 높이
+
+
+PAD = 0.3        # 칸 안의 덩어리(아이콘 · 제목 · 설명)와 칸 테두리 사이, 설명 글과 꼬리표 사이에 두는 틈
+EDGE_GAP = 0.22  # 칸 테두리와 그 안의 아이콘 · 꼬리표 사이(위 · 아래 같게)
+TAG_H = 0.32     # 꼬리표 높이(chip의 12pt)
 
 
 def render_flow(sl, s, page):
@@ -741,23 +774,27 @@ def render_flow(sl, s, page):
     def flow_h(pt):
         tpt = pt + (3 if small else 3.5)
         need = max(line_count("\n".join(it.lines) or " ", pt, w - 0.36) for it in s.items)
-        tl = max(line_count(it.plain_title, tpt, w - 0.36) for it in s.items)
+        tl = max(line_count(it.shown_title, tpt, w - 0.36) for it in s.items)
         return 0.3 + d + 0.25 + tl * tpt * LINE_SPACING / 72 + 0.4 + need * pt * LINE_SPACING / 72 + 0.3
 
     desc_pt = grow(base, base + 3, flow_h, end - top,
                    tails=lambda pt: sum(tail_lines("\n".join(it.lines), pt, w - 0.36, False) for it in s.items))
-    h = min(end - top, flow_h(desc_pt))
+    # 칸 높이는 가장 긴 칸의 덩어리(아이콘 + 제목 + 설명)의 실제 높이에 맞추고, 덩어리 위아래 틈을 같게 둔다
+    # (추정 높이로 칸을 잡고 위에서부터 채우면 덩어리가 위로 쏠리고 칸 아래가 빈다)
+    tpt = desc_pt + (3 if small else 3.5)
+    block = (d + 0.08 if s.icons else 0) + max(item_h(it, w - 0.16, tpt, desc_pt, bullet=False) for it in s.items)
+    h = min(end - top, block + 2 * PAD)
     y = top + (end - top - h) / 2
     for i, it in enumerate(s.items):
         x = MX + i * (w + gap)
         add_box(sl, x, y, w, h, SKY_SOFT if it.strong else PANEL, line=(SKY, 2) if it.strong else None, radius=0.05)
-        ty = y + 0.2
+        ty = y + (h - block) / 2
         if s.icons:
             add_box(sl, x + w / 2 - d / 2, ty, d, d, SKY if it.strong else WHITE, shape=MSO_SHAPE.OVAL)
             add_icon(sl, s.icons[i], x + w / 2, ty + d / 2, d * 0.58, NAVY)
             ty += d + 0.08
-        item_block(sl, x + 0.08, ty, w - 0.16, y + h - ty - 0.08, it, s.no, f"요소{i + 1}",
-                   title_pt=desc_pt + (3 if small else 3.5), desc_pt=desc_pt, align=PP_ALIGN.CENTER, bullet=False)
+        item_block(sl, x + 0.08, ty, w - 0.16, y + h - ty - 0.05, it, s.no, f"요소{i + 1}",
+                   title_pt=tpt, desc_pt=desc_pt, align=PP_ALIGN.CENTER, bullet=False)
         if i < n - 1:
             add_box(sl, x + w + 0.07, y + h / 2 - 0.15, gap - 0.14, 0.3, NAVY, shape=MSO_SHAPE.RIGHT_ARROW)
 
@@ -771,7 +808,7 @@ def render_cards(sl, s, page):
 
     def card_h(pt):
         tpt = pt + 4
-        need = max(line_count(it.plain_title, tpt, w - 0.56) * tpt + line_count(
+        need = max(line_count(it.shown_title, tpt, w - 0.56) * tpt + line_count(
             (bullets(it.lines) if len(it.lines) > 1 else "\n".join(it.lines)) or " ", pt, w - 0.56) * pt
             for it in s.items) * LINE_SPACING / 72
         return (0.22 + (d + 0.1 if s.icons else 0) + need + 0.45
@@ -780,21 +817,26 @@ def render_cards(sl, s, page):
     desc_pt = grow(base, base + 4, card_h, end - top,
                    tails=lambda pt: sum(tail_lines(bullets(it.lines) if len(it.lines) > 1 else "\n".join(it.lines), pt, w - 0.56, False)
                                         for it in s.items))
-    h = min(end - top, card_h(desc_pt))
+    # 카드 높이는 가장 긴 칸의 글이 실제로 차지하는 높이에 맞춘다. 꼬리표는 카드 바닥에서 아이콘 위 틈만큼 띄우고,
+    # 가장 긴 글과 꼬리표 사이에도 PAD를 둔다(추정 높이로 잡으면 줄이 많은 칸의 글이 꼬리표에 붙는다)
+    tags = any(it.tag for it in s.items)
+    foot = PAD + TAG_H + EDGE_GAP if tags else PAD
+    h = min(end - top, EDGE_GAP + (d + 0.1 if s.icons else 0)
+            + max(item_h(it, w - 0.36, desc_pt + 4, desc_pt) for it in s.items) + foot)
     top += (end - top - h) / 2
     for i, it in enumerate(s.items):
         x = MX + i * (w + gap)
         add_box(sl, x, top, w, h, WHITE, line=(SKY, 2.25) if it.strong else (LINE, 1.25), radius=0.04)
-        ty = top + 0.22
+        ty = top + EDGE_GAP
         if s.icons:
             add_box(sl, x + 0.25, ty, d, d, SKY if it.strong else SKY_SOFT, shape=MSO_SHAPE.OVAL)
             add_icon(sl, s.icons[i], x + 0.25 + d / 2, ty + d / 2, d * 0.58, NAVY)
             ty += d + 0.1
-        bottom = top + h - (0.55 if it.tag else 0.12)
+        bottom = top + h - (TAG_H + EDGE_GAP + 0.1 if it.tag else 0.12)
         item_block(sl, x + 0.18, ty, w - 0.36, bottom - ty, it, s.no, f"요소{i + 1}", title_pt=desc_pt + 4,
                    desc_pt=desc_pt)
         if it.tag:
-            chip(sl, x + 0.25, top + h - 0.47, it.tag, it.strong, s.no, limit=w - 0.5)
+            chip(sl, x + 0.25, top + h - EDGE_GAP - TAG_H, it.tag, it.strong, s.no, limit=w - 0.5)
 
 
 def render_compare(sl, s, page):
@@ -810,7 +852,12 @@ def render_compare(sl, s, page):
 
     body_pt = grow(14.5, 18, cmp_h, end - top,
                    tails=lambda pt: sum(tail_lines(bullets(it.lines), pt, w - 0.8, False) for it in s.items))
-    h = min(end - top, cmp_h(body_pt))
+    # 칸 높이는 가장 긴 쪽의 줄들이 실제로 차지하는 높이에 맞춘다. 마지막 줄과 꼬리표 사이는 PAD,
+    # 꼬리표와 칸 바닥 사이는 아이콘 위 틈과 같다(추정 높이로 잡으면 줄과 꼬리표 사이가 장마다 다르게 빈다)
+    lines_h = 0.1 + max(line_count(bullets(it.lines) or " ", body_pt, w - 0.8) * body_pt * LINE_H / 72
+                        + len(it.lines) * 6 / 72 for it in s.items)
+    tags = any(it.tag for it in s.items)
+    h = min(end - top, 1.15 + lines_h + (PAD + TAG_H + EDGE_GAP if tags else PAD))
     top += (end - top - h) / 2
     for i, it in enumerate(s.items):
         x = MX + i * (w + gap)
@@ -823,11 +870,11 @@ def render_compare(sl, s, page):
             tx += d + 0.15
         add_text(sl, tx, top + 0.22, x + w - tx - 0.2, d, it.plain_title, 20, NAVY, bold=True,
                  anchor=MSO_ANCHOR.MIDDLE, name=f"요소{i + 1} 제목", slide_no=s.no, max_lines=2)
-        bottom = top + h - (0.6 if it.tag else 0.15)
+        bottom = top + h - (TAG_H + EDGE_GAP + 0.1 if it.tag else 0.15)
         add_text(sl, x + 0.3, top + 1.15, w - 0.6, bottom - top - 1.15, bullets(it.lines), body_pt, INK,
                  name=f"요소{i + 1} 줄", slide_no=s.no, space_after=6)
         if it.tag:
-            chip(sl, x + 0.35, top + h - 0.5, it.tag, it.strong, s.no, limit=w - 0.7)
+            chip(sl, x + 0.35, top + h - EDGE_GAP - TAG_H, it.tag, it.strong, s.no, limit=w - 0.7)
     vx, vy = MX + w + gap / 2, top + h / 2
     add_box(sl, vx - 0.3, vy - 0.3, 0.6, 0.6, NAVY, shape=MSO_SHAPE.OVAL)
     add_text(sl, vx - 0.3, vy - 0.3, 0.6, 0.6, "vs", 14, WHITE, bold=True, align=PP_ALIGN.CENTER,
@@ -846,11 +893,7 @@ def render_table(sl, s, page):
     hh = 0.44 if head else 0
     foot = s.fields.get("아랫줄", "").strip()
     fh = 0.5 if foot else 0
-    rh = min(1.0, (end - top - hh - fh) / n)
-    y0 = top + (end - top - hh - fh - rh * n) / 2
-    if foot:
-        add_text(sl, MX + 0.05, y0 + hh + rh * n + 0.08, CW - 0.1, fh - 0.08, foot, BODY_PT, INK, anchor=MSO_ANCHOR.MIDDLE,
-                 name="아랫줄", slide_no=s.no, max_lines=1)
+    room = (end - top - hh - fh) / n
     has_tag = any(it.tag for it in s.items)
     c1 = 3.3 if s.icons else 2.9
     c3 = 2.4 if has_tag else 0
@@ -859,8 +902,19 @@ def render_table(sl, s, page):
     if pair:
         c1 = 2.6 if s.icons else 2.2
         c2 = c3 = (CW - c1) / 2
-    lab_pt = 16 if rh >= 0.6 else 14.5
-    val_pt = BODY_PT if rh >= 0.56 else 12.5
+    lab_pt = 16 if room >= 0.6 else 14.5
+    val_pt = BODY_PT if room >= 0.56 else 12.5
+    # 줄 높이는 1인치가 기본이고, 줄 수가 가장 많은 칸의 글이 실제로 차지하는 높이에 위아래 틈(0.35)을 더한 것이 그보다 크면
+    # 본문에 자리가 남는 만큼 키운다(세 줄짜리 값이 1인치 줄을 꽉 채워 위아래가 붙지 않게)
+    tall = max(max(line_count("\n".join(it.lines) or " ", val_pt, c2 - 0.3) * val_pt,
+                   line_count(it.tag.replace(" / ", "\n") or " ", val_pt if pair else 12.5, c3 - 0.3) * (val_pt if pair else 12.5)
+                   if it.tag else 0) for it in s.items) * LINE_H / 72
+    rh = min(room, max(1.0, tall + 0.35))
+    y0 = top + (end - top - hh - fh - rh * n) / 2
+    if foot:
+        # 왼끝은 첫 칸(라벨) 글과 같은 자리(MX + 0.15)에 둔다
+        add_text(sl, MX + 0.15, y0 + hh + rh * n + 0.08, CW - 0.3, fh - 0.08, foot, BODY_PT, INK, anchor=MSO_ANCHOR.MIDDLE,
+                 name="아랫줄", slide_no=s.no, max_lines=1)
     if head:
         add_box(sl, MX, y0, CW, hh - 0.06, NAVY, radius=0.12)
         for hx, hw, txt in ((MX + 0.15, c1 - 0.15, head[0]), (MX + c1, c2, head[1] if len(head) > 1 else ""),
@@ -934,7 +988,8 @@ def render_steps(sl, s, page):
 
     desc_pt = grow(base, base + 3, step_h, end - top,
                    tails=lambda pt: sum(tail_lines("\n".join(it.lines), pt, w - 0.36, False) for it in s.items))
-    h = min(end - top, step_h(desc_pt))
+    # 덩어리(원 + 제목 + 설명)의 실제 높이로 세로 가운데를 잡는다(추정 높이로 잡으면 덩어리가 위로 쏠린다)
+    h = min(end - top, d + 0.2 + max(item_h(it, w - 0.16, desc_pt + 3.5, desc_pt, bullet=False) for it in s.items))
     y = top + (end - top - h) / 2
     add_box(sl, MX + w / 2, y + d / 2 - 0.02, CW - w, 0.04, LINE, shape=MSO_SHAPE.RECTANGLE)
     for i, it in enumerate(s.items):
@@ -951,7 +1006,7 @@ def render_steps(sl, s, page):
             add_text(sl, cx - d / 2, y, d, d, str(i + 1), 26, NAVY, bold=True, align=PP_ALIGN.CENTER,
                      anchor=MSO_ANCHOR.MIDDLE)
         ly = y + d + 0.2
-        item_block(sl, cx - w / 2 + 0.08, ly, w - 0.16, y + h - ly, it, s.no, f"단계{i + 1}",
+        item_block(sl, cx - w / 2 + 0.08, ly, w - 0.16, min(end, y + h + 0.3) - ly, it, s.no, f"단계{i + 1}",
                    title_pt=desc_pt + 3.5, desc_pt=desc_pt, align=PP_ALIGN.CENTER, bullet=False)
 
 
@@ -1044,11 +1099,12 @@ def render_picture(sl, s, page, base: Path):
 
 
 def picture_file(base: Path, rel: str) -> Path:
-    """그림 파일 경로. SVG는 PNG로 바꿔 넣는다(PowerPoint · LibreOffice 어디서나 같은 모양)."""
+    """그림 파일 경로. SVG는 흰 바탕의 PNG로 바꿔 넣는다(PowerPoint · LibreOffice 어디서나 같은 모양). 본문 장의 바탕이 흰색이고
+    그림은 본문 영역에 맨 먼저 깔리므로 흰 바탕이 다른 것을 가리지 않는다."""
     src = base / rel
     if src.suffix.lower() != ".svg":
         return src
-    return svg_to_png(src.read_bytes(), 3, "illust")
+    return svg_to_png(src.read_bytes(), 3, "illust", alpha=False)
 
 
 def render_illust(sl, s, page, base: Path):
@@ -1162,7 +1218,7 @@ def render_terms(sl, s, page):
     """용어 풀이. `용어 | 설명 여러 줄 | 정식 명칭(풀네임)`. 왼쪽에 용어와 풀네임, 오른쪽에 설명."""
     top, end = frame(sl, s, page)
     n = len(s.items)
-    rh = min(1.5, (end - top) / n)
+    rh = (end - top) / max(n, 4)       # 줄이 넷 이하인 장은 네 줄이 본문을 채울 때의 줄 높이로 맞춘다(장마다 줄 높이가 달라지지 않게)
     y0 = top + (end - top - rh * n) / 2
     c1 = 3.8
     for i, it in enumerate(s.items):

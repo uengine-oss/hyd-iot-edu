@@ -29,8 +29,8 @@
 <line x1="800.0" y1="370.0" x2="800.0" y2="367.0" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="817.3205080756887" y1="380.0" x2="819.9185842870421" y2="378.5" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="800" y1="392" x2="812.8557521937308" y2="376.67911113762045" stroke="#D3D9E1" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<line x1="895" y1="364" x2="947" y2="416" stroke="#1A6FC4" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<line x1="947" y1="364" x2="895" y2="416" stroke="#1A6FC4" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="935" y1="364" x2="987" y2="416" stroke="#1A6FC4" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="987" y1="364" x2="935" y2="416" stroke="#1A6FC4" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="1052" cy="130" r="52" fill="#E7F3FD" stroke="#1A6FC4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="1022" y="104" width="60" height="52" rx="6" ry="6" fill="#FFFFFF" stroke="#13294B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="1032.0" y1="114" x2="1032.0" y2="146" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
