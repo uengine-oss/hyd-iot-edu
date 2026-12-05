@@ -1,8 +1,10 @@
 """강사 복제 음성 생성(구간 단위). 사용: python voice.py <구간번호...> | --큐 <id,…>  [--견적]
 큐는 common.CUES(기본 work/cues.json, 목소리 · 모델도 거기서), 음성은 common.AUDIO(config audio, 커밋함)에 쓴다. 키는 common.elevenlabs_key()로만 읽고 출력하지 않는다.
-- 같은 큐 id의 캐시가 글 · 목소리 · 모델 모두 큐 파일과 같으면 다시 만들지 않는다.
-- 큐 id는 달라도 글이 글자 하나까지 같고 목소리 · 모델이 같은 캐시가 있으면(옛 판의 큐) 사지 않고 그 mp3 · json을 새 id로 복사한다.
-  목소리가 다른 캐시(옛 계정 목소리 — 영상 V-4)는 글이 같아도 쓰지 않는다. 한 편 안에서 목소리가 섞이면 안 되기 때문이다.
+- 같은 큐 id의 캐시가 글 · 모델이 큐 파일과 같고 같은 목소리(아래)면 다시 만들지 않는다.
+- 큐 id는 달라도 글이 글자 하나까지 같고 모델과 목소리가 같은 캐시가 있으면(옛 판의 큐) 사지 않고 그 mp3 · json을 새 id로 복사한다.
+- 같은 목소리: 큐 파일의 voice_id와 같거나, 둘 다 INSTRUCTOR(같은 강사를 두 계정에 복제한 두 ID — 영상 V-4)다. 두 ID는 한 편에 섞여도 된다.
+  그래서 낸 편을 고칠 때 그 편 목소리의 계정 키가 없으면 큐 파일의 voice_id만 다른 계정의 강사 목소리로 바꿔 바뀐 큐를 사고,
+  다른 ID로 산 캐시는 다시 사지 않는다. 강사 목소리가 아닌 캐시는 쓰지 않는다. 새로 사는 큐는 늘 큐 파일의 voice_id로 산다.
 - 음성에 보내는 글은 큐 글(대본 글자 그대로)을 said()로 바꾼 것이다. 음성 합성은 대문자 낱말과 밑줄로 이은 이름을 한 글자씩 읽으므로(대본 S-7),
   대문자로만 된 낱말은 첫 글자만 대문자인 낱말로(HAS_COMPONENT → Has Component, SOP-COOL-14 → SOP Cool 14), 붙여 쓴 이름은 띄어(FailureMode → Failure Mode),
   Ctrl은 Control로 보낸다. 글자로 읽는 약어(SPELL)는 그대로 둔다. 캐시는 큐 글로 맞추고, 보낸 글은 json의 said에 남긴다.
@@ -35,7 +37,15 @@ def said(text):
     return re.sub(r'[A-Za-z]+(?:_[A-Za-z]+)*', word, t)
 
 
-same_voice = lambda m: m.get('voice_id') == cfg['voice_id'] and m.get('model_id') == cfg['model_id']
+INSTRUCTOR = {'tlxL9ilynpbOVf9sZXKh', '1PdAOcPlPTz12RwMyFVp'}   # 강사 「안치윤」 복제 음성 — 지금 계정 · 그 전 계정(영상 V-4)
+
+
+def same_voice(m):
+    """이 캐시를 큐 파일의 목소리 · 모델로 산 음성으로 쳐도 되는가(머리말 「같은 목소리」)."""
+    v = m.get('voice_id')
+    return m.get('model_id') == cfg['model_id'] and (v == cfg['voice_id'] or {v, cfg['voice_id']} <= INSTRUCTOR)
+
+
 by_text = {}   # 글 → 같은 목소리 · 모델로 그 글의 음성이 있는 캐시 id
 for j in sorted(audio.glob('*.json')):
     m = json.loads(j.read_text(encoding='utf-8'))
@@ -79,5 +89,6 @@ for c in cfg['cues']:
 if estimate:
     print(f'견적: 고른 큐 {same + copied + len(todo)}개 — 같은 id 캐시 {same} · 같은 글 재사용 {copied} · 새로 살 큐 {len(todo)}개 · 새로 살 글자 {chars}자(공백 포함)')
     print('새로 살 큐:', ','.join(todo))
+    print('살 목소리:', cfg['voice_id'], '· 모델', cfg['model_id'], '(키의 계정에 이 목소리가 있어야 한다 — 음성키.py 계정 <음성 ID>)')
 else:
     print('generated', made, '· 같은 id 캐시', same, '· 같은 글 재사용', copied, '· character-cost 합', spent)
