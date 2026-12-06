@@ -19,8 +19,9 @@
 - --dry: 파일마다 장 범위·글자 수와 첫 문장 점검(영상.md V-9)만 찍는다. 음성을 부르지 않으니 돈이 들지 않는다
 - 키: ELEVENLABS_API_KEY 환경변수, 없으면 --env 파일에서 읽는다. 키는 출력하지 않는다
 """
-import argparse, base64, hashlib, json, os, re, shutil, subprocess, sys, urllib.request, urllib.error, zipfile
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, zipfile
 from pathlib import Path
+from 음성주문 import 주문   # ElevenLabs 주문은 실습 voice.py와 같은 한 곳(보내기 전 끊김만 다시 보냄 · 깎인 크레딧이 없으면 멈춤)
 
 HERE = Path(__file__).resolve().parent
 ap = argparse.ArgumentParser()
@@ -125,21 +126,17 @@ def tts(text, prev, nxt):
             "voice_settings": {"speed": a.speed, "stability": 0.5, "similarity_boost": 0.75}}
     if re.match(r"eleven_v[34]", a.model):   # 이 모델들은 빠르기 설정과 앞뒤 글 참고를 받지 않는다
         body = {"text": send, "model_id": a.model, "voice_settings": {"stability": 0.5, "similarity_boost": 0.75}}
-    req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{a.voice}/with-timestamps?output_format=mp3_44100_128",
-                                 data=json.dumps(body).encode(), headers={"xi-api-key": key(), "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=600) as r:
-            cost = int(r.headers.get("character-cost") or 0); d = json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        sys.exit(f"음성 생성 오류 {e.code}: {e.read().decode()[:300]}")
-    al = d.get("alignment") or {}
-    mp3.write_bytes(base64.b64decode(d["audio_base64"]))
+    audio, al, cost = 주문(a.voice, body, key(), 600, f"구획 {h}")
+    al = al or {}
+    mp3.write_bytes(audio)
     if send != text:   # 바꾼 소리로 샀다. 글자 정렬을 대본 글자로 되돌려야 자막 · 강조 · 쉼이 화면 글자(DB)를 찾는다
         if "".join(al.get("characters") or []) != send:
             odd.write_text(json.dumps(al, ensure_ascii=False))
             sys.exit(f"{mp3.name}: 받은 글자 정렬이 보낸 글과 달라 대본 글자로 되돌리지 못했다 — 산 음성과 정렬을 {mp3.name} · {odd.name}에 두고 멈춘다(다시 사지 않는다)")
         al = dict(al, characters=list(text))
     js.write_text(json.dumps(al, ensure_ascii=False))
+    if cost is None:   # 음성과 정렬은 남겼다(다시 사지 않는다) — 깎인 크레딧을 모르면 기록의 지출 합과 상한이 틀리므로 0으로 치지 않고 멈춘다
+        sys.exit(f"{mp3.name}: 응답에 character-cost가 없어 지출을 잴 수 없다 — 음성은 캐시에 두고 멈춘다. 계정 잔액으로 이 구획의 지출을 확인해 음성 기록에 적은 뒤 다시 돌린다(V-4)")
     return mp3, al, cost
 
 

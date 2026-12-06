@@ -9,7 +9,7 @@
 요청마다 응답의 character-cost(깎인 크레딧)를 <큐id>.json의 credits에 남긴다 — 계정을 여럿이 쓰면 잔액 차이로는 지출을 잴 수 없다. 값이 없으면 멈춘다.
 음성에 보내는 글(said)은 큐 글(대본 글자 · 화면 글자 그대로)을 공용 기존제작/tools/video/읽는소리.py의 said(글, "실습", read_as=큐 파일 read_as, comma_pause=큐 파일
   comma_pause_before_english)로 바꾼 것이다 — 왜 · 어떻게 바꾸는지는 그 파일 머리말, 낭독 규칙은 대본 S-7. 보낸 글은 <큐id>.json의 said에 남기고, 캐시는 큐 글과 said로 맞춘다.
-음성 기록 <큐id>.json — 이 꼴의 정본은 여기다(읽는 쪽: 말시각.py · 문장바꾸기.py · 맞추기 · 합성). 산 음성은 글자 시각과 함께 산다(/with-timestamps, 이론 강의영상.py tts와 같은 주소).
+음성 기록 <큐id>.json — 이 꼴의 정본은 여기다(읽는 쪽: 말시각.py · 문장바꾸기.py · 맞추기 · 합성). 산 음성은 글자 시각과 함께 산다(/with-timestamps — 주문은 이론 강의영상.py tts와 같은 공용 기존제작/tools/video/음성주문.py 한 곳이고, 보내기 전에 끊긴 연결만 다시 보낸다).
   id · text(큐 글) · said(보낸 글) · duration_ms(mp3를 푼 길이) · credits(character-cost) — 그 앞부터 있던 칸.
   alignment = {characters, character_start_times_seconds, character_end_times_seconds}: ElevenLabs가 준 그대로(said 글자 기준). 말시각.py가 받아쓰기 없이 구절 시각을 내고
     문장바꾸기.py가 문장 경계를 고르는 데 쓴다. 받은 글자를 이으면 보낸 said와 같아야 하고 꼴(세 목록 길이 · 시각 차례 · 음성 길이 안 — 공용 문장끼우기.py와 같은 검사)이
@@ -24,12 +24,13 @@
   앞뒤 큐가 바뀌어도 이 큐의 음성은 그대로 쓴다(바뀐 큐만 다시 산다 — 공통 C-6).
 큐 파일 머리 칸: 새 목소리에서 대문자 낱말이 한 글자씩 끊겨 읽히면 그 큐 파일의 "read_as": {글자: 읽는 소리}에 더한다(Neo4j 2회차 04 큐의 {"DB": "디비"}).
   "comma_pause_before_english": true는 꾸밈말 뒤 영어 낱말을 떼어 들려야 하는 큐 파일에만 켠다(지금 Neo4j 2회차 04 — 보통 쉼표가 많은 포털 큐에는 켜지 않는다)."""
-import base64, json, os, subprocess, sys, urllib.request, urllib.error
+import json, os, subprocess, sys
 from pathlib import Path
 from common import ffmpeg, tool
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / '기존제작' / 'tools' / 'video'))   # 이론 · 실습 공용 음성 부품
 from 읽는소리 import said as said_of
 import 문장끼우기
+import 음성주문
 sys.stdout.reconfigure(encoding='utf-8')
 if len(sys.argv) < 2 or sys.argv[1].startswith('--'):
     sys.exit('사용: voice.py <큐 파일> [구간 ...] [--도구 <이름>] [--음성 <폴더> --큐 <id,…>] [--견적]')
@@ -98,24 +99,18 @@ for n, c in enumerate(order):
     nxt = said(order[n + 1]['text'])[:400] if n + 1 < len(order) else None
     body = {'text': send, 'model_id': cfg['model_id'], 'voice_settings': {'stability': 0.5, 'similarity_boost': 0.75}}
     body.update({k: v for k, v in (('previous_text', prev), ('next_text', nxt)) if v is not None})
-    req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{cfg['voice_id']}/with-timestamps?output_format=mp3_44100_128",
-                                 data=json.dumps(body).encode(), headers={'xi-api-key': key, 'Content-Type': 'application/json'})
-    try:
-        with urllib.request.urlopen(req, timeout=180) as r:
-            got = json.loads(r.read())
-            cost = r.headers.get('character-cost')   # 이 요청이 깎은 크레딧 — 한 계정을 여럿이 쓰면 잔액 차이로는 지출을 잴 수 없다
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"{c['id']}: voice HTTP {e.code} {e.read()[:200]!r}") from None
-    if not isinstance(got, dict) or not isinstance(got.get('audio_base64'), str):
-        sys.exit(f"{c['id']}: 응답에 audio_base64가 없다(칸: {sorted(got) if isinstance(got, dict) else type(got).__name__}) — 크레딧이 깎였는지 계정에서 본 뒤 다시 산다(V-4)")
-    mp3.write_bytes(base64.b64decode(got['audio_base64']))
+    try:   # 주문은 이론 강의영상.py tts와 같은 한 곳(보내기 전 끊김만 다시 보냄 · audio_base64가 없으면 멈춤)
+        audio, al, cost = 음성주문.주문(cfg['voice_id'], body, key, 180, c['id'])
+    except 음성주문.주문오류 as e:
+        sys.exit(str(e))
+    mp3.write_bytes(audio)
     pcm = subprocess.check_output([ff, '-v', 'error', '-i', str(mp3), '-f', 's16le', '-ac', '1', '-ar', '44100', '-'])
     dur = round(len(pcm) / 2 / 44100 * 1000)
-    al = got.get('alignment')   # 받은 그대로 둔다(said 글자 기준) — 아래 검사에 걸려도 기록에 남겨, 다시 사지 않고 무엇을 받았는지 본다
-    meta.write_text(json.dumps({'id': c['id'], 'text': c['text'], 'said': send, 'duration_ms': dur, 'credits': int(cost) if cost else None,
+    # al(글자 시각)은 받은 그대로 둔다(said 글자 기준) — 아래 검사에 걸려도 기록에 남겨, 다시 사지 않고 무엇을 받았는지 본다
+    meta.write_text(json.dumps({'id': c['id'], 'text': c['text'], 'said': send, 'duration_ms': dur, 'credits': cost,
                                 'alignment': al, 'previous_text': prev, 'next_text': nxt, 'read_as': READ_AS, 'comma_pause': PAUSE}, ensure_ascii=False), encoding='utf-8')
     # 여기서부터 멈추는 것은 음성과 기록을 남기고(다시 사지 않게) 멈춘다
-    if not cost:
+    if cost is None:
         sys.exit(f"{c['id']}: 응답에 character-cost가 없어 지출을 잴 수 없다 — 멈춤")
     try:
         chs = 문장끼우기._시각_꼴(al, f"{c['id']} 받은 글자 시각", len(pcm) // 2)[0]
@@ -124,7 +119,7 @@ for n, c in enumerate(order):
     if ''.join(chs) != send:
         sys.exit(f"{c['id']}: 받은 글자를 이으면 보낸 said와 다르다(받은 {len(chs)}자 · 보낸 {len(send)}자, 처음 다른 자리 "
                  f"{next((i for i, (a, b) in enumerate(zip(chs, send)) if a != b), min(len(chs), len(send)))}) — 기록 {meta.name}의 alignment를 본다(다시 사지 않는다)")
-    made += 1; chars += len(c['text']); credits += int(cost)
+    made += 1; chars += len(c['text']); credits += cost
     print(c['id'], dur, cost, flush=True)
 if estimate:
     print(f"견적(사지 않음): 음성 {cfg['voice_id']} · {cfg['model_id']} · 쓸 폴더 {AUDIO}")
