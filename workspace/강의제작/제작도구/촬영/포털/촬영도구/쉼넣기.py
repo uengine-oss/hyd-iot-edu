@@ -1,5 +1,5 @@
 """이미 만든 실습 영상을 다시 찍지 않고 고친다 — 말 사이에 쉼(멈춘 화면 + 무음)을 넣고, 바꾼 큐의 음성을 끼우고, 뺄 화면을 자르고(자른 자리를 겹쳐 녹일 수 있다),
-화면에 없는 글을 글상자로 띄운다.
+화면에 없는 글을 글상자로 띄우고, 멈춘 화면에 남은 앞 말의 강조를 같은 장면의 다른 프레임으로 바꿔 끼운다.
 언제: 실습 영상의 말이 쉼 없이 붙었을 때(영상.md V-14), 녹화 원본 없이 몇 큐의 말만 바꿀 때(영상 길 18), 여는 부분 같은 화면을 뺄 때.
 화면은 그대로 두고 소리와 함께 늘리므로 말과 조작의 싱크가 지켜진다. 자막 · 장(chapter)도 같은 만큼 민다.
 
@@ -8,6 +8,7 @@
   <py> $P/쉼넣기.py 바꿈 <계획.json> <큐.json>=<음성 폴더> …                                # 지금 큐 글이 옛 글과 다른 단위에 새글 · 새음성 · 붙임(붙임고정 단위는 사람이 정한 붙임 그대로), 큐에 없는 단위에 뺌
   <py> $P/쉼넣기.py 만들기 <계획.json> <출력.mp4>                                          # 한 번 인코딩, 끝나면 스스로 검사
   <py> $P/쉼넣기.py 검사 <영상.mp4> <자막.srt>                                              # 길이 · 자막과 소리 · 붙은 말
+  <py> $P/쉼넣기.py 화면바꿈 <입력.mp4> <출력.mp4> <바꿈.json>                              # 멈춘 화면에 남은 강조를 같은 장면의 다른 프레임으로 바꿔 끼움(아래 「화면바꿈」)
   <py> $P/쉼넣기.py 시험                                                                   # 일부러 깨뜨린 입력의 자가시험
   바꾼 큐의 새 음성은 먼저 `$P/voice.py <큐.json> --음성 <그 도구의 음성 폴더> --큐 <id,…>`로 산다(견적 · 승인은 영상 V-4).
 
@@ -80,6 +81,14 @@
      자막 블록마다 그 안에 말이 있고 시작 0.25초 안에 말이 시작되는지, 블록 사이 0.3초 이상 틈에 말이 없는지, 단위 사이가 쉼 기준 이상인지.
   출력: <출력>.mp4 · <출력>.srt · <출력>_시각.json(옛 → 새 시각: 대본 · 가이드의 영상 시각은 Map.load(이 파일)로 옮긴다. 녹임 · 소리 · 꼴 상자의 자리와 크기도 남는다)
         · <출력>_이음새.jpg(자른 자리 — 녹인 자리는 녹임 가운데 — 와 움직임 중 멈춘 자리의 앞 · 뒤 장면, 눈으로 본다).
+화면바꿈(만들기를 마친 결과 위에서 — 음성을 다시 사지 않는다)
+  말하는 동안 멈춘 화면에 앞 말의 강조(밑줄 · 테두리)가 남아 말과 다른 곳을 짚거나, 말이 짚는 곳에 강조가 없을 때 쓴다(공통 C-6 「가린 자리를 바로 앞
+  화면의 같은 자리로 바꿔 끼우기」, 영상 V-2 · V-5). 바꿈.json = {"바꿈": [{"원본초": 초, "시작": 초, "끝": 초, "녹임앞": 초, "녹임뒤": 초, "까닭": 글}]}이고
+  시각은 모두 입력 영상의 시각이다. 창 [시작, 끝] 동안 같은 장면의 원본초 프레임(강조가 지워진 뒤나, 말이 짚는 곳에 강조가 선 때)을 얹고, 창의 앞뒤는
+  녹임앞 · 녹임뒤 초만큼 알파로 녹인다. 얹은 프레임에는 커서도 그 자리에 멈춰 있으므로 커서가 움직이지 않는 창만 고른다. 소리는 복사하고 화면만 한 번
+  다시 인코딩하므로(crf는 환경 변수 CRF — 만들기와 같은 값을 준다) 길이 · 자막 · 시각은 그대로이고, 입력 옆의 .srt · _시각.json · _이음새.jpg를 출력 이름으로 옮긴다.
+  검사: 결과 길이가 입력 ±0.05초, 창 가운데가 원본초 프레임과, 창 앞뒤 0.1초가 입력과 같은지(96×54 회색 평균 절대차 SWAP_TOL 이하).
+  멈춤: 칸이 여섯이 아님 · 창이 영상 밖이거나 거꾸로 · 원본초가 영상 밖 · 녹임이 창보다 김 · 까닭이 빔 · 창이 겹침(바꿈 번호 · 시각), 출력이 이미 있음, 입력 옆 자막 없음.
 말을 줄인 뒤
   이미 쉼이 든 영상의 말만 바꾸면 계획의 「쉼」 · 「문장쉼」을 0으로 둔다(값을 주면 옛 쉼 위에 더 얹혀 길어진다 — 통합 2회차 05에서 1022초가 1075초).
   새 말이 옛 말보다 짧거나 말을 뺀 자리는 화면이 말 없이 서 있게 된다. 작업자는 결과 영상에서 3초 넘는 말 틈마다 프레임 움직임을 보고,
@@ -1190,6 +1199,104 @@ def check(mp4, srt, plan=None, keep=None, rec=None, m=None, quiet_out=False, old
 
 
 # ---------- 시험 ----------
+# ---------- 화면바꿈 ----------
+SWAP_KEYS = ('원본초', '시작', '끝', '녹임앞', '녹임뒤', '까닭')
+SWAP_TOL = 4.0   # 96×54 회색 평균 절대차 — 같은 프레임을 한 번 더 인코딩한 차는 1 남짓, 다른 장면은 SCENE(8) 이상
+
+
+def frame_small(mp4, t):
+    """mp4의 t초 프레임 하나를 96×54 회색으로."""
+    o = subprocess.run([ffmpeg(), '-v', 'error', '-ss', f'{t:.3f}', '-i', str(mp4), '-frames:v', '1', '-vf', 'scale=96:54,format=gray',
+                        '-f', 'rawvideo', '-'], capture_output=True).stdout
+    if len(o) != 96 * 54:
+        fail(f'{mp4}: {t:.2f}초 프레임을 읽지 못함')
+    return np.frombuffer(o, np.uint8).astype(np.int16)
+
+
+def swap_list(spec, dur):
+    """바꿈.json → [(원본초, 시작, 끝, 녹임앞, 녹임뒤, 번호)] 시작 차례. 틀린 표는 바꿈 번호를 대고 멈춘다."""
+    S = json.loads(Path(spec).read_text(encoding='utf-8'))
+    sw = S.get('바꿈') if isinstance(S, dict) else None
+    if not isinstance(sw, list) or not sw:
+        fail(f'{spec}: 「바꿈」 목록이 없거나 비었다')
+    out = []
+    for i, x in enumerate(sw, 1):
+        if not isinstance(x, dict) or set(x) != set(SWAP_KEYS):
+            fail(f'바꿈 {i}: 칸은 {" · ".join(SWAP_KEYS)} 여섯이어야 한다 — 지금 {sorted(x) if isinstance(x, dict) else x}')
+        src, a, b, fi, fo = (float(x[k]) for k in SWAP_KEYS[:5])
+        if not 0 <= a < b <= dur:
+            fail(f'바꿈 {i}: 창 {a}~{b}초가 영상(0~{dur:.2f}초) 밖이거나 거꾸로다')
+        if not 0 <= src < dur:
+            fail(f'바꿈 {i}: 원본초 {src}가 영상(0~{dur:.2f}초) 밖이다')
+        if fi < 0 or fo < 0 or fi + fo > b - a:
+            fail(f'바꿈 {i}: 녹임앞 {fi} + 녹임뒤 {fo}가 음수이거나 창 길이 {b - a:.2f}초보다 길다')
+        if not str(x['까닭']).strip():
+            fail(f'바꿈 {i}: 까닭이 비었다')
+        out.append((src, a, b, fi, fo, i))
+    out.sort(key=lambda y: y[1])
+    for p_, q in zip(out, out[1:]):
+        if q[1] < p_[2]:
+            fail(f'바꿈 {p_[5]} · {q[5]}: 창이 겹친다({p_[1]}~{p_[2]} · {q[1]}~{q[2]}초)')
+    return out
+
+
+def swap_check(src, out, sw, dur):
+    """결과 길이, 창 가운데(얹은 프레임)와 창 앞뒤 0.1초(입력 그대로)를 견준다."""
+    d2 = probe(out)[2]
+    if abs(d2 - dur) > 0.05:
+        fail(f'{out}: 길이 {d2:.3f}초가 입력 {dur:.3f}초와 다르다')
+    for s_, a, b, fi, fo, i in sw:
+        m = (a + fi + b - fo) / 2
+        e = float(np.abs(frame_small(out, m) - frame_small(src, s_)).mean())
+        if e > SWAP_TOL:
+            fail(f'바꿈 {i}: 창 가운데 {m:.2f}초가 원본초 {s_}초 프레임과 다르다(차 {e:.1f})')
+        for t in (a - 0.1, b + 0.1):
+            if 0 <= t < dur - 0.05 and not any(a2 <= t <= b2 for _, a2, b2, *_ in sw):
+                e = float(np.abs(frame_small(out, t) - frame_small(src, t)).mean())
+                if e > SWAP_TOL:
+                    fail(f'바꿈 {i}: 창 밖 {t:.2f}초가 입력과 다르다(차 {e:.1f})')
+
+
+def swap_frames(src, out, spec):
+    """머리말 「화면바꿈」. 출력은 _만드는중 이름으로 만들어 검사를 통과한 뒤에만 출력 이름으로 바꾼다."""
+    src, out = Path(src).resolve(), Path(out).resolve()
+    if not src.exists():
+        fail(f'{src}: 없다')
+    if out.exists():
+        fail(f'{out}: 이미 있다 — 덮어쓰지 않는다')
+    srt = src.with_suffix('.srt')
+    if not srt.exists():
+        fail(f'{srt}: 입력 영상 옆에 같은 이름의 자막이 없다')
+    dur = probe(src)[2]
+    sw = swap_list(spec, dur)
+    ff, work = ffmpeg(), out.with_name(out.stem + '_만드는중.mp4')
+    with tempfile.TemporaryDirectory(prefix='화면바꿈_') as td:
+        args, chains, last = [ff, '-v', 'error', '-y', '-i', str(src)], [], '0:v'
+        for k, (s_, a, b, fi, fo, _) in enumerate(sw, 1):
+            png = Path(td) / f'{k}.png'
+            subprocess.run([ff, '-v', 'error', '-y', '-ss', f'{s_}', '-i', str(src), '-frames:v', '1', str(png)], check=True)
+            d = round(b - a, 3)
+            args += ['-loop', '1', '-framerate', str(FPS), '-t', f'{d + 1}', '-i', str(png)]
+            f = f'[{k}:v]format=rgba,trim=duration={d}'
+            if fi:
+                f += f',fade=t=in:st=0:d={fi}:alpha=1'
+            if fo:
+                f += f',fade=t=out:st={round(d - fo, 3)}:d={fo}:alpha=1'
+            chains += [f + f',setpts=PTS-STARTPTS+{a}/TB[s{k}]', f'[{last}][s{k}]overlay=eof_action=pass[v{k}]']
+            last = f'v{k}'
+        args += ['-filter_complex', ';'.join(chains), '-map', f'[{last}]', '-map', '0:a', '-map_chapters', '0',
+                 '-c:v', 'libx264', '-preset', 'medium', '-crf', str(CRF), '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough',
+                 '-c:a', 'copy', '-movflags', '+faststart', str(work)]
+        subprocess.run(args, check=True)
+    swap_check(src, work, sw, dur)
+    work.replace(out)
+    for ext in ('.srt', '_시각.json', '_이음새.jpg'):
+        p_ = src.parent / (src.stem + ext)
+        if p_.exists():
+            (out.parent / (out.stem + ext)).write_bytes(p_.read_bytes())
+    print(json.dumps({'출력': str(out), '바꿈': len(sw), 'crf': CRF}, ensure_ascii=False))
+
+
 def selftest():
     """작은 합성 영상으로 ① loop 필터의 프레임 의미 ② 정상 계획(쉼 · 바꿈 앞/뒤 · 자르기 · 글상자 · 멈춤 위 글상자 · 소리맞춤 · 글상자 꼴 · 녹임)의 결과
     ③ 깨뜨린 입력의 실패 좌표를 본다."""
@@ -1467,6 +1574,27 @@ def selftest():
         except 실패 as e:
             assert '단위 A: 붙임고정인데' in str(e), e
         ok.append('바꿈: B 앞 붙임 · E 뺌 · 옛 음성 멈춤 · 붙임고정 지킴 · 바뀌지 않은 단위의 붙임고정 멈춤')
+        # 화면바꿈: 5.0~7.0초 창(녹임 0.2초씩)에 15.0초 프레임을 얹으면 창 가운데는 15.0초 화면, 창 밖 · 길이 · 자막은 그대로. 깨뜨린 표는 좌표를 대고 멈춘다
+        sp, so = tmp / '바꿈표.json', tmp / '바꿈결과.mp4'
+        one = {'원본초': 15.0, '시작': 5.0, '끝': 7.0, '녹임앞': 0.2, '녹임뒤': 0.2, '까닭': '시험'}
+        sp.write_text(json.dumps({'바꿈': [one]}, ensure_ascii=False), encoding='utf-8')
+        swap_frames(vid, so, sp)
+        assert so.with_suffix('.srt').read_bytes() == srt.read_bytes(), '화면바꿈이 자막을 옮기지 않았다'
+        dv = probe(vid)[2]
+        try:
+            swap_check(vid, vid, swap_list(sp, dv), dv); raise AssertionError('바꾸지 않은 영상을 화면바꿈 검사가 못 잡았다')
+        except 실패 as e:
+            assert '창 가운데' in str(e), e
+        for name, bad, pat in (('창 겹침', [one, {**one, '원본초': 3.0, '시작': 6.5, '끝': 8.0}], '창이 겹친다'),
+                               ('영상 밖', [{**one, '끝': 25.0}], '밖이거나 거꾸로'),
+                               ('녹임 김', [{**one, '녹임앞': 1.5, '녹임뒤': 1.0}], '창 길이'),
+                               ('칸 빠짐', [{k: v for k, v in one.items() if k != '까닭'}], '여섯이어야')):
+            sp.write_text(json.dumps({'바꿈': bad}, ensure_ascii=False), encoding='utf-8')
+            try:
+                swap_frames(vid, tmp / f'{name}.mp4', sp); raise AssertionError(f'화면바꿈 {name}을 못 잡았다')
+            except 실패 as e:
+                assert re.search(pat, str(e)), (name, e)
+        ok.append('화면바꿈: 창 가운데 바꿈 · 창 밖 · 길이 · 자막 그대로 · 바꾸지 않은 영상을 검사가 잡음 · 겹침 · 영상 밖 · 녹임 · 칸 멈춤')
         global FONTS
         keep_fonts, FONTS = FONTS, (str(tmp / '없는글꼴.ttf'),)
         try:
@@ -1494,6 +1622,8 @@ if __name__ == '__main__':
             build(a[1], a[2])
         elif a[:1] == ['검사'] and len(a) == 3:
             print(json.dumps(check(a[1], a[2]), ensure_ascii=False, indent=1))
+        elif a[:1] == ['화면바꿈'] and len(a) == 4:
+            swap_frames(a[1], a[2], a[3])
         elif a[:1] == ['시험']:
             selftest()
         else:
