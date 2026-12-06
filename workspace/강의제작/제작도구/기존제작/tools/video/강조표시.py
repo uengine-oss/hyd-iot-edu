@@ -320,7 +320,9 @@ def sha(path):
 
 
 # 키프레임 간격은 강조 전 영상과 같은 25초다(10fps × x264 기본 250) — 30fps 기본 간격(8초)이면 영상 부분이 두 배가 넘어 54분 편이 100 MiB를 넘었다
-ENC = ["-an", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "stillimage", "-g", str(25 * FPS)]
+# preset은 veryfast다 — 2장 128.7초 조각 실측 medium 43.5초 → 24.0초, 두 판의 SSIM 0.99944 · PSNR 53.1 dB(눈으로 같음), 크기 0.95 → 0.81 MB(2026-12-07).
+# ENC가 조각 이름(해시)에 들어가므로 바꾸면 옛 조각과 섞이지 않고 모두 새로 만들어진다
+ENC = ["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-tune", "stillimage", "-g", str(25 * FPS)]
 
 
 def overlay(ffmpeg, src, f0, f1, marks, font, tmp, k, lead=0):
@@ -411,13 +413,22 @@ def main():
                         "-map", "0:v", "-map", "1:a", "-c", "copy", a.out], check=True)
     got = duration(a.ffmpeg, Path(a.out))
     if abs(got - (t1 - t0)) > 0.2: stop(f"{a.out}: 길이 {got:.2f}초가 기대 {t1 - t0:.2f}초와 다름")
-    if a.check:
+    shots = 0
+    if a.check:   # 확인 그림은 그 장 조각에서 뽑아 조각 옆에 보관한다 — 조각이 같으면 그림도 같으므로 다시 뽑지 않는다
         c = Path(a.check); c.mkdir(parents=True, exist_ok=True)
         for m in marks:
             t = min(m["start"] + DRAW + 0.1, m["end"])
             if not t0 <= t < t1: continue
-            subprocess.run([a.ffmpeg, "-v", "error", "-y", "-ss", f"{t - t0}", "-i", a.out, "-frames:v", "1", str(c / f"표시{m['seed']:02d}.png")], check=True)
-    print(f"출력 {a.out} · 표시 {len(marks)}개 · 장 조각 {len(files)}개(새로 만든 것 {made}, 보관함 재사용 {len(files) - made})")
+            k = next(i for i, (_, b0, b1) in enumerate(parts) if b0 <= t < b1)
+            f = round(t * FPS) - round(parts[k][1] * FPS)   # 그 조각 안의 프레임 번호(조각은 영상 전체 프레임 round(b0·FPS)부터)
+            shot = files[k].with_name(f"{files[k].stem}_f{f:06d}.png")
+            if not shot.exists():
+                subprocess.run([a.ffmpeg, "-v", "error", "-y", "-i", str(files[k]), "-vf", f"select=eq(n\\,{f})", "-frames:v", "1", str(shot)], check=True)
+                if not shot.exists(): stop(f"표시 {m['seed']}: 확인 그림을 뽑지 못했다({files[k].name} 프레임 {f})")
+                shots += 1
+            shutil.copyfile(shot, c / f"표시{m['seed']:02d}.png")
+    print(f"출력 {a.out} · 표시 {len(marks)}개 · 장 조각 {len(files)}개(새로 만든 것 {made}, 보관함 재사용 {len(files) - made})"
+          + (f" · 확인 그림 새로 뽑음 {shots}" if a.check else ""))
 
 
 if __name__ == "__main__":
