@@ -694,7 +694,7 @@ const 조작대상 = r => r.단계 === '답 기다림' ? '' : r.단계 === '터�
 // 줄 하나의 조작 도장 — 찍은 줄과 지금 표의 줄은 이것이 같아야 묶인다(단계 · 기다림 말을 뺀 대상 · 모양 · 줄 묶음 〃 · (말 끝) · (말 앞)). 묶기 · 점검이 같이 쓴다.
 const 줄도장 = r => [r.단계, 조작대상(r), r.모양 ?? '', SPECIAL.includes(r.구절) ? r.구절 : ''].join(' | ');
 // 대본 큐로 찍은 take(대본 뒤 · 묶음)를, 같은 줄을 대본 전 표로 찍었으면 남았을 꼴(자리 큐 <구간>-s<번호> · 구절 ⟦번호⟧)로 푼다. 녹화 때 표의 큐 · 구절은 take에 없으므로 닻에서 되찾는다:
-//   녹화 때 줄 차례대로, 제 구절이 있는 줄(〃 · (말 끝) · (말 앞) · 큐 밖 단계가 아닌 줄)마다 다음 첫 조작 · 구절 · 글 조각 닻 하나를 그 줄의 것으로 삼는다(부탁 줄이 큐의 첫 줄이면 첫 조작과 첫 글 조각 둘).
+//   녹화 때 줄 차례대로, 제 구절이 있는 줄(〃 · (말 끝) · (말 앞) · 큐 밖 단계가 아닌 줄)마다 다음 첫 조작 · 구절 닻 하나를 그 줄의 것으로 삼는다(부탁 줄은 쓰면서 말하기가 남긴 구절 · 글 조각 닻 둘, 큐의 첫 줄이면 그 앞의 첫 조작까지 셋).
 //   되찾은 구절이 녹화 때 그 큐 글(actions)에 없거나, 짝 없는 닻이 남거나, 줄에 맞는 닻이 없으면 멈춘다. 말만 하는 큐(조작 없는 큐 시작)는 빼고 — 묶기가 지금 표의 말 줄로 다시 끼운다.
 //   녹화 때는 한 큐의 둘째 구절 · 부탁 조각이었는데 대본 전 꼴에서는 덩이의 첫 줄인 자리에는, 대본 전 녹화처럼 그 닻 자리에 큐 시작 · 첫 조작 닻을 세운다(쉼은 녹화 규칙 — 부탁 뒤 · 답 기다림 앞이면 늘 말의 쉼).
 function 대본뒤풀기(timing, P, no) {
@@ -713,9 +713,12 @@ function 대본뒤풀기(timing, P, no) {
  for (const r of P0.s.rows) {
   if (OUT.includes(r.kind) || SPECIAL.includes(r.phrase)) continue;
   let i = take1(r);
-  if (r.kind === '부탁') {
-   if (A[i].kind === 'first_op') { rowOf.set(i, r); const f = A[i]; i = take1(r); if (A[i].kind !== 'piece' || A[i].phrase !== f.at || A[i].n !== 1) no('녹화 때 줄 ' + r.n + '(부탁): 큐 첫 조작 뒤에 같은 구절의 첫 글 조각 닻이 없음'); }
-   else if (A[i].kind !== 'piece') no('녹화 때 줄 ' + r.n + '(부탁)에 글 조각 닻이 아니라 ' + A[i].kind + ' 닻');
+  if (r.kind === '부탁') {   // 쓰면서 말하기(lab-common askAlong)는 조각마다 구절 닻(atPhrase) → 글 조각 닻을 남긴다 — 큐의 첫 줄이면 그 앞에 첫 조작 닻
+   let f = null;
+   if (A[i].kind === 'first_op') { f = A[i]; rowOf.set(i, r); i = take1(r); }
+   if (A[i].kind !== 'phrase' || (f && A[i].phrase !== f.at)) no('녹화 때 줄 ' + r.n + '(부탁): ' + (f ? '큐 첫 조작 뒤에 같은 구절의 구절 닻이 없음' : '글 조각 앞에 구절 닻이 아니라 ' + A[i].kind + ' 닻'));
+   const ph = A[i].phrase; rowOf.set(i, r); i = take1(r);
+   if (A[i].kind !== 'piece' || A[i].phrase !== ph || (f && A[i].n !== 1)) no('녹화 때 줄 ' + r.n + '(부탁): 구절 닻 「' + ph + '」 뒤에 같은 구절의 ' + (f ? '첫 ' : '') + '글 조각 닻이 없음');
   } else if (A[i].kind === 'piece') no('녹화 때 줄 ' + r.n + '(' + r.kind + ')에 글 조각 닻');
   rowOf.set(i, r);
  }
@@ -735,7 +738,7 @@ function 대본뒤풀기(timing, P, no) {
     started.set(g, a.rec);
     out.push({kind: 'cue_start', cue: g.cue, rec: a.rec, ...(늘.has(g) ? {gap: 0, after_speech: PAUSE.cue} : {gap: PAUSE.cue})});
     out.push({kind: 'first_op', cue: g.cue, rec: a.rec, at: mk(r), point_char: a.point_char ?? 0, commit_char: a.commit_char ?? 0, pointDelay: 250, commitLead: 250});
-    if (a.kind === 'phrase') return;   // 구절 닻이 그 덩이의 첫 조작이 된다
+    if (a.kind === 'phrase' && r.kind !== '부탁') return;   // 구절 닻이 그 덩이의 첫 조작이 된다(부탁 줄은 대본 전 녹화도 첫 조작 뒤에 구절 닻을 남기므로 둘 다 둔다)
    }
    out.push({...a, cue: g.cue, phrase: mk(r)}); return;
   }
@@ -957,7 +960,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
    if (fs.existsSync(out)) throw new 표오류('새 take 폴더가 이미 있음(덮어쓰지 않는다): ' + out);
    if (!fs.existsSync(src + '/timing.json')) throw new 표오류('take 기록이 없음: ' + src + '/timing.json');
    const b = 묶기(JSON.parse(fs.readFileSync(src + '/timing.json', 'utf8')), 계획(표읽기(file), name), take);
-   const rel = f => path.posix.normalize('../' + take + '/' + f);   // 맞춤.py처럼 원래 take의 파일을 가리킨다(묶은 take를 다시 묶으면 처음 찍은 take의 파일로)
+   const rel = f => path.relative(out, path.resolve(src, f)).replace(/\\/g, '/');   // 맞춤.py처럼 새 take 폴더에서 본 원래 take의 파일 자리(묶은 take를 다시 묶으면 처음 찍은 take의 파일로 — 새 take가 작업 폴더 바로 아래가 아니어도)
    b.frames = b.frames.map(f => ({...f, file: rel(f.file)}));
    b.textmap = (b.textmap ?? []).map(m => ({...m, file: rel(m.file)}));
    b.drawings = b.drawings.map(d => d.file ? {...d, file: rel(d.file)} : d);
