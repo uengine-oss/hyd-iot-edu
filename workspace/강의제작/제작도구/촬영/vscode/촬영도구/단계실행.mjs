@@ -12,6 +12,8 @@
 //   node 단계실행.mjs 검사 <단계표>[#<구간>]       화면 없이 표만 본다: 단계 · 대상 꼴, 큐 차례가 큐 파일의 그 구간과 같은지, 구절이 큐 글에 차례대로 있는지, 부탁 조각을 이은 글이 부탁 글과 같고
 //                                                  말 안에 드는지(음성이 있으면 그 길이, 없으면 글자 수 어림), 다른 큐 파일에 같은 큐가 다른 글로 있는지, 그림 · 글상자 정의가 있고 칸 이름이 그 정의에 있는지
 //   node 단계실행.mjs 묶기 <찍은 take> <새 take> <단계표>#<구간>   찍은 take(임시 큐 · 대본 큐 · 한 번 묶은 take)를 지금 표의 큐 · 구절로 묶은 take를 만든다(프레임 · 글 지도는 원래 take를 가리킨다) → 맞춤.py가 받는다
+//   node 단계실행.mjs 점검 <찍은 take> <단계표>#<구간> [<take> <단계표>#<구간> …] [--json <파일>]   묶기와 같은 셈을 하되 take를 만들지 않고, 첫 걸림에서 멈추지 않고 걸린 것을
+//                                                  모두 JSON 한 줄로 낸다(꼴은 아래 「점검」 — 촬영도구/고침범위.py가 부른다). take · 표가 없거나 꼴이 틀리면 종료 2
 // ── 단계표의 꼴(편 폴더 합성/<편>/단계표.md — 본보기 합성/통합_02_06-1/단계표.md) ──
 //   맨 위 「# 제목」 아래, 첫 「##」 앞의 머리 줄: 「- 랩: <segs/lab-common.mjs LABS의 접두>」(촬영 폴더 · 큐 파일) · 「- 큐 파일: <촬영/vscode/ 기준>」(LABS와 다를 때만) ·
 //     「- 부탁 글: <표 파일 기준 경로>」(부탁 줄이 있을 때 — 대본 .md의 「### 부탁 글」 번호 ① …, 또는 학생 가이드 .html — 그 번호는 <절>-<그 절 몇째 Codex 글>, 가이드읽기) ·
@@ -379,8 +381,10 @@ export function 계획(t, name) {
  const 자리 = new Map();
  for (const g of groups.filter(g => g.kind === 'say')) for (const r of [...g.before, ...g.rows]) 자리.set(r, g.placeholder ? g.cue : null);
  return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, image, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk,
-  rows: s.rows.map(r => ({n: r.n, 단계: r.kind, 대상: r.target, 모양: r.shape, 구절: SPECIAL.includes(r.phrase) ? r.phrase : '', 자리: 자리.get(r) ?? null}))};
+  rows: s.rows.map(r => ({...표줄(r), 자리: 자리.get(r) ?? null}))};
 }
+// 표 한 줄을 take에 적는 꼴(result.단계.줄 — 자리 칸은 계획이 붙인다). 점검은 계획이 서지 않는 표에서도 이 꼴로 찍은 줄과 견준다.
+const 표줄 = r => ({n: r.n, 단계: r.kind, 대상: r.target, 모양: r.shape, 구절: SPECIAL.includes(r.phrase) ? r.phrase : ''});
 
 // 그림 · 글상자 정의(「- 정의: <모듈>#<경로>」 — segs/ 기준 모듈을 불러 읽는다)를 계획에 붙이고, 표가 부르는 칸 이름 · 글상자 줄 수가 정의에 맞는지 본다(녹화 · 리허설 · 검사 명령이 부른다).
 export async function 정의풀기(P) {
@@ -687,6 +691,8 @@ export function 가이드읽기(html) {
 // 첫 조작 → 구절 닻(실행 닻도 구절의 것으로), 말만 하는 큐의 큐 시작 닻(표에서 그 줄 다음 덩이의 첫 닻 앞), 기다림 말 후보, 구간 첫 큐 앞 쉼(lead)은 첫 큐 시작 닻에 하나.
 // 프레임 · 글 지도 · 그림 파일은 손대지 않는다(명령이 원래 take를 가리키게 한다).
 const 조작대상 = r => r.단계 === '답 기다림' ? '' : r.단계 === '터미널 기다림' ? (a => '「' + a.text + '」 ' + a.timeout / 1000 + '초')(단계['터미널 기다림'](r.대상)) : r.대상;   // 기다림 말 큐를 뺀 대상
+// 줄 하나의 조작 도장 — 찍은 줄과 지금 표의 줄은 이것이 같아야 묶인다(단계 · 기다림 말을 뺀 대상 · 모양 · 줄 묶음 〃 · (말 끝) · (말 앞)). 묶기 · 점검이 같이 쓴다.
+const 줄도장 = r => [r.단계, 조작대상(r), r.모양 ?? '', SPECIAL.includes(r.구절) ? r.구절 : ''].join(' | ');
 // 대본 큐로 찍은 take(대본 뒤 · 묶음)를, 같은 줄을 대본 전 표로 찍었으면 남았을 꼴(자리 큐 <구간>-s<번호> · 구절 ⟦번호⟧)로 푼다. 녹화 때 표의 큐 · 구절은 take에 없으므로 닻에서 되찾는다:
 //   녹화 때 줄 차례대로, 제 구절이 있는 줄(〃 · (말 끝) · (말 앞) · 큐 밖 단계가 아닌 줄)마다 다음 첫 조작 · 구절 · 글 조각 닻 하나를 그 줄의 것으로 삼는다(부탁 줄이 큐의 첫 줄이면 첫 조작과 첫 글 조각 둘).
 //   되찾은 구절이 녹화 때 그 큐 글(actions)에 없거나, 짝 없는 닻이 남거나, 줄에 맞는 닻이 없으면 멈춘다. 말만 하는 큐(조작 없는 큐 시작)는 빼고 — 묶기가 지금 표의 말 줄로 다시 끼운다.
@@ -758,7 +764,7 @@ export function 묶기(timing, P, take) {
  if (!rec || rec.모드 !== '대본 전') no('단계표로 찍은 take가 아님(result.단계.모드 = ' + (rec?.모드 ?? '없음') + ')');
  if (rec.구간 !== P.name) no('찍은 구간이 ' + rec.구간);
  if (P.mode !== '대본 뒤') no('지금 표의 이 구간에 큐 · 구절이 다 차 있지 않음 — 대본을 쓴 뒤 표를 채우고 묶는다');
- const sig = r => [r.단계, 조작대상(r), r.모양 ?? '', SPECIAL.includes(r.구절) ? r.구절 : ''].join(' | ');
+ const sig = 줄도장;
  const nowRows = P.s.rows.filter(r => r.kind !== '말'), nowSig = P.rows.filter(r => r.단계 !== '말').map(sig), wasSig = rec.줄.map(sig);
  const k = wasSig.findIndex((x, i) => x !== nowSig[i]);
  if (k >= 0 || wasSig.length !== nowSig.length) { const i = k >= 0 ? k : Math.min(wasSig.length, nowSig.length); no('찍은 줄과 지금 표의 줄이 ' + (i + 1) + '번째(말만 하는 줄 빼고)에서 다름 — 찍을 때 「' + (wasSig[i] ?? '(없음)') + '」 / 지금 「' + (nowSig[i] ?? '(없음)') + '」 — 조작이 바뀌었으니 이 구간은 다시 찍는다'); }
@@ -826,6 +832,104 @@ export function 묶기(timing, P, take) {
   result: {...timing.result, 단계: {...rec, 모드: '묶음', 표: path.relative(HERE, P.t.file).replace(/\\/g, '/'), 줄: P.rows}, 묶음: {from: take}}};
 }
 
+// ── 점검: 묶기와 같은 셈을 take 없이 하고, 첫 걸림에서 멈추지 않고 걸린 것을 모두 모은다(촬영도구/고침범위.py가 읽는다) ──
+// 내는 것: {take, 구간, 표, 찍은모드, 묶기: '됨' | '안 됨', 다시묶기?, 부탁: [{번호, 같음, 큐, 줄}], 걸림: [{종류, 줄(지금 표 파일의 줄), 찍을때줄(찍을 때 표의 #), 큐(지금 표의 큐), 까닭}]}.
+// 걸림의 종류는 넷이다.
+//   말 — 다시 찍지 않는다. 표의 큐 · 구절 칸이나 큐 파일을 지금 대본에 맞춰 고친 뒤(또는 그대로) 묶으면 된다: 대본 전 표 · 큐 차례 · 구절이 큐 글에 없음 · 묶지 않은 take ·
+//        다시 묶으면 묶은 기록이 달라짐(큐 글 · 구절 · 큐 나눔이 바뀜).
+//   조작 — 그 구간을 다시 찍는다: 찍은 줄과 지금 표의 줄이 줄도장에서 다르다(줄을 더하거나 뺀 것 포함 — 다른 줄을 모두 낸다), 지금 표에 그 구간이 없다(구간 나눔이 바뀜).
+//   부탁 — Codex에 보낼 글이 바뀌었다: 녹화 때 써 넣은 부탁 글(글 조각 닻의 글을 보냄 닻까지 이은 것)이 지금 부탁 글 파일의 그 번호 글과 다르거나, 부탁 줄의 조각 나눔이 바뀌었다.
+//          다시 찍는 범위는 영상 V-13(그 대화의 첫 부탁 구간부터)이라 고침범위.py가 단계표의 새 대화 줄로 셈한다.
+//   그 밖 — 이 도구가 가를 수 없는 것(말 없는 take가 아님 · 단계표로 찍은 take가 아님 · 위에 들지 않는 표 오류 · 묶기의 다른 멈춤) — 글을 그대로 옮긴다.
+// 묶기는 조작이 같을 때만 실제로 돌려 본다(다르면 묶기가 「다시 찍는다」로 멈추므로). 표 오류는 계획이 단계마다 모은 것까지만 나온다(앞 단계가 틀리면 뒤 단계를 보지 않는다).
+const 말걸림 = [/구절 「[^」]*」이 큐 \S+ 글에/, /첫 구절 「/, /표의 큐 차례가 큐 파일/, /큐 \S+가 큐 파일\(/, /큐 \S+가 큐 파일에 없음/, /큐 칸이 빔|구절 칸이 빔|말만 하는 큐에는 구절/,
+ /첫 줄의 큐가 〃/, /글이 말 끝까지 다 들어가지 못함/, /다른 큐 파일 \S+에 다른 글로/, /큐 · 구절이 다 차 있지 않음/];
+const 부탁걸림 = [/부탁 글 「[^」]*」이 없음/, /끝 글 「[^」]*」이 부탁 글의 남은 자리/, /짝을 이은 글이 부탁 글과/];
+const 걸림종류 = why => 말걸림.some(x => x.test(why)) ? '말' : 부탁걸림.some(x => x.test(why)) ? '부탁' : '그 밖';
+// 두 도장 목록의 다른 곳(가장 긴 같은 차례를 뺀 나머지) → [{a, b}](a = 찍은 줄 차례 · b = 지금 줄 차례, 한쪽에만 있으면 다른 쪽 null)
+function 줄차이(was, now) {
+ const n = was.length, m = now.length, L = Array.from({length: n + 1}, () => new Int32Array(m + 1));
+ for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = was[i] === now[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+ const out = []; let i = 0, j = 0, A = [], B = [];
+ const flush = () => { for (let k = 0; k < Math.max(A.length, B.length); k++) out.push({a: A[k] ?? null, b: B[k] ?? null}); A = []; B = []; };
+ while (i < n || j < m) {
+  if (i < n && j < m && was[i] === now[j]) { flush(); i++; j++; }
+  else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) B.push(j++);
+  else A.push(i++);
+ }
+ flush();
+ return out;
+}
+export function 점검(timing, t, name, take, 원본 = null) {   // 원본 = 묶은 take면 처음 찍은 take의 {take, timing}(있으면 그것을 묶어 본다)
+ const 걸림 = [], put = (종류, 까닭, o = {}) => 걸림.push({종류, 줄: o.줄 ?? null, 찍을때줄: o.찍을때줄 ?? null, 큐: o.큐 ?? null, 까닭});
+ const rec = timing.result?.단계, s = t.segs.get(name);
+ const out = {take, 구간: name, 표: t.file, 찍은모드: rec?.모드 ?? null, 묶기: '안 됨', 묶은원본: 원본?.take ?? null, 부탁: [], 걸림};
+ if (!timing.silent) { put('그 밖', '말 없는 녹화 take가 아님(silent 없음) — 묶기 점검은 말 없이 찍은 take만 한다'); return out; }
+ if (!rec || !['대본 전', '대본 뒤', '묶음'].includes(rec.모드)) { put('그 밖', '단계표로 찍은 take가 아님(result.단계.모드 = ' + (rec?.모드 ?? '없음') + ')'); return out; }
+ if (rec.구간 !== name) { put('그 밖', '찍은 구간이 ' + rec.구간 + '(점검한 구간 ' + name + ')'); return out; }
+ if (!s) { put('조작', '지금 표에 구간 ' + name + '이 없음 — 구간 나눔이 바뀌었으니 다시 찍는다'); return out; }
+ const cueOf = new Map(); { let prev = null; for (const r of s.rows) { if (OUT.includes(r.kind)) { cueOf.set(r, null); continue; } prev = r.cue === SAME ? prev : r.cue || null; cueOf.set(r, prev); } }
+ const 대상만 = r => { try { return 조작대상(r); } catch (e) { if (e instanceof Error) throw e; return r.대상; } };   // 꼴이 틀린 터미널 기다림 대상은 글 그대로 견준다
+ const 도장 = r => [r.단계, 대상만(r), r.모양 ?? '', SPECIAL.includes(r.구절) ? r.구절 : ''].join(' | ');
+ // 1. 조작: 찍은 줄 ↔ 지금 표의 줄(말만 하는 줄 빼고) — 다른 줄을 모두
+ const was = rec.줄.filter(r => r.단계 !== '말'), nowR = s.rows.filter(r => r.kind !== '말'), now = nowR.map(표줄), W = was.map(도장), N = now.map(도장);
+ const 조작같음 = W.length === N.length && W.every((x, i) => x === N[i]);
+ for (const {a, b} of 줄차이(W, N)) {
+  const w = a == null ? null : was[a], r = b == null ? null : now[b], ask = w?.단계 === '부탁' || r?.단계 === '부탁';
+  const what = !w ? '지금 표에 새 줄' : !r ? '찍은 줄이 지금 표에 없음' : w.단계 !== r.단계 ? '단계가 바뀜' : 대상만(w) !== 대상만(r) ? '대상이 바뀜' : (w.모양 ?? '') !== (r.모양 ?? '') ? '모양이 바뀜' : '줄 묶음(〃 · (말 끝) · (말 앞))이 바뀜';
+  put(ask ? '부탁' : '조작', what + ' — 찍을 때 「' + (W[a] ?? '(없음)') + '」 / 지금 「' + (N[b] ?? '(없음)') + '」 — ' + (ask ? '부탁 조각 나눔이 바뀌어 다시 써 넣고 보내야 한다' : '이 구간은 다시 찍는다'),
+   {줄: b == null ? null : nowR[b].no, 찍을때줄: w?.n ?? null, 큐: b == null ? null : cueOf.get(nowR[b])});
+ }
+ // 2. 부탁 글: 녹화 때 써 넣은 글(글 조각 닻의 글을 보냄 닻까지 이은 것) ↔ 지금 부탁 글 파일의 그 번호 글
+ const recAsks = []; let open = null;
+ for (const w of was) {
+  if (w.단계 !== '부탁') { open = null; continue; }
+  let k; try { k = 단계['부탁'](w.대상); } catch (e) { if (e instanceof Error) throw e; put('그 밖', '찍을 때 표의 부탁 줄 꼴이 틀림 — ' + e, {찍을때줄: w.n}); open = null; continue; }
+  if (!open || open.ask !== k.ask) { open = {ask: k.ask}; recAsks.push(open); }
+  if (k.upto == null) open = null;
+ }
+ const sent = []; let buf = null, unread = false;
+ for (const x of timing.anchors ?? []) { if (x.kind === 'piece') { if (typeof x.text !== 'string') unread = true; buf = (buf ?? '') + (x.text ?? ''); } else if (x.kind === 'submit' && buf != null) { sent.push(buf); buf = null; } }
+ if (recAsks.length && (unread || sent.length !== recAsks.length)) put('그 밖', '녹화 기록에서 보낸 부탁 글을 읽지 못함(글 조각 · 보냄 닻으로 이은 글 ' + sent.length + '개, 찍을 때 표의 부탁 ' + recAsks.length + '개) — 부탁 글이 바뀌었는지 가를 수 없다');
+ else if (recAsks.length) {
+  let asks = null;
+  try { asks = 부탁글(t); } catch (e) { if (!(e instanceof 표오류) && !(e instanceof Error && /asksIn|가이드읽기/.test(e.message))) throw e; put('그 밖', '지금 부탁 글을 읽지 못함 — ' + e.message); }
+  if (asks || !t.meta['부탁 글']) recAsks.forEach(({ask}, i) => {
+   const row = s.rows.find(r => r.kind === '부탁' && (() => { try { return 단계['부탁'](r.target).ask === ask; } catch { return false; } })()), cur = asks?.[ask];
+   const o = {줄: row?.no ?? null, 큐: row ? cueOf.get(row) : null};
+   out.부탁.push({번호: ask, 같음: cur === sent[i], ...o});
+   if (cur == null) put('부탁', '녹화 때 보낸 부탁 ' + ask + '의 글이 지금 부탁 글 파일에 없음', o);
+   else if (cur !== sent[i]) { let k = 0; while (cur[k] === sent[i][k]) k++; put('부탁', '녹화 때 보낸 부탁 ' + ask + ' 글이 지금 부탁 글과 ' + (k + 1) + '번째 글자부터 다름 — 보낸 「…' + sent[i].slice(Math.max(0, k - 12), k + 16) + '…」 / 지금 「…' + cur.slice(Math.max(0, k - 12), k + 16) + '…」', o); }
+  });
+ }
+ // 3. 묶기: 조작이 같을 때만 실제로 묶어 본다(take는 만들지 않는다)
+ if (!조작같음) return out;
+ const 부탁있음 = 걸림.some(x => x.종류 === '부탁');
+ const 옮김 = (why, no = null) => { const 종류 = 걸림종류(why); if (종류 === '부탁' && 부탁있음) return; const r = no == null ? null : s.rows.find(x => x.no === no); put(종류, why, {줄: no, 큐: r ? cueOf.get(r) : null}); };
+ let P = null;
+ try { P = 계획(t, name); } catch (e) { if (!(e instanceof 표오류)) throw e; for (const L of e.message.split('\n')) { const m = /^[^\n:]*\.md:(\d+): ([\s\S]*)$/.exec(L); 옮김(m ? m[2] : L, m ? Number(m[1]) : null); } }
+ if (!P) return out;
+ try {
+  const b = 원본 ? 묶기(원본.timing, P, 원본.take) : 묶기(timing, P, take);
+  out.묶기 = '됨';
+  // 묶은 take는 다시 묶은 기록과 견준다(바뀐 것이 없으면 묶기는 같은 기록을 낸다). 대본 큐로 찍은 take는 꼴이 묶은 take와 달라 큐 글만 견준다.
+  const 글 = Object.fromEntries((timing.actions ?? []).map(x => [x.id, x.text])), 바뀐 = b.actions.filter(x => 글[x.id] !== x.text).map(x => x.id);
+  const 꼴 = x => JSON.stringify([x.anchors, x.actions, x.highlights ?? [], (x.drawings ?? []).map(({file, ...d}) => d), x.result?.단계?.줄]);
+  if (rec.모드 === '대본 전') put('말', '묶지 않은 take(대본 전) — `묶기`로 묶은 take를 takes.txt에 쓴다(다시 찍지 않음)');
+  else if (rec.모드 === '묶음' ? 꼴(b) !== 꼴(timing) : 바뀐.length || b.actions.length !== (timing.actions ?? []).length) {
+   out.다시묶기 = true;
+   put('말', '지금 표 · 큐 파일로 다시 묶으면 기록이 달라짐(' + (바뀐.length ? '글이 바뀌거나 새로 생긴 큐 ' + 바뀐.join(' ') : '구절 · 큐 나눔이 바뀜') + ') — ' + (원본 ? '처음 찍은 take ' + 원본.take + '를' : '이 take를') + ' 지금 표로 다시 묶어 takes.txt에 쓴다(다시 찍지 않음)');
+  }
+ } catch (e) { if (!(e instanceof 표오류)) throw e; 옮김(e.message.replace(/^[^\n]*? → [^\n:]+: /, '')); }
+ return out;
+}
+// 표의 구간마다 새 대화 · 부탁 줄(고침범위.py가 Codex 대화의 경계와 첫 부탁 구간을 셈한다 — 영상 V-13)
+export function 표요약(t) {
+ return [...t.segs.values()].map(s => ({구간: s.name, 줄: s.line, 페이지: Number(s.meta['페이지']?.v ?? 0), 앞부탁: s.meta['앞 부탁']?.v ?? null,
+  새대화: s.rows.filter(r => r.kind === '새 대화').map(r => r.no),
+  부탁: s.rows.filter(r => r.kind === '부탁').map(r => { let k = null; try { k = 단계['부탁'](r.target).ask; } catch (e) { if (e instanceof Error) throw e; } return {줄: r.no, 번호: k}; })}));
+}
+
 // ── 명령 ──
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
  const [cmd, ...a] = process.argv.slice(2);
@@ -860,6 +964,29 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
    fs.mkdirSync(out); fs.writeFileSync(out + '/timing.json', JSON.stringify(b, null, 2)); fs.copyFileSync(src + '/end-state.json', out + '/end-state.json');
    const k = x => b.anchors.filter(y => y.kind === x).length;
    console.log(JSON.stringify({묶음: dest, from: take, 구간: name, 큐: b.actions.map(x => x.id), 닻: b.anchors.length, cue_start: k('cue_start'), first_op: k('first_op'), phrase: k('phrase'), commit: k('commit')}));
-  } else { console.error('쓰는 법: node 단계실행.mjs 검사 <단계표>[#<구간>] | 묶기 <찍은 take> <새 take> <단계표>#<구간> | 되살림계획 <단계표>#<구간> [--기록 <폴더>] [--지금 <화면 json>]   (녹화 · 리허설: STEPS=<단계표>#<구간> ./run.sh rec|dry <이름> ../단계실행.mjs)'); process.exit(2); }
+  } else if (cmd === '점검' && a.length >= 2) {   // take를 만들지 않는다 — 입력(take · 표)이 없거나 꼴이 틀리면 종료 2, 걸림은 결과에 담고 종료 0
+   const j = a.indexOf('--json'), jf = j >= 0 ? a[j + 1] : null, args = j >= 0 ? a.filter((_, i) => i !== j && i !== j + 1) : a;
+   if ((j >= 0 && !jf) || !args.length || args.length % 2) { console.error('쓰는 법: node 단계실행.mjs 점검 <찍은 take> <단계표>#<구간> [<take> <단계표>#<구간> …] [--json <파일>]'); process.exit(2); }
+   const tables = new Map(), items = [];
+   try {
+    for (let i = 0; i < args.length; i += 2) {
+     const take = args[i], [file, name] = spec(args[i + 1]), src = WORK + '/' + take;
+     if (!fs.existsSync(src + '/timing.json')) throw new 표오류('take 기록이 없음: ' + src + '/timing.json');
+     if (!tables.has(file)) tables.set(file, 표읽기(file));
+     const tm = JSON.parse(fs.readFileSync(src + '/timing.json', 'utf8'));
+     let 원본 = null;   // 묶은 take는 처음 찍은 take(result.묶음.from을 묶음이 아닐 때까지 따라감)를 묶어 본다 — 묶기 명령은 둘 다 받고, 같은 표면 같은 기록이 나온다
+     for (let f = tm.result?.단계?.모드 === '묶음' ? tm.result?.묶음?.from : null, n = 0; f && n < 10; n++) {
+      const p = WORK + '/' + f + '/timing.json';
+      if (!fs.existsSync(p)) throw new 표오류(take + ': 묶은 take의 원래 take 기록이 없음 — ' + p);
+      const x = JSON.parse(fs.readFileSync(p, 'utf8'));
+      if (x.result?.단계?.모드 !== '묶음') { 원본 = {take: f, timing: x}; break; }
+      f = x.result?.묶음?.from;
+     }
+     items.push(점검(tm, tables.get(file), name, take, 원본));
+    }
+   } catch (e) { if (!(e instanceof 표오류)) throw e; console.error(e.message); process.exit(2); }
+   const line = JSON.stringify({표요약: Object.fromEntries([...tables].map(([f, t]) => [f, 표요약(t)])), 점검: items});
+   if (jf) fs.writeFileSync(jf, line + '\n'); else console.log(line);
+  } else { console.error('쓰는 법: node 단계실행.mjs 검사 <단계표>[#<구간>] | 묶기 <찍은 take> <새 take> <단계표>#<구간> | 점검 <찍은 take> <단계표>#<구간> […] [--json <파일>] | 되살림계획 <단계표>#<구간> [--기록 <폴더>] [--지금 <화면 json>]   (녹화 · 리허설: STEPS=<단계표>#<구간> ./run.sh rec|dry <이름> ../단계실행.mjs)'); process.exit(2); }
  } catch (e) { if (!(e instanceof 표오류)) throw e; console.error(e.message); process.exit(1); }
 }
