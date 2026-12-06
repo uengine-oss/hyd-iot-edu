@@ -26,6 +26,7 @@ sys.path[:0] = [str(HERE), str(TOOLS)]
 import build_session3_lab as L  # noqa: E402
 import data_session3_lab as D  # noqa: E402
 import lab_answers as A  # noqa: E402
+from reference.session2_project_trials import STUDENT  # noqa: E402
 
 F = L.F
 GONE = ['hm8_manual_v1_0.md', 'hi01_supplement.md', 'work_standard.md', 'work_orders.csv', 'plc_status.csv', 'fan_counter.csv', 'forecasts.csv', 'orders.csv', 'collection_notes.md']
@@ -43,9 +44,15 @@ def table_rows(text):
 
 
 def run(folder, *args):
+    """랩 명령 하나를 학생 조건(UTF-8 모드 꺼짐 · cp949 파이프 — reference/session2_project_trials.STUDENT)으로 돌린다.
+    출력 글자표가 빠진 제공 파일은 이 조건에서 「—」에 걸려 멈추므로, 그 오류가 보이면 바로 실패한다."""
     p = subprocess.run([sys.executable, '-B', *args], cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace',
-                       env={'PYTHONUTF8': '1', 'PATH': '/usr/bin:/bin', 'SYSTEMROOT': 'C:\\Windows'})
-    return p.returncode, (p.stdout + p.stderr).strip()
+                       env={'PATH': '/usr/bin:/bin', 'SYSTEMROOT': 'C:\\Windows', **STUDENT})
+    out = (p.stdout + p.stderr).strip()
+    for mark in ('UnicodeEncodeError', 'UnicodeDecodeError', '\ufffd'):
+        if mark in out:
+            raise AssertionError((str(folder), args, f'학생 조건에서 글자표 문제({mark!r})', out[-1500:]))
+    return p.returncode, out
 
 
 class Trials:
@@ -462,10 +469,125 @@ class Trials:
         self.report['통합_경계_가이드'] = rec
 
 
-def run_all(dest, tmp, fail, report):
+    # ───────────── 9. 실전반 판 — 판단 기능 랩 + 끝 한 단계(조치 검토 결과) ─────────────
+    def practical(self, pdest):
+        """실전반 판(같은 생성기 · course='실전반'): 통합반 판과 얹은 단계 말고는 같은가(코딩랩 K-10), 갈래마다 받는 사람 · 1순위가 검토 결과에 옮겨지는가,
+        고의로 어긋난 입력에서 멈추고 검사기가 잡는가, 완성본 새 폴더가 같은 결과를 내는가, 학생 폴더에 강사 참조 문장이 없는가."""
+        rec, pdest = {}, Path(pdest)
+        folder, base = pdest / L.PROJECT['judge'], self.folder['judge']
+        files = lambda root: {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file() and '__pycache__' not in p.parts and 'output' not in p.parts}
+        mine, theirs = files(folder), files(base)
+        differ = sorted(n for n in mine & theirs if (folder / n).read_bytes() != (base / n).read_bytes())
+        allowed_differ = {'AGENTS.md', 'README.md', 'data/contract.md', 'app/utils/actions.py', 'app/utils/check.py'}
+        added, gone = sorted(mine - theirs), sorted(theirs - mine)
+        rec['통합반 판과 다른 파일(K-10)'] = {'내용이 다른 파일': differ, '실전반에만 있는 파일': added, '통합반에만 있는 파일': gone}
+        if set(differ) - allowed_differ or set(added) != {'app/features/action_review.csv', 'app/utils/review.py'} or gone:
+            self.fail(f'실전반 판: 얹은 단계 밖의 차이 — 다른 {sorted(set(differ) - allowed_differ)} · 더한 {added} · 빠진 {gone}')
+        actions = (folder / 'app/utils/actions.py').read_text(encoding='utf-8')
+        if actions != (base / 'app/utils/actions.py').read_text(encoding='utf-8').rstrip('\n') + L.REVIEW_TAIL:
+            self.fail('실전반 판: app/utils/actions.py가 통합반 판 + 조치 검토 결과 명령 한 줄이 아님')
+        if (folder / 'app/utils/review.py').read_text(encoding='utf-8') != (L.SRC / 'judge_review.py').read_text(encoding='utf-8'):
+            self.fail('실전반 판: app/utils/review.py가 session3_lab/judge_review.py와 다름')
+
+        def fresh(name):
+            dst = self.tmp / 'practical' / name / folder.name
+            shutil.copytree(folder, dst, ignore=shutil.ignore_patterns('output', '__pycache__'))
+            return dst
+
+        branches = {}
+        for branch in A.ORDERS:
+            f = fresh(f'branch_{branch}')
+            L.fill('judge', f, self.data, branch, course='실전반')
+            self.feature(f, 'write')
+            _, out, blocks = self.feature(f, 'review')
+            code, chk = run(f, '-m', 'app.utils.check')
+            judged = json.loads((f / 'output/judgement.json').read_text(encoding='utf-8'))
+            got = json.loads((f / 'output/action_review.json').read_text(encoding='utf-8'))
+            event = next(e for e in judged['events'] if e['id'] == A.REVIEW_ALARM)
+            branches[branch] = {'받는 사람': got['reader'], '1순위': got['top'], '후보 차례': [c['sop'] for c in got['candidates']],
+                                '비교값 없는 후보': [c['sop'] for c in got['candidates'] if c['comparison'] is None], '검사기': f'exit {code}',
+                                '카드 수': sum(len(b['items']) for b in blocks if b['kind'] == 'cards')}
+            if got['reader'] != A.READER[branch] or got['top'] != [A.TOPS[A.REVIEW_ALARM][branch]] or got['top'] != event['top']:
+                self.fail(f'실전반 판 {branch}: 검토 결과의 받는 사람 {got["reader"]} · 1순위 {got["top"]}가 강사 참조({A.READER[branch]} · {A.TOPS[A.REVIEW_ALARM][branch]}) · 판정 결과({event["top"]})와 다름')
+            if sorted(c['sop'] for c in got['candidates']) != sorted(c['sop'] for c in event['candidates']) or code or '구조 검사 통과' not in chk:
+                self.fail(f'실전반 판 {branch}: 검토 결과의 후보가 판정 결과와 다르거나 검사기 통과 아님\n{chk[:600]}')
+        rec['갈래마다 조치 검토 결과'] = branches
+        if branches[A.BASE_ORDER]['1순위'] == branches['경고뒤로']['1순위']:
+            self.fail('실전반 판: 두 갈래의 검토 결과 1순위가 같음 — 고른 기준이 받는 사람의 한 장에 드러나지 않는다')
+
+        def csv_edit(f, fn):
+            p = f / 'app/features/action_review.csv'
+            lines = p.read_text(encoding='utf-8').splitlines()
+            p.write_text('\n'.join(fn(lines)) + '\n', encoding='utf-8', newline='\n')
+
+        stops = {}
+        f = fresh('before_write')
+        L.fill('judge', f, self.data, course='실전반')
+        code, out, _ = self.feature(f, 'review', ok=False)
+        stops['write 전에 review'] = {'exit': code, '멈춤': code != 0 and 'python run.py write' in out}
+        cases = {'후보 한 줄 빠짐': (lambda ls: ls[:-1], '의 줄이 없습니다'),
+                 '경보 둘': (lambda ls: ls[:-1] + [ls[-1].replace(A.REVIEW_ALARM, 'ALT-hyd03-0299-374a', 1)], '경보 칸은 모든 줄이 같은 값 하나'),
+                 '근거 꼴 어긋남': (lambda ls: ls[:-1] + [ls[-1].rsplit(',', 1)[0] + ',sop.json 646줄'], 'action_review.csv:'),
+                 '추가 확인 빈칸': (lambda ls: ls[:-1] + [','.join(x if i != 3 else '' for i, x in enumerate(next(csv.reader([ls[-1]]))))], '추가_확인 칸이 비어'),
+                 '없는 후보': (lambda ls: ls[:-1] + [ls[-1].replace('SOP-COOL-', 'SOP-COOL-9', 1)], '조치 후보가 아닙니다')}
+        for label, (fn, needle) in cases.items():
+            f = fresh(f'stop_{len(stops)}')
+            L.fill('judge', f, self.data, course='실전반')
+            self.feature(f, 'write')
+            csv_edit(f, fn)
+            code, out, _ = self.feature(f, 'review', ok=False)
+            stops[label] = {'exit': code, '멈춤': code != 0 and needle in out}
+        rec['어긋난 입력에서 review가 짚고 멈춤'] = stops
+        for label, r in stops.items():
+            if not r['멈춤']:
+                self.fail(f'실전반 판: 「{label}」인데 review가 짚고 멈추지 않음')
+        damaged = {}
+        for label, fn, needle in (('판정 바꿈', lambda r: r['candidates'][0].update(status='제외' if r['candidates'][0]['status'] == '허용' else '허용'), '의 판정'),
+                                  ('추가 확인 비움', lambda r: r['candidates'][0].update(check=''), '추가로 확인할 것이 비어'),
+                                  ('후보 하나 뺌', lambda r: r['candidates'].pop(), '의 후보'),
+                                  ('1순위 바꿈', lambda r: r.update(top=['SOP-COOL-13']), '1순위')):
+            f = fresh(f'damage_{len(damaged)}')
+            L.fill('judge', f, self.data, course='실전반')
+            self.feature(f, 'write')
+            self.feature(f, 'review')
+            p = f / 'output/action_review.json'
+            r = json.loads(p.read_text(encoding='utf-8'))
+            fn(r)
+            p.write_text(json.dumps(r, ensure_ascii=False), encoding='utf-8')
+            code, out = run(f, '-m', 'app.utils.check')
+            damaged[label] = {'exit': code, '잡음': code != 0 and needle in out}
+            if not damaged[label]['잡음']:
+                self.fail(f'실전반 판 검사기: 「{label}」을 잡지 않음(exit {code})\n{out[:600]}')
+        rec['검사기 고의 손상(조치 검토 결과)'] = damaged
+        archive = pdest / (folder.name + '-completed.zip')
+        target = self.tmp / 'practical_completed'
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(target)
+            packed = {n: z.read(n) for n in z.namelist() if n.startswith(folder.name + '/output/')}
+        done = target / folder.name
+        shutil.rmtree(done / 'output')
+        codes = {cmd: run(done, 'run.py', cmd, '--no-open')[0] for cmd in L.runs('judge', '실전반')}
+        same = {n.split('/', 1)[1]: (done / n.split('/', 1)[1]).read_bytes() == data for n, data in packed.items() if not n.endswith(('result.html', 'result.json'))}
+        rec['완성본 새 폴더'] = {'zip sha256': sha(archive.read_bytes()), '명령 exit': codes, '동봉 결과와 같은 바이트': same}
+        if any(codes.values()) or not same or not all(same.values()) or 'action_review.json' not in ' '.join(same):
+            self.fail(f'실전반 판 완성본 새 폴더: exit {codes} · 같은 바이트 {same}')
+        secret = [c[0] for c in A.REVIEW_CHECKS.values()]      # 받는 사람 이름(설비보전팀장 · 야간 운전원)은 원자료에도 있는 말이라 세지 않는다
+        leaks = [f'{p.relative_to(folder).as_posix()}: 「{w}」' for p in sorted(folder.rglob('*')) if p.is_file() and p.suffix != '.pyc'
+                 for w in LEAK_WORDS + secret if w in p.read_text(encoding='utf-8-sig')]
+        guide = (pdest / (folder.name + '_guide.html')).read_text(encoding='utf-8')
+        rec['학생 폴더 경계'] = {'강사 참조 문장 · 금지 낱말': leaks, '가이드에 얹은 단계': '조치 검토 결과로 넘기기' in guide,
+                            '가이드의 python run.py review': guide.count('python run.py review')}
+        if leaks or '조치 검토 결과로 넘기기' not in guide:
+            self.fail(f'실전반 판: 학생 폴더에 강사 참조 문장 · 금지 낱말 {leaks} 또는 가이드에 얹은 단계 없음')
+        self.report['실전반_판'] = rec
+
+
+def run_all(dest, tmp, fail, report, practical=None):
     t = Trials(dest, tmp, fail, report)
     t.inputs()
     c, j = t.criteria(), t.judge()
     t.chain(c, j)
     t.damages(t.completed())
     t.boundary()
+    if practical:
+        t.practical(practical)

@@ -12,31 +12,6 @@
       "entry": "neo4j"
     },
     {
-      "id": "practical-02-conditions",
-      "course": "실전반",
-      "session": "온라인 02회차",
-      "title": "작업 기준의 복합 조건과 예외를 조치 조건표로 표현하기",
-      "version": "v4-project",
-      "folder": "condition-table-lab",
-      "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/condition-table-lab.zip",
-      "sha256": "966025063f29c443330fd29d084aaf227ede673bdcf6ea7ab6d429367f4b5129",
-      "guide_steps": [
-        "폴더 열고 자료 확인하기",
-        "Codex와 자료 파악하기",
-        "요구와 기대 판정 정하기",
-        "조건표 규칙 만들기",
-        "출처가 확인되지 않는 규칙 정하기",
-        "남은 후보와 실행 승인 적기",
-        "구조 확인하기",
-        "저장하고 다시 확인하기"
-      ],
-      "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/condition-table-lab_guide.html",
-        "sha256": "ee5191c21939d787cac42dd4f7cbd739f60909b853ecc0e7ee95bee4f2a37491"
-      }
-    },
-    {
       "id": "practical-02-graph",
       "course": "실전반",
       "session": "온라인 02회차",
@@ -111,32 +86,6 @@
       "sha256": "6741afeeca125e57b3274cc965b1f22e85c9183ed08136e3c54dc02c66c511ff"
     },
     {
-      "id": "practical-03-review",
-      "course": "실전반",
-      "session": "온라인 03회차",
-      "title": "판정·성과 비교를 조치 검토 결과로 완성하기",
-      "version": "v4-project",
-      "folder": "action-review-lab",
-      "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-review-lab.zip",
-      "sha256": "0d9885eb4e1b467003eec088ac54a8616efa8c77afac09b7258b34f92efbc28d",
-      "guide_steps": [
-        "폴더 열고 자료 확인하기",
-        "Codex와 원천 기록 파악하기",
-        "기대 판정 먼저 적기",
-        "끊긴 카운터 기록의 값 정하기",
-        "견줄 후보 정하기",
-        "비교 기준 문장과 검토 결과 쓰기",
-        "검토 결과로 사례 검증하기",
-        "구조 확인하기",
-        "저장하고 다시 확인하기"
-      ],
-      "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-review-lab_guide.html",
-        "sha256": "0bc3a282b8cb5a70b324c395c68013f7c9db91e6d13e502ffab8bbe30b797cd6"
-      }
-    },
-    {
       "id": "practical-03-extract",
       "course": "실전반",
       "session": "온라인 03회차",
@@ -161,6 +110,32 @@
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/condition-extract-lab_guide.html",
         "sha256": "9d6865b14cd134223f12665f378407738702dfe67e7dccc10c1710893ea54611"
+      }
+    },
+    {
+      "id": "practical-03-judge",
+      "course": "실전반",
+      "session": "온라인 03회차",
+      "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
+      "version": "p1-lab",
+      "folder": "judgement-lab",
+      "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab.zip",
+      "sha256": "819d7a36b0331a65cf9e3742541ac1f1b567d07b205c37b41d42d38646d8d705",
+      "guide_steps": [
+        "폴더 열고 자료 확인하기",
+        "Codex에게 물어 경보 표와 조치 기준 파악하기",
+        "사례 다섯 종류의 기대 판정 정하기",
+        "결정표로 판정하기: 적용 대상과 확인되지 않은 조건",
+        "손익으로 견주기: 무엇을 1순위로 내줄지 정하기",
+        "비교값과 정책 점수: 비교 기준 문장 쓰기",
+        "사례 대조로 검증하기",
+        "조치 검토 결과로 넘기기: 받는 사람이 무엇을 더 확인할지 정하기",
+        "저장하고 다시 확인하기"
+      ],
+      "layout": "project",
+      "guide_file": {
+        "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab_guide.html",
+        "sha256": "ddb2fae13e86d0a357cb34ee406feb1d34dcca0fc723cd43bbbd0b829fb6daf6"
       }
     },
     {
@@ -290,7 +265,7 @@
       "version": "v7-lab",
       "folder": "action-criteria-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/action-criteria-lab.zip",
-      "sha256": "72d62c925a4e233d690a161435bb9d9ca4144762a5ae2836d3c1c847540bee47",
+      "sha256": "06190f63ba2b3b3887ae8ab3b208819f90b572756622359c8f70794a381a08f4",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 매뉴얼과 결정표 파악하기",
@@ -316,7 +291,7 @@
       "version": "v7-lab",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "1f46aac93a680d1466c8f592f2db3ad4c97d88115159430caa0ac08cc12b5a01",
+      "sha256": "c8a4e3269f5cc740a6f775d640d953cdfd31362633adbd1a4bf4ed0ced6a80c4",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 경보 표와 조치 기준 파악하기",
@@ -330,7 +305,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "b159f5a4e5b00f11b06f5358fab7dfae4b70088a41978e74a418c41f0458c806"
+        "sha256": "4b97f3486c695170f4205bece01d7485cb822c9462bc92f7a588f26082de7ebb"
       }
     },
     {

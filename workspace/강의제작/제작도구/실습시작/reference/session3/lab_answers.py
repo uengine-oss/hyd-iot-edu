@@ -342,3 +342,45 @@ def judge_fill(branch, data, templates):
             '비교 기준 문장': (STATEMENT, f'data/metrics/metric_definitions.md:{metric}', '')}),
         'review.md': REVIEW,
     }
+
+
+# ───────────── 실전반 판의 얹은 단계 — 조치 검토 결과 ─────────────
+# 고른 경보: 두 기준에서 1순위가 갈리고(TOPS), 팬 최대 운전과 부하 80 %는 예측 유온이 비어 경고 규칙이 확인되지 않은 조건으로 남아 비교값을 내지 못하는 경보.
+REVIEW_ALARM = 'ALT-hyd02-0172-54a5'
+READER = {'비교값순': '설비보전팀장', '경고뒤로': '야간 운전원'}
+# 후보마다 받는 사람이 더 확인할 것(손으로 정함)과 그 근거를 찾을 자리 — (파일, 그 SOP 블록 안에서 찾을 줄 머리)
+REVIEW_CHECKS = {
+    'SOP-COOL-11': ('팬은 이미 100 %라 새로 내릴 명령이 없다. 예측 유온이 55 ℃ 이상이라 경보가 풀리지 않을 수 있으니 15분 재관측에서 유온이 55 ℃ 미만으로 내려오는지 본다',
+                    'criteria/sop.json', '"15분 재관측으로 HM-8.6 회복 판정을 한다.'),
+    'SOP-COOL-12': ('이 후보의 조치 후 예측 유온이 비어 있어 경고 규칙을 가리지 못했고 비교값도 없다. 예측 값을 다시 받기 전에는 고르지 않는다',
+                    'alarms.csv', None),
+    'SOP-COOL-13': ('부하 70 %로 낮추는 동안 납기 손실이 생기고 핀 세척은 야간에 한다. 운전 모드가 REMOTE_AUTO인지와 15분 재관측 회복을 본다',
+                    'criteria/sop.json', '"PLC 운전 모드가 REMOTE_AUTO인지 확인한다.'),
+    'SOP-COOL-14': ('설비를 세우고 LOCAL 전환 뒤 잠금(LOTO)을 걸어야 한다. 정지할 시간을 생산과 맞추고 설비보전팀장 승인을 받은 뒤, 재가동하면 냉각 효율이 80 % 이상인지 본다',
+                    'criteria/sop.json', '"승인은 설비보전팀장이 한다.'),
+}
+
+
+def sop_block_line(sop_text, sop_id, start):
+    """sop.json 글에서 그 SOP의 블록(「"id": "<sop_id>"」 줄 뒤 다음 SOP 앞) 안에서 start로 시작하는 첫 줄의 번호."""
+    lines = sop_text.splitlines()
+    begin = next(no for no, x in enumerate(lines, 1) if x.strip().startswith(f'"id": "{sop_id}"'))
+    for no in range(begin + 1, len(lines) + 1):
+        x = lines[no - 1].strip()
+        if x.startswith('"id": "SOP-'):
+            break
+        if x.startswith(start):
+            return no
+    raise ValueError(f'sop.json의 {sop_id} 블록에 「{start}」로 시작하는 줄이 없습니다.')
+
+
+def review_fill(branch, data, template):
+    """실전반 판의 app/features/action_review.csv 채움. data에는 'criteria/sop.json'(제공 조치 기준 글)도 있어야 한다."""
+    rows = []
+    for sop, (check, where, start) in REVIEW_CHECKS.items():
+        if where == 'alarms.csv':
+            cited = f'data/alarms.csv:{case_line(data["alarms.csv"], REVIEW_ALARM)}'
+        else:
+            cited = f'data/{where}:{sop_block_line(data[where], sop, start)}'
+        rows.append([REVIEW_ALARM, READER[branch], sop, check, cited])
+    return csv_text(comment(template), ['경보', '받는_사람', '후보', '추가_확인', '근거'], rows)

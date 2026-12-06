@@ -1,9 +1,14 @@
+import sys
+
+# 출력은 늘 UTF-8로 쓴다 — 한국어 Windows에서 AI가 이 명령을 대신 실행하면 파이썬이 cp949로 써서 한글이 깨지고 「—」 같은 글자에서 멈춘다.
+for _stream in (sys.stdout, sys.stderr):
+    _stream.reconfigure(encoding='utf-8')
 import hashlib as _h
 _PROVIDED = {
- "app/ui/render.py": "f2a80ab6f2d359d26b9610dadab032638decd2496da7a9aac143a1a704320c64",
+ "app/ui/render.py": "2fd40db2f39dcc9e53c288110867f2fe029e284f3cdd3efb6f0b28c3cd596573",
  "app/utils/actions.py": "c8aa086eb56f9487e0ffb80480b1484284a720eb0f8d0743331715905a1e744c",
  "app/utils/compare.py": "67fd114a29c0633548742f538259d9ff61ea39f795491226004fc06a377b3f8e",
- "app/utils/results.py": "1c5b0596745e9ac1e9b7f06d84c7463d99720597edcf46801d32a51e640ae86b",
+ "app/utils/results.py": "38e1c6eccccb7188e88c08f78847cf9fc9cd0736483a3d09a0fe6e7daebda2cf",
  "app/utils/rules.py": "c6779f7040e9387f293889d96406026add6804c565451d0bae5b9e0c9f7592cb",
  "data/alarms.csv": "c0a2c153ca2e06dfd99b75d047b6c06ff58c204c9be3db15c836e854620e6af2",
  "data/contract.md": "d549398f0458d116c20c805f26224464f3e6f3b95c3e58cffe5e370a23e4c8c9",
@@ -15,7 +20,7 @@ _PROVIDED = {
  "data/metrics/candidate_settings.csv": "0856825d67964bb59aabaaa7edd5982aa830f71c5e543758e2461f43d7a9172c",
  "data/metrics/metric_definitions.md": "3a85d683a8fd99f515bbde90a9c6cf3622af4e253b238ec5607c3c92f6369758",
  "data/night_operation_rule.md": "4987c0c23595fe46d16557069f1d02969509122fb8d088429537c37b9327c53b",
- "run.py": "a2be7676a114229a2f866a562d53df8f281f5acba64e724816df9cb0a78f1878"
+ "run.py": "719e59ea92ccad25b31355ef67fd096c0ff47751ae8cbb0944420d185f38d10f"
 }
 def provided_errors(root):
     out = []

@@ -1,8 +1,13 @@
+import sys
+
+# 출력은 늘 UTF-8로 쓴다 — 한국어 Windows에서 AI가 이 명령을 대신 실행하면 파이썬이 cp949로 써서 한글이 깨지고 「—」 같은 글자에서 멈춘다.
+for _stream in (sys.stdout, sys.stderr):
+    _stream.reconfigure(encoding='utf-8')
 import hashlib as _h
 _PROVIDED = {
- "app/ui/render.py": "f2a80ab6f2d359d26b9610dadab032638decd2496da7a9aac143a1a704320c64",
+ "app/ui/render.py": "2fd40db2f39dcc9e53c288110867f2fe029e284f3cdd3efb6f0b28c3cd596573",
  "app/utils/actions.py": "fb48cc555e4a4da6808b127ae7dd888eaa7875898b3e3efb372a57c7a852cc45",
- "app/utils/results.py": "1c5b0596745e9ac1e9b7f06d84c7463d99720597edcf46801d32a51e640ae86b",
+ "app/utils/results.py": "38e1c6eccccb7188e88c08f78847cf9fc9cd0736483a3d09a0fe6e7daebda2cf",
  "app/utils/rules.py": "c6779f7040e9387f293889d96406026add6804c565451d0bae5b9e0c9f7592cb",
  "app/utils/sop.py": "361f1d4a0fa66a484157410c398cb82ae09b1111daf5e6a04810e85c55853ac7",
  "data/check_cases.csv": "ffc80773a38a6a2d03f8ddc8696d16aeb710075f40e2e23ef1b492b37d561e34",
@@ -14,7 +19,7 @@ _PROVIDED = {
  "data/model/provenance.md": "f07514b7f42623a25f9cb76e0e854cdefb4ba82ad3829c4c6a111f3454817e1f",
  "data/model/schema.json": "75eed2fd8db15ad1c27925aee0c9cbc41318b876701d7bc319773e54d37909a2",
  "data/targets.csv": "9c1c14f12f3e19988ae6498b2f8b652bc6124f72cb4725101362f689d63d196a",
- "run.py": "a2be7676a114229a2f866a562d53df8f281f5acba64e724816df9cb0a78f1878"
+ "run.py": "719e59ea92ccad25b31355ef67fd096c0ff47751ae8cbb0944420d185f38d10f"
 }
 def provided_errors(root):
     out = []

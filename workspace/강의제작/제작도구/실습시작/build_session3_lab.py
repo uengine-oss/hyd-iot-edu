@@ -1,6 +1,7 @@
-"""통합반 3회차 두 랩(v5-lab) — 조치 기준 만들기 action-criteria-lab · 판단 기능 만들기 judgement-lab. 지정한 랩 하나만 만든다.
+"""3회차 두 랩 — 조치 기준 만들기 action-criteria-lab · 판단 기능 만들기 judgement-lab. 지정한 랩 하나만 만든다.
 
-build_session3_projects.py criteria|judge가 이 파일을 부른다(실전반 두 랩 conditions · review는 그 파일의 옛 경로 그대로).
+build_session3_projects.py criteria|judge|review가 이 파일을 부른다. 실전반 판(review)은 판단 기능 랩과 같은 생성기 · 같은 자료 · 같은 단계에
+끝 한 단계 「조치 검토 결과」(빈 틀 action_review.csv · 제공 코드 session3_lab/judge_review.py)만 얹은 판이다(코딩랩 K-10). 조치 기준 랩은 실전반도 통합반 ZIP을 그대로 받는다.
 - 자료: data_session3_lab.py(원자료 코어의 부분 — 실습 랩 규모). 제공 설비 모델은 통합 2회차 그래프 랩과 같은 생성기 함수에서 받는다
   (build_labs.reference_model · GRAPH_LAB_INPUT['통합반'] · student_schema · session2_project.convert — 산출물/ 폴더를 입력으로 읽지 않는다).
 - 제공 코드: session3_lab/의 파일을 그대로 학생 폴더 app/utils/에 쓴다(그 폴더의 파일이 곧 학생 파일). 결과 화면 · run.py는 2회차 새 구조와 같은 원본.
@@ -30,9 +31,10 @@ import lab_answers as A  # noqa: E402
 VERSION = 'v7-lab'   # 2026-11-19: 장난감 시험 · 학생 역 리허설(판정/리허설_i3v6_*.md) 고침 — 이유 없는 부탁은 결정이 아님(AGENTS), 근거 칸 꼴 검사, 결정 전에도 비교값 보기, 가이드 문장. 앞 판 v6-lab 2026-11-19: 독립 검토(판정/검토_통합3_*_v5.json) 고침 — 쿨러 핀 세척 예측을 덱 · 사실표와 같게, 복수 조건 규칙, 기대를 걸린 규칙까지 대조, 「쓰는 사람에 따라 갈리는 답」을 1순위로 내줄 기준으로. 앞 판 v5-lab 2026-11-18: 실습 랩 규모로 다시 만듦(코딩랩 K-3) — 제공 설비 모델은 2회차 v31의 다섯 대, 정할 지점은 랩마다 하나, 이름은 3회차 덱과 장부. 작업 2026-11-17_코딩랩-원리중심-학생결정자
 SRC = HERE / 'session3_lab'
 WORK = ROOT / '작업/검사/session3-projects'
-DEST = F.OUT / '통합반/실습/03회차/랩'
+PRACTICAL_VERSION = 'p1-lab'   # 2026-12-07: 실전반 판 — 통합반 판단 기능 랩 v7-lab에 끝 한 단계(조치 검토 결과)만 얹음(사용자 2026-12-06 「통합반 베이스에 응용활용만 더하면」). 작업 2026-12-07_실전반-응용얹기-리허설
+DEST = {'통합반': F.OUT / '통합반/실습/03회차/랩', '실전반': F.OUT / '실전반/실습/03회차/랩'}
 PROJECT = {'criteria': 'action-criteria-lab', 'judge': 'judgement-lab'}
-ID = {'criteria': 'integrated-03-criteria', 'judge': 'integrated-03-judge'}
+ID = {('통합반', 'criteria'): 'integrated-03-criteria', ('통합반', 'judge'): 'integrated-03-judge', ('실전반', 'judge'): 'practical-03-judge'}
 TITLE = {'criteria': '작업 절차와 판단 조건을 연결해 조치 기준 만들기', 'judge': '설비 조건별 최적의 조치를 비교하는 판단 기능 만들기'}
 MARK = F.MARK
 DECISIONS_HEAD = (f'# {MARK} — 원자료만으로 하나로 정해지지 않아 내가 정하는 지점마다 한 줄. 이 # 줄들은 지우지 않아도 됩니다.\n'
@@ -106,6 +108,30 @@ EXTRA_RULES = {
               + B2.NOT_DECIDED.format(files='`compare_rule.py`') + '\n' + KEEP_HEAD +
               '- 이번 범위 밖: 결정표와 SOP 구조(`data/criteria/`)를 고치는 일, 비교 산식을 바꾸는 일, 실제 설비 조작과 실행 승인.'),
 }
+REVIEW_TEMPLATE = F.blank_csv(['경보', '받는_사람', '후보', '추가_확인', '근거'],
+                              '고른 경보 하나의 조치 후보마다 한 줄(제외된 후보도) · 경보 = data/alarms.csv의 경보_ID(모든 줄 같은 값) · '
+                              '받는_사람 = 이 검토 결과를 받아 쓰는 사람(모든 줄 같은 값) · 후보 = 그 경보의 조치 후보 SOP ID · '
+                              '추가_확인 = 받는 사람이 이 후보를 쓰거나 넘기기 전에 더 확인할 것 한 줄 · ' + EVIDENCE_CELL)
+REVIEW_RULES = ('\n- 마지막 단계 「조치 검토 결과」: `app/features/action_review.csv`에는 학생이 고른 경보 하나의 조치 후보마다 한 줄(제외된 후보도), 학생이 대화에서 정한 받는 사람과 추가 확인만 적는다'
+                '(학생이 보고 받아들인 추천도 된다). 판정 · 이유 · 출처 · 비교값 · 담당 역할은 `python run.py review`가 `output/judgement.json`과 조치 기준에서 옮기므로 이 파일에 다시 적지 않는다. '
+                '`output/action_review.json` · `output/action_review.md`는 그 명령이 쓴다. 직접 쓰지 않는다. 경보 칸은 `data/alarms.csv`의 경보_ID, 후보 칸은 SOP ID를 그대로 쓴다.')
+REVIEW_CONTRACT = '''
+## output/action_review.json · output/action_review.md
+
+`python run.py review`가 고른 경보 하나의 판정을 받는 사람이 읽는 한 장으로 씁니다. `.md`는 같은 내용을 사람이 읽는 글로 쓴 것입니다.
+
+- `alarm` · `asset` · `reader`(받는 사람) · `top`(1순위) · `decision`(1순위로 내준 기준) · `note`(1순위는 실행 승인이 아니라는 안내)
+- `candidates`: 후보마다 `sop` · `name` · `status`(허용 · 제외) · `place`(내줄 차례) · `reasons`(걸린 규칙과 확인되지 않은 조건) · `sources`(규칙의 출처와 SOP의 절) ·
+  `comparison`(비교값) · `held_back`(1순위로 내주지 않고 뒤에 둔 까닭) · `not_compared`(비교값을 내지 못한 까닭) · `role`(담당 역할) · `check`(추가로 확인할 것) · `evidence`(그 근거 줄)
+'''
+REVIEW_ANCHOR = "if errors:\n    print('\\n'.join(errors))"
+REVIEW_CHECK = ("review_path = root / 'output/action_review.json'\n"
+                "if review_path.is_file():      # 마지막 단계 「조치 검토 결과」를 썼으면 그 모양도 본다\n"
+                "    from app.utils import review as RV  # noqa: E402\n"
+                "    errors += RV.check_output(out, json.loads(review_path.read_text(encoding='utf-8')))\n")
+REVIEW_TAIL = ("\n\n# 마지막 단계 「조치 검토 결과」(app/utils/review.py)\n"
+               "from app.utils.review import review as _review  # noqa: E402\n\n"
+               "COMMANDS['review'] = ('조치 검토 결과', _review)\n")
 CONTRACT = {
     'criteria': '''# 결과 파일의 꼴
 
@@ -160,6 +186,17 @@ MODEL_NOTE = '''# 제공된 설비 모델
 '''
 JUDGE_DATA = ('hm8_manual.md', 'night_operation_rule.md', 'alarms.csv', 'metrics/metric_definitions.md', 'metrics/business_values.json', 'metrics/candidate_settings.csv')
 RUNS = {'criteria': ['sop', 'relations', 'scope', 'rules', 'check'], 'judge': ['judge', 'compare', 'write', 'cases', 'check']}
+PRACTICAL_RUNS = ['judge', 'compare', 'write', 'cases', 'review', 'check']
+
+
+def practical_of(course):
+    if course not in DEST:
+        raise ValueError(f'과정은 통합반 · 실전반 가운데 하나입니다(지금: {course}).')
+    return course == '실전반'
+
+
+def runs(kind, course='통합반'):
+    return PRACTICAL_RUNS if practical_of(course) else RUNS[kind]
 
 
 def write(path, text, bom=False):
@@ -178,21 +215,31 @@ def model_files():
     return out
 
 
-def provided(kind, folder):
+def provided(kind, folder, practical=False):
     utilities, ui = B2.result_sources()
     write(folder / 'app/utils/results.py', utilities)
     write(folder / 'app/ui/render.py', ui)
     names = {'criteria': ['rules.py', 'sop.py'], 'judge': ['rules.py', 'compare.py']}[kind]
     for name in names:
         write(folder / 'app/utils' / name, (SRC / name).read_text(encoding='utf-8'))
-    write(folder / 'app/utils/actions.py', (SRC / f'{kind}_actions.py').read_text(encoding='utf-8'))
+    actions = (SRC / f'{kind}_actions.py').read_text(encoding='utf-8')
+    if practical:
+        actions = actions.rstrip('\n') + REVIEW_TAIL
+        write(folder / 'app/utils/review.py', (SRC / 'judge_review.py').read_text(encoding='utf-8'))
+    write(folder / 'app/utils/actions.py', actions)
     write(folder / 'run.py', B2.run_source())
 
 
-def checker(kind, folder):
+def checker(kind, folder, practical=False):
     names = sorted(p.relative_to(folder).as_posix() for p in student_files(folder)
                    if p.relative_to(folder).as_posix().startswith(('app/ui/', 'app/utils/', 'data/')) or p.name == 'run.py')
-    write(folder / 'app/utils/check.py', F.provided_guard(folder, names) + (SRC / f'{kind}_check.py').read_text(encoding='utf-8'))
+    body = (SRC / f'{kind}_check.py').read_text(encoding='utf-8')
+    if practical:
+        if body.count(REVIEW_ANCHOR) != 1:
+            raise ValueError(f'session3_lab/{kind}_check.py: 조치 검토 결과 검사를 끼울 자리({REVIEW_ANCHOR!r})가 한 곳이 아닙니다.')
+        body = body.replace(REVIEW_ANCHOR, REVIEW_CHECK + REVIEW_ANCHOR)
+    # 출력 글자표 — Codex가 이 검사를 대신 돌려도 한글이 깨지거나 「—」에서 멈추지 않게(코딩랩 「함정」)
+    write(folder / 'app/utils/check.py', 'import sys\n\n' + F.UTF8_OUT + F.provided_guard(folder, names) + body)
 
 
 def run(folder, commands):
@@ -205,19 +252,24 @@ def run(folder, commands):
     return logs
 
 
-def fill(kind, folder, data, branch=None):
-    """강사 참조 한 갈래로 app/features를 채운다."""
+def fill(kind, folder, data, branch=None, course='통합반'):
+    """강사 참조 한 갈래로 app/features를 채운다. 실전반 판은 마지막 단계의 action_review.csv도 채운다."""
     fn, base = (A.criteria_fill, A.BASE_SCOPE) if kind == 'criteria' else (A.judge_fill, A.BASE_ORDER)
     if kind == 'judge':      # 근거 줄을 제공 조치 기준의 실제 줄로 적는다
         data = {**data, **{f'criteria/{n}': (Path(folder) / 'data/criteria' / n).read_text(encoding='utf-8') for n in ('decision_table.csv', 'sop.json')}}
     for name, text in fn(branch or base, data, TEMPLATES[kind]).items():
         write(Path(folder) / 'app/features' / name, text)
+    if practical_of(course):
+        write(Path(folder) / 'app/features/action_review.csv', A.review_fill(branch or base, data, REVIEW_TEMPLATE))
 
 
-def build(kind, folder, data, work, guide=True):
+def build(kind, folder, data, work, guide=True, course='통합반'):
     """랩 하나를 folder에 쓴다. 돌려주는 값 = 가이드 단계 목록. guide=False면 가이드를 쓰지 않는다(다른 랩의 제공 입력을 만들 때)."""
     import session3_lab_guides as G
     folder = Path(folder)
+    practical = practical_of(course)
+    if practical and kind != 'judge':
+        raise ValueError('실전반 판은 판단 기능 랩(judge)만 있습니다. 조치 기준 랩은 실전반도 통합반 ZIP을 받습니다(코딩랩 K-10).')
     if kind == 'criteria':
         for name in ('hm8_manual.md', 'decision_table_export.txt', 'targets.csv', 'failure_modes.csv', 'check_cases.csv'):
             write(folder / 'data' / name, data[name])
@@ -236,24 +288,27 @@ def build(kind, folder, data, work, guide=True):
         write(folder / 'data/criteria/decision_table.csv', table.replace(f'# {MARK} — ', '# 제공 조치 기준의 결정표 — ', 1))      # 채워서 주는 표가 스스로를 빈 틀이라 부르지 않게
         write(folder / 'data/criteria/sop.json', (base / 'output/sop.json').read_text(encoding='utf-8'))
         write(folder / 'data/criteria/provenance.md', PROVENANCE)
-    write(folder / 'data/contract.md', CONTRACT[kind], bom=True)
+    write(folder / 'data/contract.md', CONTRACT[kind] + (REVIEW_CONTRACT if practical else ''), bom=True)
     for name, text in TEMPLATES[kind].items():
         write(folder / 'app/features' / name, text)
-    provided(kind, folder)
-    write_metadata(folder, TITLE[kind], G.PURPOSE[kind], extra_rules=EXTRA_RULES[kind])
-    checker(kind, folder)
-    steps = G.steps(kind)
+    if practical:
+        write(folder / 'app/features/action_review.csv', REVIEW_TEMPLATE)
+    provided(kind, folder, practical)
+    write_metadata(folder, TITLE[kind], G.purpose(kind, practical), extra_rules=EXTRA_RULES[kind] + (REVIEW_RULES if practical else ''))
+    checker(kind, folder, practical)
+    steps = G.steps(kind, practical)
     if guide:
-        F.write_guide(folder, G.render(TITLE[kind], G.PURPOSE[kind], steps), ai_turns=sum(int(s['ai']) for s in steps))
+        F.write_guide(folder, G.render(TITLE[kind], G.purpose(kind, practical), steps), ai_turns=sum(int(s['ai']) for s in steps))
     return steps
 
 
-def validate(kind, folder, steps):
+def validate(kind, folder, steps, course='통합반'):
     issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
     if issues:
         raise ValueError(issues)
     pack(folder)
-    item = entry(ID[kind], '통합반', '온라인 03회차', TITLE[kind], VERSION, folder, guide_steps=[s['name'] for s in steps])
+    item = entry(ID[(course, kind)], course, '온라인 03회차', TITLE[kind], PRACTICAL_VERSION if practical_of(course) else VERSION, folder,
+                 guide_steps=[s['name'] for s in steps])
     from verify_packages import check_zip, verify_lab
     problems = check_zip(folder.with_suffix('.zip'), folder)[0]
     if problems:
@@ -262,16 +317,16 @@ def validate(kind, folder, steps):
     return item
 
 
-def completed(kind, starter, destination, work, data):
+def completed(kind, starter, destination, work, data, course='통합반'):
     """학생용 완성본(실습 ZIP 밖의 별도 묶음) — 강사 참조 기본 갈래로 채워 실제로 실행한다. 유료 AI 호출 없음."""
     folder = Path(work) / 'completed' / starter.name
     shutil.copytree(starter, folder)
-    fill(kind, folder, data)
-    lines = '\n'.join(f'python run.py {c}' for c in RUNS[kind])
+    fill(kind, folder, data, course=course)
+    lines = '\n'.join(f'python run.py {c}' for c in runs(kind, course))
     write_metadata(folder, TITLE[kind] + ' · 완성본',
                    'AI 계정이 없거나 구현 중 막혔을 때 실행해 보는 묶음입니다. 정할 지점마다 한 가지를 골라 적용했으며 고른 것과 이유는 app/features/decisions.csv에 있습니다.',
-                   command=lines, extra_rules=EXTRA_RULES[kind])
-    logs = run(folder, RUNS[kind])
+                   command=lines, extra_rules=EXTRA_RULES[kind] + (REVIEW_RULES if practical_of(course) else ''))
+    logs = run(folder, runs(kind, course))
     Path(destination).mkdir(parents=True, exist_ok=True)
     archive = Path(destination) / (starter.name + '-completed.zip')
     write_zip(archive, [(starter.name + '/' + p.relative_to(folder).as_posix(), p.read_bytes()) for p in student_files(folder)])
@@ -279,7 +334,8 @@ def completed(kind, starter, destination, work, data):
     return archive
 
 
-def generate(kind, dest=None, apply=False, with_completed=False):
+def generate(kind, dest=None, apply=False, with_completed=False, course='통합반'):
+    practical_of(course)
     data = D.build()
     WORK.mkdir(parents=True, exist_ok=True)
     if dest is not None:
@@ -290,26 +346,26 @@ def generate(kind, dest=None, apply=False, with_completed=False):
         if folder.exists():
             raise SystemExit('검증 폴더가 있습니다. 다른 --dest를 사용합니다.')
         with tempfile.TemporaryDirectory(dir=WORK, prefix='lab-') as temp:
-            steps = build(kind, folder, data, temp)
-            validate(kind, folder, steps)
+            steps = build(kind, folder, data, temp, course=course)
+            validate(kind, folder, steps, course)
             if with_completed:
-                completed(kind, folder, parent, temp, data)
+                completed(kind, folder, parent, temp, data, course)
         print(folder)
         return 0
     with tempfile.TemporaryDirectory(dir=WORK, prefix='publish-') as temp:
         source = Path(temp) / 'out' / PROJECT[kind]
-        steps = build(kind, source, data, temp)
-        validate(kind, source, steps)
-        archive = completed(kind, source, Path(temp) / 'done', temp, data) if with_completed else None
-        target = DEST / source.name
+        steps = build(kind, source, data, temp, course=course)
+        validate(kind, source, steps, course)
+        archive = completed(kind, source, Path(temp) / 'done', temp, data, course) if with_completed else None
+        target = DEST[course] / source.name
         if target.exists():
             shutil.rmtree(target)
         shutil.copytree(source, target)
         for suffix in ('_guide.html', '.zip'):
             shutil.copyfile(source.parent / (source.name + suffix), target.parent / (target.name + suffix))
-        register([validate(kind, target, steps)])
+        register([validate(kind, target, steps, course)])
         if archive:
-            done = DEST.parent / '완성본' / archive.name
+            done = DEST[course].parent / '완성본' / archive.name
             done.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(archive, done)
     print(target)
