@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 요약 직후: 이어 가기 전에 작업 폴더 스펙.md · 기록.md, workspace/강의제작/지침/공통.md와 그 일 문서(촬영이면 촬영/README.md와 그 도구 촬영준비.md)를 처음부터 끝까지 다시 읽는다.",
+            "command": "echo 요약 직후: 이어 가기 전에 작업 폴더 스펙.md와 기록.md(「지난 길」 앞까지), workspace/강의제작/지침/공통.md와 그 일 문서(영상은 영상.md와 영상_이론.md 또는 영상_실습.md, 촬영이면 촬영/README.md와 그 도구 촬영준비.md)를 처음부터 끝까지 다시 읽는다.",
             "statusMessage": "지침 다시 읽기"
           }
         ]

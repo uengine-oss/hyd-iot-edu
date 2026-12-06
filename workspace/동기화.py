@@ -2,7 +2,7 @@
 언제: 작업 폴더를 열 때 · 올리기 전후(순서 pull → commit → 바로 push) · 세션 시작 훅.
 명령: PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/동기화.py <아래 하나>
     시작 "제목"                         작업/<오늘>_<제목>/에 스펙.md · 기록.md 틀(클라우드는 커밋되는 근거/<오늘>_<제목>/에 — CLAUDE.md 7절)
-    status                            로컬 작업 자료와 workspace 끝의 차이
+    status [--자세히]                  열린 작업 폴더와, 로컬 작업 자료와 workspace 끝의 차이(개수만 — --자세히면 갈래마다 파일 20개까지)
     commit "메시지" [main 경로 …] [--만 workspace 경로 … | --만 --파일 <목록>]
                                       workspace = 지금 모습 그대로(--만이면 준 경로만), main = 준 경로만. origin이 앞서면 멈춘다.
                                       지침 · .claude · CLAUDE.md · AGENTS.md · workspace/README.md가 바뀌면 재편검사 오류 0일 때만 붙는다
@@ -11,12 +11,14 @@
                                       올리지 않은 커밋)은 디스크에 둔다 — 갈라졌으면 로컬 끝을 origin으로 옮기고 그 커밋 파일은 다음 commit에 들어간다.
                                       둘 다 바꾼 글 파일은 서로 다른 줄만 고쳤으면 세 판으로 합쳐 디스크에 두고(이 PC의 고침은 미커밋으로 남는다),
                                       같은 줄을 고쳤거나 글 파일이 아니면 아무것도 쓰지 않고 멈춘다
-    세션                               세션 시작 훅: 열린 작업 폴더의 상태 · 오래됨(STALE_DAYS일 넘게 안 바뀜) · origin보다 뒤처졌는지
+    세션 [--훅]                         세션 시작 훅(--훅이면 훅이 stdin으로 준 JSON을 읽는다): 다시 연 세션은 그 세션이 고친 작업 폴더만,
+                                      새 세션은 STALE_DAYS일 안에 바뀐 작업 폴더 이름만 보이고 나머지는 개수 한 줄 · origin보다 뒤처졌는지
     정리 [--실행]                       스펙.md 「상태: 끝」 작업 폴더를 지운다(--실행 없으면 목록만). 같은 이름의 연습 폴더와 그 안 랩 DB 연결 파일이
                                       가리키는 컨테이너(라벨 hyd.practice.id)도 익명 볼륨째 함께 지운다. 폴더 밖의 문서가 그 작업 폴더나 연습 폴더를
                                       가리키면 지우지 않는다. 상태 줄 꼴이 틀린 폴더가 하나라도 있으면 아무것도 지우지 않고 그 목록으로 실패한다
 - 작업 폴더: 작업/<날짜>_<제목>/와 근거/<날짜>_<제목>/(클라우드) 모두. 스펙.md에 `상태: 진행|중단|끝` 줄이 있어야 한다(STATES).
-  commit은 열린 작업 폴더의 기록.md에 `## 지금`이 둘 이상이거나 `~~` 취소선 항목이 남았으면 경고한다(기록은 고쳐 쓴다).
+  commit은 열린 작업 폴더의 기록.md에 `## 지금`이 둘 이상이거나, `~~` 취소선 항목이 남았거나, 「지금」 절이 NOW_WARN자를 넘으면 경고한다(기록은 고쳐 쓰고,
+  끝낸 경위는 `## 지난 길`로 옮긴다 — hyd-task 1절).
 - 연습 폴더: 학생 AI가 저장소 규칙 파일을 읽지 않게 저장소 밖에 두는 학생 경로 시험 자리 PRACTICE(CLAUDE.md 1절). 작업 하나가 만드는 연습 폴더는
   PRACTICE/<작업 폴더 이름>/ 아래에 둔다 — 리허설 준비 · 장난감 시험 · 계정 채팅 시험이 task_of로 그 자리를 잡고, 정리가 작업 폴더와 함께 지운다.
 - 받기(새 PC, main을 clone한 폴더에서, Git Bash): `git fetch origin workspace` → `git show origin/workspace:workspace/동기화.py > 동기화.py` →
@@ -64,6 +66,8 @@ INDEX_CFG = ("-c", "core.autocrlf=false", "-c", "core.splitIndex=false", "-c", "
 OLD_VERSION = re.compile(r"(?:[_-]v\d+|[_-]\d{8}|[_ -]?사본\d*| \(\d+\))$", re.I)
 STATES = ("진행", "중단", "끝")
 STALE_DAYS = 3
+NOW_WARN = 5000   # 기록.md 「지금」 절이 이보다 길면 경고만 한다 — 갈래 카드에 지난 경위가 쌓였다는 신호(맞춰야 할 숫자가 아니다)
+HOOK_STATE = ROOT / "작업" / "_훅"   # guide_gate.py가 세션마다 고친 작업 폴더를 적는 자리(<세션>__main.json의 「편집」)
 SPEC = """# {title}
 
 - 시작: {day} · 상태: 진행
@@ -72,8 +76,11 @@ SPEC = """# {title}
 ## 의도
 (왜 · 누구에게 무엇이 좋아지나)
 
-## 하는 일
-(하는 것 · 빼는 것과 까닭)
+## 편 카드
+- 무엇: (과정 · 회차 · 편이나 조각, 하는 것 · 빼는 것과 까닭)
+- 재료: (원자료와 다시 쓸 판 — 확정 판 · 음성 캐시 · 녹화 원본 · 구운 장 토막 · 쉼넣기 계획)
+- 목표: (목표 길이 · 확정받을 것 · 끝의 모양)
+- 다시 만들기: (편 전체를 다시 찍기 · 처음부터 다시 쓰기 · 음성 통째로 다시 사기 — 안 하면 「안 함」, 하면 공통 C-6 아래 칸을 해 본 결과와 사용자 승인 원문)
 
 ## 읽을 문서
 - 일 문서: (workspace/README.md 색인에서 고른 일 문서 — 덱 → 대본 → 영상처럼 단계가 이어지면 단계마다 하나 — 와 촬영이면 촬영/README.md와 그 도구의 촬영준비)
@@ -84,12 +91,17 @@ SPEC = """# {title}
 """
 LOG = """# {title} — 기록
 
-덧붙이지 않고 고쳐 쓴다. 절은 아래 다섯뿐이고, 인계는 「지금」 절을 다시 쓰는 것이다(덧대는 블록 · 취소선을 남기지 않는다).
+덧붙이지 않고 고쳐 쓴다. 새 세션은 「지난 길」 앞까지만 읽는다. 인계는 「지금」의 제 갈래 카드를 다시 쓰는 것이다(덧대는 블록 · 취소선을 남기지 않는다).
 
 ## 지금
-- 판: (지금 산출물의 커밋 또는 sha)
-- 맡은 사람: (이 일을 지금 맡은 세션 · 계정)
-- 다음 행동: {day} 시작 — (다음에 할 일 하나)
+(갈래 하나에 카드 하나 — 갈래가 하나면 카드도 하나다. 지난 경위는 쓰지 않고 「지난 길」로 옮긴다)
+### (갈래 이름) — (맡은 세션)
+- 판: (지금 산출물의 커밋 또는 sha와 어디까지 됐는지)
+- 다음 한 걸음: {day} 시작 — (바로 할 일 하나와 그 명령)
+- 기다리는 것: (사용자 답 · 다른 세션 결과 — 없으면 없음)
+- 정한 것: (지금도 유효한 결정과 그 까닭 — 이어받는 세션이 뒤집지 않게)
+- 실패한 시도 · 피할 것: (해 봤는데 안 된 길과 까닭 — 없으면 없음)
+- 꼭 지킬 것: (이 갈래가 놓치면 안 되는 사용자 원문 몇 줄 — 나머지는 「사용자 기준」)
 
 ## 사용자 기준
 (이 작업에서 사용자가 준 기준의 원문 — 일반 기준은 그 턴에 지침 · hyd-task 제자리로 옮긴다. 작업자 · 검토자 의뢰서에 이 절을 붙인다)
@@ -102,6 +114,9 @@ LOG = """# {title} — 기록
 
 ## 남은 일
 (끝낸 줄은 지운다)
+
+## 지난 길
+(끝낸 단계의 경위와 판단 — 새 세션은 읽지 않는다. 다시 볼 일이 없으면 지운다, git에 남는다)
 """
 
 
@@ -370,8 +385,17 @@ def task_line(t):
     return f"{t.parent.name}/{t.name} · 상태 {state(t)} · 오래됨 {days:.0f}일 — 닫을지 정한다(hyd-task 1절)\n    지금: {now_line(t)}"
 
 
+def now_section(lines):
+    """기록.md 줄들에서 「지금」 절의 (첫 줄 번호, 글자 수). 절이 없으면 None."""
+    i = next((k for k, l in enumerate(lines) if re.match(r"##\s*지금(?!\S)", l)), None)
+    if i is None:
+        return None
+    end = next((k for k in range(i + 1, len(lines)) if lines[k].startswith("## ")), len(lines))
+    return i + 1, sum(len(l) + 1 for l in lines[i + 1:end])
+
+
 def log_warnings():
-    """열린 작업 폴더 기록.md의 고쳐 쓰기 위반: `## 지금` 절이 둘 이상 · `~~` 취소선이 남음. [(파일:줄, 까닭)]."""
+    """열린 작업 폴더 기록.md의 고쳐 쓰기 위반: `## 지금` 절이 둘 이상 · `~~` 취소선이 남음 · 「지금」이 NOW_WARN자를 넘음. [(파일:줄, 까닭)]."""
     out = []
     for t in tasks():
         f = t / "기록.md"
@@ -383,6 +407,9 @@ def log_warnings():
         if len(now) > 1:
             out.append((f"{rel}:{','.join(map(str, now))}", f"`## 지금` 절이 {len(now)}개 — 하나로 다시 쓴다"))
         out += [(f"{rel}:{i}", "`~~` 취소선 항목 — 끝낸 줄은 지운다") for i, l in enumerate(lines, 1) if re.search(r"~~[^~]+~~", l)]
+        now = now_section(lines)
+        if now and now[1] > NOW_WARN:
+            out.append((f"{rel}:{now[0]}", f"「지금」 절이 {now[1]:,}자 — 갈래 카드에는 지금 상태만 두고 끝낸 경위는 `## 지난 길`로 옮긴다(hyd-task 1절)"))
     return out
 
 
@@ -409,7 +436,7 @@ def behind_note(local, origin):
     return f"⚠ origin이 {n}커밋 앞선다({local[:8]} → {origin[:8]}) — 아래 차이는 옛 기준이다. 먼저 pull" if n else ""
 
 
-def status():
+def status(detail=False):
     for t in tasks():
         print(f"작업 {task_line(t)}")
     t = tip()
@@ -421,6 +448,10 @@ def status():
     local = set(files)
     changed = changed_files(t, local & remote, files)
     print(f"workspace {t[:8]} · 로컬 {len(local)}개 · workspace {len(remote)}개 · 로컬에만 {len(local - remote)} · workspace에만 {len(remote - local)} · 내용 다름 {len(changed)}")
+    if not detail:
+        if local - remote or remote - local or changed:
+            print("  파일 목록은 `status --자세히`")
+        return
     for f in sorted(local - remote)[:20]: print(f"  로컬에만      {f}")
     for f in sorted(remote - local)[:20]: print(f"  workspace에만 {f}")
     for f in changed[:20]: print(f"  내용 다름     {f}")
@@ -496,15 +527,37 @@ def repo_size_note():
     return note
 
 
-def session_note():
-    """세션 시작 때 훅이 부른다: 이 세션이 묻지 않고 알아야 할 것만 낸다. 고치는 것은 없다."""
+def edited_by(session_id):
+    """guide_gate.py가 적은, 이 세션(main 에이전트)이 고친 작업 폴더 경로(저장소 기준). 상태 파일이 없으면 빈 목록."""
+    f = HOOK_STATE / f"{session_id}__main.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8")).get("편집", []) if session_id and f.is_file() else []
+    except (OSError, ValueError) as e:
+        print(f"{f.relative_to(ROOT).as_posix()}: 훅 상태를 읽지 못했다({e!r}) — 이 세션 몫을 가리지 못해 새 세션처럼 알린다")
+        return []
+
+
+def session_note(hook=False):
+    """세션 시작 때 훅이 부른다: 이 세션이 묻지 않고 알아야 할 것만 낸다. 고치는 것은 없다.
+    다시 연 세션은 그 세션이 고친 작업 폴더만, 새 세션은 STALE_DAYS일 안에 바뀐 폴더 이름만 보이고 나머지는 개수 한 줄로 알린다 —
+    남의 오래된 폴더를 열어 보느라 준비에 토큰을 쓰지 않게 한다. 전체 목록은 `status`."""
+    ev = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}") if hook else {}
     print("[세션 시작] 작업 순서는 스킬 hyd-task, 남은 일의 정본은 workspace/강의제작/남은일.md, 읽을 문서는 workspace/README.md 표다.")
     print("뚫은 길 · 함정 · 바뀐 값은 일을 끝내기 전에 그 문서 자리에 고쳐 쓴다(hyd-task 4절).")
     found = tasks()
-    if found:
-        print(f"이 PC의 작업 폴더 {len(found)}개(사용자 범위와 맞는 것의 스펙.md · 기록.md부터 읽는다. 오래됨 · 꼴 틀림은 닫거나 고칠지 정한다):")
-        for t in found:
-            print(f"- {task_line(t)}")
+    mine = set(edited_by(ev.get("session_id"))) if ev.get("source") == "resume" else set()
+    rel = {t: t.relative_to(ROOT).as_posix() for t in found}
+    show = [t for t in found if rel[t] in mine] if mine else [t for t in found if age_days(t) <= STALE_DAYS]
+    if show:
+        head = "이 세션이 고친 작업 폴더(스펙.md와 기록.md의 「지난 길」 앞까지 읽고 잇는다)" if mine else \
+            f"최근 {STALE_DAYS}일 안에 바뀐 작업 폴더(사용자 범위와 맞는 것의 스펙.md와 기록.md의 「지난 길」 앞까지 읽는다)"
+        print(f"{head}:")
+        for t in show:
+            print(f"- {t.parent.name}/{t.name} · 상태 {state(t)}")
+    rest = [t for t in found if t not in show]
+    if rest:
+        stale = sum(age_days(t) > STALE_DAYS for t in rest)
+        print(f"그 밖의 작업 폴더 {len(rest)}개(그중 {STALE_DAYS}일 넘게 안 바뀐 것 {stale}개) — 사용자 범위가 그 일이거나 정리할 때만 `status`로 본다(hyd-task 1절)")
     try:
         note = behind_note(tip(), fetch_origin())
     except SystemExit as e:                     # git()이 실패를 sys.exit로 낸다 — 시작을 막지 않고 못 본 것을 그대로 알린다
@@ -744,10 +797,10 @@ if __name__ == "__main__":
     if cmd and cmd[0] in ("status", "commit", "push", "pull") and git("rev-parse", "--abbrev-ref", "HEAD").strip() == BRANCH:
         sys.exit(f"{BRANCH} 브랜치 체크아웃에서는 {cmd[0]}을 쓰지 않는다 — 이 도구는 main 체크아웃에 {BRANCH}를 겹쳐 쓰는 PC 전용이다. 클라우드 세션은 CLAUDE.md 7절의 일반 git으로 한다")
     if cmd == ["시작"] and args: start(" ".join(args))
-    elif cmd == ["status"]: status()
+    elif cmd and cmd[0] == "status" and args in ([], ["--자세히"]): status(args == ["--자세히"])
     elif cmd == ["commit"] and args: commit(args[0], args[1:])
     elif cmd == ["push"]: push()
     elif cmd == ["정리"]: clean("--실행" in args)
     elif cmd == ["pull"]: pull()
-    elif cmd == ["세션"]: session_note()
+    elif cmd == ["세션"] and args in ([], ["--훅"]): session_note(args == ["--훅"])
     else: sys.exit(__doc__)

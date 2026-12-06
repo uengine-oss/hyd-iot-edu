@@ -16,6 +16,11 @@
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/cloud-bootstrap.sh\"",
             "timeout": 120
+          },
+          {
+            "type": "command",
+            "command": "[ \"${CLAUDE_CODE_REMOTE:-}\" = \"true\" ] && cat \"$CLAUDE_PROJECT_DIR/.claude/클라우드.md\" || true",
+            "timeout": 10
           }
         ]
       },
@@ -24,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PY=\"$CLAUDE_PROJECT_DIR/.venv314/Scripts/python.exe\"; [ -x \"$PY\" ] || PY=python3; \"$PY\" \"$CLAUDE_PROJECT_DIR/workspace/동기화.py\" 세션",
+            "command": "PY=\"$CLAUDE_PROJECT_DIR/.venv314/Scripts/python.exe\"; [ -x \"$PY\" ] || PY=python3; \"$PY\" \"$CLAUDE_PROJECT_DIR/workspace/동기화.py\" 세션 --훅",
             "timeout": 60
           }
         ]

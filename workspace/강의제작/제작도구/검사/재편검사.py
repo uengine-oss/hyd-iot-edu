@@ -1,4 +1,4 @@
-"""지침 여덟(공통 + 일 일곱)의 꼴과 규칙 문서 전체(DOCS · 스킬)의 끊긴 경로를 잰다. 오류마다 파일:줄, 하나라도 있으면 종료 1.
+"""지침 여덟(공통 + 일 일곱 — 영상 일은 영상.md · 영상_이론.md · 영상_실습.md 세 파일이 규칙 번호를 이어 매긴다)의 꼴과 규칙 문서 전체(DOCS · 스킬)의 끊긴 경로를 잰다. 오류마다 파일:줄, 하나라도 있으면 종료 1.
 글자 수 · 규칙 수 · 세부 줄 수 · 한 줄 길이는 오류가 아니라 경고다 — 문서가 부풀었는지 알려 줄 뿐, 그 숫자에 맞추려고 문장을 전보체로 줄이거나 새 기준을 한 줄에 끼워 넣지 않는다.
 언제: 지침 · CLAUDE.md · AGENTS.md · workspace/README.md · 스킬을 고친 뒤(`동기화.py commit`이 그런 커밋마다 부른다).
 - 백틱 안 `작업/…` 경로(이 PC의 git 밖 작업 자료)도 없으면 오류다. 클라우드(`CLAUDE_CODE_REMOTE=true`, 또는 작업/ 폴더가 없는 곳)에서는 오류 대신 미검증 목록을 찍는다.
@@ -18,7 +18,8 @@ GUIDES = "workspace/강의제작/지침"
 LETTER = {"공통": "C", "실라버스": "L", "덱": "D", "대본": "S", "영상": "V", "코딩랩": "K", "가이드": "P", "배포": "B"}
 WORKS = tuple(d for d in LETTER if d != "공통")
 SECTIONS = ["반드시", "길", "자료", "함정"]
-LIMIT = {"공통": 9000, "영상": 26000}          # 경고 기준. 그 밖의 일 문서는 20,000자 — 넘으면 줄일 곳(겹친 문장 · 사례 · 경위)을 찾으라는 신호다
+FAMILY = {"영상": ("영상", "영상_이론", "영상_실습")}   # 한 일을 여러 파일로 나눈 것: 규칙 번호를 이 차례로 이어 매기고, 판정 대상 · 가리킴도 셋을 함께 본다
+LIMIT = {"공통": 9000, "영상_실습": 26000}     # 파일마다 경고 기준. 그 밖의 파일은 20,000자 — 넘으면 줄일 곳(겹친 문장 · 사례 · 경위)을 찾으라는 신호다
 MAX_RULES = 15                                # 경고 기준
 MAX_DETAILS = 5                               # 경고 기준
 MAX_LINE = 700                                # 경고 기준 — 한 줄에 여러 기준이 끼워 넣어졌다는 신호다
@@ -29,8 +30,10 @@ RULE = re.compile(r"^(\d+)\. (.*)$")
 MD_LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 BT_PATH = re.compile(r"`((?:workspace|\.claude|\.codex|작업)/[^`\s]*)`")
 DOCS = ("CLAUDE.md", "AGENTS.md", "workspace/README.md", "workspace/강의제작/남은일.md",   # 경로를 재는 규칙 · 상태 문서(없으면 오류)
-        "workspace/강의제작/산출물/통합반/README.md", "workspace/강의제작/산출물/실전반/README.md", "workspace/강의제작/산출물/영상/README.md")
+        "workspace/강의제작/산출물/통합반/README.md", "workspace/강의제작/산출물/실전반/README.md", "workspace/강의제작/산출물/영상/README.md",
+        ".claude/클라우드.md")   # CLAUDE.md 7절을 옮긴 클라우드 세션 규칙
 PLACEHOLDER = re.compile(r"[<>{}*…|]|NN|\.\.\.")
+QUOTE = re.compile(r"\(사용자 20\d\d-\d\d-\d\d")   # 규칙 문장에 붙인 근거 괄호 — 원문은 지침/근거.md로(CLAUDE.md 3절)
 
 
 def rules(p):
@@ -52,13 +55,19 @@ def rules(p):
     return out
 
 
+def members(guide_dir, work):
+    """그 일의 지침 파일들(영상은 셋, 나머지는 하나) — 규칙 번호를 이 차례로 이어 매긴다."""
+    return [guide_dir / f"{stem}.md" for stem in FAMILY.get(work, (work,))]
+
+
 def rule_texts(guide_dir, work):
     """판정 대상 번호와 그 줄·세부 줄의 글. 줄 번호나 줄바꿈만 바뀌면 같은 기준이다."""
     names = [work] + ([] if work == "공통" else ["공통"])
     return {
         f"{LETTER[name]}-{number}": " ".join(" ".join([head, *(s for _, s in details)]).split())
         for name in names
-        for number, _, head, details in rules(guide_dir / f"{name}.md")
+        for p in members(guide_dir, name)
+        for number, _, head, details in rules(p)
         if number is not None
     }
 
@@ -67,7 +76,8 @@ def rule_ids(guide_dir, work):
     return list(rule_texts(guide_dir, work))
 
 
-def check_guide(p, d, errs, warns):
+def check_guide(p, d, errs, warns, first=1):
+    """지침 파일 하나의 꼴. first는 이 파일 첫 규칙의 번호(영상 일의 둘째 · 셋째 파일은 앞 파일에 이어 매긴다). 다음 파일의 first를 돌려준다."""
     text = p.read_text(encoding="utf-8")
     lines = text.splitlines()
     if not lines or not lines[0].startswith("# "):
@@ -79,7 +89,7 @@ def check_guide(p, d, errs, warns):
             errs.append(f"{p}: 절이 `## 반드시`로 시작해 {SECTIONS} 순서 안에 있지 않음 — {names}")
     elif names != SECTIONS:
         errs.append(f"{p}: 절이 정확히 {SECTIONS}가 아님 — {names}")
-    limit = LIMIT.get(d, 20000)
+    limit = LIMIT.get(p.stem, 20000)
     if len(text) > limit:
         warns.append(f"{p}: {len(text):,}자 — 기준 {limit:,}자")
     found = rules(p)
@@ -87,12 +97,12 @@ def check_guide(p, d, errs, warns):
         errs.append(f"{p}: `## 반드시`에 번호 규칙이 없음")
     if len(found) > MAX_RULES:
         warns.append(f"{p}: 규칙 {len(found)}개 — 기준 {MAX_RULES}개")
-    for k, (n, i, body, details) in enumerate(found, 1):
+    for k, (n, i, body, details) in enumerate(found, first):
         if n is None:
             errs.append(f"{p}:{i}: `## 반드시`에 번호 규칙 밖의 줄 — 「{body[:40]}」")
             continue
         if n != k:
-            errs.append(f"{p}:{i}: 규칙 번호 {n} — {k}여야 한다(1부터 빈틈 · 겹침 없이)")
+            errs.append(f"{p}:{i}: 규칙 번호 {n} — {k}여야 한다(1부터 빈틈 · 겹침 없이, 나눈 일은 앞 파일에 이어)")
         m = re.match(r"\*\*([A-Z])-(\d+)\. [^*].*?\*\* — 판정: \S", body)
         if not m:
             errs.append(f"{p}:{i}: 규칙 꼴이 `{n}. **{LETTER[d]}-{n}. 규칙** — 판정: …`이 아님")
@@ -112,13 +122,20 @@ def check_guide(p, d, errs, warns):
             errs.append(f"{p}:{i}: 옛 번호 「{m[0]}」")
         for m in BT_OLD.finditer(l):
             errs.append(f"{p}:{i}: 백틱 안 옛 번호 {m[0]}")
+    return first + len(found)
+
+
+def warn_quotes(p, warns):
+    """규칙 문서에 붙은 「(사용자 날짜 …」 근거 괄호를 경고한다 — 일할 때 매번 읽는 글이 늘고 뜻은 규칙 문장에 있어야 한다."""
+    for i, l in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+        if QUOTE.search(l):
+            warns.append(f"{p}:{i}: 규칙 문장에 사용자 원문 괄호 — 뜻은 문장에 담고 원문 · 날짜는 지침/근거.md로(CLAUDE.md 3절)")
 
 
 def check_refs(guide_dir, errs):
     """문서 안의 규칙 번호(D-3 · C-2)가 그 문서의 실제 규칙을 가리킨다."""
-    have = {LETTER[d]: {n for n, *_ in rules(guide_dir / f"{d}.md") if n} for d in LETTER if (guide_dir / f"{d}.md").exists()}
-    for d in LETTER:
-        p = guide_dir / f"{d}.md"
+    have = {LETTER[d]: {n for p in members(guide_dir, d) if p.exists() for n, *_ in rules(p) if n} for d in LETTER}
+    for p in (p for d in LETTER for p in members(guide_dir, d)):
         if not p.exists():
             continue
         for i, l in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
@@ -147,18 +164,23 @@ def run(root, unchecked=None, warns=None):
     unchecked = [] if unchecked is None else unchecked
     warns = [] if warns is None else warns
     for d in LETTER:
-        p = guide_dir / f"{d}.md"
-        if not p.exists():
-            errs.append(f"{p}: 문서 없음")
-            continue
-        check_guide(p, d, errs, warns)
-        check_paths(p, root, errs, unchecked)
+        first = 1
+        for p in members(guide_dir, d):
+            if not p.exists():
+                errs.append(f"{p}: 문서 없음")
+                continue
+            first = check_guide(p, d, errs, warns, first)
+            check_paths(p, root, errs, unchecked)
+            warn_quotes(p, warns)
     check_refs(guide_dir, errs)
     for n in DOCS:
         if not (root / n).exists():
             errs.append(f"{root / n}: 문서 없음")
     for p in [root / n for n in DOCS if (root / n).exists()] + sorted((root / ".claude/skills").rglob("*.md")):
         check_paths(p, root, errs, unchecked)
+    for p in [root / "CLAUDE.md", root / ".claude/클라우드.md"] + sorted((root / ".claude/skills").glob("*/SKILL.md")):
+        if p.exists():
+            warn_quotes(p, warns)
     return errs
 
 
@@ -169,9 +191,9 @@ def selftest():
     g.mkdir(parents=True)
     (tmp / ".claude/skills/hyd-x").mkdir(parents=True)
 
-    def doc(d, n=2):
+    def doc(d, n=2, first=1):
         L = LETTER[d]
-        body = f"# {d}\n\n## 반드시\n" + "".join(f"{k}. **{LETTER[d]}-{k}. {d} 규칙 {k}** — 판정: 본다 {k}\n" for k in range(1, n + 1))
+        body = f"# {d}\n\n## 반드시\n" + "".join(f"{k}. **{LETTER[d]}-{k}. {d} 규칙 {k}** — 판정: 본다 {k}\n" for k in range(first, first + n))
         body += "   세부 숫자 3 · 값은 `P-PMP-SEAL`처럼 · HM-8.1 · 필요 시간 10분\n"
         if d == "공통":
             return body
@@ -180,6 +202,8 @@ def selftest():
     def write_all():
         for d in LETTER:
             (g / f"{d}.md").write_text(doc(d), encoding="utf-8")
+        (g / "영상_이론.md").write_text(doc("영상", 1, 3), encoding="utf-8")   # 영상 일: 영상.md V-1 · V-2 → 영상_이론.md V-3 → 영상_실습.md V-4
+        (g / "영상_실습.md").write_text(doc("영상", 1, 4), encoding="utf-8")
         (tmp / "workspace/README.md").write_text("`workspace/강의제작/지침/덱.md`\n", encoding="utf-8")
         (tmp / "CLAUDE.md").write_text("`workspace/README.md` · `workspace/<날짜>/` · `작업/<날짜>_<제목>/` · `작업/촬영/`\n", encoding="utf-8")
         (tmp / "작업/촬영").mkdir(parents=True, exist_ok=True)
@@ -258,9 +282,19 @@ def selftest():
     e = run(tmp, left)
     cases.append(("작업/ 폴더가 없으면(클라우드) 작업/ 경로는 오류가 아니라 미검증으로 셈", not e and len(left) == len(DOCS) - 2, (e, left)))
     check("지침 하나가 없음", lambda: (g / "코딩랩.md").unlink(), "코딩랩.md: 문서 없음")
+    check("나눈 영상 파일 하나가 없음", lambda: (g / "영상_실습.md").unlink(), "영상_실습.md: 문서 없음")
+    check("나눈 영상 파일이 번호를 1부터 다시 셈", lambda: (g / "영상_이론.md").write_text(doc("영상", 1, 1), encoding="utf-8"), "규칙 번호 1 — 3")
+    check("나눈 영상 파일 사이 번호 빈틈", lambda: (g / "영상_실습.md").write_text(doc("영상", 1, 5), encoding="utf-8"), "규칙 번호 5 — 4")
+    check("다른 지침이 둘째 영상 파일의 규칙을 가리켜도 있는 규칙", sub(D, "- 한 줄", "- 영상 V-4를 본다"), None)
+    check("영상 일에 없는 규칙을 가리킴", sub(D, "- 한 줄", "- 영상 V-5를 본다"), "없는 규칙 V-5")
+    check("지침 규칙 문장의 사용자 원문 괄호는 경고", sub(D, "- 한 줄", "- 한 줄(사용자 2026-12-06 「원문」)"), None, warn="사용자 원문 괄호")
+    check("CLAUDE.md의 사용자 원문 괄호도 경고", sub("CLAUDE.md", "`작업/촬영/`", "`작업/촬영/`(사용자 2026-12-06 「원문」)"), None, warn="CLAUDE.md:1: 규칙 문장에 사용자 원문 괄호")
+    check("나눈 영상 파일도 절이 넷", sub(f"{GUIDES}/영상_이론.md", "## 자료", "## 기타"), "영상_이론.md: 절이 정확히")
     write_all()
     ids = rule_ids(g, "덱")
     cases.append(("판정 대상 = 그 일 규칙 + 공통 규칙", ids == ["D-1", "D-2", "C-1", "C-2"], ids))
+    ids = rule_ids(g, "영상")
+    cases.append(("영상 판정 대상 = 세 파일의 규칙 + 공통 규칙", ids == ["V-1", "V-2", "V-3", "V-4", "C-1", "C-2"], ids))
     shutil.rmtree(tmp)
     for name, ok, detail in cases:
         print(f"{'통과' if ok else '실패'}: {name}" + ("" if ok else f" — {detail}"))
