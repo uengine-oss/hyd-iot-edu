@@ -35,10 +35,14 @@
 소리 크기(「소리맞춤」)
   옛 방식(칸이 없을 때): 새 음성의 소리 큰 10ms 칸 dB 가운데값을 그 큐 옛 말의 같은 값에 맞춘다. 이 값은 귀에 들리는 크기와 어긋나, 관계 그림(1-08)에서
   새 말이 옆 옛 말보다 평균 1.2 LU, 많게는 2.9 LU 작게 들렸다.
-  "앞뒤": 새 음성마다 들리는 크기(EBU R128 적분 라우드니스 — ffmpeg ebur128의 LUFS)를 재서, 결과 영상에서 그 단위 바로 앞 · 뒤에 남는 바뀌지 않은 옛 말
-  두 단위(이어 붙인 소리)의 들리는 크기에 맞춘다. 이득을 주고 최고점을 누른(limit) 뒤 다시 재서 0.15 LU 넘게 어긋나면 한 번 더 맞추고, 그래도 0.3 LU 넘게
-  어긋나거나 앞뒤에 바뀌지 않은 옛 말이 하나도 없으면 멈춘다. 잰 값(기준 단위 · 기준 LUFS · 새 음성 LUFS · 맞춘 LUFS · 새 시각)은 _시각.json 「바꾼 단위」의
-  「소리」에 남고, 검사가 결과 영상에서 그 새 말을 다시 재어 맞춘 값 ±0.5 LU 안인지 본다.
+  "앞뒤": 새 음성마다 말이 든 자리(파일 앞뒤 무음을 뺀 첫 말 ~ 끝 말)의 들리는 크기(EBU R128 적분 라우드니스 — ffmpeg ebur128의 LUFS, 0.001 LU까지)를
+  재서, 결과 영상에서 그 단위 바로 앞 · 뒤에 남는 바뀌지 않은 옛 말 두 단위(자막 블록 안을 이어 붙인 소리)의 들리는 크기에 맞춘다(셋이 같은 꼴의
+  자리를 재야 한다 — 무음째 재면 짧은 말일수록 작게 재져 결과에서 크게 들린다). 이득 → 최고점 누르기(limit) → 다시 재기를 기준에 0.1 LU 안으로 닿을 때까지 되풀이하고,
+  다음 이득은 앞 두 번에서 잰 기울기(이득 1 dB에 오르는 LU)로 정한다 — 옛 말이 −16 LUFS로 맞춰진 영상(1-04)은 새 음성을 2 ~ 3배 키워야 해서 누르기가
+  이득을 먹고, 남은 차만큼만 더하면 서너 번 걸린다. 8번(LOUD_TRIES — 그 까닭은 그 줄) 안에 닿지 않거나, 기울기가 0.1 아래이거나(더 올려도 닿지 않고
+  소리만 뭉개진다), 앞뒤에 바뀌지 않은 옛 말이 하나도 없으면 멈춘다. 잰 값(기준 단위 · 기준 LUFS · 새 음성 LUFS · 맞춘 LUFS · 잰 차례 · 누르기 전 · 뒤
+  최고점 · 1 dB 넘게 깎인 말 칸 비율 · 가장 깊이 깎인 dB · 새 시각)은 _시각.json 「바꾼 단위」의 「소리」에 남고, 만들기 출력 끝에 가장 많이 깎인 단위가
+  찍힌다. 검사가 결과 영상에서 그 새 말을 다시 재어 맞춘 값 ±0.5 LU 안인지 본다.
   왜 앞뒤인가: 귀는 방금 들은 말과 견주어 크기 차를 듣는다. 1-08 계획에서 새 말이 낀 이웃 쌍 77곳의 크기 차(ebur128로 인코딩 없이 셈)는 앞뒤 기준이
   평균 0.20 · 최대 1.1 LU(1 LU 넘는 곳 1), 편 전체 옛 말 기준(−21.5 LUFS)이 0.31 · 1.5 LU(6곳), 옛 방식이 1.22 · 3.7 LU(43곳)였다.
   편 기준은 한 값이라, 옛 말이 단위마다 −23.0 ~ −20.4 LUFS로 다른 만큼 옆 옛 말과 벌어진다.
@@ -67,6 +71,10 @@
   4. 영상은 select(+ 녹임의 split · trim · xfade) + loop(+ 꼴 없는 글상자 drawtext · 꼴 상자 overlay) 필터로 한 번 인코딩한다(libx264 crf(환경 변수 CRF,
      기본 18), 30 fps, 원본 소리 표본 빈도 · AAC 160k). 새 칸을 쓰지 않은 계획은 칸이 생기기 전과 같은 필터 · 같은 명령이라 같은 출력이 나온다.
      디코드 · 출력은 프레임을 덧붙이지 않는다(passthrough) — 평균 빈도가 30이 아닌 원본에서 -r 30(cfr)은 끝에 프레임을 하나 더 붙인다(08 관계 그림).
+     빨리 끝내려고: 단위마다 따로인 ffmpeg 일(새 음성 풀기 · 최고점 누르기 · 들리는 크기 · 이음새 장면)은 WORKERS개씩 함께 돌리고, 그동안 옛 영상의
+     장면과 움직임 표를 딴 실에서 읽는다. 둘은 영상 옆 캐시 <영상 이름>_움직임.npy(+ .key — 크기 · 수정 시각) · <영상 이름>_장면.npz(모든 프레임의
+     96×54 회색, zlib)에서 읽고, 없으면 영상을 끝까지 한 번 디코드해 남긴다. 검사도 결과 영상을 한 번 디코드하며 결과의 두 캐시를 남겨, 같은 계획을
+     다시 만들 때와 결과를 입력으로 받는 둘째 계획은 옛 영상을 다시 디코드하지 않는다. 차례대로 하던 때와 결과는 같다(같은 입력이면 출력 바이트가 같다).
   5. 검사 — 소리와 화면 길이 ±0.1초, 프레임 수, 멈춘 자리마다 결과 프레임이 옛 프레임과 같은지(이음새에서 화면이 튀지 않음 — 그 시각에 떠 있는
      글상자 자리는 빼고 견준다. 옛 프레임에는 글상자가 없다), 녹인 자리의 프레임, 소리맞춤한 새 말의 들리는 크기,
      자막 블록마다 그 안에 말이 있고 시작 0.25초 안에 말이 시작되는지, 블록 사이 0.3초 이상 틈에 말이 없는지, 단위 사이가 쉼 기준 이상인지.
@@ -80,7 +88,7 @@
   같은 출력 이름으로 만들기를 다시 돌리기 전에는 `ps -eo args`로 앞 만들기와 그 ffmpeg가 꺼졌는지 본다(둘이 한 mp4에 함께 쓰면 둘 다 깨진다).
 실패는 좌표를 대고 멈춘다: 겹치거나 거꾸로 가는 자막(번호 · 시각), 영상보다 긴 자막, 없는 음성 파일(단위 id · 경로), 자를 구간에 걸친 자막,
 조용한 프레임이 없는 틈(두 단위 id · 시각), 비운 자리 밖에 남은 옛 말, 새 음성에서 문장 사이를 못 찾음, 결과 길이 · 프레임 어긋남,
-모르는 소리맞춤 값 · 들리는 크기를 맞추지 못함(단위 id · LUFS), 0.1초의 배수가 아닌 녹임 · 녹임 창의 자막 · 말소리 · 영상 밖 · 다른 자를 구간과 겹침
+모르는 소리맞춤 값 · 들리는 크기를 맞추지 못함(단위 id · 잰 차례 LUFS · 이득 · 최고점 · 깎인 말 칸), 0.1초의 배수가 아닌 녹임 · 녹임 창의 자막 · 말소리 · 영상 밖 · 다른 자를 구간과 겹침
 (잘라낼 번호 · 시각), 글상자의 모르는 칸 · 꼴의 빠진 칸 · 모르는 칸 · 틀린 값 · 화면 밖 상자(글상자 번호 · 자리 · 크기).
 """
 import json, math, os, re, subprocess, sys, tempfile
@@ -119,6 +127,9 @@ FONTS = ('C:/Windows/Fonts/malgun.ttf', '/usr/share/fonts/malgun/malgun.ttf', '/
 FONTS_BOLD = ('C:/Windows/Fonts/malgunbd.ttf', '/usr/share/fonts/malgun/malgunbd.ttf', '/usr/share/fonts/malgun/MALGUNBD.TTF')
 SCENE = 8.0      # 프레임 차이(96×54 회색 평균 절대차)가 이 값 이상이면 장면 전환 — 04 실측: 창 전환 · 스크롤 · 설치 창 다음 단계는 8~210, 진행 막대 · 커서는 1 아래
 LOUD = ('앞뒤',)  # 「소리맞춤」 값 — 머리말 「소리 크기」
+LOUD_TOL = 0.1    # 맞춘 들리는 크기와 기준의 차가 이 LU 안이면 닿았다(ebur128 요약 눈금 한 칸)
+LOUD_TRIES = 8    # 재는 횟수 한도 — 1-04 모의 38단위가 단순 되풀이(이득 += 남은 차)로 최대 4번, 1-08 48단위가 최대 2번에 닿았다. 그 두 배
+LOUD_SLOPE = 0.1  # 이득 1 dB에 들리는 크기가 0.1 LU도 오르지 않으면 최고점 누르기가 이득을 거의 다 먹는다 — 더 올려도 닿지 않고 소리만 뭉개진다
 CORNERS = ('왼쪽 위', '오른쪽 위', '왼쪽 아래', '오른쪽 아래')
 STYLE = ('자리', '여백', '바탕', '글자색', '크기', '굵게', '안쪽', '투명도', '둥글기')   # 글상자 「꼴」의 칸 — 주면 다 적는다(좌표 자리는 여백을 쓰지 않는다)
 DRAWTEXT_PAD = 18   # 꼴 없는 글상자(drawtext)의 상자 둘레 여백 px — 검사가 그 자리를 가릴 때도 쓴다
@@ -206,12 +217,14 @@ def speech_thr(d):
 
 
 def loudness(x, sr, who):
-    """들리는 크기 — EBU R128(ITU-R BS.1770) 적분 라우드니스(LUFS)를 ffmpeg ebur128로 잰다(요약 값, 0.1 LU 단위). 잴 수 없으면 멈춘다."""
-    r = subprocess.run([ffmpeg(), '-hide_banner', '-nostats', '-f', 's16le', '-ar', str(sr), '-ac', '1', '-i', '-', '-af', 'ebur128=framelog=quiet',
-                        '-f', 'null', '-'], input=np.clip(x, -32768, 32767).astype(np.int16).tobytes(), capture_output=True)
-    m = re.findall(r'I:\s+(-?[\d.]+) LUFS', r.stderr.decode('utf-8', 'replace'))
-    if r.returncode or not m:
-        fail(f'{who}: 들리는 크기를 재지 못했다(ffmpeg ebur128 종료 {r.returncode})')
+    """들리는 크기 — EBU R128(ITU-R BS.1770) 적분 라우드니스(LUFS)를 ffmpeg ebur128로 잰다. 요약 값은 0.1 LU 눈금이라 맞추기가 눈금에 걸려 서므로,
+    마지막 프레임의 메타데이터 lavfi.r128.I(같은 값, 0.001 LU)를 쓴다. 잴 수 없으면 멈춘다."""
+    r = subprocess.run([ffmpeg(), '-hide_banner', '-nostats', '-f', 's16le', '-ar', str(sr), '-ac', '1', '-i', '-', '-af',
+                        'ebur128=framelog=quiet:metadata=1,ametadata=mode=print:key=lavfi.r128.I:file=-', '-f', 'null', '-'],
+                       input=np.clip(x, -32768, 32767).astype(np.int16).tobytes(), capture_output=True)
+    m = re.findall(r'lavfi\.r128\.I=(-?[\d.]+|-?inf|nan)', r.stdout.decode('utf-8', 'replace'))
+    if r.returncode or not m or m[-1] in ('inf', '-inf', 'nan'):
+        fail(f'{who}: 들리는 크기를 재지 못했다(ffmpeg ebur128 종료 {r.returncode}, 마지막 값 {m[-1] if m else "없음"})')
     v = float(m[-1])
     if v <= -70:
         fail(f'{who}: 들리는 크기가 −70 LUFS 아래다 — 말소리가 없거나 0.4초보다 짧다')
@@ -231,27 +244,121 @@ def frames_gray(mp4):
     p.wait()
 
 
-def motion(mp4, cache):
-    """프레임마다 앞 프레임과의 차이(96×54 회색 평균 절대차). 캐시는 크기 · 수정 시각이 같을 때만 쓴다."""
-    st = Path(mp4).stat(); key = f'{st.st_size}-{int(st.st_mtime)}-passthrough'   # 디코드 방식이 바뀌면 옛 캐시를 버린다
-    kf = cache.with_suffix('.key')
-    if cache.exists() and kf.exists() and kf.read_text() == key:
-        return np.load(cache)
-    d, prev = [], None
-    for row in frames_gray(mp4):
-        d.append(0.0 if prev is None else float(np.abs(row - prev).mean())); prev = row
-    a = np.array(d, np.float32); np.save(cache, a); kf.write_text(key)
+def motion_key(mp4):
+    st = Path(mp4).stat()
+    return f'{st.st_size}-{int(st.st_mtime)}-passthrough'   # 크기 · 수정 시각 · 디코드 방식 — 하나라도 바뀌면 옛 캐시를 버린다
+
+
+def motion_cache(mp4):
+    """움직임 캐시 자리: 영상 바로 옆 <영상 이름>_움직임.npy(+ .key). 장면 캐시(gray_cache)와 함께, 영상을 끝까지 한 번 디코드한 쪽이 남기고
+    그 영상을 다시 읽는 쪽(같은 계획을 다시 만들 때, 결과를 입력으로 받는 둘째 계획)이 그대로 쓴다."""
+    return Path(mp4).with_name(Path(mp4).stem + '_움직임.npy')
+
+
+def gray_cache(mp4):
+    """장면 캐시 자리: 영상 옆 <영상 이름>_장면.npz — 모든 프레임의 96×54 회색(uint8)을 zlib으로 눌러 둔 것과 키. 화면 녹화는 잘 눌려
+    (실측 63배) 36분 영상이 6 MB 남짓이다."""
+    return Path(mp4).with_name(Path(mp4).stem + '_장면.npz')
+
+
+def _swap(tmp, dst):
+    os.replace(tmp, dst)   # 같은 영상을 두 만들기가 함께 쓸 수 있어 임시 이름에 쓴 뒤 바꿔 끼운다
+
+
+def save_motion(mp4, a, cache=None):
+    """움직임 표를 캐시 자리(주지 않으면 영상 옆)에 쓴다(키는 표 다음)."""
+    c = Path(cache) if cache else motion_cache(mp4); tmp = c.with_name(f'{c.stem}.{os.getpid()}.tmp.npy')
+    np.save(tmp, a); _swap(tmp, c)
+    k = c.with_suffix('.key'); kt = k.with_name(f'{k.stem}.{os.getpid()}.tmp'); kt.write_text(motion_key(mp4)); _swap(kt, k)
+
+
+def scan(mp4):
+    """영상 전체를 96×54 회색으로 한 번 디코드해(frames_gray와 같은 명령) 장면(uint8, 장 × 5184)과 움직임 표를 셈하고, 둘 다 영상 옆 캐시로 남긴다.
+    움직임은 앞 장과의 차이의 평균 — 정수 합이라 장마다 따로 셈한 값과 비트까지 같다."""
+    n = 96 * 54; cap = int(probe(mp4)[0]['nb_frames']) + 64
+    a = np.empty((cap, n), np.uint8); got = 0
+    p = subprocess.Popen([ffmpeg(), '-v', 'error', '-i', str(mp4), '-map', '0:v:0', '-fps_mode', 'passthrough', '-vf', 'scale=96:54,format=gray', '-f', 'rawvideo', '-'],
+                         stdout=subprocess.PIPE)
+    while True:
+        buf = p.stdout.read(n * 300)
+        if not buf:
+            break
+        r = np.frombuffer(buf, np.uint8).reshape(-1, n)
+        if got + len(r) > len(a):
+            a = np.concatenate([a, np.empty((len(r) + 300, n), np.uint8)])
+        a[got:got + len(r)] = r; got += len(r)
+    if p.wait():
+        fail(f'{mp4}: 회색 장면 디코드가 실패했다(ffmpeg 종료 {p.returncode})')
+    a = a[:got]
+    mot = np.zeros(got, np.float32)
+    for i in range(1, got, 4096):           # 4096장씩 — int16 사본이 커지지 않게
+        j = min(got, i + 4096)
+        mot[i:j] = np.abs(a[i:j].astype(np.int16) - a[i - 1:j - 1].astype(np.int16)).mean(1)
+    save_motion(mp4, mot)
+    c = gray_cache(mp4); tmp = c.with_name(f'{c.stem}.{os.getpid()}.tmp.npz')
+    np.savez_compressed(tmp, frames=a, key=np.array(motion_key(mp4))); _swap(tmp, c)
+    return a, mot
+
+
+def gray(mp4):
+    """(장면, 움직임 표) — 영상 옆 두 캐시의 키가 맞으면 읽고, 아니면 scan으로 디코드해 남긴다."""
+    c, m, k = gray_cache(mp4), motion_cache(mp4), motion_key(mp4)
+    if c.exists() and m.exists() and m.with_suffix('.key').exists() and m.with_suffix('.key').read_text() == k:
+        with np.load(c) as z:
+            if str(z['key']) == k:
+                return z['frames'], np.load(m)
+    return scan(mp4)
+
+
+def motion(mp4, cache=None):
+    """프레임마다 앞 프레임과의 차이(96×54 회색 평균 절대차). 캐시는 키가 같을 때만 쓴다 — 자리는 cache(편집 도구가 제 폴더를 줄 때),
+    주지 않으면 영상 옆(motion_cache, 만들기가 쓰는 자리)."""
+    c = Path(cache) if cache else motion_cache(mp4); kf = c.with_suffix('.key')
+    if c.exists() and kf.exists() and kf.read_text() == motion_key(mp4):
+        return np.load(c)
+    a = gray(mp4)[1]
+    if cache:
+        save_motion(mp4, a, c)
     return a
 
 
 def thumbs(mp4, idx):
-    want, out = set(int(i) for i in idx), {}
-    for k, row in enumerate(frames_gray(mp4)):
-        if k in want:
-            out[k] = row
-        if len(out) == len(want):
-            break
-    return out
+    """프레임 번호 idx의 96×54 회색 장면(int16) — 장면 캐시에서 읽는다(없으면 끝까지 한 번 디코드해 남긴다)."""
+    a = gray(mp4)[0]
+    return {int(k): a[int(k)].astype(np.int16) for k in idx if 0 <= int(k) < len(a)}
+
+
+WORKERS = min(8, os.cpu_count() or 4)
+
+
+def later(fn, *a):
+    """fn(*a)을 딴 실(daemon — 앞에서 멈추면 기다리지 않고 끝난다)에서 돌리기 시작하고, 부르면 그 결과(또는 그 실패)를 돌려주는 함수를 돌려준다.
+    만들기가 오래 걸리는 디코드(움직임 표 · 검사에 쓸 옛 장면)를 다른 일과 겹쳐 하는 데 쓴다."""
+    import threading
+    box = {}
+
+    def run():
+        try:
+            box['v'] = fn(*a)
+        except BaseException as e:   # 실패(SystemExit)도 부른 쪽에서 그대로 올린다
+            box['e'] = e
+    t = threading.Thread(target=run, daemon=True); t.start()
+
+    def get():
+        t.join()
+        if 'e' in box:
+            raise box['e']
+        return box['v']
+    return get
+
+
+def pmap(fn, items):
+    """items마다 fn을 함께 돌려 차례대로 돌려준다 — 서로 기대지 않는 ffmpeg 일(새 음성 풀기 · 최고점 누르기 · 들리는 크기 · 장면 뽑기)에만 쓴다.
+    결과는 차례대로 혼자 돌린 것과 같고, 실패는 차례상 첫 실패를 그대로 올린다."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(WORKERS) as ex:
+        fs = [ex.submit(fn, it) for it in items]
+        return [f.result() for f in fs]
 
 
 # ---------- 초안 ----------
@@ -360,15 +467,32 @@ def voice_info(path, sr, uid):
 
 def limit(x, sr):
     """옛 말 크기에 맞춰 키운 새 음성의 순간 최고점만 −1.5 dBFS 아래로 누른다(ffmpeg alimiter). 합본(join.py)이 맞춘 −16 LUFS 판은
-    말 크기를 맞추면 원본 TTS의 최고점이 넘친다 — 이득을 낮추면 새 말만 작게 들린다."""
-    if np.abs(x).max() < 27500:
+    말 크기를 맞추면 원본 TTS의 최고점이 넘친다 — 이득을 낮추면 새 말만 작게 들린다.
+    넘치는 값을 잃지 않게 s(2 이상, 최고점이 int16 안에 드는 정수)로 나눠 넣고 limit을 0.84/s로 준다 — 전에는 늘 2로 나눠, 최고점이 2배를 넘으면
+    누르기 전에 잘렸다(1-04 C094 소리맞춤 이득 3.16 → 2.6배)."""
+    pk = float(np.abs(x).max())
+    if pk < 27500:
         return x
-    raw = np.clip(x / 2, -32768, 32767).astype(np.int16).tobytes()     # 넘치는 값을 잃지 않게 반으로 넣고 limit을 반으로 준다
+    s = max(2, math.ceil(pk / 32767))
+    if 0.84 / s < 0.0625:                  # alimiter limit의 아래 끝(−24 dB)
+        fail(f'최고점 누르기: 최고점이 {pk / 32768:.1f}배로 넘친다 — 이득이 너무 크다')
+    raw = np.clip(x / s, -32768, 32767).astype(np.int16).tobytes()
     o = subprocess.run([ffmpeg(), '-v', 'error', '-f', 's16le', '-ar', str(sr), '-ac', '1', '-i', '-', '-af',
-                        'alimiter=limit=0.42:level=false:latency=1:attack=1:release=20', '-f', 's16le', '-ar', str(sr), '-ac', '1', '-'],
+                        f'alimiter=limit={0.84 / s:.4g}:level=false:latency=1:attack=1:release=20', '-f', 's16le', '-ar', str(sr), '-ac', '1', '-'],
                        input=raw, capture_output=True, check=True).stdout
-    y = np.frombuffer(o, np.int16).astype(np.float32) * 2
+    y = np.frombuffer(o, np.int16).astype(np.float32) * s
     return np.concatenate([y, np.zeros(max(0, len(x) - len(y)), np.float32)])[:len(x)]
+
+
+def squash(raw, out, sr):
+    """최고점 누르기가 소리를 얼마나 바꿨나: 최고점(누르기 전 · 뒤, dBFS)과, 말 칸(누르기 전 소리가 큰 10ms 칸) 가운데 1 dB 넘게 줄어든 칸의 비율 ·
+    가장 깊이 줄어든 dB. 누르기를 하지 않았으면(최고점이 낮으면) 비율 0."""
+    d0, d1 = db10(raw, sr), db10(out, sr)
+    sp = d0 > speech_thr(d0)
+    drop = (d0 - d1)[sp]
+    pk = lambda a: round(20 * math.log10(max(float(np.abs(a).max()), 1.0) / 32768), 1)
+    return {'최고점 dBFS(누르기 전 · 뒤)': [pk(raw), pk(out)], '깎인 말 칸 비율': round(float((drop > 1.0).mean()), 3),
+            '가장 깊이 깎인 dB': round(float(max(drop.max(), 0.0)), 1)}
 
 
 def widen(x, sr, spans, least):
@@ -640,38 +764,60 @@ def build(pf, out):
     d = db10(y, SR)
     quiet = lambda t, w=0.02: d[max(0, int((t - w) * 100)):int((t + w) * 100) + 1].max(initial=-60) < thr
 
-    def match_loud(k, u, vx):
-        """새 음성 vx를 앞뒤 바뀌지 않은 옛 말의 들리는 크기에 맞춘다 — 이득 → 최고점 제한 → 다시 재서 모자란 만큼 한 번 더."""
+    def match_loud(k, u, vx, on, off):
+        """새 음성 vx를 앞뒤 바뀌지 않은 옛 말의 들리는 크기에 맞춘다 — 이득 → 최고점 누르기 → 다시 재기를 기준에 LOUD_TOL 안으로 닿을 때까지 되풀이한다.
+        새 음성은 말이 든 자리 [on, off](파일 앞뒤 무음을 뺀 첫 말 ~ 끝 말)만 잰다 — 기준인 옛 말도 자막 블록 안만 재고, 검사도 결과에서 그 자리만 다시 잰다.
+        파일 전체를 재면 무음에 걸친 0.4초 측정 칸들이 값을 끌어내려, 짧은 새 말일수록 그만큼 더 키워 놓는다(2-04 1차: 0.8초 조각 g1403 +0.8 LU,
+        1.6초 조각 g0403_3 +1.0 LU 크게 놓여 검사에 걸렸다).
+        다음 이득은 할선법으로 정한다: 앞 두 번의 (이득 dB, 잰 LUFS)로 「이득 1 dB에 오르는 LU」(기울기)를 재서 남은 차 ÷ 기울기만큼 더한다
+        (처음 한 번은 기울기 1). 누르기가 이득을 먹을수록 기울기가 1보다 작아져, 남은 차만큼만 더하는 되풀이보다 빨리 닿는다.
+        LOUD_TRIES번 안에 닿지 않거나 기울기가 LOUD_SLOPE 아래로 떨어지면(더 올려도 닿지 않고 소리만 뭉개진다) 좌표를 대고 멈춘다."""
         nb = [next((w for w in reversed(keep[:k]) if not (w.get('새음성') or w.get('뺌'))), None),
               next((w for w in keep[k + 1:] if not (w.get('새음성') or w.get('뺌'))), None)]
         nb = [w for w in nb if w]
         if not nb:
             fail(f'단위 {u["id"]}: 소리맞춤 앞뒤인데 앞뒤에 바뀌지 않은 옛 말 단위가 없다')
-        ref = loudness(np.concatenate([x[int(w['s'] * SR):int(w['e'] * SR)] for w in nb]), SR, f'단위 {u["id"]}의 기준 옛 말 {[w["id"] for w in nb]}')
-        raw = loudness(vx, SR, f'단위 {u["id"]}의 새 음성 {u["새음성"]}')
-        g = 10 ** ((ref - raw) / 20); vg = limit(vx * g, SR); got = loudness(vg, SR, f'단위 {u["id"]}의 맞춘 새 음성')
-        if abs(got - ref) >= 0.15:          # 최고점 제한이 깎은 만큼 한 번 더 올린다
-            g *= 10 ** ((ref - got) / 20); vg = limit(vx * g, SR); got = loudness(vg, SR, f'단위 {u["id"]}의 맞춘 새 음성')
-        if abs(got - ref) > 0.3:
-            fail(f'단위 {u["id"]}: 새 음성을 기준 {ref} LUFS(옛 말 {[w["id"] for w in nb]})에 맞추지 못했다 — 맞춘 뒤 {got} LUFS, 이득 {g:.2f}(최고점 제한이 깎는다)')
-        return vg, g, {'기준': [w['id'] for w in nb], '기준 LUFS': ref, '새 음성 LUFS': raw, '맞춘 LUFS': got}
-    # 새 음성
-    for k, u in enumerate(keep):
-        if u.get('새음성'):
-            vx, on, off, runs = voice_info(u['새음성'], SR, u['id'])
-            ss = sentences(u['새글']); vd = db10(vx, SR)
-            g = 10 ** ((u['old_db'] - float(np.median(vd[vd > vd.max() - 30]))) / 20) if u['old_db'] is not None else 1.0
-            spans = split_times(on, off, runs, ss, u['id'], u['새음성'])
-            vx, off, spans = widen(vx, SR, spans, P.get('문장쉼', 0.0))
-            if loud:
-                vg, g, u['소리'] = match_loud(k, u, vx)
-            else:
-                vg = limit(vx * g, SR)
-            u.update(vx=vg, on=on, off=off, ss=ss, gain=g, spans=spans)
-            # 맞춤: 옛 영상 시각 at에 새 음성 파일 안 시각 vat를 놓는다 — 앞 = 옛 말 끝 · 새 말 끝, 뒤 = 옛 말 시작 · 새 말 시작, 글자 = 조작초 · 조작 낱말 끝
-            u['at'], u['vat'] = {'앞': (u['e'], off), '뒤': (u['s'], on)}.get(u['붙임']) or (u['조작초'], act_time(u, ss, spans))
+        ids = [w['id'] for w in nb]
+        ref = loudness(np.concatenate([x[int(w['s'] * SR):int(w['e'] * SR)] for w in nb]), SR, f'단위 {u["id"]}의 기준 옛 말 {ids}')
+        talk = slice(int(on * SR), int(off * SR))
+        raw = loudness(vx[talk], SR, f'단위 {u["id"]}의 새 음성 {u["새음성"]}')
+        gdb, pts = ref - raw, []               # (이득 dB, 맞춘 LUFS)
+        while True:
+            vg = limit(vx * 10 ** (gdb / 20), SR); got = loudness(vg[talk], SR, f'단위 {u["id"]}의 맞춘 새 음성'); pts.append((gdb, got))
+            if abs(got - ref) <= LOUD_TOL:
+                break
+            slope = 1.0 if len(pts) == 1 else (pts[-1][1] - pts[-2][1]) / (pts[-1][0] - pts[-2][0])
+            why = (f'{len(pts)}번 재도 닿지 않는다' if len(pts) >= LOUD_TRIES else
+                   f'이득을 {pts[-1][0] - pts[-2][0]:+.2f} dB 바꿔도 {pts[-1][1] - pts[-2][1]:+.3f} LU만 바뀐다(기울기 {slope:.3f} < {LOUD_SLOPE})'
+                   if slope < LOUD_SLOPE else '')
+            if why:
+                st = squash(vx * 10 ** (gdb / 20), vg, SR)
+                fail(f'단위 {u["id"]}: 새 음성을 기준 {ref:.2f} LUFS(옛 말 {ids})에 맞추지 못했다 — {why}. 잰 차례 {[round(v, 2) for _, v in pts]} LUFS, '
+                     f'이득 {10 ** (gdb / 20):.2f}, 최고점 {st["최고점 dBFS(누르기 전 · 뒤)"]} dBFS, 깎인 말 칸 {st["깎인 말 칸 비율"]:.1%}(최고점 누르기가 이득을 먹는다)')
+            gdb += (ref - got) / min(slope, 1.0)
+        g = 10 ** (gdb / 20)
+        return vg, g, {'기준': ids, '기준 LUFS': round(ref, 2), '새 음성 LUFS': round(raw, 2), '맞춘 LUFS': round(got, 2),
+                       '잰 차례 LUFS': [round(v, 2) for _, v in pts], **squash(vx * g, vg, SR)}
+    # 새 음성 — 단위마다 따로인 ffmpeg 일(풀기 · 누르기 · 들리는 크기)은 함께 돌리고(pmap), 그동안 옛 영상의 장면 · 움직임 표(캐시가 없으면 끝까지 한 번
+    # 디코드해 영상 옆에 남긴다)를 딴 실에서 읽는다
+    gin = later(gray, P['영상'])
+    new = [(k, u) for k, u in enumerate(keep) if u.get('새음성')]
+    prep = []
+    for (k, u), (vx, on, off, runs) in zip(new, pmap(lambda ku: voice_info(ku[1]['새음성'], SR, ku[1]['id']), new)):
+        ss = sentences(u['새글']); vd = db10(vx, SR)
+        g = 10 ** ((u['old_db'] - float(np.median(vd[vd > vd.max() - 30]))) / 20) if u['old_db'] is not None else 1.0
+        spans = split_times(on, off, runs, ss, u['id'], u['새음성'])
+        vx, off, spans = widen(vx, SR, spans, P.get('문장쉼', 0.0))
+        prep.append((k, u, vx, on, off, ss, g, spans))
+    fit = pmap(lambda p: match_loud(*p[:5]) if loud else (limit(p[2] * p[6], SR), p[6], None), prep)
+    for (k, u, vx, on, off, ss, g, spans), (vg, g, snd) in zip(prep, fit):
+        if snd is not None:
+            u['소리'] = snd
+        u.update(vx=vg, on=on, off=off, ss=ss, gain=g, spans=spans)
+        # 맞춤: 옛 영상 시각 at에 새 음성 파일 안 시각 vat를 놓는다 — 앞 = 옛 말 끝 · 새 말 끝, 뒤 = 옛 말 시작 · 새 말 시작, 글자 = 조작초 · 조작 낱말 끝
+        u['at'], u['vat'] = {'앞': (u['e'], off), '뒤': (u['s'], on)}.get(u['붙임']) or (u['조작초'], act_time(u, ss, spans))
     # 틈과 멈출 프레임
-    mot = motion(P['영상'], Path(pf).with_name(Path(P['영상']).stem + '_움직임.npy'))
+    mot = gin()[1]
     if len(mot) != NF:
         fail(f'움직임 표 프레임 {len(mot)} ≠ 영상 {NF}')
     cutf = set()                           # 멈춤을 두지 않을 프레임: 빠지는 프레임과 녹임 앞 창(섞인 화면이라 옛 프레임과 다르다)
@@ -837,6 +983,9 @@ def build(pf, out):
     for j, (p, s, e, b) in enumerate(pngs):   # 입력 0 영상 · 1 소리 · 2 장, 꼴 상자 PNG는 3번부터
         graph += f"[o{j}];[o{j}][{3 + j}:v]overlay=x={b['x']}:y={b['y']}:enable='between(t\\,{s:.3f}\\,{e:.3f})'"
     (tmp / 'fc.txt').write_text(graph + '[v]', encoding='utf-8')
+    pre = {'멈춤(프레임 뒤에 장수)': m.dump()['멈춤(프레임 뒤에 장수)'], '녹임': [{'프레임': [fa, fb, n]} for fa, fb, n in sorted(cutx) if n]}
+    old = {k: gin()[0][k].astype(np.int16) for k in check_frames(pre, m)[2] if k < NF} if pre['멈춤(프레임 뒤에 장수)'] or pre['녹임'] else None   # 검사에 쓸 옛 장면
+    gin = None                               # 옛 영상 장면(수백 MB)을 굽기 전에 놓는다
     wav = tmp / 'a.wav'
     subprocess.run([ffmpeg(), '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', str(wav)],
                    input=np.clip(Y, -32768, 32767).astype(np.int16).tobytes(), check=True)
@@ -859,10 +1008,15 @@ def build(pf, out):
            **({'녹임': [{'옛 시각': [round(fa / FPS, 3), round(fb / FPS, 3)], '초': round(n / FPS, 3), '프레임': [fa, fb, n]} for fa, fb, n in sorted(cutx) if n]}
               if fades else {})}
     Path(str(out.with_suffix('')) + '_시각.json').write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding='utf-8')
-    res = check(out, out.with_suffix('.srt'), plan=P, keep=keep, rec=rec, m=m, quiet_out=True)
+    res = check(out, out.with_suffix('.srt'), plan=P, keep=keep, rec=rec, m=m, quiet_out=True, old=old)
     sheet(out, cutx, order, m)
+    lu = [u for u in rec['바꾼 단위'] if '소리' in u]
+    worst = lambda key: (lambda w: [w['id'], w['소리'][key]])(max(lu, key=lambda w: w['소리'][key]))
     print(json.dumps({'출력': str(out), '길이': round(NFo / FPS, 2), '원본 길이': round(NF / FPS, 2), '늘어난 초': round((NFo - NF) / FPS, 2),
-                      '멈춤 수': len(order), '바꾼 단위': len(rec['바꾼 단위']), '뺀 단위': len(rec['뺀 단위']), '검사': res}, ensure_ascii=False, indent=1))
+                      '멈춤 수': len(order), '바꾼 단위': len(rec['바꾼 단위']), '뺀 단위': len(rec['뺀 단위']),
+                      **({'소리맞춤': {'단위': len(lu), '잰 횟수 최대': max(len(w['소리']['잰 차례 LUFS']) for w in lu),
+                                    '깎인 말 칸 비율 최대': worst('깎인 말 칸 비율'), '가장 깊이 깎인 dB 최대': worst('가장 깊이 깎인 dB')}} if lu else {}),
+                      '검사': res}, ensure_ascii=False, indent=1))
 
 
 def fill(pf, pairs):
@@ -921,21 +1075,47 @@ def sheet(out, cutx, order, m):
         return
     end = probe(out)[2] - 0.1                # 영상 끝에 놓인 자른 자리에서 끝을 넘어 뽑지 않게
     pts = pts[:40]; S = Image.new('RGB', (960, 180 * len(pts)), 'white'); dr = ImageDraw.Draw(S)
+
+    def grab(rc):                            # 한 장면 — 장면마다 따로인 ffmpeg라 함께 뽑는다(pmap)
+        r, c, t = rc; f = out.with_name(f'_s{r}{c}.png')
+        subprocess.run([ffmpeg(), '-v', 'error', '-y', '-ss', f'{min(end, max(0, t)):.3f}', '-i', str(out), '-frames:v', '1', '-vf', 'scale=320:180',
+                        str(f)], check=True)
+        im = Image.open(f); im.load(); f.unlink()
+        return im
+    cells = [(r, c, t + dt) for r, (lab, t) in enumerate(pts) for c, dt in enumerate((-0.2, 0.0, 0.2))]
+    for (r, c, _), im in zip(cells, pmap(grab, cells)):
+        S.paste(im, (c * 320, r * 180))
     for r, (lab, t) in enumerate(pts):
-        for c, dt in enumerate((-0.2, 0.0, 0.2)):
-            f = out.with_name(f'_s{r}{c}.png')
-            subprocess.run([ffmpeg(), '-v', 'error', '-y', '-ss', f'{min(end, max(0, t + dt)):.3f}', '-i', str(out), '-frames:v', '1', '-vf', 'scale=320:180',
-                            str(f)], check=True)
-            S.paste(Image.open(f), (c * 320, r * 180)); f.unlink()
         dr.text((4, r * 180 + 4), f'{t:.2f}s {lab}', fill='red')
     S.save(str(out.with_suffix('')) + '_이음새.jpg', quality=85)
 
 
 # ---------- 검사 ----------
-def check(mp4, srt, plan=None, keep=None, rec=None, m=None, quiet_out=False):
+def check_frames(rec, m):
+    """검사가 견줄 프레임: 멈춤마다 (옛 k, 장수 n) → 결과 첫 프레임, 녹임마다 (fa, fb, n, 결과의 녹임 첫 프레임 o), 옛 영상 · 결과 영상에서 읽을 번호.
+    만들기는 이 번호로 옛 장면을 굽는 동안 미리 읽는다."""
+    want = {(k, n): round(m(k / FPS) * FPS) for k, n in rec['멈춤(프레임 뒤에 장수)']}
+    fades = [(fa, fb, n, round(m((fa - n) / FPS) * FPS)) for fa, fb, n in (f['프레임'] for f in rec.get('녹임', []))]
+    old_idx = [k for k, n in want] + [k + 1 for k, n in want] + [i for fa, fb, n, o in fades for i in (fa - n - 1, fa - n + n // 2, fb + n // 2, fb + n) if i >= 0]
+    new_idx = [nk + j for (k, n), nk in want.items() for j in (0, n, n + 1)] + [i for fa, fb, n, o in fades for i in (o - 1, o + n // 2, o + n) if i >= 0]
+    return want, fades, old_idx, new_idx
+
+
+def check(mp4, srt, plan=None, keep=None, rec=None, m=None, quiet_out=False, old=None):
+    """old: 만들기가 이미 읽어 둔 옛 장면({번호: 장면}). 없으면 여기서 읽는다.
+    만들기에서 부르면(rec) 결과 영상을 끝까지 한 번 디코드해, 견줄 장면과 함께 결과의 움직임 표 · 장면 캐시를 영상 옆에 남긴다(둘째 계획이 다시 디코드하지 않게)."""
     v, a, _ = probe(mp4)
     NF = int(v['nb_frames']); SR = int(a['sample_rate'])
+    frames = rec and plan and (rec['멈춤(프레임 뒤에 장수)'] or rec.get('녹임'))
+    if frames:
+        want, fades, old_idx, new_idx = check_frames(rec, m)
+        new_get = later(thumbs, mp4, new_idx)                # 소리 검사와 겹쳐 결과 영상을 디코드한다(결과의 움직임 표 · 장면 캐시도 남는다)
+        old_get = (lambda: old) if old is not None else later(thumbs, plan['영상'], old_idx)
+    elif rec:
+        new_get = later(scan, mp4)                           # 견줄 장면이 없어도 둘째 계획을 위해 결과의 움직임 표 · 장면 캐시를 남긴다
     x = decode_audio(mp4, SR); va, aa = NF / FPS, len(x) / SR
+    lu = [r for r in (rec or {}).get('바꾼 단위', []) if '소리' in r]   # 소리맞춤: 결과 영상에서 그 새 말을 다시 잰다(AAC로 다시 눌러도 ±0.5 LU 안)
+    lu_get = later(pmap, lambda r: loudness(x[int(r['소리']['새 시각'][0] * SR):int(r['소리']['새 시각'][1] * SR)], SR, f'결과의 단위 {r["id"]}'), lu)
     bad = []
     if abs(va - aa) > 0.1:
         bad.append(f'길이: 화면 {va:.3f}초 · 소리 {aa:.3f}초 — 0.1초 넘게 다르다')
@@ -980,11 +1160,7 @@ def check(mp4, srt, plan=None, keep=None, rec=None, m=None, quiet_out=False):
                 if s <= j / FPS <= e:
                     ok[max(0, int(y0 / H * 54) - 1):math.ceil(y1 / H * 54) + 1, max(0, int(x0 / W * 96) - 1):math.ceil(x1 / W * 96) + 1] = False
             return float(np.abs(p - q)[ok.ravel()].mean())
-        want = {(k, n): round(m(k / FPS) * FPS) for k, n in rec['멈춤(프레임 뒤에 장수)']}
-        fades = [(fa, fb, n, round(m((fa - n) / FPS) * FPS)) for fa, fb, n in (f['프레임'] for f in rec.get('녹임', []))]   # 결과에서 녹임 첫 프레임 o
-        old = thumbs(plan['영상'], [k for k, n in want] + [k + 1 for k, n in want]
-                     + [i for fa, fb, n, o in fades for i in (fa - n - 1, fa - n + n // 2, fb + n // 2, fb + n) if i >= 0])
-        new = thumbs(mp4, [nk + j for (k, n), nk in want.items() for j in (0, n, n + 1)] + [i for fa, fb, n, o in fades for i in (o - 1, o + n // 2, o + n) if i >= 0])
+        old, new = old_get(), new_get()
         for (k, n), nk in want.items():
             if nk not in new or nk + n + 1 not in new:
                 bad.append(f'멈춤 옛 프레임 {k}: 결과 프레임 {nk}을 읽지 못했다'); continue
@@ -1000,11 +1176,11 @@ def check(mp4, srt, plan=None, keep=None, rec=None, m=None, quiet_out=False):
             e2 = dif(new[o + n], old[fb + n], o + n)
             if max(e0, e1, e2) > 3.0:
                 bad.append(f'녹임 옛 {fa / FPS:.2f}-{fb / FPS:.2f}초 → 결과 {o}~{o + n - 1}: 녹인 화면이 앞 · 섞음 · 뒤와 맞지 않는다(차이 {e0:.1f} · {e1:.1f} · {e2:.1f})')
-    for r in (rec or {}).get('바꾼 단위', []):
-        if '소리' in r:                     # 소리맞춤: 결과 영상에서 그 새 말을 다시 잰다(AAC로 다시 눌러도 ±0.5 LU 안)
-            s, e = r['소리']['새 시각']; got = loudness(x[int(s * SR):int(e * SR)], SR, f'결과의 단위 {r["id"]}')
-            if abs(got - r['소리']['맞춘 LUFS']) > 0.5:
-                bad.append(f'단위 {r["id"]} {s2t(s)}: 결과에서 잰 들리는 크기 {got} LUFS가 맞춘 {r["소리"]["맞춘 LUFS"]} LUFS와 0.5 LU 넘게 다르다')
+    for r, got in zip(lu, lu_get()):
+        if abs(got - r['소리']['맞춘 LUFS']) > 0.5:
+            bad.append(f'단위 {r["id"]} {s2t(r["소리"]["새 시각"][0])}: 결과에서 잰 들리는 크기 {got} LUFS가 맞춘 {r["소리"]["맞춘 LUFS"]} LUFS와 0.5 LU 넘게 다르다')
+    if rec and not frames:
+        new_get()
     out = {'화면 초': round(va, 3), '소리 초': round(aa, 3), '자막': len(B), '문제': len(bad), '문제 목록': bad[:30]}
     if bad:
         if not quiet_out:
@@ -1075,6 +1251,15 @@ def selftest():
         assert gaps[1] >= 0.999 and gaps[3] >= 1.499 and gaps[5] >= 1.799, gaps   # A→B 큐, B→C 결과, C→D 전환
         assert r['원본 프레임'] == N and r['잘라낸 프레임'] == [[300, 345]], r
         ok.append(f'정상 결과: 자막 8 · 쉼 {[round(g, 2) for g in gaps]} · 멈춤 {len(r["멈춤"])} · 글상자 {r["글상자"][0][:2]}')
+        # 검사가 결과 영상을 디코드하며 남긴 캐시(영상 옆 움직임 표 · 장면)는 캐시 없이 처음부터 장마다 디코드해 잰 것과 같고, 키가 맞아 다음 계획이 그대로 쓴다
+        mc_, gc_ = motion_cache(tmp / '정상.mp4'), gray_cache(tmp / '정상.mp4')
+        assert mc_.exists() and gc_.exists() and mc_.with_suffix('.key').read_text() == motion_key(tmp / '정상.mp4'), (mc_, gc_)
+        rows = list(frames_gray(tmp / '정상.mp4'))
+        fresh = np.array([0.0] + [float(np.abs(rows[i] - rows[i - 1]).mean()) for i in range(1, len(rows))], np.float32)
+        gf, gm = gray(tmp / '정상.mp4')
+        assert np.array_equal(np.load(mc_), fresh) and np.array_equal(gm, fresh) and len(fresh) == r['출력 프레임'], (len(fresh), r['출력 프레임'])
+        assert np.array_equal(gf.astype(np.int16), np.stack(rows)), '장면 캐시가 장마다 디코드한 장면과 다르다'
+        ok.append(f'결과 캐시: {len(fresh)}장 · 움직임 표와 장면이 캐시 없이 장마다 디코드한 것과 같음({gc_.stat().st_size} 바이트)')
         cm = Map.load(tmp / '정상_시각.json')
         assert S[5][1] <= cm(9.5) + 0.05, f'붙임 뒤 새 말이 장면 전환을 넘었다: 끝 {S[5][1]:.2f} > 전환 {cm(9.5):.2f}'
         ok.append(f'장면 전환 지킴: C 끝 {S[5][1]:.2f}초 ≤ 전환 {cm(9.5):.2f}초')
@@ -1147,6 +1332,56 @@ def selftest():
         assert abs(got['옛 방식 3k'] - ref) > 1.5, f'시험이 옛 방식의 어긋남을 만들지 못했다: {got} · 기준 {ref}'
         assert abs(got['소리맞춤 3k'] - ref) <= 0.5 and rB['소리']['기준'] == ['A', 'D'], (got, ref, rB)
         ok.append(f'소리맞춤 결과: 기준 {ref} LUFS · 옛 방식 {got["옛 방식 3k"]} · 소리맞춤 {got["소리맞춤 3k"]} (기준 단위 {rB["소리"]["기준"]})')
+        # 소리맞춤이 재는 자리: 짧은 새 말(0.8초) 앞뒤에 무음 0.6초씩 — 파일째 재면 무음에 걸친 측정 칸이 값을 끌어내려 그만큼 키운 새 말이 결과에서
+        # 기준보다 크게 들린다(2-04 g0403_3 · g1403). 말이 든 자리만 재야 결과에서 다시 잰 값이 기준 0.5 LU 안이다 — 이 시험이 그 차를 실제로 만드는지도 본다
+        ys = np.zeros(int(2.0 * SR), np.float32); ts = np.arange(len(ys)) / SR; s2 = (ts >= 0.6) & (ts < 1.4)
+        ys[s2] = 6000 * np.sin(2 * np.pi * 300 * ts[s2]); ns = tmp / 'ns.wav'
+        subprocess.run([ff, '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', str(ns)], input=ys.astype(np.int16).tobytes(), check=True)
+        whole, tight = loudness(ys, SR, '시험 무음째'), loudness(ys[s2], SR, '시험 말만')
+        assert tight - whole > 0.5, f'시험이 무음째 잰 어긋남을 만들지 못했다: 무음째 {whole} · 말만 {tight}'
+        pl = json.loads(json.dumps(base)); pl['단위'][1].update({'새글': '새 첫째.', '새음성': str(ns)}); pl['소리맞춤'] = '앞뒤'; run('소리맞춤 앞뒤 무음', pl)
+        Sx = read_srt(tmp / '소리맞춤 앞뒤 무음.srt'); xo = decode_audio(tmp / '소리맞춤 앞뒤 무음.mp4', SR)
+        gs = loudness(xo[int(Sx[2][0] * SR):int(Sx[2][1] * SR)], SR, '시험 소리맞춤 앞뒤 무음 B')
+        assert Sx[2][2] == '새 첫째.' and abs(gs - ref) <= 0.5, (Sx[2], gs, ref)
+        ok.append(f'소리맞춤 앞뒤 무음: 파일째 {whole} · 말만 {tight} LUFS(차 {tight - whole:.2f}) → 결과의 새 말 {gs} · 기준 {ref}')
+        # 소리맞춤 되풀이: 3 kHz 사인(400)에 50 ms마다 튀는 소리(6000)를 얹은 새 음성 — 앞뒤 옛 말에 맞추려면 최고점이 넘쳐 누르기가 이득을 먹는다.
+        # 둘째 잰 값이 기준과 0.3 LU 넘게 달라(두 번만 맞추던 판은 여기서 멈췄다 — 1-04 O-REUSE-45 · O052 · C094), 되풀이로 0.1 LU 안에 닿아야 하고 깎인 말 칸이 기록된다
+        sl = ((ty >= 0.05) & (ty < 1.3)) | ((ty >= 1.6) & (ty < 2.95)); ph = sl & ((ty % 0.05) < 0.002)
+        yk = np.zeros(int(3.0 * SR), np.float32); yk[sl] = 400 * np.sin(2 * np.pi * 3000 * ty[sl]); yk[ph] += 6000 * np.sin(2 * np.pi * 1500 * ty[ph])
+        nk = tmp / 'nk.wav'
+        subprocess.run([ff, '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', str(nk)], input=yk.astype(np.int16).tobytes(), check=True)
+        pl = json.loads(json.dumps(base)); pl['단위'][1]['새음성'] = str(nk); pl['소리맞춤'] = '앞뒤'; run('소리맞춤 되풀이', pl)
+        rk = next(u for u in json.loads((tmp / '소리맞춤 되풀이_시각.json').read_text(encoding='utf-8'))['바꾼 단위'] if u['id'] == 'B')['소리']
+        assert len(rk['잰 차례 LUFS']) >= 3 and abs(rk['잰 차례 LUFS'][1] - rk['기준 LUFS']) > 0.3, rk
+        assert abs(rk['맞춘 LUFS'] - rk['기준 LUFS']) <= LOUD_TOL + 1e-9 and rk['깎인 말 칸 비율'] > 0 and rk['최고점 dBFS(누르기 전 · 뒤)'][1] <= -1.3, rk
+        ok.append(f'소리맞춤 되풀이 결과: 기준 {rk["기준 LUFS"]} · 잰 차례 {rk["잰 차례 LUFS"]} · 최고점 {rk["최고점 dBFS(누르기 전 · 뒤)"]} dBFS'
+                  f' · 깎인 말 칸 {rk["깎인 말 칸 비율"]:.1%} · 가장 깊이 {rk["가장 깊이 깎인 dB"]} dB')
+        # 함께 돌리기(pmap · 딴 실)는 결과를 바꾸지 않는다: 같은 계획을 WORKERS 1(차례대로)로 다시 만들어 mp4 · srt 바이트와 시각 기록(계획 경로 빼고)을 견준다
+        global WORKERS
+        keep_w, WORKERS = WORKERS, 1
+        try:
+            run('소리맞춤 되풀이 차례대로', pl)
+        finally:
+            WORKERS = keep_w
+        import hashlib
+        hb = lambda f: hashlib.sha256(f.read_bytes()).hexdigest()
+        rec_ = lambda f: {k: v for k, v in json.loads(f.read_text(encoding='utf-8')).items() if k != '계획'}
+        assert all(hb(tmp / f'소리맞춤 되풀이{e}') == hb(tmp / f'소리맞춤 되풀이 차례대로{e}') for e in ('.mp4', '.srt')), '함께 돌린 결과가 차례대로와 다르다'
+        assert rec_(tmp / '소리맞춤 되풀이_시각.json') == rec_(tmp / '소리맞춤 되풀이 차례대로_시각.json'), '시각 기록이 차례대로와 다르다'
+        ok.append(f'함께 돌리기 = 차례대로(WORKERS {keep_w} · 1): mp4 · srt 바이트 같음, 시각 기록 같음')
+        # 소리맞춤 못 닿음: 튀는 소리만 있는 새 음성(100 ms마다 2 ms) — 들리는 크기가 거의 다 최고점에서 와, 이득을 올려도 누르기가 다 먹는다
+        yc = np.zeros(int(3.0 * SR), np.float32); pc = sl & ((ty % 0.1) < 0.002); yc[pc] = 3000 * np.sin(2 * np.pi * 3000 * ty[pc])
+        nc = tmp / 'nc.wav'
+        subprocess.run([ff, '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', str(nc)], input=yc.astype(np.int16).tobytes(), check=True)
+        bad = json.loads(json.dumps(base)); bad['단위'][1]['새음성'] = str(nc); bad['소리맞춤'] = '앞뒤'
+        run('소리맞춤 못 닿음', bad, r"단위 B: 새 음성을 기준 -[\d.]+ LUFS\(옛 말 \['A', 'D'\]\)에 맞추지 못했다 — (이득을 .*기울기|\d+번 재도)")
+        # 최고점 누르기는 넘침이 2배를 넘어도 누르기 전에 자르지 않는다: 1 kHz 사인을 3배(+9.5 dBFS)로 넣어 3 kHz 고조파(잘림이 만드는 찌그러짐)를 잰다.
+        # 늘 2로 나누던 판처럼 1.5배를 int16에서 자르면 고조파가 크다 — 그 값도 재어 이 시험이 잘림을 가른다는 것을 본다
+        t1 = np.arange(SR) / SR; big = (3 * 32767 * np.sin(2 * np.pi * 1000 * t1)).astype(np.float32)
+        h3 = lambda a: (lambda f: float(f[1500] / f[500]))(np.abs(np.fft.rfft(a[SR // 4:SR // 4 + 22050])))   # 앞 0.25초(누르기가 자리 잡는 때)를 빼고 22050점 → 2 Hz 칸: 1 kHz = 500, 3 kHz = 1500
+        lim = limit(big, SR); old = np.clip(big / 2, -32768, 32767) * 2
+        assert np.abs(lim).max() <= 0.86 * 32768 and h3(lim) < 0.03 and h3(old) > 0.1, (np.abs(lim).max(), h3(lim), h3(old))
+        ok.append(f'최고점 누르기 3배: 최고점 {20 * math.log10(np.abs(lim).max() / 32768):.1f} dBFS · 3 kHz 고조파 {h3(lim):.3f}(2로 나눠 자르면 {h3(old):.3f})')
         bad = json.loads(json.dumps(base)); bad['소리맞춤'] = '편'; run('소리맞춤 값', bad, r"소리맞춤 '편'")
         bad = json.loads(json.dumps(base)); bad['소리맞춤'] = '앞뒤'
         for u in (bad['단위'][0], bad['단위'][3], bad['단위'][4]):
