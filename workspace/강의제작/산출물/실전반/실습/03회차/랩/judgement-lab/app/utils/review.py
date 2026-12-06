@@ -4,7 +4,7 @@ import json
 
 from app.utils import actions as A
 from app.utils import rules as R
-from app.utils.results import Blank, Stop, cards, note, rel, table, verdict
+from app.utils.results import Blank, Stop, cards, note, rel, verdict
 
 COLUMNS = ['경보', '받는_사람', '후보', '추가_확인', '근거']
 NOT_APPROVAL = '1순위는 내가 정한 기준으로 맨 앞에 내준 후보이고 실행 승인이 아닙니다. 실행은 SOP의 담당 역할이 승인합니다.'
@@ -16,9 +16,12 @@ def rows():
     if not found:
         raise Blank('app/features/action_review.csv에 아직 줄이 없습니다. 고른 경보의 후보마다 한 줄씩 적습니다.')
     for c in ('경보', '받는_사람'):
-        values = sorted({r[c] for r in found})
-        if len(values) != 1 or not values[0]:
-            raise Stop(f'app/features/action_review.csv: {c} 칸은 모든 줄이 같은 값 하나여야 합니다(지금: {values}). 경보 하나를 받는 사람 한 명에게 넘기는 한 장입니다.')
+        empty = next((r for r in found if not r[c]), None)
+        if empty:
+            raise Stop(f'app/features/action_review.csv:{empty["_line"]}: {c} 칸이 비어 있습니다. 경보 하나를 받는 사람 한 명에게 넘기는 한 장이라 모든 줄에 같은 값을 적습니다.')
+        odd = next((r for r in found if r[c] != found[0][c]), None)
+        if odd:
+            raise Stop(f'app/features/action_review.csv:{odd["_line"]}: {c} 칸이 첫 줄(「{found[0][c]}」)과 다른 「{odd[c]}」입니다. 경보 하나를 받는 사람 한 명에게 넘기는 한 장입니다.')
     for r in found:
         where = f'app/features/action_review.csv:{r["_line"]}'
         if not r['추가_확인']:
@@ -39,6 +42,8 @@ def build():
     if event is None:
         raise Stop(f'app/features/action_review.csv:{found[0]["_line"]}: 경보 「{alarm}」가 output/judgement.json에 없습니다. data/alarms.csv의 경보_ID를 씁니다.')
     by = {j['sop']: j for j in event['candidates']}
+    if not by:
+        raise Stop(f'app/features/action_review.csv:{found[0]["_line"]}: 경보 {alarm}에는 조치 후보가 없습니다. 후보가 있는 경보를 고릅니다.')
     seen = {}
     for r in found:
         if r['후보'] not in by:
@@ -50,6 +55,11 @@ def build():
     if missing:
         raise Stop(f'app/features/action_review.csv: 경보 {alarm}의 후보 ' + ' · '.join(missing) + '의 줄이 없습니다. 제외된 후보도 받는 사람이 까닭을 알도록 한 줄씩 적습니다.')
     sops = {s['id']: s for s in A.load()[0]['sops']}
+
+    def readable(text, sop):      # 비교값을 내지 못한 까닭의 칸 이름을 뜻으로 — 「예측_유온_SOP-…_C」 → 「조치 후 예측 유온」
+        for column, _, label in R.INPUTS.values():
+            text = text.replace(column.format(sop=sop), label)
+        return text.replace('값이 없는 칸: ', '값이 비어 있음 — ')
     mine = {r['후보']: r for r in found}
     items = []
     for sop in [*event['order'], *[s for s in by if s not in event['order']]]:
@@ -59,7 +69,7 @@ def build():
         roles = [t for it in s['items'] if it['item'] == '담당 역할' for t in it['text']]
         items.append({'sop': sop, 'name': s['name'], 'status': j['status'], 'place': event['order'].index(sop) + 1 if sop in event['order'] else None,
                       'reasons': reasons, 'sources': sorted({h['source'] for h in j['hits'] + j['unknown']} | {s['source_section']}),
-                      'comparison': None if j['comparison'] is None else j['comparison']['비교값'], 'held_back': j['held_back'], 'not_compared': j['not_compared'],
+                      'comparison': None if j['comparison'] is None else j['comparison']['비교값'], 'held_back': j['held_back'], 'not_compared': j['not_compared'] and readable(j['not_compared'], sop),
                       'role': roles, 'check': mine[sop]['추가_확인'], 'evidence': mine[sop]['근거']})
     return {'alarm': alarm, 'asset': event['asset'], 'reader': person, 'top': event['top'], 'decision': judged['decisions'][A.ORDER_POINT],
             'candidates': items, 'note': NOT_APPROVAL}
@@ -78,7 +88,7 @@ def markdown(r):
         if c['not_compared']:
             lines.append('- 비교값을 내지 못한 까닭: ' + c['not_compared'])
         if c['role']:
-            lines.append('- 담당 역할: ' + ' '.join(c['role']))
+            lines.append('- 담당 역할(SOP 원문): 「' + ' '.join(c['role']) + '」')
         lines += [f'- 추가로 확인할 것: {c["check"]}', f'- 근거: {c["evidence"]}', '']
     return '\n'.join(lines)
 
@@ -88,15 +98,23 @@ def review(_):
     A.OUTPUT.mkdir(exist_ok=True)
     (A.OUTPUT / 'action_review.json').write_text(json.dumps(r, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
     (A.OUTPUT / 'action_review.md').write_text(markdown(r), encoding='utf-8-sig', newline='\n')
-    state = {'허용': 'ok', '제외': 'bad'}
-    shown = [{'title': f'{c["sop"]} {c["name"]}', 'badge': c['status'] + (f' · 차례 {c["place"]}' if c['place'] else ''),
-              'state': state[c['status']], 'icon': state[c['status']],
-              'lines': [('이유', ' / '.join(c['reasons']) or '걸린 규칙 없음', '글'), ('출처', ' · '.join(c['sources'])),
-                        *([('담당 역할', ' '.join(c['role']), '글')] if c['role'] else []), ('추가로 확인할 것', c['check'], '글')]} for c in r['candidates']]
+    def state(c):
+        return 'bad' if c['status'] == '제외' else 'warn' if c['comparison'] is None else 'ok'
+
+    def badge(c):
+        return c['status'] + (' · 비교값 없음' if c['status'] == '허용' and c['comparison'] is None else '') + (f' · 차례 {c["place"]}' if c['place'] else '')
+
+    shown = [{'title': f'{c["sop"]} {c["name"]}', 'badge': badge(c), 'state': state(c), 'icon': state(c),
+              'lines': [*([('비교값(만 원)', f'{c["comparison"]:.2f}', '글')] if c['comparison'] is not None else []),
+                        ('이유', ' / '.join(c['reasons']) or '걸린 규칙 없음', '글'),
+                        *([('1순위로 내주지 않고 뒤에 둔 까닭', c['held_back'], '글')] if c['held_back'] else []),
+                        *([('비교값을 내지 못한 까닭', c['not_compared'], '글')] if c['not_compared'] else []),
+                        ('출처', ' · '.join(c['sources'])), *([('담당 역할(SOP 원문)', ' '.join(c['role']), '글')] if c['role'] else []),
+                        ('추가로 확인할 것', c['check'], '글'), ('근거', c['evidence'], '글')]} for c in r['candidates']]
     return [verdict('ok', f'경보 {r["alarm"]}({r["asset"]})의 조치 검토 결과를 {r["reader"]}에게 넘길 한 장으로 썼습니다.',
                     f'1순위 {" · ".join(r["top"]) or "없음"} — {NOT_APPROVAL}'),
-            cards(f'경보 {r["alarm"]} 조치 검토 결과 — 받는 사람: {r["reader"]}', shown, wide=True),
-            table('내가 적은 추가 확인과 근거', ['후보', '추가로 확인할 것', '근거'], [[c['sop'], c['check'], c['evidence']] for c in r['candidates']]),
+            cards(f'경보 {r["alarm"]} 조치 검토 결과 — 받는 사람: {r["reader"]}', shown, wide=True,
+                  note='카드 차례는 내줄 차례이고, 비교값을 내지 못한 후보는 맨 뒤에 둡니다.'),
             note(f'{rel(A.OUTPUT / "action_review.json")}과 {rel(A.OUTPUT / "action_review.md")}를 썼습니다. 받는 사람은 output/action_review.md 한 장을 읽습니다.')]
 
 

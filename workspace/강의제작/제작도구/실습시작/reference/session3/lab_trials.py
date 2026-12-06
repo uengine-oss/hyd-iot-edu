@@ -525,11 +525,21 @@ class Trials:
         L.fill('judge', f, self.data, course='실전반')
         code, out, _ = self.feature(f, 'review', ok=False)
         stops['write 전에 review'] = {'exit': code, '멈춤': code != 0 and 'python run.py write' in out}
+        def last_cell(i, value):      # 마지막 줄의 i번째 칸만 바꾼다 — 쉼표가 든 칸은 csv 모듈로 다시 감싼다
+            def edit(ls):
+                row = next(csv.reader([ls[-1]]))
+                row[i] = value(row[i]) if callable(value) else value
+                buf = io.StringIO()
+                csv.writer(buf, lineterminator='').writerow(row)
+                return ls[:-1] + [buf.getvalue()]
+            return edit
+
         cases = {'후보 한 줄 빠짐': (lambda ls: ls[:-1], '의 줄이 없습니다'),
-                 '경보 둘': (lambda ls: ls[:-1] + [ls[-1].replace(A.REVIEW_ALARM, 'ALT-hyd03-0299-374a', 1)], '경보 칸은 모든 줄이 같은 값 하나'),
-                 '근거 꼴 어긋남': (lambda ls: ls[:-1] + [ls[-1].rsplit(',', 1)[0] + ',sop.json 646줄'], 'action_review.csv:'),
-                 '추가 확인 빈칸': (lambda ls: ls[:-1] + [','.join(x if i != 3 else '' for i, x in enumerate(next(csv.reader([ls[-1]]))))], '추가_확인 칸이 비어'),
-                 '없는 후보': (lambda ls: ls[:-1] + [ls[-1].replace('SOP-COOL-', 'SOP-COOL-9', 1)], '조치 후보가 아닙니다')}
+                 '경보 둘': (last_cell(0, 'ALT-hyd03-0299-374a'), '경보 칸이 첫 줄'),
+                 '받는 사람 빈칸': (last_cell(1, ''), '받는_사람 칸이 비어'),
+                 '근거 꼴 어긋남': (last_cell(4, 'sop.json 646줄'), 'action_review.csv:'),
+                 '추가 확인 빈칸': (last_cell(3, ''), '추가_확인 칸이 비어'),
+                 '없는 후보': (last_cell(2, lambda v: v.replace('SOP-COOL-', 'SOP-COOL-9', 1)), '조치 후보가 아닙니다')}
         for label, (fn, needle) in cases.items():
             f = fresh(f'stop_{len(stops)}')
             L.fill('judge', f, self.data, course='실전반')
@@ -571,7 +581,7 @@ class Trials:
         rec['완성본 새 폴더'] = {'zip sha256': sha(archive.read_bytes()), '명령 exit': codes, '동봉 결과와 같은 바이트': same}
         if any(codes.values()) or not same or not all(same.values()) or 'action_review.json' not in ' '.join(same):
             self.fail(f'실전반 판 완성본 새 폴더: exit {codes} · 같은 바이트 {same}')
-        secret = [c[0] for c in A.REVIEW_CHECKS.values()]      # 받는 사람 이름(설비보전팀장 · 야간 운전원)은 원자료에도 있는 말이라 세지 않는다
+        secret = [c[0] for c in A.REVIEW_CHECKS.values() if c[0]] + list(A.COOL14_CHECK.values())      # 받는 사람 이름(설비보전팀장 · 야간 운전원)은 원자료에도 있는 말이라 세지 않는다
         leaks = [f'{p.relative_to(folder).as_posix()}: 「{w}」' for p in sorted(folder.rglob('*')) if p.is_file() and p.suffix != '.pyc'
                  for w in LEAK_WORDS + secret if w in p.read_text(encoding='utf-8-sig')]
         guide = (pdest / (folder.name + '_guide.html')).read_text(encoding='utf-8')

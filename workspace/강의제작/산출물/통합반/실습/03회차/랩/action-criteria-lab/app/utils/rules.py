@@ -49,7 +49,7 @@ def check_evidence(text, where):
     """근거 칸의 꼴만 본다 — ;로 나눈 조각마다 「파일:줄」이고 그 파일의 그 줄이 실제로 있는가. 내용이 맞는 근거인지는 보지 않는다."""
     pieces = split(text)
     if not pieces:
-        raise Stop(f'{where}: 근거 칸이 비었습니다. 파일:줄을 적습니다(꼴: data/check_cases.csv:8, 여럿이면 ;).')
+        raise Stop(f'{where}: 근거 칸이 비었습니다. 파일:줄을 적습니다(꼴: data/hm8_manual.md:62, 여럿이면 ;).')
     for piece in pieces:
         m = re.fullmatch(r'(.+):(\d+)', piece)
         if not m:

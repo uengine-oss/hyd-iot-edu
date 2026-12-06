@@ -356,8 +356,11 @@ REVIEW_CHECKS = {
                     'alarms.csv', None),
     'SOP-COOL-13': ('부하 70 %로 낮추는 동안 납기 손실이 생기고 핀 세척은 야간에 한다. 운전 모드가 REMOTE_AUTO인지와 15분 재관측 회복을 본다',
                     'criteria/sop.json', '"PLC 운전 모드가 REMOTE_AUTO인지 확인한다.'),
-    'SOP-COOL-14': ('설비를 세우고 LOCAL 전환 뒤 잠금(LOTO)을 걸어야 한다. 정지할 시간을 생산과 맞추고 설비보전팀장 승인을 받은 뒤, 재가동하면 냉각 효율이 80 % 이상인지 본다',
-                    'criteria/sop.json', '"승인은 설비보전팀장이 한다.'),
+    'SOP-COOL-14': (None, 'criteria/sop.json', '"승인은 설비보전팀장이 한다.'),     # 받는 사람에 따라 글이 다르다 — COOL14_CHECK
+}
+COOL14_CHECK = {   # 쿨러 핀 세척은 설비보전팀장이 승인하는 정비 요청이라, 받는 사람이 승인하는 사람인지 아닌지로 확인할 것이 갈린다
+    '비교값순': '설비를 세우고 LOCAL로 바꾼 뒤 잠금을 걸어야 하는 작업이다. 승인하기 전에 정지할 시간을 생산과 맞추고, 재가동하면 냉각 효율이 80 % 이상인지 본다',
+    '경고뒤로': '설비를 세우는 정비 요청이라 야간 근무조가 바로 할 수 없다. 정비 요청을 올려 설비보전팀장 승인을 받고, 그동안 유온이 더 오르는지 지켜본다',
 }
 
 
@@ -382,5 +385,5 @@ def review_fill(branch, data, template):
             cited = f'data/alarms.csv:{case_line(data["alarms.csv"], REVIEW_ALARM)}'
         else:
             cited = f'data/{where}:{sop_block_line(data[where], sop, start)}'
-        rows.append([REVIEW_ALARM, READER[branch], sop, check, cited])
+        rows.append([REVIEW_ALARM, READER[branch], sop, check or COOL14_CHECK[branch], cited])
     return csv_text(comment(template), ['경보', '받는_사람', '후보', '추가_확인', '근거'], rows)
