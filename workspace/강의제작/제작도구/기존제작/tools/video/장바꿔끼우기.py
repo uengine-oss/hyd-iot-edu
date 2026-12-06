@@ -219,7 +219,7 @@ def main():
         emph.ALIGN = list(emph.alignments())
         marks = emph.plan(json.loads(config.read_text(encoding="utf-8")), emph.read_srt(side / f"{name}.srt"), emph.read_slides(side / f"{name}_시간표.md"))
         for m in marks: m["_path"] = emph.path(m)
-        font = emph.font_sig(marks)
+        font = ""   # 조각 이름의 글꼴 칸 — 강조표시.py main과 같은 값(글씨 강조를 없애며 font_sig가 지워졌다), 같아야 전 장을 구울 때의 조각 이름과 맞는다
 
         # 5) 화면: 바뀌지 않은 장은 무손실로 자르고, 바뀐 장은 강조를 얹은 새 조각
         plan, seams, made_e, reenc = [], [], 0, 0
