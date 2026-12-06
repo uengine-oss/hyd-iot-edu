@@ -13,9 +13,10 @@
                                       같은 줄을 고쳤거나 글 파일이 아니면 아무것도 쓰지 않고 멈춘다
     세션 [--훅]                         세션 시작 훅(--훅이면 훅이 stdin으로 준 JSON을 읽는다): 다시 연 세션은 그 세션이 고친 작업 폴더만,
                                       새 세션은 STALE_DAYS일 안에 바뀐 작업 폴더 이름만 보이고 나머지는 개수 한 줄 · origin보다 뒤처졌는지
+    자가시험                            사용자 기준의 넣은 자리 표시 검사를 일부러 깨뜨린 기록으로 시험한다
     정리 [--실행]                       스펙.md 「상태: 끝」 작업 폴더를 지운다(--실행 없으면 목록만). 같은 이름의 연습 폴더와 그 안 랩 DB 연결 파일이
                                       가리키는 컨테이너(라벨 hyd.practice.id)도 익명 볼륨째 함께 지운다. 폴더 밖의 문서가 그 작업 폴더나 연습 폴더를
-                                      가리키면 지우지 않는다. 상태 줄 꼴이 틀린 폴더가 하나라도 있으면 아무것도 지우지 않고 그 목록으로 실패한다
+                                      가리키거나 기록.md 「사용자 기준」 항목의 넣은 자리 표시(`[→ <지침 자리>]` · `[→ 이 작업만]`)가 없거나 없는 규칙 번호를 대면 지우지 않는다. 상태 줄 꼴이 틀린 폴더가 하나라도 있으면 아무것도 지우지 않고 그 목록으로 실패한다
 - 작업 폴더: 작업/<날짜>_<제목>/와 근거/<날짜>_<제목>/(클라우드) 모두. 스펙.md에 `상태: 진행|중단|끝` 줄이 있어야 한다(STATES).
   commit은 열린 작업 폴더의 기록.md에 `## 지금`이 둘 이상이거나, `~~` 취소선 항목이 남았거나, 「지금」 절이 NOW_WARN자를 넘으면 경고한다(기록은 고쳐 쓰고,
   끝낸 경위는 `## 지난 길`로 옮긴다 — hyd-task 1절).
@@ -30,7 +31,7 @@
 - 이력은 다시 쓰지 않는다(노션 링크가 커밋을 가리킨다) · 강제 push 없음 · 100 MiB 넘는 파일이 든 커밋, 학생 영상(산출물/영상/의 mp4)을 새로 넣는 커밋은
   만들지 않는다(영상은 Release 「영상」 — CLAUDE.md 2절, 도구 기존제작/tools/video/영상올리기.py).
 """
-import contextlib, datetime, json, os, re, shutil, stat, subprocess, sys, tempfile
+import contextlib, datetime, json, os, re, shutil, stat, subprocess, sys, tempfile, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -67,6 +68,7 @@ OLD_VERSION = re.compile(r"(?:[_-]v\d+|[_-]\d{8}|[_ -]?사본\d*| \(\d+\))$", re
 STATES = ("진행", "중단", "끝")
 STALE_DAYS = 3
 NOW_WARN = 5000   # 기록.md 「지금」 절이 이보다 길면 경고만 한다 — 갈래 카드에 지난 경위가 쌓였다는 신호(맞춰야 할 숫자가 아니다)
+CRIT_MARK = re.compile(r"\[→ [^\]]+\]")   # 기록.md 「사용자 기준」 항목의 넣은 자리 표시 — `[→ 공통 C-6]` · `[→ 이 작업만]`(hyd-task 0-8 · 6절)
 HOOK_STATE = ROOT / "작업" / "_훅"   # guide_gate.py가 세션마다 고친 작업 폴더를 적는 자리(<세션>__main.json의 「편집」)
 SPEC = """# {title}
 
@@ -104,7 +106,7 @@ LOG = """# {title} — 기록
 - 꼭 지킬 것: (이 갈래가 놓치면 안 되는 사용자 원문 몇 줄 — 나머지는 「사용자 기준」)
 
 ## 사용자 기준
-(이 작업에서 사용자가 준 기준의 원문 — 일반 기준은 그 턴에 지침 · hyd-task 제자리로 옮긴다. 작업자 · 검토자 의뢰서에 이 절을 붙인다)
+(이 작업에서 사용자가 준 기준의 원문을 항목마다 `- ` 한 줄로. 다른 회차 · 다른 일에도 해당하면 그 턴에 지침 · hyd-task 제자리에 넣고 항목 끝에 `[→ <넣은 자리>]`, 이 작업에만 해당하면 `[→ 이 작업만]`을 붙인다 — 번호 목록 · 표 줄 · 하위 항목도 항목으로 읽는다. 표시 없는 항목이 남으면 commit이 경고하고(최근 바뀐 기록만) 정리가 이 폴더를 지우지 않는다. 작업자 · 검토자 의뢰서에 이 절을 붙인다)
 
 ## 확정 장부
 (사용자가 실물을 보고 확정한 것만: 원문 · 날짜 · 판)
@@ -394,9 +396,60 @@ def now_section(lines):
     return i + 1, sum(len(l) + 1 for l in lines[i + 1:end])
 
 
+CRIT_ITEM = re.compile(r"\s*(?:[-*]|\d+[.)])\s+")   # 「사용자 기준」 항목 줄: `- ` · `* ` · `1.` · `1)` (들여 쓴 하위 항목도 항목이다)
+CRIT_RULE = re.compile(r"\b([CSDVLKPB]-\d+)\b")       # 표시가 대는 지침 규칙 번호(공통 C · 대본 S · 덱 D · 영상 V · 실라버스 L · 코딩랩 K · 가이드 P · 배포 B)
+
+
+def rule_ids():
+    """지침에 있는 규칙 번호 {"C-6", …} — 표시가 대는 번호가 실제로 있는지 볼 때 쓴다."""
+    return {m for f in (ROOT / "workspace/강의제작/지침").glob("*.md") for m in re.findall(r"\*\*([A-Z]-\d+)\.", f.read_text(encoding="utf-8"))}
+
+
+def unplaced_criteria(lines, ids=None):
+    """기록.md 줄들의 「## 사용자 기준」 절에서 넣은 자리 표시가 잘못된 항목 [(줄, 앞머리, 까닭)].
+    항목은 `- ` · `* ` · 번호 목록 줄(들여 쓴 하위 항목 포함)과 표의 데이터 줄이고, 그 아래 들여 쓴 이음 줄은 그 항목에 붙는다.
+    까닭은 셋이다: 표시(`[→ <자리>]` · `[→ 이 작업만]`)가 없다 · 표시가 대는 규칙 번호가 지침에 없다 · 항목으로 읽을 수 없는 줄이다.
+    빈 줄 · `#` 소제목 · 괄호로 여는 틀 안내 줄 · 표 머리 줄은 항목이 아니다."""
+    ids = rule_ids() if ids is None else ids
+    out, cur, inside = [], None, False
+    def close():
+        if not cur:
+            return
+        marks = CRIT_MARK.findall(cur["text"])
+        if not marks:
+            out.append((cur["line"], cur["head"], "넣은 자리 표시 없음"))
+        for rid in sorted({r for m in marks for r in CRIT_RULE.findall(m)} - ids):
+            out.append((cur["line"], cur["head"], f"표시가 대는 {rid}가 지침에 없음"))
+    for i, l in enumerate(lines, 1):
+        if l.startswith("## "):
+            close(); cur = None
+            inside = bool(re.match(r"##\s*사용자 기준(?!\S)", l))
+            continue
+        if not inside:
+            continue
+        st = l.strip()
+        if not st or st.startswith("#") or st.startswith("("):
+            close(); cur = None
+        elif st.startswith("|"):
+            if re.match(r"\|[\s:|-]+\|?$", st):          # 표 구분 줄 — 바로 앞 줄은 표 머리라 항목에서 뺀다
+                if cur and cur.get("table") and cur["line"] == i - 1:
+                    cur = None
+                continue
+            close(); cur = {"line": i, "head": st[:48], "text": st, "table": True}
+        elif CRIT_ITEM.match(l):
+            close(); cur = {"line": i, "head": CRIT_ITEM.sub("", l, count=1)[:48], "text": l}
+        elif cur and l[:1] in (" ", "\t"):
+            cur["text"] += "\n" + l
+        else:
+            close(); cur = None
+            out.append((i, st[:48], "항목으로 읽을 수 없는 줄 — `- `로 시작하는 한 줄로 쓴다"))
+    close()
+    return out
+
+
 def log_warnings():
     """열린 작업 폴더 기록.md의 고쳐 쓰기 위반: `## 지금` 절이 둘 이상 · `~~` 취소선이 남음 · 「지금」이 NOW_WARN자를 넘음. [(파일:줄, 까닭)]."""
-    out = []
+    out, ids = [], rule_ids()
     for t in tasks():
         f = t / "기록.md"
         if not f.is_file():
@@ -410,6 +463,11 @@ def log_warnings():
         now = now_section(lines)
         if now and now[1] > NOW_WARN:
             out.append((f"{rel}:{now[0]}", f"「지금」 절이 {now[1]:,}자 — 갈래 카드에는 지금 상태만 두고 끝낸 경위는 `## 지난 길`로 옮긴다(hyd-task 1절)"))
+        if time.time() - f.stat().st_mtime < STALE_DAYS * 86400:   # 지금 진행 중인 기록만 — 오래 둔 폴더는 정리가 막는다
+            miss = unplaced_criteria(lines, ids)
+            if miss:
+                kinds = sorted({why.split(" — ")[0] if "읽을 수 없는" in why else ("규칙 번호 없음" if "지침에 없음" in why else why) for _, _, why in miss})
+                out.append((f"{rel}:{miss[0][0]}", f"사용자 기준 {len(miss)}곳({' · '.join(kinds)}) — 다른 회차에도 해당하면 그 턴에 지침 제자리에 넣고 항목 끝에 `[→ <자리>]`, 이 작업에만 해당하면 `[→ 이 작업만]`(hyd-task 0-8). 고치지 않으면 `정리`가 이 폴더를 지우지 않는다"))
     return out
 
 
@@ -658,6 +716,12 @@ def clean(run):
         if t not in done:
             print(f"남김 {t.name}(상태 {state(t)})")
     for t in done:
+        log = t / "기록.md"
+        miss = unplaced_criteria(log.read_text(encoding="utf-8").splitlines()) if log.is_file() else []
+        if miss:
+            print(f"못 지움 {t.name} — 사용자 기준 {len(miss)}곳의 넣은 자리 표시가 잘못됐다(다른 일에도 해당하면 지침 제자리에 넣고 `[→ <자리>]`, 아니면 `[→ 이 작업만]` — hyd-task 6절):\n  "
+                  + "\n  ".join(f"기록.md:{i} {why}: {head}" for i, head, why in miss[:12]) + ("\n  …" if len(miss) > 12 else ""))
+            continue
         refs = referrers(t)
         if refs:
             print(f"못 지움 {t.name} — 폴더 밖에서 가리킨다(정본에 쓸 것은 정본 자리로 옮기고 링크를 지운 뒤 다시): " + " · ".join(refs[:10]))
@@ -792,6 +856,48 @@ def pull():
         print("그 커밋이 바꾼 파일(디스크에 그대로, 다음 commit에 들어간다 — --만이면 이 경로를 준다):\n  " + "\n  ".join(git("diff", "--name-only", fork, local).splitlines()))
 
 
+def selftest():
+    """unplaced_criteria가 표시 없는 항목(목록 · 번호 · 하위 · 표 줄)과 없는 규칙 번호, 읽을 수 없는 줄을 잡고,
+    표시 있는 항목 · 이음 줄의 표시 · 다른 절 · 틀 안내 · 소제목 · 표 머리는 잡지 않는지 본다. 틀(LOG)이 표시를 안내하는지도 본다."""
+    ids = {"C-6", "S-9", "V-14"}
+    sample = """# 시험 — 기록
+## 지금
+- 판: 이 줄은 사용자 기준 절 밖이라 보지 않는다
+## 사용자 기준
+(틀 안내 줄은 항목이 아니다)
+- 사용자 2026-12-01 「쉽게」 [→ 공통 C-6]
+- 사용자 2026-12-02 「38장 그림 빼」 [→ 이 작업만]
+- 사용자 2026-12-03 「같은 말 되풀이 금지」
+- 사용자 2026-12-04 「길게 이어 말해」
+  이음 줄에 표시 [→ 대본 S-9]
+- 사용자 2026-12-05 「A → B로 바꿔」
+### 3회차에서 받은 것
+1. 번호 목록 항목 [→ 대본 길 5]
+2. 표시 없는 번호 항목
+* 별표 항목 [→ 영상 V-14]
+  - 표시 있는 묶음 아래 표시 없는 하위 항목
+- 없는 규칙 번호 [→ 공통 C-99]
+| 원문 | 자리 |
+|---|---|
+| 「표 줄 표시 있음」 | [→ 이 작업만] |
+| 「표 줄 표시 없음」 | |
+맨 앞에서 시작하는 그냥 글
+## 확정 장부
+- 이 절의 항목은 보지 않는다
+""".splitlines()
+    got = [(i, why.split(" — ")[0]) for i, _, why in unplaced_criteria(sample, ids)]
+    want = [(8, "넣은 자리 표시 없음"), (11, "넣은 자리 표시 없음"), (14, "넣은 자리 표시 없음"), (16, "넣은 자리 표시 없음"),
+            (17, "표시가 대는 C-99가 지침에 없음"), (21, "넣은 자리 표시 없음"), (22, "항목으로 읽을 수 없는 줄")]
+    fails = []
+    if got != want:
+        fails.append(f"잡은 것 {got}\n    잡아야 할 것 {want}")
+    if unplaced_criteria(["## 사용자 기준", "- 「x」 [→ ]"], ids) != [(2, "「x」 [→ ]", "넣은 자리 표시 없음")]:
+        fails.append("빈 자리 `[→ ]`를 표시로 받았다")
+    if "[→ 이 작업만]" not in LOG:
+        fails.append("기록 틀(LOG)의 「사용자 기준」 안내가 표시를 말하지 않는다")
+    print(f"자가시험 3건 · 실패 {len(fails)}" + "".join("\n  " + f for f in fails))
+    sys.exit(1 if fails else 0)
+
 if __name__ == "__main__":
     cmd, args = sys.argv[1:2], sys.argv[2:]
     if cmd and cmd[0] in ("status", "commit", "push", "pull") and git("rev-parse", "--abbrev-ref", "HEAD").strip() == BRANCH:
@@ -801,6 +907,7 @@ if __name__ == "__main__":
     elif cmd == ["commit"] and args: commit(args[0], args[1:])
     elif cmd == ["push"]: push()
     elif cmd == ["정리"]: clean("--실행" in args)
+    elif cmd == ["자가시험"]: selftest()
     elif cmd == ["pull"]: pull()
     elif cmd == ["세션"] and args in ([], ["--훅"]): session_note(args == ["--훅"])
     else: sys.exit(__doc__)
