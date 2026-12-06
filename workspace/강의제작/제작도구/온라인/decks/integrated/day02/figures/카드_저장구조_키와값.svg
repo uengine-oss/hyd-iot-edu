@@ -15,7 +15,7 @@
 <line x1="-30" y1="-6" x2="-30" y2="4" stroke="#13294B" stroke-width="5.01" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="-4" y1="-6" x2="-4" y2="4" stroke="#13294B" stroke-width="5.01" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<line x1="36.0" y1="238" x2="444.0" y2="238" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="36.0" y1="242" x2="444.0" y2="242" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="36.0" y="318" width="180" height="46" rx="10" ry="10" fill="#D3D9E1" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="224.0" y="318" width="220" height="46" rx="10" ry="10" fill="#FFFFFF" stroke="#13294B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="740.0" y="48" width="440" height="332" rx="22" ry="22" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -34,7 +34,7 @@
 <line x1="-52" y1="-24" x2="-64" y2="-24" stroke="#13294B" stroke-width="8.59" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="52" y1="24" x2="64" y2="24" stroke="#13294B" stroke-width="8.59" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<line x1="756.0" y1="238" x2="1164.0" y2="238" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="756.0" y1="242" x2="1164.0" y2="242" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="756.0" y="318" width="180" height="46" rx="10" ry="10" fill="#D3D9E1" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="944.0" y="318" width="220" height="46" rx="10" ry="10" fill="#FFFFFF" stroke="#13294B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 470.0,110.0 L 718.1,110.0" stroke="#13294B" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>

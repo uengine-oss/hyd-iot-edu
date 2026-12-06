@@ -387,7 +387,7 @@ def vcard(f: Fig, cx, top, w, r, kind, cls, name, *, hot=False, grey=False, dash
         f.lab("", f"**{cls}**", cx, y, w - 24)
         y += 28
     nd = len(desc.split(" / ")) if desc else 0
-    f.lab(name, desc, cx, y, w - 20)
+    f.lab(name, desc, cx, y - (6 if band else 0), w - 20)
     bot = y + 5 + LH_T + nd * LH_D + 14
     if band:
         nb, text = band
@@ -1534,8 +1534,8 @@ def g06B1(name="새꼴2_06B1_구성요소와부품.svg", dashed=False):
         f.add(banded(x0, top, 570, bot, B, PALE, BLUE, 4))
         f.lab(name, eng, cx, top + 10, 300, strong=True)
         for x, kind, nm in items:
-            f.add(disc(x, top + 126, 50, kind))
-            f.lab(nm, "", x, top + 184, 170)
+            f.add(disc(x, top + 136, 50, kind))
+            f.lab(nm, "", x, top + 194, 170)
         f.lab(meaning, "", cx, B + 13, 530)
     return f.fin(0, bot)
 
@@ -1576,24 +1576,24 @@ def rows13(f, hx, hw, LX, RX, W, H, ys, cross_x=None, small=False):
     f.add(arrow([(a0, m1 - 4), (a1, m1 - 4)]) + arrow([(a0, m1 + 8), (a1, m2 - 12)]) + arrow([(a0, m2 + 4), (a1, m2 + 4)]))
 
 
-ROWS22 = (("설비 대장", "", "CC-2040", "12", False, True, ()),
-          ("부품 목록", "", "cc2040", "1년", False, False, (1, 2)),
-          ("정비 기록", "", "(비어 있음)", "12", True, False, (1,)))
-ROWS23 = tuple((n, "", "CC-2040", "12", False, True, ()) for n in ("설비 대장", "부품 목록", "정비 기록"))
+ROWS22 = (("설비 대장", "", "CC-2040", None, False, True, ()),
+          ("부품 목록", "", "cc2040", None, False, False, (1,)),
+          ("정비 기록", "", "CC2040", None, False, False, (1,)))
+ROWS23 = tuple((n, "", "CC-2040", None, False, True, ()) for n in ("설비 대장", "부품 목록", "정비 기록"))
 
 
 P1 = "(:Asset {code: 'EQ-02'})-[:HAS_COMPONENT]->(c:Component)"
 P2 = "(c:Component)<-[:HAS_COMPONENT]-(:Asset {code: 'EQ-02'})"
 
 
-def code_line(f, text, cx, cy, hi="", hi_at=None):
+def code_line(f, text, cx, cy, hi="", hi_at=None, dy=0):
     """고정폭 코드 한 줄(라벨 하나). hi 글자는 파랗게. 돌려주는 값: 조각 글자의 (왼, 오른) x를 내는 함수."""
     x0 = cx - len(text) * CW16 / 2
     shown = text.replace(hi, f"**{hi}**") if hi else text
     if hi_at:
         i, n = hi_at
         shown = text[:i] + "**" + text[i:i + n] + "**" + text[i + n:]
-    f.lab(shown, "", cx, cy - 19, len(text) * CW16 * 1.14 + 40, mono=True)
+    f.lab(shown, "", cx, cy - 19 + dy, len(text) * CW16 * 1.14 + 40, mono=True)
 
     def span(s, skip=0, n=None):
         i = text.index(s) + skip
@@ -1601,24 +1601,24 @@ def code_line(f, text, cx, cy, hi="", hi_at=None):
     return span
 
 
-def underline(f, sp, cy):
-    f.add([line(sp[0] + 2, cy + 25, sp[1] - 2, cy + 25, stroke=BLUE, sw=4)])
+def underline(f, sp, cy, dy=0):
+    f.add([line(sp[0] + 2, cy + 25 + dy, sp[1] - 2, cy + 25 + dy, stroke=BLUE, sw=4)])
 
 
-def callouts(f, toks, cy, cards, top, h, w, up=False):
+def callouts(f, toks, cy, cards, top, h, w, up=False, dy=0):
     """코드 글자 조각마다 밑줄을 긋고 파란 점선 화살표(낱말 → 그 풀이, 50 · 55장의 풀이 화살표와 같은 꼴)로 풀이 카드(같은 폭 · 같은 꼴: 굵은 읽는 법 한 줄 + 그 예 한 줄)에 잇는다.
     up이면 카드가 코드 줄 위에 있다. 조각과 카드 가운데가 거의 같은 자리면 꺾지 않고 곧게 잇는다."""
     lev = (top + h + 26) if up else (top - 26)
     for sp, (cx, name, desc) in zip(toks, cards):
         tx = (sp[0] + sp[1]) / 2
-        underline(f, sp, cy)
+        underline(f, sp, cy, dy)
         ya, yb = (cy - 44, top + h + 8) if up else (cy + 44, top - 8)
         if abs(tx - cx) < 15:
             f.add(dash_arrow([(tx, ya), (tx, yb)], BLUE, 4, 13, 8, 6))
         else:
             f.add(dash_arrow([(tx, ya), (tx, lev), (cx, lev), (cx, yb)], BLUE, 4, 13, 8, 6))
         f.add(box(cx - w / 2, top, w, h))
-        f.lab(name, desc, cx, top + (h - LH_T - LH_D) / 2 - 5, w - 10)
+        f.lab(name, desc, cx, top + (h - LH_T - LH_D) / 2 - 9, w - 10)
 
 
 NOTE45 = (("쌍점 뒤는 레이블", "이 노드는 설비"), ("중괄호 안은 속성", "설비 코드가 EQ-02"),
@@ -1633,25 +1633,25 @@ def g45B2(name="새꼴2_45B2_거꾸로적기.svg"):
     파란 밑줄을 긋는다. 그 아래 흐린 상자(회색 테두리)는 머리를 반대로 적은 줄이고, 줄 끝 ✕와 아래 한 줄이 그 결과다(0행, 오류는 나지 않는다)."""
     f = Fig2(name)
     for cy, cap, text, hi in ((38, "설비부터", P1, "->"), (140, "구성 요소부터", P2, "<-")):
-        f.add([rect(270, cy - 38, 860, 76, 18, fill=LIGHT, stroke=NAVY, sw=2.5)])
-        sp = code_line(f, text, 700, cy, hi)
-        underline(f, sp("(c:Component)"), cy)
+        f.add([rect(283, cy - 38, 834, 76, 18, fill=LIGHT, stroke=NAVY, sw=2.5)])
+        sp = code_line(f, text, 700, cy, hi, dy=-10)
+        underline(f, sp("(c:Component)"), cy, -10)
         f.lab(cap, "", 150, cy - 19, 200)
     f.lab("두 줄 모두 화살표 머리가 구성 요소를 향한다", "", 700, 192, 800)
     cy = 286
-    f.add([rect(270, cy - 38, 860, 76, 18, fill=WHITE, stroke=GREY, sw=3)] + cross_badge(1162, cy, 18))
+    f.add([rect(283, cy - 38, 834, 76, 18, fill=WHITE, stroke=GREY, sw=3)] + cross_badge(1162, cy, 18))
     code_line(f, P3, 700, cy, "->")
     f.lab("머리를 반대로 적으면", "", 138, cy - 19, 240)
     f.lab("결과 0행 — 틀렸다고 알려 주지 않는다", "", 700, cy + 38 + 12, 800)
     return f.fin(0, cy + 38 + 12 + 5 + LH_T)
 
 
-def hs(f, cx, cy, w, h, kind, name, hot=False, desc=""):
-    """낮은 가로 카드(카드가 많은 장): 왼쪽 원판(반지름 = 높이 ÷ 2 - 7), 오른쪽에 이름 한 줄(desc가 있으면 그 아래 작은 줄)."""
-    x0, r = cx - w / 2, h / 2 - 7
+def hs(f, cx, cy, w, h, kind, name, hot=False, desc="", r=None):
+    """낮은 가로 카드(카드가 많은 장): 왼쪽 원판(반지름 = 높이 ÷ 2 - 7, r을 주면 그 값), 오른쪽에 이름 한 줄(desc가 있으면 그 아래 작은 줄)."""
+    x0, r = cx - w / 2, r or h / 2 - 7
     f.add(box(x0, cy - h / 2, w, h, hot, r=18) + disc(x0 + 10 + r, cy, r, kind, hot))
     tx0 = x0 + 10 + 2 * r + 8
-    f.lab(name, desc, (tx0 + cx + w / 2) / 2, cy - 19 - (LH_D / 2 if desc else 0), cx + w / 2 - tx0 - 6)
+    f.lab(name, desc, (tx0 + cx + w / 2) / 2, cy - 19 - (LH_D / 2 + 3.5 if desc else 0), cx + w / 2 - tx0 - 6)
 
 
 def g3_06B1(name="새꼴3_06B1_구성요소와부품.svg"):
@@ -1676,24 +1676,52 @@ def g3_06B2(name="새꼴3_06B2_네인스턴스.svg"):
 
 
 def g3_13B1(name="새꼴3_13B1_세표기.svg"):
-    """13장 첫 장: 표기 세 줄. 가로 카드를 낮추고(높이 56) 쌓인 카드 사이를 26으로 벌렸다."""
+    """카디널리티 표기 세 줄: 이미 본 관계 셋으로 든다(놓인다 1:1 · 가진다 1:N · 쓴다 N:M). 왼쪽에 표기와 클래스 사이의 관계,
+    오른쪽에 같은 꼴의 낮은 가로 카드와 화살표(화살표 수 = 표기). 1:N은 2호기 하나에서 구성 요소 셋으로, N:M은 같은 기종의 쿨러 팬 둘이
+    저마다 팬 베어링 · 팬 축 씰 둘을 써서 양쪽 모두 여럿인 것이 보인다."""
     f = Fig2(name)
-    H = 56
-    rows13(f, 190, 340, 560, 1000, 250, H, (28, 140, 222, 334, 416), small=True)
-    return f.fin(0, 416 + H / 2)
+    hx, hw, LX, RX, W, H = 190, 340, 560, 1000, 250, 56
+    y1, n, m = 28, (116, 188, 260), (348, 420)
+    a0, a1 = LX + W / 2 + 8, RX - W / 2 - 8
+
+    def notation(t, d, cy):
+        f.lab(t, d, hx, cy - (LH_T + LH_D) / 2 - 6, hw, strong=True)
+    for y in ((y1 + H / 2 + n[0] - H / 2) / 2, (n[2] + H / 2 + m[0] - H / 2) / 2):
+        f.add([line(20, y, 1180, y, stroke=GREY, sw=2)])
+    notation("1:1", "설비 → 놓인다 → 설치 위치", y1)
+    hs(f, LX, y1, W, H, "equip", "1호기"); hs(f, RX, y1, W, H, "loc", "1번 자리")
+    f.add(arrow([(a0, y1), (a1, y1)]))
+    notation("1:N", "설비 → 가진다 → 구성 요소", n[1])
+    hs(f, LX, n[1], W, H, "equip", "2호기")
+    for i, (y, kind, nm) in enumerate(zip(n, ("cooler", "fan", "pump"), ("오일 쿨러", "쿨러 팬", "주 펌프"))):
+        hs(f, RX, y, W, H, kind, nm)
+        f.add(arrow([(a0, n[1] + (i - 1) * 12), (a1, y + (1 - i) * 4)]))
+    mm = (m[0] + m[1]) / 2
+    notation("N:M", "구성 요소 → 쓴다 → 부품", mm)
+    hs(f, LX, m[0], W, H, "fan", "1호기 쿨러 팬"); hs(f, LX, m[1], W, H, "fan", "2호기 쿨러 팬")
+    hs(f, RX, m[0], W, H, "bearing", "팬 베어링"); hs(f, RX, m[1], W, H, "seal", "팬 축 씰")
+    f.add(arrow([(a0, m[0] - 8), (a1, m[0] - 8)]) + arrow([(a0, m[0] + 8), (a1, m[1] - 10)])
+          + arrow([(a0, m[1] - 8), (a1, m[0] + 10)]) + arrow([(a0, m[1] + 8), (a1, m[1] + 8)]))
+    return f.fin(0, m[1] + H / 2)
 
 
 def g3_13B2(name="새꼴3_13B2_넘는연결.svg"):
-    """13장 둘째 장: 「놓인다 1:1」을 왼쪽 화살표 위 한 덩어리로. 오른쪽 회색 화살표(걸린 연결)는 위에 관계 이름, 아래에 걸린 까닭."""
+    """카디널리티로 찾는 두 가지를 줄 하나에 하나씩 둔다. 윗줄은 넘치게 이은 곳(1번 자리에 1호기 · 2호기 두 대 — 회색 화살표와 ✕),
+    아랫줄은 빠뜨린 곳(3호기는 놓인 자리가 없다 — 빈 점선 칸). 줄 아래 한 줄이 그 줄이 어긴 것이고, 맨 아래 굵은 한 줄이 가름이다."""
     f = Fig2(name)
-    xs = (190, 600, 1010)
-    bot, dcy = V(f, xs[0], 0, "equip", "설비", "1호기")
-    V(f, xs[1], 0, "loc", "설치 위치", "1번 자리")
-    V(f, xs[2], 0, "equip", "설비", "2호기", grey=True)
-    rel(f, xs[0] + 123, xs[1] - 123, dcy, "놓인다 **1:1**", lift=66)
-    rel(f, xs[2] - 123, xs[1] + 123, dcy, "놓인다", GREY, below="한 자리에 두 대", lift=66)
-    f.add(cross_badge((xs[1] + xs[2]) / 2, dcy, 22))
-    return f.fin(0, foot(f, "자리가 빠진 것도 찾으려면 「설비마다 자리가 적어도 하나」라는 조건을 더한다", bot + 16))
+    xs, W, H, ya, yb = (190, 600, 1010), 260, 84, 62, 232
+    hcard(f, xs[0], ya, W, H, "equip", "설비", "1호기")
+    hcard(f, xs[1], ya, W, H, "loc", "설치 위치", "1번 자리")
+    hcard(f, xs[2], ya, W, H, "equip", "설비", "2호기", grey=True)
+    rel(f, xs[0] + W / 2 + 8, xs[1] - W / 2 - 8, ya, "놓인다 **1:1**", lift=62)
+    rel(f, xs[2] - W / 2 - 8, xs[1] + W / 2 + 8, ya, "놓인다", GREY, lift=62)
+    f.add(cross_badge((xs[1] + xs[2]) / 2, ya, 20))
+    f.lab("", "1번 자리에 두 대가 놓였다 — **많아야 하나**를 넘었다", 600, ya + H / 2 + 8, 800)
+    f.add([line(20, (ya + yb) / 2 + 12, 1180, (ya + yb) / 2 + 12, stroke=GREY, sw=2)])
+    hcard(f, xs[0], yb, W, H, "equip", "설비", "3호기")
+    f.add(dash_rect(xs[1] - W / 2, yb - H / 2, W, H, GREY, 3, 10, 8))
+    f.lab("", "3호기는 놓인 자리가 없다 — **적어도 하나**를 못 채웠다", 600, yb + H / 2 + 8, 800)
+    return f.fin(0, foot(f, "넘치게 이은 곳은 「많아야」가, 빠뜨린 곳은 「적어도」가 찾아 준다", yb + H / 2 + 8 + 5 + LH_D + 18))
 
 
 def g3_14B1(name="새꼴3_14B1_하나로세기.svg"):
@@ -1707,7 +1735,7 @@ def g3_14B1(name="새꼴3_14B1_하나로세기.svg"):
         hcard(f, LX, y, W, H, "cooler", name="오일 쿨러")
         f.add(arrow([(LX + W / 2 + 8, y), (RX - W / 2 - 8, ys[1] + (i - 1) * 18)]))
     hcard(f, RX, ys[1], W, H, "core", name="쿨러 코어 CC-2040")
-    f.lab("쓴다", "", LX + W / 2 + 62, ys[1] - 46, 80)
+    f.lab("쓴다", "", (LX + RX) / 2, ys[1] - 46, 80)
     cy = ys[2] + H / 2 + 26
     for x, q, t in ((LX, "2호기 오일 쿨러를 언제 세척했나?", "오일 쿨러 한 대마다 노드 하나"), (RX, "어떤 쿨러 코어를 주문해야 하나?", "품번마다 노드 하나")):
         f.lab("", q, x, cy, 400)
@@ -1752,7 +1780,7 @@ def g3_14B2(name="새꼴3_14B2_카디널리티.svg"):
 
 
 GRID_WIDE = (80, 172, 290, 385, 465, 505, 655, 780, 65)
-GRID_TIGHT = (70, 150, 268, 358, 428, 464, 590, 692, 50)     # 왼쪽에 스키마 카드를 둘 때(29장)
+GRID_TIGHT = (66, 160, 280, 372, 430, 466, 596, 692, 50)     # 왼쪽에 스키마 카드를 둘 때(29장)
 
 
 def rec_grid3(f, gx, y0, rows, foot, geo=GRID_WIDE, mark_head="품번으로 찾으면"):
@@ -1764,7 +1792,7 @@ def rec_grid3(f, gx, y0, rows, foot, geo=GRID_WIDE, mark_head="품번으로 찾�
     cs, ci, cid, a0, a1, ck, cv = tuple(gx + v for v in geo[:7])
     wd, mk = geo[7], geo[8]
     f.lab("", "오일 쿨러(구성 요소) → 쓴다 → 쿨러 코어(부품)", (ci + ck) / 2, y0 + 12, 430)
-    f.lab("", "품번 · 교체 주기", cv, y0 + 12, 180)
+    f.lab("", "품번" if rows[0][3] is None else "품번 · 교체 주기", cv, y0 + 12, 180)
     f.lab("", mark_head, gx + wd + mk, y0 + 12, 170)
     top, ys = y0 + 54, []
     for i, (name, sub, pno, cyc, rev, ok, hot) in enumerate(rows):
@@ -1775,7 +1803,7 @@ def rec_grid3(f, gx, y0, rows, foot, geo=GRID_WIDE, mark_head="품번으로 찾�
         f.add(disc(ci, cy, 26, "cooler") + disc(ck, cy, 26, "core"))
         f.lab(f"EQ-0{i + 1}-COOLER", "", cid, cy - 19, 180)
         f.add(arrow([(a1, cy), (a0, cy)] if rev else [(a0, cy), (a1, cy)], BLUE if rev else NAVY))
-        vals = " · ".join(f"**{v}**" if k in hot else v for k, v in ((1, pno), (2, cyc)))
+        vals = " · ".join(f"**{v}**" if k in hot else v for k, v in ((1, pno), (2, cyc)) if v is not None)
         f.lab(vals, "", cv, cy - 19, 210)
         f.add((check_badge if ok else cross_badge)(gx + wd + mk, cy, 22))
     bot = ys[-1] + 38
@@ -1787,7 +1815,7 @@ def g3_22A(name="새꼴3_22A_의미불일치_격자.svg"):
     """28장: 기록 격자. 세 시스템이 서로 다른 오일 쿨러 셋(식별자)을 같은 이름으로 적었지만, 기준 줄(설비 대장)과 다른 값은 모두 파란 글씨이고
     (부품 목록의 cc2040과 1년, 정비 기록의 빈 품번) 정비 기록은 화살표가 파랗게 거꾸로 간다. 줄 끝 ✓ ✕는 품번으로 찾았을 때 그 오일 쿨러가 나오는지다."""
     f = Fig2(name)
-    _, bot = rec_grid3(f, 166, 0, ROWS22, "세 대 모두 CC-2040을 쓰는데, 품번 CC-2040으로 찾으면 한 대만 나온다")
+    _, bot = rec_grid3(f, 166, 0, ROWS22, "세 대 모두 같은 쿨러 코어를 쓰는데, 품번 CC-2040으로 찾으면 한 대만 나온다")
     return f.fin(0, bot)
 
 
@@ -1799,8 +1827,8 @@ def g3_23B1(name="새꼴3_23B1_스키마대로적은기록.svg"):
     gx, geo = 392, GRID_TIGHT
     f.lab("인스턴스 데이터", "Instance Data", gx + geo[7] / 2, 0, 300, strong=True)
     ys, bot = rec_grid3(f, gx, 62, ROWS23, "품번 CC-2040으로 찾으면 세 대 다 나온다", geo)
-    cbot, _ = vcard(f, 177, ys[1] - 176, 338, VR, "sheet", "", "온톨로지 스키마", hot=True, desc="Schema",
-                    band=(4.7, "품번: 대문자 · 가운데에 빼기 표시 / 품번은 꼭 적는다 / 교체 주기: 개월 수 / 쓴다: 구성 요소 → 부품"))
+    cbot, _ = vcard(f, 177, ys[1] - 164, 338, VR, "sheet", "", "온톨로지 스키마", hot=True, desc="Ontology Schema",
+                    band=(3.6, "품번: 대문자 · 가운데에 빼기 표시 / 품번은 꼭 적는다 / 쓴다: 구성 요소 → 부품"))
     fan_out(f, 346, gx, list(ys), ys[1])
     return f.fin(0, max(bot, cbot))
 
@@ -1811,10 +1839,10 @@ def g3_45B1(name="새꼴3_45B1_패턴표기.svg"):
     f = Fig2(name)
     h, cy = 96, 192
     f.add([rect(170, cy - 38, 860, 76, 18, fill=LIGHT, stroke=NAVY, sw=2.5)])
-    sp = code_line(f, P1, 600, cy, hi_at=(P1.index("(c:") + 1, 1))
+    sp = code_line(f, P1, 600, cy, hi_at=(P1.index("(c:") + 1, 1), dy=-10)
     c0, c1 = sp("(c:", 1, 1)
     toks = (sp(":Asset"), sp("{code: 'EQ-02'}"), ((c0 + c1) / 2 - 17, (c0 + c1) / 2 + 17))
-    callouts(f, toks, cy, tuple((x, *NOTE45[i]) for x, i in ((310, 0), (560, 1), (810, 3))), 0, h, 230, up=True)
+    callouts(f, toks, cy, tuple((x, *NOTE45[i]) for x, i in ((310, 0), (560, 1), (810, 3))), 0, h, 230, up=True, dy=-10)
     return f.fin(0, cy + 38)
 
 
@@ -1854,7 +1882,7 @@ def hc(f, cx, cy, w, h, kind, cls, name, extra="", blue=True):
     f.add(box(x0, cy - h / 2, w, h, r=20) + disc(x0 + 14 + r, cy, r, kind))
     tx0 = x0 + 14 + 2 * r + 8
     tx, tw = (tx0 + cx + w / 2) / 2, cx + w / 2 - tx0 - 6
-    y = cy - (28 + LH_T + (30 if extra else 0)) / 2 - 3
+    y = cy - (28 + LH_T + (30 if extra else 0)) / 2 - (6 if extra else 3)
     f.lab("", f"**{cls}**", tx, y, tw)
     f.lab(name, "", tx, y + 28, tw)
     if extra:
@@ -1882,14 +1910,17 @@ def prow(f, x, y, w, item, val="", *, hot=False, empty=False, mark=False, edge=F
         f.add(check_badge(vx + vw / 2, y + h / 2, 13))
 
 
-def icard(f, cx, top, w, kind, cls, name, rows, r=46, rows_n=0):
-    """속성 줄이 있는 인스턴스 카드. rows = prow에 넘길 dict들. 돌려주는 값: (아래 y, 원판 가운데 y, 줄 가운데 y들)."""
-    dcy = top + 16 + r
-    y = dcy + r + 12
+def icard(f, cx, top, w, kind, cls, name, rows, r=46, rows_n=0, center=False):
+    """속성 줄이 있는 인스턴스 카드. rows = prow에 넘길 dict들. 돌려주는 값: (아래 y, 원판 가운데 y, 줄 가운데 y들).
+    원판 · 클래스 · 이름 덩어리는 칸보다 9 위에 둔다(이름 줄과 첫 칸 사이를 클래스 카드의 이름과 첫 칸 사이만큼 벌린다).
+    center면 rows_n으로 키운 카드에서 덩어리 전체를 빈 칸 수의 절반만큼 내려 카드 세로 가운데에 둔다."""
+    sh = (max(len(rows), rows_n) - len(rows)) * 28 if center else 0
+    dcy = top + 11 + r + sh
+    y = dcy + r + 8
     f.lab("", f"**{cls}**", cx, y, w - 24)
     f.lab(name, "", cx, y + 28, w - 20)
-    y += 28 + 32 + 10
-    bot = y + max(len(rows), rows_n) * 56 + 6
+    y += 28 + 32 + 10 + 9
+    bot = y - sh + max(len(rows), rows_n) * 56 + 6
     f.add(box(cx - w / 2, top, w, bot - top) + disc(cx, dcy, r, kind))
     ys = []
     for row in rows:
@@ -1922,7 +1953,7 @@ def u05():
     f = Fig2("카드_클래스와인스턴스.svg")
     xs, ky, W = (420, 720, 1020), 64, 180
     f.add(band_rect(0, 128, PALE))
-    f.lab("클래스", "Class / 같은 성질의 대상을 / 묶은 갈래(종류)", 160, ky - 52, 300)
+    f.lab("클래스", "Class / 같은 성질의 대상을 / 묶은 갈래(종류)", 160, ky - 60, 300)
     for x, nm in zip(xs, ("설비", "부품", "센서")):
         hcard(f, x, ky, W, 64, "none", name=nm, ring=True, strong=True)
     top = 168
@@ -1933,7 +1964,7 @@ def u05():
     for (a, b), nm in zip(((0, 1), (1, 2)), ("가진다", "감시된다")):
         rel(f, xs[a] + W / 2 + 8, xs[b] - W / 2 - 8, ky, nm)
         rel(f, xs[a] + W / 2 + 8, xs[b] - W / 2 - 8, dcy, nm)
-    return f.fin(0, bot + 14 + 5 + LH_T)
+    return f.fin(0, bot)
 
 
 def u06a():
@@ -1969,9 +2000,9 @@ def u08a(name="카드_식별자_기록.svg", tail=""):
     """8장 첫 장: 같은 세 카드에 식별자를 붙이면, 식별자를 적은 기록이 그 인스턴스 하나만 가리킨다(남색 화살표 하나)."""
     f = Fig2(name)
     xs, bot = three_coolers(f, ids=True)
-    ry = bot + 90
+    ry = bot + 108
     hcard(f, 600, ry, 380, 92, "doc", "정비 기록", "EQ-02-COOLER 세척")
-    f.add(arrow([(600, ry - 52), (600, bot + 8)]))
+    f.add(arrow([(600, ry - 58), (600, bot + 8)]))
     end = ry + 46
     if tail:
         end = foot(f, tail, end + 12)
@@ -1995,17 +2026,17 @@ def u08b():
     y1 = y0 + len(rows) * 56 - 10
     bx = cx - w / 2 - 22
     f.add([path(f"M {bx + 12},{y0} L {bx},{y0} L {bx},{y1} L {bx + 12},{y1}", sw=3)])
-    f.lab("찾을 때 쓰는 이름", "", bx - 70, (y0 + y1) / 2 - 19, 120)
+    f.lab("찾을 때 쓰는 이름", "", bx - 70, (y0 + y1) / 2 - LH_T - 8, 120)
     prow(f, cx - w / 2 + 16, yid, w - 32, "식별자", "EQ-02-COOLER", item_w=140)
-    return f.fin(0, foot(f, "이름은 찾을 때 쓰고, 식별자는 한 대를 구별할 때 쓴다", bot + 16))
+    return f.fin(0, foot(f, "이름은 찾을 때 쓰고, 식별자는 한 대를 구별할 때 쓴다", bot + 16, cx=cx))
 
 
 def u09():
     """9장: 왼쪽 클래스 카드는 속성 이름만 정하고, 오른쪽 인스턴스 카드가 그 속성에 값을 채운다(파란 값 칸 = 속성값)."""
     f = Fig2("카드_속성값_채우기.svg")
     bot, dcy, ys = icard(f, 920, 0, 400, "sensor", "센서", "유온 센서",
-                         ({"item": "단위", "val": "℃", "hot": True}, {"item": "측정 범위", "val": "0~120 ℃", "hot": True}))
-    cb = ccard(f, 280, ys[0] - 23 - 68, 360, "센서", (("단위", False), ("측정 범위", False)))
+                         ({"item": "측정 단위", "val": "℃", "hot": True}, {"item": "측정 범위", "val": "0~120 ℃", "hot": True}))
+    cb = ccard(f, 280, ys[0] - 23 - 68, 360, "센서", (("측정 단위", False), ("측정 범위", False)))
     my = (ys[0] + ys[1]) / 2
     rel(f, 280 + 180 + 10, 920 - 200 - 10, my, "속성값을 적는다")
     f.lab("클래스는 항목만 정한다", "", 280, bot + 12, 360)
@@ -2013,7 +2044,7 @@ def u09():
     return f.fin(0, bot + 12 + 5 + LH_T)
 
 
-Q10 = "이 오일 쿨러를 감시하는 센서의 단위를 물으면 "
+Q10 = "이 오일 쿨러를 감시하는 센서의 측정 단위를 물으면 "
 
 
 def u10():
@@ -2021,7 +2052,7 @@ def u10():
     ✕에 걸리고, 걸린 까닭 둘이 ✕ 위아래에 붙는다."""
     f = Fig2("카드_글자센서_끊김.svg")
     bot, _, ya = icard(f, 230, 0, 380, "cooler", "구성 요소", "오일 쿨러", ({"item": "식별자", "val": "EQ-02-COOLER"}, {"item": "센서", "val": "유온 센서"}))
-    icard(f, 970, 0, 380, "sensor", "센서", "유온 센서", ({"item": "측정 범위", "val": "0~120 ℃"}, {"item": "단위", "val": "℃"}))
+    icard(f, 970, 0, 380, "sensor", "센서", "유온 센서", ({"item": "측정 범위", "val": "0~120 ℃"}, {"item": "측정 단위", "val": "℃"}))
     y = ya[1]
     f.add(arrow([(430, y), (770, y)], GREY) + cross_badge(600, y, 22))
     f.lab("건너갈 길이 없다", "", 600, y - 64, 330)
@@ -2033,8 +2064,8 @@ def u11():
     """11장: 앞 장과 같은 두 카드에서 센서 칸만 빠지고 감시된다 화살표가 생겼다. 화살표가 객체 간 관계, 파란 테두리 칸들이 데이터 속성이고
     (가는 남색 지시선), 화살표를 건너 단위 칸(파란 값)에서 답을 읽는다."""
     f = Fig2("카드_속성과관계.svg")
-    bot, dcy, ya = icard(f, 230, 0, 380, "cooler", "구성 요소", "오일 쿨러", ({"item": "식별자", "val": "EQ-02-COOLER", "edge": True},), rows_n=2)
-    _, _, yb = icard(f, 970, 0, 380, "sensor", "센서", "유온 센서", ({"item": "측정 범위", "val": "0~120 ℃", "edge": True}, {"item": "단위", "val": "℃", "hot": True}))
+    bot, dcy, ya = icard(f, 230, 0, 380, "cooler", "구성 요소", "오일 쿨러", ({"item": "식별자", "val": "EQ-02-COOLER", "edge": True},), rows_n=2, center=True)
+    _, _, yb = icard(f, 970, 0, 380, "sensor", "센서", "유온 센서", ({"item": "측정 범위", "val": "0~120 ℃", "edge": True}, {"item": "측정 단위", "val": "℃", "hot": True}))
     rel(f, 430, 770, dcy, "감시된다")
     f.lab("객체 간 관계", "Object Property", 600, dcy + 18, 300, strong=True)
     y = ya[0]
@@ -2047,8 +2078,8 @@ def u12():
     """12장: 위 띠는 클래스 둘과 그 사이에 한 번 정한 관계 유형(파란 화살표와 이름, 그 아래 용어), 아래 세 줄은 세 설비의 인스턴스가
     같은 이름 · 같은 방향으로 이어진 관계."""
     f = Fig2("카드_관계유형_세줄.svg")
-    LX, RX, W, ky = 540, 1000, 280, 50
-    f.add(band_rect(0, 132, PALE))
+    LX, RX, W, ky = 540, 1000, 280, 60
+    f.add(band_rect(0, 152, PALE))
     f.lab("클래스", "Class", 190, ky - 30, 220)
     for x, nm in ((LX, "구성 요소"), (RX, "센서")):
         hcard(f, x, ky, W, 64, "none", name=nm, ring=True, strong=True)
@@ -2056,7 +2087,7 @@ def u12():
     f.add(arrow([(a0, ky), (a1, ky)], BLUE))
     f.lab("감시된다", "", (a0 + a1) / 2, ky - 46, a1 - a0 + 16, strong=True)
     f.lab("관계 유형", "Relationship Type", (a0 + a1) / 2, ky + 12, a1 - a0 + 16, strong=True)
-    ys = (196, 288, 380)
+    ys = (216, 308, 400)
     for i, y in enumerate(ys):
         hs(f, LX, y, W, 64, "cooler", "오일 쿨러", desc=f"{i + 1}호기")
         hs(f, RX, y, W, 64, "sensor", "유온 센서", desc=f"{i + 1}호기")
@@ -2130,8 +2161,8 @@ def u17a():
     f.lab("한 종류다", "", cx - 82, gm - 19, 130)
     f.add(flow(cx + 46, b1 + 16, cx + 46, bus - 14))
     f.lab("상속", "Inheritance", cx + 156, gm - 30, 170, strong=True)
-    f.lab("상위 클래스", "Superclass · 부모 클래스", 150, b1 / 2 - 30, 260, strong=True)
-    f.lab("하위 클래스", "Subclass · 자식 클래스", 150, (t2 + b2) / 2 - 30, 260, strong=True)
+    f.lab("상위 클래스", "Superclass", 150, b1 / 2 - 30, 260, strong=True)
+    f.lab("하위 클래스", "Subclass", 150, (t2 + b2) / 2 - 30, 260, strong=True)
     f.lab("클래스 계층", "Class Hierarchy · 클래스를 「한 종류다」로 이은 구조", cx, b2 + 14, 600, strong=True)
     return f.fin(0, b2 + 14 + 5 + LH_T + LH_D)
 
@@ -2141,9 +2172,10 @@ def u17b():
     (파랑 = 구성 요소에게 물려받은 공통 속성, 회색 = 쿨러의 자기 속성)."""
     f = Fig2("카드_상속_인스턴스.svg")
     x0, x1, x2, w = 170, 580, 1030, 280
-    dcy, y = 62, 62 + 46 + 12
+    dcy, y = 57, 57 + 46 + 8
     f.lab("", "**쿨러**", x0, y, w - 24)
     f.lab("오일 쿨러", "", x0, y + 28, w - 20)
+    y += 9
     bot = y + 126 + 46 + 14
     f.add(box(x0 - w / 2, 0, w, bot) + disc(x0, dcy, 46, "cooler"))
     chip(f, x0 - w / 2 + 14, y + 70, w - 28, "식별자 · 이름", True)
@@ -2167,21 +2199,20 @@ def u18():
     """18장: 위 띠는 클래스(설비 → 가진다 → 구성 요소, 쿨러 ▷ 구성 요소), 아래는 인스턴스(2호기 → 가진다 → 오일 쿨러).
     세 연결에 ① ② ③과 메시지의 낱말을 붙이고, 그 연결이 무엇과 무엇을 잇는지는 작은 글로 둔다."""
     f = Fig2("카드_세연결.svg")
-    xs, W, H, ky, iy = (250, 640, 1030), 230, 72, 78, 290
-    f.add(band_rect(0, 132, PALE))
+    xs, W, H, ky, iy = (250, 640, 1030), 230, 72, 86, 298
+    f.add(band_rect(0, 140, PALE))
     f.lab("", "**클래스**", 78, ky - 13, 110)
     f.lab("", "**인스턴스**", 78, iy - 13, 110)
     for x, nm in zip(xs, ("설비", "구성 요소", "쿨러")):
         hcard(f, x, ky, W, 64, "none", name=nm, ring=True, strong=True)
-    rel(f, xs[0] + W / 2 + 8, xs[1] - W / 2 - 8, ky, "가진다")
     b0, b1 = xs[2] - W / 2 - 8, xs[1] + W / 2 + 8
     f.add([line(b0, ky, b1 + 22, ky, sw=4)] + tri_head(b1, ky, math.pi, NAVY, 22))
-    f.lab("① 한 종류다", "클래스와 클래스", (b0 + b1) / 2, ky - 66, 166)
+    f.lab("① 한 종류다", "클래스와 클래스", (b0 + b1) / 2 + 6, ky - 78, 166)
     hcard(f, xs[0], iy, W, H, "equip", name="2호기")
     hcard(f, xs[2], iy, W, H, "cooler", name="오일 쿨러")
     a0, a1 = xs[0] + W / 2 + 8, xs[2] - W / 2 - 8
     f.add(arrow([(a0, iy), (a1, iy)]))
-    f.lab("③ 가진다", "일부다 · 두 인스턴스", (a0 + a1) / 2, iy - 68, 220)
+    f.lab("③ 가진다", "오일 쿨러는 2호기의 **일부다** · 두 인스턴스", (a0 + a1) / 2, iy - 68, 420)
     f.add(dash_arrow([(xs[2], iy - H / 2 - 8), (xs[2], ky + 40)], BLUE, 4, 13, 8, 6))
     f.lab("② 속한다", "한 대와 클래스", xs[2] + 82, (iy - H / 2 + ky + 32) / 2 - 30, 130)
     return f.fin(0, iy + H / 2)
@@ -2191,7 +2222,7 @@ def u19():
     """19장: 같은 가로 카드 다섯. 파란 화살표가 물음을 따라간 길(① 가진다 → ② 쓴다), 쿨러 코어 카드의 파란 줄이 읽은 속성값(③ 품번).
     2호기가 가진 다른 구성 요소 둘은 같은 꼴의 카드로 아래에 두고 남색 화살표로 잇는다."""
     f = Fig2("카드_품번_길.svg")
-    xs, W, H, ys = (160, 600, 1040), 300, 116, (58, 198, 338)
+    xs, W, H, ys = (160, 600, 1040), 310, 116, (58, 198, 338)
     hc(f, xs[0], ys[0], W, H, "equip", "설비", "2호기")
     hc(f, xs[1], ys[0], W, H, "cooler", "구성 요소", "오일 쿨러")
     hc(f, xs[2], ys[0], W, H, "core", "부품", "쿨러 코어", "③ 품번 CC-2040")
@@ -2213,16 +2244,17 @@ def u20():
         f.lab("", f"**{nm}**", x, 4, 200)
     f.lab("가진다", "", (XE_ + XC_) / 2, 0, 120)
     f.lab("쓴다", "", (XC_ + XP_) / 2, 0, 120)
-    R = (78, 166, 254, 342)
+    R = (78, 166, 254, 352)
     a0, a1, b0, b1 = XE_ + W / 2 + 8, XC_ - W / 2 - 8, XC_ + W / 2 + 8, XP_ - W / 2 - 8
     cy = (R[1] + R[2]) / 2
     for i, y in enumerate(R):
         new = i == 3
-        hs(f, XE_, y, W, H, "equip", f"{i + 1}호기", hot=new, desc="**EQ-04**" if new else "")
-        hs(f, XC_, y, W, H, "cooler", "오일 쿨러", hot=new, desc="**EQ-04-COOLER**" if new else "")
-        f.add(arrow([(a0, y), (a1, y)]) + arrow([(b0, y), (b1, cy + (i - 1.5) * 12)]))
+        hh = H + 20 if new else H
+        hs(f, XE_, y, W, hh, "equip", f"{i + 1}호기", hot=new, desc="**EQ-04**" if new else "", r=H / 2 - 7)
+        hs(f, XC_, y, W, hh, "cooler", "오일 쿨러", hot=new, desc="**EQ-04-COOLER**" if new else "", r=H / 2 - 7)
+        f.add(arrow([(a0, y), (a1, y)]) + arrow([(b0, y), (b1, cy + (i - 1.5) * 16)]))
     hs(f, XP_, cy, W, H, "core", "쿨러 코어 CC-2040")
-    return f.fin(0, foot(f, "4호기 오일 쿨러에 갈아 끼울 부품의 품번을 물어도 같은 길로 CC-2040이 나온다", R[3] + H / 2 + 16))
+    return f.fin(0, foot(f, "4호기 오일 쿨러에 갈아 끼울 부품의 품번을 물어도 같은 길로 CC-2040이 나온다", R[3] + H / 2 + 10 + 16))
 
 
 # ───────────────────────── 2단원 새 꼴(21~34장을 다시 짠 최종 그림 「카드_*.svg」) ─────────────────────────
@@ -2283,6 +2315,20 @@ def u2_24():
     return f.fin(0, foot(f, "의미 문장과 견주어 보고 클래스를 고른다", ys[1] + 64 + 14))
 
 
+def u2_22b():
+    """의미 불일치: 앞 장의 세 기록을 그래프로 모은 모습. 세 오일 쿨러의 쓴다가 저마다 다른 부품 노드에 닿는다 — 품번의 글자가 달라
+    같은 쿨러 코어가 서로 다른 부품 셋으로 읽힌다(15장의 「품번마다 노드 하나」와 같은 구도이고, 그때는 쿨러 코어가 하나였다)."""
+    f = Fig2("카드_의미불일치_다른부품.svg")
+    W, H, LX, RX, ys = 300, 84, 400, 880, (44, 144, 244)
+    for y, sysn, cid, pno in zip(ys, ("설비 대장", "부품 목록", "정비 기록"), ("EQ-01-COOLER", "EQ-02-COOLER", "EQ-03-COOLER"), ("CC-2040", "**cc2040**", "**CC2040**")):
+        f.lab("", sysn, LX - W / 2 - 80, y - 13, 130)
+        hcard(f, LX, y, W, H, "cooler", name="오일 쿨러", desc=cid)
+        hcard(f, RX, y, W, H, "core", name="쿨러 코어", desc="품번 " + pno)
+        f.add(arrow([(LX + W / 2 + 8, y), (RX - W / 2 - 8, y)]))
+    f.lab("쓴다", "", (LX + RX) / 2, ys[0] - 46, 120)
+    return f.fin(0, foot(f, "실제로는 같은 쿨러 코어인데, 품번의 글자가 달라 서로 다른 부품 셋으로 읽힌다", ys[2] + H / 2 + 18))
+
+
 def mark_head(f, x, y, text="정의와 맞춰 보면"):
     """줄 끝 ✓ ✕ 위의 머리글. 32~36장의 표시는 정의와 맞춰 본 결과이고, 28 · 29장의 「품번으로 찾으면」(찾기 결과)과 다른 표시다."""
     f.lab("", text, x, y, 170)
@@ -2334,7 +2380,7 @@ def u2_27(name="카드_식별자_정의.svg"):
     for item, val, sub, rh in rows:
         f.add([rect(x0 + 14, y, iw, rh, 10, fill=GREY, stroke="none", sw=0), rect(vx, y, vw, rh, 10, fill=WHITE, stroke=NAVY, sw=2)])
         f.lab(item, "", x0 + 14 + iw / 2, y + rh / 2 - 19, iw - 6)
-        f.lab(val, sub, vx + vw / 2, y + rh / 2 - ((LH_T + LH_D) / 2 + 6 if sub else 19), vw - 6)
+        f.lab(val, sub, vx + vw / 2, y + rh / 2 - ((LH_T + LH_D) / 2 + 9 if sub else 19), vw - 6)
         y += rh + 10
     mark_head(f, 655 + 420 + 40, ys[0] - 34 - 40)
     rrow(f, 655, ys[0], 420, "doc", "설비 대장", "품번 CC-2040", True)
@@ -2393,10 +2439,11 @@ def u2_29():
         else:
             f.add(dash_rect(A - W / 2, y - H / 2, W, H, GREY, 3, 8, 6))
         f.add((check_badge if i == 0 else cross_badge)(B + W / 2 + 45, y, 22))
-    rx = B + W / 2 + 45 + 190
-    f.lab("유효한 연결", "", rx, ys[0] - 19, 300, strong=True)
-    f.lab("시작 · 종료 클래스가 거꾸로다", "", rx, ys[1] - 19, 350)
-    f.lab("카디널리티를 어겼다", "이 오일 쿨러를 가진 설비가 없다", rx + 10, ys[2] - (LH_T + LH_D) / 2 - 6, 380)
+    lx = B + W / 2 + 45 + 22 + 26      # 판정 글 왼끝: 표시 오른끝에서 26
+    for y, t, d, strong in ((ys[0] - 19, "유효한 연결", "", True), (ys[1] - 19, "시작 · 종료 클래스가 거꾸로다", "", False),
+                            (ys[2] - (LH_T + LH_D) / 2 - 9, "카디널리티를 어겼다", "이 오일 쿨러를 가진 설비가 없다", False)):
+        wd = max(tw(t, 16), tw(d, 13, False) if d else 0)
+        f.lab(t, d, lx + wd / 2, y, wd + 30, strong=strong)
     return f.fin(0, ys[2] + H / 2)
 
 
@@ -2447,7 +2494,7 @@ def u2_34():
     한 줄로 둔다. 진단 영역의 고장 유형에서 설비 영역의 구성 요소로 가는 일어난다 하나가 영역을 건너고, 그 두 칸만 파랗다. 이름 없는 선은 긋지 않는다
     (영역을 잇는 관계도 이름과 방향을 스키마에 적는다는 것이 이 장의 요점이다)."""
     f = Fig2("카드_영역_네칸.svg")
-    pos = ((20, 0, 176), (660, 0, 176), (20, 200, 122), (660, 200, 122))
+    pos = ((20, 0, 200), (660, 0, 200), (20, 224, 122), (660, 224, 122))
     for k, ((x0, top, h), (name, q, classes)) in enumerate(zip(pos, AREAS)):
         f.add(box(x0, top, 520, h))
         f.lab(name, q, x0 + 260, top + 6, 420, strong=True)
@@ -2455,20 +2502,19 @@ def u2_34():
             f.lab("", " · ".join(classes), x0 + 260, top + 76, 420)
             continue
         for i, c in enumerate(classes):
-            x, y, hot = x0 + 20 + (i % 2) * 250, top + 68 + (i // 2) * 52, c in ("구성 요소", "고장 유형")
+            x, y, hot = x0 + 20 + (i % 2) * 250, top + 80 + (i // 2) * 52, c in ("구성 요소", "고장 유형")
             f.add([rect(x, y, 230, 44, 10, fill=SKY, stroke="none", sw=0) if hot else rect(x, y, 230, 44, 10, fill=WHITE, stroke=NAVY, sw=2),
                    circle(x + 26, y + 22, 12, fill=WHITE, stroke=NAVY, sw=2.5)])
             f.lab(c, "", x + 129, y + 22 - 19, 160)
-    y = 68 + 22
+    y = 80 + 22
     f.add(arrow([(676, y), (524, y)]))
     f.lab("일어난다", "", 600, y - 46, 110)
-    return f.fin(0, foot(f, "역량 질문의 갈래로 나눠 맡아도, 같은 스키마 하나로 이어 같은 뜻으로 읽힌다", 322 + 14))
+    return f.fin(0, foot(f, "역량 질문의 갈래로 나눠 맡아도, 같은 스키마 하나로 이어 같은 뜻으로 읽힌다", 346 + 14))
 
 
 def u2_39v():
-    """40장(넣기 전 검증): 위 줄은 넣을 기록 → 넣기 전 검증(스키마와 맞춰 본다, 이 장의 풀 자리라 파랑) → 그래프 DB. 맞는 기록은 그래프 DB로 가고,
-    걸린 기록은 어긴 조건과 함께 넣은 쪽으로 돌아간다. 아래 세 줄은 앞 장들에서 걸렸던 기록(34 · 33 · 36장)과 저마다 어긴 조건이다.
-    맨 아래 작은 줄은 검증이 어디까지 보는지다(질문에 답하는지는 다음 장)."""
+    """넣기 전 검증(풀 자리): 위 줄은 넣을 기록 → 넣기 전 검증(스키마와 맞춰 본다, 파랑) → 그래프 DB. 맞는 기록은 그래프 DB로 가고,
+    걸린 기록은 어긴 조건과 함께 넣은 쪽으로 돌아간다. 걸린 예는 앞 장들에서 본 것 하나(소문자로 붙여 적은 품번)와 스키마가 정한 그 조건이다."""
     f = Fig2("카드_넣기전_검증.svg")
     cy, H, A, B, C = 52, 104, 160, 600, 1070
     hcard(f, A, cy, 310, H, "doc", name="넣을 기록", desc="여러 시스템에서 온다")
@@ -2477,19 +2523,17 @@ def u2_39v():
     hcard(f, C, cy, 250, H, "graph", name="그래프 DB")
     f.add(arrow([(A + 155 + 8, cy), (xb0 - 8, cy)]))
     rel(f, xb1 + 8, C - 125 - 8, cy, "맞는 기록")
-    ys, x0, w, rh = (212, 278, 344), 300, 620, 56
-    f.add(arrow([(B, cy + H / 2 + 8), (B, ys[0] - rh / 2 - 8)]))
-    f.lab("", "어긴 조건", x0 + w - 125, ys[0] - rh / 2 - 40, 120)
-    for y, val, cond in zip(ys, ("품번 **cc2040**", "측정 단위 **(비어 있음)**", "오일 쿨러에서 2호기로 그은 가진다"), ("적는 규칙", "필수", "시작 · 종료 클래스")):
-        f.add(box(x0, y - rh / 2, w, rh, r=16) + [rect(x0 + w - 240, y - 20, 230, 40, 10, fill=GREY, stroke="none", sw=0)])
-        f.lab(val, "", x0 + 190, y - 19, 370)
-        f.lab(cond, "", x0 + w - 125, y - 19, 226)
-        f.add(cross_badge(x0 + w + 38, y, 18))
-    f.add(arrow([(x0 - 8, ys[1]), (A, ys[1]), (A, cy + H / 2 + 8)]))
-    f.lab("걸린 기록", "어긴 조건과 함께 돌아간다", A - 12, ys[1] + 10, 270)
-    yn = ys[2] + rh / 2 + 18
-    f.lab("", "검증은 기록이 스키마에 맞는지까지 본다 — 역량 질문에 답하는지는 넣어서 물어봐야 안다", 600, yn, 1000)
-    return f.fin(0, yn + 5 + LH_D)
+    f.lab("", "품번 CC-2040", (xb1 + C - 125) / 2, cy + 12, 170)
+    y, x0, w, rh = 250, 300, 640, 60
+    f.add(arrow([(B, cy + H / 2 + 8), (B, y - rh / 2 - 8)]))
+    f.lab("", "어긴 조건", x0 + w - 205, y - rh / 2 - 40, 120)
+    f.add(box(x0, y - rh / 2, w, rh, r=16) + [rect(x0 + w - 400, y - 21, 390, 42, 10, fill=GREY, stroke="none", sw=0)])
+    f.lab("품번 **cc2040**", "", x0 + 120, y - 19, 220)
+    f.lab("품번: 대문자 · 가운데에 빼기 표시", "", x0 + w - 205, y - 19, 386)
+    f.add(cross_badge(x0 + w + 38, y, 18))
+    f.add(arrow([(x0 - 8, y), (A, y), (A, cy + H / 2 + 8)]))
+    f.lab("걸린 기록", "어긴 조건과 함께 돌아간다", A - 12, y + 12, 270)
+    return f.fin(0, y + 12 + 5 + LH_T + LH_D)
 
 
 def u2_40():
@@ -2501,8 +2545,8 @@ def u2_40():
     for cx, w, kind, nm, tw_ in cols:
         f.add(disc(cx + 20 - tw_ / 2 - 38, 26, 24, kind))
         f.lab(nm, "", cx + 20, 26 - 19, tw_ + 40)
-    H, rows = 108, ((122, "첫 바퀴", ("갈아 끼울 부품의 품번은", "처음 세운 질문"), ("정의를 적는다", "클래스 · 속성 · 관계를 표 한 장에"), ("인스턴스를 넣는다", "2호기 · 오일 쿨러 · 쿨러 코어")),
-                   (308, "둘째 바퀴", ("설치한 지 오래된 구성 요소는", "정의에 설치일이 없어 막힌다"), ("정의를 고친다", "구성 요소에 설치일 · 날짜 · 필수"), ("있던 인스턴스에 값을 채운다", "이미 넣은 오일 쿨러에도 설치일을")))
+    H, rows = 108, ((122, "첫 번째 바퀴", ("갈아 끼울 부품의 품번은", "처음 세운 질문"), ("정의를 적는다", "클래스 · 속성 · 관계를 표 한 장에"), ("인스턴스를 넣는다", "2호기 · 오일 쿨러 · 쿨러 코어")),
+                   (322, "두 번째 바퀴", ("설치한 지 오래된 구성 요소는", "정의에 설치일이 없어 막힌다"), ("정의를 고친다", "구성 요소에 설치일 · 날짜 · 필수"), ("있던 인스턴스에 값을 채운다", "이미 넣은 오일 쿨러에도 설치일을")))
     for cy, lap, *cells in rows:
         for k, ((cx, w, _, _, _), (t, d)) in enumerate(zip(cols, cells)):
             f.add(box(cx - w / 2, cy - H / 2, w, H, r=18))
@@ -2516,7 +2560,7 @@ def u2_40():
     (y1, *_), (y2, *_) = rows
     qx, ix, r1, r2 = cols[0][0], cols[2][0], y1 + H / 2 + 28, y2 + H / 2 + 28
     f.add(arrow([(ix, y1 + H / 2 + 8), (ix, r1), (qx, r1), (qx, y2 - H / 2 - 8)]))
-    f.lab("넣어서 물어보니 답 CC-2040이 나온다", "", 608, r1 + 8, 520)
+    f.lab("넣어서 물어보니 답 CC-2040이 나온다", "", 608, (r1 + y2 - H / 2) / 2 - 19, 520)
     f.add(arrow([(ix, y2 + H / 2 + 8), (ix, r2), (qx, r2), (qx, y2 + H / 2 + 8)]))
     f.lab("채운 뒤 다시 물어 답이 나오는지 확인한다", "", 608, r2 + 8, 520)
     return f.fin(0, foot(f, "새 질문이 생길 때마다 같은 고리를 한 바퀴 더 돌며 정의가 자란다", r2 + 8 + 5 + LH_T + 10))
@@ -2550,7 +2594,7 @@ def code_block(f, x0, top, lines, pitch=56, pad=28, width=None):
     return ys, x0 + w, top + h
 
 
-NOTE_GAP, NOTE_H, NOTE_P = 76, 66, 84
+NOTE_GAP, NOTE_H, NOTE_P = 76, 72, 84
 
 
 def note(f, bx, y0, y1, cy, title, desc, w):
@@ -2562,7 +2606,7 @@ def note(f, bx, y0, y1, cy, title, desc, w):
     pts = [(bx + 14, my), (cx0 - 6, my)] if abs(cy - my) < 1 else [(bx + 14, my), (bx + 40, my), (bx + 40, cy), (cx0 - 6, cy)]
     f.add(dash_arrow(pts, BLUE, 4, 13, 8, 6))
     f.add(box(cx0, cy - NOTE_H / 2, w, NOTE_H, r=18))
-    f.lab(title, desc, cx0 + w / 2, cy - (LH_T + LH_D) / 2 - 6, w - 20)
+    f.lab(title, desc, cx0 + w / 2, cy - (LH_T + LH_D) / 2 - 9, w - 20)
 
 
 def u3_36():
@@ -2579,14 +2623,14 @@ def u3_36():
         f.add(box(x - w / 2, top, w, bot - top) + disc(x, dcy, r, kind))
         f.lab("", f"**{cls}**", x, y, w - 24)
         f.lab(nm, "", x, y + 28, w - 20)
-        f.add([line(x - w / 2 + 16, y0, x + w / 2 - 16, y0, stroke=GREY, sw=2)])
+        f.add([line(x - w / 2 + 16, y0 + 4, x + w / 2 - 16, y0 + 4, stroke=GREY, sw=2)])
         f.lab("속성", "", x, y0 + 8, 90, strong=True)
         rx, rw = x - w / 2 + 16, w - 32
         text, cx, wpx = compose((("키(속성 이름)", rx + iw / 2), ("값(속성값)", rx + iw + 8 + (rw - iw - 8) / 2)), 13, False)
         f.lab("", text, cx, y0 + 42, wpx + 80)
         prow(f, rx, y0 + 80, rw, item, val, item_w=iw)
     rel(f, 470, 730, dcy, "가진다")
-    f.lab("관계", "", 600, dcy + 16, 120, strong=True)
+    f.lab("관계", "", 600, dcy + 8, 120, strong=True)
     return f.fin(0, bot)
 
 
@@ -2734,10 +2778,10 @@ def u3_38():
             ("구성 요소 테이블", ("설비 코드", "이름", "구성 요소 코드"), (("EQ-02", "오일 쿨러", "EQ-02-COOLER"), ("EQ-02", "쿨러 팬", "EQ-02-FAN"))),
             ("연결 테이블", ("구성 요소 코드", "품번"), (("EQ-02-COOLER", "**CC-2040**"), ("EQ-03-COOLER", "CC-2040"))))
     ws = [col_widths(h, r) for _, h, r in tabs]
-    gap, gy, x, ends = (1192 - sum(map(sum, ws))) / 2, 66, 4, []
+    gap, gy, x, ends = (1192 - sum(map(sum, ws))) / 2, 72, 4, []
     for k, ((title, head, rows), w) in enumerate(zip(tabs, ws)):
         # 연결 테이블은 이 장에서 처음 나오는 이름이라 이름 아래 작은 줄로 무엇을 담는지 먼저 알린다(뜻과 까닭은 47장)
-        f.lab(title, "어느 구성 요소가 어느 부품을 쓰는지" if k == 2 else "", x + sum(w) / 2, 0 if k == 2 else 22, sum(w) + 40)
+        f.lab(title, "어느 구성 요소가 어느 부품을 쓰는지" if k == 2 else "", x + sum(w) / 2, 0 if k == 2 else 28, sum(w) + 40)
         _, _, ys, bot, right = rtable(f, x, gy, head, rows, widths=w, hot=(0,))
         ends.append((x, right))
         x = right + gap
@@ -2783,7 +2827,7 @@ def ncard(f, cx, cy, w, h, kind, cls, name, idv):
     f.add(box(x0, cy - h / 2, w, h, r=20) + disc(x0 + 14 + r, cy, r, kind))
     tx0 = x0 + 14 + 2 * r + 8
     tx, tw_ = (tx0 + cx + w / 2) / 2, cx + w / 2 - tx0 - 6
-    y = cy - (28 + LH_T + LH_D) / 2 - 3
+    y = cy - (28 + LH_T + LH_D) / 2 - 9
     f.lab("", f"**{cls}**", tx, y, tw_)
     f.lab(name, idv, tx, y + 28, tw_)
 
@@ -2816,11 +2860,11 @@ def u3_40():
     두 이름을 잇는다(클래스 이름 — 레이블, 관계 유형 이름 — 관계 유형). 아래 줄이 스키마와 같은 모양의 정의가 아니라 인스턴스라서,
     그래프 DB가 정의를 안다고 읽히지 않는다. 띠 맨 위 칩은 스키마에 남는 것이라 아래로 내려오는 선이 없다."""
     f = Fig2("카드_레이블_이름붙이기.svg")
-    xs, W, H, ya, T, th, yn, NW = (320, 710, 1100), 180, 72, 112, 218, 60, 312, 184
-    f.add(band_rect(0, 160, PALE))
+    xs, W, H, ya, T, th, yn, NW = (310, 700, 1090), 170, 72, 112, 210, 68, 312, 184
+    f.add(band_rect(0, 168, PALE))
     f.lab("온톨로지 스키마", "", 110, ya - 19, 200)
-    f.add([rect(430, 12, 560, 40, 20, fill=WHITE, stroke=NAVY, sw=2)])
-    f.lab("", "의미 · 자료형 · 카디널리티 · 시작 · 종료 클래스", 710, 16, 540)
+    f.add([rect(430, 18, 560, 40, 20, fill=WHITE, stroke=NAVY, sw=2)])
+    f.lab("", "의미 · 자료형 · 카디널리티 · 시작 클래스 · 종료 클래스", 710, 22, 540)
     f.lab("그래프 DB", "노드 · 관계에 붙는 이름", 108, (T + yn + 34) / 2 - (LH_T + LH_D) / 2 - 6, 224)
     for x, ko, en, kind, nm in zip(xs, ("설비", "구성 요소", "부품"), ("Asset", "Component", "Part"), ("equip", "cooler", "core"), ("2호기", "오일 쿨러", "쿨러 코어")):
         f.add(box(x - W / 2, ya - H / 2, W, H, r=18))
@@ -2828,14 +2872,14 @@ def u3_40():
         f.add([line(x, ya + H / 2 + 8, x, T - 8, sw=2)])
         f.add(box(x - NW / 2, yn - 34, NW, 68, r=18) + disc(x - NW / 2 + 10 + 22, yn, 22, kind))
         f.lab(nm, "", x + 24, yn - 19, NW - 68)
-        f.add([rect(x - 85, T, 170, th, 14, fill=PALE, stroke=BLUE, sw=3)])
-        f.lab(en, "**레이블**", x, T + th / 2 - (LH_T + LH_D) / 2 - 6, 160)
+        f.add([rect(x - 76, T, 152, th, 14, fill=PALE, stroke=BLUE, sw=3)])
+        f.lab(en, "**레이블**", x, T + th / 2 - (LH_T + LH_D) / 2 - 9, 146)
     for (a, b), ko, en in zip(((0, 1), (1, 2)), ("가진다", "쓴다"), ("HAS_COMPONENT", "USES_PART")):
         mx = (xs[a] + xs[b]) / 2
         f.add(arrow([(xs[a] + W / 2 + 8, ya), (xs[b] - W / 2 - 8, ya)]) + arrow([(xs[a] + NW / 2 + 8, yn), (xs[b] - NW / 2 - 8, yn)]))
         f.lab(ko, "", mx, ya - 46, 180)
-        f.lab(en, "**관계 유형 이름**", mx, yn - 14 - 54, 224)
-        f.add([line(mx, ya + 12, mx, yn - 14 - 54 - 4, sw=2)])
+        f.lab(en, "**관계 유형 이름**", mx, T + th / 2 - (LH_T + LH_D) / 2 - 9, 224)
+        f.add([line(mx, ya + 12, mx, T + th / 2 - (LH_T + LH_D) / 2 - 9 - 4, sw=2)])
     return f.fin(0, foot(f, "클래스의 의미, 그리고 자료형 · 카디널리티 같은 조건은 이름과 달리 그래프 DB로 따라 들어가지 않는다", yn + 34 + 16))
 
 
@@ -2850,10 +2894,10 @@ def u3_41():
     rel(f, xs[0] + w / 2 + 8, xs[1] - w / 2 - 8, dcy, "넣기 전")
     rel(f, xs[1] + w / 2 + 8, xs[2] - w / 2 - 8, dcy, "저장할 때")
     for x, t, d, blue in ((xs[1], "시작 · 종료 클래스", "오일 쿨러에서 2호기로 거꾸로 그은 가진다", True),
-                          (xs[2], "유일 제약(Uniqueness Constraint)", "품번이 CC-2040인 부품 노드를 하나 더 만들려 한다", True)):
+                          (xs[2], "유일 제약(Uniqueness Constraint)", "품번이 CC-2040인 부품 노드를 / 하나 더 만들려 한다", True)):
         f.add(arrow([(x, bot + 8), (x, bot + 46)], GREY) + cross_badge(x, bot + 72, 22))
         f.lab(t, d, x, bot + 100, 440 if x == xs[2] else 390, strong=blue)
-    return f.fin(0, foot(f, "검증도 DB 제약 조건도 없으면 조건을 어긴 데이터가 그대로 저장된다", bot + 100 + 5 + LH_T + LH_D + 16, cx=575))
+    return f.fin(0, foot(f, "검증도 DB 제약 조건도 없으면 조건을 어긴 데이터가 그대로 저장된다", bot + 100 + 5 + LH_T + 2 * LH_D + 16, cx=575))
 
 
 def u3_42():
@@ -2888,7 +2932,7 @@ def u3_44():
     「괄호 한 쌍 = 원」이 눈으로 맞는다. 원과 화살표가 저마다 제 글자 바로 위에 있고, 같은 것을 가리키는 그림 조각과 글자 조각을
     화살촉 없는 가는 남색 선으로 잇는다."""
     f = Fig2("카드_패턴_그림과글자.svg")
-    text, cy, R, yc = "(:Asset)-[:HAS_COMPONENT]->(:Component)", 244, 62, 62
+    text, cy, R, yc = "(:Asset)-[:HAS_COMPONENT]->(:Component)", 250, 68, 68
     f.add([rect(600 - 300, cy - 38, 600, 76, 18, fill=LIGHT, stroke=NAVY, sw=2.5)])
     sp = code_line(f, text, 600, cy)
     a, r, b = (sum(sp(t)) / 2 for t in ("(:Asset)", "-[:HAS_COMPONENT]->", "(:Component)"))
@@ -2898,7 +2942,7 @@ def u3_44():
     rel(f, a - 10 + R + 8, b + 10 - R - 8, yc, "가진다")
     for x, y0, t in ((a - 10, yc + R + 6, "노드는 괄호로"), (r, yc + 12, "관계는 화살표로"), (b + 10, yc + R + 6, "노드는 괄호로")):
         f.add([line(x, y0, x, cy - 44, sw=2)])
-        f.lab("", t, x + 96, (y0 + cy - 46) / 2 - 13 + (14 if t.startswith("관계") else 0), 172)
+        f.lab("", t, x + 14 + tw(t, 13, False) / 2, (yc + R + 6 + cy - 44) / 2 - 15, tw(t, 13, False) + 24)
     return f.fin(0, cy + 38)
 
 
@@ -2915,7 +2959,7 @@ def u3_47():
     f = Fig2("카드_MATCH_RETURN.svg")
     ys, bx, bot = code_block(f, 60, 0, ("**MATCH** (:Asset {code: 'EQ-02'})", Q_MATCH[1], "**RETURN** c.name"))
     w, c0 = 500, (ys[0] + ys[1]) / 2
-    top = c0 - NOTE_H / 2 - 14 - (5 + LH_T + LH_D)
+    top = c0 - NOTE_H / 2 - 24 - (5 + LH_T + LH_D)
     f.lab("절(Clause)", "MATCH처럼 정해진 낱말로 시작해 할 일 하나를 맡는 부분", bx + NOTE_GAP + w / 2, top, w, strong=True)
     note(f, bx, ys[0], ys[1], c0, "MATCH 절", "2호기에서 가진다로 이어진 구성 요소를 모두 찾는다", w)
     note(f, bx, ys[2], ys[2], ys[2], "RETURN 절", "찾은 구성 요소 c의 이름을 돌려받는다", w)
@@ -2923,13 +2967,12 @@ def u3_47():
 
 
 def u3_48():
-    """58장: 쿼리 네 줄. WHERE만 파란 글자이고, 오른쪽 풀이 카드에 WHERE 절과 RETURN 절이 하는 일. 굵은 한 줄이 결과이고,
-    맨 아래 작은 줄은 같은 조건을 중괄호에 적어도 될 때와 WHERE에만 적는 때의 가름이다."""
+    """WHERE: 앞 장의 쿼리 세 줄에 WHERE 한 줄만 더했다(RETURN은 그대로 c.name). WHERE만 파란 글자이고 풀이 카드도 WHERE 절 하나다.
+    굵은 한 줄이 결과(3행이 1행으로)이고, 맨 아래 작은 줄은 같은 조건을 중괄호에 적어도 될 때와 WHERE에만 적는 때의 가름이다."""
     f = Fig2("카드_WHERE.svg")
-    ys, bx, bot = code_block(f, 90, 0, (*Q_MATCH, "**WHERE** c.name = '오일 쿨러'", "RETURN c.code"))
+    ys, bx, bot = code_block(f, 90, 0, (*Q_MATCH, "**WHERE** c.name = '오일 쿨러'", "RETURN c.name"))
     note(f, bx, ys[2], ys[2], ys[2], "WHERE 절", "이름이 오일 쿨러라는 조건을 더한다", 440)
-    note(f, bx, ys[3], ys[3], ys[2] + NOTE_P, "RETURN 절", "찾은 오일 쿨러의 구성 요소 코드를 돌려받는다", 440)
-    y = foot(f, "결과 1행  EQ-02-COOLER", max(bot, ys[2] + NOTE_P + NOTE_H / 2) + 16)
+    y = foot(f, "결과 1행  오일 쿨러", bot + 16)
     f.lab("", "값이 같은지만 보면 중괄호로도 되고, 크다 · 작다는 WHERE에만 적는다", 600, y + 10, 900)
     return f.fin(0, y + 10 + 5 + LH_D)
 
@@ -2949,11 +2992,11 @@ def two_runs(f, name, code, runs, one):
         ty = (ys[0] + ys[1]) / 2 + (i - 0.5) * 24 if one else y
         f.add(arrow([(LX + 138, y), (RX - 158, ty)]))
         my = (y + ty) / 2
-        f.lab(d, "", (LX + 138 + RX - 158) / 2, (my + 16 if one and i == 1 else my - 46 - (6 if one else 0)), 270)
+        f.lab(d, "", (LX + 138 + RX - 158) / 2, (my + 16 if one and i == 1 else my - 46 - (12 if one else 0)), 270)
         if not one:
-            hc(f, RX, y, 300, 96, "core", "부품", "품번 CC-2040", blue=False)
+            hc(f, RX, y, 300, 80, "core", "부품", "품번 CC-2040", blue=False)
     if one:
-        hc(f, RX, (ys[0] + ys[1]) / 2, 300, 96, "core", "부품", "품번 CC-2040", blue=False)
+        hc(f, RX, (ys[0] + ys[1]) / 2, 300, 80, "core", "부품", "품번 CC-2040", blue=False)
     return ys[1] + 48
 
 
@@ -2986,7 +3029,7 @@ def u3_51():
 
 
 # 지금 원고가 쓰는 그림을 내는 함수(차례는 장 차례)
-NEW_FIGS = [u05, u06a, u06b, u07, u08a, u08b, u09, u10, u11, u12, u13a, u13b, u14a, u14b, u16a, u16b, u17a, u17b, u18, u19, u20, u2_22, u2_23, u2_24, u2_25, u2_26, u2_27, u2_28, u2_29, u2_30, u2_31, u2_39v, u2_40, u2_34, u3_36, u3_37, u3_38, u3_38b, u3_39, u3_40, u3_41, u3_42, u3_43, u3_44, u3_45a, u3_45b, u3_47, u3_48, u3_49, u3_50, u3_51]
+NEW_FIGS = [u05, u06a, u06b, u07, u08a, u08b, u09, u10, u11, u12, u14a, u13a, u13b, u16a, u16b, u17a, u17b, u18, u19, u20, u2_22, u2_22b, u2_23, u2_39v, u2_24, u2_25, u2_26, u2_27, u2_28, u2_29, u2_30, u2_31, u2_40, u2_34, u3_36, u3_37, u3_38, u3_39, u3_40, u3_41, u3_42, u3_43, u3_44, u3_45a, u3_47, u3_48, u3_45b, u3_49, u3_50, u3_51]
 
 # 옛 판 그림(지금 원고가 쓰지 않는다)을 내던 함수. `--옛판`을 줄 때만 다시 쓴다
 FIGS = [f05, f06, f07, f08, f09, f10, f11, f12, f13, f14, f16, f17, f18, f19, f20,

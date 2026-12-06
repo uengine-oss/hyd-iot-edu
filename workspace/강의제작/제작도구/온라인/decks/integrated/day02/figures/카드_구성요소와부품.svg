@@ -51,8 +51,8 @@
 <rect x="20" y="90" width="570" height="308" rx="22" ry="22" fill="#FFFFFF" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 20,332 L 590,332 L 590,376 A 22 22 0 0 1 568,398 L 42,398 A 22 22 0 0 1 20,376 Z" stroke="none" stroke-width="0" fill="#E7F3FD" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="20" y="90" width="570" height="308" rx="22" ry="22" fill="none" stroke="#1A6FC4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="125" cy="216" r="50" fill="#E7F3FD" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<g transform="translate(125 216) scale(0.6451612903225806)">
+<circle cx="125" cy="226" r="50" fill="#E7F3FD" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(125 226) scale(0.6451612903225806)">
 <rect x="-36" y="-34" width="72" height="68" rx="6" ry="6" fill="#FFFFFF" stroke="#13294B" stroke-width="4.61" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="-26.0" y1="-24" x2="-26.0" y2="24" stroke="#D3D9E1" stroke-width="2.63" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="-17.333333333333336" y1="-24" x2="-17.333333333333336" y2="24" stroke="#D3D9E1" stroke-width="2.63" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -66,8 +66,8 @@
 <line x1="-52" y1="-24" x2="-64" y2="-24" stroke="#13294B" stroke-width="7.90" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="52" y1="24" x2="64" y2="24" stroke="#13294B" stroke-width="7.90" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<circle cx="305" cy="216" r="50" fill="#E7F3FD" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<g transform="translate(305 216) scale(0.8064516129032258)">
+<circle cx="305" cy="226" r="50" fill="#E7F3FD" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(305 226) scale(0.8064516129032258)">
 <circle cx="0" cy="0" r="36" fill="#FFFFFF" stroke="#13294B" stroke-width="3.50" stroke-linecap="round" stroke-linejoin="round"/>
 <ellipse cx="0" cy="-18.72" rx="7.56" ry="14.4" fill="#E7F3FD" stroke="#13294B" stroke-width="3.00" transform="rotate(20.0 0 0)" stroke-linecap="round" stroke-linejoin="round"/>
 <ellipse cx="0" cy="-18.72" rx="7.56" ry="14.4" fill="#E7F3FD" stroke="#13294B" stroke-width="3.00" transform="rotate(110.0 0 0)" stroke-linecap="round" stroke-linejoin="round"/>
@@ -75,8 +75,8 @@
 <ellipse cx="0" cy="-18.72" rx="7.56" ry="14.4" fill="#E7F3FD" stroke="#13294B" stroke-width="3.00" transform="rotate(290.0 0 0)" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="0" cy="0" r="6.12" fill="#13294B" stroke="#13294B" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<circle cx="485" cy="216" r="50" fill="#E7F3FD" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<g transform="translate(485 216) scale(0.6935483870967741)">
+<circle cx="485" cy="226" r="50" fill="#E7F3FD" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(485 226) scale(0.6935483870967741)">
 <rect x="8" y="-46" width="26" height="30" rx="4" ry="4" fill="#5CB8F2" stroke="#13294B" stroke-width="4.29" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="0" cy="4" r="34" fill="#FFFFFF" stroke="#13294B" stroke-width="4.29" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="-44" y="38" width="88" height="10" rx="4" ry="4" fill="#E7F3FD" stroke="#13294B" stroke-width="4.29" stroke-linecap="round" stroke-linejoin="round"/>
@@ -92,8 +92,8 @@
 <rect x="610" y="90" width="570" height="308" rx="22" ry="22" fill="#FFFFFF" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 610,332 L 1180,332 L 1180,376 A 22 22 0 0 1 1158,398 L 632,398 A 22 22 0 0 1 610,376 Z" stroke="none" stroke-width="0" fill="#E7F3FD" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="610" y="90" width="570" height="308" rx="22" ry="22" fill="none" stroke="#1A6FC4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="805" cy="216" r="50" fill="#E7F3FD" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<g transform="translate(805 219.2258064516129) scale(0.6612903225806451)">
+<circle cx="805" cy="226" r="50" fill="#E7F3FD" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(805 229.2258064516129) scale(0.6612903225806451)">
 <rect x="-44" y="-22" width="74" height="60" rx="6" ry="6" fill="#FFFFFF" stroke="#13294B" stroke-width="4.50" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="-36.0" y1="-16" x2="-36.0" y2="32" stroke="#D3D9E1" stroke-width="2.57" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="-28.7" y1="-16" x2="-28.7" y2="32" stroke="#D3D9E1" stroke-width="2.57" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -109,8 +109,8 @@
 <path d="M 20,-50 L 46,-50 L 46,-28 L 33,-17 L 20,-28 Z" stroke="#13294B" stroke-width="3.86" fill="#5CB8F2" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="33" cy="-40" r="4" fill="#FFFFFF" stroke="#13294B" stroke-width="3.21" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<circle cx="985" cy="216" r="50" fill="#E7F3FD" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<g transform="translate(985 216) scale(0.6935483870967741)">
+<circle cx="985" cy="226" r="50" fill="#E7F3FD" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(985 226) scale(0.6935483870967741)">
 <circle cx="0" cy="0" r="42" fill="#FFFFFF" stroke="#13294B" stroke-width="4.29" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="0" cy="0" r="17" fill="#E7F3FD" stroke="#13294B" stroke-width="4.29" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="29.5" cy="0.0" r="7" fill="#5CB8F2" stroke="#13294B" stroke-width="3.06" stroke-linecap="round" stroke-linejoin="round"/>

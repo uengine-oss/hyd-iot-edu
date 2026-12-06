@@ -16,7 +16,7 @@
 <line x1="627.2" y1="94.0" x2="635.2" y2="94.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="641.2" y1="94.0" x2="644.8" y2="94.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="655.2,94.0 643.7,100.1 643.7,87.9" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="661.190156322976" y="61.0" width="480" height="66" rx="18" ry="18" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="661.190156322976" y="58.0" width="480" height="72" rx="18" ry="18" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="599.2" y1="206.0" x2="607.2" y2="206.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="613.2" y1="206.0" x2="621.2" y2="206.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="625.2" y1="206.0" x2="625.2" y2="198.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -24,12 +24,12 @@
 <line x1="625.2" y1="178.0" x2="633.2" y2="178.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="639.2" y1="178.0" x2="644.8" y2="178.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="655.2,178.0 643.7,184.1 643.7,171.9" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="661.190156322976" y="145.0" width="480" height="66" rx="18" ry="18" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="661.190156322976" y="142.0" width="480" height="72" rx="18" ry="18" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="599.2" y1="262.0" x2="607.2" y2="262.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="613.2" y1="262.0" x2="621.2" y2="262.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="627.2" y1="262.0" x2="635.2" y2="262.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="641.2" y1="262.0" x2="644.8" y2="262.0" stroke="#1A6FC4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="655.2,262.0 643.7,268.1 643.7,255.9" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="661.190156322976" y="229.0" width="480" height="66" rx="18" ry="18" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="661.190156322976" y="226.0" width="480" height="72" rx="18" ry="18" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </svg>
