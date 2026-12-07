@@ -6,7 +6,7 @@
 랩 DB가 돌려준 것(만든 개수 · 결과 줄 · 오류)을 그대로 보인다. 따로 확인 화면을 만들지 않는다 — 넣은 것과 질문의 답은 Neo4j Browser에서 본다(코딩랩 K-6).
 
 - 자료: data_session2_design(06-2와 같은 깨끗한 자료)
-- 받은 모델: MODEL(06-2 영상에서 강사가 마지막에 고른 표로 굳힌다 — 녹화 전까지는 강사 참조 판), 실전반은 계통 속성 한 줄을 더한 판
+- 받은 모델: session2_schema(06-2에서 강사가 마지막에 고른 표 — 한 곳), 실전반은 계통 속성 한 줄을 더한 판
 - 제공 코드: 06-2의 실행기(session2_design/design.py)를 그대로 app/utils/에, session2_graph_design/의 graphlab.py · actions.py → app/utils/, show.py → app/ui/, run.py → 루트,
   랩 DB 띄우기는 lab_db.py를 새 구조로 옮긴 것(session2_graph_project.db_source)
 - AGENTS.md: 모든 랩 공통 넷 + 랩 DB 한 줄(project_layout.DB_RULE — Codex의 실행 환경에서는 Docker에 닿지 못한다는 시험 근거)
@@ -19,6 +19,7 @@ import lab_frame as F
 import session2_graph_project as GP
 import session2_project_guides as G
 import session2_requests as R
+import session2_schema as SCHEMA
 from project_layout import write_metadata, DB_RULE
 import session2_design_lab as DL
 
@@ -29,39 +30,9 @@ PURPOSE = ('설계 실습처럼 지은 온톨로지 모델 하나를 이 폴더 
            '온톨로지 → 에이전트 → 프로세스 가운데 첫 단계입니다. 넣기 전에 DB가 무엇을 막아 주는지 보고, 넣는 쿼리를 따져 다듬은 뒤, '
            '원자료에서 먼저 찾아 둔 기대 답과 쿼리의 답을 Neo4j Browser에서 견줍니다.')
 
-# 받은 모델 — 06-2와 같은 꼴의 스키마 표 셋. 녹화 뒤 06-2에서 강사가 마지막에 고른 표로 바꾼다(작업 폴더 기록 「지금」).
-MODEL = {
-    'classes.csv': '''클래스,의미,원자료_표,식별자,까닭
-Asset,설비 대장에 올려 한 대씩 관리하는 기계,equipment.csv,설비코드,설비마다 하나라 설비코드로 가리킨다
-Component,설비를 이루는 기계 하나하나,components.csv,설비코드 + 구성요소,같은 이름이 설비마다 있어 설비코드와 함께 가리킨다
-Sensor,설비에서 값을 재는 장치,sensors.csv,설비코드 + 태그,태그가 설비마다 같아 설비코드와 함께 가리킨다
-Model,설비의 모델,equipment.csv,모델,질문 2가 모델별로 정상값을 견준다
-Part,구성 요소 안에서 닳으면 갈아 끼우는 것,spare_parts.csv,품번,질문 3이 품명으로 찾는다
-''',
-    'properties.csv': '''클래스,속성,원자료_칸,자료형,필수,까닭
-Asset,code,설비코드,글자,예,질문의 출발과 답
-Asset,installed,설치일,날짜,예,질문 4가 설치일의 앞뒤를 견준다
-Component,name,구성요소,글자,예,질문의 답
-Sensor,tag,태그,글자,예,질문의 답
-Sensor,measures,재는것,글자,예,질문 2의 출발
-Sensor,normal,정상값,수,예,질문 2가 값을 견준다
-Sensor,limit,한계,수,아니오,한계를 정하지 않은 센서가 있다
-Model,name,모델,글자,예,질문 2의 답
-Part,partNo,품번,글자,예,부품을 가리키는 번호
-Part,name,품명,글자,예,질문 3의 출발
-''',
-    'relations.csv': '''관계,시작,종료,카디널리티,원자료_표,시작_식별자,종료_식별자,까닭
-HAS_COMPONENT,Asset,Component,1:N,components.csv,설비코드,설비코드 + 구성요소,설비가 구성 요소를 가진다
-HAS_SENSOR,Component,Sensor,1:N,sensors.csv,설비코드 + 붙은곳,설비코드 + 태그,센서는 구성 요소에 붙는다
-HAS_MODEL,Asset,Model,N:1,equipment.csv,설비코드,모델,설비는 모델 하나에 속한다
-USES_PART,Component,Part,N:1,components.csv,설비코드 + 구성요소,교체부품,구성 요소는 갈아 끼울 부품을 쓴다
-''',
-}
-WIDEN = 'Component,group,계통,글자,예,새 질문이 계통으로 거른다\n'      # 실전반 모델 — 06-2 실전반 끝 단계에서 넓힌 속성 하나
-
-
+# 받은 모델 — 06-2에서 강사가 마지막에 고른 표 셋(session2_schema 한 곳). 실전반은 06-2 끝 단계에서 넓힌 계통까지.
 def model(practical=False):
-    return {**MODEL, 'properties.csv': MODEL['properties.csv'] + (WIDEN if practical else '')}
+    return SCHEMA.tables(practical)
 
 
 TEMPLATES = {      # expected.csv는 06-2와 같은 빈 표(DL.TEMPLATES)를 쓴다
@@ -97,8 +68,6 @@ LOAD_PICK = R.ask('초안 잘 봤어. 다시 넣을 때 같은 것이 한 벌 �
                    ('패턴에는 id만', '이름까지 패턴에 적으면 글자가 조금만 달라도 같은 노드를 못 찾고 새로 만들려 합니다'),
                    ('날짜로 바꿔 넣어 줘', '넘어오는 설치일은 글자라, 날짜로 바꿔 넣어야 앞뒤를 견줄 수 있습니다')],
                   note='초안을 보고 고칠 곳을 말한 글입니다. 초안이 처음부터 그렇게 되어 있으면 그대로 적어 달라고 합니다.')
-LOAD_STUCK = R.ask('load를 돌렸더니 Neo4j가 ○○라고 했어(터미널 출력을 붙여 넣음). 왜 그런지 load.cypher의 그 줄을 짚어 알려 주고, 고칠 방법을 말해 줘. 파일은 아직 고치지 마.',
-                   note='넣을 때 Neo4j가 오류를 냈거나, Browser에서 센 개수가 원자료 줄 수와 다를 때만 보냅니다.')
 Q1 = R.ask('질문 1을 쿼리로 물어보고 싶어. HYD-01 설비의 구성 요소마다 붙은 센서를 구성 요소 이름이랑 센서 태그로 돌려주는 쿼리를 questions.cypher에 「// 질문 1」 아래 적어 줘. '
            '관계 이름이랑 방향은 모델 그대로 쓰고, 패턴이 어느 쪽에서 어느 쪽으로 따라가는지 한 줄로 설명해 줘.',
            [('방향은 모델 그대로', '그래프 DB는 관계를 그은 방향대로 따라갑니다. 방향이 다르면 0줄이 나옵니다')])
@@ -178,9 +147,7 @@ def steps(practical=False):
             ['제약을 걸었고 `load.cypher`가 있다'],
             ['아래 명령의 출력에서 쿼리마다 만든 노드 · 관계 수가 넘긴 줄 수와 맞는가?',
              'Browser에서 구성 요소 노드를 세어 `components.csv`의 줄 수와 견주자',
-             '설치일이 날짜로 들어갔는지 `valueType`으로 보자',
-             'Neo4j가 오류를 냈거나 개수가 다르면 그 출력을 Codex에게 붙여 주고 까닭부터 묻자'], ai=False)],
-          asks=(LOAD_STUCK,),
+             '설치일이 날짜로 들어갔는지 `valueType`으로 보자'], ai=False)],
           extra=then('python run.py load', G.ok('Neo4j가 오류 없이 쿼리마다 만든 노드 · 관계 수를 돌려주면 됩니다.'),
                      CYPHER('MATCH (c:Component) RETURN count(c)'), CYPHER('MATCH (a:Asset) RETURN a.code, a.installed, valueType(a.installed)')),
           check=G.ok('Browser에서 센 구성 요소 수가 `components.csv`의 줄 수(35)와 같고, 설치일의 값 종류가 `DATE NOT NULL`(날짜)로 나오면 됩니다.'), ai=0),
@@ -197,7 +164,7 @@ def steps(practical=False):
             '질문마다 Codex에게 쿼리를 받아 Browser에서 실행하고, 기대 답과 견준다. 물을 값을 바꿔 한 번 더 물어 같은 쿼리로 답이 나오는지도 본다.',
             ['`questions.cypher`는 비어 있다', '`expected.csv`에 질문 넷의 기대 답이 있다'],
             ['질문 하나씩 쿼리를 받자. 관계 이름과 방향은 모델 그대로', '받은 쿼리를 Browser에 붙여 넣어 실행하고, 결과 줄을 기대 답과 견주자. 글자나 차례가 달라도 가리키는 것이 같으면 된다',
-             'Browser에서 쿼리 안의 물을 값을 다른 값으로 바꿔 한 번 더 실행하자', '0줄이거나 기대 답과 다르면 결과와 기대를 함께 보여 주고 까닭부터 묻자',
+             'Browser에서 쿼리 안의 물을 값을 다른 값으로 바꿔 한 번 더 실행하자',
              '끝으로 아래 명령으로 다시 넣어 보자. 같은 것이 한 벌 더 생기는가?', G.KEEP])],
           asks=(Q1, Q2, Q3, Q4), cmd='python run.py load',
           check=G.ok('질문 넷의 결과가 물을 값마다 기대 답과 같은 대상을 가리키고, 다시 넣었을 때 쿼리마다 「바뀐 것 없음」이거나 「속성 씀」만 나오면 됩니다.'), ai=4),

@@ -1,0 +1,5 @@
+관계,시작,종료,카디널리티,원자료_표,시작_식별자,종료_식별자,까닭
+HAS_COMPONENT,Asset,Component,1:N,components.csv,설비코드,설비코드 + 구성요소,설비가 구성 요소를 가진다
+HAS_SENSOR,Component,Sensor,1:N,sensors.csv,설비코드 + 붙은곳,설비코드 + 태그,센서는 구성 요소에 붙는다
+HAS_MODEL,Asset,Model,N:1,equipment.csv,설비코드,모델,설비는 모델 하나에 속한다
+USES_PART,Component,Part,N:1,components.csv,설비코드 + 구성요소,교체부품,구성 요소는 갈아 끼울 부품 하나를 쓴다

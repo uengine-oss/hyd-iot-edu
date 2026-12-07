@@ -1,5 +1,6 @@
 """결과 화면(output/result.html)과 터미널 글 — 명령이 돌려준 것을 그대로 그린다. 미리 만들어 둔 코드 — 고치지 않는다."""
 import html
+import unicodedata
 
 TONE = {'ok': ('#0f5132', '#d1e7dd'), 'stop': ('#842029', '#f8d7da'), 'info': ('#084298', '#cfe2ff')}
 CSS = '''
@@ -16,17 +17,14 @@ h2{font-size:20px;margin:28px 0 10px}
 table{border-collapse:collapse;background:#fff;margin:6px 0;font-size:15px;width:100%}
 th,td{border:1px solid #d0d7de;padding:5px 9px;text-align:left;vertical-align:top} th{background:#eef1f4}
 .note{color:#555;font-size:14.5px;margin:4px 0 0}
-.pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.side{background:#fff;border:1px solid #d0d7de;border-radius:10px;padding:10px 14px}
-.side h3{font-size:16px;margin:0 0 6px;color:#333}
-.side ol{margin:0;padding-left:28px;font-size:16px}
+.pairs{table-layout:fixed} .pairs th{font-size:15px} .pairs td{font-size:16px;width:50%} .pairs td.none{background:#fafbfc}
 .chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
 .chain .cls{background:#eef4ff;border:2px solid #2f5ea8;border-radius:8px;padding:4px 10px;font-weight:700}
 .chain .cls small{display:block;font-weight:400;font-size:13px;color:#333}
 .chain .rel{color:#3b4a5a;font-size:14px;white-space:nowrap}
 .want{font-size:15px;color:#333;margin:2px 0 8px}
-.ex{margin:10px 0 16px} .ex .arrow{font-size:15px;color:#555;margin:2px 0}
-.ex table{margin:2px 0}
+.ex{display:grid;grid-template-columns:minmax(0,3fr) auto minmax(0,2fr);gap:10px;align-items:center;margin:8px 0 14px}
+.ex > div{overflow-x:auto} .ex b{font-size:15px} .ex .arrow{font-size:22px;color:#555} .ex table{margin:2px 0}
 svg text{font-family:"Malgun Gothic",sans-serif}
 '''
 
@@ -64,13 +62,15 @@ def draw(b):
     if kind == 'text':
         return f'<p>{esc(b["text"])}</p>'
     if kind == 'schema':
-        return f'<h2>{esc(b["title"])}</h2>' + schema_svg(b['schema'], b['graph'])
+        notes = ''.join(f'<p class="note">{esc(n)}</p>' for n in b.get('notes', []))
+        return f'<h2>{esc(b["title"])}</h2>' + schema_svg(b['schema'], b['graph']) + notes
     if kind == 'examples':
         out = f'<h2>{esc(b["title"])}</h2>'
         for e in b['items']:
             raw = row_table(e['raw'])
             inst = row_table([('식별자', e['id'])] + e['props'])
-            out += (f'<div class="ex"><b>원자료 {esc(e["source"])}</b>{raw}<div class="arrow">↓ {esc(e["cls"])} 인스턴스 하나</div>{inst}</div>')
+            out += (f'<div class="ex"><div><b>원자료 {esc(e["source"])}</b>{raw}</div><div class="arrow">→</div>'
+                    f'<div><b>{esc(e["cls"])} 인스턴스 하나</b>{inst}</div></div>')
         return out
     if kind == 'question':
         out = f'<h2>질문 {esc(b["number"])}' + (f' — {esc(b["text"])}' if b['text'] else '') + '</h2>'
@@ -86,11 +86,11 @@ def draw(b):
         if b['problems']:
             out += '<div class="card stop"><b class="k">이 질문은 묻지 못했어요</b><ul>' + ''.join(f'<li>{esc(p)}</li>' for p in b['problems']) + '</ul></div>'
         for pair in b['pairs']:
-            left = ''.join(f'<li>{esc(t)}</li>' for _, t in pair['expected']) or '<li>(기대 답에 이 물을 값의 줄이 없어요)</li>'
-            right = ''.join(f'<li>{esc(t)}</li>' for t in pair['result']) or '<li>(0줄)</li>'
-            out += (f'<p><b>물을 값 {esc(pair["value"])}</b></p><div class="pairs">'
-                    f'<div class="side"><h3>기대 답 — {len(pair["expected"])}줄</h3><ol>{left}</ol></div>'
-                    f'<div class="side"><h3>내 스키마로 꺼낸 답 — {len(pair["result"])}줄 ({esc(pair["columns"])})</h3><ol>{right}</ol></div></div>')
+            n_exp, n_res = pair['counts']
+            left = f'기대 답 — {n_exp}줄' if pair['written'] else '기대 답을 아직 적지 않았어요'
+            rows = ''.join('<tr>' + ''.join(f'<td class="none"></td>' if not x else f'<td>{esc(x)}</td>' for x in row) + '</tr>' for row in pair['rows'])
+            out += (f'<p><b>물을 값 {esc(pair["value"])}</b></p><table class="pairs"><tr><th>{esc(left)}</th>'
+                    f'<th>내 스키마로 꺼낸 답 — {n_res}줄 ({esc(pair["columns"])})</th></tr>{rows}</table>')
         return out
     return ''
 
@@ -120,7 +120,7 @@ def schema_svg(schema, graph):
     columns = {}
     for n in names:
         columns.setdefault(level[n], []).append(n)
-    w, h, gx, gy = 200, 70, 230, 50
+    w, h, gx, gy = 210, 92 if graph else 70, 250, 56
     pos = {n: (30 + lv * (w + gx), 30 + i * (h + gy)) for lv, col in columns.items() for i, n in enumerate(col)}
     width = 60 + (max(columns) + 1) * (w + gx) - gx
     height = 60 + max(len(c) for c in columns.values()) * (h + gy) - gy
@@ -133,19 +133,27 @@ def schema_svg(schema, graph):
             ax, bx = (x1 + w, x2) if bx > ax else (x1, x2 + w)
         else:
             ay, by = (y1 + h, y2) if by > ay else (y1, y2 + h)
-        second = ' · '.join(x for x in [':'.join(r.cardinality) if r.cardinality else '', f'연결 {len(graph.links[r.name])}개' if graph else ''] if x)
-        mx, my = (ax + bx) / 2, (ay + by) / 2
+        card = ':'.join(r.cardinality) if r.cardinality else ''
+        label = [(r.name, 14, 700)]
+        if graph:
+            label += [(' · '.join(x for x in (card, f'연결 {len(graph.links[r.name])}개') if x), 13, 400),
+                      (f'← {r.table.name} {graph.link_rows[r.name]}줄', 12, 400)]
+        elif card:
+            label.append((card, 13, 400))
+        mx, my = (ax + bx) / 2, (ay + by) / 2 - 8 * (len(label) - 1)
         out.append(f'<line x1="{ax}" y1="{ay}" x2="{bx}" y2="{by}" stroke="#3b4a5a" stroke-width="2" marker-end="url(#arr)"/>')
-        for dy, text, size, weight in ((-8, r.name, 14, 700), (10, second, 13, 400)):
-            if text:
-                out.append(f'<text x="{mx}" y="{my + dy}" text-anchor="middle" font-size="{size}" font-weight="{weight}" fill="#1b1f24" '
-                           f'style="paint-order:stroke;stroke:#fff;stroke-width:5px">{esc(text)}</text>')
+        for i, (text, size, weight) in enumerate(label):
+            out.append(f'<text x="{mx}" y="{my + i * 17}" text-anchor="middle" font-size="{size}" font-weight="{weight}" fill="#1b1f24" '
+                       f'style="paint-order:stroke;stroke:#fff;stroke-width:5px">{esc(text)}</text>')
     for c in schema.classes:
         x, y = pos[c.name]
-        count = f' · {len(graph.instances[c.name])}개' if graph else ''
+        lines = [(f'{c.name} · {len(graph.instances[c.name])}개' if graph else c.name, 18, 700, '#1b1f24')]
+        if graph:
+            lines.append((f'← {c.table.name} {graph.rows[c.name]}줄', 13, 400, '#444'))
+        lines.append((f'식별자: {" · ".join(c.id_columns)}', 13, 400, '#444'))
         out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="#eef4ff" stroke="#2f5ea8" stroke-width="2"/>')
-        out.append(f'<text x="{x + w / 2}" y="{y + 28}" text-anchor="middle" font-size="18" font-weight="700">{esc(c.name)}{esc(count)}</text>')
-        out.append(f'<text x="{x + w / 2}" y="{y + 52}" text-anchor="middle" font-size="13" fill="#444">식별자: {esc(" · ".join(c.id_columns))}</text>')
+        for i, (text, size, weight, color) in enumerate(lines):
+            out.append(f'<text x="{x + w / 2}" y="{y + 28 + i * 23}" text-anchor="middle" font-size="{size}" font-weight="{weight}" fill="{color}">{esc(text)}</text>')
     out.append('</svg>')
     return ''.join(out)
 
@@ -170,8 +178,10 @@ def lines(blocks):
         elif kind == 'schema':
             s, g = b['schema'], b['graph']
             out.append(f'[{b["title"]}]')
-            out += [f'    {c.name}' + (f' {len(g.instances[c.name])}개' if g else '') + f' (식별자: {" · ".join(c.id_columns)})' for c in s.classes]
-            out += [f'    {r.start.name} -{r.name}→ {r.end.name}' + (f' ({":".join(r.cardinality)})' if r.cardinality else '') + (f' {len(g.links[r.name])}개' if g else '') for r in s.relations]
+            out += [f'    {c.name}' + (f' {len(g.instances[c.name])}개 ← {c.table.name} {g.rows[c.name]}줄' if g else '') + f' (식별자: {" · ".join(c.id_columns)})' for c in s.classes]
+            out += [f'    {r.start.name} -{r.name}→ {r.end.name}' + (f' ({":".join(r.cardinality)})' if r.cardinality else '')
+                    + (f' {len(g.links[r.name])}개 ← {r.table.name} {g.link_rows[r.name]}줄' if g else '') for r in s.relations]
+            out += [f'    · {n}' for n in b.get('notes', [])]
         elif kind == 'examples':
             out.append(f'[{b["title"]}]')
             for e in b['items']:
@@ -182,7 +192,14 @@ def lines(blocks):
                 out.append('    ' + b['path'])
             out += [f'    묻지 못했어요: {p}' for p in b['problems']]
             for pair in b['pairs']:
-                out.append(f'    물을 값 {pair["value"]} — 기대 답 {len(pair["expected"])}줄 · 꺼낸 답 {len(pair["result"])}줄 ({pair["columns"]})')
-                out += [f'        기대: {t}' for _, t in pair['expected']]
-                out += [f'        꺼냄: {t}' for t in pair['result']]
+                n_exp, n_res = pair['counts']
+                left = f'기대 답 {n_exp}줄' if pair['written'] else '기대 답을 아직 적지 않았어요'
+                out.append(f'    물을 값 {pair["value"]} — {left} · 꺼낸 답 {n_res}줄 ({pair["columns"]})')
+                size = max([width(x) for x, _ in pair['rows']] + [4])
+                out += [f'        {x}{" " * (size - width(x))}  │  {y}' for x, y in pair['rows']]
     return out
+
+
+def width(text):
+    """터미널에 찍힐 너비 — 한글 같은 넓은 글자는 두 칸."""
+    return sum(2 if unicodedata.east_asian_width(ch) in 'WF' else 1 for ch in str(text))

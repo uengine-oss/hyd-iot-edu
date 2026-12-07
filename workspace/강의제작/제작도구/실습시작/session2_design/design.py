@@ -337,7 +337,8 @@ class Graph:
     def __init__(self, schema):
         self.schema = schema
         self.instances = {c.name: {} for c in schema.classes}
-        self.rows = {c.name: 0 for c in schema.classes}
+        self.rows = {c.name: 0 for c in schema.classes}          # 클래스마다 읽은 원자료 줄 수
+        self.link_rows = {r.name: 0 for r in schema.relations}   # 관계마다 읽은 원자료 줄 수
         self.links = {r.name: {} for r in schema.relations}
         self.notes = []
 
@@ -391,7 +392,7 @@ def build(schema, extra=None):
                                        f'{cls.name}: {table.name}의 {graph.rows[cls.name]}줄에서 인스턴스 {len(store)}개 — 식별자가 같은 줄은 같은 인스턴스입니다.',
                                        [f'`{i.id}` ← ' + ' · '.join(i.places) for i in merged], total=len(merged)))
         if skipped:
-            graph.notes.append(Problem('식별자 칸이 빈 줄은 건너뛰었어요', f'{cls.name}: 식별자로 쓰는 칸({" · ".join(cls.id_columns)})이 빈 줄은 인스턴스를 만들지 않았어요.', skipped))
+            graph.notes.append(Problem('식별자 칸이 빈 줄은 건너뛰었어요', f'{cls.name}: 식별자로 쓰는 칸({" · ".join(cls.id_columns)})이 빈 {len(skipped)}줄은 인스턴스를 만들지 않았어요.', skipped))
     for (cname, pname), places in empty_required.items():
         cls = schema.klass(cname)
         problems.append(Problem('꼭 있어야 하는 값이 비었어요',
@@ -411,6 +412,7 @@ def build(schema, extra=None):
     for r in schema.relations:
         table, store, lost, blank = r.table, graph.links[r.name], [], []
         for src, line, row in rows_of(table):
+            graph.link_rows[r.name] += 1
             a, b = ident_of(row, r.start_columns), ident_of(row, r.end_columns)
             if a is None or b is None:
                 blank.append(src.where(line))
@@ -426,7 +428,7 @@ def build(schema, extra=None):
             problems.append(Problem('이을 대상이 없어요', f'관계 {r.name}: {table.name}의 줄로 지은 식별자와 같은 인스턴스가 없는 줄이 {len(lost)}개예요'
                                     + (f'({hint})' if hint else '') + '.', lost))
         if blank:
-            graph.notes.append(Problem('빈 칸이라 잇지 않은 줄이 있어요', f'관계 {r.name}: 시작이나 종료를 찾는 칸({" · ".join(r.start_columns + r.end_columns)})이 빈 줄은 연결을 만들지 않았어요.', blank))
+            graph.notes.append(Problem('빈 칸이라 잇지 않은 줄이 있어요', f'관계 {r.name}: 시작이나 종료를 찾는 칸({" · ".join(r.start_columns + r.end_columns)})이 빈 {len(blank)}줄은 연결을 만들지 않았어요.', blank))
         if r.cardinality:
             for side, (one, by, other) in (('시작', (r.cardinality[0] == '1', 1, r.start)), ('종료', (r.cardinality[1] == '1', 0, r.end))):
                 if not one:
@@ -510,6 +512,23 @@ def operator_in(text):
     return '=', text
 
 
+NOT_EMPTY = r'비어\s*있지\s*않|비지\s*않|없지\s*않|빈\s*값이\s*아니|빈\s*값\s*아님|not\s+null|!=\s*(\'\'|"")|<>\s*(\'\'|"")'
+EMPTY = r'비어|비었|없|빈\s*값|\bnull\b|=\s*(\'\'|"")'
+FILLED = r'있|적혀|채워'
+
+
+def presence_in(text):
+    """조건의 「값이 있음 · 없음」 말 → 'filled' · 'empty' · None. 부정(「비어 있지 않음」 · IS NOT NULL)을 먼저, 「비어 있음」을 「있음」보다 먼저 본다."""
+    text = text.casefold()
+    if re.search(NOT_EMPTY, text):
+        return 'filled'
+    if re.search(EMPTY, text):
+        return 'empty'
+    if re.search(FILLED, text):
+        return 'filled'
+    return None
+
+
 def typed(value, kind, where):
     try:
         return convert(value, kind)
@@ -591,10 +610,9 @@ def read_questions(schema):
                 continue
             ref, end = found[0]
             rest = piece[end:]
-            if '없' in rest or '비어' in rest or '비었' in rest:
-                q.conditions.append((ref, 'empty', None, piece.strip()))
-            elif '있' in rest:
-                q.conditions.append((ref, 'filled', None, piece.strip()))
+            presence = presence_in(rest)
+            if presence:
+                q.conditions.append((ref, presence, None, piece.strip()))
             else:
                 op, rest = operator_in(rest)
                 value = rest.strip().strip('"\'`「」').strip()

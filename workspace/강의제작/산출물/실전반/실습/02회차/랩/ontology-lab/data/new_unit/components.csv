@@ -1,0 +1,9 @@
+설비코드,계통,구성요소,교체부품
+HYD-08,냉각,수냉 열교환기,P-CLR-PLT
+HYD-08,동력,주 펌프 (A),P-PMP-SEAL-HT
+HYD-08,동력,구동 모터,
+HYD-08,동력,커플링,P-CPL-ELM
+HYD-08,저장·여과,작동유 탱크,P-HYD-OIL
+HYD-08,저장·여과,리턴 필터,P-RTN-FLT
+HYD-08,저장·여과,흡입 스트레이너,P-SUC-STR
+HYD-08,제어,전환 밸브,P-VLV-COIL

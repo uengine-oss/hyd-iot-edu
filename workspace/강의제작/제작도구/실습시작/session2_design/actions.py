@@ -1,5 +1,6 @@
 """명령마다 결과 화면에 그릴 것 — python run.py · build · ask. 값은 모두 방금 실행한 결과다. 미리 만들어 둔 코드 — 고치지 않는다."""
 import json
+import re
 
 from app.utils import design as D
 
@@ -56,20 +57,9 @@ def build(_):
     count = sum(len(v) for v in graph.instances.values())
     links = sum(len(v) for v in graph.links.values())
     blocks = [block('lead', text=f'넣었어요 — 인스턴스 {count}개 · 연결 {links}개', tone='ok'),
-              block('schema', schema=schema, graph=graph, title='내 스키마 — 클래스마다 인스턴스 수, 관계마다 연결 수')]
+              block('schema', schema=schema, graph=graph, title='원자료 몇 줄이 인스턴스 · 연결 몇 개가 됐나', notes=[p.text for p in graph.notes])]
     blocks += changes(schema, graph)
-    blocks.append(block('table', title='클래스마다 — 원자료 한 줄이 인스턴스 하나',
-                        header=['클래스', '원자료 표', '식별자로 쓴 칸', '원자료 줄', '인스턴스'],
-                        rows=[[c.name, c.table.name, ' · '.join(c.id_columns), graph.rows[c.name], len(graph.instances[c.name])] for c in schema.classes],
-                        note='원자료 줄보다 인스턴스가 적으면 같은 식별자의 줄이 하나로 모였거나 식별자 칸이 빈 줄을 건너뛴 것입니다(아래 알아 둘 것).'))
-    if schema.relations:
-        blocks.append(block('table', title='관계마다 — 원자료 한 줄이 연결 하나',
-                            header=['관계', '시작 → 종료', '카디널리티', '원자료 표', '시작 · 종료를 찾은 칸', '연결'],
-                            rows=[[r.name, f'{r.start.name} → {r.end.name}', ':'.join(r.cardinality) if r.cardinality else '정하지 않음', r.table.name,
-                                   f'{" · ".join(r.start_columns)} → {" · ".join(r.end_columns)}', len(graph.links[r.name])] for r in schema.relations]))
-    blocks.append(block('examples', title='원자료 한 줄 → 인스턴스 하나(클래스마다 첫 인스턴스)', items=examples(schema, graph)))
-    if graph.notes:
-        blocks.append(block('notes', title='알아 둘 것', items=graph.notes))
+    blocks.append(block('examples', title='원자료 한 줄 → 인스턴스 하나', items=examples(schema, graph)))
     remember(schema, graph)
     return '스키마대로 넣기', blocks
 
@@ -159,9 +149,28 @@ def question_block(q, graph, expected, used):
         except ValueError as e:
             head['problems'].append(str(e))
             break
-        head['pairs'].append(dict(value=raw, expected=[(line, text) for line, text, _ in mine], result=[' | '.join(r) for r in rows],
+        result = [' | '.join(r) for r in rows]
+        head['pairs'].append(dict(value=raw, written=bool(mine), counts=(len(mine), len(result)), rows=align([text for _, text, _ in mine], result),
                                   columns=' | '.join(ref.label() for ref in q.show)))
     return block('question', **head)
+
+
+def align(expected, result):
+    """기대 답과 꺼낸 답을 같은 차례로 나란히 — [(기대 답 줄, 꺼낸 답 줄)]. 같은 값들로 된 줄(칸 차례 · 띄어쓰기 · 영어 대소문자 · 나눔표 | , / · ; : 가 달라도)은 한 줄에 놓고,
+    한쪽에만 있는 줄은 그 차례 자리에 홀로 둔다. 같다 · 다르다를 가르지 않는다 — 사람이 눈으로 견주기 쉽게 놓기만 한다."""
+    groups = {}
+    for side, texts in ((0, expected), (1, result)):
+        for text in texts:
+            key = tuple(sorted(x for x in (D.squash(c) for c in re.split(r'[|,/·;:]', text)) if x))
+            groups.setdefault(key, ([], []))[side].append(text)
+    out = []
+    for left, right in sorted(groups.values(), key=lambda g: natural((g[1] or g[0])[0])):      # 꺼낸 답의 칸 차례로 늘어놓는다
+        out += [(left[i] if i < len(left) else '', right[i] if i < len(right) else '') for i in range(max(len(left), len(right)))]
+    return out
+
+
+def natural(text):
+    return [int(x) if x.isdigit() else x for x in re.split(r'(\d+)', D.squash(text))]
 
 
 def chain(q):

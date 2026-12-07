@@ -922,9 +922,10 @@ def graph_expect_text(rows, course):
 
 
 MIGRATED = {   # 2회차 랩은 새 프로젝트 구조로 바뀌었다(실전반 설계 랩은 통합반 ZIP을 같이 쓴다 — 코딩랩 K-10) — 이 생성기는 학생 폴더 · ZIP · package-index를 쓰지 않는다
-    'integrated-02-ontology': 'build_session2_projects.py ontology --apply [--completed]',
-    'integrated-02-graph': 'build_session2_projects.py graph --apply [--completed]',
-    'practical-02-graph': 'build_session2_projects.py graph --course 실전반 --apply [--completed]',
+    'integrated-02-ontology': 'build_session2_projects.py ontology --apply',
+    'integrated-02-graph': 'build_session2_projects.py graph --apply',
+    'practical-02-ontology': 'build_session2_projects.py ontology --course 실전반 --apply',
+    'practical-02-graph': 'build_session2_projects.py graph --course 실전반 --apply',
 }
 
 
