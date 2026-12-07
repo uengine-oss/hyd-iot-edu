@@ -7,6 +7,7 @@
 
 python reference/session2_guide_requests_trial.py <학생 ZIP(실전반 ontology-lab)> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더>/<새 이름>
       [--reworded]   # 같은 내용을 낱말 · 순서만 바꾼 부탁 글(REWORDED)로
+      [--look]       # 06-1 몫(02단계 — 막연한 부탁 · 갖춘 부탁 · 더 묻기)만 새 폴더에서: 답과 그 턴에 바뀐 랩 파일을 적는다(알아보기만 하는 부탁이라 바뀐 파일이 없어야 한다)
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING (rehearsal_turn.sh와 같다)
 """
 from pathlib import Path
@@ -63,6 +64,26 @@ REWORDED = {
     'UNIT_EXPECT': None, 'UNIT_QUESTION': None, 'UNIT_WIDEN': None, 'UNIT_ROW': None,      # 실전반 끝 단계는 가이드 글 그대로 둔다(같은 꼴의 넓히기를 08에서 바꿔 썼다)
 }
 NAMES = {id(getattr(DL, name)): name for name in REWORDED}
+LOOK = [('02', DL.LOOK_VAGUE, NEW), ('02', DL.LOOK_FULL, NEW), ('02', DL.LOOK_MORE, GO)]      # 06-1 — 막연한 부탁 뒤 새 대화에서 갖춘 부탁(가이드 note), 더 묻기는 이어서
+
+
+def snapshot(lab):
+    import hashlib
+    return {str(p.relative_to(lab)): hashlib.sha256(p.read_bytes()).hexdigest() for p in lab.rglob('*') if p.is_file() and '__pycache__' not in p.parts}
+
+
+def look(lab, out):
+    """06-1 몫만 — 부탁 셋을 가이드 글 그대로 보내고, 턴마다 바뀐 랩 파일(생김 · 바뀜 · 지워짐)을 적는다."""
+    record = []
+    for n, (step, request, mode) in enumerate(LOOK, 1):
+        before = snapshot(lab)
+        answer, log = send(lab, out, n, request['text'], mode)
+        after = snapshot(lab)
+        changed = sorted(f'{k} — ' + ('생김' if k not in before else '지워짐' if k not in after else '바뀜') for k in set(before) | set(after) if before.get(k) != after.get(k))
+        record.append({'단계': step, '부탁': next(k for k in ('LOOK_VAGUE', 'LOOK_FULL', 'LOOK_MORE') if getattr(DL, k) is request), '대화': mode,
+                       '바뀐 랩 파일': changed, '답': answer, '모델': [line for line in log.splitlines() if line.startswith(('[모델]', '[추론]', '[토큰]'))]})
+        (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    print(json.dumps([{k: v for k, v in r.items() if k != '답'} for r in record], ensure_ascii=False, indent=1))
 
 
 def unzip(archive, practice):
@@ -100,12 +121,15 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
     parser.add_argument('--reworded', action='store_true')
+    parser.add_argument('--look', action='store_true')
     args = parser.parse_args()
     out = args.out.resolve()
     if out.exists() or args.practice.exists():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
     out.mkdir(parents=True)
     lab = unzip(args.zip, args.practice.resolve())
+    if args.look:
+        return look(lab, out)
     record, n = [], 0
     for step, item in PATH:
         if item[0] == 'ask':
