@@ -2,7 +2,7 @@
 
 2회차 실습3 · 4 원자료는 data_session2.py가 만든다(가상 사례, 고정 시드). 통합반은 실습 랩 규모, 실전반은 공장 규모이고(코딩랩 K-3),
 통합반 것은 `with data_session2.for_course('통합반'):` 안에서 부른다. 랩 정의(design_integrated · graph_lab)는
-새 프로젝트 생성기(build_session2_projects.py — 실전반 몫은 session2_factory*.py)가 입력으로 쓰고, 학생 폴더 · ZIP · package-index는 그 생성기가 쓴다.
+새 프로젝트 생성기(build_session2_projects.py)가 입력으로 쓰고, 학생 폴더 · ZIP · package-index는 그 생성기가 쓴다.
 이 파일을 직접 돌리면(`--reference`) 강사 참조 모델만 쓰고, 그 밖에는 새 생성기 이름을 대며 멈춘다.
 reference_model()의 반환 형식(schema dict, {'nodes':[{labels,props}], 'rels':[{type,a,b,props}]})은
 3회차 랩(build_judgement_labs · build_session3_documents)이 import하므로 유지한다.
@@ -921,10 +921,9 @@ def graph_expect_text(rows, course):
     return f'# {F.MARK} — {ANS.GRAPH_EXPECT_EXPLAIN[course]}\n' + buf.getvalue()
 
 
-MIGRATED = {   # 2회차 네 랩은 새 프로젝트 구조로 바뀌었다 — 이 생성기는 학생 폴더 · ZIP · package-index를 쓰지 않는다
+MIGRATED = {   # 2회차 랩은 새 프로젝트 구조로 바뀌었다(실전반 설계 랩은 통합반 ZIP을 같이 쓴다 — 코딩랩 K-10) — 이 생성기는 학생 폴더 · ZIP · package-index를 쓰지 않는다
     'integrated-02-ontology': 'build_session2_projects.py ontology --apply [--completed]',
     'integrated-02-graph': 'build_session2_projects.py graph --apply [--completed]',
-    'practical-02-ontology': 'build_session2_projects.py ontology --course 실전반 --apply [--completed]',
     'practical-02-graph': 'build_session2_projects.py graph --course 실전반 --apply [--completed]',
 }
 

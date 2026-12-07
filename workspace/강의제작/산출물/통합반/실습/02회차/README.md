@@ -9,7 +9,7 @@
   - [HTML 가이드](랩/02일차_실습1_관계조회/guide.html)
 - [02일차_실습2_지식지도탐색](랩/02일차_실습2_지식지도탐색/) · [한 파일 가이드](랩/02일차_실습2_지식지도탐색.html)
   - [가이드 원본](랩/02일차_실습2_지식지도탐색/가이드.html)
-- [온톨로지 설계](랩/ontology-lab/) · [ZIP](랩/ontology-lab.zip) · [AI 계정 없이 결과를 실행할 완성본 ZIP](완성본/ontology-lab-completed.zip)
+- [온톨로지 설계](랩/ontology-lab/) · [ZIP](랩/ontology-lab.zip)(실전반도 이 ZIP)
   - [HTML 가이드](랩/ontology-lab_guide.html)
 - [그래프 구현과 검증](랩/graph-lab/) · [ZIP](랩/graph-lab.zip) · [완성본 ZIP](완성본/graph-lab-completed.zip)
   - [HTML 가이드](랩/graph-lab_guide.html)

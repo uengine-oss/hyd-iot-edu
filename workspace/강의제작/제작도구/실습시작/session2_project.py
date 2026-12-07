@@ -144,7 +144,7 @@ if __name__ == '__main__':
 
 
 def model_source(source=None):
-    """source = 제공 코드의 글(주지 않으면 통합반 원본 그대로 — 실전반은 session2_factory.tool_source()를 준다)."""
+    """source = 제공 코드의 글(주지 않으면 통합반 원본 그대로)."""
     text = convert(source if source is not None else (HERE / 'session2_model_tool.py').read_text(encoding='utf-8'))
     text = text.replace('Path(__file__).resolve().parent', 'Path(__file__).resolve().parents[2]')
     text = text.replace("OUT = HERE / 'app/features'", "OUT = HERE / 'app/features'\nOUTPUT = HERE / 'output'")

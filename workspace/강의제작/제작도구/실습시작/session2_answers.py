@@ -1,7 +1,6 @@
 """2회차 네 랩의 빈 틀과 강사 참조 답 — 강사 참조(build_labs.reference_model 갈래 · data_session2 원자료)에서 만든다. 답은 학생 폴더에 들어가지 않는다.
 
-빈 틀(학생 폴더의 `app/features/`)과 그 갈래별 정답 내용 · 기대 답 표를 돌려준다. 강사 참조 시험(reference/session2_project_trials.py ·
-session2_graph_trials.py · practical2_design_trials.py · practical2_graph_trials.py)이 이 내용을 새 랩 사본에 써 넣고 실행해 갈래마다 답을 확인한다.
+빈 틀(학생 폴더의 `app/features/`)과 그 갈래별 정답 내용 · 기대 답 표를 돌려준다. 강사 참조 시험(reference/session2_project_trials.py)이 이 내용을 새 랩 사본에 써 넣고 실행해 갈래마다 답을 확인한다.
 """
 import csv
 import io

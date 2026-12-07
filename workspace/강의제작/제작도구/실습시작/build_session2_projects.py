@@ -18,14 +18,13 @@ import lab_frame as F
 from lab_package import ROOT, pack, entry, register, student_files, write_zip
 from project_layout import write_metadata, errors
 import session2_project as P
-import session2_project_guides as G
 import session2_design_lab as DL
 import session2_graph_lab as GL
 
 DEST = ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩'
-# 실전반 두 랩은 같은 생성 길에 공장 규모 자료와 끝의 구매팀 응용만 얹는다(코딩랩 K-10 — session2_factory*.py). 통합반 산출물은 과정 인자의 기본값으로 예전과 같은 바이트가 나온다.
+# 실전반은 그래프 랩만 따로 만든다 — 같은 생성 길 끝에 부품 활용표 한 단계를 얹은 판(코딩랩 K-10). 설계 랩은 얹을 단계가 없어 실전반 회차 안내가 통합반 ZIP을 가리킨다(설계안 11절).
 COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v41-practical', 'graph-lab': 'v80-practical'})}
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'graph-lab': 'v80-practical'})}
 # 그래프 랩 v33-lab(2026-11-18): 장난감 시험 two_turn에서 AI가 「다 해 줘」에 기능 파일 둘을 한 번에 고치고 update.cypher에 불용 설비 처리(정할 지점)를 학생 선택 없이 써 넣어, 랩별 경계 두 줄을 더함(GRAPH_RULE). 설계 랩은 v32-lab 그대로다.
 # v34-lab(2026-11-18): 학생 역 리허설(판정/리허설_i2v32_ontology.md · 리허설_i2v33_graph.md)의 막힐 자리 — 기대 답 틀의 칸 뜻(기준 단위 · 질문 3 항목), 가이드 문장 여덟 곳, 칸 수가 다른 CSV 줄을 파일:줄로 짚고 멈춤.
 # v73-lab(통합반 두 랩) · v41-practical(실전반 두 랩) — 2026-12-02, 랩을 만들지 않은 검토자가 v72를 학생 자리에서 끝까지 따라 해 낸 지적 12건(판정/검토_v72_학생자리.md → 판정/랩고침_v73_1202.md): 가이드의 토글 밖 문장만 고쳤다 —
@@ -315,148 +314,18 @@ def run_source():
     return text.replace(old, new)
 
 
-def source_data(folder, practical=False):
-    work = (ROOT / '작업/검사/session2-projects').resolve()
-    work.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=work, prefix='data-') as temp:
-        raw = Path(temp).resolve()
-        assert raw.is_relative_to(work) and raw != work
-        D.write_sources(raw, practical)
-        for path in raw.iterdir():
-            write(folder / 'data' / P.NAMES[path.name], P.convert(path.read_text(encoding='utf-8-sig')))
-
-
-CHECK_MORE = [
-    ("'list':k=='list'}.get(spec)",
-     "'list':k=='list','date':k=='string' and len(value)==10 and value[4]==value[7]=='-' and value.replace('-','').isdigit()}.get(spec)"),
-    (B.CHECK_ANCHOR,      # 「적어도 하나」 — 스키마가 적은 쪽(from · to)의 인스턴스마다 이 관계가 하나는 있어야 한다
-     "    for t,spec in relations.items():\n"
-     "        least=spec.get('at_least_one') if isinstance(spec,dict) else None\n"
-     "        for side in (least if isinstance(least,list) else []):\n"
-     "            mine=spec.get(side);mine=mine if isinstance(mine,list) else [mine]\n"
-     "            has={r.get('a' if side=='from' else 'b') for r in rels if r.get('type')==t}\n"
-     "            lone=sorted(i for i,labs in labels_by_id.items() if any(x in mine for x in labs) and i not in has)\n"
-     "            if lone:errors.append(f'{t} 적어도 하나 어긋남: 이 관계가 하나도 없는 {\"/\".join(map(str,mine))} {len(lone)}개 — '+', '.join(lone[:5])+(' …' if len(lone)>5 else ''))\n"
-     + B.CHECK_ANCHOR),
-    # 스키마에 없는 속성은 참고가 아니라 어긋남이다 — 스키마에 자리를 먼저 정한 뒤에 넣는다. 목록 속성에 같은 값이 두 번 든 것도 어긋남이다
-    ("                if key in opt:check_value(f'{lab} {id}',key,v,opt[key])\n"
-     "                else:warnings.append(f'{lab}에 정의되지 않은 속성 {key} ({id})')\n",
-     "                if key in opt:check_value(f'{lab} {id}',key,v,opt[key])\n"
-     "                else:errors.append(f'{lab} {id}: 스키마에 정의되지 않은 속성 {key}')\n"
-     "            for key,v in props.items():\n"
-     "                if isinstance(v,list) and len(set(map(str,v)))!=len(v):errors.append(f'{lab} {id}: 목록 속성 {key}에 같은 값이 두 번 — '+' · '.join(map(str,v)))\n"),
-    ("            elif k!='id':warnings.append(f'{t}에 정의되지 않은 속성 {k}')\n",
-     "            elif k!='id':errors.append(f'{t} {a}→{b}: 스키마에 정의되지 않은 속성 {k}')\n")]
-
-
-LATER_POINT = '''_table = _root / 'app/features/classes.csv'
-if not (_table.is_file() and any(x.startswith({kind!r}) for x in _table.read_text(encoding='utf-8-sig', errors='replace').splitlines())):
-    _pre = [e for e in _pre if {mark!r} not in e]      # 아직 쓰지 않는 결정 지점의 빈 줄은 그 클래스를 클래스 표에 적은 뒤부터 본다
-'''
-
-
-def checker(folder, L, later=None):
-    """later = (지점 이름, 클래스 이름) — 그 클래스를 클래스 표에 적기 전에는 그 지점 줄이 비어 있어도 걸지 않는다(실전반 설계 랩: 끝의 응용에서 정하는 결정)."""
-    provided =[p.relative_to(folder).as_posix() for p in student_files(folder)
-                if p.relative_to(folder).as_posix().startswith(('app/ui/', 'app/utils/')) or p.name == 'run.py']
-    guard = F.provided_guard(folder, provided)
-    chosen = P.convert(F.CHOSEN_CHECK)
-    head = ('from pathlib import Path\nimport sys\n\n' + F.UTF8_OUT + guard + chosen +
-            '_root = Path(__file__).resolve().parents[2]\n_pre = provided_errors(_root) + chosen_errors(_root)\n')
-    if later:
-        head += LATER_POINT.format(kind=later[1] + ',', mark=f'(지점 「{later[0]}」)')
-    body = P.convert(B.CHECKER).replace('Path(__file__).resolve().parent', 'Path(__file__).resolve().parents[2]')
-    body = body.replace("root/'app/features'", "root/'output'")
-    body = body.replace('가이드 「결과 형식」의 모양으로 만든 뒤 다시 실행하세요.', 'python run.py parts로 모델을 생성한 뒤 다시 실행하세요.')
-    body = body.replace('(가이드 결과 형식 참고)', '')
-    body = body.replace('if errors:\n', 'errors = _pre + errors\nif errors:\n')
-    for old, new in CHECK_MORE:      # 통합반 2회차 두 랩: 날짜 자료형과 「끝이 적어도 하나」(설계 랩의 스키마가 이 둘을 적는다)
-        if body.count(old) != 1:
-            raise ValueError('구조 검사기 원본이 바뀌었습니다 — 덧댈 자리를 다시 봅니다: ' + old[:40])
-        body = body.replace(old, new)
-    if L['kind'].startswith('graph'):
-        body = body.replace('python run.py parts로 모델을 생성', 'python run.py export로 그래프를 저장')
-    told = '원자료의 의미·단위·질문별 답은 별도로 대조하세요.'      # 학생 역 리허설(v70 그래프): 무엇과 어떻게 대조하라는지 모름 — 무엇을 봤고 무엇은 따로 볼지로 말한다
-    if body.count(told) != 1:
-        raise ValueError('구조 검사기 원본의 통과 줄이 바뀌었습니다.')
-    body = body.replace(told, '여기서 본 것은 구조뿐입니다. 값의 뜻과 단위, 질문의 답이 맞는지는 원자료 · 기대 답과 견줘 따로 확인합니다.')
-    aside = '참고: 관계마다 어느 종류에서 어느 종류로 이어졌는지(원자료의 행 수·붙은 곳과 대조하세요)'      # 같은 꼴(검토 v71) — 무엇과 어떻게 대조하라는지 없는 말을 빼고 아래 줄들이 무엇인지만 말한다
-    if body.count(aside) != 1:
-        raise ValueError('구조 검사기 원본의 참고 줄이 바뀌었습니다.')
-    body = body.replace(aside, '참고: 관계마다 어느 종류에서 어느 종류로 몇 개 이어졌는지입니다.')
-    return head + body
-
-
 def build_ontology(folder, course='통합반'):
-    if course == '통합반':      # 새 설계 랩(v80-lab) — 옛 통합반 길(design_integrated · 출발 그림 · session2_model_tool)은 쓰지 않는다
-        return DL.build(folder, result_sources, UTF8_RULE)
-    D.require(course)
-    practical = course == '실전반'
-    if practical:
-        import session2_factory as X
-        import session2_factory_lab as XL
-    L = XL.design_lab() if practical else B.design_integrated()
-    source_data(folder, practical)
-    write(folder / 'data/relationships.json', trunk_drawing())
-    for name, text in L['files'].items():
-        if name.startswith('결과/') and not name.endswith('README.md'):
-            write(folder / P.convert(name), P.convert(text))
-    utilities, ui = result_sources(strict=True)
-    write(folder / 'app/utils/results.py', utilities)
-    write(folder / 'app/ui/render.py', ui)
-    write(folder / 'app/utils/model.py', P.model_source(X.tool_source() if practical else None))
-    actions = P.actions_source(L) + (P.convert(XL.SUPPLY_ACTIONS) if practical else '')
-    commands = {'sources': ('원자료', 'sources'), 'expected': ('기대 답', 'expected'),
-                'classes': ('클래스와 식별자', 'classes'), 'properties': ('속성과 자료형', 'properties'), 'relations': ('관계와 카디널리티', 'relations'),
-                'names': ('구성 요소 이름과 실물', 'names'),
-                'quantities': ('물리량과 센서', 'sensors'),
-                'parts': ('부품과 모델', 'parts'), 'query': ('질문별 대조', 'ask'), 'check': ('넣기 전 검증', 'check'), **(XL.SUPPLY_COMMANDS if practical else {})}
-    actions += '\nCOMMANDS = {\n' + ''.join(f'    {cmd!r}: ({label!r}, {fn}),\n' for cmd, (label, fn) in commands.items()) + '}\n'
-    write(folder / 'app/utils/actions.py', actions)
-    write(folder / 'run.py', run_source())
-    write(folder / 'app/utils/check.py', checker(folder, L, (X.SUPPLY_POINT, '견적') if practical else None))
-    purpose = XL.PURPOSE if practical else G.ONTOLOGY_PURPOSE
-    write_metadata(folder, L['title'], purpose, extra_rules=(XL.design_rule(DESIGN_RULE) if practical else DESIGN_RULE) + '\n' + DESIGN_HOUSE, readme_file=False)
-    steps = XL.ontology_guide() if practical else G.ontology()
-    F.write_guide(folder, G.render(L['title'], purpose, steps), ai_turns=sum(s['ai'] for s in steps))
-    return L, steps
+    """설계 랩(v80-lab부터 — session2_design_lab). 두 과정이 같은 통합반 ZIP을 쓴다(코딩랩 K-10 「얹을 단계가 없는 랩」)."""
+    if course != '통합반':
+        raise SystemExit(f'{course} 설계 랩은 따로 만들지 않습니다 — 실전반 02회차 안내가 통합반 ontology-lab ZIP을 가리킵니다(코딩랩 K-10, 설계안 11절).')
+    return DL.build(folder, result_sources, UTF8_RULE)
 
 
-def trunk_drawing():
-    """출발 그림 — 1회차 관계 그림 실습의 끝 그림(session2_relationships.json)에서 설비 · 구성 요소 · 센서 줄기만 남긴다.
-    증상 · 고장 유형 · 원인 · 조치 방법 · 매뉴얼 절은 이 랩이 다루지 않는 대상이라 랩 자료에 넣지 않는다(코딩랩 K-3 — 그 회차 원리와 상관없는 덩어리)."""
-    whole = json.loads(Path(__file__).with_name('session2_relationships.json').read_text(encoding='utf-8-sig'))
-    keep = {n['id'] for n in whole['nodes'] if set(n.get('labels', [])) & {'Asset', 'Component', 'Sensor'}}
-    if len(keep) != 3:
-        raise ValueError(f'출발 그림의 설비 · 구성 요소 · 센서 노드가 {len(keep)}개 — 줄기를 다시 봅니다.')
-    whole['nodes'] = [n for n in whole['nodes'] if n['id'] in keep]
-    whole['relationships'] = [r for r in whole['relationships'] if r['fromId'] in keep and r['toId'] in keep]
-    return json.dumps(whole, ensure_ascii=False, indent=2) + '\n'
-
-
-def design_model(branch, ids=None, course='통합반', supply=None):
-    """설계 랩 강사 참조 그 갈래(둘째 바퀴까지 마친 판)를 설계 랩 제공 코드(session2_model_tool)로 돌려 얻은 (스키마, 인스턴스 데이터).
-    그래프 랩의 제공 모델(data/model)이 이것이다 — 설계 랩의 output/과 꼴 · 식별자가 같아, 내 모델을 가져다 써도 같은 길로 돈다(코딩랩 K-9).
-    course='실전반'이면 공장 규모 자료와 공장 규모 판 제공 코드(session2_factory)로 만들고, supply = 구매팀 응용의 셋째 결정 갈래(공급사 · 견적까지 담은 모델)."""
+def design_model(branch, ids=None):
+    """옛 설계 랩(v75까지) 강사 참조 그 갈래(둘째 바퀴까지 마친 판)를 옛 설계 랩 제공 코드(session2_model_tool)로 돌려 얻은 (스키마, 인스턴스 데이터).
+    2회차 그래프 랩은 v80부터 새 제공 모델(session2_graph_lab.MODEL_TABLES)을 쓰고, 지금 이것을 부르는 곳은 3회차 랩의 설비 모델(build_session3_lab.py)뿐이다."""
     import importlib.util
     import session2_answers as A
-    D.require(course)
-    if course == '실전반':
-        import session2_factory as X
-        import session2_factory_answers as FA
-        with tempfile.TemporaryDirectory(dir=WORK, prefix='model-') as temp:
-            root = Path(temp).resolve()
-            assert root.is_relative_to(WORK.resolve()) and root != WORK.resolve()
-            D.write_sources(root / '자료', True)
-            files = FA.design(branch, supply, lap=True)
-            files['결과/정한_것.csv'] = B.chosen_text(FA.chosen(branch, supply))
-            for name, text in files.items():
-                (root / name).parent.mkdir(parents=True, exist_ok=True)
-                (root / name).write_text(text, encoding='utf-8', newline='\n')
-            info, model = X.tool_module(root).build('부품', write=False)
-            if info['어긋남']:
-                raise ValueError(f'제공 모델을 만들 참조 갈래 {branch} · {supply}가 원자료와 어긋납니다: ' + str(info['어긋남'][:3]))
-            return json.loads(json.dumps(model, ensure_ascii=False))
     with tempfile.TemporaryDirectory(dir=WORK, prefix='model-') as temp:
         root = Path(temp).resolve()
         assert root.is_relative_to(WORK.resolve()) and root != WORK.resolve()
@@ -535,18 +404,7 @@ def completed(starter, destination, work, course='통합반'):
         raise SystemExit('새 그래프 랩(v80)의 학생용 완성본은 아직 만들지 않습니다 — 06-2 녹화 뒤 강사가 마지막에 고른 표로 제공 모델(session2_graph_lab.MODEL_TABLES)을 굳힌 다음에 만든다(설계안 8절). --completed 없이 돌립니다.')
     folder = work / 'completed' / starter.name
     shutil.copytree(starter, folder)
-    if starter.name == 'ontology-lab' and course == '실전반':      # 완성본은 가이드의 끝 상태 — 둘째 바퀴와 구매팀 응용까지
-        import session2_factory_answers as FA
-        import session2_factory_lab as XL
-        branch, supply = B.GRAPH_LAB_INPUT['통합반'], FA.PROVIDED_SUPPLY      # 완성본은 다음 랩(그래프)의 제공 모델과 같은 판단
-        files = FA.design(branch, supply)
-        files['결과/정한_것.csv'] = B.chosen_text(FA.chosen(branch, supply))
-        files['결과/기대_답.csv'] = FA.expect_text(branch, supply)
-        for name, text in files.items():
-            write(folder / P.convert(name), P.convert(text))
-        title, initial = '온톨로지 설계', 'python run.py supply\npython run.py query\npython run.py purchase'
-        context, actions, rules = nullcontext(), ('supply', 'check', 'query', 'purchase'), XL.design_rule(DESIGN_RULE) + '\n' + DESIGN_HOUSE
-    elif starter.name == 'ontology-lab':
+    if starter.name == 'ontology-lab':
         branch = B.GRAPH_LAB_INPUT['통합반']    # 완성본은 다음 랩(그래프)의 제공 모델과 같은 판단
         files = A.integrated_design(branch, lap=True)      # 완성본은 가이드의 끝 상태 — 둘째 바퀴(질문 4)까지
         files['결과/정한_것.csv'] = B.chosen_text(A.integrated_chosen(branch))
@@ -580,7 +438,7 @@ def main():
     dest.add_argument('--dest', type=Path, help='작업/ 아래 새 검증용 부모 폴더; 목록은 등록하지 않음')
     dest.add_argument('--apply', action='store_true', help='검증 사본을 만든 뒤 지정한 통합02 랩만 교체')
     parser.add_argument('--completed', action='store_true', help='별도 학생용 완성본도 실제 실행해 생성')
-    parser.add_argument('--course', choices=list(COURSES), default='통합반', help='실전반 = 같은 랩에 공장 규모 자료와 끝의 구매팀 응용')
+    parser.add_argument('--course', choices=list(COURSES), default='통합반', help='실전반 = 그래프 랩 끝에 부품 활용표 한 단계(설계 랩은 통합반 ZIP을 같이 쓴다)')
     args = parser.parse_args()
     build = (lambda folder: build_ontology(folder, args.course)) if args.lab == 'ontology' else (lambda folder: build_graph(folder, args.course))
     WORK.mkdir(parents=True, exist_ok=True)

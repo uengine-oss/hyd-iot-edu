@@ -1333,7 +1333,7 @@ STEPS = {steps}
 
 
 def render(kind, title, names, change=False):
-    """kind = design_integrated · graph_integrated(두 과정이 같은 화면 코드를 쓴다 — 실전반은 session2_factory*.py가 이 글 뒤에 덧댄다). names는 쓰지 않는다 —
+    """kind = design_integrated · graph_integrated(두 과정이 같은 화면 코드를 쓴다). names는 쓰지 않는다 —
     단계는 가이드 원고(session2_project_guides)가 갖고, 새 프로젝트 구조는 STEPS 앞까지만 쓴다(session2_project.actions_source)."""
     if kind == 'design_integrated':
         return DESIGN_INTEGRATED.format(title=title)
