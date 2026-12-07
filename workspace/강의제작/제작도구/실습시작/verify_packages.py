@@ -215,8 +215,8 @@ def verify_lab(item):
             if '-02-' in item['id']:
                 for file in ['결과/schema.json','결과/graph.json','offline_load.py']:assert base+file not in names,(item['id'],file)
                 assert not any(Path(x).name in ('기대답.json','session2_검증.json') or '/갈래B/' in x for x in names),(item['id'],'강사 기대 답 포함')
-            if item['id'].endswith('-02-graph'):   # 제공 모델 두 파일(새 판 v80은 수정본이 없다 — 설계안 8절)
-                for file in ('schema.json','graph.json'):assert base+input_dir+file in names,(item['id'],input_dir+file)
+            if item['id'].endswith('-02-graph'):   # 받은 모델 — 설계 랩과 같은 꼴의 스키마 표 셋(v90부터, session2_graph_lab.MODEL)
+                for file in ('classes.csv','properties.csv','relations.csv'):assert base+input_dir+file in names,(item['id'],input_dir+file)
             return {'id':item['id'],'sha256':item['sha256'],'files':len(names),'guide':'outside','solution_boundary':'pass'}
         required = ['guide.html']
         if item.get('entry') == 'neo4j':

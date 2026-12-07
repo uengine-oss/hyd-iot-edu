@@ -1,804 +1,672 @@
-"""설계 실습의 일반 처리 — 표 읽기, 내 표대로 인스턴스와 연결 만들기, 넣기 전 검증, 모델 파일 쓰기, 길 찾기, 답 모으기, 기대 답과 견주기.
+"""받은 원자료(data/)와 스키마 표(app/features/)를 읽어 인스턴스와 연결을 만들고, 질문 표의 질문마다 답을 꺼낸다.
 
-누가 어떤 표를 정해도 같은 일을 한다. 특정 클래스 이름이나 원자료의 칸 이름을 모르고, app/features/의 표가 말하는 대로만 한다.
-제공 코드 — 고치지 않는다.
+데이터베이스에 넣을 때처럼 한다. 원자료 표의 한 줄이 인스턴스 하나가 되고, 식별자가 같은 줄은 같은 인스턴스로 모인다.
+관계는 원자료 표의 한 줄이 연결 하나가 되고, 그 줄의 칸으로 시작 · 종료 인스턴스의 식별자를 지어 찾는다.
+넣을 수 없는 곳은 그 자리(파일:줄)와 함께 쉬운 말로 알린다 — 표를 읽지 못함 · 식별자가 겹침 · 꼭 있어야 하는 값이 빔 ·
+자료형과 다른 값 · 이을 대상이 없음 · 카디널리티를 어김. 하나라도 있으면 아무것도 넣지 않는다(데이터베이스가 한 번에 되돌리듯).
+질문의 답은 꺼내서 보일 뿐, 기대 답과 맞는지 가르지 않는다 — 글자 · 차례가 달라도 뜻이 같으면 되므로 사람이 눈으로 본다.
+
+누가 어떤 스키마를 적어도 같은 일을 한다. 특정 클래스 · 칸 이름을 모른다. 미리 만들어 둔 코드 — 고치지 않는다.
 """
 from pathlib import Path
 import csv
 import datetime
-import json
-import math
+import io
 import re
-
-from app.utils.results import Stop, Blank, rel
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA, FEATURES, OUTPUT = ROOT / 'data', ROOT / 'app/features', ROOT / 'output'
+SHOW = 3      # 알림마다 예로 보일 자리 수
 
-HEADERS = {
-    'classes.csv': ['클래스', '뜻', '원자료_표', '식별자', '까닭'],
+# 스키마 표마다 읽는 칸 — 칸 이름은 띄어쓰기 · 밑줄을 빼고 견준다(「원자료_표」 = 「원자료 표」)
+COLUMNS = {
+    'classes.csv': ['클래스', '의미', '원자료_표', '식별자', '까닭'],
     'properties.csv': ['클래스', '속성', '원자료_칸', '자료형', '필수', '까닭'],
-    'relations.csv': ['관계', '읽는_말', '시작', '종료', '카디널리티', '적어도_하나', '원자료_표', '시작_식별자', '종료_식별자', '까닭'],
-    'questions.csv': ['번호', '질문', '물을_값', '출발', '조건', '볼_것', '까닭'],
+    'relations.csv': ['관계', '시작', '종료', '카디널리티', '원자료_표', '시작_식별자', '종료_식별자', '까닭'],
+    'questions.csv': ['번호', '질문', '출발', '물을_값', '따라갈_관계', '조건', '볼_것', '까닭'],
     'expected.csv': ['번호', '물을_값', '답', '근거'],
 }
-MAY_BE_EMPTY = {'questions.csv': {'조건'}}
-NAMES = {'클래스': (r'[A-Z][A-Za-z0-9]*', '영어 한 낱말(첫 글자 대문자)'),
-         '속성': (r'[a-z][a-z0-9_]*', '영어 소문자와 밑줄'),
-         '관계': (r'[A-Z][A-Z0-9_]*', '영어 대문자와 밑줄')}
-TYPES = {'글자': 'string', '수': 'number', '날짜': 'date'}
-WORD = {'string': '글자', 'number': '수', 'date': '날짜'}
-REQUIRED = {'예': True, '아니오': False}
-CARDINALITY = ('1:1', '1:N', 'N:1', 'N:M')
-AT_LEAST = {'없음': [], '시작마다': ['from'], '종료마다': ['to'], '양쪽': ['from', 'to']}
-LIST = ' | '        # 값 여럿(물을 값 · 볼 것 · 답)을 잇는 글자
-NONE = '없음'
-PIECE = re.compile(r'\{([^{}]*)\}')
-COMPARE = {'같다': None, '이르다': 'date', '늦다': 'date', '작다': 'number', '크다': 'number'}
+NEEDED = {      # 비어 있으면 읽을 수 없는 칸
+    'classes.csv': ['클래스', '원자료_표', '식별자'],
+    'properties.csv': ['클래스', '속성', '원자료_칸', '자료형', '필수'],
+    'relations.csv': ['관계', '시작', '종료', '원자료_표', '시작_식별자', '종료_식별자'],
+    'questions.csv': ['번호', '출발', '물을_값', '볼_것'],
+    'expected.csv': ['번호', '물을_값', '답'],
+}
+KINDS = {'글자': '글자', '문자': '글자', '문자열': '글자', '텍스트': '글자', 'text': '글자', 'string': '글자', 'str': '글자',
+         '수': '수', '숫자': '수', '정수': '수', '실수': '수', 'number': '수', 'int': '수', 'integer': '수', 'float': '수', 'decimal': '수',
+         '날짜': '날짜', 'date': '날짜'}
+YES = {'예', '네', '필수', '꼭', 'yes', 'y', 'true', 'o', '○'}
+NO = {'아니오', '아니요', '아니', '선택', 'no', 'n', 'false', 'x', '×'}
+ID_WORDS = ('id', '식별자')      # 질문 표에서 인스턴스의 식별자를 부르는 이름(클래스.id · 클래스.식별자)
 
 
-class ShapeErrors(Stop):
-    """표 꼴이 어긋난 곳 여럿 — 줄마다 「파일:줄: 할 일」."""
+class Problem:
+    """넣을 수 없는 곳 하나. kind = 무엇이 안 되는지(제목), text = 쉬운 말 설명, places = 예로 보일 자리(파일:줄 · 값)."""
 
-    def __init__(self, items):
-        super().__init__('\n'.join(items))
-        self.items = items
+    def __init__(self, kind, text, places=(), total=None):
+        self.kind, self.text, self.places = kind, text, list(places)
+        self.total = len(self.places) if total is None else total
+
+    def lines(self):
+        out = [f'{self.kind}: {self.text}']
+        out += [f'    {p}' for p in self.places[:SHOW]]
+        if self.total > SHOW:
+            out.append(f'    … 모두 {self.total}곳')
+        return out
+
+
+class Stop(Exception):
+    """더 진행할 수 없음 — problems를 들고 멈춘다."""
+
+    def __init__(self, problems):
+        super().__init__('\n'.join(line for p in problems for line in p.lines()))
+        self.problems = problems
+
+
+def rel(path):
+    try:
+        return Path(path).resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return Path(path).name
+
+
+def squash(text):
+    """견줄 때 쓰는 꼴 — 띄어쓰기 · 밑줄을 빼고 영어는 소문자로."""
+    return re.sub(r'[\s_]+', '', str(text)).casefold()
 
 
 # ───────────── 표 읽기 ─────────────
-def read_csv(path, header=None):
-    """→ (열 이름, [(줄 번호, {칸: 값})]). UTF-8로만 읽고, 맨 위 # 줄과 빈 줄은 건너뛴다(줄 번호는 편집기에 보이는 번호).
-    UTF-8이 아닌 글자 · 칸 수가 열 이름과 다른 줄 · 받은 빈 틀과 다른 열 이름 줄은 파일:줄로 멈춘다."""
+class Table:
+    """CSV 표 하나. header = 칸 이름들, rows = [(편집기 줄 번호, {칸: 값})]. 맨 위 #으로 시작하는 줄은 설명이라 건너뛴다."""
+
+    def __init__(self, path, header, rows):
+        self.path, self.name, self.header, self.rows = Path(path), Path(path).name, header, rows
+
+    def where(self, line):
+        return f'{rel(self.path)}:{line}'
+
+
+def read_table(path):
     path = Path(path)
-    if not path.is_file():
-        raise Stop(f'{rel(path)}: 파일이 없습니다 — 받은 파일을 지우거나 이름을 바꾸지 않습니다.')
-    raw = path.read_bytes()
     try:
-        text = raw.decode('utf-8-sig')
+        text = path.read_bytes().decode('utf-8-sig')
     except UnicodeDecodeError:
-        for n, line in enumerate(raw.split(b'\n'), 1):
-            try:
-                line.decode('utf-8')
-            except UnicodeDecodeError:
-                raise Stop(f'{rel(path)}:{n}: UTF-8로 저장되지 않은 글자가 있습니다 — Codex에게 「이 파일을 UTF-8로 다시 저장해 줘」라고 부탁합니다.')
-        raise
-    head, rows = None, []
-    for n, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or (head is None and line.lstrip().startswith('#')):
+        raise Stop([Problem('표를 읽지 못했어요', f'{rel(path)}이 UTF-8로 저장되어 있지 않아요. UTF-8로 다시 저장합니다.')])
+    reader = csv.reader(io.StringIO(text))
+    header, rows, problems = None, [], []
+    for record in reader:
+        line = reader.line_num
+        if not any(cell.strip() for cell in record):
             continue
-        try:
-            cells = [c.strip() for c in next(csv.reader([line], strict=True))]
-        except csv.Error as e:
-            raise Stop(f'{rel(path)}:{n}: 표의 한 줄로 읽히지 않습니다({e}) — 쉼표가 든 값은 큰따옴표로 감싸고, 한 칸은 한 줄 안에 씁니다.')
-        if head is None:
-            if header is not None and cells != header:
-                raise Stop(f'{rel(path)}:{n}: 열 이름 줄이 「{",".join(cells)}」입니다 — 받은 빈 틀의 열 이름 「{",".join(header)}」을 그대로 둡니다.')
-            if '' in cells or len(set(cells)) != len(cells):
-                raise Stop(f'{rel(path)}:{n}: 열 이름에 빈 칸이나 같은 이름이 있습니다.')
-            head = cells
+        if header is None:
+            if record[0].lstrip().startswith('#'):
+                continue
+            header = [cell.strip() for cell in record]
             continue
-        if len(cells) != len(head):
-            more = '많습니다 — 값 안에 쉼표가 있으면 그 값을 큰따옴표로 감쌉니다' if len(cells) > len(head) else '적습니다 — 빈 칸도 쉼표로 자리를 둡니다'
-            raise Stop(f'{rel(path)}:{n}: 칸 수({len(cells)}칸)가 열 이름({len(head)}칸)보다 {more}.')
-        rows.append((n, dict(zip(head, cells))))
-    if head is None:
-        raise Stop(f'{rel(path)}: 열 이름 줄이 없습니다 — 받은 파일의 열 이름 줄을 지우지 않습니다.')
-    return head, rows
+        if len(record) != len(header):
+            problems.append(f'{rel(path)}:{line} — 머리 줄은 {len(header)}칸인데 이 줄은 {len(record)}칸')
+            continue
+        rows.append((line, {h: cell.strip() for h, cell in zip(header, record)}))
+    if problems:
+        raise Stop([Problem('표를 읽지 못했어요', '칸 수가 머리 줄과 다른 줄이 있어요. 값에 쉼표가 들었으면 그 값을 큰따옴표로 감쌉니다.', problems)])
+    return Table(path, header or [], rows)
 
 
 def data_tables():
-    """data/의 표 전부 {파일 이름: (열 이름, 줄들)} — 파일 이름 차례."""
-    tables = {p.name: read_csv(p) for p in sorted(DATA.glob('*.csv'))}
-    if not tables:
-        raise Stop('data/에 표(.csv)가 없습니다 — 받은 원자료를 지우지 않습니다.')
-    return tables
+    """data/ 바로 아래의 원자료 표 {파일 이름: Table}."""
+    return {p.name: read_table(p) for p in sorted(DATA.glob('*.csv'))}
 
 
-def feature(name):
-    return read_csv(FEATURES / name, HEADERS[name])[1]
-
-
-def norm(value):
-    """견줄 때 쓰는 꼴 — 겹친 빈칸을 하나로, 수로 읽히는 글은 같은 수면 같은 글(65 = 65.0)."""
-    text = re.sub(r'\s+', ' ', str(value)).strip()
-    try:
-        number = float(text)
-    except ValueError:
-        return text
-    return ('%g' % number) if math.isfinite(number) else text
-
-
-def shown(value):
-    """모델 값 → 화면 · 답의 글. 없는 값은 「없음」."""
-    if value is None or value == '':
-        return NONE
-    if isinstance(value, float):
-        return '%g' % value
-    return str(value)
-
-
-# ───────────── 식별자 꼴 ─────────────
-def pattern(text):
-    """「{칸}:{칸}」 → (조각 칸 이름들, 사이 글자들) — 사이 글자는 조각 수 + 1개(앞 · 사이 · 끝). 꼴이 아니면 None."""
-    pieces = PIECE.findall(text)
-    between = PIECE.split(text)[0::2]
-    if not pieces or any('{' in x or '}' in x for x in between) or '' in [p.strip() for p in pieces]:
-        return None
-    return [p.strip() for p in pieces], between
-
-
-def make_id(pat, row):
-    """원자료 한 줄로 지은 식별자. 조각 칸 가운데 빈 칸이 있으면 None(그 줄은 인스턴스 · 연결을 만들지 않는다)."""
-    pieces, between = pat
-    values = [row[p] for p in pieces]
-    if any(v == '' for v in values):
-        return None
-    return between[0] + ''.join(v + b for v, b in zip(values, between[1:]))
-
-
-def typed(value, kind):
-    """원자료 글 → 모델 값. 자료형에 맞지 않으면 ValueError."""
-    if kind == 'number':
-        number = float(value.replace(' ', ''))
-        if not math.isfinite(number):
-            raise ValueError(value)
-        return number
-    if kind == 'date':
-        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
-            raise ValueError(value)
-        datetime.date.fromisoformat(value)
-        return value
-    return value
-
-
-# ───────────── 스키마 표 읽기 — 표 꼴 검사 ─────────────
-def schema_tables(tables):
-    """app/features의 스키마 표 셋 → 스키마. 꼴이 어긋난 곳은 모두 모아 파일:줄로 멈춘다(ShapeErrors)."""
-    errs = []
-    cpath, ppath, rpath = (FEATURES / n for n in ('classes.csv', 'properties.csv', 'relations.csv'))
-    crows, prows, rrows = feature('classes.csv'), feature('properties.csv'), feature('relations.csv')
-    if not crows:
-        raise Blank('app/features/classes.csv에 클래스를 한 줄 이상 적은 뒤 다시 실행합니다.')
-
-    def filled(path, n, row):
-        blank = [k for k, v in row.items() if v == '' and k not in MAY_BE_EMPTY.get(path.name, ())]
-        for k in blank:
-            errs.append(f'{rel(path)}:{n}: 「{k}」 칸이 비었습니다 — 칸마다 값을 적습니다.')
-        return not blank
-
-    def named(path, n, kind, value):
-        regex, words = NAMES[kind]
-        if re.fullmatch(regex, value):
-            return True
-        errs.append(f'{rel(path)}:{n}: {kind} 이름 「{value}」은 {words}로 씁니다 — 우리말 뜻은 「{"읽는_말" if kind == "관계" else "뜻"}」 칸에 적습니다.' if kind != '속성'
-                    else f'{rel(path)}:{n}: 속성 이름 「{value}」은 {words}로 씁니다.')
-        return False
-
-    def columns(table):
-        return ', '.join(tables[table][0])
-
-    def id_pattern(path, n, col, text, table):
-        pat = pattern(text)
-        if pat is None:
-            errs.append(f'{rel(path)}:{n}: {col} 「{text}」는 원자료 표의 칸 이름을 중괄호에 넣어 씁니다 — {{칸}} 또는 {{칸}}:{{칸}} 꼴.')
-            return None
-        missing = [p for p in pat[0] if p not in tables[table][0]]
-        if missing:
-            errs.append(f'{rel(path)}:{n}: {col}의 {{{missing[0]}}}가 {table}의 칸 이름에 없습니다 — {table}의 칸: {columns(table)}')
-            return None
-        return pat
-
-    classes = {}
-    for n, r in crows:
-        if not filled(cpath, n, r) or not named(cpath, n, '클래스', r['클래스']):
-            continue
-        name, table = r['클래스'], r['원자료_표']
-        if name in classes:
-            errs.append(f'{rel(cpath)}:{n}: 클래스 {name}이 {classes[name]["line"]}줄에도 있습니다 — 클래스는 한 줄에 하나만 적습니다.')
-            continue
-        if table not in tables:
-            errs.append(f'{rel(cpath)}:{n}: 원자료_표 「{table}」가 data/에 없습니다 — data/의 표: {", ".join(tables)}')
-            continue
-        pat = id_pattern(cpath, n, '식별자', r['식별자'], table)
-        if pat:
-            classes[name] = {'line': n, 'meaning': r['뜻'], 'table': table, 'id_text': r['식별자'], 'id': pat, 'props': {}}
-    for n, r in prows:
-        if not filled(ppath, n, r):
-            continue
-        cls, prop = r['클래스'], r['속성']
-        if cls not in classes:
-            errs.append(f'{rel(ppath)}:{n}: 클래스 「{cls}」가 classes.csv에 없습니다 — 클래스 표에 먼저 적습니다.')
-            continue
-        if not named(ppath, n, '속성', prop):
-            continue
-        if prop == 'id':
-            errs.append(f'{rel(ppath)}:{n}: 「id」는 식별자가 들어가는 자리라 속성 이름으로 쓰지 않습니다.')
-            continue
-        if prop in classes[cls]['props']:
-            errs.append(f'{rel(ppath)}:{n}: {cls}의 속성 {prop}이 {classes[cls]["props"][prop]["line"]}줄에도 있습니다.')
-            continue
-        table = classes[cls]['table']
-        if r['원자료_칸'] not in tables[table][0]:
-            errs.append(f'{rel(ppath)}:{n}: 원자료_칸 「{r["원자료_칸"]}」이 {cls}의 원자료 표 {table}에 없습니다 — {table}의 칸: {columns(table)}')
-            continue
-        if r['자료형'] not in TYPES:
-            errs.append(f'{rel(ppath)}:{n}: 자료형 「{r["자료형"]}」 — {" · ".join(TYPES)} 가운데 하나로 적습니다.')
-            continue
-        if r['필수'] not in REQUIRED:
-            errs.append(f'{rel(ppath)}:{n}: 필수 「{r["필수"]}」 — 예 · 아니오 가운데 하나로 적습니다.')
-            continue
-        classes[cls]['props'][prop] = {'line': n, 'col': r['원자료_칸'], 'type': TYPES[r['자료형']], 'required': REQUIRED[r['필수']]}
-    relations = {}
-    for n, r in rrows:
-        if not filled(rpath, n, r) or not named(rpath, n, '관계', r['관계']):
-            continue
-        name, table = r['관계'], r['원자료_표']
-        if name in relations:
-            errs.append(f'{rel(rpath)}:{n}: 관계 {name}이 {relations[name]["line"]}줄에도 있습니다.')
-            continue
-        bad = [x for x in (r['시작'], r['종료']) if x not in classes]
-        if bad:
-            errs.append(f'{rel(rpath)}:{n}: {"시작" if bad[0] == r["시작"] else "종료"} 「{bad[0]}」이 classes.csv에 없는 클래스입니다 — 클래스 표에 먼저 적습니다.')
-            continue
-        if r['카디널리티'] not in CARDINALITY:
-            errs.append(f'{rel(rpath)}:{n}: 카디널리티 「{r["카디널리티"]}」 — 「시작 쪽 수:종료 쪽 수」로 {" · ".join(CARDINALITY)} 가운데 하나를 적습니다.')
-            continue
-        if r['적어도_하나'] not in AT_LEAST:
-            errs.append(f'{rel(rpath)}:{n}: 적어도_하나 「{r["적어도_하나"]}」 — {" · ".join(AT_LEAST)} 가운데 하나를 적습니다.')
-            continue
-        if table not in tables:
-            errs.append(f'{rel(rpath)}:{n}: 원자료_표 「{table}」가 data/에 없습니다 — data/의 표: {", ".join(tables)}')
-            continue
-        ends = {}
-        for side, col, cls in (('a', '시작_식별자', r['시작']), ('b', '종료_식별자', r['종료'])):
-            pat = id_pattern(rpath, n, col, r[col], table)
-            if pat is None:
-                continue
-            own = classes[cls]['id']
-            if len(pat[0]) != len(own[0]) or pat[1] != own[1]:
-                errs.append(f'{rel(rpath)}:{n}: {col} 「{r[col]}」의 꼴이 {cls}의 식별자 「{classes[cls]["id_text"]}」와 다릅니다 — '
-                            f'조각 수(이 칸 {len(pat[0])}개 · 식별자 {len(own[0])}개)와 잇는 글자가 같아야 {cls}를 찾습니다(칸 이름은 달라도 됩니다).')
-                continue
-            ends[side] = pat
-        if len(ends) == 2:
-            relations[name] = {'line': n, 'reads': r['읽는_말'], 'from': r['시작'], 'to': r['종료'], 'card': r['카디널리티'],
-                               'least': AT_LEAST[r['적어도_하나']], 'table': table, 'a': ends['a'], 'b': ends['b'],
-                               'a_text': r['시작_식별자'], 'b_text': r['종료_식별자']}
-    if errs:
-        raise ShapeErrors(errs)
-    return {'classes': classes, 'relations': relations}
-
-
-def schema_json(schema):
-    """07이 받는 꼴의 schema.json 내용(지금 graph-lab data/model과 같은 열쇠)."""
-    classes = {}
-    for name, c in schema['classes'].items():
-        required = {'id': 'string', **{p: v['type'] for p, v in c['props'].items() if v['required']}}
-        optional = {p: v['type'] for p, v in c['props'].items() if not v['required']}
-        classes[name] = {'meaning': c['meaning'], 'required': required, 'optional': optional, 'source': {p: v['col'] for p, v in c['props'].items()}}
-    relations = {name: {'from': r['from'], 'to': r['to'], 'reads': r['reads'], 'cardinality': r['card'], 'at_least_one': list(r['least'])}
-                 for name, r in schema['relations'].items()}
-    return {'classes': classes, 'relations': relations, 'identity': {name: c['id_text'] for name, c in schema['classes'].items()}}
-
-
-# ───────────── 내 표대로 채우기 + 넣기 전 검증 ─────────────
-def lines_text(table, lines, limit=6):
-    shown_lines = ' · '.join(str(x) for x in lines[:limit]) + (' …' if len(lines) > limit else '')
-    return f'{table}:{shown_lines}'
-
-
-def fill(schema, tables):
-    """내 표대로 원자료를 인스턴스 · 연결로. → (graph.json 내용, 검증 보고).
-    보고 = {'errors': [(검사, 글)], 'notices': [(검사, 글)], 'classes': {클래스: 셈}, 'relations': {관계: 셈}, 'examples': {클래스: (줄, 원자료 줄, 노드)}}."""
-    errors, notices = [], []
-    nodes, made = {}, {}
-    report = {'errors': errors, 'notices': notices, 'classes': {}, 'relations': {}, 'examples': {}}
-    for cls, c in schema['classes'].items():
-        head, rows = tables[c['table']]
-        found, blank = {}, []
-        for n, row in rows:
-            key = make_id(c['id'], row)
-            if key is None:
-                blank.append(n)
-                continue
-            found.setdefault(key, []).append((n, row))
-        made[cls] = {}
-        empty, wrong, clash = {}, {}, []
-        for key, group in found.items():
-            props = {'id': key}
-            for prop, p in c['props'].items():
-                values = {}
-                for n, row in group:
-                    value = row[p['col']]
-                    if value == '':
-                        if p['required']:
-                            empty.setdefault(prop, []).append(n)
-                        continue
-                    try:
-                        value = typed(value, p['type'])
-                    except ValueError:
-                        wrong.setdefault(prop, []).append((n, row[p['col']]))
-                        continue
-                    values.setdefault(norm(value), (value, []))[1].append(n)
-                if len(values) > 1:
-                    clash.append((key, prop, values))
-                if values:
-                    props[prop] = next(iter(values.values()))[0]
-            made[cls][key] = {'labels': [cls], 'props': props}
-            nodes[(cls, key)] = group
-        merged = [(key, group) for key, group in found.items() if len(group) > 1]
-        if merged:      # 클래스마다 카드 하나 — 첫 예를 자세히, 나머지는 이름만
-            key, group = merged[0]
-            differ = [col for col in head if len({row[col] for _, row in group}) > 1]
-            say = (f' 이 {len(group)}줄은 {differ[0]} 칸 값이 다릅니다(' + ' · '.join(dict.fromkeys(row[differ[0]] for _, row in group)) + ').') if differ else ' 이 줄들은 칸 값이 모두 같습니다.'
-            more = f' 이렇게 여러 줄이 모인 인스턴스가 모두 {len(merged)}개예요(' + ' · '.join(f'`{k}`' for k, _ in merged[:6]) + (' …' if len(merged) > 6 else '') + ').' if len(merged) > 1 else ''
-            notices.append(('식별자', f'{cls} `{key}` 하나에 {lines_text(c["table"], [n for n, _ in group])}줄이 모였어요.{say}{more} '
-                                    '같은 것이면 그대로 두고, 다른 것이면 식별자가 하나만 가리키게 고치세요.'))
-        if blank:
-            notices.append(('식별자', f'{cls}: 식별자 칸이 빈 {len(blank)}줄은 인스턴스를 만들지 않았어요({lines_text(c["table"], blank)}).'))
-        for key, prop, values in clash:
-            parts = ' · '.join(shown(v[0]) for v in values.values())
-            where = ' · '.join(f'{c["table"]}:{v[1][0]}' for v in values.values())
-            errors.append(('식별자', f'{cls} `{key}` 하나에 {prop} 값 {parts}이 함께 들어오려 해요({where}). 이 값이 누구의 값인지 다시 보세요.'))
-        for prop, lines in empty.items():
-            errors.append(('필수 여부', f'{cls}의 {prop} 속성이 필수인데 빈 줄이 {len(lines)}개예요(예: {c["table"]}:{lines[0]}). '
-                                      '자료에 없는 게 맞으면 필수를 아니오로, 빠진 거라면 자료를 보낸 쪽에 물을 일입니다.'))
-        for prop, bad in wrong.items():
-            kind = WORD[c['props'][prop]['type']]
-            errors.append(('자료형', f'{cls}의 {prop} 속성은 {kind}로 정했는데 {kind}로 읽히지 않는 값이 {len(bad)}줄이에요(예: {c["table"]}:{bad[0][0]} 「{bad[0][1]}」). '
-                                    '자료형이 맞는지, 원자료 칸이 맞는지 다시 보세요.'))
-        report['classes'][cls] = {'table': c['table'], 'rows': len(rows), 'instances': len(found), 'blank': len(blank),
-                                  'merged': sum(len(g) - 1 for _, g in merged), 'empty': sum(map(len, empty.values())),
-                                  'wrong': sum(map(len, wrong.values())), 'clash': len(clash)}
-        if found:
-            key, group = next(iter(found.items()))
-            report['examples'][cls] = (group[0][0], group[0][1], made[cls][key])
-    rels = []
-    for name, r in schema['relations'].items():
-        head, rows = tables[r['table']]
-        links, blank, lost = {}, [], {'a': [], 'b': []}
-        for n, row in rows:
-            a, b = make_id(r['a'], row), make_id(r['b'], row)
-            if a is None or b is None:
-                blank.append(n)
-                continue
-            miss = [side for side, cls, key in (('a', r['from'], a), ('b', r['to'], b)) if key not in made[cls]]
-            for side in miss:
-                lost[side].append((n, a if side == 'a' else b))
-            if not miss:
-                links.setdefault((a, b), []).append(n)
-        for side, word, cls in (('a', '시작', r['from']), ('b', '종료', r['to'])):
-            if lost[side]:
-                n, key = lost[side][0]
-                example = next(iter(made[cls]), None)
-                like = f' {cls}의 식별자는 `{example}` 꼴인데 이 연결의 {word} 쪽은 `{key}`입니다.' if example else f' {cls} 인스턴스가 하나도 없습니다.'
-                errors.append(('관계의 시작 · 종료', f'관계 {name}: {r["table"]} {n}줄에서 {word} `{key}`를 {cls}에서 찾지 못했어요(못 찾은 줄 {len(lost[side])}개).{like}'))
-        if blank:
-            notices.append(('관계의 시작 · 종료', f'관계 {name}: 식별자 칸이 빈 {len(blank)}줄은 연결을 만들지 않았어요({lines_text(r["table"], blank)}).'))
-        twice = [(k, v) for k, v in links.items() if len(v) > 1]
-        for (a, b), lines in twice[:3]:
-            notices.append(('관계의 시작 · 종료', f'관계 {name}: `{a}` → `{b}`를 잇는 줄 {len(lines)}개가 연결 하나가 됐어요({lines_text(r["table"], lines)}).'))
-        broke = 0
-        left, right = r['card'].split(':')
-        for side_one, other, word_one, word_other in ((left, 'b', r['from'], r['to']), (right, 'a', r['to'], r['from'])):
-            if side_one != '1':
-                continue
-            count = {}
-            for (a, b), lines in links.items():
-                key = b if other == 'b' else a
-                count.setdefault(key, []).append((a if other == 'b' else b, lines[0]))
-            over = {k: v for k, v in count.items() if len(v) > 1}
-            if over:
-                broke += len(over)
-                k, v = next(iter(over.items()))
-                errors.append(('카디널리티', f'관계 {name}({r["card"]})는 「{word_other} 하나에 {word_one} 하나까지」로 정했는데, `{k}`에 {word_one} {len(v)}개가 이어졌어요'
-                                         f'({", ".join(f"`{x}`" for x, _ in v[:4])} — {lines_text(r["table"], [line for _, line in v])}). 이런 곳이 {len(over)}곳이에요.'))
-        missing = 0
-        for side in r['least']:
-            cls, other = (r['from'], r['to']) if side == 'from' else (r['to'], r['from'])
-            has = {(a if side == 'from' else b) for a, b in links}
-            alone = [key for key in made[cls] if key not in has]
-            if alone:
-                missing += len(alone)
-                where = nodes[(cls, alone[0])][0][0]
-                errors.append(('적어도 하나', f'{name} 연결이 하나도 없는 {cls} 인스턴스가 {len(alone)}개예요(예: `{alone[0]}` — {schema["classes"][cls]["table"]}:{where}). '
-                                           f'{other}와 적어도 하나 이어져야 한다고 정한 규칙이 자료와 맞는지, 규칙이 너무 센지 정하세요.'))
-        report['relations'][name] = {'table': r['table'], 'rows': len(rows), 'links': len(links), 'blank': len(blank),
-                                     'lost': len(lost['a']) + len(lost['b']), 'twice': sum(len(v) - 1 for _, v in twice), 'card': broke, 'least': missing}
-        rels += [{'type': name, 'a': a, 'b': b, 'props': {}} for (a, b) in links]
-    graph = {'nodes': [node for cls in schema['classes'] for node in made[cls].values()], 'rels': rels}
-    return graph, report
-
-
-def write_model(schema_value, graph):
-    OUTPUT.mkdir(exist_ok=True)
-    for name, value in (('schema.json', schema_value), ('graph.json', graph)):
-        (OUTPUT / name).write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
-
-
-def drop_model():
-    """검증에 걸린 표로는 모델 파일을 남기지 않는다 — 옛 모델로 묻지 않게."""
-    for name in ('schema.json', 'graph.json'):
-        (OUTPUT / name).unlink(missing_ok=True)
-
-
-# ───────────── 모델 파일 구조 검사(묻기 전에) ─────────────
-def model_errors(schema, graph):
-    """output/의 두 파일이 서로 맞는지 — ID 중복, 끝점 없음, 관계 방향, 스키마에 없는 종류 · 속성, 자료형."""
+def feature_table(name, folder=None):
+    """스키마 · 질문 · 기대 답 표 하나(기본은 app/features/) → (Table, [(줄 번호, {읽는 칸: 값})]). 읽는 칸이 머리 줄에 없으면 멈춘다."""
+    table = read_table((folder or FEATURES) / name)
+    by_key = {squash(h): h for h in table.header}
+    missing = [c for c in COLUMNS[name] if squash(c) not in by_key and c in NEEDED[name]]
+    if missing:
+        raise Stop([Problem('표를 읽지 못했어요', f'{rel(table.path)}의 머리 줄에 {", ".join(missing)} 칸이 없어요. 머리 줄은 {", ".join(COLUMNS[name])}입니다.')])
     out = []
-    if not isinstance(schema, dict) or not all(isinstance(schema.get(k), dict) for k in ('classes', 'relations', 'identity')):
-        return ['output/schema.json: classes · relations · identity가 없습니다.']
-    if not isinstance(graph, dict) or not isinstance(graph.get('nodes'), list) or not isinstance(graph.get('rels'), list):
-        return ['output/graph.json: nodes · rels 목록이 없습니다.']
-    ids = {cls: set() for cls in schema['classes']}
-    for i, n in enumerate(graph['nodes']):
-        labels, props = n.get('labels'), n.get('props')
-        if not (isinstance(labels, list) and len(labels) == 1 and labels[0] in schema['classes'] and isinstance(props, dict)):
-            out.append(f'output/graph.json nodes[{i}]: 종류(labels)가 스키마의 클래스 하나가 아닙니다 — {labels}')
-            continue
-        cls, key = labels[0], props.get('id')
-        spec = schema['classes'][cls]
-        if not isinstance(key, str) or not key:
-            out.append(f'output/graph.json nodes[{i}]: {cls}의 id가 비었습니다.')
-            continue
-        if key in ids[cls]:
-            out.append(f'output/graph.json nodes[{i}]: {cls} `{key}`가 두 번 있습니다(ID 중복).')
-        ids[cls].add(key)
-        kinds = {**spec['required'], **spec['optional']}
-        for prop in spec['required']:
-            if prop not in props:
-                out.append(f'output/graph.json nodes[{i}]: {cls} `{key}`에 필수 속성 {prop}이 없습니다.')
-        for prop, value in props.items():
-            if prop not in kinds:
-                out.append(f'output/graph.json nodes[{i}]: {cls} `{key}`의 {prop}은 스키마에 없는 속성입니다.')
-            elif not fits(value, kinds[prop]):
-                out.append(f'output/graph.json nodes[{i}]: {cls} `{key}`의 {prop} 값 {value!r}이 {WORD.get(kinds[prop], kinds[prop])}가 아닙니다.')
-    for i, r in enumerate(graph['rels']):
-        spec = schema['relations'].get(r.get('type'))
-        if spec is None:
-            out.append(f'output/graph.json rels[{i}]: 관계 {r.get("type")}가 스키마에 없습니다.')
-            continue
-        a_ok, b_ok = r.get('a') in ids.get(spec['from'], ()), r.get('b') in ids.get(spec['to'], ())
-        if a_ok and b_ok:
-            continue
-        flipped = r.get('a') in ids.get(spec['to'], ()) and r.get('b') in ids.get(spec['from'], ())
-        if flipped:
-            out.append(f'output/graph.json rels[{i}]: {r["type"]}의 시작 `{r["a"]}`와 종료 `{r["b"]}`가 뒤바뀌었습니다(관계 방향 — 스키마는 {spec["from"]} → {spec["to"]}).')
+    for line, row in table.rows:
+        values = {c: row.get(by_key.get(squash(c), ''), '').strip() for c in COLUMNS[name]}
+        out.append((line, values))
+    return table, out
+
+
+# ───────────── 스키마 읽기 ─────────────
+class Prop:
+    def __init__(self, name, column, kind, required, line):
+        self.name, self.column, self.kind, self.required, self.line = name, column, kind, required, line
+
+
+class Klass:
+    def __init__(self, name, meaning, table, id_columns, line):
+        self.name, self.meaning, self.table, self.id_columns, self.line = name, meaning, table, id_columns, line
+        self.props = []
+
+    def prop(self, name):
+        key = squash(name)
+        return next((p for p in self.props if squash(p.name) == key), None)
+
+
+class Relation:
+    def __init__(self, name, start, end, cardinality, table, start_columns, end_columns, line):
+        self.name, self.start, self.end, self.cardinality = name, start, end, cardinality
+        self.table, self.start_columns, self.end_columns, self.line = table, start_columns, end_columns, line
+
+
+class Schema:
+    def __init__(self, classes, relations):
+        self.classes, self.relations = classes, relations
+
+    def klass(self, name):
+        key = squash(name)
+        return next((c for c in self.classes if squash(c.name) == key), None)
+
+    def relation(self, name):
+        key = squash(name)
+        return next((r for r in self.relations if squash(r.name) == key), None)
+
+
+def columns_in(text, header):
+    """적힌 글에서 표의 칸 이름을 앞에서부터 찾는다(긴 이름 먼저 — 「한계구분」 안의 「한계」를 따로 세지 않는다). 칸 사이의 기호 · 낱말은 상관없다."""
+    norm, found, i = squash(text), [], 0
+    names = sorted(header, key=lambda h: -len(squash(h)))
+    while i < len(norm):
+        hit = next((h for h in names if squash(h) and norm.startswith(squash(h), i)), None)
+        if hit:
+            found.append(hit)
+            i += len(squash(hit))
         else:
-            missing = [f'{word} `{r.get(side)}`가 {cls}에 없습니다' for side, word, cls, ok in (('a', '시작', spec['from'], a_ok), ('b', '종료', spec['to'], b_ok)) if not ok]
-            out.append(f'output/graph.json rels[{i}]: {r["type"]}의 ' + ' · '.join(missing) + '(끝점 없음).')
-    return out
-
-
-def fits(value, kind):
-    if kind == 'number':
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
-    if kind == 'date':
-        try:
-            return isinstance(value, str) and typed(value, 'date') == value
-        except ValueError:
-            return False
-    return isinstance(value, str)
-
-
-def load_model():
-    """output/의 두 파일. 없으면 build부터."""
-    values = []
-    for name in ('schema.json', 'graph.json'):
-        path = OUTPUT / name
-        if not path.is_file():
-            raise Stop(f'output/{name}이 없습니다 — 먼저 python run.py build로 내 표대로 넣고, 넣기 전 검증을 통과시킵니다.')
-        try:
-            values.append(json.loads(path.read_text(encoding='utf-8')))
-        except json.JSONDecodeError as e:
-            raise Stop(f'output/{name}:{e.lineno}: JSON으로 읽히지 않습니다 — output/은 손으로 고치지 않습니다. python run.py build로 다시 씁니다.')
-    return values
-
-
-# ───────────── 질문 표 · 기대 답 표 ─────────────
-def target(text):
-    m = re.fullmatch(r'([A-Za-z][A-Za-z0-9_]*)\.([A-Za-z][A-Za-z0-9_]*)', text.strip())
-    return (m.group(1), m.group(2)) if m else None
-
-
-def parse_question(n, row):
-    """질문 한 줄 → 질문(dict). 꼴이 어긋나면 Stop(파일:줄)."""
-    path = rel(FEATURES / 'questions.csv')
-    for k, v in row.items():
-        if v == '' and k not in MAY_BE_EMPTY['questions.csv']:
-            raise Stop(f'{path}:{n}: 「{k}」 칸이 비었습니다.')
-    if not row['번호'].isdigit():
-        raise Stop(f'{path}:{n}: 번호 「{row["번호"]}」는 숫자만 적습니다.')
-    start = re.fullmatch(r'(\S+)(?:\s+(같다|이르다|늦다|작다|크다))?', row['출발'].strip())
-    if not start or not target(start.group(1)):
-        raise Stop(f'{path}:{n}: 출발 「{row["출발"]}」은 `클래스.속성` 꼴로 적습니다(물을 값과 견주려면 뒤에 이르다 · 늦다 · 작다 · 크다).')
-    conditions, through = [], []
-    for part in [x.strip() for x in row['조건'].split(';') if x.strip()]:
-        m = re.fullmatch(r'(\S+)\s+있음', part) or re.fullmatch(r'(\S+)\s+(같다|이르다|늦다|작다|크다)\s+(.+)', part)
-        if m and target(m.group(1)):
-            conditions.append((*target(m.group(1)), m.group(2) if m.lastindex > 1 else '있음', m.group(3) if m.lastindex > 2 else None))
-            continue
-        m = re.fullmatch(r'([A-Z][A-Z0-9_]*)\s+지남', part)
-        if m:
-            through.append(m.group(1))
-            continue
-        raise Stop(f'{path}:{n}: 조건 「{part}」 — `클래스.속성 있음` · `클래스.속성 같다 값` 꼴로 적고, 여럿이면 ;로 잇습니다.')
-    looks = [target(x) for x in row['볼_것'].split(LIST.strip())]
-    if None in looks:
-        raise Stop(f'{path}:{n}: 볼_것 「{row["볼_것"]}」 — `클래스.속성`을 ` | `로 잇습니다.')
-    values = [x.strip() for x in row['물을_값'].split(LIST.strip()) if x.strip()]
-    if not values or len(set(values)) != len(values):
-        raise Stop(f'{path}:{n}: 물을_값 「{row["물을_값"]}」 — 물을 값을 ` | `로 잇고, 같은 값을 두 번 적지 않습니다.')
-    return {'line': n, 'no': int(row['번호']), 'text': row['질문'], 'values': values, 'start': target(start.group(1)),
-            'op': start.group(2) or '같다', 'conditions': conditions, 'through': through, 'looks': looks}
-
-
-def questions():
-    rows = feature('questions.csv')
-    if not rows:
-        raise Blank('app/features/questions.csv에 질문을 한 줄 이상 적은 뒤 다시 실행합니다.')
-    out, seen = [], {}
-    for n, row in rows:
-        q = parse_question(n, row)
-        if q['no'] in seen:
-            raise Stop(f'{rel(FEATURES / "questions.csv")}:{n}: 같은 번호({q["no"]})의 질문이 {seen[q["no"]]}줄에도 있습니다 — 번호는 질문마다 하나씩 씁니다.')
-        seen[q['no']] = n
-        out.append(q)
-    return out
-
-
-def expected_rows():
-    path = rel(FEATURES / 'expected.csv')
-    out = []
-    for n, row in feature('expected.csv'):
-        blank = [k for k, v in row.items() if v == '']
-        if blank:
-            raise Stop(f'{path}:{n}: 「{blank[0]}」 칸이 비었습니다 — 값이 없으면 「없음」을 적습니다.')
-        if not row['번호'].isdigit():
-            raise Stop(f'{path}:{n}: 번호 「{row["번호"]}」는 숫자만 적습니다.')
-        out.append({'line': n, 'no': int(row['번호']), 'value': row['물을_값'].strip(), 'answer': [x.strip() for x in row['답'].split(LIST.strip())],
-                    'evidence': row['근거']})
-    return out
-
-
-# ───────────── 길 찾기 · 답 모으기 ─────────────
-def all_paths(schema, start, goal):
-    """출발 클래스에서 goal까지 관계를 따라가는 길(클래스를 두 번 지나지 않는 것) — 관계는 그은 방향이든 거꾸로든 따라간다.
-    길 = [(관계, 지금 클래스, 다음 클래스, 그은 방향이면 True)]."""
-    found = []
-
-    def walk(cls, path, seen):
-        if cls == goal:
-            found.append(path)
-            return
-        for name, r in schema['relations'].items():
-            if r['from'] == r['to']:
-                continue
-            for here, there, forward in ((r['from'], r['to'], True), (r['to'], r['from'], False)):
-                if here == cls and there not in seen:
-                    walk(there, path + [(name, here, there, forward)], seen | {there})
-    walk(start, [], {start})
+            i += 1
     return found
 
 
-def route(schema, q):
-    """질문이 지날 길(출발에서 볼 것 · 조건의 클래스마다) → 나무 꼴의 걸음들. 길이 없거나 둘 이상이면 Stop."""
-    goals = list(dict.fromkeys([c for c, _ in q['looks']] + [c for c, *_ in q['conditions']]))
-    steps = {}
-    for goal in goals:
-        if goal == q['start'][0]:
-            continue
-        options = all_paths(schema, q['start'][0], goal)
-        if not options:
-            raise Stop(f'{q["start"][0]}에서 {goal}까지 가는 관계가 없어요 — 관계 표에 두 클래스를 잇는 관계가 있어야 따라갈 수 있습니다.')
-        if len(options) > 1 and q['through']:
-            options = [p for p in options if all(t in [s[0] for s in p] for t in q['through'] if any(t in [s[0] for s in o] for o in options))]
-        if len(options) != 1:
-            said = ' / '.join(f'{i}) ' + say_path(q['start'][0], p) for i, p in enumerate(options, 1))
-            raise Stop(f'{q["start"][0]}에서 {goal}까지 가는 길이 {len(options)}가지예요 — {said}. 조건 칸에 지날 관계를 `관계이름 지남`으로 적어 하나를 고릅니다.')
-        for step in options[0]:
-            there = step[2]
-            if there in steps and steps[there] != step:
-                raise Stop(f'{there}에 이르는 길이 둘이에요 — 조건 칸에 지날 관계를 `관계이름 지남`으로 적어 하나를 고릅니다.')
-            steps[there] = step
-    order, done = [], {q['start'][0]}
-    while len(order) < len(steps):
-        for there, step in steps.items():
-            if there not in done and step[1] in done:
-                order.append(step)
-                done.add(there)
-    return order
+def find_table(text, tables):
+    """적힌 글에 든 원자료 표 이름(.csv는 있어도 없어도 된다)으로 표를 찾는다. 긴 이름부터 본다."""
+    key = squash(text)
+    for name in sorted(tables, key=lambda n: -len(n)):
+        if squash(name).removesuffix('.csv') in key:
+            return tables[name]
+    return None
 
 
-def say_path(start, path):
-    text = start
-    for name, here, there, forward in path:
-        text += f' -{name}→ {there}' if forward else f' ←{name}- {there}'
-    return text
+def parse_kind(text):
+    return KINDS.get(squash(text))
 
 
-def check_question(schema, q):
-    """질문이 내 스키마로 물을 수 있는지 — 클래스 · 속성 · 견줌이 맞지 않으면 Stop(못 물음)."""
-    props = lambda cls: {'id': 'string', **schema['classes'][cls]['required'], **schema['classes'][cls]['optional']}
-    used = [q['start']] + q['looks'] + [(c, p) for c, p, *_ in q['conditions']]
-    for cls, prop in used:
-        if cls not in schema['classes']:
-            raise Stop(f'클래스 표에 {cls} 클래스가 없어요 — classes.csv에 없는 클래스입니다.')
-        if prop not in props(cls):
-            raise Stop(f'{cls}에 {prop} 속성이 없어요 — 속성 표에 없는 속성입니다.')
-    for cls, prop, op, value in [(*q['start'], q['op'], None)] + list(q['conditions']):
-        kind, need = props(cls)[prop], COMPARE.get(op)
-        if need and kind != need:
-            if kind == 'string':
-                raise Stop(('글자 속성에는 이르다 · 늦다를 쓸 수 없어요' if need == 'date' else '글자 속성에는 작다 · 크다를 쓸 수 없어요') +
-                           f' — {cls}.{prop} 속성이 ' + ('날짜라면 속성 표의 자료형을 날짜로 정합니다.' if need == 'date' else '수라면 속성 표의 자료형을 수로 정합니다.'))
-            raise Stop(f'{cls}.{prop} 속성은 {WORD[kind]}라서 {op} 대신 ' + ('이르다 · 늦다' if kind == 'date' else '작다 · 크다') + '를 씁니다.')
-        for v in ([value] if value is not None else q['values']) if need else []:
-            try:
-                typed(v, need)
-            except ValueError:
-                raise Stop(f'{cls}.{prop} 속성과 {op}로 견줄 값 「{v}」가 {WORD[need]} 꼴이 아니에요' + (' — 날짜는 YYYY-MM-DD로 적습니다.' if need == 'date' else '.'))
+def parse_required(text):
+    key = squash(text)
+    return True if key in YES else False if key in NO else None
 
 
-def passes(value, op, against, kind):
-    if op == '있음':
-        return value not in (None, '')
-    if value in (None, ''):
-        return False
-    if op == '같다':
-        return norm(value) == norm(against)
-    a, b = (float(value), float(against)) if kind == 'number' else (str(value), str(against))
-    return a < b if op in ('이르다', '작다') else a > b
-
-
-def answer(schema, graph, q, value):
-    """그 물을 값으로 모은 답 줄들(값의 차례는 볼_것 차례) — 관계가 끝까지 이어지는 것만 줄이 된다."""
-    props = lambda cls: {'id': 'string', **schema['classes'][cls]['required'], **schema['classes'][cls]['optional']}
-    steps = route(schema, q)
-    nodes = {}
-    for n in graph['nodes']:
-        nodes.setdefault(n['labels'][0], {})[n['props']['id']] = n['props']
-    ahead, back = {}, {}
-    for r in graph['rels']:
-        ahead.setdefault(r['type'], {}).setdefault(r['a'], []).append(r['b'])
-        back.setdefault(r['type'], {}).setdefault(r['b'], []).append(r['a'])
-    cls, prop = q['start']
-    kind = props(cls)[prop]
-    rows = [{cls: key} for key, p in nodes.get(cls, {}).items() if passes(p.get(prop), q['op'], value, kind)]
-    for name, here, there, forward in steps:
-        more = []
-        for row in rows:
-            for key in (ahead if forward else back).get(name, {}).get(row[here], []):
-                more.append({**row, there: key})
-        rows = more
-    for c, p, op, against in q['conditions']:
-        rows = [row for row in rows if passes(nodes[c][row[c]].get(p), op, against, props(c)[p])]
-    return [tuple(shown(nodes[c][row[c]].get(p)) for c, p in q['looks']) for row in rows], steps
-
-
-# ───────────── 근거 확인 ─────────────
-def id_pieces(value, pat):
-    """식별자 값 → 조각 값들(그 클래스의 식별자 꼴의 사이 글자로 나눔). 꼴에 맞지 않거나 사이 글자가 비어 나눌 수 없으면 None."""
-    _, between = pat
-    if any(sep == '' for sep in between[1:-1]) or not value.startswith(between[0]) or not value.endswith(between[-1]):
+def parse_cardinality(text):
+    """「1:N」 · 「N:1」 · 「N:M」 · 「1:1」(1 대 N, 1:다 도 읽는다) → (시작 쪽, 종료 쪽) 각각 '1' 또는 'N'. 비었으면 None, 못 읽으면 False."""
+    if not text.strip():
         return None
-    text, pieces = value[len(between[0]):len(value) - len(between[-1])], []
-    for sep in between[1:-1]:
-        cut = text.find(sep)
-        if cut < 0:
-            return None
-        pieces.append(text[:cut])
-        text = text[cut + len(sep):]
-    return pieces + [text]
+    m = re.search(r'([1nm*다여])\s*(?::|：|대|to)\s*([1nm*다여])', text.strip().casefold())
+    if not m:
+        return False
+    return tuple('1' if x == '1' else 'N' for x in m.groups())
 
 
-def id_split(item, looks, identity):
-    """근거 확인에 넘길 기대 답 한 줄 — 볼_것이 식별자(`클래스.id`)인 값은 그 클래스의 식별자 꼴로 나눈 조각들로 바꾼다.
-    식별자는 원자료 칸 여럿을 이어 지은 값이라 근거 줄에는 조각으로만 있다. 꼴에 맞지 않는 값은 그대로 두어 근거 확인이 그 값을 짚게 한다."""
-    answer = []
-    for i, v in enumerate(item['answer']):
-        look = looks[i] if i < len(looks) else None
-        pieces = id_pieces(v, pattern(identity[look[0]])) if look and look[1] == 'id' and look[0] in identity and v != NONE else None
-        answer += pieces if pieces else [v]
-    return dict(item, answer=answer)
-
-
-def covers(text, cells):
-    """근거 조각 하나(` · ` 사이 글)가 그 줄의 칸 값으로 남김없이 읽히는가 — 칸 값 하나이거나, 칸 값 여럿을 빈칸으로 이은 것(「A-01 앞 문」 = 코드 칸 「A-01」 + 이름 칸 「앞 문」).
-    칸 값 안의 빈칸(「앞 문」처럼 낱말이 여럿인 값)은 그 칸 값 그대로 읽힌다. 그 줄의 칸 값이 아닌 말이 하나라도 남으면 읽히지 않는다.
-    cells = 그 줄의 칸 값을 norm한 집합."""
-    words = norm(text).split(' ')
-    reach = [True] + [False] * len(words)      # reach[i] = 앞의 낱말 i개를 그 줄의 칸 값들로 남김없이 나눠 읽었다
-    for end in range(1, len(words) + 1):
-        reach[end] = any(reach[start] and norm(' '.join(words[start:end])) in cells for start in range(end))
-    return reach[-1]
-
-
-def evidence(item, tables):
-    """기대 답 한 줄의 근거(`파일 · 값 · 값`, 표 둘이면 ;로) → 그 줄을 찾아 답의 값이 거기 있는지. 어긋난 곳의 글 목록.
-    한 줄을 찾는 값은 ` · `로 나눠 적어도(`표.csv · A-01 · 앞 문`), 사람이 흔히 쓰듯 빈칸으로 이어 적어도(`표.csv · A-01 앞 문`) 읽는다(covers)."""
-    out, cells, found = [], set(), []
-    path = rel(FEATURES / 'expected.csv')
-    for part in [x.strip() for x in item['evidence'].split(';') if x.strip()]:
-        bits = [x.strip() for x in re.sub(r'\s+', ' ', part).split(' · ')]
-        name, values = bits[0], [b for b in bits[1:] if b]
-        if name not in tables:
-            out.append(f'{path}:{item["line"]}: 근거의 파일 「{name}」이 data/에 없습니다 — 근거는 `파일 이름 · 그 줄을 찾는 값` 꼴입니다.')
+def read_schema(tables, folder=None):
+    """스키마 표 셋(기본은 app/features/, 받은 모델이면 그 폴더) → Schema. 읽을 수 없는 곳은 모아서 한 번에 멈춘다."""
+    problems = []
+    ctable, crows = feature_table('classes.csv', folder)
+    classes = []
+    for line, row in crows:
+        where = ctable.where(line)
+        if not any(row.values()):
             continue
-        if not values:
-            out.append(f'{path}:{item["line"]}: 근거 「{part}」에 그 줄을 찾는 값이 없습니다 — 파일 이름 뒤에 ` · 값`을 적습니다.')
+        empty = [c for c in NEEDED['classes.csv'] if not row[c]]
+        if empty:
+            problems.append(f'{where} — {", ".join(empty)} 칸이 비었어요')
             continue
-        hits = [(n, row) for n, row in tables[name][1] if all(covers(v, {norm(c) for c in row.values()}) for v in values)]
-        if not hits:
-            out.append(f'{path}:{item["line"]}: 근거 「{part}」의 값을 모두 가진 줄이 {name}에 없습니다 — 근거에 적은 값이 모두 한 줄의 칸 값이어야 그 줄을 찾습니다.')
-        elif len(hits) > 1:
-            out.append(f'{path}:{item["line"]}: 근거 「{part}」에 맞는 줄이 {len(hits)}개입니다({lines_text(name, [n for n, _ in hits])}) — 한 줄만 가리키게 값을 더 적습니다.')
+        if any(squash(c.name) == squash(row['클래스']) for c in classes):
+            problems.append(f'{where} — 클래스 `{row["클래스"]}`가 두 번 적혔어요')
+            continue
+        table = find_table(row['원자료_표'], tables)
+        if table is None:
+            problems.append(f'{where} — 원자료_표 `{row["원자료_표"]}`를 data/에서 찾지 못했어요(있는 표: {", ".join(tables)})')
+            continue
+        id_columns = columns_in(row['식별자'], table.header)
+        if not id_columns:
+            problems.append(f'{where} — 식별자 `{row["식별자"]}`에서 {table.name}의 칸 이름을 찾지 못했어요(칸: {", ".join(table.header)})')
+            continue
+        classes.append(Klass(row['클래스'], row['의미'], table, id_columns, line))
+    schema = Schema(classes, [])
+
+    ptable, prows = feature_table('properties.csv', folder)
+    for line, row in prows:
+        where = ptable.where(line)
+        if not any(row.values()):
+            continue
+        empty = [c for c in NEEDED['properties.csv'] if not row[c]]
+        if empty:
+            problems.append(f'{where} — {", ".join(empty)} 칸이 비었어요')
+            continue
+        cls = schema.klass(row['클래스'])
+        if cls is None:
+            problems.append(f'{where} — 클래스 `{row["클래스"]}`가 classes.csv에 없어요')
+            continue
+        if cls.prop(row['속성']) or squash(row['속성']) in ID_WORDS:
+            problems.append(f'{where} — {cls.name}에 속성 `{row["속성"]}`가 두 번 적혔거나, 식별자를 부르는 이름(id · 식별자)과 같아요')
+            continue
+        found = columns_in(row['원자료_칸'], cls.table.header)
+        if len(found) != 1:
+            problems.append(f'{where} — 원자료_칸 `{row["원자료_칸"]}`에서 {cls.table.name}의 칸을 ' + ('찾지 못했어요' if not found else f'{len(found)}개 찾았어요(칸 하나만 적습니다)')
+                            + f'(칸: {", ".join(cls.table.header)}). 속성의 값은 그 클래스의 원자료_표에서 옵니다')
+            continue
+        kind, required = parse_kind(row['자료형']), parse_required(row['필수'])
+        if kind is None:
+            problems.append(f'{where} — 자료형 `{row["자료형"]}`를 읽지 못했어요(글자 · 수 · 날짜 가운데 하나)')
+            continue
+        if required is None:
+            problems.append(f'{where} — 필수 `{row["필수"]}`를 읽지 못했어요(예 · 아니오 가운데 하나)')
+            continue
+        cls.props.append(Prop(row['속성'], found[0], kind, required, line))
+
+    rtable, rrows = feature_table('relations.csv', folder)
+    for line, row in rrows:
+        where = rtable.where(line)
+        if not any(row.values()):
+            continue
+        empty = [c for c in NEEDED['relations.csv'] if not row[c]]
+        if empty:
+            problems.append(f'{where} — {", ".join(empty)} 칸이 비었어요')
+            continue
+        if schema.relation(row['관계']):
+            problems.append(f'{where} — 관계 `{row["관계"]}`가 두 번 적혔어요')
+            continue
+        start, end = schema.klass(row['시작']), schema.klass(row['종료'])
+        table = find_table(row['원자료_표'], tables)
+        bad = [f'시작 클래스 `{row["시작"]}`가 classes.csv에 없어요'] * (start is None) + [f'종료 클래스 `{row["종료"]}`가 classes.csv에 없어요'] * (end is None)
+        bad += [f'원자료_표 `{row["원자료_표"]}`를 data/에서 찾지 못했어요(있는 표: {", ".join(tables)})'] * (table is None)
+        if bad:
+            problems.append(f'{where} — ' + ' · '.join(bad))
+            continue
+        cardinality = parse_cardinality(row['카디널리티'])
+        if cardinality is False:
+            problems.append(f'{where} — 카디널리티 `{row["카디널리티"]}`를 읽지 못했어요(1:1 · 1:N · N:1 · N:M 가운데 하나)')
+            continue
+        ends = []
+        for side, cls in (('시작', start), ('종료', end)):
+            cols = columns_in(row[side + '_식별자'], table.header)
+            if not cols:
+                problems.append(f'{where} — {side}_식별자 `{row[side + "_식별자"]}`에서 {table.name}의 칸 이름을 찾지 못했어요(칸: {", ".join(table.header)})')
+            elif len(cols) != len(cls.id_columns):
+                problems.append(f'{where} — {side} 쪽은 {table.name}의 칸 {len(cols)}개({" · ".join(cols)})로 찾는데, {cls.name}의 식별자는 '
+                                f'{cls.table.name}의 칸 {len(cls.id_columns)}개({" · ".join(cls.id_columns)})로 지었어요. 같은 대상을 가리키려면 같은 꼴로 지어야 이어집니다')
+            ends.append(cols)
+        if len(ends) == 2 and all(ends) and len(ends[0]) == len(start.id_columns) and len(ends[1]) == len(end.id_columns):
+            schema.relations.append(Relation(row['관계'], start, end, cardinality, table, ends[0], ends[1], line))
+    if problems:
+        raise Stop([Problem('표를 읽지 못했어요', '스키마 표에서 읽을 수 없는 줄이 있어요.', problems)])
+    if not schema.classes:
+        raise Stop([Problem('표를 읽지 못했어요', f'{rel(ctable.path)}에 클래스가 아직 없어요.')])
+    return schema
+
+
+# ───────────── 넣기 — 인스턴스와 연결 만들기 ─────────────
+class Instance:
+    """인스턴스 하나. lines = 이 인스턴스가 나온 원자료 줄 번호, places = 그 자리(파일:줄)."""
+
+    def __init__(self, ident, props, line, place):
+        self.id, self.props, self.lines, self.places = ident, props, [line], [place]
+
+
+def convert(value, kind):
+    """원자료의 글 → 자료형의 값. 못 바꾸면 ValueError."""
+    if kind == '수':
+        number = float(value.replace(',', ''))
+        return int(number) if number.is_integer() else number
+    if kind == '날짜':
+        return datetime.date.fromisoformat(value).isoformat()
+    return value
+
+
+def show(value):
+    """값을 사람이 읽는 글로 — 빈 값은 (빈 값)."""
+    return '(빈 값)' if value is None else str(value)
+
+
+class Graph:
+    """넣은 결과. instances[클래스 이름] = {식별자: Instance}, links[관계 이름] = {(시작 식별자, 종료 식별자): [원자료 줄]},
+    notes = 넣기는 됐지만 알아 둘 것(같은 식별자로 모인 줄 · 식별자 칸이 비어 건너뛴 줄)."""
+
+    def __init__(self, schema):
+        self.schema = schema
+        self.instances = {c.name: {} for c in schema.classes}
+        self.rows = {c.name: 0 for c in schema.classes}
+        self.links = {r.name: {} for r in schema.relations}
+        self.notes = []
+
+
+def ident_of(row, columns):
+    values = [row[c] for c in columns]
+    return None if any(v == '' for v in values) else ':'.join(values)
+
+
+def build(schema, extra=None):
+    """스키마대로 넣는다 → Graph. 넣을 수 없는 곳이 하나라도 있으면 그 목록으로 멈춘다(아무것도 넣지 않음).
+    extra = {원자료 표 이름: Table} — 받은 표 끝에 이어 붙여 함께 넣을 줄(나중에 받은 자료, 파일은 바꾸지 않는다)."""
+    graph, problems = Graph(schema), []
+    def rows_of(table):
+        more = extra.get(table.name) if extra else None
+        return [(table, line, row) for line, row in table.rows] + ([(more, line, row) for line, row in more.rows] if more else [])
+    empty_required, wrong_kind, clashes = {}, {}, {}
+    for cls in schema.classes:
+        table, store, skipped = cls.table, graph.instances[cls.name], []
+        for src, line, row in rows_of(table):
+            graph.rows[cls.name] += 1
+            ident = ident_of(row, cls.id_columns)
+            if ident is None:
+                skipped.append(src.where(line))
+                continue
+            props = {}
+            for p in cls.props:
+                raw = row[p.column]
+                if raw == '':
+                    props[p.name] = None
+                    if p.required:
+                        empty_required.setdefault((cls.name, p.name), []).append(f'{src.where(line)} ({ident})')
+                    continue
+                try:
+                    props[p.name] = convert(raw, p.kind)
+                except ValueError:
+                    props[p.name] = None
+                    wrong_kind.setdefault((cls.name, p.name, p.kind), []).append(f'{src.where(line)} ({ident}) — `{raw}`')
+            if ident in store:
+                inst = store[ident]
+                inst.lines.append(line)
+                inst.places.append(src.where(line))
+                differ = [p.name for p in cls.props if inst.props.get(p.name) != props.get(p.name)]
+                if differ:
+                    clashes.setdefault(cls.name, {}).setdefault(ident, set()).update(differ)
+            else:
+                store[ident] = Instance(ident, props, line, src.where(line))
+        merged = sorted((i for i in store.values() if len(i.lines) > 1), key=lambda i: i.lines[0])
+        if merged:
+            graph.notes.append(Problem('같은 식별자의 줄을 하나로 모았어요',
+                                       f'{cls.name}: {table.name}의 {graph.rows[cls.name]}줄에서 인스턴스 {len(store)}개 — 식별자가 같은 줄은 같은 인스턴스입니다.',
+                                       [f'`{i.id}` ← ' + ' · '.join(i.places) for i in merged], total=len(merged)))
+        if skipped:
+            graph.notes.append(Problem('식별자 칸이 빈 줄은 건너뛰었어요', f'{cls.name}: 식별자로 쓰는 칸({" · ".join(cls.id_columns)})이 빈 줄은 인스턴스를 만들지 않았어요.', skipped))
+    for (cname, pname), places in empty_required.items():
+        cls = schema.klass(cname)
+        problems.append(Problem('꼭 있어야 하는 값이 비었어요',
+                                f'{cname}의 {pname}을 필수로 정했는데, {cls.table.name}의 {cls.prop(pname).column} 칸이 빈 줄이 {len(places)}개예요. '
+                                '자료에 원래 없는 값이면 필수를 아니오로, 빠뜨린 값이면 자료를 보낸 쪽에 물을 일입니다.', places))
+    for (cname, pname, kind), places in wrong_kind.items():
+        problems.append(Problem('자료형과 다른 값이에요', f'{cname}의 {pname}을 {kind}(으)로 정했는데, {kind}(으)로 읽히지 않는 값이 {len(places)}개예요'
+                                + (' (날짜는 2024-07-08 꼴로 읽어요)' if kind == '날짜' else '') + '.', places))
+    for cname, found in clashes.items():
+        cls = schema.klass(cname)
+        places = []
+        for ident, props in found.items():
+            inst = graph.instances[cname][ident]
+            places.append(f'`{ident}` ← ' + ' · '.join(inst.places) + f' — 값이 다른 속성: {", ".join(sorted(props))}')
+        problems.append(Problem('식별자가 겹쳐요', f'{cname}: 식별자가 같은데 속성 값이 다른 줄들이 있어요. 한 식별자는 인스턴스 하나만 가리켜야 합니다 — '
+                                f'다른 대상이면 식별자가 하나만 가리키게 고칩니다(지금 식별자: {" · ".join(cls.id_columns)}).', places))
+    for r in schema.relations:
+        table, store, lost, blank = r.table, graph.links[r.name], [], []
+        for src, line, row in rows_of(table):
+            a, b = ident_of(row, r.start_columns), ident_of(row, r.end_columns)
+            if a is None or b is None:
+                blank.append(src.where(line))
+                continue
+            missing = [f'시작 {r.start.name} `{a}`'] * (a not in graph.instances[r.start.name]) + [f'종료 {r.end.name} `{b}`'] * (b not in graph.instances[r.end.name])
+            if missing:
+                lost.append(f'{src.where(line)} — ' + ' · '.join(missing) + '이(가) 없어요')
+                continue
+            store.setdefault((a, b), []).append(src.where(line))
+        if lost:
+            sample = {c.name: next(iter(graph.instances[c.name]), None) for c in (r.start, r.end)}
+            hint = ' · '.join(f'{name}의 식별자는 `{ident}` 꼴' for name, ident in sample.items() if ident)
+            problems.append(Problem('이을 대상이 없어요', f'관계 {r.name}: {table.name}의 줄로 지은 식별자와 같은 인스턴스가 없는 줄이 {len(lost)}개예요'
+                                    + (f'({hint})' if hint else '') + '.', lost))
+        if blank:
+            graph.notes.append(Problem('빈 칸이라 잇지 않은 줄이 있어요', f'관계 {r.name}: 시작이나 종료를 찾는 칸({" · ".join(r.start_columns + r.end_columns)})이 빈 줄은 연결을 만들지 않았어요.', blank))
+        if r.cardinality:
+            for side, (one, by, other) in (('시작', (r.cardinality[0] == '1', 1, r.start)), ('종료', (r.cardinality[1] == '1', 0, r.end))):
+                if not one:
+                    continue
+                count = {}
+                for pair in store:
+                    count.setdefault(pair[by], set()).add(pair[1 - by])
+                over = sorted((k, v) for k, v in count.items() if len(v) > 1)
+                if over:
+                    here = r.end if by == 1 else r.start
+                    problems.append(Problem('카디널리티를 어겼어요',
+                                            f'관계 {r.name}을(를) {r.cardinality[0]}:{r.cardinality[1]}(으)로 정했으니 {here.name} 하나에 이어지는 {other.name}은(는) 많아야 하나예요. '
+                                            f'둘 이상 이어진 {here.name}: {len(over)}개.',
+                                            [f'{here.name} `{k}` ← {other.name} ' + ' · '.join(f'`{x}`' for x in sorted(v)) for k, v in over]))
+    if problems:
+        stop = Stop(problems)
+        stop.notes = graph.notes      # 같은 식별자로 모인 줄 같은 것 — 걸린 까닭을 찾는 실마리라 함께 보인다
+        raise stop
+    return graph
+
+
+# ───────────── 질문에 답 꺼내기 ─────────────
+class Ref:
+    """질문 표에 적힌 「클래스.속성」 하나(속성 대신 id · 식별자도 된다)."""
+
+    def __init__(self, cls, prop):
+        self.cls, self.prop = cls, prop      # prop = Prop 또는 None(식별자)
+
+    def kind(self):
+        return self.prop.kind if self.prop else '글자'
+
+    def label(self):
+        return f'{self.cls.name}.{self.prop.name if self.prop else "id"}'
+
+    def value(self, inst):
+        return inst.props.get(self.prop.name) if self.prop else inst.id
+
+
+def squash_map(text):
+    """squash한 글과, 그 글의 자리마다 원래 글의 자리."""
+    out, where = [], []
+    for i, ch in enumerate(text):
+        if ch.isspace() or ch == '_':
+            continue
+        out.append(ch.casefold())
+        where.append(i)
+    return ''.join(out), where
+
+
+def refs_in(text, schema):
+    """글에서 「클래스.속성」을 앞에서부터 찾는다 → [(Ref, 원래 글에서 끝 자리)]."""
+    names = []
+    for c in schema.classes:
+        names += [(squash(c.name) + '.' + squash(p.name), Ref(c, p)) for p in c.props]
+        names += [(squash(c.name) + '.' + w, Ref(c, None)) for w in ID_WORDS]
+    names.sort(key=lambda x: -len(x[0]))
+    norm, where = squash_map(text)
+    found, i = [], 0
+    while i < len(norm):
+        hit = next(((n, ref) for n, ref in names if norm.startswith(n, i)), None)
+        if hit:
+            end = i + len(hit[0])
+            found.append((hit[1], where[end - 1] + 1))
+            i = end
         else:
-            found.append(f'{name}:{hits[0][0]}')
-            cells |= {norm(c) for c in hits[0][1].values()}
-    if found and not out:
-        for v in item['answer']:
-            if v != NONE and norm(v) not in cells:
-                out.append(f'{path}:{item["line"]}: 답의 값 「{v}」이 근거 줄({", ".join(found)})에 없습니다 — 원자료 줄을 열어 값을 다시 봅니다.')
-    return out
+            i += 1
+    return found
 
 
-def ask(number=None):
-    """질문마다 길을 찾아 답을 모으고 기대 답과 줄 수까지 견준다. → (스키마, 질문 결과 목록, 아직 묻지 않는 기대 답).
-    질문마다 verdict(같음 · 다름 · 못 물음)는 결과와 기대 답을 견준 것이고, problems는 기대 답 표에서 볼 곳(꼴 · 근거 확인)이다 — 둘은 따로 보인다.
-    아직 묻지 않는 기대 답 = 번호 없이 물었을 때 질문 표에 아직 없는 번호의 기대 답 줄 {'numbers': [번호], 'rows': 줄 수} 또는 None — 걸림이 아니라 알림이다.
-    번호를 주어 물으면 그 번호의 줄만 견주고 다른 번호의 줄은 보지 않는다."""
-    tables = data_tables()
-    mine = schema_json(schema_tables(tables))
-    schema, graph = load_model()
-    if schema != mine:
-        raise Stop('app/features의 스키마 표가 output/schema.json과 다릅니다 — 표를 고친 뒤 아직 넣지 않았어요. python run.py build를 먼저 실행합니다.')
-    broken = model_errors(schema, graph)
-    if broken:
-        raise Stop('output/의 모델 파일이 스키마와 맞지 않습니다(output/은 손으로 고치지 않습니다 — python run.py build로 다시 씁니다). ' + ' / '.join(broken[:5]))
-    qs = questions()
-    asked = {q['no'] for q in qs}
-    if number is not None:
-        qs = [q for q in qs if q['no'] == number]
-        if not qs:
-            raise Stop(f'app/features/questions.csv에 번호 {number}의 질문이 없습니다 — 질문 표에 있는 번호: ' + ' · '.join(str(n) for n in sorted(asked)))
-    expected = expected_rows()
-    later = [e for e in expected if e['no'] not in asked] if number is None else []
-    pending = {'numbers': sorted({e['no'] for e in later}), 'rows': len(later)} if later else None
-    results = []
-    for q in qs:
-        mine_rows = [e for e in expected if e['no'] == q['no']]
-        res = {'no': q['no'], 'text': q['text'], 'line': q['line'], 'looks': q['looks'], 'values': [], 'path': None, 'problems': []}
-        res['problems'] += [f'{rel(FEATURES / "expected.csv")}:{e["line"]}: 물을 값 「{e["value"]}」이 질문 {q["no"]}의 물을 값({LIST.join(q["values"])})에 없습니다.'
-                            for e in mine_rows if e['value'] not in q['values']]
+OPERATORS = [('<=', '<='), ('>=', '>='), ('=<', '<='), ('=>', '>='), ('<', '<'), ('>', '>'), ('=', '='),
+             ('이하', '<='), ('이상', '>='), ('미만', '<'), ('초과', '>'), ('이전', '<'), ('이후', '>'),
+             ('이른', '<'), ('이르', '<'), ('빠른', '<'), ('빠르', '<'), ('먼저', '<'), ('전에', '<'), ('앞', '<'),
+             ('늦은', '>'), ('늦', '>'), ('뒤', '>'), ('다음', '>'), ('작은', '<'), ('작', '<'), ('큰', '>'), ('크', '>'), ('같', '=')]
+
+
+def operator_in(text):
+    """「보다 이른」 · 「<」 같은 말 → (견주는 법, 그 말을 뺀 나머지 글)."""
+    for word, op in OPERATORS:
+        if word in text:
+            return op, text.replace(word, ' ', 1)
+    return '=', text
+
+
+def typed(value, kind, where):
+    try:
+        return convert(value, kind)
+    except ValueError:
+        raise ValueError(f'{where}: `{value}`를 {kind}(으)로 읽지 못했어요' + (' (날짜는 2020-01-01 꼴)' if kind == '날짜' else ''))
+
+
+def test(have, op, want, kind):
+    if have is None:
+        return False
+    if op == '=':
+        return have == want
+    if kind == '글자':
+        raise ValueError('글자로 정한 속성은 크기나 앞뒤를 견줄 수 없어요 — 날짜나 수로 견주려면 그 속성의 자료형을 날짜나 수로 정합니다')
+    return {'<': have < want, '<=': have <= want, '>': have > want, '>=': have >= want}[op]
+
+
+class Question:
+    def __init__(self, number, text, line):
+        self.number, self.text, self.line = number, text, line
+        self.start = self.op = None
+        self.values, self.path, self.conditions, self.show, self.problems = [], [], [], [], []
+
+
+def number_of(text):
+    m = re.search(r'\d+', text)
+    return int(m.group()) if m else None
+
+
+def split_values(text):
+    return [v.strip().strip('"\'`「」') for v in re.split(r'[|;,]', text) if v.strip()]
+
+
+def read_questions(schema):
+    """질문 표 → [Question]. 읽을 수 없는 질문은 problems를 들고, 다른 질문은 그대로 묻는다."""
+    table, rows = feature_table('questions.csv')
+    questions = []
+    for line, row in rows:
+        if not any(row.values()):
+            continue
+        where = table.where(line)
+        q = Question(number_of(row['번호']), row['질문'], line)
+        questions.append(q)
+        empty = [c for c in NEEDED['questions.csv'] if not row[c]]
+        if q.number is None and '번호' not in empty:
+            q.problems.append(f'{where} — 번호 `{row["번호"]}`에서 수를 찾지 못했어요')
+        if empty:
+            q.problems.append(f'{where} — {", ".join(empty)} 칸이 비었어요')
+            continue
+        start = refs_in(row['출발'], schema)
+        if not start:
+            q.problems.append(f'{where} — 출발 `{row["출발"]}`에서 「클래스.속성」을 찾지 못했어요(속성 대신 id도 됩니다)')
+            continue
+        q.start = start[0][0]
+        q.op = operator_in(row['출발'][start[0][1]:])[0]
         try:
-            check_question(schema, q)
-            for value in q['values']:
-                got, steps = answer(schema, graph, q, value)
-                res['path'] = say_path(q['start'][0], steps)
-                res['steps'] = steps
-                want = [e for e in mine_rows if e['value'] == value]
-                for e in want:
-                    if len(e['answer']) != len(q['looks']):
-                        res['problems'].append(f'{rel(FEATURES / "expected.csv")}:{e["line"]}: 답의 값이 {len(e["answer"])}개인데 볼_것은 {len(q["looks"])}개예요 — 볼_것 차례대로 ` | `로 잇습니다.')
-                    res['problems'] += evidence(id_split(e, q['looks'], schema['identity']), tables)
-                exp_count, got_count = count([e['answer'] for e in want]), count(got)
-                only_e = {k: (exp_count[k], got_count.get(k, 0)) for k in exp_count if exp_count[k] > got_count.get(k, 0)}
-                only_g = {k: (exp_count.get(k, 0), got_count[k]) for k in got_count if got_count[k] > exp_count.get(k, 0)}
-                res['values'].append({'value': value, 'expected': len(want), 'got': len(got), 'rows': got,
-                                      'only_expected': only_e, 'only_result': only_g, 'no_expected': not want})
-            # 판정은 결과 줄과 기대 답 줄을 견준 것만으로 정한다. 기대 답 표의 꼴 · 근거(problems)는 다른 일이라 판정에 섞지 않고 따로 알린다(actions.ask)
-            same = all(not v['only_expected'] and not v['only_result'] and not v['no_expected'] for v in res['values'])
-            res['verdict'] = '같음' if same else '다름'
-        except Stop as exc:
-            res['verdict'], res['reason'] = '못 물음', str(exc)
-        results.append(res)
-    return schema, results, pending
+            q.values = [(v, typed(v, q.start.kind(), f'{where} 물을_값')) for v in split_values(row['물을_값'])]
+        except ValueError as e:
+            q.problems.append(str(e))
+        reached = [q.start.cls]
+        wanted = [schema.relation(n) for n in relation_names(row['따라갈_관계'], schema)]
+        if row['따라갈_관계'] and not wanted:
+            q.problems.append(f'{where} — 따라갈_관계 `{row["따라갈_관계"]}`에서 relations.csv의 관계 이름을 찾지 못했어요')
+        while wanted:
+            step = next((r for r in wanted if (r.start in reached) != (r.end in reached)), None)
+            if step is None:
+                left = ', '.join(r.name for r in wanted)
+                q.problems.append(f'{where} — 따라갈_관계의 {left}이(가) 출발 {q.start.cls.name}에서 이어지지 않아요'
+                                  + (' (이미 지난 두 클래스를 다시 잇는 관계예요)' if all(r.start in reached and r.end in reached for r in wanted) else ''))
+                break
+            forward = step.start in reached
+            q.path.append((step, forward))
+            reached.append(step.end if forward else step.start)
+            wanted.remove(step)
+        for piece in [p for p in re.split(r';|\n|그리고', row['조건']) if p.strip()]:
+            found = refs_in(piece, schema)
+            if not found:
+                q.problems.append(f'{where} — 조건 `{piece.strip()}`에서 「클래스.속성」을 찾지 못했어요')
+                continue
+            ref, end = found[0]
+            rest = piece[end:]
+            if '없' in rest or '비어' in rest or '비었' in rest:
+                q.conditions.append((ref, 'empty', None, piece.strip()))
+            elif '있' in rest:
+                q.conditions.append((ref, 'filled', None, piece.strip()))
+            else:
+                op, rest = operator_in(rest)
+                value = rest.strip().strip('"\'`「」').strip()
+                if not value:
+                    q.problems.append(f'{where} — 조건 `{piece.strip()}`에 견줄 값이 없어요(값이 있기만 하면 되는 조건은 「있음」)')
+                    continue
+                try:
+                    q.conditions.append((ref, op, typed(value, ref.kind(), f'{where} 조건'), piece.strip()))
+                except ValueError as e:
+                    q.problems.append(str(e))
+        q.show = [ref for ref, _ in refs_in(row['볼_것'], schema)]
+        if not q.show:
+            q.problems.append(f'{where} — 볼_것 `{row["볼_것"]}`에서 「클래스.속성」을 찾지 못했어요')
+        off = sorted({ref.cls.name for ref in q.show + [c[0] for c in q.conditions] if ref.cls not in reached})
+        if off:
+            q.problems.append(f'{where} — {", ".join(off)}까지 가는 관계가 따라갈_관계에 없어요. 출발 {q.start.cls.name}에서 거기까지 어느 관계를 따라갈지 적습니다')
+    return questions
 
 
-def count(rows):
+def relation_names(text, schema):
+    norm = squash(text)
+    names = sorted((squash(r.name), r.name) for r in schema.relations)
+    names.sort(key=lambda x: -len(x[0]))
+    found, i = [], 0
+    while i < len(norm):
+        hit = next((n for n in names if norm.startswith(n[0], i)), None)
+        if hit:
+            if hit[1] not in found:
+                found.append(hit[1])
+            i += len(hit[0])
+        else:
+            i += 1
+    return found
+
+
+def answer(question, graph, value):
+    """질문 하나를 물을 값 하나로 묻는다 → 답 줄들([값 글자들]). 데이터베이스의 질의처럼 길을 따라 이어진 것만 남긴다."""
+    q, ins = question, graph.instances
+    adjacency = {}
+    for r, forward in q.path:
+        table = {}
+        for a, b in graph.links[r.name]:
+            key, other = (a, b) if forward else (b, a)
+            table.setdefault(key, []).append(other)
+        adjacency[r.name] = table
+    found = []
+    for inst in ins[q.start.cls.name].values():
+        if test(q.start.value(inst), q.op, value, q.start.kind()):
+            found.append({q.start.cls.name: inst})
+    for r, forward in q.path:
+        here, there = (r.start, r.end) if forward else (r.end, r.start)
+        nxt = []
+        for binding in found:
+            for other in adjacency[r.name].get(binding[here.name].id, []):
+                nxt.append({**binding, there.name: ins[there.name][other]})
+        found = nxt
+    for ref, op, want, _ in q.conditions:
+        if op == 'filled':
+            found = [b for b in found if ref.value(b[ref.cls.name]) is not None]
+        elif op == 'empty':
+            found = [b for b in found if ref.value(b[ref.cls.name]) is None]
+        else:
+            found = [b for b in found if test(ref.value(b[ref.cls.name]), op, want, ref.kind())]
+    return sorted([[show(ref.value(b[ref.cls.name])) for ref in q.show] for b in found])
+
+
+def read_expected():
+    """기대 답 표 → {(질문 번호, 물을 값): [(줄 번호, 답, 근거)]}. 적힌 그대로 둔다."""
+    table, rows = feature_table('expected.csv')
     out = {}
-    for row in rows:
-        key = tuple(norm(v) for v in row)
-        out[key] = out.get(key, 0) + 1
-    return out
+    for line, row in rows:
+        if not any(row.values()):
+            continue
+        out.setdefault((number_of(row['번호']), row['물을_값'].strip()), []).append((line, row['답'], row['근거']))
+    return table, out

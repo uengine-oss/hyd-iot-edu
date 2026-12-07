@@ -25,7 +25,7 @@ DEST = ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩'
 # 실전반 두 랩은 통합반과 같은 생성 길 끝에 한 단계씩 얹은 판이다(코딩랩 K-10, 설계안 11절) — 설계 랩은 새 설비 한 대를 내 표 그대로 넣고 새 질문 하나로 넓히기,
 # 그래프 랩은 같은 새 설비를 돌아가는 랩 DB에 더하고 기존 질문 · 새 질문 묻기. 두 단계는 같은 새 설비 자료 한 벌(data_session2_design.write_new_unit)을 쓴다.
 COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v84-practical', 'graph-lab': 'v84-practical'})}
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v90-practical', 'graph-lab': 'v90-practical'})}
 # 그래프 랩 v33-lab(2026-11-18): 장난감 시험 two_turn에서 AI가 「다 해 줘」에 기능 파일 둘을 한 번에 고치고 update.cypher에 불용 설비 처리(정할 지점)를 학생 선택 없이 써 넣어, 랩별 경계 두 줄을 더함(GRAPH_RULE). 설계 랩은 v32-lab 그대로다.
 # v34-lab(2026-11-18): 학생 역 리허설(판정/리허설_i2v32_ontology.md · 리허설_i2v33_graph.md)의 막힐 자리 — 기대 답 틀의 칸 뜻(기준 단위 · 질문 3 항목), 가이드 문장 여덟 곳, 칸 수가 다른 CSV 줄을 파일:줄로 짚고 멈춤.
 # v73-lab(통합반 두 랩) · v41-practical(실전반 두 랩) — 2026-12-02, 랩을 만들지 않은 검토자가 v72를 학생 자리에서 끝까지 따라 해 낸 지적 12건(판정/검토_v72_학생자리.md → 판정/랩고침_v73_1202.md): 가이드의 토글 밖 문장만 고쳤다 —
@@ -49,7 +49,10 @@ COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
 # 설계 랩 v83-lab(2026-12-08 — 06-2 녹화 전 시험에서 Codex가 근거를 `sensors.csv · HYD-01 TS1`처럼 적어 ask 1이 「다름」): 근거의 한 줄을 찾는 값은 ` · `로 나눠도 빈칸으로 이어도 읽고(design.covers —
 #   그 줄의 칸 값이 아닌 말이 남으면 지금처럼 잡음), 판정(같음 · 다름)은 결과와 기대 답 견줌만으로 정하고 기대 답 표에서 볼 곳(꼴 · 근거)은 따로 알린다. 07 제공 코드도 같은 원본을 옮겨 써 함께 바뀌고,
 #   07 ask N이 쿼리가 아직 없는 다른 질문의 기대 답 때문에 빨갛던 것은 06-2처럼 알림으로 바꿨다(그래프 랩은 아직 산출물에 넣지 않은 생성 코드 — 판 이름은 적용 때 올린다).
-VERSIONS = {'ontology-lab': 'v83-lab', 'graph-lab': 'v81-lab'}
+# v90-lab · v90-practical(2026-12-08 — 두 랩을 새로 씀, 작업 폴더 감독전달_새출발.md): 랩마다 목표 하나, 자동 채점 없음. 설계 랩은 실행기(session2_design/)가 학생 스키마대로 원자료를 엮어
+#   질문의 답을 기대 답 옆에 나란히 보이고 넣을 수 없는 곳만 데이터베이스처럼 알린다. 그래프 랩은 받은 모델을 랩 DB에 넣는 쿼리 파일만 보내 주고 확인은 Neo4j의 말과 Browser 그대로.
+#   AGENTS.md는 모든 랩 공통 넷(project_layout.AI_RULES)뿐이고, 그래프 랩만 랩 DB 한 줄(DB_RULE)을 더한다. 옛 판(v83 · v81 · v84)의 내용은 쓰지 않는다.
+VERSIONS = {'ontology-lab': 'v90-lab', 'graph-lab': 'v90-lab'}
 # v72-lab(통합반 두 랩) · v40-practical(실전반 두 랩) — 2026-12-01 밤, 랩을 만들지 않은 검토자 둘이 v71을 학생 자리에서 읽어 낸 지적(판정/검토_v71_ontology_학생자리.md · 검토_v71_graph_학생자리.md → 판정/랩고침_v72_1201.md,
 #   사용자 「현장에서도 잘되도록 … 영상에서만 잘되면끝이아님」 · 「안나와도 교정을 할수잇는 수준」 · 「가드레일을 더 견고하게 … 해피패스아닌선에서」):
 #   스스로 바로잡기 — Docker에 닿지 못한 랩 DB 준비가 제공 코드의 줄과 Docker의 영어 오류 대신 할 일을 말한다(lab_db.DockerOff — 공용 원본, 그래프 랩은 run.py의 「확인 필요」로),
@@ -325,7 +328,7 @@ def run_source():
 
 def build_ontology(folder, course='통합반'):
     """설계 랩(v80-lab부터 — session2_design_lab). 두 과정 같은 생성 길, 실전반은 끝에 새 설비 · 새 질문 한 단계(코딩랩 K-10)."""
-    return DL.build(folder, result_sources, UTF8_RULE, course)
+    return DL.build(folder, course)
 
 
 def design_model(branch, ids=None):
@@ -354,14 +357,14 @@ def design_model(branch, ids=None):
 
 def build_graph(folder, course='통합반'):
     """그래프 랩 v80 — 두 과정 같은 생성 길(session2_graph_lab), 실전반은 끝에 새 설비 더하기 · 새 질문 한 단계(코딩랩 K-10)."""
-    return GL.build(folder, course, result_sources, UTF8_RULE)
+    return GL.build(folder, course)
 
 
 def practical_files(lab):
     """실전반 끝 단계(코딩랩 K-10)가 쓰는 파일 — 새 설비 자료 한 벌은 두 랩이 같이 쓰고, 그래프 랩은 조각과 더하는 쿼리 빈 틀이 더 있다.
     등록한 ZIP은 해시로 지켜지므로, 이 확인은 실전반 판을 지을 때(validate) 한다."""
     unit = [f'data/{DL.DD.NEW_FOLDER}/{name}' for name in ('equipment.csv', 'components.csv', 'sensors.csv', 'field_notes.md')]
-    return unit + ([f'data/{DL.DD.NEW_FOLDER}/graph.json', 'app/features/add_unit.cypher'] if lab == 'graph-lab' else [])
+    return unit + (['app/features/add_unit.cypher'] if lab == 'graph-lab' else [])
 
 
 def validate(folder, L, steps, course='통합반'):
