@@ -96,8 +96,9 @@ async function dryRun(opts,audio,out){
  let shots=0;const snap=process.env.DRY_SHOTS==='1'?async what=>{await fs.mkdir(out+'/shots',{recursive:true});await sleep(250);await serial(()=>p.screenshot({path:out+'/shots/'+String(++shots).padStart(3,'0')+'-'+(ctx.cueId??'큐밖')+'-'+what+'.jpg',type:'jpeg',quality:55,scale:'css'}));}:null;
  ctx.draw=drawLayer({p,serial,sleep,clock:()=>Date.now()-t0,cue:()=>ctx.cueId,snap});await ctx.draw.reset();
  // 녹화와 같은 조건: screencast를 돌려 프레임은 받는 즉시 ACK만 한다(저장 없음). screencast 없이 두면 도중에 화면 크기 설정이 풀렸다(리허설 d05-8, CSS 1280 → 864).
+ // 프레임은 직렬 큐를 거치지 않고 꺼내 ACK한다(아래 run()의 capture와 같은 까닭).
  let live=true;await serial(()=>p.cdp('Page.startScreencast',{format:'jpeg',quality:30,maxWidth:640,maxHeight:360,everyNthFrame:1}));
- const pump=(async()=>{while(live){for(const e of await serial(()=>p.events()))if(e.method==='Page.screencastFrame')serial(()=>p.cdp('Page.screencastFrameAck',{sessionId:e.params.sessionId})).catch(()=>{});await sleep(30);}})().catch(()=>{});
+ const pump=(async()=>{while(live){for(const e of await p.events())if(e.method==='Page.screencastFrame')p.cdp('Page.screencastFrameAck',{sessionId:e.params.sessionId}).catch(()=>{});await sleep(30);}})().catch(()=>{});
  try{const mod=await import((opts.moduleUrl||'file:///'+HERE+'segs/'+opts.module)+'?'+Date.now());result=await mod.default(ctx);
   const left=ctx.draw.left();if(left.length)throw Error('구간 끝에 '+left.join(' · ')+'이 떠 있음 — 구간 안에서 걷는다(hide · note(null))');
  }catch(e){error=String(e?.stack||e).slice(0,800);}
@@ -123,10 +124,13 @@ export async function run(opts){
  let queue=Promise.resolve();const serial=fn=>{const r=queue.then(fn);queue=r.catch(()=>{});return r;};
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  let recording=false,done=false,error=null,writeQueue=Promise.resolve(),bufferBytes=0,start=null,lastFrameAt=0;const frames=[],actions=[],motions=[],anchors=[],textmap=[];
+ // 받은 프레임은 직렬 큐를 거치지 않고 꺼내 곧바로 ACK한다. 조작(마우스 · evaluate)은 페이지 본 스레드가 바쁘면 그동안 큐를 쥐고 기다리는데, ACK가 그 뒤에 줄 서면
+ // 브라우저가 새 프레임을 멈추고, 화살표 애니메이션은 그동안에도 가서 프레임이 다시 올 때 화살표가 멀리 가 있다(r1208-wd-01 · wd-02a: 프레임 둘이 0.57 · 0.68초 늦게 꺼내지고
+ // 그 뒤 생성 공백이 같은 길이 — 자가시험 draw_check.mjs ③이 이 꼴을 잰다).
  const capture=(async()=>{while(!done){
-  const evs=await serial(()=>p.events());
+  const evs=await p.events();
   for(const e of evs)if(e.method==='Page.screencastFrame'){
-   serial(()=>p.cdp('Page.screencastFrameAck',{sessionId:e.params.sessionId})).catch(x=>{error=String(x);});
+   p.cdp('Page.screencastFrameAck',{sessionId:e.params.sessionId}).catch(x=>{error=String(x);});
    lastFrameAt=Date.now();
    if(!recording)continue;const b=Buffer.from(e.params.data,'base64');const d=jpegSize(b);
    if(d.width!==1920||d.height!==1080){if(start===null)continue;throw Error('Capture dimensions '+JSON.stringify(d));}

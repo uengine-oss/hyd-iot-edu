@@ -25,6 +25,32 @@ export async function 크기표시기다림(c, ctx) {
  throw Error('터미널 크기 표시(「N x N」)가 10초 뒤에도 남아 있음 (촬영도구/단계조작.mjs)');
 }
 
+// ── 편집기 찾기: 앞에 있는 편집기에서 Ctrl+F 찾기 창에 값을 넣어 그 줄로 간다(학생이 Codex가 짚은 찾는 값 — 설비 코드 · 태그 — 으로 원자료 줄을 여는 길, 설계안 7절 「자료를 보는 법」).
+// 커서를 그 파일 맨 앞에 두고 찾아 첫 걸림으로 가며, 걸림이 하나가 아니면 멈춘다(표에 한 줄만 가리키는 값을 적는다). 찾은 뒤 Esc로 찾기 창을 닫는다 — 찾은 글은 골라진 채 그 줄이 보인다.
+// 편집기에 입력 초점이 없으면(Codex 칸 등) 편집기 칸을 눌러 가져온다(누른 자리는 Ctrl+Home이 맨 앞으로 되돌린다).
+export async function 편집기찾기(c, ctx, text) {
+ const zone = () => c.serial(() => ctx.p.evaluate(zoneInPage));
+ if (await zone() !== 'editor') {
+  const e = await c.serial(() => ctx.p.evaluate(() => { const v = [...document.querySelectorAll('.part.editor .editor-instance .view-lines')].find(x => x.getBoundingClientRect().height > 0); if (!v) return null; const b = v.getBoundingClientRect(); return {x: b.x + Math.min(b.width - 40, 520), y: b.y + 30}; }));
+  if (!e) stop(ctx, '편집기 찾기 「' + text + '」: 열린 편집기가 없음 — 먼저 그 파일을 연다');
+  await c.clickAt(e.x, e.y);
+ }
+ await c.key('Control+Home');
+ await c.key('Control+f');
+ await ctx.waitFor('!!document.activeElement?.closest(".part.editor .find-widget")', 5000);
+ await c.key('Control+a');   // 찾기 창에 남은 앞 값을 고른 뒤 덮어 쓴다
+ await c.type(text);
+ const got = async () => c.serial(() => ctx.p.evaluate(() => document.querySelector('.part.editor .find-widget .matchesCount')?.textContent?.trim() ?? ''));
+ let n = ''; for (let k = 0; k < 30 && !/^\d+ of \d+$|No results/.test(n = await got()); k++) await ctx.sleep(100);
+ if (n !== '1 of 1') stop(ctx, '편집기 찾기 「' + text + '」: 걸림이 하나가 아님(' + (n || '셈 없음') + ') — 한 줄만 가리키는 값을 표에 적는다');
+ await c.key('Escape');
+ await ctx.waitFor('!document.querySelector(".part.editor .find-widget.visible")', 5000);
+ const seen = await c.serial(() => ctx.p.evaluate(t => { const A = document.querySelector('.part.editor .editor-instance .editor-scrollable')?.getBoundingClientRect(); const l = [...document.querySelectorAll('.part.editor .editor-instance .view-line')].find(x => x.textContent.replace(/\u00a0/g, ' ').includes(t)); const b = l?.getBoundingClientRect(); return !!(A && b && b.top >= A.top - 1 && b.bottom <= A.bottom + 1); }, text));
+ if (!seen) stop(ctx, '편집기 찾기 「' + text + '」: 찾은 줄이 편집기의 보이는 칸에 없음');
+ rep(ctx, {op: 'find', target: '편집기 찾기 ' + text});
+ return after(ctx);
+}
+
 // ── Codex 답 안의 요소: f = {css, has, nth: 0부터 | 'last' | null, src?: 그 값을 적은 자리(멈출 때 「녹화한 답을 보고 그 자리를 고친다」로 댄다 — 예 FIND.a1T)} — 하나여야 한다(nth가 없으면 정확히 하나) ──
 export async function 답상자(c, ctx, f) {
  const l = await codexBoxes(c, ctx, f.css, f.has), what = '「' + f.has + '」이 든 ' + f.css, fix = f.src ? ' — 녹화한 답을 보고 ' + f.src + '를 고친다' : '';
@@ -147,6 +173,20 @@ export async function 친글확인(c, ctx, prompt, cmd) {
   if (k >= 10) stop(ctx, '터미널에 친 글이 「' + cmd + '」과 다름 — Enter를 누르지 않고 멈춤(보이는 끝: ' + tail.slice(-60) + ')');
   await ctx.sleep(100);
  }
+}
+
+// ── 실행 기다림(짧은 명령): 친 명령이 끝날 때까지 — 터미널에 text가 있고 맨 끝 줄이 빈 프롬프트(「<랩>>」로 끝남)로 돌아왔을 때.
+//   글만 보면 같은 명령을 다시 친 자리(06-2의 build · ask 되풀이)에서 앞 실행이 남긴 「결과: …」에 속아 새 실행을 기다리지 않는다.
+//   엔터 직후에는 맨 끝 줄이 「<랩>> <명령>」이라 빈 프롬프트가 아니므로, 빈 프롬프트가 맨 끝에 서면 새 실행이 끝난 것이다.
+export async function 실행끝기다림(c, ctx, ran, prompt, text, timeout) {
+ if (!ran) stop(ctx, '실행 기다림 앞에 엔터가 없음 — 기다릴 실행이 없다');
+ for (const t0 = Date.now(); ;) {
+  const rows = await termRows(c, ctx);
+  if (rows.some(r => r.includes(text)) && rows.at(-1)?.endsWith(prompt)) break;
+  if (Date.now() - t0 > timeout) stop(ctx, '실행이 ' + timeout / 1000 + '초 안에 끝나지 않음 — 터미널에 「' + text + '」이 없거나 맨 끝 줄이 프롬프트로 돌아오지 않음(보이는 끝: ' + (rows.at(-1) ?? '').slice(-60) + ')');
+  await ctx.sleep(100);
+ }
+ rep(ctx, {op: 'wait', target: '터미널 ' + text});
 }
 
 // ── 터미널 기다림(큐 밖): 명령을 친 뒤(엔터) 터미널에 text가 뜰 때까지. 녹화는 기다림 말을 하지 않고 닻 wait_start {lines, term}에 남기고, 끝나면 answer_done {term}을 남긴다

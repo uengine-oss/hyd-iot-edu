@@ -17,17 +17,25 @@ name = sys.argv[1]
 d = WORK / name
 t = json.loads((d / 'timing.json').read_text(encoding='utf-8')); st = t['start'] or 0
 silent = t.get('silent') is True
-src = sorted(f['sourceTimestamp'] * 1000 - st for f in t['frames'])
+fr = sorted(({'src': f['sourceTimestamp'] * 1000 - st, 'file': f['file']} for f in t['frames']), key=lambda f: f['src'])
 # 이동 시작(m.start)부터 첫 프레임까지는 화살표 애니메이션이 출발하기 전이라 화면 변화가 없다(출발 지연). 끊김 판정은
 # 첫 프레임 이후 이동 중 공백으로 하고, 출발 지연은 따로 기록한다(2026-10-23 take-27: 100ms 넘는 공백 7개가 모두 출발 직전).
-gaps, starts = [], []
-for m in t['motions']:
-    v = [x for x in src if m['start'] <= x <= m['end']]
+# 공백은 화살표 애니메이션이 도는 동안(이동 시작 ~ 시작 + planned_ms)만 잰다. 그 뒤 실제 입력이 늦게 끝나 이동 기록이 길어져도 화살표는 서 있어 화면이 바뀌지 않으니
+# 프레임이 오지 않는 것이 맞다(자가시험 draw_check.mjs ③과 같은 셈).
+# 공백마다 그 앞뒤 프레임 파일을 남긴다 — 그 두 장을 열어 화살표가 튀었는지 본다(공백 동안 화살표 애니메이션은 계속 가므로, 뒤 프레임에서 화살표가 멀리 가 있으면 튐).
+gaps, starts, holes = [], [], []
+for i, m in enumerate(t['motions']):
+    end = min(m['end'], m['start'] + m['planned_ms']) if m.get('planned_ms') else m['end']
+    v = [f for f in fr if m['start'] <= f['src'] <= end]
     if not v:
-        gaps.append(round(m['end'] - m['start'])); starts.append(None); continue
-    starts.append(round(v[0] - m['start']))
-    g = [b - a for a, b in zip(v, v[1:] + [m['end']])]
-    gaps.append(round(max(g)))
+        gaps.append(round(end - m['start'])); starts.append(None); continue
+    starts.append(round(v[0]['src'] - m['start']))
+    nxt = next((f['file'] for f in fr if f['src'] > v[-1]['src']), '이동 끝')
+    g = [(b['src'] - a['src'], a['file'], b['file']) for a, b in zip(v, v[1:])] + [(end - v[-1]['src'], v[-1]['file'], nxt)]
+    worst = max(g)
+    gaps.append(round(worst[0]))
+    if worst[0] >= 100:
+        holes.append({'move': i, 'ms': round(worst[0]), 'at_ms': round(m['start']), 'before': worst[1], 'after': worst[2]})
 es = json.loads((d / 'end-state.json').read_text(encoding='utf-8')); clicks = es['clicks']
 # pointer.applied: 녹화 중 실제 입력이 화살표를 옮긴 횟수(이동은 모두 애니메이션이므로 0이어야 함). heldAfterFinish: 막아 낸 늦은 입력 수.
 off = [round(max(abs(c['px'] - c['x']), abs(c['py'] - c['y'])), 1) for c in clicks]
@@ -51,8 +59,9 @@ print(json.dumps(out, ensure_ascii=False))
 # ── 볼 곳: 구간을 찍자마자 그 자리에서 본다 ──
 if t.get('error'):
     see.append('오류로 멈춘 take — ' + str(t['error']).split(chr(10))[0][:200])
-if [g for g in gaps if g >= 100]:
-    see.append(f"이동 중 프레임 공백 100ms 넘음 {sum(1 for g in gaps if g >= 100)}번(최대 {max(gaps)}ms) — 그 이동의 프레임을 눈으로 보고, 녹화 중 CPU를 쓴 다른 일이 있었는지 본다(촬영준비 「함정」)")
+if holes:
+    see.append(f"이동 중 프레임 공백 100ms 넘음 {len(holes)}번(최대 {max(h['ms'] for h in holes)}ms) — 그 앞뒤 프레임 두 장을 열어 화살표가 튀었는지 보고, 녹화 중 CPU를 쓴 다른 일이 있었는지 본다(촬영준비 「함정」): " +
+               ' · '.join(f"{h['before'].split('/')[-1]} → {h['after'].split('/')[-1]} {h['ms']}ms(이동 {h['move']}, {h['at_ms']}ms)" for h in holes[:8]))
 if silent:
     # 말 없는 take의 꼴(ctrl.mjs 머리말): 맞추기(닻셈.py · 맞춤.py)와 얹기가 읽는 칸이 다 있는가
     if not anchors:

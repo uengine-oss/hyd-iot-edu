@@ -16,9 +16,11 @@
 //                                                  모두 JSON 한 줄로 낸다(꼴은 아래 「점검」 — 촬영도구/고침범위.py가 부른다). take · 표가 없거나 꼴이 틀리면 종료 2
 // ── 단계표의 꼴(편 폴더 합성/<편>/단계표.md — 본보기 합성/통합_02_06-1/단계표.md) ──
 //   맨 위 「# 제목」 아래, 첫 「##」 앞의 머리 줄: 「- 랩: <segs/lab-common.mjs LABS의 접두>」(촬영 폴더 · 큐 파일) · 「- 큐 파일: <촬영/vscode/ 기준>」(LABS와 다를 때만) ·
-//     「- 부탁 글: <표 파일 기준 경로>」(부탁 줄이 있을 때 — 대본 .md의 「### 부탁 글」 번호 ① …, 또는 학생 가이드 .html — 그 번호는 <절>-<그 절 몇째 Codex 글>, 가이드읽기) ·
+//     「- 부탁 글: <표 파일 기준 경로>」(부탁 줄이 즉석 부탁 밖의 번호를 쓸 때 — 대본 .md의 「### 부탁 글」 번호 ① …, 또는 학생 가이드 .html — 그 번호는 <절>-<그 절 몇째 Codex 글>, 가이드읽기) ·
 //     「- 랩 DB: 없음 | <할 일> · <할 일> …」(꼭 적는다 — 랩 폴더에 app/utils/db.py가 있으면 빈 랩 DB를 만드는 python run.py 할 일부터 단계를 쌓는 할 일을 차례대로, 07 graph-lab은 db · constraints · load · update).
-//   「##」 · 「###」 제목은 사람이 읽는 나눔(장 · 가이드 할 일)이고 그 아래 글은 읽지 않는다. 읽는 제목은 셋이다.
+//   「##」 · 「###」 제목은 사람이 읽는 나눔(장 · 가이드 할 일)이고 그 아래 글은 읽지 않는다. 읽는 제목은 넷이다.
+//   「### 즉석 부탁」 아래 「- 즉<N>: <한 문단 글>」 — 가이드에 없는 부탁 글. 녹화에서 Codex 답이 모자라거나 빗나가 강사가 그 자리에서 그 부분만 보강해 달라고
+//     (또는 보강한 부탁을) 보낼 때(영상 V-13), 그 답을 본 뒤 다음 구간을 찍기 전에 적는다. 부탁 줄의 번호는 「즉<N>」이고 같은 대화에 이어 보낸다.
 //   「### 글상자 <이름>」 아래 「- 제목: …」 · 「- 자리: x, y」(프레임 px) · 번호 줄 「1. …」, 또는 「- 정의: <모듈>#<경로>」(segs/ 기준 모듈이 내는 {lines, title?, at?} — 예 wo-common.mjs#NOTE.cq).
 //   「### 그림 <이름>」 아래 「- 정의: <모듈>#<경로>」 — 펜 그림 정의 {id, board, items}(꼴은 draw.mjs). 정의는 모듈 한 곳에 두고 단계표 · 넘김그림.mjs · 그림검사.mjs가 같은 이름으로 부른다.
 //   「### 구간 <접두>-<두 자리>[글자]」 — 큐 파일의 segment(<구간>.mjs)와 같은 이름. 그 아래 머리 줄 「- 페이지: 0 | 1」(기본 0 웹 VS Code · 1 결과 화면) ·
@@ -33,7 +35,8 @@
 //     구절 = 그 조작을 하는 말 속 구절(큐의 첫 줄은 at, 다음 줄은 atPhrase) · 〃 = 앞 줄과 같은 자리에서 곧바로 · (말 끝) = 그 큐의 말이 끝난 뒤 · (말 앞) = 다음 큐의 말을 시작하기 전(결과 화면 F5).
 //   단계 · 대상(「」는 글을 그대로 감싼다):
 //     짚기 <짚을 대상> + 모양 칸 · 짚기 지움 · 글상자 <이름> [앞 N줄] · 글상자 걷기 · 새 터미널(열고 프롬프트를 기다린 뒤 결과 뒤 쉼) · 폴더 펴기 | 폴더 접기 | 파일 열기 <랩 폴더 기준 경로>(깊이는 경로 마디 수) ·
-//     탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」 ·
+//     탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」(앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로 — 단계조작.mjs 편집기찾기) ·
+//     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
 //     F5 「결과 화면 제목 앞머리」 · 새 대화 · Codex 입력칸 누르기 · 부탁 <번호> 「조각 끝 글」 · 부탁 <번호> (끝)(같은 번호 줄이 이어져 한 부탁 — 조각마다 그 구절에서 써 넣고 마지막 조각 뒤 말 끝에서 보낸다,
 //     lab-common askAlong) · 그림 그리기 <그림> <칸 …>(말에 맞춰 한 획씩) · 그림 띄우기 <그림> [<칸 …>](긋는 움직임 없이, 없으면 전부) · 그림 고리 <그림> <칸>(「지금 여기」 동그라미 — 앞 고리 · 덧긋기를 지운다,
 //     모양 칸 「이어서」면 둔다) · 그림 덧긋기 <그림> <획>(그은 획을 빨갛게 — 모양 칸 「이어서」는 고리와 같다) · 그림 지우기 <그림> <칸 …> · 그림 걷기 <그림> ·
@@ -74,7 +77,7 @@ import {fileURLToPath} from 'node:url';
 import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, afterResult, codexEl, composerText, zoneInPage,
  askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, imageView, exists, codexFocus, lastSent, noteSent,
  pre, fold, openFile, closeTab, twistie, label, tabName, lineNo, lines, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, 말시각읽기} from './segs/lab-common.mjs';
-import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 옆굴리기, 옆되돌리기, 결과짚기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기} from './단계조작.mjs';
+import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 옆굴리기, 옆되돌리기, 결과짚기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 실행끝기다림} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
 import {pathToFileURL} from 'node:url';
 
@@ -104,12 +107,19 @@ export function 표읽기(file) {
   if ((m = /^#{2,4}\s+구간\s+(\S+)\s*$/.exec(L))) { if (t.segs.has(m[1])) throw new 표오류(at(t, no) + ': 구간 ' + m[1] + '이 둘'); cur = {kind: 'seg', o: {name: m[1], line: no, meta: {}, rows: [], head: false}}; t.segs.set(m[1], cur.o); return; }
   if ((m = /^#{2,4}\s+글상자\s+(\S+)\s*$/.exec(L))) { if (t.notes[m[1]]) throw new 표오류(at(t, no) + ': 글상자 ' + m[1] + '이 둘'); cur = {kind: 'note', o: {name: m[1], line: no, title: null, at: null, lines: [], ref: null}}; t.notes[m[1]] = cur.o; return; }
   if ((m = /^#{2,4}\s+그림\s+(\S+)\s*$/.exec(L))) { if (t.pens[m[1]]) throw new 표오류(at(t, no) + ': 그림 ' + m[1] + '이 둘'); cur = {kind: 'pen', o: {name: m[1], line: no, ref: null}}; t.pens[m[1]] = cur.o; return; }
+  if (/^#{2,4}\s+즉석 부탁\s*$/.test(L)) { if (t.adhoc) throw new 표오류(at(t, no) + ': 「### 즉석 부탁」 절이 둘'); t.adhoc = {}; cur = {kind: 'adhoc'}; return; }
   if (/^#{2,}/.test(L)) { cur = {kind: 'none'}; return; }
   if (/^#/.test(L)) return;
   if ((m = /^- ([^:]+):\s*(.*)$/.exec(L)) && cur?.kind !== 'none') {
    const [k, v] = [m[1].trim(), m[2].trim()];
    if (!cur) t.meta[k] = {v, no};
    else if (cur.kind === 'seg') cur.o.meta[k] = {v, no};
+   else if (cur.kind === 'adhoc') {
+    if (!/^즉\d+$/.test(k)) throw new 표오류(at(t, no) + ': 즉석 부탁 번호는 「즉1」 · 「즉2」 …(「- 즉N: <한 문단 글>」)');
+    if (t.adhoc[k]) throw new 표오류(at(t, no) + ': 즉석 부탁 ' + k + '이 둘');
+    if (!v) throw new 표오류(at(t, no) + ': 즉석 부탁 ' + k + '의 글이 빔');
+    t.adhoc[k] = {v, no};
+   }
    else if (k === '정의') { if (!/^[^#\s]+\.mjs#[\w$.]+$/.test(v)) throw new 표오류(at(t, no) + ': 정의는 「<segs/ 기준 모듈>.mjs#<내보낸 이름>[.<칸>]」(예 wo-common.mjs#FLOW)'); cur.o.ref = {v, no}; }
    else if (cur.kind === 'pen') throw new 표오류(at(t, no) + ': 그림에 모르는 칸 「' + k + '」(정의만)');
    else if (k === '제목') cur.o.title = quoted(v)[0] ?? v;
@@ -118,6 +128,7 @@ export function 표읽기(file) {
    return;
   }
   if (cur?.kind === 'pen' && L.trim()) throw new 표오류(at(t, no) + ': 그림 ' + cur.o.name + ' 아래에는 「- 정의: …」 한 줄만');
+  if (cur?.kind === 'adhoc' && L.trim()) throw new 표오류(at(t, no) + ': 즉석 부탁 아래에는 「- 즉N: <한 문단 글>」 줄만');
   if (cur?.kind === 'note' && (m = /^\d+\.\s+(.+)$/.exec(L))) { cur.o.lines.push(m[1].trim()); return; }
   if (cur?.kind === 'seg' && /^\|/.test(L)) {
    const cells = L.replace(/\\\|/g, '\u0000').split('|').slice(1, -1).map(x => x.replace(/\u0000/g, '|').trim());
@@ -191,6 +202,7 @@ export const 단계 = {
  '폴더 펴기': pathArg, '폴더 접기': pathArg, '파일 열기': pathArg,
  '탭 닫기': s => { if (!s) throw '탭 이름'; return {name: quoted(s)[0] ?? s}; },
  '줄로 가기': s => { const m = /^(\d+)(?:~(\d+))?$/.exec(s); if (!m) throw '「N」 또는 「N~M」(파일의 줄 번호)'; return {n: Number(m[1]), m: Number(m[2] ?? m[1])}; },
+ '편집기 찾기': s => ({text: one(s, '찾을 값(그 파일에서 한 줄만 걸리는 글 — Codex가 짚은 설비 코드 · 태그 같은 값)')}),
  '맨 위로': s => ({first: one(s, '그 파일 첫 줄의 앞 글')}),
  '명령': s => ({text: one(s, '칠 명령')}),
  '엔터': none,
@@ -211,21 +223,31 @@ export const 단계 = {
 // 펜 그림 단계와 그 메서드(draw.mjs pen — 고리 · 덧긋기는 모양 칸 「이어서」로 앞 표시를 둔다)
 const 그림일 = {'그림 그리기': 'draw', '그림 띄우기': 'show', '그림 고리': 'ring', '그림 덧긋기': 'trace', '그림 지우기': 'erase', '그림 걷기': 'hide'};
 
-// 큐 파일: 표 머리 「큐 파일」 또는 LABS[랩].cues
+// 큐 파일: 표 머리 「큐 파일」 또는 LABS[랩].cues. 큐 파일은 대본을 쓴 뒤 큐만들기.py가 만든다 — 새 편을 대본 전에 찍을 때(표의 큐 칸이 모두 빔)는 아직 없으므로
+// 빈 큐 목록으로 계획한다(자리 큐는 표가 만든다 — 촬영준비 길 6 「큐 파일이 없어도 돈다」). 큐 칸이 하나라도 차 있는데 파일이 없으면 멈춘다.
+export const 대본전표 = t => [...t.segs.values()].every(s => s.rows.every(r => !r.cue));
 function 큐파일(t) {
  const lab = t.meta['랩']?.v, l = LABS[lab];
  if (!l) throw new 표오류(at(t, t.meta['랩']?.no ?? 1) + ': 랩 「' + (lab ?? '') + '」이 segs/lab-common.mjs LABS에 없음 — 표 머리에 「- 랩: <접두>」');
  const f = path.resolve(CUEDIR, t.meta['큐 파일']?.v ?? l.cues).replace(/\\/g, '/');
- if (!fs.existsSync(f)) throw new 표오류(at(t, t.meta['큐 파일']?.no ?? 1) + ': 큐 파일이 없음 — ' + f);
+ if (!fs.existsSync(f)) {
+  if (대본전표(t)) return {lab, l, file: f, cues: [], none: true};
+  throw new 표오류(at(t, t.meta['큐 파일']?.no ?? 1) + ': 큐 파일이 없음 — ' + f + ' (표의 큐 칸이 차 있다 — 대본에서 큐만들기.py로 만든다)');
+ }
  return {lab, l, file: f, cues: JSON.parse(fs.readFileSync(f, 'utf8')).cues};
 }
-// 부탁 글: 표 머리 「부탁 글」(표 파일 기준 경로) — 대본(.md 「### 부탁 글」의 ① …) 또는 학생 가이드(.html — 번호 <절>-<그 절 몇째 Codex 글>, 가이드읽기)
-function 부탁글(t) {
+// 부탁 글 {번호: 글} — 표 머리 「- 부탁 글:」(표 파일 기준 경로)이 가리키는 대본(.md 「### 부탁 글」의 ① …) 또는 학생 가이드(.html — 번호 <절>-<그 절 몇째 Codex 글>,
+// 가이드읽기)의 글에 표의 「### 즉석 부탁」(즉N) 글을 더한다. 녹화 · 검사와 부탁시험.mjs가 같은 글을 읽는다. 둘 다 없으면 null
+export function 부탁글(t) {
  const m = t.meta['부탁 글'];
- if (!m) return null;
- const f = path.resolve(path.dirname(t.file), m.v).replace(/\\/g, '/');
- if (!fs.existsSync(f)) throw new 표오류(at(t, m.no) + ': 부탁 글 파일이 없음 — ' + f);
- return f.endsWith('.html') ? Object.fromEntries(가이드읽기(fs.readFileSync(f, 'utf8')).flatMap(s => s.blocks.filter(b => b.kind === '부탁').map(b => [b.key, b.text]))) : asksIn(f);
+ let out = null;
+ if (m) {
+  const f = path.resolve(path.dirname(t.file), m.v).replace(/\\/g, '/');
+  if (!fs.existsSync(f)) throw new 표오류(at(t, m.no) + ': 부탁 글 파일이 없음 — ' + f);
+  out = f.endsWith('.html') ? Object.fromEntries(가이드읽기(fs.readFileSync(f, 'utf8')).flatMap(s => s.blocks.filter(b => b.kind === '부탁').map(b => [b.key, b.text]))) : asksIn(f);
+ }
+ for (const [k, {v}] of Object.entries(t.adhoc ?? {})) (out ??= {})[k] = v;   // 즉N은 가이드 · 대본 번호와 꼴이 달라 겹치지 않는다
+ return out;
 }
 // 산 음성의 길이와 말시각(segs/lab-common.mjs 말시각읽기 — 같은 글 · 같은 음성일 때만). 음성이 없으면 null(글자 수로 어림한다 — 구간검사.mjs와 같은 셈)
 const 음성 = (id, text) => 말시각읽기(WORK, AUDIO, id, text);
@@ -301,7 +323,7 @@ export function 계획(t, name) {
    if (i >= g.rows.length || g.rows[i].kind !== '부탁' || g.rows[i].arg.ask !== r.arg.ask) i--;
    if (p.rows.at(-1).arg.upto != null) bad(p.rows.at(-1), '부탁 ' + r.arg.ask + '의 마지막 조각 줄이 「' + r.arg.ask + ' (끝)」이 아님 — 한 부탁은 한 큐 안에서 (끝)으로 닫는다');
    g.parts.push(p); aiRequests++;
-   if (!asks) bad(r, '부탁 줄이 있는데 표 머리에 「- 부탁 글: <대본.md | 가이드.html>」이 없음');
+   if (!asks) bad(r, '부탁 줄이 있는데 표 머리에 「- 부탁 글: <대본.md | 가이드.html>」도 표의 「### 즉석 부탁」도 없음');
    else if (!asks[r.arg.ask]) bad(r, '부탁 글 「' + r.arg.ask + '」이 없음 — 있는 번호: ' + Object.keys(asks).join(' '));
    else p.text = asks[r.arg.ask];
   }
@@ -472,9 +494,10 @@ async function 한단계(c, ctx, r, st, P) {
   case '탭 닫기': return closeTab(c, ctx, a.name);
   case '줄로 가기': await editorShow(c, ctx, a.n, a.m); return rep(ctx, {op: 'scroll', target: '편집기 줄 ' + a.n + '~' + a.m});
   case '맨 위로': await editorTop(c, ctx, a.first); return rep(ctx, {op: 'scroll', target: '편집기 맨 위'});
+  case '편집기 찾기': return 편집기찾기(c, ctx, a.text);
   case '명령': { const q = await termLine(c, ctx, prompt); await c.clickAt(q.x + 300, q.y); await c.typeKeys(a.text); st.cmd = a.text; return; }
   case '엔터': if (st.cmd != null) await 친글확인(c, ctx, prompt, st.cmd); st.cmd = null; await c.key('Enter'); st.ran = Date.now(); return;
-  case '실행 기다림': await termWait(ctx, a.text, 60000); rep(ctx, {op: 'wait', target: '터미널 ' + a.text}); return afterResult(ctx);
+  case '실행 기다림': await 실행끝기다림(c, ctx, st.ran, prompt, a.text, 60000); return afterResult(ctx);
   case 'F5': {   // 학생의 F5(촬영준비 길 6 — 결과 화면을 다시 읽고 제목을 본 뒤 화살표를 그 자리에 다시 놓고, 굴린 자리는 맨 위로 — wg-common f5와 같다)
    const ptr = await c.serial(() => ctx.p.evaluate(() => { const b = document.getElementById('recording-pointer')?.getBoundingClientRect(); return b ? {x: b.x, y: b.y} : null; }));
    await c.gate(); await c.clearEmph(); await c.serial(() => ctx.p.reload());

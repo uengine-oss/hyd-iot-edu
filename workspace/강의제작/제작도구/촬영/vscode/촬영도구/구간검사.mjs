@@ -1,6 +1,6 @@
 // 구간 모듈의 정적 검사 — 녹화 브라우저 · 웹 VS Code · Codex 없이, 구간 모듈(segs/<접두>-*.mjs)을 화면 없이 한 번 돌려 큐와 구절을 큐 파일과 견준다.
 // 언제: 대본을 고쳐 큐 파일을 다시 만든 뒤 · 구간 모듈이나 쓰면서 말하기의 짝(ALONG)을 고친 뒤 · 리허설(run.sh dry) 앞에. 리허설을 대신하지 않는다 — 화면의 대상(줄 · 답 · 카드)이 실제로 있는지는 리허설만 본다.
-// 사용(이 폴더에서): node 구간검사.mjs <접두 wo | wg | wv> [구간 이름 …]        예: node 구간검사.mjs wo      node 구간검사.mjs wg wg-04b.mjs
+// 사용(이 폴더에서): node 구간검사.mjs <접두 wo | wg | wb | wd> [구간 이름 …]        예: node 구간검사.mjs wo      node 구간검사.mjs wg wg-04b.mjs
 // 보는 것(하나라도 걸리면 그 구간 · 큐 id를 대고 종료 코드 1):
 //  ① 큐 파일(LABS의 cues)의 구간마다 모듈 파일(segs/<구간>.mjs)이나 단계표의 그 구간(편 폴더 합성/*/단계표.md의 「### 구간 <구간>」 — 꼴은 단계실행.mjs 머리말)이 있고,
 //     모듈이 부르는 큐가 그 구간의 큐와 차례까지 같다(빠진 큐 · 남는 큐 · 다른 구간의 큐). 단계표의 구간은 단계실행.mjs의 계획() · 정의풀기()로 본다(녹화 · 리허설이 쓰는 셈 그대로 —
@@ -20,7 +20,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/'), SEGS = HERE + '/segs/';
 const [pre, ...only] = process.argv.slice(2);
-if (!/^(wo|wg|wv)$/.test(pre ?? '')) { console.error('쓰는 법: node 구간검사.mjs <wo | wg | wv> [구간 파일 이름 …]'); process.exit(2); }
+if (!/^(wo|wg|wb|wd)$/.test(pre ?? '')) { console.error('쓰는 법: node 구간검사.mjs <wo | wg | wb | wd> [구간 파일 이름 …]'); process.exit(2); }
 const REAL = {lab: await import(pathToFileURL(SEGS + 'lab-common.mjs').href), ep: await import(pathToFileURL(SEGS + pre + '-common.mjs').href)};
 const STEP = await import(pathToFileURL(HERE + '/단계실행.mjs').href);   // 단계표 읽기 · 계획(대역을 끼우기 전에 진짜 공용 모듈로 불러 둔다)
 const {LABS, cutPairs, alongFit, SAY_MS} = REAL.lab;
@@ -76,8 +76,9 @@ const OVER = {
  },
  // 07의 구간 틀은 표(spec)라서 조작을 돌리지 않고 표만 읽는다(아래 walk)
  wg: {seg: spec => async ctx => walk(ctx, spec), along: (no, cuts) => ({__along: [no, cuts]})},
- // 06-1은 편 폴더의 단계표로만 찍는다 — 구간 모듈이 없어 덮어쓸 것이 없다(표는 아래 단계표 길이 읽는다)
- wv: {},
+ // 새 06-1(wb) · 06-2(wd)는 편 폴더의 단계표로만 찍는다 — 구간 모듈이 없어 덮어쓸 것이 없다(표는 아래 단계표 길이 읽는다)
+ wb: {},
+ wd: {},
 };
 // 표로 적은 구간(wg): cues의 한 칸 = {id} · {id, at, steps: [[구절 | null | END, 조작], …]} · {id, wait: true}(답이 늦을 때만 하는 말) · {hold: {lines: [큐 …]}} · {do}
 async function walk(ctx, spec) {

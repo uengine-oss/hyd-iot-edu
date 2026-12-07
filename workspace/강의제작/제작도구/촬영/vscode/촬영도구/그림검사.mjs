@@ -4,8 +4,8 @@
 // 언제: 정의를 고친 뒤 녹화 · 합치기 전에. 합성.py가 얹을 그림이 있는 편을 합칠 때 검사 단계로 부른다(--쓰인구간 · 어긋남이면 합치지 않는다).
 //
 // 쓰는 법(Git Bash, 이 폴더에서):
-//   node 그림검사.mjs wv wo wg                                   지금 판(workspace/강의제작/제작도구/촬영/vscode)의 세 편
-//   node 그림검사.mjs wv@<뿌리> wo@<뿌리>                         편마다 다른 뿌리(vscode/ 짜임 — git 이력의 옛 판을 꺼낸 폴더)
+//   node 그림검사.mjs wb wd wo wg                                지금 판(workspace/강의제작/제작도구/촬영/vscode)의 편들(wb · wd는 단계표로만 찍어 --단계표를 함께 준다)
+//   node 그림검사.mjs wb@<뿌리> wo@<뿌리>                         편마다 다른 뿌리(vscode/ 짜임 — git 이력의 옛 판을 꺼낸 폴더)
 //   선택: --설정 <json>(기본 이 폴더 그림검사_설정.json) · --출력 <폴더>(기본 <work>/그림검사/<이름>) · --이름 <이름>(기본 지금판 | 옛판) · --그림판 없음
 //         --쓰인구간 <접두>=<takes.txt>(녹화 뒤에만 — 합성 편 폴더의 take 차례. take마다 녹화 원본 <work>/<take>/timing.json의 조작 기록에서 큐 id를 읽어
 //         (「<take>:<ms>」로 자른 take는 그 앞 기록만), 영상에 들어간 큐의 부름만 쓰임으로 친다. take의 구간 이름은 보지 않는다 — 큐를 다른 구간으로 옮기면
@@ -62,12 +62,12 @@ const 편들 = [];
   if (x === '--설정') opt.설정 = a[++i]; else if (x === '--출력') opt.출력 = a[++i]; else if (x === '--이름') opt.이름 = a[++i];
   else if (x === '--그림판') { if (a[++i] !== '없음') die('--그림판 뒤에는 「없음」만'); opt.그림판 = false; }
   else if (x === '--부분') opt.부분 = true;
-  else if (x === '--단계표') { const m = (a[++i] ?? '').match(/^(wv|wo|wg)=(.+)$/); if (!m) die('--단계표 <wv | wo | wg>=<단계표.md>'); opt.단계표[m[1]] = path.resolve(m[2]); }
-  else if (x === '--쓰인구간') { const m = (a[++i] ?? '').match(/^(wv|wo|wg)=(.+)$/); if (!m) die('--쓰인구간 <wv | wo | wg>=<takes.txt>'); opt.쓰인구간[m[1]] = path.resolve(m[2]); }
-  else if (/^(wv|wo|wg)(@.+)?$/.test(x)) { const at = x.indexOf('@'); const pre = at < 0 ? x : x.slice(0, at); const root = slash(path.resolve(at < 0 ? REAL : x.slice(at + 1))); if (편들.some(p => p.pre === pre)) die('같은 편을 두 번 줌: ' + pre); 편들.push({pre, root}); }
-  else die('모르는 인자 「' + x + '」 — 쓰는 법: node 그림검사.mjs <wv | wo | wg>[@뿌리] … [--설정 json] [--출력 폴더] [--이름 이름] [--그림판 없음]');
+  else if (x === '--단계표') { const m = (a[++i] ?? '').match(/^(wb|wd|wo|wg)=(.+)$/); if (!m) die('--단계표 <wb | wd | wo | wg>=<단계표.md>'); opt.단계표[m[1]] = path.resolve(m[2]); }
+  else if (x === '--쓰인구간') { const m = (a[++i] ?? '').match(/^(wb|wd|wo|wg)=(.+)$/); if (!m) die('--쓰인구간 <wb | wd | wo | wg>=<takes.txt>'); opt.쓰인구간[m[1]] = path.resolve(m[2]); }
+  else if (/^(wb|wd|wo|wg)(@.+)?$/.test(x)) { const at = x.indexOf('@'); const pre = at < 0 ? x : x.slice(0, at); const root = slash(path.resolve(at < 0 ? REAL : x.slice(at + 1))); if (편들.some(p => p.pre === pre)) die('같은 편을 두 번 줌: ' + pre); 편들.push({pre, root}); }
+  else die('모르는 인자 「' + x + '」 — 쓰는 법: node 그림검사.mjs <wb | wd | wo | wg>[@뿌리] … [--설정 json] [--출력 폴더] [--이름 이름] [--그림판 없음]');
  }
- if (!편들.length) die('편 접두가 없음 — 예: node 그림검사.mjs wv wo wg');
+ if (!편들.length) die('편 접두가 없음 — 예: node 그림검사.mjs wb wd wo wg');
  if (opt.부분 && !Object.keys(opt.쓰인구간).length) die('--부분은 --쓰인구간과 함께 준다(아직 다 찍지 않은 편의 take 차례)');
  for (const k of Object.keys(opt.쓰인구간)) if (!편들.some(p => p.pre === k)) die('--쓰인구간 ' + k + ': 그 편을 검사하지 않음');
 }
@@ -90,7 +90,7 @@ registerHooks({
    const ri = ROOTS.findIndex(r => from.startsWith(r + '/촬영도구/segs/'));
    if (ri >= 0 && !/-common\.mjs$|-state\.mjs$/.test(from)) {
     if (spec === './lab-common.mjs') return {url: `grimcheck:lab:${ri}`, shortCircuit: true};
-    const m = spec.match(/^\.\/(wv|wo|wg)-common\.mjs$/);
+    const m = spec.match(/^\.\/(wb|wd|wo|wg)-common\.mjs$/);
     if (m) return {url: `grimcheck:ep:${ri}:${m[1]}`, shortCircuit: true};
    }
    try { return next(spec, context); } catch (e) {
@@ -170,13 +170,15 @@ const tryAct = async (act, ctx) => { if (typeof act !== 'function') return; try 
 // 이름마다: 덮어쓴 대역(OVER) → 그대로 쓰는 것(값 · PURE) → 아무 일도 하지 않는 함수
 const PURE = {
  lab: [],
- wv: [],
+ wb: [],
+ wd: [],
  wo: ['guideDef', 'guideIn', 'guideHide', 'guideShow', 'guideRing', 'guideAdd', 'guideErase'],
  wg: ['P', 'PE', 'E', 'N', 'all', 'pause', 'note', 'noteOff', 'clr', 'emph'],
 };
 const OVER = {
  lab: () => ({labUi: async () => C, atPhrase: async () => {}, askAlong: async () => null, waitLines: async () => [], imageView: async () => {}}),
- wv: () => ({}),   // 06-1은 단계표로만 찍는다 — 구간 모듈이 없어 덮어쓸 것이 없다
+ wb: () => ({}),   // 새 06-1 · 06-2는 단계표로만 찍는다 — 구간 모듈이 없어 덮어쓸 것이 없다
+ wd: () => ({}),
  wo: R => ({
   seg: (name, o, body) => async ctx => {
    const S = R.SEGS?.find(x => x.name === name); if (!S) throw Error('SEGS 표에 없는 구간: ' + name);
@@ -236,7 +238,9 @@ for (const [i, p] of 편들.entries()) {
  p.cfg = JSON.parse(fs.readFileSync(p.tools + 'config.json', 'utf8'));
  const cueName = p.lab.LABS?.[p.pre]?.cues; if (!cueName) die(`${p.pre}: lab-common.mjs LABS에 큐 파일 이름이 없음`);
  p.cueFile = p.root + '/' + cueName;
- let cues = JSON.parse(fs.readFileSync(p.cueFile, 'utf8')).cues;
+ // 새 편의 큐 파일은 대본을 쓴 뒤 생긴다 — 아직 없으면 단계표가 대본 전일 때만 받는다(구간 · 자리 큐는 아래에서 표가 정한다. 단계실행.mjs 큐파일과 같은 약속)
+ if (!fs.existsSync(p.cueFile) && !opt.단계표[p.pre]) die(`${p.pre}: 큐 파일이 없음 — ${p.cueFile} (대본 전 편이면 --단계표 ${p.pre}=<단계표.md>를 준다)`);
+ let cues = fs.existsSync(p.cueFile) ? JSON.parse(fs.readFileSync(p.cueFile, 'utf8')).cues : [];
  p.segList = [...new Set(cues.map(q => q.segment))];
  p.manual = []; p.ran = [];
  REC.편 = p.pre;
@@ -245,6 +249,7 @@ for (const [i, p] of 편들.entries()) {
   p.STEP = await import(pathToFileURL(p.tools + '단계실행.mjs').href);
   try { p.table = p.STEP.표읽기(opt.단계표[p.pre]); } catch (e) { die(`--단계표 ${p.pre}: ${e.message}`); }
   if (p.table.meta['랩']?.v !== p.pre) die(`--단계표 ${p.pre}: 표 머리 「- 랩:」이 ${p.table.meta['랩']?.v ?? '(없음)'} — 이 편(${p.pre})의 표가 아님`);
+  if (!fs.existsSync(p.cueFile) && !p.STEP.대본전표(p.table)) die(`${p.pre}: 큐 파일이 없음 — ${p.cueFile} (단계표의 큐 칸이 차 있다 — 대본에서 큐만들기.py로 만든다)`);
   // 표의 구간이 모두 대본 전이면 큐 파일은 옛 판이다(대본을 쓴 뒤 큐만들기.py가 새로 만든다) — 구간 목록과 큐는 표가 정한다. 풀지 못한 구간은 표구간이 그 까닭을 낸다
   const names = [...p.table.segs.keys()], plans = new Map(names.map(n => { try { return [n, p.STEP.계획(p.table, n)]; } catch { return [n, null]; } }));
   if (names.length && names.every(n => plans.get(n)?.mode !== '대본 뒤')) {

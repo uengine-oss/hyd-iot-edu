@@ -26,7 +26,7 @@ export const page = lab => 'file:///' + lab + '/output/result.html';
 
 // 랩마다 촬영 폴더 · 정본 ZIP · app/features 시작 파일 수 · 큐 JSON. 촬영 폴더 경로는 이 표 한 곳에만 둔다(구간 모듈 · 되돌리기는 LABS.<접두>.dir을 읽는다).
 // readme: false = README.md가 없는 랩(2회차 새 판). 되돌리기가 편집기를 모두 닫은 화면으로 끝낸다.
-// 큐 id는 `<접두>-<구간 2자리><번호>`(i206-0101)이거나 `<영문 접두><장 2자리><번호 2자리>`(wv0301)다 — cueKey가 접두와 구간을 가른다.
+// 큐 id는 `<접두>-<구간 2자리><번호>`(i206-0101)이거나 `<영문 접두><장 2자리><번호 2자리>`(wb0301)다 — cueKey가 접두와 구간을 가른다.
 // 촬영 폴더는 ZIP을 새로 푼 D:/HYD-Practice/<접두>p-<ZIP sha256 앞 8자리>/<랩>이다. 작업 폴더가 아니라 ZIP 판에 묶여 있어 `동기화.py 정리 --실행`이 지우지 않는다(CLAUDE.md 1절).
 // ZIP이 바뀌면 resetLab이 멈춘다. 그때 표를 고치는 작업자는 새 ZIP을 새 폴더에 풀어 이 표를 고치고, 옛 폴더를 그 안 랩 DB(.lab_connection.json의 id와 라벨 hyd.practice.id가 같은 컨테이너, docker rm -f -v)와 함께 지운다.
 const OUT = 'D:/work/study/hyd-iot-edu-system/workspace/강의제작/산출물/';
@@ -42,9 +42,12 @@ export const LABS = {
  p209: {dir: 'D:/HYD-Practice/p209p-d3849a15/condition-table-lab', zip: OUT + '실전반/실습/02회차/랩/condition-table-lab.zip', features: 5, cues: '실전_02_09_조치조건표_큐.json'},
  p305: {dir: 'D:/HYD-Practice/p305p-a187ceba/action-review-lab', zip: OUT + '실전반/실습/03회차/랩/action-review-lab.zip', features: 5, cues: '실전_03_05_조치검토_큐.json'},
  p307: {dir: 'D:/HYD-Practice/p307p-e0076eb3/condition-extract-lab', zip: OUT + '실전반/실습/03회차/랩/condition-extract-lab.zip', features: 8, cues: '실전_03_07_지식추출_큐.json'},
- // wv = 06-1. 편 전체를 새 단계표(합성/통합_02_06-1/단계표.md)로 다시 찍는다(2026-12-03) — 산출물 ZIP을 그대로 푼 폴더다.
- wv: {dir: 'D:/HYD-Practice/wvp-55b18aef/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 7, cues: '통합_02_06-1_VSCode랩시작하기_큐.json', readme: false},
- // wo = 06-2를 찍은 폴더다. 다시 찍는 06-2는 06-1 8장의 Codex 대화를 이어 쓰므로 wv 폴더에서 찍고, 그때 이 줄을 wv와 같은 폴더 · ZIP으로 바꾼다. 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
+ // wb = 새 06-1(바이브 코딩 모범 패턴) · wd = 새 06-2(질문에 답하는 스키마 짓기) — 새 설계 랩(v82-lab)을 편마다 따로 푼 폴더에서 편 폴더의 단계표(합성/통합_02_06-1 · 06-2/단계표.md)로 찍는다.
+ // 06-2는 새 대화로 열어 06-1의 대화를 잇지 않으므로, 06-1 대화가 06-2의 새 대화 화면 「Tasks」 목록에 뜨지 않게 폴더를 나눈다. 큐 파일은 대본을 쓴 뒤 큐만들기.py가 만든다(그 전에는 없어도 단계표가 대본 전이면 찍힌다 — 단계실행.mjs 큐파일).
+ wb: {dir: 'D:/HYD-Practice/wbp-052fdab2/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 5, cues: '통합_02_06-1_바이브코딩모범패턴_큐.json', readme: false},
+ wd: {dir: 'D:/HYD-Practice/wdp-b2fb1980/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 5, cues: '통합_02_06-2_스키마짓기_큐.json', readme: false},
+ // wo = 이미 낸 옛 06-2(v64 설계 랩, 구간 모듈 segs/wo-*.mjs)를 찍은 폴더다. 새 06-2(wd)가 그 영상을 갈음하므로, 새 판을 학생에게 낸 뒤 이 줄 · wo-*.mjs · 그 폴더를 함께 지운다(그 전까지는 옛 판을 고칠 길로 둔다).
+ // 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
  // wo · wg의 ZIP은 녹화한 판(v68-lab)을 녹화 원본 자리에 복사해 둔 것이다(2026-12-01): 산출물의 ZIP은 v69-lab(가드레일)으로 바뀌어 촬영 폴더 지문(12a5d8ec · f8e42da6)과 다르다. 영상 화면에 나오는 빈 틀 · 자료 · AGENTS.md 앞줄은 v69와 같은 바이트다.
  wo: {dir: 'D:/HYD-Practice/wvp-12a5d8ec/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v68_12a5d8ec.zip', features: 7, cues: '통합_02_06-2_온톨로지설계_큐.json', readme: false},
  wg: {dir: 'D:/HYD-Practice/wgp-f8e42da6/graph-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_v68_f8e42da6.zip', features: 7, cues: '통합_02_07_그래프구현과검증_큐.json', readme: false},

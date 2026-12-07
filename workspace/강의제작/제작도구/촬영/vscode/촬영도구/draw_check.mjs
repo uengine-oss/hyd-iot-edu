@@ -5,7 +5,8 @@
 //   녹화는 그림 층을 화면에 그리지 않으므로(draw.mjs 머리말), 띠가 떠 있던 때의 녹화 프레임에 띠 색이 없는지 재고, 기록을 replayOps로 다시 그려 그 프레임에 얹은 그림에는 띠 색이 있는지 잰다.
 //   강조마다 떠 있을 때와 지워진 뒤, 펜 그림 · 글상자 기록마다 다시 그려 얹은 그림을 <출력>/확인/에 뽑는다(눈으로 본다: 글을 가리는지, 이웃 줄을 가로지르는지, 흔적이 남는지).
 //   ② 말만 하는 큐 둘로 큐 사이 쉼을 잰다 — 녹화는 말을 기다리지 않고(두 큐 사이에 조작이 없으면 바로 다음 큐) 큐 시작 닻에 gap 1300ms(영상 V-14)를 남긴다.
-//   ③ 일부러 깨뜨린 입력 열(아래 BAD — dc-9001 ~ dc-9010)을 리허설(dry)로 돌려, 모두 큐 id를 대며 멈추는지 본다.
+//   ③ 화살표가 가는 동안 직렬 큐를 0.7초 막아(stall), 그동안에도 녹화 프레임이 150ms 넘게 끊기지 않는지 본다(끊기면 화살표가 튀어 찍힌다).
+//   ④ 일부러 깨뜨린 입력 열(아래 BROKEN — dc-9001 ~ dc-9010)을 리허설(dry)로 돌려, 모두 큐 id를 대며 멈추는지 본다.
 // 끝줄 「그림 층 자가시험 통과」가 나오고 종료 코드가 0이면 통과다. 실제 웹 VS Code의 선택자 · Codex 답의 자리는 이 시험이 보지 않는다 — 구간 모듈의 run.sh dry가 본다.
 import fs from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -165,6 +166,8 @@ export default async function seg(ctx){
  if(!CASE)return main_seg(ctx);
  const {vscode}=await import(new URL('ui.mjs',SELF).href);const c=await vscode(ctx);
  if(CASE==='gap'){await ctx.begin();await ctx.say('gp-0101');await ctx.say('gp-0102');return {};}
+ // 화살표가 가는 동안 직렬 큐를 0.7초 막는다(페이지 본 스레드가 바쁜 동안 기다리는 CDP 호출 — Codex가 일을 시작할 때 웹 VS Code가 그렇다)
+ if(CASE==='stall'){await ctx.begin();await ctx.say('dc-0107',async()=>{const busy=(async()=>{await ctx.sleep(120);await ctx.serial(()=>ctx.p.evaluate(()=>{const t=performance.now();while(performance.now()-t<700);}));})();await c.move(1500,250);await busy;});return {};}
  const [id,,op]=BROKEN[CASE];await ctx.say(id,()=>op(c));return {};
 }
 
@@ -224,7 +227,17 @@ if(!new URL(import.meta.url).search){
   const gs=JSON.parse(await fs.readFile(out+'/gap/timing.json','utf8')).anchors.filter(a=>a.kind==='cue_start'),gap=gs[1]?.rec-gs[0]?.rec;
   console.log('두 큐 시작 사이 '+gap+'ms · 큐 시작 닻 gap '+gs.map(a=>a.gap).join(' · '));
   check(gs.length===2&&gs.every(a=>a.gap===1300)&&gap>=0&&gap<1200,'큐 시작 닻에 기본 큐 쉼 1300ms가 남고, 녹화는 말을 기다리지 않는다',{gap,gaps:gs.map(a=>a.gap)});
-  // ③ 깨뜨린 입력: 리허설이 큐 id와 까닭을 대며 실패해야 하고, 화면에 아무것도 남기지 않는다
+  // ③ 화살표 튐: 화살표가 가는 동안 직렬 큐가 0.7초 막혀도 프레임이 끊기지 않아야 한다. 프레임 ACK가 그 큐 뒤에 줄 서면 브라우저가 프레임을 멈추고,
+  //   그동안 화살표 애니메이션은 계속 가서 프레임이 다시 올 때 화살표가 멀리 가 있다(r1208-wd-01 · wd-02a — 만든 때 기준 공백 0.57 · 0.68초)
+  const s=await run({...base,name:'stall',moduleUrl:SELF+'?case=stall',pointer:{x:300,y:800}});check(!s.error,'튐 녹화 오류',s.error);
+  // 공백은 화살표 애니메이션이 도는 동안(이동 시작 ~ 시작 + planned_ms)만 잰다 — 그 뒤는 화살표가 서 있어 화면이 바뀌지 않으니 프레임이 오지 않는 것이 맞다(measure.py와 같은 셈)
+  const st=JSON.parse(await fs.readFile(out+'/stall/timing.json','utf8')),m=st.motions.at(-1),glideEnd=m?Math.min(m.end,m.start+m.planned_ms):0;
+  const src=st.frames.map(f=>f.sourceTimestamp*1000-st.start).filter(x=>m&&x>=m.start&&x<=glideEnd).sort((a,b)=>a-b);
+  const worst=Math.round(Math.max(0,...src.slice(1).map((x,i)=>x-src[i]),src.length?glideEnd-src.at(-1):glideEnd-(m?.start??0)));
+  console.log(`막힌 큐 아래 이동 ${m?Math.round(m.end-m.start):'-'}ms(애니메이션 ${m?.planned_ms}ms) · 그 동안 프레임 ${src.length} · 가장 긴 공백 ${worst}ms`);
+  check(m&&m.end-m.start>=700,'시험이 이동 중에 큐를 막지 못했다(이동이 0.7초보다 짧음)',m&&m.end-m.start);
+  check(worst<150,'직렬 큐가 막힌 동안 녹화 프레임이 끊겼다(화살표가 튄다)',worst);
+  // ④ 깨뜨린 입력: 리허설이 큐 id와 까닭을 대며 실패해야 하고, 화면에 아무것도 남기지 않는다
   for(const [name,[id,why]] of Object.entries(BROKEN)){
    const d=await run({...base,name:'x-'+name,moduleUrl:SELF+'?case='+name,dry:true});
    const ok=d.ok===false&&String(d.error).includes(why)&&(name==='left'||String(d.error).includes(id));

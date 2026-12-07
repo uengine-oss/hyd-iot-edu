@@ -4,6 +4,7 @@
 #   ./run.sh up | down                                     녹화 브라우저 띄우기(이미 떠 있으면 그대로) · 끄기(포트가 내려갔는지 확인)
 #   ./run.sh prep [랩 폴더 절대 경로]                        녹화 브라우저의 웹 VS Code 사용자 설정을 config.json settings로 맞추고 화면을 잰다(prep.mjs)
 #   ./run.sh reset <되돌리기 모듈(segs/ 기준)>                녹화 밖 상태 맞춤(segs/<편>-reset.mjs)
+#   ./run.sh archive "<대화 줄 글 앞머리>"                     녹화 밖 상태 맞춤: 이 촬영의 시험 대화 하나를 Codex 칸 목록에서 보관(보관.mjs — 촬영준비 길 4)
 #   ./run.sh dry <이름> <구간 모듈(segs/ 기준) | 단계표#구간>  리허설: 녹화 · 프레임 저장 없이 조작만 실제로 해 보고 큐마다 검사(dry.json — 그림 층은 화면에 그린다). 실패면 종료 코드 1
 #   ./run.sh rec <이름> <구간 모듈 | 단계표#구간> [앞 구간 이름[:자른 ms] | '{x:..,y:..}']   구간 하나 말 없이 녹화 → 실측. 단계표#구간(지금 폴더 기준 · 절대 경로)이면 단계실행.mjs가 그 구간을 돈다(꼴은 그 머리말).
 #                                                           음성을 기다리지 않고 조작만 찍어 닻 · 글 지도를 남기고 그림 층은 그리지 않는다
@@ -23,8 +24,8 @@ case "$cmd" in
   up) browser_up "$here/config.json" "$work"; exit $?;;
   down) browser_down "$here/config.json" "$work"; exit $?;;
   measure) cd "$here" && "$PY" measure.py "$1"; exit $?;;
-  prep|reset|dry|rec) ;;
-  *) sed -n 2,15p "$0"; exit 2;;
+  prep|reset|dry|rec|archive) ;;
+  *) sed -n 2,16p "$0"; exit 2;;
 esac
 # 단계표#구간: 표 파일을 절대 경로로 STEPS에 두고 구간 모듈 자리에 단계실행.mjs를 준다(단계실행.mjs default가 STEPS를 읽는다). 표 파일이 없으면 멈춘다.
 if [ "$cmd" = dry ] || [ "$cmd" = rec ]; then
@@ -35,7 +36,7 @@ if [ "$cmd" = dry ] || [ "$cmd" = rec ]; then
   esac
 fi
 # 문법은 이번에 돌릴 파일만 본다(구간 모듈 70여 개를 모두 보면 2분이 걸린다). 그 파일이 불러오는 다른 파일의 문법 오류는 node가 파일 · 줄을 대며 멈춘다.
-case "$cmd" in prep) chk="prep.mjs";; reset) chk="segs/$1";; *) chk="ctrl.mjs segs/$2";; esac
+case "$cmd" in prep) chk="prep.mjs";; reset) chk="segs/$1";; archive) chk="보관.mjs";; *) chk="ctrl.mjs segs/$2";; esac
 for f in $chk; do [ -f "$here/$f" ] || { echo "파일 없음: $here/$f"; exit 2; }; node --check "$here/$f" || { echo "SYNTAX ERROR in $f: 돌리지 않음"; exit 2; }; done
 busy 'vscode/run-[^/ ]*\.mjs' && { echo "BUSY: 이 녹화 브라우저에 붙은 다른 실행이 돌고 있음 — 끝난 뒤 다시"; exit 3; }
 # PC 부하: 화상회의가 돌면 녹화하지 않는다(Zoom으로 1~2초 정지가 반복된 사례). 여유 메모리 3GB 미만은 경고만 하고 measure.py의 이동 중 공백으로 판정한다(수치만으로 중단하지 않음).
@@ -55,6 +56,10 @@ case "$cmd" in
   reset)
     js="await import('$pre$here/segs/$1');"
     log="$work/reset-$stamp.log";;
+  archive)
+    export HYD_ARCHIVE_ROW="${1:-}"   # 글에 따옴표가 있어도 깨지지 않게 환경 변수로 넘긴다
+    js="const {archive}=await import('$pre$here/보관.mjs');console.log(JSON.stringify(await archive(process.env.HYD_ARCHIVE_ROW)));"
+    log="$work/archive-$stamp.log";;
   rec)
     n=$1; seg=$2; prev=${3:-}
     ptr=null
@@ -83,5 +88,5 @@ rm -f "$runner"
 grep -v "^    at" "$log" | tail -3 | cut -c1-600
 [ "$cmd" = rec ] && (cd "$here" && "$PY" measure.py "$n")
 if [ "$cmd" = dry ]; then grep '^{"dry"' "$log" | tail -1 | "$PY" -c "import json,sys;r=json.loads(sys.stdin.read());sys.exit(0 if r.get('ok') else 1)" 2>/dev/null || { echo "DRY FAIL: $n"; exit 1; }; echo "DRY OK: $n"; fi
-[ "$cmd" = prep ] || [ "$cmd" = reset ] && exit $rc
+[ "$cmd" = prep ] || [ "$cmd" = reset ] || [ "$cmd" = archive ] && exit $rc
 exit 0
