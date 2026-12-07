@@ -11,6 +11,8 @@ python build_session2_projects.py graph --apply [--course 실전반]
 
 판(VERSIONS): v91 — 감독 멈춤 ① 판정(2026-12-08)을 고친 판. 공통 규칙 셋째 줄(부탁받은 것만, 다음 단계로 넘어가지 않기), 넓히기는 기대 답 → 넓히기 → 질문 줄의 따로 된 부탁,
 넣기 화면은 그림 하나, 질문 답은 기대 답과 같은 차례로 나란히, 07 모델은 session2_schema. 옛 판(v83 · v84 · v90)의 기록은 git 이력에 있다.
+v92 — 멈춤 ② 시험에서 고친 판: 공통 규칙 다섯째 줄(PowerShell 파이프가 한글을 ?로 바꾼다 — 감독 결정), 기대 답 부탁에 한 줄의 단위 · 원자료 글자 그대로 · | 나눔을 분명히,
+표의 머리 줄 한글이 ?로 바뀌었을 때 그렇다고 알림.
 옛 3회차 생성기(build_session3_lab.py)가 쓰던 옛 2회차 함수(NOT_DECIDED · design_model · result_sources · run_source)는 3회차를 통째로 새로 짤 예정이라 지웠다 — 그 생성기는 지금 돌지 않는다.
 """
 from pathlib import Path
@@ -23,8 +25,8 @@ from project_layout import errors
 import session2_design_lab as DL
 import session2_graph_lab as GL
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v91-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v91-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v92-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v92-practical')}
 LABS = {'ontology': DL.build, 'graph': GL.build}
 WORK = ROOT / '작업/검사/session2-projects'      # --apply가 사본을 짓는 자리(끝나면 지운다)
 

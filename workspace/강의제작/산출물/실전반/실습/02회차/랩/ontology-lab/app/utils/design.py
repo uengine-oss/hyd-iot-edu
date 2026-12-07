@@ -123,6 +123,9 @@ def feature_table(name, folder=None):
     table = read_table((folder or FEATURES) / name)
     by_key = {squash(h): h for h in table.header}
     missing = [c for c in COLUMNS[name] if squash(c) not in by_key and c in NEEDED[name]]
+    if missing and any('?' in h for h in table.header):      # Windows PowerShell 파이프로 넘긴 글은 한글이 ?로 바뀐다 — 그 파일을 쓴 명령이 깨뜨린 것
+        raise Stop([Problem('표의 한글이 ?로 바뀌었어요', f'{rel(table.path)}의 머리 줄이 `{",".join(table.header)}`로 적혀 있어요. 이 파일을 쓴 명령이 한글을 ?로 바꿔 적은 것이라 '
+                            f'칸을 읽을 수 없어요. 머리 줄은 {", ".join(COLUMNS[name])}입니다.')])
     if missing:
         raise Stop([Problem('표를 읽지 못했어요', f'{rel(table.path)}의 머리 줄에 {", ".join(missing)} 칸이 없어요. 머리 줄은 {", ".join(COLUMNS[name])}입니다.')])
     out = []
