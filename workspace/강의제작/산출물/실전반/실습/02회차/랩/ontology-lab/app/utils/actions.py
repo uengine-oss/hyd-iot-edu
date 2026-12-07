@@ -51,13 +51,15 @@ def build(_):
         schema, graph = load()
     except D.Stop as stop:
         schema = getattr(stop, 'schema', None)
-        extra = [block('notes', title='알아 둘 것', items=stop.notes)] if getattr(stop, 'notes', None) else []
+        notes = D.READ_NOTES + list(getattr(stop, 'notes', None) or [])
+        extra = [block('notes', title='알아 둘 것', items=notes)] if notes else []
         extra += [block('schema', schema=schema, graph=None, title='지금 표에 적힌 스키마')] if schema else []
         return '스키마대로 넣기', stopped(f'넣지 못했어요 — 아래를 고친 뒤 python run.py build로 다시 넣습니다(하나라도 걸리면 아무것도 넣지 않습니다)', stop, extra)
     count = sum(len(v) for v in graph.instances.values())
     links = sum(len(v) for v in graph.links.values())
-    blocks = [block('lead', text=f'넣었어요 — 인스턴스 {count}개 · 연결 {links}개', tone='ok'),
-              block('schema', schema=schema, graph=graph, title='원자료 몇 줄이 인스턴스 · 연결 몇 개가 됐나', notes=[p.text for p in graph.notes])]
+    blocks = [block('lead', text=f'넣었어요 — 인스턴스 {count}개 · 연결 {links}개', tone='ok')]
+    blocks += [block('notes', title='알아 둘 것', items=list(D.READ_NOTES))] if D.READ_NOTES else []
+    blocks += [block('schema', schema=schema, graph=graph, title='원자료 몇 줄이 인스턴스 · 연결 몇 개가 됐나', notes=[p.text for p in graph.notes])]
     blocks += changes(schema, graph)
     blocks.append(block('examples', title='원자료 한 줄 → 인스턴스 하나', items=examples(schema, graph)))
     remember(schema, graph)
@@ -114,7 +116,8 @@ def ask(number):
     try:
         schema, graph = load()
     except D.Stop as stop:
-        return '질문의 답 꺼내기', stopped('질문에 답하려면 먼저 넣을 수 있어야 해요 — python run.py build의 알림을 고칩니다', stop)
+        return '질문의 답 꺼내기', stopped('질문에 답하려면 먼저 넣을 수 있어야 해요 — python run.py build의 알림을 고칩니다', stop,
+                                       [block('notes', title='알아 둘 것', items=list(D.READ_NOTES))] if D.READ_NOTES else [])
     questions = D.read_questions(schema)
     table, expected = D.read_expected()
     if number is not None:
@@ -125,6 +128,7 @@ def ask(number):
         return '질문의 답 꺼내기', [block('lead', text='질문 표(app/features/questions.csv)에 질문이 아직 없어요', tone='stop')]
     blocks = [block('lead', text=f'질문 {len(questions)}개를 물었어요 — 기대 답과 나란히 봅니다', tone='info',
                     detail='적은 글자나 차례가 달라도 가리키는 것이 같으면 같은 답입니다. 다르면 그 줄을 원자료에서 열어 어느 쪽이 맞는지 봅니다.')]
+    blocks += [block('notes', title='알아 둘 것', items=list(D.READ_NOTES))] if D.READ_NOTES else []
     used = set()
     for q in questions:
         blocks.append(question_block(q, graph, expected, used))

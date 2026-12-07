@@ -39,6 +39,8 @@ KINDS = {'글자': '글자', '문자': '글자', '문자열': '글자', '텍스�
 YES = {'예', '네', '필수', '꼭', 'yes', 'y', 'true', 'o', '○'}
 NO = {'아니오', '아니요', '아니', '선택', 'no', 'n', 'false', 'x', '×'}
 ID_WORDS = ('id', '식별자')      # 질문 표에서 인스턴스의 식별자를 부르는 이름(클래스.id · 클래스.식별자)
+FREE_LAST = ('까닭', '근거')      # 맨 끝에 두는 자유 글 칸 — 큰따옴표 없이 든 쉼표로 칸이 늘면 그 칸의 글로 이어 읽는다
+READ_NOTES = []      # 표를 읽으며 뜻으로 맞춘 곳(Problem) — 한 번 실행하는 동안 모아 화면의 「알아 둘 것」에 보인다
 
 
 class Problem:
@@ -87,14 +89,16 @@ class Table:
         return f'{rel(self.path)}:{line}'
 
 
-def read_table(path):
+def read_table(path, free_last=False):
+    """free_last = 맨 끝 칸이 자유 글(까닭 · 근거)이면 큰따옴표 없이 든 쉼표로 늘어난 칸을 그 칸의 글로 이어 읽는다(스키마 · 질문 · 기대 답 표).
+    그렇게 읽은 줄은 READ_NOTES에 남겨 화면에 밝힌다. 칸이 모자라거나 맨 끝이 자유 글이 아니면 멈춘다."""
     path = Path(path)
     try:
         text = path.read_bytes().decode('utf-8-sig')
     except UnicodeDecodeError:
         raise Stop([Problem('표를 읽지 못했어요', f'{rel(path)}이 UTF-8로 저장되어 있지 않아요. UTF-8로 다시 저장합니다.')])
     reader = csv.reader(io.StringIO(text))
-    header, rows, problems = None, [], []
+    header, rows, problems, joined = None, [], [], []
     for record in reader:
         line = reader.line_num
         if not any(cell.strip() for cell in record):
@@ -104,12 +108,21 @@ def read_table(path):
                 continue
             header = [cell.strip() for cell in record]
             continue
+        if len(record) > len(header) and free_last and squash(header[-1]) in FREE_LAST:
+            record = record[:len(header) - 1] + [','.join(record[len(header) - 1:])]
+            said, last = record[-1].strip(), header[-1]
+            to = '으로' if '가' <= last[-1] <= '힣' and (ord(last[-1]) - 0xAC00) % 28 not in (0, 8) else '로'      # 받침(ㄹ 빼고)이 있으면 「으로」
+            joined.append(f'{rel(path)}:{line} — {last}{to} 읽은 글: 「{said[:40]}{"…" if len(said) > 40 else ""}」')
         if len(record) != len(header):
             problems.append(f'{rel(path)}:{line} — 머리 줄은 {len(header)}칸인데 이 줄은 {len(record)}칸')
             continue
         rows.append((line, {h: cell.strip() for h, cell in zip(header, record)}))
     if problems:
         raise Stop([Problem('표를 읽지 못했어요', '칸 수가 머리 줄과 다른 줄이 있어요. 값에 쉼표가 들었으면 그 값을 큰따옴표로 감쌉니다.', problems)])
+    if joined:
+        READ_NOTES.append(Problem(f'{header[-1]} 칸의 쉼표를 글로 읽었어요',
+                                  f'맨 끝 {header[-1]} 칸에 큰따옴표 없이 쉼표가 들어 칸이 늘어난 줄이 있어요. 늘어난 칸은 {header[-1]} 칸의 글로 이어 읽었어요. '
+                                  f'그 값을 큰따옴표로 감싸면 이 말은 나오지 않아요.', joined))
     return Table(path, header or [], rows)
 
 
@@ -120,7 +133,7 @@ def data_tables():
 
 def feature_table(name, folder=None):
     """스키마 · 질문 · 기대 답 표 하나(기본은 app/features/) → (Table, [(줄 번호, {읽는 칸: 값})]). 읽는 칸이 머리 줄에 없으면 멈춘다."""
-    table = read_table((folder or FEATURES) / name)
+    table = read_table((folder or FEATURES) / name, free_last=True)
     by_key = {squash(h): h for h in table.header}
     missing = [c for c in COLUMNS[name] if squash(c) not in by_key and c in NEEDED[name]]
     if missing and any('?' in h for h in table.header):      # Windows PowerShell 파이프로 넘긴 글은 한글이 ?로 바뀐다 — 그 파일을 쓴 명령이 깨뜨린 것
