@@ -7,12 +7,13 @@ python reference/session2_design_trials.py <ontology-lab 폴더> --out <판정 �
   세 벌 모두 센서와 구성 요소를 잇는 관계의 구성 요소 쪽 식별자를 센서 표의 「붙은곳」 칸으로 짓는다(칸 이름이 다른 식별자).
 - 가이드 차례 그대로의 첫 바퀴(기대 답 셋 · 질문 표 한 줄)에서 `ask 1`이 맞음 · 종료 코드 0이고, 번호 없이 물으면 질문 표에 없는 질문의 기대 답은 알림 한 줄이어야 한다.
 - 볼_것에 식별자(`클래스.id`)를 둔 맞는 표 · 기대 답이 지나가야 하고, 넓힌 뒤 build 화면에 이미 있던 인스턴스의 넓히기 전 → 뒤가 보여야 한다.
-- 일부러 깨뜨린 스키마 · 기대 열일곱(①~⑰)과 덧붙인 다섯이 저마다 정해 둔 말로 걸려야 한다. 검사기 손상(ID 중복 · 끝점 없음 · 방향 뒤집음)도 잡아야 한다.
+  넷째 질문은 가이드 08처럼 기대 답 · 질문 표 넷째 줄 · 설치일 속성을 한꺼번에 적고 build → ask 한다. 넓히기 전에 물으면 멈추는지는 깨뜨린 표 「덧-넓히기 전에 넷째 질문」이 본다.
+- 일부러 깨뜨린 스키마 · 기대 열일곱(①~⑰)과 덧붙인 일곱이 저마다 정해 둔 말로 걸려야 한다. 검사기 손상(ID 중복 · 끝점 없음 · 방향 뒤집음)도 잡아야 한다.
 - 자가시험: 검증 하나를 늘 통과로 바꾼 사본으로 같은 시험을 돌려 적어도 하나가 실패해야 하고, 글자표 결함을 되살린 사본은 학생 조건에서 걸려야 한다.
 - 모든 랩 명령은 학생 조건(reference/session2_project_trials.STUDENT — UTF-8 모드 꺼짐 · cp949 파이프)으로 돈다.
 - 다른 자료(작은 도서 표)로도 build · ask가 돌고, 제공 코드에 이 자료의 이름이 박혀 있지 않은지 본다.
 - 실전반 폴더(data/new_unit/가 있음)면 끝 단계를 맞는 세 벌마다 돈다(practical_cases): add → 내 표 그대로 build → 기대 답을 고치기 전 ask(새 설비 줄만 결과에만) →
-  새 설비 몫을 더한 기대 답으로 ask(넷 같음) → 다섯째 질문(계통이 있는 표는 바로 같음, 없는 표는 「속성이 없어요」로 멈춘 뒤 넓혀 같음). add의 멈춤 셋도 본다.
+  새 설비 몫을 더한 기대 답으로 ask(넷 같음) → 다섯째 질문 · 기대 답과 (표에 계통이 없으면) 계통 속성을 한꺼번에 적고 build(넓혔으면 넓히기 전 → 뒤) → ask 5 같음 → 다섯 모두 같음. add의 멈춤 셋도 본다.
   --pair를 주면 두 과정 폴더의 차이(코딩랩 K-10 — 얹은 단계의 파일만)를 센다.
 """
 from pathlib import Path
@@ -252,12 +253,10 @@ def correct(starter, work, answers, label):
     verdicts = {n: q['verdict'] for n, q in s['questions'].items()}
     assert rc == 0 and verdicts == {'1': '같음', '2': '같음', '3': '같음'}, (label, verdicts, out[-2000:])
     record['ask_1_3'] = {n: [(v['value'], v['expected'], v['got']) for v in q['values']] for n, q in s['questions'].items()}
-    write_tables(folder, {'questions.csv': make()['questions.csv'] + [Q4[key]], 'expected.csv': expected_rows(answers, (1, 2, 3, 4))})
-    run(folder, 'build')
-    rc, out, s, _ = run(folder, 'ask', '4')
-    assert s['questions']['4']['verdict'] == '못 물음' and 'installed 속성이 없어요' in s['questions']['4']['reason'], (label, s, out[-1500:])
-    record['ask_4_before'] = s['questions']['4']['reason']
-    write_tables(folder, {'properties.csv': make('날짜')['properties.csv']})
+    # 08 — 새 질문이 오면 지금 표로 답할 수 있는지부터 보고, 기대 답 · 질문 표 넷째 줄과 모자란 설치일을 한 부탁으로 적은 판(가이드 08).
+    # 넓히기 전에 넷째 질문을 물으면 멈추는 랩 기능은 깨뜨린 표 「덧-넓히기 전에 넷째 질문」이 본다
+    write_tables(folder, {'properties.csv': make('날짜')['properties.csv'], 'questions.csv': make()['questions.csv'] + [Q4[key]],
+                          'expected.csv': expected_rows(answers, (1, 2, 3, 4))})
     rc, out, s, _ = run(folder, 'build')
     assert rc == 0 and s.get('passed'), (label, 'build after widen', out[-1500:])
     filled = f'{"Machine" if key == "d" else "Asset"} 4개 가운데 4개에 installed 값이 채워졌습니다'      # 08 넓히기 — 이미 있던 인스턴스에도 새 값이 들어간 것이 화면에 보인다
@@ -358,6 +357,8 @@ def broken_cases(answers):
         ('덧-식별자 지어냄', id_look(g) | {'expected.csv': id_expected(answers, fake=True)}, [('ask', '1', '다름'), ('problem', '1', '답의 값 「없는 것」이 근거 줄')]),
         ('덧-근거 여러 줄', g | {'expected.csv': expected_rows(answers, edit=lambda rows: [r if not (r[0] == 1 and r[1] == 'HYD-01' and '· TS1' in r[3]) else [*r[:3], 'sensors.csv · TS1'] for r in rows])},
          [('ask', '1', '같음'), ('problem', '1', '맞는 줄이 4개입니다')]),      # 근거를 못 찾은 것은 기대 답 표에서 볼 곳이지 답이 다른 것이 아니다
+        ('덧-넓히기 전에 넷째 질문', g | {'questions.csv': g['questions.csv'] + [Q4['g']], 'expected.csv': exp4},
+         [('ask', '1', '같음'), ('ask', '4', '못 물음'), ('reason', '4', 'installed 속성이 없어요 — 속성 표에 없는 속성입니다')]),
         ('덧-근거 빈칸으로 이음', g | {'expected.csv': expected_rows(answers, edit=spaced)},
          [('ask', '1', '같음'), ('ask', '2', '같음'), ('ask', '3', '같음'), ('clean', '1', ''), ('clean', '2', ''), ('clean', '3', '')]),
         ('덧-넣지 않고 물음', None, [('stale', '', '표를 고친 뒤 아직 넣지 않았어요')]),
@@ -551,25 +552,21 @@ def practical_cases(starter, work):
         rc_n, _, s_n, _ = run(folder, 'ask')
         coupling = next(v['got'] for v in s_n['questions']['3']['values'] if v['value'] == '커플링 탄성체')
         rec['새 설비 몫을 더한 기대 답'] = {'rc': rc_n, 'verdicts': {n: q['verdict'] for n, q in s_n['questions'].items()}, '커플링 탄성체를 쓰는 줄': coupling}
-        write_tables(folder, {'questions.csv': make('날짜')['questions.csv'] + [Q4[key], Q5[key]], 'expected.csv': expected_rows(five, (1, 2, 3, 4, 5))})
+        # 새 질문 — 지금 표로 답할 수 있는지부터 보고, 기대 답 · 질문 표 다섯째 줄과 (표에 계통이 없으면) 그 속성을 한 부탁으로 적은 판(가이드 실전 09 ⓑ)
+        widen = {'properties.csv': make('날짜')['properties.csv'] + [WIDEN5[key]]} if key in WIDEN5 else {}
+        write_tables(folder, {'questions.csv': make('날짜')['questions.csv'] + [Q4[key], Q5[key]], 'expected.csv': expected_rows(five, (1, 2, 3, 4, 5))} | widen)
+        rc_w, text_w, _, _ = run(folder, 'build')
+        total = len(DD.component_rows()) + DD.NEW_SIZE['components.csv']
+        widened = f'{WIDEN5[key][0]} {total}개 가운데 {total}개에 system 값이 채워졌습니다' in text_w if widen else None
         rc5, _, s5, _ = run(folder, 'ask', '5')
-        rec['ask 5'] = {'rc': rc5, 'verdict': s5['questions']['5']['verdict'], 'reason': s5['questions']['5'].get('reason', '')}
-        widened = None
-        if key in WIDEN5:
-            write_tables(folder, {'properties.csv': make('날짜')['properties.csv'] + [WIDEN5[key]]})
-            rc_w, text_w, s_w, _ = run(folder, 'build')
-            cls = WIDEN5[key][0]
-            widened = f'{cls} {len(DD.component_rows()) + DD.NEW_SIZE["components.csv"]}개 가운데 {len(DD.component_rows()) + DD.NEW_SIZE["components.csv"]}개에 system 값이 채워졌습니다' in text_w
-            rc5, _, s5, _ = run(folder, 'ask', '5')
-            rec['넓힌 뒤 ask 5'] = {'build': rc_w, '넓히기 전 → 뒤': widened, 'verdict': s5['questions']['5']['verdict']}
+        rec['ask 5'] = {'build': rc_w, '넓히기 전 → 뒤': widened, 'verdict': s5['questions']['5']['verdict'], 'reason': s5['questions']['5'].get('reason', '')}
         rc_all, _, s_all, _ = run(folder, 'ask')
         rec['ask 다섯'] = {n: q['verdict'] for n, q in s_all['questions'].items()}
         rec['ok'] = (rc == 0 and rec['add']['attached'] == DD.NEW_SIZE and rc2 == 0 and not any(rec['add 다시']['attached'].values())
                      and rc_b == 0 and s_b.get('passed') and grown and not rec['build']['지난 넓히기 카드']
                      and old == {'1': '같음', '2': '다름', '3': '다름', '4': '같음'} and only and all(x.startswith(code + ' | ') for x in only) and not missing
                      and rc_n == 0 and set(rec['새 설비 몫을 더한 기대 답']['verdicts'].values()) == {'같음'} and coupling == 5
-                     and (rec['ask 5']['verdict'] == '같음' if key not in WIDEN5 else
-                          rec['ask 5']['verdict'] == '못 물음' and 'system 속성이 없어요' in rec['ask 5']['reason'] and widened and rec['넓힌 뒤 ask 5']['verdict'] == '같음')
+                     and rc_w == 0 and (widened if widen else True) and rec['ask 5']['verdict'] == '같음'
                      and rc_all == 0 and rec['ask 다섯'] == {str(n): '같음' for n in (1, 2, 3, 4, 5)})
         out[label] = rec
     stops = {}
