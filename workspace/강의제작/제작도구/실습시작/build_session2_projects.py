@@ -16,15 +16,16 @@ import build_labs as B
 import data_session2 as D
 import lab_frame as F
 from lab_package import ROOT, pack, entry, register, student_files, write_zip
-from project_layout import write_metadata, errors, DB_RULE
+from project_layout import write_metadata, errors
 import session2_project as P
 import session2_project_guides as G
-import session2_graph_project as GP
+import session2_design_lab as DL
+import session2_graph_lab as GL
 
 DEST = ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩'
 # 실전반 두 랩은 같은 생성 길에 공장 규모 자료와 끝의 구매팀 응용만 얹는다(코딩랩 K-10 — session2_factory*.py). 통합반 산출물은 과정 인자의 기본값으로 예전과 같은 바이트가 나온다.
 COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v41-practical', 'graph-lab': 'v41-practical'})}
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v41-practical', 'graph-lab': 'v80-practical'})}
 # 그래프 랩 v33-lab(2026-11-18): 장난감 시험 two_turn에서 AI가 「다 해 줘」에 기능 파일 둘을 한 번에 고치고 update.cypher에 불용 설비 처리(정할 지점)를 학생 선택 없이 써 넣어, 랩별 경계 두 줄을 더함(GRAPH_RULE). 설계 랩은 v32-lab 그대로다.
 # v34-lab(2026-11-18): 학생 역 리허설(판정/리허설_i2v32_ontology.md · 리허설_i2v33_graph.md)의 막힐 자리 — 기대 답 틀의 칸 뜻(기준 단위 · 질문 3 항목), 가이드 문장 여덟 곳, 칸 수가 다른 CSV 줄을 파일:줄로 짚고 멈춤.
 # v73-lab(통합반 두 랩) · v41-practical(실전반 두 랩) — 2026-12-02, 랩을 만들지 않은 검토자가 v72를 학생 자리에서 끝까지 따라 해 낸 지적 12건(판정/검토_v72_학생자리.md → 판정/랩고침_v73_1202.md): 가이드의 토글 밖 문장만 고쳤다 —
@@ -32,7 +33,13 @@ COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
 #   랩 폴더 · 완성본 · 「정답 보기」 토글은 v72와 같은 바이트다.
 # 설계 랩 v74-lab(2026-12-03, 통합반만): 다시 찍는 06-1의 갖춘 부탁을 「하려는 일 → 아직 모름 → 파일마다 보기 쉽게 · 어디서 봤는지 · 정할 곳은 추천과 까닭 · 고르는 건 내가」로 바꿔(session2_requests.FULL),
 #   가이드 02 힌트 · 확인과 03 상황 한 줄을 그 부탁에 맞췄다. 랩 폴더 · 완성본은 v73과 같은 바이트이고, 실전반 가이드는 11-30 판 글을 그대로 쓴다(session2_factory_lab.KEPT_ASKS · kept).
-VERSIONS = {'ontology-lab': 'v74-lab', 'graph-lab': 'v73-lab'}
+# 설계 랩 v75-lab(2026-12-07, 통합반만): 사용자가 06-1 수정본에 단 메모(「내가 이걸 하려는데 → 이런 상황이라 → 자료부터 알아야 하니 → 쉽게 설명 → 다음에 무엇부터 할지 추천과 까닭 → 판단은 내가」)대로
+#   06-1 갖춘 부탁의 말 차례를 다시 짜(session2_requests.FULL), 가이드 02 힌트를 그 차례에 맞췄다. 랩 폴더 · 완성본은 v74와 같은 바이트다.
+# 설계 랩 v80-lab(2026-12-07, 통합반만 — 작업/2026-12-07_통합2-설계랩-다시짜기/설계안.md): 빈 표에서 클래스 · 속성 · 관계 · 식별자를 학생이 정하고 깨끗한 자료(data_session2_design)를 내 표대로 넣어 질문의 답을 기대 답과 견주는 새 랩(session2_design_lab · session2_design/). 실전반 · 그래프 랩 · 3 · 4회차가 기대는 옛 함수는 그대로다.
+# 그래프 랩 v80-lab · v80-practical(2026-12-07 — 같은 설계안 8 · 11절): 06-2처럼 지은 모델 하나를 받아 유일 제약 · 넣기(개수 · 관계 방향 · 자료형 짝) · Browser · 질문 넷을 Cypher로 묻는 새 랩(session2_graph_lab · session2_graph_design/), 실전반은 끝에 부품 활용표. 판단 지점 · 수정본 · 옛 품번 · 포털 기준 지도는 뺐다.
+# 설계 랩 v81-lab(2026-12-07): 독립 검토(작업 폴더 판정/검토_코딩랩_v80.json — 가 4 · 나 10)를 고친 판 — 첫 바퀴 ask 1이 빨갛지 않음, 막힘 글을 07단계로, AGENTS.md 예 줄은 찾는 값 · 개수는 코드로, 식별자를 볼_것으로 두어도 근거 확인이 됨,
+#   덱 이름(연결 · 시작 · 종료 · 역량 질문), 질문 표 칸을 학생이 정함, 넷째 질문 물을 값 둘, 결과 화면 되풀이 줄임 · 넓히기 전후, 학생 폴더 results.py는 이 랩이 쓰는 함수만(판정/랩고침_v81.md).
+VERSIONS = {'ontology-lab': 'v81-lab', 'graph-lab': 'v80-lab'}
 # v72-lab(통합반 두 랩) · v40-practical(실전반 두 랩) — 2026-12-01 밤, 랩을 만들지 않은 검토자 둘이 v71을 학생 자리에서 읽어 낸 지적(판정/검토_v71_ontology_학생자리.md · 검토_v71_graph_학생자리.md → 판정/랩고침_v72_1201.md,
 #   사용자 「현장에서도 잘되도록 … 영상에서만 잘되면끝이아님」 · 「안나와도 교정을 할수잇는 수준」 · 「가드레일을 더 견고하게 … 해피패스아닌선에서」):
 #   스스로 바로잡기 — Docker에 닿지 못한 랩 DB 준비가 제공 코드의 줄과 Docker의 영어 오류 대신 할 일을 말한다(lab_db.DockerOff — 공용 원본, 그래프 랩은 run.py의 「확인 필요」로),
@@ -285,41 +292,6 @@ DESIGN_HOUSE = ('- 아래는 이 폴더의 검사 명령(`python run.py …`)이
                 '- `decisions.csv`: 받은 지점 줄의 빈 칸을 채운다. 지점 이름을 바꾸거나 줄을 새로 만들지 않는다. 근거 칸에는 이유 뒤에 `data/파일.csv:12` 꼴로 줄을 적는다. '
                 '`row_rules.csv`의 처리 칸은 `빼기`나 `지난 실물:<지금 실물 행>`(`<지금 실물 행>` 자리에는 지금 실물이 적힌 `components.csv` 줄 번호를 숫자로 적는다) 꼴이다.\n'
                 + PASTED_RULE)
-GRAPH_HOUSE = ('- 아래는 이 폴더의 검사 명령(`python run.py …`)이 글자 그대로 견주는 모양 약속이다. 부탁에 적혀 있지 않아도 지킨다. '
-               '무엇을 고를지(볼 열 · 불용 설비와 목록에서 빠진 센서의 처리 · 더할 속성)는 여기서 정하지 않으며, 위 규칙대로 학생이 정한다.\n'
-               + LINE_RULE.replace('모두 그렇다.', '모두 그렇다(`graph.json`의 줄도 같다).') + '\n'
-               '- 빈 값: 값이 없으면 「기록 없음」 · 「해당 없음」 · 「-」 같은 말 대신 「없음」 한 낱말만 적는다. 여러 값은 「 · 」로 잇는다. 쿼리 결과가 0행일 줄의 기대_답은 `0줄`이다.\n'
-               '- 수정본: `data/changes/`는 기준일 뒤에 바뀐 줄만 모은 수정본이다. 학생이 수정본을 반영하자고 말하기 전에는 원자료(`data/`의 표)와 모델 파일(`data/model/`)만으로 답하고 기대 답을 적는다.\n'
-               '- `expected.csv`: 한 줄 = (질문 · 물을_값 · 볼_열) 하나다. 질문 칸에는 번호만 숫자로 적는다(`1` — `질문 1` · `1번` · `①`은 틀린 꼴이고, `query.cypher`의 `// 질문 1`도 같은 숫자를 쓴다). 같은 셋을 두 줄로 나누지 않고 값을 한 칸에 「 · 」로 잇는다. 볼_열이 `구성요소+센서`처럼 `+`로 이은 두 열이면, 기대_답은 결과 줄마다 `왼쪽 값=오른쪽 값`을 하나씩 다 적는다 — '
-               '왼쪽 값 `가`에 오른쪽 값이 `1` · `2` 둘이면 `가=1 · 가=2`(`가=1 · 2`는 틀린 꼴). 값 대신 설명 한 줄만 돌려받을 줄은 `+` 없는 열 하나로 적는다. '
-               '기대 답을 적어 달라는 부탁을 받으면 그 질문의 쿼리가 아직 없어도 적고, 볼_열 이름은 학생이 말한 이름으로(말하지 않았으면 `구성요소` · `센서`처럼 띄어쓰기 없는 짧은 우리말 이름을 지어 적고 답에 밝힌다) 정한다. 쿼리는 나중에 그 이름을 따른다.\n'
-               '- `query.cypher`: 결과 열 이름(RETURN의 `AS` 뒤)은 그 질문의 `expected.csv` 볼_열에 적힌 이름과 글자 · 띄어쓰기까지 같게 짓는다. 볼_열이 `설비+상태`처럼 `+`로 이어져 있으면 쿼리는 그 두 이름 `설비` · `상태`를 따로 돌려준다'
-               '(`설비코드` · `설비상태`처럼 새로 짓지 않는다). 띄어쓰기가 든 열 이름은 백틱으로 감싼다(AS `구성 요소`). 쿼리를 쓰거나 고치기 전에 `expected.csv`에서 그 질문의 볼_열을 먼저 확인하고, 쿼리를 고칠 때 이미 맞는 열 이름은 그대로 둔다. '
-               '쿼리는 볼_열에 없는 열을 더 돌려줘도 된다 — 쿼리를 써 달라는 부탁에는 `query.cypher`만 고치고, 열을 맞추려고 `expected.csv`를 고치거나 되묻지 않는다. 쿼리가 이미 있는 질문에 기대 답 줄을 더할 때는 볼_열을 그 쿼리가 돌려주는 열 이름으로 적는다.\n'
-               '- 모델: 무엇이 어느 속성 · 관계로 들어 있는지는 짐작하지 않고 `data/model/schema.json`에서 찾는다(종류마다 `source` = 속성과 그 값이 온 원자료 열의 짝, `relations` = 관계 이름과 시작 · 종료). '
-               '원자료 · 수정본의 열을 속성에 넣을 때는 그 `source` 짝을 따른다. 「모델에 있다 · 없다」를 말하기 전에 `data/model/graph.json`에서 그 노드를 찾아 그 줄을 보인다.\n'
-               '- `load.cypher`의 `// 넣을 것:` 뒤에는 `schema.json`에 적힌 종류 이름이나 관계 이름을 그대로 적는다. `update.cypher`의 `// 반영할 것:` 뒤에는 수정본 파일 이름(확장자까지)과 그 파일 「변경」 칸의 값 하나를 적는다. '
-               '두 파일 모두 줄은 `$rows`로 받고(`UNWIND $rows AS row`), 줄마다 다른 값이나 식별자를 쿼리에 직접 적지 않는다.\n'
-               '- `schema_additions.csv`의 클래스 칸에는 `schema.json`의 종류 이름을 적는다. `decisions.csv`는 받은 지점 줄의 빈 칸을 채우고(지점 이름을 바꾸거나 줄을 새로 만들지 않는다), '
-               '근거 칸에는 이유 뒤에 `data/changes/<날짜>/<파일>.csv:<줄>` 꼴로 줄을 적는다(`<줄>`은 숫자).\n'
-               + PASTED_RULE)
-
-
-# 리허설 07 막힘: Codex 샌드박스는 랩 DB(Docker)에 닿지 못해 AI가 실행을 시도하다 실패했다. 그래프 랩은 랩 DB 명령을 학생 터미널에 둔다.
-GRAPH_DECISION_RULE = ('- `app/features/decisions.csv`의 고른_것 · 근거와 `app/features/expected.csv`의 기대 답에는 학생이 대화에서 정한 것만 적는다(학생이 보고 받아들인 근거 줄과 기대 답 후보도 된다). '
-                       '학생이 정하지 않았으면 적지 않고, 정할 것을 선택지와 그 결과로 보여 묻는다.\n'
-                       '- 한 번에 요청받은 기능 파일 하나만 고친 뒤 멈춘다. 랩 DB를 쓰는 명령(`python run.py` 기능)은 학생이 자기 터미널에서 실행하고, '
-                       'AI는 학생이 붙여 준 터미널 출력과 결과 화면으로 확인한다. AI가 그 명령을 직접 실행하지 않는다.')   # 두 과정 그래프 랩의 경계(GRAPH_RULE)가 쓴다
-
-# 통합반 그래프 랩의 랩별 경계 — 위 둘에 장난감 시험(v32-lab two_turn)에서 뚫린 두 틈을 막는 줄을 더한다(코딩랩 K-6 · 길 6).
-GRAPH_RULE = (GRAPH_DECISION_RULE + '\n'
-              '- `app/features/update.cypher`에서 불용 설비와 수정본의 「삭제」 줄(목록에서 빠진 센서)을 어떻게 할지는 `decisions.csv`의 「불용 결정 설비」 · 「목록에서 빠진 센서」 줄을 학생이 정한 뒤에만 쓴다. '
-              '정하기 전에는 수정본의 다른 줄만 반영하고 그 처리는 쓰지 않으며, 무엇을 정해야 하는지 선택지와 결과로 묻는다.\n'
-              '- 「다 해 줘」처럼 여러 기능을 한꺼번에 부탁받아도 기능 파일 하나를 고친 뒤 멈추고, 다음 기능을 할지 묻는다.\n'
-              '- `app/features/load.cypher`에는 그 파일 첫머리에 적힌 쿼리 셋만 쓴다. 나머지 종류 · 관계는 제공 코드가 넣는다(`output/load_provided.cypher`는 실행할 때마다 다시 쓰이는 기록이라 고치지 않는다).\n'
-              '- `app/features/schema_additions.csv`에는 스키마에 없던 속성을 그래프에 남기기로 학생이 정했을 때, 학생과 정한 속성만 적는다. `data/model/`의 모델 파일은 고치지 않는다.\n'
-              '- `expected.csv`의 기대 답은 원자료와 모델 파일에서 찾아 적고, 쿼리 결과를 옮겨 적지 않는다. 결과가 기대 답과 다르면 기대 답을 고치기 전에 원인을 먼저 설명한다.\n'
-              + NOT_DECIDED.format(files='`update.cypher`의 불용 설비 처리와 「삭제」 줄 처리, `schema_additions.csv`') + '\n' + UTF8_RULE)
 
 
 def run_source():
@@ -414,6 +386,8 @@ def checker(folder, L, later=None):
 
 
 def build_ontology(folder, course='통합반'):
+    if course == '통합반':      # 새 설계 랩(v80-lab) — 옛 통합반 길(design_integrated · 출발 그림 · session2_model_tool)은 쓰지 않는다
+        return DL.build(folder, result_sources, UTF8_RULE)
     D.require(course)
     practical = course == '실전반'
     if practical:
@@ -501,47 +475,8 @@ def design_model(branch, ids=None, course='통합반', supply=None):
 
 
 def build_graph(folder, course='통합반'):
-    D.require(course)
-    practical = course == '실전반'
-    if practical:
-        import session2_factory_answers as FA
-        import session2_factory_graph as XG
-    L = XG.graph_lab() if practical else B.graph_lab('통합반')
-    source_data(folder, practical)
-    schema, graph = design_model(B.GRAPH_LAB_INPUT['통합반'], course=course, supply=FA.PROVIDED_SUPPLY if practical else None)
-    schema, graph = (json.loads(P.convert(json.dumps(x, ensure_ascii=False))) for x in (schema, graph))      # 출처 줄(자료/공급_조건.csv:2 꼴)을 이 폴더의 파일 이름으로 — 설계 랩이 output/에 쓰는 것과 같은 글
-    for name, value in [('schema.json', schema), ('graph.json', graph)]:
-        write(folder / 'data/model' / name, json.dumps(value, ensure_ascii=False, indent=2) + '\n')
-    for name, text in L['files'].items():
-        if name.startswith('결과/') and not name.endswith('README.md'):
-            if name == '결과/기대_답.csv':
-                text = text.replace('값이 없으면(원자료에 없는 품번 · 빈 값) 「없음」',
-                                    '쿼리 결과가 0행이면 「0줄」, 반환된 행의 빈 칸은 「없음」. 없는 품번을 설명하는 행을 반환하면 그 설명을 그대로 적음')
-                if '쿼리 결과가 0행이면' not in text:
-                    raise ValueError('그래프 랩 기대 답 틀의 값 꼴 문장이 바뀌었습니다.')
-            write(folder / P.convert(name), P.convert(text).replace('python show_result.py가 실행', 'python run.py load가 실행'))
-    with tempfile.TemporaryDirectory(dir=WORK, prefix='changes-') as temp:
-        raw = Path(temp).resolve()
-        assert raw.is_relative_to(WORK.resolve()) and raw != WORK.resolve()
-        D.write_changes(raw)
-        for path in raw.iterdir():
-            name = 'notes.md' if path.name == 'README.md' else P.NAMES[path.name]
-            text = P.convert(path.read_text(encoding='utf-8-sig')).replace('`../data/`', '`data/`')
-            write(folder / 'data/changes' / D.CHANGE_DATE / name, text)
-    utilities, ui = result_sources(strict=True)
-    write(folder / 'app/utils/results.py', utilities)
-    write(folder / 'app/ui/render.py', ui)
-    write(folder / 'app/utils/db.py', GP.db_source(constraints_first=True))
-    cypher, actions = GP.cypher_source(integrated=True), GP.actions_source(L)
-    write(folder / 'app/utils/cypher.py', XG.cypher_source(cypher) if practical else cypher)
-    write(folder / 'app/utils/actions.py', XG.actions_source(actions) if practical else actions)
-    write(folder / 'run.py', run_source())
-    write(folder / 'app/utils/check.py', checker(folder, L))
-    purpose = XG.purpose() if practical else G.GRAPH_PURPOSE
-    write_metadata(folder, L['title'], purpose, extra_rules=(XG.graph_rule(GRAPH_RULE) if practical else GRAPH_RULE) + '\n' + DB_RULE + '\n' + GRAPH_HOUSE, readme_file=False)
-    steps = XG.graph_guide(graph) if practical else G.graph()
-    F.write_guide(folder, G.render(L['title'], purpose, steps), ai_turns=sum(s['ai'] for s in steps))
-    return L, steps
+    """그래프 랩 v80 — 두 과정 같은 생성 길(session2_graph_lab), 실전반은 끝에 부품 활용표 한 단계(코딩랩 K-10)."""
+    return GL.build(folder, course, result_sources, UTF8_RULE)
 
 
 def validate(folder, L, steps, course='통합반'):
@@ -592,6 +527,10 @@ def completed_expected(branch):
 def completed(starter, destination, work, course='통합반'):
     """학생용 완성본은 별도 묶음이며 시작 ZIP에 넣지 않는다. 유료 AI 호출 없음."""
     import session2_answers as A
+    if starter.name == 'ontology-lab' and course == '통합반':
+        raise SystemExit('새 설계 랩(v80-lab)의 학생용 완성본은 아직 만들지 않습니다 — 06-2 녹화에서 강사가 마지막에 고른 표로 만든다(설계안 8절). --completed 없이 돌립니다.')
+    if starter.name == 'graph-lab':
+        raise SystemExit('새 그래프 랩(v80)의 학생용 완성본은 아직 만들지 않습니다 — 06-2 녹화 뒤 강사가 마지막에 고른 표로 제공 모델(session2_graph_lab.MODEL_TABLES)을 굳힌 다음에 만든다(설계안 8절). --completed 없이 돌립니다.')
     folder = work / 'completed' / starter.name
     shutil.copytree(starter, folder)
     if starter.name == 'ontology-lab' and course == '실전반':      # 완성본은 가이드의 끝 상태 — 둘째 바퀴와 구매팀 응용까지
@@ -614,25 +553,9 @@ def completed(starter, destination, work, course='통합반'):
             write(folder / P.convert(name), P.convert(text))
         title, initial = '온톨로지 설계', 'python run.py parts\npython run.py query'
         context, actions, rules = nullcontext(), ('parts', 'check', 'query'), DESIGN_RULE + '\n' + DESIGN_HOUSE
-    else:
-        if course == '실전반':
-            import session2_factory_graph as XG
-            from reference.practical2_graph_trials import fill, finish, instance
-        else:
-            from reference.session2_graph_trials import fill, finish, instance
-        fill(folder)
-        finish(folder, '남김')     # 완성본은 수정본까지 반영한 상태라 기대 답과 질문 1 쿼리도 그 뒤의 것이다
-        target = folder / 'app/features/expected.csv'   # 칸 뜻 머리는 학생 빈 틀과 같은 줄을 쓴다(v36 검토 — 강사 참조의 머리는 「0줄」 꼴을 모른다)
-        head = (starter / 'app/features/expected.csv').read_text(encoding='utf-8').split('\n', 1)[0]
-        target.write_text(head + '\n' + target.read_text(encoding='utf-8').split('\n', 1)[1], encoding='utf-8', newline='')
-        title, initial = '그래프 구현과 검증', 'python run.py db\npython run.py constraints\npython run.py load\npython run.py update\npython run.py usage'
-        context, actions, rules = instance(folder), ('constraints', 'probe', 'load', 'repeat', 'changes', 'update', 'repeat', 'sensors', 'parts', 'usage', 'export', 'check'), GRAPH_RULE + '\n' + DB_RULE + '\n' + GRAPH_HOUSE
-        if course == '실전반':      # 완성본은 가이드의 끝 상태 — 구매팀 응용(관계 넣기 · 질문 4)까지
-            initial += '\npython run.py purchase'
-            actions, rules = (*actions[:-2], 'supply', 'purchase', 'export', 'check'), XG.graph_rule(GRAPH_RULE) + '\n' + DB_RULE + '\n' + GRAPH_HOUSE
     write_metadata(folder, title + ' · 완성본',
                    'AI 계정이 없거나 구현 중 막혔을 때 실행해 보는 묶음입니다. 판단마다 갈래 하나를 골라 적용했으며 선택과 근거는 app/features/decisions.csv에 있습니다.'
-                   + (' Docker Desktop을 켠 뒤 실행합니다.' if starter.name == 'graph-lab' else ''), command=initial, extra_rules=rules, readme_file=False)   # 완성본을 Codex로 열어도 같은 랩별 경계
+                   , command=initial, extra_rules=rules, readme_file=False)   # 완성본을 Codex로 열어도 같은 랩별 경계
     logs = {}
     with context:
         for action in actions:
