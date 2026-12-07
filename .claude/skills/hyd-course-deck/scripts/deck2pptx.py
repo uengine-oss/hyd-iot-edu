@@ -652,8 +652,7 @@ def render_cover(sl, s: Slide, _page):
     add_text(sl, MX - 0.1, 2.62, 9.2, 2.1, "\n".join(lines), 40, WHITE, bold=True, hi_color=SKY_ON_DARK,
              name="표지 제목(한 줄을 넘으면 ` / `로 끊을 자리를 정한다)", slide_no=s.no, max_lines=len(lines))
     if s.fields.get("부제"):
-        add_text(sl, MX - 0.1, 4.82, 9.2, 0.8, s.fields["부제"].replace(" / ", "
-"), 19, COVER_SUB,
+        add_text(sl, MX - 0.1, 4.82, 9.2, 0.8, s.fields["부제"].replace(" / ", "\n"), 19, COVER_SUB,
                  name="표지 부제(두 줄이면 ` / `로 끊을 자리를 정한다)", slide_no=s.no, max_lines=2)
     logo = sl.shapes.add_picture(pic_src(svg_png(LOGO, WHITE, "logo-uengine", 1.2)), Inches(8.0), Inches(6.2),
                                  width=Inches(1.45))
