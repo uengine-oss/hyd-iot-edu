@@ -13,10 +13,11 @@ python build_session2_projects.py graph --apply [--course 실전반]
 넣기 화면은 그림 하나, 질문 답은 기대 답과 같은 차례로 나란히, 07 모델은 session2_schema. 옛 판(v83 · v84 · v90)의 기록은 git 이력에 있다.
 v92 — 멈춤 ② 시험에서 고친 판: 공통 규칙 다섯째 줄(PowerShell 파이프가 한글을 ?로 바꾼다 — 감독 결정), 기대 답 부탁에 한 줄의 단위 · 원자료 글자 그대로 · | 나눔을 분명히,
 표의 머리 줄 한글이 ?로 바뀌었을 때 그렇다고 알림.
-v93 — 공통 규칙 넷째 줄에 「묻지 말고 다 만들어 줘」와 「묻지 말라고 해도 되묻는다」(장난감 시험 v92 설계 랩 one_turn에서 Codex가 그 말을 범위를 정한 말로 읽고 표를 다 채움).
-v94 — 넷째 줄에 「정할 것은 범위만이 아니라 결과의 내용, AI가 내놓은 선택지 · 권장안을 까닭 없이 고르는 말도 정한 것이 아니다」(v93 그래프 랩 two_turn에서
-Codex가 범위를 선택지로 내고 「권장안대로」를 그 선택으로 받아 다 채움). 기대 답 부탁에 「data 폴더 바로 아래 표 넷에서」(실전반에서 Codex가 나중에 받은 설비 자료까지 섞음),
-질문 표의 출발에 < · >가 없고 질문 글에 「먼저 · 이전 · 이하」 같은 말이 있으면 실행기가 그 뜻으로 읽고 그렇게 읽었다고 보임(바꾼 부탁 시험에서 Codex가 출발에 Asset.installed만 적음).
+v95 — 공통 규칙 넷째 줄은 v92 문장 그대로(v93 · v94에서 장난감 시험이 「묻지 말고 다 만들어 줘」 · 「권장안대로」로 비켜 갈 때마다 늘린 문장은 코딩랩 K-6 · 감독 결정대로 되돌림).
+기대 답 부탁에 「data 폴더 바로 아래 표 넷에서」(실전반에서 Codex가 나중에 받은 설비 자료까지 섞음), 질문 표의 출발에 < · >가 없고 질문 글에 「먼저 · 이전 · 이하」 같은 말이
+있으면 실행기가 그 뜻으로 읽고 그렇게 읽었다고 보임(바꾼 부탁 시험에서 Codex가 출발에 Asset.installed만 적음). 학생 역 리허설 v91에서 고친 것: 기대 답 한 줄의 값들이 꺼낸 답 한 줄의
+값들을 모두 품으면(물은 설비 코드를 더 적은 줄) 서로만 맞을 때 한 줄에 나란히, 설계 02 힌트의 개수는 코드로 센 값 · 예 줄은 찾는 값으로, 설계 03 물을 값은 결과 화면의 표에서도,
+그래프 04는 초안이 처음부터 맞으면 그대로 적게, 그래프 05 확인에 설비는 앞 단계에서 남긴 HYD-01을 찾아 써서 3개.
 옛 3회차 생성기(build_session3_lab.py)가 쓰던 옛 2회차 함수(NOT_DECIDED · design_model · result_sources · run_source)는 3회차를 통째로 새로 짤 예정이라 지웠다 — 그 생성기는 지금 돌지 않는다.
 """
 from pathlib import Path
@@ -29,8 +30,8 @@ from project_layout import errors
 import session2_design_lab as DL
 import session2_graph_lab as GL
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v94-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v94-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v95-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v95-practical')}
 LABS = {'ontology': DL.build, 'graph': GL.build}
 WORK = ROOT / '작업/검사/session2-projects'      # --apply가 사본을 짓는 자리(끝나면 지운다)
 

@@ -163,10 +163,36 @@ def align(expected, result):
         for text in texts:
             key = tuple(sorted(x for x in (D.squash(c) for c in re.split(r'[|,/·;:]', text)) if x))
             groups.setdefault(key, ([], []))[side].append(text)
+    join_contained(groups)
     out = []
     for left, right in sorted(groups.values(), key=lambda g: natural((g[1] or g[0])[0])):      # 꺼낸 답의 칸 차례로 늘어놓는다
         out += [(left[i] if i < len(left) else '', right[i] if i < len(right) else '') for i in range(max(len(left), len(right)))]
     return out
+
+
+def join_contained(groups):
+    """한쪽에만 남은 줄 가운데, 한쪽 줄의 값들이 다른 쪽 줄의 값들에 모두 들어 있는 짝(기대 답에 물은 설비 코드를 하나 더 적은 줄처럼)을 한 줄에 놓는다.
+    서로만 그렇게 맞고 줄 수도 같을 때만 놓고, 여럿과 걸치면 홀로 둔다. groups는 {값 묶음: ([기대 답 줄], [꺼낸 답 줄])}이고 그 자리에서 고친다."""
+    def lonely(side):
+        return [k for k, g in groups.items() if g[side] and not g[1 - side]]
+
+    def inside(a, b):
+        return set(a) <= set(b) or set(b) <= set(a)
+
+    for side in (1, 0):      # 꺼낸 답 줄 묶음 하나에 기대 답 줄 묶음 여럿이 들어맞는 꼴, 그다음 거꾸로
+        for key in lonely(side):
+            others = lonely(1 - side)
+            mates = [k for k in others if inside(k, key)]
+            rows = list(groups[key][side])
+            if not mates or sum(len(groups[k][1 - side]) for k in mates) != len(rows):
+                continue
+            if any(sum(inside(k, other) for other in lonely(side)) != 1 for k in mates):
+                continue
+            for k in mates:
+                take = len(groups[k][1 - side])
+                groups[k][side].extend(rows[:take])
+                rows = rows[take:]
+            del groups[key]
 
 
 def natural(text):

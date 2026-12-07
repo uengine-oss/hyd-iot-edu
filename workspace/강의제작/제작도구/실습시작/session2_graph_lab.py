@@ -137,18 +137,18 @@ def steps(practical=False):
                      CYPHER("CREATE (:Asset {id: 'HYD-01'})"), CYPHER("CREATE (:Asset {id: 'HYD-01'})"), CYPHER('MATCH (a:Asset) RETURN count(a)')),
           check=G.ok('첫 CREATE는 노드를 만들고, 같은 쿼리를 한 번 더 실행하면 Neo4j가 이미 같은 id의 노드가 있다는 오류를 내며, 설비 노드는 1개만 남으면 됩니다. 남은 노드는 넣는 쿼리가 MERGE로 찾아 씁니다.'), ai=1),
         S('넣는 쿼리 초안 받고 다듬기', [G.plan(
-            '받은 모델대로 노드와 연결선을 넣는 쿼리를 Codex에게 초안으로 받아, 이론의 기준으로 따져 고친 판만 `load.cypher`에 적게 한다.',
+            '받은 모델대로 노드와 연결선을 넣는 쿼리를 Codex에게 초안으로 받아 이론의 기준으로 따져 보고, 내가 정한 판만 `load.cypher`에 적게 한다.',
             ['넘어오는 줄의 이름과 칸을 첫 단계에서 봤다', '`load.cypher`는 비어 있다'],
             ['초안은 파일에 적지 말고 대화로 받자', '따질 것: 레이블 · 관계 이름이 모델과 같은가 · CREATE인가 MERGE인가 · MERGE의 패턴에 식별자만 적었나 · 화살표 방향이 모델과 같은가 · 날짜라고 적은 값을 날짜로 넣는가',
-             '고칠 곳과 까닭을 평소 말로 전해 고친 판을 적게 하자'])],
-          asks=(LOAD_DRAFT, LOAD_PICK), check=G.ok('`load.cypher`에 내가 말한 대로 고친 쿼리가 적혀 있으면 됩니다.'), ai=2),
+             '고칠 곳은 까닭과 함께 평소 말로 전하고, 고칠 곳이 없으면 그대로 적게 하자'])],
+          asks=(LOAD_DRAFT, LOAD_PICK), check=G.ok('따질 것마다 초안이 맞는지 내 말로 말할 수 있고, `load.cypher`에 내가 정한 쿼리가 적혀 있으면 됩니다.'), ai=2),
         S('넣고 들어간 것 확인하기', [G.plan(
             '넣는 쿼리를 랩 DB에 보내고, 「넣었다」와 「다 들어갔다」가 같은지 Neo4j가 돌려준 개수와 Browser 쿼리로 본다.',
             ['제약을 걸었고 `load.cypher`가 있다'],
             ['아래 명령의 출력에서 쿼리마다 만든 노드 · 관계 수가 넘긴 줄 수와 맞는가?',
              'Browser에서 구성 요소 노드를 세어 `components.csv`의 줄 수와 견주자',
              '설치일이 날짜로 들어갔는지 `valueType`으로 보자'], ai=False)],
-          extra=then('python run.py load', G.ok('Neo4j가 오류 없이 쿼리마다 만든 노드 · 관계 수를 돌려주면 됩니다.'),
+          extra=then('python run.py load', G.ok('Neo4j가 오류 없이 쿼리마다 만든 노드 · 관계 수를 돌려주면 됩니다. 설비는 앞 단계에서 남긴 HYD-01을 찾아 쓰므로 3개를 만듭니다.'),
                      CYPHER('MATCH (c:Component) RETURN count(c)'), CYPHER('MATCH (a:Asset) RETURN a.code, a.installed, valueType(a.installed)')),
           check=G.ok('Browser에서 센 구성 요소 수가 `components.csv`의 줄 수(35)와 같고, 설치일의 값 종류가 `DATE NOT NULL`(날짜)로 나오면 됩니다.'), ai=0),
         S('그래프 보고 MATCH · WHERE 쳐 보기', [G.plan(
