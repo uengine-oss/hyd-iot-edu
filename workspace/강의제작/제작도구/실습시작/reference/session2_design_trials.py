@@ -40,6 +40,7 @@ Sensor,tag,태그,글자,예,
 Sensor,measures,재는것,글자,예,
 Sensor,normal,정상값,수,예,
 Sensor,limit,한계,수,아니오,
+Sensor,limitType,한계구분,글자,아니오,
 Part,partNo,품번,글자,예,
 Part,name,품명,글자,예,
 ''',
@@ -50,9 +51,9 @@ USES_PART,Component,Part,N:1,components.csv,설비코드 + 구성요소,교체�
 ''',
     'questions.csv': '''번호,질문,출발,물을_값,따라갈_관계,조건,볼_것,까닭
 1,,Asset.code,HYD-01 | HYD-04,"HAS_COMPONENT, HAS_SENSOR",,Component.name | Sensor.tag,
-2,,Sensor.measures,유온 | 토출 압력,HAS_SENSOR · HAS_COMPONENT,,Asset.code | Asset.model | Sensor.tag | Sensor.normal | Sensor.limit,
+2,,Sensor.measures,유온 | 토출 압력,HAS_SENSOR · HAS_COMPONENT,,Asset.code | Asset.model | Sensor.tag | Sensor.normal | Sensor.limit | Sensor.limitType,
 3,,Part.name,커플링 탄성체 | 펌프 축 씰 키트(고온형 FKM),USES_PART · HAS_COMPONENT,,Asset.code | Component.name,
-4,,Asset.installed 이전,2020-01-01 | 2021-01-01,HAS_COMPONENT · HAS_SENSOR,Sensor.limit IS NOT NULL,Asset.code | Sensor.tag | Sensor.limit,
+4,,Asset.installed 이전,2020-01-01 | 2021-01-01,HAS_COMPONENT · HAS_SENSOR,Sensor.limit IS NOT NULL,Asset.code | Sensor.tag | Sensor.limit | Sensor.limitType,
 ''',
     'practical': ('Component,group,계통,글자,예,\n',
                   '5,,Asset.code,{v0} | {v1},HAS_COMPONENT · HAS_SENSOR,Component.group = {g},Component.name | Sensor.tag | Sensor.measures,\n'),
@@ -73,6 +74,7 @@ Sensor,tag,태그,글자,예,
 Sensor,kind,재는것,글자,예,
 Sensor,normal,정상값,숫자,예,
 Sensor,limit,한계,숫자,아니오,
+Sensor,direction,한계구분,문자,아니오,
 Model,name,모델,글자,예,
 SparePart,no,품번,글자,예,
 SparePart,title,품명,글자,예,
@@ -85,9 +87,9 @@ NEEDS,Unit,SparePart,N:1,components.csv,설비코드+구성요소,품번,
 ''',
     'questions.csv': '''번호,질문,출발,물을 값,따라갈 관계,조건,볼 것,까닭
 질문 1,,Equipment.code,HYD-01 | HYD-04,PART_OF → MOUNTED_ON,,Sensor.tag | Unit.label,
-질문 2,,Sensor.kind,유온 | 토출 압력,MOUNTED_ON → PART_OF → OF_MODEL,,Sensor.tag | Equipment.code | Model.name | Sensor.limit | Sensor.normal,
+질문 2,,Sensor.kind,유온 | 토출 압력,MOUNTED_ON → PART_OF → OF_MODEL,,Sensor.tag | Equipment.code | Model.name | Sensor.direction | Sensor.limit | Sensor.normal,
 질문 3,,SparePart.title,커플링 탄성체 | 펌프 축 씰 키트(고온형 FKM),NEEDS → PART_OF,,Unit.label | Equipment.code,
-질문 4,,Equipment.since 보다 이른,2020-01-01 | 2021-01-01,PART_OF → MOUNTED_ON,Sensor.limit 비어 있지 않음,Sensor.limit | Sensor.tag | Equipment.code,
+질문 4,,Equipment.since 보다 이른,2020-01-01 | 2021-01-01,PART_OF → MOUNTED_ON,Sensor.limit 비어 있지 않음,Sensor.direction | Sensor.limit | Sensor.tag | Equipment.code,
 ''',
     'practical': ('Unit,system,계통,글자,예,\n',
                   '질문 5,,Equipment.code,{v0} | {v1},PART_OF → MOUNTED_ON,Unit.system = {g},Unit.label | Sensor.tag | Sensor.kind,\n'),
@@ -146,12 +148,12 @@ def truth(folder, practical):
     for code in ('HYD-01', 'HYD-04'):
         answers[(1, code)] = [(s['붙은곳'], s['태그']) for s in on if s['설비코드'] == code]
     for what in ('유온', '토출 압력'):
-        answers[(2, what)] = [(s['설비코드'], model[s['설비코드']], s['태그'], s['정상값'], s['한계']) for s in on if s['재는것'] == what]
+        answers[(2, what)] = [(s['설비코드'], model[s['설비코드']], s['태그'], s['정상값'], s['한계'], s['한계구분']) for s in on if s['재는것'] == what]
     for name in ('커플링 탄성체', '펌프 축 씰 키트(고온형 FKM)'):
         numbers = {p['품번'] for p in part if p['품명'] == name}
         answers[(3, name)] = [(c['설비코드'], c['구성요소']) for c in comp if c['교체부품'] in numbers and c['설비코드'] in model]
     for day in ('2020-01-01', '2021-01-01'):
-        answers[(4, day)] = [(s['설비코드'], s['태그'], s['한계']) for s in on if installed[s['설비코드']] < day and s['한계'] != '']
+        answers[(4, day)] = [(s['설비코드'], s['태그'], s['한계'], s['한계구분']) for s in on if installed[s['설비코드']] < day and s['한계'] != '']
     if practical:
         group = {(c['설비코드'], c['구성요소']): c['계통'] for c in comp}
         for code in DL.DD.NEW_VALUES:
@@ -246,7 +248,7 @@ def raw_truth(folder, practical):
     comps = {(c['설비코드'], c['구성요소']) for c in comp}
     on = [s for s in sen if (s['설비코드'], s['붙은곳']) in comps]
     out = {(1, code): [(s['붙은곳'], s['태그']) for s in on if s['설비코드'] == code] for code in ('HYD-01', 'HYD-04')}
-    out.update({(2, w): [(s['설비코드'], model[s['설비코드']], s['태그'], s['정상값'], s['한계']) for s in on if s['재는것'] == w] for w in ('유온', '토출 압력')})
+    out.update({(2, w): [(s['설비코드'], model[s['설비코드']], s['태그'], s['정상값'], s['한계'], s['한계구분']) for s in on if s['재는것'] == w] for w in ('유온', '토출 압력')})
     return out
 
 

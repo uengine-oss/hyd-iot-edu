@@ -13,6 +13,8 @@ python build_session2_projects.py graph --apply [--course 실전반]
 넣기 화면은 그림 하나, 질문 답은 기대 답과 같은 차례로 나란히, 07 모델은 session2_schema. 옛 판(v83 · v84 · v90)의 기록은 git 이력에 있다.
 v92 — 멈춤 ② 시험에서 고친 판: 공통 규칙 다섯째 줄(PowerShell 파이프가 한글을 ?로 바꾼다 — 감독 결정), 기대 답 부탁에 한 줄의 단위 · 원자료 글자 그대로 · | 나눔을 분명히,
 표의 머리 줄 한글이 ?로 바뀌었을 때 그렇다고 알림.
+v98 — 감독 멈춤 ② 판정(2026-12-08): 한계에 방향(한계구분 — 상한 · 하한, 글자, 필수 아님)을 함께 둔다. 06-2 속성 고르기 부탁과 넷째 질문(넓히기)에 강사가 원자료의
+한계구분 칸을 보고 「상한인지 하한인지 같이 있어야 한계가 뜻이 있다」를 말하며 받고, 질문 2 · 4의 볼 것과 기대 답에 한계구분, 07 모델(session2_schema)과 질문 2 · 4 조회에 limitType.
 v97 — 스키마 · 질문 · 기대 답 표의 맨 끝 자유 글 칸(까닭 · 근거)에 큰따옴표 없이 쉼표가 들어 칸이 늘면, 실행기가 그 칸의 글로 이어 읽고 「알아 둘 것」에
 파일:줄로 밝힘(v96 가이드 부탁 그대로 시험에서 Codex가 relations.csv 까닭에 쉼표를 감싸지 않아 넣기가 멈춤 — 감독 「부탁을 고치지 말고 실행기가 뜻으로 알아듣게」).
 v96 — 공통 규칙 넷째 줄은 감독이 준 문장(「… 정할 것을 정하지 않고 넘기면, 그 결과를 만들지 않고 …」)으로 — v93 · v94에서 장난감 시험이 「묻지 말고 다 만들어 줘」 ·
@@ -34,8 +36,8 @@ from project_layout import errors
 import session2_design_lab as DL
 import session2_graph_lab as GL
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v97-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v97-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v98-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v98-practical')}
 LABS = {'ontology': DL.build, 'graph': GL.build}
 WORK = ROOT / '작업/검사/session2-projects'      # --apply가 사본을 짓는 자리(끝나면 지운다)
 

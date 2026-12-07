@@ -6,6 +6,7 @@
 - 3회차부터의 랩이 2회차 설계를 출발점으로 받을 때도 이 표를 쓴다.
 
 표의 차례는 06-2에서 강사가 적어 간 차례다: 질문 1의 표(04) → 질문 2 · 3에 보탠 줄(07) → 넷째 질문으로 넓힌 설치일(08).
+한계에는 한계구분(limitType — 상한 · 하한)이 늘 같이 간다: 방향 없는 한계는 「정상 182 · 한계 130」처럼 읽혀 보전팀에게 쓸모가 없다(감독 멈춤 ② 판정, 2026-12-08).
 실전반은 06-2 끝 단계에서 구성 요소에 계통(group)을 더 넓힌다(PRACTICAL). 이름은 Neo4j 관례(레이블 PascalCase · 관계 UPPER_SNAKE · 속성 camelCase)를 따른다.
 06-2 녹화 뒤에는 강사가 녹화에서 마지막으로 적은 표와 이 표를 견줘, 다르면 이 표를 녹화 쪽으로 고친다(07 · 3회차가 같은 판을 받게).
 """
@@ -25,6 +26,7 @@ Sensor,tag,태그,글자,예,질문 1의 답
 Sensor,measures,재는것,글자,예,질문 2의 출발
 Sensor,normal,정상값,수,예,질문 2가 정상값을 견준다
 Sensor,limit,한계,수,아니오,한계를 정하지 않은 센서도 있는 게 자료의 사실이다
+Sensor,limitType,한계구분,글자,아니오,상한인지 하한인지가 같이 있어야 한계가 뜻이 있고 한계가 있는 센서에만 적혀 있다
 Model,name,모델,글자,예,질문 2의 답
 Part,partNo,품번,글자,예,부품을 가리키는 번호
 Part,name,품명,글자,예,질문 3이 품명으로 묻는다
@@ -40,9 +42,9 @@ PRACTICAL = f'Component,group,계통,글자,예,새 질문이 {DD.NEW_GROUP} 계
 
 QUESTIONS = '''번호,질문,출발,물을_값,따라갈_관계,조건,볼_것,까닭
 1,어느 설비의 어느 구성 요소에 어떤 센서가 붙어 있는가,Asset.code,HYD-01 | HYD-04,HAS_COMPONENT → HAS_SENSOR,,Component.name | Sensor.tag,설비에서 구성 요소를 거쳐 센서로 간다
-2,같은 것을 재는 센서를 설비 모델과 함께 정상값과 한계로 견준다,Sensor.measures,유온 | 토출 압력,HAS_SENSOR → HAS_COMPONENT → HAS_MODEL,,Asset.code | Model.name | Sensor.tag | Sensor.normal | Sensor.limit,센서에서 붙은 구성 요소와 설비를 거슬러 올라가 모델로 간다
+2,같은 것을 재는 센서를 설비 모델과 함께 정상값과 한계로 견준다,Sensor.measures,유온 | 토출 압력,HAS_SENSOR → HAS_COMPONENT → HAS_MODEL,,Asset.code | Model.name | Sensor.tag | Sensor.normal | Sensor.limit | Sensor.limitType,센서에서 붙은 구성 요소와 설비를 거슬러 올라가 모델로 간다
 3,어느 부품을 어느 설비의 어느 구성 요소가 함께 쓰는가,Part.name,커플링 탄성체 | 펌프 축 씰 키트(고온형 FKM),USES_PART → HAS_COMPONENT,,Asset.code | Component.name,부품에서 쓰는 구성 요소와 설비를 거슬러 올라간다
-4,어느 날보다 먼저 설치한 설비에서 한계가 적혀 있는 센서와 그 한계,Asset.installed <,2020-01-01 | 2021-01-01,HAS_COMPONENT → HAS_SENSOR,Sensor.limit 있음,Asset.code | Sensor.tag | Sensor.limit,설치일로 고른 설비에서 구성 요소를 거쳐 센서로 간다
+4,어느 날보다 먼저 설치한 설비에서 한계가 적혀 있는 센서와 그 한계,Asset.installed <,2020-01-01 | 2021-01-01,HAS_COMPONENT → HAS_SENSOR,Sensor.limit 있음,Asset.code | Sensor.tag | Sensor.limit | Sensor.limitType,설치일로 고른 설비에서 구성 요소를 거쳐 센서로 간다
 '''
 QUESTION_5 = (f'5,"{DD.NEW_QUESTION.rstrip(".")}",Asset.code,{DD.NEW_VALUES[0]} | {DD.NEW_VALUES[1]},HAS_COMPONENT → HAS_SENSOR,'
               f'Component.group = {DD.NEW_GROUP},Component.name | Sensor.tag | Sensor.measures,계통으로 고른 구성 요소에서 센서로 간다\n')

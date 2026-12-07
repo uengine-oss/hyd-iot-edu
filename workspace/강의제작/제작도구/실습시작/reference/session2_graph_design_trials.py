@@ -55,9 +55,9 @@ def load(practical):
 
 QUESTIONS = {
     1: 'MATCH (a:Asset {code: $v})-[:HAS_COMPONENT]->(c:Component)-[:HAS_SENSOR]->(s:Sensor) RETURN c.name, s.tag',
-    2: 'MATCH (m:Model)<-[:HAS_MODEL]-(a:Asset)-[:HAS_COMPONENT]->(c:Component)-[:HAS_SENSOR]->(s:Sensor {measures: $v}) RETURN a.code, m.name, s.tag, s.normal, s.limit',
+    2: 'MATCH (m:Model)<-[:HAS_MODEL]-(a:Asset)-[:HAS_COMPONENT]->(c:Component)-[:HAS_SENSOR]->(s:Sensor {measures: $v}) RETURN a.code, m.name, s.tag, s.normal, s.limit, s.limitType',
     3: 'MATCH (a:Asset)-[:HAS_COMPONENT]->(c:Component)-[:USES_PART]->(p:Part {name: $v}) RETURN a.code, c.name',
-    4: 'MATCH (a:Asset)-[:HAS_COMPONENT]->(c:Component)-[:HAS_SENSOR]->(s:Sensor) WHERE a.installed < date($v) AND s.limit IS NOT NULL RETURN a.code, s.tag, s.limit',
+    4: 'MATCH (a:Asset)-[:HAS_COMPONENT]->(c:Component)-[:HAS_SENSOR]->(s:Sensor) WHERE a.installed < date($v) AND s.limit IS NOT NULL RETURN a.code, s.tag, s.limit, s.limitType',
     5: f"MATCH (a:Asset {{code: $v}})-[:HAS_COMPONENT]->(c:Component {{group: '{GL.DD.NEW_GROUP}'}})-[:HAS_SENSOR]->(s:Sensor) RETURN c.name, s.tag, s.measures",
 }
 VALUES = {1: ('HYD-01', 'HYD-04'), 2: ('유온', '토출 압력'), 3: ('커플링 탄성체', '펌프 축 씰 키트(고온형 FKM)'), 4: ('2020-01-01', '2021-01-01'), 5: GL.DD.NEW_VALUES}

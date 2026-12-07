@@ -5,6 +5,7 @@ Sensor,tag,태그,글자,예,질문 1의 답
 Sensor,measures,재는것,글자,예,질문 2의 출발
 Sensor,normal,정상값,수,예,질문 2가 정상값을 견준다
 Sensor,limit,한계,수,아니오,한계를 정하지 않은 센서도 있는 게 자료의 사실이다
+Sensor,limitType,한계구분,글자,아니오,상한인지 하한인지가 같이 있어야 한계가 뜻이 있고 한계가 있는 센서에만 적혀 있다
 Model,name,모델,글자,예,질문 2의 답
 Part,partNo,품번,글자,예,부품을 가리키는 번호
 Part,name,품명,글자,예,질문 3이 품명으로 묻는다
