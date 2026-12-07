@@ -180,17 +180,22 @@ def chain(q):
     marks = {}
     for ref, op, want, text in q.conditions:
         marks.setdefault(ref.cls.name, []).append(text)
-    out = [(None, q.start.cls.name, [f'{q.start.label()} {q.op} 물을 값'] + marks.get(q.start.cls.name, []))]
+    out = [(None, q.start.cls.name, [start_text(q)] + marks.get(q.start.cls.name, []))]
     for r, forward in q.path:
         there = r.end if forward else r.start
         out.append(((r.name, forward), there.name, marks.get(there.name, [])))
     return out
 
 
+def start_text(q):
+    """출발에서 물을 값과 견주는 법 — 질문 글에서 읽었으면 그렇다고 밝힌다."""
+    return f'{q.start.label()} {q.op} 물을 값' + (f'(질문 글의 「{q.op_word}」로 읽음)' if q.op_word else '')
+
+
 def path_text(q):
     if q.start is None:
         return ''
-    steps = [f'출발: {q.start.label()} {q.op} 물을 값']
+    steps = ['출발: ' + start_text(q)]
     for r, forward in q.path:
         steps.append(f'{r.name} 따라 {r.end.name if forward else r.start.name}')
     text = ' → '.join(steps)

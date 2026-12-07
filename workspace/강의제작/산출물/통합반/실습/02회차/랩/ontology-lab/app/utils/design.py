@@ -507,6 +507,11 @@ OPERATORS = [('<=', '<='), ('>=', '>='), ('=<', '<='), ('=>', '>='), ('<', '<'),
              ('늦은', '>'), ('늦', '>'), ('뒤', '>'), ('다음', '>'), ('작은', '<'), ('작', '<'), ('큰', '>'), ('크', '>'), ('같', '=')]
 
 
+# 출발 칸에 견주는 말이 없을 때 질문 글에서 찾는 말 — 사람 글에서 다른 뜻으로 쓰이기 쉬운 짧은 말(앞 · 뒤 · 다음 · 크)은 뺀다
+QUESTION_ORDER = [('이하', '<='), ('이상', '>='), ('미만', '<'), ('초과', '>'), ('이전', '<'), ('이후', '>'), ('먼저', '<'),
+                  ('보다 이른', '<'), ('보다 빠른', '<'), ('보다 앞', '<'), ('보다 늦은', '>'), ('보다 뒤', '>'), ('보다 작은', '<'), ('보다 큰', '>')]
+
+
 def operator_in(text):
     """「보다 이른」 · 「<」 같은 말 → (견주는 법, 그 말을 뺀 나머지 글)."""
     for word, op in OPERATORS:
@@ -552,7 +557,7 @@ def test(have, op, want, kind):
 class Question:
     def __init__(self, number, text, line):
         self.number, self.text, self.line = number, text, line
-        self.start = self.op = None
+        self.start = self.op = self.op_word = None      # op_word = 출발에 없어 질문 글에서 읽은 견주는 말
         self.values, self.path, self.conditions, self.show, self.problems = [], [], [], [], []
 
 
@@ -586,7 +591,15 @@ def read_questions(schema):
             q.problems.append(f'{where} — 출발 `{row["출발"]}`에서 「클래스.속성」을 찾지 못했어요(속성 대신 id도 됩니다)')
             continue
         q.start = start[0][0]
-        q.op = operator_in(row['출발'][start[0][1]:])[0]
+        rest = row['출발'][start[0][1]:]
+        q.op = operator_in(rest)[0]
+        if q.op == '=' and q.start.kind() in ('날짜', '수') and not re.search(r'[=같]', rest):      # 출발에 견주는 말이 없으면 질문 글에서 찾는다
+            found = sorted({(w, op) for w, op in QUESTION_ORDER if w in row['질문']})
+            if len({op for _, op in found}) == 1:
+                q.op, q.op_word = found[0][1], found[0][0]
+            elif found:
+                q.problems.append(f'{where} — 출발 `{row["출발"]}`에 견주는 말이 없고, 질문 글의 ' + ' · '.join(f'「{w}」' for w, _ in found)
+                                  + '가 서로 다른 쪽을 가리켜 어느 쪽으로 견줄지 모르겠어요. 출발에 < 나 >를 붙입니다')
         try:
             q.values = [(v, typed(v, q.start.kind(), f'{where} 물을_값')) for v in split_values(row['물을_값'])]
         except ValueError as e:
