@@ -98,9 +98,18 @@ export async function 답끝으로(c, ctx) {
 export const 결과찾기 = s => {
  const norm = t => (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
  const vis = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && e.checkVisibility({checkVisibilityCSS: true}); };
+ // 2회차 새 랩(session2_design · v90부터)의 결과 화면은 칸을 section으로 싸지 않고 main 바로 아래 h2와 그 뒤 형제들로 쓴다 — 그 꼴에서 칸은 h2부터 다음 h2 앞까지의 묶음이고
+ // 맨 위 머리는 결론 띠(.lead)다. 묶음은 요소처럼 재고(querySelectorAll · 상자 · 보임 · 글), 글자 범위는 첫 요소 앞부터 끝 요소 뒤까지다.
+ const 묶음칸 = h => { const els = [h]; for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) els.push(n);
+  return {els, querySelectorAll: q => els.flatMap(x => [...(x.matches(q) ? [x] : []), ...x.querySelectorAll(q)]), checkVisibility: o => els.some(x => x.checkVisibility(o)),
+   get textContent() { return els.map(x => x.textContent).join(' '); },
+   getBoundingClientRect() { const rs = els.map(x => x.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0), x = Math.min(...rs.map(r => r.left)), y = Math.min(...rs.map(r => r.top));
+    return {x, y, width: Math.max(...rs.map(r => r.right)) - x, height: Math.max(...rs.map(r => r.bottom)) - y}; }}; };
+ const 새꼴 = !document.querySelector('main > section, main > header');
  let scopes = [document];
- if (s.top) scopes = [document.querySelector('main > header')];
- else if (s.sec != null) scopes = [...document.querySelectorAll('main > section, details.more .in')].filter(x => norm(x.querySelector('h3')?.textContent).includes(s.sec));
+ if (s.top) scopes = [document.querySelector(새꼴 ? 'main > .lead' : 'main > header')];
+ else if (s.sec != null) scopes = 새꼴 ? [...document.querySelectorAll('main > h2')].filter(h => norm(h.textContent).includes(s.sec)).map(묶음칸)
+  : [...document.querySelectorAll('main > section, details.more .in')].filter(x => norm(x.querySelector('h3')?.textContent).includes(s.sec));
  let es = [];
  for (const sc of scopes) {
   if (!sc) continue;
@@ -126,12 +135,12 @@ export const 결과찾기 = s => {
  if (es.length !== 1) return {n: es.length};
  const e = es[0], b = e.getBoundingClientRect(), g = document.createRange();
  if (s.phrase != null) {
-  const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), map = []; let flat = '', sp = true;
-  for (let n; (n = w.nextNode());) for (let i = 0; i < n.data.length; i++) { const ch = n.data[i].replace(/ /, ' '); if (/\s/.test(ch)) { if (sp) continue; sp = true; flat += ' '; map.push([n, i]); } else { sp = false; flat += ch; map.push([n, i]); } }
+  const map = []; let flat = '', sp = true;
+  for (const root of e.els ?? [e]) for (let w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n; (n = w.nextNode());) for (let i = 0; i < n.data.length; i++) { const ch = n.data[i].replace(/ /, ' '); if (/\s/.test(ch)) { if (sp) continue; sp = true; flat += ' '; map.push([n, i]); } else { sp = false; flat += ch; map.push([n, i]); } }
   const want = norm(s.phrase), at = flat.indexOf(want);
   if (at < 0 || flat.indexOf(want, at + 1) >= 0) return {n: -1, why: '구절 「' + s.phrase + '」이 대상 안에 ' + (at < 0 ? 0 : '여러') + '번'};
   g.setStart(map[at][0], map[at][1]); const z = map[at + want.length - 1]; g.setEnd(z[0], z[1] + 1);
- } else g.selectNodeContents(e);
+ } else if (e.els) { g.setStartBefore(e.els[0]); g.setEndAfter(e.els.at(-1)); } else g.selectNodeContents(e);
  const ls = [];   // 글자 상자를 줄마다 하나로
  for (const q of g.getClientRects()) { if (q.width <= 0 || q.height <= 0) continue; const m = q.top + q.height / 2, l = ls.find(l => m > l[1] && m < l[3]); if (l) { l[0] = Math.min(l[0], q.left); l[1] = Math.min(l[1], q.top); l[2] = Math.max(l[2], q.right); l[3] = Math.max(l[3], q.bottom); } else ls.push([q.left, q.top, q.right, q.bottom]); }
  return {n: 1, box: [b.x, b.y, b.width, b.height], rects: ls.map(l => [l[0], l[1], l[2] - l[0], l[3] - l[1]]), vh: innerHeight, top: scrollY};
