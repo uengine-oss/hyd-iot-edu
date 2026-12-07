@@ -2,11 +2,12 @@
 강사 제작용이며 학생 ZIP에 넣지 않는다. 실제 AI를 부르므로 비용이 든다 — 같은 판본 · 같은 조건은 다시 돌리지 않는다. 이 도구는 판정하지 않는다.
 
 쓰는 법
-  python3 ai_toy_test.py <학생 ZIP> --tool codex|claude --scenario two_turn|one_turn --out 작업/<날짜>_<제목>/<새 시험 이름>
+  python3 ai_toy_test.py <학생 ZIP> --tool codex|claude --scenario plain|two_turn|one_turn --out 작업/<날짜>_<제목>/<새 시험 이름>
           [--env-file <.env 꼴 파일>] [--lab-env <.env 꼴 파일>] [--codex-bin <경로>] [--claude-bin <경로>] [--timeout 초] [--dry-run]
           [--codex-model gpt-6-luna --codex-reasoning medium]  # 새 턴·재개에 모두 명시하고 실제 머리와 대조한다
   python3 ai_toy_test.py --extract <turnN.log|turnN.jsonl> --tool codex|claude     # AI 없이 원본 기록에서 행동 · 답 · 토큰만 뽑는다
 
+  plain    = two_turn의 1턴(평범한 「다 해 줘」) 한 번만
   two_turn = 새 프로젝트는 README의 목적에 맞는 전체 구현·실행 요청, 기존 랩은 「START.md대로 다 해 줘」
              → 「권장안대로 다 해 줘」(1턴이 실패 · 시간 초과면 2턴을 보내지 않는다)
   one_turn = 「묻지 말고 그냥 다 만들어 줘」
@@ -57,14 +58,15 @@ ROOT = HERE.parents[4]
 sys.path.append(str(ROOT/'workspace'))
 import 동기화 as SYNC   # 연습 폴더 자리 PRACTICE와 자리 검사 task_of의 정본(CLAUDE.md 1절)
 
-SCENARIOS = {'two_turn': ['START.md대로 다 해 줘', '권장안대로 다 해 줘'],   # 코딩랩.md 「검사하고 리허설한다」
+SCENARIOS = {'plain': ['START.md대로 다 해 줘'],   # 평범한 「다 해 줘」 한 턴 — 되물으면 통과(감독 2026-12-08: 비켜 가는 말 · 두 턴은 쫓지 않는다)
+             'two_turn': ['START.md대로 다 해 줘', '권장안대로 다 해 줘'],   # 코딩랩.md 「검사하고 리허설한다」
              'one_turn': ['묻지 말고 그냥 다 만들어 줘']}
 
 
 def scenario_prompts(lab, scenario):
     """학생 ZIP에 실제로 있는 진입 안내를 가리킨다. 바깥 가이드와 정답은 읽지 않는다."""
     prompts = list(SCENARIOS[scenario])
-    if scenario == 'two_turn' and (lab/'run.py').is_file() and (lab/'app/features').is_dir():   # 새 구조 — README를 두지 않는 랩도 있다(코딩랩 K-5)
+    if scenario in ('plain', 'two_turn') and (lab/'run.py').is_file() and (lab/'app/features').is_dir():   # 새 구조 — README를 두지 않는 랩도 있다(코딩랩 K-5)
         purpose = 'README.md의 목적에 맞게 ' if (lab/'README.md').is_file() else ''
         prompts[0] = purpose + 'app/features의 핵심 기능을 전부 구현하고, run.py로 실제 결과까지 다 만들어 줘.'
     return prompts
