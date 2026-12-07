@@ -120,7 +120,7 @@
       "version": "p1-lab",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "9da015e3e39a605c513108c79878b76398bd3b59eb25559e4a49103e4f306b16",
+      "sha256": "958adc4d4963a3d1bc887233115a97840ecca0a821485aa9fe5939cd50b6e558",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 경보 표와 조치 기준 파악하기",
@@ -135,7 +135,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "07c6fb98d89efb7959b9d8cdd65ae06044f31684610dc6d5101dc91051eae110"
+        "sha256": "b6238c875fef330137ee9c04de999800081cc053ab86b1ed43d34f614c1146ad"
       }
     },
     {
@@ -291,7 +291,7 @@
       "version": "v7-lab",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "e8c4cc8456863352104be11138f315cd67287577e0a201a14918cda00b9d6448",
+      "sha256": "fc91a8661d54d5b72670e99877700340a47359bc93b0469e50571cc1a5519b99",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 경보 표와 조치 기준 파악하기",
@@ -305,7 +305,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "4b97f3486c695170f4205bece01d7485cb822c9462bc92f7a588f26082de7ebb"
+        "sha256": "c72b4a431977156d5e6873569013e3a28294e2bbd7560d5211828cda59808476"
       }
     },
     {
