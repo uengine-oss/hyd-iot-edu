@@ -1,4 +1,6 @@
 """명령마다 결과 화면에 그릴 블록 — python run.py · build · ask. 값은 모두 방금 실행한 결과다. 제공 코드 — 고치지 않는다."""
+import json
+
 from app.utils import design as D
 from app.utils import results as R
 
@@ -45,12 +47,13 @@ def build(_):
     graph, report = D.fill(schema, tables)
     errors, notices = report['errors'], report['notices']
     value = D.schema_json(schema)
-    before = previous_model()      # 넓히기 전과 뒤를 견주려고, 새 모델을 쓰기 전에 직전 build의 모델을 읽어 둔다
+    before = baseline(value)      # 넓히기 전과 뒤를 견줄 판 — 마지막으로 스키마가 달랐던 직전 판(새 모델을 쓰기 전에 읽어 둔다)
     if not errors:
         broken = D.model_errors(value, graph)
         if broken:      # 제공 코드가 만든 모델이 스스로 어긋나면 제공 코드의 결함이다
             raise RuntimeError('넣은 모델이 구조 검사에 걸렸습니다: ' + ' / '.join(broken[:3]))
         D.write_model(value, graph)
+        remember(value, graph, before)
     else:
         D.drop_model()
     blocks = [R.verdict('ok', f'넣기 전 검증을 통과했습니다 — 인스턴스 {len(graph["nodes"])}개 · 연결 {len(graph["rels"])}개',
@@ -74,13 +77,31 @@ def build(_):
                 classes=report['classes'], relations=report['relations'])
 
 
-def previous_model():
-    """직전 build가 남긴 모델(output/schema.json · graph.json). 없거나 읽히지 않거나 구조가 어긋나면 None — 그때는 넓히기 전 → 뒤를 보이지 않는다."""
+HISTORY = D.OUTPUT / 'history.json'
+
+
+def baseline(value):
+    """넓히기 전 → 뒤를 견줄 모델 (스키마, 그래프) — 마지막으로 스키마가 이번과 달랐던 판.
+    같은 표로 build를 여러 번 돌려도(AI가 먼저 돌리고 내가 다시 돌려도) 넓히기 전 → 뒤가 남는다. 기억은 output/history.json이고, 검증에 걸린 build는 기억을 바꾸지 않는다."""
     try:
-        old = D.load_model()
-    except R.Stop:
+        memo = json.loads(HISTORY.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
         return None
-    return None if D.model_errors(*old) else old
+    last, before = memo.get('last'), memo.get('before_change')
+    pick = last if last and last.get('schema') != value else before
+    if not pick:
+        return None
+    old = (pick.get('schema'), pick.get('graph'))
+    try:
+        return None if D.model_errors(*old) else old
+    except Exception:      # 손으로 고친 기억 파일 — 넓히기 전 → 뒤만 보이지 않는다
+        return None
+
+
+def remember(value, graph, before):
+    """이번 판을 기억해 둔다 — 다음 build가 넓히기 전 → 뒤를 견줄 판을 찾는다."""
+    memo = {'last': {'schema': value, 'graph': graph}, 'before_change': {'schema': before[0], 'graph': before[1]} if before else None}
+    HISTORY.write_text(json.dumps(memo, ensure_ascii=False) + '\n', encoding='utf-8', newline='\n')
 
 
 def widened(before, value, graph):
@@ -101,7 +122,7 @@ def widened(before, value, graph):
         return []
     cls, props, old, new = pick
     card = lambda title, node, state: R.cards(title, [{'title': f'{cls} `{node["id"]}`', 'kind': cls, 'state': state, 'lines': [(p, D.shown(node.get(p)), '글') for p in props]}])
-    return [R.pair(f'새로 더한 속성 — 이미 있던 인스턴스의 넓히기 전 → 뒤 ({cls})', card('넓히기 전(직전 build)', old, ''), card('넓힌 뒤(이번 build)', new, 'ok'),
+    return [R.pair(f'새로 더한 속성 — 이미 있던 인스턴스의 넓히기 전 → 뒤 ({cls})', card('넓히기 전', old, ''), card('넓힌 뒤', new, 'ok'),
                    note='\n'.join(said))]
 
 
