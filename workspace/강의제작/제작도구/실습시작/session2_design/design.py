@@ -703,8 +703,20 @@ def id_split(item, looks, identity):
     return dict(item, answer=answer)
 
 
+def covers(text, cells):
+    """근거 조각 하나(` · ` 사이 글)가 그 줄의 칸 값으로 남김없이 읽히는가 — 칸 값 하나이거나, 칸 값 여럿을 빈칸으로 이은 것(「A-01 앞 문」 = 코드 칸 「A-01」 + 이름 칸 「앞 문」).
+    칸 값 안의 빈칸(「앞 문」처럼 낱말이 여럿인 값)은 그 칸 값 그대로 읽힌다. 그 줄의 칸 값이 아닌 말이 하나라도 남으면 읽히지 않는다.
+    cells = 그 줄의 칸 값을 norm한 집합."""
+    words = norm(text).split(' ')
+    reach = [True] + [False] * len(words)      # reach[i] = 앞의 낱말 i개를 그 줄의 칸 값들로 남김없이 나눠 읽었다
+    for end in range(1, len(words) + 1):
+        reach[end] = any(reach[start] and norm(' '.join(words[start:end])) in cells for start in range(end))
+    return reach[-1]
+
+
 def evidence(item, tables):
-    """기대 답 한 줄의 근거(`파일 · 값 · 값`, 표 둘이면 ;로) → 그 줄을 찾아 답의 값이 거기 있는지. 어긋난 곳의 글 목록."""
+    """기대 답 한 줄의 근거(`파일 · 값 · 값`, 표 둘이면 ;로) → 그 줄을 찾아 답의 값이 거기 있는지. 어긋난 곳의 글 목록.
+    한 줄을 찾는 값은 ` · `로 나눠 적어도(`표.csv · A-01 · 앞 문`), 사람이 흔히 쓰듯 빈칸으로 이어 적어도(`표.csv · A-01 앞 문`) 읽는다(covers)."""
     out, cells, found = [], set(), []
     path = rel(FEATURES / 'expected.csv')
     for part in [x.strip() for x in item['evidence'].split(';') if x.strip()]:
@@ -716,9 +728,9 @@ def evidence(item, tables):
         if not values:
             out.append(f'{path}:{item["line"]}: 근거 「{part}」에 그 줄을 찾는 값이 없습니다 — 파일 이름 뒤에 ` · 값`을 적습니다.')
             continue
-        hits = [(n, row) for n, row in tables[name][1] if all(any(norm(v) == norm(c) for c in row.values()) for v in values)]
+        hits = [(n, row) for n, row in tables[name][1] if all(covers(v, {norm(c) for c in row.values()}) for v in values)]
         if not hits:
-            out.append(f'{path}:{item["line"]}: 근거 「{part}」의 값을 모두 가진 줄이 {name}에 없습니다.')
+            out.append(f'{path}:{item["line"]}: 근거 「{part}」의 값을 모두 가진 줄이 {name}에 없습니다 — 근거에 적은 값이 모두 한 줄의 칸 값이어야 그 줄을 찾습니다.')
         elif len(hits) > 1:
             out.append(f'{path}:{item["line"]}: 근거 「{part}」에 맞는 줄이 {len(hits)}개입니다({lines_text(name, [n for n, _ in hits])}) — 한 줄만 가리키게 값을 더 적습니다.')
         else:
@@ -733,6 +745,7 @@ def evidence(item, tables):
 
 def ask(number=None):
     """질문마다 길을 찾아 답을 모으고 기대 답과 줄 수까지 견준다. → (스키마, 질문 결과 목록, 아직 묻지 않는 기대 답).
+    질문마다 verdict(같음 · 다름 · 못 물음)는 결과와 기대 답을 견준 것이고, problems는 기대 답 표에서 볼 곳(꼴 · 근거 확인)이다 — 둘은 따로 보인다.
     아직 묻지 않는 기대 답 = 번호 없이 물었을 때 질문 표에 아직 없는 번호의 기대 답 줄 {'numbers': [번호], 'rows': 줄 수} 또는 None — 걸림이 아니라 알림이다.
     번호를 주어 물으면 그 번호의 줄만 견주고 다른 번호의 줄은 보지 않는다."""
     tables = data_tables()
@@ -774,7 +787,8 @@ def ask(number=None):
                 only_g = {k: (exp_count.get(k, 0), got_count[k]) for k in got_count if got_count[k] > exp_count.get(k, 0)}
                 res['values'].append({'value': value, 'expected': len(want), 'got': len(got), 'rows': got,
                                       'only_expected': only_e, 'only_result': only_g, 'no_expected': not want})
-            same = all(not v['only_expected'] and not v['only_result'] and not v['no_expected'] for v in res['values']) and not res['problems']
+            # 판정은 결과 줄과 기대 답 줄을 견준 것만으로 정한다. 기대 답 표의 꼴 · 근거(problems)는 다른 일이라 판정에 섞지 않고 따로 알린다(actions.ask)
+            same = all(not v['only_expected'] and not v['only_result'] and not v['no_expected'] for v in res['values'])
             res['verdict'] = '같음' if same else '다름'
         except Stop as exc:
             res['verdict'], res['reason'] = '못 물음', str(exc)

@@ -184,7 +184,7 @@ def unit_piece(schema, graph, whole, tables):
 
 
 # ───────────── 제공 코드 ─────────────
-FROM_DESIGN = ('LIST', 'NONE', 'read_csv', 'data_tables', 'feature', 'norm', 'lines_text', 'expected_rows', 'evidence', 'count')
+FROM_DESIGN = ('LIST', 'NONE', 'read_csv', 'data_tables', 'feature', 'norm', 'lines_text', 'expected_rows', 'covers', 'evidence', 'count')
 
 
 def design_part():

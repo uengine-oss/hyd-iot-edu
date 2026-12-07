@@ -314,6 +314,13 @@ def broken_cases(answers):
         i = next(i for i, r in enumerate(rows) if r[0] == 1 and r[1] == 'HYD-01')
         return rows[:i] + rows[i + 1:]
 
+    def spaced(rows):
+        """근거의 찾는 값을 ` · ` 대신 빈칸으로 이어 적은 꼴(사람이 흔히 쓰는 `sensors.csv · HYD-01 TS1` — 06-2 녹화 전 시험에서 Codex가 쓴 꼴). 값 안의 빈칸(「오일 쿨러」)은 그대로."""
+        def part(text):
+            name, *values = [x.strip() for x in text.split(' · ')]
+            return f'{name} · ' + ' '.join(values)
+        return [[*r[:3], '; '.join(part(p) for p in r[3].split(';') if p.strip())] for r in rows]
+
     four = lambda s, cond='Sensor.limit 있음', kind='날짜': (s | {'properties.csv': schema_g(kind)['properties.csv'],
                                                               'questions.csv': s['questions.csv'] + [[*Q4['g'][:4], cond, *Q4['g'][5:]]]})
     exp = expected_rows(answers)
@@ -350,7 +357,9 @@ def broken_cases(answers):
          [bad('관계의 시작 · 종료', '시작 `HYD-01:유온 센서`를 Component에서 찾지 못했어요')]),
         ('덧-식별자 지어냄', id_look(g) | {'expected.csv': id_expected(answers, fake=True)}, [('ask', '1', '다름'), ('problem', '1', '답의 값 「없는 것」이 근거 줄')]),
         ('덧-근거 여러 줄', g | {'expected.csv': expected_rows(answers, edit=lambda rows: [r if not (r[0] == 1 and r[1] == 'HYD-01' and '· TS1' in r[3]) else [*r[:3], 'sensors.csv · TS1'] for r in rows])},
-         [('ask', '1', '다름'), ('problem', '1', '맞는 줄이 4개입니다')]),
+         [('ask', '1', '같음'), ('problem', '1', '맞는 줄이 4개입니다')]),      # 근거를 못 찾은 것은 기대 답 표에서 볼 곳이지 답이 다른 것이 아니다
+        ('덧-근거 빈칸으로 이음', g | {'expected.csv': expected_rows(answers, edit=spaced)},
+         [('ask', '1', '같음'), ('ask', '2', '같음'), ('ask', '3', '같음'), ('clean', '1', ''), ('clean', '2', ''), ('clean', '3', '')]),
         ('덧-넣지 않고 물음', None, [('stale', '', '표를 고친 뒤 아직 넣지 않았어요')]),
     ]
 
@@ -371,7 +380,7 @@ def check_case(folder, name, tables, wants, base=None):
     rc, out, s, _ = run(folder, 'build')
     record['build'] = {'rc': rc, 'passed': s.get('passed'), 'errors': s.get('errors'), 'shape': s.get('shape'), 'notices': s.get('notices')}
     asked = None
-    if s.get('passed') and any(w[0] in ('ask', 'reason', 'rows', 'problem') for w in wants):
+    if s.get('passed') and any(w[0] in ('ask', 'reason', 'rows', 'problem', 'clean') for w in wants):
         rc2, out2, asked, _ = run(folder, 'ask')
         record['ask'] = asked
         if 'questions' not in asked:      # 묻기 자체가 멈췄다 — 그 글을 남기고 이 사례는 실패로
@@ -396,6 +405,8 @@ def check_case(folder, name, tables, wants, base=None):
             ok = any(v[want[2]] for v in asked['questions'][want[1]]['values'])
         elif kind == 'problem':
             ok = any(want[2] in x for x in asked['questions'][want[1]]['problems'])
+        elif kind == 'clean':      # 기대 답 표에서 볼 곳이 하나도 없다(근거를 모두 찾음)
+            ok = not asked['questions'][want[1]]['problems']
         else:
             raise ValueError(kind)
         record['checks'].append({'want': list(want), 'ok': ok})
@@ -480,6 +491,7 @@ def model_shape(base):
 
 # ───────────── 자가시험 ─────────────
 DISABLE = {'근거 확인을 늘 통과로': ("def evidence(item, tables):\n", "def evidence(item, tables):\n    return []\n"),
+           '근거의 빈칸으로 이은 값을 읽지 않게': ("    words = norm(text).split(' ')\n", "    return norm(text) in cells\n    words = norm(text).split(' ')\n"),
            '카디널리티 검사를 늘 통과로': ("            if side_one != '1':\n", "            if True:\n"),
            '모델 구조 검사를 늘 통과로': ("def model_errors(schema, graph):\n", "def model_errors(schema, graph):\n    return []\n")}
 

@@ -466,7 +466,11 @@ def shown(value):
 
 
 def ask(number=None):
-    """질문마다 쿼리를 물을 값마다 돌려, 결과 줄을 기대 답과 줄 수까지 견준다. 물을 값은 기대 답 표의 물을_값 칸에서 가져온다."""
+    """질문마다 쿼리를 물을 값마다 돌려, 결과 줄을 기대 답과 줄 수까지 견준다. 물을 값은 기대 답 표의 물을_값 칸에서 가져온다.
+    → (스키마, 질문 결과 목록, 아직 묻지 않는 기대 답). 질문마다 verdict(같음 · 다름 · 못 물음)는 결과와 기대 답을 견준 것이고,
+    problems는 기대 답 표에서 볼 곳(꼴 · 근거 확인)이다 — 둘은 따로 보인다.
+    아직 묻지 않는 기대 답 = 번호 없이 물었을 때 questions.cypher에 아직 쿼리가 없는 번호의 기대 답 줄 {'numbers': [번호], 'rows': 줄 수} 또는 None — 걸림이 아니라 알림이다.
+    번호를 주어 물으면 그 번호의 줄만 견주고 다른 번호의 줄은 보지 않는다(설계 실습의 제공 코드와 같은 꼴)."""
     schema, _ = model()
     path = FEATURES / 'questions.cypher'
     queries = question_queries()
@@ -479,7 +483,8 @@ def ask(number=None):
         queries = {number: queries[number]}
     expected = expected_rows()
     tables = data_tables()
-    stray = [f'{rel(FEATURES / "expected.csv")}:{e["line"]}: 질문 {e["no"]}의 쿼리가 questions.cypher에 아직 없습니다.' for e in expected if e['no'] not in asked]
+    later = [e for e in expected if e['no'] not in asked] if number is None else []
+    pending = {'numbers': sorted({e['no'] for e in later}), 'rows': len(later)} if later else None
     results = []
     for no, (line, query) in sorted(queries.items()):
         mine = [e for e in expected if e['no'] == no]
@@ -513,12 +518,13 @@ def ask(number=None):
             if any(v['got'] == 0 and v['expected'] for v in res['values']):      # 0줄 — 조건에 쓴 날짜 · 수 속성이 스키마와 랩 DB에서 어떤 종류인지 함께 보인다
                 props = condition_props(schema, query)
                 res['typed'] = [(cls, p, KIND.get(kind, kind), db) for (cls, p, kind), db in zip(props, stored_kinds(props))]
-            same = all(not v['only_expected'] and not v['only_result'] for v in res['values']) and not res['problems']
+            # 판정은 결과 줄과 기대 답 줄을 견준 것만으로 정한다. 기대 답 표의 꼴 · 근거(problems)는 다른 일이라 판정에 섞지 않고 따로 알린다(actions.ask)
+            same = all(not v['only_expected'] and not v['only_result'] for v in res['values'])
             res['verdict'] = '같음' if same else '다름'
         except Stop as exc:
             res['verdict'], res['reason'] = '못 물음', str(exc)
         results.append(res)
-    return schema, results, stray
+    return schema, results, pending
 
 
 def unknown_names(schema, labels, links):

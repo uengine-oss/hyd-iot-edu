@@ -196,11 +196,16 @@ def neighbourhood(graph, far=22):
 def ask(args):
     schema, results, pending = D.ask(args.get('number'))
     tally = {w: sum(r['verdict'] == w for r in results) for w in ('같음', '다름', '못 물음')}
-    ok = tally['같음'] == len(results)
+    answered = tally['같음'] == len(results)
+    checks = [x for r in results for x in r['problems']]      # 기대 답 표에서 볼 곳(꼴 · 근거) — 답 견줌과 다른 일이라 판정 머리와 따로 알린다
     same = f'질문 {results[0]["no"]}의 답이 기대 답과 같습니다' if len(results) == 1 else f'질문 {len(results)}개 모두 기대 답과 같습니다'
-    head = (R.verdict('ok', same, '물을 값마다 결과 줄과 기대 줄을 줄 수까지 견줬습니다.') if ok else
+    head = (R.verdict('ok', same, '물을 값마다 결과 줄과 기대 줄을 줄 수까지 견줬습니다.') if answered else
             R.verdict('bad', ' · '.join(f'{w} {n}' for w, n in tally.items() if n), '같음이 아닌 질문의 카드와 표를 봅니다. 기대가 틀렸는지 표가 틀렸는지는 원자료 줄로 정합니다.'))
     blocks = [head]
+    if checks:
+        blocks.append(R.verdict('warn', f'기대 답 표에서 볼 곳이 {len(checks)}곳입니다',
+                                '답을 견준 결과와는 따로 봅니다. 「기대 답에서 볼 곳」 카드의 파일:줄을 열어 고칩니다 — 근거로 원자료 줄을 찾지 못한 기대 답은 원자료에서 왔는지 아직 확인되지 않은 것입니다.'))
+    ok = answered and not checks
     if pending:      # 걸림이 아니라 알림 — 질문 표에 더하면 그때 견준다
         said = f'질문 표에 아직 없는 질문 {" · ".join(map(str, pending["numbers"]))}의 기대 답 {pending["rows"]}줄 — 질문 표에 더하면 견줍니다'
         blocks.append(R.cards('', [{'title': said, 'state': 'warn', 'icon': 'warn'}]))

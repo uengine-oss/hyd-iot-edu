@@ -150,14 +150,20 @@ ZERO_HINT = '0줄이면 쿼리의 화살표 방향과 레이블 · 관계 이름
 
 
 def ask(args):
-    schema, results, stray = G.ask(args.get('number'))
+    schema, results, pending = G.ask(args.get('number'))
     tally = {w: sum(r['verdict'] == w for r in results) for w in ('같음', '다름', '못 물음')}
-    ok = tally['같음'] == len(results) and not stray
+    answered = tally['같음'] == len(results)
+    checks = [x for r in results for x in r['problems']]      # 기대 답 표에서 볼 곳(꼴 · 근거) — 답 견줌과 다른 일이라 판정 머리와 따로 알린다
     same = f'질문 {results[0]["no"]}의 답이 기대 답과 같습니다' if len(results) == 1 else f'질문 {len(results)}개 모두 기대 답과 같습니다'
-    blocks = [R.verdict('ok', same, '물을 값마다 쿼리 결과 줄과 기대 답 줄을 줄 수까지 견줬습니다.') if ok else
+    blocks = [R.verdict('ok', same, '물을 값마다 쿼리 결과 줄과 기대 답 줄을 줄 수까지 견줬습니다.') if answered else
               R.verdict('bad', ' · '.join(f'{w} {n}' for w, n in tally.items() if n), '같음이 아닌 질문의 카드를 봅니다. 기대가 틀렸는지 쿼리가 틀렸는지는 원자료 줄로 정합니다.')]
-    if stray:
-        blocks.append(R.cards('기대 답 표에서 볼 곳', [{'title': x.split(': ', 1)[0], 'state': 'warn', 'icon': 'warn', 'text': x.split(': ', 1)[1]} for x in stray], wide=True))
+    if checks:
+        blocks.append(R.verdict('warn', f'기대 답 표에서 볼 곳이 {len(checks)}곳입니다',
+                                '답을 견준 결과와는 따로 봅니다. 「기대 답에서 볼 곳」 카드의 파일:줄을 열어 고칩니다 — 근거로 원자료 줄을 찾지 못한 기대 답은 원자료에서 왔는지 아직 확인되지 않은 것입니다.'))
+    if pending:      # 걸림이 아니라 알림 — 쿼리를 더하면 그때 견준다
+        said = f'questions.cypher에 아직 쿼리가 없는 질문 {" · ".join(map(str, pending["numbers"]))}의 기대 답 {pending["rows"]}줄 — 쿼리를 더하면 견줍니다'
+        blocks.append(R.cards('', [{'title': said, 'state': 'warn', 'icon': 'warn'}]))
+    ok = answered and not checks
     for res in results:
         blocks += question_blocks(schema, res)
     summary = {str(r['no']): {'verdict': r['verdict'], 'reason': r.get('reason', ''), 'problems': r['problems'], 'columns': r['columns'],
@@ -165,7 +171,7 @@ def ask(args):
                                           'only_expected': [[' | '.join(k), a, b] for k, (a, b) in v['only_expected'].items()],
                                           'only_result': [[' | '.join(k), a, b] for k, (a, b) in v['only_result'].items()]} for v in r['values']]}
                for r in results}
-    return done(blocks, ok, questions=summary, stray=stray)
+    return done(blocks, ok, questions=summary, pending=pending)
 
 
 def question_blocks(schema, res):
