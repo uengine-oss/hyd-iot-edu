@@ -1,4 +1,4 @@
-"""명령마다 결과 화면에 그릴 블록 — python run.py · db · constraints · load · ask. 값은 모두 방금 실행한 결과다. 제공 코드 — 고치지 않는다."""
+"""명령마다 결과 화면에 그릴 블록 — python run.py · db · constraints · load · clear · ask. 값은 모두 방금 실행한 결과다. 제공 코드 — 고치지 않는다."""
 from app.utils import graphlab as G
 from app.utils import results as R
 
@@ -28,7 +28,7 @@ def model_view(_):
     tables = G.data_tables()
     blocks = [R.verdict('info', f'받은 모델 — 클래스 {len(schema["classes"])}개 · 관계 {len(schema["relations"])}개 · 노드 {len(graph["nodes"])}개 · 관계 {len(graph["rels"])}개',
                         'data/model/schema.json은 스키마(클래스 · 속성 · 관계), graph.json은 그 스키마대로 원자료를 옮긴 인스턴스 데이터입니다. 이 모델을 랩 DB에 넣고 쿼리로 묻습니다.'),
-              schema_figure('받은 모델의 스키마', schema, counts, note='상자는 클래스(랩 DB에서는 노드의 레이블), 화살표는 관계 이름과 방향입니다. 상자에 마우스를 올리면 식별자 꼴과 속성의 자료형이 보입니다.'),
+              schema_figure('받은 모델의 스키마', schema, counts, note='상자는 클래스(랩 DB에서는 노드의 레이블), 화살표는 관계 이름과 방향입니다.'),
               R.cards('클래스마다 식별자와 속성', [{'title': cls, 'kind': cls, 'badge': f'{counts.get(cls, 0)}개',
                                               'lines': [('식별자(id)', schema['identity'].get(cls, ''), '글')] +
                                                        [(p, G.KIND.get(k, k) + (' · 필수' if p in spec.get('required', {}) else ''), '글')
@@ -50,7 +50,7 @@ def prepare(_):
     nodes, rels = G.db_total()
     blocks = [R.verdict('ok', f'랩 DB를 준비했습니다 — 지금 노드 {nodes}개 · 관계 {rels}개가 들어 있습니다',
                         '이 폴더에서만 쓰는 그래프 DB입니다. 아래에서 받은 모델의 개수와 랩 DB의 개수를 짝지어 봅니다.'),
-              R.link('Neo4j Browser 열기', state['browser'], note='이 랩 DB를 Neo4j Browser로 엽니다. 연결 창이 뜨면 Username은 neo4j, Password는 비워 두고 Connect를 누릅니다.'),
+              R.link('Neo4j Browser 열기', state['browser'], note='이 랩 DB를 Neo4j Browser로 엽니다. 연결 창이 뜨면 Database user는 neo4j, Password는 비워 두고 Connect를 누릅니다.'),
               R.bars('받은 모델 ↔ 랩 DB 개수', ('받은 모델', '랩 DB'), [(name, want[name], have.get(name, 0)) for name in want],
                      note='위는 클래스(노드의 레이블)마다, 아래는 관계마다의 개수입니다.')]
     if extra_labels or extra_types:
@@ -113,16 +113,36 @@ def load(_):
         blocks.append(R.cards('③ 자료형 · 값이 다른 속성', [{'title': f'{s["class"]}.{s["prop"]}', 'state': 'bad', 'icon': 'bad',
                                                       'lines': [('스키마', s['schema'], '글'), ('랩 DB에 든 값', s['db'], '글'), ('값이 든 노드(랩 DB / 모델)', f'{s["db_n"]} / {s["model_n"]}', '글')]}
                                                      for s in kinds + holes], wide=True, note=STORED_NOTE))
-    blocks.append(R.table('③ 속성마다 스키마의 자료형 ↔ 랩 DB에 든 값', ['클래스', '속성', '스키마', '랩 DB에 든 값', '값이 든 노드(랩 DB / 모델)', '짝'], rows,
-                          note=STORED_NOTE if not (kinds or holes) else ''))
+    same_kinds = f'③ 속성 {len(rows)}개 — ' + (f'다른 것 {len(kinds) + len(holes)}개' if kinds or holes else '모두 스키마의 자료형대로 들어갔습니다')
+    blocks.append(R.folded(R.table(same_kinds, ['클래스', '속성', '스키마', '랩 DB에 든 값', '값이 든 노드(랩 DB / 모델)', '짝'], rows,
+                                   note=STORED_NOTE if not (kinds or holes) else '')))
     if out['unknown_props']:
         blocks.append(R.folded(R.table('스키마에 없는 속성(참고)', ['클래스', '속성', '노드 수'], [list(x) for x in out['unknown_props']])))
-    blocks.append(R.class_map('랩 DB에 들어간 그래프 — 레이블마다 노드 수와 관계', G.exported(), note='랩 DB에서 다시 읽어 그렸습니다. 화살표는 랩 DB에 그어진 방향 그대로입니다.'))
+    more = G.surplus(out['counts'], out['extra_labels'], out['extra_types'], out['ends'])
+    if more:
+        blocks.append(R.cards('받은 모델보다 더 들어간 것은 다시 넣어도 랩 DB에 남습니다', [{'title': ' · '.join(more), 'state': 'warn', 'icon': 'warn', 'lines': [
+            ('고치기', '더 들어간 까닭을 load.cypher에서 이 이름을 넣는 쿼리에서 찾아 고칩니다', '글'),
+            ('비우기', 'python run.py clear — 이 폴더의 랩 DB에서 노드와 관계를 모두 지웁니다(유일 제약은 남습니다)', '글'),
+            ('다시 넣기', 'python run.py load — 고친 쿼리로 다시 넣습니다', '글')]}], wide=True))
     blocks.append(R.folded(R.table('실행한 넣는 쿼리', ['줄', '쿼리 첫 줄', '넘긴 줄', '바뀐 것'], [[f'load.cypher:{n}', s, p, c] for n, s, p, c in out['done']],
                                    note='넣는 쿼리는 모두 한 번에(한 트랜잭션으로) 실행합니다. 하나라도 멈추면 아무것도 바뀌지 않습니다.')))
     return done(blocks, not problems, counts={n: [a, b] for n, a, b in out['counts']}, grew=list(grew), turned=[[e['type'], e['from'], e['to'], e['count']] for e in turned],
                 kinds=[[s['class'], s['prop'], s['schema'], s['db']] for s in kinds], holes=[[s['class'], s['prop'], s['db_n'], s['model_n']] for s in holes],
-                extra=extra, after=list(out['after']))
+                extra=extra, after=list(out['after']), surplus=more)
+
+
+# ───────────── python run.py clear ─────────────
+def clear(_):
+    out = G.clear()
+    want = G.model_counts(out['schema'], out['graph'])
+    have, _, _ = G.db_counts(out['schema'])
+    empty = tuple(out['after']) == (0, 0)
+    blocks = [R.verdict('ok', f'랩 DB를 비웠습니다 — 노드 {out["before"][0]}개 · 관계 {out["before"][1]}개를 지웠습니다',
+                        f'유일 제약 {out["constraints"]}개는 그대로 남았습니다. python run.py load로 다시 넣습니다.') if empty else
+              R.verdict('bad', f'랩 DB가 비지 않았습니다 — 노드 {out["after"][0]}개 · 관계 {out["after"][1]}개가 남았습니다', '지운 뒤 다시 세어 본 개수입니다.'),
+              R.bars('받은 모델 ↔ 랩 DB 개수', ('받은 모델', '랩 DB'), [(name, want[name], have.get(name, 0)) for name in want],
+                     note='위는 클래스(노드의 레이블)마다, 아래는 관계마다의 개수입니다.')]
+    return done(blocks, empty, removed=list(out['before']), after=list(out['after']), constraints=out['constraints'])
 
 
 # ───────────── python run.py ask [번호] ─────────────
@@ -164,6 +184,9 @@ def question_blocks(schema, res):
         tips = [(f'물을 값 {", ".join(zero)}', '쿼리 결과가 0줄입니다', '글')] if zero else []
         tips += [('이름', x, '글') for x in wrong]
         tips += [(f'schema.json의 {t}', f'{schema["relations"][t]["from"]} → {schema["relations"][t]["to"]}', '글') for t in used]
+        if zero and res['typed']:
+            tips += [(f'조건의 {cls}.{p}', f'스키마 {kind} · 랩 DB에 든 값 {db}', '글') for cls, p, kind, db in res['typed']]
+            tips.append(('물을 값($값)', '글자로 넘어옵니다 — 날짜 · 수 속성과 견주는 조건이면 두 쪽이 같은 종류로 견줘지는지 봅니다', '글'))
         out.append(R.cards(f'질문 {res["no"]} — 쿼리와 schema.json 견주기', [{'title': ZERO_HINT if zero else '쿼리의 이름을 schema.json과 견줘 봅니다', 'state': 'warn', 'icon': 'warn', 'lines': tips}], wide=True))
     figure = pattern_figure(res)
     if figure:
@@ -200,4 +223,4 @@ def pattern_figure(res):
 
 
 COMMANDS = {'model': ('받은 모델', model_view), 'db': ('랩 DB 준비', prepare), 'constraints': ('유일 제약 걸기', constraints),
-            'load': ('모델 넣기', load), 'ask': ('질문의 답을 기대 답과 견주기', ask)}
+            'load': ('모델 넣기', load), 'clear': ('랩 DB 비우기', clear), 'ask': ('질문의 답을 기대 답과 견주기', ask)}

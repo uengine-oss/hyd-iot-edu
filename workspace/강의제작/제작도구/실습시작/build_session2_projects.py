@@ -22,9 +22,10 @@ import session2_design_lab as DL
 import session2_graph_lab as GL
 
 DEST = ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩'
-# 실전반은 그래프 랩만 따로 만든다 — 같은 생성 길 끝에 부품 활용표 한 단계를 얹은 판(코딩랩 K-10). 설계 랩은 얹을 단계가 없어 실전반 회차 안내가 통합반 ZIP을 가리킨다(설계안 11절).
+# 실전반 두 랩은 통합반과 같은 생성 길 끝에 한 단계씩 얹은 판이다(코딩랩 K-10, 설계안 11절) — 설계 랩은 새 설비 한 대를 내 표 그대로 넣고 새 질문 하나로 넓히기,
+# 그래프 랩은 같은 새 설비를 돌아가는 랩 DB에 더하고 기존 질문 · 새 질문 묻기. 두 단계는 같은 새 설비 자료 한 벌(data_session2_design.write_new_unit)을 쓴다.
 COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'graph-lab': 'v80-practical'})}
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', versions={'ontology-lab': 'v84-practical', 'graph-lab': 'v84-practical'})}
 # 그래프 랩 v33-lab(2026-11-18): 장난감 시험 two_turn에서 AI가 「다 해 줘」에 기능 파일 둘을 한 번에 고치고 update.cypher에 불용 설비 처리(정할 지점)를 학생 선택 없이 써 넣어, 랩별 경계 두 줄을 더함(GRAPH_RULE). 설계 랩은 v32-lab 그대로다.
 # v34-lab(2026-11-18): 학생 역 리허설(판정/리허설_i2v32_ontology.md · 리허설_i2v33_graph.md)의 막힐 자리 — 기대 답 틀의 칸 뜻(기준 단위 · 질문 3 항목), 가이드 문장 여덟 곳, 칸 수가 다른 CSV 줄을 파일:줄로 짚고 멈춤.
 # v73-lab(통합반 두 랩) · v41-practical(실전반 두 랩) — 2026-12-02, 랩을 만들지 않은 검토자가 v72를 학생 자리에서 끝까지 따라 해 낸 지적 12건(판정/검토_v72_학생자리.md → 판정/랩고침_v73_1202.md): 가이드의 토글 밖 문장만 고쳤다 —
@@ -40,7 +41,12 @@ COURSES = {'통합반': dict(dest=DEST, prefix='integrated', versions=None),
 #   덱 이름(연결 · 시작 · 종료 · 역량 질문), 질문 표 칸을 학생이 정함, 넷째 질문 물을 값 둘, 결과 화면 되풀이 줄임 · 넓히기 전후, 학생 폴더 results.py는 이 랩이 쓰는 함수만(판정/랩고침_v81.md).
 # 설계 랩 v82-lab(2026-12-07): 학생 역 리허설(판정/리허설_설계_v81.md — 14.9분 · 질문 넷 같음)이 찾은 곳 — build를 여러 번 돌려도 넓히기 전 → 뒤가 남게(output/history.json이 마지막으로 스키마가 달랐던 판을 기억),
 #   AGENTS.md 기대 답 값은 원자료 칸 그대로(단위를 붙이지 않음), 07 힌트에 질문 표 줄(출발 · 조건 · 볼 것)을 질문 말과 견주기.
-VERSIONS = {'ontology-lab': 'v82-lab', 'graph-lab': 'v80-lab'}
+# 그래프 랩 v81-lab · v81-practical(2026-12-07): 독립 검토(작업 폴더 판정/검토_코딩랩_07_v80.json — 가 3 · 나 10)를 고친 판 — 더 들어간 것을 비우는 제공 명령 `python run.py clear`(유일 제약은 남김)와 그 길을 짚는 넣기 화면 카드 · 09단계 정답,
+#   부품 활용표 검사가 기대 답의 칸 차례 · 칸 수에 묶이지 않음, 내 모델로 바꿔 넣는 접힘, 04단계 실험을 이론 61장대로, 0줄 카드에 조건 속성의 자료형, AGENTS.md가 load.cypher를 이름으로 짚고 예 줄은 06-2와 같은 글,
+#   07단계 Browser 쿼리 넷(직접 고쳐 치기 둘), 덱 이름(관계 · 그은 방향), 넣기 화면 되풀이 줄임(판정/랩고침_07_v81.md).
+# 실전반 v84-practical(2026-12-08 — 두 랩): 옛 실전반 끝 단계 「부품 활용표」를 걷고, 설계 랩 끝에 「새 설비가 들어와도 내 표가 버티나 + 새 질문으로 넓히기」,
+#   그래프 랩 끝에 「돌아가는 그래프에 새 설비 더하고 새 질문 묻기」(작업 폴더 판정/실전반단계_v84.md). 통합반 두 랩의 바이트는 그대로다.
+VERSIONS = {'ontology-lab': 'v82-lab', 'graph-lab': 'v81-lab'}
 # v72-lab(통합반 두 랩) · v40-practical(실전반 두 랩) — 2026-12-01 밤, 랩을 만들지 않은 검토자 둘이 v71을 학생 자리에서 읽어 낸 지적(판정/검토_v71_ontology_학생자리.md · 검토_v71_graph_학생자리.md → 판정/랩고침_v72_1201.md,
 #   사용자 「현장에서도 잘되도록 … 영상에서만 잘되면끝이아님」 · 「안나와도 교정을 할수잇는 수준」 · 「가드레일을 더 견고하게 … 해피패스아닌선에서」):
 #   스스로 바로잡기 — Docker에 닿지 못한 랩 DB 준비가 제공 코드의 줄과 Docker의 영어 오류 대신 할 일을 말한다(lab_db.DockerOff — 공용 원본, 그래프 랩은 run.py의 「확인 필요」로),
@@ -315,10 +321,8 @@ def run_source():
 
 
 def build_ontology(folder, course='통합반'):
-    """설계 랩(v80-lab부터 — session2_design_lab). 두 과정이 같은 통합반 ZIP을 쓴다(코딩랩 K-10 「얹을 단계가 없는 랩」)."""
-    if course != '통합반':
-        raise SystemExit(f'{course} 설계 랩은 따로 만들지 않습니다 — 실전반 02회차 안내가 통합반 ontology-lab ZIP을 가리킵니다(코딩랩 K-10, 설계안 11절).')
-    return DL.build(folder, result_sources, UTF8_RULE)
+    """설계 랩(v80-lab부터 — session2_design_lab). 두 과정 같은 생성 길, 실전반은 끝에 새 설비 · 새 질문 한 단계(코딩랩 K-10)."""
+    return DL.build(folder, result_sources, UTF8_RULE, course)
 
 
 def design_model(branch, ids=None):
@@ -346,12 +350,21 @@ def design_model(branch, ids=None):
 
 
 def build_graph(folder, course='통합반'):
-    """그래프 랩 v80 — 두 과정 같은 생성 길(session2_graph_lab), 실전반은 끝에 부품 활용표 한 단계(코딩랩 K-10)."""
+    """그래프 랩 v80 — 두 과정 같은 생성 길(session2_graph_lab), 실전반은 끝에 새 설비 더하기 · 새 질문 한 단계(코딩랩 K-10)."""
     return GL.build(folder, course, result_sources, UTF8_RULE)
+
+
+def practical_files(lab):
+    """실전반 끝 단계(코딩랩 K-10)가 쓰는 파일 — 새 설비 자료 한 벌은 두 랩이 같이 쓰고, 그래프 랩은 조각과 더하는 쿼리 빈 틀이 더 있다.
+    등록한 ZIP은 해시로 지켜지므로, 이 확인은 실전반 판을 지을 때(validate) 한다."""
+    unit = [f'data/{DL.DD.NEW_FOLDER}/{name}' for name in ('equipment.csv', 'components.csv', 'sensors.csv', 'field_notes.md')]
+    return unit + ([f'data/{DL.DD.NEW_FOLDER}/graph.json', 'app/features/add_unit.cypher'] if lab == 'graph-lab' else [])
 
 
 def validate(folder, L, steps, course='통합반'):
     issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
+    if course == '실전반':
+        issues += [f'{folder / name}: 실전반 끝 단계가 쓰는 파일이 없습니다.' for name in practical_files(folder.name) if not (folder / name).is_file()]
     for path in sorted((folder / 'app/features').glob('*.csv')):      # AGENTS.md가 말하는 맨 위 # 줄 수 = 실제 줄 수
         lines = path.read_text(encoding='utf-8').splitlines()
         top = next((i for i, x in enumerate(lines) if not x.startswith('#')), len(lines))
@@ -398,8 +411,8 @@ def completed_expected(branch):
 def completed(starter, destination, work, course='통합반'):
     """학생용 완성본은 별도 묶음이며 시작 ZIP에 넣지 않는다. 유료 AI 호출 없음."""
     import session2_answers as A
-    if starter.name == 'ontology-lab' and course == '통합반':
-        raise SystemExit('새 설계 랩(v80-lab)의 학생용 완성본은 아직 만들지 않습니다 — 06-2 녹화에서 강사가 마지막에 고른 표로 만든다(설계안 8절). --completed 없이 돌립니다.')
+    if starter.name == 'ontology-lab':
+        raise SystemExit('새 설계 랩(v80-lab · 실전반 v84-practical)의 학생용 완성본은 아직 만들지 않습니다 — 06-2 녹화에서 강사가 마지막에 고른 표로 만든다(설계안 8절). --completed 없이 돌립니다.')
     if starter.name == 'graph-lab':
         raise SystemExit('새 그래프 랩(v80)의 학생용 완성본은 아직 만들지 않습니다 — 06-2 녹화 뒤 강사가 마지막에 고른 표로 제공 모델(session2_graph_lab.MODEL_TABLES)을 굳힌 다음에 만든다(설계안 8절). --completed 없이 돌립니다.')
     folder = work / 'completed' / starter.name
@@ -438,7 +451,7 @@ def main():
     dest.add_argument('--dest', type=Path, help='작업/ 아래 새 검증용 부모 폴더; 목록은 등록하지 않음')
     dest.add_argument('--apply', action='store_true', help='검증 사본을 만든 뒤 지정한 통합02 랩만 교체')
     parser.add_argument('--completed', action='store_true', help='별도 학생용 완성본도 실제 실행해 생성')
-    parser.add_argument('--course', choices=list(COURSES), default='통합반', help='실전반 = 그래프 랩 끝에 부품 활용표 한 단계(설계 랩은 통합반 ZIP을 같이 쓴다)')
+    parser.add_argument('--course', choices=list(COURSES), default='통합반', help='실전반 = 같은 랩 끝에 한 단계(설계 랩: 새 설비 · 새 질문으로 넓히기, 그래프 랩: 돌아가는 랩 DB에 새 설비 더하기 · 새 질문)')
     args = parser.parse_args()
     build = (lambda folder: build_ontology(folder, args.course)) if args.lab == 'ontology' else (lambda folder: build_graph(folder, args.course))
     WORK.mkdir(parents=True, exist_ok=True)

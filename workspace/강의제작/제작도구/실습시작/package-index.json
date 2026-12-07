@@ -205,7 +205,7 @@
       "version": "v82-lab",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "052fdab2430e80c96184176f0923e71d2fe0f04d5de537d8aa7894955adc931d",
+      "sha256": "67f442a79d0e33b03a05c65ecbfdf6d6f03bf95f8f4e5e056bbe433594a5ba15",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -214,13 +214,12 @@
         "넣고 질문 1 묻기",
         "질문 2 · 3에 필요한 것만 초안 받기",
         "보탠 줄 따지고 골라 넣기",
-        "새 역량 질문으로 스키마 넓히기",
-        "저장하고 다시 열어 확인하기"
+        "새 역량 질문으로 스키마 넓히기"
       ],
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "4a03fa650d697d2d67a616d1927cc0117e321073d78295ef0b5cf8157b865246"
+        "sha256": "7789ed1492bbc75345d58ac16c0017205529a72a6c4c30767e6a6020e59b177e"
       }
     },
     {

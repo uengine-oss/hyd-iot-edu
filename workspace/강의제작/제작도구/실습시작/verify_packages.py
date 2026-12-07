@@ -212,16 +212,11 @@ def verify_lab(item):
             assert not any(Path(x).name=='.env' or '__pycache__' in x for x in names)
             project=item.get('layout')=='project'
             input_dir='data/model/' if project else '입력/'
-            changes_dir='data/changes/' if project else '입력/자료_변경분/'
             if '-02-' in item['id']:
                 for file in ['결과/schema.json','결과/graph.json','offline_load.py']:assert base+file not in names,(item['id'],file)
                 assert not any(Path(x).name in ('기대답.json','session2_검증.json') or '/갈래B/' in x for x in names),(item['id'],'강사 기대 답 포함')
-            if item['id'].endswith('-02-graph'):assert base+input_dir+'graph.json' in names,(item['id'],input_dir+'graph.json')
-            if item['id']=='integrated-02-graph':
-                assert any(x.startswith(base+changes_dir) for x in names),(item['id'],'수정본 없음')
-            if item['id']=='practical-02-ontology' and base+input_dir+'graph.json' in names:   # 설비 모델을 주던 옛 판만 — 지금 판은 통합반처럼 학생이 스키마부터 만든다(제공 모델 없음)
-                previous=json.loads(z.read(base+input_dir+'graph.json'))
-                assert not any('Supplier' in n['labels'] for n in previous['nodes'])
+            if item['id'].endswith('-02-graph'):   # 제공 모델 두 파일(새 판 v80은 수정본이 없다 — 설계안 8절)
+                for file in ('schema.json','graph.json'):assert base+input_dir+file in names,(item['id'],input_dir+file)
             return {'id':item['id'],'sha256':item['sha256'],'files':len(names),'guide':'outside','solution_boundary':'pass'}
         required = ['guide.html']
         if item.get('entry') == 'neo4j':
@@ -255,9 +250,6 @@ def verify_lab(item):
             assert Counter(photo_links.images)==expected, (item['id'],'절별 사진 목록 불일치')
             for name, record in photos.items():
                 assert hashlib.sha256(z.read(base+name)).hexdigest()==record['sha256'], (item['id'],name)
-        if item['id']=='practical-02-ontology':
-            previous=json.loads(z.read(base+'입력/graph.json'))
-            assert not any('Supplier' in n['labels'] for n in previous['nodes'])
         parser=Links();parser.feed(z.read(base+'guide.html').decode('utf-8'))
         for link in parser.targets:
             path=urlsplit(link)

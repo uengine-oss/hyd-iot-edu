@@ -8,7 +8,9 @@
 남긴 차이(실제 공장이면 어차피 있는 것): 설비마다 같은 이름의 구성 요소 · 같은 태그, 후속 모델(HPP-45B)의 수냉 열교환기 · 쿨러 팬 없음 · 다른 정상값과 한계,
 교체 부품이 없는 구동 모터의 빈 교체부품 칸, 한계를 정하지 않은 센서의 빈 한계 칸.
 
-python data_session2_design.py <새 폴더>       # 다섯 파일을 쓰고 꼬임 0 시험을 돌린다
+실전반 두 랩의 끝 단계는 나중에 들어온 새 설비 한 대(NEW_UNIT — 같은 모델 설비의 정의를 옮김)의 표 셋과 메모를 랩의 data/new_unit/에 더 받는다(write_new_unit).
+
+python data_session2_design.py <새 폴더> [--new-unit]   # 다섯 파일을 쓰고 꼬임 0 시험을 돌린다(--new-unit이면 <새 폴더>/new_unit에 새 설비 자료도)
 python data_session2_design.py --selftest      # 꼬임 0 시험이 옛 자료(data_session2 통합반 출력)와 일부러 꼰 사본을 실제로 잡는지
 """
 from pathlib import Path
@@ -149,6 +151,93 @@ def write(dest):
     return {name: text.count('\n') - (1 if name.endswith('.csv') else 0) for name, text in files.items()}
 
 
+# ───────────── 나중에 들어온 새 설비 한 대 — 06-2 · 07 실전반 끝 단계가 같이 쓰는 자료 한 벌(설계안 11절) ─────────────
+# 설비 고유의 사실(코드 · 이름 · 기능위치 · 일련번호 · 설치일)만 여기 둔다. 구성 요소 · 태그 · 정상값 · 한계 · 교체 부품은 같은 모델(HPP-45B)의 설비 NEW_LIKE의 줄을
+# 그대로 옮긴다(같은 모델이면 같은 정의 — 손으로 적지 않는다). 쓰는 부품은 모두 받은 예비 부품 표에 있어 부품 표는 보내지 않는다. 받은 네 대 자료(texts)는 바뀌지 않는다.
+NEW_UNIT = {'설비코드': 'HYD-08', '설비명': 'HYD-08 유압 파워팩', '기능위치': 'CW1-L2-HPU-05', '일련번호': 'HP45B-26-0094', '설치일': '2026-11-16'}
+NEW_LIKE = 'HYD-04'
+NEW_DATE = '2026-11-20'      # 새 설비 메모를 쓴 날(설치일 뒤)
+NEW_FOLDER = 'new_unit'      # 랩 폴더의 data/ 아래 자리
+NEW_SIZE = {'equipment.csv': 1, 'components.csv': 8, 'sensors.csv': 9}      # 정의가 바뀌어 수가 달라지면 멈춘다
+NEW_QUESTION = '설비마다 냉각 계통에 어떤 구성 요소가 있고, 그 구성 요소에 붙은 센서는 무엇을 재는가.'
+NEW_GROUP = '냉각'      # 새 질문이 거는 조건 — components.csv 「계통」 칸의 값
+NEW_VALUES = ('HYD-01', NEW_UNIT['설비코드'])      # 새 질문의 물을 값 둘 — 식히는 방식이 다른 두 대(공랭 쿨러 · 수냉 열교환기)
+
+
+def new_unit_rows():
+    """새 설비의 표 셋 {이름: [줄]} — NEW_LIKE의 줄에서 설비코드(와 설비 대장의 고유 칸)만 바꾼다."""
+    code = NEW_UNIT['설비코드']
+    if code in CODES or model_of(NEW_LIKE) != 'HPP-45B':
+        raise ValueError(f'새 설비 {code}가 받은 설비와 겹치거나, 본뜰 설비 {NEW_LIKE}가 후속 모델(HPP-45B)이 아닙니다.')
+    like = next(r for r in equipment_rows() if r[0] == NEW_LIKE)
+    equipment = [NEW_UNIT.get(col, value) for col, value in zip(EQUIPMENT_COLS, like)]
+    day = EQUIPMENT_COLS.index('설치일')
+    if not max(r[day] for r in equipment_rows()) < equipment[day] < NEW_DATE:
+        raise ValueError('새 설비의 설치일은 받은 설비보다 뒤이고 메모를 쓴 날보다 앞이어야 합니다.')
+    return {'equipment.csv': [equipment],
+            'components.csv': [[code, *r[1:]] for r in component_rows() if r[0] == NEW_LIKE],
+            'sensors.csv': [[code, *r[1:]] for r in sensor_rows() if r[0] == NEW_LIKE]}
+
+
+def new_unit_notes():
+    code = NEW_UNIT['설비코드']
+    cooled = sorted({r[0] for r in component_rows() if r[2] == '수냉 열교환기'} | {code})
+    return f'''# 새 설비 자료 메모
+
+작성: 설비보전팀 2라인 기계 담당 · {NEW_DATE}
+받는 사람: 설비 지식 정리 담당
+
+2라인에 유압 파워팩 한 대({code})를 새로 들여와 {NEW_UNIT['설치일']}부터 돌리고 있습니다. 앞서 보낸 표와 같은 시스템에서 {code} 줄만 같은 칸으로 내려받아 보냅니다.
+
+## 1. 보낸 파일
+
+| 파일 | 어디서 왔나 | 내용 |
+|---|---|---|
+| `equipment.csv` | 설비 대장 | {code} 한 줄 |
+| `components.csv` | 정비 담당 목록 | {code}에서 정비하는 품목과 갈아 끼우는 부품 |
+| `sensors.csv` | 감시 시스템 태그 목록 | {code}에서 값을 재는 센서 |
+
+## 2. 설비에 대해
+- 새 설비({code})는 {NEW_LIKE}와 같은 후속 모델({model_of(NEW_LIKE)})입니다. 열교환기가 수냉식이라 쿨러 팬이 없습니다.
+- 갈아 끼우는 부품은 모두 지금 관리하는 예비 부품이라 예비 부품 표는 바뀌지 않았습니다.
+
+## 3. 이번에 새로 알고 싶은 것
+수냉 열교환기로 식히는 설비가 {' · '.join(cooled)} 두 대가 되어, 설비마다 냉각을 무엇으로 보고 있는지 견줘 보려 합니다.
+- {NEW_QUESTION}
+'''
+
+
+def new_unit_texts():
+    """새 설비 자료 네 파일 {이름: 글}. 줄 수가 NEW_SIZE와 다르거나, 받은 네 대 자료에 붙였을 때 꼬임 0 시험에 걸리면 멈춘다."""
+    rows = new_unit_rows()
+    files = {name: csv_text(cols, rows[name]) for name, cols in
+             (('equipment.csv', EQUIPMENT_COLS), ('components.csv', COMPONENT_COLS), ('sensors.csv', SENSOR_COLS))}
+    sizes = {name: text.count('\n') - 1 for name, text in files.items()}
+    if sizes != NEW_SIZE:
+        raise ValueError(f'새 설비 자료의 줄 수가 설계안과 다릅니다: {sizes} ≠ {NEW_SIZE}')
+    base = {k: v for k, v in texts().items() if k.endswith('.csv')}
+    joined = {name: text + (files[name].split('\n', 1)[1] if name in files else '') for name, text in base.items()}
+    found = twists(joined)
+    if found:
+        raise ValueError('받은 자료에 새 설비 줄을 붙이면 꼬임 0 시험에 걸립니다: ' + ' / '.join(f'{n} {m}' for n, m in found))
+    groups = {code: {r['구성요소'] for _, r in table(joined['components.csv']) if r['설비코드'] == code and r['계통'] == NEW_GROUP} for code in NEW_VALUES}
+    sensed = {(r['설비코드'], r['붙은곳']) for _, r in table(joined['sensors.csv'])}
+    empty = [code for code, names in groups.items() if not names or not all((code, n) in sensed for n in names)]
+    if empty:
+        raise ValueError(f'새 질문의 물을 값 {empty}에 「{NEW_GROUP}」 계통 구성 요소가 없거나, 센서가 붙지 않은 그 구성 요소가 있습니다 — 새 질문의 답이 「어떤 구성 요소가 있나」를 다 보이지 못합니다.')
+    return files | {'field_notes.md': new_unit_notes()}
+
+
+def write_new_unit(dest):
+    """새 설비 자료를 명시한 폴더(랩의 data/new_unit)에만 쓴다. {이름: 데이터 줄 수}를 돌려준다."""
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    files = new_unit_texts()
+    for name, text in files.items():
+        (dest / name).write_text(text, encoding='utf-8', newline='')
+    return {name: text.count('\n') - (1 if name.endswith('.csv') else 0) for name, text in files.items()}
+
+
 # ───────────── 꼬임 0 시험(설계안 2절 ①~⑤) — 표 글만 보고 센다(만든 정의를 거치지 않는다) ─────────────
 def table(text):
     reader = csv.DictReader(io.StringIO(text))
@@ -252,6 +341,7 @@ if __name__ == '__main__':
     import json
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('dest', nargs='?', type=Path)
+    parser.add_argument('--new-unit', action='store_true', help='<새 폴더>/new_unit에 새 설비 자료도 쓴다')
     parser.add_argument('--selftest', action='store_true')
     args = parser.parse_args()
     if args.selftest:
@@ -259,5 +349,8 @@ if __name__ == '__main__':
     elif args.dest:
         for k, v in write(args.dest).items():
             print(f'{k}: {v}줄')
+        if args.new_unit:
+            for k, v in write_new_unit(args.dest / NEW_FOLDER).items():
+                print(f'{NEW_FOLDER}/{k}: {v}줄')
     else:
         parser.error('폴더나 --selftest를 줍니다.')

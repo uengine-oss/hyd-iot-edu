@@ -1,4 +1,4 @@
-"""그래프 실습의 일반 처리 — 받은 모델 읽기, 쿼리 파일 나누기, 이 폴더의 랩 DB에 쿼리 보내기, 넣은 것을 모델과 짝짓기, 질문의 답을 기대 답과 견주기.
+"""그래프 실습의 일반 처리 — 받은 모델 읽기, 쿼리 파일 나누기, 이 폴더의 랩 DB에 쿼리 보내기, 넣은 것을 모델과 짝짓기, 랩 DB 비우기, 질문의 답을 기대 답과 견주기.
 
 누가 어떤 모델을 넣어도 같은 일을 한다. 클래스 · 관계 이름은 data/model/schema.json에서 읽고, 특정 이름을 모른다.
 제공 코드 — 고치지 않는다.
@@ -351,13 +351,19 @@ def model_values(graph):
     return out
 
 
-def exported():
-    """랩 DB의 그래프를 graph.json과 같은 꼴로(그림에 쓴다)."""
-    res = run([('MATCH (n) RETURN labels(n), properties(n), elementId(n)', {}), ('MATCH (a)-[r]->(b) RETURN type(r), elementId(a), elementId(b)', {})])
-    key = {e: (p.get('id') if isinstance(p.get('id'), str) else e) for _, p, e in rows(res[0])}
-    nodes = [{'labels': l or ['(레이블 없음)'], 'props': {**p, 'id': key[e]}} for l, p, e in rows(res[0])]
-    rels = [{'type': t, 'a': key[a], 'b': key[b], 'props': {}} for t, a, b in rows(res[1])]
-    return {'nodes': nodes, 'rels': rels}
+def surplus(counts, extra_labels, extra_types, ends):
+    """받은 모델보다 랩 DB에 더 들어간 것(개수가 많음 · 모델에 없는 이름 · 거꾸로 그은 관계) — 넣는 쿼리를 고쳐 다시 넣어도 랩 DB에 남는다."""
+    return [n for n, want, have in counts if have > want] + list(extra_labels) + list(extra_types) + sorted({e['type'] for e in ends if not e['ok']})
+
+
+# ───────────── 랩 DB 비우기 ─────────────
+def clear():
+    """이 폴더의 랩 DB에서 노드와 관계를 모두 지운다. 유일 제약은 그대로 둔다 — 넣는 쿼리를 고친 뒤 앞에서 더 들어간 것을 걷고 다시 넣을 때 쓴다."""
+    schema, graph = model()
+    before = db_total()
+    run([('MATCH (n) DETACH DELETE n', {})])
+    kept = rows(run([('SHOW CONSTRAINTS YIELD name RETURN count(*)', {})])[0])[0][0]
+    return {'schema': schema, 'graph': graph, 'before': before, 'after': db_total(), 'constraints': kept}
 
 
 # ───────────── 질문 ─────────────
@@ -415,6 +421,35 @@ def pattern(query):
     return list(dict.fromkeys(x for x in (label(m) for m in found) if x)), links
 
 
+WHERE_PART = re.compile(r'\bWHERE\b(.*?)(?=\b(?:RETURN|WITH|ORDER|MATCH|OPTIONAL|UNWIND|CALL)\b|$)', re.I | re.S)
+PROPERTY = re.compile(r'\b([A-Za-z_]\w*)\s*\.\s*`?([A-Za-z_]\w*)`?')
+
+
+def condition_props(schema, query):
+    """쿼리의 WHERE 조건에 쓴 속성 가운데 스키마 자료형이 글자가 아닌 것 → [(레이블, 속성, 스키마 자료형)]. 물을 값($값)은 글자로 넘어오므로 이런 속성과 견주는 곳이 0줄의 까닭일 수 있다."""
+    text = bare(query)
+    labels = {}
+    for m in NODE.finditer(text):
+        if m.group('var') and m.group('label'):
+            labels.setdefault(m.group('var'), m.group('label'))
+    out = []
+    for part in WHERE_PART.findall(text):
+        for var, prop in PROPERTY.findall(part):
+            cls = labels.get(var)
+            kind = kinds_of(schema, cls).get(prop) if cls in schema['classes'] else None
+            if kind and kind != 'string' and (cls, prop, kind) not in out:
+                out.append((cls, prop, kind))
+    return out
+
+
+def stored_kinds(props):
+    """[(레이블, 속성, 스키마 자료형)] → 같은 차례로 랩 DB에 든 값의 종류 글(「날짜」 · 「글자 4」 같은 것)."""
+    if not props:
+        return []
+    res = run([(f'MATCH (n:{quoted(cls)}) WHERE n.{quoted(p)} IS NOT NULL RETURN valueType(n.{quoted(p)}), count(*) ORDER BY count(*) DESC', {}) for cls, p, _ in props])
+    return [' · '.join(f'{word(t)} {c}' for t, c in rows(r)) or '값 없음' for r in res]
+
+
 def shown(value):
     """DB가 돌려준 값 → 견줄 글. 값 없음(null)은 「없음」."""
     if value is None or value == '':
@@ -450,7 +485,7 @@ def ask(number=None):
         mine = [e for e in expected if e['no'] == no]
         values = list(dict.fromkeys(e['value'] for e in mine))
         used, links = pattern(query)
-        res = {'no': no, 'line': line, 'query': query, 'values': [], 'problems': [], 'labels': used, 'links': links, 'columns': []}
+        res = {'no': no, 'line': line, 'query': query, 'values': [], 'problems': [], 'labels': used, 'links': links, 'columns': [], 'typed': []}
         try:
             if WRITES.search(bare(query)):
                 raise Stop(f'{rel(path)}:{line}: 묻는 쿼리에는 그래프를 바꾸는 절(CREATE · MERGE · SET · DELETE …)을 쓰지 않습니다.')
@@ -475,6 +510,9 @@ def ask(number=None):
                 res['values'].append({'value': value, 'expected': len(want), 'got': len(got), 'rows': got,
                                       'only_expected': {k: (exp_count[k], got_count.get(k, 0)) for k in exp_count if exp_count[k] > got_count.get(k, 0)},
                                       'only_result': {k: (exp_count.get(k, 0), got_count[k]) for k in got_count if got_count[k] > exp_count.get(k, 0)}})
+            if any(v['got'] == 0 and v['expected'] for v in res['values']):      # 0줄 — 조건에 쓴 날짜 · 수 속성이 스키마와 랩 DB에서 어떤 종류인지 함께 보인다
+                props = condition_props(schema, query)
+                res['typed'] = [(cls, p, KIND.get(kind, kind), db) for (cls, p, kind), db in zip(props, stored_kinds(props))]
             same = all(not v['only_expected'] and not v['only_result'] for v in res['values']) and not res['problems']
             res['verdict'] = '같음' if same else '다름'
         except Stop as exc:

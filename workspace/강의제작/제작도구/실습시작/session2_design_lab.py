@@ -1,4 +1,4 @@
-"""통합반 2회차 설계 랩(ontology-lab) 새 판 — 설계안(작업/2026-12-07_통합2-설계랩-다시짜기/설계안.md) 3 · 4 · 7 · 12-2절.
+"""통합반 · 실전반 2회차 설계 랩(ontology-lab) 새 판 — 설계안(작업/2026-12-07_통합2-설계랩-다시짜기/설계안.md) 3 · 4 · 7 · 11 · 12-2절.
 
 학생은 빈 표에서 클래스 · 속성 · 관계와 식별자를 직접 정하고, 그 표대로 원자료를 인스턴스로 넣어(넣기 전 검증), 원자료에서 먼저 적은 기대 답과 질문의 답을 줄 수까지 견준다.
 학생마다 표가 달라도 되고, 판정은 「넣기 전 검증 통과 + 기대 답과 같음」뿐이다. 판정 로직 · 정답 표 · 기대 답은 학생 폴더에 없다(코딩랩 K-4).
@@ -7,8 +7,9 @@
 - 제공 코드: session2_design/ 폴더의 파일을 그대로 학생 폴더에 넣는다(design.py · actions.py → app/utils/, run.py → 루트). 결과 화면 코드(results.py · render.py)는
   다른 2회차 랩과 같은 원본(build_session2_projects.result_sources(strict=True))이다. 누가 해도 같은 일반 로직뿐이고 특정 클래스 · 칸 이름을 박지 않는다.
 - 07(graph-lab)의 제공 모델도 같은 꼴(session2_design/design.py의 schema_json · fill)로 만든다 — 07을 고치는 작업이 이 함수를 쓴다.
+- 실전반 판(코딩랩 K-10)은 같은 폴더 끝에 한 단계(unit_step — 새 설비 한 대를 내 표 그대로 넣고 기존 질문 · 새 질문 하나로 넓히기)만 얹는다. 그 단계가 쓰는 자료(data/new_unit/)는 07 실전반 끝 단계와 같은 한 벌이다.
 
-build_session2_projects.build_ontology(folder, '통합반')가 build()를 부른다. 3 · 4회차가 기대는 옛 함수(data_session2 · session2_answers · design_model 등)는 쓰지 않는다.
+build_session2_projects.build_ontology(folder, course)가 build()를 부른다. 3 · 4회차가 기대는 옛 함수(data_session2 · session2_answers · design_model 등)는 쓰지 않는다.
 """
 from pathlib import Path
 
@@ -176,13 +177,20 @@ FIRST = R.ask('질문 1부터 작게 지어 보려고 해. 어느 설비의 어�
               '구성 요소는 꼭 어느 설비에 있고 센서도 꼭 어느 구성 요소에 붙어 있지만, 센서가 하나도 없는 구성 요소도 있으니까 그쪽은 꼭이 아니야. '
               '속성은 질문 1에 쓰는 이름이랑 코드만 넣고, 다 글자에 꼭 있어야 하는 값으로 해 줘. '
               '질문 1은 설비 코드에서 출발해서 구성 요소 이름이랑 센서 태그를 답으로 볼게. 거는 조건은 없고, 물을 값은 기대 답에 적은 두 설비야. '
+              '클래스랑 관계, 속성의 영어 이름은 네가 지어 붙여 줘. 이름은 뜻만 통하면 되니까 맡길게. '
               '이대로 스키마 표 셋이랑 질문 표 첫 줄을 적어 줘. 까닭 칸에는 내가 말한 까닭을 적고.',
               [('같은 이름이 설비마다 있으니까', '이름만으로는 하나를 가리키지 못합니다. 식별자는 하나만 가리켜야 합니다'),
                ('붙은곳 칸으로 찾아', '이름만 적어 두면 따라갈 수 없어, 붙은곳은 관계로 둡니다'),
                ('센서가 하나도 없는 구성 요소도 있으니까', '「적어도 하나」는 자료와 맞을 때만 둡니다'),
                ('설비 코드에서 출발해서', '질문 표에는 어디서 출발해 무엇을 답으로 볼지를 적습니다. 답으로 볼 것은 기대 답의 칸 차례와 같아야 견줄 수 있습니다'),
+               ('영어 이름은 네가 지어 붙여 줘', '무엇을 클래스 · 관계 · 속성으로 둘지는 내가 정했습니다. 이름처럼 뜻만 통하면 되는 일은 맡겨도 됩니다'),
                ('까닭 칸에는 내가 말한 까닭을', '정한 것과 까닭이 파일에 남아야 다음에 열어도 압니다')],
               note='결정과 까닭은 내가 원자료 줄을 열어 보고 정한 대로 바꿉니다.')
+FIRST_OK = R.ask('표 잘 봤어. 구성 요소랑 센서는 설비 코드를 같이 써서 가리키고, 센서가 없는 구성 요소도 괜찮게 돼 있어서 내가 말한 대로야. 이대로 표 셋이랑 질문 표에 적어 줘. '
+                 '앞으로도 내가 다 정해서 적어 달라고 하는 건 표로 먼저 보이지 말고 바로 적고, 무엇을 적었는지만 알려 줘. 적힌 파일은 내가 열어 볼게.',
+                 [('내가 말한 대로야', 'AI가 적기 전에 표로 보여 주면, 내가 정한 것과 같은지 보고 나서 적게 합니다. 파일에 적힌 뒤에 찾는 것보다 쉽습니다'),
+                  ('표로 먼저 보이지 말고 바로 적고', '내가 다 정한 것은 다시 보일 까닭이 없습니다. 고를 것이 남은 초안만 먼저 보이게 합니다')],
+                 note='Codex가 파일에 적기 전에 표로 먼저 보였을 때만 보냅니다. 줄마다 보고, 내가 말한 것과 다른 곳이 있으면 그곳과 까닭을 말합니다.')
 ADD = R.ask('질문 1은 내가 지은 표로 답이 맞게 나왔어. 이제 질문 2랑 3에도 답하려면 이 표에 무엇을 보태야 할지 초안을 짜 줘. 지금 표는 그대로 두고, 두 질문에 답하는 데 필요한 것만 보태 줘. '
             '내가 줄마다 따져 볼 수 있어야 하니까 그 이상은 넣지 마. 따로 가리켜서 다른 것과 이어 가야 하는 대상이면 클래스로, 그 대상에 적어 두는 값이면 속성으로, 두 대상 사이의 이어짐이면 관계로 나누고, '
             '클래스는 하나를 가리킬 식별자, 속성은 값의 종류와 꼭 있어야 하는지, 관계는 방향과 몇 대 몇인지, 꼭 이어져 있어야 하는지를 같이 적어 줘. '
@@ -201,7 +209,7 @@ PICK = R.ask('초안 잘 봤어. 설비 모델은 클래스로 두는 판으로 
 FOURTH = R.ask('질문 셋은 다 맞게 나왔어. 이번엔 설치한 지 오래된 설비부터 살펴보려고 질문을 하나 더 해 보려고 해. 어느 해보다 먼저 설치한 설비에서 한계가 적혀 있는 센서랑 그 한계를 알고 싶어. '
                '2020년보다 먼저랑 2021년보다 먼저, 두 가지로 물어볼게. 물을 값은 2020-01-01이랑 2021-01-01로 적고, 답으로는 설비 코드, 센서 태그, 한계를 받을게. '
                '설비 대장에 설치일이 있으니까, 이 질문의 답을 원자료에서 먼저 찾아 expected.csv에 넷째 질문으로 적어 줘. '
-               '질문 표에도 넷째 줄을 더해 줘. 설비의 설치일에서 출발해서 물을 값보다 이른 설비를 고르고, 한계가 적혀 있는 센서만 보면 돼.',
+               '질문 표에도 넷째 줄을 더해 줘. 설비의 설치일에서 출발해서 물을 값보다 이른 설비를 고르고, 한계가 적혀 있는 센서만 보면 돼. 설치일의 영어 이름도 네가 붙여 줘.',
                [('두 가지로 물어볼게', '다른 값으로 한 번 더 물어 같은 길로 답이 나오는지 봅니다'),
                 ('설치일에서 출발해서', '어디서 출발해 무엇을 조건으로 걸지도 내가 정해 질문 표에 남깁니다')])
 WIDEN = R.ask('넷째 질문을 물었더니 설비에 설치일이 없다고 멈췄어. 처음 표를 질문에 쓰이는 것만으로 지어서 설치일을 안 넣었거든. 설치일을 설비에 적는 값으로 더해 줘. 이름은 질문 표 넷째 줄에 적은 그대로 쓰고. '
@@ -213,9 +221,60 @@ STUCK_ASK = R.ask('검증에서 센서의 한계가 꼭 있어야 하는데 빈 
                   note='검증 카드가 떴을 때만 보냅니다. 화면의 말과 내가 연 줄로 바꿉니다.')
 STUCK_FIX = R.ask('꼭 있어야 하는 값에서 뺄게. 한계가 없는 센서도 있는 게 자료의 사실이니까. 그렇게 고쳐 줘.')
 
+# ───────────── 실전반 끝 단계 — 설비가 새로 들어와도 내 표가 버티나 + 새 질문으로 넓히기(설계안 11절, 코딩랩 K-10) ─────────────
+# 같은 새 설비 자료 한 벌(data_session2_design.write_new_unit)을 07 실전반 끝 단계도 쓴다. 새 원리 · 새 결정 지점은 없고, 차례는 08단계(넓히기)를 한 번 더 하는 것이다.
+NEW_CODE = DD.NEW_UNIT['설비코드']
+UNIT_EXPECT = R.ask(f'새 설비 {NEW_CODE} 자료가 와서 받은 표 끝에 붙였고, 내 표 그대로 다시 넣으니 검증도 통과했어. 이제 기존 질문 넷을 다시 물어보려고 하는데, '
+                    '그 전에 이 설비가 들어와서 답에 더해질 줄을 원자료에서 먼저 찾아 expected.csv에 더해 줘. '
+                    '물을 값은 그대로 두고, 근거는 앞 줄처럼 그 줄을 찾을 수 있는 값으로 붙여 줘. 더해질 줄이 없는 질문은 왜 없는지 말해 주고.',
+                    [('원자료에서 먼저 찾아', '결과를 보고 적으면 틀린 결과도 맞아 보입니다. 설비가 늘면 기대 답도 원자료에서 다시 적습니다'),
+                     ('물을 값은 그대로', '같은 물음에 새 설비가 답으로 들어오는지 봅니다'),
+                     ('왜 없는지 말해 주고', '안 바뀌는 질문도 까닭을 알아야 결과를 믿을 수 있습니다')],
+                    note='새 설비 줄을 붙이고 다시 넣어 검증을 통과한 뒤 보냅니다. 검증에 걸렸으면 화면의 말과 걸린 줄로 까닭부터 묻습니다.')
+UNIT_QUESTION = R.ask(f'메모 끝에 현장이 새로 물어 온 게 있어. 설비마다 {DD.NEW_GROUP} 계통에 어떤 구성 요소가 있고, 그 구성 요소에 붙은 센서가 무엇을 재는지 알고 싶대. '
+                      f'{DD.NEW_VALUES[0]}이랑 새로 온 {DD.NEW_VALUES[1]}로 물어볼게. 답으로는 구성 요소 이름, 센서 태그, 재는 것을 받을게. '
+                      '이 질문의 답을 원자료에서 먼저 찾아 expected.csv에 다섯째 질문으로 적고, 질문 표에도 다섯째 줄을 더해 줘. '
+                      f'설비 코드에서 출발해서 구성 요소의 계통이 {DD.NEW_GROUP}인 것만 보면 돼. 계통의 영어 이름도 네가 붙여 줘.',
+                      [(f'{DD.NEW_VALUES[0]}이랑 새로 온 {DD.NEW_VALUES[1]}로', '식히는 방식이 다른 두 대로 물어야 같은 길로 둘 다 답하는지 봅니다'),
+                       (f'계통이 {DD.NEW_GROUP}인 것만', '무엇을 조건으로 걸지도 내가 정해 질문 표에 남깁니다')])
+UNIT_WIDEN = R.ask('다섯째 질문을 물었더니 구성 요소에 계통이 없다고 멈췄어. 처음 표를 질문에 쓰이는 것만으로 지어서 계통을 안 넣었거든. 계통을 구성 요소에 적는 값으로 더해 줘. '
+                   '이름은 질문 표 다섯째 줄에 적은 그대로 쓰고. 냉각 · 동력처럼 갈래 이름이라 글자로 두고, 비어 있으면 그 구성 요소가 답에서 말없이 빠지니까 꼭 있어야 하는 값으로 해 줘.',
+                   [('글자로 두고', '크기나 이르다 · 늦다를 따지지 않고 같은지만 보는 값입니다'),
+                    ('말없이 빠지니까', '꼭 있어야 하는지는 그 값이 없을 때 하려는 일을 못 하는지로 정합니다')],
+                   note='다섯째 질문이 멈췄을 때만 보냅니다. 내 표에 계통이 이미 있으면 보내지 않습니다.')
 
-def steps():
-    """가이드 단계(06-1 · 06-2 영상의 차례 — 설계안 6 · 7절). 막혔을 때 볼 부탁 글만 「정답 보기」에 둔다."""
+
+def unit_step():
+    """실전반 끝 단계 — 08단계와 같은 차례(기대 답 먼저 → 묻기 → 멈추면 넓히기)를 새 설비 한 대와 새 질문 하나로 한 번 더."""
+    S = G.section
+    sizes = ' · '.join(f'{name} {n}줄' for name, n in DD.NEW_SIZE.items())
+    return G.closing(S('새 설비가 들어와도 내 표가 버티는지 보고 새 질문으로 넓히기', [G.plan(
+        '나중에 들어온 설비 한 대의 자료를 내 표 그대로 넣어 보고, 기존 질문의 답에 새 설비가 들어오는지 확인한 뒤, 현장이 새로 물어 온 질문 하나로 표를 넓힌다. '
+        '설비가 늘어도 같은 표가 같은 길로 답해야 잘 지은 틀이다.',
+        ['질문 넷은 기대 답과 같다',
+         f'`data/new_unit/`에 새 설비 {NEW_CODE} 한 대의 표 셋과 메모(`field_notes.md`)가 있다. 메모 끝에 현장이 새로 알고 싶은 것이 적혀 있다',
+         '`python run.py add`는 새 설비의 줄을 받은 표 끝에 붙인다. 내 표는 바꾸지 않는다'],
+        ['메모를 읽고 아래 첫 명령으로 새 설비 줄을 붙이자',
+         '내 표는 그대로 두고 다시 넣자. 넣기 전 검증에서 클래스마다 인스턴스 수가 원자료 줄 수와 맞는가? 걸리면 한 설비에만 맞는 것을 표에 정해 두지 않았는지 화면의 말과 걸린 줄로 보자',
+         '기존 질문의 기대 답 가운데 새 설비 때문에 더해질 줄을 원자료에서 먼저 적게 하고 다시 묻자. 새 설비가 답에 나오는가? 여러 설비가 함께 쓰는 부품은 쓰는 설비가 하나 늘었는가?',
+         '메모 끝의 새 질문은 기대 답과 질문 표 다섯째 줄을 먼저 적게 하고 묻자. 멈추면 넓힐 곳(어느 클래스에 어떤 속성을 · 자료형 · 필수)을 정해 고쳐 적고, 다시 넣어 묻자'])],
+        asks=(UNIT_EXPECT, UNIT_QUESTION, UNIT_WIDEN), cmd='python run.py add',
+        check=G.ok(f'「나중에 받은 줄을 받은 표 끝에 붙였습니다 — {sizes}」이 나오면 됩니다.'),
+        followup=[('python run.py build', G.ok('「넣기 전 검증을 통과했습니다」가 나오고, 클래스마다 인스턴스 수가 붙인 줄만큼 늘어 원자료 줄 수와 맞으면 됩니다.')),
+                  ('python run.py ask', G.ok('기대 답을 더한 뒤 질문 넷 모두 「같음」이면 됩니다. 결과 줄 전부를 펼쳐 새 설비가 답에 들어 있는지 봅니다.')),
+                  ('python run.py ask 5', G.ok('내 표에 계통이 없으면 멈춥니다. 멈춘 까닭을 읽고 넓힐 곳을 정합니다. 이미 있으면 바로 「같음」이 나옵니다.')),
+                  ('python run.py build', G.ok('표를 넓혔으면 다시 넣어 통과하고, 「넓히기 전 → 뒤」에서 이미 있던 구성 요소에도 계통이 채워진 것이 보이면 됩니다.')),
+                  ('python run.py ask 5', G.ok('다섯째 질문의 물을 값 둘이 모두 「같음」이면 됩니다.'))], ai=3),
+        G.paragraph('**내 말로** 새 설비가 들어왔을 때 표를 바꾸지 않고도 넣을 수 있었던 까닭, 기존 질문의 답이 어디서 왜 늘었는지, 새 질문 때문에 표의 어디를 왜 넓혔는지 말해 봅니다.'))
+
+
+UNIT_RULE = ('- `data/new_unit/`(나중에 받은 새 설비 자료)의 줄은 `python run.py add`가 받은 표 끝에 붙인다. 그 줄을 손으로 옮겨 적거나 `data/`의 표를 고치지 않는다.')
+RUN_DOC_FROM = 'python run.py ask [번호]    질문마다 길을 찾아 답을 모으고 기대 답과 견준다(번호를 빼면 모든 질문)\n'
+RUN_DOC_TO = RUN_DOC_FROM + 'python run.py add          나중에 받은 자료(data/new_unit/)의 줄을 받은 표 끝에 붙인다\n'
+
+
+def steps(practical=False):
+    """가이드 단계(06-1 · 06-2 영상의 차례 — 설계안 6 · 7절). 막혔을 때 볼 부탁 글만 「정답 보기」에 둔다. 실전반은 끝에 unit_step 한 단계."""
     S = G.section
     return [
         G.setup('ontology-lab', DATA_LINE, '받은 원자료 표의 수와 줄 수가'),
@@ -242,8 +301,8 @@ def steps():
              '클래스마다 어느 표의 한 줄이 인스턴스 하나가 되는지, 무엇으로 하나를 가리킬지(**식별자**) 정하자. 같은 이름이 여러 설비에 있지 않은지 Codex가 짚은 줄로 확인한다',
              '관계는 문장으로 읽어 방향(시작 클래스 · 종료 클래스)을, 양쪽 끝에 서서 세어 **카디널리티**를, 자료를 보고 **적어도 하나**를 정하자',
              '질문 표에는 무엇에서 출발해(물을 값을 견줄 속성) 무엇을 조건으로 걸고 무엇을 답으로 볼지 적자. 답으로 볼 것은 기대 답의 칸 차례대로',
-             '정한 것과 까닭을 평소 말로 전하고, Codex는 받아 적게만 하자'])],
-          asks=(FIRST,), check=G.ok('표 셋과 질문 표 첫 줄에 내가 말한 대로 적혀 있고, 까닭 칸에 내 말이 있으면 됩니다.'), ai=1),
+             '정한 것과 까닭을 평소 말로 전하고, Codex는 받아 적게만 하자. 적기 전에 표로 먼저 보이면 줄마다 내가 말한 대로인지 보고 적어 달라고 한다'])],
+          asks=(FIRST, FIRST_OK), check=G.ok('표 셋과 질문 표 첫 줄에 내가 말한 대로 적혀 있고, 까닭 칸에 내 말이 있으면 됩니다.'), ai=1),
         S('넣고 질문 1 묻기', [G.plan(
             '내 표대로 원자료를 인스턴스로 넣고, 넣기 전 검증을 통과시킨 뒤 질문 1을 묻는다.',
             ['스키마 표 셋과 질문 1이 있다'],
@@ -274,35 +333,49 @@ def steps():
           asks=(PICK, STUCK_ASK, STUCK_FIX), cmd='python run.py build',
           followup=[('python run.py ask', G.ok('질문 셋 모두 「같음」이면 됩니다. 다르면 질문 표의 조건 · 볼_것과 기대 답의 칸 차례를 보고, 기대가 틀렸는지 표가 틀렸는지를 원자료 줄로 정합니다.'))],
           check=G.ok('「넣기 전 검증을 통과했습니다」가 나오면 됩니다.'), ai=1),
-        S('새 역량 질문으로 스키마 넓히기', [G.plan(
+        # 「저장하고 다시 열어 확인하기」 단계는 두지 않는다 — 사용자 2026-12-07 「다시 열어 실행해도 같은 결과가 나오는지 확인하면 끝이에요. 이걸 왜함..?」(메인 전달). 내 말로 되짚기는 이 마지막 단계 끝에 붙인다
+        G.closing(S('새 역량 질문으로 스키마 넓히기', [G.plan(
             '역량 질문이 늘면 표를 넓힌다. 새 역량 질문의 기대 답을 먼저 적고 물어, 막히는 곳을 보고 표를 고친다.',
             ['질문 셋은 기대 답과 같다'],
             ['새 역량 질문: 어느 해보다 먼저 설치한 설비에서 한계가 적혀 있는 센서와 그 한계 — 2020년보다 먼저 · 2021년보다 먼저 두 가지로 묻자',
              '기대 답과 질문 표 넷째 줄(출발 · 조건 · 답으로 볼 것)을 먼저 적게 하자',
              '물어서 멈추면 화면의 말을 읽고, 넓힐 곳(어느 클래스에 어떤 속성을 · 자료형 · 필수)을 정해 고쳐 적게 하자',
-             '다시 넣으면 이미 있던 인스턴스에도 새 값이 들어간다. 결과 화면의 넓히기 전 → 뒤를 보고, 다시 물어 확인하자'])],
+             '다시 넣으면 이미 있던 인스턴스에도 새 값이 들어간다. 결과 화면의 넓히기 전 → 뒤를 보고, 다시 물어 확인하자', G.KEEP])],
           asks=(FOURTH, WIDEN), cmd='python run.py ask 4',
           followup=[('python run.py build', G.ok('표를 넓힌 뒤 다시 넣어 통과하고, 「넓히기 전 → 뒤」에서 이미 있던 설비에 설치일이 채워진 것이 보이면 됩니다.')),
                     ('python run.py ask 4', G.ok('넷째 질문의 물을 값 둘이 모두 「같음」이면 됩니다. 다르면 질문 표 넷째 줄의 조건 · 볼_것과 기대 답의 칸 차례를 봅니다.'))],
           check=G.ok('처음 물으면 넓히기 전이라 멈춥니다. 멈춘 까닭을 읽고 넓힐 곳을 정합니다.'), ai=2),
-        G.closing(S('저장하고 다시 열어 확인하기', [G.plan(
-            '폴더를 닫고 다시 열어, 정한 것이 파일에 남았는지 본다. Codex는 다음 대화에서 오늘 대화를 모르니 정한 것은 표 파일에 남아 있어야 한다.',
-            ['질문 넷의 답이 기대 답과 같다'],
-            ['VS Code를 껐다 켠 다음 이 폴더를 다시 열고, 표 파일의 까닭 칸에 오늘 고른 것과 까닭이 그대로 있는지 보자', '새 터미널에서 아래 명령을 실행하자', G.KEEP], ai=False)],
-            cmd='python run.py ask', check=G.ok('닫기 전과 답이 같으면 됩니다.')),
             G.paragraph('**내 말로** 클래스와 식별자, 속성의 자료형과 필수, 관계의 방향 · 카디널리티 · 적어도 하나를 왜 그렇게 정했는지, 새 역량 질문 때문에 표의 어디를 왜 넓혔는지 말해 봅니다. '
                         '질문의 답이 왜 그 줄들로 나왔고, 넷째 질문은 왜 처음에 멈췄는지도 내 말로 되짚어 봅니다.')),
-    ]
+    ] + ([unit_step()] if practical else [])
 
 
-def build(folder, result_sources, rule):
-    """학생 폴더 하나를 쓴다. result_sources = build_session2_projects.result_sources, rule = build_session2_projects.UTF8_RULE(순환 import를 피해 부르는 쪽이 넘긴다)."""
+def once(text, old, new, where):
+    """원본 글의 한 자리를 실전반 글로 바꾼다. 그 자리가 꼭 한 번 있어야 한다(원본이 바뀌면 여기서 멈춘다)."""
+    if text.count(old) != 1:
+        raise ValueError(f'{where}: 바꿀 글이 {text.count(old)}번 나옵니다 — 원본이 바뀌었는지 보고 실전반 글로 바꿀 자리를 다시 봅니다: {old[:60]}')
+    return text.replace(old, new)
+
+
+def build(folder, result_sources, rule, course='통합반'):
+    """학생 폴더 하나를 쓴다. result_sources = build_session2_projects.result_sources, rule = build_session2_projects.UTF8_RULE(순환 import를 피해 부르는 쪽이 넘긴다).
+    실전반 = 같은 폴더에 끝 단계 몫만 더한다 — data/new_unit/(새 설비 자료 한 벌), actions.py 끝에 session2_design/new_unit.py(`python run.py add`), run.py 머리 설명 한 줄, AGENTS.md 한 줄, 가이드 끝 한 단계."""
+    if course not in ('통합반', '실전반'):
+        raise ValueError(f'과정 「{course}」 — 통합반 · 실전반 가운데 하나입니다.')
+    practical = course == '실전반'
     folder = Path(folder)
     DD.write(folder / 'data')
     for name, head in TEMPLATES.items():
         F.write(folder / 'app/features' / name, head + '\n' + ','.join(COLUMNS[name]) + '\n')
     utilities, ui = result_sources(strict=True)
     provided = {name: (PROVIDED / name).read_text(encoding='utf-8') for name in ('design.py', 'actions.py', 'run.py')}
+    if practical:
+        unit = (PROVIDED / 'new_unit.py').read_text(encoding='utf-8')
+        if f"NEW_UNIT = '{DD.NEW_FOLDER}'" not in unit:
+            raise ValueError(f'session2_design/new_unit.py의 NEW_UNIT이 자료 자리 {DD.NEW_FOLDER!r}와 다릅니다.')
+        DD.write_new_unit(folder / 'data' / DD.NEW_FOLDER)
+        provided['actions.py'] += unit
+        provided['run.py'] = once(provided['run.py'], RUN_DOC_FROM, RUN_DOC_TO, 'session2_design/run.py 머리 설명')
     F.write(folder / 'app/utils/results.py', own_results(utilities, [*provided.values(), ui]))
     F.write(folder / 'app/ui/render.py', ui)
     for name in ('design.py', 'actions.py'):
@@ -311,13 +384,13 @@ def build(folder, result_sources, rule):
     if run.count('#UTF8_OUT#\n') != 1:
         raise ValueError('session2_design/run.py의 #UTF8_OUT# 자리가 하나가 아닙니다.')
     F.write(folder / 'run.py', run.replace('#UTF8_OUT#\n', F.UTF8_OUT))
-    write_metadata(folder, TITLE, PURPOSE, extra_rules=agents_rules(rule), readme_file=False)
+    write_metadata(folder, TITLE, PURPOSE, extra_rules=agents_rules(rule) + ('\n' + UNIT_RULE if practical else ''), readme_file=False)
     agents = folder / 'AGENTS.md'
     text = agents.read_bytes().decode('utf-8')
     if text.count(EXAMPLE_FROM) != 1:
         raise ValueError(f'{agents}: 공통 줄 「실제 예 줄(파일:줄)」이 {text.count(EXAMPLE_FROM)}곳입니다 — project_layout.AI_RULES가 바뀌었는지 보고 이 랩의 줄로 바꿀 자리를 다시 봅니다.')
     agents.write_bytes(text.replace(EXAMPLE_FROM, EXAMPLE_TO).encode('utf-8'))
-    lab_steps = steps()
+    lab_steps = steps(practical)
     F.write_guide(folder, G.render(TITLE, PURPOSE, lab_steps), ai_turns=sum(s['ai'] for s in lab_steps))
     return {'title': TITLE, 'kind': 'design-v2'}, lab_steps
 

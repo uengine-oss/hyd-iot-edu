@@ -4,6 +4,7 @@ python run.py               받은 모델(data/model)의 스키마와 개수
 python run.py db            이 폴더 전용 랩 DB를 켜고, 받은 모델과 랩 DB의 개수를 짝지어 본다
 python run.py constraints   app/features/constraints.cypher의 유일 제약을 건다
 python run.py load          app/features/load.cypher로 모델을 넣고, 개수 · 관계 방향 · 자료형을 모델과 짝지어 본다
+python run.py clear         이 폴더의 랩 DB에서 노드와 관계를 모두 지운다(유일 제약은 남는다) — 넣는 쿼리를 고친 뒤 다시 넣기 전에
 python run.py ask [번호]     app/features/questions.cypher의 질문 쿼리를 돌려 기대 답과 견준다(번호를 빼면 모든 질문)
 """
 from pathlib import Path

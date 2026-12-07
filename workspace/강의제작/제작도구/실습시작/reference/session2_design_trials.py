@@ -1,6 +1,6 @@
 """통합반 2회차 설계 랩(새 판 — session2_design_lab) 강사 참조 시험. 설계안(작업/2026-12-07_통합2-설계랩-다시짜기/설계안.md) 5절.
 
-python reference/session2_design_trials.py <ontology-lab 폴더> --out <판정 폴더>
+python reference/session2_design_trials.py <ontology-lab 폴더> --out <판정 폴더> [--pair <다른 과정의 ontology-lab 폴더>]
 
 - 기대 답은 자료 생성기의 정의(data_session2_design의 줄 목록)에서 바로 센다 — 제공 코드나 graph.json을 거치지 않는다.
 - 맞는 스키마 세 벌(ㄱ 다섯 클래스 · ㄴ 재는 것을 센서의 속성으로 · ㄷ 이름과 방향을 바꾸고 모델을 클래스로)이 넣기 전 검증을 통과하고 질문 1~4의 답이 독립 계산과 같아야 한다(넷째는 넓힌 뒤).
@@ -11,6 +11,9 @@ python reference/session2_design_trials.py <ontology-lab 폴더> --out <판정 �
 - 자가시험: 검증 하나를 늘 통과로 바꾼 사본으로 같은 시험을 돌려 적어도 하나가 실패해야 하고, 글자표 결함을 되살린 사본은 학생 조건에서 걸려야 한다.
 - 모든 랩 명령은 학생 조건(reference/session2_project_trials.STUDENT — UTF-8 모드 꺼짐 · cp949 파이프)으로 돈다.
 - 다른 자료(작은 도서 표)로도 build · ask가 돌고, 제공 코드에 이 자료의 이름이 박혀 있지 않은지 본다.
+- 실전반 폴더(data/new_unit/가 있음)면 끝 단계를 맞는 세 벌마다 돈다(practical_cases): add → 내 표 그대로 build → 기대 답을 고치기 전 ask(새 설비 줄만 결과에만) →
+  새 설비 몫을 더한 기대 답으로 ask(넷 같음) → 다섯째 질문(계통이 있는 표는 바로 같음, 없는 표는 「속성이 없어요」로 멈춘 뒤 넓혀 같음). add의 멈춤 셋도 본다.
+  --pair를 주면 두 과정 폴더의 차이(코딩랩 K-10 — 얹은 단계의 파일만)를 센다.
 """
 from pathlib import Path
 import argparse
@@ -29,21 +32,26 @@ import data_session2_design as DD      # noqa: E402
 from reference.session2_project_trials import STUDENT      # noqa: E402
 
 FEATURE_NAMES = ('classes.csv', 'properties.csv', 'relations.csv', 'questions.csv', 'expected.csv')
-VALUES = {1: ['HYD-01', 'HYD-04'], 2: ['유온', '토출 압력'], 3: ['커플링 탄성체', '펌프 축 씰 키트(고온형 FKM)'], 4: ['2020-01-01', '2021-01-01']}
+VALUES = {1: ['HYD-01', 'HYD-04'], 2: ['유온', '토출 압력'], 3: ['커플링 탄성체', '펌프 축 씰 키트(고온형 FKM)'], 4: ['2020-01-01', '2021-01-01'], 5: list(DD.NEW_VALUES)}
 QUESTION_TEXT = {1: '어느 설비의 어느 구성 요소에 어떤 센서가 붙어 있는가', 2: '같은 것을 재는 센서를 설비끼리 모아 설비 모델과 함께 정상값과 한계를 견줄 수 있는가',
-                 3: '어느 부품을 어느 설비의 어느 구성 요소가 함께 쓰는가(품명으로)', 4: '2020년보다 먼저 설치한 설비에서 한계가 적혀 있는 센서와 그 한계'}
+                 3: '어느 부품을 어느 설비의 어느 구성 요소가 함께 쓰는가(품명으로)', 4: '2020년보다 먼저 설치한 설비에서 한계가 적혀 있는 센서와 그 한계',
+                 5: DD.NEW_QUESTION}
 
 
 # ───────────── 기대 답 — 생성기 정의에서 바로 셈 ─────────────
-def truth():
-    eq = [dict(zip(DD.EQUIPMENT_COLS, r)) for r in DD.equipment_rows()]
-    comp = [dict(zip(DD.COMPONENT_COLS, r)) for r in DD.component_rows()]
-    sens = [dict(zip(DD.SENSOR_COLS, r)) for r in DD.sensor_rows()]
+def truth(new_unit=False):
+    """new_unit = 실전반 끝 단계 — 받은 네 대에 새 설비 한 대(data_session2_design.new_unit_rows)를 더한 자료로 질문 1~4를 다시 세고, 새 질문(5)을 더한다."""
+    rows = {'equipment.csv': DD.equipment_rows(), 'components.csv': DD.component_rows(), 'sensors.csv': DD.sensor_rows()}
+    if new_unit:
+        rows = {name: lines + DD.new_unit_rows()[name] for name, lines in rows.items()}
+    eq = [dict(zip(DD.EQUIPMENT_COLS, r)) for r in rows['equipment.csv']]
+    comp = [dict(zip(DD.COMPONENT_COLS, r)) for r in rows['components.csv']]
+    sens = [dict(zip(DD.SENSOR_COLS, r)) for r in rows['sensors.csv']]
     parts = [dict(zip(DD.PART_COLS, r)) for r in DD.part_rows()]
     model = {e['설비코드']: e['모델'] for e in eq}
     installed = {e['설비코드']: e['설치일'] for e in eq}
     part_no = {p['품명']: p['품번'] for p in parts}
-    out = {1: {}, 2: {}, 3: {}, 4: {}}
+    out = {1: {}, 2: {}, 3: {}, 4: {}} | ({5: {}} if new_unit else {})
     for v in VALUES[1]:
         out[1][v] = [((s['붙은곳'], s['태그']), f'sensors.csv · {s["설비코드"]} · {s["태그"]}') for s in sens if s['설비코드'] == v]
     for v in VALUES[2]:
@@ -55,6 +63,11 @@ def truth():
         out[4][v] = [((s['설비코드'], s['태그'], s['한계']), f'sensors.csv · {s["설비코드"]} · {s["태그"]}') for s in sens if installed[s['설비코드']] < v and s['한계']]
     four = sorted((a[0], a[1]) for a, _ in out[4]['2020-01-01'])
     assert four == sorted((c, t) for c in ('HYD-01', 'HYD-02') for t in ('TS1', 'PS1', 'VS1')), four      # 설계안 7절 8장 — HYD-01 · 02의 TS1 · PS1 · VS1 여섯 줄
+    if new_unit:      # 새 질문 — 계통이 NEW_GROUP인 구성 요소에 붙은 센서(구성 요소 이름 · 태그 · 재는 것)
+        group = {(c['설비코드'], c['구성요소']): c['계통'] for c in comp}
+        for v in VALUES[5]:
+            out[5][v] = [((s['붙은곳'], s['태그'], s['재는것']), f'sensors.csv · {v} · {s["태그"]}; components.csv · {v} · {s["붙은곳"]}')
+                         for s in sens if s['설비코드'] == v and group[(v, s['붙은곳'])] == DD.NEW_GROUP]
     return out
 
 
@@ -128,6 +141,11 @@ def schema_d(installed=None):
 
 
 SCHEMAS = {'ㄱ': ('g', schema_g), 'ㄴ': ('n', schema_n), 'ㄷ': ('d', schema_d)}
+# 실전반 끝 단계의 다섯째 질문 — ㄱ · ㄴ은 계통을 이미 구성 요소의 속성(group)으로 두었고, ㄷ은 없어 넓힌다(WIDEN5)
+Q5 = {'g': [5, QUESTION_TEXT[5], ' | '.join(VALUES[5]), 'Asset.code', f'Component.group 같다 {DD.NEW_GROUP}', 'Component.name | Sensor.tag | Quantity.name', '새 질문'],
+      'n': [5, QUESTION_TEXT[5], ' | '.join(VALUES[5]), 'Asset.code', f'Component.group 같다 {DD.NEW_GROUP}', 'Component.name | Sensor.tag | Sensor.what', '새 질문'],
+      'd': [5, QUESTION_TEXT[5], ' | '.join(VALUES[5]), 'Machine.code', f'Piece.system 같다 {DD.NEW_GROUP}', 'Piece.name | Gauge.tag | Gauge.what', '새 질문']}
+WIDEN5 = {'d': ['Piece', 'system', '계통', '글자', '예', '새 질문이 냉각 계통을 묻는다']}
 
 
 def first_tables():
@@ -420,7 +438,7 @@ def damaged(base, work):
 def other_domain(starter, work):
     folder = copy(starter, work, 'other-domain')
     for p in (folder / 'data').iterdir():
-        p.unlink()
+        shutil.rmtree(p) if p.is_dir() else p.unlink()      # 실전반 폴더의 data/new_unit/도
     (folder / 'data/books.csv').write_text('책번호,제목,저자번호,펴낸해\nB1,바다,A1,2001\nB2,산,A1,2005\nB3,강,A2,1999\n', encoding='utf-8', newline='')
     (folder / 'data/authors.csv').write_text('저자번호,이름,나라\nA1,김바다,한국\nA2,이강,일본\n', encoding='utf-8', newline='')
     write_tables(folder, {'classes.csv': [['Book', '책 한 권', 'books.csv', '{책번호}', '책번호'], ['Author', '지은이', 'authors.csv', '{저자번호}', '저자번호']],
@@ -494,10 +512,89 @@ def selftest(starter, work, answers):
     return out
 
 
+# ───────────── 실전반 끝 단계 ─────────────
+def practical_cases(starter, work):
+    """맞는 세 벌마다 넓힌 판(질문 넷 같음)에서 실전반 끝 단계를 가이드 차례대로 돈다. 그리고 add가 멈출 자리 셋(열 이름 다름 · 일부만 붙음 · 표 없음)에서 data/를 바꾸지 않는지."""
+    four, five = truth(), truth(new_unit=True)
+    code = DD.NEW_UNIT['설비코드']
+    out = {}
+    for label, (key, make) in SCHEMAS.items():
+        folder, _ = correct(starter, work, four, label)
+        rec = {}
+        rc, text, s, _ = run(folder, 'add')
+        rec['add'] = {'rc': rc, 'attached': {k: len(v) for k, v in s.get('attached', {}).items()}}
+        rc2, _, s2, _ = run(folder, 'add')
+        rec['add 다시'] = {'rc': rc2, 'attached': {k: len(v) for k, v in s2.get('attached', {}).items()}}
+        rc_b, text_b, s_b, _ = run(folder, 'build')
+        table_of = {c: v['table'] for c, v in s_b.get('classes', {}).items()}
+        rec['build'] = {'rc': rc_b, 'passed': s_b.get('passed'), 'instances': {c: v['instances'] for c, v in s_b.get('classes', {}).items()},
+                        '지난 넓히기 카드': '넓히기 전 → 뒤' in text_b}
+        grown = all(s_b['classes'][c]['instances'] == len(DD.equipment_rows()) + 1 for c, t in table_of.items() if t == 'equipment.csv' and s_b['classes'][c]['rows'] == s_b['classes'][c]['instances'])
+        rc_o, _, s_o, _ = run(folder, 'ask')
+        old = {n: q['verdict'] for n, q in s_o.get('questions', {}).items()}
+        only = [x[0] for n in ('2', '3') for v in s_o['questions'][n]['values'] for x in v['only_result']] if s_o.get('questions') else []
+        missing = [x for n in ('2', '3') for v in s_o['questions'][n]['values'] for x in v['only_expected']] if s_o.get('questions') else []
+        rec['기대 답을 고치기 전'] = {'verdicts': old, '결과에만 있는 줄': only}
+        write_tables(folder, {'expected.csv': expected_rows(five, (1, 2, 3, 4))})
+        rc_n, _, s_n, _ = run(folder, 'ask')
+        coupling = next(v['got'] for v in s_n['questions']['3']['values'] if v['value'] == '커플링 탄성체')
+        rec['새 설비 몫을 더한 기대 답'] = {'rc': rc_n, 'verdicts': {n: q['verdict'] for n, q in s_n['questions'].items()}, '커플링 탄성체를 쓰는 줄': coupling}
+        write_tables(folder, {'questions.csv': make('날짜')['questions.csv'] + [Q4[key], Q5[key]], 'expected.csv': expected_rows(five, (1, 2, 3, 4, 5))})
+        rc5, _, s5, _ = run(folder, 'ask', '5')
+        rec['ask 5'] = {'rc': rc5, 'verdict': s5['questions']['5']['verdict'], 'reason': s5['questions']['5'].get('reason', '')}
+        widened = None
+        if key in WIDEN5:
+            write_tables(folder, {'properties.csv': make('날짜')['properties.csv'] + [WIDEN5[key]]})
+            rc_w, text_w, s_w, _ = run(folder, 'build')
+            cls = WIDEN5[key][0]
+            widened = f'{cls} {len(DD.component_rows()) + DD.NEW_SIZE["components.csv"]}개 가운데 {len(DD.component_rows()) + DD.NEW_SIZE["components.csv"]}개에 system 값이 채워졌습니다' in text_w
+            rc5, _, s5, _ = run(folder, 'ask', '5')
+            rec['넓힌 뒤 ask 5'] = {'build': rc_w, '넓히기 전 → 뒤': widened, 'verdict': s5['questions']['5']['verdict']}
+        rc_all, _, s_all, _ = run(folder, 'ask')
+        rec['ask 다섯'] = {n: q['verdict'] for n, q in s_all['questions'].items()}
+        rec['ok'] = (rc == 0 and rec['add']['attached'] == DD.NEW_SIZE and rc2 == 0 and not any(rec['add 다시']['attached'].values())
+                     and rc_b == 0 and s_b.get('passed') and grown and not rec['build']['지난 넓히기 카드']
+                     and old == {'1': '같음', '2': '다름', '3': '다름', '4': '같음'} and only and all(x.startswith(code + ' | ') for x in only) and not missing
+                     and rc_n == 0 and set(rec['새 설비 몫을 더한 기대 답']['verdicts'].values()) == {'같음'} and coupling == 5
+                     and (rec['ask 5']['verdict'] == '같음' if key not in WIDEN5 else
+                          rec['ask 5']['verdict'] == '못 물음' and 'system 속성이 없어요' in rec['ask 5']['reason'] and widened and rec['넓힌 뒤 ask 5']['verdict'] == '같음')
+                     and rc_all == 0 and rec['ask 다섯'] == {str(n): '같음' for n in (1, 2, 3, 4, 5)})
+        out[label] = rec
+    stops = {}
+    first_row = lambda name: DD.csv_text(DD.COMPONENT_COLS, DD.new_unit_rows()[name]).splitlines()[1] if name == 'components.csv' else None
+    for name, edit, word in (('열 이름 다름', lambda d: (d / 'new_unit/sensors.csv').write_bytes((d / 'new_unit/sensors.csv').read_bytes().replace('태그'.encode(), 'tag'.encode(), 1)), '열 이름이'),
+                             ('일부만 붙음', lambda d: (d / 'components.csv').write_bytes((d / 'components.csv').read_bytes() + (first_row('components.csv') + '\n').encode()), '이미 붙어 있습니다'),
+                             ('표 없음', lambda d: [p.unlink() for p in (d / 'new_unit').glob('*.csv')], '나중에 받은 표(.csv)가 없습니다')):
+        folder = copy(starter, work, 'practical-stop')
+        edit(folder / 'data')
+        before = {p.name: p.read_bytes() for p in (folder / 'data').glob('*.csv')}
+        rc, text, _, _ = run(folder, 'add')
+        after = {p.name: p.read_bytes() for p in (folder / 'data').glob('*.csv')}
+        stops[name] = {'rc': rc, 'said': next((x for x in text.splitlines() if word in x), '')[:300], 'ok': rc != 0 and word in text and before == after}
+    out['add 멈춤'] = stops
+    return out
+
+
+def pair_diff(a, b):
+    import filecmp
+    cmp = filecmp.dircmp(a, b, ignore=['__pycache__', 'output'])
+    out = {'다른 파일': [], '한쪽에만': []}
+
+    def walk(c, prefix=''):
+        out['다른 파일'] += [prefix + x for x in c.diff_files]
+        out['한쪽에만'] += [prefix + x for x in c.left_only + c.right_only]
+        for name, sub in c.subdirs.items():
+            walk(sub, prefix + name + '/')
+    walk(cmp)
+    out['K-10(얹은 단계의 파일만 다름)'] = set(out['다른 파일'] + out['한쪽에만']) <= {'AGENTS.md', 'run.py', 'app/utils/actions.py', 'data/' + DD.NEW_FOLDER}
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('starter', type=Path, help='새로 만든 ontology-lab 폴더(--dest 사본)')
     parser.add_argument('--out', type=Path, required=True, help='판정 기록 폴더(작업 폴더 안)')
+    parser.add_argument('--pair', type=Path, help='다른 과정의 ontology-lab 폴더 — 두 폴더의 차이를 센다(코딩랩 K-10)')
     args = parser.parse_args()
     starter, out = args.starter.resolve(), args.out.resolve()
     work = out / 'work'
@@ -523,6 +620,11 @@ def main():
     report['다른 자료'] = other_domain(starter, work)
     report['학생 폴더 경계'] = boundaries(starter)
     report['모델 꼴'] = model_shape(base)
+    practical = (starter / 'data' / DD.NEW_FOLDER).is_dir()
+    if practical:
+        report['실전반 끝 단계'] = practical_cases(starter, work)
+    if args.pair:
+        report['두 과정 차이'] = pair_diff(starter, args.pair.resolve())
     passed = {'자가시험': all(v['caught'] for v in report['자가시험'].values()),
               '첫 바퀴(가이드 차례)': report['첫 바퀴(가이드 차례)']['ok'],
               '식별자를 볼_것으로': report['식별자를 볼_것으로']['ok'],
@@ -531,6 +633,10 @@ def main():
               '다른 자료': report['다른 자료']['ok'],
               '학생 폴더 경계': not any(report['학생 폴더 경계'][k] for k in ('K-4 답 · 강사 자리', '범위 밖 낱말(상속 · 영역 · Cypher …)', 'K-13 회 이름')),
               '모델 꼴': report['모델 꼴']['클래스 열쇠 같음'] and report['모델 꼴']['graph 열쇠 같음']}
+    if practical:
+        passed['실전반 끝 단계'] = all(v['ok'] for k, v in report['실전반 끝 단계'].items() if k != 'add 멈춤') and all(v['ok'] for v in report['실전반 끝 단계']['add 멈춤'].values())
+    if args.pair:
+        passed['두 과정 차이'] = report['두 과정 차이']['K-10(얹은 단계의 파일만 다름)']
     report['통과'] = passed
     (out / 'session2_design_trials.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
     shutil.rmtree(work, ignore_errors=True)
