@@ -48,19 +48,22 @@ def knowledge(base_nodes):
         node(['Evidence'], id='evd:fan-drive-vibration-high', name='최근 2분 팬 진동 평균 상승', tag='VS1',
              windowSeconds=120, expect='gte', threshold=0.9, rule='최근 2분 팬 진동 VS1 평균이 0.9 mm/s 이상이면 HM-8.1 점검으로'),
     ]
+    # 조치 종류(actionType)는 3회차 조치 기준 표의 「조치_종류」 칸과 같은 값이다 — HM-8.8 「원격 조치(SOP-COOL-11~13)」, 나머지는 설비를 세우거나
+    # 현장에서 하는 작업이라 정비 요청(HM-8.7 「CMMS 작업지시로 발행」). 4회차 강사 판 그래프의 조치 방법도 같은 이름의 칸에 이 값을 담는다
+    # (reference/session4_answers.py). 5회차 VS Code 2의 판단 기능이 「지금 해도 되나」를 가를 때 이 값을 쓴다(설계 3절 — SOP 정보는 그래프에서 읽는다).
     sops = [
-        ('SOP-FAN-11', '쿨러 팬 점검 절차', ['설비를 정지하고 현장 패널에서 LOCAL로 전환한다.', '벨트 처짐을 측정한다 (기준 10~15 mm).',
-                                         '베어링 소음과 표면 온도를 확인한다 (60 ℃ 이하).', '재가동 후 VS1이 0.9 mm/s 아래로 내려왔는지 확인한다.']),
-        ('SOP-FAN-12', '벨트 교체 절차', ['LOCAL 전환과 잠금(LOTO)을 확인한다.', '구 벨트를 분리하고 풀리 정렬을 점검한다.',
-                                      '새 벨트를 걸고 처짐을 12 mm로 맞춘다.', '30분 시운전 뒤 냉각 효율 CE가 80 % 이상인지 확인한다.']),
-        ('SOP-COOL-11', '팬 최대 운전', []),
-        ('SOP-COOL-12', '팬 최대 운전과 부하 80 %', []),
-        ('SOP-COOL-13', '부하 70 %와 야간 핀 세척', []),
-        ('SOP-COOL-14', '쿨러 핀 세척', []),
-        ('SOP-COOL-15', '캐비닛 환기 보강', []),
+        ('SOP-FAN-11', '쿨러 팬 점검 절차', '정비 요청', ['설비를 정지하고 현장 패널에서 LOCAL로 전환한다.', '벨트 처짐을 측정한다 (기준 10~15 mm).',
+                                                   '베어링 소음과 표면 온도를 확인한다 (60 ℃ 이하).', '재가동 후 VS1이 0.9 mm/s 아래로 내려왔는지 확인한다.']),
+        ('SOP-FAN-12', '벨트 교체 절차', '정비 요청', ['LOCAL 전환과 잠금(LOTO)을 확인한다.', '구 벨트를 분리하고 풀리 정렬을 점검한다.',
+                                                '새 벨트를 걸고 처짐을 12 mm로 맞춘다.', '30분 시운전 뒤 냉각 효율 CE가 80 % 이상인지 확인한다.']),
+        ('SOP-COOL-11', '팬 최대 운전', '원격 조치', []),
+        ('SOP-COOL-12', '팬 최대 운전과 부하 80 %', '원격 조치', []),
+        ('SOP-COOL-13', '부하 70 %와 야간 핀 세척', '원격 조치', []),
+        ('SOP-COOL-14', '쿨러 핀 세척', '정비 요청', []),
+        ('SOP-COOL-15', '캐비닛 환기 보강', '정비 요청', []),
     ]
-    for sid, name, steps in sops:
-        nodes.append(node(['Skill'], id=sid, name=name))
+    for sid, name, kind, steps in sops:
+        nodes.append(node(['Skill'], id=sid, name=name, actionType=kind))
         for i, text in enumerate(steps, 1):
             nodes.append(node(['Step'], id=f'{sid}:step{i}', order=i, text=text))
     rels = [
@@ -77,7 +80,7 @@ def knowledge(base_nodes):
         rel('ADDRESSES', 'SOP-COOL-14', 'cause:cooler-fin-fouling'), rel('ADDRESSES', 'SOP-COOL-15', 'cause:ambient-temperature-rise'),
         rel('ADDRESSES', 'SOP-FAN-11', 'cause:fan-drive-fault'), rel('ADDRESSES', 'SOP-FAN-12', 'cause:fan-drive-fault'),
     ]
-    for sid, _, steps in sops:
+    for sid, _, _, steps in sops:
         rels += [rel('HAS_STEP', sid, f'{sid}:step{i}') for i in range(1, len(steps) + 1)]
     coolers = [n['props']['id'] for n in base_nodes if 'Component' in n['labels'] and n['props']['id'].endswith(':cooler')]
     if not coolers:
