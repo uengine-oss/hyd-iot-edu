@@ -5,7 +5,7 @@
 설정 JSON(옛대본은 git 판 「refs/…:경로」 · 「커밋:경로」 또는 파일 경로):
 {
   "제목": "…",
-  "머리": "머리말 마크다운 파일 경로(문단 · '- ' 목록 · '## ' 제목 · '**굵게**'만 읽는다)",
+  "머리": "머리말 마크다운 파일 경로(문단 · '- ' 목록 · '## ' · '### ' 제목 · '**굵게**', 그리고 '+++ 제목' 줄부터 '+++' 줄까지를 눌러서 펼치는 칸으로 접는 것만 읽는다)",
   "편": [
     {
       "이름": "2회차 01편 · 클래스와 인스턴스",
@@ -138,7 +138,11 @@ def md(text):
                 lst.append(line[2:])
                 continue
             flush()
-            if line.startswith('## '):
+            if line.startswith('+++ '):   # 긴 참고 자료(윤문 지시 · 공통 자료)를 접어 두어 장 그림이 먼저 보이게 한다
+                out.append(f'<details><summary>{inline(line[4:])}</summary>')
+            elif line.strip() == '+++':
+                out.append('</details>')
+            elif line.startswith('## '):
                 out.append(f'<h2>{inline(line[3:])}</h2>')
             elif line.startswith('### '):
                 out.append(f'<h3>{inline(line[4:])}</h3>')

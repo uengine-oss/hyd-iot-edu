@@ -7,7 +7,8 @@
 - 계획: {"표시": [{"장": 5, "문장": "…", "낱말": "…", "끝문장": "…"(없어도 됨), "찾을글": "화면 글" | ["글 하나", "글 둘"] | [["글", 1]], "대상": "…", "모양": "띠"(없으면 동그라미)}]}
   찾을글을 여럿 주면 합친 상자, ["글", 1]은 그 장에서 그 글의 둘째 자리. 찾을글 대신 "그림": [x, y, rx, ry]는 장의 큰 그림 안 좌표(그림 폭 1200 기준).
 - 결과: 표시마다 모양에 맞는 칸(「상자」 또는 「중심」 · 「반지름」). 좌표는 어림이다 — 최종 확인은 미리보기 · 영상 프레임으로 한다.
-  네모는 찾은 글을 품는 덱 그림의 칸(PPTX 그림 도형 「…:<이름>.svg」의 원본 SVG에서 테두리 있는 사각형)이 있으면 그 칸 테두리 바로 바깥을 두른다.
+  네모는 찾은 글을 품는 칸(PPTX 그림 도형 「…:<이름>.svg」의 원본 SVG에서 테두리 있는 사각형이나 글이 꽉 찬 테두리 없는 색칸, 또는 장에 바로 그린 색 도형 — 실습 설명 장의 가운데 문장 칸)이 있으면 그 칸 테두리 바로 바깥을 두른다.
+  색칸은 높이가 글 높이의 세 배 안일 때만 칸으로 친다 — 큰 카드 안의 작은 회색 칸(「나눈다」 · 「뽑는다」)을 짚으려던 네모가 바깥 카드 전체를 두른 일이 있었고(통합4 17장), 그림 뒤의 큰 배경 판까지 칸으로 치면 판 위의 글이 판 전체로 번지기 때문이다.
   같은 무리의 칸은 그림 생성기가 같은 크기로 그리므로 네모도 같은 크기가 된다(글 둘레를 두르면 글 길이마다 크기가 달랐다 — 사용자 2026-12-02 「일관성도없음」).
   칸 밖의 글(제목 아래 문장 · 표의 줄)은 글 둘레를 두른다.
 - --다시붙이기: 고친 문장에 달린 표시의 앵커(문장 · 끝문장)를 같은 장의 가장 닮은 새 문장(닮음 0.6 이상, 낱말이 한 번 있음)으로 옮겨 설정을 고쳐 쓴다.
@@ -92,9 +93,12 @@ def circle(x0, y0, x1, y1, n, k):
 CARD_PAD = 3   # 칸 테두리 바깥 여유(px) — 테두리 선 위가 아니라 바로 바깥을 두른다(통합3 작업자가 손으로 맞춘 네모와 같은 값)
 
 
+NO_FILL = {"", "none", "#fff", "#ffffff", "white", "transparent"}
+
+
 def svg_cards(svg, place):
-    """덱 그림 SVG에서 테두리가 있는 사각형(카드 · 칸)을 영상 좌표 상자로 낸다. place = 그 그림이 장에 놓인 자리(영상 좌표 x0, y0, x1, y1).
-    돌린 사각형(아이콘 조각)과 작은 사각형은 뺀다. 같은 무리의 칸은 생성기가 같은 크기로 그리므로, 여기에 붙인 네모도 같은 크기가 된다."""
+    """덱 그림 SVG의 사각형(카드 · 칸)을 (영상 좌표 상자, 테두리 있음) 목록으로 낸다. place = 그 그림이 장에 놓인 자리(영상 좌표 x0, y0, x1, y1).
+    테두리 있는 사각형과 테두리 없이 색만 칠한 사각형을 낸다. 돌린 사각형(아이콘 조각)과 작은 사각형은 뺀다. 같은 무리의 칸은 생성기가 같은 크기로 그리므로, 여기에 붙인 네모도 같은 크기가 된다."""
     import xml.etree.ElementTree as ET
     root = ET.parse(svg).getroot()
     vb = [float(v) for v in re.split(r"[ ,]+", root.get("viewBox", "").strip())] if root.get("viewBox") else [0, 0, float(root.get("width")), float(root.get("height"))]
@@ -108,11 +112,13 @@ def svg_cards(svg, place):
         if m: tx, ty = tx + s * float(m[1]), ty + s * float(m[2] or 0)
         m = re.search(r"scale\(\s*([-\d.]+)", t)
         if m: s *= float(m[1])
-        if el.tag.endswith("rect") and el.get("stroke", "none") != "none" and float(el.get("stroke-width", "1") or 0) > 0:
+        if el.tag.endswith("rect"):
+            stroked = el.get("stroke", "none") != "none" and float(el.get("stroke-width", "1") or 0) > 0
+            filled = el.get("fill", "").strip().lower() not in NO_FILL
             x, y, w, h = (float(el.get(a, "0")) for a in ("x", "y", "width", "height"))
-            if w * s >= 40 and h * s >= 24:
+            if (stroked or filled) and w * s >= 40 and h * s >= 24:
                 x0, y0 = place[0] + (tx + s * (x - vb[0])) * sx, place[1] + (ty + s * (y - vb[1])) * sy
-                out.append((x0, y0, x0 + w * s * sx, y0 + h * s * sy))
+                out.append(((x0, y0, x0 + w * s * sx, y0 + h * s * sy), stroked))
         for c in el: walk(c, tx, ty, s)
 
     walk(root, 0.0, 0.0, 1.0)
@@ -120,8 +126,10 @@ def svg_cards(svg, place):
 
 
 def deck_cards(scripts):
-    """장 번호 → 그 장 그림의 칸 상자 목록(영상 좌표). 그림은 PPTX의 「…:<이름>.svg」 그림 도형이고 원본은 그 회차 덱 원고의 figures/에 있다."""
+    """장 번호 → 그 장의 칸 (상자, 테두리 있음) 목록(영상 좌표). 그림 칸은 PPTX의 「…:<이름>.svg」 그림 도형의 원본(그 회차 덱 원고의 figures/)에서,
+    장에 바로 그린 칸은 색을 칠한 자동 도형(실습 설명 장의 가운데 문장 칸 · 표의 줄 바탕)에서 낸다."""
     from pptx import Presentation
+    from pptx.enum.dml import MSO_FILL
     folder = Path(scripts).resolve()
     nn = re.fullmatch(r"(\d\d)회차", folder.parent.name)
     pptx = tool.deck_of(next(folder.glob("*.md")))
@@ -130,14 +138,21 @@ def deck_cards(scripts):
     for n, slide in enumerate(prs.slides, 1):
         for sh in slide.shapes:
             name = sh.name.split(":", 1)[-1]
+            box = (sh.left * k, sh.top * k, (sh.left + sh.width) * k, (sh.top + sh.height) * k)
             if sh.shape_type == 13 and name.endswith(".svg") and figs and (figs / name).exists():
-                out.setdefault(n, []).extend(svg_cards(figs / name, (sh.left * k, sh.top * k, (sh.left + sh.width) * k, (sh.top + sh.height) * k)))
+                out.setdefault(n, []).extend(svg_cards(figs / name, box))
+            elif sh.shape_type == 1 and sh.fill.type == MSO_FILL.SOLID and box[2] - box[0] >= 40 and box[3] - box[1] >= 24:
+                out.setdefault(n, []).append((box, sh.line.fill.type == MSO_FILL.SOLID))
     return out
+
+
+FILL_FIT = 3   # 테두리 없는 색칸은 높이가 글 높이의 이 배 안일 때만 칸으로 친다(그림 뒤 배경 판은 뺀다)
 
 
 def snap_card(cards, box, slack=4):
     """글 상자를 품는 가장 작은 칸(영상 좌표, CARD_PAD만큼 바깥). 없으면 None."""
-    hit = [c for c in cards if c[0] - slack <= box[0] and c[1] - slack <= box[1] and c[2] + slack >= box[2] and c[3] + slack >= box[3]]
+    hit = [c for c, stroked in cards if c[0] - slack <= box[0] and c[1] - slack <= box[1] and c[2] + slack >= box[2] and c[3] + slack >= box[3]
+           and (stroked or c[3] - c[1] <= FILL_FIT * (box[3] - box[1]))]
     if not hit: return None
     c = min(hit, key=lambda c: (c[2] - c[0]) * (c[3] - c[1]))
     return [round(c[0]) - CARD_PAD, round(c[1]) - CARD_PAD, round(c[2]) + CARD_PAD, round(c[3]) + CARD_PAD]
