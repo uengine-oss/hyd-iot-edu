@@ -226,7 +226,7 @@ def check_exemplar(root, errs):
         errs.append(f"{p}: 문서 없음")
         return
     lines = p.read_text(encoding="utf-8").splitlines()
-    places = {k: v for line in lines for k, v in re.findall(r"`(<[^<>`]+>)`은 `([^`]+)`", line)}
+    places = {k: v for line in lines for k, v in re.findall(r"`(<[^<>`]+>)`[은는] `([^`]+)`", line)}   # `<덱>`은 · `<덱2>`는
     section = ""
     for i, line in enumerate(lines, 1):
         if line.startswith("## "):
@@ -339,9 +339,10 @@ def selftest():
         (tmp / "workspace/산출/대본").mkdir(parents=True, exist_ok=True)
         (tmp / "workspace/산출/대본/01.md").write_text("# 대본\n\n## [SLIDE 01] 여는 장\n첫 말이다.\n\n## [SLIDE 02] 두 번째 장\n택배 보관함처럼 맡겨 둔다.\n", encoding="utf-8")
         (tmp / "workspace/산출/덱.md").write_text("# 덱\n\n## SLIDE 01 — 여는 장\n- 메시지\n\n## SLIDE 02 — 둘째 / 장\n- 표\n", encoding="utf-8")
-        (g / "본보기.md").write_text("# 본보기\n\n`<대본>`은 `workspace/산출/대본/`, `<덱>`은 `workspace/산출/덱.md`이다.\n\n## 이론 대본\n\n"
+        (tmp / "workspace/산출/덱2.md").write_text("# 덱 2\n\n## SLIDE 01 — 다른 회차 여는 장\n- 메시지\n", encoding="utf-8")
+        (g / "본보기.md").write_text("# 본보기\n\n`<대본>`은 `workspace/산출/대본/`, `<덱>`은 `workspace/산출/덱.md`, `<덱2>`는 `workspace/산출/덱2.md`이다.\n\n## 이론 대본\n\n"
                                     "| 무엇 | 정본 | 장 |\n|---|---|---|\n| 쉬운 설명 | `<대본>01.md` | `[SLIDE 02] 두 번째 장` — 2장 「택배 보관함처럼」 |\n"
-                                    "| 번호 없는 줄 | `<대본>01.md` | 01~02 |\n\n## 덱\n\n| 무엇 | 장 |\n|---|---|\n| 여는 장 | `SLIDE 02 — 둘째 / 장` |\n", encoding="utf-8")
+                                    "| 번호 없는 줄 | `<대본>01.md` | 01~02 |\n\n## 덱\n\n| 무엇 | 장 |\n|---|---|\n| 여는 장 | `SLIDE 02 — 둘째 / 장` |\n| 다른 회차 | 2회차(`<덱2>`) `SLIDE 01 — 다른 회차 여는 장` |\n", encoding="utf-8")
 
     cases = []
 
@@ -428,6 +429,7 @@ def selftest():
     check("본보기가 없는 장을 가리키면 오류", sub(B, "`[SLIDE 02] 두 번째 장`", "`[SLIDE 07] 두 번째 장`"), "7장이 정본")
     check("본보기의 장 번호가 밀려 글이 그 장에 없으면 오류", sub(B, "2장 「택배", "1장 「택배"), "1장에 「택배 보관함처럼」이 없음")
     check("본보기 덱 절은 <덱>의 장 제목과 견줌", sub(B, "`SLIDE 02 — 둘째 / 장`", "`SLIDE 02 — 셋째 장`"), "2장 제목이 「셋째 장」")
+    check("본보기 덱 절의 다른 회차 줄은 그 줄의 <덱2>와 견줌(는 자리표시)", sub(B, "`SLIDE 01 — 다른 회차 여는 장`", "`SLIDE 01 — 여는 장`"), "1장 제목이 「여는 장」로 적혔는데 정본은 「다른 회차 여는 장」")
     check("본보기 줄에 정본 파일이 없으면 오류", sub(B, "| 쉬운 설명 | `<대본>01.md` |", "| 쉬운 설명 | 대본 |"), "정본 파일을 못 찾음")
     check("본보기가 없으면 오류", lambda: (g / "본보기.md").unlink(), "본보기.md: 문서 없음")
     write_all()
