@@ -3,6 +3,8 @@
 언제: 지침 · CLAUDE.md · AGENTS.md · workspace/README.md · 스킬을 고친 뒤(`동기화.py commit`이 그런 커밋마다 부른다).
 - 백틱 안 `작업/…` 경로(이 PC의 git 밖 작업 자료)도 없으면 오류다. 클라우드(`CLAUDE_CODE_REMOTE=true`, 또는 작업/ 폴더가 없는 곳)에서는 오류 대신 미검증 목록을 찍는다.
   클라우드도 큰 중간 파일을 작업/에 두므로(CLAUDE.md 7절) 폴더가 있는지만으로는 이 PC인지 모른다.
+- 규칙을 지울 때는 번호를 당기지 않고 그 자리에 `N. **X-N. (지움 — <어디로 합침>)**` 한 줄만 남긴다(판정 칸 · 세부 없이). 그 번호를 가리키는 지침 줄은 오류로 잡히고,
+  판정 대상(rule_texts — 인수검사.py의 틀)에서는 빠진다.
 명령: <py> workspace/강의제작/제작도구/검사/재편검사.py [--자가시험]
 """
 import os
@@ -33,6 +35,7 @@ DOCS = ("CLAUDE.md", "AGENTS.md", "workspace/README.md", "workspace/강의제작
         "workspace/강의제작/산출물/통합반/README.md", "workspace/강의제작/산출물/실전반/README.md", "workspace/강의제작/산출물/영상/README.md",
         ".claude/클라우드.md")   # CLAUDE.md 7절을 옮긴 클라우드 세션 규칙
 PLACEHOLDER = re.compile(r"[<>{}*…|]|NN|\.\.\.")
+REMOVED = re.compile(r"^\*\*([A-Z])-(\d+)\. \(지움 — [^()]+\)\*\*$")   # 지운 규칙 자리: 번호를 당기지 않고 이 한 줄만 남긴다
 QUOTE = re.compile(r"\(사용자 20\d\d-\d\d-\d\d")   # 규칙 문장에 붙인 근거 괄호 — 원문은 지침/근거.md로(CLAUDE.md 3절)
 
 
@@ -60,15 +63,17 @@ def members(guide_dir, work):
     return [guide_dir / f"{stem}.md" for stem in FAMILY.get(work, (work,))]
 
 
-def rule_texts(guide_dir, work):
-    """판정 대상 번호와 그 줄·세부 줄의 글. 줄 번호나 줄바꿈만 바뀌면 같은 기준이다."""
+def rule_texts(guide_dir, work, stems=None):
+    """판정 대상 번호와 그 줄·세부 줄의 글. 줄 번호나 줄바꿈만 바뀌면 같은 기준이다. 지운 규칙 자리는 빠진다.
+    stems: 그 일의 파일 가운데 이것만(예: 영상 일에서 실습이면 영상 · 영상_실습). 공통 규칙은 늘 든다."""
     names = [work] + ([] if work == "공통" else ["공통"])
     return {
         f"{LETTER[name]}-{number}": " ".join(" ".join([head, *(s for _, s in details)]).split())
         for name in names
         for p in members(guide_dir, name)
+        if name == "공통" or stems is None or p.stem in stems
         for number, _, head, details in rules(p)
-        if number is not None
+        if number is not None and not REMOVED.match(head)
     }
 
 
@@ -95,17 +100,25 @@ def check_guide(p, d, errs, warns, first=1):
     found = rules(p)
     if not found:
         errs.append(f"{p}: `## 반드시`에 번호 규칙이 없음")
-    if len(found) > MAX_RULES:
-        warns.append(f"{p}: 규칙 {len(found)}개 — 기준 {MAX_RULES}개")
+    live = sum(1 for _, _, body, _ in found if not REMOVED.match(body))
+    if live > MAX_RULES:
+        warns.append(f"{p}: 규칙 {live}개 — 기준 {MAX_RULES}개")
     for k, (n, i, body, details) in enumerate(found, first):
         if n is None:
             errs.append(f"{p}:{i}: `## 반드시`에 번호 규칙 밖의 줄 — 「{body[:40]}」")
             continue
         if n != k:
             errs.append(f"{p}:{i}: 규칙 번호 {n} — {k}여야 한다(1부터 빈틈 · 겹침 없이, 나눈 일은 앞 파일에 이어)")
+        gone = REMOVED.match(body)
+        if gone:
+            if (gone[1], int(gone[2])) != (LETTER[d], n):
+                errs.append(f"{p}:{i}: 지운 규칙 ID {gone[1]}-{gone[2]} — 목록 번호 · 문서 글자로 {LETTER[d]}-{n}이어야 한다")
+            if details:
+                errs.append(f"{p}:{details[0][0]}: 지운 규칙 {LETTER[d]}-{n} 아래에 세부 줄 — 지운 자리는 한 줄만 남긴다")
+            continue
         m = re.match(r"\*\*([A-Z])-(\d+)\. [^*].*?\*\* — 판정: \S", body)
         if not m:
-            errs.append(f"{p}:{i}: 규칙 꼴이 `{n}. **{LETTER[d]}-{n}. 규칙** — 판정: …`이 아님")
+            errs.append(f"{p}:{i}: 규칙 꼴이 `{n}. **{LETTER[d]}-{n}. 규칙** — 판정: …`(지운 자리는 `{n}. **{LETTER[d]}-{n}. (지움 — <어디로 합침>)**`)이 아님")
         elif (m[1], int(m[2])) != (LETTER[d], n):
             errs.append(f"{p}:{i}: 규칙 ID {m[1]}-{m[2]} — 목록 번호 · 문서 글자로 {LETTER[d]}-{n}이어야 한다")
         if len(details) > MAX_DETAILS:
@@ -133,15 +146,22 @@ def warn_quotes(p, warns):
 
 
 def check_refs(guide_dir, errs):
-    """문서 안의 규칙 번호(D-3 · C-2)가 그 문서의 실제 규칙을 가리킨다."""
-    have = {LETTER[d]: {n for p in members(guide_dir, d) if p.exists() for n, *_ in rules(p) if n} for d in LETTER}
+    """지침 안의 규칙 번호(D-3 · C-2)가 살아 있는 규칙을 가리킨다. 없는 번호 · 지운 번호는 오류."""
+    have, gone = {}, {}
+    for d in LETTER:
+        for p in members(guide_dir, d):
+            for n, _, body, _ in (rules(p) if p.exists() else []):
+                if n:
+                    (gone if REMOVED.match(body) else have).setdefault(LETTER[d], set()).add(n)
     for p in (p for d in LETTER for p in members(guide_dir, d)):
         if not p.exists():
             continue
         for i, l in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            for m in NEW_REF.finditer(BT_OLD.sub("", l)):
-                if m[1] in have and int(m[2]) not in have[m[1]]:
-                    errs.append(f"{p}:{i}: 없는 규칙 {m[0]}을 가리킴")
+            for m in NEW_REF.finditer(re.sub(r"\*\*[A-Z]-\d+\. ", "", BT_OLD.sub("", l))):   # 규칙 제목 줄의 제 번호는 가리킴이 아니다
+                if m[1] not in LETTER.values() or int(m[2]) in have.get(m[1], ()):
+                    continue
+                what = "지운" if int(m[2]) in gone.get(m[1], ()) else "없는"
+                errs.append(f"{p}:{i}: {what} 규칙 {m[0]}을 가리킴")
 
 
 def check_paths(p, root, errs, unchecked):
@@ -295,6 +315,19 @@ def selftest():
     cases.append(("판정 대상 = 그 일 규칙 + 공통 규칙", ids == ["D-1", "D-2", "C-1", "C-2"], ids))
     ids = rule_ids(g, "영상")
     cases.append(("영상 판정 대상 = 세 파일의 규칙 + 공통 규칙", ids == ["V-1", "V-2", "V-3", "V-4", "C-1", "C-2"], ids))
+    ids = list(rule_texts(g, "영상", ("영상", "영상_실습")))
+    cases.append(("파일을 고르면 그 파일 규칙 + 공통 규칙만", ids == ["V-1", "V-2", "V-4", "C-1", "C-2"], ids))
+    rule2 = "2. **D-2. 덱 규칙 2** — 판정: 본다 2\n   세부 숫자 3 · 값은 `P-PMP-SEAL`처럼 · HM-8.1 · 필요 시간 10분\n"
+    removed = "2. **D-2. (지움 — D-1로 합침)**\n"
+    deck_gone = lambda text=removed: (g / "덱.md").write_text(doc("덱").replace(rule2, text), encoding="utf-8")
+    check("지운 규칙 한 줄 꼴은 통과", deck_gone, None)
+    check("지운 규칙 아래 세부 줄은 오류", lambda: deck_gone(removed + "   남은 세부\n"), "지운 규칙 D-2 아래에 세부 줄")
+    check("지운 규칙의 ID가 번호와 다르면 오류", lambda: deck_gone(removed.replace("**D-2.", "**D-3.")), "지운 규칙 ID D-3")
+    check("지운 규칙을 다른 지침이 가리키면 오류", lambda: (deck_gone(), sub(f"{GUIDES}/대본.md", "- 한 줄", "- 덱 D-2를 본다")()), "지운 규칙 D-2")
+    write_all()
+    deck_gone()
+    ids = rule_ids(g, "덱")
+    cases.append(("지운 규칙은 판정 대상에서 빠짐", ids == ["D-1", "C-1", "C-2"], ids))
     shutil.rmtree(tmp)
     for name, ok, detail in cases:
         print(f"{'통과' if ok else '실패'}: {name}" + ("" if ok else f" — {detail}"))
