@@ -12,7 +12,8 @@
   → 자기 프로젝트로 가져갈 수 있나(코딩랩 길 5 표 ①): 결정표 한 줄(감점 24시간 → 20시간)을 바꾸면 딱 24시간 상황만 답이 바뀌는가 ·
     처음 보는 경보 상황(다른 설비 · 현장 제어)에 고치지 않고 도는가
   → 경보 상황(인터록 규칙 전: 팬 최대 감점) → 기대 답 7 · 8(인터록에 닿음 · 예상 유온 모름)을 먼저 더하면 그 둘만 어긋나는가
-  → 인터록 규칙 뒤 여덟이 모두 같고 경보 상황에서 팬 최대가 제외되는가 → 후보 고르기(이름을 담은 칸 · 원인이 다른 근본 조치 · 후보 없음)
+  → 인터록 규칙 뒤 여덟이 모두 같고(세 판 — Codex가 만든 꼴 CODEX_JUDGE는 판정할 수 없음에도 맞은 규칙을 낸다), 결과 화면의 8번 줄에 모른 값의 까닭이 보이며
+    허용 줄에는 까닭이 붙지 않는가, 경보 상황에서 팬 최대가 제외되는가 → 후보 고르기(이름을 담은 칸 · 원인이 다른 근본 조치 · 후보 없음)
   → 견줄 성과 표로 원 순위와 셈(빈 표에 --set, 「1,667원」, 얻는 성과 · 같은 성과 · 겹치는 성과) → 환산값을 바꿔 1등이 뒤집히는 지점.
 - 자가시험: 일부러 틀린 판정 기능 셋(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김 · 감점 규칙을 코드에 박음)을 넣으면 기대 답 대조나 표 한 줄 바꿈이 어긋남을 잡는가.
   못 잡으면 이 시험은 판정 기능을 재지 못하는 것이다.
@@ -309,11 +310,16 @@ def lab06(out):
     assert len(early) == 8 and {k for k, v in early.items() if v[0] != v[1]} == {'7', '8'}, ('06_4 7 · 8만 어긋남', early)
     put(features / 'rules.csv', base['rules.csv'] + csv_rows([REF.INTERLOCK_RULE]))
     put(features / 'decisions.csv', base['decisions.csv'].replace('운전_모드|조치_종류', '운전_모드|조치_종류|예상_유온'))
-    for name, code in (('강사판', REF.JUDGE), ('다른판', REF.ALT_JUDGE)):
+    for name, code in (('강사판', REF.JUDGE), ('다른판', REF.ALT_JUDGE), ('Codex판', REF.CODEX_JUDGE)):
         put(features / 'judge.py', code)
         eight = run(f, 'test', out=out, label=f'06_5_인터록뒤_기대답_{name}')
         same_as_expected(eight, f'인터록 뒤 {name}', n=8)
-        assert '예상_유온' in verdicts(eight)['8'][2], (name, '8번 까닭에 모른 값', verdicts(eight)['8'])
+        # 판정할 수 없음은 무엇을 몰랐는지가 답이다 — Codex판처럼 맞은 규칙(지금 해도 되나 1)을 함께 내도 결과 화면에 까닭이 보여야 한다.
+        # 터미널 표는 긴 칸을 잘라 보이므로 결과 화면의 그 줄을 본다.
+        page_rows = [tr for tr in (f / 'output/result.html').read_text(encoding='utf-8').split('<tr>')[2:]]
+        assert len(page_rows) == 8, (name, '결과 화면의 시험 표가 여덟 줄이 아님', len(page_rows))
+        assert '까닭: ' in page_rows[7] and '예상_유온' in page_rows[7], (name, '8번 까닭에 모른 값', page_rows[7][:600])
+        assert '까닭' not in page_rows[0], (name, '허용 줄에 까닭이 붙음', page_rows[0][:600])
         after = judged(run(f, out=out, label=f'06_5_인터록뒤_{name}'))
         assert after['SOP-COOL-11'][0] == '제외' and '지금 해도 되나 4' in after['SOP-COOL-11'][1], (name, after)
         assert [after[s][0] for s in ('SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14')] == ['감점 200,000원', '허용', '허용'], (name, after)

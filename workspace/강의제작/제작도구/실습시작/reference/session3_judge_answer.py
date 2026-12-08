@@ -103,6 +103,99 @@ def judge(sop, facts, decisions, rules):
             '근거_문장': [r['근거_문장'] for r in picked], '까닭': why}
 '''
 
+# 가이드 부탁 그대로 시험(v15c 통합반 06)에서 Codex가 만든 판 그대로 — 판정할 수 없음에도 맞은 규칙을 함께 낸다.
+# 강사 판 · 다른 판은 판정할 수 없음이면 맞은 규칙을 비워, 결과 화면이 이 꼴에서 까닭을 숨겨도 시험이 잡지 못했다.
+CODEX_JUDGE = '''"""판정 기능 — 다른 맞는 판(Codex가 만든 꼴: 모르는 값이 든 규칙을 따로 모으고, 판정할 수 없음에도 맞은 규칙을 낸다)."""
+
+
+def judge(sop, facts, decisions, rules):
+    from app.utils.tables import policy as read_policy
+
+    # 조건을 평가할 수 없는 규칙도 기록한다. 다른 조건이 이미 거짓이면
+    # 그 규칙은 맞을 수 없으므로, 거짓이 판단 불가보다 우선한다.
+    matched_by_decision = {}
+    unknowns = []
+    rank = {'제외': 0, '감점': 1, '허용': 2}
+
+    for decision in decisions:
+        name = decision.get('결정', '')
+        policy = read_policy(decision.get('여러_규칙이_맞을_때', ''))
+        decision_rules = []
+        for rule in rules:
+            if rule.get('결정') != name:
+                continue
+            tests = rule.get('tests', ())
+            failed = False
+            missing = []
+            for input_name, op, expected in tests:
+                if input_name not in facts or facts[input_name] is None:
+                    if input_name not in missing:
+                        missing.append(input_name)
+                    continue
+                actual = facts[input_name]
+                if isinstance(expected, tuple):
+                    values = expected
+                    ok = actual in values if op == '=' else actual not in values
+                else:
+                    try:
+                        left, right = float(actual), float(expected)
+                    except (TypeError, ValueError):
+                        failed = True
+                        break
+                    ok = {'=': left == right, '!=': left != right,
+                          '<': left < right, '<=': left <= right,
+                          '>': left > right, '>=': left >= right}.get(op, False)
+                if not ok:
+                    failed = True
+                    break
+            if failed:
+                continue
+            if missing:
+                unknowns.append(f"{name} {rule.get('규칙', '')}번 규칙: {', '.join(missing)} 값을 몰라 맞는지 판단할 수 없습니다")
+                continue
+            decision_rules.append(rule)
+
+        if policy == 'Priority' and decision_rules:
+            winner = min(decision_rules, key=lambda r: rank.get(r.get('판정'), 99))
+            decision_rules = [winner]
+        elif policy == 'Unique' and len(decision_rules) > 1:
+            unknowns.append(f'{name}: Unique 결정에 맞는 규칙이 {len(decision_rules)}개입니다')
+            decision_rules = []
+        matched_by_decision[name] = decision_rules
+
+    selected = [r for group in matched_by_decision.values() for r in group]
+    excluded = [r for r in selected if r.get('판정') == '제외']
+    penalties = [r for r in selected if r.get('판정') == '감점']
+    decision_names = {d.get('결정') for d in decisions}
+    no_permission_hit = ('지금 해도 되나' in decision_names and
+                         not matched_by_decision.get('지금 해도 되나'))
+
+    if excluded:
+        verdict = '제외'
+    elif unknowns or no_permission_hit:
+        verdict = '판정할 수 없음'
+    elif penalties:
+        verdict = '감점'
+    else:
+        verdict = '허용'
+
+    amount = sum(float(r.get('감점액') or 0) for r in penalties) if verdict == '감점' else 0
+    names = [f"{r.get('결정', '')} {r.get('규칙', '')}".strip() for r in selected]
+    evidence = [r.get('근거_문장', '') for r in selected]
+    if excluded:
+        reason = '제외 규칙이 맞아 제외합니다.'
+    elif unknowns:
+        reason = ' '.join(unknowns)
+    elif no_permission_hit:
+        reason = '「지금 해도 되나」에서 맞는 규칙이 없어 안전을 위해 판정할 수 없습니다.'
+    elif penalties:
+        reason = f'감점 규칙이 맞아 감점액 {amount:g}원을 적용합니다.'
+    else:
+        reason = '맞는 제외·감점 규칙이 없어 허용합니다.'
+    return {'판정': verdict, '감점액': amount, '맞은_규칙': names,
+            '근거_문장': evidence, '까닭': reason}
+'''
+
 REMOTE_RULE = '원격 조치(SOP-COOL-11~13)는 REMOTE_AUTO가 아닐 때 쓰지 않는다.'
 INTERLOCK = '이 상태로 두면 인터록 65 ℃에서 설비가 서고, 고온 운전은 씰과 작동유 수명을 줄인다.'
 

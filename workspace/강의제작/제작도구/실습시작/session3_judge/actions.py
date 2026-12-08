@@ -111,6 +111,15 @@ def joined(xs):
     return ' / '.join(str(x) for x in xs) if isinstance(xs, (list, tuple)) else str(xs)
 
 
+def with_reason(cited, result):
+    """맞은 규칙 칸 — 맞은 규칙이 없거나 판정할 수 없음이면 판정 기능이 적은 까닭을 붙인다.
+    판정할 수 없음은 맞은 규칙이 있어도(원격 자동이라 규칙 1은 맞았지만 예상 유온을 모름) 무엇을 몰랐는지가 답이라 까닭이 보여야 한다."""
+    reason = str(result.get('까닭') or '').strip()
+    if reason and (not cited or str(result['판정']).startswith('판정할 수 없음')):
+        return f'{cited} · 까닭: {reason}' if cited else f'까닭: {reason}'
+    return cited
+
+
 def show(overrides=None, folder=None):
     """경보 상황 하나로 후보를 고르고 판정한 뒤 남은 후보를 견준다 — folder는 경보 상황과 업무 값이 든 폴더(없으면 data/)."""
     case = case_of(folder)
@@ -147,7 +156,7 @@ def show(overrides=None, folder=None):
         verdict = result['판정'] + (f' {penalty:,.0f}원' if penalty else '')
         cited = ' / '.join(f'{name} — {src}' for name, src in zip(result['맞은_규칙'], result['근거_문장'])) if isinstance(result['맞은_규칙'], list) else joined(result['맞은_규칙'])
         rows.append([f'{sop} {cards[sop].get("이름", "")}', why, f'{forecast[sop]} ℃' if sop in forecast else '모름', {'verdict': verdict},
-                     cited or {'quiet': result['까닭']}])      # 맞은 규칙이 없으면(판정할 수 없음 같은 때) 그 까닭을
+                     with_reason(cited, result)])
     blocks.append(block('heading', text='후보마다 판정'))
     blocks.append(block('table', columns=['조치', '후보로 고른 까닭', '예상 유온', '판정', '맞은 규칙 — 근거 문장'], rows=rows,
                         note='예상 유온은 그 조치의 설정을 그대로 두면 닿는 평형 유온입니다(설비 모델의 셈).'
@@ -269,7 +278,7 @@ def test(overrides=None):
             return blocks + [block('lead', tone='stop', text='판정 기능을 아직 쓸 수 없어요', sub=note)]
         hit = result['판정'] == expect
         same += hit
-        cited = joined(result['맞은_규칙']) if result['맞은_규칙'] else result['까닭']      # 맞은 규칙이 없으면(판정할 수 없음 같은 때) 그 까닭을
+        cited = with_reason(joined(result['맞은_규칙']) if result['맞은_규칙'] else '', result)
         rows.append(shown + [{'verdict': result['판정']}, {'same': hit, 'text': '✓ 같음' if hit else f'✗ 기대는 {expect}'}, {'quiet': cited}])
     blocks.append(block('lead', tone='ok' if same == len(rows) else 'warn', text=f'기대 답 {len(rows)}개 가운데 {same}개가 판정 기능의 답과 같아요'))
     blocks.append(block('table', columns=['상황', '조치'] + (['예상 유온(℃)'] if hot else []) + ['판정', '기대 답과', '맞은 규칙'], rows=rows))
