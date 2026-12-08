@@ -63,10 +63,10 @@ export const LABS = {
  p308: {dir: 'D:/HYD-Practice/p308p-f1a55b73/work-card-lab', zip: OUT + '실전반/실습/03회차/랩/work-card-lab.zip', features: 10, cues: '실전_03_08_작업카드_큐.json'},
  // ca · cj = 새 3회차 05 · 06(통합반), xa · xj = 실전반이 그 끝에 얹는 단계(편 폴더 합성/통합_03_05 · 통합_03_06 · 실전_03_05덧 · 실전_03_06덧). 랩은 v15 학생 ZIP(작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v15)이고,
  // 랩 안정화를 마쳐 산출물에 넣을 때 zip을 그 자리로 고친다(바이트가 바뀌면 새 폴더에 풀어 dir도). 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
- ca: {dir: 'D:/HYD-Practice/cap-a2c75d79/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v15/통합반-criteria/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false},
- cj: {dir: 'D:/HYD-Practice/cjp-cac69ae6/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v15/통합반-judge/judgement-lab.zip', features: 6, cues: '통합_03_06_판정기능과성과견주기_큐.json', readme: false},
- xa: {dir: 'D:/HYD-Practice/xap-14f75c06/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v15/실전반-criteria/action-criteria-lab.zip', features: 4, cues: '실전_03_05덧_원인이다른SOP더하기_큐.json', readme: false},
- xj: {dir: 'D:/HYD-Practice/xjp-be2501d6/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v15/실전반-judge/judgement-lab.zip', features: 6, cues: '실전_03_06덧_다음경보에같은기능_큐.json', readme: false},
+ ca: {dir: 'D:/HYD-Practice/cap-67ed91b5/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v17/통합반-criteria/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false},
+ cj: {dir: 'D:/HYD-Practice/cjp-9a0f91bd/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v17/통합반-judge/judgement-lab.zip', features: 6, cues: '통합_03_06_판정기능과성과견주기_큐.json', readme: false},
+ xa: {dir: 'D:/HYD-Practice/xap-e245661e/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v17/실전반-criteria/action-criteria-lab.zip', features: 4, cues: '실전_03_05덧_원인이다른SOP더하기_큐.json', readme: false},
+ xj: {dir: 'D:/HYD-Practice/xjp-421f9b5b/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v17/실전반-judge/judgement-lab.zip', features: 6, cues: '실전_03_06덧_다음경보에같은기능_큐.json', readme: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
