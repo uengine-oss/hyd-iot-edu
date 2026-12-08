@@ -8,6 +8,7 @@ app/features/ · data/의 CSV를 읽는다. 맨 윗줄 #은 그 파일에 무엇
 - 조건은 「입력 연산자 값」이고 여럿이면 ;로 잇는다(모두 맞아야 그 규칙이 맞는다). 「그리고」 · and · &로 이어도,
   == · ≥ · ≤ · ≠로 써도, 값에 따옴표나 단위(h · 시간 · ℃)를 붙여도 같은 뜻으로 읽는다.
 - 결정표 한 칸에 값을 여럿 적은 것(「원격 수동, 현장 제어」)은 「그 가운데 하나」(또는)로, 「-」는 그 입력이 무엇이든 상관없다는 뜻으로 읽는다.
+- 따옴표 없이 쉼표가 든 글 칸(조건 · 상황 · 근거 문장)은 판정 · 운전 모드 칸을 기준으로 칸이 밀리지 않게 이어 읽는다.
 """
 from pathlib import Path
 import csv
@@ -39,6 +40,9 @@ SINGLE = ('이름', '적용_대상', '구성_요소', '조치_종류', '완화_�
 INPUTS = {'운전_모드': ('원격 자동', '원격 수동', '현장 제어'), '조치': 'SOP', '조치_종류': CHOICES['조치_종류'],
           '팬100_연속_시간': 'h', '예상_유온': '℃'}
 VERDICTS = ('허용', '제외', '감점')
+# 따옴표 없이 쉼표가 든 글 칸을 바로잡을 기준 — (글 칸, 기준 칸, 기준 칸에 올 수 있는 값). 조건 칸은 이론대로 「원격 수동, 현장 제어」처럼 쉼표를 쓴다
+REALIGN = {'rules.csv': [('조건', '판정', VERDICTS)],
+           'expected_cases.csv': [('상황', '운전_모드', INPUTS['운전_모드'])]}
 POLICIES = {'unique': 'Unique', 'priority': 'Priority', 'collect': 'Collect'}
 ANY = ('-', '—', '상관없음', '아무거나')       # 결정표에서 「이 입력은 무엇이든 상관없다」
 VALUES = re.compile(r'\s*(?:,|\||또는|\sor\s)\s*')    # 한 칸에 적은 여러 값(그 가운데 하나)
@@ -66,8 +70,10 @@ def short(path):
     return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name
 
 
-def read(path, columns, optional=()):
-    """CSV 하나 → [(줄 번호, {칸: 값})]. 파일이 없거나 칸 이름이 다르면 그 자리를 들고 멈춘다. optional은 맨 뒤에 있어도 되는 칸(없으면 빈 값)."""
+def read(path, columns, optional=(), realign=(), tail=None):
+    """CSV 하나 → [(줄 번호, {칸: 값})]. 파일이 없거나 칸 이름이 다르면 그 자리를 들고 멈춘다. optional은 맨 뒤에 있어도 되는 칸(없으면 빈 값).
+    따옴표 없이 쉼표가 든 글 칸 때문에 칸 수가 많은 줄은 뜻으로 바로잡는다 — realign [(글 칸, 기준 칸, 기준 칸에 올 수 있는 값)]은
+    기준 칸이 그 값이 될 때까지 글 칸을 이어 붙이고, 그래도 남는 칸은 tail 칸(없으면 맨 끝 칸)의 글로 이어 읽는다. 읽은 꼴은 줄 값의 '_꼴'에 남긴다."""
     path = Path(path)
     if not path.exists():
         raise Stop(f'{short(path)} 파일이 없습니다')
@@ -93,10 +99,20 @@ def read(path, columns, optional=()):
         line = head + 1 + reader.line_num
         if not any(v.strip() for v in values):
             continue
-        if len(values) > len(columns):      # 맨 끝 글 칸에 따옴표 없이 쉼표가 들어간 줄 — 그 칸의 글로 이어 읽는다
-            values = values[:len(columns) - 1] + [','.join(values[len(columns) - 1:])]
+        said = []
+        for free, anchor, allowed in realign:      # 글 칸에 따옴표 없이 쉼표가 들어간 줄 — 기준 칸이 맞는 값이 될 때까지 그 칸의 글로 이어 읽는다
+            at_free, at_anchor, joined = columns.index(free), columns.index(anchor), 0
+            while len(values) > len(columns) and values[at_anchor].strip() not in allowed:
+                values = values[:at_free] + [values[at_free] + ',' + values[at_free + 1]] + values[at_free + 2:]
+                joined += 1
+            if joined:
+                said.append(f'{free} 칸의 글에 따옴표 없이 쉼표가 있어, {anchor} 칸 앞까지를 {free} 칸 하나로 이어 읽었습니다 — 그 칸을 큰따옴표로 감싸면 표 편집기에서도 칸이 맞습니다')
+        if len(values) > len(columns):      # 남은 쉼표는 tail 칸(근거 문장 같은 뒤쪽 글 칸)의 글로 이어 읽는다
+            at_tail, extra = (columns.index(tail) if tail in columns else len(columns) - 1), len(values) - len(columns)
+            values = values[:at_tail] + [','.join(values[at_tail:at_tail + extra + 1])] + values[at_tail + extra + 1:]
+            said.append(f'{columns[at_tail]} 칸의 글에 따옴표 없이 쉼표가 있어 한 칸으로 이어 읽었습니다')
         values = values + [''] * (len(columns) - len(values))
-        rows.append((line, {**{c: '' for c in optional}, **{c: v.strip() for c, v in zip(columns, values)}}))
+        rows.append((line, {**{c: '' for c in optional}, **{c: v.strip() for c, v in zip(columns, values)}, '_꼴': said}))
     return rows
 
 
@@ -184,9 +200,10 @@ def load_criteria(folder):
     """조치 기준 표 넷을 읽고 뜻을 확인한다 → (표 묶음 {파일: [(줄, 줄 값)]}, 알림 [(자리, 까닭)], 알아 둘 것 [(자리, 읽은 꼴)]).
     기대 답 줄에는 읽은 SOP 번호(_sop) · 시간(_h) · 예상 유온(_t, 비우면 None)을, 규칙 줄에는 읽은 조건(tests — parse_condition)을 더해 둔다."""
     folder = Path(folder)
-    tables = {name: read(folder / name, cols, OPTIONAL.get(name, ())) for name, cols in COLUMNS.items()}
+    tables = {name: read(folder / name, cols, OPTIONAL.get(name, ()), REALIGN.get(name, ()), '근거_문장') for name, cols in COLUMNS.items()}
     at = lambda name, line: f'{short(folder / name)}:{line}'
-    problems, notes, seen = [], [], {}
+    problems, seen = [], {}
+    notes = [(at(name, line), said) for name, rows in tables.items() for line, r in rows for said in r['_꼴']]
     for line, r in tables['expected_cases.csv']:
         here = at('expected_cases.csv', line)
         ids = sop_ids(r['조치'])

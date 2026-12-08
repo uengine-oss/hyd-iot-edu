@@ -136,6 +136,15 @@ def lab05(out):
     many = run(f, out=out, label='05_2_금지사항여러줄')
     assert '넣을 수 없는 줄' not in many and many.count('금지 사항') >= 2, ('05_2 금지 사항 여러 줄', many[:1200])
     rules = (f / 'app/features/rules.csv').read_text(encoding='utf-8')
+    cases = (f / 'app/features/expected_cases.csv').read_text(encoding='utf-8')
+    # 따옴표 없이 쉼표가 든 조건 · 상황 칸(가이드 부탁 v4에서 Codex가 이렇게 적었다) — 칸이 밀리지 않게 읽고 알아 둘 것에 알린다
+    put(f / 'app/features/sop_table.csv', sop)
+    put(f / 'app/features/rules.csv', rules.replace('불리한 점은 없나,1,"조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시간 > 24"', '불리한 점은 없나,1,조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시간 > 24'))
+    put(f / 'app/features/expected_cases.csv', cases + '7,원격 자동, 팬 30시간째에 팬 최대 운전,원격 자동,SOP-COOL-11,30,감점,이미 24시간을 넘겼다면 팬 최대 운전 조치는 팬 수명 손실로 20만 원을 감점해서 비교한다.\n')
+    assert (f / 'app/features/rules.csv').read_text(encoding='utf-8') != rules, '쉼표 시험의 바꿀 자리를 찾지 못함'
+    commas = run(f, out=out, label='05_2_따옴표없는쉼표')
+    assert '넣을 수 없는 줄' not in commas and commas.count('이어 읽었습니다') == 2 and '조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시' in commas, ('05_2 쉼표', commas[:2000])
+    put(f / 'app/features/expected_cases.csv', cases)
     put(f / 'app/features/sop_table.csv', sop + 'SOP-COOL-11,담당자,,운전원,\nSOP-COOL-12,조치_종류,,정비 요청,\n')
     put(f / 'app/features/rules.csv', rules + csv_rows([('지금 해도 되나', '9', '운전모드 = 원격 자동', '허용', '', ''),
                                                         ('지금 해도 되나', '10', '팬100_연속_시간 >> 24', '감점', '1', ''),
