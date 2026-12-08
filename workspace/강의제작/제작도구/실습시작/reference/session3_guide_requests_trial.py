@@ -15,6 +15,7 @@ from pathlib import Path
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,10 @@ from session3_trials import STUDENT, verdicts, judged, ranking, table_rows      
 
 TURN = HERE / 'rehearsal_turn.sh'
 NEW, GO = 'new', 'resume'
+# 표 읽기가 「한글이 「?」로 바뀌어 저장됐습니다」로 멈추면(학생 역 AI가 PowerShell 파이프로 쓴 표) 강사가 영상에서 하듯 05 02단계 확인 칸의
+# 보강 부탁을 보내고 같은 명령을 다시 돌린다 — 두 번까지(감독 2026-12-08 「깨지면 다시 부탁으로 넘긴다」)
+GARBLED = re.compile(r'app/features/([\w.]+):\d+ 한글이 「\?」로 바뀌어 저장됐습니다')
+RETRIES = 2
 # 강사의 길 — (가이드 절, 부탁 또는 명령). 부탁은 가이드 「정답 보기」의 글 그대로(랩 정의의 같은 객체). FIX는 검증에서 고칠 곳이 나왔을 때만 보내는 틀이라 보내지 않는다.
 BASE05 = [('02', ('ask', 'EXPECT', NEW)), ('02', ('run',)), ('03', ('ask', 'FIRST', GO)), ('03', ('run',)), ('04', ('run',)),
           ('05', ('ask', 'REST', GO)), ('05', ('run',)), ('07', ('ask', 'TABLE', GO)), ('07', ('run',)),
@@ -127,8 +132,16 @@ def main():
             record.append({'절': step, '부탁': name, '대화': mode, '답': answer,
                            '모델': [line for line in log.splitlines() if line.startswith(('[모델]', '[추론]', '[토큰]'))]})
         else:
-            code, text = command(lab, *item[1:])
-            record.append({'절': step, '명령': 'python run.py ' + ' '.join(item[1:]), '끝 코드': code, '출력': text.splitlines()[:60]})
+            for _ in range(1 + RETRIES):
+                code, text = command(lab, *item[1:])
+                record.append({'절': step, '명령': 'python run.py ' + ' '.join(item[1:]), '끝 코드': code, '출력': text.splitlines()[:60]})
+                broken = sorted(set(GARBLED.findall(text)))
+                if not broken:
+                    break
+                n += 1
+                ask = ' · '.join(f'`{name}`' for name in broken) + '의 한글이 ?로 깨졌어. 파이프 없이 다시 써 줘.'
+                answer, log = send(lab, out, n, ask, GO)
+                record.append({'절': step, '부탁': '보강 — 한글 깨짐', '대화': GO, '보낸 글': ask, '답': answer})
         (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     for p in sorted((lab / 'app/features').glob('*')):
         if p.is_file():
