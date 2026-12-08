@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 
 from PIL import Image
@@ -119,9 +120,11 @@ def 시험(folder):
 
 
 def 답찾기(codex, take):
-    """take가 보낸 부탁(보냄.json)의 실제 답 — 보낸 글 머리를 품은 rollout의 task_complete(보낸 때보다 6시간 넘게 앞선 파일은 보지 않는다)."""
+    """take가 보낸 부탁(보냄.json)의 실제 답 — 보낸 글 머리로 시작하는 사용자 차례(보낸 때보다 2분 넘게 앞서지 않은 것)를 찾아
+    그 차례 바로 뒤의 task_complete를 돌려준다. 한 대화에 부탁이 여럿이면 차례마다 답이 다르다(첫 task_complete를 집으면 다른 차례의 답이 섞인다).
+    보낸 때보다 6시간 넘게 앞선 파일은 보지 않는다."""
     sent = json.loads((Path(take) / '보냄.json').read_text(encoding='utf-8'))
-    head = sent['head'][:24]
+    head, since = sent['head'][:24], sent['since'] - 120 * 1000
     files = sorted([*Path(codex, 'sessions').rglob('rollout-*.jsonl'), *Path(codex, 'archived_sessions').rglob('rollout-*.jsonl')],
                    key=lambda p: p.stat().st_mtime, reverse=True)
     for f in files:
@@ -130,10 +133,16 @@ def 답찾기(codex, take):
         txt = f.read_text(encoding='utf-8', errors='replace')
         if head not in txt:
             continue
+        found = False
         for line in txt.splitlines():
             o = json.loads(line)
             p = o.get('payload') or {}
-            if o.get('type') == 'event_msg' and p.get('type') == 'task_complete':
+            if o.get('type') == 'response_item' and p.get('role') == 'user':
+                said = ''.join(c.get('text', '') for c in p.get('content') or [] if isinstance(c, dict))
+                ms = datetime.fromisoformat(o['timestamp'].replace('Z', '+00:00')).timestamp() * 1000 if o.get('timestamp') else 0
+                if head in said[:300] and ms >= since:
+                    found = True
+            elif found and o.get('type') == 'event_msg' and p.get('type') == 'task_complete':
                 return p.get('last_agent_message') or ''
     raise 멈춤(f'{take}: 보낸 부탁 「{head}…」의 답을 {codex}에서 찾지 못함')
 
@@ -333,7 +342,7 @@ def 만들기(out, eps, takes, codex, title):
 
 
 def 자가시험():
-    """일부러 깨뜨린 입력 셋이 멈추거나 「다름」으로 잡히고, 깨뜨리지 않은 입력은 지나가는지(실제 편 폴더 · 시험 기록을 복사해 깨뜨린다)."""
+    """일부러 깨뜨린 입력 넷이 멈추거나 「다름」으로 잡히고, 깨뜨리지 않은 입력은 지나가는지(실제 편 폴더 · 시험 기록을 복사해 깨뜨린다)."""
     ep = HERE / '합성' / '실전_02_06-2덧'
     trial = next(iter(sorted((ROOT / '작업').glob('*/판정/가이드부탁_v98'))), None)
     if trial is None:
@@ -367,10 +376,24 @@ def 자가시험():
             ok += n3 == 1 or print(f'③ 실패: 다른 글로 보낸 시험의 「다름」이 {n3}곳') or 0
             n0 = 만들기(tmp / 'd.html', [(ep, trial)], {}, None, '자가시험').count('지금 글과 다름')
             ok += n0 == 0 or print(f'바탕 실패: 깨뜨리지 않은 입력에서 「다름」 {n0}곳') or 0
+            # ④ 한 대화에 부탁이 둘이면 둘째 take는 둘째 답을 받아야 한다(첫 task_complete를 집던 결함)
+            cx, tk = tmp / 'cx', tmp / 'take'
+            (cx / 'sessions' / '2026').mkdir(parents=True)
+            tk.mkdir()
+            ev = lambda ts, o: json.dumps({'timestamp': ts, **o}, ensure_ascii=False)
+            user = lambda ts, t: ev(ts, {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user', 'content': [{'type': 'input_text', 'text': t}]}})
+            done = lambda ts, t: ev(ts, {'type': 'event_msg', 'payload': {'type': 'task_complete', 'last_agent_message': t}})
+            (cx / 'sessions' / '2026' / 'rollout-x.jsonl').write_text('\n'.join([
+                user('2026-12-08T01:00:00.000Z', '첫째 부탁 글입니다 이렇게 길게 적어 둡니다'), done('2026-12-08T01:01:00.000Z', '첫째 답'),
+                user('2026-12-08T01:05:00.000Z', '둘째 부탁 글입니다 이렇게 길게 적어 둡니다'), done('2026-12-08T01:06:00.000Z', '둘째 답')]), encoding='utf-8')
+            since = int(datetime.fromisoformat('2026-12-08T01:05:00+00:00').timestamp() * 1000)
+            (tk / '보냄.json').write_text(json.dumps({'since': since, 'head': '둘째 부탁 글입니다 이렇게 길게 적어 둡니다'}, ensure_ascii=False), encoding='utf-8')
+            got = 답찾기(cx, tk)
+            ok += got == '둘째 답' or print(f'④ 실패: 둘째 부탁의 답으로 「{got}」을 집음') or 0
     finally:
         shutil.rmtree(e1, ignore_errors=True)
-    print(f'자가시험 {ok}/4 통과')
-    return ok == 4
+    print(f'자가시험 {ok}/5 통과')
+    return ok == 5
 
 
 def main(argv):
