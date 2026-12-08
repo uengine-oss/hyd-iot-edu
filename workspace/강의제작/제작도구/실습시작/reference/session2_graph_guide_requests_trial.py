@@ -33,7 +33,7 @@ BROWSER = {'04': [CREATE, MERGE, 'MATCH (a:Asset) RETURN count(a)'],
            '05': ["MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:HAS_SENSOR]->(s:Sensor) RETURN a, r1, c, r2, s",
                   'MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType',
                   "MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c"]}
-PATH = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'MAPPING', NEW)), ('03', ('ask', 'MAPPING_PICK', GO)),
+PATH = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'MAPPING', NEW)),
         ('04', ('run', 'load')), ('04', ('counts', '넣은 뒤')), ('04', ('browser',)), ('05', ('browser',)),
         ('06', ('ask', 'QUERIES', GO)), ('06', ('run', 'ask')), ('06', ('questions', (1, 2, 3, 4))),
         ('07', ('run', 'load')), ('07', ('counts', '다시 넣은 뒤'))]

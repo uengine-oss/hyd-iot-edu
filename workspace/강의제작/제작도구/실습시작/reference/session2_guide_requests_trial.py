@@ -9,6 +9,7 @@ Codex 답 · 터미널 출력 · 결과 화면으로 대본을 쓴다. 실전반
 
 python reference/session2_guide_requests_trial.py <학생 ZIP(ontology-lab)> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다), KEY_FILE(fill_lab_env.sh와 같다)
+고를 수 있는 환경 변수: LAB_LLM_MODEL — 주면 05단계에서 시험 폴더 .env의 LLM_MODEL 줄만 그 이름으로 바꾼다(중계의 다른 수업 모델로 시험할 때)
 """
 from pathlib import Path
 import argparse
@@ -151,6 +152,14 @@ def main():
             note = (fill.stdout + fill.stderr).decode('utf-8', 'replace').strip()
             if fill.returncode:
                 raise SystemExit(f'05단계: fill_lab_env.sh 끝 코드 {fill.returncode} — {note}')
+            model = os.environ.get('LAB_LLM_MODEL', '').strip()
+            if model:      # 시험만 다른 수업 모델로 — 학생이 받는 .env.example의 모델 이름은 그대로 둔다
+                env = (lab / '.env').read_text(encoding='utf-8')
+                if len(re.findall(r'(?m)^LLM_MODEL=.*$', env)) != 1:
+                    raise SystemExit('05단계: .env에 LLM_MODEL= 줄이 하나가 아닙니다 — LAB_LLM_MODEL로 바꿀 줄을 찾지 못했습니다.')
+                (lab / '.env').write_bytes(re.sub(r'(?m)^LLM_MODEL=.*$', f'LLM_MODEL={model}', env).encode('utf-8'))
+                note += f' · 시험 모델 LLM_MODEL={model}(LAB_LLM_MODEL)'
+            summary['수업 모델 이름'] = model or '(.env.example 그대로)'
             record.append({'단계': step, '키': note})
         else:
             k += 1
