@@ -107,7 +107,7 @@ def link(_):
     for r in found:
         by[r['방법']] = by.get(r['방법'], 0) + 1
     return '그래프의 설비 · 부품에 잇기', [
-        lead(f'이을 이름 {len(found)}개 — ' + ' · '.join(f'{k} {v}' for k, v in by.items()), 'ok', 'output/links.csv에 적음'),
+        lead(f'이을 이름 {len(found)}개 — 방법 칸별로 ' + ' · '.join(f'{k} {v}' for k, v in by.items()), 'ok', 'output/links.csv에 적음'),
         block('table', columns=['줄', '매뉴얼의 이름', '이은 노드', '레이블', '방법', '까닭'],
               rows=[[r['줄'], r['이름'], r['노드'] or '—', r.get('레이블', ''), {'verdict': r['방법']}, r.get('까닭', '')] for r in found])]
 
@@ -169,11 +169,10 @@ def load(_):
                 total[key] = total.get(key, 0) + value
     (D.OUTPUT / 'load.cypher').write_text('\n'.join((s if isinstance(s, str) else s[0]).rstrip(';') + ';' for s in statements) + '\n', encoding='utf-8', newline='')
     after = GR.counts(url)
-    names = dict(GR.STATS)
     labels = sorted(set(before[0]) | set(after[0]))
     kinds = sorted(set(before[1]) | set(after[1]))
     return '그래프에 넣기', [
-        lead(f'쿼리 {len(statements)}개를 보냈어요 — ' + (' · '.join(f'{names.get(k, k)} {v}' for k, v in total.items()) or '바뀐 것 없음'), 'ok', '보낸 쿼리는 output/load.cypher'),
+        lead(f'쿼리 {len(statements)}개를 보냈어요 — ' + (' · '.join(f'{name} {total[k]}' for k, name in GR.STATS if total.get(k)) or '새로 생기거나 지운 것 없음'), 'ok', '보낸 쿼리는 output/load.cypher'),
         block('table', title='넣기 전과 뒤', columns=['레이블 · 관계', '전', '뒤'],
               rows=[[k, before[0].get(k, 0), after[0].get(k, 0)] for k in labels] + [[k, before[1].get(k, 0), after[1].get(k, 0)] for k in kinds])]
 

@@ -10,9 +10,9 @@ from app.utils import db as local_db
 from app.utils.docs import ROOT, Stop, read_text, rel
 
 STATE = ROOT / '.lab_connection.json'
-# Neo4j가 쿼리마다 돌려주는 바뀐 수(stats)의 이름 → 화면에 쓰는 쉬운 말
-STATS = (('nodes_created', '새로 생긴 노드'), ('relationships_created', '새로 생긴 관계'), ('properties_set', '쓴 속성'),
-         ('labels_added', '붙인 레이블'), ('nodes_deleted', '지운 노드'), ('relationships_deleted', '지운 관계'))
+# Neo4j가 쿼리마다 돌려주는 바뀐 수(stats) 가운데 화면에 보일 것 → 쉬운 말. 노드 · 관계 수만 보이고, 쓴 속성 · 붙인 레이블 · 건 제약 같은
+# DB 안쪽 수는 보이지 않는다(넣은 결과는 아래 「넣기 전과 뒤」 표가 보인다 — 영어 이름이 그대로 새어 나와 학생이 읽지 못했다)
+STATS = (('nodes_created', '새로 생긴 노드'), ('relationships_created', '새로 생긴 관계'), ('nodes_deleted', '지운 노드'), ('relationships_deleted', '지운 관계'))
 QUOTES, NL = '\'"`', '\n'
 HANGUL = re.compile('[가-힣]')
 
