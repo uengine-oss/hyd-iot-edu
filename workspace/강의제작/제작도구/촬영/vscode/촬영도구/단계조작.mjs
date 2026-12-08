@@ -99,7 +99,7 @@ export async function 답끝으로(c, ctx) {
 export const 결과찾기 = s => {
  const norm = t => (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
  const vis = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && e.checkVisibility({checkVisibilityCSS: true}); };
- // 2회차 새 랩(session2_design · v90부터)의 결과 화면은 칸을 section으로 싸지 않고 main 바로 아래 h2와 그 뒤 형제들로 쓴다 — 그 꼴에서 칸은 h2부터 다음 h2 앞까지의 묶음이고
+ // 2회차 새 랩(v90부터 — 지금은 실습시작/session2_feature/render.py)의 결과 화면은 칸을 section으로 싸지 않고 main 바로 아래 h2와 그 뒤 형제들로 쓴다 — 그 꼴에서 칸은 h2부터 다음 h2 앞까지의 묶음이고
  // 맨 위 머리는 결론 띠(.lead)다. 묶음은 요소처럼 재고(querySelectorAll · 상자 · 보임 · 글), 글자 범위는 첫 요소 앞부터 끝 요소 뒤까지다.
  const 묶음칸 = h => { const els = [h]; for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) els.push(n);
   return {els, querySelectorAll: q => els.flatMap(x => [...(x.matches(q) ? [x] : []), ...x.querySelectorAll(q)]), checkVisibility: o => els.some(x => x.checkVisibility(o)),

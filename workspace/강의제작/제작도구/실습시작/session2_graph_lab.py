@@ -1,95 +1,71 @@
 """통합반 · 실전반 2회차 그래프 랩(graph-lab) — 07 영상이 쓰는 랩 하나.
 
-목표 하나: 설계한 온톨로지를 그래프 DB에 넣고 질문에 답하나.
-학생은 06-2처럼 지은 모델 하나(data/model/의 스키마 표 셋)를 받아, 유일 제약 · 넣는 쿼리 · 질문 쿼리를 Codex와 쓴다.
-미리 만들어 둔 코드(session2_graph_design/)는 받은 모델대로 원자료를 엮은 줄을 $클래스이름 · $관계이름으로 넘겨 쿼리 파일을 랩 DB에 보내고,
-랩 DB가 돌려준 것(만든 개수 · 결과 줄 · 오류)을 그대로 보인다. 따로 확인 화면을 만들지 않는다 — 넣은 것과 질문의 답은 Neo4j Browser에서 본다(코딩랩 K-6).
+학생이 만드는 것: 06-2의 스키마대로 표로 된 원자료를 그래프 DB에 넣는 기능 — 표를 스키마대로 옮기는 일은 규칙이 정해져 있어 수업 모델을 쓰지 않는다.
+학생은 매핑 표(어느 열이 어느 클래스 · 속성 · 관계가 되고, 무엇으로 같은 대상을 알아보나)를 Codex와 정하고, 미리 만들어 둔 틀이 그 표로
+넣기 전에 검사한 뒤 유일 제약과 MERGE 쿼리를 지어(output/load.cypher — 화면에도 보인다) 이 폴더 전용 랩 DB에 넣는다. 질문 쿼리는 학생이 Codex와 쓰고,
+`python run.py ask`가 06-2에서 먼저 찾아 둔 기대 답의 물을 값마다 보내 랩 DB가 돌려준 줄을 기대 답 옆에 나란히 보인다. 답이 다르면 매핑 탓인지 스키마 탓인지 가르고,
+스키마 탓이면 같은 폴더의 06-2 기능(draft_schema.py)의 기준을 고쳐 `python run.py draft`로 스키마를 다시 뽑는다.
 
-- 자료: data_session2_design(06-2와 같은 깨끗한 자료)
-- 받은 모델: session2_schema(06-2에서 강사가 마지막에 고른 표 — 한 곳), 실전반은 계통 속성 한 줄을 더한 판
-- 제공 코드: 06-2의 실행기(session2_design/design.py)를 그대로 app/utils/에, session2_graph_design/의 graphlab.py · actions.py → app/utils/, show.py → app/ui/, run.py → 루트,
-  랩 DB 띄우기는 lab_db.py를 새 구조로 옮긴 것(session2_graph_project.db_source)
-- AGENTS.md: 모든 랩 공통 넷 + 랩 DB 한 줄(project_layout.DB_RULE — Codex의 실행 환경에서는 Docker에 닿지 못한다는 시험 근거)
-- 실전반(코딩랩 K-10): 끝에 한 단계 — 랩 DB를 비우지 않고 나중에 받은 설비(data/new_unit/)만 더하고(`python run.py add`), 기존 질문과 새 질문을 묻는다.
+- 받는 것(06-2 강사 완성본 — reference/session2_feature_answers.shipped_06_2): data/model/의 스키마 표 넷(06-2가 낸 스키마), app/features/의
+  draft_schema.py · criteria.md · questions.md · expected.csv. 그래서 이 폴더 하나에 「자료 → 스키마 초안 → 그래프」 프로그램 전체가 남는다.
+- 제공 코드: session2_feature/의 tables · schema · draft · render(설계 랩과 같은 바이트), mapping · graphlab · graph_actions(→ app/utils/actions.py) · show(→ app/ui/) ·
+  run_graph(→ run.py), 수업 모델 부르기 lab_llm, 랩 DB 띄우기 lab_db(session2_graph_project.db_source).
+- AGENTS.md: 공통 다섯 + 랩 DB 줄(project_layout.DB_RULE) + 수업 모델 줄(project_layout.model_rule).
+- 실전반(코딩랩 K-10): 받는 것이 06-2 덧붙임까지 마친 판이고, 끝에 한 단계 — 같은 매핑 표로 새 설비(data/new_unit/)만 돌아가는 그래프에 더하고(`python run.py add`),
+  기존 질문과 다섯째 질문을 묻는다.
 """
 from pathlib import Path
 
 import data_session2_design as DD
 import lab_frame as F
+import session2_design_lab as DL
 import session2_graph_project as GP
 import session2_project_guides as G
 import session2_requests as R
-import session2_schema as SCHEMA
-from project_layout import write_metadata, DB_RULE
-import session2_design_lab as DL
+from project_layout import DB_RULE, model_rule, write_metadata
+from reference import session2_feature_answers as A
 
-HERE = Path(__file__).resolve().parent
-PROVIDED = HERE / 'session2_graph_design'
-TITLE = '설계한 온톨로지를 그래프 DB에 구현하고 검증하기'
-PURPOSE = ('설계 실습처럼 지은 온톨로지 모델 하나를 이 폴더 전용 그래프 DB(랩 DB)에 넣고, 보전팀 질문을 Cypher 쿼리로 물어 봅니다. '
-           '온톨로지 → 에이전트 → 프로세스 가운데 첫 단계입니다. 넣기 전에 DB가 무엇을 막아 주는지 보고, 넣는 쿼리를 따져 다듬은 뒤, '
-           '원자료에서 먼저 찾아 둔 기대 답과 쿼리의 답을 Neo4j Browser에서 견줍니다.')
-
-# 받은 모델 — 06-2에서 강사가 마지막에 고른 표 셋(session2_schema 한 곳). 실전반은 06-2 끝 단계에서 넓힌 계통까지.
-def model(practical=False):
-    return SCHEMA.tables(practical)
-
-
-TEMPLATES = {      # expected.csv는 06-2와 같은 빈 표(DL.TEMPLATES)를 쓴다
-    'constraints.cypher': '// 클래스마다 식별자에 거는 유일 제약 쿼리를 적는다 — 쿼리 끝은 ;\n',
-    'load.cypher': '// 받은 모델을 랩 DB에 넣는 쿼리를 적는다 — 넣을 줄은 $클래스이름 · $관계이름으로 받는다(이름과 칸은 python run.py로 본다) · 쿼리 끝은 ;\n',
-    'questions.cypher': '// 질문마다 「// 질문 1」 같은 줄 아래 쿼리 하나를 적는다 — Neo4j Browser에 붙여 넣어 실행한다 · 쿼리 끝은 ;\n',
-}
-UNIT_TEMPLATE = ('add_unit.cypher', '// 나중에 받은 설비를 지금 랩 DB에 더하는 쿼리를 적는다 — 새로 생긴 것만 $클래스이름 · $관계이름으로 받는다(python run.py add) · 쿼리 끝은 ;\n')
-DB_TERMS = [('새 DB는 비어 있으니, 저장해 둔 적재 · 수정 파일을 같은 순서로 다시 실행하세요.', '새 DB는 비어 있으니 python run.py constraints → load 차례로 다시 넣습니다.'),
-            ('새로 만든 랩 DB라 비어 있습니다. 적재부터 다시 실행하세요.', '새로 만든 랩 DB라 비어 있습니다. python run.py constraints → load 차례로 넣습니다.')]
+TITLE = '스키마대로 표 자료를 그래프 DB에 넣는 기능 만들기'
+PURPOSE = ('06-2에서 만든 기능이 낸 스키마대로, 표로 된 원자료를 이 폴더 전용 그래프 DB(랩 DB)에 넣는 기능을 만듭니다. 온톨로지 → 에이전트 → 프로세스 가운데 첫 단계입니다. '
+           '어느 열이 어느 클래스 · 속성 · 관계가 되고 무엇으로 같은 대상을 알아보는지 매핑 표를 정하면, 미리 만들어 둔 틀이 그 표로 유일 제약과 MERGE 쿼리를 지어 넣습니다. '
+           '넣은 뒤 보전팀 질문을 Cypher 쿼리로 물어 06-2에서 먼저 찾아 둔 기대 답과 견줍니다.')
+TEMPLATES = {'mapping.csv': A.MAPPING_HEAD + '\n대상,원자료_표,원자료_열,까닭\n', 'questions.cypher': A.QUERIES_HEAD + '\n'}
+DB_TERMS = [('새 DB는 비어 있으니, 저장해 둔 적재 · 수정 파일을 같은 순서로 다시 실행하세요.', '새 DB는 비어 있으니 python run.py load로 다시 넣습니다.'),
+            ('새로 만든 랩 DB라 비어 있습니다. 적재부터 다시 실행하세요.', '새로 만든 랩 DB라 비어 있습니다. python run.py load로 넣습니다.')]
+FILES = [('`data/`', '보전팀이 보낸 원자료(06-2와 같은 표 넷과 현장 메모)'),
+         ('`data/model/`', '06-2에서 받은 스키마 — 스키마 초안 기능이 낸 스키마 표 넷(`classes.csv` · `properties.csv` · `relations.csv` · `paths.csv`)'),
+         ('`app/features/`', '06-2에서 만든 것(스키마 초안 기능 · 기준 · 질문 목록 · 기대 답)과, Codex와 함께 채울 매핑 표 · 질문 쿼리 빈 틀'),
+         ('`AGENTS.md`', 'AI가 지킬 공통 규칙. 「다 해 줘」처럼 정할 것을 넘기면 Codex가 되묻게 해 둔 것은 연습을 위한 장치다'),
+         ('`.env.example`', '수업 모델에 닿는 접속 값의 틀 — 스키마를 다시 뽑을 때만 키를 넣는다'),
+         ('`run.py`', '실행 파일. 명령은 모두 `python run.py`로 시작한다'),
+         ('`app/ui/` · `app/utils/`', '미리 만들어 둔 처리 코드 — 매핑 표로 쿼리를 짓고 랩 DB에 넣는 틀도 여기 있다')]
 
 # ───────────── 부탁 글 — 강사가 07 영상에서 보내는 글(「정답 보기」에 그대로) ─────────────
-EXPECT = R.ask('보전팀 질문 넷을 이번에는 그래프 DB에 쿼리로 물어보려고 해. 쿼리 결과랑 견줄 답을 data 폴더 바로 아래 표 넷에서 먼저 찾아서 expected.csv에 적어 줘. '
-               '질문은 data 폴더 현장 메모 끝의 셋에, 어느 날보다 먼저 설치한 설비에서 한계가 적혀 있는 센서랑 그 한계가 상한인지 하한인지까지 묻는 넷째 질문을 더할게. '
-               '질문 1은 HYD-01이랑 HYD-04로, 질문 2는 유온이랑 토출 압력으로, 질문 3은 커플링 탄성체랑 펌프 축 씰 키트(고온형 FKM)로, 질문 4는 2020-01-01이랑 2021-01-01로 물어볼게. '
-               '답으로는 질문 1은 구성 요소 이름이랑 센서 태그를, 질문 2는 설비 코드, 설비 모델, 센서 태그, 정상값, 한계, 한계구분을, 질문 3은 설비 코드랑 구성 요소 이름을, 질문 4는 설비 코드, 센서 태그, 한계, 한계구분을 받을게. '
-               '한계는 넘을 때 걸리는지 떨어질 때 걸리는지가 같이 있어야 뜻이 있으니까 한계구분도 같이 받는 거야. '
-               '한 줄에 답 하나씩 — 질문 1은 구성 요소와 센서 한 짝, 질문 2 · 4는 센서 하나, 질문 3은 구성 요소 하나가 한 줄이고, 값은 원자료 글자 그대로 | 로 나눠 줘. 줄마다 그 값을 어느 파일에서 찾았는지 줄 번호 말고 설비 코드나 태그처럼 그 줄을 찾을 수 있는 값으로 붙여 줘. 몇 줄은 내가 찾아 열어서 맞는지 볼게.',
-               [('표 넷에서 먼저', '쿼리의 결과를 본 뒤에 기대를 적으면 틀린 결과도 맞아 보입니다'),
-                ('그 줄을 찾을 수 있는 값으로', '설비 코드나 태그면 편집기에서 바로 찾아 열 수 있습니다')],
-               note='새 대화를 열고 보냅니다. 설계 실습에서 적은 기대 답이 있으면 그 파일을 가져와 써도 됩니다.')
-CONSTRAINT = R.ask('모델을 넣기 전에, 같은 식별자를 가진 노드가 둘 생기지 않게 랩 DB에서 막아 두고 싶어. 노드를 넣을 때 식별자는 id 속성으로 넣을 거야. '
-                   'data/model/classes.csv에 적힌 클래스마다 id에 유일 제약을 거는 쿼리를 constraints.cypher에 적어 줘. 쿼리마다 무엇을 막는지 한 줄씩 설명해 주고.',
-                   [('같은 식별자를 가진 노드가 둘 생기지 않게', '유일 제약은 저장할 때 DB가 막는 조건입니다. 넣는 쿼리가 실수해도 DB가 거절합니다')])
-LOAD_DRAFT = R.ask('이제 받은 모델을 랩 DB에 넣으려고 해. python run.py를 돌려 보니 넣을 줄이 클래스 이름이랑 관계 이름으로 넘어와. '
-                   '$Asset 같은 클래스 줄에는 id랑 속성들이, $HAS_COMPONENT 같은 관계 줄에는 from_id랑 to_id가 들어 있어. '
-                   '클래스마다 노드를, 관계마다 연결선을 넣는 쿼리 초안을 짜 줘. 레이블이랑 관계 이름은 data/model의 표에 적힌 그대로 쓰고, 노드는 id 속성으로 가리켜 줘. '
-                   '쿼리마다 무엇을 넣는지 한 줄씩 붙여 줘. 고르는 건 내가 할게. 아직 파일에는 적지 마.',
-                   [('표에 적힌 그대로', '레이블과 관계 이름이 모델과 다르면 넣은 뒤에 쿼리로 찾지 못합니다'),
-                    ('아직 파일에는 적지 마', '초안을 따져 본 뒤 고친 판만 적습니다')])
-LOAD_PICK = R.ask('초안 잘 봤어. 다시 넣을 때 같은 것이 한 벌 더 생기면 안 되니까, 노드랑 연결선 모두 있으면 찾고 없을 때만 만드는 MERGE로 넣어 줘. '
-                  'MERGE의 패턴에는 id만 적고, 나머지 속성은 SET으로 넣어 줘. 그리고 모델에 설치일을 날짜라고 적었으니까 넣을 때 날짜로 바꿔 넣어 줘. 나머지는 초안대로 load.cypher에 적어 줘.',
-                  [('MERGE로', '이론에서 본 대로 MERGE는 있으면 찾고 없을 때만 만들어, 다시 돌려도 늘지 않습니다'),
-                   ('패턴에는 id만', '이름까지 패턴에 적으면 글자가 조금만 달라도 같은 노드를 못 찾고 새로 만들려 합니다'),
-                   ('날짜로 바꿔 넣어 줘', '넘어오는 설치일은 글자라, 날짜로 바꿔 넣어야 앞뒤를 견줄 수 있습니다')],
-                  note='초안을 보고 고칠 곳을 말한 글입니다. 초안이 처음부터 그렇게 되어 있으면 그대로 적어 달라고 합니다.')
-Q1 = R.ask('질문 1을 쿼리로 물어보고 싶어. HYD-01 설비의 구성 요소마다 붙은 센서를 구성 요소 이름이랑 센서 태그로 돌려주는 쿼리를 questions.cypher에 「// 질문 1」 아래 적어 줘. '
-           '관계 이름이랑 방향은 모델 그대로 쓰고, 패턴이 어느 쪽에서 어느 쪽으로 따라가는지 한 줄로 설명해 줘.',
-           [('방향은 모델 그대로', '그래프 DB는 관계를 그은 방향대로 따라갑니다. 방향이 다르면 0줄이 나옵니다')])
-Q2 = R.ask('질문 2도 「// 질문 2」 아래 적어 줘. 유온을 재는 센서를 설비마다 모아서, 설비 코드, 설비 모델, 센서 태그, 정상값, 한계, 한계구분을 돌려주면 돼.',
-           [('한계구분', '한계는 상한인지 하한인지가 같이 있어야 뜻이 있어, 모델의 limitType도 함께 돌려받습니다')])
-Q3 = R.ask('질문 3은 커플링 탄성체 부품에서 출발해서, 그 부품을 쓰는 설비 코드랑 구성 요소 이름을 돌려주는 쿼리로 「// 질문 3」 아래 적어 줘. 출발이 반대쪽이어도 화살표 방향은 모델 그대로 써 줘.',
-           [('화살표 방향은 모델 그대로', '패턴을 반대쪽부터 적어도 화살표 방향은 그은 방향 그대로입니다')])
-Q4 = R.ask('질문 4는 2020-01-01보다 먼저 설치한 설비에서 한계가 적혀 있는 센서를 설비 코드, 센서 태그, 한계, 한계구분으로 돌려주면 돼. 설치일은 날짜로 견줘 줘. 「// 질문 4」 아래 적어 줘.',
-           [('날짜로 견줘 줘', '설치일을 날짜로 넣었으니 날짜끼리 견줍니다')])
-
+MAPPING = R.ask('받은 스키마대로 원자료를 넣으려고 해. 스키마는 data/model에 있고 매핑 표의 꼴은 run.py 맨 위 설명에 있어. '
+                'app/features/mapping.csv에 원자료 열마다 어느 클래스의 어느 속성인지, 클래스마다 무엇이 식별자인지, 두 표를 잇는 열은 어느 관계인지 적어 줘. '
+                '식별자는 그 값 하나로 인스턴스 하나만 가리켜야 하니까, 한 열로 모자라면 어떻게 할지 고를 것을 나한테 물어 줘.',
+                [('원자료 열마다', '어느 열이 어디로 가는지만 정하면, 넣는 쿼리는 틀이 이 표로 짓습니다. 자료가 바뀌어도 이 표만 고치면 됩니다'),
+                 ('인스턴스 하나만 가리켜야', '같은 값이 여러 대상에 있으면 서로 다른 대상이 노드 하나로 합쳐집니다'),
+                 ('고를 것을 나한테 물어 줘', '식별자는 질문의 답을 가르는 판단이라 내가 고릅니다')],
+                note='새 대화를 열고 보냅니다.')
+MAPPING_PICK = R.ask('구성 요소는 설비코드랑 구성요소를 같이 써서, 센서는 설비코드랑 태그를 같이 써서 가리켜 줘. 같은 이름의 구성 요소와 같은 태그가 설비마다 있으니까. '
+                     '나머지는 말한 대로 mapping.csv에 적어 주고, 까닭 칸에는 내가 말한 까닭을 적어 줘.',
+                     [('같이 써서', '이론의 식별자 — 한 열로 하나를 가리키지 못하면 다른 열과 짝지어 하나만 가리키게 합니다')],
+                     note=R.CHOSEN)
+QUERIES = R.ask('이제 질문 넷을 그래프에 물어보려고 해. app/features/questions.cypher에 질문마다 「// 질문 1」 같은 줄 아래 쿼리 하나씩 적어 줘. '
+                '물을 값은 $value로 받게 하고, 돌려줄 값은 expected.csv의 답과 같은 차례로 해 줘. 레이블이랑 관계 이름, 화살표 방향은 data/model의 스키마 그대로 쓰고, '
+                '길은 data/model/paths.csv에 질문마다 적힌 대로 따라가 줘. 날짜는 날짜끼리 견주게 해 줘. 쿼리마다 어느 쪽에서 어느 쪽으로 따라가는지 한 줄씩 설명해 줘.',
+                [('$value로 받게', '같은 쿼리에 물을 값만 바꿔 넣어 두 번 묻습니다'),
+                 ('화살표 방향은 data/model의 스키마 그대로', '그래프 DB는 관계를 그은 방향대로 따라갑니다. 방향이 다르면 0줄이 나옵니다'),
+                 ('paths.csv', '06-2에서 스키마를 뽑을 때 질문마다 답할 길도 함께 받아 두었습니다'),
+                 ('날짜끼리', '설치일은 날짜로 넣었으니 날짜끼리 견줍니다')])
+CAUSE = R.ask('질문 ○의 답이 처음 찾아 둔 답과 달라. 매핑 탓인지 스키마 탓인지 원자료 줄로 가려 줘. 파일은 아직 고치지 마.',
+              [('매핑 탓인지 스키마 탓인지', '매핑 탓이면 매핑 표를, 스키마 탓이면 06-2 기능의 기준을 고칩니다')],
+              note='답이 기대 답과 다를 때만 보냅니다. ○에는 그 질문의 번호를 넣습니다.')
 NEW_CODE = DD.NEW_UNIT['설비코드']
-UNIT_ADD = R.ask(f'새 설비 {NEW_CODE}가 들어왔어. 랩 DB를 비우지 않고, 돌아가는 그래프에 {NEW_CODE} 몫만 더하려고 해. '
-                 f'python run.py add는 data/{DD.NEW_FOLDER}의 줄을 받은 모델대로 엮어서, 새로 생긴 노드랑 연결선만 load 때와 같은 이름($Asset, $HAS_COMPONENT 같은)으로 넘겨 줘. '
-                 '이미 들어 있는 모델이나 부품 노드는 새로 만들지 말고 찾아서 이어야 해. 그 점을 생각해서 add_unit.cypher에 더하는 쿼리를 적어 주고, 쿼리마다 무엇을 하는지 한 줄씩 설명해 줘.',
-                 [('랩 DB를 비우지 않고', '실제 일에서는 돌아가는 그래프를 비우고 처음부터 다시 넣지 않습니다'),
-                  ('새로 만들지 말고 찾아서', '함께 쓰는 노드를 다시 만들면 두 벌이 되거나 유일 제약에 걸립니다')])
-UNIT_EXPECT = R.ask(f'{NEW_CODE}가 들어와서 기존 질문 넷의 답이 늘어나는 곳이 있을 거야. expected.csv에 이미 적은 줄은 그대로 두고, {NEW_CODE} 때문에 새로 생기는 답만 원자료와 data/{DD.NEW_FOLDER}에서 찾아 더해 줘. '
-                    f'그리고 현장이 새로 물어 온 다섯째 질문, 설비마다 {DD.NEW_GROUP} 계통에 어떤 구성 요소가 있고 거기 붙은 센서가 무엇을 재는지도 {DD.NEW_VALUES[0]}이랑 {DD.NEW_VALUES[1]}로 답을 찾아 더해 줘. '
-                    '답으로는 구성 요소 이름, 센서 태그, 재는 것을 받을게. 지금까지처럼 한 줄에 센서 하나씩 적고, 근거는 그 줄을 찾을 수 있는 값으로 붙여 줘.')
-UNIT_Q5 = R.ask(f'다섯째 질문을 쿼리로 물어볼게. {DD.NEW_VALUES[1]} 설비에서 계통이 {DD.NEW_GROUP}인 구성 요소와 거기 붙은 센서를 구성 요소 이름, 센서 태그, 재는 것으로 돌려주는 쿼리를 '
-                'questions.cypher에 「// 질문 5」 아래 적어 줘. 구성 요소의 계통은 모델의 group 속성이야.')
+UNIT_Q5 = R.ask(f'새 설비 {NEW_CODE}를 돌아가는 그래프에 더하고, 다섯째 질문도 물어보려고 해. questions.cypher에 「// 질문 5」 아래 다섯째 질문의 쿼리를 더해 줘. '
+                f'물을 값은 $value로 받고, {DD.NEW_GROUP} 계통은 스키마에 있는 구성 요소의 계통 속성으로 걸러 줘.',
+                [('다섯째 질문', '06-2 덧붙임에서 기대 답과 질문 목록에 더한 질문입니다')])
 
 
 # ───────────── 가이드 단계 ─────────────
@@ -102,57 +78,45 @@ def then(cmd, ok, *blocks):
     return F.command_block(cmd) + '<p class="check">' + F.inline(ok) + '</p>' + ''.join(blocks)
 
 
+MINE = ('<details><summary>06-2에서 만든 내 것으로 해 보려면</summary>'
+        + G.paragraph('받은 `app/features/`의 네 파일(`draft_schema.py` · `criteria.md` · `questions.md` · `expected.csv`)을 다른 폴더에 따로 옮겨 두고, 06-2 폴더의 같은 네 파일을 이 폴더 `app/features/`에 넣습니다. '
+                      '06-2 폴더의 `output/schema/`는 이 폴더에 `output/schema/`로 넣습니다. 그러면 명령마다 맨 위 줄에 「넣는 스키마 output/schema/」가 나오고, 아래 단계의 이름은 내 스키마의 이름으로 바꿔 읽습니다.')
+        + '</details>')
+
+
 def steps(practical=False):
     S = G.section
-    files = [('`data/`', '보전팀이 보낸 원자료(설계 실습과 같은 표 넷과 현장 메모)'),
-             ('`data/model/`', '받은 모델 — 설계 실습처럼 지은 스키마 표 셋(`classes.csv` · `properties.csv` · `relations.csv`)'),
-             ('`app/features/`', 'Codex와 함께 채울 쿼리 파일들과 기대 답 표'),
-             ('`AGENTS.md`', 'AI가 지킬 공통 규칙. 「다 해 줘」처럼 정할 것을 넘기면 Codex가 되묻게 해 둔 것은 연습을 위한 장치다'),
-             ('`run.py`', '실행 파일. 명령은 모두 `python run.py`로 시작한다')]
-    mine = ('<details><summary>설계 실습에서 지은 내 모델로 해 보려면</summary>'
-            + G.paragraph('받은 `data/model/`의 세 파일을 다른 폴더에 따로 옮겨 두고, 설계 실습 폴더의 `app/features/`에 있는 `classes.csv` · `properties.csv` · `relations.csv` 세 파일을 `data/model/`에 넣습니다. '
-                          '`python run.py`로 넘길 줄의 이름이 내 클래스 · 관계 이름으로 나오면 됩니다. 아래 단계의 레이블과 관계 이름은 내 모델의 이름으로 바꿔 읽습니다.')
-            + '</details>')
     out = [
-        S('폴더 열고 랩 DB 켜기', [G.plan(
-            '받은 랩 폴더를 VS Code로 열고, 받은 모델을 본 뒤 이 폴더 전용 그래프 DB(랩 DB)를 켠다.',
-            ['여는 차례는 설계 실습과 같다', ('랩 폴더 안은 이렇게 짜여 있다', [f'{n} — {w}' for n, w in files]), 'Docker Desktop이 켜져 있어야 랩 DB가 뜬다'],
+        S('폴더 열고 받은 것 보기', [G.plan(
+            '받은 랩 폴더를 VS Code로 열고, 06-2에서 받은 스키마와 넣을 원자료의 열을 본다.',
+            ['여는 차례는 06-2와 같다', ('랩 폴더 안은 이렇게 짜여 있다', [f'{n} — {w}' for n, w in FILES])],
             ['VS Code에서 **파일(File) → 폴더 열기(Open Folder)**로 안쪽 `graph-lab` 폴더를 연다. ' + G.TRUST,
-             '**터미널(Terminal) → 새 터미널(New Terminal)**을 열고 첫 명령으로 받은 모델을 보자. 클래스 · 관계마다 넣을 줄이 몇 줄이고 어떤 이름으로 넘어가는가?',
-             '둘째 명령으로 랩 DB를 켜자. Neo4j Browser가 열리면 주소 그대로 **Connect**를 누른다'], ai=False)],
-          lead=mine, cmd='python run.py',
-          followup=[('python run.py db', G.ok('「랩 DB 준비 완료」와 Browser 주소가 나오고 Neo4j Browser가 열리면 됩니다. Browser 창은 닫지 않고 둡니다.'))],
-          check=G.ok('받은 모델의 클래스와 관계, 넘길 줄(`$Asset` 같은 이름과 줄 수)이 나오면 됩니다.'), ai=0),
-        S('기대 답 먼저 적기', [G.plan(
-            '쿼리로 묻기 전에 보전팀 질문 넷에 어떤 답이 나와야 하는지 원자료에서 먼저 적어 둔다.',
-            ['`expected.csv`(미리 적어 두는 기대 답 표)는 비어 있다', '질문 넷은 설계 실습과 같다 — 넷째는 어느 날보다 먼저 설치한 설비의 한계가 적힌 센서와 그 한계 · 한계구분', G.CODEX_PLACE],
-            ['새 대화를 열고, 하려는 일부터 말하자', '질문마다 물어볼 값 둘과 답으로 받을 것을 정해 말하고, 근거는 그 줄을 찾을 수 있는 값으로 받자',
-             '근거 두세 줄을 편집기에서 그 값으로 찾아 열어 보자'])],
-          asks=(EXPECT,), check=G.ok('`expected.csv`에 질문마다 물을 값 둘의 답이 있고, 열어 본 근거 줄의 값이 답과 같으면 됩니다.'), ai=1),
-        S('유일 제약 걸고 막히는 것 보기', [G.plan(
-            '넣기 전에 클래스마다 식별자에 유일 제약을 걸고, 같은 식별자의 노드를 한 번 더 만들면 DB가 막는 것을 Browser에서 본다.',
-            ['랩 DB는 비어 있다', '`constraints.cypher`는 비어 있다'],
-            ['제약 쿼리를 Codex에게 받아 `constraints.cypher`에 적게 하고, 아래 첫 명령으로 랩 DB에 보내자',
-             'Browser에서 같은 설비 노드를 CREATE로 두 번 만들어 보자. 두 번째는 어떻게 되는가?', '설비 노드가 몇 개 남았는지 세어 보자'])],
-          asks=(CONSTRAINT,),
-          extra=then('python run.py constraints', G.ok('쿼리마다 「제약 걸음 1」이 나오면 됩니다.'),
-                     CYPHER("CREATE (:Asset {id: 'HYD-01'})"), CYPHER("CREATE (:Asset {id: 'HYD-01'})"), CYPHER('MATCH (a:Asset) RETURN count(a)')),
-          check=G.ok('첫 CREATE는 노드를 만들고, 같은 쿼리를 한 번 더 실행하면 Neo4j가 이미 같은 id의 노드가 있다는 오류를 내며, 설비 노드는 1개만 남으면 됩니다. 남은 노드는 넣는 쿼리가 MERGE로 찾아 씁니다.'), ai=1),
-        S('넣는 쿼리 초안 받고 다듬기', [G.plan(
-            '받은 모델대로 노드와 연결선을 넣는 쿼리를 Codex에게 초안으로 받아 이론의 기준으로 따져 보고, 내가 정한 판만 `load.cypher`에 적게 한다.',
-            ['넘어오는 줄의 이름과 칸을 첫 단계에서 봤다', '`load.cypher`는 비어 있다'],
-            ['초안은 파일에 적지 말고 대화로 받자', '따질 것: 레이블 · 관계 이름이 모델과 같은가 · CREATE인가 MERGE인가 · MERGE의 패턴에 식별자만 적었나 · 화살표 방향이 모델과 같은가 · 날짜라고 적은 값을 날짜로 넣는가',
-             '고칠 곳은 까닭과 함께 평소 말로 전하고, 고칠 곳이 없으면 그대로 적게 하자'])],
-          asks=(LOAD_DRAFT, LOAD_PICK), check=G.ok('따질 것마다 초안이 맞는지 내 말로 말할 수 있고, `load.cypher`에 내가 정한 쿼리가 적혀 있으면 됩니다.'), ai=2),
-        S('넣고 들어간 것 확인하기', [G.plan(
-            '넣는 쿼리를 랩 DB에 보내고, 「넣었다」와 「다 들어갔다」가 같은지 Neo4j가 돌려준 개수와 Browser 쿼리로 본다.',
-            ['제약을 걸었고 `load.cypher`가 있다'],
-            ['아래 명령의 출력에서 쿼리마다 만든 노드 · 관계 수가 넘긴 줄 수와 맞는가?',
-             'Browser에서 구성 요소 노드를 세어 `components.csv`의 줄 수와 견주자',
-             '설치일이 날짜로 들어갔는지 `valueType`으로 보자', 'Neo4j가 오류를 내면 그 출력을 Codex에게 붙여 주고 무슨 일인지 묻자'], ai=False)],
-          extra=then('python run.py load', G.ok('Neo4j가 오류 없이 쿼리마다 만든 노드 · 관계 수를 돌려주면 됩니다. 설비는 앞 단계에서 남긴 HYD-01을 찾아 쓰므로 3개를 만듭니다.'),
-                     CYPHER('MATCH (c:Component) RETURN count(c)'), CYPHER('MATCH (a:Asset) RETURN a.code, a.installed, valueType(a.installed)')),
-          check=G.ok('Browser에서 센 구성 요소 수가 `components.csv`의 줄 수(35)와 같고, 설치일의 값 종류가 `DATE NOT NULL`(날짜)로 나오면 됩니다.'), ai=0),
+             '**터미널(Terminal) → 새 터미널(New Terminal)**을 열고 아래 명령으로 넣을 스키마와 원자료 표의 열을 보자'], ai=False)],
+          lead=MINE, cmd='python run.py',
+          check=G.ok('맨 위에 「넣는 스키마 data/model/」이 나오고, 스키마의 클래스 · 속성 · 관계와 원자료 표마다 열 이름이 나오면 됩니다.'), ai=0),
+        S('랩 DB 켜기', [G.plan(
+            '이 폴더 전용 그래프 DB(랩 DB)를 켜고 Neo4j Browser를 연다.',
+            ['Docker Desktop이 켜져 있어야 랩 DB가 뜬다'],
+            ['아래 명령으로 랩 DB를 켜자. Neo4j Browser가 열리면 주소 그대로 **Connect**를 누른다'], ai=False)],
+          cmd='python run.py db',
+          check=G.ok('「랩 DB 준비 완료」와 Browser 주소가 나오고 Neo4j Browser가 열리면 됩니다. Browser 창은 닫지 않고 둡니다.'), ai=0),
+        S('매핑 표 짓기', [G.plan(
+            '원자료의 어느 열이 스키마의 어느 클래스 · 속성 · 관계가 되는지 매핑 표에 정한다. 넣는 쿼리는 틀이 이 표로 짓는다.',
+            ['`mapping.csv`(매핑 표)는 비어 있다. 맨 위 줄에 칸마다 무엇을 적는지 있다', G.CODEX_PLACE],
+            ['새 대화를 열고, 하려는 일과 스키마 · 매핑 표 꼴이 어디 있는지 말하자',
+             '클래스마다 **식별자**를 어느 열로 지을지가 판단이다 — 그 값 하나로 인스턴스 하나만 가리키나? 같은 이름이 여러 설비에 있지 않나?',
+             '두 표를 잇는 열은 **관계**로 — 시작 쪽 열과 종료 쪽 열이 양쪽 인스턴스의 식별자와 같은 꼴인가?',
+             'Codex가 물으면 고른 것과 까닭을 평소 말로 전하자'])],
+          asks=(MAPPING, MAPPING_PICK), check=G.ok('`mapping.csv`에 스키마의 클래스마다 식별자 줄, 속성마다 열 줄, 관계마다 시작 쪽 → 종료 쪽 줄이 있고, 까닭 칸에 내 말이 있으면 됩니다.'), ai=2),
+        S('넣고 들어간 것 보기', [G.plan(
+            '매핑 표대로 원자료를 랩 DB에 넣고, 틀이 지은 쿼리와 랩 DB가 돌려준 개수를 본다. Browser에서 같은 노드를 CREATE로 한 번 더 만들면 유일 제약이 막는 것도 본다.',
+            ['매핑 표가 있다', '랩 DB는 비어 있다'],
+            ['아래 첫 명령의 「넣기 전 검사」에서 원자료 몇 줄이 노드 · 연결 몇 개가 됐는지 보자. 걸리면 화면의 말과 짚은 줄을 Codex에게 붙여 주고 무슨 일인지 묻자',
+             '「지은 쿼리」에서 클래스마다 식별자(id)에 거는 **유일 제약**과, 노드 · 연결을 **MERGE**로 넣는 쿼리를 읽어 보자',
+             'Browser에서 이미 넣은 설비를 CREATE로 한 번 더 만들어 보자. 어떻게 되는가? MERGE로 하면?', '설비 노드가 몇 개인지 세어 보자'], ai=False)],
+          extra=then('python run.py load', G.ok('「넣기 전 검사 — 통과」와 쿼리마다 Neo4j가 돌려준 개수, 「늘어난 것」이 나오면 됩니다.'),
+                     CYPHER("CREATE (:Asset {id: 'HYD-01'})"), CYPHER("MERGE (:Asset {id: 'HYD-01'})"), CYPHER('MATCH (a:Asset) RETURN count(a)')),
+          check=G.ok('CREATE는 이미 같은 id의 노드가 있다는 오류로 막히고, MERGE는 바뀐 것이 없다(no changes)고 나오며, 설비 노드는 `equipment.csv`의 줄 수와 같으면 됩니다.'), ai=0),
         S('그래프 보고 MATCH · WHERE 쳐 보기', [G.plan(
             '넣은 그래프를 Browser에서 눈으로 보고, MATCH · RETURN · WHERE를 손으로 쳐서 패턴이 어떻게 노드와 관계를 찾는지 익힌다.',
             ['그래프가 들어 있다'],
@@ -162,63 +126,68 @@ def steps(practical=False):
           + CYPHER('MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType')
           + CYPHER("MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c"),
           check=G.ok('첫 쿼리는 설비 하나에 구성 요소와 센서가 이어진 그림이, 둘째는 한계가 적힌 센서만 한계 · 한계구분과 함께, 셋째는 방향이 거꾸로라 결과가 없음(no records)이 나오면 됩니다.'), ai=0),
-        G.closing(S('질문 넷을 Cypher로 묻기', [G.plan(
-            '질문마다 Codex에게 쿼리를 받아 Browser에서 실행하고, 기대 답과 견준다. 물을 값을 바꿔 한 번 더 물어 같은 쿼리로 답이 나오는지도 본다.',
-            ['`questions.cypher`는 비어 있다', '`expected.csv`에 질문 넷의 기대 답이 있다'],
-            ['질문 하나씩 쿼리를 받자. 관계 이름과 방향은 모델 그대로', '받은 쿼리를 Browser에 붙여 넣어 실행하고, 결과 줄을 기대 답과 견주자. 글자나 차례가 달라도 가리키는 것이 같으면 된다',
-             '다르면 그 줄을 원자료에서 열어 기대 답과 쿼리 가운데 어느 쪽이 맞는지 보자',
-             'Browser에서 쿼리 안의 물을 값을 다른 값으로 바꿔 한 번 더 실행하자',
-             '끝으로 아래 명령으로 다시 넣어 보자. 같은 것이 한 벌 더 생기는가?', G.KEEP])],
-          asks=(Q1, Q2, Q3, Q4), cmd='python run.py load',
-          check=G.ok('질문 넷의 결과가 물을 값마다 기대 답과 같은 대상을 가리키고, 다시 넣었을 때 쿼리마다 「바뀐 것 없음」이거나 「속성 씀」만 나오면 됩니다.'), ai=4),
-            G.paragraph('**내 말로** 유일 제약이 무엇을 막았는지, 넣는 쿼리를 왜 MERGE로 · 날짜로 고쳤는지, 질문마다 패턴이 어느 쪽에서 어느 쪽으로 따라갔는지 말해 봅니다.')),
+        S('질문 넷을 쿼리로 묻기', [G.plan(
+            '질문마다 쿼리를 받아 물을 값마다 랩 DB에 묻고, 06-2에서 먼저 찾아 둔 기대 답과 견준다.',
+            ['`questions.cypher`(질문 쿼리)는 비어 있다', '`expected.csv`에 질문 넷의 기대 답이 있다(06-2에서 찾아 둔 것)', '`data/model/paths.csv`에 질문마다 답할 길이 있다'],
+            ['질문 넷의 쿼리를 한 번에 받자 — 물을 값은 `$value`로, 관계 이름과 방향은 스키마 그대로',
+             '아래 명령으로 묻자. 질문마다 물을 값 둘로 같은 쿼리를 보낸다. 글자나 차례가 달라도 가리키는 것이 같으면 된다',
+             '다른 줄이 있으면 매핑 탓인지 스키마 탓인지 원자료 줄로 가려 달라고 하자. 매핑 탓이면 매핑 표를, 스키마 탓이면 06-2 기능의 기준을 고친다'])],
+          asks=(QUERIES, CAUSE), cmd='python run.py ask',
+          check=G.ok('질문 넷 모두 물을 값마다 랩 DB가 돌려준 줄이 가리키는 것이 기대 답과 같으면 됩니다.'),
+          recovery=[('python run.py draft', G.ok('스키마 탓일 때만 — 기준(`criteria.md`)을 고친 뒤 실행합니다. 키는 06-2처럼 `.env`에 넣습니다. 그 뒤 명령의 맨 위 줄이 「넣는 스키마 output/schema/」로 바뀝니다.')),
+                    ('python run.py clear', G.ok('랩 DB의 노드와 관계를 모두 지워 「줄어든 것」에 지운 노드 · 관계 수가 나오면 됩니다.')),
+                    ('python run.py load', G.ok('고친 매핑 표나 다시 뽑은 스키마로 「넣기 전 검사 — 통과」가 나오면 됩니다.')),
+                    ('python run.py ask', G.ok('다르던 질문의 줄이 기대 답과 같은 것을 가리키면 됩니다.'))], ai=2),
+        G.closing(S('다시 넣어 보기', [G.plan(
+            '같은 매핑 표로 한 번 더 넣어, 같은 것이 한 벌 더 생기는지 본다.',
+            ['질문 넷의 답이 기대 답과 같다'],
+            ['아래 명령으로 다시 넣자. 「늘어난 것」은 몇 개인가?', '왜 늘지 않는지 유일 제약과 MERGE로 말해 보자', G.KEEP], ai=False)],
+          cmd='python run.py load', check=G.ok('「늘어난 것: 노드 0개 · 관계 0개」가 나오면 됩니다.'), ai=0),
+            G.paragraph('**내 말로** 식별자를 어느 열로 지었고 왜 그래야 서로 다른 대상이 합쳐지지 않는지, 틀이 지은 쿼리가 왜 MERGE와 유일 제약을 쓰는지, '
+                        '질문마다 쿼리가 어느 쪽에서 어느 쪽으로 따라갔는지 말해 봅니다.')),
     ]
     return out + ([unit_step()] if practical else [])
 
 
 def unit_step():
-    """실전반 끝 단계(코딩랩 K-10) — 돌아가는 그래프에 새 설비만 더하고, 기존 질문과 새 질문을 묻는다."""
-    return G.section('돌아가는 그래프에 새 설비 더하기', [G.plan(
-        f'랩 DB를 비우지 않고 나중에 받은 설비({NEW_CODE})만 더한다. 이미 있는 모델 · 부품 노드는 새로 만들지 않고 찾아 잇는지 따지고, 기존 질문과 새 질문을 쿼리로 묻는다.',
-        [f'`data/{DD.NEW_FOLDER}/`에 {NEW_CODE}의 설비 · 구성 요소 · 센서 표와 메모가 있다. 메모 끝에 현장이 새로 묻는 것이 있다',
-         '받은 모델에는 구성 요소의 계통(group)이 있다', '`add_unit.cypher`는 비어 있다'],
-        ['더하는 쿼리를 받자. 이미 있는 노드를 CREATE하면 어떻게 될까?', '아래 첫 명령으로 더하고, Browser에서 설비 · 구성 요소 · 센서 · 모델 · 부품 노드 수가 어떻게 바뀌었는지 세어 보자',
-         f'기대 답에 {NEW_CODE} 몫과 새 질문의 답을 더하게 하고, 새 질문의 쿼리를 받아 Browser에서 묻자. 기존 질문도 다시 물어 늘어난 줄을 보자'])],
-        asks=(UNIT_ADD, UNIT_EXPECT, UNIT_Q5), cmd='python run.py add',
-        extra=CYPHER('MATCH (n) RETURN labels(n)[0] AS 클래스, count(n) AS 개수'),
-        check=G.ok(f'Neo4j가 오류 없이 만든 개수를 돌려주고, Browser에서 설비 · 구성 요소 · 센서만 늘고 모델 · 부품은 그대로이며, 질문의 결과가 기대 답과 같은 대상을 가리키면 됩니다.'), ai=3)
+    """실전반 끝 단계(코딩랩 K-10) — 같은 매핑 표로 새 설비만 돌아가는 그래프에 더하고, 기존 질문과 다섯째 질문을 묻는다."""
+    return G.closing(G.section('돌아가는 그래프에 새 설비 더하기', [G.plan(
+        f'랩 DB를 비우지 않고 나중에 받은 설비({NEW_CODE})만 같은 매핑 표로 더한다. 함께 쓰는 모델 · 부품 노드가 두 벌 생기지 않는지 개수로 보고, 기존 질문과 다섯째 질문을 묻는다.',
+        [f'`data/{DD.NEW_FOLDER}/`에 {NEW_CODE}의 설비 · 구성 요소 · 센서 표가 있다',
+         f'`expected.csv`에는 06-2 덧붙임에서 찾아 둔 {NEW_CODE} 몫과 다섯째 질문의 기대 답이 이미 있다 — 앞 단계에서 짝이 없던 {NEW_CODE} 줄이 그것이다'],
+        ['다섯째 질문의 쿼리를 받자', '아래 첫 명령으로 새 설비만 더하고, 레이블마다 개수가 어떻게 바뀌었는지 보자',
+         '기존 질문과 다섯째 질문을 다시 묻자', G.KEEP])],
+        asks=(UNIT_Q5,), cmd='python run.py add',
+        followup=[('python run.py ask', G.ok(f'질문 다섯 모두 {NEW_CODE} 줄까지 기대 답과 같은 것을 가리키면 됩니다.'))],
+        check=G.ok('설비 · 구성 요소 · 센서만 늘고 모델 · 부품은 그대로면 됩니다.'), ai=1),
+        G.paragraph(f'**내 말로** 매핑 표를 고치지 않고 {NEW_CODE}가 들어간 까닭과, 함께 쓰는 노드가 두 벌 생기지 않은 까닭을 말해 봅니다.'))
 
 
 def build(folder, course='통합반'):
-    """학생 폴더 하나를 쓴다. 실전반 = 계통 속성을 더한 모델 · data/new_unit/ · add_unit.cypher · `python run.py add` · 가이드 끝 한 단계."""
+    """학생 폴더 하나를 쓴다. 실전반 = 06-2 덧붙임까지 받은 판 · data/new_unit/ · `python run.py add` · 가이드 끝 한 단계."""
     if course not in ('통합반', '실전반'):
         raise ValueError(f'과정 「{course}」 — 통합반 · 실전반 가운데 하나입니다.')
     practical = course == '실전반'
     folder = Path(folder)
     DD.write(folder / 'data')
-    for name, text in model(practical).items():
-        F.write(folder / 'data/model' / name, text)
-    columns = DL.provided_columns()
-    F.write(folder / 'app/features/expected.csv', DL.TEMPLATES['expected.csv'] + '\n' + ','.join(columns['expected.csv']) + '\n')
-    for name, head in TEMPLATES.items():
-        F.write(folder / 'app/features' / name, head)
-    actions = (PROVIDED / 'actions.py').read_text(encoding='utf-8')
-    run = (PROVIDED / 'run.py').read_text(encoding='utf-8')
     if practical:
         DD.write_new_unit(folder / 'data' / DD.NEW_FOLDER)
-        F.write(folder / 'app/features' / UNIT_TEMPLATE[0], UNIT_TEMPLATE[1])
-        actions += (PROVIDED / 'new_unit.py').read_text(encoding='utf-8')
-        line = next(x for x in run.splitlines() if x.startswith('python run.py load'))
-        run = run.replace(line, line + '\npython run.py add           app/features/add_unit.cypher의 쿼리를 랩 DB에 보낸다 — 나중에 받은 자료(data/new_unit/)로 새로 생긴 줄만 넘긴다', 1)
-    if run.count('#UTF8_OUT#\n') != 1:
-        raise ValueError('session2_graph_design/run.py의 #UTF8_OUT# 자리가 하나가 아닙니다.')
-    F.write(folder / 'run.py', run.replace('#UTF8_OUT#\n', F.UTF8_OUT))
-    F.write(folder / 'app/utils/design.py', (DL.PROVIDED / 'design.py').read_text(encoding='utf-8'))
-    F.write(folder / 'app/utils/graphlab.py', (PROVIDED / 'graphlab.py').read_text(encoding='utf-8'))
-    F.write(folder / 'app/utils/actions.py', actions)
+    for path, text in A.shipped_06_2(practical).items():
+        F.write(folder / path, text)
+    for name, text in TEMPLATES.items():
+        F.write(folder / 'app/features' / name, text)
+    DL.write_common(folder)
+    for name in ('mapping.py', 'graphlab.py'):
+        F.write(folder / 'app/utils' / name, DL.provided(name))
+    F.write(folder / 'app/utils/actions.py', DL.provided('graph_actions.py') + (DL.provided('graph_new_unit.py') if practical else ''))
+    F.write(folder / 'app/ui/show.py', DL.provided('show.py'))
     F.write(folder / 'app/utils/db.py', GP.renamed(GP.db_source(), DB_TERMS))
-    F.write(folder / 'app/ui/show.py', (PROVIDED / 'show.py').read_text(encoding='utf-8'))
-    write_metadata(folder, TITLE, PURPOSE, extra_rules=DB_RULE, readme_file=False)
+    run = DL.run_source('run_graph.py')
+    if practical:
+        line = next(x for x in run.splitlines() if x.startswith('python run.py clear'))
+        run = run.replace(line, line + '\npython run.py add      나중에 받은 자료(data/new_unit/)의 줄을 같은 매핑 표로 엮어, 새로 생긴 노드 · 연결만 load와 같은 쿼리로 보낸다', 1)
+    F.write(folder / 'run.py', run)
+    write_metadata(folder, TITLE, PURPOSE, extra_rules=DB_RULE + '\n' + model_rule('`python run.py draft`'), readme_file=False)
     lab_steps = steps(practical)
     F.write_guide(folder, G.render(TITLE, PURPOSE, lab_steps), ai_turns=sum(s['ai'] for s in lab_steps))
-    return {'title': TITLE, 'kind': 'graph-v3'}, lab_steps
+    return {'title': TITLE, 'kind': 'graph-v4'}, lab_steps

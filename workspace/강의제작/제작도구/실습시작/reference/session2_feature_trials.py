@@ -1,0 +1,491 @@
+"""2회차 기능 랩(설계 랩 ontology-lab · 그래프 랩 graph-lab)의 강사 참조 시험 — 코딩랩 길 5 표 ①. 학생 ZIP을 새 폴더에 풀어 학생 조건으로 돌린다.
+
+수업 모델은 부르지 않는다. 설계 랩의 draft를 키 없이 돌려 보낼 부탁 글을 남기게 한 뒤, 그 부탁의 답으로 강사가 쓴 JSON을 llm_client.paste(학생이 키 없이
+채팅에서 받은 답을 남기는 길과 같은 함수)로 응답 기록에 남기고 다시 돌린다 — 받은 답을 표로 옮기고 질문마다 답할 길을 보이는 제공 코드를 재는 시험이다.
+수업 모델이 실제로 그런 답을 내는지는 유료 시험(가이드 부탁 그대로 · 리허설)이 잰다.
+
+설계 랩(ontology-lab.zip):
+ 1. 받은 그대로 python run.py가 원자료 표를 보이고, python run.py draft가 빈 기능의 그 파일:줄을 짚고 멈춘다. 출력 글자표 줄을 지운 사본은 학생 조건이 잡는다.
+ 2. 강사 기능 · 기준 · 질문 셋 · 기대 답을 넣고 키 없이 draft → 키를 넣으라는 말로 멈추고 보낼 부탁 글을 남긴다.
+ 3. 질문 셋 몫 강사 답(```json 울타리 안) → 질문 셋 모두 답할 길 있음, 스키마 표가 답과 같다.
+ 4. 질문 4를 더하고 설치일이 없는 답 → 질문 4에 답할 길이 없다고 짚는다. 기준에 한 줄을 더해 부탁을 바꾸고 설치일까지 든 답 → 네 질문 모두 길 있음,
+    「직전 초안과 달라진 곳」에 설치일이 보인다(같은 부탁이면 받아 둔 답을 다시 쓰므로 기준이나 기능을 고쳐야 새 답을 받는다).
+ 5. 꼴이 깨진 답(JSON으로 읽히지 않음 · 「관계」 묶음 빠짐) → 그 까닭과 받은 답의 자리를 짚고 멈춘다.
+ 6. 다른 맞는 판(설비 모델을 클래스 대신 설비의 속성으로) → 네 질문 모두 길 있음.
+ 7. 같은 꼴의 처음 보는 자료(다른 공장의 기계 · 공구 표와 질문) → 강사 기능을 고치지 않고 그 자료로 부탁을 짓고(부탁에 이 공장의 이름이 없다), 그 답으로 길이 선다.
+ 실전반 8. 질문 5와 새 설비 몫 기대 답 → 다섯 질문 모두 길 있음.
+그래프 랩(graph-lab.zip) — 실제 랩 DB를 띄운다:
+ 1. python run.py가 받은 스키마(data/model/)를 밝히고, 빈 매핑 표로 load하면 넣지 않고 매핑 표가 비었다고 알린다.
+ 2. 강사 매핑 표로 load → 원자료에서 따로 센 수만큼 들어가고, 다시 load해도 늘지 않는다. 가이드 단계 4 · 5의 Browser 쿼리가 가이드가 말한 대로 나온다.
+ 3. 강사 질문 쿼리로 ask → 물을 값마다 랩 DB의 답이 참값과 뜻이 같다.
+ 4. 매핑을 망가뜨리면(구성 요소 식별자를 이름만으로 → 카디널리티 · 관계 줄의 식별자 꼴이 클래스와 다름 · 이을 대상 없음 · 필수 속성 줄 빠짐 · 없는 열)
+    넣지 않고 까닭을 짚는다 — 랩 DB의 수는 그대로다.
+ 5. 매핑 한 줄을 바꾸면(한계 줄 빼기 → clear → load) 질문 4의 답이 따라 바뀐다.
+ 6. 이 폴더에서 draft로 스키마를 다시 뽑으면 look · load가 output/schema/를 넣는다고 밝히고, 같은 스키마면 다시 넣어도 늘지 않는다.
+ 실전반 7. add → 새 설비만큼 늘고 함께 쓰는 Model · Part는 그대로, 다섯 질문 모두 참값과 같다.
+ 통합반 8. 같은 꼴의 처음 보는 자료(다른 공장의 표 · 스키마 · 매핑 · 쿼리)로 틀을 고치지 않고 넣고 묻는다.
+끝나면 이 시험이 띄운 랩 DB 컨테이너를 익명 볼륨째 지운다. 기록: <out>/result.json(확인마다 통과 · 본 것) · <out>/화면.md(학생 명령마다 터미널 화면).
+
+python reference/session2_feature_trials.py <ontology-lab.zip | graph-lab.zip> --out 작업/<작업 폴더>/검사/<새 이름>
+"""
+from pathlib import Path
+import argparse
+import csv
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+import lab_frame as F      # noqa: E402
+import session2_feature_answers as A      # noqa: E402
+from session2_project_trials import command      # noqa: E402 — 학생 조건(UTF-8 모드 꺼짐 · cp949 파이프)으로 랩 명령을 돌린다
+
+UTF8 = {'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1'}      # 시험이 랩 안에서 돌리는 제 코드(붙여 넣기 · DB 묻기) — 학생 명령이 아니다
+NO_KEY = '키가 없어 수업 모델에 보내지 않았어요'
+ALL_PATHS = '모두 스키마에 답할 길이 있어요'
+
+
+# ───────────── 공통 ─────────────
+SCREENS = []      # 학생 명령의 터미널 화면 (폴더, 명령, 출력) — 차례대로, main이 화면.md로 남긴다(멈춤 · 검토가 실행기 화면을 읽는 자리)
+
+
+def run(folder, *args, ok=True):
+    output = command(folder, *args, ok=ok)
+    SCREENS.append((folder.name, 'python ' + ' '.join(a for a in args if a != '--no-open'), output))
+    return output
+
+
+def unzip(archive, out):
+    with zipfile.ZipFile(archive) as z:
+        z.extractall(out)
+    folders = [p for p in out.iterdir() if p.is_dir()]
+    if len(folders) != 1:
+        raise SystemExit(f'{archive}: 랩 폴더 하나가 아닙니다 — {folders}')
+    return folders[0]
+
+
+def write(folder, files):
+    for name, text in files.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8', newline='\n')
+
+
+def empty_data(folder):
+    for path in list((folder / 'data').iterdir()):
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+
+
+def own(folder, code, stdin='', *args):
+    """시험의 제 코드를 그 랩 폴더에서 돌린다(랩의 app 꾸러미를 쓴다) → 표준 출력."""
+    r = subprocess.run([sys.executable, '-c', code, *args], cwd=folder, input=stdin.encode('utf-8'), capture_output=True, env=os.environ | UTF8)
+    if r.returncode:
+        raise AssertionError((str(folder), code[:80], r.stdout.decode('utf-8', 'replace'), r.stderr.decode('utf-8', 'replace')))
+    return r.stdout.decode('utf-8')
+
+
+class Book:
+    """시험 기록 — 확인마다 (이름, 통과, 본 것)."""
+
+    def __init__(self):
+        self.items = []
+
+    def check(self, name, ok, seen):
+        self.items.append({'확인': name, '통과': bool(ok), '본 것': seen})
+        print(f'{"통과" if ok else "불일치"} — {name}' + ('' if ok else f'\n    {json.dumps(seen, ensure_ascii=False)[:600]}'))
+        return ok
+
+
+def lines_with(output, *marks):
+    return [line.strip() for line in output.splitlines() if any(m in line for m in marks)]
+
+
+# ───────────── 설계 랩 ─────────────
+def reply_of(texts, fence=True):
+    """스키마 표 넷 {파일 이름: 글} → 수업 모델이 낼 답(run.py 맨 위 설명의 JSON 꼴). fence면 앞 말과 ```json 울타리를 붙인다(모델이 흔히 그렇게 답한다)."""
+    rows = {name: list(csv.DictReader(io.StringIO(text))) for name, text in texts.items()}
+    split = lambda text, sep: [x.strip() for x in text.split(sep) if x.strip()]
+    data = {'클래스': [{'이름': r['클래스'], '의미': r['의미'], '식별자': r['식별자'], '까닭': r['까닭']} for r in rows['classes.csv']],
+            '속성': [{'클래스': r['클래스'], '이름': r['속성'], '자료형': r['자료형'], '필수': r['필수'], '까닭': r['까닭']} for r in rows['properties.csv']],
+            '관계': [{'이름': r['관계'], '시작': r['시작'], '종료': r['종료'], '카디널리티': r['카디널리티'], '까닭': r['까닭']} for r in rows['relations.csv']],
+            '질문': [{'번호': int(r['번호']), '출발': r['출발'], '따라갈_관계': split(r['따라갈_관계'], '→'), '조건': split(r['조건'], ';'),
+                     '볼_것': split(r['볼_것'], '|')} for r in rows['paths.csv']]}
+    body = json.dumps(data, ensure_ascii=False, indent=2)
+    return f'질문마다 답할 길까지 적은 스키마 초안입니다.\n```json\n{body}\n```' if fence else body
+
+
+def drop(texts, file, starts):
+    """스키마 표 하나에서 그 머리로 시작하는 줄을 뺀 사본."""
+    out = dict(texts)
+    out[file] = ''.join(line for line in texts[file].splitlines(True) if not any(line.startswith(s) for s in starts))
+    return out
+
+
+def only_numbers(csv_text, numbers):
+    """기대 답 표에서 그 질문 번호의 줄만(맨 윗줄 안내와 머리 줄은 둔다)."""
+    lines = csv_text.splitlines(True)
+    return ''.join(lines[:2] + [line for line in lines[2:] if int(line.split(',', 1)[0]) in numbers])
+
+
+def questions_of(numbers):
+    return A.QUESTIONS_HEAD + '\n' + ''.join(f'{n}. {A.QUESTIONS[n]}\n' for n in numbers)
+
+
+def draft_with(folder, reply, ok=True):
+    """키 없이 draft → 부탁 글이 남음 → 그 부탁의 답으로 reply를 붙여 넣음 → 다시 draft. (첫 출력, 둘째 출력, 요청 해시)."""
+    first = run(folder, 'run.py', 'draft', '--no-open', ok=False)
+    waiting = sorted((folder / 'output/model_requests').glob('*.md'), key=lambda p: p.stat().st_mtime_ns)
+    digest = waiting[-1].stem
+    own(folder, "import sys; sys.path.insert(0, '.'); from app.utils import llm_client as L; L.configure('.', project=True); L.paste(sys.argv[1], 'trial-instructor')",
+        reply, digest)
+    return first, run(folder, 'run.py', 'draft', '--no-open', ok=ok), digest
+
+
+def table_rows(text):
+    return sorted(tuple(c.strip() for c in row) for row in list(csv.reader(io.StringIO(text)))[1:])
+
+
+def schema_now(folder):
+    return {name: table_rows((folder / 'output/schema' / name).read_text(encoding='utf-8')) for name in A.SCHEMA}
+
+
+# 같은 꼴의 처음 보는 자료 — 다른 공장의 기계 · 공구(이 공장의 이름 · 칸이 하나도 없다)
+NEW_DATA = {
+    'data/machines.csv': '기계번호,라인,도입일\nM-1,가공1,2019-03-01\nM-2,가공1,2021-06-15\nM-3,가공2,2018-11-20\n',
+    'data/tools.csv': '기계번호,공구,공구코드\nM-1,주축 공구,T-10\nM-1,보조 공구,T-20\nM-2,주축 공구,T-10\nM-2,보조 공구,T-30\nM-3,주축 공구,T-20\n',
+    'data/tool_types.csv': '공구코드,공구명\nT-10,엔드밀 10mm\nT-20,드릴 6mm\nT-30,탭 M8\n',
+}
+NEW_QUESTIONS = (A.QUESTIONS_HEAD + '\n1. 기계마다 어떤 공구가 달려 있는가.\n2. 어느 공구 종류를 어느 기계의 어느 공구 자리가 쓰는가.\n'
+                 '3. 어느 날보다 먼저 들인 기계는 어떤 공구 종류를 쓰는가.\n')
+NEW_EXPECTED = (A.EXPECTED_HEAD + '\n번호,물을_값,답,근거\n'
+                '1,M-1,주축 공구,tools.csv 기계번호 M-1 · 공구 주축 공구\n1,M-1,보조 공구,tools.csv 기계번호 M-1 · 공구 보조 공구\n'
+                '1,M-2,주축 공구,tools.csv 기계번호 M-2 · 공구 주축 공구\n1,M-2,보조 공구,tools.csv 기계번호 M-2 · 공구 보조 공구\n'
+                '2,드릴 6mm,M-1 | 보조 공구,tools.csv 공구코드 T-20\n2,드릴 6mm,M-3 | 주축 공구,tools.csv 공구코드 T-20\n'
+                '3,2020-01-01,M-1 | 엔드밀 10mm,machines.csv 기계번호 M-1\n3,2020-01-01,M-1 | 드릴 6mm,machines.csv 기계번호 M-1\n'
+                '3,2020-01-01,M-3 | 드릴 6mm,machines.csv 기계번호 M-3\n')
+NEW_SCHEMA = {
+    'classes.csv': '클래스,의미,식별자,까닭\nMachine,한 대씩 관리하는 기계,기계번호,기계마다 번호가 하나다\n'
+                   'Tool,기계에 달린 공구 자리,기계번호 + 공구,같은 공구 자리 이름이 기계마다 있다\nToolType,공구의 종류,공구코드,질문 2가 공구 종류에서 출발한다\n',
+    'properties.csv': '클래스,속성,자료형,필수,까닭\nMachine,no,글자,예,질문 1의 출발\nMachine,since,날짜,예,질문 3이 도입일의 앞뒤를 견준다\n'
+                      'Tool,name,글자,예,질문 1의 답\nToolType,code,글자,예,공구 종류의 번호\nToolType,name,글자,예,질문 2가 공구명으로 묻는다\n',
+    'relations.csv': '관계,시작,종료,카디널리티,까닭\nHAS_TOOL,Machine,Tool,1:N,기계가 공구 자리를 가진다\nOF_TYPE,Tool,ToolType,N:1,공구 자리는 공구 종류 하나를 쓴다\n',
+    'paths.csv': '번호,출발,따라갈_관계,조건,볼_것\n1,Machine.no,HAS_TOOL,,Tool.name\n2,ToolType.name,OF_TYPE → HAS_TOOL,,Machine.no | Tool.name\n'
+                 '3,Machine.since <,HAS_TOOL → OF_TYPE,,Machine.no | ToolType.name\n'}
+NEW_MAPPING = (A.MAPPING_HEAD + '\n대상,원자료_표,원자료_열,까닭\nMachine.id,machines.csv,기계번호,\nMachine.no,machines.csv,기계번호,\nMachine.since,machines.csv,도입일,\n'
+               'Tool.id,tools.csv,기계번호 + 공구,\nTool.name,tools.csv,공구,\nToolType.id,tool_types.csv,공구코드,\nToolType.code,tool_types.csv,공구코드,\n'
+               'ToolType.name,tool_types.csv,공구명,\nHAS_TOOL,tools.csv,기계번호 → 기계번호 + 공구,\nOF_TYPE,tools.csv,기계번호 + 공구 → 공구코드,\n')
+NEW_QUERIES = (A.QUERIES_HEAD + '\n\n// 질문 1\nMATCH (m:Machine {no: $value})-[:HAS_TOOL]->(t:Tool) RETURN t.name;\n\n'
+               '// 질문 2\nMATCH (k:ToolType {name: $value})<-[:OF_TYPE]-(t:Tool)<-[:HAS_TOOL]-(m:Machine) RETURN m.no, t.name;\n\n'
+               '// 질문 3\nMATCH (m:Machine)-[:HAS_TOOL]->(:Tool)-[:OF_TYPE]->(k:ToolType) WHERE m.since < date($value) RETURN m.no, k.name;\n')
+NEW_VALUES = {1: ('M-1', 'M-2'), 2: ('드릴 6mm',), 3: ('2020-01-01',)}
+NEW_COUNTS = {'Machine': 3, 'Tool': 5, 'ToolType': 3, 'HAS_TOOL': 5, 'OF_TYPE': 5}
+
+
+def new_truth():
+    """처음 보는 자료의 참값 — 기대 답 표에서(그 표는 원자료에서 손으로 셌다)."""
+    out = {}
+    for row in csv.DictReader(io.StringIO(NEW_EXPECTED.split('\n', 1)[1])):
+        out.setdefault((int(row['번호']), row['물을_값']), []).append(tuple(sorted(A.norm(v) for v in row['답'].split('|'))))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def variant_model_as_property():
+    """다른 맞는 판 — 설비 모델을 클래스로 두지 않고 설비의 속성(Asset.model)으로."""
+    texts = drop(A.schema(), 'classes.csv', ('Model,',))
+    texts = drop(texts, 'properties.csv', ('Model,',))
+    texts['properties.csv'] += 'Asset,model,글자,예,질문 2가 설비 모델과 함께 견준다 — 모델에서 출발하는 질문이 없어 설비의 값으로 둔다\n'
+    texts = drop(texts, 'relations.csv', ('HAS_MODEL,',))
+    lines = drop(texts, 'paths.csv', ('2,',))['paths.csv'].splitlines(True)
+    lines.insert(2, '2,Sensor.measures,HAS_SENSOR → HAS_COMPONENT,,Asset.code | Asset.model | Sensor.tag | Sensor.normal | Sensor.limit | Sensor.limitType\n')
+    texts['paths.csv'] = ''.join(lines)
+    return texts
+
+
+def design(archive, out, book, practical):
+    base = unzip(archive, out / 'zip')
+    folder = out / 'lab'
+    shutil.copytree(base, folder)
+
+    look = run(folder, 'run.py', '--no-open')
+    book.check('1 받은 그대로 원자료 표 보기', '받은 원자료 표' in look.splitlines()[0], look.splitlines()[:1])
+    stub = run(folder, 'run.py', 'draft', '--no-open', ok=False)
+    book.check('1 빈 기능으로 draft → 그 파일:줄', 'app/features/draft_schema.py:' in stub and 'NotImplementedError' in stub, lines_with(stub, 'draft_schema.py'))
+    broken = out / 'utf8-selftest'
+    shutil.copytree(base, broken)
+    text = (broken / 'run.py').read_text(encoding='utf-8')
+    assert text.count(F.UTF8_OUT) == 1, 'run.py에 출력 글자표 줄이 한 번 있어야 합니다'
+    (broken / 'run.py').write_text(text.replace(F.UTF8_OUT, ''), encoding='utf-8', newline='\n')
+    try:
+        command(broken, 'run.py', '--no-open')
+        caught = False
+    except AssertionError:
+        caught = True
+    book.check('1 출력 글자표 줄을 지운 사본을 학생 조건이 잡음(자가시험)', caught, 'run.py에서 lab_frame.UTF8_OUT을 지운 사본')
+
+    shutil.copy(folder / '.env.example', folder / '.env')      # 키 줄만 빈 .env — 학생이 키를 받기 전과 같다
+    write(folder, {'app/features/draft_schema.py': A.DRAFT_SCHEMA, 'app/features/criteria.md': A.CRITERIA,
+                   'app/features/questions.md': questions_of((1, 2, 3)), 'app/features/expected.csv': only_numbers(A.expected_csv(practical), (1, 2, 3))})
+    three = drop(drop(A.schema(), 'properties.csv', ('Asset,installed,',)), 'paths.csv', ('4,',))
+    first, second, digest = draft_with(folder, reply_of(three))
+    request = (folder / 'output/draft_request.md').read_text(encoding='utf-8')
+    book.check('2 키 없이 draft → 키 넣으라는 말 · 부탁 글 남김', NO_KEY in first and (folder / f'output/model_requests/{digest}.md').is_file(),
+               lines_with(first, NO_KEY)[:1] + [f'부탁 {len(request):,}글자'])
+    book.check('3 질문 셋 몫 답 → 질문 셋 모두 길 있음', f'질문 3개 {ALL_PATHS}' in second, second.splitlines()[:1])
+    book.check('3 스키마 표가 받은 답과 같음', schema_now(folder) == {n: table_rows(t) for n, t in three.items()}, sorted(schema_now(folder)))
+    shown = lines_with(second, '기대 답(물을 값')
+    book.check('3 길마다 물을 값별 기대 답 첫 줄을 나란히 보임', len(shown) == 6, shown[:2])
+
+    write(folder, {'app/features/questions.md': questions_of((1, 2, 3, 4)), 'app/features/expected.csv': only_numbers(A.expected_csv(practical), (1, 2, 3, 4))})
+    _, blocked, _ = draft_with(folder, reply_of(drop(A.schema(), 'properties.csv', ('Asset,installed,',))), ok=False)
+    book.check('4 설치일 없는 답 → 질문 4에 답할 길이 없다고 짚음', '질문 4에 답할 길이 없어요' in blocked and any('installed' in l for l in lines_with(blocked, '따라갈 수 없어요')),
+               lines_with(blocked, '답할 길이 없어요', '따라갈 수 없어요'))
+    write(folder, {'app/features/criteria.md': A.CRITERIA + '- 질문이 앞뒤를 견주는 값(날짜 같은)도 그 대상의 속성으로 둔다.\n'})      # 같은 부탁은 받아 둔 답을 쓰므로, 기준을 고쳐 부탁을 바꾼다
+    _, full, _ = draft_with(folder, reply_of(A.schema()))
+    after = full.split('직전 초안과 달라진 곳', 1)
+    book.check('4 설치일까지 든 답 → 네 질문 모두 길 있음 · 달라진 곳에 설치일', f'질문 4개 {ALL_PATHS}' in full and len(after) == 2
+               and any('installed' in l for l in after[1].splitlines()[:8]), full.splitlines()[:1] + (after[1].splitlines()[:6] if len(after) == 2 else []))
+
+    bad = out / 'bad-reply'
+    shutil.copytree(folder, bad, ignore=shutil.ignore_patterns('output'))
+    write(bad, {'app/features/questions.md': questions_of((1, 2))})
+    _, not_json, _ = draft_with(bad, '```json\n{"클래스": [{"이름": "Asset",}]\n```', ok=False)
+    book.check('5 JSON으로 읽히지 않는 답 → 까닭과 받은 답의 자리', 'JSON으로 읽지 못했어요' in not_json and 'output/model_responses/' in not_json, lines_with(not_json, 'JSON')[:2])
+    write(bad, {'app/features/questions.md': questions_of((1,))})
+    missing = json.loads(reply_of(A.schema(), fence=False))
+    del missing['관계']
+    _, no_group, _ = draft_with(bad, json.dumps(missing, ensure_ascii=False), ok=False)
+    book.check('5 「관계」 묶음 빠진 답 → 그 묶음을 짚음', '「관계」 묶음이 없어요' in no_group, lines_with(no_group, '묶음')[:2])
+
+    other = out / 'variant'
+    shutil.copytree(folder, other, ignore=shutil.ignore_patterns('output'))
+    _, variant, _ = draft_with(other, reply_of(variant_model_as_property()))
+    book.check('6 다른 맞는 판(모델을 설비의 속성으로) → 네 질문 모두 길 있음', f'질문 4개 {ALL_PATHS}' in variant, variant.splitlines()[:1])
+
+    fresh = out / 'new-data'
+    shutil.copytree(folder, fresh, ignore=shutil.ignore_patterns('output'))
+    empty_data(fresh)
+    write(fresh, {**NEW_DATA, 'app/features/questions.md': NEW_QUESTIONS, 'app/features/expected.csv': NEW_EXPECTED})
+    _, new_out, _ = draft_with(fresh, reply_of(NEW_SCHEMA))
+    sent = (fresh / 'output/draft_request.md').read_text(encoding='utf-8')
+    ours = [w for w in ('설비코드', 'HYD-', 'sensors.csv', '유온') if w in sent]
+    book.check('7 처음 보는 자료 → 기능을 고치지 않고 그 자료로 부탁 · 길이 섬', not ours and all(n in sent for n in ('machines.csv', 'tool_types.csv', '공구코드'))
+               and f'질문 3개 {ALL_PATHS}' in new_out, {'부탁에 남은 이 공장의 말': ours, '첫 줄': new_out.splitlines()[:1]})
+
+    if practical:
+        write(folder, {'app/features/questions.md': A.questions_md(True), 'app/features/expected.csv': A.expected_csv(True)})
+        _, five, _ = draft_with(folder, reply_of(A.schema(True)))
+        book.check('8 실전반 질문 5 → 다섯 질문 모두 길 있음', f'질문 5개 {ALL_PATHS}' in five and 'group' in five, five.splitlines()[:1])
+
+
+# ───────────── 그래프 랩 ─────────────
+PROBE = '''import json, sys
+sys.path.insert(0, '.')
+from app.utils import graphlab as G
+url = G.endpoint()
+out = []
+for query, params in json.loads(sys.stdin.read()):
+    result, error = G.send(url, query, params)
+    out.append({'rows': None if error else [item['row'] for item in result.get('data') or []], 'error': error and error.get('code')})
+print(json.dumps(out, ensure_ascii=False))
+'''
+COUNT = '''import json, sys
+sys.path.insert(0, '.')
+from app.utils import graphlab as G
+nodes, links = G.counts(G.endpoint())
+print(json.dumps({**nodes, **links}, ensure_ascii=False))
+'''
+
+
+def probe(folder, pairs):
+    return json.loads(own(folder, PROBE, json.dumps(pairs, ensure_ascii=False)).strip().splitlines()[-1])
+
+
+def counts(folder):
+    return json.loads(own(folder, COUNT).strip().splitlines()[-1])
+
+
+def sections(text):
+    """질문 쿼리 글 → {번호: 쿼리}."""
+    out, number = {}, None
+    for line in text.splitlines():
+        if line.startswith('// 질문 '):
+            number = int(line.split()[2])
+            out[number] = ''
+        elif number is not None and line.strip():
+            out[number] += line + '\n'
+    return {n: q.strip().rstrip(';') for n, q in out.items()}
+
+
+def answers(folder, queries, values):
+    """{(번호, 물을 값): 정렬한 답 줄들(값마다 norm) 또는 오류 코드}."""
+    keys = [(n, v) for n in sorted(values) for v in values[n] if n in queries]
+    found = probe(folder, [(queries[n], {'value': v}) for n, v in keys])
+    return {k: (sorted(tuple(sorted(A.norm('' if x is None else x) for x in row)) for row in f['rows']) if f['rows'] is not None else f['error'])
+            for k, f in zip(keys, found)}
+
+
+def same(got, truth):
+    return {f'{k[0]} · {k[1]}': {'참값 줄': len(truth[k]), '꺼낸 줄': len(got[k]) if isinstance(got[k], list) else got[k], '같음': got[k] == truth[k]}
+            for k in sorted(truth) if k in got}
+
+
+def expected_counts():
+    t = A.tables(False)
+    eq, comp, sen, part = t['equipment.csv'], t['components.csv'], t['sensors.csv'], t['spare_parts.csv']
+    return {'Asset': len(eq), 'Component': len(comp), 'Sensor': len(sen), 'Model': len({e['모델'] for e in eq}), 'Part': len(part),
+            'HAS_COMPONENT': len(comp), 'HAS_SENSOR': len(sen), 'HAS_MODEL': len(eq), 'USES_PART': sum(1 for c in comp if c['교체부품'])}
+
+
+def mapping_with(text, replace=None, remove=()):
+    out = []
+    for line in text.splitlines(True):
+        key = line.split(',', 1)[0]
+        if key not in remove:
+            out.append((replace or {}).get(key, line))
+    return ''.join(out)
+
+
+def container_of(folder):
+    state = folder / '.lab_connection.json'
+    return json.loads(state.read_text(encoding='utf-8')).get('container') if state.is_file() else None
+
+
+def graph(archive, out, book, practical):
+    folder = unzip(archive, out / 'zip')
+    try:
+        graph_steps(folder, book, practical)
+    finally:
+        name = container_of(folder)
+        if name:
+            subprocess.run(['docker', 'rm', '-f', '-v', name], capture_output=True)
+            left = subprocess.run(['docker', 'ps', '-a', '--filter', f'name=^{name}$', '--format', '{{.Names}}'], capture_output=True, text=True).stdout.strip()
+            book.check('끝 랩 DB 컨테이너 지움(익명 볼륨째)', not left, name)
+
+
+def graph_steps(folder, book, practical):
+    look = run(folder, 'run.py', '--no-open')
+    book.check('1 받은 스키마를 밝히고 보임', look.splitlines()[0].startswith('[넣는 스키마] data/model/'), look.splitlines()[:1])
+    db = run(folder, 'run.py', 'db', '--no-open')
+    book.check('1 랩 DB 준비', container_of(folder) is not None, db.strip().splitlines()[-1:])
+    empty = run(folder, 'run.py', 'load', '--no-open', ok=False)
+    book.check('1 빈 매핑 표로 load → 넣지 않고 매핑 표가 비었다고 알림', '매핑 표가 비었어요' in empty and counts(folder) == {}, lines_with(empty, '매핑 표')[:2])
+
+    answer = A.answers_07(practical)
+    write(folder, {f'app/features/{n}': t for n, t in answer.items()})
+    loaded = run(folder, 'run.py', 'load', '--no-open')
+    first = counts(folder)
+    want = expected_counts()
+    book.check('2 강사 매핑으로 load → 원자료에서 센 수만큼', first == want, {'랩 DB': first, '원자료에서 센 수': want})
+    book.check('2 지은 쿼리에 유일 제약과 MERGE', 'CREATE CONSTRAINT' in loaded and 'MERGE' in loaded and (folder / 'output/load.cypher').is_file(),
+               lines_with(loaded, 'CREATE CONSTRAINT')[:1])
+    again = run(folder, 'run.py', 'load', '--no-open')
+    book.check('2 다시 load해도 늘지 않음', counts(folder) == first, lines_with(again, '늘어난 것'))
+    queries = sections(answer['questions.cypher'])
+    browser = probe(folder, [("CREATE (:Asset {id: 'HYD-01'})", {}), ("MERGE (:Asset {id: 'HYD-01'})", {}), ('MATCH (a:Asset) RETURN count(a)', {}),
+                             ("MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:HAS_SENSOR]->(s:Sensor) RETURN a, r1, c, r2, s", {}),
+                             ('MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType', {}),
+                             ("MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c", {}),
+                             ('MATCH (a:Asset) RETURN DISTINCT valueType(a.installed)', {})])
+    limited = sum(1 for s in A.tables(False)['sensors.csv'] if s['한계'])
+    truth = A.truth(False)
+    seen = {'CREATE': browser[0]['error'], 'MERGE': browser[1]['error'], '설비 수': browser[2]['rows'], 'HYD-01 길 줄': len(browser[3]['rows'] or []),
+            '한계 센서': len(browser[4]['rows'] or []), '거꾸로': browser[5]['rows'], '설치일 값': browser[6]['rows']}
+    book.check('2 가이드의 Browser 쿼리(CREATE 막힘 · MERGE 그대로 · 수 · 길 · WHERE · 거꾸로 · 날짜)',
+               'ConstraintValidationFailed' in (browser[0]['error'] or '') and browser[1]['error'] is None and browser[2]['rows'] == [[want['Asset']]]
+               and len(browser[3]['rows'] or []) == len(truth[(1, 'HYD-01')]) and len(browser[4]['rows'] or []) == limited and browser[5]['rows'] == []
+               and browser[6]['rows'] == [['DATE NOT NULL']] and counts(folder) == first, seen)
+
+    asked = run(folder, 'run.py', 'ask', '--no-open')
+    result = same(answers(folder, queries, {n: A.VALUES[n] for n in (1, 2, 3, 4)}), truth)
+    shown = asked.count('랩 DB가 돌려준 줄')
+    book.check('3 ask → 물을 값마다 보이고, 랩 DB의 답이 참값과 같음', all(v['같음'] for v in result.values()) and len(result) == len(truth)
+               and shown == sum(len(A.VALUES[n]) for n in A.numbers(practical)), {'보인 물을 값 수': shown, '질문': result})
+
+    mapping = answer['mapping.csv']
+    by_name = {'Component.id': 'Component.id,components.csv,구성요소,\n', 'HAS_COMPONENT': 'HAS_COMPONENT,components.csv,설비코드 → 구성요소,\n',
+               'HAS_SENSOR': 'HAS_SENSOR,sensors.csv,붙은곳 → 설비코드 + 태그,\n', 'USES_PART': 'USES_PART,components.csv,구성요소 → 교체부품,\n'}
+    broken = {'구성 요소 식별자를 이름만으로(관계 줄도 그 꼴로)': (mapping_with(mapping, by_name), '카디널리티를 어겼어요'),
+              '관계 줄의 식별자 꼴이 클래스와 다름(센서 끝을 태그만으로)': (mapping_with(mapping, {'HAS_SENSOR': 'HAS_SENSOR,sensors.csv,설비코드 + 붙은곳 → 태그,\n'}),
+                                                       '같은 꼴로 지어야 이어집니다'),
+              '이을 대상 없음(센서의 시작 쪽을 태그 열로)': (mapping_with(mapping, {'HAS_SENSOR': 'HAS_SENSOR,sensors.csv,설비코드 + 태그 → 설비코드 + 태그,\n'}), '이을 대상이 없어요'),
+              '필수 속성 줄 빠짐(Sensor.measures)': (mapping_with(mapping, remove=('Sensor.measures',)), 'measures'),
+              '없는 열(측정항목)': (mapping_with(mapping, {'Sensor.measures': 'Sensor.measures,sensors.csv,측정항목,\n'}), '측정항목')}
+    for name, (text, mark) in broken.items():
+        write(folder, {'app/features/mapping.csv': text})
+        stopped = run(folder, 'run.py', 'load', '--no-open', ok=False)
+        book.check(f'4 망가뜨린 매핑 — {name} → 넣지 않고 짚음', mark in stopped and '넣지 않았어요' in stopped and counts(folder) == first,
+                   lines_with(stopped, mark, '넣지 않았어요')[:4])
+    write(folder, {'app/features/mapping.csv': mapping_with(mapping, remove=('Sensor.limit',))})
+    run(folder, 'run.py', 'clear', '--no-open')
+    run(folder, 'run.py', 'load', '--no-open')
+    changed = answers(folder, queries, {4: A.VALUES[4]})
+    book.check('5 매핑 한 줄(한계) 빼고 clear → load → 질문 4의 답이 따라 바뀜', all(changed[k] == [] and truth[k] for k in changed),
+               {f'4 · {k[1]}': {'참값 줄': len(truth[k]), '꺼낸 줄': len(changed[k])} for k in changed})
+    write(folder, {'app/features/mapping.csv': mapping})
+    run(folder, 'run.py', 'clear', '--no-open')
+    run(folder, 'run.py', 'load', '--no-open')
+    book.check('5 원래 매핑으로 clear → load → 처음 수로', counts(folder) == first, counts(folder))
+
+    shutil.copy(folder / '.env.example', folder / '.env')
+    draft_with(folder, reply_of(A.schema(practical)))
+    look2 = run(folder, 'run.py', '--no-open')
+    reload_ = run(folder, 'run.py', 'load', '--no-open')
+    book.check('6 이 폴더에서 draft → look · load가 output/schema/를 밝힘 · 늘지 않음', look2.splitlines()[0].startswith('[넣는 스키마] output/schema/')
+               and reload_.splitlines()[0].startswith('[넣는 스키마] output/schema/') and counts(folder) == first, look2.splitlines()[:1] + lines_with(reload_, '늘어난 것'))
+
+    if practical:
+        run(folder, 'run.py', 'add', '--no-open')
+        after = counts(folder)
+        grown = {k: after.get(k, 0) - first.get(k, 0) for k in sorted(set(after) | set(first))}
+        size = A.DD.NEW_SIZE
+        book.check('7 실전반 add → 새 설비만큼 늘고 Model · Part 그대로', grown.get('Model') == 0 and grown.get('Part') == 0
+                   and (grown.get('Asset'), grown.get('Component'), grown.get('Sensor')) == (size['equipment.csv'], size['components.csv'], size['sensors.csv']), grown)
+        result = same(answers(folder, queries, {n: A.VALUES[n] for n in A.numbers(True)}), A.truth(True))
+        book.check('7 실전반 다섯 질문 모두 참값과 같음', all(v['같음'] for v in result.values()) and len(result) == len(A.truth(True)), result)
+        run(folder, 'run.py', 'ask', '--no-open')
+    else:
+        run(folder, 'run.py', 'clear', '--no-open')
+        shutil.rmtree(folder / 'output/schema')
+        empty_data(folder)
+        write(folder, {**NEW_DATA, **{f'data/model/{n}': t for n, t in NEW_SCHEMA.items()}, 'app/features/mapping.csv': NEW_MAPPING,
+                       'app/features/questions.cypher': NEW_QUERIES, 'app/features/questions.md': NEW_QUESTIONS, 'app/features/expected.csv': NEW_EXPECTED})
+        run(folder, 'run.py', '--no-open')
+        run(folder, 'run.py', 'load', '--no-open')
+        now = {k: v for k, v in counts(folder).items() if k in NEW_COUNTS}
+        asked = run(folder, 'run.py', 'ask', '--no-open')
+        result = same(answers(folder, sections(NEW_QUERIES), NEW_VALUES), new_truth())
+        book.check('8 처음 보는 자료 → 틀을 고치지 않고 넣고 묻기', now == NEW_COUNTS and all(v['같음'] for v in result.values()) and len(result) == len(new_truth())
+                   and '랩 DB가 돌려준 줄' in asked, {'수': now, '질문': result})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('archive', type=Path, help='학생 ZIP — ontology-lab.zip 또는 graph-lab.zip')
+    parser.add_argument('--out', type=Path, required=True)
+    args = parser.parse_args()
+    out = args.out.resolve()
+    if out.exists():
+        raise SystemExit(f'{out}: 이미 있습니다.')
+    out.mkdir(parents=True)
+    names = zipfile.ZipFile(args.archive).namelist()
+    kind, practical = names[0].split('/')[0], any('/data/new_unit/' in n for n in names)
+    book = Book()
+    try:
+        {'ontology-lab': design, 'graph-lab': graph}[kind](args.archive.resolve(), out, book, practical)
+    finally:
+        (out / 'result.json').write_text(json.dumps(book.items, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+        (out / '화면.md').write_text(''.join(f'## {n}. {folder} — {cmd}\n\n```\n{text.rstrip()}\n```\n\n' for n, (folder, cmd, text) in enumerate(SCREENS, 1)),
+                                    encoding='utf-8', newline='\n')
+        print(f'{sum(i["통과"] for i in book.items)}/{len(book.items)} 통과 — {out / "result.json"}')
+    if not all(i['통과'] for i in book.items):
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()
