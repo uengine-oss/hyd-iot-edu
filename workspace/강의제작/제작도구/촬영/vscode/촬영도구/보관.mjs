@@ -26,9 +26,12 @@ export async function archive(row) {
   if (r.length !== 1) throw Error(`Codex 칸에 「${row}」로 보이는 대화 줄이 ${r.length}개 — 하나여야 한다. 대화가 칸에 열려 있으면 ./run.sh reset <편>-reset.mjs로 새 대화 화면을 띄운 뒤 다시 (촬영도구/보관.mjs)`);
   await r[0].hover();
   await p.waitForTimeout(600);
-  const btn = await visible(p, f => f.locator('[aria-label^="Archive chat"]'));
-  if (btn.length !== 1) throw Error(`「Archive chat」 단추가 ${btn.length}개 — 대화 줄에 커서를 올려도 하나가 뜨지 않았다 (촬영도구/보관.mjs)`);
-  await btn[0].click();
+  // 이 판 Codex 칸은 대화 줄마다 「Archive chat」 단추를 늘 그려 두고(투명도로만 숨김 — Playwright는 보이는 것으로 센다) 커서를 올린 줄의 단추만 드러낸다.
+  // 그래서 목록 전체에서 세지 않고, 그 대화 글을 품은 가장 가까운 줄(단추를 가진 첫 조상) 안의 단추 하나를 누른다
+  const own = r[0].locator('xpath=ancestor::*[.//*[starts-with(@aria-label,"Archive chat")]][1]').locator('[aria-label^="Archive chat"]');
+  const n = await own.count();
+  if (n !== 1) throw Error(`「${row}」 대화 줄 안의 「Archive chat」 단추가 ${n}개 — 하나여야 한다 (촬영도구/보관.mjs)`);
+  await own.click();
   await p.waitForTimeout(800);
   const ok = await visible(p, f => f.getByText('Confirm', {exact: true}));
   if (ok.length !== 1) throw Error(`「Confirm」이 ${ok.length}개 (촬영도구/보관.mjs)`);

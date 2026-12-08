@@ -8,7 +8,8 @@
 //   pointerEnd = 녹화가 끝날 때 표시 화살표가 서 있던 자리 {x, y}(CSS px) | null — 다음 구간이 그 자리에서 잇는다(run.sh). 화살표를 한 번도 움직이지 않은 구간(그림만 그리는 06-1 7장)은 motions가 비어 있어 이것만이 자리를 안다.
 //   actions[] = {id, text, time(= cue_start의 rec), actionSentence?, actionStart, commit, actionEnd} — 말 길이(duration)가 없다(말이 없는 take).
 //   anchors[] = {kind, cue, rec(녹화 시각 ms, 첫 프레임부터), …} 녹화 시각 차례(같은 rec는 적은 차례). 맞추기는 닻 앞에서 멈춰 늘린다(seg_end만 그 뒤에 더한다). kind와 더 붙는 칸:
-//     settled {map, rest?, pass?, still?} — 조작 뒤 화면이 섬(멈춰 늘릴 수 있는 자리): 마지막 프레임 뒤 QUIET(150ms) 새 프레임이 없을 때, QUIET_MAX(1초)까지만 기다리고 그래도 움직이면 still: false.
+//     settled {map, rest?, pass?, still?, busy?} — 조작 뒤 화면이 섬(멈춰 늘릴 수 있는 자리): 마지막 프레임 뒤 QUIET(150ms) 새 프레임이 없을 때, QUIET_MAX(1초)까지만 기다리고 그래도 움직이면 still: false.
+//       그 뒤 페이지 GC를 미리 돌리고 페이지가 매끄럽게 그리는지 SMOOTH_MAX(3초)까지 보며, 끝내 바쁘면 busy: true(다음 이동이 끊겨 찍힐 수 있는 자리).
 //       녹화는 이 뒤 STAND를 쉬고 다음 조작을 한다. map = 그때의 글 지도 파일, rest = 그 자리에서 다음 말 전에 쉴 ms(녹화는 자지 않음 — afterResult 2000 · F5 앞뒤 300 · 600 · 07 pause(ms) ·
 //       ran의 after · hold 뒤 2000), pass = 답 굴리기의 몇째 멈춤.
 //     cue_start {gap, lead?, overlap?, async?, after_speech?} — 큐 시작(앞 settled 뒤 STAND). gap = 큐 사이 쉼(기본 1300 — 말을 max(앞 말 끝, 앞 조작 끝) + gap에 시작, overlap이면 앞 조작 끝은 안 봄),
@@ -47,10 +48,17 @@ const abs=r=>new URL(r,'file:///'+HERE).pathname.replace(/^\/([A-Za-z]:)/,'$1').
 const WORK=decodeURIComponent(abs(CFG.work)),AUDIO=decodeURIComponent(abs(CFG.audio)),CUES=decodeURIComponent(abs('..'));
 const {openPage,wrap,folderUrl,NAV}=await import(new URL('page.mjs',import.meta.url).href);
 // 페이지와 화면 값. 화면 값은 config.json viewport(CSS 크기 × 배율)이고, VS Code 밖 화면을 다른 크기로 찍을 때만 opts.viewport({width,height,dsf})로 바꾼다.
-const pageOf=async opts=>opts.page?{p:await wrap(opts.page),close:async()=>{}}:openPage(opts.pageIndex??0);
+// 녹화 브라우저에는 웹 VS Code와 지금 편이 쓰는 둘째 페이지 하나까지만 둔다 — 시험 때 연 페이지가 닫히지 않고 남아 돌면 이동 중 프레임이 끊기고(07 녹화 때 여덟 페이지),
+// 페이지 차례가 바뀌어 둘째 페이지가 엉뚱한 페이지로 잡힐 수 있다. 넘으면 주소를 대며 멈춘다(편 되돌리기 resetLab이 웹 VS Code 말고 모두 닫는다).
+const pageOf=async opts=>{
+ if(opts.page)return{p:await wrap(opts.page),close:async()=>{}};
+ const r=await openPage(opts.pageIndex??0),all=r.p.context().pages();
+ if(all.length>2){const urls=all.map(q=>q.url().replace(/tkn=[^&]+/,'tkn=REDACTED').slice(0,90));await r.close();throw Error(`녹화 브라우저의 페이지가 ${all.length}개 — 웹 VS Code와 지금 쓰는 둘째 페이지만 둔다(쓰지 않는 페이지를 닫거나 그 편의 되돌리기를 다시 한다): ${urls.join(' · ')} (촬영도구/ctrl.mjs)`);}
+ return r;
+};
 const metrics=(p,opts)=>{const v=opts.viewport||CFG.viewport;return p.cdp('Emulation.setDeviceMetricsOverride',{width:v.width,height:v.height,deviceScaleFactor:v.deviceScaleFactor??v.dsf??1,mobile:false});};
 // 화면이 선 뒤 쉼(ms): 그 동안의 프레임이 맞추기의 「멈춰 늘릴 화면」이 된다. QUIET = 마지막 프레임 뒤 이만큼 새 프레임이 없으면 섰다고 본다(커서 깜빡임은 약 0.5초마다 한 장), QUIET_MAX까지만 기다린다(still: false로 남김).
-const STAND=800,QUIET=150,QUIET_MAX=1000;
+const STAND=800,QUIET=150,QUIET_MAX=1000,SMOOTH_MAX=3000;
 // 구간 끝 닻 앞에서 화면이 서기를 기다리는 한도(ms) — 구간이 Codex가 일하는 중에 끝나면(06-2 wo-04d · wo-06d: 보내고 답 전에 끝남) 「Thinking」 · 흐르는 답이 움직여 QUIET_MAX 안에 서지 않을 수 있다.
 // 그런 화면도 몇 초 안에 잠깐씩 선다(옛 take r1201d-wo04d: 보낸 뒤 26초에 150ms 넘게 빈 틈 20번, wo06d: 117초에 188번).
 const SEG_STAND=20000;
@@ -167,6 +175,13 @@ export async function run(opts){
   while(Date.now()-lastFrameAt<QUIET){if(Date.now()-t0>QUIET_MAX){still=false;break;}await sleep(15);}
   const a=ctx.anchor('settled',{...extra,...(still?{}:{still:false})});
   a.map=await ctx.textMap(extra.pass!=null?{pass:extra.pass}:{});
+  // 선 화면에서 페이지의 메모리 정리(GC)를 미리 한 번 돌린다. 자동 정리가 화살표 이동 중에 돌면 페이지가 그동안 프레임을 내지 않아 화살표가 튄다
+  // (06-2 r1208n-wd-03a: 이동 중 580ms 동안 프레임이 없었고 프레임의 브라우저 시각도 같이 건너뜀 — 받는 쪽이 아니라 페이지가 멈춤, 한가할 때 정리 한 번 190ms).
+  // 선 화면에서는 그동안 프레임이 오지 않아도 보이는 것이 같고, 정리가 STAND보다 길면 그만큼 선 화면이 늘 뿐이다(맞추기가 줄인다)
+  await serial(()=>p.cdp('HeapProfiler.collectGarbage',{}));
+  // 페이지가 바쁘면 프레임이 드문드문 와서 QUIET만으로는 「섰다」로 잘못 읽는다(07 r1208n-wn-01b: Browser를 연 직후 · Connect 직후 이동 중 프레임이 0.12~0.2초마다 하나).
+  // 다음 조작 앞에 페이지가 매끄럽게 그리는지(그리기 간격 34ms 안이 6번 잇달아)를 SMOOTH_MAX까지 기다리고, 끝내 바쁘면 닻에 busy로 남긴다(measure.py의 이동 중 공백이 판정한다)
+  if(!await serial(()=>p.evaluate(max=>new Promise(r=>{const t0=performance.now();let last=t0,ok=0;const f=n=>{ok=n-last<34?ok+1:0;last=n;if(ok>=6)r(true);else if(n-t0>max)r(false);else requestAnimationFrame(f);};requestAnimationFrame(f);}),SMOOTH_MAX)))a.busy=true;
   const w=start+a.rec+STAND-Date.now();if(w>0)await sleep(w);
   lastStand=Date.now();return a;
  };

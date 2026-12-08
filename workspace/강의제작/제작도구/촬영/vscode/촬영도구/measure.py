@@ -3,7 +3,7 @@
 사용: python measure.py <take 이름>   (config.json의 work 아래 폴더)
 take는 두 가지다 — 녹화한 말 없는 take(timing.json silent: true, 꼴은 ctrl.mjs 머리말)와 말이 있는 take(맞춤.py가 만든 맞춘 take, 또는 말을 기다리며 찍은 옛 take).
 볼 곳(판정이 아니라 먼저 볼 자리 — 영상 V-14):
-- 둘 다: 오류로 멈춘 take · 이동 중 프레임 공백(100ms 넘음 — 녹화 화면의 끊김) · 구간 끝에 남은 그림을 걷은 시각(cut) · Codex 답(걸린 시간 · 한도 · 답 머리 — 이 답으로 다음 단계를 할 수 있는지 영상 V-13대로 본다. 말은 찍힌 화면과 이 답을 보고 쓴다).
+- 둘 다: 오류로 멈춘 take · 끊겨 보일 이동(한 번에 400ms 넘게 멈추거나 한 이동에 100ms 넘는 멈춤이 세 번 이상 — 그보다 짧은 끊김은 영상에서 보이지 않아 수만 한 줄로 알린다) · 구간 끝에 남은 그림을 걷은 시각(cut) · Codex 답(걸린 시간 · 한도 · 답 머리 — 이 답으로 다음 단계를 할 수 있는지 영상 V-13대로 본다. 말은 찍힌 화면과 이 답을 보고 쓴다).
 - 말이 있는 take: 말이 끝난 뒤에 실행된 조작(말이 화면보다 앞섬) · 말 사이가 2.6초 넘게 빈 자리(말 없는 기다림인지 본다) · 0.8초도 못 떠 있던 강조 · 그 큐의 말이 끝난 뒤에야 그려진 강조.
   넷 다 말 시각과 조작 · 강조 시각을 견주는 것이라, 말 없는 take에서는 잴 것이 없다(말이 없고, 쉼 · 멈춤은 맞추기가 정한다) — 맞춘 take에서 잰다.
 - 말 없는 take: 화면이 서지 않은 자리(settled · seg_end의 still: false — 맞추기는 그 앞에서 멈춰 늘릴 수 없으면 멈춘다)와 말 없는 take의 꼴(ctrl.mjs 머리말)이 온전한가(닻 차례 · 큐마다 큐 시작 · 숨긴 그림이 다시 그릴 값을 다 가졌는가 ·
@@ -23,7 +23,10 @@ fr = sorted(({'src': f['sourceTimestamp'] * 1000 - st, 'file': f['file']} for f 
 # 공백은 화살표 애니메이션이 도는 동안(이동 시작 ~ 시작 + planned_ms)만 잰다. 그 뒤 실제 입력이 늦게 끝나 이동 기록이 길어져도 화살표는 서 있어 화면이 바뀌지 않으니
 # 프레임이 오지 않는 것이 맞다(자가시험 draw_check.mjs ③과 같은 셈).
 # 공백마다 그 앞뒤 프레임 파일을 남긴다 — 그 두 장을 열어 화살표가 튀었는지 본다(공백 동안 화살표 애니메이션은 계속 가므로, 뒤 프레임에서 화살표가 멀리 가 있으면 튐).
-gaps, starts, holes = [], [], []
+# 볼 곳으로 올리는 것은 틀어 봤을 때 화살표가 뚝뚝 끊겨 보일 이동뿐이다 — 한 번에 400ms 넘게 멈추거나, 한 이동 안에서 100ms 넘는 멈춤이 세 번 이상.
+# 그보다 짧은 끊김(0.1~0.3초 한두 번)은 영상에서 보이지 않아 다시 찍을 까닭이 아니므로 그 수와 가장 긴 것만 한 줄로 알린다(holes에는 이동마다 멈춘 수를 둔다).
+CHOPPY_MS, STOP_MS, STOPS = 400, 100, 3
+gaps, starts, holes, short = [], [], [], []
 for i, m in enumerate(t['motions']):
     end = min(m['end'], m['start'] + m['planned_ms']) if m.get('planned_ms') else m['end']
     v = [f for f in fr if m['start'] <= f['src'] <= end]
@@ -34,8 +37,11 @@ for i, m in enumerate(t['motions']):
     g = [(b['src'] - a['src'], a['file'], b['file']) for a, b in zip(v, v[1:])] + [(end - v[-1]['src'], v[-1]['file'], nxt)]
     worst = max(g)
     gaps.append(round(worst[0]))
-    if worst[0] >= 100:
-        holes.append({'move': i, 'ms': round(worst[0]), 'at_ms': round(m['start']), 'before': worst[1], 'after': worst[2]})
+    stops = [x for x in g if x[0] >= STOP_MS]
+    if worst[0] > CHOPPY_MS or len(stops) >= STOPS:
+        holes.append({'move': i, 'ms': round(worst[0]), 'stops': len(stops), 'at_ms': round(m['start']), 'before': worst[1], 'after': worst[2]})
+    else:
+        short.extend(round(x[0]) for x in stops)
 es = json.loads((d / 'end-state.json').read_text(encoding='utf-8')); clicks = es['clicks']
 # pointer.applied: 녹화 중 실제 입력이 화살표를 옮긴 횟수(이동은 모두 애니메이션이므로 0이어야 함). heldAfterFinish: 막아 낸 늦은 입력 수.
 off = [round(max(abs(c['px'] - c['x']), abs(c['py'] - c['y'])), 1) for c in clicks]
@@ -60,8 +66,11 @@ print(json.dumps(out, ensure_ascii=False))
 if t.get('error'):
     see.append('오류로 멈춘 take — ' + str(t['error']).split(chr(10))[0][:200])
 if holes:
-    see.append(f"이동 중 프레임 공백 100ms 넘음 {len(holes)}번(최대 {max(h['ms'] for h in holes)}ms) — 그 앞뒤 프레임 두 장을 열어 화살표가 튀었는지 보고, 녹화 중 CPU를 쓴 다른 일이 있었는지 본다(촬영준비 「함정」): " +
-               ' · '.join(f"{h['before'].split('/')[-1]} → {h['after'].split('/')[-1]} {h['ms']}ms(이동 {h['move']}, {h['at_ms']}ms)" for h in holes[:8]))
+    see.append(f"끊겨 보일 이동 {len(holes)}번(한 번에 {CHOPPY_MS}ms 넘게 멈추거나 한 이동에 {STOP_MS}ms 넘는 멈춤이 {STOPS}번 이상) — 그 앞뒤 프레임 두 장을 열어 "
+               "화살표가 뚝뚝 끊겨 보이면 다시 찍는다: " +
+               ' · '.join(f"이동 {h['move']}({h['at_ms']}ms) 멈춤 {h['stops']}번, 가장 긴 {h['ms']}ms {h['before'].split('/')[-1]} → {h['after'].split('/')[-1]}" for h in holes[:8]))
+if short:
+    print(f"짧은 끊김 {len(short)}번(최대 {max(short)}ms) — 영상에서 보이지 않아 그대로 쓴다")
 if silent:
     # 말 없는 take의 꼴(ctrl.mjs 머리말): 맞추기(닻셈.py · 맞춤.py)와 얹기가 읽는 칸이 다 있는가
     if not anchors:

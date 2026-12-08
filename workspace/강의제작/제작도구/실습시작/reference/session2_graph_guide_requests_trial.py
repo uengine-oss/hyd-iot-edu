@@ -39,7 +39,7 @@ CREATE = "CREATE (:Asset {id: 'HYD-01'})"
 BROWSER = {
     '03': [CREATE, CREATE, 'MATCH (a:Asset) RETURN count(a)'],
     '05': ['MATCH (c:Component) RETURN count(c)', 'MATCH (a:Asset) RETURN a.code, a.installed, valueType(a.installed)'],
-    '06': ["MATCH (a:Asset {code: 'HYD-01'})-[:HAS_COMPONENT]->(c:Component)-[:HAS_SENSOR]->(s:Sensor) RETURN a, c, s",
+    '06': ["MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:HAS_SENSOR]->(s:Sensor) RETURN a, r1, c, r2, s",
            'MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType',
            "MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c"],
     '08': ['MATCH (n) RETURN labels(n)[0] AS 클래스, count(n) AS 개수'],

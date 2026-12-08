@@ -13,6 +13,8 @@ python build_session2_projects.py graph --apply [--course 실전반]
 넣기 화면은 그림 하나, 질문 답은 기대 답과 같은 차례로 나란히, 07 모델은 session2_schema. 옛 판(v83 · v84 · v90)의 기록은 git 이력에 있다.
 v92 — 멈춤 ② 시험에서 고친 판: 공통 규칙 다섯째 줄(PowerShell 파이프가 한글을 ?로 바꾼다 — 감독 결정), 기대 답 부탁에 한 줄의 단위 · 원자료 글자 그대로 · | 나눔을 분명히,
 표의 머리 줄 한글이 ?로 바뀌었을 때 그렇다고 알림.
+v100 — 그래프 랩 가이드 글만(07 녹화 2026-12-08, 랩 폴더는 v98과 같은 바이트 · 설계 랩은 v99 그대로): 06 그림 쿼리가 관계에도 변수를 붙여 돌려받는다
+(`RETURN a, r1, c, r2, s`) — 이 판 Neo4j Browser는 결과 노드 사이 관계를 저절로 잇지 않아(설정 autoConnectResultNodes 기본 꺼짐) 노드만 돌려받으면 선 없는 점만 그렸다.
 v99 — 설계 랩 가이드 글만(감독 멈춤 ③ 판정 2026-12-08, 랩 폴더는 v98과 같은 바이트 · 그래프 랩은 v98 그대로): 07 PICK에 이름 꼴의 까닭(질문 1 때 지은 것과
 같은 꼴 — 다음 실습에서 그래프 DB에 그대로 들어간다), 02의 막연한 부탁은 연습용 규칙 때문에 Codex가 되묻고 규칙이 없는 곳이면 짐작한 정리가 온다는 것을 그대로.
 v98 — 감독 멈춤 ② 판정(2026-12-08): 한계에 방향(한계구분 — 상한 · 하한, 글자, 필수 아님)을 함께 둔다. 06-2 속성 고르기 부탁과 넷째 질문(넓히기)에 강사가 원자료의
@@ -38,8 +40,8 @@ from project_layout import errors
 import session2_design_lab as DL
 import session2_graph_lab as GL
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v99-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v99-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v100-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v100-practical')}
 LABS = {'ontology': DL.build, 'graph': GL.build}
 WORK = ROOT / '작업/검사/session2-projects'      # --apply가 사본을 짓는 자리(끝나면 지운다)
 

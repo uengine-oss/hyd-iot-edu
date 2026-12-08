@@ -64,7 +64,8 @@
 //   적기: 구간이 끝날 때마다 <take>/끝화면.json(열린 폴더 · 탭 · 앞 탭 줄과 굴림 · 탭 줄 굴림 · 탐색기 · 터미널 줄 · Codex 대화 칸 · 초점, 둘째 페이지는 결과 화면 제목 · 굴림)과
 //     <take>/랩사본/(app/features · output)을 남기고, 녹화 take면 <work>/_단계/끝화면/<구간>.json에도 적는다(되살리기는 이것만 읽는다). 구간 끝에 옆 굴림이 남으면 멈춘다(단계조작.mjs).
 //   되살리기(STEPS_RESTORE=1): 랩 파일은 늘 표에서 바로 앞 구간 take의 사본으로. 첫 페이지 구간은 앞 구간과 장(<접두>-<NN>의 NN)이 같을 때만 표에서 앞 첫 페이지 구간의 끝 화면을 되살리고
-//     견준다 — 장이 바뀌면 영상 V-5의 편집점이라 화면은 되살리지 않고 그 장의 시작(랩 파일 · 열린 결과 화면 · 「- 시작:」 확인)만 맞춘다. 둘째 페이지 F5 구간은 앞 둘째 페이지 구간이 끝난
+//     견준다 — 장이 바뀌면 영상 V-5의 편집점이라 화면은 되살리지 않고 그 장의 시작(랩 파일 · 열린 결과 화면 · 「- 시작:」 확인)만 맞춘다. 다만 장 첫 구간을 다시 찍을 때는
+//     버린 take가 남긴 탭 · 선택이 첫 화면에 남으므로 STEPS_RESTORE_SCREEN=1을 함께 주어 앞 첫 페이지 구간의 끝 화면까지 되살린다. 둘째 페이지 F5 구간은 앞 둘째 페이지 구간이 끝난
 //     옛 결과 화면을 띄운다. 랩 DB(「- 랩 DB:」가 없음이 아닐 때)는 앞 구간이 끝난 단계(표에서 그 구간까지 친 단계 명령 — 기록과 다르면 멈춤)로 맞춘다: 이 구간이 단계를 바꾸거나 랩 DB가
 //     살아 있지 않거나 STEPS_REBUILD=1이면 컨테이너(라벨이 연결 파일과 같을 때만)를 지우고 그 단계까지 python run.py <할 일> --no-open을 녹화 밖에서 친다(07 wg-state.mjs와 같다).
 //     Codex 대화는 되살리지 않는다(입력칸에 남은 글은 멈춤). Neo4j Browser를 이어 쓰는 구간은 되살리지 않고(결과 카드는 쿼리를 차례로 다시 돌려야 쌓인다 — 멈춤),
@@ -602,13 +603,19 @@ export function 구간(file, name) {
   const prompt = P.labDir.split('/').pop() + '>';
   if (process.env.STEPS_RESTORE === '1') {   // 앞 구간 끝 화면 되살리기(녹화 밖 — begin 앞)
    const dir = 끝기록폴더(ctx), recs = Object.fromEntries(await Promise.all([...P.t.segs.keys()].map(async n => [n, await 끝기록읽기(dir, n)])));
-   const plan = 되살림계획(P, n => recs[n], P.page === 0 ? await 화면읽기(c, ctx, 0, prompt) : null);
+   const plan = 되살림계획(P, n => recs[n], P.page === 0 ? await 화면읽기(c, ctx, 0, prompt) : null, process.env.STEPS_RESTORE_SCREEN === '1');
    if (plan.첫구간) throw Error(name + ': STEPS_RESTORE — ' + plan.까닭 + ' (촬영도구/단계실행.mjs)');
    console.log('되살리기: ' + 계획글(plan).join(' / '));
    await 되살리기(ctx, plan, {labDir: P.labDir, prompt, retype: process.env.STEPS_RETYPE === '1', rebuild: process.env.STEPS_REBUILD === '1'});
-   if (plan.화면) { const bad = 화면다름(plan.화면.화면, await 화면읽기(c, ctx, 0, prompt)); if (bad.length) throw Error(name + ': 되살린 화면이 앞 구간(' + plan.화면.구간 + ' · ' + plan.화면.take + ') 끝 화면과 다름 — ' + bad.join(' · ') + ' — 터미널 줄이 다르면 STEPS_RETYPE=1로 다시 친다 (촬영도구/단계실행.mjs)'); }
+   // 장이 바뀌는 자리(STEPS_RESTORE_SCREEN)는 편집점이라, 열린 탭이 없을 때 마지막으로 누른 폴더 행이 골라졌는지(되살리기가 맞추지 못한다)만은 다르게 둔다 — 그 차이는 적고 넘어간다
+   if (plan.화면) { const all = 화면다름(plan.화면.화면, await 화면읽기(c, ctx, 0, prompt)), bad = plan.장바뀜 ? all.filter(b => !b.startsWith('탐색기에서 고른 행')) : all;
+    if (all.length > bad.length) console.log('되살리기: 장이 바뀌는 편집점이라 둔 차이 — ' + all.filter(b => !bad.includes(b)).join(' · '));
+    if (bad.length) throw Error(name + ': 되살린 화면이 앞 구간(' + plan.화면.구간 + ' · ' + plan.화면.take + ') 끝 화면과 다름 — ' + bad.join(' · ') + ' — 터미널 줄이 다르면 STEPS_RETYPE=1로 다시 친다 (촬영도구/단계실행.mjs)'); }
    if (P.page === 0 && await composerText(ctx)) throw Error(name + ': Codex 입력칸에 글이 남아 있음 — Codex 대화는 되살리지 않는다(지우고 찍는다) (촬영도구/단계실행.mjs)');
   }
+  // 녹화 전에 페이지를 새로 여는 구간(결과 화면 · 그림 화면 · Browser 열기)은 녹화 제어가 앞 구간 끝 자리에 그려 둔 화살표가 페이지와 함께 사라진다 — 열기 전 자리를 읽어 두었다가 연 뒤 다시 그린다
+  const 새로염 = P.page === 1 && (P.first || P.image || P.browser);
+  const 연앞화살표 = 새로염 ? await c.serial(() => ctx.p.evaluate(() => { const e = document.getElementById('recording-pointer'); if (!e) return null; const m = new DOMMatrix(getComputedStyle(e).transform); return {x: m.m41, y: m.m42}; })) : null;
   if (P.page === 1 && P.first) await resultView(c, ctx, P.labDir, P.first);
   if (P.page === 1 && P.image) await imageView(c, ctx, P.image);
   if (P.page === 1 && P.browser) await Browser열기(c, ctx, P.labDir);
@@ -629,7 +636,8 @@ export function 구간(file, name) {
    st.sent = await 보냄읽기(ctx, 작업자리(ctx), s.cue, name);
    console.log('STEPS_SINCE=last → ' + s.cue + '이 보낸 때 ' + new Date(s.since).toLocaleTimeString() + '부터 잇는다(그 덩이까지 건너뜀)');
   }
-  await c.installPointer(ctx.prev ? null : P.ptr ? {x: P.ptr[0], y: P.ptr[1]} : null);
+  // 새로 연 페이지: 표 머리 「- 화살표:」가 있으면 그 자리(창이 바뀌는 자리라 앞 화면의 자리를 잇지 않아도 된다 — 화면 값이 다른 둘째 페이지는 앞 자리가 화면 밖일 수 있다), 없으면 열기 전 자리
+  await c.installPointer(새로염 ? (P.ptr ? {x: P.ptr[0], y: P.ptr[1]} : 연앞화살표) : ctx.prev ? null : P.ptr ? {x: P.ptr[0], y: P.ptr[1]} : null);
   await ctx.begin();
   for (const g of P.groups) {
    if (skip) { if (g === skip) skip = null; continue; }
@@ -692,7 +700,9 @@ export function db단계(P, name) {
  }
  throw new 표오류('db단계: 표에 구간 ' + name + '이 없음');
 }
-export function 되살림계획(P, 기록, 지금 = null) {
+// 화면도 = 장이 바뀌는 첫 페이지 구간에서도 앞 첫 페이지 구간의 끝 화면을 되살린다(STEPS_RESTORE_SCREEN=1). 장 첫 구간을 다시 찍을 때, 버린 take가 남긴 탭 · 선택이 첫 화면에 남지 않게 한다
+//   (06-2 r1208n-wd-03a2 · 07 wn-02a — 영상 V-14 「첫 프레임에 이전 흔적이 없어야」). 장이 바뀌는 자리는 편집점이라 화면이 달라도 되지만, 버린 take의 흔적은 설명 없는 흔적이다.
+export function 되살림계획(P, 기록, 지금 = null, 화면도 = false) {
  const names = [...P.t.segs.keys()], i = names.indexOf(P.name), pageOf = n => Number(P.t.segs.get(n).meta['페이지']?.v ?? 0);
  if (i === 0) return {첫구간: true, 까닭: '표의 첫 구간이라 되살릴 앞 구간이 없음(편 첫 화면은 lab-common resetLab으로 만든다)'};
  // Neo4j Browser: 결과 카드는 돌린 쿼리를 차례로 다시 돌려야 쌓이므로 이어 쓰는 Browser 구간은 되살리지 않는다. 여는 구간(「- Browser 화면: 열기」)은 랩 파일 · 랩 DB만 되살리고 Browser는 새로 연다(옛 결과 화면 없음)
@@ -701,7 +711,7 @@ export function 되살림계획(P, 기록, 지금 = null) {
  const need = n => 기록(n) ?? (() => { throw new 표오류(P.name + ': 앞 구간 ' + n + '의 끝 기록이 없음 — 그 구간을 녹화한 뒤에 되살린다(리허설 기록으로는 되살리지 않는다)'); })();
  const before = pg => names.slice(0, i).reverse().find(n => pageOf(n) === pg);
  const prev = names[i - 1], 장바뀜 = 장(prev) !== 장(P.name), plan = {앞: prev, 장바뀜, 파일: need(prev), 화면: null, 옛결과: null, 다름: null};   // 다름 = 지금 화면을 줄 때만(그때 [] = 같음)
- if (P.page === 0 && !장바뀜) {
+ if (P.page === 0 && (!장바뀜 || 화면도)) {
   const j = before(0); if (!j) throw new 표오류(P.name + ': 표에 앞 첫 페이지 구간이 없어 되살릴 화면이 없음');
   plan.화면 = need(j); if (지금) plan.다름 = 화면다름(plan.화면.화면, 지금);
  }
@@ -713,7 +723,7 @@ export function 되살림계획(P, 기록, 지금 = null) {
  if (P.page === 1 && !P.first && !브라우저) { const j = before(1); if (!j) throw new 표오류(P.name + ': 표에 앞 둘째 페이지 구간이 없어 F5 앞 옛 결과 화면을 정할 수 없음(이 구간이 결과 화면을 처음 열면 「- 결과 화면:」)'); plan.옛결과 = need(j); }
  return plan;
 }
-const 계획글 = plan => plan.첫구간 ? [plan.까닭] : ['앞 구간 ' + plan.앞 + (plan.장바뀜 ? '(장이 바뀜 — 화면은 되살리지 않음)' : ''), '랩 파일 ← ' + plan.파일.take + '/랩사본',
+const 계획글 = plan => plan.첫구간 ? [plan.까닭] : ['앞 구간 ' + plan.앞 + (plan.장바뀜 ? (plan.화면 ? '(장이 바뀜 — STEPS_RESTORE_SCREEN=1이라 화면도 되살림)' : '(장이 바뀜 — 화면은 되살리지 않음)') : ''), '랩 파일 ← ' + plan.파일.take + '/랩사본',
  ...(plan.화면 ? ['화면 ← ' + plan.화면.구간 + ' · ' + plan.화면.take + ' (탭 ' + (plan.화면.화면.tabs.join(', ') || '없음') + ' · 앞 ' + (plan.화면.화면.active ?? '없음') + ' · ' + plan.화면.화면.scroll + 'px · 터미널 ' + (plan.화면.화면.term ? plan.화면.화면.cmd ?? '열림' : '닫힘') + ' · 초점 ' + plan.화면.화면.focus + ')'] : []),
  ...(plan.옛결과 ? ['옛 결과 화면 ← ' + plan.옛결과.구간 + ' · ' + plan.옛결과.take + ' 「' + (plan.옛결과.화면?.title ?? '') + '」'] : []),
  ...(plan.다름 == null ? [] : plan.다름.length ? ['지금과 다른 곳 ' + plan.다름.length + ': ' + plan.다름.join(' · ')] : ['지금 화면과 다른 곳 없음']),

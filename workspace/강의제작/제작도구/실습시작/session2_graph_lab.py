@@ -158,7 +158,7 @@ def steps(practical=False):
             ['그래프가 들어 있다'],
             ['설비 하나에서 구성 요소와 센서로 이어진 모습을 그림으로 보자', '조건(WHERE)을 바꿔 가며 결과 줄이 어떻게 달라지는지 보자',
              '화살표 방향을 거꾸로 적으면 무엇이 나오는지 보자'], ai=False)],
-          extra=CYPHER("MATCH (a:Asset {code: 'HYD-01'})-[:HAS_COMPONENT]->(c:Component)-[:HAS_SENSOR]->(s:Sensor) RETURN a, c, s")
+          extra=CYPHER("MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:HAS_SENSOR]->(s:Sensor) RETURN a, r1, c, r2, s")
           + CYPHER('MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType')
           + CYPHER("MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c"),
           check=G.ok('첫 쿼리는 설비 하나에 구성 요소와 센서가 이어진 그림이, 둘째는 한계가 적힌 센서만 한계 · 한계구분과 함께, 셋째는 방향이 거꾸로라 결과가 없음(no records)이 나오면 됩니다.'), ai=0),

@@ -46,7 +46,8 @@ export const LABS = {
  // 06-2는 새 대화로 열어 06-1의 대화를 잇지 않으므로, 06-1 대화가 06-2의 새 대화 화면 「Tasks」 목록에 뜨지 않게 폴더를 나눈다. 큐 파일은 대본을 쓴 뒤 큐만들기.py가 만든다(그 전에는 없어도 단계표가 대본 전이면 찍힌다 — 단계실행.mjs 큐파일).
  wb: {dir: 'D:/HYD-Practice/wbp-32764fa9/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 5, cues: '통합_02_06-1_바이브코딩모범패턴_큐.json', readme: false},
  wd: {dir: 'D:/HYD-Practice/wdp-32764fa9/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 5, cues: '통합_02_06-2_스키마짓기_큐.json', readme: false},
- // wn = 새 07(넣고 · 보고 · 묻기 — 새 그래프 랩 v98-lab, 편 폴더 합성/통합_02_07새). xd · xg = 실전반 덧붙임 두 편(06-2 끝 · 07 끝에 얹은 단계 — 실전반 ZIP, 편 폴더 합성/실전_02_06-2덧 · 실전_02_07덧).
+ // wn = 새 07(넣고 · 보고 · 묻기 — 새 그래프 랩, 편 폴더 합성/통합_02_07새). wn 폴더는 v98 ZIP(80808818)을 푼 것이고 07 녹화가 이 폴더의 Codex 대화 · 랩 DB로 이어진다. 지금 ZIP v100은
+ // 가이드 글만 바뀌어 랩 폴더가 같은 바이트라 이 폴더로 찍지만, 해시가 달라 wn-reset은 멈춘다 — 07을 처음부터 다시 찍는 작업자는 v100 ZIP을 새 폴더에 풀고 이 줄을 고친다. xd · xg = 실전반 덧붙임 두 편(06-2 끝 · 07 끝에 얹은 단계 — 실전반 ZIP, 편 폴더 합성/실전_02_06-2덧 · 실전_02_07덧).
  // 덧붙임 편은 통합반 편이 끝난 상태에서 시작하므로, 녹화 밖에서 그 통합반 편 촬영 폴더의 app/features를 이 폴더에 옮겨 두고(xg는 표 머리 「- 랩 DB:」로 넣기까지) 새 대화로 찍는다.
  wn: {dir: 'D:/HYD-Practice/wnp-80808818/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 4, cues: '통합_02_07_그래프넣고묻기_큐.json', readme: false},
  xd: {dir: 'D:/HYD-Practice/xdp-6f495037/ontology-lab', zip: OUT + '실전반/실습/02회차/랩/ontology-lab.zip', features: 5, cues: '실전_02_06-2덧_새설비넓히기_큐.json', readme: false},
@@ -241,14 +242,23 @@ export async function resetLab(key, {restore = [], top = [], reload = false} = {
  if (!lab.includes('p-' + sha + '/')) throw Error(key + ': 촬영 폴더 ' + lab + '가 지금 ZIP(sha256 ' + sha + ')을 푼 폴더가 아님 — D:/HYD-Practice/' + key + 'p-' + sha + '/에 새로 풀고 segs/lab-common.mjs LABS를 고친다');
  await fs.stat(lab + (readme ? '/README.md' : '/run.py')).catch(() => { throw Error(key + ': 촬영 폴더가 없음 — ' + zip + '을 ' + lab.slice(0, -root.length - 1) + '에 푼다'); });
  const {p, close} = await openPage(0);
+ // 웹 VS Code 말고는 이 편이 아직 쓰지 않는 페이지라 닫는다(둘째 페이지는 그 편의 둘째 페이지 구간이 새로 연다). 시험 때 연 Browser · 결과 화면 페이지가 닫히지 않고
+ // 녹화 내내 돌아 이동 중 프레임이 끊겼다(07 녹화 때 여덟 페이지). 닫은 뒤에도 남으면 그 주소를 대며 멈춘다.
+ for (const q of p.context().pages()) if (q !== p) await q.close();
+ const 남은페이지 = p.context().pages().filter(q => q !== p);
+ if (남은페이지.length) throw Error('되돌리기: 녹화 브라우저 페이지가 닫히지 않음 — ' + 남은페이지.map(q => q.url().slice(0, 90)).join(' · '));
  await p.cdp('Emulation.setDeviceMetricsOverride', {...VIEW, mobile: false});
  const n = (await fs.readdir(lab + '/app/features')).filter(f => f !== '__pycache__').length;
  if (n !== features) throw Error('app/features 파일 수 ' + n + '가 시작본 ' + features + '과 다름 — ZIP을 새로 푼다');
  const state = await fs.readFile(lab + '/.lab_connection.json', 'utf8').then(JSON.parse, () => null);
  if (state) {
-  const label = execFileSync('docker', ['inspect', '--format', '{{index .Config.Labels "hyd.practice.id"}}', state.container], {encoding: 'utf8'}).trim();
-  if (label !== state.id) throw Error('연결 파일과 컨테이너 라벨이 다름 — 지우지 않음');
-  execFileSync('docker', ['rm', '-f', '-v', state.container], {encoding: 'utf8'});
+  // 연결 파일이 가리키는 컨테이너가 이미 없으면(밖에서 지워짐) 지울 것이 없으니 남은 연결 파일만 지운다. 이름이 정확히 같은 컨테이너를 찾고, docker가 응답하지 않으면 그대로 멈춘다
+  const there = execFileSync('docker', ['ps', '-a', '--filter', 'name=^/' + state.container + '$', '--format', '{{.Names}}'], {encoding: 'utf8'}).trim();
+  if (there) {
+   const label = execFileSync('docker', ['inspect', '--format', '{{index .Config.Labels "hyd.practice.id"}}', state.container], {encoding: 'utf8'}).trim();
+   if (label !== state.id) throw Error('연결 파일과 컨테이너 라벨이 다름 — 지우지 않음');
+   execFileSync('docker', ['rm', '-f', '-v', state.container], {encoding: 'utf8'});
+  } else console.log(key + ': 연결 파일의 랩 DB ' + state.container + '는 이미 없음 — 연결 파일만 지운다');
   await fs.rm(lab + '/.lab_connection.json');
  }
  if (restore.length) {   // Windows tar(bsdtar)가 zip을 푼다 — Git의 GNU tar는 D:를 원격 주소로 읽고 zip을 못 푼다
@@ -294,6 +304,17 @@ export async function resetLab(key, {restore = [], top = [], reload = false} = {
   if (k && !(await p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper')].some(w => w.checkVisibility()) || document.querySelectorAll('.terminal-tabs-entry, .single-terminal-tab').length > 0))) break;
   await command('Terminal: Kill All Terminals');
  }
+ // 다른 랩 폴더 창(앞 편 · 시험)의 터미널은 창이 닫혀도 서버의 터미널 호스트(serve-web의 node.exe)가 살려 두어, 화면에 없는 PowerShell이 녹화 내내 돌았다(07 녹화 때 넷).
+ // 이 창의 터미널을 모두 닫은 지금 그 호스트 밑에 남은 셸은 모두 지난 창의 것이라 끈다(서버를 띄운 code-server.cmd는 부모가 code-tunnel.exe라 들지 않는다). 끈 뒤에도 남으면 그 셸을 대며 멈춘다.
+ const 서버셸 = () => JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+  "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $all = @{}; Get-CimInstance Win32_Process | ForEach-Object { $all[$_.ProcessId] = $_ }; " +
+  "$s = @($all.Values | Where-Object { $_.Name -match '^(powershell|pwsh|cmd)\\.exe$' -and $all[$_.ParentProcessId] -and $all[$_.ParentProcessId].Name -eq 'node.exe' -and $all[$_.ParentProcessId].CommandLine -match 'serve-web' } | ForEach-Object { [pscustomobject]@{pid = $_.ProcessId; start = $_.CreationDate.ToString('HH:mm:ss')} }); " +
+  "ConvertTo-Json -Compress -InputObject $s"], {encoding: 'utf8'}).trim() || '[]');
+ const 지난셸 = 서버셸();
+ for (const s of 지난셸) execFileSync('taskkill', ['/PID', String(s.pid), '/T', '/F'], {encoding: 'utf8'});
+ if (지난셸.length) { await p.waitForTimeout(1000); console.log(key + ': 지난 창의 터미널 셸 ' + 지난셸.length + '개를 끔 — ' + 지난셸.map(s => s.start).join(' · ')); }
+ const 남은셸 = 서버셸();
+ if (남은셸.length) throw Error('되돌리기: 웹 VS Code 서버 밑 셸이 남음 — ' + 남은셸.map(s => 'PID ' + s.pid + '(' + s.start + ' 시작)').join(', '));
  if (readme) {
  const r = await p.evaluate(() => { const e = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row .label-name')].find(x => x.textContent.trim() === 'README.md'); const b = e.getBoundingClientRect(); return {x: b.x + b.width / 2, y: b.y + b.height / 2}; });
  await p.mouse.click(r.x, r.y); await focused('explorer', 'README 열기'); await p.keyboard.press('Enter'); await p.waitForTimeout(1500);

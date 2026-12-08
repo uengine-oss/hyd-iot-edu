@@ -26,6 +26,8 @@ export const Browser페이지 = url => /^http:\/\/127\.0\.0\.1:\d+\/browser\//.t
 // 녹화 전(조작 기록 밖): 둘째 페이지를 Browser 주소로 새로 연다 — 학생이 python run.py db를 처음 쳤을 때 뜨는 연결 창(Connect 단추가 보이는 화면)까지.
 export async function Browser열기(c, ctx, labDir) {
  const url = Browser주소(labDir);
+ // 학생이 처음 여는 화면(연결 창)에서 시작한다 — 같은 랩 DB 주소로 앞서 연 Browser는 연결과 지난 결과 카드를 그 주소의 저장소에 기억해, 다시 열면 연결 창 없이 곧바로 붙었다(07 r1208n-wn-01b2)
+ await c.serial(() => ctx.p.cdp('Storage.clearDataForOrigin', {origin: new URL(url).origin, storageTypes: 'all'}));
  await c.serial(() => ctx.p.goto(url));
  await c.serial(() => ctx.p.evaluate(() => localStorage.setItem('queryPinnedTabsTourShown', 'true')));   // 탭 기능 소개 투어를 띄우지 않는다(머리말)
  await c.serial(() => ctx.p.goto(url));

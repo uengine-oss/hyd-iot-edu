@@ -16,10 +16,10 @@
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "설계한 온톨로지를 그래프 DB에 구현하고 검증하기",
-      "version": "v98-practical",
+      "version": "v100-practical",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "0d3cff7d7362d152ee4ae2a08e47df1ff4275838c7f13692bfbf08999294e58f",
+      "sha256": "c68c61a2f77d4831f5fea3a7bcdb3546711339fa661253a9d773dd4a5ebaa453",
       "guide_steps": [
         "폴더 열고 랩 DB 켜기",
         "기대 답 먼저 적기",
@@ -33,7 +33,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "011b448a5c3ff17b26593dfc58ab6856247063ba37c7c8512e8efcc07616da64"
+        "sha256": "70720675ce7ac49c24f55f7a4f72324326c346062149e0ec9e21f1842837f019"
       }
     },
     {
@@ -192,10 +192,10 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "설계한 온톨로지를 그래프 DB에 구현하고 검증하기",
-      "version": "v98-lab",
+      "version": "v100-lab",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "808088187fad2fb4c4361eef059ab9df90b4fe2db4a36f9434d75a446a826af4",
+      "sha256": "5dd4d152a0b546f5923c7cad6c1307317dd638225001087082a9918505075759",
       "guide_steps": [
         "폴더 열고 랩 DB 켜기",
         "기대 답 먼저 적기",
@@ -208,7 +208,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "356d167dee56eae390e9448a86e3cc08c34754aee73327f4494dcccf6ed4681b"
+        "sha256": "6c8d637f294c335b9b02bab0f4c74a4c441685c3b0b2818205387292bce31cde"
       }
     },
     {
