@@ -31,7 +31,9 @@ def candidates(pdf):
             t, prev = text(l), above(l)
             if prev is None or len(t.split()) != 1:
                 continue
-            if any(above(m) is l for m in ls):  # 아래에 같은 글의 줄이 더 있으면 마지막 줄이 아니다
+            # 아래에 같은 글의 줄이 더 있으면 마지막 줄이 아니다. 다만 아래 줄이 글머리표(•)로 시작하면 다음 항목이라,
+            # 이 줄이 앞 항목의 끝줄이다 — 이 단서가 없을 때 5회차 2장 카드의 「안다」 한 낱말 줄을 놓쳤다
+            if any(above(m) is l and not text(m).startswith("•") for m in ls):
                 continue
             p = text(prev)
             if len(p) >= 8 or p.startswith("•"):
@@ -54,6 +56,9 @@ def selftest():
             page.insert_text((40, y), s, fontsize=16)
         page.insert_text((400, 300), "A title line in large font", fontsize=16)
         page.insert_text((400, 318), "caption", fontsize=10)                              # 크기가 달라 같은 글이 아님 — 후보 아님
+        page.insert_font(fontname="F0", fontbuffer=fitz.Font("cjk").buffer)   # 기본 글꼴은 「•」를 「·」로 읽어 내므로, 글머리표를 그대로 읽는 내장 글꼴을 쓴다
+        for x, y, t in ((420, 345, "• Bullet item line wraps"), (436, 363, "lonely"), (420, 381, "• Next bullet item")):
+            page.insert_text((x, y), t, fontsize=16, fontname="F0")               # 글머리표 항목의 끝줄 낱말 하나 — 바로 아래가 다음 항목이어도 후보
         doc.save(pdf)
         if len(sys.argv) > 2:   # --자가시험 <폴더>: 시험 PDF를 남겨 옛 판 도구와 견줄 때
             doc.save(Path(sys.argv[2]) / "시험.pdf")
@@ -62,7 +67,8 @@ def selftest():
     cases = [("가운데 정렬 끝줄 낱말 하나를 잡는다(블록이 줄마다 갈려도)", "alone" in words, got),
              ("왼쪽 정렬 글상자 끝줄 낱말 하나를 잡는다", "word" in words, got),
              ("끝줄이 두 낱말이면 후보가 아니다", "two" not in " ".join(words), got),
-             ("글자 크기가 다른 아래 줄은 같은 글로 잇지 않는다", "caption" not in words, got)]
+             ("글자 크기가 다른 아래 줄은 같은 글로 잇지 않는다", "caption" not in words, got),
+             ("글머리표 항목의 끝줄 낱말 하나를 잡는다(바로 아래가 다음 항목이어도)", "lonely" in words, got)]
     for name, ok, detail in cases:
         print(f"{'통과' if ok else '실패'}: {name}" + ("" if ok else f" — {detail}"))
     bad = sum(not c[1] for c in cases)
