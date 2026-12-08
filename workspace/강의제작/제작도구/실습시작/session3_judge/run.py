@@ -1,7 +1,7 @@
 """명령 하나를 실행하고, 결과를 터미널과 결과 화면(output/result.html)에 보인다.
 
 python run.py                        경보 상황(data/alarm_case.json)의 후보마다 판정하고, 남은 후보를 견줄 성과 표대로 원으로 견준다
-python run.py test                   정답 상황(app/features/expected_cases.csv)마다 판정 기능의 답을 기대 판정 옆에 나란히 보인다
+python run.py test                   기대 답(app/features/expected_cases.csv)마다 판정 기능의 답을 기대 판정 옆에 나란히 보인다
 python run.py --set 셈이름=값         견줄 성과의 환산값을 이번 실행에만 바꿔 본다(표는 그대로). 여럿이면 --set을 거듭 쓴다
 """
 from pathlib import Path

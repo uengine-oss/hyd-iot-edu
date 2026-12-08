@@ -1,14 +1,21 @@
 """성과 셈 — 남은 후보마다 견줄 성과의 양을 세고, 환산값을 곱해 원으로 바꾼다. 미리 만들어 둔 코드 — 고치지 않는다.
 
 산수만 한다. 무엇을 견줄지와 1단위에 몇 원으로 볼지는 app/features/compare_measures.csv가 정한다(환산값이 빈 성과는 원으로 바꾸지 않고 따로 보인다).
-이 코드가 셀 줄 아는 성과(셈 칸의 이름):
-- 못_만든_개수(개): 부하를 낮추면 야간 정비 시간까지 시간당 생산량 × (1 − 새 부하 ÷ 지금 부하) × 남은 시간, 설비를 세우면 시간당 생산량 × 세우는 시간
-- 인터록_여유(℃): 유온 센서 한계(설비 자료 sensors.csv의 TS1 상한) − 예상 유온
+이 코드가 셀 줄 아는 셈(셈 칸의 이름)과 그 셈이 세는 것:
+- 못_만든_개수(개, 잃는 것): 부하를 낮추면 야간 정비 시간까지 시간당 생산량 × (1 − 새 부하 ÷ 지금 부하) × 남은 시간, 설비를 세우면 시간당 생산량 × 세우는 시간.
+  개수는 개 단위로 반올림한다.
+- 설비_복구_시간(시간, 잃는 것): 설비를 세우는 조치면 세워 두는 시간(업무 값의 핀_세척_정지_시간), 아니면 0
+- 정비_작업비(원, 잃는 것): 업무 값의 핀_세척_작업비 — 완화 조치를 골라도 원인(핀 오염)은 남아 쿨러 핀 세척을 정비 요청으로 하므로 어느 후보에나 센다
+- 인터록_여유(℃, 얻는 것 — 클수록 좋다): 유온 센서 한계(설비 자료 sensors.csv의 TS1 상한) − 예상 유온.
+  환산값을 적으면 잃는 돈에서 그만큼 뺀다.
 """
 import csv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# 셈 이름 → (단위, 잃는 것인가) — 얻는 것은 원으로 바꾸면 잃는 돈에서 뺀다
+CALCS = {'못_만든_개수': ('개', True), '설비_복구_시간': ('시간', True), '정비_작업비': ('원', True), '인터록_여유': ('℃', False)}
 
 
 def business():
@@ -33,12 +40,21 @@ def unmade(sop, case, settings, values):
     return values['시간당_생산량'] * (1 - load / now) * case['야간_정비까지_시간']
 
 
-CALCS = {'못_만든_개수': '개', '인터록_여유': '℃'}
+def unit(calc):
+    return CALCS[calc][0]
+
+
+def loss(calc):
+    return CALCS[calc][1]
 
 
 def amount(calc, sop, case, settings, values, forecast):
     if calc == '못_만든_개수':
         return round(unmade(sop, case, settings, values))
+    if calc == '설비_복구_시간':
+        return values['핀_세척_정지_시간'] if settings[sop]['설비_정지'] == '예' else 0
+    if calc == '정비_작업비':
+        return values['핀_세척_작업비']
     if calc == '인터록_여유':
         return round(interlock(case['설비코드']) - forecast[sop], 1)
     raise KeyError(calc)

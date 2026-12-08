@@ -6,9 +6,9 @@
 
 강사처럼: 지금 생성기로 랩 폴더를 연습 폴더에 짓고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건).
 판정은 하지 않는다 — 턴마다 Codex의 답 · 명령 출력을 record.json에 남기고, 끝에 학생 역이 만든 표의 뜻을 숫자로 적는다(summary.json):
-- 05: 마지막 표 넷을 강사 판정 기능(reference/session3_judge_answer.JUDGE)으로 정답 상황마다 판정해 기대 판정과 같은 줄 수, 넣을 수 없는 줄, SOP와 수행 단계 수,
-      「불리한 점」의 대상 — 표가 매뉴얼의 뜻대로 옮겨졌는지(글자가 강사 표와 달라도 된다).
-- 06: 학생 역이 채운 판정 기능으로 정답 상황 시험 · 경보 상황 판정 · 원 순위가 강사 참조(reference/session3_trials.py)와 같은지.
+- 05: 마지막 표 넷을 강사 판정 기능(reference/session3_judge_answer.JUDGE)으로 기대 답마다 판정해 기대 판정과 같은 줄 수, 넣을 수 없는 줄, SOP와 수행 단계 수,
+      「불리한 점은 없나」 규칙 — 표가 매뉴얼의 뜻대로 옮겨졌는지(글자가 강사 표와 달라도 된다).
+- 06: 학생 역이 채운 판정 기능으로 기대 답 시험 · 경보 상황 판정 · 원 순위가 강사 참조(reference/session3_trials.py)와 같은지.
 사람이 이 기록을 읽고 정한다(코딩랩 K-14 — 결과의 뜻으로).
 """
 from pathlib import Path
@@ -35,9 +35,10 @@ PATHS = {
     '05': (C, [('02', ('ask', 'EXPECT', NEW)), ('02', ('run',)), ('03', ('ask', 'FIRST', GO)), ('03', ('run',)), ('04', ('run',)),
                ('05', ('ask', 'REST', GO)), ('05', ('run',)), ('07', ('ask', 'TABLE', GO)), ('07', ('run',)),
                ('09', ('ask', 'WIDEN', GO)), ('09', ('ask', 'WIDEN_FIX', GO)), ('09', ('run',))]),
-    '06': (J, [('02', ('ask', 'JUDGE', NEW)), ('03', ('run', 'test')), ('04', ('run',)), ('05', ('ask', 'INTERLOCK', GO)), ('05', ('run',)),
-               ('06', ('ask', 'MEASURES', GO)), ('06', ('ask', 'PICK', GO)), ('06', ('run',)),
-               ('08', ('run', '--set', '못_만든_개수=500')), ('08', ('run', '--set', '못_만든_개수=3000')), ('08', ('run',))]),
+    '06': (J, [('02', ('ask', 'JUDGE', NEW)), ('03', ('run', 'test')), ('04', ('run',)),
+               ('05', ('ask', 'INTERLOCK_EXPECT', GO)), ('05', ('run', 'test')), ('06', ('ask', 'INTERLOCK', GO)), ('06', ('run', 'test')), ('06', ('run',)),
+               ('07', ('ask', 'MEASURES', GO)), ('07', ('ask', 'PICK', GO)), ('07', ('run',)),
+               ('09', ('run', '--set', '못_만든_개수=500')), ('09', ('run', '--set', '못_만든_개수=3000')), ('09', ('run',))]),
 }
 
 
@@ -69,11 +70,11 @@ def meaning05(lab, out):
         shutil.copy(lab / 'app/features' / name, probe / 'app/features' / name)
     (probe / 'app/features/judge.py').write_text(REF.JUDGE, encoding='utf-8', newline='')
     code, text = command(probe, 'test')
-    (out / '05_뜻_정답상황.txt').write_text(text, encoding='utf-8')
+    (out / '05_뜻_기대답.txt').write_text(text, encoding='utf-8')
     got = verdicts(text)
     shown = command(lab)[1]
     rules = (lab / 'app/features/rules.csv').read_text(encoding='utf-8')
-    return {'정답 상황 줄': len(got), '기대 판정과 같은 줄': sum(v[0] == v[1] for v in got.values()),
+    return {'기대 답 줄': len(got), '기대 판정과 같은 줄': sum(v[0] == v[1] for v in got.values()),
             '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]},
             '넣을 수 없는 줄 알림': '넣을 수 없는 줄' in shown, '알아 둘 것': '알아 둘 것' in shown,
             'SOP 카드': shown.count('(수행 단계 '), '수행 단계 수': [l.strip() for l in shown.splitlines() if '(수행 단계 ' in l],
@@ -84,7 +85,7 @@ def meaning06(lab):
     out = {}
     code, text = command(lab, 'test')
     got = verdicts(text)
-    out['정답 상황'] = {'줄': len(got), '같은 줄': sum(v[0] == v[1] for v in got.values()), '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]}}
+    out['기대 답'] = {'줄': len(got), '같은 줄': sum(v[0] == v[1] for v in got.values()), '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]}}
     code, text = command(lab)
     out['경보 상황 판정'] = {k: v[0] for k, v in judged(text).items()}
     out['원 순위'] = ranking(text)

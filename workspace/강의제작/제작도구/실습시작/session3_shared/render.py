@@ -108,6 +108,8 @@ def lines(blocks):
             widths = [min(28, max([width(c)] + [width(r[i]) for r in b['rows']])) for i, c in enumerate(b['columns'])]
             for row in [b['columns']] + b['rows']:
                 out.append('  ' + ' | '.join(pad(str(v)[:40], w) for v, w in zip(row, widths)))
+            if b.get('note'):
+                out.append(f'  ({b["note"]})')
         elif kind == 'card':
             out.append(f'- {b["title"]}' + (f' ({b["meta"]})' if b.get('meta') else ''))
             out += [f'    {slot}: {text}' for slot, text, _ in b['rows']]

@@ -3,10 +3,11 @@
 app/features/ · data/의 CSV를 읽는다. 맨 윗줄 #은 그 파일에 무엇이 들어가는지 적은 줄이라 건너뛴다.
 넣을 수 없는 줄은 버리지 않고 그 자리(파일:줄)와 까닭을 쉬운 말로 모아 알린다.
 적은 꼴이 조금 달라도 뜻이 분명하면 그 뜻으로 읽고, 어떻게 읽었는지를 「알아 둘 것」으로 알린다:
-- 조치 · 대상 칸은 SOP 번호(SOP-COOL-11 같은)만 찾아 읽는다 — 이름을 함께 적어도, 여럿을 쉼표나 · 로 이어도 된다.
+- 조치 칸과 조건의 조치 값은 SOP 번호(SOP-COOL-11 같은)만 찾아 읽는다 — 이름을 함께 적어도 된다.
 - 시간 칸은 비우면 0시간, 「30시간」 · 「30 h」처럼 단위를 붙여도 그 수로 읽는다.
 - 조건은 「입력 연산자 값」이고 여럿이면 ;로 잇는다(모두 맞아야 그 규칙이 맞는다). 「그리고」 · and · &로 이어도,
   == · ≥ · ≤ · ≠로 써도, 값에 따옴표나 단위(h · 시간 · ℃)를 붙여도 같은 뜻으로 읽는다.
+- 결정표 한 칸에 값을 여럿 적은 것(「원격 수동, 현장 제어」)은 「그 가운데 하나」(또는)로, 「-」는 그 입력이 무엇이든 상관없다는 뜻으로 읽는다.
 """
 from pathlib import Path
 import csv
@@ -22,8 +23,10 @@ COLUMNS = {
     'expected_cases.csv': ['번호', '상황', '운전_모드', '조치', '팬100_연속_시간', '기대_판정', '근거_문장'],
     'sop_table.csv': ['SOP', '칸', '순서', '내용', '근거_문장'],
     'decisions.csv': ['결정', '물음', '입력_데이터', '여러_규칙이_맞을_때'],
-    'rules.csv': ['결정', '규칙', '조건', '대상', '판정', '감점액', '근거_문장'],
+    'rules.csv': ['결정', '규칙', '조건', '판정', '감점액', '근거_문장'],
 }
+# 있어도 되고 없어도 되는 칸(맨 뒤에) — 기대 답에 예상 유온을 적을 때
+OPTIONAL = {'expected_cases.csv': ['예상_유온']}
 
 # SOP 표의 칸 — 이 차례로 카드에 보인다. 순서 칸은 수행 단계에만 쓴다.
 SLOTS = ['이름', '적용_대상', '구성_요소', '조치_종류', '완화_근본', '없애는_원인', '담당_역할', '작업_전제_조건',
@@ -32,11 +35,13 @@ CHOICES = {'조치_종류': ('원격 조치', '정비 요청'), '완화_근본':
 # SOP마다 한 줄만 두는 칸 — 나머지(작업_전제_조건 · 안전_조건 · 준비사항 · 금지_사항 · 완료_확인_기준)는 여럿이면 한 줄에 하나씩, 수행 단계는 순서마다 한 줄
 SINGLE = ('이름', '적용_대상', '구성_요소', '조치_종류', '완화_근본', '없애는_원인', '담당_역할')
 
-# 결정표가 볼 수 있는 입력과 그 값(글자 값은 고를 수 있는 값, 수 값은 단위)
-INPUTS = {'운전_모드': ('원격 자동', '원격 수동', '현장 제어'), '조치_종류': CHOICES['조치_종류'],
+# 결정표가 볼 수 있는 입력과 그 값(글자 값은 고를 수 있는 값, 조치는 SOP 번호, 수 값은 단위)
+INPUTS = {'운전_모드': ('원격 자동', '원격 수동', '현장 제어'), '조치': 'SOP', '조치_종류': CHOICES['조치_종류'],
           '팬100_연속_시간': 'h', '예상_유온': '℃'}
 VERDICTS = ('허용', '제외', '감점')
-POLICIES = {'priority': 'Priority', 'collect': 'Collect'}
+POLICIES = {'unique': 'Unique', 'priority': 'Priority', 'collect': 'Collect'}
+ANY = ('-', '—', '상관없음', '아무거나')       # 결정표에서 「이 입력은 무엇이든 상관없다」
+VALUES = re.compile(r'\s*(?:,|\||또는|\sor\s)\s*')    # 한 칸에 적은 여러 값(그 가운데 하나)
 SOP_ID = re.compile(r'SOP-[A-Z]+-\d+')
 CONDITION = re.compile(r'^\s*(\S+?)\s*(!=|<=|>=|=|<|>)\s*(.+?)\s*$')
 JOINS = re.compile(r'\s*(?:;|&&|&|\s그리고\s|\sand\s|\sAND\s)\s*')     # 조건 여럿을 잇는 말
@@ -61,8 +66,8 @@ def short(path):
     return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name
 
 
-def read(path, columns):
-    """CSV 하나 → [(줄 번호, {칸: 값})]. 파일이 없거나 칸 이름이 다르면 그 자리를 들고 멈춘다."""
+def read(path, columns, optional=()):
+    """CSV 하나 → [(줄 번호, {칸: 값})]. 파일이 없거나 칸 이름이 다르면 그 자리를 들고 멈춘다. optional은 맨 뒤에 있어도 되는 칸(없으면 빈 값)."""
     path = Path(path)
     if not path.exists():
         raise Stop(f'{short(path)} 파일이 없습니다')
@@ -77,8 +82,11 @@ def read(path, columns):
     if head == len(lines):
         raise Stop(f'{short(path)}에 칸 이름 줄이 없습니다')
     names = [h.strip() for h in next(csv.reader([lines[head]]))]
-    if names != columns:
-        raise Stop(f'{short(path)}:{head + 1} 칸 이름 줄이 다릅니다 — 있어야 할 칸: {", ".join(columns)} / 적힌 칸: {", ".join(names)}')
+    extra = names[len(columns):]
+    if names[:len(columns)] != columns or extra != list(optional[:len(extra)]):
+        more = f' (맨 뒤에 {", ".join(optional)}를 더해도 됩니다)' if optional else ''
+        raise Stop(f'{short(path)}:{head + 1} 칸 이름 줄이 다릅니다 — 있어야 할 칸: {", ".join(columns)}{more} / 적힌 칸: {", ".join(names)}')
+    columns = names
     rows = []
     reader = csv.reader(io.StringIO('\n'.join(lines[head + 1:]) + '\n'))
     for values in reader:
@@ -88,7 +96,7 @@ def read(path, columns):
         if len(values) > len(columns):      # 맨 끝 글 칸에 따옴표 없이 쉼표가 들어간 줄 — 그 칸의 글로 이어 읽는다
             values = values[:len(columns) - 1] + [','.join(values[len(columns) - 1:])]
         values = values + [''] * (len(columns) - len(values))
-        rows.append((line, {c: v.strip() for c, v in zip(columns, values)}))
+        rows.append((line, {**{c: '' for c in optional}, **{c: v.strip() for c, v in zip(columns, values)}}))
     return rows
 
 
@@ -104,7 +112,7 @@ def split(text, mark='|'):
 
 
 def sop_ids(text):
-    """조치 · 대상 칸의 글에서 SOP 번호만 차례대로(겹치면 한 번)."""
+    """조치 칸 · 조건의 조치 값에서 SOP 번호만 차례대로(겹치면 한 번)."""
     return list(dict.fromkeys(SOP_ID.findall(str(text))))
 
 
@@ -124,7 +132,9 @@ def unquote(value):
 
 
 def parse_condition(text):
-    """조건 글 → ([(입력, 연산자, 값)], [알릴 말], 다르게 적은 꼴을 읽은 표준 꼴 또는 빈 글). 수 입력의 값은 수로 바꾼다. 조건은 모두 맞아야 그 규칙이 맞는다."""
+    """조건 글 → ([(입력, 연산자, 값)], [알릴 말], 다르게 적은 꼴을 읽은 표준 꼴 또는 빈 글). 조건은 모두 맞아야 그 규칙이 맞는다.
+    글자 입력(운전_모드 · 조치 · 조치_종류)의 값은 고를 수 있는 값의 튜플 — = 는 그 가운데 하나면, != 는 어느 것도 아니면 맞는다. 수 입력의 값은 수.
+    값이 「-」인 조건은 그 입력이 무엇이든 상관없다는 뜻이라 tests에 넣지 않는다."""
     tests, problems, canon = [], [], []
     for part in [p for p in JOINS.split(f' {text} ') if p.strip()]:
         for other, same in SAME_OPS:
@@ -137,21 +147,30 @@ def parse_condition(text):
         kind = INPUTS.get(name)
         if kind is None:
             problems.append(f'조건의 입력 「{name}」{josa(name, "을를")} 모릅니다 — 쓸 수 있는 입력: {", ".join(INPUTS)}')
-        elif isinstance(kind, tuple):
+        elif value in ANY:
+            if op == '=':
+                canon.append(f'{name} = {value}')
+            else:
+                problems.append(f'「{name}」의 「{value}」(무엇이든 상관없음)는 = 로 적습니다 — 지금 「{part.strip()}」')
+        elif isinstance(kind, tuple) or kind == 'SOP':
+            values = sop_ids(value) if kind == 'SOP' else [unquote(v) for v in VALUES.split(value) if v.strip()]
+            odd = [] if kind == 'SOP' else [v for v in values if v not in kind]
             if op not in ('=', '!='):
                 problems.append(f'「{name}」{josa(name, "은는")} 글자 값이라 = 나 != 로만 견줍니다')
-            elif value not in kind:
-                problems.append(f'「{name}」의 값 「{value}」{josa(value, "은는")} 없는 값입니다 — 있는 값: {", ".join(kind)}')
+            elif kind == 'SOP' and not values:
+                problems.append(f'조치 값 「{value}」에서 SOP 번호(SOP-COOL-11 같은)를 찾지 못했습니다')
+            elif odd:
+                problems.append(f'「{name}」의 값 「{odd[0]}」{josa(odd[0], "은는")} 없는 값입니다 — 있는 값: {", ".join(kind)}')
             else:
-                tests.append((name, op, value))
-                canon.append(f'{name} {op} {value}')
+                tests.append((name, op, tuple(values)))
+                canon.append(f'{name} {op} {", ".join(values)}')
         elif number(value) is None:
             problems.append(f'「{name}」{josa(name, "은는")} 수로 견주는데 「{value}」{josa(value, "은는")} 수가 아닙니다')
         else:
             tests.append((name, op, number(value)))
             canon.append(f'{name} {op} {number(value):g}')
-    if not tests and not problems:
-        problems.append('조건이 비어 있습니다')
+    if not canon and not problems:
+        problems.append('조건이 비어 있습니다 — 어느 입력이든 상관없는 규칙이면 「입력 = -」로 적습니다')
     plain = re.sub(r'\s+', ' ', str(text)).strip()
     read_as = '; '.join(canon)
     return tests, problems, ('' if problems or read_as.replace(' ', '') == plain.replace(' ', '') else read_as)
@@ -163,9 +182,9 @@ def policy(text):
 
 def load_criteria(folder):
     """조치 기준 표 넷을 읽고 뜻을 확인한다 → (표 묶음 {파일: [(줄, 줄 값)]}, 알림 [(자리, 까닭)], 알아 둘 것 [(자리, 읽은 꼴)]).
-    정답 상황 줄에는 읽은 SOP 번호(_sop)와 시간(_h)을 더하고, 규칙 줄의 대상은 SOP 번호를 |로 이은 꼴로 바꿔 둔다."""
+    기대 답 줄에는 읽은 SOP 번호(_sop) · 시간(_h) · 예상 유온(_t, 비우면 None)을, 규칙 줄에는 읽은 조건(tests — parse_condition)을 더해 둔다."""
     folder = Path(folder)
-    tables = {name: read(folder / name, cols) for name, cols in COLUMNS.items()}
+    tables = {name: read(folder / name, cols, OPTIONAL.get(name, ())) for name, cols in COLUMNS.items()}
     at = lambda name, line: f'{short(folder / name)}:{line}'
     problems, notes, seen = [], [], {}
     for line, r in tables['expected_cases.csv']:
@@ -179,8 +198,9 @@ def load_criteria(folder):
             problems.append((here, f'팬100_연속_시간 「{r["팬100_연속_시간"]}」{josa(r["팬100_연속_시간"], "을를")} 시간 수로 읽지 못했습니다'))
         elif said:
             notes.append((here, f'팬100_연속_시간 — {said}'))
-    if any(r['조치'].strip() != r['_sop'] for _, r in tables['expected_cases.csv'] if r['_sop']):
-        notes.append((short(folder / 'expected_cases.csv'), '조치 칸은 SOP 번호로 찾았습니다(번호 뒤의 이름은 보이기만 합니다)'))
+        r['_t'] = number(r['예상_유온']) if r['예상_유온'].strip() else None     # 비우면 모름
+        if r['예상_유온'].strip() and r['_t'] is None:
+            problems.append((here, f'예상_유온 「{r["예상_유온"]}」{josa(r["예상_유온"], "을를")} ℃ 수로 읽지 못했습니다(모르면 비워 둡니다)'))
     for line, r in tables['sop_table.csv']:
         here = at('sop_table.csv', line)
         if not SOP_ID.fullmatch(r['SOP']):
@@ -204,7 +224,7 @@ def load_criteria(folder):
         here = at('decisions.csv', line)
         decided[r['결정']] = r
         if not policy(r['여러_규칙이_맞을_때']):
-            problems.append((here, f'여러 규칙이 맞을 때는 Priority(제외 먼저) 또는 Collect(맞는 것 모두)입니다 — 「{r["여러_규칙이_맞을_때"]}」'))
+            problems.append((here, f'여러 규칙이 맞을 때는 Unique(하나만 맞음) · Priority(제외 먼저) · Collect(맞는 것 모두) 가운데 하나입니다 — 「{r["여러_규칙이_맞을_때"]}」'))
         for name in re.split(r'\s*[|,·/]\s*', r['입력_데이터'].strip()):
             if name and name not in INPUTS:
                 problems.append((here, f'입력 데이터 「{name}」{josa(name, "을를")} 모릅니다 — 쓸 수 있는 입력: {", ".join(INPUTS)}'))
@@ -213,17 +233,13 @@ def load_criteria(folder):
         here = at('rules.csv', line)
         if r['결정'] not in decided:
             problems.append((here, f'결정 「{r["결정"]}」{josa(r["결정"], "이가")} decisions.csv에 없습니다'))
-        _, said, read_as = parse_condition(r['조건'])
+        tests, said, read_as = parse_condition(r['조건'])
         problems += [(here, text) for text in said]
         if read_as:
             notes.append((here, f'조건 「{r["조건"]}」{josa(r["조건"], "을를")} 이렇게 읽었습니다 — 「{read_as}」'))
-        targets = sop_ids(r['대상'])
-        if r['대상'].strip() and not targets:
-            problems.append((here, f'대상 「{r["대상"]}」에서 SOP 번호(SOP-COOL-11 같은)를 찾지 못했습니다 — 모든 조치면 비워 둡니다'))
-        elif r['대상'].strip() != '|'.join(targets):
-            notes.append((here, f'대상 「{r["대상"]}」{josa(r["대상"], "을를")} SOP 번호로 읽었습니다 — {" · ".join(targets)}'))
-            r['대상'] = '|'.join(targets)
-        problems += [(here, f'대상 {s}{josa(s, "이가")} SOP 표에 없습니다') for s in targets if s not in sops]
+        r['tests'] = tests
+        named = [s for name, _, values in tests if name == '조치' for s in values]
+        problems += [(here, f'조건의 조치 {s}{josa(s, "이가")} SOP 표에 없습니다') for s in named if s not in sops]
         if r['판정'] not in VERDICTS:
             problems.append((here, f'판정 칸에는 {" · ".join(VERDICTS)} 가운데 하나를 적습니다 — 지금 「{r["판정"]}」'))
         if r['판정'] == '감점' and number(r['감점액']) is None:

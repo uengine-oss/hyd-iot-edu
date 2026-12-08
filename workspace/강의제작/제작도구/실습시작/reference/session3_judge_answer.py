@@ -2,33 +2,42 @@
 
 JUDGE는 app/features/judge.py 자리에 그대로 넣는 글이고, MEASURES는 compare_measures.csv의 줄이다.
 다른 맞는 판(ALT_JUDGE)은 같은 뜻을 다른 짜임으로 쓴 것 — 제공 코드가 판이 달라도 같은 판정을 보이는지 시험 ①에 쓴다.
+규칙의 tests에서 글자 입력(운전_모드 · 조치 · 조치_종류)의 값은 튜플이다 — = 는 그 가운데 하나면, != 는 어느 것도 아니면 맞는다.
 """
 
 JUDGE = '''"""판정 기능 — 조치 하나를 결정표로 판정한다(강사 판)."""
-OPS = {'=': lambda a, b: a == b, '!=': lambda a, b: a != b, '<': lambda a, b: a < b,
-       '<=': lambda a, b: a <= b, '>': lambda a, b: a > b, '>=': lambda a, b: a >= b}
+
+
+def holds(op, actual, value):
+    """조건 하나 — 글자 입력의 값은 튜플(그 가운데 하나면 = 가 맞는다), 수 입력은 수."""
+    if isinstance(value, tuple):
+        return actual in value if op == '=' else actual not in value
+    return {'=': lambda: actual == value, '!=': lambda: actual != value, '<': lambda: actual < value,
+            '<=': lambda: actual <= value, '>': lambda: actual > value, '>=': lambda: actual >= value}[op]()
 
 
 def judge(sop, facts, decisions, rules):
     excluded, penalties, allowed, unknown = [], [], [], []
     for d in decisions:
-        mine = [r for r in rules if r['결정'] == d['결정'] and (not r['대상'] or sop in [x.strip() for x in r['대상'].split('|')])]
         matched = []
-        for r in mine:
+        for r in [r for r in rules if r['결정'] == d['결정']]:
             missing = [name for name, _, _ in r['tests'] if name not in facts]
             if missing:
                 unknown.append(f"{d['결정']} {r['규칙']}({', '.join(missing)})")
                 continue
-            if all(OPS[op](facts[name], value) for name, op, value in r['tests']):
+            if all(holds(op, facts[name], value) for name, op, value in r['tests']):
                 matched.append(r)
         policy = d['여러_규칙이_맞을_때'].split('(')[0].strip().lower()
         if policy == 'priority':
             chosen = [r for r in matched if r['판정'] == '제외'][:1] or matched[:1]
-            if d['결정'] == '지금 해도 되나' and not chosen:
-                return {'판정': '판정할 수 없음', '감점액': 0, '맞은_규칙': [], '근거_문장': [],
-                        '까닭': '모르는 값이 있어 판정하지 않았다: ' + ', '.join(unknown) if unknown else f"「{d['결정']}」에 맞는 규칙이 없다"}
+        elif policy == 'unique' and len(matched) > 1:
+            return {'판정': '판정할 수 없음', '감점액': 0, '맞은_규칙': [], '근거_문장': [],
+                    '까닭': f"「{d['결정']}」은 Unique인데 규칙이 둘 넘게 맞았다"}
         else:
             chosen = matched
+        if d['결정'] == '지금 해도 되나' and not chosen:
+            return {'판정': '판정할 수 없음', '감점액': 0, '맞은_규칙': [], '근거_문장': [],
+                    '까닭': '모르는 값이 있어 판정하지 않았다: ' + ', '.join(unknown) if unknown else f"「{d['결정']}」에 맞는 규칙이 없다"}
         for r in chosen:
             {'제외': excluded, '감점': penalties, '허용': allowed}[r['판정']].append(r)
     if unknown and not excluded:
@@ -56,15 +65,18 @@ def check(rule, facts):
     names = [name for name, _, _ in rule['tests'] if name not in facts]
     if names:
         return names
-    return all(COMPARE[op](facts[name], value) for name, op, value in rule['tests'])
+    for name, op, value in rule['tests']:
+        ok = (facts[name] in value) == (op == '=') if isinstance(value, tuple) else COMPARE[op](facts[name], value)
+        if not ok:
+            return False
+    return True
 
 
 def judge(sop, facts, decisions, rules):
     picked, missing = [], []
     for decision in decisions:
-        targets = lambda r: not r['대상'] or sop in [x.strip() for x in r['대상'].split('|')]
         hits = []
-        for rule in [r for r in rules if r['결정'] == decision['결정'] and targets(r)]:
+        for rule in [r for r in rules if r['결정'] == decision['결정']]:
             got = check(rule, facts)
             if isinstance(got, list):
                 missing.append(f"{rule['결정']} {rule['규칙']}: {', '.join(got)}")
@@ -72,9 +84,9 @@ def judge(sop, facts, decisions, rules):
                 hits.append(rule)
         if decision['여러_규칙이_맞을_때'].lower().startswith('priority'):
             hits = sorted(hits, key=lambda r: WEIGHT[r['판정']])[:1]
-            if not hits and decision['결정'] == '지금 해도 되나':
-                why = ('모르는 값이 있어 판정하지 않았다: ' + ' / '.join(missing)) if missing else '「지금 해도 되나」에 맞는 규칙이 없다'
-                return {'판정': '판정할 수 없음', '감점액': 0, '맞은_규칙': [], '근거_문장': [], '까닭': why}
+        if not hits and decision['결정'] == '지금 해도 되나':
+            why = ('모르는 값이 있어 판정하지 않았다: ' + ' / '.join(missing)) if missing else '「지금 해도 되나」에 맞는 규칙이 없다'
+            return {'판정': '판정할 수 없음', '감점액': 0, '맞은_규칙': [], '근거_문장': [], '까닭': why}
         picked += hits
     verdicts = {r['판정'] for r in picked}
     if '제외' in verdicts:
@@ -91,21 +103,31 @@ def judge(sop, facts, decisions, rules):
             '근거_문장': [r['근거_문장'] for r in picked], '까닭': why}
 '''
 
-# 다른 맞는 05 표(학생이 자기 05 결과로 바꿔 넣는 경우): 결정 차례를 바꾸고(불리한 점을 먼저), 「원격 자동이 아니면 제외」를
-# 운전 모드마다 두 줄로 나눈 판. 판정 기능은 결정의 차례나 줄 나눔에 기대지 않아야 하므로 정답 상황 여섯이 강사 표와 같은 판정이어야 한다.
+REMOTE_RULE = '원격 조치(SOP-COOL-11~13)는 REMOTE_AUTO가 아닐 때 쓰지 않는다.'
+INTERLOCK = '이 상태로 두면 인터록 65 ℃에서 설비가 서고, 고온 운전은 씰과 작동유 수명을 줄인다.'
+
+# 다른 맞는 05 표(학생이 자기 05 결과로 바꿔 넣는 경우): 결정 차례를 바꾸고(불리한 점은 없나를 먼저), 「원격 자동이 아니면 제외」를
+# 운전 모드마다 두 줄로 나눈 판. 판정 기능은 결정의 차례나 줄 나눔에 기대지 않아야 하므로 기대 답 여섯이 강사 표와 같은 판정이어야 한다.
 ALT_DECISIONS = [
-    ('불리한 점', '해도 되는 조치 가운데 손해를 안고 해야 하는 것은?', '팬100_연속_시간', 'Collect(맞는 것 모두)'),
+    ('불리한 점은 없나', '해도 되는 조치 가운데 손해를 안고 해야 하는 것은?', '조치|팬100_연속_시간', 'Collect(맞는 것 모두)'),
     ('지금 해도 되나', '이 조치를 지금 운전 모드에서 해도 되는가?', '운전_모드|조치_종류', 'Priority(제외 먼저)'),
 ]
 ALT_RULE2_SPLIT = [
-    ('지금 해도 되나', '2', '운전_모드 = 원격 수동; 조치_종류 = 원격 조치', '', '제외', '', '원격 조치(SOP-COOL-11~13)는 REMOTE_AUTO가 아닐 때 쓰지 않는다.'),
-    ('지금 해도 되나', '5', '운전_모드 = 현장 제어; 조치_종류 = 원격 조치', '', '제외', '', '원격 조치(SOP-COOL-11~13)는 REMOTE_AUTO가 아닐 때 쓰지 않는다.'),
+    ('지금 해도 되나', '2', '운전_모드 = 원격 수동; 조치_종류 = 원격 조치', '제외', '', REMOTE_RULE),
+    ('지금 해도 되나', '5', '운전_모드 = 현장 제어; 조치_종류 = 원격 조치', '제외', '', REMOTE_RULE),
 ]
 
-INTERLOCK_RULE = ('지금 해도 되나', '4', '예상_유온 >= 65', '', '제외', '',
-                  '이 상태로 두면 인터록 65 ℃에서 설비가 서고, 고온 운전은 씰과 작동유 수명을 줄인다.')
+INTERLOCK_RULE = ('지금 해도 되나', '4', '예상_유온 >= 65', '제외', '', INTERLOCK)
+# 인터록 규칙을 더하기 전에 먼저 적는 기대 답 — 예상 유온 칸(1~6은 인터록과 먼 FAR ℃)과 7번
+INTERLOCK_CASE = ('7', '팬을 30시간째 최대로 돌린 채 팬 최대 운전과 부하 80 %, 예상 유온 67 ℃', '원격 자동', 'SOP-COOL-12 팬 최대 운전과 부하 80 %',
+                  '30', '제외', INTERLOCK, '67')
+FAR = '50'
+# 값을 모를 때 — 학생이 정한 「모르면 판정하지 않음」이 도는지 보는 기대 답
+UNKNOWN_CASE = ('8', '팬을 30시간째 최대로 돌린 채 팬 최대 운전과 부하 80 %, 예상 유온을 모름', '원격 자동', 'SOP-COOL-12 팬 최대 운전과 부하 80 %',
+                '30', '판정할 수 없음', '', '')
 
 MEASURES = [
     ('생산 차질', '내부 프로세스', '못_만든_개수', '1667', '한 개를 못 만들면 그 개의 생산 가치를 잃는다 — 시간당 생산 가치 50만 원 ÷ 시간당 생산량 300개'),
-    ('인터록 여유', '내부 프로세스', '인터록_여유', '', '인터록 한계까지의 거리는 안전이라 돈과 맞바꾸지 않고 따로 본다'),
+    ('안전(인터록 여유)', '내부 프로세스', '인터록_여유', '',
+     '넘으면 안 되는 인터록 선은 판단 규칙으로 이미 걸렀고, 남은 여유는 ℃당 몇 원으로 칠 근거가 없어 원으로 바꾸지 않고 따로 본다'),
 ]
