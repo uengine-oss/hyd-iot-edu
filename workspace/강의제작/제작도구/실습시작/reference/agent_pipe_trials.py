@@ -1,0 +1,533 @@
+"""에이전트 배관(lab_agent.py) 시험 — 실제 중계 대신 이 PC의 가짜 중계(OpenAI 호환 /chat/completions 흉내)로 돌린다. 돈이 들지 않는다.
+
+    PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/실습시작/reference/agent_pipe_trials.py --out <새 폴더> [--pipe <lab_agent.py>]
+
+- 시험 랩(창고 재고를 묻는 작은 랩 — 쿨러 자료와 상관없는 자료로 배관이 일반인지도 본다)을 --out 아래에 만들고, 학생 조건
+  (UTF-8 모드 꺼짐 · cp949 파이프 — session2_project_trials.STUDENT)으로 `python run.py …`를 실제로 돌려 출력 · 실행 기록 · 결과 화면을 본다.
+- 가짜 중계는 정해 둔 tool_calls를 돌려주고, 받은 요청이 OpenAI 꼴(assistant tool_calls 뒤에 그 id마다 tool 메시지)인지 엄격하게 본다.
+  오류 꼴(401 · 모델 거절 · 예산 · 429 · 503 · 연결 끊김 · 알아볼 수 없는 답 · id 없는 도구 요청 · 키가 든 오류 글)도 흉내 낸다.
+- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 넷을 만들어 돌린다).
+- 이 시험의 통과는 「배관이 OpenAI 꼴 도구 호출을 맞게 다룬다」까지다. 실제 강의 중계(LiteLLM)와 수업 모델이 도구 호출을 받는지는 재지 않는다.
+결과: <out>/결과.json(항목마다 통과 · 실패와 까닭), 시험 랩과 출력은 <out>/ 아래.
+"""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import argparse
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+HERE = Path(__file__).resolve().parent
+PIPE = HERE.parent / 'lab_agent.py'
+sys.path.insert(0, str(HERE.parent))
+from lab_frame import UTF8_OUT                      # noqa: E402 — 학생 run.py 머리와 같은 줄
+
+KEY = 'sk-pipetest-0123456789abcdef'                # 가짜 중계만 받는 시험 키(실제 키가 아니다)
+MODEL = 'test-model'
+STUDENT = {'PYTHONUTF8': '0', 'PYTHONIOENCODING': 'cp949', 'PYTHONWARNDEFAULTENCODING': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
+INSTRUCTIONS = '<!-- 에이전트가 매번 받는 지시를 적는 곳 -->\n창고 담당을 돕는다. 도구로 재고를 확인하고 짧게 답한다.\n'
+
+TOOLS = '''"""창고 일을 돕는 도구들 — 배관 시험용."""
+from json import dumps            # 가져온 함수는 도구가 아니다
+from typing import Literal
+
+STOCK = {'bolt': 12, 'nut': 0}
+
+
+def _helper():
+    """밑줄로 시작하는 함수는 도구가 아니다."""
+    return 1
+
+
+def lookup_stock(item: str, warehouse: Literal['east', 'west'] = 'east') -> dict:
+    """창고에서 물건 하나의 재고 수를 찾아 돌려준다.
+
+    물건 이름은 영어 소문자로 넣는다.
+
+    Args:
+        item: 찾을 물건 이름.
+        warehouse: 어느 창고에서 찾을지.
+            넣지 않으면 동쪽 창고.
+
+    Returns:
+        재고 수와 창고.
+    """
+    if item not in STOCK:
+        return {'item': item, 'found': False, 'known': sorted(STOCK)}
+    return {'item': item, 'count': STOCK[item], 'warehouse': warehouse, 'note': '<b>x</b>'}
+
+
+def add_numbers(values: list[float], label: str | None = None) -> float:
+    """숫자 목록을 더한다.
+
+    Args:
+        values: 더할 숫자들.
+        label: 붙일 이름(없어도 된다).
+    """
+    return sum(values)
+
+
+def explode(reason: str = 'boom') -> str:
+    """일부러 멈추는 도구(시험용).
+
+    Args:
+        reason: 멈출 때 적을 까닭.
+    """
+    raise RuntimeError('도구 안에서 일부러 낸 오류: ' + reason)
+'''
+
+ALARMS = 'alarm_id,asset,time,kind\nA1,W-1,2026-01-01T01:00:00,재고 문의\nA2,W-1,2026-01-01T02:00:00,합계 문의\nA3,W-2,2026-01-01T03:00:00,두 가지 문의\n'
+EXPECTED = '# 기대 답 — 경보마다 한 줄\nalarm_id,기대 답,근거\nA1,볼트 재고 12개,창고 기록 lookup_stock\n'
+
+# 깨뜨린 도구 파일 — (이름, 파일 글, 출력에 꼭 있어야 하는 「파일:줄 — 함수」 글들)
+BROKEN = {
+    'no_docstring': ('def find(x: str) -> str:\n    return x\n', ['tools.py:1 — find', 'docstring']),
+    'arg_not_documented': ('def find(x: str, n: int = 1) -> str:\n    """찾는다.\n\n    Args:\n        x: 찾을 것.\n    """\n    return x\n',
+                           ['tools.py:2 — find', '인자 n의 뜻이 없습니다']),
+    'no_type_hint': ('def find(x) -> str:\n    """찾는다.\n\n    Args:\n        x: 찾을 것.\n    """\n    return x\n', ['tools.py:1 — find', '타입 힌트가 없습니다']),
+    'unsupported_type': ('def find(x: tuple) -> str:\n    """찾는다.\n\n    Args:\n        x: 찾을 것.\n    """\n    return x\n', ['tools.py:1 — find', '바꿀 수 없습니다']),
+    'korean_name': ('def 찾기(x: str) -> str:\n    """찾는다.\n\n    Args:\n        x: 찾을 것.\n    """\n    return x\n', ['tools.py:1 — 찾기', '영문']),
+    'extra_arg_doc': ('def find(x: str) -> str:\n    """찾는다.\n\n    Args:\n        x: 찾을 것.\n        y: 없는 인자.\n    """\n    return x\n',
+                      ['tools.py:2 — find', 'y는 함수에 없는 인자']),
+    'syntax_error': ('def find(x: str) -> str\n    return x\n', ['tools.py:1 — 파이썬 문법']),
+    'two_problems': ('def a(x) -> str:\n    """하나.\n\n    Args:\n        x: 값.\n    """\n\n\ndef b(y: str):\n    return y\n',
+                     ['tools.py:1 — a', 'tools.py:9 — b']),
+    'bad_args_line': ('def find(x: str) -> str:\n    """찾는다.\n\n    Args:\n        x 찾을 것\n    """\n    return x\n', ['tools.py:5 — find', '읽지 못했습니다']),
+}
+
+
+# ───────────── 가짜 중계 ─────────────
+def tool_reply(step, calls, text=None):
+    out = []
+    for i, (name, args) in enumerate(calls):
+        out.append({'id': f'c{step}_{i}', 'type': 'function', 'function': {'name': name, 'arguments': args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)}})
+    return {'role': 'assistant', 'content': text, 'tool_calls': out}
+
+
+SCRIPT = {   # 경보 → 걸음마다 모델이 할 답(마지막은 도구 없는 글)
+    'A1': [lambda: tool_reply(1, [('lookup_stock', {'item': 'bolt'})]),
+           lambda: tool_reply(2, [('delete_everything', {}), ('lookup_stock', {'item': 5})]),
+           lambda: tool_reply(3, [('explode', {'reason': '시험'})]),
+           lambda: tool_reply(4, [('lookup_stock', '{oops')], text='넣은 값을 다시 적어 봅니다.'),
+           lambda: {'role': 'assistant', 'content': '결론: 볼트 재고는 12개입니다.\n근거: lookup_stock 결과'}],
+    'A3': [lambda: tool_reply(1, [('lookup_stock', {'item': 'nut', 'warehouse': 'west'}), ('add_numbers', {'values': [1.5, 2], 'label': None})]),
+           lambda: {'role': 'assistant', 'content': '{"원인": "너트 재고 없음", "근거": ""}'}],
+}
+
+
+class Relay(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(('127.0.0.1', 0), Handler)
+        self.mode, self.log, self.problems, self.count = 'normal', [], [], 0
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send(self, status, value):
+        data = json.dumps(value, ensure_ascii=False).encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        server = self.server
+        body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        server.count += 1
+        server.log.append({'path': self.path, 'auth_ok': self.headers.get('Authorization') == 'Bearer ' + KEY, 'body': body})
+        mode = server.mode
+        if mode == 'drop' or (mode == 'drop_once' and server.count == 1):
+            self.close_connection = True                       # 답 없이 연결을 끊는다
+            return
+        errors = {'401': (401, {'error': {'message': 'Authentication Error, Invalid proxy server token passed.', 'type': 'auth_error'}}),
+                  'model': (401, {'error': {'message': f"key not allowed to access model. This key can only access models=['coding']. Tried to access {MODEL}",
+                                            'type': 'key_model_access_denied', 'code': '401'}}),
+                  'invalid_model': (400, {'error': {'message': f'Invalid model name passed in model={MODEL}', 'type': 'invalid_request_error'}}),
+                  'budget': (400, {'error': {'message': 'Budget has been exceeded! Current cost: 5.1, Max budget: 5.0', 'type': 'budget_exceeded'}}),
+                  '429': (429, {'error': {'message': 'Rate limit reached', 'type': 'rate_limit'}}),
+                  '503': (503, {'error': {'message': 'Service Unavailable', 'type': 'api_error'}}),
+                  'leak400': (400, {'error': {'message': f'Bad request. Received API Key = {KEY}', 'type': 'invalid_request_error'}})}
+        if mode in errors:
+            return self.send(*errors[mode])
+        if mode == 'garbage':
+            data = b'<html>not json</html>'
+            self.send_response(200)
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            return self.wfile.write(data)
+        if mode == 'slow':
+            time.sleep(3)
+        problem = check_request(body, self.headers)
+        if problem:
+            server.problems.append(problem)
+            return self.send(400, {'error': {'message': 'fake relay: ' + problem, 'type': 'invalid_request_error'}})
+        messages = body['messages']
+        step = sum(1 for m in messages if m['role'] == 'assistant') + 1
+        if mode == 'fail_at_2' and step == 2:
+            return self.send(503, {'error': {'message': 'Service Unavailable', 'type': 'api_error'}})
+        alarm = re.search(r'- alarm_id: (\S+)', messages[1]['content']).group(1)
+        if mode == 'noid':
+            message = {'role': 'assistant', 'content': None, 'tool_calls': [{'type': 'function', 'function': {'name': 'lookup_stock', 'arguments': '{}'}}]}
+        elif alarm == 'A2':                                    # 늘 도구를 더 요청한다 → 최대 반복에서 멈춰야 한다
+            message = tool_reply(step, [('add_numbers', {'values': [1, step]})])
+        elif alarm in SCRIPT:
+            script = SCRIPT[alarm]
+            message = script[min(step, len(script)) - 1]()
+        else:                                                  # --asset/--at로 고른 때
+            message = {'role': 'assistant', 'content': f'{alarm} 그때는 기록이 없습니다.'}
+        finish = 'tool_calls' if message.get('tool_calls') else 'stop'
+        self.send(200, {'id': f'fake-{server.count}', 'model': 'fake-backend-model', 'object': 'chat.completion',
+                        'choices': [{'index': 0, 'finish_reason': finish, 'message': message}],
+                        'usage': {'prompt_tokens': 100 * step, 'completion_tokens': 10, 'total_tokens': 100 * step + 10}})
+
+
+def check_request(body, headers):
+    """실제 OpenAI 호환 서버가 거절할 꼴을 여기서도 거절한다."""
+    if headers.get('Authorization') != 'Bearer ' + KEY:
+        return 'Authorization 머리가 다름'
+    if body.get('model') != MODEL:
+        return 'model이 다름'
+    if not isinstance(body.get('max_completion_tokens'), int):
+        return 'max_completion_tokens 없음'
+    messages = body.get('messages') or []
+    if len(messages) < 2 or messages[0]['role'] != 'system' or messages[1]['role'] != 'user':
+        return '첫 두 메시지가 system · user가 아님'
+    for tool in body.get('tools', []):
+        f = tool.get('function') or {}
+        if tool.get('type') != 'function' or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', f.get('name', '')) or (f.get('parameters') or {}).get('type') != 'object':
+            return f'도구 설명 꼴이 틀림: {tool}'
+    if 'tools' in body and not body['tools']:
+        return '빈 tools 목록'
+    i = 2
+    while i < len(messages):
+        m = messages[i]
+        if m['role'] == 'assistant':
+            ids = [c['id'] for c in m.get('tool_calls') or []]
+            answered = [x.get('tool_call_id') for x in messages[i + 1:i + 1 + len(ids)]]
+            if ids and (answered != ids or any(x['role'] != 'tool' for x in messages[i + 1:i + 1 + len(ids)])):
+                return f'assistant의 tool_calls {ids} 뒤에 그 id의 tool 메시지가 차례로 오지 않음({answered})'
+            if any(not isinstance(x.get('content'), str) or not x['content'] for x in messages[i + 1:i + 1 + len(ids)]):
+                return 'tool 메시지 content가 빈 글이거나 글이 아님'
+            i += 1 + len(ids)
+        else:
+            return f'{i}번째 메시지 role {m["role"]}가 자리에 맞지 않음'
+    return None
+
+
+# ───────────── 시험 랩 ─────────────
+def make_lab(folder, port, tools=TOOLS, turns=5, extra=None, env=None):
+    if folder.exists():
+        shutil.rmtree(folder)
+    files = {'run.py': '"""시험 랩 실행 파일."""\nimport sys\n' + UTF8_OUT + 'from app.utils import lab_agent\n\nsys.exit(lab_agent.main())\n',
+             'app/utils/lab_agent.py': PIPE.read_text(encoding='utf-8'),
+             'app/features/tools.py': tools, 'app/features/instructions.md': INSTRUCTIONS,
+             'app/features/agent.json': json.dumps({'_': '최대 반복 수', 'max_turns': turns}, ensure_ascii=False),
+             'app/features/expected.csv': EXPECTED, 'data/alarms.csv': ALARMS,
+             '.env': env if env is not None else f'OPENAI_BASE_URL=http://127.0.0.1:{port}/v1\nLLM_API_KEY={KEY}\nLLM_MODEL={MODEL}\n'}
+    for name, text in (files | (extra or {})).items():
+        p = folder / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding='utf-8', newline='\n')
+    return folder
+
+
+def run(folder, *args):
+    """학생 조건으로 `python run.py …` 한 번 — (종료 코드, 출력). 출력이 UTF-8이 아니거나 글자표 오류가 있으면 그것을 출력에 적는다."""
+    result = subprocess.run([sys.executable, 'run.py', *args, '--no-open'], cwd=folder, capture_output=True, env=os.environ | STUDENT, timeout=120)
+    raw = result.stdout + result.stderr
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError as exc:
+        text = f'[UTF-8 아님: {exc}] ' + raw.decode('utf-8', 'replace')
+    (folder / '_runs.log').open('a', encoding='utf-8', newline='\n').write(f'$ python run.py {" ".join(args)}  → {result.returncode}\n{text}\n')
+    return result.returncode, text
+
+
+class Checks:
+    def __init__(self):
+        self.items = []
+
+    def __call__(self, name, ok, detail=''):
+        self.items.append({'name': name, 'ok': bool(ok), 'detail': '' if ok else str(detail)[:600]})
+        print(('  통과 ' if ok else '  실패 ') + name + ('' if ok else f' — {str(detail)[:300]}'))
+        return ok
+
+
+def trace_of(folder, name):
+    p = folder / 'output/trace' / f'{name}.json'
+    return json.loads(p.read_text(encoding='utf-8')) if p.is_file() else None
+
+
+def statuses(trace):
+    return [[r['status'] for r in s.get('tool_runs', [])] for s in trace['steps']]
+
+
+def no_key(folder, text):
+    """출력과 폴더의 output/ · _runs.log 어디에도 시험 키가 없어야 한다."""
+    found = [p.name for p in (folder / 'output').rglob('*') if p.is_file() and KEY in p.read_text(encoding='utf-8', errors='replace')] if (folder / 'output').is_dir() else []
+    return KEY not in text and not found, found
+
+
+def trials(out, relay):
+    port = relay.server_address[1]
+    c = Checks()
+    good = lambda r, t: not re.search(r'UnicodeEncodeError|UnicodeDecodeError|EncodingWarning|Traceback|\[UTF-8 아님', t)
+
+    print('1. 도구 목록 만들기')
+    lab = make_lab(out / 'lab-main', port)
+    code, text = run(lab, 'tools')
+    specs = json.loads((lab / 'output/tools.json').read_text(encoding='utf-8')) if (lab / 'output/tools.json').is_file() else []
+    names = [s['function']['name'] for s in specs]
+    c('tools 명령이 0으로 끝나고 글자가 깨지지 않음', code == 0 and good(code, text), text)
+    c('공개 함수 셋만 도구(밑줄 함수 · 가져온 함수 제외), 파일 차례', names == ['lookup_stock', 'add_numbers', 'explode'], names)
+    want = {'type': 'function', 'function': {'name': 'lookup_stock', 'description': '창고에서 물건 하나의 재고 수를 찾아 돌려준다.\n\n물건 이름은 영어 소문자로 넣는다.',
+            'parameters': {'type': 'object', 'properties': {
+                'item': {'type': 'string', 'description': '찾을 물건 이름.'},
+                'warehouse': {'type': 'string', 'enum': ['east', 'west'], 'description': '어느 창고에서 찾을지. 넣지 않으면 동쪽 창고.', 'default': 'east'}},
+                'required': ['item'], 'additionalProperties': False}}}
+    c('lookup_stock 설명 = docstring에서 Args: 앞의 글 전체(둘째 문단까지, Returns: 칸은 빠짐), 인자 = 타입 힌트 · Args 칸 · 기본값 · Literal', specs[:1] == [want], specs[:1])
+    c('add_numbers: list[float] → array of number, 「str | None」 → type [string, null]', bool(specs[1:2]) and specs[1]['function']['parameters']['properties'] == {
+        'values': {'type': 'array', 'items': {'type': 'number'}, 'description': '더할 숫자들.'},
+        'label': {'type': ['string', 'null'], 'description': '붙일 이름(없어도 된다).', 'default': None}}, specs[1:2])
+    c('터미널에 도구 목록 JSON이 그대로 찍힘', '"name": "lookup_stock"' in text, text[:200])
+    code, text = run(lab, 'tools', '--without', 'explode')
+    c('tools --without은 그 도구를 뺀 목록', code == 0 and '"explode"' not in text and '"add_numbers"' in text, text[:300])
+
+    print('2. 읽을 수 없는 도구 함수는 파일:줄로 멈춤(일부러 깨뜨린 도구 파일)')
+    for name, (source, needles) in BROKEN.items():
+        bad = make_lab(out / f'lab-broken-{name}', port, tools=source)
+        code, text = run(bad, 'tools')
+        c(f'깨뜨린 도구 {name}: 멈추고 {needles} 를 알림', code == 1 and all(n in text for n in needles) and good(code, text), text)
+    relay.log[:] = []
+    code, text = run(bad, 'agent', 'A1')
+    c('깨뜨린 도구로 agent를 돌려도 모델을 부르기 전에 멈춤', code == 1 and '바꾸지 못한 함수' in text and not relay.log, (code, len(relay.log), text))
+
+    print('3. 에이전트 루프 — 목록에 있는 도구 실행 · 목록 밖 도구 막기 · 넣은 값 오류 · 도구 예외 · 끝')
+    relay.mode, relay.log[:] = 'normal', []
+    code, text = run(lab, 'agent', 'A1')
+    t = trace_of(lab, 'alarm-A1')
+    c('agent A1이 0으로 끝나고 글자가 깨지지 않음', code == 0 and good(code, text), text)
+    c('가짜 중계가 받은 요청이 모두 OpenAI 꼴(tool_calls 뒤에 그 id의 tool 메시지)', not relay.problems, relay.problems)
+    c('걸음마다 상태: ok → blocked+bad_arguments → error → bad_arguments → 답', t and statuses(t) == [['ok'], ['blocked', 'bad_arguments'], ['error'], ['bad_arguments'], []],
+      t and statuses(t))
+    c('멈춘 까닭 answered · 마지막 답 그대로', t and t['stopped']['reason'] == 'answered' and t['final_answer'] == '결론: 볼트 재고는 12개입니다.\n근거: lookup_stock 결과', t and t['stopped'])
+    c('합계: 모델 5번 · 도구 5번 · 토큰 입력 1500 · 출력 50', t and (t['totals']['model_calls'], t['totals']['tool_runs'], t['totals']['input_tokens'], t['totals']['output_tokens']) == (5, 5, 1500, 50),
+      t and t['totals'])
+    bodies = [x['body'] for x in relay.log]
+    tool_msgs = lambda b: [m['content'] for m in b['messages'] if m['role'] == 'tool']
+    c('둘째 요청에 첫 도구 결과(재고 12)가 tool 메시지로 감', len(bodies) > 1 and '"count": 12' in tool_msgs(bodies[1])[-1], bodies[1:2] and tool_msgs(bodies[1]))
+    c('셋째 요청: 목록 밖 도구는 [실행하지 않음], 꼴 틀린 값은 [넣은 값 오류]로 돌려줌', len(bodies) > 2 and tool_msgs(bodies[2])[-2].startswith('[실행하지 않음]')
+      and tool_msgs(bodies[2])[-1].startswith('[넣은 값 오류]') and 'item는 string 꼴' in tool_msgs(bodies[2])[-1], bodies[2:3] and tool_msgs(bodies[2])[-2:])
+    raise_line = TOOLS.split('\n').index(next(x for x in TOOLS.split('\n') if 'raise RuntimeError' in x)) + 1
+    c(f'넷째 요청: 도구 예외를 [도구 오류]와 자리(tools.py:{raise_line})로 돌려줌', len(bodies) > 3 and tool_msgs(bodies[3])[-1].startswith('[도구 오류]')
+      and f'app/features/tools.py:{raise_line}' in tool_msgs(bodies[3])[-1], bodies[3:4] and tool_msgs(bodies[3])[-1])
+    c('다섯째 요청: JSON 아닌 넣은 값을 [넣은 값 오류]로 돌려줌, 모델이 함께 쓴 글도 assistant 메시지에 남음', len(bodies) > 4 and 'JSON 꼴이 아닙니다' in tool_msgs(bodies[4])[-1]
+      and any(m['role'] == 'assistant' and m.get('content') == '넣은 값을 다시 적어 봅니다.' for m in bodies[4]['messages']), bodies[4:5] and tool_msgs(bodies[4])[-1])
+    c('실행 기록: 첫 걸음에 보낸 것 = system · user 그대로, 둘째 걸음 = 새로 더한 assistant + tool 하나',
+      t and [m['role'] for m in t['steps'][0]['sent']['new_messages']] == ['system', 'user'] and t['steps'][0]['sent']['new_messages'][0]['content'] == INSTRUCTIONS.split('-->\n')[1].strip()
+      and [m['role'] for m in t['steps'][1]['sent']['new_messages']] == ['assistant', 'tool'], t and [s['sent'] for s in t['steps'][:2]])
+    c('실행 기록: 받은 것(요청한 도구 · 넣은 값) · 걸린 초 · 토큰이 걸음마다', t and all('received' in s and 'tokens' in s and 'model_seconds' in s for s in t['steps'])
+      and t['steps'][1]['received']['tool_calls'][0]['tool'] == 'delete_everything', t and t['steps'][1].get('received'))
+    c('실행 기록 request에 도구 목록 전체 · 모델 이름, 키 없음', t and len(t['request']['tools']) == 3 and t['request']['model'] == MODEL, t and t['request'].get('model'))
+    c('터미널: 걸음마다 한 줄(도구와 넣은 값 · 결과 요약)', '걸음 1 · lookup_stock(item=bolt)' in text and '걸음 2 · delete_everything() → [실행하지 않음]' in text
+      and '걸음 3 · explode(reason=시험) → [도구 오류]' in text, text)
+    page = (lab / 'output/result.html').read_text(encoding='utf-8') if (lab / 'output/result.html').is_file() else ''
+    c('결과 화면: 결론 옆에 기대 답(expected.csv) · 종료 조건 · 실행 기록 접기', '볼트 재고 12개' in page and '종료 조건 — 도구 요청 없이 답함' in page and '<details>' in page, page[:300])
+    c('결과 화면: 도구 결과의 HTML 글자를 그대로 내보내지 않음(<b>x</b> → 이스케이프)', '<b>x</b>' not in page and '&lt;b&gt;x&lt;/b&gt;' in page, '')
+
+    print('4. 최대 반복에서 멈춤')
+    relay.log[:] = []
+    code, text = run(lab, 'agent', 'A2')
+    t = trace_of(lab, 'alarm-A2')
+    c('늘 도구를 요청하는 모델은 max_turns 5번 부르고 멈춤', t and t['stopped']['reason'] == 'max_turns' and t['totals']['model_calls'] == 5 and len(relay.log) == 5
+      and t['final_answer'] is None, t and (t['stopped'], t['totals'], len(relay.log)))
+    c('멈춘 까닭이 터미널과 결과 화면에', '최대 반복 수 5에 닿아 멈췄습니다' in text and '종료 조건 — 최대 반복에 닿음' in (lab / 'output/result.html').read_text(encoding='utf-8'), text)
+    c('기대 답이 없는 경보는 그렇다고 알림', '기대 답이 아직 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), '')
+
+    print('5. 도구 하나 뺀 실행 · 나란히 보기')
+    relay.log[:] = []
+    code, text = run(lab, 'agent', 'A1', '--without', 'lookup_stock')
+    t = trace_of(lab, 'alarm-A1--without-lookup_stock')
+    sent_tools = [[x['function']['name'] for x in b['body'].get('tools', [])] for b in relay.log]
+    c('뺀 도구는 모델에게 보내지 않음', sent_tools and all('lookup_stock' not in x and 'explode' in x for x in sent_tools), sent_tools)
+    c('모델이 뺀 도구를 요청하면 실행하지 않음(blocked)', t and t['steps'][0]['tool_runs'][0]['status'] == 'blocked' and t['request']['tools_removed'] == ['lookup_stock'], t and statuses(t))
+    page = (lab / 'output/result.html').read_text(encoding='utf-8')
+    c('결과 화면에 도구를 다 붙인 실행과 뺀 실행이 나란히', 'A1 — 도구 다 붙임' in page and 'A1 — lookup_stock 뺌' in page, '')
+    code, text = run(lab, 'agent', 'A1', '--without', 'nothing')
+    c('없는 도구 이름을 빼라고 하면 멈춤', code == 1 and '도구 목록에 없는 이름' in text, text)
+
+    print('6. 설비와 시각을 주어 기록에 없는 때를 돌리기')
+    relay.log[:] = []
+    code, text = run(lab, 'agent', '--asset', 'W-9', '--at', '2026-02-03T04:05:00')
+    user = relay.log[0]['body']['messages'][1]['content'] if relay.log else ''
+    c('사용자 메시지에 그 설비 · 시각이 경보 꼴로 감', code == 0 and '- asset: W-9' in user and '- time: 2026-02-03T04:05:00' in user and user.startswith('경보 한 건입니다.'), user)
+    c('실행 기록 at-… 와 「기록에 없는 때」 표시', trace_of(lab, 'at-W-9-2026-02-03T04-05-00') is not None and '미리 정해 둔 기대 답이 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), text)
+    code, text = run(lab, 'agent', '--asset', 'W-9')
+    c('--asset만 주면 멈춤', code == 1 and '함께 씁니다' in text, text)
+    code, text = run(lab, 'agent', '--asset', 'W-9', '--at', '어제')
+    c('읽을 수 없는 시각이면 멈춤', code == 1 and '시각을 읽지 못했습니다' in text, text)
+
+    print('7. 모두 돌리기')
+    relay.log[:] = []
+    code, text = run(lab, 'agent', 'all')
+    page = (lab / 'output/result.html').read_text(encoding='utf-8')
+    c('all: 세 경보 실행 기록과 결과 화면 세 칸', code == 0 and all(trace_of(lab, f'alarm-{a}') for a in ('A1', 'A2', 'A3')) and all(f'경보 {a}' in page for a in ('A1', 'A2', 'A3')), text)
+    t = trace_of(lab, 'alarm-A3')
+    c('한 걸음에 도구 둘을 함께 요청해도 둘 다 실행', t and statuses(t)[0] == ['ok', 'ok'], t and statuses(t))
+    code, text = run(lab, 'agent', 'Z9')
+    c('없는 경보 번호는 있는 번호와 함께 알리고 멈춤', code == 1 and 'A1, A2, A3' in text, text)
+
+    print('8. 설정 · 경보 파일을 일부러 깨뜨림')
+    for label, settings, needle in (('max_turns 비어 있음', {'max_turns': None}, '비어 있습니다'), ('읽지 않는 칸', {'max_turns': 3, 'model': 'x'}, '읽지 않는 칸'),
+                                    ('max_turns 0', {'max_turns': 0}, '1부터')):
+        (lab / 'app/features/agent.json').write_text(json.dumps(settings), encoding='utf-8')
+        code, text = run(lab, 'agent', 'A1')
+        c(f'agent.json {label} → 멈춤', code == 1 and needle in text, text)
+    (lab / 'app/features/agent.json').write_text('{"max_turns": 5,}', encoding='utf-8')
+    code, text = run(lab, 'agent', 'A1')
+    c('agent.json JSON 꼴 틀림 → 파일:줄', code == 1 and 'app/features/agent.json:1' in text, text)
+    (lab / 'app/features/agent.json').write_text('{"max_turns": 5}', encoding='utf-8')
+    (lab / 'data/alarms.csv').write_text(ALARMS + 'A1,W-3,2026-01-01T09:00:00,또\n', encoding='utf-8')
+    code, text = run(lab, 'agent', 'A1')
+    c('경보 번호가 두 번 → 두 줄을 짚고 멈춤', code == 1 and 'data/alarms.csv:2 · 5' in text, text)
+    (lab / 'data/alarms.csv').write_text(ALARMS, encoding='utf-8')
+    (lab / 'app/features/instructions.md').write_text('<!-- 아직 비었음 -->\n', encoding='utf-8')
+    code, text = run(lab, 'agent', 'A1')
+    c('지시가 주석뿐이면 멈춤', code == 1 and '지시가 아직 없습니다' in text, text)
+    (lab / 'app/features/instructions.md').write_text(INSTRUCTIONS, encoding='utf-8')
+
+    print('9. 결과 칸(result.py · result_fields.json)')
+    extra = {'app/features/result_fields.json': json.dumps({'_': '메모', '원인': '원인 한 줄', '근거': '도구 결과 그대로', '확인하지 못한 것': '못 본 것'}, ensure_ascii=False),
+             'app/features/result.py': 'import json\n\n\ndef make_result(answer, tool_runs):\n    out = json.loads(answer)\n'
+                                       "    out['근거'] = [r['result'] for r in tool_runs if r['tool'] == 'lookup_stock' and r['status'] == 'ok']\n    return out\n"}
+    rlab = make_lab(out / 'lab-result', port, extra=extra)
+    code, text = run(rlab, 'agent', 'A3')
+    t = trace_of(rlab, 'alarm-A3')
+    res = (t or {}).get('result') or {}
+    c('make_result가 도구 결과를 근거 칸에 그대로 옮김', res.get('values', {}).get('근거') == [{'item': 'nut', 'count': 0, 'warehouse': 'west', 'note': '<b>x</b>'}], res)
+    c('정해 둔 칸 가운데 빠진 칸을 알림(터미널 · 기록)', res.get('problems') == ['칸 「확인하지 못한 것」가 없습니다.'] and '[결과 칸] 칸 「확인하지 못한 것」가 없습니다.' in text, (res, text))
+
+    print('10. 중계 오류 가르기')
+    cases = [('401', '키(LLM_API_KEY)가 받은 키와 다르거나', 1), ('model', '모델 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다', 1),
+             ('invalid_model', '모델 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다', 1), ('budget', '사용 한도(예산)를 다 썼습니다', 1),
+             ('429', '요청이 많아', 1), ('503', '콜드스타트', 1), ('garbage', '알아볼 수 없는 답', 1), ('noid', '번호(id)나 도구 이름이 없습니다', 1),
+             ('drop', '두 번 보냈지만 중계에 닿지 못했습니다', 2)]
+    for mode, needle, sends in cases:
+        relay.mode, relay.log[:], relay.count = mode, [], 0
+        code, text = run(lab, 'agent', 'A3')
+        c(f'중계 {mode} → 「{needle}」 · 보낸 수 {sends}', code == 1 and needle in text and len(relay.log) == sends and good(code, text), (code, len(relay.log), text))
+    relay.mode, relay.log[:], relay.count = 'drop_once', [], 0
+    code, text = run(lab, 'agent', 'A3')
+    c('연결이 한 번 끊기면 한 번 더 보내 이어 감', code == 0 and '한 번 더 보냅니다' in text and len(relay.log) == 3, (code, len(relay.log), text))
+    relay.mode, relay.log[:], relay.count = 'fail_at_2', [], 0
+    code, text = run(lab, 'agent', 'A3')
+    t = trace_of(lab, 'alarm-A3')
+    c('둘째 걸음에서 중계 오류 → 멈추고 거기까지의 실행 기록과 결과 화면을 남김', code == 1 and t and t['stopped']['reason'] == 'relay_error' and len(t['steps']) == 2
+      and 'received' not in t['steps'][1] and '중계 오류로 멈춤' in (lab / 'output/result.html').read_text(encoding='utf-8'), t and t['stopped'])
+    relay.mode, relay.log[:], relay.count = 'leak400', [], 0
+    code, text = run(lab, 'agent', 'A3')
+    ok, found = no_key(lab, text)
+    c('중계 오류 글에 키가 들어 있어도 터미널 · 기록 · 화면에는 가려짐', code == 1 and ok and '(키 가림)' in text, (text, found))
+    relay.mode = 'normal'
+
+    print('11. 키 없음 · .env 꼴')
+    for label, env, needle, want in (('키 빈 값', f'OPENAI_BASE_URL=http://127.0.0.1:{port}/v1\nLLM_API_KEY=\nLLM_MODEL={MODEL}\n', '키가 없어', 2),
+                                     ('.env 없음', None, '키가 없어', 2),
+                                     ('키 두 줄', f'OPENAI_BASE_URL=http://127.0.0.1:{port}/v1\nLLM_API_KEY={KEY}\nLLM_API_KEY=\nLLM_MODEL={MODEL}\n', '2 · 3줄에 LLM_API_KEY', 1),
+                                     ('모델 이름 빈 값', f'OPENAI_BASE_URL=http://127.0.0.1:{port}/v1\nLLM_API_KEY={KEY}\nLLM_MODEL=\n', 'LLM_MODEL 값이 비어', 1)):
+        elab = make_lab(out / 'lab-env', port)
+        if env is None:
+            (elab / '.env').unlink()
+        else:
+            (elab / '.env').write_text(env, encoding='utf-8')
+        relay.log[:] = []
+        code, text = run(elab, 'agent', 'A1')
+        c(f'{label} → 보내지 않고 멈춤(종료 코드 {want})', code == want and needle in text and not relay.log, (code, text, len(relay.log)))
+
+    print('12. 시간 초과(이 프로세스 안에서 TIMEOUT_S를 1초로 줄여 부름)')
+    spec = importlib.util.spec_from_file_location('lab_agent_under_test', lab / 'app/utils/lab_agent.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.configure(lab)
+    module.TIMEOUT_S = 1
+    relay.mode, relay.log[:] = 'slow', []
+    try:
+        module.call_model({'OPENAI_BASE_URL': f'http://127.0.0.1:{port}/v1', 'LLM_API_KEY': KEY, 'LLM_MODEL': MODEL},
+                          [{'role': 'system', 'content': 's'}, {'role': 'user', 'content': '- alarm_id: A3'}], [])
+        c('답이 늦으면 시간 초과로 멈추고 다시 보내지 않음', False, '멈추지 않았다')
+    except module.Stop as stop:
+        c('답이 늦으면 시간 초과로 멈추고 다시 보내지 않음', '1초 안에 오지 않았습니다' in stop.message and len(relay.log) == 1, (stop.message, len(relay.log)))
+    relay.mode = 'normal'
+
+    print('13. 키가 남지 않음 · 학생 파일을 덮어쓰지 않음')
+    for folder in sorted(out.glob('lab-*')):
+        ok, found = no_key(folder, '')
+        c(f'{folder.name}: output/ 아래에 키 없음', ok, found)
+    c('실행 뒤에도 app/features/tools.py는 그대로', (lab / 'app/features/tools.py').read_text(encoding='utf-8') == TOOLS, '')
+    return c.items
+
+
+MUTANTS = {   # 이름 → (바꿀 글, 바꿔 넣을 글) — 시험이 실제로 잡는지 보려고 일부러 망가뜨린 배관
+    'no_block': ("    if name not in functions:\n        record['status'] = 'blocked'", "    if False:\n        record['status'] = 'blocked'"),
+    'one_more_turn': ("range(1, setup['max_turns'] + 1)", "range(1, setup['max_turns'] + 2)"),
+    'no_arg_check': ('    problem = broken or argument_problem(args, parameters)\n', '    problem = broken\n'),
+    'no_hide': ("    if _KEY:\n        text = text.replace(_KEY, '(키 가림)')\n    text = re.sub(r'sk-[A-Za-z0-9_\\-.]{4,}', 'sk-(키 가림)', text)\n", ''),
+}
+
+
+def main():
+    global PIPE
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--pipe', type=Path, default=PIPE)
+    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 넷으로도 돌려, 시험이 각각을 잡는지 본다')
+    args = parser.parse_args()
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    relay = Relay()
+    threading.Thread(target=relay.serve_forever, daemon=True).start()
+    report = {'pipe': str(args.pipe), 'python': sys.version.split()[0], 'started': time.strftime('%Y-%m-%dT%H:%M:%S')}
+    try:
+        PIPE = args.pipe.resolve()
+        print(f'배관 {PIPE.name} — 가짜 중계 127.0.0.1:{relay.server_address[1]}')
+        items = trials(out / 'pipe', relay)
+        report['items'] = items
+        report['failed'] = sum(not x['ok'] for x in items)
+        if args.mutants:
+            source = PIPE.read_text(encoding='utf-8')
+            report['mutants'] = {}
+            for name, (old, new) in MUTANTS.items():
+                if source.count(old) != 1:
+                    report['mutants'][name] = {'error': '바꿀 글을 한 곳에서 찾지 못함'}
+                    continue
+                copy = out / 'mutants' / name / 'lab_agent.py'
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                copy.write_text(source.replace(old, new), encoding='utf-8', newline='\n')
+                PIPE = copy
+                relay.mode, relay.problems[:] = 'normal', []
+                print(f'\n망가뜨린 배관 {name}')
+                got = trials(out / 'mutants' / name / 'run', relay)
+                report['mutants'][name] = {'failed': sum(not x['ok'] for x in got), 'caught_by': [x['name'] for x in got if not x['ok']][:8]}
+    finally:
+        relay.shutdown()
+    (out / '결과.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+    print(f'\n배관 시험: {len(report["items"]) - report["failed"]}/{len(report["items"])} 통과')
+    for name, m in report.get('mutants', {}).items():
+        print(f'망가뜨린 배관 {name}: ' + (m['error'] if 'error' in m else f'실패 {m["failed"]}개로 잡힘' if m['failed'] else '잡지 못함'))
+    caught = all(m.get('failed') for m in report.get('mutants', {}).values())
+    return 0 if report['failed'] == 0 and caught else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
