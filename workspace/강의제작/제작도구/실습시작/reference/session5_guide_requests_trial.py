@@ -1,15 +1,16 @@
 """통합 5회차 VS Code 랩을 실습 흐름의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도 · 수업 모델).
 
 언제: 최종 HTML(단계마다 시험 때 찍은 화면 위 · 대본 아래 — 영상_실습 길 13)에 실을 답을 받는 시험 한 바퀴에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
-      수업 모델을 부르므로 견적을 승인받은 뒤에만 돌린다(공통 C-5). 지금은 VS Code 1(cause)과 VS Code 2(handover)가 있다 — 실전반 덧붙임은 그 랩을 지은 뒤 PATHS에 더한다.
+      수업 모델을 부르므로 견적을 승인받은 뒤에만 돌린다(공통 C-5). VS Code 1(cause) · VS Code 2(handover)마다 --course 실전반을 주면 바탕 길 뒤에 그 절의
+      「실전반 덧붙임」 길(PRACTICAL)을 잇는다 — 실전반 ZIP(build_session5_projects.py … --course 실전반)으로 돌린다.
 사용(저장소 루트에서, PYTHONUTF8=1):
-  <py> reference/session5_guide_requests_trial.py cause|handover --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
-  <py> reference/session5_guide_requests_trial.py cause|handover --plan     — 보낼 부탁과 칠 명령의 차례만 찍고 끝낸다(Codex · 수업 모델 · Docker를 쓰지 않는다)
+  <py> reference/session5_guide_requests_trial.py cause|handover [--course 실전반] --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
+  <py> reference/session5_guide_requests_trial.py cause|handover [--course 실전반] --plan     — 보낼 부탁과 칠 명령의 차례만 찍고 끝낸다(Codex · 수업 모델 · Docker를 쓰지 않는다)
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6),
                   KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. 수업 모델을 부르는 첫 명령 앞에 .env를 채운다), Docker Desktop(랩 DB).
 
 부탁 글의 정본은 실습 흐름(`구성/통합반/05회차/실습흐름.md`) 한 곳이다. 그 실습 절의 단계(「### N.」)마다 「> 「…」」 줄을 차례로 읽어 글자 그대로 보내고, 사본을 두지 않는다.
-강사가 결과를 보고 붙여 쓰는 부탁(「…」나 「붙인다)」가 든 글 — 두 랩의 10단계)은 보내지 않고 기록에 「강사가 채울 부탁」으로 남긴다. 10단계는 결론이 맞는 답과
+강사가 결과를 보고 붙여 쓰는 부탁(「…」나 「붙인다)」가 든 글 — 두 랩의 10단계 · VS Code 1 실전반 둘째)은 보내지 않고 기록에 「강사가 채울 부탁」으로 남긴다. 10단계는 결론이 맞는 답과
 어긋날 때만 하는 단계라, 사람이 이 기록을 읽고 정한다. 흐름의 그 절에서 길(PATHS)에 넣지 않은 부탁이 있으면 멈춘다(흐름이 바뀌었는데 길을 맞추지 않은 때).
 강사처럼: 학생 ZIP을 연습 폴더에 풀고, 부탁을 보내고(rehearsal_turn.sh), 수업 모델과 랩 DB를 쓰는 실행은 Codex가 아니라 학생 터미널(이 도구)이 한다(규칙 파일).
 VS Code 1 11단계 도구 빼기는 6단계 부탁 뒤 app/features/tools.py에 새로 생긴 공개 함수(값 도구)를 뺀다 — 이름은 Codex가 짓기 때문이다. 새로 생긴 함수가 하나가 아니면 멈춘다.
@@ -53,6 +54,11 @@ HANDOVER = [('02', ('env',)), ('02', ('run', 'load')),
 # 랩 → (흐름의 절 머리, 랩 폴더 이름, 길, 값 도구가 새로 생기는 단계 — 그 단계 뒤 새 공개 함수를 VALUE_TOOL 자리에 넣는다. 없으면 None)
 PATHS = {'cause': ('## 3. VS Code 1', 'cause-agent-lab', CAUSE, '06'),
          'handover': ('## 5. VS Code 2', 'handover-agent-lab', HANDOVER, None)}
+# 실전반 덧붙임 — 바탕 길 뒤에 잇는다. 그 판에만 있는 것(PRACTICAL_MARK)이 풀린 ZIP에 없으면 통합반 ZIP이라 멈춘다
+ADD = '실전반 덧붙임'
+PRACTICAL = {'cause': [(ADD, ('run', 'add-unit')), (ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '6')), (ADD, ('ask', 2, GO))],      # 6 = 8호기 경보
+             'handover': [(ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('ask', 3, GO)), (ADD, ('run', 'agent', '4'))]}      # 4 = 오늘 밤 경보
+PRACTICAL_MARK = {'cause': 'data/new_unit', 'handover': 'data/business/task_standards.csv'}
 # 기능에 이 자료의 값이 박혔는지 — 다른 설비 · 다른 경보에 그대로 가져가지 못하는 꼴(코딩랩 K-3, 흐름 VS Code 1 6단계 「기준 숫자는 코드에 적지 말고」)
 BAKED = {'설비 번호': r"['\"]HYD-\d+['\"]", '값 이름': r"['\"](?:CE|VS1|TS1|TS4)['\"]", '기준 숫자 70': r'(?<![\d.])70(?:\.0)?(?![\d.])',
          'SOP 번호': r'SOP-[A-Z]+-\d+'}
@@ -90,9 +96,10 @@ def needs_instructor(text):
     return '…' in text or '붙인다)' in text
 
 
-def plan(name):
+def plan(name, course='통합반'):
     """그 랩의 길 → (랩 폴더 이름, [(단계, 할 일)]). 부탁은 흐름에서 읽은 글로 바꾸고, 강사가 채울 부탁은 'fill'로 가른다."""
     section, folder, path, _ = PATHS[name]
+    path = path + (PRACTICAL[name] if course == '실전반' else [])
     asks = asks_of(section)
     items = []
     for step, item in path:
@@ -105,7 +112,7 @@ def plan(name):
         else:
             items.append((step, item))
     used = {(s, i[1]) for s, i in path if i[0] == 'ask'}
-    left = [(s, k + 1) for s, texts in asks.items() for k in range(len(texts)) if s.isdigit() and (s, k + 1) not in used]
+    left = [(s, k + 1) for s, texts in asks.items() for k in range(len(texts)) if (s.isdigit() or course == '실전반') and (s, k + 1) not in used]
     if left:
         raise SystemExit(f'{FLOW}: {section}의 부탁 글 가운데 길에 넣지 않은 것이 있습니다 — {left} (PATHS를 흐름에 맞춘다)')
     return folder, items
@@ -188,12 +195,13 @@ def show_plan(items):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('lab', choices=sorted(PATHS))
+    parser.add_argument('--course', choices=('통합반', '실전반'), default='통합반')
     parser.add_argument('--plan', action='store_true', help='차례만 찍는다(아무것도 부르지 않는다)')
     parser.add_argument('--zip', type=Path)
     parser.add_argument('--out', type=Path)
     parser.add_argument('--practice', type=Path)
     args = parser.parse_args()
-    folder, items = plan(args.lab)
+    folder, items = plan(args.lab, args.course)
     if args.plan:
         show_plan(items)
         return 0
@@ -211,6 +219,8 @@ def main():
     lab = practice / folder
     if not (lab / 'run.py').is_file():
         raise SystemExit(f'{args.zip}: 풀었는데 {lab}/run.py가 없습니다.')
+    if args.course == '실전반' and not (lab / PRACTICAL_MARK[args.lab]).exists():
+        raise SystemExit(f'{args.zip}: 실전반 판에만 있는 {PRACTICAL_MARK[args.lab]}이 없습니다 — 통합반 ZIP입니다(--course 실전반으로 지은 ZIP을 줍니다).')
     record, n, strays, value_tool = [], 0, {}, None
     try:
         for step, item in items:

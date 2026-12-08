@@ -19,6 +19,7 @@ BASE_GRAPH = ROOT / 'workspace/강의제작/산출물/통합반/실습/04회차/
 MANUAL = 'it/portal/www/samples/HM-8_cooler-fan-manual.md'      # 시스템 루트(lab_package.system_root) 기준 — 그대로 싣는다
 KST = timezone(timedelta(hours=9))
 ASSET = 'HYD-01'
+OIL_COOLER = '오일 쿨러'                                          # HM-8.4 고장 유형이 생기는 구성 요소의 이름(knowledge)
 
 
 def node(labels, **props):
@@ -30,7 +31,7 @@ def rel(kind, a, b, **props):
 
 
 def knowledge(base_nodes):
-    """HM-8.3 · 8.4 · 8.1 · 8.5 · 8.7의 지식 — 문장은 매뉴얼 그대로, 숫자는 포털 추출 묶음 그대로. 바탕의 쿨러 구성 요소마다 OCCURS_IN을 잇는다."""
+    """HM-8.3 · 8.4 · 8.1 · 8.5 · 8.7의 지식 — 문장은 매뉴얼 그대로, 숫자는 포털 추출 묶음 그대로. 바탕의 오일 쿨러 구성 요소마다 OCCURS_IN을 잇는다."""
     fm = 'fm:cooler-cooling-loss'
     nodes = [
         node(['FailureMode'], id=fm, name='쿨러 냉각 성능 상실'),
@@ -82,9 +83,12 @@ def knowledge(base_nodes):
     ]
     for sid, _, _, steps in sops:
         rels += [rel('HAS_STEP', sid, f'{sid}:step{i}') for i in range(1, len(steps) + 1)]
-    coolers = [n['props']['id'] for n in base_nodes if 'Component' in n['labels'] and n['props']['id'].endswith(':cooler')]
+    # 고장 유형은 오일 쿨러에만 잇는다 — HM-8.4(매뉴얼 32행) 「쿨러 냉각 성능 상실은 오일 쿨러에서 생기는 고장」. 바탕 그래프는 냉각 구성 요소를 모두 id
+    # 「…:cooler」로 두고 이름으로 가른다 — 공랭은 「오일 쿨러」(HYD-01~03 · 05 · 06), HPP-45B는 「수냉 열교환기」(HYD-04 — 쿨러 팬이 없다,
+    # data_session2_design.py:146 2회차 메모 「열교환기가 수냉식이라 쿨러 팬이 없고」). 수냉 열교환기에 이으면 팬 진동을 볼 수 없는 설비에 핀 오염 · 팬 구동 불량을 다는 틀린 사실이 된다.
+    coolers = [n['props']['id'] for n in base_nodes if 'Component' in n['labels'] and n['props'].get('name') == OIL_COOLER]
     if not coolers:
-        raise ValueError('바탕 그래프에 쿨러 구성 요소(id가 :cooler로 끝나는 Component)가 없어 고장 유형을 이을 자리가 없습니다.')
+        raise ValueError(f'바탕 그래프에 이름이 「{OIL_COOLER}」인 구성 요소가 없어 고장 유형을 이을 자리가 없습니다.')
     rels += [rel('OCCURS_IN', fm, c) for c in coolers]
     return nodes, rels
 

@@ -11,8 +11,8 @@ build_session5_projects.py가 부른다. VS Code 1의 자료(data_session5_agent
     VS Code 1의 값 도구는 일곱을 그대로 평균 내고, VS Code 2 ⑦의 값 도구는 bad를 빼고 남은 둘이 너무 적어 「확인하지 못했다」를 낸다.
 - 설비 상태 기록(plant/status.csv) — 경보마다 그 앞 두 시간을 15분마다(운전 모드 · 팬 · 펌프 부하 설정 · 팬 100 % 연속 시간 · 쿨러 상태).
 - 납기 기록(business/orders.csv) — 생산 관리(MES)에서 뽑은 생산 오더(품목 · 고객 · 수량 · 시간당 생산량 · 확정 시각 · 계획 시작 · 납기). 그 시각에 남아 있던 오더 =
-  확정 시각 ≤ 그 시각 < 납기. 오늘 밤 1호기는 지금 오더 납기 08:00 뒤 12:00까지 네 시간이 비어 있다(실전반 덧붙임이 핀 세척에 쓸 틈 — 핀 세척은 세 시간을 세운다,
-  data_session3.BUSINESS의 핀_세척_정지_시간).
+  확정 시각 ≤ 그 시각 < 납기. 오늘 밤 1호기는 지금 오더 납기 08:00 뒤 12:00까지 네 시간이 비어 있다(실전반 덧붙임이 핀 세척에 쓸 틈 — 핀 세척의 정지 시간은
+  실전반 판에만 드는 정비 표준 작업 data/business/task_standards.csv, data_session5_practical.task_standards_csv).
 - 아침 담당 메모(notes/morning_memo.md) — 아침에 경보를 받을 때 늘 보는 것(결과 칸 여섯의 뜻)을 사람이 쓴 말로.
 - 3회차 판단 기능(judge/)은 이 파일이 아니라 생성기가 3회차의 판을 그 자리에서 읽어 짓는다(build_session5_projects.judge_files).
 학생이 볼 글(메모 · 자료)에는 경보 번호 이름표를 쓰지 않는다 — alarm_id 칸은 배관이 쓰므로 둔다.
