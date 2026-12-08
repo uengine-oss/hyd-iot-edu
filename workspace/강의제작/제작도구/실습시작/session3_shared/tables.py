@@ -21,12 +21,12 @@ DATA = ROOT / 'data'
 
 # 조치 기준 표 넷의 칸 이름 — 빈 표의 머리 줄과 같다.
 COLUMNS = {
-    'expected_cases.csv': ['번호', '상황', '운전_모드', '조치', '팬100_연속_시간', '기대_판정', '근거_문장'],
+    'expected_cases.csv': ['번호', '상황', '운전_모드', '조치', '팬100_연속_시간', '맞는_판정', '근거_문장'],
     'sop_table.csv': ['SOP', '칸', '순서', '내용', '근거_문장'],
     'decisions.csv': ['결정', '물음', '입력_데이터', '여러_규칙이_맞을_때'],
     'rules.csv': ['결정', '규칙', '조건', '판정', '감점액', '근거_문장'],
 }
-# 있어도 되고 없어도 되는 칸(맨 뒤에) — 기대 답에 예상 유온을 적을 때
+# 있어도 되고 없어도 되는 칸(맨 뒤에) — 맞는 답에 예상 유온을 적을 때
 OPTIONAL = {'expected_cases.csv': ['예상_유온']}
 
 # SOP 표의 칸 — 이 차례로 카드에 보인다. 순서 칸은 수행 단계에만 쓴다.
@@ -195,6 +195,36 @@ def parse_condition(text):
     return tests, problems, ('' if problems or read_as.replace(' ', '') == plain.replace(' ', '') else read_as)
 
 
+SAY_NUMBER = {'팬100_연속_시간': ('팬 100 % 연속', '시간'), '예상_유온': ('예상 유온', ' ℃')}
+SAY_OP = {'>': ' 넘음', '>=': ' 이상', '<': ' 미만', '<=': ' 이하', '=': '', '!=': ' 아님'}
+
+
+def rule_words(rule):
+    """규칙 한 줄 → 그 조건과 판정을 읽은 말(「원격 자동 · 원격 조치 → 허용」처럼). 결과 화면의 맞은 규칙 칸에 쓴다.
+    「-」(상관없음)인 입력은 말하지 않는다 — 적힌 조건만 맞으면 되는 규칙이라서. 읽지 못한 조건은 적힌 글 그대로 둔다(그 줄은 넣을 수 없는 줄로 따로 알린다)."""
+    said = []
+    for part in [p for p in JOINS.split(f' {rule["조건"]} ') if p.strip()]:
+        for other, same in SAME_OPS:
+            part = part.replace(other, same)
+        m = CONDITION.match(part)
+        if not m:
+            said.append(part.strip())
+            continue
+        name, op, value = m[1], m[2], unquote(m[3])
+        if value in ANY:
+            continue
+        if name in SAY_NUMBER:
+            label, unit = SAY_NUMBER[name]
+            n = number(value)
+            said.append(f'{label} {"딱 " if op == "=" else ""}{f"{n:g}" if n is not None else value}{unit}{SAY_OP[op]}')
+        else:
+            values = sop_ids(value) if INPUTS.get(name) == 'SOP' else [unquote(v) for v in VALUES.split(value) if v.strip()]
+            said.append(' 또는 '.join(values) + (' 아님' if op == '!=' else ''))
+    won = number(rule.get('감점액', ''))
+    verdict = rule['판정'] + (f' {won:,.0f}원' if rule['판정'] == '감점' and won else '')
+    return f'{" · ".join(said)} → {verdict}' if said else verdict
+
+
 def policy(text):
     """결정의 여러_규칙이_맞을_때 글(「Priority(제외 먼저)」처럼 괄호 풀이가 붙어도 된다) → 'Unique' · 'Priority' · 'Collect' 가운데 하나, 모르는 글이면 None."""
     return POLICIES.get(str(text).split('(')[0].strip().lower())
@@ -202,7 +232,7 @@ def policy(text):
 
 def load_criteria(folder):
     """조치 기준 표 넷을 읽고 뜻을 확인한다 → (표 묶음 {파일: [(줄, 줄 값)]}, 알림 [(자리, 까닭)], 알아 둘 것 [(자리, 읽은 꼴)]).
-    기대 답 줄에는 읽은 SOP 번호(_sop) · 시간(_h) · 예상 유온(_t, 비우면 None)을, 규칙 줄에는 읽은 조건(tests — parse_condition)을 더해 둔다."""
+    맞는 답 줄에는 읽은 SOP 번호(_sop) · 시간(_h) · 예상 유온(_t, 비우면 None)을, 규칙 줄에는 읽은 조건(tests — parse_condition)을 더해 둔다."""
     folder = Path(folder)
     tables = {name: read(folder / name, cols, OPTIONAL.get(name, ()), REALIGN.get(name, ()), '근거_문장') for name, cols in COLUMNS.items()}
     at = lambda name, line: f'{short(folder / name)}:{line}'

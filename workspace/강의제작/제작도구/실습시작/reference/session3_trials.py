@@ -7,18 +7,18 @@
 - 지금 생성기로 두 랩을 새로 짓는다.
 - 05: 빈 표 → 강사 표(session3_answers — 이론의 꼴: 한 칸에 쉼표로 적은 「또는」 · 「-」 상관없음 · 조치 입력)가 알림 없이 읽히는가
   → Unique도 받는가 → 일부러 틀린 줄 다섯이 다섯 다 파일:줄과 함께 알려지는가 → 한글이 ?로 깨진 표는 그 까닭과 함께 멈추는가.
-- 06: 빈 판정 기능 알림 → 판정 기능 판마다(강사 판 JUDGE · 다른 맞는 판 ALT_JUDGE) 기대 답 여섯이 기대 판정과 같은가,
+- 06: 빈 판정 기능 알림 → 판정 기능 판마다(강사 판 JUDGE · 다른 맞는 판 ALT_JUDGE) 맞는 답 여섯이 맞는 판정과 같은가,
   05 표를 다른 맞는 꼴(결정 차례 바꿈 · 제외 규칙을 두 줄로 나눔 · Unique)로 바꿔도 같은가 → 적은 꼴이 다른 표 → 결정마다 따로 낸 판정 기능
   → 자기 프로젝트로 가져갈 수 있나(코딩랩 길 5 표 ①): 결정표 한 줄(감점 24시간 → 20시간)을 바꾸면 딱 24시간 상황만 답이 바뀌는가 ·
     처음 보는 경보 상황(다른 설비 · 현장 제어)에 고치지 않고 도는가
-  → 경보 상황(인터록 규칙 전: 팬 최대 감점) → 기대 답 7 · 8(인터록에 닿음 · 예상 유온 모름)을 먼저 더하면 그 둘만 어긋나는가
+  → 경보 상황(인터록 규칙 전: 팬 최대 감점) → 맞는 답 7 · 8(인터록에 닿음 · 예상 유온 모름)을 먼저 더하면 그 둘만 어긋나는가
   → 인터록 규칙 뒤 여덟이 모두 같고(세 판 — Codex가 만든 꼴 CODEX_JUDGE는 판정할 수 없음에도 맞은 규칙을 낸다), 결과 화면의 8번 줄에 모른 값의 까닭이 보이며
     허용 줄에는 까닭이 붙지 않는가, 경보 상황에서 팬 최대가 제외되는가 → 후보 고르기(이름을 담은 칸 · 원인이 다른 근본 조치 · 후보 없음)
   → 견줄 성과 표로 원 순위와 셈(빈 표에 --set, 「1,667원」, 얻는 성과 · 같은 성과 · 겹치는 성과) → 환산값을 바꿔 1등이 뒤집히는 지점.
-- 자가시험: 일부러 틀린 판정 기능 셋(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김 · 감점 규칙을 코드에 박음)을 넣으면 기대 답 대조나 표 한 줄 바꿈이 어긋남을 잡는가.
+- 자가시험: 일부러 틀린 판정 기능 셋(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김 · 감점 규칙을 코드에 박음)을 넣으면 맞는 답 대조나 표 한 줄 바꿈이 어긋남을 잡는가.
   못 잡으면 이 시험은 판정 기능을 재지 못하는 것이다.
 - 실전반(코딩랩 K-10): 같은 생성기로 지은 두 판이 얹은 단계 몫(05 운전팀 다음 요청 · 06 2호기 자료 · next 명령) 말고는 같고 바탕 단계가 글자까지 같은가
-  → 05 팬 구동 불량의 SOP 둘(강사 판 · 구성 요소를 쿨러 팬으로 적은 판)이 알림 없이 읽히고, 그 표 넷을 06에 넣으면 결정표를 고치지 않아도 기대 답 여덟이 같은가
+  → 05 팬 구동 불량의 SOP 둘(강사 판 · 구성 요소를 쿨러 팬으로 적은 판)이 알림 없이 읽히고, 그 표 넷을 06에 넣으면 결정표를 고치지 않아도 맞는 답 여덟이 같은가
   → 06 1호기 숫자 환산값으로 2호기를 돌리면 1호기 값으로 셈되고, 업무 값의 셈으로 바꾸면 1호기 · 2호기가 각자의 값으로 셈되는가(셈을 잘못 적은 꼴은 그 까닭과 자리를 알림).
 결과: <출력 폴더>/log.txt(명령과 출력 전부)와 단계마다 결과 화면 html. 기대와 다르면 AssertionError로 멈춘다.
 """
@@ -61,7 +61,7 @@ _table = judge
 
 
 def judge(sop, facts, decisions, rules):
-    """감점 규칙을 표에서 읽지 않고 코드에 박은 판 — 기대 답 시험은 지나가지만 표 한 줄 바꿈에 따라 바뀌지 않는다."""
+    """감점 규칙을 표에서 읽지 않고 코드에 박은 판 — 맞는 답 시험은 지나가지만 표 한 줄 바꿈에 따라 바뀌지 않는다."""
     out = _table(sop, facts, decisions, [r for r in rules if r['결정'] != '불리한 점은 없나'])
     fan_max = str(facts.get('조치', '')).startswith(('SOP-COOL-11', 'SOP-COOL-12'))
     if out['판정'] == '허용' and fan_max and facts.get('팬100_연속_시간', 0) > 24:
@@ -102,21 +102,21 @@ def table_rows(text, first):
 
 
 def verdicts(text):
-    """python run.py test 출력 → {차례 번호: (기대 판정, 판정 기능의 답, 맞은 규칙 칸 — 맞은 규칙이 없으면 까닭)}.
-    표는 expected_cases.csv의 차례대로 나오고 번호 칸이 없다. 기대 판정은 「기대 답과」 칸(✓ 같음 · ✗ 기대는 …)에서 읽는다. 칸 자리는 머리 줄에서 찾는다(예상 유온 칸이 있을 수 있다)."""
+    """python run.py test 출력 → {차례 번호: (맞는 판정, 판정 기능의 답, 맞은 규칙 칸 — 맞은 규칙이 없으면 까닭)}.
+    표는 expected_cases.csv의 차례대로 나오고 번호 칸이 없다. 맞는 판정은 「맞는 답과」 칸(✓ 같음 · ✗ 맞는 답은 …)에서 읽는다. 칸 자리는 머리 줄에서 찾는다(예상 유온 칸이 있을 수 있다)."""
     lines = text.splitlines()
-    at = next((i for i, line in enumerate(lines) if re.match(r'\s+상황\s*\|', line) and '기대 답과' in line), None)
+    at = next((i for i, line in enumerate(lines) if re.match(r'\s+상황\s*\|', line) and '맞는 답과' in line), None)
     assert at is not None, ('시험 표의 머리 줄이 없음', text[-800:])
     head = [c.strip() for c in lines[at].split('|')]
-    col = {name: head.index(name) for name in ('판정', '기대 답과', '맞은 규칙')}
+    col = {name: head.index(name) for name in ('판정', '맞는 답과', '맞은 규칙')}
     out = {}
     for line in lines[at + 1:]:
         if not line.strip():
             break
         r = [c.strip() for c in line.split('|')]
-        got, mark = r[col['판정']], r[col['기대 답과']]
-        assert mark.startswith('✓') or '기대는' in mark, ('기대 답과 칸을 읽지 못함', line)
-        out[str(len(out) + 1)] = (got if mark.startswith('✓') else mark.split('기대는', 1)[1].strip(), got, r[col['맞은 규칙']])
+        got, mark = r[col['판정']], r[col['맞는 답과']]
+        assert mark.startswith('✓') or '맞는 답은' in mark, ('맞는 답과 칸을 읽지 못함', line)
+        out[str(len(out) + 1)] = (got if mark.startswith('✓') else mark.split('맞는 답은', 1)[1].strip(), got, r[col['맞은 규칙']])
     return out
 
 
@@ -133,15 +133,15 @@ def ranking(text):
 
 def same_as_expected(text, label, n=6):
     got = verdicts(text)
-    assert len(got) == n, (label, f'기대 답이 {n}줄이 아님', got)
+    assert len(got) == n, (label, f'맞는 답이 {n}줄이 아님', got)
     wrong = {k: v for k, v in got.items() if v[0] != v[1]}
-    assert not wrong, (label, '기대 판정과 다른 줄', wrong)
+    assert not wrong, (label, '맞는 판정과 다른 줄', wrong)
 
 
 def unique(decisions):
     """결정 「지금 해도 되나」의 Hit Policy만 Unique로 바꾼 decisions.csv 글."""
-    out = decisions.replace('지금 해도 되나,이 조치를 지금 운전 모드에서 해도 되는가?,운전_모드|조치_종류,Priority(제외 먼저)',
-                            '지금 해도 되나,이 조치를 지금 운전 모드에서 해도 되는가?,운전_모드|조치_종류,Unique')
+    out = decisions.replace('지금 해도 되나,이 조치를 지금 해도 되는가?,운전_모드|조치_종류,Priority(제외 먼저)',
+                            '지금 해도 되나,이 조치를 지금 해도 되는가?,운전_모드|조치_종류,Unique')
     assert out != decisions, 'Unique로 바꿀 자리를 찾지 못함'
     return out
 
@@ -211,18 +211,18 @@ def lab06(out):
         for n, t in base.items():
             put(features / n, t)
 
-    # 판정 기능 판마다 · 05 표 꼴마다 기대 답 여섯
+    # 판정 기능 판마다 · 05 표 꼴마다 맞는 답 여섯
     for name, code in (('강사판', REF.JUDGE), ('다른판', REF.ALT_JUDGE)):
         put(features / 'judge.py', code)
-        same_as_expected(run(f, 'test', out=out, label=f'06_2_기대답_{name}'), name)
+        same_as_expected(run(f, 'test', out=out, label=f'06_2_맞는답_{name}'), name)
         head = base['decisions.csv'].splitlines()[0]
         put(features / 'decisions.csv', head + '\n' + ','.join(A.COLUMNS['decisions.csv']) + '\n' + csv_rows(REF.ALT_DECISIONS))
         lines = base['rules.csv'].splitlines(keepends=True)
         put(features / 'rules.csv', ''.join(l for l in lines if not l.startswith('지금 해도 되나,2,')) + csv_rows(REF.ALT_RULE2_SPLIT))
-        same_as_expected(run(f, 'test', out=out, label=f'06_2_기대답_{name}_다른05표'), f'{name} · 다른 05 표')
+        same_as_expected(run(f, 'test', out=out, label=f'06_2_맞는답_{name}_다른05표'), f'{name} · 다른 05 표')
         reset()
         put(features / 'decisions.csv', unique(base['decisions.csv']))
-        same_as_expected(run(f, 'test', out=out, label=f'06_2_기대답_{name}_Unique'), f'{name} · Unique')
+        same_as_expected(run(f, 'test', out=out, label=f'06_2_맞는답_{name}_Unique'), f'{name} · Unique')
         reset()
 
     # 적은 꼴이 다른 표(학생 Codex가 머리 줄과 조금 다르게 적은 경우) — 뜻으로 읽고 「알아 둘 것」에 밝히며, 판정은 강사 표와 같아야 한다
@@ -235,17 +235,17 @@ def lab06(out):
     assert loose_cases != cases and loose_rules.count('그리고') == 1 and loose_rules.count('또는') == 2 and '24시간' in loose_rules, '꼴 바꾸기가 자리를 찾지 못함'
     put(features / 'expected_cases.csv', loose_cases)
     put(features / 'rules.csv', loose_rules)
-    loose = run(f, 'test', out=out, label='06_2_기대답_꼴이다른표')
+    loose = run(f, 'test', out=out, label='06_2_맞는답_꼴이다른표')
     same_as_expected(loose, '꼴이 다른 표')
     assert '알아 둘 것' in loose and '넣을 수 없는' not in loose and loose.count('읽었습니다') >= 6, ('알아 둘 것', loose[:1500])
     reset()
 
-    # 기대 답 번호가 겹친 표 — 판정은 그대로 하고, 겹친 번호와 먼저 쓴 자리를 「알아 둘 것」에 알린다
+    # 맞는 답 번호가 겹친 표 — 판정은 그대로 하고, 겹친 번호와 먼저 쓴 자리를 「알아 둘 것」에 알린다
     put(features / 'judge.py', REF.JUDGE)
     twice = ''.join('1,' + l[2:] if l.startswith('2,') else l for l in cases.splitlines(keepends=True))
     assert twice != cases, '번호 겹치기가 자리를 찾지 못함'
     put(features / 'expected_cases.csv', twice)
-    dup = run(f, 'test', out=out, label='06_2_기대답_번호겹침')
+    dup = run(f, 'test', out=out, label='06_2_맞는답_번호겹침')
     assert '번호 1이' in dup and 'expected_cases.csv:' in dup and '에도 있습니다' in dup and '넣을 수 없는' not in dup, ('번호 겹침', dup[:1500])
     reset()
 
@@ -254,13 +254,13 @@ def lab06(out):
     split = run(f, 'test', out=out, label='06_결정마다따로낸판정', code=1)
     assert '빠진 칸: 판정 · 감점액' in split and '받은 칸: 지금 해도 되나 · 불리한 점은 없나' in split, ('결정마다 따로', split[:1200])
 
-    # 자가시험 ① — 맞는 규칙이 없을 때 허용으로 두는 판정 기능은, 제외 규칙 하나를 지운 표에서 기대 답 대조가 어긋나야 한다
+    # 자가시험 ① — 맞는 규칙이 없을 때 허용으로 두는 판정 기능은, 제외 규칙 하나를 지운 표에서 맞는 답 대조가 어긋나야 한다
     assert BROKEN_NO_MATCH_ALLOWS != REF.JUDGE, '자가시험 판이 강사 판과 같음 — 바꿀 자리를 찾지 못함'
     put(features / 'judge.py', BROKEN_NO_MATCH_ALLOWS)
     put(features / 'rules.csv', ''.join(l for l in base['rules.csv'].splitlines(keepends=True) if not l.startswith('지금 해도 되나,2,')))
     got = verdicts(run(f, 'test', out=out, label='06_자가시험_맞는규칙없으면허용'))
     wrong = {k: v for k, v in got.items() if v[0] != v[1]}
-    assert wrong, ('자가시험 실패 — 틀린 판정 기능을 기대 답 대조가 잡지 못함', got)
+    assert wrong, ('자가시험 실패 — 틀린 판정 기능을 맞는 답 대조가 잡지 못함', got)
     LOG.append(f'자가시험 ① 맞는 규칙 없으면 허용: 어긋난 줄 {sorted(wrong)} — 잡힘\n')
     reset()
 
@@ -286,13 +286,13 @@ def lab06(out):
         put(alarm_path, alarm)
         assert [other.get(s, ('없음',))[0] for s in ('SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14')] == ['제외', '제외', '제외', '허용'], (name, '처음 보는 경보', other)
     LOG.append('가져갈 수 있나: 표 한 줄 바꿈 → 6번만 감점으로 바뀜 · 처음 보는 경보(HYD-03 현장 제어) → 원격 조치 셋 제외 · 정비 요청 허용 — 두 판 모두\n')
-    # 자가시험 ③ — 감점 규칙을 코드에 박은 판정 기능은 기대 답 여섯을 지나가도, 표 한 줄 바꿈에서 6번이 바뀌지 않아 잡혀야 한다
+    # 자가시험 ③ — 감점 규칙을 코드에 박은 판정 기능은 맞는 답 여섯을 지나가도, 표 한 줄 바꿈에서 6번이 바뀌지 않아 잡혀야 한다
     put(features / 'judge.py', HARDCODED)
-    same_as_expected(run(f, 'test', out=out, label='06_자가시험_코드에박음_기대답'), '코드에 박은 판 — 기대 답')
+    same_as_expected(run(f, 'test', out=out, label='06_자가시험_코드에박음_맞는답'), '코드에 박은 판 — 맞는 답')
     put(features / 'rules.csv', base['rules.csv'].replace('팬100_연속_시간 > 24', '팬100_연속_시간 > 20'))
     stuck = verdicts(run(f, 'test', out=out, label='06_자가시험_코드에박음_표한줄바꿈'))
     assert {k for k, v in stuck.items() if v[0] != v[1]} != {'6'}, ('자가시험 실패 — 규칙을 코드에 박은 판정 기능을 표 한 줄 바꿈이 잡지 못함', stuck)
-    LOG.append(f"자가시험 ③ 코드에 박음: 기대 답은 지나가고, 표 한 줄 바꿈에서 6번이 {stuck['6'][1]} 그대로 — 잡힘\n")
+    LOG.append(f"자가시험 ③ 코드에 박음: 맞는 답은 지나가고, 표 한 줄 바꿈에서 6번이 {stuck['6'][1]} 그대로 — 잡힘\n")
     reset()
     put(features / 'judge.py', REF.JUDGE)
 
@@ -301,36 +301,36 @@ def lab06(out):
     assert seen['SOP-COOL-11'][0].startswith('감점') and set(seen) == {'SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14'}, seen
     assert '알아 둘 것' not in before and '후보에서 뺀 SOP: SOP-COOL-15' in before, ('06_3 늘 뜨는 알림 · 뺀 SOP', before[:1500])
 
-    # 기대 답 7 · 8을 먼저 더한다 — 인터록 규칙 전에는 그 둘만 기대와 달라야 한다
+    # 맞는 답 7 · 8을 먼저 더한다 — 인터록 규칙 전에는 그 둘만 기대와 달라야 한다
     head = base['expected_cases.csv'].splitlines()[0]
     hot = (head + '\n' + ','.join(A.COLUMNS['expected_cases.csv'] + ['예상_유온']) + '\n'
            + csv_rows([c + (REF.FAR,) for c in A.CASES] + [REF.INTERLOCK_CASE, REF.UNKNOWN_CASE]))
     put(features / 'expected_cases.csv', hot)
-    early = verdicts(run(f, 'test', out=out, label='06_4_기대답78먼저'))
+    early = verdicts(run(f, 'test', out=out, label='06_4_맞는답78먼저'))
     assert len(early) == 8 and {k for k, v in early.items() if v[0] != v[1]} == {'7', '8'}, ('06_4 7 · 8만 어긋남', early)
     put(features / 'rules.csv', base['rules.csv'] + csv_rows([REF.INTERLOCK_RULE]))
     put(features / 'decisions.csv', base['decisions.csv'].replace('운전_모드|조치_종류', '운전_모드|조치_종류|예상_유온'))
     for name, code in (('강사판', REF.JUDGE), ('다른판', REF.ALT_JUDGE), ('Codex판', REF.CODEX_JUDGE)):
         put(features / 'judge.py', code)
-        eight = run(f, 'test', out=out, label=f'06_5_인터록뒤_기대답_{name}')
+        eight = run(f, 'test', out=out, label=f'06_5_인터록뒤_맞는답_{name}')
         same_as_expected(eight, f'인터록 뒤 {name}', n=8)
-        # 판정할 수 없음은 무엇을 몰랐는지가 답이다 — Codex판처럼 맞은 규칙(지금 해도 되나 1)을 함께 내도 결과 화면에 까닭이 보여야 한다.
+        # 판정할 수 없음은 무엇을 몰랐는지가 답이다 — Codex판처럼 맞은 규칙(원격 자동 · 원격 조치 → 허용)을 함께 내도 결과 화면에 까닭이 보여야 한다.
         # 터미널 표는 긴 칸을 잘라 보이므로 결과 화면의 그 줄을 본다.
         page_rows = [tr for tr in (f / 'output/result.html').read_text(encoding='utf-8').split('<tr>')[2:]]
         assert len(page_rows) == 8, (name, '결과 화면의 시험 표가 여덟 줄이 아님', len(page_rows))
         assert '까닭: ' in page_rows[7] and '예상_유온' in page_rows[7], (name, '8번 까닭에 모른 값', page_rows[7][:600])
         assert '까닭' not in page_rows[0], (name, '허용 줄에 까닭이 붙음', page_rows[0][:600])
         after = judged(run(f, out=out, label=f'06_5_인터록뒤_{name}'))
-        assert after['SOP-COOL-11'][0] == '제외' and '지금 해도 되나 4' in after['SOP-COOL-11'][1], (name, after)
+        assert after['SOP-COOL-11'][0] == '제외' and '예상 유온 65 ℃ 이상 → 제외' in after['SOP-COOL-11'][1], (name, after)
         assert [after[s][0] for s in ('SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14')] == ['감점 200,000원', '허용', '허용'], (name, after)
-    # 자가시험 ② — Priority를 무시하고 허용이 이기는 판정 기능은 기대 답 여섯을 통과한다(여섯 상황에는 허용 규칙과 제외 규칙이 함께 맞는 일이 없다).
-    # 허용 규칙 1과 인터록 규칙 4가 함께 맞는 기대 답 7과 경보 상황의 팬 최대 운전에서 잡혀야 한다.
+    # 자가시험 ② — Priority를 무시하고 허용이 이기는 판정 기능은 맞는 답 여섯을 통과한다(여섯 상황에는 허용 규칙과 제외 규칙이 함께 맞는 일이 없다).
+    # 허용 규칙 1과 인터록 규칙 4가 함께 맞는 맞는 답 7과 경보 상황의 팬 최대 운전에서 잡혀야 한다.
     assert BROKEN_ALLOW_WINS != REF.JUDGE, '자가시험 판이 강사 판과 같음 — 바꿀 자리를 찾지 못함'
     put(features / 'judge.py', BROKEN_ALLOW_WINS)
-    seven = verdicts(run(f, 'test', out=out, label='06_자가시험_허용이이김_기대답'))
+    seven = verdicts(run(f, 'test', out=out, label='06_자가시험_허용이이김_맞는답'))
     caught = judged(run(f, out=out, label='06_자가시험_허용이이김'))
     assert seven['7'][1] != '제외' and caught['SOP-COOL-11'][0] != '제외', ('자가시험 실패 — Priority를 무시한 판정 기능을 잡지 못함', seven['7'], caught)
-    LOG.append(f"자가시험 ② 허용이 이김: 기대 답 7이 {seven['7'][1]}, 팬 최대가 {caught['SOP-COOL-11'][0]} — 잡힘\n")
+    LOG.append(f"자가시험 ② 허용이 이김: 맞는 답 7이 {seven['7'][1]}, 팬 최대가 {caught['SOP-COOL-11'][0]} — 잡힘\n")
     put(features / 'judge.py', REF.JUDGE)
 
     # 후보 고르기 — 이름을 담은 칸은 같은 것으로 읽고 알리며, 원인이 다른 근본 조치는 까닭과 함께 빼고, 후보가 없으면 그 까닭으로 멈춘다
@@ -413,7 +413,7 @@ def practical(out):
         head = (f / 'app/features' / name).read_text(encoding='utf-8').splitlines()[0]
         put(f / 'app/features' / name, head + '\n' + text)
     shown = run(f, out=out, label='K10_05_실전반표')
-    assert '넣을 수 없는 줄' not in shown and '알아 둘 것' not in shown and 'SOP 7개 · 결정 2개 · 규칙 4개 · 기대 답 8개' in shown, ('K10 05', shown[:1200])
+    assert '넣을 수 없는 줄' not in shown and '알아 둘 것' not in shown and 'SOP 7개 · 결정 2개 · 규칙 4개 · 맞는 답 8개' in shown, ('K10 05', shown[:1200])
     fans = [line for line in shown.splitlines() if '(수행 단계 ' in line and 'SOP-FAN-1' in line]
     assert len(fans) == 2 and all('이 SOP를 쓰는 설비: HYD-01, HYD-02, HYD-03)' in line for line in fans), ('K10 05 설비', fans)
     sop = (f / 'app/features/sop_table.csv').read_text(encoding='utf-8')
@@ -423,14 +423,14 @@ def practical(out):
     alt = [line for line in run(f, out=out, label='K10_05_구성요소쿨러팬').splitlines() if '(수행 단계 ' in line and 'SOP-FAN-1' in line]
     assert [line.split('(')[1] for line in alt] == [line.split('(')[1] for line in fans], ('K10 05 쿨러 팬 판', alt)
     put(f / 'app/features/sop_table.csv', sop)
-    # 결정표가 버티나 — 실전반 05의 표 넷을 06 바탕 판에 넣어 강사 판정 기능으로 돌리면 기대 답 여덟이 모두 같고(7 · 8은 정비 요청 규칙), 경보 상황에서 두 SOP는 원인이 달라 빠진다
+    # 결정표가 버티나 — 실전반 05의 표 넷을 06 바탕 판에 넣어 강사 판정 기능으로 돌리면 맞는 답 여덟이 모두 같고(7 · 8은 정비 요청 규칙), 경보 상황에서 두 SOP는 원인이 달라 빠진다
     probe = made[J.FOLDER]['통합반']
     for name in A.COLUMNS:
         shutil.copy(f / 'app/features' / name, probe / 'app/features' / name)
     put(probe / 'app/features/judge.py', REF.JUDGE)
     held = run(probe, 'test', out=out, label='K10_05_결정표가버팀')
     same_as_expected(held, 'K10 05 결정표가 버팀', n=8)
-    assert all(verdicts(held)[n][2] == '지금 해도 되나 3' for n in ('7', '8')), ('K10 05 맞은 규칙', verdicts(held))
+    assert all(verdicts(held)[n][2] == '정비 요청 → 허용' for n in ('7', '8')), ('K10 05 맞은 규칙', verdicts(held))
     picked = run(probe, out=out, label='K10_05_06에서두SOP')
     assert set(judged(picked)) == {'SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14'} and '없애는 원인 「팬 구동 불량」이 진단된 원인' in picked, ('K10 05 → 06', picked[:1500])
 

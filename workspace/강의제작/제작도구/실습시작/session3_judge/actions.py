@@ -1,5 +1,6 @@
 """판단 기능 만들기의 실행 — 경보 상황 하나로 후보를 고르고, 내가 만든 판정 기능(app/features/judge.py)을 부르고, 남은 후보를 원으로 견준다.
-미리 만들어 둔 코드 — 고치지 않는다. 정답과 견주지 않는다 — 기대 답 시험은 내가 먼저 적은 기대 답과 판정 기능의 답이 같은지만 보인다.
+미리 만들어 둔 코드 — 고치지 않는다. 맞는 답 시험은 내가 먼저 적은 맞는 답과 판정 기능의 답이 같은지만 보인다.
+맞은 규칙 칸은 판정 기능이 낸 「결정 이름 규칙 번호」를 결정표에서 찾아 그 규칙의 조건과 판정을 읽은 말로 보인다(찾지 못하면 판정 기능이 적은 글 그대로).
 
 후보 고르기: 적용 대상에 경보 상황의 고장 유형이 든 SOP 가운데 완화 조치는 모두, 근본 조치는 없애는 원인에 진단된 원인이 들 때만(SOP 표의 칸으로).
 이름이 글자 그대로 같지 않고 그 이름을 담고 있으면 같은 것으로 읽고 「알아 둘 것」에 알리며, 후보에서 뺀 SOP는 까닭과 함께 보인다.
@@ -111,6 +112,14 @@ def joined(xs):
     return ' / '.join(str(x) for x in xs) if isinstance(xs, (list, tuple)) else str(xs)
 
 
+def rule_said(names, rules):
+    """판정 기능이 낸 맞은 규칙(「지금 해도 되나 1」처럼) → 그 규칙의 조건과 판정을 읽은 말 목록. 결정표에서 찾지 못한 이름은 적힌 글 그대로 둔다."""
+    flat = lambda text: re.sub(r'\s+|규칙|#|번', '', str(text))
+    words = {flat(f"{r['결정']} {r['규칙']}"): T.rule_words(r) for r in rules}
+    names = names if isinstance(names, (list, tuple)) else [names]
+    return [words.get(flat(n), str(n)) for n in names if str(n).strip()]
+
+
 def with_reason(cited, result):
     """맞은 규칙 칸 — 맞은 규칙이 없거나 판정할 수 없음이면 판정 기능이 적은 까닭을 붙인다.
     판정할 수 없음은 맞은 규칙이 있어도(원격 자동이라 규칙 1은 맞았지만 예상 유온을 모름) 무엇을 몰랐는지가 답이라 까닭이 보여야 한다."""
@@ -154,7 +163,8 @@ def show(overrides=None, folder=None):
         results[sop] = result
         penalty = T.number(result['감점액']) or 0
         verdict = result['판정'] + (f' {penalty:,.0f}원' if penalty else '')
-        cited = ' / '.join(f'{name} — {src}' for name, src in zip(result['맞은_규칙'], result['근거_문장'])) if isinstance(result['맞은_규칙'], list) else joined(result['맞은_규칙'])
+        said = rule_said(result['맞은_규칙'], rules)
+        cited = ' / '.join(f'{name} — {src}' for name, src in zip(said, result['근거_문장'])) if isinstance(result['맞은_규칙'], list) else joined(said)
         rows.append([f'{sop} {cards[sop].get("이름", "")}', why, f'{forecast[sop]} ℃' if sop in forecast else '모름', {'verdict': verdict},
                      with_reason(cited, result)])
     blocks.append(block('heading', text='후보마다 판정'))
@@ -255,7 +265,7 @@ def compare(case, cards, results, forecast, overrides, folder=None):
 
 
 def test(overrides=None):
-    """기대 답(expected_cases.csv)마다 판정 기능의 답을 내고, 먼저 적은 기대 판정과 같은지 보인다."""
+    """맞는 답(expected_cases.csv)마다 판정 기능의 답을 내고, 먼저 적은 맞는 판정과 같은지 보인다."""
     tables, problems, read_notes, cards, decisions, rules = criteria()
     blocks = []
     if problems:
@@ -268,9 +278,9 @@ def test(overrides=None):
     for _, c in cases:
         sop = c['_sop']
         shown = [c['상황'], c['조치']] + ([c['예상_유온'] or '모름'] if hot else [])
-        expect = c['기대_판정']
+        expect = c['맞는_판정']
         if sop not in cards or c['_h'] is None:
-            rows.append(shown + ['SOP 표에 없는 조치' if sop not in cards else '시간을 읽지 못함', {'same': False, 'text': f'✗ 기대는 {expect}'}, ''])
+            rows.append(shown + ['SOP 표에 없는 조치' if sop not in cards else '시간을 읽지 못함', {'same': False, 'text': f'✗ 맞는 답은 {expect}'}, ''])
             continue
         facts = {'조치': sop, '운전_모드': c['운전_모드'], '조치_종류': cards[sop].get('조치_종류'), '팬100_연속_시간': c['_h'], '예상_유온': c['_t']}
         result, note = call_judge(sop, {k: v for k, v in facts.items() if v not in (None, '')}, decisions, rules)
@@ -278,11 +288,11 @@ def test(overrides=None):
             return blocks + [block('lead', tone='stop', text='판정 기능을 아직 쓸 수 없어요', sub=note)]
         hit = result['판정'] == expect
         same += hit
-        cited = with_reason(joined(result['맞은_규칙']) if result['맞은_규칙'] else '', result)
-        rows.append(shown + [{'verdict': result['판정']}, {'same': hit, 'text': '✓ 같음' if hit else f'✗ 기대는 {expect}'}, {'quiet': cited}])
-    blocks.append(block('lead', tone='ok' if same == len(rows) else 'warn', text=f'기대 답 {len(rows)}개 가운데 {same}개가 판정 기능의 답과 같아요'))
-    blocks.append(block('table', columns=['상황', '조치'] + (['예상 유온(℃)'] if hot else []) + ['판정', '기대 답과', '맞은 규칙'], rows=rows))
+        cited = with_reason(' / '.join(rule_said(result['맞은_규칙'], rules)), result)
+        rows.append(shown + [{'verdict': result['판정']}, {'same': hit, 'text': '✓ 같음' if hit else f'✗ 맞는 답은 {expect}'}, {'quiet': cited}])
+    blocks.append(block('lead', tone='ok' if same == len(rows) else 'warn', text=f'맞는 답 {len(rows)}개 가운데 {same}개가 판정 기능의 답과 같아요'))
+    blocks.append(block('table', columns=['상황', '조치'] + (['예상 유온(℃)'] if hot else []) + ['판정', '맞는 답과', '맞은 규칙'], rows=rows))
     return blocks
 
 
-COMMANDS = {'show': ('경보 상황 판정과 견주기', show), 'test': ('기대 답으로 시험', test)}
+COMMANDS = {'show': ('경보 상황 판정과 견주기', show), 'test': ('맞는 답으로 시험', test)}

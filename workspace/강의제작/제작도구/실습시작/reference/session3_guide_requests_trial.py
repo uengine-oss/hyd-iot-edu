@@ -8,9 +8,9 @@
 강사처럼: 랩 폴더를 연습 폴더에 두고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건).
 부탁 글에는 파일 경로가 없다(영상_실습 V-13) — 턴마다 바뀐 파일 · 새로 생긴 파일을 record.json에 남기고, 랩 구조 밖(app/features/ · output/ 밖)에 생긴 파일을 summary.json에 모은다(제자리에 썼나).
 판정은 하지 않는다 — 턴마다 Codex의 답 · 명령 출력을 record.json에 남기고, 끝에 학생 역이 만든 표의 뜻을 숫자로 적는다(summary.json):
-- 05: 마지막 표 넷을 강사 판정 기능(reference/session3_judge_answer.JUDGE)으로 기대 답마다 판정해 기대 판정과 같은 줄 수, 넣을 수 없는 줄, SOP와 수행 단계 수,
+- 05: 마지막 표 넷을 강사 판정 기능(reference/session3_judge_answer.JUDGE)으로 맞는 답마다 판정해 맞는 판정과 같은 줄 수, 넣을 수 없는 줄, SOP와 수행 단계 수,
       「불리한 점은 없나」 규칙 — 표가 매뉴얼의 뜻대로 옮겨졌는지(글자가 강사 표와 달라도 된다).
-- 06: 학생 역이 채운 판정 기능으로 기대 답 시험 · 경보 상황 판정 · 원 순위가 강사 참조(reference/session3_trials.py)와 같은지,
+- 06: 학생 역이 채운 판정 기능으로 맞는 답 시험 · 경보 상황 판정 · 원 순위가 강사 참조(reference/session3_trials.py)와 같은지,
       그 판정 기능에 규칙 값(운전 모드 글자 · SOP 번호 · 24 · 65)이 박혔는지, 처음 보는 경보 상황(다른 설비 · 현장 제어)에 그대로 도는지.
 사람이 이 기록을 읽고 정한다(코딩랩 K-14 — 결과의 뜻으로).
 """
@@ -86,14 +86,14 @@ def meaning05(lab, out):
         shutil.copy(lab / 'app/features' / name, probe / 'app/features' / name)
     (probe / 'app/features/judge.py').write_text(REF.JUDGE, encoding='utf-8', newline='')
     code, text = command(probe, 'test')
-    (out / '05_뜻_기대답.txt').write_text(text, encoding='utf-8')
+    (out / '05_뜻_맞는답.txt').write_text(text, encoding='utf-8')
     got = verdicts(text)
     shown = command(lab)[1]
     rules = (lab / 'app/features/rules.csv').read_text(encoding='utf-8')
     # 가이드 확인 조건이 칸 내용을 짚는 곳(구성 요소로 설비에 잇기 · 실전반 SOP-FAN-12 작업 전제 조건의 벨트 조건)을 읽게 SOP마다 두 칸을 남긴다
     sop_rows = [r for r in csv.reader((lab / 'app/features/sop_table.csv').read_text(encoding='utf-8').splitlines()[2:]) if len(r) >= 4]
     slot = lambda name: {s: [r[3] for r in sop_rows if r[0] == s and r[1] == name] for s in dict.fromkeys(r[0] for r in sop_rows)}
-    return {'기대 답 줄': len(got), '기대 판정과 같은 줄': sum(v[0] == v[1] for v in got.values()),
+    return {'맞는 답 줄': len(got), '맞는 판정과 같은 줄': sum(v[0] == v[1] for v in got.values()),
             'SOP마다 구성 요소': slot('구성_요소'), 'SOP마다 작업 전제 조건': slot('작업_전제_조건'),
             '설비에 잇지 못한 SOP(결과 화면)': (lab / 'output/result.html').read_text(encoding='utf-8').count('가 받은 설비 자료('),
             '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]},
@@ -132,7 +132,7 @@ def meaning06(lab):
     # 사본 폴더는 지우지 않는다 — 방금 돈 파일을 윈도우가 잠가 지우기가 PermissionError로 멈춘 적이 있다(v13 06). 연습 폴더째 작업 정리 때 지운다
     code, text = command(lab, 'test')
     got = verdicts(text)
-    out['기대 답'] = {'줄': len(got), '같은 줄': sum(v[0] == v[1] for v in got.values()), '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]}}
+    out['맞는 답'] = {'줄': len(got), '같은 줄': sum(v[0] == v[1] for v in got.values()), '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]}}
     code, text = command(lab)
     out['경보 상황 판정'] = {k: v[0] for k, v in judged(text).items()}
     out['원 순위'] = ranking(text)
