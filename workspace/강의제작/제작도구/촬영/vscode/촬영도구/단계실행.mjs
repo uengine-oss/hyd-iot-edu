@@ -38,7 +38,10 @@
 //     짚기 <짚을 대상> + 모양 칸 · 짚기 지움 · 글상자 <이름> [앞 N줄] · 글상자 걷기 · 새 터미널(열고 프롬프트를 기다린 뒤 결과 뒤 쉼) · 폴더 펴기 | 폴더 접기 | 파일 열기 <랩 폴더 기준 경로>(깊이는 경로 마디 수) ·
 //     탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」(앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로 — 단계조작.mjs 편집기찾기) ·
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
-//     F5 「결과 화면 제목 앞머리」 · 새 대화 · Codex 입력칸 누르기 · 부탁 <번호> 「조각 끝 글」 · 부탁 <번호> (끝)(같은 번호 줄이 이어져 한 부탁 — 조각마다 그 구절에서 써 넣고 마지막 조각 뒤 말 끝에서 보낸다,
+//     터미널 굴리기 「보일 줄의 글」(출력이 터미널 칸보다 길어 짚을 줄이 위로 밀렸을 때 그 줄이 보일 때까지 휠로 위로 — lab-common termScrollTo) · 터미널 맨 아래로(빈 프롬프트가 맨 끝 줄로 보일 때까지 아래로.
+//     위로 굴린 뒤 명령 · 엔터 · 새 터미널 · 구간 끝 앞에 꼭 둔다 — 검사가 멈춘다. 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다) ·
+//     F5 「결과 화면 제목 앞머리」 · 새 대화 · Codex 입력칸 누르기 · Codex 답 링크 누르기 「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>(답의 줄 링크를 눌러 그 파일을 편집기에 연다 — 앞 탭이
+//     그 파일이 될 때까지, 리허설은 보낸 답이 없어 그 파일을 F1 파일 찾기로 연다) · 부탁 <번호> 「조각 끝 글」 · 부탁 <번호> (끝)(같은 번호 줄이 이어져 한 부탁 — 조각마다 그 구절에서 써 넣고 마지막 조각 뒤 말 끝에서 보낸다,
 //     lab-common askAlong) · 그림 그리기 <그림> <칸 …>(말에 맞춰 한 획씩) · 그림 띄우기 <그림> [<칸 …>](긋는 움직임 없이, 없으면 전부) · 그림 고리 <그림> <칸>(「지금 여기」 동그라미 — 앞 고리 · 덧긋기를 지운다,
 //     모양 칸 「이어서」면 둔다) · 그림 덧긋기 <그림> <획>(그은 획을 빨갛게 — 모양 칸 「이어서」는 고리와 같다) · 그림 지우기 <그림> <칸 …> · 그림 걷기 <그림> ·
 //     옆 굴리기 <Codex 답 대상> · 표 <Codex 답 대상>(답 칸보다 넓은 표를 그 표 위에서 옆으로 굴려 대상 칸을 들인다) · 옆 되돌리기 표 <Codex 답 대상>(왼쪽 끝으로 — 구간 끝은 늘 옆 굴림 0) ·
@@ -52,8 +55,10 @@
 //   기다리는 동안 하는 말: 부탁 줄 뒤 · 답 기다림 줄 앞의 큐는 답이 먼저 와도 끝까지 하는 말(늘)이고 조작을 붙일 수 있다(그 말이 끝나면 걷을 강조는 「(말 끝) 짚기 지움」).
 //     답이 늦을 때만 하는 말은 답 기다림 · 터미널 기다림의 대상에 적는다(녹화는 하지 않고 닻에 남긴다 — 조작을 붙일 수 없다).
 //   짚을 대상: 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」(오른쪽 칸 위의 보기 탭 — Chat · Codex) · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 ·
-//     글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름(aria-label)」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] ·
-//     결과 칸 「제목 h3에 든 글」 [「CSS」] · 결과 카드 「카드 제목」 [「CSS」](결과 화면 대상은 화면 밖이면 굴려 들인다) · Browser 입력칸 | 실행 단추 | 연결 단추 | 그림 ·
+//     글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름(aria-label)」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N](문서 전체에서 한 줄) · 결과 머리 [「CSS」] ·
+//     결과 칸 「제목에 든 글(h3 · 새꼴은 h2)」 | 결과 카드 「카드 제목(앞머리만 적어도 된다 — 3회차 새꼴은 .card의 h3 · summary b)」 + [행 「첫 칸 글」 [칸 N]](그 칸 · 카드 안의 표 줄, 칸 N은 0부터) +
+//     [「CSS」 [「든 글」]] · 결과 글 「든 글」(그 글을 품은 가장 작은 요소 — 문서 전체에서 하나) · 결과 요소 「CSS」 [「든 글」](문서 전체에서 하나 — 제목 없는 카드 안의 표 줄처럼
+//     칸 · 카드로 좁힐 수 없고 글도 녹화 전에 모르는 대상을 자리로 짚는다. 3회차 기대 답 시험 표의 Codex가 더한 줄은 「tbody > tr:nth-child(8)」)(결과 화면 대상은 화면 밖이면 굴려 들인다) · Browser 입력칸 | 실행 단추 | 연결 단추 | 그림 ·
 //     Browser 결과 [「든 글」](맨 위 카드, 든 글을 주면 그 글을 품은 가장 작은 요소 — Browser 대상에는 조각 · 흐리게 · 굴리지 않고를 쓰지 않는다). 모양 칸은 「 · 」로 이은 낱말: 띠 | 밑줄 | 테두리 | 동그라미(하나) · 흐리게 ·
 //     이어서(앞 강조를 남긴다) · 화살표 없이 · 화살표 접기칸(탐색기 대상 — 경로 툴팁을 피해 접기 화살표 칸에) · 화살표 줄머리(편집기 줄 — 줄 번호 칸 옆에) · 조각 「줄 안의 글」 ·
 //     굴리지 않고(Codex 답 · 결과 화면 대상 — 들이지 않고 그 자리) · 자리 <0~1>(Codex 답 대상을 보이는 칸의 위에서 그 높이쯤에 들인다, 기본 0.3).
@@ -82,10 +87,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, afterResult, codexEl, composerText, zoneInPage,
+import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, termScrollTo, termScrollDown, afterResult, codexEl, composerText, zoneInPage,
  askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, imageView, exists, codexFocus, lastSent, noteSent,
- pre, fold, openFile, closeTab, twistie, label, tabName, lineNo, lines, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, 말시각읽기} from './segs/lab-common.mjs';
-import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 옆굴리기, 옆되돌리기, 결과짚기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 실행끝기다림} from './단계조작.mjs';
+ pre, fold, openFile, closeTab, twistie, label, tabName, lineNo, lines, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, palette, 말시각읽기} from './segs/lab-common.mjs';
+import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 실행끝기다림} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
 import {Browser열기, Browser연결, Browser넣기, Browser되부르기, Browser고치기, Browser실행, Browser짚기, Browser페이지} from './브라우저조작.mjs';
 import {pathToFileURL} from 'node:url';
@@ -171,9 +176,15 @@ function 짚기대상(s) {
  if (['Browser 입력칸', 'Browser 실행 단추', 'Browser 연결 단추', 'Browser 그림'].includes(b) && !q.length) return {where: 'Browser', spec: {kind: b.slice(8)}};
  if (b === 'Browser 결과' && q.length <= 1) return {where: 'Browser', spec: {kind: '결과', ...(q.length ? {has: q[0]} : {})}};
  if (b.startsWith('Codex 답')) return {where: 'Codex 답', find: 답대상(s)};
- if ((m = /^결과 (머리|칸|카드)(?: |$)/.exec(s))) { const need = m[1] === '머리' ? 0 : 1; if (q.length < need || q.length > need + 1 || bare(s) !== '결과 ' + m[1]) throw '결과 ' + m[1] + (need ? ' 「' + (m[1] === '칸' ? '제목 h3에 든 글' : '카드 제목') + '」' : '') + ' [「CSS」]'; return {where: '결과', spec: {...(m[1] === '머리' ? {top: true} : m[1] === '칸' ? {sec: q[0]} : {card: q[0]}), ...(q[need] != null ? {css: q[need]} : {})}}; }
+ if ((m = /^결과 머리(?: 「([^」]+)」)?$/.exec(s))) return {where: '결과', spec: {top: true, ...(m[1] != null ? {css: m[1]} : {})}};
+ if ((m = /^결과 글 「([^」]+)」$/.exec(s))) return {where: '결과', spec: {leaf: m[1]}};
+ if ((m = /^결과 요소 「([^」]+)」(?: 「([^」]+)」)?$/.exec(s))) return {where: '결과', spec: {css: m[1], ...(m[2] != null ? {has: m[2]} : {})}};
+ if ((m = /^결과 (칸|카드) 「([^」]+)」(?: 행 「([^」]+)」(?: 칸 (\d+))?)?(?: 「([^」]+)」(?: 「([^」]+)」)?)?$/.exec(s)))
+  return {where: '결과', spec: {...(m[1] === '칸' ? {sec: m[2]} : {card: m[2]}), ...(m[3] != null ? {row: m[3]} : {}), ...(m[4] != null ? {td: Number(m[4])} : {}),
+   ...(m[5] != null ? {css: m[5]} : {}), ...(m[6] != null ? {has: m[6]} : {})}};
+ if (/^결과 (머리|칸|카드|글|요소)(?: |$)/.test(s)) throw '결과 머리 [「CSS」] · 결과 칸 | 카드 「제목」 [행 「첫 칸 글」 [칸 N]] [「CSS」 [「든 글」]] · 결과 글 「든 글」 · 결과 요소 「CSS」 [「든 글」]';
  if ((m = /^탐색기 (.+)$/.exec(s)) && !['칸', '머리'].includes(m[1])) return {where: '탐색기', ...pathArg(m[1])};
- throw '짚을 대상 꼴 — 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」 · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 · 글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] · 결과 칸 「h3 글」 [「CSS」] · 결과 카드 「제목」 [「CSS」] · Browser 입력칸 | 실행 단추 | 연결 단추 | 그림 · Browser 결과 [「든 글」]';
+ throw '짚을 대상 꼴 — 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」 · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 · 글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] · 결과 칸 | 카드 「제목」 [행 「첫 칸 글」 [칸 N]] [「CSS」 [「든 글」]] · 결과 글 「든 글」 · 결과 요소 「CSS」 [「든 글」] · Browser 입력칸 | 실행 단추 | 연결 단추 | 그림 · Browser 결과 [「든 글」]';
 }
 // Codex 답 안의 요소: 「Codex 답 「CSS」 「든 글」 [N번째 | 마지막]」 → {css, has, nth(0부터 | 'last' | null)}
 function 답대상(s) {
@@ -219,12 +230,15 @@ export const 단계 = {
  '명령': s => ({text: one(s, '칠 명령')}),
  '엔터': none,
  '실행 기다림': s => ({text: one(s, '실행이 끝나면 터미널에 뜨는 글')}),
+ '터미널 굴리기': s => ({text: one(s, '보일 때까지 위로 굴릴 터미널 줄의 글')}),
+ '터미널 맨 아래로': none,
  'F5': s => ({title: one(s, '결과 화면 제목의 앞머리')}),
  '부탁': s => { const m = /^(\S+) (?:「([^」]+)」|\(끝\))$/.exec(s); if (!m) throw '「<부탁 번호> 「조각 끝 글」」 또는 「<부탁 번호> (끝)」'; return {ask: m[1], upto: m[2] ?? null}; },
  '답 기다림': s => ({lines: s ? s.split(/\s+/) : []}),
  '터미널 기다림': s => { const text = quoted(s); if (text.length !== 1 || !s.trim().startsWith('「')) throw '「뜰 글」 [기다림 말 큐 …] [N초]'; const w = bare(s).split(/\s+/).filter(Boolean), sec = w.filter(x => /^\d+초$/.test(x)); if (sec.length > 1) throw '최대 시간(N초)이 둘'; return {text: text[0], lines: w.filter(x => !/^\d+초$/.test(x)), timeout: sec.length ? Number(sec[0].slice(0, -1)) * 1000 : 420000}; },
  '새 대화': none,
  'Codex 입력칸 누르기': none,
+ 'Codex 답 링크 누르기': s => { const q = quoted(s), w = bare(s).trim(); if (q.length !== 1 || !s.trim().startsWith('「')) throw '「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>'; return {text: q[0], ...pathArg(w)}; },
  '그림 그리기': 그림대상(1, 99), '그림 띄우기': 그림대상(0, 99), '그림 고리': 그림대상(1, 1), '그림 덧긋기': 그림대상(1, 1), '그림 지우기': 그림대상(1, 99), '그림 걷기': 그림대상(0, 0),
  '옆 굴리기': s => { const w = 나눔(s); if (w.length !== 2 || !w[1].startsWith('표 ')) throw '「Codex 답 「CSS」 「든 글」 · 표 Codex 답 「CSS」 「든 글」」(들일 칸 · 굴릴 표)'; return {find: 답대상(w[0]), over: 답대상(w[1].slice(2))}; },
  '옆 되돌리기': s => { if (!s.startsWith('표 ')) throw '「표 Codex 답 「CSS」 「든 글」」(굴린 표)'; return {over: 답대상(s.slice(2))}; },
@@ -317,6 +331,13 @@ export function 계획(t, name) {
   if (r.kind === '구간 끝' && i !== s.rows.length - 1) bad(r, '구간 끝은 마지막 줄');
   if (r.kind === '부탁' && SPECIAL.includes(r.phrase)) bad(r, '부탁 조각 줄은 저마다 구절을 받는다(〃 · ' + END + ' · ' + BEFORE + ' 아님)');
  });
+ // 터미널을 위로 굴린 동안에는 명령을 치지 않고, 구간 끝 앞에 맨 아래로 돌려놓는다(다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다)
+ let up = null;
+ for (const r of s.rows) {
+  if (r.kind === '터미널 굴리기') up = r;
+  else if (r.kind === '터미널 맨 아래로') { if (!up) bad(r, '터미널 맨 아래로 앞에 터미널 굴리기가 없음'); up = null; }
+  else if (up && ['명령', '엔터', '새 터미널', '구간 끝'].includes(r.kind)) { bad(r, r.kind + ' 앞에 「터미널 맨 아래로」가 없음 — ' + up.n + '번 줄에서 터미널을 위로 굴렸다'); up = null; }
+ }
  stop();
  // 큐 · 구절이 다 찼나(대본 뒤) · 다 비었나(대본 전)
  const ops = s.rows.filter(r => !OUT.includes(r.kind));
@@ -551,6 +572,8 @@ async function 한단계(c, ctx, r, st, P) {
   case '명령': { const q = await termLine(c, ctx, prompt); await c.clickAt(q.x + 300, q.y); await c.typeKeys(a.text); st.cmd = a.text; return; }
   case '엔터': if (st.cmd != null) await 친글확인(c, ctx, prompt, st.cmd); st.cmd = null; await c.key('Enter'); st.ran = Date.now(); return;
   case '실행 기다림': await 실행끝기다림(c, ctx, st.ran, prompt, a.text, 60000); return afterResult(ctx);
+  case '터미널 굴리기': await termScrollTo(c, ctx, a.text, true); return rep(ctx, {op: 'scroll', target: '터미널 위로 ~' + a.text});
+  case '터미널 맨 아래로': await termScrollDown(c, ctx, prompt); return rep(ctx, {op: 'scroll', target: '터미널 맨 아래'});
   case 'F5': {   // 학생의 F5(촬영준비 길 6 — 결과 화면을 다시 읽고 제목을 본 뒤 화살표를 그 자리에 다시 놓고, 굴린 자리는 맨 위로 — wg-common f5와 같다)
    const ptr = await c.serial(() => ctx.p.evaluate(() => { const b = document.getElementById('recording-pointer')?.getBoundingClientRect(); return b ? {x: b.x, y: b.y} : null; }));
    await c.gate(); await c.clearEmph(); await c.serial(() => ctx.p.reload());
@@ -561,6 +584,9 @@ async function 한단계(c, ctx, r, st, P) {
   }
   case '새 대화': { const q = await codexEl(c, ctx, {label: 'New chat'}); await c.clickAt(q.x, q.y); return blankChat(c, ctx); }
   case 'Codex 입력칸 누르기': return codexFocus(c, ctx);
+  case 'Codex 답 링크 누르기':   // 리허설은 보낸 답이 없어 링크 대신 그 파일을 F1 파일 찾기로 연다(뒤 줄의 편집기 짚기를 리허설에서도 돌리려고)
+   if (st.nosend) { await c.serial(() => palette(ctx.p, a.path, true)); return rep(ctx, {op: 'click', target: 'Codex 답 링크 ' + a.text + '(리허설 — 답이 없어 파일 찾기로 ' + a.path + ')'}); }
+   await 답링크누르기(c, ctx, a.text, a.name); return rep(ctx, {op: 'click', target: 'Codex 답 링크 ' + a.text});
   case '옆 굴리기': return 답없음(ctx, st, '옆 굴리기 ' + a.find.has) || 옆굴리기(c, ctx, a.find, a.over);
   case '옆 되돌리기': return 답없음(ctx, st, '옆 되돌리기') || 옆되돌리기(c, ctx, a.over);
   case '쉼': rep(ctx, {op: 'wait', target: '쉼 ' + a.ms + 'ms'}); return ctx.silent ? rest(ctx, a.ms) : ctx.sleep(a.ms);

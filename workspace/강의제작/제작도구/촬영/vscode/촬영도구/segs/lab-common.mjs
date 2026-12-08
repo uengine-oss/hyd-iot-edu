@@ -34,7 +34,7 @@ export const LABS = {
  i206: {dir: 'D:/HYD-Practice/i206p-de28cdbd/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 13, cues: '통합_02_06_온톨로지설계_큐.json'},
  i207: {dir: 'D:/HYD-Practice/i207p-3b60ca65/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '통합_02_07_그래프구현_큐.json'},
  i305: {dir: 'D:/HYD-Practice/i305p-72d62c92/action-criteria-lab', zip: OUT + '통합반/실습/03회차/랩/action-criteria-lab.zip', features: 7, cues: '통합_03_05_조치기준_큐.json'},
- i306: {dir: 'D:/HYD-Practice/i306p-35a16aa0/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', features: 5, cues: '통합_03_06_판단기능_큐.json'},
+ i306: {dir: 'D:/HYD-Practice/i306p-35a16aa0/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', features: 5, cues: '통합_03_06_판정기능과성과견주기_큐.json'},
  i404: {dir: 'D:/HYD-Practice/i404p-ec273938/knowledge-extract-lab', zip: OUT + '통합반/실습/04회차/랩/knowledge-extract-lab.zip', features: 7, cues: '통합_04_04_문서지식추출_큐.json'},
  i405: {dir: 'D:/HYD-Practice/i405p-99271aa9/knowledge-graph-lab', zip: OUT + '통합반/실습/04회차/랩/knowledge-graph-lab.zip', features: 10, cues: '통합_04_05_그래프반영_큐.json'},
  p207: {dir: 'D:/HYD-Practice/p207p-2a7e8165/ontology-lab', zip: OUT + '실전반/실습/02회차/랩/ontology-lab.zip', features: 5, cues: '실전_02_07_온톨로지설계_큐.json'},
@@ -61,12 +61,12 @@ export const LABS = {
  // resetLab은 output/을 지우므로 첫 구간(결과 화면) 전에 녹화 밖에서 python run.py design을 다시 돌린다. 요청 구간을 다시 찍으려면 _3장끝/의 features를 되돌려 놓는다.
  ws: {dir: 'D:/HYD-Practice/wsp-c9e8ebbb/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 6, cues: '통합_02_샘플5분_큐.json', readme: false},
  p308: {dir: 'D:/HYD-Practice/p308p-f1a55b73/work-card-lab', zip: OUT + '실전반/실습/03회차/랩/work-card-lab.zip', features: 10, cues: '실전_03_08_작업카드_큐.json'},
- // ca · cj = 새 3회차 05 · 06(통합반), xa · xj = 실전반이 그 끝에 얹는 단계(편 폴더 합성/통합_03_05 · 통합_03_06 · 실전_03_05덧 · 실전_03_06덧). 랩은 v11 학생 ZIP(작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v11)이고,
+ // ca · cj = 새 3회차 05 · 06(통합반), xa · xj = 실전반이 그 끝에 얹는 단계(편 폴더 합성/통합_03_05 · 통합_03_06 · 실전_03_05덧 · 실전_03_06덧). 랩은 v15 학생 ZIP(작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v15)이고,
  // 랩 안정화를 마쳐 산출물에 넣을 때 zip을 그 자리로 고친다(바이트가 바뀌면 새 폴더에 풀어 dir도). 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
- ca: {dir: 'D:/HYD-Practice/cap-87f98eff/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v11/통합반-criteria/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false},
- cj: {dir: 'D:/HYD-Practice/cjp-d24813e4/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v11/통합반-judge/judgement-lab.zip', features: 6, cues: '통합_03_06_판단기능_큐.json', readme: false},
- xa: {dir: 'D:/HYD-Practice/xap-d9f21e75/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v11/실전반-criteria/action-criteria-lab.zip', features: 4, cues: '실전_03_05덧_팬SOP더하기_큐.json', readme: false},
- xj: {dir: 'D:/HYD-Practice/xjp-f2fe6d92/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v11/실전반-judge/judgement-lab.zip', features: 6, cues: '실전_03_06덧_다음경보_큐.json', readme: false},
+ ca: {dir: 'D:/HYD-Practice/cap-a2c75d79/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v15/통합반-criteria/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false},
+ cj: {dir: 'D:/HYD-Practice/cjp-cac69ae6/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v15/통합반-judge/judgement-lab.zip', features: 6, cues: '통합_03_06_판정기능과성과견주기_큐.json', readme: false},
+ xa: {dir: 'D:/HYD-Practice/xap-14f75c06/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v15/실전반-criteria/action-criteria-lab.zip', features: 4, cues: '실전_03_05덧_원인이다른SOP더하기_큐.json', readme: false},
+ xj: {dir: 'D:/HYD-Practice/xjp-be2501d6/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v15/실전반-judge/judgement-lab.zip', features: 6, cues: '실전_03_06덧_다음경보에같은기능_큐.json', readme: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
@@ -105,6 +105,15 @@ export async function termScrollTo(c, ctx, text, up = true) {
  await c.move(w.x, w.y); await c.gate();
  for (let n = 0; n < 20; n++) { await c.serial(() => ctx.p.mouse.wheel(0, up ? -120 : 120)); await ctx.sleep(300); if (await seen()) return; }
  throw Error('터미널을 굴려도 줄이 보이지 않음: ' + text);
+}
+// 위로 굴린 터미널을 맨 아래(보이는 마지막 줄이 빈 프롬프트)까지 휠로 내린다 — 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다(단계실행 「터미널 맨 아래로」)
+export async function termScrollDown(c, ctx, prompt) {
+ const atEnd = () => c.serial(() => ctx.p.evaluate(pr => { const w = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0); const r = [...(w?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [])].map(d => d.textContent.replace(/ /g, ' ').trimEnd()).filter(Boolean); return !!r.length && r.at(-1).endsWith(pr); }, prompt));
+ if (await atEnd()) return;
+ const w = await c.serial(() => ctx.p.evaluate(() => { const b = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0).getBoundingClientRect(); return {x: b.x + b.width * 0.6, y: b.y + b.height / 2}; }));
+ await c.move(w.x, w.y); await c.gate();
+ for (let n = 0; n < 30; n++) { await c.serial(() => ctx.p.mouse.wheel(0, 120)); await ctx.sleep(300); if (await atEnd()) return; }
+ throw Error('터미널을 굴려도 맨 아래(빈 프롬프트 「' + prompt + '」)로 가지 않음');
 }
 // 터미널에 text가 담긴 줄이 뜰 때까지 기다린다
 export const termWait = (ctx, text, timeout = 15000) => ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div")].some(d => d.textContent.includes(' + JSON.stringify(text) + '))', timeout);
