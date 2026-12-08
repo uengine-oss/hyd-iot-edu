@@ -25,7 +25,7 @@
   쉼       settled의 rest(afterResult 2초 — lab-common 60행 · F5 앞뒤 · 07 pause): 다음 닻을 그만큼 뒤로. phrase의 phrase가 null(06-1 between)이면 point_char로
            셈한다(녹화 때 글과 지금 글이 같을 때만).
   기다림 말 wait_start의 lines: 앞 말 끝 + 1.3초에 답이 아직이면 쉼 없이 말하고, 왔으면 남은 말을 건너뛴다(lab-common 542행 · wo-common 488행). 답 시각은 녹화된
-           그대로(뺄 자리를 정하기 전)다. end_wait이면 마지막 기다림 말이 끝난 뒤로 넘어간다(lab-common 550행).
+           그대로다. end_wait이면 마지막 기다림 말이 끝난 뒤로 넘어간다(lab-common 550행).
   말 끝    speech_end: 지금까지 한 말의 끝(wo-common speechEnd 90행). seg_end는 말 끝이고 그 뒤 tail(0.4초)을 더 보인 때가 끝(result.cut) — always면 늘
            (옛 wo-common seamOut 597행 — 지금 단계조작.mjs 끝맺기), 아니면 말이 모듈보다 늦게 끝났을 때만(ctrl.mjs 128행).
   답 끝    answer_done: 녹화대로 온 답의 때 — 그 앞 말이 기다림보다 길었으면 그만큼 늦게 넘어간다(잠든 동안에도 답은 흘렀다).
@@ -38,7 +38,8 @@
   흘렀으므로 밀린 시간을 answer_done이 삼킨다(그 사이 굳은 닻은 그대로 멈춘다).
   답 굴리기(answer_pass {rec_end}): 녹화가 답의 글 지도를 남기려고 대화 칸을 굴렸다 되돌린 때라 늘 뺀다(돌려주는 「굴림」, 길이는 단위의 배수로 내림 — 남는 꼬리는
   되돌린 뒤 선 화면). 그 안의 굴리기 멈춤(settled pass)은 셈하지 않고, 다른 닻이 그 안에 있으면 멈춘다. 답을 굴려 보이는 장면은 모듈의 조작(codexScrollInto)으로 찍는다.
-  멈춤 길이는 단위(기본 100ms)의 배수로 올리고, 말 없는 Codex 기다림은 기다림(기본 10초 — 그 가운데 뒤 4초는 답이 서는 모습)만 남기고 빼며 뺄 길이는 단위의 배수로 내린다.
+  멈춤 길이는 단위(기본 100ms)의 배수로 올린다. Codex 답 · 터미널 실행을 기다린 시간은 녹화대로 두고 빼지 않는다 — 학생도 그만큼 기다리고, 강사가 그동안
+  말하는 자리다(영상_실습 V-14). 빼는 것은 아래 쉼 줄임과 위 답 굴리기, 녹화 도구가 만든 둘뿐이다.
   쉼 줄임: 말 없는 녹화는 화면이 선 뒤 0.8초 쉬고 조작한다. 굳은 닻의 말 시각이 이미 지났으면(옛 녹화기라면 바로 했을 자리) 그 앞 선 화면(고요 콜백 — 맞춤.py)을
   남김(0.1초)만 두고 빼(돌려주는 「줄임」) 조작이 구절보다 늦지 않게 한다. 앞 닻 · 앞 빼기를 넘지 않고, 뺄 길이는 단위의 배수로 내린다. 고요가 None이면 하지 않는다.
 큐가 나뉘거나 합쳐진 대본: 조작 덩이의 구절이 지금 큐들의 글에 차례대로 있으면 그 큐로 옮겨 셈하고(큐의 첫 조작은 첫 조작 셈, 나머지는 구절 셈), 없으면
@@ -49,8 +50,6 @@ from pathlib import Path
 
 REC = {'cue': 1300, 'segment': 2300, 'tail': 400, 'point_delay': 250, 'commit_lead': 250, 'say_ms': 133}   # 녹화기 값 — 원본 자리는 머리말
 ACT = re.compile(r'(누르|눌러|누를|클릭|선택|입력|적을|적어|적겠|닫는|닫을|열겠|엔터|가져가)')   # ctrl.mjs 18행 — 행동 문장
-WAIT_TAIL = 4000     # 말 없는 기다림에서 뒤에 남기는 때(답이 다 서는 모습 — 줄이기.py 「끝」과 같다)
-MIN_CUT = 1000       # 이보다 짧게 뺄 것은 빼지 않는다
 HARD = {'first_op', 'commit', 'phrase', 'piece', 'submit', 'seg_end'}          # 늘 멈춤 자리(화면이 서 있어야 한다 — 맞춤.py가 본다)
 WAITS = {'cue_start', 'speech_end', 'answer_done', 'wait_start', 'settled'}      # 녹화기가 잠들던 자리 — 화면이 서 있으면 멈추고, 살아 있으면(답이 흐름) 밀린 시간을 넘긴다
 SOFT = {'op_end', 'answer_pass'} | WAITS
@@ -233,11 +232,10 @@ def 큐_옮기기(anchors, ops_end, 새큐, 글, take):
     return out, op_ends
 
 
-def 셈(timing, 큐들, 음성들, 바뀜=None, 서있음=None, 움직임=None, 고요=None, 남김=100, 단위=100, 기다림=10000, 빼기=None, 결정=None):
+def 셈(timing, 큐들, 음성들, 바뀜=None, 서있음=None, 움직임=None, 고요=None, 남김=100, 단위=100):
     """timing = 말 없이 찍은 take의 timing.json(silent · anchors · actions · duration — _name에 take 이름), 큐들 = 이 구간의 지금 큐 [{id, text}](차례대로),
     음성들 = {id: 말}, 바뀜(rec_a, rec_b) → 그 사이 화면이 바뀌었나(None이면 늘 바뀐 것으로 본다), 서있음(rec) → 그 자리 앞 화면이 섰나(None이면 기다리던 닻은
-    늘 무르다), 움직임(rec_a, rec_b) → 그 사이 화살표가 움직였나, 빼기 = 두 번째 셈의 뺄 자리 [(rec_from, rec_to, ms)],
-    결정 = 두 번째 셈이 그대로 쓸 기다림 말 결정. 돌려주는 것: {닻, 말, 멈춤, 빼기, 결정, 끝}."""
+    늘 무르다), 움직임(rec_a, rec_b) → 그 사이 화살표가 움직였나. 돌려주는 것: {닻, 말, 멈춤, 줄임, 굴림, 결정(기다림 말), 끝}."""
     anchors = timing.get('anchors')
     take = timing.get('_name', '(take)')
     if not timing.get('silent'):
@@ -290,14 +288,14 @@ def 셈(timing, 큐들, 음성들, 바뀜=None, 서있음=None, 움직임=None, 
         if a['kind'] == 'piece':
             pieces_of.setdefault(a['cue'], []).append(a)
 
-    wait_cuts, shrinks = sorted(빼기 or []), []   # 말 없는 기다림 빼기(첫 셈이 고름) · 쉼 줄임(이 셈이 굳은 닻마다 고름) · 답 굴리기(위 pass_cuts)
-    cut_before = lambda x: sum(min(max(x - c0, 0), c1 - c0) for c0, c1, _ in wait_cuts + shrinks + pass_cuts)
+    shrinks = []   # 쉼 줄임(굳은 닻마다 고름) — 빼는 것은 이것과 답 굴리기(위 pass_cuts)뿐이다. Codex 답 · 터미널 기다림은 빼지 않는다(머리말)
+    cut_before = lambda x: sum(min(max(x - c0, 0), c1 - c0) for c0, c1, _ in shrinks + pass_cuts)
     end_wait, seg_wait, busy = False, False, False   # busy = 부탁을 보냈거나(submit) 기다림을 세기 시작해(wait_start) 답 끝(answer_done)을 기다리는 동안
     holds = []
     F = lambda x: x + sum(ms for p, ms in holds if p <= x + EPS) - cut_before(x)   # 화면 시각(녹화 rec → 나가는 시각)
     speech, sf, of, first_said = [], 0.0, 0.0, False
     seg01 = cue_key((say_ids or lines_all)[0])[1] == '01'   # 기다림 말이 take의 첫 말일 때만 쓴다
-    cur, floor, prev_out, prev_rec, rows, dec = None, None, 0.0, 0.0, [], dict(결정 or {})
+    cur, floor, prev_out, prev_rec, rows, dec = None, None, 0.0, 0.0, [], {}
 
     def speak(cid, start, kind):
         nonlocal sf
@@ -399,7 +397,7 @@ def 셈(timing, 큐들, 음성들, 바뀜=None, 서있음=None, 움직임=None, 
             # 쉼 줄임: 말 없는 녹화는 화면이 선 뒤 0.8초를 쉬고 조작했다. 그 조작의 말 시각이 이미 지났으면(옛 녹화기라면 바로 했을 자리) 그 선 화면을
             # 조작 앞 남김(0.1초)만 두고 뺀다 — 같은 그림이 짧아질 뿐이라 보이지 않고, 조작이 구절에 늦지 않는다. 앞 굳은 닻 · 앞 빼기 · 화면이 바뀐 때를 넘지 않는다.
             c1 = rec - 남김
-            c0 = max(고요(rec), prev_rec + EPS, max([b for _, b, _ in wait_cuts + shrinks + pass_cuts if b <= rec] + [-1e9]))   # 앞 닻을 넘지 않는다(이미 센 닻을 뒤늦게 옮기지 않게)
+            c0 = max(고요(rec), prev_rec + EPS, max([b for _, b, _ in shrinks + pass_cuts if b <= rec] + [-1e9]))   # 앞 닻을 넘지 않는다(이미 센 닻을 뒤늦게 옮기지 않게)
             amt = floor_to(min(base - target, c1 - c0), 단위)
             if amt > EPS:
                 shrinks.append((c1 - amt, c1, amt)); base -= amt
@@ -425,7 +423,7 @@ def 셈(timing, 큐들, 음성들, 바뀜=None, 서있음=None, 움직임=None, 
             if any(b['kind'] in HARD for b in seq[n + 1:] if b['rec'] < ad['rec']):
                 raise 셈오류(f'{where}: 기다림 말을 고르는 동안(답 끝 전) 조작 닻이 있다 — 답 시각에 따라 빠질 수 있는 말에 조작을 붙이면 맞출 수 없다')
             key = str(a['rec'])
-            if key not in dec:      # 첫 셈: 빼기 전 답 시각으로 고른다
+            if key not in dec:      # 녹화된 답 시각으로 고른다
                 ans, pick, L, s_end, first = out + (ad['rec'] - rec), [], out, sf, first_said
                 for lid in a.get('lines') or []:
                     chk = max(s_end + REC['cue'], L) if first or seg01 else L + REC['segment'] - REC['tail']
@@ -485,20 +483,6 @@ def 셈(timing, 큐들, 음성들, 바뀜=None, 서있음=None, 움직임=None, 
     tail = se['tail'] if se['always'] or seg_wait else 0   # ctrl(always false)는 말이 모듈보다 늦게 끝났을 때만 꼬리
     if sf > se['out'] + EPS:
         raise 셈오류(f"{take}: 마지막 말이 구간 끝 닻({se['out']:.0f}ms)보다 늦게 끝난다({sf:.0f}ms)")
-    want = []
-    if 빼기 is None and 기다림:   # 첫 셈: 말 없는 Codex 기다림 → 뺄 자리
-        for n, r in enumerate(rows):
-            if r['kind'] != 'answer_done' or r['out'] - F(r['rec']) > EPS:
-                continue
-            prev = rows[n - 1]
-            s_last = max([s['start'] + s['dur'] for s in speech if s['start'] < r['out']] + [prev['out']])
-            if r['out'] - s_last <= 기다림 + MIN_CUT:
-                continue
-            o0 = s_last + 기다림 - WAIT_TAIL
-            ms = floor_to(r['out'] - WAIT_TAIL - o0, 단위)
-            r0 = r['rec'] - (r['out'] - o0)
-            if r0 >= prev['rec'] - EPS:
-                want.append((r0, r0 + ms, ms))
-    return {'닻': rows, '말': speech, '멈춤': [{'rec': p, 'ms': ms} for p, ms in holds], '빼기': want if 빼기 is None else wait_cuts, '줄임': shrinks, '굴림': pass_cuts, '결정': dec,
+    return {'닻': rows, '말': speech, '멈춤': [{'rec': p, 'ms': ms} for p, ms in holds], '줄임': shrinks, '굴림': pass_cuts, '결정': dec,
             '끝': {'end': se['out'] + tail, 'tail': tail, 'duration': max(F(timing['duration']) + max(0.0, prev_out - F(prev_rec)), se['out'] + tail), 'speech_end': sf},
-            '단위': 단위, '기다림': 기다림}
+            '단위': 단위}

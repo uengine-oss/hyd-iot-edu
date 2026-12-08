@@ -5,8 +5,9 @@
   <py> 대본도구.py 대조 <바탕.md> <결과.md>
   <py> 대본도구.py 넣기 <결과.md> <대본.md> <큐 id …>
   <py> 대본도구.py 전후 <출력 폴더> <앞 판 git 판> <대본.md …>
-- 길이: 오프라인 ≈ 기다림 밖의 말 + Σ(부탁마다 Codex 기다림과 그 뒤 「기다리는 동안」 말 가운데 긴 쪽) + 조작(말 전체의 7%),
-  편집 뒤 ≈ 말 전체 + Σ(부탁마다 말 뒤에 남는 기다림, 많아야 10초(`KEEP` — 맞추기(촬영도구/맞춤.py 「기다림」 기본값)가 말 없는 Codex 기다림에서 남기는 길이)) + 조작.
+- 길이: 영상 ≈ 기다림 밖의 말 + Σ(부탁마다 Codex 기다림과 그 뒤 「기다리는 동안」 말 가운데 긴 쪽) + 조작(말 전체의 7%). Codex 기다림은 합성에서
+  자르지 않으므로(영상_실습 V-14) 이 길이가 곧 같은 랩을 오프라인 수업에서 할 때의 시간이다(영상 V-1). 부탁마다 기다림 · 그동안 하는 말 · 말 없이 남는 때를
+  함께 찍어, 기다리는 동안 무엇을 더 말할 자리가 있는지 본다(영상_실습 V-14 — 채울 말이 없으면 말 없이 둔다).
   말 길이는 `../시간계수.json`의 글자 계수로 센다(실제 음성보다 1~3% 길게 나왔다). 조작 칸이 「쓰면서」로 시작하는 큐 하나가 부탁 하나다.
   기다림 값은 말 없는 녹화에서 잰 Codex 답 시간(그 take의 measure.py 「Codex 답」 줄)이고, 값의 수가 부탁 수와 다르면 멈춘다.
 - 대조: 윤문 결과가 바꾸면 안 되는 것(큐 id와 차례 · 절 제목 줄 · 조작 칸 · 고정 큐의 발화)을 지켰는지 본다. 고정 큐는 조작 칸에 「앞 판 큐 그대로」나
@@ -54,9 +55,6 @@ def rows_of(path, text=None, need_end=True):
     return rows, heads
 
 
-KEEP = 10.0   # 맞추기가 남기는 말 없는 기다림(초) — 촬영도구/맞춤.py 맞추기()의 기다림 기본값 10000ms와 같아야 한다
-
-
 def length(path, waits_arg=''):
     co = json.loads((HERE.parent / '시간계수.json').read_text(encoding='utf-8'))['speech']
 
@@ -71,7 +69,8 @@ def length(path, waits_arg=''):
         sys.exit(f'{path}: 부탁(쓰면서 큐)이 {sends}개인데 기다림 값은 {len(waits)}개다')
     waiting = lambda o: '기다리는 동안' in o and not o.startswith('쓰면서')
     total = sum(secs(s) for _, s, _ in rows)
-    outside = offline_wait = edit_wait = 0.0
+    outside = wait_total = silent = 0.0
+    per = []
     i = n = 0
     while i < len(rows):
         k, s, o = rows[i]
@@ -85,12 +84,15 @@ def length(path, waits_arg=''):
             i += 1
         w = waits[n] if waits else 0.0
         n += 1
-        offline_wait += max(w, talk)
-        edit_wait += talk + min(max(w - talk, 0.0), KEEP)
+        wait_total += max(w, talk)
+        silent += max(w - talk, 0.0)
+        per.append(f'{k} 기다림 {w:.0f}초 · 그동안 말 {talk:.0f}초 · 말 없이 남음 {max(w - talk, 0.0):.0f}초')
     ops = total * 0.07
     note = '' if waits else ' (기다림 값 없음 — Codex 기다림을 0으로 셈)'
     print(f'부탁 {sends}개 · 말 전체 {total / 60:.1f}분(기다림 밖 {outside / 60:.1f} · 기다림 안 {(total - outside) / 60:.1f})'
-          f' → 오프라인 ≈ {(outside + offline_wait + ops) / 60:.1f}분 · 편집 뒤 ≈ {(outside + edit_wait + ops) / 60:.1f}분{note}')
+          f' → 영상 ≈ {(outside + wait_total + ops) / 60:.1f}분(그 가운데 말 없는 Codex 기다림 {silent / 60:.1f}분){note}')
+    if waits:
+        print('\n'.join('  ' + p for p in per))
 
 
 def check(base_path, out_path):

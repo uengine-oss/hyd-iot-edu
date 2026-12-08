@@ -1,14 +1,15 @@
 """맞춤 — 말 없이 찍은 웹 VS Code take(닻 꼴은 닻셈.py 머리말 「읽는 것」)를 지금 음성(또는 글자 수 어림)에 맞춘 take로 만든다. 다시 찍지 않는다.
-닻셈.py가 녹화기의 차례 셈을 다시 해 닻마다 나갈 시각을 정하면, 이 도구가 화면이 선 자리에서 멈춰 늘리고(멈춤) 말 없는 Codex 기다림을 줄인다(빼기).
+닻셈.py가 녹화기의 차례 셈을 다시 해 닻마다 나갈 시각을 정하면, 이 도구가 화면이 선 자리에서 멈춰 늘리고(멈춤) 녹화 도구가 만든 자리만 뺀다(빼기 — 쉼 줄임 ·
+답 굴리기. Codex 답 · 터미널 실행을 기다린 시간은 빼지 않는다 — 닻셈 머리말).
 맞춘 take는 보통 녹화 take와 같은 꼴이라(프레임은 원래 파일 ../<take>/frames/…을 가리킨다) encode.py가 그대로 굽는다.
 
 부르는 법
-  명령(Git Bash, 이 폴더에서): PYTHONUTF8=1 <py> 맞춤.py <말 없는 take> <출력 take> --큐 <큐 json>[;<큐 json>…] [--어림] [--단위 100] [--기다림 10000]
+  명령(Git Bash, 이 폴더에서): PYTHONUTF8=1 <py> 맞춤.py <말 없는 take> <출력 take> --큐 <큐 json>[;<큐 json>…] [--어림] [--단위 100]
     take · 출력 take = config.json work(작업/촬영/vscode) 아래 폴더 이름. 출력 폴더가 이미 있으면 멈춘다(덮어쓰지 않는다).
     --큐 = 지금 대본의 큐 파일(편 폴더 편.json의 「큐」, 저장소 루트 기준 또는 절대 경로) — take의 구간(result.segment + '.mjs')인 큐들을 차례대로 쓴다.
     음성은 common.py의 AUDIO(HYD_AUDIO로 바꿈), 말시각은 <work>/말시각/. --어림 = 음성 없이 글자 수 × 133ms로 어림(음성 사기 전 화면 대조판용 — 결과에 어림이라고 남는다).
-    --단위 = 멈춤 길이를 올리고 뺄 길이를 내리는 배수(ms, 0이면 셈 그대로 — 장 토막이 고친 장만 다시 굽게 100), --기다림 = 말 없는 Codex 기다림에서 남길 ms(0이면 빼지 않음).
-  함수(합성.py): from 맞춤 import 맞추기 — 맞추기(take, 출력, 큐_파일들, 어림=False, 단위=100, 기다림=10000) → 맞춤 기록(dict, 맞춤.json과 같은 것). 멈출 일은 맞춤오류.
+    --단위 = 멈춤 길이를 올리고 뺄 길이를 내리는 배수(ms, 0이면 셈 그대로 — 장 토막이 고친 장만 다시 굽게 100).
+  함수(합성.py): from 맞춤 import 맞추기 — 맞추기(take, 출력, 큐_파일들, 어림=False, 단위=100) → 맞춤 기록(dict, 맞춤.json과 같은 것). 멈출 일은 맞춤오류.
     쉼줄임=False는 말 없는 녹화가 쉰 선 화면을 빼지 않는다(닻셈 「쉼 줄임」 — 옛 녹화기와 그대로 견주는 맞춤_자가시험의 항등 시험만 쓴다).
 나오는 것(이 파일이 정본 — 얹기 · 합성 · encode.py가 읽는다) <work>/<출력 take>/:
   timing.json — 보통 녹화 take와 같은 꼴(silent · anchors 없음). frames는 원래 파일 ../<말 없는 take>/frames/…을 가리키고(멈춘 동안 끼운 깜빡임 프레임은 「맞춤」: 「깜빡임」),
@@ -16,7 +17,7 @@
     기다림 말은 as: 'wait', 글자 수 어림이면 어림: true. 말 시작 · 조작 · 화살표 이동(motions) · 보이는 강조 · 그림 · 글 지도(textmap[].rec, file은 새 take 폴더 기준) ·
     result.since는 화면 시각, 숨긴 그림(hidden: true 그대로 — 얹기가 그린다)은 녹화기가 그 줄에 닿았을 시각(말 끝에 걷는 강조는 말 끝에 걷힌다), 그림 한 장(image)의 file은
     새 take 폴더 기준. result.cut = 구간 끝 닻 뒤 tail을 더 보인 때, result.waitLines = 넣은 기다림 말, duration = 맞춘 길이.
-    retimed: {from, 어림, 단위, 기다림, tail, holds: [{rec, ms, out: [from, to], kind, cue}], cuts: [{from, to, ms, why: 기다림 | 쉼 줄임 | 답 굴리기}](말 없는 take의 녹화 시각 — 답 굴리기 동안의 글 지도는 textmap에서 뺀다),
+    retimed: {from, 어림, 단위, tail, holds: [{rec, ms, out: [from, to], kind, cue}], cuts: [{from, to, ms, why: 쉼 줄임 | 답 굴리기}](말 없는 take의 녹화 시각 — 답 굴리기 동안의 글 지도는 textmap에서 뺀다),
     기다림말: {wait_start rec: [큐…]}, anchors: [닻 + out · hold · k]}. 멈춤 · 빼기 길이는 단위(0.1초)의 배수다(장 토막이 고친 장만 다시 굽게).
   end-state.json(원래 그대로), 맞춤.json(닻마다 셈과 까닭 · 멈춘 자리 · 깜빡임 · 값).
 
@@ -186,7 +187,7 @@ def segment_cues(files, seg):
     return out
 
 
-def 맞추기(src, out, 큐_파일들, 어림=False, 단위=100, 기다림=10000, 쉼줄임=True):
+def 맞추기(src, out, 큐_파일들, 어림=False, 단위=100, 쉼줄임=True):
     T = Take(src)
     t0 = T.t
     dest = WORK / out
@@ -199,23 +200,14 @@ def 맞추기(src, out, 큐_파일들, 어림=False, 단위=100, 기다림=10000
     timing = dict(t0, _name=src)
     try:
         voices = 닻셈.음성_읽기(AUDIO, WORK / '말시각', [c['id'] for c in cues], {c['id']: c['text'] for c in cues}, 어림)
-        cb = dict(바뀜=T.changed, 서있음=lambda x: still(T, x) is None, 움직임=T.moving, 고요=T.quiet_since if 쉼줄임 else None, 남김=STILL_MS, 단위=단위, 기다림=기다림)
+        cb = dict(바뀜=T.changed, 서있음=lambda x: still(T, x) is None, 움직임=T.moving, 고요=T.quiet_since if 쉼줄임 else None, 남김=STILL_MS, 단위=단위)
         r = 닻셈.셈(timing, cues, voices, **cb)
-        cuts = r['빼기']
-        for c0, c1, ms in cuts:   # 빼는 자리 안에 화살표 이동 · 닻 · 보이는 그림이 있으면 멈춘다
-            if T.moving(c0, c1):
-                raise 맞춤오류(f'take {src}: 말 없는 기다림을 빼려는 자리 {c0:.0f} ~ {c1:.0f}ms에 화살표 이동이 있다 — 기다리는 동안 조작을 하지 않게 찍는다')
-            inside = [a for a in t0['anchors'] if c0 - EPS < a['rec'] < c1 - EPS]
-            if inside:
-                raise 맞춤오류(f'take {src}: 빼려는 자리 {c0:.0f} ~ {c1:.0f}ms 안에 닻이 있다: {inside[0]}')
-        if cuts:
-            r = 닻셈.셈(timing, cues, voices, **cb, 빼기=cuts, 결정=r['결정'])
     except 셈오류 as e:
         raise 맞춤오류(str(e))
     for c0, c1, ms in r['굴림']:   # 답 굴리기를 빼는 자리에 화살표 이동이 있으면 빼고 난 화살표가 뛴다
         if T.moving(c0, c1):
             raise 맞춤오류(f'take {src}: 답 굴리기 자리 {c0:.0f} ~ {c1:.0f}ms에 화살표 이동이 있다 — 굴리기는 화살표를 옮기지 않는다(segs/lab-common.mjs answerPass)')
-    cuts = [(a, b, ms, '기다림') for a, b, ms in r['빼기']] + [(a, b, ms, '쉼 줄임') for a, b, ms in r['줄임']] + [(a, b, ms, '답 굴리기') for a, b, ms in r['굴림']]
+    cuts = [(a, b, ms, '쉼 줄임') for a, b, ms in r['줄임']] + [(a, b, ms, '답 굴리기') for a, b, ms in r['굴림']]
     rows = r['닻']
     holds = [dict(h) for h in r['멈춤']]
     for h in holds:
@@ -328,14 +320,14 @@ def 맞추기(src, out, 큐_파일들, 어림=False, 단위=100, 기다림=10000
         res['waitLines'] = [i for v in r['결정'].values() for i in v]
     t['result'] = res
     t['duration'] = num(r['끝']['duration'])
-    t['retimed'] = {'from': src, '어림': 어림, '단위': 단위, '기다림': 기다림, 'tail': r['끝']['tail'],
+    t['retimed'] = {'from': src, '어림': 어림, '단위': 단위, 'tail': r['끝']['tail'],
                     'holds': [{'rec': num(h['rec']), 'ms': num(h['ms']), 'out': [h['out_from'], h['out_to']], 'kind': h['kind'], 'cue': h['cue']} for h in holds],
                     'cuts': [{'from': num(c0), 'to': num(c1), 'ms': num(ms), 'why': w} for c0, c1, ms, w in sorted(cuts)], '기다림말': r['결정'],
                     'anchors': [{k: (num(v) if isinstance(v, float) else v) for k, v in row.items() if k not in ('why', 'target', 'hard')} for row in rows]}
     dest.mkdir(parents=True)
     (dest / 'timing.json').write_bytes(json.dumps(t, ensure_ascii=False, indent=1).encode('utf-8'))
     shutil.copy2(T.dir / 'end-state.json', dest / 'end-state.json')
-    rec = {'take': src, 'out': out, '어림': 어림, '단위': 단위, '기다림': 기다림, '쉼줄임': 쉼줄임, '큐': [c['id'] for c in cues],
+    rec = {'take': src, 'out': out, '어림': 어림, '단위': 단위, '쉼줄임': 쉼줄임, '큐': [c['id'] for c in cues],
            '말': [{k: (num(v) if isinstance(v, float) else v) for k, v in s.items() if k != 'text'} for s in r['말']],
            '멈춤': len(holds), '멈춘_합_ms': num(sum(h['ms'] for h in holds)), '빼기': [{'from': num(a), 'to': num(b), 'ms': num(c), 'why': w} for a, b, c, w in sorted(cuts)],
            'duration': [t0['duration'], t['duration']], '깜빡임_되살림': sum(1 for h in holds if h['pair']), '그대로_멈춤': sum(1 for h in holds if not h['pair']),
@@ -355,10 +347,9 @@ def main(argv):
     ap.add_argument('--큐', dest='cues', required=True, help='큐 json(여럿이면 ;로 잇는다)')
     ap.add_argument('--어림', action='store_true')
     ap.add_argument('--단위', type=float, default=100)
-    ap.add_argument('--기다림', type=float, default=10000)
     A = ap.parse_args(argv)
     try:
-        rec = 맞추기(A.take, A.out, [x for x in A.cues.split(';') if x], A.어림, A.단위, A.기다림)
+        rec = 맞추기(A.take, A.out, [x for x in A.cues.split(';') if x], A.어림, A.단위)
     except 맞춤오류 as e:
         sys.exit(f'맞춤 멈춤: {e}')
     print(json.dumps({k: rec[k] for k in ('take', 'out', '어림', '멈춤', '멈춘_합_ms', '빼기', 'duration', '기다림말', '깜빡임_되살림', '그대로_멈춤', '끼운_프레임')}, ensure_ascii=False))

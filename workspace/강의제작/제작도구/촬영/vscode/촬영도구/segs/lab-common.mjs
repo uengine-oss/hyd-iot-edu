@@ -51,7 +51,7 @@ export const LABS = {
  // 덧붙임 편은 통합반 편이 끝난 상태에서 시작하므로, 녹화 밖에서 그 통합반 편 촬영 폴더의 app/features를 이 폴더에 옮겨 두고(xg는 표 머리 「- 랩 DB:」로 넣기까지) 새 대화로 찍는다.
  wn: {dir: 'D:/HYD-Practice/wnp-80808818/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 4, cues: '통합_02_07_그래프넣고묻기_큐.json', readme: false},
  xd: {dir: 'D:/HYD-Practice/xdp-6f495037/ontology-lab', zip: OUT + '실전반/실습/02회차/랩/ontology-lab.zip', features: 5, cues: '실전_02_06-2덧_새설비넓히기_큐.json', readme: false},
- xg: {dir: 'D:/HYD-Practice/xgp-0d3cff7d/graph-lab', zip: OUT + '실전반/실습/02회차/랩/graph-lab.zip', features: 5, cues: '실전_02_07덧_새설비더하기_큐.json', readme: false},
+ xg: {dir: 'D:/HYD-Practice/xgp-c68c61a2/graph-lab', zip: OUT + '실전반/실습/02회차/랩/graph-lab.zip', features: 5, cues: '실전_02_07덧_새설비더하기_큐.json', readme: false},
  // wo = 이미 낸 옛 06-2(v64 설계 랩, 구간 모듈 segs/wo-*.mjs)를 찍은 폴더다. 새 06-2(wd)가 그 영상을 갈음하므로, 새 판을 학생에게 낸 뒤 이 줄 · wo-*.mjs · 그 폴더를 함께 지운다(그 전까지는 옛 판을 고칠 길로 둔다).
  // 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
  // wo · wg의 ZIP은 녹화한 판(v68-lab)을 녹화 원본 자리에 복사해 둔 것이다(2026-12-01): 산출물의 ZIP은 v69-lab(가드레일)으로 바뀌어 촬영 폴더 지문(12a5d8ec · f8e42da6)과 다르다. 영상 화면에 나오는 빈 틀 · 자료 · AGENTS.md 앞줄은 v69와 같은 바이트다.
@@ -647,9 +647,10 @@ export async function waitRun(ctx, lab, endText = '결과: output/result.html', 
  while (!(await exists(ctx, lab + '/output/result.json'))) { if (Date.now() - t0 > timeout) throw Error('실행 결과(output/result.json)가 생기지 않음'); await ctx.sleep(200); }
  await termWait(ctx, endText, timeout); await afterResult(ctx);
 }
-// 편집기에서 글이 text로 시작하는 줄이 편집기 위쪽 limit px 안에 올 때까지 휠로 내린다(화살표는 편집기 빈 곳으로 먼저 옮긴다)
+// 편집기에서 글이 text로 시작하는 줄이 편집기 위쪽 limit px 안에 올 때까지 휠로 내린다(화살표는 편집기 빈 곳으로 먼저 옮긴다 — 그 자리는 보이는 칸에서 잡는다.
+//   글 전체 층 .view-lines는 굴린 만큼 위로 올라가 화면 밖일 수 있다)
 export async function scrollEditorTo(c, ctx, text, limit = 420) {
- const e = await c.serial(() => ctx.p.evaluate(() => { const b = document.querySelector('.editor-instance .view-lines').getBoundingClientRect(); return {x: b.x + 700, y: b.y + 420}; }));
+ const e = await c.serial(() => ctx.p.evaluate(() => { const b = [...document.querySelectorAll('.editor-instance .editor-scrollable')].find(x => x.getBoundingClientRect().height > 0).getBoundingClientRect(); return {x: b.x + 700, y: b.y + 420}; }));
  await c.move(e.x, e.y); await c.gate();
  for (let n = 0; n < 12; n++) {
   const h = await c.serial(() => ctx.p.evaluate(text => { const l = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].find(x => x.textContent.replace(/\u00a0/g, ' ').startsWith(text)); return l ? l.getBoundingClientRect().y : null; }, text));

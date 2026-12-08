@@ -1,5 +1,5 @@
 """맞춤 자가시험 — 닻셈.py · 맞춤.py를 녹화 없이 시험한다. 이미 말을 기다리며 찍은 take에서 녹화기가 말을 기다리던 때를 빼 「말 없이 찍은 것 같은 take」와
-꼴 1 닻을 만들고(말없음), 그 녹화 때 음성으로 맞춰 원래 take와 견준다(항등). 바뀐 음성 · 말 없는 기다림 빼기 · 어림 · 큐 나눔과 합침 · 깨뜨린 입력도 본다.
+꼴 1 닻을 만들고(말없음), 그 녹화 때 음성으로 맞춰 원래 take와 견준다(항등). 바뀐 음성 · Codex 기다림을 빼지 않음 · 어림 · 큐 나눔과 합침 · 깨뜨린 입력도 본다.
 사용(Git Bash, 이 폴더에서): PYTHONUTF8=1 <py> 맞춤_자가시험.py <결과 폴더> [take …] [--깨뜨림]     (기본 take: r1201-wv03 r1201d-wo03b r1201d-wo08e)
   실제 말 없는 녹화: PYTHONUTF8=1 <py> 맞춤_자가시험.py <결과 폴더> --실물 <말 없는 take>:<같은 구간을 말을 기다리며 찍은 take>
   시험 재료(이 PC에만 — 작업/촬영/vscode/, 06-1의 옛 큐 파일은 git 커밋 CUE_REV에서): take r1201-wv03 · r1201d-wo03b · r1201d-wo08e(통합 2회차 06-1 · 06-2), 녹화 때 말시각 s1203-맞춤-말시각-녹화때/.
@@ -466,17 +466,17 @@ def compare(orig, fit, truth=None, step=1000 / 30, frames=True):
     return d
 
 
-def fit_take(silent, out, cuefile, voices=None, 단위=100, 기다림=10000, 어림=False, cues=None, 줄임=True):
+def fit_take(silent, out, cuefile, voices=None, 단위=100, 어림=False, cues=None, 줄임=True):
     """맞춤.맞추기와 같되 음성 · 큐를 직접 줄 수 있다(녹화 때 음성으로 항등 시험)."""
     if voices is None and cues is None:
-        return 맞춤.맞추기(silent, out, [cuefile], 어림, 단위, 기다림, 줄임)
+        return 맞춤.맞추기(silent, out, [cuefile], 어림, 단위, 줄임)
     orig_read, orig_seg = 닻셈.음성_읽기, 맞춤.segment_cues
     try:
         if voices is not None:
             맞춤.닻셈.음성_읽기 = lambda *a, **k: voices
         if cues is not None:
             맞춤.segment_cues = lambda files, seg: cues
-        return 맞춤.맞추기(silent, out, [cuefile], 어림, 단위, 기다림, 줄임)
+        return 맞춤.맞추기(silent, out, [cuefile], 어림, 단위, 줄임)
     finally:
         맞춤.닻셈.음성_읽기, 맞춤.segment_cues = orig_read, orig_seg
 
@@ -484,6 +484,22 @@ def fit_take(silent, out, cuefile, voices=None, 단위=100, 기다림=10000, 어
 def cues_of(take_t, cuefile):
     seg = take_t['result']['segment'] + '.mjs'
     return [{'id': c['id'], 'text': c['text']} for c in json.loads((ROOT / cuefile).read_text(encoding='utf-8'))['cues'] if c['segment'] == seg]
+
+
+KEEP_WHYS = {'쉼 줄임', '답 굴리기'}   # 맞춤이 빼도 되는 것 — 녹화 도구가 만든 자리뿐이다(영상_실습 V-14: AI · 도구의 답을 기다린 시간은 빼지 않는다)
+
+
+def 기다림_판정(whys, gap_ms, codex_ms):
+    """맞춘 take가 Codex 기다림을 빼지 않았나 — 빼기 까닭이 녹화 도구 흔적뿐이고, 보냄 → 답 끝이 녹화의 답 시간보다 짧지 않아야 한다(단위 0.1초 내림만 봐준다).
+    어긋나면 SystemExit — 기본 시험(main)과 깨뜨린 입력(broken)이 같이 쓴다."""
+    bad = []
+    other = sorted(set(whys) - KEEP_WHYS)
+    if other:
+        bad.append(f'녹화 도구 흔적이 아닌 빼기 {other}')
+    if gap_ms < codex_ms - 100:
+        bad.append(f'보냄 → 답 끝 {gap_ms:.0f}ms가 녹화의 답 시간 {codex_ms:.0f}ms보다 짧다 — 기다림을 뺐다')
+    if bad:
+        raise SystemExit('기다림 판정: ' + ' · '.join(bad))
 
 
 def expect_fail(name, fn, want):
@@ -563,32 +579,33 @@ def main(argv):
         keys = ('멈춤', '멈춘_합_ms', 'duration', '기다림말', '깜빡임_되살림', '그대로_멈춤', '끼운_프레임')
         for unit in (0, 100):   # 항등: 단위 0(셈 그대로)은 프레임까지, 단위 100은 시각만(0.1초 올림 때문에 생기는 차)
             name = fresh(f's1203-맞춤-{unit}-{take}')
-            rec = fit_take(sl['out'], name, CUEFILES[pre], voices=V, 단위=unit, 기다림=0, cues=rec_cues, 줄임=False)
+            rec = fit_take(sl['out'], name, CUEFILES[pre], voices=V, 단위=unit, cues=rec_cues, 줄임=False)
             res[f'단위{unit}'] = {'맞춤': {k: rec[k] for k in keys}, '견줌': compare(take, name, truth, frames=unit == 0)}
         if structure(t_src)['always']:   # 늘 말: 옛 녹화기 셈(gap 0 · 앞 말 끝 + 1.3초)으로도 — 녹화기(꼴: gap 1300)와의 차가 녹화기 규칙이 바뀐 몫
             so = silent_like(take, fresh(f's1203-맞춤-말없음옛-{take}'), form='옛')
             so.pop('voices'); tr2 = so.pop('truth')
             name = fresh(f's1203-맞춤-옛-{take}')
-            rec = fit_take(so['out'], name, CUEFILES[pre], voices=V, 단위=0, 기다림=0, cues=rec_cues, 줄임=False)
+            rec = fit_take(so['out'], name, CUEFILES[pre], voices=V, 단위=0, cues=rec_cues, 줄임=False)
             res['옛늘말_단위0'] = {'맞춤': {k: rec[k] for k in keys}, '견줌': compare(take, name, tr2, frames=False)}
         if take == 'r1201-wv03':   # 바뀐 음성: wv0351을 3초 길게(말시각도 같은 비율로) — 그 큐 뒤가 3초 밀리고 멈춤이 는다
             V2 = dict(V); v = V['wv0351']
             V2['wv0351'] = 말(v.id, v.text, v.dur + 3000, [[i, round(ms * (v.dur + 3000) / v.dur)] for i, ms in v.marks], False)
             name = fresh(f's1203-맞춤-긴음성-{take}')
-            rec = fit_take(sl['out'], name, CUEFILES[pre], voices=V2, 단위=100, 기다림=0, cues=rec_cues, 줄임=False)
+            rec = fit_take(sl['out'], name, CUEFILES[pre], voices=V2, 단위=100, cues=rec_cues, 줄임=False)
             base = json.loads((W(f's1203-맞춤-100-{take}') / '맞춤.json').read_text(encoding='utf-8'))
             end0 = next(s['start'] + s['dur'] for s in base['말'] if s['id'] == 'wv0351')
             sh = [round(b['out'] - a['out']) for a, b in zip(base['닻'], rec['닻']) if a['out'] >= end0]
             res['긴음성'] = {'wv0351_길이': [v.dur, v.dur + 3000], '멈춘_합_ms': [base['멈춘_합_ms'], rec['멈춘_합_ms']], 'duration': [base['duration'][1], rec['duration'][1]],
                            '말_시작(전 → 뒤)': [(a['id'], round(a['start']), round(b['start'])) for a, b in zip(base['말'], rec['말'])],
                            '그 큐 말 끝 뒤 닻의 밀림(ms: 개수)': {str(x): sh.count(x) for x in sorted(set(sh))}}
-        if t_src['result'].get('since') is not None:   # 말 없는 기다림 빼기(10초 남김)
+        if t_src['result'].get('since') is not None:   # Codex 기다림은 빼지 않는다(영상_실습 V-14) — 쉼 줄임을 켠 기본 맞춤에서도 빼기는 녹화 도구가 만든 둘뿐이고, 답은 보낸 뒤 녹화대로 선다
             name = fresh(f's1203-맞춤-기다림-{take}')
-            rec = fit_take(sl['out'], name, CUEFILES[pre], voices=V, 단위=100, 기다림=10000, cues=rec_cues, 줄임=False)
+            rec = fit_take(sl['out'], name, CUEFILES[pre], voices=V, 단위=100, cues=rec_cues)
             ft = Take(name).t
-            ans = ft['result']['since'] - ft['start'] + t_src['result']['codexMs'] - sum(c['ms'] for c in ft['retimed']['cuts'])
-            last_speech = max(a['time'] + a['duration'] for a in ft['actions'] if a['time'] < ans)
-            res['기다림빼기'] = {'빼기': rec['빼기'], '남은_말없는_기다림_ms': round(ans - last_speech), 'duration': rec['duration'], '기다림말': rec['기다림말']}
+            whys = sorted({c['why'] for c in ft['retimed']['cuts']})
+            sub = next(a for a in rec['닻'] if a['kind'] == 'submit'); ad = next(a for a in rec['닻'] if a['kind'] == 'answer_done')
+            res['기다림그대로'] = {'빼기 까닭': whys, '보냄 → 답 끝(맞춤 ms, 녹화 codexMs)': [round(ad['out'] - sub['out']), t_src['result']['codexMs']], 'duration': rec['duration']}
+            기다림_판정(whys, ad['out'] - sub['out'], t_src['result']['codexMs'])   # 어긋나면 여기서 멈춘다
         (OUT / f'{take}.json').write_bytes(json.dumps(res, ensure_ascii=False, indent=1).encode('utf-8'))
         summary[take] = {k: (v['견줌'] if k.startswith('단위') else v) for k, v in res.items() if k != '말없음'}
         print(take, json.dumps({k: (v['견줌'].get('닻'), v['견줌'].get('프레임_1/30초')) if isinstance(v, dict) and '견줌' in v else v for k, v in res.items() if k != '말없음'}, ensure_ascii=False)[:1500], flush=True)
@@ -607,6 +624,10 @@ def broken(OUT):
     cues = [{'id': a['id'], 'text': V[a['id']].text} for a in Take(take).t['actions']]
     cf = CUEFILES['wv']
     rows = []
+    # 기다림 판정이 기다림을 뺀 맞춤을 잡는가 — 옛 맞춤처럼 「기다림」 빼기가 있거나, 답이 녹화보다 일찍 서면(50초 답을 14초로 줄임) 멈춰야 한다
+    rows.append(expect_fail('기다림빼기_까닭', lambda: 기다림_판정(['기다림', '쉼 줄임'], 50000, 50000), '녹화 도구 흔적이 아닌 빼기'))
+    rows.append(expect_fail('기다림빼기_길이', lambda: 기다림_판정(['쉼 줄임', '답 굴리기'], 14000, 50000), '기다림을 뺐다'))
+    print(rows[-2], rows[-1], flush=True)
 
     def variant(tag, edit):   # timing을 고친 말없음 take 사본(프레임은 원래 파일)
         name = fresh(f's1203-맞춤-깨짐-{tag}')
@@ -654,7 +675,7 @@ def broken(OUT):
         Vo['wo0859'] = 말(v.id, v.text, round(v.dur * 0.15), [[i, round(ms * 0.15)] for i, ms in v.marks])
         co = [{'id': k, 'text': x.text} for k, x in Vo.items()]
         out = fresh('s1203-맞춤-깨짐결과-글이말보다김')
-        rows.append(expect_fail('글이말보다김', lambda: fit_take(so, out, CUEFILES['wo'], voices=Vo, cues=co, 기다림=0), '부탁 글이 말 안에 다 들어가지 못한다')); print(rows[-1], flush=True)
+        rows.append(expect_fail('글이말보다김', lambda: fit_take(so, out, CUEFILES['wo'], voices=Vo, cues=co), '부탁 글이 말 안에 다 들어가지 못한다')); print(rows[-1], flush=True)
     ok = {}   # 어림(음성 없이 글자 수) · 큐 나눔 · 큐 합침
     cut = cues[1]['text'].index('AGENTS.md는 AI가 늘')
     for tag, cs in (('어림', cues),
@@ -716,7 +737,7 @@ def pass_test(OUT):
     name = variant('바름', good)
     out = fresh('s1203-맞춤-굴림결과-바름')
     try:
-        r = fit_take(name, out, CUEFILES['wo'], voices=V, cues=cues, 기다림=0, 줄임=False)
+        r = fit_take(name, out, CUEFILES['wo'], voices=V, cues=cues, 줄임=False)
         ft = Take(out).t
         pc = [c for c in ft['retimed']['cuts'] if c['why'] == '답 굴리기']
         S = Take(src)
@@ -734,7 +755,7 @@ def pass_test(OUT):
                              ('굴리기안의닻', good + [{'kind': 'speech_end', 'rec': r0 + 900}], '굴리기의 멈춤(settled pass) 말고 다른 닻')):
         nm = variant(tag, extra)
         o2 = fresh(f's1203-맞춤-굴림결과-{tag}')
-        rows.append(expect_fail(tag, lambda: fit_take(nm, o2, CUEFILES['wo'], voices=V, cues=cues, 기다림=0, 줄임=False), want))
+        rows.append(expect_fail(tag, lambda: fit_take(nm, o2, CUEFILES['wo'], voices=V, cues=cues, 줄임=False), want))
     res['깨뜨린 입력'] = rows
     (OUT / '굴림.json').write_bytes(json.dumps(res, ensure_ascii=False, indent=1).encode('utf-8'))
     print('굴림', json.dumps(res, ensure_ascii=False)[:1500], flush=True)

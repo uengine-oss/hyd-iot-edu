@@ -27,11 +27,12 @@ export async function 크기표시기다림(c, ctx) {
 
 // ── 편집기 찾기: 앞에 있는 편집기에서 Ctrl+F 찾기 창에 값을 넣어 그 줄로 간다(학생이 Codex가 짚은 찾는 값 — 설비 코드 · 태그 — 으로 원자료 줄을 여는 길, 설계안 7절 「자료를 보는 법」).
 // 커서를 그 파일 맨 앞에 두고 찾아 첫 걸림으로 가며, 걸림이 하나가 아니면 멈춘다(표에 한 줄만 가리키는 값을 적는다). 찾은 뒤 Esc로 찾기 창을 닫는다 — 찾은 글은 골라진 채 그 줄이 보인다.
-// 편집기에 입력 초점이 없으면(Codex 칸 등) 편집기 칸을 눌러 가져온다(누른 자리는 Ctrl+Home이 맨 앞으로 되돌린다).
+// 편집기에 입력 초점이 없으면(Codex 칸 등) 편집기의 보이는 칸을 눌러 가져온다(누른 자리는 Ctrl+Home이 맨 앞으로 되돌린다). 글 전체 층(.view-lines)은 편집기를 굴린 만큼 위로 올라가
+//   화면 밖에 있을 수 있으므로, 누를 자리는 보이는 칸(.editor-scrollable)에서 잡는다.
 export async function 편집기찾기(c, ctx, text) {
  const zone = () => c.serial(() => ctx.p.evaluate(zoneInPage));
  if (await zone() !== 'editor') {
-  const e = await c.serial(() => ctx.p.evaluate(() => { const v = [...document.querySelectorAll('.part.editor .editor-instance .view-lines')].find(x => x.getBoundingClientRect().height > 0); if (!v) return null; const b = v.getBoundingClientRect(); return {x: b.x + Math.min(b.width - 40, 520), y: b.y + 30}; }));
+  const e = await c.serial(() => ctx.p.evaluate(() => { const v = [...document.querySelectorAll('.part.editor .editor-instance .editor-scrollable')].find(x => x.getBoundingClientRect().height > 0); if (!v) return null; const b = v.getBoundingClientRect(); return {x: b.x + Math.min(b.width - 40, 520), y: b.y + 30}; }));
   if (!e) stop(ctx, '편집기 찾기 「' + text + '」: 열린 편집기가 없음 — 먼저 그 파일을 연다');
   await c.clickAt(e.x, e.y);
  }
@@ -206,7 +207,7 @@ export async function 실행끝기다림(c, ctx, ran, prompt, text, timeout) {
 }
 
 // ── 터미널 기다림(큐 밖): 명령을 친 뒤(엔터) 터미널에 text가 뜰 때까지. 녹화는 기다림 말을 하지 않고 닻 wait_start {lines, term}에 남기고, 끝나면 answer_done {term}을 남긴다
-//   (합칠 때 기다린 때와 말 길이로 넣을 말을 정하고 말 없는 기다림은 줄인다 — 닻셈). 리허설은 기다림 말을 말로 센다. ran = 엔터를 친 때. 끝난 뒤 결과 뒤 쉼.
+//   (합칠 때 기다린 때와 말 길이로 넣을 말을 정하고, 기다린 시간은 그대로 둔다 — 닻셈). 리허설은 기다림 말을 말로 센다. ran = 엔터를 친 때. 끝난 뒤 결과 뒤 쉼.
 const termHas = async (c, ctx, text) => (await termRows(c, ctx)).some(r => r.includes(text));
 export async function 터미널기다림(c, ctx, ran, text, lines, timeout) {
  if (!ran) stop(ctx, '터미널 기다림 앞에 엔터가 없음 — 기다림을 셀 처음(명령을 친 때)이 없다');
@@ -346,6 +347,23 @@ const 파일넣기 = async (labDir, 사본, only = null) => {
 // 둘째 페이지(F5 앞 옛 결과 화면): 옛 화면을 낸 사본의 result.html · result.json으로 잠깐 바꿔 끼워 다시 읽고, 지금 파일로 되돌린다(그 구간의 F5가 새 결과를 읽는다).
 // 랩 DB는 랩 파일을 되돌린 뒤 랩DB맞추기(위)로 앞 구간이 끝난 단계에 맞추고, 다시 만든 명령이 덮은 결과 파일은 사본으로 되돌린다.
 // Codex 대화는 되살릴 수 없다(대화 하나로 이어진다) — 입력칸에 남은 글만 본다.
+// 탐색기에서 고른 행 — 위 펼치기는 접기 화살표 쪽(x+30)을 눌러 폴더를 펴기만 하고 행을 고르지 않는다. 끝 화면에서 폴더 행이 골라져 있었으면 그 행의 이름을 눌러 고르고,
+//   누르면 펴짐이 바뀌므로 끝 화면과 다르면 한 번 더 누른다(하위 폴더의 펴짐은 VS Code가 기억한다). 파일 행은 누르면 탭이 열리므로 맞추지 않는다(견주기가 다름으로 낸다).
+async function 고른폴더맞추기(p, st) {
+ const want = st.selected ?? null;
+ const row = () => p.evaluate(want => { const path = []; let hit = null, now = null;
+  for (const e of document.querySelectorAll('.explorer-folders-view .monaco-list-row')) { const l = Number(e.getAttribute('aria-level')); path.length = l - 1; path[l - 1] = e.querySelector('.label-name')?.textContent.trim(); const k = path.slice(0, l).join('/');
+   if (e.classList.contains('selected')) now = k;
+   if (k === want) { const b = e.querySelector('.label-name').getBoundingClientRect(); hit = {x: b.x + b.width / 2, y: b.y + b.height / 2, folder: e.hasAttribute('aria-expanded'), open: e.getAttribute('aria-expanded') === 'true'}; } }
+  return {hit, now}; }, want);
+ let r = await row();
+ if (!want || r.now === want) return;
+ if (!r.hit) throw Error('되살리기: 끝 화면에서 고른 행 ' + want + '이 탐색기에 없음 (촬영도구/단계조작.mjs)');
+ if (!r.hit.folder) return;
+ const open = (st.open ?? []).includes(want);
+ for (let k = 0; k < 2; k++) { await p.mouse.click(r.hit.x, r.hit.y); await p.waitForTimeout(500); r = await row(); if (r.hit?.open === open) break; }
+ if (r.now !== want || r.hit?.open !== open) throw Error('되살리기: 탐색기에서 ' + want + '을 고르고 펴짐을 끝 화면대로 두지 못함 (촬영도구/단계조작.mjs)');
+}
 export async function 되살리기(ctx, plan, o) {
  const p = ctx.p, wait = ms => p.waitForTimeout(ms);
  await 파일넣기(o.labDir, plan.파일.사본);
@@ -400,6 +418,7 @@ export async function 되살리기(ctx, plan, o) {
   for (let k = 0; k < 80; k++) { const d = st.scroll - await now(); if (Math.abs(d) < 0.5) break; await p.mouse.wheel(0, Math.sign(d) * 10); await wait(250); }
  }
  if (Number.isFinite(st.tabsX)) { await p.evaluate(v => { document.querySelector('.part.editor .tabs-container').scrollLeft = v; }, st.tabsX); await wait(500); }   // 탭 줄 위 휠은 50px씩이라 값을 넣는다
+ await 고른폴더맞추기(p, st);
  await showCodex(p);
  if (st.focus === 'codex') {   // 초점 먼저(Codex 입력칸을 누르면 대화 칸이 1px 내려간다), 그다음 대화 칸 값
   for (const f of p.frames()) { if (f === p.mainFrame()) continue; try { const l = f.locator('[contenteditable=true]'); if (await l.count() && await l.first().isVisible()) { await l.first().click(); break; } } catch (e) { if (!/detached|destroyed|closed|navigat/i.test(String(e?.message ?? e))) throw e; } }
