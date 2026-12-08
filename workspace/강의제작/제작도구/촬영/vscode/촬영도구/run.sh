@@ -10,6 +10,8 @@
 #                                                           음성을 기다리지 않고 조작만 찍어 닻 · 글 지도를 남기고 그림 층은 그리지 않는다
 #                                                           (ctrl.mjs 머리말 — 말에 맞춘 쉼 · 그림은 합칠 때). 큐 글은 촬영/vscode/*_큐.json에서 읽는다. 앞 구간 끝(또는 자른 시점)의 포인터에서 시작한다
 #   ./run.sh measure <이름>                                 녹화 하나 다시 실측
+#   ./run.sh answer [줄 수] · ./run.sh cards [장수 「글」 …]   녹화 밖 보기 · 손보기(녹화밖.mjs): Codex 답 안 요소(짚기 대상 고르기) · Neo4j Browser 결과 카드 보기와 버린 take의 카드 걷기
+#   편 하나의 리허설 사슬(dry를 단계표 차례대로)은 ./리허설사슬.sh — 쓰는 법은 그 머리말
 #   PAGE=1 ./run.sh rec|dry …                               녹화 브라우저의 둘째 페이지(랩 결과 화면)에서 돈다. 앞 구간 주소로 되돌아가지 않는다
 #   VP='{width:..,height:..,dsf:..}' ./run.sh rec|dry …      config.json viewport와 다른 화면 값으로 돈다
 #   HYD_AUDIO=<음성 캐시 폴더> ./run.sh rec …                 다른 음성 캐시(common.py) — 구간 모듈에 ctx.audio로 넘어간다(웹 VS Code 랩 녹화는 읽지 않는다). 앞 구간 이름은 구간 모듈에 ctx.prev(앞 take의 timing.json result)로도 넘어간다
@@ -24,8 +26,9 @@ case "$cmd" in
   up) browser_up "$here/config.json" "$work"; exit $?;;
   down) browser_down "$here/config.json" "$work"; exit $?;;
   measure) cd "$here" && "$PY" measure.py "$1"; exit $?;;
+  answer|cards) cd "$here" && node 녹화밖.mjs "$cmd" "$@"; exit $?;;
   prep|reset|dry|rec|archive) ;;
-  *) sed -n 2,16p "$0"; exit 2;;
+  *) sed -n 2,18p "$0"; exit 2;;
 esac
 # 단계표#구간: 표 파일을 절대 경로로 STEPS에 두고 구간 모듈 자리에 단계실행.mjs를 준다(단계실행.mjs default가 STEPS를 읽는다). 표 파일이 없으면 멈춘다.
 if [ "$cmd" = dry ] || [ "$cmd" = rec ]; then
@@ -39,12 +42,12 @@ fi
 case "$cmd" in prep) chk="prep.mjs";; reset) chk="segs/$1";; archive) chk="보관.mjs";; *) chk="ctrl.mjs segs/$2";; esac
 for f in $chk; do [ -f "$here/$f" ] || { echo "파일 없음: $here/$f"; exit 2; }; node --check "$here/$f" || { echo "SYNTAX ERROR in $f: 돌리지 않음"; exit 2; }; done
 busy 'vscode/run-[^/ ]*\.mjs' && { echo "BUSY: 이 녹화 브라우저에 붙은 다른 실행이 돌고 있음 — 끝난 뒤 다시"; exit 3; }
-# PC 부하: 화상회의가 돌면 녹화하지 않는다(Zoom으로 1~2초 정지가 반복된 사례). 여유 메모리 3GB 미만은 경고만 하고 measure.py의 이동 중 공백으로 판정한다(수치만으로 중단하지 않음).
+# PC 부하: 화상회의가 돌면 녹화하지 않는다(Zoom으로 1~2초 정지가 반복된 사례). 여유 메모리 3GB 미만은 경고만 한다(수치만으로 중단하지 않음 — 녹화 브라우저에 남은 페이지와 큰 프로그램을 먼저 보고, 끊김은 measure.py의 후보를 틀어 보고 정한다).
 if [ "$cmd" = rec ]; then
   load=$(powershell -NoProfile -Command "\$z=@(Get-Process -Name Zoom,Teams,ms-teams -ErrorAction SilentlyContinue).Count; \$f=[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024); \"\$z \$f\"")
   z=${load%% *}; free=${load##* }; free=${free//[^0-9]/}
   if [ "${z//[^0-9]/}" != "0" ]; then echo "LOAD: 화상회의 ${z}개 — 녹화하지 않음"; exit 4; fi
-  [ "${free:-0}" -lt 3000 ] && echo "WARN: 여유 메모리 ${free}MB — 녹화 뒤 measure.py의 이동 중 공백(gaps_over_100)을 꼭 본다"
+  [ "${free:-0}" -lt 3000 ] && echo "WARN: 여유 메모리 ${free}MB — 녹화 브라우저에 남은 페이지와 큰 프로그램을 먼저 보고, 녹화 뒤 measure.py의 끊김 후보를 틀어 본다"
 fi
 stamp=$(date +%s)
 mkdir -p "$work"
