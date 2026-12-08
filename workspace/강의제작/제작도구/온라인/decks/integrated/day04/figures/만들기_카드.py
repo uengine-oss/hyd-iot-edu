@@ -872,8 +872,441 @@ def n14():
     return f.fin(0, foot(f, "남은 물음은 글로 된 매뉴얼이 어떤 단계를 거쳐 들어가는가다", gb + 30))
 
 
+# ───────────────────────── 2단원(16~33장) ─────────────────────────
+
+def n16():
+    """16장: 왼쪽은 쿨러 매뉴얼 한 편에서 사람이 그 자리에서 해 준 판단 셋(사람 아이콘), 오른쪽은 두 번째 매뉴얼(작동유 관리 지침)에서
+    처음부터 다시 해야 할 일 넷. 가운데 끊긴 점선 화살표와 ✕ — 그 판단이 다음 편으로 이어지지 않는다."""
+    f = Fig("카드_16_두번째매뉴얼.svg")
+    LX, LW, H = 230, 420, 66
+    f.lab("쿨러 매뉴얼 한 편", "그 자리에서 해 준 판단", LX, 0, LW)
+    ly = [120, 206, 292]
+    for t, y in zip(["쓸 절을 골라 줬다", "첫 SOP를 본보기로 줬다", "애매한 줄을 근거 문장과 견줬다"], ly):
+        hcard(f, LX, y, LW, H, "person", t)
+    RX, RW, RH = 905, 540, 58
+    f.lab("두 번째 매뉴얼 · 작동유 관리 지침", "처음부터 다시 해야 할 일", RX, 0, RW)
+    ry = [106, 176, 246, 316]
+    for t, y in zip(["쓸 절을 또 골라야 한다", "쿨러 본보기로는 작동유 보충을 못 옮긴다",
+                     "같은 고장의 다른 이름을 맞출 기준이 없다", "어느 판의 어느 절에서 옮겼는지 남지 않았다"], ry):
+        tcard(f, RX, y, RW, RH, t)
+    mx0, mx1, my = LX + LW / 2 + 14, RX - RW / 2 - 14, 206
+    f.add(dash_arrow([(mx0, my), (mx1, my)]) + cross_badge((mx0 + mx1) / 2, my, 20))
+    f.lab("", "이어지지 않는다", (mx0 + mx1) / 2, my - 64, mx1 - mx0 + 4)
+    return f.fin(0, foot(f, "수십 편 · 고친 판마다 이 판단을 처음부터 다시 해야 한다", ry[-1] + RH / 2 + 30))
+
+
+def n17():
+    """17장: 세 줄. 위 줄(파란 테두리)은 사람이 한 번 정해 두는 기준 넷(물음꼴), 가운데 줄은 편마다 도구와 AI가 그 기준대로 하는 일,
+    아래 줄은 편마다 사람에게 남는 일. 위 줄에서 가운데 줄로 짧은 화살표 — 그 기준대로."""
+    f = Fig("카드_17_기준과편마다.svg")
+    X0, X1, HX = 20, 1180, 360
+    rows = [(0, 140, "person", "한 번 정해 두는 기준", "사람이 정한다", True),
+            (180, 270, "ai", "편마다 도구와 AI가", "그 기준대로 한다", False),
+            (310, 400, "person", "편마다 사람이", "직접 판단한다", False)]
+    for y0, y1, kind, t, d, hot in rows:
+        f.add(box(X0, y0, X1 - X0, y1 - y0, hot))
+        cy = (y0 + y1) / 2
+        f.add(disc(X0 + 24 + 32, cy, 32, kind))
+        f.lab(t, d, X0 + 96 + (HX - 96) / 2, cy - (LH_T + LH_D) / 2 - 6, HX - 104)
+        f.add([line(X0 + HX, y0 + 18, X0 + HX, y1 - 18, stroke=GREY, sw=2.5)])
+    cx0, cx1 = X0 + HX + 22, X1 - 22
+    cw = (cx1 - cx0 - 14) / 2
+    for i, t in enumerate(["무엇을 어떤 칸으로 뽑나", "어디서 나누나", "무엇을 같은 대상으로 보나", "어떤 줄을 사람이 보나"]):
+        chip(f, cx0 + (i % 2) * (cw + 14), 16 + (i // 2) * 62, cw, t)
+
+    def row_chips(items, y):
+        x = cx0
+        for t, w in items:
+            chip(f, x, y, w, t)
+            x += w + 12
+    row_chips([("나눈다", 108), ("뽑는다", 108), ("잇는다", 108), ("넣는다", 108), ("어디서 왔는지 남긴다", 276)], 202)
+    row_chips([("넣을 문서와 판본 고르기", 290), ("고른 줄 판정하기", 200), ("넣은 뒤 물어 확인하기", 250)], 332)
+    f.add(arrow([(X0 + 56, 146), (X0 + 56, 174)], BLUE, sw=4, size=12))
+    return f.fin(0, foot(f, "그 자리에서 해 주던 판단이 맨 위 줄의 기준이 된다", 400 + 26))
+
+
+def n18():
+    """18장: 왼쪽은 공유 폴더에 든 작동유 관리 지침 판본 셋(2.2판만 파란 테두리 — 지금 쓰라고 승인한 판), 오른쪽은 2.0판을 넣으면 ✕ ·
+    2.2판을 넣는다 ✓. 2.1판에서는 화살표를 긋지 않는다."""
+    f = Fig("카드_18_판본.svg")
+    fx0, fx1, fy0, fy1 = 20, 450, 0, 372
+    f.add([path(f"M {fx0},{fy0 + 34} L {fx0},{fy1 - 16} Q {fx0},{fy1} {fx0 + 16},{fy1} L {fx1 - 16},{fy1} Q {fx1},{fy1} {fx1},{fy1 - 16} "
+                f"L {fx1},{fy0 + 50} Q {fx1},{fy0 + 34} {fx1 - 16},{fy0 + 34} L {fx0 + 176},{fy0 + 34} L {fx0 + 152},{fy0} "
+                f"L {fx0 + 16},{fy0} Q {fx0},{fy0} {fx0},{fy0 + 16} Z", fill=LIGHT, stroke=NAVY, sw=3)])
+    DX, DW, DH = (fx0 + fx1) / 2, 370, 70
+    f.lab("공유 폴더", "작동유 관리 지침", DX, fy0 + 44, fx1 - fx0 - 60)
+    ys = [150, 232, 314]
+    for (t, d, hot), y in zip([("2.0판", "옛 판", False), ("2.1판", "옛 판", False), ("2.2판", "지금 쓰라고 승인한 판", True)], ys):
+        hcard(f, DX, y, DW, DH, "manual", t, d, hot=hot)
+    RX, RW, RH = 830, 500, 84
+    tcard(f, RX, ys[0], RW, RH, "2.0판을 넣으면", "그 뒤에 고친 보충 조건이 옛 내용으로 들어간다")
+    tcard(f, RX, ys[2], RW, RH, "2.2판을 넣는다", "지금 쓰는 보충 조건이 들어간다")
+    for y, ok in ((ys[0], False), (ys[2], True)):
+        f.add(arrow([(DX + DW / 2 + 8, y), (RX - RW / 2 - 8, y)], BLUE if ok else NAVY))
+        f.add(check_badge(RX + RW / 2 + 36, y, 22) if ok else cross_badge(RX + RW / 2 + 36, y, 22))
+    return f.fin(0, foot(f, "어느 문서를, 그 문서의 어느 판본을 넣을지는 사람이 고른다", fy1 + 30))
+
+
+def _doc(x0, y0, x1, y1, lines_at, fill=WHITE, stroke=NAVY, sw=3, ear=22):
+    """접힌 귀퉁이가 있는 문서와 그 안의 글 줄(lines_at: (y, 길이 비율, 굵게) 목록)."""
+    o = [path(f"M {x0},{y0} L {x1 - ear},{y0} L {x1},{y0 + ear} L {x1},{y1} L {x0},{y1} Z", fill=fill, stroke=stroke, sw=sw),
+         path(f"M {x1 - ear},{y0} L {x1 - ear},{y0 + ear} L {x1},{y0 + ear}", fill=PALE, stroke=stroke, sw=sw)]
+    for y, L, bold in lines_at:
+        o.append(line(x0 + 14, y, x0 + 14 + (x1 - x0 - 34) * L, y, stroke=NAVY if bold else GREY, sw=5 if bold else 4))
+    return o
+
+
+def n19():
+    """19장: 위 줄은 지침 한 편을 통째로 AI에게 준 길(답의 뒤쪽 두 줄이 점선 — 빠진 조건, ✕), 아래 줄은 청크로 나눠
+    조각마다 따로 준 길(✓). 맨 아래 한 줄은 RAG와 지식 그래프의 인제스천이 청크를 쓰는 데가 다르다는 것."""
+    f = Fig("카드_19_청킹.svg")
+    RC, RW = 120, 210
+    y1c, y2c = 100, 300
+    tcard(f, RC, y1c, RW, 70, "통째로 주면")
+    tcard(f, RC, y2c, RW, 70, "청크로 나눠 주면", hot=True, strong=True)
+    # 위 줄: 긴 문서 하나
+    f.add(_doc(270, 30, 370, 170, [(52, 0.6, True), (68, 0.9, False), (84, 0.8, False), (104, 0.6, True), (120, 0.9, False),
+                                   (136, 0.7, False), (154, 0.85, False)]))
+    f.add(disc(470, y1c, 40, "ai"))
+    f.add(arrow([(378, y1c), (424, y1c)], sw=4, size=12) + arrow([(516, y1c), (558, y1c)], sw=4, size=12))
+    f.add([rect(566, 34, 240, 132, 14, fill=WHITE, stroke=NAVY, sw=3)])
+    for k in range(3):
+        f.add([rect(584, 48 + k * 22, 204, 14, 4, fill=GREY, stroke="none", sw=0)])
+    for k in range(3, 5):
+        f.add(dash_rect(584, 48 + k * 22, 204, 14, GREY, 2.5, 8, 6, r=4))
+    f.add(cross_badge(850, y1c, 22))
+    f.lab("뒤쪽 절의 조건이 빠져도", "답만 봐서는 모른다", 1030, y1c - (LH_T + LH_D) / 2 - 6, 300)
+    # 아래 줄: 청크 셋
+    cys = [y2c - 62, y2c, y2c + 62]
+    for cy in cys:
+        f.add(_doc(270, cy - 26, 370, cy + 26, [(cy - 8, 0.7, True), (cy + 8, 0.9, False)], ear=14))
+        f.add(arrow([(378, cy), (428, y2c + (cy - y2c) * 0.3)], sw=4, size=12))
+        f.add(arrow([(514, y2c + (cy - y2c) * 0.3), (560, cy)], sw=4, size=12))
+        f.add([rect(566, cy - 24, 240, 48, 12, fill=WHITE, stroke=NAVY, sw=3), rect(584, cy - 7, 204, 14, 4, fill=GREY, stroke="none", sw=0)])
+    f.add(disc(470, y2c, 40, "ai"))
+    f.add(check_badge(850, y2c, 22))
+    f.lab("청크마다 따로 뽑는다", "", 1030, y2c - LH_T / 2 - 6, 300)
+    return f.fin(0, foot(f, "RAG는 청크를 쌓아 두고 찾아 읽고, 지식 그래프는 청크에서 지식을 뽑아 넣는다", cys[-1] + 26 + 34))
+
+
+def n20():
+    """20장: 위 줄은 길이로만 자른 청크 둘 — 조건(펌프를 멈춘 상태에서만)과 조치(보충한다)가 갈라져 조건 없는 조치가 뽑힌다(✕).
+    아래 줄은 절 단위로 자른 청크 하나(3절 작동유 보충)와 그 청크에 붙인 자리 꼬리표 — 조건이 함께 뽑힌다(✓)."""
+    f = Fig("카드_20_나누는자리.svg")
+    RC, RW = 130, 220
+    ya, yb = 80, 260
+    tcard(f, RC, ya, RW, 70, "길이로만 자르면")
+    tcard(f, RC, yb, RW, 70, "절 단위로 자르면", hot=True, strong=True)
+    # 위: 청크 둘과 그 사이 자른 자리
+    f.add([rect(272, ya - 40, 270, 80, 12, fill=WHITE, stroke=NAVY, sw=3), rect(566, ya - 40, 200, 80, 12, fill=WHITE, stroke=NAVY, sw=3)])
+    f.add(dash_line(554, ya - 56, 554, ya + 56, BLUE, 3.5, 8, 6))
+    f.lab("", "… 펌프를 멈춘 상태에서만", 407, ya - 11, 250)
+    f.lab("", "보충한다 …", 666, ya - 11, 180)
+    f.add(arrow([(774, ya), (824, ya)], sw=4, size=12))
+    tcard(f, 965, ya, 260, 84, "작동유 보충", "조건이 빠졌다")
+    f.add(cross_badge(1130, ya, 20))
+    # 아래: 절 하나가 청크 하나
+    f.add([rect(272, yb - 62, 494, 124, 12, fill=WHITE, stroke=BLUE, sw=4.5), rect(272, yb - 62, 494, 40, 12, fill=PALE, stroke="none", sw=0)])
+    f.lab("", "**3절 작동유 보충**", 519, yb - 58, 460)
+    f.lab("", "펌프를 멈춘 상태에서만 보충한다", 519, yb - 8, 460)
+    f.add(arrow([(774, yb), (824, yb)], sw=4, size=12))
+    tcard(f, 965, yb, 260, 96, "작동유 보충", "시작 전에 갖출 것 / 펌프 정지")
+    f.add(check_badge(1130, yb, 20))
+    f.add([rect(312, yb + 76, 414, 44, 10, fill=GREY, stroke="none", sw=0)])
+    f.lab("", "작동유 관리 지침 · 2.2판 · 3절", 519, yb + 87, 400)
+    f.add([line(519, yb + 62, 519, yb + 76, sw=3)])
+    return f.fin(0, foot(f, "청크마다 어느 문서 · 어느 판본 · 어느 절인지 적어 둔다", yb + 120 + 30))
+
+
+def n21():
+    """21장: 위 줄은 청크만 준 길 — 청크마다 칸 이름이 다르게 뽑힌다(고장 / 문제점, ✕). 아래 줄은 스키마(클래스 · 관계의 이름과 뜻)를
+    함께 준 길 — 같은 칸 이름으로 뽑힌다(고장 유형, ✓)."""
+    f = Fig("카드_21_추출.svg")
+    RC, RW = 125, 210
+    ya, yb = 100, 300
+    tcard(f, RC, ya, RW, 70, "청크만 주면")
+    tcard(f, RC, yb, RW, 70, "스키마도 주면", hot=True, strong=True)
+    f.add([rect(248, yb - 78, 290, 156, 18, fill=LIGHT, stroke=BLUE, sw=3.5)])
+    for yc in (ya, yb):
+        for dy in (-40, 40):
+            f.add(_doc(262, yc + dy - 26, 352, yc + dy + 26, [(yc + dy - 8, 0.7, True), (yc + dy + 8, 0.9, False)], ear=14))
+    vcard(f, 450, yb - 66, 140, 132, "sheet", "", "스키마", r=34)
+    f.add(disc(450, ya, 38, "ai"))
+    f.add(disc(600, yb, 38, "ai"))
+    for dy in (-40, 40):
+        f.add(arrow([(360, ya + dy), (406, ya + dy * 0.35)], sw=4, size=12))
+    f.add(arrow([(546, yb), (556, yb)], sw=4, size=10))
+    OX, OW, OH = 830, 270, 70
+    outs = [(ya, [("고장", "오일 쿨러 냉각 불량"), ("문제점", "작동유 오염")], False),
+            (yb, [("고장 유형", "오일 쿨러 냉각 불량"), ("고장 유형", "작동유 오염")], True)]
+    for yc, pairs, ok in outs:
+        sx = 494 if yc == ya else 644
+        for (t, d), dy in zip(pairs, (-41, 41)):
+            f.add(arrow([(sx, yc + dy * 0.3), (OX - OW / 2 - 8, yc + dy)], sw=4, size=12))
+            tcard(f, OX, yc + dy, OW, OH, t, d)
+        f.add(check_badge(1015, yc, 22) if ok else cross_badge(1015, yc, 22))
+    f.lab("", "클래스 이름이 / 청크마다 다르다", 1110, ya - LH_D - 2, 150)
+    f.lab("", "같은 클래스로 / 뽑힌다", 1110, yb - LH_D - 2, 150)
+    return f.fin(0, foot(f, "스키마가 무엇을 뽑을지 정하니, 쓸 절을 사람이 미리 고르지 않아도 된다", yb + 41 + OH / 2 + 30))
+
+
+def n22():
+    """22장: 왼쪽은 문장으로 받은 답(말풍선 — 어디까지가 조치이고 어느 것이 조건인지 가를 수 없다, ✕), 오른쪽은 정한 칸대로 받은 답
+    (파란 테두리 — 클래스 · 이름 · 시작 전에 갖출 것 · 근거 문장 · 청크 다섯 칸, ✓)."""
+    f = Fig("카드_22_구조화출력.svg")
+    LX = 290
+    f.lab("문장으로 받으면", "", LX, 0, 400)
+    bx0, bx1, by0, by1 = 50, 530, 50, 214
+    f.add([path(f"M {bx0 + 20},{by0} L {bx1 - 20},{by0} Q {bx1},{by0} {bx1},{by0 + 20} L {bx1},{by1 - 20} Q {bx1},{by1} {bx1 - 20},{by1} "
+                f"L {bx0 + 90},{by1} L {bx0 + 50},{by1 + 34} L {bx0 + 58},{by1} L {bx0 + 20},{by1} Q {bx0},{by1} {bx0},{by1 - 20} "
+                f"L {bx0},{by0 + 20} Q {bx0},{by0} {bx0 + 20},{by0} Z", fill=WHITE, stroke=NAVY, sw=3)])
+    f.lab("", "이 절에는 작동유를 보충할 때 펌프를 멈춰야 / 한다는 조건과, 보충 뒤 5분 동안 유면을 / 확인하는 단계가 나옵니다",
+          (bx0 + bx1) / 2, (by0 + by1) / 2 - 3 * LH_D / 2 - 2, bx1 - bx0 - 30)
+    f.add(cross_badge(110, 300, 20))
+    f.lab("", "어디까지가 조치이고 어느 것이 / 조건인지 가를 수 없다", 330, 300 - LH_D - 2, 400)
+    RX0, RX1 = 620, 1180
+    f.lab("정한 칸대로 받으면", "", (RX0 + RX1) / 2, 0, 400, strong=True)
+    f.add(box(RX0, 44, RX1 - RX0, 304, True))
+    keys = [("클래스", "조치 방법"), ("이름", "작동유 보충"), ("시작 전에 갖출 것", "펌프 정지"),
+            ("근거 문장", "펌프를 멈춘 상태에서만 보충한다"), ("청크", "2.2판 · 3절")]
+    KX0, KX1, VX1, RH = RX0 + 18, RX0 + 218, RX1 - 18, 50
+    for i, (k, v) in enumerate(keys):
+        y = 62 + i * (RH + 6)
+        f.add([rect(KX0, y, KX1 - KX0, RH, 8, fill=GREY, stroke="none", sw=0),
+               rect(KX1 + 8, y, VX1 - KX1 - 8, RH, 8, fill=WHITE, stroke=NAVY, sw=2.5)])
+        f.lab("", k, (KX0 + KX1) / 2, y + RH / 2 - LH_D / 2 - 4, KX1 - KX0 - 8)
+        f.lab("", v, (KX1 + 8 + VX1) / 2, y + RH / 2 - LH_D / 2 - 4, VX1 - KX1 - 20)
+    return f.fin(0, foot(f, "아직 사람이 보지 않은 이 답을 지식 후보라 부른다", 348 + 30))
+
+
+def n23():
+    """23장: 위 줄은 수십 편을 바로 다 돌린 길(칸이 어긋난 것을 다 돌린 뒤에야 알아 수십 편을 다시 돌린다, ✕ — 점선 되돌림),
+    아래 줄(파란 머리)은 정답을 아는 작은 묶음(쿨러 조치 부분)에 먼저 돌려 견주고, 고친 뒤 넓히는 길(✓)."""
+    f = Fig("카드_23_작은정답.svg")
+    f.lab("수십 편을 바로 다 돌리면", "", 560, 0, 600)
+    ya = 82
+    xs, W = (190, 560, 930), 300
+    for x, (t, d) in zip(xs, [("수십 편을 다 돌린다", "지시가 맞는지 모른 채"), ("칸이 어긋나 있다", "다 돌린 뒤에야 안다"),
+                              ("수십 편을 다시 돌린다", "처음부터 다시")]):
+        tcard(f, x, ya, W, 80, t, d)
+    for a, b in zip(xs, xs[1:]):
+        f.add(arrow([(a + W / 2 + 8, ya), (b - W / 2 - 8, ya)], sw=4, size=12))
+    f.add(dash_arrow([(xs[2], ya + 44), (xs[2], ya + 66), (xs[0], ya + 66), (xs[0], ya + 48)], GREY, 3.5, 12))
+    f.add(cross_badge(1130, ya, 22))
+    f.lab("정답을 아는 작은 묶음에 먼저 돌리면", "", 570, 176, 700, strong=True)
+    yb = 264
+    xs2, W2 = (150, 430, 710, 990), 250
+    for x, (t, d), hot in zip(xs2, [("먼저 돌린다", "쿨러 조치 부분만"), ("정답과 견준다", "사람이 옮겨 둔 그 부분"),
+                                    ("지시와 기준을 고친다", "어긋난 곳을 보고"), ("나머지 편으로 넓힌다", "맞는 것을 본 뒤에")],
+                              (False, True, False, False)):
+        tcard(f, x, yb, W2, 84, t, d, hot=hot)
+    for a, b in zip(xs2, xs2[1:]):
+        f.add(arrow([(a + W2 / 2 + 6, yb), (b - W2 / 2 - 6, yb)], sw=4, size=12))
+    f.add(check_badge(1150, yb, 22))
+    return f.fin(0, foot(f, "사람이 옮겨 둔 쿨러 조치 부분이 그 정답이 된다", yb + 42 + 32))
+
+
+def n24():
+    """24장: 왼쪽은 지식 그래프에 이미 있는 고장 유형 노드(쿨러 냉각 성능 상실)와 그 원인 · 조치, 오른쪽은 작동유 관리 지침에서
+    다른 이름(오일 쿨러 냉각 불량)으로 뽑힌 같은 고장 — 그대로 넣으면 새 노드가 생겨(파란 점선) 같은 고장이 노드 둘이 된다(✕)."""
+    f = Fig("카드_24_이름갈림.svg")
+    LX, RX, W, top, H = 250, 950, 320, 70, 176
+    f.lab("지식 그래프에 이미 있는 것", "쿨러 매뉴얼에서 넣었다", LX, 0, 460)
+    f.lab("작동유 관리 지침에서 뽑은 것", "온도 관리 절에 이 이름으로", RX, 0, 460)
+    vnode(f, LX, top, W, H, "warn", "고장 유형", "쿨러 냉각 성능 상실")
+    vnode(f, RX, top, W, H, "warn", "고장 유형", "오일 쿨러 냉각 불량", hot=True, dashed=True)
+    cy = top + H + 64
+    for x, t in ((LX - 85, "원인"), (LX + 85, "조치")):
+        f.add([line(x, top + H, x, cy - 26, sw=3)])
+        tcard(f, x, cy, 140, 52, t)
+    f.add(dash_line(RX, top + H, RX, cy - 26, BLUE, 3.5, 8, 6))
+    f.add(dash_rect(RX - 70, cy - 26, 140, 52, BLUE, 3.5, 10, 7, r=16))
+    f.lab("조치", "", RX, cy - LH_T / 2 - 6, 120)
+    mx = (LX + RX) / 2
+    f.lab("", "같은 고장인데 / 노드가 둘로 갈라진다", mx, top + H / 2 - 82, 300)
+    f.add(cross_badge(mx, top + H / 2 + 6, 24))
+    return f.fin(0, foot(f, "글에는 어디에 어떤 이름이 나올지 정해 둔 칸이 없다", cy + 26 + 32))
+
+
+def n25():
+    """25장: 왼쪽 지식 후보의 이름(오일 쿨러 냉각 불량) → AI · 도구가 이름 · 다른 이름 · 식별자로 어느 노드인지 제안 → 오른쪽
+    이미 있는 노드(쿨러 냉각 성능 상실)에 다른 이름으로 잇는다(파란 칸). 아래 줄은 기준을 정하는 사람과, 없는 대상이면 새 식별자."""
+    f = Fig("카드_25_개체연결.svg")
+    ty = 120
+    tcard(f, 180, ty, 320, 96, "오일 쿨러 냉각 불량", "작동유 관리 지침에서 / 뽑은 이름")
+    f.add(disc(520, ty, 44, "ai"))
+    f.lab("", "이름 · 다른 이름 · 식별자로 / 어느 노드인지 제안한다", 520, ty + 56, 300)
+    vnode(f, 930, 10, 320, 190, "warn", "고장 유형", "쿨러 냉각 성능 상실")
+    f.add(arrow([(348, ty), (470, ty)], BLUE) + arrow([(570, ty), (762, ty)], BLUE))
+    f.add([line(930, 200, 930, 236, sw=3)])
+    tcard(f, 930, 276, 320, 80, "다른 이름", "오일 쿨러 냉각 불량", hot=True)
+    by = 400
+    hcard(f, 330, by, 560, 84, "person", "같은 대상으로 볼 기준", "온톨로지를 맡은 사람이 정한다")
+    tcard(f, 880, by, 420, 84, "그래프에 없는 대상이면", "새 식별자를 정한다")
+    return f.fin(0, by + 42)
+
+
+def n26():
+    """26장: 왼쪽 AI(다음 말을 확률로 골라 이어 쓴다) → 가운데 칸이 반듯한 답(구조화 출력이 지켜 주는 것) → 오른쪽 두 갈래:
+    원문과 맞는 답(✓)과 그럴듯하지만 원문과 어긋난 답(파란 칸 — 환각, ✕)."""
+    f = Fig("카드_26_환각.svg")
+    f.add(disc(140, 140, 56, "ai"))
+    f.lab("", "다음 말을 확률로 / 골라 이어 쓴다", 140, 212, 240)
+    fx0, fx1, fy0, fy1 = 320, 620, 40, 250
+    f.add([rect(fx0, fy0, fx1 - fx0, fy1 - fy0, 18, fill=WHITE, stroke=NAVY, sw=3)])
+    for k in range(4):
+        y = fy0 + 22 + k * 46
+        f.add([rect(fx0 + 18, y, 90, 30, 6, fill=GREY, stroke="none", sw=0), rect(fx0 + 118, y, fx1 - fx0 - 136, 30, 6, fill=WHITE, stroke=NAVY, sw=2.5),
+               line(fx0 + 132, y + 15, fx1 - 40, y + 15, stroke=GREY, sw=4)])
+    f.lab("칸이 반듯한 답", "구조화 출력이 지켜 주는 것", (fx0 + fx1) / 2, fy1 + 16, 340)
+    f.add(arrow([(204, 140), (fx0 - 10, 140)], sw=4, size=12))
+    OX, OW = 900, 400
+    ok_y, bad_y = 80, 230
+    tcard(f, OX, ok_y, OW, 80, "원문과 맞는 답")
+    tcard(f, OX, bad_y, OW, 104, "**환각**(Hallucination)", "그럴듯하지만 원문이나 / 사실과 어긋난 답", hot=True)
+    f.add(arrow([(fx1 + 10, 130), (OX - OW / 2 - 8, ok_y)], sw=4, size=12) + arrow([(fx1 + 10, 160), (OX - OW / 2 - 8, bad_y)], sw=4, size=12))
+    f.add(check_badge(OX + OW / 2 + 36, ok_y, 22) + cross_badge(OX + OW / 2 + 36, bad_y, 22))
+    return f.fin(0, foot(f, "맞는지는 원문과 견주어 봐야 안다", bad_y + 52 + 76))
+
+
+def n28():
+    """28장: 위 줄은 근거 문장과 지식 후보 — 글자로는 맞는다(✓). 가운데 줄은 이 설비의 펌프 둘(주 펌프 A · 예비 펌프 B)과, 개체 연결이
+    주 펌프 A에만 이은 점선. 아래 줄은 그 설비를 다뤄 본 사람이 예비 펌프 B로 돌 때도 있다는 것을 알아 B까지 잇는다(파란 테두리 · 파란 화살표)."""
+    f = Fig("카드_28_검토누가.svg")
+    ya = 60
+    tcard(f, 290, ya, 480, 104, "근거 문장", "펌프를 멈춘 상태에서만 보충한다 / 작동유 관리 지침 · 2.2판 · 3절")
+    tcard(f, 880, ya, 480, 104, "지식 후보 · 작동유 보충", "멈출 펌프 · 주 펌프 A")
+    f.add(check_badge(585, ya, 20))
+    yb = 214
+    f.lab("이 설비의 펌프는 둘", "", 290, yb - LH_T / 2 - 6, 400)
+    hcard(f, 730, yb, 300, 76, "equip", "주 펌프 A", "평소에 돈다")
+    hcard(f, 1040, yb, 280, 76, "equip", "예비 펌프 B", "바꿔 돌릴 때 돈다", hot=True)
+    f.add(dash_arrow([(730, ya + 52 + 4), (730, yb - 38 - 6)], NAVY, 3.5, 12))
+    yc = 350
+    hcard(f, 760, yc, 520, 84, "person", "그 설비를 다뤄 본 사람", "예비 펌프 B로 돌 때도 멈춰야 한다", hot=True)
+    f.add(arrow([(1040, yc - 42 - 6), (1040, yb + 38 + 6)], BLUE, sw=4, size=12))
+    return f.fin(0, foot(f, "근거 문장이 붙어 있어, 매뉴얼을 다시 읽지 않고 그 줄에서 판정한다", yc + 42 + 30))
+
+
+def n29():
+    """29장: 왼쪽 지식 후보 수백 줄 → 가운데 사람이 볼 줄을 고르는 조건 셋(넣을 수 없다고 알린 줄 · 틀리기 쉬운 꼴 · 무작위 몇 줄)
+    → 오른쪽 사람이 본다. 맨 아래 고르지 않은 줄은 그대로 넣는 단계로."""
+    f = Fig("카드_29_볼줄고르기.svg")
+    vcard(f, 130, 60, 220, 270, "stack", "", "지식 후보")
+    f.lab("", "수백 줄", 130, 262, 180)
+    MX, MW = 570, 480
+    ys = [70, 195, 320]
+    conds = [("도구가 넣을 수 없다고 알린 줄", "근거 문장이 청크에 없다 / 이을 노드가 여럿이거나 없다"),
+             ("틀리기 쉬운 말이 든 줄", "「않는다」 · 숫자 · 단위"),
+             ("나머지에서 무작위로 몇 줄", "고르지 않은 줄이 괜찮은지 알려 준다")]
+    for (t, d), y in zip(conds, ys):
+        tcard(f, MX, y, MW, 104 if " / " in d else 84, t, d)
+        f.add(arrow([(248, 195 + (y - 195) * 0.5), (MX - MW / 2 - 8, y)], sw=4, size=12))
+        f.add(arrow([(MX + MW / 2 + 8, y), (880, 195 + (y - 195) * 0.3)], sw=4, size=12))
+    hcard(f, 1030, 195, 280, 90, "person", "사람이 본다", "고른 줄만")
+    f.add(arrow([(130, 338), (130, 420), (868, 420)], GREY, sw=4, size=12))
+    f.add(box(890, 392, 280, 56, r=16))
+    f.lab("", "고르지 않은 줄은 넣는 단계로", 1030, 420 - LH_D / 2 - 4, 270)
+    return f.fin(0, 448)
+
+
+def n30():
+    """30장: 왼쪽 사람이 고른 줄을 원문과 견준다 → 오른쪽 판정 넷(채택 · 수정 · 제외 · 보류, 같은 무게). 아래 점선은 무작위로 본 줄에
+    틀린 것이 많으면 그 청크를 추출로 돌려보내는 길."""
+    f = Fig("카드_30_판정.svg")
+    py = 150
+    hcard(f, 165, py, 300, 100, "person", "고른 줄을", "원문과 견준다")
+    CW, CH = 330, 104
+    f.add([rect(376, 0, 728, 300, 22, fill=LIGHT, stroke=GREY, sw=2.5)])
+    cells = [(560, 70, "채택", "맞으면 그대로 넣는다"), (920, 70, "수정", "원문의 뜻대로 고쳐 넣는다 / 멈출 펌프를 A · B 둘에 잇는다"),
+             (560, 230, "제외", "원문에 없으면 넣지 않는다"), (920, 230, "보류", "원문만으로 정할 수 없으면 / 문서를 쓴 쪽에 묻는다")]
+    for x, y, t, d in cells:
+        tcard(f, x, y, CW, CH, t, d)
+    f.add(arrow([(165 + 150 + 8, py), (376 - 8, py)], sw=4, size=12))
+    by = 380
+    tcard(f, 740, by, 540, 84, "추출로 돌려보낸다", "무작위로 본 줄에 틀린 것이 많으면 그 청크를")
+    f.add(dash_arrow([(165, py + 54), (165, by), (740 - 270 - 8, by)], GREY, 3.5, 12))
+    return f.fin(0, foot(f, "넣는 것은 채택하거나 수정한 지식 후보뿐이다", by + 42 + 30))
+
+
+def n31():
+    """31장: 왼쪽 세 문서의 청크에서 뽑은 같은 고장 유형(같은 식별자에 이었다) → 가운데 넣기 전 검증 → 오른쪽 두 길:
+    넣을 때마다 새로 만들면 노드 셋(✕), MERGE로 넣으면 노드 하나(파란 칸, ✓)."""
+    f = Fig("카드_31_적재.svg")
+    SX, SW_, SH = 170, 300, 72
+    ys = [70, 160, 250]
+    for (t, k), y in zip([("작동유 관리 지침", "manual"), ("쿨러 매뉴얼", "manual"), ("정비 기록", "log")], ys):
+        hcard(f, SX, y, SW_, SH, k, t, "쿨러 냉각 성능 상실")
+    CX, CW, CH = 500, 220, 130
+    tcard(f, CX, 160, CW, CH, "넣기 전 검증", "채택 · 수정한 것만 / 스키마에 맞는지")
+    for y in ys:
+        f.add(arrow([(SX + SW_ / 2 + 8, y), (CX - CW / 2 - 8, 160 + (y - 160) * 0.4)], sw=4, size=12))
+    WX, WW = 790, 250
+    tcard(f, WX, 80, WW, 84, "넣을 때마다", "새로 만들면")
+    tcard(f, WX, 240, WW, 84, "MERGE로 넣으면", "있는 노드를 쓴다", hot=True, strong=True)
+    for y in (80, 240):
+        f.add(arrow([(CX + CW / 2 + 8, 160 + (y - 160) * 0.4), (WX - WW / 2 - 8, y)], sw=4, size=12))
+    for k, x in enumerate((975, 1040, 1105)):
+        f.add([circle(x, 80, 26, fill=PALE, stroke=NAVY, sw=3)] + card_icon("warn", x, 80, 0.32))
+    f.add(arrow([(WX + WW / 2 + 6, 80), (975 - 28 - 4, 80)], sw=3.5, size=10))
+    f.lab("", "노드 셋", 1040, 118, 200)
+    f.add([circle(1040, 240, 40, fill=PALE, stroke=BLUE, sw=5)] + card_icon("warn", 1040, 240, 0.5))
+    f.add(arrow([(WX + WW / 2 + 6, 240), (1040 - 42 - 6, 240)], BLUE, sw=4, size=12))
+    f.lab("", "노드 하나", 1040, 292, 200)
+    f.add(cross_badge(1165, 80, 16) + check_badge(1140, 240, 18))
+    return f.fin(0, foot(f, "개체 연결로 같은 식별자에 이어 두어야 MERGE가 같은 대상을 알아본다", 320 + 30))
+
+
+def n32():
+    """32장: 위 줄은 넣은 뒤 물은 역량 질문 → 지식 그래프 → 답이 비었다(✕). 가운데 파란 칸은 원문 3절에 있는데 추출이 빠뜨린 문장.
+    아래 줄은 검토와 역량 질문으로 확인이 잡는 것(같은 무게)."""
+    f = Fig("카드_32_역량질문.svg")
+    ya = 60
+    tcard(f, 200, ya, 340, 90, "역량 질문", "작동유는 어디까지 채우나")
+    vcard(f, 560, ya - 55, 200, 110, "graph", "", "지식 그래프", r=28)
+    tcard(f, 930, ya, 300, 90, "답이 비었다")
+    f.add(arrow([(378, ya), (452, ya)], sw=4, size=12) + arrow([(668, ya), (772, ya)], sw=4, size=12))
+    f.add(cross_badge(1130, ya, 20))
+    yb = 200
+    tcard(f, 600, yb, 760, 90, "보충은 탱크의 상한선을 넘지 않게 한다", "원문 3절에 있는데 추출이 빠뜨린 문장", hot=True)
+    f.add(arrow([(930, ya + 45 + 6), (930, yb - 45 - 6)], sw=4, size=12))
+    f.lab("", "원문에서 찾는다", 1010, ya + 58, 160)
+    yc = 340
+    tcard(f, 330, yc, 500, 84, "검토", "뽑힌 지식 후보에서 틀린 것을 잡는다")
+    tcard(f, 870, yc, 500, 84, "역량 질문으로 확인", "넣은 뒤 빠진 것을 잡는다")
+    return f.fin(0, foot(f, "답이 비면 넣지 않았나 · 뽑지 못했나 · 잇지 못했나를 원문에서 찾는다", yc + 42 + 30))
+
+
+def n33():
+    """33장: 왼쪽은 매뉴얼 한 편이 거치는 일곱 단계를 위에서 아래로(편마다 사람이 하는 셋은 사람 원판 · 파란 테두리, 도구와 AI가 하는
+    넷은 AI 원판 · 남색). 오른쪽은 사람이 한 번 정해 두는 기준 넷과, 그 기준이 쓰이는 단계로 가는 점선. 오른쪽 아래는 원판의 뜻."""
+    f = Fig("카드_33_단원2지도.svg")
+    BX0, BX1, H, G, top = 120, 430, 44, 12, 62
+    f.lab("매뉴얼 한 편이 거치는 단계", "", (BX0 + BX1) / 2 - 30, 0, 460)
+    f.lab("한 번 정해 두는 기준", "사람이 정한다", 830, 0, 400)
+    stages = [("원천 고르기", True), ("청킹", False), ("추출", False), ("개체 연결", False), ("검토", True), ("적재", False),
+              ("역량 질문으로 확인", True)]
+    ys = [top + i * (H + G) for i in range(7)]
+    f.add([line((BX0 + BX1) / 2, ys[0] + H / 2, (BX0 + BX1) / 2, ys[-1] + H / 2, stroke=GREY, sw=4)])
+    for (t, hot), y in zip(stages, ys):
+        f.add(box(BX0, y, BX1 - BX0, H, hot, r=14) + disc(BX0 - 40, y + H / 2, 20, "person" if hot else "ai"))
+        f.lab(t, "", (BX0 + BX1) / 2, y + H / 2 - LH_T / 2 - 6, BX1 - BX0 - 20)
+    CX0, CX1 = 640, 1020
+    for i, t in [(1, "나누는 자리"), (2, "칸과 뜻"), (3, "같은 대상 기준"), (4, "사람이 볼 조건")]:
+        y = ys[i]
+        f.add([rect(CX0, y, CX1 - CX0, H, 10, fill=GREY, stroke="none", sw=0)])
+        f.lab(t, "", (CX0 + CX1) / 2, y + H / 2 - LH_T / 2 - 6, CX1 - CX0 - 20)
+        f.add(dash_arrow([(CX0 - 8, y + H / 2), (BX1 + 10, y + H / 2)], NAVY, 3, 10))
+    for k, (kind, t) in enumerate([("person", "편마다 사람이 한다"), ("ai", "편마다 도구와 AI가 한다")]):
+        y = ys[5] + H / 2 + k * 56
+        f.add(disc(CX0 + 24, y, 20, kind))
+        f.lab("", t, CX0 + 24 + 30 + 120, y - LH_D / 2 - 4, 240)
+    return f.fin(0, foot(f, "문서가 많아질수록 사람이 맡은 몫이 일을 늦추는 자리가 된다", ys[-1] + H + 30))
+
+
 # 지금 원고가 쓰는 그림을 내는 함수(차례는 장 차례)
-FIGS = [n05, n06, n07, n08, n09, n10, n11, n12, n13, n14]
+FIGS = [n05, n06, n07, n08, n09, n10, n11, n12, n13, n14, n16, n17, n18, n19, n20, n21, n22, n23, n24, n25, n26, n28, n29, n30, n31,
+        n32, n33]
 
 
 def fit_deck(md: Path, labels: dict[str, list[str]]) -> int:
