@@ -38,17 +38,17 @@ def show():
         blocks.append(block('heading', text='기대 답'))
         kinds = lambda r: T.first(cards.get(r['_sop'], {}), '조치_종류') or '—'
         blocks.append(block('table', columns=['번호', '상황', '운전 모드', '조치', '조치 종류(SOP 표에서)', '팬 100 % 연속(h)', '기대 판정', '근거 문장'],
-                            rows=[[r['번호'], r['상황'], r['운전_모드'], r['조치'], kinds(r), r['팬100_연속_시간'], r['기대_판정'], r['근거_문장']] for _, r in cases]))
+                            rows=[[r['번호'], r['상황'], r['운전_모드'], r['조치'], kinds(r), r['팬100_연속_시간'], {'verdict': r['기대_판정']}, r['근거_문장']] for _, r in cases]))
     if decisions or rules:
         blocks.append(block('heading', text='결정과 결정표'))
         columns = ['규칙', '조건', '판정', '감점액(원)', '근거 문장']
         for _, d in decisions:
             blocks.append(block('table', title=f'{d["결정"]} — {d["물음"]}', columns=columns,
-                                rows=[[r['규칙'], r['조건'], r['판정'], r['감점액'], r['근거_문장']] for _, r in rules if r['결정'] == d['결정']],
+                                rows=[[r['규칙'], r['조건'], {'verdict': r['판정']}, r['감점액'], r['근거_문장']] for _, r in rules if r['결정'] == d['결정']],
                                 note=f'입력 데이터: {d["입력_데이터"]} · 여러 규칙이 맞을 때(Hit Policy): {d["여러_규칙이_맞을_때"]}'))
         for name in sorted({r['결정'] for _, r in rules} - {d['결정'] for _, d in decisions}):
             blocks.append(block('table', title=f'{name} — decisions.csv에 없는 결정', columns=columns,
-                                rows=[[r['규칙'], r['조건'], r['판정'], r['감점액'], r['근거_문장']] for _, r in rules if r['결정'] == name]))
+                                rows=[[r['규칙'], r['조건'], {'verdict': r['판정']}, r['감점액'], r['근거_문장']] for _, r in rules if r['결정'] == name]))
     if cards:
         components = T.plant_components()
         blocks.append(block('heading', text='SOP 카드'))

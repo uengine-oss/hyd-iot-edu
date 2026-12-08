@@ -10,7 +10,7 @@ python build_session3_projects.py judge --apply [--course 실전반]
   --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다.
 - 학생용 완성본(코딩랩 K-4)은 녹화 뒤 강사의 마지막 판으로 만든다 — 아직 없다.
 
-판: v14 — 2026-12-08 처음부터 새로 지은 판(v11, 독립 검토 고침까지)에, 사용자가 확정한 흐름 HTML 4판의 부탁 글 · 06 「표 한 줄 바꿔 보기」 단계와 공용 규칙 파일 줄(project_layout.AI_RULES)을 더한 v12(강사 참조 시험 reference/session3_trials.py v12 통과)에, 06 판정 기능 단계의 둘째 부탁(결정표 규칙을 읽어 오는 곳을 Codex에 물어 파일 링크로 찾아간다 — 영상_실습 V-15)을 더한 v13에, 판정 기능 부탁의 「값을 모르는 규칙은 다른 규칙이 맞았더라도 건너뛰지 않는다」를 분명히 한 판(v13 가이드 부탁 그대로 시험에서 Codex 한 번이 그 규칙을 건너뛰어 기대 답 8이 감점으로 나왔다 — 코딩랩 길 11), 실전반 05 마지막 부탁 「셋째」를 「작업 전제 조건 줄로 둬」로(v12 시험에서 Codex가 이미 있던 벨트 조건 줄을 지웠다), 06 판정 기능 단계의 할 일에 「정한 것을 기대 답 한두 줄에 대어 본다」(학생 역 리허설 v13 — 두 결정 모두 「판정할 수 없음」 추천을 받으면 시험 세 줄이 어긋난다), 05 할 일 줄에 학생 역 리허설 v13이 가이드 밖 지식으로 메운 정할 거리(제외와 감점은 8.8 문장으로 · 구성 요소 기준 · 「매뉴얼에 없음」을 적는 자리 · 안전 조건과 금지 사항 · Hit Policy를 고르는 물음)와 카드 머리의 설비 잇기 알림 보기. 옛 3회차 생성기(build_session3_lab.py)의 판은 쓰지 않는다.
+판: v15 — 2026-12-08 처음부터 새로 지은 판(v11)에 사용자가 확정한 흐름 HTML 4판의 부탁 글과 단계를 넣고(v12), 녹화 전 시험 넷에서 드러난 곳을 고친 판(v13 · v14 — 경위는 git 이력)에, 한 부탁에 지시를 몰아넣지 않는 부탁 글 규칙(영상_실습 V-13 — 「프롬포트가 너무 과하게 긴데요」)대로 긴 부탁 셋(05 첫 SOP · 06 판정 기능 · 실전반 05 애매한 줄 정하기)을 둘로 나누고, 기대 답 상황 목록을 부탁 글에서 운전팀 요청 글(data/ops_request.md · ops_request_fan.md)로 옮긴 판. 나눈 06 판정 부탁의 시험에서 감점액 문장이 모든 판정에 걸려 「제외 200,000원」이 나와 「그때」로 감점일 때만으로 좁혔고, Codex가 여러_규칙이_맞을_때 글을 짐작해 견주다 틀려 빈 판정 기능 머리와 tables.policy에 그 글을 읽는 법을 적었으며, 결과 화면을 모든 랩이 함께 쓰는 모양(lab_theme.py — 판정 꼬리표, 기대 답 시험은 「✓ 같음」)으로 바꿨다. 옛 3회차 생성기(build_session3_lab.py)의 판은 쓰지 않는다.
 """
 from pathlib import Path
 import argparse
@@ -23,8 +23,8 @@ import data_session3 as D
 import session3_criteria_lab as CL
 import session3_judge_lab as JL
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v14-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v14-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v15-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v15-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 # 실전반 끝 단계(코딩랩 K-10)가 쓰는 입력 — 두 판의 다른 차이는 reference/session3_trials.practical이 잰다
 PRACTICAL_FILES = {CL.FOLDER: ['data/' + D.OPS_REQUEST_FAN_NAME],

@@ -1,30 +1,16 @@
 """결과 화면(output/result.html)과 터미널 글 — 명령이 돌려준 블록을 그대로 그린다. 미리 만들어 둔 코드 — 고치지 않는다.
+모양(글꼴 · 색 · 표 · 꼬리표)은 app/ui/theme.py(모든 랩이 함께 쓰는 한 벌)다.
 
 블록 종류: lead(한 줄 요약) · problems(넣을 수 없는 줄) · notes(알아 둘 것 — 그대로 돌렸지만 알아 둘 곳: 적은 꼴을 뜻으로 읽은 곳 · 겹친 번호) · table(표) · card(카드 하나 — 칸과 근거 문장을 나란히) · bars(원으로 견준 막대)
+표의 칸은 글 그대로이거나 {'verdict': 판정 글}(판정마다 색 꼬리표) · {'same': 참 거짓, 'text': 글}(기대와 같은지) · {'quiet': 글}(흐리게)이다.
 """
 import html
 import unicodedata
 
-TONE = {'ok': ('#0f5132', '#d1e7dd'), 'stop': ('#842029', '#f8d7da'), 'info': ('#084298', '#cfe2ff'), 'warn': ('#664d03', '#fff3cd')}
-CSS = '''
-body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:17px;line-height:1.55;color:#1b1f24;background:#f6f7f9;margin:0}
-main{max-width:1180px;margin:0 auto;padding:24px 28px 60px}
-h1{font-size:24px;margin:0 0 4px} .sub{color:#555;margin:0 0 18px} h2{font-size:20px;margin:28px 0 10px}
-.lead{border-radius:10px;padding:14px 18px;font-size:20px;font-weight:700;margin:8px 0 6px} .lead p{font-size:16px;font-weight:400;margin:6px 0 0}
-.card{background:#fff;border:1px solid #d0d7de;border-radius:10px;padding:12px 16px;margin:12px 0}
-.card.stop{border-left:6px solid #c0392b} .card.info{border-left:6px solid #2f5ea8} .card h3{font-size:19px;margin:0 0 2px} .card .meta{color:#444;font-size:15px;margin:0 0 8px}
-.card ul{margin:6px 0 0;padding-left:20px} .card li{margin:3px 0}
-table{border-collapse:collapse;background:#fff;margin:6px 0;font-size:15.5px;width:100%}
-th,td{border:1px solid #d0d7de;padding:6px 9px;text-align:left;vertical-align:top} th{background:#eef1f4;white-space:nowrap}
-td.src{color:#3d4650;font-size:14.5px;background:#fafbfc;width:42%} td.slot{white-space:nowrap;font-weight:700;width:12%}
-.note{color:#555;font-size:14.5px;margin:4px 0 0}
-.bar{margin:10px 0 14px} .bar .name{font-weight:700} .bar .sum{float:right;font-weight:700}
-.track{display:flex;height:22px;border-radius:5px;overflow:hidden;background:#eef1f4;margin:4px 0}
-.seg{height:100%} .legend{font-size:14.5px;color:#333} .legend span{display:inline-block;margin-right:14px}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
-.flag{display:inline-block;background:#fff3cd;color:#664d03;border-radius:5px;padding:0 7px;font-size:14.5px;margin-left:6px}
-'''
-COLORS = ['#2f5ea8', '#c0392b', '#7a8c2e', '#8e44ad', '#d68910', '#16a085']
+from app.ui.theme import CSS, HEAD, TONE
+
+VERDICT_TAG = {'허용': 'ok', '제외': 'bad', '감점': 'warn', '판정할 수 없음': 'info'}
+COLORS = ['#4f46e5', '#be123c', '#0f766e', '#b45309', '#7c3aed', '#0284c7']
 
 
 def esc(text):
@@ -33,8 +19,27 @@ def esc(text):
 
 def page(title, sub, blocks):
     body = ''.join(draw(b) for b in blocks)
-    return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{esc(title)}</title><style>{CSS}</style></head>'
+    return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{esc(title)}</title>{HEAD}<style>{CSS}</style></head>'
             f'<body><main><h1>{esc(title)}</h1><p class="sub">{esc(sub)}</p>{body}</main></body></html>')
+
+
+def text_of(cell):
+    """표 칸의 글 — 꾸밈 없이."""
+    if isinstance(cell, dict):
+        return str(cell.get('verdict', cell.get('text', cell.get('quiet', ''))))
+    return str(cell)
+
+
+def td(cell):
+    if not isinstance(cell, dict):
+        return f'<td>{esc(cell)}</td>'
+    if 'verdict' in cell:
+        word = str(cell['verdict'])
+        tag = next((t for v, t in VERDICT_TAG.items() if word.startswith(v)), '')
+        return f'<td><span class="tag {tag}">{esc(word)}</span></td>' if tag else f'<td>{esc(word)}</td>'
+    if 'same' in cell:
+        return f'<td><span class="{"match" if cell["same"] else "miss"}">{esc(cell["text"])}</span></td>'
+    return f'<td style="color:var(--muted)">{esc(cell["quiet"])}</td>'
 
 
 def draw(b):
@@ -53,7 +58,7 @@ def draw(b):
         return f'<details class="card info"><summary><b>알아 둘 것</b> — 그대로 돌렸지만 알아 둘 곳 {len(b["items"])}곳</summary><ul>{items}</ul></details>'
     if kind == 'table':
         head = ''.join(f'<th>{esc(c)}</th>' for c in b['columns'])
-        rows = ''.join('<tr>' + ''.join(f'<td>{esc(v)}</td>' for v in row) + '</tr>' for row in b['rows'])
+        rows = ''.join('<tr>' + ''.join(td(v) for v in row) + '</tr>' for row in b['rows'])
         title = f'<h3>{esc(b["title"])}</h3>' if b.get('title') else ''
         note = f'<p class="note">{esc(b["note"])}</p>' if b.get('note') else ''
         return f'<div class="card">{title}{b.get("meta_html", "")}<table><tr>{head}</tr>{rows}</table>{note}</div>'
@@ -105,9 +110,10 @@ def lines(blocks):
         elif kind == 'table':
             if b.get('title'):
                 out.append(f'- {b["title"]}')
-            widths = [min(28, max([width(c)] + [width(r[i]) for r in b['rows']])) for i, c in enumerate(b['columns'])]
-            for row in [b['columns']] + b['rows']:
-                out.append('  ' + ' | '.join(pad(str(v)[:40], w) for v, w in zip(row, widths)))
+            shown = [[text_of(v) for v in row] for row in b['rows']]
+            widths = [min(28, max([width(c)] + [width(r[i]) for r in shown])) for i, c in enumerate(b['columns'])]
+            for row in [b['columns']] + shown:
+                out.append('  ' + ' | '.join(pad(v[:40], w) for v, w in zip(row, widths)))
             if b.get('note'):
                 out.append(f'  ({b["note"]})')
         elif kind == 'card':

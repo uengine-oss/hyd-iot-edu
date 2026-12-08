@@ -40,10 +40,10 @@ NEW, GO = 'new', 'resume'
 GARBLED = re.compile(r'app/features/([\w.]+):\d+ 한글이 「\?」로 바뀌어 저장됐습니다')
 RETRIES = 2
 # 강사의 길 — (가이드 절, 부탁 또는 명령). 부탁은 가이드 「정답 보기」의 글 그대로(랩 정의의 같은 객체). FIX는 검증에서 고칠 곳이 나왔을 때만 보내는 틀이라 보내지 않는다.
-BASE05 = [('01', ('run',)), ('02', ('ask', 'EXPECT', NEW)), ('02', ('run',)), ('03', ('ask', 'FIRST', GO)), ('03', ('run',)), ('04', ('run',)),
+BASE05 = [('01', ('run',)), ('02', ('ask', 'EXPECT', NEW)), ('02', ('run',)), ('03', ('ask', 'FIRST', GO)), ('03', ('ask', 'FIRST2', GO)), ('03', ('run',)), ('04', ('run',)),
           ('05', ('ask', 'REST', GO)), ('05', ('run',)), ('07', ('ask', 'TABLE', GO)), ('07', ('run',)),
           ('09', ('ask', 'WIDEN', GO)), ('09', ('ask', 'WIDEN_FIX', GO)), ('09', ('run',))]
-BASE06 = [('01', ('run',)), ('02', ('ask', 'JUDGE', NEW)), ('02', ('ask', 'WHERE', GO)), ('03', ('run', 'test')),
+BASE06 = [('01', ('run',)), ('02', ('ask', 'JUDGE', NEW)), ('02', ('ask', 'JUDGE2', GO)), ('02', ('ask', 'WHERE', GO)), ('03', ('run', 'test')),
           ('04', ('ask', 'TRY_CHANGE', GO)), ('04', ('run', 'test')), ('04', ('ask', 'TRY_BACK', GO)), ('04', ('run', 'test')), ('05', ('run',)),
           ('06', ('ask', 'INTERLOCK_EXPECT', GO)), ('06', ('run', 'test')), ('07', ('ask', 'INTERLOCK', GO)), ('07', ('run', 'test')), ('07', ('run',)),
           ('08', ('ask', 'MEASURES', GO)), ('08', ('ask', 'PICK', GO)), ('08', ('run',)),
@@ -53,7 +53,7 @@ PATHS = {
     '05': (C, '통합반', BASE05),
     '06': (J, '통합반', BASE06),
     '05실전': (C, '실전반', BASE05 + [('10', ('ask', 'FAN_EXPECT', GO)), ('10', ('ask', 'FAN_REST', GO)), ('10', ('run',)),
-                                    ('11', ('ask', 'FAN_DECIDE', GO)), ('11', ('run',))]),
+                                    ('11', ('ask', 'FAN_DECIDE', GO)), ('11', ('ask', 'FAN_DECIDE2', GO)), ('11', ('run',))]),
     '06실전': (J, '실전반', BASE06 + [('11', ('ask', 'NEXT_LOOK', GO)), ('11', ('ask', 'NEXT_FIX', GO)), ('11', ('run',)), ('11', ('run', 'next'))]),
 }
 

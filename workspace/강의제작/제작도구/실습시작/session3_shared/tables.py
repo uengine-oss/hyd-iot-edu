@@ -73,7 +73,8 @@ def short(path):
 def read(path, columns, optional=(), realign=(), tail=None):
     """CSV 하나 → [(줄 번호, {칸: 값})]. 파일이 없거나 칸 이름이 다르면 그 자리를 들고 멈춘다. optional은 맨 뒤에 있어도 되는 칸(없으면 빈 값).
     따옴표 없이 쉼표가 든 글 칸 때문에 칸 수가 많은 줄은 뜻으로 바로잡는다 — realign [(글 칸, 기준 칸, 기준 칸에 올 수 있는 값)]은
-    기준 칸이 그 값이 될 때까지 글 칸을 이어 붙이고, 그래도 남는 칸은 tail 칸(없으면 맨 끝 칸)의 글로 이어 읽는다. 읽은 꼴은 줄 값의 '_꼴'에 남긴다."""
+    기준 칸이 그 값이 될 때까지 글 칸을 이어 붙이고, 그래도 남는 칸은 tail 칸(없으면 맨 끝 칸)의 글로 이어 읽는다. 읽은 꼴은 줄 값의 '_꼴'에 남긴다.
+    줄 끝에 쉼표를 더 찍어 칸 수보다 많아진 빈 칸은 담긴 글이 없으니 그냥 뺀다(알리지 않는다)."""
     path = Path(path)
     if not path.exists():
         raise Stop(f'{short(path)} 파일이 없습니다')
@@ -100,6 +101,8 @@ def read(path, columns, optional=(), realign=(), tail=None):
         if not any(v.strip() for v in values):
             continue
         said = []
+        while len(values) > len(columns) and not values[-1].strip():      # 줄 끝에 쉼표를 하나 더 찍어 생긴 빈 칸 — 담긴 글이 없어 그냥 뺀다
+            values = values[:-1]
         for free, anchor, allowed in realign:      # 글 칸에 따옴표 없이 쉼표가 들어간 줄 — 기준 칸이 맞는 값이 될 때까지 그 칸의 글로 이어 읽는다
             at_free, at_anchor, joined = columns.index(free), columns.index(anchor), 0
             while len(values) > len(columns) and values[at_anchor].strip() not in allowed:
@@ -193,6 +196,7 @@ def parse_condition(text):
 
 
 def policy(text):
+    """결정의 여러_규칙이_맞을_때 글(「Priority(제외 먼저)」처럼 괄호 풀이가 붙어도 된다) → 'Unique' · 'Priority' · 'Collect' 가운데 하나, 모르는 글이면 None."""
     return POLICIES.get(str(text).split('(')[0].strip().lower())
 
 

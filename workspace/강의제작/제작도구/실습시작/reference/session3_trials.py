@@ -101,11 +101,22 @@ def table_rows(text, first):
 
 
 def verdicts(text):
-    """python run.py test 출력 → {번호: (기대 판정, 판정 기능의 답, 까닭)} — 칸 자리는 머리 줄에서 찾는다(예상 유온 칸이 있을 수 있다)."""
-    head = next(([c.strip() for c in line.split('|')] for line in text.splitlines() if re.match(r'\s+번호\s*\|', line)), None)
-    assert head, ('시험 표의 머리 줄이 없음', text[-800:])
-    at = {name: head.index(name) for name in ('기대 판정', '판정 기능의 답', '까닭')}
-    return {r[0]: (r[at['기대 판정']], r[at['판정 기능의 답']], r[at['까닭']]) for r in table_rows(text, r'[0-9①-⑳]+')}
+    """python run.py test 출력 → {차례 번호: (기대 판정, 판정 기능의 답, 맞은 규칙 칸 — 맞은 규칙이 없으면 까닭)}.
+    표는 expected_cases.csv의 차례대로 나오고 번호 칸이 없다. 기대 판정은 「기대 답과」 칸(✓ 같음 · ✗ 기대는 …)에서 읽는다. 칸 자리는 머리 줄에서 찾는다(예상 유온 칸이 있을 수 있다)."""
+    lines = text.splitlines()
+    at = next((i for i, line in enumerate(lines) if re.match(r'\s+상황\s*\|', line) and '기대 답과' in line), None)
+    assert at is not None, ('시험 표의 머리 줄이 없음', text[-800:])
+    head = [c.strip() for c in lines[at].split('|')]
+    col = {name: head.index(name) for name in ('판정', '기대 답과', '맞은 규칙')}
+    out = {}
+    for line in lines[at + 1:]:
+        if not line.strip():
+            break
+        r = [c.strip() for c in line.split('|')]
+        got, mark = r[col['판정']], r[col['기대 답과']]
+        assert mark.startswith('✓') or '기대는' in mark, ('기대 답과 칸을 읽지 못함', line)
+        out[str(len(out) + 1)] = (got if mark.startswith('✓') else mark.split('기대는', 1)[1].strip(), got, r[col['맞은 규칙']])
+    return out
 
 
 def judged(text):
@@ -165,6 +176,13 @@ def lab05(out):
     commas = run(f, out=out, label='05_2_따옴표없는쉼표')
     assert '넣을 수 없는 줄' not in commas and commas.count('이어 읽었습니다') == 2 and '조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시' in commas, ('05_2 쉼표', commas[:2000])
     put(f / 'app/features/expected_cases.csv', cases)
+    # 줄 끝에 쉼표를 하나 더 찍은 줄(가이드 부탁 v15에서 Codex가 「매뉴얼에 없음 — …,,」로 적었다) — 빈 칸이라 그냥 빼고, 근거 문장에 쉼표가 들어가지도 알림이 뜨지도 않는다
+    put(f / 'app/features/rules.csv', rules)
+    put(f / 'app/features/sop_table.csv', sop + 'SOP-COOL-12,금지_사항,,매뉴얼에 없음 — 금지 사항이 적혀 있지 않아서,,\n')
+    trail = run(f, out=out, label='05_2_줄끝쉼표')
+    assert '넣을 수 없는 줄' not in trail and '이어 읽었습니다' not in trail and '알아 둘 것' not in trail, ('05_2 줄 끝 쉼표', trail[:1500])
+    shown = (f / 'output/result.html').read_text(encoding='utf-8')
+    assert '금지 사항이 적혀 있지 않아서</td><td class="src">—</td>' in shown, ('05_2 줄 끝 쉼표 — 근거 문장이 빈 칸(—)이 아님', shown[-3000:])
     put(f / 'app/features/sop_table.csv', sop + 'SOP-COOL-11,담당자,,운전원,\nSOP-COOL-12,조치_종류,,정비 요청,\n')
     put(f / 'app/features/rules.csv', rules + csv_rows([('지금 해도 되나', '9', '운전모드 = 원격 자동', '허용', '', ''),
                                                         ('지금 해도 되나', '10', '팬100_연속_시간 >> 24', '감점', '1', ''),
@@ -406,7 +424,7 @@ def practical(out):
     put(probe / 'app/features/judge.py', REF.JUDGE)
     held = run(probe, 'test', out=out, label='K10_05_결정표가버팀')
     same_as_expected(held, 'K10 05 결정표가 버팀', n=8)
-    assert all(table_rows(held, n)[0][-2] == '지금 해도 되나 3' for n in ('7', '8')), ('K10 05 맞은 규칙', table_rows(held, '[78]'))
+    assert all(verdicts(held)[n][2] == '지금 해도 되나 3' for n in ('7', '8')), ('K10 05 맞은 규칙', verdicts(held))
     picked = run(probe, out=out, label='K10_05_06에서두SOP')
     assert set(judged(picked)) == {'SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14'} and '없애는 원인 「팬 구동 불량」이 진단된 원인' in picked, ('K10 05 → 06', picked[:1500])
 
