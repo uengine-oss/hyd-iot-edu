@@ -27,8 +27,9 @@ def stopped(text, stop):
     return [block('lead', tone='stop', text=text, sub=str(stop))]
 
 
-def case_of():
-    return json.loads((T.DATA / 'alarm_case.json').read_text(encoding='utf-8-sig'))
+def case_of(folder=None):
+    """경보 상황 — folder는 경보 상황과 업무 값이 든 폴더(없으면 data/)."""
+    return json.loads(((folder or T.DATA) / 'alarm_case.json').read_text(encoding='utf-8-sig'))
 
 
 def criteria():
@@ -110,8 +111,9 @@ def joined(xs):
     return ' / '.join(str(x) for x in xs) if isinstance(xs, (list, tuple)) else str(xs)
 
 
-def show(overrides=None):
-    case = case_of()
+def show(overrides=None, folder=None):
+    """경보 상황 하나로 후보를 고르고 판정한 뒤 남은 후보를 견준다 — folder는 경보 상황과 업무 값이 든 폴더(없으면 data/)."""
+    case = case_of(folder)
     tables, problems, read_notes, cards, decisions, rules = criteria()
     forecast, now = FC.forecast(case)
     blocks = []
@@ -149,24 +151,35 @@ def show(overrides=None):
     blocks.append(block('table', columns=['조치', '후보로 고른 까닭', '예상 유온', '판정', '맞은 규칙 — 근거 문장', '까닭'], rows=rows,
                         note='예상 유온은 그 조치의 설정을 그대로 두면 닿는 평형 유온입니다(설비 모델의 셈).'
                              + (f' 후보에서 뺀 SOP: {left_out}' if left_out else '')))
-    blocks += compare(case, cards, results, forecast, overrides or {})
+    blocks += compare(case, cards, results, forecast, overrides or {}, folder)
     return blocks
 
 
 WON = re.compile(r'\s*원\s*(/\s*\S+)?\s*$')     # 환산값 끝의 「원」 · 「원/개」
 
 
-def won_value(text):
-    """환산값 글 → (수 또는 None, 읽은 꼴을 알릴 말). 비었으면 (None, '')."""
+def won_value(text, values):
+    """환산값 글 → (수 또는 None, 읽은 꼴을 알릴 말, 셈 글, 셈하지 못한 까닭). 비었으면 (None, '', '', '').
+    수가 아니면 업무 값 이름의 셈으로 읽어 그 경보의 업무 값으로 셈한다(money.rate)."""
     raw = str(text).strip()
     if not raw:
-        return None, ''
-    value = T.number(WON.sub('', raw))
-    said = '' if value is None or T.number(raw) == value else f'환산값 「{raw}」 → {number_text(value)}원으로 읽었습니다'
-    return value, said
+        return None, '', '', ''
+    bare = WON.sub('', raw)
+    value = T.number(bare)
+    if value is not None:
+        said = '' if T.number(raw) == value else f'환산값 「{raw}」 → {number_text(value)}원으로 읽었습니다'
+        return value, said, '', ''
+    spaced = [key for key in sorted(values, key=len, reverse=True) if '_' in key and key.replace('_', ' ') in bare]
+    for key in spaced:      # 칸 이름을 밑줄 대신 빈칸으로 적은 셈 — 같은 항목으로 읽고 알린다
+        bare = bare.replace(key.replace('_', ' '), key)
+    said = f'환산값의 {", ".join("「" + k.replace("_", " ") + "」" for k in spaced)}{T.josa(spaced[-1], "을를")} 업무 값의 항목 이름으로 읽었습니다' if spaced else ''
+    try:
+        return M.rate(bare, values), said, bare.strip(), ''
+    except ValueError as why:
+        return None, '', '', str(why)
 
 
-def compare(case, cards, results, forecast, overrides):
+def compare(case, cards, results, forecast, overrides, folder=None):
     """남은 후보(허용 · 감점)를 compare_measures.csv의 성과로 견준다. 표가 비어 있으면 아무것도 보이지 않는다(--set을 주었으면 쓸 곳이 없다고 알린다)."""
     path = T.FEATURES / 'compare_measures.csv'
     rows = T.read(path, MEASURE_COLS)
@@ -176,6 +189,7 @@ def compare(case, cards, results, forecast, overrides):
                     block('problems', title='견줄 성과 표에서 셀 수 없는 줄',
                           items=[(T.short(path), '견줄 성과 표가 비어 있어 --set으로 준 값을 쓸 곳이 없습니다 — 견줄 성과를 먼저 적습니다')])]
         return []
+    values = M.business(folder)
     problems, notes, money, other = [], [], [], []
     for line, r in rows:
         at = f'{T.short(path)}:{line}'
@@ -183,15 +197,15 @@ def compare(case, cards, results, forecast, overrides):
             problems.append((at, f'셈 「{r["셈"]}」{T.josa(r["셈"], "을를")} 모릅니다 — 이 코드가 셀 줄 아는 셈: {", ".join(M.CALCS)}'))
             continue
         given = overrides.get(r['셈'], r['환산값'])
-        value, said = won_value(given)
+        value, said, formula, why = won_value(given, values)
         if str(given).strip() == '':
             other.append(r)
         elif value is None:
-            problems.append((at, f'환산값 칸에는 셈이 세는 것 1단위에 몇 원인지 수를 적습니다(원으로 바꾸지 않을 성과면 비워 둡니다) — 지금 「{given}」'))
+            problems.append((at, f'환산값 「{given}」{T.josa(given, "을를")} 셈하지 못했습니다 — {why}. 환산값 칸에는 셈이 세는 것 1단위에 몇 원인지 수나 업무 값 이름의 셈을 적고, 원으로 바꾸지 않을 성과면 비워 둡니다'))
         else:
             if said:
                 notes.append((at, said))
-            money.append(dict(r, 환산값=value))
+            money.append(dict(r, 환산값=value, 환산식=formula))
     unknown = sorted(set(overrides) - {r['셈'] for _, r in rows})
     problems += [('python run.py --set', f'「{k}」{T.josa(k, "은는")} compare_measures.csv의 셈 칸에 없습니다') for k in unknown]
     out = [block('heading', text='남은 후보를 원으로 견주기')]
@@ -202,7 +216,7 @@ def compare(case, cards, results, forecast, overrides):
     left = [sop for sop, r in results.items() if r['판정'] in ('허용', '감점')]
     if not left:
         return out + [block('lead', tone='warn', text='남은 후보가 없어요 — 후보가 모두 제외되었거나 판정할 수 없습니다')]
-    values, settings = M.business(), FC.settings()
+    settings = FC.settings()
     detail, items = [], []
     for sop in left:
         parts = []
@@ -210,7 +224,7 @@ def compare(case, cards, results, forecast, overrides):
             qty = M.amount(r['셈'], sop, case, settings, values, forecast)
             sign = 1 if M.loss(r['셈']) else -1
             parts.append(sign * qty * r['환산값'])
-            detail.append([sop, r['성과'], f'{number_text(qty)} {M.unit(r["셈"])}', f'{number_text(r["환산값"])}원',
+            detail.append([sop, r['성과'], f'{number_text(qty)} {M.unit(r["셈"])}', f'{number_text(r["환산값"])}원' + (f'({r["환산식"]})' if r['환산식'] else ''),
                            f'{sign * qty * r["환산값"]:,.0f}원' + ('' if sign > 0 else ' (얻는 것이라 뺌)')])
         penalty = T.number(results[sop]['감점액']) or 0
         parts.append(penalty)

@@ -8,19 +8,51 @@
 - 정비_작업비(원, 잃는 것): 업무 값의 핀_세척_작업비 — 완화 조치를 골라도 원인(핀 오염)은 남아 쿨러 핀 세척을 정비 요청으로 하므로 어느 후보에나 센다
 - 인터록_여유(℃, 얻는 것 — 클수록 좋다): 유온 센서 한계(설비 자료 sensors.csv의 TS1 상한) − 예상 유온.
   환산값을 적으면 잃는 돈에서 그만큼 뺀다.
+환산값 칸에는 수를 적거나, 업무 값(business_values.csv)의 항목 이름과 수를 + − × ÷ 와 괄호로 이은 셈을 적는다.
+셈이면 판단하는 경보의 업무 값으로 바꿔 셈한다.
 """
+import ast
 import csv
+import operator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
 
 # 셈 이름 → (단위, 잃는 것인가) — 얻는 것은 원으로 바꾸면 잃는 돈에서 뺀다
 CALCS = {'못_만든_개수': ('개', True), '설비_복구_시간': ('시간', True), '정비_작업비': ('원', True), '인터록_여유': ('℃', False)}
 
 
-def business():
-    with open(ROOT / 'data' / 'business_values.csv', encoding='utf-8-sig', newline='') as f:
+def business(folder=None):
+    """업무 값 {항목: 값} — folder는 경보 상황과 업무 값이 든 폴더(없으면 data/)."""
+    with open((folder or ROOT / 'data') / 'business_values.csv', encoding='utf-8-sig', newline='') as f:
         return {r['항목']: float(r['값']) for r in csv.DictReader(f)}
+
+
+def rate(text, values):
+    """환산값의 셈 글 → 수. 업무 값 이름과 수를 + − × ÷ 와 괄호로 이은 셈만 받는다 — 셈할 수 없으면 ValueError(쉬운 말)."""
+    expr = str(text).replace('÷', '/').replace('×', '*').replace('−', '-').replace(',', '')
+    try:
+        tree = ast.parse(expr.strip(), mode='eval')
+    except SyntaxError:
+        raise ValueError('수도 아니고, 업무 값 이름과 수를 + − × ÷ 로 이은 셈도 아닙니다') from None
+
+    def value(node):
+        if isinstance(node, ast.BinOp) and type(node.op) in OPS:
+            left, right = value(node.left), value(node.right)
+            if isinstance(node.op, ast.Div) and right == 0:
+                raise ValueError('0으로 나누는 셈입니다')
+            return OPS[type(node.op)](left, right)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            return -value(node.operand)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return float(node.value)
+        if isinstance(node, ast.Name):
+            if node.id not in values:
+                raise ValueError(f'업무 값(business_values.csv)에 없는 항목 이름입니다: 「{node.id}」 — 있는 항목: {", ".join(values)}')
+            return values[node.id]
+        raise ValueError('수도 아니고, 업무 값 이름과 수를 + − × ÷ 로 이은 셈도 아닙니다')
+    return value(tree.body)
 
 
 def interlock(code):

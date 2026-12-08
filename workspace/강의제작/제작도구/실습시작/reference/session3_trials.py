@@ -14,6 +14,9 @@
   → 견줄 성과 표로 원 순위와 셈(빈 표에 --set, 「1,667원」, 얻는 성과 · 같은 성과 · 겹치는 성과) → 환산값을 바꿔 1등이 뒤집히는 지점.
 - 자가시험: 일부러 틀린 판정 기능 둘(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김)을 넣으면 기대 답 대조가 어긋남을 잡는가.
   못 잡으면 이 시험은 판정 기능을 재지 못하는 것이다.
+- 실전반(코딩랩 K-10): 같은 생성기로 지은 두 판이 얹은 단계 몫(05 운전팀 다음 요청 · 06 2호기 자료 · next 명령) 말고는 같고 바탕 단계가 글자까지 같은가
+  → 05 팬 구동 불량의 SOP 둘(강사 판 · 구성 요소를 쿨러 팬으로 적은 판)이 알림 없이 읽히고, 그 표 넷을 06에 넣으면 결정표를 고치지 않아도 기대 답 여덟이 같은가
+  → 06 1호기 숫자 환산값으로 2호기를 돌리면 1호기 값으로 셈되고, 업무 값의 셈으로 바꾸면 1호기 · 2호기가 각자의 값으로 셈되는가(셈을 잘못 적은 꼴은 그 까닭과 자리를 알림).
 결과: <출력 폴더>/log.txt(명령과 출력 전부)와 단계마다 결과 화면 html. 기대와 다르면 AssertionError로 멈춘다.
 """
 from pathlib import Path
@@ -28,8 +31,10 @@ import sys
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import data_session3 as D  # noqa: E402
 import session3_answers as A  # noqa: E402
 import session3_criteria_lab as C  # noqa: E402
+import session3_criteria_practical as P  # noqa: E402
 import session3_judge_lab as J  # noqa: E402
 import session3_judge_answer as REF  # noqa: E402
 
@@ -294,6 +299,91 @@ def lab06(out):
     assert ranking(back) == ranking(money)
 
 
+def tree(folder):
+    """폴더 안 파일 → 바이트(실행 결과 output/은 뺀다)."""
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob('*') if p.is_file() and 'output' not in p.relative_to(folder).parts}
+
+
+def practical(out):
+    """실전반 판(코딩랩 K-10) — 같은 생성기의 두 판은 얹은 단계 몫 말고는 같고 바탕 단계는 글자까지 같은가, 얹은 단계가 뜻대로 도는가."""
+    allowed = {C.FOLDER: ({'data/' + D.OPS_REQUEST_FAN_NAME}, set()),
+               J.FOLDER: ({f'data/{D.NEXT_FOLDER}/alarm_case.json', f'data/{D.NEXT_FOLDER}/business_values.csv'}, {'app/utils/actions.py', 'run.py'})}
+    made = {}
+    for module in (C, J):
+        folders, lab_steps = {}, {}
+        for course in ('통합반', '실전반'):
+            folders[course] = out / 'K10' / course / module.FOLDER
+            lab_steps[course] = module.build(folders[course], course)[1]
+        a, b = tree(folders['통합반']), tree(folders['실전반'])
+        extra, changed = allowed[module.FOLDER]
+        assert set(b) - set(a) == extra and not set(a) - set(b), (module.FOLDER, 'K-10 더한 파일', sorted(set(a) ^ set(b)))
+        assert {k for k in a if a[k] != b[k]} == changed, (module.FOLDER, 'K-10 달라진 파일', sorted(k for k in a if a[k] != b[k]))
+        assert all(b[k].startswith(a[k].split(b'\n', 4)[0]) for k in changed), (module.FOLDER, 'K-10 달라진 파일의 첫머리가 다름')
+        base, more = lab_steps['통합반'], lab_steps['실전반']
+        assert more[:len(base)] == base and len(more) > len(base), (module.FOLDER, 'K-10 바탕 단계가 두 판에서 다름')
+        made[module.FOLDER] = folders
+        LOG.append(f'\nK-10 {module.FOLDER}: 더한 파일 {sorted(extra)} · 달라진 파일 {sorted(changed)} · 바탕 단계 {len(base)}개 같음 · 얹은 단계 {len(more) - len(base)}개\n')
+    # 실전반 06의 actions.py는 바탕 판 끝에 다음 경보 몫만 붙인 것이다
+    acts = {course: (made[J.FOLDER][course] / 'app/utils/actions.py').read_text(encoding='utf-8') for course in ('통합반', '실전반')}
+    assert acts['실전반'].startswith(acts['통합반']) and "COMMANDS['next']" in acts['실전반'][len(acts['통합반']):], 'K-10 06 actions.py'
+
+    # 05 — 팬 구동 불량의 SOP 둘을 같은 기준으로 더해도 넣을 수 없는 줄 없이 읽히고, 두 카드의 설비는 쿨러가 있는 세 대다
+    P.check()
+    f = made[C.FOLDER]['실전반']
+    for name, text in P.tables().items():
+        head = (f / 'app/features' / name).read_text(encoding='utf-8').splitlines()[0]
+        put(f / 'app/features' / name, head + '\n' + text)
+    shown = run(f, out=out, label='K10_05_실전반표')
+    assert '넣을 수 없는 줄' not in shown and '알아 둘 것' not in shown and 'SOP 7개 · 결정 2개 · 규칙 4개 · 기대 답 8개' in shown, ('K10 05', shown[:1200])
+    fans = [line for line in shown.splitlines() if '(수행 단계 ' in line and 'SOP-FAN-1' in line]
+    assert len(fans) == 2 and all('이 SOP를 쓰는 설비: HYD-01, HYD-02, HYD-03)' in line for line in fans), ('K10 05 설비', fans)
+    sop = (f / 'app/features/sop_table.csv').read_text(encoding='utf-8')
+    other = sop.replace('SOP-FAN-11,구성_요소,,오일 쿨러,', 'SOP-FAN-11,구성_요소,,쿨러 팬,').replace('SOP-FAN-12,구성_요소,,오일 쿨러,', 'SOP-FAN-12,구성_요소,,쿨러 팬,')
+    assert other.count('쿨러 팬,') - sop.count('쿨러 팬,') == 2, 'K10 05 다른 맞는 판의 바꿀 자리를 찾지 못함'
+    put(f / 'app/features/sop_table.csv', other)
+    alt = [line for line in run(f, out=out, label='K10_05_구성요소쿨러팬').splitlines() if '(수행 단계 ' in line and 'SOP-FAN-1' in line]
+    assert [line.split('(')[1] for line in alt] == [line.split('(')[1] for line in fans], ('K10 05 쿨러 팬 판', alt)
+    put(f / 'app/features/sop_table.csv', sop)
+    # 결정표가 버티나 — 실전반 05의 표 넷을 06 바탕 판에 넣어 강사 판정 기능으로 돌리면 기대 답 여덟이 모두 같고(7 · 8은 정비 요청 규칙), 경보 상황에서 두 SOP는 원인이 달라 빠진다
+    probe = made[J.FOLDER]['통합반']
+    for name in A.COLUMNS:
+        shutil.copy(f / 'app/features' / name, probe / 'app/features' / name)
+    put(probe / 'app/features/judge.py', REF.JUDGE)
+    held = run(probe, 'test', out=out, label='K10_05_결정표가버팀')
+    same_as_expected(held, 'K10 05 결정표가 버팀', n=8)
+    assert all(table_rows(held, n)[0][-2] == '지금 해도 되나 3' for n in ('7', '8')), ('K10 05 맞은 규칙', table_rows(held, '[78]'))
+    picked = run(probe, out=out, label='K10_05_06에서두SOP')
+    assert set(judged(picked)) == {'SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14'} and '없애는 원인 「팬 구동 불량」이 진단된 원인' in picked, ('K10 05 → 06', picked[:1500])
+
+    # 06 — 1호기 끝 상태에서 2호기 경보를 돌린다. 환산값이 1호기 숫자면 2호기도 그 값으로 셈되고, 업무 값의 셈이면 설비마다 그 설비의 값으로 셈한다
+    g = made[J.FOLDER]['실전반']
+    feat = g / 'app/features'
+    put(feat / 'judge.py', REF.JUDGE)
+    put(feat / 'rules.csv', (feat / 'rules.csv').read_text(encoding='utf-8') + csv_rows([REF.INTERLOCK_RULE]))
+    put(feat / 'decisions.csv', (feat / 'decisions.csv').read_text(encoding='utf-8').replace('운전_모드|조치_종류', '운전_모드|조치_종류|예상_유온'))
+    meas = (feat / 'compare_measures.csv').read_text(encoding='utf-8')
+    put(feat / 'compare_measures.csv', meas + csv_rows(REF.MEASURES))
+    assert ranking(run(g, out=out, label='K10_06_1호기_숫자')) == [('SOP-COOL-12', 645089), ('SOP-COOL-13', 888511), ('SOP-COOL-14', 1500300)]
+    stale = run(g, 'next', out=out, label='K10_06_2호기_1호기숫자')
+    assert ranking(stale) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 278389), ('SOP-COOL-13', 555111), ('SOP-COOL-14', 1250250)], ranking(stale)
+    put(feat / 'compare_measures.csv', meas + csv_rows(REF.NEXT_MEASURES))
+    again = run(g, out=out, label='K10_06_1호기_셈')
+    assert ranking(again) == [('SOP-COOL-12', 645000), ('SOP-COOL-13', 888333), ('SOP-COOL-14', 1500000)] and '1,666.7원(시간당_생산_가치 ÷ 시간당_생산량)' in again, ranking(again)
+    nxt = run(g, 'next', out=out, label='K10_06_2호기_셈')
+    assert ranking(nxt) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 267200), ('SOP-COOL-13', 532800), ('SOP-COOL-14', 1200000)], ranking(nxt)
+    assert 'HYD-02' in nxt and '1,600원(시간당_생산_가치 ÷ 시간당_생산량)' in nxt and [v[0] for v in judged(nxt).values()] == ['허용'] * 4, ('K10 06 2호기', nxt[:2000])
+    assert '경보 해제에 실패할 수 있다' not in nxt and '알아 둘 것' not in nxt, ('K10 06 2호기 표시', nxt[-1500:])
+    # 셈을 다르게 적은 꼴 — 항목 이름을 빈칸으로 적으면 같은 항목으로 읽고 알리며, 셈할 수 없으면 그 까닭과 자리를 알린다. --set도 셈을 받는다
+    spaced = run(g, 'next', '--set', '못_만든_개수=시간당 생산 가치 / 시간당 생산량', out=out, label='K10_06_빈칸이름')
+    assert ranking(spaced) == ranking(nxt) and '「시간당 생산 가치」, 「시간당 생산량」을 업무 값의 항목 이름으로 읽었습니다' in spaced, ('K10 06 빈칸 이름', spaced[-1500:])
+    for name, bad, said in (('없는이름', '시간당_생산_가치 ÷ 시간당_생산', '없는 항목 이름입니다: 「시간당_생산」'), ('0으로나눔', '시간당_생산_가치 ÷ 0', '0으로 나누는 셈'),
+                            ('셈이아님', '약 1667', '셈도 아닙니다')):
+        text = run(g, 'next', '--set', f'못_만든_개수={bad}', out=out, label=f'K10_06_{name}')
+        assert '견줄 성과 표에서 셀 수 없는 줄' in text and said in text and 'compare_measures.csv:' in text, (name, text[-1200:])
+    low = run(g, 'next', '--set', '못_만든_개수=500', out=out, label='K10_06_2호기_set500')
+    assert ranking(low) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 83500), ('SOP-COOL-13', 166500), ('SOP-COOL-14', 375000)], ranking(low)
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
@@ -304,6 +394,7 @@ def main():
     try:
         lab05(out)
         lab06(out)
+        practical(out)
     finally:
         (out / 'log.txt').write_text(''.join(LOG), encoding='utf-8')
     print(f'통과 — 05 · 06 강사 참조 시험(학생 조건), 기록 {out / "log.txt"}')

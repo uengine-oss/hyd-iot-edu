@@ -4,7 +4,10 @@
   고칠 문장이 원문에 꼭 한 번 있어야 하고, 없으면 멈춘다(원문이 바뀌면 여기도 다시 본다).
 - 설비 자료: 2회차 원자료(data_session2_design)의 표 넷 그대로 — 2회차에서 받은 같은 공장이다. 현장 메모(field_notes.md)는 2회차 몫이라 뺀다.
 - 06 경보 상황 · 업무 값: 값은 main 시스템과 같다 — 설비 모델(common/hydcommon/plant_model.py), 업무 DB 시드(it/supabase/seed.sql의
-  HYD-01 생산 오더 · 정비 프로필). 출처가 다르면 멈춘다(check_system).
+  설비별 생산 오더 · 정비 프로필). 출처가 다르면 멈춘다(check_system).
+- 실전반이 랩 끝에 얹는 단계의 자료(코딩랩 K-10): 05는 운전팀의 다음 요청(팬 진동이 함께 오를 때 — 매뉴얼 8.1 · 8.2는 이미 매뉴얼에 있다),
+  06은 2호기의 경보 상황과 업무 값(data/next_alarm/). 2호기 쿨러 상태는 가상 설비의 쿨러 성능 저하 「moderate」 값(ot/plant-sim thermal.MODERATE_HEALTH),
+  팬 속도는 평소 운전점(NORMAL_FAN_PCT)이다 — 다르면 멈춘다(check_plant).
 """
 from pathlib import Path
 import json
@@ -33,6 +36,15 @@ HM-8 매뉴얼(`manual_hm8_cooler.md`)의 쿨러 조치 부분을, 누가 판단
 조치마다 어떻게 하는지와, 지금 해도 되는지를 가를 조건이 있으면 됩니다.
 '''
 
+# 실전반 05 — 운전팀의 다음 요청. 매뉴얼 8.4의 셋째 원인(팬 구동 불량)과 8.1 · 8.2의 두 SOP.
+OPS_REQUEST_FAN = '''# 운전팀 요청 — 팬 진동이 함께 오를 때의 조치
+
+쿨러 성능 저하 경보가 뜰 때 팬 진동 VS1도 함께 높게 나오는 일이 있습니다. 매뉴얼은 이때 팬 구동 불량을 의심하라고 합니다.
+이때 하는 쿨러 팬 점검과 벨트 교체도 앞에서 만든 조치 기준에 같은 꼴로 넣어 주세요.
+지금 조치 기준으로 「이 조치 지금 해도 돼?」에 그대로 답할 수 있는지도 알고 싶습니다.
+'''
+OPS_REQUEST_FAN_NAME = 'ops_request_fan.md'
+
 # 06 — 경보 상황 한 장(HYD-01). 쿨러 상태는 설비 보고의 값(설비 모델의 cooler_health — 1이 깨끗한 쿨러, 작을수록 막힘).
 ALARM_CASE = {
     '설비코드': 'HYD-01',
@@ -51,14 +63,36 @@ ALARM_CASE = {
     '메모': '경보 때 팬을 최대로 올려 30시간째 버티고 있는데, 핀 오염이 더 쌓여 유온이 다시 오르고 있다.',
 }
 
-# 06 — 업무 값(HYD-01). 원 단위로 적는다(시드의 만원 값 × 10000).
-BUSINESS = [
-    ('시간당_생산량', 300, '개/시간', 'MES 생산 오더 MO-0930-0412(펌프 부하 90 % 운전)'),
-    ('시간당_생산_가치', 500000, '원/시간', 'MES 생산 오더 MO-0930-0412'),
-    ('남은_주문', 1500, '개', 'MES 생산 오더 MO-0930-0412'),
-    ('핀_세척_정지_시간', 3, '시간', 'CMMS 정비 기준(HYD-01)'),
-    ('핀_세척_작업비', 400000, '원', 'CMMS 정비 기준(HYD-01)'),
-]
+# 06 — 업무 값. 원 단위로 적는다(시드의 만원 값 × 10000). 설비마다 그 설비의 생산 오더와 정비 기준이다.
+def business_rows(unit, order, made, worth, left, stop, cost):
+    return [('시간당_생산량', made, '개/시간', f'MES 생산 오더 {order}(펌프 부하 90 % 운전)'),
+            ('시간당_생산_가치', worth, '원/시간', f'MES 생산 오더 {order}'),
+            ('남은_주문', left, '개', f'MES 생산 오더 {order}'),
+            ('핀_세척_정지_시간', stop, '시간', f'CMMS 정비 기준({unit})'),
+            ('핀_세척_작업비', cost, '원', f'CMMS 정비 기준({unit})')]
+
+
+BUSINESS = business_rows('HYD-01', 'MO-0930-0412', 300, 500000, 1500, 3, 400000)
+
+# 실전반 06 — 2호기에도 같은 경보가 떴다(data/next_alarm/). 팬은 평소 운전점, 쿨러 상태는 가상 설비의 「moderate」 쿨러 성능 저하.
+NEXT_FOLDER = 'next_alarm'
+NEXT_ALARM = {
+    '설비코드': 'HYD-02',
+    '경보': '쿨러 성능 저하',
+    '고장_유형': '쿨러 냉각 성능 상실',
+    '진단된_원인': '쿨러 핀 오염',
+    '운전_모드': '원격 자동',
+    '팬100_연속_시간': 0,
+    '지금_설정': {'팬_속도': 60, '펌프_부하': 90},
+    '유온': 57.0,
+    '유온_변화': '오르는 중',
+    '주변_온도': 25.0,
+    '쿨러_상태': 0.55,
+    '야간_정비까지_시간': 6,
+    '단위': ALARM_CASE['단위'],
+    '메모': '2호기에도 같은 경보가 떴다. 팬은 평소대로 60 %로 돌고 있고, 핀 오염으로 유온이 천천히 오르고 있다.',
+}
+NEXT_BUSINESS = business_rows('HYD-02', 'MO-0930-0415', 250, 400000, 800, 3, 400000)
 
 # 06 — 조치마다 설비 설정이 어떻게 바뀌는지(SOP 수행 단계의 문장에서). 예상 유온 셈이 이 표를 읽는다.
 SETTINGS_COLS = ['조치', '팬_속도', '펌프_부하', '설비_정지', '근거_문장']
@@ -111,32 +145,58 @@ def write_common(data):
             (data / 'plant' / name).write_text(text, encoding='utf-8', newline='')
 
 
-def write_criteria(data):
-    """05가 받는 것."""
+def write_criteria(data, practical=False):
+    """05가 받는 것. 실전반은 운전팀의 다음 요청 한 장을 더 받는다."""
     write_common(data)
     (Path(data) / 'ops_request.md').write_text(OPS_REQUEST, encoding='utf-8', newline='')
+    if practical:
+        (Path(data) / OPS_REQUEST_FAN_NAME).write_text(OPS_REQUEST_FAN, encoding='utf-8', newline='')
 
 
-def write_judge(data):
-    """06이 받는 것: 매뉴얼 · 설비 자료 · 경보 상황 · 업무 값 · 조치별 설정. 05 강사의 마지막 표 넷은 app/features/에 넣는다(학생이 결정표에 줄을 더한다 — 생성기 몫)."""
+def write_case(folder, case, business):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'alarm_case.json').write_text(json.dumps(case, ensure_ascii=False, indent=2) + chr(10), encoding='utf-8', newline='')
+    (folder / 'business_values.csv').write_text(csv_text(['항목', '값', '단위', '출처'], business), encoding='utf-8', newline='')
+
+
+def write_judge(data, practical=False):
+    """06이 받는 것: 매뉴얼 · 설비 자료 · 경보 상황 · 업무 값 · 조치별 설정. 05 강사의 마지막 표 넷은 app/features/에 넣는다(학생이 결정표에 줄을 더한다 — 생성기 몫).
+    실전반은 2호기의 경보 상황과 업무 값(data/next_alarm/)을 더 받는다."""
     data = Path(data)
     write_common(data)
-    check_system()
-    (data / 'alarm_case.json').write_text(json.dumps(ALARM_CASE, ensure_ascii=False, indent=2) + chr(10), encoding='utf-8', newline='')
-    (data / 'business_values.csv').write_text(csv_text(['항목', '값', '단위', '출처'], BUSINESS), encoding='utf-8', newline='')
+    check_system('HYD-01', 'MO-0930-0412', BUSINESS)
+    write_case(data, ALARM_CASE, BUSINESS)
     (data / 'action_settings.csv').write_text(csv_text(SETTINGS_COLS, SETTINGS), encoding='utf-8', newline='')
+    if practical:
+        check_system('HYD-02', 'MO-0930-0415', NEXT_BUSINESS)
+        check_plant()
+        write_case(data / NEXT_FOLDER, NEXT_ALARM, NEXT_BUSINESS)
 
 
-def check_system():
+def check_system(unit, order_id, rows):
     """06 업무 값이 main 업무 DB 시드와 같은지 본다 — 다르면 멈춘다(값을 손으로 맞추지 않는다)."""
     seed = (system_root() / 'it/supabase/seed.sql').read_text(encoding='utf-8')
-    order = re.search(r"\('MO-0930-0412', 'HYD-01', .*?, now\(\), (\d+), (\d+), (\d+),", seed)
-    profile = re.search(r"\('HYD-01', (\d+), (\d+), \d+, \d+, (?:true|false)\)", seed)
+    order = re.search(rf"\('{order_id}', '{unit}', .*?, now\(\), (\d+), (\d+), (\d+),", seed)
+    profile = re.search(rf"\('{unit}', (\d+), (\d+), \d+, \d+, (?:true|false)\)", seed)
     if not order or not profile:
-        raise SystemExit('it/supabase/seed.sql에서 HYD-01 생산 오더 · 정비 프로필 줄을 찾지 못했습니다 — 시드 꼴이 바뀌었으면 check_system을 다시 맞춥니다.')
+        raise SystemExit(f'it/supabase/seed.sql에서 {unit} 생산 오더 {order_id} · 정비 프로필 줄을 찾지 못했습니다 — 시드 꼴이 바뀌었으면 check_system을 다시 맞춥니다.')
     want = {'남은_주문': int(order[1]), '시간당_생산량': int(order[2]), '시간당_생산_가치': int(order[3]) * 10000,
             '핀_세척_정지_시간': int(profile[1]), '핀_세척_작업비': int(profile[2]) * 10000}
-    have = {name: value for name, value, _, _ in BUSINESS}
+    have = {name: value for name, value, _, _ in rows}
     wrong = {k: (have.get(k), v) for k, v in want.items() if have.get(k) != v}
     if wrong:
-        raise SystemExit(f'06 업무 값이 업무 DB 시드와 다릅니다(지금 값, 시드 값): {wrong}')
+        raise SystemExit(f'06 {unit} 업무 값이 업무 DB 시드와 다릅니다(지금 값, 시드 값): {wrong}')
+
+
+def check_plant():
+    """실전반 2호기 경보의 쿨러 상태 · 팬 속도 · 부하가 가상 설비의 값과 같은지 본다 — 다르면 멈춘다."""
+    thermal = (system_root() / 'ot/plant-sim/plantsim/thermal.py').read_text(encoding='utf-8')
+    health = re.search(r'^MODERATE_HEALTH = ([0-9.]+)', thermal, re.M)
+    normal = re.search(r'^NORMAL_FAN_PCT, NORMAL_LOAD_PCT = ([0-9.]+), ([0-9.]+)', thermal, re.M)
+    if not health or not normal:
+        raise SystemExit('ot/plant-sim/plantsim/thermal.py에서 MODERATE_HEALTH · NORMAL_FAN_PCT 줄을 찾지 못했습니다 — 꼴이 바뀌었으면 check_plant를 다시 맞춥니다.')
+    want = {'쿨러_상태': float(health[1]), '팬_속도': float(normal[1]), '펌프_부하': float(normal[2])}
+    have = {'쿨러_상태': NEXT_ALARM['쿨러_상태'], **NEXT_ALARM['지금_설정']}
+    wrong = {k: (have[k], v) for k, v in want.items() if float(have[k]) != v}
+    if wrong:
+        raise SystemExit(f'실전반 2호기 경보 값이 가상 설비와 다릅니다(지금 값, 가상 설비 값): {wrong}')

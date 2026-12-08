@@ -1,7 +1,7 @@
 """통합 3회차 VS Code 랩(05 · 06)을 가이드의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도).
 
 언제: 녹화할 판에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
-사용: <py> reference/session3_guide_requests_trial.py 05|06 --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
+사용: <py> reference/session3_guide_requests_trial.py 05|06|05실전|06실전 --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING (rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6)
 
 강사처럼: 지금 생성기로 랩 폴더를 연습 폴더에 짓고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건).
@@ -26,19 +26,25 @@ import session3_answers as A      # noqa: E402
 import session3_criteria_lab as C      # noqa: E402
 import session3_judge_lab as J      # noqa: E402
 import session3_judge_answer as REF      # noqa: E402
-from session3_trials import STUDENT, verdicts, judged, ranking      # noqa: E402
+from session3_trials import STUDENT, verdicts, judged, ranking, table_rows      # noqa: E402
 
 TURN = HERE / 'rehearsal_turn.sh'
 NEW, GO = 'new', 'resume'
 # 강사의 길 — (가이드 절, 부탁 또는 명령). 부탁은 가이드 「정답 보기」의 글 그대로(랩 정의의 같은 객체). FIX는 검증에서 고칠 곳이 나왔을 때만 보내는 틀이라 보내지 않는다.
+BASE05 = [('02', ('ask', 'EXPECT', NEW)), ('02', ('run',)), ('03', ('ask', 'FIRST', GO)), ('03', ('run',)), ('04', ('run',)),
+          ('05', ('ask', 'REST', GO)), ('05', ('run',)), ('07', ('ask', 'TABLE', GO)), ('07', ('run',)),
+          ('09', ('ask', 'WIDEN', GO)), ('09', ('ask', 'WIDEN_FIX', GO)), ('09', ('run',))]
+BASE06 = [('02', ('ask', 'JUDGE', NEW)), ('03', ('run', 'test')), ('04', ('run',)),
+          ('05', ('ask', 'INTERLOCK_EXPECT', GO)), ('05', ('run', 'test')), ('06', ('ask', 'INTERLOCK', GO)), ('06', ('run', 'test')), ('06', ('run',)),
+          ('07', ('ask', 'MEASURES', GO)), ('07', ('ask', 'PICK', GO)), ('07', ('run',)),
+          ('09', ('run', '--set', '못_만든_개수=500')), ('09', ('run', '--set', '못_만든_개수=3000')), ('09', ('run',))]
+# 실전반 판(코딩랩 K-10)은 바탕 길을 같은 대화로 끝낸 뒤 얹은 단계를 잇는다
 PATHS = {
-    '05': (C, [('02', ('ask', 'EXPECT', NEW)), ('02', ('run',)), ('03', ('ask', 'FIRST', GO)), ('03', ('run',)), ('04', ('run',)),
-               ('05', ('ask', 'REST', GO)), ('05', ('run',)), ('07', ('ask', 'TABLE', GO)), ('07', ('run',)),
-               ('09', ('ask', 'WIDEN', GO)), ('09', ('ask', 'WIDEN_FIX', GO)), ('09', ('run',))]),
-    '06': (J, [('02', ('ask', 'JUDGE', NEW)), ('03', ('run', 'test')), ('04', ('run',)),
-               ('05', ('ask', 'INTERLOCK_EXPECT', GO)), ('05', ('run', 'test')), ('06', ('ask', 'INTERLOCK', GO)), ('06', ('run', 'test')), ('06', ('run',)),
-               ('07', ('ask', 'MEASURES', GO)), ('07', ('ask', 'PICK', GO)), ('07', ('run',)),
-               ('09', ('run', '--set', '못_만든_개수=500')), ('09', ('run', '--set', '못_만든_개수=3000')), ('09', ('run',))]),
+    '05': (C, '통합반', BASE05),
+    '06': (J, '통합반', BASE06),
+    '05실전': (C, '실전반', BASE05 + [('10', ('ask', 'FAN_EXPECT', GO)), ('10', ('ask', 'FAN_REST', GO)), ('10', ('run',)),
+                                    ('11', ('ask', 'FAN_DECIDE', GO)), ('11', ('run',))]),
+    '06실전': (J, '실전반', BASE06 + [('10', ('ask', 'NEXT_LOOK', GO)), ('10', ('ask', 'NEXT_FIX', GO)), ('10', ('run',)), ('10', ('run', 'next'))]),
 }
 
 
@@ -89,7 +95,12 @@ def meaning06(lab):
     code, text = command(lab)
     out['경보 상황 판정'] = {k: v[0] for k, v in judged(text).items()}
     out['원 순위'] = ranking(text)
-    out['강사 참조와 같은 순위'] = ranking(text) == [('SOP-COOL-12', 645089), ('SOP-COOL-13', 888511), ('SOP-COOL-14', 1500300)]
+    out['강사 참조와 같은 순위'] = [s for s, _ in ranking(text)] == ['SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14']
+    if 'next' in (lab / 'run.py').read_text(encoding='utf-8'):      # 실전반 — 2호기 경보
+        code, text = command(lab, 'next')
+        out['2호기'] = {'경보 상황 판정': {k: v[0] for k, v in judged(text).items()}, '원 순위': ranking(text),
+                       '강사 참조와 같은 순위': ranking(text) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 267200), ('SOP-COOL-13', 532800), ('SOP-COOL-14', 1200000)],
+                       '셈 내역의 환산값': sorted({r[3] for r in table_rows(text.split('셈 내역')[-1], r'SOP-COOL-\d+') if len(r) >= 5 and r[3]})}
     return out
 
 
@@ -102,10 +113,10 @@ def main():
     out, practice = args.out.resolve(), args.practice.resolve()
     if out.exists() or practice.exists():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
-    module, path = PATHS[args.lab]
+    module, course, path = PATHS[args.lab]
     out.mkdir(parents=True)
     lab = practice / module.FOLDER
-    module.build(lab)
+    module.build(lab, course)
     shutil.move(str(practice / f'{module.FOLDER}_guide.html'), str(out / 'guide.html')) if (practice / f'{module.FOLDER}_guide.html').exists() else None
     record, n = [], 0
     for step, item in path:
@@ -122,7 +133,7 @@ def main():
     for p in sorted((lab / 'app/features').glob('*')):
         if p.is_file():
             shutil.copy(p, out / f'마지막_{p.name}')
-    summary = meaning05(lab, out) if args.lab == '05' else meaning06(lab)
+    summary = meaning05(lab, out) if module is C else meaning06(lab)
     (out / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     print(json.dumps(summary, ensure_ascii=False, indent=1))
 

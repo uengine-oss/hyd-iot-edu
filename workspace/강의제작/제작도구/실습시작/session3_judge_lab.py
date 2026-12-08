@@ -8,6 +8,8 @@
 - 제공 코드: session3_shared/(표 읽기 · 화면), session3_judge/의 forecast.py(예상 유온 — 설비 모델과 같은 식, 상수는 main plant_model과 견줘 다르면 멈춤) ·
   money.py(성과 셈의 산수) · actions.py(후보 고르기 · 학생 판정 기능 부르기 · 견주기) · run.py. 빈 판정 기능은 judge_blank.py.
 - 강사 참조: reference/session3_judge_answer.py.
+- 실전반(코딩랩 K-10): 같은 폴더에 끝 단계 몫만 더한다 — 2호기의 경보 상황과 업무 값(data/next_alarm/), `python run.py next`(session3_judge/next_alarm.py를
+  actions.py 끝에 붙임), 가이드 끝 단계 「다음 경보에 같은 판단 기능 쓰기」. 판정 기능과 표는 그대로 쓰고, 1호기 자료로 정한 값(환산값)을 2호기에서 다시 본다.
 build_session3_projects.py가 build(folder, course)를 부른다.
 """
 from pathlib import Path
@@ -93,7 +95,17 @@ PICK = R.ask('견줄 성과는 둘로 갈게. 생산 차질은 못 만든 개수
              [('한 개에 1,667원', '못 만든 개수를 돈으로 바꾸는 값은 사람이 근거를 대고 정합니다. 이 값이 결론을 좌우하므로 까닭을 표에 남깁니다'),
               ('규칙으로 이미 걸렀고', '안전에서 맞바꾸면 안 되는 것은 선이고, 그 선은 견주기 전에 판단 규칙이 거릅니다. 선 안쪽의 여유는 견줄 수 있지만 원으로 바꿀 근거가 없습니다'),
               ('겹쳐서 빼', '같은 손해를 두 성과로 세면 그 후보만 두 번 깎입니다')])
+NEXT_LOOK = R.ask('2호기에도 같은 쿨러 성능 저하 경보가 떴어(`data/next_alarm/`). 판정 기능과 조치 기준 표, 견줄 성과 표를 그대로 써서 판단하려고 해. '
+                  '돌리기 전에, 내 표에 1호기 자료로 정한 값이 있으면 짚고 2호기 자료로도 그대로 맞는지 말해 줘. '
+                  '맞지 않는 값은 어떻게 적어 두면 어느 설비의 경보에도 맞는지도 말해 줘. 아직 파일은 바꾸지 마.',
+                  [('1호기 자료로 정한 값', '판단 기능은 한 경보만을 위해 만든 것이 아닙니다. 다른 설비에 쓰기 전에 그 설비의 자료로 근거를 다시 봅니다'),
+                   ('어느 설비의 경보에도 맞는지', '숫자만 남겨 두면 다음 설비에서 틀린 줄 모르고 그대로 씁니다')])
+NEXT_FIX = R.ask('환산값은 수 대신 셈으로 적어 줘 — 시간당 생산 가치를 시간당 생산량으로 나누는 셈을 업무 값의 항목 이름으로. '
+                 '그러면 어느 설비의 경보든 그 설비의 업무 값으로 셈하게 돼. 까닭 칸도 그 뜻으로 고쳐 주고, 다른 칸과 다른 줄은 그대로 둬.',
+                 [('업무 값의 항목 이름으로', '값이 어디서 왔는지가 표에 남아, 다음 설비에서 사람이 따로 셈하지 않아도 됩니다'),
+                  ('다른 칸과 다른 줄은 그대로', '1호기 숫자로 정한 것은 환산값 하나뿐입니다. 고칠 까닭이 없는 곳까지 건드리면 무엇이 바뀌었는지 보기 어렵습니다')])
 ASKS = (JUDGE, INTERLOCK_EXPECT, INTERLOCK, MEASURES, PICK)
+PRACTICAL_ASKS = (NEXT_LOOK, NEXT_FIX)
 
 
 def steps(practical=False):
@@ -163,7 +175,23 @@ def steps(practical=False):
                                     '1등에 붙은 「경보 해제에 실패할 수 있다」 표시는 순위로 덮지 않고 담당자가 다른 후보와 견줘 승인할 거리라는 것, '
                                     '완화 조치를 골라도 원인은 남아 쿨러 핀 세척은 정비 요청으로 따로 남는다는 것도 함께 말해 봅니다.')
                   + G.paragraph('**저장** 판정 기능(`app/features/judge.py`)과 고친 표는 `app/features/`에 있습니다. 이 폴더를 USB나 개인 클라우드에 따로 보관합니다.')),
-    ]
+    ] + (next_steps() if practical else [])
+
+
+def next_steps():
+    """실전반 끝(코딩랩 K-10) — 2호기에도 같은 경보가 떴다. 판정 기능과 표는 그대로 쓰고, 1호기 자료로 정한 값을 2호기 자료로 다시 본 뒤 같은 판단을 돌린다."""
+    return [G.section('다음 경보에 같은 판단 기능 쓰기', [G.plan(
+        '2호기에도 같은 경보가 떴다. 판정 기능과 표는 그대로 쓰되, 1호기 경보로 정한 값 가운데 2호기에서 다시 볼 것을 먼저 찾아 고친 뒤 같은 판단을 돌린다.',
+        ['`data/next_alarm/` — 2호기의 경보 상황(`alarm_case.json`)과 업무 값(`business_values.csv` — 2호기의 생산 오더 · 정비 기준)',
+         '판정 기능 · 조치 기준 표 · 견줄 성과 표는 1호기 경보로 만들었다'],
+        ['돌리기 전에 내 표에서 1호기 자료로 정한 값을 Codex에게 짚게 하고, 2호기 자료로도 맞는지 묻는다 — 파일은 아직 바꾸지 않는다',
+         '2호기에서 맞지 않는 값은 어느 설비의 경보에도 맞게 적어 두는 길을 정해 고치게 한다',
+         '첫 명령으로 1호기를 다시 돌려 1등이 그대로인지 보고, 둘째 명령으로 2호기를 돌린다',
+         '1등이 1호기와 다르면 그 까닭을 경보 상황과 예상 유온에서 찾는다'])],
+        asks=PRACTICAL_ASKS, cmd='python run.py',
+        followup=[('python run.py next', G.ok('2호기 후보 넷이 모두 남고, 「셈 내역」의 환산값이 2호기 업무 값으로 셈한 값이며, '
+                                              '1등이 1호기와 다른 까닭을 예상 유온과 경보 상황(팬 속도 · 팬 100 % 연속 시간)으로 말할 수 있으면 됩니다.'))],
+        check=G.ok('1호기의 1등이 그대로이고, 「셈 내역」의 환산값 옆에 그 셈이 보이면 됩니다.'), ai=2)]
 
 
 def check_model():
@@ -178,26 +206,34 @@ def check_model():
 
 
 def build(folder, course='통합반'):
-    """학생 폴더 하나를 쓴다. 실전반이 얹을 단계는 실전반 작업이 정한다(코딩랩 K-10)."""
+    """학생 폴더 하나를 쓴다. 실전반 = 같은 폴더에 끝 단계 몫(data/next_alarm/ · `python run.py next` · 가이드 끝 한 단계)만 더한다(코딩랩 K-10)."""
     if course not in ('통합반', '실전반'):
         raise ValueError(f'과정 「{course}」 — 통합반 · 실전반 가운데 하나입니다.')
+    practical = course == '실전반'
     A.check()
     check_model()
     folder = Path(folder)
-    D.write_judge(folder / 'data')
+    D.write_judge(folder / 'data', practical)
     for name, text in A.tables().items():
         F.write(folder / 'app/features' / name, HEADS[name] + '\n' + text)
     F.write(folder / 'app/features/compare_measures.csv', MEASURES_HEAD + '\n' + ','.join(['성과', 'BSC_관점', '셈', '환산값', '까닭']) + '\n')
     F.write(folder / 'app/features/judge.py', (PROVIDED / 'judge_blank.py').read_text(encoding='utf-8'))
     run = (PROVIDED / 'run.py').read_text(encoding='utf-8')
+    actions = (PROVIDED / 'actions.py').read_text(encoding='utf-8')
+    if practical:
+        actions += (PROVIDED / 'next_alarm.py').read_text(encoding='utf-8')
+        doc = 'python run.py test'
+        line = next(x for x in run.splitlines() if x.startswith(doc))
+        run = run.replace(line, line + '\npython run.py next                   다음 경보(data/next_alarm/)의 경보 상황과 업무 값으로 같은 판정 기능 · 같은 표를 돌린다', 1)
     if run.count('#UTF8_OUT#\n') != 1:
         raise ValueError('session3_judge/run.py의 #UTF8_OUT# 자리가 하나가 아닙니다.')
     F.write(folder / 'run.py', run.replace('#UTF8_OUT#\n', F.UTF8_OUT))
     F.write(folder / 'app/utils/tables.py', (SHARED / 'tables.py').read_text(encoding='utf-8'))
-    for name in ('actions.py', 'forecast.py', 'money.py'):
+    F.write(folder / 'app/utils/actions.py', actions)
+    for name in ('forecast.py', 'money.py'):
         F.write(folder / 'app/utils' / name, (PROVIDED / name).read_text(encoding='utf-8'))
     F.write(folder / 'app/ui/render.py', (SHARED / 'render.py').read_text(encoding='utf-8'))
     write_metadata(folder, TITLE, PURPOSE, readme_file=False)
-    lab_steps = steps(course == '실전반')
+    lab_steps = steps(practical)
     F.write_guide(folder, G.render(TITLE, PURPOSE, lab_steps), ai_turns=sum(s['ai'] for s in lab_steps))
     return {'title': TITLE, 'kind': 'judge-v1'}, lab_steps
