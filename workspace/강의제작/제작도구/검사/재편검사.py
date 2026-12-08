@@ -4,6 +4,8 @@
 - 백틱 안 `작업/…` 경로(이 PC의 git 밖 작업 자료)도 없으면 오류다. 클라우드(`CLAUDE_CODE_REMOTE=true`, 또는 작업/ 폴더가 없는 곳)에서는 오류 대신 미검증 목록을 찍는다.
   클라우드도 큰 중간 파일을 작업/에 두므로(CLAUDE.md 7절) 폴더가 있는지만으로는 이 PC인지 모른다.
 - `## 반드시` 안에는 규칙을 주제로 묶는 `### 묶음 제목`을 둘 수 있다(번호는 묶음을 건너 1부터 이어 매긴다). 묶음 제목 아래에 규칙이 하나도 없으면 오류다.
+- 본보기: `지침/본보기.md` 표 줄이 정본 파일의 장을 `` `[SLIDE NN] 제목` ``(또는 `` `SLIDE NN — 제목` ``)으로 적었으면 그 장 제목과 같아야 하고,
+  `NN장 「글」`로 적었으면 그 글이 그 장(제목 · 본문)에 있어야 한다. 정본 파일은 그 줄의 백틱 경로(`<이론>` 같은 자리표시는 본보기 머리의 정의로 푼다), 덱 절은 `<덱>`이다.
 - 규칙을 지울 때는 번호를 당기지 않고 그 자리에 `N. **X-N. (지움 — <어디로 합침>)**` 한 줄만 남긴다(판정 칸 · 세부 없이). 그 번호를 가리키는 지침 줄은 오류로 잡히고,
   판정 대상(rule_texts — 인수검사.py의 틀)에서는 빠진다.
 명령: <py> workspace/강의제작/제작도구/검사/재편검사.py [--자가시험]
@@ -38,6 +40,11 @@ DOCS = ("CLAUDE.md", "AGENTS.md", "workspace/README.md", "workspace/강의제작
 PLACEHOLDER = re.compile(r"[<>{}*…|]|NN|\.\.\.")
 REMOVED = re.compile(r"^\*\*([A-Z])-(\d+)\. \(지움 — [^()]+\)\*\*$")   # 지운 규칙 자리: 번호를 당기지 않고 이 한 줄만 남긴다
 QUOTE = re.compile(r"\(사용자 20\d\d-\d\d-\d\d")   # 규칙 문장에 붙인 날짜 달린 원문 괄호 — 날짜 · 경위는 근거.md로, 뜻과 실패의 모양은 규칙 문장에(CLAUDE.md 3절)
+TOOLS = "workspace/강의제작/제작도구"
+EXEMPLAR = f"{GUIDES}/본보기.md"
+SLIDE_HEAD = re.compile(r"^## (?:\[SLIDE (\d+)\] ?|SLIDE (\d+) — ?)(.*)$")   # 대본 `## [SLIDE NN] 제목` · 덱 원고 `## SLIDE NN — 제목`
+EX_TITLE = re.compile(r"`(?:\[SLIDE (\d+)\] |SLIDE (\d+) — )([^`]+)`")
+EX_QUOTE = re.compile(r"(?<!\d)(\d{1,3})장(?:의|은|는|이|에서)? 「([^」]+)」")
 GROUP = "### "                                         # `## 반드시` 안의 묶음 제목
 
 
@@ -191,6 +198,90 @@ def check_paths(p, root, errs, unchecked):
                 errs.append(f"{p}:{i}: 없는 경로 {t}")
 
 
+def slide_map(files):
+    """정본 파일들의 장: {번호: [(파일, 제목, 그 장 글 전체)]}."""
+    out = {}
+    for f in files:
+        cur = None
+        for line in f.read_text(encoding="utf-8").splitlines():
+            m = SLIDE_HEAD.match(line)
+            if m:
+                cur = [f, m[3].strip(), line]
+                out.setdefault(int(m[1] or m[2]), []).append(cur)
+            elif line.startswith("## "):
+                cur = None
+            elif cur:
+                cur[2] += "\n" + line
+    return out
+
+
+def flat(s):
+    return re.sub(r"[\s`*/]", "", s)
+
+
+def check_exemplar(root, errs):
+    """본보기 표 줄이 장 번호와 함께 적은 제목 · 글이 정본 파일의 그 장에 그대로 있는지."""
+    p = root / EXEMPLAR
+    if not p.exists():
+        errs.append(f"{p}: 문서 없음")
+        return
+    lines = p.read_text(encoding="utf-8").splitlines()
+    places = {k: v for line in lines for k, v in re.findall(r"`(<[^<>`]+>)`은 `([^`]+)`", line)}
+    section = ""
+    for i, line in enumerate(lines, 1):
+        if line.startswith("## "):
+            section = line[3:].strip()
+            continue
+        if not line.startswith("|"):
+            continue
+        titles, quotes = EX_TITLE.findall(line), EX_QUOTE.findall(line)
+        if not titles and not quotes:
+            continue
+        files = []
+        for tok in re.findall(r"`([^`]+)`", line):
+            for k, v in places.items():
+                tok = tok.replace(k, v)
+            q = root / tok.strip()
+            if tok.endswith(".md") and q.is_file():
+                files.append(q)
+            elif q.is_dir():
+                files += sorted(q.glob("*.md"))
+        if not files and section == "덱" and "<덱>" in places:
+            files = [root / places["<덱>"]]
+        if not files:
+            errs.append(f"{p}:{i}: 장을 가리키는데 정본 파일을 못 찾음 — 그 줄에 정본 파일 경로를 백틱으로 적는다")
+            continue
+        slides = slide_map(files)
+        names = " · ".join(f.name for f in files)
+        for a, b, title in titles:
+            n = int(a or b)
+            if n not in slides:
+                errs.append(f"{p}:{i}: {n}장이 정본({names})에 없음")
+            elif not any(flat(t) == flat(title) for _, t, _ in slides[n]):
+                errs.append(f"{p}:{i}: {n}장 제목이 「{title}」로 적혔는데 정본은 「{slides[n][0][1]}」")
+        for a, text in quotes:
+            n = int(a)
+            if n not in slides:
+                errs.append(f"{p}:{i}: {n}장이 정본({names})에 없음")
+            elif not any(flat(text) in flat(body) for _, _, body in slides[n]):
+                errs.append(f"{p}:{i}: {n}장에 「{text[:40]}」이 없음(제목 · 본문 모두) — 장 번호가 밀렸거나 문장이 바뀌었다")
+
+
+def check_paths(p, root, errs, unchecked):
+    """마크다운 링크(문서 기준)와 백틱 안 저장소 · 작업/ 경로(자리표시 없는 것)가 실제로 있다. 작업/ 폴더가 없으면 그 경로는 unchecked에 적는다."""
+    for i, l in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+        for t in MD_LINK.findall(re.sub(r"`[^`]*`", "", l)):      # 백틱 안은 보기 글이다
+            if not re.match(r"^[a-z]+:", t) and "<" not in t and not (p.parent / t).resolve().exists():
+                errs.append(f"{p}:{i}: 끊긴 링크 {t}")
+        for t in BT_PATH.findall(l):
+            if PLACEHOLDER.search(t):
+                continue
+            if t.startswith("작업/") and ((CLOUD and root == ROOT) or not (root / "작업").is_dir()):
+                unchecked.append(f"{p}:{i}: {t}")
+            elif not (root / t.rstrip("/")).exists():
+                errs.append(f"{p}:{i}: 없는 경로 {t}")
+
+
 def run(root, unchecked=None, warns=None):
     errs, guide_dir = [], root / GUIDES
     unchecked = [] if unchecked is None else unchecked
@@ -205,6 +296,7 @@ def run(root, unchecked=None, warns=None):
             check_paths(p, root, errs, unchecked)
             warn_quotes(p, warns)
     check_refs(guide_dir, errs)
+    check_exemplar(root, errs)
     for n in DOCS:
         if not (root / n).exists():
             errs.append(f"{root / n}: 문서 없음")
@@ -244,6 +336,12 @@ def selftest():
             (tmp / n).write_text("`작업/촬영/` · `workspace/README.md`\n", encoding="utf-8")
         (tmp / "AGENTS.md").write_text("[색인](workspace/README.md)\n", encoding="utf-8")
         (tmp / ".claude/skills/hyd-x/SKILL.md").write_text("`.claude/skills/hyd-x/SKILL.md`\n", encoding="utf-8")
+        (tmp / "workspace/산출/대본").mkdir(parents=True, exist_ok=True)
+        (tmp / "workspace/산출/대본/01.md").write_text("# 대본\n\n## [SLIDE 01] 여는 장\n첫 말이다.\n\n## [SLIDE 02] 두 번째 장\n택배 보관함처럼 맡겨 둔다.\n", encoding="utf-8")
+        (tmp / "workspace/산출/덱.md").write_text("# 덱\n\n## SLIDE 01 — 여는 장\n- 메시지\n\n## SLIDE 02 — 둘째 / 장\n- 표\n", encoding="utf-8")
+        (g / "본보기.md").write_text("# 본보기\n\n`<대본>`은 `workspace/산출/대본/`, `<덱>`은 `workspace/산출/덱.md`이다.\n\n## 이론 대본\n\n"
+                                    "| 무엇 | 정본 | 장 |\n|---|---|---|\n| 쉬운 설명 | `<대본>01.md` | `[SLIDE 02] 두 번째 장` — 2장 「택배 보관함처럼」 |\n"
+                                    "| 번호 없는 줄 | `<대본>01.md` | 01~02 |\n\n## 덱\n\n| 무엇 | 장 |\n|---|---|\n| 여는 장 | `SLIDE 02 — 둘째 / 장` |\n", encoding="utf-8")
 
     cases = []
 
@@ -325,6 +423,13 @@ def selftest():
     check("지침 규칙 문장의 사용자 원문 괄호는 경고", sub(D, "- 한 줄", "- 한 줄(사용자 2026-12-06 「원문」)"), None, warn="사용자 원문 괄호")
     check("CLAUDE.md의 사용자 원문 괄호도 경고", sub("CLAUDE.md", "`작업/촬영/`", "`작업/촬영/`(사용자 2026-12-06 「원문」)"), None, warn="CLAUDE.md:1: 날짜 달린 사용자 원문 괄호")
     check("나눈 영상 파일도 절이 넷", sub(f"{GUIDES}/영상_이론.md", "## 자료", "## 기타"), "영상_이론.md: 절이 정확히")
+    B = f"{GUIDES}/본보기.md"
+    check("본보기 장 제목이 다르면 오류", sub(B, "`[SLIDE 02] 두 번째 장`", "`[SLIDE 02] 옛 제목`"), "2장 제목이 「옛 제목」")
+    check("본보기가 없는 장을 가리키면 오류", sub(B, "`[SLIDE 02] 두 번째 장`", "`[SLIDE 07] 두 번째 장`"), "7장이 정본")
+    check("본보기의 장 번호가 밀려 글이 그 장에 없으면 오류", sub(B, "2장 「택배", "1장 「택배"), "1장에 「택배 보관함처럼」이 없음")
+    check("본보기 덱 절은 <덱>의 장 제목과 견줌", sub(B, "`SLIDE 02 — 둘째 / 장`", "`SLIDE 02 — 셋째 장`"), "2장 제목이 「셋째 장」")
+    check("본보기 줄에 정본 파일이 없으면 오류", sub(B, "| 쉬운 설명 | `<대본>01.md` |", "| 쉬운 설명 | 대본 |"), "정본 파일을 못 찾음")
+    check("본보기가 없으면 오류", lambda: (g / "본보기.md").unlink(), "본보기.md: 문서 없음")
     write_all()
     ids = rule_ids(g, "덱")
     cases.append(("판정 대상 = 그 일 규칙 + 공통 규칙", ids == ["D-1", "D-2", "C-1", "C-2"], ids))
