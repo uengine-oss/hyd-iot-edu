@@ -26,6 +26,7 @@ import time
 HERE = Path(__file__).resolve().parent
 PIPE = HERE.parent / 'lab_agent.py'
 PAGE = HERE.parent / 'lab_agent_page.py'          # 결과 화면 — 랩에서는 app/ui/agent_page.py
+THEME = HERE.parent / 'lab_theme.py'             # 화면 모양 — 랩에서는 app/ui/theme.py
 sys.path.insert(0, str(HERE.parent))
 from lab_frame import UTF8_OUT                      # noqa: E402 — 학생 run.py 머리와 같은 줄
 
@@ -232,7 +233,7 @@ def make_lab(folder, port, tools=TOOLS, turns=5, extra=None, env=None):
         shutil.rmtree(folder)
     files = {'run.py': '"""시험 랩 실행 파일."""\nimport sys\n' + UTF8_OUT + 'from app.utils import lab_agent\n\nsys.exit(lab_agent.main())\n',
              'app/utils/lab_agent.py': PIPE.read_text(encoding='utf-8'),
-             'app/ui/agent_page.py': PAGE.read_text(encoding='utf-8'),
+             'app/ui/agent_page.py': PAGE.read_text(encoding='utf-8'), 'app/ui/theme.py': THEME.read_text(encoding='utf-8'),
              'app/features/tools.py': tools, 'app/features/instructions.md': INSTRUCTIONS,
              'app/features/agent.json': json.dumps({'_': '최대 반복 수', 'max_turns': turns}, ensure_ascii=False),
              'app/features/expected.csv': EXPECTED, 'data/alarms.csv': ALARMS,
@@ -355,7 +356,7 @@ def trials(out, relay):
     c('터미널: 걸음마다 한 줄(도구와 넣은 값 · 결과 요약)', '걸음 1 · lookup_stock(item=bolt)' in text and '걸음 2 · delete_everything() → [실행하지 않음]' in text
       and '걸음 3 · explode(reason=시험) → [도구 오류]' in text, text)
     page = (lab / 'output/result.html').read_text(encoding='utf-8') if (lab / 'output/result.html').is_file() else ''
-    c('결과 화면: 결론 옆에 기대 답(expected.csv) · 종료 조건 · 실행 기록 접기', '볼트 재고 12개' in page and '종료 조건 — 도구 요청 없이 답함' in page and '<details>' in page, page[:300])
+    c('결과 화면: 결론 옆에 기대 답(expected.csv) · 종료 조건 · 실행 기록 접기', '볼트 재고 12개' in page and '종료 조건 — 도구 요청 없이 답함' in page and '<details' in page, page[:300])
     c('결과 화면: 도구 결과의 HTML 글자를 그대로 내보내지 않음(<b>x</b> → 이스케이프)', '<b>x</b>' not in page and '&lt;b&gt;x&lt;/b&gt;' in page, '')
 
     print('4. 최대 반복에서 멈춤')
@@ -364,8 +365,8 @@ def trials(out, relay):
     t = trace_of(lab, 'alarm-A2')
     c('늘 도구를 요청하는 모델은 max_turns 5번 부르고 멈춤', t and t['stopped']['reason'] == 'max_turns' and t['totals']['model_calls'] == 5 and len(relay.log) == 5
       and t['final_answer'] is None, t and (t['stopped'], t['totals'], len(relay.log)))
-    c('멈춘 까닭이 터미널과 결과 화면에', '최대 반복 수 5에 닿아 멈췄습니다' in text and '종료 조건 — 최대 반복에 닿음' in (lab / 'output/result.html').read_text(encoding='utf-8'), text)
-    c('기대 답이 없는 경보는 그렇다고 알림', '기대 답이 아직 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), '')
+    c('멈춘 까닭이 터미널과 결과 화면에', '걸음 한도 5에 닿아 멈췄습니다' in text and '종료 조건 — 걸음 한도에 닿음' in (lab / 'output/result.html').read_text(encoding='utf-8'), text)
+    c('기대 답이 없는 경보는 그렇다고 알림', '맞는 답이 아직 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), '')
 
     print('5. 도구 하나 뺀 실행 · 나란히 보기')
     relay.log[:] = []
@@ -384,7 +385,7 @@ def trials(out, relay):
     code, text = run(lab, 'agent', '--asset', 'W-9', '--at', '2026-02-03T04:05:00')
     user = relay.log[0]['body']['messages'][1]['content'] if relay.log else ''
     c('사용자 메시지에 그 설비 · 시각이 경보 꼴로 감', code == 0 and '- asset: W-9' in user and '- time: 2026-02-03T04:05:00' in user and user.startswith('경보 한 건입니다.'), user)
-    c('실행 기록 at-… 와 「기록에 없는 때」 표시', trace_of(lab, 'at-W-9-2026-02-03T04-05-00') is not None and '미리 정해 둔 기대 답이 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), text)
+    c('실행 기록 at-… 와 「기록에 없는 때」 표시', trace_of(lab, 'at-W-9-2026-02-03T04-05-00') is not None and '미리 정해 둔 맞는 답이 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), text)
     code, text = run(lab, 'agent', '--asset', 'W-9')
     c('--asset만 주면 멈춤', code == 1 and '함께 씁니다' in text, text)
     code, text = run(lab, 'agent', '--asset', 'W-9', '--at', '어제')
@@ -446,7 +447,7 @@ def trials(out, relay):
     code, text = run(lab, 'agent', 'A3')
     t = trace_of(lab, 'alarm-A3')
     c('둘째 걸음에서 중계 오류 → 멈추고 거기까지의 실행 기록과 결과 화면을 남김', code == 1 and t and t['stopped']['reason'] == 'relay_error' and len(t['steps']) == 2
-      and 'received' not in t['steps'][1] and '중계 오류로 멈춤' in (lab / 'output/result.html').read_text(encoding='utf-8'), t and t['stopped'])
+      and 'received' not in t['steps'][1] and '수업 모델에 보내지 못해 멈춤' in (lab / 'output/result.html').read_text(encoding='utf-8'), t and t['stopped'])
     relay.mode, relay.log[:], relay.count = 'leak400', [], 0
     code, text = run(lab, 'agent', 'A3')
     ok, found = no_key(lab, text)

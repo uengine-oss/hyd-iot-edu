@@ -1,41 +1,65 @@
 """에이전트 실행 결과 화면(output/result.html) — 미리 만들어 둔 코드, 고치지 않는다. app/utils/lab_agent.py가 경보를 다 돌린 뒤 page()를 부른다.
 
-순수 HTML · CSS · 작은 바닐라 JS만 쓴다(서버 · 설치 · 인터넷 없음). 경보마다 결론과 기대 답을 나란히, 경보마다 걸음 줄을 나란히,
-실행 기록 · 지시 · 도구 목록은 접어서 보인다. 화면으로 나가는 글은 모두 lab_agent.hide를 지나 키와 절대 경로가 가려진다.
+순수 HTML · CSS · 작은 바닐라 JS만 쓴다(서버 · 설치 없음 — 글꼴만 웹 글꼴을 받고, 못 받으면 운영체제 글꼴로 그린다). 모양은 app/ui/theme.py(모든 랩이 함께 쓰는 한 벌,
+생성기가 실습시작/lab_theme.py를 그 자리에 옮긴다)이고, 이 화면에만 있는 부품(걸음 칸 · 실행 기록 글 상자) 모양만 아래에 더한다. 맨 위 띠에 돌린 경보가 어떻게 끝났는지,
+그 아래 경보마다 결론과 맞는 답을 나란히, 경보마다 걸음 줄을 나란히 두고, 실행 기록 · 지시 · 도구 목록은 접어 둔다. 화면으로 나가는 글은 모두 lab_agent.hide를 지나
+키와 절대 경로가 가려진다.
 """
 from datetime import datetime
 import html
 import json
+import re
 
+from app.ui.theme import CSS as THEME, HEAD, TONE
 from app.utils.lab_agent import FILES, STATUS_TAG, from_file, hide, short, tokens_text
 
-CSS = ('*{box-sizing:border-box}body{margin:0;background:#181b20;color:#e6eaf0;font:17px/1.65 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}'
-       'main{max-width:1280px;margin:auto;padding:30px 24px 60px}h1{font-size:28px;margin:4px 0 6px}h2{font-size:22px;margin:0 0 6px}'
-       'h3{font-size:18px;margin:0 0 10px}small,.dim{color:#aeb9c8}section{margin:20px 0;padding:22px;background:#232830;border:1px solid #3b424e;border-radius:10px}'
-       '.lead{color:#c8d1dd;margin:0 0 16px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0}'
-       '.box{background:#1d2128;border:1px solid #3b424e;border-radius:8px;padding:14px 16px}.box>h3{font-size:15px;color:#aeb9c8;font-weight:600}'
-       '.text{white-space:pre-wrap;overflow-wrap:anywhere}dl{margin:0}dt{color:#aeb9c8;font-size:14px}dd{margin:0 0 10px}'
-       '.stop{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;font-weight:400;background:#2d4a3e;color:#a8ecc9;margin-left:8px}'
-       '.stop.max_turns,.stop.relay_error{background:#4a3d22;color:#f3d38a}.alarm+.alarm{border-top:1px solid #3b424e;padding-top:18px;margin-top:18px}'
-       '.grid{overflow:auto}table{border-collapse:collapse;width:100%;font-size:15px}'
-       'th,td{padding:10px 12px;border:1px solid #3b424e;text-align:left;vertical-align:top}th{background:#303743}'
-       'td.n{color:#aeb9c8;white-space:nowrap;width:1%}.call{display:block;margin:0 0 8px}.call b{color:#9fd0ff;font-weight:600}'
-       '.call code{color:#d7dde6;font-size:13px;overflow-wrap:anywhere}.call.blocked b,.call.error b,.call.bad_arguments b{color:#ffaaa4}'
-       '.tag{font-size:12px;padding:1px 7px;border-radius:5px;background:#5a2f30;color:#ffc9c4;margin-left:6px}.end{color:#a8ecc9}'
-       'details{margin:10px 0;background:#1d2128;border:1px solid #3b424e;border-radius:8px}summary{cursor:pointer;padding:12px 16px;font-weight:600}'
-       'details .in{padding:0 16px 14px}pre{margin:4px 0 12px;padding:12px;background:#14171b;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;'
-       'font:13px/1.55 Consolas,"D2Coding",monospace;color:#d7dde6;max-height:420px;overflow:auto}.step{border-left:3px solid #3f6f9a;padding-left:14px;margin:16px 0}'
-       '.label{font-size:14px;color:#aeb9c8;margin:8px 0 0}.err{border-left:4px solid #ff8e88;padding:12px 14px;background:#422b2d;white-space:pre-wrap;margin:10px 0}'
-       'button{font:inherit;font-size:14px;color:#e6eaf0;background:#303743;border:1px solid #687589;border-radius:6px;padding:4px 12px;cursor:pointer;margin-left:8px}'
-       '@media(max-width:760px){.pair{grid-template-columns:1fr}main{padding:18px 12px}}')
+CSS = THEME + '''
+.text{white-space:pre-wrap;overflow-wrap:anywhere}
+.prose{overflow-wrap:anywhere}.prose p{margin:0 0 8px}.prose p.h{font-weight:750;margin-top:4px}.prose ul{margin:0 0 10px;padding-left:20px}.prose li{margin:3px 0}
+.card h3 .tag{margin-left:8px;vertical-align:1px}
+td.half{width:50%}
+.call{display:block;margin:0 0 8px}.call b{font-weight:700;color:var(--ink)}
+.call code{display:block;color:var(--ink2);font-size:13px;overflow-wrap:anywhere;margin-top:2px}
+.call .tag{margin-left:6px}
+td.n{color:var(--muted);white-space:nowrap;width:1%;font-size:14px}
+td.end{color:var(--ok);font-weight:650}
+.grid{overflow:auto}
+.step{border-left:3px solid var(--accent-soft);padding-left:14px;margin:14px 0}
+.step h4{font-size:15.5px;margin:0 0 4px}
+.label{font-size:13.5px;color:var(--muted);margin:10px 0 2px}
+pre{margin:4px 0 10px;padding:12px 14px;background:#f8f9fb;border:1px solid var(--line);border-radius:var(--radius-s);white-space:pre-wrap;overflow-wrap:anywhere;
+  font:13px/1.55 var(--mono);color:var(--ink2);max-height:420px;overflow:auto}
+h2 button{font:inherit;font-size:13.5px;font-weight:650;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 14px;cursor:pointer;margin-left:10px;vertical-align:2px}
+'''
 JS = ('<script>document.querySelectorAll("button.all").forEach(function(b){b.addEventListener("click",function(){'
-      'var open=b.dataset.open!=="1";b.closest("section").querySelectorAll("details").forEach(function(d){d.open=open});'
+      'var open=b.dataset.open!=="1";document.querySelectorAll("details.trace").forEach(function(d){d.open=open});'
       'b.dataset.open=open?"1":"0";b.textContent=open?"모두 접기":"모두 펼치기"})})</script>')
-STOP_LABEL = {'answered': '종료 조건 — 도구 요청 없이 답함', 'max_turns': '종료 조건 — 최대 반복에 닿음', 'relay_error': '중계 오류로 멈춤'}
+STOP_LABEL = {'answered': '종료 조건 — 도구 요청 없이 답함', 'max_turns': '종료 조건 — 걸음 한도에 닿음', 'relay_error': '수업 모델에 보내지 못해 멈춤'}
+STOP_TONE = {'answered': 'ok', 'max_turns': 'warn', 'relay_error': 'bad'}
 
 
 def e(x):
     return html.escape(hide(x))
+
+
+def prose(text):
+    """모델이 쓴 글(결론 · 결과 칸)을 읽기 쉽게: 제목 줄(#)은 굵게, `- ` 줄은 목록, **굵게**는 굵게, 빈 줄은 문단 나눔. 나머지 글자는 그대로 이스케이프해 보인다."""
+    out, items = [], []
+    for raw in e(text).split('\n'):
+        line = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', raw.strip())
+        if re.match(r'^[-*]\s+', line):
+            items.append(re.sub(r'^[-*]\s+', '', line))
+            continue
+        if items:
+            out.append('<ul>' + ''.join(f'<li>{x}</li>' for x in items) + '</ul>')
+            items = []
+        if line.startswith('#'):
+            out.append(f'<p class="h">{line.lstrip("#").strip()}</p>')
+        elif line:
+            out.append(f'<p>{line}</p>')
+    if items:
+        out.append('<ul>' + ''.join(f'<li>{x}</li>' for x in items) + '</ul>')
+    return '<div class="prose">' + ''.join(out) + '</div>'
 
 
 def pretty(value):
@@ -54,26 +78,45 @@ def run_title(trace):
 
 
 def stop_badge(trace):
-    return f'<span class="stop {e(trace["stopped"]["reason"])}">{e(STOP_LABEL[trace["stopped"]["reason"]])} · 걸음 {len(trace["steps"])}</span>'
+    reason = trace['stopped']['reason']
+    return f'<span class="tag {STOP_TONE[reason]}">{e(STOP_LABEL[reason])} · 걸음 {len(trace["steps"])}</span>'
+
+
+def lead(traces, notes):
+    """맨 위 띠: 돌린 경보가 어떻게 끝났는지 한 줄. 맞다 · 틀리다는 가르지 않는다(코딩랩 K-6 — 맞는 답과의 견줌은 학생이 눈으로)."""
+    n = len(traces)
+    counts = {r: sum(t['stopped']['reason'] == r for t in traces) for r in STOP_LABEL}
+    if counts['relay_error'] or notes:
+        tone, text = 'stop', '돌리다 멈춘 곳이 있어요 — 위 빨간 칸의 안내를 먼저 보세요'
+    elif counts['max_turns']:
+        tone, text = 'warn', f'{n}건 가운데 {counts["max_turns"]}건이 걸음 한도에 닿아 답 없이 멈췄어요'
+    else:
+        tone, text = 'ok', (f'{n}건 모두 에이전트가 도구 요청 없이 답을 내고 끝냈어요' if n > 1 else '에이전트가 도구 요청 없이 답을 내고 끝냈어요')
+    ink, bg = TONE[tone]
+    return (f'<div class="lead" style="color:{ink};background:{bg}">{e(text)}'
+            '<p>결론 옆에 미리 정해 둔 맞는 답을 두었어요. 글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p></div>')
 
 
 def conclusion_block(trace, expected):
-    left = (f'<div class="text">{e(trace["final_answer"])}</div>' if trace['final_answer']
-            else f'<p class="dim">마지막 답 없음 — {e(trace["stopped"]["text"])}</p>')
+    left = (prose(trace['final_answer']) if trace['final_answer']
+            else f'<p class="note">마지막 답 없음 — {e(trace["stopped"]["text"])}</p>')
     result, cells = trace.get('result'), (expected or ({}, ''))[0]
-    if result:
-        rows = ''.join(f'<tr><th>{e(f)}</th><td class="text">{e(v if isinstance(v, str) else pretty(v))}</td><td class="text">{e(cells.get(f, ""))}</td></tr>'
-                       for f in (result['fields'] or list(result['values'] or {})) for v in [(result['values'] or {}).get(f, '')])
-        problems = ''.join(f'<div class="err">{e(p)}</div>' for p in result['problems'])
-        left += f'<h3 style="margin-top:16px">결과 칸</h3>{problems}<div class="grid"><table><tr><th>칸</th><th>에이전트 결과</th><th>기대 답</th></tr>{rows}</table></div>'
     if expected:
-        right = '<dl>' + ''.join(f'<dt>{e(k)}</dt><dd class="text">{e(v)}</dd>' for k, v in cells.items()) + f'</dl><small>{e(expected[1])}</small>'
+        right = ''.join(f'<p><b>{e(k)}</b><br><span class="text">{e(v)}</span></p>' for k, v in cells.items()) + f'<p class="note">기대 답 표 {e(expected[1])}</p>'
     elif from_file(trace):
-        right = f'<p class="dim">{e(FILES["expected"])}에 이 경보의 기대 답이 아직 없습니다.</p>'
+        right = f'<p class="note">{e(FILES["expected"])}에 이 경보의 맞는 답이 아직 없습니다.</p>'
     else:
-        right = '<p class="dim">기록에 없는 때라 미리 정해 둔 기대 답이 없습니다.</p>'
-    return (f'<div class="alarm"><h3>{e(run_title(trace))}{stop_badge(trace)}</h3>'
-            f'<div class="pair"><div class="box"><h3>에이전트의 결론</h3>{left}</div><div class="box"><h3>기대 답</h3>{right}</div></div></div>')
+        right = '<p class="note">기록에 없는 때라 미리 정해 둔 맞는 답이 없습니다.</p>'
+    body = (f'<table><thead><tr><th>에이전트의 결론</th><th>맞는 답</th></tr></thead>'
+            f'<tbody><tr><td class="half">{left}</td><td class="half">{right}</td></tr></tbody></table>')
+    if result:
+        rows = ''.join(f'<tr><td class="slot">{e(f)}</td><td>{prose(v) if isinstance(v, str) else "<span class=text>" + e(pretty(v)) + "</span>"}</td>'
+                       f'<td class="text">{e(cells.get(f, ""))}</td></tr>'
+                       for f in (result['fields'] or list(result['values'] or {})) for v in [(result['values'] or {}).get(f, '')])
+        problems = ''.join(f'<p class="tag bad">{e(p)}</p>' for p in result['problems'])
+        body += (f'<p class="label">결과 칸</p>{problems}<div class="grid"><table><thead><tr><th>칸</th><th>에이전트 결과</th><th>맞는 답</th></tr></thead>'
+                 f'<tbody>{rows}</tbody></table></div>')
+    return f'<div class="card"><h3>{e(run_title(trace))}{stop_badge(trace)}</h3>{body}</div>'
 
 
 def call_line(record):
@@ -81,12 +124,12 @@ def call_line(record):
     shown = ' · '.join(short(v, 80) for v in args.values()) if isinstance(args, dict) else short(args, 80)
     full = args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)
     tag = STATUS_TAG.get(record['status'])
-    return (f'<span class="call {e(record["status"])}" title="{e(full)}"><b>{e(record["tool"])}</b>'
-            + (f'<span class="tag">{e(tag)}</span>' if tag else '') + (f'<br><code>{e(shown)}</code>' if shown else '') + '</span>')
+    return (f'<span class="call" title="{e(full)}"><b>{e(record["tool"])}</b>'
+            + (f'<span class="tag bad">{e(tag)}</span>' if tag else '') + (f'<code>{e(shown)}</code>' if shown else '') + '</span>')
 
 
 def steps_grid(traces):
-    head = '<tr><th></th>' + ''.join(f'<th>{e(run_title(t))}<br><small>{e(t["started_at"][11:19])}에 돌림</small></th>' for t in traces) + '</tr>'
+    head = '<tr><th></th>' + ''.join(f'<th>{e(run_title(t))} · {e(t["started_at"][11:16])}</th>' for t in traces) + '</tr>'
     body = ''
     for i in range(max(len(t['steps']) for t in traces)):
         cells = ''
@@ -96,14 +139,14 @@ def steps_grid(traces):
             if s is None:
                 cells += '<td></td>'
             elif 'tool_runs' in s:
-                stop = '<span class="tag">여기서 최대 반복에 닿아 멈춤</span>' if last and t['stopped']['reason'] == 'max_turns' else ''
+                stop = '<span class="tag warn">여기서 걸음 한도에 닿아 멈춤</span>' if last and t['stopped']['reason'] == 'max_turns' else ''
                 cells += '<td>' + ''.join(call_line(r) for r in s['tool_runs']) + stop + '</td>'
             elif 'received' in s:
                 cells += '<td class="end">도구 요청 없이 답함 — 끝</td>'
             else:
-                cells += '<td class="dim">보냈지만 답을 받지 못함 — 중계 오류로 멈춤</td>'
+                cells += '<td class="note">보냈지만 답을 받지 못해 멈춤</td>'
         body += f'<tr><td class="n">걸음 {i + 1}</td>{cells}</tr>'
-    return f'<div class="grid"><table>{head}{body}</table></div>'
+    return f'<div class="grid"><table><thead>{head}</thead><tbody>{body}</tbody></table></div>'
 
 
 def as_value(text):
@@ -132,7 +175,7 @@ def trace_block(trace):
     inner = ''
     for s in trace['steps']:
         sent = s['sent']
-        inner += (f'<div class="step"><h3>걸음 {s["step"]}</h3><div class="label">보낸 것 — 대화 메시지 {sent["message_count"]}개'
+        inner += (f'<div class="step"><h4>걸음 {s["step"]}</h4><div class="label">보낸 것 — 대화 메시지 {sent["message_count"]}개'
                   + (f'(앞 걸음 뒤에 새로 더한 {len(sent["new_messages"])}개만 아래에)' if s['step'] > 1 else '')
                   + f' · 도구 목록 {e(", ".join(sent["tools"]) or "없음")}</div>'
                   + ''.join(f'<pre>{e(m["role"])}\n{e(message_text(m))}</pre>' for m in sent['new_messages']))
@@ -145,26 +188,26 @@ def trace_block(trace):
             inner += (f'<div class="label">실행한 결과 — {e(r["tool"])} · {e(STATUS_TAG.get(r["status"], "실행함"))} · {r["seconds"]}초</div>'
                       f'<pre>{e(pretty(r["result"]))}</pre>')
         inner += '</div>'
-    return (f'<details><summary>{e(run_title(trace))} — 모델 {t["model_calls"]}번 · 도구 {t["tool_runs"]}번 · {e(tokens_text(t))} · {t["seconds"]}초 '
-            f'<small>output/trace/{e(trace["run"])}.json</small></summary><div class="in"><p class="dim">{e(trace["stopped"]["text"])}</p>{inner}</div></details>')
+    return (f'<details class="trace"><summary>{e(run_title(trace))} — 모델 {t["model_calls"]}번 · 도구 {t["tool_runs"]}번 · {e(tokens_text(t))} · {t["seconds"]}초 '
+            f'<span class="note">output/trace/{e(trace["run"])}.json</span></summary><p class="note">{e(trace["stopped"]["text"])}</p>{inner}</details>')
 
 
 def page(traces, setup, conf, expected, notes):
     removed = sorted({x for t in traces for x in t['request']['tools_removed']})
-    head = (f'수업 모델 {e(conf["LLM_MODEL"])} · 도구 {len(setup["all_specs"])}개' + (f'(이번에 뺀 도구 {e(", ".join(removed))})' if removed else '')
-            + f' · 최대 반복 {setup["max_turns"]} · {e(datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"))}')
+    sub = (f'수업 모델 {e(conf["LLM_MODEL"])} · 도구 {len(setup["all_specs"])}개' + (f'(이번에 뺀 도구 {e(", ".join(removed))})' if removed else '')
+           + f' · 걸음 한도 {setup["max_turns"]} · {e(datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"))}')
     finals = ''.join(conclusion_block(t, expected.get(t['alarm']['id']) if from_file(t) else None) for t in traces)
     tools = ''.join(f'<pre>{e(json.dumps(s, ensure_ascii=False, indent=2))}</pre>' for s in setup['all_specs'])
-    return ('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<title>에이전트 실행 결과</title><style>{CSS}</style><main><small>{head}</small><h1>에이전트 실행 결과</h1>'
-            + ''.join(f'<div class="err">{e(n)}</div>' for n in notes)
-            + f'<section><h2>결론과 기대 답</h2><p class="lead">에이전트가 마지막에 낸 답을 미리 정해 둔 기대 답 옆에 둡니다. '
-              f'글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p>{finals}</section>'
-            + f'<section><h2>걸음 줄 — 걸음마다 요청한 도구 호출</h2><p class="lead">에이전트 루프의 한 걸음은 모델을 한 번 부르고, '
-              f'모델이 요청한 도구를 실행한 것입니다. 칸에 마우스를 올리면 넣은 값 전체가 보입니다.</p>{steps_grid(traces)}</section>'
-            + f'<section><h2>실행 기록<button class="all">모두 펼치기</button></h2><p class="lead">걸음마다 모델에게 보낸 것과 받은 것, '
-              f'도구가 돌려준 결과입니다.</p>{"".join(trace_block(t) for t in traces)}'
-              f'<details><summary>지시 — 걸음마다 모델이 받은 시스템 메시지 <small>{e(FILES["instructions"])}</small></summary>'
-              f'<div class="in"><pre>{e(setup["instructions"])}</pre></div></details>'
-              f'<details><summary>도구 목록 — 모델이 받은 도구 설명 그대로 <small>{e(FILES["tools"])}</small></summary><div class="in">{tools}</div></details>'
-              '</section></main>' + JS + '</html>')
+    stops = ''.join(f'<div class="card stop"><p class="text">{e(n)}</p></div>' for n in notes)
+    return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD
+            + f'<title>에이전트 실행 결과</title><style>{CSS}</style></head><body><main><h1>에이전트 실행 결과</h1><p class="sub">{sub}</p>'
+            + stops + lead(traces, notes)
+            + f'<h2>결론과 맞는 답</h2>{finals}'
+            + '<h2>걸음 줄 — 걸음마다 요청한 도구 호출</h2><p class="note">에이전트 루프의 한 걸음은 모델을 한 번 부르고, 모델이 요청한 도구를 실행한 것입니다. '
+              f'칸에 마우스를 올리면 넣은 값 전체가 보입니다.</p>{steps_grid(traces)}'
+            + '<h2>실행 기록<button class="all" type="button">모두 펼치기</button></h2><p class="note">걸음마다 모델에게 보낸 것과 받은 것, 도구가 돌려준 결과입니다.</p>'
+            + ''.join(trace_block(t) for t in traces)
+            + f'<details><summary>지시 — 걸음마다 모델이 함께 받은 글 <span class="note">{e(FILES["instructions"])}</span></summary>'
+              f'<pre>{e(setup["instructions"])}</pre></details>'
+              f'<details><summary>도구 목록 — 모델이 받은 도구 설명 그대로 <span class="note">{e(FILES["tools"])}</span></summary>{tools}</details>'
+              '</main>' + JS + '</body></html>')

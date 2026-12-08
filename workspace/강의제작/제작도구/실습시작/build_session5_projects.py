@@ -4,8 +4,8 @@
     python build_session5_projects.py cause --apply [--completed] [--base-graph <graph.json>]     (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
 
 - 학생이 만드는 것(빈 파일로 둔다): app/features/tools.py(도구 함수 — 그래프 읽기 쿼리 도구 · 값을 기준과 견주는 도구) · instructions.md(지시) ·
-  agent.json(최대 반복 수) · expected.csv(기대 답). 미리 주는 것은 배관뿐이다(코딩랩 K-3, 설계 1 · 5절): app/utils/lab_agent.py(에이전트 루프 · 실행 기록 ·
-  — 이 폴더의 lab_agent.py 그대로), app/ui/agent_page.py(결과 화면 — lab_agent_page.py 그대로), app/utils/graph.py(랩 DB에 읽기 쿼리를 보내는 통로 — session5_agent/graph.py), app/utils/db.py
+  agent.json(걸음 한도) · expected.csv(기대 답). 미리 주는 것은 배관뿐이다(코딩랩 K-3, 설계 1 · 5절): app/utils/lab_agent.py(에이전트 루프 · 실행 기록 ·
+  — 이 폴더의 lab_agent.py 그대로), app/ui/agent_page.py(결과 화면 — lab_agent_page.py 그대로)와 app/ui/theme.py(모든 랩이 함께 쓰는 화면 모양 — lab_theme.py 그대로), app/utils/graph.py(랩 DB에 읽기 쿼리를 보내는 통로 — session5_agent/graph.py), app/utils/db.py
   (랩 DB 준비 — 공용 lab_db.py를 이 랩 자리로 옮긴 것), run.py(session5_agent/run.py에 lab_frame.UTF8_OUT을 넣은 것).
 - 자료: data_session5_agent.py — 바탕 그래프(--base-graph, 기본은 그 파일의 BASE_GRAPH)에 지식 층을 얹은 그래프, 경보 셋, 값 기록, 운전팀 메모.
   매뉴얼은 시스템 루트의 it/portal/www/samples/HM-8_cooler-fan-manual.md를 그대로 싣는다. 4회차 새 그래프가 오면 --base-graph(또는 BASE_GRAPH)만 바꾼다.
@@ -43,7 +43,7 @@ BLANKS = {
     'tools.py': ('"""에이전트가 쓸 도구 — 이 파일의 공개 함수 하나가 도구 하나다(함수 이름 = 도구 이름, 함수 바로 아래 설명 글 = 모델이 읽고 고르는 설명, 인자 = 넣을 값).\n'
                  '설명 글을 쓰는 꼴은 app/utils/lab_agent.py 맨 위 설명에, 랩 DB에 쿼리를 보내는 통로는 app/utils/graph.py에 있다.\n"""\n'),
     'instructions.md': '<!-- 에이전트가 매번 받는 지시를 적는 곳 — 이 주석 줄은 모델에게 보내지 않는다 -->\n',
-    'agent.json': '{"_": "에이전트 설정 — max_turns = 한 경보에서 모델을 부르는 최대 횟수(최대 반복 수)", "max_turns": null}\n',
+    'agent.json': '{"_": "에이전트 설정 — max_turns = 한 경보에서 모델을 부르는 횟수의 한도(걸음 한도)", "max_turns": null}\n',
     'expected.csv': '# 경보마다 에이전트가 넘겼어야 할 기대 답 한 줄 — 첫 열은 경보 번호(data/alarms.csv의 alarm_id)이고, 그 뒤 열은 무엇을 적을지 정해 쓴다\n',
 }
 REFERENCE = ('tools.py', 'instructions.md', 'agent.json', 'expected.csv')
@@ -107,6 +107,7 @@ def build(folder, base_graph):
         write(folder / 'app/features' / name, text)
     write(folder / 'app/utils/lab_agent.py', (HERE / 'lab_agent.py').read_text(encoding='utf-8'))
     write(folder / 'app/ui/agent_page.py', (HERE / 'lab_agent_page.py').read_text(encoding='utf-8'))
+    write(folder / 'app/ui/theme.py', (HERE / 'lab_theme.py').read_text(encoding='utf-8'))
     write(folder / 'app/utils/graph.py', (SRC / 'graph.py').read_text(encoding='utf-8'))
     write(folder / 'app/utils/db.py', db_source())
     write(folder / 'run.py', run_source())

@@ -1,6 +1,6 @@
 """에이전트 배관 — 도구 파일과 지시 파일만 바꾸면 어떤 일에도 그대로 도는 작은 에이전트 실행기. 제공 파일 — 고치지 않는다.
 
-현업에서 SDK가 맡는 몫(수업 모델 부르기 · 목록에 있는 도구만 실행하기 · 결과를 돌려 다시 부르기 · 최대 반복과 끝에서 멈추기 ·
+현업에서 SDK가 맡는 몫(수업 모델 부르기 · 목록에 있는 도구만 실행하기 · 결과를 돌려 다시 부르기 · 걸음 한도와 끝에서 멈추기 ·
 실행 기록 · 결과 화면)을 이 파일이 맡는다(결과 화면을 그리는 글은 app/ui/agent_page.py). 다음에 무엇을 할지는 모델이 정하고, 루프는 이 파일(실행하는 부분)이 돌린다 — run_agent().
 파이썬 3.13 이상 표준 라이브러리만 쓴다. 생성기가 랩의 app/utils/lab_agent.py로, 결과 화면을 그리는 lab_agent_page.py를 app/ui/agent_page.py로 복사하고(코딩랩 K-7 — 화면은 app/ui), 루트 run.py가 main()을 부른다:
     from app.utils import lab_agent
@@ -36,7 +36,7 @@
                                 돌려주는 값은 글이나 JSON으로 바꿀 수 있는 값(dict · list · 숫자 …)이고, 그대로 모델에게 결과로 간다(자르지 않는다).
     app/features/instructions.md
                                 지시 — 걸음마다 시스템 메시지로 보낸다(<!-- --> 주석은 빼고 보낸다).
-    app/features/agent.json     설정 — {"max_turns": 10}. max_turns(최대 반복 수) = 한 경보에서 모델을 부르는 최대 횟수.
+    app/features/agent.json     설정 — {"max_turns": 10}. max_turns(걸음 한도) = 한 경보에서 모델을 부르는 횟수의 한도(이론 15장 종료 조건의 「한도에 닿았을 때」).
                                 한 걸음 = 모델 한 번 + 그 답에서 요청한 도구 실행. _로 시작하는 칸은 사람이 읽는 메모로 본다.
     app/features/expected.csv   (있으면) 기대 답 — 첫 열이 경보 번호이고, 나머지 열을 결과 화면에서 결론 옆에 나란히 보인다. # 줄은 건너뛴다.
     app/features/result.py      (있으면) 결과 칸을 채우는 학생 코드 — make_result(answer, tool_runs)가 {칸 이름: 값}을 돌려준다.
@@ -48,7 +48,7 @@
 
 쓰는 파일
     output/trace/<실행 이름>.json  경보마다 실행 기록 하나(실행 이름: alarm-1 · alarm-1--without-<도구> · at-<설비>-<시각>, 같은 이름은 덮어쓴다).
-                                request = 모델 이름 · 최대 반복 · 뺀 도구 · 모든 걸음에 같이 보낸 도구 목록 전체.
+                                request = 모델 이름 · 걸음 한도 · 뺀 도구 · 모든 걸음에 같이 보낸 도구 목록 전체.
                                 steps[] = 걸음마다 sent(그 걸음에 보낸 메시지 수와, 앞 걸음 뒤에 새로 더해 보낸 메시지를 보낸 꼴 그대로) ·
                                 received(모델이 쓴 글 · 요청한 도구와 넣은 값) · tool_runs(도구 · 넣은 값 · 돌려준 결과 · 상태 · 걸린 초) ·
                                 tokens(입력 · 출력) · model_seconds. 그리고 final_answer · stopped(멈춘 까닭) · totals(모델 · 도구 호출 수, 토큰 합, 초).
@@ -380,7 +380,7 @@ def load_settings():
         raise Stop(f'{FILES["settings"]}의 {", ".join(unknown)}는 이 실행기가 읽지 않는 칸입니다 — 읽는 칸은 max_turns 하나입니다(_로 시작하는 칸은 메모).')
     turns = value.get('max_turns')
     if turns is None:
-        raise Stop(f'{FILES["settings"]}의 max_turns(최대 반복 수)가 아직 비어 있습니다.')
+        raise Stop(f'{FILES["settings"]}의 max_turns(걸음 한도 — 한 경보에서 모델을 부르는 횟수의 한도)가 아직 비어 있습니다.')
     if not isinstance(turns, int) or isinstance(turns, bool) or not 1 <= turns <= MAX_TURNS_LIMIT:
         raise Stop(f'{FILES["settings"]}의 max_turns는 1부터 {MAX_TURNS_LIMIT}까지의 정수여야 합니다(지금 {turns!r}).')
     return turns
@@ -629,12 +629,12 @@ def run_agent(alarm, setup, conf):
                                          'function': {'name': c['function']['name'], 'arguments': c['function'].get('arguments') or ''}} for c in calls]})
         messages.extend(results)
 
-    # 5. 도구 요청 없이 답했으면 끝, 최대 반복에 닿았으면 멈춘다(그 까닭을 기록에 남긴다)
+    # 5. 도구 요청 없이 답했으면 끝, 걸음 한도에 닿았으면 멈춘다(그 까닭을 기록에 남긴다)
     last = trace['steps'][-1]
     if 'tool_runs' not in last:
         trace['final_answer'] = last['received']['text'] or ''
         return finish(trace, 'answered', f'모델이 도구 요청 없이 답해 끝났습니다(걸음 {len(trace["steps"])}).')
-    return finish(trace, 'max_turns', f'최대 반복 수 {setup["max_turns"]}에 닿아 멈췄습니다 — 마지막 걸음에서 요청한 도구는 실행했지만 '
+    return finish(trace, 'max_turns', f'걸음 한도 {setup["max_turns"]}에 닿아 멈췄습니다 — 마지막 걸음에서 요청한 도구는 실행했지만 '
                                       '그 결과를 모델에게 다시 보내지 않아 마지막 답이 없습니다.')
 
 
@@ -828,7 +828,7 @@ def command_agent(args):
     for alarm in alarms:
         say(('경보 ' + alarm['id'] if from_file({'alarm': alarm}) else alarm['source'] + ' ' + alarm['id'])
             + f' — 수업 모델 {conf["LLM_MODEL"]} · 도구 {len(setup["specs"])}개'
-            + (f'(뺀 도구 {", ".join(setup["removed"])})' if setup['removed'] else '') + f' · 최대 반복 {setup["max_turns"]}')
+            + (f'(뺀 도구 {", ".join(setup["removed"])})' if setup['removed'] else '') + f' · 걸음 한도 {setup["max_turns"]}')
         try:
             trace = run_agent(alarm, setup, conf)
         except Stop as stop:
