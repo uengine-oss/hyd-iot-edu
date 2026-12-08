@@ -2,13 +2,13 @@
 
 언제: 녹화할 판에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
 사용: <py> reference/session4_guide_requests_trial.py extract|load|update [--course 실전반] --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름>
-          --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
+          --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름> [--resume]
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6),
                   KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. 수업 AI를 부르는 첫 명령 앞에 .env를 채운다), 넣기 · 고친 판은 Docker Desktop.
 
 강사처럼: 학생 ZIP을 연습 폴더에 풀고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건 — 수업 AI와 랩 DB를 쓰는
-실행은 Codex가 아니라 학생 터미널이 한다, 규칙 파일). 강사가 판정을 말하는 자리(넣기 06 · 고친 판 04)는 reference/session4/<과정>/의 판정 말
-(reference/session4/통합반/verdicts_load.txt · verdicts_update.txt — 강사 참조 시험이 실제로 고른 줄을 보고 쓴다, 두 과정이 같이 쓴다)을 그대로 보낸다.
+실행은 Codex가 아니라 학생 터미널이 한다, 규칙 파일). 강사가 판정을 말하는 자리(넣기 06 · 고친 판 04)에 오면 멈춘다 — 이 시험의 Codex가 고른 줄은
+강사 참조와 다르므로, 강사가 그 결과 화면을 보고 말할 판정을 --out의 「판정말_<이름>」 파일에 쓴 뒤 같은 명령에 --resume을 붙여 잇는다(그 글을 그대로 보낸다).
 판정은 하지 않는다 — 턴마다 Codex의 답 · 바뀐 파일 · 명령 출력 · 결과 화면 사본을 record.json에 남기고(흐름html.py --대본이 읽는 꼴), 끝에 뜻을 숫자로 적는다(summary.json):
 - 부탁마다 바뀐 파일과 app/features/ · output/ 밖에 새로 생긴 파일(경로를 적지 않은 부탁에도 제자리에 두나 — 영상_실습 V-13)
 - 학생 역이 만든 기능에 이 자료의 절 번호 · SOP 번호가 박혔나(처음 보는 문서에도 통하나 — 코딩랩 K-3)
@@ -34,7 +34,6 @@ import session4_labs as L      # noqa: E402
 from session4_trials import BASH, student_env      # noqa: E402
 
 TURN = HERE / 'rehearsal_turn.sh'
-SAID = HERE / 'session4'
 NEW, GO = 'new', 'resume'
 # 강사의 길 — (가이드 절, 할 일). 부탁은 랩 정의의 부탁 글 그대로, 'say'는 강사가 그 자리에서 말하는 글(판정 말), 'env'는 키 한 줄 넣기.
 EXTRACT = [('01', ('run',)), ('02', ('ask', 'LOOK', NEW)), ('03', ('ask', 'CHOOSE', GO)), ('03', ('run', 'sources')),
@@ -142,32 +141,38 @@ def main():
     parser.add_argument('--zip', type=Path, required=True, help='학생이 받는 ZIP — 그대로 풀어 돈다(코딩랩 길 5)')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
+    parser.add_argument('--resume', action='store_true', help='판정 말을 기다리며 멈춘 시험을 같은 --out · --practice에서 잇는다')
     args = parser.parse_args()
     out, practice = args.out.resolve(), args.practice.resolve()
-    if out.exists() or practice.exists():
-        raise SystemExit('--out · --practice는 새 폴더입니다.')
     folder, path = PATHS[(args.lab, args.course)]
-    if not args.zip.is_file() or args.zip.stem != folder:
-        raise SystemExit(f'{args.zip}: {folder}.zip이 아닙니다.')
-    said = {}
-    for _, item in path:
-        if item[0] == 'say':
-            source = SAID / '통합반' / item[1]      # 바탕 단계는 두 과정이 같다(코딩랩 K-10) — 판정 말도 통합반 것
-            if not source.is_file():
-                raise SystemExit(f'{source}: 강사가 말할 판정이 없습니다 — 강사 참조 시험이 고른 줄을 보고 먼저 씁니다.')
-            said[item[1]] = source.read_text(encoding='utf-8').strip()
-    out.mkdir(parents=True)
-    practice.mkdir(parents=True)
-    with zipfile.ZipFile(args.zip) as z:
-        z.extractall(practice)
     lab = practice / folder
-    if not (lab / 'run.py').is_file():
-        raise SystemExit(f'{args.zip}: 풀었는데 {lab}/run.py가 없습니다.')
-    guide = args.zip.with_name(f'{folder}_guide.html')
-    if guide.is_file():
-        shutil.copy(guide, out / 'guide.html')
-    record, strays = [], {}
-    turns = [0]
+    if args.resume:
+        if not (out / 'progress.json').is_file() or not (lab / 'run.py').is_file():
+            raise SystemExit(f'{out}: 멈춘 시험이 없습니다 — --resume은 판정 말을 기다리며 멈춘 시험에만 씁니다.')
+        progress = json.loads((out / 'progress.json').read_text(encoding='utf-8'))
+        record = json.loads((out / 'record.json').read_text(encoding='utf-8'))
+        strays, done = progress['strays'], progress['done']
+        turns = [len(list(out.glob('turn*.prompt.txt')))]
+    else:
+        if out.exists() or practice.exists():
+            raise SystemExit('--out · --practice는 새 폴더입니다(멈춘 시험을 이을 때는 --resume).')
+        if not args.zip.is_file() or args.zip.stem != folder:
+            raise SystemExit(f'{args.zip}: {folder}.zip이 아닙니다.')
+        out.mkdir(parents=True)
+        practice.mkdir(parents=True)
+        with zipfile.ZipFile(args.zip) as z:
+            z.extractall(practice)
+        if not (lab / 'run.py').is_file():
+            raise SystemExit(f'{args.zip}: 풀었는데 {lab}/run.py가 없습니다.')
+        guide = args.zip.with_name(f'{folder}_guide.html')
+        if guide.is_file():
+            shutil.copy(guide, out / 'guide.html')
+        record, strays, done = [], {}, 0
+        turns = [0]
+
+    def save(k):
+        (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+        (out / 'progress.json').write_text(json.dumps({'done': k, 'strays': strays}, ensure_ascii=False) + '\n', encoding='utf-8', newline='')
 
     def turn(step, kind, name, mode, text):
         turns[0] += 1
@@ -199,13 +204,19 @@ def main():
         record.append({'단계': step, '명령': ' '.join(['python run.py', *args]), '끝 코드': code, '출력': text.splitlines()[:80], '결과 화면': shot})
         return code, text
 
-    for step, item in path:
+    for k, (step, item) in enumerate(path):
+        if k < done:
+            continue
+        if item[0] == 'say' and not (out / f'판정말_{item[1]}').is_file():
+            save(k)
+            raise SystemExit(f'판정 말을 기다립니다 — 이 시험이 고른 줄(그 앞 명령의 결과 화면)을 보고 강사가 말할 판정을 {out / ("판정말_" + item[1])}에 쓴 뒤, '
+                             '같은 명령에 --resume을 붙여 잇습니다.')
         if item[0] == 'env':
             fill_env(lab)
             record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
         elif item[0] in ('ask', 'say'):
             kind, name, mode = item
-            turn(step, kind, name, mode, getattr(L, name)['text'] if kind == 'ask' else said[name])
+            turn(step, kind, name, mode, getattr(L, name)['text'] if kind == 'ask' else (out / f'판정말_{name}').read_text(encoding='utf-8').strip())
         else:
             code, text = run_step(step, item[1:])
             for _ in range(2):      # 학생이 하듯 멈춘 자리를 붙여 보강 부탁하고 같은 명령을 다시 돌린다 — 두 번까지(코딩랩 K-3 요령: 두 번 고쳐도 안 되면 새 대화)
@@ -215,7 +226,7 @@ def main():
                 ask = (f'python run.py {" ".join(item[1:])}를 돌렸더니 이렇게 멈췄어. 왜 멈췄는지 보고 고쳐 줘.\n\n' + '\n'.join(stuck[:3]))
                 turn(step, 'fix', '보강', GO, ask)
                 code, text = run_step(step, item[1:])
-        (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+        save(k + 1)
     for p in sorted((lab / 'app/features').glob('*')):
         if p.is_file():
             shutil.copy(p, out / f'마지막_{p.name}')
