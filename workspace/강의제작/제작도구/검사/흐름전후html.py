@@ -1,12 +1,13 @@
 """언제: 사용자가 확정한 실습 흐름 원고(md)를 고친 뒤, 바뀐 단계만 확정판과 맞대 보여 다시 OK를 받을 때(hyd-task 3-5의 전후 비교 · 코딩랩 K-15). 글은 바꾸지 않고 모양만 만든다.
 
-    <py> workspace/강의제작/제작도구/검사/흐름전후html.py <옛 판> <새 판> <까닭.md> <나갈.html>
+    <py> workspace/강의제작/제작도구/검사/흐름전후html.py <옛 판> <새 판> <까닭.md> <나갈.html> [--전체]
 
 - <옛 판> · <새 판>은 파일 경로이거나 `<커밋>:<저장소 안 경로>`(git show로 읽는다).
 - 두 판을 `## ` 절과 `### ` 단계로 나눠 맞댄다. 절의 첫 `### ` 앞 글(오늘의 목표 · 표)은 그 절의 「첫머리」 단계로, 맨 위 `## ` 앞 글은 「맨 위」로 본다. 단계 제목 앞의 번호(`9.`)는 떼고 맞대므로, 앞에 단계를 끼워 번호만 밀린 단계는 맨 위 「번호만 바뀐 단계」 한 줄에 모으고 카드로 싣지 않는다. 같은 절 안에서 제목이 바뀐 단계는 같은 자리끼리 짝을 짓는다.
-- 바뀐 단계는 카드 하나다. 그대로인 덩이(문단 · 상자 · 결과 한 줄 · 표)는 흐리게 그대로 두어 앞뒤 맥락으로 읽게 하고, 바뀐 덩이만 「지금」(확정판 — 지운 말에 줄)과 「바꿀 판」(더한 말에 칠) 두 칸으로 나란히 둔다. 덩이를 나누거나 합쳐 수가 달라졌거나 절반 넘게 새로 쓴 자리는 낱말 전후가 뒤엉켜 「거의 다 지웠다」로 잘못 읽히므로(부탁 하나를 셋으로 나눈 자리가 그랬다), 줄 · 칠 없이 두 칸에 통째로 나란히 둔다. 새로 생긴 단계는 「새 단계」, 빠진 단계는 「뺀 단계」 카드다.
+- 바뀐 단계는 카드 하나다. 그대로인 덩이(문단 · 상자 · 결과 한 줄 · 표)는 흐리게 그대로 두어 앞뒤 맥락으로 읽게 하고, 바뀐 덩이만 「확정 판」(지운 말에 줄)과 「고친 판」(더한 말에 칠) 두 칸으로 나란히 둔다. 덩이를 나누거나 합쳐 수가 달라졌거나 절반 넘게 새로 쓴 자리는 낱말 전후가 뒤엉켜 「거의 다 지웠다」로 잘못 읽히므로(부탁 하나를 셋으로 나눈 자리가 그랬다), 줄 · 칠 없이 두 칸에 통째로 나란히 둔다. 새로 생긴 단계는 「새 단계」, 빠진 단계는 「뺀 단계」 카드다.
 - <까닭.md>: 첫 줄 `# 페이지 제목`, 그 아래 첫 `### ` 앞 문단은 페이지 머리말, `### <카드 이름>` 아래 문단은 그 카드 머리의 「왜 바꾸나」다. 카드 이름은 `<절 짧은 이름> · <번호 뺀 단계 제목>`(첫머리는 `<절 짧은 이름> · 첫머리`, 절 제목만 바뀐 것은 `<절 짧은 이름> · 절 제목`, 맨 위는 `맨 위`)이고, 절 짧은 이름은 `## N.` 뒤 ` — ` 앞까지다. 바뀐 카드에 까닭이 없거나, 까닭 이름이 바뀐 카드 어디에도 맞지 않으면 둘 다 목록을 들고 멈춘다(빠진 까닭으로 사용자가 왜 바뀌었는지 모르게 하지 않으려고).
 - 카드마다 「좋음 · 다시」 단추와 메모 칸, 맨 아래 「의견 모아 복사」를 단다(초안html.py와 같은 부품). 모양은 확인꼴.py 바탕 위에 초안html.py의 부품 모양을 그대로 쓰고, 전후 칸 모양만 더한다.
+- `--전체`: 바뀐 단계만 모으지 않고, 새 판 전체를 초안html.py가 그리는 흐름 HTML 꼴 그대로(절마다 카드 하나 · 단추는 절마다) 그리고, 바뀐 단계만 그 자리에서 「바뀜 · 새 단계」 꼬리표 · 「왜 바꾸나」 · 확정 판과 고친 판의 전후를 보인다. 그대로인 덩이는 흐리지 않고 그대로 읽힌다. 맨 위에는 까닭 파일의 머리말과 바뀐 곳 목록(누르면 그 단계로 간다)을 둔다. 사용자가 확정한 흐름을 고친 뒤, 흐름을 처음부터 이야기로 다시 읽으면서 바뀐 곳을 그 자리에서 보게 할 때 쓴다.
 """
 import argparse
 import difflib
@@ -135,25 +136,25 @@ def pair_html(old, new, sec_short):
                 continue
             a, b = ' '.join(ro[i1:i2]), ' '.join(rn[j1:j2])
             pa, pb = two_lines(a, b)
-            rows.append(f'<div class="was"><span class="lab">지금 — 표 한 줄</span>{pa}</div>'
-                        f'<div class="now"><span class="lab">바꿀 판 — 표 한 줄</span>{pb}</div>')
+            rows.append(f'<div class="was"><span class="lab">확정 판 — 표 한 줄</span>{pa}</div>'
+                        f'<div class="now"><span class="lab">고친 판 — 표 한 줄</span>{pb}</div>')
         return f'<div class="ctx">{그리기(new, "새 판", 0)}</div><div class="pair">{"".join(rows)}</div>'
     a, b = (plain(old) if old else ''), (plain(new) if new else '')
     pa, pb = two_lines(a, b)
     pa, pb = pa.replace('\n\n', '<br><br>'), pb.replace('\n\n', '<br><br>')
-    was = f'<div class="was"><span class="lab">지금 — {k}</span>{pa if old else "<i>(없던 덩이)</i>"}</div>'
-    now = f'<div class="now"><span class="lab">바꿀 판 — {k}</span>{pb if new else "<i>(뺀 덩이)</i>"}</div>'
+    was = f'<div class="was"><span class="lab">확정 판 — {k}</span>{pa if old else "<i>(없던 덩이)</i>"}</div>'
+    now = f'<div class="now"><span class="lab">고친 판 — {k}</span>{pb if new else "<i>(뺀 덩이)</i>"}</div>'
     return f'<div class="pair">{was}{now}</div>'
 
 
-def step_body(o, n, sec_short):
+def step_body(o, n, sec_short, faded=True):
     co, cn = chunks(o['줄']), chunks(n['줄'])
     ko, kn = [plain(c) for c, _ in co], [plain(c) for c, _ in cn]
     parts = []
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ko, kn, autojunk=False).get_opcodes():
         if op == 'equal':
             for c, _ in cn[j1:j2]:
-                parts.append(f'<div class="ctx">{그리기(c, "새 판", 0)}</div>')
+                parts.append(f'<div class="ctx">{그리기(c, "새 판", 0)}</div>' if faded else 그리기(c, '새 판', 0))
             continue
         olds, news = [c for c, _ in co[i1:i2]], [c for c, _ in cn[j1:j2]]
         alike = len(olds) == len(news) and all(
@@ -169,8 +170,8 @@ def step_body(o, n, sec_short):
                 return lab, body
             la, ba = whole(olds, '옛 판')
             lb, bb = whole(news, '새 판')
-            parts.append(f'<div class="pair whole"><div class="was"><span class="lab">지금 — {la}</span>{ba}</div>'
-                         f'<div class="now"><span class="lab">바꿀 판 — {lb}</span>{bb}</div></div>')
+            parts.append(f'<div class="pair whole"><div class="was"><span class="lab">확정 판 — {la}</span>{ba}</div>'
+                         f'<div class="now"><span class="lab">고친 판 — {lb}</span>{bb}</div></div>')
     return '\n'.join(parts)
 
 
@@ -201,15 +202,109 @@ def read_reasons(path):
     return title, lead, {k: ' '.join(x.strip() for x in v if x.strip()) for k, v in reasons.items()}
 
 
+def check_reasons(names, reasons, where):
+    missing = [nm for nm in names if nm not in reasons]
+    stray = [k for k in reasons if k not in names]
+    if missing or stray:
+        msg = []
+        if missing:
+            msg.append('까닭이 없는 카드:\n  ' + '\n  '.join(missing))
+        if stray:
+            msg.append('바뀐 카드 어디에도 맞지 않는 까닭 이름:\n  ' + '\n  '.join(stray))
+        sys.exit(f'{where}: ' + '\n'.join(msg))
+
+
+def full(old, new, flow_title, title, lead, reasons, a):
+    """새 판 전체를 흐름 HTML 꼴로 그리고, 바뀐 단계만 그 자리에서 전후를 보인다(--전체)."""
+    names, renumbered, toc, cards, page_lead = [], [], [], [], ''
+
+    def mark(nm):
+        names.append(nm)
+        toc.append(nm)
+        return f'c{len(toc)}', f'<div class="why"><b>왜 바꾸나</b> — {inline(reasons.get(nm, ""))}</div>'
+
+    for so, sn in align(old, new, lambda x: x[0]):
+        if sn is None:
+            sys.exit(f'{a.new}: 확정 판의 절 「{so[1]}」이 새 판에 없다 — 절을 뺀 판은 카드 꼴(--전체 없이)로 본다')
+        sec, parts, head_tags = sn[0], [], ''
+        if so is None:
+            head_tags = '<span class="tag new">새 절</span>'
+        elif so[1] != sn[1]:
+            anchor, why = mark(f'{sec} · 절 제목')
+            head_tags = f'<span class="tag" id="{anchor}">제목 바뀜</span>'
+            pa, pb = two_lines(so[1], sn[1])
+            parts.append(f'{why}<div class="pair"><div class="was"><span class="lab">확정 판 — 절 제목</span>{pa}</div>'
+                         f'<div class="now"><span class="lab">고친 판 — 절 제목</span>{pb}</div></div>')
+        for o, n in align(so[2] if so else [], sn[2], lambda st: st['이름']):
+            if n is None:
+                anchor, why = mark(f'{sec} · {o["이름"]}')
+                parts.append(f'<h3 id="{anchor}">{inline(o["제목"])}<span class="tag gone">뺀 단계</span></h3>{why}'
+                             f'<div class="gonestep">{그리기(o["줄"], a.old, o["첫줄"])}</div>')
+                continue
+            top, lead_step = n['이름'] == '맨 위', n['이름'] == '첫머리'
+            nm = sec if top else f'{sec} · {n["이름"]}'
+            same = o is not None and o['줄'] == n['줄'] and o['제목'] == n['제목']
+            renum = o is not None and not same and o['줄'] == n['줄'] and o['이름'] == n['이름']
+            anchor, why, tag = '', '', ''
+            if same or renum:
+                body = 그리기(n['줄'], a.new, n['첫줄'])
+                if renum:
+                    renumbered.append(f'{nm} ({o["번호"]} → {n["번호"]})')
+            elif o is None:
+                anchor, why = mark(nm)
+                tag = '<span class="tag new">새 단계</span>'
+                body = f'{why}<div class="newstep">{그리기(n["줄"], a.new, n["첫줄"])}</div>'
+            else:
+                anchor, why = mark(nm)
+                tag = '<span class="tag">바뀜</span>'
+                body = why
+                if o['이름'] != n['이름']:
+                    pa, pb = two_lines(o['제목'], n['제목'])
+                    body += (f'<div class="pair"><div class="was"><span class="lab">확정 판 — 제목</span>{pa}</div>'
+                             f'<div class="now"><span class="lab">고친 판 — 제목</span>{pb}</div></div>')
+                body += step_body(o, n, sec, faded=False)
+            idattr = f' id="{anchor}"' if anchor else ''
+            if top:
+                page_lead = (f'<div{idattr}>{tag}{body}</div>' if anchor else body)
+            elif lead_step:
+                parts.append(f'<div{idattr}>{tag}{body}</div>' if anchor else body)
+            else:
+                parts.append(f'<h3{idattr}>{inline(n["제목"])}{tag}</h3>\n{body}')
+        if sec == '맨 위':
+            continue
+        cards.append((sn[1], head_tags, '\n'.join(parts)))
+
+    check_reasons(names, reasons, a.reasons)
+    links = ''.join(f'<li><a href="#c{i + 1}">{html.escape(nm)}</a></li>' for i, nm in enumerate(toc))
+    extra = (f'<p><b>번호만 바뀐 단계</b>(글은 그대로): {html.escape(" · ".join(renumbered))}</p>' if renumbered else '')
+    box = (f'<div class="toc"><p><b>{inline(title)}</b></p>{그리기([x for x in lead], a.reasons, 2)}'
+           f'<ol>{links}</ol>{extra}</div>')
+    body = '\n'.join(f'<section class="card"><h2>{inline(h)}{t}</h2>\n{inner}\n' + VOTE.format(n=i + 1) + '</section>'
+                     for i, (h, t, inner) in enumerate(cards))
+    page = (f'<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(flow_title)}</title>'
+            f'{머리}<style>{CSS}</style></head><body>\n<h1>{inline(flow_title)}</h1>\n'
+            f'<div class="lead">{page_lead}</div>\n{box}\n{body}\n{SCRIPT}\n</body></html>\n')
+    with open(a.out, 'w', encoding='utf-8', newline='') as f:
+        f.write(page)
+    print(f'만듦 {a.out} — 전체 흐름 · 절 {len(cards)} · 바뀐 곳 {len(toc)} · 번호만 {len(renumbered)}')
+    for nm in names:
+        print('  ', nm)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('old')
     ap.add_argument('new')
     ap.add_argument('reasons')
     ap.add_argument('out')
+    ap.add_argument('--전체', action='store_true', help='새 판 전체를 흐름 HTML 꼴로 그리고 바뀐 단계만 그 자리에서 전후를 보인다')
     a = ap.parse_args()
-    old, new = parse(read_src(a.old), a.old), parse(read_src(a.new), a.new)
+    new_text = read_src(a.new)
+    old, new = parse(read_src(a.old), a.old), parse(new_text, a.new)
     title, lead, reasons = read_reasons(a.reasons)
+    if a.전체:
+        full(old, new, new_text.splitlines()[0][2:].strip(), title, lead, reasons, a)
+        return
 
     cards, renumbered, names = [], [], []
     for so, sn in align(old, new, lambda s: s[0]):
@@ -219,8 +314,8 @@ def main():
             names.append(name)
             pa, pb = two_lines(so[1], sn[1])
             cards.append((name, sec, '절 제목', '<span class="tag">제목 바뀜</span>',
-                          f'<div class="pair"><div class="was"><span class="lab">지금 — 절 제목</span>{pa}</div>'
-                          f'<div class="now"><span class="lab">바꿀 판 — 절 제목</span>{pb}</div></div>'))
+                          f'<div class="pair"><div class="was"><span class="lab">확정 판 — 절 제목</span>{pa}</div>'
+                          f'<div class="now"><span class="lab">고친 판 — 절 제목</span>{pb}</div></div>'))
         for o, n in align(so[2] if so else [], sn[2] if sn else [], lambda st: st['이름']):
             name = sec if (n or o)['이름'] == '맨 위' else f'{sec} · {(n or o)["이름"]}'
             if o and n and o['줄'] == n['줄'] and o['제목'] == n['제목']:
@@ -238,8 +333,8 @@ def main():
                 if o['이름'] != n['이름']:
                     tags += '<span class="tag">제목 바뀜</span>'
                     pa, pb = two_lines(o['제목'], n['제목'])
-                    body += (f'<div class="pair"><div class="was"><span class="lab">지금 — 제목</span>{pa}</div>'
-                             f'<div class="now"><span class="lab">바꿀 판 — 제목</span>{pb}</div></div>')
+                    body += (f'<div class="pair"><div class="was"><span class="lab">확정 판 — 제목</span>{pa}</div>'
+                             f'<div class="now"><span class="lab">고친 판 — 제목</span>{pb}</div></div>')
                 body += step_body(o, n, sec)
             elif n:
                 tags, head = '<span class="tag new">새 단계</span>', inline(n['제목'])
@@ -249,15 +344,7 @@ def main():
                 body = f'<div class="gonestep">{그리기(o["줄"], a.old, o["첫줄"])}</div>'
             cards.append((name, sec, head, tags, body))
 
-    missing = [nm for nm in names if nm not in reasons]
-    stray = [k for k in reasons if k not in names]
-    if missing or stray:
-        msg = []
-        if missing:
-            msg.append('까닭이 없는 카드:\n  ' + '\n  '.join(missing))
-        if stray:
-            msg.append('바뀐 카드 어디에도 맞지 않는 까닭 이름:\n  ' + '\n  '.join(stray))
-        sys.exit(f'{a.reasons}: ' + '\n'.join(msg))
+    check_reasons(names, reasons, a.reasons)
 
     toc = ''.join(f'<li><a href="#c{i + 1}">{html.escape(nm)}</a></li>' for i, (nm, *_rest) in enumerate(cards))
     extra = (f'<p><b>번호만 바뀐 단계</b>(글은 그대로): {html.escape(" · ".join(renumbered))}</p>' if renumbered else '')

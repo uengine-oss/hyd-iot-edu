@@ -98,7 +98,7 @@ MAX_TURNS_LIMIT = 50         # agent.json의 max_turns가 넘을 수 없는 수 
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,63}')
 SECTION_ARGS = ('Args:', '인자:')
 SECTION_HEADS = SECTION_ARGS + ('Returns:', 'Raises:', 'Yields:', 'Examples:', 'Example:', 'Note:', '돌려줌:', '예:')   # 설명은 이 칸 제목 앞까지
-STATUS_TAG = {'blocked': '실행 안 함 — 목록에 없음', 'bad_arguments': '넣은 값 오류', 'error': '도구 오류'}
+STATUS_TAG = {'blocked': '모델 밖에서 막힌 요청 — 목록에 없는 도구', 'bad_arguments': '넣은 값 오류', 'error': '도구 오류'}
 _KEY = ''                    # 지금 쓰는 키 — 내보내는 모든 글에서 가린다(hide)
 
 
