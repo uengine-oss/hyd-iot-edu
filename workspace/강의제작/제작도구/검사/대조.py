@@ -6,6 +6,9 @@
   그 파일의 바탕 판 문장 가운데 그 글로 시작하거나 그 글을 품은 문장(이어진 세 문장까지)은 표에 「지움(까닭)」으로 남고 종료 코드에서 빠진다.
   목록 줄이 꼴에 맞지 않거나 바탕 판 어느 문장에도 맞지 않으면 그 줄을 대며 종료 2로 멈춘다 — 틀린 목록이 통과를 만들지 않게.
 - 「근거로 감」(근거.md에만 남은 문장)은 첫 줄에 따로 센다 — 지운 규칙이 일할 때 읽지 않는 근거.md로 숨지 않았는지 그 줄을 읽는다.
+- 괄호 속(15자 이상 — 사용자 원문 · 실패 사례 · 예문)은 문장 비교에서 빠지므로 따로 잰다. 그 글이 후의 어느 규칙 문서에도 없으면 「괄호 빠짐」(실패, 지움 목록에
+  그 괄호 글의 앞부분 20자 이상을 적으면 「지움」), 근거.md에만 있으면 「괄호 근거로 감」이다. 괄호 근거로 감은 실패가 아니지만 줄마다 읽어,
+  그 괄호가 담던 실패의 모양 · 크기가 규칙 문장에 남았는지 본다(`CLAUDE.md` 3절) — 이 도구는 그 뜻까지는 재지 못한다.
 - 전: 바탕 커밋(workspace 브랜치)에 있는 규칙 문서 전부(RULE_DOC 꼴). 후: 고친 판 폴더(저장소와 같은 경로로 둔 판)에 있으면 그 판,
   없으면 저장소 디스크 판 — 폴더를 주지 않으면 디스크 판과 견준다. 새로 생긴 규칙 문서도 후에 넣는다.
 - 단위: 문장(「다.」 · 「다)」 · 줄 끝으로 자른 글, 8자 미만 · 제목 줄 · 표 구분선 제외). 비교는 괄호 속(근거 괄호 포함)과 기호를 뺀 글자 3-그램으로 한다.
@@ -24,7 +27,9 @@ RULE_DOC = re.compile(r"^(CLAUDE\.md|AGENTS\.md|workspace/README\.md|workspace/�
                       r"|workspace/강의제작/지침/[^/]+\.md|workspace/강의제작/제작도구/검사/의뢰/[^/]+\.md"
                       r"|workspace/강의제작/제작도구/촬영/README\.md|workspace/강의제작/제작도구/촬영/[^/]+/(?:촬영준비[^/]*|도구색인)\.md)$")
 REMOVAL = re.compile(r"^- +`?([^`|]+?)`? +\| +「(.+)」 +\| +(.+?) +\| +(.+?)\s*$")
-ORDER = {"빠짐": 0, "바뀜": 1, "근거로 감": 2, "지움": 3, "있음": 4}
+ORDER = {"빠짐": 0, "괄호 빠짐": 0.5, "바뀜": 1, "근거로 감": 2, "괄호 근거로 감": 2.5, "지움": 3, "있음": 4}
+PAREN = re.compile(r"\(((?:[^()]|\([^()]*\))*)\)")   # 괄호 속(한 겹 안 괄호까지)
+PAREN_MIN = 15                                        # 이보다 짧은 괄호(「공통 C-9」 같은 가리킴)는 재지 않는다
 GIT_ENV = {**os.environ, "MSYS_NO_PATHCONV": "1"}
 
 
@@ -62,6 +67,21 @@ def norm(s):
 def grams(s):
     t = norm(s)
     return {t[i:i + 3] for i in range(max(1, len(t) - 2))}
+
+
+def flat(s):
+    """괄호 속까지 남기고 기호만 지운 꼴 — 괄호 글이 후에 (괄호 안이든 밖이든) 남았는지 잴 때 쓴다."""
+    return re.sub(r"[\s`*|「」『』\"'·.,:;!?()\[\]{}<>…—–\-→=+/\\]", "", s)
+
+
+def flat_grams(s):
+    t = flat(s)
+    return {t[i:i + 3] for i in range(max(1, len(t) - 2))}
+
+
+def parens(s):
+    """문장 안의 괄호 글 가운데 PAREN_MIN자 이상인 것."""
+    return [m[1] for m in PAREN.finditer(s) if len(flat(m[1])) >= PAREN_MIN]
 
 
 def loose(s):
@@ -117,7 +137,11 @@ def apply_removals(rows, before_docs, removals):
         for h in hit:
             place, s = h.split("|", 1)
             for k, r in enumerate(rows):
-                if r[2] == place and r[4] == s:
+                if r[2] != place:
+                    continue
+                if r[0].startswith("괄호") and (want in loose(r[4]) or loose(r[4]) in want):
+                    rows[k] = ("지움", r[1], r[2], f"{why} · {dest}", r[4])
+                elif r[4] == s and r[0] != "있음" and not r[0].startswith("괄호"):   # 문장이 살아 있으면(있음) 괄호만 지운 것이다
                     rows[k] = ("지움", r[1], r[2], f"{why} · {dest}", r[4])
     return bad
 
@@ -150,6 +174,11 @@ def compare(before_docs, after_docs):
     for i, (_, _, g) in enumerate(after_units):
         for x in g:
             index[x].add(i)
+    flat_units = [(rel, n, flat_grams(s)) for rel, text in after_docs.items() for n, s in units(text)]
+    flat_index = defaultdict(set)
+    for i, (_, _, g) in enumerate(flat_units):
+        for x in g:
+            flat_index[x].add(i)
     rows = []
     for rel, text in before_docs.items():
         if rel == EVIDENCE:                                                   # 근거.md 자기 문장은 대조 대상이 아니다(근거로 감을 부풀린다)
@@ -177,6 +206,22 @@ def compare(before_docs, after_docs):
                 kind, sc, at = "빠짐", max(sm, se), im if sm >= se else ie
             where = f"{after_units[at][0]}:{after_units[at][1]}" if at is not None else "-"
             rows.append((kind, sc, f"{rel}:{n}", where, s))
+            for seg in parens(s):                                             # 괄호 속은 위 비교에서 빠지므로 따로 잰다
+                pg = flat_grams(seg)
+                ph = defaultdict(int)
+                for x in pg:
+                    for i in flat_index.get(x, ()):
+                        ph[i] += 1
+                pb = {"main": (0, None), "ev": (0, None)}
+                for i, h in ph.items():
+                    key = "ev" if flat_units[i][0] == EVIDENCE else "main"
+                    if h / len(pg) > pb[key][0]:
+                        pb[key] = (h / len(pg), i)
+                if pb["main"][0] >= 0.70:
+                    continue
+                pk, (psc, pat) = ("괄호 근거로 감", pb["ev"]) if pb["ev"][0] >= 0.70 else ("괄호 빠짐", max(pb["main"], pb["ev"], key=lambda x: x[0]))
+                pwhere = f"{flat_units[pat][0]}:{flat_units[pat][1]}" if pat is not None else "-"
+                rows.append((pk, psc, f"{rel}:{n}", pwhere, seg))
     return rows
 
 
@@ -186,7 +231,7 @@ def selftest():
     good = {"a.md": "작업자는 먼저 원본을 읽는다. 검토자는 결함을 찾으려고 읽는다.\n", "b.md": "- 영상은 바뀐 장만 다시 굽고 이음새를 이어 읽는다.\n",
             EVIDENCE: "- 검토: 사용자 2026-12-06 「원문」\n"}
     bad = {"a.md": "작업자는 먼저 원본을 읽는다.\n", EVIDENCE: "- 검토: 사용자 2026-12-06 「원문」\n"}   # 문장 둘을 지움
-    ok = [r[0] for r in compare(before, good)]
+    ok = [r[0] for r in compare(before, good) if not r[0].startswith("괄호")]
     gone = [r for r in compare(before, bad) if r[0] == "빠짐"]
     cases = [("옮기고 나눈 판은 모두 있음", ok == ["있음", "있음", "있음"], ok),
              ("일부러 지운 두 문장을 빠짐으로 잡음", len(gone) == 2, [g[4] for g in gone])]
@@ -208,8 +253,23 @@ def selftest():
     hid = {"a.md": "작업자는 먼저 원본을 읽는다.\n", EVIDENCE: "- 검토자는 결함을 찾으려고 읽는다.\n- 영상은 바뀐 장만 다시 굽고 이음새를 이어 읽는다.\n"}
     ev = [r[0] for r in compare(before, hid)].count("근거로 감")
     cases.append(("근거.md로만 옮긴 규칙은 「근거로 감」으로 셈", ev == 2, ev))
-    own = [r[0] for r in compare({**before, EVIDENCE: "- 원래 근거.md에 있던 사용자 원문 한 줄이다.\n"}, {**good, EVIDENCE: "- 원래 근거.md에 있던 사용자 원문 한 줄이다.\n"})]
+    own = [r[0] for r in compare({**before, EVIDENCE: "- 원래 근거.md에 있던 사용자 원문 한 줄이다.\n"}, {**good, EVIDENCE: "- 원래 근거.md에 있던 사용자 원문 한 줄이다.\n"}) if not r[0].startswith("괄호")]
     cases.append(("근거.md 자기 문장은 세지 않음", own == ["있음", "있음", "있음"], own))
+    # 괄호 속: 문장은 남기고 실패 사례 괄호만 지운 판을 잡는다(앞 재편이 이렇게 빠졌다)
+    pb = {"a.md": "작업자는 앞 회차를 몇 자리에서만 꺼낸다(장면을 실어 보낸 2회차 01편은 지난 수업을 열네 번 꺼냈다). 짧은 가리킴은 둔다(공통 C-9).\n"}
+    drop = {"a.md": "작업자는 앞 회차를 몇 자리에서만 꺼낸다. 짧은 가리킴은 둔다(공통 C-9).\n"}
+    moved = {**drop, EVIDENCE: "- 대본: 장면을 실어 보낸 2회차 01편은 지난 수업을 열네 번 꺼냈다\n"}
+    kept = {"a.md": "작업자는 앞 회차를 몇 자리에서만 꺼낸다. 장면을 실어 보낸 2회차 01편은 지난 수업을 열네 번 꺼냈다. 짧은 가리킴은 둔다(공통 C-9).\n"}
+    k1 = [(r[0], r[4][:10]) for r in compare(pb, drop) if r[0] != "있음"]
+    cases.append(("문장은 두고 괄호 속 실패 사례만 지운 판은 「괄호 빠짐」 하나(짧은 가리킴 괄호는 재지 않음)", k1 == [("괄호 빠짐", "장면을 실어 보낸 ")], k1))
+    k2 = [r[0] for r in compare(pb, moved) if r[0] != "있음"]
+    cases.append(("괄호 글을 근거.md로만 옮기면 「괄호 근거로 감」", k2 == ["괄호 근거로 감"], k2))
+    k3 = [r[0] for r in compare(pb, kept) if r[0].startswith("괄호")]
+    cases.append(("괄호를 풀어 규칙 문장으로 옮긴 판은 걸리지 않음", k3 == [], k3))
+    rows = compare(pb, drop)
+    e6 = apply_removals(rows, pb, [("목록:6", "a.md", "장면을 실어 보낸 2회차 01편은 지난 수업을", "날짜 원문 — 뜻은 S-4에", "지움")])
+    k4 = sorted(r[0] for r in rows)
+    cases.append(("괄호 글을 지움 목록에 적으면 그 괄호 줄만 「지움」, 살아 있는 문장은 그대로 「있음」", not e6 and k4 == ["있음", "지움"], (e6, k4)))
     tmp = Path(tempfile.mkdtemp())
     f = tmp / "목록.md"
     f.write_text("# 지움\n- a.md | 「검토자는 결함을 찾으려고 읽는다(사용자」 | 땜방 | 지움\n- a.md 앞부분만 적고 칸을 빠뜨림\n", encoding="utf-8")
@@ -256,6 +316,7 @@ def main():
     for r in rows:
         count[r[0]] += 1
     print(f"근거로 감 {count['근거로 감']} — 근거.md에만 남은 문장(규칙이 근거로 숨지 않았는지 아래 줄을 읽는다)")
+    print(f"괄호 빠짐 {count['괄호 빠짐']} · 괄호 근거로 감 {count['괄호 근거로 감']} — 괄호 속 사용자 원문 · 실패 사례 · 예문(빠짐은 실패, 근거로 감은 그 뜻이 규칙 문장에 남았는지 줄마다 읽는다)")
     print(f"전 문장 {len(rows)} · " + " · ".join(f"{k} {count[k]}" for k in ("있음", "지움", "바뀜", "빠짐")) + f" · 지움 목록 {len(removals)}줄")
     print(f"글자(근거.md 빼고): 전 {sum(len(t) for r, t in before.items() if r != EVIDENCE):,} → 후 {sum(len(t) for r, t in after.items() if r != EVIDENCE):,} · 근거.md {len(after.get(EVIDENCE, '')):,}")
     if out:
@@ -266,9 +327,9 @@ def main():
         out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
         print(f"대조표 {out}")
     for kind, sc, a, b, s in rows:
-        if kind in ("근거로 감", "빠짐"):
+        if kind in ("근거로 감", "빠짐", "괄호 빠짐", "괄호 근거로 감"):
             print(f"{kind} {a} ({sc:.2f}, 가까운 곳 {b}): {s[:120]}")
-    sys.exit(1 if count["빠짐"] else 0)
+    sys.exit(1 if count["빠짐"] or count["괄호 빠짐"] else 0)
 
 
 if __name__ == "__main__":

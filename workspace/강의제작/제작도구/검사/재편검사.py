@@ -3,6 +3,7 @@
 언제: 지침 · CLAUDE.md · AGENTS.md · workspace/README.md · 스킬을 고친 뒤(`동기화.py commit`이 그런 커밋마다 부른다).
 - 백틱 안 `작업/…` 경로(이 PC의 git 밖 작업 자료)도 없으면 오류다. 클라우드(`CLAUDE_CODE_REMOTE=true`, 또는 작업/ 폴더가 없는 곳)에서는 오류 대신 미검증 목록을 찍는다.
   클라우드도 큰 중간 파일을 작업/에 두므로(CLAUDE.md 7절) 폴더가 있는지만으로는 이 PC인지 모른다.
+- `## 반드시` 안에는 규칙을 주제로 묶는 `### 묶음 제목`을 둘 수 있다(번호는 묶음을 건너 1부터 이어 매긴다). 묶음 제목 아래에 규칙이 하나도 없으면 오류다.
 - 규칙을 지울 때는 번호를 당기지 않고 그 자리에 `N. **X-N. (지움 — <어디로 합침>)**` 한 줄만 남긴다(판정 칸 · 세부 없이). 그 번호를 가리키는 지침 줄은 오류로 잡히고,
   판정 대상(rule_texts — 인수검사.py의 틀)에서는 빠진다.
 명령: <py> workspace/강의제작/제작도구/검사/재편검사.py [--자가시험]
@@ -36,7 +37,8 @@ DOCS = ("CLAUDE.md", "AGENTS.md", "workspace/README.md", "workspace/강의제작
         ".claude/클라우드.md")   # CLAUDE.md 7절을 옮긴 클라우드 세션 규칙
 PLACEHOLDER = re.compile(r"[<>{}*…|]|NN|\.\.\.")
 REMOVED = re.compile(r"^\*\*([A-Z])-(\d+)\. \(지움 — [^()]+\)\*\*$")   # 지운 규칙 자리: 번호를 당기지 않고 이 한 줄만 남긴다
-QUOTE = re.compile(r"\(사용자 20\d\d-\d\d-\d\d")   # 규칙 문장에 붙인 근거 괄호 — 원문은 지침/근거.md로(CLAUDE.md 3절)
+QUOTE = re.compile(r"\(사용자 20\d\d-\d\d-\d\d")   # 규칙 문장에 붙인 날짜 달린 원문 괄호 — 날짜 · 경위는 근거.md로, 뜻과 실패의 모양은 규칙 문장에(CLAUDE.md 3절)
+GROUP = "### "                                         # `## 반드시` 안의 묶음 제목
 
 
 def rules(p):
@@ -46,7 +48,7 @@ def rules(p):
         if line.startswith("## "):
             inside = line[3:].strip() == "반드시"
             continue
-        if not inside or not line.strip():
+        if not inside or not line.strip() or line.startswith(GROUP):   # 묶음 제목은 규칙도 세부도 아니다
             continue
         m = RULE.match(line)
         if m:
@@ -100,6 +102,16 @@ def check_guide(p, d, errs, warns, first=1):
     found = rules(p)
     if not found:
         errs.append(f"{p}: `## 반드시`에 번호 규칙이 없음")
+    inside, group = False, None
+    for i, l in enumerate(lines + ["## 끝"], 1):        # 묶음 제목마다 그 아래 규칙이 하나 이상 있어야 한다
+        if l.startswith("## ") or l.startswith(GROUP):
+            if group:
+                errs.append(f"{p}:{group[0]}: 묶음 「{group[1]}」 아래에 규칙이 없음")
+            group = (i, l[len(GROUP):].strip()) if inside and l.startswith(GROUP) else None
+            if l.startswith("## "):
+                inside = l[3:].strip() == "반드시"
+        elif group and RULE.match(l):
+            group = None
     live = sum(1 for _, _, body, _ in found if not REMOVED.match(body))
     if live > MAX_RULES:
         warns.append(f"{p}: 규칙 {live}개 — 기준 {MAX_RULES}개")
@@ -125,7 +137,7 @@ def check_guide(p, d, errs, warns, first=1):
             warns.append(f"{p}:{i}: 세부 {len(details)}줄 — 기준 {MAX_DETAILS}줄")
         for j, l in details:
             if l.startswith("#"):
-                errs.append(f"{p}:{j}: `## 반드시` 안 소제목 — 규칙 목록만 둔다")
+                errs.append(f"{p}:{j}: `## 반드시` 안 소제목 — 규칙과 묶음 제목(`### `)만 둔다")
             elif not l.startswith(("   ", "\t")):
                 errs.append(f"{p}:{j}: 규칙 세부가 들여쓰지 않음")
     for i, l in enumerate(lines, 1):
@@ -142,7 +154,7 @@ def warn_quotes(p, warns):
     """규칙 문서에 붙은 「(사용자 날짜 …」 근거 괄호를 경고한다 — 일할 때 매번 읽는 글이 늘고 뜻은 규칙 문장에 있어야 한다."""
     for i, l in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
         if QUOTE.search(l):
-            warns.append(f"{p}:{i}: 규칙 문장에 사용자 원문 괄호 — 뜻은 문장에 담고 원문 · 날짜는 지침/근거.md로(CLAUDE.md 3절)")
+            warns.append(f"{p}:{i}: 날짜 달린 사용자 원문 괄호 — 날짜 · 경위는 지침/근거.md로 옮기되, 그 원문이 기준을 가장 잘 담으면 날짜 없이 규칙 안에 짧게 인용하고 막으려던 실패의 모양 · 크기는 규칙 문장에 남긴다(CLAUDE.md 3절)")
 
 
 def check_refs(guide_dir, errs):
@@ -284,7 +296,10 @@ def selftest():
     check("없는 공통 규칙을 가리킴", sub(D, "- 한 줄", "- C-7을 본다"), "없는 규칙 C-7")
     check("끊긴 링크", sub(D, "[공통](공통.md)", "[공통](없음.md)"), "끊긴 링크 없음.md")
     check("백틱 안 링크 꼴은 보기 글", sub(D, "- 한 줄", "- `[열기](blob)` 꼴"), None)
-    check("반드시 안 소제목", sub(D, "2. **D-2.", "### 이론\n2. **D-2."), "안 소제목")
+    check("반드시 안 묶음 제목(### )은 통과 · 번호는 묶음을 건너 이어짐", sub(D, "2. **D-2.", "### 화면\n2. **D-2."), None)
+    check("반드시 안 다른 소제목(#### )은 오류", sub(D, "2. **D-2.", "#### 이론\n2. **D-2."), "안 소제목")
+    check("규칙 없는 묶음 제목은 오류", sub(D, "## 길", "### 빈 묶음\n\n## 길"), "묶음 「빈 묶음」 아래에 규칙이 없음")
+    check("묶음 제목이 있어도 판정 대상 규칙은 같음", lambda: (sub(D, "1. **D-1.", "### 처음\n1. **D-1.")(), sub(D, "2. **D-2.", "### 둘째\n2. **D-2.")()), None)
     check("없는 백틱 경로", sub(D, "`workspace/README.md`", "`workspace/없는.md`"), "없는 경로 workspace/없는.md")
     check("CLAUDE.md의 끊긴 경로", sub("CLAUDE.md", "`workspace/README.md`", "`workspace/옛.md`"), "CLAUDE.md:1: 없는 경로")
     check("AGENTS.md의 끊긴 링크", sub("AGENTS.md", "(workspace/README.md)", "(workspace/옛.md)"), "AGENTS.md:1: 끊긴 링크")
@@ -308,11 +323,15 @@ def selftest():
     check("다른 지침이 둘째 영상 파일의 규칙을 가리켜도 있는 규칙", sub(D, "- 한 줄", "- 영상 V-4를 본다"), None)
     check("영상 일에 없는 규칙을 가리킴", sub(D, "- 한 줄", "- 영상 V-5를 본다"), "없는 규칙 V-5")
     check("지침 규칙 문장의 사용자 원문 괄호는 경고", sub(D, "- 한 줄", "- 한 줄(사용자 2026-12-06 「원문」)"), None, warn="사용자 원문 괄호")
-    check("CLAUDE.md의 사용자 원문 괄호도 경고", sub("CLAUDE.md", "`작업/촬영/`", "`작업/촬영/`(사용자 2026-12-06 「원문」)"), None, warn="CLAUDE.md:1: 규칙 문장에 사용자 원문 괄호")
+    check("CLAUDE.md의 사용자 원문 괄호도 경고", sub("CLAUDE.md", "`작업/촬영/`", "`작업/촬영/`(사용자 2026-12-06 「원문」)"), None, warn="CLAUDE.md:1: 날짜 달린 사용자 원문 괄호")
     check("나눈 영상 파일도 절이 넷", sub(f"{GUIDES}/영상_이론.md", "## 자료", "## 기타"), "영상_이론.md: 절이 정확히")
     write_all()
     ids = rule_ids(g, "덱")
     cases.append(("판정 대상 = 그 일 규칙 + 공통 규칙", ids == ["D-1", "D-2", "C-1", "C-2"], ids))
+    (g / "덱.md").write_text(doc("덱").replace("1. **D-1.", "### 처음\n1. **D-1.").replace("2. **D-2.", "### 둘째\n2. **D-2."), encoding="utf-8")
+    ids = rule_ids(g, "덱")
+    cases.append(("묶음 제목이 있어도 판정 대상 = D-1 · D-2 + 공통", ids == ["D-1", "D-2", "C-1", "C-2"], ids))
+    write_all()
     ids = rule_ids(g, "영상")
     cases.append(("영상 판정 대상 = 세 파일의 규칙 + 공통 규칙", ids == ["V-1", "V-2", "V-3", "V-4", "C-1", "C-2"], ids))
     ids = list(rule_texts(g, "영상", ("영상", "영상_실습")))
