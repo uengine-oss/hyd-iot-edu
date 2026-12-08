@@ -61,6 +61,12 @@ export const LABS = {
  // resetLab은 output/을 지우므로 첫 구간(결과 화면) 전에 녹화 밖에서 python run.py design을 다시 돌린다. 요청 구간을 다시 찍으려면 _3장끝/의 features를 되돌려 놓는다.
  ws: {dir: 'D:/HYD-Practice/wsp-c9e8ebbb/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 6, cues: '통합_02_샘플5분_큐.json', readme: false},
  p308: {dir: 'D:/HYD-Practice/p308p-f1a55b73/work-card-lab', zip: OUT + '실전반/실습/03회차/랩/work-card-lab.zip', features: 10, cues: '실전_03_08_작업카드_큐.json'},
+ // ca · cj = 새 3회차 05 · 06(통합반), xa · xj = 실전반이 그 끝에 얹는 단계(편 폴더 합성/통합_03_05 · 통합_03_06 · 실전_03_05덧 · 실전_03_06덧). 랩은 v11 학생 ZIP(작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v11)이고,
+ // 랩 안정화를 마쳐 산출물에 넣을 때 zip을 그 자리로 고친다(바이트가 바뀌면 새 폴더에 풀어 dir도). 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
+ ca: {dir: 'D:/HYD-Practice/cap-87f98eff/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v11/통합반-criteria/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false},
+ cj: {dir: 'D:/HYD-Practice/cjp-d24813e4/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v11/통합반-judge/judgement-lab.zip', features: 6, cues: '통합_03_06_판단기능_큐.json', readme: false},
+ xa: {dir: 'D:/HYD-Practice/xap-d9f21e75/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v11/실전반-criteria/action-criteria-lab.zip', features: 4, cues: '실전_03_05덧_팬SOP더하기_큐.json', readme: false},
+ xj: {dir: 'D:/HYD-Practice/xjp-f2fe6d92/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v11/실전반-judge/judgement-lab.zip', features: 6, cues: '실전_03_06덧_다음경보_큐.json', readme: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
