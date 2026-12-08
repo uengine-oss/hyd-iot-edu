@@ -296,13 +296,16 @@ def probe_of(ffmpeg):
 
 def pieces(probe, video, rows, total):
     """장 구획마다 [시작, 끝) 초. 강조 전 영상은 강의영상.py가 장 조각을 이어 붙인 것이라 장마다 키프레임에서 시작한다 —
-    시간표의 시작(초 아래 버림)부터 1초 안의 마지막 키프레임이 그 장의 시작이다(장 안의 키프레임은 25초 뒤 · 간지 넘김뿐)."""
+    시간표의 시작(초 아래 버림)부터 1초 안의 마지막 키프레임이 그 장의 시작이다(장 안의 키프레임은 25초 뒤 · 간지 넘김뿐).
+    장바꿔끼우기.py가 넘기는 강조 후 영상은 다음 장 그림이 장 경계 약 0.1초 앞에서 뜨므로, 경계가 정수 초 바로 뒤면 그 키프레임이
+    버림한 시작보다 앞에 온다(통합2 02편 45장: 시작 2116초 · 키프레임 2115.93초) — 그래서 창의 앞쪽을 0.15초 둔다.
+    창 안에서 가장 늦은 키프레임을 고르므로, 앞쪽을 넓혀도 예전 창에서 찾던 장의 결과는 그대로다."""
     out = subprocess.run([probe, "-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey", "-show_entries", "frame=pts_time",
                           "-of", "csv=p=0", str(video)], capture_output=True, text=True).stdout
     keys = sorted(float(x) for x in re.findall(r"\d+\.\d+", out))
     starts = []
     for first, s, _ in rows:
-        hit = [k for k in keys if s - 0.05 <= k < s + 1.05]
+        hit = [k for k in keys if s - 0.15 <= k < s + 1.05]
         if not hit: stop(f"{first}장: 시간표 시작 {s}초에서 1초 안에 키프레임이 없다 — 강의영상.py가 만든 강조 전 영상인지 본다")
         starts.append(max(hit))
     starts[0] = 0.0
