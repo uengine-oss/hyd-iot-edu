@@ -114,8 +114,8 @@ def lines(blocks):
                 out.append(f'- {b["title"]}')
             shown = [[text_of(v) for v in row] for row in b['rows']]
             widths = [min(28, max([width(c)] + [width(r[i]) for r in shown])) for i, c in enumerate(b['columns'])]
-            for row in [b['columns']] + shown:
-                out.append('  ' + ' | '.join(pad(v[:40], w) for v, w in zip(row, widths)))
+            for row in [b['columns']] + shown:   # 긴 칸은 줄이되 끝에 「…」를 달아, 잘린 글을 다 쓴 글로 읽지 않게 한다(전문은 결과 화면)
+                out.append('  ' + ' | '.join(pad(v if len(v) <= 40 else v[:39] + '…', w) for v, w in zip(row, widths)))
             if b.get('note'):
                 out.append(f'  ({b["note"]})')
         elif kind == 'card':

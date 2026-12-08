@@ -197,7 +197,7 @@ def send(body, conf):
         raise Stop(f'요청을 보내지 못했습니다({error.code}): {_reason(error)}.')
     except (urllib.error.URLError, TimeoutError) as error:
         raise Stop(f'모델 서버에 닿지 못했습니다({getattr(error, "reason", error)}). 네트워크와 .env의 접속 주소(OPENAI_BASE_URL)를 보고, '
-                   '첫 요청이면 서버가 준비되는 데 1분쯤 걸리므로 1분 뒤 다시 실행합니다.')
+                   '첫 부탁이면 서버가 준비되는 데 1분쯤 걸리므로 1분 뒤 다시 실행합니다.')
 
 
 def write_request(digest, messages):
@@ -221,15 +221,15 @@ def ask(request, again=False):
     good = [(p, d) for p, d in same if usable(d)]
     sent_same = [d for _, d in same if d.get('method') == SENT]
     if good and not again:
-        return answer(*good[-1], '같은 요청의 응답 기록을 씁니다')
+        return answer(*good[-1], '같은 부탁의 응답 기록을 씁니다')
     if len(sent_same) >= MAX_SAME and (again or same):
         if good:
-            return answer(*good[-1], f'같은 요청은 {MAX_SAME}번까지 보냅니다 — 이미 {len(sent_same)}번 보냈으므로 마지막 응답 기록을 씁니다')
-        raise Stop(f'같은 요청을 이미 {len(sent_same)}번 보냈지만 쓸 내용이 있는 답을 받지 못했습니다(기록: {", ".join(p.name for p, _ in same)}). '
-                   '더 보내지 않습니다 — 요청 글이나 조각을 바꿔 다시 보냅니다.')
+            return answer(*good[-1], f'같은 부탁은 {MAX_SAME}번까지 보냅니다 — 이미 {len(sent_same)}번 보냈으므로 마지막 응답 기록을 씁니다')
+        raise Stop(f'같은 부탁을 이미 {len(sent_same)}번 보냈지만 쓸 내용이 있는 답을 받지 못했습니다(기록: {", ".join(p.name for p, _ in same)}). '
+                   '더 보내지 않습니다 — 부탁 글이나 조각을 바꿔 다시 보냅니다.')
     if not conf['LLM_API_KEY']:
         path = write_request(digest, messages)
-        raise Stop(f'키가 없어 요청을 보내지 않았습니다. 보낼 글을 {path.relative_to(HERE).as_posix()}에 남겼습니다.\n'
+        raise Stop(f'키가 없어 부탁을 보내지 않았습니다. 보낼 글을 {path.relative_to(HERE).as_posix()}에 남겼습니다.\n'
                    f'키 없이 이 한 조각만 받아 보려면: 그 글을 이 폴더를 모르는 채팅에 붙여 보내고, 받은 답을 `{CLIENT_COMMAND} --paste {digest} --model <채팅 화면의 모델 이름>`으로 남긴 뒤 '
                    '같은 코드를 다시 실행합니다.\n'
                    '키를 받았으면 .env의 LLM_API_KEY= 뒤에 붙여 넣어 저장하고 다시 실행합니다.', 2)
@@ -240,7 +240,7 @@ def ask(request, again=False):
     if count >= MAX_SENT:
         raise Stop(f'{relative(RECORDS)}/에 모델 서버로 보낸 기록이 {count}개라 비용을 지키는 이 폴더의 안내용 상한 {MAX_SENT}개에 닿았습니다. 더 보내지 않습니다. '
                    '같은 요청을 되풀이하는 코드가 있는지, 조각을 더 크게 묶을 수 있는지 봅니다.')
-    print(f'수업 모델에 요청을 보냅니다(요청 해시 {digest}, 이 폴더 기록 {count + 1}번째 · 안내용 상한 {MAX_SENT}개) — 첫 요청은 1분쯤 걸릴 수 있습니다.')
+    print(f'수업 모델에 부탁을 보냅니다(요청 해시 {digest}, 이 폴더 기록 {count + 1}번째 · 안내용 상한 {MAX_SENT}개) — 첫 부탁은 1분쯤 걸릴 수 있습니다.')
     raw = send(body, conf)
     mark = mark or folder_mark()
     choice = (raw.get('choices') or [{}])[0]
@@ -260,7 +260,7 @@ def ask(request, again=False):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
     if not ok:
         print(f'경고: 받은 답에 쓸 내용이 없습니다({data["note"]}). 기록은 {path.relative_to(HERE).as_posix()}에 남기되 다시 쓰지 않습니다. '
-              f'같은 요청을 다시 실행하면 한 번 더 보내고(같은 요청은 {MAX_SAME}번까지), 그래도 같으면 요청 글이나 조각을 바꿉니다.')
+              f'같은 부탁을 다시 실행하면 한 번 더 보내고(같은 부탁은 {MAX_SAME}번까지), 그래도 같으면 부탁 글이나 조각을 바꿉니다.')
     elif finish == 'length':
         print(f'경고: 요청 해시 {digest}의 답이 길이 상한({MAX_TOKENS}토큰)에서 잘려 끝까지 오지 않았습니다. 이 도구는 다시 보내지 않습니다 — '
               '이 조각을 더 작게(예: 절차마다) 나눠 새 요청으로 보내세요(새 요청은 안내용 상한에 셉니다).')
