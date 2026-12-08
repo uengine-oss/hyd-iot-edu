@@ -1,10 +1,11 @@
-"""언제: 실습 흐름 초안(md)을 사용자 확인용 HTML 한 장으로 만들 때(코딩랩 길 3의 흐름 HTML · 도구 실습의 장면 차례표). 글은 바꾸지 않고 모양만 바꾼다.
+"""언제: 실습 흐름 초안(md)을 사용자 확인용 HTML 한 장으로 만들 때(코딩랩 길 3의 흐름 HTML · 도구 실습의 장면 차례). 글은 바꾸지 않고 모양만 바꾼다.
 
     <py> workspace/강의제작/제작도구/검사/초안html.py <초안.md> <나갈.html> [--접기 5,6,7,8,9]
 
 - `## N.` 절은 카드 하나가 된다. `--접기`에 적은 번호의 절은 접어 둔다(제목을 누르면 펼쳐진다).
 - 카드마다 끝에 「좋음 · 다시」 단추와 메모 칸을 단다(공통 C-5 — 확인 페이지는 판단할 것과 단추 · 메모 칸만). 고른 것과 메모는 그 브라우저에 남고, 맨 아래 「의견 모아 복사」가 절마다 한 줄로 모아 클립보드에 담는다.
-- 읽는 꼴: `#` · `##` · `###` 제목, 문단, `- ` 목록(들여 쓴 `- `는 한 단 아래), `1. ` 번호 목록, 표(`|`), `> ` 인용 상자(학생이 보낼 요청문 · 물어볼 말을 글과 떼어 보이는 칸 — 잇단 `> ` 줄이 한 상자), **굵게**, `코드`.
+- 읽는 꼴: `#` · `##` · `###` 제목, 문단, `- ` 목록(들여 쓴 `- `는 한 단 아래), `1. ` 번호 목록, 표(`|`), `> ` 인용 상자(학생이 보낼 요청문 · 물어볼 말을 글과 떼어 보이는 칸 — 잇단 `> ` 줄이 한 상자), `→ `로 여는 문단(결과 한 줄 — 무엇이 생기고 무엇을 보게 되나), `::: 접기 <제목>` 줄부터 `:::` 줄까지(그 자리에서 접는 긴 전문 — 닫는 `:::`이 없으면 멈춘다), **굵게**, `코드`.
+- 이야기 꼴(코딩랩 길 3 · 영상_실습 길 13): 실습은 오늘의 목표 문단으로 열고, 단계마다 `### N. 무엇을 하려고 — 굵은 한 줄` → `> 「학생이 보낼 요청문」`(포털은 「이렇게 눌러 · 물어 · 바꿔 본다」) → `→ 무엇이 생기고 무엇을 보게 되나`로 이어 쓴다. 칸 이름을 단 표로 쓰지 않는다.
 - 모르는 꼴의 줄을 만나면 조용히 버리지 않고 파일:줄을 들고 멈춘다.
 """
 import argparse
@@ -37,6 +38,9 @@ ul>li{margin:3px 0}
 strong{color:#0b3d91}
 blockquote{margin:8px 0 10px;padding:9px 14px;background:#f1f6ff;border-left:4px solid #4a7bd0;border-radius:6px;color:#1f2328}
 blockquote p{margin:4px 0}
+p.result{margin:6px 0 16px;padding:6px 12px;background:#f0fbf3;border-left:4px solid #1a7f37;border-radius:6px}
+details.fold{margin:10px 0;border:1px solid #d0d7de;border-radius:8px;padding:2px 12px;background:#fafbfc}
+details.fold>summary{cursor:pointer;color:#57606a;font-weight:600;padding:6px 0}
 .vote{border-top:1px dashed #d0d7de;margin-top:14px;padding-top:10px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
 .vote button{font:inherit;font-size:14px;padding:4px 14px;border:1px solid #8c959f;border-radius:6px;background:#fff;cursor:pointer}
 .vote button.on[data-v="좋음"]{background:#dafbe1;border-color:#1a7f37;color:#1a7f37;font-weight:700}
@@ -146,6 +150,15 @@ def blocks(lines, path, start):
                 i += 1
             html_list.extend('</ul>' for _ in range(depth))
             out.append('<ul>' + ''.join(html_list) + '</ul>')
+        elif line.startswith('::: 접기'):
+            title, body, i = line[len('::: 접기'):].strip() or '전문 펼치기', [], i + 1
+            while i < len(lines) and lines[i].strip() != ':::':
+                body.append(lines[i])
+                i += 1
+            if i == len(lines):
+                sys.exit(f'{path}:{no}: 「::: 접기」를 닫는 「:::」 줄이 없다')
+            out.append(f'<details class="fold"><summary>{inline(title)}</summary>\n{blocks(body, path, no + 1)}\n</details>')
+            i += 1
         elif line.startswith('>'):
             paras = [[]]   # 빈 `>` 줄은 상자 안 문단 나눔
             while i < len(lines) and lines[i].startswith('>'):
@@ -158,10 +171,12 @@ def blocks(lines, path, start):
             sys.exit(f'{path}:{no}: 절 안에 다른 단의 제목이 있다 — {line[:40]}')
         else:
             para = []
-            while i < len(lines) and lines[i].strip() and not re.match(r'^(#|\||>|- |  - |\d+\.\s)', lines[i]):
+            while i < len(lines) and lines[i].strip() and not re.match(r'^(#|\||>|- |  - |\d+\.\s|::: )', lines[i]):
                 para.append(lines[i].strip())
                 i += 1
-            out.append(f'<p>{inline(" ".join(para))}</p>')
+            text = ' '.join(para)
+            cls = ' class="result"' if text.startswith('→ ') else ''   # 결과 한 줄
+            out.append(f'<p{cls}>{inline(text)}</p>')
     return '\n'.join(out)
 
 
