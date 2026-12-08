@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 510" width="1200" height="510">
+<g transform="translate(0 24)">
+<rect x="30.0" y="99.0" width="440" height="62" rx="16" ry="16" fill="#F3F6F9" stroke="#D3D9E1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="550.0" y="99.0" width="610" height="62" rx="20" ry="20" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 478.0,130.0 L 533.6,130.0" stroke="#13294B" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="542.0,130.0 531.4,135.6 531.4,124.4" fill="#13294B" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="30.0" y="177.0" width="440" height="62" rx="16" ry="16" fill="#F3F6F9" stroke="#D3D9E1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="550.0" y="177.0" width="610" height="62" rx="20" ry="20" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 478.0,208.0 L 533.6,208.0" stroke="#13294B" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="542.0,208.0 531.4,213.6 531.4,202.4" fill="#13294B" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="30.0" y="255.0" width="440" height="62" rx="16" ry="16" fill="#F3F6F9" stroke="#D3D9E1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="550.0" y="255.0" width="610" height="62" rx="20" ry="20" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 478.0,286.0 L 533.6,286.0" stroke="#13294B" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="542.0,286.0 531.4,291.6 531.4,280.4" fill="#13294B" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="30.0" y="333.0" width="440" height="62" rx="16" ry="16" fill="#F3F6F9" stroke="#D3D9E1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="550.0" y="333.0" width="610" height="62" rx="20" ry="20" fill="#FFFFFF" stroke="#13294B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 478.0,364.0 L 533.6,364.0" stroke="#13294B" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="542.0,364.0 531.4,369.6 531.4,358.4" fill="#13294B" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
