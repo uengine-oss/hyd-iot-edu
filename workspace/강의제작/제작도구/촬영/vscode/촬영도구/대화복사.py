@@ -17,14 +17,14 @@
               녹화 폴더는 그 뒤 답이 고친 판이므로, 그 지점의 답을 받은 구간 take의 사본을 준다
   --마른      아무것도 쓰지 않고 할 일과 검사 결과만 보인다
   --연습자리  연습 폴더 자리(기본 동기화.py PRACTICE)를 바꾸고 작업 폴더 자리 검사를 건너뛴다 — 자가시험이 저장소 밖 임시 자리에서 돌 때만 쓴다(부탁시험.mjs --자가시험)
-하는 일: 기록 줄을 지점의 task_complete까지 옮기며 대화 id를 새 id(uuid7)로, 원래 폴더 경로를 시험 폴더 경로로 바꾼다. 경로는 글 안에 나오는 꼴(\\ 하나 · \\ 둘 · /, file:///,
-  마크다운 링크의 /D:/…) 그대로 구분자와 드라이브 글자의 대소문자를 지켜 바꾼다(값과 키 모두). 바꿀 것이 없는 줄은 글자 그대로 둔다(다시 써도 바이트가 같은 꼴이다 — 압축 JSON, 한글 그대로).
+하는 일: 기록 줄을 지점의 task_complete까지 옮기며 대화 id를 새 id(uuid7)로, 원래 폴더 경로를 시험 폴더 경로로 바꾼다. 경로는 글 안에 나오는 꼴(\\ 하나 · \\ 둘 · /, file:///와 그 안에서 마디마다 퍼센트 인코딩한 꼴(한글 폴더
+  이름 — Codex 명령 기록의 cwd 「file:///D:/HYD-Practice/2026-12-08_%ED%86%B5…」), 마크다운 링크의 /D:/…) 그대로 구분자와 드라이브 글자의 대소문자를 지켜 바꾼다(값과 키 모두). 바꿀 것이 없는 줄은 글자 그대로 둔다(다시 써도 바이트가 같은 꼴이다 — 압축 JSON, 한글 그대로).
   새 기록은 <계정>/sessions/<오늘>/rollout-<지금>-<새 id>.jsonl이고, <시험 이름>/대화복사.json = {id, 계정, 기록, 원래, 원래계정, 지점, 답수, 폴더, 랩, 덮기, 앞, 만든때, 답}.
 멈추는 때(파일 · 줄을 댄다): 대화를 못 찾거나 여럿 · 첫 줄이 session_meta가 아님 · 지점이 범위 밖 · 시험 계정이 무료이거나 요금제를 모름 · 시험 이름 폴더가 있거나 자리가 틀림 ·
   시험 폴더 경로의 한 마디가 r · n · t · b · f · v · u · x · 0으로 시작함(Codex가 경로를 \\ 하나로 적으면 「\\r」 같은 꼴이 글자 이스케이프로 읽혀 파일을 못 찾았다 —
-  rehearsal-v84b 시험 turn01, 녹화 폴더 wdp-…에는 없던 막힘) · 바꾼 뒤에도 원래 폴더 경로 · 원래 폴더의 다른 이름 마디 · 원래 id가 한 줄이라도 남음(URL 인코딩처럼 이 도구가
-  모르는 꼴) · 랩 폴더 · 덮기 폴더가 없음 · --앞의 턴 기록 · 보내기 전 사본이 없거나 그 턴의 부탁을 그 대화에서 하나로 찾지 못함.
-자가시험: 같은 명령에 --자가시험 하나만 주면, 저장소 밖 임시 자리에 흉내 계정(무료 · 유료)과 흉내 기록(경로 꼴 다섯 · 끝난 답 셋) · 흉내 리허설 턴 기록을 만들어
+  rehearsal-v84b 시험 turn01, 녹화 폴더 wdp-…에는 없던 막힘) · 바꾼 뒤에도 원래 폴더 경로 · 원래 폴더의 다른 이름 마디 · 원래 id가 한 줄이라도 남음(file:/// 밖의 URL 인코딩처럼
+  이 도구가 모르는 꼴) · 랩 폴더 · 덮기 폴더가 없음 · --앞의 턴 기록 · 보내기 전 사본이 없거나 그 턴의 부탁을 그 대화에서 하나로 찾지 못함.
+자가시험: 같은 명령에 --자가시험 하나만 주면, 저장소 밖 임시 자리에 흉내 계정(무료 · 유료)과 흉내 기록(경로 꼴 여섯 · 끝난 답 셋) · 흉내 리허설 턴 기록을 만들어
   두 길의 복사와 일부러 깨뜨린 입력을 돌린다(Codex를 부르지 않는다).
 """
 import datetime
@@ -34,6 +34,7 @@ import shutil
 import sys
 import tempfile
 import uuid
+from urllib.parse import quote
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -106,15 +107,25 @@ def path_pattern(drive, segs):
     return re.compile(r'(?P<d>' + re.escape(drive) + r'):' + sep + r'(?P=s)'.join(re.escape(s) for s in segs) + r'(?![\w\-]|\.\w)', re.IGNORECASE)
 
 
+def encoded_pattern(drive, segs):
+    # file:/// 안의 경로는 마디마다 퍼센트 인코딩된다(한글 마디 — 연습 폴더 자리의 작업 폴더 이름). 구분자는 / 하나, 16진 글자는 대소문자 무시
+    return re.compile(r'(?<=file:///)(?P<d>' + re.escape(drive) + r'):/' + '/'.join(re.escape(quote(s, safe='')) for s in segs) + r'(?![\w\-%]|\.\w)', re.IGNORECASE)
+
+
 def make_replacer(src, dst):
+    """[(바꿀 패턴, 바꿀 함수) …] — 그대로 쓴 꼴과 file:/// 안의 퍼센트 인코딩 꼴."""
     sd, ss = parts_of(src)
     dd, ds = parts_of(dst)
-    pat = path_pattern(sd, ss)
+
+    def drive(m):
+        return dd.lower() if m.group('d').islower() else dd.upper()
 
     def repl(m):
-        d = dd.lower() if m.group('d').islower() else dd.upper()
-        return d + ':' + m.group('s') + m.group('s').join(ds)
-    return pat, repl
+        return drive(m) + ':' + m.group('s') + m.group('s').join(ds)
+
+    def repl_encoded(m):
+        return drive(m) + ':/' + '/'.join(quote(s, safe='') for s in ds)
+    return [(path_pattern(sd, ss), repl), (encoded_pattern(sd, ss), repl_encoded)]
 
 
 def walk(v, fn):
@@ -257,17 +268,19 @@ def plan(args):
         if not c.is_dir():
             stop(f'--덮기 폴더가 없다: {c}')
     new_id = str(uuid.uuid7())
-    pat, repl = make_replacer(src_cwd, str(test))
+    replacers = make_replacer(src_cwd, str(test))
 
     def fix(s):
-        return pat.sub(repl, s).replace(old_id, new_id)
+        for pat, repl in replacers:
+            s = pat.sub(repl, s)
+        return s.replace(old_id, new_id)
     out, changed = [], 0
     for i, (line, r) in enumerate(zip(lines[:cut + 1], rows[:cut + 1]), 1):
         r2 = walk(r, fix)
         if r2 != r:
             changed += 1
             line = json.dumps(r2, ensure_ascii=False, separators=(',', ':'))
-        left = [w for w in (old_id, token) if w and w.lower() in line.lower()] + (['원래 폴더 경로'] if pat.search(line) else [])
+        left = [w for w in (old_id, token) if w and w.lower() in line.lower()] + (['원래 폴더 경로'] if any(p.search(line) for p, _ in replacers) else [])
         if left:
             j = line.lower().find((left[0] if left[0] != '원래 폴더 경로' else ssegs[-1]).lower())
             stop(f'{src_file}:{i}: 바꾼 뒤에도 {left}가 남았다 — 이 도구가 모르는 꼴(URL 인코딩 등)이다: …{line[max(0, j - 60):j + 60]}…')
@@ -392,7 +405,8 @@ def selftest():
         rows = [{'type': 'session_meta', 'payload': {'id': old, 'session_id': old, 'cwd': f, 'originator': 'codex_vscode'}},
                 {'type': 'event_msg', 'payload': {'type': 'task_started'}},
                 ask('# AGENTS.md instructions for ' + w), ask('첫 부탁'),
-                {'type': 'turn_context', 'payload': {'cwd': w, 'note': 'mkdir:"' + w.replace('\\', '\\\\') + '"', 'link': '[x](/' + s + '/app/x.csv)', 'uri': 'file:///' + s}},
+                {'type': 'turn_context', 'payload': {'cwd': w, 'note': 'mkdir:"' + w.replace('\\', '\\\\') + '"', 'link': '[x](/' + s + '/app/x.csv)', 'uri': 'file:///' + s,
+                                                  'uri_enc': 'file:///' + s[:3] + quote(s[3:])}},
                 {'type': 'event_msg', 'payload': {'type': 'item_completed', 'thread_id': old, 'changes': {w + '\\app\\x.csv': {'type': 'update'}}}},
                 {'type': 'event_msg', 'payload': {'type': 'task_complete', 'last_agent_message': '첫 답'}},
                 ask('둘째 부탁'),
@@ -420,6 +434,8 @@ def selftest():
         check(got[4]['payload']['note'] == 'mkdir:"' + tw.replace('\\', '\\\\') + '"', '\\ 둘 꼴')
         check(got[4]['payload']['link'] == '[x](/' + tw.replace('\\', '/') + '/app/x.csv)', '마크다운 /D:/ 꼴')
         check(got[4]['payload']['uri'] == 'file:///' + tw.replace('\\', '/'), 'file:/// 꼴')
+        tu = tw.replace('\\', '/')
+        check('%' in quote(tu[3:]) and got[4]['payload']['uri_enc'] == 'file:///' + tu[:3] + quote(tu[3:]), 'file:/// 안의 퍼센트 인코딩 꼴(한글 마디)')
         check(got[5]['payload']['thread_id'] == P['new_id'], '다른 줄의 id')
         check(list(got[5]['payload']['changes']) == [tw + '\\app\\x.csv'], '키로 쓴 경로(고친 파일 목록)')
         check(got[8]['payload']['last_agent_message'] == '둘째 답 — ' + tw + '\\app', '답 글 속 경로')
