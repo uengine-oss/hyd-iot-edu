@@ -16,6 +16,8 @@ v92 — 멈춤 ② 시험에서 고친 판: 공통 규칙 다섯째 줄(PowerShe
 v101 — 두 랩의 실행기만(가이드 · 빈 표는 v99 · v100과 같은 바이트, 2026-12-08 감독 지시): 표(머리 줄 · 설명 줄 · 값 칸)나 쿼리 파일 어디든 한글은 없고 ?가 이어진
 자리가 있으면 「한글이 ?로 바뀌어 저장됐어요」를 그 파일:줄과 함께 내고 멈춘다(design.broken_korean — v92의 머리 줄 검사를 합침). 06-2 · 06-2덧 녹화에서 Codex가 기대 답 본문을
 파이프로 붙여 깨뜨렸는데, 머리 줄만 보던 실행기는 그 표로도 돌아 짝 없는 기대 답만 나란히 보였다.
+v102 — 공통 규칙 다섯째 줄만(project_layout.AI_RULES, 2026-12-08 감독 지시 — 모든 랩 공통): 「파일을 만들거나 고칠 때는 파일 편집 도구로 쓰고, 파이프로 넘겨 쓰지
+않는다」. 옛 문장(파이썬 코드는 파일로 써서 실행하거나 python -c로)은 3회차 시험에서 같은 부탁 넷 가운데 셋이 어겼다. 실행기 · 가이드 · 빈 표는 v101과 같다.
 v100 — 그래프 랩 가이드 글만(07 녹화 2026-12-08, 랩 폴더는 v98과 같은 바이트 · 설계 랩은 v99 그대로): 06 그림 쿼리가 관계에도 변수를 붙여 돌려받는다
 (`RETURN a, r1, c, r2, s`) — 이 판 Neo4j Browser는 결과 노드 사이 관계를 저절로 잇지 않아(설정 autoConnectResultNodes 기본 꺼짐) 노드만 돌려받으면 선 없는 점만 그렸다.
 v99 — 설계 랩 가이드 글만(감독 멈춤 ③ 판정 2026-12-08, 랩 폴더는 v98과 같은 바이트 · 그래프 랩은 v98 그대로): 07 PICK에 이름 꼴의 까닭(질문 1 때 지은 것과
@@ -43,8 +45,8 @@ from project_layout import errors
 import session2_design_lab as DL
 import session2_graph_lab as GL
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v101-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v101-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v102-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v102-practical')}
 LABS = {'ontology': DL.build, 'graph': GL.build}
 WORK = ROOT / '작업/검사/session2-projects'      # --apply가 사본을 짓는 자리(끝나면 지운다)
 
