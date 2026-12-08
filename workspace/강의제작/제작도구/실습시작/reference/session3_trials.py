@@ -37,6 +37,14 @@ LOG = []
 
 BROKEN_NO_MATCH_ALLOWS = REF.JUDGE.replace(
     "if d['결정'] == '지금 해도 되나' and not chosen:", "if False:")
+PER_DECISION = REF.JUDGE + '''
+
+_one = judge
+
+
+def judge(sop, facts, decisions, rules):
+    return {d['결정']: _one(sop, facts, [d], [r for r in rules if r['결정'] == d['결정']]) for d in decisions}
+'''
 BROKEN_ALLOW_WINS = REF.JUDGE.replace(
     "chosen = [r for r in matched if r['판정'] == '제외'][:1] or matched[:1]",
     "chosen = [r for r in matched if r['판정'] == '허용'][:1] or matched[:1]")
@@ -112,6 +120,11 @@ def lab05(out):
     for where in ('sop_table.csv:', 'rules.csv:'):
         assert where in broken, ('05_3', where, broken[:1200])
     assert broken.count(' — ') >= 4 and '넣을 수 없는 줄이 4곳' in broken, ('05_3 알림 넷', broken[:1200])
+    # PowerShell 파이프로 쓴 표 — 한글이 ?로 바뀐 파일은 그 까닭과 함께 멈춘다(가이드 부탁 시험에서 Codex가 이렇게 썼다)
+    cases = (f / 'app/features/expected_cases.csv').read_text(encoding='utf-8')
+    put(f / 'app/features/expected_cases.csv', cases.encode('ascii', 'replace').decode('ascii'))
+    garbled = run(f, out=out, label='05_4_물음표로깨진표', code=1)
+    assert 'expected_cases.csv:1 한글이 「?」로 바뀌어' in garbled and '파이프' in garbled, ('05_4', garbled[:800])
 
 
 def lab06(out):
@@ -149,6 +162,11 @@ def lab06(out):
     put(features / 'expected_cases.csv', cases)
     for n, t in base.items():
         put(features / n, t)
+
+    # 결정마다 따로 판정을 내는 판정 기능 — 꼴이 다르다고 빠진 칸과 받은 칸을 알리고 멈춘다(가이드 부탁 시험에서 Codex가 이렇게 만들었다)
+    put(features / 'judge.py', PER_DECISION)
+    split = run(f, 'test', out=out, label='06_결정마다따로낸판정', code=1)
+    assert '빠진 칸: 판정 · 감점액' in split and '받은 칸: 지금 해도 되나 · 불리한 점' in split, ('결정마다 따로', split[:1200])
 
     # 자가시험 ① — 맞는 규칙이 없을 때 허용으로 두는 판정 기능은, 제외 규칙 하나를 지운 표에서 정답 상황 대조가 어긋나야 한다
     assert BROKEN_NO_MATCH_ALLOWS != REF.JUDGE, '자가시험 판이 강사 판과 같음 — 바꿀 자리를 찾지 못함'

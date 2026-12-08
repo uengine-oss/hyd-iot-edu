@@ -51,7 +51,7 @@ def show():
             part = T.first(card, '구성_요소')
             if part:
                 users = components.get(part)
-                meta.append(f'이 SOP를 쓰는 설비: {", ".join(users)}' if users else f'구성 요소 「{part}」가 받은 설비 자료(data/plant/components.csv)에 없습니다')
+                meta.append(f'이 SOP를 쓰는 설비: {", ".join(users)}' if users else f'구성 요소 「{part}」{T.josa(part, "이가")} 받은 설비 자료(data/plant/components.csv)에 없습니다')
             blocks.append(block('card', title=f'{sop} {T.first(card, "이름")}'.strip(), meta=' · '.join(meta), rows=rows))
     if decisions or rules:
         blocks.append(block('heading', text='결정과 결정표'))

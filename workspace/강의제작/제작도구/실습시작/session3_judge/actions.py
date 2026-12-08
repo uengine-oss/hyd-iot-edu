@@ -61,9 +61,13 @@ def call_judge(sop, facts, decisions, rules):
         frame = [f for f in traceback.extract_tb(e.__traceback__) if 'features' in f.filename.replace('\\', '/')]
         at = f'app/features/judge.py:{frame[-1].lineno}' if frame else 'app/features/judge.py'
         return None, f'{at} — 판정 중 오류: {type(e).__name__}: {e}'
-    need = {'판정', '감점액', '맞은_규칙', '근거_문장', '까닭'}
-    if not isinstance(result, dict) or not need <= set(result):
-        return None, f'판정 기능이 낸 값에 {", ".join(sorted(need))}가 다 있어야 합니다 — 지금: {result!r}'[:300]
+    need = ['판정', '감점액', '맞은_규칙', '근거_문장', '까닭']
+    if not isinstance(result, dict):
+        return None, f'app/features/judge.py — 판정 기능은 조치 하나에 판정 하나를 dict로 내야 합니다(파일 머리 「내는 것」) — 지금 {type(result).__name__}'
+    missing = [k for k in need if k not in result]
+    if missing:
+        return None, (f'app/features/judge.py — 판정 기능은 조치 하나에 판정 하나를 dict로 내야 합니다(파일 머리 「내는 것」). '
+                      f'빠진 칸: {" · ".join(missing)} / 받은 칸: {" · ".join(map(str, result))}')
     return result, ''
 
 
@@ -123,17 +127,17 @@ def compare(case, cards, results, forecast, overrides):
     for line, r in rows:
         at = f'{T.short(path)}:{line}'
         if r['셈'] not in M.CALCS:
-            problems.append((at, f'셈 「{r["셈"]}」을 모릅니다 — 이 코드가 셀 줄 아는 셈: {", ".join(M.CALCS)}'))
+            problems.append((at, f'셈 「{r["셈"]}」{T.josa(r["셈"], "을를")} 모릅니다 — 이 코드가 셀 줄 아는 셈: {", ".join(M.CALCS)}'))
             continue
         value = overrides.get(r['셈'], r['환산값'])
         if str(value).strip() == '':
             other.append(r)
         elif T.number(value) is None:
-            problems.append((at, f'환산값 「{value}」이 수가 아닙니다 — 원으로 바꾸지 않을 성과면 비워 둡니다'))
+            problems.append((at, f'환산값 칸에는 1단위에 몇 원인지 수를 적습니다(원으로 바꾸지 않을 성과면 비워 둡니다) — 지금 「{value}」'))
         else:
             money.append(dict(r, 환산값=T.number(value)))
     unknown = sorted(set(overrides) - {r['셈'] for _, r in rows})
-    problems += [('python run.py --set', f'「{k}」은 compare_measures.csv의 셈 칸에 없습니다') for k in unknown]
+    problems += [('python run.py --set', f'「{k}」{T.josa(k, "은는")} compare_measures.csv의 셈 칸에 없습니다') for k in unknown]
     out = [block('heading', text='남은 후보를 원으로 견주기')]
     if problems:
         return out + [block('problems', title='견줄 성과 표에서 셀 수 없는 줄', items=problems)]
