@@ -35,17 +35,10 @@ def opt_values(args, name, many=False):
     return out
 
 
-def main(argv):
-    args = list(argv)
-    given_voice = (opt_values(args, '--목소리') or [None])[0]
-    if len(args) != 2 or any(a.startswith('--') for a in args):
-        sys.exit(__doc__.split('\n')[2] + ('\n--나눔은 없앴다 — 구간 나눔은 대본의 `구간 나눔:` 줄에 적는다' if '--나눔' in args else ''))
-    src, name = Path(args[0]), args[1]
-    out = HERE / name
-    old = json.loads(out.read_text(encoding='utf-8')) if out.exists() else None
-    if old and given_voice and given_voice != old['voice_id']:
-        sys.exit(f'{out.name}: 이 편의 목소리는 {old["voice_id"]}인데 --목소리 {given_voice}를 받았다 — 편 안에서 목소리를 바꾸지 않는다(영상 V-4)')
-    voice = old['voice_id'] if old else (given_voice or VOICE_NOW)
+def 큐목록(src, old=None, name=''):
+    """대본 → [{id, segment, text, op, chapter}](chapter는 큐가 놓인 `## N. …` 줄의 글). 흐름html.py도 이것으로 구간마다 대본의 말을 싣는다.
+    old · name은 지금 큐 파일(있으면)과 그 이름 — 구간 나눔 줄이 없는데 그 파일이 장을 나눠 두었으면 멈추는 데만 쓴다."""
+    src = Path(src)
     text_all = src.read_text(encoding='utf-8')
     if '# 촬영 본문 끝' not in text_all:
         sys.exit(f'{src}: `# 촬영 본문 끝` 줄이 없다')
@@ -55,12 +48,12 @@ def main(argv):
         sys.exit(f'{src}: `구간 나눔:` 줄이 둘 이상이다')
     splits = set(split_lines[0].split(':', 1)[1].split()) if split_lines else set()
     if not split_lines and old and any(c['segment'][:-4][-1].isalpha() for c in old['cues']):
-        sys.exit(f'{src}: 대본에 `구간 나눔:` 줄이 없는데 지금 {out.name}은 장을 구간으로 나눠 두었다 — 나눔을 대본에 적는다')
-    rows, seen, ch, bad = [], set(), None, []      # rows = (접두, 장, 큐 id, 발화)
+        sys.exit(f'{src}: 대본에 `구간 나눔:` 줄이 없는데 지금 {name}은 장을 구간으로 나눠 두었다 — 나눔을 대본에 적는다')
+    rows, seen, ch, head, bad = [], set(), None, '', []      # rows = (접두, 장, 큐 id, 발화, 조작, 장 제목)
     for n, line in enumerate(body.splitlines(), 1):
         if line.startswith('## '):
             h = CHAPTER.match(line)
-            ch = f'{int(h.group(1)):02}' if h else None
+            ch, head = (f'{int(h.group(1)):02}' if h else None), line[3:].strip()
         m = ROW.match(line)
         if not m:
             continue
@@ -73,14 +66,14 @@ def main(argv):
         if ch is None:
             sys.exit(f'{src}:{n}: 큐가 놓인 절 제목이 `## <장 번호>. …` 꼴이 아니다 — {cid}')
         seen.add(cid)
-        rows.append((pre, ch, cid, text))
+        rows.append((pre, ch, cid, text, m.group(5), head))
         bad += [f'{src}:{n}: {cid} 조작 칸의 신호 「{ph}」가 발화에 없다' for ph in re.findall(r'「([^」]+)」에서', m.group(5)) if ph not in text]
     if bad:
         sys.exit('\n'.join(bad))
     cues = []
     part = {}      # 장 → 지금 구간 글자(나눔이 있는 장만)
-    split_ch = {c for _, c, i, _ in rows if i in splits}
-    for pre, ch, cid, text in rows:
+    split_ch = {r[1] for r in rows if r[2] in splits}
+    for pre, ch, cid, text, op, head in rows:
         if ch in split_ch:
             if ch not in part:
                 part[ch] = 'a'
@@ -89,12 +82,27 @@ def main(argv):
             seg = f'{pre}-{ch}{part[ch]}.mjs'
         else:
             seg = f'{pre}-{ch}.mjs'
-        cues.append({'id': cid, 'segment': seg, 'text': text})
+        cues.append({'id': cid, 'segment': seg, 'text': text, 'op': op, 'chapter': head})
     if not cues:
         sys.exit(f'{src}: 큐 표 줄이 없다')
     missing = sorted(splits - seen)
     if missing:
         sys.exit(f'{src}: 구간 나눔의 큐가 대본에 없다 — {", ".join(missing)}')
+    return cues
+
+
+def main(argv):
+    args = list(argv)
+    given_voice = (opt_values(args, '--목소리') or [None])[0]
+    if len(args) != 2 or any(a.startswith('--') for a in args):
+        sys.exit(__doc__.split('\n')[2] + ('\n--나눔은 없앴다 — 구간 나눔은 대본의 `구간 나눔:` 줄에 적는다' if '--나눔' in args else ''))
+    src, name = Path(args[0]), args[1]
+    out = HERE / name
+    old = json.loads(out.read_text(encoding='utf-8')) if out.exists() else None
+    if old and given_voice and given_voice != old['voice_id']:
+        sys.exit(f'{out.name}: 이 편의 목소리는 {old["voice_id"]}인데 --목소리 {given_voice}를 받았다 — 편 안에서 목소리를 바꾸지 않는다(영상 V-4)')
+    voice = old['voice_id'] if old else (given_voice or VOICE_NOW)
+    cues = [{k: c[k] for k in ('id', 'segment', 'text')} for c in 큐목록(src, old, out.name)]
     data = {'voice_id': voice, 'model_id': MODEL, 'read_as': READ_AS, 'cues': cues}
     with open(out, 'w', encoding='utf-8', newline='') as f:
         f.write(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
