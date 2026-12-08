@@ -1,0 +1,142 @@
+"""통합반 3회차 두 랩(05 조치 기준 만들기 · 06 판단 기능 만들기)의 자료 — 한 곳에서 쓴다.
+
+- 매뉴얼: main의 포털 수업 문서 HM-8(it/portal/www/samples/HM-8_cooler-fan-manual.md)을 그대로 옮기고 세 곳만 고친다(MANUAL_EDITS).
+  고칠 문장이 원문에 꼭 한 번 있어야 하고, 없으면 멈춘다(원문이 바뀌면 여기도 다시 본다).
+- 설비 자료: 2회차 원자료(data_session2_design)의 표 넷 그대로 — 2회차에서 받은 같은 공장이다. 현장 메모(field_notes.md)는 2회차 몫이라 뺀다.
+- 06 경보 상황 · 업무 값: 값은 main 시스템과 같다 — 설비 모델(common/hydcommon/plant_model.py), 업무 DB 시드(it/supabase/seed.sql의
+  HYD-01 생산 오더 · 정비 프로필). 출처가 다르면 멈춘다(check_system).
+"""
+from pathlib import Path
+import json
+import re
+
+import data_session2_design as DD
+from lab_package import system_root
+
+MANUAL = 'it/portal/www/samples/HM-8_cooler-fan-manual.md'
+MANUAL_NAME = 'manual_hm8_cooler.md'
+# (원문, 바꿀 글) — 이 공장의 매뉴얼로 읽히게(교육용 꼬리표 · 축소 기준 설명을 뺌, 공통 C-3) 하고, 8.5의 운전 모드 설명을 이론 16장 뜻에 맞춘다.
+MANUAL_EDITS = [
+    ('# 유압 파워유닛 쿨러 팬 정비 매뉴얼 (HM-8, 교육용 예시)', '# 유압 파워유닛 쿨러 팬 정비 매뉴얼 (HM-8)'),
+    ('아래 값은 교육용 가상 설비의 축소 기준이다(일반 산업 설비의 경보는 보통 80 ℃ 안팎이다). 판정은 부하 90 % 운전 중의 값으로 한다.',
+     '판정은 부하 90 % 운전 중의 값으로 한다.'),
+    ('현장에서 수동 조작이 들어와 REMOTE_MANUAL이면 원격 조치를 내리지 않는다.',
+     '운전 모드가 REMOTE_MANUAL(관제 화면에서 사람이 직접 조작하는 중)이거나 LOCAL(설비 옆 현장 패널에서 조작하는 중)이면 원격 조치를 내리지 않는다.'),
+]
+
+OPS_REQUEST = '''# 운전팀 요청 — 쿨러 성능 저하 경보 때 해도 되는 조치
+
+쿨러 성능 저하 경보가 뜨면 무엇을 해도 되는지 사람마다 판단이 다릅니다.
+같은 경보에 어떤 날은 팬을 올리고 어떤 날은 부하를 내렸고, 관제 화면에서 사람이 조작하고 있는데 원격 조치를 내리려던 일도 있었습니다.
+
+HM-8 매뉴얼(`manual_hm8_cooler.md`)의 쿨러 조치 부분을, 누가 판단해도 같은 답이 나오는 조치 기준으로 정리해 주세요.
+조치마다 어떻게 하는지와, 지금 해도 되는지를 가를 조건이 있으면 됩니다.
+'''
+
+# 06 — 경보 상황 한 장(HYD-01). 쿨러 상태는 설비 보고의 값(설비 모델의 cooler_health — 1이 깨끗한 쿨러, 작을수록 막힘).
+ALARM_CASE = {
+    '설비코드': 'HYD-01',
+    '경보': '쿨러 성능 저하',
+    '고장_유형': '쿨러 냉각 성능 상실',
+    '진단된_원인': '쿨러 핀 오염',
+    '운전_모드': '원격 자동',
+    '팬100_연속_시간': 30,
+    '지금_설정': {'팬_속도': 100, '펌프_부하': 90},
+    '유온': 62.0,
+    '유온_변화': '오르는 중',
+    '주변_온도': 25.0,
+    '쿨러_상태': 0.28,
+    '야간_정비까지_시간': 8,
+    '단위': {'팬100_연속_시간': 'h', '팬_속도': '%', '펌프_부하': '%', '유온': '℃', '주변_온도': '℃', '쿨러_상태': '1이 깨끗한 쿨러', '야간_정비까지_시간': 'h'},
+    '메모': '경보 때 팬을 최대로 올려 30시간째 버티고 있는데, 핀 오염이 더 쌓여 유온이 다시 오르고 있다.',
+}
+
+# 06 — 업무 값(HYD-01). 원 단위로 적는다(시드의 만원 값 × 10000).
+BUSINESS = [
+    ('시간당_생산량', 300, '개/시간', 'MES 생산 오더 MO-0930-0412(펌프 부하 90 % 운전)'),
+    ('시간당_생산_가치', 500000, '원/시간', 'MES 생산 오더 MO-0930-0412'),
+    ('남은_주문', 1500, '개', 'MES 생산 오더 MO-0930-0412'),
+    ('핀_세척_정지_시간', 3, '시간', 'CMMS 정비 기준(HYD-01)'),
+    ('핀_세척_작업비', 400000, '원', 'CMMS 정비 기준(HYD-01)'),
+]
+
+# 06 — 조치마다 설비 설정이 어떻게 바뀌는지(SOP 수행 단계의 문장에서). 예상 유온 셈이 이 표를 읽는다.
+SETTINGS_COLS = ['조치', '팬_속도', '펌프_부하', '설비_정지', '근거_문장']
+SETTINGS = [
+    ('SOP-COOL-11', '100', '그대로', '아니오', '팬 속도를 100 %로 올린다.'),
+    ('SOP-COOL-12', '100', '80', '아니오', '팬 속도를 100 %로 올린다. / 펌프 부하를 80 %로 낮춘다.'),
+    ('SOP-COOL-13', '그대로', '70', '아니오', '펌프 부하를 70 %로 낮춘다. 팬 속도는 그대로 둔다.'),
+    ('SOP-COOL-14', '그대로', '그대로', '예', '설비를 정지하고 현장 패널에서 LOCAL로 전환한 뒤 잠금(LOTO)을 건다.'),
+    ('SOP-COOL-15', '그대로', '그대로', '아니오', '환기 필터를 청소하고 배기 팬 동작을 점검한다.'),
+]
+
+
+def manual_text():
+    text = (system_root() / MANUAL).read_text(encoding='utf-8-sig')
+    for old, new in MANUAL_EDITS:
+        if text.count(old) != 1:
+            raise SystemExit(f'{MANUAL}: 고칠 문장이 원문에 {text.count(old)}번 있습니다(1번이어야 함) — 「{old[:40]}…」. 원문이 바뀌었으면 MANUAL_EDITS를 다시 맞춥니다.')
+        text = text.replace(old, new)
+    return text
+
+
+def manual_sentences():
+    """랩 판 매뉴얼의 문장 목록 — 근거 문장이 매뉴얼 글자 그대로인지 견주는 데 쓴다(강사 참조 · 생성기 검사)."""
+    out = set()
+    for line in manual_text().splitlines():
+        line = re.sub(r'^(#+\s*|\d+\.\s*|-\s*|\|)', '', line.strip())
+        for part in re.split(r'(?<=[.다])\s+', line):
+            if part.strip():
+                out.add(part.strip())
+    return out
+
+
+def csv_text(columns, rows):
+    import csv
+    import io
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator='\n')
+    w.writerow(columns)
+    w.writerows(rows)
+    return buf.getvalue()
+
+
+def write_common(data):
+    """두 랩이 같이 받는 것: 매뉴얼 · 설비 자료 표 넷."""
+    data = Path(data)
+    (data / 'plant').mkdir(parents=True, exist_ok=True)
+    (data / MANUAL_NAME).write_text(manual_text(), encoding='utf-8', newline='')
+    for name, text in DD.texts().items():
+        if name.endswith('.csv'):
+            (data / 'plant' / name).write_text(text, encoding='utf-8', newline='')
+
+
+def write_criteria(data):
+    """05가 받는 것."""
+    write_common(data)
+    (Path(data) / 'ops_request.md').write_text(OPS_REQUEST, encoding='utf-8', newline='')
+
+
+def write_judge(data):
+    """06이 받는 것: 매뉴얼 · 설비 자료 · 경보 상황 · 업무 값 · 조치별 설정. 05 강사의 마지막 표 넷은 app/features/에 넣는다(학생이 결정표에 줄을 더한다 — 생성기 몫)."""
+    data = Path(data)
+    write_common(data)
+    check_system()
+    (data / 'alarm_case.json').write_text(json.dumps(ALARM_CASE, ensure_ascii=False, indent=2) + chr(10), encoding='utf-8', newline='')
+    (data / 'business_values.csv').write_text(csv_text(['항목', '값', '단위', '출처'], BUSINESS), encoding='utf-8', newline='')
+    (data / 'action_settings.csv').write_text(csv_text(SETTINGS_COLS, SETTINGS), encoding='utf-8', newline='')
+
+
+def check_system():
+    """06 업무 값이 main 업무 DB 시드와 같은지 본다 — 다르면 멈춘다(값을 손으로 맞추지 않는다)."""
+    seed = (system_root() / 'it/supabase/seed.sql').read_text(encoding='utf-8')
+    order = re.search(r"\('MO-0930-0412', 'HYD-01', .*?, now\(\), (\d+), (\d+), (\d+),", seed)
+    profile = re.search(r"\('HYD-01', (\d+), (\d+), \d+, \d+, (?:true|false)\)", seed)
+    if not order or not profile:
+        raise SystemExit('it/supabase/seed.sql에서 HYD-01 생산 오더 · 정비 프로필 줄을 찾지 못했습니다 — 시드 꼴이 바뀌었으면 check_system을 다시 맞춥니다.')
+    want = {'남은_주문': int(order[1]), '시간당_생산량': int(order[2]), '시간당_생산_가치': int(order[3]) * 10000,
+            '핀_세척_정지_시간': int(profile[1]), '핀_세척_작업비': int(profile[2]) * 10000}
+    have = {name: value for name, value, _, _ in BUSINESS}
+    wrong = {k: (have.get(k), v) for k, v in want.items() if have.get(k) != v}
+    if wrong:
+        raise SystemExit(f'06 업무 값이 업무 DB 시드와 다릅니다(지금 값, 시드 값): {wrong}')
