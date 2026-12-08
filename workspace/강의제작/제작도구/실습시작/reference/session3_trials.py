@@ -361,6 +361,13 @@ def lab06(out):
     put(features / 'compare_measures.csv', meas + csv_rows([(m[0], m[1], m[2], '1,667원' if m[3] else '', m[4]) for m in REF.MEASURES]))
     wonly = run(f, out=out, label='06_7_환산값에원')
     assert ranking(wonly) == ranking(money) and '「1,667원」 → 1,667원으로 읽었습니다' in wonly, ('1,667원', wonly[-1500:])
+    # 환산값과 까닭에 천 단위 쉼표를 따옴표 없이 적은 줄(v16 실전반 시험에서 Codex가 쓴 꼴 — 예전 판은 환산값을 「1」로 읽고 알리지 않아 1등이 바뀌었다)도
+    # 같은 수로 읽고, 어떻게 읽었는지 두 칸 다 알린다
+    bare = f'{REF.MEASURES[0][0]},{REF.MEASURES[0][1]},{REF.MEASURES[0][2]},1,667원/개,못 만든 개수를 원으로 바꿔 견준다. 한 개에 약 1,667원이다.\n'
+    put(features / 'compare_measures.csv', meas + bare + csv_rows(REF.MEASURES[1:]))
+    split_money = run(f, out=out, label='06_7_환산값에따옴표없는쉼표')
+    assert ranking(split_money) == ranking(money), ('따옴표 없는 쉼표', ranking(split_money))
+    assert '환산값 칸의 수 「1,667원/개」를 따옴표 없이 적어' in split_money and '까닭 칸의 글에 따옴표 없이 쉼표가 있어' in split_money, split_money[-1500:]
     # 얻는 성과(인터록 여유)에 환산값을 주면 잃는 돈에서 뺀다 · 같은 성과(정비 작업비)는 순위를 바꾸지 않는다 · 겹치는 성과(설비 복구 시간)는 설비를 세우는 후보만 더 깎는다
     put(features / 'compare_measures.csv', meas + csv_rows([REF.MEASURES[0], ('안전(인터록 여유)', '내부 프로세스', '인터록_여유', '1000', '시험')]))
     gain = run(f, out=out, label='06_7_얻는성과를원으로')

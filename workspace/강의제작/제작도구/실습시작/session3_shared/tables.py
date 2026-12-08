@@ -9,6 +9,7 @@ app/features/ · data/의 CSV를 읽는다. 맨 윗줄 #은 그 파일에 무엇
   == · ≥ · ≤ · ≠로 써도, 값에 따옴표나 단위(h · 시간 · ℃)를 붙여도 같은 뜻으로 읽는다.
 - 결정표 한 칸에 값을 여럿 적은 것(「원격 수동, 현장 제어」)은 「그 가운데 하나」(또는)로, 「-」는 그 입력이 무엇이든 상관없다는 뜻으로 읽는다.
 - 따옴표 없이 쉼표가 든 글 칸(조건 · 상황 · 근거 문장)은 판정 · 운전 모드 칸을 기준으로 칸이 밀리지 않게 이어 읽는다.
+- 수 칸(환산값)에 천 단위 쉼표를 따옴표 없이 적어 칸이 갈린 것(「1,667원/개」가 「1」과 「667원/개」로)은 한 수로 이어 읽는다.
 """
 from pathlib import Path
 import csv
@@ -51,6 +52,8 @@ CONDITION = re.compile(r'^\s*(\S+?)\s*(!=|<=|>=|=|<|>)\s*(.+?)\s*$')
 JOINS = re.compile(r'\s*(?:;|&&|&|\s그리고\s|\sand\s|\sAND\s)\s*')     # 조건 여럿을 잇는 말
 SAME_OPS = [('==', '='), ('≠', '!='), ('≥', '>='), ('≤', '<=')]       # 같은 뜻의 다른 연산자 글자
 UNITS = re.compile(r'\s*(시간|h|H|℃|°C|도)\s*$')
+THOUSANDS_HEAD = re.compile(r'\s*\d{1,3}(?:,\d{3})*')    # 단위가 붙기 전까지 이은 수(「1」 · 「1,234」) — fullmatch로 쓴다
+THOUSANDS_TAIL = re.compile(r'^\d{3}(?!\d)')        # 천 단위 쉼표 뒤 토막(「667원/개」 · 「000」)
 
 
 class Stop(Exception):
@@ -70,10 +73,11 @@ def short(path):
     return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name
 
 
-def read(path, columns, optional=(), realign=(), tail=None):
+def read(path, columns, optional=(), realign=(), tail=None, numbers=()):
     """CSV 하나 → [(줄 번호, {칸: 값})]. 파일이 없거나 칸 이름이 다르면 그 자리를 들고 멈춘다. optional은 맨 뒤에 있어도 되는 칸(없으면 빈 값).
     따옴표 없이 쉼표가 든 글 칸 때문에 칸 수가 많은 줄은 뜻으로 바로잡는다 — realign [(글 칸, 기준 칸, 기준 칸에 올 수 있는 값)]은
-    기준 칸이 그 값이 될 때까지 글 칸을 이어 붙이고, 그래도 남는 칸은 tail 칸(없으면 맨 끝 칸)의 글로 이어 읽는다. 읽은 꼴은 줄 값의 '_꼴'에 남긴다.
+    기준 칸이 그 값이 될 때까지 글 칸을 이어 붙이고, numbers [수 칸]은 천 단위 쉼표에서 갈린 수(「1」 · 「667원/개」)를 한 수로 잇고,
+    그래도 남는 칸은 tail 칸(없으면 맨 끝 칸)의 글로 이어 읽는다. 읽은 꼴은 줄 값의 '_꼴'에 남긴다 — 부르는 쪽은 그 말을 「알아 둘 것」으로 보인다.
     줄 끝에 쉼표를 더 찍어 칸 수보다 많아진 빈 칸은 담긴 글이 없으니 그냥 뺀다(알리지 않는다)."""
     path = Path(path)
     if not path.exists():
@@ -110,6 +114,15 @@ def read(path, columns, optional=(), realign=(), tail=None):
                 joined += 1
             if joined:
                 said.append(f'{free} 칸의 글에 따옴표 없이 쉼표가 있어, {anchor} 칸 앞까지를 {free} 칸 하나로 이어 읽었습니다 — 그 칸을 큰따옴표로 감싸면 표 편집기에서도 칸이 맞습니다')
+        for name in numbers:      # 수 칸의 천 단위 쉼표를 따옴표 없이 적어 칸이 갈린 줄 — 뒤 토막이 세 자리 수로 시작하는 동안 한 수로 잇는다
+            at, joined = columns.index(name), False
+            while len(values) > len(columns) and THOUSANDS_HEAD.fullmatch(values[at]) and THOUSANDS_TAIL.match(values[at + 1]):
+                values = values[:at] + [values[at] + ',' + values[at + 1]] + values[at + 2:]
+                joined = True
+            if joined:
+                number_said = values[at].strip()
+                said.append(f'{name} 칸의 수 「{number_said}」{josa(number_said, "을를")} 따옴표 없이 적어 쉼표에서 칸이 갈렸습니다 — 천 단위 쉼표로 보고 '
+                            '한 수로 이어 읽었습니다. 그 칸을 큰따옴표로 감싸거나 쉼표 없이 적으면 표 편집기에서도 칸이 맞습니다')
         if len(values) > len(columns):      # 남은 쉼표는 tail 칸(근거 문장 같은 뒤쪽 글 칸)의 글로 이어 읽는다
             at_tail, extra = (columns.index(tail) if tail in columns else len(columns) - 1), len(values) - len(columns)
             values = values[:at_tail] + [','.join(values[at_tail:at_tail + extra + 1])] + values[at_tail + extra + 1:]

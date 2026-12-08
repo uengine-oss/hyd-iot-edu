@@ -202,7 +202,7 @@ def won_value(text, values):
 def compare(case, cards, results, forecast, overrides, folder=None):
     """남은 후보(허용 · 감점)를 compare_measures.csv의 성과로 견준다. 표가 비어 있으면 아무것도 보이지 않는다(--set을 주었으면 쓸 곳이 없다고 알린다)."""
     path = T.FEATURES / 'compare_measures.csv'
-    rows = T.read(path, MEASURE_COLS)
+    rows = T.read(path, MEASURE_COLS, numbers=('환산값',))
     if not rows:
         if overrides:
             return [block('heading', text='남은 후보를 원으로 견주기'),
@@ -213,6 +213,7 @@ def compare(case, cards, results, forecast, overrides, folder=None):
     problems, notes, money, other = [], [], [], []
     for line, r in rows:
         at = f'{T.short(path)}:{line}'
+        notes += [(at, said) for said in r['_꼴']]      # 따옴표 없이 쉼표를 적어 칸을 이어 읽은 줄 — 어떻게 읽었는지 보인다(조용히 넘기면 환산값이 틀린 채 순위가 선다)
         if r['셈'] not in M.CALCS:
             problems.append((at, f'셈 「{r["셈"]}」{T.josa(r["셈"], "을를")} 모릅니다 — 이 코드가 셀 줄 아는 셈: {", ".join(M.CALCS)}'))
             continue
