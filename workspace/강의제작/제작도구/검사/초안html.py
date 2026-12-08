@@ -18,37 +18,41 @@ INLINE_CODE = re.compile(r'`([^`]+)`')
 BOLD = re.compile(r'\*\*(.+?)\*\*')
 SECTION = re.compile(r'^##\s+(\d+)\.')
 
-CSS = '''
-body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;max-width:1100px;margin:28px auto;padding:0 18px;color:#1f2328;line-height:1.7;background:#f6f8fa}
-h1{font-size:26px;margin:0 0 6px}
-.lead{color:#57606a;margin-bottom:22px}
-.card{background:#fff;border:1px solid #d0d7de;border-radius:10px;padding:6px 22px 14px;margin:18px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
-.card>h2,.card>summary{font-size:20px;font-weight:700;margin:14px 0 8px;color:#0b3d91;cursor:default}
-details.card>summary{cursor:pointer;list-style:none}
-details.card>summary::before{content:"▶ ";font-size:14px;color:#57606a}
-details.card[open]>summary::before{content:"▼ "}
-h3{font-size:17px;margin:20px 0 6px;color:#24292f;border-left:4px solid #4a7bd0;padding-left:8px}
-table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:14px;background:#fff}
-th,td{border:1px solid #d0d7de;padding:7px 9px;vertical-align:top}
-th{background:#eef3fa;text-align:left}
-tr:nth-child(even) td{background:#fafbfc}
-code{background:#eff1f3;padding:1px 4px;border-radius:4px;font-size:90%}
-ol>li{margin:6px 0}
-ul>li{margin:3px 0}
-strong{color:#0b3d91}
-blockquote{margin:8px 0 10px;padding:9px 14px;background:#f1f6ff;border-left:4px solid #4a7bd0;border-radius:6px;color:#1f2328}
-blockquote p{margin:4px 0}
-p.result{margin:6px 0 16px;padding:6px 12px;background:#f0fbf3;border-left:4px solid #1a7f37;border-radius:6px}
-details.fold{margin:10px 0;border:1px solid #d0d7de;border-radius:8px;padding:2px 12px;background:#fafbfc}
-details.fold>summary{cursor:pointer;color:#57606a;font-weight:600;padding:6px 0}
-.vote{border-top:1px dashed #d0d7de;margin-top:14px;padding-top:10px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
-.vote button{font:inherit;font-size:14px;padding:4px 14px;border:1px solid #8c959f;border-radius:6px;background:#fff;cursor:pointer}
-.vote button.on[data-v="좋음"]{background:#dafbe1;border-color:#1a7f37;color:#1a7f37;font-weight:700}
-.vote button.on[data-v="다시"]{background:#ffebe9;border-color:#cf222e;color:#cf222e;font-weight:700}
-.vote textarea{flex:1;min-width:260px;min-height:38px;font:inherit;font-size:14px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
-.collect{margin:24px 0 40px;text-align:center}
-.collect button{font:inherit;font-size:15px;padding:8px 22px;border-radius:8px;border:1px solid #0b3d91;background:#0b3d91;color:#fff;cursor:pointer}
-.collect span{display:block;margin-top:8px;color:#57606a;font-size:14px}
+from 확인꼴 import 머리, 바탕  # noqa: E402 — 두 확인 HTML 도구가 함께 쓰는 글꼴과 바탕 모양
+
+CSS = 바탕 + '''
+.lead{color:var(--ink2);font-size:17px;margin:0 0 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:32px 38px 28px;margin:26px 0}
+.card>h2,.card>summary{margin:0 0 16px;color:var(--ink);font-size:23px;line-height:1.4;font-weight:760;letter-spacing:-.022em}
+details.card>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;margin:0}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::before{content:"";flex:none;width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .18s}
+details.card[open]>summary{margin-bottom:16px}
+details.card[open]>summary::before{transform:rotate(45deg)}
+h3{margin:36px 0 10px;padding-left:16px;position:relative;color:var(--ink)}
+h3::before{content:"";position:absolute;left:0;top:.3em;bottom:.3em;width:4px;border-radius:4px;background:var(--accent)}
+.card>h3:first-of-type{margin-top:26px}
+ol>li{margin:8px 0}
+blockquote{margin:14px 0 14px;padding:18px 22px;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:var(--radius-s);color:var(--accent-ink);box-shadow:0 1px 2px rgba(79,70,229,.06)}
+blockquote p{margin:6px 0}
+blockquote strong{color:var(--accent-ink)}
+p.result{margin:12px 0 26px;padding:2px 0 2px 16px;border-left:3px solid #6ee7b7;color:var(--ok-ink)}
+p.result strong{color:var(--ok-ink)}
+details.fold{margin:16px 0;border:1px solid var(--line);border-radius:var(--radius-s);padding:2px 20px;background:#fafbfc}
+details.fold>summary{cursor:pointer;color:var(--ink2);font-weight:650;padding:12px 0}
+details.fold[open]{padding-bottom:12px}
+.vote{border-top:1px solid var(--line);margin-top:28px;padding-top:20px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.vote button{font-size:14.5px;font-weight:650;padding:8px 20px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink2);cursor:pointer;transition:background .15s,border-color .15s}
+.vote button:hover{background:#f8f9fb;border-color:#cfd3dc}
+.vote button.on[data-v="좋음"]{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.vote button.on[data-v="다시"]{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.vote textarea{flex:1;min-width:260px;min-height:42px;font:inherit;font-size:15px;line-height:1.6;padding:9px 14px;border:1px solid var(--line);border-radius:var(--radius-s);resize:vertical;background:var(--card)}
+.vote textarea:focus{outline:3px solid var(--accent-line);border-color:var(--accent)}
+.collect{margin:44px 0 0;text-align:center}
+.collect button{font-size:16px;font-weight:700;padding:14px 32px;border-radius:999px;border:0;background:var(--ink);color:#fff;cursor:pointer;box-shadow:var(--shadow)}
+.collect button:hover{background:#000}
+.collect span{display:block;margin-top:12px;color:var(--muted);font-size:14px}
+@media (max-width:640px){body{padding:36px 16px 72px}h1{font-size:27px}.card{padding:24px 20px}}
 '''
 
 VOTE = ('<div class="vote" data-card="{n}"><button type="button" data-v="좋음">좋음</button>'
@@ -205,7 +209,7 @@ def main():
         else:
             cards.append(f'<section class="card"><h2>{inline(head)}</h2>\n{body}\n</section>')
     page = (f'<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(title)}</title>'
-            f'<style>{CSS}</style></head><body>\n<h1>{inline(title)}</h1>\n<div class="lead">{lead}</div>\n'
+            f'{머리}<style>{CSS}</style></head><body>\n<h1>{inline(title)}</h1>\n<div class="lead">{lead}</div>\n'
             + '\n'.join(cards) + '\n' + SCRIPT + '\n</body></html>\n')
     with open(a.out, 'w', encoding='utf-8', newline='') as f:
         f.write(page)

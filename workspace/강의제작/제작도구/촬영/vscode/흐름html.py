@@ -12,7 +12,10 @@
   turnNN.prompt.txt · turnNN.answer.txt)를 주면, 가이드 절마다 n째 부탁 · 명령과 Browser 쿼리 · 질문 쿼리에 그 시험의 답 · 출력 · 결과를 붙인다.
   부탁 · 명령 뒤에 시험이 잰 것(랩 DB 개수 · 기대 답 견줌)은 그 부탁 · 명령에 붙인다. 시험 때 보낸 글이 지금 부탁 글과 다르면 둘 다 보인다.
   명령 기록에 「결과 화면」(그 명령 뒤에 남긴 output/result.html 사본의 파일 이름 — session3_guide_requests_trial.py가 쓴다)이 있으면, 그 뒤 결과 화면을
-  여는 구간(머리 「- 결과 화면:」이나 F5 줄)에 바로 앞 명령의 그 화면을 그대로 넣는다(영상_실습 길 13 — 단계마다 위에 화면, 아래에 대본).
+  여는 구간(둘째 페이지 「- 페이지: 1」 · 머리 「- 결과 화면:」)에 바로 앞 명령의 그 화면을 그대로 넣는다(영상_실습 길 13 — 단계마다 위에 화면, 아래에 대본).
+  부탁 기록에 「바뀐 파일 사본」({랩 안 경로: 시험 폴더의 사본 이름})이 있으면 그 답 아래에 바뀐 파일의 글을 접어 싣는다(편집기에서 여는 그 글).
+  즉석 부탁(표의 「### 즉석 부탁」 — 녹화에서 답을 보고 보내는 보강)은 시험에서 같은 글을 보냈으면 그 답을 싣고, 아니면 「시험 때는 보내지 않았다」고 밝히며,
+  그 단계에서 그 뒤에 치는 명령도 「돌리지 않았다」로 싣는다(그 단계 밖에서 시험 기록에 없는 명령은 그대로 멈춘다).
 - --take: 이미 찍은 구간이면 그 녹화의 첫 화면 · 부탁을 보내기 직전 · 답이 선 화면 · 끝 화면을 넣고, --codex가 있으면 그 녹화가 보낸 부탁의 실제 답
   (<CODEX_HOME>/sessions · archived_sessions의 rollout 가운데 보낸 글 머리를 품은 것의 task_complete)을 붙인다. take가 있는 구간에는 시험 기록을 붙이지 않는다
   (찍힌 화면과 실제 답이 시험을 대신한다).
@@ -45,6 +48,8 @@ TOOL = HERE / '촬영도구'
 ROOT = HERE.parents[4]
 sys.path.insert(0, str(HERE))
 from 큐만들기 import 큐목록  # noqa: E402 — 대본의 구간 나눔을 큐 파일과 같은 셈으로 읽는다
+sys.path.insert(0, str(HERE.parents[1] / '검사'))
+from 확인꼴 import 머리, 바탕  # noqa: E402 — 두 확인 HTML 도구가 함께 쓰는 글꼴과 바탕 모양
 NODE = r"""
 import {pathToFileURL} from 'node:url';
 const [tool, table] = process.argv.slice(1);
@@ -119,8 +124,13 @@ def 시험(folder):
             n_ask[sec] += 1
             k += 1
             t = folder / f'turn{k:02d}'
+            files = {}
+            for path, name in (x.get('바뀐 파일 사본') or {}).items():   # 그 부탁 뒤 Codex가 바꾼 파일의 내용(session3_guide_requests_trial.py가 남긴다)
+                if not (folder / name).is_file():
+                    raise 멈춤(f'{folder}: 기록이 가리킨 바뀐 파일 사본 {name}이 없음({sec}절 {x["부탁"]})')
+                files[path] = (folder / name).read_text(encoding='utf-8')
             last = {'이름': x['부탁'], 'prompt': Path(f'{t}.prompt.txt').read_text(encoding='utf-8'),
-                    'answer': Path(f'{t}.answer.txt').read_text(encoding='utf-8'), 'turn': t.name, '뒤': []}
+                    'answer': Path(f'{t}.answer.txt').read_text(encoding='utf-8'), 'turn': t.name, '뒤': [], '파일': files}
             idx[('부탁', sec, n_ask[sec])] = last
         elif '명령' in x:
             shot = x.get('결과 화면')
@@ -263,6 +273,12 @@ def 대본그림(lines):
     return f'<table class="script"><tr><th>큐</th><th>강사가 하는 말</th><th>그때 화면에서 하는 일</th></tr>{tr}</table>'
 
 
+def 파일그림(got):
+    """부탁 뒤 Codex가 바꾼 파일 — 편집기에서 여는 그 글 그대로(접어 둔다)."""
+    return ''.join(f'<details class="file"><summary>Codex가 바꾼 파일 {html.escape(p)}</summary><pre class="term">{html.escape(t)}</pre></details>'
+                   for p, t in got.get('파일', {}).items())
+
+
 def 결과그림(page):
     """시험 때 남긴 결과 화면(한 장짜리 HTML) — 다른 글에 섞이지 않게 iframe 안에 그대로 띄운다."""
     return f'<iframe class="shot" sandbox="allow-scripts" srcdoc="{html.escape(page, quote=True)}"></iframe>'
@@ -282,11 +298,8 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
                 행('강사가 말할 요지', f'<p class="say">{html.escape(note["요지"])}</p>')]
     else:
         head = [대본그림(lines)]
-    def 결과(why):
-        if 화면들.get('last'):
-            parts.append(행(f'시험 때 결과 화면({why})', 결과그림(화면들['last'])))
-    if idx is not None and not take and seg['meta'].get('결과 화면') and not any(r['kind'] == 'F5' for r in seg['rows']):
-        결과('처음 연 화면')
+    if idx is not None and not take and (seg['meta'].get('페이지') == '1' or seg['meta'].get('결과 화면')) and 화면들.get('last'):
+        parts.append(행('시험 때 결과 화면', 결과그림(화면들['last'])))   # 둘째 페이지(결과 화면) 구간 — 바로 앞 명령 뒤의 그 화면
     if take:
         shots, timing = 프레임(take)
         parts.append(행('찍힌 화면', f'<div class="sub">{timing["duration"] / 1000:.1f}초 · 오류 '
@@ -295,7 +308,16 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
                                  f'<figcaption>{l}</figcaption></figure>' for l, b in shots)))
     for key in dict.fromkeys(r['target'].split()[0] for r in seg['rows'] if r['kind'] == '부탁'):
         text, body = asks[key], f'<pre class="ask">{html.escape(asks[key])}</pre>'
-        if idx is not None and not take and not key.startswith('즉'):
+        if idx is not None and not take and key.startswith('즉'):
+            # 즉석 부탁(녹화에서 답을 보고 보내는 보강 — 영상_실습 V-13)은 시험에서 같은 글을 보냈을 때만 그 답을 싣고, 아니면 보내지 않았다고 밝힌다.
+            # 그 단계에서 즉석 부탁 뒤에 치는 명령도 시험에 없으니, 명령 줄은 그 단계에 한해 「돌리지 않음」으로 싣는다(아래 명령 갈래).
+            got = next((v for k, v in idx.items() if k[0] == '부탁' and norm(v['prompt']) == norm(text)), None)
+            if got is None:
+                화면들['즉석'] = next((r['guide'] or '').split('-')[0].split()[0] for r in seg['rows'] if r['kind'] == '부탁' and r['target'].split()[0] == key)
+                parts.append(행(f'보낼 즉석 부탁 {html.escape(key)}', body + '<div class="sub">시험 때는 보내지 않았다 — 녹화에서 그 자리 답을 보고 보낸다</div>'))
+                continue
+            body += f'<div class="sub">시험 때 보낸 같은 글({got["turn"]})의 답</div>' + 답글(got['answer']) + 파일그림(got) + 뒤그림(got['뒤'])
+        elif idx is not None and not take:
             sec, n = key.rsplit('-', 1)
             got = idx.get(('부탁', sec, int(n)))
             if got is None:
@@ -303,7 +325,7 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
             same = norm(got['prompt']) == norm(text)
             body += (f'<div class="sub">시험 때 보낸 글: {"지금 글과 같음" if same else "<b class=warn>지금 글과 다름</b>"} ({got["turn"]})</div>'
                      + ('' if same else f'<pre class="ask old">{html.escape(got["prompt"])}</pre>')
-                     + '<div class="sub">시험 때 받은 답</div>' + 답글(got['answer']) + 뒤그림(got['뒤']))
+                     + '<div class="sub">시험 때 받은 답</div>' + 답글(got['answer']) + 파일그림(got) + 뒤그림(got['뒤']))
         parts.append(행(f'{"보낸" if take else "보낼"} 부탁 {html.escape(key)}', body))
     if take and codex and (Path(take) / '보냄.json').exists():
         parts.append(행('Codex가 준 답', f'<div class="anscap">{답글(답찾기(codex, take))}</div>'))
@@ -314,12 +336,14 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
             k = ('명령', sec, c)
             got, i = idx.get(k, []), used[k]
             used[k] += 1
+            if i >= len(got) and 화면들.get('즉석') == sec:
+                parts.append(행('시험 때 터미널', f'<div class="sub">&gt; {html.escape(c)} — 시험 때는 돌리지 않았다(이 단계의 즉석 부탁을 녹화에서 보낸 뒤에 친다)</div>'))
+                화면들['last'] = None
+                continue
             if i >= len(got):
                 raise 멈춤(f'구간 {seg["name"]} 줄 {r["n"]}: 시험 기록에 {sec}절의 「{c}」 {i + 1}째가 없음')
             parts.append(행('시험 때 터미널', f'<pre class="term">&gt; {html.escape(c)}\n' + html.escape('\n'.join(got[i]['출력'])) + '</pre>' + 뒤그림(got[i]['뒤'])))
             화면들['last'] = got[i].get('화면')
-        elif r['kind'] == 'F5':
-            결과('F5로 새로 고친 화면')
         elif r['kind'] == 'Browser 넣기' and r['target'].startswith('파일 '):
             no = int(re.search(r'질문\s*(\d+)', r['target'])[1])
             q = idx.get(('질문', sec, no))
@@ -349,28 +373,35 @@ def 표밖구간(name, lines):
             '<div class="sub">웹 VS Code 밖 장면이라 녹화 대신 실제 PC 화면 사진으로 엮습니다.</div>' + 대본그림(lines) + '</div>')
 
 
-CSS = """
-body{font-family:'Malgun Gothic',sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;color:#222;line-height:1.55}
-h1{font-size:22px} h2{font-size:19px;border-bottom:2px solid #444;padding-bottom:4px;margin-top:40px} h3{font-size:16px;color:#345;margin-top:26px}
-.ep{background:#f3f6fa;border-left:4px solid #5a7fa8;padding:8px 12px}
-.q{background:#fff3e0;border:2px solid #e8a33d;border-radius:6px;padding:8px 14px;margin:12px 0} .q ol{margin:4px 0}
-.box{background:#f4f8f2;border:2px solid #7aa36a;border-radius:6px;padding:8px 14px;margin:12px 0} .box ul{margin:4px 0} .box p{margin:4px 0}
-.seg{border:1px solid #ccd;border-radius:6px;padding:10px 14px;margin:14px 0}
-.seg h4{margin:0 0 6px;font-size:15px} .scr{font-weight:normal;color:#fff;background:#6a7d91;border-radius:3px;padding:1px 6px;font-size:12px;margin-left:6px}
-.row{display:grid;grid-template-columns:130px 1fr;gap:10px;margin:6px 0} .lab{color:#567;font-size:13px;font-weight:bold}
-.row p,.row ol{margin:0} .say{color:#1d4f2a}
-pre{white-space:pre-wrap;word-break:break-word;margin:4px 0;padding:8px;border-radius:4px;font-size:13px}
-.ask{background:#fff8e6;border:1px solid #e6d29a} .ask.old{background:#fde8e8;border-color:#e5a5a5}
-.ans{background:#eef5ee;border:1px solid #b9d6b9} .term{background:#1e1e1e;color:#ddd;font-family:Consolas,monospace}
-.sub{font-size:12px;color:#666;margin-top:6px} .warn{color:#b00}
-table.t{border-collapse:collapse;font-size:12px;margin:4px 0} table.t td,table.t th{border:1px solid #ccc;padding:2px 6px}
-figure{display:inline-block;margin:6px 8px 0 0;width:320px;vertical-align:top} figure img{width:100%;border:1px solid #aaa;cursor:zoom-in}
-figure img.big{position:fixed;left:2vw;top:2vh;width:96vw;height:96vh;object-fit:contain;background:#000c;z-index:9;cursor:zoom-out} figcaption{font-size:12px;color:#555}
-table.script{border-collapse:collapse;width:100%;margin:4px 0 8px} table.script th{font-size:12px;color:#567;text-align:left;border-bottom:1px solid #ccd;padding:2px 6px}
-table.script td{border-bottom:1px solid #eee;padding:6px;vertical-align:top} .cid{font-size:11px;color:#999;white-space:nowrap}
-.line{font-size:15px;color:#1d2f40;width:62%} .op{font-size:12px;color:#777}
-.anscap pre{max-height:340px;overflow:auto}
-iframe.shot{width:100%;height:560px;border:1px solid #aab;border-radius:4px;background:#fff}
+CSS = 바탕 + """
+body{max-width:1120px}
+h2{margin:64px 0 16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+h3{margin:36px 0 12px;color:var(--ink)}
+.ep{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:var(--radius-s);padding:14px 20px;color:var(--ink2)}
+.q{background:var(--warn-soft);border:1px solid var(--warn-line);border-radius:var(--radius-s);padding:16px 22px;margin:18px 0} .q ol{margin:6px 0}
+.box{background:var(--ok-soft);border:1px solid var(--ok-line);border-radius:var(--radius-s);padding:16px 22px;margin:18px 0;color:var(--ok-ink)} .box ul{margin:6px 0} .box p{margin:6px 0}
+.seg{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px 28px;margin:22px 0}
+.seg h4{margin:0 0 14px;font-size:17.5px;font-weight:700;letter-spacing:-.016em}
+.scr{font-weight:650;color:var(--accent-ink);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:999px;padding:1px 10px;font-size:12.5px;margin-left:8px;vertical-align:2px}
+.row{display:grid;grid-template-columns:120px 1fr;gap:16px;margin:12px 0} .lab{color:var(--muted);font-size:13px;font-weight:650;padding-top:4px}
+.row p,.row ol{margin:0} .say{color:var(--ink)}
+pre{white-space:pre-wrap;word-break:break-word;margin:6px 0;padding:14px 18px;border-radius:var(--radius-s);font-family:var(--font);font-size:14.5px;line-height:1.7}
+.ask{background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent-ink)} .ask.old{background:var(--bad-soft);border-color:var(--bad-line);color:#7f1d1d}
+.ans{background:#f8f9fb;border:1px solid var(--line);color:var(--ink2)} .term{background:#0f172a;color:#e2e8f0;font-family:var(--mono);font-size:13px;border:0}
+.sub{font-size:13px;color:var(--muted);margin-top:8px} .warn{color:var(--bad);font-weight:650}
+table.t{width:auto;font-size:13px;margin:6px 0;border-radius:8px} table.t td,table.t th{padding:4px 10px}
+figure{display:inline-block;margin:12px 14px 0 0;width:340px;vertical-align:top}
+figure img{width:100%;border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 12px rgba(17,24,39,.08);cursor:zoom-in;transition:transform .15s}
+figure img:hover{transform:translateY(-2px)}
+figure img.big{position:fixed;left:2vw;top:2vh;width:96vw;height:96vh;object-fit:contain;background:rgba(15,23,42,.9);border:0;border-radius:0;box-shadow:none;transform:none;z-index:9;cursor:zoom-out}
+figcaption{font-size:12.5px;color:var(--muted);margin-top:6px}
+table.script{width:100%;margin:8px 0 12px;border:0;border-radius:0;background:transparent}
+table.script th{font-size:12.5px;color:var(--muted);background:transparent;border-bottom:1px solid var(--line);padding:6px 10px}
+table.script td{border-bottom:1px solid #f0f1f5;padding:12px 10px;vertical-align:top} .cid{font-family:var(--mono);font-size:11.5px;color:#9ca3af;white-space:nowrap}
+.line{font-size:16.5px;line-height:1.8;color:var(--ink);width:62%} .op{font-size:13px;color:var(--muted)}
+.anscap pre{max-height:360px;overflow:auto}
+iframe.shot{width:100%;height:580px;border:1px solid var(--line);border-radius:var(--radius-s);background:#fff}
+@media (max-width:760px){body{padding:36px 16px 72px}.row{grid-template-columns:1fr;gap:4px}figure{width:100%}.line{width:auto}}
 """
 
 
@@ -456,7 +487,7 @@ def 만들기(out, eps, takes, codex, title, scripts=None, boxes=()):
              if any_script else
              '구간마다 하는 일 · 까닭 · 보낼 부탁 글 · 시험 때 나온 답과 화면 · 강사가 말할 요지를 차례로 놓았습니다. '
              '이 흐름으로 찍어도 되는지, 바꿀 차례나 부탁이 있는지 봐 주세요. 말(요지)은 녹화 뒤 받은 답을 보고 대본으로 다듬습니다.')
-    doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(title)}</title><style>{CSS}</style></head><body>'
+    doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(title)}</title>{머리}<style>{CSS}</style></head><body>'
            f'<h1>{html.escape(title)}</h1><p>{intro}</p>' + ''.join(tops) + ''.join(body) + '</body></html>')
     Path(out).write_text(doc, encoding='utf-8', newline='')
     return doc
@@ -572,10 +603,27 @@ def 자가시험():
                 print('⑨ 실패: 없는 결과 화면 파일을 지나침')
             except 멈춤 as e:
                 ok += '결과 화면' in str(e)
+            # ⑩ 부탁 기록에 바뀐 파일 사본이 있으면 그 글이 답 아래에 실리고, ⑪ 사본 파일이 없으면 멈춘다
+            t10, fmark = tmp / 't10', 'ZZ바뀐파일표지ZZ'
+            shutil.copytree(trial, t10)
+            rec = json.loads((t10 / 'record.json').read_text(encoding='utf-8'))
+            for x in rec:   # 이 편 표에 실리는 부탁이 어느 것이든 걸리게, 모든 부탁 기록에 같은 사본을 단다
+                if '부탁' in x:
+                    x['바뀐 파일 사본'] = {'app/features/x.csv': '파일.txt'}
+            (t10 / 'record.json').write_text(json.dumps(rec, ensure_ascii=False), encoding='utf-8')
+            (t10 / '파일.txt').write_text(fmark, encoding='utf-8')
+            doc = 만들기(tmp / 'l.html', [(ep, t10)], {}, None, '자가시험', {ep.name: sc})
+            ok += (doc.count(fmark) >= 1 and fmark not in base) or print(f'⑩ 실패: 바뀐 파일 표지 {doc.count(fmark)}곳') or 0
+            (t10 / '파일.txt').unlink()
+            try:
+                만들기(tmp / 'm.html', [(ep, t10)], {}, None, '자가시험', {ep.name: sc})
+                print('⑪ 실패: 없는 바뀐 파일 사본을 지나침')
+            except 멈춤 as e:
+                ok += '사본' in str(e)
     finally:
         shutil.rmtree(e1, ignore_errors=True)
-    print(f'자가시험 {ok}/10 통과')
-    return ok == 10
+    print(f'자가시험 {ok}/12 통과')
+    return ok == 12
 
 
 def main(argv):
