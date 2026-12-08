@@ -10,7 +10,7 @@ python build_session3_projects.py judge --apply [--course 실전반]
   --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다.
 - 학생용 완성본(코딩랩 K-4)은 녹화 뒤 강사의 마지막 판으로 만든다 — 아직 없다.
 
-판: v11 — 2026-12-08 처음부터 새로 지은 판에 독립 검토의 고침을 더한 판(강사 참조 시험 reference/session3_trials.py v11 통과). 옛 3회차 생성기(build_session3_lab.py)의 판은 쓰지 않는다.
+판: v12 — 2026-12-08 처음부터 새로 지은 판(v11, 독립 검토 고침까지)에, 사용자가 확정한 흐름 HTML 4판의 부탁 글 · 06 「표 한 줄 바꿔 보기」 단계와 공용 규칙 파일 줄(project_layout.AI_RULES)을 더한 판(강사 참조 시험 reference/session3_trials.py v12 통과). 옛 3회차 생성기(build_session3_lab.py)의 판은 쓰지 않는다.
 """
 from pathlib import Path
 import argparse
@@ -23,8 +23,8 @@ import data_session3 as D
 import session3_criteria_lab as CL
 import session3_judge_lab as JL
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v11-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v11-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v12-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v12-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 # 실전반 끝 단계(코딩랩 K-10)가 쓰는 입력 — 두 판의 다른 차이는 reference/session3_trials.practical이 잰다
 PRACTICAL_FILES = {CL.FOLDER: ['data/' + D.OPS_REQUEST_FAN_NAME],

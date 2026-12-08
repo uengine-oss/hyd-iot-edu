@@ -9,10 +9,12 @@
   → Unique도 받는가 → 일부러 틀린 줄 다섯이 다섯 다 파일:줄과 함께 알려지는가 → 한글이 ?로 깨진 표는 그 까닭과 함께 멈추는가.
 - 06: 빈 판정 기능 알림 → 판정 기능 판마다(강사 판 JUDGE · 다른 맞는 판 ALT_JUDGE) 기대 답 여섯이 기대 판정과 같은가,
   05 표를 다른 맞는 꼴(결정 차례 바꿈 · 제외 규칙을 두 줄로 나눔 · Unique)로 바꿔도 같은가 → 적은 꼴이 다른 표 → 결정마다 따로 낸 판정 기능
+  → 자기 프로젝트로 가져갈 수 있나(코딩랩 길 5 표 ①): 결정표 한 줄(감점 24시간 → 20시간)을 바꾸면 딱 24시간 상황만 답이 바뀌는가 ·
+    처음 보는 경보 상황(다른 설비 · 현장 제어)에 고치지 않고 도는가
   → 경보 상황(인터록 규칙 전: 팬 최대 감점) → 기대 답 7 · 8(인터록에 닿음 · 예상 유온 모름)을 먼저 더하면 그 둘만 어긋나는가
   → 인터록 규칙 뒤 여덟이 모두 같고 경보 상황에서 팬 최대가 제외되는가 → 후보 고르기(이름을 담은 칸 · 원인이 다른 근본 조치 · 후보 없음)
   → 견줄 성과 표로 원 순위와 셈(빈 표에 --set, 「1,667원」, 얻는 성과 · 같은 성과 · 겹치는 성과) → 환산값을 바꿔 1등이 뒤집히는 지점.
-- 자가시험: 일부러 틀린 판정 기능 둘(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김)을 넣으면 기대 답 대조가 어긋남을 잡는가.
+- 자가시험: 일부러 틀린 판정 기능 셋(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김 · 감점 규칙을 코드에 박음)을 넣으면 기대 답 대조나 표 한 줄 바꿈이 어긋남을 잡는가.
   못 잡으면 이 시험은 판정 기능을 재지 못하는 것이다.
 - 실전반(코딩랩 K-10): 같은 생성기로 지은 두 판이 얹은 단계 몫(05 운전팀 다음 요청 · 06 2호기 자료 · next 명령) 말고는 같고 바탕 단계가 글자까지 같은가
   → 05 팬 구동 불량의 SOP 둘(강사 판 · 구성 요소를 쿨러 팬으로 적은 판)이 알림 없이 읽히고, 그 표 넷을 06에 넣으면 결정표를 고치지 않아도 기대 답 여덟이 같은가
@@ -51,6 +53,19 @@ _one = judge
 
 def judge(sop, facts, decisions, rules):
     return {d['결정']: _one(sop, facts, [d], [r for r in rules if r['결정'] == d['결정']]) for d in decisions}
+'''
+HARDCODED = REF.JUDGE + '''
+
+_table = judge
+
+
+def judge(sop, facts, decisions, rules):
+    """감점 규칙을 표에서 읽지 않고 코드에 박은 판 — 기대 답 시험은 지나가지만 표 한 줄 바꿈에 따라 바뀌지 않는다."""
+    out = _table(sop, facts, decisions, [r for r in rules if r['결정'] != '불리한 점은 없나'])
+    fan_max = str(facts.get('조치', '')).startswith(('SOP-COOL-11', 'SOP-COOL-12'))
+    if out['판정'] == '허용' and fan_max and facts.get('팬100_연속_시간', 0) > 24:
+        out = dict(out, 판정='감점', 감점액=200000.0)
+    return out
 '''
 BROKEN_ALLOW_WINS = REF.JUDGE.replace(
     "chosen = [r for r in matched if r['판정'] == '제외'][:1] or matched[:1]",
@@ -228,6 +243,37 @@ def lab06(out):
     wrong = {k: v for k, v in got.items() if v[0] != v[1]}
     assert wrong, ('자가시험 실패 — 틀린 판정 기능을 기대 답 대조가 잡지 못함', got)
     LOG.append(f'자가시험 ① 맞는 규칙 없으면 허용: 어긋난 줄 {sorted(wrong)} — 잡힘\n')
+    reset()
+
+    # 자기 프로젝트로 가져갈 수 있나(코딩랩 길 5 표 ①) — 판정 기능 판마다
+    # ⓐ 결정표 한 줄(감점 규칙의 24시간 → 20시간)을 바꾸면 딱 24시간 상황(6번)만 답이 감점으로 바뀌는가 — 규칙이 코드에 박혔으면 그대로다
+    # ⓑ 처음 보는 경보 상황 한 장(다른 설비 · 현장 제어 · 팬 60 %)에 고치지 않고 그대로 도는가 — 원격 조치 셋은 제외, 정비 요청은 허용
+    alarm_path = f / 'data/alarm_case.json'
+    alarm = alarm_path.read_text(encoding='utf-8')
+    unseen = (alarm.replace('"설비코드": "HYD-01"', '"설비코드": "HYD-03"').replace('"운전_모드": "원격 자동"', '"운전_모드": "현장 제어"')
+              .replace('"팬100_연속_시간": 30', '"팬100_연속_시간": 0').replace('"팬_속도": 100', '"팬_속도": 60').replace('"펌프_부하": 90', '"펌프_부하": 80')
+              .replace('"유온": 62.0', '"유온": 56.0'))
+    assert unseen.count('HYD-03') == 1 and '"팬_속도": 60' in unseen and '"운전_모드": "현장 제어"' in unseen, '처음 보는 경보 상황을 만들 자리를 찾지 못함'
+    for name, code in (('강사판', REF.JUDGE), ('다른판', REF.ALT_JUDGE)):
+        put(features / 'judge.py', code)
+        put(features / 'rules.csv', base['rules.csv'].replace('팬100_연속_시간 > 24', '팬100_연속_시간 > 20'))
+        assert features.joinpath('rules.csv').read_text(encoding='utf-8') != base['rules.csv'], '표 한 줄 바꾸기가 자리를 찾지 못함'
+        changed = verdicts(run(f, 'test', out=out, label=f'06_표한줄바꿈_{name}'))
+        moved = {k: v for k, v in changed.items() if v[0] != v[1]}
+        assert set(moved) == {'6'} and moved['6'][1] == '감점', (name, '표 한 줄을 바꿨는데 6번만 감점으로 바뀌지 않음', changed)
+        reset()
+        put(alarm_path, unseen)
+        other = judged(run(f, out=out, label=f'06_처음보는경보_{name}'))
+        put(alarm_path, alarm)
+        assert [other.get(s, ('없음',))[0] for s in ('SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14')] == ['제외', '제외', '제외', '허용'], (name, '처음 보는 경보', other)
+    LOG.append('가져갈 수 있나: 표 한 줄 바꿈 → 6번만 감점으로 바뀜 · 처음 보는 경보(HYD-03 현장 제어) → 원격 조치 셋 제외 · 정비 요청 허용 — 두 판 모두\n')
+    # 자가시험 ③ — 감점 규칙을 코드에 박은 판정 기능은 기대 답 여섯을 지나가도, 표 한 줄 바꿈에서 6번이 바뀌지 않아 잡혀야 한다
+    put(features / 'judge.py', HARDCODED)
+    same_as_expected(run(f, 'test', out=out, label='06_자가시험_코드에박음_기대답'), '코드에 박은 판 — 기대 답')
+    put(features / 'rules.csv', base['rules.csv'].replace('팬100_연속_시간 > 24', '팬100_연속_시간 > 20'))
+    stuck = verdicts(run(f, 'test', out=out, label='06_자가시험_코드에박음_표한줄바꿈'))
+    assert {k for k, v in stuck.items() if v[0] != v[1]} != {'6'}, ('자가시험 실패 — 규칙을 코드에 박은 판정 기능을 표 한 줄 바꿈이 잡지 못함', stuck)
+    LOG.append(f"자가시험 ③ 코드에 박음: 기대 답은 지나가고, 표 한 줄 바꿈에서 6번이 {stuck['6'][1]} 그대로 — 잡힘\n")
     reset()
     put(features / 'judge.py', REF.JUDGE)
 

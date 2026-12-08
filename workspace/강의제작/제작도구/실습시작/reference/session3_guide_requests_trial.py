@@ -1,14 +1,17 @@
 """통합 3회차 VS Code 랩(05 · 06)을 가이드의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도).
 
 언제: 녹화할 판에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
-사용: <py> reference/session3_guide_requests_trial.py 05|06|05실전|06실전 --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
+사용: <py> reference/session3_guide_requests_trial.py 05|06|05실전|06실전 --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름> [--zip <학생 ZIP>]
+  --zip을 주면 학생이 받는 ZIP을 그대로 풀어 돈다(코딩랩 길 5 — 녹화할 판의 시험은 이것으로). 주지 않으면 지금 생성기로 짓는다.
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING (rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6)
 
-강사처럼: 지금 생성기로 랩 폴더를 연습 폴더에 짓고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건).
+강사처럼: 랩 폴더를 연습 폴더에 두고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건).
+부탁 글에는 파일 경로가 없다(영상_실습 V-13) — 턴마다 바뀐 파일 · 새로 생긴 파일을 record.json에 남기고, 랩 구조 밖(app/features/ · output/ 밖)에 생긴 파일을 summary.json에 모은다(제자리에 썼나).
 판정은 하지 않는다 — 턴마다 Codex의 답 · 명령 출력을 record.json에 남기고, 끝에 학생 역이 만든 표의 뜻을 숫자로 적는다(summary.json):
 - 05: 마지막 표 넷을 강사 판정 기능(reference/session3_judge_answer.JUDGE)으로 기대 답마다 판정해 기대 판정과 같은 줄 수, 넣을 수 없는 줄, SOP와 수행 단계 수,
       「불리한 점은 없나」 규칙 — 표가 매뉴얼의 뜻대로 옮겨졌는지(글자가 강사 표와 달라도 된다).
-- 06: 학생 역이 채운 판정 기능으로 기대 답 시험 · 경보 상황 판정 · 원 순위가 강사 참조(reference/session3_trials.py)와 같은지.
+- 06: 학생 역이 채운 판정 기능으로 기대 답 시험 · 경보 상황 판정 · 원 순위가 강사 참조(reference/session3_trials.py)와 같은지,
+      그 판정 기능에 규칙 값(운전 모드 글자 · SOP 번호 · 24 · 65)이 박혔는지, 처음 보는 경보 상황(다른 설비 · 현장 제어)에 그대로 도는지.
 사람이 이 기록을 읽고 정한다(코딩랩 K-14 — 결과의 뜻으로).
 """
 from pathlib import Path
@@ -39,17 +42,18 @@ RETRIES = 2
 BASE05 = [('02', ('ask', 'EXPECT', NEW)), ('02', ('run',)), ('03', ('ask', 'FIRST', GO)), ('03', ('run',)), ('04', ('run',)),
           ('05', ('ask', 'REST', GO)), ('05', ('run',)), ('07', ('ask', 'TABLE', GO)), ('07', ('run',)),
           ('09', ('ask', 'WIDEN', GO)), ('09', ('ask', 'WIDEN_FIX', GO)), ('09', ('run',))]
-BASE06 = [('02', ('ask', 'JUDGE', NEW)), ('03', ('run', 'test')), ('04', ('run',)),
-          ('05', ('ask', 'INTERLOCK_EXPECT', GO)), ('05', ('run', 'test')), ('06', ('ask', 'INTERLOCK', GO)), ('06', ('run', 'test')), ('06', ('run',)),
-          ('07', ('ask', 'MEASURES', GO)), ('07', ('ask', 'PICK', GO)), ('07', ('run',)),
-          ('09', ('run', '--set', '못_만든_개수=500')), ('09', ('run', '--set', '못_만든_개수=3000')), ('09', ('run',))]
+BASE06 = [('02', ('ask', 'JUDGE', NEW)), ('03', ('run', 'test')),
+          ('04', ('ask', 'TRY_CHANGE', GO)), ('04', ('run', 'test')), ('04', ('ask', 'TRY_BACK', GO)), ('04', ('run', 'test')), ('05', ('run',)),
+          ('06', ('ask', 'INTERLOCK_EXPECT', GO)), ('06', ('run', 'test')), ('07', ('ask', 'INTERLOCK', GO)), ('07', ('run', 'test')), ('07', ('run',)),
+          ('08', ('ask', 'MEASURES', GO)), ('08', ('ask', 'PICK', GO)), ('08', ('run',)),
+          ('10', ('run', '--set', '못_만든_개수=500')), ('10', ('run', '--set', '못_만든_개수=3000')), ('10', ('run',))]
 # 실전반 판(코딩랩 K-10)은 바탕 길을 같은 대화로 끝낸 뒤 얹은 단계를 잇는다
 PATHS = {
     '05': (C, '통합반', BASE05),
     '06': (J, '통합반', BASE06),
     '05실전': (C, '실전반', BASE05 + [('10', ('ask', 'FAN_EXPECT', GO)), ('10', ('ask', 'FAN_REST', GO)), ('10', ('run',)),
                                     ('11', ('ask', 'FAN_DECIDE', GO)), ('11', ('run',))]),
-    '06실전': (J, '실전반', BASE06 + [('10', ('ask', 'NEXT_LOOK', GO)), ('10', ('ask', 'NEXT_FIX', GO)), ('10', ('run',)), ('10', ('run', 'next'))]),
+    '06실전': (J, '실전반', BASE06 + [('11', ('ask', 'NEXT_LOOK', GO)), ('11', ('ask', 'NEXT_FIX', GO)), ('11', ('run',)), ('11', ('run', 'next'))]),
 }
 
 
@@ -92,8 +96,34 @@ def meaning05(lab, out):
             '불리한 점 규칙 줄': [l for l in rules.splitlines() if l.startswith('불리한 점')]}
 
 
+def files(lab):
+    """랩 폴더의 파일 → 바이트 해시(실행 결과 output/ · 파이썬 캐시는 뺀다) — 부탁마다 어디를 바꿨는지 보려고."""
+    import hashlib
+    skip = ('output', '__pycache__')
+    return {p.relative_to(lab).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in lab.rglob('*')
+            if p.is_file() and not set(p.relative_to(lab).parts) & set(skip)}
+
+
+BAKED = {'운전 모드 글자': r"['\"](원격 자동|원격 수동|현장 제어|REMOTE_AUTO|REMOTE_MANUAL|LOCAL)['\"]", 'SOP 번호': r"SOP-COOL-\d+",
+         '24 · 65 · 200000 같은 기준값': r"(?<![\w.])(24|20|65|200000|200_000)(?![\w.])"}
+
+
 def meaning06(lab):
     out = {}
+    code_text = (lab / 'app/features/judge.py').read_text(encoding='utf-8')
+    out['판정 기능에 박힌 값'] = {name: sorted(set(re.findall(pat, code_text))) for name, pat in BAKED.items()}
+    # 처음 보는 경보 상황 — 강사 참조 시험(session3_trials 「가져갈 수 있나」)과 같은 한 장을 사본 폴더에서 돌린다
+    probe = lab.parent / (lab.name + '-처음보는경보')
+    shutil.copytree(lab, probe, ignore=shutil.ignore_patterns('output', '__pycache__'))
+    alarm = (probe / 'data/alarm_case.json').read_text(encoding='utf-8')
+    unseen = (alarm.replace('"설비코드": "HYD-01"', '"설비코드": "HYD-03"').replace('"운전_모드": "원격 자동"', '"운전_모드": "현장 제어"')
+              .replace('"팬100_연속_시간": 30', '"팬100_연속_시간": 0').replace('"팬_속도": 100', '"팬_속도": 60').replace('"펌프_부하": 90', '"펌프_부하": 80')
+              .replace('"유온": 62.0', '"유온": 56.0'))
+    (probe / 'data/alarm_case.json').write_text(unseen, encoding='utf-8', newline='')
+    code, text = command(probe)
+    out['처음 보는 경보 상황'] = {'끝 코드': code, '판정': {k: v[0] for k, v in judged(text).items()},
+                            '강사 참조와 같음': [judged(text).get(s, ('없음',))[0] for s in ('SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14')] == ['제외', '제외', '제외', '허용']}
+    shutil.rmtree(probe)
     code, text = command(lab, 'test')
     got = verdicts(text)
     out['기대 답'] = {'줄': len(got), '같은 줄': sum(v[0] == v[1] for v in got.values()), '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]}}
@@ -114,6 +144,7 @@ def main():
     parser.add_argument('lab', choices=sorted(PATHS))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
+    parser.add_argument('--zip', type=Path, help='학생이 받는 ZIP — 주면 그대로 풀어 돈다')
     args = parser.parse_args()
     out, practice = args.out.resolve(), args.practice.resolve()
     if out.exists() or practice.exists():
@@ -121,15 +152,34 @@ def main():
     module, course, path = PATHS[args.lab]
     out.mkdir(parents=True)
     lab = practice / module.FOLDER
-    module.build(lab, course)
-    shutil.move(str(practice / f'{module.FOLDER}_guide.html'), str(out / 'guide.html')) if (practice / f'{module.FOLDER}_guide.html').exists() else None
-    record, n = [], 0
+    if args.zip:
+        import zipfile
+        if not args.zip.is_file() or args.zip.stem != module.FOLDER:
+            raise SystemExit(f'{args.zip}: {module.FOLDER}.zip이 아닙니다.')
+        practice.mkdir(parents=True)
+        with zipfile.ZipFile(args.zip) as z:
+            z.extractall(practice)
+        if not (lab / 'run.py').is_file():
+            raise SystemExit(f'{args.zip}: 풀었는데 {lab}/run.py가 없습니다 — ZIP 안의 폴더 이름을 봅니다.')
+        guide = args.zip.with_name(f'{module.FOLDER}_guide.html')
+        shutil.copy(guide, out / 'guide.html') if guide.is_file() else None
+    else:
+        module.build(lab, course)
+        shutil.move(str(practice / f'{module.FOLDER}_guide.html'), str(out / 'guide.html')) if (practice / f'{module.FOLDER}_guide.html').exists() else None
+    record, n, strays = [], 0, {}
     for step, item in path:
         if item[0] == 'ask':
             _, name, mode = item
             n += 1
+            before = files(lab)
             answer, log = send(lab, out, n, getattr(module, name)['text'], mode)
-            record.append({'절': step, '부탁': name, '대화': mode, '답': answer,
+            after = files(lab)
+            changed = sorted(k for k in after if before.get(k) != after[k])
+            gone = sorted(set(before) - set(after))
+            for k in changed:
+                if k not in before and not k.startswith('app/features/'):
+                    strays.setdefault(k, name)
+            record.append({'절': step, '부탁': name, '대화': mode, '바뀐 파일': changed, '없어진 파일': gone, '답': answer,
                            '모델': [line for line in log.splitlines() if line.startswith(('[모델]', '[추론]', '[토큰]'))]})
         else:
             for _ in range(1 + RETRIES):
@@ -147,6 +197,8 @@ def main():
         if p.is_file():
             shutil.copy(p, out / f'마지막_{p.name}')
     summary = meaning05(lab, out) if module is C else meaning06(lab)
+    summary['제자리'] = {'부탁마다 바뀐 파일': {r['부탁']: r['바뀐 파일'] for r in record if '바뀐 파일' in r},
+                      'app/features/ 밖에 새로 생긴 파일': strays}
     (out / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     print(json.dumps(summary, ensure_ascii=False, indent=1))
 
