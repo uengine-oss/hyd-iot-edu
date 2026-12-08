@@ -62,7 +62,7 @@ def theory_count(roles, misplaced, issue):
         return f"이론 본문 미확인 ({issue})"
     known = sum(role == "본문" for role in roles.values())
     unknown = [n for n in roles if roles[n] == "미확인"]
-    review = " (정규 온라인 같은 편성의 D-1 재설계 검토)" if known + len(unknown) < 50 else ""
+    review = " (재설계 검토 — 덱 D-1: 행별 대조표로 빠진 설명부터 읽기)" if known + len(unknown) < 50 else ""
     if unknown or misplaced:
         count = f"{known}~{known + len(unknown)}" if unknown else str(known)
         reason = []
