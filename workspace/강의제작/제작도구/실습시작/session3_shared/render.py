@@ -1,6 +1,6 @@
 """결과 화면(output/result.html)과 터미널 글 — 명령이 돌려준 블록을 그대로 그린다. 미리 만들어 둔 코드 — 고치지 않는다.
 
-블록 종류: lead(한 줄 요약) · problems(넣을 수 없는 줄) · notes(알아 둘 것 — 적은 꼴을 뜻으로 읽은 곳) · table(표) · card(카드 하나 — 칸과 근거 문장을 나란히) · bars(원으로 견준 막대)
+블록 종류: lead(한 줄 요약) · problems(넣을 수 없는 줄) · notes(알아 둘 것 — 그대로 돌렸지만 알아 둘 곳: 적은 꼴을 뜻으로 읽은 곳 · 겹친 번호) · table(표) · card(카드 하나 — 칸과 근거 문장을 나란히) · bars(원으로 견준 막대)
 """
 import html
 import unicodedata
@@ -50,7 +50,7 @@ def draw(b):
         return f'<div class="card stop"><h3>{esc(b["title"])}</h3><ul>{items}</ul></div>'
     if kind == 'notes':
         items = ''.join(f'<li><b>{esc(at)}</b> — {esc(what)}</li>' for at, what in b['items'])
-        return f'<details class="card info"><summary><b>알아 둘 것</b> — 적은 꼴을 뜻으로 읽은 곳 {len(b["items"])}곳</summary><ul>{items}</ul></details>'
+        return f'<details class="card info"><summary><b>알아 둘 것</b> — 그대로 돌렸지만 알아 둘 곳 {len(b["items"])}곳</summary><ul>{items}</ul></details>'
     if kind == 'table':
         head = ''.join(f'<th>{esc(c)}</th>' for c in b['columns'])
         rows = ''.join('<tr>' + ''.join(f'<td>{esc(v)}</td>' for v in row) + '</tr>' for row in b['rows'])
@@ -101,7 +101,7 @@ def lines(blocks):
         elif kind == 'problems':
             out += [f'! {b["title"]}'] + [f'  - {at} — {what}' for at, what in b['items']]
         elif kind == 'notes':
-            out += ['· 알아 둘 것 — 적은 꼴을 뜻으로 읽은 곳'] + [f'  - {at} — {what}' for at, what in b['items']]
+            out += ['· 알아 둘 것 — 그대로 돌렸지만 알아 둘 곳'] + [f'  - {at} — {what}' for at, what in b['items']]
         elif kind == 'table':
             if b.get('title'):
                 out.append(f'- {b["title"]}')

@@ -104,7 +104,7 @@ def meaning06(lab):
     if 'next' in (lab / 'run.py').read_text(encoding='utf-8'):      # 실전반 — 2호기 경보
         code, text = command(lab, 'next')
         out['2호기'] = {'경보 상황 판정': {k: v[0] for k, v in judged(text).items()}, '원 순위': ranking(text),
-                       '강사 참조와 같은 순위': ranking(text) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 267200), ('SOP-COOL-13', 532800), ('SOP-COOL-14', 1200000)],
+                       '강사 참조와 같은 순위': ranking(text) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 355200), ('SOP-COOL-13', 710400), ('SOP-COOL-14', 1200000)],
                        '셈 내역의 환산값': sorted({r[3] for r in table_rows(text.split('셈 내역')[-1], r'SOP-COOL-\d+') if len(r) >= 5 and r[3]})}
     return out
 

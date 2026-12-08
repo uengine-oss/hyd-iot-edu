@@ -204,8 +204,12 @@ def load_criteria(folder):
     at = lambda name, line: f'{short(folder / name)}:{line}'
     problems, seen = [], {}
     notes = [(at(name, line), said) for name, rows in tables.items() for line, r in rows for said in r['_꼴']]
+    numbered = {}
     for line, r in tables['expected_cases.csv']:
         here = at('expected_cases.csv', line)
+        if r['번호'].strip() and r['번호'].strip() in numbered:     # 판정에는 지장이 없지만 결과 표에서 어느 상황인지 헷갈린다
+            notes.append((here, f'번호 {r["번호"].strip()}{josa(r["번호"].strip(), "이가")} {numbered[r["번호"].strip()]}에도 있습니다 — 상황마다 다른 번호를 씁니다'))
+        numbered.setdefault(r['번호'].strip(), here)
         ids = sop_ids(r['조치'])
         r['_sop'] = ids[0] if len(ids) == 1 else ''
         if len(ids) != 1:

@@ -174,7 +174,7 @@ def won_value(text, values):
         bare = bare.replace(key.replace('_', ' '), key)
     said = f'환산값의 {", ".join("「" + k.replace("_", " ") + "」" for k in spaced)}{T.josa(spaced[-1], "을를")} 업무 값의 항목 이름으로 읽었습니다' if spaced else ''
     try:
-        return M.rate(bare, values), said, bare.strip(), ''
+        return round(M.rate(bare, values)), said, bare.strip(), ''      # 셈은 원 단위로 — 화면의 환산값과 손으로 한 셈이 같은 수가 되게
     except ValueError as why:
         return None, '', '', str(why)
 

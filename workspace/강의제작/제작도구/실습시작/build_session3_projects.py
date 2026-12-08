@@ -1,35 +1,101 @@
-"""3회차 코딩 랩 생성 진입점 — 지정한 랩 하나만 build_session3_lab.py로 만든다. 다른 랩 · 강사 참조는 다시 만들지 않는다.
+"""3회차 VS Code 랩 하나(조치 기준 만들기 action-criteria-lab 또는 판단 기능 만들기 judgement-lab)를 한 과정으로 만든다. 다른 과정 · 회차 · 강사 참조는 만들지 않는다.
 
-criteria  통합반 조치 기준 만들기 action-criteria-lab(실전반도 이 ZIP을 그대로 받는다 — 코딩랩 K-10)
-judge     통합반 판단 기능 만들기 judgement-lab
-review    실전반 판단 기능 만들기 judgement-lab — 통합반 판에 끝 한 단계 「조치 검토 결과」만 얹은 판(코딩랩 K-10)
+python build_session3_projects.py criteria --dest 작업/<작업 폴더>/검사/<새 이름> [--course 실전반]
+python build_session3_projects.py judge --apply [--course 실전반]
 
-python build_session3_projects.py criteria|judge|review --dest 작업/<작업 폴더>/검사/<새 폴더> [--completed]
-python build_session3_projects.py criteria|judge|review --apply [--completed]
-  --dest  검증 사본(package-index에 등록하지 않음)   --apply  검증 사본을 만든 뒤 그 랩 하나만 정본 자리에 바꿔 끼우고 등록
-  --completed  학생용 완성본(실습 ZIP 밖의 별도 묶음)도 강사 참조 기본 갈래 채움으로 실제 실행해 만든다(유료 AI 호출 없음)
-강사 참조 시험: python reference/session3/project_trials.py <통합반 --dest 폴더> [--practical <실전반 --dest 폴더>] --out <판정 폴더>
+- 랩의 내용은 session3_criteria_lab(05) · session3_judge_lab(06)이 갖고, 강사가 05 끝에 고른 표 넷은 session3_answers 한 곳에 있다(06이 app/features/에 넣는다).
+- 실전반은 같은 생성 길 끝에 한 단계를 얹은 판이다(코딩랩 K-10) — 05는 운전팀의 다음 요청(data/ops_request_fan.md)으로 SOP 둘을 같은 기준으로 더하고,
+  06은 2호기 경보(data/next_alarm/)에 같은 판단 기능을 쓴다. 두 판이 얹은 몫 말고 같은지는 reference/session3_trials.py가 잰다.
+- --dest는 검사용 사본을 저장소 작업/ 아래에 만들고(랩 폴더 · 가이드 · ZIP) 목록(package-index.json)은 건드리지 않는다 — 녹화 전 시험(코딩랩 길 5)은 이 ZIP을 그대로 푼 폴더로 한다.
+  --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다.
+- 학생용 완성본(코딩랩 K-4)은 녹화 뒤 강사의 마지막 판으로 만든다 — 아직 없다.
+
+판: v11 — 2026-12-08 처음부터 새로 지은 판에 독립 검토의 고침을 더한 판(강사 참조 시험 reference/session3_trials.py v11 통과). 옛 3회차 생성기(build_session3_lab.py)의 판은 쓰지 않는다.
 """
 from pathlib import Path
 import argparse
-import sys
+import shutil
+import tempfile
 
-import build_session3_lab
+from lab_package import ROOT, pack, entry, register, student_files
+from project_layout import errors
+import data_session3 as D
+import session3_criteria_lab as CL
+import session3_judge_lab as JL
 
-LABS = {'criteria': ('criteria', '통합반'), 'judge': ('judge', '통합반'), 'review': ('judge', '실전반')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v11-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v11-practical')}
+LABS = {'criteria': CL, 'judge': JL}
+# 실전반 끝 단계(코딩랩 K-10)가 쓰는 입력 — 두 판의 다른 차이는 reference/session3_trials.practical이 잰다
+PRACTICAL_FILES = {CL.FOLDER: ['data/' + D.OPS_REQUEST_FAN_NAME],
+                   JL.FOLDER: [f'data/{D.NEXT_FOLDER}/alarm_case.json', f'data/{D.NEXT_FOLDER}/business_values.csv']}
+WORK = ROOT / '작업/검사/session3-projects'      # --apply가 사본을 짓는 자리(끝나면 지운다)
+
+
+def validate(folder, L, steps, course):
+    """구조 검사(project_layout.errors)와 실전반 끝 단계 파일을 본 뒤 ZIP을 묶고, 목록 항목을 만들어 verify_packages로 확인한다."""
+    issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
+    want = PRACTICAL_FILES[folder.name]
+    if course == '실전반':
+        issues += [f'{folder / name}: 실전반 끝 단계가 쓰는 파일이 없습니다.' for name in want if not (folder / name).is_file()]
+    else:
+        issues += [f'{folder / name}: 통합반 판에 실전반 끝 단계의 파일이 있습니다.' for name in want if (folder / name).exists()]
+    if issues:
+        raise ValueError(issues)
+    pack(folder)
+    item = entry(COURSES[course]['prefix'] + '-03-' + folder.name.removesuffix('-lab'), course, '온라인 03회차', L['title'], COURSES[course]['version'], folder,
+                 guide_steps=[s['name'] for s in steps])
+    from verify_packages import check_zip, verify_lab
+    problem = check_zip(folder.with_suffix('.zip'), folder)[0]
+    if problem:
+        raise ValueError(f'{folder.with_suffix(".zip")}: ZIP이 랩 폴더와 다릅니다 — {problem}')
+    verify_lab(item)
+    return item
+
+
+def replace_generated(source, target, dest):
+    """검사가 끝난 사본 하나만 산출물 자리에 바꿔 끼운다(랩 폴더 · 가이드 · ZIP)."""
+    target = target.resolve()
+    if target.parent != dest.resolve() or target.name != source.name or target.name not in PRACTICAL_FILES:
+        raise ValueError(f'{target}: 3회차 랩 두 자리 밖에는 반영하지 않습니다.')
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(source, target)
+    for suffix in ('_guide.html', '.zip'):
+        shutil.copyfile(source.parent / (source.name + suffix), target.parent / (target.name + suffix))
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    parser.add_argument('lab', choices=sorted(LABS))
-    dest = parser.add_mutually_exclusive_group(required=True)
-    dest.add_argument('--dest', type=Path, help='작업/ 아래 새 검증용 부모 폴더; 목록은 등록하지 않음')
-    dest.add_argument('--apply', action='store_true', help='검증 사본을 만든 뒤 그 랩 하나만 정본 자리에 바꿔 끼우고 등록')
-    parser.add_argument('--completed', action='store_true')
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('lab', choices=list(LABS))
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument('--dest', type=Path, help='저장소 작업/ 아래 새 검사 폴더 — 목록은 등록하지 않음')
+    where.add_argument('--apply', action='store_true', help='사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록')
+    parser.add_argument('--course', choices=list(COURSES), default='통합반')
     args = parser.parse_args()
-    kind, course = LABS[args.lab]
-    return build_session3_lab.generate(kind, dest=args.dest, apply=args.apply, with_completed=args.completed, course=course)
+    module = LABS[args.lab]
+    name = module.FOLDER
+    if args.dest:
+        parent = args.dest.resolve()
+        if not parent.is_relative_to((ROOT / '작업').resolve()):
+            parser.error('--dest는 저장소 작업/ 아래 새 폴더입니다.')
+        folder = parent / name
+        if folder.exists():
+            parser.error(f'{folder}: 검사 폴더가 이미 있습니다. 다른 --dest를 씁니다.')
+        L, steps = module.build(folder, args.course)
+        validate(folder, L, steps, args.course)
+    else:
+        WORK.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=WORK, prefix='publish-') as temp:
+            source = Path(temp).resolve() / name
+            L, steps = module.build(source, args.course)
+            validate(source, L, steps, args.course)
+            dest = COURSES[args.course]['dest']
+            folder = dest / name
+            replace_generated(source, folder, dest)
+            register([validate(folder, L, steps, args.course)])
+    print(folder)
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    main()

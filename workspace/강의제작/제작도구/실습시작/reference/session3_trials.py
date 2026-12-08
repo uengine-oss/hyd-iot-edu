@@ -206,6 +206,15 @@ def lab06(out):
     assert '알아 둘 것' in loose and '넣을 수 없는' not in loose and loose.count('읽었습니다') >= 6, ('알아 둘 것', loose[:1500])
     reset()
 
+    # 기대 답 번호가 겹친 표 — 판정은 그대로 하고, 겹친 번호와 먼저 쓴 자리를 「알아 둘 것」에 알린다
+    put(features / 'judge.py', REF.JUDGE)
+    twice = ''.join('1,' + l[2:] if l.startswith('2,') else l for l in cases.splitlines(keepends=True))
+    assert twice != cases, '번호 겹치기가 자리를 찾지 못함'
+    put(features / 'expected_cases.csv', twice)
+    dup = run(f, 'test', out=out, label='06_2_기대답_번호겹침')
+    assert '번호 1이' in dup and 'expected_cases.csv:' in dup and '에도 있습니다' in dup and '넣을 수 없는' not in dup, ('번호 겹침', dup[:1500])
+    reset()
+
     # 결정마다 따로 판정을 내는 판정 기능 — 꼴이 다르다고 빠진 칸과 받은 칸을 알리고 멈춘다(가이드 부탁 시험에서 Codex가 이렇게 만들었다)
     put(features / 'judge.py', PER_DECISION)
     split = run(f, 'test', out=out, label='06_결정마다따로낸판정', code=1)
@@ -365,12 +374,12 @@ def practical(out):
     put(feat / 'compare_measures.csv', meas + csv_rows(REF.MEASURES))
     assert ranking(run(g, out=out, label='K10_06_1호기_숫자')) == [('SOP-COOL-12', 645089), ('SOP-COOL-13', 888511), ('SOP-COOL-14', 1500300)]
     stale = run(g, 'next', out=out, label='K10_06_2호기_1호기숫자')
-    assert ranking(stale) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 278389), ('SOP-COOL-13', 555111), ('SOP-COOL-14', 1250250)], ranking(stale)
+    assert ranking(stale) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 370074), ('SOP-COOL-13', 740148), ('SOP-COOL-14', 1250250)], ranking(stale)
     put(feat / 'compare_measures.csv', meas + csv_rows(REF.NEXT_MEASURES))
     again = run(g, out=out, label='K10_06_1호기_셈')
-    assert ranking(again) == [('SOP-COOL-12', 645000), ('SOP-COOL-13', 888333), ('SOP-COOL-14', 1500000)] and '1,666.7원(시간당_생산_가치 ÷ 시간당_생산량)' in again, ranking(again)
+    assert ranking(again) == [('SOP-COOL-12', 645089), ('SOP-COOL-13', 888511), ('SOP-COOL-14', 1500300)] and '1,667원(시간당_생산_가치 ÷ 시간당_생산량)' in again, ranking(again)
     nxt = run(g, 'next', out=out, label='K10_06_2호기_셈')
-    assert ranking(nxt) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 267200), ('SOP-COOL-13', 532800), ('SOP-COOL-14', 1200000)], ranking(nxt)
+    assert ranking(nxt) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 355200), ('SOP-COOL-13', 710400), ('SOP-COOL-14', 1200000)], ranking(nxt)
     assert 'HYD-02' in nxt and '1,600원(시간당_생산_가치 ÷ 시간당_생산량)' in nxt and [v[0] for v in judged(nxt).values()] == ['허용'] * 4, ('K10 06 2호기', nxt[:2000])
     assert '경보 해제에 실패할 수 있다' not in nxt and '알아 둘 것' not in nxt, ('K10 06 2호기 표시', nxt[-1500:])
     # 셈을 다르게 적은 꼴 — 항목 이름을 빈칸으로 적으면 같은 항목으로 읽고 알리며, 셈할 수 없으면 그 까닭과 자리를 알린다. --set도 셈을 받는다
@@ -381,7 +390,7 @@ def practical(out):
         text = run(g, 'next', '--set', f'못_만든_개수={bad}', out=out, label=f'K10_06_{name}')
         assert '견줄 성과 표에서 셀 수 없는 줄' in text and said in text and 'compare_measures.csv:' in text, (name, text[-1200:])
     low = run(g, 'next', '--set', '못_만든_개수=500', out=out, label='K10_06_2호기_set500')
-    assert ranking(low) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 83500), ('SOP-COOL-13', 166500), ('SOP-COOL-14', 375000)], ranking(low)
+    assert ranking(low) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 111000), ('SOP-COOL-13', 222000), ('SOP-COOL-14', 375000)], ranking(low)
 
 
 def main():
