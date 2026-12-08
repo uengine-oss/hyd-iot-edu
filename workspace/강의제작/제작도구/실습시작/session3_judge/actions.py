@@ -14,7 +14,7 @@ from app.utils import money as M
 
 TITLE = '판단 기능 만들기'
 RECOVERY = 55      # 매뉴얼 8.6 — 조치 뒤 예측 유온이 이 값 이상이면 경보 해제에 실패할 수 있다
-MEASURE_COLS = ['성과', 'BSC_관점', '셈', '환산값', '단위', '까닭']
+MEASURE_COLS = ['성과', 'BSC_관점', '셈', '환산값', '까닭']
 
 
 def block(kind, **values):

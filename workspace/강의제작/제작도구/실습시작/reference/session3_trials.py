@@ -80,7 +80,7 @@ def table_rows(text, first):
 
 def verdicts(text):
     """python run.py test 출력 → {번호: (기대 판정, 판정 기능의 답, 까닭)}."""
-    return {r[0]: (r[3], r[4], r[6]) for r in table_rows(text, r'\d+')}
+    return {r[0]: (r[3], r[4], r[6]) for r in table_rows(text, r'[0-9①-⑳]+')}
 
 
 def judged(text):
@@ -111,15 +111,19 @@ def lab05(out):
     shown = run(f, out=out, label='05_2_강사표')
     assert '넣을 수 없는 줄' not in shown and shown.count('SOP-COOL-1') >= 5, ('05_2', shown[:800])
     sop = (f / 'app/features/sop_table.csv').read_text(encoding='utf-8')
+    # 금지 사항 같은 칸은 여러 줄이어도 된다(가이드 부탁 시험에서 Codex가 이렇게 적었다)
+    put(f / 'app/features/sop_table.csv', sop + 'SOP-COOL-12,금지_사항,,REMOTE_AUTO가 아닌 모드에서는 쓰지 않는다,\n')
+    many = run(f, out=out, label='05_2_금지사항여러줄')
+    assert '넣을 수 없는 줄' not in many and many.count('금지 사항') >= 2, ('05_2 금지 사항 여러 줄', many[:1200])
     rules = (f / 'app/features/rules.csv').read_text(encoding='utf-8')
-    put(f / 'app/features/sop_table.csv', sop + 'SOP-COOL-11,담당자,,운전원,\n')
+    put(f / 'app/features/sop_table.csv', sop + 'SOP-COOL-11,담당자,,운전원,\nSOP-COOL-12,조치_종류,,정비 요청,\n')
     put(f / 'app/features/rules.csv', rules + csv_rows([('지금 해도 되나', '9', '운전모드 = 원격 자동', '', '허용', '', ''),
                                                         ('지금 해도 되나', '10', '팬100_연속_시간 >> 24', '', '감점', '1', ''),
                                                         ('없는 결정', '1', '조치_종류 = 정비 요청', '', '허용', '', '')]))
     broken = run(f, out=out, label='05_3_틀린줄넷', code=1)
     for where in ('sop_table.csv:', 'rules.csv:'):
         assert where in broken, ('05_3', where, broken[:1200])
-    assert broken.count(' — ') >= 4 and '넣을 수 없는 줄이 4곳' in broken, ('05_3 알림 넷', broken[:1200])
+    assert broken.count(' — ') >= 5 and '넣을 수 없는 줄이 5곳' in broken and '조치_종류가' in broken, ('05_3 알림 다섯', broken[:1200])
     # PowerShell 파이프로 쓴 표 — 한글이 ?로 바뀐 파일은 그 까닭과 함께 멈춘다(가이드 부탁 시험에서 Codex가 이렇게 썼다)
     cases = (f / 'app/features/expected_cases.csv').read_text(encoding='utf-8')
     put(f / 'app/features/expected_cases.csv', cases.encode('ascii', 'replace').decode('ascii'))
