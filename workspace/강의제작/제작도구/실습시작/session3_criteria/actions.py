@@ -17,7 +17,7 @@ def stopped(text, stop):
 
 
 def show():
-    data, problems = T.load_criteria(T.FEATURES)
+    data, problems, notes = T.load_criteria(T.FEATURES)
     cards = T.sop_cards(data['sop_table.csv'])
     decisions = data['decisions.csv']
     rules = data['rules.csv']
@@ -32,6 +32,8 @@ def show():
         blocks.append(block('problems', title='넣을 수 없는 줄 — 자리와 까닭', items=problems))
     else:
         blocks.append(block('lead', tone='ok', text=count))
+    if notes:
+        blocks.append(block('notes', items=notes))
     if cases:
         blocks.append(block('heading', text='정답 상황'))
         blocks.append(block('table', columns=['번호', '상황', '운전 모드', '조치', '팬 100 % 연속(h)', '기대 판정', '근거 문장'],

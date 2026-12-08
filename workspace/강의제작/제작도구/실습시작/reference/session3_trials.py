@@ -76,8 +76,9 @@ def verdicts(text):
 
 
 def judged(text):
-    """python run.py 출력의 「후보마다 판정」 → {SOP: (판정, 맞은 규칙 칸)}."""
-    return {r[0].split()[0]: (r[3], r[4]) for r in table_rows(text, r'SOP-COOL-\d+[^|]*')}
+    """python run.py 출력의 「후보마다 판정」 → {SOP: (판정, 맞은 규칙 칸)}. 뒤의 「셈 내역」 표는 읽지 않는다."""
+    part = text.split('[남은 후보')[0]
+    return {r[0].split()[0]: (r[3], r[4]) for r in table_rows(part, r'SOP-COOL-\d+[^|]*')}
 
 
 def ranking(text):
@@ -132,6 +133,22 @@ def lab06(out):
         same_as_expected(run(f, 'test', out=out, label=f'06_2_정답상황_{name}_다른05표'), f'{name} · 다른 05 표')
         for n, t in base.items():
             put(features / n, t)
+
+    # 적은 꼴이 다른 표(학생 Codex가 머리 줄과 조금 다르게 적은 경우) — 뜻으로 읽고 「알아 둘 것」에 밝히며, 판정은 강사 표와 같아야 한다
+    put(features / 'judge.py', REF.JUDGE)
+    cases = (features / 'expected_cases.csv').read_text(encoding='utf-8')
+    loose_cases = cases.replace('SOP-COOL-11 팬 최대 운전,0,', 'SOP-COOL-11,,').replace(',30,감점,', ',30시간,감점,')
+    loose_rules = base['rules.csv'].replace('운전_모드 = 원격 자동; 조치_종류 = 원격 조치', '운전_모드 == 원격 자동 그리고 조치_종류 = "원격 조치"').replace(
+        'SOP-COOL-11|SOP-COOL-12', '"SOP-COOL-11 팬 최대 운전, SOP-COOL-12 팬 최대 운전과 부하 80 %"').replace('팬100_연속_시간 > 24', '팬100_연속_시간 > 24시간')
+    assert loose_cases != cases and loose_rules.count('그리고') == 1 and '24시간' in loose_rules, '꼴 바꾸기가 자리를 찾지 못함'
+    put(features / 'expected_cases.csv', loose_cases)
+    put(features / 'rules.csv', loose_rules)
+    loose = run(f, 'test', out=out, label='06_2_정답상황_꼴이다른표')
+    same_as_expected(loose, '꼴이 다른 표')
+    assert '알아 둘 것' in loose and '넣을 수 없는' not in loose and loose.count('읽었습니다') >= 5, ('알아 둘 것', loose[:1500])
+    put(features / 'expected_cases.csv', cases)
+    for n, t in base.items():
+        put(features / n, t)
 
     # 자가시험 ① — 맞는 규칙이 없을 때 허용으로 두는 판정 기능은, 제외 규칙 하나를 지운 표에서 정답 상황 대조가 어긋나야 한다
     assert BROKEN_NO_MATCH_ALLOWS != REF.JUDGE, '자가시험 판이 강사 판과 같음 — 바꿀 자리를 찾지 못함'

@@ -1,6 +1,6 @@
 """결과 화면(output/result.html)과 터미널 글 — 명령이 돌려준 블록을 그대로 그린다. 미리 만들어 둔 코드 — 고치지 않는다.
 
-블록 종류: lead(한 줄 요약) · problems(넣을 수 없는 줄) · table(표) · card(카드 하나 — 칸과 근거 문장을 나란히) · bars(원으로 견준 막대)
+블록 종류: lead(한 줄 요약) · problems(넣을 수 없는 줄) · notes(알아 둘 것 — 적은 꼴을 뜻으로 읽은 곳) · table(표) · card(카드 하나 — 칸과 근거 문장을 나란히) · bars(원으로 견준 막대)
 """
 import html
 import unicodedata
@@ -12,7 +12,7 @@ main{max-width:1180px;margin:0 auto;padding:24px 28px 60px}
 h1{font-size:24px;margin:0 0 4px} .sub{color:#555;margin:0 0 18px} h2{font-size:20px;margin:28px 0 10px}
 .lead{border-radius:10px;padding:14px 18px;font-size:20px;font-weight:700;margin:8px 0 6px} .lead p{font-size:16px;font-weight:400;margin:6px 0 0}
 .card{background:#fff;border:1px solid #d0d7de;border-radius:10px;padding:12px 16px;margin:12px 0}
-.card.stop{border-left:6px solid #c0392b} .card h3{font-size:19px;margin:0 0 2px} .card .meta{color:#444;font-size:15px;margin:0 0 8px}
+.card.stop{border-left:6px solid #c0392b} .card.info{border-left:6px solid #2f5ea8} .card h3{font-size:19px;margin:0 0 2px} .card .meta{color:#444;font-size:15px;margin:0 0 8px}
 .card ul{margin:6px 0 0;padding-left:20px} .card li{margin:3px 0}
 table{border-collapse:collapse;background:#fff;margin:6px 0;font-size:15.5px;width:100%}
 th,td{border:1px solid #d0d7de;padding:6px 9px;text-align:left;vertical-align:top} th{background:#eef1f4;white-space:nowrap}
@@ -48,6 +48,9 @@ def draw(b):
     if kind == 'problems':
         items = ''.join(f'<li><b>{esc(at)}</b> — {esc(what)}</li>' for at, what in b['items'])
         return f'<div class="card stop"><h3>{esc(b["title"])}</h3><ul>{items}</ul></div>'
+    if kind == 'notes':
+        items = ''.join(f'<li><b>{esc(at)}</b> — {esc(what)}</li>' for at, what in b['items'])
+        return f'<details class="card info"><summary><b>알아 둘 것</b> — 적은 꼴을 뜻으로 읽은 곳 {len(b["items"])}곳</summary><ul>{items}</ul></details>'
     if kind == 'table':
         head = ''.join(f'<th>{esc(c)}</th>' for c in b['columns'])
         rows = ''.join('<tr>' + ''.join(f'<td>{esc(v)}</td>' for v in row) + '</tr>' for row in b['rows'])
@@ -97,6 +100,8 @@ def lines(blocks):
             out += ['', f'[{b["text"]}]']
         elif kind == 'problems':
             out += [f'! {b["title"]}'] + [f'  - {at} — {what}' for at, what in b['items']]
+        elif kind == 'notes':
+            out += ['· 알아 둘 것 — 적은 꼴을 뜻으로 읽은 곳'] + [f'  - {at} — {what}' for at, what in b['items']]
         elif kind == 'table':
             if b.get('title'):
                 out.append(f'- {b["title"]}')

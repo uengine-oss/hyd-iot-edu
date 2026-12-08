@@ -30,11 +30,11 @@ def case_of():
 
 
 def criteria():
-    tables, problems = T.load_criteria(T.FEATURES)
+    tables, problems, notes = T.load_criteria(T.FEATURES)
     cards = {sop: {slot: T.first(card, slot) for slot in card} for sop, card in T.sop_cards(tables['sop_table.csv']).items()}
     decisions = [r for _, r in tables['decisions.csv']]
     rules = [dict(r, tests=T.parse_condition(r['조건'])[0]) for _, r in tables['rules.csv']]
-    return tables, problems, cards, decisions, rules
+    return tables, problems, notes, cards, decisions, rules
 
 
 def candidates(cards, case):
@@ -80,7 +80,7 @@ def joined(xs):
 
 def show(overrides=None):
     case = case_of()
-    tables, problems, cards, decisions, rules = criteria()
+    tables, problems, read_notes, cards, decisions, rules = criteria()
     forecast, now = FC.forecast(case)
     blocks = []
     head = (f'{case["설비코드"]} · {case["경보"]} · 진단된 원인 {case["진단된_원인"]} · {case["운전_모드"]} · '
@@ -89,6 +89,8 @@ def show(overrides=None):
     blocks.append(block('lead', tone='info', text='경보 상황', sub=head))
     if problems:
         blocks.append(block('problems', title='조치 기준 표에서 넣을 수 없는 줄', items=problems))
+    if read_notes:
+        blocks.append(block('notes', items=read_notes))
     picked = candidates(cards, case)
     rows, results, notes = [], {}, []
     for sop, why in picked:
@@ -164,18 +166,19 @@ def compare(case, cards, results, forecast, overrides):
 
 def test(overrides=None):
     """정답 상황(expected_cases.csv)마다 판정 기능의 답을 옆에 나란히 보인다."""
-    tables, problems, cards, decisions, rules = criteria()
+    tables, problems, read_notes, cards, decisions, rules = criteria()
     blocks = []
     if problems:
         blocks.append(block('problems', title='조치 기준 표에서 넣을 수 없는 줄', items=problems))
+    if read_notes:
+        blocks.append(block('notes', items=read_notes))
     rows = []
     for _, c in tables['expected_cases.csv']:
-        found = T.SOP_ID.search(c['조치'])
-        sop = found.group(0) if found else ''
-        if sop not in cards:
-            rows.append([c['번호'], c['상황'], c['조치'], c['기대_판정'], 'SOP 표에 없는 조치', '', ''])
+        sop = c['_sop']
+        if sop not in cards or c['_h'] is None:
+            rows.append([c['번호'], c['상황'], c['조치'], c['기대_판정'], 'SOP 표에 없는 조치' if sop not in cards else '시간을 읽지 못함', '', ''])
             continue
-        facts = {'운전_모드': c['운전_모드'], '조치_종류': cards[sop].get('조치_종류'), '팬100_연속_시간': T.number(c['팬100_연속_시간']) or 0}
+        facts = {'운전_모드': c['운전_모드'], '조치_종류': cards[sop].get('조치_종류'), '팬100_연속_시간': c['_h']}
         result, note = call_judge(sop, facts, decisions, rules)
         if note:
             return blocks + [block('lead', tone='stop', text='판정 기능을 아직 쓸 수 없어요', sub=note)]
