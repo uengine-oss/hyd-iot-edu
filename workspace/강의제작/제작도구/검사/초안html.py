@@ -3,6 +3,7 @@
     <py> workspace/강의제작/제작도구/검사/초안html.py <초안.md> <나갈.html> [--접기 5,6,7,8,9]
 
 - `## N.` 절은 카드 하나가 된다. `--접기`에 적은 번호의 절은 접어 둔다(제목을 누르면 펼쳐진다).
+- 카드마다 끝에 「좋음 · 다시」 단추와 메모 칸을 단다(공통 C-5 — 확인 페이지는 판단할 것과 단추 · 메모 칸만). 고른 것과 메모는 그 브라우저에 남고, 맨 아래 「의견 모아 복사」가 절마다 한 줄로 모아 클립보드에 담는다.
 - 읽는 꼴: `#` · `##` · `###` 제목, 문단, `- ` 목록(들여 쓴 `- `는 한 단 아래), `1. ` 번호 목록, 표(`|`), **굵게**, `코드`.
 - 모르는 꼴의 줄을 만나면 조용히 버리지 않고 파일:줄을 들고 멈춘다.
 """
@@ -34,7 +35,55 @@ code{background:#eff1f3;padding:1px 4px;border-radius:4px;font-size:90%}
 ol>li{margin:6px 0}
 ul>li{margin:3px 0}
 strong{color:#0b3d91}
+.vote{border-top:1px dashed #d0d7de;margin-top:14px;padding-top:10px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.vote button{font:inherit;font-size:14px;padding:4px 14px;border:1px solid #8c959f;border-radius:6px;background:#fff;cursor:pointer}
+.vote button.on[data-v="좋음"]{background:#dafbe1;border-color:#1a7f37;color:#1a7f37;font-weight:700}
+.vote button.on[data-v="다시"]{background:#ffebe9;border-color:#cf222e;color:#cf222e;font-weight:700}
+.vote textarea{flex:1;min-width:260px;min-height:38px;font:inherit;font-size:14px;padding:6px 8px;border:1px solid #d0d7de;border-radius:6px}
+.collect{margin:24px 0 40px;text-align:center}
+.collect button{font:inherit;font-size:15px;padding:8px 22px;border-radius:8px;border:1px solid #0b3d91;background:#0b3d91;color:#fff;cursor:pointer}
+.collect span{display:block;margin-top:8px;color:#57606a;font-size:14px}
 '''
+
+VOTE = ('<div class="vote" data-card="{n}"><button type="button" data-v="좋음">좋음</button>'
+        '<button type="button" data-v="다시">다시</button>'
+        '<textarea placeholder="이 절에 남길 말(다시라면 무엇을)"></textarea></div>')
+
+SCRIPT = '''<div class="collect"><button type="button" id="collect">의견 모아 복사</button><span id="collected"></span></div>
+<script>
+(function () {
+  var key = 'draft-vote:' + document.title, store = null, saved = {};
+  try { store = window.localStorage; saved = JSON.parse(store.getItem(key) || '{}'); }
+  catch (e) { store = null; document.getElementById('collected').textContent = '이 화면에서는 고른 것이 저장되지 않습니다 — 닫기 전에 「의견 모아 복사」를 눌러 주세요'; }
+  function save() { if (store) store.setItem(key, JSON.stringify(saved)); }
+  document.querySelectorAll('.vote').forEach(function (box) {
+    var n = box.dataset.card, state = saved[n] || {v: '', memo: ''};
+    var memo = box.querySelector('textarea');
+    memo.value = state.memo;
+    box.querySelectorAll('button').forEach(function (b) {
+      if (b.dataset.v === state.v) b.classList.add('on');
+      b.addEventListener('click', function () {
+        state.v = state.v === b.dataset.v ? '' : b.dataset.v;
+        box.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x.dataset.v === state.v); });
+        saved[n] = state; save();
+      });
+    });
+    memo.addEventListener('input', function () { state.memo = memo.value; saved[n] = state; save(); });
+  });
+  document.getElementById('collect').addEventListener('click', function () {
+    var lines = [];
+    document.querySelectorAll('.card').forEach(function (card) {
+      var box = card.querySelector('.vote'), head = card.querySelector('h2, summary');
+      var s = saved[box.dataset.card] || {};
+      if (s.v || s.memo) lines.push(head.textContent.trim() + ' — ' + (s.v || '고르지 않음') + (s.memo ? ': ' + s.memo.trim() : ''));
+    });
+    var text = lines.length ? lines.join('\\n') : '아직 고른 절이 없습니다';
+    var done = function () { document.getElementById('collected').textContent = lines.length + '개 절을 복사했습니다'; };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { window.prompt('복사해 주세요', text); });
+    else window.prompt('복사해 주세요', text);
+  });
+})();
+</script>'''
 
 
 def inline(text):
@@ -124,7 +173,7 @@ def main():
     for n, k in enumerate(marks):
         end = marks[n + 1] if n + 1 < len(marks) else len(lines)
         head = lines[k][3:].strip()
-        body = blocks(lines[k + 1:end], path, k + 2)
+        body = blocks(lines[k + 1:end], path, k + 2) + '\n' + VOTE.format(n=n + 1)
         m = SECTION.match(lines[k])
         if m and m.group(1) in fold:
             cards.append(f'<details class="card"><summary>{inline(head)}</summary>\n{body}\n</details>')
@@ -132,7 +181,7 @@ def main():
             cards.append(f'<section class="card"><h2>{inline(head)}</h2>\n{body}\n</section>')
     page = (f'<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(title)}</title>'
             f'<style>{CSS}</style></head><body>\n<h1>{inline(title)}</h1>\n<div class="lead">{lead}</div>\n'
-            + '\n'.join(cards) + '\n</body></html>\n')
+            + '\n'.join(cards) + '\n' + SCRIPT + '\n</body></html>\n')
     with open(a.out, 'w', encoding='utf-8', newline='') as f:
         f.write(page)
     print(f'만듦 {a.out} — 절 {len(marks)} · 접음 {sorted(fold)}')
