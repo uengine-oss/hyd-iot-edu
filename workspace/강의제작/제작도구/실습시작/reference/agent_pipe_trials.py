@@ -25,6 +25,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 PIPE = HERE.parent / 'lab_agent.py'
+PAGE = HERE.parent / 'lab_agent_page.py'          # 결과 화면 — 랩에서는 app/ui/agent_page.py
 sys.path.insert(0, str(HERE.parent))
 from lab_frame import UTF8_OUT                      # noqa: E402 — 학생 run.py 머리와 같은 줄
 
@@ -231,6 +232,7 @@ def make_lab(folder, port, tools=TOOLS, turns=5, extra=None, env=None):
         shutil.rmtree(folder)
     files = {'run.py': '"""시험 랩 실행 파일."""\nimport sys\n' + UTF8_OUT + 'from app.utils import lab_agent\n\nsys.exit(lab_agent.main())\n',
              'app/utils/lab_agent.py': PIPE.read_text(encoding='utf-8'),
+             'app/ui/agent_page.py': PAGE.read_text(encoding='utf-8'),
              'app/features/tools.py': tools, 'app/features/instructions.md': INSTRUCTIONS,
              'app/features/agent.json': json.dumps({'_': '최대 반복 수', 'max_turns': turns}, ensure_ascii=False),
              'app/features/expected.csv': EXPECTED, 'data/alarms.csv': ALARMS,
@@ -303,6 +305,10 @@ def trials(out, relay):
     c('터미널에 도구 목록 JSON이 그대로 찍힘', '"name": "lookup_stock"' in text, text[:200])
     code, text = run(lab, 'tools', '--without', 'explode')
     c('tools --without은 그 도구를 뺀 목록', code == 0 and '"explode"' not in text and '"add_numbers"' in text, text[:300])
+    code, text = run(lab)
+    c('명령 없이 python run.py만 치면 쓸 수 있는 명령을 한국어로 보임', code == 0 and 'python run.py tools' in text and 'python run.py agent' in text and 'usage' not in text, text)
+    code, text = run(lab, 'tool')
+    c('모르는 명령이면 그렇다고 알리고 쓸 수 있는 명령을 보임', code == 2 and '모르는 명령입니다: tool' in text and 'invalid choice' not in text, text)
 
     print('2. 읽을 수 없는 도구 함수는 파일:줄로 멈춤(일부러 깨뜨린 도구 파일)')
     for name, (source, needles) in BROKEN.items():
@@ -312,6 +318,12 @@ def trials(out, relay):
     relay.log[:] = []
     code, text = run(bad, 'agent', 'A1')
     c('깨뜨린 도구로 agent를 돌려도 모델을 부르기 전에 멈춤', code == 1 and '바꾸지 못한 함수' in text and not relay.log, (code, len(relay.log), text))
+    empty = make_lab(out / 'lab-no-tools', port, tools='"""에이전트가 쓸 도구 — 아직 비었다."""\n')
+    code, text = run(empty, 'tools')
+    c('도구가 하나도 없으면 tools가 알아듣는 말로 멈춤', code == 1 and '도구가 아직 없습니다' in text and good(code, text), text)
+    relay.log[:] = []
+    code, text = run(empty, 'agent', 'A1')
+    c('도구가 하나도 없으면 agent가 모델을 부르지 않고 멈춤', code == 1 and '도구가 아직 없어' in text and not relay.log, (code, len(relay.log), text))
 
     print('3. 에이전트 루프 — 목록에 있는 도구 실행 · 목록 밖 도구 막기 · 넣은 값 오류 · 도구 예외 · 끝')
     relay.mode, relay.log[:] = 'normal', []

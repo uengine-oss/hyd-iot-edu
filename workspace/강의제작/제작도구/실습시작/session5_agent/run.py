@@ -1,0 +1,41 @@
+"""원인 후보를 좁히는 에이전트 만들기 — 실행 파일(미리 만들어 둔 코드, 고치지 않는다). 쓸 수 있는 명령:
+
+    python run.py load                             랩 DB를 켜고 data/model/graph.json을 올린다(처음 한 번, 랩 DB를 새로 만들었을 때도)
+    python run.py tools                            모델이 받는 도구 목록을 그대로 띄운다(app/features/tools.py의 함수에서 만든다)
+    python run.py agent 1                          경보 1(data/alarms.csv)을 에이전트에게 맡긴다 — 여럿은 빈칸으로 잇고(agent 1 3), 모두는 agent all
+    python run.py agent 1 --without <도구 이름>     그 도구를 목록에서 뺀 채 돌린다
+    python run.py agent --asset <설비> --at <시각>  기록에 없는 때를 경보로 삼아 돌린다(시각 예: 2026-11-03T02:14:00+09:00)
+    --no-open                                      결과 화면(output/result.html)을 브라우저로 열지 않는다
+
+에이전트 루프 · 실행 기록 · 결과 화면은 app/utils/lab_agent.py, 랩 DB에 쿼리를 보내는 통로는 app/utils/graph.py, 랩 DB 준비는 app/utils/db.py가 한다.
+"""
+import sys
+# @UTF8_OUT@
+import json
+from pathlib import Path
+
+from app.utils import db, graph, lab_agent
+
+ROOT = Path(__file__).resolve().parent
+GRAPH_FILE = 'data/model/graph.json'
+
+
+def load():
+    """랩 DB를 켜고(없으면 이 폴더 전용으로 새로 만든다) 그래프 파일을 그대로 올린 뒤, 올라간 수를 파일의 수와 견준다."""
+    try:
+        db.prepare()
+        data = json.loads((ROOT / GRAPH_FILE).read_text(encoding='utf-8'))
+        nodes, rels = graph.replace_all(data)
+    except (db.DockerOff, graph.LabDbOff, graph.GraphError, RuntimeError, OSError, ValueError, KeyError) as exc:
+        print(f'랩 DB에 그래프를 올리지 못했습니다 — {exc}')
+        return 1
+    if (nodes, rels) != (len(data['nodes']), len(data['rels'])):
+        print(f'{GRAPH_FILE}에는 노드 {len(data["nodes"])}개 · 관계 {len(data["rels"])}개가 있는데 랩 DB에는 노드 {nodes}개 · 관계 {rels}개가 올라갔습니다 — '
+              '관계의 끝(id)이 노드에 없는지 봅니다.')
+        return 1
+    print(f'그래프를 랩 DB에 올렸습니다 — {GRAPH_FILE}의 노드 {nodes}개 · 관계 {rels}개')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(lab_agent.main(more={'load': ('랩 DB를 켜고 그래프를 올린다', load)}))
