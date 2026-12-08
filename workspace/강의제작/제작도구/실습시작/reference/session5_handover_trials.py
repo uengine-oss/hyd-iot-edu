@@ -207,7 +207,7 @@ def trials(zip_path, out):
     c('판단 기능 도구 — 못 모은 사실(설비 상태 기록 없음 · 주변 온도 없음)이 있으면 부르지 않고 알림', '판단_기능을_부르지_않음' in h2 and '판단_기능이_낸_것' not in h2
       and any('운전_모드' in m for m in h2['못_모은_사실']), h2)
     c('판단 기능 도구 — 시각을 읽지 못하면 알림', 'error' in seen['bad-time:judge'], seen['bad-time:judge'])
-    # 강사 기대 답(reference/session5_handover/expected.csv)에 적은 숫자가 도구가 이 자료에서 실제로 돌려준 값과 같은가 — 자료를 고치면 여기서 어긋남이 보인다
+    # 강사 판 맞는 답(reference/session5_handover/expected.csv)에 적은 숫자가 도구가 이 자료에서 실제로 돌려준 값과 같은가 — 자료를 고치면 여기서 어긋남이 보인다
     import csv as _csv
     want = {r['alarm_id']: ' '.join(r.values()) for r in _csv.DictReader((REF / 'expected.csv').open(encoding='utf-8'))}
     j4, j5 = seen['4:judge'], seen['5:judge']
@@ -217,7 +217,7 @@ def trials(zip_path, out):
              j5['넣은_사실']['납기까지_시간']] + [f'{r["잃는_돈"]:,}' for r in j5['판단_기능이_낸_것']['순위'][1:]]
     for no, nums in (('4', nums4), ('5', nums5)):
         lost = [str(n) for n in nums if str(n) not in want[no]]
-        c(f'강사 기대 답 {no}번 줄의 숫자가 도구 결과와 같다', not lost, lost)
+        c(f'강사 판 맞는 답 {no}번 줄의 숫자가 도구 결과와 같다', not lost, lost)
 
     print('4. 판단 기능이 3회차 판단 기능과 같은 셈을 하나(3회차 경보 상황 — 야간 정비까지 8시간)')
     decide = load_decide(ref)

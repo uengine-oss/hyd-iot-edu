@@ -156,7 +156,7 @@ def csv_text(rows):
 
 
 def handover_expected(text):
-    """통합반 기대 답 표에 보전팀장 두 칸을 「맞는 답을 가져온 곳」 앞에 끼우고, 오늘 밤 경보 줄만 채운다. 나머지 칸 · 줄은 그대로다."""
+    """통합반 맞는 답 표에 보전팀장 두 칸을 「맞는 답을 가져온 곳」 앞에 끼우고, 오늘 밤 경보 줄만 채운다. 나머지 칸 · 줄은 그대로다."""
     rows = list(csv.reader(io.StringIO(text)))
     if csv_text(rows) != text:
         raise ValueError('reference/session5_handover/expected.csv를 표로 읽고 다시 쓰면 글이 달라집니다 — 따옴표 꼴을 다시 봅니다.')

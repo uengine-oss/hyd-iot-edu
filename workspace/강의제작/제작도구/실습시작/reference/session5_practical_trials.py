@@ -263,7 +263,7 @@ def trials(practical_dir, integrated_dir, out):
     c('add-unit 뒤 — python run.py agent 6은 경보를 찾고, 수업 모델을 부르기 전 키가 없다고 멈춤', code == 2 and '키가 없어 수업 모델을 부르지 않았습니다' in text, text[-400:])
     avg = {e: seen_after[f'6:{e}']['average'] for e in HX}
     row6 = R.CAUSE_ROW
-    c('실전반 기대 답 6번 줄의 뜻이 도구 결과와 맞음(유량 12 미만 · 출구 유온 52 초과 · 유량 정상 아님)',
+    c('실전반 맞는 답 6번 줄의 뜻이 도구 결과와 맞음(유량 12 미만 · 출구 유온 52 초과 · 유량 정상 아님)',
       avg[HX[0]] < 12 and avg[HX[2]] > 52 and avg[HX[1]] < 16 and '12 L/min 미만' in row6 and '52 ℃ 초과' in row6, (avg, row6))
 
     print('5. handover — 랩 DB를 띄워 실전반 강사 판 도구를 직접 부른다')
@@ -327,7 +327,7 @@ def trials(practical_dir, integrated_dir, out):
     c('핀 오염을 없애는 조치 — 그래프에서 SOP-COOL-14 쿨러 핀 세척(정비 요청)', seen_h['fin-remedy']['rows'] == [['fm:cooler-cooling-loss', 'SOP-COOL-14', '쿨러 핀 세척', '정비 요청']],
       seen_h['fin-remedy'])
     want4 = R.HANDOVER_CELLS['4'][1]
-    c('실전반 기대 답 4번 줄의 보전팀장 틈이 도구 결과와 같음(08:00 · 12:00 · MO-1123-07 · MO-1124-02 · 정지 3시간 · 4시간)',
+    c('실전반 맞는 답 4번 줄의 보전팀장 틈이 도구 결과와 같음(08:00 · 12:00 · MO-1123-07 · MO-1124-02 · 정지 3시간 · 4시간)',
       all(s in want4 for s in ('08:00', '12:00', 'MO-1123-07', 'MO-1124-02', '3시간', '4시간')), want4)
 
     print('6. handover — 결과 칸 코드가 보전팀장 칸까지 다 채우는지(배관의 fill_result)')

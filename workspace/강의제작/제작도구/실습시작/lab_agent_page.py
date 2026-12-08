@@ -11,7 +11,7 @@ import json
 import re
 
 from app.ui.theme import CSS as THEME, HEAD, TONE
-from app.utils.lab_agent import FILES, STATUS_TAG, from_file, hide, short, tokens_text
+from app.utils.lab_agent import FILES, STATUS_TAG, from_file, hide, tokens_text
 
 CSS = THEME + '''
 .text{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -103,7 +103,7 @@ def conclusion_block(trace, expected):
             else f'<p class="note">마지막 답 없음 — {e(trace["stopped"]["text"])}</p>')
     result, cells = trace.get('result'), (expected or ({}, ''))[0]
     if expected:
-        right = ''.join(f'<p><b>{e(k)}</b><br><span class="text">{e(v)}</span></p>' for k, v in cells.items()) + f'<p class="note">기대 답 표 {e(expected[1])}</p>'
+        right = ''.join(f'<p><b>{e(k)}</b><br><span class="text">{e(v)}</span></p>' for k, v in cells.items()) + f'<p class="note">맞는 답 표 {e(expected[1])}</p>'
     elif from_file(trace):
         right = f'<p class="note">{e(FILES["expected"])}에 이 경보의 맞는 답이 아직 없습니다.</p>'
     else:
@@ -122,10 +122,10 @@ def conclusion_block(trace, expected):
 
 def call_line(record):
     args = record['arguments']
-    shown = ' · '.join(short(v, 80) for v in args.values()) if isinstance(args, dict) else short(args, 80)
-    full = args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)
+    # 넣은 값은 자르지 않고 다 보인다 — 경보마다 보낸 쿼리를 나란히 견주는 자리라 잘린 꼬리에서 길이 갈릴 수 있다(칸 안에서 줄바꿈된다)
+    shown = ' · '.join(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in args.values()) if isinstance(args, dict) else str(args)
     tag = STATUS_TAG.get(record['status'])
-    return (f'<span class="call" title="{e(full)}"><b>{e(record["tool"])}</b>'
+    return (f'<span class="call"><b>{e(record["tool"])}</b>'
             + (f'<span class="tag bad">{e(tag)}</span>' if tag else '') + (f'<code>{e(shown)}</code>' if shown else '') + '</span>')
 
 

@@ -38,7 +38,7 @@
                                 지시 — 걸음마다 시스템 메시지로 보낸다(<!-- --> 주석은 빼고 보낸다).
     app/features/agent.json     설정 — {"max_turns": 10}. max_turns(걸음 한도) = 한 경보에서 모델을 부르는 횟수의 한도(이론 15장 종료 조건의 「한도에 닿았을 때」).
                                 한 걸음 = 모델 한 번 + 그 답에서 요청한 도구 실행. _로 시작하는 칸은 사람이 읽는 메모로 본다.
-    app/features/expected.csv   (있으면) 기대 답 — 첫 열이 경보 번호이고, 나머지 열을 결과 화면에서 결론 옆에 나란히 보인다. # 줄은 건너뛴다.
+    app/features/expected.csv   (있으면) 맞는 답 표 — 첫 열이 경보 번호이고, 나머지 열을 결과 화면에서 결론 옆에 나란히 보인다. # 줄은 건너뛴다.
     app/features/result.py      (있으면) 결과 칸을 채우는 학생 코드 — make_result(answer, tool_runs)가 {칸 이름: 값}을 돌려준다.
                                 answer = 모델의 마지막 답 글, tool_runs = [{"step", "tool", "arguments", "status", "result", "seconds"}]
                                 (실행한 도구 호출과 돌려준 결과 그대로 — 근거 칸을 도구 결과에서 옮겨 넣을 때 쓴다).
@@ -52,10 +52,10 @@
                                 steps[] = 걸음마다 sent(그 걸음에 보낸 메시지 수와, 앞 걸음 뒤에 새로 더해 보낸 메시지를 보낸 꼴 그대로) ·
                                 received(모델이 쓴 글 · 요청한 도구와 넣은 값) · tool_runs(도구 · 넣은 값 · 돌려준 결과 · 상태 · 걸린 초) ·
                                 tokens(입력 · 출력 · 그 가운데 생각한 몫 — 중계가 주면) · model_seconds. 그리고 final_answer · stopped(멈춘 까닭) · totals(모델 · 도구 호출 수, 토큰 합, 초).
-    output/result.html          결과 화면(app/ui/agent_page.py가 그린다) — 경보마다 결론과 기대 답 나란히, 경보마다 걸음 줄 나란히, 실행 기록 · 지시 · 도구 목록(접음).
+    output/result.html          결과 화면(app/ui/agent_page.py가 그린다) — 경보마다 결론과 맞는 답 나란히, 경보마다 걸음 줄 나란히, 실행 기록 · 지시 · 도구 목록(접음).
 
 멈추는 때(조용히 넘기지 않는다)
-    - 도구 · 지시 · 설정 · 경보 · 기대 답 파일을 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
+    - 도구 · 지시 · 설정 · 경보 · 맞는 답 표를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
     - 모델이 목록에 없는 도구를 요청하면 실행하지 않고 그 사실을 결과로 돌려준다. 넣은 값의 꼴이 틀리거나 도구가 예외를 내면 프로그램을 멈추지 않고
       그 오류를 결과로 돌려준다. 셋 다 실행 기록에 상태(blocked · bad_arguments · error)로 남고 터미널 줄에도 보인다.
     - 모델의 답이 한 번의 답 길이 한도(MAX_TOKENS — 생각하는 몫까지 센다)에 닿아 잘리면(finish_reason length), 잘린 답과 도구 요청을 쓰지 않고
@@ -353,7 +353,7 @@ def load_tools():
     return {s['function']['name']: functions[s['function']['name']] for s in specs}, specs
 
 
-# ───────────── 지시 · 설정 · 경보 · 기대 답 ─────────────
+# ───────────── 지시 · 설정 · 경보 · 맞는 답 ─────────────
 def read_text(key):
     if not path(key).is_file():
         raise Stop(f'{FILES[key]}가 없습니다 — 받은 ZIP의 빈 파일을 지우지 않습니다.')
@@ -425,14 +425,14 @@ def load_alarms():
 
 
 def load_expected():
-    """경보 번호 → (기대 답 칸 dict, 파일:줄). 파일이 없거나 비었으면 빈 dict(기대 답 없이 돈다 — 결과 화면이 그렇다고 알린다)."""
+    """경보 번호 → (맞는 답 칸 dict, 파일:줄). 파일이 없거나 비었으면 빈 dict(맞는 답 없이 돈다 — 결과 화면이 그렇다고 알린다)."""
     columns, rows = read_rows('expected')
     if not columns:
         return {}
     key, out = columns[0], {}
     for line, row in rows:
         if row[key] in out:
-            raise Stop(f'{out[row[key]][1]} · {line} — 경보 번호 {row[key]}의 기대 답이 두 줄입니다.')
+            raise Stop(f'{out[row[key]][1]} · {line} — 경보 번호 {row[key]}의 맞는 답이 두 줄입니다.')
         out[row[key]] = ({k: v for k, v in row.items() if k != key}, f'{FILES["expected"]}:{line}')
     return out
 

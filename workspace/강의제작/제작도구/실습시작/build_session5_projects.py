@@ -6,12 +6,12 @@
     python build_session5_projects.py <cause|handover> --apply [--course 실전반] [--completed] [--base-graph <graph.json>]     (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
 
 - cause에서 학생이 만드는 것(빈 파일로 둔다): app/features/tools.py(도구 함수 — 그래프 읽기 쿼리 도구 · 값을 기준과 견주는 도구) · instructions.md(지시) ·
-  agent.json(걸음 한도) · expected.csv(기대 답). 미리 주는 것은 배관뿐이다(코딩랩 K-3, 설계 1 · 5절): app/utils/lab_agent.py(에이전트 루프 · 실행 기록 ·
+  agent.json(걸음 한도) · expected.csv(맞는 답). 미리 주는 것은 배관뿐이다(코딩랩 K-3, 설계 1 · 5절): app/utils/lab_agent.py(에이전트 루프 · 실행 기록 ·
   — 이 폴더의 lab_agent.py 그대로), app/ui/agent_page.py(결과 화면 — lab_agent_page.py 그대로)와 app/ui/theme.py(모든 랩이 함께 쓰는 화면 모양 — lab_theme.py 그대로), app/utils/graph.py(랩 DB에 읽기 쿼리를 보내는 통로 — session5_agent/graph.py), app/utils/db.py
   (랩 DB 준비 — 공용 lab_db.py를 이 랩 자리로 옮긴 것), run.py(session5_agent/run.py에 lab_frame.UTF8_OUT을 넣은 것).
-- handover는 cause의 강사 마지막 판(reference/session5_agent/ — 도구 둘 · 지시 · 설정 · 기대 답 세 줄)과 같은 배관 위에서 시작한다(설계 3 · 5절). 새 빈 자리는
+- handover는 cause의 강사 마지막 판(reference/session5_agent/ — 도구 둘 · 지시 · 설정 · 맞는 답 세 줄)과 같은 배관 위에서 시작한다(설계 3 · 5절). 새 빈 자리는
   app/features/result_fields.json(결과 칸) · value_limits.json(값을 쓸 기준) 둘이고, 학생은 tools.py에 판단 기능 도구 · 납기 도구를 더하고 값 도구에 거르는 기준을 넣으며
-  지시 · 설정 · 기대 답을 고치고, 근거 칸을 도구 결과에서 옮기는 result.py를 새로 짓는다(배관 머리 설명의 자리). data/judge/에는 3회차 판단 기능을 생성할 때마다 3회차의 지금 판에서 그대로 옮겨 온다
+  지시 · 설정 · 맞는 답을 고치고, 근거 칸을 도구 결과에서 옮기는 result.py를 새로 짓는다(배관 머리 설명의 자리). data/judge/에는 3회차 판단 기능을 생성할 때마다 3회차의 지금 판에서 그대로 옮겨 온다
   (judge_files — 3회차 파일은 고치지 않는다). 자료는 data_session5_handover.py(VS Code 1 자료를 바이트 그대로 받고 경보 둘 · 설비 상태 기록 · 납기 기록 · 아침 담당 메모를 더함).
 - 자료: data_session5_agent.py — 바탕 그래프(--base-graph, 기본은 그 파일의 BASE_GRAPH)에 지식 층을 얹은 그래프, 경보 셋, 값 기록, 운전팀 메모.
   매뉴얼은 시스템 루트의 it/portal/www/samples/HM-8_cooler-fan-manual.md를 그대로 싣는다. 4회차 새 그래프가 오면 --base-graph(또는 BASE_GRAPH)만 바꾼다.
@@ -59,7 +59,7 @@ BLANKS = {
                  '설명 글을 쓰는 꼴은 app/utils/lab_agent.py 맨 위 설명에, 랩 DB에 쿼리를 보내는 통로는 app/utils/graph.py에 있다.\n"""\n'),
     'instructions.md': '<!-- 에이전트가 매번 받는 지시를 적는 곳 — 이 주석 줄은 모델에게 보내지 않는다 -->\n',
     'agent.json': '{"_": "에이전트 설정 — max_turns = 한 경보에서 모델을 부르는 횟수의 한도(걸음 한도)", "max_turns": null}\n',
-    'expected.csv': '# 경보마다 에이전트가 넘겼어야 할 기대 답 한 줄 — 첫 열은 경보 번호(data/alarms.csv의 alarm_id)이고, 그 뒤 열은 무엇을 적을지 정해 쓴다\n',
+    'expected.csv': '# 경보마다 에이전트가 넘겼어야 할 맞는 답 한 줄 — 첫 열은 경보 번호(data/alarms.csv의 alarm_id)이고, 그 뒤 열은 무엇을 적을지 정해 쓴다\n',
 }
 # 새 빈 자리는 둘이다(흐름 VS Code 2 ② — 결과 칸 · 값을 쓸 기준). 근거 칸을 채우는 app/features/result.py는 빈 파일로 두지 않는다 — 배관은 그 파일이 있으면
 # make_result를 부르므로 빈 파일이 있으면 ⑧ 전에 돌린 agent가 멈추고, 없으면 결과 칸 없이 VS Code 1처럼 돈다. ⑧에서 Codex가 배관 머리 설명(app/utils/lab_agent.py)의 자리에 만든다.
@@ -74,16 +74,16 @@ DB_RENAMES = [
     ('새 DB는 비어 있으니, 저장해 둔 적재 · 수정 파일을 같은 순서로 다시 실행하세요.', '새 DB에 그래프를 이어서 올립니다.', 1),
     ("if renewed:print('새로 만든 랩 DB라 비어 있습니다. 적재부터 다시 실행하세요.')", "if renewed:print('새로 만든 랩 DB라 비어 있어 그래프를 이어서 올립니다.')", 1),
 ]
-# 강사 참조 기대 답의 근거 줄이 가리키는 메모 줄에 있어야 하는 글 — 메모를 고치면 여기서 멈춰 기대 답의 줄 번호를 함께 고치게 한다
+# 강사 참조 맞는 답의 근거 줄이 가리키는 메모 줄에 있어야 하는 글 — 메모를 고치면 여기서 멈춰 맞는 답의 줄 번호를 함께 고치게 한다
 MEMO_LINES = {6: '핀 사이에 먼지와 기름때', 7: '팬은 소리와 떨림이 평소와 같았다', 11: '팬 벨트가 늘어나', 16: '팬 진동 센서(VS1) 선이'}
 MANUAL_LINES = {38: '핀 오염을 1순위 원인으로'}
-# handover 강사 기대 답이 가리키는 줄(아침 담당 메모 · 판단 기능의 결정표 · 납기 기록 · 매뉴얼)
+# handover 강사 맞는 답이 가리키는 줄(아침 담당 메모 · 판단 기능의 결정표 · 납기 기록 · 매뉴얼)
 MORNING_LINES = {5: '무엇 때문인지부터', 6: '언제 잰 값인지와 함께', 7: '하나를 먼저 추천', 8: '판단 기능이 낸 그대로', 9: '납기가 얼마나 남았는지',
                  10: '제가 승인합니다', 11: '믿을 수 없는 값이 있었으면', 13: '그 값으로 원인을 정하지 마세요', 14: '판정까지 받아 두고 싶습니다'}
 RULE_LINES = {2: '지금 해도 되나,1,', 5: '불리한 점은 없나,1,', 6: '지금 해도 되나,4,'}
 ORDER_LINES = {10: 'MO-1123-07,HYD-01,'}
 HANDOVER_MANUAL_LINES = {34: '핀 오염으로 판정한다', 67: '경보 해제에 실패할 수 있으므로'}
-# 실전반 강사 기대 답(reference/session5_practical.py)이 가리키는 줄 — cause는 8호기 메모 · HX-45, handover는 근본 조치 절 · 정비 표준 작업 · 틈의 앞뒤 오더
+# 실전반 강사 맞는 답(reference/session5_practical.py)이 가리키는 줄 — cause는 8호기 메모 · HX-45, handover는 근본 조치 절 · 정비 표준 작업 · 틈의 앞뒤 오더
 PRACTICAL_LINES = {
     'cause': [(DP.MEMO_FILE, {6: '밸브는 끝까지 열려', 7: '스트레이너 망에'}),
               (DP.NEW + DP.HX_FILE, {20: '12 L/min 미만이면 유량 부족으로', 21: '정상인데 출구 유온 TS2가 52 ℃를 넘으면'})],
@@ -127,7 +127,7 @@ def check_lines(name, text, table, owner):
 
 
 def check_reference(data):
-    """강사 참조 기대 답이 가리키는 메모 · 매뉴얼 줄이 그 글을 담고 있는가."""
+    """강사 참조 맞는 답이 가리키는 메모 · 매뉴얼 줄이 그 글을 담고 있는가."""
     check_lines('data/notes/operations_memo.md', data['notes/operations_memo.md'], MEMO_LINES, 'reference/session5_agent/expected.csv')
     check_lines('data/manuals/hm8_manual.md', data['manuals/hm8_manual.md'], MANUAL_LINES, 'reference/session5_agent/expected.csv')
 
@@ -141,7 +141,7 @@ def new_unit_module():
 
 
 def check_practical(key, integrated, practical):
-    """실전반 data/가 통합반 data/와 덧붙임 입력(DP.ADDED — 새 파일)에서만 다른가(코딩랩 K-10). 실전반 강사 기대 답이 가리키는 줄이 그 글을 담고 있는가.
+    """실전반 data/가 통합반 data/와 덧붙임 입력(DP.ADDED — 새 파일)에서만 다른가(코딩랩 K-10). 실전반 강사 맞는 답이 가리키는 줄이 그 글을 담고 있는가.
     cause는 add-unit이 data/new_unit/을 더한 결과가 통합반 줄(그래프는 노드 · 관계)을 차례 그대로 앞에 두고, 한 번 더 돌리면 더할 것이 없는가도 본다."""
     added = {name.removeprefix('data/') for name in DP.ADDED[key]}
     if set(practical) != set(integrated) | added or added & set(integrated):

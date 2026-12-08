@@ -85,7 +85,7 @@ def explode(reason: str = 'boom') -> str:
 '''
 
 ALARMS = 'alarm_id,asset,time,kind\nA1,W-1,2026-01-01T01:00:00,재고 문의\nA2,W-1,2026-01-01T02:00:00,합계 문의\nA3,W-2,2026-01-01T03:00:00,두 가지 문의\n'
-EXPECTED = '# 기대 답 — 경보마다 한 줄\nalarm_id,기대 답,근거\nA1,볼트 재고 12개,창고 기록 lookup_stock\n'
+EXPECTED = '# 맞는 답 — 경보마다 한 줄\nalarm_id,맞는 답,근거\nA1,볼트 재고 12개,창고 기록 lookup_stock\n'
 
 # 깨뜨린 도구 파일 — (이름, 파일 글, 출력에 꼭 있어야 하는 「파일:줄 — 함수」 글들)
 BROKEN = {
@@ -362,7 +362,7 @@ def trials(out, relay):
     c('터미널: 걸음마다 한 줄(도구와 넣은 값 · 결과 요약)', '걸음 1 · lookup_stock(item=bolt)' in text and '걸음 2 · delete_everything() → [실행하지 않음]' in text
       and '걸음 3 · explode(reason=시험) → [도구 오류]' in text, text)
     page = (lab / 'output/result.html').read_text(encoding='utf-8') if (lab / 'output/result.html').is_file() else ''
-    c('결과 화면: 결론 옆에 기대 답(expected.csv) · 종료 조건 · 실행 기록 접기', '볼트 재고 12개' in page and '종료 조건 — 도구 요청 없이 답함' in page and '<details' in page, page[:300])
+    c('결과 화면: 결론 옆에 맞는 답(expected.csv) · 종료 조건 · 실행 기록 접기', '볼트 재고 12개' in page and '종료 조건 — 도구 요청 없이 답함' in page and '<details' in page, page[:300])
     c('결과 화면: 도구 결과의 HTML 글자를 그대로 내보내지 않음(<b>x</b> → 이스케이프)', '<b>x</b>' not in page and '&lt;b&gt;x&lt;/b&gt;' in page, '')
 
     print('4. 최대 반복에서 멈춤')
@@ -372,7 +372,7 @@ def trials(out, relay):
     c('늘 도구를 요청하는 모델은 max_turns 5번 부르고 멈춤', t and t['stopped']['reason'] == 'max_turns' and t['totals']['model_calls'] == 5 and len(relay.log) == 5
       and t['final_answer'] is None, t and (t['stopped'], t['totals'], len(relay.log)))
     c('멈춘 까닭이 터미널과 결과 화면에', '걸음 한도 5에 닿아 멈췄습니다' in text and '종료 조건 — 걸음 한도에 닿음' in (lab / 'output/result.html').read_text(encoding='utf-8'), text)
-    c('기대 답이 없는 경보는 그렇다고 알림', '맞는 답이 아직 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), '')
+    c('맞는 답이 없는 경보는 그렇다고 알림', '맞는 답이 아직 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), '')
 
     print('5. 도구 하나 뺀 실행 · 나란히 보기')
     relay.log[:] = []
