@@ -366,7 +366,7 @@ def build_statements(rows, links, reviews):
 '''
 
 QUESTIONS = '''// 보전팀 질문마다 「// 질문 1」 같은 줄 아래 쿼리 하나 — 쿼리 끝은 ;
-// 질문 1 — 쿨러 냉각 성능이 떨어지면 무엇부터 하나: 그 고장의 완화 조치와 그 조건
+// 질문 1 — 쿨러 냉각 성능이 떨어져 경보가 뜨면 바로 할 수 있는 조치: 그 고장의 완화 조치와 그 조건
 MATCH (f:FailureMode)-[:MITIGATED_BY]->(p:Procedure)
 WHERE f.name CONTAINS '쿨러'
 OPTIONAL MATCH (p)-[:HAS_CRITERION]->(c:Criterion {slot: '작업_전제_조건'})
