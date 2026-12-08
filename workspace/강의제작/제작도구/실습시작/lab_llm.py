@@ -57,7 +57,7 @@ def configure(root, *, project=False, max_tokens=None):
     app/utils/llm_client.py를 가져온 실행 진입점은 첫 ask/main 전에
     configure(프로젝트_루트, project=True)를 부른다. 파일을 읽거나 만들지 않는다.
     max_tokens를 주면 요청마다 답의 길이 상한을 그 값으로 바꾼다 — 수업 모델은 답을 쓰기 전에 생각하는 몫까지 이 상한에 세므로,
-    조각 하나에서 긴 표를 받는 랩은 4,000이면 답이 잘린다(4회차 뽑기 시험 2026-12-09: 생각 3,300토큰 안팎 + 표 1,600토큰 안팎).
+    조각 하나에서 긴 표를 받는 랩은 4,000이면 답이 잘린다(생각하는 몫 3,300토큰 안팎 + 표 1,600토큰 안팎).
     """
     global HERE, ENV, RESULT, RECORDS, REQUESTS, MARK, CLIENT_COMMAND, MAX_TOKENS
     if max_tokens is not None:
