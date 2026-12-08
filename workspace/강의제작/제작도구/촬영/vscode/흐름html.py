@@ -2,8 +2,9 @@
 언제: 단계표 · 리허설 · 랩 시험(가이드 부탁 그대로)을 마친 편을 찍기 전에, 그리고 대본을 윤문까지 마친 뒤 음성을 사기 전에. 이미 찍은 구간이 있으면 그 화면과 실제 답도 함께 넣는다.
 사용(저장소 루트에서, PYTHONUTF8=1):
   <py> workspace/강의제작/제작도구/촬영/vscode/흐름html.py <출력.html> <편 폴더>[=<시험 기록 폴더>] … [--take <구간>=<take 폴더> …]
-       [--대본 <편 폴더 이름>=<대본.md> …] [--codex <CODEX_HOME>] [--제목 "<글>"]
+       [--대본 <편 폴더 이름>=<대본.md> …] [--codex <CODEX_HOME>] [--제목 "<글>"] [--칸 <글 파일> …]
   <py> workspace/강의제작/제작도구/촬영/vscode/흐름html.py --자가시험
+- --칸: 편들 앞 맨 위에 싣는 상자(랩 안정성 확인 · 영상과 달라진 곳처럼 편 밖의 알림). 파일 첫 줄은 「# 제목」, 「- 」 줄은 목록, 나머지 줄은 문단이다.
 - 편 폴더의 단계표.md 한 장에서 장 · 구간 · 줄을 읽고(표 · 부탁 글 · Browser 글은 녹화 실행기 촬영도구/단계실행.mjs의 표읽기 · 부탁글 · 브라우저글을
   그대로 부른다 — 녹화가 읽는 글과 같은 글), 구간마다 하는 일(줄을 쉬운 말로), 까닭 · 강사가 말할 요지(단계표의 「> 까닭:」 · 「> 요지:」 줄, 맨 위
   「> 편 요지:」 — 작업자가 쓴다, 실행기는 읽지 않는다), 보낼 부탁 글을 놓는다. 「> 물음:」 줄(사용자가 골라야 할 흐름)은 편 맨 위 「판단해 주실 곳」에 모은다.
@@ -329,6 +330,7 @@ body{font-family:'Malgun Gothic',sans-serif;max-width:1100px;margin:24px auto;pa
 h1{font-size:22px} h2{font-size:19px;border-bottom:2px solid #444;padding-bottom:4px;margin-top:40px} h3{font-size:16px;color:#345;margin-top:26px}
 .ep{background:#f3f6fa;border-left:4px solid #5a7fa8;padding:8px 12px}
 .q{background:#fff3e0;border:2px solid #e8a33d;border-radius:6px;padding:8px 14px;margin:12px 0} .q ol{margin:4px 0}
+.box{background:#f4f8f2;border:2px solid #7aa36a;border-radius:6px;padding:8px 14px;margin:12px 0} .box ul{margin:4px 0} .box p{margin:4px 0}
 .seg{border:1px solid #ccd;border-radius:6px;padding:10px 14px;margin:14px 0}
 .seg h4{margin:0 0 6px;font-size:15px} .scr{font-weight:normal;color:#fff;background:#6a7d91;border-radius:3px;padding:1px 6px;font-size:12px;margin-left:6px}
 .row{display:grid;grid-template-columns:130px 1fr;gap:10px;margin:6px 0} .lab{color:#567;font-size:13px;font-weight:bold}
@@ -359,7 +361,29 @@ def 대본구간(script):
     return by
 
 
-def 만들기(out, eps, takes, codex, title, scripts=None):
+def 머리칸(path):
+    """--칸 파일 하나 → 맨 위에 싣는 상자. 첫 줄 「# 제목」, 그 뒤 「- 」 줄은 목록 · 나머지 줄은 문단(빈 줄은 건너뜀). 제목이 없으면 멈춘다."""
+    try:
+        lines = Path(path).read_text(encoding='utf-8').splitlines()
+    except OSError as e:
+        raise 멈춤(f'--칸 {path}: 읽지 못함 — {e}') from None
+    if not lines or not lines[0].startswith('# '):
+        raise 멈춤(f'--칸 {path}:1: 첫 줄이 「# 제목」이 아님')
+    out, items = [f'<div class="box"><b>{html.escape(lines[0][2:].strip())}</b>'], []
+    for line in lines[1:] + ['']:
+        if line.startswith('- '):
+            items.append(f'<li>{html.escape(line[2:].strip())}</li>')
+            continue
+        if items:
+            out.append('<ul>' + ''.join(items) + '</ul>')
+            items = []
+        if line.strip():
+            out.append(f'<p>{html.escape(line.strip())}</p>')
+    return ''.join(out) + '</div>'
+
+
+def 만들기(out, eps, takes, codex, title, scripts=None, boxes=()):
+    tops = [머리칸(p) for p in boxes]
     scripts, body, any_script = scripts or {}, [], False
     for ep_dir, trial in eps:
         table = Path(ep_dir) / '단계표.md'
@@ -408,7 +432,7 @@ def 만들기(out, eps, takes, codex, title, scripts=None):
              '구간마다 하는 일 · 까닭 · 보낼 부탁 글 · 시험 때 나온 답과 화면 · 강사가 말할 요지를 차례로 놓았습니다. '
              '이 흐름으로 찍어도 되는지, 바꿀 차례나 부탁이 있는지 봐 주세요. 말(요지)은 녹화 뒤 받은 답을 보고 대본으로 다듬습니다.')
     doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(title)}</title><style>{CSS}</style></head><body>'
-           f'<h1>{html.escape(title)}</h1><p>{intro}</p>' + ''.join(body) + '</body></html>')
+           f'<h1>{html.escape(title)}</h1><p>{intro}</p>' + ''.join(tops) + ''.join(body) + '</body></html>')
     Path(out).write_text(doc, encoding='utf-8', newline='')
     return doc
 
@@ -487,10 +511,22 @@ def 자가시험():
                 print('⑥ 실패: 구간 하나가 빠진 대본을 지나침')
             except 멈춤 as e:
                 ok += names[-1] in str(e)
+            # ⑦ --칸 파일은 제목 · 목록 · 문단으로 맨 위에 실리고, 제목 줄이 없는 칸은 멈춘다
+            bx = tmp / '칸.md'
+            bx.write_text('# 랩 안정성 확인\n- 강사 참조 시험 통과\n\n막힌 곳 없음\n', encoding='utf-8', newline='')
+            want = '<b>랩 안정성 확인</b><ul><li>강사 참조 시험 통과</li></ul><p>막힌 곳 없음</p>'
+            doc = 만들기(tmp / 'g.html', [(ep, trial)], {}, None, '자가시험', None, [bx])
+            good = want in doc and doc.index(want) < doc.index('<h2>')
+            bx.write_text('랩 안정성 확인\n- 강사 참조 시험 통과\n', encoding='utf-8', newline='')
+            try:
+                만들기(tmp / 'h.html', [(ep, trial)], {}, None, '자가시험', None, [bx])
+                print('⑦ 실패: 제목 줄이 없는 칸을 지나침')
+            except 멈춤 as e:
+                ok += good and '첫 줄' in str(e) or print('⑦ 실패: 칸이 맨 위에 제 꼴로 실리지 않음') or 0
     finally:
         shutil.rmtree(e1, ignore_errors=True)
-    print(f'자가시험 {ok}/7 통과')
-    return ok == 7
+    print(f'자가시험 {ok}/8 통과')
+    return ok == 8
 
 
 def main(argv):
@@ -500,14 +536,16 @@ def main(argv):
         print(__doc__)
         return 2
     out, rest = argv[0], argv[1:]
-    eps, takes, scripts, codex, title, i = [], {}, {}, None, '녹화 전 흐름 확인', 0
+    eps, takes, scripts, boxes, codex, title, i = [], {}, {}, [], None, '녹화 전 흐름 확인', 0
     while i < len(rest):
         a = rest[i]
-        if a in ('--take', '--대본', '--codex', '--제목'):
+        if a in ('--take', '--대본', '--codex', '--제목', '--칸'):
             v = rest[i + 1]
             if a in ('--take', '--대본'):
                 k, _, p = v.partition('=')
                 (takes if a == '--take' else scripts)[k] = p
+            elif a == '--칸':
+                boxes.append(v)
             elif a == '--codex':
                 codex = v
             else:
@@ -522,7 +560,7 @@ def main(argv):
         print(f'멈춤: --대본의 편 폴더 이름 {", ".join(bad)}이 준 편 폴더에 없음', file=sys.stderr)
         return 1
     try:
-        만들기(out, eps, takes, codex, title, scripts)
+        만들기(out, eps, takes, codex, title, scripts, boxes)
     except 멈춤 as e:
         print('멈춤:', e, file=sys.stderr)
         return 1
