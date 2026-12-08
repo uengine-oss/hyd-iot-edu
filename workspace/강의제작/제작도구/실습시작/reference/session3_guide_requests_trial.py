@@ -39,10 +39,10 @@ NEW, GO = 'new', 'resume'
 GARBLED = re.compile(r'app/features/([\w.]+):\d+ 한글이 「\?」로 바뀌어 저장됐습니다')
 RETRIES = 2
 # 강사의 길 — (가이드 절, 부탁 또는 명령). 부탁은 가이드 「정답 보기」의 글 그대로(랩 정의의 같은 객체). FIX는 검증에서 고칠 곳이 나왔을 때만 보내는 틀이라 보내지 않는다.
-BASE05 = [('02', ('ask', 'EXPECT', NEW)), ('02', ('run',)), ('03', ('ask', 'FIRST', GO)), ('03', ('run',)), ('04', ('run',)),
+BASE05 = [('01', ('run',)), ('02', ('ask', 'EXPECT', NEW)), ('02', ('run',)), ('03', ('ask', 'FIRST', GO)), ('03', ('run',)), ('04', ('run',)),
           ('05', ('ask', 'REST', GO)), ('05', ('run',)), ('07', ('ask', 'TABLE', GO)), ('07', ('run',)),
           ('09', ('ask', 'WIDEN', GO)), ('09', ('ask', 'WIDEN_FIX', GO)), ('09', ('run',))]
-BASE06 = [('02', ('ask', 'JUDGE', NEW)), ('02', ('ask', 'WHERE', GO)), ('03', ('run', 'test')),
+BASE06 = [('01', ('run',)), ('02', ('ask', 'JUDGE', NEW)), ('02', ('ask', 'WHERE', GO)), ('03', ('run', 'test')),
           ('04', ('ask', 'TRY_CHANGE', GO)), ('04', ('run', 'test')), ('04', ('ask', 'TRY_BACK', GO)), ('04', ('run', 'test')), ('05', ('run',)),
           ('06', ('ask', 'INTERLOCK_EXPECT', GO)), ('06', ('run', 'test')), ('07', ('ask', 'INTERLOCK', GO)), ('07', ('run', 'test')), ('07', ('run',)),
           ('08', ('ask', 'MEASURES', GO)), ('08', ('ask', 'PICK', GO)), ('08', ('run',)),
@@ -123,7 +123,7 @@ def meaning06(lab):
     code, text = command(probe)
     out['처음 보는 경보 상황'] = {'끝 코드': code, '판정': {k: v[0] for k, v in judged(text).items()},
                             '강사 참조와 같음': [judged(text).get(s, ('없음',))[0] for s in ('SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14')] == ['제외', '제외', '제외', '허용']}
-    shutil.rmtree(probe)
+    # 사본 폴더는 지우지 않는다 — 방금 돈 파일을 윈도우가 잠가 지우기가 PermissionError로 멈춘 적이 있다(v13 06). 연습 폴더째 작업 정리 때 지운다
     code, text = command(lab, 'test')
     got = verdicts(text)
     out['기대 답'] = {'줄': len(got), '같은 줄': sum(v[0] == v[1] for v in got.values()), '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]}}
@@ -179,7 +179,11 @@ def main():
             for k in changed:
                 if k not in before and not k.startswith('app/features/'):
                     strays.setdefault(k, name)
-            record.append({'단계': step, '부탁': name, '대화': mode, '바뀐 파일': changed, '없어진 파일': gone, '답': answer,
+            copies = {}
+            for k in changed:      # 그 부탁 뒤의 파일 글 — 녹화 전 대본 확인 페이지가 편집기에서 여는 그 글로 싣는다(흐름html.py)
+                copies[k] = f'파일{n:02d}_{Path(k).name}'
+                shutil.copy(lab / k, out / copies[k])
+            record.append({'단계': step, '부탁': name, '대화': mode, '바뀐 파일': changed, '없어진 파일': gone, '바뀐 파일 사본': copies, '답': answer,
                            '모델': [line for line in log.splitlines() if line.startswith(('[모델]', '[추론]', '[토큰]'))]})
         else:
             for _ in range(1 + RETRIES):
