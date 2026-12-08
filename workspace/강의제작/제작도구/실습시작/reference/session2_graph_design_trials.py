@@ -4,6 +4,7 @@
 1. 강사의 쿼리(유일 제약 · MERGE로 넣기 · 질문 넷, 실전반은 새 설비 더하기 · 질문 5)를 받은 모델의 이름으로 적어 학생 조건으로 돌리면
    랩 DB에 원자료만큼 들어가고(받은 모델대로 엮은 수와 같음), 다시 넣어도 늘지 않으며, 질문의 답이 원자료에서 따로 센 참값과 뜻이 같은가.
 2. 넣을 때 오류를 바르게 알리나 — 같은 id의 Asset을 CREATE로 넣는 쿼리를 보내면 Neo4j의 유일 제약 오류가 그대로 나오고 그 쿼리에서 멈추는가.
+   그리고 한글 주석이 ?로 바뀐 넣는 쿼리 파일은 「한글이 ?로 바뀌어 저장됐어요」를 그 파일:줄과 함께 내고, 랩 DB에 아무것도 보내지 않는가(12-08 감독 지시).
 확인 화면은 따로 없으므로(감독 바로잡기 5), 개수 · 방향 · 자료형은 가이드가 Browser에 치게 하는 쿼리 그대로 랩 DB에 물어 본다.
 끝나면 이 시험이 띄운 랩 DB 컨테이너를 익명 볼륨째 지운다.
 
@@ -44,7 +45,7 @@ def load(practical):
     props = {}
     for cls, prop, *_ in table_rows(tables['properties.csv']):
         props.setdefault(cls, []).append(prop)
-    out = []
+    out = ['// 클래스마다 MERGE로 넣고, 관계는 두 끝을 찾아 MERGE로 잇는다\n']      # Codex가 흔히 다는 한글 주석 — 아래 「한글이 ?로 바뀐 쿼리」가 이 줄을 깨뜨린다
     for cls, *_ in table_rows(tables['classes.csv']):
         sets = ', '.join(f'n.{p} = ' + (f'date(row.{p})' if KINDS[(cls, p)] == '날짜' else f'row.{p}') for p in props[cls])
         out.append(f'UNWIND ${cls} AS row\nMERGE (n:{cls} {{id: row.id}})\nSET {sets};\n')
@@ -147,7 +148,14 @@ def run_course(out, course):
         bad = command(folder, 'run.py', 'load', '--no-open', ok=False)
         good.write_text(saved, encoding='utf-8', newline='\n')
         record['CREATE로 넣기'] = [line for line in bad.splitlines() if 'Neo.' in line or '멈췄어요' in line][:3]
-        ok = (built == first == record['다시 넣은 뒤 수'] and all(v['뜻이 같음'] for v in record['질문마다'].values())
+        good.write_text(T.PIPE.sub('?', saved), encoding='utf-8', newline='\n')      # Windows PowerShell이 파이프로 넘긴 것처럼 한글 주석이 ?로
+        broken = command(folder, 'run.py', 'load', '--no-open', ok=False)
+        good.write_text(saved, encoding='utf-8', newline='\n')
+        record['한글이 ?로 바뀐 쿼리'] = [line.strip() for line in broken.splitlines() if T.BROKEN_KOREAN in line or 'load.cypher:1 — ' in line][:2]
+        record['깨진 쿼리 뒤 수'] = counts(folder)
+        ok = (built == first == record['다시 넣은 뒤 수'] == record['깨진 쿼리 뒤 수'] and all(v['뜻이 같음'] for v in record['질문마다'].values())
+              and any(T.BROKEN_KOREAN in line for line in record['한글이 ?로 바뀐 쿼리'])
+              and any('app/features/load.cypher:1 — ' in line for line in record['한글이 ?로 바뀐 쿼리'])
               and any('ConstraintValidationFailed' in line for line in record['CREATE로 넣기'])
               and record['Browser 쿼리']['구성 요소 수'][0] == [[built['Component']]] and record['Browser 쿼리']['설치일 값 종류'][0] == [['DATE NOT NULL']]
               and record['Browser 쿼리']['화살표 거꾸로'][0] == [])
@@ -185,7 +193,7 @@ def main():
     (out / 'result.json').write_text(json.dumps(report, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     for r in report:
         print(f"{'통과' if r.get('통과') else '불일치'} — {r['과정']}: 넣은 수 {r.get('랩 DB에 든 수')} · 다시 넣은 뒤 {r.get('다시 넣은 뒤 수') == r.get('랩 DB에 든 수')} · "
-              f"CREATE {r.get('CREATE로 넣기')} · {r.get('컨테이너 지움')}")
+              f"CREATE {r.get('CREATE로 넣기')} · 한글 깨짐 {r.get('한글이 ?로 바뀐 쿼리')} · {r.get('컨테이너 지움')}")
         for part in ('질문마다', '더한 뒤 질문마다'):
             if part in r:
                 print(f'    {part}: ' + ', '.join(f"{k} {v['꺼낸 줄']}/{v['참값 줄']}" for k, v in r[part].items()))

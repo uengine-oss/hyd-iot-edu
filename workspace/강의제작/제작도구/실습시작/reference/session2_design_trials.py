@@ -1,10 +1,12 @@
 """통합반 · 실전반 2회차 설계 랩(ontology-lab) 강사 참조 시험 — 코딩랩 길 5 · K-14 ②③.
 
-묻는 것 둘(감독 출발 문서 3절 「남는 시험」):
+묻는 것 셋(감독 출발 문서 3절 「남는 시험」, 셋째는 12-08 감독 지시):
 1. 실행기가 맞는 표로 맞는 답을 내나 — 서로 다른 맞는 표 세 벌(강사의 마지막 표 · 모델을 속성으로 둔 표 · 이름과 방향을 바꾼 표)을 학생 폴더에 적고
    학생 조건으로 build · ask를 돌린 뒤, 실행기가 꺼낸 답을 원자료에서 따로 센 참값과 뜻으로 견준다(칸 차례 · 띄어쓰기는 보지 않는다).
 2. 넣을 때 알림을 바르게 내나 — 강사의 표에서 한 곳씩 바꾼 다섯 벌이 실행기의 알림 다섯 가지(식별자 겹침 · 꼭 있는 값 빔 · 이을 대상 없음 · 자료형 · 카디널리티)를
    하나씩 내고, 아무것도 넣지 않는가. 망가뜨린 표를 여럿 만들어 다 잡는지 보는 시험은 하지 않는다.
+3. 한글이 ?로 바뀐 표를 알리나 — Windows PowerShell이 파이프로 넘긴 것처럼 한 파일의 한글을 ?로 바꾼 네 벌(기대 답 본문 · 속성 표 본문 · 질문 표 전부 ·
+   클래스 표 머리 줄)이 「한글이 ?로 바뀌어 저장됐어요」를 첫 깨진 파일:줄과 함께 내고 멈추는가, 한글과 ?가 함께 든 질문 글에는 그 알림이 없는가.
 실전반은 새 설비를 붙인 뒤(add) 넓힌 표로 같은 것을 본다.
 
 python reference/session2_design_trials.py --out 작업/<작업 폴더>/검사/<새 이름>
@@ -114,6 +116,18 @@ BREAKS = [
     ('자료형과 다른 값이에요', [('properties.csv', 'Asset,installed,설치일,날짜,', 'Asset,installed,설치일,수,')]),
     ('카디널리티를 어겼어요', [('relations.csv', 'HAS_COMPONENT,Asset,Component,1:N,', 'HAS_COMPONENT,Asset,Component,1:1,')]),
 ]
+
+# ───────────── 한글이 ?로 바뀐 표 — Windows PowerShell이 파이프(|)로 넘긴 글처럼 ASCII 밖의 글자를 모두 ?로 바꾼다 ─────────────
+# (이름, 바꿀 파일, 바꿀 자리 — 본문 · 전부 · 머리, 돌릴 명령, 알림이 짚어야 할 첫 줄). 실행기는 어느 자리가 깨졌든 그 파일:줄을 짚고 멈춰야 한다.
+PIPE = re.compile(r'[^\x00-\x7f]')
+BROKEN_KOREAN = '한글이 ?로 바뀌어 저장됐어요'
+BROKEN = [
+    ('기대 답 본문', 'expected.csv', '본문', 'ask', 3),      # 06-2 · 06-2덧 녹화에서 실제로 깨진 꼴 — 머리 줄은 그대로이고 Codex가 붙인 줄만 깨짐
+    ('속성 표 본문', 'properties.csv', '본문', 'build', 3),
+    ('질문 표 전부', 'questions.csv', '전부', 'ask', 1),
+    ('클래스 표 머리 줄', 'classes.csv', '머리', 'build', 2),
+]
+QUESTION_MARKS = ('1,어느 설비의 어느 구성 요소에 어떤 센서가 붙어 있는가,', '1,어느 설비의 어느 구성 요소에 어떤 센서가 붙어 있는가??,')      # 한글이 있는 칸의 ?는 깨진 것이 아니다 — ?를 둘 붙여 「한글이 있나」로 가르는지까지 본다
 
 
 # ───────────── 참값 — 실행기를 거치지 않고 원자료 CSV에서 따로 센다 ─────────────
@@ -268,6 +282,42 @@ def check_break(out, kind, edits):
             '첫 줄': output.splitlines()[0], '통과': kind in kinds and not saved, '폴더': str(folder)}
 
 
+def broken_table(text, part):
+    """파이프로 넘긴 것처럼 한글을 ?로 — part = 전부 · 본문(머리 줄 아래만) · 머리(머리 줄만). 머리 줄은 # 설명 줄 다음의 첫 줄이다."""
+    lines = text.split('\n')
+    head = next(i for i, line in enumerate(lines) if line.strip() and not line.startswith('#'))
+    pick = {'전부': range(len(lines)), '본문': range(head + 1, len(lines)), '머리': [head]}[part]
+    return '\n'.join(PIPE.sub('?', line) if i in pick else line for i, line in enumerate(lines))
+
+
+def check_broken(out, label, name, part, action, first):
+    """강사의 표(와 기대 답)를 적은 뒤 한 파일의 한글을 ?로 바꾸고 돌린다 — 그 알림이 첫 깨진 줄을 짚고 멈추며 아무것도 넣지 않아야 지나간다."""
+    folder = fresh(out, f'한글 깨짐-{label}', '통합반')
+    write_tables(folder, instructor(), False)
+    write_expected(folder, raw_truth(folder, False))
+    path = folder / 'app/features' / name
+    path.write_text(broken_table(path.read_text(encoding='utf-8'), part), encoding='utf-8', newline='\n')
+    output = command(folder, 'run.py', action, '--no-open', ok=False)
+    place = f'app/features/{name}:{first} — '
+    said = bool(re.search(rf'^\[?{re.escape(BROKEN_KOREAN)}', output, re.M))
+    saved = (folder / 'output/last_build.json').exists()
+    return {'표': label, '명령': action, '알림이 나옴': said, '짚은 첫 줄': place if place in output else None, '넣은 것이 남음': saved,
+            '통과': said and place in output and not saved, '폴더': str(folder)}
+
+
+def check_question_marks(out):
+    """질문 글에 한글과 ?가 함께 있으면 깨진 것이 아니다 — build · ask가 멈추지 않고 깨짐 알림도 없어야 지나간다."""
+    folder = fresh(out, '한글 깨짐-한글 뒤 물음표', '통합반')
+    tables = instructor()
+    old, new = QUESTION_MARKS
+    if tables['questions.csv'].count(old) != 1:
+        raise SystemExit(f'강사의 질문 표에서 「{old}」을 하나로 찾지 못했습니다 — session2_schema가 바뀌었으면 QUESTION_MARKS를 맞춥니다.')
+    write_tables(folder, {**tables, 'questions.csv': tables['questions.csv'].replace(old, new)}, False)
+    write_expected(folder, raw_truth(folder, False))
+    output = command(folder, 'run.py', 'build', '--no-open') + command(folder, 'run.py', 'ask', '--no-open')
+    return {'표': '한글 뒤 물음표', '깨짐 알림': BROKEN_KOREAN in output, '통과': BROKEN_KOREAN not in output, '폴더': str(folder)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--out', type=Path, required=True, help='작업/<작업 폴더>/검사/<새 이름>')
@@ -275,13 +325,18 @@ def main():
     if out.exists():
         raise SystemExit(f'{out}: 이미 있습니다.')
     report = {'맞는 표': [check_variant(out, course, label, tables) for course in ('통합반', '실전반') for label, tables in VARIANTS.items()],
-              '넣을 때 알림': [check_break(out, *b) for b in BREAKS]}
+              '넣을 때 알림': [check_break(out, *b) for b in BREAKS],
+              '한글이 ?로 바뀐 표': [check_broken(out, *b) for b in BROKEN] + [check_question_marks(out)]}
     (out / 'result.json').write_text(json.dumps(report, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     for r in report['맞는 표']:
         print(f"{'통과' if r['통과'] else '불일치'} — {r['과정']} · {r['표']}: " + ', '.join(f"{k} {v['꺼낸 줄']}/{v['참값 줄']}" for k, v in r['질문마다'].items())
               + (f" · 못 읽은 질문 {r['못 읽은 질문']}" if r['못 읽은 질문'] else ''))
     for r in report['넣을 때 알림']:
         print(f"{'통과' if r['통과'] else '불일치'} — 알림 「{r['알림']}」: 멈춤 · 나온 알림 {r['나온 알림']} · 넣은 것이 남음 {r['넣은 것이 남음']}")
+    for r in report['한글이 ?로 바뀐 표']:
+        detail = (f"깨짐 알림 {r['깨짐 알림']}" if '깨짐 알림' in r else
+                  f"{r['명령']} 멈춤 · 알림 {r['알림이 나옴']} · 짚은 첫 줄 {r['짚은 첫 줄']} · 넣은 것이 남음 {r['넣은 것이 남음']}")
+        print(f"{'통과' if r['통과'] else '불일치'} — 한글 깨짐 「{r['표']}」: {detail}")
     print(out / 'result.json')
     if not all(r['통과'] for part in report.values() for r in part):
         raise SystemExit(1)

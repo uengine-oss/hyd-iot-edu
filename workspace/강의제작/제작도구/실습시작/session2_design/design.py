@@ -89,18 +89,38 @@ class Table:
         return f'{rel(self.path)}:{line}'
 
 
+HANGUL = re.compile(r'[가-힣]')
+
+
+def broken_korean(path, pieces):
+    """한글이 ?로 바뀌어 저장된 자리가 있으면 그 파일:줄을 짚고 멈춘다. pieces = [(줄 번호, 칸이나 줄의 글)].
+    Windows PowerShell이 파이프(|)로 넘긴 글은 한글이 모두 ?로 바뀐다. 그래서 한글은 하나도 없는데 ?가 이어진 글을 깨진 자리로 본다
+    (「붙어 있는가?」처럼 한글 뒤에 붙은 ? 하나는 깨진 것이 아니다). 머리 줄 · 설명 줄 · 값 칸을 가리지 않고 본다 — 어디가 깨졌든 그 파일을 쓴 명령이 깨뜨린 것이다."""
+    first = {}      # 줄마다 처음 깨진 칸 하나 — 한 줄에 깨진 칸이 여럿이어도 한 곳으로 센다
+    for line, text in pieces:
+        if '??' in text and not HANGUL.search(text):
+            first.setdefault(line, text.strip())
+    found = [f'{rel(path)}:{line} — 「{text[:40]}」' for line, text in first.items()]
+    if found:
+        raise Stop([Problem('한글이 ?로 바뀌어 저장됐어요',
+                            f'{rel(path)}에 한글이 있어야 할 자리가 ?로 바뀐 줄이 있어요. Windows PowerShell이 파이프(|)로 넘긴 글의 한글을 ?로 바꾼 것이라, '
+                            'Codex에게 이 파일을 파이프 없이 파일로 다시 써 달라고 부탁하세요.', found)])
+
+
 def read_table(path, free_last=False):
     """free_last = 맨 끝 칸이 자유 글(까닭 · 근거)이면 큰따옴표 없이 든 쉼표로 늘어난 칸을 그 칸의 글로 이어 읽는다(스키마 · 질문 · 기대 답 표).
-    그렇게 읽은 줄은 READ_NOTES에 남겨 화면에 밝힌다. 칸이 모자라거나 맨 끝이 자유 글이 아니면 멈춘다."""
+    그렇게 읽은 줄은 READ_NOTES에 남겨 화면에 밝힌다. 칸이 모자라거나 맨 끝이 자유 글이 아니면 멈춘다.
+    한글이 ?로 바뀐 칸이 하나라도 있으면 칸을 맞춰 보기 전에 멈춘다(broken_korean)."""
     path = Path(path)
     try:
         text = path.read_bytes().decode('utf-8-sig')
     except UnicodeDecodeError:
         raise Stop([Problem('표를 읽지 못했어요', f'{rel(path)}이 UTF-8로 저장되어 있지 않아요. UTF-8로 다시 저장합니다.')])
     reader = csv.reader(io.StringIO(text))
+    records = [(reader.line_num, record) for record in reader]
+    broken_korean(path, [(line, cell) for line, record in records for cell in record])
     header, rows, problems, joined = None, [], [], []
-    for record in reader:
-        line = reader.line_num
+    for line, record in records:
         if not any(cell.strip() for cell in record):
             continue
         if header is None:
@@ -136,9 +156,6 @@ def feature_table(name, folder=None):
     table = read_table((folder or FEATURES) / name, free_last=True)
     by_key = {squash(h): h for h in table.header}
     missing = [c for c in COLUMNS[name] if squash(c) not in by_key and c in NEEDED[name]]
-    if missing and any('?' in h for h in table.header):      # Windows PowerShell 파이프로 넘긴 글은 한글이 ?로 바뀐다 — 그 파일을 쓴 명령이 깨뜨린 것
-        raise Stop([Problem('표의 한글이 ?로 바뀌었어요', f'{rel(table.path)}의 머리 줄이 `{",".join(table.header)}`로 적혀 있어요. 이 파일을 쓴 명령이 한글을 ?로 바꿔 적은 것이라 '
-                            f'칸을 읽을 수 없어요. 머리 줄은 {", ".join(COLUMNS[name])}입니다.')])
     if missing:
         raise Stop([Problem('표를 읽지 못했어요', f'{rel(table.path)}의 머리 줄에 {", ".join(missing)} 칸이 없어요. 머리 줄은 {", ".join(COLUMNS[name])}입니다.')])
     out = []

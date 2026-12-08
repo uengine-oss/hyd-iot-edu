@@ -70,9 +70,12 @@ def outside_quotes(line):
 
 
 def statements(path):
-    """쿼리 파일 → [(시작 줄, 끝 줄, 쿼리)]. 쿼리는 ;로 끝나고, // 뒤는 주석이다. 주석만 있는 조각은 건너뛴다."""
+    """쿼리 파일 → [(시작 줄, 끝 줄, 쿼리)]. 쿼리는 ;로 끝나고, // 뒤는 주석이다. 주석만 있는 조각은 건너뛴다.
+    한글이 ?로 바뀐 줄이 있으면 쿼리를 나누기 전에 멈춘다(D.broken_korean — 설계 실습의 표와 같은 알림)."""
+    lines = path.read_bytes().decode('utf-8-sig').splitlines()
+    D.broken_korean(path, list(enumerate(lines, 1)))
     out, cur, start, n = [], [], None, 0
-    for n, raw in enumerate(path.read_bytes().decode('utf-8-sig').splitlines(), 1):
+    for n, raw in enumerate(lines, 1):
         free = outside_quotes(raw)
         cut = next((i for i in range(len(raw) - 1) if free[i] and raw.startswith('//', i)), len(raw))
         line, pieces, last = raw[:cut], [], 0
