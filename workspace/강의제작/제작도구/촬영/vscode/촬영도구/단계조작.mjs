@@ -65,6 +65,17 @@ export async function 답짚기(c, ctx, f, shape, o = {}) {
  const b = o.scroll === false ? await 답상자(c, ctx, f) : await codexScrollInto(c, ctx, () => 답상자(c, ctx, f), o.frac ?? 0.3);
  await c.emph(em.box(b), {shape, ...(o.keep ? {keep: true} : {}), ...(o.point === false ? {point: false} : {})});
 }
+// 답의 파일 링크(줄 링크 span.break-words — 촬영준비 길 6)를 눌러 그 파일을 편집기에 연다(영상_실습 V-15 — 코드의 가치 있는 자리를 Codex에 물어 답의 링크로 찾아간다).
+// 링크를 보이는 칸에 들인 뒤 첫 줄 앞쪽을 눌러, 앞 탭이 그 파일(tab)이 될 때까지(6초) 본다. 링크가 없거나 여럿이면, 눌러도 앞 탭이 바뀌지 않으면 멈춘다.
+export async function 답링크누르기(c, ctx, text, tab) {
+ const b = await codexScrollInto(c, ctx, () => 답상자(c, ctx, {css: 'span.break-words', has: text}), 0.3);
+ await c.clickAt(b.x + Math.min(b.w / 2, 60), b.y + Math.min(b.h / 2, 10));
+ for (let k = 0; k < 30; k++) {
+  if (await c.serial(() => ctx.p.evaluate(() => document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null)) === tab) { await ctx.sleep(400); return; }
+  await ctx.sleep(200);
+ }
+ stop(ctx, 'Codex 답의 링크 「' + text + '」를 눌렀는데 앞 탭이 「' + tab + '」가 되지 않음');
+}
 // 답의 넓은 표(답 칸보다 넓어 오른쪽이 잘린 표)를 옆으로 굴려 f의 칸이 보이는 폭에 오게 한다. 표는 옆으로 굴러가는 칸 안에 있어 화살표를 over(그 표) 위에 두고 옆 휠을 보낸다.
 // 굴리는 것은 말하지 않는다(영상 V-14). 굴리면 그려 둔 강조가 글과 어긋나므로 먼저 지운다. 다 보이면 굴리지 않는다.
 const 휠자리 = async (c, ctx, over) => { const a = await c.codexArea(), right = a.x + a.w - 10, o = await 답상자(c, ctx, over); return {x: Math.max(a.x + 20, Math.min(right - 20, o.x + Math.min(o.w, right - o.x) / 2)), y: o.y + o.h / 2, a}; };
@@ -92,9 +103,9 @@ export async function 답끝으로(c, ctx) {
  await ctx.sleep(300);
 }
 
-// ── 결과 화면(output/result.html — 랩 run.py가 쓰는 꼴: main > header · main > section의 h3 · .cards .card의 .ch b · tbody tr) ──
-// s = 범위 top(맨 위 머리) | sec(제목 h3에 든 글 — 그 칸, 「자세히 보기」 안 표 포함) · 그 안에서 card(카드 제목 글 — cardHas면 든 글) · cmp(대조 표의 둘째 칸 「물은 값 → 볼_열」) ·
-//   row(표의 첫 칸 글) · td(그 줄의 몇째 칸) · bar(막대 이름, col a | b) · barcol(막대 한 줄 a | b — 머리와 그 칸의 막대 모두를 상자 하나로) · css(그 안의 요소) · has(든 글) · exact(같은 글) ·
+// ── 결과 화면(output/result.html — 랩 run.py가 쓰는 꼴: main > header · main > section의 h3 · .cards .card의 .ch b · tbody tr, 새꼴은 main > h2 묶음 · .lead · .card의 h3) ──
+// s = 범위 top(맨 위 머리) | sec(제목 h3 · 새꼴은 h2에 든 글 — 그 칸, 「자세히 보기」 안 표 포함) · 그 안에서 card(카드 제목 글 — cardHas면 든 글) · cmp(대조 표의 둘째 칸 「물은 값 → 볼_열」) ·
+//   row(표의 첫 칸 글 — card를 주면 그 카드 안) · td(그 줄의 몇째 칸, 0부터) · leaf(그 글을 품은 가장 작은 요소) · bar(막대 이름, col a | b) · barcol(막대 한 줄 a | b — 머리와 그 칸의 막대 모두를 상자 하나로) · css(그 안의 요소) · has(든 글) · exact(같은 글) ·
 //   nth(여럿 가운데 몇째 — 음수는 끝에서) · phrase(그 요소 안의 구절). 밑줄 · 띠는 글자 자리(구절이 있으면 구절), 테두리 · 동그라미는 요소 상자에 그린다.
 export const 결과찾기 = s => {
  const norm = t => (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
@@ -115,9 +126,16 @@ export const 결과찾기 = s => {
  for (const sc of scopes) {
   if (!sc) continue;
   let base = [sc];
-  if (s.card != null) base = [...sc.querySelectorAll('.cards .card')].filter(cd => { const t = norm(cd.querySelector('.ch b')?.textContent); return s.cardHas ? t.includes(s.card) : t === s.card; });
+  // 카드: 2회차 꼴은 .cards .card의 .ch b, 3회차 꼴(실습시작/session3_shared/render.py)은 .card의 h3 · summary b 제목이다 — 3회차 제목은 「SOP-COOL-11 팬 최대 운전」 · 「지금 해도 되나 — 물음」처럼
+  //   길어서 앞머리만 적어도 되게(같은 글이거나 그 글 + 빈칸으로 시작) 찾는다
+  if (s.card != null) base = [...sc.querySelectorAll('.card')].filter(cd => {
+   const old = cd.matches('.cards .card') ? cd.querySelector('.ch b') : null;
+   if (old) { const t = norm(old.textContent); return s.cardHas ? t.includes(s.card) : t === s.card; }
+   const t = norm(cd.querySelector(':scope > h3, :scope > summary b')?.textContent);
+   return !!t && (t === s.card || t.startsWith(s.card + ' ')); });
   if (s.cmp != null) base = [...sc.querySelectorAll('.tbl.cmp tbody tr')].filter(tr => norm(tr.cells[1]?.textContent) === s.cmp);
-  if (s.row != null) base = [...sc.querySelectorAll('tbody tr')].filter(tr => norm(tr.cells[0]?.textContent) === s.row);
+  if (s.row != null) base = base.flatMap(b => [...b.querySelectorAll('tbody tr')]).filter(tr => norm(tr.cells[0]?.textContent) === s.row);   // 카드를 주면 그 카드 안의 줄만
+  if (s.leaf != null) base = base.flatMap(b => [...b.querySelectorAll('main *')]).filter(e => norm(e.textContent).includes(s.leaf) && ![...e.children].some(k => norm(k.textContent).includes(s.leaf)));   // 그 글을 품은 가장 작은 요소
   if (s.td != null) base = base.map(tr => tr.cells?.[s.td]).filter(Boolean);
   if (s.barcol != null) { const k = s.barcol === 'a' ? 0 : 1; base = [...sc.querySelectorAll('.bars')].map(bs => [bs.querySelectorAll('.bh')[k], ...[...bs.querySelectorAll('.bn')].map(n => k ? n.nextElementSibling?.nextElementSibling : n.nextElementSibling)].filter(Boolean)); }
   if (s.bar != null) base = [...sc.querySelectorAll('.bars .bn')].filter(b => norm(b.textContent) === s.bar).map(b => s.col === 'a' ? b.nextElementSibling : s.col === 'b' ? b.nextElementSibling?.nextElementSibling : b).map(x => s.col ? x?.querySelector('em') : x).filter(Boolean);

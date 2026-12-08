@@ -50,6 +50,7 @@ sys.path.insert(0, str(HERE))
 from 큐만들기 import 큐목록  # noqa: E402 — 대본의 구간 나눔을 큐 파일과 같은 셈으로 읽는다
 sys.path.insert(0, str(HERE.parents[1] / '검사'))
 from 확인꼴 import 머리, 바탕  # noqa: E402 — 두 확인 HTML 도구가 함께 쓰는 글꼴과 바탕 모양
+from 초안html import CSS as 초안CSS, VOTE, SCRIPT  # noqa: E402 — 확인 페이지의 「좋음 · 다시」 단추 · 메모 칸 · 의견 모아 복사(공통 C-5)
 NODE = r"""
 import {pathToFileURL} from 'node:url';
 const [tool, table] = process.argv.slice(1);
@@ -364,16 +365,16 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
             parts.append(행('시험 때 Browser', f'<pre class="term">{html.escape(b["쿼리"])}</pre>'
                            + (f'<b class="warn">오류 {html.escape(str(b["오류"]))}</b>' if b.get('오류') else 표그림(b['결과']))))
     body = head + parts[1:] if lines is None else parts[1:] + head
-    return parts[0] + ''.join(body) + '</div>'
+    return parts[0] + ''.join(body) + VOTE.format(n=seg['name']) + '</div>'
 
 
 def 표밖구간(name, lines):
     """대본에만 있는 구간 — 웹 VS Code 밖이라 단계표에 없는 장면(데스크톱 사진 엮기)."""
     return (f'<div class="seg" id="{name}"><h4>{name} <span class="scr">실제 PC 화면 사진</span></h4>'
-            '<div class="sub">웹 VS Code 밖 장면이라 녹화 대신 실제 PC 화면 사진으로 엮습니다.</div>' + 대본그림(lines) + '</div>')
+            '<div class="sub">웹 VS Code 밖 장면이라 녹화 대신 실제 PC 화면 사진으로 엮습니다.</div>' + 대본그림(lines) + VOTE.format(n=name) + '</div>')
 
 
-CSS = 바탕 + """
+CSS = 바탕 + ''.join(l + chr(10) for l in 초안CSS.splitlines() if l.startswith(('.vote', '.collect'))) + """
 body{max-width:1120px}
 h2{margin:64px 0 16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 h3{margin:36px 0 12px;color:var(--ink)}
@@ -483,12 +484,13 @@ def 만들기(out, eps, takes, codex, title, scripts=None, boxes=()):
                 body.append(f'<h3>{html.escape(ch)}</h3>')
             body.append(구간(seg, n, d, idx, used, takes.get(sname), codex, by[sname] if by is not None else None, 화면들))
     intro = ('편마다 구간 차례로, 강사가 하는 말(완성 대본)과 그때 화면에서 하는 일, 찍힌 화면, 보낸 부탁 글과 Codex가 준 답을 놓았습니다. '
-             '아직 찍지 않은 구간은 시험 때 받은 답으로 썼고, 찍은 뒤 받은 답에 맞춰 말을 고칩니다. 말과 화면이 맞는지, 어색하거나 바꿀 말이 있는지 봐 주세요.'
+             '아직 찍지 않은 구간은 시험 때 받은 답으로 썼고, 찍은 뒤 받은 답에 맞춰 말을 고칩니다. 말과 화면이 맞는지, 어색하거나 바꿀 말이 있는지 봐 주세요. '
+             '구간마다 「좋음 · 다시」를 고르고 남길 말을 적은 뒤, 맨 아래 「의견 모아 복사」로 한 번에 보내 주시면 됩니다.'
              if any_script else
              '구간마다 하는 일 · 까닭 · 보낼 부탁 글 · 시험 때 나온 답과 화면 · 강사가 말할 요지를 차례로 놓았습니다. '
              '이 흐름으로 찍어도 되는지, 바꿀 차례나 부탁이 있는지 봐 주세요. 말(요지)은 녹화 뒤 받은 답을 보고 대본으로 다듬습니다.')
     doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(title)}</title>{머리}<style>{CSS}</style></head><body>'
-           f'<h1>{html.escape(title)}</h1><p>{intro}</p>' + ''.join(tops) + ''.join(body) + '</body></html>')
+           f'<h1>{html.escape(title)}</h1><p>{intro}</p>' + ''.join(tops) + ''.join(body) + SCRIPT + '</body></html>')
     Path(out).write_text(doc, encoding='utf-8', newline='')
     return doc
 
