@@ -1,0 +1,160 @@
+"""고친 매뉴얼의 바뀐 절만 출처로 찾아 다시 넣기 — 두 판 견주기 · 바뀐 곳 찾기 쿼리 실행 · 걸린 조각만 다시 뽑기를 더한다. 미리 만들어 둔 코드 — 고치지 않는다.
+
+두 판을 절마다 견주는 일과 걸린 조각을 앞 편 기능으로 다시 뽑는 실행은 누가 해도 같아서 여기서 한다. 무엇을 찾을지(바뀐 곳 찾기 쿼리)와
+지난 지식을 어떻게 둘지(넣는 기능)는 app/features/에서 정한다.
+"""
+from collections import OrderedDict
+
+from app.utils import docs as D
+from app.utils import extract_actions as EX
+from app.utils import graph as GR
+from app.utils import load_actions as LA
+from app.utils.common import Asker, block, call, lead
+
+TITLE = '고친 매뉴얼의 바뀐 절만 출처로 찾아 다시 넣기'
+CHANGES = D.OUTPUT / 'changes.json'
+HITS = D.OUTPUT / 'changed.json'
+FRESH = D.OUTPUT / 'reextracted.json'
+CHANGED_QUERY = D.FEATURES / 'changed.cypher'
+
+
+def revisions():
+    """문서마다 (그래프에 넣어 둔 판, 지금 쓰는 판) — 넣어 둔 판은 앞 편 결과(data/extracted/sop_rows.csv)의 판."""
+    loaded = {}
+    for _, r in D.table(LA.EXTRACTED):
+        loaded.setdefault(r['문서_번호'], r['판'])
+    files = {(d['문서_번호'], d['판']): d for d in D.document_list()}
+    now = {d['문서_번호']: d for d in D.document_list() if d['상태'] == '사용 중'}
+    out = OrderedDict()
+    for doc, rev in loaded.items():
+        if doc in now and now[doc]['판'] != rev and (doc, rev) in files:
+            out[doc] = (files[(doc, rev)], now[doc])
+    return out
+
+
+def diff(_):
+    found = revisions()
+    if not found:
+        return '두 판 견주기', [lead('그래프에 넣어 둔 판과 지금 쓰는 판이 다른 문서가 없어요', 'info')]
+    changes, blocks = {}, []
+    for doc, (old, new) in found.items():
+        parts = D.compare(D.document_text(old['파일']), D.document_text(new['파일']))
+        moved = [title for title, state, _, _ in parts if state != '같음']
+        changes[doc] = {'old_rev': old['판'], 'new_rev': new['판'], 'sections': moved}
+        blocks.append(lead(f'{doc} {old["판"]}판 → {new["판"]}판 — 절 {len(parts)}개 가운데 바뀐 절 {len(moved)}개: {", ".join(moved) or "없음"}', 'ok'))
+        blocks.append(block('table', columns=['절', '견준 결과'], rows=[[t, s] for t, s, _, _ in parts]))
+        for title, state, before, after in parts:
+            if state != '같음':
+                blocks.append(block('table', title=f'{title} — 바뀐 글', columns=['지난 판', '새 판'], rows=[[before, after]]))
+    D.write_json(CHANGES, changes)
+    return '두 판 견주기', blocks
+
+
+def changed(_):
+    changes = D.read_json(CHANGES)
+    if not changes:
+        return '바뀐 곳 찾기', [lead('먼저 python run.py diff로 두 판을 견줍니다', 'info')]
+    url = GR.endpoint()
+    queries = GR.statements(CHANGED_QUERY)
+    if not queries:
+        return '바뀐 곳 찾기', [lead('app/features/changed.cypher에 아직 쿼리가 없어요', 'info')]
+    first, last, query = queries[0]
+    hits, blocks = [], []
+    for doc, c in changes.items():
+        params = {'doc': doc, 'old_rev': c['old_rev'], 'new_rev': c['new_rev'], 'sections': c['sections']}
+        result, error = GR.send(url, query, params)
+        if error:
+            raise D.Stop([(f'app/features/changed.cypher:{first}', error.get('message', ''))])
+        cols = result['columns']
+        rows = [dict(zip(cols, r['row'])) for r in result['data']]
+        hits += [dict(r, 문서_번호=doc) for r in rows]
+        blocks.append(lead(f'{doc}: 바뀐 절({", ".join(c["sections"])})에서 온 지식 {len(rows)}줄', 'ok' if rows else 'info', '쿼리에 넘긴 값: $doc · $old_rev · $new_rev · $sections'))
+        blocks.append(block('table', columns=cols, rows=[[LA.cell_text(v) for v in r['row']] for r in result['data']] or [['찾은 줄이 없어요'] + [''] * (len(cols) - 1)]))
+    sops = sorted({str(h.get('SOP') or h.get('sop') or '') for h in hits} - {''})
+    D.write_json(HITS, {'hits': hits, 'sops': sops})
+    if hits and not sops:
+        blocks.append(lead('찾은 줄에 SOP 칸이 없어요 — 다시 뽑을 SOP를 알려면 쿼리가 SOP 번호를 SOP라는 이름으로 돌려줘야 해요', 'warn'))
+    return '바뀐 곳 찾기', blocks
+
+
+def reextract(_):
+    hit = D.read_json(HITS) or {}
+    changes = D.read_json(CHANGES) or {}
+    sops = hit.get('sops') or []
+    if not sops:
+        return '걸린 조각만 다시 뽑기', [lead('다시 뽑을 SOP가 없어요 — 먼저 python run.py changed로 바뀐 곳을 찾습니다', 'info')]
+    old_rows = LA.current_rows()
+    chunks = EX.chunks_now(tuple(changes))
+    # 조각은 모두 넘기고 그 SOP 번호가 나오는 조각에만 뽑음을 표시한다 — 나머지 조각은 목차와 같이 읽을 절(회복 판정 같은)로 쓰인다
+    picked = [dict(c, 뽑음=any(s in str(c['글']) for s in sops)) for c in chunks]
+    asker = Asker()
+    fresh = EX.check_list(call('extract', 'extract', picked, asker), EX.ROW_KEYS, 'SOP 줄', 'extract')
+    by_id = {c['조각_번호']: c for c in chunks}
+    for r in fresh:
+        c = by_id.get(r.get('조각_번호'))
+        for k in ('문서_번호', '판', '절'):
+            if c and not r.get(k):
+                r[k] = c[k]
+        r['순서'] = str(r.get('순서') or '').strip()
+    fresh = [r for r in EX.numbered(fresh) if r['SOP'] in sops]
+    new_rev = {doc: c['new_rev'] for doc, c in changes.items()}
+    kept = []
+    for r in old_rows:
+        if r.get('문서_번호') in new_rev and r['SOP'] in sops:
+            continue
+        if r.get('문서_번호') in new_rev:
+            r = dict(r, 판=new_rev[r['문서_번호']])      # 바뀌지 않은 조각에서 온 줄은 어느 판에서 왔는지만 새 판으로
+        kept.append(r)
+    D.write_table(EX.ROWS_FILE, EX.FIRST, kept + fresh)
+    D.write_json(FRESH, [r['줄'] for r in fresh])
+    before = {r['줄']: r for r in old_rows}
+    blocks = [lead(f'다시 뽑은 SOP {len(sops)}개({", ".join(sops)}) · 줄 {len(fresh)}개 — 나머지 줄은 판만 새 판으로', 'ok', asker.summary() + ' · output/sop_rows.csv에 적음')]
+    for sop in sops:
+        rows = [r for r in fresh if r['SOP'] == sop]
+        blocks.append(block('table', title=f'{sop} — 지난 판과 새로 뽑은 것', columns=['줄', '지난 판', '새로 뽑은 것', '근거 문장', '같은가'],
+                            rows=[[r['줄'], before.get(r['줄'], {}).get('내용', '—'), r['내용'], r['근거_문장'] or '—',
+                                   {'same': before.get(r['줄'], {}).get('내용') == r['내용'], 'text': '같음' if before.get(r['줄'], {}).get('내용') == r['내용'] else '다름'}] for r in rows]))
+    return '걸린 조각만 다시 뽑기', blocks
+
+
+def pick(args):
+    """새로 뽑힌 줄만 볼 줄 고르기에 넘긴다(다시 뽑기 뒤) — 다시 뽑기 전이면 모든 줄."""
+    fresh = set(D.read_json(FRESH) or [])
+    if not fresh:
+        return LA.pick(args)
+    rows = [r for r in LA.current_rows() if r['줄'] in fresh]
+    original = LA.current_rows
+    try:
+        LA.current_rows = lambda: rows
+        title, blocks = LA.pick(args)
+    finally:
+        LA.current_rows = original
+    return '새로 뽑힌 줄에서 볼 줄 고르기', blocks
+
+
+def rebuild(url):
+    """비어 있는 랩 DB에 앞 편에서 넣은 지식을 다시 넣는다 — 앞 편 기능(app/features/link.py · load.py)과 판정 표로."""
+    rows = [r for _, r in D.table(LA.EXTRACTED)]
+    links = call('link', 'link_rows', rows, GR.nodes(url))
+    D.write_table(LA.LINKS_FILE, ['줄', 'SOP', '칸', '이름', '노드', '레이블', '방법', '까닭'], links)
+    reviews = LA.reviews(rows)
+    links = LA.relinked(rows, reviews, url)      # 판정 표에서 수정한 줄은 고친 이름으로 — 앞 편 넣기와 같게
+    statements = call('load', 'build_statements', rows, links, reviews)
+    for i, s in enumerate(statements, 1):
+        query, params = (s, {}) if isinstance(s, str) else s
+        _, error = GR.send(url, query, params)
+        if error:
+            raise D.Stop([(f'앞 편 지식 다시 넣기 {i}번째 쿼리', error.get('message', ''))])
+    return [f'앞 편에서 넣은 지식을 다시 넣었어요(SOP 줄 {len(rows)}개 · 쿼리 {len(statements)}개)']
+
+
+def db(args):
+    return '랩 DB 켜기', LA.prepare_db(args, rebuild)
+
+
+COMMANDS = OrderedDict(LA.COMMANDS)
+COMMANDS['db'] = ('랩 DB 켜기', db)
+COMMANDS['diff'] = ('두 판 견주기', diff)
+COMMANDS['changed'] = ('바뀐 곳 찾기', changed)
+COMMANDS['reextract'] = ('걸린 조각만 다시 뽑기', reextract)
+COMMANDS['pick'] = ('사람이 볼 줄 고르기', pick)

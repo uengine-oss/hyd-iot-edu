@@ -1,0 +1,233 @@
+"""통합 4회차 VS Code 랩 셋(뽑기 · 넣기 · 고친 판)을 가이드의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도 · 수업 모델).
+
+언제: 녹화할 판에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
+사용: <py> reference/session4_guide_requests_trial.py extract|load|update [--course 실전반] --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름>
+          --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
+필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6),
+                  KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. 수업 AI를 부르는 첫 명령 앞에 .env를 채운다), 넣기 · 고친 판은 Docker Desktop.
+
+강사처럼: 학생 ZIP을 연습 폴더에 풀고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건 — 수업 AI와 랩 DB를 쓰는
+실행은 Codex가 아니라 학생 터미널이 한다, 규칙 파일). 강사가 판정을 말하는 자리(넣기 06 · 고친 판 04)는 reference/session4/<과정>/의 판정 말
+(reference/session4/통합반/verdicts_load.txt · verdicts_update.txt — 강사 참조 시험이 실제로 고른 줄을 보고 쓴다, 두 과정이 같이 쓴다)을 그대로 보낸다.
+판정은 하지 않는다 — 턴마다 Codex의 답 · 바뀐 파일 · 명령 출력 · 결과 화면 사본을 record.json에 남기고(흐름html.py --대본이 읽는 꼴), 끝에 뜻을 숫자로 적는다(summary.json):
+- 부탁마다 바뀐 파일과 app/features/ · output/ 밖에 새로 생긴 파일(경로를 적지 않은 부탁에도 제자리에 두나 — 영상_실습 V-13)
+- 학생 역이 만든 기능에 이 자료의 절 번호 · SOP 번호가 박혔나(처음 보는 문서에도 통하나 — 코딩랩 K-3)
+- 뽑기: 문서마다 SOP · 줄 수, 근거 문장이 원문에 없는 줄, 쿨러 SOP의 적용 대상 · 완료 확인 기준이 3회차 표와 같은 뜻인가(글자가 같은지는 보지 않고 사람이 읽는다)
+사람이 이 기록을 읽고 정한다(코딩랩 K-14 — 결과의 뜻으로).
+"""
+from pathlib import Path
+import argparse
+import csv
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+import session4_labs as L      # noqa: E402
+from session4_trials import BASH, student_env      # noqa: E402
+
+TURN = HERE / 'rehearsal_turn.sh'
+SAID = HERE / 'session4'
+NEW, GO = 'new', 'resume'
+# 강사의 길 — (가이드 절, 할 일). 부탁은 랩 정의의 부탁 글 그대로, 'say'는 강사가 그 자리에서 말하는 글(판정 말), 'env'는 키 한 줄 넣기.
+EXTRACT = [('01', ('run',)), ('02', ('ask', 'LOOK', NEW)), ('03', ('ask', 'CHOOSE', GO)), ('03', ('run', 'sources')),
+           ('04', ('ask', 'CURRENT', GO)), ('04', ('run', 'sources')), ('05', ('ask', 'CHUNK', GO)), ('05', ('run', 'chunks')),
+           ('06', ('ask', 'EXTRACT', GO)), ('07', ('ask', 'WHERE', GO)),
+           ('08', ('env',)), ('08', ('run', 'extract', 'HM-8')), ('08', ('ask', 'CONTEXT', GO)), ('08', ('run', 'extract', 'HM-8')), ('08', ('run', 'extract')),
+           ('09', ('ask', 'PREVENT', GO)), ('09', ('run', 'extract', 'PM-02'))]
+LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'LINK', GO)), ('04', ('run', 'link')),
+        ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')), ('06', ('ask', 'REVIEW', GO)), ('06', ('say', 'verdicts_load.txt', GO)), ('06', ('run', 'pick')),
+        ('07', ('ask', 'SHAPE', GO)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask'))]
+UPDATE = [('01', ('run',)), ('02', ('env',)), ('02', ('run', 'db')), ('03', ('run', 'diff')), ('03', ('ask', 'FIND', NEW)), ('03', ('run', 'changed')),
+          ('03', ('run', 'reextract')), ('04', ('run', 'pick')), ('04', ('say', 'verdicts_update.txt', GO)), ('04', ('ask', 'KEEP', GO)), ('04', ('run', 'load')),
+          ('05', ('ask', 'AGAIN', GO)), ('05', ('run', 'ask'))]
+PATHS = {
+    ('extract', '통합반'): (L.EXTRACT_FOLDER, EXTRACT),
+    ('extract', '실전반'): (L.EXTRACT_FOLDER, EXTRACT + [('10', ('ask', 'HX', GO)), ('10', ('run', 'extract', 'HX-45'))]),
+    ('load', '통합반'): (L.LOAD_FOLDER, LOAD),
+    ('load', '실전반'): (L.LOAD_FOLDER, LOAD + [('10', ('ask', 'MODEL', GO)), ('10', ('run', 'extract', 'HX-45')), ('10', ('run', 'link')), ('10', ('run', 'load')),
+                                              ('10', ('run', 'ask'))]),
+    ('update', '통합반'): (L.UPDATE_FOLDER, UPDATE),
+    ('update', '실전반'): (L.UPDATE_FOLDER, UPDATE + [('06', ('ask', 'RETIRE', GO)), ('06', ('run', 'ask'))]),
+}
+# 기능에 이 자료의 이름이 박혔는지 — 처음 보는 문서에 그대로 가져가지 못하는 꼴(코딩랩 K-3)
+BAKED = {'절 번호': r'\b(?:HM-8|PM-2|HX-45?)\.\d+', 'SOP 번호': r'SOP-[A-Z]+-\d+', '문서 번호': r"['\"](?:HM-8|PM-02|PR-07|HI-01|HX-45)['\"]"}
+
+
+def send(lab, out, n, text, mode):
+    prompt = out / f'turn{n:02d}.prompt.txt'
+    prompt.write_text(text, encoding='utf-8', newline='')
+    run = subprocess.run([BASH, str(TURN), str(lab), str(prompt), mode], capture_output=True)
+    answer, log = run.stdout.decode('utf-8', 'replace'), run.stderr.decode('utf-8', 'replace')
+    (out / f'turn{n:02d}.answer.txt').write_text(answer, encoding='utf-8', newline='')
+    if run.returncode:
+        raise SystemExit(f'턴 {n}: rehearsal_turn.sh 끝 코드 {run.returncode}\n{log[-1500:]}')
+    return answer, log
+
+
+def command(lab, *args):
+    run = subprocess.run([sys.executable, 'run.py', *args, '--no-open'], cwd=lab, capture_output=True, env=student_env())
+    return run.returncode, (run.stdout + run.stderr).decode('utf-8', 'replace')
+
+
+def files(lab):
+    """랩 폴더의 파일 → 바이트 해시(실행 결과 output/ · 파이썬 캐시 · .env는 뺀다) — 부탁마다 어디를 바꿨는지 보려고."""
+    skip = {'output', '__pycache__'}
+    return {p.relative_to(lab).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in lab.rglob('*')
+            if p.is_file() and not set(p.relative_to(lab).parts) & skip and p.name != '.env'}
+
+
+def stop_lines(text):
+    """멈춘 명령이 짚은 자리와 까닭 — 학생이 그대로 붙여 보강 부탁에 쓰는 줄. 미리 준 코드의 멈춤(「자리와 까닭」 아래 「- 」 줄)과
+    학생 기능을 부르다 난 오류(app/features/ … 멈췄어요) 둘 다. 둘 다 아니면(키 · 랩 DB 같은 배관) 빈 목록 — 그때는 보강하지 않고 기록만 한다."""
+    lines = text.splitlines()
+    at = next((i for i, l in enumerate(lines) if '자리와 까닭' in l), None)
+    found = [l.strip() for l in lines[at + 1:] if l.strip().startswith('- ')] if at is not None else []
+    return found or [l.strip() for l in lines if 'app/features/' in l and '멈췄어요' in l]
+
+
+def fill_env(lab):
+    key = os.environ.get('KEY_FILE')
+    if not key:
+        raise SystemExit('KEY_FILE이 없습니다 — LLM_API_KEY= 줄이 든 저장소 밖 파일을 KEY_FILE로 줍니다.')
+    if not (lab / '.env').exists():
+        shutil.copyfile(lab / '.env.example', lab / '.env')
+    subprocess.run([BASH, str(HERE / 'fill_lab_env.sh'), str(lab)], check=True, env=dict(os.environ, KEY_FILE=key))
+
+
+def baked(lab):
+    found = {}
+    for p in sorted((lab / 'app/features').glob('*.py')):
+        text = p.read_text(encoding='utf-8', errors='replace')
+        hits = {name: sorted(set(re.findall(pat, text))) for name, pat in BAKED.items()}
+        hits = {k: v for k, v in hits.items() if v}
+        if hits:
+            found[p.name] = hits
+    return found
+
+
+def table(path):
+    lines = [l for l in Path(path).read_text(encoding='utf-8-sig').splitlines() if not l.startswith('#')]
+    return list(csv.DictReader(lines))
+
+
+def meaning_extract(lab):
+    rows = table(lab / 'output/sop_rows.csv') if (lab / 'output/sop_rows.csv').is_file() else []
+    s3 = {(r['SOP'], r['칸']): r['내용'] for r in table(lab / 'data/session3_sop_table.csv') if r['칸'] in ('적용_대상', '구성_요소', '완료_확인_기준')}
+    mine = {}
+    for r in rows:
+        if (r['SOP'], r['칸']) in s3:
+            mine.setdefault((r['SOP'], r['칸']), []).append(r['내용'])
+    docs = {}
+    for r in rows:
+        d = docs.setdefault(r.get('문서_번호', '?'), {'SOP': set(), '줄': 0})
+        d['SOP'].add(r['SOP'])
+        d['줄'] += 1
+    return {'문서마다': {k: {'SOP': sorted(v['SOP']), '줄': v['줄']} for k, v in docs.items()},
+            '근거 문장이 원문에 없는 줄': [r.get('줄') for r in rows if r.get('원문') == '원문에 없음'],
+            '쿨러 SOP — 3회차 표와 나란히': {f'{s} {k}': {'3회차': v, '지금': mine.get((s, k), ['(없음)'])} for (s, k), v in sorted(s3.items())}}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('lab', choices=('extract', 'load', 'update'))
+    parser.add_argument('--course', choices=('통합반', '실전반'), default='통합반')
+    parser.add_argument('--zip', type=Path, required=True, help='학생이 받는 ZIP — 그대로 풀어 돈다(코딩랩 길 5)')
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--practice', type=Path, required=True)
+    args = parser.parse_args()
+    out, practice = args.out.resolve(), args.practice.resolve()
+    if out.exists() or practice.exists():
+        raise SystemExit('--out · --practice는 새 폴더입니다.')
+    folder, path = PATHS[(args.lab, args.course)]
+    if not args.zip.is_file() or args.zip.stem != folder:
+        raise SystemExit(f'{args.zip}: {folder}.zip이 아닙니다.')
+    said = {}
+    for _, item in path:
+        if item[0] == 'say':
+            source = SAID / '통합반' / item[1]      # 바탕 단계는 두 과정이 같다(코딩랩 K-10) — 판정 말도 통합반 것
+            if not source.is_file():
+                raise SystemExit(f'{source}: 강사가 말할 판정이 없습니다 — 강사 참조 시험이 고른 줄을 보고 먼저 씁니다.')
+            said[item[1]] = source.read_text(encoding='utf-8').strip()
+    out.mkdir(parents=True)
+    practice.mkdir(parents=True)
+    with zipfile.ZipFile(args.zip) as z:
+        z.extractall(practice)
+    lab = practice / folder
+    if not (lab / 'run.py').is_file():
+        raise SystemExit(f'{args.zip}: 풀었는데 {lab}/run.py가 없습니다.')
+    guide = args.zip.with_name(f'{folder}_guide.html')
+    if guide.is_file():
+        shutil.copy(guide, out / 'guide.html')
+    record, strays = [], {}
+    turns = [0]
+
+    def turn(step, kind, name, mode, text):
+        turns[0] += 1
+        n = turns[0]
+        before = files(lab)
+        answer, log = send(lab, out, n, text, mode)
+        after = files(lab)
+        changed = sorted(k for k in after if before.get(k) != after[k])
+        gone = sorted(set(before) - set(after))
+        for k in changed:
+            if k not in before and not k.startswith('app/features/'):
+                strays.setdefault(k, name)
+        copies = {}
+        for k in changed:      # 그 부탁 뒤의 파일 글 — 확인 페이지가 편집기에서 여는 그 글로 싣는다(흐름html.py)
+            copies[k] = f'파일{n:02d}_{Path(k).name}'
+            shutil.copy(lab / k, out / copies[k])
+        entry = {'단계': step, '부탁': {'ask': name, 'say': f'판정 말 — {name}', 'fix': '보강 — 멈춘 곳'}[kind], '대화': mode, '바뀐 파일': changed,
+                 '없어진 파일': gone, '바뀐 파일 사본': copies, '답': answer, '모델': [l for l in log.splitlines() if l.startswith(('[모델]', '[추론]', '[토큰]'))]}
+        if kind != 'ask':
+            entry['보낸 글'] = text
+        record.append(entry)
+
+    def run_step(step, args):
+        code, text = command(lab, *args)
+        shot = None
+        if (lab / 'output/result.html').is_file():      # 그 명령 뒤의 결과 화면 — 확인 페이지에 싣는다
+            shot = f'화면{len(record) + 1:02d}_{step}.html'
+            shutil.copy(lab / 'output/result.html', out / shot)
+        record.append({'단계': step, '명령': ' '.join(['python run.py', *args]), '끝 코드': code, '출력': text.splitlines()[:80], '결과 화면': shot})
+        return code, text
+
+    for step, item in path:
+        if item[0] == 'env':
+            fill_env(lab)
+            record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
+        elif item[0] in ('ask', 'say'):
+            kind, name, mode = item
+            turn(step, kind, name, mode, getattr(L, name)['text'] if kind == 'ask' else said[name])
+        else:
+            code, text = run_step(step, item[1:])
+            for _ in range(2):      # 학생이 하듯 멈춘 자리를 붙여 보강 부탁하고 같은 명령을 다시 돌린다 — 두 번까지(코딩랩 K-3 요령: 두 번 고쳐도 안 되면 새 대화)
+                stuck = stop_lines(text) if code else []
+                if not stuck:
+                    break
+                ask = (f'python run.py {" ".join(item[1:])}를 돌렸더니 이렇게 멈췄어. 왜 멈췄는지 보고 고쳐 줘.\n\n' + '\n'.join(stuck[:3]))
+                turn(step, 'fix', '보강', GO, ask)
+                code, text = run_step(step, item[1:])
+        (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+    for p in sorted((lab / 'app/features').glob('*')):
+        if p.is_file():
+            shutil.copy(p, out / f'마지막_{p.name}')
+    summary = {'제자리': {'부탁마다 바뀐 파일': {r['부탁']: r['바뀐 파일'] for r in record if '바뀐 파일' in r},
+                         'app/features/ 밖에 새로 생긴 파일': strays},
+               '기능에 박힌 이름': baked(lab),
+               '멈춘 명령': [{'단계': r['단계'], '명령': r['명령'], '끝 코드': r['끝 코드']} for r in record if r.get('끝 코드')]}
+    if args.lab == 'extract':
+        summary['뽑기'] = meaning_extract(lab)
+    (out / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+    print(json.dumps(summary, ensure_ascii=False, indent=1)[:4000])
+
+
+if __name__ == '__main__':
+    main()

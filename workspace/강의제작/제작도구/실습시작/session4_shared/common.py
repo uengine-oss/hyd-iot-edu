@@ -1,0 +1,97 @@
+"""세 명령이 함께 쓰는 일 — app/features/의 기능 불러오기, 수업 AI 부르기, 결과 블록 만들기. 미리 만들어 둔 코드 — 고치지 않는다."""
+import importlib
+import sys
+import traceback
+
+from app.utils import llm_client
+from app.utils.docs import FEATURES, ROOT, Stop, rel
+
+
+class Blank(Exception):
+    """아직 만들지 않은 기능 — 무엇을 만들면 되는지 알린다."""
+
+
+def block(kind, **values):
+    return dict(kind=kind, **values)
+
+
+def lead(text, tone='info', sub=''):
+    return block('lead', text=text, tone=tone, sub=sub)
+
+
+def feature(module, function):
+    """app/features/<module>.py의 <function> — 없으면 Blank, 불러오다 오류가 나면 그 파일:줄을 짚어 멈춘다."""
+    path = FEATURES / f'{module}.py'
+    if not path.exists():
+        raise Blank(f'app/features/{module}.py가 아직 없어요 — 이 명령은 그 파일의 {function}(…)를 부릅니다.')
+    name = f'app.features.{module}'
+    sys.modules.pop(name, None)
+    try:
+        mod = importlib.import_module(name)
+    except Exception as exc:
+        raise Stop([(where(exc), f'app/features/{module}.py를 불러오지 못했어요 — {type(exc).__name__}: {exc}')])
+    if not hasattr(mod, function):
+        raise Blank(f'app/features/{module}.py에 {function}(…)가 아직 없어요.')
+    return getattr(mod, function)
+
+
+def call(module, function, *args):
+    """기능을 불러 실행한다 — 기능 안에서 오류가 나면 그 파일:줄을 짚어 멈춘다(llm_client가 멈춘 것은 그대로 올린다)."""
+    fn = feature(module, function)
+    try:
+        return fn(*args)
+    except (Stop, Blank, llm_client.Stop):
+        raise
+    except Exception as exc:
+        raise Stop([(where(exc), f'app/features/{module}.py의 {function}에서 멈췄어요 — {type(exc).__name__}: {exc}')])
+
+
+def where(exc):
+    """오류가 난 자리 가운데 이 폴더 안의 마지막 파일:줄."""
+    found = '실행'
+    for frame in traceback.extract_tb(exc.__traceback__):
+        if str(ROOT) in frame.filename:
+            found = f'{rel(frame.filename)}:{frame.lineno}'
+    if isinstance(exc, SyntaxError) and exc.filename:
+        found = f'{rel(exc.filename)}:{exc.lineno}'
+    return found
+
+
+ANSWER_TOKENS = 16_000   # 요청마다 답의 길이 상한 — 수업 모델은 생각하는 몫까지 여기에 세어, 4,000이면 SOP가 든 조각의 답이 잘렸다(시험 2026-12-09)
+
+
+class Asker:
+    """기능에 넘기는 ask(글) — 부를 때마다 수업 AI에 한 번 보내고 답 글을 돌려준다. 같은 글이면 받아 둔 답을 쓴다.
+    답이 길이 상한에서 잘렸거나 쓸 내용이 없으면 그 답을 기능에 넘기지 않고 멈춘다 — 잘린 답으로 뽑으면 줄이 빠진 채 지나가기 때문이다."""
+
+    def __init__(self):
+        self.sent = 0
+        self.reused = 0
+
+    def __call__(self, text):
+        if not isinstance(text, str) or not text.strip():
+            raise Stop([('ask', '수업 AI에 보낼 글이 비어 있어요 — ask(글)에는 보낼 글 하나를 넘깁니다.')])
+        reply = llm_client.ask(text)
+        if reply.get('sent'):
+            self.sent += 1
+        else:
+            self.reused += 1
+        if reply.get('finish_reason') == 'length':
+            raise Stop([(reply['file'], f'수업 AI의 답이 길이 상한({llm_client.MAX_TOKENS:,}토큰)에서 잘려 끝까지 오지 않았어요. '
+                                        '한 번에 받는 양을 줄이게(조각을 더 작게 나누거나 부탁을 나눠) 고친 뒤 다시 실행합니다.')])
+        if reply.get('usable') is False:
+            raise Stop([(reply['file'], f'수업 AI가 쓸 수 있는 답을 주지 않았어요({reply.get("note", "답 글이 비어 있음")}). '
+                                        '같은 명령을 다시 실행하면 한 번 더 보냅니다.')])
+        return reply.get('response_text') or ''
+
+    def summary(self):
+        return f'수업 AI에 새로 보낸 것 {self.sent}번 · 받아 둔 답을 쓴 것 {self.reused}번'
+
+
+NO_KEY = ('키가 없어 수업 AI에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 키를 받았으면 .env.example을 복사해 이름을 .env로 바꾸고, '
+          'LLM_API_KEY= 뒤에 강의에서 받은 키를 붙여 넣어 저장한 뒤 같은 명령을 다시 실행합니다.')
+
+
+def model_message(exc):
+    text = str(getattr(exc, 'message', exc))
+    return NO_KEY if text.startswith('키가 없어') else text

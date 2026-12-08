@@ -19,7 +19,8 @@
   같은 요청을 다시 실행하면 한 번 더 보낸다(같은 요청은 두 번까지).
 - 기록의 폴더 표지가 이 폴더와 다르면(다른 폴더에서 옮겨 온 기록) 다시 쓰지 않는다 — 그렇다고 알리고, 이 폴더에서 새로 보낸다(키가 없으면 보내지 않고 멈춘다).
 - 결과/응답_기록/에 모델 서버로 보낸 기록이 100개가 되면 더 보내지 않는다 — 비용을 지키는 이 폴더의 안내용 상한이다.
-  요청마다 답은 4,000토큰까지, 기다리는 시간은 180초까지다.
+  요청마다 답은 4,000토큰까지(모델이 답을 쓰기 전에 생각하는 몫도 이 안에 든다 — 랩이 configure(…, max_tokens=)로 넓힐 수 있다),
+  기다리는 시간은 180초까지다.
 - 키가 없으면 요청을 보내지 않는다 — 보낼 글을 결과/요청/<요청 해시>.md에 남기고, 무엇을 했는지 알린 뒤 멈춘다.
 """
 from datetime import datetime
@@ -50,13 +51,17 @@ EMPTY_REASONS = ('content_filter',)
 CHECK_REQUEST = [{'role': 'user', 'content': '연결 확인입니다. 한 문장으로 답해 주세요.'}]
 
 
-def configure(root, *, project=False):
+def configure(root, *, project=False, max_tokens=None):
     """새 프로젝트의 제공 도구를 초기화한다. 호출하지 않은 기존 랩의 경로는 유지한다.
 
     app/utils/llm_client.py를 가져온 실행 진입점은 첫 ask/main 전에
     configure(프로젝트_루트, project=True)를 부른다. 파일을 읽거나 만들지 않는다.
+    max_tokens를 주면 요청마다 답의 길이 상한을 그 값으로 바꾼다 — 수업 모델은 답을 쓰기 전에 생각하는 몫까지 이 상한에 세므로,
+    조각 하나에서 긴 표를 받는 랩은 4,000이면 답이 잘린다(4회차 뽑기 시험 2026-12-09: 생각 3,300토큰 안팎 + 표 1,600토큰 안팎).
     """
-    global HERE, ENV, RESULT, RECORDS, REQUESTS, MARK, CLIENT_COMMAND
+    global HERE, ENV, RESULT, RECORDS, REQUESTS, MARK, CLIENT_COMMAND, MAX_TOKENS
+    if max_tokens is not None:
+        MAX_TOKENS = int(max_tokens)
     HERE = Path(root).resolve()
     ENV = HERE / '.env'
     RESULT = HERE / ('output' if project else '결과')

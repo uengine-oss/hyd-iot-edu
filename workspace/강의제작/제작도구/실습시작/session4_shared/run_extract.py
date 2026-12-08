@@ -1,0 +1,72 @@
+"""명령 하나를 실행하고, 결과를 터미널과 결과 화면(output/result.html)에 보인다.
+
+python run.py                 폴더의 문서 목록(data/document_list.csv)을 보인다
+python run.py sources         넣을 문서를 고르는 기능 — app/features/sources.py의 choose_sources(data_folder, features_folder)를 부른다.
+                              돌려줄 것: 문서마다 dict 하나 {'문서_번호', '판', '파일'(data/ 안의 경로), '넣음'(True · False), '까닭'} — 빼는 문서도 함께
+python run.py chunks          조각으로 나누는 기능 — 넣는 문서(choose_sources에서 넣음이 True인 것)를 app/features/chunks.py의 make_chunks(documents)에 넘긴다.
+                              documents: 넣는 문서마다 choose_sources가 돌려준 dict에 '글'(파일 내용 전체)을 더한 것
+                              돌려줄 것: 조각마다 dict 하나 {'조각_번호'(겹치지 않게), '문서_번호', '판', '절'(절 번호와 제목), '글'}
+python run.py extract [문서 번호 …]
+                              조각마다 SOP를 뽑는 기능 — 조각(문서 번호를 주면 그 문서의 조각만)을 app/features/extract.py의 extract(chunks, ask)에 넘긴다.
+                              ask(글)을 부르면 그 글을 수업 AI에 한 번 보내고 답 글을 돌려준다(같은 글이면 다시 보내지 않고 받아 둔 답을 쓴다).
+                              돌려줄 것: SOP 표의 줄마다 dict 하나 {'SOP', '칸', '순서', '내용', '근거_문장', '조각_번호'}
+                              — 칸 이름과 뜻은 data/session3_sop_table.csv 맨 윗줄과 같다. 더 적을 것이 있으면 키를 더하면 결과 화면에 칸으로 보인다.
+                              결과는 output/sop_rows.csv에 쓴다(이번에 돌린 문서의 줄만 바꾼다). 3회차 SOP 표에 같은 SOP가 있으면 칸마다 나란히 보이고,
+                              근거 문장마다 원문에 글자 그대로 있는지 보인다.
+"""
+from pathlib import Path
+import argparse
+import os
+import sys
+import webbrowser
+
+from app.utils import llm_client
+from app.utils.common import ANSWER_TOKENS
+
+#UTF8_OUT#
+ROOT = Path(__file__).resolve().parent
+llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS)      # 수업 AI의 답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
+
+from app.utils import actions      # noqa: E402 — llm_client를 이 폴더로 맞춘 뒤 불러온다
+from app.utils.common import Blank, lead, model_message      # noqa: E402
+from app.utils.docs import Stop      # noqa: E402
+from app.ui.render import page, lines      # noqa: E402
+
+
+def local(text):
+    """글에서 이 폴더의 절대 경로를 뗀다 — 화면과 터미널에 PC의 경로를 보이지 않는다."""
+    for root in (str(ROOT), ROOT.as_posix()):
+        text = text.replace(root + os.sep, '').replace(root + '/', '').replace(root, '.')
+    return text
+
+
+def main():
+    parser = argparse.ArgumentParser(description=actions.TITLE)
+    parser.add_argument('action', nargs='?', default='look', choices=list(actions.COMMANDS))
+    parser.add_argument('documents', nargs='*', help='extract만 — 돌릴 문서 번호(비우면 넣는 문서 모두)')
+    parser.add_argument('--no-open', action='store_true', help='결과 화면을 브라우저로 열지 않습니다')
+    args = parser.parse_args()
+    name, action = actions.COMMANDS[args.action]
+    try:
+        title, blocks = action(args)
+    except Blank as blank:
+        title, blocks = name, [lead('아직 만들지 않은 기능이에요', 'info', str(blank))]
+    except Stop as stop:
+        title, blocks = name, [lead('멈춘 곳이 있어요', 'stop'), {'kind': 'problems', 'title': '자리와 까닭', 'items': stop.problems}]
+    except llm_client.Stop as stop:
+        title, blocks = name, [lead('수업 AI에 보내지 못했어요', 'stop', model_message(stop))]
+    output = ROOT / 'output'
+    output.mkdir(exist_ok=True)
+    target = output / 'result.html'
+    first = not target.exists()
+    command = 'python run.py' + (f' {args.action}' if args.action != 'look' else '') + ''.join(f' {d}' for d in args.documents)
+    target.write_text(local(page(f'{actions.TITLE} — {title}', f'방금 실행한 명령: {command}', blocks)), encoding='utf-8', newline='\n')
+    print(local('\n'.join(lines(blocks))))
+    print('\n결과 화면: output/result.html' + ('' if first else ' — 열어 둔 화면에서 F5로 새로 고침합니다'))
+    if first and not args.no_open:
+        webbrowser.open(target.as_uri())
+    sys.exit(1 if any(b['kind'] == 'lead' and b.get('tone') == 'stop' for b in blocks) else 0)
+
+
+if __name__ == '__main__':
+    main()
