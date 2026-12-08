@@ -184,7 +184,11 @@ def main():
         else:
             for _ in range(1 + RETRIES):
                 code, text = command(lab, *item[1:])
-                record.append({'절': step, '명령': 'python run.py ' + ' '.join(item[1:]), '끝 코드': code, '출력': text.splitlines()[:60]})
+                shot = None
+                if (lab / 'output/result.html').is_file():      # 그 명령 뒤의 결과 화면 — 녹화 전 대본 확인 페이지에 싣는다
+                    shot = f'화면{len(record) + 1:02d}_{step}.html'
+                    shutil.copy(lab / 'output/result.html', out / shot)
+                record.append({'절': step, '명령': 'python run.py ' + ' '.join(item[1:]), '끝 코드': code, '출력': text.splitlines()[:60], '결과 화면': shot})
                 broken = sorted(set(GARBLED.findall(text)))
                 if not broken:
                     break
