@@ -42,7 +42,7 @@ RETRIES = 2
 BASE05 = [('02', ('ask', 'EXPECT', NEW)), ('02', ('run',)), ('03', ('ask', 'FIRST', GO)), ('03', ('run',)), ('04', ('run',)),
           ('05', ('ask', 'REST', GO)), ('05', ('run',)), ('07', ('ask', 'TABLE', GO)), ('07', ('run',)),
           ('09', ('ask', 'WIDEN', GO)), ('09', ('ask', 'WIDEN_FIX', GO)), ('09', ('run',))]
-BASE06 = [('02', ('ask', 'JUDGE', NEW)), ('03', ('run', 'test')),
+BASE06 = [('02', ('ask', 'JUDGE', NEW)), ('02', ('ask', 'WHERE', GO)), ('03', ('run', 'test')),
           ('04', ('ask', 'TRY_CHANGE', GO)), ('04', ('run', 'test')), ('04', ('ask', 'TRY_BACK', GO)), ('04', ('run', 'test')), ('05', ('run',)),
           ('06', ('ask', 'INTERLOCK_EXPECT', GO)), ('06', ('run', 'test')), ('07', ('ask', 'INTERLOCK', GO)), ('07', ('run', 'test')), ('07', ('run',)),
           ('08', ('ask', 'MEASURES', GO)), ('08', ('ask', 'PICK', GO)), ('08', ('run',)),
@@ -179,7 +179,7 @@ def main():
             for k in changed:
                 if k not in before and not k.startswith('app/features/'):
                     strays.setdefault(k, name)
-            record.append({'절': step, '부탁': name, '대화': mode, '바뀐 파일': changed, '없어진 파일': gone, '답': answer,
+            record.append({'단계': step, '부탁': name, '대화': mode, '바뀐 파일': changed, '없어진 파일': gone, '답': answer,
                            '모델': [line for line in log.splitlines() if line.startswith(('[모델]', '[추론]', '[토큰]'))]})
         else:
             for _ in range(1 + RETRIES):
@@ -188,14 +188,14 @@ def main():
                 if (lab / 'output/result.html').is_file():      # 그 명령 뒤의 결과 화면 — 녹화 전 대본 확인 페이지에 싣는다
                     shot = f'화면{len(record) + 1:02d}_{step}.html'
                     shutil.copy(lab / 'output/result.html', out / shot)
-                record.append({'절': step, '명령': 'python run.py ' + ' '.join(item[1:]), '끝 코드': code, '출력': text.splitlines()[:60], '결과 화면': shot})
+                record.append({'단계': step, '명령': ' '.join(['python run.py', *item[1:]]), '끝 코드': code, '출력': text.splitlines()[:60], '결과 화면': shot})
                 broken = sorted(set(GARBLED.findall(text)))
                 if not broken:
                     break
                 n += 1
                 ask = ' · '.join(f'`{name}`' for name in broken) + '의 한글이 ?로 깨졌어. 파이프 없이 다시 써 줘.'
                 answer, log = send(lab, out, n, ask, GO)
-                record.append({'절': step, '부탁': '보강 — 한글 깨짐', '대화': GO, '보낸 글': ask, '답': answer})
+                record.append({'단계': step, '부탁': '보강 — 한글 깨짐', '대화': GO, '보낸 글': ask, '답': answer})
         (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     for p in sorted((lab / 'app/features').glob('*')):
         if p.is_file():
