@@ -34,8 +34,9 @@ h2 button{font:inherit;font-size:13.5px;font-weight:650;color:var(--ink2);backgr
 JS = ('<script>document.querySelectorAll("button.all").forEach(function(b){b.addEventListener("click",function(){'
       'var open=b.dataset.open!=="1";document.querySelectorAll("details.trace").forEach(function(d){d.open=open});'
       'b.dataset.open=open?"1":"0";b.textContent=open?"모두 접기":"모두 펼치기"})})</script>')
-STOP_LABEL = {'answered': '종료 조건 — 도구 요청 없이 답함', 'max_turns': '종료 조건 — 걸음 한도에 닿음', 'relay_error': '수업 모델에 보내지 못해 멈춤'}
-STOP_TONE = {'answered': 'ok', 'max_turns': 'warn', 'relay_error': 'bad'}
+STOP_LABEL = {'answered': '종료 조건 — 도구 요청 없이 답함', 'max_turns': '종료 조건 — 걸음 한도에 닿음', 'relay_error': '수업 모델에 보내지 못해 멈춤',
+              'truncated': '답이 길이 한도에서 잘려 멈춤'}
+STOP_TONE = {'answered': 'ok', 'max_turns': 'warn', 'relay_error': 'bad', 'truncated': 'bad'}
 
 
 def e(x):
@@ -86,7 +87,7 @@ def lead(traces, notes):
     """맨 위 띠: 돌린 경보가 어떻게 끝났는지 한 줄. 맞다 · 틀리다는 가르지 않는다(코딩랩 K-6 — 맞는 답과의 견줌은 학생이 눈으로)."""
     n = len(traces)
     counts = {r: sum(t['stopped']['reason'] == r for t in traces) for r in STOP_LABEL}
-    if counts['relay_error'] or notes:
+    if counts['relay_error'] or counts['truncated'] or notes:
         tone, text = 'stop', '돌리다 멈춘 곳이 있어요 — 위 빨간 칸의 안내를 먼저 보세요'
     elif counts['max_turns']:
         tone, text = 'warn', f'{n}건 가운데 {counts["max_turns"]}건이 걸음 한도에 닿아 답 없이 멈췄어요'
@@ -182,8 +183,11 @@ def trace_block(trace):
         if 'received' in s:
             r = s['received']
             got = (r['text'] or '') + ('\n' if r['text'] and r['tool_calls'] else '') + (calls_text(r['tool_calls']) if r['tool_calls'] else '')
+            thought = s['tokens'].get('reasoning')
+            kind = (' · 길이 한도에서 잘린 답 — 쓰지 않고 멈춤' if r.get('finish_reason') == 'length'
+                    else ' · 모델이 요청한 도구 호출과 넣은 값' if r['tool_calls'] else ' · 도구 요청 없는 답')
             inner += (f'<div class="label">받은 것 — {s["model_seconds"]}초 · 토큰 입력 {s["tokens"]["input"]} · 출력 {s["tokens"]["output"]}'
-                      + (' · 모델이 요청한 도구 호출과 넣은 값' if r['tool_calls'] else ' · 도구 요청 없는 답') + f'</div><pre>{e(got or "(빈 답)")}</pre>')
+                      + (f'(그 가운데 생각 {thought})' if thought is not None else '') + kind + f'</div><pre>{e(got or "(빈 답)")}</pre>')
         for r in s.get('tool_runs', []):
             inner += (f'<div class="label">실행한 결과 — {e(r["tool"])} · {e(STATUS_TAG.get(r["status"], "실행함"))} · {r["seconds"]}초</div>'
                       f'<pre>{e(pretty(r["result"]))}</pre>')

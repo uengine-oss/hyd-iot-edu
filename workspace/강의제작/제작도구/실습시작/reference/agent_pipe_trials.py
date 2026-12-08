@@ -6,7 +6,7 @@
   (UTF-8 모드 꺼짐 · cp949 파이프 — session2_project_trials.STUDENT)으로 `python run.py …`를 실제로 돌려 출력 · 실행 기록 · 결과 화면을 본다.
 - 가짜 중계는 정해 둔 tool_calls를 돌려주고, 받은 요청이 OpenAI 꼴(assistant tool_calls 뒤에 그 id마다 tool 메시지)인지 엄격하게 본다.
   오류 꼴(401 · 모델 거절 · 예산 · 429 · 503 · 연결 끊김 · 알아볼 수 없는 답 · id 없는 도구 요청 · 키가 든 오류 글)도 흉내 낸다.
-- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 넷을 만들어 돌린다).
+- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 다섯을 만들어 돌린다).
 - 이 시험의 통과는 「배관이 OpenAI 꼴 도구 호출을 맞게 다룬다」까지다. 실제 강의 중계(LiteLLM)와 수업 모델이 도구 호출을 받는지는 재지 않는다.
 결과: <out>/결과.json(항목마다 통과 · 실패와 까닭), 시험 랩과 출력은 <out>/ 아래.
 """
@@ -189,9 +189,14 @@ class Handler(BaseHTTPRequestHandler):
         else:                                                  # --asset/--at로 고른 때
             message = {'role': 'assistant', 'content': f'{alarm} 그때는 기록이 없습니다.'}
         finish = 'tool_calls' if message.get('tool_calls') else 'stop'
+        if mode == 'length':                                   # 답 길이 한도에서 잘림 — 반쯤 적힌 도구 요청과 함께 온다
+            finish = 'length'
+            message = {'role': 'assistant', 'content': '원인 후보를 차례로 보면 먼저',
+                       'tool_calls': [{'id': 'call-cut', 'type': 'function', 'function': {'name': 'lookup_stock', 'arguments': '{"item": "nu'}}]}
         self.send(200, {'id': f'fake-{server.count}', 'model': 'fake-backend-model', 'object': 'chat.completion',
                         'choices': [{'index': 0, 'finish_reason': finish, 'message': message}],
-                        'usage': {'prompt_tokens': 100 * step, 'completion_tokens': 10, 'total_tokens': 100 * step + 10}})
+                        'usage': {'prompt_tokens': 100 * step, 'completion_tokens': 10, 'total_tokens': 100 * step + 10,
+                                  'completion_tokens_details': {'reasoning_tokens': 4}}})
 
 
 def check_request(body, headers):
@@ -335,8 +340,9 @@ def trials(out, relay):
     c('걸음마다 상태: ok → blocked+bad_arguments → error → bad_arguments → 답', t and statuses(t) == [['ok'], ['blocked', 'bad_arguments'], ['error'], ['bad_arguments'], []],
       t and statuses(t))
     c('멈춘 까닭 answered · 마지막 답 그대로', t and t['stopped']['reason'] == 'answered' and t['final_answer'] == '결론: 볼트 재고는 12개입니다.\n근거: lookup_stock 결과', t and t['stopped'])
-    c('합계: 모델 5번 · 도구 5번 · 토큰 입력 1500 · 출력 50', t and (t['totals']['model_calls'], t['totals']['tool_runs'], t['totals']['input_tokens'], t['totals']['output_tokens']) == (5, 5, 1500, 50),
-      t and t['totals'])
+    c('합계: 모델 5번 · 도구 5번 · 토큰 입력 1500 · 출력 50 · 그 가운데 생각 20', t and (t['totals']['model_calls'], t['totals']['tool_runs'], t['totals']['input_tokens'],
+                                                              t['totals']['output_tokens'], t['totals']['reasoning_tokens']) == (5, 5, 1500, 50, 20)
+      and '출력 50(그 가운데 생각 20)' in text, t and t['totals'])
     bodies = [x['body'] for x in relay.log]
     tool_msgs = lambda b: [m['content'] for m in b['messages'] if m['role'] == 'tool']
     c('둘째 요청에 첫 도구 결과(재고 12)가 tool 메시지로 감', len(bodies) > 1 and '"count": 12' in tool_msgs(bodies[1])[-1], bodies[1:2] and tool_msgs(bodies[1]))
@@ -448,6 +454,14 @@ def trials(out, relay):
     t = trace_of(lab, 'alarm-A3')
     c('둘째 걸음에서 중계 오류 → 멈추고 거기까지의 실행 기록과 결과 화면을 남김', code == 1 and t and t['stopped']['reason'] == 'relay_error' and len(t['steps']) == 2
       and 'received' not in t['steps'][1] and '수업 모델에 보내지 못해 멈춤' in (lab / 'output/result.html').read_text(encoding='utf-8'), t and t['stopped'])
+    relay.mode, relay.log[:], relay.count = 'length', [], 0
+    code, text = run(lab, 'agent', 'A3')
+    t = trace_of(lab, 'alarm-A3')
+    page = (lab / 'output/result.html').read_text(encoding='utf-8')
+    c('답이 길이 한도에서 잘림(finish_reason length) → 반쯤 적힌 도구 요청을 돌리지 않고 멈춰 종료 코드 1 · 터미널 · 기록 · 결과 화면에 알림',
+      code == 1 and '답 길이 한도' in text and len(relay.log) == 1 and t and t['stopped']['reason'] == 'truncated' and t['totals']['tool_runs'] == 0
+      and t['final_answer'] is None and '걸음 1 ·' not in text and '답이 길이 한도에서 잘려 멈춤' in page and '길이 한도에서 잘린 답 — 쓰지 않고 멈춤' in page
+      and good(code, text), (code, t and t['stopped'], text))
     relay.mode, relay.log[:], relay.count = 'leak400', [], 0
     code, text = run(lab, 'agent', 'A3')
     ok, found = no_key(lab, text)
@@ -495,6 +509,7 @@ MUTANTS = {   # 이름 → (바꿀 글, 바꿔 넣을 글) — 시험이 실제�
     'no_block': ("    if name not in functions:\n        record['status'] = 'blocked'", "    if False:\n        record['status'] = 'blocked'"),
     'one_more_turn': ("range(1, setup['max_turns'] + 1)", "range(1, setup['max_turns'] + 2)"),
     'no_arg_check': ('    problem = broken or argument_problem(args, parameters)\n', '    problem = broken\n'),
+    'no_truncate_stop': ("        if step['received']['finish_reason'] == 'length':", "        if False:"),
     'no_hide': ("    if _KEY:\n        text = text.replace(_KEY, '(키 가림)')\n    text = re.sub(r'sk-[A-Za-z0-9_\\-.]{4,}', 'sk-(키 가림)', text)\n", ''),
 }
 
@@ -504,7 +519,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--pipe', type=Path, default=PIPE)
-    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 넷으로도 돌려, 시험이 각각을 잡는지 본다')
+    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 다섯으로도 돌려, 시험이 각각을 잡는지 본다')
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

@@ -51,13 +51,16 @@
                                 request = 모델 이름 · 걸음 한도 · 뺀 도구 · 모든 걸음에 같이 보낸 도구 목록 전체.
                                 steps[] = 걸음마다 sent(그 걸음에 보낸 메시지 수와, 앞 걸음 뒤에 새로 더해 보낸 메시지를 보낸 꼴 그대로) ·
                                 received(모델이 쓴 글 · 요청한 도구와 넣은 값) · tool_runs(도구 · 넣은 값 · 돌려준 결과 · 상태 · 걸린 초) ·
-                                tokens(입력 · 출력) · model_seconds. 그리고 final_answer · stopped(멈춘 까닭) · totals(모델 · 도구 호출 수, 토큰 합, 초).
+                                tokens(입력 · 출력 · 그 가운데 생각한 몫 — 중계가 주면) · model_seconds. 그리고 final_answer · stopped(멈춘 까닭) · totals(모델 · 도구 호출 수, 토큰 합, 초).
     output/result.html          결과 화면(app/ui/agent_page.py가 그린다) — 경보마다 결론과 기대 답 나란히, 경보마다 걸음 줄 나란히, 실행 기록 · 지시 · 도구 목록(접음).
 
 멈추는 때(조용히 넘기지 않는다)
     - 도구 · 지시 · 설정 · 경보 · 기대 답 파일을 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
     - 모델이 목록에 없는 도구를 요청하면 실행하지 않고 그 사실을 결과로 돌려준다. 넣은 값의 꼴이 틀리거나 도구가 예외를 내면 프로그램을 멈추지 않고
       그 오류를 결과로 돌려준다. 셋 다 실행 기록에 상태(blocked · bad_arguments · error)로 남고 터미널 줄에도 보인다.
+    - 모델의 답이 한 번의 답 길이 한도(MAX_TOKENS — 생각하는 몫까지 센다)에 닿아 잘리면(finish_reason length), 잘린 답과 도구 요청을 쓰지 않고
+      그 걸음에서 멈춘다(stopped.reason truncated, 종료 코드 1 — 중계 오류처럼 남은 경보를 돌리지 않는다). 잘린 글을 결론으로 삼거나
+      반쯤 적힌 도구 요청을 실행하지 않으려는 것이다.
     - 중계 오류는 키 없음 · 키가 틀림 · 키 예산 소진 · 허용되지 않은 모델 이름 · 주소 틀림 · 붐빔 · 콜드스타트 · 인증서 · 연결 실패로 가른다.
       연결 실패(닿지 못함 · 연결이 끊김)만 한 번 다시 보내고, 그 밖에는 바로 멈춘다. 멈춘 경보의 실행 기록에는 거기까지의 걸음과 멈춘 까닭이 남는다.
 """
@@ -91,7 +94,7 @@ FILES = {'alarms': 'data/alarms.csv', 'tools': 'app/features/tools.py', 'instruc
 COLUMNS = {'id': 'alarm_id', 'asset': 'asset', 'time': 'time'}
 ALARM_LEAD = '경보 한 건입니다.'
 ENV_NAMES = ('OPENAI_BASE_URL', 'LLM_API_KEY', 'LLM_MODEL')
-MAX_TOKENS = 4000            # 모델 한 번의 답 길이 상한
+MAX_TOKENS = 16000           # 모델 한 번의 답 길이 상한 — 중계는 모델이 생각하는 몫까지 이 한도에 센다(4회차 시험: 한 번에 생각 3,300토큰쯤, 4,000이면 긴 답이 잘림). 돈은 실제로 쓴 토큰만큼만 든다
 TIMEOUT_S = 180              # 모델 한 번을 기다리는 시간 상한
 RETRY_WAIT_S = 2             # 연결 실패 뒤 다시 보내기 전에 기다리는 초
 MAX_TURNS_LIMIT = 50         # agent.json의 max_turns가 넘을 수 없는 수 — 키 예산을 지킨다
@@ -610,8 +613,15 @@ def run_agent(alarm, setup, conf):
         step['received'] = {'text': reply.get('content'), 'finish_reason': answer['choices'][0].get('finish_reason'),
                             'tool_calls': [{'id': c['id'], 'tool': c['function']['name'], 'arguments': c['function'].get('arguments')} for c in calls],
                             'response_model': answer.get('model')}
-        step['tokens'] = {'input': (answer.get('usage') or {}).get('prompt_tokens'), 'output': (answer.get('usage') or {}).get('completion_tokens')}
+        usage = answer.get('usage') or {}
+        step['tokens'] = {'input': usage.get('prompt_tokens'), 'output': usage.get('completion_tokens'),
+                          'reasoning': (usage.get('completion_tokens_details') or {}).get('reasoning_tokens')}   # 출력 가운데 생각한 몫
         step['model_seconds'] = seconds
+        if step['received']['finish_reason'] == 'length':   # 길이 한도에서 잘린 답 — 쓰지 않고 중계 오류처럼 멈춘다(종료 코드 1)
+            stop = Stop(f'모델의 답이 한 번의 답 길이 한도({MAX_TOKENS:,}토큰 — 생각하는 몫까지 센다)에 닿아 잘렸습니다. '
+                        '잘린 답과 도구 요청은 쓰지 않고 멈춥니다 — 강사에게 알립니다.')
+            stop.trace = finish(trace, 'truncated', stop.message)
+            raise stop
         if not calls:
             break                                    # → 5. 도구 요청 없이 답했다
 
@@ -650,12 +660,13 @@ def new_trace(alarm, setup, conf):
 def finish(trace, reason, text):
     steps = trace['steps']
     runs = [r for s in steps for r in s.get('tool_runs', [])]
-    tokens = {k: [s['tokens'][k] for s in steps if 'tokens' in s] for k in ('input', 'output')}
+    tokens = {k: [s['tokens'].get(k) for s in steps if 'tokens' in s] for k in ('input', 'output', 'reasoning')}
     trace['stopped'] = {'reason': reason, 'text': text}
     trace['totals'] = {'model_calls': sum(1 for s in steps if 'received' in s), 'tool_runs': len(runs),
                        'tool_runs_by_status': {k: n for k in ('ok', 'blocked', 'bad_arguments', 'error') if (n := sum(r['status'] == k for r in runs))},
                        'input_tokens': None if None in tokens['input'] else sum(tokens['input']),
                        'output_tokens': None if None in tokens['output'] else sum(tokens['output']),
+                       'reasoning_tokens': None if None in tokens['reasoning'] or not tokens['reasoning'] else sum(tokens['reasoning']),
                        'seconds': round(sum(s.get('model_seconds', 0) + sum(r['seconds'] for r in s.get('tool_runs', [])) for s in steps), 2)}
     return trace
 
@@ -682,7 +693,8 @@ def show_step(step_no, record):
 def tokens_text(t):
     if t['input_tokens'] is None or t['output_tokens'] is None:
         return '토큰 수는 중계가 주지 않음'
-    return f'토큰 입력 {t["input_tokens"]:,} · 출력 {t["output_tokens"]:,}'
+    thought = t.get('reasoning_tokens')
+    return f'토큰 입력 {t["input_tokens"]:,} · 출력 {t["output_tokens"]:,}' + (f'(그 가운데 생각 {thought:,})' if thought is not None else '')
 
 
 def show_end(trace):
