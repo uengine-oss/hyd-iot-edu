@@ -9,7 +9,7 @@ python run.py ask      app/features/questions.cypher의 질문마다(「// 질�
 python run.py clear    랩 DB의 노드와 관계를 모두 지운다(매핑을 고쳐 처음부터 다시 넣을 때)
 python run.py draft    06-2의 스키마 초안 기능(app/features/draft_schema.py)을 다시 돌려 output/schema/에 적는다 — 그 뒤 load · ask는 그 스키마를 쓴다
 
-매핑 표(mapping.csv)는 원자료 열마다 한 줄이다:
+매핑 표(mapping.csv)는 스키마의 클래스마다 식별자 한 줄 · 속성마다 한 줄 · 관계마다 한 줄이다(스키마에 없는 열은 적지 않는다):
   대상        클래스.id(그 클래스의 식별자) · 클래스.속성 · 관계 이름 가운데 하나
   원자료_표    한 줄이 인스턴스(관계면 연결) 하나가 되는 data/의 표
   원자료_열    값이 오는 열 — 식별자는 열 여럿이면 +로 잇고, 관계는 「시작 쪽 열 → 종료 쪽 열」(그 열들로 양쪽 인스턴스의 식별자를 짓는다)
