@@ -2,7 +2,7 @@
   "version": 1,
   "day": 2,
   "slide_count": 74,
-  "pptx_sha256": "12ab2dfc080aada33cd594fc31a9c6e693a6484d1fdf30369c2ac8882a6532f5",
+  "pptx_sha256": "9895cfabbfbf442572e614663a11a640ca03519f24fc16a2a3d220df60092c3b",
   "units": [
     {
       "file": "../../../../산출물/통합반/이론/02회차/대본/01_이론_클래스와인스턴스.md",
@@ -92,7 +92,7 @@
     },
     {
       "kind": "실습(VS Code)",
-      "title": "설비 정보를 체계화하는 온톨로지 직접 설계하기",
+      "title": "역량 질문으로 온톨로지 스키마 초안을 내는 기능 만들기",
       "minutes": 45,
       "slides": [
         45,
@@ -119,7 +119,7 @@
     },
     {
       "kind": "실습(VS Code)",
-      "title": "설계한 온톨로지를 그래프 DB에 구현하고 검증하기",
+      "title": "스키마대로 원자료를 그래프 DB에 넣는 기능 만들기",
       "minutes": 35,
       "slides": [
         66,
