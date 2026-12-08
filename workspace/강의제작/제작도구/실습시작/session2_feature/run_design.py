@@ -6,15 +6,8 @@ python run.py draft    스키마 초안을 내는 기능을 실행한다 — app
                        스키마의 꼴과 app/features/questions.md의 질문마다 스키마에서 답할 길이 있는지 보인다.
                        같은 부탁이면 다시 보내지 않고 받아 둔 답(output/model_responses/)을 쓴다.
 
-수업 모델에게 받을 답의 꼴(스키마 표 꼴) — JSON 하나:
-{
-  "클래스": [{"이름": "클래스 이름", "의미": "어떤 대상이 들어가는지 한 문장", "식별자": "인스턴스 하나만 가리키는 값(속성 하나나 여럿의 짝)", "까닭": "그렇게 정한 까닭"}],
-  "속성": [{"클래스": "클래스 이름", "이름": "속성 이름", "자료형": "글자 · 수 · 날짜 가운데 하나", "필수": "예 또는 아니오", "까닭": "그렇게 정한 까닭"}],
-  "관계": [{"이름": "관계 이름", "시작": "시작 클래스", "종료": "종료 클래스", "카디널리티": "1:1 · 1:N · N:1 · N:M 가운데 하나", "까닭": "그렇게 정한 까닭"}],
-  "질문": [{"번호": 1, "출발": "물을 값과 견줄 클래스.속성(앞뒤를 견주면 뒤에 < 나 >)", "따라갈_관계": ["출발에서 답까지 따라갈 관계 이름", "…"],
-           "조건": ["더 거는 조건 — 클래스.속성 있음 · 클래스.속성 = 값"], "볼_것": ["답으로 볼 클래스.속성", "…"]}]
-}
-"질문"에는 questions.md의 질문마다 하나씩, 그 질문의 답을 스키마에서 찾아갈 길을 적는다.
+수업 모델에게 받을 답의 꼴(스키마 표 꼴 — JSON 하나)은 미리 들어 있는 코드(app/utils/draft.py의 ANSWER_FORMAT)가 정하고,
+draft_schema.py가 만든 부탁 끝에 그 글을 그대로 붙여 보낸다. 그래서 draft_schema.py는 보낼 것(원자료의 생김새 · 질문 목록 · 기준)만 모은다.
 """
 from pathlib import Path
 import argparse
@@ -23,10 +16,11 @@ import sys
 import webbrowser
 
 from app.utils import llm_client
+from app.utils.tables import ANSWER_TOKENS
 
 #UTF8_OUT#
 ROOT = Path(__file__).resolve().parent
-llm_client.configure(ROOT, project=True)      # 응답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
+llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS)      # 응답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
 
 from app.utils import actions      # noqa: E402 — llm_client를 이 폴더로 맞춘 뒤 불러온다
 from app.utils.tables import Stop      # noqa: E402

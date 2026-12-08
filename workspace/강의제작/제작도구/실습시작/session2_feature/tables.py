@@ -14,7 +14,11 @@ SHOW = 3      # 알림마다 예로 보일 자리 수
 FREE_LAST = ('까닭', '근거')      # 맨 끝에 두는 자유 글 칸 — 큰따옴표 없이 든 쉼표로 칸이 늘면 그 칸의 글로 이어 읽는다
 READ_NOTES = []      # 표를 읽으며 뜻으로 맞춘 곳(Problem) — 한 번 실행하는 동안 모아 화면의 「알아 둘 것」에 보인다
 EXPECTED = 'expected.csv'
-EXPECTED_COLUMNS = ['번호', '물을_값', '답', '근거']      # 기대 답 표 — 앞 셋은 비면 읽지 못한다
+# 수업 모델 요청마다 답의 길이 상한 — 중계의 수업 모델은 답을 쓰기 전에 생각하는 몫까지 여기에 세어, 기본 4,000이면 스키마 초안 답이
+# 생각만 하다 잘려 빈 답이 왔고(생각 4,000 · 답 0), 16,000에서도 생각 10,815 · 답 5,185에서 잘렸다(06-2 시험 2026-12-09). 상한이라 실제로 쓴 만큼만 든다.
+# run.py가 llm_client.configure(…, max_tokens=)로 준다.
+ANSWER_TOKENS = 32_000
+EXPECTED_COLUMNS = ['번호', '물을_값', '답', '근거']      # 맞는 답 표 — 앞 셋은 비면 읽지 못한다
 
 
 class Problem:
@@ -98,7 +102,8 @@ def read_table(path, free_last=False):
     reader = csv.reader(io.StringIO(read_text(path)))
     records = [(reader.line_num, record) for record in reader]
     broken_korean(path, [(line, cell) for line, record in records for cell in record])
-    header, rows, problems, joined = None, [], [], []
+    header, rows, joined = None, [], []
+    short, long = [], []      # 칸이 모자란 줄(칸 사이 쉼표가 빠짐) · 남는 줄(값에 든 쉼표로 칸이 늚)
     for line, record in records:
         if not any(cell.strip() for cell in record):
             continue
@@ -113,11 +118,13 @@ def read_table(path, free_last=False):
             to = '으로' if '가' <= last[-1] <= '힣' and (ord(last[-1]) - 0xAC00) % 28 not in (0, 8) else '로'      # 받침(ㄹ 빼고)이 있으면 「으로」
             joined.append(f'{rel(path)}:{line} — {last}{to} 읽은 글: 「{said[:40]}{"…" if len(said) > 40 else ""}」')
         if len(record) != len(header):
-            problems.append(f'{rel(path)}:{line} — 머리 줄은 {len(header)}칸인데 이 줄은 {len(record)}칸')
+            (short if len(record) < len(header) else long).append(f'{rel(path)}:{line} — 머리 줄은 {len(header)}칸인데 이 줄은 {len(record)}칸')
             continue
         rows.append((line, {h: cell.strip() for h, cell in zip(header, record)}))
+    problems = ([Problem('표를 읽지 못했어요', '칸이 머리 줄보다 모자란 줄이 있어요. 칸 사이 쉼표가 빠져 두 칸의 값이 한 칸에 붙었는지 봅니다.', short)] if short else []) + \
+               ([Problem('표를 읽지 못했어요', '칸이 머리 줄보다 많은 줄이 있어요. 값에 쉼표가 들었으면 그 값을 큰따옴표로 감쌉니다.', long)] if long else [])
     if problems:
-        raise Stop([Problem('표를 읽지 못했어요', '칸 수가 머리 줄과 다른 줄이 있어요. 값에 쉼표가 들었으면 그 값을 큰따옴표로 감쌉니다.', problems)])
+        raise Stop(problems)
     if joined:
         READ_NOTES.append(Problem(f'{header[-1]} 칸의 쉼표를 글로 읽었어요',
                                   f'맨 끝 {header[-1]} 칸에 큰따옴표 없이 쉼표가 들어 칸이 늘어난 줄이 있어요. 늘어난 칸은 {header[-1]} 칸의 글로 이어 읽었어요. '
@@ -145,7 +152,7 @@ def number_of(text):
 
 
 def read_expected(folder=None):
-    """기대 답 표 → (Table, {(질문 번호, 물을 값): [(줄 번호, 답, 근거)]}). 적힌 그대로 둔다."""
+    """맞는 답 표 → (Table, {(질문 번호, 물을 값): [(줄 번호, 답, 근거)]}). 적힌 그대로 둔다."""
     table = read_table((folder or FEATURES) / EXPECTED, free_last=True)
     out = {}
     for line, row in columns_of(table, EXPECTED_COLUMNS, EXPECTED_COLUMNS[:3]):

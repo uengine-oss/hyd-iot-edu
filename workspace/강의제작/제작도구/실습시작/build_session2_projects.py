@@ -4,7 +4,7 @@ python build_session2_projects.py ontology --dest 작업/<작업 폴더>/검사/
 python build_session2_projects.py graph --apply [--course 실전반]
 
 - 랩의 내용은 session2_design_lab(06-1 · 06-2) · session2_graph_lab(07)이 갖고, 07이 받는 06-2 강사 완성본은 reference/session2_feature_answers 한 곳에 있다.
-- 실전반은 같은 생성 길 끝에 한 단계를 얹은 판이다(코딩랩 K-10) — 설계 랩은 새 설비와 현장의 새 질문을 기대 답에 먼저 더하고 같은 기능을 다시 돌리기,
+- 실전반은 같은 생성 길 끝에 한 단계를 얹은 판이다(코딩랩 K-10) — 설계 랩은 새 설비와 현장의 새 질문을 맞는 답에 먼저 더하고 같은 기능을 다시 돌리기,
   그래프 랩은 같은 매핑 표로 새 설비만 돌아가는 랩 DB에 더하고 기존 질문 · 새 질문 묻기. 두 단계는 같은 새 설비 자료 한 벌(data_session2_design.write_new_unit)을 쓴다.
 - --dest는 검사용 사본을 저장소 작업/ 아래에 만들고 목록(package-index.json)은 건드리지 않는다. --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다.
 - 학생용 완성본(코딩랩 K-4)은 06-2 · 07 녹화 뒤 녹화에서 지은 파일로 만든다 — 아직 없다.

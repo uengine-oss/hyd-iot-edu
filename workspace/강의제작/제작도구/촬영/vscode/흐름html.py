@@ -2,16 +2,20 @@
 언제: 단계표 · 리허설 · 랩 시험(가이드 부탁 그대로)을 마친 편을 찍기 전에, 그리고 대본을 윤문까지 마친 뒤 음성을 사기 전에. 이미 찍은 구간이 있으면 그 화면과 실제 답도 함께 넣는다.
 사용(저장소 루트에서, PYTHONUTF8=1):
   <py> workspace/강의제작/제작도구/촬영/vscode/흐름html.py <출력.html> <편 폴더>[=<시험 기록 폴더>] … [--take <구간>=<take 폴더> …]
-       [--대본 <편 폴더 이름>=<대본.md> …] [--codex <CODEX_HOME>] [--제목 "<글>"] [--칸 <글 파일> …]
+       [--대본 <편 폴더 이름>=<대본.md> …] [--codex <CODEX_HOME>] [--제목 "<글>"] [--칸 <글 파일> …] [--사진편 <사진 폴더>=<대본.md> …]
   <py> workspace/강의제작/제작도구/촬영/vscode/흐름html.py --자가시험
 - --칸: 편들 앞 맨 위에 싣는 상자(랩 안정성 확인 · 영상과 달라진 곳처럼 편 밖의 알림). 파일 첫 줄은 「# 제목」, 「- 」 줄은 목록, 나머지 줄은 문단이다.
+- --사진편: 웹 VS Code 밖이라 녹화하지 않고 실제 화면 사진으로 보이는 편(포털 구간처럼)을 명령줄에서 편 폴더 인자들과 섞어 준 차례 그대로 그 자리에
+  싣는다(06 편 폴더들 뒤 · 07 편 폴더 앞에 주면 그 사이에 실린다 — 수업에서 보는 차례). 장마다 그 장의 조작 칸에 적힌 사진
+  (그 폴더 안 이름)을 위에, 대본을 아래에 놓는다. 조작 칸의 사진이 폴더에 없거나 장이 없으면 멈춘다. 편 폴더 없이 이것만 주어도 된다.
 - 편 폴더의 단계표.md 한 장에서 장 · 구간 · 줄을 읽고(표 · 부탁 글 · Browser 글은 녹화 실행기 촬영도구/단계실행.mjs의 표읽기 · 부탁글 · 브라우저글을
   그대로 부른다 — 녹화가 읽는 글과 같은 글), 구간마다 하는 일(줄을 쉬운 말로), 까닭 · 강사가 말할 요지(단계표의 「> 까닭:」 · 「> 요지:」 줄, 맨 위
   「> 편 요지:」 — 작업자가 쓴다, 실행기는 읽지 않는다), 보낼 부탁 글을 놓는다. 「> 물음:」 줄(사용자가 골라야 할 흐름)은 편 맨 위 「판단해 주실 곳」에 모은다.
 - 시험 기록 폴더(실습시작/reference/session2_guide_requests_trial.py · session2_graph_guide_requests_trial.py가 쓴 record.json과
   turnNN.prompt.txt · turnNN.answer.txt)를 주면, 가이드 절마다 n째 부탁 · 명령과 Browser 쿼리 · 질문 쿼리에 그 시험의 답 · 출력 · 결과를 붙인다.
-  부탁 · 명령 뒤에 시험이 잰 것(랩 DB 개수 · 기대 답 견줌)은 그 부탁 · 명령에 붙인다. 시험 때 보낸 글이 지금 부탁 글과 다르면 둘 다 보인다.
-  명령 기록에 「결과 화면」(그 명령 뒤에 남긴 output/result.html 사본의 파일 이름 — session3_guide_requests_trial.py가 쓴다)이 있으면, 그 뒤 결과 화면을
+  부탁 · 명령 뒤에 시험이 잰 것(랩 DB 개수 · 맞는 답 표 견줌 — 기록의 칸 이름은 옛 「기대 답」 · ask 뒤 맞는 답 표와 랩 DB 줄 견줌)은 그 부탁 · 명령에 붙이고, 시험이 건너뛴 부탁(「보내지 않음」)은 세지 않는다. 시험 때 보낸 글이 지금 부탁 글과 다르면 둘 다 보인다.
+  명령 기록에 「결과 화면」(그 명령 뒤에 남긴 output/result.html 사본의 파일 이름 — session3_guide_requests_trial.py가 쓴다)이 있으면, 그 칸이 없는
+  2회차 시험 기록이면 돌린 명령마다 남긴 사본 run<NN>_result.html(NN = 돌린 명령의 차례, session2_guide_requests_trial.py)이 있으면, 그 뒤 결과 화면을
   여는 구간(둘째 페이지 「- 페이지: 1」 · 머리 「- 결과 화면:」)에 바로 앞 명령의 그 화면을 그대로 넣는다(영상_실습 길 13 — 단계마다 위에 화면, 아래에 대본).
   부탁 기록에 「바뀐 파일 사본」({랩 안 경로: 시험 폴더의 사본 이름})이 있으면 그 답 아래에 바뀐 파일의 글을 접어 싣는다(편집기에서 여는 그 글).
   즉석 부탁(표의 「### 즉석 부탁」 — 녹화에서 답을 보고 보내는 보강)은 시험에서 같은 글을 보냈으면 그 답을 싣고, 아니면 「시험 때는 보내지 않았다」고 밝히며,
@@ -21,12 +25,14 @@
   (찍힌 화면과 실제 답이 시험을 대신한다).
 - --대본: 그 편 폴더(이름으로 가리킨다)의 구간마다 대본의 말과 조작 칸(큐만들기.py의 큐목록 — 큐 파일과 같은 구간 나눔)을 싣고, 장 제목은 대본의 「## N. …」를 쓴다.
   대본을 준 편은 하는 일 · 까닭 · 요지를 싣지 않고(대본이 그 자리를 대신한다), 구간마다 화면 쪽(찍힌 화면 · 부탁 글과 답 · 터미널 · Browser · 결과 화면)을
-  위에, 대본을 아래에 놓는다. 대본에만 있는 구간(웹 VS Code 밖이라 단계표에 없는 데스크톱 사진 장면)은
-  말과 그 표시만 싣고, 단계표의 구간이 대본에 없으면 멈춘다.
+  위에, 대본을 아래에 놓는다. 대본에만 있는 구간(단계표 밖 장면 — 웹 VS Code 밖의 데스크톱 사진 장면, 실행기에 낱말이 없는 조작 장면)은
+  표의 「> 표 밖 <구간>: <까닭>」 줄의 까닭과 말 · 그 표시만 싣고, 그 줄이 없거나 단계표의 구간이 대본에 없으면 멈춘다.
 - 멈추는 때: 대본을 주지 않은 편의 구간에 「> 까닭:」 · 「> 요지:」가 없음, 부탁 줄의 번호가 부탁 글에 없음, 시험 기록의 부탁 수와 turn 파일 수가 다름,
-  시험 기록에서 그 절의 그 부탁 · 명령 · 쿼리를 찾지 못함, take에 프레임이나 timing.json이 없음, 단계표의 구간이 대본에 없음, 대본을 읽지 못함 — 모두 그 자리를 대며.
+  시험 기록에서 그 절의 그 부탁 · 명령 · 쿼리를 찾지 못함, take에 프레임이나 timing.json이 없음, 단계표의 구간이 대본에 없음, 대본에만 있는 구간에
+  「> 표 밖」 줄이 없음, 대본을 읽지 못함 — 모두 그 자리를 대며.
 - 자가시험: 까닭 줄을 뺀 표 · turn 파일 하나를 지운 시험 기록 · 다른 글로 보낸 시험이 각각 멈추거나 「다름」으로 잡히고, 깨뜨리지 않은 입력은 지나가는지,
-  한 대화의 둘째 부탁이 둘째 답을 받는지, 구간마다 대본의 말이 실리고 구간 하나가 빠진 대본은 멈추는지 본다.
+  한 대화의 둘째 부탁이 둘째 답을 받는지, 구간마다 대본의 말이 실리고 구간 하나가 빠진 대본은 멈추는지, 대본에만 있는 구간은 「> 표 밖」 줄이 없으면
+  멈추고 있으면 그 까닭과 말이 실리는지 본다.
 """
 import base64
 import html
@@ -37,7 +43,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, namedtuple
 from datetime import datetime
 from pathlib import Path
 
@@ -81,8 +87,9 @@ def 표(table):
 
 
 def 표글(table):
-    """단계표 md에서 실행기가 읽지 않는 것: 제목 · 장 · 「> 편 요지:」 · 구간마다 「> 까닭:」 「> 요지:」, 어디서든 「> 물음:」(사용자가 고를 것)."""
-    title, ep, ch, cur, notes, asks = '', '', '', None, {}, []
+    """단계표 md에서 실행기가 읽지 않는 것: 제목 · 장 · 「> 편 요지:」 · 구간마다 「> 까닭:」 「> 요지:」, 어디서든 「> 물음:」(사용자가 고를 것)과
+    「> 표 밖 <구간>: <까닭>」(대본에만 있는 구간을 왜 단계표 밖에 두었는지 — 데스크톱 사진 장면 · 실행기 낱말이 없는 장면처럼 까닭이 구간마다 다르다)."""
+    title, ep, ch, cur, notes, asks, outside = '', '', '', None, {}, [], {}
     for no, line in enumerate(Path(table).read_text(encoding='utf-8').splitlines(), 1):
         if line.startswith('# '):
             title = re.sub(r'\s*단계표\s*$', '', line[2:].strip())
@@ -90,6 +97,8 @@ def 표글(table):
             ep = m[1]
         elif m := re.match(r'^> 물음:\s*(.+)', line):
             asks.append((cur, m[1]))
+        elif m := re.match(r'^> 표 밖 (\S+):\s*(.+)', line):
+            outside[m[1]] = m[2]
         elif m := re.match(r'^## (?!#)(.+)', line):
             ch, cur = m[1].strip(), None
         elif m := re.match(r'^### 구간 (\S+)', line):
@@ -99,7 +108,7 @@ def 표글(table):
             cur = None
         elif cur and (m := re.match(r'^> (까닭|요지):\s*(.+)', line)):
             notes[cur][m[1]] = m[2]
-    return title, ep, notes, asks
+    return title, ep, notes, asks, outside
 
 
 def 까닭요지(table, notes):
@@ -115,12 +124,21 @@ def 시험(folder):
     folder = Path(folder)
     rec = json.loads((folder / 'record.json').read_text(encoding='utf-8'))
     turns = sorted(folder.glob('turn*.prompt.txt'))
-    asks = [x for x in rec if '부탁' in x]
+    asks = [x for x in rec if '부탁' in x and '보내지 않음' not in x]   # 「보내지 않음」 — 시험이 조건을 보고 건너뛴 부탁(graph 시험의 CAUSE), turn 파일이 없다
     if len(asks) != len(turns):
         raise 멈춤(f'{folder}: 시험 기록의 부탁 {len(asks)}개와 turn 파일 {len(turns)}개가 다름')
-    idx, n_ask, k, last = defaultdict(list), Counter(), 0, None
+    # 명령 뒤 결과 화면: 기록의 「결과 화면」 칸(3회차 시험)이 있으면 그것을, 없으면 2회차 시험이 실행한 명령마다 남긴 사본 run<NN>_result.html(NN = 돌린 명령의
+    # 차례 — 「돌리지 않음」은 세지 않는다)을 쓴다. 돌린 명령보다 번호가 큰 사본은 기록과 어긋난 것이라 멈춘다
+    keyed = any('결과 화면' in x for x in rec if '명령' in x)
+    runs = {} if keyed else {int(m.group(1)): p.name for p in folder.glob('run*_result.html') if (m := re.fullmatch(r'run(\d+)_result\.html', p.name))}
+    ran = sum('명령' in x and '돌리지 않음' not in x for x in rec)
+    if runs and max(runs) > ran:
+        raise 멈춤(f'{folder}: 결과 화면 사본 run{max(runs):02d}_result.html이 있는데 기록에서 돌린 명령은 {ran}개')
+    idx, n_ask, k, n_run, last = defaultdict(list), Counter(), 0, 0, None
     for x in rec:
         sec = x.get('단계', '')
+        if '부탁' in x and '보내지 않음' in x:
+            continue
         if '부탁' in x:
             n_ask[sec] += 1
             k += 1
@@ -134,7 +152,8 @@ def 시험(folder):
                     'answer': Path(f'{t}.answer.txt').read_text(encoding='utf-8'), 'turn': t.name, '뒤': [], '파일': files}
             idx[('부탁', sec, n_ask[sec])] = last
         elif '명령' in x:
-            shot = x.get('결과 화면')
+            n_run += '돌리지 않음' not in x
+            shot = x.get('결과 화면') if keyed else runs.get(n_run) if '돌리지 않음' not in x else None
             if shot and not (folder / shot).is_file():
                 raise 멈춤(f'{folder}: 기록이 가리킨 결과 화면 {shot}이 없음({sec}절 「{x["명령"]}」)')
             last = {'출력': x.get('출력', []), '끝 코드': x.get('끝 코드'), '뒤': [],
@@ -142,8 +161,10 @@ def 시험(folder):
             idx[('명령', sec, x['명령'])].append(last)
         elif 'Browser' in x:
             idx[('Browser', sec)] += x['Browser']
-        elif '질문 쿼리' in x:
+        elif '질문 쿼리' in x and '질문' in x['질문 쿼리']:
             idx[('질문', sec, x['질문 쿼리']['질문'])] = x['질문 쿼리']
+        elif '질문 쿼리' in x and last is not None:   # graph 시험: ask 명령 뒤 질문 · 물을 값마다 맞는 답과 랩 DB 줄을 견준 것 — 그 명령에 붙인다
+            last['뒤'].append(x)
         elif ('개수' in x or '기대 답' in x) and last is not None:
             last['뒤'].append(x)
     return idx
@@ -259,7 +280,10 @@ def 뒤그림(xs):
             out.append(f'<div class="sub">시험이 센 랩 DB 개수({html.escape(x["개수"])})</div>' + 표그림([list(d.values())], list(d.keys())))
         elif '기대 답' in x:
             rows = [[k, v.get('참값 줄'), v.get('적은 줄'), '같음' if v.get('뜻이 같음') else '다름'] for k, v in x['견줌'].items()]
-            out.append('<div class="sub">시험이 원자료 참값과 견준 기대 답</div>' + 표그림(rows, ['질문 · 물을 값', '참값 줄', '적은 줄', '뜻']))
+            out.append('<div class="sub">시험이 원자료 참값과 견준 맞는 답 표</div>' + 표그림(rows, ['질문 · 물을 값', '참값 줄', '적은 줄', '뜻']))
+        elif '질문 쿼리' in x:
+            rows = [[k, v.get('참값 줄'), v.get('꺼낸 줄'), '같음' if v.get('같음') else '다름'] for k, v in x['질문 쿼리'].items() if isinstance(v, dict) and '참값 줄' in v]
+            out.append('<div class="sub">시험이 맞는 답 표와 랩 DB가 돌려준 줄을 견준 것</div>' + 표그림(rows, ['질문 · 물을 값', '맞는 답 줄', '랩 DB 줄', '견줌']))
     return ''.join(out)
 
 
@@ -299,7 +323,14 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
                 행('강사가 말할 요지', f'<p class="say">{html.escape(note["요지"])}</p>')]
     else:
         head = [대본그림(lines)]
-    if idx is not None and not take and (seg['meta'].get('페이지') == '1' or seg['meta'].get('결과 화면')) and 화면들.get('last'):
+    pic = seg['meta'].get('그림 화면')
+    if pic and not take:   # 웹 VS Code 밖 그림 위에 펜 그림 · 글상자를 그리는 둘째 페이지 구간(머리 「- 그림 화면:」) — 그 바탕 그림이 이 구간의 화면이다
+        p = Path(pic)
+        if not p.is_file():
+            raise 멈춤(f'{seg["name"]}: 단계표 머리의 그림 화면 {pic}이 없음')
+        parts.append(행('화면', f'<figure class="wide"><img src="data:image/{"png" if p.suffix.lower() == ".png" else "jpeg"};base64,'
+                              f'{base64.b64encode(p.read_bytes()).decode()}" onclick="this.classList.toggle(\'big\')"></figure>'))
+    elif idx is not None and not take and (seg['meta'].get('페이지') == '1' or seg['meta'].get('결과 화면')) and 화면들.get('last'):
         parts.append(행('시험 때 결과 화면', 결과그림(화면들['last'])))   # 둘째 페이지(결과 화면) 구간 — 바로 앞 명령 뒤의 그 화면
     if take:
         shots, timing = 프레임(take)
@@ -354,7 +385,7 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
             for val, res in q.items():
                 if isinstance(res, dict):
                     body += (f'<div class="sub">물을 값 {html.escape(val)} — 참값 {res.get("참값 줄")}줄 · 꺼낸 {res.get("꺼낸 줄")}줄 · '
-                             f'{"기대 답과 같음" if res.get("뜻이 같음") else "<b class=warn>다름</b>"}(앞 세 줄)</div>' + 표그림(res.get('앞 세 줄', [])))
+                             f'{"맞는 답과 같음" if res.get("뜻이 같음") else "<b class=warn>다름</b>"}(앞 세 줄)</div>' + 표그림(res.get('앞 세 줄', [])))
             parts.append(행(f'시험 때 Browser(질문 {no})', body))
         elif r['kind'] == 'Browser 넣기':
             text = browser[r['target']]
@@ -368,10 +399,57 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
     return parts[0] + ''.join(body) + VOTE.format(n=seg['name']) + '</div>'
 
 
-def 표밖구간(name, lines):
-    """대본에만 있는 구간 — 웹 VS Code 밖이라 단계표에 없는 장면(데스크톱 사진 엮기)."""
-    return (f'<div class="seg" id="{name}"><h4>{name} <span class="scr">실제 PC 화면 사진</span></h4>'
-            '<div class="sub">웹 VS Code 밖 장면이라 녹화 대신 실제 PC 화면 사진으로 엮습니다.</div>' + 대본그림(lines) + VOTE.format(n=name) + '</div>')
+def 표밖구간(name, lines, why):
+    """대본에만 있는 구간 — 단계표 밖 장면. 까닭(why)은 표의 「> 표 밖 <구간>: …」 줄 그대로 싣는다."""
+    return (f'<div class="seg" id="{name}"><h4>{name} <span class="scr">단계표 밖</span></h4>'
+            f'<div class="sub">{html.escape(why)}</div>' + 대본그림(lines) + VOTE.format(n=name) + '</div>')
+
+
+PHOTO = re.compile(r'[0-9A-Za-z가-힣_.-]+\.(?:jpe?g|png)')
+사진자리 = namedtuple('사진자리', 'folder script')   # 만들기()의 편 목록에서 사진 편 한 자리 — VS Code 편은 (편 폴더, 시험 기록) 짝이다
+
+
+def 사진편(folder, script):
+    """사진 편(웹 VS Code 밖 장면 — 포털처럼 녹화하지 않고 실제 화면을 사진으로 찍은 것) → 장마다 그 장의 조작 칸이 가리킨 사진을 위에, 대본을 아래에.
+    대본은 실습 대본 꼴(「# 제목」, 「## 장」, 「| 큐 | 발화 | 조작 |」 표, 「# 촬영 본문 끝」)이다. 조작 칸에 적은 사진이 그 폴더에 없거나,
+    표 줄이 장 밖에 있거나, 장이 하나도 없으면 그 자리를 대며 멈춘다."""
+    folder, script = Path(folder), Path(script)
+    try:
+        lines = script.read_text(encoding='utf-8').splitlines()
+    except OSError as e:
+        raise 멈춤(f'--사진편 {script}: 읽지 못함 — {e}') from None
+    title, chs = script.stem, []
+    for no, line in enumerate(lines, 1):
+        if line.startswith('# 촬영 본문 끝'):
+            break
+        if line.startswith('# '):
+            title = line[2:].strip()
+        elif line.startswith('## '):
+            chs.append((line[3:].strip(), [], []))
+        elif line.startswith('|'):
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            if len(cells) < 3 or cells[0] in ('큐', '') or set(cells[0]) <= set('-: '):   # 머리 줄 · 가름 줄
+                continue
+            if not chs:
+                raise 멈춤(f'{script}:{no}: 표 줄이 「## 장」 앞에 있음')
+            op = ' | '.join(cells[2:])
+            chs[-1][1].append({'id': cells[0], 'text': cells[1], 'op': op})
+            for name in PHOTO.findall(op):
+                if not (folder / name).is_file():
+                    raise 멈춤(f'{script}:{no}: 조작 칸의 사진 {name}이 {folder}에 없음')
+                if name not in chs[-1][2]:
+                    chs[-1][2].append(name)
+    if not chs:
+        raise 멈춤(f'{script}: 「## 장」이 없음')
+    out = [f'<h2>{html.escape(title)}</h2>']
+    for no, (head, cues, shots) in enumerate(chs, 1):
+        sid = f'{script.stem}-{no:02d}'
+        figs = ''.join(f'<figure class="wide"><img src="data:image/{"png" if n.endswith(".png") else "jpeg"};base64,'
+                       f'{base64.b64encode((folder / n).read_bytes()).decode()}" onclick="this.classList.toggle(\'big\')">'
+                       f'<figcaption>{html.escape(n)}</figcaption></figure>' for n in shots)
+        out.append(f'<h3>{html.escape(head)}</h3><div class="seg" id="{sid}"><h4>{sid} <span class="scr">실제 화면 사진</span></h4>'
+                   + (행('화면', figs) if figs else '') + 대본그림(cues) + VOTE.format(n=sid) + '</div>')
+    return ''.join(out)
 
 
 CSS = 바탕 + ''.join(l + chr(10) for l in 초안CSS.splitlines() if l.startswith(('.vote', '.collect'))) + """
@@ -396,6 +474,7 @@ figure img{width:100%;border:1px solid var(--line);border-radius:10px;box-shadow
 figure img:hover{transform:translateY(-2px)}
 figure img.big{position:fixed;left:2vw;top:2vh;width:96vw;height:96vh;object-fit:contain;background:rgba(15,23,42,.9);border:0;border-radius:0;box-shadow:none;transform:none;z-index:9;cursor:zoom-out}
 figcaption{font-size:12.5px;color:var(--muted);margin-top:6px}
+figure.wide{display:block;width:100%;margin:12px 0 0}
 table.script{width:100%;margin:8px 0 12px;border:0;border-radius:0;background:transparent}
 table.script th{font-size:12.5px;color:var(--muted);background:transparent;border-bottom:1px solid var(--line);padding:6px 10px}
 table.script td{border-bottom:1px solid #f0f1f5;padding:12px 10px;vertical-align:top} .cid{font-family:var(--mono);font-size:11.5px;color:#9ca3af;white-space:nowrap}
@@ -440,12 +519,18 @@ def 머리칸(path):
 
 
 def 만들기(out, eps, takes, codex, title, scripts=None, boxes=()):
+    """eps는 실을 차례의 편 목록이다 — VS Code 편은 (편 폴더, 시험 기록 또는 None), 사진 편은 사진자리(사진 폴더, 대본). 준 차례 그대로 싣는다."""
     tops = [머리칸(p) for p in boxes]
     scripts, body, any_script = scripts or {}, [], False
-    for ep_dir, trial in eps:
+    for item in eps:
+        if isinstance(item, 사진자리):
+            body.append(사진편(item.folder, item.script))
+            any_script = True
+            continue
+        ep_dir, trial = item
         table = Path(ep_dir) / '단계표.md'
         d = 표(table)
-        name, ep, notes, asks = 표글(table)
+        name, ep, notes, asks, outside = 표글(table)
         idx = 시험(trial) if trial else None
         script = scripts.get(Path(ep_dir).name)
         by = 대본구간(script) if script else None
@@ -473,7 +558,9 @@ def 만들기(out, eps, takes, codex, title, scripts=None, boxes=()):
                 if head != ch:
                     ch = head
                     body.append(f'<h3>{html.escape(ch)}</h3>')
-                body.append(표밖구간(sname, by[sname]))
+                if sname not in outside:
+                    raise 멈춤(f'{table}: 대본에만 있는 구간 {sname}을 왜 단계표 밖에 두었는지 적은 줄이 없음 — 표에 「> 표 밖 {sname}: <까닭>」 한 줄을 적는다')
+                body.append(표밖구간(sname, by[sname], outside[sname]))
                 continue
             n = notes.get(sname)
             if n is None:
@@ -496,8 +583,9 @@ def 만들기(out, eps, takes, codex, title, scripts=None, boxes=()):
 
 
 def 자가시험():
-    """일부러 깨뜨린 입력 넷이 멈추거나 「다름」으로 잡히고, 깨뜨리지 않은 입력은 지나가는지(실제 편 폴더 · 시험 기록을 복사해 깨뜨린다)."""
-    ep = HERE / '합성' / '실전_02_06-2덧'
+    """일부러 깨뜨린 입력 넷이 멈추거나 「다름」으로 잡히고, 깨뜨리지 않은 입력은 지나가는지(본보기 표 · 시험 기록을 복사해 깨뜨린다).
+    본보기 표는 시험 기록 가이드부탁_v98과 짝인 옛 실전 06-2 덧붙임 표를 둔 합성/_흐름자가시험_v98 — 편 폴더의 표를 새로 써도 이 시험은 흔들리지 않는다."""
+    ep = HERE / '합성' / '_흐름자가시험_v98'
     trial = next(iter(sorted((ROOT / '작업').glob('*/판정/가이드부탁_v98'))), None)
     if trial is None:
         raise 멈춤('자가시험: 작업/*/판정/가이드부탁_v98(본보기 시험 기록)이 없음')
@@ -569,6 +657,19 @@ def 자가시험():
                 print('⑥ 실패: 구간 하나가 빠진 대본을 지나침')
             except 멈춤 as e:
                 ok += names[-1] in str(e)
+            # ⑲ 대본에만 있는 구간은 표에 「> 표 밖」 줄이 없으면 멈추고, ⑳ 그 줄이 있으면 까닭과 말이 실린다
+            extra, why = names[0].split('-')[0] + '-99', 'ZZ표밖까닭ZZ'
+            sc.write_text(지은대본(names + [extra]), encoding='utf-8', newline='')
+            try:
+                만들기(tmp / 'f2.html', [(ep, trial)], {}, None, '자가시험', {ep.name: sc})
+                print('⑲ 실패: 「> 표 밖」 줄이 없는 대본만의 구간을 지나침')
+            except 멈춤 as e:
+                ok += extra in str(e) and '표 밖' in str(e)
+            src = (ep / '단계표.md').read_text(encoding='utf-8')
+            at = src.index('\n') + 1   # 제목 줄 바로 아래 — 머리 글 자리(「### 즉석 부탁」 같은 절 안에 들지 않게)
+            (e1 / '단계표.md').write_text(src[:at] + f'\n> 표 밖 {extra}: {why}\n' + src[at:], encoding='utf-8', newline='')
+            doc = 만들기(tmp / 'f3.html', [(e1, trial)], {}, None, '자가시험', {e1.name: sc})
+            ok += (why in doc and f'자가시험 말 {extra} 입니다.' in doc) or print('⑳ 실패: 표 밖 구간의 까닭이나 말이 실리지 않음') or 0
             # ⑦ --칸 파일은 제목 · 목록 · 문단으로 맨 위에 실리고, 제목 줄이 없는 칸은 멈춘다
             bx = tmp / '칸.md'
             bx.write_text('# 랩 안정성 확인\n- 강사 참조 시험 통과\n\n막힌 곳 없음\n', encoding='utf-8', newline='')
@@ -605,6 +706,37 @@ def 자가시험():
                 print('⑨ 실패: 없는 결과 화면 파일을 지나침')
             except 멈춤 as e:
                 ok += '결과 화면' in str(e)
+            # ⑭ 「결과 화면」 칸이 없는 2회차 기록은 돌린 명령마다 남긴 run<NN>_result.html을 그 명령의 화면으로 결과 화면 구간에 싣고,
+            # ⑮ 돌린 명령보다 번호가 큰 사본이 있으면 멈춘다
+            t14, rmark = tmp / 't14', 'ZZ사본화면표지ZZ'
+            shutil.copytree(trial, t14)
+            ran = sum('명령' in x and '돌리지 않음' not in x for x in json.loads((t14 / 'record.json').read_text(encoding='utf-8')))
+            for n in range(1, ran + 1):
+                (t14 / f'run{n:02d}_result.html').write_text(f'<!doctype html><p>{rmark}</p>', encoding='utf-8')
+            doc = 만들기(tmp / 'p.html', [(ep, t14)], {}, None, '자가시험', {ep.name: sc})
+            at = doc.find(rmark)
+            seg = doc[doc.rfind('<div class="seg"', 0, at):doc.find('<div class="seg"', at) if doc.find('<div class="seg"', at) > 0 else None] if at > 0 else ''
+            ok += (ran > 0 and at > 0 and 0 <= seg.find('class="shot"') < seg.find('class="script"')
+                   or print(f'⑭ 실패: 돌린 명령 {ran}개 · 사본 화면 표지 {"없음" if at < 0 else "있음"}') or 0)
+            (t14 / f'run{ran + 1:02d}_result.html').write_text('<!doctype html><p>남는 사본</p>', encoding='utf-8')
+            try:
+                만들기(tmp / 'q.html', [(ep, t14)], {}, None, '자가시험', {ep.name: sc})
+                print('⑮ 실패: 돌린 명령보다 많은 결과 화면 사본을 지나침')
+            except 멈춤 as e:
+                ok += f'run{ran + 1:02d}_result.html' in str(e)
+            # ⑯ 단계표 머리에 「- 그림 화면:」이 있는 구간은 그 그림이 화면 칸에 실리고, ⑰ 그 그림 파일이 없으면 멈춘다
+            gp, gmark = tmp / '바탕.png', 'iVBORw0KGgo'   # PNG 머리의 base64
+            Image.new('RGB', (16, 9), 'white').save(gp)
+            (e1 / '단계표.md').write_text(re.sub(r'(?m)^(### 구간 \S+)$', lambda m: m.group(1) + f'\n- 그림 화면: {gp.as_posix()}', s, count=1), encoding='utf-8', newline='')
+            doc = 만들기(tmp / 'r.html', [(e1, None)], {}, None, '자가시험')
+            ok += (f'data:image/png;base64,{gmark}' in doc and gmark not in 만들기(tmp / 'r0.html', [(ep, None)], {}, None, '자가시험')
+                   or print('⑯ 실패: 그림 화면이 화면 칸에 실리지 않음(또는 그림 화면이 없는 표에도 실림)') or 0)
+            gp.unlink()
+            try:
+                만들기(tmp / 's.html', [(e1, None)], {}, None, '자가시험')
+                print('⑰ 실패: 없는 그림 화면을 지나침')
+            except 멈춤 as e:
+                ok += '그림 화면' in str(e)
             # ⑩ 부탁 기록에 바뀐 파일 사본이 있으면 그 글이 답 아래에 실리고, ⑪ 사본 파일이 없으면 멈춘다
             t10, fmark = tmp / 't10', 'ZZ바뀐파일표지ZZ'
             shutil.copytree(trial, t10)
@@ -622,10 +754,34 @@ def 자가시험():
                 print('⑪ 실패: 없는 바뀐 파일 사본을 지나침')
             except 멈춤 as e:
                 ok += '사본' in str(e)
+            # ⑫ 사진 편은 준 차례 자리에 실리고(VS Code 편 뒤에 주면 뒤에, 앞에 주면 앞에) 장마다 조작 칸의 사진이 대본 위에 온다,
+            # ⑬ 조작 칸의 사진이 폴더에 없으면 멈춘다
+            pd, pmark, phead = tmp / '사진', 'ZZ사진편말ZZ', '<h2>포털 구간</h2>'
+            pd.mkdir()
+            Image.new('RGB', (8, 8), 'white').save(pd / '01_화면.jpg')
+            ps = tmp / '사진편.md'
+            ps.write_text(f'# 포털 구간\n\n## 1. 쿼리 보기\n\n| 큐 | 발화 | 조작 |\n|---|---|---|\n| 12-1 | {pmark} 입니다. | `01_화면.jpg`의 단추를 짚는다 |\n\n'
+                          '# 촬영 본문 끝\n', encoding='utf-8', newline='')
+            doc = 만들기(tmp / 'n.html', [(ep, trial), 사진자리(pd, ps)], {}, None, '자가시험')   # VS Code 편 뒤
+            ph = doc.find(phead)
+            img, at = doc.find('<figure class="wide">', ph), doc.find(pmark)
+            after = 0 < doc.find('<h2>') < ph < img < at
+            doc = 만들기(tmp / 'n2.html', [사진자리(pd, ps), (ep, trial)], {}, None, '자가시험')   # VS Code 편 앞
+            ph2 = doc.find(phead)
+            img2, at2 = doc.find('<figure class="wide">', ph2), doc.find(pmark)
+            before = 0 < doc.find('<h2>') == ph2 < img2 < at2 < doc.find('<h2>', at2)
+            ok += (after and before or print(f'⑫ 실패: 뒤에 준 사진 편이 그 자리에 {after}(첫 편 머리 · 사진 편 머리 {ph} · 사진 {img} · 말 {at}), '
+                                              f'앞에 준 사진 편이 그 자리에 {before}') or 0)
+            (pd / '01_화면.jpg').unlink()
+            try:
+                만들기(tmp / 'o.html', [(ep, trial), 사진자리(pd, ps)], {}, None, '자가시험')
+                print('⑬ 실패: 없는 사진을 지나침')
+            except 멈춤 as e:
+                ok += '01_화면.jpg' in str(e)
     finally:
         shutil.rmtree(e1, ignore_errors=True)
-    print(f'자가시험 {ok}/12 통과')
-    return ok == 12
+    print(f'자가시험 {ok}/20 통과')
+    return ok == 20
 
 
 def main(argv):
@@ -638,11 +794,14 @@ def main(argv):
     eps, takes, scripts, boxes, codex, title, i = [], {}, {}, [], None, '녹화 전 흐름 확인', 0
     while i < len(rest):
         a = rest[i]
-        if a in ('--take', '--대본', '--codex', '--제목', '--칸'):
+        if a in ('--take', '--대본', '--codex', '--제목', '--칸', '--사진편'):
             v = rest[i + 1]
             if a in ('--take', '--대본'):
                 k, _, p = v.partition('=')
                 (takes if a == '--take' else scripts)[k] = p
+            elif a == '--사진편':   # 편 폴더 인자들과 같은 목록에 만난 차례대로 — 실리는 차례가 명령줄 차례다
+                f, _, s = v.partition('=')
+                eps.append(사진자리(f, s))
             elif a == '--칸':
                 boxes.append(v)
             elif a == '--codex':
@@ -654,7 +813,7 @@ def main(argv):
         ep, _, trial = a.partition('=')
         eps.append((ep, trial or None))
         i += 1
-    bad = sorted(set(scripts) - {Path(ep).name for ep, _ in eps})
+    bad = sorted(set(scripts) - {Path(e[0]).name for e in eps if not isinstance(e, 사진자리)})
     if bad:
         print(f'멈춤: --대본의 편 폴더 이름 {", ".join(bad)}이 준 편 폴더에 없음', file=sys.stderr)
         return 1

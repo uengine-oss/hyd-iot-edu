@@ -1,30 +1,8 @@
 """결과 화면(output/result.html)과 터미널 글 — 명령이 돌려준 것을 그대로 그린다. 미리 만들어 둔 코드 — 고치지 않는다."""
 import html
+import re
 
-TONE = {'ok': ('#0f5132', '#d1e7dd'), 'stop': ('#842029', '#f8d7da'), 'info': ('#084298', '#cfe2ff')}
-CSS = '''
-body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:17px;line-height:1.55;color:#1b1f24;background:#f6f7f9;margin:0}
-main{max-width:1120px;margin:0 auto;padding:24px 28px 60px}
-h1{font-size:24px;margin:0 0 4px} .sub{color:#555;margin:0 0 18px}
-h2{font-size:20px;margin:28px 0 10px}
-.lead{border-radius:10px;padding:14px 18px;font-size:20px;font-weight:700;margin:8px 0 6px}
-.lead p{font-size:16px;font-weight:400;margin:6px 0 0}
-.card{background:#fff;border:1px solid #d0d7de;border-radius:10px;padding:12px 16px;margin:10px 0}
-.card.stop{border-left:6px solid #c0392b} .card.note{border-left:6px solid #8c959f}
-.card b.k{display:block;font-size:18px;margin-bottom:4px}
-.card ul{margin:6px 0 0;padding-left:20px} .card li{margin:2px 0;font-family:Consolas,"D2Coding",monospace;font-size:15px}
-table{border-collapse:collapse;background:#fff;margin:6px 0;font-size:15px;width:100%}
-th,td{border:1px solid #d0d7de;padding:5px 9px;text-align:left;vertical-align:top} th{background:#eef1f4}
-.note{color:#555;font-size:14.5px;margin:4px 0 0}
-.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
-.chain .cls{background:#eef4ff;border:2px solid #2f5ea8;border-radius:8px;padding:4px 10px;font-weight:700}
-.chain .cls small{display:block;font-weight:400;font-size:13px;color:#333}
-.chain .rel{color:#3b4a5a;font-size:14px;white-space:nowrap}
-.pairs td{font-size:16px} .pairs td.none{background:#fafbfc;color:#888}
-details{background:#fff;border:1px solid #d0d7de;border-radius:10px;padding:8px 14px;margin:18px 0}
-summary{cursor:pointer;font-weight:700;font-size:17px}
-svg text{font-family:"Malgun Gothic",sans-serif}
-'''
+from app.ui.theme import CSS, HEAD, TONE      # 모든 랩이 함께 쓰는 화면 모양(글꼴 · 색 · 표 · 꼬리표)
 
 
 def esc(text):
@@ -33,7 +11,7 @@ def esc(text):
 
 def page(title, sub, blocks):
     body = ''.join(draw(b) for b in blocks)
-    return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{esc(title)}</title><style>{CSS}</style></head>'
+    return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{esc(title)}</title>{HEAD}<style>{CSS}</style></head>'
             f'<body><main><h1>{esc(title)}</h1><p class="sub">{esc(sub)}</p>{body}</main></body></html>\n')
 
 
@@ -85,12 +63,13 @@ def path_html(b):
     if b['problems']:
         out += '<div class="card stop"><b class="k">이 질문은 스키마에서 따라갈 수 없어요</b><ul>' + ''.join(f'<li>{esc(p)}</li>' for p in b['problems']) + '</ul></div>'
     if b['show']:
-        for value, first, total in b['expected'] or [(None, [], 0)]:
-            size = max(len(first), len(b['show']))
-            rows = ''.join('<tr>' + (f'<td>{esc(first[i])}</td>' if i < len(first) else '<td class="none">—</td>')
-                           + (f'<td>{esc(b["show"][i])}</td>' if i < len(b['show']) else '<td class="none">—</td>') + '</tr>' for i in range(size))
-            left = f'기대 답 — 물을 값 {value}의 첫 줄(모두 {total}줄)' if value is not None else '기대 답을 아직 적지 않았어요'
-            out += f'<table class="pairs"><tr><th>{esc(left)}</th><th>이 길에서 볼 것</th></tr>{rows}</table>'
+        # 「볼 것」(스키마의 속성)과 맞는 답 첫 줄(학생이 원자료에서 적은 값)은 차례가 서로 정해져 있지 않아 줄끼리 짝짓지 않고 따로 늘어놓는다 —
+        # 자리 차례로 짝지어 그리던 판은 「TS1 — Sensor.sensorName」처럼 틀린 짝을 보였다(2회차 v116 시험). 짝은 학생이 둘을 견줘 찾는다.
+        rows = [('이 길에서 볼 것', ' · '.join(b['show']), '')]
+        rows += [(f'맞는 답 — {value} (모두 {total}줄 가운데 첫 줄)', ' · '.join(first), '') for value, first, total in b['expected']]
+        if not b['expected']:
+            rows.append(('맞는 답', '아직 적지 않았어요', ' class="none"'))
+        out += '<table class="pairs">' + ''.join(f'<tr><th>{esc(k)}</th><td{cls}>{esc(v)}</td></tr>' for k, v, cls in rows) + '</table>'
     return out
 
 
@@ -115,8 +94,15 @@ def schema_svg(schema):
     for n in names:
         columns.setdefault(level[n], []).append(n)
     by_name = {c.name: c for c in schema.classes}
-    w, gx, gy, line = 230, 150, 40, 21
-    height_of = {n: 58 + line * len(by_name[n].props) for n in names}
+    # 식별자는 자르지 않고 상자 너비 안에서 여러 줄로 접는다 — 24자에서 자르면 두 칸을 짝지은 식별자가 「equipmentCode + compone…」로 잘려
+    # 이 화면에서 가장 따져 볼 줄을 그림에서 읽지 못했고(2회차 06-2 윤문), 상자를 식별자 길이만큼 넓히면 수업 모델이 식별자를 긴 문장으로 적은
+    # 초안에서 그림이 3천 px 넘게 넓어져 화면에 맞춰 줄면서 모든 글자가 읽지 못할 만큼 작아졌다(v116 실전반 기록으로 다시 그려 봄).
+    # 상자 너비는 이름 · 식별자 · 속성 줄에 맞추되 230~360 안에 둔다 — 「equipmentCode + componentName」 같은 짝은 한 줄에 들고, 문장으로 적은 식별자만 접힌다.
+    w = min(360, max([230] + [text_width(t, size) + 28 for c in schema.classes
+                              for t, size in [(c.name, 18), (f'식별자: {c.identifier}', 13)] + [(prop_text(p), 14) for p in c.props]]))
+    gx, gy, line, id_line = 150, 40, 21, 16
+    id_lines = {c.name: wrap(f'식별자: {c.identifier}', 13, w - 28) for c in schema.classes}
+    height_of = {n: 58 + id_line * (len(id_lines[n]) - 1) + line * len(by_name[n].props) for n in names}
     pos = {}
     for lv, col in columns.items():
         y = 30
@@ -144,16 +130,41 @@ def schema_svg(schema):
         x, y = pos[c.name]
         out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{height_of[c.name]}" rx="10" fill="#eef4ff" stroke="#2f5ea8" stroke-width="2"/>')
         out.append(f'<text x="{x + w / 2}" y="{y + 25}" text-anchor="middle" font-size="18" font-weight="700" fill="#1b1f24">{esc(c.name)}</text>')
-        out.append(f'<text x="{x + w / 2}" y="{y + 45}" text-anchor="middle" font-size="13" fill="#444">식별자: {esc(short(c.identifier, 24))}</text>')
+        extra = id_line * (len(id_lines[c.name]) - 1)
+        for i, part in enumerate(id_lines[c.name]):
+            out.append(f'<text x="{x + w / 2}" y="{y + 45 + i * id_line}" text-anchor="middle" font-size="13" fill="#444">{esc(part)}</text>')
         for i, p in enumerate(c.props):
-            out.append(f'<text x="{x + 14}" y="{y + 68 + i * line}" font-size="14" fill="#1b1f24">{esc(p.name)} · {esc(p.kind)}{" · 필수" if p.required else ""}</text>')
+            out.append(f'<text x="{x + 14}" y="{y + 68 + extra + i * line}" font-size="14" fill="#1b1f24">{esc(prop_text(p))}</text>')
     out.append('</svg>')
     return ''.join(out)
 
 
-def short(text, size):
-    text = str(text)
-    return text if len(text) <= size else text[:size - 1] + '…'
+def prop_text(p):
+    return f'{p.name} · {p.kind}{" · 필수" if p.required else ""}'
+
+
+def wrap(text, size, width):
+    """글을 width(px) 안에 드는 줄들로 접는다 — 빈칸에서 먼저 끊고, 한 낱말이 넘치면 글자 사이에서 끊는다. 글자는 하나도 버리지 않는다."""
+    lines, cur = [], ''
+    for token in re.split(r'(\s+)', str(text)):
+        if text_width(cur + token, size) <= width:
+            cur += token
+            continue
+        if cur.strip():
+            lines.append(cur.rstrip())
+        cur = token.lstrip()
+        while text_width(cur, size) > width:
+            cut = max(1, next(i for i in range(len(cur), 0, -1) if text_width(cur[:i], size) <= width or i == 1))
+            lines.append(cur[:cut])
+            cur = cur[cut:]
+    if cur.strip() or not lines:
+        lines.append(cur.rstrip())
+    return lines
+
+
+def text_width(text, size):
+    """글자 폭 어림(px) — 한글 · 넓은 글자는 글자 크기만큼, 그 밖은 0.62배. 상자를 넉넉히 잡는 데만 쓴다."""
+    return int(sum(size if ord(ch) > 0x2E7F else size * 0.62 for ch in str(text)))
 
 
 # ───────────── 터미널 ─────────────
@@ -194,6 +205,6 @@ def lines(blocks):
             if b['show']:
                 out.append('    볼 것: ' + ' | '.join(b['show']))
                 for value, first, total in b['expected']:
-                    out.append(f'    기대 답(물을 값 {value}, 모두 {total}줄)의 첫 줄: ' + ' | '.join(first))
+                    out.append(f'    맞는 답 — {value} (모두 {total}줄 가운데 첫 줄): ' + ' | '.join(first))
     return out
 

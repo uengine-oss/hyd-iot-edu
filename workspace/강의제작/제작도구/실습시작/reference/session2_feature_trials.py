@@ -6,14 +6,16 @@
 
 설계 랩(ontology-lab.zip):
  1. 받은 그대로 python run.py가 원자료 표를 보이고, python run.py draft가 빈 기능의 그 파일:줄을 짚고 멈춘다. 출력 글자표 줄을 지운 사본은 학생 조건이 잡는다.
- 2. 강사 기능 · 기준 · 질문 셋 · 기대 답을 넣고 키 없이 draft → 키를 넣으라는 말로 멈추고 보낼 부탁 글을 남긴다.
+ 2. 강사 기능 · 기준 · 질문 셋 · 맞는 답을 넣고 키 없이 draft → 키를 넣으라는 말로 멈추고 보낼 부탁 글을 남긴다.
  3. 질문 셋 몫 강사 답(```json 울타리 안) → 질문 셋 모두 답할 길 있음, 스키마 표가 답과 같다.
- 4. 질문 4를 더하고 설치일이 없는 답 → 질문 4에 답할 길이 없다고 짚는다. 기준에 한 줄을 더해 부탁을 바꾸고 설치일까지 든 답 → 네 질문 모두 길 있음,
-    「직전 초안과 달라진 곳」에 설치일이 보인다(같은 부탁이면 받아 둔 답을 다시 쓰므로 기준이나 기능을 고쳐야 새 답을 받는다).
- 5. 꼴이 깨진 답(JSON으로 읽히지 않음 · 「관계」 묶음 빠짐) → 그 까닭과 받은 답의 자리를 짚고 멈춘다.
+ 4. 질문 4를 더하고 설치일이 없는 답 → 질문 4에 답할 길이 없다고 짚는다. 그 부탁에는 직전 초안의 표 셋이 실렸다(처음 부탁에는 없다). 기준에 한 줄을 더해
+    부탁을 바꾸고 설치일까지 든 답 → 네 질문 모두 길 있음, 「직전 초안과 달라진 곳」에 설치일이 보인다. 아무것도 고치지 않고 다시 돌리면 직전에 보낸 부탁을
+    그대로 보내 받아 둔 답을 쓴다(새로 묻지 않는다).
+ 5. 꼴이 깨진 답(JSON으로 읽히지 않음 · 「관계」 묶음 빠짐) → 그 까닭과 받은 답의 자리를 짚고 멈춘다. 꼴을 어긴 맞는 답 표는 보내기 전에 멈춘다.
+    답 길이 한도에서 잘린 답(finish_reason length)은 표로 옮기려 하지 않고 잘렸다고 멈춘다.
  6. 다른 맞는 판(설비 모델을 클래스 대신 설비의 속성으로) → 네 질문 모두 길 있음.
  7. 같은 꼴의 처음 보는 자료(다른 공장의 기계 · 공구 표와 질문) → 강사 기능을 고치지 않고 그 자료로 부탁을 짓고(부탁에 이 공장의 이름이 없다), 그 답으로 길이 선다.
- 실전반 8. 질문 5와 새 설비 몫 기대 답 → 다섯 질문 모두 길 있음.
+ 실전반 8. 질문 5와 새 설비 몫 맞는 답 → 다섯 질문 모두 길 있음.
 그래프 랩(graph-lab.zip) — 실제 랩 DB를 띄운다:
  1. python run.py가 받은 스키마(data/model/)를 밝히고, 빈 매핑 표로 load하면 넣지 않고 매핑 표가 비었다고 알린다.
  2. 강사 매핑 표로 load → 원자료에서 따로 센 수만큼 들어가고, 다시 load해도 늘지 않는다. 가이드 단계 4 · 5의 Browser 쿼리가 가이드가 말한 대로 나온다.
@@ -34,6 +36,7 @@ import csv
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -128,9 +131,10 @@ def drop(texts, file, starts):
 
 
 def only_numbers(csv_text, numbers):
-    """기대 답 표에서 그 질문 번호의 줄만(맨 윗줄 안내와 머리 줄은 둔다)."""
+    """맞는 답 표에서 그 질문 번호의 줄만(맨 위 # 안내 줄들과 머리 줄은 둔다)."""
     lines = csv_text.splitlines(True)
-    return ''.join(lines[:2] + [line for line in lines[2:] if int(line.split(',', 1)[0]) in numbers])
+    top = next(i for i, line in enumerate(lines) if not line.startswith('#')) + 1      # 안내 줄들 + 머리 줄
+    return ''.join(lines[:top] + [line for line in lines[top:] if int(line.split(',', 1)[0]) in numbers])
 
 
 def questions_of(numbers):
@@ -188,9 +192,9 @@ NEW_COUNTS = {'Machine': 3, 'Tool': 5, 'ToolType': 3, 'HAS_TOOL': 5, 'OF_TYPE': 
 
 
 def new_truth():
-    """처음 보는 자료의 참값 — 기대 답 표에서(그 표는 원자료에서 손으로 셌다)."""
+    """처음 보는 자료의 참값 — 맞는 답 표에서(그 표는 원자료에서 손으로 셌다)."""
     out = {}
-    for row in csv.DictReader(io.StringIO(NEW_EXPECTED.split('\n', 1)[1])):
+    for row in csv.DictReader(io.StringIO(''.join(l for l in NEW_EXPECTED.splitlines(True) if not l.startswith('#')))):
         out.setdefault((int(row['번호']), row['물을_값']), []).append(tuple(sorted(A.norm(v) for v in row['답'].split('|'))))
     return {k: sorted(v) for k, v in out.items()}
 
@@ -238,29 +242,72 @@ def design(archive, out, book, practical):
                lines_with(first, NO_KEY)[:1] + [f'부탁 {len(request):,}글자'])
     book.check('3 질문 셋 몫 답 → 질문 셋 모두 길 있음', f'질문 3개 {ALL_PATHS}' in second, second.splitlines()[:1])
     book.check('3 스키마 표가 받은 답과 같음', schema_now(folder) == {n: table_rows(t) for n, t in three.items()}, sorted(schema_now(folder)))
-    shown = lines_with(second, '기대 답(물을 값')
-    book.check('3 길마다 물을 값별 기대 답 첫 줄을 나란히 보임', len(shown) == 6, shown[:2])
+    shown = lines_with(second, '    맞는 답 — ')
+    book.check('3 길마다 물을 값별 맞는 답 첫 줄을 나란히 보임', len(shown) == 6, shown[:2])
 
     write(folder, {'app/features/questions.md': questions_of((1, 2, 3, 4)), 'app/features/expected.csv': only_numbers(A.expected_csv(practical), (1, 2, 3, 4))})
     _, blocked, _ = draft_with(folder, reply_of(drop(A.schema(), 'properties.csv', ('Asset,installed,',))), ok=False)
     book.check('4 설치일 없는 답 → 질문 4에 답할 길이 없다고 짚음', '질문 4에 답할 길이 없어요' in blocked and any('installed' in l for l in lines_with(blocked, '따라갈 수 없어요')),
                lines_with(blocked, '답할 길이 없어요', '따라갈 수 없어요'))
+    # 다시 그릴 때는 직전 초안의 표 셋을 부탁에 함께 실어 이름이 흔들리지 않게 한다(v115 — 첫 초안은 한글 칸 이름, 둘째는 영어로 지어 달라진 곳이 이름 바뀜으로 가득 참).
+    # 처음 부탁에는 직전 초안이 없다
+    again = (folder / 'output/draft_request.md').read_text(encoding='utf-8')
+    kept = again.split('## 직전 초안', 1)[-1].split('## 답의 꼴', 1)[0] if '## 직전 초안' in again else ''
+    names = [r[0] for r in table_rows(three['classes.csv'])]
+    book.check('4 다시 그릴 때 직전 초안의 표를 부탁에 실음(처음 부탁에는 없음) · 실었다고 알림', '## 직전 초안' not in request and '## 답의 꼴' in again
+               and all(f'### {n}' in kept for n in ('classes.csv', 'properties.csv', 'relations.csv')) and all(n in kept for n in names)
+               and '직전 초안을 부탁에 함께 실어' in blocked,
+               [f'처음 부탁에 직전 초안 {"## 직전 초안" in request}', f'다시 그린 부탁의 직전 초안 {len(kept):,}글자 · 클래스 {names}'] + lines_with(blocked, '직전 초안을 부탁에')[:1])
     write(folder, {'app/features/criteria.md': A.CRITERIA + '- 질문이 앞뒤를 견주는 값(날짜 같은)도 그 대상의 속성으로 둔다.\n'})      # 같은 부탁은 받아 둔 답을 쓰므로, 기준을 고쳐 부탁을 바꾼다
     _, full, _ = draft_with(folder, reply_of(A.schema()))
     after = full.split('직전 초안과 달라진 곳', 1)
     book.check('4 설치일까지 든 답 → 네 질문 모두 길 있음 · 달라진 곳에 설치일', f'질문 4개 {ALL_PATHS}' in full and len(after) == 2
                and any('installed' in l for l in after[1].splitlines()[:8]), full.splitlines()[:1] + (after[1].splitlines()[:6] if len(after) == 2 else []))
+    # 아무것도 고치지 않고 다시 돌리면 직전에 보낸 부탁을 그대로 보내 받아 둔 답을 쓴다 — 직전 초안이 바뀌었어도 새로 묻지 않는다
+    sent_before = sorted(p.name for p in (folder / 'output/model_requests').glob('*.md'))
+    same = run(folder, 'run.py', 'draft', '--no-open')
+    sent_after = sorted(p.name for p in (folder / 'output/model_requests').glob('*.md'))
+    book.check('4 고치지 않고 다시 draft → 같은 부탁 · 받아 둔 답(새로 묻지 않음)', sent_before == sent_after and f'질문 4개 {ALL_PATHS}' in same and '직전 초안과 같아요' in same,
+               same.splitlines()[:1] + [f'부탁 기록 {len(sent_before)} → {len(sent_after)}'])
 
     bad = out / 'bad-reply'
     shutil.copytree(folder, bad, ignore=shutil.ignore_patterns('output'))
-    write(bad, {'app/features/questions.md': questions_of((1, 2))})
+    write(bad, {'app/features/questions.md': questions_of((1, 2)), 'app/features/expected.csv': only_numbers(A.expected_csv(practical), (1, 2))})
     _, not_json, _ = draft_with(bad, '```json\n{"클래스": [{"이름": "Asset",}]\n```', ok=False)
     book.check('5 JSON으로 읽히지 않는 답 → 까닭과 받은 답의 자리', 'JSON으로 읽지 못했어요' in not_json and 'output/model_responses/' in not_json, lines_with(not_json, 'JSON')[:2])
-    write(bad, {'app/features/questions.md': questions_of((1,))})
+    write(bad, {'app/features/questions.md': questions_of((1,)), 'app/features/expected.csv': only_numbers(A.expected_csv(practical), (1,))})
     missing = json.loads(reply_of(A.schema(), fence=False))
     del missing['관계']
     _, no_group, _ = draft_with(bad, json.dumps(missing, ensure_ascii=False), ok=False)
     book.check('5 「관계」 묶음 빠진 답 → 그 묶음을 짚음', '「관계」 묶음이 없어요' in no_group, lines_with(no_group, '묶음')[:2])
+    # 맞는 답 표가 꼴을 어기면 수업 모델에 보내기 전에 멈춘다 — 시험 ③에서 Codex가 쓴 세 꼴(물을_값에 답의 값을 붙임 · 물을_값과 답 사이 쉼표를 뺌 — v110,
+    # 물을_값에 「- 」 줄 글 전체 — v111)
+    full_expected = A.expected_csv(practical)
+    tagged = re.sub(r'^1,(HYD-\d+),([^|,]+)', lambda m: f'1,{m.group(1)} {m.group(2).strip()},{m.group(2)}', full_expected, flags=re.M)
+    joined = re.sub(r'^2,([^,]+),', r'2,\1|', full_expected, count=1, flags=re.M)
+    first_ask = A.DD.ASK_LINES[3][0]      # 「커플링 탄성체는 어느 설비의 …」 — 물을 값 「커플링 탄성체」 자리에 줄 글 전체
+    whole = re.sub(rf'^3,{re.escape(A.VALUES[3][0])},', lambda m: f'3,"{first_ask}",', full_expected, flags=re.M)
+    sent_before = sorted((bad / 'output/model_requests').glob('*.md'))
+    write(bad, {'app/features/questions.md': A.questions_md(practical), 'app/features/expected.csv': tagged})
+    keys = run(bad, 'run.py', 'draft', '--no-open', ok=False)
+    write(bad, {'app/features/expected.csv': joined})
+    comma = run(bad, 'run.py', 'draft', '--no-open', ok=False)
+    write(bad, {'app/features/expected.csv': whole})
+    sentence = run(bad, 'run.py', 'draft', '--no-open', ok=False)
+    book.check('5 꼴을 어긴 맞는 답 표(물을_값에 답의 값 · 칸 사이 쉼표 빠짐 · 물을_값에 물을 말 전체) → 보내기 전에 그 자리를 짚음',
+               all('보내기 전에 고칠 곳' in o for o in (keys, comma, sentence)) and '질문 1 — 물을 말 2줄' in keys and '칸 사이 쉼표가 빠져' in comma
+               and '물을 말 전체를 적었어요' in sentence and sorted((bad / 'output/model_requests').glob('*.md')) == sent_before,
+               lines_with(keys, '질문 1 —') + lines_with(comma, '머리 줄은')[:1] + lines_with(sentence, '질문 3 ·')[:1])
+    # 답 길이 한도에서 잘린 답(finish_reason length — 수업 모델은 생각하는 몫까지 한도에 센다)은 표로 옮기려 하지 않고 잘렸다고 멈춘다
+    write(bad, {'app/features/questions.md': questions_of((1,)), 'app/features/expected.csv': only_numbers(A.expected_csv(practical), (1,)),
+                'app/features/criteria.md': A.CRITERIA + '- 잘린 답 시험 줄\n'})
+    _, _, cut_digest = draft_with(bad, reply_of(A.schema(), fence=False))
+    record = next(p for p in (bad / 'output/model_responses').glob('*.json')
+                  if json.loads(p.read_text(encoding='utf-8')).get('request_hash') == cut_digest)
+    data = json.loads(record.read_text(encoding='utf-8'))
+    record.write_text(json.dumps(dict(data, finish_reason='length'), ensure_ascii=False, indent=2), encoding='utf-8')
+    cut = run(bad, 'run.py', 'draft', '--no-open', ok=False)
+    book.check('5 길이 한도에서 잘린 답 → 표로 옮기지 않고 잘렸다고 멈춤', '길이 한도에서 잘려' in cut and '꼴이 아니에요' not in cut, lines_with(cut, '잘려')[:2])
 
     other = out / 'variant'
     shutil.copytree(folder, other, ignore=shutil.ignore_patterns('output'))

@@ -1,5 +1,5 @@
 """2회차 그래프 랩(07)을 가이드의 부탁 글 · 명령 · Browser 쿼리 그대로 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③. 영상_실습 길 13대로 녹화 전에
-이 한 바퀴의 Codex 답 · 터미널 출력으로 대본을 쓴다. 실전반 ZIP이면 끝 단계(08)까지 간다. 수업 모델은 부르지 않는다(07 기능은 LLM을 쓰지 않는다).
+이 한 바퀴의 Codex 답 · 터미널 출력으로 대본을 쓴다. 실전반 ZIP이면 끝 단계(10)까지 간다. 수업 모델은 부르지 않는다(07 기능은 LLM을 쓰지 않는다).
 설계 랩 판은 session2_guide_requests_trial.py(ZIP 풀기 · 턴 보내기 · 바뀐 파일 · 명령은 그 파일의 것을 쓴다).
 
 강사처럼: 부탁을 보내고(rehearsal_turn.sh), 자기 터미널에서 python run.py …를 돌리고(학생 조건), 가이드가 Browser에 치게 하는 쿼리를 그대로 랩 DB에 보낸다
@@ -14,6 +14,7 @@ from pathlib import Path
 import argparse
 import html
 import json
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -29,15 +30,21 @@ import session2_guide_requests_trial as GR      # noqa: E402 — ZIP 풀기 · �
 NEW, GO = 'new', 'resume'
 CREATE, MERGE = "CREATE (:Asset {id: 'HYD-01'})", "MERGE (:Asset {id: 'HYD-01'})"
 # 가이드가 Browser에 치게 하는 쿼리 — 가이드 글과 같은지 시작할 때 본다(다르면 멈춘다)
-BROWSER = {'04': [CREATE, MERGE, 'MATCH (a:Asset) RETURN count(a)'],
-           '05': ["MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:HAS_SENSOR]->(s:Sensor) RETURN a, r1, c, r2, s",
+BROWSER = {'05': [CREATE, MERGE, 'MATCH (a:Asset) RETURN count(a)'],
+           '07': ["MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:HAS_SENSOR]->(s:Sensor) RETURN a, r1, c, r2, s",
                   'MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType',
                   "MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c"]}
-PATH = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'MAPPING', NEW)),
-        ('04', ('run', 'load')), ('04', ('counts', '넣은 뒤')), ('04', ('browser',)), ('05', ('browser',)),
-        ('06', ('ask', 'QUERIES', GO)), ('06', ('run', 'ask')), ('06', ('questions', (1, 2, 3, 4))),
-        ('07', ('run', 'load')), ('07', ('counts', '다시 넣은 뒤'))]
-UNIT = [('08', ('ask', 'UNIT_Q5', GO)), ('08', ('run', 'add')), ('08', ('counts', '더한 뒤')), ('08', ('run', 'ask')), ('08', ('questions', (1, 2, 3, 4, 5)))]
+MAPPING_FILE = 'app/features/mapping.csv'
+# 04는 식별자 한 줄을 바꿔 넣어 보는 단계 — 넣기 전 검증이 막는 것이 정상이고(끝 코드를 남긴다), 되돌린 매핑 표가 03 끝과 같은지 본다.
+# 06은 코드 한 줄 찾아가기(답의 링크와 가리킨 줄은 turnNN.answer.txt로 본다). 08의 CAUSE는 가이드대로 조건부 — 질문 넷 가운데 참값과 다른 것이 있을 때만 보낸다.
+PATH = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'MAPPING', NEW)), ('03', ('keep', MAPPING_FILE)),
+        ('04', ('ask', 'ID_ONE', GO)), ('04', ('run', 'load')), ('04', ('counts', '바꿔 넣어 본 뒤')), ('04', ('ask', 'ID_BACK', GO)), ('04', ('same', MAPPING_FILE)),
+        ('05', ('run', 'load')), ('05', ('counts', '넣은 뒤')), ('05', ('browser',)), ('06', ('ask', 'FIND', GO)), ('07', ('browser',)),
+        ('08', ('ask', 'QUERIES', GO)), ('08', ('run', 'ask')), ('08', ('questions', (1, 2, 3, 4))), ('08', ('ask_if_differs', 'CAUSE', GO)),
+        ('09', ('run', 'load')), ('09', ('counts', '다시 넣은 뒤'))]
+UNIT_STEP = '10'
+UNIT = [(UNIT_STEP, ('ask', 'UNIT_Q5', GO)), (UNIT_STEP, ('run', 'add')), (UNIT_STEP, ('counts', '더한 뒤')), (UNIT_STEP, ('run', 'ask')),
+        (UNIT_STEP, ('questions', (1, 2, 3, 4, 5)))]
 QUESTIONS = '''import json, sys
 sys.path.insert(0, '.')
 from app.utils import graphlab as G
@@ -83,20 +90,37 @@ def main():
     guide_has_browser_queries(practice)
     want = FT.expected_counts()
     record, summary, n = [], {'과정': '실전반' if practical else '통합반', '제자리': {}, '개수': {'원자료에서 센 수': want}, '질문마다': {}}, 0
+    kept = {}
     try:
         for step, item in PATH + (UNIT if practical else []):
             kind = item[0]
+            if kind == 'ask_if_differs':
+                last = summary['질문마다'].get(step, {})
+                differs = [k for k, v in last.items() if isinstance(v, dict) and v.get('같음') is False] + [f'쿼리 없음 {m}' for m in last.get('쿼리가 없는 질문', [])]
+                if not differs:
+                    record.append({'단계': step, '부탁': item[1], '보내지 않음': '질문 넷 모두 참값과 같음'})
+                    summary['제자리'][f'{step} {item[1]}'] = '보내지 않음 — 질문 넷 모두 참값과 같음'
+                    (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1, default=str) + '\n', encoding='utf-8')
+                    continue
+                summary['다른 질문'] = differs
+                kind, item = 'ask', ('ask',) + item[1:]
             if kind == 'ask':
                 _, name, mode = item
                 n += 1
                 before = GR.snapshot(lab)
                 answer, model = GR.send(lab, out, n, getattr(GL, name)['text'], mode)
-                moved = GR.changed(before, GR.snapshot(lab))
-                record.append({'단계': step, '부탁': name, '대화': mode, '바뀐 랩 파일': moved, '답 앞부분': answer[:600], '모델': model})
+                after = GR.snapshot(lab)
+                moved = GR.changed(before, after)
+                copies = {}      # 그 턴에 바뀐 학생 파일의 사본 — 확인 HTML이 그 화면(매핑 표 · 쿼리 파일)을 싣는다
+                for key in sorted(k for k in after if before.get(k) != after[k] and k.startswith('app/features/')):
+                    copies[key] = f'turn{n:02d}_' + key.replace('/', '__')
+                    shutil.copy(lab / key, out / copies[key])
+                record.append({'단계': step, '부탁': name, '대화': mode, '바뀐 랩 파일': moved, '답 앞부분': answer[:600], '모델': model,
+                               **({'바뀐 파일 사본': copies} if copies else {})})
                 summary['제자리'][f'{step} {name}'] = moved
             elif kind == 'run':
                 code, output = GR.run_lab(lab, *item[1:])
-                record.append({'단계': step, '명령': ' '.join(['python run.py', *item[1:]]), '끝 코드': code, '출력': output.splitlines()[:80]})
+                record.append({'단계': step, '명령': ' '.join(['python run.py', *item[1:]]), '끝 코드': code, '출력': output.splitlines()})      # 자르지 않는다 — 확인 HTML의 터미널 칸이 이 줄을 그대로 싣는다
             elif kind == 'browser':
                 queries = BROWSER[step]
                 found = FT.probe(lab, [(q, {}) for q in queries])
@@ -105,8 +129,15 @@ def main():
             elif kind == 'counts':
                 summary['개수'][item[1]] = FT.counts(lab)
                 record.append({'단계': step, '개수': item[1], '랩 DB': summary['개수'][item[1]]})
+            elif kind == 'keep':
+                kept[item[1]] = (lab / item[1]).read_text(encoding='utf-8-sig')
+            elif kind == 'same':
+                now = (lab / item[1]).read_text(encoding='utf-8-sig')
+                summary['되돌림'] = {item[1]: '같음' if now == kept[item[1]] else '다름'}
+                record.append({'단계': step, '되돌림': item[1], '앞과 같음': now == kept[item[1]],
+                               '다른 줄': sorted(set(now.splitlines()) ^ set(kept[item[1]].splitlines()))})
             elif kind == 'questions':
-                result = question_answers(lab, item[1], A.truth(step == '08'))
+                result = question_answers(lab, item[1], A.truth(step == UNIT_STEP))
                 summary['질문마다'][step] = result
                 record.append({'단계': step, '질문 쿼리': result})
             (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1, default=str) + '\n', encoding='utf-8')

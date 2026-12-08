@@ -1,6 +1,6 @@
 """2회차 기능 랩(설계 랩 06-2 · 그래프 랩 07)의 강사 참조 — 한 곳에만 둔다.
 
-- 06-2 강사 완성본(shipped_06_2): 스키마 초안 기능(draft_schema.py) · 기준(criteria.md) · 질문 목록(questions.md) · 기대 답(expected.csv)과,
+- 06-2 강사 완성본(shipped_06_2): 스키마 초안 기능(draft_schema.py) · 기준(criteria.md) · 질문 목록(questions.md) · 맞는 답(expected.csv)과,
   그 기능이 뽑은 스키마 표 넷. 07 ZIP이 이것을 「06-2에서 받은 것」으로 받아 시작한다(07은 06-2가 낸 바로 그 스키마로 시작 — 흐름 1절).
   녹화 전 판: 스키마 표는 강사가 손으로 쓴 맞는 판이다. 06-2 녹화 뒤에는 녹화에서 Codex가 지은 파일과 그 실행 결과(output/schema/)로 이 글을 바꾼다.
 - 07 강사 답(answers_07): 매핑 표 · 질문 쿼리 — 강사 참조 시험만 쓴다. 학생 ZIP에는 넣지 않는다(코딩랩 K-4).
@@ -17,11 +17,12 @@ import data_session2_design as DD      # noqa: E402
 
 VALUES = {1: ('HYD-01', 'HYD-04'), 2: ('유온', '토출 압력'), 3: ('커플링 탄성체', '펌프 축 씰 키트(고온형 FKM)'), 4: ('2020-01-01', '2021-01-01'),
           5: DD.NEW_VALUES}
-QUESTIONS = {1: '어느 설비의 어느 구성 요소에 어떤 센서가 붙어 있는가.',
-             2: '같은 것을 재는 센서를 설비끼리 모아, 설비 모델과 함께 정상값과 한계(상한인지 하한인지까지)를 견줄 수 있는가.',
-             3: '어느 부품을 어느 설비의 어느 구성 요소가 함께 쓰는가. 품번만이 아니라 품명으로도 알고 싶다.',
+QUESTIONS = {**dict(enumerate(DD.MEMO_QUESTIONS, 1)),      # 1~3은 현장 메모 끝의 보전팀 질문 그대로(06-2 질문 목록이 처음부터 담는 글)
              4: '어느 날보다 먼저 설치한 설비에서 한계가 적혀 있는 센서와 그 한계(상한인지 하한인지까지)는 무엇인가.',
              5: DD.NEW_QUESTION}
+# 질문마다 그래프한테 물을 말 — 1~3은 랩이 처음부터 담는 줄, 4 · 5는 06-2 강사가 더한 몫
+ASK_LINES = {**DD.ASK_LINES, 4: ('2020년 1월 1일 전에 설치한 설비', '2021년 1월 1일 전에 설치한 설비'),
+             5: ('공기로 식히는 1호기(HYD-01)', '물로 식히는 8호기(HYD-08)')}
 
 
 def numbers(practical):
@@ -32,20 +33,12 @@ def numbers(practical):
 DRAFT_SCHEMA = '''"""스키마 초안을 내는 기능 — 수업 모델에 보낼 부탁을 만든다(python run.py draft가 make_request를 부른다).
 
 data 폴더의 표마다 칸 이름 · 줄 수 · 앞 다섯 줄만 모으고(표가 커져도 쓸 수 있게 원자료를 통째로 보내지 않는다),
-questions.md의 질문과 criteria.md의 기준을 붙여, run.py 맨 위 설명에 적힌 스키마 표 꼴(JSON)로 답해 달라고 부탁한다.
+questions.md의 질문과 criteria.md의 기준을 붙인다. 답의 꼴(JSON)은 미리 들어 있는 코드가 이 부탁 끝에 그대로 붙여 보낸다.
 """
 import csv
 from pathlib import Path
 
 SAMPLE_ROWS = 5      # 표마다 보낼 앞 줄 수
-
-ANSWER_FORM = """{
-  "클래스": [{"이름": "클래스 이름", "의미": "어떤 대상이 들어가는지 한 문장", "식별자": "인스턴스 하나만 가리키는 값(속성 하나나 여럿의 짝)", "까닭": "그렇게 정한 까닭"}],
-  "속성": [{"클래스": "클래스 이름", "이름": "속성 이름", "자료형": "글자 · 수 · 날짜 가운데 하나", "필수": "예 또는 아니오", "까닭": "그렇게 정한 까닭"}],
-  "관계": [{"이름": "관계 이름", "시작": "시작 클래스", "종료": "종료 클래스", "카디널리티": "1:1 · 1:N · N:1 · N:M 가운데 하나", "까닭": "그렇게 정한 까닭"}],
-  "질문": [{"번호": 1, "출발": "물을 값과 견줄 클래스.속성(앞뒤를 견주면 뒤에 < 나 >)", "따라갈_관계": ["출발에서 답까지 따라갈 관계 이름"],
-           "조건": ["더 거는 조건 — 클래스.속성 있음 · 클래스.속성 = 값"], "볼_것": ["답으로 볼 클래스.속성"]}]
-}"""
 
 
 def table_summary(path):
@@ -64,8 +57,7 @@ def make_request(data_folder, features_folder):
     criteria = (Path(features_folder) / 'criteria.md').read_text(encoding='utf-8')
     system = '너는 표로 된 원자료와 질문을 받아 온톨로지 스키마 초안을 짜는 도우미다. 답은 정한 꼴의 JSON 하나로만 한다.'
     user = (f'아래 질문에 답할 수 있는 지식 그래프의 스키마 초안을 짜 줘.\\n\\n## 질문\\n{questions}\\n\\n## 기준\\n{criteria}\\n\\n'
-            f'## 원자료 — 표마다 줄 수, 칸 이름, 앞 몇 줄(전체가 아니다)\\n{tables}\\n\\n'
-            f'## 답의 꼴\\n아래 꼴의 JSON 하나로만 답해 줘. "질문"에는 질문마다 하나씩, 스키마에서 그 질문의 답을 찾아갈 길을 적어 줘.\\n{ANSWER_FORM}')
+            f'## 원자료 — 표마다 줄 수, 칸 이름, 앞 몇 줄(전체가 아니다)\\n{tables}')
     return [{'role': 'system', 'content': system}, {'role': 'user', 'content': user}]
 '''
 
@@ -78,9 +70,8 @@ CRITERIA = '''# 스키마 초안을 낼 때 수업 모델에게 줄 기준 — �
 - 이름은 그래프 DB 관례대로 짓는다 — 클래스는 대문자로 시작하는 영어 낱말, 관계는 HAS_COMPONENT처럼 대문자와 밑줄, 속성은 소문자로 시작하는 영어.
 '''
 
-QUESTIONS_HEAD = '# 질문마다 한 줄 — 「1. 질문 글」처럼 번호를 붙여 적는다'
-EXPECTED_HEAD = ('# 기대 답 하나마다 한 줄 — 번호: 질문 번호 · 물을_값: 그 질문의 물을 값 하나 · 답: 답 하나의 값들(원자료 글자 그대로, 여럿이면 |로 이음) · '
-                 '근거: 그 답을 찾은 파일과 그 줄을 찾을 수 있는 값')
+QUESTIONS_HEAD = DD.QUESTIONS_HEAD
+EXPECTED_HEAD = DD.EXPECTED_HEAD      # 맞는 답 표 맨 위 두 줄 — 한 곳(data_session2_design)
 
 SCHEMA = {
     'classes.csv': '''클래스,의미,식별자,까닭
@@ -125,11 +116,11 @@ def schema(practical=False):
 
 
 def questions_md(practical=False):
-    return QUESTIONS_HEAD + '\n' + ''.join(f'{n}. {QUESTIONS[n]}\n' for n in numbers(practical))
+    return DD.questions_md([(QUESTIONS[n], ASK_LINES[n]) for n in numbers(practical)])
 
 
 def tables(practical):
-    """{표 이름: [{칸: 값}]} — 실전반은 나중에 받은 새 설비 줄을 표 뒤에 잇는다(06-2 덧붙임이 그 줄까지 기대 답을 찾았다)."""
+    """{표 이름: [{칸: 값}]} — 실전반은 나중에 받은 새 설비 줄을 표 뒤에 잇는다(06-2 덧붙임이 그 줄까지 맞는 답을 찾았다)."""
     out = {name: list(csv.DictReader(io.StringIO(text))) for name, text in DD.texts().items() if name.endswith('.csv')}
     if practical:
         for name, text in DD.new_unit_texts().items():
@@ -187,7 +178,8 @@ def shipped_06_2(practical=False):
 # ───────────── 07 강사 답 — 시험만 쓴다(학생 ZIP에 넣지 않는다) ─────────────
 MAPPING_HEAD = ('# 스키마의 클래스마다 식별자 한 줄 · 속성마다 한 줄 · 관계마다 한 줄(스키마에 없는 열은 적지 않는다) — 대상: 클래스.id(식별자) · 클래스.속성 · 관계 이름 / '
                 '원자료_표: 한 줄이 인스턴스(관계면 연결) 하나가 되는 data/의 표 / '
-                '원자료_열: 값이 오는 열(식별자는 여럿이면 +로 잇고, 관계는 시작 쪽 열 → 종료 쪽 열, 같은 열을 여러 줄에 써도 된다) / 까닭: 그렇게 정한 까닭')
+                '원자료_열: 값이 오는 열(식별자는 스키마의 클래스 표에 적힌 대로 짓고 여럿이면 +로 잇는다. 관계는 시작 쪽 열 → 종료 쪽 열이고, 양쪽은 그 끝 클래스의 식별자와 같은 꼴 · '
+                '같은 열을 여러 줄에 써도 된다) / 까닭: 그렇게 정한 까닭')
 MAPPING = '''대상,원자료_표,원자료_열,까닭
 Asset.id,equipment.csv,설비코드,설비마다 하나라 설비코드로 가리킨다
 Asset.code,equipment.csv,설비코드,
@@ -211,7 +203,9 @@ HAS_MODEL,equipment.csv,설비코드 → 모델,설비 표 한 줄이 설비와 
 USES_PART,components.csv,설비코드 + 구성요소 → 교체부품,구성 요소 표의 교체부품이 품번이다
 '''
 PRACTICAL_MAPPING = 'Component.group,components.csv,계통,\n'
-QUERIES_HEAD = '// 질문마다 「// 질문 1」 같은 줄 아래 쿼리 하나를 적는다 — 물을 값은 $value로 받는다(python run.py ask가 expected.csv의 물을 값을 넘긴다) · 쿼리 끝은 ;'
+QUERIES_HEAD = ('// 질문마다 「// 질문 1」 같은 줄 아래 쿼리 하나를 적는다 — 물을 값은 $value로 받는다(python run.py ask가 expected.csv의 물을 값을 넘긴다) · '
+                '레이블 · 관계 이름 · 화살표 방향과 답할 길은 data/model/의 스키마 그대로(다르면 아무것도 안 나온다) · 돌려줄 값은 expected.csv 답의 차례대로 · '
+                '날짜 속성은 날짜끼리 견준다(글자와 견주면 아무것도 안 나온다) · 쿼리 끝은 ;')
 QUERIES = '''// 질문 1 — 설비에서 구성 요소를 거쳐 센서로
 MATCH (a:Asset {code: $value})-[:HAS_COMPONENT]->(c:Component)-[:HAS_SENSOR]->(s:Sensor)
 RETURN c.name, s.tag;
@@ -257,3 +251,13 @@ def norm(value):
 def truth(practical=False):
     """{(질문 번호, 물을 값): 정렬한 답 줄들(값마다 norm)} — 시험이 랩이 낸 답과 뜻으로 견준다."""
     return {k: sorted(tuple(sorted(norm(v) for v in values)) for values, _ in found) for k, found in raw_answers(practical).items()}
+
+
+def sensor_aka(practical=False):
+    """{norm(태그): {norm(센서명) …}} — 학생의 AI가 맞는 답 표에 센서를 태그(TS1) 대신 이름(유온 센서)으로 적어도 같은 센서다.
+    참값은 센서를 태그로 적으므로, 맞는 답 표를 뜻으로 견주는 시험(session2_guide_requests_trial.compare)이 이것으로 이름도 받는다 —
+    v116 실전 시험에서 Codex가 질문 5를 센서 이름으로 적어, 같은 센서인데 「뜻이 같음」이 거짓으로 나왔다."""
+    out = {}
+    for s in tables(practical)['sensors.csv']:
+        out.setdefault(norm(s['태그']), set()).add(norm(s['센서명']))
+    return out

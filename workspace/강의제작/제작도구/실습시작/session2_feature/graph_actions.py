@@ -40,7 +40,7 @@ def db(args):
 
 
 def prepared(extra=None):
-    """(Bound, Graph) — 스키마와 매핑 표로 엮은 것. 넣기 전 검사에 걸리면 그 목록과 실마리를 보이고 멈춘다."""
+    """(Bound, Graph) — 스키마와 매핑 표로 엮은 것. 넣기 전 검증에 걸리면 그 목록과 실마리를 보이고 멈춘다."""
     bound = M.bind(current_schema(), data_tables())
     return bound, M.build(bound, extra)
 
@@ -61,7 +61,7 @@ def load(_):
     try:
         bound, graph = prepared()
     except Stop as stop:
-        show.problems(stop.problems, '넣기 전 검사 — 넣지 않았어요')
+        show.problems(stop.problems, '넣기 전 검증 — 넣지 않았어요')
         if getattr(stop, 'notes', None):
             show.problems(stop.notes, '걸린 까닭을 찾는 실마리')
         return 1
@@ -102,7 +102,7 @@ def ask(_):
         show.say(f'「// 질문 N」 줄보다 위에 적은 쿼리 {len(found[None])}개는 보내지 않았어요.')
     left = sorted({n for n, _ in expected if n not in found})
     if left:
-        show.say(f'기대 답에는 있는데 쿼리가 없는 질문: {", ".join(map(str, left))}')
+        show.say(f'맞는 답에는 있는데 쿼리가 없는 질문: {", ".join(map(str, left))}')
     if READ_NOTES:
         show.problems(READ_NOTES, '알아 둘 것')
     return 0

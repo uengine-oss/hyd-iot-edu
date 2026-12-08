@@ -12,10 +12,10 @@ def add(_):
     if not extra:
         raise Stop([Problem('나중에 받은 표가 없어요', f'{rel(NEW_UNIT)}에 표(.csv)가 없어요.')])
     try:
-        bound, base = prepared()
-        _, both = prepared(extra)
+        bound = M.bind(current_schema(), data_tables())      # 엮기는 한 번 — 스키마를 두 번 읽으면 「[넣는 스키마]」 줄이 두 번 찍혔다
+        base, both = M.build(bound), M.build(bound, extra)
     except Stop as stop:
-        show.problems(stop.problems, '넣기 전 검사 — 넣지 않았어요')
+        show.problems(stop.problems, '넣기 전 검증 — 넣지 않았어요')
         if getattr(stop, 'notes', None):
             show.problems(stop.notes, '걸린 까닭을 찾는 실마리')
         return 1

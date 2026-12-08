@@ -27,7 +27,7 @@ FILES = {
 }
 NEEDED = {'classes.csv': ['클래스', '식별자'], 'properties.csv': ['클래스', '속성', '자료형', '필수'],
           'relations.csv': ['관계', '시작', '종료', '카디널리티'], 'paths.csv': ['번호', '출발', '볼_것']}
-# 수업 모델의 답(JSON) — 묶음 이름 → (표, {답의 칸: 표의 칸}). 꼴의 정본은 run.py 맨 위 설명이다.
+# 수업 모델의 답(JSON) — 묶음 이름 → (표, {답의 칸: 표의 칸}). 꼴의 정본은 draft.py의 ANSWER_FORMAT이다(부탁 끝에 그대로 붙는다).
 REPLY = {'클래스': ('classes.csv', {'이름': '클래스', '의미': '의미', '식별자': '식별자', '까닭': '까닭'}),
          '속성': ('properties.csv', {'클래스': '클래스', '이름': '속성', '자료형': '자료형', '필수': '필수', '까닭': '까닭'}),
          '관계': ('relations.csv', {'이름': '관계', '시작': '시작', '종료': '종료', '카디널리티': '카디널리티', '까닭': '까닭'}),
@@ -105,7 +105,7 @@ def reply_object(text, where):
     start, end = text.find('{'), text.rfind('}')
     if start < 0 or end < start:
         raise Stop([Problem('답이 정한 꼴이 아니에요', f'수업 모델의 답에 JSON({{ … }})이 없어요. 답 글은 {where}에 있어요. '
-                            '부탁 글이 답의 꼴(run.py 맨 위 설명)을 분명히 말하는지 봅니다.')])
+                            '답의 꼴은 부탁 끝에 붙여 보냈으니, 기준(criteria.md)이나 부탁의 다른 말이 그 꼴과 부딪히는지 봅니다.')])
     try:
         value = json.loads(text[start:end + 1])
     except json.JSONDecodeError as e:
@@ -435,6 +435,25 @@ def read_questions(path):
             raise Stop([Problem('질문 번호가 겹쳐요', f'{rel(path)}에 질문 {number}번이 두 번 있어요.', [seen[number], f'{rel(path)}:{n}'])])
         seen[number] = f'{rel(path)}:{n}'
         out.append((number, m.group(2).strip(), f'{rel(path)}:{n}'))
+    return out
+
+
+ASK_LINE = re.compile(r'^\s*[-*]\s+(\S.*)$')
+
+
+def read_asks(path):
+    """질문 목록 → {질문 번호: [(그 질문 아래 「- 」 줄의 자리, 그 줄 글)]} — 「- 」 줄은 그 질문을 값만 바꿔 실제로 물을 말이고, 줄마다 물을 값이 하나다."""
+    path = Path(path)
+    out, number = {}, None
+    for n, line in enumerate(read_text(path).splitlines(), 1):
+        if line.lstrip().startswith('#'):
+            continue
+        m = QUESTION_LINE.match(line)
+        if m:
+            number = int(m.group(1))
+            out.setdefault(number, [])
+        elif number is not None and (a := ASK_LINE.match(line)):
+            out[number].append((f'{rel(path)}:{n}', a.group(1).strip()))
     return out
 
 
