@@ -159,7 +159,14 @@ export async function 결과보이기(c, ctx, s, o = {}) {
   if ((o.at === 'top' ? Math.abs(Y - lo) < 30 : Y >= lo && Y <= hi) || (stuck && Y >= 0 && Y + H <= r.vh)) return r;
   if (stuck) stop(ctx, '결과 화면을 굴려도 대상이 화면 안에 다 들어오지 않음(높이 ' + Math.round(H) + 'px) — ' + JSON.stringify(s));
   last = r.top; await c.clearEmph();
-  await c.serial(() => ctx.p.mouse.wheel(0, Math.max(-600, Math.min(600, Y - want)))); await ctx.sleep(450);
+  await c.serial(() => ctx.p.mouse.wheel(0, Math.max(-600, Math.min(600, Y - want))));
+  // 휠이 화면을 굴리기까지 0.3~0.6초 걸린다(2026-12-08 실측 — 바쁘면 더). 정해 둔 시간만 기다리면 아직 안 굴러간 것을 「더 안 굴러감」으로 본다 — 움직일 때까지(2초까지) 보고, 움직였으면 멎은 뒤 잰다
+  for (let t = 0, prev = r.top; t < 40; t++) {
+   await ctx.sleep(50);
+   const y = await c.serial(() => ctx.p.evaluate(() => scrollY));
+   if (Math.abs(y - r.top) >= 1 && Math.abs(y - prev) < 1) break;   // 움직였고 50ms 동안 그대로
+   prev = y;
+  }
  }
  stop(ctx, '결과 화면에서 대상이 자리를 잡지 못함 — ' + JSON.stringify(s));
 }

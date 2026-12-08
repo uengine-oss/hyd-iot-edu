@@ -25,7 +25,8 @@
 //   「### 그림 <이름>」 아래 「- 정의: <모듈>#<경로>」 — 펜 그림 정의 {id, board, items}(꼴은 draw.mjs). 정의는 모듈 한 곳에 두고 단계표 · 넘김그림.mjs · 그림검사.mjs가 같은 이름으로 부른다.
 //   「### 구간 <접두>-<두 자리>[글자]」 — 큐 파일의 segment(<구간>.mjs)와 같은 이름. 그 아래 머리 줄 「- 페이지: 0 | 1」(기본 0 웹 VS Code · 1 결과 화면) ·
 //     「- 결과 화면: 「제목 앞머리」」(결과 화면을 처음 여는 페이지 1 구간 — 녹화 전에 연다) · 「- 그림 화면: <1920×1080 그림의 절대 경로>」(웹 VS Code 밖의 화면 위에
-//     펜 그림 · 글상자를 그리는 페이지 1 구간 — 녹화 전에 둘째 페이지에 그 그림을 가득 띄운다, lab-common imageView. 16:9가 아니면 멈춘다) · 「- 시작: 탭 없음 | 탭 a, b · 터미널 닫힘 | 열림 · 탐색기 a, b · output 없음 | 있음」
+//     펜 그림 · 글상자를 그리는 페이지 1 구간 — 녹화 전에 둘째 페이지에 그 그림을 가득 띄운다, lab-common imageView. 16:9가 아니면 멈춘다) · 「- Browser 화면: 열기」(Neo4j Browser를
+//     처음 여는 페이지 1 구간 — 녹화 전에 둘째 페이지를 그 랩 폴더 연결 파일의 Browser 주소로 새로 열어 연결 창에서 시작한다. 결과 화면 · 그림 화면과 함께 쓰지 않는다) · 「- 시작: 탭 없음 | 탭 a, b · 터미널 닫힘 | 열림 · 탐색기 a, b · output 없음 | 있음」
 //     (녹화 전에 화면을 재고 다르면 멈춘다) · 「- 화살표: x, y」(앞 구간을 주지 않을 때 화살표 자리, CSS px) · 「- 다음: …」 ·
 //     「- 녹화 전 그림: <그림> <칸 …>[ · 고리 <칸>][ · 덧긋기 <획>]」 · 「- 녹화 전 글상자: <이름>」(앞 구간 끝에 떠 있던 것을 긋는 움직임 없이 다시 띄운다 — 조작 기록 밖) ·
 //     「- 앞 부탁: <큐>」(앞 구간에서 그 큐가 보낸 부탁의 답을 이 구간의 답 기다림이 잇는다 — 기다리는 동안 명령 · 결과 화면을 다녀온 뒤) ·
@@ -41,6 +42,10 @@
 //     lab-common askAlong) · 그림 그리기 <그림> <칸 …>(말에 맞춰 한 획씩) · 그림 띄우기 <그림> [<칸 …>](긋는 움직임 없이, 없으면 전부) · 그림 고리 <그림> <칸>(「지금 여기」 동그라미 — 앞 고리 · 덧긋기를 지운다,
 //     모양 칸 「이어서」면 둔다) · 그림 덧긋기 <그림> <획>(그은 획을 빨갛게 — 모양 칸 「이어서」는 고리와 같다) · 그림 지우기 <그림> <칸 …> · 그림 걷기 <그림> ·
 //     옆 굴리기 <Codex 답 대상> · 표 <Codex 답 대상>(답 칸보다 넓은 표를 그 표 위에서 옆으로 굴려 대상 칸을 들인다) · 옆 되돌리기 표 <Codex 답 대상>(왼쪽 끝으로 — 구간 끝은 늘 옆 굴림 0) ·
+//     Neo4j Browser(페이지 1, 둘째 페이지가 Browser일 때만 — 브라우저조작.mjs): Browser 연결(Connect) · Browser 넣기 <절>-<몇째>(학생 가이드의 「Neo4j Browser 입력 칸」 글) |
+//     파일 <랩 폴더 기준 경로> 「표지 줄」(그 줄 다음부터 빈 줄 · 다음 // 줄 앞까지, 앞머리 // 줄은 건너뜀 — 녹화 때 읽는다) | 「쿼리」(Ctrl+A 뒤 한 번에 넣는다) ·
+//     Browser 되부르기(빈 입력칸에서 위 화살표 — 이 판 Browser는 실행하면 입력칸을 비우므로 물을 값을 바꿔 다시 물을 때 고치기 앞에 둔다) · Browser 고치기 「옛 글」 「새 글」(끌어 골라 바꿔 친다) ·
+//     Browser 실행(실행 단추 — 맨 위에 새 결과 카드가 설 때까지) ·
 //     쉼 <ms> · 말(조작 없이 말만 하는 큐). 큐 밖에서 도는 단계(큐 · 구절 칸을 비운다): 답 기다림 [기다림 말 큐 …](보낸 부탁의 답이 다 설 때까지) ·
 //     터미널 기다림 「뜰 글」 [기다림 말 큐 …] [N초](앞 엔터로 친 명령이 오래 걸릴 때 — 말 없는 기다림을 합칠 때 줄인다, 기본 420초) · 구간 끝(마지막 줄 — 말 끝과 구간 끝을 적고 남은 강조 · 그림 · 글상자를 걷는다.
 //     없으면 녹화 제어가 끝을 적고, 그림 · 글상자가 떠 있으면 멈춘다).
@@ -48,7 +53,8 @@
 //     답이 늦을 때만 하는 말은 답 기다림 · 터미널 기다림의 대상에 적는다(녹화는 하지 않고 닻에 남긴다 — 조작을 붙일 수 없다).
 //   짚을 대상: 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」(오른쪽 칸 위의 보기 탭 — Chat · Codex) · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 ·
 //     글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름(aria-label)」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] ·
-//     결과 칸 「제목 h3에 든 글」 [「CSS」] · 결과 카드 「카드 제목」 [「CSS」](결과 화면 대상은 화면 밖이면 굴려 들인다). 모양 칸은 「 · 」로 이은 낱말: 띠 | 밑줄 | 테두리 | 동그라미(하나) · 흐리게 ·
+//     결과 칸 「제목 h3에 든 글」 [「CSS」] · 결과 카드 「카드 제목」 [「CSS」](결과 화면 대상은 화면 밖이면 굴려 들인다) · Browser 입력칸 | 실행 단추 | 연결 단추 | 그림 ·
+//     Browser 결과 [「든 글」](맨 위 카드, 든 글을 주면 그 글을 품은 가장 작은 요소 — Browser 대상에는 조각 · 흐리게 · 굴리지 않고를 쓰지 않는다). 모양 칸은 「 · 」로 이은 낱말: 띠 | 밑줄 | 테두리 | 동그라미(하나) · 흐리게 ·
 //     이어서(앞 강조를 남긴다) · 화살표 없이 · 화살표 접기칸(탐색기 대상 — 경로 툴팁을 피해 접기 화살표 칸에) · 화살표 줄머리(편집기 줄 — 줄 번호 칸 옆에) · 조각 「줄 안의 글」 ·
 //     굴리지 않고(Codex 답 · 결과 화면 대상 — 들이지 않고 그 자리) · 자리 <0~1>(Codex 답 대상을 보이는 칸의 위에서 그 높이쯤에 들인다, 기본 0.3).
 //   짚기 줄은 녹화 때 c.emph를 한다 — 화살표가 그 대상 옆으로 가고(영상 V-14 「커서는 짚을 대상에 미리 가 있고」), 강조는 화면에 그리지 않고 다시 그릴 값만 남는다(얹기가 그린다).
@@ -61,7 +67,8 @@
 //     견준다 — 장이 바뀌면 영상 V-5의 편집점이라 화면은 되살리지 않고 그 장의 시작(랩 파일 · 열린 결과 화면 · 「- 시작:」 확인)만 맞춘다. 둘째 페이지 F5 구간은 앞 둘째 페이지 구간이 끝난
 //     옛 결과 화면을 띄운다. 랩 DB(「- 랩 DB:」가 없음이 아닐 때)는 앞 구간이 끝난 단계(표에서 그 구간까지 친 단계 명령 — 기록과 다르면 멈춤)로 맞춘다: 이 구간이 단계를 바꾸거나 랩 DB가
 //     살아 있지 않거나 STEPS_REBUILD=1이면 컨테이너(라벨이 연결 파일과 같을 때만)를 지우고 그 단계까지 python run.py <할 일> --no-open을 녹화 밖에서 친다(07 wg-state.mjs와 같다).
-//     Codex 대화는 되살리지 않는다(입력칸에 남은 글은 멈춤).
+//     Codex 대화는 되살리지 않는다(입력칸에 남은 글은 멈춤). Neo4j Browser를 이어 쓰는 구간은 되살리지 않고(결과 카드는 쿼리를 차례로 다시 돌려야 쌓인다 — 멈춤),
+//     Browser를 여는 구간은 랩 파일 · 랩 DB만 되살린 뒤 Browser를 새로 연다.
 // ── 두 길(한 구간 안에서 섞으면 몇째 줄이 비었는지 대며 멈춘다) ──
 //   대본 뒤(큐 · 구절이 다 찼다): 큐마다 ctx.say(큐, …, {at: 첫 구절}), 다음 구절은 atPhrase — 구간 모듈로 찍은 것과 같은 닻이 남는다.
 //   대본 전(큐 · 구절이 다 비었다 — 초안으로 바로 찍을 때): 줄(과 〃 · (말 끝)으로 붙은 줄, 같은 부탁의 조각 줄)마다 자리 큐 <구간>-s<번호>(글 「⟦번호⟧」)로 찍는다.
@@ -79,6 +86,7 @@ import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait
  pre, fold, openFile, closeTab, twistie, label, tabName, lineNo, lines, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, 말시각읽기} from './segs/lab-common.mjs';
 import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 옆굴리기, 옆되돌리기, 결과짚기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 실행끝기다림} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
+import {Browser열기, Browser연결, Browser넣기, Browser되부르기, Browser고치기, Browser실행, Browser짚기, Browser페이지} from './브라우저조작.mjs';
 import {pathToFileURL} from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
@@ -159,10 +167,12 @@ function 짚기대상(s) {
  if ((m = /^결과 행 「([^」]+)」(?: 칸 (\d+))?$/.exec(s))) return {where: '결과 행', text: m[1], n: m[2] == null ? null : Number(m[2])};
  if ((m = /^그림 칸 (\S+)$/.exec(s))) return {where: '그림 칸', id: m[1]};
  if (b === 'Codex 단추' && q.length === 1) return {where: 'Codex 단추', label: q[0]};
+ if (['Browser 입력칸', 'Browser 실행 단추', 'Browser 연결 단추', 'Browser 그림'].includes(b) && !q.length) return {where: 'Browser', spec: {kind: b.slice(8)}};
+ if (b === 'Browser 결과' && q.length <= 1) return {where: 'Browser', spec: {kind: '결과', ...(q.length ? {has: q[0]} : {})}};
  if (b.startsWith('Codex 답')) return {where: 'Codex 답', find: 답대상(s)};
  if ((m = /^결과 (머리|칸|카드)(?: |$)/.exec(s))) { const need = m[1] === '머리' ? 0 : 1; if (q.length < need || q.length > need + 1 || bare(s) !== '결과 ' + m[1]) throw '결과 ' + m[1] + (need ? ' 「' + (m[1] === '칸' ? '제목 h3에 든 글' : '카드 제목') + '」' : '') + ' [「CSS」]'; return {where: '결과', spec: {...(m[1] === '머리' ? {top: true} : m[1] === '칸' ? {sec: q[0]} : {card: q[0]}), ...(q[need] != null ? {css: q[need]} : {})}}; }
  if ((m = /^탐색기 (.+)$/.exec(s)) && !['칸', '머리'].includes(m[1])) return {where: '탐색기', ...pathArg(m[1])};
- throw '짚을 대상 꼴 — 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」 · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 · 글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] · 결과 칸 「h3 글」 [「CSS」] · 결과 카드 「제목」 [「CSS」]';
+ throw '짚을 대상 꼴 — 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」 · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 · 글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] · 결과 칸 「h3 글」 [「CSS」] · 결과 카드 「제목」 [「CSS」] · Browser 입력칸 | 실행 단추 | 연결 단추 | 그림 · Browser 결과 [「든 글」]';
 }
 // Codex 답 안의 요소: 「Codex 답 「CSS」 「든 글」 [N번째 | 마지막]」 → {css, has, nth(0부터 | 'last' | null)}
 function 답대상(s) {
@@ -190,6 +200,7 @@ function 모양읽기(s, tg) {
  if (o.point === false && o.arrow) throw '화살표 없이와 화살표 자리를 함께 줄 수 없음';
  if (o.scroll === false && o.frac != null) throw '굴리지 않고와 자리를 함께 줄 수 없음';
  if (tg.where === 'Codex 답' && (o.phrase || o.faint)) throw 'Codex 답 대상에는 조각 · 흐리게를 주지 않는다(요소 상자를 짚는다)';
+ if (tg.where === 'Browser' && (o.phrase || o.faint || o.scroll === false)) throw 'Browser 대상에는 조각 · 흐리게 · 굴리지 않고를 주지 않는다(대상 상자나 글자를 짚는다 — 든 글은 「Browser 결과 「든 글」」로 좁힌다)';
  return {shape, ...o};
 }
 // 단계 이름 → 대상 읽기. 실행은 아래 한단계 · 부탁 · 구간이 한다(이 표에 없는 단계는 멈춘다).
@@ -219,6 +230,11 @@ export const 단계 = {
  '쉼': s => { if (!/^\d+$/.test(s)) throw 'ms 숫자'; return {ms: Number(s)}; },
  '말': none,
  '구간 끝': none,
+ 'Browser 연결': none,
+ 'Browser 넣기': s => { let m; if ((m = /^(\d{2}-\d+)$/.exec(s))) return {guide: m[1]}; if ((m = /^파일 (\S+) 「([^」]+)」$/.exec(s))) return {file: m[1], mark: m[2]}; if (s.startsWith('「')) return {text: one(s, '넣을 쿼리')}; throw '「<가이드 절>-<그 절 몇째 Browser 글>」(03-1) · 「파일 <랩 폴더 기준 경로> 「표지 줄」」(그 줄 다음부터 빈 줄 · 다음 // 줄 앞까지) · 「「쿼리」」'; },
+ 'Browser 되부르기': none,
+ 'Browser 고치기': s => { const q = quoted(s); if (q.length !== 2 || bare(s)) throw '「옛 글」 「새 글」(입력칸 글 안에 한 번만 있는 글을 끌어 골라 새 글로 친다)'; return {old: q[0], neu: q[1]}; },
+ 'Browser 실행': none,
 };
 // 펜 그림 단계와 그 메서드(draw.mjs pen — 고리 · 덧긋기는 모양 칸 「이어서」로 앞 표시를 둔다)
 const 그림일 = {'그림 그리기': 'draw', '그림 띄우기': 'show', '그림 고리': 'ring', '그림 덧긋기': 'trace', '그림 지우기': 'erase', '그림 걷기': 'hide'};
@@ -248,6 +264,25 @@ export function 부탁글(t) {
  }
  for (const [k, {v}] of Object.entries(t.adhoc ?? {})) (out ??= {})[k] = v;   // 즉N은 가이드 · 대본 번호와 꼴이 달라 겹치지 않는다
  return out;
+}
+// Browser 글 {번호: 글} — 표 머리 「- 부탁 글:」이 가리키는 학생 가이드(.html)의 「Neo4j Browser 입력 칸」 묶음(번호 <절>-<그 절 몇째 Browser 글>, 가이드읽기)
+export function 브라우저글(t) {
+ const m = t.meta['부탁 글'];
+ if (!m) throw new 표오류(path.basename(t.file) + ': Browser 넣기 <번호>가 있는데 표 머리에 「- 부탁 글: <가이드.html>」이 없음');
+ const f = path.resolve(path.dirname(t.file), m.v).replace(/\\/g, '/');
+ if (!f.endsWith('.html') || !fs.existsSync(f)) throw new 표오류(at(t, m.no) + ': Browser 글은 학생 가이드(.html)에서 읽는다 — ' + f);
+ return Object.fromEntries(가이드읽기(fs.readFileSync(f, 'utf8')).flatMap(s => s.blocks.filter(b => b.kind === 'Browser').map(b => [b.key, b.text])));
+}
+// 랩 파일(Codex가 적은 questions.cypher 등)에서 표지 줄(「// 질문 1」) 다음부터 빈 줄 · 다음 「//」 줄 앞까지를 한 덩이 쿼리로 읽는다(녹화 때 — 그 파일은 Codex가 녹화 중에 쓴다)
+export function 파일쿼리(labDir, file, mark) {
+ const f = labDir + '/' + file;
+ if (!fs.existsSync(f)) throw Error('Browser 넣기 — 랩 파일이 없음: ' + f + ' (촬영도구/단계실행.mjs)');
+ const ls = fs.readFileSync(f, 'utf8').replace(/^﻿/, '').split(/\r?\n/), i = ls.findIndex(l => l.trim() === mark);
+ if (i < 0 || ls.findIndex((l, k) => k > i && l.trim() === mark) > 0) throw Error('Browser 넣기 — 「' + mark + '」 줄이 ' + file + '에 ' + (i < 0 ? '없음' : '여러 번') + ' (촬영도구/단계실행.mjs)');
+ const out = [];
+ for (let k = i + 1; k < ls.length; k++) { const l = ls[k]; if (!l.trim()) { if (out.length) break; continue; } if (l.trim().startsWith('//')) { if (out.length) break; continue; } out.push(l); }
+ if (!out.length) throw Error('Browser 넣기 — 「' + mark + '」 아래에 쿼리가 없음: ' + file + ' (촬영도구/단계실행.mjs)');
+ return out.join('\n').trim();
 }
 // 산 음성의 길이와 말시각(segs/lab-common.mjs 말시각읽기 — 같은 글 · 같은 음성일 때만). 음성이 없으면 null(글자 수로 어림한다 — 구간검사.mjs와 같은 셈)
 const 음성 = (id, text) => 말시각읽기(WORK, AUDIO, id, text);
@@ -382,6 +417,22 @@ export function 계획(t, name) {
   if (!path.isAbsolute(image) || !/\.(png|jpe?g)$/i.test(image)) bad(m.no, '그림 화면은 그림 파일(.png · .jpg)의 절대 경로');
   else if (!fs.existsSync(image)) bad(m.no, '그림 화면 파일이 없음 — ' + image);
  }
+ // Neo4j Browser(그래프 랩): 「- Browser 화면: 열기」 = 녹화 전에 둘째 페이지를 랩 DB의 Browser 주소(연결 창)로 새로 연다. Browser 단계 · 대상은 둘째 페이지 구간에만 쓴다
+ let browser = false;
+ if (s.meta['Browser 화면']) {
+  const m = s.meta['Browser 화면']; browser = true;
+  if (m.v !== '열기') bad(m.no, 'Browser 화면은 「열기」(연결 창을 새로 연다)만');
+  if (page !== 1) bad(m.no, 'Browser는 둘째 페이지에 띄운다 — 구간 머리 「- 페이지: 1」');
+  if (first || image) bad(m.no, '한 구간에 Browser 화면과 결과 화면 · 그림 화면을 함께 적음 — 하나만');
+ }
+ const browserGuide = s.rows.some(r => r.kind === 'Browser 넣기' && r.arg.guide) ? 브라우저글(t) : null;
+ for (const r of s.rows) {
+  const uses = r.kind.startsWith('Browser ') || (r.kind === '짚기' && r.arg.where === 'Browser');
+  if (uses && page !== 1) bad(r, r.kind + (r.kind === '짚기' ? ' Browser 대상' : '') + '은 Neo4j Browser가 뜬 둘째 페이지 구간(「- 페이지: 1」)에만');
+  if (uses && (first || image)) bad(r, r.kind + ' — 결과 화면 · 그림 화면 구간에는 Browser가 없다');
+  if (r.kind === 'Browser 넣기' && r.arg.guide && browserGuide && browserGuide[r.arg.guide] == null) bad(r, 'Browser 글 「' + r.arg.guide + '」이 가이드에 없음 — 있는 번호: ' + Object.keys(browserGuide).join(' '));
+  if (r.kind === 'Browser 넣기' && r.arg.guide) r.arg.text = browserGuide?.[r.arg.guide] ?? null;
+ }
  // 녹화 전 그림 「<그림> <칸 …>[ · 고리 <칸>][ · 덧긋기 <획>]」 · 녹화 전 글상자 「<이름>」 · 앞 부탁 「<큐>」
  let prePen = null, preNote = null, prevAsk = null;
  if (s.meta['녹화 전 그림']) {
@@ -402,7 +453,7 @@ export function 계획(t, name) {
  stop();
  const 자리 = new Map();
  for (const g of groups.filter(g => g.kind === 'say')) for (const r of [...g.before, ...g.rows]) 자리.set(r, g.placeholder ? g.cue : null);
- return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, image, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk,
+ return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, image, browser, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk,
   rows: s.rows.map(r => ({...표줄(r), 자리: 자리.get(r) ?? null}))};
 }
 // 표 한 줄을 take에 적는 꼴(result.단계.줄 — 자리 칸은 계획이 붙인다). 점검은 계획이 서지 않는 표에서도 이 꼴로 찍은 줄과 견준다.
@@ -478,6 +529,7 @@ async function 한단계(c, ctx, r, st, P) {
   case '짚기': {
    const h = r.how, o = {shape: h.shape, ...(h.phrase && a.where !== '결과' ? {phrase: h.phrase} : {}), ...(h.keep ? {keep: true} : {}), ...(h.point === false ? {point: false} : {})};
    if (a.where === 'Codex 답') return 답없음(ctx, st, 'Codex 답 ' + a.find.has) || 답짚기(c, ctx, a.find, h.shape, {keep: h.keep, point: h.point, scroll: h.scroll, frac: h.frac});
+   if (a.where === 'Browser') return Browser짚기(c, ctx, a.spec, h.shape, {keep: h.keep, point: h.point});
    if (a.where === '결과') return 결과짚기(c, ctx, {...a.spec, ...(h.phrase ? {phrase: h.phrase} : {})}, h.shape, {keep: h.keep, point: h.point, scroll: h.scroll, faint: h.faint});
    if (h.arrow === 'twistie') o.at = await twistie(c, ctx, a.name, a.level);
    if (h.arrow === 'gutter') o.at = await gutter(c, ctx, await lines(c, ctx, a.text));
@@ -511,6 +563,11 @@ async function 한단계(c, ctx, r, st, P) {
   case '옆 굴리기': return 답없음(ctx, st, '옆 굴리기 ' + a.find.has) || 옆굴리기(c, ctx, a.find, a.over);
   case '옆 되돌리기': return 답없음(ctx, st, '옆 되돌리기') || 옆되돌리기(c, ctx, a.over);
   case '쉼': rep(ctx, {op: 'wait', target: '쉼 ' + a.ms + 'ms'}); return ctx.silent ? rest(ctx, a.ms) : ctx.sleep(a.ms);
+  case 'Browser 연결': await Browser연결(c, ctx); return rep(ctx, {op: 'click', target: 'Browser Connect'});
+  case 'Browser 넣기': { const text = a.file ? 파일쿼리(P.labDir, a.file, a.mark) : a.text; await Browser넣기(c, ctx, text); return rep(ctx, {op: 'type', target: 'Browser 입력칸 ← ' + text.replace(/\s+/g, ' ').slice(0, 60)}); }
+  case 'Browser 되부르기': await Browser되부르기(c, ctx); return rep(ctx, {op: 'key', target: 'Browser 입력칸 ↑ 방금 돌린 쿼리'});
+  case 'Browser 고치기': await Browser고치기(c, ctx, a.old, a.neu); return rep(ctx, {op: 'type', target: 'Browser 입력칸 「' + a.old + '」 → 「' + a.neu + '」'});
+  case 'Browser 실행': await Browser실행(c, ctx); return rep(ctx, {op: 'click', target: 'Browser 실행'});
  }
  throw Error('실행할 수 없는 단계: ' + r.kind + ' (촬영도구/단계실행.mjs)');
 }
@@ -540,7 +597,7 @@ export function 구간(file, name) {
    console.log(name + ': 대본 전 녹화 — 큐 · 구절이 빈 표라 줄마다 자리 큐로 찍는다. 대본을 쓴 뒤 표를 채우고 `node 단계실행.mjs 묶기`로 묶는다');
   }
   const c = await labUi(ctx), st = {nosend, sent: null, ran: 0, cut: null, shown: new Set()};
-  const web = (await c.serial(() => ctx.p.url())).startsWith('http');
+  const url0 = await c.serial(() => ctx.p.url()), web = url0.startsWith('http') && !Browser페이지(url0);   // 둘째 페이지는 결과 화면(file://) · 그림 · Neo4j Browser(http://127.0.0.1:<랩 DB 포트>/browser/)
   if (P.page === 1 ? web : !web) throw Error(name + ': ' + (P.page ? '둘째 페이지(결과 화면) 구간 — PAGE=1 ./run.sh …로 돌린다' : '첫 페이지(웹 VS Code) 구간 — PAGE 없이 돌린다') + ' (촬영도구/단계실행.mjs)');
   const prompt = P.labDir.split('/').pop() + '>';
   if (process.env.STEPS_RESTORE === '1') {   // 앞 구간 끝 화면 되살리기(녹화 밖 — begin 앞)
@@ -554,6 +611,8 @@ export function 구간(file, name) {
   }
   if (P.page === 1 && P.first) await resultView(c, ctx, P.labDir, P.first);
   if (P.page === 1 && P.image) await imageView(c, ctx, P.image);
+  if (P.page === 1 && P.browser) await Browser열기(c, ctx, P.labDir);
+  if (P.page === 1 && !P.browser && P.s.rows.some(r => r.kind.startsWith('Browser ') || (r.kind === '짚기' && r.arg.where === 'Browser')) && !Browser페이지(await c.serial(() => ctx.p.url()))) throw Error(name + ': Browser 단계가 있는데 둘째 페이지가 Neo4j Browser가 아님 — 앞 Browser 구간에서 이어 찍거나 「- Browser 화면: 열기」 (촬영도구/단계실행.mjs)');
   if (P.page === 0) await 크기표시기다림(c, ctx);
   if (P.start) await pre(ctx, () => 시작확인(c, ctx, P));
   // 앞 구간 끝에 떠 있던 그림 · 글상자를 긋는 움직임 없이 다시 띄운다(큐 밖 — 조작 기록에 남지 않는다)
@@ -636,6 +695,9 @@ export function db단계(P, name) {
 export function 되살림계획(P, 기록, 지금 = null) {
  const names = [...P.t.segs.keys()], i = names.indexOf(P.name), pageOf = n => Number(P.t.segs.get(n).meta['페이지']?.v ?? 0);
  if (i === 0) return {첫구간: true, 까닭: '표의 첫 구간이라 되살릴 앞 구간이 없음(편 첫 화면은 lab-common resetLab으로 만든다)'};
+ // Neo4j Browser: 결과 카드는 돌린 쿼리를 차례로 다시 돌려야 쌓이므로 이어 쓰는 Browser 구간은 되살리지 않는다. 여는 구간(「- Browser 화면: 열기」)은 랩 파일 · 랩 DB만 되살리고 Browser는 새로 연다(옛 결과 화면 없음)
+ const 브라우저 = P.browser || P.s.rows.some(r => r.kind.startsWith('Browser ') || (r.kind === '짚기' && r.arg.where === 'Browser'));
+ if (브라우저 && !P.browser) throw new 표오류(P.name + ': Browser를 이어 쓰는 구간은 되살리지 않는다 — 결과 카드는 돌린 쿼리를 차례로 다시 돌려야 쌓인다. 열린 Browser가 남아 있으면 STEPS_RESTORE 없이 다시 찍고, 아니면 「- Browser 화면: 열기」 구간부터 다시 찍는다');
  const need = n => 기록(n) ?? (() => { throw new 표오류(P.name + ': 앞 구간 ' + n + '의 끝 기록이 없음 — 그 구간을 녹화한 뒤에 되살린다(리허설 기록으로는 되살리지 않는다)'); })();
  const before = pg => names.slice(0, i).reverse().find(n => pageOf(n) === pg);
  const prev = names[i - 1], 장바뀜 = 장(prev) !== 장(P.name), plan = {앞: prev, 장바뀜, 파일: need(prev), 화면: null, 옛결과: null, 다름: null};   // 다름 = 지금 화면을 줄 때만(그때 [] = 같음)
@@ -648,7 +710,7 @@ export function 되살림계획(P, 기록, 지금 = null) {
   if (rec !== undefined && rec !== 앞) throw new 표오류(P.name + ': 앞 구간 ' + prev + '의 take(' + plan.파일.take + ')가 끝난 때 랩 DB는 「' + rec + '」인데 표로 센 단계는 「' + 앞 + '」 — 표(명령 줄 · 「- 랩 DB 끝」)를 고치거나 그 구간을 다시 찍는다');
   return {단계: P.db, 앞, 이번, 바뀜: 앞 !== 이번, 칠것: 앞 === '없음' ? [] : P.db.slice(0, P.db.indexOf(앞) + 1)};
  })();
- if (P.page === 1 && !P.first) { const j = before(1); if (!j) throw new 표오류(P.name + ': 표에 앞 둘째 페이지 구간이 없어 F5 앞 옛 결과 화면을 정할 수 없음(이 구간이 결과 화면을 처음 열면 「- 결과 화면:」)'); plan.옛결과 = need(j); }
+ if (P.page === 1 && !P.first && !브라우저) { const j = before(1); if (!j) throw new 표오류(P.name + ': 표에 앞 둘째 페이지 구간이 없어 F5 앞 옛 결과 화면을 정할 수 없음(이 구간이 결과 화면을 처음 열면 「- 결과 화면:」)'); plan.옛결과 = need(j); }
  return plan;
 }
 const 계획글 = plan => plan.첫구간 ? [plan.까닭] : ['앞 구간 ' + plan.앞 + (plan.장바뀜 ? '(장이 바뀜 — 화면은 되살리지 않음)' : ''), '랩 파일 ← ' + plan.파일.take + '/랩사본',
@@ -682,7 +744,7 @@ export default async ctx => {
 };
 
 // ── 학생 가이드(HTML) 읽기 — 초안 도구(단계표초안.mjs)와 부탁 글 읽기가 함께 쓴다 ──
-// 절(<section id="sN">)마다 {no: '01', title, todo: [{k, html, text}](「뭐부터 해야 할까?」의 번호 항목), blocks: [{kind: '명령' | '부탁', key: '<절>-<그 절 몇째>', text, before}]}.
+// 절(<section id="sN">)마다 {no: '01', title, todo: [{k, html, text}](「뭐부터 해야 할까?」의 번호 항목), blocks: [{kind: '명령' | '부탁' | 'Browser', key: '<절>-<그 절 몇째>', text, before}]}.
 // before = 그 글 묶음 바로 앞 안내 문단(「새 대화를 열고 보냅니다」 등).
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&amp;/g, '&');
 export const 글만 = h => unesc(h.replace(/<\/?(?:li|ul|ol|p|div|br)\b[^>]*>/g, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();   // 목록 · 문단 경계는 빈칸으로(안 그러면 낱말이 붙는다)
@@ -693,9 +755,9 @@ export function 가이드읽기(html) {
   const sec = {no, title: h2 ? 글만(h2[1]).replace(/^\d+\s*/, '') : '', todo: [], blocks: []};
   const hint = /<p class="kind">뭐부터 해야 할까\?<\/p>\s*<ol>([\s\S]*?)<\/ol>/.exec(body);
   if (hint) { let depth = 0, cur = null, k = 0; for (const tk of hint[1].split(/(?=<\/?(?:li|ul|ol)\b[^>]*>)/)) { if (/^<li\b/.test(tk)) { if (depth === 0) { cur = {k: ++k, html: ''}; sec.todo.push(cur); } depth++; } else if (/^<\/li>/.test(tk)) depth--; if (cur) cur.html += tk; } for (const x of sec.todo) x.text = 글만(x.html); }
-  const count = {'명령': 0, '부탁': 0};
+  const count = {'명령': 0, '부탁': 0, 'Browser': 0};
   for (const b of body.matchAll(/(?:<p>([^<]*)<\/p>\s*)?(?:<div class="block[^"]*">\s*)?<p class="kind">([^<]+)<\/p>\s*<pre><code>([\s\S]*?)<\/code><\/pre>/g)) {   // 글 묶음은 <div class="block …"> 안에 있다
-   const kind = b[2].startsWith('터미널') ? '명령' : b[2].startsWith('Codex') ? '부탁' : null;
+   const kind = b[2].startsWith('터미널') ? '명령' : b[2].startsWith('Codex') ? '부탁' : b[2].startsWith('Neo4j Browser') ? 'Browser' : null;
    if (!kind) throw Error('가이드 ' + no + '절: 모르는 글 묶음 「' + b[2] + '」 (촬영도구/단계실행.mjs 가이드읽기)');
    sec.blocks.push({kind, key: no + '-' + (++count[kind]), text: unesc(b[3]).trim(), before: b[1] ? 글만(b[1]) : ''});
   }
