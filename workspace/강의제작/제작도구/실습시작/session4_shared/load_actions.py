@@ -53,6 +53,15 @@ def quotes(rows):
     return out
 
 
+def same_text(a, b):
+    """판정 때 본 내용과 지금 내용이 같은 글인가 — 띄어쓰기와 끝 문장부호만 다른 것은 같은 글이다.
+    판정 표는 사람이 말한 판정을 Codex가 옮겨 적는 표라, 내용 칸을 옮기며 끝에 마침표가 붙는 일이 잦다(넣기 시험 v2p — 「…잡는다.」 한 글자로 판정이 버려졌다).
+    다시 뽑아 말이 달라진 줄은 여전히 다른 글이다."""
+    def norm(text):
+        return D.squash(text).rstrip('.。!?…')
+    return norm(a) == norm(b)
+
+
 def judged(rows):
     """판정 표의 판정마다 (판정, 쓰지 않는 까닭 — 쓰면 빈 글). 지금 SOP 줄에 없는 줄의 판정은 뺀다.
     판정은 그 줄의 내용을 근거 문장에 비춰 내린 것이라 둘 다 그대로일 때만 쓴다 — 판정할 때 본 내용(내용 칸)이 지금 그 줄의 내용과 같고,
@@ -72,7 +81,7 @@ def judged(rows):
         if key not in texts:
             texts[key] = D.document_text(files[key]) if key in files else ''
         evidence = (v.get('근거_문장') or '').strip()
-        if v['내용'] != row['내용']:
+        if not same_text(v['내용'], row['내용']):
             why = f'판정 때 본 내용 「{v["내용"]}」 → 지금 「{row["내용"]}」'
         elif texts[key] and D.quoted(evidence, texts[key]) is False:
             why = f'판정의 근거 문장 「{evidence}」이 지금 원문({key[0]} {key[1]}판)에 없어요'
