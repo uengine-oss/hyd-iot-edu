@@ -29,6 +29,8 @@ def local(text):
 
 
 def main():
+    if sys.argv[1:2] and sys.argv[1] in ('--paste', '--count'):      # 키 없이 채팅으로 받은 답 남기기 · 받은 답 기록 수 보기 — 수업 AI가 멈출 때 이 명령을 알려 준다
+        sys.exit(llm_client.main(sys.argv[1:]))
     parser = argparse.ArgumentParser(description=actions.TITLE)
     parser.add_argument('action', nargs='?', default='look', choices=list(actions.COMMANDS))
     parser.add_argument('documents', nargs='*', help='extract만 — 돌릴 문서 번호(비우면 넣는 문서 모두)')

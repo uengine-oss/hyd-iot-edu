@@ -7,9 +7,10 @@
 - HM-8 3판(ingest-update): 8.6 첫 문장에 냉각 효율 조건만 더한다. 55 ℃와 15분은 그대로다(5회차 · 3회차 판단 기능이 그 값을 쓴다 — 작업 폴더 흐름 초안 8절).
 - 문서 목록: 회사 문서 관리 대장 꼴(문서 번호 · 제목 · 판 · 시행일 · 상태 · 파일). 상태는 사용 중 · 지난 판 · 폐기.
 - 보전팀 메모: 보전팀이 그래프로 답하게 해 달라고 보낸 질문(이론의 역량 질문). 쿨러 고장 조치 · 정기 점검 · 그때 쓰는 부품.
-- 3회차 SOP 표: 3회차 05 강사 마지막 표(session3_answers.SOPS)를 칸 뜻 한 줄과 함께.
-- 2회차 그래프: 2회차 원자료 표 넷을 2회차 강사 매핑(reference/session2_feature_answers.MAPPING)대로 지은 MERGE 쿼리. 실전반은 8호기까지(2회차 덧붙임).
-- 실전반: HPP-45B 수냉 열교환기 매뉴얼(4호기 · 8호기의 모델) — 값은 2회차 4호기 자료(수냉 열교환기 P-CLR-PLT · TS1 · TS2 · FS2)와 맞춘다.
+- 3회차 SOP 표: 3회차 05 강사 마지막 표(session3_answers.SOPS)를 항목 뜻 한 줄과 함께.
+- 2회차 그래프: 2회차 원자료 표 넷을 2회차 강사 매핑(reference/session2_feature_answers.MAPPING)대로 지은 MERGE 쿼리.
+- 실전반 덧붙임 자료(addon_files — 실습 ZIP 밖의 덧붙임 ZIP): HPP-45B 수냉 열교환기 매뉴얼(4호기 · 8호기의 모델 — 값은 2회차 4호기 자료의 수냉 열교환기 P-CLR-PLT · TS1 · TS2 · FS2와 맞춘다),
+  그 줄이 든 문서 관리 대장, 2회차 실전반 덧붙임에서 들어온 8호기의 그래프 쿼리, 정기 점검표가 폐기로 바뀐 대장.
 """
 from pathlib import Path
 import csv
@@ -147,19 +148,21 @@ TITLES = {'HM-8': '유압 파워유닛 쿨러 팬 정비 매뉴얼', 'PM-02': '�
           'PR-07': '예비품 관리 · 구매 기준서', 'HI-01': '설비 점검·이상 확인 보충 매뉴얼', 'HX-45': 'HPP-45B 수냉 열교환기 정비 매뉴얼'}
 
 
-def document_list(stage='extract', practical=False):
-    """문서 관리 대장 — stage: extract · load(같음) · update(HM-8 3판이 들어와 2판이 지난 판으로). 실전반 update는 PM-02가 폐기로."""
+def document_list(stage='extract', addon=False):
+    """문서 관리 대장 — stage: extract · load(같음) · update(HM-8 3판이 들어와 2판이 지난 판으로).
+    addon = 실전반 덧붙임 ZIP에 담는 새 대장(코딩랩 K-10 — 실습 ZIP의 대장은 두 반이 같다): extract · load는 HX-45 한 줄이 더해지고,
+    update는 PM-02가 폐기로 바뀐다."""
     rows = [['HM-8', TITLES['HM-8'], '1', '2025-03-03', '지난 판', 'manuals/hm8_cooler_fan_manual_r1.md'],
             ['HM-8', TITLES['HM-8'], '2', '2026-03-02', '사용 중', 'manuals/hm8_cooler_fan_manual_r2.md'],
             ['PM-02', TITLES['PM-02'], '1', '2025-09-01', '사용 중', 'manuals/pm02_powerpack_pm_checklist.md'],
             ['PR-07', TITLES['PR-07'], '1', '2026-01-05', '사용 중', 'manuals/pr07_spare_parts_standard.md'],
             ['HI-01', TITLES['HI-01'], '1', '2026-10-27', '사용 중', 'manuals/hi01_shift_inspection_supplement.md']]
-    if practical and stage in ('extract', 'load'):
+    if addon and stage in ('extract', 'load'):
         rows.append(['HX-45', TITLES['HX-45'], '1', '2026-11-16', '사용 중', 'manuals/' + HX_FILE])
     if stage == 'update':
         rows[1][4] = '지난 판'
         rows.insert(2, ['HM-8', TITLES['HM-8'], '3', '2026-12-01', '사용 중', 'manuals/' + R3_FILE])
-        if practical:
+        if addon:
             for row in rows:
                 if row[0] == 'PM-02':
                     row[4] = '폐기'
@@ -193,16 +196,13 @@ def memo():
     return MEMO.format(questions='\n'.join(f'{i}. {q}' for i, q in enumerate(QUESTIONS, 1)))
 
 
-# 실전반 덧붙임에서 더하는 질문(ingest-load 실전반)
-PRACTICAL_QUESTION = 'HPP-45B를 쓰는 설비에서 냉각 성능이 떨어지면 무엇부터 하나?'
-
 # ---------------------------------------------------------------- 3회차 SOP 표
-SOP_HEAD = ('# 3회차에 AI가 옮기고 사람이 근거 문장과 견주어 확인을 마친 쿨러 SOP 표 — SOP 칸 하나에 한 줄. '
-            'SOP: 매뉴얼의 SOP 번호 · 칸: 이름(SOP 제목) · 적용_대상(이 조치가 다루는 고장 유형) · 구성_요소(그 고장이 생기는 설비 부분) · '
+SOP_HEAD = ('# 3회차에 AI가 옮기고 사람이 근거 문장과 견주어 확인을 마친 쿨러 SOP 표 — SOP 항목 하나에 한 줄. '
+            'SOP: 매뉴얼의 SOP 번호 · 항목: 이름(SOP 제목) · 적용_대상(이 조치가 다루는 고장 유형) · 구성_요소(그 고장이 생기는 설비 부분) · '
             '조치_종류(원격 조치 · 정비 요청) · 완화_근본(완화: 증상을 우선 낮춤 · 근본: 원인을 없앰) · 없애는_원인(근본 조치가 없애는 원인) · '
             '담당_역할(승인하는 사람) · 작업_전제_조건(조치 전에 갖춰져 있어야 할 상태) · 안전_조건(작업 전에 지킬 안전 조치) · '
             '준비사항(챙길 도구 · 부품) · 수행_단계(순서대로 하는 일) · 금지_사항(하면 안 되는 일) · 완료_확인_기준(끝났는지 보는 기준) · '
-            '순서: 수행 단계일 때만 몇째 단계 · 내용: 그 칸의 값(매뉴얼에 없으면 「매뉴얼에 없음 — 까닭」) · 근거_문장: 그 내용이 나온 매뉴얼 문장(글자 그대로, 없으면 비움)')
+            '순서: 수행 단계일 때만 몇째 단계 · 내용: 그 항목의 값(매뉴얼에 없으면 「매뉴얼에 없음 — 까닭」) · 근거_문장: 그 내용이 나온 매뉴얼 문장(글자 그대로, 없으면 비움)')
 
 
 def session3_table():
@@ -214,25 +214,26 @@ def q(value):
     return "'" + str(value).replace('\\', '\\\\').replace("'", "\\'") + "'"
 
 
-def graph_rows(practical=False):
-    """2회차 원자료 표 넷(실전반은 8호기를 더한 것) — {파일 이름: [줄 dict]}."""
-    texts = DD.texts()
-    if practical:
-        extra = DD.new_unit_texts()
-        texts = {name: (text if name not in extra else text.rstrip('\n') + '\n' + extra[name].split('\n', 1)[1]) for name, text in texts.items()}
+def graph_rows(new_unit=False):
+    """2회차 원자료 표 넷 — {파일 이름: [줄 dict]}. new_unit = 2회차 실전반 덧붙임에서 들어온 8호기 줄만(예비 부품 표는 바뀌지 않았다)."""
+    texts = DD.new_unit_texts() if new_unit else DD.texts()
     return {name: list(csv.DictReader(io.StringIO(text))) for name, text in texts.items() if name.endswith('.csv')}
 
 
-def graph_cypher(practical=False):
-    """2회차 강사 매핑(Asset · Component · Sensor · Model · Part와 관계 넷)대로 지은 MERGE 쿼리 — 노드는 식별자를 id로."""
-    t = graph_rows(practical)
-    out = ['// 2회차에 만든 설비 · 부품 그래프 — python run.py db가 비어 있는 랩 DB에 넣는다',
-           'CREATE CONSTRAINT asset_id IF NOT EXISTS FOR (n:Asset) REQUIRE n.id IS UNIQUE;',
-           'CREATE CONSTRAINT component_id IF NOT EXISTS FOR (n:Component) REQUIRE n.id IS UNIQUE;',
-           'CREATE CONSTRAINT sensor_id IF NOT EXISTS FOR (n:Sensor) REQUIRE n.id IS UNIQUE;',
-           'CREATE CONSTRAINT model_id IF NOT EXISTS FOR (n:Model) REQUIRE n.id IS UNIQUE;',
-           'CREATE CONSTRAINT part_id IF NOT EXISTS FOR (n:Part) REQUIRE n.id IS UNIQUE;']
-    for r in t['spare_parts.csv']:
+def graph_cypher(new_unit=False):
+    """2회차 강사 매핑(Asset · Component · Sensor · Model · Part와 관계 넷)대로 지은 MERGE 쿼리 — 노드는 식별자를 id로.
+    new_unit = 실전반 VS Code 2 덧붙임 ZIP의 8호기 쿼리(python run.py add가 돌아가는 랩 DB에 더한다 — 설비 모델 · 부품은 이미 있어 MERGE가 새로 세우지 않는다)."""
+    t = graph_rows(new_unit)
+    if new_unit:
+        out = ['// 보전팀이 나중에 보낸 8호기(HYD-08) — python run.py add가 돌아가는 랩 DB에 더한다(2회차 그래프와 같은 모양)']
+    else:
+        out = ['// 2회차에 만든 설비 · 부품 그래프 — python run.py db가 비어 있는 랩 DB에 넣는다',
+               'CREATE CONSTRAINT asset_id IF NOT EXISTS FOR (n:Asset) REQUIRE n.id IS UNIQUE;',
+               'CREATE CONSTRAINT component_id IF NOT EXISTS FOR (n:Component) REQUIRE n.id IS UNIQUE;',
+               'CREATE CONSTRAINT sensor_id IF NOT EXISTS FOR (n:Sensor) REQUIRE n.id IS UNIQUE;',
+               'CREATE CONSTRAINT model_id IF NOT EXISTS FOR (n:Model) REQUIRE n.id IS UNIQUE;',
+               'CREATE CONSTRAINT part_id IF NOT EXISTS FOR (n:Part) REQUIRE n.id IS UNIQUE;']
+    for r in t.get('spare_parts.csv', []):
         out.append(f"MERGE (p:Part {{id: {q(r['품번'])}}}) SET p.partNo = {q(r['품번'])}, p.name = {q(r['품명'])};")
     for r in t['equipment.csv']:
         out.append(f"MERGE (a:Asset {{id: {q(r['설비코드'])}}}) SET a.code = {q(r['설비코드'])}, a.installed = date({q(r['설치일'])});")
@@ -268,20 +269,33 @@ def write_text(path, text):
     path.write_text(text, encoding='utf-8', newline='')
 
 
-def write(data, stage='extract', practical=False):
-    """랩 하나의 data/ — stage: extract · load · update."""
+def write(data, stage='extract'):
+    """랩 하나의 data/ — stage: extract · load · update. 두 반이 같은 한 벌이다(실전반 몫은 addon_files)."""
     data = Path(data)
     for name, (_, _, text) in MANUALS.items():
         write_text(data / 'manuals' / name, text())
-    if practical and stage in ('extract', 'load'):
-        write_text(data / 'manuals' / HX_FILE, HX45)
     if stage == 'update':
         write_text(data / 'manuals' / R3_FILE, hm8(3))
-    write_text(data / 'document_list.csv', document_list(stage, practical))
+    write_text(data / 'document_list.csv', document_list(stage))
     write_text(data / 'maintenance_request.md', memo())
     write_text(data / 'session3_sop_table.csv', session3_table())
     if stage in ('load', 'update'):
-        write_text(data / 'graph' / 'session2_graph.cypher', graph_cypher(practical and stage == 'load'))
+        write_text(data / 'graph' / 'session2_graph.cypher', graph_cypher())
+
+
+NEW_UNIT_FILE = 'graph/new_unit.cypher'      # 실전반 VS Code 2 덧붙임의 8호기 — 미리 준 python run.py add가 읽는 자리(data/ 안)
+
+
+def addon_files(stage):
+    """실전반 덧붙임 ZIP에 담는 자료 — {data/ 안 경로: 글}. 공통 단계가 읽는 자리에 미리 두지 않고 덧붙임 단계에서야 들어온다(코딩랩 K-10).
+    extract: 보전팀이 새로 보낸 열교환기 매뉴얼과 그 줄이 든 문서 관리 대장. load: 그 둘과 나중에 들어온 8호기의 그래프 쿼리.
+    update: 정기 점검표가 폐기로 바뀐 문서 관리 대장."""
+    if stage == 'update':
+        return {'document_list.csv': document_list('update', addon=True)}
+    files = {'manuals/' + HX_FILE: HX45, 'document_list.csv': document_list(stage, addon=True)}
+    if stage == 'load':
+        files[NEW_UNIT_FILE] = graph_cypher(new_unit=True)
+    return files
 
 
 def check():
@@ -302,4 +316,5 @@ def check():
 if __name__ == '__main__':
     check()
     print(graph_cypher()[:400])
-    print(document_list('update', True))
+    print(document_list('update', addon=True))
+    print(graph_cypher(new_unit=True))

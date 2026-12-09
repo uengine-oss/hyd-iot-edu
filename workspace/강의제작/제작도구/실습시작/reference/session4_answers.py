@@ -80,7 +80,7 @@ EXTRACT = '''"""조각마다 수업 AI에게 SOP를 뽑게 하는 기능 — pyt
 한 조각에서 수업 AI를 두 차례 부른다.
 1. 고르기(pick_prompt.md): 그 문서의 목차와 조각을 보여 주고, 조각에 든 SOP 번호와 같이 읽어야 할 절을 고르게 한다
    — 어느 고장을 다루는지 · 끝났는지 보는 기준이 SOP가 든 절이 아니라 다른 절(원인 · 회복 판정)에 있어서다. 절 번호는 정해 두지 않는다.
-2. 뽑기(extract_prompt.md): SOP마다 따로, 칸마다 뜻 + 3회차 SOP 표의 첫 SOP(본보기) + 조각 + 고른 절을 보내 그 SOP 하나만 칸대로 받는다
+2. 뽑기(extract_prompt.md): SOP마다 따로, 항목마다 뜻 + 3회차 SOP 표의 첫 SOP(본보기) + 조각 + 고른 절을 보내 그 SOP 하나만 항목대로 받는다
    — 한 번에 SOP 넷을 받으면 답이 길이 상한에서 잘린다.
 조각에 '뽑음': False가 붙어 오면 그 조각에서는 뽑지 않고 목차와 같이 읽을 절로만 쓴다(바뀐 곳만 다시 뽑을 때).
 """
@@ -90,14 +90,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parents[1] / 'data'
-KEYS = ('SOP', '칸', '순서', '내용', '근거_문장', '근거_절')
+KEYS = ('SOP', '항목', '순서', '내용', '근거_문장', '근거_절')
 
 
 def example():
     lines = [l for l in (DATA / 'session3_sop_table.csv').read_text(encoding='utf-8-sig').splitlines() if not l.startswith('#')]
     rows = list(csv.DictReader(lines))
     first = rows[0]['SOP']
-    picked = [{k: r[k] for k in ('SOP', '칸', '순서', '내용', '근거_문장')} for r in rows if r['SOP'] == first]
+    picked = [{k: r[k] for k in ('SOP', '항목', '순서', '내용', '근거_문장')} for r in rows if r['SOP'] == first]
     return json.dumps(picked, ensure_ascii=False, indent=1)
 
 
@@ -152,22 +152,22 @@ def json_part(reply, opener, closer):
     return json.loads(text[start:end + 1])
 '''
 
-PICK_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 칸대로 옮기기 전에, 같이 읽어야 할 절을 고르는 일을 한다. 아래는 매뉴얼 한 편의 목차와 그 가운데 한 조각이다.
+PICK_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기기 전에, 같이 읽어야 할 절을 고르는 일을 한다. 아래는 매뉴얼 한 편의 목차와 그 가운데 한 조각이다.
 
 1. 조각에 든 SOP(「SOP-」로 시작하는 번호가 붙은 절차)의 번호를 모두 적는다. 조각 안에서 다른 SOP를 가리키기만 하는 번호는 넣지 않는다.
-2. 그 SOP들을 칸대로 채우려면 조각과 함께 읽어야 할 다른 절을 목차에서 고른다 — 그 조치가 다루는 고장과 그 고장이 생기는 곳, 없애는 원인,
+2. 그 SOP들을 항목대로 채우려면 조각과 함께 읽어야 할 다른 절을 목차에서 고른다 — 그 조치가 다루는 고장과 그 고장이 생기는 곳, 없애는 원인,
    지킬 조건, 하면 안 되는 것, 끝났는지 보는 기준이 조각 밖에 있으면 그 절이다. 조각에 든 절은 고르지 않는다.
 
 JSON 하나로만 답한다: {"SOP": ["SOP 번호", …], "같이_읽을_절": ["목차에 적힌 절 제목 그대로", …]}
 조각에 SOP가 없으면 {"SOP": [], "같이_읽을_절": []}만 답한다.
 '''
 
-EXTRACT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 칸대로 옮기는 일을 한다. 아래 「조각」에 든 SOP 가운데 「뽑을 SOP」 하나만, 칸 하나에 한 줄씩 JSON 목록으로 답한다.
+EXTRACT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기는 일을 한다. 아래 「조각」에 든 SOP 가운데 「뽑을 SOP」 하나만, 항목 하나에 한 줄씩 JSON 목록으로 답한다.
 JSON 말고 다른 글은 쓰지 않는다.
 
-줄 하나: {"SOP": SOP 번호, "칸": 칸 이름, "순서": 수행_단계일 때만 몇째 단계(그 밖은 ""), "내용": 그 칸의 값, "근거_문장": 그 내용이 나온 원문 문장, "근거_절": 그 근거 문장이 든 절}
+줄 하나: {"SOP": SOP 번호, "항목": 항목 이름, "순서": 수행_단계일 때만 몇째 단계(그 밖은 ""), "내용": 그 항목의 값, "근거_문장": 그 내용이 나온 원문 문장, "근거_절": 그 근거 문장이 든 절}
 
-칸마다 뜻:
+항목마다 뜻:
 - 이름: SOP 제목
 - 적용_대상: 이 조치가 다루는 고장 유형 — 원인(핀 오염 · 환기 불량 같은)이 아니라 그 원인으로 생긴 고장을 적고, 원인은 없애는_원인에 적는다. 고장 나기 전에 막는 정기 점검이면 그 점검이 막으려는 고장을 적는다
 - 구성_요소: 그 고장이 생기는 설비 부분(조치로 손대는 곳이 아니라)
@@ -183,17 +183,18 @@ JSON 말고 다른 글은 쓰지 않는다.
 - 완료_확인_기준: 끝났는지 보는 기준
 
 지킬 것:
-- 근거_문장은 원문 문장을 글자 그대로 옮긴다. 원문에 없는 것은 지어내지 말고 그 칸을 「매뉴얼에 없음」으로 두고 근거_문장은 비운다.
-- 조각 글에 없는 칸은 「같이 읽을 절」에서 찾는다. 다른 절에서 가져온 근거 문장은 근거_절에 그 절 이름을 적는다.
+- 근거_문장은 원문 문장을 글자 그대로 옮긴다. 원문에 없는 것은 지어내지 말고 그 항목을 「매뉴얼에 없음」으로 두고 근거_문장은 비운다.
+- 조각 글에 없는 항목은 「같이 읽을 절」에서 찾는다. 다른 절에서 가져온 근거 문장은 근거_절에 그 절 이름을 적는다.
 '''
 
 EXTRACT_FILES = {'source_choice.csv': SOURCE_CHOICE, 'sources.py': SOURCES, 'chunks.py': CHUNKS,
                  'extract.py': EXTRACT, 'extract_prompt.md': EXTRACT_PROMPT, 'pick_prompt.md': PICK_PROMPT}
 
 
-def extract_files(practical=False):
+def extract_files(addon=False):
+    """VS Code 1 강사 판 기능. addon = 실전반 덧붙임까지 마친 판(넣을 문서에 열교환기 매뉴얼 한 줄 — 실전반 덧붙임 ZIP의 시험 · 완성본만 쓴다)."""
     files = dict(EXTRACT_FILES)
-    if practical:
+    if addon:
         files['source_choice.csv'] = SOURCE_CHOICE + SOURCE_CHOICE_PRACTICAL
     return files
 
@@ -224,7 +225,7 @@ LINK = '''"""뽑은 SOP 줄의 설비 · 부품 이름을 그래프의 노드에
 """
 import re
 
-SLOTS = {'구성_요소': 'Component', '준비사항': 'Part'}      # 어느 칸의 이름을 어느 레이블에 잇나
+SLOTS = {'구성_요소': 'Component', '준비사항': 'Part'}      # 어느 항목의 이름을 어느 레이블에 잇나
 PART_NO = re.compile(r'\\bP-[A-Z0-9-]+\\b')
 SPEC = re.compile(r'\\s*\\d.*$')      # 뒤에 붙은 수량 · 규격(숫자부터 끝까지) — 「씰 키트 2개」 · 「엘리먼트 10µm」
 
@@ -246,7 +247,7 @@ def candidates(name, nodes):
 def link_rows(rows, graph):
     out = []
     for row in rows:
-        label = SLOTS.get(row['칸'])
+        label = SLOTS.get(row['항목'])
         name = row['내용'].strip()
         if not label or not name or name.startswith('매뉴얼에 없음'):
             continue
@@ -255,17 +256,17 @@ def link_rows(rows, graph):
         if number and label == 'Part':
             hit = [n for n in nodes if n.get('partNo') == number.group(0)]
             if hit:
-                out.append(dict(줄=row['줄'], SOP=row['SOP'], 칸=row['칸'], 이름=name, 노드=hit[0]['id'], 레이블=label, 방법='품번', 까닭='품번이 같다'))
+                out.append(dict(줄=row['줄'], SOP=row['SOP'], 항목=row['항목'], 이름=name, 노드=hit[0]['id'], 레이블=label, 방법='품번', 까닭='품번이 같다'))
                 continue
         found, how = candidates(name, nodes)
         kinds = {norm(n['name']) for n in found}
         if found and len(kinds) == 1:
             for n in found:      # 설비마다 있는 같은 구성 요소는 모두 잇는다
-                out.append(dict(줄=row['줄'], SOP=row['SOP'], 칸=row['칸'], 이름=name, 노드=n['id'], 레이블=label, 방법=how, 까닭=f'그래프의 「{n["name"]}」와 표기만 다르다' if n['name'] != name else '이름이 같다'))
+                out.append(dict(줄=row['줄'], SOP=row['SOP'], 항목=row['항목'], 이름=name, 노드=n['id'], 레이블=label, 방법=how, 까닭=f'그래프의 「{n["name"]}」와 표기만 다르다' if n['name'] != name else '이름이 같다'))
         elif found:
-            out.append(dict(줄=row['줄'], SOP=row['SOP'], 칸=row['칸'], 이름=name, 노드='', 레이블=label, 방법='남김', 까닭='맞는 노드가 여럿이라 못 정함: ' + ', '.join(sorted({n['name'] for n in found}))))
+            out.append(dict(줄=row['줄'], SOP=row['SOP'], 항목=row['항목'], 이름=name, 노드='', 레이블=label, 방법='남김', 까닭='맞는 노드가 여럿이라 못 정함: ' + ', '.join(sorted({n['name'] for n in found}))))
         else:
-            out.append(dict(줄=row['줄'], SOP=row['SOP'], 칸=row['칸'], 이름=name, 노드='new:' + name, 레이블=label, 방법='새로', 까닭='그래프에 없는 이름'))
+            out.append(dict(줄=row['줄'], SOP=row['SOP'], 항목=row['항목'], 이름=name, 노드='new:' + name, 레이블=label, 방법='새로', 까닭='그래프에 없는 이름'))
     return out
 '''
 
@@ -273,7 +274,7 @@ PICK = '''"""사람이 볼 줄을 고르는 기능 — python run.py pick이 pic
 
 볼 것 기준: 틀렸을 때 위험한 줄 — 근거 문장이 원문에서 안 찾아진 것, 못 이었거나 새로 세운 이름이 든 것,
 근거 문장과 견줘 부정(않는다 · 금지)이 달라졌거나 근거 문장에 없는 숫자 · 단위가 든 것(부정이나 숫자가 들기만 한 줄은 절반 가까이라 고르는 뜻이 없다),
-안전 조건이 빈 SOP의 그 칸 — 그리고 나머지에서 아무거나 몇 줄(나머지가 괜찮은지 보려고). 줄마다 고른 까닭을 붙인다.
+안전 조건이 빈 SOP의 그 항목 — 그리고 나머지에서 아무거나 몇 줄(나머지가 괜찮은지 보려고). 줄마다 고른 까닭을 붙인다.
 """
 import random
 import re
@@ -300,7 +301,7 @@ def pick_rows(rows, links, quotes):
             why.append('근거 문장과 부정이 다름')
         if row['근거_문장'] and values(row['내용']) - values(row['근거_문장']):
             why.append('근거 문장에 없는 숫자')
-        if row['칸'] == '안전_조건' and (not row['내용'].strip() or row['내용'].startswith('매뉴얼에 없음')):
+        if row['항목'] == '안전_조건' and (not row['내용'].strip() or row['내용'].startswith('매뉴얼에 없음')):
             why.append('안전 조건이 빔')
         (picked if why else rest).append((row, why))
     chooser = random.Random(4)
@@ -311,8 +312,8 @@ def pick_rows(rows, links, quotes):
 LOAD = '''"""판정을 거친 SOP 줄을 그래프에 넣는 쿼리를 짓는 기능 — python run.py load가 build_statements(rows, links, reviews)를 부른다.
 
 넣을 모양(3회차에 배운 모양): 고장(FailureMode) -완화된다 · 근본 해결된다 · 예방된다(MITIGATED_BY · REMEDIED_BY · PREVENTED_BY)-> 조치 방법(Procedure),
-조치 방법 -HAS_STEP-> 순서를 단 작업 단계(Step), 조치 방법 -HAS_CRITERION-> 그 밖의 칸(Criterion — 칸 이름을 slot에), 고장 -OCCURS_IN-> 구성 요소,
-조치 방법 -NEEDS_PART-> 부품. 작업 단계 · 칸에는 근거 문장 · 문서 · 판 · 절과 판정 기록을 붙인다.
+조치 방법 -HAS_STEP-> 순서를 단 작업 단계(Step), 조치 방법 -HAS_CRITERION-> 그 밖의 항목(Criterion — 항목 이름을 slot에), 고장 -OCCURS_IN-> 구성 요소,
+조치 방법 -NEEDS_PART-> 부품. 작업 단계 · 항목에는 근거 문장 · 문서 · 판 · 절과 판정 기록을 붙인다.
 같은 것 기준: 고장은 이름, 조치 방법은 SOP 번호, 작업 단계는 SOP 번호 + 몇 번째 단계 — MERGE라 고쳐서 다시 넣어도 늘지 않는다.
 뺄 것: 판정 표에서 제외 · 보류인 줄. 수정인 줄은 고친 내용으로 넣는다.
 """
@@ -335,32 +336,32 @@ def build_statements(rows, links, reviews):
         sops.setdefault(row['SOP'], []).append((row, v))
     out = []
     for sop, items in sops.items():
-        first = lambda slot: next((r['내용'] for r, _ in items if r['칸'] == slot), '')
+        first = lambda slot: next((r['내용'] for r, _ in items if r['항목'] == slot), '')
         out.append(('MERGE (p:Procedure {id: $sop}) SET p.sopId = $sop, p.name = $name, p.actionType = $type, p.doc = $doc, p.rev = $rev',
                     {'sop': sop, 'name': first('이름'), 'type': first('조치_종류'), 'doc': items[0][0].get('문서_번호', ''), 'rev': items[0][0].get('판', '')}))
         kind = KIND.get(first('완화_근본'))
         for row, v in items:
             prov = {'evidence': row['근거_문장'], 'section': row.get('근거_절') or row.get('절', ''), 'doc': row.get('문서_번호', ''), 'rev': row.get('판', ''),
                     'verdict': v.get('판정', '채택'), 'reviewer': v.get('판정한_사람', ''), 'reviewedAt': v.get('판정한_때', ''), 'line': row['줄']}
-            if row['칸'] == '적용_대상' and kind and not row['내용'].startswith('매뉴얼에 없음'):
+            if row['항목'] == '적용_대상' and kind and not row['내용'].startswith('매뉴얼에 없음'):
                 out.append((f'MERGE (f:FailureMode {{id: $name}}) SET f.name = $name WITH f MATCH (p:Procedure {{id: $sop}}) MERGE (f)-[r:{kind}]->(p) SET r += $prov',
                             {'name': row['내용'], 'sop': sop, 'prov': prov}))
-            elif row['칸'] == '수행_단계':
+            elif row['항목'] == '수행_단계':
                 out.append(('MATCH (p:Procedure {id: $sop}) MERGE (s:Step {id: $id}) SET s.order = toInteger($order), s.text = $text, s += $prov MERGE (p)-[:HAS_STEP]->(s)',
                             {'sop': sop, 'id': f'{sop}:{row["순서"]}', 'order': row['순서'] or '0', 'text': row['내용'], 'prov': prov}))
-            elif row['칸'] not in ('이름', '적용_대상', '구성_요소', '조치_종류', '완화_근본'):
+            elif row['항목'] not in ('이름', '적용_대상', '구성_요소', '조치_종류', '완화_근본'):
                 out.append(('MATCH (p:Procedure {id: $sop}) MERGE (c:Criterion {id: $id}) SET c.slot = $slot, c.text = $text, c += $prov MERGE (p)-[:HAS_CRITERION]->(c)',
-                            {'sop': sop, 'id': row['줄'], 'slot': row['칸'], 'text': row['내용'], 'prov': prov}))
-    failure = {r['SOP']: r['내용'] for r, _ in keep if r['칸'] == '적용_대상' and not r['내용'].startswith('매뉴얼에 없음')}
+                            {'sop': sop, 'id': row['줄'], 'slot': row['항목'], 'text': row['내용'], 'prov': prov}))
+    failure = {r['SOP']: r['내용'] for r, _ in keep if r['항목'] == '적용_대상' and not r['내용'].startswith('매뉴얼에 없음')}
     skipped = {r['줄'] for r in reviews if r.get('판정') in SKIP}
     for l in links:
         if not l['노드'] or l['줄'] in skipped:
             continue
         if l['노드'].startswith('new:'):
             out.append((f'MERGE (n:{l["레이블"]} {{id: $id}}) SET n.name = $name, n.fromManual = true', {'id': l['노드'], 'name': l['이름']}))
-        if l['칸'] == '구성_요소' and l['SOP'] in failure:
+        if l['항목'] == '구성_요소' and l['SOP'] in failure:
             out.append(('MATCH (f:FailureMode {id: $fm}), (c:Component {id: $node}) MERGE (f)-[:OCCURS_IN]->(c)', {'fm': failure[l['SOP']], 'node': l['노드']}))
-        elif l['칸'] == '준비사항':
+        elif l['항목'] == '준비사항':
             out.append(('MATCH (p:Procedure {id: $sop}), (n:Part {id: $node}) MERGE (p)-[:NEEDS_PART]->(n)', {'sop': l['SOP'], 'node': l['노드']}))
     return out
 '''
@@ -380,7 +381,7 @@ RETURN p.sopId AS SOP, c.text AS 기준, c.evidence AS 근거, c.doc + ' ' + c.r
 // 질문 3 — 쿨러 핀 세척 전에 할 것과 세척할 때 하면 안 되는 것
 MATCH (p:Procedure)-[:HAS_CRITERION]->(c:Criterion)
 WHERE p.name CONTAINS '쿨러 핀 세척' AND c.slot IN ['안전_조건', '금지_사항']
-RETURN p.sopId AS SOP, c.slot AS 칸, c.text AS 내용, c.evidence AS 근거, c.doc + ' ' + c.rev + '판 · ' + c.section AS 출처;
+RETURN p.sopId AS SOP, c.slot AS 항목, c.text AS 내용, c.evidence AS 근거, c.doc + ' ' + c.rev + '판 · ' + c.section AS 출처;
 
 // 질문 4 — 2,000시간 정기 점검에 드는 부품
 MATCH (p:Procedure)-[:NEEDS_PART]->(n:Part)
@@ -413,7 +414,7 @@ CHANGED = '''// 바뀐 절에서 온 지식을 찾는 쿼리 — python run.py c
 MATCH (p:Procedure)-[:HAS_CRITERION|HAS_STEP]->(k)
 WHERE k.doc = $doc AND k.rev = $old_rev AND k.section <> ''
   AND any(s IN $sections WHERE s CONTAINS k.section OR k.section CONTAINS s)
-RETURN p.sopId AS SOP, coalesce(k.slot, '수행_단계') AS 칸, k.text AS 내용, k.section AS 근거_절, k.evidence AS 근거_문장;
+RETURN p.sopId AS SOP, coalesce(k.slot, '수행_단계') AS 항목, k.text AS 내용, k.section AS 근거_절, k.evidence AS 근거_문장;
 '''
 
 # VS Code 3에서 바뀌는 곳: 같은 줄의 글이 판마다 다르면 지난 글을 지우지 않고 HAD_* 로 남겨(지금 쓰는 답은 HAS_* 만 따라간다) 새 글로 바꾼다
@@ -425,9 +426,9 @@ FOREACH (_ IN CASE WHEN before IS NOT NULL AND before <> $text THEN [1] ELSE [] 
   MERGE (p)-[:{had}]->(old))
 """
 LOAD_V2 = LOAD.replace(
-    "            elif row['칸'] == '수행_단계':\n"
+    "            elif row['항목'] == '수행_단계':\n"
     "                out.append(('MATCH (p:Procedure {id: $sop}) MERGE (s:Step {id: $id}) SET s.order = toInteger($order), s.text = $text, s += $prov MERGE (p)-[:HAS_STEP]->(s)',",
-    "            elif row['칸'] == '수행_단계':\n"
+    "            elif row['항목'] == '수행_단계':\n"
     "                out.append(('MATCH (p:Procedure {id: $sop}) MERGE (c:Step {id: $id})' + ARCHIVE.format(label='Step', had='HAD_STEP') + 'SET c.order = toInteger($order), c.text = $text, c += $prov, c.current = true MERGE (p)-[:HAS_STEP]->(c)',"
 ).replace(
     "                out.append(('MATCH (p:Procedure {id: $sop}) MERGE (c:Criterion {id: $id}) SET c.slot = $slot, c.text = $text, c += $prov MERGE (p)-[:HAS_CRITERION]->(c)',",

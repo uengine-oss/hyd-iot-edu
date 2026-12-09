@@ -1,16 +1,25 @@
 """결과 화면(output/result.html)과 터미널 글 — 명령이 돌려준 블록을 그대로 그린다. 미리 만들어 둔 코드 — 고치지 않는다.
 모양(글꼴 · 색 · 표 · 꼬리표)은 app/ui/theme.py(모든 랩이 함께 쓰는 한 벌)다.
 
-블록 종류: lead(한 줄 요약) · heading(소제목) · problems(넣을 수 없는 줄) · notes(알아 둘 것) · table(표) · card(카드 하나 — 칸과 근거 문장을 나란히) · fold(접어 둔 글 — 원문 · 조각 글)
-표의 칸은 글 그대로이거나 {'verdict': 판정 글}(판정마다 색 꼬리표) · {'same': 참 거짓, 'text': 글}(기대와 같은지) · {'quiet': 글}(흐리게)이다.
+블록 종류: lead(한 줄 요약 — sub는 글 하나나 줄마다 하나씩인 목록) · problems(자리와 까닭 목록 — tone이 stop이면 넣을 수 없는 곳,
+info면 알아 둘 곳) · table(표 — narrow면 칸 수만큼만 넓게) · fold(접어 둔 글 — 조각 글) · question(질문 하나 — 번호 · 질문 글과 그 아래 블록들을 한 묶음으로).
+표의 칸은 글 그대로이거나 {'verdict': 판정 글}(판정마다 색 꼬리표) · {'same': 참 거짓}(지난 것과 같은지 — 다를 때만 눈에 띄게) · {'quiet': 글}(흐리게) ·
+{'lines': [글 …]}(한 칸에 여러 줄) · {'delta': 수}(늘거나 준 수) · {'diff': (지난 글, 새 글), 'side': 'old' · 'new'}(바뀐 말만 표시) ·
+{'evidence': [(근거 문장, 원문에 있나 참 · 거짓)]}(근거 문장 — 원문에 없는 문장에만 빨간 꼬리표, 있는 문장은 꼬리표 없이)이다.
 """
+import difflib
 import html
+import re
 import unicodedata
 
 from app.ui.theme import CSS, HEAD, TONE
 
-VERDICT_TAG = {'채택': 'ok', '수정': 'warn', '제외': 'bad', '보류': 'info', '원문에 있음': 'ok', '원문에 없음': 'bad', '품번': 'ok', '이름': 'ok', '새로': 'warn', '남김': 'bad'}
-COLORS = ['#4f46e5', '#be123c', '#0f766e', '#b45309', '#7c3aed', '#0284c7']
+VERDICT_TAG = {'채택': 'ok', '수정': 'warn', '제외': 'bad', '보류': 'info', '원문에 있음': 'ok', '원문에 없음': 'bad', '품번': 'ok', '이름': 'ok', '새로': 'warn', '남김': 'bad',
+               '넣음': 'ok', '바뀜': 'warn', '빠짐': 'bad', '사용 중': 'ok', '폐기': 'bad'}
+QUIET = 'color:var(--muted)'
+DEL = 'background:var(--bad-soft);color:var(--bad);text-decoration:line-through;border-radius:4px;padding:0 2px'
+INS = 'background:var(--ok-soft);color:var(--ok);text-decoration:none;font-weight:650;border-radius:4px;padding:0 2px'
+TERMINAL = 118      # 터미널 표 한 줄의 너비(한글 한 글자는 2) — 넘으면 넓은 칸부터 줄이고 줄인 칸 끝에 「…」
 
 
 def esc(text):
@@ -23,109 +32,187 @@ def page(title, sub, blocks):
             f'<body><main><h1>{esc(title)}</h1><p class="sub">{esc(sub)}</p>{body}</main></body></html>')
 
 
+def subs(b):
+    """lead의 덧붙임 — 줄마다 하나(글 하나면 한 줄)."""
+    value = b.get('sub') or []
+    return [value] if isinstance(value, str) else [v for v in value if v]
+
+
+def tokens(text):
+    return re.findall(r'\s+|\S+', str(text))
+
+
+def changes(old, new):
+    """두 글을 낱말로 견준 [(같음 · 다름, 지난 토막, 새 토막)]."""
+    a, b = tokens(old), tokens(new)
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        out.append((op == 'equal', ''.join(a[i1:i2]), ''.join(b[j1:j2])))
+    return out
+
+
+def marked(old, new, side):
+    """바뀐 말만 표시한 글(HTML) — 지난 글은 빠진 말에 줄을 긋고, 새 글은 더한 말을 칠한다."""
+    out = []
+    for same, a, b in changes(old, new):
+        text = a if side == 'old' else b
+        if same or not text.strip():
+            out.append(esc(text))
+        else:
+            out.append(f'<del style="{DEL}">{esc(text)}</del>' if side == 'old' else f'<ins style="{INS}">{esc(text)}</ins>')
+    return ''.join(out)
+
+
+def excerpt(old, new, side):
+    """터미널에 보일 바뀐 곳 — 첫 바뀐 말 조금 앞부터, 바뀐 말은 [ ]로 묶는다(잘려도 바뀐 곳이 보이게)."""
+    parts, first = [], None
+    for same, a, b in changes(old, new):
+        text = a if side == 'old' else b
+        if not same and text.strip():
+            first = len(parts) if first is None else first
+            text = f'[{text.strip()}]'
+        parts.append(text)
+    if first is None:
+        return ''.join(parts)
+    before = ''.join(parts[:first]).split()
+    head = ('… ' if len(before) > 2 else '') + ' '.join(before[-2:])
+    return (head + ' ' + ''.join(parts[first:]).strip()).strip()
+
+
 def text_of(cell):
-    """표 칸의 글 — 꾸밈 없이."""
-    if isinstance(cell, dict):
-        return str(cell.get('verdict', cell.get('text', cell.get('quiet', ''))))
-    return str(cell)
+    """표 칸의 글 — 꾸밈 없이(터미널)."""
+    if not isinstance(cell, dict):
+        return str(cell)
+    if 'verdict' in cell:
+        return str(cell['verdict'])
+    if 'same' in cell:
+        return '같음' if cell['same'] else '다름'
+    if 'quiet' in cell:
+        return str(cell['quiet'])
+    if 'lines' in cell:
+        return ' / '.join(map(str, cell['lines']))
+    if 'delta' in cell:
+        return f'{cell["delta"]:+,}' if cell['delta'] else '—'
+    if 'diff' in cell:
+        return excerpt(*cell['diff'], cell['side'])
+    if 'evidence' in cell:
+        return ' / '.join(('[원문에 없음] ' if ok is False else '') + str(text) for text, ok in cell['evidence']) or '—'
+    raise ValueError(f'모르는 칸 꼴: {sorted(cell)}')
+
+
+def short(text):
+    """줄을 바꾸면 읽기 어려운 칸 — 짧은 글, 띄어 쓰지 않은 번호 · 이름(SOP-COOL-11:완료_확인_기준:1 · HM-8)."""
+    text = str(text)
+    return len(text) <= 16 or (len(text) <= 40 and not re.search(r'\s', text))
 
 
 def td(cell):
     if not isinstance(cell, dict):
-        return f'<td>{esc(cell)}</td>'
+        text = str(cell)
+        if short(text):
+            return f'<td style="white-space:nowrap">{esc(text)}</td>'
+        return f'<td><div style="min-width:11em">{esc(text)}</div></td>' if len(text) > 30 else f'<td>{esc(text)}</td>'
     if 'verdict' in cell:
         word = str(cell['verdict'])
         tag = next((t for v, t in VERDICT_TAG.items() if word.startswith(v)), '')
-        return f'<td><span class="tag {tag}">{esc(word)}</span></td>' if tag else f'<td>{esc(word)}</td>'
+        return f'<td><span class="tag {tag}">{esc(word)}</span></td>' if tag else f'<td style="{QUIET};white-space:nowrap">{esc(word)}</td>'
     if 'same' in cell:
-        return f'<td><span class="{"match" if cell["same"] else "miss"}">{esc(cell["text"])}</span></td>'
-    return f'<td style="color:var(--muted)">{esc(cell["quiet"])}</td>'
+        return f'<td style="{QUIET};white-space:nowrap">같음</td>' if cell['same'] else '<td><span class="miss">다름</span></td>'
+    if 'quiet' in cell:
+        return f'<td style="{QUIET}">{esc(cell["quiet"])}</td>'
+    if 'lines' in cell:
+        return '<td>' + ''.join(f'<div style="margin:0 0 6px;min-width:11em">{esc(x)}</div>' for x in cell['lines']) + '</td>'
+    if 'delta' in cell:
+        n = cell['delta']
+        return f'<td><span class="{"match" if n > 0 else "miss"}">{n:+,}</span></td>' if n else f'<td style="{QUIET}">—</td>'
+    if 'diff' in cell:
+        return f'<td><div style="min-width:11em">{marked(*cell["diff"], cell["side"])}</div></td>'
+    if 'evidence' in cell:
+        if not cell['evidence']:
+            return f'<td style="{QUIET}">—</td>'
+        return '<td>' + ''.join(f'<div style="margin:0 0 6px;min-width:11em">' + ('<span class="tag bad">원문에 없음</span> ' if ok is False else '')
+                                + f'{esc(text)}</div>' for text, ok in cell['evidence']) + '</td>'
+    raise ValueError(f'모르는 칸 꼴: {sorted(cell)}')
 
 
 def draw(b):
     kind = b['kind']
     if kind == 'lead':
         fg, bg = TONE[b.get('tone', 'info')]
-        sub = f'<p>{esc(b["sub"])}</p>' if b.get('sub') else ''
-        return f'<div class="lead" style="color:{fg};background:{bg}">{esc(b["text"])}{sub}</div>'
-    if kind == 'heading':
-        return f'<h2>{esc(b["text"])}</h2>'
+        return f'<div class="lead" style="color:{fg};background:{bg}">{esc(b["text"])}{"".join(f"<p>{esc(s)}</p>" for s in subs(b))}</div>'
     if kind == 'problems':
-        items = ''.join(f'<li><b>{esc(at)}</b> — {esc(what)}</li>' for at, what in b['items'])
-        return f'<div class="card stop"><h3>{esc(b["title"])}</h3><ul>{items}</ul></div>'
-    if kind == 'notes':
-        items = ''.join(f'<li><b>{esc(at)}</b> — {esc(what)}</li>' for at, what in b['items'])
-        return f'<details class="card info"><summary><b>알아 둘 것</b> — 그대로 돌렸지만 알아 둘 곳 {len(b["items"])}곳</summary><ul>{items}</ul></details>'
+        items = ''.join(f'<li><b>{esc(at)}</b> — {esc(what)}</li>' if what else f'<li><b>{esc(at)}</b></li>' for at, what in b['items'])
+        return f'<div class="card {"stop" if b.get("tone", "stop") == "stop" else "info"}"><h3>{esc(b["title"])}</h3><ul>{items}</ul></div>'
     if kind == 'table':
         head = ''.join(f'<th>{esc(c)}</th>' for c in b['columns'])
         rows = ''.join('<tr>' + ''.join(td(v) for v in row) + '</tr>' for row in b['rows'])
         title = f'<h3>{esc(b["title"])}</h3>' if b.get('title') else ''
         note = f'<p class="note">{esc(b["note"])}</p>' if b.get('note') else ''
-        return f'<div class="card">{title}{b.get("meta_html", "")}<table><tr>{head}</tr>{rows}</table>{note}</div>'
-    if kind == 'card':
-        rows = ''.join(f'<tr><td class="slot">{esc(slot)}</td><td>{esc(text)}</td><td class="src">{esc(src)}</td></tr>' for slot, text, src in b['rows'])
-        meta = f'<p class="meta">{esc(b["meta"])}</p>' if b.get('meta') else ''
-        return (f'<div class="card"><h3>{esc(b["title"])}</h3>{meta}<table><tr><th>칸</th><th>내용</th><th>근거 문장</th></tr>{rows}</table></div>')
+        size = ' style="width:auto;min-width:min(100%,520px)"' if b.get('narrow') else ''
+        return f'<div class="card">{title}<table{size}><tr>{head}</tr>{rows}</table>{note}</div>'
     if kind == 'fold':
         return f'<details class="card"><summary><b>{esc(b["title"])}</b></summary><pre style="white-space:pre-wrap;font:inherit">{esc(b["text"])}</pre></details>'
-    if kind == 'bars':
-        parts = b['parts']
-        top = max([sum(max(0, v) for v in item['values']) for item in b['items']] + [1])
-        legend = ''.join(f'<span><i style="background:{COLORS[i % len(COLORS)]}"></i>{esc(p)}</span>' for i, p in enumerate(parts))
-        out = []
-        for item in b['items']:
-            segs = ''.join(f'<div class="seg" title="{esc(p)} {won(v)}" style="width:{100 * max(0, v) / top:.2f}%;background:{COLORS[i % len(COLORS)]}"></div>'
-                           for i, (p, v) in enumerate(zip(parts, item['values'])))
-            flags = ''.join(f'<span class="flag">{esc(f)}</span>' for f in item.get('flags', []))
-            out.append(f'<div class="bar"><span class="name">{esc(item["name"])}</span>{flags}<span class="sum">{won(sum(item["values"]))}</span>'
-                       f'<div class="track">{segs}</div></div>')
-        note = f'<p class="note">{esc(b["note"])}</p>' if b.get('note') else ''
-        return f'<div class="card"><h3>{esc(b["title"])}</h3><div class="legend">{legend}</div>{"".join(out)}{note}</div>'
+    if kind == 'question':
+        return (f'<section class="card q"><h3><span class="no">{esc(b["label"])}</span><span>{esc(b["text"])}</span></h3>'
+                + ''.join(draw(x) for x in b['blocks']) + '</section>')
     raise ValueError(f'모르는 블록 종류: {kind}')
-
-
-def won(value):
-    return f'{round(value):,}원'
 
 
 def width(text):
     return sum(2 if unicodedata.east_asian_width(ch) in 'WF' else 1 for ch in str(text))
 
 
-def pad(text, n):
-    return str(text) + ' ' * max(0, n - width(text))
+def cut(text, n):
+    """터미널 칸 너비 n에 맞춘 글 — 넘으면 줄이고 끝에 「…」."""
+    text = ' '.join(str(text).split())
+    if width(text) <= n:
+        return text + ' ' * (n - width(text))
+    out, used = '', 0
+    for ch in text:
+        if used + width(ch) > n - 1:
+            break
+        out, used = out + ch, used + width(ch)
+    return out + '…' + ' ' * (n - 1 - used)
+
+
+def widths(columns, rows):
+    """칸마다 너비 — 한 줄이 TERMINAL을 넘으면 글 칸 가운데 가장 넓은 칸부터 한 글자씩 줄인다. 번호 · 이름 · 꼬리표만 든 칸(줄 이름 같은)은
+    잘리면 어느 줄인지 못 알아보므로 줄이지 않고, 글 칸도 머리 글자보다는 줄이지 않는다."""
+    out = [min(48, max([width(c)] + [width(' '.join(str(r[i]).split())) for r in rows])) for i, c in enumerate(columns)]
+    floor = [w if all(short(r[i]) for r in rows) else max(4, width(c)) for i, (c, w) in enumerate(zip(columns, out))]
+    while sum(out) + 3 * (len(out) - 1) > TERMINAL:
+        wide = max((w - f, i) for i, (w, f) in enumerate(zip(out, floor)))
+        if wide[0] <= 0:
+            break
+        out[wide[1]] -= 1
+    return out
 
 
 def lines(blocks):
     """터미널에 찍을 글 — 결과 화면과 같은 내용을 줄여서."""
     out = []
+    folds = [b for b in blocks if b['kind'] == 'fold']
     for b in blocks:
         kind = b['kind']
         if kind == 'lead':
-            out += [f'■ {b["text"]}'] + ([f'  {b["sub"]}'] if b.get('sub') else [])
-        elif kind == 'heading':
-            out += ['', f'[{b["text"]}]']
+            out += [f'■ {b["text"]}'] + [f'  {s}' for s in subs(b)]
         elif kind == 'problems':
-            out += [f'! {b["title"]}'] + [f'  - {at} — {what}' for at, what in b['items']]
-        elif kind == 'notes':
-            out += ['· 알아 둘 것 — 그대로 돌렸지만 알아 둘 곳'] + [f'  - {at} — {what}' for at, what in b['items']]
+            out += [f'{"!" if b.get("tone", "stop") == "stop" else "·"} {b["title"]}'] + [f'  - {at}' + (f' — {what}' if what else '') for at, what in b['items']]
         elif kind == 'table':
             if b.get('title'):
                 out.append(f'- {b["title"]}')
             shown = [[text_of(v) for v in row] for row in b['rows']]
-            widths = [min(28, max([width(c)] + [width(r[i]) for r in shown])) for i, c in enumerate(b['columns'])]
-            for row in [b['columns']] + shown:   # 긴 칸은 줄이되 끝에 「…」를 달아, 잘린 글을 다 쓴 글로 읽지 않게 한다(전문은 결과 화면)
-                out.append('  ' + ' | '.join(pad(v if len(v) <= 40 else v[:39] + '…', w) for v, w in zip(row, widths)))
+            size = widths(b['columns'], shown)
+            for row in [b['columns']] + shown:
+                out.append(('  ' + ' | '.join(cut(v, w) for v, w in zip(row, size))).rstrip())
             if b.get('note'):
                 out.append(f'  ({b["note"]})')
-        elif kind == 'card':
-            out.append(f'- {b["title"]}' + (f' ({b["meta"]})' if b.get('meta') else ''))
-            out += [f'    {slot}: {text}' for slot, text, _ in b['rows']]
-        elif kind == 'fold':
-            out.append(f'- {b["title"]} (결과 화면에서 펼쳐 봅니다)')
-        elif kind == 'bars':
-            out.append(f'- {b["title"]}')
-            for item in b['items']:
-                tail = '' if not item.get('flags') else ' [' + ', '.join(item['flags']) + ']'
-                out.append(f'    {item["name"]}: {won(sum(item["values"]))}' + tail)
+        elif kind == 'question':
+            out += [f'◆ {b["label"]} — {b["text"]}'] + ['  ' + line for line in lines(b['blocks'])]
+        elif kind == 'fold' and b is folds[0]:
+            if len(folds) == 1:
+                out.append(f'- {b["title"]} — 결과 화면에서 펼쳐 봅니다')
+            else:
+                names = {f['title'].rsplit(' — ', 1)[-1] for f in folds}
+                out.append(f'- {names.pop() if len(names) == 1 else "접어 둔 글"} {len(folds)}개는 결과 화면에서 펼쳐 봅니다')
     return out

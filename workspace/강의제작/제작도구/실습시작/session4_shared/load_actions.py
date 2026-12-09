@@ -4,6 +4,7 @@
 넣을 수 없는 곳(Neo4j가 돌려준 오류)은 그 쿼리를 짚어 알린다.
 """
 from collections import OrderedDict
+import re
 import webbrowser
 
 from app.utils import db as local_db
@@ -27,7 +28,7 @@ PICK_KEYS = ('줄', '까닭')
 def current_rows():
     """SOP 줄 — 이 폴더에서 다시 뽑은 것(output/)이 있으면 그것, 없으면 앞 편에서 받은 것(data/extracted/)."""
     path = ROWS_FILE if ROWS_FILE.exists() else EXTRACTED
-    return [r for _, r in D.table(path, ('줄', 'SOP', '칸', '내용', '근거_문장'))]
+    return [r for _, r in D.table(path, ('줄', 'SOP', '항목', '내용', '근거_문장'))]
 
 
 def check_list(value, keys, what, where):
@@ -54,7 +55,7 @@ def quotes(rows):
 
 def reviews(rows):
     """판정 표에서 지금도 쓰는 판정 — 판정할 때 본 내용(내용 칸)이 지금 그 줄의 내용과 같은 것만. 다시 뽑아 내용이 바뀐 줄의 지난 판정은
-    지난 글에 내린 것이라 쓰지 않는다(그 줄은 다시 판정한다). 줄 이름(SOP:칸:순서)은 다시 뽑으면 다른 글을 가리킬 수 있어서다."""
+    지난 글에 내린 것이라 쓰지 않는다(그 줄은 다시 판정한다). 줄 이름(SOP:항목:순서)은 다시 뽑으면 다른 글을 가리킬 수 있어서다."""
     if not REVIEW.exists():
         return []
     now = {r['줄']: r['내용'] for r in rows}
@@ -62,12 +63,14 @@ def reviews(rows):
 
 
 def stale_reviews(rows):
-    """판정 표에 있지만 지금 그 줄의 내용과 달라 쓰지 않는 판정의 줄 — 화면에 수를 보여, 다시 판정할 줄이나 내용을 옮겨 적지 않은 판정을 놓치지 않게 한다."""
+    """판정 표에 있지만 지금 그 줄의 내용과 달라 쓰지 않는 판정 — [(줄, 판정 때 본 내용, 지금 내용)]. 화면에 보여, 다시 판정할 줄이나
+    내용을 옮겨 적지 않은 판정을 놓치지 않게 한다."""
     if not REVIEW.exists():
         return []
     now = {r['줄']: r['내용'] for r in rows}
     used = {v['줄'] for v in reviews(rows)}
-    return sorted({v['줄'] for _, v in D.table(REVIEW, ('줄', '판정', '내용')) if v['줄'] in now and v['줄'] not in used})
+    found = {v['줄']: v['내용'] for _, v in D.table(REVIEW, ('줄', '판정', '내용')) if v['줄'] in now and v['줄'] not in used}
+    return [(line, found[line], now[line]) for line in sorted(found)]
 
 
 def links_now():
@@ -85,10 +88,10 @@ def prepare_db(args, after_graph=None):
         if after_graph:
             filled += after_graph(url)
     nodes, rels = GR.counts(url)
-    blocks = [lead('랩 DB가 켜져 있어요 — Neo4j Browser에서 그래프를 봅니다', 'ok', ' · '.join(filled) or '이미 들어 있는 그래프를 그대로 씁니다'),
-              block('table', title='랩 DB에 든 것', columns=['레이블 · 관계', '개수'],
-                    rows=[[k, v] for k, v in nodes.items()] + [[k, v] for k, v in rels.items()]),
-              lead('Neo4j Browser 주소', 'info', state['browser'] + ' — Username: neo4j / Password: 비워 둠')]
+    blocks = [lead('랩 DB가 켜져 있어요 — Neo4j Browser에서 그래프를 봅니다', 'ok', filled or '이미 들어 있는 그래프를 그대로 씁니다'),
+              block('table', title='랩 DB에 든 노드', columns=['레이블', '개수'], rows=[[k, v] for k, v in nodes.items()], narrow=True),
+              block('table', title='랩 DB에 든 관계', columns=['관계', '개수'], rows=[[k, v] for k, v in rels.items()], narrow=True),
+              lead('Neo4j Browser 주소', 'info', [state['browser'], 'Username: neo4j / Password: 비워 둠'])]
     if not getattr(args, 'no_open', False):
         webbrowser.open(state['browser'])
     return blocks
@@ -98,18 +101,53 @@ def db(args):
     return '랩 DB 켜기', prepare_db(args)
 
 
+NEW_UNIT = D.DATA / 'graph' / 'new_unit.cypher'      # 나중에 들어온 설비의 그래프 쿼리 — 받았을 때만 있다
+
+
+def add(_):
+    """나중에 들어온 설비를 돌아가는 랩 DB에 더한다(비우지 않는다). 쿼리는 MERGE라 여러 번 더해도 늘지 않는다."""
+    if not NEW_UNIT.exists():
+        raise D.Stop([(D.rel(NEW_UNIT), '더할 설비의 그래프 쿼리 파일이 없어요 — 새로 들어온 설비 자료를 받았을 때 쓰는 명령입니다')])
+    url = GR.endpoint()
+    before = GR.counts(url)
+    sent = GR.run_file(url, NEW_UNIT)
+    after = GR.counts(url)
+    def rows_of(i):
+        return [[k, before[i].get(k, 0), after[i].get(k, 0), {'delta': after[i].get(k, 0) - before[i].get(k, 0)}] for k in sorted(set(before[i]) | set(after[i]))]
+    return '새 설비 더하기', [
+        lead(f'{D.rel(NEW_UNIT)}의 쿼리 {sent}개를 보냈어요', 'ok'),
+        block('table', title='노드 — 더하기 전과 뒤', columns=['레이블', '전', '뒤', '바뀐 수'], rows=rows_of(0), narrow=True),
+        block('table', title='관계 — 더하기 전과 뒤', columns=['관계', '전', '뒤', '바뀐 수'], rows=rows_of(1), narrow=True)]
+
+
 def link(_):
     rows = current_rows()
     url = GR.endpoint()
     found = check_list(call('link', 'link_rows', rows, GR.nodes(url)), LINK_KEYS, '잇기', 'link_rows')
-    D.write_table(LINKS_FILE, ['줄', 'SOP', '칸', '이름', '노드', '레이블', '방법', '까닭'], found)
+    D.write_table(LINKS_FILE, ['줄', 'SOP', '항목', '이름', '노드', '레이블', '방법', '까닭'], found)
     by = OrderedDict()
     for r in found:
         by[r['방법']] = by.get(r['방법'], 0) + 1
-    return '그래프의 설비 · 부품에 잇기', [
-        lead(f'이을 이름 {len(found)}개 — 방법 칸별로 ' + ' · '.join(f'{k} {v}' for k, v in by.items()), 'ok', 'output/links.csv에 적음'),
-        block('table', columns=['줄', '매뉴얼의 이름', '이은 노드', '레이블', '방법', '까닭'],
-              rows=[[r['줄'], r['이름'], r['노드'] or '—', r.get('레이블', ''), {'verdict': r['방법']}, r.get('까닭', '')] for r in found])]
+    loose = [r for r in found if not str(r['노드']).strip() or str(r['노드']).startswith('new:')]
+    groups = OrderedDict()      # 같은 이름을 같은 방법으로 이은 줄은 한 줄로 — 설비마다 있는 구성 요소에 이은 줄이 수십 줄로 늘어서지 않게
+    for r in found:
+        if r in loose:
+            continue
+        g = groups.setdefault((r['이름'], r['방법'], r.get('레이블', '')), dict(nodes=[], sops=[], why=[]))
+        for key, value in (('nodes', r['노드']), ('sops', r.get('SOP') or r['줄'].split(':')[0]), ('why', r.get('까닭', ''))):
+            if value and value not in g[key]:
+                g[key].append(value)
+    blocks = [lead(f'이을 이름 {len(found)}개 — 방법별로 ' + ' · '.join(f'{k} {v}' for k, v in by.items()), 'ok',
+                   ['이은 결과는 output/links.csv에 적었어요', '같은 이름을 같은 노드들에 이은 줄은 한 줄로 묶어 보였어요'])]
+    if loose:
+        blocks.append(block('table', title=f'사람이 볼 것 — 못 정했거나 새로 세울 이름 {len(loose)}개', columns=['줄', '매뉴얼의 이름', '방법', '까닭'],
+                            rows=[[r['줄'], r['이름'], {'verdict': r['방법']}, r.get('까닭', '')] for r in loose]))
+    blocks.append(block('table', title=f'이은 이름 {sum(1 for r in found if r not in loose)}개 — 같은 이름끼리 묶음', columns=['매뉴얼의 이름', '이은 노드', '방법', 'SOP', '까닭'],
+                        rows=[[name, {'lines': g['nodes']} if len(g['nodes']) > 1 else g['nodes'][0], {'verdict': how},
+                               g['sops'][0] + (f' 외 {len(g["sops"]) - 1}개' if len(g['sops']) > 1 else ''),
+                               {'lines': g['why']} if len(g['why']) > 1 else (g['why'][0] if g['why'] else '')]
+                              for (name, how, _), g in groups.items()]))
+    return '그래프의 설비 · 부품에 잇기', blocks
 
 
 def pick(_):
@@ -122,20 +160,23 @@ def pick(_):
     unknown = [p['줄'] for p in picked if p['줄'] not in by_line]
     if unknown:
         raise D.Stop([('pick_rows', f'SOP 줄에 없는 줄을 골랐어요: {", ".join(unknown[:5])}')])
+    done = sum(1 for p in picked if p['줄'] in verdict)
     table_rows = []
     for p in picked:
         r = by_line[p['줄']]
-        v = verdict.get(p['줄'], {})
-        mark = ok.get(p['줄'])
-        table_rows.append([p['줄'], r['내용'], r['근거_문장'] or '—', {'verdict': '—' if mark is None else ('원문에 있음' if mark else '원문에 없음')},
-                           p['까닭'], {'verdict': v.get('판정', '—')}, v.get('고친_내용', '')])
-    done = sum(1 for p in picked if p['줄'] in verdict)
+        cells = [p['줄'], r['내용'], {'evidence': [(r['근거_문장'], ok.get(p['줄']) is not False)] if r['근거_문장'] else []}, p['까닭']]
+        if done:      # 판정을 적기 전에는 판정 칸을 늘어놓지 않는다
+            v = verdict.get(p['줄'], {})
+            cells += [{'verdict': v['판정']} if v.get('판정') else {'quiet': '아직'}, v.get('고친_내용', '') or {'quiet': '—'}]
+        table_rows.append(cells)
+    blocks = [lead(f'SOP 줄 {len(rows)}개 가운데 볼 줄 {len(picked)}개' + (f' · 판정한 줄 {done}개' if done else ''), 'ok',
+                   ['고른 줄은 output/review_list.csv에 적었어요'] + (['판정은 app/features/review_log.csv에서 읽어요'] if done else [])),
+              block('table', columns=['줄', '내용', '근거 문장', '고른 까닭'] + (['판정', '고친 내용'] if done else []), rows=table_rows)]
     stale = stale_reviews(rows)
-    note = (f' · 판정 표에 있지만 내용이 지금 줄과 달라 쓰지 않는 판정 {len(stale)}개({", ".join(stale[:4])}{" …" if len(stale) > 4 else ""}) — 그 줄은 지금 내용으로 다시 판정합니다'
-            if stale else '')
-    return '사람이 볼 줄 고르기', [
-        lead(f'SOP 줄 {len(rows)}개 가운데 볼 줄 {len(picked)}개 · 판정한 줄 {done}개', 'ok', 'output/review_list.csv에 적음 — 판정은 app/features/review_log.csv' + note),
-        block('table', columns=['줄', '내용', '근거 문장', '근거', '고른 까닭', '판정', '고친 내용'], rows=table_rows)]
+    if stale:
+        blocks.append(block('problems', tone='info', title=f'판정 표에 있지만 쓰지 않은 판정 {len(stale)}개 — 판정할 때 본 내용과 지금 그 줄의 내용이 달라요. 지금 내용으로 다시 판정합니다',
+                            items=[(line, f'판정 때 「{then}」 → 지금 「{now}」') for line, then, now in stale]))
+    return '사람이 볼 줄 고르기', blocks
 
 
 def relinked(rows, verdicts, url):
@@ -169,20 +210,50 @@ def load(_):
                 total[key] = total.get(key, 0) + value
     (D.OUTPUT / 'load.cypher').write_text('\n'.join((s if isinstance(s, str) else s[0]).rstrip(';') + ';' for s in statements) + '\n', encoding='utf-8', newline='')
     after = GR.counts(url)
-    labels = sorted(set(before[0]) | set(after[0]))
-    kinds = sorted(set(before[1]) | set(after[1]))
+    def rows_of(i):
+        return [[k, before[i].get(k, 0), after[i].get(k, 0), {'delta': after[i].get(k, 0) - before[i].get(k, 0)}] for k in sorted(set(before[i]) | set(after[i]))]
     return '그래프에 넣기', [
-        lead(f'쿼리 {len(statements)}개를 보냈어요 — ' + (' · '.join(f'{name} {total[k]}' for k, name in GR.STATS if total.get(k)) or '새로 생기거나 지운 것 없음'), 'ok', '보낸 쿼리는 output/load.cypher'),
-        block('table', title='넣기 전과 뒤', columns=['레이블 · 관계', '전', '뒤'],
-              rows=[[k, before[0].get(k, 0), after[0].get(k, 0)] for k in labels] + [[k, before[1].get(k, 0), after[1].get(k, 0)] for k in kinds])]
+        lead(f'쿼리 {len(statements)}개를 보냈어요 — ' + (' · '.join(f'{name} {total[k]}' for k, name in GR.STATS if total.get(k)) or '새로 생기거나 지운 것 없음'), 'ok',
+             '보낸 쿼리는 output/load.cypher에 적었어요'),
+        block('table', title='노드 — 넣기 전과 뒤', columns=['레이블', '전', '뒤', '바뀐 수'], rows=rows_of(0), narrow=True),
+        block('table', title='관계 — 넣기 전과 뒤', columns=['관계', '전', '뒤', '바뀐 수'], rows=rows_of(1), narrow=True)]
 
 
 def cell_text(cell):
+    """Neo4j가 돌려준 값 하나의 글 — 목록은 「 / 」로, 맵은 빈 값을 빼고 「키: 값」을 「 · 」로 잇는다."""
     if isinstance(cell, list):
         return ' / '.join(cell_text(c) for c in cell)
     if isinstance(cell, dict):
-        return ', '.join(f'{k}: {v}' for k, v in cell.items())
+        return ' · '.join(f'{k}: {cell_text(v)}' for k, v in cell.items() if cell_text(v).strip())
     return '' if cell is None else str(cell)
+
+
+def cell(value):
+    """결과 화면의 칸 하나 — 값이 여럿인 목록은 칸 안에서 줄을 나눠 보인다."""
+    if isinstance(value, list) and len(value) > 1:
+        return {'lines': [cell_text(v) for v in value if cell_text(v).strip()] or ['']}
+    return cell_text(value)
+
+
+MEMO = D.DATA / 'maintenance_request.md'
+NUMBERED = re.compile(r'^\s*(\d+)\.\s+(.+?)\s*$')
+
+
+def question_texts():
+    """보전팀 요청(data/maintenance_request.md)의 번호 붙은 질문 — {번호: 질문 글}. 요청에 없는 번호(학생이 더한 질문)는 질문 쿼리 파일의
+    「// 질문 N — 글」 줄의 글로 보인다. 보전팀이 물은 말이 먼저다 — 쿼리 주석은 사람마다 달리 적는다."""
+    out = {}
+    if QUESTIONS.exists():
+        for line in D.read_text(QUESTIONS).splitlines():
+            m = re.match(r'^\s*//\s*질문\s*(\d+)\s*[—:-]\s*(.+?)\s*$', line)
+            if m:
+                out[int(m.group(1))] = m.group(2)
+    if MEMO.exists():
+        for line in D.read_text(MEMO).splitlines():
+            m = NUMBERED.match(line)
+            if m:
+                out[int(m.group(1))] = m.group(2)
+    return out
 
 
 def ask(_):
@@ -191,18 +262,23 @@ def ask(_):
     expected = OrderedDict()
     for _, r in D.table(EXPECTED, ('번호', '답')) if EXPECTED.exists() else []:
         expected.setdefault(r['번호'], []).append(r)
-    blocks = [lead(f'질문 {len([n for n in found if n is not None])}개를 랩 DB에 물었어요', 'ok')]
-    for number in sorted(n for n in found if n is not None):
+    texts = question_texts()
+    numbers = sorted(n for n in found if n is not None)
+    blocks = [lead(f'질문 {len(numbers)}개를 랩 DB에 물었어요', 'ok', '질문마다 맞는 답 표의 답과 그래프의 답을 함께 묶어 보였어요')]
+    for number in numbers:
+        inner = []
+        mine = expected.get(str(number), [])
+        inner.append(block('table', title='맞는 답', columns=['답', '근거 문장'],
+                           rows=[[e['답'], e.get('근거_문장', '')] for e in mine] or [[{'quiet': '맞는 답 표에 아직 없음'}, '']]))
         for first, last, query in found[number]:
             result, error = GR.send(url, query, {})
             if error:
-                blocks.append(block('problems', title=f'질문 {number} — 쿼리가 돌지 않았어요', items=[(f'app/features/questions.cypher:{first}', error.get('message', ''))]))
+                inner.append(block('problems', title='쿼리가 돌지 않았어요', items=[(f'app/features/questions.cypher:{first}', error.get('message', ''))]))
                 continue
             cols = result['columns']
-            answer = [[cell_text(cell) for cell in r['row']] for r in result['data']]
-            mine = expected.get(str(number), [])
-            blocks.append(block('table', title=f'질문 {number} — 맞는 답', columns=['맞는 답', '근거 문장'], rows=[[e['답'], e.get('근거_문장', '')] for e in mine] or [['맞는 답 표에 아직 없음', '']]))
-            blocks.append(block('table', title=f'질문 {number} — 그래프의 답({len(answer)}줄)', columns=cols, rows=answer or [['답이 없어요'] + [''] * (len(cols) - 1)]))
+            answer = [[cell(value) for value in r['row']] for r in result['data']]
+            inner.append(block('table', title=f'그래프의 답 {len(answer)}줄', columns=cols, rows=answer or [[{'quiet': '답이 없어요'}] + [''] * (len(cols) - 1)]))
+        blocks.append(block('question', label=f'질문 {number}', text=texts.get(number, ''), blocks=inner))
     return '보전팀 질문 묻기', blocks
 
 
@@ -213,6 +289,7 @@ COMMANDS = OrderedDict([
     ('pick', ('사람이 볼 줄 고르기', pick)),
     ('load', ('그래프에 넣기', load)),
     ('ask', ('보전팀 질문 묻기', ask)),
+    ('add', ('새 설비 더하기', add)),
 ])
 
 # 앞 편의 명령(넣을 문서 고르기 · 조각 · 뽑기)도 이 폴더에서 그대로 쓴다 — 다시 뽑으면 output/sop_rows.csv가 생기고 link · pick · load가 그 줄을 쓴다

@@ -9,9 +9,9 @@ python run.py chunks          조각으로 나누는 기능 — 넣는 문서(ch
 python run.py extract [문서 번호 …]
                               조각마다 SOP를 뽑는 기능 — 조각(문서 번호를 주면 그 문서의 조각만)을 app/features/extract.py의 extract(chunks, ask)에 넘긴다.
                               ask(글)을 부르면 그 글을 수업 AI에 한 번 보내고 답 글을 돌려준다(같은 글이면 다시 보내지 않고 받아 둔 답을 쓴다).
-                              돌려줄 것: SOP 표의 줄마다 dict 하나 {'SOP', '칸', '순서', '내용', '근거_문장', '조각_번호'}
-                              — 칸 이름과 뜻은 data/session3_sop_table.csv 맨 윗줄과 같다. 더 적을 것이 있으면 키를 더하면 결과 화면에 칸으로 보인다.
-                              결과는 output/sop_rows.csv에 쓴다(이번에 돌린 문서의 줄만 바꾼다). 3회차 SOP 표에 같은 SOP가 있으면 칸마다 나란히 보이고,
+                              돌려줄 것: SOP 표의 줄마다 dict 하나 {'SOP', '항목', '순서', '내용', '근거_문장', '조각_번호'}
+                              — 항목 이름과 뜻은 data/session3_sop_table.csv 맨 윗줄과 같다. 더 적을 것이 있으면 키를 더하면 결과 화면에 칸으로 보인다.
+                              결과는 output/sop_rows.csv에 쓴다(이번에 돌린 문서의 줄만 바꾼다). 3회차 SOP 표에 같은 SOP가 있으면 항목마다 나란히 보이고,
                               근거 문장마다 원문에 글자 그대로 있는지 보인다.
 """
 from pathlib import Path
@@ -41,6 +41,8 @@ def local(text):
 
 
 def main():
+    if sys.argv[1:2] and sys.argv[1] in ('--paste', '--count'):      # 키 없이 채팅으로 받은 답 남기기 · 받은 답 기록 수 보기 — 수업 AI가 멈출 때 이 명령을 알려 준다
+        sys.exit(llm_client.main(sys.argv[1:]))
     parser = argparse.ArgumentParser(description=actions.TITLE)
     parser.add_argument('action', nargs='?', default='look', choices=list(actions.COMMANDS))
     parser.add_argument('documents', nargs='*', help='extract만 — 돌릴 문서 번호(비우면 넣는 문서 모두)')

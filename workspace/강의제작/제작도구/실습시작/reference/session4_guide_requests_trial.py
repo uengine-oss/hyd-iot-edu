@@ -1,8 +1,10 @@
 """통합 4회차 VS Code 랩 셋(뽑기 · 넣기 · 고친 판)을 가이드의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도 · 수업 모델).
 
 언제: 녹화할 판에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
-사용: <py> reference/session4_guide_requests_trial.py extract|load|update [--course 실전반] --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름>
+사용: <py> reference/session4_guide_requests_trial.py extract|load|update --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름>
           --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름> [--resume]
+      실전반 덧붙임: 통합반 시험을 끝낸 같은 --out · --practice에 --course 실전반 --resume --addon <덧붙임 ZIP>을 붙여 잇는다 — 실전반은 통합반과 똑같이
+      가다가 끝에 한 단계를 더하므로(코딩랩 K-10), 덧붙임은 통합반 시험이 끝난 폴더 · 같은 Codex 대화에서 덧붙임 ZIP을 풀어 합친 뒤 이어 간다.
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6),
                   KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. 수업 AI를 부르는 첫 명령 앞에 .env를 채운다), 넣기 · 고친 판은 Docker Desktop.
 
@@ -47,14 +49,16 @@ LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)),
 UPDATE = [('01', ('run',)), ('02', ('env',)), ('02', ('run', 'db')), ('03', ('run', 'diff')), ('03', ('ask', 'FIND', NEW)), ('03', ('run', 'changed')),
           ('03', ('run', 'reextract')), ('04', ('run', 'pick')), ('04', ('say', 'verdicts_update.txt', GO)), ('04', ('ask', 'KEEP', GO)), ('04', ('run', 'load')),
           ('05', ('ask', 'AGAIN', GO)), ('05', ('run', 'ask'))]
+# 실전반 덧붙임 — 통합반 길이 끝난 자리에서 덧붙임 ZIP을 풀어 합치고('unzip') 그 단계의 부탁 · 명령을 잇는다(가이드 덧붙임 절과 같은 차례)
 PATHS = {
     ('extract', '통합반'): (L.EXTRACT_FOLDER, EXTRACT),
-    ('extract', '실전반'): (L.EXTRACT_FOLDER, EXTRACT + [('10', ('ask', 'HX', GO)), ('10', ('run', 'extract', 'HX-45'))]),
+    ('extract', '실전반'): (L.EXTRACT_FOLDER, EXTRACT + [('10', ('unzip',)), ('10', ('ask', 'HX_ADD', GO)), ('10', ('run', 'extract', 'HX-45')),
+                                                    ('10', ('ask', 'HX_CHECK', GO))]),
     ('load', '통합반'): (L.LOAD_FOLDER, LOAD),
-    ('load', '실전반'): (L.LOAD_FOLDER, LOAD + [('10', ('ask', 'MODEL', GO)), ('10', ('run', 'extract', 'HX-45')), ('10', ('run', 'link')), ('10', ('run', 'load')),
-                                              ('10', ('run', 'ask'))]),
+    ('load', '실전반'): (L.LOAD_FOLDER, LOAD + [('10', ('unzip',)), ('10', ('ask', 'MODEL', GO)), ('10', ('run', 'link')), ('10', ('run', 'load')),
+                                              ('10', ('run', 'add')), ('10', ('run', 'ask'))]),
     ('update', '통합반'): (L.UPDATE_FOLDER, UPDATE),
-    ('update', '실전반'): (L.UPDATE_FOLDER, UPDATE + [('06', ('ask', 'RETIRE', GO)), ('06', ('run', 'ask'))]),
+    ('update', '실전반'): (L.UPDATE_FOLDER, UPDATE + [('06', ('unzip',)), ('06', ('ask', 'RETIRE', GO)), ('06', ('run', 'load')), ('06', ('run', 'ask'))]),
 }
 # 기능에 이 자료의 이름이 박혔는지 — 처음 보는 문서에 그대로 가져가지 못하는 꼴(코딩랩 K-3)
 # 설비 번호는 넣기 시험 넷째 판에서 잇기 코드가 「PM-02 문서는 HYD-01~03」을 표로 박은 꼴이다(문서 번호만 보면 같은 꼴의 설비 표를 놓친다)
@@ -121,11 +125,11 @@ def table(path):
 
 def meaning_extract(lab):
     rows = table(lab / 'output/sop_rows.csv') if (lab / 'output/sop_rows.csv').is_file() else []
-    s3 = {(r['SOP'], r['칸']): r['내용'] for r in table(lab / 'data/session3_sop_table.csv') if r['칸'] in ('적용_대상', '구성_요소', '완료_확인_기준')}
+    s3 = {(r['SOP'], r['항목']): r['내용'] for r in table(lab / 'data/session3_sop_table.csv') if r['항목'] in ('적용_대상', '구성_요소', '완료_확인_기준')}
     mine = {}
     for r in rows:
-        if (r['SOP'], r['칸']) in s3:
-            mine.setdefault((r['SOP'], r['칸']), []).append(r['내용'])
+        if (r['SOP'], r['항목']) in s3:
+            mine.setdefault((r['SOP'], r['항목']), []).append(r['내용'])
     docs = {}
     for r in rows:
         d = docs.setdefault(r.get('문서_번호', '?'), {'SOP': set(), '줄': 0})
@@ -143,8 +147,11 @@ def main():
     parser.add_argument('--zip', type=Path, required=True, help='학생이 받는 ZIP — 그대로 풀어 돈다(코딩랩 길 5)')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
-    parser.add_argument('--resume', action='store_true', help='판정 말을 기다리며 멈춘 시험을 같은 --out · --practice에서 잇는다')
+    parser.add_argument('--resume', action='store_true', help='판정 말을 기다리며 멈춘 시험 · 실전반 덧붙임을 같은 --out · --practice에서 잇는다')
+    parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP(<랩>_실전반덧붙임.zip) — --course 실전반에서 덧붙임 단계 앞에 연습 폴더 자리에 풀어 랩 폴더에 합친다')
     args = parser.parse_args()
+    if (args.course == '실전반') != bool(args.addon):
+        raise SystemExit('--addon은 --course 실전반과 함께 씁니다(실전반 덧붙임 ZIP).')
     out, practice = args.out.resolve(), args.practice.resolve()
     folder, path = PATHS[(args.lab, args.course)]
     lab = practice / folder
@@ -213,7 +220,20 @@ def main():
             save(k)
             raise SystemExit(f'판정 말을 기다립니다 — 이 시험이 고른 줄(그 앞 명령의 결과 화면)을 보고 강사가 말할 판정을 {out / ("판정말_" + item[1])}에 쓴 뒤, '
                              '같은 명령에 --resume을 붙여 잇습니다.')
-        if item[0] == 'env':
+        if item[0] == 'unzip':
+            with zipfile.ZipFile(args.addon) as z:
+                names = z.namelist()
+                if any(not n.startswith(folder + '/') and not n.endswith('_guide.html') for n in names):
+                    raise SystemExit(f'{args.addon}: 덧붙임 ZIP 안 경로가 {folder}/로 시작하지 않습니다.')
+                for n in names:
+                    if n.startswith(folder + '/'):
+                        target = practice / n
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(z.read(n))
+                    else:
+                        (out / 'addon_guide.html').write_bytes(z.read(n))
+            record.append({'단계': step, '덧붙임': f'{args.addon.name}을 풀어 랩 폴더에 합침', '들어온 파일': [n for n in names if n.startswith(folder + '/')]})
+        elif item[0] == 'env':
             fill_env(lab)
             record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
         elif item[0] in ('ask', 'say'):

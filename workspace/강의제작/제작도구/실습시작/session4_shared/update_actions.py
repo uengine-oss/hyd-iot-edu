@@ -41,11 +41,15 @@ def diff(_):
         parts = D.compare(D.document_text(old['파일']), D.document_text(new['파일']))
         moved = [title for title, state, _, _ in parts if state != '같음']
         changes[doc] = {'old_rev': old['판'], 'new_rev': new['판'], 'sections': moved}
-        blocks.append(lead(f'{doc} {old["판"]}판 → {new["판"]}판 — 절 {len(parts)}개 가운데 바뀐 절 {len(moved)}개: {", ".join(moved) or "없음"}', 'ok'))
-        blocks.append(block('table', columns=['절', '견준 결과'], rows=[[t, s] for t, s, _, _ in parts]))
+        same = [t for t, state, _, _ in parts if state == '같음']
+        blocks.append(lead(f'{doc} {old["판"]}판 → {new["판"]}판 — 절 {len(parts)}개 가운데 바뀐 절 {len(moved)}개: {", ".join(moved) or "없음"}', 'ok',
+                           f'그대로인 절 {len(same)}개는 맨 아래에 접어 두었어요' if same else ''))
         for title, state, before, after in parts:
             if state != '같음':
-                blocks.append(block('table', title=f'{title} — 바뀐 글', columns=['지난 판', '새 판'], rows=[[before, after]]))
+                blocks.append(block('table', title=f'{title} — {state}(빠진 말은 줄을 긋고, 더한 말은 칠했어요)', columns=['지난 판', '새 판'],
+                                    rows=[[{'diff': (before, after), 'side': 'old'}, {'diff': (before, after), 'side': 'new'}]]))
+        if same:
+            blocks.append(block('fold', title=f'{doc} — 그대로인 절 {len(same)}개', text='\n'.join(same)))
     D.write_json(CHANGES, changes)
     return '두 판 견주기', blocks
 
@@ -68,7 +72,8 @@ def changed(_):
         cols = result['columns']
         rows = [dict(zip(cols, r['row'])) for r in result['data']]
         hits += [dict(r, 문서_번호=doc) for r in rows]
-        blocks.append(lead(f'{doc}: 바뀐 절({", ".join(c["sections"])})에서 온 지식 {len(rows)}줄', 'ok' if rows else 'info', '쿼리에 넘긴 값: $doc · $old_rev · $new_rev · $sections'))
+        given = ' · '.join(f'${k} = {", ".join(v) if isinstance(v, list) else v}' for k, v in params.items())
+        blocks.append(lead(f'{doc}: 바뀐 절({", ".join(c["sections"])})에서 온 지식 {len(rows)}줄', 'ok' if rows else 'info', f'쿼리에 넘긴 값: {given}'))
         blocks.append(block('table', columns=cols, rows=[[LA.cell_text(v) for v in r['row']] for r in result['data']] or [['찾은 줄이 없어요'] + [''] * (len(cols) - 1)]))
     sops = sorted({str(h.get('SOP') or h.get('sop') or '') for h in hits} - {''})
     D.write_json(HITS, {'hits': hits, 'sops': sops})
@@ -107,13 +112,17 @@ def reextract(_):
         kept.append(r)
     D.write_table(EX.ROWS_FILE, EX.FIRST, kept + fresh)
     D.write_json(FRESH, [r['줄'] for r in fresh])
-    before = {r['줄']: r for r in old_rows}
-    blocks = [lead(f'다시 뽑은 SOP {len(sops)}개({", ".join(sops)}) · 줄 {len(fresh)}개 — 나머지 줄은 판만 새 판으로', 'ok', asker.summary() + ' · output/sop_rows.csv에 적음')]
+    before = {r['줄']: r.get('내용', '') for r in old_rows}
+    differ = sum(1 for r in fresh if before.get(r['줄']) != r['내용'])
+    blocks = [lead(f'다시 뽑은 SOP {len(sops)}개({", ".join(sops)}) · 줄 {len(fresh)}개 가운데 지난 판과 다른 줄 {differ}개', 'ok',
+                   ['나머지 SOP의 줄은 내용을 그대로 두고 판만 새 판으로 바꿨어요', asker.summary(), '뽑은 줄은 output/sop_rows.csv에 적었어요'])]
     for sop in sops:
-        rows = [r for r in fresh if r['SOP'] == sop]
-        blocks.append(block('table', title=f'{sop} — 지난 판과 새로 뽑은 것', columns=['줄', '지난 판', '새로 뽑은 것', '근거 문장', '같은가'],
-                            rows=[[r['줄'], before.get(r['줄'], {}).get('내용', '—'), r['내용'], r['근거_문장'] or '—',
-                                   {'same': before.get(r['줄'], {}).get('내용') == r['내용'], 'text': '같음' if before.get(r['줄'], {}).get('내용') == r['내용'] else '다름'}] for r in rows]))
+        rows = []
+        for r in (r for r in fresh if r['SOP'] == sop):
+            old = before.get(r['줄'])
+            pair = [old, r['내용']] if old is None or old == r['내용'] else [{'diff': (old, r['내용']), 'side': 'old'}, {'diff': (old, r['내용']), 'side': 'new'}]
+            rows.append([r['줄'], pair[0] if pair[0] is not None else {'quiet': '없던 줄'}, pair[1], r['근거_문장'] or '—', {'same': old == r['내용']}])
+        blocks.append(block('table', title=f'{sop} — 지난 판과 새로 뽑은 것', columns=['줄', '지난 판', '새로 뽑은 것', '근거 문장', '같은가'], rows=rows))
     return '걸린 조각만 다시 뽑기', blocks
 
 
@@ -136,7 +145,7 @@ def rebuild(url):
     """비어 있는 랩 DB에 앞 편에서 넣은 지식을 다시 넣는다 — 앞 편 기능(app/features/link.py · load.py)과 판정 표로."""
     rows = [r for _, r in D.table(LA.EXTRACTED)]
     links = call('link', 'link_rows', rows, GR.nodes(url))
-    D.write_table(LA.LINKS_FILE, ['줄', 'SOP', '칸', '이름', '노드', '레이블', '방법', '까닭'], links)
+    D.write_table(LA.LINKS_FILE, ['줄', 'SOP', '항목', '이름', '노드', '레이블', '방법', '까닭'], links)
     reviews = LA.reviews(rows)
     links = LA.relinked(rows, reviews, url)      # 판정 표에서 수정한 줄은 고친 이름으로 — 앞 편 넣기와 같게
     statements = call('load', 'build_statements', rows, links, reviews)

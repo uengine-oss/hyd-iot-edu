@@ -11,10 +11,10 @@ from app.utils.common import Asker, Blank, block, call, lead
 TITLE = '매뉴얼에서 SOP 뽑기'
 SOURCE_KEYS = ('문서_번호', '판', '파일', '넣음', '까닭')
 CHUNK_KEYS = ('조각_번호', '문서_번호', '판', '절', '글')
-ROW_KEYS = ('SOP', '칸', '순서', '내용', '근거_문장')
+ROW_KEYS = ('SOP', '항목', '순서', '내용', '근거_문장')
 ROWS_FILE = D.OUTPUT / 'sop_rows.csv'
 EXTRACTED = D.DATA / 'extracted' / 'sop_rows.csv'      # 뒤 편 랩: 앞 편에서 받은 결과(이 폴더에서 다시 뽑으면 output/에 그 문서의 줄만 바꿔 쓴다)
-FIRST = ['줄', '문서_번호', '판', '절', '조각_번호', 'SOP', '칸', '순서', '내용', '근거_문장']
+FIRST = ['줄', '문서_번호', '판', '절', '조각_번호', 'SOP', '항목', '순서', '내용', '근거_문장']
 
 
 def check_list(value, keys, what, where):
@@ -64,9 +64,9 @@ def chunks_now(numbers=()):
 def look(_):
     """폴더의 문서와 보전팀 질문."""
     rows = D.document_list()
-    blocks = [lead(f'문서 목록에 {len(rows)}줄, 보전팀 질문은 data/maintenance_request.md에 있어요'),
+    blocks = [lead(f'문서 목록에 {len(rows)}줄이 있어요', 'info', '보전팀이 보낸 질문은 data/maintenance_request.md에 있어요'),
               block('table', title='문서 목록(data/document_list.csv)', columns=['문서 번호', '제목', '판', '시행일', '상태', '파일'],
-                    rows=[[r['문서_번호'], r.get('제목', ''), r['판'], r.get('시행일', ''), r['상태'], r['파일']] for r in rows])]
+                    rows=[[r['문서_번호'], r.get('제목', ''), r['판'], r.get('시행일', ''), {'verdict': r['상태']}, {'quiet': r['파일']}] for r in rows])]
     return '폴더의 문서', blocks
 
 
@@ -76,8 +76,8 @@ def sources(_):
     used = [d for d in found if d['넣음'] in (True, '넣음', '예', 'true', 'True', 1)]
     return '넣을 문서 고르기', [
         lead(f'넣는 문서 {len(used)}편 · 빼는 문서 {len(found) - len(used)}편', 'ok'),
-        block('table', columns=['문서 번호', '판', '파일', '넣음', '까닭'],
-              rows=[[d['문서_번호'], d['판'], d['파일'], '넣음' if d in used else '뺌', d['까닭']] for d in found])]
+        block('table', columns=['문서 번호', '판', '넣음', '까닭'],
+              rows=[[d['문서_번호'], d['판'], {'verdict': '넣음'} if d in used else {'quiet': '뺌'}, d['까닭']] for d in found])]
 
 
 def chunks(_):
@@ -86,30 +86,30 @@ def chunks(_):
     per = OrderedDict()
     for c in found:
         per.setdefault(f'{c["문서_번호"]} {c["판"]}판', []).append(c)
-    blocks = [lead(f'조각 {len(found)}개 — ' + ' · '.join(f'{k} {len(v)}개' for k, v in per.items()), 'ok')]
-    blocks.append(block('table', columns=['조각 번호', '문서', '판', '절', '글자 수', '첫 줄'],
-                        rows=[[c['조각_번호'], c['문서_번호'], c['판'], c['절'], len(str(c['글'])), str(c['글']).strip().splitlines()[0][:60] if str(c['글']).strip() else '']
-                              for c in found]))
+    blocks = [lead(f'조각 {len(found)}개 — ' + ' · '.join(f'{k} {len(v)}개' for k, v in per.items()), 'ok', '조각 글은 맨 아래에 접어 두었어요')]
+    for doc, items in per.items():
+        blocks.append(block('table', title=doc, columns=['조각 번호', '절', '글자 수'],
+                            rows=[[c['조각_번호'], c['절'], f'{len(str(c["글"])):,}'] for c in items], narrow=True))
     for c in found[:40]:
         blocks.append(block('fold', title=f'{c["조각_번호"]} · {c["절"]} — 조각 글', text=str(c['글'])))
     return '조각으로 나누기', blocks
 
 
 def numbered(rows):
-    """줄마다 「SOP:칸:번호」 — 수행 단계는 순서, 그 밖은 그 SOP · 칸 안에서 나온 차례."""
+    """줄마다 「SOP:항목:번호」 — 수행 단계는 순서, 그 밖은 그 SOP · 항목 안에서 나온 차례."""
     seen = {}
     for r in rows:
-        key = (r['SOP'], r['칸'])
+        key = (r['SOP'], r['항목'])
         seen[key] = seen.get(key, 0) + 1
-        r['줄'] = f'{r["SOP"]}:{r["칸"]}:{r["순서"] or seen[key]}'
+        r['줄'] = f'{r["SOP"]}:{r["항목"]}:{r["순서"] or seen[key]}'
     return rows
 
 
 def session3():
-    """3회차 SOP 표 — {SOP: [(칸, 순서, 내용)]}."""
+    """3회차 SOP 표 — {SOP: [(항목, 순서, 내용)]}."""
     out = OrderedDict()
     for _, r in D.table(D.DATA / 'session3_sop_table.csv', ROW_KEYS):
-        out.setdefault(r['SOP'], []).append((r['칸'], r['순서'], r['내용']))
+        out.setdefault(r['SOP'], []).append((r['항목'], r['순서'], r['내용']))
     return out
 
 
@@ -140,38 +140,83 @@ def extract(args):
     return '조각마다 SOP 뽑기', show(rows, asker)
 
 
+def label(slot):
+    """항목 이름을 화면 글로 — 「적용_대상」 → 「적용 대상」."""
+    return str(slot).replace('_', ' ')
+
+
+def none(text):
+    """원문에 없어 비운 항목 — 흐리게 보인다."""
+    return str(text).startswith('매뉴얼에 없음')
+
+
+def plain_cell(text):
+    return {'quiet': text} if none(text) or not str(text).strip() else text
+
+
+def evidence(items):
+    """뽑은 줄들의 근거 문장 칸 — 비었으면 「—」."""
+    return {'evidence': [(r['근거_문장'], r['원문'] != '원문에 없음') for r in items if r['근거_문장']]}
+
+
+def side_by_side(theirs, mine):
+    """3회차 표와 뽑은 것을 항목마다 나란히 — [(항목 글, 3회차 칸, 뽑은 칸, 그 자리에 놓인 뽑은 줄들)].
+    수행 단계는 몇째 단계끼리 짝짓고, 한 항목에 값이 하나씩이면 다른 말만 칠한다. 차례가 없는 항목에 값이 여럿이면(금지 사항 둘처럼)
+    어느 줄끼리 짝인지 정할 수 없어 칠하지 않고 줄마다 늘어놓는다 — 짝을 짐작해 칠하면 같은 뜻도 다르게 보인다."""
+    out = []
+    for slot in OrderedDict.fromkeys([s for s, _, _ in theirs] + [r['항목'] for r in mine]):
+        left = [(o, t) for s, o, t in theirs if s == slot]
+        right = [r for r in mine if r['항목'] == slot]
+        if slot == '수행_단계':
+            for order in OrderedDict.fromkeys([o for o, _ in left] + [r['순서'] for r in right]):
+                a = next((t for o, t in left if o == order), None)
+                at = [r for r in right if r['순서'] == order]
+                out.append((f'{label(slot)} {order}'.strip(), *pair(a, ' / '.join(r['내용'] for r in at) if at else None), at))
+        elif len(left) <= 1 and len(right) <= 1:
+            out.append((label(slot), *pair(left[0][1] if left else None, right[0]['내용'] if right else None), right))
+        else:
+            out.append((label(slot), {'lines': [t for _, t in left]} if left else {'quiet': '—'},
+                        {'lines': [r['내용'] for r in right]} if right else {'quiet': '—'}, right))
+    return out
+
+
+def pair(a, b):
+    """두 글 — 같으면 그대로, 다르면 다른 말만 칠한다. 한쪽이 없으면 「—」."""
+    if a is None or b is None:
+        return (plain_cell(a) if a is not None else {'quiet': '—'}), (plain_cell(b) if b is not None else {'quiet': '—'})
+    if a == b or none(a) and none(b):      # 둘 다 원문에 없어 비운 항목이면 까닭 글이 달라도 뜻이 같다 — 칠하지 않는다
+        return plain_cell(a), plain_cell(b)
+    return {'diff': (a, b), 'side': 'old'}, {'diff': (a, b), 'side': 'new'}
+
+
+def extras(items, keys):
+    """학생 기능이 더 적어 돌려준 키(근거 문장이 나온 절 같은) — 항목마다 그 줄들의 값."""
+    return [' / '.join(str(r[k]) for r in items if r.get(k)) or {'quiet': '—'} for k in keys]
+
+
 def show(rows, asker):
     answer = session3()
     sops = OrderedDict()
     for r in rows:
         sops.setdefault(r['SOP'], []).append(r)
     missing = sum(1 for r in rows if r['원문'] == '원문에 없음')
-    blocks = [lead(f'SOP {len(sops)}개 · 줄 {len(rows)}개 — 근거 문장이 원문에 없는 줄 {missing}개', 'warn' if missing else 'ok', asker.summary() + ' · output/sop_rows.csv에 적음')]
-    extra = [k for k in (rows[0].keys() if rows else []) if k not in FIRST + ['원문']]
-    for sop, items in sops.items():
+    matched = [s for s in sops if s in answer]
+    head = f'SOP {len(sops)}개 · 줄 {len(rows)}개를 뽑았어요 — ' + (f'근거 문장이 원문에 없는 줄 {missing}개' if missing else '근거 문장은 모두 원문에 있어요')
+    sub = [asker.summary(), '뽑은 줄은 output/sop_rows.csv에 적었어요']
+    if matched:
+        sub.append(f'3회차 표에 있는 SOP {len(matched)}개는 3회차 표와 항목마다 나란히 놓고, 서로 다른 말을 칠했어요')
+    blocks = [lead(head, 'warn' if missing else 'ok', sub)]
+    keys = [k for k in (rows[0].keys() if rows else []) if k not in FIRST + ['원문']]
+    for sop in matched + [s for s in sops if s not in answer]:
+        items = sops[sop]
         meta = f'{items[0].get("문서_번호", "")} {items[0].get("판", "")}판 · {items[0].get("절", "")}'
         if sop in answer:
-            mine = {}
-            for r in items:
-                mine.setdefault(r['칸'], []).append(r)
-            theirs = {}
-            for slot, order, text in answer[sop]:
-                theirs.setdefault(slot, []).append((order, text))
-            slots = list(OrderedDict.fromkeys([s for s, _, _ in answer[sop]] + list(mine)))
-            table_rows = []
-            for slot in slots:
-                left = ' / '.join((f'{o}. ' if o else '') + t for o, t in theirs.get(slot, [])) or '—'
-                right = ' / '.join((f'{r["순서"]}. ' if r['순서'] and slot == '수행_단계' else '') + r['내용'] for r in mine.get(slot, [])) or '—'
-                srcs = ' / '.join(r['근거_문장'] for r in mine.get(slot, []) if r['근거_문장']) or '—'
-                mark = [r['원문'] for r in mine.get(slot, []) if r['원문']]
-                more = [' / '.join(str(r.get(k, '')) for r in mine.get(slot, []) if r.get(k)) for k in extra]
-                table_rows.append([slot, left, right, srcs, {'verdict': '원문에 없음' if '원문에 없음' in mark else ('원문에 있음' if mark else '—')}] + more)
+            table_rows = [[name, left, right, evidence(at)] + extras(at, keys) for name, left, right, at in side_by_side(answer[sop], items)]
             blocks.append(block('table', title=f'{sop} — 3회차 표와 나란히', note=meta,
-                                columns=['칸', '3회차 표', '뽑은 것', '근거 문장', '근거'] + extra, rows=table_rows))
+                                columns=['항목', '3회차 표', '뽑은 것', '근거 문장'] + [label(k) for k in keys], rows=table_rows))
         else:
-            blocks.append(block('table', title=sop, note=meta, columns=['칸', '내용', '근거 문장', '근거'] + extra,
-                                rows=[[r['칸'] + (f' {r["순서"]}' if r['순서'] else ''), r['내용'], r['근거_문장'] or '—',
-                                       {'verdict': r['원문'] or '—'}] + [str(r.get(k, '')) for k in extra] for r in items]))
+            blocks.append(block('table', title=sop, note=meta, columns=['항목', '내용', '근거 문장'] + [label(k) for k in keys],
+                                rows=[[f'{label(r["항목"])} {r["순서"]}'.strip(), plain_cell(r['내용']), evidence([r])] + extras([r], keys) for r in items]))
     return blocks
 
 
