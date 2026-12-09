@@ -373,6 +373,13 @@ def sop_cards(rows):
     return cards
 
 
+def missing(card):
+    """카드에 한 줄도 없는 항목 — 매뉴얼에 없으면 「매뉴얼에 없음」과 까닭을 적는 약속이라, 줄이 아예 없으면 빠뜨린 것인지 알 수 없다.
+    없애는 원인은 근본 조치에만 묻는다."""
+    root = '근본' in first(card, '완화_근본')
+    return [s for s in SLOTS if s not in card and (s != '없애는_원인' or root)]
+
+
 def first(card, slot):
     """카드에서 그 칸의 내용(여럿이면 · 로 이음, 없으면 빈 글)."""
     return ' · '.join(r['내용'] for r in card.get(slot, []))

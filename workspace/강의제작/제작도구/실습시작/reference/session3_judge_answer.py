@@ -24,12 +24,13 @@ def judge(sop, facts, decisions, rules):
     for d in decisions:
         matched = []
         for r in [r for r in rules if r['결정'] == d['결정']]:
+            if not all(holds(op, facts[name], value) for name, op, value in r['tests'] if name in facts):
+                continue      # 아는 값으로 이미 어긋난 규칙은 모르는 값이 있어도 안 맞는다
             missing = [name for name, _, _ in r['tests'] if name not in facts]
             if missing:
                 unknown.append(f"{d['결정']} {r['규칙']}({', '.join(missing)})")
                 continue
-            if all(holds(op, facts[name], value) for name, op, value in r['tests']):
-                matched.append(r)
+            matched.append(r)
         if d['policy'] == 'Unique' and len(matched) > 1:
             gaps.append(f"「{d['결정']}」은 Unique인데 규칙이 {len(matched)}개 맞았다")
             continue
@@ -61,15 +62,15 @@ WEIGHT = {'제외': 0, '감점': 1, '허용': 2}
 
 
 def check(rule, facts):
-    """규칙 하나가 facts에 맞나 — True · False, 모르는 입력이 있으면 그 이름 목록."""
-    names = [name for name, _, _ in rule['tests'] if name not in facts]
-    if names:
-        return names
+    """규칙 하나가 facts에 맞나 — True · False, 아는 값으로는 어긋나지 않았는데 모르는 입력이 있으면 그 이름 목록."""
     for name, op, value in rule['tests']:
+        if name not in facts:
+            continue
         ok = (facts[name] in value) == (op == '=') if isinstance(value, tuple) else COMPARE[op](facts[name], value)
         if not ok:
             return False
-    return True
+    names = [name for name, _, _ in rule['tests'] if name not in facts]
+    return names or True
 
 
 def judge(sop, facts, decisions, rules):

@@ -2,7 +2,7 @@
 모양(글꼴 · 색 · 표 · 꼬리표)은 app/ui/theme.py(모든 랩이 함께 쓰는 한 벌)다.
 
 블록 종류: lead(한 줄 요약 — 아래 글은 sub 한 줄 · 여러 줄, 사실 여럿은 facts[(이름, 값)]) · problems(넣을 수 없는 줄) · notes(알아 둘 것 — 그대로 돌렸지만 알아 둘 곳: 적은 꼴을 뜻으로 읽은 곳 · 겹친 번호)
-  · table(표 — note는 한 줄이나 여러 줄) · card(카드 하나 — SOP의 항목과 근거 문장을 나란히) · bars(원으로 견준 막대 — 후보마다 flags는 원으로 바꾸지 않고 따로 본 성과, warnings는 그 조치의 걱정거리)
+  · table(표 — note는 한 줄이나 여러 줄) · card(카드 하나 — SOP의 항목과 근거 문장을 나란히, missing은 한 줄도 적지 않은 항목) · bars(원으로 견준 막대 — 후보마다 flags는 원으로 바꾸지 않고 따로 본 성과, warnings는 그 조치의 걱정거리)
 표의 칸은 글 그대로이거나 {'verdict': 판정 글}(판정마다 색 꼬리표) · {'same': 참 거짓, 'text': 글}(답안지와 같은지) · {'sop': SOP 번호, 'name': 이름}(번호 아래 이름)
   · {'rules': [(규칙을 읽은 말, 근거 문장 또는 '')], 'reason': 까닭}(규칙마다 한 덩이, 근거 문장은 그 아래)이다.
 알림(problems · notes)의 글은 「무엇이 왜 — 어떻게 하면 되는지」 꼴이라, 줄표 앞을 본문으로, 뒤를 그 아래 줄로 나눠 보인다.
@@ -128,6 +128,8 @@ def draw(b):
     if kind == 'card':
         rows = ''.join(f'<tr><td class="slot">{esc(slot)}</td><td>{show(text)}</td><td class="src">{show(src)}</td></tr>' for slot, text, src in b['rows'])
         meta = f'<p class="meta">{show(b["meta"])}</p>' if b.get('meta') else ''
+        if b.get('missing'):
+            meta += f'<p class="meta"><span class="tag warn">적지 않은 항목: {esc(" · ".join(b["missing"]))}</span></p>'
         return (f'<div class="card"><h3>{show(b["title"])}</h3>{meta}<table><tr><th>항목</th><th>내용</th><th>근거 문장</th></tr>{rows}</table></div>')
     if kind == 'bars':
         parts = b['parts']
@@ -201,6 +203,8 @@ def lines(blocks):
         elif kind == 'card':
             out.append(f'- {b["title"]}' + (f' ({b["meta"]})' if b.get('meta') else ''))
             out += [f'    {slot}: {text}' for slot, text, _ in b['rows']]
+            if b.get('missing'):
+                out.append(f'    ! 적지 않은 항목: {" · ".join(b["missing"])}')
         elif kind == 'bars':
             out.append(f'- {b["title"]}')
             for item in b['items']:

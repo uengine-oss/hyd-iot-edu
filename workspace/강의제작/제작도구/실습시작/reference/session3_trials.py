@@ -211,6 +211,16 @@ def lab05(out):
     # 강사 표는 이론의 꼴(한 칸에 쉼표로 여럿 · 「-」 · 조치 입력)이고 머리 줄대로 적었다 — 넣을 수 없는 줄도, 늘 뜨는 알아 둘 것도 없어야 한다
     assert '넣을 수 없는 줄' not in shown and '알아 둘 것' not in shown and shown.count('SOP-COOL-1') >= 5, ('05_2', shown[:800])
     assert shown.index('[결정과 결정표]') < shown.index('[SOP 카드]') and '조치 종류(SOP에서)' in shown, ('05_2 차례 · 조치 종류 칸', shown[:1500])
+    assert '적지 않은 항목' not in shown, ('05_2 강사 표는 항목을 다 적었다 — 완화 조치에는 없애는 원인을 묻지 않는다', shown[-2500:])
+    # 한 SOP의 항목 줄을 아예 빼면(가이드 부탁 v18에서 Codex가 SOP-COOL-15의 작업 전제 조건을 이렇게 뺐다) 카드에 적지 않은 항목으로 보인다 — 막지는 않는다
+    full = (f / 'app/features/sop_table.csv').read_text(encoding='utf-8')
+    dropped = chr(10).join(l for l in full.splitlines() if not l.startswith('SOP-COOL-15,작업_전제_조건,')) + chr(10)
+    assert dropped != full, '빼 볼 SOP-COOL-15 작업 전제 조건 줄이 강사 표에 없음'
+    put(f / 'app/features/sop_table.csv', dropped)
+    gap = run(f, out=out, label='05_2_빠진항목')
+    card15 = gap[gap.index('- SOP-COOL-15'):]
+    assert '! 적지 않은 항목: 작업 전제 조건' in card15 and gap.count('적지 않은 항목') == 1 and '넣을 수 없는 줄' not in gap, ('05_2 빠진 항목', gap[-2000:])
+    put(f / 'app/features/sop_table.csv', full)
     decisions = (f / 'app/features/decisions.csv').read_text(encoding='utf-8')
     put(f / 'app/features/decisions.csv', unique(decisions))
     uniq = run(f, out=out, label='05_2_Unique')
@@ -520,8 +530,16 @@ def audit06(f, out, features, base, reset):
     text = run(f, 'test', out=out, label='06_점검_답안지운전모드', code=1)
     assert '운전_모드에는 원격 자동 · 원격 수동 · 현장 제어 가운데 하나' in text, text[:1500]
     put(features / 'expected_cases.csv', cases.replace('SOP-COOL-11 팬 최대 운전,0,허용,', 'SOP-COOL-11 팬 최대 운전,,허용,', 1))
-    blank = verdicts(run(f, 'test', out=out, label='06_점검_답안지시간빔'))
-    assert blank['1'][1] == '판정할 수 없음' and '팬100_연속_시간' in blank['1'][2], ('빈 시간은 모름', blank['1'])
+    # 정비 요청(넷째 줄)의 빈 시간은 판정을 막지 않는다 — 팬 시간을 보는 규칙이 조치에서 이미 어긋난다(가이드 부탁 v18 05에서 Codex가 이렇게 비웠다) — 세 판 모두
+    both = cases.replace('SOP-COOL-11 팬 최대 운전,0,허용,', 'SOP-COOL-11 팬 최대 운전,,허용,', 1).replace('SOP-COOL-14 쿨러 핀 세척,0,허용,', 'SOP-COOL-14 쿨러 핀 세척,,허용,', 1)
+    assert both.count(',,허용,') == 2, '빈 시간 시험의 바꿀 자리를 찾지 못함'
+    put(features / 'expected_cases.csv', both)
+    for name, code in (('강사판', REF.JUDGE), ('다른판', REF.ALT_JUDGE), ('Codex판', REF.CODEX_JUDGE)):
+        put(features / 'judge.py', code)
+        blank = verdicts(run(f, 'test', out=out, label=f'06_점검_답안지시간빔_{name}'))
+        assert blank['1'][1] == '판정할 수 없음' and '팬100_연속_시간' in blank['1'][2], (name, '빈 시간은 모름', blank['1'])
+        assert blank['4'][1] == '허용' and blank['4'][0] == '허용', (name, '정비 요청의 빈 시간은 판정을 막지 않는다', blank['4'])
+    put(features / 'judge.py', REF.JUDGE)
     put(features / 'expected_cases.csv', '\n'.join(cases.splitlines()[:2]) + '\n')
     text = run(f, 'test', out=out, label='06_점검_빈답안지', code=1)
     assert '답안지에 적은 상황이 없어요' in text, text[:800]

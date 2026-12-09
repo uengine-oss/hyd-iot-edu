@@ -1,6 +1,6 @@
 """조치 기준 만들기의 결과 화면 — app/features/의 표 넷을 그대로 보인다. 맞다 · 틀리다는 가르지 않는다. 미리 만들어 둔 코드 — 고치지 않는다.
 
-SOP 카드는 항목마다 내용과 근거 문장을 나란히, 수행 단계 수와 그 SOP를 쓰는 설비(구성 요소 표에서)를 함께 보인다.
+SOP 카드는 항목마다 내용과 근거 문장을 나란히, 수행 단계 수와 그 SOP를 쓰는 설비(구성 요소 표에서), 한 줄도 적지 않은 항목을 함께 보인다.
 차례는 답안지 → 결정표 → SOP 카드다. 답안지 줄마다 그 조치의 조치 종류를 SOP에서 찾아 곁들여, 바로 아래 결정표의 규칙과 눈으로 견주게 한다.
 """
 from app.utils import tables as T
@@ -75,7 +75,8 @@ def show():
             if part:
                 users = components.get(part)
                 meta.append(f'이 SOP를 쓰는 설비: {", ".join(users)}' if users else f'구성 요소 「{part}」{T.josa(part, "이가")} 받은 설비 자료(data/plant/components.csv)에 없습니다')
-            blocks.append(block('card', title=f'{sop} {T.first(card, "이름")}'.strip(), meta=' · '.join(meta), rows=rows))
+            blocks.append(block('card', title=f'{sop} {T.first(card, "이름")}'.strip(), meta=' · '.join(meta), rows=rows,
+                                missing=[s.replace('_', ' ') for s in T.missing(card)]))
     return blocks
 
 
