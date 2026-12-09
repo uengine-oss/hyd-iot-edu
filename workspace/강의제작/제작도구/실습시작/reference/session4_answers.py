@@ -499,14 +499,20 @@ QUESTION_MODEL = '''
 MATCH (a:Asset)-[:HAS_MODEL]->(:Model)<-[:APPLIES_TO]-(p:Procedure)<-[:MITIGATED_BY]-(f:FailureMode)
 OPTIONAL MATCH (p)-[:HAS_STEP]->(s:Step)
 WITH a, p, f, s ORDER BY s.order
-RETURN a.id AS 설비, p.sopId AS SOP, p.name AS 조치, f.name AS 고장, collect(s.evidence) AS 근거, p.doc + ' ' + p.rev + '판 · ' + coalesce(head(collect(s.section)), '') AS 출처
+WITH a, p, f, collect(s.evidence) AS 근거, head(collect(s.section)) AS 절
+RETURN a.id AS 설비, p.sopId AS SOP, p.name AS 조치, f.name AS 고장, 근거, p.doc + ' ' + p.rev + '판 · ' + coalesce(절, '') AS 출처
 ORDER BY 설비, SOP;
 '''
 
 
+EXPECTED_MODEL = '''7,1~3호기(HPP-45A): SOP-COOL-11 팬 최대 운전 · SOP-COOL-12 팬 최대 운전과 부하 80 % · SOP-COOL-13 부하 70 %와 야간 핀 세척,원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다.,HM-8
+7,4 · 8호기(HPP-45B): SOP-HX-11 냉각수 밸브 전개 · SOP-HX-12 냉각수 밸브 전개와 부하 80 %,원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다.,HX-45
+'''
+
+
 def load_addon_files():
-    """VS Code 2 실전반 덧붙임까지 마친 강사 판 — 통합반 강사 판에 모델 잇기 · 질문 7을 더한 것."""
-    return {**load_files(), 'load.py': LOAD_MODEL, 'questions.cypher': QUESTIONS + QUESTION_MODEL}
+    """VS Code 2 실전반 덧붙임까지 마친 강사 판 — 통합반 강사 판에 모델 잇기 · 질문 7과 그 맞는 답을 더한 것."""
+    return {**load_files(), 'expected_answers.csv': EXPECTED + EXPECTED_MODEL, 'load.py': LOAD_MODEL, 'questions.cypher': QUESTIONS + QUESTION_MODEL}
 
 
 # VS Code 3 덧붙임: 문서 관리 대장에서 폐기된 문서에서 온 조치 방법 · 작업 단계 · 항목은 지우지 않고 표시만 하고, 질문은 표시된 것을 빼고 답한다.
