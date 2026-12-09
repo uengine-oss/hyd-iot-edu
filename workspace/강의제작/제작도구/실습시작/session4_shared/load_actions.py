@@ -79,7 +79,12 @@ def links_now():
 
 def prepare_db(args, after_graph=None):
     """랩 DB를 켜고, 비어 있으면 2회차 그래프(와 after_graph가 넣는 것)를 넣는다."""
-    state = local_db.prepare()
+    try:
+        state = local_db.prepare()
+    except local_db.DockerOff:
+        raise
+    except RuntimeError as e:      # 랩 DB를 띄우다 멈춤(시작 대기 시간을 넘음 · 다른 실습의 DB) — 파이썬 오류 대신 그 까닭을 안내로 보인다
+        raise GR.Off(str(e))
     url = GR.endpoint()
     filled = []
     if GR.is_empty(url):

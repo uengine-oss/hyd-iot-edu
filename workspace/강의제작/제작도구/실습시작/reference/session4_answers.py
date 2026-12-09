@@ -393,9 +393,9 @@ MATCH (p:Procedure)-[:HAS_CRITERION]->(c:Criterion {slot: '안전_조건'})
 WHERE p.name CONTAINS '8,000 h'
 RETURN p.sopId AS SOP, c.text AS 내용, c.evidence AS 근거, c.doc + ' ' + c.rev + '판 · ' + c.section AS 출처;
 
-// 질문 6 — 정기 점검을 마친 뒤 끝났다고 보는 기준
-MATCH (p:Procedure)-[:HAS_CRITERION]->(c:Criterion {slot: '완료_확인_기준'})
-WHERE p.doc = 'PM-02' AND NOT c.text STARTS WITH '매뉴얼에 없음'
+// 질문 6 — 정기 점검을 마친 뒤 끝났다고 보는 기준: 고장을 미리 막는(예방) 조치의 완료 확인 기준
+MATCH (:FailureMode)-[:PREVENTED_BY]->(p:Procedure)-[:HAS_CRITERION]->(c:Criterion {slot: '완료_확인_기준'})
+WHERE NOT c.text STARTS WITH '매뉴얼에 없음'
 RETURN p.sopId AS SOP, c.text AS 기준, c.evidence AS 근거, c.doc + ' ' + c.rev + '판 · ' + c.section AS 출처;
 '''
 
@@ -441,3 +441,79 @@ assert LOAD_V2.count('ARCHIVE.format') == 2 and LOAD_V2.count('ARCHIVE = """') =
 
 def update_files():
     return {'changed.cypher': CHANGED, 'load.py': LOAD_V2}
+
+
+# ───────────────────────────── 실전반 덧붙임 강사 판(덧붙임 ZIP을 합친 뒤 — 강사 참조 시험 · 완성본이 쓴다) ─────────────────────────────
+# VS Code 2 덧붙임: 모델 전체에 쓰는 문서의 조치 방법을 설비 모델에도 잇는다(APPLIES_TO). 어느 문서를 어느 모델에 잇는지는 사람이 문서를 보고 파일에 적는다.
+MODEL_SCOPE = '''# 모델 전체에 쓰는 문서 하나마다 한 줄 — 문서_번호 · 모델: 그 문서를 쓰는 설비 모델(그래프의 설비 모델 id) · 까닭
+문서_번호,모델,까닭
+HX-45,HPP-45B,첫머리 적용 범위에 HPP-45B 모델의 유압 파워팩에 쓴다고 적혀 있다
+'''
+SCOPE_READ = '''
+
+def model_scope():
+    """model_scope.csv — {문서 번호: 모델 id}. 모델 전체에 쓰는 문서의 조치 방법은 그 설비 모델에도 잇는다."""
+    import csv
+    from pathlib import Path
+    path = Path(__file__).resolve().parent / 'model_scope.csv'
+    if not path.exists():
+        return {}
+    lines = [l for l in path.read_text(encoding='utf-8-sig').splitlines() if not l.startswith('#')]
+    return {r['문서_번호']: r['모델'] for r in csv.DictReader(lines)}
+'''
+SCOPE_LINK = """    scope = model_scope()
+    for sop, items in sops.items():
+        doc = items[0][0].get('문서_번호', '')
+        if doc in scope:
+            out.append(('MATCH (p:Procedure {id: $sop}), (m:Model {id: $model}) MERGE (p)-[:APPLIES_TO]->(m)', {'sop': sop, 'model': scope[doc]}))
+    return out
+"""
+assert LOAD.count('    return out\n') == 1
+LOAD_MODEL = LOAD.replace('    return out\n', SCOPE_LINK) + SCOPE_READ
+QUESTION_MODEL = '''
+// 질문 7 — 설비마다 그 설비 모델에 쓰는 매뉴얼에서 냉각 성능이 떨어질 때 할 조치
+MATCH (a:Asset)-[:HAS_MODEL]->(:Model)<-[:APPLIES_TO]-(p:Procedure)<-[:MITIGATED_BY]-(f:FailureMode)
+OPTIONAL MATCH (p)-[:HAS_STEP]->(s:Step)
+WITH a, p, f, s ORDER BY s.order
+RETURN a.id AS 설비, p.sopId AS SOP, p.name AS 조치, f.name AS 고장, collect(s.evidence) AS 근거, p.doc + ' ' + p.rev + '판 · ' + coalesce(head(collect(s.section)), '') AS 출처
+ORDER BY 설비, SOP;
+'''
+
+
+def load_addon_files():
+    """VS Code 2 실전반 덧붙임까지 마친 강사 판 — 통합반 강사 판에 모델 잇기 · 질문 7을 더한 것."""
+    return {**load_files(), 'model_scope.csv': MODEL_SCOPE, 'load.py': LOAD_MODEL, 'questions.cypher': QUESTIONS + QUESTION_MODEL}
+
+
+# VS Code 3 덧붙임: 문서 관리 대장에서 폐기된 문서에서 온 조치 방법 · 작업 단계 · 항목은 지우지 않고 표시만 하고, 질문은 표시된 것을 빼고 답한다.
+RETIRE_READ = '''
+
+def retired_docs():
+    """문서 관리 대장(data/document_list.csv)에서 상태가 폐기인 문서 번호."""
+    import csv
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[2] / 'data' / 'document_list.csv'
+    lines = [l for l in path.read_text(encoding='utf-8-sig').splitlines() if not l.startswith('#')]
+    return sorted({r['문서_번호'] for r in csv.DictReader(lines) if r['상태'] == '폐기'})
+'''
+RETIRE_MARK = """    for doc in retired_docs():
+        out.append(("MATCH (p:Procedure {doc: $doc}) SET p.retired = true, p.retiredBy = $doc + ' 폐기' "
+                    'WITH p OPTIONAL MATCH (p)-[:HAS_STEP|HAS_CRITERION]->(k) SET k.retired = true', {'doc': doc}))
+    return out
+"""
+assert LOAD_V2.count('    return out\n') == 1
+LOAD_RETIRE = LOAD_V2.replace('    return out\n', RETIRE_MARK) + RETIRE_READ
+LIVE = 'coalesce(p.retired, false) = false'
+QUESTIONS_RETIRE = (QUESTIONS
+    .replace("WHERE f.name CONTAINS '쿨러'\n", f"WHERE f.name CONTAINS '쿨러' AND {LIVE}\n")
+    .replace("WHERE p.name CONTAINS '팬 최대 운전'\n", f"WHERE p.name CONTAINS '팬 최대 운전' AND {LIVE}\n")
+    .replace("WHERE p.name CONTAINS '쿨러 핀 세척' AND", f"WHERE p.name CONTAINS '쿨러 핀 세척' AND {LIVE} AND")
+    .replace("WHERE p.name CONTAINS '2,000 h'\n", f"WHERE p.name CONTAINS '2,000 h' AND {LIVE}\n")
+    .replace("WHERE p.name CONTAINS '8,000 h'\n", f"WHERE p.name CONTAINS '8,000 h' AND {LIVE}\n")
+    .replace("WHERE NOT c.text STARTS WITH '매뉴얼에 없음'\n", f"WHERE NOT c.text STARTS WITH '매뉴얼에 없음' AND {LIVE}\n"))
+assert QUESTIONS_RETIRE.count(LIVE) == 6
+
+
+def update_addon_files():
+    """VS Code 3 실전반 덧붙임까지 마친 강사 판 — 통합반 강사 판에 폐기 표시 · 질문 거르기를 더한 것."""
+    return {'changed.cypher': CHANGED, 'load.py': LOAD_RETIRE, 'questions.cypher': QUESTIONS_RETIRE}
