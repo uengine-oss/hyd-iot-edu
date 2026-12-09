@@ -11,8 +11,9 @@
   색칸은 높이가 글 높이의 세 배 안일 때만 칸으로 친다 — 큰 카드 안의 작은 회색 칸(「나눈다」 · 「뽑는다」)을 짚으려던 네모가 바깥 카드 전체를 두른 일이 있었고(통합4 17장), 그림 뒤의 큰 배경 판까지 칸으로 치면 판 위의 글이 판 전체로 번지기 때문이다.
   같은 무리의 칸은 그림 생성기가 같은 크기로 그리므로 네모도 같은 크기가 된다(글 둘레를 두르면 글 길이마다 크기가 달랐다 — 사용자 2026-12-02 「일관성도없음」).
   칸 밖의 글(제목 아래 문장 · 표의 줄)은 글 둘레를 두른다.
-- --다시붙이기: 고친 문장에 달린 표시의 앵커(문장 · 끝문장)를 같은 장의 가장 닮은 새 문장(닮음 0.6 이상, 낱말이 한 번 있음)으로 옮겨 설정을 고쳐 쓴다.
-  옮기지 못한 표시는 목록으로 내고 종료 1 — 사람이 그 표시만 고른다. 좌표 · 모양은 건드리지 않는다.
+- --다시붙이기: 고친 문장에 달린 표시의 앵커(문장 · 끝문장)를 같은 장의 가장 닮은 새 문장(닮음 0.6 이상, 낱말이 한 번 있음)으로, 닮은 문장이 없으면
+  (윤문 모델이 통째로 다시 쓴 판) 앞 표시 뒤에서 낱말이 한 번 든 첫 문장으로 옮겨 설정을 고쳐 쓴다(규칙은 reanchor 머리말). 낱말로 옮긴 표시는 따로 찍는다.
+  옮기지 못한 표시는 목록으로 내고 종료 1 — 사람이 그 표시만 고른다. 좌표 · 모양 · 낱말은 건드리지 않는다.
 - 문장 나누기는 강의영상.py cuts 그대로라 자막 문장과 같다. --위: 제목 띠로 보고 뺄 PDF 위 여백(점). 못 찾은 것은 전부 좌표와 함께 찍고 결과를 쓰지 않는다.
 """
 import argparse, json, re, sys, warnings
@@ -221,40 +222,63 @@ def check_config(script, config):
 
 
 def reanchor(script, config):
-    """대본 문장을 고친 뒤 깨진 앵커(문장 · 끝문장)를 같은 장의 가장 닮은 새 문장으로 옮겨 설정 파일을 고쳐 쓴다.
-    낱말이 새 문장에 한 번 있어야 옮기고, 닮음이 0.6 아래이거나 낱말이 사라졌으면 옮기지 않고 목록으로 낸 뒤 종료 1 — 그 표시는 사람이 고른다."""
+    """대본 문장을 고친 뒤 깨진 앵커(문장 · 끝문장)를 새 문장으로 옮겨 설정 파일을 고쳐 쓴다. 좌표 · 모양 · 낱말은 건드리지 않는다.
+    시작 문장: 같은 장의 가장 닮은 새 문장(닮음 0.6 이상, 그 장에 한 번)에 낱말이 한 번 있으면 그 문장으로 옮긴다. 아니면 — 윤문 모델이 문장을
+      통째로 다시 쓴 판처럼 닮은 문장이 없으면 — 같은 장에서 앞 표시의 시작 문장부터 차례로 보아 낱말이 한 번 든 첫 문장으로 옮기고, 이렇게 옮긴
+      표시는 「낱말로 옮김」 목록에 따로 찍는다(뜻이 다른 문장에 같은 낱말이 있을 수 있으니 미리보기로 본다).
+    끝문장: 시작 뒤의 가장 닮은 새 문장으로 옮기고, 없으면 옛 끝문장이 같은 장 다른 표시의 옛 시작 문장이었던 경우 그 표시의 새 시작 문장으로 옮긴다.
+    옮기지 못한 표시는 고치지 않고 목록으로 낸 뒤 종료 1 — 그 표시는 사람이 고른다.
+    (통합 4회차 Fable 판에서 닮음만 보던 때는 세 편 표시 290개 가운데 176개를 사람이 골라야 했다 — 그래서 4 · 5회차 세션이 작업 폴더에 따로 만든
+    강조옮기기.py의 「낱말로 다시 찾기」를 이 자리로 모았다.)"""
     from difflib import SequenceMatcher
     blocks = {first: (last, breath.sentences(text)) for first, last, text in tool.slides_text(script)}
     for first, (last, sentences) in list(blocks.items()):
         if last != first: blocks[last] = (last, sentences[1:])
     cfg = json.loads(config.read_text(encoding="utf-8"))
-    moved, left = 0, []
+    marks = cfg["표시"]
+    old_start = [m.get("문장") for m in marks]
+    moved, left, by_word = 0, [], []
 
     def near(old, ss, after=-1):
         if ss.count(old) == 1 and ss.index(old) > after: return old
         best = max(((SequenceMatcher(None, old, s).ratio(), s) for j, s in enumerate(ss) if j > after and ss.count(s) == 1), default=(0, None))
         return best[1] if best[0] >= 0.6 else None
 
-    for i, m in enumerate(cfg["표시"], 1):
-        n = m.get("장"); where = f"표시 {i} · {n}장"
+    start, how, last_at = {}, {}, {}
+    for i, m in enumerate(marks):
+        n = m.get("장"); where = f"표시 {i + 1} · {n}장"
         if n not in blocks: left.append(f"{where}: 대본에 그 장이 없다"); continue
-        ss = blocks[n][1]
+        ss, word = blocks[n][1], m["낱말"]
         s = near(m["문장"], ss)
-        if s is None:
-            left.append(f"{where}: 문장 「{m['문장'][:40]}」과 닮은 새 문장이 없다"); continue
-        if s.count(m["낱말"]) != 1:
-            left.append(f"{where}: 새 문장 「{s[:40]}」에 낱말 「{m['낱말']}」이 한 번이 아니다"); continue
-        e = m.get("끝문장")
+        if s is not None and s.count(word) == 1:
+            start[i], how[i] = s, "닮음"
+        else:
+            lo = last_at.get(n, 0)
+            s = next((x for x in ss[lo:] if x.count(word) == 1 and ss.count(x) == 1), None)
+            if s is None:
+                left.append(f"{where}: 문장 「{m['문장'][:40]}」의 새 자리를 찾지 못했다 — 닮은 새 문장도, 낱말 「{word}」이 한 번 든 새 문장도 없다"); continue
+            start[i], how[i] = s, "낱말"
+        last_at[n] = ss.index(start[i])
+    for i in sorted(start):
+        m = marks[i]; n = m["장"]; ss = blocks[n][1]; where = f"표시 {i + 1} · {n}장"
+        s, e = start[i], m.get("끝문장")
         if e:
-            e2 = near(e, ss, ss.index(s))
-            if e2 is None: left.append(f"{where}: 끝문장 「{e[:40]}」의 닮은 새 문장이 시작 뒤에 없다"); continue
+            si = ss.index(s)
+            e2 = near(e, ss, si)
+            if e2 is None:
+                e2 = next((start[j] for j in sorted(start) if j != i and marks[j]["장"] == n and old_start[j] == e and ss.index(start[j]) > si), None)
+            if e2 is None:
+                left.append(f"{where}: 끝문장 「{e[:40]}」의 새 자리가 시작 뒤에 없다"); continue
         if s != m["문장"] or (e and e2 != e):
             m["문장"] = s
             if e: m["끝문장"] = e2
             moved += 1
+            if how[i] == "낱말":
+                by_word.append(f"{where}: 낱말 「{m['낱말']}」 → 「{s[:40]}」")
     if moved:
         config.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
-    print(f"{script.name}: 앵커를 옮긴 표시 {moved}개 · 사람이 고를 표시 {len(left)}개" + "".join(f"\n  {x}" for x in left))
+    print(f"{script.name}: 앵커를 옮긴 표시 {moved}개(그 가운데 낱말로 옮김 {len(by_word)}개) · 사람이 고를 표시 {len(left)}개"
+          + "".join(f"\n  낱말로 옮김 {x}" for x in by_word) + "".join(f"\n  {x}" for x in left))
     if left: sys.exit(1)
 
 
