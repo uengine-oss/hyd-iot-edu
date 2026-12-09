@@ -47,8 +47,10 @@ KEEP_NAMES = '''## 직전 초안
 SCHEMA_DIR = OUTPUT / 'schema'
 REQUEST_FILE = OUTPUT / 'draft_request.md'      # 방금 보낸 부탁 글 — 무엇을 보냈는지 편집기에서 연다
 SENT_FILE = OUTPUT / 'draft_sent.json'           # 직전에 보낸 부탁과 그때 학생 기능이 만든 부탁의 지문 — 학생 부탁이 그대로면 같은 부탁을 다시 보낸다(받아 둔 답)
-NO_KEY = ('키가 없어 AI에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 키를 받았으면 .env.example을 복사해 이름을 .env로 바꾸고, '
-          'LLM_API_KEY= 뒤에 강의에서 받은 키를 붙여 넣어 저장한 뒤 같은 명령을 다시 실행합니다.')
+NO_KEY = (f'키가 없어 AI에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 보낼 글은 {rel(REQUEST_FILE)}에 남겼어요.\n'      # 할 일마다 한 줄
+          '키가 있으면 .env.example을 복사해 이름을 .env로 바꾸고 LLM_API_KEY= 뒤에 넣어 저장한 뒤 같은 명령을 다시 실행합니다'
+          '(수업에서 받은 키가 아니면 OPENAI_BASE_URL · LLM_MODEL도 그 키를 내준 서비스의 접속 주소와 모델 이름으로 바꿉니다).\n'
+          '키가 없으면 따로 받는 완성본 폴더에서 같은 명령으로 실행 결과를 봅니다.')
 
 
 class ModelStop(Exception):
@@ -122,8 +124,10 @@ def to_send(own):
     key = hashlib.sha256(json.dumps(own, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
     try:
         sent = json.loads(SENT_FILE.read_text(encoding='utf-8')) if SENT_FILE.is_file() else {}
-    except (OSError, ValueError):
-        sent = {}
+    except (OSError, ValueError) as e:
+        # 읽지 못한 기록을 없는 것으로 치면, 아무것도 고치지 않은 부탁도 새 부탁으로 보내 받아 둔 답을 쓴다는 약속이 말없이 깨진다 — 그 자리를 대며 멈춘다
+        raise Stop([Problem('직전에 보낸 부탁의 기록을 읽지 못했어요', f'{rel(SENT_FILE)}: {e}. 이 파일은 draft가 쓰는 기록이에요. '
+                            '지우고 다시 실행하면 직전 초안을 실어 새로 보냅니다.')])
     if sent.get('own') == key and 'request' in sent:
         return sent['request'], bool(sent.get('kept')), key
     before = previous_tables()
@@ -142,13 +146,14 @@ def data_size():
 
 
 def previous():
-    """직전에 뽑은 초안 — 없거나 읽지 못하면 None."""
+    """직전에 뽑은 초안 → (스키마 또는 None, 읽지 못한 까닭 또는 None). 없으면 (None, None) — 처음 받는 초안이다.
+    있는데 읽지 못하면 견주지 못한 까닭을 화면에 밝힌다(말없이 「직전 초안과 달라진 곳」을 빼지 않는다)."""
     if not (SCHEMA_DIR / 'classes.csv').is_file():
-        return None
+        return None, None
     try:
-        return S.read(SCHEMA_DIR)[0]
-    except Stop:
-        return None
+        return S.read(SCHEMA_DIR)[0], None
+    except Stop as stop:
+        return None, stop.problems
 
 
 def expected_problems(asks, expected, table):
@@ -201,11 +206,14 @@ def draft(_=None):
         questions, expected = inputs()
     except Stop as stop:
         return '스키마 초안 받기', stopped('AI에 보내기 전에 고칠 곳이 있어요', stop)
-    request, kept, own_key = to_send(own)
+    try:
+        request, kept, own_key = to_send(own)
+    except Stop as stop:
+        return '스키마 초안 받기', stopped('AI에 보내기 전에 고칠 곳이 있어요', stop)
     text = request_text(request)
     OUTPUT.mkdir(exist_ok=True)
     REQUEST_FILE.write_text(text, encoding='utf-8', newline='\n')
-    before = previous()
+    before, unread = previous()
     try:
         reply = llm_client.ask(request)
     except ModelStop as e:
@@ -213,7 +221,7 @@ def draft(_=None):
     if reply.get('finish_reason') == 'length':
         # AI는 답을 쓰기 전에 생각하는 몫까지 답 길이 한도에 센다 — 잘린 답을 표로 옮기려 하면 「꼴이 아니에요」로 엉뚱한 까닭을 짚는다
         return '스키마 초안 받기', [block('lead', tone='stop', text='AI의 답이 길이 한도에서 잘려 끝까지 오지 않았어요',
-                                        detail=f'받은 답: {reply["file"]}. 같은 부탁이면 이 잘린 답을 다시 쓰므로, 부탁에 싣는 표 요약이나 질문을 줄이는 쪽으로 '
+                                        detail=f'받은 답: {reply["file"]}\n같은 부탁이면 이 잘린 답을 다시 쓰므로, 부탁에 싣는 표 요약이나 질문을 줄이는 쪽으로 '
                                                '부탁을 바꾼 뒤 python run.py draft로 다시 받습니다.')]
     try:
         rows = S.rows_from_reply(reply.get('response_text') or '', reply['file'])
@@ -224,16 +232,19 @@ def draft(_=None):
     schema, problems = S.read(SCHEMA_DIR)
     paths, extra = S.paths_for(schema, questions)
     blocked = [q for q in paths if q.problems]
-    sizes = f'보낸 부탁 {len(text):,}글자 · 받은 원자료 파일 모두 {data_size():,}글자'
+    counts = [('클래스', f'{len(schema.classes)}개'), ('속성', f'{sum(len(c.props) for c in schema.classes)}개'), ('관계', f'{len(schema.relations)}개'),
+              ('질문', f'{len(paths)}개')]
     if problems or blocked or not questions:
-        lead = block('lead', tone='stop', text='초안을 받았어요 — 스키마 표에 고칠 곳이 있어요' if problems else
+        lead = block('lead', tone='stop', facts=counts, text='초안을 받았어요 — 스키마 표에 고칠 곳이 있어요' if problems else
                      (f'초안을 받았어요 — 질문 {", ".join(str(q.number) for q in blocked)}에 답할 길이 없어요' if blocked else
                       '초안을 받았어요 — app/features/questions.md에 「1. 질문 글」처럼 번호를 붙인 질문이 아직 없어요'),
                      detail='기준(criteria.md)이나 부탁을 고쳐 python run.py draft로 다시 받습니다.')
     else:
-        lead = block('lead', tone='ok', text=f'초안을 받았어요 — 클래스 {len(schema.classes)}개 · 속성 {sum(len(c.props) for c in schema.classes)}개 · '
-                                             f'관계 {len(schema.relations)}개, 질문 {len(paths)}개 모두 스키마에 답할 길이 있어요')
-    blocks = [lead, block('text', text=f'{sizes}. 보낸 부탁: {rel(REQUEST_FILE)} · 받은 답: {reply["file"]} · 스키마 표: {rel(SCHEMA_DIR)}/')]
+        lead = block('lead', tone='ok', facts=counts, text=f'초안을 받았어요 — 질문 {len(paths)}개 모두 스키마에 답할 길이 있어요')
+    # 글자 수 둘(부탁에 원자료를 통째로 담았는지 견줘 보는 값)과 파일 자리는 한 문장에 몰지 않고 이름 · 값으로 나눠 작게 — 한 문장에 몰아 쓴 줄은
+    # 영상에서 읽히지 않았다(코딩랩 K-6, 2026-12-09)
+    blocks = [lead, block('facts', items=[('보낸 부탁', f'{len(text):,}글자 · {rel(REQUEST_FILE)}'), ('받은 원자료', f'{data_size():,}글자 · data/'),
+                                          ('받은 답', reply['file']), ('스키마 표', f'{rel(SCHEMA_DIR)}/')])]
     if kept:
         blocks.append(block('text', text='직전 초안을 함께 실어 보냈어요 — 이미 있는 이름은 그대로 두고, 질문에 답하는 데 새로 필요한 것만 더하게 했어요.'))
     if problems:
@@ -241,6 +252,8 @@ def draft(_=None):
     blocks += [block('notes', title='알아 둘 것', items=list(READ_NOTES))] if READ_NOTES else []
     blocks.append(block('schema', schema=schema, title='받은 스키마 초안'))
     changes = S.differences(before, schema)
+    if unread:
+        blocks.append(block('notes', title=f'직전 초안({rel(SCHEMA_DIR)}/)을 읽지 못해 달라진 곳은 견주지 않았어요', items=unread))
     if before is not None:
         blocks.append(block('table', title='직전 초안과 달라진 곳', header=['무엇', '직전', '이번'], rows=[list(c) for c in changes])
                       if changes else block('text', text='직전 초안과 같아요.'))

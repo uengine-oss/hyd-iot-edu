@@ -14,9 +14,10 @@ def look(_=None):
     total = sum(len(t.rows) for t in tables.values())
     blocks = [DR.block('lead', text=f'받은 원자료 표 {len(tables)}개 · 모두 {total}줄', tone='info')]
     for name, t in tables.items():
+        note = (f'앞의 3줄만 보입니다. 표 전체는 편집기에서 {rel(t.path)}를 엽니다.' if len(t.rows) > 3 else
+                '줄이 하나도 없어요 — 열 이름만 있는 표예요.' if not t.rows else '')
         blocks.append(DR.block('table', title=f'{name} — {len(t.rows)}줄', header=t.header,
-                               rows=[[row[h] for h in t.header] for _, row in t.rows[:3]],
-                               note=f'앞의 {min(3, len(t.rows))}줄만 보입니다. 표 전체는 편집기에서 {rel(t.path)}을 엽니다.'))
+                               rows=[[row[h] for h in t.header] for _, row in t.rows[:3]], note=note))
     others = [p for p in sorted(DATA.iterdir()) if p.is_file() and p.suffix != '.csv']
     if others:
         blocks.append(DR.block('text', text='표 말고 함께 온 파일: ' + ', '.join(rel(p) for p in others) + ' — 편집기에서 엽니다.'))

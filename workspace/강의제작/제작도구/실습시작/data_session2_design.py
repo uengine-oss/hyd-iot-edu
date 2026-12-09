@@ -8,9 +8,12 @@
 남긴 차이(실제 공장이면 어차피 있는 것): 설비마다 같은 이름의 구성 요소 · 같은 태그, 후속 모델(HPP-45B)의 수냉 열교환기 · 쿨러 팬 없음 · 다른 정상값과 한계,
 교체 부품이 없는 구동 모터의 빈 교체부품 칸, 한계를 정하지 않은 센서의 빈 한계 칸.
 
-실전반 두 랩의 끝 단계는 나중에 들어온 새 설비 한 대(NEW_UNIT — 같은 모델 설비의 정의를 옮김)의 표 셋과 메모를 랩의 data/new_unit/에 더 받는다(write_new_unit).
+실전반 두 랩의 덧붙임 단계는 나중에 들어온 새 설비 한 대(NEW_UNIT — 같은 모델 설비의 정의를 옮김)의 표 셋과 메모(new_unit_texts)를 받는다.
+그 자료는 실습 ZIP이 아니라 실전반 덧붙임 ZIP에만 담기고(build_session2_projects.write_addon), 학생이 덧붙임 단계에서 풀어 넣으면 랩 맨 위 new_unit/이 된다.
+실습 ZIP에 두지 않는 까닭: 실전반은 통합반과 똑같이 가다가 끝에 단계가 더 붙는 판이라(코딩랩 K-10) 공통 단계의 폴더가 두 반 같아야 한다.
+실습 ZIP의 data/new_unit/에 두었을 때는 Codex가 짠 스키마 초안 기능이 data/ 아래 폴더까지 읽어 8호기 표가 처음 초안 부탁에 실린 리허설이 있었다(2회차 실전반 gd113).
 
-python data_session2_design.py <새 폴더> [--new-unit]   # 다섯 파일을 쓰고 꼬임 0 시험을 돌린다(--new-unit이면 <새 폴더>/new_unit에 새 설비 자료도)
+python data_session2_design.py <새 폴더> [--new-unit]   # 다섯 파일을 쓰고 꼬임 0 시험을 돌린다(--new-unit이면 <새 폴더> 옆 new_unit/에 새 설비 자료도 — 랩의 data/ 옆 자리)
 python data_session2_design.py --selftest      # 꼬임 0 시험이 옛 자료(data_session2 통합반 출력)와 일부러 꼰 사본을 실제로 잡는지
 """
 from pathlib import Path
@@ -192,7 +195,7 @@ def write(dest):
 NEW_UNIT = {'설비코드': 'HYD-08', '설비명': 'HYD-08 유압 파워팩', '기능위치': 'CW1-L2-HPU-05', '일련번호': 'HP45B-26-0094', '설치일': '2026-11-16'}
 NEW_LIKE = 'HYD-04'
 NEW_DATE = '2026-11-20'      # 새 설비 메모를 쓴 날(설치일 뒤)
-NEW_FOLDER = 'new_unit'      # 랩 폴더의 data/ 아래 자리
+NEW_FOLDER = 'new_unit'      # 덧붙임 단계에서 풀어 넣으면 생기는 랩 폴더 맨 위 자리 — 받은 원자료(data/) 밖(머리말)
 NEW_SIZE = {'equipment.csv': 1, 'components.csv': 8, 'sensors.csv': 9}      # 정의가 바뀌어 수가 달라지면 멈춘다
 NEW_QUESTION = '설비마다 냉각 계통에 어떤 구성 요소가 있고, 그 구성 요소에 붙은 센서는 무엇을 재는가.'
 NEW_GROUP = '냉각'      # 새 질문이 거는 조건 — components.csv 「계통」 칸의 값
@@ -264,7 +267,7 @@ def new_unit_texts():
 
 
 def write_new_unit(dest):
-    """새 설비 자료를 명시한 폴더(랩의 data/new_unit)에만 쓴다. {이름: 데이터 줄 수}를 돌려준다."""
+    """새 설비 자료를 명시한 폴더에만 쓴다(명령줄 --new-unit — 손으로 볼 사본). {이름: 데이터 줄 수}를 돌려준다."""
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     files = new_unit_texts()
@@ -376,7 +379,7 @@ if __name__ == '__main__':
     import json
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('dest', nargs='?', type=Path)
-    parser.add_argument('--new-unit', action='store_true', help='<새 폴더>/new_unit에 새 설비 자료도 쓴다')
+    parser.add_argument('--new-unit', action='store_true', help='<새 폴더> 옆(같은 부모 아래) new_unit/에 새 설비 자료도 쓴다')
     parser.add_argument('--selftest', action='store_true')
     args = parser.parse_args()
     if args.selftest:
@@ -385,7 +388,7 @@ if __name__ == '__main__':
         for k, v in write(args.dest).items():
             print(f'{k}: {v}줄')
         if args.new_unit:
-            for k, v in write_new_unit(args.dest / NEW_FOLDER).items():
+            for k, v in write_new_unit(args.dest.parent / NEW_FOLDER).items():
                 print(f'{NEW_FOLDER}/{k}: {v}줄')
     else:
         parser.error('폴더나 --selftest를 줍니다.')

@@ -1,5 +1,5 @@
 """2회차 설계 랩(06-2)을 가이드의 부탁 글과 명령 그대로 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③. 영상_실습 길 13대로 녹화 전에 이 한 바퀴의
-Codex 답 · 터미널 출력 · 결과 화면으로 대본을 쓴다. 실전반 ZIP이면 끝 단계(10)까지 간다. 그래프 랩 판은 session2_graph_guide_requests_trial.py.
+Codex 답 · 터미널 출력 · 결과 화면으로 대본을 쓴다. 실전반 덧붙임 ZIP(--addon)을 주면 08단계 뒤에 그 ZIP을 풀어 넣고 덧붙임 단계(09 · 10)까지 간다. 그래프 랩 판은 session2_graph_guide_requests_trial.py.
 
 강사처럼: 부탁을 보내고(rehearsal_turn.sh — 학생 역 Codex 계정 · 녹화와 같은 모델), 그 사이에 자기 터미널에서 python run.py …를 돌린다(학생 조건).
 05단계(키 넣기)는 가이드대로 .env.example을 .env로 복사하고 fill_lab_env.sh로 키 한 줄만 채운다 — 그 뒤의 draft가 수업 모델을 실제로 부른다(유료, 승인 뒤).
@@ -7,7 +7,7 @@ Codex 답 · 터미널 출력 · 결과 화면으로 대본을 쓴다. 실전반
 명령마다 출력과 결과 화면 사본을 남기고, 끝에 기대 답이 원자료에서 따로 센 참값과 뜻이 같은지와 draft마다 첫 줄(질문마다 답할 길이 있나)을 적는다.
 사람이 그 기록을 읽고 정한다. 기록 꼴(record.json · turnNN.prompt.txt · turnNN.answer.txt)은 촬영/vscode/흐름html.py가 읽는 꼴이다.
 
-python reference/session2_guide_requests_trial.py <학생 ZIP(ontology-lab)> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
+python reference/session2_guide_requests_trial.py <학생 ZIP(ontology-lab)> [--addon <ontology-lab_실전반덧붙임.zip>] --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다), KEY_FILE(fill_lab_env.sh와 같다)
 고를 수 있는 환경 변수: LAB_LLM_MODEL — 주면 05단계에서 시험 폴더 .env의 LLM_MODEL 줄만 그 이름으로 바꾼다(중계의 다른 수업 모델로 시험할 때)
 """
@@ -29,7 +29,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import session2_design_lab as DL      # noqa: E402
 import session2_feature_answers as A      # noqa: E402
-from session2_project_trials import STUDENT      # noqa: E402
+from session2_project_trials import STUDENT, lab_args      # noqa: E402
 
 TURN = HERE / 'rehearsal_turn.sh'
 FILL = HERE / 'fill_lab_env.sh'
@@ -40,7 +40,9 @@ PATH = [('01', ('run',)), ('02', ('ask', 'LOOK_VAGUE', NEW)), ('02', ('ask', 'LO
         ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'PROGRAM', GO)), ('04', ('ask', 'CRITERIA', GO)), ('04', ('ask', 'MODEL_CALL', GO)),
         ('05', ('key',)), ('06', ('run', 'draft')), ('07', ('ask_if', 'ID_FIX', GO)), ('07', ('run_if', 'draft')),
         ('08', ('ask', 'FOURTH', GO)), ('08', ('run', 'draft'))]
-UNIT = [('09', ('ask', 'UNIT_EXPECT', GO)), ('09', ('run', 'draft')), ('10', ('ask', 'UNIT_QUESTION', GO)), ('10', ('run', 'draft'))]
+# 09는 답안지에 8호기 몫만 더한다 — 기능을 다시 돌려 「같은 부탁의 응답 기록」을 보던 과정은 06-2덧 최종 대본에서 빠져 가이드에도 없다(xd0205 · xd0206).
+# 09는 덧붙임 ZIP을 풀어 넣는 것부터 한다(가이드 09절 첫 할 일 — 실습 ZIP을 풀었던 자리에 풀면 랩 폴더에 합쳐진다).
+UNIT = [('09', ('addon',)), ('09', ('ask', 'UNIT_EXPECT', GO)), ('10', ('ask', 'UNIT_QUESTION', GO)), ('10', ('run', 'draft'))]
 CHECK_AT = {'03': (1, 2, 3), '08': (1, 2, 3, 4), '09': (1, 2, 3, 4), '10': (1, 2, 3, 4, 5)}      # 그 단계 끝에 기대 답을 참값과 견줄 질문
 PRACTICAL_TRUTH = ('09', '10')      # 이 단계부터는 새 설비 줄까지 든 참값과 견준다
 SKIP = ('__pycache__', '.lab_connection.json')
@@ -85,8 +87,21 @@ def send(lab, out, n, text, mode):
 
 def run_lab(lab, *args):
     """학생 조건으로 python run.py … — 끝 코드는 기록만 한다(멈춤도 강사가 보는 결과다)."""
-    run = subprocess.run([sys.executable, 'run.py', *args, '--no-open'], cwd=lab, capture_output=True, env=os.environ | STUDENT)
+    run = subprocess.run([sys.executable, *lab_args('run.py', *args)], cwd=lab, capture_output=True, env=os.environ | STUDENT)
     return run.returncode, (run.stdout + run.stderr).decode('utf-8', 'replace')
+
+
+def add_addon(addon, lab):
+    """실전반 덧붙임 ZIP을 학생처럼 실습 ZIP을 풀었던 자리(lab.parent)에 풀어 랩 폴더에 합친다 → 들어오거나 바뀐 랩 안 경로.
+    ZIP 안 경로는 랩 폴더 이름부터 시작해야 한다 — 아니면 학생이 풀어도 합쳐지지 않으므로 멈춘다. 랩 폴더 옆의 덧붙임 가이드는 랩 밖이라 세지 않는다."""
+    with zipfile.ZipFile(addon) as z:
+        names = [n for n in z.namelist() if not n.endswith('/')]
+        inside = [n for n in names if n.startswith(lab.name + '/')]
+        stray = [n for n in names if n not in inside and '/' in n]
+        if not inside or stray:
+            raise SystemExit(f'{addon}: 덧붙임 ZIP 안이 {lab.name}/로 시작하지 않습니다 — {stray or names}')
+        z.extractall(lab.parent)
+    return sorted(n[len(lab.name) + 1:] for n in inside)
 
 
 def expected_rows(lab):
@@ -161,13 +176,16 @@ def main():
     parser.add_argument('zip', type=Path)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
+    parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP — 주면 08단계 뒤에 풀어 넣고 덧붙임 단계까지 간다')
     args = parser.parse_args()
     out, practice = args.out.resolve(), args.practice.resolve()
     if out.exists() or practice.exists():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
     if not os.environ.get('KEY_FILE'):
         raise SystemExit('KEY_FILE이 없습니다 — 05단계에서 .env의 키 한 줄을 채울 파일(fill_lab_env.sh와 같다)을 줍니다.')
-    practical = any('/data/new_unit/' in n for n in zipfile.ZipFile(args.zip).namelist())
+    practical = args.addon is not None      # 실전반 = 같은 실습 ZIP + 덧붙임 ZIP(코딩랩 K-10)
+    if any(n.split('/')[1:2] == [A.DD.NEW_FOLDER] for n in zipfile.ZipFile(args.zip).namelist()):
+        raise SystemExit(f'{args.zip}: 실습 ZIP에 {A.DD.NEW_FOLDER}/이 들어 있습니다 — 새 설비 자료는 덧붙임 ZIP에만 둡니다(코딩랩 K-10).')
     out.mkdir(parents=True)
     lab = unzip(args.zip, practice)
     truth = {False: A.truth(False), True: A.truth(True)}
@@ -206,6 +224,10 @@ def main():
             record.append({'단계': step, '부탁': name, '대화': mode, '바뀐 랩 파일': moved, '답 앞부분': answer[:600], '모델': model,
                            **({'바뀐 파일 사본': copies} if copies else {})})
             summary['제자리'][f'{step} {name}'] = moved
+        elif item[0] == 'addon':
+            got = add_addon(args.addon, lab)
+            record.append({'단계': step, '덧붙임': args.addon.name, '들어온 파일': got})
+            summary['덧붙임'] = got
         elif item[0] == 'key':
             shutil.copy(lab / '.env.example', lab / '.env')
             fill = subprocess.run([bash(), str(FILL), str(lab)], capture_output=True)

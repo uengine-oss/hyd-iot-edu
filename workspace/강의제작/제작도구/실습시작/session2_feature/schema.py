@@ -481,6 +481,11 @@ def paths_for(schema, questions):
 
 
 # ───────────── 직전 초안과 달라진 곳 ─────────────
+def kind_text(p):
+    """속성의 자료형과 필수 — 스키마 그림과 같은 말(「날짜 · 필수」 · 「글자 · 필수 아님」)."""
+    return f'{p.kind} · 필수' if p.required else f'{p.kind} · 필수 아님'
+
+
 def differences(before, after):
     """두 스키마 사이에 새로 생기거나 없어지거나 바뀐 것 → [(무엇, 직전, 이번)]. before가 None이면 빈 목록."""
     if before is None:
@@ -494,10 +499,10 @@ def differences(before, after):
         for p in c.props:
             q = old.prop(p.name)
             if q is None:
-                out.append((f'속성 {c.name}.{p.name}', '없음', f'새로 생김 — {p.kind}, 필수 {"예" if p.required else "아니오"}'))
+                out.append((f'속성 {c.name}.{p.name}', '없음', f'새로 생김 — {kind_text(p)}'))
             elif (q.kind, q.required) != (p.kind, p.required):
-                out.append((f'속성 {c.name}.{p.name}', f'{q.kind}, 필수 {"예" if q.required else "아니오"}', f'{p.kind}, 필수 {"예" if p.required else "아니오"}'))
-        out += [(f'속성 {c.name}.{q.name}', f'{q.kind}, 필수 {"예" if q.required else "아니오"}', '없어짐') for q in old.props if not c.prop(q.name)]
+                out.append((f'속성 {c.name}.{p.name}', kind_text(q), kind_text(p)))
+        out += [(f'속성 {c.name}.{q.name}', kind_text(q), '없어짐') for q in old.props if not c.prop(q.name)]
     out += [(f'클래스 {c.name}', '있었음', '없어짐') for c in before.classes if not after.klass(c.name)]
     for r in after.relations:
         old = before.relation(r.name)

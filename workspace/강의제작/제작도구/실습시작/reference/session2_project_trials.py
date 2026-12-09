@@ -42,10 +42,23 @@ ACTIONS = ['sources', 'expected', 'classes', 'properties', 'relations', 'names',
 STUDENT = {'PYTHONUTF8': '0', 'PYTHONIOENCODING': 'cp949', 'PYTHONWARNDEFAULTENCODING': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
 
 
+LAB_SCRIPTS = ('run.py', 'show_result.py', 'lab_db.py')      # 학생이 치면 결과 화면 · Neo4j Browser를 브라우저로 여는 실습 명령
+
+
+def lab_args(*args):
+    """시험이 실습 명령을 부를 때 늘 「열지 않기」(--no-open)를 붙인다. 시험마다 사용자 화면에 Edge 창이 떴다(사용자 2026-12-10 「자꾸 엣지로 result.html을
+    띄워야하나요?」). 2회차 시험은 실습 명령을 모두 이 함수를 거쳐 부른다(command · session2_guide_requests_trial.run_lab) — 부르는 곳마다 붙이면 새 시험이 빠뜨린다.
+    학생이 직접 칠 때 여는 동작은 그대로다. 실습 명령이 아닌 것(python -c …, -m app.utils.check)은 그대로 둔다."""
+    if args and Path(args[0]).name in LAB_SCRIPTS and '--no-open' not in args:
+        return (*args, '--no-open')
+    return args
+
+
 def command(folder, *args, ok=True, student=True):
     """랩 명령 하나를 학생 조건(STUDENT)으로 돌린다. 2회차 강사 참조 시험(두 반)의 모든 실행이 이 함수를 거친다.
     출력이 UTF-8이 아니거나, 글자표 오류로 멈추거나, 글자표를 적지 않은 입출력이 있으면 실패다.
     student=False는 학생 랩이 아닌 계산(옛 판과 대조하려고 강사 코드로 다시 만드는 모델)에만 쓴다 — 그 실행은 이 PC의 UTF-8 모드로 돈다."""
+    args = lab_args(*args)
     result = subprocess.run([sys.executable, *args], cwd=folder, capture_output=True,
                             env=os.environ | (STUDENT if student else {'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1'}))
     raw = result.stdout + result.stderr

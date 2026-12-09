@@ -411,10 +411,11 @@ def step_html(s, extra='', last=False, after=''):  # last는 부르는 쪽 꼴�
     return ''.join(parts)
 
 
-def step_page(title, lead, sections):
-    """단계 랩 가이드 한 쪽. 절 머리(<section id="sN"><h2>NN 이름</h2>)는 verify_packages가 단계 이름을 읽는 꼴."""
-    nav = ''.join(f'<a href="#s{i}">{i:02d} {html.escape(t)}</a>' for i, (t, _) in enumerate(sections, 1))
-    body = ''.join(f'<section id="s{i}"><h2>{i:02d} {html.escape(t)}</h2>{content}</section>' for i, (t, content) in enumerate(sections, 1))
+def step_page(title, lead, sections, start=1):
+    """단계 랩 가이드 한 쪽. 절 머리(<section id="sN"><h2>NN 이름</h2>)는 verify_packages가 단계 이름을 읽는 꼴.
+    start = 첫 절 번호 — 실전반 덧붙임 가이드처럼 실습 가이드의 마지막 절 뒤에 이어 쓰는 쪽은 그 다음 번호부터 센다(2회차 덧붙임 09절 · 10절)."""
+    nav = ''.join(f'<a href="#s{i}">{i:02d} {html.escape(t)}</a>' for i, (t, _) in enumerate(sections, start))
+    body = ''.join(f'<section id="s{i}"><h2>{i:02d} {html.escape(t)}</h2>{content}</section>' for i, (t, content) in enumerate(sections, start))
     return (f'<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)}</title>'
             f'<style>{GUIDE_CSS}{STEP_CSS}</style><main><small>HYD · 실습 가이드</small><h1>{title}</h1><p>{lead}</p><p><b>진행 순서</b></p><nav>{nav}</nav>{body}</main>{COPY_JS}</html>')
 

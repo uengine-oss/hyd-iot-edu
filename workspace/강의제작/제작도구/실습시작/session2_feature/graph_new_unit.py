@@ -1,16 +1,18 @@
 
 
 # ───────────── python run.py add — 돌아가는 랩 DB에 나중에 받은 설비만 더하기 ─────────────
-NEW_UNIT = DATA / 'new_unit'      # 나중에 받은 자료가 든 data/ 아래 폴더
+NEW_UNIT = DATA.parent / 'new_unit'      # 나중에 받은 자료가 든 랩 맨 위 폴더 — 받은 원자료(data/) 밖에 두어 load · draft가 읽는 원자료와 섞이지 않는다
 
 
 def add(_):
-    """data/new_unit/의 표를 받은 표 뒤에 이어 같은 매핑 표로 엮고(파일은 바꾸지 않는다), 새로 생긴 노드 · 연결만 load와 같은 쿼리로 보낸다.
+    """new_unit/의 표를 받은 표 뒤에 이어 같은 매핑 표로 엮고(파일은 바꾸지 않는다), 새로 생긴 노드 · 연결만 load와 같은 쿼리로 보낸다.
     이미 있는 노드는 MERGE가 찾아 이으므로 함께 쓰는 노드가 두 벌 생기지 않는다 — 레이블마다 개수 전후로 본다."""
     from app.utils.tables import read_table
+    if not NEW_UNIT.is_dir():
+        raise Stop([Problem('나중에 받은 설비 자료가 없어요', f'이 폴더 맨 위에 {NEW_UNIT.name}/ 폴더가 없어요. 새 설비 자료를 받아 그 폴더째 이 폴더 맨 위(app · data와 같은 자리)에 넣은 뒤 실행합니다.')])
     extra = {p.name: read_table(p) for p in sorted(NEW_UNIT.glob('*.csv'))}
     if not extra:
-        raise Stop([Problem('나중에 받은 표가 없어요', f'{rel(NEW_UNIT)}에 표(.csv)가 없어요.')])
+        raise Stop([Problem('나중에 받은 표가 없어요', f'{rel(NEW_UNIT)}/에 표(.csv)가 없어요.')])
     try:
         bound = M.bind(current_schema(), data_tables())      # 엮기는 한 번 — 스키마를 두 번 읽으면 「[넣는 스키마]」 줄이 두 번 찍혔다
         base, both = M.build(bound), M.build(bound, extra)

@@ -1,33 +1,37 @@
-// 실전반 2회차 07 덧붙임편(돌아가는 그래프에 새 설비 더하기 — 기능 랩 v103f 실전반): 녹화 밖 상태 맞춤 — 그 편의 첫 화면을 만든다(녹화하지 않는다).
-// 덧붙임편은 실전반 학생이 07의 바탕 단계(01~07 — 매핑 표 · 질문 넷 쿼리를 Codex와 채우고 랩 DB에 넣은 자리)를 마친 자리에서 시작한다(코딩랩 K-10).
-// 실전반 스키마에는 06-2 덧붙임이 더한 구성 요소의 계통 속성이 있어 매핑 표에 그 줄이 하나 더 있으므로, 통합 07편 녹화의 매핑 표는 쓰지 않는다 —
-//   실전반 랩에서 가이드 부탁 그대로 01~07을 돈 시험이 남긴 매핑 표와 질문 넷 쿼리(질문 5를 더하기 전)를 담은 폴더를 XG_FROM으로 준다.
-// 부르기: XG_FROM=<매핑 표 · 질문 넷 쿼리가 든 폴더> ./run.sh reset xg-reset.mjs (녹화 브라우저가 떠 있어야 한다 — ./run.sh up)
-// 하는 일: lab-common.mjs의 resetLab(LABS.xg 촬영 폴더 열기 · 신뢰 · 터미널 닫기 · 편집기 모두 닫기 · 폴더 접기 · output/ · 실행 캐시 · 그 폴더의 랩 DB 지우기 · Codex 새 대화)이
-//   Codex가 채우는 파일 둘을 ZIP에서 다시 꺼낸 뒤 XG_FROM의 판으로 바꿔 놓고, 랩 DB를 그 자리까지 쌓는다 — python run.py db --no-open · load를 녹화 밖에서 이 PC의 파이썬으로
-//   (학생 화면이 아니다 — 단계조작.mjs 되살리기와 같은 길). python run.py add는 원자료 파일을 바꾸지 않으므로 되살릴 원자료는 없다.
-// 끝에 Codex 새 대화 화면에 「Tasks」 목록이 보이면 멈춘다(촬영준비 길 4). 둘째 페이지의 Neo4j Browser는 이 편 첫 Browser 구간의 「- Browser 화면: 열기」가 새 주소로 연다.
+// 실전반 2회차 07 덧붙임편(돌아가는 그래프에 새 설비 더하기): 녹화 밖 상태 맞춤 — 그 편의 첫 화면을 만든다(녹화하지 않는다).
+// 덧붙임편은 통합반 07편 녹화가 끝난 그 촬영 폴더(LABS.wn)에서 잇는다. 실전반 실습 ZIP은 통합반과 바이트까지 같은 한 벌이고, 실전반은 「실전반 덧붙임 ZIP」을
+//   하나 더 받아 덧붙임 단계(가이드 09절)에서 풀어 넣는다(코딩랩 K-10 — 사용자 2026-12-10 「통합반 7단계, 실전반 = 통합반에 + 1단계 더」).
+//   그래서 이 모듈은 폴더도 랩 DB도 되돌리지 않는다(resetLab을 부르지 않는다) — Codex 대화 · 터미널 · 랩 DB(07에서 넣은 그래프) · Neo4j Browser는 통합 07편 끝(wn-07)
+//   그대로 두고, 학생이 09절에서 하듯 덧붙임 ZIP을 실습 ZIP을 풀었던 자리(촬영 폴더의 부모)에 풀어 랩 폴더에 합친다(넓힌 스키마 표 둘 · 질문 목록 · 답안지는 바꾸고,
+//   new_unit/은 더한다). 덧붙임편의 부탁은 07에서 연 그 대화에 잇는다.
+// 부르기: 통합 07편 마지막 구간(wn-07)을 찍은 뒤 같은 녹화 브라우저에서 XG_ADDON=<graph-lab_실전반덧붙임.zip> ./run.sh reset xg-reset.mjs
+// 멈추는 때(까닭을 댄다): XG_ADDON이 없거나 파일이 아니다 · 녹화 브라우저에 그 폴더가 열려 있지 않다 · 그 폴더에 new_unit/이 이미 있거나 바꿀 파일이 실습 ZIP 판이
+//   아니다(덧붙임편을 이미 찍은 폴더 — 통합 07편부터 다시 찍는다. wn-reset이 되돌린다) · 덧붙임 ZIP 안 경로가 촬영 폴더 이름(graph-lab/)으로 시작하지 않는다.
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
-const {resetLab, LABS} = await import('./lab-common.mjs');
+const {LABS} = await import('./lab-common.mjs');
 const {openPage} = await import('../page.mjs');
-const from = (process.env.XG_FROM ?? '').replace(/\\/g, '/');
-const NAMES = ['mapping.csv', 'questions.cypher'];
-if (!from || NAMES.some(n => !fs.existsSync(from + '/' + n))) throw Error('XG_FROM에 실전반 07 바탕 단계 끝의 파일 둘(' + NAMES.join(' · ') + ')이 든 폴더를 준다 — 지금 「' + from + '」 (segs/xg-reset.mjs)');
-if (/\/\/ 질문 5/.test(fs.readFileSync(from + '/questions.cypher', 'utf8'))) throw Error('XG_FROM의 questions.cypher에 질문 5가 이미 있음 — 이 편이 Codex와 더하는 쿼리다(질문 5를 더하기 전 판을 준다) (segs/xg-reset.mjs)');
-const FEATURES = NAMES.map(f => 'app/features/' + f);
-await resetLab('xg', {reload: true, restore: FEATURES, top: [...FEATURES, 'app/features/expected.csv', 'data/new_unit/field_notes.md', 'data/new_unit/equipment.csv', 'data/new_unit/components.csv', 'data/new_unit/sensors.csv']});
-const lab = LABS.xg.dir;
-for (const n of NAMES) fs.copyFileSync(from + '/' + n, lab + '/app/features/' + n);
-const PY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../../../.venv314/Scripts/python.exe');
-for (const cmd of ['db', 'load']) {
- try { execFileSync(PY, ['run.py', cmd, '--no-open'], {cwd: lab, env: {...process.env, PYTHONUTF8: '1'}, encoding: 'utf8', timeout: 180000}); }
- catch (e) { throw Error('xg 되돌리기: 녹화 밖 명령 python run.py ' + cmd + ' 실패(종료 ' + e.status + '): ' + String(e.stdout ?? '').slice(-300) + String(e.stderr ?? '').slice(-300) + ' (segs/xg-reset.mjs)'); }
-}
+const TAR = 'C:/Windows/System32/tar.exe';   // Windows tar(bsdtar)가 zip을 푼다(lab-common resetLab과 같다)
+const lab = LABS.wn.dir, root = path.basename(lab), NEW = 'new_unit';
+const addon = (process.env.XG_ADDON ?? '').replace(/\\/g, '/');
+const stop = why => { throw Error('xg 되돌리기: ' + why + ' (segs/xg-reset.mjs)'); };
+if (!addon || !fs.statSync(addon, {throwIfNoEntry: false})?.isFile()) stop('XG_ADDON에 실전반 덧붙임 ZIP(graph-lab_실전반덧붙임.zip)을 준다 — 지금 「' + addon + '」');
+
 const {p, close} = await openPage(0);
-const text = await p.text();
+const open = URL.canParse(p.url()) ? new URL(p.url()).searchParams.get('folder') : null;   // 같은 이름의 랩 폴더가 여럿이라 주소의 folder 값으로 가린다(resetLab과 같다)
 await close();
-if (text.includes('Tasks')) throw Error('Codex 새 대화 화면에 「Tasks」 목록(보관하지 않은 대화)이 보임 — 그 대화를 보관하고 다시 되돌린다(촬영준비 길 4) (segs/xg-reset.mjs)');
-console.log('xg: 실전반 07 바탕 단계 끝 파일을 ' + from + '에서 옮기고 랩 DB를 db · load까지 쌓음');
+if (open !== '/' + lab) stop('녹화 브라우저에 통합 07편 촬영 폴더 ' + lab + '가 열려 있지 않음(지금 ' + open + ') — 통합 07편을 끝까지 찍은 그 화면에서 부른다');
+if (fs.existsSync(lab + '/' + NEW)) stop(lab + '/' + NEW + '이 이미 있음 — 덧붙임편을 이미 찍은 폴더다. 통합 07편부터 다시 찍는다(wn-reset이 되돌린다)');
+
+const entries = execFileSync(TAR, ['-tf', addon], {encoding: 'utf8'}).split(/\r?\n/).filter(e => e && !e.endsWith('/'));
+const inLab = entries.filter(e => e.startsWith(root + '/')), stray = entries.filter(e => e.includes('/') && !e.startsWith(root + '/'));
+if (!inLab.length || stray.length) stop(addon + ' 안 경로가 ' + root + '/로 시작하지 않음 — ' + (stray.join(' · ') || '랩 파일 없음'));
+// 바꿀 파일은 지금 실습 ZIP 판이어야 한다 — 이미 바뀌었으면 덧붙임편을 찍은 폴더다
+const replaced = inLab.filter(e => !e.startsWith(root + '/' + NEW + '/'));
+const own = execFileSync(TAR, ['-tf', LABS.wn.zip], {encoding: 'utf8'}).split(/\r?\n/);
+const moved = replaced.filter(e => !own.includes(e) || !fs.readFileSync(lab + '/' + e.slice(root.length + 1)).equals(execFileSync(TAR, ['-xOf', LABS.wn.zip, e], {maxBuffer: 1 << 26})));
+if (moved.length) stop('바꿀 파일이 실습 ZIP 판이 아님 — ' + moved.join(' · ') + ' (덧붙임편을 이미 찍은 폴더이거나 LABS.wn의 ZIP이 그 폴더의 판이 아니다)');
+
+execFileSync(TAR, ['-xf', addon, '-C', path.dirname(lab), ...inLab], {encoding: 'utf8'});
+console.log('xg: 통합 07편 촬영 폴더 ' + lab + '에 덧붙임 ' + inLab.length + '개 파일(바꿈 ' + replaced.length + ' · ' + NEW + '/ 더함)을 ' + addon + '에서 풀어 넣음');

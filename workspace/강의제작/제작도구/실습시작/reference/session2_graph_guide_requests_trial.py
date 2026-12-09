@@ -1,5 +1,5 @@
 """2회차 그래프 랩(07)을 가이드의 부탁 글 · 명령 · Browser 쿼리 그대로 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③. 영상_실습 길 13대로 녹화 전에
-이 한 바퀴의 Codex 답 · 터미널 출력으로 대본을 쓴다. 실전반 ZIP이면 끝 단계(10)까지 간다. 수업 모델은 부르지 않는다(07 기능은 LLM을 쓰지 않는다).
+이 한 바퀴의 Codex 답 · 터미널 출력으로 대본을 쓴다. 실전반 덧붙임 ZIP(--addon)을 주면 08단계 뒤에 그 ZIP을 풀어 넣고 덧붙임 단계(09)까지 같은 대화로 간다. 수업 모델은 부르지 않는다(07 기능은 LLM을 쓰지 않는다).
 설계 랩 판은 session2_guide_requests_trial.py(ZIP 풀기 · 턴 보내기 · 바뀐 파일 · 명령은 그 파일의 것을 쓴다).
 
 강사처럼: 부탁을 보내고(rehearsal_turn.sh), 자기 터미널에서 python run.py …를 돌리고(학생 조건), 가이드가 Browser에 치게 하는 쿼리를 그대로 랩 DB에 보낸다
@@ -7,7 +7,7 @@
 다시 넣은 뒤 수가 원자료에서 센 수와 같은지, Codex가 쓴 질문 쿼리를 물을 값마다 보낸 답이 참값과 뜻이 같은지를 적는다. 끝나면 띄운 랩 DB 컨테이너를 익명 볼륨째 지운다.
 기록 꼴(record.json · turnNN.prompt.txt · turnNN.answer.txt)은 촬영/vscode/흐름html.py가 읽는 꼴이다.
 
-python reference/session2_graph_guide_requests_trial.py <학생 ZIP(graph-lab)> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
+python reference/session2_graph_guide_requests_trial.py <학생 ZIP(graph-lab)> [--addon <graph-lab_실전반덧붙임.zip>] --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING (rehearsal_turn.sh와 같다)
 """
 from pathlib import Path
@@ -28,24 +28,24 @@ import session2_feature_trials as FT      # noqa: E402 — 랩 DB에 묻기 · �
 import session2_guide_requests_trial as GR      # noqa: E402 — ZIP 풀기 · 턴 보내기 · 바뀐 파일 · 학생 조건 명령
 
 NEW, GO = 'new', 'resume'
-CREATE, MERGE = "CREATE (:Asset {id: 'HYD-01'})", "MERGE (:Asset {id: 'HYD-01'})"
 # 가이드가 Browser에 치게 하는 쿼리 — 가이드 글과 같은지 시작할 때 본다(다르면 멈춘다)
-BROWSER = {'05': [CREATE, MERGE, 'MATCH (a:Asset) RETURN count(a)'],
-           '07': ["MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:HAS_SENSOR]->(s:Sensor) RETURN a, r1, c, r2, s",
+BROWSER = {'06': ["MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:HAS_SENSOR]->(s:Sensor) RETURN a, r1, c, r2, s",
                   'MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType',
                   "MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c"]}
 MAPPING_FILE = 'app/features/mapping.csv'
 # 04는 식별자 한 줄을 바꿔 넣어 보는 단계 — 넣기 전 검증이 막는 것이 정상이고(끝 코드를 남긴다), 되돌린 매핑 표가 03 끝과 같은지 본다.
-# 06은 코드 한 줄 찾아가기(답의 링크와 가리킨 줄은 turnNN.answer.txt로 본다). 08의 CAUSE는 가이드대로 조건부 — 질문 넷 가운데 참값과 다른 것이 있을 때만 보낸다.
+# 07의 CAUSE는 가이드대로 조건부 — 질문 넷 가운데 참값과 다른 것이 있을 때만 보낸다. Browser에서 CREATE · MERGE로 한 번 더 만들던 과정과 코드 한 줄 찾아가기(FIND)는
+# 07 최종 대본에서 빠져 가이드 절 번호가 그 뒤로 하나씩 당겨졌다(v125 시험 기록의 06 ~ 10 = 지금 가이드의 없음 · 06 ~ 09).
 PATH = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'MAPPING', NEW)), ('03', ('keep', MAPPING_FILE)),
         ('04', ('ask', 'ID_ONE', GO)), ('04', ('run', 'load')), ('04', ('counts', '바꿔 넣어 본 뒤')), ('04', ('ask', 'ID_BACK', GO)), ('04', ('same', MAPPING_FILE)),
-        ('05', ('run', 'load')), ('05', ('counts', '넣은 뒤')), ('05', ('browser',)), ('06', ('ask', 'FIND', GO)), ('07', ('browser',)),
-        ('08', ('ask', 'QUERIES', GO)), ('08', ('run', 'ask')), ('08', ('questions', (1, 2, 3, 4))), ('08', ('ask_if_differs', 'CAUSE', GO)),
-        ('09', ('run', 'load')), ('09', ('counts', '다시 넣은 뒤'))]
-UNIT_STEP = '10'
-# 10의 부탁은 07 덧붙임 영상처럼 새 대화로 보낸다(실전반 폴더를 되돌려 찍는 영상에는 이어 갈 07 대화가 없다 — 정한 것은 매핑 표 · 질문 쿼리 파일에 남는다)
-UNIT = [(UNIT_STEP, ('ask', 'UNIT_Q5', NEW)), (UNIT_STEP, ('run', 'add')), (UNIT_STEP, ('counts', '더한 뒤')), (UNIT_STEP, ('run', 'ask')),
-        (UNIT_STEP, ('questions', (1, 2, 3, 4, 5)))]
+        ('05', ('run', 'load')), ('05', ('counts', '넣은 뒤')), ('06', ('browser',)),
+        ('07', ('ask', 'QUERIES', GO)), ('07', ('run', 'ask')), ('07', ('questions', (1, 2, 3, 4))), ('07', ('ask_if_differs', 'CAUSE', GO)),
+        ('08', ('run', 'load')), ('08', ('counts', '다시 넣은 뒤'))]
+UNIT_STEP = '09'
+# 09는 덧붙임 ZIP을 풀어 넣고(넓힌 스키마 · 질문 목록 · 답안지 · new_unit/), 07의 대화에 이어 매핑 표 계통 줄 · 냉각 계통 쿼리를 받은 뒤 load(계통 속성만 붙음) →
+# add(새 설비만 늚) → ask. 덧붙임 영상은 통합 07 녹화가 끝난 폴더에서 이어 찍으므로 같은 대화다(GO).
+UNIT = [(UNIT_STEP, ('addon',)), (UNIT_STEP, ('ask', 'UNIT_Q5', GO)), (UNIT_STEP, ('run', 'load')), (UNIT_STEP, ('counts', '계통을 넣은 뒤')),
+        (UNIT_STEP, ('run', 'add')), (UNIT_STEP, ('counts', '더한 뒤')), (UNIT_STEP, ('run', 'ask')), (UNIT_STEP, ('questions', (1, 2, 3, 4, 5)))]
 QUESTIONS = '''import json, sys
 sys.path.insert(0, '.')
 from app.utils import graphlab as G
@@ -81,11 +81,14 @@ def main():
     parser.add_argument('zip', type=Path)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
+    parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP — 주면 08단계 뒤에 풀어 넣고 덧붙임 단계까지 같은 대화로 간다')
     args = parser.parse_args()
     out, practice = args.out.resolve(), args.practice.resolve()
     if out.exists() or practice.exists():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
-    practical = any('/data/new_unit/' in n for n in zipfile.ZipFile(args.zip).namelist())
+    practical = args.addon is not None      # 실전반 = 같은 실습 ZIP + 덧붙임 ZIP(코딩랩 K-10)
+    if any(n.split('/')[1:2] == [A.DD.NEW_FOLDER] for n in zipfile.ZipFile(args.zip).namelist()):
+        raise SystemExit(f'{args.zip}: 실습 ZIP에 {A.DD.NEW_FOLDER}/이 들어 있습니다 — 새 설비 자료는 덧붙임 ZIP에만 둡니다(코딩랩 K-10).')
     out.mkdir(parents=True)
     lab = GR.unzip(args.zip, practice)
     guide_has_browser_queries(practice)
@@ -127,6 +130,10 @@ def main():
                 found = FT.probe(lab, [(q, {}) for q in queries])
                 record.append({'단계': step, 'Browser': [{'쿼리': q, '결과': f['rows'][:12] if f['rows'] is not None else None,
                                                         '줄 수': len(f['rows']) if f['rows'] is not None else None, '오류': f['error']} for q, f in zip(queries, found)]})
+            elif kind == 'addon':
+                got = GR.add_addon(args.addon, lab)
+                record.append({'단계': step, '덧붙임': args.addon.name, '들어온 파일': got})
+                summary['덧붙임'] = got
             elif kind == 'counts':
                 summary['개수'][item[1]] = FT.counts(lab)
                 record.append({'단계': step, '개수': item[1], '랩 DB': summary['개수'][item[1]]})
