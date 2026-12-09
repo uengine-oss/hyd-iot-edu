@@ -221,6 +221,15 @@ def lab05(out):
     card15 = gap[gap.index('- SOP-COOL-15'):]
     assert '! 적지 않은 항목: 작업 전제 조건' in card15 and gap.count('적지 않은 항목') == 1 and '넣을 수 없는 줄' not in gap, ('05_2 빠진 항목', gap[-2000:])
     put(f / 'app/features/sop_table.csv', full)
+    # 칸 사이에 쉼표가 하나 더 든 답안지 줄(v20 05 시험에서 Codex가 넷째 줄을 「,,,허용,,」으로 적었다) — 글 속 쉼표로 짐작하지 않고 칸이 많다고 알린다
+    cases = (f / 'app/features/expected_cases.csv').read_text(encoding='utf-8')
+    fourth = next(l for l in cases.splitlines() if l.startswith('4,'))
+    cells = next(csv.reader([fourth]))
+    shifted = ','.join(cells[:5]) + ',,' + ','.join(f'"{c}"' if ',' in c else c for c in cells[5:])
+    put(f / 'app/features/expected_cases.csv', cases.replace(fourth, shifted))
+    stray = run(f, out=out, label='05_2_쉼표하나더', code=1)
+    assert '칸이 칸 이름 줄보다 1개 많습니다' in stray and '따옴표 없이 쉼표가 있어 한 칸으로' not in stray and '넣을 수 없는 줄' in stray, ('05_2 쉼표 하나 더', stray[:1500])
+    put(f / 'app/features/expected_cases.csv', cases)
     decisions = (f / 'app/features/decisions.csv').read_text(encoding='utf-8')
     put(f / 'app/features/decisions.csv', unique(decisions))
     uniq = run(f, out=out, label='05_2_Unique')

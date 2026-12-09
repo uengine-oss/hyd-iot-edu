@@ -135,8 +135,13 @@ def read(path, columns, optional=(), realign=(), tail=None, numbers=()):
                             '한 수로 이어 읽었습니다. 그 칸을 큰따옴표로 감싸거나 쉼표 없이 적으면 표 편집기에서도 칸이 맞습니다')
         if len(values) > len(columns):      # 남은 쉼표는 tail 칸(근거 문장 같은 뒤쪽 글 칸)의 글로 이어 읽는다
             at_tail, extra = (columns.index(tail) if tail in columns else len(columns) - 1), len(values) - len(columns)
-            values = values[:at_tail] + [','.join(values[at_tail:at_tail + extra + 1])] + values[at_tail + extra + 1:]
-            said.append(f'{columns[at_tail]} 칸의 글에 따옴표 없이 쉼표가 있어 한 칸으로 이어 읽었습니다')
+            pieces = values[at_tail:at_tail + extra + 1]
+            values = values[:at_tail] + [','.join(pieces)] + values[at_tail + extra + 1:]
+            if all(p.strip() for p in pieces):
+                said.append(f'{columns[at_tail]} 칸의 글에 따옴표 없이 쉼표가 있어 한 칸으로 이어 읽었습니다')
+            else:      # 이어 붙일 토막에 빈 칸이 끼었다 — 글 속 쉼표가 아니라 칸 사이에 쉼표가 하나 더 들어가 뒤 칸이 밀린 줄이다(「,,,허용,,」처럼)
+                said.append(f'칸이 칸 이름 줄보다 {extra}개 많습니다 — 칸 사이에 쉼표가 더 들어가 뒤쪽 칸이 밀렸을 수 있습니다. '
+                            f'넘친 칸은 {columns[at_tail]} 칸에 이어 읽었습니다')
         values = values + [''] * (len(columns) - len(values))
         rows.append((line, {**{c: '' for c in optional}, **{c: v.strip() for c, v in zip(columns, values)}, '_꼴': said}))
     return rows
