@@ -18,8 +18,9 @@
   2회차 시험 기록이면 돌린 명령마다 남긴 사본 run<NN>_result.html(NN = 돌린 명령의 차례, session2_guide_requests_trial.py)이 있으면, 그 뒤 결과 화면을
   여는 구간(둘째 페이지 「- 페이지: 1」 · 머리 「- 결과 화면:」)에 바로 앞 명령의 그 화면을 그대로 넣는다(영상_실습 길 13 — 단계마다 위에 화면, 아래에 대본).
   부탁 기록에 「바뀐 파일 사본」({랩 안 경로: 시험 폴더의 사본 이름})이 있으면 그 답 아래에 바뀐 파일의 글을 접어 싣는다(편집기에서 여는 그 글).
-  즉석 부탁(표의 「### 즉석 부탁」 — 녹화에서 답을 보고 보내는 보강)은 시험에서 같은 글을 보냈으면 그 답을 싣고, 아니면 「시험 때는 보내지 않았다」고 밝히며,
-  그 단계에서 그 뒤에 치는 명령도 「돌리지 않았다」로 싣는다(그 단계 밖에서 시험 기록에 없는 명령은 그대로 멈춘다).
+  즉석 부탁(표의 「### 즉석 부탁」 — 녹화에서 답을 보고 보내는 보강)은 시험에서 같은 글을 보냈으면 그 답을 싣고, 글이 다르면 같은 절에서 부탁 글 번호가
+  가리키지 않는 시험 턴(시험이 강사 몫으로 보낸 판정 말 · 보강)과 즉석 부탁의 차례로 짝지어 시험 때 글 · 「지금 글과 다름」 · 답을 싣는다. 짝도 없으면
+  「시험 때는 보내지 않았다」고 밝히며, 그 단계에서 그 뒤에 치는 명령도 「돌리지 않았다」로 싣는다(그 단계 밖에서 시험 기록에 없는 명령은 그대로 멈춘다).
 - --take: 이미 찍은 구간이면 그 녹화의 첫 화면 · 부탁을 보내기 직전 · 답이 선 화면 · 끝 화면을 넣고, --codex가 있으면 그 녹화가 보낸 부탁의 실제 답
   (<CODEX_HOME>/sessions · archived_sessions의 rollout 가운데 보낸 글 머리를 품은 것의 task_complete)을 붙인다. take가 있는 구간에는 시험 기록을 붙이지 않는다
   (찍힌 화면과 실제 답이 시험을 대신한다).
@@ -32,7 +33,7 @@
   「> 표 밖」 줄이 없음, 대본을 읽지 못함 — 모두 그 자리를 대며.
 - 자가시험: 까닭 줄을 뺀 표 · turn 파일 하나를 지운 시험 기록 · 다른 글로 보낸 시험이 각각 멈추거나 「다름」으로 잡히고, 깨뜨리지 않은 입력은 지나가는지,
   한 대화의 둘째 부탁이 둘째 답을 받는지, 구간마다 대본의 말이 실리고 구간 하나가 빠진 대본은 멈추는지, 대본에만 있는 구간은 「> 표 밖」 줄이 없으면
-  멈추고 있으면 그 까닭과 말이 실리는지 본다.
+  멈추고 있으면 그 까닭과 말이 실리는지, 글이 다른 즉석 부탁이 같은 절의 강사 몫 시험 턴에 짝지어 「다름」으로 실리는지 본다.
 """
 import base64
 import html
@@ -341,14 +342,25 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
     for key in dict.fromkeys(r['target'].split()[0] for r in seg['rows'] if r['kind'] == '부탁'):
         text, body = asks[key], f'<pre class="ask">{html.escape(asks[key])}</pre>'
         if idx is not None and not take and key.startswith('즉'):
-            # 즉석 부탁(녹화에서 답을 보고 보내는 보강 — 영상_실습 V-13)은 시험에서 같은 글을 보냈을 때만 그 답을 싣고, 아니면 보내지 않았다고 밝힌다.
-            # 그 단계에서 즉석 부탁 뒤에 치는 명령도 시험에 없으니, 명령 줄은 그 단계에 한해 「돌리지 않음」으로 싣는다(아래 명령 갈래).
+            # 즉석 부탁(녹화에서 답을 보고 보내는 보강 — 영상_실습 V-13)은 시험에서 같은 글을 보냈으면 그 답을 싣는다. 글이 다르면 같은 절에서 부탁 글 번호가
+            # 가리키지 않는 시험 턴(시험이 강사 몫으로 보낸 판정 말 · 보강)과 즉석 부탁이 나오는 차례로 짝지어 일반 부탁처럼 시험 때 글 · 「지금 글과 다름」 · 답을
+            # 싣는다 — 말 한 구절만 고쳐도 시험에서 실제로 보낸 판정과 그 뒤 화면이 빠지지 않게. 짝도 없으면 보내지 않았다고 밝히고, 그 단계에서 즉석 부탁 뒤에
+            # 치는 명령도 시험에 없으니 명령 줄은 그 단계에 한해 「돌리지 않음」으로 싣는다(아래 명령 갈래).
+            sec = next((r['guide'] or '').split('-')[0].split()[0] for r in seg['rows'] if r['kind'] == '부탁' and r['target'].split()[0] == key)
+            extra = sorted(k[2] for k in idx if k[0] == '부탁' and k[1] == sec and f'{sec}-{k[2]}' not in asks)
+            j = used[('즉', sec)]
+            used[('즉', sec)] += 1
             got = next((v for k, v in idx.items() if k[0] == '부탁' and norm(v['prompt']) == norm(text)), None)
-            if got is None:
-                화면들['즉석'] = next((r['guide'] or '').split('-')[0].split()[0] for r in seg['rows'] if r['kind'] == '부탁' and r['target'].split()[0] == key)
+            if got is not None:
+                body += f'<div class="sub">시험 때 보낸 같은 글({got["turn"]})의 답</div>' + 답글(got['answer']) + 파일그림(got) + 뒤그림(got['뒤'])
+            elif j < len(extra):
+                got = idx[('부탁', sec, extra[j])]
+                body += (f'<div class="sub">시험 때 보낸 글: <b class=warn>지금 글과 다름</b> ({got["turn"]})</div><pre class="ask old">{html.escape(got["prompt"])}</pre>'
+                         + '<div class="sub">시험 때 받은 답</div>' + 답글(got['answer']) + 파일그림(got) + 뒤그림(got['뒤']))
+            else:
+                화면들['즉석'] = sec
                 parts.append(행(f'보낼 즉석 부탁 {html.escape(key)}', body + '<div class="sub">시험 때는 보내지 않았다 — 녹화에서 그 자리 답을 보고 보낸다</div>'))
                 continue
-            body += f'<div class="sub">시험 때 보낸 같은 글({got["turn"]})의 답</div>' + 답글(got['answer']) + 파일그림(got) + 뒤그림(got['뒤'])
         elif idx is not None and not take:
             sec, n = key.rsplit('-', 1)
             got = idx.get(('부탁', sec, int(n)))
@@ -778,10 +790,26 @@ def 자가시험():
                 print('⑬ 실패: 없는 사진을 지나침')
             except 멈춤 as e:
                 ok += '01_화면.jpg' in str(e)
+            # ㉑ 즉석 부탁의 글이 시험 때와 달라도, 같은 절에 부탁 글 번호가 가리키지 않는 시험 턴(강사 몫의 보강)이 있으면 그 턴의 글 · 답을
+            # 「지금 글과 다름」으로 싣고 「보내지 않았다」로 빼지 않는다(본보기 기록에는 그런 턴이 없어 바탕은 「보내지 않았다」 그대로다)
+            t21, smark, amark = tmp / 't21', 'ZZ시험때보강글ZZ', 'ZZ시험때보강답ZZ'
+            shutil.copytree(trial, t21)
+            rec = json.loads((t21 / 'record.json').read_text(encoding='utf-8'))
+            rec.append({'단계': '09', '부탁': '보강 — 자가시험'})
+            (t21 / 'record.json').write_text(json.dumps(rec, ensure_ascii=False), encoding='utf-8')
+            nt = sum('부탁' in x and '보내지 않음' not in x for x in rec)
+            (t21 / f'turn{nt:02d}.prompt.txt').write_text(smark, encoding='utf-8')
+            (t21 / f'turn{nt:02d}.answer.txt').write_text(amark, encoding='utf-8')
+            doc = 만들기(tmp / 't.html', [(ep, t21)], {}, None, '자가시험')
+            base0 = 만들기(tmp / 't0.html', [(ep, trial)], {}, None, '자가시험')
+            ok += ((smark in doc and amark in doc and doc.count('지금 글과 다름') == 1 and '시험 때는 보내지 않았다' not in doc
+                    and '시험 때는 보내지 않았다' in base0)
+                   or print(f'㉑ 실패: 시험 때 글 {smark in doc} · 답 {amark in doc} · 다름 {doc.count("지금 글과 다름")}곳 · '
+                            f'보내지 않았다 {"시험 때는 보내지 않았다" in doc} · 바탕의 보내지 않았다 {"시험 때는 보내지 않았다" in base0}') or 0)
     finally:
         shutil.rmtree(e1, ignore_errors=True)
-    print(f'자가시험 {ok}/20 통과')
-    return ok == 20
+    print(f'자가시험 {ok}/21 통과')
+    return ok == 21
 
 
 def main(argv):
