@@ -14,11 +14,11 @@ SHOW = 3      # 알림마다 예로 보일 자리 수
 FREE_LAST = ('까닭', '근거')      # 맨 끝에 두는 자유 글 칸 — 큰따옴표 없이 든 쉼표로 칸이 늘면 그 칸의 글로 이어 읽는다
 READ_NOTES = []      # 표를 읽으며 뜻으로 맞춘 곳(Problem) — 한 번 실행하는 동안 모아 화면의 「알아 둘 것」에 보인다
 EXPECTED = 'expected.csv'
-# 수업 모델 요청마다 답의 길이 상한 — 중계의 수업 모델은 답을 쓰기 전에 생각하는 몫까지 여기에 세어, 기본 4,000이면 스키마 초안 답이
+# AI 요청마다 답의 길이 상한 — 중계의 AI는 답을 쓰기 전에 생각하는 몫까지 여기에 세어, 기본 4,000이면 스키마 초안 답이
 # 생각만 하다 잘려 빈 답이 왔고(생각 4,000 · 답 0), 16,000에서도 생각 10,815 · 답 5,185에서 잘렸다(06-2 시험 2026-12-09). 상한이라 실제로 쓴 만큼만 든다.
 # run.py가 llm_client.configure(…, max_tokens=)로 준다.
 ANSWER_TOKENS = 32_000
-EXPECTED_COLUMNS = ['번호', '물을_값', '답', '근거']      # 맞는 답 표 — 앞 셋은 비면 읽지 못한다
+EXPECTED_COLUMNS = ['번호', '물을_값', '답', '근거']      # 답안지 — 앞 셋은 비면 읽지 못한다
 
 
 class Problem:
@@ -152,7 +152,7 @@ def number_of(text):
 
 
 def read_expected(folder=None):
-    """맞는 답 표 → (Table, {(질문 번호, 물을 값): [(줄 번호, 답, 근거)]}). 적힌 그대로 둔다."""
+    """답안지 → (Table, {(질문 번호, 물을 값): [(줄 번호, 답, 근거)]}). 적힌 그대로 둔다."""
     table = read_table((folder or FEATURES) / EXPECTED, free_last=True)
     out = {}
     for line, row in columns_of(table, EXPECTED_COLUMNS, EXPECTED_COLUMNS[:3]):

@@ -1,4 +1,4 @@
-"""스키마 — 클래스 · 속성 · 관계와, 질문마다 답할 길. 수업 모델의 답(JSON)을 스키마 표 넷으로 옮기고, 그 표를 읽어 꼴과 길을 본다.
+"""스키마 — 클래스 · 속성 · 관계와, 질문마다 답할 길. AI의 답(JSON)을 스키마 표 넷으로 옮기고, 그 표를 읽어 꼴과 길을 본다.
 
 스키마 표 넷(초안을 뽑으면 output/schema/에 생기고, 그래프 실습은 같은 꼴을 data/model/로 받는다):
   classes.csv     클래스, 의미, 식별자, 까닭
@@ -27,7 +27,7 @@ FILES = {
 }
 NEEDED = {'classes.csv': ['클래스', '식별자'], 'properties.csv': ['클래스', '속성', '자료형', '필수'],
           'relations.csv': ['관계', '시작', '종료', '카디널리티'], 'paths.csv': ['번호', '출발', '볼_것']}
-# 수업 모델의 답(JSON) — 묶음 이름 → (표, {답의 칸: 표의 칸}). 꼴의 정본은 draft.py의 ANSWER_FORMAT이다(부탁 끝에 그대로 붙는다).
+# AI의 답(JSON) — 묶음 이름 → (표, {답의 칸: 표의 칸}). 꼴의 정본은 draft.py의 ANSWER_FORMAT이다(부탁 끝에 그대로 붙는다).
 REPLY = {'클래스': ('classes.csv', {'이름': '클래스', '의미': '의미', '식별자': '식별자', '까닭': '까닭'}),
          '속성': ('properties.csv', {'클래스': '클래스', '이름': '속성', '자료형': '자료형', '필수': '필수', '까닭': '까닭'}),
          '관계': ('relations.csv', {'이름': '관계', '시작': '시작', '종료': '종료', '카디널리티': '카디널리티', '까닭': '까닭'}),
@@ -99,17 +99,17 @@ class Schema:
         return next((r for r in self.relations if squash(r.name) == key), None)
 
 
-# ───────────── 수업 모델의 답 → 스키마 표 넷 ─────────────
+# ───────────── AI의 답 → 스키마 표 넷 ─────────────
 def reply_object(text, where):
     """답 글에서 JSON 하나를 꺼낸다(앞뒤 설명 · ``` 울타리는 건너뛴다). JSON이 아니면 그 자리와 함께 멈춘다."""
     start, end = text.find('{'), text.rfind('}')
     if start < 0 or end < start:
-        raise Stop([Problem('답이 정한 꼴이 아니에요', f'수업 모델의 답에 JSON({{ … }})이 없어요. 답 글은 {where}에 있어요. '
+        raise Stop([Problem('답이 정한 꼴이 아니에요', f'AI의 답에 JSON({{ … }})이 없어요. 답 글은 {where}에 있어요. '
                             '답의 꼴은 부탁 끝에 붙여 보냈으니, 기준(criteria.md)이나 부탁의 다른 말이 그 꼴과 부딪히는지 봅니다.')])
     try:
         value = json.loads(text[start:end + 1])
     except json.JSONDecodeError as e:
-        raise Stop([Problem('답이 정한 꼴이 아니에요', f'수업 모델의 답을 JSON으로 읽지 못했어요 — {e.msg}(답의 JSON {e.lineno}번째 줄 {e.colno}번째 글자). '
+        raise Stop([Problem('답이 정한 꼴이 아니에요', f'AI의 답을 JSON으로 읽지 못했어요 — {e.msg}(답의 JSON {e.lineno}번째 줄 {e.colno}번째 글자). '
                             f'답 글은 {where}에 있어요.')])
     if not isinstance(value, dict):
         raise Stop([Problem('답이 정한 꼴이 아니에요', f'답의 JSON이 {{ … }} 묶음이 아니에요. 답 글은 {where}에 있어요.')])
@@ -126,7 +126,7 @@ def cell(value, column):
 
 
 def rows_from_reply(text, where):
-    """수업 모델의 답 → {표 이름: [{칸: 글}]}. 묶음이 빠졌거나 묶음이 목록이 아니면 멈춘다."""
+    """AI의 답 → {표 이름: [{칸: 글}]}. 묶음이 빠졌거나 묶음이 목록이 아니면 멈춘다."""
     value = reply_object(text, where)
     keys = {squash(k): k for k in value}
     out, problems = {}, []
@@ -145,7 +145,7 @@ def rows_from_reply(text, where):
             rows.append({column: cell(by_key.get(squash(field)), column) for field, column in columns.items()})
         out[name] = rows
     if problems:
-        raise Stop([Problem('답이 정한 꼴이 아니에요', f'수업 모델의 답에 정한 묶음(클래스 · 속성 · 관계 · 질문)이 다 있지 않아요. 답 글은 {where}에 있어요.', problems)])
+        raise Stop([Problem('답이 정한 꼴이 아니에요', f'AI의 답에 정한 묶음(클래스 · 속성 · 관계 · 질문)이 다 있지 않아요. 답 글은 {where}에 있어요.', problems)])
     return out
 
 

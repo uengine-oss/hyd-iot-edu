@@ -1,10 +1,10 @@
-"""매핑 표(app/features/mapping.csv)와 스키마로 원자료를 넣을 줄을 엮고, 그 줄을 랩 DB에 넣을 Cypher 쿼리를 짓는다.
+"""매핑 표(app/features/mapping.csv)와 스키마로 원자료를 넣을 줄을 엮고, 그 줄을 랩 DB에 넣을 Cypher 쿼리를 만든다.
 
 매핑 표는 스키마의 클래스마다 식별자 한 줄 · 속성마다 한 줄 · 관계마다 한 줄이다(스키마에 없는 원자료 열은 넣지 않으니 적지 않는다) —
 대상(클래스.id = 식별자 · 클래스.속성 · 관계 이름), 원자료_표(한 줄이 인스턴스나 연결 하나가 되는 data/의 표),
 원자료_열(식별자는 여럿이면 +로 잇고, 관계는 「시작 쪽 열 → 종료 쪽 열」, 같은 열을 여러 줄에 써도 된다), 까닭.
 넣기 전에 데이터베이스처럼 검사한다 — 식별자가 겹침 · 꼭 있어야 하는 값이 빔 · 자료형과 다른 값 · 이을 대상이 없음 · 카디널리티를 어김.
-하나라도 걸리면 아무것도 넣지 않고 그 자리(파일:줄)와 함께 알린다. 지은 쿼리는 노드마다 식별자(id)에 유일 제약을 걸고 MERGE로 넣는다 —
+하나라도 걸리면 아무것도 넣지 않고 그 자리(파일:줄)와 함께 알린다. 만든 쿼리는 노드마다 식별자(id)에 유일 제약을 걸고 MERGE로 넣는다 —
 다시 넣어도 같은 것이 한 벌 더 생기지 않는다. 특정 클래스 · 열 이름을 모른다. 미리 만들어 둔 코드 — 고치지 않는다.
 """
 import re
@@ -98,7 +98,7 @@ def bind(schema, tables):
     for where, row in rows:
         empty = [c for c in NEEDED if not row[c]]
         if empty:
-            problems.append(f'{where} — {", ".join(empty)} 칸이 비었어요')
+            problems.append(f'{where} — {", ".join(empty)} 값이 비었어요')
             continue
         found = target_of(row['대상'], schema)
         if found is None:
@@ -139,7 +139,7 @@ def bind(schema, tables):
                 continue
             where, row = props[(c.name, p.name)]
             if find_table(row['원자료_표'], {b.table.name: b.table}) is None:
-                problems.append(f'{where} — {c.name}.{p.name}의 원자료_표 `{row["원자료_표"]}`가 {c.name}의 식별자를 지은 표({b.table.name})와 달라요. '
+                problems.append(f'{where} — {c.name}.{p.name}의 원자료_표 `{row["원자료_표"]}`가 {c.name}의 식별자를 만든 표({b.table.name})와 달라요. '
                                 '속성의 값은 그 클래스의 인스턴스가 되는 표의 같은 줄에서 옵니다')
                 continue
             cols = columns_in(row['원자료_열'], b.table.header)
@@ -173,7 +173,7 @@ def bind(schema, tables):
                 problems.append(f'{where} — {side} 쪽 `{text.strip()}`에서 {t.name}의 열 이름을 찾지 못했어요(열: {", ".join(t.header)})')
             elif len(cols) != len(cls.id_columns):
                 problems.append(f'{where} — {side} 쪽은 {t.name}의 열 {len(cols)}개({" + ".join(cols)})로 찾는데, {cls.name}의 식별자는 '
-                                f'{cls.table.name}의 열 {len(cls.id_columns)}개({" + ".join(cls.id_columns)})로 지어요. 같은 대상을 가리키려면 같은 꼴로 지어야 이어집니다')
+                                f'{cls.table.name}의 열 {len(cls.id_columns)}개({" + ".join(cls.id_columns)})로 만들어요. 같은 대상을 가리키려면 같은 꼴로 만들어야 이어집니다')
             ends.append(cols)
         if all(ends) and len(ends[0]) == len(start.id_columns) and len(ends[1]) == len(end.id_columns):
             bound.relations.append(BoundRelation(r.name, start, end, r.cardinality, t, ends[0], ends[1]))
@@ -283,7 +283,7 @@ def build(bound, extra=None):
         if lost:
             sample = {c.name: next(iter(graph.instances[c.name]), None) for c in (r.start, r.end)}
             hint = ' · '.join(f'{name}의 식별자는 `{ident}` 꼴' for name, ident in sample.items() if ident)
-            problems.append(Problem('이을 대상이 없어요', f'관계 {r.name}: {r.table.name}의 줄로 지은 식별자와 같은 인스턴스가 없는 줄이 {len(lost)}개예요'
+            problems.append(Problem('이을 대상이 없어요', f'관계 {r.name}: {r.table.name}의 줄로 만든 식별자와 같은 인스턴스가 없는 줄이 {len(lost)}개예요'
                                     + (f'({hint})' if hint else '') + '.', lost))
         if blank:
             graph.notes.append(Problem('빈 열이라 잇지 않은 줄이 있어요', f'관계 {r.name}: 시작이나 종료를 찾는 열({" + ".join(r.start_columns + r.end_columns)})이 빈 {len(blank)}줄은 연결을 만들지 않았어요.', blank))
@@ -317,7 +317,7 @@ def rows(bound, graph, only=None):
     return out
 
 
-# ───────────── 넣는 쿼리 짓기 ─────────────
+# ───────────── 넣는 쿼리 만들기 ─────────────
 def name(text):
     """Cypher의 이름 — 영어 · 숫자 · 밑줄이 아니면 `로 감싼다."""
     return text if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', text) else '`' + text.replace('`', '``') + '`'
@@ -340,5 +340,5 @@ def queries(bound):
 
 
 def cypher_text(found):
-    """지은 쿼리를 파일 하나의 글로 — 쿼리마다 설명 주석과 끝의 ;."""
+    """만든 쿼리를 파일 하나의 글로 — 쿼리마다 설명 주석과 끝의 ;."""
     return '\n\n'.join(f'// {note}\n{query};' for note, query, _ in found) + '\n'

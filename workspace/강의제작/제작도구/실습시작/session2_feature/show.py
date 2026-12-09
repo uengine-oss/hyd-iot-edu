@@ -1,4 +1,4 @@
-"""터미널에 보이기 — 넣는 스키마, 넣기 전 검증, 지은 쿼리와 랩 DB가 돌려준 것(만든 개수 · 결과 줄 · 오류)을 고치지 않고 그대로. 미리 만들어 둔 코드 — 고치지 않는다."""
+"""터미널에 보이기 — 넣는 스키마, 넣기 전 검증, 만든 쿼리와 랩 DB가 돌려준 것(만든 개수 · 결과 줄 · 오류)을 고치지 않고 그대로. 미리 만들어 둔 코드 — 고치지 않는다."""
 import json
 import re
 import unicodedata
@@ -81,7 +81,7 @@ def counts(before, after):
         say('  바뀐 레이블: ' + ' · '.join(changed))
 
 
-# ───────────── 질문의 답 — 맞는 답과 나란히 ─────────────
+# ───────────── 질문의 답 — 답안지와 나란히 ─────────────
 def cell_text(value):
     if isinstance(value, list):
         return ', '.join(cell_text(v) for v in value)
@@ -91,7 +91,7 @@ def cell_text(value):
 
 
 def answer(number, value, where, expected, result, error):
-    """질문 하나를 물을 값 하나로 물은 결과 — 맞는 답 줄과 랩 DB가 돌려준 줄을 같은 값끼리 한 줄에 나란히. 같다 · 다르다는 가르지 않는다."""
+    """질문 하나를 물을 값 하나로 물은 결과 — 답안지 줄과 랩 DB가 돌려준 줄을 같은 값끼리 한 줄에 나란히. 같다 · 다르다는 가르지 않는다."""
     head = f'[질문 {number}' + (f' · 물을 값 {value}' if value is not None else '') + f'] {where}'
     say(head)
     if error:
@@ -100,17 +100,17 @@ def answer(number, value, where, expected, result, error):
         say(f'    {error.get("message", "")}')
         return
     rows = [' | '.join(cell_text(v) for v in item['row']) for item in result.get('data') or []]
-    say(f'  맞는 답 {len(expected)}줄 · 랩 DB가 돌려준 줄 {len(rows)}줄' + (f' ({" | ".join(result.get("columns") or [])})' if result.get('columns') else ''))
+    say(f'  답안지 {len(expected)}줄 · 랩 DB가 돌려준 줄 {len(rows)}줄' + (f' ({" | ".join(result.get("columns") or [])})' if result.get('columns') else ''))
     pairs = align([text for _, text, _ in expected], rows)
     size = max([width(x) for x, _ in pairs] + [8])
-    say(f'    {"맞는 답" + " " * (size - width("맞는 답"))}  │  랩 DB')
+    say(f'    {"답안지" + " " * (size - width("답안지"))}  │  랩 DB')
     for x, y in pairs:
         say(f'    {x}{" " * (size - width(x))}  │  {y}')
 
 
 def align(expected, result):
-    """맞는 답과 꺼낸 답을 같은 차례로 나란히 — [(맞는 답 줄, 꺼낸 답 줄)]. 같은 값들로 된 줄(칸 차례 · 띄어쓰기 · 영어 대소문자 · 나눔표가 달라도)은 한 줄에 놓고,
-    한쪽에만 있는 줄은 그 차례 자리에 홀로 둔다. 같다 · 다르다를 가르지 않는다 — 사람이 눈으로 견주기 쉽게 놓기만 한다."""
+    """답안지와 꺼낸 답을 같은 차례로 나란히 — [(답안지 줄, 꺼낸 답 줄)]. 같은 값들로 된 줄(칸 차례 · 띄어쓰기 · 영어 대소문자 · 나눔표가 달라도)은 한 줄에 놓고,
+    한쪽에만 있는 줄은 그 차례 자리에 홀로 둔다. 같다 · 다르다를 가르지 않는다 — 사람이 눈으로 비교하기 쉽게 놓기만 한다."""
     groups = {}
     for side, texts in ((0, expected), (1, result)):
         for text in texts:
@@ -124,7 +124,7 @@ def align(expected, result):
 
 
 def join_contained(groups):
-    """한쪽에만 남은 줄 가운데, 한쪽 줄의 값들이 다른 쪽 줄의 값들에 모두 들어 있는 짝(맞는 답에 물은 값을 하나 더 적은 줄처럼)을 한 줄에 놓는다.
+    """한쪽에만 남은 줄 가운데, 한쪽 줄의 값들이 다른 쪽 줄의 값들에 모두 들어 있는 짝(답안지에 물은 값을 하나 더 적은 줄처럼)을 한 줄에 놓는다.
     서로만 그렇게 맞고 줄 수도 같을 때만 놓고, 여럿과 걸치면 홀로 둔다."""
     def lonely(side):
         return [k for k, g in groups.items() if g[side] and not g[1 - side]]

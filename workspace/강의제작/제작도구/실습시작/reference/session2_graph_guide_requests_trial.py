@@ -43,7 +43,8 @@ PATH = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'MAPPING', NEW))
         ('08', ('ask', 'QUERIES', GO)), ('08', ('run', 'ask')), ('08', ('questions', (1, 2, 3, 4))), ('08', ('ask_if_differs', 'CAUSE', GO)),
         ('09', ('run', 'load')), ('09', ('counts', '다시 넣은 뒤'))]
 UNIT_STEP = '10'
-UNIT = [(UNIT_STEP, ('ask', 'UNIT_Q5', GO)), (UNIT_STEP, ('run', 'add')), (UNIT_STEP, ('counts', '더한 뒤')), (UNIT_STEP, ('run', 'ask')),
+# 10의 부탁은 07 덧붙임 영상처럼 새 대화로 보낸다(실전반 폴더를 되돌려 찍는 영상에는 이어 갈 07 대화가 없다 — 정한 것은 매핑 표 · 질문 쿼리 파일에 남는다)
+UNIT = [(UNIT_STEP, ('ask', 'UNIT_Q5', NEW)), (UNIT_STEP, ('run', 'add')), (UNIT_STEP, ('counts', '더한 뒤')), (UNIT_STEP, ('run', 'ask')),
         (UNIT_STEP, ('questions', (1, 2, 3, 4, 5)))]
 QUESTIONS = '''import json, sys
 sys.path.insert(0, '.')

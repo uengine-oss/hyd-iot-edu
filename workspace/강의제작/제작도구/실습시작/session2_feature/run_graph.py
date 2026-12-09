@@ -1,18 +1,18 @@
 """명령 하나를 실행하고 결과를 터미널에 보인다. 넣은 그래프는 Neo4j Browser에서 본다.
 
-python run.py          넣는 스키마(data/model/ — 06-2에서 받은 것, 이 폴더에서 다시 뽑았으면 output/schema/)와 원자료 표마다 열 이름
+python run.py          넣는 스키마(data/model/ — 받은 것, 이 폴더에서 다시 뽑았으면 output/schema/)와 원자료 표마다 열 이름
 python run.py db       이 폴더 전용 랩 DB를 켜고 Neo4j Browser 주소를 보인다
-python run.py load     스키마와 app/features/mapping.csv로 원자료를 엮어 넣기 전에 검사하고, 통과하면 유일 제약과 MERGE 쿼리를 지어
-                       output/load.cypher에 적고 랩 DB에 보낸다 — 지은 쿼리와 랩 DB가 돌려준 개수를 그대로 보인다
+python run.py load     스키마와 app/features/mapping.csv로 원자료를 엮어 넣기 전에 검사하고, 통과하면 유일 제약과 MERGE 쿼리를 만들어
+                       output/load.cypher에 적고 랩 DB에 보낸다 — 만든 쿼리와 랩 DB가 돌려준 개수를 그대로 보인다
 python run.py ask      app/features/questions.cypher의 질문마다(「// 질문 1」 줄 아래 쿼리 하나) app/features/expected.csv의 물을 값마다
-                       그 값을 $value로 넘겨 보내고, 랩 DB가 돌려준 줄을 맞는 답 줄과 나란히 보인다
+                       그 값을 $value로 넘겨 보내고, 랩 DB가 돌려준 줄을 답안지 줄과 나란히 보인다
 python run.py clear    랩 DB의 노드와 관계를 모두 지운다(매핑을 고쳐 처음부터 다시 넣을 때)
-python run.py draft    06-2의 스키마 초안 기능(app/features/draft_schema.py)을 다시 돌려 output/schema/에 적는다 — 그 뒤 load · ask는 그 스키마를 쓴다
+python run.py draft    스키마 초안 기능(app/features/draft_schema.py)을 다시 돌려 output/schema/에 적는다 — 그 뒤 load · ask는 그 스키마를 쓴다
 
 매핑 표(mapping.csv)는 스키마의 클래스마다 식별자 한 줄 · 속성마다 한 줄 · 관계마다 한 줄이다(스키마에 없는 열은 적지 않는다):
   대상        클래스.id(그 클래스의 식별자) · 클래스.속성 · 관계 이름 가운데 하나
   원자료_표    한 줄이 인스턴스(관계면 연결) 하나가 되는 data/의 표
-  원자료_열    값이 오는 열 — 식별자는 열 여럿이면 +로 잇고, 관계는 「시작 쪽 열 → 종료 쪽 열」(그 열들로 양쪽 인스턴스의 식별자를 짓는다)
+  원자료_열    값이 오는 열 — 식별자는 열 여럿이면 +로 잇고, 관계는 「시작 쪽 열 → 종료 쪽 열」(그 열들로 양쪽 인스턴스의 식별자를 만든다)
   까닭        그렇게 정한 까닭
 노드는 식별자를 id 속성으로 갖는다(열 여럿이면 값을 :로 이은 것).
 """
@@ -43,7 +43,7 @@ def local(text):
 
 
 def draft(args):
-    """06-2의 스키마 초안 기능 — 결과는 06-2와 같은 결과 화면(output/result.html)과 터미널에."""
+    """스키마 초안 기능 — 결과는 그 기능을 만들 때와 같은 결과 화면(output/result.html)과 터미널에."""
     title, blocks = actions.DR.draft()
     output = ROOT / 'output'
     output.mkdir(exist_ok=True)

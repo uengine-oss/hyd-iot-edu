@@ -63,12 +63,12 @@ def path_html(b):
     if b['problems']:
         out += '<div class="card stop"><b class="k">이 질문은 스키마에서 따라갈 수 없어요</b><ul>' + ''.join(f'<li>{esc(p)}</li>' for p in b['problems']) + '</ul></div>'
     if b['show']:
-        # 「볼 것」(스키마의 속성)과 맞는 답 첫 줄(학생이 원자료에서 적은 값)은 차례가 서로 정해져 있지 않아 줄끼리 짝짓지 않고 따로 늘어놓는다 —
+        # 「볼 것」(스키마의 속성)과 답안지 첫 줄(학생이 원자료에서 적은 값)은 차례가 서로 정해져 있지 않아 줄끼리 짝짓지 않고 따로 늘어놓는다 —
         # 자리 차례로 짝지어 그리던 판은 「TS1 — Sensor.sensorName」처럼 틀린 짝을 보였다(2회차 v116 시험). 짝은 학생이 둘을 견줘 찾는다.
         rows = [('이 길에서 볼 것', ' · '.join(b['show']), '')]
-        rows += [(f'맞는 답 — {value} (모두 {total}줄 가운데 첫 줄)', ' · '.join(first), '') for value, first, total in b['expected']]
+        rows += [(f'답안지 — {value} (모두 {total}줄 가운데 첫 줄)', ' · '.join(first), '') for value, first, total in b['expected']]
         if not b['expected']:
-            rows.append(('맞는 답', '아직 적지 않았어요', ' class="none"'))
+            rows.append(('답안지', '아직 적지 않았어요', ' class="none"'))
         out += '<table class="pairs">' + ''.join(f'<tr><th>{esc(k)}</th><td{cls}>{esc(v)}</td></tr>' for k, v, cls in rows) + '</table>'
     return out
 
@@ -205,6 +205,6 @@ def lines(blocks):
             if b['show']:
                 out.append('    볼 것: ' + ' | '.join(b['show']))
                 for value, first, total in b['expected']:
-                    out.append(f'    맞는 답 — {value} (모두 {total}줄 가운데 첫 줄): ' + ' | '.join(first))
+                    out.append(f'    답안지 — {value} (모두 {total}줄 가운데 첫 줄): ' + ' | '.join(first))
     return out
 

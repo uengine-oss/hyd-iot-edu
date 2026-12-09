@@ -6,7 +6,7 @@ TITLE = '스키마 초안 실습 결과'
 
 
 def look(_=None):
-    """받은 원자료 — 표마다 칸 이름 · 줄 수 · 앞의 몇 줄과, 함께 온 파일."""
+    """받은 원자료 — 표마다 열 이름 · 줄 수 · 앞의 몇 줄과, 함께 온 파일."""
     try:
         tables = data_tables()
     except Stop as stop:

@@ -50,7 +50,7 @@ import session2_feature_answers as A      # noqa: E402
 from session2_project_trials import command      # noqa: E402 — 학생 조건(UTF-8 모드 꺼짐 · cp949 파이프)으로 랩 명령을 돌린다
 
 UTF8 = {'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1'}      # 시험이 랩 안에서 돌리는 제 코드(붙여 넣기 · DB 묻기) — 학생 명령이 아니다
-NO_KEY = '키가 없어 수업 모델에 보내지 않았어요'
+NO_KEY = '키가 없어 AI에 보내지 않았어요'
 ALL_PATHS = '모두 스키마에 답할 길이 있어요'
 
 
@@ -242,8 +242,8 @@ def design(archive, out, book, practical):
                lines_with(first, NO_KEY)[:1] + [f'부탁 {len(request):,}글자'])
     book.check('3 질문 셋 몫 답 → 질문 셋 모두 길 있음', f'질문 3개 {ALL_PATHS}' in second, second.splitlines()[:1])
     book.check('3 스키마 표가 받은 답과 같음', schema_now(folder) == {n: table_rows(t) for n, t in three.items()}, sorted(schema_now(folder)))
-    shown = lines_with(second, '    맞는 답 — ')
-    book.check('3 길마다 물을 값별 맞는 답 첫 줄을 나란히 보임', len(shown) == 6, shown[:2])
+    shown = lines_with(second, '    답안지 — ')
+    book.check('3 길마다 물을 값별 답안지 첫 줄을 나란히 보임', len(shown) == 6, shown[:2])
 
     write(folder, {'app/features/questions.md': questions_of((1, 2, 3, 4)), 'app/features/expected.csv': only_numbers(A.expected_csv(practical), (1, 2, 3, 4))})
     _, blocked, _ = draft_with(folder, reply_of(drop(A.schema(), 'properties.csv', ('Asset,installed,',))), ok=False)
@@ -256,7 +256,7 @@ def design(archive, out, book, practical):
     names = [r[0] for r in table_rows(three['classes.csv'])]
     book.check('4 다시 그릴 때 직전 초안의 표를 부탁에 실음(처음 부탁에는 없음) · 실었다고 알림', '## 직전 초안' not in request and '## 답의 꼴' in again
                and all(f'### {n}' in kept for n in ('classes.csv', 'properties.csv', 'relations.csv')) and all(n in kept for n in names)
-               and '직전 초안을 부탁에 함께 실어' in blocked,
+               and '직전 초안을 함께 실어' in blocked,
                [f'처음 부탁에 직전 초안 {"## 직전 초안" in request}', f'다시 그린 부탁의 직전 초안 {len(kept):,}글자 · 클래스 {names}'] + lines_with(blocked, '직전 초안을 부탁에')[:1])
     write(folder, {'app/features/criteria.md': A.CRITERIA + '- 질문이 앞뒤를 견주는 값(날짜 같은)도 그 대상의 속성으로 둔다.\n'})      # 같은 부탁은 받아 둔 답을 쓰므로, 기준을 고쳐 부탁을 바꾼다
     _, full, _ = draft_with(folder, reply_of(A.schema()))
@@ -429,7 +429,7 @@ def graph_steps(folder, book, practical):
     first = counts(folder)
     want = expected_counts()
     book.check('2 강사 매핑으로 load → 원자료에서 센 수만큼', first == want, {'랩 DB': first, '원자료에서 센 수': want})
-    book.check('2 지은 쿼리에 유일 제약과 MERGE', 'CREATE CONSTRAINT' in loaded and 'MERGE' in loaded and (folder / 'output/load.cypher').is_file(),
+    book.check('2 만든 쿼리에 유일 제약과 MERGE', 'CREATE CONSTRAINT' in loaded and 'MERGE' in loaded and (folder / 'output/load.cypher').is_file(),
                lines_with(loaded, 'CREATE CONSTRAINT')[:1])
     again = run(folder, 'run.py', 'load', '--no-open')
     book.check('2 다시 load해도 늘지 않음', counts(folder) == first, lines_with(again, '늘어난 것'))
@@ -459,7 +459,7 @@ def graph_steps(folder, book, practical):
                'HAS_SENSOR': 'HAS_SENSOR,sensors.csv,붙은곳 → 설비코드 + 태그,\n', 'USES_PART': 'USES_PART,components.csv,구성요소 → 교체부품,\n'}
     broken = {'구성 요소 식별자를 이름만으로(관계 줄도 그 꼴로)': (mapping_with(mapping, by_name), '카디널리티를 어겼어요'),
               '관계 줄의 식별자 꼴이 클래스와 다름(센서 끝을 태그만으로)': (mapping_with(mapping, {'HAS_SENSOR': 'HAS_SENSOR,sensors.csv,설비코드 + 붙은곳 → 태그,\n'}),
-                                                       '같은 꼴로 지어야 이어집니다'),
+                                                       '같은 꼴로 만들어야 이어집니다'),
               '이을 대상 없음(센서의 시작 쪽을 태그 열로)': (mapping_with(mapping, {'HAS_SENSOR': 'HAS_SENSOR,sensors.csv,설비코드 + 태그 → 설비코드 + 태그,\n'}), '이을 대상이 없어요'),
               '필수 속성 줄 빠짐(Sensor.measures)': (mapping_with(mapping, remove=('Sensor.measures',)), 'measures'),
               '없는 열(측정항목)': (mapping_with(mapping, {'Sensor.measures': 'Sensor.measures,sensors.csv,측정항목,\n'}), '측정항목')}

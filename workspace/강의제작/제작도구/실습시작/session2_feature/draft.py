@@ -1,16 +1,16 @@
 """python run.py draft — 스키마 초안을 내는 기능을 실행한다.
 
-1. app/features/draft_schema.py의 make_request(data 폴더, app/features 폴더)를 불러 수업 모델에 보낼 부탁을 받고,
-   질문 목록(questions.md)과 맞는 답 표(expected.csv)를 읽어 서로 맞는지 본다 — 고칠 곳이 있으면 보내기 전에 멈춘다.
-2. 그 부탁을 수업 모델에 한 번 보낸다(app/utils/llm_client.py — 같은 부탁이면 다시 보내지 않고 받아 둔 답을 쓴다).
+1. app/features/draft_schema.py의 make_request(data 폴더, app/features 폴더)를 불러 AI에 보낼 부탁을 받고,
+   질문 목록(questions.md)과 답안지(expected.csv)를 읽어 서로 맞는지 본다 — 고칠 곳이 있으면 보내기 전에 멈춘다.
+2. 그 부탁을 AI에 한 번 보낸다(app/utils/llm_client.py — 같은 부탁이면 다시 보내지 않고 받아 둔 답을 쓴다).
    부탁 끝에는 답의 꼴(ANSWER_FORMAT — 답을 표로 옮기는 schema.py가 읽는 정해진 약속)을 이 코드가 그대로 붙인다.
    직전에 받은 초안이 있으면 그 표 셋과 「이름은 그대로 두고 필요한 것만 더하라」는 말(KEEP_NAMES)도 답의 꼴 앞에 붙인다 — 다시 그릴 때마다
-   수업 모델이 이름을 새로 지어 「직전 초안과 달라진 곳」이 이름 바뀜으로 가득 차고, 묻지 않은 칸까지 슬쩍 더했다(06-2 시험 v115: 첫 초안은
+   AI가 이름을 새로 지어 「직전 초안과 달라진 곳」이 이름 바뀜으로 가득 차고, 묻지 않은 칸까지 슬쩍 더했다(06-2 시험 v115: 첫 초안은
    속성을 한글 칸 이름으로, 질문을 더한 둘째 초안은 영어로 지었고 계통을 더했다). 학생 기능의 부탁이 직전에 보낸 때와 같으면 직전에 보낸 부탁을
    그대로 다시 써서, 같은 부탁이면 받아 둔 답을 쓴다는 약속을 지킨다(SENT_FILE).
 3. 받은 답(JSON — 꼴은 ANSWER_FORMAT)을 스키마 표 넷으로 output/schema/에 적는다.
 4. 스키마의 꼴과, app/features/questions.md의 질문마다 스키마에서 답할 길이 있는지, 직전 초안과 달라진 곳을 보인다.
-맞다 · 틀리다는 가르지 않는다 — 길의 볼 것을 맞는 답(expected.csv) 한 줄과 나란히 놓아 사람이 본다. 미리 만들어 둔 코드 — 고치지 않는다.
+맞다 · 틀리다는 가르지 않는다 — 길의 볼 것을 답안지(expected.csv) 한 줄과 나란히 놓아 사람이 본다. 미리 만들어 둔 코드 — 고치지 않는다.
 """
 import hashlib
 import importlib
@@ -21,7 +21,7 @@ from app.utils import llm_client
 from app.utils import schema as S
 from app.utils.tables import DATA, FEATURES, OUTPUT, READ_NOTES, Problem, Stop, read_expected, read_text, rel, squash
 
-# 수업 모델에게 받을 답의 꼴 — 학생 기능이 만든 부탁 끝에 이 글을 그대로 붙여 보낸다. 답을 표로 옮기는 schema.py가 읽는 정해진 약속이라 판단할 몫이 아니고,
+# AI에게 받을 답의 꼴 — 학생 기능이 만든 부탁 끝에 이 글을 그대로 붙여 보낸다. 답을 표로 옮기는 schema.py가 읽는 정해진 약속이라 판단할 몫이 아니고,
 # 학생 기능이 옮겨 적게 두었더니 Codex가 줄여 옮겨 자료형 · 카디널리티 낱말과 출발의 「클래스.속성」 꼴이 빠져 표로 옮기지 못했다(06-2 시험 2026-12-09).
 ANSWER_FORMAT = '''## 답의 꼴
 아래 꼴의 JSON 하나로만 답한다.
@@ -40,19 +40,19 @@ ANSWER_FORMAT = '''## 답의 꼴
 '''
 # 다시 그릴 때 직전 초안과 함께 붙이는 말 — 이름이 흔들리면 「직전 초안과 달라진 곳」이 이름 바뀜으로 가득 차 정작 새로 생긴 것이 묻힌다.
 KEEP_NAMES = '''## 직전 초안
-이 기능이 바로 전에 받은 스키마 초안의 표 셋이다. 여기 있는 클래스 · 속성 · 관계는 이름을 바꾸지 않고 그대로 쓴다(아래 「답의 꼴」의 이름 관례에 맞지 않는 이름만 관례대로 고친다).
+바로 전에 받은 스키마 초안의 표 셋이다. 여기 있는 클래스 · 속성 · 관계는 이름을 바꾸지 않고 그대로 쓴다(아래 「답의 꼴」의 이름 관례에 맞지 않는 이름만 관례대로 고친다).
 기준과 질문 목록에 비춰 맞지 않는 곳은 고치고, 질문에 답하는 데 새로 필요한 것만 더한다. 지금 질문에 쓰이지 않는 것은 더하지 않는다.
 '''
 
 SCHEMA_DIR = OUTPUT / 'schema'
 REQUEST_FILE = OUTPUT / 'draft_request.md'      # 방금 보낸 부탁 글 — 무엇을 보냈는지 편집기에서 연다
 SENT_FILE = OUTPUT / 'draft_sent.json'           # 직전에 보낸 부탁과 그때 학생 기능이 만든 부탁의 지문 — 학생 부탁이 그대로면 같은 부탁을 다시 보낸다(받아 둔 답)
-NO_KEY = ('키가 없어 수업 모델에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 키를 받았으면 .env.example을 복사해 이름을 .env로 바꾸고, '
+NO_KEY = ('키가 없어 AI에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 키를 받았으면 .env.example을 복사해 이름을 .env로 바꾸고, '
           'LLM_API_KEY= 뒤에 강의에서 받은 키를 붙여 넣어 저장한 뒤 같은 명령을 다시 실행합니다.')
 
 
 class ModelStop(Exception):
-    """수업 모델에 보내지 못함 — llm_client가 알리는 말을 들고 멈춘다(그 말을 결과 화면에도 보이려고 llm_client의 멈춤을 이것으로 바꾼다)."""
+    """AI에 보내지 못함 — llm_client가 알리는 말을 들고 멈춘다(그 말을 결과 화면에도 보이려고 llm_client의 멈춤을 이것으로 바꾼다)."""
 
     def __init__(self, message, code=1):
         super().__init__(message)
@@ -152,7 +152,7 @@ def previous():
 
 
 def expected_problems(asks, expected, table):
-    """맞는 답 표가 질문 목록과 맞지 않는 곳 — 질문 목록에 없는 번호, 「- 」 줄 수와 물을_값 가짓수가 다른 질문, 「- 」 줄 글 전체를 적은 물을_값.
+    """답안지가 질문 목록과 맞지 않는 곳 — 질문 목록에 없는 번호, 「- 」 줄 수와 물을_값 가짓수가 다른 질문, 「- 」 줄 글 전체를 적은 물을_값.
     물을_값은 「- 」 줄마다 바뀌는 값 하나라, 물을 값 하나의 답 여러 줄은 물을_값이 같아야 하고(답을 줄마다 가르려고 물을_값에 답의 값을 붙이면 가짓수가 는다),
     줄 글 전체가 아니다(그 값을 질문의 빈칸에 넣어 묻기 때문)."""
     values = {}
@@ -164,25 +164,25 @@ def expected_problems(asks, expected, table):
         got = values.get(number, [])
         if lines and len(got) != len(lines):
             shown = ', '.join(f'「{v}」' for v, _ in got[:3]) + (' …' if len(got) > 3 else '')
-            counts.append(f'질문 {number} — 물을 말 {len(lines)}줄({lines[0][0]}부터) · 맞는 답 표의 물을_값 {len(got)}가지' + (f'({shown})' if got else ''))
+            counts.append(f'질문 {number} — 물을 말 {len(lines)}줄({lines[0][0]}부터) · 답안지의 물을_값 {len(got)}가지' + (f'({shown})' if got else ''))
         texts = {squash(text) for _, text in lines}
         whole += [f'{table.where(line)} — 질문 {number} · 「{value[:30]}{"…" if len(value) > 30 else ""}」' for value, line in got if squash(value) in texts]
     out = []
     if whole:
-        out.append(Problem('맞는 답 표의 물을_값에 물을 말 전체를 적었어요',
+        out.append(Problem('답안지의 물을_값에 물을 말 전체를 적었어요',
                            f'{rel(table.path)}의 물을_값은 questions.md의 「- 」 줄 글 전체가 아니라 그 줄에서 줄마다 바뀌는 값 그 글자만 적어요(「1호기(HYD-01)에는 …」 줄이면 HYD-01).', whole))
     if unknown:
-        out.append(Problem('맞는 답 표에 질문 목록에 없는 번호가 있어요', f'{rel(table.path)}의 번호는 questions.md의 「1.」 질문 번호를 씁니다.', unknown))
+        out.append(Problem('답안지에 질문 목록에 없는 번호가 있어요', f'{rel(table.path)}의 번호는 questions.md의 「1.」 질문 번호를 씁니다.', unknown))
     if counts:
-        out.append(Problem('맞는 답 표의 물을_값이 질문 목록과 맞지 않아요',
+        out.append(Problem('답안지의 물을_값이 질문 목록과 맞지 않아요',
                            f'{rel(table.path)}의 물을_값은 questions.md에서 그 질문 아래 「- 」 줄마다 하나예요. 물을 값 하나에 답이 여럿이면 '
                            '물을_값은 그대로 두고 답만 줄을 나눠 적어요.', counts))
     return out
 
 
 def inputs():
-    """수업 모델에 보내기 전에 읽어 두는 질문 목록과 맞는 답 표 — 읽지 못하거나 서로 맞지 않으면 보내기 전에 멈춘다(보내고 나서 멈추면 받은 답을 쓰지 못한다).
-    맞는 답 표가 아직 비었으면 견주지 않는다."""
+    """AI에 보내기 전에 읽어 두는 질문 목록과 답안지 — 읽지 못하거나 서로 맞지 않으면 보내기 전에 멈춘다(보내고 나서 멈추면 받은 답을 쓰지 못한다).
+    답안지가 아직 비었으면 견주지 않는다."""
     questions = S.read_questions(FEATURES / 'questions.md')
     table, expected = read_expected()
     if expected:
@@ -200,7 +200,7 @@ def draft(_=None):
     try:
         questions, expected = inputs()
     except Stop as stop:
-        return '스키마 초안 받기', stopped('수업 모델에 보내기 전에 고칠 곳이 있어요', stop)
+        return '스키마 초안 받기', stopped('AI에 보내기 전에 고칠 곳이 있어요', stop)
     request, kept, own_key = to_send(own)
     text = request_text(request)
     OUTPUT.mkdir(exist_ok=True)
@@ -209,10 +209,10 @@ def draft(_=None):
     try:
         reply = llm_client.ask(request)
     except ModelStop as e:
-        return '스키마 초안 받기', [block('lead', text='수업 모델에 보내지 못했어요', tone='stop', detail=e.message)]
+        return '스키마 초안 받기', [block('lead', text='AI에 보내지 못했어요', tone='stop', detail=e.message)]
     if reply.get('finish_reason') == 'length':
-        # 수업 모델은 답을 쓰기 전에 생각하는 몫까지 답 길이 한도에 센다 — 잘린 답을 표로 옮기려 하면 「꼴이 아니에요」로 엉뚱한 까닭을 짚는다
-        return '스키마 초안 받기', [block('lead', tone='stop', text='수업 모델의 답이 길이 한도에서 잘려 끝까지 오지 않았어요',
+        # AI는 답을 쓰기 전에 생각하는 몫까지 답 길이 한도에 센다 — 잘린 답을 표로 옮기려 하면 「꼴이 아니에요」로 엉뚱한 까닭을 짚는다
+        return '스키마 초안 받기', [block('lead', tone='stop', text='AI의 답이 길이 한도에서 잘려 끝까지 오지 않았어요',
                                         detail=f'받은 답: {reply["file"]}. 같은 부탁이면 이 잘린 답을 다시 쓰므로, 부탁에 싣는 표 요약이나 질문을 줄이는 쪽으로 '
                                                '부탁을 바꾼 뒤 python run.py draft로 다시 받습니다.')]
     try:
@@ -235,7 +235,7 @@ def draft(_=None):
                                              f'관계 {len(schema.relations)}개, 질문 {len(paths)}개 모두 스키마에 답할 길이 있어요')
     blocks = [lead, block('text', text=f'{sizes}. 보낸 부탁: {rel(REQUEST_FILE)} · 받은 답: {reply["file"]} · 스키마 표: {rel(SCHEMA_DIR)}/')]
     if kept:
-        blocks.append(block('text', text='직전 초안을 부탁에 함께 실어 보냈어요 — 이미 있는 이름은 그대로 두고, 질문에 답하는 데 새로 필요한 것만 더하게 했어요.'))
+        blocks.append(block('text', text='직전 초안을 함께 실어 보냈어요 — 이미 있는 이름은 그대로 두고, 질문에 답하는 데 새로 필요한 것만 더하게 했어요.'))
     if problems:
         blocks.append(block('problems', items=problems))
     blocks += [block('notes', title='알아 둘 것', items=list(READ_NOTES))] if READ_NOTES else []
@@ -255,7 +255,7 @@ def draft(_=None):
 
 
 def expected_rows(number, expected):
-    """그 질문의 물을 값마다 맞는 답 첫 줄 — [(물을 값, 첫 줄의 값들, 모두 몇 줄)]."""
+    """그 질문의 물을 값마다 답안지 첫 줄 — [(물을 값, 첫 줄의 값들, 모두 몇 줄)]."""
     out = []
     for (n, value), rows in expected.items():
         if n == number:
