@@ -132,6 +132,9 @@ def meaning06(lab):
                             '강사 참조와 같음': [judged(text).get(s, ('없음',))[0] for s in ('SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14')] == ['제외', '제외', '제외', '허용']}
     # 사본 폴더는 지우지 않는다 — 방금 돈 파일을 윈도우가 잠가 지우기가 PermissionError로 멈춘 적이 있다(v13 06). 연습 폴더째 작업 정리 때 지운다
     code, text = command(lab, 'test')
+    if code != 0:      # 판정 기능이 약속(내는 꼴)에 막히면 채점하지 않고 멈춘다 — 그 알림을 그대로 남긴다
+        out['답안지'] = {'멈춤': [l.strip() for l in text.splitlines() if l.strip()][-4:]}
+        return out
     got = verdicts(text)
     out['답안지'] = {'줄': len(got), '같은 줄': sum(v[0] == v[1] for v in got.values()), '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]}}
     code, text = command(lab)
