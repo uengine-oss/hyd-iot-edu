@@ -88,7 +88,7 @@ def home_icon():
  im.save(OUT/'icon-home.png',optimize=True)
 
 integrated=[('knowledge','데이터에서 판단과 조치까지'),('knowledge','클래스 · 관계 · 스키마'),('knowledge','안전 조건 · 성과 비교'),('knowledge','문서에서 신뢰할 근거로'),('agent','근거를 읽고 작업하기'),('agent','스킬 · MCP · 도구 연결'),('agent','사람의 승인 · 요구사항'),('agent','변경 · 검증 · 완성'),('process','역할 · 분기 · 업무 흐름'),('process','정비에서 구매까지'),('process','내 주제로 완성하기')]
-applied=[('knowledge','데이터에서 판단과 조치까지'),('knowledge','지식 구조 · 조치 조건'),('knowledge','성과 비교 · 근거 추출'),('agent','업무 수행 · 도구 활용'),('agent','협업 · 명세 · 검증'),('process','설비 대응 흐름 완성'),('process','정비 · 구매 · 실행 검증'),('process','내 주제에 응용하기')]
+applied=[('knowledge','데이터에서 판단과 조치까지'),('knowledge','지식 구조 · 조치 조건'),('knowledge','안전 조건 · 성과 비교'),('agent','업무 수행 · 도구 활용'),('agent','협업 · 명세 · 검증'),('process','설비 대응 흐름 완성'),('process','정비 · 구매 · 실행 검증'),('process','내 주제에 응용하기')]
 for course,rows in [('integrated',integrated),('applied',applied)]:
  home(course)
  for n,(kind,title) in enumerate(rows,1):cover(course,n,kind,title)
