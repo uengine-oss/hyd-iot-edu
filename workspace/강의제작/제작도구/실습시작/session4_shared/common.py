@@ -89,8 +89,8 @@ class Asker:
         return f'LLM에 새로 보낸 것 {self.sent}번 · 받아 둔 답을 쓴 것 {self.reused}번'
 
 
-NO_KEY = ('키가 없어 LLM에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 키를 받았으면 .env.example을 복사해 이름을 .env로 바꾸고, '
-          'LLM_API_KEY= 뒤에 강의에서 받은 키를 붙여 넣어 저장한 뒤 같은 명령을 다시 실행합니다.')
+NO_KEY = ('키가 없어 LLM에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 키를 넣는 길은 가이드의 「LLM 키 넣기」 단계에 있어요 — '
+          '키를 넣었으면 같은 명령을 다시 실행하고, 키가 없으면 따로 받은 완성본 폴더에서 같은 명령을 실행해 결과를 봅니다.')
 
 
 def model_message(exc):

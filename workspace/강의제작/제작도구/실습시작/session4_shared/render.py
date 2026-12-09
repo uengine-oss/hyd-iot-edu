@@ -14,7 +14,7 @@ import unicodedata
 
 from app.ui.theme import CSS, HEAD, TONE
 
-VERDICT_TAG = {'채택': 'ok', '수정': 'warn', '제외': 'bad', '보류': 'info', '원문에 있음': 'ok', '원문에 없음': 'bad', '품번': 'ok', '이름': 'ok', '새로': 'warn', '남김': 'bad',
+VERDICT_TAG = {'채택': 'ok', '수정': 'warn', '제외': 'bad', '보류': 'info', '원문에 있음': 'ok', '원문에 없음': 'bad', '품번': 'ok', '이름': 'ok', '새로': 'warn', '남김': 'info',
                '넣음': 'ok', '바뀜': 'warn', '빠짐': 'bad', '사용 중': 'ok', '폐기': 'bad'}
 QUIET = 'color:var(--muted)'
 DEL = 'background:var(--bad-soft);color:var(--bad);text-decoration:line-through;border-radius:4px;padding:0 2px'

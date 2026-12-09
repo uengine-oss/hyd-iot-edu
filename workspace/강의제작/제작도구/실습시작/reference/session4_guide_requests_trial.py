@@ -40,29 +40,28 @@ NEW, GO = 'new', 'resume'
 # 강사의 길 — (가이드 절, 할 일). 부탁은 랩 정의의 부탁 글 그대로, 'say'는 강사가 그 자리에서 말하는 글(판정 말), 'env'는 키 한 줄 넣기.
 EXTRACT = [('01', ('run',)), ('02', ('ask', 'LOOK', NEW)), ('03', ('ask', 'CHOOSE', GO)), ('03', ('run', 'sources')),
            ('04', ('ask', 'CHUNK', GO)), ('04', ('run', 'chunks')),
-           ('05', ('ask', 'EXTRACT', GO)), ('06', ('ask', 'WHERE', GO)),
-           ('07', ('env',)), ('07', ('run', 'extract', 'HM-8')), ('07', ('ask', 'CONTEXT', GO)), ('07', ('run', 'extract', 'HM-8')), ('07', ('run', 'extract')),
-           ('08', ('ask', 'PREVENT', GO)), ('08', ('run', 'extract', 'PM-02'))]
+           ('05', ('ask', 'EXTRACT', GO)), ('06', ('ask', 'WHERE', GO)), ('07', ('env',)),
+           ('08', ('run', 'extract', 'HM-8')), ('08', ('ask', 'CONTEXT', GO)), ('08', ('run', 'extract', 'HM-8')), ('08', ('run', 'extract')),
+           ('09', ('ask', 'PREVENT', GO)), ('09', ('run', 'extract', 'PM-02'))]
+# 결과를 보고 강사가 그 자리에서 잇는 말(질문 결과가 맞는 답과 다를 때 짚어 고쳐 달라는 말 같은 것)은 결과마다 달라 여기 적지 않는다 —
+# 시험이 그 결과를 보인 뒤 끝나면, 판정말_<이름>.txt를 쓰고 이 표에 ('NN', ('say', '<이름>.txt', GO))와 뒤 명령을 더해 --resume으로 잇는다.
 LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'LINK', GO)), ('04', ('run', 'link')),
         ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')), ('06', ('ask', 'REVIEW', GO)), ('06', ('say', 'verdicts_load.txt', GO)), ('06', ('run', 'pick')),
-        ('07', ('ask', 'SHAPE', GO)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask')),
-        # 강사가 질문 결과를 맞는 답과 견줘 보고 틀린 답을 짚어 고쳐 달라는 말(가이드 09 「틀린 답은 … 그 기능만 고친다」) — 결과마다 달라 시험이 멈추고 기다린다
-        ('09', ('say', 'ask_fix.txt', GO)), ('09', ('run', 'load')), ('09', ('run', 'ask'))]
-UPDATE = [('01', ('run',)), ('02', ('env',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUERY')), ('03', ('run', 'diff')), ('03', ('ask', 'FIND', NEW)), ('03', ('run', 'changed')),
-          ('03', ('run', 'reextract')), ('04', ('run', 'pick')), ('04', ('say', 'verdicts_update.txt', GO)), ('04', ('ask', 'KEEP', GO)), ('04', ('run', 'load')),
-          ('05', ('ask', 'AGAIN', GO)), ('05', ('run', 'ask')),
-          # 강사가 다시 물은 결과를 보고 지난 기준이 섞였거나 그대로인 지식이 새로 생긴 것을 짚어 고쳐 달라는 말 — 결과마다 달라 시험이 멈추고 기다린다
-          ('05', ('say', 'again_fix.txt', GO)), ('05', ('run', 'load')), ('05', ('run', 'ask'))]
+        ('07', ('ask', 'SHAPE', GO)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask'))]
+UPDATE = [('01', ('run',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUERY')), ('03', ('env',)),
+          ('04', ('run', 'diff')), ('04', ('ask', 'FIND', NEW)), ('04', ('run', 'changed')), ('04', ('run', 'reextract')),
+          ('05', ('run', 'pick')), ('05', ('say', 'verdicts_update.txt', GO)), ('05', ('ask', 'KEEP', GO)), ('05', ('run', 'load')),
+          ('06', ('ask', 'AGAIN', GO)), ('06', ('run', 'ask'))]
 # 실전반 덧붙임 — 통합반 길이 끝난 자리에서 덧붙임 ZIP을 풀어 합치고('unzip') 그 단계의 부탁 · 명령을 잇는다(가이드 덧붙임 절과 같은 차례)
 PATHS = {
     ('extract', '통합반'): (L.EXTRACT_FOLDER, EXTRACT),
-    ('extract', '실전반'): (L.EXTRACT_FOLDER, EXTRACT + [('09', ('unzip',)), ('09', ('ask', 'HX_ADD', GO)), ('09', ('run', 'extract', 'HX-45')),
-                                                    ('09', ('ask', 'HX_CHECK', GO))]),
+    ('extract', '실전반'): (L.EXTRACT_FOLDER, EXTRACT + [('10', ('unzip',)), ('10', ('ask', 'HX_ADD', GO)), ('10', ('run', 'extract', 'HX-45')),
+                                                    ('10', ('ask', 'HX_CHECK', GO))]),
     ('load', '통합반'): (L.LOAD_FOLDER, LOAD),
-    ('load', '실전반'): (L.LOAD_FOLDER, LOAD + [('10', ('unzip',)), ('10', ('ask', 'MODEL', GO)), ('10', ('run', 'link')), ('10', ('run', 'load')),
-                                              ('10', ('run', 'add')), ('10', ('run', 'ask'))]),
+    ('load', '실전반'): (L.LOAD_FOLDER, LOAD + [('10', ('unzip',)), ('10', ('run', 'link')), ('10', ('run', 'pick')), ('10', ('say', 'verdicts_hx.txt', GO)),
+                                              ('10', ('ask', 'MODEL', GO)), ('10', ('run', 'load')), ('10', ('run', 'add')), ('10', ('run', 'ask'))]),
     ('update', '통합반'): (L.UPDATE_FOLDER, UPDATE),
-    ('update', '실전반'): (L.UPDATE_FOLDER, UPDATE + [('06', ('unzip',)), ('06', ('ask', 'RETIRE', GO)), ('06', ('run', 'load')), ('06', ('run', 'ask'))]),
+    ('update', '실전반'): (L.UPDATE_FOLDER, UPDATE + [('07', ('unzip',)), ('07', ('ask', 'RETIRE', GO)), ('07', ('run', 'load')), ('07', ('run', 'ask'))]),
 }
 # 기능에 이 자료의 이름이 박혔는지 — 처음 보는 문서에 그대로 가져가지 못하는 꼴(코딩랩 K-3)
 # 설비 번호는 넣기 시험 넷째 판에서 잇기 코드가 「PM-02 문서는 HYD-01~03」을 표로 박은 꼴이다(문서 번호만 보면 같은 꼴의 설비 표를 놓친다)

@@ -7,11 +7,11 @@ import sys
 import webbrowser
 
 from app.utils import llm_client
-from app.utils.common import ANNOUNCE, ANSWER_TOKENS
+from app.utils.common import ANNOUNCE, ANSWER_TOKENS, NO_KEY
 
 #UTF8_OUT#
 ROOT = Path(__file__).resolve().parent
-llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS, announce=ANNOUNCE)      # LLM의 답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
+llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS, announce=ANNOUNCE, no_key=NO_KEY, word='요청')      # LLM의 답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
 
 from app.utils import actions      # noqa: E402 — llm_client를 이 폴더로 맞춘 뒤 불러온다
 from app.utils.common import Blank, lead, model_message      # noqa: E402

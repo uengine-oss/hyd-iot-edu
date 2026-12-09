@@ -5,7 +5,9 @@
   고칠 문장은 원문에 꼭 한 번 있어야 하고, 없으면 멈춘다(원문이 바뀌면 여기를 다시 본다).
 - HM-8 1판(지난 판): 2판과 다른 곳은 SOP-COOL-14 핀 세척 한 곳 — 1판은 고압수 세척을 허용했고 2판이 금지로 고쳤다(실제 개정에서 흔한 고침).
 - HM-8 3판(ingest-update): 8.6 첫 문장에 냉각 효율 조건만 더한다. 55 ℃와 15분은 그대로다(5회차 · 3회차 판단 기능이 그 값을 쓴다 — 작업 폴더 흐름 초안 8절).
-- 문서 목록: 회사 문서 관리 대장 꼴(문서 번호 · 제목 · 판 · 시행일 · 상태 · 파일). 상태는 사용 중 · 지난 판 · 폐기.
+- 문서 목록: 회사 문서 관리 대장 꼴(문서 번호 · 제목 · 판 · 시행일 · 상태 · 파일 · 적용 모델). 상태는 사용 중 · 지난 판 · 폐기.
+  적용 모델은 그 문서를 쓰는 설비 모델(2회차 그래프의 설비 모델 id) — 정기 점검표 첫머리 「같은 모델의 유압 파워팩 세 대(1~3호기)」처럼 문서마다 쓰는 설비가 정해져 있어,
+  잇기가 같은 이름의 구성 요소를 그 모델의 설비에만 잇게 한다(4호기 HPP-45B는 수냉 열교환기 설비라 쿨러 매뉴얼 · 정기 점검표 밖).
 - 보전팀 메모: 보전팀이 그래프로 답하게 해 달라고 보낸 질문(이론의 역량 질문). 쿨러 고장 조치 · 정기 점검 · 그때 쓰는 부품.
 - 3회차 SOP 표: 3회차 05 강사 마지막 표(session3_answers.SOPS)를 항목 뜻 한 줄과 함께.
 - 2회차 그래프: 2회차 원자료 표 넷을 2회차 강사 매핑(reference/session2_feature_answers.MAPPING)대로 지은 MERGE 쿼리.
@@ -144,7 +146,7 @@ R3_FILE = 'hm8_cooler_fan_manual_r3.md'
 HX_FILE = 'hx45_heat_exchanger_manual.md'
 
 # ---------------------------------------------------------------- 문서 목록
-LIST_COLUMNS = ['문서_번호', '제목', '판', '시행일', '상태', '파일']
+LIST_COLUMNS = ['문서_번호', '제목', '판', '시행일', '상태', '파일', '적용_모델']
 TITLES = {'HM-8': '유압 파워유닛 쿨러 팬 정비 매뉴얼', 'PM-02': '유압 파워팩 정기 점검표와 시행 기준',
           'PR-07': '예비품 관리 · 구매 기준서', 'HI-01': '설비 점검·이상 확인 보충 매뉴얼', 'HX-45': 'HPP-45B 수냉 열교환기 정비 매뉴얼'}
 
@@ -153,16 +155,16 @@ def document_list(stage='extract', addon=False):
     """문서 관리 대장 — stage: extract · load(같음) · update(HM-8 3판이 들어와 2판이 지난 판으로).
     addon = 실전반 덧붙임 ZIP에 담는 새 대장(코딩랩 K-10 — 실습 ZIP의 대장은 두 반이 같다): extract · load는 HX-45 한 줄이 더해지고,
     update는 PM-02가 폐기로 바뀐다."""
-    rows = [['HM-8', TITLES['HM-8'], '1', '2025-03-03', '지난 판', 'manuals/hm8_cooler_fan_manual_r1.md'],
-            ['HM-8', TITLES['HM-8'], '2', '2026-03-02', '사용 중', 'manuals/hm8_cooler_fan_manual_r2.md'],
-            ['PM-02', TITLES['PM-02'], '1', '2025-09-01', '사용 중', 'manuals/pm02_powerpack_pm_checklist.md'],
-            ['PR-07', TITLES['PR-07'], '1', '2026-01-05', '사용 중', 'manuals/pr07_spare_parts_standard.md'],
-            ['HI-01', TITLES['HI-01'], '1', '2026-10-27', '사용 중', 'manuals/hi01_shift_inspection_supplement.md']]
+    rows = [['HM-8', TITLES['HM-8'], '1', '2025-03-03', '지난 판', 'manuals/hm8_cooler_fan_manual_r1.md', 'HPP-45A'],
+            ['HM-8', TITLES['HM-8'], '2', '2026-03-02', '사용 중', 'manuals/hm8_cooler_fan_manual_r2.md', 'HPP-45A'],
+            ['PM-02', TITLES['PM-02'], '1', '2025-09-01', '사용 중', 'manuals/pm02_powerpack_pm_checklist.md', 'HPP-45A'],
+            ['PR-07', TITLES['PR-07'], '1', '2026-01-05', '사용 중', 'manuals/pr07_spare_parts_standard.md', 'HPP-45A'],
+            ['HI-01', TITLES['HI-01'], '1', '2026-10-27', '사용 중', 'manuals/hi01_shift_inspection_supplement.md', 'HPP-45A']]
     if addon and stage in ('extract', 'load'):
-        rows.append(['HX-45', TITLES['HX-45'], '1', '2026-11-16', '사용 중', 'manuals/' + HX_FILE])
+        rows.append(['HX-45', TITLES['HX-45'], '1', '2026-11-16', '사용 중', 'manuals/' + HX_FILE, 'HPP-45B'])
     if stage == 'update':
         rows[1][4] = '지난 판'
-        rows.insert(2, ['HM-8', TITLES['HM-8'], '3', '2026-12-01', '사용 중', 'manuals/' + R3_FILE])
+        rows.insert(2, ['HM-8', TITLES['HM-8'], '3', '2026-12-01', '사용 중', 'manuals/' + R3_FILE, 'HPP-45A'])
         if addon:
             for row in rows:
                 if row[0] == 'PM-02':

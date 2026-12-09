@@ -3,7 +3,6 @@
 - 문서 목록(data/document_list.csv)과 매뉴얼 글을 읽는다.
 - app/features/의 표는 맨 위 # 줄(칸 뜻)을 건너뛰고 읽는다. 넣을 수 없는 줄은 버리지 않고 그 파일:줄을 짚어 알린다(Stop).
 - 근거 문장이 원문에 글자 그대로 있는지 본다(번호 · 줄머리 표시와 띄어쓰기 차이만 무시한다).
-- 두 판을 절마다 견준다(절은 「## 」로 시작하는 줄 아래 글).
 """
 from pathlib import Path
 import csv
@@ -104,33 +103,6 @@ def quoted(sentence, text):
     if not str(sentence).strip():
         return None
     return squash(sentence) in squash(text)
-
-
-def sections(text):
-    """[(절 머리 줄, 절 글)] — 「## 」로 시작하는 줄마다 한 절(그 아래 ### 줄은 그 절에 든다). 첫 ## 앞 글은 머리말로 둔다."""
-    out, title, body = [], '머리말', []
-    for line in text.splitlines():
-        if line.startswith('## '):
-            if title != '머리말' or ''.join(body).strip():
-                out.append((title, '\n'.join(body).strip()))
-            title, body = line[3:].strip(), []
-        else:
-            body.append(line)
-    out.append((title, '\n'.join(body).strip()))
-    return out
-
-
-def compare(old_text, new_text):
-    """두 판을 절마다 견준다 — [(절 머리, '같음' · '바뀜' · '새로' · '빠짐', 옛 글, 새 글)]."""
-    old, new = dict(sections(old_text)), dict(sections(new_text))
-    out = []
-    for title, body in sections(new_text):
-        if title not in old:
-            out.append((title, '새로', '', body))
-        else:
-            out.append((title, '같음' if old[title] == body else '바뀜', old[title], body))
-    out += [(title, '빠짐', body, '') for title, body in sections(old_text) if title not in new]
-    return out
 
 
 def read_json(path, default=None):

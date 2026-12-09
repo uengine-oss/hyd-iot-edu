@@ -11,6 +11,7 @@ from app.utils import db as local_db
 from app.utils import docs as D
 from app.utils import graph as GR
 from app.utils.common import Blank, block, call, lead
+from app.utils.extract_actions import check_list      # 학생 기능이 돌려준 목록의 꼴 검사 — 뽑기 · 넣기가 한 벌을 쓴다
 
 TITLE = '지식 후보를 노드에 잇고 검토해 넣은 뒤 역량 질문으로 확인하기'
 EXTRACTED = D.DATA / 'extracted' / 'sop_rows.csv'      # 앞 편(SOP 뽑기)에서 받은 결과
@@ -26,19 +27,18 @@ PICK_KEYS = ('줄', '까닭')
 
 
 def current_rows():
-    """SOP 줄 — 이 폴더에서 다시 뽑은 것(output/)이 있으면 그것, 없으면 앞 편에서 받은 것(data/extracted/)."""
-    path = ROWS_FILE if ROWS_FILE.exists() else EXTRACTED
-    return [r for _, r in D.table(path, ('줄', 'SOP', '항목', '내용', '근거_문장'))]
-
-
-def check_list(value, keys, what, where):
-    if not isinstance(value, list):
-        raise D.Stop([(where, f'{what} 목록(list)을 돌려줘야 해요 — 지금은 {type(value).__name__}')])
-    bad = [(f'{where}의 {i}번째', f'키가 없어요: {", ".join(k for k in keys if k not in item)}')
-           for i, item in enumerate(value, 1) if not isinstance(item, dict) or any(k not in item for k in keys)]
-    if bad:
-        raise D.Stop(bad[:12])
-    return value
+    """SOP 줄 — 이 폴더에서 다시 뽑은 것(output/)이 있으면 그것, 없으면 앞 편에서 받은 것(data/extracted/).
+    다시 뽑은 뒤에 받은 줄에 새 문서가 더해 왔으면(실전반 덧붙임 ZIP을 합친 때) 그 문서의 줄을 말없이 빼고 쓰지 않고 멈춘다."""
+    keys = ('줄', 'SOP', '항목', '내용', '근거_문장')
+    if not ROWS_FILE.exists():
+        return [r for _, r in D.table(EXTRACTED, keys)]
+    rows = [r for _, r in D.table(ROWS_FILE, keys)]
+    came = sorted({r.get('문서_번호', '') for _, r in D.table(EXTRACTED)} - {r.get('문서_번호', '') for r in rows} - {''}) if EXTRACTED.exists() else []
+    if came:
+        raise D.Stop([(D.rel(ROWS_FILE), f'받은 줄(data/extracted/sop_rows.csv)에 있는 문서 {", ".join(came)}의 줄이 이 폴더에서 다시 뽑은 줄(output/sop_rows.csv)에 없어요. '
+                                         f'다시 뽑은 줄이 있으면 그쪽을 먼저 써서예요 — 받은 줄을 그대로 쓰려면 output/sop_rows.csv를 지우고, '
+                                         f'다시 뽑은 줄에 이어 쓰려면 python run.py extract {" ".join(came)}로 그 문서도 이 폴더에서 뽑습니다')])
+    return rows
 
 
 def quotes(rows):
@@ -93,7 +93,29 @@ def stale_reviews(rows):
 
 
 def links_now():
-    return [r for _, r in D.table(LINKS_FILE)] if LINKS_FILE.exists() else []
+    """잇기 결과(output/links.csv) — 없으면 멈춘다. 잇기 없이 고르거나 넣으면 못 이은 이름이 든 줄이 고른 줄에서 빠지고 부품 관계가 생기지 않는다."""
+    if not LINKS_FILE.exists():
+        raise D.Stop([(D.rel(LINKS_FILE), '잇기 결과가 없어요 — 먼저 python run.py link로 매뉴얼의 이름을 그래프의 노드에 잇습니다')])
+    return [r for _, r in D.table(LINKS_FILE)]
+
+
+def links_note(rows, links):
+    """잇기 결과에 지금 SOP 줄에 없는 줄이 있으면 알린다 — 다시 뽑아 줄이 바뀐 뒤 잇기를 다시 하지 않은 때."""
+    now = {r['줄'] for r in rows}
+    gone = sorted({l['줄'] for l in links} - now)
+    if not gone:
+        return []
+    return [block('problems', tone='info', title=f'잇기 결과(output/links.csv)에 지금 SOP 줄에 없는 줄 {len(gone)}개 — 다시 뽑은 뒤라면 python run.py link로 다시 잇습니다',
+                  items=[(g, '지금 SOP 줄에 없음') for g in gone[:12]])]
+
+
+def orphan_reviews(rows):
+    """판정 표에 있지만 그 줄 이름이 지금 SOP 줄에 없는 판정 — [(파일:줄, 까닭)]. 줄 이름이 한 글자만 달라도 그 판정은 쓰이지 않으니 짚어 보인다."""
+    if not REVIEW.exists():
+        return []
+    now = {r['줄'] for r in rows}
+    return [(f'{D.rel(REVIEW)}:{n}', f'줄 「{v["줄"]}」({v.get("판정", "")}) — 지금 SOP 줄에 이 이름의 줄이 없어 이 판정은 쓰이지 않아요')
+            for n, v in D.table(REVIEW, ('줄', '판정', '내용')) if v['줄'] not in now]
 
 
 def prepare_db(args, after_graph=None):
@@ -174,10 +196,13 @@ def link(_):
     return '그래프의 설비 · 부품에 잇기', blocks
 
 
-def pick(_):
-    rows = current_rows()
+def pick(_, rows=None):
+    """볼 줄 고르기 — rows를 주면 그 줄만(고친 판의 다시 뽑기 뒤 새로 뽑힌 줄), 아니면 지금 SOP 줄 전부."""
+    whole = rows is None
+    rows = current_rows() if whole else rows
     ok = quotes(rows)
-    picked = check_list(call('review_pick', 'pick_rows', rows, links_now(), ok), PICK_KEYS, '고른 줄', 'pick_rows')
+    links = links_now()
+    picked = check_list(call('review_pick', 'pick_rows', rows, links, ok), PICK_KEYS, '고른 줄', 'pick_rows')
     D.write_table(PICK_FILE, ['줄', '까닭'], picked)
     by_line = {r['줄']: r for r in rows}
     verdict = {r['줄']: r for r in reviews(rows)}
@@ -200,6 +225,12 @@ def pick(_):
     if stale:
         blocks.append(block('problems', tone='info', title=f'판정 표에 있지만 쓰지 않은 판정 {len(stale)}개 — 판정한 뒤 그 줄의 내용이나 원문이 바뀌었어요. 지금 내용과 원문으로 다시 판정합니다',
                             items=stale))
+    orphans = orphan_reviews(rows) if whole else []
+    if orphans:
+        blocks.append(block('problems', tone='warn', title=f'판정 표에 있지만 지금 SOP 줄에 없는 줄 {len(orphans)}개 — 줄 이름이 sop_rows.csv의 줄 열과 같아야 그 판정이 쓰여요',
+                            items=orphans[:12]))
+    if whole:
+        blocks += links_note(rows, links)
     return '사람이 볼 줄 고르기', blocks
 
 
@@ -218,6 +249,15 @@ def relinked(rows, verdicts, url):
 def load(_):
     rows = current_rows()
     verdicts = reviews(rows)
+    # 넣는 줄은 모두 판정이 있어야 한다 — 판정이 없는 줄을 넣으면 그래프에서 누가 어떻게 보고 넣었는지(출처)가 비고,
+    # 판정 표의 줄 이름이 어긋나 판정이 쓰이지 않은 줄(「않는다」를 되살린 수정 같은)이 뽑힌 글 그대로 들어간다.
+    judged_lines = {v['줄'] for v in verdicts}
+    lacking = [r['줄'] for r in rows if r['줄'] not in judged_lines]
+    if lacking:
+        raise D.Stop([(D.rel(REVIEW), f'판정이 없는 줄 {len(lacking)}개(처음 몇 줄: {", ".join(lacking[:5])}) — 넣는 줄은 모두 판정이 있어야 해요. '
+                                      '고른 줄은 판정을 말해 적고, 고르지 않은 줄은 검토 목록에 안 올랐다는 까닭과 함께 채택으로 적은 뒤 넣습니다. '
+                                      '판정 뒤에 내용이나 원문이 바뀐 줄은 python run.py pick에 「쓰지 않은 판정」으로 보입니다')]
+                     + orphan_reviews(rows)[:6])
     statements = call('load', 'build_statements', rows, relinked(rows, verdicts, GR.endpoint()), verdicts)
     if not isinstance(statements, list) or not all(isinstance(s, (str, tuple)) for s in statements):
         raise D.Stop([('build_statements', '쿼리 글(또는 (쿼리, 값 dict)) 목록을 돌려줘야 해요')])

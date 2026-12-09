@@ -20,14 +20,18 @@ FIRST = ['줄', '문서_번호', '판', '절', '조각_번호', 'SOP', '항목',
 def check_list(value, keys, what, where):
     if not isinstance(value, list):
         raise D.Stop([(where, f'{what} 목록(list)을 돌려줘야 해요 — 지금은 {type(value).__name__}')])
-    bad = []
+    bad, lacking = [], OrderedDict()
     for i, item in enumerate(value, 1):
         if not isinstance(item, dict):
             bad.append((f'{where}의 {i}번째', f'{what} 하나는 dict여야 해요'))
             continue
-        missing = [k for k in keys if k not in item]
+        missing = tuple(k for k in keys if k not in item)
         if missing:
-            bad.append((f'{where}의 {i}번째', f'키가 없어요: {", ".join(missing)}'))
+            lacking.setdefault(missing, []).append(i)
+    for missing, rows in lacking.items():      # 같은 키가 빠진 줄은 한 줄로 — 줄마다 같은 말을 되풀이하면 무엇이 빠졌는지가 묻힌다
+        where_text = (f'{where}의 {rows[0]}번째' if len(rows) == 1 else f'{where}의 {what} {len(value)}개 모두' if len(rows) == len(value)
+                      else f'{where}의 {what} {len(value)}개 가운데 {len(rows)}개(첫 줄 {rows[0]}번째)')
+        bad.append((where_text, f'돌려준 값에 없는 것: {", ".join(missing)} — run.py 맨 위 설명의 「돌려줄 것」과 맞춥니다'))
     if bad:
         raise D.Stop(bad[:12])
     return value
@@ -113,24 +117,42 @@ def session3():
     return out
 
 
+def placed(value, chunks):
+    """학생 extract가 돌려준 줄마다 그 줄을 뽑은 조각의 문서 · 판 · 절을 붙인다.
+    줄의 조각_번호가 넘겨준 조각에 없으면 그 줄을 짚어 멈춘다 — 문서를 모른 채 두면 원문에 있는 근거 문장도 「원문에 없음」으로 보여,
+    LLM이 지어낸 줄처럼 읽힌다(작업/2026-12-08_통합4-실습-새로짜기/판정/가이드부탁_v2n_extract 07단계 첫 뽑기 — 55줄)."""
+    rows = check_list(value, ROW_KEYS + ('조각_번호',), 'SOP 줄', 'extract')
+    by_id = {str(c['조각_번호']): c for c in chunks}
+    bad = []
+    for i, r in enumerate(rows, 1):
+        c = by_id.get(str(r.get('조각_번호')))
+        if c is None:
+            bad.append((f'extract의 {i}번째 줄({r.get("SOP")} {r.get("항목")})',
+                        f'조각_번호 「{r.get("조각_번호")}」인 조각을 넘겨준 적이 없어요 — 줄마다 그 줄을 뽑은 조각의 조각_번호를 그대로 돌려줍니다'))
+            continue
+        for k in ('문서_번호', '판', '절'):
+            if not r.get(k):
+                r[k] = c[k]
+        r['순서'] = str(r.get('순서') or '').strip()
+    if bad:
+        raise D.Stop(bad[:12])
+    return rows
+
+
 def extract(args):
     numbers = tuple(getattr(args, 'documents', None) or ())
     found_chunks = chunks_now(numbers)
-    by_id = {c['조각_번호']: c for c in found_chunks}
     asker = Asker()
-    rows = check_list(call('extract', 'extract', found_chunks, asker), ROW_KEYS, 'SOP 줄', 'extract')
-    for r in rows:
-        c = by_id.get(r.get('조각_번호'))
-        for k in ('문서_번호', '판', '절'):
-            if c and not r.get(k):
-                r[k] = c[k]
-        r['순서'] = str(r.get('순서') or '').strip()
-    rows = numbered(rows)
+    rows = numbered(placed(call('extract', 'extract', found_chunks, asker), found_chunks))
     texts = {}
     for doc in chosen():
         texts[doc['문서_번호']] = doc['글']
+    strange = sorted({str(r.get('문서_번호')) for r in rows if r.get('문서_번호') not in texts})
+    if strange:      # 줄에 적힌 문서가 넣는 문서가 아니면 근거 문장을 견줄 원문이 없다 — 「원문에 없음」으로 두지 않고 멈춘다
+        raise D.Stop([('extract', f'줄에 적힌 문서_번호 「{", ".join(strange)}」는 넣는 문서가 아니에요 — 넣는 문서: {", ".join(texts)}. '
+                                  '문서_번호를 비워 두면 조각의 문서 번호가 붙습니다')])
     for r in rows:
-        ok = D.quoted(r['근거_문장'], texts.get(r.get('문서_번호'), ''))
+        ok = D.quoted(r['근거_문장'], texts[r['문서_번호']])
         r['원문'] = '' if ok is None else ('원문에 있음' if ok else '원문에 없음')
     done = {r.get('문서_번호') for r in rows} | set(numbers)
     base = ROWS_FILE if ROWS_FILE.exists() else EXTRACTED

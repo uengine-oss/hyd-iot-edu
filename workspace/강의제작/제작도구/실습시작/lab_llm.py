@@ -47,13 +47,16 @@ MAX_SENT = 100
 MAX_TOKENS = 4000
 # 보낼 때 터미널에 찍는 줄 — 랩이 configure(announce=…)로 바꾼다(그 랩 학생이 기능 안의 AI를 부르는 이름으로). 바꾸지 않은 랩은 이 글 그대로다
 ANNOUNCE = '수업 모델에 부탁을 보냅니다(요청 해시 {digest}, 이 폴더 기록 {n}번째 · 안내용 상한 {cap}개) — 첫 부탁은 1분쯤 걸릴 수 있습니다.'
+# 키가 없을 때 멈추는 글과 터미널 글에서 LLM 요청을 부르는 낱말 — 랩이 configure(no_key=… · word=…)로 바꾼다. 바꾸지 않은 랩은 이 글 그대로다
+NO_KEY = None
+WORD = '부탁'
 TIMEOUT_S = 180
 MAX_SAME = 2
 EMPTY_REASONS = ('content_filter',)
 CHECK_REQUEST = [{'role': 'user', 'content': '연결 확인입니다. 한 문장으로 답해 주세요.'}]
 
 
-def configure(root, *, project=False, max_tokens=None, announce=None):
+def configure(root, *, project=False, max_tokens=None, announce=None, no_key=None, word=None):
     """새 프로젝트의 제공 도구를 초기화한다. 호출하지 않은 기존 랩의 경로는 유지한다.
 
     app/utils/llm_client.py를 가져온 실행 진입점은 첫 ask/main 전에
@@ -61,10 +64,16 @@ def configure(root, *, project=False, max_tokens=None, announce=None):
     max_tokens를 주면 요청마다 답의 길이 상한을 그 값으로 바꾼다 — 수업 모델은 답을 쓰기 전에 생각하는 몫까지 이 상한에 세므로,
     조각 하나에서 긴 표를 받는 랩은 4,000이면 답이 잘린다(생각하는 몫 3,300토큰 안팎 + 표 1,600토큰 안팎).
     announce를 주면 보낼 때 찍는 줄(ANNOUNCE — {digest} · {n} · {cap} 자리)을 그 글로 바꾼다.
+    no_key를 주면 키가 없을 때 멈추는 글을 그 글로(그 랩 가이드의 키 길 — 완성본 폴더 같은), word를 주면 같은 요청을 다시 쓸 때의 터미널 글에서
+    LLM 요청을 부르는 낱말을 바꾼다(학생이 Codex에 치는 글을 「부탁」이라 부르는 랩은 「요청」으로).
     """
-    global HERE, ENV, RESULT, RECORDS, REQUESTS, MARK, CLIENT_COMMAND, MAX_TOKENS, ANNOUNCE
+    global HERE, ENV, RESULT, RECORDS, REQUESTS, MARK, CLIENT_COMMAND, MAX_TOKENS, ANNOUNCE, NO_KEY, WORD
     if announce is not None:
         ANNOUNCE = announce
+    if no_key is not None:
+        NO_KEY = no_key
+    if word is not None:
+        WORD = word
     if max_tokens is not None:
         MAX_TOKENS = int(max_tokens)
     HERE = Path(root).resolve()
@@ -227,14 +236,16 @@ def ask(request, again=False):
     good = [(p, d) for p, d in same if usable(d)]
     sent_same = [d for _, d in same if d.get('method') == SENT]
     if good and not again:
-        return answer(*good[-1], '같은 부탁의 응답 기록을 씁니다')
+        return answer(*good[-1], f'같은 {WORD}의 응답 기록을 씁니다')
     if len(sent_same) >= MAX_SAME and (again or same):
         if good:
-            return answer(*good[-1], f'같은 부탁은 {MAX_SAME}번까지 보냅니다 — 이미 {len(sent_same)}번 보냈으므로 마지막 응답 기록을 씁니다')
+            return answer(*good[-1], f'같은 {WORD}은 {MAX_SAME}번까지 보냅니다 — 이미 {len(sent_same)}번 보냈으므로 마지막 응답 기록을 씁니다')
         raise Stop(f'같은 부탁을 이미 {len(sent_same)}번 보냈지만 쓸 내용이 있는 답을 받지 못했습니다(기록: {", ".join(p.name for p, _ in same)}). '
                    '더 보내지 않습니다 — 부탁 글이나 조각을 바꿔 다시 보냅니다.')
     if not conf['LLM_API_KEY']:
         path = write_request(digest, messages)
+        if NO_KEY is not None:
+            raise Stop(NO_KEY, 2)
         raise Stop(f'키가 없어 부탁을 보내지 않았습니다. 보낼 글을 {path.relative_to(HERE).as_posix()}에 남겼습니다.\n'
                    f'키 없이 이 한 조각만 받아 보려면: 그 글을 이 폴더를 모르는 채팅에 붙여 보내고, 받은 답을 `{CLIENT_COMMAND} --paste {digest} --model <채팅 화면의 모델 이름>`으로 남긴 뒤 '
                    '같은 코드를 다시 실행합니다.\n'

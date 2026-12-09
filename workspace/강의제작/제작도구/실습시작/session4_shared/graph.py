@@ -129,12 +129,21 @@ def counts(url):
 
 
 def nodes(url):
-    """그래프의 노드 — {레이블: [속성 dict(id 포함)]}. 잇기 기능이 견줄 대상이다."""
-    _, found = rows(url, 'MATCH (n) RETURN labels(n) AS labels, properties(n) AS props')
-    out = {}
+    """그래프의 노드 — {레이블: [속성 dict(id 포함)]}. 잇기 기능이 견줄 대상이다.
+    구성 요소에는 그것을 가진 설비 id를 'asset'에, 설비에는 그 설비 모델 id를 'model'에 더해 준다 — 문서가 쓰이는 설비에만 잇으려면
+    구성 요소가 어느 설비 것인지 알아야 하는데, 속성만으로는 관계(HAS_COMPONENT · HAS_MODEL)가 보이지 않아서다."""
+    _, found = rows(url, 'MATCH (n) RETURN elementId(n) AS key, labels(n) AS labels, properties(n) AS props')
+    out, by_key = {}, {}
     for r in found:
+        by_key[r['key']] = r['props']
         for label in r['labels']:
             out.setdefault(label, []).append(r['props'])
+    for query, field in (('MATCH (a:Asset)-[:HAS_COMPONENT]->(c:Component) RETURN elementId(c) AS key, a.id AS value', 'asset'),
+                         ('MATCH (a:Asset)-[:HAS_MODEL]->(m:Model) RETURN elementId(a) AS key, m.id AS value', 'model')):
+        _, pairs = rows(url, query)
+        for r in pairs:
+            if r['key'] in by_key:
+                by_key[r['key']][field] = r['value']
     return out
 
 

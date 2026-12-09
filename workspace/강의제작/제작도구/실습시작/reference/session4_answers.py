@@ -78,20 +78,28 @@ def piece(doc, title, body, n):
 EXTRACT = '''"""조각마다 LLM에게 SOP를 뽑게 하는 기능 — python run.py extract가 extract(chunks, ask)를 부른다.
 
 한 조각에서 LLM을 두 차례 부른다.
-1. 고르기(pick_prompt.md): 그 문서의 목차와 조각을 보여 주고, 조각에 든 SOP 번호와 같이 읽어야 할 절을 고르게 한다
+1. 같이 읽을 절 고르기(context_prompt.md): 그 문서의 목차와 조각을 보여 주고, 조각에 든 SOP 번호와 같이 읽어야 할 절을 고르게 한다
    — 어느 고장을 다루는지 · 끝났는지 보는 기준이 SOP가 든 절이 아니라 다른 절(원인 · 회복 판정)에 있어서다. 절 번호는 정해 두지 않는다.
 2. 뽑기(extract_prompt.md): SOP마다 따로, 항목마다 뜻 + 3회차 SOP 표의 첫 SOP(본보기) + 조각 + 고른 절을 보내 그 SOP 하나만 항목대로 받는다
    — 한 번에 SOP 넷을 받으면 답이 길이 상한에서 잘린다.
 조각에 '뽑음': False가 붙어 오면 그 조각에서는 뽑지 않고 목차와 같이 읽을 절로만 쓴다(바뀐 곳만 다시 뽑을 때).
 LLM에게는 JSON 키를 영어로 받고 돌려줄 때 run.py의 이름으로 바꾼다 — 한글 키는 가끔 한 글자가 한자로 바뀌어 온다.
+근거 문장이 어느 절에서 왔는지(근거_절)는 LLM에게 묻지 않고, 근거 문장을 그 문서의 조각 글에서 찾아 그 조각의 절을 적는다 — LLM은 절 이름 대신 SOP 제목을 적는 일이 잦다.
 """
 import csv
 import json
+import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parents[1] / 'data'
-KEYS = {'sop': 'SOP', 'item': '항목', 'step': '순서', 'content': '내용', 'quote': '근거_문장', 'section': '근거_절'}
+KEYS = {'sop': 'SOP', 'item': '항목', 'step': '순서', 'content': '내용', 'quote': '근거_문장'}
+
+
+def squash(text):
+    """견줄 꼴 — 줄머리 표시(#, 1., -, |)와 띄어쓰기를 걷는다(근거 문장이 어느 조각 글에 있는지 볼 때)."""
+    text = re.sub(r'(?m)^\\s*(#+|\\d+\\.|-|\\|)\\s*', '', str(text))
+    return re.sub(r'\\s+', '', text.replace('|', ''))
 
 
 def example():
@@ -109,7 +117,7 @@ def plain(title):
 
 
 def extract(chunks, ask):
-    pick_rule = (HERE / 'pick_prompt.md').read_text(encoding='utf-8')
+    context_rule = (HERE / 'context_prompt.md').read_text(encoding='utf-8')
     rule = (HERE / 'extract_prompt.md').read_text(encoding='utf-8')
     sample = example()
     rows = []
@@ -119,7 +127,7 @@ def extract(chunks, ask):
         same_doc = [c for c in chunks if c['문서_번호'] == chunk['문서_번호'] and c['판'] == chunk['판']]
         by_title = {plain(c['절']): c for c in same_doc}
         toc = '\\n'.join('- ' + c['절'] for c in same_doc)
-        picked = json_part(ask(pick_rule + '\\n\\n## 목차\\n' + toc + '\\n\\n## 조각\\n' + chunk['글']), '{', '}')
+        picked = json_part(ask(context_rule + '\\n\\n## 목차\\n' + toc + '\\n\\n## 조각\\n' + chunk['글']), '{', '}')
         sops = [str(s) for s in picked.get('sops') or []]
         unknown = [s for s in sops if s not in chunk['글']]
         titles = [plain(t) for t in picked.get('sections') or []]
@@ -138,6 +146,9 @@ def extract(chunks, ask):
                 raise ValueError(f"{chunk['조각_번호']}: {sop}를 뽑아 달라고 했는데 그 SOP의 줄이 답에 없어요")
             for row in got:
                 row['조각_번호'] = chunk['조각_번호']
+                quote = squash(row['근거_문장'])
+                home = [c for c in same_doc if quote and quote in squash(c['글'])]
+                row['근거_절'] = home[0]['절'] if home else ''
                 rows.append(row)
     return rows
 
@@ -153,7 +164,7 @@ def json_part(reply, opener, closer):
     return json.loads(text[start:end + 1])
 '''
 
-PICK_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기기 전에, 같이 읽어야 할 절을 고르는 일을 한다. 아래는 매뉴얼 한 편의 목차와 그 가운데 한 조각이다.
+CONTEXT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기기 전에, 같이 읽어야 할 절을 고르는 일을 한다. 아래는 매뉴얼 한 편의 목차와 그 가운데 한 조각이다.
 
 1. 조각에 든 SOP(「SOP-」로 시작하는 번호가 붙은 절차)의 번호를 모두 적는다. 조각 안에서 다른 SOP를 가리키기만 하는 번호는 넣지 않는다.
 2. 그 SOP들을 항목대로 채우려면 조각과 함께 읽어야 할 다른 절을 목차에서 고른다 — 그 조치가 다루는 고장과 그 고장이 생기는 곳, 없애는 원인,
@@ -166,7 +177,7 @@ JSON 하나로만 답한다: {"sops": ["SOP 번호", …], "sections": ["목차�
 EXTRACT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기는 일을 한다. 아래 「조각」에 든 SOP 가운데 「뽑을 SOP」 하나만, 항목 하나에 한 줄씩 JSON 목록으로 답한다.
 JSON 말고 다른 글은 쓰지 않는다.
 
-줄 하나: {"sop": SOP 번호, "item": 항목 이름, "step": 수행_단계일 때만 몇째 단계(그 밖은 ""), "content": 그 항목의 값, "quote": 그 내용이 나온 원문 문장, "section": 그 근거 문장이 든 절}
+줄 하나: {"sop": SOP 번호, "item": 항목 이름, "step": 수행_단계일 때만 몇째 단계(그 밖은 ""), "content": 그 항목의 값, "quote": 그 내용이 나온 원문 문장}
 
 항목마다 뜻:
 - 이름: SOP 제목
@@ -185,11 +196,11 @@ JSON 말고 다른 글은 쓰지 않는다.
 
 지킬 것:
 - quote는 원문 문장을 글자 그대로 옮긴다. 원문에 없는 것은 지어내지 말고 content를 「매뉴얼에 없음」으로 두고 quote는 비운다.
-- 조각 글에 없는 항목은 「같이 읽을 절」에서 찾는다. 다른 절에서 가져온 근거 문장은 section에 그 절 이름을 적는다.
+- 조각 글에 없는 항목은 「같이 읽을 절」에서 찾아 채운다.
 '''
 
 EXTRACT_FILES = {'source_choice.csv': SOURCE_CHOICE, 'sources.py': SOURCES, 'chunks.py': CHUNKS,
-                 'extract.py': EXTRACT, 'extract_prompt.md': EXTRACT_PROMPT, 'pick_prompt.md': PICK_PROMPT}
+                 'extract.py': EXTRACT, 'extract_prompt.md': EXTRACT_PROMPT, 'context_prompt.md': CONTEXT_PROMPT}
 
 
 def extract_files(addon=False):
@@ -223,8 +234,13 @@ LINK = '''"""뽑은 SOP 줄의 설비 · 부품 이름을 그래프의 노드에
 같은 대상 기준: 품번이 적혀 있으면 품번으로 잇고, 없으면 이름을 견준다 — 띄어쓰기와 뒤에 붙은 수량 · 규격(숫자부터)은 표기 차이로 보고,
 괄호 속 종류(고온형 같은)는 다른 부품을 가르므로 남겨 견준다. 이름이 같으면 그 노드에, 한 이름이 다른 이름 안에 들어 있으면 그 노드를 후보로 본다.
 후보가 서로 다른 부품 여럿이라 어느 것인지 못 정하면 잇지 않고 남기고, 그래프에 없는 이름은 새로 세운다.
+설비마다 있는 같은 구성 요소는 그 문서를 쓰는 설비에만 잇는다 — 어느 모델 설비에 쓰는 문서인지는 문서 목록(data/document_list.csv)의 적용_모델이 안다.
 """
+import csv
 import re
+from pathlib import Path
+
+REGISTER = Path(__file__).resolve().parents[2] / 'data' / 'document_list.csv'
 
 SLOTS = {'구성_요소': 'Component', '준비사항': 'Part'}      # 어느 항목의 이름을 어느 레이블에 잇나
 PART_NO = re.compile(r'\\bP-[A-Z0-9-]+\\b')
@@ -245,7 +261,15 @@ def candidates(name, nodes):
     return near, '이름'
 
 
+def scope():
+    """{문서 번호: 적용 모델} — 문서 목록의 적용_모델."""
+    lines = [l for l in REGISTER.read_text(encoding='utf-8-sig').splitlines() if not l.startswith('#')]
+    return {r['문서_번호']: r['적용_모델'] for r in csv.DictReader(lines) if r.get('적용_모델')}
+
+
 def link_rows(rows, graph):
+    models = scope()
+    model_of = {a['id']: a.get('model') for a in graph.get('Asset', [])}
     out = []
     for row in rows:
         label = SLOTS.get(row['항목'])
@@ -253,6 +277,8 @@ def link_rows(rows, graph):
         if not label or not name or name.startswith('매뉴얼에 없음'):
             continue
         nodes = graph.get(label, [])
+        if label == 'Component' and row.get('문서_번호') in models:      # 그 문서를 쓰는 모델의 설비에 든 구성 요소만
+            nodes = [n for n in nodes if model_of.get(n.get('asset')) == models[row['문서_번호']]]
         number = PART_NO.search(name)
         if number and label == 'Part':
             hit = [n for n in nodes if n.get('partNo') == number.group(0)]
@@ -314,7 +340,7 @@ LOAD = '''"""판정을 거친 SOP 줄을 그래프에 넣는 쿼리를 짓는 �
 
 넣을 모양(3회차에 배운 모양): 고장(FailureMode) -완화된다 · 근본 해결된다 · 예방된다(MITIGATED_BY · REMEDIED_BY · PREVENTED_BY)-> 조치 방법(Procedure),
 조치 방법 -HAS_STEP-> 순서를 단 작업 단계(Step), 조치 방법 -HAS_CRITERION-> 그 밖의 항목(Criterion — 항목 이름을 slot에), 고장 -OCCURS_IN-> 구성 요소,
-조치 방법 -NEEDS_PART-> 부품. 작업 단계 · 항목에는 근거 문장 · 문서 · 판 · 절과 판정 기록을 붙인다.
+조치 방법 -NEEDS_PART-> 부품. 작업 단계 · 항목에는 근거 문장 · 문서 · 판 · 절과 판정 기록(판정 · 까닭 · 판정한 사람 · 때)을 붙인다.
 같은 것 기준: 고장은 이름, 조치 방법은 SOP 번호, 작업 단계는 SOP 번호 + 몇 번째 단계 — MERGE라 고쳐서 다시 넣어도 늘지 않는다.
 뺄 것: 판정 표에서 제외 · 보류인 줄. 수정인 줄은 고친 내용으로 넣는다.
 """
@@ -343,7 +369,7 @@ def build_statements(rows, links, reviews):
         kind = KIND.get(first('완화_근본'))
         for row, v in items:
             prov = {'evidence': row['근거_문장'], 'section': row.get('근거_절') or row.get('절', ''), 'doc': row.get('문서_번호', ''), 'rev': row.get('판', ''),
-                    'verdict': v.get('판정', '채택'), 'reviewer': v.get('판정한_사람', ''), 'reviewedAt': v.get('판정한_때', ''), 'line': row['줄']}
+                    'verdict': v.get('판정', ''), 'reason': v.get('까닭', ''), 'reviewer': v.get('판정한_사람', ''), 'reviewedAt': v.get('판정한_때', ''), 'line': row['줄']}
             if row['항목'] == '적용_대상' and kind and not row['내용'].startswith('매뉴얼에 없음'):
                 out.append((f'MERGE (f:FailureMode {{id: $name}}) SET f.name = $name WITH f MATCH (p:Procedure {{id: $sop}}) MERGE (f)-[r:{kind}]->(p) SET r += $prov',
                             {'name': row['내용'], 'sop': sop, 'prov': prov}))
@@ -389,9 +415,11 @@ MATCH (p:Procedure)-[:NEEDS_PART]->(n:Part)
 WHERE p.name CONTAINS '2,000 h'
 RETURN p.sopId AS SOP, n.name AS 부품, n.id AS 노드;
 
-// 질문 5 — 주 펌프를 분해 점검하기 전에 확인할 것
-MATCH (p:Procedure)-[:HAS_CRITERION]->(c:Criterion {slot: '안전_조건'})
-WHERE p.name CONTAINS '8,000 h'
+// 질문 5 — 주 펌프를 분해 점검하기 전에 확인할 것: 작업 단계에 분해 점검이 든 조치의 안전 조건
+MATCH (p:Procedure)-[:HAS_STEP]->(s:Step)
+WHERE s.text CONTAINS '분해'
+WITH DISTINCT p
+MATCH (p)-[:HAS_CRITERION]->(c:Criterion {slot: '안전_조건'})
 RETURN p.sopId AS SOP, c.text AS 내용, c.evidence AS 근거, c.doc + ' ' + c.rev + '판 · ' + c.section AS 출처;
 
 // 질문 6 — 정기 점검을 마친 뒤 끝났다고 보는 기준: 고장을 미리 막는(예방) 조치의 완료 확인 기준
@@ -445,22 +473,17 @@ def update_files():
 
 
 # ───────────────────────────── 실전반 덧붙임 강사 판(덧붙임 ZIP을 합친 뒤 — 강사 참조 시험 · 완성본이 쓴다) ─────────────────────────────
-# VS Code 2 덧붙임: 모델 전체에 쓰는 문서의 조치 방법을 설비 모델에도 잇는다(APPLIES_TO). 어느 문서를 어느 모델에 잇는지는 사람이 문서를 보고 파일에 적는다.
-MODEL_SCOPE = '''# 모델 전체에 쓰는 문서 하나마다 한 줄 — 문서_번호 · 모델: 그 문서를 쓰는 설비 모델(그래프의 설비 모델 id) · 까닭
-문서_번호,모델,까닭
-HX-45,HPP-45B,첫머리 적용 범위에 HPP-45B 모델의 유압 파워팩에 쓴다고 적혀 있다
-'''
+# VS Code 2 덧붙임: 조치 방법을 그 문서의 적용 모델(문서 목록)에도 잇는다(APPLIES_TO) — 같은 모델 설비가 나중에 들어와도 다시 넣지 않고 모델을 따라 찾는다.
 SCOPE_READ = '''
 
+
 def model_scope():
-    """model_scope.csv — {문서 번호: 모델 id}. 모델 전체에 쓰는 문서의 조치 방법은 그 설비 모델에도 잇는다."""
+    """문서 목록(data/document_list.csv)의 적용_모델 — {문서 번호: 모델 id}."""
     import csv
     from pathlib import Path
-    path = Path(__file__).resolve().parent / 'model_scope.csv'
-    if not path.exists():
-        return {}
+    path = Path(__file__).resolve().parents[2] / 'data' / 'document_list.csv'
     lines = [l for l in path.read_text(encoding='utf-8-sig').splitlines() if not l.startswith('#')]
-    return {r['문서_번호']: r['모델'] for r in csv.DictReader(lines)}
+    return {r['문서_번호']: r['적용_모델'] for r in csv.DictReader(lines) if r.get('적용_모델')}
 '''
 SCOPE_LINK = """    scope = model_scope()
     for sop, items in sops.items():
@@ -483,7 +506,7 @@ ORDER BY 설비, SOP;
 
 def load_addon_files():
     """VS Code 2 실전반 덧붙임까지 마친 강사 판 — 통합반 강사 판에 모델 잇기 · 질문 7을 더한 것."""
-    return {**load_files(), 'model_scope.csv': MODEL_SCOPE, 'load.py': LOAD_MODEL, 'questions.cypher': QUESTIONS + QUESTION_MODEL}
+    return {**load_files(), 'load.py': LOAD_MODEL, 'questions.cypher': QUESTIONS + QUESTION_MODEL}
 
 
 # VS Code 3 덧붙임: 문서 관리 대장에서 폐기된 문서에서 온 조치 방법 · 작업 단계 · 항목은 지우지 않고 표시만 하고, 질문은 표시된 것을 빼고 답한다.
@@ -510,7 +533,7 @@ QUESTIONS_RETIRE = (QUESTIONS
     .replace("WHERE p.name CONTAINS '팬 최대 운전'\n", f"WHERE p.name CONTAINS '팬 최대 운전' AND {LIVE}\n")
     .replace("WHERE p.name CONTAINS '쿨러 핀 세척' AND", f"WHERE p.name CONTAINS '쿨러 핀 세척' AND {LIVE} AND")
     .replace("WHERE p.name CONTAINS '2,000 h'\n", f"WHERE p.name CONTAINS '2,000 h' AND {LIVE}\n")
-    .replace("WHERE p.name CONTAINS '8,000 h'\n", f"WHERE p.name CONTAINS '8,000 h' AND {LIVE}\n")
+    .replace("WITH DISTINCT p\n", f"WITH DISTINCT p WHERE {LIVE}\n")
     .replace("WHERE NOT c.text STARTS WITH '매뉴얼에 없음'\n", f"WHERE NOT c.text STARTS WITH '매뉴얼에 없음' AND {LIVE}\n"))
 assert QUESTIONS_RETIRE.count(LIVE) == 6
 
