@@ -5,7 +5,7 @@
     status [--자세히]                  열린 작업 폴더와, 로컬 작업 자료와 workspace 끝의 차이(개수만 — --자세히면 갈래마다 파일 20개까지)
     commit "메시지" [main 경로 …] [--만 workspace 경로 … | --만 --파일 <목록>]
                                       workspace = 지금 모습 그대로(--만이면 준 경로만), main = 준 경로만. origin이 앞서면 멈춘다.
-                                      지침 · .claude · CLAUDE.md · AGENTS.md · workspace/README.md가 바뀌면 재편검사 오류 0일 때만 붙는다
+                                      규칙 문서(지침 · 의뢰 틀 · .claude · CLAUDE.md · AGENTS.md · README · 남은일)가 바뀌면 가리킴검사 오류 0일 때만 붙는다
     push                              origin에 없는 두 브랜치 커밋마다 키 검사 0일 때만 push, 끝에 이력 크기(7 GB 넘으면 경고)
     pull                              origin/workspace를 받아 제자리에 푼다. 이 PC가 손대지 않은 파일만 원격 판으로 바꾸고, 이 PC 판(미커밋 ·
                                       올리지 않은 커밋)은 디스크에 둔다 — 갈라졌으면 로컬 끝을 origin으로 옮기고 그 커밋 파일은 다음 commit에 들어간다.
@@ -13,13 +13,13 @@
                                       같은 줄을 고쳤거나 글 파일이 아니면 아무것도 쓰지 않고 멈춘다
     세션 [--훅]                         세션 시작 훅(--훅이면 훅이 stdin으로 준 JSON을 읽는다): 다시 연 세션은 그 세션이 고친 작업 폴더만,
                                       새 세션은 STALE_DAYS일 안에 바뀐 작업 폴더 이름만 보이고 나머지는 개수 한 줄 · origin보다 뒤처졌는지
-    자가시험                            사용자 기준의 넣은 자리 표시 검사를 일부러 깨뜨린 기록으로 시험한다
+    자가시험                            기록 고쳐 쓰기 검사를 일부러 깨뜨린 기록으로, 스펙 · 기록 틀이 없는 문서 · 규칙 번호를 가리키지 않는지 시험한다
     정리 [--실행]                       스펙.md 「상태: 끝」 작업 폴더를 지운다(--실행 없으면 목록만). 같은 이름의 연습 폴더와 그 안 랩 DB 연결 파일이
                                       가리키는 컨테이너(라벨 hyd.practice.id)도 익명 볼륨째 함께 지운다. 폴더 밖의 문서가 그 작업 폴더나 연습 폴더를
-                                      가리키거나 기록.md 「사용자 기준」 항목의 넣은 자리 표시(`[→ <지침 자리>]` · `[→ 이 작업만]`)가 없거나 없는 규칙 번호를 대면 지우지 않는다. 상태 줄 꼴이 틀린 폴더가 하나라도 있으면 아무것도 지우지 않고 그 목록으로 실패한다
+                                      가리키면 지우지 않는다. 상태 줄 꼴이 틀린 폴더가 하나라도 있으면 아무것도 지우지 않고 그 목록으로 실패한다
 - 작업 폴더: 작업/<날짜>_<제목>/와 근거/<날짜>_<제목>/(클라우드) 모두. 스펙.md에 `상태: 진행|중단|끝` 줄이 있어야 한다(STATES).
   commit은 열린 작업 폴더의 기록.md에 `## 지금`이 둘 이상이거나, `~~` 취소선 항목이 남았거나, 「지금」 절이 NOW_WARN자를 넘으면 경고한다(기록은 고쳐 쓰고,
-  끝낸 경위는 `## 지난 길`로 옮긴다 — hyd-task 1절).
+  끝낸 경위는 `## 지난 길`로 옮긴다 — 일하는방식 「함께 지킬 것」).
 - 연습 폴더: 학생 AI가 저장소 규칙 파일을 읽지 않게 저장소 밖에 두는 학생 경로 시험 자리 PRACTICE(CLAUDE.md 1절). 작업 하나가 만드는 연습 폴더는
   PRACTICE/<작업 폴더 이름>/ 아래에 둔다 — 리허설 준비 · 장난감 시험 · 계정 채팅 시험이 task_of로 그 자리를 잡고, 정리가 작업 폴더와 함께 지운다.
 - 받기(새 PC, main을 clone한 폴더에서, Git Bash): `git fetch origin workspace` → `git show origin/workspace:workspace/동기화.py > 동기화.py` →
@@ -48,9 +48,7 @@ def _toplevel():
 ROOT = _toplevel()
 BRANCH = "workspace"
 SCAN = ROOT / "workspace" / "secret_scan.py"
-RULES_CHECK = ROOT / "workspace" / "강의제작" / "제작도구" / "검사" / "재편검사.py"
-RULE_DOCS = ("workspace/강의제작/지침/", ".claude/")   # 이 아래가 바뀌면 커밋 때 재편검사를 돌린다(사실표 · 설계서도 지침 폴더 안)
-RULE_FILES = {"CLAUDE.md", "AGENTS.md", "workspace/README.md"}
+RULES_CHECK = ROOT / "workspace" / "강의제작" / "제작도구" / "검사" / "가리킴검사.py"   # 커밋에 든 경로를 받아, 규칙 문서가 들었으면 끊긴 가리킴을 잰다(어느 문서를 재는지는 그 도구가 정한다)
 SIZE_LIMIT = 7_000_000_000
 VIDEO_DIR = "workspace/강의제작/산출물/영상/"
 WORK = ROOT / "작업"
@@ -68,7 +66,6 @@ OLD_VERSION = re.compile(r"(?:[_-]v\d+|[_-]\d{8}|[_ -]?사본\d*| \(\d+\))$", re
 STATES = ("진행", "중단", "끝")
 STALE_DAYS = 3
 NOW_WARN = 5000   # 기록.md 「지금」 절이 이보다 길면 경고만 한다 — 갈래 카드에 지난 경위가 쌓였다는 신호(맞춰야 할 숫자가 아니다)
-CRIT_MARK = re.compile(r"\[→ [^\]]+\]")   # 기록.md 「사용자 기준」 항목의 넣은 자리 표시 — `[→ 공통 C-6]` · `[→ 이 작업만]`(hyd-task 0-8 · 6절)
 HOOK_STATE = ROOT / "작업" / "_훅"   # guide_gate.py가 세션마다 고친 작업 폴더를 적는 자리(<세션>__main.json의 「편집」)
 SPEC = """# {title}
 
@@ -76,20 +73,15 @@ SPEC = """# {title}
 - 상태는 `진행` · `중단` · `끝` 셋 가운데 하나다. 일이 끝나면 「끝」으로 바꾸고 `<py> workspace/동기화.py 정리 --실행`으로 이 폴더를 지운다(클라우드는 지운 것을 커밋한다).
 
 ## 의도
-(왜 · 누구에게 무엇이 좋아지나)
+(무엇을 왜 — 누가 무엇을 보고 무엇이 좋아지나)
 
 ## 편 카드
-- 무엇: (과정 · 회차 · 편이나 조각, 하는 것 · 빼는 것과 까닭)
-- 재료: (원자료와 다시 쓸 판 — 확정 판 · 음성 캐시 · 녹화 원본 · 구운 장 토막 · 쉼넣기 계획)
-- 목표: (목표 길이 · 확정받을 것 · 끝의 모양)
-- 다시 만들기: (편 전체를 다시 찍기 · 처음부터 다시 쓰기 · 음성 통째로 다시 사기 — 안 하면 「안 함」, 하면 공통 C-6 아래 칸을 해 본 결과와 사용자 승인 원문)
+- 무엇: (과정 · 회차 · 편, 하는 것 · 빼는 것과 까닭)
+- 재료: (다시 쓸 판 — 확정 판 · 산 음성 · 녹화 조각 · 장 토막. 자리는 일하는방식 「길」)
+- 끝의 모양: (사용자가 무엇을 보고 OK하면 끝인가)
 
 ## 읽을 문서
-- 일 문서: (workspace/README.md 색인에서 고른 일 문서 — 덱 → 대본 → 영상처럼 단계가 이어지면 단계마다 하나 — 와 촬영이면 촬영/README.md와 그 도구의 촬영준비)
-- 본보기: (workspace/강의제작/지침/본보기.md에서 이 일과 같은 종류의 장 · 편 — 만들기 전에 끝까지 읽는다)
-
-## 인수 조건
-(그 문서의 인수 조건에서 이번에 판정할 규칙 · 행과 판정 방법)
+- workspace/강의제작/지침/일하는방식.md · 교재기준.md와 그 일 문서(일하는방식 「어디에 무엇이 있나」), 본보기.md의 같은 종류 줄
 """
 LOG = """# {title} — 기록
 
@@ -103,16 +95,12 @@ LOG = """# {title} — 기록
 - 기다리는 것: (사용자 답 · 다른 세션 결과 — 없으면 없음)
 - 정한 것: (지금도 유효한 결정과 그 까닭 — 이어받는 세션이 뒤집지 않게)
 - 실패한 시도 · 피할 것: (해 봤는데 안 된 길과 까닭 — 없으면 없음)
-- 꼭 지킬 것: (이 갈래가 놓치면 안 되는 사용자 원문 몇 줄 — 나머지는 「사용자 기준」)
 
-## 사용자 기준
-(이 작업에서 사용자가 준 기준의 원문을 항목마다 `- ` 한 줄로. 다른 회차 · 다른 일에도 해당하면 그 턴에 지침 · hyd-task 제자리에 넣고 항목 끝에 `[→ <넣은 자리>]`, 이 작업에만 해당하면 `[→ 이 작업만]`을 붙인다 — 번호 목록 · 표 줄 · 하위 항목도 항목으로 읽는다. 표시 없는 항목이 남으면 commit이 경고하고(최근 바뀐 기록만) 정리가 이 폴더를 지우지 않는다. 작업자 · 검토자 의뢰서에 이 절을 붙인다)
+## 사용자 원문
+(이 일에서 사용자가 한 말을 원문 그대로 적는다. 짚은 말은 그 자리를 고치는 재료다. 규칙 문서로 올리는 것은 모든 회차의 기본값이 바뀌는 결정뿐이고, 올릴 때는 덧붙이지 않고 그 문단을 새로 쓴다(일하는방식 「함께 지킬 것」). 다른 세션 · 서브에이전트에 사용자 말을 전할 때는 이 원문을 그대로 붙인다)
 
 ## 확정 장부
 (사용자가 실물을 보고 확정한 것만: 원문 · 날짜 · 판)
-
-## 조각 메모
-(첫 조각 전의 이름표와, 닫힌 조각마다 다음 조각이 받을 것만 — hyd-task 3-1)
 
 ## 남은 일
 (끝낸 줄은 지운다)
@@ -384,7 +372,7 @@ def task_line(t):
     days = age_days(t)
     if days <= STALE_DAYS:
         return f"{t.parent.name}/{t.name} · 상태 {state(t)}"
-    return f"{t.parent.name}/{t.name} · 상태 {state(t)} · 오래됨 {days:.0f}일 — 닫을지 정한다(hyd-task 1절)\n    지금: {now_line(t)}"
+    return f"{t.parent.name}/{t.name} · 상태 {state(t)} · 오래됨 {days:.0f}일 — 맡은 세션이 닫을지(끝) · 멈출지(중단) 정한다\n    지금: {now_line(t)}"
 
 
 def now_section(lines):
@@ -396,78 +384,27 @@ def now_section(lines):
     return i + 1, sum(len(l) + 1 for l in lines[i + 1:end])
 
 
-CRIT_ITEM = re.compile(r"\s*(?:[-*]|\d+[.)])\s+")   # 「사용자 기준」 항목 줄: `- ` · `* ` · `1.` · `1)` (들여 쓴 하위 항목도 항목이다)
-CRIT_RULE = re.compile(r"\b([CSDVLKPB]-\d+)\b")       # 표시가 대는 지침 규칙 번호(공통 C · 대본 S · 덱 D · 영상 V · 실라버스 L · 코딩랩 K · 가이드 P · 배포 B)
-
-
-def rule_ids():
-    """지침에 있는 규칙 번호 {"C-6", …} — 표시가 대는 번호가 실제로 있는지 볼 때 쓴다."""
-    return {m for f in (ROOT / "workspace/강의제작/지침").glob("*.md") for m in re.findall(r"\*\*([A-Z]-\d+)\.", f.read_text(encoding="utf-8"))}
-
-
-def unplaced_criteria(lines, ids=None):
-    """기록.md 줄들의 「## 사용자 기준」 절에서 넣은 자리 표시가 잘못된 항목 [(줄, 앞머리, 까닭)].
-    항목은 `- ` · `* ` · 번호 목록 줄(들여 쓴 하위 항목 포함)과 표의 데이터 줄이고, 그 아래 들여 쓴 이음 줄은 그 항목에 붙는다.
-    까닭은 셋이다: 표시(`[→ <자리>]` · `[→ 이 작업만]`)가 없다 · 표시가 대는 규칙 번호가 지침에 없다 · 항목으로 읽을 수 없는 줄이다.
-    빈 줄 · `#` 소제목 · 괄호로 여는 틀 안내 줄 · 표 머리 줄은 항목이 아니다."""
-    ids = rule_ids() if ids is None else ids
-    out, cur, inside = [], None, False
-    def close():
-        if not cur:
-            return
-        marks = CRIT_MARK.findall(cur["text"])
-        if not marks:
-            out.append((cur["line"], cur["head"], "넣은 자리 표시 없음"))
-        for rid in sorted({r for m in marks for r in CRIT_RULE.findall(m)} - ids):
-            out.append((cur["line"], cur["head"], f"표시가 대는 {rid}가 지침에 없음"))
-    for i, l in enumerate(lines, 1):
-        if l.startswith("## "):
-            close(); cur = None
-            inside = bool(re.match(r"##\s*사용자 기준(?!\S)", l))
-            continue
-        if not inside:
-            continue
-        st = l.strip()
-        if not st or st.startswith("#") or st.startswith("("):
-            close(); cur = None
-        elif st.startswith("|"):
-            if re.match(r"\|[\s:|-]+\|?$", st):          # 표 구분 줄 — 바로 앞 줄은 표 머리라 항목에서 뺀다
-                if cur and cur.get("table") and cur["line"] == i - 1:
-                    cur = None
-                continue
-            close(); cur = {"line": i, "head": st[:48], "text": st, "table": True}
-        elif CRIT_ITEM.match(l):
-            close(); cur = {"line": i, "head": CRIT_ITEM.sub("", l, count=1)[:48], "text": l}
-        elif cur and l[:1] in (" ", "\t"):
-            cur["text"] += "\n" + l
-        else:
-            close(); cur = None
-            out.append((i, st[:48], "항목으로 읽을 수 없는 줄 — `- `로 시작하는 한 줄로 쓴다"))
-    close()
+def record_problems(lines):
+    """기록.md 줄들의 고쳐 쓰기 위반 [(줄, 까닭)]: `## 지금` 절이 둘 이상 · `~~` 취소선이 남음 · 「지금」이 NOW_WARN자를 넘음."""
+    out = []
+    now = [i for i, l in enumerate(lines, 1) if re.match(r"##\s*지금(?!\S)", l)]
+    if len(now) > 1:
+        out.append((now[0], f"`## 지금` 절이 {len(now)}개({','.join(map(str, now))}줄) — 하나로 다시 쓴다"))
+    out += [(i, "`~~` 취소선 항목 — 끝낸 줄은 지운다") for i, l in enumerate(lines, 1) if re.search(r"~~[^~]+~~", l)]
+    sec = now_section(lines)
+    if sec and sec[1] > NOW_WARN:
+        out.append((sec[0], f"「지금」 절이 {sec[1]:,}자 — 갈래 카드에는 지금 상태만 두고 끝낸 경위는 `## 지난 길`로 옮긴다"))
     return out
 
 
 def log_warnings():
-    """열린 작업 폴더 기록.md의 고쳐 쓰기 위반: `## 지금` 절이 둘 이상 · `~~` 취소선이 남음 · 「지금」이 NOW_WARN자를 넘음. [(파일:줄, 까닭)]."""
-    out, ids = [], rule_ids()
+    """열린 작업 폴더 기록.md의 고쳐 쓰기 위반 [(파일:줄, 까닭)] — commit이 경고만 한다."""
+    out = []
     for t in tasks():
         f = t / "기록.md"
-        if not f.is_file():
-            continue
-        lines = f.read_text(encoding="utf-8").splitlines()
-        rel = f.relative_to(ROOT).as_posix()
-        now = [i for i, l in enumerate(lines, 1) if re.match(r"##\s*지금(?!\S)", l)]
-        if len(now) > 1:
-            out.append((f"{rel}:{','.join(map(str, now))}", f"`## 지금` 절이 {len(now)}개 — 하나로 다시 쓴다"))
-        out += [(f"{rel}:{i}", "`~~` 취소선 항목 — 끝낸 줄은 지운다") for i, l in enumerate(lines, 1) if re.search(r"~~[^~]+~~", l)]
-        now = now_section(lines)
-        if now and now[1] > NOW_WARN:
-            out.append((f"{rel}:{now[0]}", f"「지금」 절이 {now[1]:,}자 — 갈래 카드에는 지금 상태만 두고 끝낸 경위는 `## 지난 길`로 옮긴다(hyd-task 1절)"))
-        if time.time() - f.stat().st_mtime < STALE_DAYS * 86400:   # 지금 진행 중인 기록만 — 오래 둔 폴더는 정리가 막는다
-            miss = unplaced_criteria(lines, ids)
-            if miss:
-                kinds = sorted({why.split(" — ")[0] if "읽을 수 없는" in why else ("규칙 번호 없음" if "지침에 없음" in why else why) for _, _, why in miss})
-                out.append((f"{rel}:{miss[0][0]}", f"사용자 기준 {len(miss)}곳({' · '.join(kinds)}) — 다른 회차에도 해당하면 그 턴에 지침 제자리에 넣고 항목 끝에 `[→ <자리>]`, 이 작업에만 해당하면 `[→ 이 작업만]`(hyd-task 0-8). 고치지 않으면 `정리`가 이 폴더를 지우지 않는다"))
+        if f.is_file():
+            rel = f.relative_to(ROOT).as_posix()
+            out += [(f"{rel}:{i}", why) for i, why in record_problems(f.read_text(encoding="utf-8").splitlines())]
     return out
 
 
@@ -567,13 +504,14 @@ def build_tree_only(t, paths, files):
 
 
 def check_rules(old, new):
-    """규칙 문서가 바뀐 커밋이면 재편검사가 오류 0이어야 붙는다 — 모양 · 없는 번호 · 사본 · 끊긴 경로가 브랜치에 올라가지 않게."""
-    names = git("diff-tree", "-r", "--name-only", "-z", old, new).split("\0")
-    if not any(n.startswith(RULE_DOCS) or n in RULE_FILES for n in names):
-        return
-    r = subprocess.run([sys.executable, str(RULES_CHECK)], cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
+    """커밋에 든 경로를 가리킴검사에 넘긴다. 규칙 문서가 들었으면 그 도구가 끊긴 경로 · 지운 문서 · 없는 걸음을 가리키는 줄을 재고, 하나라도 있으면 붙이지 않는다."""
+    names = [n for n in git("diff-tree", "-r", "--name-only", "-z", old, new).split("\0") if n]
+    with tempfile.TemporaryDirectory() as d:
+        listfile = Path(d) / "names"
+        listfile.write_text("\n".join(names) + "\n", encoding="utf-8")
+        r = subprocess.run([sys.executable, str(RULES_CHECK), "--커밋", str(listfile)], cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
     if r.returncode:
-        sys.exit(f"{r.stdout}{r.stderr}\n재편검사에 걸렸다 — 커밋하지 않았다(위 목록을 고친 뒤 다시)")
+        sys.exit(f"{r.stdout}{r.stderr}\n가리킴검사에 걸렸다 — 커밋하지 않았다(위 목록을 고친 뒤 다시)")
 
 
 def repo_size_note():
@@ -600,8 +538,8 @@ def session_note(hook=False):
     다시 연 세션은 그 세션이 고친 작업 폴더만, 새 세션은 STALE_DAYS일 안에 바뀐 폴더 이름만 보이고 나머지는 개수 한 줄로 알린다 —
     남의 오래된 폴더를 열어 보느라 준비에 토큰을 쓰지 않게 한다. 전체 목록은 `status`."""
     ev = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}") if hook else {}
-    print("[세션 시작] 작업 순서는 스킬 hyd-task, 남은 일의 정본은 workspace/강의제작/남은일.md, 읽을 문서는 workspace/README.md 표다.")
-    print("뚫은 길 · 함정 · 바뀐 값은 일을 끝내기 전에 그 문서 자리에 고쳐 쓴다(hyd-task 4절).")
+    print("[세션 시작] 교재 일은 workspace/강의제작/지침/일하는방식.md · 교재기준.md와 그 일 문서(일하는방식 「어디에 무엇이 있나」), 시스템 일은 스킬 hyd-system, 남은 일은 workspace/강의제작/남은일.md다.")
+    print("명령 · 경로 · 함정이 바뀌었으면 일을 끝내기 전에 그 문서의 「길」 · 함정 자리를 고쳐 쓴다.")
     found = tasks()
     mine = set(edited_by(ev.get("session_id"))) if ev.get("source") == "resume" else set()
     rel = {t: t.relative_to(ROOT).as_posix() for t in found}
@@ -615,7 +553,7 @@ def session_note(hook=False):
     rest = [t for t in found if t not in show]
     if rest:
         stale = sum(age_days(t) > STALE_DAYS for t in rest)
-        print(f"그 밖의 작업 폴더 {len(rest)}개(그중 {STALE_DAYS}일 넘게 안 바뀐 것 {stale}개) — 사용자 범위가 그 일이거나 정리할 때만 `status`로 본다(hyd-task 1절)")
+        print(f"그 밖의 작업 폴더 {len(rest)}개(그중 {STALE_DAYS}일 넘게 안 바뀐 것 {stale}개) — 사용자 범위가 그 일이거나 정리할 때만 `status`로 본다")
     try:
         note = behind_note(tip(), fetch_origin())
     except SystemExit as e:                     # git()이 실패를 sys.exit로 낸다 — 시작을 막지 않고 못 본 것을 그대로 알린다
@@ -716,12 +654,6 @@ def clean(run):
         if t not in done:
             print(f"남김 {t.name}(상태 {state(t)})")
     for t in done:
-        log = t / "기록.md"
-        miss = unplaced_criteria(log.read_text(encoding="utf-8").splitlines()) if log.is_file() else []
-        if miss:
-            print(f"못 지움 {t.name} — 사용자 기준 {len(miss)}곳의 넣은 자리 표시가 잘못됐다(다른 일에도 해당하면 지침 제자리에 넣고 `[→ <자리>]`, 아니면 `[→ 이 작업만]` — hyd-task 6절):\n  "
-                  + "\n  ".join(f"기록.md:{i} {why}: {head}" for i, head, why in miss[:12]) + ("\n  …" if len(miss) > 12 else ""))
-            continue
         refs = referrers(t)
         if refs:
             print(f"못 지움 {t.name} — 폴더 밖에서 가리킨다(정본에 쓸 것은 정본 자리로 옮기고 링크를 지운 뒤 다시): " + " · ".join(refs[:10]))
@@ -857,44 +789,23 @@ def pull():
 
 
 def selftest():
-    """unplaced_criteria가 표시 없는 항목(목록 · 번호 · 하위 · 표 줄)과 없는 규칙 번호, 읽을 수 없는 줄을 잡고,
-    표시 있는 항목 · 이음 줄의 표시 · 다른 절 · 틀 안내 · 소제목 · 표 머리는 잡지 않는지 본다. 틀(LOG)이 표시를 안내하는지도 본다."""
-    ids = {"C-6", "S-9", "V-14"}
-    sample = """# 시험 — 기록
-## 지금
-- 판: 이 줄은 사용자 기준 절 밖이라 보지 않는다
-## 사용자 기준
-(틀 안내 줄은 항목이 아니다)
-- 사용자 2026-12-01 「쉽게」 [→ 공통 C-6]
-- 사용자 2026-12-02 「38장 그림 빼」 [→ 이 작업만]
-- 사용자 2026-12-03 「같은 말 되풀이 금지」
-- 사용자 2026-12-04 「길게 이어 말해」
-  이음 줄에 표시 [→ 대본 S-9]
-- 사용자 2026-12-05 「A → B로 바꿔」
-### 3회차에서 받은 것
-1. 번호 목록 항목 [→ 대본 길 5]
-2. 표시 없는 번호 항목
-* 별표 항목 [→ 영상 V-14]
-  - 표시 있는 묶음 아래 표시 없는 하위 항목
-- 없는 규칙 번호 [→ 공통 C-99]
-| 원문 | 자리 |
-|---|---|
-| 「표 줄 표시 있음」 | [→ 이 작업만] |
-| 「표 줄 표시 없음」 | |
-맨 앞에서 시작하는 그냥 글
-## 확정 장부
-- 이 절의 항목은 보지 않는다
-""".splitlines()
-    got = [(i, why.split(" — ")[0]) for i, _, why in unplaced_criteria(sample, ids)]
-    want = [(8, "넣은 자리 표시 없음"), (11, "넣은 자리 표시 없음"), (14, "넣은 자리 표시 없음"), (16, "넣은 자리 표시 없음"),
-            (17, "표시가 대는 C-99가 지침에 없음"), (21, "넣은 자리 표시 없음"), (22, "항목으로 읽을 수 없는 줄")]
+    """record_problems가 「지금」 둘 · 취소선 · 긴 「지금」을 잡고 바른 기록은 지나보내는지, 스펙 · 기록 틀이 지운 문서 이름이나 규칙 번호를 가리키지 않고
+    훅이 요구하는 `## 지난 길`을 갖는지 본다."""
+    good = ["# 시험 — 기록", "## 지금", "### 갈래 — 세션", "- 판: x", "## 사용자 원문", "- 「쉽게」", "## 지난 길", "- 옛 경위"]
+    bad = ["# 시험 — 기록", "## 지금", "- 판: x", "- " + "가" * NOW_WARN, "- ~~끝낸 줄~~", "## 지금", "## 지난 길"]
     fails = []
+    if record_problems(good):
+        fails.append(f"바른 기록을 잡았다: {record_problems(good)}")
+    got = sorted((i, why.split(" — ")[0]) for i, why in record_problems(bad))
+    want = sorted([(2, "`## 지금` 절이 2개(2,6줄)"), (5, "`~~` 취소선 항목"), (2, f"「지금」 절이 {sum(len(l) + 1 for l in bad[2:5]):,}자")])
     if got != want:
         fails.append(f"잡은 것 {got}\n    잡아야 할 것 {want}")
-    if unplaced_criteria(["## 사용자 기준", "- 「x」 [→ ]"], ids) != [(2, "「x」 [→ ]", "넣은 자리 표시 없음")]:
-        fails.append("빈 자리 `[→ ]`를 표시로 받았다")
-    if "[→ 이 작업만]" not in LOG:
-        fails.append("기록 틀(LOG)의 「사용자 기준」 안내가 표시를 말하지 않는다")
+    stale = re.compile(r"공통\.md|대본\.md|영상_(이론|실습)|근거\.md|촬영준비|hyd-task \d|(?<![A-Za-z0-9_-])[CSDVKPBL]-\d+|사용자 기준")
+    for name, text in (("SPEC", SPEC), ("LOG", LOG)):
+        if stale.search(text):
+            fails.append(f"{name} 틀이 지운 문서 · 규칙 번호 · 옛 절 이름을 가리킨다: {stale.search(text)[0]}")
+    if "\n## 지난 길\n" not in LOG or "\n## 지금\n" not in LOG:
+        fails.append("기록 틀에 `## 지금` · `## 지난 길` 절이 없다(훅 · commit 경고가 이 두 줄을 읽는다)")
     print(f"자가시험 3건 · 실패 {len(fails)}" + "".join("\n  " + f for f in fails))
     sys.exit(1 if fails else 0)
 

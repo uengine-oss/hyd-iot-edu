@@ -1,7 +1,7 @@
 """온라인 덱의 판본 연결을 잰다: 원고 · PPTX 장 수, 노트 일치, 대본 [SLIDE] 덮음, 구성.json slide_count · pptx_sha256, 이론 파일별 촬영 안내·본문·구성의 장 범위와 파일 순서.
 언제: 덱 · 대본 · 노트를 고친 뒤 커밋 전, 굽기 전. 읽기만 한다.
 명령: <py> workspace/강의제작/제작도구/검사/판본검사.py <덱키 …(통합3 통합4)>   # 전부 일치면 종료 0, 어긋나면 1
-      이론 덱은 두 반 · 온라인 · 현장 수업이 같이 쓰는 한 벌이라 덱키는 「통합」에 회차를 붙인 꼴 하나다(공통 C-4).
+      이론 덱은 두 반 · 온라인 · 현장 수업이 같이 쓰는 한 벌이라 덱키는 「통합」에 회차를 붙인 꼴 하나다.
 """
 import hashlib, json, posixpath, re, sys, zipfile
 from pathlib import Path
@@ -67,7 +67,7 @@ ok = True
 for k in sys.argv[1:]:
     m = re.fullmatch(r"통합(\d+)", k)
     if not m:
-        sys.exit(f"{k}: 덱키는 통합3 꼴이다 — 이론 덱은 한 벌이라 통합반 이름만 있다(공통 C-4)")
+        sys.exit(f"{k}: 덱키는 통합3 꼴이다 — 이론 덱은 한 벌이라 통합반 이름만 있다")
     n = f"{int(m[1]):02d}"
     md = W / f"제작도구/온라인/decks/integrated/day{n}/통합반_{n}일차.md"; px = W / f"산출물/통합반/이론/{n}회차/통합반_{n}일차.pptx"; sd = W / f"산출물/통합반/이론/{n}회차/대본"; cj = W / f"제작도구/구성/통합반/{n}회차/구성.json"
     t = md.read_text("utf8"); blocks = re.split(r"(?m)^## SLIDE (\d+) — .*$", t); nums = [int(x) for x in blocks[1::2]]

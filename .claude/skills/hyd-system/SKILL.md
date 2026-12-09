@@ -5,7 +5,7 @@ description: "HYD 시스템(포털 · 흐름 엔진 · 에이전트와 스킬 ·
 
 # 시스템 일
 
-작업 순서는 hyd-task를 따르고, 시스템 문서는 `workspace/README.md` 표의 시스템 줄(RUNBOOK · UIUX_PLAN · 재생모드 · ontology)이다. 이 스킬은 `CLAUDE.md` 4 · 5절이 가리키는 시스템 규칙의 정본이다.
+작업 폴더와 올리기는 hyd-task 입구와 `CLAUDE.md` 2절을 따르고, 시스템 문서는 `workspace/README.md` 「시스템 문서」 표(RUNBOOK · UIUX_PLAN · 재생모드 · ontology)다. 이 스킬은 `CLAUDE.md` 4 · 5절이 가리키는 시스템 규칙의 정본이다.
 
 ## 1. 시스템 규칙
 

@@ -1,34 +1,34 @@
-"""일 하나 = `공통.md` 전체 + 그 일 문서 전체를 끝까지 읽어야 그 일의 산출물 · 도구를 고친다. Claude Code 훅이 부른다.
-영상 일은 `영상.md`와 그 종류 문서 하나(이론은 `영상_이론.md`, 실습은 `영상_실습.md` + `촬영/README.md` + 그 도구 촬영준비, 클라우드는 그 도구의 `촬영준비_클라우드.md`도)다.
+"""교재 일 하나 = 두 기둥(`일하는방식.md` · `교재기준.md`) 전체 + 그 일 문서 전체를 끝까지 읽어야 그 일의 산출물 · 도구를 고친다. Claude Code 훅이 부른다.
+일 문서는 경로로 고른다(어느 일에 무엇을 읽는지의 지도는 `일하는방식.md` 「어디에 무엇이 있나」): 이론 · 실습 대본은 `강사말`(실습 대본은 + `영상`), 덱 · PPTX · 구성 · 실라버스는
+`덱과실라버스`(PPTX 노트와 구성은 `강사말`로도), 영상 도구는 `영상`, 웹 VS Code 촬영은 `영상` + `촬영_웹VSCode`, 그 밖의 촬영은 `영상` + `촬영_도구실습`,
+랩은 `코딩랩`, 학생 ZIP · 사진 · 가이드 도구는 `가이드`, 배포 도구는 `배포`.
 언제: settings.json 훅 — SessionStart(compact) `compact`, PostToolUse(Read · Edit · Write) `read`, PreToolUse(Edit · Write · NotebookEdit · Bash · PowerShell · Agent) `gate`.
 명령: <py> .claude/hooks/guide_gate.py selftest
 - 상태: 작업/_훅/<세션>__<에이전트>.json(git 밖). 서브에이전트는 따로 센다. 남이 바꾼 문서 · 요약 뒤에는 다시 읽어야 하고, 요약 뒤에는 이 세션이 편집한 작업 폴더의 스펙 · 기록도 요구한다.
-  기록.md는 `## 지난 길` 줄 앞까지만 요구한다(지난 길은 끝낸 경위라 새 세션이 읽지 않는다 — hyd-task 1절).
+  기록.md는 `## 지난 길` 줄 앞까지만 요구한다(지난 길은 끝낸 경위라 새 세션이 읽지 않는다).
 - 자기 편집: 고치기 전 판을 끝까지 읽은 문서를 Edit · Write로 고치면 고친 판을 다 읽은 것으로 옮긴다(덜 읽었으면 옮기지 않는다).
 - 작업 폴더는 이 PC에서 작업/<날짜>_<제목>/, 클라우드에서 workspace/강의제작/제작도구/근거/<날짜>_<제목>/이다(CLAUDE.md 7절) — 둘 다 같은 꼴로 세고, 상태 · 오래됨은 동기화.py `tasks` · `state` · `STALE_DAYS`와 같은 기준이다.
-- 막는 것: 산출물 · 제작 재료 편집, 직접 부른 덱 · 영상 빌드(`--dry` 등 읽기 전용 제외). 지침 문서 자체 편집 · 셸 변수 · sed · 리다이렉션 쓰기는 막지 않는다.
+- 막는 것: 산출물 · 제작 재료 편집, 직접 부른 덱 · 영상 빌드(`--dry` 등 읽기 전용 제외). 지침 문서 자체 편집 · 시스템 코드 · 셸 변수 · sed · 리다이렉션 쓰기는 막지 않는다.
 """
 import hashlib, json, os, re, subprocess, sys, tempfile, time, unicodedata
 from pathlib import Path
 
 GUIDE = "workspace/강의제작/지침/{}.md"
-COMMON = GUIDE.format("공통")
-SHOOT = "workspace/강의제작/제작도구/촬영/{}/촬영준비.md"
-SHOOT_CLOUD = "workspace/강의제작/제작도구/촬영/{}/촬영준비_클라우드.md"   # 클라우드 세션만 읽는 그 도구의 클라우드 길
-SHOOT_COMMON = "workspace/강의제작/제작도구/촬영/README.md"
-VIDEO, VIDEO_THEORY, VIDEO_PRACTICE = (GUIDE.format(d) for d in ("영상", "영상_이론", "영상_실습"))   # 영상 일 = 영상.md + 그 종류 문서 하나
+BASE = (GUIDE.format("일하는방식"), GUIDE.format("교재기준"))   # 모든 교재 일이 먼저 읽는 두 장 — 둘 다 요구한다
+LINES, DECK, VIDEO, VSCODE, TOOLS, LAB, GUIDES, DELIVER = (GUIDE.format(d) for d in
+    ("강사말", "덱과실라버스", "영상", "촬영_웹VSCode", "촬영_도구실습", "코딩랩", "가이드", "배포"))
 PAST = "## 지난 길"   # 기록.md에서 이 줄부터는 끝낸 경위 — 요구하지 않는다
 TASKS = ("작업", "workspace/강의제작/제작도구/근거")   # 작업 폴더의 부모: 이 PC · 클라우드
 TASK_DOC = re.compile(r"^(?:작업|workspace/강의제작/제작도구/근거)/[^/]+/(스펙|기록)\.md$")
 TASK_DIR = re.compile(r"^((?:작업|workspace/강의제작/제작도구/근거)/\d{4}-\d\d-\d\d_[^/]+)/")
 STATES = ("진행", "중단", "끝")
 STALE_DAYS = 3
-TRACKED = re.compile(r"^(workspace/강의제작/지침/[^/]+\.md|workspace/강의제작/제작도구/촬영/README\.md|workspace/강의제작/제작도구/촬영/[^/]+/촬영준비(_클라우드)?\.md)$|" + TASK_DOC.pattern)
+TRACKED = re.compile(r"^workspace/강의제작/지침/[^/]+\.md$|" + TASK_DOC.pattern)
 RUN = r"(?<![\w.])(?:python\S*|py)[\"']?\s+(?:-\S+\s+)*[\"']?[^\s\"']*"   # 파이썬의 첫 인자로 실행할 때만(이름이 글에 나온 것은 아님)
-BUILD = [(re.compile(RUN + r"deck2pptx\.py"), [GUIDE.format("덱")]), (re.compile(RUN + r"(강의영상|강조표시)\.py"), [VIDEO, VIDEO_THEORY])]
+BUILD = [(re.compile(RUN + r"deck2pptx\.py"), [DECK]), (re.compile(RUN + r"(강의영상|강조표시)\.py"), [VIDEO])]
 READ_ONLY = re.compile(r"(--dry|--check|--help|-h)(\s|$)")
 GUIDE_TOOL = re.compile(r"(학생가이드|build_student_guide|build_전체과정_학생가이드|apply_student_guide|사진)")
-DECK_OR_SCRIPT = (GUIDE.format("덱"), GUIDE.format("대본"))   # PPTX 노트는 대본 일도 고친다 — 둘 중 하나
+DECK_OR_LINES = (DECK, LINES)   # PPTX 노트 · 구성은 대본 일도 고친다 — 둘 중 하나
 
 
 def norm(path, root):
@@ -40,36 +40,33 @@ def norm(path, root):
 
 
 def work_guides(rel, root):
-    """이 경로의 일이 읽을 문서(공통.md 빼고). 한 칸이 튜플이면 그중 하나. 해당 없으면 빈 목록."""
+    """이 경로의 일이 읽을 문서(두 기둥 빼고). 한 칸이 튜플이면 그중 하나. 해당 없으면 빈 목록."""
     lab = re.match(r"(workspace/강의제작/산출물/(?:통합반|실전반)/실습/[^/]+/랩/[^/]+)/(.*)", rel)
     if (rel.endswith("/README.md") and not lab) or rel.startswith("workspace/강의제작/지침/"): return []
     m = re.match(r"workspace/강의제작/제작도구/촬영/([^/]+)/(.*)", rel)
     if m:
-        if GUIDE_TOOL.match(m[2]): return [GUIDE.format("가이드")]
-        shoot = SHOOT.format(m[1])   # 촬영준비가 아직 없는 자리(길 뚫기 · 시간 계수 자료)는 영상 + 영상_실습 + 촬영 README만
-        cloud = SHOOT_CLOUD.format(m[1]) if os.environ.get("CLAUDE_CODE_REMOTE") == "true" else None
-        return [VIDEO, VIDEO_PRACTICE, SHOOT_COMMON] + [d for d in (shoot, cloud) if d and (Path(root) / d).exists()]
-    if rel.startswith("workspace/강의제작/산출물/실라버스/"): return [GUIDE.format("실라버스")]
-    if rel.startswith("workspace/강의제작/산출물/영상/"): return [VIDEO]   # 영상 상태 · 넘기기(V-7 · 길 19)는 영상.md
-    if rel.startswith("workspace/강의제작/제작도구/기존제작/tools/video/"): return [VIDEO, VIDEO_THEORY]
+        if GUIDE_TOOL.match(m[2]): return [GUIDES]
+        return [VIDEO, VSCODE if m[1] == "vscode" else TOOLS]
+    if rel.startswith("workspace/강의제작/산출물/실라버스/"): return [DECK]
+    if rel.startswith(("workspace/강의제작/산출물/영상/", "workspace/강의제작/제작도구/기존제작/tools/video/")): return [VIDEO]
     m = re.match(r"workspace/강의제작/산출물/(통합반|실전반)/([^/]+)/", rel)
     if m:
-        if m[2] == "이론": return [GUIDE.format("대본") if "/대본/" in rel else DECK_OR_SCRIPT]
+        if m[2] == "이론": return [LINES if "/대본/" in rel else DECK_OR_LINES]
         if m[2] == "실습":
-            if "/대본/" in rel: return [VIDEO, VIDEO_PRACTICE]
-            if rel.endswith((".zip", ".html", ".png", ".jpg", ".jpeg")): return [GUIDE.format("가이드")]
+            if "/대본/" in rel: return [LINES, VIDEO]
+            if rel.endswith((".zip", ".html", ".png", ".jpg", ".jpeg")): return [GUIDES]
             if lab:
                 folder = Path(root) / lab[1]
                 if rel.endswith(("/입출력_계약.md", ".py", ".ipynb", ".js", ".mjs")) or any(
-                    (folder / name).is_file() for name in ("check.py", "입출력_계약.md", "코드/입출력_계약.md")
-                ): return [GUIDE.format("코딩랩")]
-                # START와 원자료는 포털·작도용 학생 묶음과 코딩 랩이 같은 자리에 둔다.
-                return [(GUIDE.format("가이드"), GUIDE.format("코딩랩"))]
-    if re.match(r"workspace/강의제작/제작도구/구성/.*/강조_[^/]*\.json$", rel): return [VIDEO, VIDEO_THEORY]
-    if re.match(r"workspace/강의제작/제작도구/(구성|온라인/decks)/", rel): return [DECK_OR_SCRIPT]
-    if rel.startswith(".claude/skills/hyd-course-deck/"): return [GUIDE.format("덱")]
-    if rel.startswith(("workspace/강의제작/제작도구/실습시작/", "workspace/강의제작/제작도구/온라인/labs/")): return [GUIDE.format("코딩랩")]
-    if rel.startswith("workspace/강의제작/제작도구/배포/"): return [GUIDE.format("배포")]
+                    (folder / name).is_file() for name in ("check.py", "입출력_계약.md", "코드/입출력_계약.md", "run.py")
+                ): return [LAB]
+                # START와 원자료는 포털 · 작도용 학생 묶음과 코딩 랩이 같은 자리에 둔다.
+                return [(GUIDES, LAB)]
+    if re.match(r"workspace/강의제작/제작도구/구성/.*/강조_[^/]*\.json$", rel): return [VIDEO]
+    if re.match(r"workspace/강의제작/제작도구/(구성|온라인/decks)/", rel): return [DECK_OR_LINES]
+    if rel.startswith(".claude/skills/hyd-course-deck/"): return [DECK]
+    if rel.startswith(("workspace/강의제작/제작도구/실습시작/", "workspace/강의제작/제작도구/온라인/labs/")): return [LAB]
+    if rel.startswith("workspace/강의제작/제작도구/배포/"): return [DELIVER]
     return []
 
 
@@ -148,7 +145,7 @@ def on_compact(root, ev):
             else:
                 others += 1; stale += task_age(d) > STALE_DAYS
     print(f"- 그 밖의 열린 작업 폴더 {others}개(그중 {STALE_DAYS}일 넘게 바뀌지 않은 오래됨 {stale}개) — 목록은 `동기화.py status`")
-    print("순서: 그 작업 폴더 스펙.md · 기록.md(「지난 길」 앞까지) → 공통.md + 그 일 문서(영상은 영상.md + 영상_이론.md 또는 영상_실습.md, 촬영이면 + 촬영/README.md + 그 도구 촬영준비) → git 상태와 기록.md 대조. 요약의 「완료」는 실제 파일 · 숫자로 다시 확인한다.")
+    print("순서: 그 작업 폴더 스펙.md · 기록.md(「지난 길」 앞까지) → 일하는방식.md · 교재기준.md + 그 일 문서(어느 문서인지는 일하는방식 「어디에 무엇이 있나」) → git 상태와 기록.md 대조. 요약의 「완료」는 실제 파일 · 숫자로 다시 확인한다.")
     return 0
 
 
@@ -203,7 +200,7 @@ def on_gate(root, ev):
             save(p, st)
     if not need: return 0
     st = load(state_path(root, ev))
-    need += [COMMON] + [r for r in st["이전"] if TASK_DOC.match(r) and (Path(root) / r).exists()]
+    need += list(BASE) + [r for r in st["이전"] if TASK_DOC.match(r) and (Path(root) / r).exists()]
     lack = []
     for req in dict.fromkeys(need):
         g = {r: gaps(root, r, st) for r in (req if isinstance(req, tuple) else (req,))}
@@ -218,12 +215,12 @@ def selftest():
     """임시 저장소에서 실제 훅 호출로 막아야 할 때 막고 통과할 때 통과하는지 본다."""
     me = Path(__file__).resolve(); bad = []
     S = "workspace/강의제작/산출물/통합반/"
-    DECK, SCRIPT, VIDEO, VT, VP, GD, LAB_G, DLV = (GUIDE.format(d) for d in ("덱", "대본", "영상", "영상_이론", "영상_실습", "가이드", "코딩랩", "배포"))
+    WAY, STD = BASE
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         CLOUD = "workspace/강의제작/제작도구/근거/2026-01-01_클라우드/기록.md"
-        for rel in (COMMON, DECK, SCRIPT, VIDEO, VT, VP, GD, LAB_G, DLV, SHOOT_COMMON, SHOOT.format("포털"), SHOOT_CLOUD.format("포털"), "작업/2026-01-01_시험/스펙.md", "작업/2026-01-01_정리됨/기록.md", CLOUD, CLOUD.replace("기록", "스펙"),
-                    "workspace/강의제작/제작도구/근거/2026-01-01_인계자료/인계.md"):
+        for rel in (*BASE, LINES, DECK, VIDEO, VSCODE, TOOLS, LAB, GUIDES, DELIVER, "작업/2026-01-01_시험/스펙.md", "작업/2026-01-01_정리됨/기록.md",
+                    CLOUD, CLOUD.replace("기록", "스펙"), "workspace/강의제작/제작도구/근거/2026-01-01_인계자료/인계.md"):
             f = root / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_text("가\n" * 99 + "끝\n", encoding="utf-8")
 
         def call(mode, ev, want, name, sid="s", cloud=False):
@@ -250,49 +247,50 @@ def selftest():
 
         pptx = S + "이론/02회차/통합반_02일차.pptx"
         QUE = "workspace/강의제작/제작도구/촬영/포털/전체과정관찰_큐.json"
+        VQUE = "workspace/강의제작/제작도구/촬영/vscode/합성/통합_02_06-2/단계표.md"
         graph = S + "실습/04회차/랩/04일차_실습3_그래프반영과검증"
         (root / graph).mkdir(parents=True)
         (root / graph / "입출력_계약.md").touch()
         call("gate", ed(pptx), 2, "안 읽고 덱 고치기")
-        for rel in ("it/process/x.py", S + "이론/02회차/README.md", SHOOT_COMMON, "workspace/강의제작/제작도구/촬영/포털/README.md",
-                    "workspace/강의제작/지침/사실표/통합반_01일차_기술사실표.md", COMMON, DECK):
+        for rel in ("it/process/x.py", S + "이론/02회차/README.md", "workspace/강의제작/제작도구/촬영/포털/README.md",
+                    "workspace/강의제작/지침/사실표/통합반_01일차_기술사실표.md", WAY, DECK, "workspace/강의제작/남은일.md", ".claude/hooks/x.py"):
             call("gate", ed(rel), 0, f"막지 않음: {rel}")
-        call("read", rd(DECK, 1, 50), 0, "덱 앞 절반")
-        says(call("gate", ed(pptx), 2, "덱 절반"), ["덱.md(안 읽은 줄 51-100)", "공통.md"], [], "덱 절반")
-        call("read", rd(DECK, 51, 50), 0, "덱 나머지")
-        says(call("gate", ed(pptx), 2, "덱만 읽고 공통.md 안 읽음"), ["공통.md(안 읽은 줄 1-100)"], ["덱.md"], "공통 빠짐")
-        call("gate", sh("python deck2pptx.py a.md b.pptx"), 2, "빌드도 공통.md까지")
-        call("read", rd(COMMON, 1, 99), 0, "공통 한 줄 덜")
-        says(call("gate", ed(pptx), 2, "공통.md 마지막 줄 안 읽음"), ["공통.md(안 읽은 줄 100-100)"], [], "공통 끝 줄")
-        call("read", rd(COMMON, 100, 1), 0, "공통 끝 줄")
-        call("gate", ed(pptx), 0, "덱 · 공통 다 읽고 덱 고치기")
+        call("read", rd(DECK, 1, 50), 0, "덱과실라버스 앞 절반")
+        says(call("gate", ed(pptx), 2, "덱 절반"), ["덱과실라버스.md(안 읽은 줄 51-100)", "일하는방식.md", "교재기준.md"], [], "덱 절반")
+        call("read", rd(DECK, 51, 50), 0, "덱과실라버스 나머지")
+        says(call("gate", ed(pptx), 2, "덱만 읽고 두 기둥 안 읽음"), ["일하는방식.md(안 읽은 줄 1-100)", "교재기준.md(안 읽은 줄 1-100)"], ["덱과실라버스.md"], "두 기둥 빠짐")
+        call("gate", sh("python deck2pptx.py a.md b.pptx"), 2, "빌드도 두 기둥까지")
+        call("read", rd(WAY), 0, "일하는방식")
+        call("read", rd(STD, 1, 99), 0, "교재기준 한 줄 덜")
+        says(call("gate", ed(pptx), 2, "교재기준 마지막 줄 안 읽음"), ["교재기준.md(안 읽은 줄 100-100)"], ["일하는방식.md"], "교재기준 끝 줄")
+        call("read", rd(STD, 100, 1), 0, "교재기준 끝 줄")
+        call("gate", ed(pptx), 0, "덱 · 두 기둥 다 읽고 덱 고치기")
         call("gate", sh("python deck2pptx.py a.md b.pptx"), 0, "덱 빌드 통과")
-        self_edit(COMMON, "가\n" * 99 + "고친 끝\n" + "더함\n")
-        call("gate", ed(pptx), 0, "다 읽은 공통.md를 자기가 고친 뒤 통과")
+        self_edit(WAY, "가\n" * 99 + "고친 끝\n" + "더함\n")
+        call("gate", ed(pptx), 0, "다 읽은 일하는방식을 자기가 고친 뒤 통과")
         self_edit(DECK, "새 덱 문서\n" * 5, tool="Write")
-        call("gate", ed(pptx), 0, "다 읽은 덱.md를 Write로 통째로 바꾼 뒤 통과")
-        call("read", rd(COMMON, 1, 10, agent="a2"), 0, "a2 공통 앞 10줄")
-        call("read", rd(DECK, 1, 5, agent="a2"), 0, "a2 덱")
-        self_edit(COMMON, "가\n" * 99 + "a2가 고친 끝\n", agent="a2")
-        says(call("gate", ed(pptx, "a2"), 2, "덜 읽고 고친 공통.md는 옮기지 않음"), ["공통.md(안 읽은 줄 1-100)"], [], "덜 읽은 자기 편집")
-        (root / COMMON).write_text("가\n" * 99 + "끝\n", encoding="utf-8")
-        says(call("gate", ed(pptx), 2, "다른 세션이 공통.md를 고친 뒤 막힘"), ["공통.md(안 읽은 줄 1-100)"], [], "다른 세션 편집")
-        call("read", rd(COMMON), 0, "다른 세션 판 다시 읽기")
+        call("gate", ed(pptx), 0, "다 읽은 덱과실라버스를 Write로 통째로 바꾼 뒤 통과")
+        call("read", rd(WAY, 1, 10, agent="a2"), 0, "a2 일하는방식 앞 10줄")
+        self_edit(WAY, "가\n" * 99 + "a2가 고친 끝\n", agent="a2")
+        says(call("gate", ed(pptx, "a2"), 2, "덜 읽고 고친 일하는방식은 옮기지 않음"), ["일하는방식.md(안 읽은 줄 1-100)"], [], "덜 읽은 자기 편집")
+        (root / WAY).write_text("가\n" * 99 + "끝\n", encoding="utf-8")
+        says(call("gate", ed(pptx), 2, "다른 세션이 일하는방식을 고친 뒤 막힘"), ["일하는방식.md(안 읽은 줄 1-100)"], ["교재기준"], "다른 세션 편집")
+        call("read", rd(WAY), 0, "다른 세션 판 다시 읽기")
         call("gate", ed(pptx), 0, "다시 읽으면 통과")
-        (root / COMMON).write_text("짧아짐\n" * 31, encoding="utf-8")
-        says(call("gate", ed(pptx), 2, "공통.md가 바뀌면 다시 읽어야 함"), ["공통.md(안 읽은 줄 1-31)"], ["100", "덱.md"], "바뀐 판은 그 판 줄 수로")
-        call("read", rd(COMMON, 1, 31), 0, "바뀐 공통 다시 읽기")
+        (root / STD).write_text("짧아짐\n" * 31, encoding="utf-8")
+        says(call("gate", ed(pptx), 2, "교재기준이 바뀌면 다시 읽어야 함"), ["교재기준.md(안 읽은 줄 1-31)"], ["100", "덱과실라버스.md"], "바뀐 판은 그 판 줄 수로")
+        call("read", rd(STD, 1, 31), 0, "바뀐 교재기준 다시 읽기")
         call("gate", ed(pptx), 0, "바뀐 판을 다 읽으면 통과")
-        (root / COMMON).write_text("가\n" * 99 + "끝\n", encoding="utf-8")
-        call("read", rd(COMMON), 0, "공통 원래 판 다시 읽기")
+        (root / STD).write_text("가\n" * 99 + "끝\n", encoding="utf-8")
+        call("read", rd(STD), 0, "교재기준 원래 판 다시 읽기")
         call("gate", ed(pptx, "a1"), 2, "서브에이전트는 따로 센다")
-        call("read", rd(SCRIPT, agent="a1"), 0, "a1 대본 읽기")
-        call("read", rd(COMMON, agent="a1"), 0, "a1 공통 읽기")
-        call("gate", ed(pptx, "a1"), 0, "PPTX 노트는 대본 + 공통으로도 통과")
-        call("gate", ed(".claude/skills/hyd-course-deck/scripts/x.py", "a1"), 2, "덱 스킬은 덱 문서")
+        for doc in (LINES, WAY, STD):
+            call("read", rd(doc, agent="a1"), 0, f"a1 {doc}")
+        call("gate", ed(pptx, "a1"), 0, "PPTX 노트는 강사말 + 두 기둥으로도 통과")
+        call("gate", ed(".claude/skills/hyd-course-deck/scripts/x.py", "a1"), 2, "덱 스킬은 덱과실라버스")
         says(call("gate", ed("workspace/강의제작/제작도구/배포/클래스룸.js", "a1"), 2, "배포 도구"), ["배포.md"], [], "배포 도구는 배포 문서")
-        call("read", rd(DLV, agent="a1"), 0, "a1 배포 읽기")
-        call("gate", ed("workspace/강의제작/제작도구/배포/클래스룸.js", "a1"), 0, "배포 + 공통이면 배포 도구 통과")
+        call("read", rd(DELIVER, agent="a1"), 0, "a1 배포 읽기")
+        call("gate", ed("workspace/강의제작/제작도구/배포/클래스룸.js", "a1"), 0, "배포 + 두 기둥이면 배포 도구 통과")
         call("read", rd(VIDEO, 1, 40), 0, "영상 잘린 읽기")
         call("gate", sh("python 강의영상.py out s.md"), 2, "잘린 만큼만 세어 영상 빌드 막힘")
         call("read", {"tool_name": "Read", "tool_input": {"file_path": str(root / VIDEO)}, "tool_response": "문자열"}, 1, "범위를 모르는 응답은 실패로 알림")
@@ -300,41 +298,39 @@ def selftest():
         for cmd in ("python 강의영상.py out s.md && du -h out", "PYTHONUTF8=1 .venv314/Scripts/python.exe tools/video/강조표시.py a b c",
                     '"C:/x y/.venv314/Scripts/python.exe" "tools/video/강조표시.py" a b c'):
             call("gate", sh(cmd), 2, f"빌드 막음: {cmd!r}")
-        for cmd in ("echo 강의영상.py; git log --grep 강조표시.py", "grep -n x 재편검사.py 강의영상.py", 'python workspace/동기화.py commit "m" --만 tools/video/강조표시.py'):
+        for cmd in ("echo 강의영상.py; git log --grep 강조표시.py", "grep -n x 가리킴검사.py 강의영상.py", 'python workspace/동기화.py commit "m" --만 tools/video/강조표시.py'):
             call("gate", sh(cmd), 0, f"이름만 나온 명령은 막지 않음: {cmd!r}")
         call("read", rd(VIDEO, 41, 60), 0, "영상 나머지")
-        says(call("gate", sh("python 강의영상.py out s.md"), 2, "이론 빌드: 영상.md만 읽음"), [VT], [VIDEO, VP], "이론 빌드는 영상_이론까지 · 영상_실습은 요구 안 함")
+        call("gate", sh("python 강의영상.py out s.md"), 0, "영상 + 두 기둥이면 이론 빌드 통과")
         TOOL_V = "workspace/강의제작/제작도구/기존제작/tools/video/회차영상.py"
-        says(call("gate", ed(TOOL_V), 2, "이론 도구: 영상.md만 읽음"), [VT], [VP], "이론 도구는 영상_이론")
-        call("gate", ed("workspace/강의제작/산출물/영상/README.md"), 0, "영상 상태 행은 영상.md만으로")
-        call("read", rd(VT), 0, "영상_이론")
-        call("gate", sh("python 강의영상.py out s.md"), 0, "영상 + 영상_이론이면 이론 빌드 통과")
-        call("gate", ed(TOOL_V), 0, "영상 + 영상_이론이면 이론 도구 통과")
-        says(call("gate", ed(QUE), 2, "촬영: 영상 · 영상_이론만 읽음"), [VP, SHOOT_COMMON, SHOOT.format("포털")], [VIDEO + "(", VT, "촬영준비_클라우드"], "촬영은 영상_실습 · README · 촬영준비(이 PC는 클라우드 길 빼고)")
-        says(call("gate", ed(S + "실습/02회차/대본/05_실습.md"), 2, "실습 대본: 영상_실습 남음"), [VP], [VT, SHOOT_COMMON], "실습 대본은 영상 + 영상_실습")
-        call("read", rd(VP), 0, "영상_실습")
-        call("read", rd(SHOOT_COMMON), 0, "촬영 README")
-        says(call("gate", ed(QUE), 2, "촬영: 촬영준비 남음"), [SHOOT.format("포털")], [SHOOT_COMMON], "촬영준비만")
-        call("gate", ed("workspace/강의제작/제작도구/촬영/bpmn/촬영준비.md"), 0, "새 도구 촬영준비는 영상 + README로 만든다")
-        call("read", rd(SHOOT.format("포털")), 0, "촬영준비")
-        call("gate", ed(QUE), 0, "촬영 통과(이 PC는 클라우드 길을 요구하지 않음)")
-        says(call("gate", ed(QUE), 2, "클라우드 촬영", cloud=True), ["촬영준비_클라우드.md"], [SHOOT_COMMON], "클라우드 세션은 그 도구의 클라우드 길까지")
-        call("read", rd(SHOOT_CLOUD.format("포털")), 0, "클라우드 길")
-        call("gate", ed(QUE), 0, "클라우드 길까지 읽으면 클라우드 촬영 통과", cloud=True)
-        call("gate", ed(S + "실습/02회차/대본/05_실습.md"), 0, "실습 대본은 영상 문서")
+        call("gate", ed(TOOL_V), 0, "영상 도구는 영상 문서")
+        call("gate", ed("workspace/강의제작/산출물/영상/README.md"), 0, "영상 상태 행은 막지 않음(README)")
+        says(call("gate", ed(QUE), 2, "도구 촬영: 촬영_도구실습 남음"), [TOOLS], [VIDEO + "(", VSCODE, LINES], "도구 실습 촬영은 영상 + 촬영_도구실습")
+        says(call("gate", ed(VQUE), 2, "웹 VS Code 촬영: 촬영_웹VSCode 남음"), [VSCODE], [VIDEO + "(", TOOLS], "웹 VS Code 촬영은 영상 + 촬영_웹VSCode")
+        says(call("gate", ed(S + "실습/02회차/대본/05_실습.md"), 2, "실습 대본: 강사말 남음"), [LINES], [VIDEO + "(", TOOLS], "실습 대본은 강사말 + 영상")
+        call("read", rd(TOOLS), 0, "촬영_도구실습")
+        call("gate", ed(QUE), 0, "도구 실습 촬영 통과")
+        call("gate", ed("workspace/강의제작/제작도구/촬영/bpmn/길뚫기.md"), 0, "새 도구 자리도 영상 + 촬영_도구실습")
+        call("read", rd(VSCODE), 0, "촬영_웹VSCode")
+        call("gate", ed(VQUE), 0, "웹 VS Code 촬영 통과")
+        call("read", rd(LINES), 0, "강사말")
+        call("gate", ed(S + "실습/02회차/대본/05_실습.md"), 0, "실습 대본은 강사말 + 영상")
+        call("gate", ed(S + "이론/04회차/대본/01_이론.md"), 0, "이론 대본은 강사말")
         call("gate", ed("workspace/강의제작/제작도구/촬영/포털/학생가이드_원고.md"), 2, "가이드 재료는 가이드 문서")
         call("gate", ed(S + "실습/01회차/랩/x/images/n.png"), 2, "실습 사진은 가이드 문서")
         for package in (graph + ".zip", S + "실습/01회차/오프라인1_가이드.zip"):
-            says(call("gate", ed(package), 2, "학생 ZIP"), [GD], [LAB_G], "배포 묶음은 가이드")
-        call("read", rd(GD), 0, "가이드")
+            says(call("gate", ed(package), 2, "학생 ZIP"), [GUIDES], [LAB], "배포 묶음은 가이드")
+        call("read", rd(GUIDES), 0, "가이드")
         call("gate", ed(graph + ".zip"), 0, "가이드 읽고 학생 ZIP")
         call("gate", ed(S + "실습/09회차/랩/09일차_실습1_승인절차작도/START.md"), 0, "도구 실습 START는 가이드로 가능")
         for member in ("START.md", "입출력_계약.md", "입력/모델/graph.json", "결과/정한_것.csv", "입력/README.md"):
-            says(call("gate", ed(graph + "/" + member), 2, member), [LAB_G], [GD], "코딩 랩 시작본·자료")
-        call("gate", ed(S + "실습/01회차/랩/x/images/n.png"), 0, "가이드 + 공통이면 사진 통과")
+            says(call("gate", ed(graph + "/" + member), 2, member), [LAB], [GUIDES], "코딩 랩 시작본 · 자료")
+        call("gate", ed(S + "실습/01회차/랩/x/images/n.png"), 0, "가이드 + 두 기둥이면 사진 통과")
         call("gate", ed(S + "실습/03회차/랩/x/main.py"), 2, "랩 코드는 코딩랩 문서")
-        call("read", rd(LAB_G), 0, "코딩 랩")
+        call("gate", ed("workspace/강의제작/제작도구/실습시작/session9_lab.py"), 2, "랩 생성기는 코딩랩 문서")
+        call("read", rd(LAB), 0, "코딩랩")
         call("gate", ed(graph + "/입력/모델/graph.json"), 0, "코딩랩 읽고 시작본의 모델 수정")
+        call("gate", ed("workspace/강의제작/제작도구/실습시작/session9_lab.py"), 0, "코딩랩 읽고 랩 생성기 수정")
         SPEC_T = "작업/2026-01-01_시험/스펙.md"
         (root / SPEC_T).write_text("# 시험\n\n- 시작: 2026-01-01 · 상태: 진행\n", encoding="utf-8")
         call("read", rd(SPEC_T), 0, "스펙")
@@ -342,22 +338,22 @@ def selftest():
         call("read", rd("작업/2026-01-01_정리됨/기록.md"), 0, "곧 지울 기록")
         self_edit("작업/2026-01-01_정리됨/기록.md")
         call("read", rd(CLOUD), 0, "클라우드 작업 폴더의 기록")
-        self_edit(CLOUD, "가\n" * 50 + PAST + "\n" + "옛 경위\n" * 49)   # 앞 50줄만 지금 · 기준, 뒤는 지난 길
+        self_edit(CLOUD, "가\n" * 50 + PAST + "\n" + "옛 경위\n" * 49)   # 앞 50줄만 지금 · 원문, 뒤는 지난 길
         REF = "작업/2026-01-01_참고/기록.md"
         (root / REF).parent.mkdir(parents=True); (root / REF).write_text("가\n", encoding="utf-8")
         call("read", rd(REF, 1, 1), 0, "참고로만 연 다른 작업 폴더의 기록")
         old = time.time() - 5 * 86400
         for f in ((root / REF), (root / REF).parent): os.utime(f, (old, old))
         out = call("compact", {"source": "compact"}, 0, "요약")
-        for h in (SHOOT_COMMON, "이 세션이 편집한 작업: 작업/2026-01-01_시험 (상태 진행)", "이 세션이 편집한 작업: workspace/강의제작/제작도구/근거/2026-01-01_클라우드 (상태 꼴 틀림",
-                  "그 밖의 열린 작업 폴더 2개(그중 3일 넘게 바뀌지 않은 오래됨 1개)"):
+        for h in (VSCODE, "이 세션이 편집한 작업: 작업/2026-01-01_시험 (상태 진행)", "이 세션이 편집한 작업: workspace/강의제작/제작도구/근거/2026-01-01_클라우드 (상태 꼴 틀림",
+                  "그 밖의 열린 작업 폴더 2개(그중 3일 넘게 바뀌지 않은 오래됨 1개)", "일하는방식.md · 교재기준.md"):
             if h not in out: bad.append(f"요약 안내에 「{h}」가 없음: {out[:400]}")
         for h in ("2026-01-01_참고", "2026-01-01_인계자료", "읽던 문서: 작업/"):   # 편집하지 않은 폴더는 이름을 찍지 않고 개수로만(근거/의 스펙 없는 폴더도 센다)
             if h in out: bad.append(f"요약 안내가 편집하지 않은 작업 폴더 「{h}」를 찍음: {out[:400]}")
         (root / "작업/2026-01-01_정리됨/기록.md").unlink()
         call("gate", ed(pptx), 2, "요약 뒤에는 다시 막힘")
-        call("read", rd(DECK), 0, "요약 뒤 덱")
-        call("read", rd(COMMON), 0, "요약 뒤 공통")
+        for doc in (DECK, WAY, STD):
+            call("read", rd(doc), 0, f"요약 뒤 {doc}")
         says(call("gate", ed(pptx), 2, "요약 뒤 스펙도 다시"), [SPEC_T, CLOUD, CLOUD.replace("기록", "스펙")], ["정리됨", "참고"], "요약 뒤 편집한 폴더의 스펙 · 기록만")
         call("read", rd("작업/2026-01-01_시험/스펙.md"), 0, "요약 뒤 스펙")
         call("read", rd(CLOUD, 1, 30), 0, "요약 뒤 클라우드 기록 앞 30줄")

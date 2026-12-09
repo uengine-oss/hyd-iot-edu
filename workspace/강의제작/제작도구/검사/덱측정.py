@@ -1,7 +1,7 @@
 """덱의 전체·이론 본문 장 수를 구분한다. 장마다 유형 · 레이아웃 · 메시지 · 그림 · 대본 어림 낭독 시간을 JSON으로 내고, 행별 본문과 자리 장의 낭독 추정, 대본이 덮지 못한 장과 긴 장도 찍는다.
 언제: 덱 재편 전후, 장별 점검 · 시간 배분을 판단할 때. 읽기만 하고 음성을 부르지 않는다.
 명령: <py> workspace/강의제작/제작도구/검사/덱측정.py <출력.json> <덱키 …(통합3 통합4)>
-      이론 덱은 두 반 · 온라인 · 현장 수업이 같이 쓰는 한 벌이라 덱키는 「통합」에 회차를 붙인 꼴 하나다(공통 C-4).
+      이론 덱은 두 반 · 온라인 · 현장 수업이 같이 쓰는 한 벌이라 덱키는 「통합」에 회차를 붙인 꼴 하나다.
 """
 import argparse, json, re, sys
 from pathlib import Path
@@ -18,17 +18,17 @@ def script_marks_review(folder, number, title):
 
 
 def slide_roles(slides, sections, rows, review_marked):
-    """D-2 장 역할을 한 번 구해 본문 장 수와 행별 낭독 시간에 함께 쓴다."""
+    """회차 머리 · 끝 틀(「덱과실라버스」)의 장 역할을 한 번 구해 본문 장 수와 행별 낭독 시간에 함께 쓴다."""
     roles = dict.fromkeys(slides, "미확인")
     total = len(slides)
     if total < 11 or list(slides) != list(range(1, total + 1)):
-        return roles, [], "D-2 장 번호·순서 확인"
+        return roles, [], "머리 · 끝 틀의 장 번호·순서 확인"
     titles = [slide["title"] for slide in slides.values()]
     if (slides[1]["type"] != "표지" or titles[1:3] != ["학습목표", "목차"]
             or titles[-6:-4] != ["핵심 개념과 주요 용어 정리", "Review Quiz: 핵심 흐름 되짚어보기"]
             or not all(t.startswith(f"Quiz {i}.") for i, t in enumerate(titles[-4:-1], 1))
             or titles[-1] != "정답과 판단 기준"):
-        return roles, [], "D-2 도입·복습·퀴즈 자리 확인"
+        return roles, [], "머리 · 끝 틀의 도입·복습·퀴즈 자리 확인"
     roles = dict.fromkeys(slides, "자리")
     if not review_marked:
         roles[total - 6] = "미확인"
@@ -62,14 +62,14 @@ def theory_count(roles, misplaced, issue):
         return f"이론 본문 미확인 ({issue})"
     known = sum(role == "본문" for role in roles.values())
     unknown = [n for n in roles if roles[n] == "미확인"]
-    review = " (재설계 검토 — 덱 D-1: 행별 대조표로 빠진 설명부터 읽기)" if known + len(unknown) < 50 else ""
+    review = " (재설계 검토 — 행별 대조표로 빠진 설명부터 읽기)" if known + len(unknown) < 50 else ""
     if unknown or misplaced:
         count = f"{known}~{known + len(unknown)}" if unknown else str(known)
         reason = []
         if unknown:
             reason.append(f"역할 미확인 {sorted(unknown)}")
         if misplaced:
-            reason.append(f"D-2 자리 확인 {misplaced}")
+            reason.append(f"머리 · 끝 틀 자리 확인 {misplaced}")
         return f"이론 본문 {count}장 ({' · '.join(reason)}){review}"
     return f"이론 본문 {known}장{review}"
 
@@ -93,7 +93,7 @@ def print_row_times(rows, roles, seconds, grouped, comments):
             elif n not in seconds:
                 missing.append(n)
             elif role == "본문":
-                if n in grouped:  # 이론 본문은 S-11의 장별 구획으로 잰다.
+                if n in grouped:  # 이론 본문은 대본의 장별 구획으로 잰다.
                     shared.append(n)
                 else:
                     body += seconds[n]
@@ -124,7 +124,7 @@ out = {}
 for name in args.keys:
     m = re.fullmatch(r"통합(\d+)", name)
     if not m:
-        sys.exit(f"{name}: 덱키는 통합3 꼴이다 — 이론 덱은 한 벌이라 통합반 이름만 있다(공통 C-4)")
+        sys.exit(f"{name}: 덱키는 통합3 꼴이다 — 이론 덱은 한 벌이라 통합반 이름만 있다")
     nn = f"{int(m[1]):02d}"
     md = W / f"제작도구/온라인/decks/integrated/day{nn}/통합반_{nn}일차.md"
     sd = W / f"산출물/통합반/이론/{nn}회차/대본"
@@ -133,7 +133,7 @@ for name in args.keys:
     if not md.is_file():
         sys.exit(f"{md}: 덱 원고가 없다")
     parts = re.split(r"(?m)^## SLIDE (\d+) — (.*)$", md.read_text(encoding="utf-8"))
-    review_number = (len(parts) - 1) // 3 - 6  # D-2의 복습 뒤에는 용어·퀴즈·정답 여섯 장이 온다.
+    review_number = (len(parts) - 1) // 3 - 6  # 머리 · 끝 틀에서 복습 뒤에는 용어·퀴즈·정답 여섯 장이 온다.
     slides = {}; sections = {}; review_marked = False
     for i in range(1, len(parts), 3):
         n = int(parts[i]); title = parts[i + 1].strip(); body = parts[i + 2]
