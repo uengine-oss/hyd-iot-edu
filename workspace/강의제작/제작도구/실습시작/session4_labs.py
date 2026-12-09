@@ -167,7 +167,8 @@ def extract_steps():
             ['키를 넣은 `.env`가 있다(`.env.example`을 복사해 키 한 줄만 넣는다)', '결과 화면이 3회차 표와 항목마다 나란히 보인다'],
             ['적용 대상과 완료 확인 기준을 3회차 표와 견준다', '목차에서 같이 읽을 절을 AI가 고르게 하고, 그 절을 함께 보내게 기능을 고친다', '쿨러를 다시 돌린 뒤 두 문서를 다 돌린다'])],
             asks=(CONTEXT,), cmd='python run.py extract HM-8',
-            check=G.ok('쿨러 SOP의 적용 대상과 완료 확인 기준이 3회차 표와 같은 뜻으로 나오고, 근거 문장마다 어느 절에서 왔는지 보이면 됩니다. 그다음 `python run.py extract`로 두 문서를 다 돌립니다.'), ai=1),
+            check=G.ok('쿨러 SOP의 적용 대상과 완료 확인 기준이 3회차 표와 같은 뜻으로 나오고, 근거 문장마다 어느 절에서 왔는지 보이면 됩니다.'),
+            followup=[('python run.py extract', G.ok('두 문서의 SOP가 다 뽑히고, 근거 문장이 모두 원문에 있다고 나오면 됩니다.'))], ai=1),
     ]
     tail = G.paragraph('**내 말로** 왜 그 두 문서를 고르고 지금 쓰는 판만 남겼는지, 왜 절 단위로 잘랐는지, 쿨러 부분이 왜 처음에 어긋났고 무엇을 고쳐 맞췄는지 말해 봅니다.') + \
         G.paragraph('**저장** 만든 기능은 `app/features/`에, 뽑은 결과는 `output/sop_rows.csv`에 있습니다. 이 폴더는 USB나 개인 클라우드에도 따로 보관합니다.')
@@ -308,7 +309,7 @@ def load_steps():
         G.setup(LOAD_FOLDER, ('`data/`', '받은 자료. 매뉴얼(`manuals/`) · 문서 목록 · 보전팀 요청 · 앞 편에서 뽑은 SOP 줄(`extracted/sop_rows.csv`) · 2회차 그래프(`graph/`)가 있다. 읽기만 한다'),
                 'SOP 줄 수가', again=True),
         S('랩 DB 켜기', [G.plan('2회차에 만든 설비 · 부품 그래프가 든 이 폴더의 랩 DB를 켠다.', ['Docker Desktop이 켜져 있다'], ['명령을 내 터미널에서 실행한다'], ai=False)],
-          cmd='python run.py db', check=G.ok('Neo4j Browser가 열리고 설비 · 부품 노드가 보이면 됩니다.')),
+          cmd='python run.py db', check=G.ok('결과 화면에 랩 DB에 든 2회차 그래프의 설비 · 구성 요소 · 부품 · 센서 개수가 보이면 됩니다.')),
         S('맞는 답부터 정해 두기', [G.plan('마지막에 견주려고 보전팀 질문마다 맞는 답을 원문 매뉴얼에서 찾아 먼저 적는다.',
                                         ['`expected_answers.csv`(맞는 답 표)는 비어 있다'], ['원문에서 찾게 하고, 근거 몇 개를 원문과 대 본다'])],
           asks=(EXPECT,), check=G.ok('질문마다 맞는 답과 근거 문장이 맞는 답 표에 있으면 됩니다.'), ai=1),
@@ -382,6 +383,11 @@ python run.py reextract    걸린 SOP가 든 조각만 새 판에서 앞 편 기
 """
 UPDATE_TEMPLATES = {'changed.cypher': '// 바뀐 절에서 온 지식을 찾는 쿼리 하나 — 넘기는 값과 돌려줄 칸은 run.py 맨 위 설명 · 쿼리 끝은 ;\n'}
 
+# 따라가기 쿼리 — 고친 판 랩은 앞 편 지식을 미리 준 넣기 기능(강사 판 모양)으로 다시 넣으므로 이 모양이 늘 같다(update_actions.rebuild)
+TRACE_QUERY = ("MATCH (p:Procedure {id: 'SOP-COOL-11'})-[:HAS_STEP|HAS_CRITERION]->(k)\n"
+               "RETURN coalesce(k.slot, '수행_단계') AS 항목, k.text AS 내용, k.evidence AS 근거_문장, k.section AS 절,\n"
+               "       k.doc + ' ' + k.rev + '판' AS 문서와_판, k.verdict AS 판정, k.reviewer AS 판정한_사람, k.reviewedAt AS 판정한_때\n"
+               "ORDER BY 항목")
 TRACE_NOTE = '그래프에서 검토한 조치 하나를 열고 근거 문장 → 절 → 문서와 판 → 누가 언제 판정했는지까지 따라간다(Neo4j Browser).'
 FIND = R.ask('바뀐 데서 온 것만 다시 뽑으려고 해. 새 판에서는 회복 판정 절 하나만 바뀌었어. SOP가 든 절은 그대로여도, 끝났는지 보는 기준처럼 다른 절에서 끌어온 지식이 있잖아. '
              '그래프에 넣어 둔 지난 판 지식은 근거 문장마다 어느 절에서 왔는지 적어 뒀으니까, 그 가운데 바뀐 절에서 온 지식을 작업 단계든 다른 항목이든 상관없이 다 찾는 쿼리를 만들어 줘.',
@@ -407,16 +413,25 @@ RETIRE = R.ask('문서 관리 대장이 새로 왔는데 정기 점검표가 폐
 
 def update_steps():
     S = G.section
+    trace = S('넣어 둔 지식이 어디서 왔는지 따라가기', [G.plan(TRACE_NOTE, ['랩 DB에 앞 편에서 넣은 지식이 있다'],
+                                                    ['랩 DB를 켜고, 터미널에 나온 Neo4j Browser 주소를 연다', '아래 쿼리로 쿨러 팬 최대 운전 조치의 지식을 하나씩 따라간다'], ai=False)],
+              cmd='python run.py db', check=G.ok('랩 DB가 켜지고 Neo4j Browser 주소가 나오면, 그 주소를 열고 Connect를 누릅니다(사용자 이름 neo4j, 비밀번호는 비워 둡니다).'))
+    trace = dict(trace, body=trace['body'] + F.block('cypher', TRACE_QUERY)
+                 + '<p class="check">' + F.inline(G.ok('지식마다 근거 문장 · 절 · 문서와 판 · 판정한 사람과 때가 한 줄에 보이면 됩니다.')) + '</p>')
     steps = [
         G.setup(UPDATE_FOLDER, ('`data/`', '받은 자료. 고친 쿨러 매뉴얼의 새 판까지 든 매뉴얼(`manuals/`) · 고친 문서 목록 · 앞 편에서 넣은 것이 있다. 읽기만 한다'),
                 'SOP 줄 수가', again=True),
-        S('넣어 둔 지식이 어디서 왔는지 따라가기', [G.plan(TRACE_NOTE, ['랩 DB에 앞 편에서 넣은 지식이 있다'], ['Neo4j Browser에서 조치 하나를 열어 따라간다'], ai=False)],
-          cmd='python run.py db', check=G.ok('근거 문장 · 절 · 문서와 판 · 판정한 사람과 때가 노드에 보이면 됩니다.')),
+        trace,
         S('바뀐 절에서 온 것 찾아 다시 뽑기', [G.plan('두 판을 절마다 견주고, 바뀐 절에서 기준을 끌어온 지식을 출처로 찾아 그 조각만 다시 뽑는다.',
-                                                ['`python run.py diff`로 바뀐 절을 본다'], ['바뀐 절에서 온 지식을 찾는 쿼리를 만들게 한다', '`python run.py changed`로 찾고 `python run.py reextract`로 다시 뽑는다'])],
-          asks=(FIND,), cmd='python run.py changed', check=G.ok('SOP가 든 절은 그대로인데도 회복 판정 절에서 기준을 받아 온 SOP들이 걸려 나오면 됩니다. 그다음 `python run.py reextract`.'), ai=1),
+                                                ['랩 DB의 지식마다 어느 문서 몇 판의 몇 절에서 왔는지 적혀 있다'],
+                                                ['두 판을 절마다 견주어 바뀐 절을 본다', '바뀐 절에서 온 지식을 찾는 쿼리를 만들게 한다', '그 쿼리로 찾고, 걸린 SOP가 든 조각만 다시 뽑는다'])],
+          lead=G.commands([('python run.py diff', G.ok('바뀐 절과 바뀐 문장이 지난 판 · 새 판으로 나란히 보이면 됩니다.'))]),
+          asks=(FIND,), cmd='python run.py changed', check=G.ok('SOP가 든 절은 그대로인데도 회복 판정 절에서 기준을 받아 온 SOP들이 걸려 나오면 됩니다.'),
+          followup=[('python run.py reextract', G.ok('바뀐 절에서 온 줄만 새로 뽑혀 지난 판과 나란히 보이면 됩니다.'))], ai=1),
         S('새로 뽑힌 것만 판정하고 지난 기준은 남기기', [G.plan('새로 뽑힌 줄은 앞 편의 고르기 · 판정 그대로 보고, 지난 기준은 지우지 않고 지금 쓰는 답에서만 뺀다.',
-                                                     ['`python run.py pick`이 새로 뽑힌 줄만 넘긴다'], ['판정 표에 이어 적는다', '지난 기준을 어떻게 둘지 정해 넣는다'])],
+                                                     ['다시 뽑기가 바뀐 절에서 온 줄만 새 줄로 바꿨다'],
+                                                     ['새로 뽑힌 줄을 볼 줄로 넘겨 근거 문장과 견주고, 판정을 말해 판정 표에 이어 적게 한다', '지난 기준을 어떻게 둘지 정해 넣는다'])],
+          lead=G.commands([('python run.py pick', G.ok('새로 뽑힌 줄만 볼 줄로 나오면 됩니다. 결과 화면에서 근거 문장과 견주어 판정을 Codex에게 말합니다.'))]),
           asks=(KEEP,), cmd='python run.py load', check=G.ok('바뀐 SOP만 새로 들어가고, 지난 완료 확인 기준은 남은 채 지금 쓰는 답에서 빠지면 됩니다.'), ai=1),
     ]
     last = S('같은 질문 다시 묻기', [G.plan('바뀐 기준이 답에 드러나는 질문을 다시 묻는다. 맞는 답부터 새 판 원문으로 고친다.', ['새 판이 들어갔다'], ['맞는 답을 고친 뒤 다시 묻는다'])],
