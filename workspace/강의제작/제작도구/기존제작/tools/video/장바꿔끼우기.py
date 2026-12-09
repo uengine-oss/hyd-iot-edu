@@ -1,11 +1,15 @@
 """강조까지 입힌 기존 이론 영상에서 바뀐 장만 새로 만들어 바꿔 끼운다. 바뀌지 않은 장의 화면은 다시 인코딩하지 않고, 음성은 사지 않는다.
 언제: 한 편에서 몇 장의 낭독이나 화면만 바뀌었을 때, 그 장의 새 음성을 산 뒤(음성사기.py) — 전 장을 다시 굽지 않으려고 쓴다(영상.md 길 12).
 명령: <py> workspace/강의제작/제작도구/기존제작/tools/video/장바꿔끼우기.py <기존 영상.mp4> <대본.md> <장 번호 …> --출력 <폴더> [--audio-ledger <기록.json>] [--강조 <강조.json>]
+      <py> …/장바꿔끼우기.py --자가시험   # 판정(기록 읽기 · 바뀐 구획)을 일부러 깨뜨린 기록 · 대본으로 시험한다. 영상 · 음성 · 돈 없음
 
-- 기존: 영상 옆 `_작업/영상_자막_기록/`의 같은 이름 자막 · 시간표. 강조 설정 기본값은 `제작도구/구성/<과정>/<NN>회차/강조_<영상 이름>.json`.
+- 기존: 영상 옆 `_작업/영상_자막_기록/`의 같은 이름 자막 · 시간표(old_record). 기존 영상이 실제로 말한 낭독과 장 경계는 이 기록에만 있으므로,
+  기록이 없거나 꼴이 맞지 않으면 파일 · 줄을 대며 멈춘다. 강조 설정 기본값은 `제작도구/구성/<과정>/<NN>회차/강조_<영상 이름>.json`.
   음성 · 모델 · 쉼(--pause-*) · 장 넘김(--gap)은 기존 시간표 머리에서 읽는다. 장 번호는 바꿀 구획의 첫 장 번호다.
+- 바뀐 구획(changed_blocks): 기존 자막이 말한 글과 지금 낭독이 다른 구획이다. 회차영상.py 고침이 이 판정으로 바꿀 장과 살 구획을 정하고, 이 도구는
+  바뀐 구획이 바꿀 목록에서 빠졌으면 처음에 멈춘다(빼면 그 장에 옛 낭독이 그대로 남는다).
 - 새 장: 강의영상.py의 prepare · encode_row로 장 조각(`조각_저장/합성/`)을, 강조표시.py의 plan · overlay로 그 장의 표시(`조각_저장/강조/`)를 만든다.
-  대본의 모든 구획 음성이 음성_저장에 있어야 한다. 없으면 멈춘다 — 바꿀 장이면 먼저 사고, 아니면 그 장의 대본이 영상과 다르다는 뜻이니 그 장도 바꿀 목록에 넣는다.
+  대본의 모든 구획 음성이 음성_저장에 있어야 한다(시간표 머리를 새로 쓰려고 모든 구획을 읽는다). 바꿀 구획의 음성이 없으면 멈춘다 — 음성사기.py로 먼저 산다.
 - 화면: 바뀌지 않은 장은 기존 영상을 장 경계(장 조각 첫 프레임, IDR)에서 무손실로 잘라 쓴다. 기존 영상은 다음 장 그림이 장 경계 약 0.1초 앞에서 뜨므로
   (강조표시.py가 강조 전 영상을 무손실로 자를 때 다음 장 첫 프레임이 딸려 온다), 새 장은 그 넘김 프레임부터 덮는다. 넘김 프레임이 키프레임이 아니면
   앞 장의 마지막 키프레임부터 넘김 프레임 앞까지만 다시 인코딩한다.
@@ -71,20 +75,76 @@ def at(f):
 def diff(x, y): return sum(abs(p - q) for p, q in zip(x, y)) / len(x)
 
 
-def head_values(lines):
-    """기존 시간표 머리에서 음성 · 모델 · 쉼 · 장 넘김 값을 읽어 강의영상.py 설정에 넣는다. 돌려준다: 머리에 적힌 크레딧."""
+def head_values(lines, where):
+    """기존 시간표(where) 머리에서 음성 · 모델 · 쉼 · 장 넘김 값을 읽어 강의영상.py 설정에 넣는다. 돌려준다: 머리에 적힌 크레딧."""
     a = tool.a
+    lines = lines + [""] * (6 - len(lines))
     m = re.match(r"^- 음성 (\S+) · 모델 (\S+) · (?:빠르기 설정 없음|속도 ([\d.]+))$", lines[2])
     p = re.search(r"짧게 \d+곳 ([\d.]+)초 · 한 호흡 \d+곳 ([\d.]+)초 · 크게 \d+곳 ([\d.]+)초 · 물음 뒤 최소 ([\d.]+)초 · 문단 사이 최소 ([\d.]+)초 · 장 넘김 ([\d.]+)초 \(기본값의 ([\d.]+)배\)", lines[4])
     c = re.search(r"이번에 쓴 크레딧 (\d+)", lines[3])
     if not (m and p and c and re.search(r"목표 0초$", lines[5])) or p[7] != "1.00":
-        stop("기존 시간표 머리가 `강의영상.py --breath`(목표 없음)로 구운 꼴이 아니다 — 이 도구는 그 꼴만 다룬다")
+        stop(f"{where}:3~6: 기존 시간표 머리가 `강의영상.py --breath`(목표 없음)로 구운 꼴이 아니다 — 이 도구는 그 꼴만 다룬다")
     a.voice, a.model = m[1], m[2]
     if m[3]: a.speed = float(m[3])
     a.pause_short, a.pause_mid, a.pause_long, a.pause_question, a.pause_para, a.gap = map(float, p.groups()[:6])
     a.breath, a.natural, a.target, a.audio_ledger = True, False, 0.0, None
     tool.V4 = bool(re.match(r"eleven_v[34]", a.model))
     return int(c[1])
+
+
+def cached(text):
+    """그 낭독 글의 음성(mp3 · 글자 정렬)이 음성_저장에 있는가. 목소리 · 모델 · 빠르기는 head_values가 넣은 기존 영상의 값이다."""
+    h = tool.cache_key(text, tool.a.voice, tool.a.model, tool.a.speed)
+    return all((tool.CACHE / f"{h}{x}").exists() for x in (".mp3", ".json"))
+
+
+def read_cues(srt, parts):
+    """기존 자막을 장 구획으로 나눈다 — [(구획 차례, 시작, 끝, 글)]. parts는 기존 영상의 장 구획 [(첫 장, 시작 초, 끝 초)]이다.
+    구획의 소리는 장 경계 프레임과 ±20ms 다르게 시작하므로 경계 0.1초 앞부터 그 구획으로 친다. 블록 꼴이 다르거나 자막이 하나도 없는 구획이 있으면
+    파일 · 줄을 대며 멈춘다 — 기록이 잘렸거나 다른 영상의 것이면 그 구획에서 영상이 무엇을 말했는지 알 수 없다."""
+    bounds = [round(b0 * FPS) / FPS - 0.1 for _, b0, _ in parts]
+    lines, cues, i = srt.read_text(encoding="utf-8").splitlines(), [], 0
+    while i < len(lines):
+        if not lines[i].strip():
+            i += 1; continue
+        j = i
+        while j < len(lines) and lines[j].strip(): j += 1
+        b = lines[i:j]
+        m = re.fullmatch(r"(\d\d:\d\d:\d\d,\d{3}) --> (\d\d:\d\d:\d\d,\d{3})", b[1]) if len(b) >= 3 and b[0].isdigit() else None
+        if not m: stop(f"{srt}:{i + 1}: 자막 블록 꼴(번호 · 「시작 --> 끝」 · 글)이 아니다 — {' / '.join(b)[:80]}")
+        cues.append((bisect.bisect_right(bounds, emph.seconds(m[1])) - 1, m[1], m[2], "\n".join(b[2:])))
+        i = j
+    empty = [first for k, (first, _, _) in enumerate(parts) if all(c[0] != k for c in cues)]
+    if empty: stop(f"{srt}: 시간표의 구획 {empty}에 든 자막이 없다 — 기록이 잘렸거나 다른 영상의 것이다")
+    return cues
+
+
+def old_record(video):
+    """기존 영상과 그 옆 기록(`_작업/영상_자막_기록/`의 같은 이름 자막 · 시간표)을 읽는다 — 그 영상이 실제로 말한 낭독과 장 경계는 이 기록에만 있다.
+    시간표 머리의 음성 · 모델 · 쉼 값은 강의영상.py 설정에 넣는다(head_values). 장 구획은 강조표시.py와 같은 방법(시간표 시작 둘레의 마지막 키프레임)으로 잡는다.
+    돌려준다: 시간표 줄, 머리에 적힌 크레딧, 장 구획 [(첫 장, 시작 초, 끝 초)], 자막 [(구획 차례, 시작, 끝, 글)]."""
+    rec = video.parent.parent / "_작업" / "영상_자막_기록"
+    srt, table = rec / f"{video.stem}.srt", rec / f"{video.stem}_시간표.md"
+    for p in (table, srt):
+        if not p.exists(): stop(f"{p}: 없음 — 기존 영상이 실제로 말한 낭독과 장 경계는 이 기록에만 있다")
+    lines = table.read_text(encoding="utf-8").splitlines()
+    spent = head_values(lines, table)
+    try: parts = emph.pieces("ffprobe", video, emph.read_rows(table), emph.duration("ffmpeg", video))
+    except SystemExit as e: stop(f"{table}: 이 시간표로 영상의 장 경계를 잡지 못했다 — {e.code}")   # 강조표시.py는 장 번호만 대므로 시간표 파일을 붙인다
+    return lines, spent, parts, read_cues(srt, parts)
+
+
+def changed_blocks(S, parts, cues):
+    """대본 구획 S(강의영상.slides_text) 가운데 낭독이 기존 영상과 다른 것 — [(첫 장, 끝 장, 글, 까닭)]. 기존 영상이 실제로 말한 글은 기록의 자막뿐이라
+    그것과 견준다(자막은 음성의 글자 정렬을 문장마다 끊은 것이라, 자막대조.py처럼 공백 · 줄바꿈을 빼고 구획마다 이어 견준다). 까닭은 둘이다.
+    「글자」: 그 구획 자막을 이은 글이 지금 낭독과 다르다. 「음성없음」: 글자는 같은데 지금 글의 음성이 음성_저장에 없다 — 기존 영상의 소리는
+    음성_저장의 음성으로만 만들어지므로, 그 영상은 공백 · 줄바꿈이나 읽는 소리(READ_AS)까지 같은 지금 글로 산 음성을 쓰지 않았다.
+    음성이 있다는 것은 안 바뀌었다는 증거가 아니다 — 음성을 산 뒤 다시 돌리면 바뀐 구획도 음성이 있다(통합 1회차 01편: 음성 유무로 가르던 때 산 뒤
+    다시 돌리자 바뀐 장 1 · 9 · 11이 빠졌다). 그래서 음성 유무로는 「바뀜」만 더하고 「안 바뀜」을 정하지 않는다."""
+    if [f for f, _, _ in S] != [p[0] for p in parts]: stop("기존 시간표의 구획과 대본의 구획이 다르다 — 구획이 바뀐 편은 강의영상.py로 다시 굽는다")
+    said = ["".join("".join(c[3].split()) for c in cues if c[0] == k) for k in range(len(parts))]
+    return [(f, l, t, "글자" if said[k] != "".join(t.split()) else "음성없음")
+            for k, (f, l, t) in enumerate(S) if said[k] != "".join(t.split()) or not cached(t)]
 
 
 def main():
@@ -94,13 +154,10 @@ def main():
     ap.add_argument("--출력", dest="out", required=True); ap.add_argument("--강조", dest="config")
     ap.add_argument("--audio-ledger", dest="ledger")
     o = ap.parse_args()
-    video = Path(o.video).resolve(); rec = video.parent.parent / "_작업" / "영상_자막_기록"
-    srt_old, table_old = rec / f"{video.stem}.srt", rec / f"{video.stem}_시간표.md"
+    video = Path(o.video).resolve()
     out = Path(o.out).resolve()
     if out in (video.parent, video.parent.parent): stop("--출력이 기존 영상 자리다. 새 폴더를 주고, 검사 뒤 입고.py로 바꿔 끼운다")
-    if not table_old.exists(): stop(f"{table_old}: 없음")
-    lines = table_old.read_text(encoding="utf-8").splitlines()
-    old_spent = head_values(lines)
+    lines, old_spent, parts, old_cues = old_record(video)   # 기존 영상의 장 경계와 그 영상이 말한 낭독
 
     study_waits = {}
     S, pptx, name, probs = tool.check(o.script, study_waits)
@@ -108,18 +165,14 @@ def main():
     if name != video.stem: stop(f"대본이 만드는 영상 이름 {name}이 기존 영상 {video.stem}과 다르다")
     course, nn = re.fullmatch(r"(통합반|실전반)_(\d\d)회차_.+", name).groups()
     config = Path(o.config) if o.config else G / "제작도구" / "구성" / course / f"{nn}회차" / f"강조_{name}.json"
-    for p in (srt_old, config):
-        if not p.exists(): stop(f"{p}: 없음")
+    if not config.exists(): stop(f"{config}: 없음")
     firsts = [f for f, _, _ in S]
     if set(o.slides) - set(firsts): stop(f"대본 구획의 첫 장이 아닌 번호: {sorted(set(o.slides) - set(firsts))}")
-    nocache = [f for f, _, t in S if not all((tool.CACHE / (tool.cache_key(t, tool.a.voice, tool.a.model, tool.a.speed) + x)).exists() for x in (".mp3", ".json"))]
-    if nocache:
-        stop(f"음성 캐시에 없는 구획 {nocache} — 바꿀 장이면 음성사기.py로 먼저 산다. 바꿀 장이 아니면 대본이 기존 영상과 다르니 그 장도 바꿀 목록에 넣는다. 이 도구는 음성을 사지 않는다")
+    left = [f for f, _, _, _ in changed_blocks(S, parts, old_cues) if f not in o.slides]
+    if left: stop(f"낭독이 기존 영상과 다른 구획 {left}이 바꿀 목록에 없다 — 빼면 그 장에 옛 낭독이 그대로 남는다. 그 장도 목록에 넣는다")
+    nocache = [f for f, _, t in S if not cached(t)]
+    if nocache: stop(f"음성 캐시에 없는 구획 {nocache} — 음성사기.py로 먼저 산다. 이 도구는 음성을 사지 않는다")
 
-    # 기존 영상의 장 경계: 강조표시.py와 같은 방법(시간표 시작 둘레의 마지막 키프레임)
-    total = emph.duration("ffmpeg", video)
-    parts = emph.pieces("ffprobe", video, emph.read_rows(table_old), total)
-    if [p[0] for p in parts] != firsts: stop("기존 시간표의 구획과 대본의 구획이 다르다 — 구획이 바뀐 편은 강의영상.py로 다시 굽는다")
     n = len(parts)
     F = [round(b0 * FPS) for _, b0, _ in parts] + [packets(video)]
     keys = {round(float(x) * FPS) for x in re.findall(r"\d+\.\d+", probe(video, "-select_streams", "v:0", "-skip_frame", "nokey", "-show_entries", "frame=pts_time", "-of", "csv=p=0"))}
@@ -143,16 +196,11 @@ def main():
         rows, spent, speech, scale, fixed_wait = tool.prepare(S, name, study_waits)
         if spent: stop("음성을 샀다 — 이 도구는 사지 않는다")   # 위에서 캐시를 확인했으므로 오지 않는다
         imgs = tool.slide_images(pptx)
-        # 기존 자막을 장 구획으로 나눈다. 구획의 소리는 장 경계 프레임이 아니라 강조 전 영상의 시계(장 조각 길이의 합)에서 시작하고,
-        # 음성의 첫 글자는 늘 0초에 찍히므로(음성_저장 1432개 실측) 구획 첫 자막의 시작이 그 구획 소리의 시작이다.
-        old_cues = []
-        for b in re.split(r"\n\n+", srt_old.read_text(encoding="utf-8").strip()):
-            l = b.split("\n"); s0, e0 = l[1].split(" --> ")
-            old_cues.append((bisect.bisect_right([f / FPS - 0.1 for f in F[:-1]], emph.seconds(s0)) - 1, s0, e0, "\n".join(l[2:])))
+        # 구획의 소리는 장 경계 프레임이 아니라 강조 전 영상의 시계(장 조각 길이의 합)에서 시작하고, 음성의 첫 글자는 늘 0초에 찍히므로
+        # (음성_저장 1432개 실측) 구획 첫 자막의 시작이 그 구획 소리의 시작이다. 구획마다 자막이 하나 이상 있음은 read_cues가 확인했다.
         clock = [0.0] * n
         for k in range(1, n):
             mine = [emph.seconds(c[1]) for c in old_cues if c[0] == k]
-            if not mine: stop(f"{firsts[k]}장의 기존 자막을 찾지 못했다")
             al = rows[k]["al"]; lead = next(s for c, s in zip(al["characters"], al["character_start_times_seconds"]) if c.strip())
             clock[k] = min(mine) + 0.0005 - lead   # 자막 시각은 ms 아래를 버린 값이다
         Gf, segs, newsubs, made_a = [0], {}, {}, 0
@@ -338,5 +386,54 @@ def main():
     print("검사 통과 — 이음새 그림을 눈으로 본 뒤 입고.py로 바꿔 끼운다")
 
 
+def selftest():
+    """판정(read_cues · changed_blocks · old_record의 기록 읽기)을 일부러 깨뜨린 기록 · 대본으로 시험한다. 영상 · 음성 · 돈 없음.
+    음성 캐시는 임시 폴더의 빈 파일로 흉내 낸다. 하나라도 틀리면 종료 1."""
+    def stopped(f):
+        try: f()
+        except SystemExit as e: return str(e.code)
+        return ""
+    fails, cache0, voice0 = [], tool.CACHE, (tool.a.voice, tool.a.model, tool.a.speed)
+    def want(label, ok): print(("통과 " if ok else "틀림 ") + label); ok or fails.append(label)
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td); tool.CACHE = td / "음성_저장"; tool.CACHE.mkdir()
+        tool.a.voice, tool.a.model, tool.a.speed = "시험목소리", "eleven_v4", 0.8
+        def have(t):
+            h = tool.cache_key(t, tool.a.voice, tool.a.model, tool.a.speed)
+            for x in (".mp3", ".json"): (tool.CACHE / f"{h}{x}").write_text("{}", encoding="utf-8")
+        def srt(cs, name):
+            p = td / name; p.write_text("\n".join(f"{k}\n{s} --> {e}\n{t}\n" for k, (s, e, t) in enumerate(cs, 1)), encoding="utf-8"); return p
+        S = [(1, 1, "첫 장입니다. 둘째 문장이에요."), (2, 3, "간지예요.\n\n설명 장입니다."), (4, 4, "끝 장이에요.")]
+        parts = [(1, 0.0, 10.0), (2, 10.0, 20.0), (4, 20.0, 30.0)]
+        cues = [("00:00:00,000", "00:00:01,000", "첫 장입니다."), ("00:00:01,450", "00:00:03,000", "둘째 문장이에요."),
+                ("00:00:09,950", "00:00:11,000", "간지예요."), ("00:00:12,000", "00:00:14,000", "설명 장입니다."), ("00:00:20,010", "00:00:21,000", "끝 장이에요.")]
+        for _, _, t in S: have(t)
+        good = read_cues(srt(cues, "같음.srt"), parts)
+        want("① 경계 0.1초 앞에서 시작한 자막은 다음 구획으로 친다", [c[0] for c in good] == [0, 0, 1, 1, 2])
+        want("① 같은 낭독 → 바뀐 구획 0", changed_blocks(S, parts, good) == [])
+        S2 = S[:2] + [(4, 4, "끝 장이었어요.")]; have(S2[2][2])
+        want("② 한 낱말 바꾼 구획은 그 음성을 이미 샀어도 「글자」로 바뀜(산 뒤 다시 돌린 때)", [(c[0], c[3]) for c in changed_blocks(S2, parts, good)] == [(4, "글자")])
+        S3 = [(1, 1, "첫 장입니다.\n둘째 문장이에요.")] + S[1:]
+        want("③ 글자는 같고 줄바꿈만 바뀌었는데 그 글의 음성이 없음 → 「음성없음」", [(c[0], c[3]) for c in changed_blocks(S3, parts, good)] == [(1, "음성없음")])
+        have(S3[0][2])
+        want("③ 그 음성이 있으면 → 바뀐 구획 0", changed_blocks(S3, parts, good) == [])
+        bad = srt(cues[:2] + [("00:00:09,950", "00:00:11", "간지예요.")] + cues[3:], "깨짐.srt")
+        want("④ 자막 시각 줄이 깨짐 → 파일:줄을 대며 멈춤", f"{bad}:9:" in stopped(lambda: read_cues(bad, parts)))
+        cut = srt(cues[:4], "잘림.srt")
+        want("⑤ 자막이 잘려 한 구획에 자막이 없음 → 파일과 구획을 대며 멈춤", f"{cut}: 시간표의 구획 [4]" in stopped(lambda: read_cues(cut, parts)))
+        want("⑥ 대본의 구획 짜임이 기록과 다름 → 멈춤", "구획이 다르다" in stopped(lambda: changed_blocks(S[:1] + [(2, 2, "간지예요."), (3, 3, "설명 장입니다.")] + S[2:], parts, good)))
+        video = td / "출력" / "영상" / "x.mp4"; rec = td / "출력" / "_작업" / "영상_자막_기록"; rec.mkdir(parents=True)
+        table = rec / "x_시간표.md"
+        want("⑦ 시간표가 없음 → 그 파일을 대며 멈춤", f"{table}: 없음" in stopped(lambda: old_record(video)))
+        table.write_text("# x\n\n- 음성 시험목소리 · 모델 eleven_v4 · 빠르기 설정 없음\n- 글자 0자\n- 말한 시간\n- 영상 길이 1.0초 · 목표 0초\n", encoding="utf-8")
+        want("⑦ 자막이 없음 → 그 파일을 대며 멈춤", f"{rec / 'x.srt'}: 없음" in stopped(lambda: old_record(video)))
+        srt(cues, "출력/_작업/영상_자막_기록/x.srt")
+        want("⑦ 시간표 머리가 깨짐 → 파일:줄을 대며 멈춤", f"{table}:3~6:" in stopped(lambda: old_record(video)))
+    tool.CACHE, (tool.a.voice, tool.a.model, tool.a.speed) = cache0, voice0
+    print(f"자가시험 틀림 {len(fails)}" + "".join(f"\n  {x}" for x in fails))
+    return 1 if fails else 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--자가시험"]: sys.exit(selftest())
     main()

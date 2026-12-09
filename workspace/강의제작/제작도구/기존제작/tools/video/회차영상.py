@@ -4,10 +4,12 @@
       <py> …/회차영상.py <덱키> 사기 --voice <ID> --출력 <폴더> --상한 <음성 기록의 누계 크레딧> [--편 …]   # 유료
       <py> …/회차영상.py <덱키> 굽기 --voice <ID> --출력 <폴더> [--편 …] [--동시 3] [--일꾼 4]
       <py> …/회차영상.py <덱키> 고침 --voice <ID> --출력 <폴더> --편 <하나> --기존 <낸 영상.mp4> [--장 25,30] [--상한 <누계>]
-- 고침(낸 영상의 작은 고침 — 사용자 영상 확인 뒤): 대본 · 덱 · 강조 설정을 고친 뒤 돌린다. 낭독이 바뀐 구획(음성 캐시가 없는 구획)과 --장으로 준 장만
-  견적 → (새 음성이 있으면 --상한을 받아) 그 구획만 사기 → 쉼 옮기기 → 강조 앵커 다시 붙이기(`강조좌표.py --다시붙이기`) → 강조 대조 →
-  `장바꿔끼우기.py`(바뀐 장만 새 토막 · 강조, 이음새 · 자막 · 장넘김 · 말머리 검사) → `입고.py --시험`. 사람이 정할 것(새 쉼 자리 · 낱말이 사라진 강조)이
-  있으면 그 목록을 찍고 멈추고, 채운 뒤 같은 명령을 다시 돌리면 이미 한 것은 건너뛴다. 목소리는 낸 영상의 시간표 머리와 같아야 한다.
+- 고침(낸 영상의 작은 고침 — 사용자 영상 확인 뒤): 대본 · 덱 · 강조 설정을 고친 뒤 돌린다. 바꿀 장은 낭독이 낸 영상과 다른 구획(changed_of — 낸 영상 옆
+  기록의 자막이 말한 글과 지금 대본을 견준다. 음성을 산 뒤 다시 돌려도 같은 장이 나온다)과 --장으로 준 장이다. 견적 → 쉼 옮기기 → 강조 앵커 다시 붙이기
+  (`강조좌표.py --다시붙이기`) → 강조 대조 → (새 음성이 있으면 --상한을 받아) 바뀐 구획 가운데 음성 캐시가 없는 구획만 사기 → `장바꿔끼우기.py`(바뀐 장만
+  새 토막 · 강조, 이음새 · 자막 · 장넘김 · 말머리 검사) → `입고.py --시험`. 사람이 정할 것(새 쉼 자리 · 낱말이 사라진 강조)은 대본 글만 보고 정하므로
+  음성을 사기 전에 그 목록을 찍고 멈춘다. 채운 뒤 같은 명령을 다시 돌리면 이미 한 것은 건너뛴다. 낸 영상 옆 기록(`_작업/영상_자막_기록/`의 자막 · 시간표)이
+  없거나 읽을 수 없으면 좌표를 대며 멈춘다. 목소리는 낸 영상의 시간표 머리와 같아야 한다.
 - 덱키: `통합N`. 대본은 `산출물/통합반/이론/NN회차/대본/*.md`, 강조 설정은 `구성/통합반/NN회차/강조_통합반_NN회차_<대본 이름>.json`.
   --편: 대본 이름 앞 번호(01 · 02 …). 없으면 그 회차 대본 전부.
 - 준비(비용 없음): 판본검사 → `강의영상.py --dry`(장 번호 · 첫 문장) → 쉼 자리 조회(사람이 정할 자리 수) → 말 후보(`앞회차.py --검사`) →
@@ -114,53 +116,75 @@ def bake_one(a, nn, s, cfg, out):
     return None
 
 
+def video_tools():
+    """강의영상.py · 장바꿔끼우기.py를 불러온다 — 구획 · 캐시 이름 · 낸 영상 기록 읽기 · 바뀐 구획 판정을 그 함수로 낸다(사본 없음)."""
+    if str(HERE) not in sys.path: sys.path.insert(0, str(HERE))
+    import 강의영상 as tool, 장바꿔끼우기 as swap
+    return tool, swap
+
+
+def changed_of(old, s):
+    """고침의 판정: 낸 영상 old와 지금 대본 s를 견주어 (낸 영상의 목소리, 바뀐 구획, 살 구획)을 낸다. 구획은 (첫 장, 끝 장, 글, 까닭)이다.
+    바뀐 구획은 old 옆 기록의 자막이 말한 낭독과 지금 낭독이 다른 구획이고(장바꿔끼우기.changed_blocks — 음성을 이미 샀는지와 상관없다),
+    살 구획은 그 가운데 음성 캐시가 없는 것이다. 기록이 없거나 읽을 수 없으면 좌표를 대며 멈춘다(캐시 유무로 되돌아가 가르지 않는다)."""
+    tool, swap = video_tools()
+    _, _, parts, cues = swap.old_record(old)
+    changed = swap.changed_blocks(tool.slides_text(s), parts, cues)
+    return tool.a.voice, changed, [c for c in changed if not swap.cached(c[2])]
+
+
 def fix(a, nn, scripts, cfg, out):
-    """낸 영상 한 편에서 바뀐 장만 다시 만든다 — 낭독이 바뀐 구획(음성 캐시가 없는 구획)과 --장으로 준 장(화면 · 강조만 바뀐 장)."""
+    """낸 영상 한 편에서 바뀐 장만 다시 만든다 — 낭독이 낸 영상과 다른 구획(changed_of)과 --장으로 준 장(화면 · 강조만 바뀐 장).
+    사람이 정할 것(쉼 자리 · 옮기지 못한 강조)은 대본 글만 보고 정하므로 음성을 사기 전에 묻는다(영상_이론 길 7 · 12)."""
     if len(scripts) != 1: stop("고침은 편 하나씩 한다 — --편으로 하나를 준다")
     s = scripts[0]; name = f"통합반_{nn}회차_{s.stem}"; logs = out / "로그"
     old = Path(a.old).resolve() if a.old else None
     if not old or not old.exists() or old.stem != name: stop(f"--기존에 그 편의 강조까지 입힌 영상({name}.mp4, 옆에 _작업/영상_자막_기록)을 준다")
-    sys.path.insert(0, str(HERE)); sys.argv = [sys.argv[0]]
-    import 강의영상 as tool   # 구획 · 캐시 이름을 같은 함수로 낸다(사본 없음)
-    head = (old.parent.parent / "_작업" / "영상_자막_기록" / f"{name}_시간표.md").read_text(encoding="utf-8").splitlines()[2]
-    voice = re.match(r"^- 음성 (\S+) ", head)[1]   # 바뀐 구획은 낸 영상과 같은 목소리로 산다(영상 V-4)
+    voice, changed, new = changed_of(old, s)   # 바뀐 구획은 낸 영상과 같은 목소리로 산다(영상 V-4)
     if voice != a.voice:
         # V-4는 그 목소리의 키가 없으면 다른 계정의 같은 강사 목소리로 사서 섞어도 된다고 한다. 그러나 장바꿔끼우기.py는 한 편의 모든 구획을
         # 시간표 머리의 목소리 하나로 캐시에서 읽고, 시간표 머리도 목소리를 하나만 적는다 — 섞인 편을 만들면 기록이 사실과 달라진다.
         stop(f"--voice {a.voice}가 낸 영상의 목소리 {voice}와 다르다. 이 고침 길은 한 편을 한 목소리로만 바꿔 끼운다 — "
              f"{voice}의 키가 있으면 --voice {voice}로 다시 돌린다. 키가 없으면 두 목소리를 섞어 끼우는 길이 아직 없으니 "
-             f"남은일 「이론 영상 제작 도구에 남은 줄일 길」 ④를 보고 멈춘다(V-4는 섞어도 된다고 하므로 편 전체를 다시 사는 길로 돌아가지 않는다)")
+             f"남은일 「낸 이론 영상을 다른 계정의 같은 강사 목소리로 고치는 길」을 보고 멈춘다(V-4는 섞어도 된다고 하므로 편 전체를 다시 사는 길로 돌아가지 않는다)")
+    tool, _ = video_tools()
     S = tool.slides_text(s)
-    new = [(f, l, t) for f, l, t in S if not (tool.CACHE / f"{tool.cache_key(t, voice, tool.a.model, tool.a.speed)}.mp3").exists()]
     extra = {int(x) for x in a.slides.split(",") if x.strip()}
-    firsts = sorted({f for f, _, _ in new} | {f for f, l, _ in S if extra & set(range(f, l + 1))})
+    firsts = sorted({f for f, _, _, _ in changed} | {f for f, l, _ in S if extra & set(range(f, l + 1))})
     if not firsts: stop("바뀐 구획이 없다 — 화면이나 강조만 바꿨으면 --장으로 그 장을 준다")
-    chars = sum(len(t) for _, _, t in new)
-    print(f"[바뀐 장] {', '.join(map(str, firsts))} · 새로 살 구획 {len(new)}개 · {chars}자(약 {chars * 0.485:.0f}크레딧 — 글자당 0.485, 통합3 실측)", flush=True)
+    chars = sum(len(t) for _, _, t, _ in new)
+    print(f"[바뀐 장] {', '.join(map(str, firsts))} · 낭독이 낸 영상과 다른 구획 {len(changed)}개 · 새로 살 구획 {len(new)}개 · "
+          f"{chars}자(약 {chars * 0.485:.0f}크레딧 — 글자당 0.485, 통합3 실측)", flush=True)
+    same = [f for f, _, _, why in changed if why == "음성없음"]
+    if same: print(f"  그 가운데 글자는 낸 영상과 같고 지금 글의 음성만 없는 구획 {same} — 공백 · 줄바꿈이나 읽는 소리가 바뀐 자리다", flush=True)
     t0 = time.time()
+
+    def step(label, cmd, must_zero=None):
+        code, text, sec = run(logs / f"고침_{s.stem}_{label}.txt", *cmd); record(out, f"고침 {s.stem} · {label}", sec)
+        n = re.search(must_zero, text) if must_zero and not code else None
+        fail = code or (must_zero and (not n or int(n[1])))
+        print(f"[{label}] {sec}초 · {'걸림' if fail else '통과'}", flush=True)
+        if fail:
+            hint = {"쉼": f"{out / f'쉼목록_고침_{s.stem}.json'}의 「값」을 채우고 쉼옮기기.py --채움으로 저장한 뒤 다시 돌린다",
+                    "강조 다시 붙이기": "목록의 표시만 설정에서 고르고 다시 돌린다"}.get(label, "로그를 본다")
+            if new and label in ("쉼", "강조 다시 붙이기", "강조 대조"): hint += f" — 음성은 아직 사지 않았다(새로 살 구획 {len(new)}개는 이 판단 뒤에 산다)"
+            tail = "\n    ".join(text.strip().splitlines()[-6:])
+            stop(f"고침 {label}에서 멈춤 — {hint}\n    {tail}\n  로그 {logs / f'고침_{s.stem}_{label}.txt'}")
+
+    # 사람이 정할 것부터 — 셋 다 대본 글만 본다. 사기 뒤에 두었을 때는 통합 1회차 01편이 1,544크레딧을 산 뒤 쉼에서 멈췄다
+    step("쉼", [PY, HERE / "쉼옮기기.py", s, "--출력", out / f"쉼목록_고침_{s.stem}.json", "--쓰기"], r"사람이 정할 자리 (\d+)")
+    step("강조 다시 붙이기", [PY, HERE / "강조좌표.py", "--다시붙이기", s, cfg / f"강조_{name}.json"])
+    step("강조 대조", [PY, HERE / "강조좌표.py", "--검사", s, cfg / f"강조_{name}.json"])
     if new:
         if not a.cap: stop("새로 살 구획이 있다 — 위 견적을 알리고 승인받은 뒤 --상한(음성 기록 누계 크레딧)을 주어 다시 돌린다(공통 C-5)")
         ledger = out / "음성기록.json"
         cmd = ([PY, HERE / "음성키.py", "실행", PY] if os.environ.get("ELEVENLABS_KEY_FILE") else [PY]) + [HERE / "음성사기.py", ledger, s, "--voice", voice,
-               "--장", ",".join(str(f) for f, _, _ in new), "--동시", "3", "--상한", a.cap]
+               "--장", ",".join(str(f) for f, _, _, _ in new), "--동시", "3", "--상한", a.cap]
         code, text, sec = run(logs / f"고침_{s.stem}_사기.txt", *cmd); record(out, f"고침 {s.stem} · 사기", sec)
         print(f"[사기] {sec}초 · {text.strip().splitlines()[-1] if text.strip() else ''}", flush=True)
         if code: stop(f"음성 사기가 멈췄다 — 로그 {logs / f'고침_{s.stem}_사기.txt'}")
-    steps = [("쉼", [PY, HERE / "쉼옮기기.py", s, "--출력", out / f"쉼목록_고침_{s.stem}.json", "--쓰기"], r"사람이 정할 자리 (\d+)"),
-             ("강조 다시 붙이기", [PY, HERE / "강조좌표.py", "--다시붙이기", s, cfg / f"강조_{name}.json"], None),
-             ("강조 대조", [PY, HERE / "강조좌표.py", "--검사", s, cfg / f"강조_{name}.json"], None),
-             ("바꿔 끼우기", [PY, HERE / "장바꿔끼우기.py", old, s, *firsts, "--출력", out / s.stem] + (["--audio-ledger", out / "음성기록.json"] if new else []), None),
-             ("입고 시험", [PY, HERE / "입고.py", out / s.stem, "--시험"], None)]
-    for step, cmd, must_zero in steps:
-        code, text, sec = run(logs / f"고침_{s.stem}_{step}.txt", *cmd); record(out, f"고침 {s.stem} · {step}", sec)
-        n = re.search(must_zero, text) if must_zero and not code else None
-        fail = code or (must_zero and (not n or int(n[1])))
-        print(f"[{step}] {sec}초 · {'걸림' if fail else '통과'}", flush=True)
-        if fail:
-            hint = {"쉼": f"{out / f'쉼목록_고침_{s.stem}.json'}의 「값」을 채우고 쉼옮기기.py --채움으로 저장한 뒤 다시 돌린다",
-                    "강조 다시 붙이기": "목록의 표시만 설정에서 고르고 다시 돌린다"}.get(step, "로그를 본다")
-            tail = "\n    ".join(text.strip().splitlines()[-6:])
-            stop(f"고침 {step}에서 멈춤 — {hint}\n    {tail}\n  로그 {logs / f'고침_{s.stem}_{step}.txt'}")
+    step("바꿔 끼우기", [PY, HERE / "장바꿔끼우기.py", old, s, *firsts, "--출력", out / s.stem] + (["--audio-ledger", out / "음성기록.json"] if new else []))
+    step("입고 시험", [PY, HERE / "입고.py", out / s.stem, "--시험"])
     record(out, f"고침 {s.stem} · 전체", round(time.time() - t0, 1))
     print(f"고침 통과 · {time.time() - t0:.0f}초 — {out / s.stem / '이음새'}의 그림을 본 뒤 입고.py {out / s.stem}로 올린다(영상 길 12 · 19)", flush=True)
 
