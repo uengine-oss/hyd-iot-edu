@@ -2,8 +2,9 @@
 언제: 단계표 · 리허설 · 랩 시험(가이드 부탁 그대로)을 마친 편을 찍기 전에, 그리고 대본을 윤문까지 마친 뒤 음성을 사기 전에. 이미 찍은 구간이 있으면 그 화면과 실제 답도 함께 넣는다.
 사용(저장소 루트에서, PYTHONUTF8=1):
   <py> workspace/강의제작/제작도구/촬영/vscode/흐름html.py <출력.html> <편 폴더>[=<시험 기록 폴더>] … [--take <구간>=<take 폴더> …]
-       [--대본 <편 폴더 이름>=<대본.md> …] [--codex <CODEX_HOME>] [--제목 "<글>"] [--사진편 <사진 폴더>=<대본.md> …]
+       [--대본 <편 폴더 이름>=<대본.md> …] [--codex <CODEX_HOME>] [--제목 "<글>"] [--사진편 <사진 폴더>=<대본.md> …] [--그림밖]
   <py> workspace/강의제작/제작도구/촬영/vscode/흐름html.py --자가시험
+- --그림밖: 그림을 HTML 안에 넣지 않고 <출력 이름>_그림/ 폴더의 JPEG로 두고 상대 주소로 가리킨다(데스크톱 앱 브라우저가 600KB쯤 넘는 HTML을 열지 못한다 — 그림밖으로).
 - --사진편: 웹 VS Code 밖이라 녹화하지 않고 실제 화면 사진으로 보이는 편(포털 구간처럼)을 명령줄에서 편 폴더 인자들과 섞어 준 차례 그대로 그 자리에
   싣는다(06 편 폴더들 뒤 · 07 편 폴더 앞에 주면 그 사이에 실린다 — 수업에서 보는 차례). 장마다 그 장의 조작 칸에 적힌 사진
   (그 폴더 안 이름)을 위에, 대본을 아래에 놓는다. 조작 칸의 사진이 폴더에 없거나 장이 없으면 멈춘다. 편 폴더 없이 이것만 주어도 된다.
@@ -512,7 +513,7 @@ def 대본구간(script):
     return by
 
 
-def 만들기(out, eps, takes, codex, title, scripts=None):
+def 만들기(out, eps, takes, codex, title, scripts=None, 그림밖=False):
     """eps는 실을 차례의 편 목록이다 — VS Code 편은 (편 폴더, 시험 기록 또는 None), 사진 편은 사진자리(사진 폴더, 대본). 준 차례 그대로 싣는다."""
     scripts, body, any_script = scripts or {}, [], False
     for item in eps:
@@ -569,8 +570,38 @@ def 만들기(out, eps, takes, codex, title, scripts=None):
              '이 흐름으로 찍어도 되는지, 바꿀 차례나 부탁이 있는지 봐 주세요. 말(요지)은 녹화 뒤 받은 답을 보고 대본으로 다듬습니다.')
     doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(title)}</title>{머리}<style>{CSS}</style></head><body>'
            f'<h1>{html.escape(title)}</h1><p>{intro}</p>' + ''.join(body) + SCRIPT + '</body></html>')
+    if 그림밖:
+        doc = 그림밖으로(out, doc)
     Path(out).write_text(doc, encoding='utf-8', newline='')
     return doc
+
+
+def 그림밖으로(out, doc):
+    """「--그림밖」 — HTML 안의 그림(data:image — 사진 편의 화면 사진 · 찍힌 화면 · 그림 화면)을 <출력 이름>_그림/ 폴더의 JPEG(가로 1600점까지)로 꺼내 상대 주소로
+    가리킨다. 데스크톱 앱의 브라우저는 600KB쯤 넘는 HTML을 열지 못해서다(검사/대본전후html.py 「그림밖」과 같은 까닭 · 같은 폴더 이름 — 4회차 포털 사진 28장을
+    넣은 HTML이 5MB였다). 만들 때마다 그 폴더의 옛 JPEG를 지운다. 결과 화면 틀(iframe srcdoc)은 글이라 그대로 둔다. 보낼 때는 HTML과 그 폴더를 함께 둔다."""
+    from urllib.parse import quote
+    out = Path(out)
+    folder = out.parent / f'{out.stem}_그림'
+    if folder.exists():
+        for f in folder.glob('*.jpg'):
+            f.unlink()
+    folder.mkdir(parents=True, exist_ok=True)
+    seen, n = {}, [0]
+
+    def 꺼냄(m):
+        key = m.group(2)
+        if key not in seen:
+            n[0] += 1
+            im = Image.open(io.BytesIO(base64.b64decode(key))).convert('RGB')
+            if im.width > 1600:
+                im = im.resize((1600, round(im.height * 1600 / im.width)), Image.LANCZOS)
+            name = f'{n[0]:04d}.jpg'
+            im.save(folder / name, 'JPEG', quality=82)
+            seen[key] = name
+        return f'src="{quote(folder.name)}/{seen[key]}"'
+
+    return re.sub(r'src="data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)"', 꺼냄, doc)
 
 
 def 자가시험():
@@ -793,6 +824,8 @@ def main(argv):
         return 2
     out, rest = argv[0], argv[1:]
     eps, takes, scripts, codex, title, i = [], {}, {}, None, '녹화 전 흐름 확인', 0
+    밖 = '--그림밖' in rest
+    rest = [a for a in rest if a != '--그림밖']
     while i < len(rest):
         a = rest[i]
         if a in ('--take', '--대본', '--codex', '--제목', '--사진편'):
@@ -817,7 +850,7 @@ def main(argv):
         print(f'멈춤: --대본의 편 폴더 이름 {", ".join(bad)}이 준 편 폴더에 없음', file=sys.stderr)
         return 1
     try:
-        만들기(out, eps, takes, codex, title, scripts)
+        만들기(out, eps, takes, codex, title, scripts, 밖)
     except 멈춤 as e:
         print('멈춤:', e, file=sys.stderr)
         return 1

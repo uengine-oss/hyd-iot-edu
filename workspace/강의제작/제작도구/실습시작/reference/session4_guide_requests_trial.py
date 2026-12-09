@@ -39,10 +39,10 @@ TURN = HERE / 'rehearsal_turn.sh'
 NEW, GO = 'new', 'resume'
 # 강사의 길 — (가이드 절, 할 일). 부탁은 랩 정의의 부탁 글 그대로, 'say'는 강사가 그 자리에서 말하는 글(판정 말), 'env'는 키 한 줄 넣기.
 EXTRACT = [('01', ('run',)), ('02', ('ask', 'LOOK', NEW)), ('03', ('ask', 'CHOOSE', GO)), ('03', ('run', 'sources')),
-           ('04', ('ask', 'CURRENT', GO)), ('04', ('run', 'sources')), ('05', ('ask', 'CHUNK', GO)), ('05', ('run', 'chunks')),
-           ('06', ('ask', 'EXTRACT', GO)), ('07', ('ask', 'WHERE', GO)),
-           ('08', ('env',)), ('08', ('run', 'extract', 'HM-8')), ('08', ('ask', 'CONTEXT', GO)), ('08', ('run', 'extract', 'HM-8')), ('08', ('run', 'extract')),
-           ('09', ('ask', 'PREVENT', GO)), ('09', ('run', 'extract', 'PM-02'))]
+           ('04', ('ask', 'CHUNK', GO)), ('04', ('run', 'chunks')),
+           ('05', ('ask', 'EXTRACT', GO)), ('06', ('ask', 'WHERE', GO)),
+           ('07', ('env',)), ('07', ('run', 'extract', 'HM-8')), ('07', ('ask', 'CONTEXT', GO)), ('07', ('run', 'extract', 'HM-8')), ('07', ('run', 'extract')),
+           ('08', ('ask', 'PREVENT', GO)), ('08', ('run', 'extract', 'PM-02'))]
 LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'LINK', GO)), ('04', ('run', 'link')),
         ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')), ('06', ('ask', 'REVIEW', GO)), ('06', ('say', 'verdicts_load.txt', GO)), ('06', ('run', 'pick')),
         ('07', ('ask', 'SHAPE', GO)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask'))]
@@ -52,8 +52,8 @@ UPDATE = [('01', ('run',)), ('02', ('env',)), ('02', ('run', 'db')), ('03', ('ru
 # 실전반 덧붙임 — 통합반 길이 끝난 자리에서 덧붙임 ZIP을 풀어 합치고('unzip') 그 단계의 부탁 · 명령을 잇는다(가이드 덧붙임 절과 같은 차례)
 PATHS = {
     ('extract', '통합반'): (L.EXTRACT_FOLDER, EXTRACT),
-    ('extract', '실전반'): (L.EXTRACT_FOLDER, EXTRACT + [('10', ('unzip',)), ('10', ('ask', 'HX_ADD', GO)), ('10', ('run', 'extract', 'HX-45')),
-                                                    ('10', ('ask', 'HX_CHECK', GO))]),
+    ('extract', '실전반'): (L.EXTRACT_FOLDER, EXTRACT + [('09', ('unzip',)), ('09', ('ask', 'HX_ADD', GO)), ('09', ('run', 'extract', 'HX-45')),
+                                                    ('09', ('ask', 'HX_CHECK', GO))]),
     ('load', '통합반'): (L.LOAD_FOLDER, LOAD),
     ('load', '실전반'): (L.LOAD_FOLDER, LOAD + [('10', ('unzip',)), ('10', ('ask', 'MODEL', GO)), ('10', ('run', 'link')), ('10', ('run', 'load')),
                                               ('10', ('run', 'add')), ('10', ('run', 'ask'))]),

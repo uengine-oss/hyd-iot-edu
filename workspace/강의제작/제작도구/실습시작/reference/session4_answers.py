@@ -83,6 +83,7 @@ EXTRACT = '''"""조각마다 수업 AI에게 SOP를 뽑게 하는 기능 — pyt
 2. 뽑기(extract_prompt.md): SOP마다 따로, 항목마다 뜻 + 3회차 SOP 표의 첫 SOP(본보기) + 조각 + 고른 절을 보내 그 SOP 하나만 항목대로 받는다
    — 한 번에 SOP 넷을 받으면 답이 길이 상한에서 잘린다.
 조각에 '뽑음': False가 붙어 오면 그 조각에서는 뽑지 않고 목차와 같이 읽을 절로만 쓴다(바뀐 곳만 다시 뽑을 때).
+수업 AI에게는 JSON 키를 영어로 받고 돌려줄 때 run.py의 이름으로 바꾼다 — 한글 키는 가끔 한 글자가 한자로 바뀌어 온다.
 """
 import csv
 import json
@@ -90,14 +91,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parents[1] / 'data'
-KEYS = ('SOP', '항목', '순서', '내용', '근거_문장', '근거_절')
+KEYS = {'sop': 'SOP', 'item': '항목', 'step': '순서', 'content': '내용', 'quote': '근거_문장', 'section': '근거_절'}
 
 
 def example():
     lines = [l for l in (DATA / 'session3_sop_table.csv').read_text(encoding='utf-8-sig').splitlines() if not l.startswith('#')]
     rows = list(csv.DictReader(lines))
     first = rows[0]['SOP']
-    picked = [{k: r[k] for k in ('SOP', '항목', '순서', '내용', '근거_문장')} for r in rows if r['SOP'] == first]
+    picked = [{k: r[name] for k, name in KEYS.items() if name in r} for r in rows if r['SOP'] == first]
     return json.dumps(picked, ensure_ascii=False, indent=1)
 
 
@@ -119,9 +120,9 @@ def extract(chunks, ask):
         by_title = {plain(c['절']): c for c in same_doc}
         toc = '\\n'.join('- ' + c['절'] for c in same_doc)
         picked = json_part(ask(pick_rule + '\\n\\n## 목차\\n' + toc + '\\n\\n## 조각\\n' + chunk['글']), '{', '}')
-        sops = [str(s) for s in picked.get('SOP') or []]
+        sops = [str(s) for s in picked.get('sops') or []]
         unknown = [s for s in sops if s not in chunk['글']]
-        titles = [plain(t) for t in picked.get('같이_읽을_절') or []]
+        titles = [plain(t) for t in picked.get('sections') or []]
         missing = [t for t in titles if t not in by_title]
         if unknown or missing:
             raise ValueError(f"{chunk['조각_번호']}: 고르기 답이 조각 · 목차와 맞지 않아요 — 조각에 없는 SOP {unknown} · 목차에 없는 절 {missing}")
@@ -131,7 +132,7 @@ def extract(chunks, ask):
                     + '\\n\\n## 조각(SOP를 뽑을 글)\\n' + chunk['글']
                     + ('\\n\\n## 같이 읽을 절\\n' + context if context else '')
                     + '\\n\\n## 뽑을 SOP\\n' + sop)
-            got = [{k: str(r.get(k, '') or '') for k in KEYS} for r in json_part(ask(text), '[', ']') if isinstance(r, dict)]
+            got = [{name: str(r.get(k, '') or '') for k, name in KEYS.items()} for r in json_part(ask(text), '[', ']') if isinstance(r, dict)]
             got = [r for r in got if r['SOP'] == sop]
             if not got:
                 raise ValueError(f"{chunk['조각_번호']}: {sop}를 뽑아 달라고 했는데 그 SOP의 줄이 답에 없어요")
@@ -158,14 +159,14 @@ PICK_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항�
 2. 그 SOP들을 항목대로 채우려면 조각과 함께 읽어야 할 다른 절을 목차에서 고른다 — 그 조치가 다루는 고장과 그 고장이 생기는 곳, 없애는 원인,
    지킬 조건, 하면 안 되는 것, 끝났는지 보는 기준이 조각 밖에 있으면 그 절이다. 조각에 든 절은 고르지 않는다.
 
-JSON 하나로만 답한다: {"SOP": ["SOP 번호", …], "같이_읽을_절": ["목차에 적힌 절 제목 그대로", …]}
-조각에 SOP가 없으면 {"SOP": [], "같이_읽을_절": []}만 답한다.
+JSON 하나로만 답한다: {"sops": ["SOP 번호", …], "sections": ["목차에 적힌 절 제목 그대로", …]}
+조각에 SOP가 없으면 {"sops": [], "sections": []}만 답한다.
 '''
 
 EXTRACT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기는 일을 한다. 아래 「조각」에 든 SOP 가운데 「뽑을 SOP」 하나만, 항목 하나에 한 줄씩 JSON 목록으로 답한다.
 JSON 말고 다른 글은 쓰지 않는다.
 
-줄 하나: {"SOP": SOP 번호, "항목": 항목 이름, "순서": 수행_단계일 때만 몇째 단계(그 밖은 ""), "내용": 그 항목의 값, "근거_문장": 그 내용이 나온 원문 문장, "근거_절": 그 근거 문장이 든 절}
+줄 하나: {"sop": SOP 번호, "item": 항목 이름, "step": 수행_단계일 때만 몇째 단계(그 밖은 ""), "content": 그 항목의 값, "quote": 그 내용이 나온 원문 문장, "section": 그 근거 문장이 든 절}
 
 항목마다 뜻:
 - 이름: SOP 제목
@@ -183,8 +184,8 @@ JSON 말고 다른 글은 쓰지 않는다.
 - 완료_확인_기준: 끝났는지 보는 기준
 
 지킬 것:
-- 근거_문장은 원문 문장을 글자 그대로 옮긴다. 원문에 없는 것은 지어내지 말고 그 항목을 「매뉴얼에 없음」으로 두고 근거_문장은 비운다.
-- 조각 글에 없는 항목은 「같이 읽을 절」에서 찾는다. 다른 절에서 가져온 근거 문장은 근거_절에 그 절 이름을 적는다.
+- quote는 원문 문장을 글자 그대로 옮긴다. 원문에 없는 것은 지어내지 말고 content를 「매뉴얼에 없음」으로 두고 quote는 비운다.
+- 조각 글에 없는 항목은 「같이 읽을 절」에서 찾는다. 다른 절에서 가져온 근거 문장은 section에 그 절 이름을 적는다.
 '''
 
 EXTRACT_FILES = {'source_choice.csv': SOURCE_CHOICE, 'sources.py': SOURCES, 'chunks.py': CHUNKS,
