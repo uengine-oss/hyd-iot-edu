@@ -129,6 +129,10 @@ def reextract(_):
             r = dict(r, 판=new_rev[r['문서_번호']])      # 그대로인 절에서 온 줄은 어느 판에서 왔는지만 새 판으로
         kept.append(r)
     coming = [r for r in fresh if from_changed(r)]
+    # 바뀐 절에서 온 줄인데 다시 뽑기에 같은 SOP · 항목이 없으면 지우지 않고 남겨 판정에 넘긴다 — 매뉴얼이 지운 것인지 뽑기가 놓친 것인지는 사람이 원문을 보고 가른다.
+    # 판은 새 판으로 적어 둔다: 지난 근거 문장은 새 판에 없으니 지난 판정은 쓰이지 않고(load_actions.judged) 고르기에 다시 오른다.
+    missed = [dict(r, 판=new_rev[r['문서_번호']]) for r in leaving if not any(c['SOP'] == r['SOP'] and c['항목'] == r['항목'] for c in coming)]
+    kept += missed
     taken = {r['줄'] for r in kept}
     last = {}
     for r in kept:
@@ -143,7 +147,7 @@ def reextract(_):
             r['줄'] = f'{r["SOP"]}:{r["항목"]}:{n}'
         taken.add(r['줄'])
     D.write_table(EX.ROWS_FILE, EX.FIRST, kept + coming)
-    D.write_json(FRESH, [r['줄'] for r in coming])
+    D.write_json(FRESH, [r['줄'] for r in coming + missed])
     staying = len(touched) - len(leaving)
     blocks = [lead(f'다시 뽑은 SOP {len(sops)}개({", ".join(sops)}) — 바뀐 절에서 온 줄 {len(leaving)}개를 새로 뽑은 줄 {len(coming)}개로 바꿨어요',
                    'ok' if coming else 'warn',
@@ -160,7 +164,7 @@ def reextract(_):
             pair = [before, r['내용']] if before is None or before == r['내용'] else [{'diff': (before, r['내용']), 'side': 'old'}, {'diff': (before, r['내용']), 'side': 'new'}]
             rows.append([r['줄'], pair[0] if pair[0] is not None else {'quiet': '없던 줄'}, pair[1], r['근거_문장'] or '—'])
         for old in old_by.values():
-            rows.append([old['줄'], old['내용'], {'quiet': '새 판에서 빠짐'}, old['근거_문장'] or '—'])
+            rows.append([old['줄'], old['내용'], {'quiet': '다시 뽑히지 않음 — 지난 줄을 남겨 판정에 넘겨요'}, old['근거_문장'] or '—'])
         if rows:
             blocks.append(block('table', title=f'{sop} — 바뀐 절에서 온 줄, 지난 판과 새로 뽑은 것', columns=['줄', '지난 판', '새로 뽑은 것', '근거 문장'], rows=rows))
     return '걸린 조각만 다시 뽑기', blocks

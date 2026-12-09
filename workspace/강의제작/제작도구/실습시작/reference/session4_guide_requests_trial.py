@@ -46,7 +46,7 @@ EXTRACT = [('01', ('run',)), ('02', ('ask', 'LOOK', NEW)), ('03', ('ask', 'CHOOS
 LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'LINK', GO)), ('04', ('run', 'link')),
         ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')), ('06', ('ask', 'REVIEW', GO)), ('06', ('say', 'verdicts_load.txt', GO)), ('06', ('run', 'pick')),
         ('07', ('ask', 'SHAPE', GO)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask'))]
-UPDATE = [('01', ('run',)), ('02', ('env',)), ('02', ('run', 'db')), ('03', ('run', 'diff')), ('03', ('ask', 'FIND', NEW)), ('03', ('run', 'changed')),
+UPDATE = [('01', ('run',)), ('02', ('env',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUERY')), ('03', ('run', 'diff')), ('03', ('ask', 'FIND', NEW)), ('03', ('run', 'changed')),
           ('03', ('run', 'reextract')), ('04', ('run', 'pick')), ('04', ('say', 'verdicts_update.txt', GO)), ('04', ('ask', 'KEEP', GO)), ('04', ('run', 'load')),
           ('05', ('ask', 'AGAIN', GO)), ('05', ('run', 'ask'))]
 # 실전반 덧붙임 — 통합반 길이 끝난 자리에서 덧붙임 ZIP을 풀어 합치고('unzip') 그 단계의 부탁 · 명령을 잇는다(가이드 덧붙임 절과 같은 차례)
@@ -75,6 +75,23 @@ def send(lab, out, n, text, mode):
     if run.returncode:
         raise SystemExit(f'턴 {n}: rehearsal_turn.sh 끝 코드 {run.returncode}\n{log[-1500:]}')
     return answer, log
+
+
+# 가이드의 Neo4j Browser 칸 쿼리를 학생이 Browser에서 돌리듯 그 폴더의 랩 DB에 돌린다(랩의 app/utils/graph — 같은 연결) — 확인 HTML이 그 결과 표를 싣는다
+PROBE = ('import json, sys\nfrom app.utils import graph as GR\nresult, error = GR.send(GR.endpoint(), sys.argv[1], {})\n'
+         'print(json.dumps({"cols": (result or {}).get("columns"), "rows": [x["row"] for x in (result or {}).get("data", [])], '
+         '"error": (error or {}).get("message") if error else None}, ensure_ascii=False, default=str))\n')
+
+
+def browser(lab, query):
+    """{'쿼리', '결과'(맨 윗줄은 칸 이름), '줄 수', '오류'} — 흐름html.py가 읽는 「Browser」 꼴."""
+    run = subprocess.run([sys.executable, '-X', 'utf8', '-c', PROBE, query], cwd=lab, capture_output=True, env=student_env())
+    text = (run.stdout + run.stderr).decode('utf-8', 'replace')
+    if run.returncode:
+        raise SystemExit(f'Browser 쿼리를 돌리다 멈춤:\n{text[-2000:]}')
+    got = json.loads(text.strip().splitlines()[-1])
+    rows = got['rows'] or []
+    return {'쿼리': query, '결과': ([got['cols']] + rows[:12]) if got['cols'] else None, '줄 수': len(rows), '오류': got['error']}
 
 
 def command(lab, *args):
@@ -149,7 +166,17 @@ def main():
     parser.add_argument('--practice', type=Path, required=True)
     parser.add_argument('--resume', action='store_true', help='판정 말을 기다리며 멈춘 시험 · 실전반 덧붙임을 같은 --out · --practice에서 잇는다')
     parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP(<랩>_실전반덧붙임.zip) — --course 실전반에서 덧붙임 단계 앞에 연습 폴더 자리에 풀어 랩 폴더에 합친다')
+    parser.add_argument('--probe', metavar='절=이름', help='이미 돈 시험(--out · --practice)에 그 절의 Browser 쿼리(session4_labs의 이름) 결과만 덧붙여 남긴다 — 랩 DB가 떠 있어야 한다')
     args = parser.parse_args()
+    if args.probe:
+        step, name = args.probe.split('=', 1)
+        out = args.out.resolve()
+        lab = args.practice.resolve() / PATHS[(args.lab, args.course)][0]
+        record = json.loads((out / 'record.json').read_text(encoding='utf-8'))
+        record.append({'단계': step, 'Browser': [browser(lab, getattr(L, name))]})
+        (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+        print(f'{out / "record.json"}에 {step}절 Browser 결과를 덧붙였습니다: {record[-1]["Browser"][0]["줄 수"]}줄')
+        return
     if (args.course == '실전반') != bool(args.addon):
         raise SystemExit('--addon은 --course 실전반과 함께 씁니다(실전반 덧붙임 ZIP).')
     out, practice = args.out.resolve(), args.practice.resolve()
@@ -233,6 +260,8 @@ def main():
                     else:
                         (out / 'addon_guide.html').write_bytes(z.read(n))
             record.append({'단계': step, '덧붙임': f'{args.addon.name}을 풀어 랩 폴더에 합침', '들어온 파일': [n for n in names if n.startswith(folder + '/')]})
+        elif item[0] == 'browser':
+            record.append({'단계': step, 'Browser': [browser(lab, getattr(L, item[1]))]})
         elif item[0] == 'env':
             fill_env(lab)
             record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
