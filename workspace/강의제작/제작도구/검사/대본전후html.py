@@ -5,6 +5,7 @@
 설정 JSON(옛대본은 git 판 「refs/…:경로」 · 「커밋:경로」 또는 파일 경로):
 {
   "제목": "…",
+  "그림밖": true,   # 장 그림을 HTML 안에 넣지 않고 <출력 이름>_그림/ 폴더의 JPEG로 두고 상대 경로로 가리킨다(아래 까닭)
   "머리": "머리말 마크다운 파일 경로(문단 · '- ' 목록 · '## ' · '### ' 제목 · '**굵게**', 그리고 '+++ 제목' 줄부터 '+++' 줄까지를 눌러서 펼치는 칸으로 접는 것만 읽는다)",
   "편": [
     {
@@ -24,10 +25,14 @@
     }
   ]
 }
-장 그림은 가로 900점 JPEG로 줄여 HTML 안에 넣는다(파일 하나로 보내려고). 읽기만 하고 대본 · 덱을 고치지 않는다.
+장 그림은 가로 900점 JPEG로 줄여 HTML 안에 넣는다(파일 하나로 보내려고). 다만 데스크톱 앱의 브라우저는 600KB쯤 넘는 HTML을 열지 못해서
+(2회차 실습 HTML은 628KB도 열리지 않았고, 4회차 이론 54장 확인 HTML은 그림을 넣으니 3MB였다), 장이 많은 확인 페이지는 「그림밖」을 켠다 —
+그러면 그림은 출력 HTML 옆 <출력 이름>_그림/ 폴더에 쓰고(만들 때마다 그 폴더의 옛 JPEG를 지운다) HTML은 글만 남는다. 보낼 때는 HTML과 그 폴더를 함께 둔다.
+읽기만 하고 대본 · 덱을 고치지 않는다.
 """
 import base64, difflib, html, io, json, re, subprocess, sys
 from pathlib import Path
+from urllib.parse import quote
 
 from PIL import Image, ImageChops
 
@@ -52,6 +57,9 @@ def blocks(text):
     return out
 
 
+GRIM = None   # 「그림밖」이면 (그림 폴더, HTML에서 가리킬 상대 이름) — main이 정한다
+
+
 def img(path, width=900):
     p = Path(path)
     if not p.exists():
@@ -59,6 +67,11 @@ def img(path, width=900):
     im = Image.open(p).convert('RGB')
     if im.width > width:
         im = im.resize((width, round(im.height * width / im.width)))
+    if GRIM:
+        folder, rel = GRIM
+        name = f'{p.parent.name}_{p.stem}.jpg'
+        im.save(folder / name, 'JPEG', quality=72)
+        return quote(f'{rel}/{name}')
     buf = io.BytesIO()
     im.save(buf, 'JPEG', quality=72)
     return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
@@ -320,7 +333,16 @@ nav a{margin-right:14px}
 
 
 def main():
+    global GRIM
     cfg = json.loads(Path(sys.argv[1]).read_bytes().decode('utf-8'))
+    if cfg.get('그림밖'):
+        dst = Path(sys.argv[2])
+        folder = dst.parent / f'{dst.stem}_그림'
+        if folder.exists():
+            for f in folder.glob('*.jpg'):
+                f.unlink()
+        folder.mkdir(parents=True, exist_ok=True)
+        GRIM = (folder, folder.name)
     out = [f'<!doctype html><html lang="ko"><meta charset="utf-8"><title>{E(cfg["제목"])}</title><style>{CSS}</style><body><h1>{E(cfg["제목"])}</h1>']
     if cfg.get('머리'):
         out.append(md(Path(cfg['머리']).read_bytes().decode('utf-8')))
