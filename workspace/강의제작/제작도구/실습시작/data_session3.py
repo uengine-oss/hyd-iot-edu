@@ -5,9 +5,9 @@
 - 설비 자료: 2회차 원자료(data_session2_design)의 표 넷 그대로 — 2회차에서 받은 같은 공장이다. 현장 메모(field_notes.md)는 2회차 몫이라 뺀다.
 - 06 경보 상황 · 업무 값: 값은 main 시스템과 같다 — 설비 모델(common/hydcommon/plant_model.py), 업무 DB 시드(it/supabase/seed.sql의
   설비별 생산 오더 · 정비 프로필). 출처가 다르면 멈춘다(check_system).
-- 실전반이 랩 끝에 얹는 단계의 자료(코딩랩 K-10): 05는 운전팀의 다음 요청(next_request/ — 팬 진동이 함께 오를 때, 매뉴얼 8.1 · 8.2는 이미 매뉴얼에 있다),
-  06은 2호기의 경보 상황과 업무 값(next_alarm/). 둘 다 공통 단계가 읽는 data/ 밖, 랩 맨 위의 따로 된 폴더에 둔다 — 학생의 AI는 폴더를 읽으므로
-  data/ 안에 두면 공통 단계에 새어 들고, 공통 단계가 끝난 폴더가 통합반과 달라진다. 2호기 쿨러 상태는 가상 설비의 쿨러 성능 저하 「moderate」 값(ot/plant-sim thermal.MODERATE_HEALTH),
+- 실전반이 랩 끝에 얹는 단계의 자료(코딩랩 「실전반 덧붙임」): 05는 운전팀의 다음 요청(next_request/ — 팬 진동이 함께 오를 때, 매뉴얼 8.1 · 8.2는 이미 매뉴얼에 있다),
+  06은 2호기의 경보 상황과 업무 값(next_alarm/). 실습 ZIP에는 넣지 않고 실전반 덧붙임 ZIP에만 담는다(next_request_texts · next_alarm_texts가 글을 내고
+  생성기가 묶는다) — 학생의 AI는 폴더를 읽으므로 미리 두면 공통 단계에 새어 든다. 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀면 랩 맨 위(data/ 밖)에 들어간다. 2호기 쿨러 상태는 가상 설비의 쿨러 성능 저하 「moderate」 값(ot/plant-sim thermal.MODERATE_HEALTH),
   팬 속도는 평소 운전점(NORMAL_FAN_PCT)이다 — 다르면 멈춘다(check_plant).
 """
 from pathlib import Path
@@ -171,20 +171,18 @@ def write_criteria(data):
     (Path(data) / 'ops_request.md').write_text(OPS_REQUEST, encoding='utf-8', newline='')
 
 
-def write_next_request(folder):
-    """실전반 05 끝 단계가 받는 운전팀의 다음 요청 — 랩 맨 위의 next_request/(data/ 밖)."""
-    folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / OPS_REQUEST_FAN_NAME).write_text(OPS_REQUEST_FAN, encoding='utf-8', newline='')
+def next_request_texts():
+    """실전반 05 끝 단계가 받는 운전팀의 다음 요청 → {next_request/ 안 이름: 글}(덧붙임 ZIP에 담는다)."""
+    return {OPS_REQUEST_FAN_NAME: OPS_REQUEST_FAN}
 
 
-def write_case(folder, case, business):
+def case_texts(case, business):
+    """경보 상황 한 장과 업무 값 → {파일 이름: 글}. 경보 기준 유온이 매뉴얼 8.6 문장과 다르면 멈춘다."""
     recover = f"조치 후 예측 유온이 {case['경보_기준_유온']} ℃ 이상이면 경보 해제에 실패할 수 있으므로"
     if recover not in manual_text():
         raise SystemExit(f'경보 상황의 경보_기준_유온 {case["경보_기준_유온"]} ℃가 매뉴얼 8.6 문장과 다릅니다 — 「{recover}」를 매뉴얼에서 찾지 못했습니다')
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / 'alarm_case.json').write_text(json.dumps(case, ensure_ascii=False, indent=2) + chr(10), encoding='utf-8', newline='')
-    (folder / 'business_values.csv').write_text(csv_text(['항목', '값', '단위', '출처'], business), encoding='utf-8', newline='')
+    return {'alarm_case.json': json.dumps(case, ensure_ascii=False, indent=2) + chr(10),
+            'business_values.csv': csv_text(['항목', '값', '단위', '출처'], business)}
 
 
 def write_judge(data):
@@ -192,15 +190,16 @@ def write_judge(data):
     data = Path(data)
     write_common(data)
     check_system('HYD-01', 'MO-0930-0412', BUSINESS)
-    write_case(data, ALARM_CASE, BUSINESS)
+    for name, text in case_texts(ALARM_CASE, BUSINESS).items():
+        (data / name).write_text(text, encoding='utf-8', newline='')
     (data / 'action_settings.csv').write_text(csv_text(SETTINGS_COLS, SETTINGS), encoding='utf-8', newline='')
 
 
-def write_next_alarm(folder):
-    """실전반 06 끝 단계가 받는 2호기의 경보 상황과 업무 값 — 랩 맨 위의 next_alarm/(data/ 밖)."""
+def next_alarm_texts():
+    """실전반 06 끝 단계가 받는 2호기의 경보 상황과 업무 값 → {next_alarm/ 안 이름: 글}(덧붙임 ZIP에 담는다)."""
     check_system('HYD-02', 'MO-0930-0415', NEXT_BUSINESS)
     check_plant()
-    write_case(Path(folder), NEXT_ALARM, NEXT_BUSINESS)
+    return case_texts(NEXT_ALARM, NEXT_BUSINESS)
 
 
 def check_system(unit, order_id, rows):

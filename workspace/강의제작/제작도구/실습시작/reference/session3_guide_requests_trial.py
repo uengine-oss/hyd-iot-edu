@@ -1,8 +1,10 @@
 """통합 3회차 VS Code 랩(05 · 06)을 가이드의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도).
 
 언제: 녹화할 판에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
-사용: <py> reference/session3_guide_requests_trial.py 05|06|05실전|06실전 --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름> [--zip <학생 ZIP>]
+사용: <py> reference/session3_guide_requests_trial.py 05|06|05실전|06실전 --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름> [--zip <학생 ZIP>] [--addon <덧붙임 ZIP>] [--from-lab <통합반 끝 상태 랩 폴더>]
   --zip을 주면 학생이 받는 ZIP을 그대로 풀어 돈다(코딩랩 길 5 — 녹화할 판의 시험은 이것으로). 주지 않으면 지금 생성기로 짓는다.
+  실전반은 바탕 길을 끝낸 자리에서 덧붙임 ZIP(--addon, 주지 않으면 지금 생성기의 addon)을 실습 ZIP을 풀었던 자리에 풀고, 덧붙임 단계는 새 대화로 연다(대본과 같다).
+  --from-lab(실전반만, --zip과 함께): 바탕 길은 돌지 않고, --zip을 푼 폴더에 그 랩의 app/features/를 옮겨 통합반 녹화가 끝난 자리처럼 만든 뒤 덧붙임 단계만 돈다.
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING (rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6)
 
 강사처럼: 랩 폴더를 연습 폴더에 두고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건).
@@ -49,14 +51,11 @@ BASE06 = [('01', ('run',)), ('02', ('ask', 'JUDGE', NEW)), ('02', ('ask', 'JUDGE
           ('06', ('ask', 'INTERLOCK_EXPECT', GO)), ('06', ('run', 'test')), ('07', ('ask', 'INTERLOCK', GO)), ('07', ('run', 'test')), ('07', ('run',)),
           ('08', ('ask', 'MEASURES', GO)), ('08', ('ask', 'PICK', GO)), ('08', ('run',)),
           ('10', ('run', '--set', '못_만든_개수=500')), ('10', ('run', '--set', '못_만든_개수=3000')), ('10', ('run',))]
-# 실전반 판(코딩랩 K-10)은 바탕 길을 같은 대화로 끝낸 뒤 얹은 단계를 잇는다
-PATHS = {
-    '05': (C, '통합반', BASE05),
-    '06': (J, '통합반', BASE06),
-    '05실전': (C, '실전반', BASE05 + [('10', ('ask', 'FAN_EXPECT', GO)), ('10', ('ask', 'FAN_REST', GO)), ('10', ('run',)),
-                                    ('11', ('ask', 'FAN_DECIDE', GO)), ('11', ('ask', 'FAN_DECIDE2', GO)), ('11', ('run',))]),
-    '06실전': (J, '실전반', BASE06 + [('11', ('ask', 'NEXT_LOOK', GO)), ('11', ('ask', 'NEXT_FIX', GO)), ('11', ('run',)), ('11', ('run', '--alarm', D.NEXT_FOLDER))]),
-}
+# 실전반(코딩랩 「실전반 덧붙임」)은 바탕 길 끝에서 덧붙임 ZIP을 풀고(('addon',)) 얹은 단계를 새 대화로 연다 — 대본(05덧 · 06덧)이 새 대화로 연다
+TAIL05 = [('10', ('addon',)), ('10', ('ask', 'FAN_EXPECT', NEW)), ('10', ('ask', 'FAN_REST', GO)), ('10', ('run',)),
+          ('11', ('ask', 'FAN_DECIDE', GO)), ('11', ('ask', 'FAN_DECIDE2', GO)), ('11', ('run',))]
+TAIL06 = [('11', ('addon',)), ('11', ('ask', 'NEXT_LOOK', NEW)), ('11', ('ask', 'NEXT_FIX', GO)), ('11', ('run',)), ('11', ('run', '--alarm', D.NEXT_FOLDER))]
+PATHS = {'05': (C, BASE05, []), '06': (J, BASE06, []), '05실전': (C, BASE05, TAIL05), '06실전': (J, BASE06, TAIL06)}
 
 
 def send(lab, out, n, text, mode):
@@ -155,11 +154,18 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
     parser.add_argument('--zip', type=Path, help='학생이 받는 ZIP — 주면 그대로 풀어 돈다')
+    parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP — 주면 덧붙임 단계 앞에서 그대로 푼다')
+    parser.add_argument('--from-lab', type=Path, help='통합반 끝 상태 랩 폴더 — 주면 덧붙임 단계만 돈다(--zip과 함께)')
     args = parser.parse_args()
     out, practice = args.out.resolve(), args.practice.resolve()
     if out.exists() or practice.exists():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
-    module, course, path = PATHS[args.lab]
+    module, base, tail = PATHS[args.lab]
+    if (args.addon or args.from_lab) and not tail:
+        raise SystemExit('--addon · --from-lab은 실전반(05실전 · 06실전)에만 씁니다.')
+    if args.from_lab and not (args.zip and (args.from_lab / 'app/features').is_dir()):
+        raise SystemExit('--from-lab은 --zip과 함께, app/features/가 있는 랩 폴더를 줍니다.')
+    path = tail if args.from_lab else base + tail
     out.mkdir(parents=True)
     lab = practice / module.FOLDER
     if args.zip:
@@ -174,10 +180,33 @@ def main():
         guide = args.zip.with_name(f'{module.FOLDER}_guide.html')
         shutil.copy(guide, out / 'guide.html') if guide.is_file() else None
     else:
-        module.build(lab, course)
+        module.build(lab)
         shutil.move(str(practice / f'{module.FOLDER}_guide.html'), str(out / 'guide.html')) if (practice / f'{module.FOLDER}_guide.html').exists() else None
+    if args.from_lab:      # 통합반 녹화가 끝난 자리 — 이 판의 제공 코드 위에 그 랩의 학생 몫(app/features/)만 옮긴다
+        for p in sorted((args.from_lab / 'app/features').rglob('*')):
+            if p.is_file() and '__pycache__' not in p.parts:
+                target = lab / 'app/features' / p.relative_to(args.from_lab / 'app/features')
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(p, target)
     record, n, strays = [], 0, {}
     for step, item in path:
+        if item[0] == 'addon':      # 학생처럼 실습 ZIP을 풀었던 자리(랩 폴더의 부모)에 덧붙임 ZIP을 푼다
+            if args.addon:
+                import zipfile
+                with zipfile.ZipFile(args.addon) as z:
+                    names = z.namelist()
+                    z.extractall(practice)
+                guide = next(name for name in names if name.endswith('_guide.html'))
+                shutil.move(str(practice / guide), str(out / 'addon_guide.html'))
+            else:
+                files_, page, _ = module.addon()
+                for k, data in files_.items():
+                    (practice / k).parent.mkdir(parents=True, exist_ok=True)
+                    (practice / k).write_bytes(data)
+                names = sorted(files_)
+                (out / 'addon_guide.html').write_text(page, encoding='utf-8')
+            record.append({'단계': step, '덧붙임': [k for k in names if not k.endswith('_guide.html')]})
+            continue
         if item[0] == 'ask':
             _, name, mode = item
             n += 1

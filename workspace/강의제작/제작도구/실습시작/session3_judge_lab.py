@@ -8,10 +8,10 @@
 - 제공 코드: session3_shared/(표 읽기 · 화면), lab_theme.py → app/ui/theme.py(모든 랩이 함께 쓰는 화면 모양), session3_judge/의 forecast.py(예상 유온 — 설비 모델과 같은 식, 상수는 main plant_model과 견줘 다르면 멈춤) ·
   money.py(성과 셈의 산수) · actions.py(후보 고르기 · 학생 판정 기능 부르기 · 견주기) · run.py. 빈 판정 기능은 judge_blank.py.
 - 강사 참조: reference/session3_judge_answer.py.
-- 실전반(코딩랩 K-10): 같은 폴더에 끝 단계 몫만 더한다 — 2호기의 경보 상황과 업무 값(랩 맨 위 next_alarm/ — 공통 단계가 읽는 data/ 밖),
-  가이드 끝 단계 「다음 경보에 같은 판단 기능 쓰기」. 제공 코드는 두 과정이 같다 — 다른 경보 폴더로 돌리는 `python run.py --alarm 폴더`는 판정 기능이
+- 실전반(코딩랩 「실전반 덧붙임」): 실습 폴더는 통합반과 같은 한 벌이고, 끝 단계 몫은 덧붙임 ZIP(addon)에만 있다 — 2호기의 경보 상황과 업무 값
+  (next_alarm/ — 풀면 랩 맨 위, 공통 단계가 읽는 data/ 밖)과 덧붙임 가이드의 단계 「다음 경보에 같은 판단 기능 쓰기」. 제공 코드는 두 과정이 같다 — 다른 경보 폴더로 돌리는 `python run.py --alarm 폴더`는 판정 기능이
   처음 보는 경보 한 장에도 그대로 도는 일반 기능이라 두 과정 모두 갖는다. 판정 기능과 표는 그대로 쓰고, 1호기 자료로 정한 값(환산값)을 2호기에서 다시 본다.
-build_session3_projects.py가 build(folder, course)를 부른다.
+build_session3_projects.py가 build(folder)와 addon()을 부른다.
 """
 from pathlib import Path
 import re
@@ -127,7 +127,8 @@ ASKS = (JUDGE, JUDGE2, WHERE, INTERLOCK_EXPECT, INTERLOCK, MEASURES, PICK)
 PRACTICAL_ASKS = (NEXT_LOOK, NEXT_FIX)
 
 
-def steps(practical=False):
+def steps():
+    """실습 가이드 단계 — 두 반이 같다. 실전반이 끝에 더하는 단계(next_steps)는 덧붙임 가이드에 있다(addon)."""
     S = G.section
     last = S('What-if 분석 — 가정값 바꿔 보기', [G.plan(
         '결론이 어느 가정값에 기대는지, 환산값을 바꿔 1등이 뒤집히는 지점을 찾는다.',
@@ -204,16 +205,19 @@ def steps(practical=False):
                                     '1등에 붙은 「경보 해제에 실패할 수 있다」 표시는 순위로 덮지 않고 담당자가 다른 후보와 견줘 승인할 거리라는 것, '
                                     '완화 조치를 골라도 원인은 남아 쿨러 핀 세척은 정비 요청으로 따로 남는다는 것도 함께 말해 봅니다.')
                   + G.paragraph('**저장** 판정 기능(`app/features/judge.py`)과 고친 표는 `app/features/`에 있습니다. 이 폴더를 USB나 개인 클라우드에 따로 보관합니다.')),
-    ] + (next_steps() if practical else [])
+    ]
 
 
 def next_steps():
     """실전반 끝(코딩랩 K-10) — 2호기에도 같은 경보가 떴다. 판정 기능과 표는 그대로 쓰고, 1호기 자료로 정한 값을 2호기 자료로 다시 본 뒤 같은 판단을 돌린다."""
     step = G.section('다음 경보에 같은 판단 기능 쓰기', [G.plan(
         '2호기에도 같은 경보가 떴다. 판정 기능과 표는 그대로 쓰되, 1호기 경보로 정한 값 가운데 2호기에서 다시 볼 것을 먼저 찾아 고친 뒤 같은 판단을 돌린다.',
-        [f'`{D.NEXT_FOLDER}/` — 2호기의 경보 상황(`alarm_case.json`)과 업무 값(`business_values.csv` — 2호기의 생산 오더 · 정비 기준), 받은 자료 `data/`와 따로 왔다',
-         '판정 기능 · 조치 기준 표 · 견줄 성과 표는 1호기 경보로 만들었다'],
-        ['돌리기 전에 내 표에서 1호기 자료로 정한 값을 Codex에게 짚게 하고, 2호기 자료로도 맞는지 묻는다 — 파일은 아직 바꾸지 않는다',
+        ['실습 가이드의 01~10단계를 마친 폴더다 — 판정 기능 · 조치 기준 표 · 견줄 성과 표는 1호기 경보로 만들었다',
+         f'실전반 덧붙임 ZIP 안에는 `{FOLDER}` 폴더(그 안에 `{D.NEXT_FOLDER}/`)와 이 가이드가 있다. `{D.NEXT_FOLDER}/`은 2호기의 경보 상황(`alarm_case.json`)과 '
+         '업무 값(`business_values.csv` — 2호기의 생산 오더 · 정비 기준)이다'],
+        [f'덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀면 내 `{FOLDER}` 폴더 안에 `{D.NEXT_FOLDER}` 폴더가 들어간다. 다른 자리에 풀었으면 그 안의 `{FOLDER}/{D.NEXT_FOLDER}` 폴더를 '
+         f'내 `{FOLDER}` 폴더 맨 위(`app` · `data`와 같은 자리)로 옮긴다. VS Code 탐색기에 `{D.NEXT_FOLDER}`가 보이면 된다',
+         '돌리기 전에 내 표에서 1호기 자료로 정한 값을 Codex에게 짚게 하고, 2호기 자료로도 맞는지 묻는다 — 파일은 아직 바꾸지 않는다',
          '2호기 경보 상황이 1호기와 어디가 다른지 보고, 판정과 1등이 같을지 돌리기 전에 먼저 짐작해 둔다',
          '2호기에서 맞지 않는 값은 어느 설비의 경보에도 맞게 적어 두는 길을 정해 고치게 한다',
          '첫 명령으로 1호기를 다시 돌려 1등이 그대로인지 보고, 둘째 명령으로 2호기를 돌린다',
@@ -222,9 +226,9 @@ def next_steps():
         followup=[(f'python run.py --alarm {D.NEXT_FOLDER}', G.ok('「셈 내역」의 환산값이 2호기 업무 값으로 셈한 값이고, 후보마다 판정과 1등을 돌리기 전에 한 짐작과 견줘 '
                                               '다른 곳의 까닭을 예상 유온과 경보 상황(쿨러 상태 · 팬 100 % 연속 시간)으로 말할 수 있으면 됩니다.'))],
         check=G.ok('1호기의 1등이 그대로이고, 「셈 내역」의 환산값 옆에 그 셈이 보이면 됩니다.'), ai=2)
-    return [G.closing(step, G.paragraph('**내 말로** 1호기 자료로 정한 값 가운데 무엇을 왜 셈으로 바꿨는지, 2호기의 1등이 왜 그 후보인지를 '
-                                        '경보 상황과 예상 유온으로 말해 봅니다.')
-                      + G.paragraph('**저장** 환산값을 셈으로 바꾼 견줄 성과 표는 `app/features/compare_measures.csv`에 있습니다. 이 폴더를 USB나 개인 클라우드에 따로 보관합니다.'))]
+    return [G.closing(step, G.paragraph('**내 말로** 표에 적은 값 가운데 어느 설비에나 맞는 것과 설비마다 셈해야 하는 것이 무엇인지, '
+                                        '2호기의 1등이 왜 그 후보인지를 경보 상황과 예상 유온으로 말해 봅니다.')
+                      + G.paragraph('**저장** 어느 설비의 경보에도 쓰는 견줄 성과 표는 `app/features/compare_measures.csv`에 있습니다. 이 폴더를 USB나 개인 클라우드에 따로 보관합니다.'))]
 
 
 def check_model():
@@ -238,17 +242,25 @@ def check_model():
             raise SystemExit(f'forecast.py의 {name}이 설비 모델과 다릅니다(설비 모델 {want and want[1]}, forecast.py {have and have[1]})')
 
 
-def build(folder, course='통합반'):
-    """학생 폴더 하나를 쓴다. 실전반 = 같은 폴더에 끝 단계 몫(맨 위 next_alarm/ · 가이드 끝 한 단계)만 더한다(코딩랩 K-10)."""
-    if course not in ('통합반', '실전반'):
-        raise ValueError(f'과정 「{course}」 — 통합반 · 실전반 가운데 하나입니다.')
-    practical = course == '실전반'
+ADDON_LEAD = (f'실습 가이드(01~10단계)를 마친 `{FOLDER}` 폴더에서 이어 합니다. 실전반은 실습 ZIP과 함께 이 가이드가 든 실전반 덧붙임 ZIP을 받습니다 — '
+              '같은 경보가 뜬 2호기의 경보 상황과 업무 값이 들어 있습니다.')
+
+
+def addon():
+    """실전반 덧붙임 ZIP에 담는 것 → ({ZIP 안 경로: 바이트}, 덧붙임 가이드 HTML, 덧붙임 단계). 경로는 랩 폴더 이름부터 시작한다 — 실습 ZIP을 풀었던 자리에 풀면
+    랩 폴더 맨 위에 next_alarm/이 들어간다. 가이드 절 번호는 실습 가이드의 마지막 절 다음부터 센다(11)."""
+    files = {f'{FOLDER}/{D.NEXT_FOLDER}/{name}': text.encode('utf-8') for name, text in sorted(D.next_alarm_texts().items())}
+    extra = next_steps()
+    page = F.step_page(f'{TITLE} — 실전반 덧붙임', F.inline(ADDON_LEAD), [(s['name'], s['body']) for s in extra], start=len(steps()) + 1)
+    return files, page, extra
+
+
+def build(folder):
+    """학생 폴더 하나를 쓴다 — 두 반이 같은 한 벌(실전반 몫은 addon이 따로 묶는다)."""
     A.check()
     check_model()
     folder = Path(folder)
     D.write_judge(folder / 'data')
-    if practical:
-        D.write_next_alarm(folder / D.NEXT_FOLDER)
     for name, text in A.tables().items():
         F.write(folder / 'app/features' / name, HEADS[name] + '\n' + text)
     F.write(folder / 'app/features/compare_measures.csv', MEASURES_HEAD + '\n' + ','.join(['성과', 'BSC_관점', '셈', '환산값', '까닭']) + '\n')
@@ -265,6 +277,6 @@ def build(folder, course='통합반'):
     F.write(folder / 'app/ui/render.py', (SHARED / 'render.py').read_text(encoding='utf-8'))
     F.write(folder / 'app/ui/theme.py', (HERE / 'lab_theme.py').read_text(encoding='utf-8'))
     write_metadata(folder, TITLE, PURPOSE, readme_file=False)
-    lab_steps = steps(practical)
+    lab_steps = steps()
     F.write_guide(folder, G.render(TITLE, PURPOSE, lab_steps), ai_turns=sum(s['ai'] for s in lab_steps))
     return {'title': TITLE, 'kind': 'judge-v1'}, lab_steps

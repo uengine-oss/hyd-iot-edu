@@ -17,7 +17,7 @@
   → 견줄 성과 표로 원 순위와 셈(빈 표에 --set, 「1,667원」, 얻는 성과 · 같은 성과 · 겹치는 성과) → 환산값을 바꿔 1등이 뒤집히는 지점.
 - 자가시험: 일부러 틀린 판정 기능 셋(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김 · 감점 규칙을 코드에 박음)을 넣으면 맞는 답 대조나 표 한 줄 바꿈이 어긋남을 잡는가.
   못 잡으면 이 시험은 판정 기능을 재지 못하는 것이다.
-- 실전반(코딩랩 K-10): 같은 생성기로 지은 두 판이 얹은 단계 몫(05 운전팀 다음 요청 · 06 2호기 자료 · next 명령) 말고는 같고 바탕 단계가 글자까지 같은가
+- 실전반(코딩랩 「실전반 덧붙임」): 두 반의 실습 폴더가 한 벌이고, 덧붙임 ZIP의 자료(05 운전팀 다음 요청 · 06 2호기 자료)만 랩 맨 위에 풀리며 덧붙임 가이드 절이 실습 가이드 다음 번호인가
   → 05 팬 구동 불량의 SOP 둘(강사 판 · 구성 요소를 쿨러 팬으로 적은 판)이 알림 없이 읽히고, 그 표 넷을 06에 넣으면 결정표를 고치지 않아도 맞는 답 여덟이 같은가
   → 06 1호기 숫자 환산값으로 2호기를 돌리면 1호기 값으로 셈되고, 업무 값의 셈으로 바꾸면 1호기 · 2호기가 각자의 값으로 셈되는가(셈을 잘못 적은 꼴은 그 까닭과 자리를 알림).
 결과: <출력 폴더>/log.txt(명령과 출력 전부)와 단계마다 결과 화면 html. 기대와 다르면 AssertionError로 멈춘다.
@@ -589,26 +589,29 @@ def tree(folder):
 
 
 def practical(out):
-    """실전반 판(코딩랩 K-10) — 같은 생성기의 두 판은 얹은 단계 몫 말고는 같고 바탕 단계는 글자까지 같은가, 얹은 단계가 뜻대로 도는가."""
-    # 얹은 단계의 자료는 공통 단계가 읽는 data/ 밖 맨 위 폴더에만 있고, 제공 코드 · 원자료 · 빈 표는 두 판이 글자까지 같다
-    allowed = {C.FOLDER: ({f'{D.NEXT_REQUEST_FOLDER}/{D.OPS_REQUEST_FAN_NAME}'}, set()),
-               J.FOLDER: ({f'{D.NEXT_FOLDER}/alarm_case.json', f'{D.NEXT_FOLDER}/business_values.csv'}, set())}
+    """실전반 판(코딩랩 「실전반 덧붙임」) — 실습 폴더는 두 반이 한 벌이고, 덧붙임 ZIP의 자료만 랩 맨 위(data/ 밖)에 더해지며, 그 폴더에서 얹은 단계가 뜻대로 도는가."""
+    allowed = {C.FOLDER: {f'{D.NEXT_REQUEST_FOLDER}/{D.OPS_REQUEST_FAN_NAME}'},
+               J.FOLDER: {f'{D.NEXT_FOLDER}/alarm_case.json', f'{D.NEXT_FOLDER}/business_values.csv'}}
     made = {}
     for module in (C, J):
-        folders, lab_steps = {}, {}
-        for course in ('통합반', '실전반'):
-            folders[course] = out / 'K10' / course / module.FOLDER
-            lab_steps[course] = module.build(folders[course], course)[1]
+        folders = {course: out / 'K10' / course / module.FOLDER for course in ('통합반', '실전반')}
+        base = module.build(folders['통합반'])[1]
+        module.build(folders['실전반'])
+        assert tree(folders['통합반']) == tree(folders['실전반']), (module.FOLDER, 'K-10 두 반의 실습 폴더가 다름')
+        files, page, extra = module.addon()
+        assert {k.split('/', 1)[1] for k in files} == allowed[module.FOLDER] and all(k.startswith(module.FOLDER + '/') for k in files), (module.FOLDER, 'K-10 덧붙임 파일', sorted(files))
+        assert not any((folders['통합반'] / k).exists() for k in allowed[module.FOLDER]), (module.FOLDER, 'K-10 실습 폴더에 덧붙임 자료가 있음')
+        first = len(base) + 1
+        assert f'<section id="s{first}"><h2>{first:02d} {extra[0]["name"]}' in page and '<section id="s1">' not in page, (module.FOLDER, 'K-10 덧붙임 가이드 절 번호')
+        for k, data in files.items():      # 학생처럼 실습 ZIP을 풀었던 자리(랩 폴더의 부모)에 덧붙임을 푼다
+            target = folders['실전반'].parent / k
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
         a, b = tree(folders['통합반']), tree(folders['실전반'])
-        extra, changed = allowed[module.FOLDER]
-        assert set(b) - set(a) == extra and not set(a) - set(b), (module.FOLDER, 'K-10 더한 파일', sorted(set(a) ^ set(b)))
-        assert {k for k in a if a[k] != b[k]} == changed, (module.FOLDER, 'K-10 달라진 파일', sorted(k for k in a if a[k] != b[k]))
-        assert all(b[k].startswith(a[k].split(b'\n', 4)[0]) for k in changed), (module.FOLDER, 'K-10 달라진 파일의 첫머리가 다름')
-        base, more = lab_steps['통합반'], lab_steps['실전반']
-        assert more[:len(base)] == base and len(more) > len(base), (module.FOLDER, 'K-10 바탕 단계가 두 판에서 다름')
+        assert set(b) - set(a) == allowed[module.FOLDER] and all(a[k] == b[k] for k in a), (module.FOLDER, 'K-10 덧붙임을 푼 폴더', sorted(set(a) ^ set(b)))
         made[module.FOLDER] = folders
-        LOG.append(f'\nK-10 {module.FOLDER}: 더한 파일 {sorted(extra)} · 달라진 파일 {sorted(changed)} · 바탕 단계 {len(base)}개 같음 · 얹은 단계 {len(more) - len(base)}개\n')
-    assert all(not any(k.startswith('data/') for k in allowed[m][0]) for m in allowed), 'K-10 얹은 단계 자료가 data/ 안에 있음'
+        LOG.append(f'\nK-10 {module.FOLDER}: 두 반의 실습 폴더 같음 · 덧붙임 파일 {sorted(allowed[module.FOLDER])} · 덧붙임 가이드 {first:02d}절부터 {len(extra)}개\n')
+    assert all(not any(k.startswith('data/') for k in allowed[m]) for m in allowed), 'K-10 덧붙임 자료가 data/ 안에 있음'
 
     # 05 — 팬 구동 불량의 SOP 둘을 같은 기준으로 더해도 넣을 수 없는 줄 없이 읽히고, 두 카드의 설비는 쿨러가 있는 세 대다
     P.check()

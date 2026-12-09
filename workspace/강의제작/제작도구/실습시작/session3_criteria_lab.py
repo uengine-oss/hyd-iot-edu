@@ -8,10 +8,10 @@
   표를 읽어 답안지 · 결정표 · SOP 카드를 나란히 보일 뿐 판정하지 않는다(판정 기능은 06에서 만든다).
 - AGENTS.md: 모든 랩 공통 넷(project_layout.AI_RULES)뿐.
 - 강사의 마지막 표: session3_answers(06이 그대로 받는다).
-- 실전반(코딩랩 K-10): 같은 폴더에 끝 단계 몫만 더한다 — 운전팀의 다음 요청(data/ops_request_fan.md)과 가이드 끝 두 단계
-  「다른 원인의 SOP를 같은 기준으로 더하기」 · 「애매한 줄 정하고 결정표가 버티나 보기」. 매뉴얼 8.1 · 8.2(팬 구동 불량의 SOP 둘)는 바탕 매뉴얼에 이미 있다.
-  강사의 그 몫 표: reference/session3_criteria_practical.py.
-build_session3_projects.py가 build(folder, course)를 부른다.
+- 실전반(코딩랩 「실전반 덧붙임」): 실습 폴더는 통합반과 같은 한 벌이고, 끝 단계 몫은 덧붙임 ZIP(addon)에만 있다 — 운전팀의 다음 요청
+  (next_request/ops_request_fan.md)과 덧붙임 가이드의 두 단계 「다른 원인의 SOP를 같은 기준으로 더하기」 · 「애매한 줄 정하고 결정표가 버티나 보기」.
+  매뉴얼 8.1 · 8.2(팬 구동 불량의 SOP 둘)는 바탕 매뉴얼에 이미 있다. 강사의 그 몫 표: reference/session3_criteria_practical.py.
+build_session3_projects.py가 build(folder)와 addon()을 부른다.
 """
 from pathlib import Path
 
@@ -130,8 +130,8 @@ ASKS = (EXPECT, FIRST, FIRST2, REST, FIX, TABLE, WIDEN, WIDEN_FIX)
 PRACTICAL_ASKS = (FAN_EXPECT, FAN_REST, FAN_DECIDE, FAN_DECIDE2)
 
 
-def steps(practical=False):
-    """가이드 단계 — 실전반은 바탕 아홉 단계 끝에 두 단계(fan_steps)를 더한다."""
+def steps():
+    """실습 가이드 단계 — 두 반이 같다. 실전반이 끝에 더하는 두 단계(fan_steps)는 덧붙임 가이드에 있다(addon)."""
     S = G.section
     last = S('결정 「불리한 점은 없나」로 넓히기', [G.plan(
         '앞 단계에서 본 대로 상황 5(팬을 30시간째 돌린 채 팬 최대 운전 → 감점)에는 「지금 해도 되나」가 답하지 못한다. 이 상황에 답할 결정 「불리한 점은 없나」를 더한다. '
@@ -161,9 +161,9 @@ def steps(practical=False):
             asks=(FIRST, FIRST2), cmd='python run.py', check=G.ok('「SOP 카드」에 SOP-COOL-11 카드가 하나 있고, 적은 것마다 내용과 근거 문장이 나란히 보이면 됩니다.'), ai=2),
         S('설비에 잇기', [G.plan(
             '이 SOP가 어느 설비에 쓰이는지 2회차에 본 설비 자료로 확인한다.',
-            ['SOP-COOL-11 카드에 구성 요소(오일 쿨러)가 적혀 있다', '`data/plant/components.csv` — 2회차에 본 구성 요소 표'],
+            ['SOP-COOL-11 카드에 앞 단계에서 정한 구성 요소가 적혀 있다', '`data/plant/components.csv` — 2회차에 본 구성 요소 표'],
             ['결과 화면 카드 머리의 「이 SOP를 쓰는 설비」를 본다', '목록에 없는 설비가 왜 없는지 구성 요소 표로 확인한다'], ai=False)],
-            check=G.ok('「이 SOP를 쓰는 설비」에 오일 쿨러가 있는 설비 셋이 나오고, 4호기가 왜 빠졌는지 구성 요소 표로 말할 수 있으면 됩니다.')),
+            check=G.ok('「이 SOP를 쓰는 설비」에 그 구성 요소가 있는 설비 셋이 나오고, 4호기가 왜 빠졌는지 구성 요소 표로 말할 수 있으면 됩니다.')),
         S('나머지 넷은 같은 기준으로 Codex에게 맡기기', [G.plan(
             '첫 SOP와 같은 기준으로 나머지 넷을 Codex가 옮기게 한다.',
             ['매뉴얼의 문장을 어디에 넣을지 기준이 섰다', '남은 SOP는 넷이다 — 완화 조치 둘과 근본 조치 둘'],
@@ -192,7 +192,7 @@ def steps(practical=False):
         G.closing(last, G.paragraph('**내 말로** 첫 SOP에서 매뉴얼의 문장을 왜 그렇게 나눠 넣었고 비운 것은 왜 비었는지, 운전 모드 조건이 왜 SOP와 결정표 양쪽에 들어갔는지, '
                                     '두 결정의 Hit Policy를 왜 다르게 골랐는지, 상황 4 · 5 · 6이 왜 그 답인지 말해 봅니다.')
                   + G.paragraph('**저장** 만든 표 넷은 `app/features/`에 있습니다. 다음 실습에서 내 표로 판정해 보려면 이 폴더를 그대로 두고, USB나 개인 클라우드에도 따로 보관합니다.')),
-    ] + (fan_steps() if practical else [])
+    ]
 
 
 def fan_steps():
@@ -204,6 +204,7 @@ def fan_steps():
         ['Codex가 애매한 줄과 기준이 잘 맞지 않는 곳을 짚어 주었다', '결정표에는 아직 손대지 않았다'],
         ['점검이 완화 · 근본 · 예방 가운데 어디인지 정한다 — 언제 쓰고, 끝날 때 무엇이 없어졌는지 보는가',
          '구성 요소를 첫 SOP의 기준대로 적을지 정한다 — 고장이 생기는 곳인가, 이 SOP가 손대는 곳인가',
+         '적용 대상이 첫 SOP처럼 고장 유형 이름인지 본다 — 팬 구동 불량은 그 고장의 원인이라 없애는 원인 자리다',
          '벨트를 갈 조건(처짐 · 균열)이 결정표의 입력이 되는지 정한다 — 조치를 고를 때 아는 값인가',
          '점검 절차의 안전 조건을 이론에서 배운 「세우고 잠근 뒤」와 견줘 본다 — 매뉴얼에 없는 것은 어떻게 적을지 정한다',
          '답안지의 7 · 8을 결정표에서 맞는 규칙으로 찾는다'])],
@@ -213,9 +214,13 @@ def fan_steps():
     return [
         S('다른 원인의 SOP를 같은 기준으로 더하기', [G.plan(
             '운전팀이 팬 진동이 함께 오를 때(팬 구동 불량)의 조치도 같은 조치 기준에 넣어 달라고 했다. 답안지부터 더하고, 첫 SOP에서 세운 기준 그대로 SOP 둘을 옮긴다.',
-            [f'`{D.NEXT_REQUEST_FOLDER}/{D.OPS_REQUEST_FAN_NAME}` — 운전팀의 다음 요청(받은 자료 `data/`와 따로 왔다)', '매뉴얼 8.4의 셋째 원인이 팬 구동 불량이고, 8.1 · 8.2에 그때의 SOP 둘이 있다',
+            ['실습 가이드의 01~09단계를 마친 폴더다 — SOP 다섯과 결정 둘이 있다',
+             f'실전반 덧붙임 ZIP 안에는 `{FOLDER}` 폴더(그 안에 `{D.NEXT_REQUEST_FOLDER}/`)와 이 가이드가 있다. `{D.NEXT_REQUEST_FOLDER}/{D.OPS_REQUEST_FAN_NAME}`은 운전팀이 나중에 보낸 다음 요청이다',
+             '매뉴얼 8.4의 셋째 원인이 팬 구동 불량이고, 8.1 · 8.2에 그때의 SOP 둘이 있다',
              '결정표는 운전 모드와 조치 종류로 「지금 해도 되나」를 판단한다'],
-            ['요청 글의 두 상황으로 답안지부터 더한다 — 앞에서 정한 판단과 까닭이 같은지 본다','같은 기준으로 옮기게 하고, 애매한 줄과 기준이 잘 맞지 않는 곳을 짚게 한다',
+            [f'덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀면 내 `{FOLDER}` 폴더 안에 `{D.NEXT_REQUEST_FOLDER}` 폴더가 들어간다. 다른 자리에 풀었으면 그 안의 `{FOLDER}/{D.NEXT_REQUEST_FOLDER}` 폴더를 '
+             f'내 `{FOLDER}` 폴더 맨 위(`app` · `data`와 같은 자리)로 옮긴다. VS Code 탐색기에 `{D.NEXT_REQUEST_FOLDER}`가 보이면 된다',
+             '요청 글의 두 상황으로 답안지부터 더한다 — 앞에서 정한 판단과 까닭이 같은지 본다','같은 기준으로 옮기게 하고, 애매한 줄과 기준이 잘 맞지 않는 곳을 짚게 한다',
              '카드 머리의 「이 SOP를 쓰는 설비」를 본다'])],
             asks=(FAN_EXPECT, FAN_REST), cmd='python run.py',
             check=G.ok('SOP 카드가 일곱이 되고, 두 SOP 카드의 「이 SOP를 쓰는 설비」에 구성 요소로 적힌 오일 쿨러나 쿨러 팬이 있는 설비 셋이 나오고, 답안지가 여덟 줄이면 됩니다.'), ai=2),
@@ -225,15 +230,24 @@ def fan_steps():
     ]
 
 
-def build(folder, course='통합반'):
-    """학생 폴더 하나를 쓴다. 실전반 = 같은 폴더에 끝 단계 몫(data/ops_request_fan.md · 가이드 끝 두 단계)만 더한다(코딩랩 K-10)."""
-    if course not in ('통합반', '실전반'):
-        raise ValueError(f'과정 「{course}」 — 통합반 · 실전반 가운데 하나입니다.')
+ADDON_LEAD = (f'실습 가이드(01~09단계)를 마친 `{FOLDER}` 폴더에서 이어 합니다. 실전반은 실습 ZIP과 함께 이 가이드가 든 실전반 덧붙임 ZIP을 받습니다 — '
+              '운전팀이 나중에 보낸 다음 요청 글이 들어 있습니다.')
+
+
+def addon():
+    """실전반 덧붙임 ZIP에 담는 것 → ({ZIP 안 경로: 바이트}, 덧붙임 가이드 HTML, 덧붙임 단계). 경로는 랩 폴더 이름부터 시작한다 — 실습 ZIP을 풀었던 자리에 풀면
+    랩 폴더 맨 위에 next_request/가 들어간다. 가이드 절 번호는 실습 가이드의 마지막 절 다음부터 센다(10 · 11)."""
+    files = {f'{FOLDER}/{D.NEXT_REQUEST_FOLDER}/{name}': text.encode('utf-8') for name, text in sorted(D.next_request_texts().items())}
+    extra = fan_steps()
+    page = F.step_page(f'{TITLE} — 실전반 덧붙임', F.inline(ADDON_LEAD), [(s['name'], s['body']) for s in extra], start=len(steps()) + 1)
+    return files, page, extra
+
+
+def build(folder):
+    """학생 폴더 하나를 쓴다 — 두 반이 같은 한 벌(실전반 몫은 addon이 따로 묶는다)."""
     A.check()
     folder = Path(folder)
     D.write_criteria(folder / 'data')
-    if course == '실전반':
-        D.write_next_request(folder / D.NEXT_REQUEST_FOLDER)
     columns = A.COLUMNS
     if set(columns) != set(TEMPLATES):
         raise ValueError(f'빈 표 이름이 제공 코드(tables.COLUMNS)와 다릅니다: {sorted(columns)} ≠ {sorted(TEMPLATES)}')
@@ -248,6 +262,6 @@ def build(folder, course='통합반'):
     F.write(folder / 'app/ui/render.py', (SHARED / 'render.py').read_text(encoding='utf-8'))
     F.write(folder / 'app/ui/theme.py', (HERE / 'lab_theme.py').read_text(encoding='utf-8'))
     write_metadata(folder, TITLE, PURPOSE, readme_file=False)
-    lab_steps = steps(course == '실전반')
+    lab_steps = steps()
     F.write_guide(folder, G.render(TITLE, PURPOSE, lab_steps), ai_turns=sum(s['ai'] for s in lab_steps))
     return {'title': TITLE, 'kind': 'criteria-v1'}, lab_steps
