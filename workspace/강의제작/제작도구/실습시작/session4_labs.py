@@ -378,13 +378,13 @@ UPDATE_DOC = LOAD_DOC.replace('python run.py db           이 폴더 전용 랩 
                               '                           (data/extracted/sop_rows.csv를 app/features/의 link · load 기능과 판정 표로)을 다시 넣는다.') + """python run.py diff         그래프에 넣어 둔 판과 문서 목록의 지금 쓰는 판이 다른 문서를 절마다 견준다 — 바뀐 절 → output/changes.json
 python run.py changed      바뀐 곳 찾기 — app/features/changed.cypher의 첫 쿼리를 문서마다 랩 DB에 보낸다.
                            넘기는 값: $doc(문서 번호) · $old_rev(넣어 둔 판) · $new_rev(지금 쓰는 판) · $sections(바뀐 절 이름 목록)
-                           돌려줄 칸에 SOP(SOP 번호)가 있어야 다시 뽑을 SOP를 안다 → output/changed.json
+                           돌려줄 열에 SOP(SOP 번호)가 있어야 다시 뽑을 SOP를 안다 → output/changed.json
 python run.py reextract    걸린 SOP가 든 조각만 새 판에서 앞 편 기능(app/features/의 chunks · extract)으로 다시 뽑는다 — 조각은 모두 넘기고,
                            걸린 SOP가 든 조각만 뽑게 '뽑음': True, 나머지는 '뽑음': False(목차 · 같이 읽을 절로만 쓴다)를 붙인다.
                            다시 뽑은 줄 가운데 근거 문장이 바뀐 절에 든 줄만 지난 줄 대신 넣고, 그대로인 절에서 온 줄은 지난 판 줄을
                            그대로 두고 어느 판에서 왔는지만 새 판으로 고쳐 적는다 → output/sop_rows.csv. 그 뒤 pick은 바꿔 넣은 줄만 넘긴다
 """
-UPDATE_TEMPLATES = {'changed.cypher': '// 바뀐 절에서 온 지식을 찾는 쿼리 하나 — 넘기는 값과 돌려줄 칸은 run.py 맨 위 설명 · 쿼리 끝은 ;\n'}
+UPDATE_TEMPLATES = {'changed.cypher': '// 바뀐 절에서 온 지식을 찾는 쿼리 하나 — 넘기는 값과 돌려줄 열은 run.py 맨 위 설명 · 쿼리 끝은 ;\n'}
 
 # 따라가기 쿼리 — 고친 판 랩은 앞 편 지식을 미리 준 넣기 기능(강사 판 모양)으로 다시 넣으므로 이 모양이 늘 같다(update_actions.rebuild)
 TRACE_QUERY = ("MATCH (p:Procedure {id: 'SOP-COOL-11'})-[:HAS_STEP|HAS_CRITERION]->(k)\n"

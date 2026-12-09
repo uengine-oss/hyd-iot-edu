@@ -78,7 +78,7 @@ def changed(_):
     sops = sorted({str(h.get('SOP') or h.get('sop') or '') for h in hits} - {''})
     D.write_json(HITS, {'hits': hits, 'sops': sops})
     if hits and not sops:
-        blocks.append(lead('찾은 줄에 SOP 칸이 없어요 — 다시 뽑을 SOP를 알려면 쿼리가 SOP 번호를 SOP라는 이름으로 돌려줘야 해요', 'warn'))
+        blocks.append(lead('찾은 줄에 SOP 열이 없어요 — 다시 뽑을 SOP를 알려면 쿼리가 SOP 번호를 SOP라는 이름으로 돌려줘야 해요', 'warn'))
     return '바뀐 곳 찾기', blocks
 
 

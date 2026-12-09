@@ -56,13 +56,13 @@ def table(path, required=()):
     head = [h.strip() for h in rows[0]]
     missing = [c for c in required if c not in head]
     if missing:
-        raise Stop([(f'{rel(path)}:{skip + 1}', f'칸이 없습니다: {", ".join(missing)}')])
+        raise Stop([(f'{rel(path)}:{skip + 1}', f'머리 줄에 없는 열이 있습니다: {", ".join(missing)}')])
     out = []
     for n, row in enumerate(rows[1:], skip + 2):
         if not any(cell.strip() for cell in row):
             continue
         if len(row) > len(head):
-            raise Stop([(f'{rel(path)}:{n}', f'칸이 {len(row)}개인데 머리는 {len(head)}개입니다 — 글에 쉼표가 있으면 따옴표로 감쌉니다')])
+            raise Stop([(f'{rel(path)}:{n}', f'이 줄은 값이 {len(row)}개인데 머리 줄의 열은 {len(head)}개입니다 — 글에 쉼표가 있으면 그 값을 따옴표로 감쌉니다')])
         out.append((n, {h: (row[i].strip() if i < len(row) else '') for i, h in enumerate(head)}))
     return out
 
