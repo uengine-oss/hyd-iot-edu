@@ -6,7 +6,7 @@
   (UTF-8 모드 꺼짐 · cp949 파이프 — session2_project_trials.STUDENT)으로 `python run.py …`를 실제로 돌려 출력 · 실행 기록 · 결과 화면을 본다.
 - 가짜 중계는 정해 둔 tool_calls를 돌려주고, 받은 요청이 OpenAI 꼴(assistant tool_calls 뒤에 그 id마다 tool 메시지)인지 엄격하게 본다.
   오류 꼴(401 · 모델 거절 · 예산 · 429 · 503 · 연결 끊김 · 알아볼 수 없는 답 · id 없는 도구 요청 · 키가 든 오류 글)도 흉내 낸다.
-- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 다섯을 만들어 돌린다).
+- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 일곱을 만들어 돌린다).
 - 이 시험의 통과는 「배관이 OpenAI 꼴 도구 호출을 맞게 다룬다」까지다. 실제 강의 중계(LiteLLM)와 수업 모델이 도구 호출을 받는지는 재지 않는다.
 결과: <out>/결과.json(항목마다 통과 · 실패와 까닭), 시험 랩과 출력은 <out>/ 아래.
 """
@@ -359,9 +359,18 @@ def trials(out, relay):
     c('실행 기록: 받은 것(요청한 도구 · 넣은 값) · 걸린 초 · 토큰이 걸음마다', t and all('received' in s and 'tokens' in s and 'model_seconds' in s for s in t['steps'])
       and t['steps'][1]['received']['tool_calls'][0]['tool'] == 'delete_everything', t and t['steps'][1].get('received'))
     c('실행 기록 request에 도구 목록 전체 · 모델 이름, 키 없음', t and len(t['request']['tools']) == 3 and t['request']['model'] == MODEL, t and t['request'].get('model'))
-    c('터미널: 걸음마다 한 줄(도구와 넣은 값 · 결과 요약)', '걸음 1 · lookup_stock(item=bolt)' in text and '걸음 2 · delete_everything() → [실행하지 않음]' in text
-      and '걸음 3 · explode(reason=시험) → [도구 오류]' in text, text)
+    lines = text.splitlines()
+    after = lambda head: next((lines[i + 1].strip() for i, x in enumerate(lines[:-1]) if x.strip() == head), '')
+    c('터미널: 도구 한 번이 두 줄(도구 — 넣은 값, 그 아래 → 돌려받은 것), 넣은 값이 없으면 줄표 없이', after('걸음 1 · lookup_stock — bolt').startswith('→ item=bolt · count=12')
+      and after('걸음 2 · delete_everything').startswith('→ [실행하지 않음]') and after('걸음 3 · explode — 시험').startswith('→ [도구 오류]'), text)
+    c('터미널: 끝 줄과 횟수 · 시간 · 토큰 줄을 나눔, 결과 화면과 실행 기록 자리를 한 줄씩', '  끝 — 모델이 도구 요청 없이 답해 끝났습니다(걸음 5).' in lines
+      and any(x.strip().startswith('모델 5번 · 도구 5번 · ') for x in lines) and any(x.startswith('결과 화면: output/result.html') for x in lines)
+      and '실행 기록: output/trace/' in lines, text)
     page = (lab / 'output/result.html').read_text(encoding='utf-8') if (lab / 'output/result.html').is_file() else ''
+    c('결과 화면 실행 기록: 둘째 걸음부터는 바로 위 걸음의 도구 요청 · 결과를 다시 늘어놓지 않음, tool_call_id 줄 없음',
+      '더해 다시 보냈습니다' in page and 'tool_call_id' not in page and '지시(system)' in page and '경보를 맡기는 글(user)' in page, '')
+    c('결과 화면: 짧은 목록은 한 줄로(값 하나에 한 줄씩 늘어지지 않음), 걸음 줄 열 머리에 돌린 시각 없음, 마우스 안내 없음',
+      '{&quot;item&quot;: &quot;bolt&quot;, &quot;count&quot;: 12' in page and '마우스' not in page and '<th>경보 A1</th>' in page, '')
     c('결과 화면: 결론 옆에 맞는 답(expected.csv) · 종료 조건 · 실행 기록 접기', '볼트 재고 12개' in page and '종료 조건 — 도구 요청 없이 답함' in page and '<details' in page, page[:300])
     c('결과 화면: 도구 결과의 HTML 글자를 그대로 내보내지 않음(<b>x</b> → 이스케이프)', '<b>x</b>' not in page and '&lt;b&gt;x&lt;/b&gt;' in page, '')
 
@@ -436,6 +445,10 @@ def trials(out, relay):
     res = (t or {}).get('result') or {}
     c('make_result가 도구 결과를 근거 칸에 그대로 옮김', res.get('values', {}).get('근거') == [{'item': 'nut', 'count': 0, 'warehouse': 'west', 'note': '<b>x</b>'}], res)
     c('정해 둔 칸 가운데 빠진 칸을 알림(터미널 · 기록)', res.get('problems') == ['칸 「확인하지 못한 것」가 없습니다.'] and '[결과 칸] 칸 「확인하지 못한 것」가 없습니다.' in text, (res, text))
+    rpage = (rlab / 'output/result.html').read_text(encoding='utf-8') if (rlab / 'output/result.html').is_file() else ''
+    c('결과 화면: 결과 칸이 있으면 칸마다 결과와 맞는 답 한 표, 모델의 답 그대로는 접음(결론 표를 따로 두지 않음), 빠진 칸 알림은 줄바꿈되는 칸',
+      '<th>결과 칸</th>' in rpage and '<summary>모델의 마지막 답 그대로</summary>' in rpage and '에이전트의 결론' not in rpage
+      and '<p class="problem">칸 「확인하지 못한 것」가 없습니다.</p>' in rpage, '')
 
     print('10. 중계 오류 가르기')
     cases = [('401', '키(LLM_API_KEY)가 받은 키와 다르거나', 1), ('model', '모델 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다', 1),
@@ -497,7 +510,55 @@ def trials(out, relay):
         c('답이 늦으면 시간 초과로 멈추고 다시 보내지 않음', '1초 안에 오지 않았습니다' in stop.message and len(relay.log) == 1, (stop.message, len(relay.log)))
     relay.mode = 'normal'
 
-    print('13. 키가 남지 않음 · 학생 파일을 덮어쓰지 않음')
+    print('13. 답 기록 · 키 없이 다시 보이기(완성본의 길 — 코딩랩 K-4)')
+    relay.mode, relay.log[:] = 'normal', []
+    klab = make_lab(out / 'lab-kept', port)
+    code, text = run(klab, 'agent', 'A1')
+    first, sent = trace_of(klab, 'alarm-A1'), len(relay.log)
+    kept = lambda folder: sorted(p.name for p in (folder / 'output/model_responses').glob('*.json')) if (folder / 'output/model_responses').is_dir() else []
+    c('키가 있으면 걸음마다 받은 답을 output/model_responses/에 하나씩 기록(보낸 수와 같음), 기록에 키 없음',
+      code == 0 and sent == 5 and len(kept(klab)) == 5 and no_key(klab, '')[0], (code, sent, kept(klab)))
+    run(klab, 'agent', 'A3')
+    nlab = out / 'lab-kept-moved'                    # 다른 자리로 옮긴 폴더(완성본을 학생 PC에 푼 것과 같음) — 키 · 실행 기록 · 결과 화면 없이 답 기록만
+    if nlab.exists():
+        shutil.rmtree(nlab)
+    shutil.copytree(klab, nlab)
+    (nlab / '.env').unlink()
+    shutil.rmtree(nlab / 'output/trace')
+    (nlab / 'output/result.html').unlink()
+    before = kept(nlab)
+    relay.log[:] = []
+    code, text = run(nlab, 'agent', 'A1')
+    again = trace_of(nlab, 'alarm-A1')
+    same = lambda a, b: bool(a and b) and [s.get('received') for s in a['steps']] == [s.get('received') for s in b['steps']] \
+        and statuses(a) == statuses(b) and a['final_answer'] == b['final_answer'] and a['stopped'] == b['stopped'] and a['totals'] == b['totals']
+    c('키 없이 다른 자리에서 돌려도 기록에서 같은 답을 꺼내 같은 실행(걸음 · 도구 상태 · 마지막 답 · 합계), 중계에 하나도 보내지 않음, 터미널이 그렇다고 알림',
+      code == 0 and not relay.log and same(first, again) and '답 기록' in text and good(code, text), (code, len(relay.log), text[-500:]))
+    page = (nlab / 'output/result.html').read_text(encoding='utf-8') if (nlab / 'output/result.html').is_file() else ''
+    c('키 없이 돌린 뒤 답 기록 수 그대로 · 실행 기록 answers=kept · 결과 화면이 키 없이 다시 보인 실행이라고 알림',
+      kept(nlab) == before and again and again['request']['answers'] == 'kept' and '키 없이 다시 보인 실행' in page, (kept(nlab), before))
+    (nlab / 'app/features/instructions.md').write_text(INSTRUCTIONS + '재고가 0이면 그렇다고 먼저 적는다.\n', encoding='utf-8')
+    relay.log[:] = []
+    code, text = run(nlab, 'agent', 'A1')
+    t = trace_of(nlab, 'alarm-A1')
+    page = (nlab / 'output/result.html').read_text(encoding='utf-8') if (nlab / 'output/result.html').is_file() else ''
+    c('지시가 바뀌면 첫 걸음 요청이 기록에 없어 그 걸음에서 멈춤(종료 코드 1) — 짐작해 잇지 않고 보내지도 않음, 기록 · 결과 화면에 까닭',
+      code == 1 and not relay.log and t and t['stopped']['reason'] == 'no_record' and len(t['steps']) == 1 and 'received' not in t['steps'][0]
+      and '답 기록' in text and '답 기록에 없는 요청이라 멈춤' in page and kept(nlab) == before, (code, len(relay.log), t and t['stopped'], text[-300:]))
+    (nlab / 'app/features/instructions.md').write_text(INSTRUCTIONS, encoding='utf-8')
+    (nlab / 'app/features/tools.py').write_text(TOOLS.replace("STOCK = {'bolt': 12,", "STOCK = {'bolt': 13,"), encoding='utf-8')
+    code, text = run(nlab, 'agent', 'A1')
+    t = trace_of(nlab, 'alarm-A1')
+    c('도구가 돌려준 결과가 기록 때와 다르면 그 결과를 실은 다음 걸음에서 멈춤(걸음 2)', code == 1 and t and t['stopped']['reason'] == 'no_record'
+      and len(t['steps']) == 2 and statuses(t)[0] == ['ok'] and not relay.log, (code, t and t['stopped'], t and statuses(t)))
+    (nlab / 'app/features/tools.py').write_text(TOOLS, encoding='utf-8')
+    hint = '키가 없으면 따로 받는 완성본 ZIP으로 결과를 봅니다.'
+    hlab = make_lab(out / 'lab-no-key-hint', port, env='', extra={'run.py': '"""시험 랩 실행 파일."""\nimport sys\n' + UTF8_OUT + 'from app.utils import lab_agent\n\n'
+                                                                       f'sys.exit(lab_agent.main(no_key={hint!r}))\n'})
+    code, text = run(hlab, 'agent', 'A1')
+    c('키도 답 기록도 없으면 키 넣는 법과 그 랩의 안내 한 줄(main(no_key=))을 알리고 멈춤(종료 코드 2)', code == 2 and '키가 없어' in text and hint in text, (code, text))
+
+    print('14. 키가 남지 않음 · 학생 파일을 덮어쓰지 않음')
     for folder in sorted(out.glob('lab-*')):
         ok, found = no_key(folder, '')
         c(f'{folder.name}: output/ 아래에 키 없음', ok, found)
@@ -511,6 +572,8 @@ MUTANTS = {   # 이름 → (바꿀 글, 바꿔 넣을 글) — 시험이 실제�
     'no_arg_check': ('    problem = broken or argument_problem(args, parameters)\n', '    problem = broken\n'),
     'no_truncate_stop': ("        if step['received']['finish_reason'] == 'length':", "        if False:"),
     'no_hide': ("    if _KEY:\n        text = text.replace(_KEY, '(키 가림)')\n    text = re.sub(r'sk-[A-Za-z0-9_\\-.]{4,}', 'sk-(키 가림)', text)\n", ''),
+    'no_keep': ('    keep_answer(key, conf, answer, seconds)\n', ''),
+    'kept_any': ("    p = ROOT / RESPONSES / f'{key}.json'\n    if not p.is_file():", "    p = (kept_answers() or [ROOT / RESPONSES / f'{key}.json'])[0]\n    if not p.is_file():"),
 }
 
 
@@ -519,7 +582,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--pipe', type=Path, default=PIPE)
-    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 다섯으로도 돌려, 시험이 각각을 잡는지 본다')
+    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 일곱으로도 돌려, 시험이 각각을 잡는지 본다')
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

@@ -17,9 +17,12 @@ CSS = THEME + '''
 .text{white-space:pre-wrap;overflow-wrap:anywhere}
 .prose{overflow-wrap:anywhere}.prose p{margin:0 0 8px}.prose p.h{font-weight:750;margin-top:4px}.prose ul{margin:0 0 10px;padding-left:20px}.prose li{margin:3px 0}
 .card h3 .tag{margin-left:8px;vertical-align:1px}
-td.half{width:50%}
-.call{display:block;margin:0 0 8px}.call b{font-weight:700;color:var(--ink)}
-.call code{display:block;color:var(--ink2);font-size:13px;overflow-wrap:anywhere;margin-top:2px}
+td.half{width:50%} td.third{width:43%}
+.problem{background:var(--bad-soft);color:var(--bad);border-radius:var(--radius-s);padding:8px 12px;margin:6px 0;font-weight:600;font-size:14.5px}
+.meta{color:var(--muted);font-size:14px;margin:2px 0 8px}
+.call{display:block;margin:0 0 10px}.call b{font-weight:700;color:var(--ink)}
+.call code{display:block;color:var(--ink2);font-size:13.5px;line-height:1.6;margin-top:2px}
+.call code .v{white-space:nowrap}.call code .v.long{white-space:normal;overflow-wrap:anywhere}
 .call .tag{margin-left:6px}
 td.n{color:var(--muted);white-space:nowrap;width:1%;font-size:14px}
 td.end{color:var(--ok);font-weight:650}
@@ -35,8 +38,8 @@ JS = ('<script>document.querySelectorAll("button.all").forEach(function(b){b.add
       'var open=b.dataset.open!=="1";document.querySelectorAll("details.trace").forEach(function(d){d.open=open});'
       'b.dataset.open=open?"1":"0";b.textContent=open?"모두 접기":"모두 펼치기"})})</script>')
 STOP_LABEL = {'answered': '종료 조건 — 도구 요청 없이 답함', 'max_turns': '종료 조건 — 걸음 한도에 닿음', 'relay_error': '수업 모델에 보내지 못해 멈춤',
-              'truncated': '답이 길이 한도에서 잘려 멈춤'}
-STOP_TONE = {'answered': 'ok', 'max_turns': 'warn', 'relay_error': 'bad', 'truncated': 'bad'}
+              'truncated': '답이 길이 한도에서 잘려 멈춤', 'no_record': '답 기록에 없는 요청이라 멈춤'}
+STOP_TONE = {'answered': 'ok', 'max_turns': 'warn', 'relay_error': 'bad', 'truncated': 'bad', 'no_record': 'bad'}
 
 
 def e(x):
@@ -69,13 +72,30 @@ def pretty(value):
             value = json.loads(value)
         except ValueError:
             return value
-    return json.dumps(value, ensure_ascii=False, indent=2)
+    return compact(value)
+
+
+def compact(value, indent=0, width=96):
+    """JSON을 읽기 쉽게: 한 줄에 들어가는 목록 · 객체는 한 줄로 두고, 넘치는 것만 펼친다(값 하나에 한 줄씩 늘어지지 않게)."""
+    one = json.dumps(value, ensure_ascii=False)
+    if not isinstance(value, (dict, list)) or indent + len(one) <= width:
+        return one
+    pad = ' ' * (indent + 2)
+    if isinstance(value, dict):
+        items = [f'{pad}{json.dumps(k, ensure_ascii=False)}: {compact(v, indent + 2, width)}' for k, v in value.items()]
+        return '{\n' + ',\n'.join(items) + '\n' + ' ' * indent + '}'
+    return '[\n' + ',\n'.join(pad + compact(v, indent + 2, width) for v in value) + '\n' + ' ' * indent + ']'
 
 
 def run_title(trace):
     title = f'경보 {trace["alarm"]["id"]}' if from_file(trace) else f'직접 고른 때 {trace["alarm"]["id"]}'
     removed = trace['request']['tools_removed']
-    return title + (f' — {", ".join(removed)} 뺌' if removed else (' — 도구 다 붙임' if trace.get('_compare') else ''))
+    if removed:
+        return title + f' — {", ".join(removed)} 뺌'
+    if trace.get('_compare'):                        # 도구를 뺀 실행 옆에 둔, 앞서 도구를 다 붙여 돌린 기록 — 언제 돌린 것인지 함께(지시를 고치기 전 기록일 수 있다)
+        when = trace['started_at']
+        return title + f' — 도구 다 붙임({when[5:7].lstrip("0")}월 {when[8:10].lstrip("0")}일 {when[11:16]}에 돌린 기록)'
+    return title
 
 
 def stop_badge(trace):
@@ -87,7 +107,7 @@ def lead(traces, notes):
     """맨 위 띠: 돌린 경보가 어떻게 끝났는지 한 줄. 맞다 · 틀리다는 가르지 않는다(코딩랩 K-6 — 맞는 답과의 견줌은 학생이 눈으로)."""
     n = len(traces)
     counts = {r: sum(t['stopped']['reason'] == r for t in traces) for r in STOP_LABEL}
-    if counts['relay_error'] or counts['truncated'] or notes:
+    if counts['relay_error'] or counts['truncated'] or counts['no_record'] or notes:
         tone, text = 'stop', '돌리다 멈춘 곳이 있어요 — 위 빨간 칸의 안내를 먼저 보세요'
     elif counts['max_turns']:
         tone, text = 'warn', f'{n}건 가운데 {counts["max_turns"]}건이 걸음 한도에 닿아 답 없이 멈췄어요'
@@ -98,39 +118,71 @@ def lead(traces, notes):
             '<p>결론 옆에 미리 정해 둔 맞는 답을 두었어요. 글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p></div>')
 
 
+def answer_object(text):
+    """마지막 답이 JSON 객체 글이면 그 dict, 아니면 None — 결과 칸을 쓰는 랩의 답은 {"칸": 값} 꼴이라 따옴표 · 괄호째 보이지 않고 칸마다 풀어 보인다."""
+    try:
+        value = json.loads(text) if isinstance(text, str) else None
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def value_html(v):
+    return prose(v) if isinstance(v, str) else f'<span class="text">{e(pretty(v))}</span>'
+
+
+def pairs_html(cells):
+    return ''.join(f'<p><b>{e(k)}</b><br>{value_html(v)}</p>' for k, v in cells.items())
+
+
 def conclusion_block(trace, expected):
-    left = (prose(trace['final_answer']) if trace['final_answer']
-            else f'<p class="note">마지막 답 없음 — {e(trace["stopped"]["text"])}</p>')
-    result, cells = trace.get('result'), (expected or ({}, ''))[0]
+    """경보 한 건의 끝: 결과 칸이 있으면 칸마다 에이전트 결과와 맞는 답을 한 표에 나란히 두고(모델의 답 그대로는 접어 둔다),
+    없으면 에이전트의 결론과 맞는 답을 나란히 둔다. 같은 답을 두 번 늘어놓지 않는다."""
+    result, cells, where = trace.get('result'), *(expected or ({}, ''))
     if expected:
-        right = ''.join(f'<p><b>{e(k)}</b><br><span class="text">{e(v)}</span></p>' for k, v in cells.items()) + f'<p class="note">맞는 답 표 {e(expected[1])}</p>'
+        missing = ''
     elif from_file(trace):
-        right = f'<p class="note">{e(FILES["expected"])}에 이 경보의 맞는 답이 아직 없습니다.</p>'
+        missing = f'<p class="note">{e(FILES["expected"])}에 이 경보의 맞는 답이 아직 없습니다.</p>'
     else:
-        right = '<p class="note">기록에 없는 때라 미리 정해 둔 맞는 답이 없습니다.</p>'
-    body = (f'<table><thead><tr><th>에이전트의 결론</th><th>맞는 답</th></tr></thead>'
-            f'<tbody><tr><td class="half">{left}</td><td class="half">{right}</td></tr></tbody></table>')
-    if result:
-        rows = ''.join(f'<tr><td class="slot">{e(f)}</td><td>{prose(v) if isinstance(v, str) else "<span class=text>" + e(pretty(v)) + "</span>"}</td>'
-                       f'<td class="text">{e(cells.get(f, ""))}</td></tr>'
-                       for f in (result['fields'] or list(result['values'] or {})) for v in [(result['values'] or {}).get(f, '')])
-        problems = ''.join(f'<p class="tag bad">{e(p)}</p>' for p in result['problems'])
-        body += (f'<p class="label">결과 칸</p>{problems}<div class="grid"><table><thead><tr><th>칸</th><th>에이전트 결과</th><th>맞는 답</th></tr></thead>'
-                 f'<tbody>{rows}</tbody></table></div>')
+        missing = '<p class="note">기록에 없는 때라 미리 정해 둔 맞는 답이 없습니다.</p>'
+    if trace['final_answer']:
+        answer = answer_object(trace['final_answer'])
+        left = pairs_html(answer) if answer else prose(trace['final_answer'])
+    elif trace['stopped']['reason'] in ('relay_error', 'truncated', 'no_record'):    # 그 까닭은 맨 위 빨간 칸에 이미 있다
+        left = '<p class="note">마지막 답 없음 — 멈춘 까닭은 맨 위 빨간 칸에 있습니다.</p>'
+    else:
+        left = f'<p class="note">마지막 답 없음 — {e(trace["stopped"]["text"])}</p>'
+    problems = ''.join(f'<p class="problem">{e(p)}</p>' for p in (result or {}).get('problems', []))
+    if result and isinstance(result.get('values'), dict):
+        fields = result['fields'] or list(result['values'])
+        rows = ''.join(f'<tr><td class="slot">{e(f)}</td><td class="third">{value_html(result["values"].get(f, ""))}</td>'
+                       f'<td class="third text">{e(cells.get(f, ""))}</td></tr>' for f in fields)
+        rest = {k: v for k, v in cells.items() if k not in fields and v != ''}     # 칸 밖의 맞는 답 열(맞는 답을 가져온 곳 같은 것)
+        body = (f'{problems}<div class="grid"><table><thead><tr><th>결과 칸</th><th>에이전트 결과</th><th>맞는 답</th></tr></thead>'
+                f'<tbody>{rows}</tbody></table></div>{missing}'
+                + ''.join(f'<p class="note"><b>{e(k)}</b> {e(v)}</p>' for k, v in rest.items())
+                + (f'<p class="note">맞는 답 표 {e(where)}</p>' if where else '')
+                + f'<details><summary>모델의 마지막 답 그대로</summary><pre>{e(trace["final_answer"])}</pre></details>')
+    else:
+        right = (pairs_html(cells) + f'<p class="note">맞는 답 표 {e(where)}</p>') if expected else missing
+        body = (f'{problems}<table><thead><tr><th>에이전트의 결론</th><th>맞는 답</th></tr></thead>'
+                f'<tbody><tr><td class="half">{left}</td><td class="half">{right}</td></tr></tbody></table>')
     return f'<div class="card"><h3>{e(run_title(trace))}{stop_badge(trace)}</h3>{body}</div>'
 
 
 def call_line(record):
+    """걸음 칸의 도구 호출 한 줄: 도구 이름, 그 아래 넣은 값. 넣은 값은 자르지 않는다 — 경보마다 보낸 쿼리를 나란히 견주는 자리라 잘린 꼬리에서 길이 갈릴 수 있다.
+    식별자 · 시각처럼 빈칸 없는 짧은 값은 줄 끝에서 하이픈마다 쪼개지지 않게 통째로 다음 줄로 넘기고, 쿼리처럼 긴 값만 칸 안에서 줄을 바꾼다."""
     args = record['arguments']
-    # 넣은 값은 자르지 않고 다 보인다 — 경보마다 보낸 쿼리를 나란히 견주는 자리라 잘린 꼬리에서 길이 갈릴 수 있다(칸 안에서 줄바꿈된다)
-    shown = ' · '.join(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in args.values()) if isinstance(args, dict) else str(args)
+    values = [v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in args.values()] if isinstance(args, dict) else [str(args)]
+    shown = ' · '.join(f'<span class="v{" long" if " " in v or len(v) > 48 else ""}">{e(v)}</span>' for v in values if v != '')
     tag = STATUS_TAG.get(record['status'])
     return (f'<span class="call"><b>{e(record["tool"])}</b>'
-            + (f'<span class="tag bad">{e(tag)}</span>' if tag else '') + (f'<code>{e(shown)}</code>' if shown else '') + '</span>')
+            + (f'<span class="tag bad">{e(tag)}</span>' if tag else '') + (f'<code>{shown}</code>' if shown else '') + '</span>')
 
 
 def steps_grid(traces):
-    head = '<tr><th></th>' + ''.join(f'<th>{e(run_title(t))} · {e(t["started_at"][11:16])}</th>' for t in traces) + '</tr>'
+    head = '<tr><th></th>' + ''.join(f'<th>{e(run_title(t))}</th>' for t in traces) + '</tr>'
     body = ''
     for i in range(max(len(t['steps']) for t in traces)):
         cells = ''
@@ -162,53 +214,76 @@ def calls_text(calls):
     return pretty([{'tool': c['tool'], 'arguments': as_value(c['arguments'])} for c in calls])
 
 
+ROLE_LABEL = {'system': '지시(system)', 'user': '경보를 맡기는 글(user)', 'assistant': '모델의 답(assistant)', 'tool': '도구 결과(tool)'}
+
+
 def message_text(m):
     if m['role'] == 'tool':
-        return f'tool_call_id {m["tool_call_id"]}\n{pretty(m["content"])}'
+        return pretty(m['content'])
     text = m.get('content') or ''
     if m.get('tool_calls'):
         text += ('\n' if text else '') + calls_text([{'tool': c['function']['name'], 'arguments': c['function']['arguments']} for c in m['tool_calls']])
     return text
 
 
+def number(n):
+    return '?' if n is None else f'{n:,}'
+
+
+def sent_block(s, before):
+    """걸음마다 보낸 것. 첫 걸음은 지시와 경보 글을 그대로 보이고, 둘째 걸음부터 새로 더한 메시지는 바로 위 걸음에서 받은 도구 요청과 그 실행 결과라
+    다시 늘어놓지 않고 그렇다고만 적는다(앞 걸음과 다른 것이 섞였으면 그것만 보인다)."""
+    sent = s['sent']
+    if s['step'] == 1:
+        return (f'<div class="label">보낸 것 — 대화 메시지 {sent["message_count"]}개와 도구 목록({e(", ".join(sent["tools"]) or "없음")})</div>'
+                + ''.join(f'<div class="meta">{e(ROLE_LABEL.get(m["role"], m["role"]))}</div><pre>{e(message_text(m))}</pre>' for m in sent['new_messages']))
+    runs = before.get('tool_runs', [])
+    if [m['role'] for m in sent['new_messages']] == ['assistant'] + ['tool'] * len(runs):
+        return (f'<div class="label">보낸 것 — 대화 메시지 {sent["message_count"]}개: 앞 걸음까지의 대화에, 걸음 {before["step"]}에서 받은 도구 요청과 '
+                f'그 실행 결과 {len(runs)}개(바로 위)를 더해 다시 보냈습니다.</div>')
+    return (f'<div class="label">보낸 것 — 대화 메시지 {sent["message_count"]}개(앞 걸음 뒤에 새로 더한 {len(sent["new_messages"])}개만 아래에)</div>'
+            + ''.join(f'<div class="meta">{e(ROLE_LABEL.get(m["role"], m["role"]))}</div><pre>{e(message_text(m))}</pre>' for m in sent['new_messages']))
+
+
 def trace_block(trace):
     t = trace['totals']
-    inner = ''
+    inner, before = '', {}
     for s in trace['steps']:
-        sent = s['sent']
-        inner += (f'<div class="step"><h4>걸음 {s["step"]}</h4><div class="label">보낸 것 — 대화 메시지 {sent["message_count"]}개'
-                  + (f'(앞 걸음 뒤에 새로 더한 {len(sent["new_messages"])}개만 아래에)' if s['step'] > 1 else '')
-                  + f' · 도구 목록 {e(", ".join(sent["tools"]) or "없음")}</div>'
-                  + ''.join(f'<pre>{e(m["role"])}\n{e(message_text(m))}</pre>' for m in sent['new_messages']))
+        inner += f'<div class="step"><h4>걸음 {s["step"]}</h4>' + sent_block(s, before)
         if 'received' in s:
             r = s['received']
             got = (r['text'] or '') + ('\n' if r['text'] and r['tool_calls'] else '') + (calls_text(r['tool_calls']) if r['tool_calls'] else '')
             thought = s['tokens'].get('reasoning')
-            kind = (' · 길이 한도에서 잘린 답 — 쓰지 않고 멈춤' if r.get('finish_reason') == 'length'
-                    else ' · 모델이 요청한 도구 호출과 넣은 값' if r['tool_calls'] else ' · 도구 요청 없는 답')
-            inner += (f'<div class="label">받은 것 — {s["model_seconds"]}초 · 토큰 입력 {s["tokens"]["input"]} · 출력 {s["tokens"]["output"]}'
-                      + (f'(그 가운데 생각 {thought})' if thought is not None else '') + kind + f'</div><pre>{e(got or "(빈 답)")}</pre>')
+            kind = ('길이 한도에서 잘린 답 — 쓰지 않고 멈춤' if r.get('finish_reason') == 'length'
+                    else '모델이 요청한 도구 호출과 넣은 값' if r['tool_calls'] else '도구 요청 없는 답')
+            inner += (f'<div class="label">받은 것 — {kind}</div><div class="meta">{s["model_seconds"]}초 걸림 · 토큰 입력 {number(s["tokens"]["input"])} · '
+                      f'출력 {number(s["tokens"]["output"])}' + (f'(그 가운데 생각 {number(thought)})' if thought is not None else '')
+                      + f'</div><pre>{e(got or "(빈 답)")}</pre>')
         for r in s.get('tool_runs', []):
-            inner += (f'<div class="label">실행한 결과 — {e(r["tool"])} · {e(STATUS_TAG.get(r["status"], "실행함"))} · {r["seconds"]}초</div>'
-                      f'<pre>{e(pretty(r["result"]))}</pre>')
+            tag = STATUS_TAG.get(r['status'])
+            inner += (f'<div class="label">{e(r["tool"])}가 돌려준 결과' + (f' <span class="tag bad">{e(tag)}</span>' if tag else '')
+                      + f'</div><pre>{e(pretty(r["result"]))}</pre>')
         inner += '</div>'
-    return (f'<details class="trace"><summary>{e(run_title(trace))} — 모델 {t["model_calls"]}번 · 도구 {t["tool_runs"]}번 · {e(tokens_text(t))} · {t["seconds"]}초 '
-            f'<span class="note">output/trace/{e(trace["run"])}.json</span></summary><p class="note">{e(trace["stopped"]["text"])}</p>{inner}</details>')
+        before = s
+    return (f'<details class="trace"><summary>{e(run_title(trace))} — 모델 {t["model_calls"]}번 · 도구 {t["tool_runs"]}번</summary>'
+            f'<p class="note">{e(trace["stopped"]["text"])}</p>'
+            f'<p class="meta">걸린 시간 {t["seconds"]}초 · {e(tokens_text(t))}<br>기록 파일 output/trace/{e(trace["run"])}.json</p>{inner}</details>')
 
 
 def page(traces, setup, conf, expected, notes):
     removed = sorted({x for t in traces for x in t['request']['tools_removed']})
-    sub = (f'수업 모델 {e(conf["LLM_MODEL"])} · 도구 {len(setup["all_specs"])}개' + (f'(이번에 뺀 도구 {e(", ".join(removed))})' if removed else '')
+    who = (f'키 없이 다시 보인 실행 — 수업 모델 {e(conf["LLM_MODEL"])}의 답 기록' if conf['answers'] == 'kept' else f'수업 모델 {e(conf["LLM_MODEL"])}')
+    sub = (f'{who} · 도구 {len(setup["all_specs"])}개' + (f'(이번에 뺀 도구 {e(", ".join(removed))})' if removed else '')
            + f' · 걸음 한도 {setup["max_turns"]} · {e(datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"))}')
     finals = ''.join(conclusion_block(t, expected.get(t['alarm']['id']) if from_file(t) else None) for t in traces)
-    tools = ''.join(f'<pre>{e(json.dumps(s, ensure_ascii=False, indent=2))}</pre>' for s in setup['all_specs'])
+    tools = ''.join(f'<pre>{e(compact(s))}</pre>' for s in setup['all_specs'])
     stops = ''.join(f'<div class="card stop"><p class="text">{e(n)}</p></div>' for n in notes)
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD
             + f'<title>에이전트 실행 결과</title><style>{CSS}</style></head><body><main><h1>에이전트 실행 결과</h1><p class="sub">{sub}</p>'
             + stops + lead(traces, notes)
             + f'<h2>결론과 맞는 답</h2>{finals}'
             + '<h2>걸음 줄 — 걸음마다 요청한 도구 호출</h2><p class="note">에이전트 루프의 한 걸음은 모델을 한 번 부르고, 모델이 요청한 도구를 실행한 것입니다. '
-              f'칸에 마우스를 올리면 넣은 값 전체가 보입니다.</p>{steps_grid(traces)}'
+              f'칸마다 부른 도구와 그 도구에 넣은 값이 보입니다.</p>{steps_grid(traces)}'
             + '<h2>실행 기록<button class="all" type="button">모두 펼치기</button></h2><p class="note">걸음마다 모델에게 보낸 것과 받은 것, 도구가 돌려준 결과입니다.</p>'
             + ''.join(trace_block(t) for t in traces)
             + f'<details><summary>지시 — 걸음마다 모델이 함께 받은 글 <span class="note">{e(FILES["instructions"])}</span></summary>'

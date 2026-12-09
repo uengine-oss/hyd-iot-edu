@@ -38,4 +38,5 @@ def load():
 
 
 if __name__ == '__main__':
-    sys.exit(lab_agent.main(more={'load': ('랩 DB를 켜고 그래프를 올린다', load)}))
+    sys.exit(lab_agent.main(more={'load': ('랩 DB를 켜고 그래프를 올린다', load)},
+                            no_key='키가 없으면 실습 폴더와 따로 받는 완성본 ZIP(@COMPLETED_ZIP@)을 풀어, 그 폴더에서 같은 명령을 키 없이 돌려 결과를 봅니다.'))

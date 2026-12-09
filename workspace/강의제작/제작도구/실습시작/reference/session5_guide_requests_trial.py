@@ -1,10 +1,11 @@
 """통합 5회차 VS Code 랩을 실습 흐름의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도 · 수업 모델).
 
 언제: 최종 HTML(단계마다 시험 때 찍은 화면 위 · 대본 아래 — 영상_실습 길 13)에 실을 답을 받는 시험 한 바퀴에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
-      수업 모델을 부르므로 견적을 승인받은 뒤에만 돌린다(공통 C-5). VS Code 1(cause) · VS Code 2(handover)마다 --course 실전반을 주면 바탕 길 뒤에 그 절의
-      「실전반 덧붙임」 길(PRACTICAL)을 잇는다 — 실전반 ZIP(build_session5_projects.py … --course 실전반)으로 돌린다.
+      수업 모델을 부르므로 견적을 승인받은 뒤에만 돌린다(공통 C-5). VS Code 1(cause) · VS Code 2(handover)마다 --course 실전반 --addon <덧붙임 ZIP>을 주면
+      바탕 길을 끝낸 같은 폴더 · 같은 Codex 대화에서 그 절의 「실전반 덧붙임」 길(PRACTICAL)을 잇는다 — 실전반은 통합반과 같은 실습 ZIP으로 시작해 덧붙임 단계에서
+      덧붙임 ZIP을 풀어 넣기 때문이다(코딩랩 K-10 · 영상 「실전반 덧붙임은 통합반 녹화가 끝난 상태에서 이어」). 그래서 실전반 한 바퀴의 앞부분이 통합반 한 바퀴다.
 사용(저장소 루트에서, PYTHONUTF8=1):
-  <py> reference/session5_guide_requests_trial.py cause|handover [--course 실전반] --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
+  <py> reference/session5_guide_requests_trial.py cause|handover [--course 실전반 --addon <덧붙임 ZIP>] --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
   <py> reference/session5_guide_requests_trial.py cause|handover [--course 실전반] --plan     — 보낼 부탁과 칠 명령의 차례만 찍고 끝낸다(Codex · 수업 모델 · Docker를 쓰지 않는다)
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6),
                   KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. 수업 모델을 부르는 첫 명령 앞에 .env를 채운다), Docker Desktop(랩 DB).
@@ -54,11 +55,10 @@ HANDOVER = [('02', ('env',)), ('02', ('run', 'load')),
 # 랩 → (흐름의 절 머리, 랩 폴더 이름, 길, 값 도구가 새로 생기는 단계 — 그 단계 뒤 새 공개 함수를 VALUE_TOOL 자리에 넣는다. 없으면 None)
 PATHS = {'cause': ('## 3. VS Code 1', 'cause-agent-lab', CAUSE, '06'),
          'handover': ('## 5. VS Code 2', 'handover-agent-lab', HANDOVER, None)}
-# 실전반 덧붙임 — 바탕 길 뒤에 잇는다. 그 판에만 있는 것(PRACTICAL_MARK)이 풀린 ZIP에 없으면 통합반 ZIP이라 멈춘다
+# 실전반 덧붙임 — 바탕 길 뒤에 같은 폴더 · 같은 대화로 잇는다. ('addon',) = 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀어 넣기(학생이 하는 그대로)
 ADD = '실전반 덧붙임'
-PRACTICAL = {'cause': [(ADD, ('run', 'add-unit')), (ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '6')), (ADD, ('ask', 2, GO))],      # 6 = 8호기 경보
-             'handover': [(ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('ask', 3, GO)), (ADD, ('run', 'agent', '4'))]}      # 4 = 오늘 밤 경보
-PRACTICAL_MARK = {'cause': 'data/new_unit', 'handover': 'data/business/task_standards.csv'}
+PRACTICAL = {'cause': [(ADD, ('addon',)), (ADD, ('run', 'load')), (ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '6')), (ADD, ('ask', 2, GO))],      # 6 = 8호기 경보
+             'handover': [(ADD, ('addon',)), (ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('ask', 3, GO)), (ADD, ('run', 'agent', '4'))]}      # 4 = 오늘 밤 경보
 # 기능에 이 자료의 값이 박혔는지 — 다른 설비 · 다른 경보에 그대로 가져가지 못하는 꼴(코딩랩 K-3, 흐름 VS Code 1 6단계 「기준 숫자는 코드에 적지 말고」)
 BAKED = {'설비 번호': r"['\"]HYD-\d+['\"]", '값 이름': r"['\"](?:CE|VS1|TS1|TS4)['\"]", '기준 숫자 70': r'(?<![\d.])70(?:\.0)?(?![\d.])',
          'SOP 번호': r'SOP-[A-Z]+-\d+'}
@@ -188,6 +188,8 @@ def show_plan(items):
             print(f'{step} {"부탁" if item[0] == "ask" else "강사가 채울 부탁(보내지 않음)"} [{item[2]}] {item[1][:70]}…')
         elif item[0] == 'env':
             print(f'{step} 키 한 줄 넣기(.env)')
+        elif item[0] == 'addon':
+            print(f'{step} 실전반 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀어 넣기')
         else:
             print(f'{step} python run.py {" ".join(item[1:])}')
 
@@ -200,6 +202,7 @@ def main():
     parser.add_argument('--zip', type=Path)
     parser.add_argument('--out', type=Path)
     parser.add_argument('--practice', type=Path)
+    parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP(--course 실전반일 때)')
     args = parser.parse_args()
     folder, items = plan(args.lab, args.course)
     if args.plan:
@@ -212,6 +215,8 @@ def main():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
     if not args.zip.is_file() or args.zip.stem != folder:
         raise SystemExit(f'{args.zip}: {folder}.zip이 아닙니다.')
+    if (args.course == '실전반') != bool(args.addon) or (args.addon and (not args.addon.is_file() or not args.addon.stem.startswith(folder + '_'))):
+        raise SystemExit(f'실전반은 --addon <{folder}_실전반덧붙임.zip>과 함께, 통합반은 --addon 없이 돌립니다.')
     out.mkdir(parents=True)
     practice.mkdir(parents=True)
     with zipfile.ZipFile(args.zip) as z:
@@ -219,14 +224,18 @@ def main():
     lab = practice / folder
     if not (lab / 'run.py').is_file():
         raise SystemExit(f'{args.zip}: 풀었는데 {lab}/run.py가 없습니다.')
-    if args.course == '실전반' and not (lab / PRACTICAL_MARK[args.lab]).exists():
-        raise SystemExit(f'{args.zip}: 실전반 판에만 있는 {PRACTICAL_MARK[args.lab]}이 없습니다 — 통합반 ZIP입니다(--course 실전반으로 지은 ZIP을 줍니다).')
     record, n, strays, value_tool = [], 0, {}, None
     try:
         for step, item in items:
             if item[0] == 'env':
                 fill_env(lab)
                 record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
+            elif item[0] == 'addon':
+                before = files(lab)
+                with zipfile.ZipFile(args.addon) as z:
+                    z.extractall(practice)
+                after = files(lab)
+                record.append({'단계': step, '덧붙임': args.addon.name, '바뀐 파일': sorted(k for k in after if before.get(k) != after[k])})
             elif item[0] == 'fill':
                 record.append({'단계': step, '강사가 채울 부탁': item[1],
                                '까닭': '결과를 보고 강사가 붙여 쓰는 부탁이라 보내지 않았다 — 결론이 맞는 답과 어긋났을 때만 한다'})
@@ -272,7 +281,7 @@ def main():
         (lab / '.env').unlink(missing_ok=True)
         import build_session5_projects as B      # 랩 DB 컨테이너를 익명 볼륨째 지운다(CLAUDE.md 4절) — 생성기가 가진 한 벌을 쓴다
         gone = B.remove_lab_db(lab)
-        summary = {'제자리': {'부탁마다 바뀐 파일': {r['부탁']: r['바뀐 파일'] for r in record if '바뀐 파일' in r},
+        summary = {'제자리': {'부탁마다 바뀐 파일': {r['부탁']: r['바뀐 파일'] for r in record if '부탁' in r},
                              'app/features/ 밖에 새로 생긴 파일': strays},
                    '뺀 값 도구': value_tool, '기능에 박힌 이 자료의 값': baked(lab), '경보마다': runs(lab),
                    '보내지 않은 부탁': [r['단계'] for r in record if '강사가 채울 부탁' in r],

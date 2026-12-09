@@ -1,11 +1,13 @@
 """5회차 실전반 덧붙임(코딩랩 K-10)이 쓰는 입력 — 통합반 자료(data_session5_agent · data_session5_handover)에 더하는 것만 둔다.
 
-build_session5_projects.py --course 실전반이 부른다. 통합반 판은 이 파일을 읽지 않는다.
+build_session5_projects.py가 부른다 — 이 파일이 내는 것은 실전반 덧붙임 ZIP에만 담기고, 두 반이 같이 받는 실습 ZIP에는 들어가지 않는다(코딩랩 K-10).
+덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀면 data/ 아래가 아래 파일로 바뀌거나 더해진다. 바꾸는 파일은 통합반 판을 바이트 그대로 앞에 두고 뒤에만 잇는다 —
+학생이 바탕 단계에서 정한 맞는 답(경보 번호 · 메모 줄 번호)과 바탕 단계의 결과가 그대로이게(생성기 check_addon이 본다).
 
-VS Code 1 덧붙임(에이전트가 다른 설비에도 통하는지 보기 — 실습흐름.md 147~156행): 8호기(HYD-08) 자료를 data/new_unit/에 따로 둔다.
-학생은 바탕 단계를 통합반 영상 그대로 따라 하므로 data/의 경보 · 값 기록 · 그래프는 통합반과 바이트까지 같게 두고, 덧붙임 단계에서 미리 주는 명령
-python run.py add-unit(session5_agent/new_unit.py)이 new_unit의 경보 · 값 기록 · 그래프를 data/의 그 파일 뒤에 더한다(본보기 — 2회차 실전반의
-data/new_unit/, data_session2_design.py:11 · write_new_unit). 매뉴얼과 운전팀 메모는 data/new_unit/에 그대로 남는다.
+VS Code 1 덧붙임(에이전트가 다른 설비에도 통하는지 보기 — 실습흐름.md 147~156행): 8호기(HYD-08) 자료. 경보 · 값 기록 · 그래프는 1호기 줄 뒤에 8호기 줄을 이은 판으로
+바꾸고(학생은 풀고 python run.py load를 다시 돌린다 — load는 그래프를 통째로 다시 올린다), HX-45 매뉴얼과 8호기 운전팀 메모는 새 파일로 더한다.
+8호기 자료를 실습 ZIP에 미리 품지 않는 까닭은 학생의 AI가 폴더 전체를 읽어 공통 단계로 새어 들기 때문이다(코딩랩 K-10 — 2회차 실전반이 data/new_unit/을
+처음부터 품었다가 공통 단계에서 Codex가 8호기 표까지 읽었다). v1(2026-12-09)은 같은 자료를 실전반 실습 ZIP의 data/new_unit/에 두고 add-unit 명령으로 더했다.
 - 8호기 설비 · 구성 요소 · 센서: 바탕 그래프의 4호기(HYD-04) 노드를 id만 HYD-08로 옮겨 짓는다. 2회차 실전반이 8호기를 「같은 모델(HPP-45B) 설비의 정의를
   옮겨」 지은 그 방법 그대로다(data_session2_design.py:189~192 — NEW_LIKE = 'HYD-04'). 설비 고유의 값(이름 · 기능위치 · 일련번호 · 설치일)은 2회차 정의
   (data_session2_design.NEW_UNIT, 191행)에서 받고, 같은 모델이라도 한 대마다 다른 값(펌프 일련번호 Component.serial, 계기 번호 Sensor.instrument_tag)은
@@ -13,7 +15,7 @@ data/new_unit/, data_session2_design.py:11 · write_new_unit). 매뉴얼과 운�
 - 지식: 실전반 4회차가 넣은 HPP-45B 수냉 열교환기 매뉴얼(data_session4.HX45 — data_session4.py:71~132)의 HX-45.3 고장 유형 · 원인 · 증거와 HX-45.4 · 45.6
   조치 방법. 고장 유형은 HPP-45B 설비의 수냉 열교환기 둘(4 · 8호기)에 잇는다(HX-45.1 「같은 모델이면 설비마다 따로 정하지 않고 이 매뉴얼을 그대로 따른다」,
   실전반 4회차 덧붙임 「모델 전체에 쓰는 매뉴얼 넣기」 — session4_labs.py의 MODEL 부탁과 그 단계).
-- 경보 6(8호기 · 냉각수 유량 부족 — 스트레이너 막힘)과 그 값, 그날 아침 운전팀 메모.
+- 경보 6(8호기 · 냉각수 유량 부족 — 스트레이너 막힘)과 그 값, 그날 아침 운전팀 메모(1호기 메모와 따로 — notes/operations_memo_hyd08.md).
 - 매뉴얼 HX-45를 4회차 실전반과 같은 이름 · 같은 바이트로 싣는다(지식을 가져온 원문).
 
 VS Code 2 덧붙임(원인을 없애는 정비를 언제 할지까지 추천하기 — 실습흐름.md 287~298행): 정비 관리(CMMS)의 표준 작업 — 쿨러 핀 세척에 설비를 세우는 시간.
@@ -38,7 +40,7 @@ from lab_package import system_root
 UNIT, LIKE = DD.NEW_UNIT['설비코드'], DD.NEW_LIKE            # 'HYD-08' · 'HYD-04'
 MODEL = 'HPP-45B'                                           # HX-45.1 적용 범위(data_session4.py:74)
 HX_NAME = '수냉 열교환기'                                     # 바탕 그래프 HYD-04:cooler의 이름 · 2회차 components.csv의 구성요소 이름
-HX_FILE = D4.HX_FILE                                        # 'hx45_heat_exchanger_manual.md' — 4회차 실전반 랩과 같은 이름
+HX_FILE = 'manuals/' + D4.HX_FILE                           # data/ 아래 — HM-8 매뉴얼(manuals/hm8_manual.md) 옆, 이름은 4회차 실전반 랩과 같다
 UNIT_ONLY = {'Component': ('serial',), 'Sensor': ('instrument_tag',)}      # 한 대마다 다른 값 — 근거가 없어 옮기지 않는다
 ASSET_FROM_2ND = {'name': '설비명', 'functional_location': '기능위치', 'serial': '일련번호', 'installed': '설치일'}
 
@@ -58,8 +60,7 @@ VALUES = {'FS2': (9.6, 0.3), 'TS2': (53.6, 0.3), 'TS1': (56.4, 0.3)}
 VALUES_SEED = 8
 
 # 운전팀 메모 — 1호기 메모(data_session5_agent.MEMO)와 같은 꼴, 8호기 경보 한 건. 그 밤 값으로는 가를 수 없는 것(밸브인지 스트레이너인지)이 들어 있다.
-NEW = 'new_unit/'                                           # data/ 아래 자리 — 2회차 실전반과 같은 이름(data_session2_design.NEW_FOLDER)
-MEMO_FILE = NEW + 'operations_memo.md'
+MEMO_FILE = 'notes/operations_memo_hyd08.md'               # data/ 아래 — 1호기 메모(notes/operations_memo.md) 옆에 8호기 메모
 MEMO = f'''# 운전팀 메모 — 8호기 열교환기 경보가 뜬 날 아침 현장에서 본 것
 
 밤사이 8호기(HYD-08)에 냉각 성능 저하 경보({ALARM_PATTERN})가 뜬 날, 아침 근무 운전팀이 수냉 열교환기 쪽을 열어 보고 적은 메모입니다.
@@ -185,24 +186,23 @@ def value_rows():
     return rows
 
 
-def cause_files(data):
-    """통합반 VS Code 1의 data/ {상대 경로: 글} → 실전반 판. 통합반 파일은 그대로 두고 data/new_unit/에 8호기 자료 다섯을 더한다 —
-    경보 · 값 기록은 data/의 그 파일과 같은 열 이름으로, 그래프는 더할 노드 · 관계만. add-unit이 이것을 data/의 그 파일 뒤에 더한다."""
+def cause_addon(data):
+    """통합반 VS Code 1의 data/ {상대 경로: 글} → 실전반 덧붙임 {상대 경로: 글}: 경보 · 값 기록 · 그래프는 통합반 글 뒤에 8호기 줄 · 노드 · 관계를 이은 판,
+    HX-45 매뉴얼과 8호기 운전팀 메모는 새 파일. 값 기록은 이은 뒤에도 시각 차례로 이어져야 한다."""
     values = data['timeseries/values.csv']
     last = max(line.split(',')[2] for line in values.splitlines()[1:])
     added = value_rows()
     if min(r[2] for r in added) <= last:
-        raise ValueError('8호기 경보의 값이 1호기 값 기록의 마지막 줄보다 앞섭니다 — 더한 뒤에도 값 기록이 시각 차례로 이어지게 경보 6을 뒤의 날로 둡니다.')
-    head = lambda text: text.split('\n', 1)[0] + '\n'
-    unit = {NEW + 'alarms.csv': head(data['alarms.csv']) + _csv_rows([[ALARM_ID, UNIT, ALARM_AT.isoformat(), ALARM_PATTERN, ALARM_MESSAGE]]),
-            NEW + 'values.csv': head(values) + _csv_rows(added),
-            NEW + 'graph.json': unit_graph(data['model/graph.json']),
-            NEW + HX_FILE: D4.HX45,
+        raise ValueError('8호기 경보의 값이 1호기 값 기록의 마지막 줄보다 앞섭니다 — 이은 뒤에도 값 기록이 시각 차례로 이어지게 경보 6을 뒤의 날로 둡니다.')
+    tail = lambda text: text if text.endswith('\n') else text + '\n'
+    g = json.loads(data['model/graph.json'])
+    unit = json.loads(unit_graph(data['model/graph.json']))
+    graph = {'nodes': g['nodes'] + unit['nodes'], 'rels': g['rels'] + unit['rels']}
+    return {'alarms.csv': tail(data['alarms.csv']) + _csv_rows([[ALARM_ID, UNIT, ALARM_AT.isoformat(), ALARM_PATTERN, ALARM_MESSAGE]]),
+            'timeseries/values.csv': tail(values) + _csv_rows(added),
+            'model/graph.json': json.dumps(graph, ensure_ascii=False, indent=1) + '\n',
+            HX_FILE: D4.HX45,
             MEMO_FILE: MEMO}
-    already = sorted(set(unit) & set(data))
-    if already:
-        raise ValueError(f'data/{already}이 통합반 자료에 이미 있습니다.')
-    return dict(data) | unit
 
 
 # ───────────── VS Code 2 — 정비 관리(CMMS)의 표준 작업 ─────────────
@@ -225,13 +225,11 @@ def task_standards_csv():
     return out.getvalue()
 
 
-def handover_files(data):
-    """통합반 VS Code 2의 data/ → 실전반 판(정비 표준 작업 한 파일을 더한다)."""
-    if TASKS_FILE in data:
-        raise ValueError(f'data/{TASKS_FILE}이 통합반 자료에 이미 있습니다.')
-    return dict(data) | {TASKS_FILE: task_standards_csv()}
+def handover_addon(data):
+    """통합반 VS Code 2의 data/ → 실전반 덧붙임(정비 표준 작업 한 파일)."""
+    return {TASKS_FILE: task_standards_csv()}
 
 
-# 실전반 덧붙임이 쓰는 입력(코딩랩 K-10 판정 — 통합반 판의 data/와 다른 파일은 이 새 파일뿐이어야 한다. 생성기 check_practical이 본다).
-ADDED = {'cause': ['data/' + NEW + name for name in ('alarms.csv', 'values.csv', 'graph.json', HX_FILE, 'operations_memo.md')],
-         'handover': ['data/' + TASKS_FILE]}
+# 실전반 덧붙임이 담는 파일(data/ 아래) — replace는 통합반 판 뒤에 이은 판으로 바꾸는 파일, new는 새 파일(코딩랩 K-10 판정 — 생성기 check_addon이 본다)
+ADDON = {'cause': {'replace': ['alarms.csv', 'timeseries/values.csv', 'model/graph.json'], 'new': [HX_FILE, MEMO_FILE]},
+         'handover': {'replace': [], 'new': [TASKS_FILE]}}

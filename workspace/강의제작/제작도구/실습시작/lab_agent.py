@@ -51,8 +51,19 @@
                                 request = 모델 이름 · 걸음 한도 · 뺀 도구 · 모든 걸음에 같이 보낸 도구 목록 전체.
                                 steps[] = 걸음마다 sent(그 걸음에 보낸 메시지 수와, 앞 걸음 뒤에 새로 더해 보낸 메시지를 보낸 꼴 그대로) ·
                                 received(모델이 쓴 글 · 요청한 도구와 넣은 값) · tool_runs(도구 · 넣은 값 · 돌려준 결과 · 상태 · 걸린 초) ·
-                                tokens(입력 · 출력 · 그 가운데 생각한 몫 — 중계가 주면) · model_seconds. 그리고 final_answer · stopped(멈춘 까닭) · totals(모델 · 도구 호출 수, 토큰 합, 초).
+                                tokens(입력 · 출력 · 그 가운데 생각한 몫 — 중계가 주면) · model_seconds · request_key(그 걸음의 답 기록 열쇠).
+                                그리고 final_answer · stopped(멈춘 까닭) · totals(모델 · 도구 호출 수, 토큰 합, 초). request.answers = model(수업 모델에 보냄) · kept(답 기록).
     output/result.html          결과 화면(app/ui/agent_page.py가 그린다) — 경보마다 결론과 맞는 답 나란히, 경보마다 걸음 줄 나란히, 실행 기록 · 지시 · 도구 목록(접음).
+    output/model_responses/<요청 열쇠>.json
+                                수업 모델에 보낸 걸음마다 받은 답 하나(답 기록). 요청 열쇠 = 그 걸음에 보낸 대화 · 도구 목록 · 답 길이 상한의 해시이고,
+                                같은 열쇠는 마지막에 받은 답으로 덮어쓴다. 어느 모델의 답인지 · 받은 시각 · 걸린 초를 함께 적고, 키는 남기지 않는다.
+
+키가 없을 때(.env가 없거나 LLM_API_KEY가 비어 있을 때) — 수업 모델에 보내지 않는다.
+    - output/model_responses/에 답 기록이 있으면 걸음마다 보낼 요청의 열쇠로 그 기록에서 답을 꺼내 같은 실행을 다시 보인다. 도구는 실제로 돌리고,
+      그 결과가 다음 걸음의 요청에 들어가므로 지시 · 도구 · 경보 · 도구가 돌려준 결과가 기록을 받을 때와 같아야 열쇠가 맞는다. 열쇠가 기록에 없는
+      걸음에서는 짐작해 이어 가지 않고 그 걸음에서 멈춘다(stopped.reason no_record, 종료 코드 1). 답 기록은 늘리지 않는다.
+      학생이 따로 받는 완성본이 이 길로 키 없이 돈다(코딩랩 K-4 — 완성본에 답 기록을 실어 보낸다).
+    - 답 기록이 하나도 없으면 키를 넣는 법을 알리고 멈춘다(종료 코드 2).
 
 멈추는 때(조용히 넘기지 않는다)
     - 도구 · 지시 · 설정 · 경보 · 맞는 답 표를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
@@ -69,6 +80,7 @@ from pathlib import Path
 import argparse
 import ast
 import csv
+import hashlib
 import http.client
 import importlib
 import inspect
@@ -102,6 +114,8 @@ NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,63}')
 SECTION_ARGS = ('Args:', '인자:')
 SECTION_HEADS = SECTION_ARGS + ('Returns:', 'Raises:', 'Yields:', 'Examples:', 'Example:', 'Note:', '돌려줌:', '예:')   # 설명은 이 칸 제목 앞까지
 STATUS_TAG = {'blocked': '모델 밖에서 막힌 요청 — 목록에 없는 도구', 'bad_arguments': '넣은 값 오류', 'error': '도구 오류'}
+RESPONSES = 'output/model_responses'   # 답 기록 자리(머리 설명 「쓰는 파일」 · 「키가 없을 때」)
+NO_KEY_HINT = ''             # 키가 없고 답 기록도 없을 때 덧붙일 그 랩의 안내 한 줄(run.py가 main(no_key=)로 준다 — 예: 완성본 ZIP 이름)
 _KEY = ''                    # 지금 쓰는 키 — 내보내는 모든 글에서 가린다(hide)
 
 
@@ -116,10 +130,10 @@ def configure(root, files=None, columns=None, lead=None):
 
 
 class Stop(Exception):
-    """무엇이 일어났는지 알리고 멈춘다(조용히 다른 길로 가지 않는다). trace = 멈춘 경보의 거기까지의 실행 기록."""
-    def __init__(self, message, code=1):
+    """무엇이 일어났는지 알리고 멈춘다(조용히 다른 길로 가지 않는다). trace = 멈춘 경보의 거기까지의 실행 기록, reason = 그 경보가 멈춘 까닭의 이름."""
+    def __init__(self, message, code=1, reason='relay_error'):
         super().__init__(message)
-        self.message, self.code, self.trace = hide(message), code, None
+        self.message, self.code, self.trace, self.reason = hide(message), code, None, reason
 
 
 def path(key):
@@ -504,17 +518,72 @@ def call_model(conf, messages, specs):
                 continue
             raise Stop(f'두 번 보냈지만 중계에 닿지 못했습니다({type(why).__name__}: {why}). 인터넷 연결과 .env의 접속 주소(OPENAI_BASE_URL)를 봅니다.')
     seconds = round(time.monotonic() - started, 2)
+    bad = f'중계가 알아볼 수 없는 답을 보냈습니다 — 「{hide(raw[:300].decode("utf-8", "replace"))}」. 강사에게 알립니다.'
     try:
         answer = json.loads(raw)
+    except ValueError:
+        raise Stop(bad)
+    return reply_of(answer, bad, '중계가 보낸'), answer, seconds
+
+
+def reply_of(answer, bad, who):
+    """받은 답(OpenAI 꼴 JSON) → 모델의 메시지. 꼴이 틀리면 bad로, 도구 요청에 번호(id) · 이름이 없으면 who(어디서 온 답인지)와 함께 멈춘다."""
+    try:
         message = answer['choices'][0]['message']
         calls = message.get('tool_calls') or []
         assert isinstance(calls, list)
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError, AssertionError):
-        raise Stop(f'중계가 알아볼 수 없는 답을 보냈습니다 — 「{hide(raw[:300].decode("utf-8", "replace"))}」. 강사에게 알립니다.')
+    except (KeyError, IndexError, TypeError, AttributeError, AssertionError):
+        raise Stop(bad)
     for call in calls:
         if not isinstance(call, dict) or not call.get('id') or not (call.get('function') or {}).get('name'):
-            raise Stop(f'중계가 보낸 도구 요청에 번호(id)나 도구 이름이 없습니다 — 「{hide(json.dumps(call, ensure_ascii=False)[:300])}」. 강사에게 알립니다.')
-    return message, answer, seconds
+            raise Stop(f'{who} 도구 요청에 번호(id)나 도구 이름이 없습니다 — 「{hide(json.dumps(call, ensure_ascii=False)[:300])}」. 강사에게 알립니다.')
+    return message
+
+
+# ───────────── 답 기록(머리 설명 「쓰는 파일」 · 「키가 없을 때」) ─────────────
+def request_key(messages, specs):
+    """요청 열쇠 — 한 걸음에 모델에게 보내는 것(대화 · 도구 목록 · 답 길이 상한)의 해시. 모델 이름은 넣지 않는다: 키 없이 다시 보일 때는
+    .env가 없을 수 있고, 어느 모델의 답인지는 기록에 따로 적는다. 대화에 든 도구 결과는 hide를 지난 글이라 폴더 자리가 달라도 열쇠가 같다."""
+    body = {'messages': messages, 'tools': specs or None, 'max_completion_tokens': MAX_TOKENS}
+    return hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()[:16]
+
+
+def kept_answers():
+    """이 폴더의 답 기록 파일들(없으면 빈 목록)."""
+    folder = ROOT / RESPONSES
+    return sorted(folder.glob('*.json')) if folder.is_dir() else []
+
+
+def keep_answer(key, conf, answer, seconds):
+    write_json(ROOT / RESPONSES / f'{key}.json', {'request_key': key, 'model': conf['LLM_MODEL'], 'response_model': answer.get('model'),
+                                                  'received_at': datetime.now().astimezone().isoformat(timespec='seconds'),
+                                                  'seconds': seconds, 'response': answer})
+
+
+def kept_answer(key, step_no):
+    """답 기록에서 이 요청의 답 → (받은 메시지, 답 전체, 그때 걸린 초). 없으면 그 걸음에서 멈춘다."""
+    p = ROOT / RESPONSES / f'{key}.json'
+    if not p.is_file():
+        raise Stop(f'걸음 {step_no}에 보낼 요청(열쇠 {key})이 이 폴더의 답 기록({RESPONSES}/)에 없어 멈춥니다 — 답을 기록할 때와 지시 · 도구 · 경보, '
+                   '또는 도구가 돌려준 결과 가운데 달라진 것이 있습니다. 키가 없으면 기록해 둔 실행만 그대로 다시 볼 수 있습니다.', reason='no_record')
+    bad = f'답 기록 {RESPONSES}/{p.name}을 알아볼 수 없습니다 — 파일이 깨졌으면 그 파일을 지우고 키를 넣어 다시 돌립니다.'
+    try:
+        kept = json.loads(p.read_text(encoding='utf-8'))
+        answer, seconds = kept['response'], kept['seconds']
+    except (ValueError, KeyError, TypeError):
+        raise Stop(bad, reason='no_record')
+    return reply_of(answer, bad, f'답 기록 {RESPONSES}/{p.name}의'), answer, seconds
+
+
+def ask(conf, messages, specs, step):
+    """한 걸음의 모델 답. 키가 있으면 수업 모델에 보내고 받은 답을 기록하며, 키가 없으면 답 기록에서 같은 요청의 답을 꺼낸다.
+    그 걸음의 요청 열쇠를 실행 기록의 걸음(step['request_key'])에 적는다 — 어느 답 기록이 어느 걸음의 것인지 따라갈 수 있게."""
+    key = step['request_key'] = request_key(messages, specs)
+    if conf['answers'] == 'kept':
+        return kept_answer(key, step['step'])
+    reply, answer, seconds = call_model(conf, messages, specs)
+    keep_answer(key, conf, answer, seconds)
+    return reply, answer, seconds
 
 
 # ───────────── 도구 한 번 실행 ─────────────
@@ -603,9 +672,9 @@ def run_agent(alarm, setup, conf):
         trace['steps'].append(step)
         sent_before = len(messages)
         try:
-            reply, answer, seconds = call_model(conf, messages, setup['specs'])
+            reply, answer, seconds = ask(conf, messages, setup['specs'], step)
         except Stop as stop:
-            stop.trace = finish(trace, 'relay_error', stop.message)
+            stop.trace = finish(trace, stop.reason, stop.message)
             raise
 
         # 2. 모델이 「이 도구를 이 값으로 불러 줘」라고 답한다(또는 도구 없이 답한다)
@@ -651,7 +720,7 @@ def run_agent(alarm, setup, conf):
 def new_trace(alarm, setup, conf):
     return {'run': alarm['run_name'], 'alarm': {'id': alarm['id'], 'source': alarm['source'], 'fields': alarm['fields']},
             'started_at': datetime.now().astimezone().isoformat(timespec='seconds'),
-            'request': {'url_path': '/chat/completions', 'model': conf['LLM_MODEL'], 'max_completion_tokens': MAX_TOKENS,
+            'request': {'url_path': '/chat/completions', 'model': conf['LLM_MODEL'], 'answers': conf['answers'], 'max_completion_tokens': MAX_TOKENS,
                         'max_turns': setup['max_turns'], 'instructions_file': FILES['instructions'],
                         'tools_removed': setup['removed'], 'tools': setup['specs']},
             'steps': [], 'final_answer': None, 'stopped': None, 'totals': None}
@@ -678,16 +747,27 @@ def short(value, size=90):
     return text if len(text) <= size else text[:size - 1] + '…'
 
 
+def brief(value, size=96):
+    """도구가 돌려준 값을 터미널 한 줄로: 목록 · 표는 개수로, 객체는 앞 칸 몇 개를 이름=값으로(따옴표 · 괄호 없이). 다 보는 자리는 결과 화면이다."""
+    if isinstance(value, list):
+        return f'{len(value)}개' + (f' — 첫째 {short(value[0], size - 12)}' if value else '')
+    if not isinstance(value, dict):
+        return short(value, size)
+    parts = [f'{k} {len(v)}개' if isinstance(v, list) else f'{k}={short(v, 40)}' if not isinstance(v, dict) else f'{k}=…' for k, v in value.items()]
+    text = ''
+    for i, part in enumerate(parts):
+        if len(text) + len(part) + 3 > size:
+            return text + f' 외 {len(parts) - i}칸'
+        text += (' · ' if text else '') + part
+    return text
+
+
 def show_step(step_no, record):
+    """도구 한 번을 두 줄로: 부른 도구와 넣은 값, 그 아래 돌려받은 것. 넣은 값은 결과 화면 걸음 줄과 같은 꼴(값만 · 로)이다."""
     args, value = record['arguments'], record['result']
-    shown = ', '.join(f'{k}={short(v, 60)}' for k, v in args.items()) if isinstance(args, dict) else short(args, 60)
-    if record['status'] != 'ok':
-        got = short(value, 130)
-    elif isinstance(value, list):
-        got = f'{len(value)}개 받음' + (f' · 첫째 {short(value[0], 70)}' if value else '')
-    else:
-        got = short(value, 110)
-    say(f'  걸음 {step_no} · {record["tool"]}({shown}) → {got}')
+    shown = short(' · '.join(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in args.values()) if isinstance(args, dict) else args, 90)
+    say(f'  걸음 {step_no} · {record["tool"]}' + (f' — {shown}' if shown else ''))
+    say('      → ' + (short(value, 110) if record['status'] != 'ok' else brief(value)))   # 막힘 · 오류는 돌려준 글이 [실행하지 않음] · [도구 오류]로 시작한다
 
 
 def tokens_text(t):
@@ -697,14 +777,26 @@ def tokens_text(t):
     return f'토큰 입력 {t["input_tokens"]:,} · 출력 {t["output_tokens"]:,}' + (f'(그 가운데 생각 {thought:,})' if thought is not None else '')
 
 
+def answer_lines(text):
+    """마지막 답의 앞줄 미리보기: JSON 객체면 「칸: 값」 줄로, 글이면 제목 #과 굵게 **를 떼고 그대로."""
+    try:
+        value = json.loads(text)
+    except ValueError:
+        value = None
+    if isinstance(value, dict):
+        return [f'{k}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}' for k, v in value.items()]
+    return [re.sub(r'\*\*(.+?)\*\*', r'\1', x.strip().lstrip('#').strip()) for x in text.splitlines() if x.strip().strip('#').strip()]
+
+
 def show_end(trace):
     t = trace['totals']
-    say(f'  끝 · {trace["stopped"]["text"]} 모델 {t["model_calls"]}번 · 도구 {t["tool_runs"]}번 · {tokens_text(t)} · {t["seconds"]}초')
-    lines = [x for x in (trace['final_answer'] or '').splitlines() if x.strip()]
+    say(f'  끝 — {trace["stopped"]["text"]}')
+    say(f'      모델 {t["model_calls"]}번 · 도구 {t["tool_runs"]}번 · {t["seconds"]}초 · {tokens_text(t)}')
+    lines = answer_lines(trace['final_answer'] or '')
     for x in lines[:3]:
         say('  │ ' + short(x, 110))
     if len(lines) > 3:
-        say(f'  │ … (나머지 {len(lines) - 3}줄은 결과 화면에)')
+        say(f'  │ … 나머지 {len(lines) - 3}줄은 결과 화면에')
 
 
 # ───────────── 결과 칸(app/features/result.py · result_fields.json이 있을 때만) ─────────────
@@ -830,16 +922,31 @@ def command_agent(args):
     expected = load_expected()
     conf = settings_env()
     _KEY = conf['LLM_API_KEY']
-    if not _KEY:
-        raise Stop('키가 없어 수업 모델을 부르지 않았습니다(.env가 없거나 LLM_API_KEY가 비어 있음).\n'
-                   '.env.example을 복사해 이름을 .env로 바꾸고, LLM_API_KEY= 뒤에 받은 키를 붙여 넣어 저장한 뒤 같은 명령을 다시 실행합니다.', 2)
-    empty = [n for n in ENV_NAMES if not conf[n]]
-    if empty:
-        raise Stop(f'.env의 {", ".join(empty)} 값이 비어 있습니다. .env.example에 적힌 그 줄을 .env에 그대로 옮겨 적습니다.')
+    if _KEY:
+        empty = [n for n in ENV_NAMES if not conf[n]]
+        if empty:
+            raise Stop(f'.env의 {", ".join(empty)} 값이 비어 있습니다. .env.example에 적힌 그 줄을 .env에 그대로 옮겨 적습니다.')
+        conf['answers'], who = 'model', f'수업 모델 {conf["LLM_MODEL"]}'
+    else:
+        kept = kept_answers()
+        if not kept:
+            raise Stop('키가 없어 수업 모델을 부르지 않았습니다(.env가 없거나 LLM_API_KEY가 비어 있음).\n'
+                       '.env.example을 복사해 이름을 .env로 바꾸고, LLM_API_KEY= 뒤에 받은 키를 붙여 넣어 저장한 뒤 같은 명령을 다시 실행합니다.'
+                       + (f'\n{NO_KEY_HINT}' if NO_KEY_HINT else ''), 2)
+        models = []
+        for p in kept:
+            try:
+                model = json.loads(p.read_text(encoding='utf-8'))['model']
+            except (ValueError, KeyError, TypeError):
+                raise Stop(f'답 기록 {RESPONSES}/{p.name}을 알아볼 수 없습니다 — 파일이 깨졌으면 그 파일을 지우고 키를 넣어 다시 돌립니다.')
+            models += [model] if model not in models else []
+        conf['LLM_MODEL'], conf['answers'] = ' · '.join(models), 'kept'
+        who = f'수업 모델 {conf["LLM_MODEL"]}의 답 기록'
+        say(f'키가 없어 수업 모델에 보내지 않고, 이 폴더의 답 기록({RESPONSES}/ — {len(kept)}개)에서 같은 요청의 답을 꺼내 다시 보입니다. 도구는 실제로 돌립니다.')
     traces, notes, failed = [], [], None
     for alarm in alarms:
         say(('경보 ' + alarm['id'] if from_file({'alarm': alarm}) else alarm['source'] + ' ' + alarm['id'])
-            + f' — 수업 모델 {conf["LLM_MODEL"]} · 도구 {len(setup["specs"])}개'
+            + f' — {who} · 도구 {len(setup["specs"])}개'
             + (f'(뺀 도구 {", ".join(setup["removed"])})' if setup['removed'] else '') + f' · 걸음 한도 {setup["max_turns"]}')
         try:
             trace = run_agent(alarm, setup, conf)
@@ -867,16 +974,21 @@ def command_agent(args):
     first = not out.exists()
     from app.ui import agent_page          # 결과 화면은 app/ui/agent_page.py(코딩랩 K-7 — 화면은 app/ui)
     out.write_text(agent_page.page(shown, setup, conf, expected, notes), encoding='utf-8', newline='\n')
-    say('실행 기록: output/trace/ · 결과: output/result.html' + ('' if first else ' — 열린 화면에서 F5로 새로 고침합니다.'))
+    say('결과 화면: output/result.html' + ('' if first else ' — 열린 화면에서 F5로 새로 고침합니다.'))
+    say('실행 기록: output/trace/')
     if first and not args.no_open:
         webbrowser.open(out.as_uri())
     return failed.code if failed else 0
 
 
-def main(argv=None, root=None, more=None):
-    """run.py가 부른다. more = {"명령": ("설명", 함수)} — 그 랩에만 있는 명령(예: 그래프 올리기)을 더한다. 돌려주는 값은 종료 코드."""
+def main(argv=None, root=None, more=None, no_key=None):
+    """run.py가 부른다. more = {"명령": ("설명", 함수)} — 그 랩에만 있는 명령(예: 그래프 올리기)을 더한다. no_key = 키도 답 기록도 없을 때
+    덧붙일 그 랩의 안내 한 줄. 돌려주는 값은 종료 코드."""
+    global NO_KEY_HINT
     if root is not None:
         configure(root)
+    if no_key is not None:
+        NO_KEY_HINT = no_key
     more = more or {}
     commands = {'tools': '모델에게 보내는 도구 목록을 그대로 띄운다', 'agent': '경보를 에이전트에게 맡긴다'} | {k: v[0] for k, v in more.items()}
     parser = argparse.ArgumentParser(prog='python run.py', description='에이전트 실행기 — ' + ' · '.join(f'{k}: {v}' for k, v in commands.items()))

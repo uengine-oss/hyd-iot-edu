@@ -65,23 +65,49 @@ def _check(situation):
         raise CannotDecide('지금_설정에는 팬_속도와 펌프_부하가 함께 있어야 합니다.')
 
 
+def _rows(name):
+    """이 폴더의 결정표 하나를 3회차 판단 기능이 읽던 법(tables.read — 칸 이름 · 따옴표 없는 쉼표 · 천 단위 쉼표)으로 읽는다. 짐작으로 읽지 않은 줄이 있으면
+    그 줄로 판단하지 않고 자리와 까닭을 알리며 멈춘다(tables.unreadable)."""
+    rows = T.read(HERE / name, T.COLUMNS[name], T.OPTIONAL.get(name, ()), T.REALIGN.get(name, ()), '근거_문장', T.NUMBERS.get(name, ()))
+    rows, bad = T.unreadable(rows, T.short(HERE / name))
+    if bad:
+        raise CannotDecide(f'{name}에 읽지 못한 줄이 있어 판단하지 않았습니다:\n' + '\n'.join(f'{at} — {why}' for at, why in bad))
+    return rows
+
+
 def _tables():
-    decisions = [r for _, r in T.read(HERE / 'decisions.csv', T.COLUMNS['decisions.csv'])]
-    rules, problems = [], []
-    for line, r in T.read(HERE / 'rules.csv', T.COLUMNS['rules.csv'], realign=T.REALIGN['rules.csv'], tail='근거_문장'):
+    """결정표 둘 → 판정 기능에 넘길 꼴(judge.py 머리 「받는 것」 — 3회차 판단 기능과 같은 꼴): 결정 줄에는 읽은 Hit Policy(policy),
+    규칙 줄에는 읽은 조건(tests)과 수로 읽은 감점액(감점 규칙이 아니면 0)."""
+    problems, decisions, rules = [], [], []
+    for line, r in _rows('decisions.csv'):
+        policy = T.policy(r['여러_규칙이_맞을_때'])
+        if not policy:
+            problems.append(f'{T.short(HERE / "decisions.csv")}:{line} — 여러 규칙이 맞을 때 「{r["여러_규칙이_맞을_때"]}」를 Hit Policy로 읽지 못했습니다')
+        decisions.append({k: r[k] for k in ('결정', '물음', '입력_데이터', '여러_규칙이_맞을_때')} | {'policy': policy})
+    for line, r in _rows('rules.csv'):
         tests, said, _ = T.parse_condition(r['조건'])
         problems += [f'{T.short(HERE / "rules.csv")}:{line} — {x}' for x in said]
-        rules.append(dict(r, tests=tests))
+        won = T.won_of(r['감점액'])
+        if won is None:
+            problems.append(f'{T.short(HERE / "rules.csv")}:{line} — 감점액 「{r["감점액"]}」을 원 단위 수로 읽지 못했습니다')
+        rules.append({k: r[k] for k in ('결정', '규칙', '조건', '판정', '근거_문장')} | {'tests': tests, '감점액': won or 0})
     if problems:
         raise CannotDecide('결정표를 읽지 못했습니다:\n' + '\n'.join(problems))
     return decisions, rules
 
 
 def _verdict(sop, facts, decisions, rules):
+    """판정 기능 하나 → 그 결과. judge.py 머리 「내는 것」의 꼴인지 본다(3회차 판단 기능과 같은 확인) — 꼴이 다른 값을 짐작으로 읽으면 감점이 0원이 되거나
+    순위에서 빠져도 모른다."""
     result = J.judge(sop, dict(facts), decisions, rules)
     need = ['판정', '감점액', '맞은_규칙', '근거_문장', '까닭']
     if not isinstance(result, dict) or any(k not in result for k in need):
         raise CannotDecide(f'judge.py의 판정 기능이 정해 둔 꼴({" · ".join(need)})로 답하지 않았습니다 — 받은 것: {result!r:.200}')
+    verdict, won = result['판정'], result['감점액']
+    if verdict not in T.ANSWERS:
+        raise CannotDecide(f'judge.py가 {sop}의 판정을 「{verdict}」로 냈습니다 — 판정은 {" · ".join(T.ANSWERS)} 가운데 하나입니다')
+    if isinstance(won, bool) or not isinstance(won, (int, float)) or (verdict == '감점') != (won > 0):
+        raise CannotDecide(f'judge.py가 {sop}에 판정 {verdict} · 감점액 {won!r}를 냈습니다 — 감점이면 0보다 큰 원 단위 수, 아니면 0입니다')
     return result
 
 
@@ -137,7 +163,7 @@ def decide(situation):
                 parts.append({'성과': r['성과'], '양': f'{_number(qty)} {M.unit(r["셈"])}', '환산값': rate, '원': round(sign * qty * rate)})
         except (KeyError, ValueError, TypeError, ZeroDivisionError) as why:
             raise CannotDecide(f'{sop}의 성과를 셈하지 못했습니다 — {type(why).__name__}: {why}')
-        penalty = T.number(j['감점액']) or 0
+        penalty = j['감점액']
         parts.append({'성과': '감점(판단 규칙)', '양': '', '환산값': '', '원': round(penalty)})
         if forecast.get(sop, 0) >= RECOVERY:
             flags.append(f'예상 유온 {forecast[sop]} ℃ — 경보 해제에 실패할 수 있다')
