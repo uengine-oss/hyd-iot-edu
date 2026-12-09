@@ -1,4 +1,4 @@
-"""통합 4회차 VS Code 랩 셋(뽑기 · 넣기 · 고친 판)을 가이드의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도 · 수업 모델).
+"""통합 4회차 VS Code 랩 셋(뽑기 · 넣기 · 고친 판)을 가이드의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도 · LLM).
 
 언제: 녹화할 판에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
 사용: <py> reference/session4_guide_requests_trial.py extract|load|update --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름>
@@ -6,9 +6,9 @@
       실전반 덧붙임: 통합반 시험을 끝낸 같은 --out · --practice에 --course 실전반 --resume --addon <덧붙임 ZIP>을 붙여 잇는다 — 실전반은 통합반과 똑같이
       가다가 끝에 한 단계를 더하므로(코딩랩 K-10), 덧붙임은 통합반 시험이 끝난 폴더 · 같은 Codex 대화에서 덧붙임 ZIP을 풀어 합친 뒤 이어 간다.
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6),
-                  KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. 수업 AI를 부르는 첫 명령 앞에 .env를 채운다), 넣기 · 고친 판은 Docker Desktop.
+                  KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. LLM을 부르는 첫 명령 앞에 .env를 채운다), 넣기 · 고친 판은 Docker Desktop.
 
-강사처럼: 학생 ZIP을 연습 폴더에 풀고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건 — 수업 AI와 랩 DB를 쓰는
+강사처럼: 학생 ZIP을 연습 폴더에 풀고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건 — LLM과 랩 DB를 쓰는
 실행은 Codex가 아니라 학생 터미널이 한다, 규칙 파일). 강사가 판정을 말하는 자리(넣기 06 · 고친 판 04)에 오면 멈춘다 — 이 시험의 Codex가 고른 줄은
 강사 참조와 다르므로, 강사가 그 결과 화면을 보고 말할 판정을 --out의 「판정말_<이름>」 파일에 쓴 뒤 같은 명령에 --resume을 붙여 잇는다(그 글을 그대로 보낸다).
 판정은 하지 않는다 — 턴마다 Codex의 답 · 바뀐 파일 · 명령 출력 · 결과 화면 사본을 record.json에 남기고(흐름html.py --대본이 읽는 꼴), 끝에 뜻을 숫자로 적는다(summary.json):

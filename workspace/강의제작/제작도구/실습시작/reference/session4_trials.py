@@ -1,5 +1,5 @@
 """언제: 4회차 VS Code 랩(ingest-extract · ingest-load · ingest-update)의 강사 참조 시험(코딩랩 길 5 표 ①) — 강사 판 기능(reference/session4_answers)으로
-미리 준 코드가 끝까지 도는지, 판단 한 줄을 바꾸면 결과가 따라 바뀌는지, 처음 보는 문서에 그대로 도는지를 본다. 수업 AI(중계)와 랩 DB(Docker)를 실제로 부른다.
+미리 준 코드가 끝까지 도는지, 판단 한 줄을 바꾸면 결과가 따라 바뀌는지, 처음 보는 문서에 그대로 도는지를 본다. LLM(중계)와 랩 DB(Docker)를 실제로 부른다.
 
 python reference/session4_trials.py extract <학생 랩 폴더> <연습 폴더 자리> [--course 실전반]
 python reference/session4_trials.py load <학생 랩 폴더> <연습 폴더 자리> [--course 실전반] [--steps db,link,pick]

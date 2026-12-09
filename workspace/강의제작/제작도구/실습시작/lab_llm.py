@@ -45,21 +45,26 @@ SENT = '모델 서버'            # 보낸 방법 — 이 도구가 모델 서�
 PASTED = '채팅으로 받음'       # 보낸 방법 — 키 없이 채팅에서 받아 붙여 넣은 답
 MAX_SENT = 100
 MAX_TOKENS = 4000
+# 보낼 때 터미널에 찍는 줄 — 랩이 configure(announce=…)로 바꾼다(그 랩 학생이 기능 안의 AI를 부르는 이름으로). 바꾸지 않은 랩은 이 글 그대로다
+ANNOUNCE = '수업 모델에 부탁을 보냅니다(요청 해시 {digest}, 이 폴더 기록 {n}번째 · 안내용 상한 {cap}개) — 첫 부탁은 1분쯤 걸릴 수 있습니다.'
 TIMEOUT_S = 180
 MAX_SAME = 2
 EMPTY_REASONS = ('content_filter',)
 CHECK_REQUEST = [{'role': 'user', 'content': '연결 확인입니다. 한 문장으로 답해 주세요.'}]
 
 
-def configure(root, *, project=False, max_tokens=None):
+def configure(root, *, project=False, max_tokens=None, announce=None):
     """새 프로젝트의 제공 도구를 초기화한다. 호출하지 않은 기존 랩의 경로는 유지한다.
 
     app/utils/llm_client.py를 가져온 실행 진입점은 첫 ask/main 전에
     configure(프로젝트_루트, project=True)를 부른다. 파일을 읽거나 만들지 않는다.
     max_tokens를 주면 요청마다 답의 길이 상한을 그 값으로 바꾼다 — 수업 모델은 답을 쓰기 전에 생각하는 몫까지 이 상한에 세므로,
     조각 하나에서 긴 표를 받는 랩은 4,000이면 답이 잘린다(생각하는 몫 3,300토큰 안팎 + 표 1,600토큰 안팎).
+    announce를 주면 보낼 때 찍는 줄(ANNOUNCE — {digest} · {n} · {cap} 자리)을 그 글로 바꾼다.
     """
-    global HERE, ENV, RESULT, RECORDS, REQUESTS, MARK, CLIENT_COMMAND, MAX_TOKENS
+    global HERE, ENV, RESULT, RECORDS, REQUESTS, MARK, CLIENT_COMMAND, MAX_TOKENS, ANNOUNCE
+    if announce is not None:
+        ANNOUNCE = announce
     if max_tokens is not None:
         MAX_TOKENS = int(max_tokens)
     HERE = Path(root).resolve()
@@ -80,6 +85,7 @@ class Stop(SystemExit):
     """무엇이 일어났는지 알리고 멈춘다(조용히 다른 길로 가지 않는다)."""
     def __init__(self, message, code=1):
         print(message)
+        self.message = message      # 부른 쪽이 결과 화면에도 같은 글을 보이게(SystemExit의 str은 끝 코드뿐이다)
         super().__init__(code)
 
 
@@ -240,7 +246,7 @@ def ask(request, again=False):
     if count >= MAX_SENT:
         raise Stop(f'{relative(RECORDS)}/에 모델 서버로 보낸 기록이 {count}개라 비용을 지키는 이 폴더의 안내용 상한 {MAX_SENT}개에 닿았습니다. 더 보내지 않습니다. '
                    '같은 요청을 되풀이하는 코드가 있는지, 조각을 더 크게 묶을 수 있는지 봅니다.')
-    print(f'수업 모델에 부탁을 보냅니다(요청 해시 {digest}, 이 폴더 기록 {count + 1}번째 · 안내용 상한 {MAX_SENT}개) — 첫 부탁은 1분쯤 걸릴 수 있습니다.')
+    print(ANNOUNCE.format(digest=digest, n=count + 1, cap=MAX_SENT))
     raw = send(body, conf)
     mark = mark or folder_mark()
     choice = (raw.get('choices') or [{}])[0]

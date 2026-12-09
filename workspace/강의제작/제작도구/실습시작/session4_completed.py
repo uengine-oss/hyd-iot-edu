@@ -5,11 +5,11 @@ python session4_completed.py <extract|load|update> --from <다 돈 랩 폴더> -
 python session4_completed.py <extract|load|update> --from <다 돈 랩 폴더> --apply [--course 실전반 --addon <덧붙임 ZIP>] [--fill]
 
 - 바탕은 그 랩의 실습 ZIP(두 반 같은 한 벌 — 산출물 자리, --dest면 --zip으로 줄 수 있다). 실전반이면 덧붙임 ZIP을 그 위에 합친다(실전반 = 통합반 + 덧붙임 한 단계).
-- --from 폴더에서 가져오는 것: app/features/ 전부(Codex와 만든 기능 · 기준 · 표), output/model_responses/와 output/.folder_mark(수업 AI 답 기록 — 폴더 표지가 같아야
+- --from 폴더에서 가져오는 것: app/features/ 전부(Codex와 만든 기능 · 기준 · 표), output/model_responses/와 output/.folder_mark(LLM 답 기록 — 폴더 표지가 같아야
   다시 쓰인다, lab_llm.mine). 키는 가져오지 않는다 — .env는 .env.example을 그대로 옮겨 키 칸이 빈 채로 둔다(모델 이름이 있어야 같은 부탁으로 알아본다).
 - --fill: 마지막 기능으로 명령 차례를 처음부터 돌릴 때 기록에 없는 부탁이 있으면(VS Code 1은 마지막 부탁 뒤 정기 점검표만 다시 뽑아, 쿨러 매뉴얼을 마지막 기능으로
-  뽑은 답은 기록에 없다) KEY_FILE의 키로 한 번 돌려 채운다(유료 — 수업 AI 호출 수를 찍는다). 채운 기록도 강사 실행에서 받은 답이다(K-4).
-- 확인: 새 폴더에 풀어 키 없이 명령 차례를 돌려 끝 코드가 모두 0이고, 수업 AI 답 기록 수가 늘지 않으며, 결과(output/의 결과 파일)가 채우기 실행과 같은지 본다.
+  뽑은 답은 기록에 없다) KEY_FILE의 키로 한 번 돌려 채운다(유료 — LLM 호출 수를 찍는다). 채운 기록도 강사 실행에서 받은 답이다(K-4).
+- 확인: 새 폴더에 풀어 키 없이 명령 차례를 돌려 끝 코드가 모두 0이고, LLM 답 기록 수가 늘지 않으며, 결과(output/의 결과 파일)가 채우기 실행과 같은지 본다.
   랩 DB를 띄웠으면 끝에 docker rm -f -v로 지운다. 확인 기록은 ZIP 옆 <랩>-completed-execution.json.
 - 정본 자리: 산출물 <과정>/실습/04회차/완성본/<랩>-completed.zip(실전반은 덧붙임까지 마친 판).
 """

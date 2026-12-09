@@ -7,11 +7,11 @@ import sys
 import webbrowser
 
 from app.utils import llm_client
-from app.utils.common import ANSWER_TOKENS
+from app.utils.common import ANNOUNCE, ANSWER_TOKENS
 
 #UTF8_OUT#
 ROOT = Path(__file__).resolve().parent
-llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS)      # 수업 AI의 답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
+llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS, announce=ANNOUNCE)      # LLM의 답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
 
 from app.utils import actions      # noqa: E402 — llm_client를 이 폴더로 맞춘 뒤 불러온다
 from app.utils.common import Blank, lead, model_message      # noqa: E402
@@ -29,7 +29,7 @@ def local(text):
 
 
 def main():
-    if sys.argv[1:2] and sys.argv[1] in ('--paste', '--count'):      # 키 없이 채팅으로 받은 답 남기기 · 받은 답 기록 수 보기 — 수업 AI가 멈출 때 이 명령을 알려 준다
+    if sys.argv[1:2] and sys.argv[1] in ('--paste', '--count'):      # 키 없이 채팅으로 받은 답 남기기 · 받은 답 기록 수 보기 — LLM이 멈출 때 이 명령을 알려 준다
         sys.exit(llm_client.main(sys.argv[1:]))
     parser = argparse.ArgumentParser(description=actions.TITLE)
     parser.add_argument('action', nargs='?', default='look', choices=list(actions.COMMANDS))
@@ -44,7 +44,7 @@ def main():
     except Stop as stop:
         title, blocks = name, [lead('멈춘 곳이 있어요', 'stop'), {'kind': 'problems', 'title': '자리와 까닭', 'items': stop.problems}]
     except llm_client.Stop as stop:
-        title, blocks = name, [lead('수업 AI에 보내지 못했어요', 'stop', model_message(stop))]
+        title, blocks = name, [lead('LLM에 보내지 못했어요', 'stop', model_message(stop))]
     except (Off, DockerOff) as off:
         title, blocks = name, [lead('랩 DB에 닿지 못했어요', 'stop', str(off))]
     output = ROOT / 'output'
