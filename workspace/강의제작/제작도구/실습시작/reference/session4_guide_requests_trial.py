@@ -41,11 +41,14 @@ NEW, GO = 'new', 'resume'
 EXTRACT = [('01', ('run',)), ('02', ('ask', 'LOOK', NEW)), ('03', ('ask', 'CHOOSE', GO)), ('03', ('run', 'sources')),
            ('04', ('ask', 'CHUNK', GO)), ('04', ('run', 'chunks')),
            ('05', ('ask', 'EXTRACT', GO)), ('06', ('ask', 'WHERE', GO)), ('07', ('env',)),
-           ('08', ('run', 'extract', 'HM-8')), ('08', ('ask', 'CONTEXT', GO)), ('08', ('run', 'extract', 'HM-8')), ('08', ('run', 'extract')),
+           ('08', ('run', 'extract', 'HM-8')), ('08', ('ask', 'CONTEXT', GO)), ('08', ('run', 'extract', 'HM-8')),
+           ('08', ('ask', 'TUNE', GO)), ('08', ('run', 'extract', 'HM-8')), ('08', ('run', 'extract')),
            ('09', ('ask', 'PREVENT', GO)), ('09', ('run', 'extract', 'PM-02'))]
 # 결과를 보고 강사가 그 자리에서 잇는 말(질문 결과가 맞는 답과 다를 때 짚어 고쳐 달라는 말 같은 것)은 결과마다 달라 여기 적지 않는다 —
 # 시험이 그 결과를 보인 뒤 끝나면, 판정말_<이름>.txt를 쓰고 이 표에 ('NN', ('say', '<이름>.txt', GO))와 뒤 명령을 더해 --resume으로 잇는다.
 LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'LINK', GO)), ('04', ('run', 'link')),
+        # 잇기 결과를 본 자리 — 강사가 결과를 보고 그 자리에서 고쳐 달라는 말(결과마다 달라 시험이 멈춘다. 고칠 것이 없으면 이 두 줄을 빼고 잇는다)
+        ('04', ('say', 'link_fix.txt', GO)), ('04', ('run', 'link')),
         ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')), ('06', ('ask', 'REVIEW', GO)), ('06', ('say', 'verdicts_load.txt', GO)), ('06', ('run', 'pick')),
         ('07', ('ask', 'SHAPE', GO)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask'))]
 UPDATE = [('01', ('run',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUERY')), ('03', ('env',)),
