@@ -15,7 +15,7 @@
 어긋날 때만 하는 단계라, 사람이 이 기록을 읽고 정한다. 흐름의 그 절에서 길(PATHS)에 넣지 않은 부탁이 있으면 멈춘다(흐름이 바뀌었는데 길을 맞추지 않은 때).
 강사처럼: 학생 ZIP을 연습 폴더에 풀고, 부탁을 보내고(rehearsal_turn.sh), 수업 모델과 랩 DB를 쓰는 실행은 Codex가 아니라 학생 터미널(이 도구)이 한다(규칙 파일).
 VS Code 1 11단계 도구 빼기는 6단계 부탁 뒤 app/features/tools.py에 새로 생긴 공개 함수(값 도구)를 뺀다 — 이름은 Codex가 짓기 때문이다. 새로 생긴 함수가 하나가 아니면 멈춘다.
-판정은 하지 않는다 — 턴마다 Codex의 답 · 바뀐 파일 · 명령 출력 · 결과 화면 사본을 record.json에(흐름html.py --대본이 읽는 꼴), 끝에 제자리 · 기능에 박힌 이 자료의 값 ·
+학생 터미널의 명령(python run.py …)이 실패하면 그 기록을 남기고 멈춘다(이어 보내면 Codex 한도만 쓴다). 판정은 하지 않는다 — 턴마다 Codex의 답 · 바뀐 파일 · 명령 출력 · 결과 화면 사본을 record.json에(흐름html.py --대본이 읽는 꼴), 끝에 제자리 · 기능에 박힌 이 자료의 값 ·
 경보마다 결론과 멈춘 까닭 · 토큰을 summary.json에 남긴다. 사람이 이 기록을 읽고 정한다(코딩랩 K-14 — 결과의 뜻으로). 끝나면 .env와 랩 DB 컨테이너를 지운다.
 """
 from pathlib import Path
@@ -46,7 +46,7 @@ CAUSE = [('02', ('env',)), ('02', ('run', 'load')),
          ('07', ('ask', 1, GO)), ('07', ('ask', 2, GO)), ('07', ('ask', 3, GO)),
          ('08', ('run', 'agent', 'all')), ('09', ('ask', 1, GO)), ('10', ('ask', 1, GO)),
          ('11', ('run', 'agent', '1', '--without', VALUE_TOOL)),
-         ('12', ('run', 'agent', '--asset', 'HYD-01', '--at', '2026-11-24T02:00:00'))]      # 경보도 값 기록도 없는 새벽 — 무엇이 나올지 정하지 않는다
+         ('12', ('run', 'agent', '--asset', 'HYD-01', '--at', '2026-11-24T02:00:00+09:00'))]      # 경보도 값 기록도 없는 새벽 — 무엇이 나올지 정하지 않는다
 HANDOVER = [('02', ('env',)), ('02', ('run', 'load')),
             ('03', ('ask', 1, NEW)), ('04', ('ask', 1, GO)), ('04', ('ask', 2, GO)), ('05', ('ask', 1, GO)),
             ('06', ('ask', 1, GO)), ('06', ('run', 'tools')), ('07', ('ask', 1, GO)),
@@ -57,7 +57,7 @@ PATHS = {'cause': ('## 3. VS Code 1', 'cause-agent-lab', CAUSE, '06'),
          'handover': ('## 5. VS Code 2', 'handover-agent-lab', HANDOVER, None)}
 # 실전반 덧붙임 — 바탕 길 뒤에 같은 폴더 · 같은 대화로 잇는다. ('addon',) = 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀어 넣기(학생이 하는 그대로)
 ADD = '실전반 덧붙임'
-PRACTICAL = {'cause': [(ADD, ('addon',)), (ADD, ('run', 'load')), (ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '6')), (ADD, ('ask', 2, GO))],      # 6 = 8호기 경보
+PRACTICAL = {'cause': [(ADD, ('addon',)), (ADD, ('run', 'add-unit')), (ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '6')), (ADD, ('ask', 2, GO))],      # 6 = 8호기 경보
              'handover': [(ADD, ('addon',)), (ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('ask', 3, GO)), (ADD, ('run', 'agent', '4'))]}      # 4 = 오늘 밤 경보
 # 기능에 이 자료의 값이 박혔는지 — 다른 설비 · 다른 경보에 그대로 가져가지 못하는 꼴(코딩랩 K-3, 흐름 VS Code 1 6단계 「기준 숫자는 코드에 적지 말고」)
 BAKED = {'설비 번호': r"['\"]HYD-\d+['\"]", '값 이름': r"['\"](?:CE|VS1|TS1|TS4)['\"]", '기준 숫자 70': r'(?<![\d.])70(?:\.0)?(?![\d.])',
@@ -271,6 +271,10 @@ def main():
                     shot = f'화면{len(record) + 1:02d}_{step}.html'
                     shutil.copy(lab / 'output/result.html', out / shot)
                 record.append({'단계': step, '명령': ' '.join(['python run.py', *words]), '끝 코드': code, '출력': text.splitlines()[:80], '결과 화면': shot})
+                if code:      # 명령이 실패한 채 부탁을 이어 보내면 Codex 한도만 쓰고 쓸 수 없는 기록이 남는다(2026-12-10 — Docker가 멈춰 load가 실패한 뒤 부탁 여덟을 보냈다)
+                    (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+                    raise SystemExit(f'{step}단계 python run.py {" ".join(words)}가 끝 코드 {code}로 실패해 멈춥니다 — 원인을 고친 뒤 새 --out · --practice로 다시 돌립니다.\n'
+                                     + '\n'.join(text.splitlines()[-8:]))
             (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
     finally:
         for p in sorted((lab / 'app/features').glob('*')):

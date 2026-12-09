@@ -1,5 +1,5 @@
-"""결과 칸을 채우는 코드 — make_result(answer, tool_runs)가 {칸 이름: 값}을 돌려준다. 근거 칸은 모델이 쓰지 않고, 이 코드가 실행 기록의 도구 결과에서
-값과 그 값을 잰 시각을 그대로 옮긴다(모델이 숫자를 옮겨 적다 기준과 잰 값을 섞지 않게). 나머지 칸은 모델의 마지막 답(JSON 객체)에서 받는다."""
+"""결과를 정해 둔 형식에 담는 코드 — make_result(answer, tool_runs)가 {이름: 값}을 돌려준다. 근거는 모델이 쓰지 않고, 이 코드가 실행 기록의 도구 결과에서
+값과 그 값을 잰 시각을 그대로 옮긴다(모델이 숫자를 옮겨 적다 기준과 잰 값을 섞지 않게). 나머지는 모델의 마지막 답(JSON 객체)에서 받는다."""
 import json
 import re
 
@@ -8,13 +8,13 @@ EXPECT = {'lt': '미만', 'gt': '초과', 'gte': '이상'}
 
 
 def _answer(answer):
-    """마지막 답 글에서 { … } 꼴의 칸을 읽는다(앞뒤에 글이나 ``` 울타리가 붙어도 된다). 읽을 수 없으면 그렇다고 멈춘다."""
+    """마지막 답 글에서 { … } 꼴의 결과를 읽는다(앞뒤에 글이나 ``` 울타리가 붙어도 된다). 읽을 수 없으면 그렇다고 멈춘다."""
     found = re.search(r'\{.*\}', answer or '', re.S)
     if not found:
-        raise ValueError('마지막 답에서 { … } 꼴의 결과 칸을 찾지 못했습니다')
+        raise ValueError('마지막 답에서 { … } 꼴의 결과를 찾지 못했습니다')
     value = json.loads(found.group(0))
     if not isinstance(value, dict):
-        raise ValueError('마지막 답의 결과 칸이 {칸 이름: 값} 꼴이 아닙니다')
+        raise ValueError('마지막 답의 결과가 {이름: 값} 꼴이 아닙니다')
     return value
 
 
@@ -53,7 +53,7 @@ def _deadline_lines(v):
 
 
 def evidence(tool_runs):
-    """실행 기록의 도구 결과 → 근거 칸 글(줄마다 「- 」). 같은 도구를 같은 값으로 여러 번 불렀으면 마지막 결과 하나만 옮긴다."""
+    """실행 기록의 도구 결과 → 근거 글(줄마다 「- 」). 같은 도구를 같은 값으로 여러 번 불렀으면 마지막 결과 하나만 옮긴다."""
     last = {}
     for r in tool_runs:
         if r['status'] == 'ok' and isinstance(r['result'], dict) and r['tool'] in ('compare_evidence', 'judge_actions', 'read_deadlines'):

@@ -1,7 +1,7 @@
 """에이전트 실행 결과 화면(output/result.html) — 미리 만들어 둔 코드, 고치지 않는다. app/utils/lab_agent.py가 경보를 다 돌린 뒤 page()를 부른다.
 
 순수 HTML · CSS · 작은 바닐라 JS만 쓴다(서버 · 설치 없음 — 글꼴만 웹 글꼴을 받고, 못 받으면 운영체제 글꼴로 그린다). 모양은 app/ui/theme.py(모든 랩이 함께 쓰는 한 벌,
-생성기가 실습시작/lab_theme.py를 그 자리에 옮긴다)이고, 이 화면에만 있는 부품(걸음 칸 · 실행 기록 글 상자) 모양만 아래에 더한다. 맨 위 띠에 돌린 경보가 어떻게 끝났는지,
+모든 랩이 함께 쓰는 한 벌)이고, 이 화면에만 있는 부품(걸음 상자 · 실행 기록 글 상자) 모양만 아래에 더한다. 맨 위 띠에 돌린 경보가 어떻게 끝났는지,
 그 아래 경보마다 결론과 맞는 답을 나란히, 경보마다 걸음 줄을 나란히 두고, 실행 기록 · 지시 · 도구 목록은 접어 둔다. 화면으로 나가는 글은 모두 lab_agent.hide를 지나
 키와 절대 경로가 가려진다.
 """
@@ -11,7 +11,7 @@ import json
 import re
 
 from app.ui.theme import CSS as THEME, HEAD, TONE
-from app.utils.lab_agent import FILES, STATUS_TAG, from_file, hide, tokens_text
+from app.utils.lab_agent import FILES, STATUS_TAG, from_file, hide, josa, tokens_text
 
 CSS = THEME + '''
 .text{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -37,7 +37,7 @@ h2 button{font:inherit;font-size:13.5px;font-weight:650;color:var(--ink2);backgr
 JS = ('<script>document.querySelectorAll("button.all").forEach(function(b){b.addEventListener("click",function(){'
       'var open=b.dataset.open!=="1";document.querySelectorAll("details.trace").forEach(function(d){d.open=open});'
       'b.dataset.open=open?"1":"0";b.textContent=open?"모두 접기":"모두 펼치기"})})</script>')
-STOP_LABEL = {'answered': '종료 조건 — 도구 요청 없이 답함', 'max_turns': '종료 조건 — 걸음 한도에 닿음', 'relay_error': '수업 모델에 보내지 못해 멈춤',
+STOP_LABEL = {'answered': '종료 조건 — 도구 요청 없이 답함', 'max_turns': '종료 조건 — 걸음 한도에 닿음', 'relay_error': 'LLM에 보내지 못해 멈춤',
               'truncated': '답이 길이 한도에서 잘려 멈춤', 'no_record': '답 기록에 없는 요청이라 멈춤'}
 STOP_TONE = {'answered': 'ok', 'max_turns': 'warn', 'relay_error': 'bad', 'truncated': 'bad', 'no_record': 'bad'}
 
@@ -47,7 +47,7 @@ def e(x):
 
 
 def prose(text):
-    """모델이 쓴 글(결론 · 결과 칸)을 읽기 쉽게: 제목 줄(#)은 굵게, `- ` 줄은 목록, **굵게**는 굵게, 빈 줄은 문단 나눔. 나머지 글자는 그대로 이스케이프해 보인다."""
+    """모델이 쓴 글(결론 · 결과)을 읽기 쉽게: 제목 줄(#)은 굵게, `- ` 줄은 목록, **굵게**는 굵게, 빈 줄은 문단 나눔. 나머지 글자는 그대로 이스케이프해 보인다."""
     out, items = [], []
     for raw in e(text).split('\n'):
         line = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', raw.strip())
@@ -104,11 +104,16 @@ def stop_badge(trace):
 
 
 def lead(traces, notes):
-    """맨 위 띠: 돌린 경보가 어떻게 끝났는지 한 줄. 맞다 · 틀리다는 가르지 않는다(코딩랩 K-6 — 맞는 답과의 견줌은 학생이 눈으로)."""
+    """맨 위 띠: 돌린 경보가 어떻게 끝났는지 한 줄. 맞다 · 틀리다는 가르지 않는다(맞는 답과의 견줌은 학생이 눈으로). 도구 오류나 결과 형식 알림이 있으면
+    끝까지 답했어도 초록으로 두지 않는다 — 한눈에 보는 자리가 아래 빨간 글과 반대로 말하지 않게."""
     n = len(traces)
     counts = {r: sum(t['stopped']['reason'] == r for t in traces) for r in STOP_LABEL}
+    flagged = sum(1 for t in traces if (t.get('result') or {}).get('problems')
+                  or any(r['status'] == 'error' for s in t['steps'] for r in s.get('tool_runs', [])))
     if counts['relay_error'] or counts['truncated'] or counts['no_record'] or notes:
-        tone, text = 'stop', '돌리다 멈춘 곳이 있어요 — 위 빨간 칸의 안내를 먼저 보세요'
+        tone, text = 'stop', '돌리다 멈춘 곳이 있어요 — 위 빨간 상자의 안내를 먼저 보세요'
+    elif flagged:
+        tone, text = 'warn', f'{n}건 가운데 {flagged}건에 도구 오류나 결과 형식 알림이 있어요 — 아래 빨간 글을 보세요'
     elif counts['max_turns']:
         tone, text = 'warn', f'{n}건 가운데 {counts["max_turns"]}건이 걸음 한도에 닿아 답 없이 멈췄어요'
     else:
@@ -119,7 +124,7 @@ def lead(traces, notes):
 
 
 def answer_object(text):
-    """마지막 답이 JSON 객체 글이면 그 dict, 아니면 None — 결과 칸을 쓰는 랩의 답은 {"칸": 값} 꼴이라 따옴표 · 괄호째 보이지 않고 칸마다 풀어 보인다."""
+    """마지막 답이 JSON 객체 글이면 그 dict, 아니면 None — 결과의 형식을 쓰는 랩의 답은 {"이름": 값} 꼴이라 따옴표 · 괄호째 보이지 않고 이름마다 풀어 보인다."""
     try:
         value = json.loads(text) if isinstance(text, str) else None
     except ValueError:
@@ -136,7 +141,7 @@ def pairs_html(cells):
 
 
 def conclusion_block(trace, expected):
-    """경보 한 건의 끝: 결과 칸이 있으면 칸마다 에이전트 결과와 맞는 답을 한 표에 나란히 두고(모델의 답 그대로는 접어 둔다),
+    """경보 한 건의 끝: 결과의 형식이 있으면 이름마다 에이전트 결과와 맞는 답을 한 표에 나란히 두고(모델의 답 그대로는 접어 둔다),
     없으면 에이전트의 결론과 맞는 답을 나란히 둔다. 같은 답을 두 번 늘어놓지 않는다."""
     result, cells, where = trace.get('result'), *(expected or ({}, ''))
     if expected:
@@ -148,8 +153,8 @@ def conclusion_block(trace, expected):
     if trace['final_answer']:
         answer = answer_object(trace['final_answer'])
         left = pairs_html(answer) if answer else prose(trace['final_answer'])
-    elif trace['stopped']['reason'] in ('relay_error', 'truncated', 'no_record'):    # 그 까닭은 맨 위 빨간 칸에 이미 있다
-        left = '<p class="note">마지막 답 없음 — 멈춘 까닭은 맨 위 빨간 칸에 있습니다.</p>'
+    elif trace['stopped']['reason'] in ('relay_error', 'truncated', 'no_record'):    # 그 까닭은 맨 위 빨간 상자에 이미 있다
+        left = '<p class="note">마지막 답 없음 — 멈춘 까닭은 맨 위 빨간 상자에 있습니다.</p>'
     else:
         left = f'<p class="note">마지막 답 없음 — {e(trace["stopped"]["text"])}</p>'
     problems = ''.join(f'<p class="problem">{e(p)}</p>' for p in (result or {}).get('problems', []))
@@ -157,8 +162,8 @@ def conclusion_block(trace, expected):
         fields = result['fields'] or list(result['values'])
         rows = ''.join(f'<tr><td class="slot">{e(f)}</td><td class="third">{value_html(result["values"].get(f, ""))}</td>'
                        f'<td class="third text">{e(cells.get(f, ""))}</td></tr>' for f in fields)
-        rest = {k: v for k, v in cells.items() if k not in fields and v != ''}     # 칸 밖의 맞는 답 열(맞는 답을 가져온 곳 같은 것)
-        body = (f'{problems}<div class="grid"><table><thead><tr><th>결과 칸</th><th>에이전트 결과</th><th>맞는 답</th></tr></thead>'
+        rest = {k: v for k, v in cells.items() if k not in fields and v != ''}     # 형식 밖의 맞는 답 열(맞는 답을 가져온 곳 같은 것)
+        body = (f'{problems}<div class="grid"><table><thead><tr><th>담은 것</th><th>에이전트 결과</th><th>맞는 답</th></tr></thead>'
                 f'<tbody>{rows}</tbody></table></div>{missing}'
                 + ''.join(f'<p class="note"><b>{e(k)}</b> {e(v)}</p>' for k, v in rest.items())
                 + (f'<p class="note">맞는 답 표 {e(where)}</p>' if where else '')
@@ -171,8 +176,8 @@ def conclusion_block(trace, expected):
 
 
 def call_line(record):
-    """걸음 칸의 도구 호출 한 줄: 도구 이름, 그 아래 넣은 값. 넣은 값은 자르지 않는다 — 경보마다 보낸 쿼리를 나란히 견주는 자리라 잘린 꼬리에서 길이 갈릴 수 있다.
-    식별자 · 시각처럼 빈칸 없는 짧은 값은 줄 끝에서 하이픈마다 쪼개지지 않게 통째로 다음 줄로 넘기고, 쿼리처럼 긴 값만 칸 안에서 줄을 바꾼다."""
+    """걸음 상자의 도구 호출 한 줄: 도구 이름, 그 아래 넣은 값. 넣은 값은 자르지 않는다 — 경보마다 보낸 쿼리를 나란히 견주는 자리라 잘린 꼬리에서 길이 갈릴 수 있다.
+    식별자 · 시각처럼 띄어 쓰지 않은 짧은 값은 줄 끝에서 하이픈마다 쪼개지지 않게 통째로 다음 줄로 넘기고, 쿼리처럼 긴 값만 상자 안에서 줄을 바꾼다."""
     args = record['arguments']
     values = [v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in args.values()] if isinstance(args, dict) else [str(args)]
     shown = ' · '.join(f'<span class="v{" long" if " " in v or len(v) > 48 else ""}">{e(v)}</span>' for v in values if v != '')
@@ -261,7 +266,7 @@ def trace_block(trace):
                       + f'</div><pre>{e(got or "(빈 답)")}</pre>')
         for r in s.get('tool_runs', []):
             tag = STATUS_TAG.get(r['status'])
-            inner += (f'<div class="label">{e(r["tool"])}가 돌려준 결과' + (f' <span class="tag bad">{e(tag)}</span>' if tag else '')
+            inner += (f'<div class="label">{e(r["tool"])}{josa(r["tool"], "이가")} 돌려준 결과' + (f' <span class="tag bad">{e(tag)}</span>' if tag else '')
                       + f'</div><pre>{e(pretty(r["result"]))}</pre>')
         inner += '</div>'
         before = s
@@ -272,7 +277,7 @@ def trace_block(trace):
 
 def page(traces, setup, conf, expected, notes):
     removed = sorted({x for t in traces for x in t['request']['tools_removed']})
-    who = (f'키 없이 다시 보인 실행 — 수업 모델 {e(conf["LLM_MODEL"])}의 답 기록' if conf['answers'] == 'kept' else f'수업 모델 {e(conf["LLM_MODEL"])}')
+    who = '키 없이 다시 보인 실행 — LLM의 답 기록' if conf['answers'] == 'kept' else 'LLM'
     sub = (f'{who} · 도구 {len(setup["all_specs"])}개' + (f'(이번에 뺀 도구 {e(", ".join(removed))})' if removed else '')
            + f' · 걸음 한도 {setup["max_turns"]} · {e(datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"))}')
     finals = ''.join(conclusion_block(t, expected.get(t['alarm']['id']) if from_file(t) else None) for t in traces)
@@ -283,7 +288,7 @@ def page(traces, setup, conf, expected, notes):
             + stops + lead(traces, notes)
             + f'<h2>결론과 맞는 답</h2>{finals}'
             + '<h2>걸음 줄 — 걸음마다 요청한 도구 호출</h2><p class="note">에이전트 루프의 한 걸음은 모델을 한 번 부르고, 모델이 요청한 도구를 실행한 것입니다. '
-              f'칸마다 부른 도구와 그 도구에 넣은 값이 보입니다.</p>{steps_grid(traces)}'
+              f'걸음마다 부른 도구와 그 도구에 넣은 값이 보입니다.</p>{steps_grid(traces)}'
             + '<h2>실행 기록<button class="all" type="button">모두 펼치기</button></h2><p class="note">걸음마다 모델에게 보낸 것과 받은 것, 도구가 돌려준 결과입니다.</p>'
             + ''.join(trace_block(t) for t in traces)
             + f'<details><summary>지시 — 걸음마다 모델이 함께 받은 글 <span class="note">{e(FILES["instructions"])}</span></summary>'

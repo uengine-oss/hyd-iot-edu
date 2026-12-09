@@ -1,29 +1,29 @@
-"""에이전트 배관 — 도구 파일과 지시 파일만 바꾸면 어떤 일에도 그대로 도는 작은 에이전트 실행기. 제공 파일 — 고치지 않는다.
+"""에이전트 배관 — 도구 파일과 지시 파일만 바꾸면 어떤 일에도 그대로 도는 작은 에이전트 실행 코드. 제공 파일 — 고치지 않는다.
 
-현업에서 SDK가 맡는 몫(수업 모델 부르기 · 목록에 있는 도구만 실행하기 · 결과를 돌려 다시 부르기 · 걸음 한도와 끝에서 멈추기 ·
+현업에서 SDK가 맡는 몫(LLM 부르기 · 목록에 있는 도구만 실행하기 · 결과를 돌려 다시 부르기 · 걸음 한도와 끝에서 멈추기 ·
 실행 기록 · 결과 화면)을 이 파일이 맡는다(결과 화면을 그리는 글은 app/ui/agent_page.py). 다음에 무엇을 할지는 모델이 정하고, 루프는 이 파일(실행하는 부분)이 돌린다 — run_agent().
-파이썬 3.13 이상 표준 라이브러리만 쓴다. 생성기가 랩의 app/utils/lab_agent.py로, 결과 화면을 그리는 lab_agent_page.py를 app/ui/agent_page.py로 복사하고(코딩랩 K-7 — 화면은 app/ui), 루트 run.py가 main()을 부른다:
+파이썬 3.13 이상 표준 라이브러리만 쓴다. 루트 run.py가 main()을 부른다:
     from app.utils import lab_agent
     sys.exit(lab_agent.main(more={'load': ('그래프를 랩 DB에 올린다', load)}))   # more = 그 랩에만 있는 명령
 
 명령
     python run.py tools                         모델에게 보내는 도구 목록을 그대로 띄운다(output/tools.json에도 쓴다, 모델은 부르지 않는다)
-    python run.py agent 1                       경보 1을 에이전트에게 맡긴다(번호 여럿은 빈칸으로 잇는다: agent 1 3)
+    python run.py agent 1                       경보 1을 에이전트에게 맡긴다(번호 여럿은 띄어 쓴다: agent 1 3)
     python run.py agent all                     data/alarms.csv의 경보를 모두 차례로 맡긴다
     python run.py agent 1 --without <도구 이름>  그 도구를 목록에서 뺀 채 돌린다(여럿이면 --without을 거듭 쓴다).
                                                 결과 화면에는 같은 경보를 도구를 다 붙여 돌린 마지막 실행이 옆에 나란히 선다
     python run.py agent --asset <설비> --at <시각>
-                                                기록에 없는 때를 골라 그 설비 · 그 시각을 경보로 삼아 돌린다(시각은 2026-10-21T03:00:00 꼴)
+                                                기록에 없는 때를 골라 그 설비 · 그 시각을 경보로 삼아 돌린다(시각은 경보 파일의 시각과 같은 꼴 — 2026-11-24T02:00:00+09:00)
     --no-open                                   결과 화면을 브라우저로 열지 않는다
 
 읽는 파일(랩 폴더 기준 — 다른 자리에서 쓰려면 configure())
     .env                        OPENAI_BASE_URL · LLM_API_KEY · LLM_MODEL. 키는 화면 · 터미널 · 실행 기록 어디에도 남기지 않는다.
-    data/alarms.csv             한 줄 = 에이전트에게 맡길 경보 한 건. 첫 줄은 열 이름이고 alarm_id(번호) 열이 있어야 한다. 한 줄의 모든 칸이
-                                「- 열 이름: 값」으로 사용자 메시지에 들어간다. --asset/--at 실행은 alarm_id · asset · time 세 칸만 채워 보낸다.
+    data/alarms.csv             한 줄 = 에이전트에게 맡길 경보 한 건. 첫 줄은 열 이름이고 alarm_id(번호) 열이 있어야 한다. 한 줄의 모든 열이
+                                「- 열 이름: 값」으로 사용자 메시지에 들어간다. --asset/--at 실행은 alarm_id · asset · time 세 열만 채워 보낸다.
     app/features/tools.py       도구 = 이 파일에서 정의한 공개 함수(이름이 _로 시작하지 않고, 다른 파일에서 가져온 것이 아닌 함수).
-                                함수 이름 = 도구 이름(영문 · 숫자 · _, 64자까지), docstring에서 Args: 같은 칸 제목 앞의 글 전체 = 도구 설명, 인자 = 넣을 값.
+                                함수 이름 = 도구 이름(영문 · 숫자 · _, 64자까지), docstring에서 Args: 같은 절 제목 앞의 글 전체 = 도구 설명, 인자 = 넣을 값.
                                 넣을 값의 꼴은 타입 힌트(str · int · float · bool · list[...] · dict · Literal[...] · 「꼴 | None」)에서,
-                                뜻은 docstring의 「Args:」 또는 「인자:」 칸(Google 꼴 — 한 줄에 「인자 이름: 뜻」, 이어지는 줄은 더 들여 쓴다)에서 읽는다.
+                                뜻은 docstring의 「Args:」 또는 「인자:」 절(Google 꼴 — 한 줄에 「인자 이름: 뜻」, 이어지는 줄은 더 들여 쓴다)에서 읽는다.
                                 기본값이 있는 인자는 넣지 않아도 되는 값이다. 읽을 수 없는 함수가 하나라도 있으면 그 함수만 빼고 돌리지 않고,
                                 파일:줄과 까닭을 모두 적고 멈춘다.
                                     def find_rows(query: str, limit: int = 50) -> dict:
@@ -36,15 +36,15 @@
                                 돌려주는 값은 글이나 JSON으로 바꿀 수 있는 값(dict · list · 숫자 …)이고, 그대로 모델에게 결과로 간다(자르지 않는다).
     app/features/instructions.md
                                 지시 — 걸음마다 시스템 메시지로 보낸다(<!-- --> 주석은 빼고 보낸다).
-    app/features/agent.json     설정 — {"max_turns": 10}. max_turns(걸음 한도) = 한 경보에서 모델을 부르는 횟수의 한도(이론 15장 종료 조건의 「한도에 닿았을 때」).
-                                한 걸음 = 모델 한 번 + 그 답에서 요청한 도구 실행. _로 시작하는 칸은 사람이 읽는 메모로 본다.
+    app/features/agent.json     설정 — {"max_turns": 10}. max_turns(걸음 한도) = 한 경보에서 모델을 부르는 횟수의 한도(종료 조건 가운데 「한도에 닿았을 때」).
+                                한 걸음 = 모델 한 번 + 그 답에서 요청한 도구 실행. _로 시작하는 이름은 사람이 읽는 메모로 본다.
     app/features/expected.csv   (있으면) 맞는 답 표 — 첫 열이 경보 번호이고, 나머지 열을 결과 화면에서 결론 옆에 나란히 보인다. # 줄은 건너뛴다.
-    app/features/result.py      (있으면) 결과 칸을 채우는 학생 코드 — make_result(answer, tool_runs)가 {칸 이름: 값}을 돌려준다.
+    app/features/result.py      (있으면) 결과를 정해 둔 형식에 담는 학생 코드 — make_result(answer, tool_runs)가 {이름: 값}을 돌려준다.
                                 answer = 모델의 마지막 답 글, tool_runs = [{"step", "tool", "arguments", "status", "result", "seconds"}]
-                                (실행한 도구 호출과 돌려준 결과 그대로 — 근거 칸을 도구 결과에서 옮겨 넣을 때 쓴다).
+                                (실행한 도구 호출과 돌려준 결과 그대로 — 근거를 도구 결과에서 옮겨 넣을 때 쓴다).
     app/features/result_fields.json
-                                (있으면) 결과 칸 — {"칸 이름": "그 칸에 적는 것 한 줄"}. 있으면 결과가 그 칸을 다 채웠는지 보고, 칸이 없거나 비었거나
-                                없는 칸이 있으면 알린다. result.py가 없으면 모델의 마지막 답을 JSON 객체로 읽어 칸으로 본다.
+                                (있으면) 결과의 형식 — {"이름": "거기에 적는 것 한 줄"}. 있으면 결과가 그 형식을 다 채웠는지 보고, 빠지거나 비었거나
+                                형식에 없는 이름이 있으면 알린다. result.py가 없으면 모델의 마지막 답을 JSON 객체로 읽어 결과로 본다.
 
 쓰는 파일
     output/trace/<실행 이름>.json  경보마다 실행 기록 하나(실행 이름: alarm-1 · alarm-1--without-<도구> · at-<설비>-<시각>, 같은 이름은 덮어쓴다).
@@ -52,17 +52,17 @@
                                 steps[] = 걸음마다 sent(그 걸음에 보낸 메시지 수와, 앞 걸음 뒤에 새로 더해 보낸 메시지를 보낸 꼴 그대로) ·
                                 received(모델이 쓴 글 · 요청한 도구와 넣은 값) · tool_runs(도구 · 넣은 값 · 돌려준 결과 · 상태 · 걸린 초) ·
                                 tokens(입력 · 출력 · 그 가운데 생각한 몫 — 중계가 주면) · model_seconds · request_key(그 걸음의 답 기록 열쇠).
-                                그리고 final_answer · stopped(멈춘 까닭) · totals(모델 · 도구 호출 수, 토큰 합, 초). request.answers = model(수업 모델에 보냄) · kept(답 기록).
+                                그리고 final_answer · stopped(멈춘 까닭) · totals(모델 · 도구 호출 수, 토큰 합, 초). request.answers = model(LLM에 보냄) · kept(답 기록).
     output/result.html          결과 화면(app/ui/agent_page.py가 그린다) — 경보마다 결론과 맞는 답 나란히, 경보마다 걸음 줄 나란히, 실행 기록 · 지시 · 도구 목록(접음).
     output/model_responses/<요청 열쇠>.json
-                                수업 모델에 보낸 걸음마다 받은 답 하나(답 기록). 요청 열쇠 = 그 걸음에 보낸 대화 · 도구 목록 · 답 길이 상한의 해시이고,
-                                같은 열쇠는 마지막에 받은 답으로 덮어쓴다. 어느 모델의 답인지 · 받은 시각 · 걸린 초를 함께 적고, 키는 남기지 않는다.
+                                LLM에 보낸 걸음마다 받은 답 하나(답 기록). 요청 열쇠 = 그 걸음에 보낸 대화 · 도구 목록 · 답 길이 상한의 해시이고,
+                                같은 열쇠는 마지막에 받은 답으로 덮어쓴다. 어느 모델의 답인지 · 받은 시각 · 걸린 초 · 그 답을 받은 명령을 함께 적고, 키는 남기지 않는다.
 
-키가 없을 때(.env가 없거나 LLM_API_KEY가 비어 있을 때) — 수업 모델에 보내지 않는다.
+키가 없을 때(.env가 없거나 LLM_API_KEY가 비어 있을 때) — LLM에 보내지 않는다.
     - output/model_responses/에 답 기록이 있으면 걸음마다 보낼 요청의 열쇠로 그 기록에서 답을 꺼내 같은 실행을 다시 보인다. 도구는 실제로 돌리고,
       그 결과가 다음 걸음의 요청에 들어가므로 지시 · 도구 · 경보 · 도구가 돌려준 결과가 기록을 받을 때와 같아야 열쇠가 맞는다. 열쇠가 기록에 없는
-      걸음에서는 짐작해 이어 가지 않고 그 걸음에서 멈춘다(stopped.reason no_record, 종료 코드 1). 답 기록은 늘리지 않는다.
-      학생이 따로 받는 완성본이 이 길로 키 없이 돈다(코딩랩 K-4 — 완성본에 답 기록을 실어 보낸다).
+      걸음에서는 짐작해 이어 가지 않고, 답이 기록된 명령을 알리며 그 걸음에서 멈춘다(stopped.reason no_record, 종료 코드 1). 답 기록은 늘리지 않는다.
+      따로 받는 완성본이 이 길로 키 없이 돈다(완성본에 답 기록이 실려 있다).
     - 답 기록이 하나도 없으면 키를 넣는 법을 알리고 멈춘다(종료 코드 2).
 
 멈추는 때(조용히 넘기지 않는다)
@@ -106,13 +106,13 @@ FILES = {'alarms': 'data/alarms.csv', 'tools': 'app/features/tools.py', 'instruc
 COLUMNS = {'id': 'alarm_id', 'asset': 'asset', 'time': 'time'}
 ALARM_LEAD = '경보 한 건입니다.'
 ENV_NAMES = ('OPENAI_BASE_URL', 'LLM_API_KEY', 'LLM_MODEL')
-MAX_TOKENS = 16000           # 모델 한 번의 답 길이 상한 — 중계는 모델이 생각하는 몫까지 이 한도에 센다(4회차 시험: 한 번에 생각 3,300토큰쯤, 4,000이면 긴 답이 잘림). 돈은 실제로 쓴 토큰만큼만 든다
+MAX_TOKENS = 16000           # 모델 한 번의 답 길이 상한 — 중계는 모델이 생각하는 몫까지 이 한도에 센다(한 번에 생각하는 몫만 3,000토큰을 넘기도 해 4,000이면 긴 답이 잘린다). 돈은 실제로 쓴 토큰만큼만 든다
 TIMEOUT_S = 180              # 모델 한 번을 기다리는 시간 상한
 RETRY_WAIT_S = 2             # 연결 실패 뒤 다시 보내기 전에 기다리는 초
 MAX_TURNS_LIMIT = 50         # agent.json의 max_turns가 넘을 수 없는 수 — 키 예산을 지킨다
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,63}')
 SECTION_ARGS = ('Args:', '인자:')
-SECTION_HEADS = SECTION_ARGS + ('Returns:', 'Raises:', 'Yields:', 'Examples:', 'Example:', 'Note:', '돌려줌:', '예:')   # 설명은 이 칸 제목 앞까지
+SECTION_HEADS = SECTION_ARGS + ('Returns:', 'Raises:', 'Yields:', 'Examples:', 'Example:', 'Note:', '돌려줌:', '예:')   # 설명은 이 절 제목 앞까지
 STATUS_TAG = {'blocked': '모델 밖에서 막힌 요청 — 목록에 없는 도구', 'bad_arguments': '넣은 값 오류', 'error': '도구 오류'}
 RESPONSES = 'output/model_responses'   # 답 기록 자리(머리 설명 「쓰는 파일」 · 「키가 없을 때」)
 NO_KEY_HINT = ''             # 키가 없고 답 기록도 없을 때 덧붙일 그 랩의 안내 한 줄(run.py가 main(no_key=)로 준다 — 예: 완성본 ZIP 이름)
@@ -163,6 +163,18 @@ def say(text=''):
     print(hide(text), flush=True)
 
 
+def josa(word, pair):
+    """낱말 뒤에 붙일 조사 하나 — pair는 받침이 있을 때 · 없을 때의 두 글자('이가' · '은는' · '을를'). 한글은 받침으로, 숫자 · 영문은 읽는 소리의 끝으로 가른다."""
+    last = str(word).rstrip(' 」』)]\'"')[-1:]
+    if '가' <= last <= '힣':
+        has = (ord(last) - 0xAC00) % 28 != 0
+    elif last.isdigit():
+        has = last in '013678'
+    else:
+        has = last.lower() in 'lmnr' or str(word).rstrip(' 」』)]\'"').lower().endswith('ng')      # 영문은 끝소리 — L · M · N · R과 -ng(띵)에 받침이 있다
+    return pair[0] if has else pair[1]
+
+
 # ───────────── .env ─────────────
 def settings_env():
     """.env의 세 값. 같은 이름이 두 번 있으면(뒤의 빈 값이 이겨 키가 없는 것처럼 된다) 줄을 짚고 멈춘다."""
@@ -204,7 +216,7 @@ def _docstring(fn):
 
 
 def _read_doc(fn):
-    """docstring → (설명, {인자: 뜻}, 설명 첫 줄 번호). 설명은 Args: 같은 칸 제목 앞의 글 전체(문단은 빈 줄로 가른 채), 인자의 뜻은 Args: / 인자: 칸에서 읽는다."""
+    """docstring → (설명, {인자: 뜻}, 설명 첫 줄 번호). 설명은 Args: 같은 절 제목 앞의 글 전체(문단은 빈 줄로 가른 채), 인자의 뜻은 Args: / 인자: 절에서 읽는다."""
     name = fn.__name__
     lines, line0 = _docstring(fn)
     if not lines or not any(x.strip() for x in lines):
@@ -221,12 +233,12 @@ def _read_doc(fn):
             paragraphs.append([])
     first = [' '.join(par) for par in paragraphs if par]
     if not first:
-        raise ToolFileError(line0, name, '설명 글이 Args: 칸으로 바로 시작합니다 — 맨 앞 문단에 도구가 무엇을 하는지 한두 문장을 씁니다')
+        raise ToolFileError(line0, name, '설명 글이 Args: 절로 바로 시작합니다 — 맨 앞 문단에 도구가 무엇을 하는지 한두 문장을 씁니다')
     args, section, entry_indent, current = {}, None, None, None
     for i, x in enumerate(lines):
         if not x.strip():
             continue
-        if not x[0].isspace():                       # 들여 쓰지 않은 줄 — 칸 제목(…:)이거나 본문
+        if not x[0].isspace():                       # 들여 쓰지 않은 줄 — 절 제목(…:)이거나 본문
             section = 'args' if x.strip() in SECTION_ARGS else None
             entry_indent = current = None
             continue
@@ -237,15 +249,15 @@ def _read_doc(fn):
         if indent == entry_indent:
             m = re.fullmatch(r'\s*([^\s(:]+)\s*(\([^)]*\))?\s*:\s*(.*)', x)
             if not m:
-                raise ToolFileError(line0 + i, name, f'Args: 칸의 줄을 읽지 못했습니다: 「{x.strip()}」 — 「인자 이름: 뜻」 꼴로 씁니다')
+                raise ToolFileError(line0 + i, name, f'Args: 절의 줄을 읽지 못했습니다: 「{x.strip()}」 — 「인자 이름: 뜻」 꼴로 씁니다')
             current = m.group(1)
             if current in args:
-                raise ToolFileError(line0 + i, name, f'Args: 칸에 {current}가 두 번 있습니다')
+                raise ToolFileError(line0 + i, name, f'Args: 절에 {current}{josa(current, "이가")} 두 번 있습니다')
             args[current] = m.group(3).strip()
         elif indent > entry_indent and current:
             args[current] = (args[current] + ' ' + x.strip()).strip()
         else:
-            raise ToolFileError(line0 + i, name, f'Args: 칸의 들여쓰기가 맞지 않습니다: 「{x.strip()}」')
+            raise ToolFileError(line0 + i, name, f'Args: 절의 들여쓰기가 맞지 않습니다: 「{x.strip()}」')
     return '\n\n'.join(first), args, line0
 
 
@@ -272,7 +284,7 @@ def _schema(hint, fn, arg):
             raise ToolFileError(line, name, f'인자 {arg}의 Literal 값은 글 · 숫자 · 참거짓만 씁니다')
         kinds = {type(p) for p in params}
         return ({'type': simple[kinds.pop()]} if len(kinds) == 1 else {}) | {'enum': list(params)}, False
-    raise ToolFileError(line, name, f'인자 {arg}의 꼴 {getattr(hint, "__name__", hint)}은 도구 설명으로 바꿀 수 없습니다 — '
+    raise ToolFileError(line, name, f'인자 {arg}의 꼴 {getattr(hint, "__name__", hint)}{josa(getattr(hint, "__name__", hint), "은는")} 도구 설명으로 바꿀 수 없습니다 — '
                                     'str · int · float · bool · list[...] · dict · Literal[...] · 「꼴 | None」 가운데 하나로 씁니다')
 
 
@@ -292,11 +304,11 @@ def describe(fn):
         if p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD):
             raise ToolFileError(line, name, f'*{arg} · **{arg}처럼 개수가 정해지지 않은 인자는 도구 설명으로 바꿀 수 없습니다')
         if not NAME_RE.fullmatch(arg):
-            raise ToolFileError(line, name, f'인자 이름 {arg}는 영문 · 숫자 · _만 씁니다')
+            raise ToolFileError(line, name, f'인자 이름 {arg}{josa(arg, "은는")} 영문 · 숫자 · _만 씁니다')
         if arg not in hints:
             raise ToolFileError(line, name, f'인자 {arg}에 타입 힌트가 없습니다 — 「{arg}: str」처럼 꼴을 적습니다')
         if not docs.get(arg):
-            raise ToolFileError(doc_line, name, f'설명 글의 Args: 칸에 인자 {arg}의 뜻이 없습니다 — 「{arg}: 뜻」 한 줄을 더합니다')
+            raise ToolFileError(doc_line, name, f'설명 글의 Args: 절에 인자 {arg}의 뜻이 없습니다 — 「{arg}: 뜻」 한 줄을 더합니다')
         schema, nullable = _schema(hints[arg], fn, arg)
         schema = schema | {'description': docs[arg]}
         if nullable:                                 # 「꼴 | None」 — JSON 스키마 표준 꼴로 null도 받는다고 적는다
@@ -310,12 +322,12 @@ def describe(fn):
             try:
                 json.dumps(p.default)
             except TypeError:
-                raise ToolFileError(line, name, f'인자 {arg}의 기본값 {p.default!r}는 글 · 숫자 · 목록 같은 값이어야 합니다')
+                raise ToolFileError(line, name, f'인자 {arg}의 기본값 {p.default!r}{josa(repr(p.default), "은는")} 글 · 숫자 · 목록 같은 값이어야 합니다')
             schema['default'] = p.default
         properties[arg] = schema
     extra = sorted(set(docs) - set(signature.parameters))
     if extra:
-        raise ToolFileError(doc_line, name, f'Args: 칸의 {", ".join(extra)}는 함수에 없는 인자입니다')
+        raise ToolFileError(doc_line, name, f'Args: 절의 {", ".join(extra)}{josa(extra[-1], "은는")} 함수에 없는 인자입니다')
     return {'type': 'function',
             'function': {'name': name, 'description': description,
                          'parameters': {'type': 'object', 'properties': properties, 'required': required, 'additionalProperties': False}}}
@@ -340,13 +352,13 @@ def _load_module(key):
     except SyntaxError as exc:
         raise Stop(f'{FILES[key]}:{exc.lineno} — 파이썬 문법이 맞지 않습니다: {exc.msg}')
     except Exception as exc:
-        raise Stop(f'{where(exc)} — {FILES[key]}을 읽다가 멈췄습니다: {type(exc).__name__}: {exc}')
+        raise Stop(f'{where(exc)} — {FILES[key]}{josa(FILES[key], "을를")} 읽다가 멈췄습니다: {type(exc).__name__}: {exc}')
 
 
 def load_tools():
     """(이름 → 함수, 도구 설명 목록 — 파일에 적힌 차례). 이 파일에서 정의한 공개 함수 하나가 도구 하나다."""
     if not path('tools').is_file():
-        raise Stop(f'{FILES["tools"]}가 없습니다 — 받은 ZIP의 빈 파일을 지우지 않습니다.')
+        raise Stop(f'{FILES["tools"]}{josa(FILES["tools"], "이가")} 없습니다 — 받은 ZIP의 빈 파일을 지우지 않습니다.')
     module = _load_module('tools')
     functions, problems = {}, []
     for attr, value in vars(module).items():
@@ -370,7 +382,7 @@ def load_tools():
 # ───────────── 지시 · 설정 · 경보 · 맞는 답 ─────────────
 def read_text(key):
     if not path(key).is_file():
-        raise Stop(f'{FILES[key]}가 없습니다 — 받은 ZIP의 빈 파일을 지우지 않습니다.')
+        raise Stop(f'{FILES[key]}{josa(FILES[key], "이가")} 없습니다 — 받은 ZIP의 빈 파일을 지우지 않습니다.')
     return path(key).read_text(encoding='utf-8-sig')
 
 
@@ -391,10 +403,10 @@ def load_instructions():
 def load_settings():
     value = read_json('settings')
     if not isinstance(value, dict):
-        raise Stop(f'{FILES["settings"]}는 {{"max_turns": 10}} 같은 JSON 객체여야 합니다.')
+        raise Stop(f'{FILES["settings"]}{josa(FILES["settings"], "은는")} {{"max_turns": 10}} 같은 JSON 객체여야 합니다.')
     unknown = [k for k in value if k != 'max_turns' and not k.startswith('_')]
     if unknown:
-        raise Stop(f'{FILES["settings"]}의 {", ".join(unknown)}는 이 실행기가 읽지 않는 칸입니다 — 읽는 칸은 max_turns 하나입니다(_로 시작하는 칸은 메모).')
+        raise Stop(f'{FILES["settings"]}의 {", ".join(unknown)}{josa(unknown[-1], "은는")} 읽지 않는 설정입니다 — 읽는 설정은 max_turns 하나입니다(_로 시작하는 이름은 메모).')
     turns = value.get('max_turns')
     if turns is None:
         raise Stop(f'{FILES["settings"]}의 max_turns(걸음 한도 — 한 경보에서 모델을 부르는 횟수의 한도)가 아직 비어 있습니다.')
@@ -404,7 +416,7 @@ def load_settings():
 
 
 def read_rows(key):
-    """CSV → (열 이름, [(파일 줄, dict)]). # 줄 · 빈 줄은 건너뛰고 칸 앞뒤 공백을 정리한다. 파일이 없으면 (None, [])."""
+    """CSV → (열 이름, [(파일 줄, dict)]). # 줄 · 빈 줄은 건너뛰고 값 앞뒤 공백을 정리한다. 파일이 없으면 (None, [])."""
     if not path(key).is_file():
         return None, []
     kept = [(no, x) for no, x in enumerate(path(key).read_text(encoding='utf-8-sig').splitlines(), 1)
@@ -416,7 +428,7 @@ def read_rows(key):
     for row in reader:
         line = kept[reader.line_num - 1][0]
         if None in row:
-            raise Stop(f'{FILES[key]}:{line} — 칸 수가 열 이름보다 많습니다(쉼표가 든 값은 큰따옴표로 감쌉니다).')
+            raise Stop(f'{FILES[key]}:{line} — 값이 열 이름보다 많습니다(쉼표가 든 값은 큰따옴표로 감쌉니다).')
         rows.append((line, {k.strip(): (v or '').strip() for k, v in row.items()}))
     return [c.strip() for c in reader.fieldnames or []], rows
 
@@ -424,22 +436,22 @@ def read_rows(key):
 def load_alarms():
     columns, rows = read_rows('alarms')
     if columns is None:
-        raise Stop(f'{FILES["alarms"]}가 없습니다.')
+        raise Stop(f'{FILES["alarms"]}{josa(FILES["alarms"], "이가")} 없습니다.')
     if COLUMNS['id'] not in columns:
-        raise Stop(f'{FILES["alarms"]}에 경보 번호 열 {COLUMNS["id"]}가 없습니다(있는 열: {", ".join(columns) or "없음"}).')
+        raise Stop(f'{FILES["alarms"]}에 경보 번호 열 {COLUMNS["id"]}{josa(COLUMNS["id"], "이가")} 없습니다(있는 열: {", ".join(columns) or "없음"}).')
     seen = {}
     for line, row in rows:
         ident = row[COLUMNS['id']]
         if not ident:
             raise Stop(f'{FILES["alarms"]}:{line} — 경보 번호({COLUMNS["id"]})가 비어 있습니다.')
         if ident in seen:
-            raise Stop(f'{FILES["alarms"]}:{seen[ident]} · {line} — 경보 번호 {ident}가 두 번 있습니다.')
+            raise Stop(f'{FILES["alarms"]}:{seen[ident]} · {line} — 경보 번호 {ident}{josa(ident, "이가")} 두 번 있습니다.')
         seen[ident] = line
     return columns, [{'id': row[COLUMNS['id']], 'fields': row, 'source': f'{FILES["alarms"]}:{line}'} for line, row in rows]
 
 
 def load_expected():
-    """경보 번호 → (맞는 답 칸 dict, 파일:줄). 파일이 없거나 비었으면 빈 dict(맞는 답 없이 돈다 — 결과 화면이 그렇다고 알린다)."""
+    """경보 번호 → (맞는 답 {열 이름: 값}, 파일:줄). 파일이 없거나 비었으면 빈 dict(맞는 답 없이 돈다 — 결과 화면이 그렇다고 알린다)."""
     columns, rows = read_rows('expected')
     if not columns:
         return {}
@@ -503,14 +515,14 @@ def call_model(conf, messages, specs):
                 raw = response.read()
             break
         except urllib.error.HTTPError as exc:
-            raise Stop(f'수업 모델에 보내지 못했습니다(응답 {exc.code}): {relay_reason(exc.code, exc.read() or b"")}.')
+            raise Stop(f'LLM에 보내지 못했습니다(응답 {exc.code}): {relay_reason(exc.code, exc.read() or b"")}.')
         except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
             chain = list(_chain(exc))
             if any(isinstance(x, ssl.SSLCertVerificationError) for x in chain):
                 raise Stop('중계 서버의 보안 인증서를 확인하지 못해 연결하지 않았습니다 — 학교 · 회사 인터넷이 암호화 연결을 중간에서 바꾸는 경우입니다. '
                            '다른 인터넷(휴대폰 테더링 등)으로 다시 실행하거나 강사에게 알립니다.')
             if any(isinstance(x, TimeoutError) for x in chain):
-                raise Stop(f'수업 모델의 답이 {TIMEOUT_S}초 안에 오지 않았습니다. 중계가 깨어나는 중(콜드스타트)일 수 있으니 1분쯤 뒤 같은 명령을 다시 실행합니다.')
+                raise Stop(f'LLM의 답이 {TIMEOUT_S}초 안에 오지 않았습니다. 중계가 깨어나는 중(콜드스타트)일 수 있으니 1분쯤 뒤 같은 명령을 다시 실행합니다.')
             why = chain[-1]
             if attempt == 1:
                 say(f'  중계에 닿지 못했습니다({type(why).__name__}) — 한 번 더 보냅니다.')
@@ -554,8 +566,21 @@ def kept_answers():
     return sorted(folder.glob('*.json')) if folder.is_dir() else []
 
 
+def kept_commands():
+    """답 기록이 있는 명령들(기록에 적힌 그 답을 받은 명령 — 키 없이 다시 볼 수 있는 실행)."""
+    out = []
+    for p in kept_answers():
+        try:
+            command = json.loads(p.read_text(encoding='utf-8')).get('command')
+        except ValueError:
+            continue
+        if command and command not in out:
+            out.append(command)
+    return sorted(out)
+
+
 def keep_answer(key, conf, answer, seconds):
-    write_json(ROOT / RESPONSES / f'{key}.json', {'request_key': key, 'model': conf['LLM_MODEL'], 'response_model': answer.get('model'),
+    write_json(ROOT / RESPONSES / f'{key}.json', {'request_key': key, 'command': conf.get('command'), 'model': conf['LLM_MODEL'], 'response_model': answer.get('model'),
                                                   'received_at': datetime.now().astimezone().isoformat(timespec='seconds'),
                                                   'seconds': seconds, 'response': answer})
 
@@ -564,8 +589,10 @@ def kept_answer(key, step_no):
     """답 기록에서 이 요청의 답 → (받은 메시지, 답 전체, 그때 걸린 초). 없으면 그 걸음에서 멈춘다."""
     p = ROOT / RESPONSES / f'{key}.json'
     if not p.is_file():
+        listed = kept_commands()
         raise Stop(f'걸음 {step_no}에 보낼 요청(열쇠 {key})이 이 폴더의 답 기록({RESPONSES}/)에 없어 멈춥니다 — 답을 기록할 때와 지시 · 도구 · 경보, '
-                   '또는 도구가 돌려준 결과 가운데 달라진 것이 있습니다. 키가 없으면 기록해 둔 실행만 그대로 다시 볼 수 있습니다.', reason='no_record')
+                   '또는 도구가 돌려준 결과 가운데 달라진 것이 있거나, 기록해 두지 않은 명령입니다. 키가 없으면 답이 기록된 명령만 그대로 다시 볼 수 있습니다'
+                   + (': ' + ' · '.join(f'python run.py {c}' for c in listed) if listed else '') + '.', reason='no_record')
     bad = f'답 기록 {RESPONSES}/{p.name}을 알아볼 수 없습니다 — 파일이 깨졌으면 그 파일을 지우고 키를 넣어 다시 돌립니다.'
     try:
         kept = json.loads(p.read_text(encoding='utf-8'))
@@ -576,7 +603,7 @@ def kept_answer(key, step_no):
 
 
 def ask(conf, messages, specs, step):
-    """한 걸음의 모델 답. 키가 있으면 수업 모델에 보내고 받은 답을 기록하며, 키가 없으면 답 기록에서 같은 요청의 답을 꺼낸다.
+    """한 걸음의 모델 답. 키가 있으면 LLM에 보내고 받은 답을 기록하며, 키가 없으면 답 기록에서 같은 요청의 답을 꺼낸다.
     그 걸음의 요청 열쇠를 실행 기록의 걸음(step['request_key'])에 적는다 — 어느 답 기록이 어느 걸음의 것인지 따라갈 수 있게."""
     key = step['request_key'] = request_key(messages, specs)
     if conf['answers'] == 'kept':
@@ -591,7 +618,7 @@ def _type_error(value, schema, name):
     if value is None:
         return None if 'null' in (schema.get('type') if isinstance(schema.get('type'), list) else [schema.get('type')]) or None in schema.get('enum', ())             else f'{name}에 값이 없습니다(null)'
     if 'enum' in schema and value not in schema['enum']:
-        return f'{name}는 {schema["enum"]} 가운데 하나여야 합니다(받은 값 {json.dumps(value, ensure_ascii=False)[:80]})'
+        return f'{name}{josa(name, "은는")} {schema["enum"]} 가운데 하나여야 합니다(받은 값 {json.dumps(value, ensure_ascii=False)[:80]})'
     kind = schema.get('type')
     if isinstance(kind, list):                       # [꼴, 'null'] — 값이 있으면 앞의 꼴로 본다
         kind = next((k for k in kind if k != 'null'), None)
@@ -600,7 +627,7 @@ def _type_error(value, schema, name):
               'number': lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
               'object': lambda v: isinstance(v, dict), 'array': lambda v: isinstance(v, list)}
     if kind in checks and not checks[kind](value):
-        return f'{name}는 {kind} 꼴이어야 합니다(받은 값 {json.dumps(value, ensure_ascii=False)[:80]})'
+        return f'{name}{josa(name, "은는")} {kind} 꼴이어야 합니다(받은 값 {json.dumps(value, ensure_ascii=False)[:80]})'
     if kind == 'array' and 'items' in schema:
         for i, item in enumerate(value):
             problem = _type_error(item, schema['items'], f'{name}[{i}]')
@@ -615,14 +642,14 @@ def argument_problem(args, parameters):
         return '넣은 값은 {"인자 이름": 값} 꼴의 객체여야 합니다'
     missing = [k for k in parameters['required'] if k not in args]
     unknown = [k for k in args if k not in parameters['properties']]
-    problems = ([f'꼭 넣어야 하는 값 {", ".join(missing)}이 없습니다'] if missing else []) + \
-               ([f'{", ".join(unknown)}은 이 도구에 없는 인자입니다'] if unknown else [])
+    problems = ([f'꼭 넣어야 하는 값 {", ".join(missing)}{josa(missing[-1], "이가")} 없습니다'] if missing else []) + \
+               ([f'{", ".join(unknown)}{josa(unknown[-1], "은는")} 이 도구에 없는 인자입니다'] if unknown else [])
     problems += [p for k, v in args.items() if k in parameters['properties'] for p in [_type_error(v, parameters['properties'][k], k)] if p]
     return '; '.join(problems) or None
 
 
 def run_tool(call, functions, specs_by_name):
-    """모델이 요청한 도구 호출 하나 → (실행 기록 한 칸, 모델에게 돌려줄 글). 무슨 일이 있어도 프로그램을 멈추지 않는다."""
+    """모델이 요청한 도구 호출 하나 → (실행 기록 한 줄, 모델에게 돌려줄 글). 무슨 일이 있어도 프로그램을 멈추지 않는다."""
     name, raw_args = call['function']['name'], call['function'].get('arguments') or ''
     try:                                             # 넣은 값은 JSON 글로 온다 — 풀리면 푼 값을, 안 풀리면 받은 글 그대로 기록한다
         args, broken = (json.loads(raw_args) if raw_args.strip() else {}), None
@@ -631,7 +658,7 @@ def run_tool(call, functions, specs_by_name):
     record = {'tool': name, 'arguments': args, 'status': None, 'result': None, 'seconds': 0}
     if name not in functions:
         record['status'] = 'blocked'
-        record['result'] = f'[실행하지 않음] {name}은 이 에이전트의 도구 목록에 없어 실행하지 않았습니다. 쓸 수 있는 도구: {", ".join(functions) or "없음"}.'
+        record['result'] = f'[실행하지 않음] {name}{josa(name, "은는")} 이 에이전트의 도구 목록에 없어 실행하지 않았습니다. 쓸 수 있는 도구: {", ".join(functions) or "없음"}.'
         return record, record['result']
     parameters = specs_by_name[name]['function']['parameters']
     problem = broken or argument_problem(args, parameters)
@@ -747,17 +774,19 @@ def short(value, size=90):
     return text if len(text) <= size else text[:size - 1] + '…'
 
 
-def brief(value, size=96):
-    """도구가 돌려준 값을 터미널 한 줄로: 목록 · 표는 개수로, 객체는 앞 칸 몇 개를 이름=값으로(따옴표 · 괄호 없이). 다 보는 자리는 결과 화면이다."""
+def brief(value, size=200):
+    """도구가 돌려준 값을 터미널 두 줄 안쪽으로: 목록 · 표는 개수로, 객체는 이름=값으로(따옴표 · 괄호 없이) — 한 값짜리를 먼저, 목록 · 객체는
+    개수로 뒤에 둔다(견준 결과 같은 짧은 값이 긴 값 뒤에 묻히지 않게). 다 보는 자리는 결과 화면이다."""
     if isinstance(value, list):
         return f'{len(value)}개' + (f' — 첫째 {short(value[0], size - 12)}' if value else '')
     if not isinstance(value, dict):
         return short(value, size)
-    parts = [f'{k} {len(v)}개' if isinstance(v, list) else f'{k}={short(v, 40)}' if not isinstance(v, dict) else f'{k}=…' for k, v in value.items()]
+    single = [f'{k}={short(v, 40)}' for k, v in value.items() if not isinstance(v, (list, dict))]
+    parts = single + [f'{k} {len(v)}개' if isinstance(v, list) else f'{k}=…' for k, v in value.items() if isinstance(v, (list, dict))]
     text = ''
     for i, part in enumerate(parts):
         if len(text) + len(part) + 3 > size:
-            return text + f' 외 {len(parts) - i}칸'
+            return text + f' 외 {len(parts) - i}개'
         text += (' · ' if text else '') + part
     return text
 
@@ -778,7 +807,7 @@ def tokens_text(t):
 
 
 def answer_lines(text):
-    """마지막 답의 앞줄 미리보기: JSON 객체면 「칸: 값」 줄로, 글이면 제목 #과 굵게 **를 떼고 그대로."""
+    """마지막 답의 앞줄 미리보기: JSON 객체면 「이름: 값」 줄로, 글이면 제목 #과 굵게 **를 떼고 그대로."""
     try:
         value = json.loads(text)
     except ValueError:
@@ -799,21 +828,21 @@ def show_end(trace):
         say(f'  │ … 나머지 {len(lines) - 3}줄은 결과 화면에')
 
 
-# ───────────── 결과 칸(app/features/result.py · result_fields.json이 있을 때만) ─────────────
+# ───────────── 결과의 형식(app/features/result.py · result_fields.json이 있을 때만) ─────────────
 def fill_result(trace):
-    """학생의 make_result(answer, tool_runs)를 부르고, 정해 둔 칸과 견줘 칸이 없거나 비었거나 없는 칸이 있으면 알린다."""
+    """학생의 make_result(answer, tool_runs)를 부르고, 정해 둔 형식과 견줘 빠지거나 비었거나 형식에 없는 이름이 있으면 알린다."""
     fields = None
     if path('result_fields').is_file():
         value = read_json('result_fields')
         if not isinstance(value, dict):
-            raise Stop(f'{FILES["result_fields"]}는 {{"칸 이름": "그 칸에 적는 것"}} 꼴이어야 합니다.')
+            raise Stop(f'{FILES["result_fields"]}{josa(FILES["result_fields"], "은는")} {{"이름": "거기에 적는 것"}} 꼴이어야 합니다.')
         fields = [k for k in value if not k.startswith('_')] or None
     has_code = path('result_code').is_file()
     if fields is None and not has_code:
         return
     problems, result = [], None
     if not trace['final_answer']:
-        problems.append('마지막 답이 없어 결과 칸을 채우지 않았습니다.')
+        problems.append('마지막 답이 없어 결과를 형식에 담지 않았습니다.')
     elif has_code:
         make = getattr(_load_module('result_code'), 'make_result', None)
         if not callable(make):
@@ -827,17 +856,17 @@ def fill_result(trace):
         try:
             result = json.loads(trace['final_answer'])
         except json.JSONDecodeError:
-            problems.append('마지막 답이 정해 둔 칸 꼴(JSON 객체)이 아닙니다.')
+            problems.append('마지막 답이 정해 둔 형식(JSON 객체)이 아닙니다.')
     if result is not None and not isinstance(result, dict):
-        problems.append(f'결과 칸은 {{"칸 이름": 값}} 꼴이어야 합니다(받은 것: {type(result).__name__}).')
+        problems.append(f'결과는 {{"이름": 값}} 꼴이어야 합니다(받은 것: {type(result).__name__}).')
         result = None
     if result is not None and fields:
-        problems += [f'칸 「{f}」가 없습니다.' for f in fields if f not in result]
-        problems += [f'칸 「{f}」가 비어 있습니다.' for f in fields if f in result and result[f] in (None, '', [], {})]
-        problems += [f'칸 「{f}」는 {FILES["result_fields"]}에 없는 칸입니다.' for f in result if f not in fields]
+        problems += [f'「{f}」{josa(f, "이가")} 없습니다.' for f in fields if f not in result]
+        problems += [f'「{f}」{josa(f, "이가")} 비어 있습니다.' for f in fields if f in result and result[f] in (None, '', [], {})]
+        problems += [f'「{f}」{josa(f, "은는")} {FILES["result_fields"]}의 형식에 없는 이름입니다.' for f in result if f not in fields]
     trace['result'] = {'fields': fields, 'values': result, 'problems': problems}
     for p in problems:
-        say(f'  [결과 칸] {p}')
+        say(f'  [결과 형식] {p}')
 
 
 # ───────────── 결과 화면에 쓰는 이름 ─────────────
@@ -870,7 +899,7 @@ def command_tools(args):
         raise Stop(f'{FILES["tools"]}에 도구가 아직 없습니다 — 공개 함수 하나가 도구 하나입니다.')
     text = json.dumps(setup['specs'], ensure_ascii=False, indent=2)
     write_json(ROOT / 'output/tools.json', setup['specs'])
-    say(f'수업 모델에게 보내는 도구 목록 그대로입니다(도구 {len(setup["specs"])}개' + (f', 뺀 도구 {", ".join(setup["removed"])}' if setup['removed'] else '') + ').')
+    say(f'LLM에게 보내는 도구 목록 그대로입니다(도구 {len(setup["specs"])}개' + (f', 뺀 도구 {", ".join(setup["removed"])}' if setup['removed'] else '') + ').')
     say(text)
     say('같은 글: output/tools.json')
     return 0
@@ -879,17 +908,24 @@ def command_tools(args):
 def pick_alarms(args):
     if args.asset or args.at:
         if not (args.asset and args.at):
-            raise Stop('--asset과 --at은 함께 씁니다(예: --asset HYD-03 --at 2026-10-21T03:00:00).')
+            raise Stop('--asset과 --at은 함께 씁니다(예: --asset HYD-01 --at 2026-11-24T02:00:00+09:00).')
         if args.targets:
             raise Stop('경보 번호와 --asset/--at은 함께 쓰지 않습니다 — 하나만 씁니다.')
         try:
-            datetime.fromisoformat(args.at)
+            at = datetime.fromisoformat(args.at)
         except ValueError:
-            raise Stop(f'--at {args.at}: 시각을 읽지 못했습니다 — 2026-10-21T03:00:00 꼴로 씁니다.')
-        columns, _ = load_alarms()
+            raise Stop(f'--at {args.at}: 시각을 읽지 못했습니다 — 경보 파일의 시각과 같은 꼴(2026-11-24T02:00:00+09:00)로 씁니다.')
+        columns, known = load_alarms()
         missing = [COLUMNS[k] for k in ('asset', 'time') if COLUMNS[k] not in columns]
         if missing:
-            raise Stop(f'{FILES["alarms"]}에 {", ".join(missing)} 열이 없어 설비와 시각을 넣을 칸을 모릅니다.')
+            raise Stop(f'{FILES["alarms"]}에 {", ".join(missing)} 열이 없어 설비와 시각을 넣을 자리를 모릅니다.')
+        sample = next((a['fields'][COLUMNS['time']] for a in known if a['fields'].get(COLUMNS['time'])), '')
+        try:      # 시간대가 있는 시각과 없는 시각은 견줄 수 없다 — 도구가 경보 시각을 값의 잰 시각과 견주다 멈추지 않게 여기서 가른다
+            aware = datetime.fromisoformat(sample).tzinfo is not None if sample else None
+        except ValueError:
+            aware = None
+        if aware is not None and aware != (at.tzinfo is not None):
+            raise Stop(f'--at {args.at}: {FILES["alarms"]}의 시각({sample})과 꼴이 다릅니다 — 끝의 시간대(+09:00 같은)를 경보 파일의 시각과 같게 씁니다.')
         ident = f'{args.asset}@{args.at}'
         return [{'id': ident, 'fields': {COLUMNS['id']: ident, COLUMNS['asset']: args.asset, COLUMNS['time']: args.at},
                  'source': '직접 준 설비 · 시각', 'run_name': 'at-' + safe(ident) + ('--without-' + '-'.join(sorted(args.without)) if args.without else '')}]
@@ -906,7 +942,7 @@ def pick_alarms(args):
         known = {a['id']: a for a in alarms}
         unknown = [x for x in args.targets if x not in known]
         if unknown:
-            raise Stop(f'경보 {", ".join(unknown)}는 {FILES["alarms"]}에 없습니다. 있는 번호: {", ".join(known)}.')
+            raise Stop(f'경보 {", ".join(unknown)}{josa(unknown[-1], "은는")} {FILES["alarms"]}에 없습니다. 있는 번호: {", ".join(known)}.')
         chosen = [known[x] for x in dict.fromkeys(args.targets)]
     suffix = '--without-' + '-'.join(sorted(set(args.without))) if args.without else ''
     return [a | {'run_name': f'alarm-{safe(a["id"])}{suffix}'} for a in chosen]
@@ -917,7 +953,7 @@ def command_agent(args):
     alarms = pick_alarms(args)
     setup = prepare(args.without)
     if not setup['all_specs']:                       # 도구 없이 부르면 모델은 읽을 것 없이 답만 지어 돈만 든다 — 부르기 전에 멈춘다
-        raise Stop(f'{FILES["tools"]}에 도구가 아직 없어 수업 모델을 부르지 않았습니다 — 공개 함수 하나가 도구 하나입니다.')
+        raise Stop(f'{FILES["tools"]}에 도구가 아직 없어 LLM을 부르지 않았습니다 — 공개 함수 하나가 도구 하나입니다.')
     setup |= {'instructions': load_instructions(), 'max_turns': load_settings()}
     expected = load_expected()
     conf = settings_env()
@@ -926,11 +962,11 @@ def command_agent(args):
         empty = [n for n in ENV_NAMES if not conf[n]]
         if empty:
             raise Stop(f'.env의 {", ".join(empty)} 값이 비어 있습니다. .env.example에 적힌 그 줄을 .env에 그대로 옮겨 적습니다.')
-        conf['answers'], who = 'model', f'수업 모델 {conf["LLM_MODEL"]}'
+        conf['answers'], who = 'model', 'LLM'
     else:
         kept = kept_answers()
         if not kept:
-            raise Stop('키가 없어 수업 모델을 부르지 않았습니다(.env가 없거나 LLM_API_KEY가 비어 있음).\n'
+            raise Stop('키가 없어 LLM을 부르지 않았습니다(.env가 없거나 LLM_API_KEY가 비어 있음).\n'
                        '.env.example을 복사해 이름을 .env로 바꾸고, LLM_API_KEY= 뒤에 받은 키를 붙여 넣어 저장한 뒤 같은 명령을 다시 실행합니다.'
                        + (f'\n{NO_KEY_HINT}' if NO_KEY_HINT else ''), 2)
         models = []
@@ -941,10 +977,14 @@ def command_agent(args):
                 raise Stop(f'답 기록 {RESPONSES}/{p.name}을 알아볼 수 없습니다 — 파일이 깨졌으면 그 파일을 지우고 키를 넣어 다시 돌립니다.')
             models += [model] if model not in models else []
         conf['LLM_MODEL'], conf['answers'] = ' · '.join(models), 'kept'
-        who = f'수업 모델 {conf["LLM_MODEL"]}의 답 기록'
-        say(f'키가 없어 수업 모델에 보내지 않고, 이 폴더의 답 기록({RESPONSES}/ — {len(kept)}개)에서 같은 요청의 답을 꺼내 다시 보입니다. 도구는 실제로 돌립니다.')
+        who = 'LLM의 답 기록'
+        say(f'키가 없어 LLM에 보내지 않고, 이 폴더의 답 기록({RESPONSES}/ — {len(kept)}개)에서 같은 요청의 답을 꺼내 다시 보입니다. 도구는 실제로 돌립니다.')
     traces, notes, failed = [], [], None
     for alarm in alarms:
+        fields = alarm['fields']
+        conf['command'] = ' '.join(['agent', alarm['id']] if from_file({'alarm': alarm}) else
+                                   ['agent', '--asset', fields[COLUMNS['asset']], '--at', fields[COLUMNS['time']]]) + \
+            ''.join(f' --without {w}' for w in setup['removed'])
         say(('경보 ' + alarm['id'] if from_file({'alarm': alarm}) else alarm['source'] + ' ' + alarm['id'])
             + f' — {who} · 도구 {len(setup["specs"])}개'
             + (f'(뺀 도구 {", ".join(setup["removed"])})' if setup['removed'] else '') + f' · 걸음 한도 {setup["max_turns"]}')
@@ -968,11 +1008,11 @@ def command_agent(args):
             if full.is_file():
                 shown.append(json.loads(full.read_text(encoding='utf-8')) | {'_compare': True})
             else:
-                notes.append(f'경보 {t["alarm"]["id"]}를 도구를 다 붙여 돌린 실행 기록이 없어 나란히 견주지 못했습니다 — 먼저 python run.py agent {t["alarm"]["id"]}로 돌립니다.')
+                notes.append(f'경보 {t["alarm"]["id"]}{josa(t["alarm"]["id"], "을를")} 도구를 다 붙여 돌린 실행 기록이 없어 나란히 견주지 못했습니다 — 먼저 python run.py agent {t["alarm"]["id"]}로 돌립니다.')
         shown.append(t)
     out = ROOT / 'output/result.html'
     first = not out.exists()
-    from app.ui import agent_page          # 결과 화면은 app/ui/agent_page.py(코딩랩 K-7 — 화면은 app/ui)
+    from app.ui import agent_page          # 결과 화면은 app/ui/agent_page.py가 그린다
     out.write_text(agent_page.page(shown, setup, conf, expected, notes), encoding='utf-8', newline='\n')
     say('결과 화면: output/result.html' + ('' if first else ' — 열린 화면에서 F5로 새로 고침합니다.'))
     say('실행 기록: output/trace/')
@@ -991,12 +1031,12 @@ def main(argv=None, root=None, more=None, no_key=None):
         NO_KEY_HINT = no_key
     more = more or {}
     commands = {'tools': '모델에게 보내는 도구 목록을 그대로 띄운다', 'agent': '경보를 에이전트에게 맡긴다'} | {k: v[0] for k, v in more.items()}
-    parser = argparse.ArgumentParser(prog='python run.py', description='에이전트 실행기 — ' + ' · '.join(f'{k}: {v}' for k, v in commands.items()))
+    parser = argparse.ArgumentParser(prog='python run.py', description='에이전트 돌리기 — ' + ' · '.join(f'{k}: {v}' for k, v in commands.items()))
     parser.add_argument('command', nargs='?', help='명령: ' + ' · '.join(commands))
-    parser.add_argument('targets', nargs='*', help='agent: 경보 번호(여럿은 빈칸으로) 또는 all')
+    parser.add_argument('targets', nargs='*', help='agent: 경보 번호(여럿은 띄어 쓴다) 또는 all')
     parser.add_argument('--without', action='append', default=[], metavar='도구', help='그 도구를 목록에서 빼고 돌린다(거듭 쓸 수 있다)')
     parser.add_argument('--asset', help='agent: 기록에 없는 때를 경보로 삼을 설비')
-    parser.add_argument('--at', help='agent: 그 시각(2026-10-21T03:00:00 꼴)')
+    parser.add_argument('--at', help='agent: 그 시각(경보 파일의 시각과 같은 꼴 — 2026-11-24T02:00:00+09:00)')
     parser.add_argument('--no-open', action='store_true', help='결과 화면을 브라우저로 열지 않는다')
     args = parser.parse_args(argv)
     if args.command not in commands:                 # 명령이 없거나 모르는 명령 — argparse의 영어 오류 대신 쓸 수 있는 명령을 보인다

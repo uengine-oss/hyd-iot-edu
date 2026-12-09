@@ -4,7 +4,7 @@
     from data.judge import decide
     answer = decide.decide(situation)
 
-판단에 넣을 사실(situation의 칸 — 하나라도 없거나 비면 판단하지 않고 무엇이 없는지 알리며 멈춘다)
+판단에 넣을 사실(situation의 이름마다 — 하나라도 없거나 비면 판단하지 않고 무엇이 없는지 알리며 멈춘다)
 - 설비코드: 판단할 설비(예: HYD-01)
 - 후보: 당장 할 수 있는 조치 후보 목록 — [{'조치': SOP 번호, '조치_종류': '원격 조치' 또는 '정비 요청'}, …]
 - 운전_모드: 그 시각 설비의 운전 모드 — '원격 자동' · '원격 수동' · '현장 제어' 가운데 하나
@@ -53,7 +53,7 @@ def _number(text):
 
 def _check(situation):
     if not isinstance(situation, dict):
-        raise CannotDecide('판단에 넣을 사실은 {칸 이름: 값} 꼴이어야 합니다.')
+        raise CannotDecide('판단에 넣을 사실은 {이름: 값} 꼴이어야 합니다.')
     missing = [k for k in NEEDED if situation.get(k) in (None, '', [], {})]
     if missing:
         raise CannotDecide('판단에 넣을 사실이 없거나 비어 있어 판단하지 않았습니다: ' + ', '.join(missing))
@@ -66,7 +66,7 @@ def _check(situation):
 
 
 def _rows(name):
-    """이 폴더의 결정표 하나를 3회차 판단 기능이 읽던 법(tables.read — 칸 이름 · 따옴표 없는 쉼표 · 천 단위 쉼표)으로 읽는다. 짐작으로 읽지 않은 줄이 있으면
+    """이 폴더의 결정표 하나를 3회차 판단 기능이 읽던 법(tables.read — 열 이름 · 따옴표 없는 쉼표 · 천 단위 쉼표)으로 읽는다. 짐작으로 읽지 않은 줄이 있으면
     그 줄로 판단하지 않고 자리와 까닭을 알리며 멈춘다(tables.unreadable)."""
     rows = T.read(HERE / name, T.COLUMNS[name], T.OPTIONAL.get(name, ()), T.REALIGN.get(name, ()), '근거_문장', T.NUMBERS.get(name, ()))
     rows, bad = T.unreadable(rows, T.short(HERE / name))
@@ -122,11 +122,11 @@ def decide(situation):
     """경보 상황 하나 → 후보마다 판정과, 해도 되는 후보의 순위(머리 설명의 「내는 것」)."""
     _check(situation)
     decisions, rules = _tables()
-    try:      # 수로 셈하는 칸 — 「90」처럼 글로 와도 수로 읽고, 읽을 수 없으면 그 칸을 짚어 멈춘다
+    try:      # 수로 셈하는 값 — 「90」처럼 글로 와도 수로 읽고, 읽을 수 없으면 그 값을 짚어 멈춘다
         numbers = {k: float(situation[k]) for k in ('팬100_연속_시간', '쿨러_상태', '주변_온도', '시간당_생산량', '납기까지_시간')}
         now_set = {k: float(situation['지금_설정'][k]) for k in ('팬_속도', '펌프_부하')}
     except (TypeError, ValueError) as why:
-        raise CannotDecide(f'수여야 하는 칸에 수가 아닌 값이 있습니다 — {why}')
+        raise CannotDecide(f'수여야 하는 자리에 수가 아닌 값이 있습니다 — {why}')
     # 3회차 셈(forecast.py · money.py)이 받는 경보 상황의 꼴로 옮긴다. 3회차 셈의 「야간_정비까지_시간」 자리에 납기까지_시간을 넣는다(머리 설명의 납기까지_시간)
     case = {'설비코드': situation['설비코드'], '지금_설정': now_set, '쿨러_상태': numbers['쿨러_상태'], '주변_온도': numbers['주변_온도'],
             '야간_정비까지_시간': numbers['납기까지_시간']}

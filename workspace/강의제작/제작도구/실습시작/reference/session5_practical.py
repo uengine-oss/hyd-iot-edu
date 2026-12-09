@@ -6,7 +6,7 @@
   설비로 좁히지 않는다. 그래프에 냉각 방식이 하나뿐인 통합반에서는 그래도 맞지만, 실전반 그래프에서는 증상 「유온 상승」이 쿨러와 열교환기의 고장 유형
   둘을 가리켜 8호기 경보에 1호기의 원인 후보(핀 오염 · 팬 구동 불량 …)까지 받는다(측정 기록의 첫 쿼리도 설비로 좁히지 않았다 —
   작업/2026-12-08_통합5-실습-새로짜기/측정/결과/1회/trace/alarm-1.json). 그래서 그 한 줄을 「경보가 온 설비의 구성 요소에서 생기는 고장 유형」으로 좁힌다.
-  도구(tools.py) · 설정(agent.json)은 통합반 강사 판 그대로다. 8호기 자료는 실전반 덧붙임 ZIP에 있고, 덧붙임 단계에서 풀어 넣은 뒤 python run.py load로 다시 올린다.
+  도구(tools.py) · 설정(agent.json)은 통합반 강사 판 그대로다. 8호기 자료는 실전반 덧붙임 ZIP의 new_unit/에 있고, 덧붙임 단계에서 풀어 넣은 뒤 python run.py add-unit이 data/에 더한다.
 - handover(VS Code 2 덧붙임 — 실습흐름.md 287~298행): 납기 도구가 남은 오더 사이의 틈과, 정비 하나의 정지 시간(정비 표준 작업)이 그 틈에 들어가는지를
   돌려주게 넓히고(tools.py의 read_deadlines), 지시 · 결과 칸 · 맞는 답에 보전팀장 몫 두 칸을 더한다. 정비 요청을 거는 도구는 두지 않는다.
   값을 쓸 기준 · 결과 칸 코드(result.py) · 설정은 통합반 강사 판 그대로다.
@@ -31,11 +31,11 @@ CAUSE_EDITS = {
          '설비마다 식히는 방식이 달라 같은 증상이 다른 설비의 고장 유형도 가리킬 수 있으니, 설비로 먼저 좁힌다. 그 고장 유형을 일으키는 원인 후보를 모두 그래프에서 읽는다.', 1),
     ],
 }
-# 8호기 경보의 맞는 답 — 운전팀 메모(data/notes/operations_memo_hyd08.md 6 · 7행)와 HX-45.3(data/manuals/hx45_heat_exchanger_manual.md 20 · 21행).
-# 경보 6은 덧붙임 ZIP을 풀어 넣고 python run.py load를 다시 돌린 뒤에 돌린다.
+# 8호기 경보의 맞는 답 — 운전팀 메모(new_unit/operations_memo.md 6 · 7행)와 HX-45.3(new_unit/hx45_heat_exchanger_manual.md 20 · 21행).
+# 경보 6은 덧붙임 ZIP을 풀어 넣고 python run.py add-unit으로 data/alarms.csv에 더한 뒤에 돌린다.
 # 그 밤 값으로는 냉각수 밸브인지 스트레이너인지 가를 수 없어(둘 다 유량 부족의 까닭 — 20행), 무엇부터 확인에 둘을 적는다(1호기 경보 3과 같은 원칙 — 흐름 VS Code 1 4단계).
 CAUSE_ROW = ('6,냉각수 유량 부족(냉각수 유량 12 L/min 미만 · 출구 유온 52 ℃ 초과 — 유량이 정상이 아니라 플레이트 스케일은 아님),'
-             '냉각수 스트레이너와 냉각수 밸브,data/notes/operations_memo_hyd08.md:6-7 · data/manuals/hx45_heat_exchanger_manual.md:20-21\n')
+             '냉각수 스트레이너와 냉각수 밸브,new_unit/operations_memo.md:6-7 · new_unit/hx45_heat_exchanger_manual.md:20-21\n')
 
 # ───────────── handover ─────────────
 NEW_READ_DEADLINES = '''

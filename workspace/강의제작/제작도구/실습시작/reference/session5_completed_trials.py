@@ -92,9 +92,9 @@ class Checks:
 
 
 def addon_of(built, name):
-    """덧붙임 ZIP → {data/ 아래 상대 경로: 글}(생성기 completed가 받는 꼴)."""
+    """덧붙임 ZIP → {랩 폴더 기준 경로: 글}(생성기 completed가 받는 꼴)."""
     with zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')) as z:
-        return {n.removeprefix(f'{name}/data/'): z.read(n).decode('utf-8') for n in z.namelist()}
+        return {n.removeprefix(f'{name}/'): z.read(n).decode('utf-8') for n in z.namelist()}
 
 
 def make_source(built, out, key, course, port, c):
@@ -111,9 +111,12 @@ def make_source(built, out, key, course, port, c):
     try:
         code, text = B.run_lab(folder, 'load')
         c(f'{course} {key} source — load', code == 0, text[-500:])
+        for args in (B.ADDON_RUN[key] if course == '실전반' else []):      # 덧붙임 자료를 풀어 넣은 뒤 치는 명령(add-unit)
+            code, text = B.run_lab(folder, *args)
+            c(f'{course} {key} source — {" ".join(args)}', code == 0, text[-500:])
         for args in B.expand(B.COMPLETED_RUNS[key], folder):
             code, text = B.run_lab(folder, 'agent', *args, '--no-open')
-            c(f'{course} {key} source — agent {" ".join(args)} (가짜 중계)', code == 0 and '수업 모델 coding' in text, text[-600:])
+            c(f'{course} {key} source — agent {" ".join(args)} (가짜 중계)', code == 0 and '경보' in text and 'LLM · 도구' in text, text[-600:])
     finally:
         (folder / '.env').unlink(missing_ok=True)
         B.remove_lab_db(folder)

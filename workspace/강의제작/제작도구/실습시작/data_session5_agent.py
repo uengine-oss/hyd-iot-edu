@@ -10,6 +10,7 @@ import csv
 import io
 import json
 import random
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -30,8 +31,33 @@ def rel(kind, a, b, **props):
     return {'type': kind, 'a': a, 'b': b, 'props': props}
 
 
-def knowledge(base_nodes):
-    """HM-8.3 · 8.4 · 8.1 · 8.5 · 8.7의 지식 — 문장은 매뉴얼 그대로, 숫자는 포털 추출 묶음 그대로. 바탕의 오일 쿨러 구성 요소마다 OCCURS_IN을 잇는다."""
+SOP_HEAD = re.compile(r'^### (SOP-[A-Z]+-\d+) (.+?)\s*$')
+STEP = re.compile(r'^(\d+)\. (.+?)\s*$')
+
+
+def manual_sops(manual_text):
+    """매뉴얼의 「### SOP-… 이름」 절마다 (이름, [단계 글 …]) — 단계는 그 절의 「1. …」 줄을 차례 그대로. 번호가 1부터 이어지지 않으면 멈춘다."""
+    out, current = {}, None
+    for no, line in enumerate(manual_text.splitlines(), 1):
+        head = SOP_HEAD.match(line)
+        if head:
+            current = head.group(1)
+            out[current] = (head.group(2), [])
+            continue
+        step = STEP.match(line)
+        if step and current:
+            steps = out[current][1]
+            if int(step.group(1)) != len(steps) + 1:
+                raise ValueError(f'매뉴얼 {no}줄: {current}의 단계 번호 {step.group(1)}가 차례({len(steps) + 1})와 다릅니다.')
+            steps.append(step.group(2))
+        elif line.startswith('#'):
+            current = None
+    return out
+
+
+def knowledge(base_nodes, manual_text):
+    """HM-8.3 · 8.4 · 8.1 · 8.5 · 8.7의 지식 — 문장은 매뉴얼 그대로, 숫자는 포털 추출 묶음 그대로. 바탕의 오일 쿨러 구성 요소마다 OCCURS_IN을 잇는다.
+    조치 방법의 이름과 작업 단계는 매뉴얼 글에서 그대로 읽는다(일곱 모두 — 일부만 단계를 넣으면 단계가 있는 절차만 그래프에서 찾혀 답이 그쪽으로 기운다)."""
     fm = 'fm:cooler-cooling-loss'
     nodes = [
         node(['FailureMode'], id=fm, name='쿨러 냉각 성능 상실'),
@@ -52,17 +78,13 @@ def knowledge(base_nodes):
     # 조치 종류(actionType)는 3회차 조치 기준 표의 「조치_종류」 칸과 같은 값이다 — HM-8.8 「원격 조치(SOP-COOL-11~13)」, 나머지는 설비를 세우거나
     # 현장에서 하는 작업이라 정비 요청(HM-8.7 「CMMS 작업지시로 발행」). 4회차 강사 판 그래프의 조치 방법도 같은 이름의 칸에 이 값을 담는다
     # (reference/session4_answers.py). 5회차 VS Code 2의 판단 기능이 「지금 해도 되나」를 가를 때 이 값을 쓴다(설계 3절 — SOP 정보는 그래프에서 읽는다).
-    sops = [
-        ('SOP-FAN-11', '쿨러 팬 점검 절차', '정비 요청', ['설비를 정지하고 현장 패널에서 LOCAL로 전환한다.', '벨트 처짐을 측정한다 (기준 10~15 mm).',
-                                                   '베어링 소음과 표면 온도를 확인한다 (60 ℃ 이하).', '재가동 후 VS1이 0.9 mm/s 아래로 내려왔는지 확인한다.']),
-        ('SOP-FAN-12', '벨트 교체 절차', '정비 요청', ['LOCAL 전환과 잠금(LOTO)을 확인한다.', '구 벨트를 분리하고 풀리 정렬을 점검한다.',
-                                                '새 벨트를 걸고 처짐을 12 mm로 맞춘다.', '30분 시운전 뒤 냉각 효율 CE가 80 % 이상인지 확인한다.']),
-        ('SOP-COOL-11', '팬 최대 운전', '원격 조치', []),
-        ('SOP-COOL-12', '팬 최대 운전과 부하 80 %', '원격 조치', []),
-        ('SOP-COOL-13', '부하 70 %와 야간 핀 세척', '원격 조치', []),
-        ('SOP-COOL-14', '쿨러 핀 세척', '정비 요청', []),
-        ('SOP-COOL-15', '캐비닛 환기 보강', '정비 요청', []),
-    ]
+    kinds = [('SOP-FAN-11', '정비 요청'), ('SOP-FAN-12', '정비 요청'), ('SOP-COOL-11', '원격 조치'), ('SOP-COOL-12', '원격 조치'),
+             ('SOP-COOL-13', '원격 조치'), ('SOP-COOL-14', '정비 요청'), ('SOP-COOL-15', '정비 요청')]
+    found = manual_sops(manual_text)
+    missing = [sid for sid, _ in kinds if sid not in found or not found[sid][1]]
+    if missing:
+        raise ValueError(f'매뉴얼에 조치 방법 {missing}의 절(### SOP-… 이름)이나 단계(1. …)가 없습니다.')
+    sops = [(sid, found[sid][0], kind, found[sid][1]) for sid, kind in kinds]
     for sid, name, kind, steps in sops:
         nodes.append(node(['Skill'], id=sid, name=name, actionType=kind))
         for i, text in enumerate(steps, 1):
@@ -93,10 +115,10 @@ def knowledge(base_nodes):
     return nodes, rels
 
 
-def graph(base_path=BASE_GRAPH):
+def graph(manual_text, base_path=BASE_GRAPH):
     """바탕 그래프 + 지식 층. 바탕과 지식 층에 같은 id가 있거나, 끝이 그래프에 없는 관계가 있으면 멈춘다."""
     base = json.loads(Path(base_path).read_text(encoding='utf-8'))
-    add_nodes, add_rels = knowledge(base['nodes'])
+    add_nodes, add_rels = knowledge(base['nodes'], manual_text)
     nodes = base['nodes'] + add_nodes
     ids = [n['props']['id'] for n in nodes]
     twice = sorted({i for i in ids if ids.count(i) > 1})
@@ -172,7 +194,7 @@ MEMO = '''# 운전팀 메모 — 1호기 쿨러 경보가 뜬 날 아침 현장�
 
 def files(manual_text, base_path=BASE_GRAPH):
     """랩 data/ 아래 파일 {상대 경로: 글}. 매뉴얼 글은 생성기가 시스템 루트의 HM-8 매뉴얼을 읽어 넘긴다."""
-    return {'model/graph.json': json.dumps(graph(base_path), ensure_ascii=False, indent=1) + '\n',
+    return {'model/graph.json': json.dumps(graph(manual_text, base_path), ensure_ascii=False, indent=1) + '\n',
             'manuals/hm8_manual.md': manual_text,
             'timeseries/values.csv': values_csv(),
             'alarms.csv': alarms_csv(),

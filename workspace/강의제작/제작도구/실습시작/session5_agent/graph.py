@@ -1,10 +1,11 @@
 """랩 DB(이 폴더 전용 그래프 DB)에 쿼리를 보내는 통로 — 미리 만들어 둔 코드, 고치지 않는다.
 
     from app.utils import graph
-    graph.read('MATCH (a:Asset {id: $id}) RETURN a.name', {'id': 'HYD-01'})
+    graph.run('MATCH (a:Asset {id: $id}) RETURN a.name', {'id': 'HYD-01'}, read_only=True)
         → {'columns': ['a.name'], 'rows': [['…'], …]}
 
-- read는 쿼리를 읽기 모드로 보낸다. 그래프를 바꾸는 쿼리(CREATE · MERGE · SET · DELETE …)는 랩 DB가 받지 않고 GraphError로 돌아온다.
+- run은 쿼리 한 문장을 랩 DB에 보낸다. read_only=True면 읽기 모드로 보내, 그래프를 바꾸는 쿼리(CREATE · MERGE · SET · DELETE …)를 랩 DB가 받지 않고
+  GraphError로 돌려준다. 넣지 않으면(기본) 그래프를 바꾸는 쿼리도 그대로 돈다 — 무엇을 막을지는 이 통로를 쓰는 쪽(도구)이 정한다.
 - 랩 DB가 쿼리를 받지 않으면 GraphError(랩 DB가 낸 글 그대로)를, 랩 DB가 없거나 꺼져 있으면 LabDbOff를 낸다. 결과 줄은 줄이거나 고치지 않는다.
 - replace_all은 python run.py load만 부른다 — 랩 DB를 비우고 그래프 파일을 그대로 올린다.
 """
@@ -46,9 +47,9 @@ def _send(statements, mode):
     return data['results']
 
 
-def read(query, parameters=None):
-    """읽기 쿼리 한 문장 → {'columns': 열 이름 목록, 'rows': 줄마다 값 목록}. 노드는 속성 묶음(dict)으로 온다."""
-    result = _send([(query, parameters)], 'READ')[0]
+def run(query, parameters=None, read_only=False):
+    """쿼리 한 문장 → {'columns': 열 이름 목록, 'rows': 줄마다 값 목록}. 노드는 속성 묶음(dict)으로 온다. read_only=True면 읽기 모드로 보낸다."""
+    result = _send([(query, parameters)], 'READ' if read_only else 'WRITE')[0]
     return {'columns': result['columns'], 'rows': [row['row'] for row in result['data']]}
 
 

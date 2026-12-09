@@ -17,8 +17,8 @@ AMBIENT_TAG = 'TS4'          # 주변 온도 — 매뉴얼 HM-8.4의 「캐비�
 
 
 def _names():
-    labels = graph.read('CALL db.labels() YIELD label RETURN label ORDER BY label')['rows']
-    kinds = graph.read('CALL db.relationshipTypes() YIELD relationshipType RETURN relationshipType ORDER BY relationshipType')['rows']
+    labels = graph.run('CALL db.labels() YIELD label RETURN label ORDER BY label', read_only=True)['rows']
+    kinds = graph.run('CALL db.relationshipTypes() YIELD relationshipType RETURN relationshipType ORDER BY relationshipType', read_only=True)['rows']
     return [r[0] for r in labels], [r[0] for r in kinds]
 
 
@@ -45,7 +45,7 @@ def run_graph_query(query: str) -> dict:
         query: 보낼 Cypher 읽기 쿼리 한 문장. 노드 종류 · 관계 이름은 그래프에 있는 이름 그대로 쓴다.
     """
     try:
-        result = graph.read(query)
+        result = graph.run(query, read_only=True)
     except graph.GraphError as e:
         text = str(e)
         if 'AccessMode' in text or 'read access mode' in text.lower():
@@ -75,7 +75,7 @@ def compare_evidence(asset: str, alarm_time: str, evidence_id: str) -> dict:
         alarm_time: 경보 시각(예: 2026-11-03T02:14:00+09:00). 구간은 이 시각에서 끝난다.
         evidence_id: 견줄 증거의 id(그래프의 Evidence 노드 id).
     """
-    rows = graph.read('MATCH (e:Evidence {id: $id}) RETURN e.tag, e.windowSeconds, e.expect, e.threshold, e.name', {'id': evidence_id})['rows']
+    rows = graph.run('MATCH (e:Evidence {id: $id}) RETURN e.tag, e.windowSeconds, e.expect, e.threshold, e.name', {'id': evidence_id}, read_only=True)['rows']
     if not rows:
         return {'error': f'그래프에 id가 {evidence_id}인 증거가 없습니다. 원인에서 EVIDENCED_BY로 이어진 증거의 id를 찾아 넣으세요.'}
     tag, window, expect, threshold, name = rows[0]
@@ -141,8 +141,8 @@ def judge_actions(asset: str, alarm_time: str) -> dict:
         return {'error': f'{why} (경보 시각은 2026-11-24T02:10:00+09:00 꼴)'}
     facts, sources, missing = {'설비코드': asset}, {}, []
 
-    found = graph.read('MATCH (a:Asset {id: $asset})-[:HAS_COMPONENT]->(:Component)<-[:OCCURS_IN]-(:FailureMode)-[:MITIGATED_BY]->(s:Skill) '
-                       'RETURN DISTINCT s.id, s.name, s.actionType ORDER BY s.id', {'asset': asset})['rows']
+    found = graph.run('MATCH (a:Asset {id: $asset})-[:HAS_COMPONENT]->(:Component)<-[:OCCURS_IN]-(:FailureMode)-[:MITIGATED_BY]->(s:Skill) '
+                       'RETURN DISTINCT s.id, s.name, s.actionType ORDER BY s.id', {'asset': asset}, read_only=True)['rows']
     if not found:
         missing.append('후보 — 그래프에 이 설비의 고장 유형을 즉시 완화하는 조치 방법(MITIGATED_BY)이 없다')
     elif any(kind in (None, '') for _, _, kind in found):

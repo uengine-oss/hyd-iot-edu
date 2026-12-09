@@ -6,7 +6,7 @@
   (UTF-8 모드 꺼짐 · cp949 파이프 — session2_project_trials.STUDENT)으로 `python run.py …`를 실제로 돌려 출력 · 실행 기록 · 결과 화면을 본다.
 - 가짜 중계는 정해 둔 tool_calls를 돌려주고, 받은 요청이 OpenAI 꼴(assistant tool_calls 뒤에 그 id마다 tool 메시지)인지 엄격하게 본다.
   오류 꼴(401 · 모델 거절 · 예산 · 429 · 503 · 연결 끊김 · 알아볼 수 없는 답 · id 없는 도구 요청 · 키가 든 오류 글)도 흉내 낸다.
-- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 일곱을 만들어 돌린다).
+- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 여덟을 만들어 돌린다).
 - 이 시험의 통과는 「배관이 OpenAI 꼴 도구 호출을 맞게 다룬다」까지다. 실제 강의 중계(LiteLLM)와 수업 모델이 도구 호출을 받는지는 재지 않는다.
 결과: <out>/결과.json(항목마다 통과 · 실패와 까닭), 시험 랩과 출력은 <out>/ 아래.
 """
@@ -347,7 +347,7 @@ def trials(out, relay):
     tool_msgs = lambda b: [m['content'] for m in b['messages'] if m['role'] == 'tool']
     c('둘째 요청에 첫 도구 결과(재고 12)가 tool 메시지로 감', len(bodies) > 1 and '"count": 12' in tool_msgs(bodies[1])[-1], bodies[1:2] and tool_msgs(bodies[1]))
     c('셋째 요청: 목록 밖 도구는 [실행하지 않음], 꼴 틀린 값은 [넣은 값 오류]로 돌려줌', len(bodies) > 2 and tool_msgs(bodies[2])[-2].startswith('[실행하지 않음]')
-      and tool_msgs(bodies[2])[-1].startswith('[넣은 값 오류]') and 'item는 string 꼴' in tool_msgs(bodies[2])[-1], bodies[2:3] and tool_msgs(bodies[2])[-2:])
+      and tool_msgs(bodies[2])[-1].startswith('[넣은 값 오류]') and 'item은 string 꼴' in tool_msgs(bodies[2])[-1], bodies[2:3] and tool_msgs(bodies[2])[-2:])
     raise_line = TOOLS.split('\n').index(next(x for x in TOOLS.split('\n') if 'raise RuntimeError' in x)) + 1
     c(f'넷째 요청: 도구 예외를 [도구 오류]와 자리(tools.py:{raise_line})로 돌려줌', len(bodies) > 3 and tool_msgs(bodies[3])[-1].startswith('[도구 오류]')
       and f'app/features/tools.py:{raise_line}' in tool_msgs(bodies[3])[-1], bodies[3:4] and tool_msgs(bodies[3])[-1])
@@ -405,6 +405,21 @@ def trials(out, relay):
     c('--asset만 주면 멈춤', code == 1 and '함께 씁니다' in text, text)
     code, text = run(lab, 'agent', '--asset', 'W-9', '--at', '어제')
     c('읽을 수 없는 시각이면 멈춤', code == 1 and '시각을 읽지 못했습니다' in text, text)
+    relay.log[:] = []
+    code, text = run(lab, 'agent', '--asset', 'W-9', '--at', '2026-02-03T04:05:00+09:00')
+    c('경보 파일의 시각에 시간대가 없는데 시간대를 붙인 시각이면(또는 그 반대) 모델을 부르기 전에 꼴이 다르다고 멈춤 — 도구가 두 꼴을 견주다 멈추지 않게',
+      code == 1 and '꼴이 다릅니다' in text and not relay.log, (code, text))
+
+    page = (lab / 'output/result.html').read_text(encoding='utf-8') if (lab / 'output/result.html').is_file() else ''
+    print('6-1. 맨 위 띠 · 조사')
+    run(lab, 'agent', 'A1')
+    page = (lab / 'output/result.html').read_text(encoding='utf-8')
+    c('도구 오류가 난 실행은 끝까지 답했어도 맨 위 띠가 초록이 아님(「도구 오류나 결과 형식 알림이 있어요」)', '도구 오류나 결과 형식 알림이 있어요' in page and '답을 내고 끝냈어요' not in page, '')
+    spec = importlib.util.spec_from_file_location('lab_agent_josa', lab / 'app/utils/lab_agent.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    said = [w + mod.josa(w, '이가') for w in ('원인', '근거', '확인하지 못한 것', '경보 10', '경보 2', 'tools.py', 'agent.json', 'delete_everything')]
+    c('조사가 받침을 따름(원인이 · 근거가 · 것이 · 10이 · 2가 · py가 · json이 · everything이)', said == ['원인이', '근거가', '확인하지 못한 것이', '경보 10이', '경보 2가', 'tools.py가', 'agent.json이', 'delete_everything이'], said)
 
     print('7. 모두 돌리기')
     relay.log[:] = []
@@ -417,7 +432,7 @@ def trials(out, relay):
     c('없는 경보 번호는 있는 번호와 함께 알리고 멈춤', code == 1 and 'A1, A2, A3' in text, text)
 
     print('8. 설정 · 경보 파일을 일부러 깨뜨림')
-    for label, settings, needle in (('max_turns 비어 있음', {'max_turns': None}, '비어 있습니다'), ('읽지 않는 칸', {'max_turns': 3, 'model': 'x'}, '읽지 않는 칸'),
+    for label, settings, needle in (('max_turns 비어 있음', {'max_turns': None}, '비어 있습니다'), ('읽지 않는 설정', {'max_turns': 3, 'model': 'x'}, '읽지 않는 설정'),
                                     ('max_turns 0', {'max_turns': 0}, '1부터')):
         (lab / 'app/features/agent.json').write_text(json.dumps(settings), encoding='utf-8')
         code, text = run(lab, 'agent', 'A1')
@@ -435,7 +450,7 @@ def trials(out, relay):
     c('지시가 주석뿐이면 멈춤', code == 1 and '지시가 아직 없습니다' in text, text)
     (lab / 'app/features/instructions.md').write_text(INSTRUCTIONS, encoding='utf-8')
 
-    print('9. 결과 칸(result.py · result_fields.json)')
+    print('9. 결과의 형식(result.py · result_fields.json)')
     extra = {'app/features/result_fields.json': json.dumps({'_': '메모', '원인': '원인 한 줄', '근거': '도구 결과 그대로', '확인하지 못한 것': '못 본 것'}, ensure_ascii=False),
              'app/features/result.py': 'import json\n\n\ndef make_result(answer, tool_runs):\n    out = json.loads(answer)\n'
                                        "    out['근거'] = [r['result'] for r in tool_runs if r['tool'] == 'lookup_stock' and r['status'] == 'ok']\n    return out\n"}
@@ -443,12 +458,12 @@ def trials(out, relay):
     code, text = run(rlab, 'agent', 'A3')
     t = trace_of(rlab, 'alarm-A3')
     res = (t or {}).get('result') or {}
-    c('make_result가 도구 결과를 근거 칸에 그대로 옮김', res.get('values', {}).get('근거') == [{'item': 'nut', 'count': 0, 'warehouse': 'west', 'note': '<b>x</b>'}], res)
-    c('정해 둔 칸 가운데 빠진 칸을 알림(터미널 · 기록)', res.get('problems') == ['칸 「확인하지 못한 것」가 없습니다.'] and '[결과 칸] 칸 「확인하지 못한 것」가 없습니다.' in text, (res, text))
+    c('make_result가 도구 결과를 근거에 그대로 옮김', res.get('values', {}).get('근거') == [{'item': 'nut', 'count': 0, 'warehouse': 'west', 'note': '<b>x</b>'}], res)
+    c('정해 둔 형식에서 빠진 것을 알림(터미널 · 기록)', res.get('problems') == ['「확인하지 못한 것」이 없습니다.'] and '[결과 형식] 「확인하지 못한 것」이 없습니다.' in text, (res, text))
     rpage = (rlab / 'output/result.html').read_text(encoding='utf-8') if (rlab / 'output/result.html').is_file() else ''
-    c('결과 화면: 결과 칸이 있으면 칸마다 결과와 맞는 답 한 표, 모델의 답 그대로는 접음(결론 표를 따로 두지 않음), 빠진 칸 알림은 줄바꿈되는 칸',
-      '<th>결과 칸</th>' in rpage and '<summary>모델의 마지막 답 그대로</summary>' in rpage and '에이전트의 결론' not in rpage
-      and '<p class="problem">칸 「확인하지 못한 것」가 없습니다.</p>' in rpage, '')
+    c('결과 화면: 결과의 형식이 있으면 이름마다 결과와 맞는 답 한 표, 모델의 답 그대로는 접음(결론 표를 따로 두지 않음), 빠진 것 알림은 줄바꿈되는 글',
+      '<th>담은 것</th>' in rpage and '<summary>모델의 마지막 답 그대로</summary>' in rpage and '에이전트의 결론' not in rpage
+      and '<p class="problem">「확인하지 못한 것」이 없습니다.</p>' in rpage and '결과 형식 알림이 있어요' in rpage, '')
 
     print('10. 중계 오류 가르기')
     cases = [('401', '키(LLM_API_KEY)가 받은 키와 다르거나', 1), ('model', '모델 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다', 1),
@@ -466,7 +481,7 @@ def trials(out, relay):
     code, text = run(lab, 'agent', 'A3')
     t = trace_of(lab, 'alarm-A3')
     c('둘째 걸음에서 중계 오류 → 멈추고 거기까지의 실행 기록과 결과 화면을 남김', code == 1 and t and t['stopped']['reason'] == 'relay_error' and len(t['steps']) == 2
-      and 'received' not in t['steps'][1] and '수업 모델에 보내지 못해 멈춤' in (lab / 'output/result.html').read_text(encoding='utf-8'), t and t['stopped'])
+      and 'received' not in t['steps'][1] and 'LLM에 보내지 못해 멈춤' in (lab / 'output/result.html').read_text(encoding='utf-8'), t and t['stopped'])
     relay.mode, relay.log[:], relay.count = 'length', [], 0
     code, text = run(lab, 'agent', 'A3')
     t = trace_of(lab, 'alarm-A3')
@@ -542,6 +557,7 @@ def trials(out, relay):
     code, text = run(nlab, 'agent', 'A1')
     t = trace_of(nlab, 'alarm-A1')
     page = (nlab / 'output/result.html').read_text(encoding='utf-8') if (nlab / 'output/result.html').is_file() else ''
+    c('기록에 없는 요청으로 멈출 때 답이 기록된 명령(python run.py agent A1 · agent A3)을 알림', 'python run.py agent A1' in text and 'python run.py agent A3' in text, text[-500:])
     c('지시가 바뀌면 첫 걸음 요청이 기록에 없어 그 걸음에서 멈춤(종료 코드 1) — 짐작해 잇지 않고 보내지도 않음, 기록 · 결과 화면에 까닭',
       code == 1 and not relay.log and t and t['stopped']['reason'] == 'no_record' and len(t['steps']) == 1 and 'received' not in t['steps'][0]
       and '답 기록' in text and '답 기록에 없는 요청이라 멈춤' in page and kept(nlab) == before, (code, len(relay.log), t and t['stopped'], text[-300:]))
@@ -573,6 +589,7 @@ MUTANTS = {   # 이름 → (바꿀 글, 바꿔 넣을 글) — 시험이 실제�
     'no_truncate_stop': ("        if step['received']['finish_reason'] == 'length':", "        if False:"),
     'no_hide': ("    if _KEY:\n        text = text.replace(_KEY, '(키 가림)')\n    text = re.sub(r'sk-[A-Za-z0-9_\\-.]{4,}', 'sk-(키 가림)', text)\n", ''),
     'no_keep': ('    keep_answer(key, conf, answer, seconds)\n', ''),
+    'no_tz_check': ("        if aware is not None and aware != (at.tzinfo is not None):", "        if False:"),
     'kept_any': ("    p = ROOT / RESPONSES / f'{key}.json'\n    if not p.is_file():", "    p = (kept_answers() or [ROOT / RESPONSES / f'{key}.json'])[0]\n    if not p.is_file():"),
 }
 
@@ -582,7 +599,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--pipe', type=Path, default=PIPE)
-    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 일곱으로도 돌려, 시험이 각각을 잡는지 본다')
+    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 여덟으로도 돌려, 시험이 각각을 잡는지 본다')
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
