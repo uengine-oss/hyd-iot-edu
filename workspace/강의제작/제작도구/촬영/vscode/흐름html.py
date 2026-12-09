@@ -293,10 +293,8 @@ def 행(label, body):
 
 
 def 대본그림(lines):
-    """구간의 대본 큐 → 말(크게)과 조작 칸(작게)의 표."""
-    tr = ''.join(f'<tr><td class="cid">{html.escape(c["id"])}</td><td class="line">{html.escape(c["text"])}</td>'
-                 f'<td class="op">{html.escape(c["op"])}</td></tr>' for c in lines)
-    return f'<table class="script"><tr><th>큐</th><th>강사가 하는 말</th><th>그때 화면에서 하는 일</th></tr>{tr}</table>'
+    """구간의 대본 큐 → 강사가 하는 말만 문단으로. 큐 번호 · 조작 칸은 싣지 않는다 — 작업자끼리 쓰는 메모라(공통 C-5, 사용자 「html 은 그냥 장, 대본만 있으면됨」)."""
+    return '<div class="script">' + ''.join(f'<p class="line">{html.escape(c["text"])}</p>' for c in lines) + '</div>'
 
 
 def 파일그림(got):
@@ -318,7 +316,8 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
     final = lines is not None   # 대본을 준 편 — 화면과 대본만 싣는다(시험 정보 · 접기 · 잰 것은 싣지 않는다)
     screen = ('Neo4j Browser' if seg['meta'].get('Browser 화면') or any(r['kind'].startswith('Browser') for r in seg['rows'])
               else SCREEN.get(seg['meta'].get('페이지', '0'), '둘째 화면'))
-    parts = [f'<div class="seg" id="{seg["name"]}"><h4>{seg["name"]} <span class="scr">{screen}</span></h4>']
+    # 대본을 준 편은 구간 이름을 보이지 않는다(공통 C-5 — 구간 · 큐 번호는 제작 메모). 의견 복사가 쓰는 자리 표시(data-card)에만 남는다
+    parts = [f'<div class="seg" id="{seg["name"]}"><h4>{"" if final else seg["name"] + " "}<span class="scr">{screen}</span></h4>']
     if lines is None:
         head = [행('하는 일', '<ol>' + ''.join(f'<li>{x}</li>' for x in 하는일(seg, asks)) + '</ol>'),
                 행('까닭', f'<p>{html.escape(note["까닭"])}</p>'),
@@ -362,7 +361,7 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
                          + '<div class="sub">시험 때 받은 답</div>' + 답글(got['answer']) + 파일그림(got) + 뒤그림(got['뒤']))
             else:
                 화면들['즉석'] = sec
-                parts.append(행(f'부탁 {html.escape(key)}', body) if final else
+                parts.append(행('Codex에 보내는 글', body) if final else
                              행(f'보낼 즉석 부탁 {html.escape(key)}', body + '<div class="sub">시험 때는 보내지 않았다 — 녹화에서 그 자리 답을 보고 보낸다</div>'))
                 continue
         elif idx is not None and not take:
@@ -374,7 +373,7 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
             body += ('<div class="sub">Codex 답</div>' + 답글(got['answer'])) if final else (f'<div class="sub">시험 때 보낸 글: {"지금 글과 같음" if same else "<b class=warn>지금 글과 다름</b>"} ({got["turn"]})</div>'
                      + ('' if same else f'<pre class="ask old">{html.escape(got["prompt"])}</pre>')
                      + '<div class="sub">시험 때 받은 답</div>' + 답글(got['answer']) + 파일그림(got) + 뒤그림(got['뒤']))
-        parts.append(행(f'{"" if final else "보낸 " if take else "보낼 "}부탁 {html.escape(key)}', body))
+        parts.append(행('Codex에 보내는 글' if final else f'{"보낸 " if take else "보낼 "}부탁 {html.escape(key)}', body))
     if take and codex and (Path(take) / '보냄.json').exists():
         parts.append(행('Codex가 준 답', f'<div class="anscap">{답글(답찾기(codex, take))}</div>'))
     for r in seg['rows'] if idx is not None and not take else []:
@@ -419,7 +418,7 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
 
 def 표밖구간(name, lines, why):
     """대본에만 있는 구간 — 단계표 밖 장면. 까닭(why — 표의 「> 표 밖 <구간>: …」 줄)은 제작 사정이라 싣지 않고 말만 싣는다(사용자 2026-12-09 「장, 대본만」)."""
-    return (f'<div class="seg" id="{name}"><h4>{name} <span class="scr">단계표 밖</span></h4>'
+    return (f'<div class="seg" id="{name}"><h4><span class="scr">단계표 밖</span></h4>'
             + 대본그림(lines) + VOTE.format(n=name) + '</div>')
 
 
@@ -465,7 +464,7 @@ def 사진편(folder, script):
         figs = ''.join(f'<figure class="wide"><img src="data:image/{"png" if n.endswith(".png") else "jpeg"};base64,'
                        f'{base64.b64encode((folder / n).read_bytes()).decode()}" onclick="this.classList.toggle(\'big\')">'
                        f'<figcaption>{html.escape(n)}</figcaption></figure>' for n in shots)
-        out.append(f'<h3>{html.escape(head)}</h3><div class="seg" id="{sid}"><h4>{sid} <span class="scr">실제 화면 사진</span></h4>'
+        out.append(f'<h3>{html.escape(head)}</h3><div class="seg" id="{sid}"><h4><span class="scr">실제 화면 사진</span></h4>'
                    + (행('화면', figs) if figs else '') + 대본그림(cues) + VOTE.format(n=sid) + '</div>')
     return ''.join(out)
 
@@ -493,13 +492,11 @@ figure img:hover{transform:translateY(-2px)}
 figure img.big{position:fixed;left:2vw;top:2vh;width:96vw;height:96vh;object-fit:contain;background:rgba(15,23,42,.9);border:0;border-radius:0;box-shadow:none;transform:none;z-index:9;cursor:zoom-out}
 figcaption{font-size:12.5px;color:var(--muted);margin-top:6px}
 figure.wide{display:block;width:100%;margin:12px 0 0}
-table.script{width:100%;margin:8px 0 12px;border:0;border-radius:0;background:transparent}
-table.script th{font-size:12.5px;color:var(--muted);background:transparent;border-bottom:1px solid var(--line);padding:6px 10px}
-table.script td{border-bottom:1px solid #f0f1f5;padding:12px 10px;vertical-align:top} .cid{font-family:var(--mono);font-size:11.5px;color:#9ca3af;white-space:nowrap}
-.line{font-size:16.5px;line-height:1.8;color:var(--ink);width:62%} .op{font-size:13px;color:var(--muted)}
+div.script{margin:10px 0 12px}
+.script .line{font-size:16.5px;line-height:1.85;color:var(--ink);margin:0 0 12px}
 .anscap pre{max-height:360px;overflow:auto}
 iframe.shot{width:100%;height:580px;border:1px solid var(--line);border-radius:var(--radius-s);background:#fff}
-@media (max-width:760px){body{padding:36px 16px 72px}.row{grid-template-columns:1fr;gap:4px}figure{width:100%}.line{width:auto}}
+@media (max-width:760px){body{padding:36px 16px 72px}.row{grid-template-columns:1fr;gap:4px}figure{width:100%}}
 """
 
 
@@ -645,6 +642,10 @@ def 자가시험():
             doc = 만들기(tmp / 'e.html', [(ep, trial)], {}, None, '자가시험', {ep.name: sc})
             hit = sum(f'자가시험 말 {s} 입니다.' in doc for s in names)
             leak = [w for w in ('시험 때', '지금 글과', '판단해 주실 곳', '시험 기록:') if w in doc]
+            # 큐 번호 · 조작 칸 · 구간 이름(제작 메모 — 공통 C-5)도 대본 편에 보이지 않는다(구간 이름은 의견 복사의 자리 표시에만)
+            leak += [w for s in names for w in (f'조작 {s}', f'<h4>{s} ') if w in doc]
+            leak += [w for w in re.findall(r'>부탁 [^<]+<', doc)]
+            leak += [c for c in re.findall(r'(?m)^\| (\S+) \| 자가시험 말', 지은대본(names)) if c in doc]
             ok += hit == len(names) and not leak or print(f'⑤ 실패: 대본의 말이 {hit}/{len(names)}구간에 실림 · 대본 편에 실린 시험 정보 {leak}') or 0
             sc.write_text(지은대본(names[:-1]), encoding='utf-8', newline='')
             try:
