@@ -45,10 +45,14 @@ EXTRACT = [('01', ('run',)), ('02', ('ask', 'LOOK', NEW)), ('03', ('ask', 'CHOOS
            ('08', ('ask', 'PREVENT', GO)), ('08', ('run', 'extract', 'PM-02'))]
 LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'LINK', GO)), ('04', ('run', 'link')),
         ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')), ('06', ('ask', 'REVIEW', GO)), ('06', ('say', 'verdicts_load.txt', GO)), ('06', ('run', 'pick')),
-        ('07', ('ask', 'SHAPE', GO)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask'))]
+        ('07', ('ask', 'SHAPE', GO)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask')),
+        # 강사가 질문 결과를 맞는 답과 견줘 보고 틀린 답을 짚어 고쳐 달라는 말(가이드 09 「틀린 답은 … 그 기능만 고친다」) — 결과마다 달라 시험이 멈추고 기다린다
+        ('09', ('say', 'ask_fix.txt', GO)), ('09', ('run', 'load')), ('09', ('run', 'ask'))]
 UPDATE = [('01', ('run',)), ('02', ('env',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUERY')), ('03', ('run', 'diff')), ('03', ('ask', 'FIND', NEW)), ('03', ('run', 'changed')),
           ('03', ('run', 'reextract')), ('04', ('run', 'pick')), ('04', ('say', 'verdicts_update.txt', GO)), ('04', ('ask', 'KEEP', GO)), ('04', ('run', 'load')),
-          ('05', ('ask', 'AGAIN', GO)), ('05', ('run', 'ask'))]
+          ('05', ('ask', 'AGAIN', GO)), ('05', ('run', 'ask')),
+          # 강사가 다시 물은 결과를 보고 지난 기준이 섞였거나 그대로인 지식이 새로 생긴 것을 짚어 고쳐 달라는 말 — 결과마다 달라 시험이 멈추고 기다린다
+          ('05', ('say', 'again_fix.txt', GO)), ('05', ('run', 'load')), ('05', ('run', 'ask'))]
 # 실전반 덧붙임 — 통합반 길이 끝난 자리에서 덧붙임 ZIP을 풀어 합치고('unzip') 그 단계의 부탁 · 명령을 잇는다(가이드 덧붙임 절과 같은 차례)
 PATHS = {
     ('extract', '통합반'): (L.EXTRACT_FOLDER, EXTRACT),
