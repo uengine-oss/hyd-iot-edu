@@ -11,7 +11,7 @@
       "이름": "2회차 01편 · 클래스와 인스턴스",
       "대본": "workspace/…/01_이론_클래스와인스턴스.md",           # 지금 판(작업 트리)
       "옛대본": "refs/heads/workspace:workspace/…/01_….md",      # git 판(ref:경로) 또는 파일 경로
-      "꼴": "새로" | "고침" | "나란히" | "문장",  # 새로: 새 낭독을 본문으로 · 옛 낭독은 접어 둠 / 고침: 낱말 단위 전후(지운 말 · 넣은 말) / 나란히: 왼쪽 옛 판 · 오른쪽 새 판을 두 줄로 두고 바뀐 문장만 칠함(고친 곳이 많아 낱말 전후가 읽히지 않을 때) / 문장: 이미 한 번 본 판 뒤에 손질한 곳만 — 바뀐 문장마다 전 · 후와 바로 앞 · 뒤 문장, 바뀐 장만(화면만 바뀐 장은 옛 · 새 화면, 낭독만 바뀐 장의 화면은 접어 둠)
+      "꼴": "새로" | "고침" | "나란히" | "문장",  # 새로: 확인 페이지 — 장 그림과 그 장의 낭독만(공통 C-5 · 대본 길 10, 옛 판 · 접는 칸 없음) / 고침: 낱말 단위 전후(지운 말 · 넣은 말) / 나란히: 왼쪽 옛 판 · 오른쪽 새 판을 두 줄로 두고 바뀐 문장만 칠함(고친 곳이 많아 낱말 전후가 읽히지 않을 때) / 문장: 이미 한 번 본 판 뒤에 손질한 곳만 — 바뀐 문장마다 전 · 후와 바로 앞 · 뒤 문장, 바뀐 장만(화면만 바뀐 장은 옛 · 새 화면, 낭독만 바뀐 장의 화면은 접어 둠)
       "옛이름": "astra 판", "새이름": "최종판",  # 나란히 꼴의 두 줄 머리(없으면 옛 판 · 새 판)
       "새그림": "작업/…/렌더/새판",   # 새 판 장 그림 폴더(s-NN.png)
       "옛그림": "workspace/…/슬라이드/통합반_02일차",  # 옛 판 장 그림 폴더(화면이 바뀐 장만 옛 그림을 함께 보인다)
@@ -208,7 +208,6 @@ def section(sec):
     mode, changed_screens = sec.get('꼴', '새로'), set(sec.get('화면바뀐장', []))
     deck = (deck_words(read_src(sec['옛덱'])), deck_words(read_src(sec['새덱']))) if sec.get('옛덱') and sec.get('새덱') else None
     parts, n_shown = [f'<section><h2 class="sec">{E(sec["이름"])}</h2>'], 0
-    whole = []
     for n in sorted(k for k in new if lo <= k <= hi):
         title, paras, n_end = new[n]
         on = old_no(n, sec)
@@ -286,17 +285,12 @@ def section(sec):
             parts.append(f'<div class="two pair">{heads}{rows}</div>')
         elif mode == '새로' or rewritten:
             parts.append('<div class="say">' + ''.join(f'<p>{E(p)}</p>' for p in paras) + '</div>')
-            if op:
-                parts.append('<details><summary>옛 판 낭독 보기</summary><div class="old">' + ''.join(f'<p>{E(p)}</p>' for p in op) + '</div></details>')
         else:
             if same_text:
                 parts.append('<div class="say">' + ''.join(f'<p>{E(p)}</p>' for p in paras) + '</div>')
             else:
                 parts.append('<div class="say">' + ''.join(f'<p>{x}</p>' for x in words_diff('\n\n'.join(op), '\n\n'.join(paras)).split('\n\n')) + '</div>')
         parts.append('</article>')
-        whole.append(f'<h4>{label}장</h4>' + ''.join(f'<p>{E(p)}</p>' for p in paras))
-    if mode == '새로':
-        parts.insert(1, '<details class="whole"><summary>이 편을 그림 없이 처음부터 끝까지 이어 읽기</summary>' + ''.join(whole) + '</details>')
     parts.append('</section>')
     return '\n'.join(parts), n_shown
 
