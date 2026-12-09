@@ -53,24 +53,43 @@ def quotes(rows):
     return out
 
 
-def reviews(rows):
-    """판정 표에서 지금도 쓰는 판정 — 판정할 때 본 내용(내용 칸)이 지금 그 줄의 내용과 같은 것만. 다시 뽑아 내용이 바뀐 줄의 지난 판정은
-    지난 글에 내린 것이라 쓰지 않는다(그 줄은 다시 판정한다). 줄 이름(SOP:항목:순서)은 다시 뽑으면 다른 글을 가리킬 수 있어서다."""
+def judged(rows):
+    """판정 표의 판정마다 (판정, 쓰지 않는 까닭 — 쓰면 빈 글). 지금 SOP 줄에 없는 줄의 판정은 뺀다.
+    판정은 그 줄의 내용을 근거 문장에 비춰 내린 것이라 둘 다 그대로일 때만 쓴다 — 판정할 때 본 내용(내용 칸)이 지금 그 줄의 내용과 같고,
+    판정의 근거 문장이 지금 그 줄의 원문(그 줄의 문서 · 판)에 글자 그대로 있어야 한다. 다시 뽑아 내용이 바뀐 줄, 매뉴얼이 고쳐져 근거 문장이
+    원문에서 사라진 줄의 지난 판정은 지난 글에 내린 것이라 쓰지 않고 그 줄을 다시 판정한다. 줄 이름(SOP:항목:순서)은 다시 뽑으면 다른 글을
+    가리킬 수 있고, 뽑은 내용이 글자까지 같아도 고친 판의 원문은 다른 것을 말할 수 있어서다."""
     if not REVIEW.exists():
         return []
-    now = {r['줄']: r['내용'] for r in rows}
-    return [v for _, v in D.table(REVIEW, ('줄', '판정', '내용')) if now.get(v['줄']) == v['내용']]
+    now = {r['줄']: r for r in rows}
+    files = {(d['문서_번호'], d['판']): d['파일'] for d in D.document_list()}
+    texts, out = {}, []
+    for _, v in D.table(REVIEW, ('줄', '판정', '내용')):
+        row = now.get(v['줄'])
+        if row is None:
+            continue
+        key = (row.get('문서_번호', ''), row.get('판', ''))
+        if key not in texts:
+            texts[key] = D.document_text(files[key]) if key in files else ''
+        evidence = (v.get('근거_문장') or '').strip()
+        if v['내용'] != row['내용']:
+            why = f'판정 때 본 내용 「{v["내용"]}」 → 지금 「{row["내용"]}」'
+        elif texts[key] and D.quoted(evidence, texts[key]) is False:
+            why = f'판정의 근거 문장 「{evidence}」이 지금 원문({key[0]} {key[1]}판)에 없어요'
+        else:
+            why = ''
+        out.append((v, why))
+    return out
+
+
+def reviews(rows):
+    """판정 표에서 지금도 쓰는 판정(judged가 까닭 없이 둔 것)."""
+    return [v for v, why in judged(rows) if not why]
 
 
 def stale_reviews(rows):
-    """판정 표에 있지만 지금 그 줄의 내용과 달라 쓰지 않는 판정 — [(줄, 판정 때 본 내용, 지금 내용)]. 화면에 보여, 다시 판정할 줄이나
-    내용을 옮겨 적지 않은 판정을 놓치지 않게 한다."""
-    if not REVIEW.exists():
-        return []
-    now = {r['줄']: r['내용'] for r in rows}
-    used = {v['줄'] for v in reviews(rows)}
-    found = {v['줄']: v['내용'] for _, v in D.table(REVIEW, ('줄', '판정', '내용')) if v['줄'] in now and v['줄'] not in used}
-    return [(line, found[line], now[line]) for line in sorted(found)]
+    """판정 표에 있지만 쓰지 않는 판정 — [(줄, 까닭)]. 화면에 보여, 다시 판정할 줄이나 내용을 옮겨 적지 않은 판정을 놓치지 않게 한다."""
+    return sorted((v['줄'], why) for v, why in judged(rows) if why)
 
 
 def links_now():
@@ -179,8 +198,8 @@ def pick(_):
               block('table', columns=['줄', '내용', '근거 문장', '고른 까닭'] + (['판정', '고친 내용'] if done else []), rows=table_rows)]
     stale = stale_reviews(rows)
     if stale:
-        blocks.append(block('problems', tone='info', title=f'판정 표에 있지만 쓰지 않은 판정 {len(stale)}개 — 판정할 때 본 내용과 지금 그 줄의 내용이 달라요. 지금 내용으로 다시 판정합니다',
-                            items=[(line, f'판정 때 「{then}」 → 지금 「{now}」') for line, then, now in stale]))
+        blocks.append(block('problems', tone='info', title=f'판정 표에 있지만 쓰지 않은 판정 {len(stale)}개 — 판정한 뒤 그 줄의 내용이나 원문이 바뀌었어요. 지금 내용과 원문으로 다시 판정합니다',
+                            items=stale))
     return '사람이 볼 줄 고르기', blocks
 
 
