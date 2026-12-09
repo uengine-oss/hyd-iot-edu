@@ -238,7 +238,8 @@ def compare(case, cards, results, forecast, overrides, folder=None):
                           items=[(T.short(path), '견줄 성과 표가 비어 있어 --set으로 준 값을 쓸 곳이 없습니다 — 견줄 성과를 먼저 적습니다')])]
         return []
     values = M.business(folder)
-    problems, notes, money, other, counted = [], [], [], [], {}
+    rows, problems = T.unreadable(rows, T.short(path))      # 칸 수가 맞지 않아 읽지 못한 줄 — 짐작한 값으로 견주지 않는다
+    notes, money, other, counted = [], [], [], {}
     for line, r in rows:
         at = f'{T.short(path)}:{line}'
         notes += [(at, said) for said in r['_꼴']]      # 따옴표 없이 쉼표를 적어 칸을 이어 읽은 줄 — 어떻게 읽었는지 보인다(조용히 넘기면 환산값이 틀린 채 순위가 선다)

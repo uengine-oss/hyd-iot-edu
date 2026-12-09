@@ -9,6 +9,8 @@ app/features/ · data/의 CSV를 읽는다. 맨 윗줄 #은 그 파일에 무엇
   == · ≥ · ≤ · ≠로 써도, 값에 따옴표나 단위(h · 시간 · ℃)를 붙여도 같은 뜻으로 읽는다.
 - 결정표 한 칸에 값을 여럿 적은 것(「원격 수동, 현장 제어」)은 「그 가운데 하나」(또는)로, 「-」는 그 입력이 무엇이든 상관없다는 뜻으로 읽는다.
 - 따옴표 없이 쉼표가 든 글 칸(조건 · 상황 · 근거 문장)은 판정 · 운전 모드 칸을 기준으로 칸이 밀리지 않게 이어 읽는다.
+  맨 끝 글 칸(근거 문장 · 까닭)은 쉼표 뒤가 띄어 쓰였거나 숫자 사이의 천 단위 쉼표일 때만 글 속 쉼표로 보고 이어 읽는다. 띄어 쓰지 않은 값이
+  넘치는 줄(칸을 새로 더하고 칸 이름 줄에는 적지 않았거나, 칸 사이에 쉼표가 하나 더 든 줄)은 넣을 수 없는 줄로 알린다.
 - 수 칸(감점액 · 시간 · 유온 · 환산값)에 천 단위 쉼표를 따옴표 없이 적어 칸이 갈린 것(「200,000」이 「200」과 「000」으로)은 한 수로 이어 읽는다.
 그 밖에 뜻이 둘로 읽히거나 표끼리 어긋나는 것(같은 결정 · 같은 규칙이 두 줄, 결정의 입력 데이터에 없는 입력을 보는 규칙, 0 이하의 감점액)은
 짐작으로 읽지 않고 넣을 수 없는 줄로 알린다 — 판정은 넣을 수 없는 줄이 하나도 없을 때만 한다.
@@ -82,7 +84,9 @@ def read(path, columns, optional=(), realign=(), tail=None, numbers=()):
     """CSV 하나 → [(줄 번호, {칸: 값})]. 파일이 없거나 칸 이름이 다르면 그 자리를 들고 멈춘다. optional은 맨 뒤에 있어도 되는 칸(없으면 빈 값).
     따옴표 없이 쉼표가 든 글 칸 때문에 칸 수가 많은 줄은 뜻으로 바로잡는다 — realign [(글 칸, 기준 칸, 기준 칸에 올 수 있는 값)]은
     기준 칸이 그 값이 될 때까지 글 칸을 이어 붙이고, numbers [수 칸]은 천 단위 쉼표에서 갈린 수(「1」 · 「667원/개」)를 한 수로 잇고,
-    그래도 남는 칸은 tail 칸(없으면 맨 끝 칸)의 글로 이어 읽는다. 읽은 꼴은 줄 값의 '_꼴'에 남긴다 — 부르는 쪽은 그 말을 「알아 둘 것」으로 보인다.
+    그래도 남는 칸은 글 속 쉼표가 분명할 때만(쉼표 뒤가 띄어 쓰였거나 숫자 사이 천 단위 쉼표) tail 칸(없으면 맨 끝 칸)의 글로 이어 읽는다.
+    그렇지 않은 줄은 짐작으로 읽지 않고 줄 값에 '_못읽음'(까닭)만 남긴다 — 부르는 쪽은 unreadable로 떼어 넣을 수 없는 줄로 알린다.
+    읽은 꼴은 줄 값의 '_꼴'에 남긴다 — 부르는 쪽은 그 말을 「알아 둘 것」으로 보인다.
     줄 끝에 쉼표를 더 찍어 칸 수보다 많아진 빈 칸은 담긴 글이 없으니 그냥 뺀다(알리지 않는다)."""
     path = Path(path)
     if not path.exists():
@@ -133,18 +137,27 @@ def read(path, columns, optional=(), realign=(), tail=None, numbers=()):
                 number_said = values[at].strip()
                 said.append(f'{name} 칸의 수 「{number_said}」{josa(number_said, "을를")} 따옴표 없이 적어 쉼표에서 칸이 갈렸습니다 — 천 단위 쉼표로 보고 '
                             '한 수로 이어 읽었습니다. 그 칸을 큰따옴표로 감싸거나 쉼표 없이 적으면 표 편집기에서도 칸이 맞습니다')
-        if len(values) > len(columns):      # 남은 쉼표는 tail 칸(근거 문장 같은 뒤쪽 글 칸)의 글로 이어 읽는다
+        if len(values) > len(columns):      # 남은 쉼표 — tail 칸(근거 문장 같은 뒤쪽 글 칸)의 글 속 쉼표가 분명할 때만 그 칸의 글로 이어 읽는다
             at_tail, extra = (columns.index(tail) if tail in columns else len(columns) - 1), len(values) - len(columns)
             pieces = values[at_tail:at_tail + extra + 1]
+            prose = all(piece.strip() and (piece[:1].isspace() or (before.rstrip()[-1:].isdigit() and THOUSANDS_TAIL.match(piece)))
+                        for before, piece in zip(pieces, pieces[1:]))      # 글 속 쉼표는 뒤가 띄어 쓰이고, 칸을 가르는 쉼표는 다음 값이 바로 붙는다
+            if not prose:      # 띄어 쓰지 않은 값이 넘친다 — 칸을 더하고 칸 이름 줄에는 적지 않았거나 칸 사이에 쉼표가 하나 더 든 줄이다. 짐작으로 읽지 않는다
+                rows.append((line, {'_못읽음': f'칸이 칸 이름 줄보다 {extra}개 많습니다(칸 이름 {len(columns)}개 · 이 줄 {len(values)}개) — '
+                                                 '칸을 새로 더하고 맨 윗줄 칸 이름 줄에는 적지 않았거나, 칸 사이에 쉼표가 하나 더 들어간 줄입니다. '
+                                                 '글에 쉼표가 들었으면 그 칸을 큰따옴표로 감쌉니다', '_꼴': said}))
+                continue
             values = values[:at_tail] + [','.join(pieces)] + values[at_tail + extra + 1:]
-            if all(p.strip() for p in pieces):
-                said.append(f'{columns[at_tail]} 칸의 글에 따옴표 없이 쉼표가 있어 한 칸으로 이어 읽었습니다')
-            else:      # 이어 붙일 토막에 빈 칸이 끼었다 — 글 속 쉼표가 아니라 칸 사이에 쉼표가 하나 더 들어가 뒤 칸이 밀린 줄이다(「,,,허용,,」처럼)
-                said.append(f'칸이 칸 이름 줄보다 {extra}개 많습니다 — 칸 사이에 쉼표가 더 들어가 뒤쪽 칸이 밀렸을 수 있습니다. '
-                            f'넘친 칸은 {columns[at_tail]} 칸에 이어 읽었습니다')
+            said.append(f'{columns[at_tail]} 칸의 글에 따옴표 없이 쉼표가 있어 한 칸으로 이어 읽었습니다')
         values = values + [''] * (len(columns) - len(values))
         rows.append((line, {**{c: '' for c in optional}, **{c: v.strip() for c, v in zip(columns, values)}, '_꼴': said}))
     return rows
+
+
+def unreadable(rows, where):
+    """read가 짐작으로 읽지 않은 줄을 떼어 낸다 → (읽은 줄, 넣을 수 없는 줄 [(파일:줄, 까닭)])."""
+    return ([(line, r) for line, r in rows if '_못읽음' not in r],
+            [(f'{where}:{line}', r['_못읽음']) for line, r in rows if '_못읽음' in r])
 
 
 def number(text):
@@ -276,6 +289,9 @@ def load_criteria(folder):
               for name, cols in COLUMNS.items()}
     at = lambda name, line: f'{short(folder / name)}:{line}'
     problems, seen = [], {}
+    for name in tables:      # 칸 수가 맞지 않아 읽지 못한 줄 — 짐작한 값으로 판정하지 않는다
+        tables[name], bad = unreadable(tables[name], short(folder / name))
+        problems += bad
     notes = [(at(name, line), said) for name, rows in tables.items() for line, r in rows for said in r['_꼴']]
     numbered = {}
     for line, r in tables['expected_cases.csv']:
@@ -392,7 +408,9 @@ def first(card, slot):
 
 def plant_components():
     """받은 설비 자료의 구성 요소 표 → {구성 요소 이름: [설비 코드 …]}."""
-    rows = read(DATA / 'plant' / 'components.csv', ['설비코드', '계통', '구성요소', '교체부품'])
+    rows, bad = unreadable(read(DATA / 'plant' / 'components.csv', ['설비코드', '계통', '구성요소', '교체부품']), short(DATA / 'plant' / 'components.csv'))
+    if bad:
+        raise Stop(f'{bad[0][0]} {bad[0][1]}')
     out = {}
     for _, r in rows:
         out.setdefault(r['구성요소'], set()).add(r['설비코드'])

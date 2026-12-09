@@ -229,6 +229,11 @@ def lab05(out):
     put(f / 'app/features/expected_cases.csv', cases.replace(fourth, shifted))
     stray = run(f, out=out, label='05_2_쉼표하나더', code=1)
     assert '칸이 칸 이름 줄보다 1개 많습니다' in stray and '따옴표 없이 쉼표가 있어 한 칸으로' not in stray and '넣을 수 없는 줄' in stray, ('05_2 쉼표 하나 더', stray[:1500])
+    # 칸을 새로 더하고 칸 이름 줄에는 적지 않은 답안지(v22 06 실전반 시험에서 Codex가 예상_유온 값 50을 줄 끝에만 붙였다) — 띄어 쓰지 않은 값이 넘친 줄이라
+    # 근거 문장 속 쉼표로 짐작하지 않고 넣을 수 없는 줄로 알린다(예전 판은 50을 근거 문장에 이어 붙여 예상 유온을 모르는 것으로 읽었다)
+    put(f / 'app/features/expected_cases.csv', ''.join(l + (',50' if l[:1].isdigit() else '') + '\n' for l in cases.splitlines()))
+    added = run(f, out=out, label='05_2_칸이름없이더한칸', code=1)
+    assert '칸이 칸 이름 줄보다 1개 많습니다' in added and '한 칸으로 이어' not in added and '넣을 수 없는 줄' in added, ('05_2 칸 이름 없이 더한 칸', added[:1500])
     put(f / 'app/features/expected_cases.csv', cases)
     decisions = (f / 'app/features/decisions.csv').read_text(encoding='utf-8')
     put(f / 'app/features/decisions.csv', unique(decisions))
@@ -464,6 +469,11 @@ def lab06(out):
         put(features / 'compare_measures.csv', meas + csv_rows(rows))
         text = run(f, out=out, label=f'06_점검_{label}', code=1)
         assert said in text and '견주지 않았어요' in text and not ranking(text), (label, text[-1200:])
+    # 칸 사이에 쉼표가 하나 더 든 견줄 성과 줄 — 까닭 칸의 글 속 쉼표로 짐작하지 않고 셀 수 없는 줄로 알리고 견주지 않는다
+    m = REF.MEASURES[0]
+    put(features / 'compare_measures.csv', meas + f'{m[0]},{m[1]},{m[2]},,1667,시험\n' + csv_rows(REF.MEASURES[1:]))
+    text = run(f, out=out, label='06_점검_쉼표하나더', code=1)
+    assert '칸이 칸 이름 줄보다 1개 많습니다' in text and '견주지 않았어요' in text and not ranking(text), ('쉼표 하나 더', text[-1200:])
     put(features / 'compare_measures.csv', meas + csv_rows(REF.MEASURES))
 
 
