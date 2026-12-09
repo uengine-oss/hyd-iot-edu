@@ -376,7 +376,8 @@ python run.py changed      바뀐 곳 찾기 — app/features/changed.cypher의 
                            돌려줄 칸에 SOP(SOP 번호)가 있어야 다시 뽑을 SOP를 안다 → output/changed.json
 python run.py reextract    걸린 SOP가 든 조각만 새 판에서 앞 편 기능(app/features/의 chunks · extract)으로 다시 뽑는다 — 조각은 모두 넘기고,
                            걸린 SOP가 든 조각만 뽑게 '뽑음': True, 나머지는 '뽑음': False(목차 · 같이 읽을 절로만 쓴다)를 붙인다.
-                           바뀌지 않은 조각에서 온 줄은 어느 판에서 왔는지만 새 판으로 고쳐 적는다 → output/sop_rows.csv. 그 뒤 pick은 새로 뽑힌 줄만 넘긴다
+                           다시 뽑은 줄 가운데 근거 문장이 바뀐 절에 든 줄만 지난 줄 대신 넣고, 그대로인 절에서 온 줄은 지난 판 줄을
+                           그대로 두고 어느 판에서 왔는지만 새 판으로 고쳐 적는다 → output/sop_rows.csv. 그 뒤 pick은 바꿔 넣은 줄만 넘긴다
 """
 UPDATE_TEMPLATES = {'changed.cypher': '// 바뀐 절에서 온 지식을 찾는 쿼리 하나 — 넘기는 값과 돌려줄 칸은 run.py 맨 위 설명 · 쿼리 끝은 ;\n'}
 

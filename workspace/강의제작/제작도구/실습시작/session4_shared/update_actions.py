@@ -1,6 +1,6 @@
 """고친 매뉴얼의 바뀐 절만 출처로 찾아 다시 넣기 — 두 판 견주기 · 바뀐 곳 찾기 쿼리 실행 · 걸린 조각만 다시 뽑기를 더한다. 미리 만들어 둔 코드 — 고치지 않는다.
 
-두 판을 절마다 견주는 일과 걸린 조각을 앞 편 기능으로 다시 뽑는 실행은 누가 해도 같아서 여기서 한다. 무엇을 찾을지(바뀐 곳 찾기 쿼리)와
+두 판을 절마다 견주는 일과 걸린 조각을 앞 편 기능으로 다시 뽑아 바뀐 절에서 온 줄만 바꿔 넣는 실행은 누가 해도 같아서 여기서 한다. 무엇을 찾을지(바뀐 곳 찾기 쿼리)와
 지난 지식을 어떻게 둘지(넣는 기능)는 app/features/에서 정한다.
 """
 from collections import OrderedDict
@@ -88,7 +88,7 @@ def reextract(_):
     sops = hit.get('sops') or []
     if not sops:
         return '걸린 조각만 다시 뽑기', [lead('다시 뽑을 SOP가 없어요 — 먼저 python run.py changed로 바뀐 곳을 찾습니다', 'info')]
-    old_rows = LA.current_rows()
+    old_rows = [r for _, r in D.table(LA.EXTRACTED)]      # 견줄 바탕은 그래프에 넣어 둔 줄(앞 편 결과) — 다시 돌려도 같은 바탕에서 시작한다
     chunks = EX.chunks_now(tuple(changes))
     # 조각은 모두 넘기고 그 SOP 번호가 나오는 조각에만 뽑음을 표시한다 — 나머지 조각은 목차와 같이 읽을 절(회복 판정 같은)로 쓰인다
     picked = [dict(c, 뽑음=any(s in str(c['글']) for s in sops)) for c in chunks]
@@ -103,26 +103,66 @@ def reextract(_):
         r['순서'] = str(r.get('순서') or '').strip()
     fresh = [r for r in EX.numbered(fresh) if r['SOP'] in sops]
     new_rev = {doc: c['new_rev'] for doc, c in changes.items()}
+    files = {(d['문서_번호'], d['판']): d['파일'] for d in D.document_list()}
+    texts = {}
+
+    def from_changed(r):
+        """근거 문장이 바뀐 절에 드는 줄인가 — 그 줄의 문서 · 판을 절마다 나눠 근거 문장이 글자 그대로 든 절을 찾는다."""
+        c = changes.get(r.get('문서_번호'))
+        key = (r.get('문서_번호', ''), r.get('판', ''))
+        if not c or not str(r.get('근거_문장') or '').strip():
+            return False
+        if key not in texts:
+            texts[key] = D.sections(D.document_text(files[key])) if key in files else []
+        return any(D.quoted(r['근거_문장'], title + '\n' + body) for title, body in texts[key] if title in c['sections'])
+
+    # 다시 뽑은 SOP에서 바꾸는 것은 바뀐 절에서 온 줄뿐이다 — 그대로인 절에서 온 줄은 지난 판 줄(과 그 판정)을 그대로 둔다.
+    # LLM은 같은 문장도 뽑을 때마다 말을 조금씩 달리 적어서, SOP를 통째로 바꾸면 매뉴얼이 바뀌지 않은 줄까지 글이 달라지고 판정을 다시 하게 된다.
+    touched = [r for r in old_rows if r.get('문서_번호') in new_rev and r['SOP'] in sops]
+    leaving = [r for r in touched if from_changed(r)]
+    leaving_ids = {r['줄'] for r in leaving}
     kept = []
     for r in old_rows:
-        if r.get('문서_번호') in new_rev and r['SOP'] in sops:
+        if r['줄'] in leaving_ids:
             continue
         if r.get('문서_번호') in new_rev:
-            r = dict(r, 판=new_rev[r['문서_번호']])      # 바뀌지 않은 조각에서 온 줄은 어느 판에서 왔는지만 새 판으로
+            r = dict(r, 판=new_rev[r['문서_번호']])      # 그대로인 절에서 온 줄은 어느 판에서 왔는지만 새 판으로
         kept.append(r)
-    D.write_table(EX.ROWS_FILE, EX.FIRST, kept + fresh)
-    D.write_json(FRESH, [r['줄'] for r in fresh])
-    before = {r['줄']: r.get('내용', '') for r in old_rows}
-    differ = sum(1 for r in fresh if before.get(r['줄']) != r['내용'])
-    blocks = [lead(f'다시 뽑은 SOP {len(sops)}개({", ".join(sops)}) · 줄 {len(fresh)}개 가운데 지난 판과 다른 줄 {differ}개', 'ok',
-                   ['나머지 SOP의 줄은 내용을 그대로 두고 판만 새 판으로 바꿨어요', asker.summary(), '뽑은 줄은 output/sop_rows.csv에 적었어요'])]
+    coming = [r for r in fresh if from_changed(r)]
+    taken = {r['줄'] for r in kept}
+    last = {}
+    for r in kept:
+        try:
+            last[(r['SOP'], r['항목'])] = max(last.get((r['SOP'], r['항목']), 0), int(r['줄'].rsplit(':', 1)[1]))
+        except ValueError:
+            pass
+    for r in coming:      # 남는 줄과 이름(SOP:항목:번호)이 겹치면 그 항목의 끝 번호 뒤로 — 남는 줄의 판정이 이 줄에 붙지 않게
+        if r['줄'] in taken:
+            n = last.get((r['SOP'], r['항목']), 0) + 1
+            last[(r['SOP'], r['항목'])] = n
+            r['줄'] = f'{r["SOP"]}:{r["항목"]}:{n}'
+        taken.add(r['줄'])
+    D.write_table(EX.ROWS_FILE, EX.FIRST, kept + coming)
+    D.write_json(FRESH, [r['줄'] for r in coming])
+    staying = len(touched) - len(leaving)
+    blocks = [lead(f'다시 뽑은 SOP {len(sops)}개({", ".join(sops)}) — 바뀐 절에서 온 줄 {len(leaving)}개를 새로 뽑은 줄 {len(coming)}개로 바꿨어요',
+                   'ok' if coming else 'warn',
+                   [f'그대로인 절에서 온 줄 {staying}개와 나머지 SOP의 줄은 지난 판 그대로 두고 판만 새 판으로 적었어요(다시 뽑으면 같은 문장도 말이 조금씩 달라져서)',
+                    asker.summary(), '뽑은 줄은 output/sop_rows.csv에 적었어요'])]
+    if not coming:
+        blocks.append(lead('새로 뽑은 줄 가운데 근거 문장이 바뀐 절에 있는 줄이 없어요 — 바뀐 절의 지식이 뽑혔는지 뽑기 기능을 봅니다', 'warn'))
     for sop in sops:
+        old_by = {(r['항목'], r['줄'].rsplit(':', 1)[1]): r for r in leaving if r['SOP'] == sop}
         rows = []
-        for r in (r for r in fresh if r['SOP'] == sop):
-            old = before.get(r['줄'])
-            pair = [old, r['내용']] if old is None or old == r['내용'] else [{'diff': (old, r['내용']), 'side': 'old'}, {'diff': (old, r['내용']), 'side': 'new'}]
-            rows.append([r['줄'], pair[0] if pair[0] is not None else {'quiet': '없던 줄'}, pair[1], r['근거_문장'] or '—', {'same': old == r['내용']}])
-        blocks.append(block('table', title=f'{sop} — 지난 판과 새로 뽑은 것', columns=['줄', '지난 판', '새로 뽑은 것', '근거 문장', '같은가'], rows=rows))
+        for r in (r for r in coming if r['SOP'] == sop):
+            old = old_by.pop((r['항목'], r['줄'].rsplit(':', 1)[1]), None)
+            before = old['내용'] if old else None
+            pair = [before, r['내용']] if before is None or before == r['내용'] else [{'diff': (before, r['내용']), 'side': 'old'}, {'diff': (before, r['내용']), 'side': 'new'}]
+            rows.append([r['줄'], pair[0] if pair[0] is not None else {'quiet': '없던 줄'}, pair[1], r['근거_문장'] or '—'])
+        for old in old_by.values():
+            rows.append([old['줄'], old['내용'], {'quiet': '새 판에서 빠짐'}, old['근거_문장'] or '—'])
+        if rows:
+            blocks.append(block('table', title=f'{sop} — 바뀐 절에서 온 줄, 지난 판과 새로 뽑은 것', columns=['줄', '지난 판', '새로 뽑은 것', '근거 문장'], rows=rows))
     return '걸린 조각만 다시 뽑기', blocks
 
 
