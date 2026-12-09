@@ -1,8 +1,9 @@
 """판단 기능 만들기의 실행 — 경보 상황 하나로 후보를 고르고, 내가 만든 판정 기능(app/features/judge.py)을 부르고, 남은 후보를 원으로 견준다.
-미리 만들어 둔 코드 — 고치지 않는다. 맞는 답 시험은 내가 먼저 적은 맞는 답과 판정 기능의 답이 같은지만 보인다.
+이 파일은 고치지 않는다 — 판정 기능은 app/features/judge.py에 만든다. 답안지 채점은 내가 먼저 적은 답안지와 판정 기능의 답(판정, 감점이면 감점액까지)이 같은지만 보인다.
+조치 기준 표에 넣을 수 없는 줄이 있으면 판정 기능을 부르지 않는다 — 고친 뒤 다시 실행한다. 판정 기능이 낸 값이 파일 머리 「내는 것」의 꼴과 다르면 그 자리를 짚어 멈춘다.
 맞은 규칙 칸은 판정 기능이 낸 「결정 이름 규칙 번호」를 결정표에서 찾아 그 규칙의 조건과 판정을 읽은 말로 보인다(찾지 못하면 판정 기능이 적은 글 그대로).
 
-후보 고르기: 적용 대상에 경보 상황의 고장 유형이 든 SOP 가운데 완화 조치는 모두, 근본 조치는 없애는 원인에 진단된 원인이 들 때만(SOP 표의 칸으로).
+후보 고르기: 적용 대상에 경보 상황의 고장 유형이 든 SOP 가운데 완화 조치는 모두, 근본 조치는 없애는 원인에 진단된 원인이 들 때만(SOP에 적은 것으로).
 이름이 글자 그대로 같지 않고 그 이름을 담고 있으면 같은 것으로 읽고 「알아 둘 것」에 알리며, 후보에서 뺀 SOP는 까닭과 함께 보인다.
 """
 import importlib
@@ -16,7 +17,6 @@ from app.utils import forecast as FC
 from app.utils import money as M
 
 TITLE = '판단 기능 만들기'
-RECOVERY = 55      # 매뉴얼 8.6 — 조치 뒤 예측 유온이 이 값 이상이면 경보 해제에 실패할 수 있다
 MEASURE_COLS = ['성과', 'BSC_관점', '셈', '환산값', '까닭']
 
 
@@ -34,11 +34,19 @@ def case_of(folder=None):
 
 
 def criteria():
+    """조치 기준 표 넷 → 판정 기능에 넘길 꼴(judge.py 머리 「받는 것」): 결정 줄에는 읽은 Hit Policy(policy), 규칙 줄에는 읽은 조건(tests)과 수로 읽은 감점액."""
     tables, problems, notes = T.load_criteria(T.FEATURES)
     cards = {sop: {slot: T.first(card, slot) for slot in card} for sop, card in T.sop_cards(tables['sop_table.csv']).items()}
-    decisions = [r for _, r in tables['decisions.csv']]
-    rules = [r for _, r in tables['rules.csv']]      # 줄마다 읽은 조건(tests)이 들어 있다 — tables.load_criteria
+    decisions = [{k: r[k] for k in ('결정', '물음', '입력_데이터', '여러_규칙이_맞을_때', 'policy')} for _, r in tables['decisions.csv'] if '_at' in r]
+    rules = [{**{k: r[k] for k in ('결정', '규칙', '조건', '판정', '근거_문장', 'tests')}, '감점액': r['_won'] or 0} for _, r in tables['rules.csv']]
     return tables, problems, notes, cards, decisions, rules
+
+
+def not_loaded(problems, notes):
+    """넣을 수 없는 줄이 있을 때 — 판정 기능을 부르지 않고 그 자리들을 보인다(못 읽은 줄을 빼거나 읽은 조각만으로 판정하면 틀린 답이 맞아 보인다)."""
+    return ([block('lead', tone='stop', text=f'조치 기준 표에 넣을 수 없는 줄이 {len(problems)}곳 있어 판정하지 않았어요', sub='아래 자리를 고친 뒤 다시 실행합니다'),
+             block('problems', title='조치 기준 표에서 넣을 수 없는 줄', items=problems)]
+            + ([block('notes', items=notes)] if notes else []))
 
 
 def holds(text, name):
@@ -71,7 +79,7 @@ def candidates(cards, case):
                 notes.append((here, f'없애는 원인 「{card["없애는_원인"]}」에 진단된 원인 「{cause}」{T.josa(cause, "이가")} 들어 있어 같은 원인으로 읽었습니다'))
             picked.append((sop, f'근본 조치 — 없애는 원인이 진단된 원인({cause})과 같다'))
         else:
-            skipped.append((sop, f'완화_근본 칸이 「{kind or "비어 있음"}」이라 완화 조치인지 근본 조치인지 모른다'))
+            skipped.append((sop, f'완화_근본이 「{kind or "비어 있음"}」이라 완화 조치인지 근본 조치인지 모른다'))
     return picked, skipped, notes
 
 
@@ -87,14 +95,33 @@ def call_judge(sop, facts, decisions, rules):
         frame = [f for f in traceback.extract_tb(e.__traceback__) if 'features' in f.filename.replace('\\', '/')]
         at = f'app/features/judge.py:{frame[-1].lineno}' if frame else 'app/features/judge.py'
         return None, f'{at} — 판정 중 오류: {type(e).__name__}: {e}'
-    need = ['판정', '감점액', '맞은_규칙', '근거_문장', '까닭']
+    return result, contract(sop, result)
+
+
+def contract(sop, result):
+    """판정 기능이 낸 값이 파일 머리 「내는 것」의 꼴인지 — 어긋나면 알릴 말, 맞으면 빈 글. 꼴이 다른 값을 짐작으로 읽으면 감점이 0원이 되거나 순위에서 빠져도 모른다."""
+    at = f'app/features/judge.py — {sop}의 판정 결과에서'
     if not isinstance(result, dict):
-        return None, f'app/features/judge.py — 판정 기능은 조치 하나에 판정 하나를 dict로 내야 합니다(파일 머리 「내는 것」) — 지금 {type(result).__name__}'
-    missing = [k for k in need if k not in result]
+        return f'app/features/judge.py — 판정 기능은 조치 하나에 판정 하나를 dict로 내야 합니다(파일 머리 「내는 것」) — 지금 {type(result).__name__}'
+    missing = [k for k in ('판정', '감점액', '맞은_규칙', '근거_문장', '까닭') if k not in result]
     if missing:
-        return None, (f'app/features/judge.py — 판정 기능은 조치 하나에 판정 하나를 dict로 내야 합니다(파일 머리 「내는 것」). '
-                      f'빠진 칸: {" · ".join(missing)} / 받은 칸: {" · ".join(map(str, result))}')
-    return result, ''
+        return (f'app/features/judge.py — 판정 기능은 조치 하나에 판정 하나를 dict로 내야 합니다(파일 머리 「내는 것」). '
+                f'빠진 칸: {" · ".join(missing)} / 받은 칸: {" · ".join(map(str, result))}')
+    verdict, won = result['판정'], result['감점액']
+    if verdict not in T.ANSWERS:
+        return f'{at} 판정이 「{verdict}」입니다 — 판정은 {" · ".join(T.ANSWERS)} 가운데 하나를 그 글자 그대로 냅니다'
+    if isinstance(won, bool) or not isinstance(won, (int, float)):
+        return f'{at} 감점액이 수가 아닙니다(받은 값: {won!r}) — 감점액은 원 단위 수(200000처럼)로 냅니다'
+    if verdict == '감점' and not won > 0:
+        return f'{at} 판정이 감점인데 감점액이 {won:g}입니다 — 감점이면 맞은 감점 규칙의 감점액을 더한 0보다 큰 수를 냅니다'
+    if verdict != '감점' and won != 0:
+        return f'{at} 판정이 {verdict}인데 감점액이 {won:g}입니다 — 감점이 아니면 감점액은 0입니다'
+    names, sources = result['맞은_규칙'], result['근거_문장']
+    if not isinstance(names, (list, tuple)) or not isinstance(sources, (list, tuple)):
+        return f'{at} 맞은_규칙 · 근거_문장이 목록이 아닙니다 — 맞은 규칙마다 한 칸씩 목록으로 냅니다'
+    if len(names) != len(sources):
+        return f'{at} 맞은 규칙이 {len(names)}개인데 근거 문장이 {len(sources)}개입니다 — 맞은 규칙마다 그 규칙의 근거 문장을 같은 차례로 냅니다'
+    return ''
 
 
 def facts_for(sop, card, case, forecast):
@@ -108,8 +135,9 @@ def number_text(q):
     return f'{q:,.0f}' if float(q) == int(q) else f'{q:,.1f}'
 
 
-def joined(xs):
-    return ' / '.join(str(x) for x in xs) if isinstance(xs, (list, tuple)) else str(xs)
+def amount_text(q, calc):      # 셈이 센 양 — 개 · 원 · 시간은 수에 붙여(267개), ℃ · %는 띄어(6.5 ℃) 쓴다
+    unit = M.unit(calc)
+    return f'{number_text(q)}{"" if unit in ("개", "원", "시간") else " "}{unit}'
 
 
 def rule_said(names, rules):
@@ -120,27 +148,31 @@ def rule_said(names, rules):
     return [words.get(flat(n), str(n)) for n in names if str(n).strip()]
 
 
-def with_reason(cited, result):
-    """맞은 규칙 칸 — 맞은 규칙이 없거나 판정할 수 없음이면 판정 기능이 적은 까닭을 붙인다.
+def rules_cell(result, rules, sources=True):
+    """맞은 규칙 칸 — 규칙마다 그 조건과 판정을 읽은 말(sources면 그 아래 근거 문장). 맞은 규칙이 없거나 판정할 수 없음이면 판정 기능이 적은 까닭을 붙인다.
     판정할 수 없음은 맞은 규칙이 있어도(원격 자동이라 규칙 1은 맞았지만 예상 유온을 모름) 무엇을 몰랐는지가 답이라 까닭이 보여야 한다."""
+    said = rule_said(result['맞은_규칙'], rules)
     reason = str(result.get('까닭') or '').strip()
-    if reason and (not cited or str(result['판정']).startswith('판정할 수 없음')):
-        return f'{cited} · 까닭: {reason}' if cited else f'까닭: {reason}'
-    return cited
+    return {'rules': [(words, str(src) if sources else '') for words, src in zip(said, result['근거_문장'])],
+            'reason': reason if reason and (not said or result['판정'] == '판정할 수 없음') else ''}
+
+
+def verdict_text(result):
+    return result['판정'] + (f' {result["감점액"]:,.0f}원' if result['판정'] == '감점' else '')
 
 
 def show(overrides=None, folder=None):
     """경보 상황 하나로 후보를 고르고 판정한 뒤 남은 후보를 견준다 — folder는 경보 상황과 업무 값이 든 폴더(없으면 data/)."""
     case = case_of(folder)
     tables, problems, read_notes, cards, decisions, rules = criteria()
+    if problems:
+        return not_loaded(problems, read_notes)
     forecast, now = FC.forecast(case)
     blocks = []
-    head = (f'{case["설비코드"]} · {case["경보"]} · 진단된 원인 {case["진단된_원인"]} · {case["운전_모드"]} · '
-            f'팬 {case["지금_설정"]["팬_속도"]} %({case["팬100_연속_시간"]}시간째) · 부하 {case["지금_설정"]["펌프_부하"]} % · '
-            f'유온 {case["유온"]} ℃({case["유온_변화"]}) — 지금 설정 그대로면 평형 유온 {now} ℃')
-    blocks.append(block('lead', tone='info', text='경보 상황', sub=head))
-    if problems:
-        blocks.append(block('problems', title='조치 기준 표에서 넣을 수 없는 줄', items=problems))
+    facts = [('설비', case['설비코드']), ('경보', case['경보']), ('진단된 원인', case['진단된_원인']), ('운전 모드', case['운전_모드']),
+             ('팬', f'{case["지금_설정"]["팬_속도"]} %({case["팬100_연속_시간"]}시간째)'), ('부하', f'{case["지금_설정"]["펌프_부하"]} %'),
+             ('유온', f'{case["유온"]} ℃({case["유온_변화"]})'), ('지금 설정 그대로면', f'평형 유온 {now} ℃')]
+    blocks.append(block('lead', tone='info', text='경보 상황', facts=facts))
     if read_notes:
         blocks.append(block('notes', items=read_notes))
     picked, skipped, pick_notes = candidates(cards, case)
@@ -151,8 +183,8 @@ def show(overrides=None, folder=None):
         grouped.setdefault(why, []).append(f'{sop} {cards[sop].get("이름", "")}'.strip())
     left_out = ' / '.join(f'{", ".join(names)} — {why}' for why, names in grouped.items())
     if not picked:
-        blocks.append(block('lead', tone='stop', text='후보가 없어요 — SOP 표에서 이 경보에 맞는 조치를 찾지 못했습니다',
-                            sub=left_out or 'SOP 표가 비어 있습니다'))
+        blocks.append(block('lead', tone='stop', text='후보가 없어요 — SOP에서 이 경보에 맞는 조치를 찾지 못했습니다',
+                            sub=left_out or '적어 둔 SOP가 없습니다'))
         return blocks
     rows, results = [], {}
     for sop, why in picked:
@@ -161,16 +193,12 @@ def show(overrides=None, folder=None):
             blocks.append(block('lead', tone='stop', text='판정 기능을 아직 쓸 수 없어요', sub=note))
             return blocks
         results[sop] = result
-        penalty = T.number(result['감점액']) or 0
-        verdict = result['판정'] + (f' {penalty:,.0f}원' if penalty else '')
-        said = rule_said(result['맞은_규칙'], rules)
-        cited = ' / '.join(f'{name} — {src}' for name, src in zip(said, result['근거_문장'])) if isinstance(result['맞은_규칙'], list) else joined(said)
-        rows.append([f'{sop} {cards[sop].get("이름", "")}', why, f'{forecast[sop]} ℃' if sop in forecast else '모름', {'verdict': verdict},
-                     with_reason(cited, result)])
+        rows.append([{'sop': sop, 'name': cards[sop].get('이름', '')}, why, f'{forecast[sop]} ℃' if sop in forecast else '모름', {'verdict': verdict_text(result)},
+                     rules_cell(result, rules)])
     blocks.append(block('heading', text='후보마다 판정'))
     blocks.append(block('table', columns=['조치', '후보로 고른 까닭', '예상 유온', '판정', '맞은 규칙 — 근거 문장'], rows=rows,
-                        note='예상 유온은 그 조치의 설정을 그대로 두면 닿는 평형 유온입니다(설비 모델의 셈).'
-                             + (f' 후보에서 뺀 SOP: {left_out}' if left_out else '')))
+                        note=['예상 유온은 그 조치의 설정을 그대로 두면 닿는 평형 유온입니다(설비 모델의 셈).']
+                             + ([f'후보에서 뺀 SOP: {left_out}'] if left_out else [])))
     blocks += compare(case, cards, results, forecast, overrides or {}, folder)
     return blocks
 
@@ -210,19 +238,25 @@ def compare(case, cards, results, forecast, overrides, folder=None):
                           items=[(T.short(path), '견줄 성과 표가 비어 있어 --set으로 준 값을 쓸 곳이 없습니다 — 견줄 성과를 먼저 적습니다')])]
         return []
     values = M.business(folder)
-    problems, notes, money, other = [], [], [], []
+    problems, notes, money, other, counted = [], [], [], [], {}
     for line, r in rows:
         at = f'{T.short(path)}:{line}'
         notes += [(at, said) for said in r['_꼴']]      # 따옴표 없이 쉼표를 적어 칸을 이어 읽은 줄 — 어떻게 읽었는지 보인다(조용히 넘기면 환산값이 틀린 채 순위가 선다)
         if r['셈'] not in M.CALCS:
             problems.append((at, f'셈 「{r["셈"]}」{T.josa(r["셈"], "을를")} 모릅니다 — 이 코드가 셀 줄 아는 셈: {", ".join(M.CALCS)}'))
             continue
+        if r['셈'] in counted:      # 같은 양을 두 줄로 세면 그 손해를 후보마다 두 번 더한다
+            problems.append((at, f'셈 「{r["셈"]}」{T.josa(r["셈"], "이가")} {counted[r["셈"]]}에도 있습니다 — 같은 셈은 한 줄로 셉니다'))
+            continue
+        counted[r['셈']] = at
         given = overrides.get(r['셈'], r['환산값'])
         value, said, formula, why = won_value(given, values)
         if str(given).strip() == '':
             other.append(r)
         elif value is None:
             problems.append((at, f'환산값 「{given}」{T.josa(given, "을를")} 셈하지 못했습니다 — {why}. 환산값 칸에는 셈이 세는 것 1단위에 몇 원인지 수나 업무 값 이름의 셈을 적고, 원으로 바꾸지 않을 성과면 비워 둡니다'))
+        elif value < 0:
+            problems.append((at, f'환산값이 {value:,.0f}원입니다 — 환산값은 1단위가 몇 원어치인지라 0보다 작을 수 없습니다. 잃는 것인지 얻는 것인지는 셈이 정합니다'))
         else:
             if said:
                 notes.append((at, said))
@@ -230,8 +264,9 @@ def compare(case, cards, results, forecast, overrides, folder=None):
     unknown = sorted(set(overrides) - {r['셈'] for _, r in rows})
     problems += [('python run.py --set', f'「{k}」{T.josa(k, "은는")} compare_measures.csv의 셈 칸에 없습니다') for k in unknown]
     out = [block('heading', text='남은 후보를 원으로 견주기')]
-    if problems:
-        return out + [block('problems', title='견줄 성과 표에서 셀 수 없는 줄', items=problems)]
+    if problems:      # 셀 수 없는 줄을 빼고 견주면 순위가 틀린 채 선다 — 견주지 않고 그 자리를 보인다
+        return out + [block('lead', tone='stop', text=f'견줄 성과 표에 셀 수 없는 줄이 {len(problems)}곳 있어 견주지 않았어요', sub='아래 자리를 고친 뒤 다시 실행합니다'),
+                      block('problems', title='견줄 성과 표에서 셀 수 없는 줄', items=problems)]
     if notes:
         out.append(block('notes', items=notes))
     left = [sop for sop, r in results.items() if r['판정'] in ('허용', '감점')]
@@ -245,55 +280,56 @@ def compare(case, cards, results, forecast, overrides, folder=None):
             qty = M.amount(r['셈'], sop, case, settings, values, forecast)
             sign = 1 if M.loss(r['셈']) else -1
             parts.append(sign * qty * r['환산값'])
-            detail.append([sop, r['성과'], f'{number_text(qty)} {M.unit(r["셈"])}', f'{number_text(r["환산값"])}원' + (f'({r["환산식"]})' if r['환산식'] else ''),
+            detail.append([sop, r['성과'], amount_text(qty, r['셈']), f'{number_text(r["환산값"])}원' + (f'({r["환산식"]})' if r['환산식'] else ''),
                            f'{sign * qty * r["환산값"]:,.0f}원' + ('' if sign > 0 else ' (얻는 것이라 뺌)')])
-        penalty = T.number(results[sop]['감점액']) or 0
+        penalty = results[sop]['감점액']
         parts.append(penalty)
-        detail.append([sop, '감점(판단 규칙)', '', '', f'{penalty:,.0f}원'])
-        flags = [f'{r["성과"]} {number_text(M.amount(r["셈"], sop, case, settings, values, forecast))} {M.unit(r["셈"])}' for r in other]
-        if forecast.get(sop, 0) >= RECOVERY:
-            flags.append(f'예상 유온 {forecast[sop]} ℃ — 경보 해제에 실패할 수 있다')
-        items.append(dict(name=f'{sop} {cards[sop].get("이름", "")}', values=parts, flags=flags))
+        if penalty:      # 감점이 없는 후보는 0원 줄을 늘어놓지 않는다
+            detail.append([sop, '감점(판단 규칙)', '', '', f'{penalty:,.0f}원'])
+        flags = [f'{r["성과"]} {amount_text(M.amount(r["셈"], sop, case, settings, values, forecast), r["셈"])}' for r in other]
+        warnings = []
+        if forecast.get(sop, 0) >= case['경보_기준_유온']:      # 그 경보의 기준값(경보 상황 자료) — 조치 뒤에도 그 위면 경보가 풀리지 않는다(매뉴얼 8.6)
+            warnings.append(f'예상 유온 {forecast[sop]} ℃ — 경보 해제에 실패할 수 있다')
+        items.append(dict(name=f'{sop} {cards[sop].get("이름", "")}', values=parts, flags=flags, warnings=warnings))
     items.sort(key=lambda i: sum(i['values']))
     tried = ' · '.join(f'{k}={v}' for k, v in overrides.items())
     gains = [r['성과'] for r in money if not M.loss(r['셈'])]
     out.append(block('bars', title='잃는 돈이 적은 차례' + (f' (가정값: {tried})' if tried else ''),
                      parts=[r['성과'] for r in money] + ['감점'], items=items,
-                     note='막대는 후보마다 잃는 돈이고, 짧을수록 위에 옵니다. 노란 표시는 원으로 바꾸지 않고 따로 보는 것입니다.'
+                     note='막대는 후보마다 잃는 돈이고, 짧을수록 위에 옵니다. 노란 표시는 원으로 바꾸지 않고 따로 보는 성과, 빨간 표시는 그 조치 뒤에도 남는 걱정거리입니다.'
                           + (f' {", ".join(gains)}은 클수록 좋은 성과라 원으로 바꾼 만큼 잃는 돈에서 뺐습니다.' if gains else '')))
     out.append(block('table', title='셈 내역', columns=['조치', '성과', '양', '환산값', '원'], rows=detail))
     return out
 
 
 def test(overrides=None):
-    """맞는 답(expected_cases.csv)마다 판정 기능의 답을 내고, 먼저 적은 맞는 판정과 같은지 보인다."""
+    """답안지(expected_cases.csv)의 상황마다 판정 기능의 답을 내고, 먼저 적은 판정(감점이면 감점액까지)과 같은지 보인다."""
     tables, problems, read_notes, cards, decisions, rules = criteria()
-    blocks = []
     if problems:
-        blocks.append(block('problems', title='조치 기준 표에서 넣을 수 없는 줄', items=problems))
-    if read_notes:
-        blocks.append(block('notes', items=read_notes))
+        return not_loaded(problems, read_notes)
     cases = tables['expected_cases.csv']
+    if not cases:
+        return [block('lead', tone='stop', text='답안지에 적은 상황이 없어요', sub='app/features/expected_cases.csv에 상황을 적은 뒤 다시 실행합니다')]
+    blocks = [block('notes', items=read_notes)] if read_notes else []
     hot = any(c['_t'] is not None for _, c in cases)
     rows, same = [], 0
     for _, c in cases:
         sop = c['_sop']
-        shown = [c['상황'], c['조치']] + ([c['예상_유온'] or '모름'] if hot else [])
-        expect = c['맞는_판정']
-        if sop not in cards or c['_h'] is None:
-            rows.append(shown + ['SOP 표에 없는 조치' if sop not in cards else '시간을 읽지 못함', {'same': False, 'text': f'✗ 맞는 답은 {expect}'}, ''])
+        expect = c['판정'] + (f' {c["_won"]:,.0f}원' if c['판정'] == '감점' else '')
+        shown = [c['상황'], {'sop': sop, 'name': ''}] + ([c['예상_유온'] or '모름'] if hot else [])      # 상황 글이 조치를 이미 말해 이름은 되풀이하지 않는다
+        if sop not in cards:
+            rows.append(shown + ['SOP에 없는 조치', {'same': False, 'text': f'✗ 답안지는 {expect}'}, ''])
             continue
         facts = {'조치': sop, '운전_모드': c['운전_모드'], '조치_종류': cards[sop].get('조치_종류'), '팬100_연속_시간': c['_h'], '예상_유온': c['_t']}
         result, note = call_judge(sop, {k: v for k, v in facts.items() if v not in (None, '')}, decisions, rules)
         if note:
             return blocks + [block('lead', tone='stop', text='판정 기능을 아직 쓸 수 없어요', sub=note)]
-        hit = result['판정'] == expect
+        hit = result['판정'] == c['판정'] and (c['판정'] != '감점' or abs(result['감점액'] - c['_won']) < 0.5)
         same += hit
-        cited = with_reason(' / '.join(rule_said(result['맞은_규칙'], rules)), result)
-        rows.append(shown + [{'verdict': result['판정']}, {'same': hit, 'text': '✓ 같음' if hit else f'✗ 맞는 답은 {expect}'}, {'quiet': cited}])
-    blocks.append(block('lead', tone='ok' if same == len(rows) else 'warn', text=f'맞는 답 {len(rows)}개 가운데 {same}개가 판정 기능의 답과 같아요'))
-    blocks.append(block('table', columns=['상황', '조치'] + (['예상 유온(℃)'] if hot else []) + ['판정', '맞는 답과', '맞은 규칙'], rows=rows))
+        rows.append(shown + [{'verdict': verdict_text(result)}, {'same': hit, 'text': '✓ 같음' if hit else f'✗ 답안지는 {expect}'}, rules_cell(result, rules, sources=False)])
+    blocks.insert(0, block('lead', tone='ok' if same == len(rows) else 'warn', text=f'답안지 {len(rows)}줄 가운데 {same}줄이 판정 기능의 답과 같아요'))
+    blocks.append(block('table', columns=['상황', '조치'] + (['예상 유온(℃)'] if hot else []) + ['판정', '답안지와', '맞은 규칙'], rows=rows))
     return blocks
 
 
-COMMANDS = {'show': ('경보 상황 판정과 견주기', show), 'test': ('맞는 답으로 시험', test)}
+COMMANDS = {'show': ('경보 상황 판정과 견주기', show), 'test': ('답안지로 채점', test)}

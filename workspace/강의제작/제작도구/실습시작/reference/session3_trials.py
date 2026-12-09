@@ -46,7 +46,7 @@ STUDENT = {'PYTHONUTF8': '0', 'PYTHONIOENCODING': 'cp949', 'PYTHONWARNDEFAULTENC
 LOG = []
 
 BROKEN_NO_MATCH_ALLOWS = REF.JUDGE.replace(
-    "if d['결정'] == '지금 해도 되나' and not chosen:", "if False:")
+    "if d['policy'] != 'Collect' and not matched:", "if False:")
 PER_DECISION = REF.JUDGE + '''
 
 _one = judge
@@ -69,14 +69,44 @@ def judge(sop, facts, decisions, rules):
     return out
 '''
 BROKEN_ALLOW_WINS = REF.JUDGE.replace(
-    "chosen = [r for r in matched if r['판정'] == '제외'][:1] or matched[:1]",
-    "chosen = [r for r in matched if r['판정'] == '허용'][:1] or matched[:1]")
+    "matched = sorted(matched, key=lambda r: RANK[r['판정']])[:1]",
+    "matched = sorted(matched, key=lambda r: r['판정'] != '허용')[:1]")
+
+STRING_WON = REF.JUDGE + '''
+
+_ok = judge
+
+
+def judge(sop, facts, decisions, rules):
+    """감점액을 「200,000원」 글로 내는 판 — 예전 제공 코드는 이것을 조용히 0원으로 읽어 순위를 바꿨다."""
+    out = _ok(sop, facts, decisions, rules)
+    return dict(out, 감점액=f"{out['감점액']:,.0f}원") if out['판정'] == '감점' else out
+'''
+WORDY_VERDICT = REF.JUDGE + '''
+
+_ok = judge
+
+
+def judge(sop, facts, decisions, rules):
+    """판정에 덧말을 붙여 내는 판 — 예전 결과 화면은 꼬리표를 앞글자로 골라 감점으로 보이면서 순위에서는 소리 없이 뺐다."""
+    out = _ok(sop, facts, decisions, rules)
+    return dict(out, 판정='감점(팬 수명)') if out['판정'] == '감점' else out
+'''
+DOUBLE_WON = REF.JUDGE + '''
+
+_ok = judge
+
+
+def judge(sop, facts, decisions, rules):
+    """감점액을 두 번 더하는 판 — 판정 글자만 견주던 채점은 이것을 통과시켰다."""
+    out = _ok(sop, facts, decisions, rules)
+    return dict(out, 감점액=out['감점액'] * 2)
+'''
 
 
 def run(folder, *args, out, label, code=0):
     """랩 명령 하나를 학생 조건으로 돌리고 결과 화면을 남긴다. 출력이 UTF-8이 아니거나 글자표 문제가 보이면 멈춘다."""
-    extra = ['--no-open'] if folder.name == 'judgement-lab' else []
-    p = subprocess.run([sys.executable, 'run.py', *args, *extra], cwd=folder, capture_output=True, env=os.environ | STUDENT)
+    p = subprocess.run([sys.executable, 'run.py', *args, '--no-open'], cwd=folder, capture_output=True, env=os.environ | STUDENT)
     text = (p.stdout + p.stderr).decode('utf-8')        # UTF-8이 아니면 여기서 멈춘다
     for mark in ('UnicodeEncodeError', 'UnicodeDecodeError', 'EncodingWarning', '�'):
         assert mark not in text, (label, f'학생 조건에서 글자표 문제({mark})', text[-1500:])
@@ -96,34 +126,58 @@ def csv_rows(rows):
     return buf.getvalue()
 
 
-def table_rows(text, first):
-    """터미널 표에서 첫 칸이 first(정규식)에 맞는 줄을 칸 목록으로."""
-    return [[c.strip() for c in line.split('|')] for line in text.splitlines() if re.match(rf'\s+{first}\s*\|', line)]
+def records(text, first):
+    """터미널 표 하나 → [{칸 이름: 글}] — 표는 한 줄에 들면 칸을 맞춘 꼴(머리 줄이 first로 시작), 넘으면 줄마다 「▸ first: 글」 아래 「칸 이름: 글」을 세로로 쓴 꼴이다(render.table_lines).
+    여러 줄인 칸(맞은 규칙 — 규칙마다 한 줄, 근거 문장은 그 아래 들여 쓴 줄)은 줄을 「 / 」로 잇는다."""
+    lines = text.splitlines()
+    at = next((i for i, line in enumerate(lines) if re.match(rf'\s+{first}\s*\|', line)), None)
+    if at is not None:      # 칸을 맞춘 꼴
+        head = [c.strip() for c in lines[at].split('|')]
+        out = []
+        for line in lines[at + 1:]:
+            if not line.strip() or '|' not in line:
+                break
+            out.append(dict(zip(head, [c.strip() for c in line.split('|')])))
+        return out
+    out, key = [], None
+    for line in lines:
+        m = re.match(rf'\s+▸ {first}: (.*)$', line)
+        if m:
+            out.append({first: m[1].strip()})
+            key = None
+            continue
+        if not out:
+            continue
+        m = re.match(r'      (\S[^:]*):\s?(.*)$', line)
+        if m and not line.startswith('        '):
+            key = m[1].strip()
+            out[-1][key] = m[2].strip()
+        elif line.startswith('        ') and key:
+            out[-1][key] = (out[-1][key] + ' / ' if out[-1][key] else '') + line.strip()
+        elif not line.startswith('  '):
+            key = None
+            if line.strip():
+                break
+    return out
 
 
 def verdicts(text):
-    """python run.py test 출력 → {차례 번호: (맞는 판정, 판정 기능의 답, 맞은 규칙 칸 — 맞은 규칙이 없으면 까닭)}.
-    표는 expected_cases.csv의 차례대로 나오고 번호 칸이 없다. 맞는 판정은 「맞는 답과」 칸(✓ 같음 · ✗ 맞는 답은 …)에서 읽는다. 칸 자리는 머리 줄에서 찾는다(예상 유온 칸이 있을 수 있다)."""
-    lines = text.splitlines()
-    at = next((i for i, line in enumerate(lines) if re.match(r'\s+상황\s*\|', line) and '맞는 답과' in line), None)
-    assert at is not None, ('시험 표의 머리 줄이 없음', text[-800:])
-    head = [c.strip() for c in lines[at].split('|')]
-    col = {name: head.index(name) for name in ('판정', '맞는 답과', '맞은 규칙')}
+    """python run.py test 출력 → {차례 번호: (답안지의 판정, 판정 기능의 답, 맞은 규칙 칸 — 맞은 규칙이 없으면 까닭)}.
+    표는 expected_cases.csv의 차례대로 나온다. 답안지의 판정은 「답안지와」 칸(✓ 같음 · ✗ 답안지는 …)에서 읽는다(감점이면 감점액까지 — 「감점 200,000원」)."""
+    rows = records(text, '상황')
+    assert rows and '답안지와' in rows[0], ('시험 표가 없음', text[-800:])
     out = {}
-    for line in lines[at + 1:]:
-        if not line.strip():
-            break
-        r = [c.strip() for c in line.split('|')]
-        got, mark = r[col['판정']], r[col['맞는 답과']]
-        assert mark.startswith('✓') or '맞는 답은' in mark, ('맞는 답과 칸을 읽지 못함', line)
-        out[str(len(out) + 1)] = (got if mark.startswith('✓') else mark.split('맞는 답은', 1)[1].strip(), got, r[col['맞은 규칙']])
+    for r in rows:
+        got, mark = r['판정'], r['답안지와']
+        assert mark.startswith('✓') or '답안지는' in mark, ('답안지와 칸을 읽지 못함', r)
+        out[str(len(out) + 1)] = (got if mark.startswith('✓') else mark.split('답안지는', 1)[1].strip(), got, r.get('맞은 규칙', ''))
     return out
 
 
 def judged(text):
     """python run.py 출력의 「후보마다 판정」 → {SOP: (판정, 맞은 규칙 칸)}. 뒤의 「셈 내역」 표는 읽지 않는다."""
     part = text.split('[남은 후보')[0]
-    return {r[0].split()[0]: (r[3], r[4]) for r in table_rows(part, r'SOP-COOL-\d+[^|]*')}
+    return {r['조치'].split()[0]: (r['판정'], r['맞은 규칙 — 근거 문장']) for r in records(part, '조치')}
 
 
 def ranking(text):
@@ -156,7 +210,7 @@ def lab05(out):
     shown = run(f, out=out, label='05_2_강사표')
     # 강사 표는 이론의 꼴(한 칸에 쉼표로 여럿 · 「-」 · 조치 입력)이고 머리 줄대로 적었다 — 넣을 수 없는 줄도, 늘 뜨는 알아 둘 것도 없어야 한다
     assert '넣을 수 없는 줄' not in shown and '알아 둘 것' not in shown and shown.count('SOP-COOL-1') >= 5, ('05_2', shown[:800])
-    assert shown.index('[결정과 결정표]') < shown.index('[SOP 카드]') and '조치 종류(SOP 표에서)' in shown, ('05_2 차례 · 조치 종류 칸', shown[:1500])
+    assert shown.index('[결정과 결정표]') < shown.index('[SOP 카드]') and '조치 종류(SOP에서)' in shown, ('05_2 차례 · 조치 종류 칸', shown[:1500])
     decisions = (f / 'app/features/decisions.csv').read_text(encoding='utf-8')
     put(f / 'app/features/decisions.csv', unique(decisions))
     uniq = run(f, out=out, label='05_2_Unique')
@@ -172,7 +226,7 @@ def lab05(out):
     # 따옴표 없이 쉼표가 든 조건 · 상황 칸(가이드 부탁 v4에서 Codex가 이렇게 적었다) — 칸이 밀리지 않게 읽고 알아 둘 것에 알린다
     put(f / 'app/features/sop_table.csv', sop)
     put(f / 'app/features/rules.csv', rules.replace('불리한 점은 없나,1,"조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시간 > 24"', '불리한 점은 없나,1,조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시간 > 24'))
-    put(f / 'app/features/expected_cases.csv', cases + '7,원격 자동, 팬 30시간째에 팬 최대 운전,원격 자동,SOP-COOL-11,30,감점,이미 24시간을 넘겼다면 팬 최대 운전 조치는 팬 수명 손실로 20만 원을 감점해서 비교한다.\n')
+    put(f / 'app/features/expected_cases.csv', cases + '7,원격 자동, 팬 30시간째에 팬 최대 운전,원격 자동,SOP-COOL-11,30,감점,200000,이미 24시간을 넘겼다면 팬 최대 운전 조치는 팬 수명 손실로 20만 원을 감점해서 비교한다.\n')
     assert (f / 'app/features/rules.csv').read_text(encoding='utf-8') != rules, '쉼표 시험의 바꿀 자리를 찾지 못함'
     commas = run(f, out=out, label='05_2_따옴표없는쉼표')
     assert '넣을 수 없는 줄' not in commas and commas.count('이어 읽었습니다') == 2 and '조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시' in commas, ('05_2 쉼표', commas[:2000])
@@ -228,7 +282,7 @@ def lab06(out):
     # 적은 꼴이 다른 표(학생 Codex가 머리 줄과 조금 다르게 적은 경우) — 뜻으로 읽고 「알아 둘 것」에 밝히며, 판정은 강사 표와 같아야 한다
     put(features / 'judge.py', REF.JUDGE)
     cases = base['expected_cases.csv']
-    loose_cases = cases.replace('SOP-COOL-11 팬 최대 운전,0,', 'SOP-COOL-11,,').replace(',30,감점,', ',30시간,감점,')
+    loose_cases = cases.replace('SOP-COOL-11 팬 최대 운전,0,', 'SOP-COOL-11,0 h,').replace(',30,감점,', ',30시간,감점,')
     loose_rules = base['rules.csv'].replace('운전_모드 = 원격 자동; 조치_종류 = 원격 조치', '운전_모드 == 원격 자동 그리고 조치_종류 = "원격 조치"').replace(
         '운전_모드 = 원격 수동, 현장 제어', '운전_모드 = 원격 수동 또는 현장 제어').replace(
         'SOP-COOL-11, SOP-COOL-12', '"SOP-COOL-11 팬 최대 운전" 또는 "SOP-COOL-12 팬 최대 운전과 부하 80 %"').replace('팬100_연속_시간 > 24', '팬100_연속_시간 > 24시간')
@@ -279,7 +333,7 @@ def lab06(out):
         assert features.joinpath('rules.csv').read_text(encoding='utf-8') != base['rules.csv'], '표 한 줄 바꾸기가 자리를 찾지 못함'
         changed = verdicts(run(f, 'test', out=out, label=f'06_표한줄바꿈_{name}'))
         moved = {k: v for k, v in changed.items() if v[0] != v[1]}
-        assert set(moved) == {'6'} and moved['6'][1] == '감점', (name, '표 한 줄을 바꿨는데 6번만 감점으로 바뀌지 않음', changed)
+        assert set(moved) == {'6'} and moved['6'][1] == '감점 200,000원', (name, '표 한 줄을 바꿨는데 6번만 감점으로 바뀌지 않음', changed)
         reset()
         put(alarm_path, unseen)
         other = judged(run(f, out=out, label=f'06_처음보는경보_{name}'))
@@ -295,6 +349,8 @@ def lab06(out):
     LOG.append(f"자가시험 ③ 코드에 박음: 맞는 답은 지나가고, 표 한 줄 바꿈에서 6번이 {stuck['6'][1]} 그대로 — 잡힘\n")
     reset()
     put(features / 'judge.py', REF.JUDGE)
+
+    audit06(f, out, features, base, reset)
 
     before = run(f, out=out, label='06_3_경보상황_인터록전')
     seen = judged(before)
@@ -383,6 +439,111 @@ def lab06(out):
     assert flips == {500: 'SOP-COOL-13', 740: 'SOP-COOL-13', 760: 'SOP-COOL-12', 3000: 'SOP-COOL-12'}, flips
     back = run(f, out=out, label='06_9_표값으로돌아옴')
     assert ranking(back) == ranking(money)
+    # 나-5 — 견줄 성과 표: 같은 셈 두 줄, 0보다 작은 환산값은 셀 수 없는 줄이고 견주지 않고 멈춘다(빼고 견주면 순위가 틀린 채 선다)
+    for label, rows, said in (('같은셈두줄', REF.MEASURES + [('생산 차질 다시', '재무', '못_만든_개수', '1667', '시험')], '같은 셈은 한 줄로'),
+                              ('음수환산값', [REF.MEASURES[0], ('안전(인터록 여유)', '내부 프로세스', '인터록_여유', '-1000', '시험')], '0보다 작을 수 없습니다')):
+        put(features / 'compare_measures.csv', meas + csv_rows(rows))
+        text = run(f, out=out, label=f'06_점검_{label}', code=1)
+        assert said in text and '견주지 않았어요' in text and not ranking(text), (label, text[-1200:])
+    put(features / 'compare_measures.csv', meas + csv_rows(REF.MEASURES))
+
+
+def audit06(f, out, features, base, reset):
+    """땜방 점검(작업 판정/땜방점검)이 찾은 꼴 — 고친 제공 코드가 그 꼴을 짐작으로 넘기지 않고 잡는가. 바탕은 인터록 전 표(답안지 여섯)."""
+    cases, rules, decisions = base['expected_cases.csv'], base['rules.csv'], base['decisions.csv']
+    alarm_path = f / 'data/alarm_case.json'
+    alarm = alarm_path.read_text(encoding='utf-8')
+    field = alarm.replace('"운전_모드": "원격 자동"', '"운전_모드": "현장 제어"')
+    assert field != alarm, '현장 제어 경보를 만들 자리를 찾지 못함'
+
+    # 가-1 — 「맞는 규칙이 없을 때」는 결정 이름이 아니라 Hit Policy로 가른다. 이름만 바꾸면 답이 같고,
+    # 이름을 바꾸고 제외 규칙 하나를 지운 표로 현장 제어 경보를 돌리면 원격 조치 셋은 누락이라 판정할 수 없음이어야 한다(허용이 되면 안 된다)
+    renamed = {'decisions.csv': decisions.replace('지금 해도 되나', '실행 가능한가'), 'rules.csv': rules.replace('지금 해도 되나', '실행 가능한가')}
+    assert renamed['rules.csv'].count('실행 가능한가') == 3, '결정 이름 바꾸기가 자리를 찾지 못함'
+    for name, code in (('강사판', REF.JUDGE), ('다른판', REF.ALT_JUDGE), ('Codex판', REF.CODEX_JUDGE)):
+        put(features / 'judge.py', code)
+        for n, t in renamed.items():
+            put(features / n, t)
+        same_as_expected(run(f, 'test', out=out, label=f'06_점검_결정이름바꿈_{name}'), f'결정 이름 바꿈 · {name}')
+        put(features / 'rules.csv', ''.join(l for l in renamed['rules.csv'].splitlines(keepends=True) if not l.startswith('실행 가능한가,2,')))
+        put(alarm_path, field)
+        gap = judged(run(f, out=out, label=f'06_점검_결정이름바꿈_누락_{name}'))
+        put(alarm_path, alarm)
+        assert [gap[s][0] for s in ('SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14')] == ['판정할 수 없음'] * 3 + ['허용'], (name, '이름을 바꾼 표의 누락', gap)
+        reset()
+    LOG.append('점검 가-1: 결정 이름을 바꿔도 답이 같고, 누락은 이름과 상관없이 판정할 수 없음 — 세 판 모두\n')
+
+    # 가-2 — 판정 기능이 낸 값의 꼴이 다르면 그 자리를 짚어 멈춘다(짐작으로 0원 · 순위에서 빠짐이 되지 않게)
+    put(features / 'judge.py', STRING_WON)
+    text = run(f, out=out, label='06_점검_감점액이글', code=1)
+    assert '감점액이 수가 아닙니다' in text and "'200,000원'" in text and 'app/features/judge.py' in text, ('감점액이 글', text[-1200:])
+    put(features / 'judge.py', WORDY_VERDICT)
+    text = run(f, 'test', out=out, label='06_점검_판정에덧말', code=1)
+    assert '판정이 「감점(팬 수명)」입니다' in text, ('판정에 덧말', text[-1200:])
+
+    # 가-7 — 채점은 감점이면 감점액까지 견준다
+    put(features / 'judge.py', DOUBLE_WON)
+    doubled = verdicts(run(f, 'test', out=out, label='06_점검_감점액두배'))
+    assert {k for k, v in doubled.items() if v[0] != v[1]} == {'5'} and doubled['5'] == ('감점 200,000원', '감점 400,000원', doubled['5'][2]), ('감점액 두 배', doubled)
+    put(features / 'judge.py', REF.JUDGE)
+
+    # 가-3 · 나-1 — 넣을 수 없는 줄이 있으면 판정 기능을 부르지 않는다(읽은 조각만으로 넓혀 판정하지 않는다)
+    for label, bad in (('입력이름오타', rules.replace('운전_모드 = -; 조치_종류 = 정비 요청', '운전_모드 = -; 조치종류 = 정비 요청')),
+                       ('조치값에다른조건', rules.replace('"조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시간 > 24"', '"조치 = SOP-COOL-11, SOP-COOL-12 또는 예상_유온 >= 65"'))):
+        assert bad != rules, (label, '바꿀 자리를 찾지 못함')
+        put(features / 'rules.csv', bad)
+        for cmd in ([], ['test']):
+            text = run(f, *cmd, out=out, label=f'06_점검_{label}{"_채점" if cmd else ""}', code=1)
+            assert '판정하지 않았어요' in text and 'rules.csv:' in text and '답안지 6줄 가운데' not in text and '[후보마다 판정]' not in text, (label, cmd, text[:1500])
+    reset()
+
+    # 가-4 — 감점액에 천 단위 쉼표를 따옴표 없이 적어도 한 수로 읽고 알린다(예전에는 200원으로 읽었다)
+    put(features / 'rules.csv', rules.replace(',감점,200000,', ',감점,200,000,'))
+    text = run(f, 'test', out=out, label='06_점검_감점액에따옴표없는쉼표')
+    same_as_expected(text, '감점액 따옴표 없는 쉼표')
+    assert '감점액 칸의 수 「200,000」' in text, ('감점액 쉼표 알림', text[:1500])
+    # 가-5 · 가-6 · 나-4 — 0 이하의 감점액, 겹친 규칙 · 결정, 결정의 입력 데이터에 없는 입력은 넣을 수 없는 줄
+    cases_of_bad = (
+        ('감점액이음수', 'rules.csv', rules.replace(',감점,200000,', ',감점,-200000,'), '0보다 큰 수'),
+        ('규칙겹침', 'rules.csv', rules + ''.join(l for l in rules.splitlines(keepends=True) if l.startswith('불리한 점은 없나,1,')), '규칙마다 다른 번호'),
+        ('결정겹침', 'decisions.csv', decisions + ''.join(l for l in decisions.splitlines(keepends=True) if l.startswith('불리한 점은 없나,')), '결정마다 한 줄'),
+        ('입력데이터에없는입력', 'rules.csv', rules + csv_rows([REF.INTERLOCK_RULE]), '입력 데이터에 없습니다'))
+    for label, name, bad, said in cases_of_bad:
+        assert bad != base[name], (label, '바꿀 자리를 찾지 못함')
+        put(features / name, bad)
+        text = run(f, 'test', out=out, label=f'06_점검_{label}', code=1)
+        assert said in text and f'{name}:' in text, (label, text[:1500])
+        reset()
+
+    # 나-2 · 나-3 · 나-9 — 답안지: 고를 수 없는 운전 모드는 넣을 수 없는 줄, 빈 시간은 모름(판정할 수 없음), 빈 답안지는 멈춤
+    put(features / 'expected_cases.csv', cases.replace(',원격 자동,SOP-COOL-11 팬 최대 운전,0,허용,', ',원격 자동(REMOTE_AUTO),SOP-COOL-11 팬 최대 운전,0,허용,', 1))
+    text = run(f, 'test', out=out, label='06_점검_답안지운전모드', code=1)
+    assert '운전_모드에는 원격 자동 · 원격 수동 · 현장 제어 가운데 하나' in text, text[:1500]
+    put(features / 'expected_cases.csv', cases.replace('SOP-COOL-11 팬 최대 운전,0,허용,', 'SOP-COOL-11 팬 최대 운전,,허용,', 1))
+    blank = verdicts(run(f, 'test', out=out, label='06_점검_답안지시간빔'))
+    assert blank['1'][1] == '판정할 수 없음' and '팬100_연속_시간' in blank['1'][2], ('빈 시간은 모름', blank['1'])
+    put(features / 'expected_cases.csv', '\n'.join(cases.splitlines()[:2]) + '\n')
+    text = run(f, 'test', out=out, label='06_점검_빈답안지', code=1)
+    assert '답안지에 적은 상황이 없어요' in text, text[:800]
+    reset()
+
+    # 나-7 — Priority는 제외 → 감점 → 허용 순위로 하나를 고른다(허용 규칙과 감점 규칙이 함께 맞으면 감점) — 세 판 모두
+    more = rules + csv_rows([('지금 해도 되나', '6', '운전_모드 = 원격 자동; 조치_종류 = 원격 조치; 팬100_연속_시간 > 24', '감점', '300000', A.PENALTY)])
+    for name, code in (('강사판', REF.JUDGE), ('다른판', REF.ALT_JUDGE), ('Codex판', REF.CODEX_JUDGE)):
+        put(features / 'judge.py', code)
+        put(features / 'rules.csv', more)
+        put(features / 'decisions.csv', decisions.replace('운전_모드|조치_종류,', '운전_모드|조치_종류|팬100_연속_시간,'))
+        ranked = verdicts(run(f, 'test', out=out, label=f'06_점검_Priority순위_{name}'))
+        assert ranked['5'][1] == '감점 500,000원', (name, 'Priority 순위', ranked['5'])
+        reset()
+    put(features / 'judge.py', REF.JUDGE)
+
+    # 나-12 — UTF-8이 아닌 표는 쉬운 말로 멈춘다
+    (features / 'rules.csv').write_bytes(rules.encode('cp949', 'replace'))
+    text = run(f, 'test', out=out, label='06_점검_UTF8아닌표', code=1)
+    assert 'rules.csv:' in text and 'UTF-8이 아닌 글자표' in text and 'Traceback' not in text, text[:800]
+    reset()
+    LOG.append('점검 가-2 ~ 가-7 · 나-1 ~ 나-4 · 나-7 · 나-9 · 나-12: 모두 잡힘\n')
 
 
 def tree(folder):
@@ -392,8 +553,9 @@ def tree(folder):
 
 def practical(out):
     """실전반 판(코딩랩 K-10) — 같은 생성기의 두 판은 얹은 단계 몫 말고는 같고 바탕 단계는 글자까지 같은가, 얹은 단계가 뜻대로 도는가."""
-    allowed = {C.FOLDER: ({'data/' + D.OPS_REQUEST_FAN_NAME}, set()),
-               J.FOLDER: ({f'data/{D.NEXT_FOLDER}/alarm_case.json', f'data/{D.NEXT_FOLDER}/business_values.csv'}, {'app/utils/actions.py', 'run.py'})}
+    # 얹은 단계의 자료는 공통 단계가 읽는 data/ 밖 맨 위 폴더에만 있고, 제공 코드 · 원자료 · 빈 표는 두 판이 글자까지 같다
+    allowed = {C.FOLDER: ({f'{D.NEXT_REQUEST_FOLDER}/{D.OPS_REQUEST_FAN_NAME}'}, set()),
+               J.FOLDER: ({f'{D.NEXT_FOLDER}/alarm_case.json', f'{D.NEXT_FOLDER}/business_values.csv'}, set())}
     made = {}
     for module in (C, J):
         folders, lab_steps = {}, {}
@@ -409,9 +571,7 @@ def practical(out):
         assert more[:len(base)] == base and len(more) > len(base), (module.FOLDER, 'K-10 바탕 단계가 두 판에서 다름')
         made[module.FOLDER] = folders
         LOG.append(f'\nK-10 {module.FOLDER}: 더한 파일 {sorted(extra)} · 달라진 파일 {sorted(changed)} · 바탕 단계 {len(base)}개 같음 · 얹은 단계 {len(more) - len(base)}개\n')
-    # 실전반 06의 actions.py는 바탕 판 끝에 다음 경보 몫만 붙인 것이다
-    acts = {course: (made[J.FOLDER][course] / 'app/utils/actions.py').read_text(encoding='utf-8') for course in ('통합반', '실전반')}
-    assert acts['실전반'].startswith(acts['통합반']) and "COMMANDS['next']" in acts['실전반'][len(acts['통합반']):], 'K-10 06 actions.py'
+    assert all(not any(k.startswith('data/') for k in allowed[m][0]) for m in allowed), 'K-10 얹은 단계 자료가 data/ 안에 있음'
 
     # 05 — 팬 구동 불량의 SOP 둘을 같은 기준으로 더해도 넣을 수 없는 줄 없이 읽히고, 두 카드의 설비는 쿨러가 있는 세 대다
     P.check()
@@ -420,7 +580,7 @@ def practical(out):
         head = (f / 'app/features' / name).read_text(encoding='utf-8').splitlines()[0]
         put(f / 'app/features' / name, head + '\n' + text)
     shown = run(f, out=out, label='K10_05_실전반표')
-    assert '넣을 수 없는 줄' not in shown and '알아 둘 것' not in shown and 'SOP 7개 · 결정 2개 · 규칙 4개 · 맞는 답 8개' in shown, ('K10 05', shown[:1200])
+    assert '넣을 수 없는 줄' not in shown and '알아 둘 것' not in shown and 'SOP 7개 · 결정 2개 · 규칙 4개 · 답안지 8줄' in shown, ('K10 05', shown[:1200])
     fans = [line for line in shown.splitlines() if '(수행 단계 ' in line and 'SOP-FAN-1' in line]
     assert len(fans) == 2 and all('이 SOP를 쓰는 설비: HYD-01, HYD-02, HYD-03)' in line for line in fans), ('K10 05 설비', fans)
     sop = (f / 'app/features/sop_table.csv').read_text(encoding='utf-8')
@@ -450,23 +610,27 @@ def practical(out):
     meas = (feat / 'compare_measures.csv').read_text(encoding='utf-8')
     put(feat / 'compare_measures.csv', meas + csv_rows(REF.MEASURES))
     assert ranking(run(g, out=out, label='K10_06_1호기_숫자')) == [('SOP-COOL-12', 645089), ('SOP-COOL-13', 888511), ('SOP-COOL-14', 1500300)]
-    stale = run(g, 'next', out=out, label='K10_06_2호기_1호기숫자')
+    stale = run(g, '--alarm', D.NEXT_FOLDER, out=out, label='K10_06_2호기_1호기숫자')
     assert ranking(stale) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 370074), ('SOP-COOL-13', 740148), ('SOP-COOL-14', 1250250)], ranking(stale)
     put(feat / 'compare_measures.csv', meas + csv_rows(REF.NEXT_MEASURES))
     again = run(g, out=out, label='K10_06_1호기_셈')
     assert ranking(again) == [('SOP-COOL-12', 645089), ('SOP-COOL-13', 888511), ('SOP-COOL-14', 1500300)] and '1,667원(시간당_생산_가치 ÷ 시간당_생산량)' in again, ranking(again)
-    nxt = run(g, 'next', out=out, label='K10_06_2호기_셈')
+    nxt = run(g, '--alarm', D.NEXT_FOLDER, out=out, label='K10_06_2호기_셈')
     assert ranking(nxt) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 355200), ('SOP-COOL-13', 710400), ('SOP-COOL-14', 1200000)], ranking(nxt)
     assert 'HYD-02' in nxt and '1,600원(시간당_생산_가치 ÷ 시간당_생산량)' in nxt and [v[0] for v in judged(nxt).values()] == ['허용'] * 4, ('K10 06 2호기', nxt[:2000])
     assert '경보 해제에 실패할 수 있다' not in nxt and '알아 둘 것' not in nxt, ('K10 06 2호기 표시', nxt[-1500:])
     # 셈을 다르게 적은 꼴 — 항목 이름을 빈칸으로 적으면 같은 항목으로 읽고 알리며, 셈할 수 없으면 그 까닭과 자리를 알린다. --set도 셈을 받는다
-    spaced = run(g, 'next', '--set', '못_만든_개수=시간당 생산 가치 / 시간당 생산량', out=out, label='K10_06_빈칸이름')
+    spaced = run(g, '--alarm', D.NEXT_FOLDER, '--set', '못_만든_개수=시간당 생산 가치 / 시간당 생산량', out=out, label='K10_06_빈칸이름')
     assert ranking(spaced) == ranking(nxt) and '「시간당 생산 가치」, 「시간당 생산량」을 업무 값의 항목 이름으로 읽었습니다' in spaced, ('K10 06 빈칸 이름', spaced[-1500:])
     for name, bad, said in (('없는이름', '시간당_생산_가치 ÷ 시간당_생산', '없는 항목 이름입니다: 「시간당_생산」'), ('0으로나눔', '시간당_생산_가치 ÷ 0', '0으로 나누는 셈'),
                             ('셈이아님', '약 1667', '셈도 아닙니다')):
-        text = run(g, 'next', '--set', f'못_만든_개수={bad}', out=out, label=f'K10_06_{name}')
+        text = run(g, '--alarm', D.NEXT_FOLDER, '--set', f'못_만든_개수={bad}', out=out, label=f'K10_06_{name}', code=1)
         assert '견줄 성과 표에서 셀 수 없는 줄' in text and said in text and 'compare_measures.csv:' in text, (name, text[-1200:])
-    low = run(g, 'next', '--set', '못_만든_개수=500', out=out, label='K10_06_2호기_set500')
+    nofolder = run(g, '--alarm', 'no_such_alarm', out=out, label='K10_06_없는경보폴더', code=2)
+    assert 'no_such_alarm 폴더에 alarm_case.json, business_values.csv이 없습니다' in nofolder, nofolder[-600:]
+    wrongcmd = run(g, 'test', '--alarm', D.NEXT_FOLDER, out=out, label='K10_06_test에경보폴더', code=2)
+    assert '--alarm은 경보 상황을 판정하는 python run.py에만 씁니다' in wrongcmd, wrongcmd[-600:]
+    low = run(g, '--alarm', D.NEXT_FOLDER, '--set', '못_만든_개수=500', out=out, label='K10_06_2호기_set500')
     assert ranking(low) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 111000), ('SOP-COOL-13', 222000), ('SOP-COOL-14', 375000)], ranking(low)
 
 

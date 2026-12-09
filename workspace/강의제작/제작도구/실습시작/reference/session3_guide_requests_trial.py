@@ -28,10 +28,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import session3_answers as A      # noqa: E402
+import data_session3 as D      # noqa: E402
 import session3_criteria_lab as C      # noqa: E402
 import session3_judge_lab as J      # noqa: E402
 import session3_judge_answer as REF      # noqa: E402
-from session3_trials import STUDENT, verdicts, judged, ranking, table_rows      # noqa: E402
+from session3_trials import STUDENT, verdicts, judged, ranking, records      # noqa: E402
 
 TURN = HERE / 'rehearsal_turn.sh'
 NEW, GO = 'new', 'resume'
@@ -54,7 +55,7 @@ PATHS = {
     '06': (J, '통합반', BASE06),
     '05실전': (C, '실전반', BASE05 + [('10', ('ask', 'FAN_EXPECT', GO)), ('10', ('ask', 'FAN_REST', GO)), ('10', ('run',)),
                                     ('11', ('ask', 'FAN_DECIDE', GO)), ('11', ('ask', 'FAN_DECIDE2', GO)), ('11', ('run',))]),
-    '06실전': (J, '실전반', BASE06 + [('11', ('ask', 'NEXT_LOOK', GO)), ('11', ('ask', 'NEXT_FIX', GO)), ('11', ('run',)), ('11', ('run', 'next'))]),
+    '06실전': (J, '실전반', BASE06 + [('11', ('ask', 'NEXT_LOOK', GO)), ('11', ('ask', 'NEXT_FIX', GO)), ('11', ('run',)), ('11', ('run', '--alarm', D.NEXT_FOLDER))]),
 }
 
 
@@ -73,8 +74,7 @@ def send(lab, out, n, text, mode):
 
 
 def command(lab, *args):
-    extra = ['--no-open'] if lab.name == 'judgement-lab' else []
-    run = subprocess.run([sys.executable, 'run.py', *args, *extra], cwd=lab, capture_output=True, env=os.environ | STUDENT)
+    run = subprocess.run([sys.executable, 'run.py', *args, '--no-open'], cwd=lab, capture_output=True, env=os.environ | STUDENT)
     return run.returncode, (run.stdout + run.stderr).decode('utf-8', 'replace')
 
 
@@ -87,13 +87,14 @@ def meaning05(lab, out):
     (probe / 'app/features/judge.py').write_text(REF.JUDGE, encoding='utf-8', newline='')
     code, text = command(probe, 'test')
     (out / '05_뜻_맞는답.txt').write_text(text, encoding='utf-8')
-    got = verdicts(text)
+    stopped = code != 0      # 05 표에 넣을 수 없는 줄이 있으면 06 판정 기능을 부르지 않고 멈춘다 — 그 알림을 그대로 남긴다
+    got = {} if stopped else verdicts(text)
     shown = command(lab)[1]
     rules = (lab / 'app/features/rules.csv').read_text(encoding='utf-8')
     # 가이드 확인 조건이 칸 내용을 짚는 곳(구성 요소로 설비에 잇기 · 실전반 SOP-FAN-12 작업 전제 조건의 벨트 조건)을 읽게 SOP마다 두 칸을 남긴다
     sop_rows = [r for r in csv.reader((lab / 'app/features/sop_table.csv').read_text(encoding='utf-8').splitlines()[2:]) if len(r) >= 4]
     slot = lambda name: {s: [r[3] for r in sop_rows if r[0] == s and r[1] == name] for s in dict.fromkeys(r[0] for r in sop_rows)}
-    return {'맞는 답 줄': len(got), '맞는 판정과 같은 줄': sum(v[0] == v[1] for v in got.values()),
+    return {'06 판정에서 멈춤': [l.strip() for l in text.splitlines() if 'csv:' in l] if stopped else '', '맞는 답 줄': len(got), '맞는 판정과 같은 줄': sum(v[0] == v[1] for v in got.values()),
             'SOP마다 구성 요소': slot('구성_요소'), 'SOP마다 작업 전제 조건': slot('작업_전제_조건'),
             '설비에 잇지 못한 SOP(결과 화면)': (lab / 'output/result.html').read_text(encoding='utf-8').count('가 받은 설비 자료('),
             '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]},
@@ -132,16 +133,16 @@ def meaning06(lab):
     # 사본 폴더는 지우지 않는다 — 방금 돈 파일을 윈도우가 잠가 지우기가 PermissionError로 멈춘 적이 있다(v13 06). 연습 폴더째 작업 정리 때 지운다
     code, text = command(lab, 'test')
     got = verdicts(text)
-    out['맞는 답'] = {'줄': len(got), '같은 줄': sum(v[0] == v[1] for v in got.values()), '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]}}
+    out['답안지'] = {'줄': len(got), '같은 줄': sum(v[0] == v[1] for v in got.values()), '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]}}
     code, text = command(lab)
     out['경보 상황 판정'] = {k: v[0] for k, v in judged(text).items()}
     out['원 순위'] = ranking(text)
     out['강사 참조와 같은 순위'] = [s for s, _ in ranking(text)] == ['SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14']
-    if 'next' in (lab / 'run.py').read_text(encoding='utf-8'):      # 실전반 — 2호기 경보
-        code, text = command(lab, 'next')
+    if (lab / D.NEXT_FOLDER).is_dir():      # 실전반 — 2호기 경보(맨 위 next_alarm/)
+        code, text = command(lab, '--alarm', D.NEXT_FOLDER)
         out['2호기'] = {'경보 상황 판정': {k: v[0] for k, v in judged(text).items()}, '원 순위': ranking(text),
                        '강사 참조와 같은 순위': ranking(text) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 355200), ('SOP-COOL-13', 710400), ('SOP-COOL-14', 1200000)],
-                       '셈 내역의 환산값': sorted({r[3] for r in table_rows(text.split('셈 내역')[-1], r'SOP-COOL-\d+') if len(r) >= 5 and r[3]})}
+                       '셈 내역의 환산값': sorted({r['환산값'] for r in records(text.split('셈 내역')[-1], '조치') if r.get('환산값')})}
     return out
 
 

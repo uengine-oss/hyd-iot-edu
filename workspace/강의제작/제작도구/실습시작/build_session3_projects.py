@@ -4,8 +4,9 @@ python build_session3_projects.py criteria --dest 작업/<작업 폴더>/검사/
 python build_session3_projects.py judge --apply [--course 실전반]
 
 - 랩의 내용은 session3_criteria_lab(05) · session3_judge_lab(06)이 갖고, 강사가 05 끝에 고른 표 넷은 session3_answers 한 곳에 있다(06이 app/features/에 넣는다).
-- 실전반은 같은 생성 길 끝에 한 단계를 얹은 판이다(코딩랩 K-10) — 05는 운전팀의 다음 요청(data/ops_request_fan.md)으로 SOP 둘을 같은 기준으로 더하고,
-  06은 2호기 경보(data/next_alarm/)에 같은 판단 기능을 쓴다. 두 판이 얹은 몫 말고 같은지는 reference/session3_trials.py가 잰다.
+- 실전반은 같은 생성 길 끝에 한 단계를 얹은 판이다(코딩랩 K-10) — 05는 운전팀의 다음 요청(next_request/ops_request_fan.md)으로 SOP 둘을 같은 기준으로 더하고,
+  06은 2호기 경보(next_alarm/)에 같은 판단 기능을 쓴다. 얹은 단계의 자료는 공통 단계가 읽는 data/ 밖, 랩 맨 위의 따로 된 폴더에 있고, 제공 코드는
+  두 과정이 같다. 두 판이 얹은 몫 말고 같은지는 reference/session3_trials.py가 잰다.
 - --dest는 검사용 사본을 저장소 작업/ 아래에 만들고(랩 폴더 · 가이드 · ZIP) 목록(package-index.json)은 건드리지 않는다 — 녹화 전 시험(코딩랩 길 5)은 이 ZIP을 그대로 푼 폴더로 한다.
   --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다.
 - 학생용 완성본(코딩랩 K-4)은 녹화 뒤 강사의 마지막 판으로 만든다 — 아직 없다.
@@ -30,8 +31,8 @@ COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통�
            '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v16-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 # 실전반 끝 단계(코딩랩 K-10)가 쓰는 입력 — 두 판의 다른 차이는 reference/session3_trials.practical이 잰다
-PRACTICAL_FILES = {CL.FOLDER: ['data/' + D.OPS_REQUEST_FAN_NAME],
-                   JL.FOLDER: [f'data/{D.NEXT_FOLDER}/alarm_case.json', f'data/{D.NEXT_FOLDER}/business_values.csv']}
+PRACTICAL_FILES = {CL.FOLDER: [f'{D.NEXT_REQUEST_FOLDER}/{D.OPS_REQUEST_FAN_NAME}'],
+                   JL.FOLDER: [f'{D.NEXT_FOLDER}/alarm_case.json', f'{D.NEXT_FOLDER}/business_values.csv']}
 WORK = ROOT / '작업/검사/session3-projects'      # --apply가 사본을 짓는 자리(끝나면 지운다)
 
 

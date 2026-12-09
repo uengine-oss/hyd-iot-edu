@@ -5,8 +5,9 @@
 - 설비 자료: 2회차 원자료(data_session2_design)의 표 넷 그대로 — 2회차에서 받은 같은 공장이다. 현장 메모(field_notes.md)는 2회차 몫이라 뺀다.
 - 06 경보 상황 · 업무 값: 값은 main 시스템과 같다 — 설비 모델(common/hydcommon/plant_model.py), 업무 DB 시드(it/supabase/seed.sql의
   설비별 생산 오더 · 정비 프로필). 출처가 다르면 멈춘다(check_system).
-- 실전반이 랩 끝에 얹는 단계의 자료(코딩랩 K-10): 05는 운전팀의 다음 요청(팬 진동이 함께 오를 때 — 매뉴얼 8.1 · 8.2는 이미 매뉴얼에 있다),
-  06은 2호기의 경보 상황과 업무 값(data/next_alarm/). 2호기 쿨러 상태는 가상 설비의 쿨러 성능 저하 「moderate」 값(ot/plant-sim thermal.MODERATE_HEALTH),
+- 실전반이 랩 끝에 얹는 단계의 자료(코딩랩 K-10): 05는 운전팀의 다음 요청(next_request/ — 팬 진동이 함께 오를 때, 매뉴얼 8.1 · 8.2는 이미 매뉴얼에 있다),
+  06은 2호기의 경보 상황과 업무 값(next_alarm/). 둘 다 공통 단계가 읽는 data/ 밖, 랩 맨 위의 따로 된 폴더에 둔다 — 학생의 AI는 폴더를 읽으므로
+  data/ 안에 두면 공통 단계에 새어 들고, 공통 단계가 끝난 폴더가 통합반과 달라진다. 2호기 쿨러 상태는 가상 설비의 쿨러 성능 저하 「moderate」 값(ot/plant-sim thermal.MODERATE_HEALTH),
   팬 속도는 평소 운전점(NORMAL_FAN_PCT)이다 — 다르면 멈춘다(check_plant).
 """
 from pathlib import Path
@@ -46,7 +47,7 @@ HM-8 매뉴얼(`manual_hm8_cooler.md`)의 쿨러 조치 부분을, 누가 판단
 5. 원격 자동일 때 팬을 30시간째 최대로 돌린 채 팬 최대 운전
 '''
 
-# 실전반 05 — 운전팀의 다음 요청. 매뉴얼 8.4의 셋째 원인(팬 구동 불량)과 8.1 · 8.2의 두 SOP.
+# 실전반 05 — 운전팀의 다음 요청(next_request/). 매뉴얼 8.4의 셋째 원인(팬 구동 불량)과 8.1 · 8.2의 두 SOP.
 OPS_REQUEST_FAN = '''# 운전팀 요청 — 팬 진동이 함께 오를 때의 조치
 
 쿨러 성능 저하 경보가 뜰 때 팬 진동 VS1도 함께 높게 나오는 일이 있습니다. 매뉴얼은 이때 팬 구동 불량을 의심하라고 합니다.
@@ -59,6 +60,7 @@ OPS_REQUEST_FAN = '''# 운전팀 요청 — 팬 진동이 함께 오를 때의 �
 - 현장 패널에서 조작하는 중(현장 제어)에 벨트 교체를 정비 요청으로 내기
 '''
 OPS_REQUEST_FAN_NAME = 'ops_request_fan.md'
+NEXT_REQUEST_FOLDER = 'next_request'
 
 # 06 — 경보 상황 한 장(HYD-01). 쿨러 상태는 설비 보고의 값(설비 모델의 cooler_health — 1이 깨끗한 쿨러, 작을수록 막힘).
 ALARM_CASE = {
@@ -74,7 +76,9 @@ ALARM_CASE = {
     '주변_온도': 25.0,
     '쿨러_상태': 0.28,
     '야간_정비까지_시간': 8,
-    '단위': {'팬100_연속_시간': 'h', '팬_속도': '%', '펌프_부하': '%', '유온': '℃', '주변_온도': '℃', '쿨러_상태': '1이 깨끗한 쿨러', '야간_정비까지_시간': 'h'},
+    '경보_기준_유온': 55,      # 이 경보의 유온 기준 — 조치 뒤에도 이 값 이상이면 경보가 풀리지 않는다(매뉴얼 8.6, write_case가 대조)
+    '단위': {'팬100_연속_시간': 'h', '팬_속도': '%', '펌프_부하': '%', '유온': '℃', '주변_온도': '℃', '쿨러_상태': '1이 깨끗한 쿨러', '야간_정비까지_시간': 'h',
+           '경보_기준_유온': '℃'},
     '메모': '경보 때 팬을 최대로 올려 30시간째 버티고 있는데, 핀 오염이 더 쌓여 유온이 다시 오르고 있다.',
 }
 
@@ -89,7 +93,7 @@ def business_rows(unit, order, made, worth, left, stop, cost):
 
 BUSINESS = business_rows('HYD-01', 'MO-0930-0412', 300, 500000, 1500, 3, 400000)
 
-# 실전반 06 — 2호기에도 같은 경보가 떴다(data/next_alarm/). 팬은 평소 운전점, 쿨러 상태는 가상 설비의 「moderate」 쿨러 성능 저하.
+# 실전반 06 — 2호기에도 같은 경보가 떴다(next_alarm/). 팬은 평소 운전점, 쿨러 상태는 가상 설비의 「moderate」 쿨러 성능 저하.
 NEXT_FOLDER = 'next_alarm'
 NEXT_ALARM = {
     '설비코드': 'HYD-02',
@@ -103,7 +107,8 @@ NEXT_ALARM = {
     '유온_변화': '오르는 중',
     '주변_온도': 25.0,
     '쿨러_상태': 0.55,
-    '야간_정비까지_시간': ALARM_CASE['야간_정비까지_시간'],   # 업무 DB의 야간 정비 시간은 1~3호기가 같은 때다(it/supabase/migrations/20261009000045_c2_execution.sql — first_h 9 · period 24)
+    '야간_정비까지_시간': ALARM_CASE['야간_정비까지_시간'],
+    '경보_기준_유온': ALARM_CASE['경보_기준_유온'],      # 같은 모델의 같은 경보라 기준이 같다   # 업무 DB의 야간 정비 시간은 1~3호기가 같은 때다(it/supabase/migrations/20261009000045_c2_execution.sql — first_h 9 · period 24)
     '단위': ALARM_CASE['단위'],
     '메모': '2호기에도 같은 경보가 떴다. 팬은 평소대로 60 %로 돌고 있고, 핀 오염으로 유온이 천천히 오르고 있다.',
 }
@@ -160,32 +165,42 @@ def write_common(data):
             (data / 'plant' / name).write_text(text, encoding='utf-8', newline='')
 
 
-def write_criteria(data, practical=False):
-    """05가 받는 것. 실전반은 운전팀의 다음 요청 한 장을 더 받는다."""
+def write_criteria(data):
+    """05가 받는 것 — 두 과정이 같다."""
     write_common(data)
     (Path(data) / 'ops_request.md').write_text(OPS_REQUEST, encoding='utf-8', newline='')
-    if practical:
-        (Path(data) / OPS_REQUEST_FAN_NAME).write_text(OPS_REQUEST_FAN, encoding='utf-8', newline='')
+
+
+def write_next_request(folder):
+    """실전반 05 끝 단계가 받는 운전팀의 다음 요청 — 랩 맨 위의 next_request/(data/ 밖)."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / OPS_REQUEST_FAN_NAME).write_text(OPS_REQUEST_FAN, encoding='utf-8', newline='')
 
 
 def write_case(folder, case, business):
+    recover = f"조치 후 예측 유온이 {case['경보_기준_유온']} ℃ 이상이면 경보 해제에 실패할 수 있으므로"
+    if recover not in manual_text():
+        raise SystemExit(f'경보 상황의 경보_기준_유온 {case["경보_기준_유온"]} ℃가 매뉴얼 8.6 문장과 다릅니다 — 「{recover}」를 매뉴얼에서 찾지 못했습니다')
     folder.mkdir(parents=True, exist_ok=True)
     (folder / 'alarm_case.json').write_text(json.dumps(case, ensure_ascii=False, indent=2) + chr(10), encoding='utf-8', newline='')
     (folder / 'business_values.csv').write_text(csv_text(['항목', '값', '단위', '출처'], business), encoding='utf-8', newline='')
 
 
-def write_judge(data, practical=False):
-    """06이 받는 것: 매뉴얼 · 설비 자료 · 경보 상황 · 업무 값 · 조치별 설정. 05 강사의 마지막 표 넷은 app/features/에 넣는다(학생이 결정표에 줄을 더한다 — 생성기 몫).
-    실전반은 2호기의 경보 상황과 업무 값(data/next_alarm/)을 더 받는다."""
+def write_judge(data):
+    """06이 받는 것: 매뉴얼 · 설비 자료 · 경보 상황 · 업무 값 · 조치별 설정 — 두 과정이 같다. 05 강사의 마지막 표 넷은 app/features/에 넣는다(학생이 결정표에 줄을 더한다 — 생성기 몫)."""
     data = Path(data)
     write_common(data)
     check_system('HYD-01', 'MO-0930-0412', BUSINESS)
     write_case(data, ALARM_CASE, BUSINESS)
     (data / 'action_settings.csv').write_text(csv_text(SETTINGS_COLS, SETTINGS), encoding='utf-8', newline='')
-    if practical:
-        check_system('HYD-02', 'MO-0930-0415', NEXT_BUSINESS)
-        check_plant()
-        write_case(data / NEXT_FOLDER, NEXT_ALARM, NEXT_BUSINESS)
+
+
+def write_next_alarm(folder):
+    """실전반 06 끝 단계가 받는 2호기의 경보 상황과 업무 값 — 랩 맨 위의 next_alarm/(data/ 밖)."""
+    check_system('HYD-02', 'MO-0930-0415', NEXT_BUSINESS)
+    check_plant()
+    write_case(Path(folder), NEXT_ALARM, NEXT_BUSINESS)
 
 
 def check_system(unit, order_id, rows):
