@@ -9,18 +9,19 @@ bpmn.io에서 직접 그린 설비 대응 흐름을 포털에 등록된 기준 �
 - `코드/input/`: 실습4에서 저장한 `cooling.bpmn`, `condition-plan.md`, `element-map.md`를 복사해 둡니다. 비교 대상은 내 그림이므로 제공 기준 BPMN을 내 그림 대신 쓰지 않습니다.
 - [코드/source/reference/cooling-emergency.bpmn](코드/source/reference/cooling-emergency.bpmn): 제공 기준 BPMN입니다(그림 파일).
 - [코드/source/reference/mapping.json](코드/source/reference/mapping.json): 제공 매핑입니다. 시작 조건(`start`), 작업마다 붙는 실행 기능·담당(`tasks`), 갈림 조건(`flows`), 기한(`timers`)이 있습니다. 두 파일의 설명은 [코드/source/reference/README.md](코드/source/reference/README.md)에 있습니다.
-- 포털: 「승인과 실행」 화면의 「업무 흐름」 그림, 「처리 건」 화면에서 「냉각 긴급 대응」 처리 건을 열었을 때 보이는 흐름 이름·판본·단계. 보이는 화면에서만 적습니다.
+- 포털: 「흐름」 화면에서 「냉각 긴급 대응」을 골랐을 때 보이는 흐름 그림, 「처리 건」 화면에서 「냉각 긴급 대응」 처리 건을 열었을 때 보이는 흐름 이름·판본·단계. 보이는 화면에서만 적습니다.
 - [코드/output/실행연결_대응표.md](코드/output/실행연결_대응표.md): 결과를 적는 제공 빈 틀입니다.
 
-제공 매핑의 실행 기능은 부품 값으로 적혀 있습니다. 포털에서 보이는 이름은 다음과 같습니다(저장소 `students/flows/README.md`).
+제공 매핑의 실행 기능은 부품 값으로 적혀 있습니다. 포털에서 보이는 이름은 다음과 같습니다.
 
 | 부품 값 | 포털에서 보이는 이름 |
 |---|---|
 | `task:decide` | 판단 · 제안 (에이전트 한 번) |
-| `task:select-or-reject` | 조치 카드 승인 · 거절 |
-| `task:command` | PLC 명령 발행 |
-| `task:reobserve` | 재관측 |
-| `task:work-order` | 정비 작업지시 |
+| `task:select-or-reject` | 조치 후보 승인 · 반려 |
+| `task:command` | 설비에 명령 |
+| `task:reobserve` | 효과 확인 (15분) |
+| `task:work-order` | 정비 요청 등록 |
+| `svc:maintenance` | 정비 수행 (모사) |
 | `svc:report` | 결과 보고 |
 
 ## 이번에 할 것
