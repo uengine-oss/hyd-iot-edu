@@ -91,7 +91,7 @@ EXTRACT_PURPOSE = ('이론에서 배운 원천 고르기 · 청킹 · 추출로,
                    '넣을 문서를 고르는 기능, 절마다 조각으로 자르는 기능, 조각마다 LLM에게 SOP를 뽑게 하는 기능을 Codex와 만들고, '
                    '답을 아는 쿨러 부분을 3회차 표와 견주어 기능을 고칩니다.')
 EXTRACT_TEMPLATES = {
-    'source_choice.csv': '# 넣을지 뺄지 정한 문서 하나마다 한 줄 — 문서_번호 · 넣음(넣음 · 뺌) · 까닭\n문서_번호,넣음,까닭\n',
+    'source_choice.csv': '# 넣을지 뺄지 정한 문서 하나마다 한 줄 — 문서_번호 · 넣음(넣음 · 뺌) · 까닭 (쉼표가 든 값은 큰따옴표로 감싼다)\n문서_번호,넣음,까닭\n',
     'sources.py': '"""넣을 문서를 고르는 기능 — python run.py sources가 choose_sources(data_folder, features_folder)를 부른다(돌려줄 꼴은 run.py 맨 위 설명)."""\n',
     'chunks.py': '"""문서를 조각으로 나누는 기능 — python run.py chunks가 make_chunks(documents)를 부른다(돌려줄 꼴은 run.py 맨 위 설명)."""\n',
     'extract.py': '"""조각마다 LLM에게 SOP를 뽑게 하는 기능 — python run.py extract가 extract(chunks, ask)를 부른다(돌려줄 꼴은 run.py 맨 위 설명)."""\n',
