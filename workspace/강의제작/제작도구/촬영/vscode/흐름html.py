@@ -88,6 +88,33 @@ def 표(table):
     return json.loads(r.stdout)
 
 
+def 번호맞춤(d, table):
+    """부탁 글을 대본 「### 부탁 글」(① ② …)에서 읽은 단계표 → 부탁 번호를 가이드 꼴 「<절>-<그 절 몇째>」로 바꾼 같은 표. 절은 그 부탁 줄의 가이드 칸(흐름 단계 —
+    시험 기록의 「단계」와 같은 이름), 몇째는 표 차례로 그 절에 처음 나온 차례다. 가이드(.html) 번호 · 즉석 부탁(즉N)은 그대로 둔다. 가이드 칸이 빈 부탁 줄은 멈춘다."""
+    seen, rename = Counter(), {}
+    for s in d['segs']:
+        for r in s['rows']:
+            if r['kind'] != '부탁':
+                continue
+            key = r['target'].split()[0]
+            if '-' in key or key.startswith('즉') or key in rename:
+                continue
+            sec = (r['guide'] or '').split('-')[0].split()[0] if (r['guide'] or '').strip() else ''
+            if not sec:
+                raise 멈춤(f'{table}: 구간 {s["name"]} 줄 {r["n"]}의 부탁 {key}에 가이드 칸(흐름 단계)이 없음 — 대본 번호를 시험 기록에 짝지을 절을 모른다')
+            seen[sec] += 1
+            rename[key] = f'{sec}-{seen[sec]}'
+    if not rename:
+        return d
+    for s in d['segs']:
+        for r in s['rows']:
+            if r['kind'] == '부탁':
+                head, _, tail = r['target'].partition(' ')
+                r['target'] = rename.get(head, head) + (' ' + tail if tail else '')
+    d['asks'] = {rename.get(k, k): v for k, v in d['asks'].items()}
+    return d
+
+
 def 표글(table):
     """단계표 md에서 실행기가 읽지 않는 것: 제목 · 장 · 「> 편 요지:」 · 구간마다 「> 까닭:」 「> 요지:」, 어디서든 「> 물음:」(사용자가 고를 것)과
     「> 표 밖 <구간>: <까닭>」(대본에만 있는 구간을 왜 단계표 밖에 두었는지 — 데스크톱 사진 장면 · 실행기 낱말이 없는 장면처럼 까닭이 구간마다 다르다)."""
@@ -138,7 +165,7 @@ def 시험(folder):
         raise 멈춤(f'{folder}: 결과 화면 사본 run{max(runs):02d}_result.html이 있는데 기록에서 돌린 명령은 {ran}개')
     idx, n_ask, k, n_run, last = defaultdict(list), Counter(), 0, 0, None
     for x in rec:
-        sec = x.get('단계', '')
+        sec = x.get('단계', '').replace(' ', '')   # 「실전반 덧붙임」 같은 이름 단계 — 단계표 가이드 칸은 빈칸 없이 적는다(가이드 칸은 빈칸 앞까지 읽힌다)
         if '부탁' in x and '보내지 않음' in x:
             continue
         if '부탁' in x:
@@ -523,7 +550,7 @@ def 만들기(out, eps, takes, codex, title, scripts=None, 그림밖=False):
             continue
         ep_dir, trial = item
         table = Path(ep_dir) / '단계표.md'
-        d = 표(table)
+        d = 번호맞춤(표(table), table)
         name, ep, notes, asks, outside = 표글(table)
         idx = 시험(trial) if trial else None
         script = scripts.get(Path(ep_dir).name)

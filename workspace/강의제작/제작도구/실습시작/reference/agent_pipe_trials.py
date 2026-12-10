@@ -6,7 +6,7 @@
   (UTF-8 모드 꺼짐 · cp949 파이프 — session2_project_trials.STUDENT)으로 `python run.py …`를 실제로 돌려 출력 · 실행 기록 · 결과 화면을 본다.
 - 가짜 중계는 정해 둔 tool_calls를 돌려주고, 받은 요청이 OpenAI 꼴(assistant tool_calls 뒤에 그 id마다 tool 메시지)인지 엄격하게 본다.
   오류 꼴(401 · 모델 거절 · 예산 · 429 · 503 · 연결 끊김 · 알아볼 수 없는 답 · id 없는 도구 요청 · 키가 든 오류 글)도 흉내 낸다.
-- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 여덟을 만들어 돌린다).
+- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 열을 만들어 돌린다).
 - 이 시험의 통과는 「배관이 OpenAI 꼴 도구 호출을 맞게 다룬다」까지다. 실제 강의 중계(LiteLLM)와 수업 모델이 도구 호출을 받는지는 재지 않는다.
 결과: <out>/결과.json(항목마다 통과 · 실패와 까닭), 시험 랩과 출력은 <out>/ 아래.
 """
@@ -420,6 +420,19 @@ def trials(out, relay):
     spec.loader.exec_module(mod)
     said = [w + mod.josa(w, '이가') for w in ('원인', '근거', '확인하지 못한 것', '경보 10', '경보 2', 'tools.py', 'agent.json', 'delete_everything')]
     c('조사가 받침을 따름(원인이 · 근거가 · 것이 · 10이 · 2가 · py가 · json이 · everything이)', said == ['원인이', '근거가', '확인하지 못한 것이', '경보 10이', '경보 2가', 'tools.py가', 'agent.json이', 'delete_everything이'], said)
+    c(*prose_check(lab / 'app/ui/agent_page.py'))
+    from datetime import datetime as _dt, timezone as _tz
+    _spec = {'type': 'function', 'function': {'name': 'when', 'parameters': {'type': 'object', 'properties': {}, 'required': []}}}
+    _call = {'function': {'name': 'when', 'arguments': '{}'}}
+    rec_ok, msg_ok = mod.run_tool(_call, {'when': lambda: {'measured_at': _dt(2026, 11, 3, 2, 14, tzinfo=_tz.utc)}}, {'when': _spec})
+    rec_bad, msg_bad = mod.run_tool(_call, {'when': lambda: {'seen': {1, 2}}}, {'when': _spec})
+    fenced, partial = '```json\n{"원인": "핀 오염"}\n```', '먼저 답합니다.\n```json\n{"원인": "핀 오염"}\n```'
+    c('결과의 형식: 답 전체를 감싼 ```json 울타리 하나는 벗겨 넘기고, 울타리가 답 일부만 감싸면 그대로 둠',
+      mod.unfence(fenced) == '{"원인": "핀 오염"}' and mod.unfence(partial) == partial and mod.unfence('{"a": 1}') == '{"a": 1}',
+      (mod.unfence(fenced), mod.unfence(partial)))
+    c('도구가 돌려준 날짜 · 시각은 ISO 글로 바꿔 보내고(실행 기록에도 글로), 바꿀 수 없는 값(set)은 [도구 오류]로 알림',
+      rec_ok['status'] == 'ok' and rec_ok['result'] == {'measured_at': '2026-11-03T02:14:00+00:00'} and '2026-11-03T02:14:00+00:00' in msg_ok
+      and rec_bad['status'] == 'error' and msg_bad.startswith('[도구 오류] when 도구가 돌려준 값을 글로 바꾸지 못했습니다'), (rec_ok, msg_ok, rec_bad, msg_bad))
 
     print('7. 모두 돌리기')
     relay.log[:] = []
@@ -582,6 +595,33 @@ def trials(out, relay):
     return c.items
 
 
+PROSE_SAMPLE = ('## 후보별 결과\n| 후보 | 결과 | 평균 |\n|---|---|---|\n| 쿨러 핀 오염 | **흔적이 있다** | 65.6 |\n| 팬 구동 불량 | 흔적이 없다 |\n'
+                '1. 쿨러 핀부터 확인\n2. 팬 진동을 다시 잰다\n- 미확인 없음\n근거 `evd:cooler-fouling-ce-low`는 흔적이 있다.')
+
+
+def prose_check(page_file):
+    """결과 화면이 모델의 마크다운 표 · 번호 목록을 표 · 번호 목록으로 그리는지(막대 · 가름 줄이 글로 남지 않는지) — (설명, 통과, 근거)."""
+    root = str(Path(page_file).resolve().parents[2])      # 랩 폴더 — 결과 화면은 app.ui.theme을 불러온다
+    sys.path.insert(0, root)
+    try:
+        spec = importlib.util.spec_from_file_location('agent_page_prose', page_file)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path.remove(root)
+    vals = mod.value_html([{'tool': 'compare_evidence', 'result': {'average': 65.6, 'status': '흔적이 있다'}}, {'tool': 'compare_evidence', 'result': None}])
+    if not (vals.startswith('<ol class="vals">') and vals.count('<li>') == 2 and '<b>average</b> 65.6' in vals and '{' not in vals and '"' not in vals):
+        return '결과 화면: 형식 칸의 목록 값은 항목마다 한 줄(「이름 값」)로 — JSON 괄호 · 따옴표가 남지 않음', False, vals[:400]
+    got = mod.prose(PROSE_SAMPLE)
+    ok = ('<table class="md"><thead><tr><th>후보</th><th>결과</th><th>평균</th></tr></thead>' in got
+          and '<td>팬 구동 불량</td><td>흔적이 없다</td><td></td>' in got and '<b>흔적이 있다</b>' in got
+          and '<ol><li>쿨러 핀부터 확인</li><li>팬 진동을 다시 잰다</li></ol>' in got and '<ul><li>미확인 없음</li></ul>' in got
+          and '<code class="ic">evd:cooler-fouling-ce-low</code>' in got
+          and '|' not in got and '---' not in got and '`' not in got)
+    return ('결과 화면: 결론의 마크다운 표는 표로(칸이 모자란 줄은 빈 칸), 「1. 」 줄은 번호 목록, 「- 」 줄은 목록, 백틱 이름은 글자 모양만 — 막대 · 가름 줄 · 백틱이 글로 남지 않음',
+            ok, got[:700])
+
+
 MUTANTS = {   # 이름 → (바꿀 글, 바꿔 넣을 글) — 시험이 실제로 잡는지 보려고 일부러 망가뜨린 배관
     'no_block': ("    if name not in functions:\n        record['status'] = 'blocked'", "    if False:\n        record['status'] = 'blocked'"),
     'one_more_turn': ("range(1, setup['max_turns'] + 1)", "range(1, setup['max_turns'] + 2)"),
@@ -590,6 +630,8 @@ MUTANTS = {   # 이름 → (바꿀 글, 바꿔 넣을 글) — 시험이 실제�
     'no_hide': ("    if _KEY:\n        text = text.replace(_KEY, '(키 가림)')\n    text = re.sub(r'sk-[A-Za-z0-9_\\-.]{4,}', 'sk-(키 가림)', text)\n", ''),
     'no_keep': ('    keep_answer(key, conf, answer, seconds)\n', ''),
     'no_tz_check': ("        if aware is not None and aware != (at.tzinfo is not None):", "        if False:"),
+    'no_iso': ("    if isinstance(o, (datetime, date, dtime)):\n        return o.isoformat()\n", ''),
+    'no_unfence': ("    return m.group(1) if m and '```' not in m.group(1) else text\n", '    return text\n'),
     'kept_any': ("    p = ROOT / RESPONSES / f'{key}.json'\n    if not p.is_file():", "    p = (kept_answers() or [ROOT / RESPONSES / f'{key}.json'])[0]\n    if not p.is_file():"),
 }
 
@@ -599,7 +641,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--pipe', type=Path, default=PIPE)
-    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 여덟으로도 돌려, 시험이 각각을 잡는지 본다')
+    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 열로도 돌려, 시험이 각각을 잡는지 본다')
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

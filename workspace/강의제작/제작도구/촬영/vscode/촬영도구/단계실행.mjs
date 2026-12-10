@@ -40,7 +40,7 @@
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
 //     터미널 굴리기 「보일 줄의 글」(출력이 터미널 칸보다 길어 짚을 줄이 위로 밀렸을 때 그 줄이 보일 때까지 휠로 위로 — lab-common termScrollTo) · 터미널 맨 아래로(빈 프롬프트가 맨 끝 줄로 보일 때까지 아래로.
 //     위로 굴린 뒤 명령 · 엔터 · 새 터미널 · 구간 끝 앞에 꼭 둔다 — 검사가 멈춘다. 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다) ·
-//     F5 「결과 화면 제목 앞머리」 · 새 대화 · Codex 입력칸 누르기 · Codex 답 링크 누르기 「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>(답의 줄 링크를 눌러 그 파일을 편집기에 연다 — 앞 탭이
+//     F5 「결과 화면 제목 앞머리」 · 결과 누르기 <결과 화면 대상>(짚을 대상의 결과 머리 · 칸 | 카드 · 글 · 요소 꼴 — 접힌 실행 기록 상자를 펼치거나 단추를 누른다, 둘째 페이지) · 새 대화 · Codex 입력칸 누르기 · Codex 답 링크 누르기 「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>(답의 줄 링크를 눌러 그 파일을 편집기에 연다 — 앞 탭이
 //     그 파일이 될 때까지, 리허설은 보낸 답이 없어 그 파일을 F1 파일 찾기로 연다) · 부탁 <번호> 「조각 끝 글」 · 부탁 <번호> (끝)(같은 번호 줄이 이어져 한 부탁 — 조각마다 그 구절에서 써 넣고 마지막 조각 뒤 말 끝에서 보낸다,
 //     lab-common askAlong) · 그림 그리기 <그림> <칸 …>(말에 맞춰 한 획씩) · 그림 띄우기 <그림> [<칸 …>](긋는 움직임 없이, 없으면 전부) · 그림 고리 <그림> <칸>(「지금 여기」 동그라미 — 앞 고리 · 덧긋기를 지운다,
 //     모양 칸 「이어서」면 둔다) · 그림 덧긋기 <그림> <획>(그은 획을 빨갛게 — 모양 칸 「이어서」는 고리와 같다) · 그림 지우기 <그림> <칸 …> · 그림 걷기 <그림> ·
@@ -61,7 +61,7 @@
 //     칸 · 카드로 좁힐 수 없고 글도 녹화 전에 모르는 대상을 자리로 짚는다. 3회차 기대 답 시험 표의 Codex가 더한 줄은 「tbody > tr:nth-child(8)」)(결과 화면 대상은 화면 밖이면 굴려 들인다) · Browser 입력칸 | 실행 단추 | 연결 단추 | 그림 ·
 //     Browser 결과 [「든 글」](맨 위 카드, 든 글을 주면 그 글을 품은 가장 작은 요소 — Browser 대상에는 조각 · 흐리게 · 굴리지 않고를 쓰지 않는다). 모양 칸은 「 · 」로 이은 낱말: 띠 | 밑줄 | 테두리 | 동그라미(하나) · 흐리게 ·
 //     이어서(앞 강조를 남긴다) · 화살표 없이 · 화살표 접기칸(탐색기 대상 — 경로 툴팁을 피해 접기 화살표 칸에) · 화살표 줄머리(편집기 줄 — 줄 번호 칸 옆에) · 조각 「줄 안의 글」 ·
-//     굴리지 않고(Codex 답 · 결과 화면 대상 — 들이지 않고 그 자리) · 자리 <0~1>(Codex 답 대상을 보이는 칸의 위에서 그 높이쯤에 들인다, 기본 0.3).
+//     굴리지 않고(Codex 답 · 결과 화면 대상 — 들이지 않고 그 자리) · 맨 위로(결과 화면 대상을 화면 위 70px에 들인다 — 「이어서」로 함께 짚을 짝이 그 아래 멀리 있을 때) · 자리 <0~1>(Codex 답 대상을 보이는 칸의 위에서 그 높이쯤에 들인다, 기본 0.3).
 //   짚기 줄은 녹화 때 c.emph를 한다 — 화살표가 그 대상 옆으로 가고(영상 V-14 「커서는 짚을 대상에 미리 가 있고」), 강조는 화면에 그리지 않고 다시 그릴 값만 남는다(얹기가 그린다).
 //   녹화 뒤 대본을 쓰며 고른 짚기(대본 전에 찍는 구간의 Codex 답 안 글처럼 녹화 전에 모르는 글)는 이 표가 아니라 편 폴더 짚기.json(꼴은 얹기.py 머리말)에 적는다. 답을 굴려야 보이는 글
 //   (옆 굴리기)이나 답이 선 뒤에 따로 찍는 답 보기 구간은 답을 읽고 표에 적는다.
@@ -90,7 +90,7 @@ import {fileURLToPath} from 'node:url';
 import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, termScrollTo, termScrollDown, afterResult, codexEl, composerText, zoneInPage,
  askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, imageView, exists, codexFocus, lastSent, noteSent,
  pre, fold, openFile, closeTab, twistie, label, tabName, lineNo, lines, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, palette, 말시각읽기} from './segs/lab-common.mjs';
-import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 실행끝기다림} from './단계조작.mjs';
+import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 실행끝기다림} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
 import {Browser열기, Browser연결, Browser넣기, Browser되부르기, Browser고치기, Browser실행, Browser짚기, Browser페이지} from './브라우저조작.mjs';
 import {pathToFileURL} from 'node:url';
@@ -204,9 +204,10 @@ function 모양읽기(s, tg) {
   else if (w === '화살표 접기칸') { if (tg.where !== '탐색기') throw '화살표 접기칸은 탐색기 대상에만'; o.arrow = 'twistie'; }
   else if (w === '화살표 줄머리') { if (tg.where !== '편집기 줄' || tg.to) throw '화살표 줄머리는 편집기 줄 하나에만'; o.arrow = 'gutter'; }
   else if ((m = /^조각 「([^」]+)」$/.exec(w))) o.phrase = m[1];
+  else if (w === '맨 위로') { if (tg.where !== '결과') throw '맨 위로는 결과 화면 대상에만(그 대상을 화면 위쪽에 두어 그 아래 대상과 함께 보이게 — 「이어서」로 함께 짚을 짝이 멀 때)'; o.top = true; }
   else if (w === '굴리지 않고') { if (!['Codex 답', '결과'].includes(tg.where)) throw '굴리지 않고는 Codex 답 · 결과 화면 대상에만'; o.scroll = false; }
   else if ((m = /^자리 (0(?:\.\d+)?|1)$/.exec(w))) { if (tg.where !== 'Codex 답') throw '자리는 Codex 답 대상에만'; o.frac = Number(m[1]); }
-  else throw '모르는 모양 낱말 「' + w + '」(띠 · 밑줄 · 테두리 · 동그라미 · 흐리게 · 이어서 · 화살표 없이 · 화살표 접기칸 · 화살표 줄머리 · 조각 「…」 · 굴리지 않고 · 자리 0~1)';
+  else throw '모르는 모양 낱말 「' + w + '」(띠 · 밑줄 · 테두리 · 동그라미 · 흐리게 · 이어서 · 화살표 없이 · 화살표 접기칸 · 화살표 줄머리 · 조각 「…」 · 굴리지 않고 · 맨 위로 · 자리 0~1)';
  }
  if (!shape) throw '모양(띠 · 밑줄 · 테두리 · 동그라미)이 없음';
  if (o.point === false && o.arrow) throw '화살표 없이와 화살표 자리를 함께 줄 수 없음';
@@ -218,6 +219,7 @@ function 모양읽기(s, tg) {
 // 단계 이름 → 대상 읽기. 실행은 아래 한단계 · 부탁 · 구간이 한다(이 표에 없는 단계는 멈춘다).
 export const 단계 = {
  '짚기': 짚기대상,
+ '결과 누르기': s => { const t = 짚기대상(s); if (t.where !== '결과') throw '결과 화면 대상(결과 머리 · 결과 칸 | 카드 「제목」 … · 결과 글 「든 글」 · 결과 요소 「CSS」 [「든 글」]) — 접힌 실행 기록 상자 · 단추를 누른다'; return t; },
  '짚기 지움': none,
  '글상자': s => { const m = /^(\S+)(?: (\d+))?$/.exec(s); if (!m) throw '「<글상자 이름> [앞 N줄]」'; return {note: m[1], n: m[2] == null ? null : Number(m[2])}; },
  '글상자 걷기': none,
@@ -552,7 +554,7 @@ async function 한단계(c, ctx, r, st, P) {
    const h = r.how, o = {shape: h.shape, ...(h.phrase && a.where !== '결과' ? {phrase: h.phrase} : {}), ...(h.keep ? {keep: true} : {}), ...(h.point === false ? {point: false} : {})};
    if (a.where === 'Codex 답') return 답없음(ctx, st, 'Codex 답 ' + a.find.has) || 답짚기(c, ctx, a.find, h.shape, {keep: h.keep, point: h.point, scroll: h.scroll, frac: h.frac});
    if (a.where === 'Browser') return Browser짚기(c, ctx, a.spec, h.shape, {keep: h.keep, point: h.point});
-   if (a.where === '결과') return 결과짚기(c, ctx, {...a.spec, ...(h.phrase ? {phrase: h.phrase} : {})}, h.shape, {keep: h.keep, point: h.point, scroll: h.scroll, faint: h.faint});
+   if (a.where === '결과') return 결과짚기(c, ctx, {...a.spec, ...(h.phrase ? {phrase: h.phrase} : {})}, h.shape, {keep: h.keep, point: h.point, scroll: h.scroll, faint: h.faint, top: h.top});
    if (h.arrow === 'twistie') o.at = await twistie(c, ctx, a.name, a.level);
    if (h.arrow === 'gutter') o.at = await gutter(c, ctx, await lines(c, ctx, a.text));
    const tg = await 짚을것(c, ctx, a);
@@ -582,6 +584,7 @@ async function 한단계(c, ctx, r, st, P) {
    for (let n = 0; n < 40 && await c.serial(() => ctx.p.evaluate(() => scrollY > 0)); n++) { await c.serial(() => ctx.p.mouse.wheel(0, -600)); await ctx.sleep(350); }
    return;
   }
+  case '결과 누르기': return 결과누르기(c, ctx, a.spec);
   case '새 대화': { const q = await codexEl(c, ctx, {label: 'New chat'}); await c.clickAt(q.x, q.y); return blankChat(c, ctx); }
   case 'Codex 입력칸 누르기': return codexFocus(c, ctx);
   case 'Codex 답 링크 누르기':   // 리허설은 보낸 답이 없어 링크 대신 그 파일을 F1 파일 찾기로 연다(뒤 줄의 편집기 짚기를 리허설에서도 돌리려고)

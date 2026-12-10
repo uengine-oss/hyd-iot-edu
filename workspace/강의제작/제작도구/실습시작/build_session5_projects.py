@@ -64,8 +64,12 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE / 'session5_agent'
 WORK = ROOT / '작업/검사/session5-projects'
 SESSION = '온라인 05회차'
-COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v4-lab'),
-           '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v4-practical')}
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v8-lab'),
+           '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v8-practical')}
+# v8(2026-12-10): v7 + 배관이 답 전체를 감싼 ```json 울타리 하나를 벗겨 결과 코드에 넘김 · 결과 화면이 백틱 이름을 글자 모양으로, 형식 칸의 목록 값을 항목마다 한 줄로 그림(시험 v8 · handover v5)
+# v7(2026-12-10): v6 + 배관이 도구가 돌려준 날짜 · 시각을 ISO 글로 바꿔 넘김(Codex가 datetime을 그대로 돌려줘 값 도구가 막힌 판 — 시험 v7)
+# v6(2026-12-10): v5 + 빈 tools.py 머리말이 배관이 읽는 설명 글 꼴(맨 앞 설명 · Args: 인자마다 한 줄)을 직접 적음 — 가리키기만 하자 Codex가 Args 없이 써서 tools에서 멈춘 판(시험 v6)
+# v5(2026-12-10): v4 + 결과 화면이 모델 결론의 마크다운 표 · 번호 목록을 표 · 번호 목록으로 그림(막대가 글로 남던 것), 결론 칸 6 · 맞는 답 칸 4
 # v4(2026-12-10): v3 + 적대 검토(판정/랩검토_v2.json) 고침 — 시각은 시간대까지 · 그래프 통로의 읽기 · 쓰기는 도구가 정함 · 조치 방법 일곱의 단계를 매뉴얼에서 · 아침 담당 메모 · LLM 이름 · 조사 · 완성본은 도구 오류 실행을 싣지 않음
 # v3(2026-12-10): 실전반 = 통합반 실습 ZIP + 덧붙임 ZIP(새 파일만 — v1의 실전반 판은 8호기 자료를 처음부터 data/new_unit/에 품었고, v2는 덧붙임이 data/ 파일을
 # 바꿔 넣었다), add-unit은 두 반 공통 코드(new_unit/이 없으면 멈춤), 배관 답 기록 · 키 없는 완성본
@@ -89,8 +93,9 @@ def env_example():
 
 # 빈 파일 — 맨 윗줄에 무엇이 들어가는지 한 줄(코딩랩 K-5). 값 · 선택 · 해결 로직은 적지 않는다(K-4).
 BLANKS = {
-    'tools.py': ('"""에이전트가 쓸 도구 — 이 파일의 공개 함수 하나가 도구 하나다(함수 이름 = 도구 이름, 함수 바로 아래 설명 글 = 모델이 읽고 고르는 설명, 인자 = 넣을 값).\n'
-                 '설명 글을 쓰는 꼴은 app/utils/lab_agent.py 맨 위 설명에, 랩 DB에 쿼리를 보내는 통로는 app/utils/graph.py에 있다.\n"""\n'),
+    'tools.py': ('"""에이전트가 쓸 도구 — 이 파일의 공개 함수 하나가 도구 하나다(함수 이름 = 도구 이름, 인자 = 넣을 값).\n'
+                 '함수 바로 아래 설명 글은 실행 코드가 읽어 모델에게 보내는 도구 설명이다 — 맨 앞에 언제 쓰는 도구인지 쓰고, 그 아래 「Args:」 줄 뒤에\n'
+                 '인자마다 「인자 이름: 뜻」을 한 줄씩 쓴다(꼴은 app/utils/lab_agent.py 맨 위 설명). 랩 DB에 쿼리를 보내는 통로는 app/utils/graph.py에 있다.\n"""\n'),
     'instructions.md': '<!-- 에이전트가 매번 받는 지시를 적는 곳 — 이 주석 줄은 모델에게 보내지 않는다 -->\n',
     'agent.json': '{"_": "에이전트 설정 — max_turns = 한 경보에서 모델을 부르는 횟수의 한도(걸음 한도)", "max_turns": null}\n',
     'expected.csv': '# 경보마다 에이전트가 넘겼어야 할 맞는 답 한 줄 — 첫 열은 경보 번호(data/alarms.csv의 alarm_id)이고, 그 뒤 열은 무엇을 적을지 정해 쓴다\n',

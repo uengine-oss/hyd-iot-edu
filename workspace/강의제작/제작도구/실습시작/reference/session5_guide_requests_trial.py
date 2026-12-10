@@ -17,6 +17,15 @@
 VS Code 1 11단계 도구 빼기는 6단계 부탁 뒤 app/features/tools.py에 새로 생긴 공개 함수(값 도구)를 뺀다 — 이름은 Codex가 짓기 때문이다. 새로 생긴 함수가 하나가 아니면 멈춘다.
 학생 터미널의 명령(python run.py …)이 실패하면 그 기록을 남기고 멈춘다(이어 보내면 Codex 한도만 쓴다). 판정은 하지 않는다 — 턴마다 Codex의 답 · 바뀐 파일 · 명령 출력 · 결과 화면 사본을 record.json에(흐름html.py --대본이 읽는 꼴), 끝에 제자리 · 기능에 박힌 이 자료의 값 ·
 경보마다 결론과 멈춘 까닭 · 토큰을 summary.json에 남긴다. 사람이 이 기록을 읽고 정한다(코딩랩 K-14 — 결과의 뜻으로). 끝나면 .env와 랩 DB 컨테이너를 지운다.
+
+이어 돌리기 — 한 바퀴가 남긴 「강사가 채울 부탁」을 강사가 결과를 보고 채워 보내야 할 때(예: 실전반 8호기 경보가 1호기에 맞춘 지시로 엉뚱하게 움직였을 때):
+  <py> reference/session5_guide_requests_trial.py cause|handover --이어 <걸음 JSON> --out <그 한 바퀴의 --out> --practice <그 한 바퀴의 --practice>
+  수업 차례대로 남기려면 한 바퀴를 --멈춤 <단계>(그 단계 앞에서 끝)로 돌리고, 결과를 본 뒤 그 단계부터 --이어로 잇는다 — 어긋난 자리를 고친 뒤의 화면에
+  뒤 단계(실전반 덧붙임 자료 같은)가 섞이지 않는다.
+  걸음 JSON = [[단계, "ask", "n"], [단계, "addon", 덧붙임 ZIP], [단계, "fill", 채운 글], [단계, "say", 즉석 부탁 글], [단계, "run", "agent", "6"], …] — 차례대로 한다.
+  ask는 흐름의 그 단계 n째 부탁 글 그대로(한 바퀴를 통합반 길로 돌린 뒤 어긋난 자리를 잇고 실전반 덧붙임을 이을 때 — addon은 덧붙임 ZIP을 풀어 넣기). fill은 그 단계에 남은 「강사가 채울 부탁」
+  자리를 보낸 기록으로 바꾸고(흐름의 틀 글은 「흐름 글」에 남긴다), say는 녹화의 즉석 부탁처럼 그 자리에서 보탠 부탁으로(「즉석」) 기록 끝에 잇는다. 같은 대화로 이어
+  보내고(resume), 첫 run 앞에 .env를 다시 채우고 랩 DB가 없으면 load부터 한다. 끝나면 한 바퀴 끝과 같이 .env와 랩 DB를 지우고 summary.json을 다시 쓴다.
 """
 from pathlib import Path
 import argparse
@@ -194,6 +203,130 @@ def show_plan(items):
             print(f'{step} python run.py {" ".join(item[1:])}')
 
 
+def ask_record(lab, out, n, step, text, mode):
+    """부탁 하나를 보내고 그 기록(바뀐 파일 · 사본 · 답 · 모델 줄) — 한 바퀴와 이어 돌리기가 같은 꼴로 쓴다."""
+    before = files(lab)
+    answer, log = send(lab, out, n, text, mode)
+    after = files(lab)
+    changed = sorted(k for k in after if before.get(k) != after[k])
+    copies = {}
+    for k in changed:      # 그 부탁 뒤의 파일 글 — 확인 페이지가 편집기에서 여는 그 글로 싣는다(흐름html.py)
+        copies[k] = f'파일{n:02d}_{Path(k).name}'
+        shutil.copy(lab / k, out / copies[k])
+    return {'단계': step, '부탁': f'{step}단계 부탁', '보낸 글': text, '대화': mode, '바뀐 파일': changed,
+            '없어진 파일': sorted(set(before) - set(after)), '바뀐 파일 사본': copies, '답': answer,
+            '모델': [l for l in log.splitlines() if l.startswith(('[모델]', '[추론]', '[토큰]'))]}
+
+
+def run_record(lab, out, record, step, words):
+    """학생 터미널 명령 하나와 그 기록 — 결과 화면이 있으면 사본을 남긴다. 실패하면 기록을 쓰고 멈춘다."""
+    code, text = command(lab, *words)
+    shot = None
+    if (lab / 'output/result.html').is_file():      # 그 명령 뒤의 결과 화면 — 확인 페이지에 싣는다
+        shot = f'화면{len(record) + 1:02d}_{step}.html'
+        shutil.copy(lab / 'output/result.html', out / shot)
+    record.append({'단계': step, '명령': ' '.join(['python run.py', *words]), '끝 코드': code, '출력': text.splitlines()[:80], '결과 화면': shot})
+    if code:      # 명령이 실패한 채 부탁을 이어 보내면 Codex 한도만 쓰고 쓸 수 없는 기록이 남는다(2026-12-10 — Docker가 멈춰 load가 실패한 뒤 부탁 여덟을 보냈다)
+        (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+        raise SystemExit(f'{step}단계 python run.py {" ".join(words)}가 끝 코드 {code}로 실패해 멈춥니다 — 원인을 고친 뒤 다시 돌립니다.\n'
+                         + '\n'.join(text.splitlines()[-8:]))
+
+
+def finish(lab, out, record, value_tool, strays):
+    """한 바퀴 · 이어 돌리기의 끝 — 마지막 판 사본 · 실행 기록 · .env와 랩 DB 지우기 · summary.json."""
+    for p in sorted((lab / 'app/features').glob('*')):
+        if p.is_file():
+            shutil.copy(p, out / f'마지막_{p.name}')
+    if (lab / 'output/trace').is_dir():
+        shutil.copytree(lab / 'output/trace', out / 'trace', dirs_exist_ok=True)
+    (lab / '.env').unlink(missing_ok=True)
+    import build_session5_projects as B      # 랩 DB 컨테이너를 익명 볼륨째 지운다(CLAUDE.md 4절) — 생성기가 가진 한 벌을 쓴다
+    gone = B.remove_lab_db(lab)
+    summary = {'제자리': {'부탁마다 바뀐 파일': {r['부탁'] + (' (즉석)' if r.get('즉석') else ''): r['바뀐 파일'] for r in record if '부탁' in r},
+                         'app/features/ 밖에 새로 생긴 파일': strays},
+               '뺀 값 도구': value_tool, '기능에 박힌 이 자료의 값': baked(lab), '경보마다': runs(lab),
+               '보내지 않은 부탁': [r['단계'] for r in record if '강사가 채울 부탁' in r],
+               '멈춘 명령': [{'단계': r['단계'], '명령': r['명령'], '끝 코드': r['끝 코드']} for r in record if r.get('끝 코드')],
+               '지운 것': ['.env'] + ([f'랩 DB 컨테이너 {gone}'] if gone else [])}
+    (out / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+    return summary
+
+
+def resume(name, steps_file, out, practice):
+    """이어 돌리기(머리말) — 한 바퀴가 남긴 폴더 · 대화 · 기록에 이어 보낸다."""
+    folder = PATHS[name][1]
+    lab, rec = practice / folder, out / 'record.json'
+    if not (lab / 'run.py').is_file() or not rec.is_file():
+        raise SystemExit(f'이어 돌릴 한 바퀴가 없습니다 — {lab}/run.py와 {rec}가 있어야 합니다.')
+    steps = json.loads(steps_file.read_text(encoding='utf-8'))
+    record = json.loads(rec.read_text(encoding='utf-8'))
+    value_tool = json.loads((out / 'summary.json').read_text(encoding='utf-8')).get('뺀 값 도구') if (out / 'summary.json').is_file() else None
+    n = len(list(out.glob('turn*.prompt.txt')))
+    if n != len(list(out.glob('turn*.answer.txt'))):      # 앞 바퀴가 부탁을 보내던 중 끊겼다 — 답 없는 턴을 남긴 채 이으면 턴 번호와 기록이 어긋난다
+        raise SystemExit(f'{out}: 답이 없는 turn 파일이 있습니다(끊긴 부탁) — 그 turnNN.prompt.txt를 치우고, 그 부탁을 걸음 JSON의 ask로 다시 보냅니다.')
+    flow = asks_of(PATHS[name][0])
+    ready = False
+    try:
+        for i, (step, kind, *rest) in enumerate(steps, 1):
+            where = f'{steps_file}: {i}째 걸음'
+            if kind == 'ask':          # 흐름의 그 단계 n째 부탁 글 그대로 — 한 바퀴의 ask와 같은 기록
+                got = flow.get(step, [])
+                k = int(rest[0]) if rest and str(rest[0]).isdigit() else 0
+                if not 1 <= k <= len(got) or needs_instructor(got[k - 1]):
+                    raise SystemExit(f'{where} — {step}단계 {rest[:1]}째 부탁이 흐름에 없거나 강사가 채울 부탁입니다(있는 수 {len(got)}).')
+                n += 1
+                record.append(ask_record(lab, out, n, step, got[k - 1], GO))
+            elif kind == 'addon':      # 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀어 넣는다(학생이 하는 그대로)
+                z = Path(rest[0]) if rest else None
+                if not z or not z.is_file() or not z.stem.startswith(folder + '_'):
+                    raise SystemExit(f'{where} — addon 뒤에 {folder}_실전반덧붙임.zip 자리를 줍니다(받은 것: {rest}).')
+                before = files(lab)
+                with zipfile.ZipFile(z) as zz:
+                    zz.extractall(practice)
+                after = files(lab)
+                record.append({'단계': step, '덧붙임': z.name, '바뀐 파일': sorted(k for k in after if before.get(k) != after[k])})
+            elif kind in ('fill', 'say'):
+                if len(rest) != 1 or not rest[0].strip() or needs_instructor(rest[0]):
+                    raise SystemExit(f'{where} — 보낼 글 하나가 있어야 하고, 「…」 · 「붙인다)」를 채운 글이어야 합니다.')
+                slot = None
+                if kind == 'fill':
+                    slot = next((k for k, r in enumerate(record) if r.get('단계') == step and '강사가 채울 부탁' in r), None)
+                    if slot is None:
+                        raise SystemExit(f'{where} — {step}단계에 남은 「강사가 채울 부탁」이 없습니다.')
+                n += 1
+                got = ask_record(lab, out, n, step, rest[0], GO)
+                if kind == 'fill':
+                    got['흐름 글'] = record[slot]['강사가 채울 부탁']
+                    record[slot] = got
+                else:
+                    got['즉석'] = True
+                    record.append(got)
+            elif kind == 'run':
+                if not rest:
+                    raise SystemExit(f'{where} — run 뒤에 python run.py의 인자가 있어야 합니다.')
+                if not ready:      # 한 바퀴 끝에 지운 키 · 랩 DB를 되살린다(학생이 다음 날 폴더를 다시 열 때와 같다)
+                    fill_env(lab)
+                    if not (lab / '.lab_connection.json').is_file() or lab_db_gone(lab):
+                        run_record(lab, out, record, '이어 준비', ['load'])   # 학생이 하는 걸음이 아니라 이어 돌리기의 준비 — 어느 단계에도 넣지 않는다
+                    ready = True
+                run_record(lab, out, record, step, [value_tool if w == VALUE_TOOL else w for w in rest])
+            else:
+                raise SystemExit(f'{where} — 할 일은 ask · addon · fill · say · run 가운데 하나입니다(받은 것: {kind}).')
+            rec.write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+    finally:
+        summary = finish(lab, out, record, value_tool, {})
+    print(json.dumps(summary, ensure_ascii=False, indent=1)[:4000])
+    return 0
+
+
+def lab_db_gone(lab):
+    """그 폴더의 랩 DB 컨테이너가 이 PC의 Docker에 없는가(한 바퀴 끝에 지웠으면 없다)."""
+    state = json.loads((lab / '.lab_connection.json').read_text(encoding='utf-8'))
+    name = state.get('container', '')
+    got = subprocess.run(['docker', 'ps', '-a', '-q', '--filter', f'name=^/{name}$'], capture_output=True, text=True)
+    return not got.stdout.strip()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('lab', choices=sorted(PATHS))
@@ -203,8 +336,19 @@ def main():
     parser.add_argument('--out', type=Path)
     parser.add_argument('--practice', type=Path)
     parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP(--course 실전반일 때)')
+    parser.add_argument('--이어', dest='resume', type=Path, help='이어 돌리기 걸음 JSON(머리말) — --out · --practice는 그 한 바퀴의 폴더')
+    parser.add_argument('--멈춤', dest='stop', help='이 단계(두 자리 번호) 앞에서 한 바퀴를 끝낸다 — 그 단계의 결과를 본 뒤 --이어로 수업 차례대로 잇는다')
     args = parser.parse_args()
+    if args.resume:
+        if not (args.out and args.practice):
+            raise SystemExit('--이어는 --out · --practice(그 한 바퀴의 폴더)와 함께 줍니다.')
+        return resume(args.lab, args.resume, args.out.resolve(), args.practice.resolve())
     folder, items = plan(args.lab, args.course)
+    if args.stop:
+        at = next((k for k, (step, _) in enumerate(items) if step == args.stop), None)
+        if at is None or args.course != '통합반':
+            raise SystemExit(f'--멈춤 {args.stop}: 통합반 길에 그 단계가 없습니다(있는 단계: {sorted({s for s, _ in items})}).')
+        items = items[:at]
     if args.plan:
         show_plan(items)
         return 0
@@ -243,55 +387,24 @@ def main():
                 _, text, mode = item
                 n += 1
                 before, tools_before = files(lab), public_functions(lab)
-                answer, log = send(lab, out, n, text, mode)
-                after = files(lab)
-                changed = sorted(k for k in after if before.get(k) != after[k])
-                for k in changed:
+                got = ask_record(lab, out, n, step, text, mode)
+                for k in got['바뀐 파일']:
                     if k not in before and not k.startswith('app/features/'):
                         strays.setdefault(k, f'{step}단계')
-                copies = {}
-                for k in changed:      # 그 부탁 뒤의 파일 글 — 확인 페이지가 편집기에서 여는 그 글로 싣는다(흐름html.py)
-                    copies[k] = f'파일{n:02d}_{Path(k).name}'
-                    shutil.copy(lab / k, out / copies[k])
                 if step == PATHS[args.lab][3]:
                     new = sorted(public_functions(lab) - tools_before)
                     if len(new) != 1:
                         raise SystemExit(f'{step}단계 부탁 뒤 tools.py에 새로 생긴 공개 함수가 하나가 아닙니다 — {new}. 뺄 값 도구를 정하지 못해 멈춥니다.')
                     value_tool = new[0]
-                record.append({'단계': step, '부탁': f'{step}단계 부탁', '보낸 글': text, '대화': mode, '바뀐 파일': changed,
-                               '없어진 파일': sorted(set(before) - set(after)), '바뀐 파일 사본': copies, '답': answer,
-                               '모델': [l for l in log.splitlines() if l.startswith(('[모델]', '[추론]', '[토큰]'))]})
+                record.append(got)
             else:
                 words = [value_tool if w == VALUE_TOOL else w for w in item[1:]]
                 if None in words:
                     raise SystemExit(f'{step}단계: 뺄 값 도구를 아직 모릅니다(값 도구를 만드는 부탁이 먼저 와야 한다).')
-                code, text = command(lab, *words)
-                shot = None
-                if (lab / 'output/result.html').is_file():      # 그 명령 뒤의 결과 화면 — 확인 페이지에 싣는다
-                    shot = f'화면{len(record) + 1:02d}_{step}.html'
-                    shutil.copy(lab / 'output/result.html', out / shot)
-                record.append({'단계': step, '명령': ' '.join(['python run.py', *words]), '끝 코드': code, '출력': text.splitlines()[:80], '결과 화면': shot})
-                if code:      # 명령이 실패한 채 부탁을 이어 보내면 Codex 한도만 쓰고 쓸 수 없는 기록이 남는다(2026-12-10 — Docker가 멈춰 load가 실패한 뒤 부탁 여덟을 보냈다)
-                    (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
-                    raise SystemExit(f'{step}단계 python run.py {" ".join(words)}가 끝 코드 {code}로 실패해 멈춥니다 — 원인을 고친 뒤 새 --out · --practice로 다시 돌립니다.\n'
-                                     + '\n'.join(text.splitlines()[-8:]))
+                run_record(lab, out, record, step, words)
             (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
     finally:
-        for p in sorted((lab / 'app/features').glob('*')):
-            if p.is_file():
-                shutil.copy(p, out / f'마지막_{p.name}')
-        if (lab / 'output/trace').is_dir():
-            shutil.copytree(lab / 'output/trace', out / 'trace', dirs_exist_ok=True)
-        (lab / '.env').unlink(missing_ok=True)
-        import build_session5_projects as B      # 랩 DB 컨테이너를 익명 볼륨째 지운다(CLAUDE.md 4절) — 생성기가 가진 한 벌을 쓴다
-        gone = B.remove_lab_db(lab)
-        summary = {'제자리': {'부탁마다 바뀐 파일': {r['부탁']: r['바뀐 파일'] for r in record if '부탁' in r},
-                             'app/features/ 밖에 새로 생긴 파일': strays},
-                   '뺀 값 도구': value_tool, '기능에 박힌 이 자료의 값': baked(lab), '경보마다': runs(lab),
-                   '보내지 않은 부탁': [r['단계'] for r in record if '강사가 채울 부탁' in r],
-                   '멈춘 명령': [{'단계': r['단계'], '명령': r['명령'], '끝 코드': r['끝 코드']} for r in record if r.get('끝 코드')],
-                   '지운 것': ['.env'] + ([f'랩 DB 컨테이너 {gone}'] if gone else [])}
-        (out / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+        summary = finish(lab, out, record, value_tool, strays)
     print(json.dumps(summary, ensure_ascii=False, indent=1)[:4000])
     return 0
 

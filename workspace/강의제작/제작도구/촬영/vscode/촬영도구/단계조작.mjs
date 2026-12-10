@@ -192,10 +192,19 @@ export async function 결과보이기(c, ctx, s, o = {}) {
 // 결과 화면 대상을 짚는다. o = {keep(앞 강조를 남긴다 — 이미 들인 대상이라 굴리지 않는다), scroll: false(굴리지 않고 그 자리), point: false(화살표를 옮기지 않는다), at(화살표 자리), faint(흐리게 — lab-common faint)}
 export async function 결과짚기(c, ctx, s, shape, o = {}) {
  const boxy = (shape === 'box' || shape === 'circle') && s.phrase == null;
- if (!o.keep && o.scroll !== false) await 결과보이기(c, ctx, s, {box: boxy});
+ if (!o.keep && o.scroll !== false) await 결과보이기(c, ctx, s, {box: boxy, ...(o.top ? {at: 'top'} : {})});   // o.top: 표의 모양 칸 「맨 위로」 — 대상을 화면 위(70px)에 둔다
  const r = await 결과지금(c, ctx, s); if (r.n !== 1) stop(ctx, '결과 화면 대상이 ' + r.n + '개 — ' + JSON.stringify(s));
  const target = boxy ? {box: r.box} : {rects: r.rects}, opt = {shape, ...(o.keep ? {keep: true} : {}), ...(o.point === false ? {point: false} : {}), ...(o.at ? {at: o.at} : {})};
  await (o.faint ? faint(c, ctx, target, opt) : c.emph(target, opt));
+}
+// 결과 화면의 요소 하나를 누른다(접힌 실행 기록 상자를 펼치기 · 「모두 펼치기」 단추) — 화면 안으로 들인 뒤 그 상자 가운데를 누르고, 화면이 다시 설 때까지 잠깐 둔다.
+//   누른 뒤 대상이 하나가 아니게 되면(눌러도 그대로인 요소가 아니라 사라지거나 늘어나면) 그것은 학생 화면의 일이라 막지 않는다.
+export async function 결과누르기(c, ctx, s) {
+ const r = await 결과보이기(c, ctx, s, {box: true});
+ await c.clearEmph();
+ await c.clickAt(r.box[0] + Math.min(r.box[2] / 2, 160), r.box[1] + Math.min(r.box[3] / 2, 14));
+ await ctx.sleep(400);
+ rep(ctx, {op: 'click', target: '결과 화면 ' + JSON.stringify(s)});
 }
 
 // ── 명령: 친 글이 터미널 끝에 그대로 있을 때만 Enter를 누른다(촬영준비 길 9 — 긴 줄은 화면에서 꺾이므로 끝 세 줄을 빈칸 없이 이어 본다) ──

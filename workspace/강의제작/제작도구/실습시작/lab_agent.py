@@ -33,14 +33,15 @@
                                             query: 찾을 글.
                                             limit: 돌려줄 줄 수의 한도.
                                         \"\"\"
-                                돌려주는 값은 글이나 JSON으로 바꿀 수 있는 값(dict · list · 숫자 …)이고, 그대로 모델에게 결과로 간다(자르지 않는다).
+                                돌려주는 값은 글이나 JSON으로 바꿀 수 있는 값(dict · list · 숫자 …, 날짜 · 시각은 ISO 글로 바꾼다)이고, 그대로 모델에게 결과로 간다(자르지 않는다).
     app/features/instructions.md
                                 지시 — 걸음마다 시스템 메시지로 보낸다(<!-- --> 주석은 빼고 보낸다).
     app/features/agent.json     설정 — {"max_turns": 10}. max_turns(걸음 한도) = 한 경보에서 모델을 부르는 횟수의 한도(종료 조건 가운데 「한도에 닿았을 때」).
                                 한 걸음 = 모델 한 번 + 그 답에서 요청한 도구 실행. _로 시작하는 이름은 사람이 읽는 메모로 본다.
     app/features/expected.csv   (있으면) 맞는 답 표 — 첫 열이 경보 번호이고, 나머지 열을 결과 화면에서 결론 옆에 나란히 보인다. # 줄은 건너뛴다.
     app/features/result.py      (있으면) 결과를 정해 둔 형식에 담는 학생 코드 — make_result(answer, tool_runs)가 {이름: 값}을 돌려준다.
-                                answer = 모델의 마지막 답 글, tool_runs = [{"step", "tool", "arguments", "status", "result", "seconds"}]
+                                answer = 모델의 마지막 답 글(답 전체를 감싼 ```json … ``` 울타리 하나는 벗겨 넘긴다),
+                                tool_runs = [{"step", "tool", "arguments", "status", "result", "seconds"}]
                                 (실행한 도구 호출과 돌려준 결과 그대로 — 근거를 도구 결과에서 옮겨 넣을 때 쓴다).
     app/features/result_fields.json
                                 (있으면) 결과의 형식 — {"이름": "거기에 적는 것 한 줄"}. 있으면 결과가 그 형식을 다 채웠는지 보고, 빠지거나 비었거나
@@ -75,7 +76,7 @@
     - 중계 오류는 키 없음 · 키가 틀림 · 키 예산 소진 · 허용되지 않은 모델 이름 · 주소 틀림 · 붐빔 · 콜드스타트 · 인증서 · 연결 실패로 가른다.
       연결 실패(닿지 못함 · 연결이 끊김)만 한 번 다시 보내고, 그 밖에는 바로 멈춘다. 멈춘 경보의 실행 기록에는 거기까지의 걸음과 멈춘 까닭이 남는다.
 """
-from datetime import datetime
+from datetime import date, datetime, time as dtime
 from pathlib import Path
 import argparse
 import ast
@@ -648,6 +649,13 @@ def argument_problem(args, parameters):
     return '; '.join(problems) or None
 
 
+def _iso(o):
+    """도구가 돌려준 값 속 날짜 · 시각(datetime · date · time)은 ISO 글로 — 다른 SDK도 도구 결과를 글로 바꿔 모델에 넘긴다. 그 밖의 값은 바꾸지 않고 오류로 알린다."""
+    if isinstance(o, (datetime, date, dtime)):
+        return o.isoformat()
+    raise TypeError(f'{type(o).__name__} 값은 글로 바꿀 수 없습니다')
+
+
 def run_tool(call, functions, specs_by_name):
     """모델이 요청한 도구 호출 하나 → (실행 기록 한 줄, 모델에게 돌려줄 글). 무슨 일이 있어도 프로그램을 멈추지 않는다."""
     name, raw_args = call['function']['name'], call['function'].get('arguments') or ''
@@ -676,10 +684,11 @@ def run_tool(call, functions, specs_by_name):
         return record, record['result']
     record['seconds'] = round(time.monotonic() - started, 3)
     try:
+        value = value if isinstance(value, str) else json.loads(json.dumps(value, ensure_ascii=False, default=_iso))
         content = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
     except (TypeError, ValueError) as exc:
         record['status'] = 'error'
-        record['result'] = f'[도구 오류] {name} 도구가 돌려준 값을 글로 바꾸지 못했습니다 — {exc}. 도구는 글이나 dict · list · 숫자를 돌려줘야 합니다.'
+        record['result'] = f'[도구 오류] {name} 도구가 돌려준 값을 글로 바꾸지 못했습니다 — {exc}. 도구는 글이나 dict · list · 숫자(날짜 · 시각 포함)를 돌려줘야 합니다.'
         return record, record['result']
     record['status'], record['result'] = 'ok', value
     return record, hide(content) if content != '' else f'[빈 결과] {name} 도구가 빈 글을 돌려줬습니다.'
@@ -829,6 +838,16 @@ def show_end(trace):
 
 
 # ───────────── 결과의 형식(app/features/result.py · result_fields.json이 있을 때만) ─────────────
+FENCE = re.compile(r'\A\s*```[A-Za-z]*[ \t]*\n(.*?)\n[ \t]*```\s*\Z', re.S)
+
+
+def unfence(text):
+    """모델이 마지막 답 전체를 마크다운 코드 울타리(```json … ```) 하나로 감싸 내면 그 바깥 울타리만 벗긴다 — LLM이 형식에 맞춘 답을 자주 이렇게 낸다.
+    다른 SDK의 출력 해석기도 같은 일을 한다. 울타리가 답 일부만 감싸거나 여럿이면 손대지 않는다(무엇이 결과인지 배관이 정하지 않는다)."""
+    m = FENCE.match(text)
+    return m.group(1) if m and '```' not in m.group(1) else text
+
+
 def fill_result(trace):
     """학생의 make_result(answer, tool_runs)를 부르고, 정해 둔 형식과 견줘 빠지거나 비었거나 형식에 없는 이름이 있으면 알린다."""
     fields = None
@@ -841,7 +860,8 @@ def fill_result(trace):
     if fields is None and not has_code:
         return
     problems, result = [], None
-    if not trace['final_answer']:
+    answer = unfence(trace['final_answer'] or '')
+    if not answer:
         problems.append('마지막 답이 없어 결과를 형식에 담지 않았습니다.')
     elif has_code:
         make = getattr(_load_module('result_code'), 'make_result', None)
@@ -849,12 +869,12 @@ def fill_result(trace):
             raise Stop(f'{FILES["result_code"]}에 make_result(answer, tool_runs) 함수가 없습니다.')
         runs = [{'step': s['step']} | r for s in trace['steps'] for r in s.get('tool_runs', [])]
         try:
-            result = make(trace['final_answer'], runs)
+            result = make(answer, runs)
         except Exception as exc:
             problems.append(f'make_result가 멈췄습니다 — {type(exc).__name__}: {hide(exc)} ({where(exc)})')
     else:
         try:
-            result = json.loads(trace['final_answer'])
+            result = json.loads(answer)
         except json.JSONDecodeError:
             problems.append('마지막 답이 정해 둔 형식(JSON 객체)이 아닙니다.')
     if result is not None and not isinstance(result, dict):

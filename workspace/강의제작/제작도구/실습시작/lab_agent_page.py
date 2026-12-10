@@ -15,9 +15,12 @@ from app.utils.lab_agent import FILES, STATUS_TAG, from_file, hide, josa, tokens
 
 CSS = THEME + '''
 .text{white-space:pre-wrap;overflow-wrap:anywhere}
-.prose{overflow-wrap:anywhere}.prose p{margin:0 0 8px}.prose p.h{font-weight:750;margin-top:4px}.prose ul{margin:0 0 10px;padding-left:20px}.prose li{margin:3px 0}
+.prose{overflow-wrap:anywhere}.prose p{margin:0 0 8px}.prose p.h{font-weight:750;margin-top:4px}.prose ul,.prose ol{margin:0 0 10px;padding-left:22px}.prose li{margin:3px 0}
+ol.vals,ul.vals{margin:0;padding-left:20px;font-size:14px;line-height:1.6;overflow-wrap:anywhere}ol.vals li,ul.vals li{margin:2px 0 6px}ol.vals b,ul.vals b{font-weight:650;color:var(--ink2)}
+.prose code.ic{font:13px/1.4 var(--mono);color:var(--ink2);background:#f1f3f6;border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.prose table.md{font-size:14px;margin:4px 0 12px;width:auto;min-width:100%}.prose table.md th,.prose table.md td{padding:7px 10px;overflow-wrap:normal;word-break:keep-all}.prose table.md td{min-width:3.5em}
 .card h3 .tag{margin-left:8px;vertical-align:1px}
-td.half{width:50%} td.third{width:43%}
+td.half{width:50%} td.half.wide{width:60%} td.half.narrow{width:40%} td.third{width:43%}
 .problem{background:var(--bad-soft);color:var(--bad);border-radius:var(--radius-s);padding:8px 12px;margin:6px 0;font-weight:600;font-size:14.5px}
 .meta{color:var(--muted);font-size:14px;margin:2px 0 8px}
 .call{display:block;margin:0 0 10px}.call b{font-weight:700;color:var(--ink)}
@@ -46,23 +49,55 @@ def e(x):
     return html.escape(hide(x))
 
 
+TABLE_RULE = re.compile(r'^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$')     # 표 머리 아래 가름 줄 |---|:--:|
+
+
+def md_table(rows):
+    """「| 칸 | 칸 |」 줄 묶음 → 표. 둘째 줄이 가름 줄(---)이면 첫 줄을 머리로, 아니면 모두 몸으로. 칸 수가 모자란 줄은 빈 칸으로 채운다."""
+    cells = [[c.strip() for c in r.strip().strip('|').split('|')] for r in rows]
+    head = cells[0] if len(cells) > 1 and TABLE_RULE.match(rows[1].strip()) else None
+    body = cells[2:] if head else cells
+    width = max(len(r) for r in ([head] if head else []) + body)
+    fill = lambda r: r + [''] * (width - len(r))
+    th = ''.join(f'<th>{c}</th>' for c in fill(head)) if head else ''
+    return ('<div class="grid"><table class="md">' + (f'<thead><tr>{th}</tr></thead>' if th else '')
+            + '<tbody>' + ''.join('<tr>' + ''.join(f'<td>{c}</td>' for c in fill(r)) + '</tr>' for r in body) + '</tbody></table></div>')
+
+
 def prose(text):
-    """모델이 쓴 글(결론 · 결과)을 읽기 쉽게: 제목 줄(#)은 굵게, `- ` 줄은 목록, **굵게**는 굵게, 빈 줄은 문단 나눔. 나머지 글자는 그대로 이스케이프해 보인다."""
-    out, items = [], []
-    for raw in e(text).split('\n'):
-        line = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', raw.strip())
-        if re.match(r'^[-*]\s+', line):
-            items.append(re.sub(r'^[-*]\s+', '', line))
-            continue
+    """모델이 쓴 글(결론 · 결과)을 읽기 쉽게: 제목 줄(#)은 굵게, `- ` 줄은 목록, `1. ` 줄은 번호 목록, 「| … |」 줄 묶음은 표, **굵게**는 굵게,
+    백틱으로 감싼 글(`evd:…` 같은 이름)은 글자 모양만 바꾼 이름으로(백틱이 글로 남지 않게), 빈 줄은 문단 나눔. 나머지 글자는 그대로 이스케이프해 보인다."""
+    out, items, kind, rows = [], [], None, []
+
+    def flush():
+        nonlocal items, kind, rows
         if items:
-            out.append('<ul>' + ''.join(f'<li>{x}</li>' for x in items) + '</ul>')
-            items = []
+            out.append(f'<{kind}>' + ''.join(f'<li>{x}</li>' for x in items) + f'</{kind}>')
+        if rows:
+            out.append(md_table(rows))
+        items, kind, rows = [], None, []
+
+    for raw in e(text).split('\n'):
+        line = re.sub(r'`([^`]+)`', r'<code class="ic">\1</code>', re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', raw.strip()))
+        if line.startswith('|'):            # 표 줄 — 이어진 줄을 모아 한 표로
+            if items:
+                flush()
+            rows.append(line)
+            continue
+        bullet, numbered = re.match(r'^[-*]\s+', line), re.match(r'^\d+[.)]\s+', line)
+        if bullet or numbered:
+            want = 'ul' if bullet else 'ol'
+            if rows or (items and kind != want):
+                flush()
+            kind = want
+            items.append(line[(bullet or numbered).end():])
+            continue
+        flush()
         if line.startswith('#'):
             out.append(f'<p class="h">{line.lstrip("#").strip()}</p>')
         elif line:
             out.append(f'<p>{line}</p>')
-    if items:
-        out.append('<ul>' + ''.join(f'<li>{x}</li>' for x in items) + '</ul>')
+    flush()
     return '<div class="prose">' + ''.join(out) + '</div>'
 
 
@@ -132,8 +167,24 @@ def answer_object(text):
     return value if isinstance(value, dict) else None
 
 
+def inline_html(v):
+    """값 하나를 한 줄 글로 — 객체는 「이름 값 · 이름 값」, 목록은 쉼표로 잇는다(괄호 · 따옴표 없이). 안에 든 객체는 괄호로 묶는다."""
+    if isinstance(v, dict):
+        return ' · '.join(f'<b>{e(k)}</b> ' + (f'({inline_html(x)})' if isinstance(x, (dict, list)) and x else inline_html(x)) for k, x in v.items())
+    if isinstance(v, list):
+        return ', '.join(f'({inline_html(x)})' if isinstance(x, dict) else inline_html(x) for x in v)
+    return '없음' if v is None else e(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))
+
+
 def value_html(v):
-    return prose(v) if isinstance(v, str) else f'<span class="text">{e(pretty(v))}</span>'
+    """결과의 형식 한 칸의 값: 글은 prose, 목록은 번호 목록(항목마다 한 줄), 객체는 「이름 값」 목록 — 학생 코드가 도구 결과를 그대로 옮겨 넣어도 JSON 덩어리로 보이지 않게."""
+    if isinstance(v, str):
+        return prose(v)
+    if isinstance(v, list) and v:
+        return '<ol class="vals">' + ''.join(f'<li>{inline_html(x)}</li>' for x in v) + '</ol>'
+    if isinstance(v, dict) and v:
+        return '<ul class="vals">' + ''.join(f'<li><b>{e(k)}</b> {inline_html(x)}</li>' for k, x in v.items()) + '</ul>'
+    return f'<span class="text">{e(pretty(v))}</span>'
 
 
 def pairs_html(cells):
@@ -171,7 +222,7 @@ def conclusion_block(trace, expected):
     else:
         right = (pairs_html(cells) + f'<p class="note">맞는 답 표 {e(where)}</p>') if expected else missing
         body = (f'{problems}<table><thead><tr><th>에이전트의 결론</th><th>맞는 답</th></tr></thead>'
-                f'<tbody><tr><td class="half">{left}</td><td class="half">{right}</td></tr></tbody></table>')
+                f'<tbody><tr><td class="half wide">{left}</td><td class="half narrow">{right}</td></tr></tbody></table>')
     return f'<div class="card"><h3>{e(run_title(trace))}{stop_badge(trace)}</h3>{body}</div>'
 
 
