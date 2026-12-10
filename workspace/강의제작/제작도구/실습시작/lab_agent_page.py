@@ -35,6 +35,7 @@ td.end{color:var(--ok);font-weight:650}
 .label{font-size:13.5px;color:var(--muted);margin:10px 0 2px}
 pre{margin:4px 0 10px;padding:12px 14px;background:#f8f9fb;border:1px solid var(--line);border-radius:var(--radius-s);white-space:pre-wrap;overflow-wrap:anywhere;
   font:13px/1.55 var(--mono);color:var(--ink2);max-height:420px;overflow:auto}
+td.nw{white-space:nowrap}
 h2 button{font:inherit;font-size:13.5px;font-weight:650;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 14px;cursor:pointer;margin-left:10px;vertical-align:2px}
 '''
 JS = ('<script>document.querySelectorAll("button.all").forEach(function(b){b.addEventListener("click",function(){'
@@ -149,10 +150,13 @@ def lead(traces, notes):
     counts = {r: sum(t['stopped']['reason'] == r for t in traces) for r in STOP_LABEL}
     flagged = sum(1 for t in traces if (t.get('result') or {}).get('problems')
                   or any(r['status'] == 'error' for s in t['steps'] for r in s.get('tool_runs', [])))
+    gone = sum(1 for t in traces if t.get('notes'))       # 확장이 남긴 알림(쓸 수 없던 서버 같은) — 끝까지 답했어도 초록으로 두지 않는다
     if counts['relay_error'] or counts['truncated'] or counts['no_record'] or notes:
         tone, text = 'stop', '돌리다 멈춘 곳이 있어요 — 위 빨간 상자의 안내를 먼저 보세요'
     elif flagged:
         tone, text = 'warn', f'{n}건 가운데 {flagged}건에 도구 오류나 결과 형식 알림이 있어요 — 아래 빨간 글을 보세요'
+    elif gone:
+        tone, text = 'warn', f'{n}건 가운데 {gone}건은 쓸 수 없던 서버가 있는 채로 돌았어요 — 아래 빨간 글을 보세요'
     elif counts['max_turns']:
         tone, text = 'warn', f'{n}건 가운데 {counts["max_turns"]}건이 걸음 한도에 닿아 답 없이 멈췄어요'
     else:
@@ -234,7 +238,9 @@ def rows_table(rows, columns=None):
     """{이름: 값} 줄 목록 → 표 하나(점검 일의 남은 정비 목록 · 답안지처럼 한 일에 여러 줄인 결과). 칸 차례는 columns, 없으면 줄에 나온 차례."""
     columns = columns or list(dict.fromkeys(k for r in rows for k in r if not str(k).startswith('_')))
     head = ''.join(f'<th>{e(c)}</th>' for c in columns)
-    body = ''.join('<tr>' + ''.join(f'<td>{inline_html(r.get(c, ""))}</td>' for c in columns) + '</tr>' for r in rows)
+    # 띄어 쓰지 않은 짧은 값(설비 · 파일:줄 · 요청 번호)은 하이픈에서 쪼개지지 않게 한 줄로 둔다
+    whole = lambda v: ' class="nw"' if isinstance(v, str) and v and ' ' not in v and len(v) <= 32 else ''
+    body = ''.join('<tr>' + ''.join(f'<td{whole(r.get(c, ""))}>{inline_html(r.get(c, ""))}</td>' for c in columns) + '</tr>' for r in rows)
     return f'<div class="grid"><table class="md"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
 

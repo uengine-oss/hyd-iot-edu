@@ -174,7 +174,11 @@ class Server:
             raise McpError(f'서버가 {exc.code}로 답했습니다: {exc.read()[:200].decode("utf-8", "replace")}')
         except (urllib.error.URLError, OSError) as exc:
             reason = getattr(exc, 'reason', exc)
-            raise McpError(f'{self.url}에 닿지 못했습니다({type(reason).__name__}: {reason}) — 그 서버가 켜져 있는지 봅니다')
+            if isinstance(reason, ConnectionRefusedError):
+                raise McpError(f'{self.url}에서 기다리는 서버가 없습니다 — 그 서버를 띄운 터미널이 켜져 있는지 봅니다')
+            if isinstance(reason, TimeoutError):
+                raise McpError(f'{self.url}의 답이 {timeout}초 안에 오지 않았습니다 — 그 서버를 띄운 터미널에 오류가 없는지 봅니다')
+            raise McpError(f'{self.url}에 닿지 못했습니다({type(reason).__name__}) — 주소와 그 서버가 켜져 있는지 봅니다')
         if not expect_reply:
             return None
         if status == 202 or not body:

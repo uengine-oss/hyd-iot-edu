@@ -175,7 +175,53 @@ def skill_reference(course):
             out[f'{SKILLS}/inspection-followup/{p.relative_to(REF / "skills/inspection-followup").as_posix()}'] = p.read_text(encoding='utf-8')
     for name, text in D.NEIGHBOR_SKILLS.items():
         out[f'{SKILLS}/{name}/SKILL.md'] = text
+    if course == '실전반':
+        out |= practical_skill(out)
     return out
+
+
+# ───────────── 실전반 강사 판 — 덧붙임이 바꾸는 곳만(통합반 강사 판 위에) ─────────────
+PRACTICAL_REF = HERE / 'reference/session6_practical'
+BASE_DAY = '2026-11-24'          # 아침 담당이 덧붙인 메모의 기준일(data_session6.OVERDUE_MEMO)
+OVERDUE_ANSWER = {'리턴 필터 엘리먼트 교체': '4일 지남', '구동 모터 베어링 진동 측정': '아님'}      # 1호기 — 미정인 일은 비운다
+OVERDUE_STEP = ('7. 남은 일마다 기한이 지났는지와 며칠 지났는지는 이 스킬 폴더의 프로그램(scripts/overdue.py)을 기준일과 기한들로 돌려(run_skill_script) '
+                f'그 결과를 그대로 쓴다. 기준일은 아침 담당이 정한 {BASE_DAY}다. 기한이 미정인 일은 계산하지 않고 비운다.')
+
+
+def practical_skill(ref):
+    """VS Code 1 실전반 덧붙임 뒤의 점검 스킬 — 계산 프로그램 · 그것을 돌리는 걸음 · 결과의 「기한 지남」 · 답안지의 「기한 지남」 칸(1호기)."""
+    base = f'{SKILLS}/inspection-followup'
+    skill = ref[f'{base}/SKILL.md']
+    anchor = '6. 남은 일마다 그 일이 적힌 기록의 파일과 줄 번호를 붙인다(기록마다 줄 앞에 붙은 번호).'
+    if skill.count(anchor) != 1:
+        raise ValueError('실전반 점검 스킬: 걸음을 더할 자리(6단계 줄)를 찾지 못했습니다.')
+    fields = json.loads(ref[f'{base}/result_fields.json'])
+    fields['남은 정비'] = fields['남은 정비'] + ', 「기한 지남」(기한이 지났으면 며칠 지났는지, 지나지 않았으면 아님, 기한이 미정이면 빈 글)'
+    rows = list(csv.reader(io.StringIO(ref['app/features/' + D.INSPECTION_EXPECTED_FILE])))
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator='\n')
+    w.writerow(rows[0] + ['기한 지남'])
+    for row in rows[1:]:
+        w.writerow(row + [OVERDUE_ANSWER.get(row[1], '') if row[0] == 'HYD-01' else ''])
+    return {f'{base}/SKILL.md': skill.replace(anchor, anchor + '\n' + OVERDUE_STEP),
+            f'{base}/result_fields.json': json.dumps(fields, ensure_ascii=False, indent=2) + '\n',
+            f'{base}/scripts/overdue.py': (PRACTICAL_REF / 'skill/overdue.py').read_text(encoding='utf-8'),
+            'app/features/' + D.INSPECTION_EXPECTED_FILE: out.getvalue()}
+
+
+def without_functions(text, names):
+    """파이썬 글에서 그 이름의 맨 위 함수들을 지운다(실전반 VS Code 2 — 그래프 도구를 서버로 옮긴 뒤의 tools.py)."""
+    import ast
+    tree = ast.parse(text)
+    lines = text.split('\n')
+    spans = [(n.lineno - 1 - len(n.decorator_list), n.end_lineno) for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
+    if len(spans) != len(names):
+        raise ValueError(f'tools.py에서 지울 함수 {names} 가운데 없는 것이 있습니다.')
+    for start, end in sorted(spans, reverse=True):
+        while end < len(lines) and not lines[end].strip():
+            end += 1
+        del lines[start:end]
+    return '\n'.join(lines)
 
 
 # ───────────── mcp — VS Code 2 ─────────────
@@ -230,7 +276,7 @@ def settings_with(text, servers):
 def mcp_reference(course):
     """VS Code 2 강사 마지막 판 — VS Code 1 강사 판에 점검 기록 서버(도구 하나 · 폴더 밖 막기 · 읽기 전용 표시), 두 에이전트의 서버 설정,
     기록을 스스로 찾고 정비 요청을 확인하는 점검 스킬, 「정비 요청」 칸을 더한 답안지."""
-    out = skill_reference(course)
+    out = skill_reference('통합반')            # VS Code 2 실습 ZIP은 두 반이 같다 — VS Code 1 통합반 강사 판에서 시작
     out[SERVER_FILE] = (REF6 / 'inspection_server.py').read_text(encoding='utf-8')
     out['app/features/agent.json'] = settings_with(out['app/features/agent.json'], SERVERS_MINE)
     out[TEAM_DIR + '/agent.json'] = settings_with(out[TEAM_DIR + '/agent.json'], SERVERS_TEAM)
@@ -238,6 +284,11 @@ def mcp_reference(course):
         if p.is_file():
             out[f'{SKILLS}/inspection-followup/{p.relative_to(REF6 / "skills/inspection-followup").as_posix()}'] = p.read_text(encoding='utf-8')
     out['app/features/' + D.INSPECTION_EXPECTED_FILE] = inspection_answer(requests=True)
+    if course == '실전반':        # 덧붙임 — 5회차 그래프 도구를 지식 그래프 서버로 옮긴다(도구 함수 · 설명은 그대로, 에이전트는 서버에서 받는다)
+        out['app/features/graph_server.py'] = (PRACTICAL_REF / 'mcp/graph_server.py').read_text(encoding='utf-8')
+        out['app/features/tools.py'] = without_functions(out['app/features/tools.py'], ['run_graph_query', '_names'])
+        out['app/features/agent.json'] = settings_with(out['app/features/agent.json'],
+                                                       {**SERVERS_MINE, 'knowledge-graph': {'command': 'python', 'args': ['app/features/graph_server.py']}})
     return out
 
 
@@ -245,15 +296,27 @@ TEAM_DIR = 'app/features/' + D.TEAM_FOLDER
 LABS = {
     'skill': dict(name='skill-agent-lab', id='integrated-06-skill-agent', title='앞에서 만든 에이전트의 일하는 방법을 스킬로 나누고 점검 스킬 더하기',
                   build=build_skill, reference=skill_reference, rules=SKILL_RULES, siblings=(),
-                  tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill']),
+                  tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill'],
+                  tools_practical=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'run_skill_script']),
     'mcp': dict(name='mcp-agent-lab', id='integrated-06-mcp-agent', title='점검 기록을 찾는 도구를 MCP 서버로 짓고, 정비팀의 서버와 함께 여러 에이전트에 잇기',
                 build=build_mcp, reference=mcp_reference, rules=MCP_RULES, siblings=(SYSTEM,), request_server=True,
-                tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'find_inspections', 'list_requests']),
+                tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'find_inspections', 'list_requests'],
+                tools_practical=['compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'find_inspections', 'list_requests', 'run_graph_query']),
 }
 # 완성본에서 돌릴 실행(흐름의 실행 단계대로) — VS Code 1 ④ 경보 다섯 · ⑦ 1호기 · ⑨ 3호기 · ⑩ 정비팀 에이전트 3호기,
 # VS Code 2 ⑩ 1호기(두 서버) · ⑦ 점검 기록 서버를 띄우지 않고 · ⑧ 정비팀 에이전트 3호기
 COMPLETED_RUNS = {'skill': [['agent', 'all'], ['inspect', 'HYD-01'], ['inspect', 'HYD-03'], ['inspect', 'HYD-03', '--agent', 'maintenance_team']],
                   'mcp': [['ask', TASK_1], ['ask', TASK_1, '--without-server', 'inspection-records'], ['ask', TASK_TEAM, '--agent', 'maintenance_team']]}
+PRACTICAL_RUNS = {'skill': [], 'mcp': [['agent', '1']]}       # 실전반 덧붙임 단계의 실행(VS Code 1은 1호기 점검을 다시 — 위 inspect HYD-01이 그 실행이다)
+
+
+def public_functions_of(path):
+    """파이썬 파일의 맨 위 공개 함수 이름들(밑줄로 시작하지 않는 def) — 배관이 도구로 읽는 것."""
+    import ast
+    path = Path(path)
+    if not path.is_file():
+        return set()
+    return {n.name for n in ast.parse(path.read_text(encoding='utf-8')).body if isinstance(n, ast.FunctionDef) and not n.name.startswith('_')}
 
 
 def lab_id(key, course):
@@ -385,7 +448,7 @@ def completed(starter, destination, key, course, addon, source=None, key_file=No
     runs = runs_from(source) if source else None
     if source and runs is None:
         raise SystemExit(f'{source}: 실행 기록(output/trace/)이 없어 완성본에서 돌릴 실행을 정하지 못했습니다.')
-    runs = expand(runs or COMPLETED_RUNS[key], folder)
+    runs = expand(runs or COMPLETED_RUNS[key] + (PRACTICAL_RUNS[key] if course == '실전반' else []), folder)
     log = {'source': str(source) if source else 'reference', 'runs': {}, 'model_calls': 0}
     serving = RequestServer(folder.parent / SYSTEM) if lab.get('request_server') else contextlib.nullcontext()
     try:
@@ -424,7 +487,7 @@ def completed(starter, destination, key, course, addon, source=None, key_file=No
         if code:
             raise RuntimeError(f'완성본 tools 실패\n{text[-2000:]}')
         log['tools'] = [s['function']['name'] for s in json.loads((folder / 'output/tools.json').read_text(encoding='utf-8'))]
-        if not source and log['tools'] != lab['tools']:
+        if not source and log['tools'] != lab['tools_practical' if course == '실전반' else 'tools']:
             raise RuntimeError(f'완성본 도구 목록이 강사 참조와 다릅니다: {log["tools"]}')
     finally:
         serving.__exit__(None, None, None)

@@ -68,8 +68,13 @@ class Handler(BaseHTTPRequestHandler):
         step = sum(1 for m in messages if m['role'] == 'assistant') + 1
         if user.startswith('점검 기록 두 건'):
             want = 'inspection-followup'
-            plan = [('open_skill', {'name': want})] if want in listed else []
-            final = json.dumps(answer_for(user), ensure_ascii=False)
+            plan = ([('open_skill', {'name': want})] if want in listed else []) + [
+                ('run_skill_script', {'name': want, 'script': 'scripts/overdue.py', 'args': ['2026-11-24', '11/20', '12/8 정기 점검 때', '미정']})]
+            got = answer_for(user)
+            if 'run_skill_script' in tools:
+                for row in got['남은 정비']:
+                    row['기한 지남'] = {'11/20': '4일 지남', '12/8 정기 점검 때': '아님'}.get(row['기한'], '')
+            final = json.dumps(got, ensure_ascii=False)
         else:
             fields = dict(re.findall(r'^- (\w+): (.+)$', user, re.M))
             asset, at = fields.get('asset', ''), fields.get('time', '')
@@ -233,9 +238,34 @@ def trials(built, out):
         c('완성본 — 스킬 둘 · 점검 답안지 · 정비팀 에이전트가 들어 있고 .env는 없음', all(any(n.endswith(x) for n in inside) for x in (
             '.agents/skills/cooler-alarm-response/SKILL.md', '.agents/skills/inspection-followup/SKILL.md', 'app/features/inspection_expected.csv',
             'app/features/maintenance_team/agent.json')) and not any(n.endswith('/.env') for n in inside), inside[:10])
+        print('실전반 완성본')
+        practical = out / 'practical' / name
+        shutil.copytree(student, practical, ignore=shutil.ignore_patterns('__pycache__', 'output'))
+        with zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')) as z:
+            z.extractall(practical.parent)
+        for p in B.student_paths(practical):
+            p.unlink()
+        for rel, text in B.skill_reference('실전반').items():
+            B.write(practical / rel, text)
+        env(practical, port)
+        code, text = B5.run_lab(practical, 'load')
+        c('실전반 강사 판 load', code == 0, text[-300:])
+        for args in B.expand(B.COMPLETED_RUNS['skill'], practical):
+            code, text = B5.run_lab(practical, *args, '--no-open')
+            c(f'실전반 강사 판 {" ".join(args)}', code == 0, text[-500:])
+        t = trace(practical, 'inspect-HYD-01')
+        runs = [r for s in t['steps'] for r in s.get('tool_runs', [])] if t else []
+        c('실전반 1호기 — 점검 스킬을 펼친 뒤 스킬의 계산 프로그램을 돌린 걸음이 남고, 기한 지남이 4일로 나옴', t and [r['tool'] for r in runs] == ['open_skill', 'run_skill_script']
+          and '"지난 날수": 4' in runs[1]['result']['stdout'] and not t['result']['problems'], (t and runs, t and t.get('result')))
+        (practical / '.env').unlink(missing_ok=True)
+        B5.remove_lab_db(practical)
+        addon = {n.removeprefix(name + '/'): zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')).read(n).decode('utf-8')
+                 for n in zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')).namelist()}
+        archive, log = B.completed(Path(built) / name, out / 'done', 'skill', '실전반', addon, practical)
+        c('실전반 완성본 — 새 폴더에서 키 없이 같은 결과', archive.is_file() and all(x['같음'] for x in log['fresh']['실행'].values()), log.get('fresh'))
     finally:
         relay.shutdown()
-        for folder in (student, ref):
+        for folder in (student, ref, out / 'practical' / name):
             if folder.exists():
                 B5.remove_lab_db(folder)
                 (folder / '.env').unlink(missing_ok=True)

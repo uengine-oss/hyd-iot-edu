@@ -61,6 +61,14 @@ class Handler(BaseHTTPRequestHandler):
         self.server.seen.append(system)
         tools = [t['function']['name'] for t in body.get('tools', [])]
         step = sum(1 for m in messages if m['role'] == 'assistant') + 1
+        if user.startswith('경보 한 건'):          # 실전반 — 그래프 도구를 서버로 옮긴 뒤 경보 하나
+            fields = dict(re.findall(r'^- (\w+): (.+)$', user, re.M))
+            plan = [p for p in [('open_skill', {'name': 'cooler-alarm-response'}),
+                                ('run_graph_query', {'query': 'MATCH (f:FailureMode)<-[:CAUSES]-(c:Cause) RETURN f.id, c.id, c.name'}),
+                                ('compare_evidence', {'asset': fields['asset'], 'alarm_time': fields['time'], 'evidence_id': 'evd:cooler-fouling-ce-low'}),
+                                ('judge_actions', {'asset': fields['asset'], 'alarm_time': fields['time']})] if p[0] in tools]
+            final = json.dumps({'원인': '가짜', '추천 조치': '가짜', '다른 선택지와 고른 이유': '가짜', '사람이 정할 것': '가짜', '확인하지 못한 것': '없음'}, ensure_ascii=False)
+            return self.answer(step, plan, final)
         asset = 'HYD-03' if '3호기' in user else 'HYD-01'
         plan = [p for p in [('open_skill', {'name': 'inspection-followup'}), ('find_inspections', {'asset': asset}),
                             ('list_requests', {'asset': asset})] if p[0] in tools]
@@ -68,6 +76,9 @@ class Handler(BaseHTTPRequestHandler):
             final = json.dumps({'설비': asset, '남은 정비': [], '확인하지 못한 것': '점검 기록 서버에 닿지 못해 점검 기록을 확인하지 못함'}, ensure_ascii=False)
         else:
             final = json.dumps(answer(asset, 'list_requests' in tools), ensure_ascii=False)
+        self.answer(step, plan, final)
+
+    def answer(self, step, plan, final):
         if step <= len(plan):
             name, args = plan[step - 1]
             message = {'role': 'assistant', 'content': None, 'tool_calls': [{'id': f'call_{step}', 'type': 'function',
@@ -197,11 +208,36 @@ def trials(built, out):
             inside = z.namelist()
         c('완성본 — 정비 시스템까지 담기고 .env는 없음', any(n.startswith('maintenance-system/inspections/') for n in inside)
           and any(n == 'mcp-agent-lab/app/features/inspection_server.py' for n in inside) and not any(n.endswith('/.env') for n in inside), inside[:8])
+        print('실전반 완성본')
+        practical = out / 'practical' / name
+        shutil.copytree(student, practical, ignore=shutil.ignore_patterns('__pycache__', 'output'))
+        shutil.copytree(out / 'student' / B.SYSTEM, practical.parent / B.SYSTEM)
+        for p in B.student_paths(practical):
+            p.unlink()
+        for rel, text_ in B.mcp_reference('실전반').items():
+            B.write(practical / rel, text_)
+        server = B.RequestServer(practical.parent / B.SYSTEM).__enter__()
+        env(practical, port)
+        code, text = B5.run_lab(practical, 'load')
+        c('실전반 강사 판 load', code == 0, text[-300:])
+        for args in B.COMPLETED_RUNS['mcp'] + B.PRACTICAL_RUNS['mcp']:
+            code, text = B5.run_lab(practical, *args, '--no-open')
+            c(f'실전반 강사 판 {" ".join(args)[:40]}', code == 0, text[-500:])
+        t = trace(practical, 'alarm-1')
+        runs = tool_runs(t) if t else []
+        c('실전반 경보 1 — 그래프 도구가 지식 그래프 서버에서 오고(에이전트 안에는 없음), 나머지는 그대로', t and any(r['tool'] == 'run_graph_query' and r.get('origin') == '지식 그래프 서버(knowledge-graph)' for r in runs)
+          and 'run_graph_query' not in B.public_functions_of(practical / 'app/features/tools.py'), (t and [(r['tool'], r.get('origin')) for r in runs]))
+        server.__exit__(None, None, None)
+        server = None
+        (practical / '.env').unlink(missing_ok=True)
+        B5.remove_lab_db(practical)
+        archive, log = B.completed(Path(built) / name, out / 'done', 'mcp', '실전반', {}, practical)
+        c('실전반 완성본 — 새 폴더에서 키 없이 같은 결과', archive.is_file() and all(x['같음'] for x in log['fresh']['실행'].values()), log.get('fresh'))
     finally:
         if server:
             server.__exit__(None, None, None)
         relay.shutdown()
-        for folder in (student, ref):
+        for folder in (student, ref, out / 'practical' / name):
             if folder.exists():
                 B5.remove_lab_db(folder)
                 (folder / '.env').unlink(missing_ok=True)
