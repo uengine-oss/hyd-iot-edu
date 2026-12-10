@@ -1405,7 +1405,7 @@ def n41():
     GB = 340
     f.add([line(LX, PB, LX, GB - 76, stroke=GREY, sw=3)])
     f.add(dash_rect(LX0, GB - 76, LX1 - LX0, 76, GREY, 3, 10, 7, r=16))
-    f.lab("", "청크마다 적은 문서 · 판본 · 절은 / 청킹 도구에만 남았다", LX, GB - 38 - LH_D - 2, LX1 - LX0 - 20)
+    f.lab("", "청크마다 적은 문서 · 판본 · 절이 / 청킹 도구에만 남으면", LX, GB - 38 - LH_D - 2, LX1 - LX0 - 20)
     GX0, GX1 = 470, 790
     GX = (GX0 + GX1) / 2
     f.add(band_rect(0, GB, LIGHT, GX0, GX1, 26))
