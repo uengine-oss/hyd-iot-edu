@@ -55,7 +55,8 @@ export const Browser찾기 = s => {
   if (!top) return {n: 0, why: '결과 카드가 없음'};
   if (s.kind === '그림') es = [...top.querySelectorAll('[data-testid="nvl-c2d-canvas"]')].filter(vis);
   else if (s.has == null) es = [top];
-  else { const want = norm(s.has); es = [...top.querySelectorAll('*')].filter(e => vis(e) && norm(e.textContent).includes(want) && ![...e.children].some(k => norm(k.textContent).includes(want))); }
+  else { const want = norm(s.has); es = [...top.querySelectorAll('*')].filter(e => vis(e) && !e.closest('[data-testid="frame-command"]') && norm(e.textContent).includes(want) && ![...e.children].some(k => norm(k.textContent).includes(want)));
+   if (es.length > 1) { const ex = es.filter(e => norm(e.textContent).replace(/^"(.*)"$/, '$1') === want); if (ex.length === 1) es = ex; } }   // 든 글이 여러 칸에 있으면 글이 꼭 맞는 칸 하나 — 표는 글 값을 따옴표로 감싸 보인다(VS3 iu-02c — 절 칸 「"HM-8.6 회복 판정"」과 그 말이 든 단계 글)   // 결과 쪽에서만 — 카드 머리의 쿼리 줄은 빼고(4회차 VS3 리허설 iu-02c — RETURN의 별칭 「근거_문장」이 쿼리 줄과 표 머리에 둘)
  }
  if (es.length !== 1) return {n: es.length};
  const e = es[0], g = document.createRange(); g.selectNodeContents(e);
@@ -148,7 +149,7 @@ export async function Browser고치기(c, ctx, old, neu) {
 // 이 판 Browser는 실행하면 입력칸을 비운다. 물을 값을 바꿔 한 번 더 물을 때는 학생처럼 빈 입력칸을 누르고 위 화살표로 방금 돌린 쿼리를 다시 부른다(Browser의 실행 기록).
 // 입력칸에 글이 있으면 위 화살표가 기록 대신 커서를 옮기므로 멈추고, 불러온 글이 맨 위 결과 카드의 쿼리 줄과 같은지 본다.
 export async function Browser되부르기(c, ctx) {
- const want = 한줄(await c.serial(() => ctx.p.evaluate(() => document.querySelector('[data-testid="frame"] [data-testid="frame-command"]')?.innerText ?? ''))).replace(/^neo4j\$\s*/, '');
+ const want = 한줄(await c.serial(() => ctx.p.evaluate(() => document.querySelector('[data-testid="frame"] [data-testid="frame-command"]')?.innerText ?? ''))).replace(/^(?:neo4j)?\$\s*/, '')   /* 카드 쿼리 줄 머리는 「neo4j$」 · 「$」 둘 다 나온다(4회차 VS3 리허설 iu-02c — 「$ MATCH …」) */;
  if (!want) fail(ctx, 'Browser 되부르기 — 결과 카드가 없어 다시 부를 쿼리가 없음');
  const now = 한줄(await c.serial(() => ctx.p.evaluate(입력글)));
  if (now) fail(ctx, 'Browser 되부르기 — 입력칸이 비어 있지 않음(「' + now.slice(0, 60) + '」) — 위 화살표가 기록을 부르지 않고 커서를 옮긴다');
@@ -173,7 +174,7 @@ export async function Browser실행(c, ctx, timeout = 30000) {
    const busy = !!top && !!top.querySelector('[data-testid="spinner"], .spinner, [aria-busy="true"]');
    return {n: fs.length, cmd: (top?.querySelector('[data-testid="frame-command"]')?.innerText ?? '').replace(/ /g, ' '), busy, more: fs.length > before};
   }, {before}));
-  if (v.more && !v.busy && 한줄(v.cmd).replace(/^neo4j\$\s*/, '') === text) break;
+  if (v.more && !v.busy && 한줄(v.cmd).replace(/^(?:neo4j)?\$\s*/, '') === text) break;
   if (Date.now() - t0 > timeout) fail(ctx, 'Browser 실행 뒤 결과 카드가 서지 않음(카드 ' + before + ' → ' + v.n + ', 맨 위 쿼리 「' + 한줄(v.cmd).slice(0, 60) + '」)');
   await ctx.sleep(150);
  }
