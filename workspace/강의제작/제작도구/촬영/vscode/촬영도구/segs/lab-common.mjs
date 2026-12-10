@@ -67,15 +67,14 @@ export const LABS = {
  // 랩 안정화를 마쳐 산출물에 넣을 때 zip을 그 자리로 고친다(바이트가 바뀌면 새 폴더에 풀어 dir도). 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
  ca: {dir: 'D:/HYD-Practice/cap-71c8fd88/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v24/통합반-criteria/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false},
  cj: {dir: 'D:/HYD-Practice/cjp-6535406c/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v24/통합반-judge/judgement-lab.zip', features: 6, cues: '통합_03_06_판정기능과성과견주기_큐.json', readme: false},
- // ib = 새 4회차 VS Code 2(뽑은 지식을 잇고 검토해 그래프에 넣기, 편 폴더 합성/통합_04_06). 랩은 녹화 전 시험을 마친 시험 사본이고, 산출물에 넣을 때 zip을 그 자리로 고친다(바이트가 바뀌면 새 폴더에 풀어 dir도). 옛 4회차 줄(i404 · i405)은 옛 판 지울 목록에 든다.
- // ie · iu = 4회차 VS Code 1(매뉴얼에서 SOP 뽑기, 편 폴더 합성/통합_04_05) · VS Code 3(고친 매뉴얼의 바뀐 절만 다시 넣기, 합성/통합_04_07). 셋 다 v2(실전반 실습 ZIP = 통합반 실습 ZIP) 시험 사본이다.
- // xe · xl · xu = 실전반 덧붙임 편(합성/실전_04_05덧 · 실전_04_06덧 · 실전_04_07덧). 덧붙임은 통합반 편이 끝난 상태에 덧붙임 ZIP(zip_addon — 랩 폴더 이름부터 시작해 풀면 합쳐진다)을
- // 풀어 이어 찍으므로, 녹화 밖에서 그 통합반 편이 Codex와 채운 파일을 이 폴더에 옮겨 두고 덧붙임 ZIP을 푼 뒤 찍는다.
- ie: {dir: 'D:/HYD-Practice/iep-4625dee1/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v2d-e/ingest-extract-lab.zip', features: 4, cues: '통합_04_05_매뉴얼에서SOP뽑기_큐.json', readme: false},
- ib: {dir: 'D:/HYD-Practice/ibp-a8be5dc7/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v2d/ingest-load-lab.zip', features: 12, cues: '통합_04_06_잇고검토해넣기_큐.json', readme: false},
- iu: {dir: 'D:/HYD-Practice/iup-62259942/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v2d-u/ingest-update-lab.zip', features: 13, cues: '통합_04_07_바뀐절만다시넣기_큐.json', readme: false},
- xe: {dir: 'D:/HYD-Practice/xep-4625dee1/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v2d-e/ingest-extract-lab.zip', zip_addon: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v2d-e/덧붙임/ingest-extract-lab_실전반덧붙임.zip', features: 4, cues: '실전_04_05덧_처음보는매뉴얼_큐.json', readme: false},
- xu: {dir: 'D:/HYD-Practice/xup-62259942/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v2d-u/ingest-update-lab.zip', zip_addon: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v2d-u/덧붙임/ingest-update-lab_실전반덧붙임.zip', features: 13, cues: '실전_04_07덧_문서폐기_큐.json', readme: false},
+ // ie · ib · iu = 새 4회차 VS Code 1 · 2 · 3(매뉴얼을 골라 나누고 뽑기 · 뽑은 지식을 잇고 검토해 넣기 · 고친 매뉴얼의 바뀐 절만 다시 넣기, 편 폴더 합성/통합_04_05 · 06 · 07).
+ // 실전반 덧붙임 편(실전_04_05덧 · 06덧 · 07덧, 구간 · 큐 머리 xe · xl · xu)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다 — 3 · 5회차와 달리 4회차 덧붙임 ZIP은
+ // 새 폴더가 아니라 data/의 문서 목록 · 매뉴얼 · 그래프를 덮어쓰고 더하는 꼴이라 xe · xl · xu-reset(segs/addon4.mjs)이 그 ZIP을 랩 폴더에 겹쳐 푼다.
+ // 세 ZIP은 녹화 전 시험을 마친 v2z(작업/2026-12-08_통합4-실습-새로짜기/검사/v2z-*)다. VS Code 3의 ZIP은 VS Code 2 녹화 판으로 앞 편 몫을 다시 지어(그래프 노드 이름을 잇는다) 새 폴더에 풀고 이 줄을 고친다.
+ // 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다. 옛 4회차 줄(i404 · i405)은 옛 판 지울 목록에 든다.
+ ie: {dir: 'D:/HYD-Practice/iep-a97af575/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v2z-e/ingest-extract-lab.zip', features: 4, cues: '통합_04_05_골라나누고뽑기_큐.json', readme: false},
+ ib: {dir: 'D:/HYD-Practice/ibp-76d73f83/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v2z-l/ingest-load-lab.zip', features: 12, cues: '통합_04_06_잇고검토해넣기_큐.json', readme: false},
+ iu: {dir: 'D:/HYD-Practice/iup-5ae20a5e/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v2z-u/ingest-update-lab.zip', features: 13, cues: '통합_04_07_바뀐절만다시넣기_큐.json', readme: false},
  // ag · ha = 새 5회차 VS Code 1 · 2(원인 후보를 좁히는 에이전트 만들기 · 할 일까지 추천해 넘기게 키우기, 편 폴더 합성/통합_05_04 · 통합_05_06).
  // 실전반 덧붙임 편(실전_05_04덧 · 실전_05_06덧, 구간 · 큐 머리 xn · xh)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에 덧붙임 ZIP을 풀고 이어 찍는다(xn-reset · xh-reset).
  // 두 ZIP은 녹화 전 시험을 마친 시험 사본(build_session5_projects --dest)이다 — 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
@@ -716,7 +715,7 @@ export const tableHead = (c, ctx, name) => c.serial(() => ctx.p.evaluate(name =>
 export const em = {
  line: text => ({sel: '.editor-instance .view-lines .view-line', starts: text, tight: true}),
  term: text => ({sel: '.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div', has: text, pick: 'last', tight: true}),
- row: (key, n = null) => ({sel: 'tbody tr', cell: [0, key], ...(n == null ? {} : {child: n})}),
+ row: (key, n = null, key2 = null) => ({sel: 'tbody tr', cell: [0, key], ...(key2 == null ? {} : {cell2: [null, key2]}), ...(n == null ? {} : {child: n})}),
  codex: (x0, y0, x1, y1) => ({codex: [x0, y0, x1, y1]}),
  box: b => ({box: [b.x, b.y, b.w, b.h]}),   // codexBoxes가 잰 Codex 답 안 요소 상자
 };
@@ -759,6 +758,32 @@ export async function openFile(c, ctx, name, level) {
  await ctx.waitFor('document.querySelector(".tabs-container .tab.active .label-name")?.textContent === ' + JSON.stringify(name));
  await ctx.sleep(400);
 }
+// 탐색기에서 파일을 복사해 같은 자리에 붙여 넣는다(행을 고른 뒤 Ctrl+C · Ctrl+V — 학생 가이드가 시키는 길 그대로, 4회차 키 넣기 「.env.example을 복사해 같은 자리에 붙여 넣고」).
+// VS Code는 붙인 파일에 새 이름(「<이름> copy<확장자>」 꼴)을 붙이므로, 같은 깊이에 새로 선 행 하나를 찾아 그 이름을 돌려준다. 새 행이 하나가 아니면 멈춘다.
+const rowNames = (c, ctx, level) => c.serial(() => ctx.p.evaluate(level => [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].filter(e => e.getAttribute('aria-level') === String(level)).map(e => e.querySelector('.label-name')?.textContent.trim()), level));
+export async function copyPaste(c, ctx, name, level) {
+ await rowSeen(ctx, name, level);
+ const before = new Set(await rowNames(c, ctx, level));
+ const f = await twistie(c, ctx, name, level); await c.clickAt(f.x, f.y);
+ await c.key('Control+c'); await ctx.sleep(200); await c.key('Control+v');
+ let fresh = [];
+ for (let k = 0; k < 40 && fresh.length !== 1; k++) { await ctx.sleep(200); fresh = (await rowNames(c, ctx, level)).filter(n => !before.has(n)); }
+ if (fresh.length !== 1) throw Error(ctx.cueId + ': ' + name + '을 붙여 넣은 뒤 탐색기에 새 행이 ' + fresh.length + '개 — ' + (fresh.join(' · ') || '없음') + ' (segs/lab-common.mjs copyPaste)');
+ return fresh[0];
+}
+// 탐색기 행의 이름을 바꾼다(행을 고른 뒤 F2 → 이름 칸 글을 모두 골라 새 이름을 치고 Enter). 바뀐 이름의 행이 설 때까지 기다리고, 옛 이름이 남으면 멈춘다.
+export async function renameRow(c, ctx, from, to, level) {
+ await rowSeen(ctx, from, level);
+ const f = await twistie(c, ctx, from, level); await c.clickAt(f.x, f.y);
+ await c.key('F2');
+ await ctx.waitFor('document.activeElement?.matches(".explorer-folders-view .monaco-inputbox input")', 5000);   // 이름 칸이 초점을 받았나(c.key가 본 초점 자리 「explorer」 안)
+ await c.key('Control+a');
+ if (!await c.serial(() => ctx.p.evaluate(() => document.activeElement?.matches('.explorer-folders-view .monaco-inputbox input')))) throw Error(ctx.cueId + ': 이름 칸이 초점을 잃음 — 치지 않고 멈춤 (segs/lab-common.mjs renameRow)');
+ await c.serial(() => ctx.p.keyboard.type(to, {delay: TYPE_MS})); ctx.report?.push({cue: ctx.cueId, op: 'type', target: '탐색기 이름 칸', text: to, fail: false});
+ await c.key('Enter');
+ await rowSeen(ctx, to, level);
+ if ((await rowNames(c, ctx, level)).includes(from)) throw Error(ctx.cueId + ': 이름을 ' + to + '로 바꾼 뒤에도 ' + from + ' 행이 남아 있음 (segs/lab-common.mjs renameRow)');
+}
 // 앞에 있는 편집기 탭을 닫는다(탭의 닫기 단추)
 export async function closeTab(c, ctx, name) {
  const on = await c.serial(() => ctx.p.evaluate(() => document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null));
@@ -771,12 +796,13 @@ export const tabName = (name = null) => name ? {sel: '.tabs-container .tab .labe
 export const lineNo = n => ({sel: '.editor-instance .margin-view-overlays .line-numbers', text: String(n)});   // 줄 번호 칸의 숫자
 // 편집기 줄들의 글자 자리(줄마다 하나) — from으로 시작하는 줄부터 to로 시작하는 줄까지. more = true면 to 줄이 꺾여 이어진 화면 줄(빈 줄 앞까지)도 넣는다.
 // 돌려주는 값은 강조 대상 {rects}다. 띠는 줄마다, 테두리는 모두를 두르는 상자 하나로 그려진다(draw.mjs). 글자가 편집기 오른쪽 밖으로 나간 줄은 보이는 데까지만 잰다.
-export const lines = (c, ctx, from, to = from, more = false) => c.serial(() => ctx.p.evaluate(({from, to, more}) => {
+export const lines = (c, ctx, from, to = from, more = false, same = false) => c.serial(() => ctx.p.evaluate(({from, to, more, same}) => {
  const norm = s => s.replace(/\u00a0/g, ' ');
  const ls = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].filter(e => e.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
  const i0 = ls.findIndex(e => norm(e.textContent).startsWith(from)); let i1 = ls.findIndex(e => norm(e.textContent).startsWith(to));
  if (i0 < 0 || i1 < i0) throw Error('편집기에 줄 없음: ' + (i0 < 0 ? from : to));
  if (more) while (i1 + 1 < ls.length && norm(ls[i1 + 1].textContent).trim() !== '') i1++;
+ if (same) while (i1 + 1 < ls.length && norm(ls[i1 + 1].textContent).startsWith(from)) i1++;   // 그 글로 시작하는 이어진 줄 모두(편집기 줄 「…」 모두)
  const A = (ls[i0].closest('.editor-scrollable') || ls[i0].closest('.monaco-editor')).getBoundingClientRect(), out = [];
  for (const e of ls.slice(i0, i1 + 1)) {
   const g = document.createRange(); g.selectNodeContents(e); let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
@@ -787,7 +813,7 @@ export const lines = (c, ctx, from, to = from, more = false) => c.serial(() => c
  }
  if (!out.length) throw Error('편집기 줄에 글자가 없음: ' + from);
  return {rects: out};
-}, {from, to, more}));
+}, {from, to, more, same}));
 // 편집기를 굴려 줄 번호 n~m이 모두 보이는 칸 안에 오게 한다(화살표를 편집기 빈 곳으로 옮긴 뒤 휠 — 굴리기는 말하지 않는다, 영상 V-14)
 export async function editorShow(c, ctx, n, m = n) {
  const read = () => c.serial(() => ctx.p.evaluate(({n, m}) => {
