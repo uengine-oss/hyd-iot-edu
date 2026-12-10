@@ -758,28 +758,40 @@ export async function openFile(c, ctx, name, level) {
  await ctx.waitFor('document.querySelector(".tabs-container .tab.active .label-name")?.textContent === ' + JSON.stringify(name));
  await ctx.sleep(400);
 }
-// 탐색기에서 파일을 복사해 같은 자리에 붙여 넣는다(행을 고른 뒤 Ctrl+C · Ctrl+V — 학생 가이드가 시키는 길 그대로, 4회차 키 넣기 「.env.example을 복사해 같은 자리에 붙여 넣고」).
+// 탐색기에서 파일을 복사해 같은 자리에 붙여 넣는다 — 학생 가이드가 시키는 길 그대로(4회차 키 넣기 「.env.example을 복사해 같은 자리에 붙여 넣고」), 그 행을 오른쪽 클릭해
+// 메뉴의 Copy, 탐색기 빈 자리(맨 위 폴더)를 오른쪽 클릭해 Paste(학생이 화면에서 따라 할 수 있게 메뉴로 — 행을 눌러 Ctrl+C · Ctrl+V를 보내니 미리 보기로 열린 편집기가 초점을
+// 가져가 키가 편집기로 갔다, 4회차 리허설 ie-07a). 웹 VS Code는 Paste를 폴더 메뉴에만 두고, 복사를 브라우저 클립보드에도 적으므로 녹화 브라우저 맥락에 클립보드 권한을 먼저 준다.
 // VS Code는 붙인 파일에 새 이름(「<이름> copy<확장자>」 꼴)을 붙이므로, 같은 깊이에 새로 선 행 하나를 찾아 그 이름을 돌려준다. 새 행이 하나가 아니면 멈춘다.
 const rowNames = (c, ctx, level) => c.serial(() => ctx.p.evaluate(level => [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].filter(e => e.getAttribute('aria-level') === String(level)).map(e => e.querySelector('.label-name')?.textContent.trim()), level));
+const ROW = '.explorer-folders-view .monaco-list-row .label-name';
+const 메뉴 = async (c, ctx, name, item) => { await c.rightClickSel(ROW, name); await c.menuItem(item); rep0(ctx, {op: 'click', target: '탐색기 ' + name + ' 오른쪽 클릭 → ' + item}); };
+const rep0 = (ctx, o) => ctx.report?.push({cue: ctx.cueId, fail: false, ...o});
 export async function copyPaste(c, ctx, name, level) {
  await rowSeen(ctx, name, level);
  const before = new Set(await rowNames(c, ctx, level));
- const f = await twistie(c, ctx, name, level); await c.clickAt(f.x, f.y);
- await c.key('Control+c'); await ctx.sleep(200); await c.key('Control+v');
+ await ctx.p.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(ctx.p.url()).origin});
+ await 메뉴(c, ctx, name, 'Copy');
+ const q = await c.serial(() => ctx.p.evaluate(() => { const v = document.querySelector('.explorer-folders-view'), b = v.getBoundingClientRect(), last = [...v.querySelectorAll('.monaco-list-row')].at(-1).getBoundingClientRect(); return b.bottom - last.bottom >= 24 ? {x: b.x + b.width * 0.4, y: Math.min(b.bottom - 8, last.bottom + 24)} : null; }));
+ if (!q) throw Error(ctx.cueId + ': 탐색기에 빈 자리가 없어 맨 위 폴더 메뉴(Paste)를 열 수 없음 — 앞 구간에서 펼친 폴더를 접는다 (segs/lab-common.mjs copyPaste)');
+ await c.move(q.x, q.y); await c.serial(() => ctx.p.mouse.click(q.x, q.y, {button: 'right'})); await ctx.sleep(400);
+ await c.menuItem('Paste'); rep0(ctx, {op: 'click', target: '탐색기 빈 자리 오른쪽 클릭 → Paste'});
  let fresh = [];
  for (let k = 0; k < 40 && fresh.length !== 1; k++) { await ctx.sleep(200); fresh = (await rowNames(c, ctx, level)).filter(n => !before.has(n)); }
+ const toast = await c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.notification-toast')].map(e => e.textContent).find(s => /clipboard/i.test(s)) ?? null));
+ if (toast) throw Error(ctx.cueId + ': 붙여 넣은 뒤 클립보드 알림이 뜸 — 「' + toast.slice(0, 80) + '」 — 알림이 Codex 입력칸을 가린다(F1 Notifications: Clear All Notifications 뒤 그 구간부터) (segs/lab-common.mjs copyPaste)');
  if (fresh.length !== 1) throw Error(ctx.cueId + ': ' + name + '을 붙여 넣은 뒤 탐색기에 새 행이 ' + fresh.length + '개 — ' + (fresh.join(' · ') || '없음') + ' (segs/lab-common.mjs copyPaste)');
  return fresh[0];
 }
-// 탐색기 행의 이름을 바꾼다(행을 고른 뒤 F2 → 이름 칸 글을 모두 골라 새 이름을 치고 Enter). 바뀐 이름의 행이 설 때까지 기다리고, 옛 이름이 남으면 멈춘다.
+// 탐색기 행의 이름을 바꾼다 — 그 행을 오른쪽 클릭해 메뉴의 Rename…(웹 VS Code 영어 화면의 글), 이름 칸 글을 모두 골라 새 이름을 치고 Enter. 바뀐 이름의 행이 설 때까지 기다리고, 옛 이름이 남으면 멈춘다.
 export async function renameRow(c, ctx, from, to, level) {
  await rowSeen(ctx, from, level);
- const f = await twistie(c, ctx, from, level); await c.clickAt(f.x, f.y);
- await c.key('F2');
+ await c.rightClickSel(ROW, from);
+ try { await c.menuItem('Rename...'); } catch { await c.menuItem('Rename'); }
+ rep0(ctx, {op: 'click', target: '탐색기 ' + from + ' 오른쪽 클릭 → Rename'});
  await ctx.waitFor('document.activeElement?.matches(".explorer-folders-view .monaco-inputbox input")', 5000);   // 이름 칸이 초점을 받았나(c.key가 본 초점 자리 「explorer」 안)
  await c.key('Control+a');
  if (!await c.serial(() => ctx.p.evaluate(() => document.activeElement?.matches('.explorer-folders-view .monaco-inputbox input')))) throw Error(ctx.cueId + ': 이름 칸이 초점을 잃음 — 치지 않고 멈춤 (segs/lab-common.mjs renameRow)');
- await c.serial(() => ctx.p.keyboard.type(to, {delay: TYPE_MS})); ctx.report?.push({cue: ctx.cueId, op: 'type', target: '탐색기 이름 칸', text: to, fail: false});
+ await c.serial(() => ctx.p.keyboard.type(to, {delay: TYPE_MS})); rep0(ctx, {op: 'type', target: '탐색기 이름 칸', text: to});
  await c.key('Enter');
  await rowSeen(ctx, to, level);
  if ((await rowNames(c, ctx, level)).includes(from)) throw Error(ctx.cueId + ': 이름을 ' + to + '로 바꾼 뒤에도 ' + from + ' 행이 남아 있음 (segs/lab-common.mjs renameRow)');

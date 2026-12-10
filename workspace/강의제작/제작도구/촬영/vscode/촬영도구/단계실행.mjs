@@ -41,8 +41,8 @@
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
 //     터미널 굴리기 「보일 줄의 글」(출력이 터미널 칸보다 길어 짚을 줄이 위로 밀렸을 때 그 줄이 보일 때까지 휠로 위로 — lab-common termScrollTo) · 터미널 맨 아래로(빈 프롬프트가 맨 끝 줄로 보일 때까지 아래로.
 //     위로 굴린 뒤 명령 · 엔터 · 새 터미널 · 구간 끝 앞에 꼭 둔다 — 검사가 멈춘다. 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다) ·
-//     F5 「결과 화면 제목 앞머리」 · 결과 누르기 <결과 화면 대상>(짚을 대상의 결과 머리 · 칸 | 카드 · 글 · 요소 꼴 — 접힌 실행 기록 상자를 펼치거나 단추를 누른다, 둘째 페이지) · 새 대화 · Codex 입력칸 누르기 · Codex 답 링크 누르기 「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>(답의 줄 링크를 눌러 그 파일을 편집기에 연다 — 앞 탭이
-//     그 파일이 될 때까지, 리허설은 보낸 답이 없어 그 파일을 F1 파일 찾기로 연다) · 부탁 <번호> 「조각 끝 글」 · 부탁 <번호> (끝)(같은 번호 줄이 이어져 한 부탁 — 조각마다 그 구절에서 써 넣고 마지막 조각 뒤 말 끝에서 보낸다,
+//     F5 「결과 화면 제목 앞머리」 · 결과 누르기 <결과 화면 대상>(짚을 대상의 결과 머리 · 칸 | 카드 · 글 · 요소 꼴 — 접힌 실행 기록 상자를 펼치거나 단추를 누른다, 둘째 페이지) · 새 대화 · Codex 입력칸 누르기 · Codex 답 링크 누르기 「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>[:줄](답의 줄 링크를 눌러 그 파일을 편집기에 연다 — 앞 탭이
+//     그 파일이 될 때까지, 리허설은 보낸 답이 없어 그 파일을 F1 파일 찾기로 연다 — :줄을 주면 그 줄로, 시험 답의 링크가 가리킨 줄) · 부탁 <번호> 「조각 끝 글」 · 부탁 <번호> (끝)(같은 번호 줄이 이어져 한 부탁 — 조각마다 그 구절에서 써 넣고 마지막 조각 뒤 말 끝에서 보낸다,
 //     lab-common askAlong. 조각 줄 사이에 다른 줄을 두면 쓰는 사이 조작 — 쓰다가 파일을 열어 짚는 장면 — 이고, 그 뒤 다음 조각 앞에는 「Codex 입력칸 누르기」를 둔다(글 끝에서 잇는다)) · 그림 그리기 <그림> <칸 …>(말에 맞춰 한 획씩) · 그림 띄우기 <그림> [<칸 …>](긋는 움직임 없이, 없으면 전부) · 그림 고리 <그림> <칸>(「지금 여기」 동그라미 — 앞 고리 · 덧긋기를 지운다,
 //     모양 칸 「이어서」면 둔다) · 그림 덧긋기 <그림> <획>(그은 획을 빨갛게 — 모양 칸 「이어서」는 고리와 같다) · 그림 지우기 <그림> <칸 …> · 그림 걷기 <그림> ·
 //     옆 굴리기 <Codex 답 대상> · 표 <Codex 답 대상>(답 칸보다 넓은 표를 그 표 위에서 옆으로 굴려 대상 칸을 들인다) · 옆 되돌리기 표 <Codex 답 대상>(왼쪽 끝으로 — 구간 끝은 늘 옆 굴림 0) ·
@@ -244,7 +244,7 @@ export const 단계 = {
  '터미널 기다림': s => { const text = quoted(s); if (text.length !== 1 || !s.trim().startsWith('「')) throw '「뜰 글」 [기다림 말 큐 …] [N초]'; const w = bare(s).split(/\s+/).filter(Boolean), sec = w.filter(x => /^\d+초$/.test(x)); if (sec.length > 1) throw '최대 시간(N초)이 둘'; return {text: text[0], lines: w.filter(x => !/^\d+초$/.test(x)), timeout: sec.length ? Number(sec[0].slice(0, -1)) * 1000 : 420000}; },
  '새 대화': none,
  'Codex 입력칸 누르기': none,
- 'Codex 답 링크 누르기': s => { const q = quoted(s), w = bare(s).trim(); if (q.length !== 1 || !s.trim().startsWith('「')) throw '「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>'; return {text: q[0], ...pathArg(w)}; },
+ 'Codex 답 링크 누르기': s => { const q = quoted(s), w = bare(s).trim(); if (q.length !== 1 || !s.trim().startsWith('「')) throw '「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>'; const m = /^(.*?)(?::(\d+))?$/.exec(w); return {text: q[0], ...pathArg(m[1]), line: m[2] ? Number(m[2]) : null}; },   // :줄 = 시험 답의 링크가 가리킨 줄 — 리허설이 그 줄로 연다
  '그림 그리기': 그림대상(1, 99), '그림 띄우기': 그림대상(0, 99), '그림 고리': 그림대상(1, 1), '그림 덧긋기': 그림대상(1, 1), '그림 지우기': 그림대상(1, 99), '그림 걷기': 그림대상(0, 0),
  '옆 굴리기': s => { const w = 나눔(s); if (w.length !== 2 || !w[1].startsWith('표 ')) throw '「Codex 답 「CSS」 「든 글」 · 표 Codex 답 「CSS」 「든 글」」(들일 칸 · 굴릴 표)'; return {find: 답대상(w[0]), over: 답대상(w[1].slice(2))}; },
  '옆 되돌리기': s => { if (!s.startsWith('표 ')) throw '「표 Codex 답 「CSS」 「든 글」」(굴린 표)'; return {over: 답대상(s.slice(2))}; },
@@ -603,7 +603,7 @@ async function 한단계(c, ctx, r, st, P) {
   case '새 대화': { const q = await codexEl(c, ctx, {label: 'New chat'}); await c.clickAt(q.x, q.y); return blankChat(c, ctx); }
   case 'Codex 입력칸 누르기': { const q = await codexFocus(c, ctx); await c.serial(() => ctx.p.keyboard.press('Control+End')); return q; }   // 쓰는 사이 조작 뒤 다시 누를 때 글 끝에서 잇는다(가운데를 누르면 글 가운데에 넣는다)
   case 'Codex 답 링크 누르기':   // 리허설은 보낸 답이 없어 링크 대신 그 파일을 F1 파일 찾기로 연다(뒤 줄의 편집기 짚기를 리허설에서도 돌리려고)
-   if (st.nosend) { await c.serial(() => palette(ctx.p, a.path, true)); return rep(ctx, {op: 'click', target: 'Codex 답 링크 ' + a.text + '(리허설 — 답이 없어 파일 찾기로 ' + a.path + ')'}); }
+   if (st.nosend) { await c.serial(() => palette(ctx.p, a.path + (a.line ? ':' + a.line : ''), true)); return rep(ctx, {op: 'click', target: 'Codex 답 링크 ' + a.text + '(리허설 — 답이 없어 파일 찾기로 ' + a.path + ')'}); }
    await 답링크누르기(c, ctx, a.text, a.name); return rep(ctx, {op: 'click', target: 'Codex 답 링크 ' + a.text});
   case '옆 굴리기': return 답없음(ctx, st, '옆 굴리기 ' + a.find.has) || 옆굴리기(c, ctx, a.find, a.over);
   case '옆 되돌리기': return 답없음(ctx, st, '옆 되돌리기') || 옆되돌리기(c, ctx, a.over);
