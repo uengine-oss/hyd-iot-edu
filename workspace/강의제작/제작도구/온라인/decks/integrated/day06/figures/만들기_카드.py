@@ -1112,6 +1112,200 @@ def n32():
 
 FIGS_U2B = [n29, n30, n31, n32]
 
+# ───────────────────────── 다시 그린 장(표 · 코드 상자를 그림으로) ─────────────────────────
+
+def paper(f, x0, y0, x1, y1, title, hot=False):
+    """문서 한 장: 머리 띠(옅은 바탕)에 파일 이름."""
+    f.add([rect(x0, y0, x1 - x0, y1 - y0, 18, fill=WHITE, stroke=BLUE if hot else NAVY, sw=4 if hot else 3),
+           rect(x0 + 3, y0 + 3, x1 - x0 - 6, 48, 15, fill=LIGHT, stroke="none", sw=0)])
+    f.lab(title, "", (x0 + x1) / 2, y0 + 12, x1 - x0 - 40)
+
+
+def bars(x0, x1, y, n, gap=18, w_last=0.6):
+    """글 줄을 나타내는 옅은 막대 n개."""
+    o = []
+    for i in range(n):
+        w = (x1 - x0) * (w_last if i == n - 1 else 1)
+        o.append(rect(x0, y + i * gap, w, 8, 4, fill=GREY, stroke="none", sw=0))
+    return o
+
+
+def n09():
+    """9장: SKILL.md 종이 — 맨 위 칸(이름 · 설명, 파랑)과 본문(옅은 줄). 오른쪽 짚을 점 셋."""
+    f = Fig("카드_09_맨위.svg")
+    X0, X1 = 40, 640
+    paper(f, X0, 0, X1, 450, "SKILL.md")
+    f.add([rect(X0 + 24, 70, X1 - X0 - 48, 220, 14, fill=PALE, stroke=BLUE, sw=4)])
+    f.lab("name", "inspection-followup", (X0 + X1) / 2, 84, X1 - X0 - 90)
+    f.add([line(X0 + 48, 146, X1 - 48, 146, stroke=WHITE, sw=3)])
+    f.lab("description", "서로 다른 날의 점검 기록 두 건을 이어 / 아직 남은 정비를 추린다. 점검 기록을 받아 / 남은 정비 목록을 만들 때 쓴다.", (X0 + X1) / 2, 158, X1 - X0 - 90)
+    f.add(bars(X0 + 48, X1 - 48, 322, 4, 22))
+    f.lab("", "본문 — 맞는 일이 오면 펼쳐 읽는다", (X0 + X1) / 2, 408, X1 - X0 - 90)
+    CX = 950
+    tcard(f, CX, 100, 380, 104, "이름", "영문으로 짓고 폴더 이름과 같게")
+    tcard(f, CX, 238, 380, 120, "설명", "무엇을 하는지 + 언제 쓰는지 / LLM은 이걸 보고 고른다", hot=True, strong=True)
+    hcard(f, CX, 380, 380, 112, "memo", "늘 실리는 것", "이름과 설명뿐")
+    f.add(arrow([(X1 - 24 + 8, 110), (CX - 190 - 8, 100)], NAVY, 4, 13))
+    f.add(arrow([(X1 - 24 + 8, 220), (CX - 190 - 8, 238)], BLUE, 5, 15))
+    return f.fin(0, foot(f, "설명이 흐리면, LLM이 엉뚱한 스킬을 펼치거나 지나친다", 450 + 20))
+
+
+def n10():
+    """10장: SKILL.md 본문 종이 — 세 칸(무엇을 하려는지 · 어떻게 할지 · 무엇을 내면 끝인지). 오른쪽 지시의 세 몫 → 그 일 하나 몫으로."""
+    f = Fig("카드_10_본문.svg")
+    X0, X1 = 30, 760
+    paper(f, X0, 0, X1, 456, "SKILL.md 본문 — 점검 기록에서 남은 정비 추리기")
+    secs = [(66, 84, "무엇을 하려는지", "점검 기록 두 건을 이어, 아직 끝나지 않은 정비만 넘긴다", False),
+            (164, 166, "어떻게 할지 — 하는 법", "① 두 기록을 날짜순으로 놓는다 / ② 앞 기록의 할 일이 뒤 기록에서 끝났으면 뺀다 / ③ 담당 · 기한이 없으면 지어내지 말고 「미정」 / ④ 조건이 붙은 일은 「조건부」와 그 조건", False),
+            (344, 96, "무엇을 내면 끝인지 — 결과의 형식", "남은 일마다 한 줄: 할 일 · 담당 · 기한 · 조건 · 원문 줄", True)]
+    for y, h, t, d, hot in secs:
+        f.add([rect(X0 + 22, y, X1 - X0 - 44, h, 12, fill=PALE if hot else LIGHT, stroke=BLUE if hot else "none", sw=4 if hot else 0),
+               rect(X0 + 22, y, 10, h, 4, fill=BLUE if hot else SKY, stroke="none", sw=0)])
+        f.lab(t, d, (X0 + X1) / 2 + 8, y + h / 2 - (LH_T + nlines(d) * LH_D) / 2 - 6, X1 - X0 - 90, strong=hot)
+    tcard(f, 1000, 228, 330, 200, "지시의 세 몫", "무엇을 하려는지 / 어떻게 할지 / 무엇을 내면 끝인지 / → 그 일 하나 몫으로")
+    f.add(arrow([(835 - 6, 228), (X1 + 10, 228)], BLUE, 5, 15))
+    return f.fin(0, foot(f, "일마다 낼 것이 다르니, 결과의 형식도 그 일의 스킬에 둔다", 456 + 20))
+
+
+def n14():
+    """14장: 베테랑이 아는 것 → SKILL.md 본문의 「놓치기 쉬운 것」 절 → 다음 에이전트는 처음부터 피한다. 아래: 틀릴 때마다 한 줄 더하는 고리."""
+    f = Fig("카드_14_놓치기쉬운것.svg")
+    hcard(f, 185, 150, 330, 120, "worker", "베테랑이 아는 것", "이 현장에서만 / 통하는 버릇")
+    X0, X1 = 400, 800
+    paper(f, X0, 0, X1, 300, "SKILL.md 본문")
+    f.add(bars(X0 + 40, X1 - 40, 70, 2, 20))
+    f.add([rect(X0 + 22, 118, X1 - X0 - 44, 164, 12, fill=PALE, stroke=BLUE, sw=4)])
+    f.lab("놓치기 쉬운 것", "「완」이 붙은 줄은 끝난 일이다 / 「팬 모터」 · 「구동 모터」는 / 같은 부품으로 보고 잇는다", (X0 + X1) / 2, 132, X1 - X0 - 80, strong=True)
+    f.add(arrow([(350 + 8, 170), (X0 + 22 - 8, 190)], BLUE, 5, 15))
+    hcard(f, 1015, 150, 330, 120, "ai", "다음 에이전트는", "처음부터 / 그 함정을 피한다")
+    f.add(arrow([(X1 - 22 + 8, 190), (850 - 8, 170)], NAVY, 4.5, 14))
+    steps = [(260, "에이전트가 틀린다"), (600, "까닭을 찾는다"), (940, "한 줄 더한다")]
+    for i, (cx, t) in enumerate(steps):
+        tcard(f, cx, 380, 260, 70, t, "", hot=(i == 2))
+        if i < 2:
+            f.add(arrow([(cx + 130 + 6, 380), (steps[i + 1][0] - 130 - 6, 380)], NAVY, 4, 13))
+    f.add(dash_arrow([(1070, 380), (1110, 380), (1110, 440), (90, 440), (90, 380), (130 - 6, 380)], GREY, 3.5, 12))
+    f.lab("", "틀릴 때마다 되풀이", 600, 448, 260)
+    return f.fin(0, 448 + LH_D + 8)
+
+
+def n15():
+    """15장: 스킬을 잘 쓰는 법 — 큰 아이콘 타일 여섯(3 × 2)."""
+    f = Fig("카드_15_잘쓰는법.svg")
+    tiles = [("memo", "설명은 분명히", "무엇을 · 언제 쓰는지 / 흐리면 엉뚱한 스킬"),
+             ("manual", "본문은 짧게", "500줄 아래 권고 / 길면 딸린 파일로"),
+             ("worker", "현장만 아는 것", "LLM이 아는 건 빼고 / 이 현장의 것만"),
+             ("sheet", "이름 대신 기준", "1호기 · 날짜 대신 / 판단 기준을 적는다"),
+             ("scale", "다른 기록에도", "다른 설비 기록에 / 돌려 확인한다"),
+             ("lock", "믿을 곳의 스킬만", "남이 만든 스킬은 / 프로그램까지 돌린다")]
+    for i, (k, t, d) in enumerate(tiles):
+        cx, cy = 205 + (i % 3) * 395, 76 + (i // 3) * 176
+        hcard(f, cx, cy, 375, 148, k, t, d, hot=(i == 5))
+    return f.fin(0, foot(f, "설명은 분명히, 본문은 짧게, 이 현장에서만 아는 것을 판단 기준으로", 328 + 24))
+
+
+def n16():
+    """16장: 지나온 길 — 세 칸(늘 실린다 · 맞는 일이 오면 · 본문이 가리킬 때만)과 아래 믿을 곳 띠."""
+    f = Fig("카드_16_지나온길.svg")
+    cols = [(205, "memo", "늘 실린다", [("지시", "어느 일에서나 같은 몫"), ("스킬의 이름 · 설명", "고르는 근거")], False),
+            (600, "manual", "맞는 일이 오면", [("스킬 본문", "하는 법 · 결과의 형식 / 놓치기 쉬운 것")], True),
+            (995, "folder", "본문이 가리킬 때만", [("참고 자료", ""), ("계산 프로그램", "")], False)]
+    for cx, k, t, items, hot in cols:
+        X0, X1 = cx - 180, cx + 180
+        f.add(box(X0, 0, 360, 316, hot, r=22) + disc(cx, 62, 42, k))
+        f.lab(t, "", cx, 116, 330, strong=hot)
+        y = 162
+        for nm, ds in items:
+            h = 56 + nlines(ds) * LH_D if ds else 56
+            f.add([rect(X0 + 20, y, 320, h, 12, fill=LIGHT, stroke="none", sw=0)])
+            f.lab(nm, ds, cx, y + h / 2 - (LH_T + nlines(ds) * LH_D) / 2 - 6, 300)
+            y += h + 12
+    for a, b in ((385, 420), (780, 815)):
+        f.add(arrow([(a + 4, 158), (b - 4, 158)], NAVY, 4, 13))
+    f.add([rect(25, 340, 1150, 70, 18, fill=PALE, stroke=BLUE, sw=3)] + card_icon("lock", 85, 375, 0.42))
+    f.lab("", "남이 만든 스킬은 그 안의 프로그램까지 돌리니, **믿을 수 있는 곳의 스킬만** 쓴다", 630, 375 - LH_D / 2 - 4, 1000)
+    return f.fin(0, foot(f, "필요한 에이전트가 필요할 때 필요한 만큼만 펼친다", 410 + 22))
+
+
+FIGS_U1 += [n09, n10, n14, n15, n16]
+
+
+def n28():
+    """28장: 공장 시스템의 MCP 서버 — 아이콘 타일 여섯(3 × 2)."""
+    f = Fig("카드_28_공장서버.svg")
+    tiles = [("tsdb", "AWS IoT SiteWise", "설비 데이터 클라우드 / 쓰기는 따로 켜야"),
+             ("server", "Litmus Edge", "공장 데이터 엣지 / 설비 데이터 · 지난 값"),
+             ("tools", "IBM Maximo", "설비 정비 관리 / 회사 에이전트를 잇는다"),
+             ("monitor", "Siemens WinCC OA", "설비 감시 · 제어 / 데이터를 LLM에 잇는다"),
+             ("panel", "CODESYS", "PLC 프로그램 개발 / LLM과 주고받는다"),
+             ("plug", "OPC UA 오픈소스", "장비 값 읽기 · 쓰기 / 기본은 읽기만")]
+    for i, (k, t, d) in enumerate(tiles):
+        cx, cy = 205 + (i % 3) * 395, 76 + (i // 3) * 176
+        hcard(f, cx, cy, 375, 148, k, t, d)
+    return f.fin(0, foot(f, "연결 코드를 짜기 전에, 그 시스템에 MCP 서버가 있는지부터 묻는다", 328 + 24))
+
+
+def n33():
+    """33장: 서버에 물었을 때 세 경우 — 세 카드(있다 ✓ · 「없다」고 답했다 ✕ · 닿지 못했다 ?, 셋째 강조)."""
+    f = Fig("카드_33_세경우.svg")
+    cards = [(205, check_badge, "기록이 있다", "찾은 기록을 적는다", "어느 서버의 / 어느 도구에서 왔는지", False),
+             (600, cross_badge, "「없다」고 답했다", "「기록이 없다」로 적는다", "그렇게 답한 / 서버와 도구", False),
+             (995, q_badge, "닿지 못했다", "「확인하지 못했다」로 적는다 / 「없다」로 읽지 않는다", "닿지 못한 서버", True)]
+    for cx, badge, t, d, keep, hot in cards:
+        f.add(box(cx - 180, 0, 360, 340, hot, r=22) + badge(cx, 54, 30))
+        f.lab(t, d, cx, 104, 320, strong=hot)
+        f.add([rect(cx - 160, 232, 320, 88, 12, fill=LIGHT, stroke="none", sw=0)])
+        f.lab("", "함께 남긴다 / " + keep.replace(" / ", " "), cx, 248, 300)
+    return f.fin(0, foot(f, "닿지 못한 것을 「없다」로 읽으면, 남은 정비가 없는 것처럼 넘어간다", 340 + 24))
+
+
+def n39():
+    """39장: 복습 — 다섯 줄(문제 → 해결 → 이제 할 수 있는 것), 왼쪽 묶음 스킬 · MCP."""
+    f = Fig("카드_39_복습.svg")
+    rows = [("지시가 섞이고 옮겨 적었다", "스킬", "맞는 방법을 펼치고 / 다른 에이전트도 쓴다"),
+            ("계산이 흔들렸다", "스킬에 든 프로그램", "계산은 코드가 맡는다"),
+            ("현장 함정을 놓쳤다", "놓치기 쉬운 것", "노하우가 스킬에 쌓인다"),
+            ("시스템마다 맞춰 짰다", "MCP · MCP 서버", "설정 한 줄로 잇는다"),
+            ("도구가 다 딸려 왔다", "읽기가 기본 · 허용 목록", "꼭 필요한 것만 연다")]
+    Y0, P, H = 0, 84, 66
+    for i, (p, s, c) in enumerate(rows):
+        y = Y0 + i * P
+        cy = y + H / 2
+        f.add([rect(150, y, 350, H, 14, fill=LIGHT, stroke="none", sw=0)] + box(545, y, 320, H, True, r=14))
+        f.lab(p, "", 325, cy - LH_T / 2 - 4, 330)
+        f.lab(s, "", 705, cy - LH_T / 2 - 4, 300, strong=True)
+        hh = (nlines(c)) * LH_D
+        f.lab("", c, 1040, cy - hh / 2 - 4, 300)
+        f.add(arrow([(500 + 6, cy), (545 - 6, cy)], NAVY, 4, 12))
+        f.add(arrow([(865 + 6, cy), (895 - 6, cy)], NAVY, 4, 12))
+    for a, b, nm in ((0, 2, "스킬"), (3, 4, "MCP")):
+        y0, y1 = Y0 + a * P + 6, Y0 + b * P + H - 6
+        f.add([path(f"M 130,{y0} L 118,{y0} L 118,{y1} L 130,{y1}", stroke=BLUE, sw=4)])
+        f.lab("", f"**{nm}**", 66, (y0 + y1) / 2 - LH_D / 2 - 4, 90)
+    return f.fin(0, Y0 + 4 * P + H + 6)
+
+
+FIGS_U2B += [n28, n33, n39]
+
+
+def n34():
+    """34장: 지나온 길 — 물음 넷의 답을 세로 카드 넷(아이콘 · 제목 · 두세 줄 · 물음 꼬리표)으로."""
+    f = Fig("카드_34_지나온길.svg")
+    cards = [("plug", "서버로 내놓는다", "시스템 쪽이 한 번 / 에이전트는 설정 한 줄", "어떻게 다나", False),
+             ("ai", "한 줄로 잇는다", "다른 에이전트도 같은 서버 / 새 시스템은 서버 하나 더", "늘어나면", False),
+             ("sieve", "필요한 것만 연다", "읽기가 기본 / 쓰기는 허용 목록 · 승인 뒤", "무엇을 여나", True),
+             ("lock", "믿을 곳의 것만", "믿을 수 있는 서버만 / 닿지 못하면 / 「확인하지 못했다」", "어디까지 믿나", True)]
+    for i, (k, t, d, q, hot) in enumerate(cards):
+        cx = 150 + i * 300
+        f.add(box(cx - 140, 0, 280, 340, False, r=22) + disc(cx, 62, 42, k, edge=hot))
+        f.lab(t, d, cx, 116, 256, strong=hot)
+        f.add([rect(cx - 80, 280, 160, 40, 20, fill=GREY, stroke="none", sw=0)])
+        f.lab("", q, cx, 300 - LH_D / 2 - 4, 150)
+    return f.fin(0, foot(f, "도구는 MCP 서버로 내놓고, 이을 때는 열어 주기와 믿기를 정한다", 340 + 24))
+
+
+FIGS_U2B += [n34]
+
 #@FIGS
 
 FIGS = FIGS_U1 + FIGS_U2A + FIGS_U2B
