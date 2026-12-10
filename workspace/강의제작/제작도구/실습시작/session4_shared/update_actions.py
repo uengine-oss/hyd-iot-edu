@@ -158,7 +158,9 @@ def reextract(_):
             return False
         if key not in texts:
             texts[key] = sections(D.document_text(files[key])) if key in files else []
-        return any(D.quoted(r['근거_문장'], title + '\n' + body) for title, body in texts[key] if title in c['sections'])
+        # 근거 칸에 여러 절의 문장이 이어 적혔으면, 그 가운데 한 문장이라도 바뀐 절에 있으면 바뀐 절에서 온 줄이다
+        return any(D.quoted(one, title + '\n' + body) for one in D.sentences(r['근거_문장'])
+                   for title, body in texts[key] if title in c['sections'])
 
     def in_new(r):
         doc = r.get('문서_번호')

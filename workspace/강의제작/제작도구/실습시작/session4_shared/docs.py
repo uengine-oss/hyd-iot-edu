@@ -2,7 +2,7 @@
 
 - 문서 목록(data/document_list.csv)과 매뉴얼 글을 읽는다.
 - app/features/의 표는 맨 위 # 줄(칸 뜻)을 건너뛰고 읽는다. 넣을 수 없는 줄은 버리지 않고 그 파일:줄을 짚어 알린다(Stop).
-- 근거 문장이 원문에 글자 그대로 있는지 본다(번호 · 줄머리 표시와 띄어쓰기 차이만 무시한다).
+- 근거 문장이 원문에 글자 그대로 있는지 문장마다 본다(번호 · 줄머리 표시와 띄어쓰기 차이만 무시한다).
 """
 from pathlib import Path
 import csv
@@ -98,11 +98,19 @@ def squash(text):
     return re.sub(r'\s+', '', text.replace('|', ''))
 
 
+def sentences(text):
+    """근거 칸의 글을 문장으로 나눈다 — 문장 끝 부호(. ! ? 。) 뒤 띄어쓰기에서 끊는다."""
+    return [s for s in re.split(r'(?<=[.!?。])\s+', str(text).strip()) if s.strip()]
+
+
 def quoted(sentence, text):
-    """근거 문장이 원문에 글자 그대로 있나 — 빈 근거는 None(볼 것 없음)."""
+    """근거 문장이 원문에 글자 그대로 있나 — 빈 근거는 None(볼 것 없음).
+    한 칸에 문장이 여럿이면 문장마다 원문에서 찾는다. LLM은 금지 사항처럼 여러 절에 흩어진 문장을 한 칸에 이어 적기도 하는데,
+    문장마다 원문에 있으면 지어낸 근거가 아니다 — 칸을 통째로 찾으면 그런 줄까지 「원문에 없음」으로 띄워 사람이 볼 줄로 잘못 보낸다."""
     if not str(sentence).strip():
         return None
-    return squash(sentence) in squash(text)
+    whole = squash(text)
+    return all(squash(s) in whole for s in sentences(sentence))
 
 
 def read_json(path, default=None):
