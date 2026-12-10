@@ -63,10 +63,10 @@ export const LABS = {
  ws: {dir: 'D:/HYD-Practice/wsp-c9e8ebbb/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 6, cues: '통합_02_샘플5분_큐.json', readme: false},
  p308: {dir: 'D:/HYD-Practice/p308p-f1a55b73/work-card-lab', zip: OUT + '실전반/실습/03회차/랩/work-card-lab.zip', features: 10, cues: '실전_03_08_작업카드_큐.json'},
  // ca · cj = 새 3회차 05 · 06(편 폴더 합성/통합_03_05 · 통합_03_06). 실전반 덧붙임 편(실전_03_05덧 · 실전_03_06덧)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에
- // 덧붙임 ZIP을 풀고 이어 찍는다(실전반 실습 ZIP은 통합반과 같은 바이트, 큐 파일은 그 단계표 머리). 랩은 v24 학생 ZIP(작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v24)이고,
+ // 덧붙임 ZIP을 풀고 이어 찍는다(실전반 실습 ZIP은 통합반과 같은 바이트, 큐 파일은 그 단계표 머리). 랩은 v25 학생 ZIP(작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v25)이고,
  // 랩 안정화를 마쳐 산출물에 넣을 때 zip을 그 자리로 고친다(바이트가 바뀌면 새 폴더에 풀어 dir도). 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
- ca: {dir: 'D:/HYD-Practice/cap-71c8fd88/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v24/통합반-criteria/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false},
- cj: {dir: 'D:/HYD-Practice/cjp-6535406c/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v24/통합반-judge/judgement-lab.zip', features: 6, cues: '통합_03_06_판정기능과성과견주기_큐.json', readme: false},
+ ca: {dir: 'D:/HYD-Practice/cap-a4c1d1bb/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v25/통합반-criteria/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false},
+ cj: {dir: 'D:/HYD-Practice/cjp-4ea72fdb/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v25/통합반-judge/judgement-lab.zip', features: 6, cues: '통합_03_06_판정기능과성과견주기_큐.json', readme: false},
  // ie · ib · iu = 새 4회차 VS Code 1 · 2 · 3(매뉴얼을 골라 나누고 뽑기 · 뽑은 지식을 잇고 검토해 넣기 · 고친 매뉴얼의 바뀐 절만 다시 넣기, 편 폴더 합성/통합_04_05 · 06 · 07).
  // 실전반 덧붙임 편(실전_04_05덧 · 06덧 · 07덧, 구간 · 큐 머리 xe · xl · xu)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다 — 3 · 5회차와 달리 4회차 덧붙임 ZIP은
  // 새 폴더가 아니라 data/의 문서 목록 · 매뉴얼 · 그래프를 덮어쓰고 더하는 꼴이라 xe · xl · xu-reset(segs/addon4.mjs)이 그 ZIP을 랩 폴더에 겹쳐 푼다.
