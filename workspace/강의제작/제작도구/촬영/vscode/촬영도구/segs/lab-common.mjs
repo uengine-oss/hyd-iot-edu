@@ -72,9 +72,9 @@ export const LABS = {
  // 새 폴더가 아니라 data/의 문서 목록 · 매뉴얼 · 그래프를 덮어쓰고 더하는 꼴이라 xe · xl · xu-reset(segs/addon4.mjs)이 그 ZIP을 랩 폴더에 겹쳐 푼다.
  // 세 ZIP은 녹화 전 시험을 마친 v2z(작업/2026-12-08_통합4-실습-새로짜기/검사/v2z-*)다. VS Code 3의 ZIP은 VS Code 2 녹화 판으로 앞 편 몫을 다시 지어(그래프 노드 이름을 잇는다) 새 폴더에 풀고 이 줄을 고친다.
  // 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다. 옛 4회차 줄(i404 · i405)은 옛 판 지울 목록에 든다.
- ie: {dir: 'D:/HYD-Practice/iep-7e1b136d/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v3-e/ingest-extract-lab.zip', features: 4, cues: '통합_04_05_골라나누고뽑기_큐.json', readme: false},
- ib: {dir: 'D:/HYD-Practice/ibp-9ff9bde3/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v3c-l/ingest-load-lab.zip', features: 12, cues: '통합_04_06_잇고검토해넣기_큐.json', readme: false},
- iu: {dir: 'D:/HYD-Practice/iup-6e44534e/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v3-u/ingest-update-lab.zip', features: 13, cues: '통합_04_07_바뀐절만다시넣기_큐.json', readme: false},
+ ie: {dir: 'D:/HYD-Practice/iep-c0f9be3f/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v4-e/ingest-extract-lab.zip', features: 4, cues: '통합_04_05_골라나누고뽑기_큐.json', readme: false},
+ ib: {dir: 'D:/HYD-Practice/ibp-925283a2/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v4-l/ingest-load-lab.zip', features: 12, cues: '통합_04_06_잇고검토해넣기_큐.json', readme: false},
+ iu: {dir: 'D:/HYD-Practice/iup-a48dca01/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v4-u/ingest-update-lab.zip', features: 13, cues: '통합_04_07_바뀐절만다시넣기_큐.json', readme: false},
  // ag · ha = 새 5회차 VS Code 1 · 2(원인 후보를 좁히는 에이전트 만들기 · 할 일까지 추천해 넘기게 키우기, 편 폴더 합성/통합_05_04 · 통합_05_06).
  // 실전반 덧붙임 편(실전_05_04덧 · 실전_05_06덧, 구간 · 큐 머리 xn · xh)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에 덧붙임 ZIP을 풀고 이어 찍는다(xn-reset · xh-reset).
  // 두 ZIP은 녹화 전 시험을 마친 시험 사본(build_session5_projects --dest)이다 — 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.

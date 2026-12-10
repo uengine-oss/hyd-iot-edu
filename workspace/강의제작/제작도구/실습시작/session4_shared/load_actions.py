@@ -291,7 +291,7 @@ def load(_):
     lacking = [r['줄'] for r in rows if r['줄'] not in judged_lines]
     if lacking:
         raise D.Stop([(D.rel(REVIEW), f'판정이 없는 줄 {len(lacking)}개(처음 몇 줄: {", ".join(lacking[:5])}) — 넣는 줄은 모두 판정이 있어야 해요. '
-                                      '고른 줄은 판정을 말해 적고, 고르지 않은 줄은 검토 목록에 안 올랐다는 까닭과 함께 채택으로 적은 뒤 넣습니다. '
+                                      '고른 줄은 판정을 말해 적고, 고르지 않은 줄은 볼 줄로 고르지 않았다는 까닭과 함께 채택으로 적은 뒤 넣습니다. '
                                       '판정 뒤에 내용이나 원문이 바뀐 줄은 python run.py pick에 「쓰지 않은 판정」으로 보입니다')]
                      + orphan_reviews(rows)[:6])
     statements = call('load', 'build_statements', rows, relinked(rows, verdicts, GR.endpoint()), verdicts)
