@@ -49,8 +49,15 @@ EXTRACT = [('01', ('run',)), ('02', ('ask', 'LOOK', NEW)), ('03', ('ask', 'CHOOS
 LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'LINK', GO)), ('04', ('run', 'link')),
         # 잇기 결과를 본 자리 — 강사가 결과를 보고 그 자리에서 고쳐 달라는 말(결과마다 달라 시험이 멈춘다. 고칠 것이 없으면 이 두 줄을 빼고 잇는다)
         ('04', ('say', 'link_fix.txt', GO)), ('04', ('run', 'link')),
-        ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')), ('06', ('ask', 'REVIEW', GO)), ('06', ('say', 'verdicts_load.txt', GO)), ('06', ('run', 'pick')),
-        ('07', ('ask', 'SHAPE', NEW)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask'))]
+        ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')), ('06', ('ask', 'REVIEW', GO)),
+        # 고른 줄을 본 자리 — 결과를 보고 고쳐 달라는 말(결과마다 달라 멈춘다. 고칠 것이 없으면 이 세 줄을 뺀다)
+        ('05', ('say', 'pick_fix.txt', GO)), ('05', ('run', 'link')), ('05', ('run', 'pick')),
+        ('06', ('say', 'verdicts_load.txt', GO)), ('06', ('run', 'pick')),
+        ('07', ('ask', 'SHAPE', NEW)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask')),
+        # 질문 쿼리를 쓰며 넣는 기능까지 고쳤으면(Codex가 다시 넣으라고 하면) 학생도 넣기부터 다시 하고 묻는다 — 고치지 않았으면 같은 결과가 한 번 더 나온다
+        ('09', ('run', 'load')), ('09', ('run', 'ask')),
+        # 질문 결과를 맞는 답과 견준 자리 — 틀린 답의 자리(쿼리 · 넣기 · 뽑기 · 잇기 · 맞는 답)를 짚어 고쳐 달라는 말(결과마다 달라 멈춘다. 고칠 것이 없으면 이 세 줄을 뺀다)
+        ('09', ('say', 'ask_fix.txt', GO)), ('09', ('run', 'load')), ('09', ('run', 'ask'))]
 UPDATE = [('01', ('run',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUERY')), ('03', ('env',)),
           ('04', ('run', 'diff')), ('04', ('ask', 'FIND', NEW)), ('04', ('run', 'changed')), ('04', ('run', 'reextract')),
           ('05', ('run', 'pick')), ('05', ('say', 'verdicts_update.txt', GO)), ('05', ('ask', 'KEEP', GO)), ('05', ('run', 'load')),
