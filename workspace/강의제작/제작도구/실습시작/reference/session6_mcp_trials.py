@@ -43,7 +43,8 @@ class Relay(ThreadingHTTPServer):
 def answer(asset, with_requests):
     rows = [r for r in csv.DictReader(io.StringIO(B.inspection_answer(requests=True))) if r['설비'] == asset]
     keys = ('할 일', '담당', '기한', '조건', '원문') + (('정비 요청',) if with_requests else ())
-    return {'설비': asset, '남은 정비': [{k: r[k] for k in keys} for r in rows], '확인하지 못한 것': '없음' if with_requests else '정비 요청을 읽지 못함'}
+    return {'설비': asset, '남은 정비': [{k: r[k] for k in keys} for r in rows], '끝나서 뺀 일': '없음',
+            '확인하지 못한 것': '없음' if with_requests else '정비 요청을 읽지 못함', '사람이 정할 것': '없음'}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -73,7 +74,8 @@ class Handler(BaseHTTPRequestHandler):
         plan = [p for p in [('open_skill', {'name': 'inspection-followup'}), ('find_inspections', {'asset': asset}),
                             ('list_requests', {'asset': asset})] if p[0] in tools]
         if 'find_inspections' not in tools:
-            final = json.dumps({'설비': asset, '남은 정비': [], '확인하지 못한 것': '점검 기록 서버에 닿지 못해 점검 기록을 확인하지 못함'}, ensure_ascii=False)
+            final = json.dumps({'설비': asset, '남은 정비': [], '끝나서 뺀 일': '없음', '확인하지 못한 것': '점검 기록 서버에 닿지 못해 점검 기록을 확인하지 못함',
+                                '사람이 정할 것': '없음'}, ensure_ascii=False)
         else:
             final = json.dumps(answer(asset, 'list_requests' in tools), ensure_ascii=False)
         self.answer(step, plan, final)

@@ -12,6 +12,7 @@ import re
 
 from app.ui.theme import CSS as THEME, HEAD, TONE
 from app.utils.lab_agent import FILES, STATUS_TAG, from_file, hide, josa, tokens_text
+from app.utils import lab_agent as _agent
 
 CSS = THEME + '''
 .text{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -67,7 +68,7 @@ def md_table(rows):
 
 def prose(text):
     """모델이 쓴 글(결론 · 결과)을 읽기 쉽게: 제목 줄(#)은 굵게, `- ` 줄은 목록, `1. ` 줄은 번호 목록, 「| … |」 줄 묶음은 표, **굵게**는 굵게,
-    백틱으로 감싼 글(`evd:…` 같은 이름)은 글자 모양만 바꾼 이름으로(백틱이 글로 남지 않게), 빈 줄은 문단 나눔. 나머지 글자는 그대로 이스케이프해 보인다."""
+    백틱으로 감싼 글(`evd:…` 같은 이름)은 글자 모양만 바꾼 이름으로(백틱이 글로 남지 않게), 빈 줄은 문단 나눔. ``` 울타리 안(JSON · 코드)은 줄 모양 그대로 한 상자에. 나머지 글자는 그대로 이스케이프해 보인다."""
     out, items, kind, rows = [], [], None, []
 
     def flush():
@@ -78,7 +79,19 @@ def prose(text):
             out.append(md_table(rows))
         items, kind, rows = [], None, []
 
+    fence = None                            # ``` 울타리 안의 줄들(JSON · 코드) — 줄마다 문단으로 흩지 않고 줄 모양 그대로 한 상자에
     for raw in e(text).split('\n'):
+        if raw.strip().startswith('```'):
+            if fence is None:
+                flush()
+                fence = []
+            else:
+                out.append('<pre>' + '\n'.join(fence) + '</pre>')
+                fence = None
+            continue
+        if fence is not None:
+            fence.append(raw)
+            continue
         line = re.sub(r'`([^`]+)`', r'<code class="ic">\1</code>', re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', raw.strip()))
         if line.startswith('|'):            # 표 줄 — 이어진 줄을 모아 한 표로
             if items:
@@ -99,6 +112,8 @@ def prose(text):
         elif line:
             out.append(f'<p>{line}</p>')
     flush()
+    if fence is not None:                   # 닫히지 않은 울타리(답이 잘림) — 받은 줄은 그대로 보인다
+        out.append('<pre>' + '\n'.join(fence) + '</pre>')
     return '<div class="prose">' + ''.join(out) + '</div>'
 
 
@@ -123,10 +138,17 @@ def compact(value, indent=0, width=96):
     return '[\n' + ',\n'.join(pad + compact(v, indent + 2, width) for v in value) + '\n' + ' ' * indent + ']'
 
 
+def tools_source(origins):
+    """도구 목록 칸 머리의 출처 — 에이전트 안 도구 파일(있을 때)과 확장이 더한 도구가 온 곳들. 자기 도구 파일이 없는 에이전트(정비팀 에이전트)에 없는 파일을 적지 않는다."""
+    own = [FILES['tools']] if (_agent.ROOT / FILES['tools']).is_file() else []
+    return ' · '.join(own + sorted(set(origins.values())))
+
+
 def run_title(trace):
     if trace['alarm'].get('title'):                  # 경보가 아닌 일(run.py · 확장의 명령이 만든 일) — 그 일의 이름, 다른 에이전트가 맡았으면 그 이름도
         agent = trace['request'].get('agent')
-        title = trace['alarm']['title'] + (f' — {agent} 에이전트' if agent else '')
+        label = trace['request'].get('agent_label') or (f'{agent} 에이전트' if agent else '')
+        title = trace['alarm']['title'] + (f' — {label}' if label else '')
     else:
         title = f'경보 {trace["alarm"]["id"]}' if from_file(trace) else f'직접 고른 때 {trace["alarm"]["id"]}'
     removed = trace['request']['tools_removed']
@@ -418,5 +440,5 @@ def page(traces, setup, conf, expected, notes):
             + f'<details><summary>지시 — 걸음마다 모델이 함께 받은 글 <span class="note">{e(FILES["instructions"])}'
               + (f' + 결과의 형식({e(FILES["result_fields"])})' if '\n## 결과의 형식 (' in setup['instructions'] else '') + '</span></summary>'
               f'<pre>{e(setup["instructions"])}</pre></details>'
-              f'<details><summary>도구 목록 — 모델이 받은 도구 설명 그대로 <span class="note">{e(FILES["tools"])}</span></summary>{tools}</details>'
+              f'<details><summary>도구 목록 — 모델이 받은 도구 설명 그대로 <span class="note">{e(tools_source(origins))}</span></summary>{tools}</details>'
               '</main>' + JS + '</body></html>')

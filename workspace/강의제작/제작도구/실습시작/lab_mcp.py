@@ -154,8 +154,11 @@ class Server:
                                '— 서버 코드의 print는 표준 오류(stderr)로 보냅니다')
             if reply.get('id') == message['id']:
                 return reply
-            if 'method' in reply and 'id' in reply:          # 서버가 먼저 보낸 요청(이 배관은 받지 않는다) — 모른다고 답한다
-                self._write({'jsonrpc': '2.0', 'id': reply['id'], 'error': {'code': -32601, 'message': 'client does not support this request'}})
+            if 'method' in reply and 'id' in reply:          # 서버가 먼저 보낸 요청 — ping에는 빈 결과로 곧바로 답하고(MCP 명세), 나머지는 받지 않는다고 답한다
+                if reply['method'] == 'ping':
+                    self._write({'jsonrpc': '2.0', 'id': reply['id'], 'result': {}})
+                else:
+                    self._write({'jsonrpc': '2.0', 'id': reply['id'], 'error': {'code': -32601, 'message': 'client does not support this request'}})
 
     def _http(self, message, timeout, expect_reply=True):
         headers = {'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream'}
@@ -216,6 +219,14 @@ def plain(result):
     {"error": 글} 꼴로 — 모델이 실패를 결과로 읽는다."""
     texts = [c.get('text', '') for c in result.get('content') or [] if c.get('type') == 'text']
     if result.get('isError'):
+        if isinstance(result.get('structuredContent'), dict) and 'error' in result['structuredContent']:
+            return result['structuredContent']          # 서버가 까닭과 함께 준 값(있는 설비 같은)은 그대로
+        try:
+            value = json.loads('\n'.join(texts))
+            if isinstance(value, dict) and 'error' in value:
+                return value
+        except ValueError:
+            pass
         return {'error': '\n'.join(texts) or '서버가 오류로 표시한 결과(글 없음)'}
     if isinstance(result.get('structuredContent'), (dict, list)):
         return result['structuredContent']
@@ -367,7 +378,9 @@ def command_server_tools(args):
         A.say('  설명: ' + ' '.join((t.get('description') or '(없음)').split()))
         props, need = schema(t)['properties'], schema(t)['required']
         for arg, s in props.items():
-            A.say(f'  넣을 값 {arg}({s.get("type", "?")}{", 꼭" if arg in need else ""}): {s.get("description", "")}')
+            kind = s.get('type', '?')
+            kind = (' · '.join(k for k in kind if k != 'null') + (', 비워도 됨' if 'null' in kind else '')) if isinstance(kind, list) else kind
+            A.say(f'  넣을 값 {arg}({kind}{", 꼭" if arg in need else ""}): {s.get("description", "")}')
         A.say('  서버가 붙인 표시: ' + (', '.join(f'{k}={json.dumps(v, ensure_ascii=False)}' for k, v in hints.items()) or '없음'))
     out = A.ROOT / OUT / (A.safe(server.name) + '.json')
     A.write_json(out, {'server': info, 'protocolVersion': server.version, 'tools': server.tools})

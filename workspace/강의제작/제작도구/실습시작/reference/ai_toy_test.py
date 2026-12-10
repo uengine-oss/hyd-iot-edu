@@ -233,11 +233,17 @@ def unpack(zip_path, lab):
         base = min(marks, key=len)
         prefix = base + '/' if base else ''
         guide = base + '_guide.html' if base else None
-        outside = [n for n in names if not n.startswith(prefix) and n != guide]
+        # 랩 폴더 옆에 함께 담은 폴더(lab_package.pack의 siblings — 6회차 VS Code 2의 maintenance-system/)는 학생이 푸는 그대로 실습 폴더 옆에 푼다
+        beside = [n for n in names if base and not n.startswith(prefix) and n != guide and '/' in n and n.split('/', 1)[0] != base]
+        outside = [n for n in names if not n.startswith(prefix) and n != guide and n not in beside]
         if outside:
             raise SystemExit(f'{zip_path}: 실습 폴더({base or "루트"}) 밖 항목 {outside[:3]}')
+        for n in beside:
+            dest = lab.parent.joinpath(*PurePosixPath(n).parts)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(z.read(n))
         for n in names:
-            if n == guide:
+            if n == guide or n in beside:
                 continue  # 정답 토글을 학생 AI의 폴더에 넣지 않는다.
             rel = PurePosixPath(n[len(prefix):])
             if rel.is_absolute() or '..' in rel.parts:

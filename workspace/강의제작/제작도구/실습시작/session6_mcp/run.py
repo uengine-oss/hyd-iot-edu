@@ -11,7 +11,7 @@
     --no-open                                      결과 화면(output/result.html)을 브라우저로 열지 않는다
 
 에이전트: app/features/(지시 instructions.md · 설정 agent.json · 도구 tools.py)가 이 랩의 에이전트다. 정비팀 에이전트는 app/features/maintenance_team/
-(지시 · 설정만 — 자기 도구는 없다). 두 에이전트 모두 같은 스킬 자리(.agents/skills/ — app/utils/skills.py 맨 위 설명)를 읽는다.
+(지시 · 설정만 — 자기 도구는 없다). 두 에이전트 모두 같은 스킬 자리(app/features/skills/ — app/utils/skills.py 맨 위 설명)를 읽는다.
 MCP 서버를 잇는 설정은 에이전트 설정 파일(agent.json)의 "mcp_servers"다 — 꼴은 app/utils/mcp_client.py 맨 위 설명. 서버 파일을 짓는 틀은
 app/utils/mcp_server.py(꼴은 그 맨 위 설명), 이 랩에서 짓는 서버 자리는 app/features/inspection_server.py다.
 정비 시스템: 랩 폴더 옆 maintenance-system/ — 점검 기록(inspections/)과 정비팀이 운영하는 정비 요청 서버(request_server.py · requests.csv).
@@ -23,6 +23,7 @@ import sys
 # @UTF8_OUT@
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from app.utils import db, graph, lab_agent, mcp_client, skills
@@ -30,7 +31,7 @@ from app.utils import db, graph, lab_agent, mcp_client, skills
 ROOT = Path(__file__).resolve().parent
 GRAPH_FILE = 'data/model/graph.json'
 INSPECTION_EXPECTED = 'app/features/inspection_expected.csv'
-AGENTS = {'maintenance_team': 'app/features/maintenance_team'}
+AGENTS = {'maintenance_team': ('app/features/maintenance_team', '정비팀 에이전트')}
 
 
 def load():
@@ -50,6 +51,15 @@ def load():
     return 0
 
 
+def expected_for(text, columns, rows):
+    """맡긴 글에 나온 설비(「1호기」 · 「HYD-01」 꼴)의 답안지 줄 — 설비가 하나로 정해지지 않으면 답안지 전부를 두고 그렇다고 적는다."""
+    named = {f'HYD-{int(n):02d}' for n in re.findall(r'(\d+)\s*호기', text)} | set(re.findall(r'HYD-\d{2}', text))
+    if len(named) == 1 and columns:
+        asset = named.pop()
+        return {'file': INSPECTION_EXPECTED, 'columns': columns, 'rows': [r for _, r in rows if r.get(columns[0]) == asset], 'scope': f'설비 {asset}'}
+    return {'file': INSPECTION_EXPECTED, 'columns': columns or [], 'rows': [r for _, r in rows], 'scope': '모든 설비(맡긴 글에서 설비 하나를 찾지 못함)'}
+
+
 def ask(args):
     """ask "<맡길 일>" — 맡길 일을 글 그대로 에이전트에게 준다. 결과 옆에는 점검 일의 답안지를 둔다."""
     if len(args.targets) != 1 or not args.targets[0].strip():
@@ -67,7 +77,7 @@ def ask(args):
            'run_name': 'ask-' + hashlib.sha256(text.encode('utf-8')).hexdigest()[:8] + (f'--{agent}' if agent else '')
                        + ''.join(f'--without-server-{lab_agent.safe(x)}' for x in off)
                        + ('--without-' + '-'.join(sorted(set(args.without))) if args.without else ''),
-           'expected': {'file': INSPECTION_EXPECTED, 'columns': columns or [], 'rows': [r for _, r in rows], 'scope': '모든 설비'}}
+           'expected': expected_for(text, columns, rows)}
     return lab_agent.run_jobs([job], args)
 
 

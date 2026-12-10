@@ -1,12 +1,13 @@
 """6회차 VS Code 랩 둘을 짓는다 — 5회차에 만든 에이전트(5회차 VS Code 2 강사 마지막 판)를 받아, 일하는 방법은 스킬로(VS Code 1), 회사 시스템에 닿는 도구는
-MCP 서버로(VS Code 2) 꺼내 쓰게 키운다. 실습 흐름은 작업/2026-12-10_통합6-차례와-실습설계/실습흐름.md(사용자 확정 12-10), 짜임은 같은 폴더 설계.md 4절.
+MCP 서버로(VS Code 2) 꺼내 쓰게 키운다. 실습 흐름은 구성/통합반/06회차/실습흐름.md(사용자 확정 12-10 — 부탁 글의 정본), 짜임은 작업 폴더 설계.md 4절.
+가이드는 session6_lab_guides가 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도), 실전반 덧붙임 가이드 <랩>_실전반덧붙임_guide.html(덧붙임 ZIP 안과 옆).
 
     python build_session6_projects.py <skill|mcp> --dest 작업/<작업 폴더>/<새 폴더> [--completed [--from <랩 폴더>] [--key-file <파일>]]
     python build_session6_projects.py <skill|mcp> --apply [--completed …]     (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
 
 - skill — VS Code 1 「앞에서 만든 에이전트의 일하는 방법을 스킬로 나누고 점검 스킬 더하기」(skill-agent-lab). 5회차 VS Code 2 랩을 5회차 생성기
   (build_session5_projects.build_handover)로 지은 뒤 app/features를 그 랩의 강사 마지막 판(reference/session5_handover — 도구 넷 · 지시 · 설정 ·
-  결과의 형식 · 결과 코드 · 값을 쓸 기준 · 답안지)으로 바꾸고, 6회차 몫을 더한다: 스킬 자리 .agents/skills/(이웃 스킬 둘 — 정기 정비 계획 · 예비 부품 구매),
+  결과의 형식 · 결과 코드 · 값을 쓸 기준 · 답안지)으로 바꾸고, 6회차 몫을 더한다: 스킬 자리 app/features/skills/(이웃 스킬 둘 — 정기 정비 계획 · 예비 부품 구매),
   점검 기록 data/inspections/(1호기 · 3호기 두 건씩), 아침 담당 메모 data/notes/followup_memo.md, 정비팀 에이전트 app/features/maintenance_team/(지시 · 설정),
   점검 일의 빈 답안지 app/features/inspection_expected.csv, 스킬 배관 app/utils/skills.py(lab_skills.py 그대로)와 이 랩의 run.py(session6_skill/run.py).
   배관 app/utils/lab_agent.py · app/ui/agent_page.py는 5회차와 같은 파일이다(확장 자리 — lab_agent 머리 「확장」).
@@ -15,7 +16,7 @@ MCP 서버로(VS Code 2) 꺼내 쓰게 키운다. 실습 흐름은 작업/2026-1
 - 자료: data_session6.py. 강사 참조: reference/session6_skill/(지시 · 스킬 둘), 점검 일 답안지는 INSPECTION_ANSWER(기록의 글로 줄 번호를 찾아 짓는다).
   학생 폴더에는 들어가지 않고 완성본에만 들어간다(코딩랩 물음 5).
 - 실전반 덧붙임 ZIP <랩>_실전반덧붙임.zip: skill은 아침 담당이 덧붙인 메모 한 파일(data/notes/followup_memo_overdue.md — 기한 지난 정비와 기준일, 새 파일).
-- --completed: <랩>-completed.zip을 과정마다 — 강사 판(또는 --from 폴더의 app/features · .agents/skills · 답 기록)을 얹고 COMPLETED_RUNS를 돌려 답 기록을 싣고,
+- --completed: <랩>-completed.zip을 과정마다 — 강사 판(또는 --from 폴더의 app/features · app/features/skills · 답 기록)을 얹고 COMPLETED_RUNS를 돌려 답 기록을 싣고,
   새 폴더에 풀어 키 없이 같은 결과인지 본다(5회차 생성기와 같은 길 — fingerprint · fresh_check). 답 기록에 없는 실행은 --key-file이 있을 때만 수업 모델을 부른다(유료).
 """
 from pathlib import Path
@@ -39,6 +40,7 @@ import build_session5_projects as B5       # noqa: E402
 import data_session5_agent as D5           # noqa: E402
 import data_session6 as D                  # noqa: E402
 import lab_frame as F                      # noqa: E402
+import session6_lab_guides as GD           # noqa: E402
 from lab_package import PRIVATE, ROOT, entry, pack, register, student_files, write_zip    # noqa: E402
 from project_layout import DB_RULE, errors, write_metadata      # noqa: E402
 from rehearsal_order import git_bash      # noqa: E402
@@ -51,15 +53,13 @@ ADDON_DIR = B5.ADDON_DIR
 COMPLETED_DIR = B5.COMPLETED_DIR
 REF = HERE / 'reference/session6_skill'
 REF5 = HERE / 'reference/session5_handover'
-SKILLS = '.agents/skills'
+SKILLS = 'app/features/skills'
 
-# 규칙 파일의 랩별 줄 — 랩 DB(5회차와 같은 근거) · LLM을 부르는 명령 · 스킬 자리(공통 규칙의 「작업은 app/features 안에서만」에 스킬 자리를 더한다 —
-# 없으면 Codex가 스킬을 app/features 안에 만들거나 스킬 자리를 고치지 못한다고 되묻는다)
-SKILL_RULE = ('- 스킬 자리(`.agents/skills/`)도 사용자와 함께 채우는 곳이다. 이 랩의 에이전트들이 함께 읽는 스킬을 스킬 이름의 폴더로 여기에 둔다'
-              '(꼴은 `app/utils/skills.py` 맨 위 설명).')
+# 규칙 파일의 랩별 줄 — 랩 DB(5회차와 같은 근거) · LLM을 부르는 명령. 스킬 자리는 app/features 안(app/features/skills/)이라 공통 규칙이 덮는다 —
+# 처음 두었던 .agents/skills/는 Codex가 제 스킬 자리로 읽어 랩의 스킬을 제 목록에 넣었다(v3 장난감 시험의 Codex 세션 기록, 랩 검토 v4 3번)
 LLM_RULE = ('- LLM을 부르는 명령(`python run.py agent` · `python run.py inspect`)은 사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 '
             '`output/`의 결과로 확인한다. AI의 실행 환경에서는 그 LLM에 닿지 못한다.')
-SKILL_RULES = DB_RULE + '\n' + LLM_RULE + '\n' + SKILL_RULE
+SKILL_RULES = DB_RULE + '\n' + LLM_RULE
 
 # 5회차 강사 마지막 판을 받아 시작한다 — 그 파일 머리의 「한 판」 말만 이 랩의 말로 바꾼다(바꿀 글이 꼭 한 번 있어야 한다)
 START_FROM_5 = {
@@ -68,16 +68,21 @@ START_FROM_5 = {
     'agent.json': [], 'expected.csv': [], 'result_fields.json': [], 'value_limits.json': [], 'result.py': [],
 }
 
-# 점검 일의 강사 답안지 — (설비, 할 일, 담당, 기한, 조건, 원문이 적힌 기록 날짜, 그 줄에 있어야 할 글). 원문 줄 번호는 기록의 글에서 찾는다(기록을 고치면 따라간다).
+# 점검 일의 강사 답안지 — (설비, 할 일, 담당, 기한, 조건, 원문 [(기록 날짜, 그 줄에 있어야 할 글) …]). 원문 줄 번호는 기록의 글에서 찾는다(기록을 고치면 따라간다).
 # 기준은 아침 담당 메모: 끝난 일은 빼고, 담당 · 기한이 기록에 없으면 미정, 조건이 붙은 일은 조건, 원문 줄.
+# 뒤 기록의 「남은 일」에는 이번에 새로 생긴 일만 있고, 앞에서 넘어온 일의 형편은 「지난 점검에서 남은 일」에만 있다(현장 양식 — 랩 검토 v4 4번).
+# 그래서 넘어온 일은 두 기록을 이어 봐야 나오고, 원문은 앞 기록의 그 일 줄과 뒤 기록의 형편 줄 둘이다.
 INSPECTION_ANSWER = [
-    ('HYD-01', '리턴 필터 엘리먼트 교체', '미정', '11/20', '', '2026-11-10', '1. 리턴 필터 엘리먼트 교체 — 11/20까지'),
-    ('HYD-01', '구동 모터 베어링 진동 측정', '박정훈', '12/8 정기 점검 때', '진동이 기준을 넘으면 베어링 교체를 정한다', '2026-11-10', '2. 구동 모터 베어링 진동 측정'),
-    ('HYD-01', '주 펌프(A) 축 씰 누유 지켜보기', '미정', '미정', '누유가 늘면 씰 교체를 정한다', '2026-11-10', '3. 주 펌프(A) 축 씰 누유 계속 지켜보기'),
-    ('HYD-01', '어큐뮬레이터 봉입 압력 측정', '미정', '미정', '압력 게이지가 수리에서 돌아오면', '2026-11-10', '4. 어큐뮬레이터 봉입 압력 측정'),
-    ('HYD-03', '커플링 탄성체 교체', '최현우', '미정', '부품이 들어오면(입고 예정 11/18)', '2026-11-12', '1. 커플링 탄성체 교체'),
-    ('HYD-03', '전환 밸브 솔레노이드 코일 교체', '김민수', '11/19', '', '2026-11-12', '2. 전환 밸브 솔레노이드 코일 교체'),
-    ('HYD-03', '어큐뮬레이터 질소 보충', '미정', '12/10 정기 점검 때', '', '2026-11-12', '3. 어큐뮬레이터 질소 보충'),
+    ('HYD-01', '리턴 필터 엘리먼트 교체', '미정', '11/20', '', [('2026-11-10', '1. 리턴 필터 엘리먼트 교체 — 11/20까지')]),
+    ('HYD-01', '구동 모터 베어링 진동 측정', '박정훈', '12/8 정기 점검 때', '진동이 기준을 넘으면 베어링 교체를 정한다', [('2026-11-10', '2. 구동 모터 베어링 진동 측정')]),
+    ('HYD-01', '주 펌프(A) 축 씰 누유 지켜보기', '미정', '12/8 정기 점검 때', '누유가 늘었으면 씰 교체를 정한다',
+     [('2026-10-13', '2. 주 펌프(A) 축 씰 누유 지켜보기'), ('2026-11-10', '- 펌프 씰: 누유는 그대로')]),
+    ('HYD-01', '어큐뮬레이터 봉입 압력 측정', '미정', '미정', '압력 게이지가 수리에서 돌아오면',
+     [('2026-10-13', '3. 어큐뮬레이터 봉입 압력 측정'), ('2026-11-10', '- 어큐뮬레이터: 게이지가 아직 수리 중')]),
+    ('HYD-03', '커플링 탄성체 교체', '최현우', '미정', '부품이 들어오면(입고 예정 11/18)',
+     [('2026-10-15', '2. 커플링 탄성체 교체'), ('2026-11-12', '- 커플링 탄성체: 부품이 아직')]),
+    ('HYD-03', '전환 밸브 솔레노이드 코일 교체', '김민수', '11/19', '', [('2026-11-12', '1. 전환 밸브 솔레노이드 코일 교체')]),
+    ('HYD-03', '어큐뮬레이터 질소 보충', '미정', '12/10 정기 점검 때', '', [('2026-11-12', '2. 어큐뮬레이터 질소 보충')]),
 ]
 INSPECTION_COLUMNS = ['설비', '할 일', '담당', '기한', '조건', '원문']
 # VS Code 2 ⑩ — 1호기 남은 정비마다 이미 걸린 정비 요청(정비 시스템 requests.csv). 어큐뮬레이터 측정 자체에는 요청이 없고, 그 조건인 게이지 수리 요청이 진행 중이다.
@@ -105,9 +110,9 @@ def inspection_answer(requests=False):
     out = io.StringIO()
     w = csv.writer(out, lineterminator='\n')
     w.writerow(INSPECTION_COLUMNS + (['정비 요청'] if requests else []))
-    for asset, task, who, due, cond, day, needle in INSPECTION_ANSWER:
-        name = D.record_name(asset, day)
-        row = [asset, task, who, due, cond, f'{name}:{line_of(D.record_text(asset, day), needle, name)}']
+    for asset, task, who, due, cond, sources in INSPECTION_ANSWER:
+        where = ' · '.join(f'{D.record_name(asset, day)}:{line_of(D.record_text(asset, day), needle, D.record_name(asset, day))}' for day, needle in sources)
+        row = [asset, task, who, due, cond, where]
         w.writerow(row + ([REQUEST_ANSWER[task] if asset == 'HYD-01' else ''] if requests else []))
     return out.getvalue()
 
@@ -182,10 +187,12 @@ def skill_reference(course):
 
 # ───────────── 실전반 강사 판 — 덧붙임이 바꾸는 곳만(통합반 강사 판 위에) ─────────────
 PRACTICAL_REF = HERE / 'reference/session6_practical'
-BASE_DAY = '2026-11-24'          # 아침 담당이 덧붙인 메모의 기준일(data_session6.OVERDUE_MEMO)
-OVERDUE_ANSWER = {'리턴 필터 엘리먼트 교체': '4일 지남', '구동 모터 베어링 진동 측정': '아님'}      # 1호기 — 미정인 일은 비운다
+BASE_DAY = '2026-11-24'          # 실전반 기준일 — 덧붙인 메모(data_session6.OVERDUE_MEMO)와 맡기는 글의 받는 날(session6_skill/run.py RECEIVE_DAY)이 같아야 한다
+OVERDUE_ANSWER = {('HYD-01', '리턴 필터 엘리먼트 교체'): '4일 지남', ('HYD-01', '구동 모터 베어링 진동 측정'): '아님',
+                  ('HYD-01', '주 펌프(A) 축 씰 누유 지켜보기'): '아님', ('HYD-03', '전환 밸브 솔레노이드 코일 교체'): '5일 지남',
+                  ('HYD-03', '어큐뮬레이터 질소 보충'): '아님'}      # 기한이 미정인 일은 비운다
 OVERDUE_STEP = ('7. 남은 일마다 기한이 지났는지와 며칠 지났는지는 이 스킬 폴더의 프로그램(scripts/overdue.py)을 기준일과 기한들로 돌려(run_skill_script) '
-                f'그 결과를 그대로 쓴다. 기준일은 아침 담당이 정한 {BASE_DAY}다. 기한이 미정인 일은 계산하지 않고 비운다.')
+                '그 결과를 그대로 쓴다. 기준일은 맡긴 글에 적힌, 아침 담당이 이 목록을 받는 날이다. 기한이 미정인 일은 계산하지 않고 비운다.')
 
 
 def practical_skill(ref):
@@ -195,6 +202,8 @@ def practical_skill(ref):
     anchor = '6. 남은 일마다 그 일이 적힌 기록의 파일과 줄 번호를 붙인다(기록마다 줄 앞에 붙은 번호).'
     if skill.count(anchor) != 1:
         raise ValueError('실전반 점검 스킬: 걸음을 더할 자리(6단계 줄)를 찾지 못했습니다.')
+    if BASE_DAY not in D.OVERDUE_MEMO or f"RECEIVE_DAY = '{BASE_DAY}" not in (HERE / 'session6_skill/run.py').read_text(encoding='utf-8'):
+        raise ValueError(f'실전반 기준일 {BASE_DAY}이 덧붙인 메모(data_session6.OVERDUE_MEMO)와 session6_skill/run.py RECEIVE_DAY(맡기는 글의 받는 날)에 같게 있어야 합니다.')
     fields = json.loads(ref[f'{base}/result_fields.json'])
     fields['남은 정비'] = fields['남은 정비'] + ', 「기한 지남」(기한이 지났으면 며칠 지났는지, 지나지 않았으면 아님, 기한이 미정이면 빈 글)'
     rows = list(csv.reader(io.StringIO(ref['app/features/' + D.INSPECTION_EXPECTED_FILE])))
@@ -202,7 +211,7 @@ def practical_skill(ref):
     w = csv.writer(out, lineterminator='\n')
     w.writerow(rows[0] + ['기한 지남'])
     for row in rows[1:]:
-        w.writerow(row + [OVERDUE_ANSWER.get(row[1], '') if row[0] == 'HYD-01' else ''])
+        w.writerow(row + [OVERDUE_ANSWER.get((row[0], row[1]), '')])
     return {f'{base}/SKILL.md': skill.replace(anchor, anchor + '\n' + OVERDUE_STEP),
             f'{base}/result_fields.json': json.dumps(fields, ensure_ascii=False, indent=2) + '\n',
             f'{base}/scripts/overdue.py': (PRACTICAL_REF / 'skill/overdue.py').read_text(encoding='utf-8'),
@@ -230,7 +239,7 @@ SYSTEM = D.SYSTEM_FOLDER
 SERVER_FILE = 'app/features/inspection_server.py'
 MCP_LLM_RULE = ('- LLM을 부르는 명령(`python run.py agent` · `python run.py ask`)은 사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 '
                 '`output/`의 결과로 확인한다. AI의 실행 환경에서는 그 LLM에 닿지 못한다.')
-MCP_RULES = DB_RULE + '\n' + MCP_LLM_RULE + '\n' + SKILL_RULE
+MCP_RULES = DB_RULE + '\n' + MCP_LLM_RULE
 SERVERS_MINE = {'inspection-records': {'command': 'python', 'args': [SERVER_FILE]},
                 'maintenance-requests': {'url': 'http://127.0.0.1:8765/mcp', 'enabled_tools': ['list_requests']}}
 SERVERS_TEAM = {'inspection-records': {'command': 'python', 'args': [SERVER_FILE]}}
@@ -295,11 +304,12 @@ def mcp_reference(course):
 TEAM_DIR = 'app/features/' + D.TEAM_FOLDER
 LABS = {
     'skill': dict(name='skill-agent-lab', id='integrated-06-skill-agent', title='앞에서 만든 에이전트의 일하는 방법을 스킬로 나누고 점검 스킬 더하기',
-                  build=build_skill, reference=skill_reference, rules=SKILL_RULES, siblings=(),
+                  build=build_skill, reference=skill_reference, rules=SKILL_RULES, siblings=(), commands={'load', 'tools', 'agent', 'inspect'},
                   tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill'],
                   tools_practical=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'run_skill_script']),
     'mcp': dict(name='mcp-agent-lab', id='integrated-06-mcp-agent', title='점검 기록을 찾는 도구를 MCP 서버로 짓고, 정비팀의 서버와 함께 여러 에이전트에 잇기',
                 build=build_mcp, reference=mcp_reference, rules=MCP_RULES, siblings=(SYSTEM,), request_server=True,
+                commands={'load', 'tools', 'agent', 'ask', 'server-tools', 'call'},
                 tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'find_inspections', 'list_requests'],
                 tools_practical=['compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'find_inspections', 'list_requests', 'run_graph_query']),
 }
@@ -418,7 +428,7 @@ def runs_from(source):
 
 def student_paths(folder):
     """완성본에서 강사 판으로 바꿔 넣을 학생 몫 — app/features 아래 파일 전부와 스킬 자리."""
-    return [p for p in [*(Path(folder) / 'app/features').rglob('*'), *(Path(folder) / SKILLS).rglob('*')] if p.is_file()]
+    return [p for p in (Path(folder) / 'app/features').rglob('*') if p.is_file()]      # 스킬 자리(app/features/skills/)도 이 안이다
 
 
 def completed(starter, destination, key, course, addon, source=None, key_file=None):
@@ -550,22 +560,39 @@ def fresh_check(archive, work, name, runs, request_server=False):
     return {'실행': out, '답 기록': before, '지운 랩 DB': gone}
 
 
+def write_guide(key, folder):
+    """랩 가이드를 랩 폴더 옆에 쓰고(실습 ZIP에도 든다) 단계 · 명령 · 정답 보기를 본다. 덧붙임 가이드 글을 돌려준다(write_addon이 담는다)."""
+    lab = LABS[key]
+    steps, text = GD.guide(key, folder, lab['title'])
+    bad = GD.checks(text, steps, lab['commands'])
+    addon_steps, start, addon_text = GD.addon_guide(key, folder, lab['title'])
+    bad += GD.checks(addon_text, addon_steps, lab['commands'], start)
+    if bad:
+        raise ValueError(f'{folder.name} 가이드:\n- ' + '\n- '.join(bad))
+    write(F.guide_path(folder), text)
+    return addon_text
+
+
 def build_all(key, where):
     folder, addon = LABS[key]['build'](Path(where) / LABS[key]['name'])
+    addon_guide = write_guide(key, folder)
     item = validate(folder, key, '통합반')
-    return folder, addon, item
+    return folder, (addon, addon_guide), item
 
 
 def write_addon(key, addon, where):
+    """실전반 덧붙임 ZIP — 덧붙임 자료(랩 폴더 이름부터 시작하는 경로 — 실습 ZIP을 풀었던 자리에 풀면 랩 폴더에 합쳐진다)와 그 단계의 가이드(ZIP 맨 위 · ZIP 옆)."""
+    data, guide_text = addon
     name = LABS[key]['name']
-    if not addon:            # 자료 없이 그 단계의 가이드만 드는 덧붙임(mcp) — 가이드를 지을 때 ZIP을 만든다
-        return f'{name}: 실전반 덧붙임에 담을 자료 없음(그 단계의 가이드만 — 가이드를 지을 때 묶는다)'
-    files = {f'{name}/{rel}': text.encode('utf-8') for rel, text in sorted(addon.items())}
+    guide_name = name + ADDON + F.GUIDE_SUFFIX
+    files = {f'{name}/{rel}': text.encode('utf-8') for rel, text in sorted(data.items())}
+    files[guide_name] = guide_text.encode('utf-8')
     where.mkdir(parents=True, exist_ok=True)
     archive = write_zip(where / (name + ADDON + '.zip'), list(files.items()))
     with zipfile.ZipFile(archive) as z:
         if {n: z.read(n) for n in z.namelist()} != files:
             raise ValueError(f'{archive}: 덧붙임 ZIP을 다시 읽은 것이 생성기가 낸 것과 다릅니다.')
+    write(where / guide_name, guide_text)
     return archive
 
 
@@ -581,14 +608,14 @@ def generate(key, dest=None, apply=False, with_completed=False, source=None, key
         print(write_addon(key, addon, parent / ADDON_DIR))
         if with_completed:
             for course in COURSES:
-                print(completed(folder, parent / COMPLETED_DIR, key, course, addon if course == '실전반' else {}, source, key_file)[0])
+                print(completed(folder, parent / COMPLETED_DIR, key, course, addon[0] if course == '실전반' else {}, source, key_file)[0])
         print(folder)
         return 0
     work = ROOT / '작업/검사/session6-projects'
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix='publish-') as temp:
         folder, addon, _ = build_all(key, Path(temp) / 'out')
-        done = {course: completed(folder, Path(temp) / 'done', key, course, addon if course == '실전반' else {}, source, key_file)[0]
+        done = {course: completed(folder, Path(temp) / 'done', key, course, addon[0] if course == '실전반' else {}, source, key_file)[0]
                 for course in COURSES} if with_completed else {}
         items = []
         for course, info in COURSES.items():
@@ -603,6 +630,7 @@ def generate(key, dest=None, apply=False, with_completed=False, source=None, key
                     shutil.rmtree(home / name)
                 shutil.copytree(folder.parent / name, home / name)
             shutil.copyfile(folder.parent / (lab['name'] + '.zip'), home / (lab['name'] + '.zip'))
+            shutil.copyfile(F.guide_path(folder), F.guide_path(target))
             items.append(validate(target, key, course))
             if course in done:
                 (info['home'] / COMPLETED_DIR).mkdir(parents=True, exist_ok=True)

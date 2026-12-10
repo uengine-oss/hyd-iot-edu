@@ -70,11 +70,12 @@ def _tools(module, label):
 
 
 def _result(value):
-    """함수가 돌려준 값 → tools/call 결과. dict는 구조화된 값으로도 함께 준다."""
+    """함수가 돌려준 값 → tools/call 결과. dict는 구조화된 값으로도 함께 준다. {"error": …}를 가진 dict는 도구 실행 오류(isError: true — MCP 명세의
+    「도구 실행 오류는 결과 안에 isError로」)로 보낸다 — 도구 함수는 실패를 {"error": 까닭}으로 돌려준다(app/features/tools.py와 같은 꼴)."""
     if isinstance(value, str):
         return {'content': [{'type': 'text', 'text': value}], 'isError': False}
     text = json.dumps(value, ensure_ascii=False, default=_iso)
-    out = {'content': [{'type': 'text', 'text': text}], 'isError': False}
+    out = {'content': [{'type': 'text', 'text': text}], 'isError': isinstance(value, dict) and 'error' in value}
     if isinstance(value, dict):
         out['structuredContent'] = json.loads(text)
     return out

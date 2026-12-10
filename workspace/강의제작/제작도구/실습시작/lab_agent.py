@@ -77,7 +77,7 @@
     notes()                     그 실행 기록과 결과 화면에 남길 알림 목록
     finish()                    다 돌린 뒤 한 번(띄운 것을 끈다)
     COMMANDS                    {"명령": ("설명", 함수(args))} — 그 확장의 명령
-에이전트가 여럿인 랩은 main(agents={"이름": "폴더"})로 준다. 그러면 --agent <이름>으로 그 폴더의 instructions.md · agent.json · tools.py(없으면 자기 도구 없음)로 돈다.
+에이전트가 여럿인 랩은 main(agents={"이름": "폴더"})로 준다(값을 ("폴더", "화면에 보일 이름")으로 주면 결과 화면이 그 이름으로 부른다). 그러면 --agent <이름>으로 그 폴더의 instructions.md · agent.json · tools.py(없으면 자기 도구 없음)로 돈다.
 
 멈추는 때(조용히 넘기지 않는다)
     - 도구 · 지시 · 설정 · 경보 · 답안지를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
@@ -133,8 +133,9 @@ RESPONSES = 'output/model_responses'   # 답 기록 자리(머리 설명 「쓰�
 NO_KEY_HINT = ''             # 키가 없고 답 기록도 없을 때 덧붙일 그 랩의 안내 한 줄(run.py가 main(no_key=)로 준다 — 예: 완성본 ZIP 이름)
 _KEY = ''                    # 지금 쓰는 키 — 내보내는 모든 글에서 가린다(hide)
 EXTENSIONS = []              # run.py가 main(extensions=)로 넘긴 확장 모듈(머리 설명 「확장」)
-AGENTS = {}                  # 에이전트 이름 → 폴더(main(agents=)) — 없으면 app/features 한 에이전트
+AGENTS = {}                  # 에이전트 이름 → 폴더 또는 (폴더, 화면에 보일 이름)(main(agents=)) — 없으면 app/features 한 에이전트
 AGENT = None                 # 지금 고른 에이전트 이름(--agent) — None이면 기본 에이전트(app/features)
+AGENT_LABEL = None           # 그 에이전트를 결과 화면에 보일 이름(예: 정비팀 에이전트) — 없으면 「<이름> 에이전트」
 OWN_TOOLS_OPTIONAL = False   # 고른 에이전트에 tools.py가 없어도 되는가(기본 에이전트가 아닌 에이전트 — 자기 도구 없이 확장의 도구만 쓴다)
 
 
@@ -377,7 +378,7 @@ def _load_module(key):
 
 def load_file(relative):
     """랩 폴더 기준 파이썬 파일 하나를 새로 읽는다(app.features.tools처럼 모듈 이름으로 읽을 수 있는 자리는 그 이름으로,
-    .agents/skills/<이름>/result.py처럼 이름이 될 수 없는 자리는 파일 자리로). 파일이 깨졌으면 그 줄로 멈춘다."""
+    app/features/skills/<이름>/result.py처럼 이름이 될 수 없는 자리는 파일 자리로). 파일이 깨졌으면 그 줄로 멈춘다."""
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     parts = relative[:-3].split('/')
@@ -862,6 +863,8 @@ def new_trace(alarm, setup, conf):
             trace['alarm'][key] = alarm[key]
     if AGENT:
         trace['request']['agent'] = AGENT
+        if AGENT_LABEL:
+            trace['request']['agent_label'] = AGENT_LABEL
     if setup.get('origins'):
         trace['request']['tool_origins'] = setup['origins']
     if setup.get('notes'):
@@ -946,6 +949,7 @@ def show_end(trace):
 
 # ───────────── 결과의 형식(app/features/result.py · result_fields.json이 있을 때만) ─────────────
 FENCE = re.compile(r'\A\s*```[A-Za-z]*[ \t]*\n(.*?)\n[ \t]*```\s*\Z', re.S)
+BOX = re.compile(r'^[ \t]*```[A-Za-z]*[ \t]*\n(.*?)\n[ \t]*```[ \t]*$', re.S | re.M)      # 답 글 사이의 울타리 상자 하나(fill_result)
 
 
 def unfence(text):
@@ -982,7 +986,22 @@ def fill_result(trace):
         try:
             result = json.loads(answer)
         except json.JSONDecodeError:
-            problems.append('마지막 답이 정해 둔 형식(JSON 객체)이 아닙니다.')
+            # 답 글 사이에 ```json 상자가 꼭 하나 있으면 그 상자를 결과로 읽고, 상자 밖 글이 있었다고 알린다(그 글은 「모델의 마지막 답 그대로」에 남는다)
+            boxes = [b for b in BOX.findall(answer) if b.strip().startswith('{')]
+            parsed = None
+            if len(boxes) == 1:
+                try:
+                    parsed = json.loads(boxes[0])
+                except json.JSONDecodeError:
+                    parsed = None
+            if isinstance(parsed, dict):
+                result = parsed
+                problems.append('마지막 답에 JSON 밖의 글이 함께 있어 JSON 상자만 결과로 읽었습니다 — 형식에 없는 것을 따로 적으려면 그 칸을 형식에 더합니다.')
+            else:
+                problems.append('마지막 답이 정해 둔 형식(JSON 객체)이 아닙니다.')
+    if given and not code_file and (ROOT / FILES['result_code']).is_file():
+        problems.append(f'{FILES["result_code"]}{josa(FILES["result_code"], "이가")} 있지만, 이 실행의 결과의 형식은 펼친 스킬의 것({form_file})이라 쓰지 않았습니다 — '
+                        '그 결과 코드를 쓰려면 그 스킬 폴더로 옮깁니다.')
     if result is not None and not isinstance(result, dict):
         problems.append(f'결과는 {{"이름": 값}} 꼴이어야 합니다(받은 것: {type(result).__name__}).')
         result = None
@@ -1147,7 +1166,7 @@ def run_jobs(alarms, args):
                                        ['agent', '--asset', fields[COLUMNS['asset']], '--at', fields[COLUMNS['time']]])
         conf['command'] += ''.join(f' --without {w}' for w in setup['removed']) + (f' --agent {AGENT}' if AGENT and '--agent' not in conf['command'] else '')
         label = alarm.get('title') or ('경보 ' + alarm['id'] if from_file({'alarm': alarm}) else alarm['source'] + ' ' + alarm['id'])
-        say(label + (f' — {AGENT} 에이전트' if AGENT else '') + f' — {who} · 도구 {len(setup["specs"])}개'
+        say(label + (f' — {AGENT_LABEL or AGENT + " 에이전트"}' if AGENT else '') + f' — {who} · 도구 {len(setup["specs"])}개'
             + (f'(뺀 도구 {", ".join(setup["removed"])})' if setup['removed'] else '') + f' · 걸음 한도 {setup["max_turns"]}')
         try:
             trace = run_agent(alarm, setup, conf)
@@ -1184,14 +1203,16 @@ def run_jobs(alarms, args):
 
 def choose_agent(name):
     """--agent <이름> — 그 에이전트 폴더의 지시 · 설정 · 도구로 돈다(자기 도구 파일이 없으면 확장의 도구만 쓴다)."""
-    global AGENT, OWN_TOOLS_OPTIONAL
+    global AGENT, AGENT_LABEL, OWN_TOOLS_OPTIONAL
     if name is None:
         return
     if name not in AGENTS:
         raise Stop(f'--agent {name}: 이 랩에 없는 에이전트입니다. 있는 에이전트: {", ".join(AGENTS)}(쓰지 않으면 app/features의 에이전트).')
-    folder = AGENTS[name].rstrip('/')
-    FILES.update({'instructions': f'{folder}/instructions.md', 'settings': f'{folder}/agent.json', 'tools': f'{folder}/tools.py'})
-    AGENT, OWN_TOOLS_OPTIONAL = name, True
+    folder, label = AGENTS[name] if isinstance(AGENTS[name], (tuple, list)) else (AGENTS[name], None)
+    folder = folder.rstrip('/')
+    FILES.update({'instructions': f'{folder}/instructions.md', 'settings': f'{folder}/agent.json', 'tools': f'{folder}/tools.py',
+                  'result_fields': f'{folder}/result_fields.json', 'result_code': f'{folder}/result.py'})     # 다른 에이전트의 형식 · 결과 코드를 물려받지 않는다
+    AGENT, AGENT_LABEL, OWN_TOOLS_OPTIONAL = name, label, True
 
 
 def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=None):

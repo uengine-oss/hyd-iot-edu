@@ -11,7 +11,7 @@
 
 에이전트: app/features/(지시 instructions.md · 설정 agent.json · 도구 tools.py)가 이 랩의 에이전트다. 정비팀 에이전트는 app/features/maintenance_team/
 (지시 · 설정만 — 자기 도구는 없다)이고, 두 에이전트 모두 같은 스킬 자리를 읽는다.
-스킬 자리: .agents/skills/<스킬 이름>/ — SKILL.md(맨 위에 name · description, 그 아래 본문)와 그 일의 결과의 형식(result_fields.json) ·
+스킬 자리: app/features/skills/<스킬 이름>/ — SKILL.md(맨 위에 name · description, 그 아래 본문)와 그 일의 결과의 형식(result_fields.json) ·
 결과 코드(result.py)를 둔다. 꼴과 에이전트가 스킬을 쓰는 차례는 app/utils/skills.py 맨 위 설명.
 답안지: 경보는 app/features/expected.csv(첫 열이 경보 번호), 점검 일은 app/features/inspection_expected.csv(첫 열이 설비, 한 줄에 남은 정비 하나).
 inspect로 맡긴 일의 결과 옆에는 그 설비의 줄이 나란히 선다.
@@ -28,7 +28,8 @@ ROOT = Path(__file__).resolve().parent
 GRAPH_FILE = 'data/model/graph.json'
 INSPECTIONS = 'data/inspections'
 INSPECTION_EXPECTED = 'app/features/inspection_expected.csv'
-AGENTS = {'maintenance_team': 'app/features/maintenance_team'}
+RECEIVE_DAY = '2026-11-24(화)'      # 이 랩의 장면 날 — 아침 담당이 남은 정비 목록을 받는 날(맡기는 글에 싣는다)
+AGENTS = {'maintenance_team': ('app/features/maintenance_team', '정비팀 에이전트')}
 
 
 def load():
@@ -77,7 +78,7 @@ def inspect(args):
     two = mine[-2:]
     agent = getattr(args, 'agent', None)
     job = {'id': asset, 'kind': 'inspect', 'title': f'점검 기록 {asset}', 'source': INSPECTIONS, 'fields': {'asset': asset},
-           'message': f'점검 기록 두 건입니다(설비 {asset}).\n\n' + '\n\n'.join(numbered(p) for p in two),
+           'message': f'점검 기록 두 건입니다(설비 {asset}). 아침 담당이 이 목록을 받는 날: {RECEIVE_DAY}.\n\n' + '\n\n'.join(numbered(p) for p in two),
            'command': f'inspect {asset}',
            'run_name': f'inspect-{lab_agent.safe(asset)}' + (f'--{agent}' if agent else '') + ('--without-' + '-'.join(sorted(set(args.without))) if args.without else ''),
            'expected': answer_rows(asset)}

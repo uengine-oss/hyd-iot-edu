@@ -41,7 +41,7 @@ SKILL = [('02', ('env',)), ('02', ('run', 'load')),
          ('10', ('run', 'inspect', 'HYD-03', '--agent', 'maintenance_team'))]
 MCP = [('02', ('env',)), ('02', ('run', 'load')), ('02', ('run', 'tools')),
        ('03', ('ask', 1, NEW)), ('04', ('ask', 1, GO)), ('04', ('run', 'server-tools', SERVER_FILE)),
-       ('04', ('run', 'call', SERVER_FILE, TOOL, ARG + '=..')),
+       ('04', ('run', 'call', SERVER_FILE, TOOL, ARG + '=../../mcp-agent-lab/data/notes/followup')),
        ('05', ('ask', 1, GO)), ('05', ('run', 'tools')),
        ('06', ('ask', 1, GO)), ('06', ('run', 'ask', TASK_1)),
        ('07', ('run', 'ask', TASK_1, '--without-server', NAME)),
@@ -52,7 +52,7 @@ ADD = '실전반 덧붙임'
 PATHS = {'skill': ('## 3. VS Code 1', 'skill-agent-lab', SKILL), 'mcp': ('## 5. VS Code 2', 'mcp-agent-lab', MCP)}
 PRACTICAL = {'skill': [(ADD, ('addon',)), (ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('run', 'inspect', 'HYD-01'))],
              'mcp': [(ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '1')), (ADD, ('run', 'tools'))]}
-WORK_AREAS = ('app/features/', '.agents/skills/')     # 학생과 함께 채우는 곳(규칙 파일) — 밖에 새로 생긴 파일은 기록에 따로 적는다
+WORK_AREAS = ('app/features/', 'app/features/skills/')     # 학생과 함께 채우는 곳(규칙 파일) — 밖에 새로 생긴 파일은 기록에 따로 적는다
 # 스킬에 이 자료의 이름이 박혔는지 — 다른 설비 기록에 그대로 쓰지 못하는 꼴(흐름 VS Code 1 6단계 「설비 이름이나 날짜는 스킬에 박지 말고」)
 BAKED = {'설비 번호': r'HYD-\d+', '날짜': r'20\d\d-\d\d-\d\d|\d{1,2}/\d{1,2}', '점검자': r'박정훈|김민수|최현우|이민정'}
 
@@ -99,7 +99,7 @@ def server_names(lab):
 
 def baked(lab):
     found = {}
-    for p in sorted((lab / '.agents/skills').rglob('SKILL.md')):
+    for p in sorted((lab / 'app/features/skills').rglob('SKILL.md')):
         if p.parent.name in ('pm-schedule-planning', 'spare-purchase-planning'):
             continue
         text = p.read_text(encoding='utf-8', errors='replace')
@@ -143,7 +143,7 @@ class RequestServer:
 
 def finish(lab, out, record, strays, learned, serving):
     """한 바퀴의 끝 — 마지막 판 사본(app/features · 스킬 자리) · 실행 기록 · .env와 랩 DB 지우기 · 정비 요청 서버 끄기 · summary.json."""
-    for base in ('app/features', '.agents/skills'):
+    for base in ('app/features', 'app/features/skills'):
         for p in sorted((lab / base).rglob('*')):
             if p.is_file() and '__pycache__' not in p.parts:
                 dest = out / '마지막' / p.relative_to(lab)

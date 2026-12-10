@@ -1,16 +1,16 @@
 """스킬 자리 — 에이전트가 일하는 방법을 스킬로 꺼내 쓰게 하는 배관(미리 만들어 둔 코드, 고치지 않는다). run.py가 lab_agent.main(extensions=[skills])로 넘긴다.
 
-스킬은 한 가지 일을 하는 방법을 적어 둔 폴더 하나다. 이 랩의 스킬 자리는 랩 폴더 맨 위 .agents/skills/이고, 이 랩의 에이전트들(app/features의 에이전트 ·
+스킬은 한 가지 일을 하는 방법을 적어 둔 폴더 하나다. 이 랩의 스킬 자리는 app/features/skills/(사용자와 함께 채우는 app/features 안)이고, 이 랩의 에이전트들(app/features의 에이전트 ·
 정비팀 에이전트)이 모두 같은 자리를 읽는다. 폴더 하나에 스킬 하나:
 
-    .agents/skills/<스킬 이름>/SKILL.md            맨 위(--- 줄 사이)에 name · description, 그 아래 본문(그 일의 방법)
-    .agents/skills/<스킬 이름>/result_fields.json  (있으면) 그 일의 결과의 형식 — {"이름": "거기에 적는 것 한 줄"}(_로 시작하는 이름은 메모)
-    .agents/skills/<스킬 이름>/result.py           (있으면) 결과를 그 형식에 담는 코드 — make_result(answer, tool_runs)(꼴은 app/utils/lab_agent.py 맨 위 설명)
-    .agents/skills/<스킬 이름>/<그 밖의 파일>        딸린 파일(참고 자료 · 작은 프로그램) — 본문이 가리킬 때만 읽거나 돌린다
+    app/features/skills/<스킬 이름>/SKILL.md            맨 위(--- 줄 사이)에 name · description, 그 아래 본문(그 일의 방법)
+    app/features/skills/<스킬 이름>/result_fields.json  (있으면) 그 일의 결과의 형식 — {"이름": "거기에 적는 것 한 줄"}(_로 시작하는 이름은 메모)
+    app/features/skills/<스킬 이름>/result.py           (있으면) 결과를 그 형식에 담는 코드 — make_result(answer, tool_runs)(꼴은 app/utils/lab_agent.py 맨 위 설명)
+    app/features/skills/<스킬 이름>/<그 밖의 파일>        딸린 파일(참고 자료 · 작은 프로그램) — 본문이 가리킬 때만 읽거나 돌린다
 
     SKILL.md 맨 위는 이 꼴이다(공개 표준 Agent Skills의 꼴):
         ---
-        name: inspection-followup
+        name: my-task-name
         description: 무엇을 하는지와 언제 쓰는지를 한두 문장으로.
         ---
     name은 폴더 이름과 같고 영문 소문자 · 숫자 · 하이픈(-)만, 64자까지다. description은 1,024자까지다.
@@ -33,7 +33,7 @@ import sys
 
 from app.utils import lab_agent as A
 
-FOLDER = '.agents/skills'
+FOLDER = 'app/features/skills'
 SKILL_FILE = 'SKILL.md'
 FORMAT_FILE = 'result_fields.json'
 RESULT_CODE = 'result.py'
@@ -161,8 +161,9 @@ def open_skill(name: str, file: str | None = None) -> str:
         return f'[없는 스킬] 「{name}」라는 스킬은 없습니다. 있는 스킬: {", ".join(found) or "없음"}.'
     s = found[name]
     if file:
+        # 스킬 폴더 안에 실제로 있는 파일은 무엇이든 읽어 준다 — 결과의 형식(result_fields.json)처럼 배관이 함께 읽는 파일도 모델이 이름을 보고 찾으면 그대로 준다
         target = (A.ROOT / s['folder'] / file).resolve()
-        if not target.is_relative_to((A.ROOT / s['folder']).resolve()) or not target.is_file() or file in HARNESS_FILES:
+        if not target.is_relative_to((A.ROOT / s['folder']).resolve()) or not target.is_file():
             return f'[없는 파일] 스킬 {name} 폴더에 「{file}」 파일이 없습니다. 딸린 파일: {", ".join(s["files"]) or "없음"}.'
         return target.read_text(encoding='utf-8-sig')
     text = s['body'] or '(본문이 비어 있습니다)'
@@ -179,7 +180,7 @@ def run_skill_script(name: str, script: str, args: list[str] | None = None) -> d
 
     Args:
         name: 그 프로그램이 든 스킬의 이름.
-        script: 스킬 폴더 안 프로그램 파일 이름(예: scripts/overdue.py).
+        script: 스킬 폴더 안 프로그램 파일 이름(예: scripts/calc.py).
         args: 프로그램에 넘길 값들(명령줄에 띄어 쓰는 차례대로). 없으면 비운다.
     """
     found = skills()

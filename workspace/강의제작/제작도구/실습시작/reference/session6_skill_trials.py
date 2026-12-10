@@ -47,7 +47,7 @@ def answer_for(message):
     """점검 일 — 강사 답안지에서 그 설비 줄로 결과의 형식대로 답한다(가짜 중계가 판단을 흉내 내지 않는다 — 배관이 담고 견주는지만 본다)."""
     asset = re.search(r'\(설비 ([A-Z0-9-]+)\)', message).group(1)
     rows = [r for r in csv.DictReader(io.StringIO(B.inspection_answer())) if r['설비'] == asset]
-    return {'설비': asset, '남은 정비': [{k: r[k] for k in ('할 일', '담당', '기한', '조건', '원문')} for r in rows]}
+    return {'설비': asset, '남은 정비': [{k: r[k] for k in ('할 일', '담당', '기한', '조건', '원문')} for r in rows], '끝나서 뺀 일': '없음', '확인하지 못한 것': '없음', '사람이 정할 것': '없음'}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -75,6 +75,8 @@ class Handler(BaseHTTPRequestHandler):
                 for row in got['남은 정비']:
                     row['기한 지남'] = {'11/20': '4일 지남', '12/8 정기 점검 때': '아님'}.get(row['기한'], '')
             final = json.dumps(got, ensure_ascii=False)
+            if '정비팀의 에이전트' in system:      # 실제 LLM이 흔히 내는 꼴 — 설명 글 사이에 JSON 상자 하나(배관이 상자를 읽고 상자 밖 글을 알리는지)
+                final = f'정리했습니다.\n\n```json\n{final}\n```\n\n참고: 가짜 중계의 덧붙인 글.'
         else:
             fields = dict(re.findall(r'^- (\w+): (.+)$', user, re.M))
             asset, at = fields.get('asset', ''), fields.get('time', '')
@@ -182,9 +184,9 @@ def trials(built, out):
             t = trace(ref, f'alarm-{alarm}')
             r = first_tool(t) if t else None
             c(f'강사 판 경보 {alarm} — 첫 걸음에 경보 스킬을 펼침(스킬 자리 표시)', code == 0 and r and r['tool'] == 'open_skill' and r.get('origin') == '스킬 자리'
-              and '## 확인하는 차례' in r['result'] and '## 결과의 형식 (.agents/skills/cooler-alarm-response/result_fields.json)' in r['result'], (code, text[-500:]))
+              and '## 확인하는 차례' in r['result'] and '## 결과의 형식 (app/features/skills/cooler-alarm-response/result_fields.json)' in r['result'], (code, text[-500:]))
             c(f'강사 판 경보 {alarm} — 경보 스킬 폴더의 형식 · 결과 코드로 담김(근거는 코드가)', t and not t['result']['problems']
-              and t['result'].get('format_file') == '.agents/skills/cooler-alarm-response/result_fields.json' and t['result']['values'].get('근거', '').startswith('- '),
+              and t['result'].get('format_file') == 'app/features/skills/cooler-alarm-response/result_fields.json' and t['result']['values'].get('근거', '').startswith('- '),
               t and t.get('result'))
         c('강사 판 — 지시에는 어느 일에서나 같은 몫과 스킬 목록만(경보 일의 형식이 지시에 붙지 않음)', relay.seen and '## 결과의 형식' not in relay.seen[0]
           and '- cooler-alarm-response:' in relay.seen[0] and '- inspection-followup:' in relay.seen[0], relay.seen[:1])
@@ -195,26 +197,26 @@ def trials(built, out):
             want = sum(1 for row in B.INSPECTION_ANSWER if row[0] == asset)
             c(f'강사 판 점검 {asset} — 점검 스킬을 펼치고 그 형식으로 담김, 답안지 줄 {want}개가 함께 남음',
               code == 0 and r and r['tool'] == 'open_skill' and r['arguments'] == {'name': 'inspection-followup'} and not t['result']['problems']
-              and t['result'].get('format_file') == '.agents/skills/inspection-followup/result_fields.json' and len(t['alarm']['expected']['rows']) == want,
+              and t['result'].get('format_file') == 'app/features/skills/inspection-followup/result_fields.json' and len(t['alarm']['expected']['rows']) == want,
               (code, text[-600:], t and t.get('result')))
             page = (ref / 'output/result.html').read_text(encoding='utf-8')
             c(f'강사 판 점검 {asset} — 결과 화면에 펼친 스킬 · 답안지 · 남은 정비 표', '펼친 스킬: inspection-followup' in page and '<h4>답안지</h4>' in page
               and '어큐뮬레이터' in page, page[:300])
         code, text = B5.run_lab(ref, 'inspect', 'HYD-03', '--agent', 'maintenance_team', '--no-open')
         t = trace(ref, 'inspect-HYD-03--maintenance_team')
-        c('정비팀 에이전트 3호기 — 같은 점검 스킬을 펼치고 그 형식으로 담김', code == 0 and t and t['request'].get('agent') == 'maintenance_team'
-          and first_tool(t)['arguments'] == {'name': 'inspection-followup'} and not t['result']['problems']
-          and [s['function']['name'] for s in t['request']['tools']] == ['open_skill'], (code, text[-600:]))
+        c('정비팀 에이전트 3호기 — 같은 점검 스킬을 펼치고 그 형식으로 담김(설명 글 사이의 JSON 상자를 읽고 상자 밖 글을 알림)', code == 0 and t and t['request'].get('agent') == 'maintenance_team'
+          and first_tool(t)['arguments'] == {'name': 'inspection-followup'} and len(t['result']['problems']) == 1 and t['result']['problems'][0].startswith('마지막 답에 JSON 밖의 글이 함께 있어')
+          and t['result']['values'].get('설비') == 'HYD-03' and [s['function']['name'] for s in t['request']['tools']] == ['open_skill'], (code, text[-600:], t and t.get('result')))
         c('정비팀 에이전트 — 정비팀 지시로 돎', '정비팀의 에이전트' in json.dumps(t['steps'][0]['sent'], ensure_ascii=False), '')
 
         print('검사가 잡는지')
-        bad = ref / '.agents/skills/inspection-followup/SKILL.md'
+        bad = ref / 'app/features/skills/inspection-followup/SKILL.md'
         keep = bad.read_text(encoding='utf-8')
         bad.write_text(keep.replace('name: inspection-followup', 'name: inspection-check', 1), encoding='utf-8')
         code, text = B5.run_lab(ref, 'inspect', 'HYD-01', '--no-open')
         c('SKILL.md의 name이 폴더 이름과 다르면 그 파일을 대며 멈춤', code != 0 and 'inspection-followup/SKILL.md' in text and '폴더 이름' in text, text[-400:])
         bad.write_text(keep, encoding='utf-8')
-        prog = ref / '.agents/skills/inspection-followup/scripts/days.py'
+        prog = ref / 'app/features/skills/inspection-followup/scripts/days.py'
         B.write(prog, 'import sys\nfrom datetime import date\nprint((date.fromisoformat(sys.argv[1]) - date.fromisoformat(sys.argv[2])).days)\n')
         code, text = B5.run_lab(ref, 'tools')
         names = [s['function']['name'] for s in json.loads((ref / 'output/tools.json').read_text(encoding='utf-8'))]
@@ -236,7 +238,7 @@ def trials(built, out):
         with zipfile.ZipFile(archive) as z:
             inside = z.namelist()
         c('완성본 — 스킬 둘 · 점검 답안지 · 정비팀 에이전트가 들어 있고 .env는 없음', all(any(n.endswith(x) for n in inside) for x in (
-            '.agents/skills/cooler-alarm-response/SKILL.md', '.agents/skills/inspection-followup/SKILL.md', 'app/features/inspection_expected.csv',
+            'app/features/skills/cooler-alarm-response/SKILL.md', 'app/features/skills/inspection-followup/SKILL.md', 'app/features/inspection_expected.csv',
             'app/features/maintenance_team/agent.json')) and not any(n.endswith('/.env') for n in inside), inside[:10])
         print('실전반 완성본')
         practical = out / 'practical' / name
