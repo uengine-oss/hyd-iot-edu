@@ -79,8 +79,8 @@ export const LABS = {
  // ag · ha = 새 5회차 VS Code 1 · 2(원인 후보를 좁히는 에이전트 만들기 · 할 일까지 추천해 넘기게 키우기, 편 폴더 합성/통합_05_04 · 통합_05_06).
  // 실전반 덧붙임 편(실전_05_04덧 · 실전_05_06덧, 구간 · 큐 머리 xn · xh)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에 덧붙임 ZIP을 풀고 이어 찍는다(xn-reset · xh-reset).
  // 두 ZIP은 녹화 전 시험을 마친 시험 사본(build_session5_projects --dest)이다 — 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
- ag: {dir: 'D:/HYD-Practice/agp-aae294c2/cause-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합5-실습-새로짜기/랩짓기/v9/cause-agent-lab.zip', features: 4, cues: '통합_05_04_원인후보좁히는에이전트_큐.json', readme: false},
- ha: {dir: 'D:/HYD-Practice/hap-1c173848/handover-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합5-실습-새로짜기/랩짓기/v9/handover-agent-lab.zip', features: 6, cues: '통합_05_06_할일까지추천하게키우기_큐.json', readme: false},
+ ag: {dir: 'D:/HYD-Practice/agp-aae294c2/cause-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합5-실습-새로짜기/랩짓기/v10/cause-agent-lab.zip', features: 4, cues: '통합_05_04_원인후보좁히는에이전트_큐.json', readme: false},
+ ha: {dir: 'D:/HYD-Practice/hap-79fae424/handover-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합5-실습-새로짜기/랩짓기/v10/handover-agent-lab.zip', features: 6, cues: '통합_05_06_할일까지추천하게키우기_큐.json', readme: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.

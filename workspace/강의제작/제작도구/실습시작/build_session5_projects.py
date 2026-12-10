@@ -64,8 +64,9 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE / 'session5_agent'
 WORK = ROOT / '작업/검사/session5-projects'
 SESSION = '온라인 05회차'
-COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v9-lab'),
-           '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v9-practical')}
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v10-lab'),
+           '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v10-practical')}
+# v10(2026-12-10): v9 + 판단 기능 머리말의 주변_온도가 어디서 오는지(캐비닛 온도 TS4) 밝힘 — 「설비 둘레의 온도」만 적혀 TS4를 주변 온도로 볼지 판마다 갈렸다(시험 handover v8은 못 본다며 판정 전부를 미룸)
 # v9(2026-12-10): v8 + 배관이 결과의 형식(result_fields.json — 이름과 한 줄 설명)을 지시 뒤에 붙여 모델에 보냄(모델이 형식 파일을 읽지 못해 이름을 지어냈다 — 시험 handover v6)
 # v8(2026-12-10): v7 + 배관이 답 전체를 감싼 ```json 울타리 하나를 벗겨 결과 코드에 넘김 · 결과 화면이 백틱 이름을 글자 모양으로, 형식 칸의 목록 값을 항목마다 한 줄로 그림(시험 v8 · handover v5)
 # v7(2026-12-10): v6 + 배관이 도구가 돌려준 날짜 · 시각을 ISO 글로 바꿔 넘김(Codex가 datetime을 그대로 돌려줘 값 도구가 막힌 판 — 시험 v7)
