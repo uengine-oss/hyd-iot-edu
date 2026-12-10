@@ -27,11 +27,11 @@ AI_RULES = '''# AI가 지킬 공통 규칙
 DB_RULE = ('- 랩 DB에 닿는 명령은 사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력으로 확인한다. '
            'AI의 실행 환경에서는 Docker에 닿지 못해 그 명령이 실패한다.')
 
-# 수업 모델을 부르는 랩만 extra_rules에 더한다(commands = 그 랩에서 수업 모델을 부르는 명령). 근거: Codex의 실행 환경(Windows 샌드박스)에서는 수업 모델 중계에 닿지 못한다
+# LLM을 부르는 랩만 extra_rules에 더한다(commands = 그 랩에서 LLM을 부르는 명령). 근거: Codex의 실행 환경(Windows 샌드박스)에서는 수업 중계에 닿지 못한다
 # (2026-12-08 `codex sandbox -- python`으로 중계의 /v1/models를 열면 연결 거부(WinError 10061), 같은 명령을 샌드박스 밖에서 돌리면 키 없이 401로 닿음).
 def model_rule(commands):
-    return (f'- 수업 모델을 부르는 명령({commands})은 사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 `output/`의 결과로 확인한다. '
-            'AI의 실행 환경에서는 수업 모델에 닿지 못한다.')
+    return (f'- LLM을 부르는 명령({commands})은 사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 `output/`의 결과로 확인한다. '
+            'AI의 실행 환경에서는 LLM에 닿지 못한다.')
 
 
 HIDDEN = {'.vscode': True,

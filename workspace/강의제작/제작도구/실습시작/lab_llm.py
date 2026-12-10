@@ -1,4 +1,4 @@
-"""수업 모델(OpenAI 호환 /chat/completions)에 요청을 보내는 도구. 접속 값(접속 주소 · 키 · 모델 이름)은 이 실습 폴더의 .env에서 읽는다.
+"""LLM(OpenAI 호환 /chat/completions)에 요청을 보내는 도구. 접속 값(접속 주소 · 키 · 모델 이름)은 이 실습 폴더의 .env에서 읽는다.
 
     python llm_client.py                       연결 확인 — 짧은 질문 하나를 보내고 모델 이름과 답을 보인다
     python llm_client.py --count               결과/응답_기록/의 기록 수와 이 폴더의 안내용 상한까지 남은 수를 보인다(보내지 않는다)
@@ -46,7 +46,7 @@ PASTED = '채팅으로 받음'       # 보낸 방법 — 키 없이 채팅에서
 MAX_SENT = 100
 MAX_TOKENS = 4000
 # 보낼 때 터미널에 찍는 줄 — 랩이 configure(announce=…)로 바꾼다(그 랩 학생이 기능 안의 AI를 부르는 이름으로). 바꾸지 않은 랩은 이 글 그대로다
-ANNOUNCE = '수업 모델에 부탁을 보냅니다(요청 해시 {digest}, 이 폴더 기록 {n}번째 · 안내용 상한 {cap}개) — 첫 부탁은 1분쯤 걸릴 수 있습니다.'
+ANNOUNCE = 'LLM에 부탁을 보냅니다(요청 해시 {digest}, 이 폴더 기록 {n}번째 · 안내용 상한 {cap}개) — 첫 부탁은 1분쯤 걸릴 수 있습니다.'
 # 키가 없을 때 멈추는 글과 터미널 글에서 LLM 요청을 부르는 낱말 — 랩이 configure(no_key=… · word=…)로 바꾼다. 바꾸지 않은 랩은 이 글 그대로다
 NO_KEY = None
 WORD = '부탁'
@@ -63,7 +63,7 @@ def configure(root, *, project=False, max_tokens=None, max_sent=None, announce=N
 
     app/utils/llm_client.py를 가져온 실행 진입점은 첫 ask/main 전에
     configure(프로젝트_루트, project=True)를 부른다. 파일을 읽거나 만들지 않는다.
-    max_tokens를 주면 요청마다 답의 길이 상한을 그 값으로 바꾼다 — 수업 모델은 답을 쓰기 전에 생각하는 몫까지 이 상한에 세므로,
+    max_tokens를 주면 요청마다 답의 길이 상한을 그 값으로 바꾼다 — LLM은 답을 쓰기 전에 생각하는 몫까지 이 상한에 세므로,
     조각 하나에서 긴 표를 받는 랩은 4,000이면 답이 잘린다(생각하는 몫 3,300토큰 안팎 + 표 1,600토큰 안팎).
     max_sent를 주면 이 폴더에서 보낼 요청의 안내용 상한(MAX_SENT)을 그 값으로 바꾼다 — 결과를 보고 지시를 고쳐 다시 돌리는 것이 학생 몫인 랩은
     한 번 돌릴 때 요청이 여럿 나가, 100이면 강사 길만으로 그 2/3를 쓴다(4회차 추출 랩 시험 68개).
@@ -332,7 +332,7 @@ def paste(digest, model):
     RECORDS.mkdir(parents=True, exist_ok=True)
     path = record_path(digest)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
-    print(f'채팅으로 받은 답을 {path.relative_to(HERE).as_posix()}에 남겼습니다. 이 기록은 내가 붙여 넣은 것이라 수업 모델을 부른 기록으로 세지 않습니다. 같은 코드를 다시 실행하면 이 기록을 씁니다.')
+    print(f'채팅으로 받은 답을 {path.relative_to(HERE).as_posix()}에 남겼습니다. 이 기록은 내가 붙여 넣은 것이라 LLM을 부른 기록으로 세지 않습니다. 같은 코드를 다시 실행하면 이 기록을 씁니다.')
 
 
 def show_count():
@@ -354,7 +354,7 @@ def show_count():
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='수업 모델 연결 확인 · 기록 수 보기 · 채팅으로 받은 답 남기기')
+    parser = argparse.ArgumentParser(description='LLM 연결 확인 · 기록 수 보기 · 채팅으로 받은 답 남기기')
     parser.add_argument('--paste', metavar='요청_해시')
     parser.add_argument('--model', help='--paste와 함께(꼭): 채팅 화면에 보인 모델 이름')
     parser.add_argument('--count', action='store_true', help='보내지 않고 결과/응답_기록/의 기록 수와 남은 수를 보인다')

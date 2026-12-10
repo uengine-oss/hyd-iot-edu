@@ -168,7 +168,7 @@ def name_only_component(lab):
 def lead_of(output):
     """draft 출력의 결론 줄 — 받아 둔 답을 썼는지 알리는 줄 다음의 첫 줄."""
     lines = [line for line in output.splitlines() if line.strip()]
-    return next((line for line in lines if not line.startswith(('같은 요청의 응답 기록', '같은 부탁의 응답 기록', '수업 모델에 요청을 보냅니다', '수업 모델에 부탁을 보냅니다', '응답 기록을 남겼습니다'))), '')   # 옛 기록과 lab_llm 「부탁」 판 둘 다
+    return next((line for line in lines if not line.startswith(('같은 요청의 응답 기록', '같은 부탁의 응답 기록', '수업 모델에 요청을 보냅니다', '수업 모델에 부탁을 보냅니다', 'LLM에 부탁을 보냅니다', '응답 기록을 남겼습니다'))), '')   # 옛 기록과 lab_llm 「부탁」 판 · LLM 판(2026-12-10)
 
 
 def main():

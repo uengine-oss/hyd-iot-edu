@@ -30,7 +30,7 @@ def numbers(practical):
 
 
 # ───────────── 06-2 강사 완성본 ─────────────
-DRAFT_SCHEMA = '''"""스키마 초안을 내는 기능 — 수업 모델에 보낼 부탁을 만든다(python run.py draft가 make_request를 부른다).
+DRAFT_SCHEMA = '''"""스키마 초안을 내는 기능 — LLM에 보낼 부탁을 만든다(python run.py draft가 make_request를 부른다).
 
 data 폴더의 표마다 칸 이름 · 줄 수 · 앞 다섯 줄만 모으고(표가 커져도 쓸 수 있게 원자료를 통째로 보내지 않는다),
 questions.md의 질문과 criteria.md의 기준을 붙인다. 답의 꼴(JSON)은 미리 들어 있는 코드가 이 부탁 끝에 그대로 붙여 보낸다.
@@ -51,7 +51,7 @@ def table_summary(path):
 
 
 def make_request(data_folder, features_folder):
-    """수업 모델에 보낼 부탁 — [시스템 말, 사용자 말]."""
+    """LLM에 보낼 부탁 — [시스템 말, 사용자 말]."""
     tables = '\\n\\n'.join(table_summary(p) for p in sorted(Path(data_folder).glob('*.csv')))
     questions = (Path(features_folder) / 'questions.md').read_text(encoding='utf-8')
     criteria = (Path(features_folder) / 'criteria.md').read_text(encoding='utf-8')
@@ -61,7 +61,7 @@ def make_request(data_folder, features_folder):
     return [{'role': 'system', 'content': system}, {'role': 'user', 'content': user}]
 '''
 
-CRITERIA = '''# 스키마 초안을 낼 때 수업 모델에게 줄 기준 — 클래스 · 속성 · 관계 · 식별자를 무엇으로 가를지
+CRITERIA = '''# 스키마 초안을 낼 때 LLM에게 줄 기준 — 클래스 · 속성 · 관계 · 식별자를 무엇으로 가를지
 - 질문에 나오는 대상은 클래스 후보로 둔다. 질문이 그 대상을 따로 가리켜 다른 대상과 이어 가면 클래스다.
 - 그 대상에 붙는 값은 속성으로 둔다. 질문에 쓰이는 값만 넣는다.
 - 두 표를 잇는 열은 관계로 본다. 관계는 시작 클래스와 종료 클래스로 방향을 정하고, 양쪽 끝에서 세어 몇 대 몇(1:1 · 1:N · N:1 · N:M)인지 적는다.

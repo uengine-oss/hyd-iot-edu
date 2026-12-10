@@ -132,7 +132,7 @@ WHY = f'{AL} .kpi-why li'
 U1 = '#monUnits .unit[data-asset="HYD-01"] .unit-head'
 
 OPS = {
- # 1. 승인 카드의 근거가 어디서 왔는지 묻기 — 포털 홈(학생 첫 화면) → 결함 시뮬레이션 → 처리 건
+ # 1. 추천안의 근거가 어디서 왔는지 묻기 — 포털 홈(학생 첫 화면) → 결함 시뮬레이션 → 처리 건
  'pj0101': [W(T('#mainStages a.stat:nth-child(4) .stat-value'), 20)],
  'pj0102': [C(MENU('plant'), '유압 설비 메뉴의'), C(TAB('scenario'), '결함 시뮬레이션에서'), W(T(U), 15), H(T(U), 'box', '1호기 카드의'),
             C(T(f'{U} button', contains='쿨러 열화 주입'), '쿨러 열화 주입을')],
@@ -149,7 +149,7 @@ OPS = {
  'pj0201': [C(MENU('knowledge'), '지식 메뉴의'), C(TAB('skills'), '조치 방법을 엽니다'), W(T(f'{SL} .row:first-child .row-title', exact='팬 최대 운전'), 15),
             H(BOTH(f'{SL} .row:first-child', f'{SL} .row:nth-child(8)'), 'box', '이 목록의 한 줄 한 줄이'),
             C(T(f'{SROW(FAN)} .row-title', exact='팬 최대 운전', anchor='after'), '팬 최대 운전을 누르면'), OPENED('팬 최대 운전')],
- 'pj0202': [H(T(STEPS), 'box', '절차가 세 단계죠'), H(STEP(1, phrase='REMOTE_AUTO', **SM), 'underline', '화면에 REMOTE_AUTO라고'),
+ 'pj0202': [H(T(STEPS), 'box', '절차 칸에 수행 단계가 셋'), H(STEP(1, phrase='REMOTE_AUTO', **SM), 'underline', '화면에 REMOTE_AUTO라고'),
             H(T(f'{STEPS} li:nth-child(1) .sk-ref', exact='HM-8.5'), 'underline', '단계 끝에 붙은'), H(KV1ROW('대상 고장 유형'), 'band', '그 아래 적용 대상인'),
             H(T(f'{KV1} dd .muted', exact='(완화 조치)'), 'underline', '괄호 안에'), H(KV1ROW('승인 역할'), 'band', '승인 역할은'),
             H(T(f'{SROW(FAN)} .row-meta', phrase='설비 제어', **MID), 'underline', '목록에서 팬 최대 운전 밑에')],
@@ -169,7 +169,7 @@ OPS = {
             C(T('#skDesc'), '사람이 현장에'), TYPE('핀 세척을 하기 전까지 설비를 세우지 않고 쿨러 바깥에서 바람을 더해 유온을 낮춘다.'),
             C(T('#skSop'), '절차 번호 칸에는'), TYPE('SOP-COOL-16'), SEL(T('#skFm'), '쿨러 냉각 성능 상실', '대상 고장 유형은'), SEL(T('#skRel'), '완화 조치', '관계는 완화 조치'),
             H(T('#skKind'), 'box', '종류는 처음부터')],
- 'pj0303': [SCROLL(T('#skSteps'), bottom=140), C(T('#skSteps'), '절차는 한 줄에'), TYPE(STEP_LINES[0] + '\n', '첫 번째 줄은'), TYPE(STEP_LINES[1] + '\n', '두 번째 줄은'),
+ 'pj0303': [SCROLL(T('#skSteps'), bottom=140), C(T('#skSteps'), '절차 칸에는 수행 단계를'), TYPE(STEP_LINES[0] + '\n', '첫 번째 줄은'), TYPE(STEP_LINES[1] + '\n', '두 번째 줄은'),
             TYPE(STEP_LINES[2], '세 번째 줄은'), C(T('#skSave'), '추가를 누르면'), OPENED(MINE),
             H(T(f'{SL} .row', contains=MINE), 'band', '목록에 방금 만든'), H(T(f'{SK} .pane-title h2 .tag', exact='직접 추가', anchor='after', dy=-10), 'box', '직접 추가라고')],
  'pj0304': [C(T(f'{KFOLD} > summary', phrase='연결된 지식', anchor='after'), '연결된 지식을 펴 보면'), W(T(KV2), 5), SCROLL(T(KV2), bottom=90),
@@ -245,7 +245,7 @@ OPS = {
             C(T('dialog.confirm-dialog[open] button[value="ok"]'), '한 번 더 확인합니다'), W(T('[role="status"]', contains='함께 지웠습니다', nth=0), 15)],
  'pj0802': [C(MENU('plant'), '실시간 모니터링을'), C(TAB('trends'), '열어 보면'), W(T(f'{U1} b', exact='HYD-01'), 15),
             LONG(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 180), H(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 'box', '1호기가 다시 운전 중이고')],
- 'pj0803': [P(T('#view-trends .page-head p'), '승인 카드 한 장에서')],      # 강조 없는 이동 — 앞 큐의 테두리를 지운다
+ 'pj0803': [P(T('#view-trends .page-head p'), '추천안 한 장에서')],      # 강조 없는 이동 — 앞 큐의 테두리를 지운다
 }
 
 
