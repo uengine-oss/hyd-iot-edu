@@ -35,7 +35,8 @@
                                         \"\"\"
                                 돌려주는 값은 글이나 JSON으로 바꿀 수 있는 값(dict · list · 숫자 …, 날짜 · 시각은 ISO 글로 바꾼다)이고, 그대로 모델에게 결과로 간다(자르지 않는다).
     app/features/instructions.md
-                                지시 — 걸음마다 시스템 메시지로 보낸다(<!-- --> 주석은 빼고 보낸다).
+                                지시 — 걸음마다 시스템 메시지로 보낸다(<!-- --> 주석은 빼고 보낸다). 결과의 형식(result_fields.json)이 있으면
+                                그 이름과 한 줄 설명을 「## 결과의 형식」으로 지시 뒤에 붙여 보낸다(모델은 파일을 읽지 못한다).
     app/features/agent.json     설정 — {"max_turns": 10}. max_turns(걸음 한도) = 한 경보에서 모델을 부르는 횟수의 한도(종료 조건 가운데 「한도에 닿았을 때」).
                                 한 걸음 = 모델 한 번 + 그 답에서 요청한 도구 실행. _로 시작하는 이름은 사람이 읽는 메모로 본다.
     app/features/expected.csv   (있으면) 맞는 답 표 — 첫 열이 경보 번호이고, 나머지 열을 결과 화면에서 결론 옆에 나란히 보인다. # 줄은 건너뛴다.
@@ -394,10 +395,31 @@ def read_json(key):
         raise Stop(f'{FILES[key]}:{exc.lineno} — JSON 꼴이 아닙니다: {exc.msg}')
 
 
+def load_format():
+    """결과의 형식(result_fields.json) → ([(이름, 거기에 적는 것)], [메모]) — 파일이 없거나 이름이 하나도 없으면 None.
+    지시 뒤에 붙여 모델에 보내는 글(load_instructions)과 결과를 견주는 검사(fill_result)가 이 한 곳을 읽는다."""
+    if not path('result_fields').is_file():
+        return None
+    value = read_json('result_fields')
+    if not isinstance(value, dict):
+        raise Stop(f'{FILES["result_fields"]}{josa(FILES["result_fields"], "은는")} {{"이름": "거기에 적는 것"}} 꼴이어야 합니다.')
+    fields = [(k, v) for k, v in value.items() if not k.startswith('_')]
+    return (fields, [v for k, v in value.items() if k.startswith('_')]) if fields else None
+
+
 def load_instructions():
+    """지시(instructions.md, 주석 뺌) — 결과의 형식이 있으면 그 이름과 한 줄 설명을 지시 뒤에 붙인다. 도구 설명 글을 배관이 도구 목록으로 보내듯,
+    형식도 배관이 모델에 보낸다(모델은 파일을 읽지 못한다 — 지시에 파일 이름만 적으면 모델은 이름을 지어낸다)."""
     text = re.sub(r'<!--.*?-->', '', read_text('instructions'), flags=re.S).strip()
     if not text:
         raise Stop(f'{FILES["instructions"]}에 지시가 아직 없습니다 — 에이전트가 매번 받을 지시를 먼저 씁니다.')
+    form = load_format()
+    if form:
+        fields, notes = form
+        text += (f'\n\n## 결과의 형식 ({FILES["result_fields"]})\n'
+                 '마지막 답은 아래 이름을 모두 가진 JSON 객체 하나로 낸다. 이름은 글자 그대로 쓰고, 이름마다 옆에 적힌 것을 적는다.\n'
+                 + ''.join(f'- {n}\n' for n in notes if isinstance(n, str) and n.strip())
+                 + ''.join(f'- 「{k}」: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n' for k, v in fields)).rstrip('\n')
     return text
 
 
@@ -850,12 +872,8 @@ def unfence(text):
 
 def fill_result(trace):
     """학생의 make_result(answer, tool_runs)를 부르고, 정해 둔 형식과 견줘 빠지거나 비었거나 형식에 없는 이름이 있으면 알린다."""
-    fields = None
-    if path('result_fields').is_file():
-        value = read_json('result_fields')
-        if not isinstance(value, dict):
-            raise Stop(f'{FILES["result_fields"]}{josa(FILES["result_fields"], "은는")} {{"이름": "거기에 적는 것"}} 꼴이어야 합니다.')
-        fields = [k for k in value if not k.startswith('_')] or None
+    form = load_format()
+    fields = [k for k, _ in form[0]] if form else None
     has_code = path('result_code').is_file()
     if fields is None and not has_code:
         return

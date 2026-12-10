@@ -342,7 +342,8 @@ def page(traces, setup, conf, expected, notes):
               f'걸음마다 부른 도구와 그 도구에 넣은 값이 보입니다.</p>{steps_grid(traces)}'
             + '<h2>실행 기록<button class="all" type="button">모두 펼치기</button></h2><p class="note">걸음마다 모델에게 보낸 것과 받은 것, 도구가 돌려준 결과입니다.</p>'
             + ''.join(trace_block(t) for t in traces)
-            + f'<details><summary>지시 — 걸음마다 모델이 함께 받은 글 <span class="note">{e(FILES["instructions"])}</span></summary>'
+            + f'<details><summary>지시 — 걸음마다 모델이 함께 받은 글 <span class="note">{e(FILES["instructions"])}'
+              + (f' + 결과의 형식({e(FILES["result_fields"])})' if '\n## 결과의 형식 (' in setup['instructions'] else '') + '</span></summary>'
               f'<pre>{e(setup["instructions"])}</pre></details>'
               f'<details><summary>도구 목록 — 모델이 받은 도구 설명 그대로 <span class="note">{e(FILES["tools"])}</span></summary>{tools}</details>'
               '</main>' + JS + '</body></html>')

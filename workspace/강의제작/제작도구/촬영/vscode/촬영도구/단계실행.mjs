@@ -715,7 +715,7 @@ function 랩DB(t) {
  const m = t.meta['랩 DB'];
  if (!m) throw new 표오류(path.basename(t.file) + ': 표 머리에 「- 랩 DB: 없음」 또는 「- 랩 DB: <단계를 쌓는 python run.py 할 일 · …>」이 없음 — 그 랩이 랩 DB를 쓰는지 표에서 정한다(랩 폴더에 app/utils/db.py가 있으면 쓴다)');
  if (m.v === '없음') return null;
- const w = 나눔(m.v); if (!w.length || w.some(x => !/^[a-z_]+$/.test(x))) throw new 표오류(at(t, m.no) + ': 랩 DB 단계는 python run.py 할 일 이름을 「 · 」로 이은 것(예 db · constraints · load · update)');
+ const w = 나눔(m.v); if (!w.length || w.some(x => !/^[a-z][a-z_-]*$/.test(x))) throw new 표오류(at(t, m.no) + ': 랩 DB 단계는 python run.py 할 일 이름을 「 · 」로 이은 것(예 db · constraints · load · update)');
  return w;
 }
 // 그 구간이 끝난 때의 랩 DB 단계: 표에서 그 구간까지(표 차례) 친 「명령 「python run.py <할 일>」」 가운데 가장 뒤 단계, 구간 머리 「- 랩 DB 끝: <할 일> | 없음」이 있으면 그 값(Codex가 친 명령처럼 표에 없는 것).

@@ -6,7 +6,7 @@
   (UTF-8 모드 꺼짐 · cp949 파이프 — session2_project_trials.STUDENT)으로 `python run.py …`를 실제로 돌려 출력 · 실행 기록 · 결과 화면을 본다.
 - 가짜 중계는 정해 둔 tool_calls를 돌려주고, 받은 요청이 OpenAI 꼴(assistant tool_calls 뒤에 그 id마다 tool 메시지)인지 엄격하게 본다.
   오류 꼴(401 · 모델 거절 · 예산 · 429 · 503 · 연결 끊김 · 알아볼 수 없는 답 · id 없는 도구 요청 · 키가 든 오류 글)도 흉내 낸다.
-- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 열을 만들어 돌린다).
+- --pipe에 일부러 망가뜨린 사본을 주면 시험이 실패해야 한다(시험이 실제로 잡는지 보는 길 — 이 파일의 --mutants가 사본 열하나를 만들어 돌린다).
 - 이 시험의 통과는 「배관이 OpenAI 꼴 도구 호출을 맞게 다룬다」까지다. 실제 강의 중계(LiteLLM)와 수업 모델이 도구 호출을 받는지는 재지 않는다.
 결과: <out>/결과.json(항목마다 통과 · 실패와 까닭), 시험 랩과 출력은 <out>/ 아래.
 """
@@ -468,8 +468,13 @@ def trials(out, relay):
              'app/features/result.py': 'import json\n\n\ndef make_result(answer, tool_runs):\n    out = json.loads(answer)\n'
                                        "    out['근거'] = [r['result'] for r in tool_runs if r['tool'] == 'lookup_stock' and r['status'] == 'ok']\n    return out\n"}
     rlab = make_lab(out / 'lab-result', port, extra=extra)
+    relay.log[:] = []
     code, text = run(rlab, 'agent', 'A3')
     t = trace_of(rlab, 'alarm-A3')
+    sent = [(m.get('content') or '') for b in relay.log[:1] for m in (b['body'] or {}).get('messages', []) if m.get('role') == 'system']
+    c('결과의 형식이 있으면 그 이름 · 한 줄 설명 · 메모를 지시 뒤에 붙여 모델에 보냄(모델은 파일을 읽지 못한다)',
+      len(sent) == 1 and sent[0].find('## 결과의 형식') > 0 and '## 결과의 형식 (app/features/result_fields.json)' in sent[0]
+      and '- 「원인」: 원인 한 줄' in sent[0] and '- 「확인하지 못한 것」: 못 본 것' in sent[0] and '- 메모' in sent[0], sent[:1])
     res = (t or {}).get('result') or {}
     c('make_result가 도구 결과를 근거에 그대로 옮김', res.get('values', {}).get('근거') == [{'item': 'nut', 'count': 0, 'warehouse': 'west', 'note': '<b>x</b>'}], res)
     c('정해 둔 형식에서 빠진 것을 알림(터미널 · 기록)', res.get('problems') == ['「확인하지 못한 것」이 없습니다.'] and '[결과 형식] 「확인하지 못한 것」이 없습니다.' in text, (res, text))
@@ -610,7 +615,7 @@ def prose_check(page_file):
     finally:
         sys.path.remove(root)
     vals = mod.value_html([{'tool': 'compare_evidence', 'result': {'average': 65.6, 'status': '흔적이 있다'}}, {'tool': 'compare_evidence', 'result': None}])
-    if not (vals.startswith('<ol class="vals">') and vals.count('<li>') == 2 and '<b>average</b> 65.6' in vals and '{' not in vals and '"' not in vals):
+    if not (vals.startswith('<ol class="vals">') and vals.count('<li>') == 2 and '<b>average</b> 65.6' in vals and '{' not in vals and '&quot;' not in vals):
         return '결과 화면: 형식 칸의 목록 값은 항목마다 한 줄(「이름 값」)로 — JSON 괄호 · 따옴표가 남지 않음', False, vals[:400]
     got = mod.prose(PROSE_SAMPLE)
     ok = ('<table class="md"><thead><tr><th>후보</th><th>결과</th><th>평균</th></tr></thead>' in got
@@ -632,6 +637,7 @@ MUTANTS = {   # 이름 → (바꿀 글, 바꿔 넣을 글) — 시험이 실제�
     'no_tz_check': ("        if aware is not None and aware != (at.tzinfo is not None):", "        if False:"),
     'no_iso': ("    if isinstance(o, (datetime, date, dtime)):\n        return o.isoformat()\n", ''),
     'no_unfence': ("    return m.group(1) if m and '```' not in m.group(1) else text\n", '    return text\n'),
+    'no_format_sent': ("    form = load_format()\n    if form:\n        fields, notes = form\n", "    form = None\n    if form:\n        fields, notes = form\n"),
     'kept_any': ("    p = ROOT / RESPONSES / f'{key}.json'\n    if not p.is_file():", "    p = (kept_answers() or [ROOT / RESPONSES / f'{key}.json'])[0]\n    if not p.is_file():"),
 }
 
@@ -641,7 +647,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--pipe', type=Path, default=PIPE)
-    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 열로도 돌려, 시험이 각각을 잡는지 본다')
+    parser.add_argument('--mutants', action='store_true', help='망가뜨린 배관 열하나로도 돌려, 시험이 각각을 잡는지 본다')
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

@@ -64,8 +64,9 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE / 'session5_agent'
 WORK = ROOT / '작업/검사/session5-projects'
 SESSION = '온라인 05회차'
-COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v8-lab'),
-           '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v8-practical')}
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v9-lab'),
+           '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v9-practical')}
+# v9(2026-12-10): v8 + 배관이 결과의 형식(result_fields.json — 이름과 한 줄 설명)을 지시 뒤에 붙여 모델에 보냄(모델이 형식 파일을 읽지 못해 이름을 지어냈다 — 시험 handover v6)
 # v8(2026-12-10): v7 + 배관이 답 전체를 감싼 ```json 울타리 하나를 벗겨 결과 코드에 넘김 · 결과 화면이 백틱 이름을 글자 모양으로, 형식 칸의 목록 값을 항목마다 한 줄로 그림(시험 v8 · handover v5)
 # v7(2026-12-10): v6 + 배관이 도구가 돌려준 날짜 · 시각을 ISO 글로 바꿔 넘김(Codex가 datetime을 그대로 돌려줘 값 도구가 막힌 판 — 시험 v7)
 # v6(2026-12-10): v5 + 빈 tools.py 머리말이 배관이 읽는 설명 글 꼴(맨 앞 설명 · Args: 인자마다 한 줄)을 직접 적음 — 가리키기만 하자 Codex가 Args 없이 써서 tools에서 멈춘 판(시험 v6)
