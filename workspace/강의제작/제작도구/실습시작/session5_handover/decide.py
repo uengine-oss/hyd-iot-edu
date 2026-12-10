@@ -18,7 +18,7 @@
 
 내는 것(dict)
 - 후보마다_판정: 후보 하나에 [{'조치', '조치_종류', '예상_유온'(℃ — 그 조치의 설정을 그대로 두면 닿는 유온), '판정'(허용 · 제외 · 감점 · 판정할 수 없음),
-  '감점액'(원), '맞은_규칙'(['결정 이름 규칙 번호', …]), '근거_문장'(맞은 규칙의 매뉴얼 문장), '까닭'}] — 판정은 judge.py(판정 기능)가 낸 그대로다
+  '감점액'(원), '맞은_규칙'(['결정 이름 규칙 번호', …]), '근거_문장'(맞은 규칙의 매뉴얼 문장), '까닭'}] — 판정은 judge.py가 낸 그대로다
 - 순위: 허용 · 감점인 후보를 잃는 돈이 적은 차례로 — [{'순위', '조치', '판정', '잃는_돈'(원), '셈'([{'성과', '양', '환산값', '원'}, …] — 감점도 한 줄),
   '따로_볼_것'(원으로 바꾸지 않은 성과와, 예상 유온이 55 ℃ 이상이라 경보 해제에 실패할 수 있다는 표시)}]
 - 남은_후보: 허용 · 감점인 후보가 하나도 없으면 그렇다는 한 줄(있으면 빈 글)
@@ -76,7 +76,7 @@ def _rows(name):
 
 
 def _tables():
-    """결정표 둘 → 판정 기능에 넘길 꼴(judge.py 머리 「받는 것」 — 3회차 판단 기능과 같은 꼴): 결정 줄에는 읽은 Hit Policy(policy),
+    """결정표 둘 → judge.py에 넘길 꼴(judge.py 머리 「받는 것」 — 3회차 판단 기능과 같은 꼴): 결정 줄에는 읽은 Hit Policy(policy),
     규칙 줄에는 읽은 조건(tests)과 수로 읽은 감점액(감점 규칙이 아니면 0)."""
     problems, decisions, rules = [], [], []
     for line, r in _rows('decisions.csv'):
@@ -97,12 +97,12 @@ def _tables():
 
 
 def _verdict(sop, facts, decisions, rules):
-    """판정 기능 하나 → 그 결과. judge.py 머리 「내는 것」의 꼴인지 본다(3회차 판단 기능과 같은 확인) — 꼴이 다른 값을 짐작으로 읽으면 감점이 0원이 되거나
+    """judge.py 한 번 → 그 결과. judge.py 머리 「내는 것」의 꼴인지 본다(3회차 판단 기능과 같은 확인) — 꼴이 다른 값을 짐작으로 읽으면 감점이 0원이 되거나
     순위에서 빠져도 모른다."""
     result = J.judge(sop, dict(facts), decisions, rules)
     need = ['판정', '감점액', '맞은_규칙', '근거_문장', '까닭']
     if not isinstance(result, dict) or any(k not in result for k in need):
-        raise CannotDecide(f'judge.py의 판정 기능이 정해 둔 꼴({" · ".join(need)})로 답하지 않았습니다 — 받은 것: {result!r:.200}')
+        raise CannotDecide(f'judge.py가 정해 둔 꼴({" · ".join(need)})로 답하지 않았습니다 — 받은 것: {result!r:.200}')
     verdict, won = result['판정'], result['감점액']
     if verdict not in T.ANSWERS:
         raise CannotDecide(f'judge.py가 {sop}의 판정을 「{verdict}」로 냈습니다 — 판정은 {" · ".join(T.ANSWERS)} 가운데 하나입니다')
@@ -137,7 +137,7 @@ def decide(situation):
         sop = c['조치']
         facts = {'조치': sop, '운전_모드': situation['운전_모드'], '조치_종류': c['조치_종류'],
                  '팬100_연속_시간': numbers['팬100_연속_시간'], '예상_유온': forecast.get(sop)}
-        facts = {k: v for k, v in facts.items() if v not in (None, '')}       # 모르는 값은 넣지 않는다 — 판정 기능이 「판정할 수 없음」으로 가른다
+        facts = {k: v for k, v in facts.items() if v not in (None, '')}       # 모르는 값은 넣지 않는다 — judge.py가 「판정할 수 없음」으로 가른다
         judged.append({'조치': sop, '조치_종류': c['조치_종류'], '예상_유온': forecast.get(sop)} | _verdict(sop, facts, decisions, rules))
     left = [j for j in judged if j['판정'] in ('허용', '감점')]
     if not left:

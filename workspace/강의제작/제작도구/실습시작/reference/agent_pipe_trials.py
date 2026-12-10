@@ -85,7 +85,7 @@ def explode(reason: str = 'boom') -> str:
 '''
 
 ALARMS = 'alarm_id,asset,time,kind\nA1,W-1,2026-01-01T01:00:00,재고 문의\nA2,W-1,2026-01-01T02:00:00,합계 문의\nA3,W-2,2026-01-01T03:00:00,두 가지 문의\n'
-EXPECTED = '# 맞는 답 — 경보마다 한 줄\nalarm_id,맞는 답,근거\nA1,볼트 재고 12개,창고 기록 lookup_stock\n'
+EXPECTED = '# 답안지 — 경보마다 한 줄\nalarm_id,답,근거\nA1,볼트 재고 12개,창고 기록 lookup_stock\n'
 
 # 깨뜨린 도구 파일 — (이름, 파일 글, 출력에 꼭 있어야 하는 「파일:줄 — 함수」 글들)
 BROKEN = {
@@ -371,7 +371,7 @@ def trials(out, relay):
       '더해 다시 보냈습니다' in page and 'tool_call_id' not in page and '지시(system)' in page and '경보를 맡기는 글(user)' in page, '')
     c('결과 화면: 짧은 목록은 한 줄로(값 하나에 한 줄씩 늘어지지 않음), 걸음 줄 열 머리에 돌린 시각 없음, 마우스 안내 없음',
       '{&quot;item&quot;: &quot;bolt&quot;, &quot;count&quot;: 12' in page and '마우스' not in page and '<th>경보 A1</th>' in page, '')
-    c('결과 화면: 결론 옆에 맞는 답(expected.csv) · 종료 조건 · 실행 기록 접기', '볼트 재고 12개' in page and '종료 조건 — 도구 요청 없이 답함' in page and '<details' in page, page[:300])
+    c('결과 화면: 결론 옆에 답안지(expected.csv) · 종료 조건 · 실행 기록 접기', '볼트 재고 12개' in page and '종료 조건 — 도구 요청 없이 답함' in page and '<details' in page, page[:300])
     c('결과 화면: 도구 결과의 HTML 글자를 그대로 내보내지 않음(<b>x</b> → 이스케이프)', '<b>x</b>' not in page and '&lt;b&gt;x&lt;/b&gt;' in page, '')
 
     print('4. 최대 반복에서 멈춤')
@@ -381,7 +381,7 @@ def trials(out, relay):
     c('늘 도구를 요청하는 모델은 max_turns 5번 부르고 멈춤', t and t['stopped']['reason'] == 'max_turns' and t['totals']['model_calls'] == 5 and len(relay.log) == 5
       and t['final_answer'] is None, t and (t['stopped'], t['totals'], len(relay.log)))
     c('멈춘 까닭이 터미널과 결과 화면에', '걸음 한도 5에 닿아 멈췄습니다' in text and '종료 조건 — 걸음 한도에 닿음' in (lab / 'output/result.html').read_text(encoding='utf-8'), text)
-    c('맞는 답이 없는 경보는 그렇다고 알림', '맞는 답이 아직 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), '')
+    c('답안지에 없는 경보는 그렇다고 알림', '이 경보의 답이 아직 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), '')
 
     print('5. 도구 하나 뺀 실행 · 나란히 보기')
     relay.log[:] = []
@@ -400,7 +400,7 @@ def trials(out, relay):
     code, text = run(lab, 'agent', '--asset', 'W-9', '--at', '2026-02-03T04:05:00')
     user = relay.log[0]['body']['messages'][1]['content'] if relay.log else ''
     c('사용자 메시지에 그 설비 · 시각이 경보 꼴로 감', code == 0 and '- asset: W-9' in user and '- time: 2026-02-03T04:05:00' in user and user.startswith('경보 한 건입니다.'), user)
-    c('실행 기록 at-… 와 「기록에 없는 때」 표시', trace_of(lab, 'at-W-9-2026-02-03T04-05-00') is not None and '미리 정해 둔 맞는 답이 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), text)
+    c('실행 기록 at-… 와 「기록에 없는 때」 표시', trace_of(lab, 'at-W-9-2026-02-03T04-05-00') is not None and '답안지에 이 경보의 답이 없습니다' in (lab / 'output/result.html').read_text(encoding='utf-8'), text)
     code, text = run(lab, 'agent', '--asset', 'W-9')
     c('--asset만 주면 멈춤', code == 1 and '함께 씁니다' in text, text)
     code, text = run(lab, 'agent', '--asset', 'W-9', '--at', '어제')
@@ -479,7 +479,7 @@ def trials(out, relay):
     c('make_result가 도구 결과를 근거에 그대로 옮김', res.get('values', {}).get('근거') == [{'item': 'nut', 'count': 0, 'warehouse': 'west', 'note': '<b>x</b>'}], res)
     c('정해 둔 형식에서 빠진 것을 알림(터미널 · 기록)', res.get('problems') == ['「확인하지 못한 것」이 없습니다.'] and '[결과 형식] 「확인하지 못한 것」이 없습니다.' in text, (res, text))
     rpage = (rlab / 'output/result.html').read_text(encoding='utf-8') if (rlab / 'output/result.html').is_file() else ''
-    c('결과 화면: 결과의 형식이 있으면 이름마다 결과와 맞는 답 한 표, 모델의 답 그대로는 접음(결론 표를 따로 두지 않음), 빠진 것 알림은 줄바꿈되는 글',
+    c('결과 화면: 결과의 형식이 있으면 이름마다 결과와 답안지 한 표, 모델의 답 그대로는 접음(결론 표를 따로 두지 않음), 빠진 것 알림은 줄바꿈되는 글',
       '<th>담은 것</th>' in rpage and '<summary>모델의 마지막 답 그대로</summary>' in rpage and '에이전트의 결론' not in rpage
       and '<p class="problem">「확인하지 못한 것」이 없습니다.</p>' in rpage and '결과 형식 알림이 있어요' in rpage, '')
 

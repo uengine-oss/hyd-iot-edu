@@ -1,14 +1,14 @@
 """5회차 실전반 덧붙임의 강사 판 — 통합반 강사 판(reference/session5_agent/ · reference/session5_handover/)에서 덧붙임이 바꾸는 곳만 둔다.
 학생 폴더에는 들어가지 않는다(코딩랩 K-4). build_session5_projects.py --course 실전반 --completed와 reference/session5_practical_trials.py가 files()로 읽는다.
 
-- cause(VS Code 1 덧붙임 — 실습흐름.md 147~156행): 8호기 경보의 맞는 답 한 줄(expected.csv)과, 8호기에서 드러나는 1호기에만 맞던 자리를 고친 지시 한 줄.
+- cause(VS Code 1 덧붙임 — 실습흐름.md 147~156행): 8호기 경보의 답안지 한 줄(expected.csv)과, 8호기에서 드러나는 1호기에만 맞던 자리를 고친 지시 한 줄.
   통합반 강사 판 지시에 1호기의 이름 · 값을 박은 말은 없다(스키마의 id 예시뿐). 다만 확인하는 차례 1번이 「경보의 증상에서 고장 유형을 찾고」라
   설비로 좁히지 않는다. 그래프에 냉각 방식이 하나뿐인 통합반에서는 그래도 맞지만, 실전반 그래프에서는 증상 「유온 상승」이 쿨러와 열교환기의 고장 유형
   둘을 가리켜 8호기 경보에 1호기의 원인 후보(핀 오염 · 팬 구동 불량 …)까지 받는다(측정 기록의 첫 쿼리도 설비로 좁히지 않았다 —
   작업/2026-12-08_통합5-실습-새로짜기/측정/결과/1회/trace/alarm-1.json). 그래서 그 한 줄을 「경보가 온 설비의 구성 요소에서 생기는 고장 유형」으로 좁힌다.
   도구(tools.py) · 설정(agent.json)은 통합반 강사 판 그대로다. 8호기 자료는 실전반 덧붙임 ZIP의 new_unit/에 있고, 덧붙임 단계에서 풀어 넣은 뒤 python run.py add-unit이 data/에 더한다.
 - handover(VS Code 2 덧붙임 — 실습흐름.md 287~298행): 납기 도구가 남은 오더 사이의 틈과, 정비 하나의 정지 시간(정비 표준 작업)이 그 틈에 들어가는지를
-  돌려주게 넓히고(tools.py의 read_deadlines), 지시 · 결과 칸 · 맞는 답에 보전팀장 몫 두 칸을 더한다. 정비 요청을 거는 도구는 두지 않는다.
+  돌려주게 넓히고(tools.py의 read_deadlines), 지시 · 결과 칸 · 답안지에 보전팀장 몫 두 칸을 더한다. 정비 요청을 거는 도구는 두지 않는다.
   값을 쓸 기준 · 결과 칸 코드(result.py) · 설정은 통합반 강사 판 그대로다.
 바꿀 글은 통합반 강사 판에 꼭 정해진 수만큼 있어야 하고, 아니면 멈춘다(통합반 판이 바뀌면 여기를 함께 맞춘다).
 """
@@ -31,7 +31,7 @@ CAUSE_EDITS = {
          '설비마다 식히는 방식이 달라 같은 증상이 다른 설비의 고장 유형도 가리킬 수 있으니, 설비로 먼저 좁힌다. 그 고장 유형을 일으키는 원인 후보를 모두 그래프에서 읽는다.', 1),
     ],
 }
-# 8호기 경보의 맞는 답 — 운전팀 메모(new_unit/operations_memo.md 6 · 7행)와 HX-45.3(new_unit/hx45_heat_exchanger_manual.md 20 · 21행).
+# 8호기 경보의 답안지 — 운전팀 메모(new_unit/operations_memo.md 6 · 7행)와 HX-45.3(new_unit/hx45_heat_exchanger_manual.md 20 · 21행).
 # 경보 6은 덧붙임 ZIP을 풀어 넣고 python run.py add-unit으로 data/alarms.csv에 더한 뒤에 돌린다.
 # 그 밤 값으로는 냉각수 밸브인지 스트레이너인지 가를 수 없어(둘 다 유량 부족의 까닭 — 20행), 무엇부터 확인에 둘을 적는다(1호기 경보 3과 같은 원칙 — 흐름 VS Code 1 4단계).
 CAUSE_ROW = ('6,냉각수 유량 부족(냉각수 유량 12 L/min 미만 · 출구 유온 52 ℃ 초과 — 유량이 정상이 아니라 플레이트 스케일은 아님),'
@@ -138,7 +138,7 @@ HANDOVER_CELLS = {'4': ('SOP-COOL-14 쿨러 핀 세척 — 당장 할 조치로 
                         '11월 24일 08:00(지금 오더 MO-1123-07 납기)부터 12:00(다음 오더 MO-1124-02 계획 시작)까지 4시간 — 핀 세척 정지 3시간이 들어감'
                         '(그 뒤 20:00~21:00 틈은 1시간이라 모자람)',
                         ' · 보전팀장 data/manuals/hm8_manual.md:70 · 72 · 정지 시간 data/business/task_standards.csv:2 · 틈 data/business/orders.csv:10 · 14 · 15')}
-SOURCE = '맞는 답을 가져온 곳'
+SOURCE = '답을 가져온 곳'
 
 
 def edited(text, edits, where):
@@ -156,7 +156,7 @@ def csv_text(rows):
 
 
 def handover_expected(text):
-    """통합반 맞는 답 표에 보전팀장 두 칸을 「맞는 답을 가져온 곳」 앞에 끼우고, 오늘 밤 경보 줄만 채운다. 나머지 칸 · 줄은 그대로다."""
+    """통합반 답안지에 보전팀장 두 칸을 「답을 가져온 곳」 앞에 끼우고, 오늘 밤 경보 줄만 채운다. 나머지 칸 · 줄은 그대로다."""
     rows = list(csv.reader(io.StringIO(text)))
     if csv_text(rows) != text:
         raise ValueError('reference/session5_handover/expected.csv를 표로 읽고 다시 쓰면 글이 달라집니다 — 따옴표 꼴을 다시 봅니다.')

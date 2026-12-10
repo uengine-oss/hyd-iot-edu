@@ -39,7 +39,7 @@
                                 그 이름과 한 줄 설명을 「## 결과의 형식」으로 지시 뒤에 붙여 보낸다(모델은 파일을 읽지 못한다).
     app/features/agent.json     설정 — {"max_turns": 10}. max_turns(걸음 한도) = 한 경보에서 모델을 부르는 횟수의 한도(종료 조건 가운데 「한도에 닿았을 때」).
                                 한 걸음 = 모델 한 번 + 그 답에서 요청한 도구 실행. _로 시작하는 이름은 사람이 읽는 메모로 본다.
-    app/features/expected.csv   (있으면) 맞는 답 표 — 첫 열이 경보 번호이고, 나머지 열을 결과 화면에서 결론 옆에 나란히 보인다. # 줄은 건너뛴다.
+    app/features/expected.csv   (있으면) 답안지 — 첫 열이 경보 번호이고, 나머지 열을 결과 화면에서 결론 옆에 나란히 보인다. # 줄은 건너뛴다.
     app/features/result.py      (있으면) 결과를 정해 둔 형식에 담는 학생 코드 — make_result(answer, tool_runs)가 {이름: 값}을 돌려준다.
                                 answer = 모델의 마지막 답 글(답 전체를 감싼 ```json … ``` 울타리 하나는 벗겨 넘긴다),
                                 tool_runs = [{"step", "tool", "arguments", "status", "result", "seconds"}]
@@ -55,7 +55,7 @@
                                 received(모델이 쓴 글 · 요청한 도구와 넣은 값) · tool_runs(도구 · 넣은 값 · 돌려준 결과 · 상태 · 걸린 초) ·
                                 tokens(입력 · 출력 · 그 가운데 생각한 몫 — 중계가 주면) · model_seconds · request_key(그 걸음의 답 기록 열쇠).
                                 그리고 final_answer · stopped(멈춘 까닭) · totals(모델 · 도구 호출 수, 토큰 합, 초). request.answers = model(LLM에 보냄) · kept(답 기록).
-    output/result.html          결과 화면(app/ui/agent_page.py가 그린다) — 경보마다 결론과 맞는 답 나란히, 경보마다 걸음 줄 나란히, 실행 기록 · 지시 · 도구 목록(접음).
+    output/result.html          결과 화면(app/ui/agent_page.py가 그린다) — 경보마다 결론과 답안지 나란히, 경보마다 걸음 줄 나란히, 실행 기록 · 지시 · 도구 목록(접음).
     output/model_responses/<요청 열쇠>.json
                                 LLM에 보낸 걸음마다 받은 답 하나(답 기록). 요청 열쇠 = 그 걸음에 보낸 대화 · 도구 목록 · 답 길이 상한의 해시이고,
                                 같은 열쇠는 마지막에 받은 답으로 덮어쓴다. 어느 모델의 답인지 · 받은 시각 · 걸린 초 · 그 답을 받은 명령을 함께 적고, 키는 남기지 않는다.
@@ -68,7 +68,7 @@
     - 답 기록이 하나도 없으면 키를 넣는 법을 알리고 멈춘다(종료 코드 2).
 
 멈추는 때(조용히 넘기지 않는다)
-    - 도구 · 지시 · 설정 · 경보 · 맞는 답 표를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
+    - 도구 · 지시 · 설정 · 경보 · 답안지를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
     - 모델이 목록에 없는 도구를 요청하면 실행하지 않고 그 사실을 결과로 돌려준다. 넣은 값의 꼴이 틀리거나 도구가 예외를 내면 프로그램을 멈추지 않고
       그 오류를 결과로 돌려준다. 셋 다 실행 기록에 상태(blocked · bad_arguments · error)로 남고 터미널 줄에도 보인다.
     - 모델의 답이 한 번의 답 길이 한도(MAX_TOKENS — 생각하는 몫까지 센다)에 닿아 잘리면(finish_reason length), 잘린 답과 도구 요청을 쓰지 않고
@@ -381,7 +381,7 @@ def load_tools():
     return {s['function']['name']: functions[s['function']['name']] for s in specs}, specs
 
 
-# ───────────── 지시 · 설정 · 경보 · 맞는 답 ─────────────
+# ───────────── 지시 · 설정 · 경보 · 답안지 ─────────────
 def read_text(key):
     if not path(key).is_file():
         raise Stop(f'{FILES[key]}{josa(FILES[key], "이가")} 없습니다 — 받은 ZIP의 빈 파일을 지우지 않습니다.')
@@ -474,14 +474,14 @@ def load_alarms():
 
 
 def load_expected():
-    """경보 번호 → (맞는 답 {열 이름: 값}, 파일:줄). 파일이 없거나 비었으면 빈 dict(맞는 답 없이 돈다 — 결과 화면이 그렇다고 알린다)."""
+    """경보 번호 → (답안지 한 줄 {열 이름: 값}, 파일:줄). 파일이 없거나 비었으면 빈 dict(답안지 없이 돈다 — 결과 화면이 그렇다고 알린다)."""
     columns, rows = read_rows('expected')
     if not columns:
         return {}
     key, out = columns[0], {}
     for line, row in rows:
         if row[key] in out:
-            raise Stop(f'{out[row[key]][1]} · {line} — 경보 번호 {row[key]}의 맞는 답이 두 줄입니다.')
+            raise Stop(f'{out[row[key]][1]} · {line} — 경보 번호 {row[key]}의 답이 답안지에 두 줄입니다.')
         out[row[key]] = ({k: v for k, v in row.items() if k != key}, f'{FILES["expected"]}:{line}')
     return out
 

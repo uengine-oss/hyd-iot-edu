@@ -2,7 +2,7 @@
 
 순수 HTML · CSS · 작은 바닐라 JS만 쓴다(서버 · 설치 없음 — 글꼴만 웹 글꼴을 받고, 못 받으면 운영체제 글꼴로 그린다). 모양은 app/ui/theme.py(모든 랩이 함께 쓰는 한 벌,
 모든 랩이 함께 쓰는 한 벌)이고, 이 화면에만 있는 부품(걸음 상자 · 실행 기록 글 상자) 모양만 아래에 더한다. 맨 위 띠에 돌린 경보가 어떻게 끝났는지,
-그 아래 경보마다 결론과 맞는 답을 나란히, 경보마다 걸음 줄을 나란히 두고, 실행 기록 · 지시 · 도구 목록은 접어 둔다. 화면으로 나가는 글은 모두 lab_agent.hide를 지나
+그 아래 경보마다 결론과 답안지를 나란히, 경보마다 걸음 줄을 나란히 두고, 실행 기록 · 지시 · 도구 목록은 접어 둔다. 화면으로 나가는 글은 모두 lab_agent.hide를 지나
 키와 절대 경로가 가려진다.
 """
 from datetime import datetime
@@ -139,7 +139,7 @@ def stop_badge(trace):
 
 
 def lead(traces, notes):
-    """맨 위 띠: 돌린 경보가 어떻게 끝났는지 한 줄. 맞다 · 틀리다는 가르지 않는다(맞는 답과의 견줌은 학생이 눈으로). 도구 오류나 결과 형식 알림이 있으면
+    """맨 위 띠: 돌린 경보가 어떻게 끝났는지 한 줄. 맞다 · 틀리다는 가르지 않는다(답안지로 채점하는 일은 학생이 눈으로). 도구 오류나 결과 형식 알림이 있으면
     끝까지 답했어도 초록으로 두지 않는다 — 한눈에 보는 자리가 아래 빨간 글과 반대로 말하지 않게."""
     n = len(traces)
     counts = {r: sum(t['stopped']['reason'] == r for t in traces) for r in STOP_LABEL}
@@ -155,7 +155,7 @@ def lead(traces, notes):
         tone, text = 'ok', (f'{n}건 모두 에이전트가 도구 요청 없이 답을 내고 끝냈어요' if n > 1 else '에이전트가 도구 요청 없이 답을 내고 끝냈어요')
     ink, bg = TONE[tone]
     return (f'<div class="lead" style="color:{ink};background:{bg}">{e(text)}'
-            '<p>결론 옆에 미리 정해 둔 맞는 답을 두었어요. 글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p></div>')
+            '<p>결론 옆에 미리 적어 둔 답안지를 두었어요. 글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p></div>')
 
 
 def answer_object(text):
@@ -192,15 +192,15 @@ def pairs_html(cells):
 
 
 def conclusion_block(trace, expected):
-    """경보 한 건의 끝: 결과의 형식이 있으면 이름마다 에이전트 결과와 맞는 답을 한 표에 나란히 두고(모델의 답 그대로는 접어 둔다),
-    없으면 에이전트의 결론과 맞는 답을 나란히 둔다. 같은 답을 두 번 늘어놓지 않는다."""
+    """경보 한 건의 끝: 결과의 형식이 있으면 이름마다 에이전트 결과와 답안지를 한 표에 나란히 두고(모델의 답 그대로는 접어 둔다),
+    없으면 에이전트의 결론과 답안지를 나란히 둔다. 같은 답을 두 번 늘어놓지 않는다."""
     result, cells, where = trace.get('result'), *(expected or ({}, ''))
     if expected:
         missing = ''
     elif from_file(trace):
-        missing = f'<p class="note">{e(FILES["expected"])}에 이 경보의 맞는 답이 아직 없습니다.</p>'
+        missing = f'<p class="note">{e(FILES["expected"])}에 이 경보의 답이 아직 없습니다.</p>'
     else:
-        missing = '<p class="note">기록에 없는 때라 미리 정해 둔 맞는 답이 없습니다.</p>'
+        missing = '<p class="note">기록에 없는 때라 답안지에 이 경보의 답이 없습니다.</p>'
     if trace['final_answer']:
         answer = answer_object(trace['final_answer'])
         left = pairs_html(answer) if answer else prose(trace['final_answer'])
@@ -213,15 +213,15 @@ def conclusion_block(trace, expected):
         fields = result['fields'] or list(result['values'])
         rows = ''.join(f'<tr><td class="slot">{e(f)}</td><td class="third">{value_html(result["values"].get(f, ""))}</td>'
                        f'<td class="third text">{e(cells.get(f, ""))}</td></tr>' for f in fields)
-        rest = {k: v for k, v in cells.items() if k not in fields and v != ''}     # 형식 밖의 맞는 답 열(맞는 답을 가져온 곳 같은 것)
-        body = (f'{problems}<div class="grid"><table><thead><tr><th>담은 것</th><th>에이전트 결과</th><th>맞는 답</th></tr></thead>'
+        rest = {k: v for k, v in cells.items() if k not in fields and v != ''}     # 형식 밖의 답안지 열(답을 가져온 곳 같은 것)
+        body = (f'{problems}<div class="grid"><table><thead><tr><th>담은 것</th><th>에이전트 결과</th><th>답안지</th></tr></thead>'
                 f'<tbody>{rows}</tbody></table></div>{missing}'
                 + ''.join(f'<p class="note"><b>{e(k)}</b> {e(v)}</p>' for k, v in rest.items())
-                + (f'<p class="note">맞는 답 표 {e(where)}</p>' if where else '')
+                + (f'<p class="note">답안지 {e(where)}</p>' if where else '')
                 + f'<details><summary>모델의 마지막 답 그대로</summary><pre>{e(trace["final_answer"])}</pre></details>')
     else:
-        right = (pairs_html(cells) + f'<p class="note">맞는 답 표 {e(where)}</p>') if expected else missing
-        body = (f'{problems}<table><thead><tr><th>에이전트의 결론</th><th>맞는 답</th></tr></thead>'
+        right = (pairs_html(cells) + f'<p class="note">답안지 {e(where)}</p>') if expected else missing
+        body = (f'{problems}<table><thead><tr><th>에이전트의 결론</th><th>답안지</th></tr></thead>'
                 f'<tbody><tr><td class="half wide">{left}</td><td class="half narrow">{right}</td></tr></tbody></table>')
     return f'<div class="card"><h3>{e(run_title(trace))}{stop_badge(trace)}</h3>{body}</div>'
 
@@ -337,7 +337,7 @@ def page(traces, setup, conf, expected, notes):
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD
             + f'<title>에이전트 실행 결과</title><style>{CSS}</style></head><body><main><h1>에이전트 실행 결과</h1><p class="sub">{sub}</p>'
             + stops + lead(traces, notes)
-            + f'<h2>결론과 맞는 답</h2>{finals}'
+            + f'<h2>결론과 답안지</h2>{finals}'
             + '<h2>걸음 줄 — 걸음마다 요청한 도구 호출</h2><p class="note">에이전트 루프의 한 걸음은 모델을 한 번 부르고, 모델이 요청한 도구를 실행한 것입니다. '
               f'걸음마다 부른 도구와 그 도구에 넣은 값이 보입니다.</p>{steps_grid(traces)}'
             + '<h2>실행 기록<button class="all" type="button">모두 펼치기</button></h2><p class="note">걸음마다 모델에게 보낸 것과 받은 것, 도구가 돌려준 결과입니다.</p>'
