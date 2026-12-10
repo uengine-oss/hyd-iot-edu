@@ -148,6 +148,9 @@ def 까닭요지(table, notes):
                 raise 멈춤(f'{table}:{n["line"]}: 구간 {name}에 「> {k}: …」 줄이 없음 — 대본 없이 만드는 흐름 HTML은 작업자가 쓴 까닭 · 요지를 싣는다')
 
 
+ENV_COPY = re.compile(r'(?:Copy-Item|cp|copy)\s+\.env\.example\s+\.env')   # 키 넣는 장면에서 터미널로 .env를 만드는 명령
+
+
 def 시험(folder):
     """시험 기록 → {('부탁', 절, n): …, ('명령', 절, 글): [출력 …], ('Browser', 절): [쿼리 …], ('질문', 절, 번호): 항목}."""
     folder = Path(folder)
@@ -188,6 +191,8 @@ def 시험(folder):
             last = {'출력': x.get('출력', []), '끝 코드': x.get('끝 코드'), '뒤': [],
                     '화면': (folder / shot).read_text(encoding='utf-8') if shot else None}
             idx[('명령', sec, x['명령'])].append(last)
+        elif '키' in x:   # 키 한 줄 넣기(시험은 fill_lab_env.sh로 .env를 만들어 채운다 — 단계표의 .env 복사 명령이 이 걸음에 짝지어진다)
+            idx[('키', sec)].append({'글': x['키']})
         elif 'Browser' in x:
             idx[('Browser', sec)] += x['Browser']
         elif '질문 쿼리' in x and '질문' in x['질문 쿼리']:
@@ -411,6 +416,14 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
             k = ('명령', sec, c)
             got, i = idx.get(k, []), used[k]
             used[k] += 1
+            if not got and ENV_COPY.fullmatch(c):   # 키 넣는 장면의 .env 복사 — 시험은 같은 일을 키 걸음으로 했다(그 걸음이 없으면 아래에서 멈춘다)
+                keys, j = idx.get(('키', sec), []), used[('키', sec)]
+                if j < len(keys):
+                    used[('키', sec)] += 1
+                    parts.append(행('터미널', f'<pre class="term">&gt; {html.escape(c)}</pre>') if final else
+                                 행('시험 때 터미널', f'<div class="sub">&gt; {html.escape(c)} — 시험 때는 {html.escape(keys[j]["글"])}</div>'))
+                    화면들['last'] = None
+                    continue
             if i >= len(got) and 화면들.get('즉석') == sec:
                 parts.append(행('터미널', f'<pre class="term">&gt; {html.escape(c)}</pre>') if final else
                              행('시험 때 터미널', f'<div class="sub">&gt; {html.escape(c)} — 시험 때는 돌리지 않았다(이 단계의 즉석 부탁을 녹화에서 보낸 뒤에 친다)</div>'))
@@ -847,10 +860,27 @@ def 자가시험():
                     and '시험 때는 보내지 않았다' in base0)
                    or print(f'㉑ 실패: 시험 때 글 {smark in doc} · 답 {amark in doc} · 다름 {doc.count("지금 글과 다름")}곳 · '
                             f'보내지 않았다 {"시험 때는 보내지 않았다" in doc} · 바탕의 보내지 않았다 {"시험 때는 보내지 않았다" in base0}') or 0)
+            # ㉒ 키 넣는 장면의 .env 복사 명령은 시험 기록의 그 절 키 걸음에 짝지어 실리고, 키 걸음이 없는 기록이면 멈춘다
+            add = '| 1 | 10-1 | | | 명령 | 「python run.py build」 | |'   # 즉석 부탁이 없는 절 — 즉석 절이면 「시험 때 돌리지 않았다」 길로 지나간다
+            assert s.count(add) == 1
+            keyrow = '| 1 | 10-1 | | | 명령 | 「Copy-Item .env.example .env」 | |'
+            (e1 / '단계표.md').write_text(s.replace(add, keyrow + '\n' + add, 1), encoding='utf-8', newline='')
+            t22, kmark = tmp / 't22', 'ZZ키걸음글ZZ'
+            shutil.copytree(trial, t22)
+            rec = json.loads((t22 / 'record.json').read_text(encoding='utf-8'))
+            rec.insert(0, {'단계': '10', '키': kmark})
+            (t22 / 'record.json').write_text(json.dumps(rec, ensure_ascii=False), encoding='utf-8')
+            doc = 만들기(tmp / 'u.html', [(e1, t22)], {}, None, '자가시험')
+            ok += ('Copy-Item .env.example .env' in doc and kmark in doc) or print('㉒ 실패: .env 복사 명령이 키 걸음에 짝지어 실리지 않음') or 0
+            try:
+                만들기(tmp / 'v.html', [(e1, trial)], {}, None, '자가시험')
+                print('㉒ 실패: 키 걸음이 없는 기록에서 .env 복사 명령을 지나침')
+            except 멈춤 as e:
+                ok += 'Copy-Item' in str(e)
     finally:
         shutil.rmtree(e1, ignore_errors=True)
-    print(f'자가시험 {ok}/20 통과')
-    return ok == 20
+    print(f'자가시험 {ok}/22 통과')
+    return ok == 22
 
 
 def main(argv):
