@@ -54,7 +54,7 @@ Codex 답은 보낼 때마다 다르고, 학생의 Codex도 강사와 다르게 
 
 ### 서버(세션마다, PowerShell, 저장소 루트)
 
-Git Bash에서 띄우면 Codex가 `CODEX_HOME ... does not exist`로 실패한다. 토큰 파일은 절대 경로로 준다. `CODEX_HOME`에는 학생 역 계정의 값(「코딩랩」)을 둔다 — 없으면 기본 설정으로 떠서 모델이 「Custom High」로 보인다. `PSExecutionPolicyPreference=Bypass`는 이 서버와 그 터미널에만 걸리고 PC 정책은 바꾸지 않으며, 없으면 녹화 터미널에 `PSReadLine` 경고가 뜬다(그때는 PC 정책을 낮추지 않고 이 값으로 서버를 다시 켜고, 새 터미널에서 실습 명령이 도는지까지 본다). `BROWSER`를 지워야 `python run.py`가 결과 화면을 따로 띄우지 않는다 — 그래서 녹화 터미널 명령은 학생과 같은 글자로 치고 `--no-open`을 붙이지 않는다.
+Git Bash에서 띄우면 Codex가 `CODEX_HOME ... does not exist`로 실패한다. 토큰 파일은 절대 경로로 준다. `CODEX_HOME`에는 학생 역 계정의 값(「코딩랩」)을 둔다 — 없으면 기본 설정으로 떠서 모델이 「Custom High」로 보인다. `PSExecutionPolicyPreference=Bypass`는 이 서버와 그 터미널에만 걸리고 PC 정책은 바꾸지 않으며, 없으면 녹화 터미널에 `PSReadLine` 경고가 뜬다(그때는 PC 정책을 낮추지 않고 이 값으로 서버를 다시 켜고, 새 터미널에서 실습 명령이 도는지까지 본다). 녹화 터미널의 `python run.py`가 화면(결과 화면 · 랩 DB 명령의 Neo4j Browser)을 따로 띄우지 않게 서버를 띄울 때 `BROWSER`를 지우고, 녹화 프로필 설정(`config.json`의 `terminal.integrated.env.windows`)이 터미널의 `BROWSER`를 아무것도 하지 않는 명령으로 둔다 — 웹 VS Code 서버는 통합 터미널에 자기 도우미를 `BROWSER`로 넣어, 지운 것만으로는 `python run.py db`가 Neo4j Browser를 녹화 브라우저 셋째 페이지로 열었다(4회차 리허설). 그래서 녹화 터미널 명령은 학생과 같은 글자로 치고 `--no-open`을 붙이지 않는다.
 
 ```powershell
 $codexHome = '<학생 역 CODEX_HOME>'

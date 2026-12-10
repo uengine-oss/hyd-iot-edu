@@ -498,7 +498,7 @@ export async function askAlong(c, ctx, ask, pairs, send) {
  let done = '', n = 0; const t0 = Date.now();
  for (const [phrase, piece, act] of pairs) {
   await atPhrase(ctx, phrase);
-  if (act) { await act(c, ctx); await guard(); continue; }   // 쓰는 사이의 조작(위 짝 설명) — 글은 넣지 않는다
+  if (act) { await act(c, ctx); continue; }   // 쓰는 사이의 조작(위 짝 설명) — 글은 넣지 않는다. 초점은 다음 조각을 넣기 직전에 본다(파일을 여는 조작 뒤에는 초점이 편집기다 — 그 뒤 「Codex 입력칸 누르기」 조작이 돌려놓는다)
   ctx.commitAt = 0; ctx.commitMark = null; await guard();
   const r0 = ctx.silent ? ctx.rec() : null;
   await c.typeFast(piece, guard); done += piece;
