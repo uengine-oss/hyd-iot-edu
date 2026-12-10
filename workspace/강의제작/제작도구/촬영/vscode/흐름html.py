@@ -606,15 +606,25 @@ def 만들기(out, eps, takes, codex, title, scripts=None, 그림밖=False):
 def 그림밖으로(out, doc):
     """「--그림밖」 — HTML 안의 그림(data:image — 사진 편의 화면 사진 · 찍힌 화면 · 그림 화면)을 <출력 이름>_그림/ 폴더의 JPEG(가로 1600점까지)로 꺼내 상대 주소로
     가리킨다. 데스크톱 앱의 브라우저는 600KB쯤 넘는 HTML을 열지 못해서다(검사/대본전후html.py 「그림밖」과 같은 까닭 · 같은 폴더 이름 — 4회차 포털 사진 28장을
-    넣은 HTML이 5MB였다). 만들 때마다 그 폴더의 옛 JPEG를 지운다. 결과 화면 틀(iframe srcdoc)은 글이라 그대로 둔다. 보낼 때는 HTML과 그 폴더를 함께 둔다."""
+    넣은 HTML이 5MB였다). 결과 화면 틀(iframe srcdoc — 결과 화면 하나가 100KB쯤이라 5회차 VS Code 한 편의 다섯 장만으로 600KB를 넘었다)도
+    같은 폴더의 `screenNNNN.html`(주소에 한글이 섞이지 않게)로 꺼내 iframe src로 가리킨다. 만들 때마다 그 폴더의 옛 JPEG · 화면 HTML을 지운다. 보낼 때는 HTML과 그 폴더를 함께 둔다."""
     from urllib.parse import quote
     out = Path(out)
     folder = out.parent / f'{out.stem}_그림'
     if folder.exists():
-        for f in folder.glob('*.jpg'):
+        for f in [*folder.glob('*.jpg'), *folder.glob('screen*.html')]:
             f.unlink()
     folder.mkdir(parents=True, exist_ok=True)
-    seen, n = {}, [0]
+    seen, n, pages = {}, [0], {}
+
+    def 화면꺼냄(m):
+        page = html.unescape(m.group(1))
+        if page not in pages:
+            pages[page] = f'screen{len(pages) + 1:04d}.html'
+            (folder / pages[page]).write_bytes(page.encode('utf-8'))
+        return f'<iframe class="shot" sandbox="allow-scripts" src="{quote(folder.name)}/{pages[page]}"></iframe>'
+
+    doc = re.sub(r'<iframe class="shot" sandbox="allow-scripts" srcdoc="([^"]*)"></iframe>', 화면꺼냄, doc)
 
     def 꺼냄(m):
         key = m.group(2)
