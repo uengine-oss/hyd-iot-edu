@@ -1,7 +1,7 @@
 {
   "_": "값을 쓸 기준 — 값 도구(compare_evidence)와 판단 기능 도구가 읽는다",
   "good_quality": "good",
-  "_good_quality": "값 기록의 quality 칸이 이 표시인 값만 쓴다",
+  "_good_quality": "계측값 기록의 quality 칸이 이 표시인 값만 쓴다",
   "min_good_values": 4,
   "_min_good_values": "값이 5초마다 들어오니 가장 짧은 30초 구간에는 7개쯤 든다. 품질이 나쁜 값을 빼고 그 절반을 넘는 4개는 남아야 평균을 믿고 견준다"
 }

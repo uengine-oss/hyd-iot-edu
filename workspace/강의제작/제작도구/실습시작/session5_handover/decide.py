@@ -1,17 +1,17 @@
 """판단 기능 — 3회차에 만든 것. 경보 상황 하나를 넣으면 조치 후보마다 지금 해도 되는지(판정)를 결정표로 내고, 해도 되는 후보(허용 · 감점)는
-견줄 성과 표대로 잃는 돈이 적은 차례로 줄 세운다. 미리 만들어 둔 코드 — 고치지 않는다. 같은 사실을 넣으면 누가 언제 돌려도 같은 답이 나온다.
+견줄 성과 표대로 잃는 돈이 적은 차례로 줄 세운다. 미리 만들어 둔 코드 — 고치지 않는다. 같은 입력 데이터를 넣으면 누가 언제 돌려도 같은 답이 나온다.
 
     from data.judge import decide
     answer = decide.decide(situation)
 
-판단에 넣을 사실(situation의 이름마다 — 하나라도 없거나 비면 판단하지 않고 무엇이 없는지 알리며 멈춘다)
+판단에 넣을 입력 데이터(situation의 이름마다 — 하나라도 없거나 비면 판단하지 않고 무엇이 없는지 알리며 멈춘다)
 - 설비코드: 판단할 설비(예: HYD-01)
 - 후보: 당장 할 수 있는 조치 후보 목록 — [{'조치': SOP 번호, '조치_종류': '원격 조치' 또는 '정비 요청'}, …]
 - 운전_모드: 그 시각 설비의 운전 모드 — '원격 자동' · '원격 수동' · '현장 제어' 가운데 하나
 - 팬100_연속_시간: 그 시각까지 팬을 100 %로 이어서 돌린 시간(h)
 - 지금_설정: 그 시각의 설정 — {'팬_속도': %, '펌프_부하': %}
 - 쿨러_상태: 그 시각의 쿨러 상태(1이 깨끗한 쿨러, 작을수록 막힘)
-- 주변_온도: 그 시각 쿨러 둘레 공기의 온도(℃) — 쿨러가 든 캐비닛의 온도(값 기록의 TS4)다. 예상 유온은 이 온도에서 출발해 셈한다
+- 주변_온도: 그 시각 쿨러 둘레 공기의 온도(℃) — 쿨러가 든 캐비닛의 온도(계측값 기록의 TS4)다. 예상 유온은 이 온도에서 출발해 계산한다
 - 시간당_생산량: 지금 돌고 있는 생산 오더를 펌프 부하 90 %로 돌릴 때 한 시간에 만드는 개수
 - 납기까지_시간: 그 시각부터 지금 돌고 있는 생산 오더의 납기까지 남은 시간(h). 부하를 줄이는 조치는 그 오더를 마칠 때까지 줄인 채 둔다고 보고,
   못 만드는 개수를 이 시간으로 센다
@@ -19,7 +19,7 @@
 내는 것(dict)
 - 후보마다_판정: 후보 하나에 [{'조치', '조치_종류', '예상_유온'(℃ — 그 조치의 설정을 그대로 두면 닿는 유온), '판정'(허용 · 제외 · 감점 · 판정할 수 없음),
   '감점액'(원), '맞은_규칙'(['결정 이름 규칙 번호', …]), '근거_문장'(맞은 규칙의 매뉴얼 문장), '까닭'}] — 판정은 judge.py가 낸 그대로다
-- 순위: 허용 · 감점인 후보를 잃는 돈이 적은 차례로 — [{'순위', '조치', '판정', '잃는_돈'(원), '셈'([{'성과', '양', '환산값', '원'}, …] — 감점도 한 줄),
+- 순위: 허용 · 감점인 후보를 잃는 돈이 적은 차례로 — [{'순위', '조치', '판정', '잃는_돈'(원), '계산'([{'성과', '양', '환산값', '원'}, …] — 감점도 한 줄),
   '따로_볼_것'(원으로 바꾸지 않은 성과와, 예상 유온이 55 ℃ 이상이라 경보 해제에 실패할 수 있다는 표시)}]
 - 남은_후보: 허용 · 감점인 후보가 하나도 없으면 그렇다는 한 줄(있으면 빈 글)
 - 지금_설정_그대로면: 아무 조치도 하지 않을 때 유온이 닿는 곳(℃)
@@ -38,13 +38,13 @@ from . import tables as T
 
 HERE = Path(__file__).resolve().parent
 RECOVERY = 55      # 매뉴얼 8.6 — 조치 뒤 예측 유온이 이 값 이상이면 경보 해제에 실패할 수 있다(3회차 판단 기능과 같은 값)
-MEASURE_COLS = ['성과', 'BSC_관점', '셈', '환산값', '까닭']
+MEASURE_COLS = ['성과', 'BSC_관점', '계산', '환산값', '까닭']
 NEEDED = ('설비코드', '후보', '운전_모드', '팬100_연속_시간', '지금_설정', '쿨러_상태', '주변_온도', '시간당_생산량', '납기까지_시간')
 WON = re.compile(r'\s*원\s*(/\s*\S+)?\s*$')
 
 
 class CannotDecide(Exception):
-    """판단에 넣을 사실이나 이 폴더의 표가 모자라 판단하지 않았다 — 무엇이 모자란지 쉬운 말로."""
+    """판단에 넣을 입력 데이터나 이 폴더의 표가 모자라 판단하지 않았다 — 무엇이 모자란지 쉬운 말로."""
 
 
 def _number(text):
@@ -53,10 +53,10 @@ def _number(text):
 
 def _check(situation):
     if not isinstance(situation, dict):
-        raise CannotDecide('판단에 넣을 사실은 {이름: 값} 꼴이어야 합니다.')
+        raise CannotDecide('판단에 넣을 입력 데이터는 {이름: 값} 꼴이어야 합니다.')
     missing = [k for k in NEEDED if situation.get(k) in (None, '', [], {})]
     if missing:
-        raise CannotDecide('판단에 넣을 사실이 없거나 비어 있어 판단하지 않았습니다: ' + ', '.join(missing))
+        raise CannotDecide('판단에 넣을 입력 데이터가 없거나 비어 있어 판단하지 않았습니다: ' + ', '.join(missing))
     bad = [c for c in situation['후보'] if not isinstance(c, dict) or not c.get('조치') or not c.get('조치_종류')]
     if bad:
         raise CannotDecide(f'후보마다 조치(SOP 번호)와 조치_종류가 있어야 합니다 — {bad[:3]}')
@@ -122,12 +122,12 @@ def decide(situation):
     """경보 상황 하나 → 후보마다 판정과, 해도 되는 후보의 순위(머리 설명의 「내는 것」)."""
     _check(situation)
     decisions, rules = _tables()
-    try:      # 수로 셈하는 값 — 「90」처럼 글로 와도 수로 읽고, 읽을 수 없으면 그 값을 짚어 멈춘다
+    try:      # 수로 계산하는 값 — 「90」처럼 글로 와도 수로 읽고, 읽을 수 없으면 그 값을 짚어 멈춘다
         numbers = {k: float(situation[k]) for k in ('팬100_연속_시간', '쿨러_상태', '주변_온도', '시간당_생산량', '납기까지_시간')}
         now_set = {k: float(situation['지금_설정'][k]) for k in ('팬_속도', '펌프_부하')}
     except (TypeError, ValueError) as why:
         raise CannotDecide(f'수여야 하는 자리에 수가 아닌 값이 있습니다 — {why}')
-    # 3회차 셈(forecast.py · money.py)이 받는 경보 상황의 꼴로 옮긴다. 3회차 셈의 「야간_정비까지_시간」 자리에 납기까지_시간을 넣는다(머리 설명의 납기까지_시간)
+    # 3회차 계산(forecast.py · money.py)이 받는 경보 상황의 꼴로 옮긴다. 3회차 계산의 「야간_정비까지_시간」 자리에 납기까지_시간을 넣는다(머리 설명의 납기까지_시간)
     case = {'설비코드': situation['설비코드'], '지금_설정': now_set, '쿨러_상태': numbers['쿨러_상태'], '주변_온도': numbers['주변_온도'],
             '야간_정비까지_시간': numbers['납기까지_시간']}
     values = {'시간당_생산량': numbers['시간당_생산량']}
@@ -144,9 +144,9 @@ def decide(situation):
         return {'후보마다_판정': judged, '순위': [], '남은_후보': '남은 후보가 없습니다 — 후보가 모두 제외되었거나 판정할 수 없습니다', '지금_설정_그대로면': now}
     settings = FC.settings()
     measures = T.read(HERE / 'compare_measures.csv', MEASURE_COLS)
-    unknown = [f'{T.short(HERE / "compare_measures.csv")}:{line} — 셈 「{r["셈"]}」' for line, r in measures if r['셈'] not in M.CALCS]
+    unknown = [f'{T.short(HERE / "compare_measures.csv")}:{line} — 계산 「{r["계산"]}」' for line, r in measures if r['계산'] not in M.CALCS]
     if unknown:
-        raise CannotDecide('견줄 성과 표에 셀 줄 모르는 셈이 있습니다: ' + ', '.join(unknown) + f' (셀 줄 아는 셈: {", ".join(M.CALCS)})')
+        raise CannotDecide('견줄 성과 표에 이 코드가 할 줄 모르는 계산이 있습니다: ' + ', '.join(unknown) + f' (할 줄 아는 계산: {", ".join(M.CALCS)})')
     ranked = []
     for j in left:
         sop, parts, flags = j['조치'], [], []
@@ -154,20 +154,20 @@ def decide(situation):
             raise CannotDecide(f'{sop}의 설정이 조치별 설정 표(action_settings.csv)에 없어 견줄 수 없습니다.')
         try:
             for _, r in measures:
-                qty = M.amount(r['셈'], sop, case, settings, values, forecast)
+                qty = M.amount(r['계산'], sop, case, settings, values, forecast)
                 if not str(r['환산값']).strip():
-                    flags.append(f'{r["성과"]} {_number(qty)} {M.unit(r["셈"])}')
+                    flags.append(f'{r["성과"]} {_number(qty)} {M.unit(r["계산"])}')
                     continue
                 rate = _rate(r['환산값'], values)
-                sign = 1 if M.loss(r['셈']) else -1
-                parts.append({'성과': r['성과'], '양': f'{_number(qty)} {M.unit(r["셈"])}', '환산값': rate, '원': round(sign * qty * rate)})
+                sign = 1 if M.loss(r['계산']) else -1
+                parts.append({'성과': r['성과'], '양': f'{_number(qty)} {M.unit(r["계산"])}', '환산값': rate, '원': round(sign * qty * rate)})
         except (KeyError, ValueError, TypeError, ZeroDivisionError) as why:
-            raise CannotDecide(f'{sop}의 성과를 셈하지 못했습니다 — {type(why).__name__}: {why}')
+            raise CannotDecide(f'{sop}의 성과를 계산하지 못했습니다 — {type(why).__name__}: {why}')
         penalty = j['감점액']
         parts.append({'성과': '감점(판단 규칙)', '양': '', '환산값': '', '원': round(penalty)})
         if forecast.get(sop, 0) >= RECOVERY:
             flags.append(f'예상 유온 {forecast[sop]} ℃ — 경보 해제에 실패할 수 있다')
-        ranked.append({'조치': sop, '판정': j['판정'], '잃는_돈': sum(p['원'] for p in parts), '셈': parts, '따로_볼_것': flags})
+        ranked.append({'조치': sop, '판정': j['판정'], '잃는_돈': sum(p['원'] for p in parts), '계산': parts, '따로_볼_것': flags})
     ranked.sort(key=lambda x: x['잃는_돈'])
     for i, r in enumerate(ranked, 1):
         r['순위'] = i

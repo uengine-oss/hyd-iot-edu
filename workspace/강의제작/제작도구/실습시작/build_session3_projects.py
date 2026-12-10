@@ -20,6 +20,9 @@ v17 — 견줄 성과 표의 환산값에 천 단위 쉼표를 따옴표 없이 
 v18 ~ v23의 경위는 git 이력. v24 — 실전반 실습 ZIP을 통합반과 같게 하고 덧붙임 자료 · 가이드를 덧붙임 ZIP으로 뺀 판(앞 판은 실전반 실습 ZIP 맨 위에 덧붙임 자료를 처음부터 품었다).
 v25 — 학생이 보는 글의 이름 둘을 과정 전체의 이름으로 맞춘 판(교재기준 4): 06에서 만드는 기능은 「판정 기능」 → 「판단 기능」(실라버스 · 결과 화면 제목 · 5회차와 같게),
 맨 위 후보는 「1등」 → 「1순위」(포털 화면 글자 — 사실표 「같은 말 · 같은 값」). 판정 결과(허용 · 제외 · 감점 · 판정할 수 없음)와 동사 「판정한다」는 그대로다.
+v26 — 2~6회차 대본을 다시 다듬을 때 함께 다듬은 부탁 글(작업 2026-12-11_대본윤문-2-6회차 묶음 3_05 · 3_06의 부탁글_결과.md)을 글자 그대로 넣고,
+06의 「셈」(견줄 성과 표의 셈 칸 · 결과 화면 「셈 내역」 · --set 셈이름 · 제공 코드의 알림 · 가이드)을 대본의 말 「계산」(계산 칸 · 「계산 내역」 · 계산식)으로,
+규칙을 입력 값에 대 보는 일은 대본대로 「맞춰 보다」로 맞춘 판. 말만 바뀐 판이라 Codex 시험은 다시 돌리지 않았다(코딩랩 「부탁 글」).
 """
 from pathlib import Path
 import argparse
@@ -34,8 +37,8 @@ import session3_criteria_lab as CL
 import session3_judge_lab as JL
 from build_session2_projects import same_zip      # 두 반의 실습 ZIP 바이트 견주기 — 2회차와 한 함수
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v25-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v25-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v26-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v26-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 FOLDERS = {module.FOLDER for module in LABS.values()}
 # 덧붙임 자료가 풀리는 랩 맨 위 폴더 — 실습 ZIP에 있으면 공통 단계에 새어 든다(validate가 막는다)

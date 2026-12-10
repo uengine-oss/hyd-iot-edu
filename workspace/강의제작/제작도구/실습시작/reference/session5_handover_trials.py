@@ -169,9 +169,9 @@ def trials(zip_path, out):
     order = [(r['조치'], r['잃는_돈']) for r in tonight['순위']]
     c('오늘 밤 — 순위: 부하 80 %(감점 더해 잃는 돈이 적음) → 부하 70 %, 1순위에 경보 해제 실패 표시', [x for x, _ in order] == ['SOP-COOL-12', 'SOP-COOL-13']
       and any('경보 해제에 실패할 수 있다' in f for f in tonight['순위'][0]['따로_볼_것']), (order, tonight['순위']))
-    facts = seen['4:judge']['넣은_사실']
+    facts = seen['4:judge']['넣은_입력_데이터']
     c('오늘 밤 — 사실을 그 시각 자료에서(설비 상태 02:00 줄 · 납기 08:00까지 5.83시간)', facts['운전_모드'] == '원격 자동' and facts['팬100_연속_시간'] == 30.0
-      and facts['쿨러_상태'] == 0.28 and facts['납기까지_시간'] == 5.83 and '2026-11-24T02:00:00+09:00' in json.dumps(seen['4:judge']['사실을_읽은_곳'], ensure_ascii=False), facts)
+      and facts['쿨러_상태'] == 0.28 and facts['납기까지_시간'] == 5.83 and '2026-11-24T02:00:00+09:00' in json.dumps(seen['4:judge']['입력_데이터를_읽은_곳'], ensure_ascii=False), facts)
     ev4 = {e: seen[f'4:{e}']['result'] for e in EVIDENCE}
     c('오늘 밤 — 원인은 핀 오염(냉각 효율 낮음 · 팬 진동 정상 흔적이 있다, 나머지 흔적이 없다)',
       ev4 == {EVIDENCE[0]: '흔적이 있다', EVIDENCE[1]: '흔적이 있다', EVIDENCE[2]: '흔적이 없다', EVIDENCE[3]: '흔적이 없다'}, ev4)
@@ -205,16 +205,16 @@ def trials(zip_path, out):
     c('납기 — 남은 오더가 없으면 빈 결과가 아니라 없다고', seen['none:deadlines']['orders'] == [] and '없습니다' in seen['none:deadlines'].get('note', ''), seen['none:deadlines'])
     h2 = seen['HYD-02:judge']
     c('판단 기능 도구 — 못 모은 사실(설비 상태 기록 없음 · 주변 온도 없음)이 있으면 부르지 않고 알림', '판단_기능을_부르지_않음' in h2 and '판단_기능이_낸_것' not in h2
-      and any('운전_모드' in m for m in h2['못_모은_사실']), h2)
+      and any('운전_모드' in m for m in h2['못_모은_입력_데이터']), h2)
     c('판단 기능 도구 — 시각을 읽지 못하면 알림', 'error' in seen['bad-time:judge'], seen['bad-time:judge'])
     # 강사 판 답안지(reference/session5_handover/expected.csv)에 적은 숫자가 도구가 이 자료에서 실제로 돌려준 값과 같은가 — 자료를 고치면 여기서 어긋남이 보인다
     import csv as _csv
     want = {r['alarm_id']: ' '.join(r.values()) for r in _csv.DictReader((REF / 'expected.csv').open(encoding='utf-8'))}
     j4, j5 = seen['4:judge'], seen['5:judge']
-    nums4 = [seen[f'4:{EVIDENCE[0]}']['average'], seen[f'4:{EVIDENCE[1]}']['average'], seen[f'4:{EVIDENCE[2]}']['average'], j4['넣은_사실']['주변_온도'],
-             j4['넣은_사실']['납기까지_시간']] + [v[s]['예상_유온'] for s in ('SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13')] + [f'{r["잃는_돈"]:,}' for r in tonight['순위']]
-    nums5 = [stale['last_good_measured_at'][11:19], seen[f'5:{EVIDENCE[1]}']['average'], seen[f'5:{EVIDENCE[2]}']['average'], j5['넣은_사실']['주변_온도'],
-             j5['넣은_사실']['납기까지_시간']] + [f'{r["잃는_돈"]:,}' for r in j5['판단_기능이_낸_것']['순위'][1:]]
+    nums4 = [seen[f'4:{EVIDENCE[0]}']['average'], seen[f'4:{EVIDENCE[1]}']['average'], seen[f'4:{EVIDENCE[2]}']['average'], j4['넣은_입력_데이터']['주변_온도'],
+             j4['넣은_입력_데이터']['납기까지_시간']] + [v[s]['예상_유온'] for s in ('SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13')] + [f'{r["잃는_돈"]:,}' for r in tonight['순위']]
+    nums5 = [stale['last_good_measured_at'][11:19], seen[f'5:{EVIDENCE[1]}']['average'], seen[f'5:{EVIDENCE[2]}']['average'], j5['넣은_입력_데이터']['주변_온도'],
+             j5['넣은_입력_데이터']['납기까지_시간']] + [f'{r["잃는_돈"]:,}' for r in j5['판단_기능이_낸_것']['순위'][1:]]
     for no, nums in (('4', nums4), ('5', nums5)):
         lost = [str(n) for n in nums if str(n) not in want[no]]
         c(f'강사 판 답안지 {no}번 줄의 숫자가 도구 결과와 같다', not lost, lost)

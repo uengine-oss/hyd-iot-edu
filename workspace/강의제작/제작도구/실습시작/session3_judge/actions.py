@@ -17,7 +17,7 @@ from app.utils import forecast as FC
 from app.utils import money as M
 
 TITLE = '판단 기능 만들기'
-MEASURE_COLS = ['성과', 'BSC_관점', '셈', '환산값', '까닭']
+MEASURE_COLS = ['성과', 'BSC_관점', '계산', '환산값', '까닭']
 
 
 def block(kind, **values):
@@ -125,7 +125,7 @@ def contract(sop, result):
 
 
 def facts_for(sop, card, case, forecast):
-    """판단 기능에 넘길 입력 값 — 모르는 값(빈 칸 · 셈하지 못한 예상 유온)은 넣지 않는다."""
+    """판단 기능에 넘길 입력 값 — 모르는 값(빈 칸 · 계산하지 못한 예상 유온)은 넣지 않는다."""
     facts = {'조치': sop, '운전_모드': case['운전_모드'], '조치_종류': card.get('조치_종류'), '팬100_연속_시간': case['팬100_연속_시간'],
              '예상_유온': forecast.get(sop)}
     return {k: v for k, v in facts.items() if v not in (None, '')}
@@ -135,7 +135,7 @@ def number_text(q):
     return f'{q:,.0f}' if float(q) == int(q) else f'{q:,.1f}'
 
 
-def amount_text(q, calc):      # 셈이 센 양 — 개 · 원 · 시간은 수에 붙여(267개), ℃ · %는 띄어(6.5 ℃) 쓴다
+def amount_text(q, calc):      # 계산이 센 양 — 개 · 원 · 시간은 수에 붙여(267개), ℃ · %는 띄어(6.5 ℃) 쓴다
     unit = M.unit(calc)
     return f'{number_text(q)}{"" if unit in ("개", "원", "시간") else " "}{unit}'
 
@@ -197,7 +197,7 @@ def show(overrides=None, folder=None):
                      rules_cell(result, rules)])
     blocks.append(block('heading', text='후보마다 판정'))
     blocks.append(block('table', columns=['조치', '후보로 고른 까닭', '예상 유온', '판정', '맞은 규칙 — 근거 문장'], rows=rows,
-                        note=['예상 유온은 그 조치의 설정을 그대로 두면 닿는 평형 유온입니다(설비 모델의 셈).']
+                        note=['예상 유온은 그 조치의 설정을 그대로 두면 닿는 평형 유온입니다(설비 모델의 계산).']
                              + ([f'후보에서 뺀 SOP: {left_out}'] if left_out else [])))
     blocks += compare(case, cards, results, forecast, overrides or {}, folder)
     return blocks
@@ -207,8 +207,8 @@ WON = re.compile(r'\s*원\s*(/\s*\S+)?\s*$')     # 환산값 끝의 「원」 ·
 
 
 def won_value(text, values):
-    """환산값 글 → (수 또는 None, 읽은 꼴을 알릴 말, 셈 글, 셈하지 못한 까닭). 비었으면 (None, '', '', '').
-    수가 아니면 업무 값 이름의 셈으로 읽어 그 경보의 업무 값으로 셈한다(money.rate)."""
+    """환산값 글 → (수 또는 None, 읽은 꼴을 알릴 말, 계산식 글, 계산하지 못한 까닭). 비었으면 (None, '', '', '').
+    수가 아니면 업무 값 이름으로 쓴 계산식으로 읽어 그 경보의 업무 값으로 계산한다(money.rate)."""
     raw = str(text).strip()
     if not raw:
         return None, '', '', ''
@@ -218,11 +218,11 @@ def won_value(text, values):
         said = '' if T.number(raw) == value else f'환산값 「{raw}」 → {number_text(value)}원으로 읽었습니다'
         return value, said, '', ''
     spaced = [key for key in sorted(values, key=len, reverse=True) if '_' in key and key.replace('_', ' ') in bare]
-    for key in spaced:      # 칸 이름을 밑줄 대신 빈칸으로 적은 셈 — 같은 항목으로 읽고 알린다
+    for key in spaced:      # 칸 이름을 밑줄 대신 빈칸으로 적은 계산식 — 같은 항목으로 읽고 알린다
         bare = bare.replace(key.replace('_', ' '), key)
     said = f'환산값의 {", ".join("「" + k.replace("_", " ") + "」" for k in spaced)}{T.josa(spaced[-1], "을를")} 업무 값의 항목 이름으로 읽었습니다' if spaced else ''
     try:
-        return round(M.rate(bare, values)), said, bare.strip(), ''      # 셈은 원 단위로 — 화면의 환산값과 손으로 한 셈이 같은 수가 되게
+        return round(M.rate(bare, values)), said, bare.strip(), ''      # 계산식은 원 단위로 — 화면의 환산값과 손으로 한 계산이 같은 수가 되게
     except ValueError as why:
         return None, '', '', str(why)
 
@@ -243,27 +243,27 @@ def compare(case, cards, results, forecast, overrides, folder=None):
     for line, r in rows:
         at = f'{T.short(path)}:{line}'
         notes += [(at, said) for said in r['_꼴']]      # 따옴표 없이 쉼표를 적어 칸을 이어 읽은 줄 — 어떻게 읽었는지 보인다(조용히 넘기면 환산값이 틀린 채 순위가 선다)
-        if r['셈'] not in M.CALCS:
-            problems.append((at, f'셈 「{r["셈"]}」{T.josa(r["셈"], "을를")} 모릅니다 — 이 코드가 셀 줄 아는 셈: {", ".join(M.CALCS)}'))
+        if r['계산'] not in M.CALCS:
+            problems.append((at, f'계산 「{r["계산"]}」{T.josa(r["계산"], "을를")} 모릅니다 — 이 코드가 할 줄 아는 계산: {", ".join(M.CALCS)}'))
             continue
-        if r['셈'] in counted:      # 같은 양을 두 줄로 세면 그 손해를 후보마다 두 번 더한다
-            problems.append((at, f'셈 「{r["셈"]}」{T.josa(r["셈"], "이가")} {counted[r["셈"]]}에도 있습니다 — 같은 셈은 한 줄로 셉니다'))
+        if r['계산'] in counted:      # 같은 양을 두 줄로 세면 그 손해를 후보마다 두 번 더한다
+            problems.append((at, f'계산 「{r["계산"]}」{T.josa(r["계산"], "이가")} {counted[r["계산"]]}에도 있습니다 — 같은 계산은 한 줄로 셉니다'))
             continue
-        counted[r['셈']] = at
-        given = overrides.get(r['셈'], r['환산값'])
+        counted[r['계산']] = at
+        given = overrides.get(r['계산'], r['환산값'])
         value, said, formula, why = won_value(given, values)
         if str(given).strip() == '':
             other.append(r)
         elif value is None:
-            problems.append((at, f'환산값 「{given}」{T.josa(given, "을를")} 셈하지 못했습니다 — {why}. 환산값 칸에는 셈이 세는 것 1단위에 몇 원인지 수나 업무 값 이름의 셈을 적고, 원으로 바꾸지 않을 성과면 비워 둡니다'))
+            problems.append((at, f'환산값 「{given}」{T.josa(given, "을를")} 계산하지 못했습니다 — {why}. 환산값 칸에는 그 계산이 세는 것 1단위에 몇 원인지 수나 업무 값 이름으로 쓴 계산식을 적고, 원으로 바꾸지 않을 성과면 비워 둡니다'))
         elif value < 0:
-            problems.append((at, f'환산값이 {value:,.0f}원입니다 — 환산값은 1단위가 몇 원어치인지라 0보다 작을 수 없습니다. 잃는 것인지 얻는 것인지는 셈이 정합니다'))
+            problems.append((at, f'환산값이 {value:,.0f}원입니다 — 환산값은 1단위가 몇 원어치인지라 0보다 작을 수 없습니다. 잃는 것인지 얻는 것인지는 계산이 정합니다'))
         else:
             if said:
                 notes.append((at, said))
             money.append(dict(r, 환산값=value, 환산식=formula))
-    unknown = sorted(set(overrides) - {r['셈'] for _, r in rows})
-    problems += [('python run.py --set', f'「{k}」{T.josa(k, "은는")} compare_measures.csv의 셈 칸에 없습니다') for k in unknown]
+    unknown = sorted(set(overrides) - {r['계산'] for _, r in rows})
+    problems += [('python run.py --set', f'「{k}」{T.josa(k, "은는")} compare_measures.csv의 계산 칸에 없습니다') for k in unknown]
     out = [block('heading', text='남은 후보를 원으로 견주기')]
     if problems:      # 셀 수 없는 줄을 빼고 견주면 순위가 틀린 채 선다 — 견주지 않고 그 자리를 보인다
         return out + [block('lead', tone='stop', text=f'견줄 성과 표에 셀 수 없는 줄이 {len(problems)}곳 있어 견주지 않았어요', sub='아래 자리를 고친 뒤 다시 실행합니다'),
@@ -278,28 +278,28 @@ def compare(case, cards, results, forecast, overrides, folder=None):
     for sop in left:
         parts = []
         for r in money:
-            qty = M.amount(r['셈'], sop, case, settings, values, forecast)
-            sign = 1 if M.loss(r['셈']) else -1
+            qty = M.amount(r['계산'], sop, case, settings, values, forecast)
+            sign = 1 if M.loss(r['계산']) else -1
             parts.append(sign * qty * r['환산값'])
-            detail.append([sop, r['성과'], amount_text(qty, r['셈']), f'{number_text(r["환산값"])}원' + (f'({r["환산식"]})' if r['환산식'] else ''),
+            detail.append([sop, r['성과'], amount_text(qty, r['계산']), f'{number_text(r["환산값"])}원' + (f'({r["환산식"]})' if r['환산식'] else ''),
                            f'{sign * qty * r["환산값"]:,.0f}원' + ('' if sign > 0 else ' (얻는 것이라 뺌)')])
         penalty = results[sop]['감점액']
         parts.append(penalty)
         if penalty:      # 감점이 없는 후보는 0원 줄을 늘어놓지 않는다
             detail.append([sop, '감점(판단 규칙)', '', '', f'{penalty:,.0f}원'])
-        flags = [f'{r["성과"]} {amount_text(M.amount(r["셈"], sop, case, settings, values, forecast), r["셈"])}' for r in other]
+        flags = [f'{r["성과"]} {amount_text(M.amount(r["계산"], sop, case, settings, values, forecast), r["계산"])}' for r in other]
         warnings = []
         if forecast.get(sop, 0) >= case['경보_기준_유온']:      # 그 경보의 기준값(경보 상황 자료) — 조치 뒤에도 그 위면 경보가 풀리지 않는다(매뉴얼 8.6)
             warnings.append(f'예상 유온 {forecast[sop]} ℃ — 경보 해제에 실패할 수 있다')
         items.append(dict(name=f'{sop} {cards[sop].get("이름", "")}', values=parts, flags=flags, warnings=warnings))
     items.sort(key=lambda i: sum(i['values']))
     tried = ' · '.join(f'{k}={v}' for k, v in overrides.items())
-    gains = [r['성과'] for r in money if not M.loss(r['셈'])]
+    gains = [r['성과'] for r in money if not M.loss(r['계산'])]
     out.append(block('bars', title='잃는 돈이 적은 차례' + (f' (가정값: {tried})' if tried else ''),
                      parts=[r['성과'] for r in money] + ['감점'], items=items,
                      note='막대는 후보마다 잃는 돈이고, 짧을수록 위에 옵니다. 노란 표시는 원으로 바꾸지 않고 따로 보는 성과, 빨간 표시는 그 조치 뒤에도 남는 걱정거리입니다.'
                           + (f' {", ".join(gains)}은 클수록 좋은 성과라 원으로 바꾼 만큼 잃는 돈에서 뺐습니다.' if gains else '')))
-    out.append(block('table', title='셈 내역', columns=['조치', '성과', '양', '환산값', '원'], rows=detail))
+    out.append(block('table', title='계산 내역', columns=['조치', '성과', '양', '환산값', '원'], rows=detail))
     return out
 
 

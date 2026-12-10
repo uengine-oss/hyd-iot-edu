@@ -64,10 +64,10 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE / 'session5_agent'
 WORK = ROOT / '작업/검사/session5-projects'
 SESSION = '온라인 05회차'
-COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v12-lab'),
-           '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v12-practical')}
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v14-lab'),
+           '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v14-practical')}
 # v10(2026-12-10): v9 + 판단 기능 머리말의 주변_온도가 어디서 오는지(캐비닛 온도 TS4) 밝힘 — 「설비 둘레의 온도」만 적혀 TS4를 주변 온도로 볼지 판마다 갈렸다(시험 handover v8은 못 본다며 판정 전부를 미룸)
-# v12(2026-12-10): v11 + 3회차 기능은 「판단 기능」 한 이름(judge.py 머리 · decide.py 설명 · 오류 글의 「판정 기능」을 걷음 — 사실표 「같은 말」, 3회차 빈 틀 첫 줄도 그 이름) · 강사 판 답안지의 「1위」 → 「1순위」
+# v14(2026-12-11): v13 + VS Code 2가 받는 VS Code 1 강사 판(reference/session5_agent/tools.py)과 VS Code 2 강사 판(완성본 · 6회차 시작본)의 글도 같은 이름으로 — 값 도구 설명 · 오류 글 「값 기록」 → 「계측값 기록」, 판단 기능 도구의 「사실」 → 「입력 데이터」(돌려주는 이름 넣은_입력_데이터 · 모은_입력_데이터 · 못_모은_입력_데이터 · 입력_데이터를_읽은_곳, result.py · 답안지 · 값을 쓸 기준 설명 · 강사 참조 시험의 기대 글도)\n# v13(2026-12-11): v12 + 학생이 읽는 제공 글을 대본 · 다듬은 부탁 글의 이름에 맞춤 — 판단 기능 머리말 · 알림의 「사실」 → 「입력 데이터」(3회차 결정의 입력 데이터, 부탁 ② · ④), 「값 기록」 → 「계측값 기록」(decide.py 주변_온도 줄 · add-unit 안내와 터미널 글, 사실표 「계측값」), 3회차를 따라 「셈」 → 「계산」(견줄 성과 표 칸 · decide.py의 칸 이름 · 순위의 「계산」 · 알림 — 3회차 session3_judge 판이 칸을 「계산」으로 바꿈). 동작은 그대로\n# v12(2026-12-10): v11 + 3회차 기능은 「판단 기능」 한 이름(judge.py 머리 · decide.py 설명 · 오류 글의 「판정 기능」을 걷음 — 사실표 「같은 말」, 3회차 빈 틀 첫 줄도 그 이름) · 강사 판 답안지의 「1위」 → 「1순위」
 # v11(2026-12-10): v10 + 「맞는 답」 → 「답안지」(결과 화면 글 · 오류 한 줄 · expected.csv 머리말 · 강사 판 답안지 열 「답을 가져온 곳」 — 사실표 「같은 말」, 2 · 3회차와 같은 이름). LLM에 건네는 글은 그대로라 답 기록은 v10 것을 쓴다
 # v9(2026-12-10): v8 + 배관이 결과의 형식(result_fields.json — 이름과 한 줄 설명)을 지시 뒤에 붙여 모델에 보냄(모델이 형식 파일을 읽지 못해 이름을 지어냈다 — 시험 handover v6)
 # v8(2026-12-10): v7 + 배관이 답 전체를 감싼 ```json 울타리 하나를 벗겨 결과 코드에 넘김 · 결과 화면이 백틱 이름을 글자 모양으로, 형식 칸의 목록 값을 항목마다 한 줄로 그림(시험 v8 · handover v5)
@@ -270,13 +270,13 @@ def judge_source(ref):
 
 
 def judge_files():
-    """data/judge/ — 3회차 판단 기능(judge.py · 예상 유온 셈 · 원 환산 셈 · 표 읽기)과 그 표. 생성할 때마다 3회차의 지금 판에서 읽는다.
+    """data/judge/ — 3회차 판단 기능(judge.py · 예상 유온 계산 · 원 환산 계산 · 표 읽기)과 그 표. 생성할 때마다 3회차의 지금 판에서 읽는다.
     표는 3회차 강사의 마지막 판: 05의 결정표(session3_answers) + 06에서 더한 인터록 규칙과 결정의 입력 데이터(예상_유온) + 06 견줄 성과 표 + 조치별 설정 + 센서 한계."""
     ref = session3_reference()
     tables = A3.tables()
     decisions = renamed(tables['decisions.csv'], [('운전_모드|조치_종류,', '운전_모드|조치_종류|예상_유온,', 1)], 'session3_answers decisions.csv')
     rules = tables['rules.csv'] + D3.csv_text(['x'] * 6, [ref.INTERLOCK_RULE]).split('\n', 1)[1]
-    measures = D3.csv_text(['성과', 'BSC_관점', '셈', '환산값', '까닭'], ref.MEASURES)
+    measures = D3.csv_text(['성과', 'BSC_관점', '계산', '환산값', '까닭'], ref.MEASURES)
     forecast = renamed((S3 / 'forecast.py').read_text(encoding='utf-8'),
                        [("ROOT / 'data' / 'action_settings.csv'", "Path(__file__).resolve().parent / 'action_settings.csv'", 1),
                         ('"""data/action_settings.csv →', '"""같은 폴더의 action_settings.csv →', 1)], 'session3_judge/forecast.py')
@@ -303,7 +303,7 @@ START_FROM_CAUSE = {
 ADD_UNIT_FN = '''
 
 def add_unit():
-    """나중에 받은 새 설비 자료(이 폴더 맨 위 new_unit/)를 경보 · 값 기록 · 그래프 파일 뒤에 더하고(이미 더했으면 그대로 둔다) 그래프를 랩 DB에 다시 올린다."""
+    """나중에 받은 새 설비 자료(이 폴더 맨 위 new_unit/)를 경보 · 계측값 기록 · 그래프 파일 뒤에 더하고(이미 더했으면 그대로 둔다) 그래프를 랩 DB에 다시 올린다."""
     try:
         said = new_unit.merge(ROOT)
     except (new_unit.Stop, OSError, ValueError, KeyError) as exc:
@@ -316,7 +316,7 @@ def add_unit():
 ADD_UNIT_RUN = [
     ('(처음 한 번, 랩 DB를 새로 만들었을 때도)\n',
      '(처음 한 번, 랩 DB를 새로 만들었을 때도)\n'
-     '    python run.py add-unit                         나중에 받은 새 설비 자료(맨 위 new_unit/)를 경보 · 값 기록 · 그래프 파일 뒤에 더하고 랩 DB에 다시 올린다\n'
+     '    python run.py add-unit                         나중에 받은 새 설비 자료(맨 위 new_unit/)를 경보 · 계측값 기록 · 그래프 파일 뒤에 더하고 랩 DB에 다시 올린다\n'
      '                                                   (이미 더했으면 파일은 그대로 둔다, new_unit/이 없으면 멈춘다)\n', 1),
     ('랩 DB 준비는 app/utils/db.py가 한다.', '랩 DB 준비는 app/utils/db.py, 새 설비 자료 더하기는 app/utils/new_unit.py가 한다.', 1),
     ('from app.utils import db, graph, lab_agent\n', 'from app.utils import db, graph, lab_agent, new_unit\n', 1),

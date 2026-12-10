@@ -1,15 +1,15 @@
-"""성과 셈 — 남은 후보마다 견줄 성과의 양을 세고, 환산값을 곱해 원으로 바꾼다. 미리 만들어 둔 코드 — 고치지 않는다.
+"""성과 계산 — 남은 후보마다 견줄 성과의 양을 세고, 환산값을 곱해 원으로 바꾼다. 미리 만들어 둔 코드 — 고치지 않는다.
 
 산수만 한다. 무엇을 견줄지와 1단위에 몇 원으로 볼지는 app/features/compare_measures.csv가 정한다(환산값이 빈 성과는 원으로 바꾸지 않고 따로 보인다).
-이 코드가 셀 줄 아는 셈(셈 칸의 이름)과 그 셈이 세는 것:
+이 코드가 할 줄 아는 계산(계산 칸의 이름)과 그 계산이 세는 것:
 - 못_만든_개수(개, 잃는 것): 부하를 낮추면 야간 정비 시간까지 시간당 생산량 × (1 − 새 부하 ÷ 지금 부하) × 남은 시간, 설비를 세우면 시간당 생산량 × 세우는 시간.
   개수는 개 단위로 반올림한다.
 - 설비_복구_시간(시간, 잃는 것): 설비를 세우는 조치면 세워 두는 시간(업무 값의 핀_세척_정지_시간), 아니면 0
 - 정비_작업비(원, 잃는 것): 업무 값의 핀_세척_작업비 — 완화 조치를 골라도 원인(핀 오염)은 남아 쿨러 핀 세척을 정비 요청으로 하므로 어느 후보에나 센다
 - 인터록_여유(℃, 얻는 것 — 클수록 좋다): 유온 센서 한계(설비 자료 sensors.csv의 TS1 상한) − 예상 유온.
   환산값을 적으면 잃는 돈에서 그만큼 뺀다.
-환산값 칸에는 원 단위 수를 적거나, 업무 값(business_values.csv)의 항목 이름과 수를 + − × ÷ 와 괄호로 이은 셈을 적는다
-(셈은 판단하는 경보의 업무 값으로 셈해 원 단위로 반올림한다).
+환산값 칸에는 원 단위 수를 적거나, 업무 값(business_values.csv)의 항목 이름과 수를 + − × ÷ 와 괄호로 이은 계산식을 적는다
+(계산식은 판단하는 경보의 업무 값으로 계산해 원 단위로 반올림한다).
 """
 import ast
 import csv
@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
 
-# 셈 이름 → (단위, 잃는 것인가) — 얻는 것은 원으로 바꾸면 잃는 돈에서 뺀다
+# 계산 이름 → (단위, 잃는 것인가) — 얻는 것은 원으로 바꾸면 잃는 돈에서 뺀다
 CALCS = {'못_만든_개수': ('개', True), '설비_복구_시간': ('시간', True), '정비_작업비': ('원', True), '인터록_여유': ('℃', False)}
 
 
@@ -30,18 +30,18 @@ def business(folder=None):
 
 
 def rate(text, values):
-    """환산값의 셈 글 → 수. 업무 값 이름과 수를 + − × ÷ 와 괄호로 이은 셈만 받는다 — 셈할 수 없으면 ValueError(쉬운 말)."""
+    """환산값의 계산식 글 → 수. 업무 값 이름과 수를 + − × ÷ 와 괄호로 이은 계산식만 받는다 — 계산할 수 없으면 ValueError(쉬운 말)."""
     expr = str(text).replace('÷', '/').replace('×', '*').replace('−', '-').replace(',', '')
     try:
         tree = ast.parse(expr.strip(), mode='eval')
     except SyntaxError:
-        raise ValueError('수도 아니고, 업무 값 이름과 수를 + − × ÷ 로 이은 셈도 아닙니다') from None
+        raise ValueError('수도 아니고, 업무 값 이름과 수를 + − × ÷ 로 이은 계산식도 아닙니다') from None
 
     def value(node):
         if isinstance(node, ast.BinOp) and type(node.op) in OPS:
             left, right = value(node.left), value(node.right)
             if isinstance(node.op, ast.Div) and right == 0:
-                raise ValueError('0으로 나누는 셈입니다')
+                raise ValueError('0으로 나누는 계산식입니다')
             return OPS[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
             return -value(node.operand)
@@ -51,7 +51,7 @@ def rate(text, values):
             if node.id not in values:
                 raise ValueError(f'업무 값(business_values.csv)에 없는 항목 이름입니다: 「{node.id}」 — 있는 항목: {", ".join(values)}')
             return values[node.id]
-        raise ValueError('수도 아니고, 업무 값 이름과 수를 + − × ÷ 로 이은 셈도 아닙니다')
+        raise ValueError('수도 아니고, 업무 값 이름과 수를 + − × ÷ 로 이은 계산식도 아닙니다')
     return value(tree.body)
 
 

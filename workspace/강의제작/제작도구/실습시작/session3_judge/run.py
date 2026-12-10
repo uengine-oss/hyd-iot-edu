@@ -2,7 +2,7 @@
 
 python run.py                        경보 상황(data/alarm_case.json)의 후보마다 판정하고, 남은 후보를 견줄 성과 표대로 원으로 견준다
 python run.py test                   답안지(app/features/expected_cases.csv)의 상황마다 판단 기능의 답을 답안지의 판정 옆에 나란히 보인다
-python run.py --set 셈이름=값         견줄 성과의 환산값을 이번 실행에만 바꿔 본다(표는 그대로). 여럿이면 --set을 거듭 쓴다
+python run.py --set 계산이름=값       견줄 성과의 환산값을 이번 실행에만 바꿔 본다(표는 그대로). 여럿이면 --set을 거듭 쓴다
 python run.py --alarm 폴더            경보 상황(alarm_case.json)과 업무 값(business_values.csv)을 data/ 대신 그 폴더에서 읽어, 같은 판단 기능 · 같은 표로 판정하고 견준다
 """
 from pathlib import Path
@@ -30,7 +30,7 @@ def local(text):
 def main():
     parser = argparse.ArgumentParser(description=actions.TITLE)
     parser.add_argument('action', nargs='?', default='show', choices=list(actions.COMMANDS))
-    parser.add_argument('--set', action='append', default=[], metavar='셈이름=값', help='환산값을 이번 실행에만 바꿉니다')
+    parser.add_argument('--set', action='append', default=[], metavar='계산이름=값', help='환산값을 이번 실행에만 바꿉니다')
     parser.add_argument('--no-open', action='store_true', help='결과 화면을 브라우저로 열지 않습니다')
     parser.add_argument('--alarm', metavar='폴더', help='경보 상황과 업무 값을 data/ 대신 이 폴더에서 읽습니다')
     args = parser.parse_args()
@@ -38,7 +38,7 @@ def main():
     for item in args.set:
         key, _, value = item.partition('=')
         if not key or not value:
-            parser.error(f'--set은 「셈이름=값」 꼴입니다 — 「{item}」')
+            parser.error(f'--set은 「계산이름=값」 꼴입니다 — 「{item}」')
         overrides[key.strip()] = value.strip()
     folder = None
     if args.alarm:

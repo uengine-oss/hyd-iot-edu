@@ -1,11 +1,11 @@
 """새 설비 자료 더하기 — 미리 만들어 둔 코드, 고치지 않는다. python run.py add-unit이 부른다.
 
-나중에 따로 받은 새 설비의 자료는 이 폴더 맨 위의 new_unit/(app · data와 같은 자리)에 넣는다 — 받은 원자료(data/) 밖에 두어, 받기 전까지는 경보 · 값 기록 ·
-그래프와 섞이지 않는다. add-unit은 new_unit/의 경보 · 값 기록 · 그래프를 data/의 같은 자료 뒤에 더한다. 매뉴얼 · 메모 같은 글은 new_unit/에 그대로 둔다.
+나중에 따로 받은 새 설비의 자료는 이 폴더 맨 위의 new_unit/(app · data와 같은 자리)에 넣는다 — 받은 원자료(data/) 밖에 두어, 받기 전까지는 경보 · 계측값 기록 ·
+그래프와 섞이지 않는다. add-unit은 new_unit/의 경보 · 계측값 기록 · 그래프를 data/의 같은 자료 뒤에 더한다. 매뉴얼 · 메모 같은 글은 new_unit/에 그대로 둔다.
 - new_unit/ 폴더가 없으면(아직 받지 않았으면) 아무것도 쓰지 않고 그렇다고 알리며 멈춘다.
 - 이미 더했으면(새 자료의 줄 · 노드 · 관계가 data/에 모두 있으면) 다시 더하지 않고 그렇다고 알린다. 일부만 있으면 손으로 고친 것과 섞이지 않게
   아무것도 쓰지 않고 멈춘다.
-- 경보 · 값 기록은 첫 줄(열 이름)이 같아야 더한다. 그래프는 새 노드 id가 이미 있는 노드와 겹치지 않고, 관계의 양 끝이 모두 그래프에 있어야 더한다.
+- 경보 · 계측값 기록은 첫 줄(열 이름)이 같아야 더한다. 그래프는 새 노드 id가 이미 있는 노드와 겹치지 않고, 관계의 양 끝이 모두 그래프에 있어야 더한다.
 - 세 파일을 모두 따져 본 뒤에야 쓴다 — 하나라도 걸리면 아무것도 쓰지 않는다.
 """
 from pathlib import Path
@@ -14,7 +14,7 @@ import os
 
 FOLDER = 'new_unit'
 TARGETS = {'alarms.csv': 'data/alarms.csv', 'values.csv': 'data/timeseries/values.csv', 'graph.json': 'data/model/graph.json'}
-WHAT = {'alarms.csv': '경보', 'values.csv': '값 기록'}
+WHAT = {'alarms.csv': '경보', 'values.csv': '계측값 기록'}
 
 
 class Stop(Exception):

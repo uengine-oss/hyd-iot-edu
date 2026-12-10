@@ -329,8 +329,8 @@ def trials(labs_dir, addons_dir, out):
       [(seen_after[f'6:{e}']['threshold'], seen_after[f'6:{e}']['window_seconds'], seen_after[f'6:{e}']['count']) for e in HX] == [(12, 120, 25), (16, 120, 25), (52, 120, 25)],
       [seen_after[f'6:{e}'] for e in HX])
     errs = {e: seen_after[f'6:{e}'].get('error', '') for e in HM8}
-    c('경보 6 — 1호기 쿨러 증거를 8호기에 견주면 값 도구가 견주지 않고 알림(8호기 값 기록에 CE · VS1 · TS4 없음)',
-      all(f'{DP.UNIT}의 값 기록에' in v and '값이 없습니다' in v for v in errs.values()), errs)
+    c('경보 6 — 1호기 쿨러 증거를 8호기에 견주면 값 도구가 견주지 않고 알림(8호기 계측값 기록에 CE · VS1 · TS4 없음)',
+      all(f'{DP.UNIT}의 계측값 기록에' in v and '값이 없습니다' in v for v in errs.values()), errs)
     scoped = {a: [[f, sorted(cs)] for f, cs in seen_after[f'scoped:{a}']['rows']] for a in ('HYD-01', 'HYD-04', DP.UNIT)}
     c('설비로 좁힌 쿼리 — 8호기 · 4호기는 열교환기 고장 유형과 원인 둘만', scoped[DP.UNIT] == scoped['HYD-04'] == [['fm:hx-cooling-loss', ['cause:hx-coolant-flow-low', 'cause:hx-plate-scale']]],
       scoped)

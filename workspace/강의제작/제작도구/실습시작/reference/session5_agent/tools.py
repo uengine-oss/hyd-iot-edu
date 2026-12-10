@@ -45,7 +45,7 @@ def run_graph_query(query: str) -> dict:
 
 
 def compare_evidence(asset: str, alarm_time: str, evidence_id: str) -> dict:
-    """설비 하나의 값 기록에서, 증거 하나가 정한 구간(경보 시각까지)의 값을 모아 평균을 내고 그 증거의 기준과 견준다.
+    """설비 하나의 계측값 기록에서, 증거 하나가 정한 구간(경보 시각까지)의 값을 모아 평균을 내고 그 증거의 기준과 견준다.
     견준 결과는 '흔적이 있다' · '흔적이 없다' · 그 구간에 잰 값이 하나도 없으면 '확인하지 못했다' 가운데 하나다.
     기준 숫자는 지식 그래프의 그 증거에서 읽는다. 기준 · 평균 · 모인 개수 · 마지막으로 잰 시각을 함께 돌려준다.
 
@@ -62,10 +62,10 @@ def compare_evidence(asset: str, alarm_time: str, evidence_id: str) -> dict:
         table = list(csv.DictReader(f))
     assets = sorted({r['asset'] for r in table})
     if asset not in assets:
-        return {'error': f'값 기록에 설비 {asset}이 없습니다.', 'assets': assets}
+        return {'error': f'계측값 기록에 설비 {asset}이 없습니다.', 'assets': assets}
     tags = sorted({r['tag'] for r in table if r['asset'] == asset})
     if tag not in tags:
-        return {'error': f'{asset}의 값 기록에 {tag} 값이 없습니다.', 'tags': tags}
+        return {'error': f'{asset}의 계측값 기록에 {tag} 값이 없습니다.', 'tags': tags}
     try:
         end = datetime.fromisoformat(alarm_time)
     except ValueError:

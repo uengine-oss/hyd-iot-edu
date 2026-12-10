@@ -144,7 +144,7 @@ def meaning06(lab):
         code, text = command(lab, '--alarm', D.NEXT_FOLDER)
         out['2호기'] = {'경보 상황 판정': {k: v[0] for k, v in judged(text).items()}, '원 순위': ranking(text),
                        '강사 참조와 같은 순위': ranking(text) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 355200), ('SOP-COOL-13', 710400), ('SOP-COOL-14', 1200000)],
-                       '셈 내역의 환산값': sorted({r['환산값'] for r in records(text.split('셈 내역')[-1], '조치') if r.get('환산값')})}
+                       '계산 내역의 환산값': sorted({r['환산값'] for r in records(text.split('계산 내역')[-1], '조치') if r.get('환산값')})}
     return out
 
 

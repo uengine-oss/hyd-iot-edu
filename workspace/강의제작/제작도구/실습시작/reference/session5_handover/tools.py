@@ -65,7 +65,7 @@ def run_graph_query(query: str) -> dict:
 
 
 def compare_evidence(asset: str, alarm_time: str, evidence_id: str) -> dict:
-    """설비 하나의 값 기록에서, 증거 하나가 정한 구간(경보 시각까지)의 값을 모아 평균을 내고 그 증거의 기준과 견준다.
+    """설비 하나의 계측값 기록에서, 증거 하나가 정한 구간(경보 시각까지)의 값을 모아 평균을 내고 그 증거의 기준과 견준다.
     믿을 수 있는 값만 쓴다 — 품질이 좋음이 아닌 값은 빼고 견주고, 빼고 남은 값이 값을 쓸 기준의 개수보다 적으면 견주지 않고 '확인하지 못했다'를 낸다.
     견준 결과는 '흔적이 있다' · '흔적이 없다' · '확인하지 못했다' 가운데 하나다. 기준 숫자는 지식 그래프의 그 증거에서 읽는다.
     기준 · 평균 · 구간에 든 값과 뺀 값 · 남은 값의 개수 · 마지막으로 잰 좋은 값의 시각을 함께 돌려준다.
@@ -86,10 +86,10 @@ def compare_evidence(asset: str, alarm_time: str, evidence_id: str) -> dict:
     table = _rows(VALUES)
     assets = sorted({r['asset'] for r in table})
     if asset not in assets:
-        return {'error': f'값 기록에 설비 {asset}이 없습니다.', 'assets': assets}
+        return {'error': f'계측값 기록에 설비 {asset}이 없습니다.', 'assets': assets}
     tags = sorted({r['tag'] for r in table if r['asset'] == asset})
     if tag not in tags:
-        return {'error': f'{asset}의 값 기록에 {tag} 값이 없습니다.', 'tags': tags}
+        return {'error': f'{asset}의 계측값 기록에 {tag} 값이 없습니다.', 'tags': tags}
     try:
         end = datetime.fromisoformat(alarm_time)
     except ValueError:
@@ -126,13 +126,13 @@ def _open_orders(asset, at):
 
 def judge_actions(asset: str, alarm_time: str) -> dict:
     """당장 할 수 있는 조치(그 설비의 고장 유형을 즉시 완화하는 조치 방법)마다 지금 해도 되는지와, 해도 되는 조치들 가운데 무엇이 나은지(순위)를
-    3회차에 만든 판단 기능에 맡겨 받아 온다. 판단에 넣을 사실(후보와 그 조치 종류 · 운전 모드 · 팬 100 % 연속 시간 · 지금 설정 · 쿨러 상태 · 주변 온도 ·
-    시간당 생산량 · 납기까지 남은 시간)은 이 도구가 그 시각의 자료에서 모아 넣고, 판정과 순위는 판단 기능이 낸 그대로 돌려준다. 사실마다 어느 자료의 어느 시각 값인지도 함께 돌려준다.
-    못 모은 사실이 있으면 판단 기능을 부르지 않고 무엇을 못 모았는지 돌려준다. 이 도구는 설비를 움직이지 않는다 — 판정과 순위를 받아 오기만 한다.
+    3회차에 만든 판단 기능에 맡겨 받아 온다. 판단에 넣을 입력 데이터(후보와 그 조치 종류 · 운전 모드 · 팬 100 % 연속 시간 · 지금 설정 · 쿨러 상태 · 주변 온도 ·
+    시간당 생산량 · 납기까지 남은 시간)은 이 도구가 그 시각의 자료에서 모아 넣고, 판정과 순위는 판단 기능이 낸 그대로 돌려준다. 입력 데이터마다 어느 자료의 어느 시각 값인지도 함께 돌려준다.
+    못 모은 입력 데이터가 있으면 판단 기능을 부르지 않고 무엇을 못 모았는지 돌려준다. 이 도구는 설비를 움직이지 않는다 — 판정과 순위를 받아 오기만 한다.
 
     Args:
         asset: 설비 번호(예: HYD-01).
-        alarm_time: 경보 시각(예: 2026-11-24T02:10:00+09:00). 사실은 이 시각에 맞는 값을 모은다.
+        alarm_time: 경보 시각(예: 2026-11-24T02:10:00+09:00). 입력 데이터는 이 시각에 맞는 값을 모은다.
     """
     try:
         at = datetime.fromisoformat(alarm_time)
@@ -163,11 +163,11 @@ def judge_actions(asset: str, alarm_time: str) -> dict:
     ambient = [r for r in _rows(VALUES) if r['asset'] == asset and r['tag'] == AMBIENT_TAG and r['quality'] == good
                and datetime.fromisoformat(r['measured_at']) <= at]
     if not ambient:
-        missing.append(f'주변_온도 — 값 기록에 그 시각까지 품질이 {good}인 {AMBIENT_TAG} 값이 없다')
+        missing.append(f'주변_온도 — 계측값 기록에 그 시각까지 품질이 {good}인 {AMBIENT_TAG} 값이 없다')
     else:
         a = max(ambient, key=lambda r: r['measured_at'])
         facts['주변_온도'] = float(a['value'])
-        sources['주변_온도'] = f'값 기록(data/timeseries/values.csv) {AMBIENT_TAG} {a["measured_at"]}에 잰 값'
+        sources['주변_온도'] = f'계측값 기록(data/timeseries/values.csv) {AMBIENT_TAG} {a["measured_at"]}에 잰 값'
 
     running = [(line, r) for line, r in _open_orders(asset, at) if datetime.fromisoformat(r['planned_start']) <= at]
     if not running:
@@ -178,12 +178,12 @@ def judge_actions(asset: str, alarm_time: str) -> dict:
         sources['시간당_생산량 · 납기까지_시간'] = f'납기 기록(data/business/orders.csv) {line}줄 {o["order_id"]} — 납기 {o["due_at"]}'
 
     if missing:
-        return {'판단_기능을_부르지_않음': '판단에 넣을 사실을 다 모으지 못했다', '못_모은_사실': missing, '모은_사실': facts, '사실을_읽은_곳': sources}
+        return {'판단_기능을_부르지_않음': '판단에 넣을 입력 데이터를 다 모으지 못했다', '못_모은_입력_데이터': missing, '모은_입력_데이터': facts, '입력_데이터를_읽은_곳': sources}
     try:
         answer = decide.decide(facts)
     except decide.CannotDecide as why:
-        return {'error': f'판단 기능이 판단하지 않았다 — {why}', '넣은_사실': facts, '사실을_읽은_곳': sources}
-    return {'판단_기능이_낸_것': answer, '넣은_사실': facts, '사실을_읽은_곳': sources}
+        return {'error': f'판단 기능이 판단하지 않았다 — {why}', '넣은_입력_데이터': facts, '입력_데이터를_읽은_곳': sources}
+    return {'판단_기능이_낸_것': answer, '넣은_입력_데이터': facts, '입력_데이터를_읽은_곳': sources}
 
 
 def read_deadlines(asset: str, alarm_time: str) -> dict:

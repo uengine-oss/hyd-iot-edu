@@ -28,7 +28,7 @@ def _evidence_line(v):
 
 
 def _facts_line(v):
-    f, src = v.get('넣은_사실') or v.get('모은_사실') or {}, v.get('사실을_읽은_곳') or {}
+    f, src = v.get('넣은_입력_데이터') or v.get('모은_입력_데이터') or {}, v.get('입력_데이터를_읽은_곳') or {}
     said = []
     if '운전_모드' in f:
         said.append(f'운전 모드 {f["운전_모드"]} · 팬 100 % 연속 {f["팬100_연속_시간"]}시간 · 지금 설정 팬 {f["지금_설정"]["팬_속도"]} % · 부하 {f["지금_설정"]["펌프_부하"]} % · '
@@ -37,7 +37,7 @@ def _facts_line(v):
         said.append(f'주변 온도 {f["주변_온도"]} ℃ ({src.get("주변_온도", "")})')
     if '시간당_생산량' in f:
         said.append(f'시간당 생산량 {f["시간당_생산량"]}개 · 납기까지 {f["납기까지_시간"]}시간 ({src.get("시간당_생산량 · 납기까지_시간", "")})')
-    lines = [f'- 판단 기능에 넣은 사실: {x}' for x in said]
+    lines = [f'- 판단 기능에 넣은 입력 데이터: {x}' for x in said]
     answer = v.get('판단_기능이_낸_것') or {}
     for j in answer.get('후보마다_판정', []):
         lines.append(f'- 판단 기능 판정: {j["조치"]} 예상 유온 {j["예상_유온"]} ℃ → {j["판정"]}' + (f' {j["감점액"]:,.0f}원' if j['판정'] == '감점' else '')
@@ -63,7 +63,7 @@ def evidence(tool_runs):
         v = r['result']
         if tool == 'compare_evidence' and 'result' in v:
             lines.append(_evidence_line(v))
-        elif tool == 'judge_actions' and ('넣은_사실' in v or '모은_사실' in v):
+        elif tool == 'judge_actions' and ('넣은_입력_데이터' in v or '모은_입력_데이터' in v):
             lines += _facts_line(v)
         elif tool == 'read_deadlines' and 'orders' in v:
             lines += _deadline_lines(v)
