@@ -1,4 +1,4 @@
-"""고친 매뉴얼의 바뀐 절만 출처로 찾아 다시 넣기 — 두 판 견주기 · 바뀐 곳 찾기 쿼리 실행 · 걸린 조각만 다시 뽑기를 더한다. 미리 만들어 둔 코드 — 고치지 않는다.
+"""고친 매뉴얼의 바뀐 절만 출처로 찾아 다시 넣기 — 두 판 견주기 · 바뀐 곳 찾기 쿼리 실행 · 걸린 청크만 다시 추출하기를 더한다. 미리 만들어 둔 코드 — 고치지 않는다.
 
 두 판을 절마다 견주는 일과, 바뀐 곳 찾기 쿼리가 찾은 줄의 SOP를 앞 편 기능으로 다시 뽑아 그 줄만 바꿔 넣는 실행은 누가 해도 같아서 여기서 한다.
 무엇을 바꿀지(바뀐 곳 찾기 쿼리 — 돌려준 SOP · 근거_문장이 바꿀 줄이다)와 지난 지식을 어떻게 둘지(넣는 기능)는 app/features/에서 정한다.
@@ -19,8 +19,8 @@ FRESH = D.OUTPUT / 'reextracted.json'
 CHANGED_QUERY = D.FEATURES / 'changed.cypher'
 
 
-# 두 판을 절마다 견주는 일 — 이 편(고친 판)에만 있다. 뽑기 랩에서는 문서를 어떻게 조각으로 나눌지가 학생이 정할 일이라,
-# 절 나누기를 미리 주면 학생 기능이 그 함수 한 줄을 부르는 것으로 끝난다(작업 폴더 판정/랩검토_v2n.md 4).
+# 두 판을 절마다 견주는 일 — 이 편(고친 판)에만 있다. 추출 랩에서는 문서를 어떻게 청크로 나눌지가 학생이 정할 일이라,
+# 절 나누기를 미리 주면 학생 기능이 그 함수 한 줄을 부르는 것으로 끝나기 때문이다.
 def sections(text):
     """[(절 머리 줄, 절 글)] — 「## 」로 시작하는 줄마다 한 절(그 아래 ### 줄은 그 절에 든다). 첫 ## 앞 글은 머리말로 둔다."""
     out, title, body = [], '머리말', []
@@ -117,15 +117,15 @@ def changed(_):
         blocks.append(lead(f'{doc}: 바뀐 절({", ".join(c["sections"])})에서 온 지식 {len(rows)}줄', 'ok' if rows else 'info', f'쿼리에 넘긴 값: {given}'))
         blocks.append(block('table', columns=cols, rows=[[LA.cell_text(v) for v in r['row']] for r in result['data']] or [['찾은 줄이 없어요'] + [''] * (len(cols) - 1)]))
     unmatched = [h for h in hits if hit_key(h.get('SOP'), h.get('근거_문장')) not in old_keys]
-    if unmatched:      # 찾은 줄이 앞 편에서 넣은 줄과 짝지어지지 않으면 다시 뽑기가 그 줄을 바꾸지 못한다 — 조용히 넘기지 않는다
-        blocks.append(block('problems', tone='info', title=f'찾은 줄 가운데 앞 편에서 넣은 SOP 줄과 근거 문장이 맞지 않는 줄 {len(unmatched)}개 — 다시 뽑기는 이 줄을 바꾸지 못해요',
+    if unmatched:      # 찾은 줄이 앞 편에서 넣은 줄과 짝지어지지 않으면 다시 추출해도 그 줄은 바뀌지 않는다 — 조용히 넘기지 않는다
+        blocks.append(block('problems', tone='info', title=f'찾은 줄 가운데 앞 편에서 넣은 SOP 줄과 근거 문장이 맞지 않는 줄 {len(unmatched)}개 — 다시 추출해도 이 줄은 바뀌지 않아요',
                             items=[(str(h.get('SOP')), str(h.get('근거_문장') or '(근거 문장 없음)')) for h in unmatched[:12]]))
     D.write_json(HITS, {'hits': hits, 'sops': sorted({str(h['SOP']) for h in hits} - {''})})
     return '바뀐 곳 찾기', blocks
 
 
 def holds(sop, text):
-    """조각이 그 SOP를 담고 있나 — SOP 번호로 시작하는 머리 줄(#)이 있을 때만. 다른 절에서 번호를 언급만 한 조각(금지와 제한 절의 「SOP-COOL-11~13」 같은)은 아니다."""
+    """청크가 그 SOP를 담고 있나 — SOP 번호로 시작하는 머리 줄(#)이 있을 때만. 다른 절에서 번호를 언급만 한 청크(금지와 제한 절의 「SOP-COOL-11~13」 같은)는 아니다."""
     return re.search(r'(?m)^#+\s*' + re.escape(sop) + r'(?![\w-])', str(text)) is not None
 
 
@@ -134,7 +134,7 @@ def reextract(_):
     changes = D.read_json(CHANGES) or {}
     sops = hit.get('sops') or []
     if not sops:
-        return '걸린 조각만 다시 뽑기', [lead('다시 뽑을 SOP가 없어요 — 먼저 python run.py changed로 바뀐 곳을 찾습니다', 'info')]
+        return '걸린 청크만 다시 추출하기', [lead('다시 추출할 SOP가 없어요 — 먼저 python run.py changed로 바뀐 곳을 찾습니다', 'info')]
     old_rows = [r for _, r in D.table(LA.EXTRACTED)]      # 견줄 바탕은 그래프에 넣어 둔 줄(앞 편 결과) — 다시 돌려도 같은 바탕에서 시작한다
     new_rev = {doc: c['new_rev'] for doc, c in changes.items()}
     files = {(d['문서_번호'], d['판']): d['파일'] for d in D.document_list()}
@@ -144,7 +144,7 @@ def reextract(_):
     leaving = [r for r in old_rows if r.get('문서_번호') in new_rev and hit_key(r['SOP'], r['근거_문장']) in keys]
     leaving_ids = {r['줄'] for r in leaving}
     chunks = EX.chunks_now(tuple(changes))
-    # 조각은 모두 넘기고 그 SOP가 든 조각에만 뽑음을 표시한다 — 나머지 조각은 목차와 같이 읽을 절(회복 판정 같은)로 쓰인다
+    # 청크는 모두 넘기고 그 SOP가 든 청크에만 뽑음을 표시한다 — 나머지 청크는 목차와 같이 읽을 절(회복 판정 같은)로 쓰인다
     picked = [dict(c, 뽑음=any(holds(s, c['글']) for s in sops)) for c in chunks]
     asker = Asker()
     fresh = [r for r in EX.numbered(EX.placed(call('extract', 'extract', picked, asker), chunks)) if r['SOP'] in sops]
@@ -178,7 +178,7 @@ def reextract(_):
         if r['줄'] in leaving_ids:
             continue
         kept.append(dict(r, 판=new_rev[r['문서_번호']]) if r.get('문서_번호') in new_rev else r)
-    # 찾은 줄인데 다시 뽑기에 같은 SOP · 항목이 없으면 지우지 않고 남겨 판정에 넘긴다 — 매뉴얼이 지운 것인지 뽑기가 놓친 것인지는 사람이 원문을 보고 가른다.
+    # 찾은 줄인데 다시 추출한 결과에 같은 SOP · 항목이 없으면 지우지 않고 남겨 판정에 넘긴다 — 매뉴얼이 지운 것인지 추출이 놓친 것인지는 사람이 원문을 보고 가른다.
     missed = [dict(r, 판=new_rev[r['문서_번호']]) for r in leaving if (r['SOP'], r['항목']) not in coming_slots]
     # 그대로 둔 줄 가운데 근거 문장이 새 판에 없는 줄 — 쿼리가 놓친 줄이다. 지난 판정은 새 판에 맞지 않으니(load_actions.judged) 판정에 넘긴다
     unseen = [r for r in kept if r.get('문서_번호') in new_rev and str(r.get('근거_문장') or '').strip() and not in_new(r)]
@@ -204,7 +204,7 @@ def reextract(_):
                    [f'그 SOP의 나머지 줄 {staying}개와 다른 SOP의 줄은 지난 판 그대로 두고 어느 판에서 왔는지만 새 판으로 적었어요(다시 뽑으면 같은 문장도 말이 조금씩 달라져서)',
                     asker.summary(), '뽑은 줄은 output/sop_rows.csv에 적었어요'])]
     if not coming:
-        blocks.append(lead('바꿀 줄로 새로 뽑힌 것이 없어요 — 바뀐 곳 찾기가 찾은 줄과 뽑기 기능이 낸 항목을 봅니다', 'warn'))
+        blocks.append(lead('바꿀 줄로 새로 뽑힌 것이 없어요 — 바뀐 곳 찾기가 찾은 줄과 추출 기능이 낸 항목을 봅니다', 'warn'))
     if unseen:
         blocks.append(block('problems', tone='warn', title=f'바뀐 곳 찾기에 걸리지 않았는데 근거 문장이 새 판에 없는 줄 {len(unseen)}개 — 지난 글 그대로라 판정에 넘겨요',
                             items=[(r['줄'], r['근거_문장']) for r in unseen[:12]]))
@@ -220,11 +220,11 @@ def reextract(_):
             rows.append([old['줄'], old['내용'], {'quiet': '다시 뽑히지 않음 — 지난 줄을 남겨 판정에 넘겨요'}, old['근거_문장'] or '—'])
         if rows:
             blocks.append(block('table', title=f'{sop} — 바꾼 줄, 지난 판과 새로 뽑은 것', columns=['줄', '지난 판', '새로 뽑은 것', '근거 문장'], rows=rows))
-    return '걸린 조각만 다시 뽑기', blocks
+    return '걸린 청크만 다시 추출하기', blocks
 
 
 def pick(args):
-    """새로 뽑힌 줄(과 판정에 넘긴 줄)만 볼 줄 고르기에 넘긴다(다시 뽑기 뒤) — 다시 뽑기 전이면 모든 줄."""
+    """새로 뽑힌 줄(과 판정에 넘긴 줄)만 볼 줄 고르기에 넘긴다(다시 추출한 뒤) — 다시 추출하기 전이면 모든 줄."""
     fresh = set(D.read_json(FRESH) or [])
     if not fresh:
         return LA.pick(args)
@@ -256,5 +256,5 @@ COMMANDS = OrderedDict(LA.COMMANDS)
 COMMANDS['db'] = ('랩 DB 켜기', db)
 COMMANDS['diff'] = ('두 판 견주기', diff)
 COMMANDS['changed'] = ('바뀐 곳 찾기', changed)
-COMMANDS['reextract'] = ('걸린 조각만 다시 뽑기', reextract)
+COMMANDS['reextract'] = ('걸린 청크만 다시 추출하기', reextract)
 COMMANDS['pick'] = ('사람이 볼 줄 고르기', pick)

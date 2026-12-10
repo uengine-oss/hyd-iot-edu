@@ -715,7 +715,7 @@ export const tableHead = (c, ctx, name) => c.serial(() => ctx.p.evaluate(name =>
 export const em = {
  line: text => ({sel: '.editor-instance .view-lines .view-line', starts: text, tight: true}),
  term: text => ({sel: '.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div', has: text, pick: 'last', tight: true}),
- row: (key, n = null, key2 = null) => ({sel: 'tbody tr', cell: [0, key], ...(key2 == null ? {} : {cell2: [null, key2]}), ...(n == null ? {} : {child: n})}),
+ row: (key, n = null) => ({sel: 'tbody tr', cell: [0, key], ...(n == null ? {} : {child: n})}),
  codex: (x0, y0, x1, y1) => ({codex: [x0, y0, x1, y1]}),
  box: b => ({box: [b.x, b.y, b.w, b.h]}),   // codexBoxes가 잰 Codex 답 안 요소 상자
 };

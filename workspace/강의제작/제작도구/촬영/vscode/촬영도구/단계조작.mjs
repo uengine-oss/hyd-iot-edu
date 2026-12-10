@@ -105,7 +105,7 @@ export async function 답끝으로(c, ctx) {
 
 // ── 결과 화면(output/result.html — 랩 run.py가 쓰는 꼴: main > header · main > section의 h3 · .cards .card의 .ch b · tbody tr, 새꼴은 main > h2 묶음 · .lead · .card의 h3) ──
 // s = 범위 top(맨 위 머리) | sec(제목 h3 · 새꼴은 h2에 든 글 — 그 칸, 「자세히 보기」 안 표 포함) · 그 안에서 card(카드 제목 글 — cardHas면 든 글) · cmp(대조 표의 둘째 칸 「물은 값 → 볼_열」) ·
-//   row(표의 첫 칸 글 — card를 주면 그 카드 안) · td(그 줄의 몇째 칸, 0부터) · leaf(그 글을 품은 가장 작은 요소) · bar(막대 이름, col a | b) · barcol(막대 한 줄 a | b — 머리와 그 칸의 막대 모두를 상자 하나로) · css(그 안의 요소) · has(든 글) · exact(같은 글) ·
+//   row(표의 첫 칸 글 — card를 주면 그 카드 안) · other(그 줄의 다른 칸 하나가 같은 글) · td(그 줄의 몇째 칸, 0부터) · leaf(그 글을 품은 가장 작은 요소) · bar(막대 이름, col a | b) · barcol(막대 한 줄 a | b — 머리와 그 칸의 막대 모두를 상자 하나로) · css(그 안의 요소) · has(든 글) · exact(같은 글) ·
 //   nth(여럿 가운데 몇째 — 음수는 끝에서) · phrase(그 요소 안의 구절). 밑줄 · 띠는 글자 자리(구절이 있으면 구절), 테두리 · 동그라미는 요소 상자에 그린다.
 export const 결과찾기 = s => {
  const norm = t => (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
@@ -135,6 +135,7 @@ export const 결과찾기 = s => {
    return !!t && (t === s.card || t.startsWith(s.card + ' ')); });
   if (s.cmp != null) base = [...sc.querySelectorAll('.tbl.cmp tbody tr')].filter(tr => norm(tr.cells[1]?.textContent) === s.cmp);
   if (s.row != null) base = base.flatMap(b => [...b.querySelectorAll('tbody tr')]).filter(tr => norm(tr.cells[0]?.textContent) === s.row);   // 카드를 주면 그 카드 안의 줄만
+  if (s.other != null) base = base.filter(tr => [...tr.cells].slice(1).some(x => norm(x.textContent) === s.other));   // 첫 칸이 같은 줄이 여럿일 때 다른 칸 하나의 글로 가린다
   if (s.leaf != null) base = base.flatMap(b => [...b.querySelectorAll('main *')]).filter(e => norm(e.textContent).includes(s.leaf) && ![...e.children].some(k => norm(k.textContent).includes(s.leaf)));   // 그 글을 품은 가장 작은 요소
   if (s.td != null) base = base.map(tr => tr.cells?.[s.td]).filter(Boolean);
   if (s.barcol != null) { const k = s.barcol === 'a' ? 0 : 1; base = [...sc.querySelectorAll('.bars')].map(bs => [bs.querySelectorAll('.bh')[k], ...[...bs.querySelectorAll('.bn')].map(n => k ? n.nextElementSibling?.nextElementSibling : n.nextElementSibling)].filter(Boolean)); }
@@ -167,13 +168,26 @@ export const 결과찾기 = s => {
 const 결과지금 = (c, ctx, s) => c.serial(() => ctx.p.evaluate(결과찾기, s));
 const 묶음 = rs => { const x = Math.min(...rs.map(r => r[0])), y = Math.min(...rs.map(r => r[1])); return {x, y, w: Math.max(...rs.map(r => r[0] + r[2])) - x, h: Math.max(...rs.map(r => r[1] + r[3])) - y}; };
 // 대상이 화면 안(위 · 아래 70px 여백)에 다 들어올 때까지 휠로 굴린다(말하지 않는 스크롤 — 영상 V-14). o.box = 요소 상자로 잰다(테두리 · 동그라미), o.at === 'top'이면 화면 위쪽(70px)에 둔다.
+// o.group = 뒤이어 「이어서」로 짚을 결과 화면 대상들 — 있으면 대상과 그 무리를 한 덩어리로 재어, 그 덩어리의 맨 위를 화면 위쪽에 둔다(한 화면에 못 들면 멈춘다).
 // 돌려주는 값 = 자리 잡은 대상의 잼(결과찾기).
 export async function 결과보이기(c, ctx, s, o = {}) {
  let last = null;
  for (let n = 0; n < 40; n++) {
   const r = await 결과지금(c, ctx, s);
   if (r.n !== 1) stop(ctx, '결과 화면에 보이는 대상이 ' + r.n + '개' + (r.why ? '(' + r.why + ')' : '') + ' — ' + JSON.stringify(s));
-  const u = 묶음(r.rects.length ? r.rects : [r.box]), H = o.box ? r.box[3] : u.h, Y = o.box ? r.box[1] : u.y;
+  const u = 묶음(r.rects.length ? r.rects : [r.box]);
+  let H = o.box ? r.box[3] : u.h, Y = o.box ? r.box[1] : u.y;
+  if (o.group?.length) {
+   let top = Y, bottom = Y + H;
+   for (const g of o.group) {
+    const q = await 결과지금(c, ctx, g);
+    if (q.n !== 1) stop(ctx, '「이어서」로 함께 짚을 결과 화면 대상이 ' + q.n + '개' + (q.why ? '(' + q.why + ')' : '') + ' — ' + JSON.stringify(g));
+    const w = 묶음(q.rects.length ? q.rects : [q.box]);
+    top = Math.min(top, w.y); bottom = Math.max(bottom, w.y + w.h);
+   }
+   if (bottom - top > r.vh - 140) stop(ctx, '「맨 위로」와 그 뒤 「이어서」 대상들이 한 화면(' + Math.round(r.vh) + 'px)에 들지 않음(높이 ' + Math.round(bottom - top) + 'px) — 무리를 나눠 짚는다 — ' + JSON.stringify(s));
+   Y = top; H = bottom - top;
+  }
   const lo = 70, hi = Math.max(lo, r.vh - H - 70), want = o.at === 'top' ? lo : Math.min(hi, r.vh * 0.3), stuck = last !== null && Math.abs(r.top - last) < 1;
   if ((o.at === 'top' ? Math.abs(Y - lo) < 30 : Y >= lo && Y <= hi) || (stuck && Y >= 0 && Y + H <= r.vh)) return r;
   if (stuck) stop(ctx, '결과 화면을 굴려도 대상이 화면 안에 다 들어오지 않음(높이 ' + Math.round(H) + 'px) — ' + JSON.stringify(s));
@@ -192,7 +206,7 @@ export async function 결과보이기(c, ctx, s, o = {}) {
 // 결과 화면 대상을 짚는다. o = {keep(앞 강조를 남긴다 — 이미 들인 대상이라 굴리지 않는다), scroll: false(굴리지 않고 그 자리), point: false(화살표를 옮기지 않는다), at(화살표 자리), faint(흐리게 — lab-common faint)}
 export async function 결과짚기(c, ctx, s, shape, o = {}) {
  const boxy = (shape === 'box' || shape === 'circle') && s.phrase == null;
- if (!o.keep && o.scroll !== false) await 결과보이기(c, ctx, s, {box: boxy, ...(o.top ? {at: 'top'} : {})});   // o.top: 표의 모양 칸 「맨 위로」 — 대상을 화면 위(70px)에 둔다
+ if (!o.keep && o.scroll !== false) await 결과보이기(c, ctx, s, {box: boxy, ...(o.top ? {at: 'top', group: o.group} : {})});   // o.top: 표의 모양 칸 「맨 위로」 — 대상과 뒤 「이어서」 무리(o.group)를 화면 위(70px)부터 둔다
  const r = await 결과지금(c, ctx, s); if (r.n !== 1) stop(ctx, '결과 화면 대상이 ' + r.n + '개 — ' + JSON.stringify(s));
  const target = boxy ? {box: r.box} : {rects: r.rects}, opt = {shape, ...(o.keep ? {keep: true} : {}), ...(o.point === false ? {point: false} : {}), ...(o.at ? {at: o.at} : {})};
  await (o.faint ? faint(c, ctx, target, opt) : c.emph(target, opt));

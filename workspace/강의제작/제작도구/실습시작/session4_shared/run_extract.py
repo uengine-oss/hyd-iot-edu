@@ -3,13 +3,13 @@
 python run.py                 폴더의 문서 목록(data/document_list.csv)을 보인다
 python run.py sources         넣을 문서를 고르는 기능 — app/features/sources.py의 choose_sources(data_folder, features_folder)를 부른다.
                               돌려줄 것: 문서마다 dict 하나 {'문서_번호', '판', '파일'(data/ 안의 경로), '넣음'(True · False), '까닭'} — 빼는 문서도 함께
-python run.py chunks          조각으로 나누는 기능 — 넣는 문서(choose_sources에서 넣음이 True인 것)를 app/features/chunks.py의 make_chunks(documents)에 넘긴다.
+python run.py chunks          청크로 나누는 기능 — 넣는 문서(choose_sources에서 넣음이 True인 것)를 app/features/chunks.py의 make_chunks(documents)에 넘긴다.
                               documents: 넣는 문서마다 choose_sources가 돌려준 dict에 '글'(파일 내용 전체)을 더한 것
-                              돌려줄 것: 조각마다 dict 하나 {'조각_번호'(겹치지 않게), '문서_번호', '판', '절'(절 번호와 제목), '글'}
+                              돌려줄 것: 청크마다 dict 하나 {'청크_번호'(겹치지 않게), '문서_번호', '판', '절'(절 번호와 제목), '글'}
 python run.py extract [문서 번호 …]
-                              조각마다 SOP를 뽑는 기능 — 조각(문서 번호를 주면 그 문서의 조각만)을 app/features/extract.py의 extract(chunks, ask)에 넘긴다.
+                              청크마다 SOP를 뽑는 기능 — 청크(문서 번호를 주면 그 문서의 청크만)를 app/features/extract.py의 extract(chunks, ask)에 넘긴다.
                               ask(글)을 부르면 그 글을 LLM에 한 번 보내고 답 글을 돌려준다(같은 글이면 다시 보내지 않고 받아 둔 답을 쓴다).
-                              돌려줄 것: SOP 표의 줄마다 dict 하나 {'SOP', '항목', '순서', '내용', '근거_문장', '조각_번호'}
+                              돌려줄 것: SOP 표의 줄마다 dict 하나 {'SOP', '항목', '순서', '내용', '근거_문장', '청크_번호'}
                               — 항목 이름과 뜻은 data/session3_sop_table.csv 맨 윗줄과 같다. 더 적을 것이 있으면 키를 더하면 결과 화면에 칸으로 보인다.
                               결과는 output/sop_rows.csv에 쓴다(이번에 돌린 문서의 줄만 바꾼다). 3회차 SOP 표에 같은 SOP가 있으면 항목마다 나란히 보이고,
                               근거 문장마다 원문에 글자 그대로 있는지 보인다.
@@ -21,11 +21,11 @@ import sys
 import webbrowser
 
 from app.utils import llm_client
-from app.utils.common import ANNOUNCE, ANSWER_TOKENS, NO_KEY
+from app.utils.common import ANNOUNCE, ANSWER_TOKENS, MAX_REQUESTS, NO_KEY
 
 #UTF8_OUT#
 ROOT = Path(__file__).resolve().parent
-llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS, announce=ANNOUNCE, no_key=NO_KEY, word='요청')      # LLM의 답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
+llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS, max_sent=MAX_REQUESTS, announce=ANNOUNCE, no_key=NO_KEY, word='요청', piece=('청크', '청크를'))      # LLM의 답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
 
 from app.utils import actions      # noqa: E402 — llm_client를 이 폴더로 맞춘 뒤 불러온다
 from app.utils.common import Blank, lead, model_message      # noqa: E402

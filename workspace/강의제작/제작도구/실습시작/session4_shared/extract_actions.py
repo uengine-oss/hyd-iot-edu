@@ -1,4 +1,4 @@
-"""매뉴얼에서 SOP 뽑기 — 명령마다 학생 기능(app/features/)을 불러 실행하고 결과를 블록으로 돌려준다. 미리 만들어 둔 코드 — 고치지 않는다.
+"""매뉴얼에서 SOP 추출하기 — 명령마다 학생 기능(app/features/)을 불러 실행하고 결과를 블록으로 돌려준다. 미리 만들어 둔 코드 — 고치지 않는다.
 
 맞다 · 틀리다는 가르지 않는다. 뽑은 줄을 3회차 SOP 표(data/session3_sop_table.csv)의 같은 SOP 옆에 나란히 놓고,
 근거 문장이 원문에 글자 그대로 있는지만 컴퓨터가 센다. 뜻이 맞게 옮겨졌는지는 사람이 본다.
@@ -8,13 +8,13 @@ from collections import OrderedDict
 from app.utils import docs as D
 from app.utils.common import Asker, Blank, block, call, lead
 
-TITLE = '매뉴얼에서 SOP 뽑기'
+TITLE = '매뉴얼에서 SOP 추출하기'
 SOURCE_KEYS = ('문서_번호', '판', '파일', '넣음', '까닭')
-CHUNK_KEYS = ('조각_번호', '문서_번호', '판', '절', '글')
+CHUNK_KEYS = ('청크_번호', '문서_번호', '판', '절', '글')
 ROW_KEYS = ('SOP', '항목', '순서', '내용', '근거_문장')
 ROWS_FILE = D.OUTPUT / 'sop_rows.csv'
 EXTRACTED = D.DATA / 'extracted' / 'sop_rows.csv'      # 뒤 편 랩: 앞 편에서 받은 결과(이 폴더에서 다시 뽑으면 output/에 그 문서의 줄만 바꿔 쓴다)
-FIRST = ['줄', '문서_번호', '판', '절', '조각_번호', 'SOP', '항목', '순서', '내용', '근거_문장']
+FIRST = ['줄', '문서_번호', '판', '절', '청크_번호', 'SOP', '항목', '순서', '내용', '근거_문장']
 
 
 def check_list(value, keys, what, where):
@@ -57,11 +57,11 @@ def chunks_now(numbers=()):
         documents = [d for d in documents if d['문서_번호'] in numbers]
         if not documents:
             raise D.Stop([('python run.py extract', f'넣는 문서에 {", ".join(numbers)}가 없어요 — 넣는 문서: {", ".join(d["문서_번호"] for d in chosen())}')])
-    found = check_list(call('chunks', 'make_chunks', documents), CHUNK_KEYS, '조각', 'make_chunks')
-    ids = [c['조각_번호'] for c in found]
+    found = check_list(call('chunks', 'make_chunks', documents), CHUNK_KEYS, '청크', 'make_chunks')
+    ids = [c['청크_번호'] for c in found]
     twice = sorted({i for i in ids if ids.count(i) > 1})
     if twice:
-        raise D.Stop([('make_chunks', f'조각 번호가 겹쳐요: {", ".join(map(str, twice[:5]))} — 조각마다 다른 번호를 붙입니다')])
+        raise D.Stop([('make_chunks', f'청크 번호가 겹쳐요: {", ".join(map(str, twice[:5]))} — 청크마다 다른 번호를 붙입니다')])
     return found
 
 
@@ -90,13 +90,13 @@ def chunks(_):
     per = OrderedDict()
     for c in found:
         per.setdefault(f'{c["문서_번호"]} {c["판"]}판', []).append(c)
-    blocks = [lead(f'조각 {len(found)}개 — ' + ' · '.join(f'{k} {len(v)}개' for k, v in per.items()), 'ok', '조각 글은 맨 아래에 접어 두었어요')]
+    blocks = [lead(f'청크 {len(found)}개 — ' + ' · '.join(f'{k} {len(v)}개' for k, v in per.items()), 'ok', '청크 글은 맨 아래에 접어 두었어요')]
     for doc, items in per.items():
-        blocks.append(block('table', title=doc, columns=['조각 번호', '절', '글자 수'],
-                            rows=[[c['조각_번호'], c['절'], f'{len(str(c["글"])):,}'] for c in items], narrow=True))
+        blocks.append(block('table', title=doc, columns=['청크 번호', '절', '글자 수'],
+                            rows=[[c['청크_번호'], c['절'], f'{len(str(c["글"])):,}'] for c in items], narrow=True))
     for c in found[:40]:
-        blocks.append(block('fold', title=f'{c["조각_번호"]} · {c["절"]} — 조각 글', text=str(c['글'])))
-    return '조각으로 나누기', blocks
+        blocks.append(block('fold', title=f'{c["청크_번호"]} · {c["절"]} — 청크 글', text=str(c['글'])))
+    return '청크로 나누기', blocks
 
 
 def numbered(rows):
@@ -118,17 +118,17 @@ def session3():
 
 
 def placed(value, chunks):
-    """학생 extract가 돌려준 줄마다 그 줄을 뽑은 조각의 문서 · 판 · 절을 붙인다.
-    줄의 조각_번호가 넘겨준 조각에 없으면 그 줄을 짚어 멈춘다 — 문서를 모른 채 두면 원문에 있는 근거 문장도 「원문에 없음」으로 보여,
-    LLM이 지어낸 줄처럼 읽힌다(작업/2026-12-08_통합4-실습-새로짜기/판정/가이드부탁_v2n_extract 07단계 첫 뽑기 — 55줄)."""
-    rows = check_list(value, ROW_KEYS + ('조각_번호',), 'SOP 줄', 'extract')
-    by_id = {str(c['조각_번호']): c for c in chunks}
+    """학생 extract가 돌려준 줄마다 그 줄을 뽑은 청크의 문서 · 판 · 절을 붙인다.
+    줄의 청크_번호가 넘겨준 청크에 없으면 그 줄을 짚어 멈춘다 — 문서를 모른 채 두면 원문에 있는 근거 문장도 「원문에 없음」으로 보여,
+    LLM이 지어낸 줄처럼 읽힌다."""
+    rows = check_list(value, ROW_KEYS + ('청크_번호',), 'SOP 줄', 'extract')
+    by_id = {str(c['청크_번호']): c for c in chunks}
     bad = []
     for i, r in enumerate(rows, 1):
-        c = by_id.get(str(r.get('조각_번호')))
+        c = by_id.get(str(r.get('청크_번호')))
         if c is None:
             bad.append((f'extract의 {i}번째 줄({r.get("SOP")} {r.get("항목")})',
-                        f'조각_번호 「{r.get("조각_번호")}」인 조각을 넘겨준 적이 없어요 — 줄마다 그 줄을 뽑은 조각의 조각_번호를 그대로 돌려줍니다'))
+                        f'청크_번호 「{r.get("청크_번호")}」인 청크를 넘겨준 적이 없어요 — 줄마다 그 줄을 뽑은 청크의 청크_번호를 그대로 돌려줍니다'))
             continue
         for k in ('문서_번호', '판', '절'):
             if not r.get(k):
@@ -150,7 +150,7 @@ def extract(args):
     strange = sorted({str(r.get('문서_번호')) for r in rows if r.get('문서_번호') not in texts})
     if strange:      # 줄에 적힌 문서가 넣는 문서가 아니면 근거 문장을 견줄 원문이 없다 — 「원문에 없음」으로 두지 않고 멈춘다
         raise D.Stop([('extract', f'줄에 적힌 문서_번호 「{", ".join(strange)}」는 넣는 문서가 아니에요 — 넣는 문서: {", ".join(texts)}. '
-                                  '문서_번호를 비워 두면 조각의 문서 번호가 붙습니다')])
+                                  '문서_번호를 비워 두면 청크의 문서 번호가 붙습니다')])
     for r in rows:
         ok = D.quoted(r['근거_문장'], texts[r['문서_번호']])
         r['원문'] = '' if ok is None else ('원문에 있음' if ok else '원문에 없음')
@@ -159,7 +159,7 @@ def extract(args):
     kept = [r for _, r in D.table(base)] if base.exists() else []
     kept = [r for r in kept if r.get('문서_번호') not in done]
     D.write_table(ROWS_FILE, FIRST, kept + rows)
-    return '조각마다 SOP 뽑기', show(rows, asker)
+    return '청크마다 SOP 추출하기', show(rows, asker)
 
 
 def label(slot):
@@ -245,6 +245,6 @@ def show(rows, asker):
 COMMANDS = {
     'look': ('폴더의 문서', look),
     'sources': ('넣을 문서 고르기', sources),
-    'chunks': ('조각으로 나누기', chunks),
-    'extract': ('조각마다 SOP 뽑기', extract),
+    'chunks': ('청크로 나누기', chunks),
+    'extract': ('청크마다 SOP 추출하기', extract),
 }

@@ -59,7 +59,6 @@ export function drawInPage(a){
    if(s.starts!=null)es=es.filter(e=>txt(e).trimStart().startsWith(s.starts));
    if(s.has!=null)es=es.filter(e=>txt(e).includes(s.has));
    if(s.cell)es=es.filter(e=>norm(e.cells?.[s.cell[0]]?.textContent||'').trim()===s.cell[1]);
-   if(s.cell2)es=es.filter(e=>[...(e.cells||[])].slice(1).some(x=>norm(x.textContent||'').trim()===s.cell2[1]));   // 첫 칸이 같은 줄이 여럿일 때 — 다른 칸 하나가 이 글과 같은 줄
    if(s.pick==='last'&&es.length)es=[es.at(-1)];
    if(es.length!==1)return {error:`보이는 대상이 ${es.length}개 — ${JSON.stringify(s)}`};
    t=es[0];

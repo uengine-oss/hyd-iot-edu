@@ -171,7 +171,7 @@ function 짚기대상(s) {
  if (b === '글상자' && q.length === 1) return {where: '글상자', text: q[0]};
  if ((m = /^줄 번호 (\d+)$/.exec(s))) return {where: '줄 번호', n: Number(m[1])};
  if ((m = /^글상자 (\d+)$/.exec(s))) return {where: '글상자', n: Number(m[1])};
- if ((m = /^결과 행 「([^」]+)」(?: 「([^」]+)」)?(?: 칸 (\d+))?$/.exec(s))) return {where: '결과 행', text: m[1], second: m[2] ?? null, n: m[3] == null ? null : Number(m[3])};   // 둘째 「」 = 첫 칸 말고 다른 칸 하나의 글(첫 칸이 같은 줄이 여럿일 때 — 문서 번호와 판)
+ if ((m = /^결과 행 「([^」]+)」(?: 「([^」]+)」)?(?: 칸 (\d+))?$/.exec(s))) return {where: '결과', spec: {row: m[1], ...(m[2] != null ? {other: m[2]} : {}), ...(m[3] != null ? {td: Number(m[3])} : {})}};   // 둘째 「」 = 첫 칸 말고 다른 칸 하나의 글(첫 칸이 같은 줄이 여럿일 때 — 문서 번호와 판). 결과찾기 길이라 화면 밖이면 굴려 들인다
  if ((m = /^그림 칸 (\S+)$/.exec(s))) return {where: '그림 칸', id: m[1]};
  if (b === 'Codex 단추' && q.length === 1) return {where: 'Codex 단추', label: q[0]};
  if (['Browser 입력칸', 'Browser 실행 단추', 'Browser 연결 단추', 'Browser 그림'].includes(b) && !q.length) return {where: 'Browser', spec: {kind: b.slice(8)}};
@@ -336,6 +336,18 @@ export function 계획(t, name) {
   if (OUT.includes(r.kind) && (r.cue || r.phrase)) bad(r, r.kind + '은 큐 밖에서 돈다 — 큐 · 구절 칸을 비우고' + (r.kind === '구간 끝' ? '' : ', 기다림 말 큐는 대상에 적는다'));
   if (r.kind === '구간 끝' && i !== s.rows.length - 1) bad(r, '구간 끝은 마지막 줄');
   if (r.kind === '부탁' && SPECIAL.includes(r.phrase)) bad(r, '부탁 조각 줄은 저마다 구절을 받는다(〃 · ' + END + ' · ' + BEFORE + ' 아님)');
+ });
+ // 「맨 위로」는 뒤따르는 「이어서」 결과 화면 대상까지 한 무리로 잰다 — 결과 표의 줄 차례(레이블 가나다)와 말의 차례가 달라,
+ // 첫 대상만 화면 위에 두면 그보다 위에 있는 무리 대상이 화면 밖으로 나갔다(4회차 넣기 리허설 ib-08b).
+ s.rows.forEach((r, i) => {
+  if (r.kind !== '짚기' || !r.how?.top || r.arg?.where !== '결과') return;
+  const group = [];
+  for (let j = i + 1; j < s.rows.length; j++) {
+   const x = s.rows[j];
+   if (x.kind !== '짚기' || x.arg?.where !== '결과' || !x.how?.keep) break;
+   group.push({...x.arg.spec, ...(x.how.phrase ? {phrase: x.how.phrase} : {})});
+  }
+  r.how.group = group;
  });
  // 터미널을 위로 굴린 동안에는 명령을 치지 않고, 구간 끝 앞에 맨 아래로 돌려놓는다(다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다)
  let up = null;
@@ -545,7 +557,6 @@ async function 짚을것(c, ctx, a) {
   case '줄 번호': return lineNo(a.n);
   case '터미널': return em.term(a.text);
   case '글상자': return {note: a.n ?? a.text};
-  case '결과 행': return em.row(a.text, a.n, a.second);
   case '그림 칸': return {pen: a.id};
   case 'Codex 단추': { const b = await codexEl(c, ctx, {label: a.label}); return em.box({x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h}); }
  }
@@ -566,7 +577,7 @@ async function 한단계(c, ctx, r, st, P) {
    const h = r.how, o = {shape: h.shape, ...(h.phrase && a.where !== '결과' ? {phrase: h.phrase} : {}), ...(h.keep ? {keep: true} : {}), ...(h.point === false ? {point: false} : {})};
    if (a.where === 'Codex 답') return 답없음(ctx, st, 'Codex 답 ' + a.find.has) || 답짚기(c, ctx, a.find, h.shape, {keep: h.keep, point: h.point, scroll: h.scroll, frac: h.frac});
    if (a.where === 'Browser') return Browser짚기(c, ctx, a.spec, h.shape, {keep: h.keep, point: h.point});
-   if (a.where === '결과') return 결과짚기(c, ctx, {...a.spec, ...(h.phrase ? {phrase: h.phrase} : {})}, h.shape, {keep: h.keep, point: h.point, scroll: h.scroll, faint: h.faint, top: h.top});
+   if (a.where === '결과') return 결과짚기(c, ctx, {...a.spec, ...(h.phrase ? {phrase: h.phrase} : {})}, h.shape, {keep: h.keep, point: h.point, scroll: h.scroll, faint: h.faint, top: h.top, group: h.group});
    if (h.arrow === 'twistie') o.at = await twistie(c, ctx, a.name, a.level);
    if (h.arrow === 'gutter') o.at = await gutter(c, ctx, await lines(c, ctx, a.text));
    const tg = await 짚을것(c, ctx, a);

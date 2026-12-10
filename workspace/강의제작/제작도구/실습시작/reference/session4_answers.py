@@ -46,10 +46,10 @@ def choose_sources(data_folder, features_folder):
     return out
 '''
 
-CHUNKS = '''"""문서를 조각으로 나누는 기능 — python run.py chunks가 make_chunks(documents)를 부른다.
+CHUNKS = '''"""문서를 청크로 나누는 기능 — python run.py chunks가 make_chunks(documents)를 부른다.
 
-SOP마다 자르면 절 머리에 적힌 조건이 SOP와 떨어지므로 절(「## 」로 시작하는 줄) 하나를 한 조각으로 둔다.
-조각마다 어느 문서 몇 판의 몇 절인지 붙여, 나중에 지식마다 어디서 왔는지 되짚을 수 있게 한다.
+SOP마다 자르면 절 머리에 적힌 조건이 SOP와 떨어지므로 절(「## 」로 시작하는 줄) 하나를 한 청크로 둔다.
+청크마다 어느 문서 몇 판의 몇 절인지 붙여, 나중에 지식마다 어디서 왔는지 되짚을 수 있게 한다.
 """
 SECTION_MARK = '## '      # 절을 여는 줄의 머리 — 다른 꼴의 문서면 이것만 바꾼다
 
@@ -71,20 +71,20 @@ def make_chunks(documents):
 
 
 def piece(doc, title, body, n):
-    return {'조각_번호': f'{doc["문서_번호"]}-{doc["판"]}-{n:02d}', '문서_번호': doc['문서_번호'], '판': doc['판'],
+    return {'청크_번호': f'{doc["문서_번호"]}-{doc["판"]}-{n:02d}', '문서_번호': doc['문서_번호'], '판': doc['판'],
             '절': title, '글': '## ' + title + '\\n' + '\\n'.join(body).strip()}
 '''
 
-EXTRACT = '''"""조각마다 LLM에게 SOP를 뽑게 하는 기능 — python run.py extract가 extract(chunks, ask)를 부른다.
+EXTRACT = '''"""청크마다 LLM에게 SOP를 뽑게 하는 기능 — python run.py extract가 extract(chunks, ask)를 부른다.
 
-한 조각에서 LLM을 두 차례 부른다.
-1. 같이 읽을 절 고르기(context_prompt.md): 그 문서의 목차와 조각을 보여 주고, 조각에 든 SOP 번호와 같이 읽어야 할 절을 고르게 한다
+한 청크에서 LLM을 두 차례 부른다.
+1. 같이 읽을 절 고르기(context_prompt.md): 그 문서의 목차와 청크를 보여 주고, 청크에 든 SOP 번호와 같이 읽어야 할 절을 고르게 한다
    — 어느 고장을 다루는지 · 끝났는지 보는 기준이 SOP가 든 절이 아니라 다른 절(원인 · 회복 판정)에 있어서다. 절 번호는 정해 두지 않는다.
-2. 뽑기(extract_prompt.md): SOP마다 따로, 항목마다 뜻 + 3회차 SOP 표의 첫 SOP(본보기) + 조각 + 고른 절을 보내 그 SOP 하나만 항목대로 받는다
+2. 추출(extract_prompt.md): SOP마다 따로, 항목마다 뜻 + 3회차 SOP 표의 첫 SOP(본보기) + 청크 + 고른 절을 보내 그 SOP 하나만 항목대로 받는다
    — 한 번에 SOP 넷을 받으면 답이 길이 상한에서 잘린다.
-조각에 '뽑음': False가 붙어 오면 그 조각에서는 뽑지 않고 목차와 같이 읽을 절로만 쓴다(바뀐 곳만 다시 뽑을 때).
+청크에 '뽑음': False가 붙어 오면 그 청크에서는 뽑지 않고 목차와 같이 읽을 절로만 쓴다(바뀐 곳만 다시 뽑을 때).
 LLM에게는 JSON 키를 영어로 받고 돌려줄 때 run.py의 이름으로 바꾼다 — 한글 키는 가끔 한 글자가 한자로 바뀌어 온다.
-근거 문장이 어느 절에서 왔는지(근거_절)는 LLM에게 묻지 않고, 근거 문장을 그 문서의 조각 글에서 찾아 그 조각의 절을 적는다 — LLM은 절 이름 대신 SOP 제목을 적는 일이 잦다.
+근거 문장이 어느 절에서 왔는지(근거_절)는 LLM에게 묻지 않고, 근거 문장을 그 문서의 청크 글에서 찾아 그 청크의 절을 적는다 — LLM은 절 이름 대신 SOP 제목을 적는 일이 잦다.
 """
 import csv
 import json
@@ -97,7 +97,7 @@ KEYS = {'sop': 'SOP', 'item': '항목', 'step': '순서', 'content': '내용', '
 
 
 def squash(text):
-    """견줄 꼴 — 줄머리 표시(#, 1., -, |)와 띄어쓰기를 걷는다(근거 문장이 어느 조각 글에 있는지 볼 때)."""
+    """견줄 꼴 — 줄머리 표시(#, 1., -, |)와 띄어쓰기를 걷는다(근거 문장이 어느 청크 글에 있는지 볼 때)."""
     text = re.sub(r'(?m)^\\s*(#+|\\d+\\.|-|\\|)\\s*', '', str(text))
     return re.sub(r'\\s+', '', text.replace('|', ''))
 
@@ -127,25 +127,25 @@ def extract(chunks, ask):
         same_doc = [c for c in chunks if c['문서_번호'] == chunk['문서_번호'] and c['판'] == chunk['판']]
         by_title = {plain(c['절']): c for c in same_doc}
         toc = '\\n'.join('- ' + c['절'] for c in same_doc)
-        picked = json_part(ask(context_rule + '\\n\\n## 목차\\n' + toc + '\\n\\n## 조각\\n' + chunk['글']), '{', '}')
+        picked = json_part(ask(context_rule + '\\n\\n## 목차\\n' + toc + '\\n\\n## 청크\\n' + chunk['글']), '{', '}')
         sops = [str(s) for s in picked.get('sops') or []]
         unknown = [s for s in sops if s not in chunk['글']]
         titles = [plain(t) for t in picked.get('sections') or []]
         missing = [t for t in titles if t not in by_title]
         if unknown or missing:
-            raise ValueError(f"{chunk['조각_번호']}: 고르기 답이 조각 · 목차와 맞지 않아요 — 조각에 없는 SOP {unknown} · 목차에 없는 절 {missing}")
+            raise ValueError(f"{chunk['청크_번호']}: 고르기 답이 청크 · 목차와 맞지 않아요 — 청크에 없는 SOP {unknown} · 목차에 없는 절 {missing}")
         context = '\\n\\n'.join(by_title[t]['글'] for t in titles if t != plain(chunk['절']))
         for sop in sops:
             text = (rule + '\\n\\n## 본보기(3회차 SOP 표의 첫 SOP)\\n' + sample
-                    + '\\n\\n## 조각(SOP를 뽑을 글)\\n' + chunk['글']
+                    + '\\n\\n## 청크(SOP를 뽑을 글)\\n' + chunk['글']
                     + ('\\n\\n## 같이 읽을 절\\n' + context if context else '')
                     + '\\n\\n## 뽑을 SOP\\n' + sop)
             got = [{name: str(r.get(k, '') or '') for k, name in KEYS.items()} for r in json_part(ask(text), '[', ']') if isinstance(r, dict)]
             got = [r for r in got if r['SOP'] == sop]
             if not got:
-                raise ValueError(f"{chunk['조각_번호']}: {sop}를 뽑아 달라고 했는데 그 SOP의 줄이 답에 없어요")
+                raise ValueError(f"{chunk['청크_번호']}: {sop}를 뽑아 달라고 했는데 그 SOP의 줄이 답에 없어요")
             for row in got:
-                row['조각_번호'] = chunk['조각_번호']
+                row['청크_번호'] = chunk['청크_번호']
                 quote = squash(row['근거_문장'])
                 home = [c for c in same_doc if quote and quote in squash(c['글'])]
                 row['근거_절'] = home[0]['절'] if home else ''
@@ -164,17 +164,17 @@ def json_part(reply, opener, closer):
     return json.loads(text[start:end + 1])
 '''
 
-CONTEXT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기기 전에, 같이 읽어야 할 절을 고르는 일을 한다. 아래는 매뉴얼 한 편의 목차와 그 가운데 한 조각이다.
+CONTEXT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기기 전에, 같이 읽어야 할 절을 고르는 일을 한다. 아래는 매뉴얼 한 편의 목차와 그 가운데 한 청크다.
 
-1. 조각에 든 SOP(「SOP-」로 시작하는 번호가 붙은 절차)의 번호를 모두 적는다. 조각 안에서 다른 SOP를 가리키기만 하는 번호는 넣지 않는다.
-2. 그 SOP들을 항목대로 채우려면 조각과 함께 읽어야 할 다른 절을 목차에서 고른다 — 그 조치가 다루는 고장과 그 고장이 생기는 곳, 없애는 원인,
-   지킬 조건, 하면 안 되는 것, 끝났는지 보는 기준이 조각 밖에 있으면 그 절이다. 조각에 든 절은 고르지 않는다.
+1. 청크에 든 SOP(「SOP-」로 시작하는 번호가 붙은 절차)의 번호를 모두 적는다. 청크 안에서 다른 SOP를 가리키기만 하는 번호는 넣지 않는다.
+2. 그 SOP들을 항목대로 채우려면 청크와 함께 읽어야 할 다른 절을 목차에서 고른다 — 그 조치가 다루는 고장과 그 고장이 생기는 곳, 없애는 원인,
+   지킬 조건, 하면 안 되는 것, 끝났는지 보는 기준이 청크 밖에 있으면 그 절이다. 청크에 든 절은 고르지 않는다.
 
 JSON 하나로만 답한다: {"sops": ["SOP 번호", …], "sections": ["목차에 적힌 절 제목 그대로", …]}
-조각에 SOP가 없으면 {"sops": [], "sections": []}만 답한다.
+청크에 SOP가 없으면 {"sops": [], "sections": []}만 답한다.
 '''
 
-EXTRACT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기는 일을 한다. 아래 「조각」에 든 SOP 가운데 「뽑을 SOP」 하나만, 항목 하나에 한 줄씩 JSON 목록으로 답한다.
+EXTRACT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기는 일을 한다. 아래 「청크」에 든 SOP 가운데 「뽑을 SOP」 하나만, 항목 하나에 한 줄씩 JSON 목록으로 답한다.
 JSON 말고 다른 글은 쓰지 않는다.
 
 줄 하나: {"sop": SOP 번호, "item": 항목 이름, "step": 수행_단계일 때만 몇째 단계(그 밖은 ""), "content": 그 항목의 값, "quote": 그 내용이 나온 원문 문장}
@@ -196,7 +196,7 @@ JSON 말고 다른 글은 쓰지 않는다.
 
 지킬 것:
 - quote는 원문 문장을 글자 그대로 옮긴다. 원문에 없는 것은 지어내지 말고 content를 「매뉴얼에 없음」으로 두고 quote는 비운다.
-- 조각 글에 없는 항목은 「같이 읽을 절」에서 찾아 채운다.
+- 청크 글에 없는 항목은 「같이 읽을 절」에서 찾아 채운다.
 '''
 
 EXTRACT_FILES = {'source_choice.csv': SOURCE_CHOICE, 'sources.py': SOURCES, 'chunks.py': CHUNKS,
@@ -511,7 +511,7 @@ EXPECTED_MODEL = '''7,1~3호기(HPP-45A): SOP-COOL-11 팬 최대 운전 · SOP-C
 
 
 def load_addon_files():
-    """VS Code 2 실전반 덧붙임까지 마친 강사 판 — 통합반 강사 판에 모델 잇기 · 질문 7과 그 맞는 답을 더한 것."""
+    """VS Code 2 실전반 덧붙임까지 마친 강사 판 — 통합반 강사 판에 모델로 잇는 개체 연결 · 질문 7과 그 맞는 답을 더한 것."""
     return {**load_files(), 'expected_answers.csv': EXPECTED + EXPECTED_MODEL, 'load.py': LOAD_MODEL, 'questions.cypher': QUESTIONS + QUESTION_MODEL}
 
 

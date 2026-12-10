@@ -58,7 +58,8 @@ def where(exc):
 
 
 ANNOUNCE = 'LLM에 보냅니다(요청 해시 {digest}, 이 폴더 기록 {n}번째 · 안내용 상한 {cap}개) — 첫 요청은 1분쯤 걸릴 수 있습니다.'   # 보낼 때 터미널에 찍는 줄
-ANSWER_TOKENS = 16_000   # 요청마다 답의 길이 상한 — LLM은 생각하는 몫까지 여기에 세어서, 4,000쯤이면 SOP가 든 조각의 답이 잘린다
+MAX_REQUESTS = 200   # 이 폴더에서 LLM에 보낼 요청의 안내용 상한 — 결과를 보고 지시를 고쳐 다시 돌리는 것이 이 랩의 몫이라, 쿨러만 돌려도 열 개 안팎이 나간다
+ANSWER_TOKENS = 16_000   # 요청마다 답의 길이 상한 — LLM은 생각하는 몫까지 여기에 세어서, 4,000쯤이면 SOP가 든 청크의 답이 잘린다
 
 
 class Asker:
@@ -79,7 +80,7 @@ class Asker:
             self.reused += 1
         if reply.get('finish_reason') == 'length':
             raise Stop([(reply['file'], f'LLM의 답이 길이 상한({llm_client.MAX_TOKENS:,}토큰)에서 잘려 끝까지 오지 않았어요. '
-                                        '한 번에 받는 양을 줄이게(조각을 더 작게 나누거나 부탁을 나눠) 고친 뒤 다시 실행합니다.')])
+                                        '한 번에 받는 양을 줄이게(청크를 더 작게 나누거나 부탁을 나눠) 고친 뒤 다시 실행합니다.')])
         if reply.get('usable') is False:
             raise Stop([(reply['file'], f'LLM이 쓸 수 있는 답을 주지 않았어요({reply.get("note", "답 글이 비어 있음")}). '
                                         '같은 명령을 다시 실행하면 한 번 더 보냅니다.')])

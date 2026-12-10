@@ -11,10 +11,10 @@ from app.utils import db as local_db
 from app.utils import docs as D
 from app.utils import graph as GR
 from app.utils.common import Blank, block, call, lead
-from app.utils.extract_actions import check_list      # 학생 기능이 돌려준 목록의 꼴 검사 — 뽑기 · 넣기가 한 벌을 쓴다
+from app.utils.extract_actions import check_list      # 학생 기능이 돌려준 목록의 꼴 검사 — 추출 · 넣기가 한 벌을 쓴다
 
 TITLE = '지식 후보를 노드에 잇고 검토해 넣은 뒤 역량 질문으로 확인하기'
-EXTRACTED = D.DATA / 'extracted' / 'sop_rows.csv'      # 앞 편(SOP 뽑기)에서 받은 결과
+EXTRACTED = D.DATA / 'extracted' / 'sop_rows.csv'      # 앞 편(SOP 추출)에서 받은 결과
 ROWS_FILE = D.OUTPUT / 'sop_rows.csv'                  # 이 폴더에서 다시 뽑았으면 이쪽
 LINKS_FILE = D.OUTPUT / 'links.csv'
 PICK_FILE = D.OUTPUT / 'review_list.csv'
@@ -55,7 +55,7 @@ def quotes(rows):
 
 def same_text(a, b):
     """판정 때 본 내용과 지금 내용이 같은 글인가 — 띄어쓰기와 끝 문장부호만 다른 것은 같은 글이다.
-    판정 표는 사람이 말한 판정을 Codex가 옮겨 적는 표라, 내용 칸을 옮기며 끝에 마침표가 붙는 일이 잦다(넣기 시험 v2p — 「…잡는다.」 한 글자로 판정이 버려졌다).
+    판정 표는 사람이 말한 판정을 Codex가 옮겨 적는 표라, 내용 칸을 옮기며 끝에 마침표가 붙는 일이 잦다(「…잡는다.」의 마침표 한 글자로 판정이 버려지지 않게).
     다시 뽑아 말이 달라진 줄은 여전히 다른 글이다."""
     def norm(text):
         return D.squash(text).rstrip('.。!?…')
@@ -102,19 +102,19 @@ def stale_reviews(rows):
 
 
 def links_now():
-    """잇기 결과(output/links.csv) — 없으면 멈춘다. 잇기 없이 고르거나 넣으면 못 이은 이름이 든 줄이 고른 줄에서 빠지고 부품 관계가 생기지 않는다."""
+    """개체 연결 결과(output/links.csv) — 없으면 멈춘다. 개체 연결 없이 고르거나 넣으면 못 이은 이름이 든 줄이 고른 줄에서 빠지고 부품 관계가 생기지 않는다."""
     if not LINKS_FILE.exists():
-        raise D.Stop([(D.rel(LINKS_FILE), '잇기 결과가 없어요 — 먼저 python run.py link로 매뉴얼의 이름을 그래프의 노드에 잇습니다')])
+        raise D.Stop([(D.rel(LINKS_FILE), '개체 연결 결과가 없어요 — 먼저 python run.py link로 매뉴얼의 이름을 그래프의 노드에 잇습니다')])
     return [r for _, r in D.table(LINKS_FILE)]
 
 
 def links_note(rows, links):
-    """잇기 결과에 지금 SOP 줄에 없는 줄이 있으면 알린다 — 다시 뽑아 줄이 바뀐 뒤 잇기를 다시 하지 않은 때."""
+    """개체 연결 결과에 지금 SOP 줄에 없는 줄이 있으면 알린다 — 다시 뽑아 줄이 바뀐 뒤 개체 연결을 다시 하지 않은 때."""
     now = {r['줄'] for r in rows}
     gone = sorted({l['줄'] for l in links} - now)
     if not gone:
         return []
-    return [block('problems', tone='info', title=f'잇기 결과(output/links.csv)에 지금 SOP 줄에 없는 줄 {len(gone)}개 — 다시 뽑은 뒤라면 python run.py link로 다시 잇습니다',
+    return [block('problems', tone='info', title=f'개체 연결 결과(output/links.csv)에 지금 SOP 줄에 없는 줄 {len(gone)}개 — 다시 뽑은 뒤라면 python run.py link로 다시 잇습니다',
                   items=[(g, '지금 SOP 줄에 없음') for g in gone[:12]])]
 
 
@@ -178,7 +178,7 @@ def add(_):
 def link(_):
     rows = current_rows()
     url = GR.endpoint()
-    found = check_list(call('link', 'link_rows', rows, GR.nodes(url)), LINK_KEYS, '잇기', 'link_rows')
+    found = check_list(call('link', 'link_rows', rows, GR.nodes(url)), LINK_KEYS, '개체 연결', 'link_rows')
     D.write_table(LINKS_FILE, ['줄', 'SOP', '항목', '이름', '노드', '레이블', '방법', '까닭'], found)
     by = OrderedDict()
     for r in found:
@@ -202,11 +202,11 @@ def link(_):
                                g['sops'][0] + (f' 외 {len(g["sops"]) - 1}개' if len(g['sops']) > 1 else ''),
                                {'lines': g['why']} if len(g['why']) > 1 else (g['why'][0] if g['why'] else '')]
                               for (name, how, _), g in groups.items()]))
-    return '그래프의 설비 · 부품에 잇기', blocks
+    return '개체 연결 — 그래프의 설비 · 부품에 잇기', blocks
 
 
 def pick(_, rows=None):
-    """볼 줄 고르기 — rows를 주면 그 줄만(고친 판의 다시 뽑기 뒤 새로 뽑힌 줄), 아니면 지금 SOP 줄 전부."""
+    """볼 줄 고르기 — rows를 주면 그 줄만(고친 판에서 다시 추출한 뒤 새로 뽑힌 줄), 아니면 지금 SOP 줄 전부."""
     whole = rows is None
     rows = current_rows() if whole else rows
     ok = quotes(rows)
@@ -244,15 +244,42 @@ def pick(_, rows=None):
 
 
 def relinked(rows, verdicts, url):
-    """판정 표에서 「수정」으로 고친 줄은 고친 내용으로 다시 잇는다(잇기 기능을 그 줄만 다시 부른다) — 고친 이름이 그래프에도 고친 대로 이어지게."""
+    """판정 표에서 「수정」으로 고친 줄은 고친 내용으로 다시 잇는다(개체 연결 기능을 그 줄만 다시 부른다) — 고친 이름이 그래프에도 고친 대로 이어지게."""
     fixed = {v['줄']: v['고친_내용'] for v in verdicts if v.get('판정') == '수정' and (v.get('고친_내용') or '').strip()}
     links = links_now()
     if not fixed:
         return links
     again = check_list(call('link', 'link_rows', [dict(r, 내용=fixed[r['줄']]) for r in rows if r['줄'] in fixed], GR.nodes(url)),
-                       LINK_KEYS, '다시 잇기', 'link_rows')
+                       LINK_KEYS, '다시 개체 연결', 'link_rows')
     redone = {r['줄'] for r in again}
     return [l for l in links if l['줄'] not in redone] + again
+
+
+BASE_LABELS = ('Asset', 'Component', 'Part', 'Sensor', 'Model')      # 2회차 그래프의 레이블(data/graph/)
+
+
+def base_keys(url):
+    """넣기 전에 있던 2회차 레이블 노드(elementId) — 넣은 뒤 견줘 새로 생긴 설비 · 구성 요소 · 부품을 찾는다."""
+    _, found = GR.rows(url, 'MATCH (n) WHERE any(l IN labels(n) WHERE l IN $base) RETURN elementId(n) AS key', {'base': list(BASE_LABELS)})
+    return [r['key'] for r in found]
+
+
+def grown(url, before):
+    """이번 넣기로 새로 생긴 2회차 레이블 노드와 그 노드가 이어진 곳 → 블록. 개수만 보면 어디에도 매달리지 않은 노드가 생겨도 맞아 보인다
+    — 설비에 달리지 않은 구성 요소는 설비를 물을 때 찾아가지 못하니 따로 알린다(2회차 그래프의 구성 요소는 모두 설비에 달려 있다)."""
+    _, new = GR.rows(url, 'MATCH (n) WHERE any(l IN labels(n) WHERE l IN $base) AND NOT elementId(n) IN $before '
+                          'OPTIONAL MATCH (n)-[r]-(m) '
+                          "RETURN [l IN labels(n) WHERE l IN $base][0] AS label, coalesce(n.name, n.id) AS name, "
+                          "collect(DISTINCT type(r) + ' — ' + coalesce(m.name, m.id, labels(m)[0])) AS near ORDER BY label, name",
+                     {'base': list(BASE_LABELS), 'before': before})
+    _, loose = GR.rows(url, 'MATCH (c:Component) WHERE NOT (:Asset)-[:HAS_COMPONENT]->(c) RETURN coalesce(c.name, c.id) AS name ORDER BY name')
+    blocks = [block('table', title='새로 생긴 설비 · 구성 요소 · 부품 — 이어진 곳', columns=['레이블', '이름', '이어진 곳'],
+                    rows=[[r['label'], r['name'], ' · '.join(r['near']) or '이어진 곳 없음'] for r in new])] if new else []
+    if loose:
+        blocks.append(block('problems', tone='info', title=f'설비에 달리지 않은 구성 요소 {len(loose)}개 — 설비를 물을 때 이 구성 요소의 조치까지 따라가지 못해요. '
+                                                         '넣는 기능이 이 이름을 왜 새 구성 요소로 세웠는지 봅니다',
+                            items=[(r['name'], '어느 설비의 HAS_COMPONENT에도 없음') for r in loose[:12]]))
+    return blocks
 
 
 def load(_):
@@ -272,6 +299,7 @@ def load(_):
         raise D.Stop([('build_statements', '쿼리 글(또는 (쿼리, 값 dict)) 목록을 돌려줘야 해요')])
     url = GR.endpoint()
     before = GR.counts(url)
+    before_keys = base_keys(url)
     total = {}
     for i, s in enumerate(statements, 1):
         query, params = (s, {}) if isinstance(s, str) else s
@@ -289,7 +317,8 @@ def load(_):
         lead(f'쿼리 {len(statements)}개를 보냈어요 — ' + (' · '.join(f'{name} {total[k]}' for k, name in GR.STATS if total.get(k)) or '새로 생기거나 지운 것 없음'), 'ok',
              '보낸 쿼리는 output/load.cypher에 적었어요'),
         block('table', title='노드 — 넣기 전과 뒤', columns=['레이블', '전', '뒤', '바뀐 수'], rows=rows_of(0), narrow=True),
-        block('table', title='관계 — 넣기 전과 뒤', columns=['관계', '전', '뒤', '바뀐 수'], rows=rows_of(1), narrow=True)]
+        block('table', title='관계 — 넣기 전과 뒤', columns=['관계', '전', '뒤', '바뀐 수'], rows=rows_of(1), narrow=True),
+        *grown(url, before_keys)]
 
 
 def cell_text(cell):
@@ -358,14 +387,14 @@ def ask(_):
 COMMANDS = OrderedDict([
     ('look', ('넣을 SOP 줄', lambda _: ('넣을 SOP 줄', [lead(f'SOP 줄 {len(current_rows())}개', 'info', '앞 편에서 뽑은 것: data/extracted/sop_rows.csv')]))),
     ('db', ('랩 DB 켜기', db)),
-    ('link', ('그래프의 설비 · 부품에 잇기', link)),
+    ('link', ('개체 연결 — 그래프의 설비 · 부품에 잇기', link)),
     ('pick', ('사람이 볼 줄 고르기', pick)),
     ('load', ('그래프에 넣기', load)),
     ('ask', ('보전팀 질문 묻기', ask)),
     ('add', ('새 설비 더하기', add)),
 ])
 
-# 앞 편의 명령(넣을 문서 고르기 · 조각 · 뽑기)도 이 폴더에서 그대로 쓴다 — 다시 뽑으면 output/sop_rows.csv가 생기고 link · pick · load가 그 줄을 쓴다
+# 앞 편의 명령(넣을 문서 고르기 · 청크로 나누기 · 추출)도 이 폴더에서 그대로 쓴다 — 다시 뽑으면 output/sop_rows.csv가 생기고 link · pick · load가 그 줄을 쓴다
 from app.utils import extract_actions as EX      # noqa: E402
 for _name in ('sources', 'chunks', 'extract'):
     COMMANDS[_name] = EX.COMMANDS[_name]
