@@ -1,4 +1,4 @@
-"""판정 기능 — 조치 하나를 결정표로 판정한다. Codex와 함께 채운다.
+"""판단 기능 — 조치 하나를 결정표로 판정한다. Codex와 함께 채운다.
 
 받는 것(run.py가 넘긴다)
 - sop: 판정할 조치의 SOP 번호
@@ -20,4 +20,4 @@
 
 
 def judge(sop, facts, decisions, rules):
-    raise NotImplementedError('판정 기능이 아직 비어 있습니다')
+    raise NotImplementedError('판단 기능이 아직 비어 있습니다')

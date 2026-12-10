@@ -13,11 +13,13 @@ python build_session3_projects.py judge --apply [--course 실전반]
   --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다.
 - 학생용 완성본(코딩랩 K-4)은 녹화 뒤 강사의 마지막 판으로 만든다 — 아직 없다.
 
-판: v15 — 2026-12-08 처음부터 새로 지은 판(v11)에 사용자가 확정한 흐름 HTML 4판의 부탁 글과 단계를 넣고(v12), 녹화 전 시험 넷에서 드러난 곳을 고친 판(v13 · v14 — 경위는 git 이력)에, 한 부탁에 지시를 몰아넣지 않는 부탁 글 규칙(영상_실습 V-13 — 「프롬포트가 너무 과하게 긴데요」)대로 긴 부탁 셋(05 첫 SOP · 06 판정 기능 · 실전반 05 애매한 줄 정하기)을 둘로 나누고, 기대 답 상황 목록을 부탁 글에서 운전팀 요청 글(data/ops_request.md · ops_request_fan.md)로 옮긴 판. 나눈 06 판정 부탁의 시험에서 감점액 문장이 모든 판정에 걸려 「제외 200,000원」이 나와 「그때」로 감점일 때만으로 좁혔고, Codex가 여러_규칙이_맞을_때 글을 짐작해 견주다 틀려 빈 판정 기능 머리와 tables.policy에 그 글을 읽는 법을 적었으며, 결과 화면을 모든 랩이 함께 쓰는 모양(lab_theme.py — 판정 꼬리표, 기대 답 시험은 「✓ 같음」)으로 바꿨다. 옛 3회차 생성기(build_session3_lab.py)의 판은 쓰지 않는다.
+판: v15 — 2026-12-08 처음부터 새로 지은 판(v11)에 사용자가 확정한 흐름 HTML 4판의 부탁 글과 단계를 넣고(v12), 녹화 전 시험 넷에서 드러난 곳을 고친 판(v13 · v14 — 경위는 git 이력)에, 한 부탁에 지시를 몰아넣지 않는 부탁 글 규칙(영상_실습 V-13 — 「프롬포트가 너무 과하게 긴데요」)대로 긴 부탁 셋(05 첫 SOP · 06 판단 기능 · 실전반 05 애매한 줄 정하기)을 둘로 나누고, 기대 답 상황 목록을 부탁 글에서 운전팀 요청 글(data/ops_request.md · ops_request_fan.md)로 옮긴 판. 나눈 06 판정 부탁의 시험에서 감점액 문장이 모든 판정에 걸려 「제외 200,000원」이 나와 「그때」로 감점일 때만으로 좁혔고, Codex가 여러_규칙이_맞을_때 글을 짐작해 견주다 틀려 빈 판단 기능 머리와 tables.policy에 그 글을 읽는 법을 적었으며, 결과 화면을 모든 랩이 함께 쓰는 모양(lab_theme.py — 판정 꼬리표, 기대 답 시험은 「✓ 같음」)으로 바꿨다. 옛 3회차 생성기(build_session3_lab.py)의 판은 쓰지 않는다.
 v16 — 부탁 글을 학생이 화면에서 본 것과 강사에게 들은 것만 딛고 서게 다시 쓴 판(영상_실습 V-15 — 흐름 원고만 읽은 학생 역이 멈칫한 자리 · 「정말 그래도 되나」를 짚은 곳: 4번 상황의 까닭, 첫 SOP 구성 요소 칸의 뜻, 24시간이 금지가 아닌 까닭(8.8 감점), Priority를 고르는 까닭, 판정할 수 없음이 사람에게 넘기는 것, 50 ℃를 채우는 까닭, 벨트 조건과 진단 문장의 차이). 「기대 답」을 화면 · 빈 표 · 부탁 글 모두 「맞는 답」으로(칸 맞는_판정), 결과 화면의 맞은 규칙 칸은 「지금 해도 되나 1」 대신 그 규칙의 조건과 판정을 읽은 말(tables.rule_words)로.
 v17 — 견줄 성과 표의 환산값에 천 단위 쉼표를 따옴표 없이 적은 줄(v16 실전반 시험에서 Codex가 쓴 「1,667원/개」)을 예전 판은 환산값 「1」로 읽고
-알리지 않아 1등이 바뀌었다. 표 읽기(tables.read numbers)가 갈린 수를 한 수로 잇고, 견주기(actions.compare)가 그 줄을 어떻게 읽었는지 「알아 둘 것」으로 보인다.
+알리지 않아 1순위가 바뀌었다. 표 읽기(tables.read numbers)가 갈린 수를 한 수로 잇고, 견주기(actions.compare)가 그 줄을 어떻게 읽었는지 「알아 둘 것」으로 보인다.
 v18 ~ v23의 경위는 git 이력. v24 — 실전반 실습 ZIP을 통합반과 같게 하고 덧붙임 자료 · 가이드를 덧붙임 ZIP으로 뺀 판(앞 판은 실전반 실습 ZIP 맨 위에 덧붙임 자료를 처음부터 품었다).
+v25 — 학생이 보는 글의 이름 둘을 과정 전체의 이름으로 맞춘 판(교재기준 4): 06에서 만드는 기능은 「판정 기능」 → 「판단 기능」(실라버스 · 결과 화면 제목 · 5회차와 같게),
+맨 위 후보는 「1등」 → 「1순위」(포털 화면 글자 — 사실표 「같은 말 · 같은 값」). 판정 결과(허용 · 제외 · 감점 · 판정할 수 없음)와 동사 「판정한다」는 그대로다.
 """
 from pathlib import Path
 import argparse
@@ -32,8 +34,8 @@ import session3_criteria_lab as CL
 import session3_judge_lab as JL
 from build_session2_projects import same_zip      # 두 반의 실습 ZIP 바이트 견주기 — 2회차와 한 함수
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v24-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v24-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v25-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v25-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 FOLDERS = {module.FOLDER for module in LABS.values()}
 # 덧붙임 자료가 풀리는 랩 맨 위 폴더 — 실습 ZIP에 있으면 공통 단계에 새어 든다(validate가 막는다)

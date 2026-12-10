@@ -10,10 +10,10 @@
 강사처럼: 랩 폴더를 연습 폴더에 두고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건).
 부탁 글에는 파일 경로가 없다(영상_실습 V-13) — 턴마다 바뀐 파일 · 새로 생긴 파일을 record.json에 남기고, 랩 구조 밖(app/features/ · output/ 밖)에 생긴 파일을 summary.json에 모은다(제자리에 썼나).
 판정은 하지 않는다 — 턴마다 Codex의 답 · 명령 출력을 record.json에 남기고, 끝에 학생 역이 만든 표의 뜻을 숫자로 적는다(summary.json):
-- 05: 마지막 표 넷을 강사 판정 기능(reference/session3_judge_answer.JUDGE)으로 맞는 답마다 판정해 맞는 판정과 같은 줄 수, 넣을 수 없는 줄, SOP와 수행 단계 수,
+- 05: 마지막 표 넷을 강사 판단 기능(reference/session3_judge_answer.JUDGE)으로 맞는 답마다 판정해 맞는 판정과 같은 줄 수, 넣을 수 없는 줄, SOP와 수행 단계 수,
       「불리한 점은 없나」 규칙 — 표가 매뉴얼의 뜻대로 옮겨졌는지(글자가 강사 표와 달라도 된다).
-- 06: 학생 역이 채운 판정 기능으로 맞는 답 시험 · 경보 상황 판정 · 원 순위가 강사 참조(reference/session3_trials.py)와 같은지,
-      그 판정 기능에 규칙 값(운전 모드 글자 · SOP 번호 · 24 · 65)이 박혔는지, 처음 보는 경보 상황(다른 설비 · 현장 제어)에 그대로 도는지.
+- 06: 학생 역이 채운 판단 기능으로 맞는 답 시험 · 경보 상황 판정 · 원 순위가 강사 참조(reference/session3_trials.py)와 같은지,
+      그 판단 기능에 규칙 값(운전 모드 글자 · SOP 번호 · 24 · 65)이 박혔는지, 처음 보는 경보 상황(다른 설비 · 현장 제어)에 그대로 도는지.
 사람이 이 기록을 읽고 정한다(코딩랩 K-14 — 결과의 뜻으로).
 """
 from pathlib import Path
@@ -78,7 +78,7 @@ def command(lab, *args):
 
 
 def meaning05(lab, out):
-    """05의 마지막 표를 강사 판정 기능으로 돌려 뜻을 잰다 — 06 랩 폴더를 하나 지어 표 넷을 바꿔 넣는다."""
+    """05의 마지막 표를 강사 판단 기능으로 돌려 뜻을 잰다 — 06 랩 폴더를 하나 지어 표 넷을 바꿔 넣는다."""
     probe = out / 'probe-judgement-lab'
     J.build(probe)
     for name in A.COLUMNS:
@@ -86,7 +86,7 @@ def meaning05(lab, out):
     (probe / 'app/features/judge.py').write_text(REF.JUDGE, encoding='utf-8', newline='')
     code, text = command(probe, 'test')
     (out / '05_뜻_맞는답.txt').write_text(text, encoding='utf-8')
-    stopped = code != 0      # 05 표에 넣을 수 없는 줄이 있으면 06 판정 기능을 부르지 않고 멈춘다 — 그 알림을 그대로 남긴다
+    stopped = code != 0      # 05 표에 넣을 수 없는 줄이 있으면 06 판단 기능을 부르지 않고 멈춘다 — 그 알림을 그대로 남긴다
     got = {} if stopped else verdicts(text)
     shown = command(lab)[1]
     rules = (lab / 'app/features/rules.csv').read_text(encoding='utf-8')
@@ -117,7 +117,7 @@ BAKED = {'운전 모드 글자': r"['\"](원격 자동|원격 수동|현장 제�
 def meaning06(lab):
     out = {}
     code_text = (lab / 'app/features/judge.py').read_text(encoding='utf-8')
-    out['판정 기능에 박힌 값'] = {name: sorted(set(re.findall(pat, code_text))) for name, pat in BAKED.items()}
+    out['판단 기능에 박힌 값'] = {name: sorted(set(re.findall(pat, code_text))) for name, pat in BAKED.items()}
     # 처음 보는 경보 상황 — 강사 참조 시험(session3_trials 「가져갈 수 있나」)과 같은 한 장을 사본 폴더에서 돌린다
     probe = lab.parent / (lab.name + '-처음보는경보')
     shutil.copytree(lab, probe, ignore=shutil.ignore_patterns('output', '__pycache__'))
@@ -131,7 +131,7 @@ def meaning06(lab):
                             '강사 참조와 같음': [judged(text).get(s, ('없음',))[0] for s in ('SOP-COOL-11', 'SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14')] == ['제외', '제외', '제외', '허용']}
     # 사본 폴더는 지우지 않는다 — 방금 돈 파일을 윈도우가 잠가 지우기가 PermissionError로 멈춘 적이 있다(v13 06). 연습 폴더째 작업 정리 때 지운다
     code, text = command(lab, 'test')
-    if code != 0:      # 판정 기능이 약속(내는 꼴)에 막히면 채점하지 않고 멈춘다 — 그 알림을 그대로 남긴다
+    if code != 0:      # 판단 기능이 약속(내는 꼴)에 막히면 채점하지 않고 멈춘다 — 그 알림을 그대로 남긴다
         out['답안지'] = {'멈춤': [l.strip() for l in text.splitlines() if l.strip()][-4:]}
         return out
     got = verdicts(text)
