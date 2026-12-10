@@ -1,6 +1,6 @@
 """뽑은 SOP를 그래프에 넣고 질문으로 확인하기 — 명령마다 학생 기능(app/features/)을 불러 실행하고 결과를 블록으로 돌려준다. 미리 만들어 둔 코드 — 고치지 않는다.
 
-맞다 · 틀리다는 가르지 않는다. 질문의 답은 맞는 답 표(app/features/expected_answers.csv)의 답 옆에 나란히 놓아 사람이 본다.
+맞다 · 틀리다는 가르지 않는다. 질문의 답은 답안지(app/features/expected_answers.csv)의 답 옆에 나란히 놓아 사람이 본다.
 넣을 수 없는 곳(Neo4j가 돌려준 오류)은 그 쿼리를 짚어 알린다.
 """
 from collections import OrderedDict
@@ -366,12 +366,12 @@ def ask(_):
         expected.setdefault(r['번호'], []).append(r)
     texts = question_texts()
     numbers = sorted(n for n in found if n is not None)
-    blocks = [lead(f'질문 {len(numbers)}개를 랩 DB에 물었어요', 'ok', '질문마다 맞는 답 표의 답과 그래프의 답을 함께 묶어 보였어요')]
+    blocks = [lead(f'질문 {len(numbers)}개를 랩 DB에 물었어요', 'ok', '질문마다 답안지의 답과 그래프의 답을 함께 묶어 보였어요')]
     for number in numbers:
         inner = []
         mine = expected.get(str(number), [])
-        inner.append(block('table', title='맞는 답', columns=['답', '근거 문장'],
-                           rows=[[e['답'], e.get('근거_문장', '')] for e in mine] or [[{'quiet': '맞는 답 표에 아직 없음'}, '']]))
+        inner.append(block('table', title='답안지', columns=['답', '근거 문장'],
+                           rows=[[e['답'], e.get('근거_문장', '')] for e in mine] or [[{'quiet': '답안지에 아직 없음'}, '']]))
         for first, last, query in found[number]:
             result, error = GR.send(url, query, {})
             if error:

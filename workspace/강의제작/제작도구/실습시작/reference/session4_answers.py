@@ -212,7 +212,7 @@ def extract_files(addon=False):
 
 
 # ───────────────────────────── ingest-load(VS Code 2) ─────────────────────────────
-EXPECTED_HEAD = '# 맞는 답 하나마다 한 줄 — 번호: 보전팀 질문 번호 · 답: 맞는 답 하나(원문 매뉴얼에서) · 근거_문장: 그 답이 나온 원문 문장(글자 그대로) · 문서_번호: 그 문장이 든 문서 (쉼표가 든 값은 큰따옴표로 감싼다)'
+EXPECTED_HEAD = '# 답안지 — 답 하나마다 한 줄. 번호: 보전팀 질문 번호 · 답: 원문 매뉴얼에서 찾은 답 하나 · 근거_문장: 그 답이 나온 원문 문장(글자 그대로) · 문서_번호: 그 문장이 든 문서 (쉼표가 든 값은 큰따옴표로 감싼다)'
 EXPECTED = EXPECTED_HEAD + '''
 번호,답,근거_문장,문서_번호
 1,원격 자동이면 SOP-COOL-11 팬 최대 운전,원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다.,HM-8
@@ -511,7 +511,7 @@ EXPECTED_MODEL = '''7,1~3호기(HPP-45A): SOP-COOL-11 팬 최대 운전 · SOP-C
 
 
 def load_addon_files():
-    """VS Code 2 실전반 덧붙임까지 마친 강사 판 — 통합반 강사 판에 모델로 잇는 개체 연결 · 질문 7과 그 맞는 답을 더한 것."""
+    """VS Code 2 실전반 덧붙임까지 마친 강사 판 — 통합반 강사 판에 모델로 잇는 개체 연결 · 질문 7과 그 답안지 줄을 더한 것."""
     return {**load_files(), 'expected_answers.csv': EXPECTED + EXPECTED_MODEL, 'load.py': LOAD_MODEL, 'questions.cypher': QUESTIONS + QUESTION_MODEL}
 
 
