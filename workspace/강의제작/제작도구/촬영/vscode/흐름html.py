@@ -7,7 +7,9 @@
 - --그림밖: 그림을 HTML 안에 넣지 않고 <출력 이름>_그림/ 폴더의 JPEG로 두고 상대 주소로 가리킨다(데스크톱 앱 브라우저가 600KB쯤 넘는 HTML을 열지 못한다 — 그림밖으로).
 - --사진편: 웹 VS Code 밖이라 녹화하지 않고 실제 화면 사진으로 보이는 편(포털 구간처럼)을 명령줄에서 편 폴더 인자들과 섞어 준 차례 그대로 그 자리에
   싣는다(06 편 폴더들 뒤 · 07 편 폴더 앞에 주면 그 사이에 실린다 — 수업에서 보는 차례). 장마다 그 장의 조작 칸에 적힌 사진
-  (그 폴더 안 이름)을 위에, 대본을 아래에 놓는다. 조작 칸의 사진이 폴더에 없거나 장이 없으면 멈춘다. 편 폴더 없이 이것만 주어도 된다.
+  (그 폴더 안 이름)을 위에, 대본을 아래에 놓는다. 대본 「# 촬영 본문 끝」 아래에 「### 큐마다 화면」 표(| 큐 | 그림 이름, … |)가 있으면
+  그 표를 따라 같은 화면이 이어지는 큐를 한 장면으로 묶어 장면마다 그 그림을 위에 놓는다(포털 대본 꼴). 사진이 폴더에 없거나 장이 없거나 표와
+  대본의 큐가 다르면 멈춘다. 편 폴더 없이 이것만 주어도 된다.
 - 편 폴더의 단계표.md 한 장에서 장 · 구간 · 줄을 읽고(표 · 부탁 글 · Browser 글은 녹화 실행기 촬영도구/단계실행.mjs의 표읽기 · 부탁글 · 브라우저글을
   그대로 부른다 — 녹화가 읽는 글과 같은 글), 구간마다 하는 일(줄을 쉬운 말로), 까닭 · 강사가 말할 요지(단계표의 「> 까닭:」 · 「> 요지:」 줄, 맨 위
   「> 편 요지:」 — 작업자가 쓴다, 실행기는 읽지 않는다), 보낼 부탁 글을 놓는다. 「> 물음:」 줄(사용자가 골라야 할 흐름)은 편 맨 위 「판단해 주실 곳」에 모은다.
@@ -467,6 +469,35 @@ PHOTO = re.compile(r'[0-9A-Za-z가-힣_.-]+\.(?:jpe?g|png)')
 사진자리 = namedtuple('사진자리', 'folder script')   # 만들기()의 편 목록에서 사진 편 한 자리 — VS Code 편은 (편 폴더, 시험 기록) 짝이다
 
 
+def 큐마다화면(script, lines, folder, ids):
+    """「# 촬영 본문 끝」 아래 「### 큐마다 화면」 표(| 큐 | 화면 | — 화면은 그림 이름(.png 없이)을 쉼표로, 말하는 동안 바뀌면 둘 이상) → {큐: (그림 이름, …)}.
+    표가 없으면 빈 dict(그때는 조작 칸의 사진 이름을 쓴다). 표가 있으면 대본의 큐가 모두 표에 있고 표의 큐가 모두 대본에 있으며 그림이 그 폴더에 있어야 한다 — 아니면 그 자리를 대며 멈춘다."""
+    shots, body, inside = {}, True, False
+    for no, line in enumerate(lines, 1):
+        if line.startswith('# 촬영 본문 끝'):
+            body = False
+            continue
+        if body:
+            continue
+        if line.startswith('### '):
+            inside = line.strip() == '### 큐마다 화면'
+            continue
+        m = re.match(r'^\|\s*([A-Za-z]+\d+)\s*\|\s*([^|]+?)\s*\|\s*$', line) if inside else None
+        if m:
+            names = tuple(s.strip() for s in m.group(2).split(',') if s.strip())
+            for n in names:
+                if not (folder / f'{n}.png').is_file():
+                    raise 멈춤(f'{script}:{no}: 「큐마다 화면」의 그림 {n}.png이 {folder}에 없음')
+            shots[m.group(1)] = names
+    if not shots:
+        return {}
+    lost = [i for i in ids if i not in shots]
+    extra = [k for k in shots if k not in set(ids)]
+    if lost or extra:
+        raise 멈춤(f'{script}: 「큐마다 화면」 표와 대본의 큐가 다름 — 표에 없는 큐 {lost[:6]} · 대본에 없는 큐 {extra[:6]}')
+    return shots
+
+
 def 사진편(folder, script):
     """사진 편(웹 VS Code 밖 장면 — 포털처럼 녹화하지 않고 실제 화면을 사진으로 찍은 것) → 장마다 그 장의 조작 칸이 가리킨 사진을 위에, 대본을 아래에.
     대본은 실습 대본 꼴(「# 제목」, 「## 장」, 「| 큐 | 발화 | 조작 |」 표, 「# 촬영 본문 끝」)이다. 조작 칸에 적은 사진이 그 폴더에 없거나,
@@ -500,6 +531,24 @@ def 사진편(folder, script):
     if not chs:
         raise 멈춤(f'{script}: 「## 장」이 없음')
     out = [f'<h2>{html.escape(title)}</h2>']
+    mapped = 큐마다화면(script, lines, folder, [c['id'] for _, cues, _ in chs for c in cues])
+    if mapped:   # 「### 큐마다 화면」 표가 있는 대본(포털 — 포털대본/도구/화면대본html.py와 같은 꼴): 같은 화면이 이어지는 큐를 한 장면으로 묶어 장면마다 위에 사진, 아래에 말
+        for no, (head, cues, _) in enumerate(chs, 1):
+            out.append(f'<h3>{html.escape(head)}</h3>')
+            groups = []
+            for c in cues:
+                if groups and mapped[groups[-1][-1]['id']] == mapped[c['id']]:
+                    groups[-1].append(c)
+                else:
+                    groups.append([c])
+            for k, g in enumerate(groups, 1):
+                sid = f'{script.stem}-{no:02d}-{k:02d}'
+                figs = '<div class="then">말하는 사이 화면이 이렇게 바뀝니다</div>'.join(
+                    f'<figure class="wide"><img src="data:image/png;base64,{base64.b64encode((folder / f"{n}.png").read_bytes()).decode()}" '
+                    f'onclick="this.classList.toggle(\'big\')"></figure>' for n in mapped[g[0]['id']])
+                out.append(f'<div class="seg" id="{sid}"><h4><span class="scr">실제 화면 사진</span></h4>'
+                           + 행('화면', figs) + 대본그림(g) + VOTE.format(n=sid) + '</div>')
+        return ''.join(out)
     for no, (head, cues, shots) in enumerate(chs, 1):
         sid = f'{script.stem}-{no:02d}'
         figs = ''.join(f'<figure class="wide"><img src="data:image/{"png" if n.endswith(".png") else "jpeg"};base64,'
@@ -844,6 +893,27 @@ def 자가시험():
                 print('⑬ 실패: 없는 사진을 지나침')
             except 멈춤 as e:
                 ok += '01_화면.jpg' in str(e)
+            # ㉓ 「### 큐마다 화면」 표가 있으면 같은 화면이 이어지는 큐를 한 장면으로 묶어 장면마다 그 그림을 위에 놓는다(큐 둘이 같은 그림이면 장면 하나),
+            # ㉔ 표에 없는 큐가 대본에 있으면 멈춘다
+            Image.new('RGB', (8, 8), 'white').save(pd / 's_가.png')
+            Image.new('RGB', (8, 8), 'black').save(pd / 's_나.png')
+            ms = tmp / '표사진편.md'
+            ms.write_text(f'# 포털 구간\n\n## 1. 둘러보기\n\n| 큐 | 발화 | 조작 |\n|---|---|---|\n| g0101 | {pmark}가 | 조작 없음 |\n'
+                          f'| g0102 | {pmark}나 | 조작 없음 |\n| g0103 | {pmark}다 | 조작 없음 |\n\n# 촬영 본문 끝\n\n### 큐마다 화면\n\n'
+                          '| 큐 | 화면 |\n|---|---|\n| g0101 | s_가 |\n| g0102 | s_가 |\n| g0103 | s_나 |\n', encoding='utf-8', newline='')
+            doc = 만들기(tmp / 'q.html', [사진자리(pd, ms)], {}, None, '자가시험')
+            segs = doc.count('<div class="seg"')
+            first = doc.find('<div class="seg"')
+            a, b, c = doc.find(f'{pmark}가'), doc.find(f'{pmark}나'), doc.find(f'{pmark}다')
+            second = doc.find('<div class="seg"', first + 1)
+            ok += (segs == 2 and doc.count('<figure class="wide">') == 2 and doc.find('<figure', first) < a < b < second < doc.find('<figure', second) < c
+                   or print(f'㉓ 실패: 장면 {segs}개(2여야) · 그림 {doc.count("<figure class=\"wide\">")}장(2여야) · 차례 {first},{a},{b},{second},{c}') or 0)
+            ms.write_text(ms.read_text(encoding='utf-8').replace('| g0103 | s_나 |\n', ''), encoding='utf-8', newline='')
+            try:
+                만들기(tmp / 'q2.html', [사진자리(pd, ms)], {}, None, '자가시험')
+                print('㉔ 실패: 표에 없는 큐를 지나침')
+            except 멈춤 as e:
+                ok += 'g0103' in str(e)
             # ㉑ 즉석 부탁의 글이 시험 때와 달라도, 같은 절에 부탁 글 번호가 가리키지 않는 시험 턴(강사 몫의 보강)이 있으면 그 턴의 글 · 답을
             # 「지금 글과 다름」으로 싣고 「보내지 않았다」로 빼지 않는다(본보기 기록에는 그런 턴이 없어 바탕은 「보내지 않았다」 그대로다)
             t21, smark, amark = tmp / 't21', 'ZZ시험때보강글ZZ', 'ZZ시험때보강답ZZ'
@@ -879,8 +949,8 @@ def 자가시험():
                 ok += 'Copy-Item' in str(e)
     finally:
         shutil.rmtree(e1, ignore_errors=True)
-    print(f'자가시험 {ok}/22 통과')
-    return ok == 22
+    print(f'자가시험 {ok}/24 통과')
+    return ok == 24
 
 
 def main(argv):
