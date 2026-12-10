@@ -50,7 +50,7 @@ LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)),
         # 잇기 결과를 본 자리 — 강사가 결과를 보고 그 자리에서 고쳐 달라는 말(결과마다 달라 시험이 멈춘다. 고칠 것이 없으면 이 두 줄을 빼고 잇는다)
         ('04', ('say', 'link_fix.txt', GO)), ('04', ('run', 'link')),
         ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')), ('06', ('ask', 'REVIEW', GO)), ('06', ('say', 'verdicts_load.txt', GO)), ('06', ('run', 'pick')),
-        ('07', ('ask', 'SHAPE', GO)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask'))]
+        ('07', ('ask', 'SHAPE', NEW)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)), ('09', ('run', 'ask'))]
 UPDATE = [('01', ('run',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUERY')), ('03', ('env',)),
           ('04', ('run', 'diff')), ('04', ('ask', 'FIND', NEW)), ('04', ('run', 'changed')), ('04', ('run', 'reextract')),
           ('05', ('run', 'pick')), ('05', ('say', 'verdicts_update.txt', GO)), ('05', ('ask', 'KEEP', GO)), ('05', ('run', 'load')),
