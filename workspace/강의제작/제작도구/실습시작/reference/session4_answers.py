@@ -515,11 +515,11 @@ def load_addon_files():
     return {**load_files(), 'expected_answers.csv': EXPECTED + EXPECTED_MODEL, 'load.py': LOAD_MODEL, 'questions.cypher': QUESTIONS + QUESTION_MODEL}
 
 
-# VS Code 3 덧붙임: 문서 관리 대장에서 폐기된 문서에서 온 조치 방법 · 작업 단계 · 항목은 지우지 않고 표시만 하고, 질문은 표시된 것을 빼고 답한다.
+# VS Code 3 덧붙임: 문서 목록에서 폐기된 문서에서 온 조치 방법 · 작업 단계 · 항목은 지우지 않고 표시만 하고, 질문은 표시된 것을 빼고 답한다.
 RETIRE_READ = '''
 
 def retired_docs():
-    """문서 관리 대장(data/document_list.csv)에서 상태가 폐기인 문서 번호."""
+    """문서 목록(data/document_list.csv)에서 상태가 폐기인 문서 번호."""
     import csv
     from pathlib import Path
     path = Path(__file__).resolve().parents[2] / 'data' / 'document_list.csv'

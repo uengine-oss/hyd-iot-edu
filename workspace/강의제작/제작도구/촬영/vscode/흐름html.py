@@ -684,7 +684,8 @@ def 그림밖으로(out, doc):
         if page not in pages:
             pages[page] = f'screen{len(pages) + 1:04d}.html'
             (folder / pages[page]).write_bytes(page.encode('utf-8'))
-        return f'<iframe class="shot" sandbox="allow-scripts" src="{quote(folder.name)}/{pages[page]}"></iframe>'
+        # allow-same-origin: 출처 없는 샌드박스 틀은 앱 브라우저에 따로 떠 빈칸으로 보였다(2026-12-10, 4회차 확인 HTML — srcdoc 틀은 보이고 src 틀만 비었다)
+        return f'<iframe class="shot" sandbox="allow-scripts allow-same-origin" src="{quote(folder.name)}/{pages[page]}"></iframe>'
 
     doc = re.sub(r'<iframe class="shot" sandbox="allow-scripts" srcdoc="([^"]*)"></iframe>', 화면꺼냄, doc)
 
