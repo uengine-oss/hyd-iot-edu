@@ -1,0 +1,412 @@
+"""MCP 서버 잇기 — 에이전트가 MCP 서버에 이어, 서버가 내놓는 도구를 자기 도구처럼 쓰게 하는 배관(미리 만들어 둔 코드, 고치지 않는다).
+run.py가 lab_agent.main(extensions=[skills, mcp_client])로 넘긴다. 파이썬 3.13 이상 표준 라이브러리만 쓴다.
+
+MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한 가지 방식으로 쓰게 하는 공개 표준이다. 서버는 자기 도구의 목록(이름 · 설명 · 넣을 값)을
+내놓고, 에이전트는 서버에 이어 그 목록을 받아 모델에게 넘기며, 모델이 고른 도구를 서버에 불러 달라고 보낸다(명세 modelcontextprotocol.io, 판 2025-06-18).
+
+잇는 설정 — 에이전트 설정 파일(app/features/agent.json, 정비팀 에이전트는 app/features/maintenance_team/agent.json)의 "mcp_servers"에 서버마다 한 줄:
+    "mcp_servers": {
+        "<서버 이름>": {"command": "python", "args": ["app/features/<서버 파일>.py"]},       에이전트가 직접 띄워 잇는 서버(stdio)
+        "<서버 이름>": {"url": "http://127.0.0.1:8765/mcp", "enabled_tools": ["<도구>"]}    따로 켜져 있어 주소로 찾아가는 서버(HTTP)
+    }
+    command · args     에이전트가 띄울 명령과 그 뒤의 값(랩 폴더에서 띄운다). command가 python이면 지금 도는 파이썬으로 띄운다(UTF-8 모드).
+    url                따로 켜져 있는 서버의 주소(Streamable HTTP).
+    enabled_tools      (있으면) 이 서버의 도구 가운데 에이전트 도구 목록에 넣을 것만 — 허용 목록. 이 목록 밖의 도구는 목록에 들어오지 않아 모델이 부를 수 없다.
+    disabled_tools     (있으면) 이 서버의 도구 가운데 목록에서 뺄 것.
+    서버 이름은 영문 · 숫자 · 하이픈 · 밑줄로 짓는다. 도구 목록 · 실행 기록 · 결과 화면에는 도구마다 어느 서버에서 왔는지가 함께 남는다.
+
+돌릴 때(tools · agent · ask …): 설정에 적힌 서버를 차례로 이어 도구 목록을 받는다. 닿지 못한 서버(띄우지 못함 · 주소에 닿지 못함 · 약속대로 답하지 않음)는
+그 까닭을 터미널 · 실행 기록 · 결과 화면에 남기고, 그 서버의 도구 없이 돈다 — 모델에게도 그 서버에 닿지 못해 그 도구가 이번에 없다고 알린다(지어내지 않게).
+    --without-server <서버 이름>      설정은 그대로 두고, 이번 실행에서만 그 서버를 띄우지 · 잇지 않는다(거듭 쓸 수 있다)
+
+명령(서버를 에이전트에 잇기 전에 사람이 직접 해 본다):
+    python run.py server-tools <서버>             그 서버가 내놓는 도구 목록을 그대로 띄운다(이름 · 설명 · 넣을 값 · 서버가 붙인 표시). output/server_tools/에도 쓴다
+    python run.py call <서버> <도구> [이름=값 …]   그 서버의 도구 하나를 넣은 값으로 직접 불러 돌려준 것을 띄운다(모델은 부르지 않는다)
+    <서버>는 설정에 적힌 서버 이름, 서버 파일(…py — stdio로 띄운다), 또는 주소(http://…) 가운데 하나다. 값은 JSON으로 읽히면 그 값(숫자 · true …), 아니면 글이다.
+"""
+from pathlib import Path
+import json
+import queue
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+
+from app.utils import lab_agent as A
+
+PROTOCOL = '2025-06-18'
+SUPPORTED = ('2025-11-25', '2025-06-18', '2025-03-26')
+CLIENT = {'name': 'lab-agent', 'title': '실습 에이전트', 'version': '6.0'}
+START_TIMEOUT_S = 20         # 서버를 띄워 첫 답(initialize)을 기다리는 시간
+CALL_TIMEOUT_S = 60          # 도구 한 번을 기다리는 시간
+KEYS = ('command', 'args', 'url', 'enabled_tools', 'disabled_tools')
+NAME_RE = re.compile(r'[A-Za-z0-9_-]{1,64}')
+SETTINGS_KEYS = ('mcp_servers',)
+OUT = 'output/server_tools'
+
+_SERVERS = {}                # 이번 실행에서 이은 서버 {이름: Server}
+_STATE = []                  # 설정에 적힌 서버마다 (이름, 상태 글, 이었나)
+
+
+class McpError(Exception):
+    pass
+
+
+class Server:
+    """MCP 서버 하나와의 연결 — stdio(띄운 프로세스의 표준 입출력에 한 줄에 JSON 하나) 또는 Streamable HTTP(주소에 POST)."""
+
+    def __init__(self, name, spec):
+        self.name, self.spec, self.next_id = name, spec, 0
+        self.proc, self.lines, self.err = None, None, []
+        self.session, self.version, self.info, self.tools = None, None, {}, []
+
+    # ── 잇기 ──
+    def connect(self):
+        if 'url' in self.spec:
+            self.url = self.spec['url']
+        else:
+            command = self.spec['command']
+            exe = [sys.executable, '-X', 'utf8'] if command in ('python', 'python3', 'py') else [shutil.which(command) or command]
+            try:
+                self.proc = subprocess.Popen(exe + [str(x) for x in self.spec.get('args', [])], cwd=A.ROOT, stdin=subprocess.PIPE,
+                                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            except OSError as exc:
+                raise McpError(f'서버를 띄우지 못했습니다({" ".join([command] + self.spec.get("args", []))}): {exc}')
+            self.lines = queue.Queue()
+            threading.Thread(target=self._read_out, daemon=True).start()
+            threading.Thread(target=self._read_err, daemon=True).start()
+        result = self.request('initialize', {'protocolVersion': PROTOCOL, 'capabilities': {}, 'clientInfo': CLIENT}, START_TIMEOUT_S)
+        self.version = result.get('protocolVersion')
+        if self.version not in SUPPORTED:
+            raise McpError(f'서버가 이 배관이 모르는 판({self.version})으로 답했습니다 — 아는 판: {", ".join(SUPPORTED)}')
+        self.info = result.get('serverInfo') or {}
+        self.notify('notifications/initialized')
+        tools, cursor = [], None
+        while True:
+            page = self.request('tools/list', {'cursor': cursor} if cursor else {}, START_TIMEOUT_S)
+            tools += page.get('tools') or []
+            cursor = page.get('nextCursor')
+            if not cursor:
+                break
+        self.tools = tools
+        return self
+
+    def _read_out(self):
+        for raw in self.proc.stdout:
+            self.lines.put(raw)
+        self.lines.put(None)
+
+    def _read_err(self):
+        for raw in self.proc.stderr:
+            self.err.append(raw.decode('utf-8', 'replace').rstrip())
+            del self.err[:-40]
+
+    def why_dead(self):
+        tail = ' / '.join(x for x in self.err[-6:] if x.strip())
+        return (f'서버 프로세스가 끝났습니다(끝 코드 {self.proc.poll()})' if self.proc and self.proc.poll() is not None else '서버가 답하지 않았습니다') \
+            + (f' — 서버가 남긴 글: {tail}' if tail else '')
+
+    # ── 주고받기(JSON-RPC 2.0) ──
+    def request(self, method, params, timeout):
+        self.next_id += 1
+        message = {'jsonrpc': '2.0', 'id': self.next_id, 'method': method, 'params': params}
+        reply = self._http(message, timeout) if self.proc is None else self._stdio(message, timeout)
+        if 'error' in reply:
+            e = reply['error']
+            raise McpError(f'서버가 {method}에 오류로 답했습니다({e.get("code")}): {e.get("message")}')
+        return reply.get('result') or {}
+
+    def notify(self, method, params=None):
+        message = {'jsonrpc': '2.0', 'method': method} | ({'params': params} if params else {})
+        if self.proc is None:
+            self._http(message, START_TIMEOUT_S, expect_reply=False)
+        else:
+            self._write(message)
+
+    def _write(self, message):
+        try:
+            self.proc.stdin.write((json.dumps(message, ensure_ascii=False) + '\n').encode('utf-8'))
+            self.proc.stdin.flush()
+        except OSError:
+            raise McpError(self.why_dead())
+
+    def _stdio(self, message, timeout):
+        self._write(message)
+        end = time.monotonic() + timeout
+        while True:
+            left = end - time.monotonic()
+            if left <= 0:
+                raise McpError(f'{timeout}초 안에 답이 오지 않았습니다 — {self.why_dead()}')
+            try:
+                raw = self.lines.get(timeout=left)
+            except queue.Empty:
+                continue
+            if raw is None:
+                raise McpError(self.why_dead())
+            try:
+                reply = json.loads(raw.decode('utf-8'))
+            except ValueError:
+                raise McpError(f'서버가 약속(한 줄에 JSON 하나)과 다른 글을 표준 출력에 썼습니다: 「{raw.decode("utf-8", "replace").strip()[:200]}」 '
+                               '— 서버 코드의 print는 표준 오류(stderr)로 보냅니다')
+            if reply.get('id') == message['id']:
+                return reply
+            if 'method' in reply and 'id' in reply:          # 서버가 먼저 보낸 요청(이 배관은 받지 않는다) — 모른다고 답한다
+                self._write({'jsonrpc': '2.0', 'id': reply['id'], 'error': {'code': -32601, 'message': 'client does not support this request'}})
+
+    def _http(self, message, timeout, expect_reply=True):
+        headers = {'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream'}
+        if self.version:
+            headers['MCP-Protocol-Version'] = self.version
+        if self.session:
+            headers['Mcp-Session-Id'] = self.session
+        request = urllib.request.Request(self.url, data=json.dumps(message, ensure_ascii=False).encode('utf-8'), headers=headers, method='POST')
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                self.session = response.headers.get('Mcp-Session-Id') or self.session
+                kind = (response.headers.get('Content-Type') or '').split(';')[0].strip()
+                body = response.read()
+                status = response.status
+        except urllib.error.HTTPError as exc:
+            raise McpError(f'서버가 {exc.code}로 답했습니다: {exc.read()[:200].decode("utf-8", "replace")}')
+        except (urllib.error.URLError, OSError) as exc:
+            reason = getattr(exc, 'reason', exc)
+            raise McpError(f'{self.url}에 닿지 못했습니다({type(reason).__name__}: {reason}) — 그 서버가 켜져 있는지 봅니다')
+        if not expect_reply:
+            return None
+        if status == 202 or not body:
+            raise McpError(f'서버가 {message["method"]}에 답을 보내지 않았습니다(응답 {status})')
+        if kind == 'text/event-stream':
+            for event in body.decode('utf-8').split('\n\n'):
+                data = '\n'.join(x[5:].lstrip() for x in event.split('\n') if x.startswith('data:'))
+                if data:
+                    reply = json.loads(data)
+                    if reply.get('id') == message['id']:
+                        return reply
+            raise McpError(f'서버의 이벤트 흐름에 {message["method"]}의 답이 없습니다')
+        try:
+            return json.loads(body)
+        except ValueError:
+            raise McpError(f'서버가 JSON이 아닌 답을 보냈습니다: 「{body[:200].decode("utf-8", "replace")}」')
+
+    def call(self, tool, arguments):
+        result = self.request('tools/call', {'name': tool, 'arguments': arguments}, CALL_TIMEOUT_S)
+        return plain(result)
+
+    def close(self):
+        if self.proc is not None:
+            try:
+                self.proc.stdin.close()
+                self.proc.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                self.proc.kill()
+                self.proc.wait()
+            self.proc = None
+
+
+def plain(result):
+    """tools/call의 결과 → 모델에게 넘길 값. 구조화된 값(structuredContent)이 있으면 그것, 없으면 글(JSON 글이면 푼 값). 서버가 오류로 표시한 결과(isError)는
+    {"error": 글} 꼴로 — 모델이 실패를 결과로 읽는다."""
+    texts = [c.get('text', '') for c in result.get('content') or [] if c.get('type') == 'text']
+    if result.get('isError'):
+        return {'error': '\n'.join(texts) or '서버가 오류로 표시한 결과(글 없음)'}
+    if isinstance(result.get('structuredContent'), (dict, list)):
+        return result['structuredContent']
+    text = '\n'.join(texts)
+    try:
+        value = json.loads(text)
+        return value if isinstance(value, (dict, list)) else text
+    except ValueError:
+        return text if texts else result
+
+
+def label(name, server):
+    title = (server.info or {}).get('title') if server else None
+    return f'{title}({name})' if title else f'{name} 서버'
+
+
+def schema(tool):
+    """서버의 넣을 값 꼴(inputSchema) → 모델에게 보내는 도구 설명의 parameters. 배관의 넣을 값 검사가 읽는 properties · required를 갖춘다."""
+    s = dict(tool.get('inputSchema') or {})
+    s.setdefault('type', 'object')
+    s['properties'] = s.get('properties') or {}
+    s['required'] = s.get('required') or []
+    return s
+
+
+def configured(settings=None):
+    """에이전트 설정의 mcp_servers — {이름: 설정}. 꼴이 틀리면 그 자리를 대며 멈춘다."""
+    servers = (settings if settings is not None else A.read_settings()).get('mcp_servers') or {}
+    where = A.FILES['settings']
+    if not isinstance(servers, dict):
+        raise A.Stop(f'{where}의 mcp_servers는 {{"서버 이름": {{…}}}} 꼴이어야 합니다.')
+    for name, spec in servers.items():
+        if not NAME_RE.fullmatch(name):
+            raise A.Stop(f'{where} mcp_servers의 서버 이름 「{name}」 — 영문 · 숫자 · 하이픈 · 밑줄로 짓습니다.')
+        if not isinstance(spec, dict) or ('command' in spec) == ('url' in spec):
+            raise A.Stop(f'{where} mcp_servers.{name} — command(에이전트가 띄우는 서버)나 url(주소로 찾아가는 서버) 가운데 하나만 적습니다.')
+        unknown = [k for k in spec if k not in KEYS and not k.startswith('_')]
+        if unknown:
+            raise A.Stop(f'{where} mcp_servers.{name}의 {", ".join(unknown)} — 읽지 않는 이름입니다(읽는 이름: {" · ".join(KEYS)}).')
+        for key in ('args', 'enabled_tools', 'disabled_tools'):
+            if key in spec and not (isinstance(spec[key], list) and all(isinstance(x, str) for x in spec[key])):
+                raise A.Stop(f'{where} mcp_servers.{name}.{key}는 글의 목록(["…", "…"])이어야 합니다.')
+    return servers
+
+
+# ───────────── 확장 자리(lab_agent 머리 설명 「확장」) ─────────────
+def add_arguments(parser):
+    parser.add_argument('--without-server', action='append', default=[], metavar='서버', help='설정에 적힌 그 서버를 이번 실행에서 띄우지 · 잇지 않는다')
+
+
+def start(args, agent):
+    _SERVERS.clear()
+    _STATE.clear()
+    if args.command in COMMANDS:                       # server-tools · call은 준 서버 하나만 따로 잇는다
+        return
+    servers = configured()
+    off = list(getattr(args, 'without_server', []) or [])
+    unknown = [x for x in off if x not in servers]
+    if unknown:
+        raise A.Stop(f'--without-server {", ".join(unknown)}: 이 에이전트 설정({A.FILES["settings"]})에 없는 서버입니다. 있는 서버: {", ".join(servers) or "없음"}.')
+    for name, spec in servers.items():
+        if name in off:
+            _STATE.append((name, f'{name} 서버 — 이번 실행에서 띄우지 않음(--without-server). 이 서버의 도구는 이번 목록에 없다.', False))
+            continue
+        server = Server(name, spec)
+        try:
+            server.connect()
+        except McpError as exc:
+            server.close()
+            _STATE.append((name, f'{name} 서버에 닿지 못함 — {exc}. 이 서버의 도구는 이번 목록에 없다.', False))
+            continue
+        _SERVERS[name] = server
+        kept, offered = len(kept_tools(name, server)), len(server.tools)
+        _STATE.append((name, f'{label(name, server)} — 이음, 도구 {kept}개' + (f'(서버가 내놓은 {offered}개 가운데 허용 목록의 것만)' if kept != offered else ''), True))
+    for _, text, ok in _STATE:                       # 이은 서버는 여기서, 닿지 못한 서버는 배관이 notes()로 알린다
+        if ok:
+            A.say(text)
+
+
+def kept_tools(name, server):
+    """서버의 도구 가운데 에이전트 목록에 넣을 것 — 허용 목록(enabled_tools)이 있으면 그 안의 것만, 뺄 목록(disabled_tools)은 뺀다."""
+    spec = server.spec
+    keep = [t for t in server.tools if 'enabled_tools' not in spec or t['name'] in spec['enabled_tools']]
+    return [t for t in keep if t['name'] not in spec.get('disabled_tools', [])]
+
+
+def tools():
+    out = []
+    for name, server in _SERVERS.items():
+        for t in kept_tools(name, server):
+            def call(_server=server, _tool=t['name'], **arguments):
+                try:
+                    return _server.call(_tool, arguments)
+                except McpError as exc:
+                    raise RuntimeError(str(exc))
+            spec = {'type': 'function', 'function': {'name': t['name'], 'description': t.get('description') or '', 'parameters': schema(t)}}
+            out.append((call, spec, label(name, server)))
+    return out
+
+
+def instructions():
+    gone = [text for _, text, ok in _STATE if not ok]
+    if not gone:
+        return ''
+    return '## 이번 실행에서 쓸 수 없는 서버\n' + '\n'.join(f'- {x}' for x in gone)
+
+
+def notes():
+    """실행 기록 · 결과 화면에 남길 알림 — 띄우지 않았거나 닿지 못한 서버(이은 서버는 start가 터미널에 이미 알렸다)."""
+    return [text for _, text, ok in _STATE if not ok]
+
+
+def finish():
+    for server in _SERVERS.values():
+        server.close()
+    _SERVERS.clear()
+
+
+# ───────────── 명령: server-tools · call ─────────────
+def target(text):
+    """<서버> 글 → Server(아직 잇기 전). 설정의 서버 이름 · 서버 파일(.py) · 주소."""
+    if text.startswith(('http://', 'https://')):
+        return Server(text, {'url': text})
+    if text.endswith('.py'):
+        if not (A.ROOT / text).is_file():
+            raise A.Stop(f'{text}: 서버 파일이 없습니다(랩 폴더 기준 자리로 씁니다).')
+        return Server(Path(text).stem, {'command': 'python', 'args': [text]})
+    servers = configured()
+    if text not in servers:
+        raise A.Stop(f'「{text}」: 설정({A.FILES["settings"]})에 없는 서버입니다. 설정의 서버 이름, 서버 파일(…py), 주소(http://…) 가운데 하나를 줍니다.')
+    return Server(text, servers[text])
+
+
+def command_server_tools(args):
+    if len(args.targets) != 1:
+        raise A.Stop('server-tools에는 서버 하나를 줍니다(예: python run.py server-tools http://127.0.0.1:8765/mcp).')
+    server = target(args.targets[0])
+    try:
+        server.connect()
+    except McpError as exc:
+        raise A.Stop(f'{args.targets[0]}에 잇지 못했습니다 — {exc}')
+    finally:
+        server.close()
+    info = server.info or {}
+    A.say(f'{info.get("title") or info.get("name") or server.name} — 이 서버가 내놓는 도구 {len(server.tools)}개(서버가 적어 보낸 그대로):')
+    for t in server.tools:
+        hints = t.get('annotations') or {}
+        A.say(f'\n■ {t["name"]}' + (f' — {t["title"]}' if t.get('title') else ''))
+        A.say('  설명: ' + ' '.join((t.get('description') or '(없음)').split()))
+        props, need = schema(t)['properties'], schema(t)['required']
+        for arg, s in props.items():
+            A.say(f'  넣을 값 {arg}({s.get("type", "?")}{", 꼭" if arg in need else ""}): {s.get("description", "")}')
+        A.say('  서버가 붙인 표시: ' + (', '.join(f'{k}={json.dumps(v, ensure_ascii=False)}' for k, v in hints.items()) or '없음'))
+    out = A.ROOT / OUT / (A.safe(server.name) + '.json')
+    A.write_json(out, {'server': info, 'protocolVersion': server.version, 'tools': server.tools})
+    A.say(f'\n같은 목록: {A.rel(out)}')
+    return 0
+
+
+def value_of(text):
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def command_call(args):
+    if len(args.targets) < 2:
+        raise A.Stop('call에는 서버와 도구 이름, 넣을 값을 줍니다(예: python run.py call app/features/inspection_server.py <도구> asset=HYD-01).')
+    server_text, tool, *pairs = args.targets
+    arguments = {}
+    for pair in pairs:
+        if '=' not in pair:
+            raise A.Stop(f'「{pair}」: 넣을 값은 이름=값 꼴로 씁니다.')
+        key, value = pair.split('=', 1)
+        arguments[key] = value_of(value)
+    server = target(server_text)
+    try:
+        server.connect()
+        names = [t['name'] for t in server.tools]
+        if tool not in names:
+            raise A.Stop(f'{tool}: 이 서버에 없는 도구입니다. 있는 도구: {", ".join(names) or "없음"}.')
+        A.say(f'{label(server.name, server)}의 {tool}을 부릅니다 — 넣은 값 {json.dumps(arguments, ensure_ascii=False)}')
+        try:
+            result = server.call(tool, arguments)
+        except McpError as exc:
+            raise A.Stop(f'부르지 못했습니다 — {exc}')
+    except McpError as exc:
+        raise A.Stop(f'{server_text}에 잇지 못했습니다 — {exc}')
+    finally:
+        server.close()
+    A.say('돌려준 것:')
+    A.say(result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+COMMANDS = {'server-tools': ('그 서버가 내놓는 도구 목록을 그대로 띄운다', command_server_tools, 'args'),
+            'call': ('그 서버의 도구 하나를 넣은 값으로 직접 부른다', command_call, 'args')}

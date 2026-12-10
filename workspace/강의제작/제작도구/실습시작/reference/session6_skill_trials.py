@@ -1,0 +1,263 @@
+"""6회차 VS Code 1 랩(skill-agent-lab)의 배관 시험 — 수업 모델 대신 이 PC의 가짜 중계가 답한다(돈이 들지 않는다). 모델이 판단을 잘하는지가 아니라,
+스킬 자리 · 스킬 펼치기 · 그 스킬의 결과의 형식 · 점검 일 맡기기 · 정비팀 에이전트 · 완성본의 길이 설계대로 도는지를 본다.
+
+    PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/실습시작/reference/session6_skill_trials.py --built <생성기 --dest 폴더> --out <작업 아래 새 폴더>
+
+- 시작본(학생이 받는 그대로): 도구 목록이 5회차 도구 넷 + 스킬 펼치기, 정비팀 에이전트는 스킬 펼치기 하나, 지시 뒤에 이웃 스킬 둘의 목록이 붙는지.
+  경보를 맡기면(가짜 중계는 맞는 스킬이 없으니 펼치지 않는다) 5회차처럼 app/features의 결과의 형식 · 결과 코드로 담기는지.
+- 강사 판(reference): 경보 다섯 — 경보 스킬을 펼친 걸음이 실행 기록 앞쪽에 「스킬 자리」 표시와 함께 남고, 결과가 경보 스킬 폴더의 형식 · 결과 코드로 담기는지.
+  점검 일 1호기 · 3호기와 정비팀 에이전트 3호기 — 점검 스킬을 펼치고 그 형식으로 담기며, 결과 화면에 펼친 스킬과 그 설비의 답안지 줄이 서는지.
+- 검사가 잡는지: SKILL.md의 name이 폴더 이름과 다르면 그 파일을 대며 멈추는지, 스킬 폴더에 파이썬 프로그램이 생기면 그것을 돌리는 도구가 목록에 들어와 실제로 도는지.
+- 완성본: 강사 판 폴더를 --from으로 생성기 completed를 불러, 새 폴더에서 키 없이 같은 결과인지(fresh_check).
+결과: <out>/결과.json. 띄운 랩 DB 컨테이너는 끝에 지운다.
+"""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import argparse
+import csv
+import io
+import json
+import re
+import shutil
+import sys
+import threading
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+import build_session6_projects as B      # noqa: E402
+import build_session5_projects as B5     # noqa: E402
+
+KEY = 'sk-session6test-0123456789abcdef'
+MODEL = 'coding'
+QUERY = 'MATCH (f:FailureMode)<-[:CAUSES]-(c:Cause) RETURN f.id AS failure_mode, c.id AS cause, c.name AS name'
+SKILL_LINE = re.compile(r'^- ([a-z0-9-]+): (.+)$', re.M)
+
+
+class Relay(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(('127.0.0.1', 0), Handler)
+        self.count, self.problems, self.seen = 0, [], []
+
+
+def answer_for(message):
+    """점검 일 — 강사 답안지에서 그 설비 줄로 결과의 형식대로 답한다(가짜 중계가 판단을 흉내 내지 않는다 — 배관이 담고 견주는지만 본다)."""
+    asset = re.search(r'\(설비 ([A-Z0-9-]+)\)', message).group(1)
+    rows = [r for r in csv.DictReader(io.StringIO(B.inspection_answer())) if r['설비'] == asset]
+    return {'설비': asset, '남은 정비': [{k: r[k] for k in ('할 일', '담당', '기한', '조건', '원문')} for r in rows]}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        self.server.count += 1
+        if self.headers.get('Authorization') != 'Bearer ' + KEY or body.get('model') != MODEL:
+            self.server.problems.append('키나 모델 이름이 다름')
+            return self.send(401, {'error': {'message': 'bad key', 'type': 'auth_error'}})
+        messages = body['messages']
+        system, user = messages[0]['content'], messages[1]['content']
+        self.server.seen.append(system)
+        tools = [t['function']['name'] for t in body.get('tools', [])]
+        listed = dict(SKILL_LINE.findall(system.split('## 쓸 수 있는 스킬', 1)[1])) if '## 쓸 수 있는 스킬' in system else {}
+        step = sum(1 for m in messages if m['role'] == 'assistant') + 1
+        if user.startswith('점검 기록 두 건'):
+            want = 'inspection-followup'
+            plan = [('open_skill', {'name': want})] if want in listed else []
+            final = json.dumps(answer_for(user), ensure_ascii=False)
+        else:
+            fields = dict(re.findall(r'^- (\w+): (.+)$', user, re.M))
+            asset, at = fields.get('asset', ''), fields.get('time', '')
+            want = 'cooler-alarm-response'
+            plan = ([('open_skill', {'name': want})] if want in listed else []) + [
+                ('run_graph_query', {'query': QUERY}),
+                ('compare_evidence', {'asset': asset, 'alarm_time': at, 'evidence_id': 'evd:cooler-fouling-ce-low'}),
+                ('judge_actions', {'asset': asset, 'alarm_time': at})]
+            final = json.dumps({'원인': f'가짜 중계 — 경보 {fields.get("alarm_id")}', '추천 조치': '가짜', '다른 선택지와 고른 이유': '가짜',
+                                '사람이 정할 것': '가짜', '확인하지 못한 것': '없음'}, ensure_ascii=False)
+        plan = [p for p in plan if p[0] in tools]
+        if step <= len(plan):
+            name, args = plan[step - 1]
+            message = {'role': 'assistant', 'content': None, 'tool_calls': [{'id': f'call_{step}', 'type': 'function',
+                                                                            'function': {'name': name, 'arguments': json.dumps(args, ensure_ascii=False)}}]}
+            finish = 'tool_calls'
+        else:
+            message, finish = {'role': 'assistant', 'content': final}, 'stop'
+        self.send(200, {'id': f'fake-{self.server.count}', 'model': 'fake-backend', 'object': 'chat.completion',
+                        'choices': [{'index': 0, 'finish_reason': finish, 'message': message}],
+                        'usage': {'prompt_tokens': 100, 'completion_tokens': 10, 'total_tokens': 110}})
+
+    def send(self, status, value):
+        data = json.dumps(value, ensure_ascii=False).encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class Checks:
+    def __init__(self):
+        self.items = []
+
+    def __call__(self, name, ok, detail=''):
+        self.items.append({'name': name, 'ok': bool(ok), 'detail': '' if ok else str(detail)[:800]})
+        print(('  통과 ' if ok else '  실패 ') + name + ('' if ok else f' — {str(detail)[:400]}'), flush=True)
+        return ok
+
+
+def trace(folder, name):
+    p = Path(folder) / 'output/trace' / f'{name}.json'
+    return json.loads(p.read_text(encoding='utf-8')) if p.is_file() else None
+
+
+def first_tool(t):
+    for s in t['steps']:
+        for r in s.get('tool_runs', []):
+            return r
+    return None
+
+
+def env(folder, port):
+    B.write(Path(folder) / '.env', f'OPENAI_BASE_URL=http://127.0.0.1:{port}/v1\nLLM_API_KEY={KEY}\nLLM_MODEL={MODEL}\n')
+
+
+def trials(built, out):
+    c = Checks()
+    relay = Relay()
+    threading.Thread(target=relay.serve_forever, daemon=True).start()
+    port = relay.server_address[1]
+    name = B.LABS['skill']['name']
+    student = out / 'student' / name
+    with zipfile.ZipFile(Path(built) / f'{name}.zip') as z:
+        z.extractall(out / 'student')
+    ref = out / 'ref' / name
+    try:
+        print('시작본')
+        code, text = B5.run_lab(student, 'tools')
+        names = [s['function']['name'] for s in json.loads((student / 'output/tools.json').read_text(encoding='utf-8'))]
+        c('시작본 도구 목록 = 5회차 도구 넷 + 스킬 펼치기', code == 0 and names == B.LABS['skill']['tools'] and '스킬 자리' in text, (code, names, text[-400:]))
+        code, text = B5.run_lab(student, 'tools', '--agent', 'maintenance_team')
+        names = [s['function']['name'] for s in json.loads((student / 'output/tools.json').read_text(encoding='utf-8'))]
+        c('정비팀 에이전트 도구 목록 = 스킬 펼치기 하나', code == 0 and names == ['open_skill'], (code, names))
+        code, text = B5.run_lab(student, 'inspect', 'HYD-01', '--no-open')
+        c('키 없이 inspect — 부르지 않고 키 넣는 법 · 완성본 ZIP 이름을 알림', code == 2 and 'skill-agent-lab-completed.zip' in text, text[-400:])
+        code, text = B5.run_lab(student, 'inspect', 'HYD-02', '--no-open')
+        c('기록이 없는 설비 — 있는 설비를 대며 멈춤', code != 0 and 'HYD-01' in text and 'HYD-03' in text, text[-400:])
+        env(student, port)
+        code, text = B5.run_lab(student, 'load')
+        c('시작본 load', code == 0, text[-400:])
+        relay.seen.clear()
+        code, text = B5.run_lab(student, 'agent', '4', '--no-open')
+        t = trace(student, 'alarm-4')
+        c('시작본 경보 4 — 지시 뒤에 이웃 스킬 둘의 목록이 붙음', relay.seen and '- pm-schedule-planning:' in relay.seen[0]
+          and '- spare-purchase-planning:' in relay.seen[0] and '## 결과의 형식 (app/features/result_fields.json)' in relay.seen[0], relay.seen[:1])
+        c('시작본 경보 4 — 맞는 스킬이 없어 펼치지 않고, 5회차처럼 app/features의 형식 · 결과 코드로 담김', code == 0 and t and first_tool(t)['tool'] == 'run_graph_query'
+          and not t['result']['problems'] and '근거' in t['result']['values'] and 'format_file' not in t['result'], (code, text[-600:], t and t.get('result')))
+        B5.remove_lab_db(student)
+        (student / '.env').unlink(missing_ok=True)
+
+        print('강사 판')
+        shutil.copytree(student, ref, ignore=shutil.ignore_patterns('__pycache__', 'output'))
+        for p in B.student_paths(ref):
+            p.unlink()
+        for rel, text in B.skill_reference('통합반').items():
+            B.write(ref / rel, text)
+        env(ref, port)
+        code, text = B5.run_lab(ref, 'load')
+        c('강사 판 load', code == 0, text[-400:])
+        relay.seen.clear()
+        for alarm in B5.alarm_ids(ref):
+            code, text = B5.run_lab(ref, 'agent', alarm, '--no-open')
+            t = trace(ref, f'alarm-{alarm}')
+            r = first_tool(t) if t else None
+            c(f'강사 판 경보 {alarm} — 첫 걸음에 경보 스킬을 펼침(스킬 자리 표시)', code == 0 and r and r['tool'] == 'open_skill' and r.get('origin') == '스킬 자리'
+              and '## 확인하는 차례' in r['result'] and '## 결과의 형식 (.agents/skills/cooler-alarm-response/result_fields.json)' in r['result'], (code, text[-500:]))
+            c(f'강사 판 경보 {alarm} — 경보 스킬 폴더의 형식 · 결과 코드로 담김(근거는 코드가)', t and not t['result']['problems']
+              and t['result'].get('format_file') == '.agents/skills/cooler-alarm-response/result_fields.json' and t['result']['values'].get('근거', '').startswith('- '),
+              t and t.get('result'))
+        c('강사 판 — 지시에는 어느 일에서나 같은 몫과 스킬 목록만(경보 일의 형식이 지시에 붙지 않음)', relay.seen and '## 결과의 형식' not in relay.seen[0]
+          and '- cooler-alarm-response:' in relay.seen[0] and '- inspection-followup:' in relay.seen[0], relay.seen[:1])
+        for asset in ('HYD-01', 'HYD-03'):
+            code, text = B5.run_lab(ref, 'inspect', asset, '--no-open')
+            t = trace(ref, f'inspect-{asset}')
+            r = first_tool(t) if t else None
+            want = sum(1 for row in B.INSPECTION_ANSWER if row[0] == asset)
+            c(f'강사 판 점검 {asset} — 점검 스킬을 펼치고 그 형식으로 담김, 답안지 줄 {want}개가 함께 남음',
+              code == 0 and r and r['tool'] == 'open_skill' and r['arguments'] == {'name': 'inspection-followup'} and not t['result']['problems']
+              and t['result'].get('format_file') == '.agents/skills/inspection-followup/result_fields.json' and len(t['alarm']['expected']['rows']) == want,
+              (code, text[-600:], t and t.get('result')))
+            page = (ref / 'output/result.html').read_text(encoding='utf-8')
+            c(f'강사 판 점검 {asset} — 결과 화면에 펼친 스킬 · 답안지 · 남은 정비 표', '펼친 스킬: inspection-followup' in page and '<h4>답안지</h4>' in page
+              and '어큐뮬레이터' in page, page[:300])
+        code, text = B5.run_lab(ref, 'inspect', 'HYD-03', '--agent', 'maintenance_team', '--no-open')
+        t = trace(ref, 'inspect-HYD-03--maintenance_team')
+        c('정비팀 에이전트 3호기 — 같은 점검 스킬을 펼치고 그 형식으로 담김', code == 0 and t and t['request'].get('agent') == 'maintenance_team'
+          and first_tool(t)['arguments'] == {'name': 'inspection-followup'} and not t['result']['problems']
+          and [s['function']['name'] for s in t['request']['tools']] == ['open_skill'], (code, text[-600:]))
+        c('정비팀 에이전트 — 정비팀 지시로 돎', '정비팀의 에이전트' in json.dumps(t['steps'][0]['sent'], ensure_ascii=False), '')
+
+        print('검사가 잡는지')
+        bad = ref / '.agents/skills/inspection-followup/SKILL.md'
+        keep = bad.read_text(encoding='utf-8')
+        bad.write_text(keep.replace('name: inspection-followup', 'name: inspection-check', 1), encoding='utf-8')
+        code, text = B5.run_lab(ref, 'inspect', 'HYD-01', '--no-open')
+        c('SKILL.md의 name이 폴더 이름과 다르면 그 파일을 대며 멈춤', code != 0 and 'inspection-followup/SKILL.md' in text and '폴더 이름' in text, text[-400:])
+        bad.write_text(keep, encoding='utf-8')
+        prog = ref / '.agents/skills/inspection-followup/scripts/days.py'
+        B.write(prog, 'import sys\nfrom datetime import date\nprint((date.fromisoformat(sys.argv[1]) - date.fromisoformat(sys.argv[2])).days)\n')
+        code, text = B5.run_lab(ref, 'tools')
+        names = [s['function']['name'] for s in json.loads((ref / 'output/tools.json').read_text(encoding='utf-8'))]
+        c('스킬 폴더에 프로그램이 생기면 그것을 돌리는 도구가 목록에 들어옴', code == 0 and names[-1] == 'run_skill_script', names)
+        probe = ('import sys; sys.path.insert(0, "."); from app.utils import lab_agent, skills; lab_agent.configure("."); skills.start(None, None); '
+                 'r = skills.run_skill_script("inspection-followup", "scripts/days.py", ["2026-11-24", "2026-11-20"]); print(r); '
+                 'raise SystemExit(0 if r.get("stdout") == "4" and r.get("exit_code") == 0 else 1)')
+        import subprocess
+        p = subprocess.run([sys.executable, '-X', 'utf8', '-B', '-c', probe], cwd=ref, capture_output=True, text=True, encoding='utf-8')
+        c('스킬 프로그램 도구가 실제로 돌려 출력을 돌려줌', p.returncode == 0, p.stdout + p.stderr)
+        shutil.rmtree(prog.parent)
+        (ref / '.env').unlink(missing_ok=True)
+        B5.remove_lab_db(ref)
+
+        print('완성본')
+        archive, log = B.completed(Path(built) / name, out / 'done', 'skill', '통합반', {}, ref)
+        c('완성본 — 지었고 새 폴더에서 키 없이 같은 결과(fresh_check)', archive.is_file() and all(x['같음'] for x in log['fresh']['실행'].values()), log.get('fresh'))
+        c('완성본 — 수업 모델을 부르지 않음(답 기록에서만)', log['model_calls'] == 0, log['model_calls'])
+        with zipfile.ZipFile(archive) as z:
+            inside = z.namelist()
+        c('완성본 — 스킬 둘 · 점검 답안지 · 정비팀 에이전트가 들어 있고 .env는 없음', all(any(n.endswith(x) for n in inside) for x in (
+            '.agents/skills/cooler-alarm-response/SKILL.md', '.agents/skills/inspection-followup/SKILL.md', 'app/features/inspection_expected.csv',
+            'app/features/maintenance_team/agent.json')) and not any(n.endswith('/.env') for n in inside), inside[:10])
+    finally:
+        relay.shutdown()
+        for folder in (student, ref):
+            if folder.exists():
+                B5.remove_lab_db(folder)
+                (folder / '.env').unlink(missing_ok=True)
+    c('가짜 중계가 받은 요청이 모두 키 · 모델 이름이 맞음', not relay.problems, relay.problems)
+    return c
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('--built', type=Path, required=True)
+    parser.add_argument('--out', type=Path, required=True)
+    args = parser.parse_args()
+    if args.out.exists():
+        raise SystemExit(f'{args.out}가 이미 있습니다.')
+    args.out.mkdir(parents=True)
+    c = trials(args.built.resolve(), args.out.resolve())
+    failed = [x for x in c.items if not x['ok']]
+    (args.out / '결과.json').write_text(json.dumps({'built': str(args.built), 'failed': len(failed), 'items': c.items}, ensure_ascii=False, indent=1),
+                                       encoding='utf-8')
+    print(f'\n배관 시험: {len(c.items) - len(failed)}/{len(c.items)} 통과')
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

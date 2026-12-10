@@ -83,9 +83,11 @@ def write_zip(archive, entries):
     return archive
 
 
-def pack(folder, exclude_names=PRIVATE, archive=None):
+def pack(folder, exclude_names=PRIVATE, archive=None, siblings=()):
     """랩 폴더 → 옆의 <랩>.zip(또는 archive). 옆의 ZIP이 다른 루트(shift-handover/ 등)로 묶여 있으면 멈춘다
-    — 다시 묶으면 학생이 푼 폴더 구조가 바뀌므로 사용자가 루트 형식을 정한 뒤 묶는다."""
+    — 다시 묶으면 학생이 푼 폴더 구조가 바뀌므로 사용자가 루트 형식을 정한 뒤 묶는다.
+    siblings = 랩 폴더 옆에 함께 담을 폴더 이름들(6회차 VS Code 2의 maintenance-system/처럼 랩 밖에 두어야 하는 자료) — 학생이 풀면 랩 폴더 옆에 나란히 선다.
+    그 폴더는 랩 폴더와 같은 부모에 있어야 하고, package-index 항목의 siblings에 같은 이름을 적는다(verify_packages가 함께 견준다)."""
     folder = Path(folder)
     root = zip_root(folder)
     existing = folder.parent/(folder.name + '.zip')
@@ -98,6 +100,12 @@ def pack(folder, exclude_names=PRIVATE, archive=None):
             if not any(n.startswith(root + '/') for n in z.namelist()):
                 raise ValueError(f'{existing.name}: 기존 ZIP의 루트가 {root}/가 아니다. 루트 형식을 사용자가 정한 뒤 묶는다.')
     entries = [(f'{root}/{p.relative_to(folder).as_posix()}', p.read_bytes()) for p in student_files(folder, exclude_names)]
+    for name in siblings:
+        side = folder.parent/name
+        if not side.is_dir() or is_project(side):
+            raise ValueError(f'{folder.name}: 함께 담을 옆 폴더 {name}/가 랩 폴더 옆에 없거나 랩 폴더입니다.')
+        parent = root.rsplit('/', 1)[0] + '/' if '/' in root else ''
+        entries += [(f'{parent}{name}/{p.relative_to(side).as_posix()}', p.read_bytes()) for p in student_files(side, exclude_names)]
     guide = outside_guide(folder)
     if guide:   # 코딩 랩 가이드는 ZIP 안 랩 폴더 옆에 함께 둔다 — 학생은 풀고 가이드는 브라우저로, 랩 폴더는 VS Code로 연다(가이드.md P-3)
         entries.append((guide_name(folder), guide.read_bytes()))

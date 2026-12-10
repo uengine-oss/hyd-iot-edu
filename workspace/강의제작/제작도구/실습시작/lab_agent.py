@@ -67,6 +67,18 @@
       따로 받는 완성본이 이 길로 키 없이 돈다(완성본에 답 기록이 실려 있다).
     - 답 기록이 하나도 없으면 키를 넣는 법을 알리고 멈춘다(종료 코드 2).
 
+확장(run.py가 main(extensions=[모듈, …])으로 넘길 때만 — 없으면 위 설명 그대로 돈다). 확장 모듈은 아래 이름 가운데 가진 것만 쓴다(자세한 뜻은 그 모듈 머리 설명):
+    SETTINGS_KEYS               agent.json에서 더 읽을 설정 이름들
+    add_arguments(parser)       명령줄에 더할 선택지
+    start(args, agent)          돌리기 전에 한 번(무엇을 띄우거나 읽는다) — agent = 고른 에이전트 이름
+    instructions()              지시 뒤에 붙여 모델에 보낼 글(없으면 '')
+    tools()                     더할 도구 [(함수, 도구 설명, 어디서 온 도구인지)] — 도구 목록 · 실행 기록에 「어디서」가 함께 남는다
+    result_files(trace)         그 실행의 결과의 형식 · 결과 코드 파일 (형식 파일, 코드 파일) — 없으면 None(그러면 app/features의 것)
+    notes()                     그 실행 기록과 결과 화면에 남길 알림 목록
+    finish()                    다 돌린 뒤 한 번(띄운 것을 끈다)
+    COMMANDS                    {"명령": ("설명", 함수(args))} — 그 확장의 명령
+에이전트가 여럿인 랩은 main(agents={"이름": "폴더"})로 준다. 그러면 --agent <이름>으로 그 폴더의 instructions.md · agent.json · tools.py(없으면 자기 도구 없음)로 돈다.
+
 멈추는 때(조용히 넘기지 않는다)
     - 도구 · 지시 · 설정 · 경보 · 답안지를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
     - 모델이 목록에 없는 도구를 요청하면 실행하지 않고 그 사실을 결과로 돌려준다. 넣은 값의 꼴이 틀리거나 도구가 예외를 내면 프로그램을 멈추지 않고
@@ -85,6 +97,7 @@ import csv
 import hashlib
 import http.client
 import importlib
+import importlib.util
 import inspect
 import io
 import json
@@ -119,6 +132,20 @@ STATUS_TAG = {'blocked': '모델 밖에서 막힌 요청 — 목록에 없는 �
 RESPONSES = 'output/model_responses'   # 답 기록 자리(머리 설명 「쓰는 파일」 · 「키가 없을 때」)
 NO_KEY_HINT = ''             # 키가 없고 답 기록도 없을 때 덧붙일 그 랩의 안내 한 줄(run.py가 main(no_key=)로 준다 — 예: 완성본 ZIP 이름)
 _KEY = ''                    # 지금 쓰는 키 — 내보내는 모든 글에서 가린다(hide)
+EXTENSIONS = []              # run.py가 main(extensions=)로 넘긴 확장 모듈(머리 설명 「확장」)
+AGENTS = {}                  # 에이전트 이름 → 폴더(main(agents=)) — 없으면 app/features 한 에이전트
+AGENT = None                 # 지금 고른 에이전트 이름(--agent) — None이면 기본 에이전트(app/features)
+OWN_TOOLS_OPTIONAL = False   # 고른 에이전트에 tools.py가 없어도 되는가(기본 에이전트가 아닌 에이전트 — 자기 도구 없이 확장의 도구만 쓴다)
+
+
+def ext_call(name, *args, default=None):
+    """확장 모듈마다 그 이름의 함수가 있으면 불러 결과 목록을 돌려준다."""
+    out = []
+    for ext in EXTENSIONS:
+        fn = getattr(ext, name, None)
+        if callable(fn):
+            out.append(fn(*args))
+    return out if out else ([] if default is None else default)
 
 
 def configure(root, files=None, columns=None, lead=None):
@@ -345,21 +372,37 @@ def where(exc, prefer='app/features/'):
 
 def _load_module(key):
     """app/features의 학생 파이썬 파일 하나를 새로 읽는다. 파일이 깨졌으면 그 줄로 멈춘다."""
+    return load_file(FILES[key])
+
+
+def load_file(relative):
+    """랩 폴더 기준 파이썬 파일 하나를 새로 읽는다(app.features.tools처럼 모듈 이름으로 읽을 수 있는 자리는 그 이름으로,
+    .agents/skills/<이름>/result.py처럼 이름이 될 수 없는 자리는 파일 자리로). 파일이 깨졌으면 그 줄로 멈춘다."""
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    name = FILES[key][:-3].replace('/', '.')
+    parts = relative[:-3].split('/')
+    dotted = all(p.isidentifier() for p in parts)
+    name = '.'.join(parts) if dotted else 'labfile_' + re.sub(r'\W', '_', relative[:-3])
     sys.modules.pop(name, None)
     try:
-        return importlib.import_module(name)
+        if dotted:
+            return importlib.import_module(name)
+        spec = importlib.util.spec_from_file_location(name, ROOT / relative)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        return module
     except SyntaxError as exc:
-        raise Stop(f'{FILES[key]}:{exc.lineno} — 파이썬 문법이 맞지 않습니다: {exc.msg}')
+        raise Stop(f'{relative}:{exc.lineno} — 파이썬 문법이 맞지 않습니다: {exc.msg}')
     except Exception as exc:
-        raise Stop(f'{where(exc)} — {FILES[key]}{josa(FILES[key], "을를")} 읽다가 멈췄습니다: {type(exc).__name__}: {exc}')
+        raise Stop(f'{where(exc)} — {relative}{josa(relative, "을를")} 읽다가 멈췄습니다: {type(exc).__name__}: {exc}')
 
 
 def load_tools():
     """(이름 → 함수, 도구 설명 목록 — 파일에 적힌 차례). 이 파일에서 정의한 공개 함수 하나가 도구 하나다."""
     if not path('tools').is_file():
+        if OWN_TOOLS_OPTIONAL:                       # 자기 도구 없이 확장의 도구(스킬 펼치기 · 이은 서버의 도구)만 쓰는 에이전트
+            return {}, []
         raise Stop(f'{FILES["tools"]}{josa(FILES["tools"], "이가")} 없습니다 — 받은 ZIP의 빈 파일을 지우지 않습니다.')
     module = _load_module('tools')
     functions, problems = {}, []
@@ -395,41 +438,62 @@ def read_json(key):
         raise Stop(f'{FILES[key]}:{exc.lineno} — JSON 꼴이 아닙니다: {exc.msg}')
 
 
-def load_format():
-    """결과의 형식(result_fields.json) → ([(이름, 거기에 적는 것)], [메모]) — 파일이 없거나 이름이 하나도 없으면 None.
+def load_format(relative=None):
+    """결과의 형식(result_fields.json — relative를 주면 그 자리의 파일) → ([(이름, 거기에 적는 것)], [메모]) — 파일이 없거나 이름이 하나도 없으면 None.
     지시 뒤에 붙여 모델에 보내는 글(load_instructions)과 결과를 견주는 검사(fill_result)가 이 한 곳을 읽는다."""
-    if not path('result_fields').is_file():
+    relative = relative or FILES['result_fields']
+    p = ROOT / relative
+    if not p.is_file():
         return None
-    value = read_json('result_fields')
+    try:
+        value = json.loads(p.read_text(encoding='utf-8-sig'))
+    except json.JSONDecodeError as exc:
+        raise Stop(f'{relative}:{exc.lineno} — JSON 꼴이 아닙니다: {exc.msg}')
     if not isinstance(value, dict):
-        raise Stop(f'{FILES["result_fields"]}{josa(FILES["result_fields"], "은는")} {{"이름": "거기에 적는 것"}} 꼴이어야 합니다.')
+        raise Stop(f'{relative}{josa(relative, "은는")} {{"이름": "거기에 적는 것"}} 꼴이어야 합니다.')
     fields = [(k, v) for k, v in value.items() if not k.startswith('_')]
     return (fields, [v for k, v in value.items() if k.startswith('_')]) if fields else None
 
 
+def format_text(form, relative):
+    """결과의 형식을 모델에 보내는 글 — 지시 뒤(load_instructions)에도, 그 형식을 가진 확장이 돌려주는 글에도 같은 꼴로 붙는다."""
+    fields, notes = form
+    return (f'## 결과의 형식 ({relative})\n'
+            '마지막 답은 아래 이름을 모두 가진 JSON 객체 하나로 낸다. 이름은 글자 그대로 쓰고, 이름마다 옆에 적힌 것을 적는다.\n'
+            + ''.join(f'- {n}\n' for n in notes if isinstance(n, str) and n.strip())
+            + ''.join(f'- 「{k}」: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n' for k, v in fields)).rstrip('\n')
+
+
 def load_instructions():
     """지시(instructions.md, 주석 뺌) — 결과의 형식이 있으면 그 이름과 한 줄 설명을 지시 뒤에 붙인다. 도구 설명 글을 배관이 도구 목록으로 보내듯,
-    형식도 배관이 모델에 보낸다(모델은 파일을 읽지 못한다 — 지시에 파일 이름만 적으면 모델은 이름을 지어낸다)."""
+    형식도 배관이 모델에 보낸다(모델은 파일을 읽지 못한다 — 지시에 파일 이름만 적으면 모델은 이름을 지어낸다). 확장이 있으면 그 글을 맨 뒤에 붙인다."""
     text = re.sub(r'<!--.*?-->', '', read_text('instructions'), flags=re.S).strip()
     if not text:
         raise Stop(f'{FILES["instructions"]}에 지시가 아직 없습니다 — 에이전트가 매번 받을 지시를 먼저 씁니다.')
     form = load_format()
     if form:
-        fields, notes = form
-        text += (f'\n\n## 결과의 형식 ({FILES["result_fields"]})\n'
-                 '마지막 답은 아래 이름을 모두 가진 JSON 객체 하나로 낸다. 이름은 글자 그대로 쓰고, 이름마다 옆에 적힌 것을 적는다.\n'
-                 + ''.join(f'- {n}\n' for n in notes if isinstance(n, str) and n.strip())
-                 + ''.join(f'- 「{k}」: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n' for k, v in fields)).rstrip('\n')
+        text += '\n\n' + format_text(form, FILES['result_fields'])
+    for extra in ext_call('instructions'):
+        if extra and extra.strip():
+            text += '\n\n' + extra.strip()
     return text
 
 
-def load_settings():
+def read_settings():
+    """설정(agent.json) 전체 — 읽는 이름은 max_turns와 확장이 더한 이름(SETTINGS_KEYS)이다. 모르는 이름이 있으면 멈춘다."""
     value = read_json('settings')
     if not isinstance(value, dict):
         raise Stop(f'{FILES["settings"]}{josa(FILES["settings"], "은는")} {{"max_turns": 10}} 같은 JSON 객체여야 합니다.')
-    unknown = [k for k in value if k != 'max_turns' and not k.startswith('_')]
+    known = ['max_turns'] + [k for ext in EXTENSIONS for k in getattr(ext, 'SETTINGS_KEYS', ())]
+    unknown = [k for k in value if k not in known and not k.startswith('_')]
     if unknown:
-        raise Stop(f'{FILES["settings"]}의 {", ".join(unknown)}{josa(unknown[-1], "은는")} 읽지 않는 설정입니다 — 읽는 설정은 max_turns 하나입니다(_로 시작하는 이름은 메모).')
+        which = 'max_turns 하나' if len(known) == 1 else ' · '.join(known)
+        raise Stop(f'{FILES["settings"]}의 {", ".join(unknown)}{josa(unknown[-1], "은는")} 읽지 않는 설정입니다 — 읽는 설정은 {which}입니다(_로 시작하는 이름은 메모).')
+    return value
+
+
+def load_settings():
+    value = read_settings()
     turns = value.get('max_turns')
     if turns is None:
         raise Stop(f'{FILES["settings"]}의 max_turns(걸음 한도 — 한 경보에서 모델을 부르는 횟수의 한도)가 아직 비어 있습니다.')
@@ -440,9 +504,15 @@ def load_settings():
 
 def read_rows(key):
     """CSV → (열 이름, [(파일 줄, dict)]). # 줄 · 빈 줄은 건너뛰고 값 앞뒤 공백을 정리한다. 파일이 없으면 (None, [])."""
-    if not path(key).is_file():
+    return rows_of(FILES[key])
+
+
+def rows_of(relative):
+    """랩 폴더 기준 CSV 하나 → read_rows와 같은 꼴(답안지처럼 run.py · 확장이 자리를 정하는 표도 같은 규칙으로 읽는다)."""
+    p = ROOT / relative
+    if not p.is_file():
         return None, []
-    kept = [(no, x) for no, x in enumerate(path(key).read_text(encoding='utf-8-sig').splitlines(), 1)
+    kept = [(no, x) for no, x in enumerate(p.read_text(encoding='utf-8-sig').splitlines(), 1)
             if x.strip() and not x.lstrip().startswith('#')]
     if not kept:
         return [], []
@@ -451,7 +521,7 @@ def read_rows(key):
     for row in reader:
         line = kept[reader.line_num - 1][0]
         if None in row:
-            raise Stop(f'{FILES[key]}:{line} — 값이 열 이름보다 많습니다(쉼표가 든 값은 큰따옴표로 감쌉니다).')
+            raise Stop(f'{relative}:{line} — 값이 열 이름보다 많습니다(쉼표가 든 값은 큰따옴표로 감쌉니다).')
         rows.append((line, {k.strip(): (v or '').strip() for k, v in row.items()}))
     return [c.strip() for c in reader.fieldnames or []], rows
 
@@ -487,6 +557,9 @@ def load_expected():
 
 
 def alarm_message(alarm):
+    """에이전트에게 맡기는 글(user 메시지). 경보는 그 줄의 열마다 한 줄, 다른 일(run.py · 확장의 명령이 만든 일)은 그 일이 가진 글 그대로."""
+    if 'message' in alarm:
+        return alarm['message']
     return ALARM_LEAD + '\n' + '\n'.join(f'- {k}: {v}' for k, v in alarm['fields'].items() if v != '')
 
 
@@ -756,6 +829,8 @@ def run_agent(alarm, setup, conf):
         step['tool_runs'], results = [], []
         for call in calls:
             record, content = run_tool(call, setup['functions'], by_name)
+            if setup.get('origins', {}).get(record['tool']):     # 확장이 더한 도구 — 어디서 온 도구인지(스킬 · 이은 서버)를 함께 남긴다
+                record['origin'] = setup['origins'][record['tool']]
             step['tool_runs'].append(record)
             results.append({'role': 'tool', 'tool_call_id': call['id'], 'content': content})
             show_step(step_no, record)
@@ -776,12 +851,22 @@ def run_agent(alarm, setup, conf):
 
 
 def new_trace(alarm, setup, conf):
-    return {'run': alarm['run_name'], 'alarm': {'id': alarm['id'], 'source': alarm['source'], 'fields': alarm['fields']},
-            'started_at': datetime.now().astimezone().isoformat(timespec='seconds'),
-            'request': {'url_path': '/chat/completions', 'model': conf['LLM_MODEL'], 'answers': conf['answers'], 'max_completion_tokens': MAX_TOKENS,
-                        'max_turns': setup['max_turns'], 'instructions_file': FILES['instructions'],
-                        'tools_removed': setup['removed'], 'tools': setup['specs']},
-            'steps': [], 'final_answer': None, 'stopped': None, 'totals': None}
+    trace = {'run': alarm['run_name'], 'alarm': {'id': alarm['id'], 'source': alarm['source'], 'fields': alarm['fields']},
+             'started_at': datetime.now().astimezone().isoformat(timespec='seconds'),
+             'request': {'url_path': '/chat/completions', 'model': conf['LLM_MODEL'], 'answers': conf['answers'], 'max_completion_tokens': MAX_TOKENS,
+                         'max_turns': setup['max_turns'], 'instructions_file': FILES['instructions'],
+                         'tools_removed': setup['removed'], 'tools': setup['specs']},
+             'steps': [], 'final_answer': None, 'stopped': None, 'totals': None}
+    for key in ('kind', 'title', 'expected'):         # 경보가 아닌 일(run.py · 확장의 명령이 만든 일) — 무엇을 맡겼는지와 견줄 답안지 줄
+        if key in alarm:
+            trace['alarm'][key] = alarm[key]
+    if AGENT:
+        trace['request']['agent'] = AGENT
+    if setup.get('origins'):
+        trace['request']['tool_origins'] = setup['origins']
+    if setup.get('notes'):
+        trace['notes'] = setup['notes']
+    return trace
 
 
 def finish(trace, reason, text):
@@ -871,10 +956,13 @@ def unfence(text):
 
 
 def fill_result(trace):
-    """학생의 make_result(answer, tool_runs)를 부르고, 정해 둔 형식과 견줘 빠지거나 비었거나 형식에 없는 이름이 있으면 알린다."""
-    form = load_format()
+    """학생의 make_result(answer, tool_runs)를 부르고, 정해 둔 형식과 견줘 빠지거나 비었거나 형식에 없는 이름이 있으면 알린다.
+    확장이 그 실행의 형식 · 결과 코드 자리를 주면(result_files) 그것을, 아니면 app/features의 것을 쓴다."""
+    given = next((x for x in ext_call('result_files', trace) if x), None)
+    form_file, code_file = given if given else (FILES['result_fields'], FILES['result_code'])
+    form = load_format(form_file)
     fields = [k for k, _ in form[0]] if form else None
-    has_code = path('result_code').is_file()
+    has_code = bool(code_file) and (ROOT / code_file).is_file()
     if fields is None and not has_code:
         return
     problems, result = [], None
@@ -882,9 +970,9 @@ def fill_result(trace):
     if not answer:
         problems.append('마지막 답이 없어 결과를 형식에 담지 않았습니다.')
     elif has_code:
-        make = getattr(_load_module('result_code'), 'make_result', None)
+        make = getattr(load_file(code_file), 'make_result', None)
         if not callable(make):
-            raise Stop(f'{FILES["result_code"]}에 make_result(answer, tool_runs) 함수가 없습니다.')
+            raise Stop(f'{code_file}에 make_result(answer, tool_runs) 함수가 없습니다.')
         runs = [{'step': s['step']} | r for s in trace['steps'] for r in s.get('tool_runs', [])]
         try:
             result = make(answer, runs)
@@ -901,8 +989,10 @@ def fill_result(trace):
     if result is not None and fields:
         problems += [f'「{f}」{josa(f, "이가")} 없습니다.' for f in fields if f not in result]
         problems += [f'「{f}」{josa(f, "이가")} 비어 있습니다.' for f in fields if f in result and result[f] in (None, '', [], {})]
-        problems += [f'「{f}」{josa(f, "은는")} {FILES["result_fields"]}의 형식에 없는 이름입니다.' for f in result if f not in fields]
+        problems += [f'「{f}」{josa(f, "은는")} {form_file}의 형식에 없는 이름입니다.' for f in result if f not in fields]
     trace['result'] = {'fields': fields, 'values': result, 'problems': problems}
+    if given:
+        trace['result']['format_file'] = form_file
     for p in problems:
         say(f'  [결과 형식] {p}')
 
@@ -918,12 +1008,28 @@ def safe(text):
 
 
 def prepare(without):
+    """도구 목록 — 에이전트 자기 도구(tools.py) 뒤에 확장이 더한 도구(어디서 온 도구인지와 함께). 같은 이름이 둘이면 멈춘다."""
     functions, specs = load_tools()
+    origins = {}
+    for added in ext_call('tools'):
+        for fn, spec, origin in added:
+            name = spec['function']['name']
+            if name in functions:
+                where_from = origins.get(name) or FILES['tools']
+                raise Stop(f'도구 이름 {name}{josa(name, "이가")} 두 곳({where_from} · {origin})에 있습니다 — 모델이 어느 것을 부르는지 가를 수 없어 멈춥니다.')
+            functions[name], origins[name] = fn, origin
+            specs.append(spec)
     unknown = [w for w in without if w not in functions]
     if unknown:
         raise Stop(f'--without {", ".join(unknown)}: 도구 목록에 없는 이름입니다. 있는 도구: {", ".join(functions) or "없음"}.')
-    return {'functions': {k: v for k, v in functions.items() if k not in without},
-            'specs': [s for s in specs if s['function']['name'] not in without], 'all_specs': specs, 'removed': sorted(set(without))}
+    setup = {'functions': {k: v for k, v in functions.items() if k not in without},
+             'specs': [s for s in specs if s['function']['name'] not in without], 'all_specs': specs, 'removed': sorted(set(without))}
+    if origins:
+        setup['origins'] = origins
+    notes = [n for got in ext_call('notes') for n in (got or [])]
+    if notes:
+        setup['notes'] = notes
+    return setup
 
 
 def write_json(p, value):
@@ -937,7 +1043,14 @@ def command_tools(args):
         raise Stop(f'{FILES["tools"]}에 도구가 아직 없습니다 — 공개 함수 하나가 도구 하나입니다.')
     text = json.dumps(setup['specs'], ensure_ascii=False, indent=2)
     write_json(ROOT / 'output/tools.json', setup['specs'])
+    for note in setup.get('notes', []):
+        say(note)
     say(f'LLM에게 보내는 도구 목록 그대로입니다(도구 {len(setup["specs"])}개' + (f', 뺀 도구 {", ".join(setup["removed"])}' if setup['removed'] else '') + ').')
+    if setup.get('origins'):                         # 확장이 더한 도구가 있으면 도구마다 어디서 왔는지 먼저 한 줄씩
+        width = max(len(s['function']['name']) for s in setup['specs'])
+        for s in setup['specs']:
+            name = s['function']['name']
+            say(f'  {name:<{width}}  ' + (setup['origins'].get(name) or f'에이전트 안 도구({FILES["tools"]})'))
     say(text)
     say('같은 글: output/tools.json')
     return 0
@@ -987,8 +1100,13 @@ def pick_alarms(args):
 
 
 def command_agent(args):
+    return run_jobs(pick_alarms(args), args)
+
+
+def run_jobs(alarms, args):
+    """맡길 일(경보, 또는 run.py · 확장의 명령이 만든 일 — {'id', 'source', 'fields', 'run_name'}에 'message' · 'title' · 'command' · 'expected')을 차례로
+    에이전트에게 맡기고 실행 기록 · 결과 화면을 쓴다. 돌려주는 값은 종료 코드."""
     global _KEY
-    alarms = pick_alarms(args)
     setup = prepare(args.without)
     if not setup['all_specs']:                       # 도구 없이 부르면 모델은 읽을 것 없이 답만 지어 돈만 든다 — 부르기 전에 멈춘다
         raise Stop(f'{FILES["tools"]}에 도구가 아직 없어 LLM을 부르지 않았습니다 — 공개 함수 하나가 도구 하나입니다.')
@@ -1018,13 +1136,18 @@ def command_agent(args):
         who = 'LLM의 답 기록'
         say(f'키가 없어 LLM에 보내지 않고, 이 폴더의 답 기록({RESPONSES}/ — {len(kept)}개)에서 같은 요청의 답을 꺼내 다시 보입니다. 도구는 실제로 돌립니다.')
     traces, notes, failed = [], [], None
+    for note in setup.get('notes', []):
+        say(note)
     for alarm in alarms:
         fields = alarm['fields']
-        conf['command'] = ' '.join(['agent', alarm['id']] if from_file({'alarm': alarm}) else
-                                   ['agent', '--asset', fields[COLUMNS['asset']], '--at', fields[COLUMNS['time']]]) + \
-            ''.join(f' --without {w}' for w in setup['removed'])
-        say(('경보 ' + alarm['id'] if from_file({'alarm': alarm}) else alarm['source'] + ' ' + alarm['id'])
-            + f' — {who} · 도구 {len(setup["specs"])}개'
+        if 'command' in alarm:                       # 경보가 아닌 일 — 그 일을 만든 명령이 적어 준 명령 글
+            conf['command'] = alarm['command']
+        else:
+            conf['command'] = ' '.join(['agent', alarm['id']] if from_file({'alarm': alarm}) else
+                                       ['agent', '--asset', fields[COLUMNS['asset']], '--at', fields[COLUMNS['time']]])
+        conf['command'] += ''.join(f' --without {w}' for w in setup['removed']) + (f' --agent {AGENT}' if AGENT and '--agent' not in conf['command'] else '')
+        label = alarm.get('title') or ('경보 ' + alarm['id'] if from_file({'alarm': alarm}) else alarm['source'] + ' ' + alarm['id'])
+        say(label + (f' — {AGENT} 에이전트' if AGENT else '') + f' — {who} · 도구 {len(setup["specs"])}개'
             + (f'(뺀 도구 {", ".join(setup["removed"])})' if setup['removed'] else '') + f' · 걸음 한도 {setup["max_turns"]}')
         try:
             trace = run_agent(alarm, setup, conf)
@@ -1059,15 +1182,31 @@ def command_agent(args):
     return failed.code if failed else 0
 
 
-def main(argv=None, root=None, more=None, no_key=None):
-    """run.py가 부른다. more = {"명령": ("설명", 함수)} — 그 랩에만 있는 명령(예: 그래프 올리기)을 더한다. no_key = 키도 답 기록도 없을 때
-    덧붙일 그 랩의 안내 한 줄. 돌려주는 값은 종료 코드."""
-    global NO_KEY_HINT
+def choose_agent(name):
+    """--agent <이름> — 그 에이전트 폴더의 지시 · 설정 · 도구로 돈다(자기 도구 파일이 없으면 확장의 도구만 쓴다)."""
+    global AGENT, OWN_TOOLS_OPTIONAL
+    if name is None:
+        return
+    if name not in AGENTS:
+        raise Stop(f'--agent {name}: 이 랩에 없는 에이전트입니다. 있는 에이전트: {", ".join(AGENTS)}(쓰지 않으면 app/features의 에이전트).')
+    folder = AGENTS[name].rstrip('/')
+    FILES.update({'instructions': f'{folder}/instructions.md', 'settings': f'{folder}/agent.json', 'tools': f'{folder}/tools.py'})
+    AGENT, OWN_TOOLS_OPTIONAL = name, True
+
+
+def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=None):
+    """run.py가 부른다. more = {"명령": ("설명", 함수)} — 그 랩에만 있는 명령(예: 그래프 올리기)을 더한다. 셋째 칸에 'args'를 두면
+    함수가 명령줄 값(args)을 받는다(맡길 일을 만드는 명령 — run_jobs로 돌린다). no_key = 키도 답 기록도 없을 때 덧붙일 그 랩의 안내 한 줄.
+    extensions · agents는 머리 설명 「확장」. 돌려주는 값은 종료 코드."""
+    global NO_KEY_HINT, EXTENSIONS, AGENTS
     if root is not None:
         configure(root)
     if no_key is not None:
         NO_KEY_HINT = no_key
-    more = more or {}
+    EXTENSIONS, AGENTS = list(extensions or []), dict(agents or {})
+    more = dict(more or {})
+    for ext in EXTENSIONS:
+        more |= getattr(ext, 'COMMANDS', {})
     commands = {'tools': '모델에게 보내는 도구 목록을 그대로 띄운다', 'agent': '경보를 에이전트에게 맡긴다'} | {k: v[0] for k, v in more.items()}
     parser = argparse.ArgumentParser(prog='python run.py', description='에이전트 돌리기 — ' + ' · '.join(f'{k}: {v}' for k, v in commands.items()))
     parser.add_argument('command', nargs='?', help='명령: ' + ' · '.join(commands))
@@ -1076,21 +1215,36 @@ def main(argv=None, root=None, more=None, no_key=None):
     parser.add_argument('--asset', help='agent: 기록에 없는 때를 경보로 삼을 설비')
     parser.add_argument('--at', help='agent: 그 시각(경보 파일의 시각과 같은 꼴 — 2026-11-24T02:00:00+09:00)')
     parser.add_argument('--no-open', action='store_true', help='결과 화면을 브라우저로 열지 않는다')
+    if AGENTS:
+        parser.add_argument('--agent', metavar='에이전트', help='app/features의 에이전트 말고 그 에이전트로 돌린다: ' + ' · '.join(AGENTS))
+    for ext in EXTENSIONS:
+        if callable(getattr(ext, 'add_arguments', None)):
+            ext.add_arguments(parser)
     args = parser.parse_args(argv)
     if args.command not in commands:                 # 명령이 없거나 모르는 명령 — argparse의 영어 오류 대신 쓸 수 있는 명령을 보인다
+        width = max(6, max(len(k) for k in commands))
         say(('모르는 명령입니다: ' + args.command + '\n' if args.command else '') + '쓸 수 있는 명령(자세한 꼴은 run.py 맨 위 설명):\n'
-            + '\n'.join(f'  python run.py {k:<6} {v}' for k, v in commands.items()))
+            + '\n'.join(f'  python run.py {k:<{width}} {v}' for k, v in commands.items()))
         return 0 if args.command is None else 2
+    started = False
     try:
-        if args.command in more:
-            if args.targets or args.without or args.asset or args.at:
-                raise Stop(f'{args.command}에는 번호 · --without · --asset · --at을 쓰지 않습니다.')
+        if args.command in more and (len(more[args.command]) < 3 or more[args.command][2] != 'args'):
+            if args.targets or args.without or args.asset or args.at or getattr(args, 'agent', None):
+                raise Stop(f'{args.command}에는 번호 · --without · --asset · --at' + (' · --agent' if AGENTS else '') + '을 쓰지 않습니다.')
             return more[args.command][1]() or 0
+        if args.command == 'tools' and (args.targets or args.asset or args.at):
+            raise Stop('tools에는 --without' + (' · --agent' if AGENTS else '') + '만 씁니다.')
+        choose_agent(getattr(args, 'agent', None))
+        ext_call('start', args, AGENT)
+        started = True
         if args.command == 'tools':
-            if args.targets or args.asset or args.at:
-                raise Stop('tools에는 --without만 씁니다.')
             return command_tools(args)
+        if args.command in more:
+            return more[args.command][1](args) or 0
         return command_agent(args)
     except Stop as stop:
         say(stop.message)
         return stop.code
+    finally:
+        if started:
+            ext_call('finish')

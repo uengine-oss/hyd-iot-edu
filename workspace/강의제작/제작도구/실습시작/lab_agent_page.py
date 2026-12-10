@@ -123,7 +123,11 @@ def compact(value, indent=0, width=96):
 
 
 def run_title(trace):
-    title = f'경보 {trace["alarm"]["id"]}' if from_file(trace) else f'직접 고른 때 {trace["alarm"]["id"]}'
+    if trace['alarm'].get('title'):                  # 경보가 아닌 일(run.py · 확장의 명령이 만든 일) — 그 일의 이름, 다른 에이전트가 맡았으면 그 이름도
+        agent = trace['request'].get('agent')
+        title = trace['alarm']['title'] + (f' — {agent} 에이전트' if agent else '')
+    else:
+        title = f'경보 {trace["alarm"]["id"]}' if from_file(trace) else f'직접 고른 때 {trace["alarm"]["id"]}'
     removed = trace['request']['tools_removed']
     if removed:
         return title + f' — {", ".join(removed)} 뺌'
@@ -226,6 +230,64 @@ def conclusion_block(trace, expected):
     return f'<div class="card"><h3>{e(run_title(trace))}{stop_badge(trace)}</h3>{body}</div>'
 
 
+def rows_table(rows, columns=None):
+    """{이름: 값} 줄 목록 → 표 하나(점검 일의 남은 정비 목록 · 답안지처럼 한 일에 여러 줄인 결과). 칸 차례는 columns, 없으면 줄에 나온 차례."""
+    columns = columns or list(dict.fromkeys(k for r in rows for k in r if not str(k).startswith('_')))
+    head = ''.join(f'<th>{e(c)}</th>' for c in columns)
+    body = ''.join('<tr>' + ''.join(f'<td>{inline_html(r.get(c, ""))}</td>' for c in columns) + '</tr>' for r in rows)
+    return f'<div class="grid"><table class="md"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
+
+
+def job_value_html(v):
+    """경보가 아닌 일의 결과 한 칸: {이름: 값} 줄 목록이면 표로, 아니면 경보와 같은 꼴로."""
+    if isinstance(v, list) and v and all(isinstance(x, dict) for x in v):
+        return rows_table(v)
+    return value_html(v)
+
+
+def opened_skills(trace):
+    """이 실행에서 펼친 스킬 이름(펼친 차례) — 확장이 더한 「스킬」 도구의 기록에서."""
+    out = []
+    for s in trace['steps']:
+        for r in s.get('tool_runs', []):
+            args = r['arguments'] if isinstance(r['arguments'], dict) else {}
+            if r.get('origin', '').startswith('스킬') and r['status'] == 'ok' and args.get('name') and not args.get('file') and 'script' not in args:
+                out += [args['name']] if args['name'] not in out else []
+    return out
+
+
+def job_block(trace):
+    """경보가 아닌 일(점검 기록 · 글로 맡긴 일)의 끝: 맡긴 일, 펼친 스킬, 에이전트 결과(줄 목록은 표로), 그 아래 답안지 표. 경보 칸 표(conclusion_block)와 달리
+    결과가 여러 줄이라 위아래로 둔다. 맞다 · 틀리다는 가르지 않는다."""
+    result, exp = trace.get('result'), trace['alarm'].get('expected')
+    skills = opened_skills(trace)
+    head = (f'<p class="meta">펼친 스킬: {e(", ".join(skills))}</p>' if skills else '<p class="meta">펼친 스킬 없음</p>')
+    head += ''.join(f'<p class="problem">{e(n)}</p>' for n in trace.get('notes', []))
+    problems = ''.join(f'<p class="problem">{e(p)}</p>' for p in (result or {}).get('problems', []))
+    if result and isinstance(result.get('values'), dict):
+        fields = result['fields'] or list(result['values'])
+        mine = ''.join(f'<p><b>{e(f)}</b></p>{job_value_html(result["values"].get(f, ""))}' for f in fields)
+        mine += ''.join(f'<p><b>{e(k)}</b></p>{job_value_html(v)}' for k, v in result['values'].items() if k not in fields)
+        mine += (f'<p class="note">결과의 형식 {e(result["format_file"])}</p>' if result.get('format_file') else '')
+        mine += f'<details><summary>모델의 마지막 답 그대로</summary><pre>{e(trace["final_answer"])}</pre></details>'
+    elif trace['final_answer']:
+        answer = answer_object(trace['final_answer'])
+        mine = ''.join(f'<p><b>{e(k)}</b></p>{job_value_html(v)}' for k, v in answer.items()) if answer else prose(trace['final_answer'])
+    elif trace['stopped']['reason'] in ('relay_error', 'truncated', 'no_record'):
+        mine = '<p class="note">마지막 답 없음 — 멈춘 까닭은 맨 위 빨간 상자에 있습니다.</p>'
+    else:
+        mine = f'<p class="note">마지막 답 없음 — {e(trace["stopped"]["text"])}</p>'
+    if exp is None:
+        sheet = ''
+    elif exp.get('rows'):
+        sheet = (f'<h4>답안지</h4>{rows_table(exp["rows"], exp.get("columns"))}'
+                 f'<p class="note">답안지 {e(exp["file"])}' + (f' · {e(exp["scope"])}' if exp.get('scope') else '') + '</p>')
+    else:
+        sheet = f'<p class="note">답안지({e(exp["file"])})에 이 일의 줄이 아직 없습니다' + (f' — {e(exp["scope"])}' if exp.get('scope') else '') + '.</p>'
+    return (f'<div class="card"><h3>{e(run_title(trace))}{stop_badge(trace)}</h3>{head}{problems}'
+            f'<h4>에이전트 결과</h4>{mine}{sheet}</div>')
+
+
 def call_line(record):
     """걸음 상자의 도구 호출 한 줄: 도구 이름, 그 아래 넣은 값. 넣은 값은 자르지 않는다 — 경보마다 보낸 쿼리를 나란히 견주는 자리라 잘린 꼬리에서 길이 갈릴 수 있다.
     식별자 · 시각처럼 띄어 쓰지 않은 짧은 값은 줄 끝에서 하이픈마다 쪼개지지 않게 통째로 다음 줄로 넘기고, 쿼리처럼 긴 값만 상자 안에서 줄을 바꾼다."""
@@ -233,7 +295,8 @@ def call_line(record):
     values = [v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in args.values()] if isinstance(args, dict) else [str(args)]
     shown = ' · '.join(f'<span class="v{" long" if " " in v or len(v) > 48 else ""}">{e(v)}</span>' for v in values if v != '')
     tag = STATUS_TAG.get(record['status'])
-    return (f'<span class="call"><b>{e(record["tool"])}</b>'
+    origin = f'<span class="tag info">{e(record["origin"])}</span>' if record.get('origin') else ''    # 확장이 더한 도구 — 어디서 온 도구인지
+    return (f'<span class="call"><b>{e(record["tool"])}</b>{origin}'
             + (f'<span class="tag bad">{e(tag)}</span>' if tag else '') + (f'<code>{shown}</code>' if shown else '') + '</span>')
 
 
@@ -286,13 +349,14 @@ def number(n):
     return '?' if n is None else f'{n:,}'
 
 
-def sent_block(s, before):
-    """걸음마다 보낸 것. 첫 걸음은 지시와 경보 글을 그대로 보이고, 둘째 걸음부터 새로 더한 메시지는 바로 위 걸음에서 받은 도구 요청과 그 실행 결과라
-    다시 늘어놓지 않고 그렇다고만 적는다(앞 걸음과 다른 것이 섞였으면 그것만 보인다)."""
+def sent_block(s, before, job=False):
+    """걸음마다 보낸 것. 첫 걸음은 지시와 경보 글(경보가 아닌 일이면 맡긴 일의 글)을 그대로 보이고, 둘째 걸음부터 새로 더한 메시지는 바로 위 걸음에서
+    받은 도구 요청과 그 실행 결과라 다시 늘어놓지 않고 그렇다고만 적는다(앞 걸음과 다른 것이 섞였으면 그것만 보인다)."""
     sent = s['sent']
+    labels = ROLE_LABEL | ({'user': '맡긴 일(user)'} if job else {})
     if s['step'] == 1:
         return (f'<div class="label">보낸 것 — 대화 메시지 {sent["message_count"]}개와 도구 목록({e(", ".join(sent["tools"]) or "없음")})</div>'
-                + ''.join(f'<div class="meta">{e(ROLE_LABEL.get(m["role"], m["role"]))}</div><pre>{e(message_text(m))}</pre>' for m in sent['new_messages']))
+                + ''.join(f'<div class="meta">{e(labels.get(m["role"], m["role"]))}</div><pre>{e(message_text(m))}</pre>' for m in sent['new_messages']))
     runs = before.get('tool_runs', [])
     if [m['role'] for m in sent['new_messages']] == ['assistant'] + ['tool'] * len(runs):
         return (f'<div class="label">보낸 것 — 대화 메시지 {sent["message_count"]}개: 앞 걸음까지의 대화에, 걸음 {before["step"]}에서 받은 도구 요청과 '
@@ -305,7 +369,7 @@ def trace_block(trace):
     t = trace['totals']
     inner, before = '', {}
     for s in trace['steps']:
-        inner += f'<div class="step"><h4>걸음 {s["step"]}</h4>' + sent_block(s, before)
+        inner += f'<div class="step"><h4>걸음 {s["step"]}</h4>' + sent_block(s, before, bool(trace['alarm'].get('title')))
         if 'received' in s:
             r = s['received']
             got = (r['text'] or '') + ('\n' if r['text'] and r['tool_calls'] else '') + (calls_text(r['tool_calls']) if r['tool_calls'] else '')
@@ -317,7 +381,8 @@ def trace_block(trace):
                       + f'</div><pre>{e(got or "(빈 답)")}</pre>')
         for r in s.get('tool_runs', []):
             tag = STATUS_TAG.get(r['status'])
-            inner += (f'<div class="label">{e(r["tool"])}{josa(r["tool"], "이가")} 돌려준 결과' + (f' <span class="tag bad">{e(tag)}</span>' if tag else '')
+            inner += (f'<div class="label">{e(r["tool"])}{josa(r["tool"], "이가")} 돌려준 결과' + (f' <span class="tag info">{e(r["origin"])}</span>' if r.get('origin') else '')
+                      + (f' <span class="tag bad">{e(tag)}</span>' if tag else '')
                       + f'</div><pre>{e(pretty(r["result"]))}</pre>')
         inner += '</div>'
         before = s
@@ -331,8 +396,10 @@ def page(traces, setup, conf, expected, notes):
     who = '키 없이 다시 보인 실행 — LLM의 답 기록' if conf['answers'] == 'kept' else 'LLM'
     sub = (f'{who} · 도구 {len(setup["all_specs"])}개' + (f'(이번에 뺀 도구 {e(", ".join(removed))})' if removed else '')
            + f' · 걸음 한도 {setup["max_turns"]} · {e(datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"))}')
-    finals = ''.join(conclusion_block(t, expected.get(t['alarm']['id']) if from_file(t) else None) for t in traces)
-    tools = ''.join(f'<pre>{e(compact(s))}</pre>' for s in setup['all_specs'])
+    finals = ''.join(job_block(t) if t['alarm'].get('title') else conclusion_block(t, expected.get(t['alarm']['id']) if from_file(t) else None) for t in traces)
+    origins = setup.get('origins') or {}
+    tools = ''.join((f'<div class="meta">{e(s["function"]["name"])} — {e(origins.get(s["function"]["name"]) or "에이전트 안 도구(" + FILES["tools"] + ")")}</div>' if origins else '')
+                    + f'<pre>{e(compact(s))}</pre>' for s in setup['all_specs'])
     stops = ''.join(f'<div class="card stop"><p class="text">{e(n)}</p></div>' for n in notes)
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD
             + f'<title>에이전트 실행 결과</title><style>{CSS}</style></head><body><main><h1>에이전트 실행 결과</h1><p class="sub">{sub}</p>'

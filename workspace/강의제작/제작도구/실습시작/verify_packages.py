@@ -108,8 +108,22 @@ def env_template_errors(name,data,need=(),fixed=None):
     if missing:errors.append(f'{name}: 접속 값의 이름이 빠짐 {", ".join(missing)}(코딩랩.md K-7)')
     return errors
 
-def check_zip(zpath,folder,need=(),exclude_names=PRIVATE):
-    """학생 ZIP 하나를 랩 폴더와 대조한다. (오류, 참고) 목록을 돌려준다."""
+def check_siblings(z,names,parent,folder,siblings,zname,exclude_names):
+    """랩 폴더 옆에 함께 담은 폴더(lab_package.pack의 siblings — package-index 항목의 siblings)를 랩 폴더 옆 같은 이름 폴더와 바이트로 견준다."""
+    errors=[]
+    for name in siblings:
+        side=Path(folder).parent/name;prefix=f'{parent}{name}/'
+        packed={n[len(prefix):]:z.read(n) for n in names if n.startswith(prefix)}
+        if not side.is_dir():errors.append(f'{zname}: 함께 담은 옆 폴더 {name}/가 랩 폴더 옆에 없음');continue
+        present={p.relative_to(side).as_posix():p.read_bytes() for p in student_files(side,exclude_names)}
+        for label,items in (('ZIP에만 있음',sorted(set(packed)-set(present))),('폴더에만 있음',sorted(set(present)-set(packed))),
+                            ('내용 다름(다시 묶기 필요)',sorted(n for n in set(packed)&set(present) if not same_content(packed[n],present[n])))):
+            if items:errors.append(f'{zname}: 옆 폴더 {name}/ {label} {len(items)}개 — '+', '.join(items[:5]))
+        errors+=forbidden_hits((f'{zname}:{name}/{n}',d) for n,d in packed.items())
+    return errors
+
+def check_zip(zpath,folder,need=(),exclude_names=PRIVATE,siblings=()):
+    """학생 ZIP 하나를 랩 폴더와 대조한다. (오류, 참고) 목록을 돌려준다. siblings = 랩 폴더 옆에 함께 담은 폴더 이름들(lab_package.pack과 같은 뜻)."""
     zpath=Path(zpath);folder=Path(folder);errors=[];notes=[]
     with zipfile.ZipFile(zpath) as z:
         names=[n for n in z.namelist() if not n.endswith('/')]
@@ -125,8 +139,11 @@ def check_zip(zpath,folder,need=(),exclude_names=PRIVATE):
             notes.append(f'{zpath.name}: 루트 형식이 다름({root} — 다른 ZIP은 NN회차/랩/<랩>/)')
         guide=outside_guide(folder);gname=guide_name(folder) if guide else None
         if guide and gname not in names:errors.append(f'{zpath.name}: 랩 폴더 옆 가이드가 빠짐 {gname}')
+        parent=root[:-1].rsplit('/',1)[0]+'/' if '/' in root[:-1] else ''
+        beside=tuple(f'{parent}{s}/' for s in siblings)
+        errors+=check_siblings(z,names,parent,folder,siblings,zpath.name,exclude_names)
         for n in names:
-            if n in inside:continue
+            if n in inside or n.startswith(beside):continue
             if n==gname:
                 if not same_content(z.read(n),guide.read_bytes()):errors.append(f'{zpath.name}: 가이드가 {guide.name}과 다름(다시 묶기 필요)')
                 continue
@@ -292,7 +309,8 @@ def main(argv):
         if not zpath.is_file() or not folder.is_dir():
             errors,notes=[f'{label}: ZIP 또는 랩 폴더 없음'],[]
         else:
-            errors,notes=check_zip(zpath,folder)
+            listed=next((i for i in json.loads((HERE/'package-index.json').read_text(encoding='utf-8'))['labs'] if (ROOT/i['path']).resolve()==zpath.resolve()),{})
+            errors,notes=check_zip(zpath,folder,siblings=tuple(listed.get('siblings',())))
         failed+=bool(errors)
         print(f'{"실패" if errors else "통과"}({len(errors)})  {label}'+(f'  [{"; ".join(notes)}]' if notes else ''))
         for e in errors:print('    오류:',e)
