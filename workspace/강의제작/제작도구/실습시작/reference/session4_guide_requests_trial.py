@@ -59,7 +59,9 @@ UPDATE = [('01', ('run',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUE
 PATHS = {
     ('extract', '통합반'): (L.EXTRACT_FOLDER, EXTRACT),
     ('extract', '실전반'): (L.EXTRACT_FOLDER, EXTRACT + [('10', ('unzip',)), ('10', ('ask', 'HX_ADD', GO)), ('10', ('run', 'extract', 'HX-45')),
-                                                    ('10', ('ask', 'HX_CHECK', GO))]),
+                                                    ('10', ('ask', 'HX_CHECK', GO)),
+                                                    # 견준 답을 보고 강사가 원문을 열어 확인한 뒤 지시를 고쳐 달라는 말(결과마다 달라 시험이 멈춘다 — 가이드 「안 맞는 데가 있으면 기능의 지시를 고친다」)
+                                                    ('10', ('say', 'hx_fix.txt', GO)), ('10', ('run', 'extract', 'HX-45'))]),
     ('load', '통합반'): (L.LOAD_FOLDER, LOAD),
     ('load', '실전반'): (L.LOAD_FOLDER, LOAD + [('10', ('unzip',)), ('10', ('run', 'link')), ('10', ('run', 'pick')), ('10', ('say', 'verdicts_hx.txt', GO)),
                                               ('10', ('ask', 'MODEL', GO)), ('10', ('run', 'load')), ('10', ('run', 'add')), ('10', ('run', 'ask'))]),
