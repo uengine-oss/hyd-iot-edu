@@ -73,9 +73,18 @@ def relay_client(timeout: float):
     """강의 중계로 나가는 HTTP 클라이언트 — 관문(forward)과 강의 중계 확인(scripts/relay_probe.py — 시작 8단계 · 점검)이 이 한 곳을 쓴다.
     그래서 확인은 실제 AI 호출과 같은 인증서 · 프록시 · 넘겨주기 설정으로 잰다(따로 urllib 로 재던 확인은 컨테이너 환경의 SSL_CERT_FILE 을
     믿어 통과했는데, 이 클라이언트는 그 인증서를 믿지 않아 실제 AI 호출은 모두 relay_failed 였다 — 2026-11-17 클라우드 VM 실측).
-    trust_env=False: 환경의 HTTPS_PROXY · SSL_CERT_FILE · .netrc 를 따르지 않고 certifi 인증서 묶음만 믿는다."""
+    인증서: 환경의 SSL_CERT_FILE · SSL_CERT_DIR 를 따르지 않고 certifi 묶음만 믿는다 — verify 를 그 묶음으로 만든 SSLContext 로 고정해,
+    아래에서 환경을 읽어도 인증서는 환경을 보지 않는다.
+    프록시: 표준 환경 변수(HTTPS_PROXY · HTTP_PROXY · ALL_PROXY · NO_PROXY — 컨테이너에는 Docker 의 프록시 설정이 넣어 준다)를 따른다.
+    학교 · 회사망처럼 바깥으로 프록시를 거쳐야만 나가는 PC 가 있다(전에는 trust_env=False 로 프록시까지 무시해 그런 망에서는 실제 AI 호출이
+    모두 relay_failed 였다 — 2026-12-11 전수 점검, 남은일 「포털 개편이 남긴 물음」 ①). 이 PC 안 중계(LOCAL_HOSTS)는 프록시를 거치지 않는다."""
+    import ssl
+
+    import certifi
     import httpx
-    return httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False)
+    direct = {f'all://{f"[{host}]" if ":" in host else host}': None for host in LOCAL_HOSTS}
+    return httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=True,
+                             verify=ssl.create_default_context(cafile=certifi.where()), mounts=direct)
 
 
 def transport_refusal(exc: BaseException | None) -> str:

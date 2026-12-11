@@ -72,7 +72,7 @@ unset COMPOSE_PROFILES AI_MODE HYD_SUPABASE_PROJECT
 say "3/8 업무 DB(Supabase) 켜기 · 업데이트"
 command -v npx >/dev/null 2>&1 || die "npx(Node.js)가 없습니다. $INSTALL_ENTRY 을 실행하세요."
 SUPA=(npx -y "supabase@$SUPABASE_CLI")   # it/supabase/.env(2단계가 씀)의 이 PC 업무 DB 이름 · 포트를 CLI 가 스스로 읽는다
-supa_start() { ( cd it/supabase && "${SUPA[@]}" start >/dev/null ) || die "업무 DB(Supabase)가 켜지지 않았습니다. 위 오류에 포트가 겹친다는 내용(port is already allocated)이 있으면 $STOP_ENTRY 로 끈 뒤 다시 실행하세요. 이미지를 받다가 멈췄으면(timeout · connection · TLS) 인터넷 연결을 확인하고 다시 실행하세요 — 받은 데까지는 이어서 받습니다. 그래도 같으면 위 오류를 강사에게 알려 주세요."; }
+supa_start() { ( cd it/supabase && "${SUPA[@]}" start >/dev/null ) || die "업무 DB(Supabase)가 켜지지 않았습니다. 위 오류에 포트가 겹친다는 내용(port is already allocated)이 있으면 $STOP_ENTRY 로 끈 뒤 다시 실행하세요. 이미지를 받다가 멈췄으면(timeout · connection · TLS) 인터넷 연결을 확인하고 다시 실행하세요 — 받은 데까지는 이어서 받습니다. 그래도 같으면 도움을 요청할 때 위 메시지를 그대로 전해 주세요."; }
 supa_start
 # CLI 는 업무 DB 컨테이너가 켜져 있으면 빠진 컨테이너 · 시드를 채우지 않는다 — 처음 시작이 도중에 끊겨 남은 DB 와 빠진 메일함을 여기서 바로잡는다(prepare_ports.db_state)
 db_state=$("${PYTHON[@]}" scripts/prepare_ports.py db-state) || die "업무 DB 의 상태를 확인하지 못했습니다. 바로 위의 까닭대로 고친 뒤 다시 실행하세요."

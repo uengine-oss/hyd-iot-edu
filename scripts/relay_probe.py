@@ -40,7 +40,7 @@ def url_problem(url: str) -> str | None:
     try:
         relay_url(url)
     except Denied:
-        return '강의 중계 주소가 비었거나 받을 수 없는 주소입니다(https, 또는 이 PC 안 주소만). 강사에게 알려 주세요. ' + OFFLINE
+        return '강의 중계 주소가 비었거나 받을 수 없는 주소입니다(https, 또는 이 PC 안 주소만). 도움을 요청할 때 이 문장을 그대로 전해 주세요. ' + OFFLINE
     return None
 
 
@@ -86,11 +86,11 @@ def ask(base: str, key: str, model: str, *, call: bool = False, attempts: int = 
     if call:
         text = ''.join(part.get('text', '') for part in data.get('content') or [] if isinstance(part, dict)).strip()
         if not text:
-            return result(False, 'empty', f'강의 중계가 수업 모델({model})의 답을 비워 보냈습니다. 강사에게 알려 주세요. ' + OFFLINE)
+            return result(False, 'empty', f'강의 중계가 수업 모델({model})의 답을 비워 보냈습니다. 도움을 요청할 때 이 문장을 그대로 전해 주세요. ' + OFFLINE)
         return result(True, 'answered', f'연결됨 · 수업 모델 {model} · 답 「{text[:40]}」')
     listed = {row.get('id') for row in data.get('data') or [] if isinstance(row, dict)}
     if model not in listed:
-        return result(False, 'model', f'이 키로는 수업 모델({model})을 쓸 수 없습니다. 강사에게 알려 주세요. ' + OFFLINE)
+        return result(False, 'model', f'이 키로는 수업 모델({model})을 쓸 수 없습니다. 도움을 요청할 때 이 문장을 그대로 전해 주세요. ' + OFFLINE)
     return result(True, 'listed', f'강의 중계 연결됨 · 수업 모델 {model}')
 
 

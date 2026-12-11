@@ -153,7 +153,7 @@ def restore_config(root: Path, current: str, committed: str | None) -> str | Non
         return None
     if config_shape(current) != config_shape(committed):
         return (f'{CONFIG.as_posix()} 에 이 PC에서 고친 내용이 있어 그대로 둡니다. 다음 업데이트(git pull)가 이 파일 때문에 막히면 '
-                f'강사에게 알려 주세요(이 PC의 업무 DB 이름 · 포트는 이미 .hyd-runtime에 기록했습니다).')
+                f'도움을 요청할 때 이 문장을 그대로 전해 주세요(이 PC의 업무 DB 이름 · 포트는 이미 .hyd-runtime에 기록했습니다).')
     atomic_write(root / CONFIG, committed)
     return f'앞 판 시작이 {CONFIG.as_posix()} 에 써 넣었던 이 PC의 업무 DB 이름 · 포트를 기록으로 옮기고, 파일은 받은 그대로 되돌렸습니다.'
 
@@ -470,7 +470,7 @@ def retire(root: Path) -> list[str]:
         out = subprocess.run([docker_exe(), 'volume', 'rm', name], capture_output=True, text=True, encoding='utf-8', errors='replace')
         if out.returncode != 0:
             raise PrepareError(f'지금 판이 쓰지 않는 옛 볼륨 {name} 을 지우지 못했습니다: {out.stderr.strip()[:300]} — '
-                               f'「docker ps -a --filter volume={name}」로 그 볼륨을 붙든 컨테이너를 확인해 강사에게 알려 주세요.')
+                               f'「docker ps -a --filter volume={name}」로 그 볼륨을 붙든 컨테이너를 확인하고, 도움을 요청할 때 이 문장을 그대로 전해 주세요.')
         notes.append(f'지금 판이 쓰지 않는 옛 볼륨 {name} 을 지웠습니다({RETIRED_VOLUMES[labels[name]["com.docker.compose.volume"]]}).')
     return notes
 
@@ -498,7 +498,7 @@ def db_state(tables: dict[str, int | None], seeded: bool, running: dict[str, boo
         kept = {name: rows for name, rows in tables.items() if rows}
         if kept:
             raise PrepareError(f'업무 DB에 시드의 회사(테넌트 hyd)가 없는데 기록이 있습니다({", ".join(f"{k} {v}줄" for k, v in kept.items())}) — '
-                               '처음 준비가 끝나지 않은 DB가 아니라 지우지 않고 멈춥니다. 이 줄을 그대로 강사에게 알려 주세요.')
+                               '처음 준비가 끝나지 않은 DB가 아니라 지우지 않고 멈춥니다. 도움을 요청할 때 이 줄을 그대로 전해 주세요.')
         return 'reinit'
     return 'ok' if all(running.values()) else 'restart'
 
@@ -567,7 +567,7 @@ def db_network(root: Path) -> list[str]:
     net = resolved['networks']['business-db']['name']
     if net != DB_NET_PREFIX + record['supabase']:
         raise PrepareError(f'업무 DB의 이름이 서로 다릅니다(.env의 HYD_SUPABASE_PROJECT → 망 {net}, 폴더 기록의 업무 DB → {record["supabase"]}). '
-                           '시작 파일을 다시 실행하고, 그래도 같으면 이 줄을 강사에게 알려 주세요.')
+                           '시작 파일을 다시 실행하고, 그래도 같으면 도움을 요청할 때 이 줄을 그대로 전해 주세요.')
     docker = lambda *args: subprocess.run([docker_exe(), *args], capture_output=True, text=True, encoding='utf-8', errors='replace')   # noqa: E731
     if docker('network', 'inspect', net).returncode != 0 and (out := docker('network', 'create', net)).returncode != 0:
         raise PrepareError(f'업무 DB의 망 {net} 을 만들지 못했습니다: {out.stderr.strip()[:300]}')

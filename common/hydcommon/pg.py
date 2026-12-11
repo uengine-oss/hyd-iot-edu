@@ -46,8 +46,8 @@ def unreachable_text(name: str) -> str:
 
 def refused_text(name: str, reason: str) -> str:
     """서버가 연결을 받지 않았을 때 학생이 읽는 문장(name 은 unreachable_text 와 같다). 다시 해도 같으므로 「잠시 뒤」를 말하지 않는다."""
-    return (f'{name}가 이 연결을 받지 않았습니다 — {reason}. 다시 해도 같습니다. 시작 파일을 다시 실행하고, 그래도 같으면 이 문장을 '
-            f'강사에게 알려 주세요.')
+    return (f'{name}가 이 연결을 받지 않았습니다 — {reason}. 다시 해도 같습니다. 시작 파일을 다시 실행하고, 그래도 같으면 도움을 요청할 때 이 문장을 '
+            f'그대로 전해 주세요.')
 
 
 def refusal(exc: BaseException) -> str | None:

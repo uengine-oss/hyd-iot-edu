@@ -339,8 +339,8 @@
     const names = {asset:'설비',as_of:'인계 기준시각',shift_label:'교대',work_notes:'작업 메모',handover_summary:'인계안 요약',sender_notes:'인계자 확인 사항',receiver_notes:'인수자 보완 요청'};
     const areas = {equipment:'설비 관측',work_orders:'정비 요청',parts:'부품·재고',work_notes:'작업 메모 대조'};
     const states = {observed:'조회 확인',needs_check:'확인 필요',conflict:'기록 불일치'};
-    const rows = Object.entries(values || {}).filter(([k, v]) => !['checks','evidence'].includes(k) && v != null && v !== '').map(([k,v]) => UI.readonly(names[k] || k,typeof v==='string' ? esc(v) : UI.raw(v, { title: '원문' }))).join('');
-    const checks = (Array.isArray(values?.checks) ? values.checks : []).map(c => `<section class="turn-check"><h4>${esc(areas[c.area] || c.area)} · ${esc(states[c.state] || c.state)}</h4><p>${esc(c.finding || '')}</p><p><b>다음 근무자가 확인할 일</b> ${esc(c.next_action || '')}</p><p class="muted">조회 근거 ${(c.evidence_indices || []).map(i=>esc(String(i+1))).join(', ') || '없음 · 확인 필요'}</p></section>`).join('');
+    const rows = Object.entries(values || {}).filter(([k, v]) => !['checks','evidence'].includes(k) && v != null && v !== '').map(([k,v]) => UI.readonly(names[k] || k,typeof v==='string' ? esc(UI.timeText(v)) : UI.raw(v, { title: '원문' }))).join('');
+    const checks = (Array.isArray(values?.checks) ? values.checks : []).map(c => `<section class="turn-check"><h4>${esc(areas[c.area] || c.area)} · ${esc(states[c.state] || c.state)}</h4><p>${esc(UI.timeText(c.finding || ''))}</p><p><b>다음 근무자가 확인할 일</b> ${esc(UI.timeText(c.next_action || ''))}</p><p class="muted">조회 근거 ${(c.evidence_indices || []).map(i=>esc(String(i+1))).join(', ') || '없음 · 확인 필요'}</p></section>`).join('');
     const evidence = (Array.isArray(values?.evidence) ? values.evidence : []).map((e,i) => UI.raw(e, { title: `조회 근거 ${i+1} · ${UI.toolName(e.tool) || e.tool || '도구 기록 없음'}` })).join('');
     return `${rows}${checks}${evidence}`;
   }
