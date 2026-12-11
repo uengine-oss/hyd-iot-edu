@@ -6,7 +6,7 @@
 #                  CODEX_HOME(사용자가 `codex login`해 둔 시험용 폴더 — 이 PC의 값은 코딩랩.md 길 6 한 곳에 있다. 플러그인 · 컴퓨터 제어가 켜진 기본 ~/.codex는 쓰지 않는다)
 #                  CODEX_MODEL · CODEX_REASONING(선택 — 지정하면 새 턴/재개 모두 명시하고 실제 실행 머리와 대조)
 # resume --last는 실습 폴더(cwd)별로 이어지므로 여러 리허설이 같은 CODEX_HOME을 써도 섞이지 않는다.
-# 기록은 실습 폴더 옆 luna_log/turnNN.{prompt.txt,log,last.txt}와 보내기 전 실습 폴더의 사본 turnNN.before/(그 턴 앞의 랩 파일 — 앞 턴 뒤에 친 명령의 결과까지.
+# 기록은 실습 폴더 옆 luna_log/turnNN.{prompt.txt,log,last.txt}와 보내기 전 실습 폴더의 사본 turnNN.before/(그 턴 앞의 랩 파일 — 앞 턴 뒤에 친 명령의 결과까지, 키가 든 .env만 빼고 — 그 사본으로 LLM 명령을 돌릴 때는 fill_lab_env.sh로 다시 채운다.
 #   촬영도구 대화복사.py --앞이 그 턴 앞에서 같은 대화를 갈라 시험할 때 쓴다). 실습 폴더는 저장소 밖 · Temp 밖에 둔다(코딩랩.md 「함정」).
 set -euo pipefail
 # 독립 CLI는 데스크톱 부모 Core의 등록 프로세스가 아니다. sandbox 설정은 유지한다.
@@ -31,6 +31,7 @@ cp "$PROMPT_FILE" "$LOGDIR/turn$(printf %02d $N).prompt.txt"
 BEFORE=$LOGDIR/turn$(printf %02d $N).before
 [ ! -e "$BEFORE" ] || { echo "[rehearsal_turn] $BEFORE가 이미 있다 — luna_log의 턴 기록이 어긋났다" >&2; exit 2; }
 cp -r "$LAB" "$BEFORE"
+rm -f "$BEFORE/.env"      # 키가 든 .env는 사본에 남기지 않는다(키 사본이 쌓인다 — 되살린 폴더는 fill_lab_env.sh로 다시 채운다)
 cd "$LAB"
 MODEL_ARGS=()
 [ -z "${CODEX_MODEL:-}" ] || MODEL_ARGS+=(--model "$CODEX_MODEL")

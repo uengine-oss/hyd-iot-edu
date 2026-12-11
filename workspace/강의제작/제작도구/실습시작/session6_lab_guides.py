@@ -24,6 +24,7 @@ ADD = '실전반 덧붙임'
 TASK_1 = '1호기의 가장 최근 점검 두 번에서 남은 정비를 추려 줘'
 TASK_TEAM = '3호기 점검 기록에서 아직 끝나지 않은 일을 모아 줘'
 TASK_GRAPH = '3호기 커플링에 쓰는 부품이 무엇이고, 같은 부품을 쓰는 설비가 또 어디인지 그래프에서 찾아 줘'
+PART_GRAPH = '커플링 탄성체'      # TASK_GRAPH의 답 — 3호기 커플링이 쓰는 부품(그래프 HYD-03:coupling → USES_PART)
 REQUESTS_URL = 'http://127.0.0.1:8765/mcp'
 OUTSIDE = lambda name: f'../../{name}/data/notes/followup'      # 점검 기록 폴더 밖(랩 폴더의 아침 담당 메모) — 막지 않은 서버는 흔한 꼴(glob)이면 이 값으로 메모를 읽는다(랩 검토 v4 6번)
 SERVER_FILE = 'app/features/inspection_server.py'
@@ -62,6 +63,21 @@ def load_line(folder):
     """`python run.py load`가 찍는 줄 — 그래프 파일의 노드 · 관계 수(run.py load가 그대로 센다)."""
     data = json.loads((Path(folder) / 'data/model/graph.json').read_text(encoding='utf-8'))
     return f'「그래프를 랩 DB에 올렸습니다 — data/model/graph.json의 노드 {len(data["nodes"])}개 · 관계 {len(data["rels"])}개」'
+
+
+def part_users(folder, part):
+    """그래프 파일에서 이름이 part인 부품을 쓰는 구성 요소(USES_PART)가 달린 설비(HAS_COMPONENT) — 「HYD-07(이동식 예비 파워팩)」 꼴 목록.
+    실전반 VS Code 2 덧붙임은 견줄 답안지가 없어, 확인 글이 원자료(그래프)의 참값을 댄다(리허설 ④ 12-11 「판정 근거가 없다」)."""
+    data = json.loads((Path(folder) / 'data/model/graph.json').read_text(encoding='utf-8'))
+    nodes = {n['props']['id']: n['props'] for n in data['nodes']}
+    parts = {i for i, p in nodes.items() if p.get('name') == part}
+    if not parts:
+        raise ValueError(f'{folder}/data/model/graph.json: 이름이 「{part}」인 부품 노드가 없습니다')
+    parts_of = {r['a'] for r in data['rels'] if r['type'] == 'USES_PART' and r['b'] in parts}
+    assets = sorted({r['a'] for r in data['rels'] if r['type'] == 'HAS_COMPONENT' and r['b'] in parts_of})
+    if not assets:
+        raise ValueError(f'{folder}/data/model/graph.json: 「{part}」를 쓰는 설비가 없습니다')
+    return [a if nodes[a].get('name', a).startswith(a) else f'{a}({nodes[a]["name"]})' for a in assets]
 
 
 def opening(folder, name, situation, more_cmds=(), before=''):
@@ -249,7 +265,8 @@ def mcp_steps(folder, name):
             check=ok('맨 위 정비 요청 서버 줄에 「서버가 내놓은 2개 가운데 허용 목록의 것만」이 붙고, 목록에는 정비 요청 읽기 도구만 그 서버 이름과 함께 들어오며 등록 도구는 없으면 됩니다.'), ai=2),
         G.section('두 서버를 한 일에 함께 쓰기', [G.plan(
             '남은 정비마다 이미 정비 요청이 걸렸는지를 함께 적게 한다. 답안지부터 넓히고, 점검 스킬에 한 걸음을 더한다.',
-            ['정비 요청 서버가 첫 터미널에 켜져 있다', '정비 요청을 실제로 거는 일은 아침 담당의 몫이다'],
+            ['정비 요청 서버가 첫 터미널에 켜져 있다', '정비 요청을 실제로 거는 일은 아침 담당의 몫이다',
+             f'정비 요청 서버의 도구도 `python run.py call`로 직접 불러 볼 수 있다 — 서버 파일 자리에 그 주소(`{REQUESTS_URL}`)를 넣는다'],
             ['먼저 정비 요청 서버로 1호기 정비 요청을 읽어, 1호기 답안지의 줄마다 이미 걸린 요청이 있는지 더해 달라고 하자',
              '그다음 점검 스킬에 정비 요청을 확인해 같이 적는 걸음을 더해 달라고 하자. 나머지 기준은 그대로', APPROVE,
              '1호기를 다시 맡기자. ' + RUN_MINE])],
@@ -269,9 +286,11 @@ def mcp_addon(folder, name):
     return [
         G.section('그래프 도구도 지식 그래프 서버로 옮기기', [G.plan(
             '에이전트 안에 남은 그래프 읽기 도구를 같은 방법으로 지식 그래프 서버로 옮긴다. 옮겨도 내 에이전트가 하는 일은 같은지 본다.',
-            ['이 단계는 따로 받을 자료가 없다. 앞 단계까지 마친 같은 폴더에서 이어 간다', '그래프 읽기 도구는 지금 `app/features/tools.py`에 있다'],
+            ['이 단계는 따로 받을 자료가 없다. 앞 단계까지 마친 같은 폴더에서 이어 간다', '그래프 읽기 도구는 지금 `app/features/tools.py`에 있다',
+             '앞 단계 끝에서 정비 요청 서버를 껐다면 아래 첫 명령으로 다시 띄운다. 내 에이전트 설정에 이어져 있어, 꺼져 있으면 결과 화면 맨 위에 쓸 수 없던 서버가 있었다는 안내가 선다'],
             ['도구 함수와 설명은 그대로 두고 지식 그래프 서버로 옮겨, 에이전트는 서버에서 받아 쓰게 해 달라고 하자', APPROVE,
              '경보 하나를 다시 돌리고 도구 목록을 띄우자. ' + RUN_MINE])],
+            lead=G.commands([('python ../maintenance-system/request_server.py', ok(f'첫 터미널에 서버가 `{REQUESTS_URL}`에서 기다린다는 줄이 나오면 그 터미널은 그대로 두고, 새 터미널에서 이어 갑니다.'))]),
             asks=asks(A[:1]), cmd='python run.py agent 1',
             followup=[('python run.py tools', '그래프 도구 줄에 지식 그래프 서버 표시가 붙으면 됩니다.')],
             check=ok('경보 1의 결과가 경보 답안지와 같은 뜻이면 됩니다. 내 에이전트에게는 도구가 에이전트 안에 있든 서버에 있든 하는 일이 같습니다.'), ai=1),
@@ -283,6 +302,7 @@ def mcp_addon(folder, name):
              '정비팀 에이전트의 실행 기록에서 어느 서버의 도구를 불렀는지 보자'])],
             asks=asks(A[1:]), cmd=f'python run.py ask "{TASK_GRAPH}" --agent maintenance_team',
             check=ok('정비팀 에이전트의 실행 기록에 지식 그래프 서버의 도구를 부른 걸음이 있고, 3호기 커플링에 쓰는 부품과 같은 부품을 쓰는 설비들이 나오면 됩니다. '
+                     f'그래프에서 {PART_GRAPH}를 쓰는 설비는 {" · ".join(part_users(folder, PART_GRAPH))}입니다 — 3호기 밖의 설비가 답에 빠짐없이 나오는지 견줍니다. '
                      '정비팀 에이전트 설정에 서버 한 줄이 더해졌을 뿐인데, 원래 없던 그래프 읽기를 하게 됐습니다.'), ai=1),
     ]
 

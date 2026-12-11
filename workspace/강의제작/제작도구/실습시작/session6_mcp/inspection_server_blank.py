@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))      # 랩 폴더 — 미리 만든 틀(app/utils/mcp_server.py)을 읽으려고
-from app.utils.mcp_server import read_only, serve                  # noqa: E402
+from app.utils.mcp_server import serve                             # noqa: E402
 
 RECORDS = Path(__file__).resolve().parents[3] / 'maintenance-system' / 'inspections'      # 정비 시스템의 점검 기록 폴더(랩 폴더 옆)
 
