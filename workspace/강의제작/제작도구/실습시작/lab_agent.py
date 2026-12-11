@@ -14,6 +14,9 @@
                                                 결과 화면에는 같은 경보를 도구를 다 붙여 돌린 마지막 실행이 옆에 나란히 선다
     python run.py agent --asset <설비> --at <시각>
                                                 기록에 없는 때를 골라 그 설비 · 그 시각을 경보로 삼아 돌린다(시각은 경보 파일의 시각과 같은 꼴 — 2026-11-24T02:00:00+09:00)
+    python run.py chat                          (run.py가 main(chat=True)로 켠 랩만) 사람의 말로 일을 맡기고 같은 대화에서 주고받는다 — 한 줄 적고 Enter,
+                                                빈 줄에서 Enter면 끝. 할 말을 미리 적어 주면(chat "복습하자" "2번") 그 차례대로 보내고 끝낸다.
+                                                말 하나마다 걸음 한도(max_turns)만큼 돌고, 앞의 말과 답이 다음 말과 함께 다시 간다. 실행 기록 하나 · 결과 화면 하나로 남는다
     --no-open                                   결과 화면을 브라우저로 열지 않는다
 
 읽는 파일(랩 폴더 기준 — 다른 자리에서 쓰려면 configure())
@@ -59,12 +62,18 @@
     output/model_responses/<요청 열쇠>.json
                                 LLM에 보낸 걸음마다 받은 답 하나(답 기록). 요청 열쇠 = 그 걸음에 보낸 대화 · 도구 목록 · 답 길이 상한의 해시이고,
                                 같은 열쇠는 마지막에 받은 답으로 덮어쓴다. 어느 모델의 답인지 · 받은 시각 · 걸린 초 · 그 답을 받은 명령을 함께 적고, 키는 남기지 않는다.
+    output/tool_results/<요청 열쇠>.json
+                                (기록해 두는 도구가 있을 때만 — 확장의 recorded_tools) 그 걸음에서 그 도구들이 돌려준 결과(도구 결과 기록). 열쇠는 그 도구를
+                                요청한 걸음의 요청 열쇠이고, 도구 호출 번호(id)마다 실행 기록 한 줄과 모델에게 돌려준 글을 적는다.
 
 키가 없을 때(.env가 없거나 LLM_API_KEY가 비어 있을 때) — LLM에 보내지 않는다.
     - output/model_responses/에 답 기록이 있으면 걸음마다 보낼 요청의 열쇠로 그 기록에서 답을 꺼내 같은 실행을 다시 보인다. 도구는 실제로 돌리고,
       그 결과가 다음 걸음의 요청에 들어가므로 지시 · 도구 · 경보 · 도구가 돌려준 결과가 기록을 받을 때와 같아야 열쇠가 맞는다. 열쇠가 기록에 없는
       걸음에서는 짐작해 이어 가지 않고, 답이 기록된 명령을 알리며 그 걸음에서 멈춘다(stopped.reason no_record, 종료 코드 1). 답 기록은 늘리지 않는다.
       따로 받는 완성본이 이 길로 키 없이 돈다(완성본에 답 기록이 실려 있다).
+    - 다만 기록해 두는 도구(로그인한 계정의 자료를 읽는 서버처럼, 다른 PC에서는 같은 결과가 나올 수 없는 도구 — 확장의 recorded_tools)는 돌리지 않고
+      도구 결과 기록(output/tool_results/)에서 그때 돌려준 결과를 꺼내 쓴다. 실행 기록 · 터미널 · 결과 화면에 「녹화 때의 도구 결과」로 보인다.
+      그 기록이 없으면 그 걸음에서 멈춘다(no_record).
     - 답 기록이 하나도 없으면 키를 넣는 법을 알리고 멈춘다(종료 코드 2).
 
 확장(run.py가 main(extensions=[모듈, …])으로 넘길 때만 — 없으면 위 설명 그대로 돈다). 확장 모듈은 아래 이름 가운데 가진 것만 쓴다(자세한 뜻은 그 모듈 머리 설명):
@@ -75,8 +84,10 @@
     tools()                     더할 도구 [(함수, 도구 설명, 어디서 온 도구인지)] — 도구 목록 · 실행 기록에 「어디서」가 함께 남는다
     result_files(trace)         그 실행의 결과의 형식 · 결과 코드 파일 (형식 파일, 코드 파일) — 없으면 None(그러면 app/features의 것)
     notes()                     그 실행 기록과 결과 화면에 남길 알림 목록
+    recorded_tools()            키가 있을 때 결과를 기록해 두고, 키 없이 다시 보일 때는 돌리지 않고 그 기록을 쓰는 도구 이름들(위 「키가 없을 때」)
     finish()                    다 돌린 뒤 한 번(띄운 것을 끈다)
-    COMMANDS                    {"명령": ("설명", 함수(args))} — 그 확장의 명령
+    COMMANDS                    {"명령": ("설명", 함수(args))} — 그 확장의 명령. 그 명령은 확장들의 start · finish를 거치지 않는다(필요한 것은 그 명령이 잇고 끈다 —
+                                로그인 명령이 「먼저 로그인」으로 서버 잇기에 막히지 않게)
 에이전트가 여럿인 랩은 main(agents={"이름": "폴더"})로 준다(값을 ("폴더", "화면에 보일 이름")으로 주면 결과 화면이 그 이름으로 부른다). 그러면 --agent <이름>으로 그 폴더의 instructions.md · agent.json · tools.py(없으면 자기 도구 없음)로 돈다.
 
 멈추는 때(조용히 넘기지 않는다)
@@ -130,6 +141,8 @@ SECTION_ARGS = ('Args:', '인자:')
 SECTION_HEADS = SECTION_ARGS + ('Returns:', 'Raises:', 'Yields:', 'Examples:', 'Example:', 'Note:', '돌려줌:', '예:')   # 설명은 이 절 제목 앞까지
 STATUS_TAG = {'blocked': '모델 밖에서 막힌 요청 — 목록에 없는 도구', 'bad_arguments': '넣은 값 오류', 'error': '도구 오류'}
 RESPONSES = 'output/model_responses'   # 답 기록 자리(머리 설명 「쓰는 파일」 · 「키가 없을 때」)
+TOOL_RESULTS = 'output/tool_results'   # 기록해 두는 도구의 결과 자리(같은 두 절)
+RUNNING = None               # 지금 도는 실행의 실행 기록 — 확장이 이번 실행에서 앞서 돌려준 도구 결과를 읽을 때 쓴다(스킬 프로그램에 그대로 넘기기)
 NO_KEY_HINT = ''             # 키가 없고 답 기록도 없을 때 덧붙일 그 랩의 안내 한 줄(run.py가 main(no_key=)로 준다 — 예: 완성본 ZIP 이름)
 _KEY = ''                    # 지금 쓰는 키 — 내보내는 모든 글에서 가린다(hide)
 EXTENSIONS = []              # run.py가 main(extensions=)로 넘긴 확장 모듈(머리 설명 「확장」)
@@ -182,7 +195,7 @@ def hide(text):
     text = str(text)
     if _KEY:
         text = text.replace(_KEY, '(키 가림)')
-    text = re.sub(r'sk-[A-Za-z0-9_\-.]{4,}', 'sk-(키 가림)', text)
+    text = re.sub(r'(?<![A-Za-z0-9])sk-[A-Za-z0-9_\-.]{4,}', 'sk-(키 가림)', text)   # 낱말 첫머리의 sk-만 — 실행 이름 ask-1f2e…의 「sk-」는 키가 아니다
     plain = str(ROOT)
     for root, sep in ((plain.replace('\\', '\\\\'), '\\\\'), (plain, os.sep), (ROOT.as_posix(), '/')):   # JSON 안(역슬래시 두 번) · 그대로 · / 꼴
         text = text.replace(root + sep, '').replace(root, '.')
@@ -710,6 +723,32 @@ def ask(conf, messages, specs, step):
     return reply, answer, seconds
 
 
+def keep_tool_results(step, conf, kept):
+    """기록해 두는 도구가 이 걸음에서 돌려준 결과를 도구 결과 기록에 쓴다 — kept = [(도구 호출, 실행 기록 한 줄, 모델에게 돌려준 글)]."""
+    write_json(ROOT / TOOL_RESULTS / f'{step["request_key"]}.json',
+               {'request_key': step['request_key'], 'command': conf.get('command'),
+                'results': {call['id']: {'tool': call['function']['name'], 'arguments': call['function'].get('arguments') or '',
+                                         'record': record, 'content': content} for call, record, content in kept}})
+
+
+def replay_tool(call, step):
+    """키 없이 다시 보일 때, 기록해 두는 도구 하나의 결과를 도구 결과 기록에서 꺼낸다 → (실행 기록 한 줄, 모델에게 돌려줄 글). 없으면 그 걸음에서 멈춘다."""
+    name, p = call['function']['name'], ROOT / TOOL_RESULTS / f'{step["request_key"]}.json'
+    missing = (f'걸음 {step["step"]}에서 {name} 도구가 녹화 때 돌려준 결과가 도구 결과 기록({TOOL_RESULTS}/{p.name})에 없어 멈춥니다 — '
+               '이 도구는 다른 PC에서 같은 결과가 나오지 않아 기록에서만 꺼내 보입니다. 키가 있는 PC에서 그 명령을 다시 돌려 기록을 남깁니다.')
+    if not p.is_file():
+        raise Stop(missing, reason='no_record')
+    try:
+        kept = json.loads(p.read_text(encoding='utf-8'))['results'].get(call['id'])
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop(f'도구 결과 기록 {TOOL_RESULTS}/{p.name}을 알아볼 수 없습니다 — 파일이 깨졌으면 지우고 키를 넣어 다시 돌립니다.', reason='no_record')
+    if kept is None:
+        raise Stop(missing, reason='no_record')
+    if kept.get('tool') != name or kept.get('arguments') != (call['function'].get('arguments') or ''):
+        raise Stop(f'도구 결과 기록 {TOOL_RESULTS}/{p.name}의 호출 {call["id"]}이 답 기록의 도구 요청과 다릅니다 — 두 기록을 함께 다시 받습니다.', reason='no_record')
+    return kept['record'] | {'replayed': True}, kept['content']
+
+
 # ───────────── 도구 한 번 실행 ─────────────
 def _type_error(value, schema, name):
     if value is None:
@@ -795,14 +834,27 @@ def run_agent(alarm, setup, conf):
     """경보 한 건을 에이전트에게 맡긴다. 다음에 무엇을 할지는 모델이 정하고, 이 함수(실행하는 부분)는 루프를 돌린다."""
     trace = new_trace(alarm, setup, conf)
     messages = [{'role': 'system', 'content': setup['instructions']}, {'role': 'user', 'content': alarm_message(alarm)}]
-    by_name = {s['function']['name']: s for s in setup['specs']}
-    sent_before = 0                                  # 앞 걸음까지 보낸 메시지 수 — 기록에는 새로 더해 보낸 것만 남긴다
+    if run_turn(trace, messages, setup, conf, {'sent': 0}):
+        trace['final_answer'] = trace['steps'][-1]['received']['text'] or ''
+        return finish(trace, 'answered', f'모델이 도구 요청 없이 답해 끝났습니다(걸음 {len(trace["steps"])}).')
+    return finish(trace, 'max_turns', f'걸음 한도 {setup["max_turns"]}에 닿아 멈췄습니다 — 마지막 걸음에서 요청한 도구는 실행했지만 '
+                                      '그 결과를 모델에게 다시 보내지 않아 마지막 답이 없습니다.')
 
-    for step_no in range(1, setup['max_turns'] + 1):
+
+def run_turn(trace, messages, setup, conf, state):
+    """대화(messages)의 마지막 말에 대해 모델이 도구 요청 없이 답할 때까지, 걸음 한도(max_turns)만큼 루프를 돌린다 — 답했으면 True, 한도에 닿았으면 False.
+    걸음은 trace에 이어 붙는다(대화에서는 말마다 이 함수를 다시 부른다). state['sent'] = 앞 걸음까지 보낸 메시지 수 — 기록에는 새로 더해 보낸 것만 남긴다."""
+    global RUNNING
+    RUNNING = trace
+    by_name = {s['function']['name']: s for s in setup['specs']}
+    recorded = setup.get('recorded', set())
+    first = len(trace['steps']) + 1
+
+    for step_no in range(first, first + setup['max_turns']):
         # 1. 지시 + 경보 + 도구 목록(둘째 걸음부터는 앞 걸음의 결과까지)을 묶어 모델에게 보낸다
-        step = {'step': step_no, 'sent': {'message_count': len(messages), 'new_messages': messages[sent_before:], 'tools': list(by_name)}}
+        step = {'step': step_no, 'sent': {'message_count': len(messages), 'new_messages': messages[state['sent']:], 'tools': list(by_name)}}
         trace['steps'].append(step)
-        sent_before = len(messages)
+        state['sent'] = len(messages)
         try:
             reply, answer, seconds = ask(conf, messages, setup['specs'], step)
         except Stop as stop:
@@ -824,31 +876,37 @@ def run_agent(alarm, setup, conf):
             stop.trace = finish(trace, 'truncated', stop.message)
             raise stop
         if not calls:
-            break                                    # → 5. 도구 요청 없이 답했다
+            return True                              # → 도구 요청 없이 답했다
 
-        # 3. 실행하는 부분이 목록에 있는 그 함수를 실제로 돌린다(목록에 없으면 돌리지 않고 그렇다고 돌려준다)
-        step['tool_runs'], results = [], []
+        # 3. 실행하는 부분이 목록에 있는 그 함수를 실제로 돌린다(목록에 없으면 돌리지 않고 그렇다고 돌려준다).
+        #    기록해 두는 도구는 키가 있으면 돌리고 결과를 기록하며, 키 없이 다시 보일 때는 돌리지 않고 그 기록을 꺼낸다
+        step['tool_runs'], results, kept = [], [], []
         for call in calls:
-            record, content = run_tool(call, setup['functions'], by_name)
+            name = call['function']['name']
+            try:
+                if name in recorded and conf['answers'] == 'kept':
+                    record, content = replay_tool(call, step)
+                else:
+                    record, content = run_tool(call, setup['functions'], by_name)
+            except Stop as stop:
+                stop.trace = finish(trace, stop.reason, stop.message)
+                raise
             if setup.get('origins', {}).get(record['tool']):     # 확장이 더한 도구 — 어디서 온 도구인지(스킬 · 이은 서버)를 함께 남긴다
                 record['origin'] = setup['origins'][record['tool']]
+            if name in recorded and conf['answers'] == 'model':
+                kept.append((call, record, content))
             step['tool_runs'].append(record)
             results.append({'role': 'tool', 'tool_call_id': call['id'], 'content': content})
             show_step(step_no, record)
+        if kept:
+            keep_tool_results(step, conf, kept)
 
         # 4. 모델의 요청과 그 결과를 대화에 붙인다 — 다음 걸음의 1에서 함께 다시 모델에게 간다
         messages.append({'role': 'assistant', 'content': reply.get('content') or None,
                          'tool_calls': [{'id': c['id'], 'type': 'function',
                                          'function': {'name': c['function']['name'], 'arguments': c['function'].get('arguments') or ''}} for c in calls]})
         messages.extend(results)
-
-    # 5. 도구 요청 없이 답했으면 끝, 걸음 한도에 닿았으면 멈춘다(그 까닭을 기록에 남긴다)
-    last = trace['steps'][-1]
-    if 'tool_runs' not in last:
-        trace['final_answer'] = last['received']['text'] or ''
-        return finish(trace, 'answered', f'모델이 도구 요청 없이 답해 끝났습니다(걸음 {len(trace["steps"])}).')
-    return finish(trace, 'max_turns', f'걸음 한도 {setup["max_turns"]}에 닿아 멈췄습니다 — 마지막 걸음에서 요청한 도구는 실행했지만 '
-                                      '그 결과를 모델에게 다시 보내지 않아 마지막 답이 없습니다.')
+    return False                                     # 걸음 한도에 닿았다 — 마지막 걸음에서 요청한 도구의 결과는 모델에게 다시 가지 않는다
 
 
 def new_trace(alarm, setup, conf):
@@ -915,7 +973,8 @@ def show_step(step_no, record):
     args, value = record['arguments'], record['result']
     shown = short(' · '.join(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in args.values()) if isinstance(args, dict) else args, 90)
     say(f'  걸음 {step_no} · {record["tool"]}' + (f' — {shown}' if shown else ''))
-    say('      → ' + (short(value, 110) if record['status'] != 'ok' else brief(value)))   # 막힘 · 오류는 돌려준 글이 [실행하지 않음] · [도구 오류]로 시작한다
+    say('      → ' + ('녹화 때의 도구 결과 · ' if record.get('replayed') else '')
+        + (short(value, 110) if record['status'] != 'ok' else brief(value)))   # 막힘 · 오류는 돌려준 글이 [실행하지 않음] · [도구 오류]로 시작한다
 
 
 def tokens_text(t):
@@ -1045,6 +1104,9 @@ def prepare(without):
              'specs': [s for s in specs if s['function']['name'] not in without], 'all_specs': specs, 'removed': sorted(set(without))}
     if origins:
         setup['origins'] = origins
+    recorded = {n for got in ext_call('recorded_tools') for n in (got or ()) if n in setup['functions']}
+    if recorded:
+        setup['recorded'] = recorded
     notes = [n for got in ext_call('notes') for n in (got or [])]
     if notes:
         setup['notes'] = notes
@@ -1122,9 +1184,8 @@ def command_agent(args):
     return run_jobs(pick_alarms(args), args)
 
 
-def run_jobs(alarms, args):
-    """맡길 일(경보, 또는 run.py · 확장의 명령이 만든 일 — {'id', 'source', 'fields', 'run_name'}에 'message' · 'title' · 'command' · 'expected')을 차례로
-    에이전트에게 맡기고 실행 기록 · 결과 화면을 쓴다. 돌려주는 값은 종료 코드."""
+def begin(args):
+    """맡기기 전 준비 — (도구 · 지시 · 걸음 한도를 담은 setup, 답안지, conf, 누가 답하는지). 키가 있으면 LLM에 보내고, 없으면 답 기록에서 꺼낸다."""
     global _KEY
     setup = prepare(args.without)
     if not setup['all_specs']:                       # 도구 없이 부르면 모델은 읽을 것 없이 답만 지어 돈만 든다 — 부르기 전에 멈춘다
@@ -1153,10 +1214,30 @@ def run_jobs(alarms, args):
             models += [model] if model not in models else []
         conf['LLM_MODEL'], conf['answers'] = ' · '.join(models), 'kept'
         who = 'LLM의 답 기록'
-        say(f'키가 없어 LLM에 보내지 않고, 이 폴더의 답 기록({RESPONSES}/ — {len(kept)}개)에서 같은 요청의 답을 꺼내 다시 보입니다. 도구는 실제로 돌립니다.')
-    traces, notes, failed = [], [], None
+        say(f'키가 없어 LLM에 보내지 않고, 이 폴더의 답 기록({RESPONSES}/ — {len(kept)}개)에서 같은 요청의 답을 꺼내 다시 보입니다. 도구는 실제로 돌립니다'
+            + ('(' + ' · '.join(sorted(setup['recorded'])) + '는 녹화 때의 결과로).' if setup.get('recorded') else '.'))
     for note in setup.get('notes', []):
         say(note)
+    return setup, expected, conf, who
+
+
+def write_page(shown, setup, conf, expected, notes, args):
+    """결과 화면(output/result.html)을 쓴다 — 처음 쓸 때만 브라우저로 연다."""
+    out = ROOT / 'output/result.html'
+    first = not out.exists()
+    from app.ui import agent_page          # 결과 화면은 app/ui/agent_page.py가 그린다
+    out.write_text(agent_page.page(shown, setup, conf, expected, notes), encoding='utf-8', newline='\n')
+    say('결과 화면: output/result.html' + ('' if first else ' — 열린 화면에서 F5로 새로 고침합니다.'))
+    say('실행 기록: output/trace/')
+    if first and not args.no_open:
+        webbrowser.open(out.as_uri())
+
+
+def run_jobs(alarms, args):
+    """맡길 일(경보, 또는 run.py · 확장의 명령이 만든 일 — {'id', 'source', 'fields', 'run_name'}에 'message' · 'title' · 'command' · 'expected')을 차례로
+    에이전트에게 맡기고 실행 기록 · 결과 화면을 쓴다. 돌려주는 값은 종료 코드."""
+    setup, expected, conf, who = begin(args)
+    traces, notes, failed = [], [], None
     for alarm in alarms:
         fields = alarm['fields']
         if 'command' in alarm:                       # 경보가 아닌 일 — 그 일을 만든 명령이 적어 준 명령 글
@@ -1190,14 +1271,92 @@ def run_jobs(alarms, args):
             else:
                 notes.append(f'경보 {t["alarm"]["id"]}{josa(t["alarm"]["id"], "을를")} 도구를 다 붙여 돌린 실행 기록이 없어 나란히 견주지 못했습니다 — 먼저 python run.py agent {t["alarm"]["id"]}로 돌립니다.')
         shown.append(t)
-    out = ROOT / 'output/result.html'
-    first = not out.exists()
-    from app.ui import agent_page          # 결과 화면은 app/ui/agent_page.py가 그린다
-    out.write_text(agent_page.page(shown, setup, conf, expected, notes), encoding='utf-8', newline='\n')
-    say('결과 화면: output/result.html' + ('' if first else ' — 열린 화면에서 F5로 새로 고침합니다.'))
-    say('실행 기록: output/trace/')
-    if first and not args.no_open:
-        webbrowser.open(out.as_uri())
+    write_page(shown, setup, conf, expected, notes, args)
+    return failed.code if failed else 0
+
+
+CHAT_PROMPT = '나 > '
+
+
+def chat_command(said):
+    """대화를 다시 보일 명령 — 한 말을 차례대로 적는다(답 기록 · 도구 결과 기록에 「그 답을 받은 명령」으로 남는다)."""
+    return 'chat ' + ' '.join(json.dumps(x, ensure_ascii=False) for x in said) + (f' --agent {AGENT}' if AGENT else '')
+
+
+def next_line(given):
+    """다음에 보낼 말 — 미리 적어 준 말이 있으면 그 차례대로, 없으면 터미널에서 한 줄 받는다. 빈 줄 · 입력 끝(Ctrl+Z, Ctrl+D) · Ctrl+C면 None(대화 끝)."""
+    if given is not None:
+        if not given:
+            return None
+        line = given.pop(0)
+        say(CHAT_PROMPT + line)
+        return line.strip() or None
+    try:
+        return input(CHAT_PROMPT).strip() or None
+    except (EOFError, KeyboardInterrupt):
+        say('')
+        return None
+
+
+def command_chat(args):
+    """사람의 말로 일을 맡기고 같은 대화에서 주고받는다(머리 설명 「명령」 chat). 말마다 run_turn을 부르고, 앞의 말과 답을 대화에 남겨 다음 말과 함께 보낸다.
+    실행 기록 하나(output/trace/chat….json) · 결과 화면 하나로 남는다. 돌려주는 값은 종료 코드."""
+    if args.asset or args.at:
+        raise Stop('chat에는 --asset · --at을 쓰지 않습니다 — 할 말은 chat 뒤에 따옴표로 적거나, chat만 치고 한 줄씩 적습니다.')
+    setup, expected, conf, who = begin(args)
+    given = list(args.targets) if args.targets else None
+    run_name = 'chat' + (f'--{safe(AGENT)}' if AGENT else '') + ('--without-' + '-'.join(setup['removed']) if setup['removed'] else '')
+    say(f'대화' + (f' — {AGENT_LABEL or AGENT + " 에이전트"}' if AGENT else '') + f' — {who} · 도구 {len(setup["specs"])}개'
+        + (f'(뺀 도구 {", ".join(setup["removed"])})' if setup['removed'] else '') + f' · 말 하나마다 걸음 한도 {setup["max_turns"]}')
+    if given is None:
+        say('에이전트에게 할 말을 적고 Enter를 누릅니다. 빈 줄에서 Enter를 누르면 대화를 끝냅니다.')
+    messages, state, said, trace, failed, notes = [{'role': 'system', 'content': setup['instructions']}], {'sent': 0}, [], None, None, []
+    while (line := next_line(given)) is not None:
+        said.append(line)
+        conf['command'] = chat_command(said)
+        if trace is None:
+            trace = new_trace({'id': 'chat', 'source': '대화', 'fields': {}, 'run_name': run_name, 'kind': 'chat',
+                               'title': f'대화 「{short(line, 40)}」'}, setup, conf)
+            trace['turns'] = []
+        messages.append({'role': 'user', 'content': line})
+        first = len(trace['steps']) + 1
+        try:
+            answered = run_turn(trace, messages, setup, conf, state)
+        except Stop as stop:
+            failed = stop
+            notes.append(stop.message)
+            say('  ' + stop.message)
+            break
+        if not answered:
+            finish(trace, 'max_turns', f'말 {len(said)}에서 걸음 한도 {setup["max_turns"]}에 닿아 대화를 멈췄습니다 — 마지막 걸음에서 요청한 도구는 실행했지만 '
+                                       '그 결과를 모델에게 다시 보내지 않아 그 말의 답이 없습니다.')
+            say('  ' + trace['stopped']['text'])
+            break
+        text = trace['steps'][-1]['received']['text'] or ''
+        messages.append({'role': 'assistant', 'content': text})
+        trace['turns'].append({'said': line, 'answer': text, 'steps': [first, len(trace['steps'])]})
+        for x in (text or '(빈 답)').splitlines():
+            say('  │ ' + x)
+    if trace is None:
+        say('할 말이 없어 대화를 시작하지 않았습니다.')
+        return 0
+    if trace['stopped'] is None:
+        trace['final_answer'] = trace['turns'][-1]['answer'] if trace['turns'] else ''
+        finish(trace, 'answered', f'대화를 끝냈습니다 — 말 {len(said)}번 · 걸음 {len(trace["steps"])}.')
+    if conf['answers'] == 'model':                   # 이 대화의 답 기록 · 도구 결과 기록에 대화 전체를 다시 보일 명령을 적는다(말마다 쓴 기록은 그때까지의 말만 적혀 있다)
+        for s in trace['steps']:
+            for folder in (RESPONSES, TOOL_RESULTS):
+                p = ROOT / folder / f'{s.get("request_key")}.json'
+                if s.get('request_key') and p.is_file():
+                    kept = json.loads(p.read_text(encoding='utf-8'))
+                    write_json(p, kept | {'command': conf['command']})
+    if not failed:
+        fill_result(trace)
+        t = trace['totals']
+        say(f'  끝 — {trace["stopped"]["text"]}')
+        say(f'      모델 {t["model_calls"]}번 · 도구 {t["tool_runs"]}번 · {t["seconds"]}초 · {tokens_text(t)}')
+    write_json(ROOT / 'output/trace' / f'{run_name}.json', trace)
+    write_page([trace], setup, conf, expected, notes, args)
     return failed.code if failed else 0
 
 
@@ -1215,10 +1374,10 @@ def choose_agent(name):
     AGENT, AGENT_LABEL, OWN_TOOLS_OPTIONAL = name, label, True
 
 
-def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=None):
+def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=None, chat=False):
     """run.py가 부른다. more = {"명령": ("설명", 함수)} — 그 랩에만 있는 명령(예: 그래프 올리기)을 더한다. 셋째 칸에 'args'를 두면
     함수가 명령줄 값(args)을 받는다(맡길 일을 만드는 명령 — run_jobs로 돌린다). no_key = 키도 답 기록도 없을 때 덧붙일 그 랩의 안내 한 줄.
-    extensions · agents는 머리 설명 「확장」. 돌려주는 값은 종료 코드."""
+    extensions · agents는 머리 설명 「확장」. chat=True면 사람의 말로 맡기는 chat 명령을 더한다(경보만 맡기는 랩에는 없다). 돌려주는 값은 종료 코드."""
     global NO_KEY_HINT, EXTENSIONS, AGENTS
     if root is not None:
         configure(root)
@@ -1228,10 +1387,12 @@ def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=N
     more = dict(more or {})
     for ext in EXTENSIONS:
         more |= getattr(ext, 'COMMANDS', {})
-    commands = {'tools': '모델에게 보내는 도구 목록을 그대로 띄운다', 'agent': '경보를 에이전트에게 맡긴다'} | {k: v[0] for k, v in more.items()}
+    ext_commands = {k for ext in EXTENSIONS for k in getattr(ext, 'COMMANDS', {})}
+    commands = ({'tools': '모델에게 보내는 도구 목록을 그대로 띄운다', 'agent': '경보를 에이전트에게 맡긴다'}
+                | ({'chat': '사람의 말로 일을 맡기고 같은 대화에서 주고받는다'} if chat else {}) | {k: v[0] for k, v in more.items()})
     parser = argparse.ArgumentParser(prog='python run.py', description='에이전트 돌리기 — ' + ' · '.join(f'{k}: {v}' for k, v in commands.items()))
     parser.add_argument('command', nargs='?', help='명령: ' + ' · '.join(commands))
-    parser.add_argument('targets', nargs='*', help='agent: 경보 번호(여럿은 띄어 쓴다) 또는 all')
+    parser.add_argument('targets', nargs='*', help='agent: 경보 번호(여럿은 띄어 쓴다) 또는 all' + (' · chat: 차례대로 보낼 말(없으면 한 줄씩 받는다)' if chat else ''))
     parser.add_argument('--without', action='append', default=[], metavar='도구', help='그 도구를 목록에서 빼고 돌린다(거듭 쓸 수 있다)')
     parser.add_argument('--asset', help='agent: 기록에 없는 때를 경보로 삼을 설비')
     parser.add_argument('--at', help='agent: 그 시각(경보 파일의 시각과 같은 꼴 — 2026-11-24T02:00:00+09:00)')
@@ -1256,10 +1417,14 @@ def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=N
         if args.command == 'tools' and (args.targets or args.asset or args.at):
             raise Stop('tools에는 --without' + (' · --agent' if AGENTS else '') + '만 씁니다.')
         choose_agent(getattr(args, 'agent', None))
+        if args.command in ext_commands:             # 확장의 명령(서버 목록 보기 · 로그인 …)은 그 명령이 스스로 잇고 끈다 — 다른 확장의 start(서버 잇기 같은)를 거치지 않는다
+            return more[args.command][1](args) or 0
         ext_call('start', args, AGENT)
         started = True
         if args.command == 'tools':
             return command_tools(args)
+        if args.command == 'chat':
+            return command_chat(args)
         if args.command in more:
             return more[args.command][1](args) or 0
         return command_agent(args)

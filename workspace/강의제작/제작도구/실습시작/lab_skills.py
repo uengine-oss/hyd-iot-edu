@@ -20,7 +20,8 @@
     2. 맡은 일이 어느 스킬의 설명과 맞으면 모델이 스킬 펼치기 도구(open_skill)를 불러 그 스킬의 본문을 받는다. 그 스킬에 결과의 형식이 있으면
        본문 뒤에 붙여 함께 준다. 펼친 걸음은 실행 기록과 결과 화면에 남는다.
     3. 본문이 딸린 파일을 가리키면 모델이 같은 도구(file에 파일 이름)로 읽는다. 딸린 파이썬 프로그램이 있으면 그것을 돌리는 도구(run_skill_script)가
-       도구 목록에 함께 들어간다(프로그램이 하나도 없으면 목록에 없다).
+       도구 목록에 함께 들어간다(프로그램이 하나도 없으면 목록에 없다). run.py가 RESULT_INPUT을 켠 랩에서는 그 도구에 input_from이 있어,
+       앞서 부른 도구가 돌려준 결과를 고치지 않고 프로그램의 표준 입력으로 넘긴다(모델이 표 · 숫자를 옮겨 적지 않게).
     4. 다 하고 나면, 펼친 스킬 가운데 결과의 형식을 가진 마지막 스킬의 형식으로 결과를 담고 견준다(result.py가 있으면 그것으로 담는다).
 
 스킬 자리가 없거나 비었으면 이 배관은 아무것도 더하지 않는다. SKILL.md의 맨 위를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
@@ -41,6 +42,8 @@ HARNESS_FILES = (SKILL_FILE, FORMAT_FILE, RESULT_CODE)        # 배관이 읽는
 NAME_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 ORIGIN = '스킬 자리'
 SCRIPT_TIMEOUT_S = 60
+RESULT_INPUT = False         # True면 run_skill_script가 input_from(앞 도구의 결과를 고치지 않고 프로그램의 표준 입력으로)을 받는다 — 그 랩의 run.py가 켠다.
+                             # 끈 랩은 도구 설명이 그대로라, 그 설명으로 받아 둔 답 기록(완성본)의 열쇠가 바뀌지 않는다
 _SKILLS = None               # start()가 읽은 스킬 {이름: {...}}
 
 
@@ -175,13 +178,15 @@ def open_skill(name: str, file: str | None = None) -> str:
     return text
 
 
-def run_skill_script(name: str, script: str, args: list[str] | None = None) -> dict:
+def run_skill_script(name: str, script: str, args: list[str] | None = None, input_from: str | None = None) -> dict:
     """스킬 폴더에 든 파이썬 프로그램 하나를 돌려, 끝 코드와 출력을 돌려준다. 스킬 본문이 그 프로그램을 돌려 결과를 쓰라고 적은 계산에 쓴다.
 
     Args:
         name: 그 프로그램이 든 스킬의 이름.
         script: 스킬 폴더 안 프로그램 파일 이름(예: scripts/calc.py).
         args: 프로그램에 넘길 값들(명령줄에 띄어 쓰는 차례대로). 없으면 비운다.
+        input_from: 이번 일에서 앞서 부른 도구의 이름. 그 도구가 마지막으로 돌려준 결과를 고치지 않고 그대로 프로그램의 표준 입력으로 넘긴다
+            (표 · 숫자를 옮겨 적지 않고 프로그램이 직접 읽게). 넘길 것이 없으면 비운다.
     """
     found = skills()
     if name not in found:
@@ -189,9 +194,16 @@ def run_skill_script(name: str, script: str, args: list[str] | None = None) -> d
     s = found[name]
     if script not in scripts(s):
         return {'error': f'스킬 {name} 폴더에 돌릴 수 있는 프로그램 「{script}」가 없습니다. 있는 프로그램: {", ".join(scripts(s)) or "없음"}.'}
+    stdin = ''
+    if input_from:
+        runs = [r for st in (A.RUNNING or {}).get('steps', []) for r in st.get('tool_runs', []) if r['tool'] == input_from and r['status'] == 'ok']
+        if not runs:
+            return {'error': f'이번 일에서 {input_from} 도구가 돌려준 결과가 아직 없습니다 — 그 도구를 먼저 부르고, input_from에는 그 도구 이름을 그대로 넣습니다.'}
+        value = runs[-1]['result']
+        stdin = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
     command = [sys.executable, '-X', 'utf8', str(A.ROOT / s['folder'] / script), *[str(x) for x in (args or [])]]
     try:
-        done = subprocess.run(command, cwd=A.ROOT, capture_output=True, timeout=SCRIPT_TIMEOUT_S)
+        done = subprocess.run(command, cwd=A.ROOT, input=stdin.encode('utf-8'), capture_output=True, timeout=SCRIPT_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return {'error': f'프로그램이 {SCRIPT_TIMEOUT_S}초 안에 끝나지 않아 멈췄습니다.'}
     out = {'exit_code': done.returncode, 'stdout': done.stdout.decode('utf-8', 'replace').strip()}
@@ -208,7 +220,10 @@ def tools():
         return []
     out = [(open_skill, A.describe(open_skill), ORIGIN)]
     if any(scripts(s) for s in found.values()):
-        out.append((run_skill_script, A.describe(run_skill_script), ORIGIN))
+        spec = A.describe(run_skill_script)
+        if not RESULT_INPUT:                         # 끈 랩은 input_from 없는 도구 설명 그대로(RESULT_INPUT 옆 설명)
+            del spec['function']['parameters']['properties']['input_from']
+        out.append((run_skill_script, spec, ORIGIN))
     return out
 
 
