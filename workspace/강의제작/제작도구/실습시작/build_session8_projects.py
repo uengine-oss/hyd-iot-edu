@@ -100,7 +100,7 @@ def request_answer(assets, extra=None, task=False):
     columns = (D.ANSWER_COLUMNS[:1] + ([D.TASK_COLUMN] if task else []) + D.ANSWER_COLUMNS[1:-1]
                + list(dict.fromkeys(k for v in extra.values() for k in v)) + D.ANSWER_COLUMNS[-1:])
     out = io.StringIO()
-    out.write(D.REQUEST_EXPECTED_BLANK)
+    out.write(D.REQUEST_EXPECTED_EVAL_HEAD if task else D.REQUEST_EXPECTED_BLANK)
     w = csv.writer(out, lineterminator='\n')
     w.writerow(columns)
     for wanted in assets:
@@ -215,6 +215,10 @@ def build_review(folder):
     for p in S6.student_paths(folder):
         p.unlink()
     for rel, text in approval_reference('통합반').items():
+        if rel == EXPECTED:      # VS Code 1 강사 답안지 그대로, 맨 윗줄만 이 랩의 채점이 읽는 꼴로(data_session8.REQUEST_EXPECTED_EVAL_HEAD)
+            if not text.startswith(D.REQUEST_EXPECTED_BLANK):
+                raise ValueError(f'{EXPECTED}: VS Code 1 강사 답안지가 빈 답안지 윗줄로 시작하지 않습니다.')
+            text = D.REQUEST_EXPECTED_EVAL_HEAD + text[len(D.REQUEST_EXPECTED_BLANK):]
         write(folder / rel, text)
     write(folder / REVIEWER_DIR / 'instructions.md', D.REVIEWER_INSTRUCTIONS_BLANK)
     write(folder / REVIEWER_DIR / 'agent.json', D.REVIEWER_SETTINGS)

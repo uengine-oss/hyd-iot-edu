@@ -61,6 +61,10 @@ def requests_csv():
 REQUEST_EXPECTED_FILE = 'request_expected.csv'
 REQUEST_EXPECTED_BLANK = ('# 정비 요청 답안지 — 남은 정비 한 줄에 하나. 첫 열은 설비이고 「걸기」 열에 걸어야 함 · 걸지 않음을 적는다. 걸어야 하는 줄은 정비 요청 양식의 칸마다'
                           '(열 이름은 넣을 값 이름) 들어가야 할 값을 적고, 정해지지 않아 사람이 채울 칸은 「사람이 채움」으로 둔다. 걸지 않는 줄은 그 까닭을 적는다\n')
+# VS Code 2의 답안지 맨 윗줄 — 그 랩의 채점이 읽는 열과 그 값의 꼴까지(맡길 글에는 쉼표가 든다). VS Code 1 윗줄만 두자 Codex가 그 열을 「에이전트 과제」로 짓고
+# 쉼표 든 글을 따옴표 없이 적어 채점이 두 번 막혔다(③ 2026-12-11).
+REQUEST_EXPECTED_EVAL_HEAD = (REQUEST_EXPECTED_BLANK.rstrip('\n') + '. 채점(python run.py eval)은 첫 열의 과제마다 「맡길 글」 열의 글을 에이전트에게 맡긴다 — '
+                              '한 과제의 줄은 같은 글을 적는다. 쉼표가 든 값은 큰따옴표로 감싼다\n')
 REVIEWER_FOLDER = 'reviewer'
 REVIEWER_INSTRUCTIONS_BLANK = '<!-- 검토자 에이전트에게 매번 함께 건네는 지시 -->\n'
 REVIEWER_SETTINGS = '{"_": "검토자 에이전트 설정 — max_turns = 한 일에서 모델을 부르는 횟수의 한도(걸음 한도)", "max_turns": 8}\n'
