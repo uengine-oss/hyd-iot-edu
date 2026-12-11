@@ -9,6 +9,8 @@
   12   call의 @<파일>(이름 없이) — 넣을 값 전체를 파일에서, _ 메모 칸은 넘기지 않고 이름=값이 덮는다 · 서버 없이 call만 치면 이 설정의 서버 이름을 알림(lab_mcp)
   13   걸음 한도에 닿으면 고칠 자리(설정 파일의 max_turns)를 알림 · 답안지가 없는 대화의 결과 화면 제목은 「결론」(lab_agent · lab_agent_page)
   14   로그인 서버가 범위 모자람(403 insufficient scopes)으로 받지 않으면 영어 그대로가 아니라 「로그인 범위에 이 서버의 범위가 없습니다 — 다시 로그인」(lab_mcp)
+  15   학교 · 회사망 프록시(HTTP_PROXY, NO_PROXY 없음) — 이 PC 안(127.0.0.1 · localhost)으로 가는 요청(LLM 중계 · MCP 서버 · 랩 DB)은 프록시를 거치지 않고, 바깥 주소는
+       프록시를 거친다. 가짜 프록시가 받은 요청으로 잰다(lab_agent · lab_mcp는 명령으로, 2~4회차 랩에 따로 드는 lab_db · lab_cypher · lab_llm은 open_url을 직접)
 그다음 6~10의 고침을 하나씩 일부러 되돌린 사본(MUTANTS)으로 같은 차례를 돌려, 노린 칸이 실패하는지(잡히는지) 본다.
 
 5 · 6회차가 그대로인지는 이 시험이 아니라 그 회차의 배관 시험(session5_completed_trials · session6_*_trials)이 본다. 여기서는 그 둘이 기대는 것 하나만 더 본다 —
@@ -34,6 +36,7 @@ REPO = S.parents[3]
 BEFORE_INPUT_FROM = 'e68188bd8~1'      # input_from을 더한 커밋(e68188bd8)의 바로 앞 — 「고치기 전 판」의 lab_skills.py(6회차 답 기록이 받은 도구 설명)
 PIPES = {'lab_agent.py': 'app/utils/lab_agent.py', 'lab_agent_page.py': 'app/ui/agent_page.py', 'lab_theme.py': 'app/ui/theme.py',
          'lab_skills.py': 'app/utils/skills.py', 'lab_mcp.py': 'app/utils/mcp_client.py'}
+EXTRA = ('lab_db.py', 'lab_cypher.py', 'lab_llm.py')     # 2~4회차 랩에 에이전트 배관 없이 따로 드는 연결 파일 — 시험 랩 루트에 두고 open_url만 부른다(15)
 TOKENS = {'first': 'tok-old', 'fresh': 'tok-new'}      # 가짜 로그인 배관이 주는 토큰 — 처음 것은 서버가 401로 물리쳐 새로 받기를 시험한다
 ROWS = [{'item': '볼트', 'qty': 3}, {'item': '너트', 'qty': 4}]
 OWNER, OTHER, USER_NO = 'me.recorder@example.com', 'archive@example.com', '116004242'    # 로그인한 계정 · 자료 속 다른 주소 · 주소에 붙는 사용자 번호
@@ -141,7 +144,7 @@ class Mcp(BaseHTTPRequestHandler):
                                  'annotations': {'readOnlyHint': True}}]}
         elif method == 'tools/call':
             self.server.args.append((msg.get('params') or {}).get('arguments'))
-            value = {'rows': ROWS, 'owner': OWNER, 'viewUrl': f'https://docs.example/d/1?usp=drivesdk&ouid={USER_NO}',
+            value = {'rows': ROWS, 'owner': OWNER, 'viewUrl': f'https://docs.example/d/1?usp=drivesdk&ouid={USER_NO}', 'mailUrl': f'https://mail.example/?authuser={OWNER}#all',
                      'memo': f'{OWNER}가 공유함', 'send_to': OTHER}
             result = {'content': [{'type': 'text', 'text': json.dumps(value, ensure_ascii=False)}], 'structuredContent': value}
         else:
@@ -155,6 +158,44 @@ class Mcp(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+
+class Proxy(BaseHTTPRequestHandler):
+    """가짜 학교 · 회사망 프록시 — 받은 요청의 주소(프록시로 오면 http://… 통째)를 적고, 바깥 MCP 주소면 MCP 서버처럼, 그 밖의 GET이면 「proxied」로 답한다."""
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        self.server.seen.append(self.path)
+        self.reply(200, b'proxied')
+
+    def do_POST(self):
+        self.server.seen.append(self.path)
+        msg = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        if 'id' not in msg:
+            return self.reply(202, b'')
+        result = ({'protocolVersion': '2025-06-18', 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'outside'}} if msg['method'] == 'initialize'
+                  else {'tools': [{'name': 'outside_tool', 'description': '바깥 서버의 도구', 'inputSchema': {'type': 'object', 'properties': {}}}]})
+        self.reply(200, json.dumps({'jsonrpc': '2.0', 'id': msg['id'], 'result': result}).encode('utf-8'), 'application/json')
+
+    def reply(self, status, data, kind='text/plain'):
+        self.send_response(status)
+        self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class Local(BaseHTTPRequestHandler):
+    """이 PC 안의 서버(랩 DB 자리) — GET에 「local」."""
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header('Content-Length', '5')
+        self.end_headers()
+        self.wfile.write(b'local')
 
 
 def serve(handler, **attrs):
@@ -173,6 +214,8 @@ def write(p, text):
 def make_lab(lab, sources, relay_url, mcp_url, chat=True, result_input=True, alarms=None, agents=None, key=True):
     for src, dst in PIPES.items():
         write(lab / dst, sources[src])
+    for src in EXTRA:
+        write(lab / src, sources[src])
     write(lab / 'app/utils/oauth.py', OAUTH)
     write(lab / 'app/features/instructions.md', '시트 일을 돕는다. 도구로 확인한 것만 말한다.\n')
     write(lab / 'app/features/agent.json', json.dumps({'max_turns': 5, 'mcp_servers': {'sheet': {'url': mcp_url, 'auth': 'notion'}}}, ensure_ascii=False))
@@ -189,8 +232,10 @@ def make_lab(lab, sources, relay_url, mcp_url, chat=True, result_input=True, ala
     write(lab / 'oauth_state.json', json.dumps({'notion': TOKENS['first'], 'fresh': TOKENS['fresh']}))
 
 
-def run(lab, *args, stdin=''):
-    env = {k: v for k, v in os.environ.items() if k != 'PYTHONUTF8'} | {'BROWSER': 'true'}
+def run(lab, *args, stdin='', proxy=None):
+    env = {k: v for k, v in os.environ.items() if k != 'PYTHONUTF8' and k.lower() not in ('http_proxy', 'https_proxy', 'no_proxy')} | {'BROWSER': 'true'}
+    if proxy:                                        # 학교 · 회사망처럼 프록시만 있고 NO_PROXY는 없다
+        env |= {'HTTP_PROXY': proxy, 'http_proxy': proxy, 'HTTPS_PROXY': proxy, 'https_proxy': proxy}
     done = subprocess.run([sys.executable, '-X', 'utf8', 'run.py', *args, '--no-open'], cwd=lab, input=stdin.encode('utf-8'), capture_output=True, env=env, timeout=120)
     return done.returncode, done.stdout.decode('utf-8', 'replace') + done.stderr.decode('utf-8', 'replace')
 
@@ -256,7 +301,7 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
     kept = ' '.join(p.read_text(encoding='utf-8') for p in (keyed / 'output').rglob('*') if p.is_file())
     check('6 로그인 서버 결과의 계정(주인 칸 · 같은 값 · 주소의 사용자 번호)은 모델에게 가는 값과 기록 · 화면에서 가려지고, 자료 속 다른 주소는 그대로',
           OWNER not in sent and USER_NO not in sent and OWNER not in kept and USER_NO not in kept and OTHER in sent and OTHER in kept
-          and '(로그인한 계정)' in sent and '(로그인한 계정)가 공유함' in sent, sent[:600])
+          and '(로그인한 계정)' in sent and '(로그인한 계정)가 공유함' in sent and 'authuser=(로그인한 계정)#all' in sent and '계정) 계정)' not in sent, sent[:600])
     code, text = run(keyed, 'call', 'sheet', 'read_sheet')
     check('6 사람이 직접 부르는 call의 화면에도 계정이 가려지고 다른 주소는 그대로', code == 0 and OWNER not in text and USER_NO not in text and OTHER in text, text[-500:])
 
@@ -366,13 +411,20 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
              'c = skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet", input_match="line9")\n'
              'A.RUNNING = {"steps": [{"tool_runs": [run("line1", [{"qty": 3}]), run("line1", [{"qty": 3}, {"qty": 4}])]}]}\n'
              'd = skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet")\n'
-             'print(json.dumps([a, b, c, d], ensure_ascii=False))\n')
+             'bad = {"tool": "read_sheet", "status": "ok", "arguments": {"sheet": "Sheet1!line1"}, "result": {"error": "Unable to parse range"}}\n'
+             'A.RUNNING = {"steps": [{"tool_runs": [bad, run("line1", [{"qty": 3}, {"qty": 4}])]}]}\n'
+             'e = skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet")\n'
+             'A.RUNNING = {"steps": [{"tool_runs": [run("Sheet1!line1", [{"qty": 100}]), run("line1", [{"qty": 3}, {"qty": 4}])]}]}\n'
+             'f = skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet", input_match="line1")\n'
+             'print(json.dumps([a, b, c, d, e, f], ensure_ascii=False))\n')
     done = subprocess.run([sys.executable, '-X', 'utf8', '-c', probe], cwd=keyed, capture_output=True)
-    got = json.loads(done.stdout.decode('utf-8') or 'null') or [{}] * 4
+    got = json.loads(done.stdout.decode('utf-8') or 'null') or [{}] * 6
     check('11 같은 도구를 서로 다른 값으로 두 번 불렀으면 — 마지막 것을 고르지 않고 input_match를 쓰라고 되물으며 부른 값 둘을 보임', 'input_match' in str(got[0].get('error'))
           and 'line1' in str(got[0].get('error')) and 'line2' in str(got[0].get('error')), (got, done.stderr.decode('utf-8')[-300:]))
     check('11 input_match로 가리면 그 부름의 결과를 넘김(line1 → 7), 그 값으로 부른 적이 없으면 되물음, 같은 값으로 여러 번이면 마지막 것', got[1].get('stdout') == '7'
           and 'line9' in str(got[2].get('error')) and got[3].get('stdout') == '7', got)
+    check('11 오류로 답한 부름은 고를 거리에서 빠지고(그 하나만 남으면 묻지 않음), input_match는 넣은 값과 글자까지 같은 부름만 고름(「line1」은 「Sheet1!line1」이 아님)',
+          got[4].get('stdout') == '7' and got[5].get('stdout') == '7', got[4:])
 
     # 13. 걸음 한도에 닿으면 고칠 자리를 알림 · 답안지 없는 대화의 결과 화면 제목
     page = (keyed / 'output/result.html').read_text(encoding='utf-8')
@@ -382,6 +434,42 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
     edit_settings(limit, lambda v: v.update({'max_turns': 1}))
     code, text = run(limit, 'chat', SAY_1)
     check('13 걸음 한도에 닿으면 — 대화를 멈추고 고칠 자리(app/features/agent.json의 max_turns)를 알림', 'app/features/agent.json의 max_turns(걸음 한도)를 늘립니다' in text, text[-400:])
+
+    # 15. 프록시 — 이 PC 안은 거치지 않고 바깥은 거친다
+    proxy, local = serve(Proxy, seen=[]), serve(Local)
+    purl = f'http://127.0.0.1:{proxy.server_port}'
+    try:
+        calls = len(mcp2.args)
+        code, text = run(typo, 'call', 'sheet', 'read_sheet', proxy=purl)
+        check('15 프록시가 있어도 이 PC의 MCP 서버(127.0.0.1)는 프록시를 거치지 않고 닿음(lab_mcp → lab_agent.open_url)', code == 0 and len(mcp2.args) == calls + 1
+              and not proxy.seen, (code, proxy.seen, text[-300:]))
+        before = len(relay.calls)
+        code, text = run(typo, 'chat', SAY_1, proxy=purl)
+        check('15 프록시가 있어도 이 PC의 LLM 중계(127.0.0.1)는 프록시를 거치지 않고 닿음(lab_agent.open_url)', code == 0 and len(relay.calls) > before
+              and not proxy.seen, (code, proxy.seen, text[-300:]))
+        code, text = run(typo, 'server-tools', 'http://mcp.example.invalid/mcp', proxy=purl)
+        check('15 바깥 주소의 MCP 서버는 프록시를 거침(프록시 설정을 그대로 따름)', code == 0 and 'outside_tool' in text
+              and any('mcp.example.invalid' in s for s in proxy.seen), (code, proxy.seen, text[-300:]))
+        probe = ('import importlib.util,json,sys\nout = {}\n'
+                 'for name in sys.argv[1:]:\n'
+                 '    spec = importlib.util.spec_from_file_location(name[:-3], name); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n'
+                 f'    a = m.open_url("http://127.0.0.1:{local.server_port}/", 10).read().decode()\n'
+                 f'    b = m.open_url("http://localhost:{local.server_port}/", 10).read().decode()\n'
+                 '    c = m.open_url("http://db.example.invalid/x", 10).read().decode()\n'
+                 '    out[name] = [a, b, c]\n'
+                 'print(json.dumps(out))\n')
+        env = {k: v for k, v in os.environ.items() if k.lower() not in ('http_proxy', 'https_proxy', 'no_proxy')} | {'HTTP_PROXY': purl, 'http_proxy': purl}
+        for name in EXTRA:
+            seen = len(proxy.seen)
+            done = subprocess.run([sys.executable, '-X', 'utf8', '-c', probe, name], cwd=typo, capture_output=True, env=env, timeout=120)
+            got = json.loads(done.stdout.decode('utf-8') or 'null') or {}
+            new = proxy.seen[seen:]
+            check(f'15 {name}의 open_url — 127.0.0.1 · localhost는 프록시를 거치지 않고(이 PC의 서버가 답함), 바깥은 프록시를 거침',
+                  got.get(name) == ['local', 'local', 'proxied'] and new == ['http://db.example.invalid/x'], (got, new, done.stderr.decode('utf-8')[-400:]))
+    finally:
+        for server in (proxy, local):
+            server.shutdown()
+            server.server_close()
 
     # 5. 키 가리기 — 키 꼴(sk-…)은 가리고, 실행 이름(ask-1f2e3d4c)의 「sk-」는 그대로 둔다
     probe = ('import json,sys\nsys.path.insert(0,".")\nfrom app.utils import lab_agent as A\n'
@@ -427,8 +515,14 @@ MUTANTS = [
     ('빈 목록 안내를 늘 tools.py로', 'lab_agent.py', "    if path('tools').is_file() or not OWN_TOOLS_OPTIONAL:\n        return own", "    if True:\n        return own", '10 자기 도구 파일 없이'),
     ('경보 명령을 늘 두기', 'lab_agent.py', "({'agent': '경보를 에이전트에게 맡긴다'} if alarms else {})", "({'agent': '경보를 에이전트에게 맡긴다'})", '10 main(alarms=False)'),
     ('여러 번 부른 결과 가운데 마지막 것을 고르기', 'lab_skills.py', "        if len(calls) > 1:", "        if False:", '11 같은 도구를'),
+    ('오류로 답한 부름도 고를 거리에 넣기', 'lab_skills.py', " and not (isinstance(r.get('result'), dict) and 'error' in r['result'])]", "]", '11 오류로 답한'),
+    ('input_match를 일부만 같아도 고르기', 'lab_skills.py', "picked = [r for r in runs if str(input_match).strip() in {str(v).strip() for v in leaves(r['arguments'])}]",
+     "picked = [r for r in runs if str(input_match) in json.dumps(r['arguments'], ensure_ascii=False)]", '11 오류로 답한'),
     ('@파일의 메모 칸도 넘기기', 'lab_mcp.py', "        arguments |= {k: v for k, v in whole.items() if not str(k).startswith('_')}", "        arguments |= whole", '12 call @파일'),
     ('걸음 한도 멈춤 글에 고칠 자리 빼기', 'lab_agent.py', "    return f'더 돌게 하려면 {FILES[\"settings\"]}의 max_turns(걸음 한도)를 늘립니다", "    return ''\n    f'더 돌게 하려면 {FILES[\"settings\"]}의 max_turns(걸음 한도)를 늘립니다", '13 걸음 한도'),
+    *[(f'{name} — 이 PC 안도 프록시로', name, "        local = host == 'localhost' or host.endswith('.localhost') or ipaddress.ip_address(host).is_loopback",
+       '        local = False', target) for name, target in (('lab_agent.py', '15 프록시가 있어도 이 PC의 MCP'), ('lab_db.py', '15 lab_db.py'),
+                                                       ('lab_cypher.py', '15 lab_cypher.py'), ('lab_llm.py', '15 lab_llm.py'))],
     ('범위 모자람(403)을 영어 그대로', 'lab_mcp.py', "                if exc.code == 403 and service and 'scope' in said.lower():", "                if False:", '14 '),
 ]
 
@@ -439,7 +533,7 @@ def main():
     out = p.parse_args().out.resolve()
     if out.exists():
         raise SystemExit(f'{out}: 새 폴더를 줍니다.')
-    sources = {src: (S / src).read_text(encoding='utf-8') for src in PIPES}
+    sources = {src: (S / src).read_text(encoding='utf-8') for src in [*PIPES, *EXTRA]}
     print('정상 판:', flush=True)
     checks = scenario(out / '정상', sources)
 

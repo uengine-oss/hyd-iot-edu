@@ -29,7 +29,9 @@ import argparse
 import hashlib
 import json
 import sys
+import ipaddress
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -211,11 +213,27 @@ def _reason(error):
     return '서버가 요청을 받지 않았습니다. 강사에게 알립니다'
 
 
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))      # 프록시를 거치지 않는 연결(open_url)
+
+
+def open_url(request, timeout):
+    """urllib.request.urlopen과 같되, 이 PC 안(localhost · 127.0.0.0/8 · ::1)으로 가는 요청은 프록시를 거치지 않는다 — 학교 · 회사망의 프록시 설정(HTTP_PROXY · 윈도우 시스템 프록시)은
+    로컬 주소까지 프록시로 보내(NO_PROXY가 없으면 127.0.0.1 · localhost도, 윈도우의 <local>은 점 없는 이름만 뺀다) 랩 DB · 이 PC의 서버에 닿지 못하게 한다.
+    바깥(LLM 서버)으로 가는 요청은 그 설정을 그대로 따른다."""
+    url = request.full_url if isinstance(request, urllib.request.Request) else str(request)
+    host = (urllib.parse.urlsplit(url).hostname or '').lower()
+    try:
+        local = host == 'localhost' or host.endswith('.localhost') or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        local = False
+    return (_DIRECT.open if local else urllib.request.urlopen)(request, timeout=timeout)
+
+
 def send(body, conf):
     request = urllib.request.Request(conf['OPENAI_BASE_URL'].rstrip('/') + '/chat/completions', data=json.dumps(body).encode('utf-8'),
                                      headers={'Authorization': 'Bearer ' + conf['LLM_API_KEY'], 'Content-Type': 'application/json'})
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
+        with open_url(request, timeout=TIMEOUT_S) as response:
             return json.loads(response.read())
     except urllib.error.HTTPError as error:
         raise Stop(f'요청을 보내지 못했습니다({error.code}): {_reason(error)}.')

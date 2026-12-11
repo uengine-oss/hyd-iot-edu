@@ -248,7 +248,7 @@ def _request(url, data=None, headers=None, form=False):
         sent['Content-Type'] = 'application/x-www-form-urlencoded' if form else 'application/json'
     request = urllib.request.Request(url, data=body, headers=sent, method='POST' if body is not None else 'GET')
     try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_S) as response:
+        with A.open_url(request, timeout=HTTP_TIMEOUT_S) as response:      # 이 PC의 주소는 프록시를 거치지 않는다(lab_agent.open_url)
             return response.status, response.headers, response.read()
     except urllib.error.HTTPError as exc:
         return exc.code, exc.headers, exc.read()
@@ -780,7 +780,7 @@ def login(service):
     url = endpoint + ('&' if '?' in endpoint else '?') + urllib.parse.urlencode(params)
     threading.Thread(target=catch.serve_forever, daemon=True).start()
     try:
-        _say(f'브라우저에 {title} 동의 화면을 띄웁니다 — 내 계정으로 로그인하고, 무엇을 허락하는지 읽은 뒤 {_agree(conf)} 이 터미널로 '
+        _say(f'브라우저에 {title} 동의 화면을 띄웁니다 — 내 계정으로 로그인하고, 무엇을 허용하는지 읽은 뒤 {_agree(conf)} 이 터미널로 '
              f'돌아옵니다({_span(WAIT_S)} 안에).')
         _say(f'  브라우저가 뜨지 않으면 이 주소를 브라우저 주소 칸에 붙여 넣습니다:\n  {url}')
         try:

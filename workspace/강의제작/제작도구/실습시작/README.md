@@ -51,6 +51,7 @@ python workspace/강의제작/제작도구/실습시작/verify_packages.py [<ZIP
 - 생성기는 원자료를 `data`, 학생 구현을 `app/features`, 제공 화면을 `app/ui`, 일반 처리를 `app/utils`에 쓰고 루트 `run.py`를 제공한다. output은 실행 때 만들며 시작 ZIP에 넣지 않는다.
 - `lab_package.pack(folder)`는 run.py와 app/features가 있는 새 프로젝트를 영문 프로젝트 이름 하나 아래에 묶고 가이드는 그 옆에 둔다. 기존 랩의 ZIP 루트는 유지한다.
 - `lab_package.entry(..., guide_steps=[s["name"] for s in lab_definition["steps"]])`는 새 구조에 layout=project를 붙인다. 가이드 순서는 학생 START 파일 대신 생성기 정의와 대조한다. `register`는 해당 id의 항목만 갱신한다.
+- 랩 코드가 HTTP로 무엇을 부를 때는 `urllib.request.urlopen` 대신 그 랩에 실린 `open_url(request, timeout)`을 쓴다(`lab_agent` · `lab_llm` · `lab_db` · `lab_cypher`가 같은 함수를 저마다 가진다 — 파일마다 따로 학생 ZIP에 들어가서). 학교 · 회사망의 프록시 설정(HTTP_PROXY, 윈도우 시스템 프록시)은 NO_PROXY가 없으면 127.0.0.1 · localhost까지 프록시로 보내, 랩 DB와 이 PC의 서버에 닿지 못한다. `open_url`은 이 PC 안 주소만 프록시를 거치지 않고 바깥(LLM · 노션 · 구글)은 그 설정을 따른다. 배관 시험 `reference/lab_plumbing_trials.py`의 15가 잰다.
 - `verify_packages.py <ZIP 또는 폴더>`는 지정한 패키지와 그 목록 항목만 검사한다. 인수가 없으면 전체 목록 · 한 파일 가이드 · 학생 ZIP을 검사한다.
 - 구조·과제 검증은 구별한다. `reference/project_layout_trials.py`는 새 ZIP의 파일 역할·안내 중복·실행 결과 유출·영문 루트·가이드 바이트와 기존 2회차 ZIP 호환을 검사한다. 학생 AI 수행이나 DB 결과 검증을 대신하지 않는다.
 

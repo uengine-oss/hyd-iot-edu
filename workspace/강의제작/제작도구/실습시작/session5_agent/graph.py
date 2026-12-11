@@ -15,6 +15,8 @@ import json
 import urllib.error
 import urllib.request
 
+from app.utils.db import open_url      # 랩 DB는 이 PC 안 — 프록시를 거치지 않는다
+
 ROOT = Path(__file__).resolve().parents[2]
 STATE = ROOT / '.lab_connection.json'
 TIMEOUT_S = 60
@@ -38,7 +40,7 @@ def _send(statements, mode):
     body = json.dumps({'statements': [{'statement': s, 'parameters': p or {}} for s, p in statements]}).encode('utf-8')
     request = urllib.request.Request(_endpoint(), body, {'Content-Type': 'application/json', 'Accept': 'application/json', 'access-mode': mode})
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
+        with open_url(request, timeout=TIMEOUT_S) as response:
             data = json.loads(response.read())
     except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
         raise LabDbOff(f'랩 DB에 닿지 못했습니다({getattr(exc, "reason", exc)}) — Docker Desktop이 켜져 있는지 보고 python run.py load를 다시 실행합니다.')

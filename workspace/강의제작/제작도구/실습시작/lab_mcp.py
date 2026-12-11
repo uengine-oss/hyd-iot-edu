@@ -68,7 +68,7 @@ ACCOUNT = '(로그인한 계정)'
 ACCOUNT_KEYS = frozenset({'owner', 'owners', 'owner_name', 'ownerName', 'owner_email', 'ownerEmail', 'last_modifying_user', 'last_modifying_user_name',
                           'last_modifying_user_email', 'lastModifyingUser', 'lastModifyingUserName', 'sharingUser', 'creator', 'created_by', 'createdBy'})
 ACCOUNT_PARAMS = ('ouid', 'authuser')          # 구글 주소에 붙는 로그인 사용자 번호 · 계정 차례
-ACCOUNT_PARAM = re.compile(r'([?&](?:' + '|'.join(ACCOUNT_PARAMS) + r')=)[^&#\s"\']+')
+ACCOUNT_PARAM = re.compile(r'([?&](?:' + '|'.join(ACCOUNT_PARAMS) + r')=)(?!\(로그인한 계정\))[^&#\s"\']+')
 _ACCOUNT_SEEN = set()        # 이번 실행에서 계정 칸에서 본 값 — 다른 자리에 또 나오면 거기서도 가린다
 _SERVERS = {}                # 이번 실행에서 이은 서버 {이름: Server}
 _STATE = []                  # 설정에 적힌 서버마다 (이름, 상태 글, 이었나)
@@ -197,7 +197,7 @@ class Server:
                 headers['Authorization'] = 'Bearer ' + self.token
             request = urllib.request.Request(self.url, data=json.dumps(message, ensure_ascii=False).encode('utf-8'), headers=headers, method='POST')
             try:
-                with urllib.request.urlopen(request, timeout=timeout) as response:
+                with A.open_url(request, timeout=timeout) as response:      # 이 PC의 서버는 프록시를 거치지 않는다(lab_agent.open_url)
                     self.session = response.headers.get('Mcp-Session-Id') or self.session
                     kind = (response.headers.get('Content-Type') or '').split(';')[0].strip()
                     body = response.read()
@@ -318,9 +318,10 @@ def account_hidden(value):
             _ACCOUNT_SEEN.add(v.strip())
 
     def text(s):
+        s = ACCOUNT_PARAM.sub(lambda m: m.group(1) + ACCOUNT, s)       # 주소의 사용자 번호 · 계정을 먼저 — 그다음 본 값을 가리면 가린 말을 다시 가리지 않는다
         for seen in sorted(_ACCOUNT_SEEN, key=len, reverse=True):
             s = s.replace(seen, ACCOUNT)
-        return ACCOUNT_PARAM.sub(lambda m: m.group(1) + ACCOUNT, s)
+        return s
 
     def walk(v):
         if isinstance(v, dict):

@@ -19,7 +19,9 @@
                                        같은 이름이 이미 있으면 만들지 않고 그대로 둔다(다시 쳐도 같은 결과 — 노션이 잠시 받지 않아 중간에 멈췄으면 다시 친다).
                                        맨 위 페이지는 만들거나 찾으면 이 PC의 내 홈 폴더(MEMORY — 랩 폴더 밖이라 두 랩이 함께 본다)에 기억해 두고 다음에는 그 페이지를
                                        가져와 쓴다 — 노션 찾기는 방금 만든 페이지를 곧바로 찾지 못한다(색인이 늦게 붙는다, 2026-12-11 실측). 기억이 없거나 기억한 페이지가
-                                       노션에 없으면(지웠거나 다른 워크스페이스) 그렇게 알리고 찾기 도구로 이름이 같은 페이지를 찾는다. 그 안의 것은 그 페이지를 가져와(fetch) 본다.
+                                       노션에 없으면(지웠거나 다른 워크스페이스) 그렇게 알리고 찾기 도구로 이름이 같은 페이지를 찾는다. 휴지통에 든 페이지도 가져오기에는
+                                       나오니(<page … deleted>, 2026-12-11 실측) 그것은 없는 것으로 본다 — 휴지통의 페이지에 이어 만들면 만든 것이 모두 휴지통에 든다.
+                                       그 안의 것은 그 페이지를 가져와(fetch) 본다.
     python run.py upload <파일> [제목]  내 파일을 드라이브 서버의 파일 만들기 도구(create_file)로 내 드라이브에 올린다 — .csv · .xlsx는 구글 시트로,
                                        .md · .txt는 구글 문서로 바뀐다. 이 앱으로 올린 파일이라 「이 앱이 만든 파일만」 범위(drive.file)로도 읽힌다.
                                        제목을 쓰지 않으면 파일 이름을 제목으로 쓴다. 에이전트 설정의 드라이브 서버(UPLOAD_SERVER)를 쓰고, 허용 목록은 거치지 않는다
@@ -220,9 +222,11 @@ def top_page(server, title, remember=True):
             got = server.call('notion-fetch', {'id': kept['id']})
         except M.McpError as exc:
             raise A.Stop(f'노션이 기억해 둔 「{title}」 페이지를 가져오는 요청을 받지 않았습니다 — {exc}. 잠시 뒤 다시 칩니다.')
-        if isinstance(got, dict) and 'error' not in got and str(got.get('title', '')).strip() == title:
+        trashed = isinstance(got, dict) and bool(TRASHED.search(str(got.get('text', ''))[:600]))
+        if isinstance(got, dict) and 'error' not in got and str(got.get('title', '')).strip() == title and not trashed:
             return {'id': kept['id'], 'url': got.get('url') or kept.get('url')}
-        A.say(f'  기억해 둔 「{title}」 페이지가 지금 로그인한 노션에 없습니다(지웠거나 다른 워크스페이스) — 찾기로 다시 찾습니다.')
+        A.say(f'  기억해 둔 「{title}」 페이지가 ' + ('노션 휴지통에 있습니다(되살리려면 노션 휴지통에서 복원합니다)' if trashed else '지금 로그인한 노션에 없습니다(지웠거나 다른 워크스페이스)')
+              + ' — 찾기로 다시 찾고, 없으면 새로 만듭니다.')
     found = find_top(server, title)
     if not found:
         return None
@@ -241,6 +245,7 @@ def find_top(server, title, kinds=('page',)):
 
 
 ESCAPED = re.compile(r'\\(.)')
+TRASHED = re.compile(r'<(?:page|database)\b[^>]*\sdeleted\b[^>]*>')      # 휴지통에 든 것을 가져오면 첫 태그에 deleted가 붙는다(2026-12-11 실측)
 CHILD = re.compile(r'<(page|database)\b[^>]*>\s*(.*?)\s*</\1>', re.S)
 
 

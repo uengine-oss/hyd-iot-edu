@@ -189,7 +189,7 @@ def run_skill_script(name: str, script: str, args: list[str] | None = None, inpu
         args: 프로그램에 넘길 값들(명령줄에 띄어 쓰는 차례대로). 없으면 비운다.
         input_from: 이번 일에서 앞서 부른 도구의 이름. 그 도구가 돌려준 결과를 고치지 않고 그대로 프로그램의 표준 입력으로 넘긴다
             (표 · 숫자를 옮겨 적지 않고 프로그램이 직접 읽게). 넘길 것이 없으면 비운다.
-        input_match: input_from의 도구를 이번 일에서 서로 다른 값으로 여러 번 불렀을 때, 넘길 결과를 낸 부름에 넣은 값 하나(예: 시트 id). 한 번만 불렀으면 비운다.
+        input_match: input_from의 도구를 이번 일에서 서로 다른 값으로 여러 번 불렀을 때, 넘길 결과를 낸 부름에 넣은 값 하나를 그대로(예: 시트 id). 한 번만 불렀으면 비운다.
     """
     found = skills()
     if name not in found:
@@ -199,19 +199,22 @@ def run_skill_script(name: str, script: str, args: list[str] | None = None, inpu
         return {'error': f'스킬 {name} 폴더에 돌릴 수 있는 프로그램 「{script}」가 없습니다. 있는 프로그램: {", ".join(scripts(s)) or "없음"}.'}
     stdin = ''
     if input_from:
-        runs = [r for st in (A.RUNNING or {}).get('steps', []) for r in st.get('tool_runs', []) if r['tool'] == input_from and r['status'] == 'ok']
+        # 그 도구가 결과를 돌려준 부름만 — 오류로 답한 부름(범위를 못 읽음 같은)은 넘길 결과가 없어 고를 거리에서 뺀다(③ 2026-12-11: 실패한 부름이 끼어 되물음이 이어졌다)
+        runs = [r for st in (A.RUNNING or {}).get('steps', []) for r in st.get('tool_runs', [])
+                if r['tool'] == input_from and r['status'] == 'ok' and not (isinstance(r.get('result'), dict) and 'error' in r['result'])]
         if not runs:
             return {'error': f'이번 일에서 {input_from} 도구가 돌려준 결과가 아직 없습니다 — 그 도구를 먼저 부르고, input_from에는 그 도구 이름을 그대로 넣습니다.'}
         shown = lambda r: json.dumps(r['arguments'], ensure_ascii=False)
-        if input_match:
-            picked = [r for r in runs if str(input_match) in shown(r)]
+        if input_match:                              # 그 부름에 넣은 값 가운데 하나와 글자까지 같은 부름(일부만 같으면 다른 부름과 헷갈린다 — 「A1:C6」과 「Sheet1!A1:C6」)
+            picked = [r for r in runs if str(input_match).strip() in {str(v).strip() for v in leaves(r['arguments'])}]
             if not picked:
-                return {'error': f'이번 일에서 {input_from}에 「{input_match}」를 넣어 부른 결과가 없습니다 — 부른 값: ' + ' / '.join(dict.fromkeys(shown(r) for r in runs))}
+                return {'error': f'이번 일에서 {input_from}에 「{input_match}」를 그대로 넣어 부른 결과가 없습니다 — input_match에는 그 부름에 넣은 값 하나를 그대로 적습니다. '
+                                 '부른 값: ' + ' / '.join(dict.fromkeys(shown(r) for r in runs))}
             runs = picked
         calls = list(dict.fromkeys(shown(r) for r in runs))
         if len(calls) > 1:                           # 다른 값으로 여러 번 불렀다 — 마지막 것을 고르면 엉뚱한 결과로 셈할 수 있으니 고르지 않고 되묻는다
             return {'error': f'이번 일에서 {input_from}{A.josa(input_from, "을를")} 서로 다른 값으로 {len(calls)}번 불렀습니다 — 어느 부름의 결과를 넘길지 '
-                             f'input_match에 그 부름에 넣은 값 하나를 적습니다. 부른 값: ' + ' / '.join(f'{i}) {c}' for i, c in enumerate(calls, 1))}
+                             f'input_match에 그 부름에 넣은 값 하나를 그대로 적습니다(예: 시트 id). 부른 값: ' + ' / '.join(f'{i}) {c}' for i, c in enumerate(calls, 1))}
         value = runs[-1]['result']
         stdin = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
     command = [sys.executable, '-X', 'utf8', str(A.ROOT / s['folder'] / script), *[str(x) for x in (args or [])]]
@@ -224,6 +227,15 @@ def run_skill_script(name: str, script: str, args: list[str] | None = None, inpu
     if err:
         out['stderr'] = err[-2000:]
     return out
+
+
+def leaves(value):
+    """넣은 값 안의 글 · 숫자 하나하나(목록 · 객체는 펼친다) — input_match를 견줄 값들."""
+    if isinstance(value, dict):
+        return [x for v in value.values() for x in leaves(v)]
+    if isinstance(value, list):
+        return [x for v in value for x in leaves(v)]
+    return [value]
 
 
 def tools():

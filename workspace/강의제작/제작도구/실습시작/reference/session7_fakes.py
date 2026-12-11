@@ -169,7 +169,7 @@ class NotionData:
             p['seen_at'] = 0
 
     def source_named(self, name):
-        return next((d for d, s in self.sources.items() if s['name'] == name), None)
+        return next((d for d, s in self.sources.items() if s['name'] == name and not self.pages[s['db']].get('trashed')), None)
 
     def url(self, pid):
         return 'https://app.notion.com/p/' + pid.replace('-', '')
@@ -190,7 +190,7 @@ class NotionData:
         return [p for p in (self.pages[i] for i in self.order) if p['kind'] == 'row' and p['parent'] == ds]
 
     def kids(self, pid):
-        return [self.pages[i] for i in self.order if self.pages[i]['parent'] == pid and self.pages[i]['kind'] in ('page', 'database')]
+        return [self.pages[i] for i in self.order if self.pages[i]['parent'] == pid and self.pages[i]['kind'] in ('page', 'database') and not self.pages[i].get('trashed')]
 
     def under(self, pid):
         out = set()
@@ -219,7 +219,7 @@ class NotionData:
         found = []
         for i, pid in enumerate(self.order):
             p = self.pages[pid]
-            if (ds and p['parent'] != ds) or (inside is not None and pid not in inside) or p['seen_at'] > time.time():
+            if (ds and p['parent'] != ds) or (inside is not None and pid not in inside) or p['seen_at'] > time.time() or p.get('trashed'):
                 continue
             text = p['title'] + ' ' + p['content']
             score = sum(3 if w in p['title'] else 1 for w in words if w in text)
@@ -243,7 +243,7 @@ class NotionData:
             p = self.pages[key]
             kids = ''.join(f'\n\n<database url="{self.url(k["id"])}" data-source-url="collection://{k["ds"]}" inline="false">\n{md(k["title"])}\n</database>'
                            if k['kind'] == 'database' else f'\n\n<page url="{self.url(k["id"])}">\n{md(k["title"])}\n</page>' for k in self.kids(key))
-            text = (f'<page url="{self.url(p["id"])}">\n<ancestor-path>{" / ".join(self.ancestors(p))}</ancestor-path>\n'
+            text = (f'<page url="{self.url(p["id"])}"' + (' deleted' if p.get('trashed') else '') + '>\n<ancestor-path>{" / ".join(self.ancestors(p))}</ancestor-path>\n'
                     f'<properties>{json.dumps(p["props"] or {"title": p["title"]}, ensure_ascii=False)}</properties>\n<content>\n{p["content"]}{kids}\n</content>\n</page>')
             return {'metadata': {'type': 'page'}, 'title': p['title'], 'url': self.url(p['id']), 'text': text}
         raise ValueError(f'Could not find page or database with id {a.get("id")}')
@@ -338,8 +338,8 @@ class NotionData:
             kind, key = self.find(x)
             if kind == 'page':
                 self.writes.append(('delete', key))
-                self.pages.pop(key)
-                self.order.remove(key)
+                for k in {key} | self.under(key):          # 휴지통으로 — 가져오기에는 deleted로 나오고 찾기 · 아래 목록에서는 빠진다(2026-12-11 실측)
+                    self.pages[k]['trashed'] = True
         return {'note': 'These items are in Trash.'}
 
     def call(self, name, a):

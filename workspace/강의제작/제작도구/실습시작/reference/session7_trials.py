@@ -229,7 +229,7 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
     write(memory, json.dumps({D.SETUP_PAGE: {'id': '00000000-0000-0000-0000-000000000000'}}))
     notion.index_all()
     code, text = lab.run(gone, 'setup')
-    c('[Q4] 기억한 페이지가 노션에 없으면 — 그렇게 알리고 찾기로 다시 찾아 그 페이지를 씀(새로 만들지 않음)', code == 0 and '찾기로 다시 찾습니다' in text
+    c('[Q4] 기억한 페이지가 노션에 없으면 — 그렇게 알리고 찾기로 다시 찾아 그 페이지를 씀(새로 만들지 않음)', code == 0 and '찾기로 다시 찾고' in text
       and '만듦' not in text and json.loads(memory.read_text(encoding='utf-8'))[D.SETUP_PAGE]['id'] == tops[0]['id'], text[-500:])
     notion.lag = 0
     code, text = lab.run(student, 'check')
@@ -239,6 +239,15 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
     listed = json.loads((student / 'output/server_tools/notion.json').read_text(encoding='utf-8')) if (student / 'output/server_tools/notion.json').is_file() else {}
     c('[Q5] server-tools notion — 도구 스무 개 넘게 · 서버가 붙인 읽기 표시(readOnlyHint)까지 · 같은 목록을 파일로', code == 0 and len(listed.get('tools', [])) > 20
       and 'readOnlyHint=true' in text and 'readOnlyHint=false' in text, (code, text[-400:]))
+
+    # 기억해 둔 맨 위 페이지가 휴지통에 들면 — 가져오기에는 deleted로 나오니 그 페이지에 잇지 않고 새로 만든다(실물 2026-12-11)
+    trash = copy_lab(student, out / 'q-trash' / name)
+    top = next(p for p in notion.pages.values() if p['title'] == D.SETUP_PAGE and not p.get('trashed'))
+    notion.delete({'page_ids': [top['id']], 'user_confirmed': True})
+    code, text = lab.run(trash, 'setup')
+    tops = [p for p in notion.pages.values() if p['title'] == D.SETUP_PAGE and not p.get('trashed')]
+    c('[Q4] 기억한 「7회차 실습」이 휴지통에 있으면 — 휴지통이라고 알리고 새 페이지와 복습 계획을 만듦(휴지통의 페이지에 잇지 않음)', code == 0 and '휴지통에 있습니다' in text
+      and len(tops) == 1 and tops[0]['id'] != top['id'] and any(k['title'] == D.REVIEW_DB for k in notion.kids(tops[0]['id'])), text[-500:])
 
     # ── 강사 판(3 · 4단계까지 — 스킬 없음) ──
     ref = copy_lab(student, out / 'q-ref' / name)
