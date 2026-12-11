@@ -112,33 +112,20 @@ def baked(lab):
 
 
 class RequestServer:
-    """9단계 — 학생이 다른 터미널에서 띄우는 정비 요청 서버(python ../maintenance-system/request_server.py)를 띄우고, 끝에 끈다."""
+    """9단계 — 학생이 다른 터미널에서 띄우는 정비 요청 서버(python ../maintenance-system/request_server.py)를 띄우고, 끝에 끈다.
+    띄우고 끄는 일은 생성기의 RequestServer 한 곳이 한다(자식까지 끄고 포트가 닫힐 때까지 기다린다) — 여기는 끝에 서버 터미널 글을 기록에 남기는 몫만."""
 
     def __init__(self, system):
-        self.system, self.proc = system, None
+        import build_session6_projects as B6
+        self.server = B6.RequestServer(system)
 
     def start(self):
-        import socket
-        import time
-        self.proc = subprocess.Popen([sys.executable, '-X', 'utf8', 'request_server.py'], cwd=self.system, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        for _ in range(100):
-            try:
-                with socket.create_connection(('127.0.0.1', 8765), timeout=0.2):
-                    return
-            except OSError:
-                if self.proc.poll() is not None:
-                    raise SystemExit(f'정비 요청 서버가 뜨지 않았습니다: {self.proc.stdout.read().decode("utf-8", "replace")[-500:]}')
-                time.sleep(0.1)
-        raise SystemExit('정비 요청 서버가 8765에서 기다리지 않습니다.')
+        self.server.__enter__()
 
     def stop(self):
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
-            try:
-                self.proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-        out = self.proc.stdout.read().decode('utf-8', 'replace') if self.proc else ''
+        self.server.__exit__(None, None, None)
+        proc = self.server.proc
+        out = proc.stdout.read().decode('utf-8', 'replace') if proc else ''
         return out.splitlines()[-40:]
 
 

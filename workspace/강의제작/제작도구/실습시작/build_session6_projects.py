@@ -356,34 +356,54 @@ def validate(folder, key, course):
                  **({'siblings': list(siblings)} if siblings else {}))
 
 
+REQUESTS_PORT = 8765        # 정비 요청 서버가 기다리는 자리(maintenance-system/request_server.py — 학생 ZIP과 같은 값)
+
+
+def port_open(port=REQUESTS_PORT):
+    import socket
+    try:
+        with socket.create_connection(('127.0.0.1', port), timeout=0.2):
+            return True
+    except OSError:
+        return False
+
+
 class RequestServer:
-    """완성본을 짓고 볼 때 정비 시스템의 정비 요청 서버를 띄운다(학생이 다른 터미널에서 띄우는 그 서버)."""
+    """완성본을 짓고 볼 때(그리고 시험이) 정비 시스템의 정비 요청 서버를 띄운다(학생이 다른 터미널에서 띄우는 그 서버).
+    끌 때는 자식 프로세스까지 끄고 포트가 닫힐 때까지 기다린다 — Windows의 venv python.exe는 진짜 파이썬을 자식으로 띄우는 런처라
+    terminate()는 런처만 끄고, 자식이 0.5초쯤 포트를 쥔 채 남는다. 그 사이 다음 실행이 「꺼 둔 서버」에 닿아 6회차 mcp 배관 시험이 30/31로 떨어졌다(12-11)."""
 
     def __init__(self, system):
         self.system, self.proc = Path(system), None
 
     def __enter__(self):
-        import socket
         import time
+        if port_open():          # 다른 프로세스(다른 세션의 시험 서버 같은)가 이미 쥐고 있으면, 우리 서버는 뜨지 못하는데 아래 확인은 그쪽에 닿아 뜬 줄 안다
+            raise RuntimeError(f'127.0.0.1:{REQUESTS_PORT}를 다른 프로세스가 이미 쓰고 있어 정비 요청 서버를 띄우지 않습니다 — 그 프로세스를 끄고 다시 돌립니다.')
         self.proc = subprocess.Popen([sys.executable, '-X', 'utf8', 'request_server.py'], cwd=self.system, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         for _ in range(100):
-            try:
-                with socket.create_connection(('127.0.0.1', 8765), timeout=0.2):
-                    return self
-            except OSError:
-                if self.proc.poll() is not None:
-                    raise RuntimeError(f'정비 요청 서버가 뜨지 않았습니다: {self.proc.stdout.read().decode("utf-8", "replace")[-500:]}')
-                time.sleep(0.1)
-        raise RuntimeError('정비 요청 서버가 8765에서 기다리지 않습니다.')
+            if port_open():
+                return self
+            if self.proc.poll() is not None:
+                raise RuntimeError(f'정비 요청 서버가 뜨지 않았습니다: {self.proc.stdout.read().decode("utf-8", "replace")[-500:]}')
+            time.sleep(0.1)
+        raise RuntimeError(f'정비 요청 서버가 {REQUESTS_PORT}에서 기다리지 않습니다.')
 
     def __exit__(self, *exc):
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
-            try:
-                self.proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-                self.proc.wait()
+        import time
+        if not self.proc:
+            return
+        if self.proc.poll() is None:
+            if os.name == 'nt':
+                subprocess.run(['taskkill', '/PID', str(self.proc.pid), '/T', '/F'], capture_output=True)
+            else:
+                self.proc.terminate()
+            self.proc.wait(timeout=10)
+        for _ in range(100):
+            if not port_open():
+                return
+            time.sleep(0.1)
+        raise RuntimeError(f'정비 요청 서버를 껐는데 127.0.0.1:{REQUESTS_PORT}가 10초 넘게 열려 있습니다 — 다른 프로세스가 그 자리를 쓰는지 봅니다.')
 
 
 # ───────────── 완성본(코딩랩 「완성본」 — 실습 ZIP 밖, 키 없이 돈다) ─────────────
