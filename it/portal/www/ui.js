@@ -38,6 +38,7 @@ const UI = {
     if (k.description && /[가-힣]/.test(k.description)) return {label:k.description, note:historical ? '당시 설명' : '등록 설명', raw};
     return {label:raw || '이름 없는 스킬', note:'', raw};   // 한국어 이름 · 설명이 없으면 등록된 스킬 이름 그대로
   },
+  // 문서 등록 검토 화면용: 이번에 뽑은 규칙 글(annotation)이 먼저다 — 사람이 원문과 견주는 것은 그 글이다. 이미 넣은 규칙을 보이는 화면은 ruleText(사전 먼저)
   ruleLabel(r) { return this.idText(r.annotation || this.names[r.rule || r.id] || '규칙 표시 이름 미등록'); },
   toolKey(t) {
     const raw=String(t || ''); if(raw==='shell')return 'Bash';
@@ -213,7 +214,25 @@ const UI = {
   // 문장 속 원래 id(접두어:이름 — fm: · cause: · action: · in: · sen: · dept: · ks:manual:… 등)는 접두어 목록 없이 한 꼴로 찾고, 사전에 있는 것만 이름으로 바꾼다(W2-02)
   ID_RE: /\b[a-z][a-z-]*:[A-Za-z0-9_][A-Za-z0-9_.:%-]*/g,
   name(id) { return (id && this.names[id]) || id || ''; },
-  idText(text) { return this.words(String(text ?? '').replace(this.ID_RE, m => this.names[m] || m)); },
+  idText(text) { return this.words(this.serverQuotes(String(text ?? '').replace(this.ID_RE, m => this.names[m] || m))); },
+  // 워커 · 서버의 까닭 글은 도구 서버를 등록 이름으로 「hyd-dmn」처럼 부른다(워커에는 화면 이름이 없다). 화면 이름은 plainWords 의 표 한 곳이 정하므로
+  // 「등록 이름」을 그 화면 이름으로 바꾸고 바로 뒤 조사를 새 이름에 맞춘다(2026-12-11 전수 점검: 재생 모드 안내가 「hyd-dmn」을 고르라는데
+  // 에이전트 화면의 칸 이름은 「판단 서비스」였다). 표에 없는 이름(학생이 지은 서버)은 그대로다.
+  serverQuotes(text) {
+    const W = window.hydWords; if (!W || !W.serverName) return text;
+    return text.replace(/「([^「」]+)」(으로|로|을|를|이|가|은|는|과|와)?/g, (m, id, p) => {
+      const n = W.serverName(id); if (!n || n === id) return m;
+      const pair = p && { 으로: '으로/로', 로: '으로/로', 을: '을/를', 를: '을/를', 이: '이/가', 가: '이/가', 은: '은/는', 는: '은/는', 과: '과/와', 와: '과/와' }[p];
+      return `「${n}」${pair ? W.josa(n, pair) : ''}`;
+    });
+  },
+  // 판단 규칙(순위 규칙 · 선정 규칙 { rule, annotation })의 화면 글: 이름 사전(names.json — 규칙 id 마다 학생 말로 옮긴 설명)이 먼저, 없으면 그래프 글.
+  // 그래프 글(annotation)은 「high 1 · medium 0.6 …」처럼 영문이 섞인 원래 글이라 바로 보이면 내부어가 드러났다(2026-12-11 승인 단계 상세 · 점수를 매기는 법)
+  // 규칙 id 는 판단 기록에서는 rule 칸, 조치 방법(/api/kg/skills)의 연결된 규칙에서는 id 칸이다(2026-12-11: id 칸을 안 봐 조치 방법 화면만 그래프 글이 그대로 보였다)
+  ruleText(r) {
+    const key = r && [r.rule, r.id].find(x => typeof x === 'string' && this.names[x] && /^rule:/.test(x));
+    return this.idText(key ? this.names[key] : r ? r.annotation || r.message || r.name || r.rule || '' : '');      // 사전 글도 같은 화면 말 바꾸기를 거친다 — 「정기 정비 도래(PM_DUE)」의 코드 괄호
+  },
   // 값 칸(키트 .turn-facts — 승인 판의 「지금 유온 55.6 ℃」 줄과 같은 부품): facts = [[이름, 값, 단위]]. 이름은 작은 글, 값은 굵은 글, 단위는 값 뒤 작은 글
   factCells(facts, attrs = '') { return (facts || []).length ? `<dl class="turn-facts"${attrs ? ' ' + attrs : ''}>${facts.map(([k, x, u]) => `<div><dt>${esc(k)}</dt><dd class="num">${esc(x)}${u ? `<small>${esc(u)}</small>` : ''}</dd></div>`).join('')}</dl>` : ''; },
   // 시간 길이(소수 시간 — 납기까지 5.99 등)를 사람이 읽는 「5시간 59분」으로. 1시간 미만은 분만(「45분」), 분이 0이면 시간만(「6시간」). 분에서 반올림한다
@@ -231,8 +250,20 @@ const UI = {
   // 서버가 준 글(흐름 정의의 역할 설명 · 에이전트의 역할 · 목표)에 남은 「PLC 명령 발행」 · 「작업지시」도 정본 말(UIUX_PLAN 4절 — 설비에 명령 · 정비 요청)로 — 화면마다 따로 바꾸지 않는다.
   // 「타이머」는 여기서 바꾸지 않는다: 「경계 타이머」처럼 그대로 쓰는 말이 있어 문장을 가리지 않고 바꾸면 틀린 말이 된다(에이전트 화면의 역할 설명에서만 agents.js 가 바꾼다)
   // 옛 판본으로 돈 처리 건의 저장된 기록에만 남아 있는 말(「수업 버튼 [쿨러 열화 주입]」 · 「재관측」)도 여기서 지금 화면 말로 읽는다 — 진행 상황 · 실시간 기록 · 단계 표가 모두 이 한 곳을 거친다(새 서버는 이 말을 내지 않는다)
-  words(text) { return String(text ?? '').replace(/수업 버튼\s*(?=\[)/g, '결함 시뮬레이션 ').replace(/수업 버튼/g, '결함 시뮬레이션 단추').replace(/효과 재관측/g, '효과 확인').replace(/재관측/g, '효과 확인').replace(/에스컬레이션 검토/g, '책임자 확인').replace(/에스컬레이션/g, '책임자 확인')
-    .replace(/야간\s*정비창/g, '야간 정비 시간').replace(/정비창/g, '예정된 정비 시간').replace(/PLC 명령\s*발행(\s*\(Incident 경로\))?/g, '설비에 명령').replace(/(정비\s*)?작업지시/g, '정비 요청').replace(/\b[A-Z][A-Z_]{3,}[A-Z]\b/g, code => this.patterns[code] || code); },
+  words(text) { return this.swapWord(this.swapWord(String(text ?? '').replace(/수업 버튼\s*(?=\[)/g, '결함 시뮬레이션 '), /수업 버튼/g, '결함 시뮬레이션 단추'), /(?:정비\s*)?작업지시/g, '정비 요청').replace(/효과 재관측/g, '효과 확인').replace(/재관측/g, '효과 확인').replace(/에스컬레이션 검토/g, '책임자 확인').replace(/에스컬레이션/g, '책임자 확인')
+    .replace(/야간\s*정비창/g, '야간 정비 시간').replace(/정비창/g, '예정된 정비 시간').replace(/PLC 명령\s*발행(\s*\(Incident 경로\))?/g, '설비에 명령').replace(/\(([A-Z][A-Z_]{3,}[A-Z])\)/g, (m, code, at, all) => this.patterns[code] && all.slice(0, at).endsWith(this.patterns[code]) ? '' : m)      // 「정기 정비 도래(PM_DUE)」 — 이름 뒤 괄호 속 코드는 지운다(바꾸면 「정기 정비 도래(정기 정비 도래)」로 겹쳤다, 2026-12-11)
+    .replace(/\b[A-Z][A-Z_]{3,}[A-Z]\b/g, code => this.patterns[code] || code); },
+  // 낱말을 바꾸면 받침이 달라질 수 있어 바로 뒤 조사도 새 낱말에 맞춘다(2026-12-11 전수 점검: 기록 글의 「작업지시와」가 「정비 요청와」로 보였다).
+  // 조사 뒤에 한글이 이어지면(「작업지시서」 · 「…이력」) 조사가 아니라 낱말의 일부라 그대로 둔다. 받침이 같은 낱말끼리 바꾸는 줄은 이 문을 쓰지 않아도 된다.
+  swapWord(text, re, to) {
+    const code = to.charCodeAt(to.length - 1) - 0xAC00, fin = code >= 0 && code < 11172 ? code % 28 : -1;
+    const PAIRS = { 과: 0, 와: 0, 을: 1, 를: 1, 이: 2, 가: 2, 은: 3, 는: 3, 으로: 4, 로: 4 }, FORMS = [['과', '와'], ['을', '를'], ['이', '가'], ['은', '는'], ['으로', '로']];
+    return text.replace(new RegExp(`(?:${re.source})(?:(으로|과|와|을|를|이|가|은|는|로)(?![가-힣]))?`, 'g'), (m, p) => {
+      if (!p || fin < 0) return to + (p || '');
+      const [withFinal, without] = FORMS[PAIRS[p]];
+      return to + (PAIRS[p] === 4 ? (fin && fin !== 8 ? withFinal : without) : fin ? withFinal : without);
+    });
+  },
   // 이름 사전 읽기: 실패를 삼키지 않는다 — 머리에 한 번 알리고 10초 뒤 다시 읽는다(그동안 원래 id · 「표시 이름 미등록」이 보일 수 있다, W1-28)
   async loadNames() {
     try {
@@ -242,7 +273,7 @@ const UI = {
     } catch (e) {
       this.namesError = e.message;
       console.error('이름 사전(names.json)을 읽지 못했습니다', e);
-      if (this.toast) this.toast(`이름 사전을 읽지 못해 원래 id 가 보일 수 있습니다(${e.message}) — 10초 뒤 다시 읽습니다`, { tone: 'neg', timeout: 8000 });
+      if (this.toast) this.toast(`이름 사전을 읽지 못해 원래 id가 보일 수 있습니다(${e.message}) — 10초 뒤 다시 읽습니다`, { tone: 'neg', timeout: 8000 });
       setTimeout(() => this.loadNames(), 10000);
     }
   },
@@ -288,7 +319,7 @@ const UI = {
   PATH_RE: /(?:[A-Za-z]:\\|\/(?:Users|home|private|tmp|var|root|opt|mnt|workspace|app)\/)[^\s"'`<>()\],;]*|(?:\.evidence|\.claude)\/[^\s"'`<>()\],;]*/g,
   MODEL_RE: /\b(?:claude-(?:opus|sonnet|haiku)[\w.-]*|claude-\d[\w.-]*|gpt-[\w.-]+|o\d-[\w.-]+|gemini-[\w.-]+|frentis-[\w.-]+)\b/gi,
   baseName(p) { const parts = String(p || '').split(/[\\/]+/).filter(Boolean); return parts.length ? parts[parts.length - 1] : ''; },
-  // 흐름 정의의 단계 · 이벤트 id(task:x · ev:x · gw:x)와 온톨로지 id 를 화면 이름으로 (A160 결함 11)
+  // 흐름 정의의 단계 · 이벤트 id(task:x · ev:x · gw:x)와 온톨로지 id를 화면 이름으로 (A160 결함 11)
   plain(text) {
     return this.idText(String(text ?? '')).replace(/\b(?:task|ev|gw):([A-Za-z0-9_-]+)/g, (m, id) => { const n = this.flowName(id); return n !== id ? n : (this.names[m] || id.replace(/[-_]/g, ' ')); });
   },
@@ -296,16 +327,16 @@ const UI = {
     if (text == null) return '';
     return this.words(this.mask(text));
   },
-  // AI 에이전트 · 도구가 낸 글(질문하기의 답 · 처리 건의 「AI 에이전트가 남긴 말」 · 실시간 기록): 비밀값 · 경로만 가리고, 아는 id 는 이름으로,
-  // 표에 있는 경보 패턴 코드는 이름으로 읽는다. 낱말은 바꾸지 않고(words 의 「작업지시 → 정비 요청」 등은 이 시스템이 낸 글에만 — 학생 MES 의
-  // 「작업지시」를 「정비 요청」으로 바꿔 뜻이 달라졌다, 2026-11-25 감사), 이름 사전에 없는 id 도 자리표시 글로 가리지 않고 그대로 둔다
+  // AI 에이전트 · 도구가 낸 글(질문하기의 답 · 처리 건의 「AI 에이전트가 남긴 말」 · 실시간 기록): 비밀값 · 경로만 가리고, 아는 id는 이름으로,
+  // 표에 있는 경보 패턴 코드는 이름으로 읽는다. 낱말은 바꾸지 않고(words의 「작업지시 → 정비 요청」 등은 이 시스템이 낸 글에만 — 학생 MES의
+  // 「작업지시」를 「정비 요청」으로 바꿔 뜻이 달라졌다, 2026-11-25 감사), 이름 사전에 없는 id도 자리표시 글로 가리지 않고 그대로 둔다
   saidText(text) {
     if (text == null) return '';
     const W = window.hydWords;
     return this.mask(text).replace(this.ID_RE, m => (W && W.knownName(m)) || m).replace(/\b[A-Z][A-Z_]{3,}[A-Z]\b/g, code => this.patterns[code] || code);
   },
-  // 원문 칸(물은 원문 · 받은 원문)용: 이 PC 경로 · 모델 이름만 가리고 글은 그대로 — 코드 값을 이름으로 바꾸지 않는다(words 는 설명 문장용).
-  // 한바퀴3: 「물은 원문」의 "pattern": "COOLER_DEGRADATION" 이 "쿨러 성능 저하"로 바뀌어 원문이 실제 호출과 달랐다
+  // 원문 칸(물은 원문 · 받은 원문)용: 이 PC 경로 · 모델 이름만 가리고 글은 그대로 — 코드 값을 이름으로 바꾸지 않는다(words는 설명 문장용).
+  // 한바퀴3: 「물은 원문」의 "pattern": "COOLER_DEGRADATION"이 "쿨러 성능 저하"로 바뀌어 원문이 실제 호출과 달랐다
   mask(text) {
     if (text == null) return '';
     return String(text).replace(this.PATH_RE, m => this.baseName(m) || '작업 폴더').replace(this.MODEL_RE, 'AI 모델');
@@ -364,22 +395,25 @@ const UI = {
   /* 가지 않은 길의 단계: 처리 건이 열릴 때(다시 수행이면 새 차수가 열릴 때) 예정으로 만들어졌다가 한 번도 시작되지 않은 채 닫힌 작업 행.
      처리 건이 다른 갈래로 끝났거나(반려 · 다른 조치 종류) 다시 수행이 새 차수를 열어 닫힌 것이라, 실행된 일도 실패도 아니다 — 진행 상황의 목록 · 흐름 그림 · 단계 표가 모두 이 한 판정을 쓴다.
      판정은 서버가 작업 행마다 싣는 reached_at 하나다(흐름이 그 단계에 닿은 시각, 닿은 적이 없으면 null — procsvc engine.reached_at).
-     취소된 줄은 둘로 갈린다: reached_at 이 null 이면 가지 않은 길, 값이 있으면 닿았다가(하다가) 취소된 단계다.
+     취소된 줄은 둘로 갈린다: reached_at이 null 이면 가지 않은 길, 값이 있으면 닿았다가(하다가) 취소된 단계다.
      서버가 적는 까닭 글이나 시작 시각으로 짐작하지 않는다 — 까닭 글이 한국어로 바뀌자 옛 판정이 모두 빗나가 취소 줄이 「명령을 보냈습니다」로 읽혔다.
      reached_at 칸이 아예 없는 행(그 칸을 싣지 않는 목록 응답)은 판정할 수 없으므로 가지 않은 길로 보지 않는다 */
   neverReached(w) { return !!w && w.status === 'CANCELLED' && w.reached_at === null; },
+  // 진행 상황의 줄 차례 = 줄 옆에 보이는 시각의 차례(끝난 단계는 끝난 때, 아직 도는 단계는 시작한 때 — caseRecord 의 단계 줄 시각과 같은 규칙), 같은 순간이면 흐름 차례.
+  // 전에는 시작 시각 차례였는데 줄 옆 시각은 끝난 때라, 16:42에 시작해 16:55에 반려된 승인 줄 뒤에 16:52 「승인 지연 알림」이 와서 시각이 거꾸로 읽혔다(2026-12-11)
   workitemOrder(view) {
     const rank = new Map(Object.entries(view?.flow_order || {}));
     const at = x => { const t = x ? Date.parse(x) : NaN; return Number.isFinite(t) ? t : 9e15; };
-    return (a, b) => at(a.start_date) - at(b.start_date) || at(a.end_date) - at(b.end_date) || (rank.get(a.activity_id) ?? 9e9) - (rank.get(b.activity_id) ?? 9e9);
+    const shown = w => at(w.end_date || w.start_date);
+    return (a, b) => shown(a) - shown(b) || at(a.start_date) - at(b.start_date) || (rank.get(a.activity_id) ?? 9e9) - (rank.get(b.activity_id) ?? 9e9);
   },
   // 승인 전달(승인한 내용을 업무 시스템 · 설비로 넘기는 일)의 상태 — 단계 상태(PENDING = 보류)와 다른 축이라 이름표를 따로 둔다(W1-04)
   deliveryStates: { PENDING: '전달 대기', DELIVERED: '전달 완료', FAILED: '전달 실패', DISCARDED: '승인 폐기' },
   deliveryChip(value) { return this.chip(value, this.deliveryStates[value] || this.status(value), { PENDING: 'warning', DELIVERED: 'success', FAILED: 'danger', DISCARDED: 'neutral' }[value]); },
   status(value) { return this.states[value] || value || "–"; },
   toneOf(value) { for (const [tone, list] of Object.entries(this.tones)) if (list.includes(value)) return tone; return 'neutral'; },
-  /* 상태 알약(디자인기준 4-5 — portal-kit.css .tag): 점 없는 알약. 색은 2-2 의 다섯 상태뿐이다.
-     tone 은 neutral(보통) · accent(진행 중) · success(정상 · 완료) · warning(주의) · danger(실패 · 멈춤) · mine(내가 할 일이 있을 때만)으로 받아 data-tone 으로 바꾼다. 보통은 속성이 없다.
+  /* 상태 알약(디자인기준 4-5 — portal-kit.css .tag): 점 없는 알약. 색은 2-2의 다섯 상태뿐이다.
+     tone은 neutral(보통) · accent(진행 중) · success(정상 · 완료) · warning(주의) · danger(실패 · 멈춤) · mine(내가 할 일이 있을 때만)으로 받아 data-tone으로 바꾼다. 보통은 속성이 없다.
      어디서 쓰는가: 상세 머리의 이름 바로 뒤 · 목록 줄의 오른쪽 끝 · 카드 머리 줄의 이름 뒤. 예: UI.chip('FAILED') · UI.chipText('내가 할 일 2', 'mine') */
   toneAttr(tone) { const t = { accent: 'run', success: 'ok', warning: 'warn', danger: 'danger', mine: 'mine' }[tone]; return t ? ` data-tone="${t}"` : ''; },
   chip(value, label, tone) {
@@ -388,13 +422,13 @@ const UI = {
   chipText(label, tone = 'neutral') { return `<span class="tag"${this.toneAttr(tone)}>${esc(label)}</span>`; },
 
   /* ---------- 경보 패턴 이름(감지기 · 업무 경보 · 인터록 트립 코드 → 사람 말). 포털 전체가 이 표 하나를 쓴다 ---------- */
-  // 경보 패턴 코드 → 이름: 그래프(AnomalyPattern.name)가 정본 — agent /api/ontology/patterns 를 한 번 읽어 채운다(화면 사본 없음, G3b-8)
+  // 경보 패턴 코드 → 이름: 그래프(AnomalyPattern.name)가 정본 — agent /api/ontology/patterns를 한 번 읽어 채운다(화면 사본 없음, G3b-8)
   patterns: {}, patternsError: '',
   async loadPatterns() {
     try {
       const list = await getJ(API.agent + '/api/ontology/patterns');
       this.patterns = Object.fromEntries(requireList(list, '경보 패턴 목록').filter(p => p.code && p.name).map(p => [p.code, p.name]));
-      this.patternsError = ''; this.namesVersion += 1;   // 이름이 바뀌었으니 서명에 namesVersion 을 쓰는 화면이 다시 그린다
+      this.patternsError = ''; this.namesVersion += 1;   // 이름이 바뀌었으니 서명에 namesVersion을 쓰는 화면이 다시 그린다
     } catch (e) {
       this.patternsError = e.message;
       console.error('경보 패턴 이름을 읽지 못했습니다', e);
@@ -402,10 +436,10 @@ const UI = {
       setTimeout(() => this.loadPatterns(), 10000);
     }
   },
-  // 표에 없는 코드(PBL 에서 학생이 만든 경보 등)는 지어내지 않고 원래 코드를 그대로 둔다
+  // 표에 없는 코드(PBL에서 학생이 만든 경보 등)는 지어내지 않고 원래 코드를 그대로 둔다
   patternName(code) { return code ? this.patterns[code] || this.idText(code) : ''; },
   // 이상 패턴 고르기 칸의 선택지(규칙 판단 · 조건별 손익 · 정답표가 함께 쓴다). 서버가 줄마다 판단할 수 있는지(judgeable)와 못 하는 까닭(reason)을 준다 —
-  // 화면이 짐작하지 않고 그 칸으로 가른다: 판단할 수 있는 패턴이 먼저, 판단할 수 없는 패턴은 묶음 아래에(고르면 patternWhy 의 까닭이 칸 아래에 보인다)
+  // 화면이 짐작하지 않고 그 칸으로 가른다: 판단할 수 있는 패턴이 먼저, 판단할 수 없는 패턴은 묶음 아래에(고르면 patternWhy의 까닭이 칸 아래에 보인다)
   patternOptions(list, selected) {
     const opt = p => `<option value="${esc(p.code)}"${p.code === selected ? ' selected' : ''}>${esc(p.name)}${p.failureModes && p.failureModes.length ? ' → ' + esc(p.failureModes.join(', ')) : ''}</option>`;
     const ok = (list || []).filter(p => p.judgeable !== false), no = (list || []).filter(p => p.judgeable === false);
@@ -414,12 +448,12 @@ const UI = {
   patternWhy(list, code) { const p = (list || []).find(x => x.code === code); return p && p.judgeable === false ? p.reason || '이 이상 패턴은 원인을 진단할 수 없습니다' : ''; },
 
   /* ---------- 수행 주체 (명칭표 "행위자") ---------- */
-  // 시스템(sys:* · actr:* · 감지기) 이름은 plainWords W.system 한 길(W2-03 — 「정비 시스템」/「정비 관리」 두 벌이었다) — 그래프 id 의 이름은 names.json(portal_names.PLAIN). 여기는 사람 역할 · 수행 갈래만
+  // 시스템(sys:* · actr:* · 감지기) 이름은 plainWords W.system 한 길(W2-03 — 「정비 시스템」/「정비 관리」 두 벌이었다) — 그래프 id의 이름은 names.json(portal_names.PLAIN). 여기는 사람 역할 · 수행 갈래만
   performers: { agent: 'AI 에이전트', 'role:operator': '운전원', operator: '운전원', 'role:prod-mgr': '생산관리자', 'role:maint-mgr': '설비보전팀장',
     'role:plant-mgr': '공장장', 'role:quality-mgr': '품질팀장', 'role:purchasing-mgr': '구매팀장', 'role:purchasing': '구매 담당', plc: '설비', process: '시스템',
     cliagents: 'AI 에이전트', human: '담당자', result: '시스템' },
-  // 시드의 기본 AI 수행자 이름(제품 이름이 붙음)은 화면에서 「인공지능 에이전트」 — 처리 기록 · 그래프의 실행 주체 노드(id 가 다름)도 같은 이름이라 이름으로 본다
-  // 사람 이름은 내 작업함이 사람 목록을 읽으면 performers 에 채운다(inbox.js). 읽기 전 · 못 읽은 사람 id 는 원래 id(user:…)를 보이지 않는다
+  // 시드의 기본 AI 수행자 이름(제품 이름이 붙음)은 화면에서 「인공지능 에이전트」 — 처리 기록 · 그래프의 실행 주체 노드(id가 다름)도 같은 이름이라 이름으로 본다
+  // 사람 이름은 내 작업함이 사람 목록을 읽으면 performers에 채운다(inbox.js). 읽기 전 · 못 읽은 사람 id는 원래 id(user:…)를 보이지 않는다
   who(id) {
     if (id == null || id === '') return '–';
     if (this.performers[id]) return this.performers[id];
@@ -427,15 +461,15 @@ const UI = {
     return /^user:/.test(id) ? '담당자 (이름 확인 안 됨)' : /^agent:/.test(id) ? 'AI 에이전트' : id;
   },
   roleName(id, definition) { return (definition?.roles || []).find(r => r.endpoint === id)?.name || this.who(id); },
-  // 담당자 값: 쓰는 사람은 늘 담당자 한 명이다(inbox.js 머리말). 담당자 id 는 숨은 칸에 실어 보내고 화면에는 아무것도 그리지 않는다(못 읽었을 때만 까닭 한 줄).
-  // attrs 는 입력 요소의 속성 원문(id="rwBy" · data-retry-by 등) — 읽는 코드는 그대로 .value 를 읽는다.
+  // 담당자 값: 쓰는 사람은 늘 담당자 한 명이다(inbox.js 머리말). 담당자 id는 숨은 칸에 실어 보내고 화면에는 아무것도 그리지 않는다(못 읽었을 때만 까닭 한 줄).
+  // attrs는 입력 요소의 속성 원문(id="rwBy" · data-retry-by 등) — 읽는 코드는 그대로 .value를 읽는다.
   actorInput(attrs, value, extra = '') {
     const m = window.hydInbox?.me?.();
     if (m) return `<input type="hidden" ${attrs} value="${esc(m.id)}">`;      // 화면에 칸을 그리지 않는다 — 쓰는 사람이 한 명이라 보일 정보가 없다
     // 서버는 사람 행동을 등록된 담당자(user:…)로만 받는다 — 자유 글 칸을 두지 않는다(W1-08)
     return `<input type="hidden" ${attrs} value=""><span class="muted" data-tone="danger" role="alert" data-pick-me>담당자 정보를 읽지 못했습니다. 화면을 새로 고치세요.</span>`;
   },
-  // 요청 id(같은 요청을 다시 보낼 때 서버가 알아보는 번호). 포털은 127.0.0.1 에만 열리므로(compose.yaml) 늘 보안 문맥 — randomUUID 가 있다
+  // 요청 id(같은 요청을 다시 보낼 때 서버가 알아보는 번호). 포털은 127.0.0.1 에만 열리므로(compose.yaml) 늘 보안 문맥 — randomUUID가 있다
   uuid() { return window.crypto.randomUUID(); },
   // 서버가 영문으로 돌려주는 거절 사유 → 학생이 읽을 한국어 한 줄(모르는 문구는 그대로 둔다)
   serverTexts: [
@@ -454,7 +488,7 @@ const UI = {
     return field ? `${field}: ${text}` : text;
   },
   // 서버가 준 까닭 한 줄 → 화면 말: 알려진 영문 문구는 한국어로, 그 밖의 글은 경보 패턴 코드 · 정본 말을 화면 이름으로(words — 규칙 판단의 보류 글과
-  // 조건별 손익의 같은 글이 같은 이름으로 보이게, 2026-11-24). 원문 id(rule:… 등)는 그대로 둔다 — 화면마다 그 id 를 「이름」으로 감싸 보인다
+  // 조건별 손익의 같은 글이 같은 이름으로 보이게, 2026-11-24). 원문 id(rule:… 등)는 그대로 둔다 — 화면마다 그 id를 「이름」으로 감싸 보인다
   serverText(message) {
     const text = String(message ?? '');
     for (const [re, out] of this.serverTexts) { const m = re.exec(text.trim()); if (m) return typeof out === 'function' ? out(m) : out; }
@@ -467,7 +501,7 @@ const UI = {
   },
   // 시각(시:분:초, 24시간) — 포털의 시각 형식 하나(처리 과정 · 처리 기록 · 결과 보고가 같은 꼴, W1-14)
   time(value) {
-    if (value == null || value === '') return '–';   // new Date(null) 은 1970년 0시 — 「09:00:00」을 지어 보이지 않는다
+    if (value == null || value === '') return '–';   // new Date(null)은 1970년 0시 — 「09:00:00」을 지어 보이지 않는다
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? value || '–' : date.toLocaleTimeString('en-GB', { hour12: false });
   },
@@ -496,7 +530,7 @@ const UI = {
     const sub = [actor ? esc(this.who(actor)) : '', detail ? esc(detail) : ''].filter(Boolean).join(' · ');
     return `<article class="event-record"><div class="line">${this.icon('circle-dot')}<span class="line-text"><b>${esc(this.eventName(name))}</b>${chips ? `<span class="line-chips">${chips}</span>` : ''}${sub ? `<span class="line-sub">${sub}</span>` : ''}</span><time class="line-time num" title="${esc(this.dateTime(time))}">${esc(this.time(time))}</time></div>${extra}${raw ? this.raw(raw) : ''}</article>`;
   },
-  /* ---------- 공통 부품 — 키트(vendor/basecoat)와 portal-kit.css 의 마크업을 낸다(디자인기준 4절). 함수 이름 · 인자 · 반환 꼴은 화면 모듈이 부르던 그대로다 ---------- */
+  /* ---------- 공통 부품 — 키트(vendor/basecoat)와 portal-kit.css의 마크업을 낸다(디자인기준 4절). 함수 이름 · 인자 · 반환 꼴은 화면 모듈이 부르던 그대로다 ---------- */
   // card: 제목 · 보조 한 줄 · (오른쪽) 뱃지와 단추 · 핵심 값 · 본문
   // (디자인기준 4-15) 머리 줄: 이름 · 상태 알약(chips) · 오른쪽 끝 「…」(actions) → 본문 → 아래 고정 줄(foot — 위 선 하나, 오른쪽 끝에 다른 화면 링크 UI.goLink)
   card({ title, chips = '', value = '', sub = '', body = '', cls = '', actions = '', attrs = '', foot = '' }) {
@@ -511,7 +545,7 @@ const UI = {
       tag === 'input' && /\btype="(checkbox|radio|range|file|hidden)"/.test(rest) ? all : `<${tag} class="${tag}"${rest}>`);
   },
   field({ label, input, hint = '', required = false, cls = '', error = '' }) {
-    // 이름표는 늘 입력 칸과 이어진다(for/id). 입력에 id 가 없으면 이름표와 그 칸의 data-* 로 정한 id 를 붙인다 — 다시 그려도 같은 id 라 HTML 이 달라지지 않는다
+    // 이름표는 늘 입력 칸과 이어진다(for/id). 입력에 id가 없으면 이름표와 그 칸의 data-* 로 정한 id를 붙인다 — 다시 그려도 같은 id 라 HTML이 달라지지 않는다
     let inputId = /(?:^|\s)id="([^"]+)"/.exec(input)?.[1];
     if (!inputId && /<(input|select|textarea)\b/.test(input)) {
       const seed = String(label) + '|' + ((/\sdata-[\w-]+="[^"]*"/.exec(input) || [''])[0]);
@@ -519,7 +553,7 @@ const UI = {
       inputId = 'fld-' + h.toString(36);
       input = String(input).replace(/<(input|select|textarea)\b/, `<$1 id="${inputId}"`);
     }
-    // 도움말 · 오류 줄의 field-hint · field-error 는 모양이 아니라 찾는 이름이다(flows.js idField 가 도움말을 바꿔 쓴다)
+    // 도움말 · 오류 줄의 field-hint · field-error는 모양이 아니라 찾는 이름이다(flows.js idField가 도움말을 바꿔 쓴다)
     return `<div role="group" class="field${cls ? ' ' + cls : ''}"${error ? ' data-invalid' : ''}><label${inputId ? ` for="${inputId}"` : ''}>${esc(label)}${required ? ' <span aria-hidden="true">*</span>' : ''}</label>${this.kitInput(input)}${error ? `<p class="field-error" role="alert">${esc(error)}</p>` : hint ? `<p class="field-hint">${esc(hint)}</p>` : ''}</div>`;
   },
   // 폼의 한 묶음: 제목(legend) + 입력 격자
@@ -545,16 +579,16 @@ const UI = {
     const extra = cls.split(/\s+/).filter(c => c && c !== 'small').join(' ');
     return `<details class="fold${extra ? ' ' + extra : ''}" ${open ? 'open' : ''}><summary>${summary}</summary><div class="fold-body">${body}</div></details>`;
   },
-  /* longText: 긴 글 접기(디자인기준 4-9, 본: process-gpt-lite InstanceHeader) — 140px 까지 보이고 아래가 흐려지며, 아래 가운데의 둥근 꺾쇠 단추로 펼치고 다시 접는다.
+  /* longText: 긴 글 접기(디자인기준 4-9, 본: process-gpt-lite InstanceHeader) — 140px까지 보이고 아래가 흐려지며, 아래 가운데의 둥근 꺾쇠 단추로 펼치고 다시 접는다.
      무엇을: 이미 만든 HTML(마크다운으로 그린 글 · 문단 · 목록)을 받아 그대로 넣는다. 글이 140px 안에 다 들어가면 흐림도 단추도 없다(브라우저에서 잰다 — 아래 fitLongText).
      어디서 쓰는가: 스킬 문서 · 결과 보고 원문 · 조치 방법의 적용 규칙처럼 긴 글이 있던 그 자리. 짧은 묶음을 접는 것은 UI.fold 다.
-     예: UI.longText(`<div class="prose">${html}</div>`) · 다시 그려도 펼친 채로 두려면 UI.longText(html, { key: 'skill-doc' }) 와 UI.swap 대신 data-k 로 찾는다 */
+     예: UI.longText(`<div class="prose">${html}</div>`) · 다시 그려도 펼친 채로 두려면 UI.longText(html, { key: 'skill-doc' })와 UI.swap 대신 data-k로 찾는다 */
   longText(html, { open = false, key = '', cls = '' } = {}) {
     if (!html) return '';
     return `<div class="longtext${cls ? ' ' + cls : ''}" data-longtext${key ? ` data-k="${esc(key)}"` : ''}${open ? ' data-open' : ''}><div class="longtext-body">${html}</div>` +
       `<button type="button" class="longtext-toggle" data-longtext-toggle aria-expanded="${open}" aria-label="${open ? '접기' : '전체 보기'}">${this.icon('chevron-down')}</button></div>`;
   },
-  // 긴 글 접기의 글이 한도(140px) 안에 다 들어가는지 재서, 들어가면 data-fits 를 붙인다(흐림 · 단추 없음). 가려진 화면에서는 높이가 0 이라 잴 수 없다 — 크기가 생길 때 다시 잰다
+  // 긴 글 접기의 글이 한도(140px) 안에 다 들어가는지 재서, 들어가면 data-fits를 붙인다(흐림 · 단추 없음). 가려진 화면에서는 높이가 0 이라 잴 수 없다 — 크기가 생길 때 다시 잰다
   fitLongText(root = document) {
     if (typeof ResizeObserver === 'undefined') return;
     this.longWatch = this.longWatch || new ResizeObserver(entries => entries.forEach(en => {
@@ -568,7 +602,7 @@ const UI = {
     root.querySelectorAll('[data-longtext] > .longtext-body').forEach(b => { if (!b.dataset.watched) { b.dataset.watched = '1'; this.longWatch.observe(b); } });
   },
   /* 주기적으로 다시 그리는 자리(처리 건의 복구 묶음 — 2초마다)의 HTML 바꾸기: 사람이 펴거나 접은 접기는 다시 그려도 그대로 둔다.
-     접기의 열쇠는 data-k, 없으면 요약 줄의 첫 글. 처음 나오는 접기만 그 HTML 의 open 을 따른다. 전에는 다시 그릴 때마다 기본값으로 돌아가 학생이 연 [다시 수행]이 2초 안에 닫혔다 */
+     접기의 열쇠는 data-k, 없으면 요약 줄의 첫 글. 처음 나오는 접기만 그 HTML의 open을 따른다. 전에는 다시 그릴 때마다 기본값으로 돌아가 학생이 연 [다시 수행]이 2초 안에 닫혔다 */
   swap(host, html) {
     const key = d => d.dataset.k || (d.querySelector('summary')?.firstChild?.textContent || '').trim();
     const open = new Map([...host.querySelectorAll('details')].map(d => [key(d), d.open]));
@@ -577,7 +611,7 @@ const UI = {
   },
   /* empty: 빈 상태 하나(디자인기준 4-10, 본: process-gpt-lite) — 한 덩어리 문장 + 그 일을 하는 단추 하나(있으면). 아이콘 상자와 굵은 제목을 그리지 않는다.
      문장은 「무엇이 아직 없는지 + 어떻게 하면 생기는지」다: 제목(title)과 설명(sub)을 한 문단으로 잇는다. 부르는 법은 그대로 둘이다
-       empty({ title, sub, action, cls, attrs }) — action = { label, tab }(그 화면으로 간다) | { label, attrs, icon }(그 화면이 받는 단추) | 이미 만든 단추 HTML. icon 은 받되 그리지 않는다
+       empty({ title, sub, action, cls, attrs }) — action = { label, tab }(그 화면으로 간다) | { label, attrs, icon }(그 화면이 받는 단추) | 이미 만든 단추 HTML. icon은 받되 그리지 않는다
        empty(제목, 설명, cls) — 목록 · 절 안의 「아직 없음」 한 줄
      어디서 쓰는가: 그 목록 · 결과가 올 자리 */
   empty(title, sub = '', cls = '') {
@@ -589,23 +623,23 @@ const UI = {
     const text = head && rest ? head + (/[.?!…]$/.test(head) ? ' ' : '. ') + rest : head || rest;
     return `<section class="empty${o.cls ? ' ' + o.cls : ''}"${o.attrs ? ' ' + o.attrs : ''}><p>${esc(text)}</p>${button ? `<footer>${button}</footer>` : ''}</section>`;
   },
-  // emptyGo: 빈 화면 + 다음 할 일로 가는 단추 하나(tab = 화면 이름, index.html 의 view-<이름>). 「없음」에서 끝나지 않고 무엇을 하면 채워지는지로 잇는다
+  // emptyGo: 빈 화면 + 다음 할 일로 가는 단추 하나(tab = 화면 이름, index.html의 view-<이름>). 「없음」에서 끝나지 않고 무엇을 하면 채워지는지로 잇는다
   emptyGo(title, sub, tab, label, cls = '') { return this.empty({ title, sub, cls, action: { label, tab } }); },
 
-  /* ---------- 날것의 데이터를 보이는 한 가지 방식 — 화면은 JSON.stringify 와 <pre> 를 직접 쓰지 않고 이 셋만 쓴다 ----------
-     raw(값)  원문 판(디자인기준 4-20): 늘 접힌 한 줄(「원문 · JSON · 7,357자」). 펼치면 밝은 코드 상자 + 복사 단추. JSON 은 들여쓴 접히는 나무로 보인다 — 이름마다 한국어 이름표(hydWords.fieldName)와
-              원래 키가 나란히, 둘째 깊이까지 펼쳐 있고 더 깊은 것은 눌러 편다(아래 jsonTree). JSON 이 아닌 글(질의문 · XML)은 구문 강조한 글 그대로. 복사는 늘 원문 글 전체다.
-     id(값)   번호 · 해시 조각: 고정폭 조각, 누르면 복사. 해시 · UUID 는 앞 8자만 보이고 전체는 툴팁에. 본문 문장 안에 넣지 않는다(줄 끝이나 이름–값 줄에 둔다).
+  /* ---------- 날것의 데이터를 보이는 한 가지 방식 — 화면은 JSON.stringify와 <pre> 를 직접 쓰지 않고 이 셋만 쓴다 ----------
+     raw(값)  원문 판(디자인기준 4-20): 늘 접힌 한 줄(「원문 · JSON · 7,357자」). 펼치면 밝은 코드 상자 + 복사 단추. JSON은 들여쓴 접히는 나무로 보인다 — 이름마다 한국어 이름표(hydWords.fieldName)와
+              원래 키가 나란히, 둘째 깊이까지 펼쳐 있고 더 깊은 것은 눌러 편다(아래 jsonTree). JSON이 아닌 글(질의문 · XML)은 구문 강조한 글 그대로. 복사는 늘 원문 글 전체다.
+     id(값)   번호 · 해시 조각: 고정폭 조각, 누르면 복사. 해시 · UUID는 앞 8자만 보이고 전체는 툴팁에. 본문 문장 안에 넣지 않는다(줄 끝이나 이름–값 줄에 둔다).
      code(글) 조건식 · 질의문 · 파일 이름: 꺾지 않는 한 줄(넘치면 가로 스크롤). */
   rawText(value) {
     if (value == null) return { text: '', lang: '' };
     if (typeof value !== 'string') return { text: JSON.stringify(value, null, 2), lang: 'json' };
     const t = value.trim();
-    if (/^[\[{]/.test(t)) { try { return { text: JSON.stringify(JSON.parse(t), null, 2), lang: 'json' }; } catch (_) { /* JSON 이 아니면 받은 글 그대로 */ } }
+    if (/^[\[{]/.test(t)) { try { return { text: JSON.stringify(JSON.parse(t), null, 2), lang: 'json' }; } catch (_) { /* JSON이 아니면 받은 글 그대로 */ } }
     return { text: value, lang: '' };
   },
   rawLangs: { json: 'JSON', cypher: 'Cypher', sql: 'SQL', xml: 'XML', yaml: 'YAML', python: 'Python', bash: '명령' },
-  // title: 접기 머리의 이름(글). lang: json 이 아닌 글의 종류(cypher · sql …). mask: 이 PC 경로 · 모델 이름을 가린다. attrs: details 에 붙일 속성(data-k 등)
+  // title: 접기 머리의 이름(글). lang: json이 아닌 글의 종류(cypher · sql …). mask: 이 PC 경로 · 모델 이름을 가린다. attrs: details에 붙일 속성(data-k 등)
   raw(value, { title, lang, open = false, attrs = '', mask = false } = {}) {
     const r = this.rawText(value), kind = lang || r.lang, text = mask ? this.mask(r.text) : r.text;
     if (!text) return '';
@@ -623,7 +657,7 @@ const UI = {
     return `<button type="button" class="idc" data-id-copy="${esc(s)}" title="${esc(s)}" aria-label="${esc((label ? label + ' ' : '') + s + ' ' + this.acts.copy[0])}">${label ? `<span>${esc(label)}</span>` : ''}${esc(this.idShort(s))}</button>`;
   },
   code(text) { return text == null || text === '' ? '' : `<code class="codeline">${esc(text)}</code>`; },
-  /* jsonTree(값) → 요소: JSON 원문을 읽는 나무(디자인기준 4-20). UI.raw 의 원문 판을 펼칠 때 쓰인다(화면 모듈이 직접 부를 일은 없다).
+  /* jsonTree(값) → 요소: JSON 원문을 읽는 나무(디자인기준 4-20). UI.raw의 원문 판을 펼칠 때 쓰인다(화면 모듈이 직접 부를 일은 없다).
      줄 하나 = 이름표 + 값. 이름표는 화면 사전에 있는 키면 한국어 이름 뒤에 원래 키를 작게, 없는 키면 원래 키 그대로다(지어내지 않는다). 배열의 줄은 차례 번호.
      객체 · 배열은 접히는 마디(「{3}」 · 「[12]」 — 든 것의 수)이고 둘째 깊이까지 펼쳐 있다. 닫힌 마디의 안쪽은 처음 펼 때 그린다. 한 마디에 줄이 100을 넘으면 100개씩 더 보인다 */
   jsonTree(value) {
@@ -671,19 +705,19 @@ const UI = {
     remove: ['지우기', 'trash-2'], run: ['실행', 'play'], send: ['보내기', 'send'], load: ['불러오기', 'upload'], export: ['파일 받기', 'download'], add: ['추가', 'plus'],
     copy: ['복사', 'copy'], repair: ['복구', 'wrench'], plantReset: ['설비 초기화', 'power'], more: ['더 보기', 'ellipsis'],
   },
-  // 단추 속 내용(아이콘 + 이름). label 을 주면 이름만 바꾼다(「채점 실행」 · 「파일 받기」처럼 무엇을 하는지 붙일 때) — 아이콘은 사전의 것이다
+  // 단추 속 내용(아이콘 + 이름). label을 주면 이름만 바꾼다(「채점 실행」 · 「파일 받기」처럼 무엇을 하는지 붙일 때) — 아이콘은 사전의 것이다
   actHtml(key, label) { const a = this.acts[key]; if (!a) throw new Error(`UI.actHtml: 모르는 동작 '${key}' — ${Object.keys(this.acts).join(' · ')} 중 하나`); return (a[1] ? this.icon(a[1]) : '') + esc(label || a[0]); },
-  // 단추 하나: variant 를 주지 않으면 주 단추. attrs 는 id · data-* · disabled 등 속성 원문, submit 은 폼을 보내는 단추
+  // 단추 하나: variant를 주지 않으면 주 단추. attrs는 id · data-* · disabled 등 속성 원문, submit은 폼을 보내는 단추
   btn(key, { label, variant = '', size = '', attrs = '', submit = false } = {}) {
     return `<button type="${submit ? 'submit' : 'button'}" class="btn"${variant ? ` data-variant="${variant}"` : ''}${size ? ` data-size="${size}"` : ''}${attrs ? ' ' + attrs : ''}>${this.actHtml(key, label)}</button>`;
   },
-  // 「내가 만든 것을 지운다」(되돌리기)는 관리 › 내 설정 한 곳에만 있다 — 다른 화면은 단추의 사본을 두지 않고 이 한 줄로 그곳에 보낸다(configBundle.js 가 범위를 골라 연다)
+  // 「내가 만든 것을 지운다」(되돌리기)는 관리 › 내 설정 한 곳에만 있다 — 다른 화면은 단추의 사본을 두지 않고 이 한 줄로 그곳에 보낸다(configBundle.js가 범위를 골라 연다)
   resetLink(scope, what) { return `<p class="muted pane-foot reset-link">${esc(what)} 지우려면 <a href="#/admin" data-go-reset="${esc(scope)}">관리 › 내 설정에서 ${esc(this.acts.reset[0])}</a></p>`; },
-  // 폼 끝: 늘 [취소 outline] [저장 주 단추] 오른쪽 맞춤. primary 는 주 단추 HTML(UI.btn), cancelAttrs 는 취소 단추의 속성 원문(주지 않으면 취소 단추 없음), msg 는 왼쪽 한 줄
+  // 폼 끝: 늘 [취소 outline] [저장 주 단추] 오른쪽 맞춤. primary는 주 단추 HTML(UI.btn), cancelAttrs는 취소 단추의 속성 원문(주지 않으면 취소 단추 없음), msg는 왼쪽 한 줄
   formFoot(primary, { cancelAttrs = '', cancelLabel, msg = '', msgAttrs = '' } = {}) {
     return `<footer class="form-foot"><span class="muted" role="status"${msgAttrs ? ' ' + msgAttrs : ''}>${msg}</span>${cancelAttrs ? this.btn('cancel', { label: cancelLabel, variant: 'outline', attrs: cancelAttrs }) : ''}${primary}</footer>`;
   },
-  // 더 보기 메뉴(키트 dropdown-menu): 자주 쓰지 않는 동작을 넣는다. items = [{ act, label, icon, attrs, danger }] — act 를 주면 이름 · 아이콘은 사전의 것
+  // 더 보기 메뉴(키트 dropdown-menu): 자주 쓰지 않는 동작을 넣는다. items = [{ act, label, icon, attrs, danger }] — act를 주면 이름 · 아이콘은 사전의 것
   moreMenu(id, items, { size = 'icon', side = 'left' } = {}) {
     const rows = items.filter(Boolean).map(it => { const a = it.act ? this.acts[it.act] : null;
       return `<div role="menuitem" tabindex="-1"${it.attrs ? ' ' + it.attrs : ''}>${this.icon(it.icon || (a && a[1]) || 'circle')}${esc(it.label || (a && a[0]) || '')}</div>`; }).join('');
@@ -694,7 +728,7 @@ const UI = {
   /* ---------- 화면 머리 정본: 제목 + 한 문장(한 줄) | 오른쪽에 보조 outline 0~1 · 주 단추 0~1 · ⋯ 더 보기 ----------
      tab = 화면 이름(제목은 nav.<tab> 한 곳에서 온다). sub = 이 화면에서 무엇을 하는지 한 문장. tools = 오른쪽 도구 HTML. more = 더 보기 메뉴 항목(다시 읽기는 여기에 둔다).
      거르기 묶음 단추와 상태 알약은 머리에 두지 않는다(거르기는 목록 바로 위, 살아 있음 표시는 위 막대와 메뉴 줄 아래).
-     index.html 의 화면은 자리만 적는다: <div data-page-head="화면" data-sub="한 문장" data-head-more="동작:단추 id, …">도구 HTML</div> — 아래 fillPageHeads 가 같은 함수로 그린다. */
+     index.html의 화면은 자리만 적는다: <div data-page-head="화면" data-sub="한 문장" data-head-more="동작:단추 id, …">도구 HTML</div> — 아래 fillPageHeads가 같은 함수로 그린다. */
   pageHead(tab, { sub = '', tools = '', more = [] } = {}) {
     const menu = this.moreMenu(tab + 'HeadMore', more);
     return `<div class="page-head"><div><h1>${esc(this.t('nav.' + tab))}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${tools || menu ? `<div class="page-tools">${tools}${menu}</div>` : ''}</div>`;
@@ -751,14 +785,14 @@ const UI = {
   moreButton(rest, attr = 'data-more', { what = '', unit = '개' } = {}) { return rest > 0 ? `<button type="button" class="more-link" ${attr}>${what ? esc(what) + ' ' : ''}<span class="num">${rest}</span>${esc(unit)} ${esc(this.t('btn.more'))}</button>` : ''; },
   /* ---------- 디자인기준 4절의 작은 부품 — 화면 모듈은 마크업을 손으로 적지 않고 이 도우미를 쓴다 ----------
      goLink(tab, label)  다른 화면으로 가는 링크(4-3): 보조 글 + 「→」. 그 내용의 맨 끝(카드는 아래 고정 줄의 오른쪽 끝, 결과는 결과 맨 아래)에 둔다. 문장 안에 끼우지 않는다.
-                         label 을 주지 않으면 그 화면 이름. attrs 로 data-* 를 더한다. 예: UI.goLink('instances', '처리 건에서 보기')
+                         label을 주지 않으면 그 화면 이름. attrs로 data-* 를 더한다. 예: UI.goLink('instances', '처리 건에서 보기')
      scope(text)         범위 한 줄(4-22): 작은 정보 아이콘 + 한 문장. 그 범위가 걸리는 내용의 바로 아래에, 한 화면에 한 번. 예: UI.scope('가상 설비 3기의 지금 값으로 계산만 하고 실행하지 않습니다.')
      progress(done, total, { label })  진행 막대(4-12): 센 값으로만 채운다(시간으로 차오르게 하지 않는다). 상세 머리 보조 줄 아래. 예: UI.progress(3, 7, { label: '단계' })
      timeline(items)     단계 타임라인(4-11): items = [{ state: 'done'|'now'|'mine'|'fail'|'todo'|'skip', name, sub(누가 · 결론 한 마디 — 글), time(글), busy(기계가 지금 일하는 중), gateway(갈림길),
                          body(줄 아래 HTML — 지금 단계의 방금 한 일), attrs(줄에 붙일 속성 — 누르면 옆 판을 여는 data-*) }]. 처리 건의 진행 상황 · 문서 등록의 단계 · 실시간 단계 목록.
                          예: UI.timeline([{ state: 'done', name: '올리기', time: '10:02' }, { state: 'now', busy: true, name: 'AI 추출', sub: '절 3/8을 읽는 중' }, { state: 'todo', name: '검토' }])
      statCard(o)         숫자 카드(4-17): o = { label(설명), value(큰 숫자 — 글), unit, note(아래 한 줄), pill(오른쪽 위 상태 알약 HTML), tone('warn'|'danger'|'ok' — 숫자 색), tab(누르면 갈 화면),
-                         go(아래 고정 줄의 링크 글 — tab 이 있을 때), title(까닭 툴팁), attrs }. 성과 지표 요약 · 홈 단계 카드. 여럿은 <div class="stats"> 안에 둔다.
+                         go(아래 고정 줄의 링크 글 — tab이 있을 때), title(까닭 툴팁), attrs }. 성과 지표 요약 · 홈 단계 카드. 여럿은 <div class="stats"> 안에 둔다.
                          예: UI.statCard({ label: '진행 중인 처리 건', value: '2', unit: '건', pill: UI.chipText('내가 할 일 1', 'mine'), tab: 'instances', go: '처리 건' })
      settingRow(o)       설정 줄(4-16): o = { title(굵은 이름), desc(한 줄 설명), action(오른쪽 끝 동작 하나 — 단추 HTML), attrs }. 여럿은 <div class="settings"> 안에 둔다. 관리 › 내 설정 · 도구 연결의 비밀 값.
                          예: `<div class="settings">${UI.settingRow({ title: '내보내기', desc: '내가 만든 것을 파일 하나로 받습니다.', action: UI.btn('export', { variant: 'outline' }) })}</div>` */
@@ -811,25 +845,25 @@ const UI = {
     const split = detail.closest(".split");
     if (split && getComputedStyle(split).gridTemplateColumns.split(" ").length === 1) detail.scrollIntoView({ block: "start" });
   },
-  /* ---------- 아이콘: Lucide(vendor/lucide/icons.svg — 쓰는 것만 묶은 한 파일). 이름 목록은 vendor/lucide/icons.txt, 없는 이름은 workspace/개발/scripts/portal_vendor.sh 의 ICONS 에 더한다 ---------- */
+  /* ---------- 아이콘: Lucide(vendor/lucide/icons.svg — 쓰는 것만 묶은 한 파일). 이름 목록은 vendor/lucide/icons.txt, 없는 이름은 workspace/개발/scripts/portal_vendor.sh의 ICONS에 더한다 ---------- */
   // 옛 이름(이 포털이 손으로 그리던 아이콘) → Lucide 이름. 새로 쓰는 코드는 Lucide 이름을 그대로 적는다
   iconNames: { home: 'house', map: 'network', alert: 'triangle-alert', chart: 'chart-line', nodes: 'network', skills: 'list-checks', decision: 'scale', process: 'workflow',
     gear: 'settings', book: 'book-open', agent: 'bot', tool: 'plug', compare: 'git-compare', score: 'clipboard-check', whatif: 'calculator', kpi: 'gauge', fabric: 'database' },
   icon(name, cls = '') {
     return `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="vendor/lucide/icons.svg#${esc(this.iconNames[name] || name)}"/></svg>`;
   },
-  // HTML 에 적어 둔 아이콘 자리([data-icon="<이름>"])에 아이콘을 그린다 — 틀(index.html)과 화면 모듈이 문자열로 svg 를 적지 않아도 된다. 같은 자리를 두 번 그리지 않는다
+  // HTML에 적어 둔 아이콘 자리([data-icon="<이름>"])에 아이콘을 그린다 — 틀(index.html)과 화면 모듈이 문자열로 svg를 적지 않아도 된다. 같은 자리를 두 번 그리지 않는다
   fillIcons(root = document) {
     root.querySelectorAll('[data-icon]').forEach(n => { if (n.dataset.iconDone) return; n.dataset.iconDone = '1'; n.insertAdjacentHTML('afterbegin', this.icon(n.dataset.icon)); });
   },
 
-  /* ---------- 큰 부품은 필요할 때 싣는다: await UI.need('bpmn') → 전역 BpmnJS 를 쓸 수 있다 ----------
+  /* ---------- 큰 부품은 필요할 때 싣는다: await UI.need('bpmn') → 전역 BpmnJS를 쓸 수 있다 ----------
      이름: bpmn(흐름 그림 보기 — BpmnJS) · bpmn-layout(배치 정보가 없는 BPMN 자동 배치 — BpmnAutoLayout) · graph(지식 지도 — cytoscape + fcose) · chart(시계열 차트 — uPlot)
           · markdown(마크다운 → 소독한 HTML — marked + DOMPurify) · code(구문 강조 — Prism).
      같은 부품은 한 번만 싣고(부르는 곳이 여럿이어도 같은 Promise), 못 실으면 어느 파일을 왜 못 실었는지와 함께 실패한다(조용히 넘어가지 않는다). 실패한 뒤 다시 부르면 다시 싣는다. */
   parts: {
     bpmn: { css: ['vendor/bpmn-js/diagram-js.css', 'vendor/bpmn-js/bpmn-js.css', 'vendor/bpmn-js/bpmn-font/css/bpmn.css'], js: ['vendor/bpmn-js/bpmn-navigated-viewer.production.min.js'], global: 'BpmnJS' },
-    'bpmn-layout': { js: ['vendor/bpmn-auto-layout/bpmn-auto-layout.min.js', 'bpmnLayout.js'], global: 'hydBpmnLayout' },      // bpmnLayout.js: hydBpmnLayout.ensureLayout(xml) — 선의 양 끝을 채운 뒤 BpmnAutoLayout 으로 배치한다
+    'bpmn-layout': { js: ['vendor/bpmn-auto-layout/bpmn-auto-layout.min.js', 'bpmnLayout.js'], global: 'hydBpmnLayout' },      // bpmnLayout.js: hydBpmnLayout.ensureLayout(xml) — 선의 양 끝을 채운 뒤 BpmnAutoLayout으로 배치한다
     graph: { js: ['vendor/cytoscape/cytoscape.min.js', 'vendor/cytoscape-fcose/layout-base.js', 'vendor/cytoscape-fcose/cose-base.js', 'vendor/cytoscape-fcose/cytoscape-fcose.js'], global: 'cytoscape' },
     chart: { css: ['vendor/uplot/uPlot.min.css'], js: ['vendor/uplot/uPlot.iife.min.js'], global: 'uPlot' },
     markdown: { js: ['vendor/marked/marked.umd.js', 'vendor/dompurify/purify.min.js'], global: 'marked' },
@@ -852,7 +886,7 @@ const UI = {
       script.onload = ok; script.onerror = () => { script.remove(); fail(new Error(`부품 ${name} 의 파일을 싣지 못했습니다: ${src}`)); };
       document.head.append(script);
     });
-    // 스크립트는 적힌 차례대로 하나씩(뒤 파일이 앞 파일의 전역을 쓴다 — fcose 는 layout-base → cose-base 차례)
+    // 스크립트는 적힌 차례대로 하나씩(뒤 파일이 앞 파일의 전역을 쓴다 — fcose는 layout-base → cose-base 차례)
     const load = async () => {
       await Promise.all((part.css || []).map(css));
       for (const src of part.js) await js(src);
@@ -868,7 +902,7 @@ const UI = {
 function humanQuestionText(data) {
   return String((data && (data.text || data.question)) || "");
 }
-UI.loadNames();   // A141: 원문 id → 이름 사전(정적 names.json). 읽기 전에는 id 가 그대로 보이고, 화면은 주기 갱신 때 따라온다.
+UI.loadNames();   // A141: 원문 id → 이름 사전(정적 names.json). 읽기 전에는 id가 그대로 보이고, 화면은 주기 갱신 때 따라온다.
 
 /* A5 (U7 포털 셸): 수강생 동선 메뉴 이름 · 새 화면 아이콘 · 토스트 · 확인 대화상자 · 로딩/오류 블록.
    덧붙이기만 한다(위 UI 객체는 그대로). 화면 규칙: workspace/개발/문서/UIUX_PLAN.md */
@@ -891,18 +925,18 @@ Object.assign(UI.terms, {
   UI.loading = function (text, cls = '') {
     return `<div class="loading${cls ? ' ' + cls : ''}" role="status" aria-live="polite"><div class="skeleton sk-line" style="width:38%"></div><div class="skeleton sk-line" style="width:72%"></div><div class="skeleton sk-line" style="width:54%"></div>${text ? `<p>${esc(text)}</p>` : `<span class="sr-only">${esc(this.t('loading'))}</span>`}</div>`;
   };
-  // 오류 판: 무엇을 못 했는지 + 사람이 읽을 까닭 한 줄 + (선택) 다시 시도 단추. 단추는 data-retry 로 찾아 붙인다.
+  // 오류 판: 무엇을 못 했는지 + 사람이 읽을 까닭 한 줄 + (선택) 다시 시도 단추. 단추는 data-retry로 찾아 붙인다.
   UI.errorBlock = function (title, reason = '', { retry = false, cls = '' } = {}) {
     return `<div class="alert${cls ? ' ' + cls : ''}" data-variant="destructive" role="alert">${this.icon('circle-alert')}<h2>${esc(title || this.t('error.load'))}</h2>${reason ? `<section>${esc(reason)}</section>` : ''}${retry ? `<footer><button type="button" class="btn" data-variant="outline" data-size="sm" data-retry>${esc(this.t('state.retry'))}</button></footer>` : ''}</div>`;
   };
 
-  // 알림 한 줄(키트의 토스트 — index.html 의 #toaster): 오른쪽 아래에 잠깐 뜬다. tone = 'ok' | 'neg' | 'neutral'. 같은 문구가 겹치면 하나만 둔다.
-  // 성공 · 실패의 결과만 알린다 — 진행은 토스트로 알리지 않는다(디자인 기준 4절). 돌려주는 값은 그 토스트 노드(.close() 로 닫는다)
+  // 알림 한 줄(키트의 토스트 — index.html의 #toaster): 오른쪽 아래에 잠깐 뜬다. tone = 'ok' | 'neg' | 'neutral'. 같은 문구가 겹치면 하나만 둔다.
+  // 성공 · 실패의 결과만 알린다 — 진행은 토스트로 알리지 않는다(디자인 기준 4절). 돌려주는 값은 그 토스트 노드(.close()로 닫는다)
   UI.toast = function (message, { tone = 'neutral', timeout = 4000 } = {}) {
     if (!['ok', 'neg', 'neutral'].includes(tone)) console.error(`UI.toast: 모르는 tone '${tone}' — ok · neg · neutral 중 하나`, message);   // 색이 빠진 채 조용히 지나가지 않게(W3-22)
     const host = document.getElementById('toaster');
     if (host && typeof host.toast !== 'function') window.basecoat.init('toaster');      // 문서가 다 읽히기 전에 불렸다 — 키트가 스스로 준비하기 전이라 지금 준비시킨다
-    if (!host || typeof host.toast !== 'function') throw new Error('알림 자리(#toaster)가 준비되지 않았습니다 — index.html 이 vendor/basecoat/basecoat.min.js 를 ui.js 보다 먼저 싣는지 확인');
+    if (!host || typeof host.toast !== 'function') throw new Error('알림 자리(#toaster)가 준비되지 않았습니다 — index.html이 vendor/basecoat/basecoat.min.js를 ui.js 보다 먼저 싣는지 확인');
     const text = String(message ?? '');
     [...host.querySelectorAll('.toast')].filter(n => n.dataset.text === text).forEach(n => n.remove());
     const node = host.toast({ category: { ok: 'success', neg: 'error' }[tone] || 'info', title: text, duration: timeout > 0 ? timeout : -1 });
@@ -932,8 +966,8 @@ Object.assign(UI.terms, {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else if (document.body) boot();
   }
 
-  // 확인 대화상자(키트의 alert-dialog): Promise<boolean>. 위험한 행동(danger)은 확인 단추가 빨강이고, 기본 초점은 취소에 둔다. Esc 는 취소다.
-  // confirm-dialog 는 모양이 아니라 찾는 이름이다(시험 · 확인 도구가 이 창을 이 이름으로 찾는다)
+  // 확인 대화상자(키트의 alert-dialog): Promise<boolean>. 위험한 행동(danger)은 확인 단추가 빨강이고, 기본 초점은 취소에 둔다. Esc는 취소다.
+  // confirm-dialog는 모양이 아니라 찾는 이름이다(시험 · 확인 도구가 이 창을 이 이름으로 찾는다)
   UI.confirm = function ({ title = '', body = '', ok, cancel, danger = false } = {}) {
     return new Promise(resolve => {
       const dlg = document.createElement('dialog');
@@ -1067,7 +1101,7 @@ Object.assign(UI.terms, {
   });
   // 그 단계가 등록한 판단을 찾는다. 판단 기록(decision)은 다시 평가되면 처음 판(original_decision)을 안에 지닌다 — 단계가 결과에 적어 둔 것(recorded:
   // 추천 · 후보마다 순위와 점수)과 같은 판을 고른다. 점수까지 같은 판이 먼저이고, 없으면 추천 · 후보 · 순위가 같은 판이다: 결과 글의 점수는 그 글을 쓸 때의
-  // 값이라, 준비된 결과 글을 재생한 단계에서는 이 PC 가 등록한 판단의 점수와 다를 수 있다(그때도 그 단계가 등록한 판단은 이 id 의 것이고, 승인 판이 보이는
+  // 값이라, 준비된 결과 글을 재생한 단계에서는 이 PC가 등록한 판단의 점수와 다를 수 있다(그때도 그 단계가 등록한 판단은 이 id의 것이고, 승인 판이 보이는
   // 것도 그 판단이다 — 전에는 점수가 다르면 판단이 없는 것으로 읽어 AI 단계의 결론에 추천안이 빠졌다). 추천이나 후보 · 순위가 다르면 다른 판단이므로 없음(null)
   UI.recordedDecision = (decision, recorded, id) => {
     if (!id || decision?.id!==id) return null;
@@ -1088,7 +1122,7 @@ Object.assign(UI.terms, {
       (!latestStart || runId(ev) === runId(latestStart)) &&
       (!latestStart || String(ev.timestamp || '') >= String(latestStart.timestamp || '')));
     const eligible = instance.status === 'RUNNING' && ['IN_PROGRESS','SUBMITTED','PENDING','NEW'].includes(w.status);
-    // 「일을 받기를 기다리는 중」은 AI 에이전트 단계에만 있다(워커가 가져가기 전). 시스템 단계(agent_orch 가 hyd-process — 입고 대기 · 시간 대기 등)는
+    // 「일을 받기를 기다리는 중」은 AI 에이전트 단계에만 있다(워커가 가져가기 전). 시스템 단계(agent_orch가 hyd-process — 입고 대기 · 시간 대기 등)는
     // 시작 기록(task_started)을 남기지 않으므로 여기에 넣으면 기다리는 내내 「진행 중이 아님」으로 읽혀 「결과 기록이 없습니다」가 나온다
     const agent = UI.doerOf(w) === 'agent';
     const awaiting = eligible && agent && !latestStart && !terminal;
@@ -1097,7 +1131,7 @@ Object.assign(UI.terms, {
   };
 })();
 
-// 원문 판 · 번호 조각의 동작(문서 하나에 한 번): 복사 단추, 펼칠 때 구문 강조(Prism 은 처음 펼칠 때 싣는다 — 못 실으면 강조 없이 글 그대로 보인다)
+// 원문 판 · 번호 조각의 동작(문서 하나에 한 번): 복사 단추, 펼칠 때 구문 강조(Prism은 처음 펼칠 때 싣는다 — 못 실으면 강조 없이 글 그대로 보인다)
 if (typeof document !== 'undefined' && document.addEventListener) {
   const copy = async (text, what) => {
     try { await navigator.clipboard.writeText(text); UI.toast(`${what} 복사했습니다`, { tone: 'ok', timeout: 2000 }); }
@@ -1118,7 +1152,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     pre.dataset.lit = '1';
     const code = pre.firstElementChild, text = code.textContent;
     if (text.length > 200000) return;                                   // 아주 긴 원문은 강조하지 않는다(화면이 멈춘다)
-    // JSON 은 들여쓴 접히는 나무로 보인다. 원문 글(pre)은 숨긴 채 남긴다 — 복사 단추가 그 글 전체를 복사한다. JSON 으로 읽히지 않으면 글 그대로 둔다
+    // JSON은 들여쓴 접히는 나무로 보인다. 원문 글(pre)은 숨긴 채 남긴다 — 복사 단추가 그 글 전체를 복사한다. JSON으로 읽히지 않으면 글 그대로 둔다
     if (pre.dataset.lang === 'json') {
       let value, ok = true; try { value = JSON.parse(text); } catch (_) { ok = false; }
       if (ok && value !== null && typeof value === 'object') { pre.hidden = true; pre.after(UI.jsonTree(value)); return; }
@@ -1126,7 +1160,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     UI.need('code').then(Prism => { const g = Prism.languages[pre.dataset.lang]; if (g && code.isConnected) code.innerHTML = Prism.highlight(text, g, pre.dataset.lang); })
       .catch(err => console.error('구문 강조 부품을 싣지 못해 원문을 강조 없이 보입니다', err));
   }, true);
-  if (document.querySelectorAll) UI.fillPageHeads();                    // index.html 의 화면 머리 자리 — 화면 모듈이 실리기 전에 그려 둔다(머리의 단추를 id 로 찾는다)
+  if (document.querySelectorAll) UI.fillPageHeads();                    // index.html의 화면 머리 자리 — 화면 모듈이 실리기 전에 그려 둔다(머리의 단추를 id로 찾는다)
 }
 
 // [data-go-tab="화면 이름"] 단추: 다음 할 일이 있는 화면으로 옮긴다(빈 화면 · 완료 안내 · 사본을 지운 자리의 「이제 어디서 하는가」 링크가 함께 쓴다 — UI.emptyGo)
@@ -1134,14 +1168,14 @@ if (typeof document !== 'undefined') document.addEventListener('click', e => { c
 
 /* 처리 건 목록의 묶음 셋(내가 할 일 · 진행 중 · 처리 완료)을 세는 곳 — 정본은 여기 하나다. 처리 건 화면의 목록(instances.js renderList), 홈의 단계 카드(main.js · app.js refreshCases),
    메뉴 「처리 건」 곁의 건수 점(app.js refreshTodoCount)이 모두 이 함수로 센다. 같은 이름(「내가 할 일」 · 「진행 중」 · 「처리 완료」)이 화면마다 다른 수를 내지 않게, 세는 식의 사본을 다른 파일에 두지 않는다.
-     all · running: GET /api/instances?limit=50 과 그 status=RUNNING(서버가 거른 것), done: 「더 보기」로 편 뒤 서버가 상태로 거른 끝난 건(없으면 null), todo: GET /api/todolist?status=IN_PROGRESS 의 행.
+     all · running: GET /api/instances?limit=50과 그 status=RUNNING(서버가 거른 것), done: 「더 보기」로 편 뒤 서버가 상태로 거른 끝난 건(없으면 null), todo: GET /api/todolist?status=IN_PROGRESS의 행.
    돌려주는 값: mine(내가 할 일 — 사람이 처리할 단계 하나가 한 줄, 에이전트의 질문 먼저) · open(진행 중 — 내가 할 일 묶음에 있는 건은 또 세지 않는다) · done(끝난 건)
    · doneText(묶음 머리의 수 — 한 번에 읽는 건수를 채웠으면 「50+」) · jobs(시스템 작업 — 진행 중이든 끝났든 한 묶음, 최근 것부터).
    진행 중 · 처리 완료와 그 수는 사건 처리 건만 센다. 사건이 아닌 시스템 작업(질문하기 · 문서 추출처럼 다른 화면이 여는 흐름의 처리 건)은 jobs 한 묶음으로 따로 낸다 —
    문서 한 건을 추출하고 사건 한 건을 처리한 사람에게 홈이 「2건 처리 완료」라고 말하지 않게(사용자 2026-11-20). 「내가 할 일」은 사람이 할 일이라 시스템 작업 안의 차례(에이전트가
    사람에게 되묻는 질문 등)도 세고 그 건은 내가 할 일 묶음에만 둔다 — 할 일이 수에서 숨지 않게. 가르는 기준은 서버가 준 흐름 정의 id 하나다(isSystemJob). */
 const CASE_WINDOW = 50;      // 목록 한 번에 읽는 건수
-// 사람이 처리할 단계인가. 맡은 쪽이 AI 에이전트(agent:…)나 시스템(sys:…)인 작업 행은 워커가 아직 가져가기 전(agent_orch 가 비어 있는 순간)에도 사람 단계가 아니다
+// 사람이 처리할 단계인가. 맡은 쪽이 AI 에이전트(agent:…)나 시스템(sys:…)인 작업 행은 워커가 아직 가져가기 전(agent_orch가 비어 있는 순간)에도 사람 단계가 아니다
 const isHumanTask = t => UI.doerOf(t) === 'human' && !/^(agent:|sys:)/.test(String(t.user_id || ''));
 // 사건이 아닌 시스템 작업: 다른 화면(질문하기 · 문서 등록 · 옛 DB 뜻 복원)이 여는 흐름의 처리 건. 처리 건 행과 담당 작업 행 모두 흐름 정의 id(proc_def_id)를 싣는다
 const SYSTEM_DEFS = new Set(['ask_agent', 'manual_extraction', 'manual_source_extraction', 'manual_golden_check', 'golden_questions', 'legacy_column_meaning', 'timeseries_question', 'business_question', 'rule_question']);

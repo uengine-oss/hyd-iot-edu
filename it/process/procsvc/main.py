@@ -365,7 +365,7 @@ def outside_at_clear(inc: machine.Incident, until: datetime | None) -> tuple[dic
     held = plant_status.get(inc.asset) or {}
     seen = source_time(held)
     if seen is None or status_since is None or seen < status_since:
-        raise SourcePending('process 가 다시 켜진 뒤 이 설비의 상태를 아직 받지 못해, 해제 전에 설비가 승인한 조치 밖에서 바뀌었는지 모릅니다 — '
+        raise SourcePending('process가 다시 켜진 뒤 이 설비의 상태를 아직 받지 못해, 해제 전에 설비가 승인한 조치 밖에서 바뀌었는지 모릅니다 — '
                             '다음 설비 상태를 기다립니다')
     now_record = held.get('outside')
     if isinstance(now_record, dict) and machine.outside_change(opened, now_record) is None:
@@ -481,7 +481,7 @@ def _apply_source_event(receipt):
         if inc is None:
             # process 는 사건에 명령 id 를 먼저 저장한 뒤에 명령을 보낸다(_approve_incident) — 어느 사건에도 없는 명령 id 의 응답은 process 가
             # 낸 명령이 아니다(FUXA 수동 조작 · 다음 명령에 밀린 옛 응답). 기다릴 짝이 없으므로 대기로 두지 않고 끝낸다(P2-01: 5초마다 영원히 다시 처리)
-            return {'cmdId':value['cmdId'],'asset':value.get('asset'),'disposition':'process 가 낸 명령의 응답이 아님 — 할 일 없음'}
+            return {'cmdId':value['cmdId'],'asset':value.get('asset'),'disposition':'process가 낸 명령의 응답이 아님 — 할 일 없음'}
     if inc is None:raise SourcePending('연결할 원천 사건이 아직 없습니다')
     if value['asset']!=inc.asset or (receipt['kind']=='CLEAR' and 'pattern' in value and value['pattern']!=inc.pattern):
         raise ValueError('원천 해제 · 명령 응답의 설비 또는 경보 패턴이 사건과 다릅니다')
@@ -859,7 +859,7 @@ def get_audit(incident: str | None = None, limit: int = 100):
     """최근 감사 기록(새것 먼저). incident 를 주면 그 사건의 기록만 거른 뒤 자른다(W2-06: 전체의 최근 100줄에서 거르면 지난 사건의 기록이 「없음」으로
     보였다). 메모리에는 최근 AUDIT_PAGE_MAX 줄만 있다 — 그보다 오래된 기록은 Kafka 감사 토픽(시계열 DB)에 있다."""
     if not 1 <= limit <= AUDIT_PAGE_MAX:
-        raise HTTPException(400, f"limit 은 1~{AUDIT_PAGE_MAX} 사이여야 합니다")
+        raise HTTPException(400, f"limit은 1~{AUDIT_PAGE_MAX} 사이여야 합니다")
     rows = [e for e in list(audit_log) if incident is None or e.get("incident") == incident]
     return rows[:limit]
 
@@ -982,9 +982,9 @@ def _decision_problems(payload) -> list[dict]:
     def text(value, limit=DECISION_ID_MAX):
         return isinstance(value, str) and value.strip() != "" and len(value) <= limit
     if not text(payload.get("id")):
-        out.append({"field": "id", "reason": f"판단 id 가 없습니다(글, {DECISION_ID_MAX}자 이하)"})
+        out.append({"field": "id", "reason": f"판단 id가 없습니다(글, {DECISION_ID_MAX}자 이하)"})
     if not text(payload.get("asset")):
-        out.append({"field": "asset", "reason": "설비 id 가 없습니다"})
+        out.append({"field": "asset", "reason": "설비 id가 없습니다"})
     options = payload.get("options")
     if not isinstance(options, list) or not options:
         out.append({"field": "options", "reason": "조치 후보 목록이 비었거나 목록이 아닙니다"})
@@ -1000,7 +1000,7 @@ def _decision_problems(payload) -> list[dict]:
             out.append({"field": "options", "reason": f"조치 후보 id {', '.join(twice)} 가 두 번 이상 있습니다"})
         rec = payload.get("recommended")
         if rec is not None and rec not in ids:
-            out.append({"field": "recommended", "reason": "권장 조치 후보 id 가 조치 후보 목록에 없습니다"})
+            out.append({"field": "recommended", "reason": "권장 조치 후보 id가 조치 후보 목록에 없습니다"})
     origin = payload.get("origin")
     if not isinstance(origin, dict):
         out.append({"field": "origin", "reason": "판단의 출처(사건 · 처리 건 작업)가 객체로 없습니다"})
@@ -1291,7 +1291,7 @@ async def _admit_alert(alert: dict) -> dict:
     if record['kind'] == 'CLEAR':
         aid = record['payload']['alertId']
         if not any(i.alert_id == aid for i in list(incidents.values())):
-            raise LookupError(f"경보 {aid}의 발생(RAISE)을 받은 적이 없어 해제를 붙일 사건이 없습니다 — 해제는 같은 alertId 의 발생을 보낸 뒤에 보냅니다")
+            raise LookupError(f"경보 {aid}의 발생(RAISE)을 받은 적이 없어 해제를 붙일 사건이 없습니다 — 해제는 같은 alertId의 발생을 보낸 뒤에 보냅니다")
     else:
         policy = await asyncio.to_thread(rt.alert_policy, record['payload'].get('pattern'))
     receipt = await asyncio.to_thread(source_inbox.receive, record, policy)

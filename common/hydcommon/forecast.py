@@ -81,7 +81,7 @@ def predict(snapshot, actions, horizon_s):
             operating['load_pct'] = number(value, 'load_pct', m.LOAD_MIN_PCT, 100)
         elif code == 'PUMP_SELECT':
             if value not in ('A', 'B'):
-                raise ValueError('예측할 수 없습니다: 펌프 선택은 A 또는 B 만 됩니다')
+                raise ValueError('예측할 수 없습니다: 펌프 선택은 A 또는 B만 됩니다')
             operating['pump'] = value
         elif code == 'STOP':
             operating['state'] = 'STOP'

@@ -25,7 +25,8 @@
   const escH = esc;                                    // 포털 공용 이스케이프(ui.js)
   const chip = (label, tone = 'neutral') => UI.chipText(label, tone);
   const num = v => v == null || Number.isNaN(Number(v)) ? '–' : Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
-  const when = v => { if (!v) return '–'; const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  // 시각은 포털의 꼴 하나(UI.dateTime — 「12. 11. 17:06」, 24시간). 따로 적던 꼴이 「12. 11. 오후 05:06」으로 다른 화면과 달랐다(2026-12-11)
+  const when = v => v ? UI.dateTime(v) : '–';
   const name = id => UI.name(id);
 
   // 지표 계산은 시계열 · 업무 DB · 그래프 · 처리 기록을 함께 읽어 몇 초 걸린다 — 공용 요청 함수에 읽기 제한만 30초로(화면은 「계산하는 중」을 보인다)

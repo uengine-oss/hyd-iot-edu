@@ -71,7 +71,7 @@
     const out = {};
     String(text || '').split('\n').map(l => l.trim()).filter(Boolean).forEach(line => {
       const at = line.indexOf('=');
-      if (at <= 0) throw new Error(`${label}: '${line}' 줄에 '이름=값' 의 = 가 없습니다`);
+      if (at <= 0) throw new Error(`${label}: '${line}' 줄에 '이름=값'의 = 가 없습니다`);
       out[line.slice(0, at).trim()] = line.slice(at + 1).trim();
     });
     return out;
@@ -463,9 +463,9 @@
     const fields = [
       UI.field({ label: '이름', required: true, input: `<input data-f="name" value="${esc(v.name)}" ${F.editing ? 'disabled' : ''} placeholder="my-folder">`, hint: '소문자 · 숫자 · 하이픈. 에이전트 도구 칸에 이 이름을 적습니다' }),
       UI.field({ label: '연결 방식', required: true, input: `<select data-f="transport">${opt('streamable_http', T.streamable_http)}${opt('sse', T.sse)}</select>`,
-        hint: '도구 서버를 HTTP 로 띄운 주소를 등록합니다. 명령으로 띄우는 서버도 HTTP 로 띄워 그 주소를 적습니다' }),
+        hint: '도구 서버를 HTTP로 띄운 주소를 등록합니다. 명령으로 띄우는 서버도 HTTP로 띄워 그 주소를 적습니다' }),
       UI.field({ label: '주소', required: true, cls: 'mcp-wide', input: `<input data-f="url" value="${esc(v.url)}" placeholder="http://host.docker.internal:8301/mcp">`,
-        hint: '내 PC 에서 띄운 서버면 localhost 대신 host.docker.internal 을 씁니다' }),
+        hint: '내 PC에서 띄운 서버면 localhost 대신 host.docker.internal을 씁니다' }),
       UI.field({ label: '접속 헤더', cls: 'mcp-wide', input: `<textarea data-f="headers" rows="2" placeholder="Authorization=Bearer \${SECRET:MY_TOKEN}">${esc(v.headers)}</textarea>`,
         hint: '토큰은 값 대신 \${SECRET:이름} 으로 적고, 값은 화면 아래 「비밀 값」 줄에서 넣으세요. 값을 그대로 적으면 저장하되 화면에서는 ******** 로 가립니다' }),
       UI.field({ label: '설명', cls: 'mcp-wide', input: `<input data-f="description" maxlength="200" value="${esc(v.description)}" placeholder="이 서버가 하는 일 한 줄">` }),

@@ -163,13 +163,16 @@ function groupOf(label) {
 }
 // A141: the graph API fills `name` with the id when a node has no name (Rule nodes) — then the names.json dictionary (annotation) applies
 // 이름 · 설명 속 경보 패턴 코드(COOLER_DEGRADATION 등)는 UI.words 가 사람 이름으로 바꾼다
-// 사건 · 판단 사례는 이름이 번호뿐이다(INC-1113-01-0532 · case:DEC-1113-mcp-002-…) — 지도의 점 이름은 사람 말로(어느 설비의 무슨 경보 · 몇 월 며칠 몇 번째), 번호는 고른 항목 판의 ID 줄에 있다
+// 사건 · 판단 사례는 이름이 번호뿐이다(INC-1209-01-f98f · case:DEC-1209-mcp-003-…) — 지도의 점 이름은 사람 말로(어느 설비의 무슨 경보 · 언제), 번호는 고른 항목 판의 ID 줄에 있다.
+// 「언제」는 그 노드의 시각 칸(사건 openedAt · 판단 사례 decidedAt — case_projection 이 넣는다)을 처리 건 화면과 같은 꼴로 읽는다. 전에는 번호에서 날짜와 순번을 뜯어
+// 「12.9 1번째」로 적었는데, 번호의 날짜는 서버 시계(UTC)라 한국 시각 12월 10일 새벽 사건이 9일로 보였고, 순번은 그날 몇 번째가 아니라 서버가 켜진 뒤 몇 번째였다(2026-12-11 전수 점검)
 function caseNodeName(n) {
-  const p = n.props || {}, m = /(?:INC|DEC)-(\d\d)(\d\d)-(?:[a-z]+-)?0*(\d+)/i.exec(String(n.id));
+  const p = n.props || {};
   let alert = null; try { alert = typeof p.sourceAlert === 'string' ? JSON.parse(p.sourceAlert) : p.sourceAlert || null; } catch (_) { alert = null; }
-  const asset = p.asset || (alert && alert.asset) || '', pattern = p.pattern || (alert && alert.pattern) || '';
+  const asset = p.asset || (alert && alert.asset) || '', pattern = p.pattern || p.sourcePattern || (alert && alert.pattern) || '';
   const what = n.label === 'Incident' ? (pattern ? UI.patternName(pattern) + ' 사건' : '사건') : '판단 사례';
-  return [asset, what, m ? `${+m[1]}.${+m[2]} ${+m[3]}번째` : ''].filter(Boolean).join(' · ');
+  const at = n.label === 'Incident' ? p.openedAt : p.decidedAt;
+  return [asset, what, at ? UI.dateTime(at) : '시각 기록 없음'].filter(Boolean).join(' · ');
 }
 const nodeName = n => {
   if (n.name && n.name !== n.id) return UI.words(n.name);
@@ -632,7 +635,7 @@ function kgApplyState() {
   const fmtN = v => Number(v).toLocaleString('ko-KR'), word = ent.search.trim();
   $('#ontoHint').textContent = s.sel != null ? '왼쪽은 고른 항목을 가리키는 것, 오른쪽은 고른 항목이 가리키는 것입니다. 빈 곳을 누르면 제자리로 돌아갑니다'
     : path ? `「${cy.getElementById(ent.focus).data('name') || ''}」 경보에서 증상 · 고장 유형 · 원인 · 조치 방법으로 가는 길입니다. 항목을 누르면 그 항목에 이어진 것이 보입니다`
-    : q ? (match.size ? `이름이나 ID에 「${word}」 글자가 든 항목 ${fmtN(match.size)}개가 밝게 보입니다. Enter 를 누르면 차례로 고릅니다` : `이름이나 ID에 「${word}」 글자가 든 항목이 없습니다`)
+    : q ? (match.size ? `이름이나 ID에 「${word}」 글자가 든 항목 ${fmtN(match.size)}개가 밝게 보입니다. Enter를 누르면 차례로 고릅니다` : `이름이나 ID에 「${word}」 글자가 든 항목이 없습니다`)
     : ent.group ? `「${ONTO_GROUPS.find(x => x.key === ent.group).title}」 묶음만 밝게 보입니다. 확대하면 이름이 더 보이고, 묶음 이름을 다시 누르면 전체로 돌아갑니다`
     : '점을 누르면 이어진 것이 그 둘레에 모이고 속성이 오른쪽에 열립니다. 묶음 이름을 누르면 그 묶음만 크게 봅니다';      // 아무것도 고르지 않았을 때: 무엇을 누르면 되는지(오른쪽 판은 닫혀 있다)
   $('#ontoStats').textContent = `항목 ${fmtN(kg.of.nodes.length)} · 연결 ${fmtN(kg.of.edges.length)}` + (path ? ` · 강조 경로 ${fmtN(path.size)}개` : '') + (q ? ` · 검색 결과 ${fmtN(match.size)}개` : '');
@@ -858,7 +861,7 @@ function optionDetail(o, opt = {}) {
     [UI.t('fold.penalty'), [...(o.penalties || []).map(v => rule(v, `${UI.t('card.penalty')} ${v.penalty}`)), ...(o.warnings || []).map(v => rule(v, UI.t('card.warn')))].join('<br>')],
     [UI.t('score.forecast'), (o.forecast || []).map(f => `<span title="계산 방법: ${esc(f.method)}">${esc(f.name)} ${esc(f.value)}${esc(f.unit || '')}</span>`).join(' · ') +
       (fc ? fc.error ? `<p class="muted" data-tone="danger">${esc(fc.error)}</p>` : `<p class="muted">${esc(fc.horizon_s)}초 뒤 유온 ${fcVal('ts1')} ℃ · 압력 ${fcVal('ps1')} bar · 진동 ${fcVal('vs1')} mm/s · 구간 최대 유온 ${fcVal('ts1_peak')} ℃. 설비 예측 모델의 계산이며, 지금의 열화와 주변 온도가 그대로라는 조건입니다(조치 뒤 다시 잰 값이 아닙니다).</p>` : '')],
-    [UI.t('skill.rules'), (o.selectedBy || []).map(r => `${esc(UI.ruleLabel(r))}${(r.sources || []).length ? ` <span class="muted">(${esc(r.sources.join(', '))})</span>` : ''}`).join('<br>')],
+    [UI.t('skill.rules'), (o.selectedBy || []).map(r => `${esc(UI.ruleText(r))}${(r.sources || []).length ? ` <span class="muted">(${esc(r.sources.join(', '))})</span>` : ''}`).join('<br>')],
     [UI.t('card.precedent'), o.precedent && o.precedent.n ? `${o.precedent.n}건 (${Math.round(o.precedent.share * 100)} %) <span class="muted">${esc(UI.t('card.precedentFixed'))}</span>${(o.precedent.reasons || []).length ? `<p class="muted">${o.precedent.reasons.map(esc).join(' / ')}</p>` : ''}` : ''],
     [UI.t('card.steps'), (o.steps || []).length ? `<ol class="opt-steps">${o.steps.map(st => `<li>${esc(UI.idText(st.text))}${st.manual ? ` <span class="badge" data-variant="outline" title="${esc(st.manual.excerpt || '')}">${esc(st.manual.ref)}</span>` : ''}</li>`).join('')}</ol>` : ''],
     // 점수 계산 방법: 항목별 점수는 위 「점수」 줄이 말한다. 순위 규칙의 식(코드)은 읽는 글이 아니라 원문이므로 원문 판 하나로 접는다
@@ -994,7 +997,7 @@ function decWithheld(detail, facts, asked) {
   const why = UI.idText(String(detail.reason || (detail.evidence_status || {}).reason || '')).trim();
   const observed = causes.length > 0 && causes.every(c => (c.evidence || []).every(e => e.status !== 'UNKNOWN'));
   const fault = faultUnit(), injectable = !!fault && !!asked && fault.asset === asked.asset && fault.pattern === asked.code;
-  const retry = observed && injectable ? ' 「유압 설비」 화면에서 이 이상을 일으킨 뒤 다시 판단하면 원인과 조치 순위가 나옵니다.' : '';
+  const retry = observed && injectable ? ` 「${UI.t('nav.scenario')}」 화면에서 이 이상을 일으킨 뒤 다시 판단하면 원인과 조치 순위가 나옵니다.` : '';      // 화면 이름은 nav.scenario 한 곳
   return `<section class="panel"><div class="panel-head"><div><div class="result-label">${UI.icon('sparkles')}결론 ${UI.chipText('판단 보류', 'warning')}</div>` +
     (why ? `<h2>판단을 보류했습니다.</h2><p data-dec-why>${esc(why)}</p><p>실패가 아닙니다. 판단 서비스가 원인을 가리지 않았고, 조치 후보도 견주지 않았습니다.${retry}</p></div></div>`
       : `<h2>판단을 보류했습니다 — 지금 관측 값으로 뒷받침되는 원인이 없습니다.</h2>` +
@@ -1072,7 +1075,7 @@ function renderDecision(asked) {
   // 바로 앞 판단과 무엇이 달라졌는지 한 줄(같은 설비 · 같은 이상 패턴에서 조건만 바꿔 다시 판단했을 때) — 앞 결과를 학생 기억에 맡기지 않는다
   const prev = asked && asked.n ? null : ent.prevDecision, now = { key: `${d.asset}|${asked ? asked.code : $('#decPattern').value}`, top: top ? UI.idText(top.name) : '', assumed: assumed.join(' · ') || '지금 값 그대로' };      // 지난 판단을 다시 연 것(asked.n)은 견주지 않는다
   const changed = prev && prev.key === now.key && prev.assumed !== now.assumed
-    ? `<p class="muted" data-dec-change><b>앞 판단과 견주면</b> ${prev.top === now.top ? `1순위는 그대로 ${esc(now.top || '없음')}입니다` : `1순위가 ${esc(prev.top || '없음')}에서 ${esc(now.top || '없음')}(으)로 바뀌었습니다`} <span class="muted">(앞 판단의 가정: ${esc(prev.assumed)})</span></p>` : '';
+    ? `<p class="muted" data-dec-change><b>앞 판단과 견주면</b> ${prev.top === now.top ? `1순위는 그대로 ${esc(now.top || '없음')}입니다` : `1순위가 ${esc(prev.top || '없음')}에서 ${esc(now.top || '없음')}${window.hydWords.josa(now.top || '없음', '으로/로')} 바뀌었습니다`} <span class="muted">(앞 판단의 가정: ${esc(prev.assumed)})</span></p>` : '';
   if (!(asked && asked.n)) ent.prevDecision = now;
   // 서버 설명문의 나머지는 첫 화면에 줄글로 펼치지 않는다 — 결론 한 줄과 숫자 넷, 후보 비교 표가 먼저이고 설명문은 접기 안이다
   const notes = `<p class="muted"><b>가정한 조건</b> ${assumed.length ? esc(assumed.join(' · ')) : '없음 — 설비의 지금 값으로 판단했습니다.'}</p>` + changed +
@@ -1083,10 +1086,10 @@ function renderDecision(asked) {
   // 조치 후보 비교: 1순위 줄이 맨 위(제품색 면). 진 안은 둘째 줄에 까닭 — 제외된 안은 걸린 규칙, 남은 안은 감점 규칙과 1순위와의 점수 차
   const kind = o => [(o.actions || []).some(a => a.kind === 'command') ? UI.t('chip.control') : '', (o.actions || []).some(a => a.kind !== 'command') ? UI.t('chip.workOrder') : ''].filter(Boolean).join(' · ');
   const why = o => {
-    if (!o.feasible) return `<small>제외 — ${esc((o.violations || []).map(v => UI.ruleLabel(v)).join(' · ') || '걸린 규칙 이름 없음')}</small>`;
+    if (!o.feasible) return `<small>제외 — ${esc((o.violations || []).map(v => UI.ruleText(v)).join(' · ') || '걸린 규칙 이름 없음')}</small>`;
     if (top && o.id === top.id) return '';
     const parts = [];
-    if ((o.penalties || []).length) parts.push('감점 — ' + o.penalties.map(v => UI.ruleLabel(v)).join(' · '));
+    if ((o.penalties || []).length) parts.push('감점 — ' + o.penalties.map(v => UI.ruleText(v)).join(' · '));
     if (top && Number.isFinite(o.score) && Number.isFinite(top.score)) parts.push(`1순위보다 ${(top.score - o.score).toFixed(2)}점 낮음`);
     return parts.length ? `<small>${esc(parts.join(' · '))}</small>` : '';
   };
@@ -1109,15 +1112,15 @@ function renderDecision(asked) {
   const panes = [
     ['inputs', UI.t('dec.inputs'), prov.length, prov.length
       ? `<div class="table-container"><table class="table"><thead><tr><th>${esc(UI.t('dec.col.input'))}</th><th>${esc(UI.t('dec.col.value'))}</th><th>${esc(UI.t('dec.col.source'))}</th><th>${esc(UI.t('dec.col.how'))}</th></tr></thead><tbody>` +
-        prov.map(p => `<tr><td>${esc(p.name)}</td><td>${p.error ? `<span class="muted" data-tone="danger">${esc(p.error)}</span>` : esc(factValue(p.variable, p.value))}</td><td>${esc(p.sourceName || UI.who(p.source))}</td><td class="muted">${esc(p.how || '')}</td></tr>`).join('') + '</tbody></table></div>'
+        prov.map(p => `<tr><td>${esc(p.name)}</td><td>${p.error ? `<span class="muted" data-tone="danger">${esc(p.error)}</span>` : esc(factValue(p.variable, p.value))}</td><td>${esc((p.source && window.hydWords.system(p.source)) || p.sourceName || UI.who(p.source))}</td><td class="muted">${esc(p.how || '')}</td></tr>`).join('') + '</tbody></table></div>'
       : `<p class="muted">이 판단은 입력 값의 출처를 남기지 않았습니다.</p>`],
     ['options', '후보별 근거', opts.length, optionDetails(ordered, { rec: r.recommended, decision: { ...r, facts: d.facts, origin: d.origin } })],
     ['rules', UI.t('dec.rules'), `${firedN}/${tr.length}`,
       `<div class="table-container"><table class="table"><thead><tr><th>${esc(UI.t('dec.col.rule'))}</th><th>${esc(UI.t('dec.col.target'))}</th><th>${esc(UI.t('dec.col.result'))}</th></tr></thead><tbody>` +
-      tr.map(t => `<tr><td title="${esc([t.rule, t.when].filter(Boolean).join(' — '))}">${esc(UI.ruleLabel(t))}<p class="muted">${esc(t.decision === 'dec:action-candidates' ? UI.t('dec.ruleSelect') : UI.t('dec.ruleCompliance'))}</p></td><td>${esc(target(t))}</td>` +
+      tr.map(t => `<tr><td title="${esc([t.rule, t.when].filter(Boolean).join(' — '))}">${esc(UI.ruleText(t))}<p class="muted">${esc(t.decision === 'dec:action-candidates' ? UI.t('dec.ruleSelect') : UI.t('dec.ruleCompliance'))}</p></td><td>${esc(target(t))}</td>` +
         `<td>${t.fired ? UI.chipText(UI.t('dec.fired'), 'accent') : (t.unknown && t.unknown.length ? `<span class="muted">${esc(UI.t('dec.noFact'))}: ${esc(t.unknown.map(k => window.hydWords.fieldName(k)).join(', '))}</span>` : `<span class="muted">${esc(UI.t('dec.notApplicable'))}</span>`)}</td></tr>`).join('') + '</tbody></table></div>'],
     ['raw', UI.t('raw'), null, `<dl class="kv"><dt>판단 번호</dt><dd>${UI.id(d.id)}</dd></dl>` + (text ? `<h4 class="dec-h">판단 서비스 설명 전문</h4><p class="result-sub">${esc(dedupeText(text))}</p>` : '') +
-      (r.rankRule && r.rankRule.annotation ? `<h4 class="dec-h">${esc(UI.t('card.scoreHow'))}</h4><p class="muted">${esc(r.rankRule.annotation)}</p>` : '') + `<h4 class="dec-h">${esc(UI.t('dec.trace'))}</h4>` + decTrace(d.steps || [])],
+      (r.rankRule && r.rankRule.annotation ? `<h4 class="dec-h">${esc(UI.t('card.scoreHow'))}</h4><p class="muted">${esc(UI.ruleText(r.rankRule))}</p>` : '') + `<h4 class="dec-h">${esc(UI.t('dec.trace'))}</h4>` + decTrace(d.steps || [])],
   ];
   html += `<div class="panel-sec"><details class="fold dec-more"><summary>자세히 보기</summary><div class="fold-body">${UI.viewTabs(panes.map(([k, l, n]) => [k, l, n]), 'inputs', 'data-dec-pane', { label: '판단 자세히', small: true })}` +
     panes.map(([k, , , body], i) => `<div data-dec-body="${k}"${i ? ' hidden' : ''}>${body}</div>`).join('') + '</div></details></div>';

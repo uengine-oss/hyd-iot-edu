@@ -52,7 +52,7 @@ def guard(sql: str, max_rows: int = MAX_ROWS, *, schema: str = 'ent', tables=Non
     try:
         statements = sqlglot.parse(sql, read='postgres')
         if len(statements) != 1 or not isinstance(statements[0], (exp.Select, exp.SetOperation)):
-            raise SqlRejected('SELECT 조회 하나(또는 UNION 으로 묶은 SELECT)만 쓸 수 있습니다')
+            raise SqlRejected('SELECT 조회 하나(또는 UNION으로 묶은 SELECT)만 쓸 수 있습니다')
         tree = normalize_identifiers(statements[0], dialect='postgres')
         for node in tree.walk():
             if isinstance(node, _FORBIDDEN):

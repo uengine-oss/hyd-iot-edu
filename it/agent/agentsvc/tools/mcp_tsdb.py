@@ -56,7 +56,7 @@ def observation_coverage(times, window_start, now, limit_s):
 class TimeSeriesDB:
     def __init__(self):
         if not TSDB_READ_DSN:
-            raise RuntimeError('시계열 DB 읽기 주소(TSDB_READ_DSN)가 없습니다 — compose.yaml 의 이 서비스 environment 를 확인하세요')
+            raise RuntimeError('시계열 DB 읽기 주소(TSDB_READ_DSN)가 없습니다 — compose.yaml의 이 서비스 environment를 확인하세요')
         self.dsn = TSDB_READ_DSN
 
     def _conn(self):

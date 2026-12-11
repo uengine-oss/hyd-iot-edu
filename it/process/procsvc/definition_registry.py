@@ -32,7 +32,7 @@ def validate_definition(raw):
     try:
         size = len(json.dumps(raw, ensure_ascii=False))
     except (TypeError, ValueError) as e:
-        raise ValueError(f'정의를 JSON 으로 쓸 수 없습니다: {e}') from e
+        raise ValueError(f'정의를 JSON으로 쓸 수 없습니다: {e}') from e
     if size > MAX_DEFINITION_CHARS:
         raise ValueError(f'정의가 너무 큽니다({size:,}자 — 한도 {MAX_DEFINITION_CHARS:,}자). 흐름을 나누거나 설명을 줄이세요')
     raw = deepcopy(raw)

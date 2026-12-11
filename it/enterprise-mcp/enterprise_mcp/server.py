@@ -6,12 +6,12 @@
             describe_schema · describe_catalog · query   (14; all read-only, all answer in the {result, document} envelope —
             a DB failure is {"result": "error", "error_kind": "UNKNOWN"}, never a raised exception)
 
-    C2 (확정 2026-10-09, 업무 MCP 를 보전용 · 구매용 둘로): 같은 코드를 ENTERPRISE_MCP_TOOLSET 으로 나눠 띄운다. 시나리오 에이전트는 필요한
+    C2 (확정 2026-10-09, 업무 MCP를 보전용 · 구매용 둘로): 같은 코드를 ENTERPRISE_MCP_TOOLSET으로 나눠 띄운다. 시나리오 에이전트는 필요한
     서버만 붙인다(B 정기 정비 → 보전용, C 예비품 구매 → 구매용). 두 서버의 도구는 겹치지 않고, 둘 다 읽기만 한다(쓰기는 승인 뒤 process).
         all          (기본, 서버 이름 enterprise)        위 14개 전부 — 기존 흐름 · 랩업 SQL(query) 그대로
         maintenance  (enterprise-maint, 포트 8196)       pm_status(계획 · 계수기 · 키트 영향) · maintenance_windows · cmms_history(작업지시 · 백로그) · mes_orders
         purchasing   (enterprise-purchase, 포트 8195)    spare_stock(ERP 재고) · part_quotes · scm_suppliers(SCM · 공급사)
-    나눈 서버에는 자유 SQL(query · describe_*)을 두지 않는다 — 두 서버의 경계를 SQL 이 넘지 않게.
+    나눈 서버에는 자유 SQL(query · describe_*)을 두지 않는다 — 두 서버의 경계를 SQL이 넘지 않게.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from hydcommon.enterprise import reader_connection as connect_reader
 # (호스트에 연 업무 DB 포트)로 조용히 돌지 않고 어느 값이 없는지 말하며 켜지지 않는다
 DSN = os.environ.get("ENTERPRISE_DSN", "")
 if not DSN:
-    raise SystemExit("ENTERPRISE_DSN 이 설정되지 않아 enterprise-mcp 를 띄우지 않습니다 — 업무 DB 전용 읽기 계정 주소입니다(compose.yaml 의 enterprise-mcp environment)")
+    raise SystemExit("ENTERPRISE_DSN이 설정되지 않아 enterprise-mcp를 띄우지 않습니다 — 업무 DB 전용 읽기 계정 주소입니다(compose.yaml의 enterprise-mcp environment)")
 TOOLSETS = {
     "maintenance": ("pm_status", "maintenance_windows", "cmms_history", "mes_orders"),
     "purchasing": ("spare_stock", "part_quotes", "scm_suppliers"),
@@ -42,7 +42,7 @@ WHAT = {"all": "업무 시스템(ERP · MES · CMMS · QMS · SCM · EMS)", "mai
         "purchasing": "구매 업무(ERP 예비품 재고 · SCM 공급사 견적)"}
 mcp = FastMCP(SERVER_NAMES[TOOLSET], instructions=(
     f"유압 설비 공장의 {WHAT[TOOLSET]}을 읽는 도구다. 금액은 만원, 시간은 h. "
-    "값은 현재 DB 의 것이며 바뀔 수 있다. 쓰기는 없다 — 조치 실행은 사람이 승인한 뒤 process 서비스가 한다."))
+    "값은 현재 DB의 것이며 바뀔 수 있다. 쓰기는 없다 — 조치 실행은 사람이 승인한 뒤 process 서비스가 한다."))
 def reader_connection():
     return connect_reader(DSN)
 

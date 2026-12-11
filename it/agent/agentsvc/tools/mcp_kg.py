@@ -11,7 +11,7 @@ against the fresh plant snapshot; the graph only binds which model/revision an a
 import os
 from pathlib import Path
 
-from neo4j import unit_of_work
+from neo4j import time as neo4j_time, unit_of_work
 
 from hydcommon import graphdb
 
@@ -20,6 +20,20 @@ from hydcommon import graphdb
 def templates() -> Path:
     """템플릿 폴더(KG_TEMPLATES — 이미지는 /srv/templates). 부를 때 읽는다."""
     return Path(os.getenv("KG_TEMPLATES", "/srv/templates"))
+
+
+def plain(value):
+    """그래프가 돌려준 시각 값(neo4j.time — 사건 노드의 openedAt · closedAt 처럼 Cypher datetime() 으로 넣은 칸)을 ISO 글로 바꾼다. 그대로 두면 API 가
+    파이썬 객체의 속을 「{"_DateTime__date": …}」로 내보내, 지식 지도 판의 속성 칸에 그 꼴이 보이고 화면이 시각을 읽지 못했다(2026-12-11 전수 점검)."""
+    if isinstance(value, dict):
+        return {k: plain(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [plain(v) for v in value]
+    if isinstance(value, (neo4j_time.DateTime, neo4j_time.Date, neo4j_time.Time)):
+        return value.to_native().isoformat()
+    if isinstance(value, neo4j_time.Duration):
+        return value.iso_format()
+    return value
 
 
 class KnowledgeGraph:
@@ -41,9 +55,10 @@ class KnowledgeGraph:
         q = self.template(name)
         @unit_of_work(timeout=5.0)
         def read(tx):
-            return [r.data() for r in tx.run(q, **params)]
+            return [plain(r.data()) for r in tx.run(q, **params)]
         with self.driver.session() as s:
             return s.execute_read(read)
+
 
     # ---- T1 / T2: diagnosis and the failure mode's SOP skills
     def t1_causes(self, pattern: str) -> list[dict]:

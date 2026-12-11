@@ -113,7 +113,7 @@
     // 흐름 순서가 응답에 없으면 같은 시각에 끝난 단계의 앞뒤를 가를 수 없다 — 학생이 고칠 일이 아니므로 화면이 아니라 개발자 도구에, 처리 건마다 한 번
     if (!view.flow_order && sys.length > 1 && !orderWarned.has(inst.proc_inst_id)) {
       orderWarned.add(inst.proc_inst_id);
-      console.error('[hydResultReport] 처리 건 응답에 flow_order 가 없어 같은 시각에 끝난 단계의 순서를 가를 수 없습니다', inst.proc_inst_id);
+      console.error('[hydResultReport] 처리 건 응답에 flow_order가 없어 같은 시각에 끝난 단계의 순서를 가를 수 없습니다', inst.proc_inst_id);
     }
     // 결과 문장 하나(판정 — 요약)와 그 아래 값 · 승인한 안. 시스템이 한 일의 목록은 바로 아래 진행 상황이 보이므로 여기에 다시 그리지 않는다(한 가지는 한 곳에서)
     const summary = rep && rep.summary ? UI.idText(rep.summary) : !done && inst.status === 'RUNNING' ? '시스템이 실행하고 확인하는 중입니다. 끝나면 결과가 여기에 올라옵니다.' : '';

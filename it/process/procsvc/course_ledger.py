@@ -149,7 +149,7 @@ class CourseLedger:
                    (tenant, Jsonb(self.policy)))
         row = db.execute('SELECT * FROM hyd_course_grants WHERE account=%s FOR UPDATE', (tenant,)).fetchone()
         if (row['policy'] or {}).get('revision') != self.policy['revision']:
-            log.warning('수업 실행 장부 정책 판본을 %s → %s 로 바꿉니다(이 PC의 누적 사용량 호출 %s · 입력 %s B · 출력 %s 토큰은 그대로)',
+            log.warning('수업 실행 장부 정책 판본을 %s → %s로 바꿉니다(이 PC의 누적 사용량 호출 %s · 입력 %s B · 출력 %s 토큰은 그대로)',
                         (row['policy'] or {}).get('revision'), self.policy['revision'], row['calls'], row['input_bytes'], row['output_tokens'])
             db.execute('UPDATE hyd_course_grants SET policy=%s WHERE account=%s', (Jsonb(self.policy), tenant))
         return row

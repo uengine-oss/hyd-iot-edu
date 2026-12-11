@@ -158,7 +158,7 @@ def _new_agent_id(repo, tenant_id: str) -> str:
         candidate = f"agent:u-{secrets.token_hex(4)}"
         if not repo.list_users([candidate], tenant_id):
             return candidate
-    raise AuthoringError("에이전트 id 를 만들지 못했습니다 — 다시 시도하세요", 500)
+    raise AuthoringError("에이전트 id를 만들지 못했습니다 — 다시 시도하세요", 500)
 
 
 def create_agent(repo, tenant_id: str, body: dict, *, by: str | None = None) -> dict:

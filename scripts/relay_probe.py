@@ -26,7 +26,7 @@ from procsvc.course_model import classify_relay, relay_client, relay_url, transp
 
 PROCESS = 'http://127.0.0.1:8080'
 OFFLINE = '그동안 포털의 AI 단계(판단 · 제안, 에이전트에게 질문)만 막히고 나머지 실습은 그대로 할 수 있습니다.'
-KEY_LINE = '.env 의 LLM_API_KEY= 뒤에 수업에서 받은 키를 앞뒤 공백 · 따옴표 없이 넣었는지 확인하고 시작 파일을 다시 실행하세요.'
+KEY_LINE = '.env의 LLM_API_KEY= 뒤에 수업에서 받은 키를 앞뒤 공백 · 따옴표 없이 넣었는지 확인하고 시작 파일을 다시 실행하세요.'
 #: 응답 번호가 5xx 여도 다시 묻지 않는 거절(다시 물어도 같다) — 종류는 관문의 classify_relay 가 응답 글로 가른다
 SETTLED = ('relay_budget', 'relay_model', 'relay_auth')
 

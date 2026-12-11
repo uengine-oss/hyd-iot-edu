@@ -60,7 +60,7 @@ def ensure(api: str) -> int:
 
 def main(argv: list[str]) -> int:
     if argv[1:] != ['ensure']:
-        print('사용: c3_flows.py ensure   (수업 흐름 A · B · C 가 없거나 옛 판이면 배포)', file=sys.stderr)
+        print('사용: c3_flows.py ensure   (수업 흐름 A · B · C가 없거나 옛 판이면 배포)', file=sys.stderr)
         return 2
     try:
         api = process_url()

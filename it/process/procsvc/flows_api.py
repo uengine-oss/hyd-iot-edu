@@ -197,16 +197,16 @@ def register(app, *, runtime_factory, audit=lambda *a, **k: None, base_loader=de
                 course(lambda policy: policy.import_flow(req.xml, def_id))
             store = FlowStore(rt.repo, rt.tenant_id)
             if store.is_protected(def_id):
-                raise HTTPException(409, {"reason": f"'{def_id}'{particle(def_id, '은')} 기준 흐름 id 입니다 — 기준은 바꾸지 않습니다. 다른 흐름 id 를 쓰세요"})
+                raise HTTPException(409, {"reason": f"'{def_id}'{particle(def_id, '은')} 기준 흐름 id 입니다 — 기준은 바꾸지 않습니다. 다른 흐름 id를 쓰세요"})
             # 2026-10-25 학생 행위 점검: 수업 흐름 id 로 가져오면 강사 초안을 덮고, 등록 · 배포하면 수업 흐름 표시가 없는 판본이
             # 경보를 가져가 [기준 흐름으로 되돌리기]가 그 흐름을 내렸다(B · C 버튼 멈춤). 판정은 지금 배포의 수업 흐름 표시로 한다.
             if not req.class_flow and def_id in class_flows(rt):
-                raise HTTPException(409, {"reason": f"'{def_id}'{particle(def_id, '은')} 기본 제공 흐름의 id 입니다 — 내 흐름 id 를 따로 쓰세요(예: my_{def_id.split('_')[-1]})"})
+                raise HTTPException(409, {"reason": f"'{def_id}'{particle(def_id, '은')} 기본 제공 흐름의 id 입니다 — 내 흐름 id를 따로 쓰세요(예: my_{def_id.split('_')[-1]})"})
             cat = catalog_of(rt)
             old = store.get_draft(def_id)
             mapping, report = bpmn_import.merge_mapping(parsed, (old or {}).get("mapping"), cat)
             if not req.class_flow:
-                mapping = app.state.course.imported_mapping(mapping, (old or {}).get("mapping"))
+                mapping = app.state.course.imported_mapping(mapping, (old or {}).get("mapping"), parsed["process"]["name"])
             report["previous"] = old is not None
             draft = {"bpmn": req.xml, "file_name": req.file_name}
             store.save_draft(def_id, req.xml, req.file_name, mapping)

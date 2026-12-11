@@ -86,7 +86,7 @@ def enabled():
 
 def _host():
     if sys.platform != 'linux' or os.geteuid() != 0 or not Path('/usr/bin/setpriv').is_file():
-        raise RuntimeError('AI 실행 격리(HYD_CLI_SANDBOX=landlock)에는 Linux root · setpriv 가 필요합니다')
+        raise RuntimeError('AI 실행 격리(HYD_CLI_SANDBOX=landlock)에는 Linux root · setpriv가 필요합니다')
 
 
 def verify():
@@ -104,8 +104,8 @@ def verify():
     done = under_rule('/usr/bin/true')
     if done.returncode != 0:
         detail = (done.stderr or done.stdout).decode('utf-8', 'replace').strip()[:300]
-        raise RuntimeError('이 PC 의 커널이 AI 실행 격리(Landlock 파일 규칙)를 걸지 못해 AI 워커를 켜지 않습니다 — Docker Desktop 을 '
-                           f'최신으로 올리고, Windows 는 PowerShell 에서 wsl --update 로 WSL 2 커널을 올린 뒤 시작 파일을 다시 실행하세요(setpriv 종료 {done.returncode}: {detail})')
+        raise RuntimeError('이 PC의 커널이 AI 실행 격리(Landlock 파일 규칙)를 걸지 못해 AI 워커를 켜지 않습니다 — Docker Desktop을 '
+                           f'최신으로 올리고, Windows는 PowerShell에서 wsl --update로 WSL 2 커널을 올린 뒤 시작 파일을 다시 실행하세요(setpriv 종료 {done.returncode}: {detail})')
     # 규칙이 실제로 무는지: /usr 만 허락하고 /etc 의 보통 파일을 읽으면 거절돼야 한다(/etc/os-release 는 /usr 로 가는 링크라 쓰지 않는다)
     if under_rule('/usr/bin/cat', '/etc/passwd').returncode == 0:
         raise RuntimeError('AI 실행 격리(Landlock)를 걸었는데 허락하지 않은 파일이 읽혔습니다 — 이 커널에서는 격리가 실제로 걸리지 않아 '

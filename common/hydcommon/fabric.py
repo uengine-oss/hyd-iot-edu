@@ -63,7 +63,7 @@ def inputs_query() -> str:
     try:
         return path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        raise RuntimeError(f"판단 입력 질의 템플릿이 없습니다: {path} (KG_TEMPLATES — 이미지에 it/neo4j/templates 를 넣는다)") from None
+        raise RuntimeError(f"판단 입력 질의 템플릿이 없습니다: {path} (KG_TEMPLATES — 이미지에 it/neo4j/templates를 넣는다)") from None
 
 
 # 교차 조회의 기준값 = 그 조회가 이름으로 가리킨 이상 패턴(code)이 그 입력(variable)에 건 상한. 전에는 그 입력을 > 로 검사하는 패턴 가운데 id 차례로

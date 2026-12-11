@@ -98,7 +98,7 @@ def register(app, *, runtime_factory, audit):
         """(부를 설정, 채운 비밀 값) — 비밀 값은 결과 · 오류 · 감사에서 지우는 데만 쓴다(mcp_secrets.redact)."""
         raw = servers_of(rt).get(name)
         if raw is None:
-            raise KeyError(f"MCP 서버 '{name}' 가 설정(tenants.mcp)에 없습니다")
+            raise KeyError(f"MCP 서버 '{name}'가 설정(tenants.mcp)에 없습니다")
         try:
             mcp_check.normalize(raw)
         except ValueError as e:

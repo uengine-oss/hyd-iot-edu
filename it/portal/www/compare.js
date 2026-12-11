@@ -46,8 +46,8 @@
   const WHAT = '스킬 문서는 뜻을 읽지 않습니다. 문서에 적힌 도구 이름만 찾아 적힌 차례대로 부르고, 나머지 절차 글은 계산에 쓰지 않습니다. 처리 건과 설비 명령은 만들지 않습니다.';
   // 이 시험의 범위와, 판단을 보류하는 것이 실패가 아니라는 것 — 시나리오 칸 아래와 보류 결론 아래에 같은 말로 적는다
   const HOLD = '이 시험은 그 설비의 지금 값으로 계산합니다. 그 설비에 지금 이상 값이 없으면 어느 구성이든 원인 진단을 보류합니다(실패가 아니라 판단하지 않은 것입니다).';
-  // 「일으킨 뒤 다시」는 그 설비 · 경보가 「유압 설비」 화면의 결함 단추로 일으킬 수 있는 것(서버의 fault — scenario_buttons.fault_scope)일 때만 맞는 말이다(2026-11-24 검토)
-  const HOLD_RETRY = ' 「유압 설비」 화면에서 그 이상을 일으킨 뒤 시험하면 판단까지 갑니다.';
+  // 「일으킨 뒤 다시」는 그 설비 · 경보가 결함 시뮬레이션 화면의 결함 단추로 일으킬 수 있는 것(서버의 fault — scenario_buttons.fault_scope)일 때만 맞는 말이다(2026-11-24 검토)
+  const HOLD_RETRY = ` 「${UI.t('nav.scenario')}」 화면에서 그 이상을 일으킨 뒤 시험하면 판단까지 갑니다.`;      // 화면 이름은 nav.scenario 한 곳(「유압 설비」는 메뉴 묶음 이름이다 — 2026-12-11)
   const injectable = t => { const f = faultUnit(); return !!f && f.asset === t.asset && f.pattern === t.pattern; };
   const scenarioOf = t => (S.opts?.scenarios || []).find(s => s.asset === t.asset && s.pattern === t.pattern);
   const scenarioLabel = t => scenarioOf(t)?.label || `${UI.name(t.pattern)} · ${t.asset}`;

@@ -104,8 +104,8 @@ class CourseAccess:
         except urllib.error.HTTPError as exc:
             detail = _detail(exc)
             if exc.code == 401:                      # 실행기 인증 거절(course_policy.require_worker) — 수업 경계가 아니라 연결 문제
-                raise RuntimeConnectionError(f'{what}{particle(what, "을")} 받지 못했습니다 — process 가 이 워커의 실행기 인증을 받지 않았습니다'
-                                             '(인증 파일이 process 의 것과 다릅니다). 시작.bat을 다시 실행하세요.') from None
+                raise RuntimeConnectionError(f'{what}{particle(what, "을")} 받지 못했습니다 — process가 이 워커의 실행기 인증을 받지 않았습니다'
+                                             '(인증 파일이 process의 것과 다릅니다). 시작.bat을 다시 실행하세요.') from None
             if exc.code == 403 and detail:          # process 가 학생 말로 쓴 거절: 장부(코드가 실린 것)와 수업 경계(문장만)
                 raise (ledger_denial(detail) or CourseDenied(detail)) from None
             raise RuntimeConnectionError(f'{what}{particle(what, "을")} 받지 못했습니다({exc.code}){" — " + detail if detail else ""}') from None

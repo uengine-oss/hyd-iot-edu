@@ -11,6 +11,7 @@ import json
 import re
 from typing import Any
 
+from hydcommon.process_contracts import DECISION_SUMMARY
 from procsvc.engine import CONDITION_MARK, INPUT_MARK, query_parts
 
 def build(row: dict[str, Any], extras: dict[str, Any], *, workdir: str) -> str:
@@ -40,7 +41,7 @@ def build(row: dict[str, Any], extras: dict[str, Any], *, workdir: str) -> str:
     if feedback:
         sections.append("## 이전 결과에 대한 피드백\n" f"{feedback}\n\n" "이 피드백을 반영해 결과를 수정하세요. 같은 결과를 반복하지 마세요.")
     sections.append("## 작업 공간\n" f"작업 디렉터리는 `{workdir}` 입니다. 산출 파일은 이 디렉터리 안에 만드세요. 이 디렉터리 밖에는 쓰지 마세요. "
-                    "온톨로지 스키마 설명은 `context/schema_prompt.md` 에 있습니다.")
+                    "온톨로지 스키마 설명은 `context/schema_prompt.md`에 있습니다.")
     sections.append(FILE_READ_RULE)
     sections.append(output_contract(extras.get("form_fields")))
     from procsvc.result_correction import instructions
@@ -52,7 +53,8 @@ def build(row: dict[str, Any], extras: dict[str, Any], *, workdir: str) -> str:
                         '구매는 실제 ERP 부족부품 번호로 purchase_context와 evaluate_purchase를 조회하며 고장 원인·고장 유형을 만들어 넣지 마세요. '
                         '어느 판단 등록 도구든 호출 시 process_scope에 아래 객체를 그대로 전달하세요. '
                         '두 도구는 승인 대기 카드 등록만 하며 설비 명령·발주·입고를 실행하지 않습니다. '
-                        '이 작업의 새 판단 ID만 출력하며 이전 작업/세대의 판단을 재사용하지 마세요.\n'
+                        '이 작업의 새 판단 ID만 출력하며 이전 작업/세대의 판단을 재사용하지 마세요. '
+                        f'결과의 decision은 {DECISION_SUMMARY}.\n'
                         + json.dumps(extras.get('process_scope') or {}, ensure_ascii=False))
     sections.append("## 담당자에게 업무 정보 질문\n"
                     "필수 업무 정보가 없고 연결된 조회 도구로도 확인할 수 없으면 값을 지어내지 마세요. "
@@ -85,7 +87,7 @@ HUMAN_QUESTION_SCOPE = ("담당자에게 묻는 것은 그 정보가 담당자�
 PREVIOUS_RESULT_FILE = "context/previous-result.json"
 
 FILE_READ_RULE = ("## 작업 파일 읽기\n작업 파일과 등록 스킬은 BOM 없는 UTF-8 원문입니다. "
-                  "입력 데이터는 위 지시사항의 [InputData] 에 있습니다. 작업 기록이 더 필요하면 기본 Read 도구로 context/task.json 의 필요한 부분을 "
+                  "입력 데이터는 위 지시사항의 [InputData]에 있습니다. 작업 기록이 더 필요하면 기본 Read 도구로 context/task.json의 필요한 부분을 "
                   f"읽고, 이 작업이 앞서 낸 결과는 있을 때만 {PREVIOUS_RESULT_FILE} 에 있습니다. "
                   "결과 파일은 기본 Write 도구로 UTF-8 JSON을 쓰세요. Bash·PowerShell·Python 실행을 요구하지 마세요. "
                   "깨진 문자열을 추측해 복원하거나 원본 파일에 BOM을 붙여 고치지 마세요.")

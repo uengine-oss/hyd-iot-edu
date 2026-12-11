@@ -75,3 +75,42 @@ def validate_output(form, output):
     if {'decision', 'decision_id'} <= keys:
         from .decision_time import validate_explanation
         validate_explanation(output)
+        validate_decision_summary(output.get('decision'))
+
+
+#: 판단을 등록하는 단계(decision · decision_id 칸)가 결과에 적는 판단 요약의 꼴 — 워커 지시(agent-worker prompt.py)와 아래 검사가 같은 글을 쓴다.
+#: 화면은 이 요약의 추천 · 후보 순위 · 점수로 그 단계가 등록한 판(처음 판 · 다시 평가한 판)을 고른다(portal ui.js UI.recordedDecision).
+DECISION_SUMMARY = ('{"recommended": "추천안의 조치 후보 id", "explanation": "설명", '
+                    '"order": [{"id": "조치 후보 id", "rank": 1, "score": 3.38}, …]} — order는 판단 등록 도구가 돌려준 options의 id · rank · score를 '
+                    '순위대로 옮겨 적은 객체 목록입니다(점수가 없는 후보는 score를 null로)')
+
+
+def validate_decision_summary(decision):
+    """판단 요약의 추천 · 순위 칸. 2026-12-10 수업 스택에서 AI 가 order 를 카드 id 글자 목록(["skill:sop-cool-11", …])으로 내 검사를 통과했고,
+    화면은 그 요약을 등록한 판단과 맞춰 보지 못해 처리 건 단계 상세의 「가져온 데이터」 · 「비교한 대안」이 「판단 기록을 읽지 못했습니다 — 이유 모름」이
+    됐다. 꼴이 틀리면 고칠 방법과 함께 거절한다 — 워커는 같은 세션에 교정을 요청하고(runner format_correction), 엔진은 받지 않는다.
+    order 가 없는 요약(추천만 적음)은 받는다: 그때 화면은 추천으로만 판을 고른다."""
+    if not isinstance(decision, dict):
+        return
+    def bad(what):
+        raise ValueError(f'decision.{what} — decision은 {DECISION_SUMMARY}.')
+    recommended = decision.get('recommended')
+    if recommended is not None and (not isinstance(recommended, str) or not recommended.strip()):
+        bad(f'recommended는 추천안의 조치 후보 id 글이거나(추천할 후보가 없으면) null이어야 합니다(받은 값: {recommended!r})')
+    order = decision.get('order')
+    if order is None:
+        return
+    if not isinstance(order, list):
+        bad(f'order는 목록이어야 합니다(받은 값: {order!r:.80})')
+    ids, ranks = [], []
+    for i, item in enumerate(order):
+        ok = (isinstance(item, dict) and isinstance(item.get('id'), str) and item['id'].strip()
+              and type(item.get('rank')) is int and item['rank'] >= 1
+              and (item.get('score') is None or (type(item['score']) in (int, float) and math.isfinite(item['score']))))
+        if not ok:
+            bad(f'order[{i}]는 {{"id": 조치 후보 id, "rank": 1 이상의 정수, "score": 숫자 또는 null}} 객체여야 합니다(받은 값: {item!r:.80})')
+        ids.append(item['id']); ranks.append(item['rank'])
+    if len(set(ids)) != len(ids) or len(set(ranks)) != len(ranks):
+        bad('order의 조치 후보 id · rank가 겹칩니다 — 후보마다 한 번씩, 순위대로 적으세요')
+    if recommended is not None and order and recommended not in ids:
+        bad(f'recommended({recommended})가 order에 없습니다 — 추천안의 후보도 order에 순위와 함께 적으세요')

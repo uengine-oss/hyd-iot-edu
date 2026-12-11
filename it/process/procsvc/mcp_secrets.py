@@ -132,7 +132,7 @@ def missing_reason(name: str | None, missing: list[str]) -> str:
 class PgSecretStore:
     """public.mcp_secrets (migration 20261009000050). 표가 없으면 모든 동작이 503 사유로 멈춘다 — 표가 없는 것을
     '값이 없음'(빈 dict · 0건)으로 보이면 강사는 값을 넣으라는 엉뚱한 안내만 받는다."""
-    MISSING = "비밀 값 표(public.mcp_secrets)가 없습니다 — it/supabase/migrations/20261009000050_mcp_secrets.sql 을 적용하세요"
+    MISSING = "비밀 값 표(public.mcp_secrets)가 없습니다 — it/supabase/migrations/20261009000050_mcp_secrets.sql을 적용하세요"
 
     def __init__(self, repo):
         self.repo = repo
@@ -259,7 +259,7 @@ def remove(repo, tenant_id: str, key: str) -> dict:
     if not valid_key(key):
         raise SecretError(422, "key: 대문자 · 숫자 · 밑줄(_) 64자 이내, 첫 글자는 대문자여야 합니다 (예: GOOGLE_TOKEN)")
     if not store_for(repo).delete(tenant_id, key):
-        raise SecretError(404, f"비밀 값 '{key}' 가 없습니다")
+        raise SecretError(404, f"비밀 값 '{key}'가 없습니다")
     return {"key": key, "deleted": True}
 
 

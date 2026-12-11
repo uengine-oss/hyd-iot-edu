@@ -46,7 +46,7 @@ UNSUPPORTED = {
     "inclusiveGateway": "포함 분기(inclusive)는 실행하지 않습니다 — 배타(X) 또는 병렬(+) 분기를 쓰세요",
     "eventBasedGateway": "이벤트 기반 분기는 실행하지 않습니다",
     "complexGateway": "복합 분기는 실행하지 않습니다",
-    "intermediateCatchEvent": "중간 이벤트는 실행하지 않습니다 — 기다림은 task 의 경계 타이머로 그리세요",
+    "intermediateCatchEvent": "중간 이벤트는 실행하지 않습니다 — 기다림은 task의 경계 타이머로 그리세요",
     "intermediateThrowEvent": "중간 이벤트는 실행하지 않습니다",
 }
 IGNORED = {"laneSet", "textAnnotation", "association", "group", "dataObject", "dataObjectReference", "dataStoreReference",
@@ -123,23 +123,23 @@ def _label(item: dict) -> str:
 # ---------------------------------------------------------------- 1. 읽기
 def parse_bpmn(xml_text: str) -> dict:
     if not isinstance(xml_text, str) or not xml_text.strip():
-        raise BpmnError("빈 파일입니다 — bpmn.io 의 'Download BPMN diagram'으로 받은 .bpmn 파일을 고르세요")
+        raise BpmnError("빈 파일입니다 — bpmn.io의 'Download BPMN diagram'으로 받은 .bpmn 파일을 고르세요")
     if len(xml_text) > TEXT_MAX:
         raise BpmnError(f"흐름 그림(.bpmn)은 {TEXT_MAX:,}자 이하여야 합니다(지금 {len(xml_text):,}자)")
     upper = xml_text.upper()
     # 파일 어디에 있든(P5-15 — 앞부분만 보면 긴 주석 뒤의 DOCTYPE 이 지나갔다). 이 검사가 흐름 XML 을 읽는 모든 길(가져오기 · 출발본 · 수업 판정)의 하나다
     if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
-        raise BpmnError("DOCTYPE · ENTITY 선언이 있는 XML 은 읽지 않습니다 (bpmn.io 파일에는 없습니다)")
+        raise BpmnError("DOCTYPE · ENTITY 선언이 있는 XML은 읽지 않습니다 (bpmn.io 파일에는 없습니다)")
     try:
         root = ET.fromstring(xml_text)
     except ET.ParseError as e:
         line, col = getattr(e, "position", (None, None))
         # 파서 원문(영문 'unclosed token …')은 학생이 읽을 글이 아니다 — 위치와 할 일만 말한다(2026-10-25 수업 한 바퀴)
-        raise BpmnError(f"XML 을 읽을 수 없습니다 ({line}행 {col}열) — 태그가 닫히지 않았거나 파일이 잘렸습니다. bpmn.io 에서 [Download BPMN diagram]으로 다시 받아 가져오세요") from e
+        raise BpmnError(f"XML을 읽을 수 없습니다 ({line}행 {col}열) — 태그가 닫히지 않았거나 파일이 잘렸습니다. bpmn.io에서 [Download BPMN diagram]으로 다시 받아 가져오세요") from e
     ns, tag = _local(root.tag)
     if ns != BPMN_NS or tag != "definitions":
         # 학생 문장 — XML 요소 이름(bpmn:definitions)을 보이지 않고 할 일을 말한다(한바퀴3 13 실습)
-        raise BpmnError("BPMN 2.0 흐름 그림 파일이 아닙니다 — bpmn.io 에서 [Download BPMN diagram]으로 받은 .bpmn 파일을 고르세요")
+        raise BpmnError("BPMN 2.0 흐름 그림 파일이 아닙니다 — bpmn.io에서 [Download BPMN diagram]으로 받은 .bpmn 파일을 고르세요")
     processes = [p for p in root.findall(f"{{{BPMN_NS}}}process")]
     with_nodes = [p for p in processes if any(_local(c.tag)[1] not in IGNORED for c in p)]
     names = {}
@@ -160,7 +160,7 @@ def parse_bpmn(xml_text: str) -> dict:
         nid = el.get("id")
         item = {"id": nid or "", "name": _name(el), "kind": kind}
         if not nid:
-            out["problems"].append(problem(item, "id", "id 가 없는 요소입니다"))
+            out["problems"].append(problem(item, "id", "id가 없는 요소입니다"))
             return None
         if nid in seen:
             out["problems"].append(problem(item, "id", f"id {nid} 가 두 번 쓰였습니다"))
@@ -354,9 +354,9 @@ def catalog(base: dict, users: list[dict] | None = None, *, include_handover=Tru
                           outputs=outs, tool="formHandler:decide", form_id="decide", form={"fields_json": fields},
                           contract=contract, group="general",
                           help="경보 하나에 에이전트 task 하나: 진단 · 후보 · 규정 · 순위를 한 번에 하고 카드(추천 1장 + 지는 대안)를 냅니다. "
-                               "결과는 담당자 승인 task 가 받습니다. 지시문을 시나리오에 맞게 바꿀 수 있습니다."))
+                               "결과는 담당자 승인 task가 받습니다. 지시문을 시나리오에 맞게 바꿀 수 있습니다."))
     general = [{"key": "human", "group": "general", "name": "사람 task", "kind": "human",
-                "help": "담당 역할 · 폼 칸을 정합니다. 폼 칸이 이 task 가 내는 값입니다."},
+                "help": "담당 역할 · 폼 칸을 정합니다. 폼 칸이 이 task가 내는 값입니다."},
                {"key": "agent", "group": "general", "name": "에이전트 task", "kind": "agent",
                 "help": "맡길 에이전트 · 지시문 · 결과 값 이름을 정합니다. 승인 전 에이전트는 조회 · 계산 · 보고서만 합니다."},
                deepcopy(approval_part.PART)]                  # 캡스톤 G1: 에이전트가 낸 안 중 하나를 고르고 승인 · 반려
@@ -660,7 +660,7 @@ def plant_only_problems(activities: list[dict], nodes: dict, alert_policy: dict 
                                               f"{engine.PLANT_ONLY_INSTEAD}"))
         elif kind == "human" and start_form is not None and not fixed:
             out.append(problem(where, "part", f"{engine.plant_only_words(tool)} — 사람 입력으로 시작하는 이 흐름은 시작할 때 적는 설비(asset)가 "
-                                              "가상 설비로 정해져 있지 않아 내 설비로도 시작됩니다. 가상 설비의 흐름이면 시작 칸 asset 을 "
+                                              "가상 설비로 정해져 있지 않아 내 설비로도 시작됩니다. 가상 설비의 흐름이면 시작 칸 asset을 "
                                               f"{' · '.join(ASSETS)} 중에서 고르는 칸(select)으로 두세요. {engine.PLANT_ONLY_INSTEAD}"))
         elif blind and tool == "incident:reobserve":
             out.append(problem(where, "part", f"효과 확인은 가상 설비 시계열의 회복 기준 값으로 회복을 잽니다 — 이 흐름을 여는 경보 "
@@ -796,7 +796,7 @@ def check(parsed: dict, mapping: dict, ctx: dict) -> dict:
                 tools = agent_tools.get(m["agent"]) or []
                 if p["key"] == "task:decide" and tools and DECISION_SERVER not in tools:
                     problems.append(problem(t, "agent", f"에이전트 {m['agent']} 는 판단 엔진({DECISION_SERVER})에 연결되어 있지 않습니다 — "
-                                                        f"판단 · 제안은 evaluate_cards · submit_decision 을 부릅니다. 에이전트 구성의 도구에 "
+                                                        f"판단 · 제안은 evaluate_cards · submit_decision을 부릅니다. 에이전트 구성의 도구에 "
                                                         f"{DECISION_SERVER}를 더하거나 다른 에이전트를 고르세요(지금 도구: {', '.join(tools)})")); continue
                 a["agent"] = m["agent"]
             if p["form_id"]:

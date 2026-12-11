@@ -300,7 +300,7 @@
     return head(f.id ? '스킬 고치기' : '스킬 만들기', 'SKILL.md 한 장이 에이전트의 작업 요령입니다. 붙은 에이전트가 실행될 때 작업 폴더에 이 문서가 들어갑니다.') +
       `<form data-ag-form class="panel-sec ag-form">` +
       UI.section('스킬', UI.field({ label: '폴더 이름', required: true, input: `<input data-f="skill_name" class="input mono" maxlength="64" value="${esc(d.skill_name)}" ${f.id ? 'disabled' : ''} placeholder="예: cooler-check">`,
-        hint: '영문 소문자 · 숫자 · 하이픈. 문서 머리의 name 과 같아야 합니다' }) +
+        hint: '영문 소문자 · 숫자 · 하이픈. 문서 머리의 name과 같아야 합니다' }) +
         UI.field({ label: '설명 한 줄', input: `<input data-f="description" maxlength="300" value="${esc(d.description)}">`, hint: '비우면 문서 머리의 description 이나 첫 제목을 씁니다' }) +
         UI.field({ label: 'SKILL.md', required: true, cls: 'ag-wide', input: `<textarea data-f="content" class="textarea mono" rows="14" spellcheck="false">${esc(d.content)}</textarea>` })) +
       formActions(f) + `</form>`;

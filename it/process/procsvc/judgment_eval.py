@@ -109,7 +109,7 @@ def validate_item(item: dict) -> dict:
         raise ValueError('빠져야 할 조치에 같은 조치가 두 번 있습니다')
     req = item.get('required_evidence')
     if not isinstance(req, list) or not req or any(not isinstance(r, str) or not r.strip() for r in req):
-        raise ValueError('근거에 있어야 할 지식 id 를 하나 이상 적으세요')
+        raise ValueError('근거에 있어야 할 지식을 하나 이상 고르세요')
     out['required_evidence'] = list(dict.fromkeys(r.strip() for r in req))
     out['note'] = str(item.get('note') or '')[:500]
     return out
@@ -308,7 +308,7 @@ def summarize(results: list[dict]) -> dict:
 
 def new_run(*, path: str, by: str, repeats: int, knowledge: dict, results: list[dict], note: str | None = None) -> dict:
     if path not in PATHS:
-        raise ValueError(f"path 는 {' | '.join(PATHS)} 중 하나입니다")
+        raise ValueError(f"path는 {' | '.join(PATHS)} 중 하나입니다")
     if not isinstance(by, str) or not by.strip():
         raise ValueError('누가 실행했는지(by)가 필요합니다')
     rid = 'EVAL-' + datetime.now(timezone.utc).strftime('%m%d-%H%M%S') + '-' + uuid4().hex[:4]
@@ -493,7 +493,9 @@ def instance_candidate(inst: dict, decision_lookup, shown=FACT_KEYS) -> dict | N
             # 정답표 항목과 견줄 판단 때 사실 전부(한 값인 것) — 화면에 보이는 facts 는 정답표 화면의 칸에 있는 것뿐이라 그것으로 견주면
             # 칸 밖의 사실을 적은 항목이 사실값이 다른 처리 건에도 맞았다(탐사 N6). 후보 목록 응답에서는 뺀다(eval_api.candidates)
             'judged_facts': {k: v for k, v in (d.get('facts') or {}).items() if v is None or isinstance(v, (str, int, float, bool))},
-            'chosen_skill': vars_.get('chosen_skill')}
+            # 채점하는 것은 AI 에이전트가 낸 추천(판단 기록 recommended)이고, 사람이 승인 때 고른 안(chosen_skill)은 따로 보인다 — 후보 표가 사람이 고른 안을
+            # 「AI 에이전트의 판단」 칸에 보여, 다른 안을 고른 건은 AI 가 그 안을 낸 것처럼 · 반려한 건은 추천이 없는 것처럼 읽혔다(2026-12-11 8회차 포털 B)
+            'recommended': d.get('recommended'), 'chosen_skill': vars_.get('chosen_skill')}
 
 
 def match_item(items: list[dict], candidate: dict, choices: dict = FACT_CHOICES) -> dict:
@@ -526,7 +528,7 @@ def worker_judgement(candidate: dict, decision: dict | None) -> dict:
     인용) → 채점 입력. 판단 레코드가 없으면 판단 없음으로 본다. 센서 진단으로 정한 원인인데 판단 기록에 진단이 없으면(진단을 판단 기록에 싣기
     전에 등록된 판단) 근거를 채점할 재료가 없다고 말하고 채점하지 않는다 — 에이전트가 옮겨 적은 가이드 카드로 메우지 않는다."""
     if not decision:
-        return withheld(f"판단 {candidate.get('decision_id')} 을 process 에서 찾지 못했습니다", status='EMPTY')
+        return withheld(f"판단 {candidate.get('decision_id')} 을 process에서 찾지 못했습니다", status='EMPTY')
     origin = decision.get('origin') or {}
     dx = origin.get('diagnosis') if isinstance(origin.get('diagnosis'), dict) else None
     if origin.get('cause_route') == DIAGNOSIS_ROUTE and dx is None:

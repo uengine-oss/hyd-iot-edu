@@ -92,7 +92,7 @@
     return out;
   }
   // 이 안에 걸린 주의(감점 · 경고 규칙의 글) — 승인 카드는 까닭 줄 끝에, 진행 상황의 AI 결론은 근거 줄 하나로 따로 보인다
-  function cautions(o) { return [...(o.penalties || []), ...(o.warnings || [])].map(v => UI.idText(v.annotation || v.message || v.name || v.rule || '')).filter(Boolean); }
+  function cautions(o) { return [...(o.penalties || []), ...(o.warnings || [])].map(v => UI.ruleText(v)).filter(Boolean); }
 
   // 핵심 근거: 지식 그래프 경로 하나(조치 → … → 지표) + 출처 절(매뉴얼 · 규칙 근거)
   function evidence(o) {
@@ -128,7 +128,7 @@
     const explanation = d.explanation;
     const out = !o.feasible;
     const said = UI.idText(sentenceAbout(explanation, o.name).replace(/^\s*\d+순위\s*/, ''));
-    const why = out && (o.violations || [])[0] ? `제외 — ${e(UI.idText(o.violations[0].annotation || o.violations[0].message || o.violations[0].rule || ''))}`
+    const why = out && (o.violations || [])[0] ? `제외 — ${e(UI.ruleText(o.violations[0]))}`
       : e(partDiff(o, rec, d.options) || (rec && Number.isFinite(+o.score) && Number.isFinite(+rec.score) ? `추천안보다 점수가 ${num(rec.score - o.score)} 낮습니다` : ''));
     const pick = pending && o.feasible && !UI.executionBlocked(o,d) ? `<label class="ap-switch"><input type="radio" name="hopt" value="${e(o.id)}" ${o.id === chosenId ? 'checked' : ''}> 이 안으로 변경</label>` : '';
     return `<li class="ap-lost"${out ? ' data-out' : ''}><div class="ap-lost-head"><b>${e(UI.idText(o.name))}</b>${out ? UI.chipText(UI.t('chip.excluded'), 'danger') : `<span class="muted num">${e(scoreText(o))}</span>`}${pick}</div>${UI.evaluationHtml(o,d)}${window.hydWords?.purchaseContextHtml(o,d) || ''}${window.hydWords?.maintenanceHtml(o) || ''}${why ? `<p>${why}</p>` : ''}${said && !out ? `<p class="muted">${e(said)}</p>` : ''}</li>`;
@@ -136,14 +136,14 @@
 
   /* d: 판단 결과 { options, recommended, explanation }, chosenId: 지금 승인할 안, opt: { pending, adjust(html), extra(html) } */
   // 추천이 없고 모든 안이 제외됐을 때: 제외된 안을 「1순위」로 띄우지 않고, 추천할 안이 없다는 것과 안마다 제외 사유를 보인다
-  const excludedWhy = o => (o.violations || []).map(v => UI.idText(v.annotation || v.message || v.rule || '')).filter(Boolean);
+  const excludedWhy = o => (o.violations || []).map(v => UI.ruleText(v)).filter(Boolean);
   /* 모든 안이 제외됐을 때의 까닭을 화면 말로: 안마다의 첫 사유(다른 값을 몰라서 따라 걸린 규칙 — unknown 이 붙은 것 — 은 뺀다)에서
      운영자에게 하는 말(「— … 확인하고 다시 판단하세요」)과 내부 이름 괄호(「(forecast_ts1)」)를 떼어 낸 문장. 모든 안의 까닭이 같으면 same = true 로 한 번만 말한다.
      받은 원문은 noneHtml 의 접기 안에 그대로 있다 */
   function noneSummary(d) {
     const opts = d.options || [];
     const plain = t => UI.idText(String(t || '')).split(' — ')[0].replace(/\s*\([a-z][a-z0-9_]*(?:,\s*[a-z][a-z0-9_]*)*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.:]+$/, '');
-    const main = o => { const vs = o.violations || []; const own = vs.filter(v => !(v.unknown || []).length); return [...new Set((own.length ? own : vs).map(v => plain(v.annotation || v.message || '')).filter(Boolean))]; };
+    const main = o => { const vs = o.violations || []; const own = vs.filter(v => !(v.unknown || []).length); return [...new Set((own.length ? own : vs).map(v => plain(UI.ruleText(v))).filter(Boolean))]; };
     const per = opts.map(o => ({ name: UI.idText(o.name || o.id), reasons: main(o) }));
     const key = r => r.reasons.join('|');
     const same = per.length > 0 && !!per[0].reasons.length && per.every(r => key(r) === key(per[0]));
@@ -262,7 +262,7 @@
       if (seen.has(String(o[key]))) { problems.push(`'${key}' 값 ${o[key]} 이(가) 두 번 있습니다`); usable = false; }
       seen.add(String(o[key]));
       if (typeof o.reason !== 'string' || !o.reason.trim()) problems.push(`${n}번째 안(${o[key]})에 이유 칸 'reason' 이(가) 없습니다`);
-      if (!Number.isFinite(o.score)) problems.push(`${n}번째 안(${o[key]})의 점수 칸 'score' 가 숫자가 아닙니다`);
+      if (!Number.isFinite(o.score)) problems.push(`${n}번째 안(${o[key]})의 점수 칸 'score'가 숫자가 아닙니다`);
     });
     let rec = null;
     if (cfg.recommended) {
@@ -280,8 +280,8 @@
       v.forEach((x, i) => { const why = ok(x); if (why) problems.push(`${what} ${i + 1}번째: ${why}`); });
       return v.filter(x => !ok(x));
     };
-    const losers = listOf('losers', x => !isObj(x) || x[key] == null ? `구분 칸 '${key}' 이(가) 없습니다` : typeof x.why !== 'string' || !x.why.trim() ? `진 이유 칸 'why' 가 없습니다` : '', '지는 안');
-    const docs = listOf('docs', x => !isObj(x) || typeof x.title !== 'string' ? `제목 칸 'title' 이(가) 없습니다` : !/^https?:\/\//.test(String(x.link || '')) ? `링크 칸 'link' 가 http(s) 주소가 아닙니다` : '', '근거 자료');
+    const losers = listOf('losers', x => !isObj(x) || x[key] == null ? `구분 칸 '${key}' 이(가) 없습니다` : typeof x.why !== 'string' || !x.why.trim() ? `진 이유 칸 'why'가 없습니다` : '', '지는 안');
+    const docs = listOf('docs', x => !isObj(x) || typeof x.title !== 'string' ? `제목 칸 'title' 이(가) 없습니다` : !/^https?:\/\//.test(String(x.link || '')) ? `링크 칸 'link'가 http(s) 주소가 아닙니다` : '', '근거 자료');
     return { key, options: list.filter(isObj), usable, rec, losers, docs, problems, raw };
   }
 

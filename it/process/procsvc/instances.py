@@ -109,7 +109,7 @@ class StepNeedsPerson(ValueError):
 def _unwired(name: str):
     """연결하지 않은 훅 — 부르면 어느 훅인지 말하며 실패한다(G5b-05: 전에는 무해한 기본값이 운영 조립의 빠진 연결을 조용히 성공으로 덮었다)."""
     def call(*args, **kwargs):
-        raise RuntimeError(f"처리 건 런타임의 '{name}' 연결이 없습니다 — instance_mode._hooks 가 채워야 합니다")
+        raise RuntimeError(f"처리 건 런타임의 '{name}' 연결이 없습니다 — instance_mode._hooks가 채워야 합니다")
     call.__name__ = name
     return call
 
@@ -401,9 +401,9 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         try:
             size = len(json.dumps(values, ensure_ascii=False))
         except (TypeError, ValueError) as e:
-            raise ValueError(f'시작 값을 JSON 으로 쓸 수 없습니다: {e}') from e
+            raise ValueError(f'시작 값을 JSON으로 쓸 수 없습니다: {e}') from e
         if size > MAX_START_VALUES_CHARS:
-            raise ValueError(f'시작 값이 너무 큽니다({size:,}자 — 한도 {MAX_START_VALUES_CHARS:,}자). 큰 문서는 문서 넣기로 넣고 그 id 를 주세요')
+            raise ValueError(f'시작 값이 너무 큽니다({size:,}자 — 한도 {MAX_START_VALUES_CHARS:,}자). 큰 문서는 문서 넣기로 넣고 그 id를 주세요')
         protected=(PROTECTED_OUTPUTS | {'decision_id','_runtime_coalescing'}).intersection(values)
         if is_handover:
             handover.validate_start(values)
@@ -549,7 +549,7 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
             raise ValueError(f"{self._flow_name(def_id)}의 판본 {version}{particle(version, '은')} 이미 운영 판본입니다")
         if not class_flow and any(h['id'] == def_id and h.get('class_flow') for h in self.repo.deployed_heads(self.tenant_id)):
             # 표시 없이 바꾸면 수업 흐름이 학생 흐름이 되어 [기준 흐름으로 되돌리기]가 내린다(2026-10-25 학생 행위 점검)
-            raise ValueError(f'{self._flow_name(def_id)}{particle(self._flow_name(def_id), "은")} 기본 제공 흐름이라 판본을 바꿀 수 없습니다. 고친 흐름은 다른 흐름 id 로 가져와 배포하세요')
+            raise ValueError(f'{self._flow_name(def_id)}{particle(self._flow_name(def_id), "은")} 기본 제공 흐름이라 판본을 바꿀 수 없습니다. 고친 흐름은 다른 흐름 id로 가져와 배포하세요')
         record = self.repo.record_deployment(def_id, version, self.tenant_id, action=action, actor=by.strip(), reason=reason.strip(),
                                              class_flow=bool(class_flow))
         self.hooks.audit('-', by.strip(), {'deploy': 'DEFINITION_DEPLOYED', 'rollback': 'DEFINITION_ROLLED_BACK',
@@ -1311,7 +1311,7 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         if not wi.get('agent_mode') or not wi.get('agent_orch'):
             raise PermissionError('에이전트 작업만 실행 취소할 수 있습니다')
         if not (wi['status'] == 'IN_PROGRESS' and wi.get('draft_status') == 'STARTED' and wi.get('consumer')):
-            raise ValueError('AI 가 지금 실행 중인 단계만 취소할 수 있습니다 — 이 단계는 실행 중이 아닙니다')
+            raise ValueError('AI가 지금 실행 중인 단계만 취소할 수 있습니다 — 이 단계는 실행 중이 아닙니다')
         now = self._now(now)
         wi.update(draft_status='CANCELLED', log=(wi.get('log') or '') + f'[Cancel requested by {person}] {reason.strip()[:300]}; ')
         self.repo.update_workitem(wi)
@@ -2245,7 +2245,7 @@ def resend_role(values: dict, approvals) -> str | None:
 
 
 STUCK_ACTIONS = {'deferred': ['reassess', 'close'], 'failed': ['rework', 'close'], 'cancelled': ['rework', 'close'], 'pending': ['rework', 'close']}
-STUCK_LABELS = {'deferred': 'AI 가 판단을 보류함', 'failed': 'AI 실행이 실패함', 'cancelled': 'AI 실행을 취소함', 'pending': '단계가 멈춤'}
+STUCK_LABELS = {'deferred': 'AI가 판단을 보류함', 'failed': 'AI 실행이 실패함', 'cancelled': 'AI 실행을 취소함', 'pending': '단계가 멈춤'}
 
 
 def attention(inst: dict, items: list[dict], approvals: list[dict] = (), events: list[dict] = ()) -> dict | None:
@@ -2312,7 +2312,7 @@ def validate_candidates(form, inst, output) -> None:
     A8, HYD-02 펌프 누설 — 진짜 까닭은 그 고장 유형의 조치 방법 지식이 없음). 교정 루프로 돌려보내 판단 엔진의 까닭으로 보류하게 한다."""
     candidates = (output or {}).get('candidates')
     if not isinstance(candidates, list):
-        raise ValueError('조치 후보(candidates)는 조치 방법(스킬) id 의 목록이어야 합니다')
+        raise ValueError('조치 후보(candidates)는 조치 방법(스킬) id의 목록이어야 합니다')
     if not candidates:
         raise ValueError(NO_CANDIDATES)
     bad = [c for c in candidates if not isinstance(c, str) or not c.strip()]
@@ -2361,7 +2361,7 @@ def cause_correction(decision: dict, gaps: list[tuple]) -> str:
     wrong = "; ".join(f"{label} {_cause_text(have)} — 판단은 {want}" for _, label, have, want in gaps)
     write = ", ".join(f"{key} = {want}" for key, _, _, want in gaps)
     return (f"결과의 원인이 이 단계가 등록한 판단 {decision.get('id')}의 원인과 다릅니다({wrong}) — 판단을 다시 등록하지 말고, 결과에 그 판단의 "
-            f"값({write})을 그대로 적어 같은 decision_id 로 다시 제출하세요")
+            f"값({write})을 그대로 적어 같은 decision_id로 다시 제출하세요")
 
 
 def cause_changed(defn: engine.Definition, inst: dict, decision: dict, gaps: list[tuple]) -> StepNeedsPerson:
@@ -2381,7 +2381,7 @@ def cause_changed(defn: engine.Definition, inst: dict, decision: dict, gaps: lis
         then = (f"{step} 단계부터 [다시 수행]해 지금 값으로 원인을 다시 정하세요 — 이 단계만 다시 수행하면 같은 까닭으로 멈춥니다. "
                 "더 진행할 수 없으면 [닫기]로 닫으세요")
     else:
-        then = ("처리 건의 원인은 시작할 때 넣은 값이라(또는 정한 단계를 알 수 없어) 이 처리 건에서 다시 정할 단계가 없습니다 — [닫기]로 닫고 "
+        then = ("처리 건의 원인은 시작할 때 넣은 값이라(또는 정한 단계를 알 수 없어)이 처리 건에서 다시 정할 단계가 없습니다 — [닫기]로 닫고 "
                 "새 처리 건으로 다시 시작하세요")
     return StepNeedsPerson(reason, then)
 

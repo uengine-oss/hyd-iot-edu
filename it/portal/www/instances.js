@@ -105,7 +105,7 @@
         I.defAgents[k] = new Set((d.activities || []).filter(a => { const ep = a.agent || eps[a.role] || ''; return ep === 'sys:agent' || /^agent:/.test(ep) || a.orchestration === 'cliagents'; }).map(a => a.id));
         I.defTimers[k] = Object.fromEntries([...(d.events || []).filter(e => e.attachedTo).map(e => [e.id, e.attachedTo]), ...(d.activities || []).flatMap(a => (a.attachedEvents || []).map(e => [e, a.id]))]);
       }
-      catch (e) { loadErr = `흐름 정의 ${id} ${version}을(를) 읽지 못했습니다: ${e.message}`; }
+      catch (e) { loadErr = `흐름 정의 ${id} ${version}${window.hydWords.josa(String(version), '을/를')} 읽지 못했습니다: ${e.message}`; }
     }));
     // 담당 작업 목록을 못 읽으면 「지금 할 일이 없습니다」가 아니다 — 사유를 I.todoError 에 두고 지난 목록은 그대로 보인다
     let todoRows = [], todoError = '';

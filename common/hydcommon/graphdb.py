@@ -40,19 +40,19 @@ def settings(env=None):
     if joined is not None:
         name, sep, secret = joined.partition('/')
         if not sep or not name or not secret:
-            raise GraphSettingsError("NEO4J_AUTH 는 '사용자/비밀번호' 꼴이어야 합니다 — compose.yaml 의 그 서비스 environment 를 확인하세요")
+            raise GraphSettingsError("NEO4J_AUTH는 '사용자/비밀번호' 꼴이어야 합니다 — compose.yaml의 그 서비스 environment를 확인하세요")
         from_auth = (name, secret)
     from_pair = None
     if user is not None or password is not None:
         if user is None or password is None:
             missing = 'NEO4J_USERNAME' if user is None else 'NEO4J_PASSWORD'
-            raise GraphSettingsError(f'NEO4J_USERNAME 과 NEO4J_PASSWORD 는 함께 있어야 합니다 — {missing} 가 없습니다')
+            raise GraphSettingsError(f'NEO4J_USERNAME과 NEO4J_PASSWORD는 함께 있어야 합니다 — {missing} 가 없습니다')
         from_pair = (user, password)
     if from_auth and from_pair and from_auth != from_pair:
-        raise GraphSettingsError('NEO4J_AUTH 와 NEO4J_USERNAME · NEO4J_PASSWORD 가 서로 다릅니다 — 한 가지만 두세요')
+        raise GraphSettingsError('NEO4J_AUTH와 NEO4J_USERNAME · NEO4J_PASSWORD가 서로 다릅니다 — 한 가지만 두세요')
     auth = from_auth or from_pair
     if auth is None:
-        raise GraphSettingsError('Neo4j 인증이 없습니다 — NEO4J_AUTH(사용자/비밀번호) 또는 NEO4J_USERNAME · NEO4J_PASSWORD 를 주세요')
+        raise GraphSettingsError('Neo4j 인증이 없습니다 — NEO4J_AUTH(사용자/비밀번호) 또는 NEO4J_USERNAME · NEO4J_PASSWORD를 주세요')
     return uri, auth
 
 

@@ -142,7 +142,8 @@
       <td>${esc(num(c.prior))}</td><td>${c.score == null && c.probability == null ? `<span class="muted">미확인</span>` : esc(num(c.score != null ? c.score : c.probability))}</td>
       <td>${(c.evidence || []).map(condText).join('') || `<span class="muted">${esc(UI.t('inc.noEvidence'))}</span>`}</td></tr>`)) + (scored ? `<p class="muted">${esc(UI.t('td.causeFormula'))}</p>` : '');
   }
-  // decision.order: 내장 경로는 "1. 이름" 문자열, 실제 워커는 {id, name, rank, score, sopId, approver} 객체 목록 — 둘 다 읽기 쉬운 줄로
+  // decision.order: 판단 요약의 꼴은 {id, rank, score, …} 객체 목록이다(정본 common/hydcommon/process_contracts.DECISION_SUMMARY — 워커 · 엔진이 다른 꼴을 거절).
+  // 그 검사가 생기기 전(2026-12-11)에 받은 결과에는 카드 id 글자 목록이 있을 수 있어, 객체가 아닌 칸은 적힌 글 그대로 한 줄로 보인다
   function orderItem(x) {
     if (x && typeof x === 'object') {
       const approver = x.approver && typeof x.approver === 'object' ? x.approver.name || UI.who(x.approver.id) : x.approver ? (String(x.approver).match(/\(([^)]+)\)\s*$/) || [])[1] || UI.idText(String(x.approver)) : '';
@@ -156,15 +157,15 @@
       const opts = d.options || [];
       if (!opts.length && !d.recommended && !(d.order || []).length) return '';
       const list = opts.length ? `<ol class="td-list">${opts.map(o => `<li>${esc(optionName(o))} ${o.id === d.recommended ? UI.chipText(UI.t('chip.recommended'), 'accent') : ''}${o.id === d.chosen ? UI.chipText(UI.t('chip.chosen'), 'success') : ''}${o.feasible === false ? UI.chipText(UI.t('chip.excluded'), 'danger') : ''}${window.hydWords?.purchaseEconomics(o) ? `<span class="muted"> · ${esc(hydWords.purchaseCostLabel(o))}</span>` : o.score != null ? `<span class="muted"> · ${esc(UI.t('card.score'))} ${esc(num(o.score))}</span>` : ''}</li>`).join('')}</ol>`
-        : (d.order || []).length ? `<ol class="td-list">${d.order.map(o=>orderItem({...o,name:o.name || boundDecision(v)?.options?.find(x=>x.id===o.id)?.name})).join('')}</ol>` : '';
+        : (d.order || []).length ? `<ol class="td-list">${d.order.map(o=>orderItem(o && typeof o === 'object' ? {...o,name:o.name || boundDecision(v)?.options?.find(x=>x.id===o.id)?.name} : o)).join('')}</ol>` : '';
       return `<p class="muted">이 단계가 그때 낸 추천입니다. 나중에 승인에서 고른 안과는 다를 수 있습니다.</p>${d.explanation ? `<p>${esc(UI.idText(d.explanation))}</p>` : ''}${list}`;
     },
     // 원인 진단 결과 칸은 AI 에이전트가 진단 도구의 결과를 옮겨 적은 글이다 — 서버가 대조하지 않으므로 원인 후보 · 잰 값 표로 그리지 않는다. 표는 이 단계가
     // 등록한 판단의 서버 진단(판단 기록 origin.diagnosis — 판단 엔진이 등록할 때 다시 한 진단, 처리 건의 원인 진단과 같은 것)으로 그리고, 그 판단이 없는
     // 단계(판단을 등록하기 전 단계)는 그 사실만 말한다. AI 가 적은 글은 아래 원문 접기에 그대로 있다
     guide_card(g, v) {
-      const dx = boundDecision(v)?.origin?.diagnosis;
-      if (!dx || !Array.isArray(dx.causes)) return `<p class="muted">원인 후보와 잰 값은 판단 엔진이 판단을 등록할 때 다시 한 진단으로 보입니다 — 이 단계는 판단을 등록하지 않아, AI 에이전트가 적은 결과를 아래 원문으로만 둡니다.</p>`;
+      const d = boundDecision(v), dx = d?.origin?.diagnosis;
+      if (!dx || !Array.isArray(dx.causes)) return `<p class="muted">${esc(noDiagnosis(v, d))} AI 에이전트가 적은 결과는 아래 원문에 있습니다.</p>`;
       const fm = dx.failure_mode ? UI.name(dx.failure_mode) : '';
       return `${fm ? `<p><b>${esc(UI.t('var.failure_mode'))}</b> ${esc(UI.idText(fm))}</p>` : ''}<p><b>${esc(UI.t('inc.causes'))}</b></p>${causesTable(dx.causes, dx.top_cause)}`;
     },
@@ -219,7 +220,7 @@
     return table([UI.t('td.rank'), UI.t('td.card'), UI.t('td.causeScore'), UI.t('td.parts'), UI.t('td.verdict')], opts.map(o => {
       const parts = Object.entries(o.scoreParts || {}).map(([k, x]) => `<span class="td-part">${esc(scoreLabel(k))} <b>${esc(signed(x))}</b></span>`).join('');
       const verdict = [o.id === rec ? UI.chipText(UI.t('chip.recommended'), 'accent') : '', o.id === chosen ? UI.chipText(UI.t('chip.chosen'), 'success') : '',
-        o.feasible === false ? UI.chipText(UI.t('chip.excluded'), 'danger') + (o.violations && o.violations[0] ? ` <span class="muted">${esc(UI.idText(o.violations[0].annotation || ''))}</span>` : '') : ''].join(' ');
+        o.feasible === false ? UI.chipText(UI.t('chip.excluded'), 'danger') + (o.violations && o.violations[0] ? ` <span class="muted">${esc(UI.ruleText(o.violations[0]))}</span>` : '') : ''].join(' ');
       return `<tr${o.id === rec ? ' data-pick' : ''}><td>${o.feasible === false ? '–' : esc(o.rank ?? '–')}</td><td>${esc(optionName(o))}${window.hydWords?.maintenanceHtml(o) || ''}</td><td>${esc(num(o.score))}</td><td>${parts || '<span class="muted">–</span>'}</td><td>${verdict}</td></tr>`;
     }));
   }
@@ -227,7 +228,7 @@
     if (!d) return T.decErr ? `<p class="muted" data-tone="danger">${esc(UI.t('td.decFail'))}: ${esc(T.decErr)}</p>` : '';
     const rr = d.rankRule || {};
     const scope = d.origin?.cause_route === 'purchase-part' ? `<p><b>구매 대상 부품</b> ${esc(d.origin.part?.name || '부품 이름 기록 없음')}${d.origin.part?.partNo ? ` · ${esc(d.origin.part.partNo)}` : ''}</p>` : '';
-    return `${scope}${cardsTable(d.options || [], { rec: d.recommended, chosen: d.chosen })}${rr.annotation || rr.rule ? `<p class="muted">${esc(UI.t('td.rankRule'))}: ${esc(UI.idText(rr.annotation || rr.rule))}</p>` : ''}
+    return `${scope}${cardsTable(d.options || [], { rec: d.recommended, chosen: d.chosen })}${rr.annotation || rr.rule ? `<p class="muted">${esc(UI.t('td.rankRule'))}: ${esc(UI.ruleText(rr))}</p>` : ''}
       ${rr.rankingPolicy && rr.rankingPolicy.components ? UI.fold(esc(UI.t('td.formula')), Object.entries(rr.rankingPolicy.components).map(([k, expr]) => `<div>${esc(scoreLabel(k))}: <code>${esc(expr)}</code></div>`).join('')) : ''}${rawFold(d,'raw:bound-decision')}`;
   }
   const lastOf = (evs, pred) => { for (let i = evs.length - 1; i >= 0; i--) if (pred(evs[i])) return evs[i]; return null; };
@@ -505,6 +506,20 @@
     const id = recordedDecisionId(v,w,T.item);
     const recorded = w?.output?.decision || w?.draft?.decision;
     return UI.recordedDecision(T.dec,recorded,id);
+  }
+  // 원인 진단 표를 그리지 못한 까닭 한 문장(guide_card). 전에는 까닭이 무엇이든 「이 단계는 판단을 등록하지 않아」라고 했다 — 판단을 등록했지만 결과에 적은
+  // 요약이 꼴이 달라 맞춰 보지 못한 단계(2026-12-10 5회차 촬영 건)와, 센서로 진단하지 않는 판단(정기 정비 · 구매)을 낸 단계에도 그 말이 나왔다
+  function noDiagnosis(v, d) {
+    if (d) {
+      const route = d.origin?.cause_route, W = window.hydWords;
+      if (route && route !== 'diagnosis' && W) { const what = W.causeWords(route).cause; return `이 판단은 센서 값으로 원인을 진단한 것이 아니라 ${what}${W.josa(what, '을/를')} 지식 지도에서 찾은 것이라, 원인 후보와 잰 값 표가 없습니다.`; }
+      return '이 판단 기록에는 판단 엔진이 등록할 때 다시 한 원인 진단이 남아 있지 않습니다.';
+    }
+    const w = v?.workitems?.find(x=>x.id===T.wid), id = recordedDecisionId(v,w,T.item);
+    if (!id) return '원인 후보와 잰 값은 판단 엔진이 판단을 등록할 때 다시 한 진단으로 보입니다 — 이 단계는 판단을 등록하지 않았습니다.';
+    if (T.decId !== id || (!T.dec && !T.decErr)) return '이 단계가 등록한 판단 기록을 읽는 중입니다.';
+    if (T.decErr) return `이 단계가 등록한 판단 기록을 읽지 못했습니다 — ${T.decErr}`;
+    return '이 단계가 결과에 적은 판단 요약(추천 · 후보 순위)이 이 단계가 등록한 판단 기록과 맞지 않아, 그 판단의 원인 진단을 이 단계의 것으로 보이지 않습니다.';
   }
   async function ensureDecision(v, w, tool) {
     if (T.wid!==w.id) return;

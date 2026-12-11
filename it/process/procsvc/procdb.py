@@ -39,7 +39,7 @@ def business_dsn() -> str:
     지운 길(호스트에 연 업무 DB 포트)로 조용히 돌지 않고 어느 값이 없는지 말하며 실패한다."""
     dsn = os.environ.get("SUPABASE_DSN", "").strip()
     if not dsn:
-        raise RuntimeError("SUPABASE_DSN 이 설정되지 않았습니다 — process 가 쓰는 업무 DB 주소입니다(compose.yaml 의 process environment, "
+        raise RuntimeError("SUPABASE_DSN이 설정되지 않았습니다 — process가 쓰는 업무 DB 주소입니다(compose.yaml의 process environment, "
                            "컨테이너 밖에서 돌릴 때는 그 값을 직접 준다)")
     return dsn
 

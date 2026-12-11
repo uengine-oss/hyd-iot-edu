@@ -221,9 +221,9 @@ def portal_problems(root: Path, wait: float = 30, *, inside=portal_inside, liste
     if any(cut for _, cut in bad.values()):
         if inside():
             others = listeners(port_no)
-            problems.append(f'포털 컨테이너 안에서는 화면과 서비스 길이 답합니다 — 이 PC 에서 포트 {port_no}번으로 들어가는 연결만 끊깁니다. '
-                            + (f'이 PC 에서 그 포트를 다른 프로그램이 듣고 있습니다: {", ".join(others)} — 그 프로그램을 끄고 시작 파일을 다시 실행하세요.'
-                               if others else 'Docker Desktop 의 포트 연결이 끊긴 것입니다: 작업 표시줄의 Docker 아이콘에서 Restart 로 Docker Desktop 을 다시 켠 뒤 '
+            problems.append(f'포털 컨테이너 안에서는 화면과 서비스 길이 답합니다 — 이 PC에서 포트 {port_no}번으로 들어가는 연결만 끊깁니다. '
+                            + (f'이 PC에서 그 포트를 다른 프로그램이 듣고 있습니다: {", ".join(others)} — 그 프로그램을 끄고 시작 파일을 다시 실행하세요.'
+                               if others else 'Docker Desktop의 포트 연결이 끊긴 것입니다: 작업 표시줄의 Docker 아이콘에서 Restart로 Docker Desktop을 다시 켠 뒤 '
                                               '시작 파일을 다시 실행하세요.'))
         else:
             problems.append('포털 컨테이너 안에서도 답하지 않습니다 — 「docker compose logs portal」(서비스 길이면 「docker compose logs process」)의 마지막 줄이 까닭입니다.')
@@ -311,7 +311,7 @@ def agent_outcome(view: dict, ai_mode: str):
     # 않는다(2026-11-22: 지식을 비운 PC에서 「새 판을 받았는지 확인하라」가 붙었다). 실행 방식의 길은 까닭이 기록되지 않았을 때만 준다
     hint = ('까닭에 적힌 대로 고친 뒤 다시 점검하세요' if reason
             else 'README 「새 판 받기」대로 준비된 AI 응답이 든 새 판을 받았는지 확인하세요' if ai_mode == 'replay'
-            else '.env 의 LLM_API_KEY 와 인터넷 연결을 확인하세요(점검 끝의 「강의 중계」 줄에 까닭이 나옵니다)')
+            else '.env의 LLM_API_KEY와 인터넷 연결을 확인하세요(점검 끝의 「강의 중계」 줄에 까닭이 나옵니다)')
     raise CheckError(f'AI 판단 단계가 멈췄습니다({step.get("label") or step.get("kind")}). 기록된 까닭: {said} — {hint}.')
 
 

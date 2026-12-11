@@ -218,7 +218,7 @@
       const item = E.golden.find(it => it.id === c.item);
       return `<tr><td><input type="checkbox" class="input" data-cand="${esc(c.instance)}" ${item ? '' : 'disabled'} aria-label="${esc(c.name || '처리 건')} 채점에 포함"></td>
         <td>${esc(c.name || '이름 없는 처리 건')}<p class="muted">${esc(UI.dateTime(c.started))} · ${esc(UI.status(c.status))}</p></td>
-        <td>${nm(c.cause)} → ${nm(c.chosen_skill)}<p class="muted">${esc(factsText(c.facts))}</p></td>
+        <td>${nm(c.cause)} → ${nm(c.recommended)}<p class="muted">${esc(factsText(c.facts))}${c.chosen_skill && c.chosen_skill !== c.recommended ? ` · 사람이 고른 안 ${nm(c.chosen_skill)}` : ''}</p></td>
         <td>${item ? esc(item.title) : `<span class="muted">${esc(matchNote(c.match_note))}</span>`}</td></tr>`;
     }).join('')));
   }

@@ -111,7 +111,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
         try:
             return await asyncio.get_running_loop().run_in_executor(None, fn)
         except FileExistsError as exc:
-            raise HTTPException(409, f'같은 id 의 정답표 항목이 이미 있습니다: {exc.args[0] if exc.args else exc} — 고치려면 수정하세요') from exc
+            raise HTTPException(409, f'같은 id의 정답표 항목이 이미 있습니다: {exc.args[0] if exc.args else exc} — 고치려면 수정하세요') from exc
         except je.NotFound as exc:      # 찾는 것이 없을 때만 404 — 코드의 KeyError 는 서버 오류(500)로 둔다
             raise HTTPException(404, f'없는 항목 · 실행 · 처리 건: {exc.args[0] if exc.args else exc}') from exc
         except ValueError as exc:
@@ -167,7 +167,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
         by = by_of(req.by)
         item = je.validate_item(req.item)
         if iid is not None and item['id'] != iid:
-            raise ValueError(f"주소의 항목 id({iid})와 내용의 id({item['id']})가 다릅니다 — id 는 바꿀 수 없습니다")
+            raise ValueError(f"주소의 항목 id({iid})와 내용의 id({item['id']})가 다릅니다 — id는 바꿀 수 없습니다")
         missing = unknown_ids(je.referenced_ids(item))
         if missing:      # 화면은 지금 그래프에 있는 것만 고르게 한다(GET /api/eval/choices) — 여기에 걸리는 것은 그 사이 지식에서 지워진 항목이다
             raise ValueError('지금 지식 그래프에 없는 항목이 있습니다: ' + ', '.join(missing) + ' — 지식에서 지워졌거나 이름이 바뀐 항목입니다. 그 줄을 빼고 목록에서 다시 고르세요')
@@ -282,7 +282,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
             p.start(f'inst:{n}')
             pid = spec.get('instance') if isinstance(spec, dict) else None
             if not pid:
-                raise ValueError(f'instances[{n}].instance 가 필요합니다')
+                raise ValueError(f'instances[{n}].instance가 필요합니다')
             inst = rt.repo.get_instance(pid)
             if not inst:
                 raise je.NotFound(pid)
@@ -311,7 +311,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
     @app.post('/api/eval/runs', status_code=201)
     async def create_run(req: RunReq):
         if req.path not in je.PATHS:
-            raise HTTPException(400, f"path 는 {' | '.join(je.PATHS)} 중 하나입니다")
+            raise HTTPException(400, f"path는 {' | '.join(je.PATHS)} 중 하나입니다")
         if not req.by.strip():
             raise HTTPException(400, '누가 실행했는지(by)가 필요합니다')
 

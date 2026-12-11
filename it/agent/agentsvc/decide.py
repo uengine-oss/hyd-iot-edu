@@ -21,6 +21,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 from . import card as cardlib, cards, guardrail
+from hydcommon.timeutil import KOREA
 from hydcommon.words import josa, particle
 from hydcommon.maintenance_policy import PM_PATTERN
 from hydcommon.skill_scope import PURCHASE_PATTERN
@@ -64,7 +65,7 @@ class DecisionRegistry:
 
     def __init__(self, service: str = "agent"):
         if service not in ID_SERVICES:
-            raise ValueError(f"판단 id 를 만드는 서비스는 {', '.join(ID_SERVICES)} 중 하나입니다 (받은 값: {service!r})")
+            raise ValueError(f"판단 id를 만드는 서비스는 {', '.join(ID_SERVICES)} 중 하나입니다 (받은 값: {service!r})")
         self.service = service
         self._lock = threading.Lock()
         self._seq = 0
@@ -79,7 +80,7 @@ class DecisionRegistry:
             raise ValueError(f"판단 기록 id 종류는 {', '.join(ID_KINDS)} 중 하나입니다 (받은 값: {kind!r})")
         with self._lock:
             self._seq += 1
-            return f"{kind}-{datetime.now():%m%d}-{self.service}-{self._seq:03d}-{secrets.token_hex(6)}"
+            return f"{kind}-{datetime.now(KOREA):%m%d}-{self.service}-{self._seq:03d}-{secrets.token_hex(6)}"      # 한국 날짜(사건 번호와 같은 규칙 — procsvc.machine.new_incident_id)
 
 
 def _get_json(url: str, timeout: float = 5.0) -> dict:
@@ -104,14 +105,14 @@ def submit(payload: dict) -> dict:
             detail = json.loads(body).get("detail", body)
         except ValueError:
             detail = body
-        refused = SubmitRefused(f"process 가 판단 등록을 거절했습니다 (HTTP {e.code}): {detail}"[:600])
+        refused = SubmitRefused(f"process가 판단 등록을 거절했습니다 (HTTP {e.code}): {detail}"[:600])
         refused.status = e.code
         raise refused from e
     # 2026-10-23 검수: process 는 같은 작업 · 세대(process_scope)의 판단이 이미 장부에 있으면 새 카드를 저장하지 않고 그 판단을
     # `duplicate: true` 로 돌려준다(procsvc/main · decisions). 이 판단 id 는 방금 새로 만든 것이라, 그 응답은 이 작업 · 세대에 앞선 판단이
     # 있다는 뜻이다 — id 가 겹친 것이 아니다(검진 G1-11).
     if not isinstance(res, dict) or res.get('id') != payload['id'] or res.get('duplicate'):
-        refused = SubmitRefused('process 가 이 판단을 새로 저장하지 않았습니다: 이 작업 · 세대에는 이미 등록한 판단이 있습니다 '
+        refused = SubmitRefused('process가 이 판단을 새로 저장하지 않았습니다: 이 작업 · 세대에는 이미 등록한 판단이 있습니다 '
                                 f"({res.get('id') if isinstance(res, dict) else '-'}) — 새 판단은 재작업이나 새 처리 건에서 냅니다"[:600])
         refused.status = 409
         raise refused

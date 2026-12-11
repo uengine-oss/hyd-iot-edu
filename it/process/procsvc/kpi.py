@@ -249,11 +249,11 @@ def calc_safety_margin(f: Fetch, w: Window, ctx: dict) -> Calc:
         return Calc(None, rows=rows, status='no_data', reason=f"기간 안 {lim['name']} 센서의 1분 기록이 없습니다")
     per = {r['asset']: round(float(lim['limit']) - float(r['peak']), 2) for r in rows_ if r['peak'] is not None}
     events = [{'asset': r['asset'], 'at': _utc(r['at']), 'end': _utc(r['at']) + timedelta(minutes=1), 'alert_id': None, 'weight': float(r['peak']),
-               'label': f"{r['asset']} 최고 {lim['tag']} {float(r['peak']):.1f} {lim['unit'] or ''} ({korea_text(r['at'])})"}
+               'label': f"{r['asset']} 최고 {lim['name']} {float(r['peak']):.1f} {lim['unit'] or ''} ({korea_text(r['at'])})"}      # 센서 태그(TS1)가 아니라 그래프의 이름(유온) — 옆 문장들과 같이(2026-12-11)
               for r in rows_ if r['peak'] is not None]
     if not per:
         return Calc(None, rows=rows, status='no_data', reason=f"기간 안 {lim['name']} 최고값이 모두 비어 있습니다")
-    detail = [{'설비': r['asset'], f"최고 {lim['tag']}": round(float(r['peak']), 2), '한계': lim['limit'], '여유': per.get(r['asset'])} for r in rows_]
+    detail = [{'설비': r['asset'], f"최고 {lim['name']}": round(float(r['peak']), 2), '한계': lim['limit'], '여유': per.get(r['asset'])} for r in rows_]
     return Calc(min(per.values()), per, rows, events, detail=detail,
                 note=f"{lim['name']} 한계 {lim['limit']} {lim['unit'] or ''} − 기간 최고값, 설비 중 가장 작은 여유")
 
@@ -407,7 +407,7 @@ def calc_precedent(f: Fetch, w: Window, ctx: dict) -> Calc:
 DEFINITIONS: dict[str, dict] = {
     'msr:availability': dict(fn=calc_availability, sources=[('ts', 'tag_1m', 'bucket · asset · name=TS1 (관측 분)'),
                                                             ('ts', 'alerts', 'pattern *_TRIP · raised_at · cleared_at')],
-                             formula='100 × Σ(관측 분 − 보호 정지 분) ÷ Σ 관측 분 (보호 정지 = 경보 pattern *_TRIP 의 발생~해제, 기간 경계로 자름)'),
+                             formula='100 × Σ(관측 분 − 보호 정지 분) ÷ Σ 관측 분 (보호 정지 = 경보 pattern *_TRIP의 발생~해제, 기간 경계로 자름)'),
     'msr:mtbf': dict(fn=calc_mtbf, sources=[('ts', 'tag_1m', 'name=TS1 (관측 분)'), ('ts', 'alerts', 'pattern *_TRIP · raised_at · cleared_at')],
                      formula='Σ 운전 시간(설비 h = (관측 분 − 보호 정지 분) ÷ 60 × 배속) ÷ 기간 안에 시작한 보호 정지(트립) 수'),
     'msr:safety-margin': dict(fn=calc_safety_margin, sources=[('graph', 'StateVariable', 'limit (이 지표에 INFLUENCES 하는 변수) · Sensor.tag'),
@@ -419,7 +419,7 @@ DEFINITIONS: dict[str, dict] = {
                             formula='전력 사용량(kWh/일) × 30 × energy_rate'),
     'msr:maint-cost': dict(fn=calc_maint_cost, unit='만원 (기간 합계)', sources=[('biz', 'ent.work_orders', 'created_at · 작업 SOP(task 머리 · package_sop) · asset (취소 제외)'),
                                                         ('biz', 'ent.cmms_tasks(설비)', 'SOP별 작업비 labor_cost (세척은 정비 기준표 clean_cost) — 조건별 손익과 같은 원천')],
-                           formula='Σ 기간 정비 요청의 표준 작업비 (표준 작업표에 없는 SOP 는 비용 원천 없음 → 부분 실적)'),
+                           formula='Σ 기간 정비 요청의 표준 작업비 (표준 작업표에 없는 SOP는 비용 원천 없음 → 부분 실적)'),
     'msr:part-cost': dict(fn=calc_part_cost, unit='만원 (기간 합계)', sources=[('biz', 'ent.purchase_requests', 'created_at · amount (= 수량 × 단가, 취소 제외)')],
                           formula='Σ 기간 발주 금액 (금액 없이 남은 옛 구매요청은 부분 실적)'),
     'msr:part-price': dict(fn=calc_part_price, sources=[('biz', 'ent.purchase_requests', 'unit_price (발주 단가)')],
@@ -605,7 +605,7 @@ def _trial_view(results: dict, original: dict, trial: dict) -> dict:
     return {'targets': [{'id': mid, 'name': original[mid]['name'], 'unit': original[mid].get('unit'),
                          'original': original[mid].get('target'), 'trial': v} for mid, v in sorted(trial.items())],
             'changed': changed,
-            'note': '시험 목표는 이 계산에만 썼습니다. 지식 그래프의 목표값(Measure.target)은 읽기만 했고 그대로입니다'}
+            'note': '시험 목표는 이 계산에만 썼습니다. 지식 그래프에 적힌 목표값은 읽기만 했고 그대로입니다'}
 
 
 def report(sources, period='24h', *, now=None, start=None, end=None, time_scale=20.0, tenant='hyd', targets=None) -> dict:

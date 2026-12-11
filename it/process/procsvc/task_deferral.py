@@ -25,18 +25,18 @@ def _text(value, name, maximum=200):
 
 def _json(value):
     try:return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
-    except (ValueError,TypeError) as exc:raise ValueError('보류 근거는 JSON 으로 쓸 수 있는 값(유한한 수 · 글 · 목록 · 객체)이어야 합니다') from exc
+    except (ValueError,TypeError) as exc:raise ValueError('보류 근거는 JSON으로 쓸 수 있는 값(유한한 수 · 글 · 목록 · 객체)이어야 합니다') from exc
 
 
 def validate(value):
     if not isinstance(value,dict) or set(value)!={'status','reason','evidence'}:
         raise ValueError('보류는 status · reason · evidence 세 칸만 씁니다')
     if value['status'] not in ('UNKNOWN','UNSUPPORTED'):
-        raise ValueError('보류 status 는 UNKNOWN(근거 부족) 또는 UNSUPPORTED(이 흐름이 다루지 않음)입니다')
+        raise ValueError('보류 status는 UNKNOWN(근거 부족) 또는 UNSUPPORTED(이 흐름이 다루지 않음)입니다')
     reason=_text(value['reason'],'reason',4000)
     if not isinstance(value['evidence'],dict):raise ValueError('보류 근거(evidence)는 객체여야 합니다')
     result=dict(status=value['status'],reason=reason,evidence=deepcopy(value['evidence']))
-    if len(_json(result).encode('utf-8'))>131072:raise ValueError('보류 근거가 128 KiB 를 넘습니다 — 원문 대신 출처 id 를 남기세요')
+    if len(_json(result).encode('utf-8'))>131072:raise ValueError('보류 근거가 128 KiB를 넘습니다 — 원문 대신 출처 id를 남기세요')
     return result
 
 
@@ -81,7 +81,7 @@ def _receipt(repo, row, job, kind, body):
     prior=repo.find_task_event(row['id'],job,kind)
     if prior:
         if prior['data'].get('request_sha')!=hashlib.sha256(_json(body).encode()).hexdigest():
-            raise ValueError('같은 요청 id 로 다른 내용을 보냈습니다 — 새 요청 id 로 다시 보내세요')
+            raise ValueError('같은 요청 id로 다른 내용을 보냈습니다 — 새 요청 id로 다시 보내세요')
         return deepcopy(prior['data']['receipt'])
 
 

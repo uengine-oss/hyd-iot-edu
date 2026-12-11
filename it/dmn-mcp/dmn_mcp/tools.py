@@ -40,7 +40,7 @@ BUSINESS_CAUSES = {
               "c.prior AS prior ORDER BY c.prior DESC",
 }
 PURCHASE_ROUTE = ("재고 기준 이탈(SPARE_BELOW_MIN)은 고장 원인이 아니라 부족한 부품이 근거입니다 — "
-                  "purchase_context(asset, part_no) · evaluate_purchase · submit_purchase 를 쓰세요")
+                  "purchase_context(asset, part_no) · evaluate_purchase · submit_purchase를 쓰세요")
 
 
 def ok(document) -> dict:
@@ -77,7 +77,7 @@ def failure(rec: dict, what: str) -> NotRegistered:
         return NotRegistered('INVALID' if isinstance(status, int) and 400 <= status < 500 else 'UNKNOWN',
                              f'판단을 등록하지 못했습니다 — {reason}')
     if code == 'SUBMIT_FAILED':
-        return NotRegistered('UNKNOWN', f'판단을 등록하지 못했습니다 — process 에 연결하거나 응답을 읽지 못했습니다: {reason}')
+        return NotRegistered('UNKNOWN', f'판단을 등록하지 못했습니다 — process에 연결하거나 응답을 읽지 못했습니다: {reason}')
     if code == 'SOURCE_UNAVAILABLE' and rec.get('retryable'):
         return NotRegistered(UNAVAILABLE, reason)       # 까닭 문장은 판단 엔진이 학생 말로 썼다(decide.FactUnavailable) — 머리말을 덧대지 않는다
     return NotRegistered('INVALID' if code in BUSINESS_ERRORS else 'UNKNOWN', f'{what}{particle(what, "을")} 완료하지 못했습니다 — {reason}')
@@ -114,7 +114,7 @@ def read_outcome(rec: dict, what: str, detail_option: str | None = None) -> dict
         outcome, notice = 'no_feasible_option', '조치 후보 ' + str(len(options)) + '개 모두 규정상 제외됐습니다'
     else:
         outcome, notice = 'ranked', '조치 후보 ' + str(len(options)) + '개 순위 계산'
-    return dict(agent_view(rec, detail_option), outcome=outcome, notice=notice + ' (읽기 평가 — 저장되지 않은 ' + str(rec.get('id')) + ', decision_id 로 쓰지 않습니다)')
+    return dict(agent_view(rec, detail_option), outcome=outcome, notice=notice + ' (읽기 평가 — 저장되지 않은 ' + str(rec.get('id')) + ', decision_id로 쓰지 않습니다)')
 
 
 #: 에이전트가 카드 비교에 쓰는 칸만. 2026-10-26 수업 한 바퀴(final6): evaluate_cards 가 판단 기록 전체(약 15만 5천 자 — 카드마다 순위 근거 ·
@@ -175,7 +175,7 @@ def agent_view(rec: dict, detail_option: str | None = None) -> dict:
         'rankRule': (r.get('rankRule') or rec.get('rankRule') or {}).get('annotation'),
         'options': options, 'error': rec.get('error'), 'source_errors': source_errors, 'knowledge': rec.get('knowledge'),
         'provenance': _capped(provenance) if detail_option else None,
-        'omitted': f"카드마다 {', '.join(DETAIL_FIELDS)} 와 provenance 는 뺐습니다. 한 카드의 전체 근거가 필요하면 같은 인자에 "
+        'omitted': f"카드마다 {', '.join(DETAIL_FIELDS)} 와 provenance는 뺐습니다. 한 카드의 전체 근거가 필요하면 같은 인자에 "
                    "detail_option=<카드 id 또는 SOP ID> 를 더하면 현재 상태로 재계산한 상세 미리보기를 받습니다(칸마다 6000자 상한). "
                    "같은 평가의 잘리지 않은 근거는 evidence_ref로 read_evaluation_evidence를 호출하고 next_offset을 따라 읽으세요. 제출한 판단 기록에는 전부 남습니다",
     }.items() if v not in (None, [], {})}
@@ -439,7 +439,7 @@ class DmnTools:
         if (cause, failure_mode) != (dx["top_cause"], dx["failure_mode"]):
             top = dx["causes"][0]
             raise ValueError(f"{cause}({failure_mode})는 지금 원인 진단의 1순위가 아닙니다 — 1순위는 「{top['name']}」({dx['top_cause']} · "
-                             f"{dx['failure_mode']})입니다. diagnose 결과의 top_cause · failure_mode 로 등록하세요")
+                             f"{dx['failure_mode']})입니다. diagnose 결과의 top_cause · failure_mode로 등록하세요")
         # 화면(처리 건의 원인 진단 · 단계 상세)이 그리는 칸 그대로: 잰 값의 태그(단위를 붙인다) · 관측 구간(coverage — 경보 뒤 · 판단 전 구간에서
         # 읽었는가), 원인의 고장 유형 · 증상(지식 경로의 칸). 전에는 이 칸들이 빠져 서버 진단으로 바꾼 뒤 단위 · 증상이 화면에서 사라졌다
         keep = ("id", "name", "tag", "status", "passed", "value", "expect", "threshold")
@@ -506,7 +506,7 @@ class DmnTools:
         if pattern == PURCHASE_PATTERN:
             raise ValueError(PURCHASE_ROUTE)
         if pattern not in BUSINESS_CAUSES:
-            raise ValueError(f"{pattern}{particle(pattern, '은')} 업무 경보가 아닙니다 — 센서 경보는 diagnose 를 쓰세요")
+            raise ValueError(f"{pattern}{particle(pattern, '은')} 업무 경보가 아닙니다 — 센서 경보는 diagnose를 쓰세요")
         causes = self._graph(BUSINESS_CAUSES[pattern], asset=asset)
         return {"pattern": pattern, "basis": BUSINESS_CAUSE_BASIS[pattern], "causes": causes,
                 "top_cause": causes[0]["causeId"] if causes else None, "failure_mode": causes[0]["failureModeId"] if causes else None}

@@ -27,7 +27,7 @@
     // 사람 이름을 포털 전체의 "누가" 표시에 등록한다(기록이 id 대신 이름으로 보인다)
     X.people.forEach(p => { UI.performers[p.id] = p.name; });
     UI.namesVersion = (UI.namesVersion || 0) + 1;
-    if (!me()) { X.err = '사용자 표에 담당자가 없습니다 — 시작 파일을 다시 실행해 업무 DB 를 최신 판으로 맞추세요.'; return; }
+    if (!me()) { X.err = '사용자 표에 담당자가 없습니다 — 시작 파일을 다시 실행해 업무 DB를 최신 판으로 맞추세요.'; return; }
     connect();
     window.dispatchEvent(new Event('hyd:me'));   // 담당자가 확인됐다 — 담당자 id 가 필요한 폼이 다시 그린다
   }

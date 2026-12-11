@@ -22,7 +22,7 @@ FREEFORM_KEY = "freeform"          # 폼이 없는 단계의 칸 하나(worker/c
 
 
 def _no_constant(value):
-    raise ValueError(f"JSON 은 {value} 같은 비표준 숫자 상수를 받지 않습니다")
+    raise ValueError(f"JSON은 {value} 같은 비표준 숫자 상수를 받지 않습니다")
 
 
 def strict_loads(text: str):

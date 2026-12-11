@@ -85,7 +85,7 @@ const NETS = [
   { id: 'dmz-it-net', zone: 'dmz', name: '경계 망 2', what: '수집 중계 · 명령 관문 ↔ 이벤트 저장. 포털 · 판단 서비스는 이 망으로 두 부품의 상태만 읽습니다' },
   { id: 'it-net', zone: 'it', name: 'IT 망', what: '업무 · 분석 · 지식 · AI' },
   { id: 'sim-net', zone: 'side', name: '가상 설비 API 망', what: '흐름 엔진 · 포털 ↔ 가상 설비. 결함 주입 · 현장 패널 조작 · 정비 수행이 이 길로 가고 브로커와 명령 관문을 거치지 않습니다' },
-  { id: 'business-db', zone: 'it', name: '업무 DB 망', what: '업무 DB(Supabase) · 메일함 ↔ 그것을 읽고 쓰는 IT 서비스(흐름 엔진 · 업무 시스템 · 판단 서비스 · AI 에이전트 실행 · 도구 서버). PC 의 바깥 포트를 돌지 않고 이 망 안의 이름으로 부릅니다' },
+  { id: 'business-db', zone: 'it', name: '업무 DB 망', what: '업무 DB(Supabase) · 메일함 ↔ 그것을 읽고 쓰는 IT 서비스(흐름 엔진 · 업무 시스템 · 판단 서비스 · AI 에이전트 실행 · 도구 서버). PC의 바깥 포트를 돌지 않고 이 망 안의 이름으로 부릅니다' },
 ];
 // 이 구성이 현업 공장과 다른 곳 — 시스템 구성 화면이 그림 아래에 그대로 보인다(대상을 말하는 문장, 근거는 현업 구조 대조).
 const SYS_DIFFS = [

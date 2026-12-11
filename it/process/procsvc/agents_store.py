@@ -175,7 +175,7 @@ class AgentSettings:
         if self.skills:
             listed = "\n".join(f"- `{s['skill_name']}`" + (f": {s['description']}" if s.get("description") else "")
                                + f" — `{skill_root}/{s['skill_name']}/SKILL.md`" for s in self.skills)
-            delivery = f"작업 디렉터리의 `{skill_root}/<이름>/SKILL.md` 에 이 에이전트의 스킬이 있습니다. 업무에 해당하는 스킬을 먼저 읽고 그 절차를 따르세요. "
+            delivery = f"작업 디렉터리의 `{skill_root}/<이름>/SKILL.md`에 이 에이전트의 스킬이 있습니다. 업무에 해당하는 스킬을 먼저 읽고 그 절차를 따르세요. "
             text += (("\n\n" if text else "") + "## 배정된 스킬\n" + delivery
                      + "스킬은 결과 제출 형식을 바꾸지 않습니다.\n" + listed)
         return text

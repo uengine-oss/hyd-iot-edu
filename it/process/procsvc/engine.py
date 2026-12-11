@@ -196,7 +196,7 @@ class Definition:
             # 등록 경로와 같이 거절한다.
             if a.get("type") not in USER_TYPES | SERVICE_TYPES:
                 raise ValueError(f"단계 {a['id']}의 종류 {a.get('type')!r}{particle(a.get('type'), '은')} 실행하지 않습니다 — 사람 · 에이전트 단계는 userTask "
-                                 "(에이전트는 agentMode DRAFT/COMPLETE), 시스템 단계는 serviceTask 로 쓰세요")
+                                 "(에이전트는 agentMode DRAFT/COMPLETE), 시스템 단계는 serviceTask로 쓰세요")
             for ev_id in a.get("attachedEvents") or []:
                 if ev_id not in self.events:
                     raise ValueError(f"단계 {a['id']}에 붙인 이벤트 {ev_id}{particle(ev_id, '이')} 정의에 없습니다")
@@ -274,13 +274,13 @@ def compile_condition(expr: str) -> ast.Expression:
         raise ValueError(f"분기 조건 {expr!r}{particle(expr, '을')} 읽을 수 없습니다({e.msg}, {e.offset}번째 글자) — 「값 비교 연산 값」 꼴로 쓰세요") from e
     for node in ast.walk(tree):
         if not isinstance(node, _ALLOWED):
-            raise ValueError(f"분기 조건 {expr!r}에는 값 · 비교(== != < <= > >= in) · and · or · not 만 쓸 수 있습니다 "
+            raise ValueError(f"분기 조건 {expr!r}에는 값 · 비교(== != < <= > >= in) · and · or · not만 쓸 수 있습니다 "
                              f"(쓸 수 없는 부분: {_NODE_WORDS.get(type(node).__name__, type(node).__name__)})")
     return tree
 
 
 #: 조건에 쓸 수 없는 식의 종류 → 학생이 읽는 이름(compile_condition 거절 문장)
-_NODE_WORDS = {"Call": "함수 호출", "Attribute": "점(.)으로 안쪽 값 읽기", "Subscript": "대괄호 [] 로 값 꺼내기",
+_NODE_WORDS = {"Call": "함수 호출", "Attribute": "점(.)으로 안쪽 값 읽기", "Subscript": "대괄호 []로 값 꺼내기",
                "BinOp": "계산(+ - * /)", "Lambda": "함수 정의", "Dict": "사전 {}", "Set": "집합 {}", "IfExp": "조건식(… if … else …)",
                "ListComp": "목록 만들기", "NamedExpr": "대입(:=)"}
 

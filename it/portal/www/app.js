@@ -89,6 +89,9 @@ const lastTab = {};                                            // 메뉴 → 그
 function selectTab(name) {
   if (!document.getElementById('view-' + name)) return;
   const changed = state.tab !== name;
+  // 화면을 옮기면 앞 화면이 연 모달(옆 판 · 확인 창)을 닫는다. 모달은 그 화면의 것이라, 남으면 새 화면과 메뉴를 덮어 아무것도 누를 수 없다(2026-12-11:
+  // 처리 건 단계 상세를 연 채 브라우저 「뒤로」 · 화면 찾기로 옮기면 옆 판이 홈 · 조건별 손익을 덮었다). 대화 상자마다의 close 처리가 제 상태를 거둔다(확인 창은 취소)
+  if (changed) document.querySelectorAll('dialog[open]').forEach(d => d.close());
   state.tab = name;
   lastTab[menuOf(name).id] = name;
   markMenu(name);
@@ -1046,7 +1049,7 @@ async function refreshFast() {
       $('#scale').textContent = state.plant.time_scale; $('#railScale').hidden = false;      // 메뉴 줄 맨 아래 「· 20배속」
       // 설비와 감지기는 같은 배율로 돌아야 한다. 다르면 감지 · 처리와 시간이 어긋난다 — 그 사실과 고칠 곳을 글로 보인다
       const det = state.det && Number(state.det.time_scale), off = !!det && det !== Number(state.plant.time_scale), why = $('#scaleWhy');
-      const html = off ? `<div class="alert" role="alert">${UI.icon('triangle-alert')}<h2>설비와 감지기의 시간 배율이 다릅니다 (설비 ${esc(String(state.plant.time_scale))}배 · 감지기 ${esc(String(det))}배)</h2><section>경보가 나는 때와 처리 시간이 어긋납니다. compose.yaml 의 TIME_SCALE 값이 서비스마다 같은지 확인한 뒤 스택을 다시 시작하세요.</section></div>` : '';
+      const html = off ? `<div class="alert" role="alert">${UI.icon('triangle-alert')}<h2>설비와 감지기의 시간 배율이 다릅니다 (설비 ${esc(String(state.plant.time_scale))}배 · 감지기 ${esc(String(det))}배)</h2><section>경보가 나는 때와 처리 시간이 어긋납니다. compose.yaml의 TIME_SCALE 값이 서비스마다 같은지 확인한 뒤 스택을 다시 시작하세요.</section></div>` : '';
       if (why._html !== html) { why.innerHTML = html; why._html = html; why.hidden = !off; }
     } else { $('#scale').textContent = '–'; $('#railScale').hidden = true; }      // 배속을 모르면 그 조각을 그리지 않는다
     if (state.tab === 'scenario') {

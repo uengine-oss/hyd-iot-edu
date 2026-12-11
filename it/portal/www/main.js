@@ -134,7 +134,7 @@
   ${edges}
   ${N.map(nodeSvg).join('')}
 
-  <!-- 닫힌 고리: 사람이 승인한 조치 → 명령 관문(DMZ) → PLC. PLC 가 받을지 정한다 -->
+  <!-- 닫힌 고리: 사람이 승인한 조치 → 명령 관문(DMZ) → PLC. PLC가 받을지 정한다 -->
   <path d="M1010 100 C 930 14, 700 6, 580 26 S 270 10, 180 98" class="m-loop" marker-end="url(#mArrow)"/>
   <rect x="744" y="6" width="150" height="26" rx="13" class="hm-tag"/>
   <text x="819" y="24" text-anchor="middle" class="m-loop-t">사람이 승인한 조치</text>

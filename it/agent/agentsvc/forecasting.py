@@ -55,10 +55,10 @@ def stack_time_scale():
     try:
         published = decide._get_json(f'{decide.PROCESS_URL}/api/time-scale').get('time_scale')
     except Exception as exc:  # noqa: BLE001 — 닿지 못한 까닭을 그대로
-        raise ValueError(f'설비 시간 배속을 process 에서 읽지 못했습니다({type(exc).__name__}: {str(exc)[:160]}) — process 가 켜져 있는지 확인하세요') from exc
+        raise ValueError(f'설비 시간 배속을 process에서 읽지 못했습니다({type(exc).__name__}: {str(exc)[:160]}) — process가 켜져 있는지 확인하세요') from exc
     scale = _scale(published)
     if scale is None:
-        raise ValueError(f'process 가 알려 준 설비 시간 배속(time_scale={published!r})이 올바르지 않습니다')
+        raise ValueError(f'process가 알려 준 설비 시간 배속(time_scale={published!r})이 올바르지 않습니다')
     return scale
 
 

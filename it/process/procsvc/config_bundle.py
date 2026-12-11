@@ -544,7 +544,7 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
                           problems=[_problem("형식 이름", f"'{FORMAT}' 이어야 합니다")])
     version = bundle.get("format_version")
     if isinstance(version, int) and not isinstance(version, bool) and version < FORMAT_VERSION:
-        raise BundleError(422, f"이 구성 파일은 옛 형식입니다(판수 {version}) — 만든 PC 의 포털에서 다시 받으세요. 이 포털은 판수 {FORMAT_VERSION} 만 읽습니다",
+        raise BundleError(422, f"이 구성 파일은 옛 형식입니다(판수 {version}) — 만든 PC의 포털에서 다시 받으세요. 이 포털은 판수 {FORMAT_VERSION} 만 읽습니다",
                           problems=[_problem("판수", f"옛 형식({version})입니다 — 다시 받은 파일(판수 {FORMAT_VERSION})을 쓰세요")])
     if version != FORMAT_VERSION:
         raise BundleError(422, f"구성 파일 판수 {_text(version)[:20]}{particle(_text(version)[:20], '은')} 읽을 수 없습니다 — 이 포털은 판수 {FORMAT_VERSION} 만 읽습니다",
@@ -644,7 +644,7 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
         if not AGENT_ID_RE.match(aid):
             problems.append(_problem(where, f"에이전트 id '{aid[:40]}' 모양이 아닙니다(agent:u-…)")); continue
         if aid in seed_users:
-            problems.append(_problem(where, f"id '{aid}' 가 기본 사용자와 겹칩니다")); continue
+            problems.append(_problem(where, f"id '{aid}'가 기본 사용자와 겹칩니다")); continue
         if aid in ids or name.lower() in names:
             problems.append(_problem(where, "같은 id 나 이름의 에이전트가 파일에 두 번 있습니다")); continue
         ids.add(aid); names.add(name.lower())
@@ -664,13 +664,13 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
             elif t in file_servers or (t in mcp_registry.BASE_SERVERS and t in tenant_servers):
                 tools.append(t)
             else:
-                problems.append(_problem(where, f"도구 서버 '{t}' 가 파일에도 기준 서버에도 없습니다(참조 없는 도구 서버)"))
+                problems.append(_problem(where, f"도구 서버 '{t}'가 파일에도 기준 서버에도 없습니다(참조 없는 도구 서버)"))
         if dropped:
             skipped.append({"what": f"에이전트 '{name}'의 도구 서버 {', '.join(dropped)}", "agent": aid,
                             "reason": "그 서버를 건너뛰어 이 에이전트 도구에서 뺐습니다"})
         for sk in csv_list(a.get("skills")):
             if sk not in file_skills and sk not in seed_skills:
-                problems.append(_problem(where, f"스킬 '{sk}' 가 파일에도 기본 스킬에도 없습니다(참조 없는 스킬)"))
+                problems.append(_problem(where, f"스킬 '{sk}'가 파일에도 기본 스킬에도 없습니다(참조 없는 스킬)"))
         plan_agents.append({"id": aid, "body": {"name": name, "goal": _text(a.get("goal")), "role": _text(a.get("role")),
                                                 "persona": _text(a.get("persona")), "model": model, "tools": tools, "work_rules": rules_key},
                             "skills": list(dict.fromkeys(csv_list(a.get("skills"))))})
@@ -692,9 +692,9 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
         except A.AuthoringError as e:
             problems.append(_problem(where, e.message)); continue
         if ROLE_ID_PREFIX + key != rid:
-            problems.append(_problem(where, f"역할 id '{rid[:40]}' 는 소문자로 적어야 합니다")); continue
+            problems.append(_problem(where, f"역할 id '{rid[:40]}'는 소문자로 적어야 합니다")); continue
         if rid in seed_users:
-            problems.append(_problem(where, f"id '{rid}' 가 기본 역할과 겹칩니다 — 기준은 덮어쓰지 않습니다")); continue
+            problems.append(_problem(where, f"id '{rid}'가 기본 역할과 겹칩니다 — 기준은 덮어쓰지 않습니다")); continue
         if rid in ids or name.casefold() in names:
             problems.append(_problem(where, "같은 id 나 이름의 역할이 파일에 두 번 있습니다")); continue
         ids.add(rid); names.add(name.casefold())
@@ -724,7 +724,7 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
         did = _text(f.get("definition_id")).strip()
         where = f"흐름 '{did or i + 1}'"
         if not bpmn_import.valid_definition_id(did):
-            problems.append(_problem(where, "흐름 id 는 영문자로 시작하고 영문 · 숫자 · _ . - 만 씁니다")); continue
+            problems.append(_problem(where, "흐름 id는 영문자로 시작하고 영문 · 숫자 · _ . - 만 씁니다")); continue
         if did in refs or (did not in seen and fstore.is_protected(did)):
             problems.append(_problem(where, "기준 흐름 id 입니다 — 기준은 바꾸지 않습니다")); continue
         if did in seen:
@@ -792,7 +792,7 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
         if act not in steps:
             problems.append(_problem(where, "에이전트가 맡는 단계가 아닙니다(사람 · 시스템 단계이거나 없는 단계)")); continue
         if aid not in agent_ids:
-            problems.append(_problem(where, f"에이전트 '{aid}' 가 파일에도 기본 에이전트에도 없습니다(참조 없는 에이전트)")); continue
+            problems.append(_problem(where, f"에이전트 '{aid}'가 파일에도 기본 에이전트에도 없습니다(참조 없는 에이전트)")); continue
         if aid in steps[act]["default_agents"]:
             problems.append(_problem(where, "그 단계의 기본 담당입니다 — 배정할 필요가 없습니다")); continue
         if (did, act) in seen:
@@ -868,7 +868,7 @@ def _apply(rt, base_loader, plan: dict, by: str, *, mcp_rows: dict | None = None
         begin("agents")
         for a in plan["agents"]:
             if repo.list_users([a["id"]], tenant):
-                raise A.AuthoringError(f"에이전트 id '{a['id']}' 가 이미 있습니다", 409)
+                raise A.AuthoringError(f"에이전트 id '{a['id']}'가 이미 있습니다", 409)
             f = A.agent_fields(repo, tenant, {**a["body"], "skills": a["skills"]})
             f.pop("skills")
             repo.write_agent({"id": a["id"], **f, "is_agent": True, "agent_type": "agent", "tenant_id": tenant, "origin": A.USER}, [], create=True)

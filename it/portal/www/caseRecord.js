@@ -230,7 +230,7 @@
       const presser = ev.requested_user ? ev.requested_by : '담당자 기록 없음';
       const who = pressed ? presser : (alert.observedBy && alert.observedBy.name) || (biz ? `${String(alert.source).toUpperCase()} 감시` : W().system('detector'));
       const defn = ev.definition || {};
-      // 버튼 기록 줄의 시각은 누른 때(data.at)다 — 기록 줄의 timestamp 는 처리 건에 붙인 때라 센서 경보로 열린 A 에서는 경보 뒤 시각이 된다
+      // 버튼 기록 줄의 시각은 누른 때(data.at)다 — 기록 줄의 timestamp는 처리 건에 붙인 때라 센서 경보로 열린 A 에서는 경보 뒤 시각이 된다
       const caseRows = rowsOf((ctx.byTodo.get('') || []).filter(x => CASE_LEVEL.has(x.job_id)))
         .map(r => r.job === 'SCENARIO_BUTTON' && r.data && r.data.at ? Object.assign(r, { t0: r.data.at }) : r);
       const plantBound = (ctx.view.definition && ctx.view.definition.activities || []).some(a => PLANT.test(a.tool || ''));
@@ -365,9 +365,14 @@
       sections.push(sec(`비교한 대안 ${d.options.length}개`, altHtml(d), { open: true }));
       if (rec) chips.push(chip(`${UI.evaluationInfo(rec,d).state==='analysis' ? '모의 1순위' : '추천'} ${W().text(rec.name)}`, 'success'));
     } else if (owns('decision') && v.decision_id && !d) {
+      // 판단을 보이지 못한 까닭은 셋이다: 아직 읽는 중 · 읽기 실패 · 읽었지만 이 단계가 결과에 적은 판단(번호 · 추천 · 후보 순위)과 맞지 않음(UI.recordedDecision).
+      // 셋째를 「읽지 못했습니다 — 이유 모름」으로 말하던 것이 2026-12-10 5회차 실습 촬영을 막았다(AI가 순위를 꼴이 다른 글자 목록으로 적은 건)
       const r = ctx.read.decision;
-      sections.push(sec('비교한 대안', r.state === 'loading' ? '<p class="muted">판단 기록을 읽는 중입니다…</p>'
-        : `<p class="cr-gapline">판단 기록${W().id(v.decision_id)}을 읽지 못했습니다 — ${e(r.error || '이유 모름')}</p>`, { open: true }));
+      const why = r.state === 'loading' ? '<p class="muted">판단 기록을 읽는 중입니다…</p>'
+        : r.state === 'error' || !ctx.d ? `<p class="cr-gapline">판단 기록${W().id(v.decision_id)}을 읽지 못했습니다 — ${e(r.error || '응답이 비었습니다')}</p>`
+        : recordedId && recordedId !== ctx.d.id ? `<p class="cr-gapline">이 단계가 등록한 판단${W().id(recordedId)}은 이 처리 건의 지금 판단${W().id(ctx.d.id)}이 아닙니다 — 단계를 다시 수행해 판단이 바뀌었습니다. 대안 · 가져온 데이터는 지금 판단을 등록한 단계에서 봅니다.</p>`
+        : `<p class="cr-gapline">이 단계가 결과에 적은 판단 요약(추천 · 후보 순위)이 판단 기록${W().id(ctx.d.id)}과 맞지 않아, 그 판단의 대안 · 가져온 데이터를 이 단계의 것으로 보이지 않습니다. 이 단계가 적은 요약은 「원문」의 「결과 값 원문」에 있습니다.</p>`;
+      sections.push(sec('비교한 대안', why, { open: true }));
     }
     const cause = owns('cause') && v.cause ? nm(v.cause) : '';
     const cw = W().causeWords(d && d.origin && d.origin.cause_route);
@@ -428,14 +433,16 @@
         const path = o.cause_route === 'purchase-part' ? [['구매 대상 부품', o.part?.name || o.part?.partNo || '부품 이름 기록 없음', o.part?.id], ['구매 절차', W().text(rec.name), rec.id]]
           : [[cw.cause, nm(cause), cause], [cw.failureMode, nm(fm), fm], [REL[rec.relation] || '조치', W().text(rec.name), rec.id]];
         out.push(`<h4 class="cr-h">추천안에 이른 길</h4>` + pathHtml(path, path.slice(1).map(()=>'→')));
-        const rules = (rec.selectedBy || []).map(r => `<li>${UI.chipText('후보로 고른 규칙', 'accent')} ${e(W().text(r.annotation || nm(r.rule)))}${W().id(r.rule)}${(r.sources || []).length ? ` <span class="muted">출처 ${r.sources.map(x => e(x)).join(', ')}</span>` : ''}</li>`).join('');
-        const steps = (rec.steps || []).map(s => `<li><b>${e(s.order || '')}.</b> ${e(W().text(s.text || ''))}${s.manual ? `<div class="cr-src">${UI.chipText(s.manual.ref || s.manual.id, 'neutral')} <b>${e(s.manual.title || '')}</b>${s.manual.excerpt ? ` — <span class="muted">“${e(W().text(s.manual.excerpt))}”</span>` : ''}</div>` : ''}</li>`).join('');
+        const rules = (rec.selectedBy || []).map(r => `<li>${UI.chipText('후보로 고른 규칙', 'accent')} ${e(UI.ruleText(r))}${W().id(r.rule)}${(r.sources || []).length ? ` <span class="muted">출처 ${r.sources.map(x => e(x)).join(', ')}</span>` : ''}</li>`).join('');
+        // SOP 단계 글은 문서(매뉴얼)에서 검토해 넣은 글 그대로 — 화면 사전(UI.words — 「재관측」→「효과 확인」 같은 옛 화면 말 바꾸기)을 걸면 바로 아래 원문 인용과
+        // 다른 말이 되고, 조치 방법 화면의 같은 단계와도 달라 보였다(2026-12-11 — 「15분 효과 확인으로 …」 · 원문 「15분 재관측으로 …」)
+        const steps = (rec.steps || []).map(s => `<li><b>${e(s.order || '')}.</b> ${e(s.text || '')}${s.manual ? `<div class="cr-src">${UI.chipText(s.manual.ref || s.manual.id, 'neutral')} <b>${e(s.manual.title || '')}</b>${s.manual.excerpt ? ` — <span class="muted">“${e(W().text(s.manual.excerpt))}”</span>` : ''}</div>` : ''}</li>`).join('');
         if (rules) out.push(`<ul class="cr-list">${rules}</ul>`);
         if (steps) out.push(`<h4 class="cr-h">추천안의 작업 순서와 출처 문서 절</h4><ol class="cr-list">${steps}</ol>`);
         const paths = (rec.tradeoffEvaluation || []).filter(p => (p.edges || []).length || (p.nodes || []).length).slice(0, 4);
         if (paths.length) out.push(`<h4 class="cr-h">회사 성과 지표에 미치는 길 (이득과 손실)</h4><ul class="cr-list">${paths.map(p => `<li>${UI.chipText(p.good === false ? '손실' : '이득', p.good === false ? 'danger' : 'success')} <b>${e(p.name || '')}</b> <span class="cr-chain">${chainText(p, rec)}</span>${(p.conds || []).length ? ` <span class="muted">(조건: ${e(p.conds.join(', '))})</span>` : ''}</li>`).join('')}</ul>`);
       }
-      if (d.rankRule && d.rankRule.annotation) out.push(UI.fold('점수를 매기는 법', `<p class="prose">${e(W().text(d.rankRule.annotation))}</p>${(d.rankRule.sources || []).length ? `<p class="muted">출처 ${d.rankRule.sources.map(x => e(x)).join(', ')}</p>` : ''}`));
+      if (d.rankRule && d.rankRule.annotation) out.push(UI.fold('점수를 매기는 법', `<p class="prose">${e(UI.ruleText(d.rankRule))}</p>${(d.rankRule.sources || []).length ? `<p class="muted">출처 ${d.rankRule.sources.map(x => e(x)).join(', ')}</p>` : ''}`));
     }
     return out.join('');
   }
@@ -467,8 +474,8 @@
     const why = o => {
       // 추천안의 이유 줄: 예측은 위의 「예측 …」 줄이 이미 보이므로 이유 줄 앞에 다시 적지 않는다(W1-26)
       if (o.id === rec.id) return hydApprove.reasons(o, d, { head: false }).join(' · ');
-      if (!o.feasible) return `제외 — ${W().text(((o.violations || [])[0] || {}).annotation || ((o.violations || [])[0] || {}).rule || '규정 위반')}`;
-      const pen = [...(o.penalties || []), ...(o.warnings || [])].map(x => W().text(x.annotation || x.message || '')).filter(Boolean)[0];
+      if (!o.feasible) return `제외 — ${((o.violations || [])[0] ? UI.ruleText(o.violations[0]) : '규정 위반')}`;
+      const pen = [...(o.penalties || []), ...(o.warnings || [])].map(x => UI.ruleText(x)).filter(Boolean)[0];
       return [hydApprove.partDiff(o, rec, opts, { numbers: true }), pen ? `감점 · 경고: ${pen}` : ''].filter(Boolean).join(' / ') || (Number.isFinite(+o.score) && Number.isFinite(+rec.score) ? `점수 ${W().num(rec.score - o.score)} 낮음` : '');
     };
     const rows = opts.map(o => {
@@ -573,7 +580,7 @@
       const performs = { performs: (ctx.view.definition && ctx.view.definition.activities || []).some(a => a.tool === 'plant:restore') };
       const scoped=W().maintenanceReceiptHtml(wo, performs);
       const later = performs.performs ? ' 정비를 마쳤는지는 정비 수행 단계에서 확인합니다.' : '';
-      sentence = scoped ? W().maintenanceReceiptSummary(wo, performs) : /WO_RESCHEDULE/.test(tool) || wo.skill==='skill:reschedule-maintenance' ? (wo.ref ? `${target}의 기존 정비 요청 ${wo.ref}의 일정을 바꿨습니다.${later}` : '기존 정비 요청 일정 변경 결과 기록을 확인할 수 없습니다.') : wo.ref ? `${target}에 정비 요청 ${wo.ref}${W().josa(wo.ref, '을/를')} 등록했습니다${win ? ` — ${UI.words(win)}` : ''}.` : b.live ? `${target}에 정비 요청을 등록하는 중입니다.` : settling(b) ? SETTLING : `${target}의 정비 요청 등록 결과가 없습니다.${w.status === 'CANCELLED' ? ' 이 단계는 취소되었습니다.' : ''}`;
+      sentence = scoped ? W().maintenanceReceiptSummary(wo, performs) : /WO_RESCHEDULE/.test(tool) || wo.skill==='skill:reschedule-maintenance' ? (wo.ref ? `${target}의 기존 정비 요청 ${wo.ref}의 일정을 바꿨습니다.${later}` : '기존 정비 요청 일정 변경 결과 기록을 확인할 수 없습니다.') : wo.ref ? `${target}에 정비 요청 ${wo.ref}${W().josa(wo.ref, '을/를')} 등록했습니다${win ? ` — ${UI.words(win)}` : ''}.` : b.live ? `${target}에 정비 요청을 등록하는 중입니다.` : settling(b) ? SETTLING : `${target}의 정비 요청 등록 결과가 없습니다.${w.status === 'CANCELLED' ? '이 단계는 취소되었습니다.' : ''}`;
       if (wo.ref) chips.push(chip(wo.ref, 'accent'));
       if (win) chips.push(chip(UI.words(win)));
       if(scoped) sections.push(sec('설비별 정비 범위 · 정비 요청',scoped,{open:true}));
@@ -1155,8 +1162,8 @@
     const score = o => !o.feasible ? '제외' : cost(o) ? W().purchaseCostLabel(o) : Number.isFinite(+o.score) && o.score !== null ? W().num(+o.score) : '';
     const why = o => {
       if (rec && o.id === rec.id) return '';
-      if (!o.feasible) return W().text(((o.violations || [])[0] || {}).annotation || ((o.violations || [])[0] || {}).rule || '규정 위반');
-      const pen = [...(o.penalties || []), ...(o.warnings || [])].map(x => W().text(x.annotation || x.message || '')).filter(Boolean)[0];
+      if (!o.feasible) return ((o.violations || [])[0] ? UI.ruleText(o.violations[0]) : '규정 위반');
+      const pen = [...(o.penalties || []), ...(o.warnings || [])].map(x => UI.ruleText(x)).filter(Boolean)[0];
       return [window.hydApprove && rec ? hydApprove.partDiff(o, rec, opts) : '', pen ? `감점 · 경고: ${pen}` : ''].filter(Boolean).join(' / ');
     };
     // 구매 안은 점수 대신 비용을 견준다(막대 없음) — 그 칸의 글은 scoreHtml 로 넘긴다

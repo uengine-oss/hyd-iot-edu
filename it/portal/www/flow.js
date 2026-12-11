@@ -168,7 +168,7 @@
       const r = await fetch(`${API.process}/api/flows/${encodeURIComponent(def.processDefinitionId)}/versions/${encodeURIComponent(def.version)}/bpmn`);
       if (r.status === 200) {
         xml = await r.text(); source = 'file';
-        if (!/^\s*</.test(xml)) throw new Error('흐름 그림 원본이 BPMN 이 아닙니다(서버가 다른 것을 돌려주었습니다)');
+        if (!/^\s*</.test(xml)) throw new Error('흐름 그림 원본이 BPMN이 아닙니다(서버가 다른 것을 돌려주었습니다)');
         ['events', 'activities', 'gateways', 'sequences'].forEach(k => (def[k] || []).forEach(x => { if (x && x.id != null) xid(x.id); }));
       }
       else if (r.status !== 204 && r.status !== 404) throw new Error(`흐름 그림 원본을 읽지 못했습니다(${r.status})`);

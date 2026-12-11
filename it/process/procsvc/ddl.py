@@ -33,7 +33,7 @@ def syntax_error(error: SqlglotError, what: str = 'DDL') -> ValueError:
         e = errors[0]
         near = (e.get('highlight') or '').strip()
         return ValueError(f"{what} 구문 오류: {e.get('line')}번째 줄 {e.get('col')}번째 칸" + (f" 「{near[:40]}」 근처" if near else '')
-                          + " — 그 자리의 SQL 을 확인하세요(PostgreSQL CREATE TABLE · COMMENT ON 문)")
+                          + " — 그 자리의 SQL을 확인하세요(PostgreSQL CREATE TABLE · COMMENT ON 문)")
     return ValueError(f"{what} 구문 오류: 따옴표나 괄호가 닫히지 않았거나 읽을 수 없는 글자가 있습니다 — SQL 문을 확인하세요")
 
 

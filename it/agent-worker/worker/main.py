@@ -94,8 +94,8 @@ def require_settings() -> None:
     missing = [name for name, value in (("SUPABASE_DSN", settings.supabase_dsn), ("PROCESS_URL", settings.process_url),
                                         ("HYD_WORKER_RUNTIME_KEY_FILE", settings.runtime_key_file)) if not value]
     if missing:
-        raise RuntimeError(f"{' · '.join(missing)}(업무 DB · process 주소 · 실행기 인증 파일)이 없어 AI 워커를 켜지 않습니다 — compose.yaml 의 "
-                           "agent-worker environment 를 확인하세요")
+        raise RuntimeError(f"{' · '.join(missing)}(업무 DB · process 주소 · 실행기 인증 파일)이 없어 AI 워커를 켜지 않습니다 — compose.yaml의 "
+                           "agent-worker environment를 확인하세요")
 
 
 def build_runner(repo) -> Runner:
@@ -110,9 +110,9 @@ def build_runner(repo) -> Runner:
     # 점검(scripts/check_stack.py)이 파일 수가 아니라 워커가 실제로 읽은 녹화 수를 본다(검진 G5b-19). 재생 모드가 아니면 없음(null)
     status["replay_recordings"] = len(docs) if replay else None
     if replay:
-        log.warning("AI 응답 재생으로 실행합니다: 강사 녹화(%s, %d개)를 씁니다 — 실제 AI 를 부르지 않습니다.", settings.ai_replay_dir, len(docs))
+        log.warning("AI 응답 재생으로 실행합니다: 강사 녹화(%s, %d개)를 씁니다 — 실제 AI를 부르지 않습니다.", settings.ai_replay_dir, len(docs))
     elif responses.mode == "record":
-        log.info("AI 응답 녹화: 실제 AI 실행을 수업 AI 자리마다 %s 에 남깁니다", settings.ai_replay_dir)
+        log.info("AI 응답 녹화: 실제 AI 실행을 수업 AI 자리마다 %s에 남깁니다", settings.ai_replay_dir)
     return Runner(settings, repo, responses=responses, course=CourseAccess(settings.process_url, settings.runtime_key_file))
 
 

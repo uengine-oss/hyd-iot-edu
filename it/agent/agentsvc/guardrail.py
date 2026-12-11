@@ -27,7 +27,7 @@ def check(card: dict) -> list[str]:
 
     for c in card.get("causes") or []:
         if not c.get("id"):
-            v.append(f"원인 '{c.get('name')}'에 지식 노드 id 가 없습니다")
+            v.append(f"원인 '{c.get('name')}'에 지식 노드 id가 없습니다")
         elif c["id"] not in cites:
             v.append(f"원인 {c['id']}{particle(c['id'], '을')} 인용하지 않았습니다")
         for e in c.get("evidence") or []:

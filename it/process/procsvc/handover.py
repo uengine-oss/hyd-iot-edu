@@ -107,8 +107,8 @@ def unmatched_evidence(evidence, checked, calls) -> str:
         lines.append(f"evidence[{i}] {ask.short_tool(item.get('tool'))} 에 적은 query {_arguments(item.get('query'))} — 이 인자 그대로 성공한 호출이 "
                      f'없습니다({actual})')
     more = f' 외 {len(wrong) - UNMATCHED_SHOWN}개' if len(wrong) > UNMATCHED_SHOWN else ''
-    return (f'맞지 않는 근거 {len(wrong)}개: ' + '; '.join(lines) + more + '. 이 근거만 고치세요 — query 를 실제로 부른 인자와 글자 그대로 같게 하거나, '
-            '그 인자로 부른 적이 없는 근거는 빼고 evidence_indices 를 맞추세요. 나머지 근거는 이미 실제 호출과 일치하므로 같은 조회를 다시 하지 않아도 됩니다.')
+    return (f'맞지 않는 근거 {len(wrong)}개: ' + '; '.join(lines) + more + '. 이 근거만 고치세요 — query를 실제로 부른 인자와 글자 그대로 같게 하거나, '
+            '그 인자로 부른 적이 없는 근거는 빼고 evidence_indices를 맞추세요. 나머지 근거는 이미 실제 호출과 일치하므로 같은 조회를 다시 하지 않아도 됩니다.')
 
 
 def validate_trace(repo, wi, form, output):

@@ -273,7 +273,7 @@ class Runner:
         if down:
             raise ToolServerDown(f"이 단계에 붙인 도구 서버 {', '.join(f'「{n}」' for n in down)}에 닿지 못해 AI 단계를 시작하지 않았습니다 — 그 도구 없이 "
                                  "실행하면 AI가 읽지 못한 자료로 답을 지어낼 수 있습니다. 그 서버가 켜져 있는지 확인하고(AI 에이전트 › 도구 연결 화면의 "
-                                 "연결 검사) 이 단계 아래의 「다시 수행」으로 이 단계를 다시 실행해 주세요.",
+                                 "연결 검사)이 단계 아래의 「다시 수행」으로 이 단계를 다시 실행해 주세요.",
                                  raw="; ".join(f"{n}: {why}" for n, why in down.items()))
         allowed = allowed_for_run(self.s.allowed_tools, servers, fixed_reads if (question_task or handover_task) else None, gate.read_tools)
         # B-03: 업무 규칙은 시스템 프롬프트로 — 설정 출처를 끈 CLI 는 작업 폴더의 규칙 파일을 읽지 않는다
@@ -875,4 +875,4 @@ def _read(path) -> str:
         return path.read_text(encoding="utf-8")
     except OSError as e:
         raise RuntimeError(f"온톨로지 스키마 설명 파일({path})을 읽지 못해 AI 워커를 켜지 않습니다 — 이미지를 다시 만드세요"
-                           f"(it/agent-worker/Dockerfile 의 schema_prompt.md 복사): {e}") from e
+                           f"(it/agent-worker/Dockerfile의 schema_prompt.md 복사): {e}") from e

@@ -224,7 +224,7 @@ def plan(tables: list[Table], *, filename: str, batch: str, selection: dict[str,
             warnings.append(no_asset_key(t.qualified))
         for cname in cols:
             if cname not in by_name:
-                raise ValueError(f"{t.qualified}.{cname}: DDL 에 없는 열")
+                raise ValueError(f"{t.qualified}.{cname}: DDL에 없는 열")
             c = by_name[cname]
             iid, variable = physical_identity(datasource, catalog, t.schema, t.name, c.name)
             item = {"id": iid, "name": input_name(c.comment, t.name, c.name),

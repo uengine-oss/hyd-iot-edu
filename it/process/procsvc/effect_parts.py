@@ -72,14 +72,14 @@ PARTS = {
                    "arguments": "인자 틀 {이름: 값} — 문자열 안 {asset} · {approved_amount} · {work_order.ref} 처럼 처리 건 값을 넣는다",
                    "output": "결과를 담을 값 이름 (기본 mcp_receipt)",
                    "extract": "결과(JSON)에서 꺼내 처리 건 값으로 낼 것 {값 이름: {path: 'attendees.0.status', type: Boolean · Number · Text}} — "
-                              "분기 조건에 쓴다. 못 읽거나 경로가 없거나 자료형이 다르면 이 task 가 사유와 함께 실패한다",
+                              "분기 조건에 쓴다. 못 읽거나 경로가 없거나 자료형이 다르면 이 task가 사유와 함께 실패한다",
                    "effect": "false 면 읽기 확인 — 효과로 세지 않아 승인 앞에 둘 수 있고, 부르기 직전 다시 받은 도구 목록에서 "
                              "읽기 도구로 판정된 것만 부른다(쓰기 도구면 부르지 않고 실패). 기본 true"},
     },
     "svc:erp-po": {
         "tool": PR_TOOL, "name": "ERP 발주", "outputs": ["purchase_order"], "inputs": ["approved_amount"],
         "help": "사람이 승인한 카드의 공급사 · 수량 · 금액(approved_supplier · approved_qty · approved_amount)으로 ERP 발주를 냅니다. "
-                "ERP 가 견적 · 승인 공급사(AVL) · 금액을 다시 확인하고 입고 예정을 올립니다. mail 을 정하면 발주 뒤 공급사 · 입고 부서에 메일을 보냅니다.",
+                "ERP가 견적 · 승인 공급사(AVL) · 금액을 다시 확인하고 입고 예정을 올립니다. mail을 정하면 발주 뒤 공급사 · 입고 부서에 메일을 보냅니다.",
         "config": {"mail": "발주 뒤 보낼 메일 {to, subject, body} (선택, 이 PC의 시험 메일함으로만 간다 — 실제 발송 없음). {purchase_order.ref} 같은 값을 넣는다"},
     },
     "svc:wait": {
@@ -93,7 +93,7 @@ PARTS = {
     "svc:maintenance": {
         "tool": RESTORE_TOOL, "name": "정비 수행 (모사)", "outputs": ["maintenance"], "inputs": ["asset"],
         "help": f"{engine.plant_only_words(RESTORE_TOOL)} — {engine.PLANT_ONLY_INSTEAD}. "
-                "현장 정비를 모사합니다: (until 을 정하면 예정된 정비 시간까지 기다린 뒤) 정비 요청이 있으면 CMMS 에서 완료 처리(승인한 조치 방법의 "
+                "현장 정비를 모사합니다: (until을 정하면 예정된 정비 시간까지 기다린 뒤) 정비 요청이 있으면 CMMS에서 완료 처리(승인한 조치 방법의 "
                 "표준 부품 소모), 가상 설비에서 승인한 조치 방법(SOP)이 지식 지도에서 줄인다고 한(영향) 결함 상태만 정상으로 되돌리고, 완료 공지를 처리 건 "
                 "참여자에게 남깁니다. 고칠 대상과 조치 방법은 승인한 조치 후보 하나가 정합니다. 승인한 조치가 설비의 실제 결함을 줄이지 않으면(점검 · 측정만 하는 절차 포함) 결함은 "
                 "그대로 남습니다 — 뒤에 효과 확인이나 그 결함을 재는 기준의 시운전을 두면 미달로 드러납니다. 설비 명령 경로(PLC)가 아닌 가상 설비 조작입니다.",
@@ -102,7 +102,7 @@ PARTS = {
     },
     "svc:goods-receipt": {
         "tool": GR_TOOL, "name": "입고 확인", "outputs": ["goods_receipt", "received"], "inputs": ["purchase_order"],
-        "help": "발주의 입고 예정(공급사 리드타임, 공급사가 납기 지연을 알렸으면 그만큼 더)까지 기다린 뒤 입고 · 검수를 ERP 에 기록하고 합격분을 "
+        "help": "발주의 입고 예정(공급사 리드타임, 공급사가 납기 지연을 알렸으면 그만큼 더)까지 기다린 뒤 입고 · 검수를 ERP에 기록하고 합격분을 "
                 "재고에 올립니다. 검수 결과는 업무 시스템이 그 공급사 견적의 불량률로 정합니다 — 발주 수량이 모두 합격이면 received = true(사건 종결), "
                 "불합격 · 반품이 있으면 false 입니다(분기로 미달 결과 보고를 그립니다). 납기 초과를 보이려면 경계 타이머(예: P6D)를 붙입니다"
                 "(같은 배속 × 대기 압축).",
@@ -114,13 +114,13 @@ PARTS = {
                 "정비 뒤 설비를 안정시킨 다음(배속만 적용) 기준에 적은 태그의 최신값을 기준과 비교합니다. 기준은 고친 결함이 드러나는 값으로 "
                 "적습니다(예: 쿨러 정비 뒤 유온 {\"TS1\": [\"<\", 55]}, 펌프 정비 뒤 토출 압력 {\"PS1\": [\">=\", 165]}) — 기본값은 없습니다. 안정 "
                 "시간 동안 설비가 승인한 조치 밖에서 바뀌면(설비 초기화 · 수동 조작 등) 미달입니다. 값을 읽어 판정만 하고 설비 · 업무 시스템은 바꾸지 "
-                "않습니다. 결과 passed 로 정상/미달 분기를 그립니다.",
+                "않습니다. 결과 passed로 정상/미달 분기를 그립니다.",
         "config": {"criteria": "기준 {태그: [연산, 값]} — 꼭 적습니다 (예: {\"TS1\": [\"<\", 55]})", "settle": "안정 시간 ISO-8601 (기본 PT10M, 배속만 적용)"},
     },
     "svc:report": {
         "tool": REPORT_TOOL, "name": "결과 보고", "outputs": ["result_report"],
         "help": "처리 결과(정상 · 미달 · 지연 · 알림)를 담당자 화면에 알리고 기록합니다. 정상 · 미달은 사건을 닫고, 알림은 사건을 그대로 둡니다. "
-                "사람 task 가 아닙니다 — 담당자는 보기만 합니다.",
+                "사람 task가 아닙니다 — 담당자는 보기만 합니다.",
         "config": {"outcome": "결과: 정상 · 입고 완료 · 정비 요청 등록 · 미달 · 지연 · 실행하지 않음 · 알림 · 승인 지연 · 반려", "title": "제목 틀 (예: {asset} 정기 정비 결과)",
                    "summary": "요약 틀 — 처리 건 값 {이름} 을 넣는다. 없는 값은 '(없음)'",
                    "notify": "추가 보고 대상 목록: role(역할 ID), when(처리 건 값 조건). 승인을 추가하지 않습니다."},
@@ -163,9 +163,9 @@ def validate(activity: dict) -> None:
     if tool == "enterprise:WO_CREATE":               # 기준 부품(CMMS 작업지시)의 선택 설정: 정비 시점 값 이름 · 생산팀 공지 메일
         cfg = activity.get("service") or {}
         if not isinstance(cfg, dict) or set(cfg) - {"window_var", "mail"}:
-            raise ValueError(f"활동 {aid}: 정비 요청 설정은 window_var · mail 만 받습니다")
+            raise ValueError(f"활동 {aid}: 정비 요청 설정은 window_var · mail만 받습니다")
         if cfg.get("window_var") is not None and (not isinstance(cfg["window_var"], str) or not PATH_RE.match(cfg["window_var"])):
-            raise ValueError(f"활동 {aid}: window_var 는 처리 건 값 이름(점으로 안쪽 칸, 예: alert.evidence.night_window_id)이어야 합니다")
+            raise ValueError(f"활동 {aid}: window_var는 처리 건 값 이름(점으로 안쪽 칸, 예: alert.evidence.night_window_id)이어야 합니다")
         try:
             notice_spec(cfg.get("mail"))
         except ValueError as e:
@@ -201,12 +201,12 @@ def validate(activity: dict) -> None:
         if not isinstance(output, str) or not IDENT_RE.match(output):
             raise ValueError(f"활동 {aid}: 결과 값 이름이 올바르지 않습니다")
         if "effect" in cfg and not isinstance(cfg["effect"], bool):
-            raise ValueError(f"활동 {aid}: effect 는 true/false 입니다 (false = 읽기 도구만 부르는 확인)")
+            raise ValueError(f"활동 {aid}: effect는 true/false 입니다 (false = 읽기 도구만 부르는 확인)")
         types = _extract_types(aid, cfg.get("extract"), output)
         # extract is a JSON object: PostgreSQL JSONB may reorder its keys. The
         # primary receipt stays first; named extracted values form an exact set.
         if not outs or outs[0] != output or len(outs) != 1 + len(types) or set(outs[1:]) != set(types):
-            raise ValueError(f"활동 {aid}: MCP 호출의 outputData 는 {[output, *types]} 이어야 합니다")
+            raise ValueError(f"활동 {aid}: MCP 호출의 outputData는 {[output, *types]} 이어야 합니다")
         return
     if tool == WAIT_TOOL:
         has_d, has_u = cfg.get("duration") not in (None, ""), cfg.get("until") not in (None, "")
@@ -220,9 +220,9 @@ def validate(activity: dict) -> None:
             if not ok:
                 raise ValueError(f"활동 {aid}: 대기 기간 '{cfg['duration']}'{particle(cfg['duration'], '을')} 읽을 수 없습니다 (예: PT9H, P5D)")
         elif not isinstance(cfg["until"], str) or not PATH_RE.match(cfg["until"]):
-            raise ValueError(f"활동 {aid}: until 은 처리 건 값 이름(점으로 안쪽 칸, 예: work_order.window_starts_at)이어야 합니다")
+            raise ValueError(f"활동 {aid}: until은 처리 건 값 이름(점으로 안쪽 칸, 예: work_order.window_starts_at)이어야 합니다")
     if tool == RESTORE_TOOL and cfg.get("until") not in (None, "") and (not isinstance(cfg["until"], str) or not PATH_RE.match(cfg["until"])):
-        raise ValueError(f"활동 {aid}: until 은 처리 건 값 이름(예: work_order.after.window_starts_at)이어야 합니다")
+        raise ValueError(f"활동 {aid}: until은 처리 건 값 이름(예: work_order.after.window_starts_at)이어야 합니다")
     if tool == TEST_RUN_TOOL:
         crit = cfg.get("criteria")
         if crit in (None, {}, ""):
@@ -242,12 +242,12 @@ def validate(activity: dict) -> None:
     if tool == REPORT_TOOL:
         notices = cfg.get("notify", [])
         if not isinstance(notices, list) or len(notices) > 10:
-            raise ValueError(f"활동 {aid}: notify 는 최대 10개 보고 대상 목록입니다")
+            raise ValueError(f"활동 {aid}: notify는 최대 10개 보고 대상 목록입니다")
         for notice in notices:
             if (not isinstance(notice, dict) or set(notice) != {"role", "when"}
                     or not isinstance(notice["role"], str) or not re.fullmatch(r"role:[A-Za-z0-9_-]+", notice["role"])
                     or not isinstance(notice["when"], str) or not notice["when"].strip()):
-                raise ValueError(f"활동 {aid}: notify 에 역할(role)과 조건(when)이 필요합니다")
+                raise ValueError(f"활동 {aid}: notify에 역할(role)과 조건(when)이 필요합니다")
             try:
                 engine.compile_condition(notice["when"])
             except (ValueError, SyntaxError) as exc:
@@ -265,7 +265,7 @@ def validate(activity: dict) -> None:
             raise ValueError(f"활동 {aid}: {key} 는 값 이름이어야 합니다")
     expected = PARTS[BY_TOOL[tool]]["outputs"]
     if outs != expected:
-        raise ValueError(f"활동 {aid}: {PARTS[BY_TOOL[tool]]['name']} 의 outputData 는 {expected} 이어야 합니다")
+        raise ValueError(f"활동 {aid}: {PARTS[BY_TOOL[tool]]['name']} 의 outputData는 {expected} 이어야 합니다")
 
 
 def activity_for(key: str, task: dict, config: dict | None, inputs: list[str], role: str | None) -> dict:
@@ -281,7 +281,7 @@ def activity_for(key: str, task: dict, config: dict | None, inputs: list[str], r
     act = {"id": task["id"], "name": task.get("name") or part["name"], "type": "serviceTask", "tool": part["tool"], "service": cfg,
            "inputData": ins, "outputData": outs, "checkpoints": [], "duration": 1, "description": task.get("name") or part["name"]}
     if part["tool"] in EFFECTS:
-        act["checkpoints"] = [READ_CHECKPOINT] if is_read_check(act) else ["사람 승인 뒤 process 가 실행한다"]
+        act["checkpoints"] = [READ_CHECKPOINT] if is_read_check(act) else ["사람 승인 뒤 process가 실행한다"]
     if role:
         act["role"] = role
     return act
@@ -302,12 +302,12 @@ def _extract_types(aid, extract, output: str) -> dict:
     if extract in (None, {}):
         return {}
     if not isinstance(extract, dict):
-        raise ValueError(f"활동 {aid}: extract 는 {{값 이름: {{path, type}}}} 객체여야 합니다")
+        raise ValueError(f"활동 {aid}: extract는 {{값 이름: {{path, type}}}} 객체여야 합니다")
     from .definition_registry import PROTECTED_OUTPUTS          # 지연 읽기 — definition_registry 가 이 모듈을 읽는다
     out = {}
     for name, spec in extract.items():
         if not isinstance(name, str) or not IDENT_RE.match(name) or name == output:
-            raise ValueError(f"활동 {aid}: extract 의 값 이름 '{name}'{particle(name, '을')} 쓸 수 없습니다 (글자로 시작, 결과 값 이름과 달라야 함)")
+            raise ValueError(f"활동 {aid}: extract의 값 이름 '{name}'{particle(name, '을')} 쓸 수 없습니다 (글자로 시작, 결과 값 이름과 달라야 함)")
         if name in PROTECTED_OUTPUTS or name == "decision_id":
             raise ValueError(f"활동 {aid}: 값 이름 '{name}'{particle(name, '은')} 서버 승인 경로만 만들 수 있습니다")
         if not isinstance(spec, dict) or set(spec) - {"path", "type"}:
@@ -343,7 +343,7 @@ def extract_values(extract: dict, result: dict | None) -> dict:
     try:
         doc = json.loads(text)
     except ValueError:
-        raise ValueError(f"결과가 JSON 이 아니라 값을 꺼낼 수 없습니다. 결과 앞부분: {head}") from None
+        raise ValueError(f"결과가 JSON이 아니라 값을 꺼낼 수 없습니다. 결과 앞부분: {head}") from None
     out = {}
     for name, spec in extract.items():
         try:
@@ -631,11 +631,11 @@ def purchase_quote(option: dict, values: dict, quotes: list[dict]) -> dict | Non
             raise ValueError('확정 공급사 견적과 승인 대상 증거가 일치하지 않습니다')
     quote = next((q for q in quotes or [] if q.get("supplier") == supplier), None)
     if quote is None:
-        raise ValueError(f"ERP 에 {part} 의 {supplier} 견적이 없어 발주 금액을 확정할 수 없습니다")
+        raise ValueError(f"ERP에 {part} 의 {supplier} 견적이 없어 발주 금액을 확정할 수 없습니다")
     price = quote["price"]
     amount = price * qty
     if not quote.get("name"):
-        raise ValueError(f"ERP 견적 {part} · {supplier} 에 공급사 이름이 없어 발주 값을 확정할 수 없습니다(견적 읽기 ent.part_quotes_read 의 name)")
+        raise ValueError(f"ERP 견적 {part} · {supplier} 에 공급사 이름이 없어 발주 값을 확정할 수 없습니다(견적 읽기 ent.part_quotes_read의 name)")
     # 사람이 승인 화면에서 본 금액 = 판단이 계산해 안에 실은 발주 금액(판단 때의 ERP 필요 수량 × 견적). 발주는 이 처리 건의 수량(경보 근거 · 시작 입력)으로
     # 나간다 — 경보 뒤 재고가 바뀌어 둘이 다르면 본 금액과 다른 금액이 발주된다. 다르면 승인을 받지 않는다
     shown = (option.get("facts") or {}).get("po_amount") if isinstance(option.get("facts"), dict) else None

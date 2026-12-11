@@ -86,12 +86,12 @@ def validate(activity: dict) -> None:
         if cfg.get(field) is not None and (not isinstance(cfg[field], str) or not PATH_RE.match(cfg[field])):
             raise ValueError(f"활동 {aid}: {field} 는 처리 건 값 이름(점으로 안쪽 칸, 예: proposal.options)이어야 합니다")
     if cfg.get("key") is not None and (not isinstance(cfg["key"], str) or not IDENT_RE.match(cfg["key"])):
-        raise ValueError(f"활동 {aid}: key 는 안 안의 칸 이름(예: slot)이어야 합니다")
+        raise ValueError(f"활동 {aid}: key는 안 안의 칸 이름(예: slot)이어야 합니다")
     missing = [r for r in roots(cfg) if r not in (activity.get("inputData") or [])]
     if missing:
         raise ValueError(f"활동 {aid}: 설정이 읽는 값 {', '.join(missing)}{particle(', '.join(missing), '을')} 받을 값(inputData)에 넣으세요")
     if list(activity.get("outputData") or []) != list(OUTPUTS):
-        raise ValueError(f"활동 {aid}: 사람 승인의 outputData 는 {list(OUTPUTS)} 이어야 합니다")
+        raise ValueError(f"활동 {aid}: 사람 승인의 outputData는 {list(OUTPUTS)} 이어야 합니다")
 
 
 def validate_form(form: dict | None, aid) -> None:
@@ -121,10 +121,10 @@ def options_of(values: dict, cfg: dict) -> list[dict]:
     seen: set[str] = set()
     for i, opt in enumerate(options, 1):
         if not isinstance(opt, dict) or opt.get(key) in (None, ""):
-            raise ValueError(f"고를 안 '{path}' 의 {i}번째 안에 구분 칸 '{key}'{particle(key, '이')} 없습니다")
+            raise ValueError(f"고를 안 '{path}'의 {i}번째 안에 구분 칸 '{key}'{particle(key, '이')} 없습니다")
         mark = str(opt[key])
         if mark in seen:
-            raise ValueError(f"고를 안 '{path}' 에 '{key}' 값 {mark}{particle(mark, '이')} 두 번 있습니다 — 어느 안인지 정할 수 없습니다")
+            raise ValueError(f"고를 안 '{path}'에 '{key}' 값 {mark}{particle(mark, '이')} 두 번 있습니다 — 어느 안인지 정할 수 없습니다")
         seen.add(mark)
     return options
 
@@ -136,5 +136,5 @@ def choose(values: dict, cfg: dict, option) -> dict:
         raise ValueError("승인할 안을 고르세요")
     found = next((o for o in options if str(o[key]) == str(option)), None)
     if found is None:
-        raise ValueError(f"고른 안 '{option}'{particle(option, '이')} '{cfg['options']}' 에 없습니다 (있는 안: {', '.join(str(o[key]) for o in options)})")
+        raise ValueError(f"고른 안 '{option}'{particle(option, '이')} '{cfg['options']}'에 없습니다 (있는 안: {', '.join(str(o[key]) for o in options)})")
     return deepcopy(found)

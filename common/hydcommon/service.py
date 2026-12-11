@@ -22,7 +22,7 @@ from .metrics import Registry
 
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 FOREIGN_SITES = frozenset({"cross-site", "same-site"})
-CROSS_SITE_REFUSED = ("다른 사이트(또는 이 PC 의 다른 포트)의 페이지가 보낸 쓰기 요청은 받지 않습니다 — "
+CROSS_SITE_REFUSED = ("다른 사이트(또는 이 PC의 다른 포트)의 페이지가 보낸 쓰기 요청은 받지 않습니다 — "
                       "포털 화면에서 다시 누르세요")
 
 

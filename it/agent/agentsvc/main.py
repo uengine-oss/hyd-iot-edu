@@ -181,7 +181,7 @@ class DecideReq(BaseModel):
 
 def _kg():
     if kg is None:
-        raise HTTPException(503, "agent 가 아직 켜지는 중이라 지식 그래프에 연결하지 않았습니다 — 잠시 뒤 다시 시도하세요")
+        raise HTTPException(503, "agent가 아직 켜지는 중이라 지식 그래프에 연결하지 않았습니다 — 잠시 뒤 다시 시도하세요")
     return kg
 
 

@@ -54,7 +54,7 @@ TRANSPORTS = ("streamable_http", "sse")
 _TRANSPORT_ALIASES = {"http": "streamable_http", "streamable-http": "streamable_http", "streamablehttp": "streamable_http",
                       "url": "streamable_http", "sse": "sse", "streamable_http": "streamable_http"}
 STDIO_REFUSED = ("명령형(stdio) 서버는 포털에 등록하지 않습니다 — 서버를 HTTP(Streamable HTTP)로 띄워 그 주소를 등록하세요 "
-                 "(내 PC 의 도구에서 명령으로 띄워 쓰는 서버는 그 PC 의 설정에 둡니다)")
+                 "(내 PC의 도구에서 명령으로 띄워 쓰는 서버는 그 PC의 설정에 둡니다)")
 MASK = "********"
 # 설정(env · headers) 이름: OPENAI_API_KEY · NEO4J_PASSWORD · Authorization … — 환경변수 이름의 *KEY 는 거의 비밀이다.
 SECRET_KEY_RE = re.compile(r"(pass|pwd|secret|token|key|auth|dsn|credential|cookie|signature)", re.I)
@@ -68,7 +68,7 @@ MAX_RESULT_CHARS = 20_000                        # 화면에 돌려주는 결과
 PORTAL_SLOTS = 3                                 # 포털이 여는 연결(목록 · 써 보기 · 연결 검사 · 등록)은 동시에 이만큼 — 스레드 · 메모리(A131)
 ADDRESS_REFUSED = "링크로컬 · 미지정 · 멀티캐스트 주소라 도구 서버 주소가 될 수 없습니다"
 LOOPBACK_REFUSED = ("포털 서버 안에서는 포털 서버 자신을 가리키는 주소(루프백)라 내 PC의 서버에 닿지 않습니다 — 내 PC에서 띄운 서버는 "
-                    "localhost · 127.0.0.1 대신 host.docker.internal 로 적으세요")
+                    "localhost · 127.0.0.1 대신 host.docker.internal로 적으세요")
 _SLOTS = threading.BoundedSemaphore(PORTAL_SLOTS)
 
 
@@ -97,7 +97,7 @@ def address_problem(hostname: str, *, student: bool) -> str | None:
     for address in found:
         problem = _ip_problem(ipaddress.ip_address(address.split("%")[0]), student=student)
         if problem:
-            return f"url: '{hostname}' 는 {problem}"
+            return f"url: '{hostname}'는 {problem}"
     return None
 
 
@@ -107,7 +107,7 @@ def _guarded_connection(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_
     problem = _ip_problem(ipaddress.ip_address(sock.getpeername()[0].split("%")[0]), student=False)
     if problem:
         sock.close()
-        raise CheckError("config", f"'{address[0]}' 는 {problem}")
+        raise CheckError("config", f"'{address[0]}'는 {problem}")
     return sock
 
 
@@ -153,7 +153,7 @@ def normalize(spec, *, student: bool = False) -> dict:
         raise ValueError("url: 도구 서버의 HTTP 주소가 필요합니다 (예: http://host.docker.internal:8301/mcp)")
     key = str(transport or "streamable_http").strip().lower()
     if key not in _TRANSPORT_ALIASES:
-        raise ValueError(f"transport: '{transport}' 는 지원하지 않습니다 (가능: streamable_http · sse)")
+        raise ValueError(f"transport: '{transport}'는 지원하지 않습니다 (가능: streamable_http · sse)")
     out: dict = {"transport": _TRANSPORT_ALIASES[key]}
     url = spec.get("url") or spec.get("serverUrl")
     if not isinstance(url, str) or not url.strip():
@@ -355,7 +355,7 @@ def _list_tools(session: _Session) -> list[dict]:
         if not cursor:
             break
     else:
-        raise CheckError("protocol", "프로토콜 오류 — tools/list 의 nextCursor 가 끝나지 않습니다")
+        raise CheckError("protocol", "프로토콜 오류 — tools/list의 nextCursor가 끝나지 않습니다")
     return tools
 
 
@@ -395,8 +395,8 @@ def read_only_verdict(tool: dict) -> tuple[bool, str | None]:
     if notes.get("readOnlyHint") is False:
         return False, "서버가 이 도구를 쓰기 도구로 표시했습니다 — 포털 써 보기에서는 쓰기 도구를 부르지 않습니다"
     if hit:
-        return False, (f"이름의 '{hit}' 가 쓰기·실행을 뜻합니다 — 서버가 읽기 전용으로 표시했더라도 포털에서는 부르지 않습니다"
-                       if notes.get("readOnlyHint") is True else f"이름의 '{hit}' 가 쓰기·실행을 뜻합니다 — 포털에서는 읽기 전용 도구만 써 볼 수 있습니다")
+        return False, (f"이름의 '{hit}'가 쓰기·실행을 뜻합니다 — 서버가 읽기 전용으로 표시했더라도 포털에서는 부르지 않습니다"
+                       if notes.get("readOnlyHint") is True else f"이름의 '{hit}'가 쓰기·실행을 뜻합니다 — 포털에서는 읽기 전용 도구만 써 볼 수 있습니다")
     if notes.get("readOnlyHint") is not True:
         return False, ("서버가 이 도구를 읽기 전용(readOnlyHint)으로 표시하지 않았습니다 — 서버 코드에서 도구에 "
                        "readOnlyHint=true 표시를 붙이면 써 볼 수 있습니다")
@@ -451,7 +451,7 @@ def shape_result(result: dict, max_chars: int = MAX_RESULT_CHARS) -> dict:
 
 
 def _too_large() -> CheckError:
-    return CheckError("too_large", f"서버 응답 하나가 {MAX_WIRE_BYTES // 1_000_000} MB 를 넘어 읽기를 멈췄습니다 — 입력을 좁혀(기간 · 행 수) 다시 부르세요")
+    return CheckError("too_large", f"서버 응답 하나가 {MAX_WIRE_BYTES // 1_000_000} MB를 넘어 읽기를 멈췄습니다 — 입력을 좁혀(기간 · 행 수) 다시 부르세요")
 
 
 # ---------------------------------------------------------------- HTTP 공통
@@ -524,7 +524,7 @@ class _StreamableHttp:
                         if msg.get("id") == payload["id"] and ("result" in msg or "error" in msg):
                             break
                 else:
-                    raise CheckError("not_mcp", f"MCP 끝점이 아닙니다 — 응답이 JSON 도 SSE 도 아닙니다 (Content-Type {ctype or '없음'}, HTTP {resp.status}). "
+                    raise CheckError("not_mcp", f"MCP 끝점이 아닙니다 — 응답이 JSON도 SSE도 아닙니다 (Content-Type {ctype or '없음'}, HTTP {resp.status}). "
                                                 "주소 경로(보통 /mcp)를 확인하세요")
         except CheckError:
             raise
@@ -564,7 +564,7 @@ class _Sse:
             raise _http_error(e, self.url, timeout)
         ctype = (self.resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if ctype != "text/event-stream":
-            raise CheckError("not_mcp", f"MCP(SSE) 끝점이 아닙니다 — GET 응답이 text/event-stream 이 아닙니다 (Content-Type {ctype or '없음'})")
+            raise CheckError("not_mcp", f"MCP(SSE) 끝점이 아닙니다 — GET 응답이 text/event-stream이 아닙니다 (Content-Type {ctype or '없음'})")
         threading.Thread(target=self._reader, daemon=True).start()
 
     def _reader(self):
@@ -665,7 +665,7 @@ def _with_session(spec: dict, timeout: float, work, progress=SILENT, clean=None)
             transport = _Sse(spec, timeout)
             progress.done("connect")
         else:
-            raise CheckError("config", f"transport '{kind}' 는 연결할 수 없습니다 (가능: streamable_http · sse)")
+            raise CheckError("config", f"transport '{kind}'는 연결할 수 없습니다 (가능: streamable_http · sse)")
         session = _Session(transport, timeout)
         progress.start("initialize")
         init = _initialize(session)

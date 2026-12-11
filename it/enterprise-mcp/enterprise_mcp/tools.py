@@ -86,7 +86,7 @@ class EnterpriseTools:
         document = value if isinstance(value, dict) or value is None else json.loads(value)
         if not isinstance(document, dict) or document.get("facts") is None:
             given = ", ".join(f"{a}={params.get(a)}" for a in arg_names if params.get(a) is not None)
-            raise ValueError(f"업무 DB 에 그 대상의 자료가 없습니다({given or '값 없음 — 이 조회는 대상이 필요합니다'}). "
+            raise ValueError(f"업무 DB에 그 대상의 자료가 없습니다({given or '값 없음 — 이 조회는 대상이 필요합니다'}). "
                              "실제 설비 코드(HYD-01 · HYD-02 · HYD-03)와 부품 번호(spare_stock 결과)를 확인하세요")
         return ok(document)
 

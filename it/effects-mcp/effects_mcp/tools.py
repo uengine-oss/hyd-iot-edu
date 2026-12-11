@@ -42,9 +42,9 @@ def smtp_address() -> tuple[str, int]:
     missing = [name for name, value in values.items() if not value]
     if missing:
         raise RuntimeError(f"메일함 주소가 없어 메일 도구를 띄우지 않습니다 — 설정되지 않은 값: {' · '.join(missing)}"
-                           "(compose.yaml 의 effects-mcp environment)")
+                           "(compose.yaml의 effects-mcp environment)")
     if not values["SMTP_PORT"].isdigit():
-        raise RuntimeError(f"SMTP_PORT 값 {values['SMTP_PORT']!r} 이 포트 번호가 아니어서 메일 도구를 띄우지 않습니다(compose.yaml 의 effects-mcp environment)")
+        raise RuntimeError(f"SMTP_PORT 값 {values['SMTP_PORT']!r} 이 포트 번호가 아니어서 메일 도구를 띄우지 않습니다(compose.yaml의 effects-mcp environment)")
     return values["SMTP_HOST"], int(values["SMTP_PORT"])
 
 
@@ -96,7 +96,7 @@ def _recipients(to) -> list[str]:
             addr = addr.strip()
             if addr:
                 if not _ADDRESS.fullmatch(addr):
-                    raise ValueError(f"받는 주소 '{addr}' 가 이 시스템의 시험 메일 주소(이름@{CLASS_DOMAIN})가 아닙니다")
+                    raise ValueError(f"받는 주소 '{addr}'가 이 시스템의 시험 메일 주소(이름@{CLASS_DOMAIN})가 아닙니다")
                 out.append(addr)
     if not out:
         raise ValueError("받는 사람(to)이 없습니다")

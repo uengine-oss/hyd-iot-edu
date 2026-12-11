@@ -108,7 +108,7 @@ def escalation_cause(reason: str | None) -> tuple[str, bool] | None:
     code, _, detail = reason.partition(":")
     detail = detail.strip()
     if code == "PLC REJECTED":
-        return (f"설비 명령이 PLC 에서 거절됐습니다(사유 {detail or '없음'}) — 명령이 실행되지 않아 효과 확인을 하지 않았습니다. "
+        return (f"설비 명령이 PLC에서 거절됐습니다(사유 {detail or '없음'}) — 명령이 실행되지 않아 효과 확인을 하지 않았습니다. "
                 "운전 모드 · 인터록을 확인하세요", False)
     if code == GATEWAY_REJECTED:
         return (f"명령 관문이 설비 명령을 넘기지 않고 거절했습니다 — {detail or '까닭 없음'}. 명령은 설비에 닿지 않아 효과 확인을 하지 않았습니다", False)
@@ -119,7 +119,7 @@ def escalation_cause(reason: str | None) -> tuple[str, bool] | None:
         return ("설비 명령을 명령 통로(Kafka)에 싣지 못했습니다 — 명령이 설비에 닿았는지 알 수 없어 다시 보내지 않고 효과 확인을 하지 않았습니다. "
                 "명령 통로 연결을 확인하고 설비 상태를 사람이 확인하세요", False)
     if code == "PROCESS_RESTART_REVIEW":
-        return ("설비 명령의 응답(ACK)을 기다리는 중에 process 가 다시 시작돼 명령이 실행됐는지 알 수 없습니다 — 효과 확인을 하지 않았습니다. "
+        return ("설비 명령의 응답(ACK)을 기다리는 중에 process가 다시 시작돼 명령이 실행됐는지 알 수 없습니다 — 효과 확인을 하지 않았습니다. "
                 "설비 상태를 사람이 확인하세요", False)
     if code == "UNSUPPORTED_RECOVERY_CRITERION":
         return ("이 경보 패턴에는 회복 기준이 없어 효과 확인으로 판정하지 못했습니다", True)

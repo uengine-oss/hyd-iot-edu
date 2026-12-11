@@ -149,7 +149,7 @@
     if (W.tab === 'rules') {
       const p = v.policy || { components: [], penalties: [] };
       const opts = p.components.map(c => [`w:${c.key}`, `순위 항목 '${c.label}' 가중치 (기준 1배)`])
-        .concat(p.penalties.map(r => [`p:${r.rule}`, `감점 규칙 '${ruleShort(r.annotation || r.rule)}' 감점 (기준 ${r.penalty})`]));      // 고르기 줄에는 규칙 주석의 첫 문장만(주석 전문은 규칙 판단의 「적용한 규칙」에 있다)
+        .concat(p.penalties.map(r => [`p:${r.rule}`, `감점 규칙 '${ruleShort(r)}' 감점 (기준 ${r.penalty})`]));      // 고르기 줄에는 규칙 주석의 첫 문장만(주석 전문은 규칙 판단의 「적용한 규칙」에 있다)
       if (!W.ruleForm.target && opts[0]) W.ruleForm.target = opts[0][0];
       const pv = v.perspectives || { available: false, reason: '관점 정보가 없습니다', perspectives: [] };
       // B5 관점 중요도: 이름 · 지표 소속은 지식 그래프(Perspective ← Objective ← Measure)에서. 기준은 모두 1배
@@ -214,7 +214,7 @@
   }
 
   // 규칙 주석의 첫 문장(마침표나 줄표 앞까지), 길면 줄인다
-  const ruleShort = text => { const t = UI.idText(text), cut = t.split(/(?<=[.。])\s|\s—\s/)[0]; return cut.length > 60 ? cut.slice(0, 58) + '…' : cut; };
+  const ruleShort = r => { const t = UI.ruleText(r), cut = t.split(/(?<=[.。])\s|\s—\s/)[0]; return cut.length > 60 ? cut.slice(0, 58) + '…' : cut; };
   // 손익 내역: 첫 화면에는 합계와 항목별 금액만 둔다(결론 먼저). 항목마다의 계산식과 출처는 그 아래 접기 안이다
   function moneyTable(m) {
     const value = i => i.value_won == null ? `<span class="muted">미확인${i.missing ? ' — ' + esc(plainUnits(i.missing)) : ''}</span>` : esc(won(i.value_won));
@@ -282,7 +282,7 @@
     const b = last(w.base), c = last(w.changed);
     const diff = c && c.cum_profit_won != null && b.cum_profit_won != null ? c.cum_profit_won - b.cum_profit_won : null;
     let html = `<div class="panel-sec"><h3>주별 예측<span class="muted">「${esc(UI.idText(w.cardName))}」 · ${esc(w.weeks)}주</span></h3>` +
-      `<div class="result"><div class="result-main">${esc(w.weeks)}주 누적 이익은 기준 ${esc(won(b.cum_profit_won))}${c ? `, ${esc(w.change.label)}을(를) ${esc(num(w.change.value, w.change.unit))}로 바꾸면 ${esc(won(c.cum_profit_won))}입니다.` : '입니다.'}</div>` +
+      `<div class="result"><div class="result-main">${esc(w.weeks)}주 누적 이익은 기준 ${esc(won(b.cum_profit_won))}${c ? `, ${esc(w.change.label)}${window.hydWords.josa(w.change.label, '을/를')} ${esc(num(w.change.value, w.change.unit))}로 바꾸면 ${esc(won(c.cum_profit_won))}입니다.` : '입니다.'}</div>` +
       (c ? `<div class="result-sub">${esc(w.change.label)} ${esc(num(w.change.base, w.change.unit))} → ${esc(num(w.change.value, w.change.unit))} · 차이 ${esc(won(diff))}</div>` : '') + `</div>` +
       (w.missing && w.missing.length ? note(`계수 없음: ${esc(w.missing.join(', '))}`, ' data-tone="danger" role="status"') : '') + `</div>`;
     const cell = (r0, r1, k, f) => !r1 || r1[k] === r0[k] ? esc(f(r0[k])) : `<span class="muted">${esc(f(r0[k]))}</span> → <b>${esc(f(r1[k]))}</b>`;

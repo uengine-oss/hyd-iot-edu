@@ -77,7 +77,7 @@ def read_physical_fact(item, asset):
         raise ValueError('업무 DB 값을 읽을 설비가 정해지지 않았습니다')
     dsn = os.getenv('ENTERPRISE_READ_DSN')
     if not dsn:
-        raise ValueError('업무 DB 읽기 연결(ENTERPRISE_READ_DSN)이 설정되지 않았습니다 — 시작.bat 으로 다시 켜세요')
+        raise ValueError('업무 DB 읽기 연결(ENTERPRISE_READ_DSN)이 설정되지 않았습니다 — 시작.bat으로 다시 켜세요')
     with reader_connection(dsn) as conn:
         conn.execute('set transaction read only')
         conn.execute("set local statement_timeout='3000ms'")

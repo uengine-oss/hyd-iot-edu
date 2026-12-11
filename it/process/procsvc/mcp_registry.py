@@ -250,7 +250,7 @@ class PgMcpStore:
     def checks(self, tenant_id) -> dict:
         with self._c() as c:
             if not c.execute("select to_regclass('public.mcp_server_checks') is not null as ok").fetchone()["ok"]:
-                raise RegistryError(503, "검사 기록 표(mcp_server_checks)가 없습니다 — 마이그레이션 20261008000042 를 적용하세요")
+                raise RegistryError(503, "검사 기록 표(mcp_server_checks)가 없습니다 — 마이그레이션 20261008000042를 적용하세요")
             rows = c.execute("select * from mcp_server_checks where tenant_id = %s", (tenant_id,)).fetchall()
         return {r["server_name"]: self.repo._row(dict(r)) for r in rows}
 
@@ -414,7 +414,7 @@ def _require_pass(record: dict, verb: str) -> None:
 def register(store, tenant_id: str, body: dict, by: str, *, progress=progress_log.SILENT) -> dict:
     name = _validate_name((body or {}).get("name"))
     if name in BASE_SERVERS:
-        raise RegistryError(409, f"'{name}' 는 기준(기본 제공) 서버 이름입니다 — 다른 이름을 쓰세요")
+        raise RegistryError(409, f"'{name}'는 기준(기본 제공) 서버 이름입니다 — 다른 이름을 쓰세요")
     if name in store.servers(tenant_id):
         raise RegistryError(409, f"'{name}' 서버가 이미 있습니다 — 고치기를 쓰거나 다른 이름을 쓰세요")
     entry = entry_from_body(body)
@@ -433,11 +433,11 @@ def register(store, tenant_id: str, body: dict, by: str, *, progress=progress_lo
 
 def update(store, tenant_id: str, name: str, body: dict, by: str, *, progress=progress_log.SILENT) -> dict:
     if name in BASE_SERVERS:
-        raise RegistryError(403, f"'{name}' 는 기준(기본 제공) 서버라 고칠 수 없습니다 — 새 이름으로 등록해 쓰세요")
+        raise RegistryError(403, f"'{name}'는 기준(기본 제공) 서버라 고칠 수 없습니다 — 새 이름으로 등록해 쓰세요")
     servers = store.servers(tenant_id)
     old = servers.get(name)
     if old is None:
-        raise RegistryError(404, f"MCP 서버 '{name}' 가 없습니다")
+        raise RegistryError(404, f"MCP 서버 '{name}'가 없습니다")
     entry = entry_from_body(body, old if isinstance(old, dict) else {})
     record = run_check(entry, _check_limit(body.get("timeout")), secrets_of(store, tenant_id, entry), progress=progress, then=(SAVE_STEP,))
     _require_pass(record, "고치지")
@@ -451,7 +451,7 @@ def update(store, tenant_id: str, name: str, body: dict, by: str, *, progress=pr
 
     def write():
         if not store.replace_server(tenant_id, name, entry):
-            raise RegistryError(404, f"MCP 서버 '{name}' 가 없습니다")
+            raise RegistryError(404, f"MCP 서버 '{name}'가 없습니다")
         store.save_check(tenant_id, name, record, by)
     _saved(progress, record, write)
     return {"name": name, "check": record, "gate": entry[META_KEY]["gate"], "warnings": warnings_of(entry)}
@@ -468,9 +468,9 @@ def remove(store, repo, tenant_id: str, name: str, *, force: bool = False) -> di
     에이전트의 도구 목록, 그리고 흐름의 「승인 뒤 MCP 호출」 단계(mcp_dependencies.steps_using — 도구 지도의 쓰임과 같은 판정).
     전에는 에이전트만 봐서, 흐름 단계가 부르는 서버를 지우면 그 흐름이 실행 때에야 멈췄다."""
     if name in BASE_SERVERS:
-        raise RegistryError(403, f"'{name}' 는 기준(기본 제공) 서버라 지울 수 없습니다")
+        raise RegistryError(403, f"'{name}'는 기준(기본 제공) 서버라 지울 수 없습니다")
     if name not in store.servers(tenant_id):
-        raise RegistryError(404, f"MCP 서버 '{name}' 가 없습니다")
+        raise RegistryError(404, f"MCP 서버 '{name}'가 없습니다")
     from . import mcp_dependencies
     users = agents_using(repo, tenant_id, name)
     steps = mcp_dependencies.steps_using(repo, tenant_id, [name])[name]
@@ -491,7 +491,7 @@ def check_saved(store, tenant_id: str, name: str, *, timeout=None, by: str, prog
     """등록된 서버 검사: 기록을 남기고, 학생 서버면 워커 도장(hyd.gate)을 고친다. 기준 서버 설정(tenants.mcp)은 바꾸지 않는다."""
     entry = store.servers(tenant_id).get(name)
     if entry is None:
-        raise RegistryError(404, f"MCP 서버 '{name}' 가 없습니다")
+        raise RegistryError(404, f"MCP 서버 '{name}'가 없습니다")
     try:
         record = run_check(entry, _check_limit(timeout), secrets_of(store, tenant_id, entry), student=origin_of(name, entry) != "seed",
                            progress=progress, then=(SAVE_STEP,))
@@ -519,10 +519,10 @@ def confirm_read(store, tenant_id: str, name: str, tool: str, *, on: bool = True
     취소(off)는 믿음을 거두는 쪽이라 검사가 낡았어도 받는다: 지금 설정으로 통과한 검사가 없으면 도장을 내려(워커가 이 서버를
     띄우지 않는다) 다음 연결 검사가 확인 목록으로 도장을 다시 계산하게 한다."""
     if name in BASE_SERVERS:
-        raise RegistryError(403, f"'{name}' 는 기준(기본 제공) 서버라 도구 판정을 바꿀 수 없습니다")
+        raise RegistryError(403, f"'{name}'는 기준(기본 제공) 서버라 도구 판정을 바꿀 수 없습니다")
     entry = store.servers(tenant_id).get(name)
     if not isinstance(entry, dict):
-        raise RegistryError(404, f"MCP 서버 '{name}' 가 없습니다")
+        raise RegistryError(404, f"MCP 서버 '{name}'가 없습니다")
     by, reason = str(by or "").strip()[:60], str(reason or "").strip()[:300]
     if on and (not by or not reason):
         raise RegistryError(422, "확인한 사람(by)과 읽기라고 본 이유(reason)를 적어야 합니다 — 도구 설명 · 서버 문서에서 쓰기가 없는지 본 근거")
@@ -534,15 +534,15 @@ def confirm_read(store, tenant_id: str, name: str, tool: str, *, on: bool = True
             raise RegistryError(409, "지금 설정으로 통과한 연결 검사가 없습니다 — '연결 검사'를 먼저 하세요")
         found = next((t for t in record.get("tools") or [] if t.get("name") == tool), None)
         if found is None:
-            raise RegistryError(404, f"마지막 검사의 도구 목록에 '{tool}' 가 없습니다")
+            raise RegistryError(404, f"마지막 검사의 도구 목록에 '{tool}'가 없습니다")
         if found.get("read_only"):
-            raise RegistryError(409, f"'{tool}' 는 서버가 이미 읽기 전용으로 표시했습니다 — 확인할 필요가 없습니다")
+            raise RegistryError(409, f"'{tool}'는 서버가 이미 읽기 전용으로 표시했습니다 — 확인할 필요가 없습니다")
         if not found.get("confirmable"):
-            raise RegistryError(422, f"'{tool}' 는 읽기로 확인할 수 없습니다 — {found.get('reason') or '쓰기 도구'} "
+            raise RegistryError(422, f"'{tool}'는 읽기로 확인할 수 없습니다 — {found.get('reason') or '쓰기 도구'} "
                                      "(서버가 쓰기로 표시했거나 이름이 쓰기 · 실행을 뜻하는 도구는 승인 뒤 시스템 task 로만 씁니다)")
         confirmed[tool] = {"by": by, "reason": reason, "at": _now()}
     elif confirmed.pop(tool, None) is None:
-        raise RegistryError(404, f"'{tool}' 는 읽기로 확인한 도구가 아닙니다")
+        raise RegistryError(404, f"'{tool}'는 읽기로 확인한 도구가 아닙니다")
     meta = dict(entry.get(META_KEY) or {})
     meta.setdefault("origin", "external")
     meta["read_confirmed"] = confirmed

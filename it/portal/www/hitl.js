@@ -108,15 +108,19 @@
     if (!H.skillSel && H.skills.length && !H.skillNew) H.skillSel = H.skills[0].id;
     renderSkillList(); renderSkillDetail();
   }
+  // 조치 방법의 종류: 서버가 주는 kind(control · work_order · reference)와 범위(scope purchase)대로 넷이다 — 검토 화면의 이름(참고 절차 · 구매 절차)과 같다.
+  // 전에는 「설비 제어가 아니면 정비 요청」이라 발주 절차 · 참고 절차까지 「정비 요청」으로 보였다(2026-12-11)
   const isControl = k => k.kind === 'control';
-  const kindName = k => isControl(k) ? UI.t('skill.kind.control') : UI.t('skill.kind.workOrder');
-  const kindIcon = k => icon(isControl(k) ? 'sliders-horizontal' : 'wrench');
+  const kindKey = k => isControl(k) ? 'control' : k.kind === 'reference' ? 'reference' : k.scope === 'purchase' ? 'purchase' : 'work';
+  const KIND = { control: [UI.t('skill.kind.control'), 'sliders-horizontal'], work: [UI.t('skill.kind.workOrder'), 'wrench'], purchase: ['구매 절차', 'receipt-text'], reference: ['참고 절차', 'book-open'] };
+  const kindName = k => KIND[kindKey(k)][0];
+  const kindIcon = k => icon(KIND[kindKey(k)][1]);
   // 목록(디자인 기준 4-13): 맨 위에 종류로 거르는 세그먼트(전체 · 설비 제어 · 정비 요청 + 건수), 줄마다 이름 · 아래 보조 줄(종류 · 대상 고장 유형). 화면에서 직접 더한 것만 줄 끝에 「직접 추가」
   function renderSkillList() {
-    const list = $('#skillList'), control = H.skills.filter(isControl).length;
-    $('#skillKinds').innerHTML = H.skills.length ? UI.tabs([['', '전체', H.skills.length], ['control', UI.t('skill.kind.control'), control], ['work', UI.t('skill.kind.workOrder'), H.skills.length - control]], H.skillKind, 'data-skill-kind') : '';
+    const list = $('#skillList'), count = key => H.skills.filter(k => kindKey(k) === key).length;
+    $('#skillKinds').innerHTML = H.skills.length ? UI.tabs([['', '전체', H.skills.length], ...Object.keys(KIND).filter(key => count(key)).map(key => [key, KIND[key][0], count(key)])], H.skillKind, 'data-skill-kind') : '';
     if (!H.skills.length) { list.innerHTML = UI.emptyGo('조치 방법이 아직 없습니다', '문서를 올려 적재하거나 [새 조치 방법]으로 더하면 생깁니다.', 'knowledge', '문서 등록 열기'); return; }
-    const shown = H.skills.filter(k => !H.skillKind || (H.skillKind === 'control') === isControl(k));
+    const shown = H.skills.filter(k => !H.skillKind || kindKey(k) === H.skillKind);
     list.innerHTML = shown.map(k => {
       const fm = (k.failureModes || []).map(f => f.name).join(', ');
       return `<button type="button" class="row" data-skill="${esc(k.id)}"${k.id === H.skillSel && !H.skillNew ? ' aria-current="true"' : ''}><span class="row-ic">${kindIcon(k)}</span><span class="row-title">${esc(k.name)}</span>` +
@@ -166,8 +170,9 @@
         [UI.t('skill.approver'), esc((k.approver || {}).name || '')]].filter(([, v]) => v);
       const linked = [
         [UI.t('skill.causes'), (k.causes || []).map(x => esc(x.name)).join(', ') || esc(UI.t('skill.allCauses'))],
-        [UI.t('skill.actions'), (k.actions || []).map(a => `${esc(hydCards.actionLabel(a))} <span class="muted">${esc(a.name)}</span>`).join('<br>')],
-        [UI.t('skill.rules'), (k.rules || []).map(r => `${esc(RULE[r.effect] || r.effect)} — ${esc(UI.ruleLabel(r))}`).join('<br>')],
+        [UI.t('skill.actions'), (k.actions || []).map(a => { const label = hydCards.actionLabel(a), name = UI.name(a.id) !== a.id ? UI.name(a.id) : UI.words(a.name || '');      // 세부 동작 이름은 화면 사전으로(그래프 이름 「정비 작업지시 발행」이 그대로 보였다), 종류 이름과 겹치면 한 번만
+          return `${esc(label)}${name && !name.startsWith(label) ? ` <span class="muted">${esc(name)}</span>` : ''}`; }).join('<br>')],
+        [UI.t('skill.rules'), (k.rules || []).map(r => `${esc(RULE[r.effect] || r.effect)} — ${esc(UI.ruleText(r))}`).join('<br>')],
         [UI.t('skill.affects'), (k.affects || []).map(a => `${esc(a.name)} ${a.sign > 0 ? '↑' : '↓'}`).join(', ')],
         // 출처: 문서에서 온 것은 그 문서를 개정해 고친다(더 보기 › 문서 등록에서 고치기), 손으로 더한 것은 그 사실
         ['출처', fromDoc ? '문서 등록에서 적재한 문서입니다. 이름 · 승인 역할 · 절차는 그 문서를 개정해 고칩니다.' : '이 화면에서 직접 추가']].filter(([, v]) => v);
@@ -206,8 +211,8 @@
       try {
         const r = await requestJ(API.process + '/api/kg/skills/' + encodeURIComponent(k.id) + '?by=' + encodeURIComponent(by) + '&request_id=' + UI.uuid(), { method: 'DELETE' });
         clearSkillDraft(key); H.skillSel = null; box.dataset.key = '';
-        UI.toast(`「${r.name || k.name}」 조치 방법을 지웠습니다.` + (r.decision_cases ? ` 이 조치 방법을 고른 판단 기록 ${r.decision_cases}건은 남습니다.` : ' 이 조치 방법을 고른 판단 기록은 없었습니다.')
-          + ((r.removed_rules || []).length ? ` 이 조치 방법만 내던 후보 규칙 ${r.removed_rules.length}개도 함께 지웠습니다.` : ''), { tone: 'ok', timeout: 8000 });
+        UI.toast(`「${r.name || k.name}」 조치 방법을 지웠습니다.` + (r.decision_cases ? `이 조치 방법을 고른 판단 기록 ${r.decision_cases}건은 남습니다.` : '이 조치 방법을 고른 판단 기록은 없었습니다.')
+          + ((r.removed_rules || []).length ? `이 조치 방법만 내던 후보 규칙 ${r.removed_rules.length}개도 함께 지웠습니다.` : ''), { tone: 'ok', timeout: 8000 });
         await loadSkills();
       } catch (e) {
         if (box.dataset.key === key) $('#skAlert').innerHTML = UI.errorBlock('지우지 못했습니다', e.message);
@@ -398,7 +403,7 @@
       if (held.has(id)) continue;
       const who = pointers(id), name = nameOf(g, id), what = isNew(g) ? `새 ${kindOf[g]}` : kindOf[g];
       if (who.length) return { stop: `적재에서 제외한 ${what} 「${name}」${josa(name, '을/를')} 남은 항목이 가리킵니다 — ${who.join(' · ')}. ` +
-        `가리키는 지식 후보도 함께 제외하거나(절차의 고장 유형은 그 절차의 칸에서 바꿉니다) 이 ${isNew(g) ? '새 항목의 「넣기」를 고르세요' : kindOf[g] + josa(kindOf[g], '을/를') + ' 남기세요'}.`,
+        `가리키는 지식 후보도 함께 제외하거나(절차의 고장 유형은 그 절차의 칸에서 바꿉니다)이 ${isNew(g) ? '새 항목의 「넣기」를 고르세요' : kindOf[g] + josa(kindOf[g], '을/를') + ' 남기세요'}.`,
         at: `${isNew(g) ? 'new' : 'know'}:${g}:${id}` };
     }
     for (const p of r.procedures) {

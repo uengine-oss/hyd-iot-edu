@@ -67,7 +67,7 @@ DB_FIELDS = {
     ('analytics', 'vector_port'): (54328, 'SUPABASE_ANALYTICS_VECTOR_PORT'),
 }
 SECTION_ALIAS = {'inbucket': 'local_smtp'}
-SUPABASE_ENV_HEAD = '# 시작(scripts/prepare_ports.py)이 만드는 이 PC의 업무 DB 이름 · 포트 — Supabase CLI 가 읽는다. 손으로 고치지 않는다(git 에 올라가지 않는다).'
+SUPABASE_ENV_HEAD = '# 시작(scripts/prepare_ports.py)이 만드는 이 PC의 업무 DB 이름 · 포트 — Supabase CLI가 읽는다. 손으로 고치지 않는다(git에 올라가지 않는다).'
 # 이 PC 안에서만 쓰는 확인 값 — process 만 업무 쓰기 · 메일 도구를 부르게(enterprise-sim · effects-mcp), 승인 장부 지문(cmd-gateway)
 PC_SECRETS = ('PROCESS_CALLER_TOKEN', 'CMD_FINGERPRINT_KEY')
 # compose.yaml 에서 뺀 볼륨 → 뺀 날 · 까닭. 그 데이터는 지금 판의 어느 코드도 읽지 않는다
@@ -85,7 +85,7 @@ def docker_exe() -> str:
     PATH 차례가 아니라 파이썬 폴더 · 현재 폴더 · 시스템 폴더를 먼저 찾고 .exe 만 본다."""
     found = shutil.which('docker')
     if found is None:
-        raise PrepareError('docker 명령을 찾을 수 없습니다. Docker Desktop 이 설치돼 있는지 확인한 뒤 시작 파일을 다시 실행하세요.')
+        raise PrepareError('docker 명령을 찾을 수 없습니다. Docker Desktop이 설치돼 있는지 확인한 뒤 시작 파일을 다시 실행하세요.')
     return found
 
 
@@ -99,7 +99,7 @@ def read_config(text: str, where: str = str(CONFIG)) -> dict:
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
-        raise PrepareError(f'{where} 를 읽을 수 없습니다({exc}). git 으로 받은 폴더면 「git checkout -- {where}」로 되돌린 뒤 다시 시작하세요.') from None
+        raise PrepareError(f'{where} 를 읽을 수 없습니다({exc}). git으로 받은 폴더면 「git checkout -- {where}」로 되돌린 뒤 다시 시작하세요.') from None
     for old, new in SECTION_ALIAS.items():
         if old in data and new not in data:
             data[new] = data[old]
@@ -143,7 +143,7 @@ def committed_config(root: Path) -> str | None:
         out = subprocess.run(['git', '-C', str(root), 'show', f'HEAD:{CONFIG.as_posix()}'], capture_output=True, check=True)
     except (OSError, subprocess.CalledProcessError) as exc:
         detail = getattr(exc, 'stderr', b'') or str(exc).encode()
-        raise PrepareError(f'git 으로 {CONFIG.as_posix()} 의 커밋된 내용을 읽지 못했습니다: {detail.decode("utf-8", "replace").strip()[:300]}') from None
+        raise PrepareError(f'git으로 {CONFIG.as_posix()} 의 커밋된 내용을 읽지 못했습니다: {detail.decode("utf-8", "replace").strip()[:300]}') from None
     return out.stdout.decode('utf-8')
 
 
@@ -153,7 +153,7 @@ def restore_config(root: Path, current: str, committed: str | None) -> str | Non
         return None
     if config_shape(current) != config_shape(committed):
         return (f'{CONFIG.as_posix()} 에 이 PC에서 고친 내용이 있어 그대로 둡니다. 다음 업데이트(git pull)가 이 파일 때문에 막히면 '
-                f'강사에게 알려 주세요(이 PC의 업무 DB 이름 · 포트는 이미 .hyd-runtime 에 기록했습니다).')
+                f'강사에게 알려 주세요(이 PC의 업무 DB 이름 · 포트는 이미 .hyd-runtime에 기록했습니다).')
     atomic_write(root / CONFIG, committed)
     return f'앞 판 시작이 {CONFIG.as_posix()} 에 써 넣었던 이 PC의 업무 DB 이름 · 포트를 기록으로 옮기고, 파일은 받은 그대로 되돌렸습니다.'
 
@@ -384,7 +384,7 @@ def prepare(root: Path, *, inventory=None, container_ports=None, probe=available
         values = hyd_env.read(env_path)
         supa_values = hyd_env.read(root / SUPABASE_ENV)
     except UnicodeDecodeError:
-        raise PrepareError('.env 를 UTF-8 글자로 읽을 수 없습니다. 메모장에서 열어 「다른 이름으로 저장 → 인코딩 UTF-8」로 저장한 뒤 다시 시작하세요.') from None
+        raise PrepareError('.env를 UTF-8 글자로 읽을 수 없습니다. 메모장에서 열어 「다른 이름으로 저장 → 인코딩 UTF-8」로 저장한 뒤 다시 시작하세요.') from None
     config_text = (root / CONFIG).read_text(encoding='utf-8')
     config = read_config(config_text)
     record_path, ports_path = runtime / 'project.json', runtime / 'ports.json'
@@ -429,8 +429,8 @@ def prepare(root: Path, *, inventory=None, container_ports=None, probe=available
 
     stale = stale_keys(values, compose_text)          # 시작이 쓰는 키는 모두 compose 가 읽는 키다(겹치면 hyd_env 가 멈춘다)
     if stale:
-        notes.append(f'.env 의 옛 줄 {len(stale)}개({" · ".join(stale)})는 이제 쓰이지 않아 앞에 # 를 붙여 껐습니다 '
-                     f'(배속 · 강의 중계 주소 같은 수업 값은 compose.yaml 이 정합니다). 학생이 채우는 줄은 LLM_API_KEY 하나입니다.')
+        notes.append(f'.env의 옛 줄 {len(stale)}개({" · ".join(stale)})는 이제 쓰이지 않아 앞에 # 를 붙여 껐습니다 '
+                     f'(배속 · 강의 중계 주소 같은 수업 값은 compose.yaml이 정합니다). 학생이 채우는 줄은 LLM_API_KEY 하나입니다.')
 
     runtime.mkdir(exist_ok=True)
     hyd_env.write_updates(env_path, updates, tuple(stale))
@@ -497,8 +497,8 @@ def db_state(tables: dict[str, int | None], seeded: bool, running: dict[str, boo
     if not seeded:
         kept = {name: rows for name, rows in tables.items() if rows}
         if kept:
-            raise PrepareError(f'업무 DB 에 시드의 회사(테넌트 hyd)가 없는데 기록이 있습니다({", ".join(f"{k} {v}줄" for k, v in kept.items())}) — '
-                               '처음 준비가 끝나지 않은 DB 가 아니라 지우지 않고 멈춥니다. 이 줄을 그대로 강사에게 알려 주세요.')
+            raise PrepareError(f'업무 DB에 시드의 회사(테넌트 hyd)가 없는데 기록이 있습니다({", ".join(f"{k} {v}줄" for k, v in kept.items())}) — '
+                               '처음 준비가 끝나지 않은 DB가 아니라 지우지 않고 멈춥니다. 이 줄을 그대로 강사에게 알려 주세요.')
         return 'reinit'
     return 'ok' if all(running.values()) else 'restart'
 
@@ -531,7 +531,7 @@ def docker_instant(text: str) -> datetime.datetime:
     리눅스 데몬은 「…+09:00」 꼴도 온다) — 초까지 견준다."""
     m = re.fullmatch(r'(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:\d\d)', (text or '').strip())
     if not m:
-        raise PrepareError(f'docker 가 준 시각을 읽지 못했습니다: {text!r}')
+        raise PrepareError(f'docker가 준 시각을 읽지 못했습니다: {text!r}')
     return datetime.datetime.fromisoformat(m[1] + ('+00:00' if m[2] == 'Z' else m[2]))
 
 
@@ -566,23 +566,23 @@ def db_network(root: Path) -> list[str]:
                                                   encoding='utf-8'))
     net = resolved['networks']['business-db']['name']
     if net != DB_NET_PREFIX + record['supabase']:
-        raise PrepareError(f'업무 DB 의 이름이 서로 다릅니다(.env 의 HYD_SUPABASE_PROJECT → 망 {net}, 폴더 기록의 업무 DB → {record["supabase"]}). '
+        raise PrepareError(f'업무 DB의 이름이 서로 다릅니다(.env의 HYD_SUPABASE_PROJECT → 망 {net}, 폴더 기록의 업무 DB → {record["supabase"]}). '
                            '시작 파일을 다시 실행하고, 그래도 같으면 이 줄을 강사에게 알려 주세요.')
     docker = lambda *args: subprocess.run([docker_exe(), *args], capture_output=True, text=True, encoding='utf-8', errors='replace')   # noqa: E731
     if docker('network', 'inspect', net).returncode != 0 and (out := docker('network', 'create', net)).returncode != 0:
-        raise PrepareError(f'업무 DB 의 망 {net} 을 만들지 못했습니다: {out.stderr.strip()[:300]}')
+        raise PrepareError(f'업무 DB의 망 {net} 을 만들지 못했습니다: {out.stderr.strip()[:300]}')
     for pattern, alias in DB_NET_ALIASES.items():
         box = pattern.format(record['supabase'])
         found = docker('inspect', '-f', '{{json .NetworkSettings.Networks}}', box)
         if found.returncode != 0:
-            raise PrepareError(f'업무 DB 의 컨테이너 {box} 가 없습니다 — 3단계의 업무 DB 가 덜 켜졌습니다. 끄기 파일로 끈 뒤 시작 파일을 다시 실행하세요.')
+            raise PrepareError(f'업무 DB의 컨테이너 {box} 가 없습니다 — 3단계의 업무 DB가 덜 켜졌습니다. 끄기 파일로 끈 뒤 시작 파일을 다시 실행하세요.')
         if net not in json.loads(found.stdout or '{}') and (out := docker('network', 'connect', '--alias', alias, net, box)).returncode != 0:
-            raise PrepareError(f'업무 DB 의 컨테이너 {box} 를 망 {net} 에 붙이지 못했습니다: {out.stderr.strip()[:300]}')
+            raise PrepareError(f'업무 DB의 컨테이너 {box} 를 망 {net} 에 붙이지 못했습니다: {out.stderr.strip()[:300]}')
     net_id = docker('network', 'inspect', '-f', '{{.Id}}', net).stdout.strip()
     volume = DB_BOX.format(record['supabase'])
     db_created = docker('volume', 'inspect', '-f', '{{.CreatedAt}}', volume)
     if db_created.returncode != 0:
-        raise PrepareError(f'업무 DB 의 데이터 볼륨 {volume} 을 읽지 못했습니다({(db_created.stderr or db_created.stdout).strip()[:300]}) — 3단계의 업무 DB 가 '
+        raise PrepareError(f'업무 DB의 데이터 볼륨 {volume} 을 읽지 못했습니다({(db_created.stderr or db_created.stdout).strip()[:300]}) — 3단계의 업무 DB가 '
                            '덜 켜졌습니다. 끄기 파일로 끈 뒤 시작 파일을 다시 실행하세요.')
     users = {s for s, spec in resolved['services'].items() if 'business-db' in (spec.get('networks') or {})}
     ids = subprocess.check_output([docker_exe(), 'ps', '-aq', '--filter', f'label=com.docker.compose.project={record["compose"]}'], text=True).split()

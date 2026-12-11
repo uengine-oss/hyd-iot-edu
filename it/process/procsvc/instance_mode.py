@@ -68,7 +68,7 @@ REVIEW_REQUIRED = "review_required"
 def caller_headers() -> dict:
     token = os.environ.get("PROCESS_CALLER_TOKEN", "")
     if not token:
-        raise RuntimeError("PROCESS_CALLER_TOKEN 이 설정되지 않아 업무 시스템 쓰기 · 승인 뒤 메일 도구를 부를 수 없습니다 — 시작.bat 을 다시 실행하세요")
+        raise RuntimeError("PROCESS_CALLER_TOKEN이 설정되지 않아 업무 시스템 쓰기 · 승인 뒤 메일 도구를 부를 수 없습니다 — 시작.bat을 다시 실행하세요")
     return {CALLER_HEADER: token}
 
 
@@ -208,7 +208,7 @@ def _attach_diagrams(repo, tenant_id: str, definitions: list[dict]) -> None:
         try:
             xml = bpmn_store.provided_diagram(raw, path.read_text(encoding='utf-8'))
         except bpmn_store.DiagramMismatch as e:
-            log.warning("흐름 그림 %s 이(가) 정의 %s@%s 와 어긋나 붙이지 않았습니다: %s", path.name, raw['processDefinitionId'], raw.get('version'), e)
+            log.warning("흐름 그림 %s 이(가) 정의 %s@%s와 어긋나 붙이지 않았습니다: %s", path.name, raw['processDefinitionId'], raw.get('version'), e)
             continue
         store.attach_diagram(raw['processDefinitionId'], raw['version'], xml)
 
@@ -707,7 +707,7 @@ def plant_restore(asset: str, targets: list[str], approved: dict) -> dict:
         with urllib.request.urlopen(req, timeout=10) as r:
             return dict(json.loads(r.read()), ok=True, url=PLANT_SIM_URL)
     except Exception as e:  # noqa: BLE001 — 사유를 남기고 실패로(부품이 이 결과로 단계를 실패시킨다)
-        return {"ok": False, "error": "설비 시뮬레이터에 정비 복구를 요청하지 못했습니다 — 시작.bat 으로 시스템을 다시 켠 뒤 다시 수행하세요",
+        return {"ok": False, "error": "설비 시뮬레이터에 정비 복구를 요청하지 못했습니다 — 시작.bat으로 시스템을 다시 켠 뒤 다시 수행하세요",
                 "detail": f"{PLANT_SIM_URL}: {type(e).__name__}: {str(e)[:200]}"}
 
 
@@ -729,7 +729,7 @@ def worker_status(url: str = WORKER_URL) -> dict:
         out["health"] = _get_json(f"{url}/health")
         out["reachable"] = True
     except Exception as e:  # noqa: BLE001
-        out["error"] = "AI 워커에 닿지 않습니다 — 시작.bat 으로 시스템을 다시 켜거나 점검.bat 결과를 확인하세요"
+        out["error"] = "AI 워커에 닿지 않습니다 — 시작.bat으로 시스템을 다시 켜거나 점검.bat 결과를 확인하세요"
         out["error_detail"] = f"{type(e).__name__}: {str(e)[:120]}"
         return out
     try:
@@ -1353,7 +1353,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         """A161-G2: the full tool result an events row points at (data.full_output.ref), in chunks of `limit` characters."""
         rt = _rt()
         if not re.fullmatch(r"[0-9a-f]{64}", payload_id or ""):
-            raise HTTPException(400, "payload id 는 sha256 16진수 64자입니다")
+            raise HTTPException(400, "payload id는 sha256 16진수 64자입니다")
         row = await _in_executor(rt.repo.get_event_payload, payload_id)
         if not row:
             raise HTTPException(404, '그 도구 결과 원문이 없습니다')

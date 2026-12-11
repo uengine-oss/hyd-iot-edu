@@ -32,12 +32,12 @@ c_exec = reg.counter("enterprise_exec_total", "executed skills by system")
 # 포트)로 조용히 돌지 않고 어느 값이 없는지 말하며 켜지지 않는다
 SUPABASE_DSN = os.environ.get("SUPABASE_DSN", "")
 if not SUPABASE_DSN:
-    raise RuntimeError("SUPABASE_DSN 이 설정되지 않아 enterprise-sim 을 띄우지 않습니다 — 업무 DB 주소입니다(compose.yaml 의 enterprise-sim environment)")
+    raise RuntimeError("SUPABASE_DSN이 설정되지 않아 enterprise-sim을 띄우지 않습니다 — 업무 DB 주소입니다(compose.yaml의 enterprise-sim environment)")
 # 하-05: 쓰기 끝점은 process 만 아는 값(머리글 X-HYD-Process-Caller)이 맞는 요청만 받는다 — 주석 「process 만 부른다」만으로 막지 않는다
 CALLER_HEADER = "X-HYD-Process-Caller"
 CALLER_TOKEN = os.environ.get("PROCESS_CALLER_TOKEN", "")
 if not CALLER_TOKEN:
-    raise RuntimeError("PROCESS_CALLER_TOKEN 이 설정되지 않아 enterprise-sim 을 띄우지 않습니다 — 업무 쓰기를 process 만 부르게 하는 값입니다")
+    raise RuntimeError("PROCESS_CALLER_TOKEN이 설정되지 않아 enterprise-sim을 띄우지 않습니다 — 업무 쓰기를 process만 부르게 하는 값입니다")
 WRITE_PATHS = frozenset({"/api/exec", "/api/reanchor", "/erp/spare/reset", "/cmms/pm/reset"})
 #: 업무 거절(거래 규칙 · 입력 확인 — 업무 DB 함수의 raise … errcode 22023)과 멱등 충돌(23505)
 REFUSED, CONFLICT = "22023", "23505"
@@ -80,7 +80,7 @@ async def _process_only(request: Request, call_next):
     """하-05: 업무 쓰기(실행 · 초기화 · 기준점)는 process 만 — 값이 없거나 다르면 실행하지 않고 403."""
     if request.method == "POST" and request.url.path in WRITE_PATHS and not hmac.compare_digest(
             request.headers.get(CALLER_HEADER, "").encode(), CALLER_TOKEN.encode()):
-        return JSONResponse(status_code=403, content={"detail": "업무 시스템 쓰기는 사람 승인을 거친 process 만 부를 수 있습니다"})
+        return JSONResponse(status_code=403, content={"detail": "업무 시스템 쓰기는 사람 승인을 거친 process만 부를 수 있습니다"})
     return await call_next(request)
 
 
@@ -242,7 +242,7 @@ def _anchor_on_start():
         except psycopg.Error as e:
             if isinstance(e, pg.DbRefused) or not _is_db_unavailable(e) or time.monotonic() > deadline:
                 # 까닭 한 줄(연결 오류 사슬 없이) — uvicorn 이 「Application startup failed」로 끝내고 Docker 가 다시 켠다
-                raise RuntimeError("enterprise-sim 을 켜지 못했습니다 — " + (
+                raise RuntimeError("enterprise-sim을 켜지 못했습니다 — " + (
                     _db_unavailable_detail(e) if _is_db_unavailable(e) else _first_line(e))) from None
             time.sleep(1.0)
     if stale:

@@ -124,7 +124,7 @@ def ensure(call) -> list[str]:
     부품의 견적이 남으면 적재 전에 그 좌표로 멈춘다."""
     synced = call("POST", "/api/kg/scm-sync", None) or {}
     if synced.get("missing_part"):
-        raise Stop("업무 DB 의 견적이 지식 그래프에 없는 부품을 가리킵니다(부품/공급사: " + ", ".join(synced["missing_part"]) +
+        raise Stop("업무 DB의 견적이 지식 그래프에 없는 부품을 가리킵니다(부품/공급사: " + ", ".join(synced["missing_part"]) +
                    ") — 시작 파일을 다시 실행해 기본 지식(kg-seed)을 넣은 뒤 이어 갑니다")
     lines = []
     for item in reviewed():
@@ -145,7 +145,7 @@ def ensure(call) -> list[str]:
             upload["document_id"] = current["document_id"]       # 같은 문서의 개정(새 문서로 올리면 같은 SOP · 지식 id 가 두 문서에 겹친다)
         preview = call("POST", "/api/kg/manuals/preview", upload)
         if not str(preview.get("source_id", "")).endswith(":" + item["sha256"]):
-            raise Stop(f"{item['doc']}: 올린 원문의 sha256 이 묶음과 다릅니다({preview.get('source_id')})")
+            raise Stop(f"{item['doc']}: 올린 원문의 sha256이 묶음과 다릅니다({preview.get('source_id')})")
         try:
             out = call("POST", "/api/kg/manuals/commit", commit_body(item, preview))
         except Stop as exc:

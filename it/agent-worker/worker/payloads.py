@@ -132,7 +132,7 @@ def capture(output: Any, *, preview_cut: bool, allowed_directory: Path | None = 
         raw = read_saved(path) if path else None
         if raw is None:
             return {"content": None, "source": "cli_saved_file", "meta": {"cli_message": output[:500]},
-                    "unread": "CLI 가 결과를 옮긴 임시 파일을 찾지 못했거나 읽을 수 없습니다"}
+                    "unread": "CLI가 결과를 옮긴 임시 파일을 찾지 못했거나 읽을 수 없습니다"}
         content, unwrapped = unwrap(raw)
         return {"content": content, "source": "cli_saved_file",
                 "meta": {"cli_path": str(path), "cli_message": output[:500], "unwrapped": unwrapped, "file_chars": len(raw)}}

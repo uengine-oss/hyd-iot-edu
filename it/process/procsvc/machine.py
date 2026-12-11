@@ -11,13 +11,13 @@ v3 section 9 sequence: approve → action.cmd (expiresAt = +120 s) → ACK withi
 from hydcommon.words import particle
 from dataclasses import dataclass, field
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timezone
 import functools
 import itertools
 import secrets
 import threading
 
-from hydcommon.timeutil import korea_text, now_iso, parse_iso, plus_seconds, to_iso
+from hydcommon.timeutil import KOREA, korea_text, now_iso, parse_iso, plus_seconds, to_iso
 from . import definition as d
 
 _cmd_seq = itertools.count(1)
@@ -42,8 +42,9 @@ def _transition(fn):
 
 
 def new_incident_id(now: datetime | None = None) -> str:
-    """INC-MMDD-NN plus a random suffix: unique across container restarts (the id keys audit rows and the ontology Incident node)."""
-    now = now or datetime.now()
+    """INC-MMDD-NN plus a random suffix: unique across container restarts (the id keys audit rows and the ontology Incident node).
+    MMDD 는 한국 날짜다 — 컨테이너 시계(UTC)의 날짜로 적으면 한국 시각 새벽 사건의 번호가 전날로 보였다(2026-11-25 감사의 시각 규칙, hydcommon.timeutil.KOREA)."""
+    now = (now or datetime.now(timezone.utc)).astimezone(KOREA)
     return f"INC-{now.strftime('%m%d')}-{next(_inc_seq):02d}-{secrets.token_hex(2)}"
 
 
@@ -327,7 +328,7 @@ def on_status(inc: Incident, status: dict, now: datetime, fx: Effects) -> None:
     else:
         inc.reason = f"PLC REJECTED: {inc.ack['reason_text']}"
         _audit(inc, fx, "plc", "ACK_REJECTED", {"cmdId": inc.cmd_id, "reason": status.get("reason"), "reason_text": inc.ack["reason_text"]})
-        _go(inc, "ESCALATED", f"PLC 가 명령을 거절함 — {inc.ack['reason_text']}")
+        _go(inc, "ESCALATED", f"PLC가 명령을 거절함 — {inc.ack['reason_text']}")
 
 
 @_transition

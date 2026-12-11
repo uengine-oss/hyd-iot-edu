@@ -244,7 +244,7 @@
   };
   W.causeWords = route => {
     if (route == null) return CAUSE_WORDS.diagnosis;
-    if (!CAUSE_WORDS[route]) throw new Error(`판단 origin.cause_route 를 모릅니다: ${route}`);
+    if (!CAUSE_WORDS[route]) throw new Error(`판단 origin.cause_route를 모릅니다: ${route}`);
     return CAUSE_WORDS[route];
   };
   W.startValue = (key,value) => {
@@ -483,7 +483,7 @@
     'mcp__enterprise__query': { name: '업무 자료 쿼리', sys: '업무 자료', ask: sqlAsk, got: rowsGot },
     'mcp__hyd-effects__send_mail': { name: '메일 보내기', sys: '메일', ask: i => `${i.to || ''}${i.subject ? ` · 제목 ‘${i.subject}’` : ''}`, got: o => W.mailReceipt(o) ? '보냄 · 발송 영수증 확인' : '메일 발송 영수증을 확인할 수 없습니다' },
   };
-  // 업무 MCP 는 서버가 셋(전부 · 정비용 · 구매용)이라 도구 이름으로 한 번 더 찾는다
+  // 업무 MCP는 서버가 셋(전부 · 정비용 · 구매용)이라 도구 이름으로 한 번 더 찾는다
   const BIZ = {
     pm_status: { name: '정비 계수기 · 계획 조회', sys: '정비 관리' }, maintenance_windows: { name: '정비 시간 계획 조회', sys: '정비 관리' },
     cmms_history: { name: '정비 이력 조회', sys: '정비 관리' }, mes_orders: TOOLS['mcp__enterprise__mes_orders'], spare_stock: { name: '예비품 재고 조회', sys: '구매 · 재고 관리' },
@@ -528,7 +528,7 @@
   };
 
   /* ---------------------------------------------------------------- id → 이름: 이 처리 건이 아는 이름(판단 · 진단 카드 · 역할) → 사전(names.json) → 종류 + 꼬리
-     사전에 아직 없는 id(새로 적재한 시나리오의 조치 · 역할)도 원래 id 를 그대로 드러내지 않는다. 원래 id 는 "원래 이름 보기"에서. */
+     사전에 아직 없는 id(새로 적재한 시나리오의 조치 · 역할)도 원래 id를 그대로 드러내지 않는다. 원래 id는 "원래 이름 보기"에서. */
   const KIND = { cause: '원인', skill: '조치', fm: '고장 유형', sv: '상태 값', msr: '성과 지표', role: '역할', sup: '공급사', part: '부품', rule: '규칙', evd: '증거',
     pattern: '경보 패턴', sys: '시스템', dec: '판단 규칙', sym: '증상', action: '동작', actr: '구동부', sen: '센서', comp: '부품', asset: '설비', dept: '부서', user: '사용자' };
   W.caseNames = {};
@@ -547,7 +547,7 @@
     assets: '설비', pm_status: '정기 정비 상태', maintenance_history: '정비 이력', part_quotes: '부품 견적', stock_movements: '재고 이동' };
   W.tableWords = t => String(t ?? '').replace(/\bent\.([a-z_]+)\b/g, (m, name) => TABLES[name] ? `${TABLES[name]} 표 ${m}` : m);
   W.text = t => UI.words(String(t ?? '').replace(UI.ID_RE, m => W.idName(m)));
-  // 이름이 있는 id 만 이름으로(없으면 null) — AI · 도구 원문(UI.saidText)은 사전에 없는 id 를 자리표시 글로 바꾸지 않는다
+  // 이름이 있는 id만 이름으로(없으면 null) — AI · 도구 원문(UI.saidText)은 사전에 없는 id를 자리표시 글로 바꾸지 않는다
   W.knownName = id => { const k = String(id ?? ''); return W.caseNames[k] || (UI.names && UI.names[k]) || (UI.performers && UI.performers[k]) || null; };
 
   /* ---------------------------------------------------------------- 조사: 앞말 끝소리로 고른다 ("발주를" · "씰 마모를" · "WO-1009-E85A를" · "김운전이")

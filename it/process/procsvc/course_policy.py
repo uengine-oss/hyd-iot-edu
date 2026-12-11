@@ -172,7 +172,7 @@ def _ai_slots():
 
 AI_SLOTS = _ai_slots()
 if not UNRECORDED_SLOTS <= set(AI_SLOTS.values()):          # 녹화 없이 멈추는 자리는 지금 수업 AI 자리여야 한다(흐름을 고쳐 자리가 사라지면 가져올 때 멈춤)
-    raise RuntimeError(f'course_policy.UNRECORDED_SLOTS 에 수업 AI 자리가 아닌 이름이 있습니다: {sorted(UNRECORDED_SLOTS - set(AI_SLOTS.values()))}')
+    raise RuntimeError(f'course_policy.UNRECORDED_SLOTS에 수업 AI 자리가 아닌 이름이 있습니다: {sorted(UNRECORDED_SLOTS - set(AI_SLOTS.values()))}')
 QUESTION_DEFINITION = next(d for (d, _), s in AI_SLOTS.items() if s == 'question')
 HANDOVER_DEFINITIONS = frozenset(d for (d, _), s in AI_SLOTS.items() if s.startswith('handover/'))
 HANDOVER_AGENT_TASKS = tuple(sorted(t for (d, t), s in AI_SLOTS.items() if d == HANDOVER_IMPORT_ID))
@@ -277,16 +277,21 @@ class Policy:
             raise AccessDenied(f'「{HANDOVER_NAME}」 BPMN은 이름과 배치만 바꿔 가져옵니다 — 이 그림은 '
                                + ' · '.join(changed) + f'. 원본 파일을 다시 열어 이름 · 배치만 고치세요(구조를 바꾼 그림은 {OPEN_PHASE}에 가져옵니다).')
 
-    def imported_mapping(self, mapping, previous=None):
+    def imported_mapping(self, mapping, previous=None, picture_name=None):
         """가져온 그림의 연결(매핑). 수업 단계의 제공 교대는 화면이 흐름 이름 · 세 초안 단계 에이전트만 연다(W3-08) — 나머지 칸은 제공한
         연결로 채워 둬야 학생이 등록까지 갈 수 있다(한바퀴3: 자동 연결의 빈 실행 기능 칸이 잠겨 등록할 길이 없었다). 다시 가져오면 앞 초안의
-        흐름 이름 · 고른 에이전트를 잇는다. PBL 은 자동 연결 그대로."""
+        흐름 이름 · 고른 에이전트를 잇는다. 처음 가져올 때의 흐름 이름은 그림에 적은 흐름 이름(picture_name)이다 — PBL 의 가져오기와 같고,
+        가져오기 안내가 bpmn.io 에서 이름을 바꾸라고 하므로(2026-12-11 전수 점검: 「내 교대 인수인계」로 바꾼 그림이 「교대 인수인계」로 들어왔다).
+        PBL 은 자동 연결 그대로."""
         if self.phase.pbl:
             return mapping
         out = deepcopy(HANDOVER['mapping'])
         prev = previous if isinstance(previous, dict) else {}
-        if isinstance(prev.get('name'), str) and 1 <= len(prev['name']) <= 160:
+        named = lambda v: isinstance(v, str) and 1 <= len(v.strip()) <= 160
+        if named(prev.get('name')):
             out['name'] = prev['name']
+        elif named(picture_name):
+            out['name'] = picture_name.strip()
         for task in HANDOVER_AGENT_TASKS:
             agent = ((prev.get('tasks') or {}).get(task) or {}).get('agent') if isinstance((prev.get('tasks') or {}).get(task), dict) else None
             if isinstance(agent, str) and re.fullmatch(r'agent:[A-Za-z0-9_.-]{1,80}', agent):

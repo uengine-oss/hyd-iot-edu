@@ -287,7 +287,7 @@ def _persisted_full(events: list[dict], workdir) -> dict[str, str]:
         if root in path.parents and path.is_file():
             found[d.get("tool_use_id")] = path.read_text(encoding="utf-8", errors="replace")
         else:
-            log.warning("AI 응답 저장: %s 의 결과가 파일로 빠졌는데 작업 폴더에서 그 파일을 찾지 못했습니다 — %s", d.get("tool"), path)
+            log.warning("AI 응답 저장: %s의 결과가 파일로 빠졌는데 작업 폴더에서 그 파일을 찾지 못했습니다 — %s", d.get("tool"), path)
     return found
 
 
@@ -876,7 +876,7 @@ class _Tools:
     def writes(self, server: str, tool: str) -> bool:
         if server not in self.servers:
             raise NotRecorded(f"{REPLAY} {josa(f'「{self.step}」', '을')} 진행하려면 이 단계 에이전트의 도구 서버에 {josa(f'「{server}」', '이')} 있어야 합니다. "
-                              f"AI 에이전트 화면에서 이 에이전트의 도구 서버에 {josa(f'「{server}」', '을')} 다시 고른 뒤 {RETRY_STEP}")
+                              f"AI 에이전트 › 에이전트 · 스킬 화면에서 이 에이전트의 도구 서버에 {josa(f'「{server}」', '을')} 다시 고른 뒤 {RETRY_STEP}")
         if self.servers[server].get("command"):  # 워커 자신의 조회 창구(질문 · 결과 검사) — 쓰기 도구가 없다
             return False
         try:
@@ -917,11 +917,11 @@ class _Tools:
         if out["status"] != "ok":
             if out["status"] == "failed":
                 self.unreached.add(server)
-            log.info("「%s」 읽기 조회 %s/%s 를 다시 부르지 못했습니다 — %s (%s)", self.step, server, tool, out.get("error"), out.get("error_kind"))
+            log.info("「%s」 읽기 조회 %s/%s를 다시 부르지 못했습니다 — %s (%s)", self.step, server, tool, out.get("error"), out.get("error_kind"))
             return None
         result = out["result"]
         if result["is_error"] or result["truncated"]:
-            log.info("「%s」 읽기 조회 %s/%s 가 지금은 오류이거나 너무 커서 견주지 못했습니다", self.step, server, tool)
+            log.info("「%s」 읽기 조회 %s/%s가 지금은 오류이거나 너무 커서 견주지 못했습니다", self.step, server, tool)
             return None
         return _table(result["text"])
 
@@ -1180,7 +1180,7 @@ class Responses:
     def __init__(self, mode: str, *, course: Library, cache: Library | None = None):
         from .settings import MODES
         if mode not in MODES:
-            raise ValueError(f"AI_MODE 는 {', '.join(MODES)} 중 하나여야 합니다(지금 {mode!r})")
+            raise ValueError(f"AI_MODE는 {', '.join(MODES)} 중 하나여야 합니다(지금 {mode!r})")
         self.mode, self.course, self.cache = mode, course, cache if mode == "live" else None
 
     def claim(self, *, cli, slot: str | None, case: str, attempt: tuple[int, int], request_key: str | None, step: str,
@@ -1406,7 +1406,7 @@ def course_slots(process_url: str) -> list[dict]:
     slots = view.get("ai_slots") if isinstance(view, dict) else None
     if not isinstance(slots, list) or any(not isinstance(x, dict) or not isinstance(x.get("slot"), str) or type(x.get("recorded")) is not bool
                                           for x in slots):
-        raise RuntimeError(f"process 의 수업 AI 자리(ai_slots) 응답 형식이 올바르지 않습니다: {url}")
+        raise RuntimeError(f"process의 수업 AI 자리(ai_slots) 응답 형식이 올바르지 않습니다: {url}")
     return slots
 
 

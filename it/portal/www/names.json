@@ -159,7 +159,7 @@
 "rule:hm-8-5-cooler-mitigations": "쿨러 성능 저하 경보의 즉시 완화 절차 후보.",
 "rule:hm-8-7-cabinet-ventilation": "주변 온도 상승 원인에 대한 환기 보강 근본 조치 후보.",
 "rule:hm-8-7-fin-cleaning": "쿨러 핀 오염 원인에 대한 근본 조치 후보.",
-"rule:hm-8-8-fan-life-penalty": "팬 100 % 연속 운전이 이미 24시간을 넘긴 경우 팬 수명 손실 20만 원 감점. 감점 지표는 원문에 특정되지 않아 msr:maint-cost를 검토용으로 연결함.",
+"rule:hm-8-8-fan-life-penalty": "팬 100 % 연속 운전이 이미 24시간을 넘긴 경우 팬 수명 손실 20만 원 감점.",
 "rule:hm-8-8-remote-auto-only": "PLC 운전 모드가 REMOTE_AUTO가 아니면 원격 조치 SOP-COOL-11~13을 쓰지 않는다.",
 "rule:pm-02-pm-due-candidates": "정기 정비 도래(PM_DUE)로 열린 처리 건에서 시행 방식 네 가지를 비교 후보로 낸다.",
 "rule:pm-bundled-crew-shortage-cost": "같은 기종 두 대를 묶는 시간의 정비 인원이 4명보다 적으면 초과 근무·외주 비용 60만 원을 감점한다.",

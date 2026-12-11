@@ -406,7 +406,9 @@ a.chip:hover, button.chip:hover { background: var(--accent); }
 .code .token.number, .code .token.boolean, .code .token.null, .code .token.keyword { color: var(--st-run); }
 .code .token.comment, .code .token.punctuation, .code .token.operator { color: var(--muted-foreground); }
 .raw-body { position: relative; padding-left: 0; }
-.raw-body > .code { padding-right: 44px; white-space: pre; }
+/* 원문 글은 칸 폭에서 줄을 바꾼다(줄과 들여쓰기는 그대로) — 꺾지 않으면 긴 줄이 칸 오른쪽에서 끊겨, 가로 스크롤을 찾지 못한 학생이 실행 지시문 · 스킬 본문의
+   끝을 읽지 못했다(2026-12-11 6회차 포털 A). 한 줄 코드(.codeline)는 그대로 꺾지 않는다 */
+.raw-body > .code { padding-right: 44px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .raw-body > .code > code { font: inherit; padding: 0; background: none; border: 0; color: inherit; }
 .raw-copy { position: absolute; z-index: 1; top: 6px; right: 6px; color: var(--muted-foreground); }
 .raw-copy:hover { color: var(--foreground); }

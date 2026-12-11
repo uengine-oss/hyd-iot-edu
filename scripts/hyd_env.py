@@ -87,15 +87,15 @@ def read(path: Path) -> dict[str, str]:
 def _formatted(name: str, value: str) -> str:
     """값을 다시 읽었을 때 같은 값이 되는 줄 — 공백 · # · 따옴표 · \\ 가 있으면 "…"로 감싼다($ 가 있으면 치환되지 않게 '…')."""
     if not KEY.fullmatch(name):
-        raise EnvFileError(f'.env 에 쓸 이름 「{name}」이 올바르지 않습니다.')
+        raise EnvFileError(f'.env에 쓸 이름 「{name}」이 올바르지 않습니다.')
     if '\n' in value or '\r' in value:
-        raise EnvFileError(f'.env 의 {name} 에 여러 줄 값은 쓰지 않습니다.')
+        raise EnvFileError(f'.env의 {name} 에 여러 줄 값은 쓰지 않습니다.')
     if not re.search(r'[\s#"\'\\$]', value):
         return f'{name}={value}'
     if '$' in value and "'" not in value:
         return f"{name}='{value}'"
     if '$' in value:
-        raise EnvFileError(f'.env 의 {name} 에 $ 와 작은따옴표가 함께 든 값은 쓰지 않습니다.')
+        raise EnvFileError(f'.env의 {name} 에 $ 와 작은따옴표가 함께 든 값은 쓰지 않습니다.')
     return f'{name}="' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
@@ -157,7 +157,7 @@ def main(argv: list[str], root: Path = ROOT) -> int:
         print(str(exc), file=sys.stderr)
         return 1
     except UnicodeDecodeError:
-        print('.env 를 UTF-8 글자로 읽을 수 없습니다. 메모장에서 열어 「다른 이름으로 저장 → 인코딩 UTF-8」로 저장한 뒤 다시 시작하세요.', file=sys.stderr)
+        print('.env를 UTF-8 글자로 읽을 수 없습니다. 메모장에서 열어 「다른 이름으로 저장 → 인코딩 UTF-8」로 저장한 뒤 다시 시작하세요.', file=sys.stderr)
         return 1
     print(mode)
     return 0

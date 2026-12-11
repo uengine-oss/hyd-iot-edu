@@ -10,7 +10,7 @@
     if (/<(\w+:)?BPMNDiagram[\s>]/.test(xml)) return { xml, laidOut: false };
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
     const bad = doc.querySelector('parsererror');
-    if (bad) throw new Error('BPMN XML 을 읽지 못했습니다: ' + bad.textContent.slice(0, 200));
+    if (bad) throw new Error('BPMN XML을 읽지 못했습니다: ' + bad.textContent.slice(0, 200));
     const byId = {}; doc.querySelectorAll('[id]').forEach(e => { byId[e.getAttribute('id')] = e; });
     const prefix = doc.documentElement.prefix ? doc.documentElement.prefix + ':' : '';
     doc.querySelectorAll('sequenceFlow').forEach(flow => {
@@ -20,7 +20,7 @@
         if (!has) { const el = doc.createElementNS(NS, prefix + tag); el.textContent = flow.getAttribute('id'); owner.insertBefore(el, owner.firstChild); }
       }
     });
-    if (!window.BpmnAutoLayout) throw new Error('자동 배치 부품(BpmnAutoLayout)이 실리지 않았습니다 — UI.need(\'bpmn-layout\') 으로 싣습니다');
+    if (!window.BpmnAutoLayout) throw new Error('자동 배치 부품(BpmnAutoLayout)이 실리지 않았습니다 — UI.need(\'bpmn-layout\')으로 싣습니다');
     try { return { xml: await window.BpmnAutoLayout.layoutProcess(new XMLSerializer().serializeToString(doc)), laidOut: true }; }
     catch (e) {
       // bpmn-auto-layout 1.3.0 의 한계: 여러 갈림에서 나온 가지가 같은 단계 · 같은 끝으로 다시 모이는 흐름(기준 흐름 「설비 이상 조치」, 교대 인수인계)을
@@ -40,7 +40,7 @@
   function simpleLayout(doc) {
     const DI = 'http://www.omg.org/spec/BPMN/20100524/DI', DC = 'http://www.omg.org/spec/DD/20100524/DC', DDI = 'http://www.omg.org/spec/DD/20100524/DI';
     const root = doc.documentElement, proc = doc.querySelector('process');
-    if (!proc) throw new Error('BPMN XML 에 흐름(process)이 없습니다');
+    if (!proc) throw new Error('BPMN XML에 흐름(process)이 없습니다');
     doc.querySelectorAll('collaboration').forEach(n => n.remove());      // 보기용 사본이다 — 풀 · 차선 없이 흐름 하나만 그린다
     const isNode = c => /Event$|Task$|^task$|Gateway$|subProcess|callActivity|transaction/i.test(c.localName);
     const nodes = [...proc.children].filter(isNode), flows = [...proc.children].filter(c => c.localName === 'sequenceFlow');

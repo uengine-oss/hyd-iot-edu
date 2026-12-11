@@ -66,7 +66,7 @@ REFUSED = {
     "submit_purchase": "시험 실행은 구매 판단 결과를 제출하지 않습니다",
     "write_neo4j_cypher": "시험 실행은 지식 그래프에 쓰지 않습니다",
     "forecast_actions": "조치 예측은 판단 단계(evaluate_cards)가 후보마다 계산합니다 — 스킬 보조 호출로는 부르지 않습니다",
-    "query": "업무 DB 자유 SQL 은 시험 실행에서 지원하지 않습니다(정해진 읽기 도구를 쓰세요)",
+    "query": "업무 DB 자유 SQL은 시험 실행에서 지원하지 않습니다(정해진 읽기 도구를 쓰세요)",
     "describe_schema": "업무 DB 스키마 설명은 시험 실행에서 지원하지 않습니다",
     "describe_catalog": "업무 DB 카탈로그는 시험 실행에서 지원하지 않습니다",
     "get_neo4j_schema": "그래프 스키마 조회는 시험 실행에서 지원하지 않습니다",
@@ -332,7 +332,7 @@ def _usable_tools(profile: dict, tenant_servers) -> tuple[list[str], list[dict]]
     usable, notes = [], []
     for t in profile.get("tools") or []:
         if tenant_servers is not None and t not in tenant_servers:
-            notes.append({"tool": t, "reason": "테넌트 MCP 에 등록되지 않은 서버라 쓸 수 없습니다"})
+            notes.append({"tool": t, "reason": "테넌트 MCP에 등록되지 않은 서버라 쓸 수 없습니다"})
         elif t not in usable:
             usable.append(t)
     return usable, notes

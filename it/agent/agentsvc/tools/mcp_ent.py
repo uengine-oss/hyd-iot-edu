@@ -60,11 +60,11 @@ def fetch(endpoint: str, asset: str, timeout: float = TIMEOUT_S) -> dict:
         raise SourceUnavailable(f"{where}{particle(where, '이')} {timeout:g}초 안에 답하지 않았습니다 — 업무 시스템 · 업무 DB 연결을 확인하고 잠시 뒤 다시 시도하세요.", transient=True) from None
     except (urllib.error.URLError, OSError) as e:
         reason = getattr(e, "reason", e)
-        raise SourceUnavailable(f"{where}에 닿지 못했습니다({reason}) — 시작.bat 으로 서비스를 다시 켠 뒤 다시 시도하세요.", transient=True) from None
+        raise SourceUnavailable(f"{where}에 닿지 못했습니다({reason}) — 시작.bat으로 서비스를 다시 켠 뒤 다시 시도하세요.", transient=True) from None
     try:
         out = json.loads(body)
     except ValueError:
-        raise SourceUnavailable(f"{where}의 응답이 JSON 이 아닙니다.") from None
+        raise SourceUnavailable(f"{where}의 응답이 JSON이 아닙니다.") from None
     if not isinstance(out, dict):
         raise SourceUnavailable(f"{where}의 응답이 객체가 아닙니다.")
     return out
