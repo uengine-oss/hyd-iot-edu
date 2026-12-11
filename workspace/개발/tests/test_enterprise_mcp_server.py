@@ -49,7 +49,7 @@ def test_업무_DB_읽기_주소가_없으면_지운_호스트_길로_돌지_않
     길)이 있으면 값이 빠진 실행이 그 길로 조용히 돌았다."""
     done = tools_of('all', dsn=dsn)
     err = done.stderr.decode('utf8', 'replace')
-    assert done.returncode != 0 and 'ENTERPRISE_DSN 이 설정되지 않아 enterprise-mcp 를 띄우지 않습니다' in err, err[-800:]
+    assert done.returncode != 0 and 'ENTERPRISE_DSN이 설정되지 않아 enterprise-mcp를 띄우지 않습니다' in err, err[-800:]
 
 
 @pytest.mark.parametrize('service', ['enterprise-mcp', 'enterprise-mcp-maint', 'enterprise-mcp-purchase'])

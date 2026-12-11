@@ -124,8 +124,8 @@ def test_긴_오류_까닭은_300자로_자른다(upstream, ent):
 
 
 @pytest.mark.parametrize('data, phrase', [
-    (b'<html>maintenance</html>', '업무 시스템 /cmms/history의 응답이 JSON 이 아닙니다.'),
-    (b'', '업무 시스템 /cmms/history의 응답이 JSON 이 아닙니다.'),
+    (b'<html>maintenance</html>', '업무 시스템 /cmms/history의 응답이 JSON이 아닙니다.'),
+    (b'', '업무 시스템 /cmms/history의 응답이 JSON이 아닙니다.'),
     (body([{'wo': 'WO-1'}]), '업무 시스템 /cmms/history의 응답이 객체가 아닙니다.'),
     (b'null', '업무 시스템 /cmms/history의 응답이 객체가 아닙니다.'),
 ], ids=['HTML', '빈 본문', 'JSON 목록', 'JSON null'])
@@ -144,7 +144,7 @@ def test_업무_시스템에_닿지_못하면_서비스를_다시_켜라는_까�
     with pytest.raises(ent.SourceUnavailable) as failed:
         ent.fetch('/mes/orders?asset={asset}', 'HYD-01')
     message = str(failed.value)
-    assert message.startswith('업무 시스템 /mes/orders에 닿지 못했습니다(') and message.endswith('— 시작.bat 으로 서비스를 다시 켠 뒤 다시 시도하세요.')
+    assert message.startswith('업무 시스템 /mes/orders에 닿지 못했습니다(') and message.endswith('— 시작.bat으로 서비스를 다시 켠 뒤 다시 시도하세요.')
     assert failed.value.status is None
 
 

@@ -193,7 +193,7 @@ def test_정비_시점을_싣지_않은_작업지시는_카드_id_글자와_상�
 def test_어느_사건에도_없는_명령_응답은_기다리지_않고_할_일_없음으로_끝난다(world):
     receipt = world.ack('HYD-01', 'FUXA-' + str(int(time.time() * 1000)))
     assert receipt['status'] == 'HANDLED', receipt
-    assert receipt['result']['disposition'] == 'process 가 낸 명령의 응답이 아님 — 할 일 없음'
+    assert receipt['result']['disposition'] == 'process가 낸 명령의 응답이 아님 — 할 일 없음'
 
 
 # ---------------------------------------------------------------- 시계열 읽기(P5-05)

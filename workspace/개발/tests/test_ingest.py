@@ -113,7 +113,7 @@ COMMENT ON TABLE ent.notes IS '창고 메모';'''
 @pytest.mark.parametrize('kwargs, says', [
     (dict(selection={'nope': ['x']}), 'DDL에 없는 테이블'),
     (dict(selection={'mes.orders': ['qty', 'qty']}), '중복 선택'),
-    (dict(selection={'mes.orders': ['ghost']}), 'DDL 에 없는 열'),
+    (dict(selection={'mes.orders': ['ghost']}), 'DDL에 없는 열'),
     (dict(datasource='bad name!'), '원천 연결'),
 ])
 def test_미리보기에_없는_표_열_원천은_거절한다(kwargs, says):

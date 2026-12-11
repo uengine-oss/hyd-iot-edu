@@ -179,7 +179,7 @@ def test_PLC_거절은_PLC_사유로_닫는다():
     machine.on_status(inc, {'cmdId': cmd['cmdId'], 'result': 'REJECTED', 'reason': 'MODE_MISMATCH', 'reason_text': '운전 모드 확인 필요'}, NOW, fx)
     assert (inc.state, inc.reason, inc.ack['reason']) == ('ESCALATED', 'PLC REJECTED: 운전 모드 확인 필요', 'MODE_MISMATCH')
     text = definition.escalation_cause(inc.reason)[0]
-    assert 'PLC 에서 거절됐습니다(사유 운전 모드 확인 필요)' in text and 'MODE_MISMATCH' not in text, text
+    assert 'PLC에서 거절됐습니다(사유 운전 모드 확인 필요)' in text and 'MODE_MISMATCH' not in text, text
 
 
 @pytest.mark.parametrize('status', [{'reason': 'MODE_MISMATCH', 'reason_text': '–'}, {'reason': 'MODE_MISMATCH'}, {'reason': 'MODE_MISMATCH', 'reason_text': '  '}],

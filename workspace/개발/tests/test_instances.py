@@ -164,7 +164,7 @@ def test_냉각_흐름A에서_PLC가_명령을_거절하면_효과_확인_없이
     assert (inc.state, inc.reason) == ('ESCALATED', f"PLC REJECTED: {plc.TEXT['MODE_MISMATCH']}"), (inc.state, inc.reason)   # 사유는 PLC 의 학생 문장(코드는 응답 기록에)
     assert inc.ack['reason'] == 'MODE_MISMATCH', inc.ack
     report = _report(world, pid)
-    assert report['outcome'] == '미달' and '설비 명령이 PLC 에서 거절됐습니다' in report['summary'] and plc.TEXT['MODE_MISMATCH'] in report['summary'], report
+    assert report['outcome'] == '미달' and '설비 명령이 PLC에서 거절됐습니다' in report['summary'] and plc.TEXT['MODE_MISMATCH'] in report['summary'], report
     assert 'MODE_MISMATCH' not in report['summary'], report['summary']
     assert not any(e['job_id'] == 'REOBSERVE_STARTED' for e in world.events(pid)), '거절된 명령의 효과 확인 창을 열었다'
 
@@ -298,7 +298,7 @@ def test_ACK_대기_중_process가_다시_켜지면_사람_검토로_넘긴다(w
     world.clock.advance(31)
     world.poll(2)
     report = _report(world, pid)
-    assert report['outcome'] == '미달' and 'process 가 다시 시작돼' in report['summary']
+    assert report['outcome'] == '미달' and 'process가 다시 시작돼' in report['summary']
 
 
 def test_AI_단계_중_process가_다시_켜져도_워커의_결과로_이어_간다(world):
@@ -1767,7 +1767,7 @@ def test_판단을_낸_단계가_결과에_적은_원인이_판단과_다르면_
         == ('IN_PROGRESS', 'FB_REQUESTED', None, 1, 0), (row['status'], row['draft_status'], row.get('retry'), row.get('log'), world.values(pid).get('cause'))
     text = row['feedback']['text']
     assert f"원인 {said} — 판단은 {diag['top_cause']}" in text and f"cause = {diag['top_cause']}" in text \
-        and '같은 decision_id 로 다시 제출하세요' in text, text
+        and '같은 decision_id로 다시 제출하세요' in text, text
     assert world.values(pid).get('cause') is None and world.row(pid, 'T_approve')['status'] != 'IN_PROGRESS'
     again, consumer, _ = _claim_ai(world, pid, 'T_agent')
     assert again['id'] == row['id']

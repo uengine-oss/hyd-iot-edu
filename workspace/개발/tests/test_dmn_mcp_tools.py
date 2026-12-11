@@ -52,7 +52,7 @@ def test_도구가_성공하면_ok_봉투다(dmn):
 @pytest.mark.parametrize('rec, kind, phrase', [
     ({'status': 'FAILED', 'error_code': 'SUBMIT_REFUSED', 'submit_status': 409, 'error': '처리 범위가 다릅니다'}, 'INVALID', '처리 범위가 다릅니다'),
     ({'status': 'FAILED', 'error_code': 'SUBMIT_REFUSED', 'submit_status': 503, 'error': '잠시 뒤'}, 'UNKNOWN', '잠시 뒤'),
-    ({'status': 'FAILED', 'error_code': 'SUBMIT_FAILED', 'error': 'timeout'}, 'UNKNOWN', 'process 에 연결하거나'),
+    ({'status': 'FAILED', 'error_code': 'SUBMIT_FAILED', 'error': 'timeout'}, 'UNKNOWN', 'process에 연결하거나'),
     # 판단에 쓸 값을 아직 받지 못함(곧 풀릴 수 있다) — 엔진 결함(UNKNOWN)과 갈라야 부른 쪽이 같은 인자로 다시 부를지 정한다
     ({'status': 'FAILED', 'error_code': 'SOURCE_UNAVAILABLE', 'retryable': True, 'error': '설비 상태가 16초 전 값에서 새로 들어오지 않았습니다'},
      'UNAVAILABLE', '새로 들어오지 않았습니다'),
@@ -80,7 +80,7 @@ def test_process가_저장한_판단은_그대로_돌려준다(dmn):
 ], ids=['순위', '전부_제외', '후보_없음', '가드레일'])
 def test_읽기_평가는_결과_종류를_밝히고_저장되지_않은_id임을_알린다(dmn, rec, outcome):
     out = dmn.read_outcome(rec, '평가')
-    assert out['outcome'] == outcome and 'EVAL-1' in out['notice'] and 'decision_id 로 쓰지 않습니다' in out['notice']
+    assert out['outcome'] == outcome and 'EVAL-1' in out['notice'] and 'decision_id로 쓰지 않습니다' in out['notice']
 
 
 def test_카드_비교_칸은_큰_근거를_빼고_뺀_것과_받는_법을_알린다(dmn):
@@ -209,7 +209,7 @@ def test_판단_등록은_지금_원인_진단의_1순위가_아닌_원인이나
     not_top = _submit(cooling, 'HYD-01', 'cause:fan-drive-fault')
     assert not_top['result'] == 'error' and '1순위가 아닙니다' in not_top['message'] and '「쿨러 핀 오염」' in not_top['message'], not_top
     top = _submit(cooling, 'HYD-01', 'cause:cooler-fin-fouling')
-    assert top['result'] == 'error' and top['message'].startswith('판단을 등록하지 못했습니다 — process 가 판단 등록을 거절했습니다 (HTTP 409): '
+    assert top['result'] == 'error' and top['message'].startswith('판단을 등록하지 못했습니다 — process가 판단 등록을 거절했습니다 (HTTP 409): '
                                                                   '판단은 경보로 열린 처리 건의 에이전트 단계 안에서만 접수합니다'), top
     healthy = _submit(cooling, 'HYD-03', 'cause:cooler-fin-fouling')
     assert healthy['result'] == 'error' and '원인 진단이 보류라' in healthy['message'] and '진단 규칙' in healthy['message'], healthy

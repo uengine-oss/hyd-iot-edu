@@ -239,7 +239,7 @@ def test_다른_설비_절차에_이_시스템의_원자_조치를_이은_추출
     assert manual_extraction.content_issues(manual_extraction.validate_proposal(source, deepcopy(p)), source, catalog) == []
     _plant_action(p)
     [issue] = manual_extraction.content_issues(manual_extraction.validate_proposal(source, p), source, catalog)
-    assert '원자 조치 「정비 작업지시 발행」' in issue and '상태 변수 「유온」' in issue and 'assets 가 없는 구성 요소의 고장에는' in issue, issue
+    assert '원자 조치 「정비 작업지시 발행」' in issue and '상태 변수 「유온」' in issue and 'assets가 없는 구성 요소의 고장에는' in issue, issue
 
 
 def test_고장_유형을_하나도_내지_않아_실행_절차가_모두_막힌_추출만_AI에게_교정_사유로_돌려보낸다(catalog, tmp_path):
@@ -258,7 +258,7 @@ def test_고장_유형을_하나도_내지_않아_실행_절차가_모두_막힌
         if (proc.get('link') or {}).get('kind') != 'reference':
             proc['link'] = None
     [issue] = manual_extraction.content_issues(manual_extraction.validate_proposal(source, emptied), source, catalog)
-    assert 'knowledge.failure_modes 가 비었습니다' in issue and 'knowledge.components' in issue and '"kind":"reference"' in issue, issue
+    assert 'knowledge.failure_modes가 비었습니다' in issue and 'knowledge.components' in issue and '"kind":"reference"' in issue, issue
     one = deepcopy(p)                                  # 고장 유형을 낸 제안에서 한 절차만 고장 유형을 모름 — 사람이 고른다
     next(x for x in one['procedures'] if (x.get('link') or {}).get('failureMode'))['link'] = None
     assert manual_extraction.content_issues(manual_extraction.validate_proposal(source, one), source, catalog) == []
@@ -266,7 +266,7 @@ def test_고장_유형을_하나도_내지_않아_실행_절차가_모두_막힌
         try:
             manual_extraction.check_action_values(proposal(doc), catalog)
         except ValueError as exc:
-            assert 'knowledge.failure_modes 가 비었습니다' not in str(exc), (doc, str(exc))
+            assert 'knowledge.failure_modes가 비었습니다' not in str(exc), (doc, str(exc))
 
 
 def test_새_센서의_태그를_지금_지식의_다른_센서가_쓰면_그_센서를_말한다(catalog):

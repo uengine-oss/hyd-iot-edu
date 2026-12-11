@@ -649,3 +649,14 @@ def test_제공_그림과_다른_곳을_말하는_문장은_낱말에_맞는_조
     changed = cp.handover_structure_changes(HANDOVER_XML.replace('ShiftHandover', 'MyFlow').replace('<bpmn:userTask id="task_draft"', '<bpmn:task id="task_draft"'))
     assert changed and all('이(가)' not in line for line in changed), changed
     assert '흐름 식별 이름이 원본과 다릅니다' in changed and '단계가 원본과 다릅니다' in changed, changed
+
+
+def test_수업_단계에서_처음_가져온_교대_그림의_흐름_이름은_그림에_적은_이름이다():
+    """2026-12-11 전수 점검: 가져오기 안내대로 bpmn.io 에서 흐름 이름을 「내 교대 인수인계」로 바꿔 가져오면, 제공 연결의 이름(「교대 인수인계」)이
+    덮어 학생이 바꾼 이름이 사라졌다(PBL 가져오기는 그림의 이름을 쓴다). 다시 가져오면 앞 초안에서 학생이 정한 이름을 잇는다."""
+    first = COURSE.imported_mapping({}, None, '내 교대 인수인계')
+    assert first['name'] == '내 교대 인수인계'
+    assert {k: v for k, v in first.items() if k != 'name'} == {k: v for k, v in cp.HANDOVER['mapping'].items() if k != 'name'}
+    assert COURSE.imported_mapping({}, None, '   ')['name'] == cp.HANDOVER['mapping']['name'], '이름 없는 그림은 제공 이름'
+    assert COURSE.imported_mapping({}, {'name': '2조 교대'}, '내 교대 인수인계')['name'] == '2조 교대'
+    assert cp.handover_mapping_changes(first) == []

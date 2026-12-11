@@ -466,3 +466,14 @@ def test_정상_보고가_해제를_기다리게_한_사건은_보고가_닫았�
     said = run(FILES, "out(hydResultReport.incidentMeaning(DATA.report, DATA.incident, {state: 'ok'}))", {'report': report, 'incident': incident})
     assert said == expected, said
     assert '이 보고가 사건을 닫았습니다' not in said
+
+
+def test_진행_상황의_줄은_줄_옆에_보이는_시각_차례로_서서_시각이_거꾸로_읽히지_않는다():
+    """2026-12-11 전수 점검(3회차 반려 · 8회차 승인 지연): 16:42에 시작해 16:55에 반려된 승인 줄이 16:52 「승인 지연 알림」보다 위에 서서, 줄 옆 시각이
+    16:55 → 16:52 로 거꾸로 읽혔다. 줄 차례는 시작 시각이었고 줄 옆 시각은 끝난 때였다. 같은 순간에 끝난 줄은 먼저 시작한 쪽, 그다음 흐름 차례다."""
+    t = lambda hms: f'2026-12-11T{hms}Z'
+    wis = [{'id': 'w1', 'activity_id': 'T_approve', 'activity_name': '반려 처리', 'start_date': t('07:42:09'), 'end_date': t('07:55:38')},
+           {'id': 'w2', 'activity_id': 'T_notice', 'activity_name': '승인 지연 알림', 'start_date': t('07:52:11'), 'end_date': t('07:52:11')},
+           {'id': 'w3', 'activity_id': 'R_rejected', 'activity_name': '결과 보고', 'start_date': t('07:55:38'), 'end_date': t('07:55:38')}]
+    got = titles(view(wis, ['T_approve', 'T_notice', 'R_rejected']))
+    assert got[1:4] == ['승인 지연 알림', '반려 처리', '결과 보고'], got

@@ -965,3 +965,22 @@ def test_경보가_꺼지지_않아_새_처리_건이_열리지_않을_때의_�
     idle = page.evaluate("""() => { const head = document.querySelector("#units .unit[data-asset='HYD-02'] header"); return [...head.querySelectorAll('*')].filter(n => !n.children.length).map(n => n.innerText.trim()).filter(Boolean); }""")
     named = __import__('re').findall(r'「([^」]+)」', guide)
     assert '쿨러 복구' in guide and named and all(n in idle for n in named), (guide, idle)      # 기다릴 상태 이름 = 조용한 설비의 알약 글
+
+
+@pytest.mark.parametrize('leave', ['history.back()', "location.hash = '#/main'"], ids=['브라우저 뒤로', '주소 바꿈'])
+def test_화면을_옮기면_앞_화면이_연_옆_판이_닫혀_새_화면과_메뉴를_덮지_않는다(world, leave):
+    """2026-12-11 전수 점검: 처리 건 단계 상세(모달 옆 판)를 연 채 브라우저 「뒤로」 · 주소로 다른 화면에 가면 옆 판이 남아 그 화면과 메뉴를 덮었다 —
+    메뉴를 눌러도 옆 판이 받아 아무것도 할 수 없었다. 모달은 연 화면의 것이므로 화면을 옮기면 닫힌다. 여기서는 지식 지도의 쿼리 판(같은 모달)으로 잰다."""
+    page = world.page
+    page.goto(world.base + '/index.html#/main')
+    page.wait_for_selector('#view-main.active')
+    page.evaluate("history.pushState(null, '', '#/ontology'); dispatchEvent(new HashChangeEvent('hashchange'))")
+    page.wait_for_selector('#view-ontology.active')
+    page.click('#ontoTplOpen')
+    page.wait_for_function("() => document.getElementById('ontoTplSheet').open")
+    page.evaluate(leave)
+    page.wait_for_selector('#view-main.active')
+    assert page.evaluate("() => document.querySelectorAll('dialog[open]').length") == 0
+    hit = page.evaluate("""() => { const a = document.querySelector('#sidebar a[data-tab="instances"]'), r = a.getBoundingClientRect();
+      return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }""")
+    assert hit                                                                                     # 메뉴가 다시 눌린다

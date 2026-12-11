@@ -165,8 +165,8 @@ def test_긴_되돌림_고리도_빠져나갈_분기가_없다는_사유_하나�
 
 
 @pytest.mark.parametrize('xml, pattern', [
-    (HANDOVER['xml'][:5000], r'XML 을 읽을 수 없습니다 \(\d+행 \d+열\)'),          # 잘린 파일 — 위치(행 · 열)를 말한다
-    (f'<bpmn:definitions {NS}><bpmn:process id="p">', r'XML 을 읽을 수 없습니다 \(\d+행 \d+열\)'),
+    (HANDOVER['xml'][:5000], r'XML을 읽을 수 없습니다 \(\d+행 \d+열\)'),          # 잘린 파일 — 위치(행 · 열)를 말한다
+    (f'<bpmn:definitions {NS}><bpmn:process id="p">', r'XML을 읽을 수 없습니다 \(\d+행 \d+열\)'),
     ('', '빈 파일입니다'),
     ('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x/>', 'DOCTYPE · ENTITY'),
     (f'<?xml version="1.0"?><!--{"주석" * 2600}--><!DOCTYPE x SYSTEM "http://127.0.0.1:9/x.dtd"><bpmn:definitions {NS}/>',
@@ -423,7 +423,7 @@ def test_사람_입력으로_시작하는_흐름의_가상_설비_전용_단계�
     assert _plant_only(problems) == ({'정비 수행': ['T_fix'], '시운전 확인': ['T_run']} if blocked else {}), problems
     if blocked:
         said = next(p['reason'] for p in problems if p['where']['id'] == 'T_fix' and p['reason'].startswith(PLANT_ONLY['정비 수행']))
-        assert '시작 칸 asset 을 HYD-01 · HYD-02 · HYD-03 중에서 고르는 칸(select)으로 두세요' in said and '「승인 뒤 MCP 호출」' in said, said
+        assert '시작 칸 asset을 HYD-01 · HYD-02 · HYD-03 중에서 고르는 칸(select)으로 두세요' in said and '「승인 뒤 MCP 호출」' in said, said
     else:
         assert not [p for p in problems if p['where']['id'] in ('T_fix', 'T_run')], problems
 

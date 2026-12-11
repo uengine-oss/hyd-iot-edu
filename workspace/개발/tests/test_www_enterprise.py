@@ -533,3 +533,16 @@ def test_문서에서_뽑은_항목을_고르면_이름과_출처가_앞에_있�
         assert page.locator('#ontoNode .node-src').count() == 0 and page.inner_text('#ontoNode .node-id .idc').endswith('fm:cool')
     finally:
         gen.close()
+
+
+def test_지식_지도의_사건_판단_사례_이름은_번호가_아니라_그_노드의_한국_시각으로_짓는다():
+    """2026-12-11 전수 점검: 사건 이름을 번호에서 뜯어 「12.9 1번째」로 적었다 — 번호의 날짜는 서버 시계(UTC)라 한국 시각 12월 10일 04:38 사건이 9일로 보였고,
+    순번은 그날 몇 번째가 아니라 서버가 켜진 뒤 몇 번째였다. 이름의 「언제」는 노드의 시각 칸(사건 openedAt · 판단 사례 decidedAt)을 처리 건 화면과 같은 꼴로 읽는다."""
+    alert = json.dumps({'asset': 'HYD-01', 'pattern': 'COOLER_DEGRADATION'})
+    nodes = [{'id': 'INC-1209-01-f98f', 'label': 'Incident', 'name': 'INC-1209-01-f98f', 'props': {'sourceAlert': alert, 'openedAt': '2026-12-09T19:38:54.859000+00:00'}},
+             {'id': 'case:DEC-1209-mcp-003-852602152b3c', 'label': 'DecisionCase', 'name': 'case:DEC-1209-mcp-003-852602152b3c', 'props': {'decidedAt': '2026-12-10T01:07:41+00:00'}},
+             {'id': 'INC-1210-01-aaaa', 'label': 'Incident', 'name': 'INC-1210-01-aaaa', 'props': {'sourceAlert': alert}}]
+    got = run(FILES, "UI.patterns.COOLER_DEGRADATION = '쿨러 성능 저하'; out(DATA.map(n => nodeName(n)))", nodes, prelude=PRELUDE)      # 경보 이름표는 화면이 서버에서 읽는다 — 시험은 그 한 줄만 채운다
+    assert got[0] == 'HYD-01 · 쿨러 성능 저하 사건 · 12. 10. 04:38', got          # 한국 시각(시험도 Asia/Seoul — www_node)
+    assert got[1] == '판단 사례 · 12. 10. 10:07', got
+    assert got[2].endswith('시각 기록 없음') and not any('번째' in x for x in got), got   # 시각이 없으면 지어내지 않고 그렇다고 말한다

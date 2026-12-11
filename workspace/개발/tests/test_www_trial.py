@@ -255,7 +255,7 @@ def test_에이전트_시험_비교의_결론은_호출_기록의_지문이_아�
         assert '실패가 아니라 판단하지 않은 것입니다' in body
         assert '일으킨 뒤 시험하면' not in body      # 이 경보(HYD-02 펌프 누설)는 결함 단추로 일으킬 수 있는 범위(HYD-01 쿨러) 밖이다 — 그 안내는 범위 안에서만(2026-11-24 검토 나-2)
         title, body = trial('cooler-hold')
-        assert title.startswith('두 구성 모두 판단을 보류했습니다 — 현재 관측 근거로 뒷받침되는 원인이 없어') and '「유압 설비」 화면에서 그 이상을 일으킨 뒤 시험하면 판단까지 갑니다.' in body, body
+        assert title.startswith('두 구성 모두 판단을 보류했습니다 — 현재 관측 근거로 뒷받침되는 원인이 없어') and '「결함 시뮬레이션」 화면에서 그 이상을 일으킨 뒤 시험하면 판단까지 갑니다.' in body, body
         title, body = trial('empty')
         assert title.startswith('두 구성 모두 판단을 보류했습니다 — 이 경보의 원인 지식이 지식 지도에 없어') and '이상을 일으킨 뒤' not in body, (title, body)
         title, body = trial('fan')

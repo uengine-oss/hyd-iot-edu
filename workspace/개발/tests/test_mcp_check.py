@@ -242,11 +242,11 @@ def test_포털_연결_자리가_다_차면_기다리다_까닭과_함께_거절
 @pytest.mark.parametrize('tool, ok, words', [
     ({'name': 'submit_decision', 'annotations': {'readOnlyHint': False}}, False, ['쓰기 도구로 표시했습니다']),
     ({'name': 'drop_rows', 'annotations': {'destructiveHint': True}}, False, ['되돌릴 수 없는 쓰기 도구로 표시했습니다']),
-    ({'name': 'set_speed', 'annotations': {'readOnlyHint': True}}, False, ["이름의 'set' 가 쓰기·실행을 뜻합니다"]),
+    ({'name': 'set_speed', 'annotations': {'readOnlyHint': True}}, False, ["이름의 'set'가 쓰기·실행을 뜻합니다"]),
     ({'name': 'find_rows', 'annotations': {'readOnlyHint': True}}, True, []),
     ({'name': 'get_run_status', 'annotations': {'readOnlyHint': True}}, True, []),       # 읽기 동사로 시작 — run 은 무엇을 읽나(2026-11-25 감사)
     ({'name': 'readStopHistory', 'annotations': {'readOnlyHint': True}}, True, []),
-    ({'name': 'start_pump', 'annotations': {'readOnlyHint': True}}, False, ["이름의 'start' 가 쓰기·실행을 뜻합니다"]),
+    ({'name': 'start_pump', 'annotations': {'readOnlyHint': True}}, False, ["이름의 'start'가 쓰기·실행을 뜻합니다"]),
 ], ids=['쓰기 표시', '되돌릴 수 없는 쓰기 표시', '읽기 표시지만 쓰기 이름', '읽기 도구', '읽기 동사_뒤_run', '읽기 동사_뒤_stop', '쓰기 동사로_시작'])
 def test_써_보기_거부_사유는_도구_연결_화면의_학생_문장이라_표시_이름을_쓰지_않는다(tool, ok, words):
     """한바퀴3 고침 3: 「쓰기 도구(readOnlyHint=false)」처럼 서버 표시 이름이 화면에 그대로 보였다(10 실습 · 통합 63행)."""

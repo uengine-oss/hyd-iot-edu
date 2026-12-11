@@ -27,7 +27,7 @@ def judged(cause='cause:fouling', fm='fm:cooler-cooling-loss', rec='skill:sop-co
     ({'allowed_top': []}, '1순위로 허용되는 조치(skill:…)를 하나 이상'),
     ({'forbidden': [{'skill': 'skill:a', 'expect': 'maybe'}]}, '빠져야 할 조치 1번째 줄은'),
     ({'forbidden': [{'skill': 'skill:sop-cool-11', 'expect': 'excluded'}]}, '1순위로 허용되는 조치에도 있습니다'),
-    ({'required_evidence': []}, '근거에 있어야 할 지식 id 를 하나 이상'),
+    ({'required_evidence': []}, '근거에 있어야 할 지식을 하나 이상'),
 ], ids=['항목 이름', '제목', '설비', '패턴', '가정 사실', '기대 원인', '허용 1순위', '빠질 조치 기대', '허용과 겹침', '근거'])
 def test_정답표_항목의_틀린_칸은_화면_이름으로_까닭을_말한다(change, says):
     with pytest.raises(ValueError) as refused:
@@ -197,3 +197,12 @@ def test_가정_사실_칸은_기본_제공_현장의_넷에_표_열에_이은_�
     with pytest.raises(ValueError) as refused:
         je.match_item([dict(ITEM, facts={'line_priority': 2})], candidate, out)
     assert '가정 사실(라인 우선순위)' in str(refused.value), refused.value      # 문장은 변수 이름이 아니라 그 입력의 이름으로 말한다
+
+
+def test_채점_후보는_AI_에이전트의_추천과_사람이_고른_안을_따로_싣는다():
+    """2026-12-11 8회차 포털 B: 후보 표의 「AI 에이전트의 판단」 칸이 사람이 승인 때 고른 안(chosen_skill)을 보여, 다른 안을 고른 건은 AI 가 그 안을 낸 것처럼,
+    반려한 건은 추천이 없는 것처럼 읽혔다. 채점은 AI 추천(판단 기록 recommended)으로 하니 후보도 그것을 싣고, 고른 안은 따로 둔다."""
+    chose_other = je.instance_candidate(_case(decision_id='DEC-1', chosen_skill='skill:sop-cool-14'), {'DEC-1': DIAGNOSED}.get)
+    rejected = je.instance_candidate(_case(decision_id='DEC-1'), {'DEC-1': DIAGNOSED}.get)
+    assert (chose_other['recommended'], chose_other['chosen_skill']) == ('skill:sop-cool-11', 'skill:sop-cool-14')
+    assert (rejected['recommended'], rejected['chosen_skill']) == ('skill:sop-cool-11', None)

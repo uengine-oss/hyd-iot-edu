@@ -1357,3 +1357,25 @@ def test_새_항목_제안은_사람이_항목마다_넣기_제외를_골라야_
         finally:
             b.close()
             served.close()
+
+
+def test_조치_방법_목록은_종류를_넷으로_나눠_발주_절차와_참고_절차를_정비_요청이라_부르지_않는다():
+    """2026-12-11 전수 점검(3회차 조치 방법): 목록이 「설비 제어가 아니면 정비 요청」으로 나눠, 순정(OEM) 공급사 표준 발주 같은 구매 절차와 시운전 확인 같은
+    참고 절차가 「정비 요청 · …」로 보였다. 종류는 서버가 주는 kind · scope 그대로다 — 검토 화면의 이름(구매 절차 · 참고 절차)과 같다."""
+    rows = [dict(_skill('skill:sop-c', '팬 최대 운전', 'ks:1'), kind='control'), _skill('skill:sop-w', '쿨러 핀 세척', 'ks:1'),
+            dict(_skill('skill:sop-p', '순정 공급사 발주', 'ks:2'), scope='purchase', executable=True), dict(_skill('skill:sop-r', '시운전 확인', 'ks:2'), kind='reference', executable=False)]
+
+    def answer(route):
+        path = route.request.url.split('?')[0]
+        if path.endswith('/api/kg/skills'):
+            return route.fulfill(json=rows)
+        return route.fulfill(json={})
+    with _page(answer) as page:
+        open_screen(page, 'skills')
+        page.wait_for_selector("#skillList [data-skill='skill:sop-r']", timeout=15000)
+        meta = page.evaluate("Object.fromEntries([...document.querySelectorAll('#skillList [data-skill]')].map(b => [b.dataset.skill, b.querySelector('.row-meta').textContent.split(' · ')[0]]))")
+        assert meta == {'skill:sop-c': '설비 제어', 'skill:sop-w': '정비 요청', 'skill:sop-p': '구매 절차', 'skill:sop-r': '참고 절차'}, meta
+        tabs = page.evaluate("[...document.querySelectorAll('#skillKinds [data-skill-kind]')].map(b => b.textContent.replace(/[0-9\\s]+$/, '').trim())")
+        assert tabs == ['전체', '설비 제어', '정비 요청', '구매 절차', '참고 절차'], tabs
+        page.click("#skillKinds [data-skill-kind='purchase']")
+        assert page.evaluate("[...document.querySelectorAll('#skillList [data-skill]')].map(b => b.dataset.skill)") == ['skill:sop-p']

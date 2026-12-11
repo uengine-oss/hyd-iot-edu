@@ -218,3 +218,12 @@ def test_낸_흐름_정의는_내용을_바꾸면_판본_번호도_올린다():
         assert lock[key] == digest, f'{path.name}: {key} 는 이미 낸 판본인데 내용이 달라졌습니다 — version 을 올리세요'
         checked += 1
     assert checked >= 4
+    # 코드가 만드는 정의(시작할 때 그 판 번호로 등록) — 2026-12-11: 문서 추출 지시 글만 고치고 2.21 을 그대로 두어, 2.21 을 이미 등록한 PC 에서
+    # AI 추출이 「이미 등록한 정의 버전은 변경할 수 없습니다」로 막혔다(4회차 문서 등록). 이 잠금이 json 정의만 재서 잡지 못했다
+    from procsvc import legacy_meaning, manual_extraction, manual_golden
+    for module in (manual_extraction, legacy_meaning, manual_golden):
+        raw = module.definition()
+        key = f"{raw['processDefinitionId']}@{raw['version']}"
+        digest = hashlib.sha256(json.dumps(raw, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+        assert key in lock, f'{module.__name__}: {key} 의 지문이 잠금 파일에 없습니다 — 새 판본이면 지문 {digest} 을 더하세요'
+        assert lock[key] == digest, f'{module.__name__}: {key} 는 이미 낸 판본인데 내용이 달라졌습니다 — VERSION 을 올리세요'

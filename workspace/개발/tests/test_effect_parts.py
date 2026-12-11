@@ -154,7 +154,7 @@ def test_분기_조건은_꺼낸_값의_자료형대로_써야_한다(condition,
 
 @pytest.mark.parametrize('result, out, error', [
     ({'text': '{"attendees": [{"status": "accepted"}]}'}, {'s': 'accepted'}, None),
-    ({'text': 'not json'}, None, 'JSON 이 아니라'),
+    ({'text': 'not json'}, None, 'JSON이 아니라'),
     ({'text': '{"attendees": []}'}, None, "경로 'attendees.0.status'"),
     ({'text': '{"attendees": [{"status": 1}]}'}, None, 'Text 가 아닙니다'),
     ({'text': '{"a": 1}', 'truncated': True, 'size_chars': 99999}, None, '잘렸습니다'),

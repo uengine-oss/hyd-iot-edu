@@ -50,8 +50,8 @@ def test_neo4j_조회는_실제_그래프를_읽고_쓰기_Cypher는_거절한�
 
 
 @pytest.mark.parametrize('header, reason', [
-    ('{not json', '실행 헤더의 process_scope 가 JSON 이 아닙니다'),
-    ('["list"]', '실행 헤더의 process_scope 가 객체가 아닙니다'),
+    ('{not json', '실행 헤더의 process_scope가 JSON이 아닙니다'),
+    ('["list"]', '실행 헤더의 process_scope가 객체가 아닙니다'),
 ], ids=['JSON_아님', '객체_아님'])
 def test_실행_헤더의_process_scope가_틀리면_판단을_제출하지_않는다(tool_servers, seeded_graph, header, reason):
     is_error, out = call(tool_servers['hyd-dmn'], 'submit_decision',

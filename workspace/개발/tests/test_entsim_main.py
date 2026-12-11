@@ -128,7 +128,7 @@ def test_업무_DB_주소가_없으면_지운_호스트_길로_돌지_않고_그
     done = subprocess.run([sys.executable, '-c', 'import entsim.main'], capture_output=True, env=env, timeout=120)
     err = done.stderr.decode('utf8', 'replace')
     assert (done.returncode == 0) is starts, err[-800:]
-    assert starts or 'SUPABASE_DSN 이 설정되지 않아 enterprise-sim 을 띄우지 않습니다' in err, err[-800:]
+    assert starts or 'SUPABASE_DSN이 설정되지 않아 enterprise-sim을 띄우지 않습니다' in err, err[-800:]
 
 
 def test_켜질_때_업무_DB가_연결을_받지_않으면_기다리지_않고_참_까닭으로_실패한다(monkeypatch, pg_dsn):
@@ -144,7 +144,7 @@ def test_켜질_때_업무_DB가_연결을_받지_않으면_기다리지_않고_
     with pytest.raises(RuntimeError) as err, TestClient(entsim_main.app):
         pass
     assert time.monotonic() - started < entsim_main.START_WAIT_S / 2, '틀린 암호를 기다렸다'
-    assert str(err.value) == 'enterprise-sim 을 켜지 못했습니다 — ' + entsim_main.pg.refused_text('업무 DB', '계정 또는 암호가 맞지 않습니다')
+    assert str(err.value) == 'enterprise-sim을 켜지 못했습니다 — ' + entsim_main.pg.refused_text('업무 DB', '계정 또는 암호가 맞지 않습니다')
 
 
 def test_켜질_때_업무_DB가_끝내_답하지_않으면_정한_시간만_기다리고_까닭_한_줄로_실패한다(monkeypatch):

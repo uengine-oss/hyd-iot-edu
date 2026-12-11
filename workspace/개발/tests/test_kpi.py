@@ -306,3 +306,20 @@ def test_처리_건_읽기는_한도를_인자로_받는_질의로_실제_DB에�
     finally:
         src.close()
     assert found == []
+
+
+def test_인터록_여유의_최고값_글은_센서_태그가_아니라_관측_변수_이름으로_적는다():
+    """2026-12-11 전수 점검: 성과 지표 「미달 원인」이 「HYD-01 최고 TS1 62.5 ℃」로 센서 태그를 보였다 — 같은 판의 다른 글(「유온 한계 …」 ·
+    「기간 안 유온 센서의 …」)과 처리 건 화면은 그래프의 이름(유온)을 쓴다. 계산은 실제 함수(calc_safety_margin), 원천만 고정 값이다."""
+    from datetime import datetime, timezone
+    at = datetime(2026, 12, 11, 7, 50, tzinfo=timezone.utc)
+
+    def fetch(kind, name, query, params):
+        if kind == 'graph':
+            return [{'id': 'sv:oil-temp', 'name': '유온', 'limit': 65, 'unit': '℃', 'tag': 'TS1'}]
+        return [{'asset': 'HYD-01', 'peak': 62.47, 'at': at, 'n': 60}]
+
+    window = kpi.Window('24h', '최근 24시간', at - timedelta(hours=24), at + timedelta(minutes=5))
+    got = kpi.calc_safety_margin(fetch, window, {'measure': {'id': 'msr:interlock-margin'}})
+    assert [e['label'] for e in got.events] == ['HYD-01 최고 유온 62.5 ℃ (12-11 16:50)']
+    assert [list(d) for d in got.detail] == [['설비', '최고 유온', '한계', '여유']]

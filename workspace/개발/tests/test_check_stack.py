@@ -631,8 +631,8 @@ def cut_port(tmp_path):
 
 
 @pytest.mark.parametrize('inside, others, said, not_said', [
-    (True, [], ['포트 {port}번으로 들어가는 연결만 끊깁니다', 'Docker Desktop 을 다시 켠 뒤'], ['logs portal']),
-    (True, ['someapp.exe(PID 42)'], ['다른 프로그램이 듣고 있습니다: someapp.exe(PID 42)'], ['Docker Desktop 을 다시 켠 뒤']),
+    (True, [], ['포트 {port}번으로 들어가는 연결만 끊깁니다', 'Docker Desktop을 다시 켠 뒤'], ['logs portal']),
+    (True, ['someapp.exe(PID 42)'], ['다른 프로그램이 듣고 있습니다: someapp.exe(PID 42)'], ['Docker Desktop을 다시 켠 뒤']),
     (False, [], ['컨테이너 안에서도 답하지 않습니다', 'docker compose logs portal'], ['Docker Desktop']),
 ], ids=['안은_됨_PC쪽만_끊김', '그_포트를_다른_프로그램이_들음', '안에서도_안_됨'])
 def test_PC에서_포털_연결이_끊기면_컨테이너_안을_두드려_어디_탓인지_가르고_할_일을_말한다(cut_port, inside, others, said, not_said):
