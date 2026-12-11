@@ -6,7 +6,7 @@
   9    키가 없어도 tools는 로그인 서버에 실제로 이어 도구 목록을 받는다(lab_mcp.start)
   10   자기 도구 파일 없이 확장의 도구만 쓰는 에이전트의 빈 도구 목록 안내 · 경보 파일이 없는 대화 랩(main(alarms=False))의 명령 목록(lab_agent)
   11   input_from의 도구를 서로 다른 값으로 여러 번 불렀으면 고르지 않고 되묻고, input_match로 가린 부름의 결과를 넘긴다(lab_skills.run_skill_script)
-  12   call의 @<파일>(이름 없이) — 넣을 값 전체를 파일에서, _ 메모 칸은 넘기지 않고 이름=값이 덮는다 · 서버 없이 call만 치면 이 설정의 서버 이름을 알림(lab_mcp)
+  12   call의 @<파일>(이름 없이) — 넣을 값 전체를 파일에서, _ 메모 칸은 넘기지 않고 이름=값이 덮는다 · 목록 칸에 값 하나를 주면 그 하나만 든 목록으로 · 서버 없이 call만 치면 이 설정의 서버 이름을 알림(lab_mcp)
   13   걸음 한도에 닿으면 고칠 자리(설정 파일의 max_turns)를 알림 · 답안지가 없는 대화의 결과 화면 제목은 「결론」(lab_agent · lab_agent_page)
   14   로그인 서버가 범위 모자람(403 insufficient scopes)으로 받지 않으면 영어 그대로가 아니라 「로그인 범위에 이 서버의 범위가 없습니다 — 다시 로그인」(lab_mcp)
   15   학교 · 회사망 프록시(HTTP_PROXY, NO_PROXY 없음) — 이 PC 안(127.0.0.1 · localhost)으로 가는 요청(LLM 중계 · MCP 서버 · 랩 DB)은 프록시를 거치지 않고, 바깥 주소는
@@ -140,7 +140,7 @@ class Mcp(BaseHTTPRequestHandler):
         if method == 'initialize':
             result = {'protocolVersion': '2025-06-18', 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'sheet', 'title': '시트'}}
         elif method == 'tools/list':
-            result = {'tools': [{'name': 'read_sheet', 'description': '시트의 줄을 읽는다.', 'inputSchema': {'type': 'object', 'properties': {}},
+            result = {'tools': [{'name': 'read_sheet', 'description': '시트의 줄을 읽는다.', 'inputSchema': {'type': 'object', 'properties': {'ids': {'type': 'array', 'items': {'type': 'string'}}}},
                                  'annotations': {'readOnlyHint': True}}]}
         elif method == 'tools/call':
             self.server.args.append((msg.get('params') or {}).get('arguments'))
@@ -353,6 +353,10 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
     code, text = run(typo, 'call', 'sheet', 'read_sheet', '@data/all.json', 'note=덮음')
     check('12 call @파일 — 넣을 값 전체를 파일에서, 메모 칸(_)은 넘기지 않고 이름=값이 그 칸을 덮음', code == 0 and len(mcp2.args) == n + 1
           and mcp2.args[-1] == {'rows': [1, 2], 'note': '덮음'}, (code, mcp2.args[-1:], text[-300:]))
+    n = len(mcp2.args)
+    code, text = run(typo, 'call', 'sheet', 'read_sheet', 'ids=433f0e28-5bb4', 'note=하나')
+    check('12 call의 목록 칸(넣을 값 꼴 array)에 값 하나 — 그 하나만 든 목록으로 넘기고, 목록이 아닌 칸은 그대로', code == 0 and len(mcp2.args) == n + 1
+          and mcp2.args[-1] == {'ids': ['433f0e28-5bb4'], 'note': '하나'}, (code, mcp2.args[-1:], text[-300:]))
     code, text = run(typo, 'call')
     check('12 서버 없이 call만 치면 — 다른 랩의 예시가 아니라 이 설정의 서버 이름(sheet)을 알림', code != 0 and '이 에이전트 설정의 서버: sheet' in text
           and 'inspection_server' not in text, text[-300:])
@@ -518,6 +522,7 @@ MUTANTS = [
     ('오류로 답한 부름도 고를 거리에 넣기', 'lab_skills.py', " and not (isinstance(r.get('result'), dict) and 'error' in r['result'])]", "]", '11 오류로 답한'),
     ('input_match를 일부만 같아도 고르기', 'lab_skills.py', "picked = [r for r in runs if str(input_match).strip() in {str(v).strip() for v in leaves(r['arguments'])}]",
      "picked = [r for r in runs if str(input_match) in json.dumps(r['arguments'], ensure_ascii=False)]", '11 오류로 답한'),
+    ('목록 칸의 값 하나를 그대로 넘기기', 'lab_mcp.py', "            arguments[key] = [arguments[key]]", "            pass", '12 call의 목록 칸'),
     ('@파일의 메모 칸도 넘기기', 'lab_mcp.py', "        arguments |= {k: v for k, v in whole.items() if not str(k).startswith('_')}", "        arguments |= whole", '12 call @파일'),
     ('걸음 한도 멈춤 글에 고칠 자리 빼기', 'lab_agent.py', "    return f'더 돌게 하려면 {FILES[\"settings\"]}의 max_turns(걸음 한도)를 늘립니다", "    return ''\n    f'더 돌게 하려면 {FILES[\"settings\"]}의 max_turns(걸음 한도)를 늘립니다", '13 걸음 한도'),
     *[(f'{name} — 이 PC 안도 프록시로', name, "        local = host == 'localhost' or host.endswith('.localhost') or ipaddress.ip_address(host).is_loopback",

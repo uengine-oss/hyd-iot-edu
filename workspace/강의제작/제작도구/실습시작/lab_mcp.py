@@ -35,6 +35,7 @@ MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한
     python run.py server-tools <서버>             그 서버가 내놓는 도구 목록을 그대로 띄운다(이름 · 설명 · 넣을 값 · 서버가 붙인 표시). output/server_tools/에도 쓴다
     python run.py call <서버> <도구> [이름=값 …]   그 서버의 도구 하나를 넣은 값으로 직접 불러 돌려준 것을 띄운다(모델은 부르지 않는다)
     <서버>는 설정에 적힌 서버 이름, 서버 파일(…py — stdio로 띄운다), 또는 주소(http://…) 가운데 하나다. 값은 JSON으로 읽히면 그 값(숫자 · true …), 아니면 글이다.
+    목록을 받는 칸(그 도구의 넣을 값 꼴이 array)에 값 하나를 주면 그 하나만 든 목록으로 넘긴다(page_ids=<id> → ["<id>"]).
     이름=@<파일>      그 값을 랩 폴더 기준 파일에서 읽는다(JSON으로 읽히면 그 값, 아니면 글) — 목록 · 객체 값은 Windows 터미널이 따옴표를 바꿔 명령줄에 그대로 치기 어렵다.
                       @로 시작하는 글 자체를 넘기려면 JSON 글로 쓴다(이름='"@…"').
     @<파일>           (이름 없이) 넣을 값 전체를 그 파일의 JSON 객체({"이름": 값, …})에서 읽는다. _로 시작하는 이름은 사람이 읽는 메모라 넘기지 않는다.
@@ -581,6 +582,9 @@ def command_call(args):
         names = [t['name'] for t in server.tools]
         if tool not in names:
             raise A.Stop(f'{tool}: 이 서버에 없는 도구입니다. 있는 도구: {", ".join(names) or "없음"}.')
+        props = (next(t for t in server.tools if t['name'] == tool).get('inputSchema') or {}).get('properties') or {}
+        for key in [k for k, v in arguments.items() if (props.get(k) or {}).get('type') == 'array' and not isinstance(v, list)]:
+            arguments[key] = [arguments[key]]        # 목록을 받는 칸에 값 하나 — 그 하나만 든 목록으로(머리 설명)
         A.say(f'{label(server.name, server)}의 {tool}{A.josa(tool, "을를")} 부릅니다 — 넣은 값 {json.dumps(arguments, ensure_ascii=False)}')
         try:
             result = server.call(tool, arguments)

@@ -86,6 +86,7 @@ NOTION_TOOLS = [
     tool('notion-create-pages', 'Create Notion pages', False, props={'pages': A_, 'parent': O, 'creation_mode': S, 'allow_async': B_}, required=['pages']),
     tool('notion-update-page', 'Update Notion page', False, True, props={'page_id': S, 'command': S, 'properties': O, 'new_str': S}, required=['page_id', 'command']),
     tool('notion-delete-pages', 'Delete pages', False, True, props={'page_ids': A_, 'user_confirmed': B_}, required=['page_ids']),
+    tool('notion-delete-databases', 'Delete databases', False, True, props={'database_ids': A_, 'user_confirmed': B_}, required=['database_ids']),
     tool('notion-query-data-sources', 'Query Notion data sources', True, props={'data': O}, required=['data']),
     tool('notion-move-pages', 'Move Notion pages', False, True), tool('notion-duplicate-page', 'Duplicate Notion page', False),
     tool('notion-create-database', 'Create Notion database', False, props={'parent': O, 'title': S, 'description': S, 'is_inline': B_, 'schema': S}), tool('notion-update-data-source', 'Update Notion data source', False, True),
@@ -110,6 +111,7 @@ GOOGLE_TOOLS = {
               tool('read_file_content', 'Read file content', True, props={'fileId': S}, required=['fileId']),
               tool('copy_file', 'Copy file', False, props={'fileId': S}, required=['fileId']),
               tool('share_file', 'Share file', False, props={'fileId': S, 'emailAddress': S, 'role': S}, required=['fileId', 'role']),
+              tool('request_access', 'Request access to a file from its owner', False, props={'fileId': S, 'message': S}, required=['fileId']),
               tool('update_file', 'Update file', False, True, props={'fileId': S, 'title': S}, required=['fileId']),
               tool('trash_file', 'Trash file', False, True, props={'fileId': S}, required=['fileId'])],
     'docs': [tool('read_doc', 'Read document', True, props={'documentId': S}, required=['documentId']),
@@ -332,6 +334,8 @@ class NotionData:
         return {'results': [{'url': self.url(r['id']), **r['props']} for r in self.rows(ds)]}
 
     def delete(self, a):
+        if not isinstance(a.get('page_ids'), list):        # 실물도 꼴(array)이 틀리면 받지 않는다
+            raise ValueError('Invalid arguments: page_ids — expected array')
         if not a.get('user_confirmed'):
             raise ValueError('Nothing was trashed — confirm with the user')
         for x in a.get('page_ids') or []:

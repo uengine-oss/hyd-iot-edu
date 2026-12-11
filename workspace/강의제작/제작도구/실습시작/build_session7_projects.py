@@ -4,11 +4,11 @@
     python build_session7_projects.py <quiz|report> --dest 작업/<작업 폴더>/<새 폴더> [--google-env 작업/_로컬/google.env]
     python build_session7_projects.py <quiz|report> --apply [--google-env …]      (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
 
-- quiz — 실습 1 「내 학습노트로 나를 시험하는 퀴즈 에이전트 만들기」(quiz-agent-lab). 받는 것: 배관(에이전트 루프 · 스킬 · MCP 잇기 · 로그인 · 사람 승인 ·
+- quiz — 실습 1 「내 학습노트로 나를 시험하는 퀴즈 에이전트 만들기」(quiz-agent-lab). 받는 것: 배관(에이전트 루프 · 스킬 · MCP 잇기 · 로그인 ·
   연결 점검 · 노션 준비), 빈 퀴즈 에이전트 자리 app/features/quiz_agent/(지시 빈칸 · 설정에 노션 서버 한 줄과 빈 허용 목록), 노션 준비 파일(학습 노트를 찾고 복습 계획을 만든다).
-  학생 몫: 허용 목록(세 도구)과 승인 한 줄 · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램(스킬 폴더). 노트는 학생 노션에 있다.
+  학생 몫: 허용 목록(지우기만 뺀다) · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램(스킬 폴더). 노트는 학생 노션에 있다.
 - report — 실습 2 「구글 시트와 노션을 읽어 구글 독스에 보고서를 쓰는 에이전트 만들기」와 실습 3 「지메일을 더 이어 팀장에게 보낼 메일 초안까지 만들기」
-  (report-agent-lab — 같은 랩의 다음 단계). 받는 것: 같은 배관(사람 승인 없이, 스킬 프로그램에 앞 도구 결과를 넘기는 input_from을 켠 판), 보고서 에이전트 자리
+  (report-agent-lab — 같은 랩의 다음 단계). 받는 것: 같은 배관(스킬 프로그램에 앞 도구 결과를 넘기는 input_from을 켠 판), 보고서 에이전트 자리
   app/features/report_agent/(하는 일만 적은 짧은 지시 · 노션과 구글 서버 셋의 빈 허용 목록), 구글 로그인 설정(빈 범위), 연락처(팀장 — example.com),
   주마다의 실적 표 셋(data/weekly/), 2라인이 보내 준 표(data/received/ — 흰 글씨 한 줄이 숨은 엑셀), 회사 주간 보고 양식, 노션 준비 파일(업무 메모 세 주),
   실습 2의 2단계에서 페이지 만들기 도구에 넣을 값(data/practice_pages.json).
@@ -52,10 +52,13 @@ REPORT_DIR = 'app/features/' + D.REPORT_AGENT
 SKILLS = 'app/features/skills'
 
 # 규칙 파일의 랩별 줄 — 근거: Codex의 실행 환경(Windows 샌드박스)은 밖의 서버에 닿지 못한다(2026-12-08 수업 중계 /v1/models 연결 거부 — project_layout.model_rule).
-# 노션 · 구글 서버도 같은 밖의 서버이고, 로그인은 브라우저 동의 화면에서 사람이 동의해야 하며, 대화와 사람 승인(y/N)은 사람이 터미널에서 친다.
+# 노션 · 구글 서버도 같은 밖의 서버이고, 로그인은 브라우저 동의 화면에서 사람이 동의해야 하며, 대화는 사람이 터미널에서 친다.
+# 도구 목록이 남는 자리는 이 줄에 둔다 — 그 자리는 run.py 맨 위 설명에만 있었는데, Codex가 Windows PowerShell로 run.py를 -Encoding 없이 읽어 깨진 글만 보고
+# 목록을 붙여 달라며 허용 목록을 비운 채 멈췄다(③ 2026-12-12 퀴즈 3단계 첫 바퀴). 규칙 파일은 Codex가 셸을 거치지 않고 읽는다.
 NET_RULE = ('- 노션 · 구글에 닿는 명령(`python run.py check` · `login` · `setup` · `server-tools` · `call` · `tools`{more})과 LLM을 부르는 대화(`python run.py chat`)는 '
-            '사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 `output/`의 결과로 확인한다. AI의 실행 환경에서는 그 서버들과 LLM에 닿지 못하고, '
-            '로그인 동의와 대화 중 승인은 사람이 한다.')
+            '사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 `output/`의 결과로 확인한다(`server-tools`가 받은 서버의 도구 목록은 '
+            '`output/server_tools/<서버 이름>.json`에 남는다). AI의 실행 환경에서는 그 서버들과 LLM에 닿지 못하고, '
+            '로그인 동의는 사람이 한다.')
 PIPES = {'app/utils/lab_agent.py': 'lab_agent.py', 'app/ui/agent_page.py': 'lab_agent_page.py', 'app/ui/theme.py': 'lab_theme.py',
          'app/utils/skills.py': 'lab_skills.py', 'app/utils/mcp_client.py': 'lab_mcp.py', 'app/utils/oauth.py': 'lab_oauth.py',
          'app/utils/personal.py': 'lab_personal.py'}
@@ -79,8 +82,6 @@ def common(folder, key):
     lab = LABS[key]
     for place, source in PIPES.items():
         write(folder / place, (HERE / source).read_text(encoding='utf-8'))
-    if key == 'quiz':
-        write(folder / 'app/utils/approval.py', (HERE / 'lab_approval.py').read_text(encoding='utf-8'))
     write(folder / 'run.py', run_source(lab['name'], lab['source']))
     write(folder / '.env.example', B5.env_example())
     write_metadata(folder, lab['title'], '', extra_rules=lab['rules'], readme_file=False)
@@ -98,7 +99,7 @@ def build_quiz(folder):
 
 
 def quiz_reference(course='통합반'):
-    """실습 1 강사 마지막 판 {랩 폴더 기준 경로: 글} — 허용 목록 셋 · 승인 한 줄 · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램."""
+    """실습 1 강사 마지막 판 {랩 폴더 기준 경로: 글} — 허용 목록(지우기만 뺀다) · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램."""
     out = {f'{QUIZ_DIR}/{n}': (REF_QUIZ / 'quiz_agent' / n).read_text(encoding='utf-8') for n in ('instructions.md', 'agent.json')}
     for p in sorted((REF_QUIZ / 'skills').rglob('*')):
         if p.is_file() and '__pycache__' not in p.parts:

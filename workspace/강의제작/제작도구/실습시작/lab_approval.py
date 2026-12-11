@@ -1,23 +1,14 @@
-"""사람 승인 자리 — 에이전트 설정에 적은 도구는 모델이 불러도 바로 실행하지 않고, 사람이 보고 정한 것만 실행하는 배관(미리 만들어 둔 코드, 고치지 않는다).
-파이썬 3.13 이상 표준 라이브러리만 쓴다. 사람이 정하는 길은 그 랩의 run.py가 고른다 — 둘 가운데 하나다:
-    대화에서 그 자리에서 정하기(queue=False — 사람의 말로 맡기는 대화 랩)
-        모델이 그 도구를 부르면 대화가 멈추고 터미널에 부를 값과 쓸 곳을 띄워 「실행할까요? (y/N)」를 묻는다. y면 곧바로 실행해 그 결과를 모델에게 돌려주고,
-        아니면 실행하지 않고 「[사람이 반려함]」과 까닭을 돌려준다. 승인 대기 · 결정 명령(pending · approve · edit · reject)은 없다.
-    승인 대기에 올려 나중에 정하기(queue=True, 기본 — 경보 · 일을 맡겨 두고 사람이 따로 정하는 랩)
-        모델이 그 도구를 부르면 실행하지 않고 승인 대기에 올리고, 사람이 결정 명령으로 승인 · 고쳐서 승인한 것만 배관이 그 값으로 실행한다.
-        이 랩에서도 대화(python run.py chat)로 맡기면 그 자리에서 묻는다.
+"""사람 승인 자리 — 에이전트 설정에 적은 도구는 모델이 불러도 바로 실행하지 않고 승인 대기에 올리고, 사람이 승인 · 고쳐서 승인한 것만 배관이 그 값으로
+실행하는 배관(미리 만들어 둔 코드, 고치지 않는다). 파이썬 3.13 이상 표준 라이브러리만 쓴다. 대화(python run.py chat)로 맡기면 승인 대기에 올리지 않고
+그 자리에서 묻는다(아래 「대화」).
 
 run.py가 MCP 서버 잇기(app/utils/mcp_client.py)를 이 배관으로 감싸 lab_agent.main(extensions=[…])로 넘긴다 — 이은 서버가 내놓는 도구를 이 배관이 받아,
 승인이 필요한 도구만 바꿔 에이전트에게 준다:
     lab_agent.main(extensions=[skills, approval.around(mcp_client, role='아침 담당', signer='requested_by')])
-    lab_agent.main(extensions=[skills, approval.around(mcp_client, role='나', queue=False, where=…)], chat=True)
     role   = 결정한 사람의 역할로 남길 이름(승인 대기에서는 결정 명령에 --as를 쓰지 않았을 때).
     signer = (있으면) 승인이 필요한 도구의 칸 가운데 「누가 걸었나」를 적는 칸 — 모델에게는 이 칸을 보이지 않고(모델이 지어 넣지 않게),
              승인 · 고쳐서 승인으로 실행할 때 배관이 결정한 사람의 이름(역할)을 넣는다.
     name   = (있으면) --by를 쓰지 않았을 때 결정한 사람의 이름. 없으면 결정마다 --by가 있어야 한다 — 누가 정했는지가 기록에 남아야 책임을 묻는다.
-    queue  = 위의 두 길 가운데 무엇인가(False면 대화에서 그 자리에서만 정하고, 결정 명령을 두지 않는다).
-    where  = (있으면) 쓸 곳의 이름을 함께 보이는 법 — {"field": "<초안의 칸>", "tool": "<읽는 도구>", "key": "<그 도구에 id를 넣을 이름>", "empty": "<칸이 비었을 때의 말>"}.
-             그 칸에 든 id마다 읽는 도구로 그것을 불러 돌려준 이름(title)을 「쓸 곳」으로 보인다(id만으로는 사람이 어디에 쓰는지 알 수 없다).
 
 설정 — 에이전트 설정 파일(app/features/agent.json):
     "needs_approval": ["<도구 이름>", …]
@@ -38,7 +29,7 @@ run.py가 MCP 서버 잇기(app/utils/mcp_client.py)를 이 배관으로 감싸 
         (있으면) 초안마다 승인할 사람(역할)을 정하는 코드. 그 파일의 who_approves(tool, arguments)가 역할 이름(글)을 돌려준다 — 승인 대기에 오를 때 부른다.
         역할이 정해진 초안은 그 역할 자리(--as <역할>)에서만 결정할 수 있다. 없으면 모든 초안을 누구든 결정할 수 있다.
 
-명령(queue=True인 랩만 — 사람이 자기 터미널에서 친다, LLM을 부르지 않는다):
+명령(사람이 자기 터미널에서 친다 — LLM을 부르지 않는다):
     python run.py pending                          승인 대기와 초안마다 함께 보일 것을 띄운다(output/approvals.html에도 쓴다)
     python run.py approve <번호>                   그 초안을 그대로 승인한다 → 배관이 그 값으로 도구를 부르고 결과를 남긴다
     python run.py edit <번호> <칸 이름>=<값> …       그 칸을 고쳐서 승인한다(값은 JSON으로 읽히면 그 값, 아니면 글) → 고친 값으로 부른다
@@ -50,7 +41,7 @@ run.py가 MCP 서버 잇기(app/utils/mcp_client.py)를 이 배관으로 감싸 
     서버에 닿지 못하면 결정을 남기지 않고 멈춘다(서버를 켜고 같은 명령을 다시 친다). 도구가 오류를 돌려주면(빈 칸 · 없는 설비 같은) 「실행 실패」와 그 까닭을
     남기고, 그 초안은 다시 고쳐서 승인하거나 반려할 수 있다. 승인 · 고쳐서 승인 · 반려로 끝난 초안은 다시 결정하지 못한다.
 
-그 자리에서 정할 때(queue=False인 랩, 또는 대화 python run.py chat): 쓸 곳 · 부를 값과 함께 보일 것을 띄우고 「실행할까요? (y/N)」 — y면 곧바로 실행해
+대화(python run.py chat)에서는 승인 대기에 올리지 않고 그 자리에서 묻는다: 부를 값과 함께 보일 것을 띄우고 「실행할까요? (y/N)」 — y면 곧바로 실행해
     그 결과를 모델에게 돌려주고, 아니면(N · 빈 줄 · 입력 없음) 실행하지 않고 「[사람이 반려함]」과 까닭을 돌려준다. 어느 쪽이든 결정 기록(승인 · 반려)에 남는다.
     (키 없이 다시 보이는 대화에서 그 도구가 기록해 두는 도구 — 로그인해 쓰는 서버의 도구 — 이면 lab_agent가 녹화 때의 결과를 꺼내 쓰므로 묻지 않는다.)
 
@@ -84,7 +75,6 @@ NOTE = (' — 이 에이전트에서는 이 도구를 부르면 바로 실행되
         '반려하면 실행하지 않는다. 결정과 실행 결과는 이 대화로 돌아오지 않는다.')
 NOTE_HERE = (' — 이 에이전트에서는 이 도구를 부르면 사람이 그 자리에서 보고 정한다. 승인하면 실행되어 그 결과가 돌아오고, '
              '반려하면 실행하지 않고 반려와 그 까닭이 돌아온다.')        # 그 자리에서 정하는 실행(대화)의 설명 끝 — 실제로 일어나는 일과 같아야 모델이 헷갈리지 않는다
-KINDS = {'data_source': '데이터베이스', 'database': '데이터베이스', 'page': '페이지'}      # 쓸 곳(where)을 읽은 도구가 알려 준 종류 → 보일 이름
 WAITING = ('대기', '실행 실패')                       # 아직 결정할 수 있는 상태
 DECIDED = ('승인', '고쳐서 승인', '반려')              # 끝난 상태 — 다시 결정하지 못한다
 VIEW_KINDS = ('file_lines', 'tool')
@@ -193,17 +183,16 @@ def context_of(trace):
 class Gate:
     """확장(lab_agent 머리 설명 「확장」) 하나 — 안에 둔 확장(MCP 서버 잇기)을 감싸, 그 도구 가운데 needs_approval에 적힌 것을 승인 대기로 돌린다."""
 
-    def __init__(self, inner, role, signer=None, name=None, queue=True, where=None):
-        self.inner, self.role, self.signer, self.name, self.queue, self.where = list(inner), role, signer, name, queue, where
-        self.here = not queue                        # 이번 실행에서 그 자리에서 정하나(start가 명령을 보고 다시 정한다)
+    def __init__(self, inner, role, signer=None, name=None):
+        self.inner, self.role, self.signer, self.name = list(inner), role, signer, name
+        self.here = False                            # 이번 실행이 대화라 그 자리에서 정하나(start가 명령을 보고 정한다)
         self.SETTINGS_KEYS = tuple(dict.fromkeys([k for ext in self.inner for k in getattr(ext, 'SETTINGS_KEYS', ())] + list(SETTINGS_KEYS)))
         self.COMMANDS = {k: v for ext in self.inner for k, v in getattr(ext, 'COMMANDS', {}).items()}
-        if queue:
-            self.COMMANDS |= {'pending': ('승인 대기와 초안마다 함께 보일 것을 띄운다', self.command_pending, 'args'),
-                              'approve': ('승인 대기의 초안 하나를 그대로 승인한다(배관이 실행한다)', self.command_approve, 'args'),
-                              'edit': ('승인 대기의 초안 하나를 고쳐서 승인한다(배관이 고친 값으로 실행한다)', self.command_edit, 'args'),
-                              'reject': ('승인 대기의 초안 하나를 사유와 함께 반려한다', self.command_reject, 'args')}
-        self.own = ('pending', 'approve', 'edit', 'reject') if queue else ()
+        self.COMMANDS |= {'pending': ('승인 대기와 초안마다 함께 보일 것을 띄운다', self.command_pending, 'args'),
+                          'approve': ('승인 대기의 초안 하나를 그대로 승인한다(배관이 실행한다)', self.command_approve, 'args'),
+                          'edit': ('승인 대기의 초안 하나를 고쳐서 승인한다(배관이 고친 값으로 실행한다)', self.command_edit, 'args'),
+                          'reject': ('승인 대기의 초안 하나를 사유와 함께 반려한다', self.command_reject, 'args')}
+        self.own = ('pending', 'approve', 'edit', 'reject')
         self.fns, self.specs, self.origins, self.sources = {}, {}, {}, {}
         self.held, self.made, self.settings = None, [], {}
 
@@ -212,14 +201,13 @@ class Gate:
         for ext in self.inner:
             if callable(getattr(ext, 'add_arguments', None)):
                 ext.add_arguments(parser)
-        if self.queue:
-            parser.add_argument('--reason', metavar='사유', help='reject · approve · edit: 결정의 사유(반려에는 꼭)')
-            parser.add_argument('--as', dest='role', metavar='역할', help='approve · edit · reject: 결정한 사람의 역할')
-            parser.add_argument('--by', metavar='이름', help='approve · edit · reject: 결정한 사람의 이름')
+        parser.add_argument('--reason', metavar='사유', help='reject · approve · edit: 결정의 사유(반려에는 꼭)')
+        parser.add_argument('--as', dest='role', metavar='역할', help='approve · edit · reject: 결정한 사람의 역할')
+        parser.add_argument('--by', metavar='이름', help='approve · edit · reject: 결정한 사람의 이름')
 
     def start(self, args, agent):
         self.made = []
-        self.here = not self.queue or getattr(args, 'command', None) == 'chat'
+        self.here = getattr(args, 'command', None) == 'chat'
         if args.command in self.own:                 # 결정 명령은 실행할 서버 하나만 따로 잇는다(command_*)
             return
         for ext in self.inner:
@@ -320,7 +308,7 @@ class Gate:
         if self.held is not None:                    # 잇기 · 채점 — 올리지 않고 모아 둔다
             self.held.append(draft)
             return f'{WAIT_TAG} 초안 {len(self.held)} — 사람이 승인하거나 고쳐서 승인하면 시스템이 그 값으로 실행하고, 반려하면 실행하지 않습니다.'
-        if context.get('chat') or not self.queue:    # 대화 · 승인 대기가 없는 랩 — 그 자리에서 묻는다
+        if context.get('chat'):                      # 대화 — 그 자리에서 묻는다
             return self.ask_here(draft)
         number = self.save(draft)
         return f'{WAIT_TAG} 승인 대기 {number}번 — 사람이 승인하거나 고쳐서 승인하면 시스템이 그 값으로 실행하고, 반려하면 실행하지 않습니다.'
@@ -412,8 +400,6 @@ class Gate:
         self.made.remove(number)
         entry = load_entry(number)
         A.say(f'  ┌ 사람 승인 — {entry["tool"]}({entry["origin"].replace(" · 사람 승인 뒤에만", "")})' + (f' · 승인할 사람: {entry["approver"]}' if entry.get('approver') else ''))
-        for line in self.where_lines(entry['arguments']):
-            A.say('  │ 쓸 곳: ' + line)
         A.say('  │ 부를 값:')
         for line in argument_lines(entry['arguments']):          # 그 자리에서 정하려면 무엇을 어디에 쓰는지가 다 보여야 한다 — 칸마다 줄을 나눠 자르지 않고 보인다
             A.say('  │   ' + line)
@@ -440,31 +426,6 @@ class Gate:
         reason = '' if not choice else ask_line('    반려하는 까닭(없으면 Enter): ').strip()
         decide(number, 'reject', entry.get('approver') or self.role, by, reason or '그 자리에서 반려', quiet=True)
         return '[사람이 반려함] 사람이 이 호출을 반려해 실행하지 않았습니다' + (f' — 까닭: {reason}' if reason else '') + '.'
-
-    def where_lines(self, arguments):
-        """쓸 곳 — where에 적은 칸의 id마다 읽는 도구로 불러 돌려준 이름(title)과 종류. 그 도구가 없거나 이름을 못 받으면 그렇다고(id와 함께) 보인다."""
-        w = self.where or {}
-        if not w:
-            return []
-        value = arguments.get(w['field'])
-        ids = [(k, v.strip()) for k, v in value.items() if isinstance(v, str) and v.strip()] if isinstance(value, dict) else (
-            [(w['field'], value.strip())] if isinstance(value, str) and value.strip() else [])
-        if not ids:
-            return [w.get('empty') or f'{w["field"]} 칸이 비어 있습니다']
-        tool = w['tool']
-        if tool not in self.fns:
-            return [f'{k} {v} — 이름을 읽을 {tool}{A.josa(tool, "이가")} 이 에이전트의 허용 목록에 없어 id만 보입니다' for k, v in ids]
-        out = []
-        for k, v in ids:
-            try:
-                got = self.fns[tool](**{w['key']: v})
-            except Exception as exc:
-                out.append(f'{k} {v} — {tool}{A.josa(tool, "이가")} 이름을 돌려주지 않았습니다({A.hide(exc)})')
-                continue
-            title = got.get('title') if isinstance(got, dict) and not got.get('error') else None
-            kind = (got.get('metadata') or {}).get('type') if isinstance(got, dict) and isinstance(got.get('metadata'), dict) else None
-            out.append(f'「{title}」' + (f'({KINDS.get(kind, kind)})' if kind else '') if title else f'{k} {v} — {tool}{A.josa(tool, "이가")} 이름을 돌려주지 않았습니다')
-        return out
 
     # ── 명령 ──
     def decision_args(self, args, kind):
@@ -514,11 +475,9 @@ class Gate:
         return 0
 
 
-def around(*inner, role=None, signer=None, name=None, queue=True, where=None):
-    """run.py가 부른다 — 안에 둘 확장(MCP 서버 잇기)을 감싼 승인 배관 하나(role · signer · name · queue · where는 머리 설명)."""
-    if where is not None and not (isinstance(where, dict) and all(isinstance(where.get(k), str) and where[k] for k in ('field', 'tool', 'key'))):
-        raise ValueError('approval.around(where=…)는 {"field": 칸, "tool": 읽는 도구, "key": 넣을 이름[, "empty": 말]} 꼴이다')
-    return Gate(inner, role, signer, name, queue, where)
+def around(*inner, role=None, signer=None, name=None):
+    """run.py가 부른다 — 안에 둘 확장(MCP 서버 잇기)을 감싼 승인 배관 하나(role · signer · name은 머리 설명)."""
+    return Gate(inner, role, signer, name)
 
 
 def alike(a, b):

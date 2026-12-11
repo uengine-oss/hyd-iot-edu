@@ -134,7 +134,7 @@ CONTACTS = json.dumps({'_': '연락처 — 에이전트가 받는 사람으로 �
 PRACTICE_TITLE = '연습 — 지워도 되는 페이지'      # 실습 2의 2단계에서 학생이 페이지 만들기 도구를 직접 불러 만드는 페이지
 PRACTICE_FILE = 'data/practice_pages.json'          # 그 도구의 pages 값(목록) — python run.py call notion notion-create-pages pages=@data/practice_pages.json
 PRACTICE_PAGES = json.dumps([{'properties': {'title': PRACTICE_TITLE},
-                              'content': '에이전트라면 승인을 거쳐야 했던 페이지 만들기 도구를 내 로그인으로 직접 불러 만든 페이지입니다. 확인했으면 노션에서 지웁니다.'}],
+                              'content': '페이지 만들기 도구를 내 로그인으로 직접 불러 만든 페이지입니다. 이어서 퀴즈 에이전트에게서 뺀 지우기 도구로 직접 지웁니다.'}],
                             ensure_ascii=False, indent=2) + '\n'
 
 # ───────────── 키 없이 해 볼 것의 값 파일(data/keyless/) — LLM 키가 없는 학생이 서버의 도구를 직접 불러 보는 단계에서 넣을 값 ─────────────

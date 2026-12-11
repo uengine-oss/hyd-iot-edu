@@ -1,36 +1,34 @@
 {
-  "_": "보고서 에이전트 설정 — mcp_servers = 잇는 서버(꼴은 app/utils/mcp_client.py 맨 위 설명). auth가 google인 서버는 구글 로그인 하나로 함께 닿는다. enabled_tools(허용 목록)에 넣은 도구만 에이전트의 도구 목록에 든다",
+  "_": "보고서 에이전트 설정 — mcp_servers = 잇는 서버(꼴은 app/utils/mcp_client.py 맨 위 설명). auth가 google인 서버는 구글 로그인 하나로 함께 닿는다. disabled_tools에 적은 도구는 에이전트의 도구 목록에서 빠진다 — 지우기 · 공유처럼 한 번 하면 되돌릴 수 없는 도구만 뺐다. enabled_tools가 있으면 거기 적은 도구만 든다",
   "max_turns": 30,
   "mcp_servers": {
     "notion": {
       "url": "https://mcp.notion.com/mcp",
       "auth": "notion",
-      "enabled_tools": [
-        "notion-search",
-        "notion-fetch"
+      "disabled_tools": [
+        "notion-delete-pages",
+        "notion-delete-databases"
       ]
     },
     "gsheets": {
       "url": "https://sheetsmcp.googleapis.com/mcp/v1",
       "auth": "google",
-      "enabled_tools": [
-        "get_values"
+      "disabled_tools": [
+        "batch_clear_values"
       ]
     },
     "gdrive": {
       "url": "https://drivemcp.googleapis.com/mcp/v1",
       "auth": "google",
-      "enabled_tools": [
-        "search_files",
-        "create_file"
+      "disabled_tools": [
+        "trash_file",
+        "share_file",
+        "request_access"
       ]
     },
     "gdocs": {
       "url": "https://docsmcp.googleapis.com/mcp/v1",
-      "auth": "google",
-      "enabled_tools": [
-        "update_doc"
-      ]
+      "auth": "google"
     },
     "gmail": {
       "url": "https://gmailmcp.googleapis.com/mcp/v1",

@@ -22,9 +22,10 @@
        [--notion-login <폴더>] [--google-login <폴더>] [--사람로그인]
   <py> reference/session7_guide_requests_trial.py quiz|report --plan        — 차례만 찍는다(아무것도 부르지 않는다)
   <py> reference/session7_guide_requests_trial.py report --이어 --out <그 바퀴의 --out> --practice <그 바퀴의 --practice> [--실습3 --google-login <그 범위로 로그인한 폴더>] [--사람로그인]
-  <py> reference/session7_guide_requests_trial.py quiz|report --zip … --out <새> --practice <새> --부터 <단계> --앞바퀴 <앞 바퀴의 --out> [--멈춤 <단계>]
+  <py> reference/session7_guide_requests_trial.py quiz|report --zip … --out <새> --practice <새> --부터 <단계> --앞바퀴 <앞 바퀴의 --out …> [--멈춤 <단계>] [--실습3로그인 <폴더>]
        — 랩(흐름 · 가이드)을 고친 뒤 그 단계부터만 다시 본다. 그 앞 차례 가운데 명령 · 키 · 로그인은 그대로 돌리고(노션 페이지 · 시트가 다시 생긴다),
-         Codex 부탁은 보내지 않고 앞 바퀴가 받은 바뀐 파일 사본(record.json 「바뀐 파일 사본」)을 같은 차례로 되살리며, 에이전트 대화는 건너뛴다.
+         Codex 부탁은 보내지 않고 앞 바퀴들 가운데 그 단계에서 지금 흐름과 같은 글자로 보낸 마지막 바퀴의 바뀐 파일 사본(record.json 「바뀐 파일 사본」)을
+         같은 차례로 되살리며, 에이전트 대화는 건너뛴다. 실습 3의 로그인 자리를 지나면 구글 로그인을 --실습3로그인의 사본으로 바꾼다.
          그 단계의 첫 부탁은 새 Codex 대화로 보낸다 — 앞 부탁들의 대화 맥락이 없으니 기록에 그렇게 남는다(대화복사.py는 폴더 이름 report-agent-lab의 「r」 때문에 쓰지 못한다).
        — 멈춘 자리부터 잇는다. report는 --실습3이 없으면 실습 2 끝에서 멈춘다(실습 3은 지메일 범위까지 든 구글 로그인이 있어야 한다 — 사람이 동의 화면에서 누른다).
          --이어에 --google-login을 주면 이 시험 홈의 구글 로그인을 그 폴더의 사본으로 바꾼다.
@@ -66,7 +67,7 @@ QUIZ = [('준비', ('env',)), ('03', ('run', 'check')), ('03', ('run', 'setup'))
         ('05', ('ask', 1, GO)), ('06', ('talk', ['트랜스포머가 뭐야?'])),
         ('07', ('ask', 1, GO)), ('07', ('talk', ['오늘은 여기까지 할게'])), ('07', ('run', 'check'))]
 REPORT = [('준비', ('env',)), ('2-02', ('run', 'check')), ('2-02', ('run', 'call', 'notion', 'notion-search', f'query={TOP}')),
-          ('2-02', ('run', 'call', 'notion', 'notion-create-pages', f'pages=@{D.PRACTICE_FILE}')),
+          ('2-02', ('run', 'call', 'notion', 'notion-create-pages', f'pages=@{D.PRACTICE_FILE}')), ('2-02', ('delete_practice',)),
           ('2-03', ('ask', 1, NEW)), ('2-03', ('say', SAY_SCOPE, GO)), ('2-03', ('login', 'google', [DRIVE])), ('2-03', ('run', 'check')),
           ('2-04', ('run', 'setup')), ('2-04', ('run', 'upload', week('this_week')[0], week('this_week')[1])),
           ('2-05', ('run', 'server-tools', 'notion')), ('2-05', ('run', 'server-tools', 'gsheets')), ('2-05', ('run', 'server-tools', 'gdrive')), ('2-05', ('run', 'server-tools', 'gdocs')),
@@ -118,13 +119,15 @@ def show_plan(items):
         if kind in ('ask', 'fill', 'say'):
             print(f'{step} {dict(ask="부탁", fill="부탁(앞 대화의 결과를 붙임)", say="가이드의 말")[kind]} [{item[2]}] {item[1][:80]}')
         elif kind == 'talk':
-            print(f'{step} python run.py chat — 사람처럼 주고받음: 「복습하자」 → 물은 주제를 내 말로 → ' + ' → '.join(item[1]) + ' → 끝(승인 상자에 y)')
+            print(f'{step} python run.py chat — 사람처럼 주고받음: 「복습하자」 → 물은 주제를 내 말로 → ' + ' → '.join(item[1]) + ' → 끝')
         elif kind == 'chat':
             print(f'{step} python run.py chat ' + ' '.join(json.dumps(x, ensure_ascii=False) for x in item[1]) + (' (승인 상자에 y)' if len(item) > 2 else ''))
         elif kind == 'login':
             print(f'{step} 구글 로그인 — 범위 {[x.rsplit("/", 1)[1] for x in item[2]]}(받아 둔 로그인이 그 범위면 그대로, 아니면 --사람로그인으로 동의 화면)')
         elif kind == 'env':
             print(f'{step} 키 한 줄 넣기(.env)')
+        elif kind == 'delete_practice':
+            print(f'{step} python run.py call notion notion-delete-pages page_ids=<앞 명령이 만든 연습 페이지 id> user_confirmed=true')
         else:
             print(f'{step} python run.py {" ".join(item[1:])}')
 
@@ -232,6 +235,11 @@ PARTIAL = {'에이전트 루프': '모델이 할 일을 정하면 실행 코드�
            '노션 익히기': '블록을 쌓아서 페이지를 만들어요', '지식 자산화': '적어 두면 나중에 다시 찾을 수 있어요', '이상 감지': '값이 갑자기 튀면 이상이에요'}
 
 
+PICK = '로 할게요'
+NUDGE = '그 주제로 질문 하나 내 줘'
+ASKED = re.compile(r'설명해 (보|주)|답해 (보|주)|질문 ?1|떠올려|말해 (보|주)')      # 에이전트가 학생에게 설명을 청하는 말
+
+
 def topic_of(segment):
     """에이전트가 물은 주제 — 답 글에서 「…」 · **…**로 감싼 말 가운데 처음 나온 것."""
     said = segment.split('│', 1)[-1]
@@ -241,16 +249,24 @@ def topic_of(segment):
 
 
 def quiz_policy(after):
-    """사람이 대화에서 하는 말 — 「복습하자」 → 물은 주제를 노트를 덮고 내 말로(일부러 빠진 곳이 있게) → after(노트에 없는 것 묻기 · 끝내기) → 끝."""
+    """사람이 대화에서 하는 말 — 「복습하자」 → (주제를 고르라면 오늘 적은 주제) → 물은 것에 노트를 덮고 내 말로(일부러 빠진 곳이 있게) → after(노트에 없는 것 묻기 · 끝내기).
+    시험 계정의 노션에는 학생 것이 아닌 노트도 있어, 에이전트가 그 노트를 추천하면 오늘 적은 노트(data_session7.NEW_CARDS)로 돌린다."""
+    mine = [c[0] for c in D.NEW_CARDS]
+
     def policy(segment, said):
+        segment = segment or ''
         if not said:
             return '복습하자'
-        if len(said) == 1:
-            topic = topic_of(segment) or ''
-            return next((v for k, v in PARTIAL.items() if k in topic), f'{topic}은 잘 기억이 안 나요. 큰 뜻만 어렴풋해요' if topic else '잘 기억이 안 나요')
-        if len(said) - 2 < len(after):
-            return after[len(said) - 2]
-        return ''
+        answered = [s for s in said[1:] if s not in after and not s.endswith(PICK) and s != NUDGE]
+        if not answered:
+            if ASKED.search(segment):                 # 에이전트가 설명해 보라고 물었다 — 그 주제를 노트를 덮고 내 말로
+                topic = next((k for k in PARTIAL if k in segment), None) or topic_of(segment) or ''
+                return PARTIAL.get(topic) or (f'{topic}은 잘 기억이 안 나요. 큰 뜻만 어렴풋해요' if topic else '잘 기억이 안 나요')
+            if not any(s.endswith(PICK) for s in said):
+                return next((f'「{k}」' for k in mine if k in segment), f'오늘 적은 「{mine[0]}」') + PICK
+            return NUDGE if NUDGE not in said else ''
+        k = len([s for s in said if s in after])
+        return after[k] if k < len(after) else ''
     return policy
 
 
@@ -357,6 +373,15 @@ def go(key, items, start, lab, home, out, record, state, human, end=None):
             if code:
                 save(out, record, state)
                 raise SystemExit(f'{step}단계 대화가 끝 코드 {code}로 멈췄습니다 — 기록을 보고 가릅니다.\n' + '\n'.join(text.splitlines()[-10:]))
+        elif kind == 'delete_practice':      # 2-02 — 앞 명령(페이지 만들기)이 돌려준 연습 페이지의 id를 붙여 지우기 도구를 직접 부른다(학생이 id를 붙여 넣는 그대로)
+            made = next((r for r in reversed(record) if 'notion-create-pages' in r.get('명령', '')), None)
+            found = re.search(r'"id": "([0-9a-f-]{36})"', '\n'.join(made['출력'])) if made else None
+            if not found:
+                raise SystemExit(f'{step}: 앞 명령의 출력에서 만든 페이지 id를 찾지 못했습니다.')
+            code, text = run_record(lab, home, out, record, step, ['call', 'notion', 'notion-delete-pages', f'page_ids={found.group(1)}', 'user_confirmed=true'])
+            if code:
+                save(out, record, state)
+                raise SystemExit(f'{step}단계 지우기 명령이 끝 코드 {code}로 멈췄습니다.\n' + '\n'.join(text.splitlines()[-8:]))
         elif kind == 'login':
             want = sorted(item[2])
             have = snippet(lab, home, 'from app.utils import oauth\nr = oauth._load("google", "token")\nprint(json.dumps(sorted((r or {}).get("asked") or [])))\n')
@@ -384,27 +409,31 @@ def go(key, items, start, lab, home, out, record, state, human, end=None):
     return end is None or end >= len(items)
 
 
-def replay(key, items, start, lab, home, out, record, state, before_out):
-    """--부터: start 앞 차례를 되살린다 — 명령 · 키 · 로그인은 돌리고, Codex 부탁은 앞 바퀴의 바뀐 파일 사본으로, 대화는 건너뛴다."""
-    prev = json.loads((before_out / 'record.json').read_text(encoding='utf-8'))
-    first = items[start][0]
-    done = [r for r in prev if '바뀐 파일 사본' in r and r['단계'] < first]
-    asks = [i for i in range(start) if items[i][1][0] in ('ask', 'say', 'fill')]
-    if len(done) != len(asks):
-        raise SystemExit(f'--앞바퀴 {before_out}: {first} 앞 Codex 부탁이 {len(asks)}개인데 앞 바퀴 기록에는 {len(done)}개입니다 — 같은 흐름의 바퀴를 줍니다.')
+def replay(key, items, start, lab, home, out, record, state, rounds, google3):
+    """--부터: start 앞 차례를 되살린다 — 명령 · 키 · 로그인은 돌리고, Codex 부탁은 앞 바퀴들 가운데 그 단계 · 그 글자로 보낸 마지막 바퀴의 바뀐 파일 사본으로,
+    대화는 건너뛴다. 실습 3의 로그인(지메일 범위)에 이르면 시험 홈의 구글 로그인을 google3의 사본으로 바꾼다."""
+    done = [(d, r) for d in rounds for r in json.loads((d / 'record.json').read_text(encoding='utf-8')) if '바뀐 파일 사본' in r]
     for i in range(start):
         step, item = items[i]
         if item[0] in ('ask', 'say', 'fill'):
-            r = done[asks.index(i)]
+            hits = [(d, r) for d, r in done if r['단계'] == step and (r['부탁'].endswith('앞 대화의 결과를 붙임)') if item[0] == 'fill' else r.get('보낸 글') == item[1])]
+            if not hits:
+                raise SystemExit(f'--앞바퀴: {step}단계 부탁 「{item[1][:40]}…」을 그 글자로 보낸 바퀴가 없습니다 — 그 단계를 먼저 다시 돌린 바퀴를 더합니다.')
+            d, r = hits[-1]
             for rel, name in r['바뀐 파일 사본'].items():
                 (lab / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy(before_out / name, lab / rel)
+                shutil.copy(d / name, lab / rel)
             for rel in r.get('없어진 파일', []):
                 (lab / rel).unlink(missing_ok=True)
-            record.append({'단계': step, '대신한 것': f'Codex 부탁을 보내지 않고 앞 바퀴({before_out.name})가 받은 바뀐 파일을 되살림', '바뀐 파일': r['바뀐 파일']})
+            record.append({'단계': step, '대신한 것': f'Codex 부탁을 보내지 않고 앞 바퀴({d.name})가 받은 바뀐 파일을 되살림', '바뀐 파일': r['바뀐 파일']})
         elif item[0] in ('chat', 'talk'):
             record.append({'단계': step, '대신한 것': f'에이전트 대화 건너뜀: {item[1]}'})
         else:
+            if item[0] == 'login' and DRAFT in item[2]:
+                google = home / '.hyd-course' / 'login' / 'google'
+                shutil.rmtree(google)
+                shutil.copytree(google3 / 'google', google)
+                record.append({'단계': step, '대신한 것': f'구글 로그인을 {google3.parent.parent.name}의 사본으로 바꿈(실습 3 범위)', '기록': mark_asked(lab, home)})
             go(key, items, i, lab, home, out, record, state, False, i + 1)
     state['새 대화'] = True
     save(out, record, state)
@@ -469,7 +498,9 @@ def main():
     p.add_argument('--이어', dest='resume', action='store_true')
     p.add_argument('--실습3', dest='p3', action='store_true', help='report — 실습 3까지 간다(없으면 실습 2 끝에서 멈춘다)')
     p.add_argument('--부터', dest='since', help='이 단계(예: 2-09)부터만 다시 본다 — --앞바퀴와 함께(머리 「쓰는 법」)')
-    p.add_argument('--앞바퀴', dest='before', type=Path, help='--부터가 앞 차례의 Codex 결과 파일을 되살릴 앞 바퀴의 --out')
+    p.add_argument('--앞바퀴', dest='before', type=Path, nargs='+', help='--부터가 앞 차례의 Codex 결과 파일을 되살릴 앞 바퀴들의 --out(뒤에 준 바퀴가 이긴다)')
+    p.add_argument('--실습3로그인', dest='google3', type=Path, default=PRACTICE / 'google-login-s7p3' / '.hyd-course' / 'login',
+                   help='--부터가 실습 3의 로그인 자리를 지날 때 쓸 구글 로그인 폴더(그 아래 google/)')
     p.add_argument('--멈춤', dest='stop', help='이 단계(예: 06)의 첫 차례 앞에서 끝낸다 — 그 앞 단계만 다시 볼 때. 끝낼 때 시험 페이지를 치운다')
     a = p.parse_args()
     items = plan(a.lab)
@@ -532,7 +563,7 @@ def main():
     finished = False
     try:
         if a.since and not a.resume:
-            replay(a.lab, items, start, lab, home, out, record, state, a.before.resolve())
+            replay(a.lab, items, start, lab, home, out, record, state, [d.resolve() for d in a.before], a.google3.resolve())
         finished = go(a.lab, items, start, lab, home, out, record, state, a.human, end)
     except BaseException:
         (lab / '.env').unlink(missing_ok=True)
