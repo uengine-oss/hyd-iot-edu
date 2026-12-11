@@ -76,8 +76,8 @@ REQUEST_FIELD_OLD = '「정비 요청」(이미 걸린 요청의 번호와 상�
 REQUEST_FIELD_NEW = '「정비 요청」(이미 걸린 요청의 번호와 상태, 이번에 초안을 올렸으면 승인 대기에 올림, 없으면 아직 요청 없음)'
 APPROVAL_VIEW = [{'name': '근거가 된 점검 기록 원문 줄', 'file_lines': 'source'},
                  {'name': '같은 설비에 이미 걸린 정비 요청', 'tool': 'list_requests', 'arguments': {'asset': '{asset}'}}]
-INSTRUCTION_OLD = '- 설비 설정을 바꾸거나 정비 요청을 거는 것처럼 사람이 허락해야 하는 일은 하려 들지 않는다. 그런 일은 결과에 담아 넘기고, 승인과 여러 가지 가운데 고르는 일은 사람이 정할 것으로 적는다.'
-INSTRUCTION_NEW = ('- 설비 설정을 바꾸는 것처럼 사람이 허락해야 하는 일은 하려 들지 않는다. 그런 일은 결과에 담아 넘기고, 승인과 여러 가지 가운데 고르는 일은 사람이 정할 것으로 적는다.\n'
+INSTRUCTION_OLD = '- 설비 설정을 바꾸거나 정비 요청을 거는 것처럼 한 번 하면 되돌릴 수 없는 일은 직접 하지 않는다. 그런 일은 결과에 담아 넘기고, 승인과 여러 가지 가운데 고르는 일은 사람이 정할 것으로 적는다.'
+INSTRUCTION_NEW = ('- 설비 설정을 바꾸는 것처럼 한 번 하면 되돌릴 수 없는 일은 직접 하지 않는다. 그런 일은 결과에 담아 넘기고, 승인과 여러 가지 가운데 고르는 일은 사람이 정할 것으로 적는다.\n'
                    '- 정비 요청은 등록 도구로 초안을 올려 사람 승인을 받은 뒤에만 걸린다. 초안을 올렸으면 걸었다고 하지 않고 승인 대기에 올렸다고 적는다.')
 # VS Code 2 강사 판 — 점검 스킬에 검사 스크립트을 돌리는 걸음(9단계 앞), 잇기 설정, 검토자 설정
 CHAIN = {'checker': f'{FOLLOWUP}/scripts/check_drafts.py', 'reviewer': D.REVIEWER_FOLDER, 'findings': '짚을 자리', 'rounds': 2}
@@ -175,7 +175,7 @@ def approval_reference(course):
         value['approval_view'] = APPROVAL_VIEW
     out[SETTINGS] = settings_edit(out[SETTINGS], open_register)
     if out['app/features/instructions.md'].count(INSTRUCTION_OLD) != 1:
-        raise ValueError('6회차 강사 판 지시에서 「정비 요청을 거는 것처럼 … 하려 들지 않는다」 줄을 찾지 못했습니다 — 흐름 VS Code 1 6단계가 고치는 줄입니다.')
+        raise ValueError('6회차 강사 판 지시에서 「정비 요청을 거는 것처럼 … 직접 하지 않는다」 줄을 찾지 못했습니다 — 흐름 VS Code 1 6단계가 고치는 줄입니다.')
     out['app/features/instructions.md'] = out['app/features/instructions.md'].replace(INSTRUCTION_OLD, INSTRUCTION_NEW)
     skill = out[f'{FOLLOWUP}/SKILL.md']
     anchor = next((x for x in skill.split('\n') if x.startswith('8. ')), '')

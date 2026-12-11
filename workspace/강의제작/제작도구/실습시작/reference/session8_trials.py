@@ -342,7 +342,7 @@ def approval_trials(c, built, out, relay, port):
         c('[2] 강사 판 도구 목록 — 등록 도구가 들어오고 「사람 승인 뒤에만」, 모델에게 가는 설명 끝에 승인 대기 한 줄, 「요청한 사람」 칸은 모델에게 보이지 않음',
           code == 0 and tools_of(ref) == B.LABS['approval']['tools_reference'] and '사람 승인 대기에 오른다' in spec['function']['description']
           and '사람 승인 뒤에만' in text and 'requested_by' not in spec['function']['parameters']['properties'], (tools_of(ref), text[-500:]))
-        c('[2] 강사 판 지시 — 「정비 요청을 거는 것 … 하려 들지 않는다」가 「초안을 올려 사람 승인을 받은 뒤에만 걸린다」로',
+        c('[2] 강사 판 지시 — 「정비 요청을 거는 것 … 직접 하지 않는다」가 「초안을 올려 사람 승인을 받은 뒤에만 걸린다」로',
           B.INSTRUCTION_OLD not in (ref / 'app/features/instructions.md').read_text(encoding='utf-8') and '사람 승인을 받은 뒤에만 걸린다' in (ref / 'app/features/instructions.md').read_text(encoding='utf-8'), '')
         before = requests_of(ref)
         code, text = lab(ref, 'ask', B.TASK_3)
