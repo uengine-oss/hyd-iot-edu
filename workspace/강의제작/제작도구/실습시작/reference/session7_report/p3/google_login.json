@@ -1,0 +1,7 @@
+{
+  "_": "구글 로그인 설정 — scopes = 로그인할 때 청할 범위의 주소 목록(https://www.googleapis.com/auth/… 꼴). 바꾸면 python run.py login google로 다시 로그인한다",
+  "scopes": [
+    "https://www.googleapis.com/auth/drive.file",
+    "https://www.googleapis.com/auth/gmail.drafts.create"
+  ]
+}

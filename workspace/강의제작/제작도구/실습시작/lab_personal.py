@@ -1,0 +1,352 @@
+"""내 계정 실습 도우미 — 에이전트가 내 노션 · 구글에서 일하는 랩(7회차)에 더하는 배관(미리 만들어 둔 코드, 고치지 않는다). 랩에서는 app/utils/personal.py.
+파이썬 3.13 이상 표준 라이브러리만 쓴다. run.py가 lab_agent.main(extensions=[…, personal])로 넘기고, 그 랩에서 쓸 명령과 설정을 이 모듈의 이름에 정해 준다:
+
+    personal.COMMANDS = personal.commands('check', 'setup', 'upload')   그 랩의 명령(아래)
+    personal.RECORDED = {'run_skill_script'}                   (있으면) 키가 있을 때 결과를 기록해 두고, 키 없이 다시 보일 때는 기록을 쓰는 도구 —
+                                                               오늘 날짜처럼 다시 돌리면 결과가 달라지는 도구(app/utils/lab_agent.py 맨 위 「키가 없을 때」)
+    personal.CONTACTS = 'app/features/contacts.json'          (있으면) 연락처 파일 — {"이름": "주소"}(_로 시작하는 이름은 메모). 값이 있는 이름을 지시 뒤에
+                                                               「## 연락처」로 붙여 모델에 보낸다(모델은 파일을 읽지 못한다)
+    personal.SETUP = 'data/notion_setup.json'                 노션 준비 파일 — 내 노션에 있어야 할 것과 준비 명령이 만들 것:
+        {"찾을 것": ["내가 이미 만든 페이지 · 데이터베이스 이름", …],
+         "만들 것": {"페이지": "<내 노션 맨 위에 둘 페이지 이름>", "설명": "<그 페이지 첫 줄>",
+                    "데이터베이스": [{"제목": "…", "칸": "CREATE TABLE (\"칸 이름\" TITLE, …)"}, …],      칸은 노션 데이터베이스 만들기 도구의 꼴(SQL DDL)
+                    "페이지들": [{"제목": "…", "본문": "…(노션 마크다운)"}, …]}}
+
+명령(사람이 자기 터미널에서 친다 — LLM을 부르지 않는다):
+    python run.py check                연결 점검 — 파이썬 · LLM 키 · 로그인(서비스마다) · 구글 앱 신분증 · 노션 준비물이 있는지를 있다 · 없다로 띄운다.
+                                       노션 쪽은 노션에 로그인한 뒤에만 찾아본다(찾기 · 가져오기 도구를 직접 부른다).
+    python run.py setup                노션 준비 — 「만들 것」을 내 노션에 만든다: 맨 위에 페이지 하나(부모 없이 — 내 개인 페이지), 그 안에 데이터베이스 · 페이지.
+                                       같은 이름이 이미 있으면 만들지 않고 그대로 둔다(다시 쳐도 같은 결과 — 노션이 잠시 받지 않아 중간에 멈췄으면 다시 친다).
+                                       맨 위 페이지는 만들거나 찾으면 이 PC의 내 홈 폴더(MEMORY — 랩 폴더 밖이라 두 랩이 함께 본다)에 기억해 두고 다음에는 그 페이지를
+                                       가져와 쓴다 — 노션 찾기는 방금 만든 페이지를 곧바로 찾지 못한다(색인이 늦게 붙는다, 2026-12-11 실측). 기억이 없거나 기억한 페이지가
+                                       노션에 없으면(지웠거나 다른 워크스페이스) 그렇게 알리고 찾기 도구로 이름이 같은 페이지를 찾는다. 그 안의 것은 그 페이지를 가져와(fetch) 본다.
+    python run.py upload <파일> [제목]  내 파일을 드라이브 서버의 파일 만들기 도구(create_file)로 내 드라이브에 올린다 — .csv · .xlsx는 구글 시트로,
+                                       .md · .txt는 구글 문서로 바뀐다. 이 앱으로 올린 파일이라 「이 앱이 만든 파일만」 범위(drive.file)로도 읽힌다.
+                                       제목을 쓰지 않으면 파일 이름을 제목으로 쓴다. 에이전트 설정의 드라이브 서버(UPLOAD_SERVER)를 쓰고, 허용 목록은 거치지 않는다
+                                       (사람이 직접 부르는 도구 — call과 같다).
+
+멈추는 때: 파일이 없거나 랩 폴더 밖이거나 올릴 수 없는 꼴, 설정에 노션 · 드라이브 서버가 없음, 로그인하지 않음, 서버에 닿지 못함, 서버가 오류로 답함,
+연락처 · 준비 파일이 JSON이 아니거나 꼴이 틀림 — 무엇이 안 됐고 다음에 무엇을 하는지를 그 파일:줄과 함께 알린다.
+"""
+from base64 import b64encode
+from pathlib import Path
+import json
+import re
+import sys
+
+from app.utils import lab_agent as A
+
+UPLOAD_SERVER = 'gdrive'
+SETUP = 'data/notion_setup.json'
+MEMORY = Path.home() / '.hyd-course' / 'notion_pages.json'     # 준비 명령이 쓰는 맨 위 페이지 {이름: {id, url}} — 머리 설명 setup
+CONTACTS = None
+RECORDED = set()
+KINDS = {'.csv': ('text', 'text/csv', '구글 시트'), '.xlsx': ('base64', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '구글 시트'),
+         '.md': ('text', 'text/plain', '구글 문서'), '.txt': ('text', 'text/plain', '구글 문서')}
+SHOWN = ('id', 'title', 'name', 'mimeType', 'parentId', 'webViewLink')      # 올린 결과에서 보이는 칸 — 주인 이메일 같은 칸은 화면에 찍지 않는다
+
+
+def _json_file(relative, what):
+    p = A.ROOT / relative
+    if not p.is_file():
+        return None
+    try:
+        value = json.loads(p.read_text(encoding='utf-8-sig'))
+    except json.JSONDecodeError as exc:
+        raise A.Stop(f'{relative}:{exc.lineno} — {what}이 JSON 꼴이 아닙니다: {exc.msg}')
+    if not isinstance(value, dict):
+        raise A.Stop(f'{relative} — {what}은 {{"이름": 값}} 꼴이어야 합니다.')
+    return value
+
+
+# ───────────── 확장 자리(lab_agent 머리 설명 「확장」) ─────────────
+def recorded_tools():
+    return set(RECORDED)
+
+
+def instructions():
+    """연락처 — 값이 있는 이름만 「## 연락처」로 지시 뒤에 붙인다. 파일이 없거나 값이 없으면 붙이지 않는다."""
+    if not CONTACTS:
+        return ''
+    value = _json_file(CONTACTS, '연락처 파일')
+    if not value:
+        return ''
+    rows = [(k, v) for k, v in value.items() if not k.startswith('_')]
+    bad = [k for k, v in rows if not isinstance(v, str)]
+    if bad:
+        raise A.Stop(f'{CONTACTS}의 {", ".join(bad)} — 주소는 글(「이름」: 「주소」)로 적습니다.')
+    rows = [(k, v.strip()) for k, v in rows if v.strip()]
+    if not rows:
+        return ''
+    return f'## 연락처 ({CONTACTS})\n' + '\n'.join(f'- {k}: {v}' for k, v in rows)
+
+
+# ───────────── 연결 점검 ─────────────
+def _line(found, what, note=''):
+    A.say(f'  {"있다" if found else "없다"}  {what}' + (f' — {note}' if note else ''))
+
+
+def command_check(args):
+    if args.targets:
+        raise A.Stop('check에는 다른 값을 주지 않습니다 — python run.py check')
+    from app.utils import mcp_client as M
+    A.say('연결 점검 — 있다 · 없다만 봅니다(고치지 않습니다).')
+    ok = sys.version_info >= (3, 13)
+    _line(ok, f'파이썬 3.13 이상(지금 {sys.version_info.major}.{sys.version_info.minor})', '' if ok else '파이썬을 새 판으로 설치합니다')
+    env = A.settings_env()
+    _line(bool(env['LLM_API_KEY']), 'LLM 키(.env의 LLM_API_KEY — 값은 찍지 않습니다)',
+          '' if env['LLM_API_KEY'] else '키가 없으면 LLM이 도는 단계는 따로 받는 완성본 폴더에서 봅니다. 노션 · 구글 로그인과 도구 직접 부르기는 이 폴더에서 합니다')
+    servers = M.configured()
+    services = list(dict.fromkeys(spec['auth'] for spec in servers.values() if spec.get('auth')))
+    try:
+        from app.utils import oauth
+    except ModuleNotFoundError:
+        raise A.Stop('로그인 배관 app/utils/oauth.py가 없습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
+    logged = {}
+    for service in services:
+        conf = oauth.SERVICES.get(service)
+        if conf is None:
+            _line(False, f'{service} 로그인', f'{A.FILES["settings"]}의 auth 「{service}」는 로그인할 수 있는 서비스가 아닙니다')
+            continue
+        if conf.get('client_file'):
+            try:
+                oauth._client_file(conf)
+                _line(True, f'{conf["title"]} 앱 신분증({conf["client_file"]})')
+            except oauth.LoginError as exc:
+                _line(False, f'{conf["title"]} 앱 신분증({conf["client_file"]})', exc.message)
+        if conf.get('scopes_file'):
+            try:
+                chosen = oauth._scopes_of(conf)
+                _line(True, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', ' · '.join(oauth._short_scope(x) for x in chosen))
+            except oauth.LoginError:
+                _line(False, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', '아직 고르지 않았습니다 — 그 실습에서 고릅니다')
+        try:
+            record = oauth._load(service, 'token')
+            changed = oauth._scope_change(conf, record) if record else None
+        except oauth.LoginError as exc:
+            record, changed = None, exc.message
+        logged[service] = bool(record) and not changed
+        _line(logged[service], f'{conf["title"]} 로그인', changed or ('' if record else f'python run.py login {service}'))
+    spec = setup_spec() if SETUP else None
+    if spec:
+        if not logged.get('notion'):
+            A.say('  —   노션 준비물 — 노션에 로그인한 뒤 python run.py check로 다시 봅니다')
+        else:
+            server = notion_server()
+            try:
+                server.connect()
+                for title in spec['찾을 것']:
+                    hit = find_top(server, title, kinds=('page', 'database'))
+                    _line(bool(hit), f'노션 「{title}」', '' if hit else '내가 앞 회차에 만든 것 — 이름이 같은지 봅니다')
+                make = spec['만들 것']
+                parent = top_page(server, make['페이지'], remember=False)
+                _line(bool(parent), f'노션 「{make["페이지"]}」 페이지', '' if parent else 'python run.py setup으로 만듭니다')
+                inside = children(server, parent['id']) if parent else set()
+                for kind, item in wanted_children(make):
+                    found = (kind, item['제목']) in inside
+                    _line(found, f'노션 「{make["페이지"]}」 안의 「{item["제목"]}」', '' if found else 'python run.py setup으로 만듭니다')
+            except (M.McpError, A.Stop) as exc:
+                A.say(f'  —   노션 준비물 — 노션 서버에 닿지 못했습니다({getattr(exc, "message", exc)}). 잠시 뒤 다시 봅니다')
+            finally:
+                server.close()
+    return 0
+
+
+# ───────────── 노션 준비 ─────────────
+def setup_spec():
+    """노션 준비 파일 — 꼴이 틀리면 그 자리를 대며 멈춘다."""
+    value = _json_file(SETUP, '노션 준비 파일')
+    if value is None:
+        raise A.Stop(f'{SETUP}이 없습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
+    make = value.get('만들 것')
+    ok = (isinstance(value.get('찾을 것', []), list) and all(isinstance(x, str) for x in value.get('찾을 것', []))
+          and isinstance(make, dict) and isinstance(make.get('페이지'), str) and make['페이지'].strip())
+    for key, need in (('데이터베이스', ('제목', '칸')), ('페이지들', ('제목', '본문'))):
+        items = make.get(key, []) if isinstance(make, dict) else None
+        ok = ok and isinstance(items, list) and all(isinstance(x, dict) and all(isinstance(x.get(k), str) and x[k].strip() for k in need) for x in items)
+    if not ok:
+        raise A.Stop(f'{SETUP} — 꼴이 맞지 않습니다: {{"찾을 것": [이름, …], "만들 것": {{"페이지": 이름, "데이터베이스": [{{"제목", "칸"}}], "페이지들": [{{"제목", "본문"}}]}}}} '
+                     '(꼴은 app/utils/personal.py 맨 위 설명).')
+    return {'찾을 것': value.get('찾을 것', []), '만들 것': make}
+
+
+def wanted_children(make):
+    return [('database', x) for x in make.get('데이터베이스', [])] + [('page', x) for x in make.get('페이지들', [])]
+
+
+def notion_server():
+    from app.utils import mcp_client as M
+    servers = M.configured()
+    name = next((n for n, s in servers.items() if s.get('auth') == 'notion'), None)
+    if name is None:
+        raise A.Stop(f'{A.FILES["settings"]}에 노션 서버(auth가 notion인 서버)가 없습니다.')
+    return M.Server(name, servers[name])
+
+
+def _call(server, tool, values):
+    """서버의 도구 하나를 부른다 — 서버가 오류로 답하면 그 까닭으로 멈춘다(중간에 멈춰도 다시 치면 이어서 한다)."""
+    from app.utils import mcp_client as M
+    try:
+        result = server.call(tool, values)
+    except M.McpError as exc:
+        raise A.Stop(f'노션이 {tool}을 받지 않았습니다 — {exc}. 잠시 뒤 python run.py setup을 다시 칩니다(이미 만든 것은 그대로 두고 이어서 만듭니다).')
+    if isinstance(result, dict) and 'error' in result:
+        raise A.Stop(f'노션이 {tool}에 오류로 답했습니다 — {result["error"]}')
+    return result
+
+
+def _memory():
+    try:
+        value = json.loads(MEMORY.read_text(encoding='utf-8')) if MEMORY.is_file() else {}
+    except ValueError:
+        raise A.Stop(f'{MEMORY.name}(내 홈 폴더의 .hyd-course)을 읽지 못했습니다 — 그 파일을 지우고 python run.py setup을 다시 칩니다.')
+    return value if isinstance(value, dict) else {}
+
+
+def _remember(title, page):
+    value = _memory() | {title: {'id': page['id'], 'url': page.get('url')}}
+    MEMORY.parent.mkdir(parents=True, exist_ok=True)
+    MEMORY.write_text(json.dumps(value, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+
+
+def top_page(server, title, remember=True):
+    """맨 위 페이지 {id, url} 또는 None — 기억해 둔 페이지를 먼저 가져오고, 없거나 노션에 없으면 찾기로 찾는다(머리 설명 setup). 찾으면 기억해 둔다."""
+    from app.utils import mcp_client as M
+    kept = _memory().get(title)
+    if kept and kept.get('id'):
+        try:
+            got = server.call('notion-fetch', {'id': kept['id']})
+        except M.McpError as exc:
+            raise A.Stop(f'노션이 기억해 둔 「{title}」 페이지를 가져오는 요청을 받지 않았습니다 — {exc}. 잠시 뒤 다시 칩니다.')
+        if isinstance(got, dict) and 'error' not in got and str(got.get('title', '')).strip() == title:
+            return {'id': kept['id'], 'url': got.get('url') or kept.get('url')}
+        A.say(f'  기억해 둔 「{title}」 페이지가 지금 로그인한 노션에 없습니다(지웠거나 다른 워크스페이스) — 찾기로 다시 찾습니다.')
+    found = find_top(server, title)
+    if not found:
+        return None
+    if len(found) > 1:
+        A.say(f'  같은 이름의 「{title}」 페이지가 {len(found)}개입니다 — 맨 앞의 것을 씁니다(나머지는 노션에서 지워도 됩니다).')
+    if remember:
+        _remember(title, found[0])
+    return found[0]
+
+
+def find_top(server, title, kinds=('page',)):
+    """찾기 도구로 이름이 꼭 같은 페이지 · 데이터베이스 → [찾은 것]."""
+    got = _call(server, 'notion-search', {'query': title})
+    rows = got.get('results', []) if isinstance(got, dict) else []
+    return [r for r in rows if isinstance(r, dict) and str(r.get('title', '')).strip() == title and r.get('type') in kinds]
+
+
+ESCAPED = re.compile(r'\\(.)')
+CHILD = re.compile(r'<(page|database)\b[^>]*>\s*(.*?)\s*</\1>', re.S)
+
+
+def children(server, page_id):
+    """그 페이지를 가져와(fetch) 본문 안의 페이지 · 데이터베이스 → {(종류, 이름)}. 노션은 본문 안의 아래 페이지를 <page …>이름</page>,
+    데이터베이스를 <database …>이름</database>로 보이고, 이름 속 마크다운 기호는 \\로 이스케이프한다(~ → \\~ — 2026-12-11 실측)."""
+    got = _call(server, 'notion-fetch', {'id': page_id})
+    text = got.get('text', '') if isinstance(got, dict) else str(got)
+    body = text.split('<content>', 1)[1].split('</content>', 1)[0] if '<content>' in text else ''
+    return {(kind, ESCAPED.sub(r'\1', name.strip())) for kind, name in CHILD.findall(body)}       # 이름은 노션 마크다운으로 이스케이프돼 온다(~ → \~, 2026-12-11 실측)
+
+
+def command_setup(args):
+    if args.targets:
+        raise A.Stop('setup에는 다른 값을 주지 않습니다 — python run.py setup')
+    spec = setup_spec()
+    make = spec['만들 것']
+    server = notion_server()
+    from app.utils import mcp_client as M
+    try:
+        server.connect()
+    except M.McpError as exc:
+        raise A.Stop(f'노션 서버에 잇지 못했습니다 — {exc}')
+    try:
+        A.say(f'노션 준비 — 내 노션 맨 위의 「{make["페이지"]}」 페이지와 그 안의 것을 봅니다({SETUP}).')
+        parent = top_page(server, make['페이지'])
+        if parent:
+            A.say(f'  그대로  「{make["페이지"]}」 페이지 — 이미 있습니다')
+        else:
+            made = _call(server, 'notion-create-pages', {'pages': [{'properties': {'title': make['페이지']}, 'content': make.get('설명', '')}]})
+            parent = (made.get('pages') or [{}])[0] if isinstance(made, dict) else {}
+            if not parent.get('id'):
+                raise A.Stop(f'노션이 「{make["페이지"]}」 페이지를 만들었다는 답에 id가 없습니다 — 노션에서 그 페이지가 생겼는지 보고 python run.py setup을 다시 칩니다.')
+            _remember(make['페이지'], parent)
+            A.say(f'  만듦    「{make["페이지"]}」 페이지 — 내 노션 맨 위(내 개인 페이지)')
+        inside = children(server, parent['id'])
+        for kind, item in wanted_children(make):
+            if (kind, item['제목']) in inside:
+                A.say(f'  그대로  「{item["제목"]}」 — 이미 있습니다')
+                continue
+            if kind == 'database':
+                _call(server, 'notion-create-database', {'parent': {'page_id': parent['id']}, 'title': item['제목'], 'schema': item['칸']})
+            else:
+                _call(server, 'notion-create-pages', {'parent': {'page_id': parent['id']},
+                                                       'pages': [{'properties': {'title': item['제목']}, 'content': item['본문']}]})
+            A.say(f'  만듦    「{item["제목"]}」 {"데이터베이스" if kind == "database" else "페이지"} — 「{make["페이지"]}」 안')
+        A.say(f'노션 준비를 마쳤습니다 — 노션 왼쪽 「개인 페이지」의 「{make["페이지"]}」를 엽니다' + (f': {parent["url"]}' if parent.get('url') else '.'))
+    finally:
+        server.close()
+    return 0
+
+
+# ───────────── 올리기 ─────────────
+def command_upload(args):
+    from app.utils import mcp_client as M
+    if not 1 <= len(args.targets) <= 2:
+        raise A.Stop('upload에는 올릴 파일과 (쓰면) 제목을 줍니다 — python run.py upload data/weekly/this_week.csv "이번 주 실적"')
+    relative, title = args.targets[0], (args.targets[1] if len(args.targets) > 1 else None)
+    p = (A.ROOT / relative).resolve()
+    if not p.is_relative_to(A.ROOT.resolve()):
+        raise A.Stop(f'{relative}: 랩 폴더 안의 파일만 올립니다.')
+    if not p.is_file():
+        raise A.Stop(f'{relative}: 그런 파일이 없습니다(랩 폴더 기준 자리로 씁니다 — 예: data/weekly/this_week.csv).')
+    kind = KINDS.get(p.suffix.lower())
+    if kind is None:
+        raise A.Stop(f'{relative}: 올릴 수 있는 꼴이 아닙니다 — {" · ".join(KINDS)} 가운데 하나입니다.')
+    servers = M.configured()
+    if UPLOAD_SERVER not in servers:
+        raise A.Stop(f'{A.FILES["settings"]}에 드라이브 서버 「{UPLOAD_SERVER}」가 없습니다 — 올리기는 그 서버의 파일 만들기 도구를 부릅니다.')
+    title = (title or p.stem).strip()
+    how, mime, becomes = kind
+    if how == 'text':
+        text = p.read_text(encoding='utf-8-sig')
+        values = {'title': title, 'textContent': text, 'contentMimeType': mime}
+        shown = f'textContent={A.rel(p)}의 글 {len(text.splitlines())}줄'
+    else:
+        raw = p.read_bytes()
+        values = {'title': title, 'base64Content': b64encode(raw).decode('ascii'), 'contentMimeType': mime}
+        shown = f'base64Content={A.rel(p)}({len(raw):,}바이트)'
+    server = M.Server(UPLOAD_SERVER, servers[UPLOAD_SERVER])
+    try:
+        server.connect()
+        if 'create_file' not in [t['name'] for t in server.tools]:
+            raise A.Stop(f'{M.label(UPLOAD_SERVER, server)}에 파일 만들기 도구(create_file)가 없습니다.')
+        A.say(f'{M.label(UPLOAD_SERVER, server)}의 create_file을 부릅니다 — title={title} · contentMimeType={mime} · {shown}')
+        try:
+            result = server.call('create_file', values)
+        except M.McpError as exc:
+            raise A.Stop(f'올리지 못했습니다 — {exc}')
+    except M.McpError as exc:
+        raise A.Stop(f'{UPLOAD_SERVER} 서버에 잇지 못했습니다 — {exc}')
+    finally:
+        server.close()
+    if isinstance(result, dict) and 'error' in result:
+        raise A.Stop(f'드라이브가 받지 않았습니다 — {result["error"]}')
+    picked = {k: result[k] for k in SHOWN if isinstance(result, dict) and k in result}
+    A.say(f'내 드라이브에 올렸습니다({becomes}로) — ' + json.dumps(picked, ensure_ascii=False))
+    return 0
+
+
+ALL = {'check': ('연결 점검 — 파이썬 · LLM 키 · 로그인 · 앱 신분증 · 노션 준비물이 있는지', command_check, 'args'),
+       'setup': ('노션 준비 — 실습에 쓸 페이지 · 데이터베이스를 내 노션에 만든다(이미 있으면 그대로)', command_setup, 'args'),
+       'upload': ('내 파일을 드라이브 서버의 파일 만들기 도구로 내 드라이브에 올린다', command_upload, 'args')}
+COMMANDS = {}
+
+
+def commands(*names):
+    unknown = [n for n in names if n not in ALL]
+    if unknown:
+        raise ValueError(f'personal.commands: 없는 명령 {unknown} — 있는 명령: {list(ALL)}')
+    return {n: ALL[n] for n in names}

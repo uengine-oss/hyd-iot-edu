@@ -13,13 +13,19 @@ MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한
     url                따로 켜져 있는 서버의 주소(Streamable HTTP).
     enabled_tools      (있으면) 이 서버의 도구 가운데 에이전트 도구 목록에 넣을 것만 — 허용 목록. 이 목록 밖의 도구는 목록에 들어오지 않아 모델이 부를 수 없다.
     disabled_tools     (있으면) 이 서버의 도구 가운데 목록에서 뺄 것.
+                       두 목록에 서버가 내놓지 않는 이름(오타 같은)이 있으면 그 설정 파일:줄을 대며 멈춘다 — 조용히 빠지면 왜 도구가 없는지 모른다.
     auth               (url 서버만, 있으면) 로그인해 쓰는 서버의 서비스 이름 — 요청마다 그 계정의 토큰을 「Authorization: Bearer …」로 싣는다.
                        토큰은 로그인 배관(app/utils/oauth.py의 token(서비스, refresh))에서 받고, 아직 로그인하지 않았으면 「먼저 python run.py login <서비스>」로 멈춘다.
                        서버가 401로 답하면 토큰을 한 번 새로 받아 다시 보낸다.
     서버 이름은 영문 · 숫자 · 하이픈 · 밑줄로 짓는다. 도구 목록 · 실행 기록 · 결과 화면에는 도구마다 어느 서버에서 왔는지가 함께 남는다.
 
 로그인해 쓰는 서버(auth)의 도구는 그 계정의 자료를 읽어, 다른 PC에서는 같은 결과가 나오지 않는다. 그래서 키가 있을 때 그 서버의 도구 목록(output/server_tools/<서버>.json)과
-도구 결과(output/tool_results/ — app/utils/lab_agent.py 머리 설명)를 기록해 두고, 키 없이 다시 보일 때는 그 서버에 닿지 않고 두 기록을 쓴다(로그인하지 않아도 된다).
+도구 결과(output/tool_results/ — app/utils/lab_agent.py 머리 설명)를 기록해 두고, 키 없이 에이전트를 다시 보일 때는 그 서버에 닿지 않고 두 기록을 쓴다(로그인하지 않아도 된다).
+도구 목록만 보는 tools는 LLM을 부르지 않으니 키가 없어도 그 서버에 실제로 이어 목록을 받는다(로그인은 키와 상관없다).
+로그인해 쓰는 서버가 돌려준 값에서는 로그인한 계정을 가리키는 것 — 주인 · 마지막으로 고친 사람 같은 칸(ACCOUNT_KEYS)의 값, 주소에 붙은 사용자 번호(ACCOUNT_PARAMS) —
+을 「(로그인한 계정)」으로 가린다. 그 칸에서 본 계정 값이 결과의 다른 자리에 또 나오면 거기서도 가린다. 모델에게 넘기는 값 · 기록하는 값 · call이 화면에 찍는 값이
+모두 이 하나를 지나 같으므로, 기록으로 다시 보여도 요청 열쇠가 어긋나지 않고, 녹화한 사람의 계정이 기록 · 완성본에 남지 않는다. 자료 속 주소(메일 받는 사람 ·
+표 · 메모의 글)는 계정을 가리키는 칸이 아니라 그대로 둔다.
 
 돌릴 때(tools · agent · ask …): 설정에 적힌 서버를 차례로 이어 도구 목록을 받는다. 닿지 못한 서버(띄우지 못함 · 주소에 닿지 못함 · 약속대로 답하지 않음)는
 그 까닭을 터미널 · 실행 기록 · 결과 화면에 남기고, 그 서버의 도구 없이 돈다 — 모델에게도 그 서버에 닿지 못해 그 도구가 이번에 없다고 알린다(지어내지 않게).
@@ -29,6 +35,8 @@ MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한
     python run.py server-tools <서버>             그 서버가 내놓는 도구 목록을 그대로 띄운다(이름 · 설명 · 넣을 값 · 서버가 붙인 표시). output/server_tools/에도 쓴다
     python run.py call <서버> <도구> [이름=값 …]   그 서버의 도구 하나를 넣은 값으로 직접 불러 돌려준 것을 띄운다(모델은 부르지 않는다)
     <서버>는 설정에 적힌 서버 이름, 서버 파일(…py — stdio로 띄운다), 또는 주소(http://…) 가운데 하나다. 값은 JSON으로 읽히면 그 값(숫자 · true …), 아니면 글이다.
+    이름=@<파일>      그 값을 랩 폴더 기준 파일에서 읽는다(JSON으로 읽히면 그 값, 아니면 글) — 목록 · 객체 값은 Windows 터미널이 따옴표를 바꿔 명령줄에 그대로 치기 어렵다.
+                      @로 시작하는 글 자체를 넘기려면 JSON 글로 쓴다(이름='"@…"').
 """
 from pathlib import Path
 import json
@@ -54,6 +62,12 @@ NAME_RE = re.compile(r'[A-Za-z0-9_-]{1,64}')
 SETTINGS_KEYS = ('mcp_servers',)
 OUT = 'output/server_tools'
 
+ACCOUNT = '(로그인한 계정)'
+ACCOUNT_KEYS = frozenset({'owner', 'owners', 'owner_name', 'ownerName', 'owner_email', 'ownerEmail', 'last_modifying_user', 'last_modifying_user_name',
+                          'last_modifying_user_email', 'lastModifyingUser', 'lastModifyingUserName', 'sharingUser', 'creator', 'created_by', 'createdBy'})
+ACCOUNT_PARAMS = ('ouid', 'authuser')          # 구글 주소에 붙는 로그인 사용자 번호 · 계정 차례
+ACCOUNT_PARAM = re.compile(r'([?&](?:' + '|'.join(ACCOUNT_PARAMS) + r')=)[^&#\s"\']+')
+_ACCOUNT_SEEN = set()        # 이번 실행에서 계정 칸에서 본 값 — 다른 자리에 또 나오면 거기서도 가린다
 _SERVERS = {}                # 이번 실행에서 이은 서버 {이름: Server}
 _STATE = []                  # 설정에 적힌 서버마다 (이름, 상태 글, 이었나)
 
@@ -221,7 +235,8 @@ class Server:
         if self.recorded:                            # 녹화 때의 도구 목록으로만 세운 서버 — 그 도구의 결과는 lab_agent가 도구 결과 기록에서 꺼낸다
             raise McpError(f'{self.name} 서버는 녹화 때의 기록으로만 다시 보이는 중이라 부르지 않습니다')
         result = self.request('tools/call', {'name': tool, 'arguments': arguments}, CALL_TIMEOUT_S)
-        return plain(result)
+        value = plain(result)
+        return account_hidden(value) if self.spec.get('auth') else value
 
     def close(self):
         if self.proc is not None:
@@ -270,6 +285,34 @@ def keep_server_tools(server):
     out = A.ROOT / OUT / (A.safe(server.name) + '.json')
     A.write_json(out, {'server': server.info, 'protocolVersion': server.version, 'tools': server.tools})
     return out
+
+
+def account_hidden(value):
+    """로그인해 쓰는 서버가 돌려준 값 → 로그인한 계정을 가리키는 것을 가린 값(머리 설명). 계정 칸의 값을 먼저 모두 모은 뒤, 그 칸은 통째로 · 다른 자리는 그 값만 가린다."""
+    def collect(v, inside=False):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                collect(x, inside or k in ACCOUNT_KEYS)
+        elif isinstance(v, list):
+            for x in v:
+                collect(x, inside)
+        elif inside and isinstance(v, str) and len(v.strip()) >= 3:
+            _ACCOUNT_SEEN.add(v.strip())
+
+    def text(s):
+        for seen in sorted(_ACCOUNT_SEEN, key=len, reverse=True):
+            s = s.replace(seen, ACCOUNT)
+        return ACCOUNT_PARAM.sub(lambda m: m.group(1) + ACCOUNT, s)
+
+    def walk(v):
+        if isinstance(v, dict):
+            return {k: (ACCOUNT if k in ACCOUNT_KEYS and v[k] not in (None, '', [], {}) else walk(x)) for k, x in v.items()}
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        return text(v) if isinstance(v, str) else v
+
+    collect(value)
+    return walk(value)
 
 
 def plain(result):
@@ -345,7 +388,8 @@ def start(args, agent):
     unknown = [x for x in off if x not in servers]
     if unknown:
         raise A.Stop(f'--without-server {", ".join(unknown)}: 이 에이전트 설정({A.FILES["settings"]})에 없는 서버입니다. 있는 서버: {", ".join(servers) or "없음"}.')
-    keyless = any(spec.get('auth') for spec in servers.values()) and not A.settings_env()['LLM_API_KEY']
+    keyless = (any(spec.get('auth') for spec in servers.values()) and not A.settings_env()['LLM_API_KEY']
+               and getattr(args, 'command', None) != 'tools')      # 도구 목록만 보는 tools는 LLM을 부르지 않는다 — 키가 없어도 서버에 실제로 잇는다(머리 설명)
     try:
         for name, spec in servers.items():
             if name in off:
@@ -356,6 +400,7 @@ def start(args, agent):
                 if server is None:
                     _STATE.append((name, f'{name} 서버 — 키 없이 다시 보이는데 녹화 때 이 서버의 도구 목록 기록({OUT}/{name}.json)이 없다. 이 서버의 도구는 이번 목록에 없다.', False))
                     continue
+                check_lists(name, server)
                 _SERVERS[name] = server
                 _STATE.append((name, f'{label(name, server)} — 녹화 때의 도구 목록으로 다시 보임, 도구 {len(kept_tools(name, server))}개(이 서버에는 닿지 않고, 도구 결과도 녹화 때의 것)', True))
                 continue
@@ -367,6 +412,7 @@ def start(args, agent):
                 _STATE.append((name, f'{name} 서버에 닿지 못함 — {exc}. 이 서버의 도구는 이번 목록에 없다.', False))
                 continue
             _SERVERS[name] = server
+            check_lists(name, server)
             if spec.get('auth'):
                 keep_server_tools(server)
             kept, offered = len(kept_tools(name, server)), len(server.tools)
@@ -377,6 +423,20 @@ def start(args, agent):
     for _, text, ok in _STATE:                       # 이은 서버는 여기서, 닿지 못한 서버는 배관이 notes()로 알린다
         if ok:
             A.say(text)
+
+
+def check_lists(name, server):
+    """허용 목록 · 뺄 목록에 서버가 내놓지 않는 이름이 있으면 그 설정 파일:줄을 대며 멈춘다(머리 설명)."""
+    offered = [t['name'] for t in server.tools]
+    where = A.FILES['settings']
+    for key in ('enabled_tools', 'disabled_tools'):
+        unknown = [n for n in server.spec.get(key, []) if n not in offered]
+        if unknown:
+            lines = (A.ROOT / where).read_text(encoding='utf-8-sig').split('\n') if (A.ROOT / where).is_file() else []
+            at = next((i for i, x in enumerate(lines, 1) if f'"{unknown[0]}"' in x), None)
+            raise A.Stop(f'{where}{f":{at}" if at else ""} — mcp_servers.{name}.{key}의 {", ".join(f"「{n}」" for n in unknown)}{A.josa(unknown[-1], "은는")} '
+                         f'{label(name, server)}가 내놓지 않는 도구입니다(이름이 틀렸을 수 있습니다). 이 서버의 도구: {", ".join(offered) or "없음"} — '
+                         f'python run.py server-tools {name}로 이름을 봅니다.')
 
 
 def kept_tools(name, server):
@@ -465,6 +525,14 @@ def command_server_tools(args):
 
 
 def value_of(text):
+    """call의 값 — @<파일>이면 그 파일(랩 폴더 기준)의 글을, 아니면 받은 글을 JSON으로 읽어 보고 안 읽히면 글 그대로(머리 설명)."""
+    if text.startswith('@'):
+        p = (A.ROOT / text[1:]).resolve()
+        if not p.is_relative_to(A.ROOT.resolve()):
+            raise A.Stop(f'{text}: 값 파일은 랩 폴더 안의 파일이어야 합니다.')
+        if not p.is_file():
+            raise A.Stop(f'{text}: 값 파일 {text[1:]}이 없습니다(랩 폴더 기준 자리로 씁니다 — 예: 이름=@data/값.json).')
+        text = p.read_text(encoding='utf-8-sig').strip()
     try:
         return json.loads(text)
     except ValueError:

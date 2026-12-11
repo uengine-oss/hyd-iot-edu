@@ -1113,6 +1113,19 @@ def prepare(without):
     return setup
 
 
+def empty_tools(own, head='도구 목록이 비어 있습니다'):
+    """도구가 하나도 없을 때 알릴 글 — 자기 도구 파일을 쓰는 에이전트면 그 파일(own), 자기 도구 없이 확장의 도구만 쓰는 에이전트면 그 확장의 도구가 드는 자리를 댄다."""
+    if path('tools').is_file() or not OWN_TOOLS_OPTIONAL:
+        return own
+    places = []
+    for ext in EXTENSIONS:
+        if 'mcp_servers' in getattr(ext, 'SETTINGS_KEYS', ()):
+            places.append(f'이은 서버의 도구는 에이전트 설정({FILES["settings"]})의 허용 목록(enabled_tools)에 넣은 것만 듭니다')
+        elif callable(getattr(ext, 'open_skill', None)) and getattr(ext, 'FOLDER', None):
+            places.append(f'스킬은 {ext.FOLDER}/<스킬 이름>/SKILL.md가 있어야 듭니다')
+    return f'{head} — 이 에이전트는 자기 도구 파일 없이 확장의 도구만 씁니다' + (' — ' + ' · '.join(places) if places else '') + '.'
+
+
 def write_json(p, value):
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(hide(json.dumps(value, ensure_ascii=False, indent=2)) + '\n', encoding='utf-8', newline='\n')
@@ -1121,7 +1134,7 @@ def write_json(p, value):
 def command_tools(args):
     setup = prepare(args.without)
     if not setup['all_specs']:
-        raise Stop(f'{FILES["tools"]}에 도구가 아직 없습니다 — 공개 함수 하나가 도구 하나입니다.')
+        raise Stop(empty_tools(f'{FILES["tools"]}에 도구가 아직 없습니다 — 공개 함수 하나가 도구 하나입니다.'))
     text = json.dumps(setup['specs'], ensure_ascii=False, indent=2)
     write_json(ROOT / 'output/tools.json', setup['specs'])
     for note in setup.get('notes', []):
@@ -1189,7 +1202,7 @@ def begin(args):
     global _KEY
     setup = prepare(args.without)
     if not setup['all_specs']:                       # 도구 없이 부르면 모델은 읽을 것 없이 답만 지어 돈만 든다 — 부르기 전에 멈춘다
-        raise Stop(f'{FILES["tools"]}에 도구가 아직 없어 LLM을 부르지 않았습니다 — 공개 함수 하나가 도구 하나입니다.')
+        raise Stop(empty_tools(f'{FILES["tools"]}에 도구가 아직 없어 LLM을 부르지 않았습니다 — 공개 함수 하나가 도구 하나입니다.', '도구 목록이 비어 있어 LLM을 부르지 않았습니다'))
     setup |= {'instructions': load_instructions(), 'max_turns': load_settings()}
     expected = load_expected()
     conf = settings_env()
@@ -1374,10 +1387,11 @@ def choose_agent(name):
     AGENT, AGENT_LABEL, OWN_TOOLS_OPTIONAL = name, label, True
 
 
-def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=None, chat=False):
+def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=None, chat=False, alarms=True):
     """run.py가 부른다. more = {"명령": ("설명", 함수)} — 그 랩에만 있는 명령(예: 그래프 올리기)을 더한다. 셋째 칸에 'args'를 두면
     함수가 명령줄 값(args)을 받는다(맡길 일을 만드는 명령 — run_jobs로 돌린다). no_key = 키도 답 기록도 없을 때 덧붙일 그 랩의 안내 한 줄.
-    extensions · agents는 머리 설명 「확장」. chat=True면 사람의 말로 맡기는 chat 명령을 더한다(경보만 맡기는 랩에는 없다). 돌려주는 값은 종료 코드."""
+    extensions · agents는 머리 설명 「확장」. chat=True면 사람의 말로 맡기는 chat 명령을 더한다(경보만 맡기는 랩에는 없다). alarms=False면 경보를 맡기는
+    agent 명령(과 그 --asset · --at)을 두지 않는다(경보 파일이 없는 대화 랩). 돌려주는 값은 종료 코드."""
     global NO_KEY_HINT, EXTENSIONS, AGENTS
     if root is not None:
         configure(root)
@@ -1388,14 +1402,18 @@ def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=N
     for ext in EXTENSIONS:
         more |= getattr(ext, 'COMMANDS', {})
     ext_commands = {k for ext in EXTENSIONS for k in getattr(ext, 'COMMANDS', {})}
-    commands = ({'tools': '모델에게 보내는 도구 목록을 그대로 띄운다', 'agent': '경보를 에이전트에게 맡긴다'}
+    commands = ({'tools': '모델에게 보내는 도구 목록을 그대로 띄운다'} | ({'agent': '경보를 에이전트에게 맡긴다'} if alarms else {})
                 | ({'chat': '사람의 말로 일을 맡기고 같은 대화에서 주고받는다'} if chat else {}) | {k: v[0] for k, v in more.items()})
     parser = argparse.ArgumentParser(prog='python run.py', description='에이전트 돌리기 — ' + ' · '.join(f'{k}: {v}' for k, v in commands.items()))
     parser.add_argument('command', nargs='?', help='명령: ' + ' · '.join(commands))
-    parser.add_argument('targets', nargs='*', help='agent: 경보 번호(여럿은 띄어 쓴다) 또는 all' + (' · chat: 차례대로 보낼 말(없으면 한 줄씩 받는다)' if chat else ''))
+    parser.add_argument('targets', nargs='*', help=' · '.join(([('agent: 경보 번호(여럿은 띄어 쓴다) 또는 all')] if alarms else [])
+                                                           + (['chat: 차례대로 보낼 말(없으면 한 줄씩 받는다)'] if chat else [])) or None)
     parser.add_argument('--without', action='append', default=[], metavar='도구', help='그 도구를 목록에서 빼고 돌린다(거듭 쓸 수 있다)')
-    parser.add_argument('--asset', help='agent: 기록에 없는 때를 경보로 삼을 설비')
-    parser.add_argument('--at', help='agent: 그 시각(경보 파일의 시각과 같은 꼴 — 2026-11-24T02:00:00+09:00)')
+    if alarms:
+        parser.add_argument('--asset', help='agent: 기록에 없는 때를 경보로 삼을 설비')
+        parser.add_argument('--at', help='agent: 그 시각(경보 파일의 시각과 같은 꼴 — 2026-11-24T02:00:00+09:00)')
+    else:
+        parser.set_defaults(asset=None, at=None)
     parser.add_argument('--no-open', action='store_true', help='결과 화면을 브라우저로 열지 않는다')
     if AGENTS:
         parser.add_argument('--agent', metavar='에이전트', help='app/features의 에이전트 말고 그 에이전트로 돌린다: ' + ' · '.join(AGENTS))

@@ -1,0 +1,36 @@
+{
+  "_": "보고서 에이전트 설정 — mcp_servers = 잇는 서버(꼴은 app/utils/mcp_client.py 맨 위 설명). auth가 google인 서버는 구글 로그인 하나로 함께 닿는다. enabled_tools(허용 목록)에 넣은 도구만 에이전트의 도구 목록에 든다",
+  "max_turns": 14,
+  "mcp_servers": {
+    "notion": {
+      "url": "https://mcp.notion.com/mcp",
+      "auth": "notion",
+      "enabled_tools": [
+        "notion-search",
+        "notion-fetch"
+      ]
+    },
+    "gsheets": {
+      "url": "https://sheetsmcp.googleapis.com/mcp/v1",
+      "auth": "google",
+      "enabled_tools": [
+        "get_values"
+      ]
+    },
+    "gdrive": {
+      "url": "https://drivemcp.googleapis.com/mcp/v1",
+      "auth": "google",
+      "enabled_tools": [
+        "search_files",
+        "create_file"
+      ]
+    },
+    "gdocs": {
+      "url": "https://docsmcp.googleapis.com/mcp/v1",
+      "auth": "google",
+      "enabled_tools": [
+        "update_doc"
+      ]
+    }
+  }
+}

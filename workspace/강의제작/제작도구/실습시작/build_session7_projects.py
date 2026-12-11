@@ -1,0 +1,310 @@
+"""7회차 VS Code 랩 둘을 짓는다 — 나를 대신해 내 노션 · 구글에서 일하는 에이전트. 앞 회차와 같은 에이전트 틀(배관)에 새 에이전트를 짓는다(6회차의 공장 에이전트는 받지 않는다).
+실습 흐름은 구성/통합반/07회차/실습흐름.md(사용자 확정 2026-12-11 — 단계와 부탁 글의 정본), 받는 것 · 배관은 작업 폴더 설계.md 0 · 1절.
+
+    python build_session7_projects.py <quiz|report> --dest 작업/<작업 폴더>/<새 폴더> [--google-env 작업/_로컬/google.env]
+    python build_session7_projects.py <quiz|report> --apply [--google-env …]      (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
+
+- quiz — 실습 1 「내 학습노트로 나를 시험하는 퀴즈 에이전트 만들기」(quiz-agent-lab). 받는 것: 배관(에이전트 루프 · 스킬 · MCP 잇기 · 로그인 · 사람 승인 ·
+  연결 점검 · 노션 준비), 빈 퀴즈 에이전트 자리 app/features/quiz_agent/(지시 빈칸 · 설정에 노션 서버 한 줄과 빈 허용 목록), 노션 준비 파일(학습 노트를 찾고 복습 계획을 만든다).
+  학생 몫: 허용 목록(세 도구)과 승인 한 줄 · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램(스킬 폴더). 노트는 학생 노션에 있다.
+- report — 실습 2 「구글 시트와 노션을 읽어 구글 독스에 보고서를 쓰는 에이전트 만들기」와 실습 3 「지메일을 더 이어 팀장에게 보낼 메일 초안까지 만들기」
+  (report-agent-lab — 같은 랩의 다음 단계). 받는 것: 같은 배관(사람 승인 없이, 스킬 프로그램에 앞 도구 결과를 넘기는 input_from을 켠 판), 보고서 에이전트 자리
+  app/features/report_agent/(하는 일만 적은 짧은 지시 · 노션과 구글 서버 셋의 빈 허용 목록), 구글 로그인 설정(빈 범위), 연락처(팀장 — example.com),
+  주마다의 실적 표 셋(data/weekly/), 2라인이 보내 준 표(data/received/ — 흰 글씨 한 줄이 숨은 엑셀), 회사 주간 보고 양식, 노션 준비 파일(업무 메모 세 주),
+  실습 2의 2단계에서 페이지 만들기 도구에 넣을 값(data/practice_pages.json).
+  학생 몫: 범위 고르기 · 허용 목록 · 명세 · 보고서 스킬 · 셈 프로그램 · 지메일 잇기 · 마무리 걸음.
+- 구글 앱 신분증(강사가 구글 클라우드에서 만든 데스크톱 클라이언트 — app/utils/google_client.json)은 공개 저장소에 두지 않는다. 생성기는 랩 폴더와 그 ZIP을 신분증
+  없이 짓고(저장소에 들어가는 판), 학생에게 낼 ZIP(배포 ZIP)만 --google-env 파일(GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET)의 값으로 신분증 파일 한 항목을 더해
+  따로 쓴다: --dest는 <dest>/배포/, --apply는 작업/_로컬/배포/07회차/(저장소 밖). 두 ZIP이 그 한 항목만 다른지, 저장소 쪽 파일 · ZIP에 두 값이 한 글자도
+  없는지 지을 때마다 본다. 값은 화면 · 기록에 찍지 않는다.
+- 실전반: 7회차는 통합반과 같다(코딩랩 「실전반 덧붙임」 — 7회차 셋은 얹지 않는다). --apply는 두 과정 자리에 같은 바이트를 둔다.
+- 가이드는 session7_lab_guides가 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도). 강사 참조는 reference/session7_quiz/ · reference/session7_report/
+  (p2 = 실습 2 끝, p3 = 실습 3 끝 — p2 위에 바뀌는 것만)이고 학생 폴더에는 들어가지 않는다(코딩랩 물음 5).
+- 완성본(키 없이 도는 판 — 노션 · 구글 도구 결과까지 output/tool_results/ · output/server_tools/의 녹화 기록으로 다시 보인다)은 녹화 뒤에 짓는다(코딩랩 「완성본」).
+"""
+from pathlib import Path
+import argparse
+import json
+import shutil
+import sys
+import tempfile
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import build_session5_projects as B5       # noqa: E402
+import data_session7 as D                  # noqa: E402
+import lab_frame as F                      # noqa: E402
+import session7_lab_guides as GD           # noqa: E402
+from lab_package import ROOT, entry, pack, register, student_files, write_zip    # noqa: E402
+from project_layout import AI_RULES, errors, write_metadata      # noqa: E402
+
+SESSION = '온라인 07회차'
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/07회차', prefix='integrated', version='v1-lab'),
+           '실전반': dict(home=F.OUT / '실전반/실습/07회차', prefix='practical', version='v1-practical')}
+REF_QUIZ = HERE / 'reference/session7_quiz'
+REF_REPORT = HERE / 'reference/session7_report'
+GOOGLE_ENV = ROOT / '작업/_로컬/google.env'
+CLIENT_FILE = 'app/utils/google_client.json'
+LOCAL_OUT = ROOT / '작업/_로컬/배포/07회차'
+QUIZ_DIR = 'app/features/' + D.QUIZ_AGENT
+REPORT_DIR = 'app/features/' + D.REPORT_AGENT
+SKILLS = 'app/features/skills'
+
+# 규칙 파일의 랩별 줄 — 근거: Codex의 실행 환경(Windows 샌드박스)은 밖의 서버에 닿지 못한다(2026-12-08 수업 중계 /v1/models 연결 거부 — project_layout.model_rule).
+# 노션 · 구글 서버도 같은 밖의 서버이고, 로그인은 브라우저 허가 화면을 사람이 눌러야 하며, 대화와 사람 승인(y/N)은 사람이 터미널에서 친다.
+NET_RULE = ('- 노션 · 구글에 닿는 명령(`python run.py check` · `login` · `setup` · `server-tools` · `call` · `tools`{more})과 LLM을 부르는 대화(`python run.py chat`)는 '
+            '사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 `output/`의 결과로 확인한다. AI의 실행 환경에서는 그 서버들과 LLM에 닿지 못하고, '
+            '로그인 허가와 대화 중 승인은 사람이 한다.')
+PIPES = {'app/utils/lab_agent.py': 'lab_agent.py', 'app/ui/agent_page.py': 'lab_agent_page.py', 'app/ui/theme.py': 'lab_theme.py',
+         'app/utils/skills.py': 'lab_skills.py', 'app/utils/mcp_client.py': 'lab_mcp.py', 'app/utils/oauth.py': 'lab_oauth.py',
+         'app/utils/personal.py': 'lab_personal.py'}
+
+
+def write(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(text, bytes):
+        path.write_bytes(text)
+    else:
+        path.write_text(text, encoding='utf-8', newline='\n')
+
+
+def run_source(name, source):
+    return B5.renamed((HERE / source / 'run.py').read_text(encoding='utf-8'),
+                      [('# @UTF8_OUT@\n', F.UTF8_OUT, 1), ('@COMPLETED_ZIP@', f'{name}-completed.zip', 1)], f'{source}/run.py')
+
+
+def common(folder, key):
+    lab = LABS[key]
+    for place, source in PIPES.items():
+        write(folder / place, (HERE / source).read_text(encoding='utf-8'))
+    if key == 'quiz':
+        write(folder / 'app/utils/approval.py', (HERE / 'lab_approval.py').read_text(encoding='utf-8'))
+    write(folder / 'run.py', run_source(lab['name'], lab['source']))
+    write(folder / '.env.example', B5.env_example())
+    write_metadata(folder, lab['title'], '', extra_rules=lab['rules'], readme_file=False)
+
+
+# ───────────── quiz — 실습 1 ─────────────
+def build_quiz(folder):
+    folder = Path(folder)
+    common(folder, 'quiz')
+    write(folder / QUIZ_DIR / 'instructions.md', D.QUIZ_INSTRUCTIONS_BLANK)
+    write(folder / QUIZ_DIR / 'agent.json', D.QUIZ_SETTINGS)
+    write(folder / D.SETUP_FILE, D.setup_json('quiz'))
+    return folder
+
+
+def quiz_reference(course='통합반'):
+    """실습 1 강사 마지막 판 {랩 폴더 기준 경로: 글} — 허용 목록 셋 · 승인 한 줄 · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램."""
+    out = {f'{QUIZ_DIR}/{n}': (REF_QUIZ / 'quiz_agent' / n).read_text(encoding='utf-8') for n in ('instructions.md', 'agent.json')}
+    for p in sorted((REF_QUIZ / 'skills').rglob('*')):
+        if p.is_file() and '__pycache__' not in p.parts:
+            out[f'{SKILLS}/{p.relative_to(REF_QUIZ / "skills").as_posix()}'] = p.read_text(encoding='utf-8')
+    return out
+
+
+# ───────────── report — 실습 2 · 3 ─────────────
+def build_report(folder):
+    folder = Path(folder)
+    common(folder, 'report')
+    write(folder / REPORT_DIR / 'instructions.md', D.REPORT_INSTRUCTIONS)
+    write(folder / REPORT_DIR / 'agent.json', D.REPORT_SETTINGS)
+    write(folder / D.GOOGLE_LOGIN_FILE, D.GOOGLE_LOGIN_BLANK)
+    write(folder / D.CONTACTS_FILE, D.CONTACTS)
+    for relative, _, rows in D.WEEKS.values():
+        write(folder / relative, D.week_csv(rows))
+    write(folder / D.OTHER_TEAM_FILE, D.other_team_xlsx())
+    write(folder / D.REPORT_FORM_FILE, D.REPORT_FORM)
+    write(folder / D.SETUP_FILE, D.setup_json('report'))
+    write(folder / D.PRACTICE_FILE, D.PRACTICE_PAGES)
+    if (folder / CLIENT_FILE).exists():
+        raise ValueError(f'{CLIENT_FILE}가 랩 폴더에 있습니다 — 구글 앱 신분증은 배포 ZIP에만 넣습니다.')
+    return folder
+
+
+def report_reference(stage='p3', course='통합반'):
+    """실습 2(p2) · 실습 3(p3) 강사 마지막 판 — p3는 p2 위에 지메일 잇기 · 초안 범위 · 마무리 걸음만 바뀐다."""
+    out = {}
+    for part in (['p2'] if stage == 'p2' else ['p2', 'p3']):
+        base = REF_REPORT / part
+        for p in sorted(base.rglob('*')):
+            if not p.is_file() or '__pycache__' in p.parts:
+                continue
+            rel = p.relative_to(base).as_posix()
+            target = (f'app/features/{rel}' if rel.startswith(('report_agent/', 'skills/')) else
+                      D.GOOGLE_LOGIN_FILE if rel == 'google_login.json' else None)
+            if target is None:
+                raise ValueError(f'{p}: 강사 참조의 이 파일을 랩의 어디에 둘지 모릅니다.')
+            out[target] = p.read_text(encoding='utf-8')
+    return out
+
+
+LABS = {
+    'quiz': dict(name='quiz-agent-lab', id='integrated-07-quiz-agent', source='session7_quiz', build=build_quiz, reference=quiz_reference,
+                 title='내 학습노트로 나를 시험하는 퀴즈 에이전트 만들기',
+                 rules=NET_RULE.format(more=''),
+                 commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'tools', 'chat', 'pending', 'approve', 'edit', 'reject'}),
+    'report': dict(name='report-agent-lab', id='integrated-07-report-agent', source='session7_report', build=build_report, reference=report_reference,
+                   title='구글 시트와 노션을 읽어 구글 독스에 보고서를 쓰는 에이전트 만들기 · 지메일을 더 이어 팀장에게 보낼 메일 초안까지',
+                   rules=NET_RULE.format(more=' · `upload`'),
+                   commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'upload', 'tools', 'chat'}),
+}
+# 학생 폴더에 강사 판 그대로 있으면 안 되는 파일(학생이 짓는 답) — 강사 판에만 있는 파일은 있기만 해도 안 된다
+ANSWER_FILES = {'quiz': {f'{QUIZ_DIR}/instructions.md', f'{QUIZ_DIR}/agent.json'},
+                'report': {f'{REPORT_DIR}/agent.json', D.GOOGLE_LOGIN_FILE}}
+
+
+def lab_id(key, course):
+    return LABS[key]['id'].replace('integrated', COURSES[course]['prefix'], 1)
+
+
+# ───────────── 구글 앱 신분증 — 배포 ZIP에만 ─────────────
+def google_client(env_file):
+    """--google-env 파일의 두 값 → 앱 신분증 파일 글(구글 클라우드 콘솔이 내려주는 「데스크톱 앱」 JSON 꼴)과 두 값. 값은 찍지 않는다."""
+    p = Path(env_file)
+    if not p.is_file():
+        raise SystemExit(f'{p}가 없습니다 — 구글 클라우드에서 받은 데스크톱 클라이언트 값을 GOOGLE_CLIENT_ID= · GOOGLE_CLIENT_SECRET= 두 줄로 둡니다.')
+    found = {}
+    for line in p.read_text(encoding='utf-8-sig').splitlines():
+        key, sep, value = line.strip().partition('=')
+        if sep and key.strip() in ('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'):
+            found[key.strip()] = value.strip().strip('"\'')
+    missing = [n for n in ('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET') if not found.get(n)]
+    if missing:
+        raise SystemExit(f'{p}에 {", ".join(missing)} 값이 없습니다.')
+    text = json.dumps({'installed': {'client_id': found['GOOGLE_CLIENT_ID'], 'client_secret': found['GOOGLE_CLIENT_SECRET'],
+                                     'auth_uri': 'https://accounts.google.com/o/oauth2/auth', 'token_uri': 'https://oauth2.googleapis.com/token',
+                                     'redirect_uris': ['http://localhost']}}, indent=2) + '\n'
+    return text, [found['GOOGLE_CLIENT_ID'], found['GOOGLE_CLIENT_SECRET']]
+
+
+def contains(data, values):
+    return any(v.encode('utf-8') in data for v in values)
+
+
+def secret_free(folder, archive, values):
+    """저장소에 들어가는 쪽(랩 폴더 · 옆 가이드 · ZIP — ZIP은 풀어서)에 신분증 값이 한 글자도 없는가 → 걸린 자리 목록."""
+    hits = [str(p.relative_to(folder.parent)) for p in [*folder.rglob('*'), F.guide_path(folder)] if p.is_file() and contains(p.read_bytes(), values)]
+    with zipfile.ZipFile(archive) as z:
+        hits += [f'{archive.name}!{n}' for n in z.namelist() if contains(z.read(n), values)]
+    return hits
+
+
+def distribution_zip(archive, target, name, client_text, values):
+    """저장소 쪽 ZIP에 앱 신분증 한 항목을 더한 배포 ZIP — 항목 차례는 lab_package와 같은 규칙(소문자 조각 차례). 다시 읽어 그 한 항목만 다른지 본다."""
+    with zipfile.ZipFile(archive) as z:
+        entries = [(n, z.read(n)) for n in z.namelist()]
+    added = f'{name}/{CLIENT_FILE}'
+    if any(n == added for n, _ in entries):
+        raise ValueError(f'{archive.name}에 이미 {added}가 있습니다.')
+    entries.append((added, client_text.encode('utf-8')))
+    lab = [e for e in entries if e[0].startswith(name + '/')]
+    rest = [e for e in entries if not e[0].startswith(name + '/')]
+    lab.sort(key=lambda e: [x.lower() for x in e[0].split('/')])
+    Path(target).parent.mkdir(parents=True, exist_ok=True)
+    write_zip(target, lab + rest)
+    with zipfile.ZipFile(target) as z, zipfile.ZipFile(archive) as base:
+        got, before = {n: z.read(n) for n in z.namelist()}, {n: base.read(n) for n in base.namelist()}
+    extra = sorted(set(got) - set(before))
+    if extra != [added] or any(got[n] != before[n] for n in before) or not all(v.encode() in got[added] for v in values):
+        raise ValueError(f'{target}: 배포 ZIP이 저장소 쪽 ZIP에 신분증 한 항목만 더한 꼴이 아닙니다(더한 것 {extra}).')
+    return Path(target)
+
+
+# ───────────── 검사 · 가이드 · 묶기 ─────────────
+def validate(folder, key, course):
+    issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
+    if issues:
+        raise ValueError(issues)
+    pack(folder)
+    from verify_packages import check_zip
+    problems = check_zip(folder.parent / (folder.name + '.zip'), folder)[0]
+    if problems:
+        raise ValueError(problems)
+    reference = LABS[key]['reference']()
+    leaked = [rel for rel, text in reference.items() if (folder / rel).is_file() and (rel not in ANSWER_FILES[key]
+                                                                                       or (folder / rel).read_text(encoding='utf-8') == text)]
+    if leaked:
+        raise ValueError(f'학생 폴더에 강사 답이 들어 있습니다: {leaked}')
+    if 'AGENTS.md' not in {p.name for p in folder.iterdir()} or AI_RULES not in (folder / 'AGENTS.md').read_text(encoding='utf-8'):
+        raise ValueError(f'{folder.name}/AGENTS.md가 공통 규칙으로 시작하지 않습니다.')
+    return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder)
+
+
+def write_guide(key, folder):
+    lab = LABS[key]
+    steps, text = GD.guide(key, folder, lab['title'])
+    bad = GD.checks(text, steps, lab['commands']) + GD.flow_checks(key, text, steps)
+    if bad:
+        raise ValueError(f'{folder.name} 가이드:\n- ' + '\n- '.join(bad))
+    write(F.guide_path(folder), text)
+
+
+def build_all(key, where, google_env):
+    lab = LABS[key]
+    folder = lab['build'](Path(where) / lab['name'])
+    write_guide(key, folder)
+    item = validate(folder, key, '통합반')
+    out = {'folder': folder, 'zip': folder.parent / (folder.name + '.zip'), 'item': item}
+    if key == 'report':
+        client_text, values = google_client(google_env)
+        hits = secret_free(folder, out['zip'], values)
+        if hits:
+            raise ValueError(f'저장소에 들어가는 쪽에 구글 앱 신분증 값이 있습니다: {hits}')
+        out['client'] = (client_text, values)
+    return out
+
+
+def generate(key, dest=None, apply=False, google_env=GOOGLE_ENV):
+    lab = LABS[key]
+    if dest is not None:
+        parent = Path(dest).resolve()
+        if not parent.is_relative_to((ROOT / '작업').resolve()):
+            raise SystemExit('--dest는 저장소 작업/ 아래 새 폴더입니다.')
+        if (parent / lab['name']).exists():
+            raise SystemExit(f'{parent / lab["name"]}가 이미 있습니다. 다른 --dest를 씁니다.')
+        built = build_all(key, parent, google_env)
+        print(built['zip'])
+        if 'client' in built:
+            print(distribution_zip(built['zip'], parent / '배포' / built['zip'].name, lab['name'], *built['client']))
+        print(built['folder'])
+        return 0
+    work = ROOT / '작업/검사/session7-projects'
+    work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=work, prefix='publish-') as temp:
+        built = build_all(key, Path(temp) / 'out', google_env)
+        folder, items = built['folder'], []
+        for course, info in COURSES.items():
+            home = info['home'] / '랩'
+            target = home / lab['name']
+            if target.exists():
+                shutil.rmtree(target)
+            home.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(folder, target)
+            shutil.copyfile(built['zip'], home / built['zip'].name)
+            shutil.copyfile(F.guide_path(folder), F.guide_path(target))
+            items.append(validate(target, key, course))
+        B5.same_zip(COURSES['실전반']['home'] / '랩' / built['zip'].name, COURSES['통합반']['home'] / '랩' / built['zip'].name)
+        register(items)
+        if 'client' in built:
+            print(distribution_zip(built['zip'], LOCAL_OUT / built['zip'].name, lab['name'], *built['client']),
+                  '— 클래스룸 · 드라이브에는 이 배포 ZIP을 붙인다(저장소 쪽 ZIP에는 구글 앱 신분증이 없다)')
+    print(COURSES['통합반']['home'] / '랩' / lab['name'])
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('lab', choices=list(LABS))
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument('--dest', help='작업/ 아래 새 폴더 — 학생 랩 폴더 · 실습 ZIP(저장소 쪽) · 배포/(신분증을 더한 ZIP)을 그 안에 만든다')
+    where.add_argument('--apply', action='store_true', help='두 과정의 정본 자리(산출물/<과정>/실습/07회차/랩)에 바꿔 끼우고 package-index에 등록한다')
+    parser.add_argument('--google-env', default=str(GOOGLE_ENV), help='구글 앱 신분증 값 파일(GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET — 저장소 밖)')
+    args = parser.parse_args(argv)
+    return generate(args.lab, args.dest, args.apply, args.google_env)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
