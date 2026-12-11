@@ -48,6 +48,7 @@ import session5_guide_requests_trial as T5      # noqa: E402 — 부탁 보내�
 from session5_guide_requests_trial import GO, NEW      # noqa: E402
 from rehearsal_order import student_env      # noqa: E402
 import data_session7 as D      # noqa: E402
+import session7_lab_guides as L      # noqa: E402 — 가이드가 Codex에게 해도 된다고 적은 말
 
 T5.FLOW = HERE.parents[1] / '구성/통합반/07회차/실습흐름.md'
 PRACTICE = Path('D:/HYD-Practice/2026-12-11_통합78-새로짓기')
@@ -57,7 +58,7 @@ ANSWER_SKILL = '스킬은 일을 하는 방법을 폴더에 적어 둔 거고, �
 FIRST_REPORT = '시트의 이번 주 실적과 노션의 업무 메모로 주간 보고서를 구글 독스에 써 줘. 드라이브에 \'주간 보고\' 폴더를 만들고 거기에'
 FIXES = ['이번 주 실적 · 한 일 · 문제와 조치 · 다음 주 할 일, 이 넷으로', '합계와 평균은 시트 숫자로 정확히', '메모에 없는 성과는 쓰지 마']
 SAY_SCOPE = "재료는 이 앱으로 올릴 거니까 '이 앱이 만든 파일만' 범위 하나만 구글 로그인 설정에 적어 줘"      # 가이드 실습 2 3단계의 말(첫 판 「고른 범위를 … 적어 줘」는 Codex가 무엇을 골랐는지 몰라 시트 읽기 범위까지 적었다 — ③ 2026-12-11)
-SAY_DRAFT = '새 이메일 초안 작성 범위를 구글 로그인 설정에 더해 줘'      # 가이드 실습 3 3단계의 말
+SAY_DRAFT = L.SAY_DRAFT      # 가이드 실습 3 3단계의 말 — 정본은 가이드 생성기 한 곳(첫 판 「새 이메일 초안 작성 범위를 …」에 Codex가 보내기까지 되는 gmail.compose를 적었다 — ③ 2026-12-12)
 DRIVE, DRAFT = D.SCOPE + 'drive.file', D.SCOPE + 'gmail.drafts.create'
 week = lambda k: D.WEEKS[k]
 
@@ -384,6 +385,12 @@ def go(key, items, start, lab, home, out, record, state, human, end=None):
                 raise SystemExit(f'{step}단계 지우기 명령이 끝 코드 {code}로 멈췄습니다.\n' + '\n'.join(text.splitlines()[-8:]))
         elif kind == 'login':
             want = sorted(item[2])
+            written = sorted(json.loads((lab / D.GOOGLE_LOGIN_FILE).read_text(encoding='utf-8')).get('scopes') or [])
+            if written != want:      # 받아 둔 로그인과만 견주면 Codex가 설정에 다른 범위를 적어도 지나간다(③ 2026-12-12 gmail.compose)
+                record.append({'단계': step, '멈춤': f'로그인 설정({D.GOOGLE_LOGIN_FILE})의 범위가 가이드의 범위와 다릅니다 — 적힌 것 {[x.rsplit("/", 1)[1] for x in written]}, '
+                                                f'가이드 {[x.rsplit("/", 1)[1] for x in want]}'})
+                save(out, record, state)
+                raise SystemExit(f'{step}: 로그인 설정의 범위 {written} ≠ 가이드의 범위 {want}')
             have = snippet(lab, home, 'from app.utils import oauth\nr = oauth._load("google", "token")\nprint(json.dumps(sorted((r or {}).get("asked") or [])))\n')
             if have == want:
                 record.append({'단계': step, '대신한 것': f'python run.py login google — 받아 둔 로그인이 이미 그 범위({[x.rsplit("/", 1)[1] for x in want]})라 동의 화면을 다시 띄우지 않음'})

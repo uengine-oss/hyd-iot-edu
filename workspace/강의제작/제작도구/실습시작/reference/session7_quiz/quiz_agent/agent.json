@@ -1,13 +1,16 @@
 {
-  "_": "퀴즈 에이전트 설정 — max_turns = 말 하나마다 모델을 부르는 횟수의 한도, mcp_servers = 잇는 서버(꼴은 app/utils/mcp_client.py 맨 위 설명). disabled_tools에 적은 도구는 에이전트의 도구 목록에서 빠진다 — 복습 계획에 카드를 적고 고치는 일 같은 쓰기는 틀려도 내가 바로 고칠 수 있어 맡기고, 지우기(페이지 · 데이터베이스)는 내가 누르는 일이라 뺐다",
+  "_": "퀴즈 에이전트 설정 — max_turns = 말 하나마다 모델을 부르는 횟수의 한도, mcp_servers = 잇는 서버(꼴은 app/utils/mcp_client.py 맨 위 설명). enabled_tools(허용 목록)에 넣은 도구만 에이전트의 도구 목록에 든다",
   "max_turns": 16,
   "mcp_servers": {
     "notion": {
       "url": "https://mcp.notion.com/mcp",
       "auth": "notion",
-      "disabled_tools": [
-        "notion-delete-pages",
-        "notion-delete-databases"
+      "enabled_tools": [
+        "notion-search",
+        "notion-fetch",
+        "notion-query-data-sources",
+        "notion-create-pages",
+        "notion-update-page"
       ]
     }
   }

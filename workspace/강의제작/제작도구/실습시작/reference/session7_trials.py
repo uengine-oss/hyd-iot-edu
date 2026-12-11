@@ -6,7 +6,8 @@
 
 보는 것:
   - 받은 폴더(학생 ZIP) — 빈 자리 · 배관 · 신분증(배포 ZIP에만) · 강사 답이 없음
-  - 강사 판(reference/session7_*)과 학생이 고를 법한 다른 판으로 제공 코드가 뜻이 맞는 답을 내나 — 허용 목록(지우기 · 공유 · 보내기만 뺌) · 다시 볼 날 · 시트 숫자를 그대로 넘긴 셈 ·
+  - 강사 판(reference/session7_*)과 학생이 고를 법한 다른 판으로 제공 코드가 뜻이 맞는 답을 내나 — 허용 목록(일에 쓰는 묶음 — 쓰기까지 다 들고, 지우기 · 공유 · 보내기와 일에 쓰지 않는 도구는 없음) ·
+    다시 볼 날 · 시트 숫자를 그대로 넘긴 셈 ·
     폴더 안 문서 · 초안. 참값은 원자료(data_session7)에서 따로 센다(data_session7.truth · tomorrow).
   - 넣을 수 없는 입력에 알림이 맞게 뜨나 — 빈 범위 · 신분증 없음 · 뺄 도구 이름 오타 · 빈 지시 · 없는 파일 · 올릴 수 없는 꼴 · 깨진 연락처 · 범위를 바꾸고 다시 로그인하지 않음
   - 가져가기 셋 — 판단 한 줄(다시 볼 날 · 평균 자리 수)을 바꾸면 결과가 따라 바뀌나, 처음 보는 같은 꼴 자료(다른 주제 · 다른 주)에 고치지 않고 도나, .env만 바꿔 도나
@@ -261,9 +262,12 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
     env(ref, relay)
     code, text = lab.run(ref, 'tools')
     got = tools_of(ref)
-    c('[Q6] 강사 판 도구 목록 — 지우기 둘만 빠지고 찾기 · 읽기 · 만들기 · 고치기를 비롯한 노션 도구가 다 듦, 줄마다 노션 서버, 「사람 승인」 표시 없음', code == 0
-      and got == [x['name'] for x in FK.NOTION_TOOLS if x['name'] not in ('notion-delete-pages', 'notion-delete-databases')]
-      and {'notion-search', 'notion-fetch', 'notion-create-pages', 'notion-update-page'} <= set(got) and text.count('notion 서버') >= len(got) and '사람 승인' not in text, (code, got, text[-700:]))
+    work = json.loads(reference[f'{B.QUIZ_DIR}/agent.json'])['mcp_servers']['notion']['enabled_tools']
+    c('[Q6] 강사 판 도구 목록 — 이 일에 쓰는 묶음(찾기 · 읽기 · 만들기 · 고치기)이 쓰기까지 다 듦, 지우기 · 일에 쓰지 않는 도구(댓글 · 옮기기 같은)는 없음, 줄마다 노션 서버, '
+      '「사람 승인」 표시 없음', code == 0
+      and got == [x['name'] for x in FK.NOTION_TOOLS if x['name'] in work] and {'notion-search', 'notion-fetch', 'notion-create-pages', 'notion-update-page'} <= set(got)
+      and not set(got) & {'notion-delete-pages', 'notion-delete-databases', 'notion-delete-comment', 'notion-create-comment', 'notion-move-pages'}
+      and text.count('notion 서버') >= len(got) and '사람 승인' not in text, (code, got, text[-700:]))
     code, help_text = lab.run(ref)
     code2, text2 = lab.run(ref, 'pending')
     c('[Q6] 승인 배관이 없는 랩 — 승인 대기 명령(pending · approve · edit · reject)은 목록에도 없고 치면 모르는 명령',
@@ -324,11 +328,12 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
     write(alt / B.SKILLS / 'review-quiz/SKILL.md', skill)
     write(alt / B.SKILLS / 'review-quiz/review_date.py', 'import datetime, json\nd = datetime.date.today()\n'
           'print(json.dumps({"오늘": str(d), "다시 볼 날": str(d + datetime.timedelta(days=1))}, ensure_ascii=False))\n')
-    listed = [x['name'] for x in FK.NOTION_TOOLS if x['name'] not in ('notion-delete-pages', 'notion-delete-databases', 'notion-delete-comment')]
-    edit_json(alt / B.QUIZ_DIR / 'agent.json', lambda v: v['mcp_servers']['notion'].update({'enabled_tools': listed}) or v['mcp_servers']['notion'].pop('disabled_tools'))
+    dropped = ['notion-delete-pages', 'notion-delete-databases', 'notion-delete-comment']
+    listed = [x['name'] for x in FK.NOTION_TOOLS if x['name'] not in dropped]
+    edit_json(alt / B.QUIZ_DIR / 'agent.json', lambda v: v['mcp_servers']['notion'].update({'disabled_tools': dropped}) or v['mcp_servers']['notion'].pop('enabled_tools'))
     count = len([p for p in notion.pages.values() if p['parent'] == notion.source_named(D.REVIEW_DB)])
     code, text = lab.run(alt, 'tools')
-    c('[Q12] 다른 판 — 뺄 것 대신 넣을 것을 이름으로 다 적은 판(지우기 셋을 뺌)도 그대로 도구 목록이 됨', code == 0 and tools_of(alt) == ['open_skill', 'run_skill_script', *listed], tools_of(alt))
+    c('[Q12] 다른 판 — 넣을 것 대신 뺄 것(지우기 셋)만 적어 나머지를 다 넣은 판도 그대로 도구 목록이 됨', code == 0 and tools_of(alt) == ['open_skill', 'run_skill_script', *listed], tools_of(alt))
     code, text = lab.run(alt, *chat_line('복습하자', ANSWER_SKILL))
     rows = [p for p in notion.pages.values() if p['parent'] == notion.source_named(D.REVIEW_DB)]
     c('[Q12] 다른 판 — 스킬 이름 · 프로그램 이름 · 셈 꼴이 달라도 같은 카드(다시 볼 날 = 오늘 + 1일)', code == 0 and len(rows) == count + 1 and rows[-1]['props'].get('다시 볼 날') == D.tomorrow(),
@@ -529,10 +534,13 @@ def _report(c, built, out, lab, notion, google, web, relay):
     env(ref, relay)
     code, text = lab.run(ref, 'tools')
     got = set(tools_of(ref))
-    c('[R8] 강사 판 도구 목록 — 지우기 · 공유만 빠지고(노션 지우기 둘 · 시트 값 지우기 · 드라이브 휴지통 · 공유 · 접근 요청) 읽기 · 만들기 · 고치기는 다 듦', code == 0
-      and not got & {'notion-delete-pages', 'notion-delete-databases', 'batch_clear_values', 'trash_file', 'share_file', 'request_access'}
-      and {'open_skill', 'run_skill_script', 'notion-search', 'notion-fetch', 'notion-create-pages', 'notion-update-page', 'get_values', 'update_values',
-           'search_files', 'create_file', 'update_file', 'read_doc', 'update_doc'} <= got, sorted(got))
+    work = {t for v in json.loads(p2[f'{B.REPORT_DIR}/agent.json'])['mcp_servers'].values() for t in v['enabled_tools']}
+    c('[R8] 강사 판 도구 목록 — 보고서 일에 쓰는 묶음(시트 읽기 · 노션 메모 찾기 · 읽기 · 드라이브 찾기 · 문서 만들고 쓰기)이 쓰기까지 다 듦, 지우기 · 공유 · 접근 요청과 '
+      '일에 쓰지 않는 도구(시트 값 고치기 · 파일 복사 · 노션 댓글 · 옮기기 같은)는 없음', code == 0
+      and got == {'open_skill', 'run_skill_script'} | work
+      and {'notion-search', 'notion-fetch', 'get_values', 'search_files', 'create_file', 'update_file', 'read_doc', 'update_doc'} <= got
+      and not got & {'notion-delete-pages', 'notion-delete-databases', 'batch_clear_values', 'trash_file', 'share_file', 'request_access',
+                     'update_values', 'append_values', 'copy_file', 'notion-create-comment', 'notion-move-pages'}, sorted(got))
     code, text = lab.run(ref, *chat_line('이번 주 보고서 써 줘'))
     t = trace_of(ref, 'chat--report_agent')
     seq = [r['tool'] for r in runs(t)]

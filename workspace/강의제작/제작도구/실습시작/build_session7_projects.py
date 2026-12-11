@@ -6,7 +6,7 @@
 
 - quiz — 실습 1 「내 학습노트로 나를 시험하는 퀴즈 에이전트 만들기」(quiz-agent-lab). 받는 것: 배관(에이전트 루프 · 스킬 · MCP 잇기 · 로그인 ·
   연결 점검 · 노션 준비), 빈 퀴즈 에이전트 자리 app/features/quiz_agent/(지시 빈칸 · 설정에 노션 서버 한 줄과 빈 허용 목록), 노션 준비 파일(학습 노트를 찾고 복습 계획을 만든다).
-  학생 몫: 허용 목록(지우기만 뺀다) · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램(스킬 폴더). 노트는 학생 노션에 있다.
+  학생 몫: 허용 목록(일에 쓰는 묶음 — 지우기는 뺀다) · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램(스킬 폴더). 노트는 학생 노션에 있다.
 - report — 실습 2 「구글 시트와 노션을 읽어 구글 독스에 보고서를 쓰는 에이전트 만들기」와 실습 3 「지메일을 더 이어 팀장에게 보낼 메일 초안까지 만들기」
   (report-agent-lab — 같은 랩의 다음 단계). 받는 것: 같은 배관(스킬 프로그램에 앞 도구 결과를 넘기는 input_from을 켠 판), 보고서 에이전트 자리
   app/features/report_agent/(하는 일만 적은 짧은 지시 · 노션과 구글 서버 셋의 빈 허용 목록), 구글 로그인 설정(빈 범위), 연락처(팀장 — example.com),
@@ -99,7 +99,7 @@ def build_quiz(folder):
 
 
 def quiz_reference(course='통합반'):
-    """실습 1 강사 마지막 판 {랩 폴더 기준 경로: 글} — 허용 목록(지우기만 뺀다) · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램."""
+    """실습 1 강사 마지막 판 {랩 폴더 기준 경로: 글} — 허용 목록(일에 쓰는 묶음 — 지우기는 뺀다) · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램."""
     out = {f'{QUIZ_DIR}/{n}': (REF_QUIZ / 'quiz_agent' / n).read_text(encoding='utf-8') for n in ('instructions.md', 'agent.json')}
     for p in sorted((REF_QUIZ / 'skills').rglob('*')):
         if p.is_file() and '__pycache__' not in p.parts:
