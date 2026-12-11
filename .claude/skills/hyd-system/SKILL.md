@@ -55,11 +55,11 @@ description: "HYD 시스템(포털 · 흐름 엔진 · 에이전트와 스킬 ·
 | Supabase(업무 DB) | 시작 스크립트가 `npx -y supabase@2.119.0 start`(PostgreSQL 15, 판은 `scripts/versions.txt`). project_id · 포트는 git 밖 `it/supabase/.env` · `.hyd-runtime/`. `config.toml`은 커밋된 값 그대로 |
 | 이 PC | 업무 DB 64322, 포털 8088(`.hyd-runtime/ports.json`). 점검 `bash scripts/check_all.sh`, 수업 한 바퀴 `workspace/개발/scripts/class_round.py` |
 | 시험 | RUNBOOK §5 첫 줄. 시험 DB는 `hyd_test`로 시작하는 이름만 받고 시험이 지우고 다시 만든다. Docker가 켜져 있어야 한다 |
-| compose 값 바꾸기 | 이 PC에서만 저장소 루트 `compose.override.yaml`(git 무시, compose가 저절로 합침). `.env`에 적은 수업 값은 compose가 읽지 않는다 |
+| compose 값 바꾸기 | 저장소 루트 `compose.override.yaml`(git 무시, compose가 저절로 합침 — 이 PC와 클라우드 VM 모두). `.env`에 적은 수업 값은 compose가 읽지 않는다 |
 
 ### 되돌릴 수 없는 것
 
-- `( cd it/supabase && npx -y supabase@<판> stop --no-backup )`은 업무 DB 볼륨을, `docker compose --profile '*' down -v`는 compose 볼륨 여덟 개를, 포털 [기준으로 되돌리기]는 학생 기록까지 지운다. 수업 자료를 초기화할 때만 쓰고 먼저 묻는다(RUNBOOK §3).
+- `( cd it/supabase && npx -y supabase@<판> stop --no-backup )`은 업무 DB 볼륨을, `docker compose --profile '*' down -v`는 compose 볼륨 여덟 개를, 포털 [기준으로 되돌리기]는 학생 기록까지 지운다. 수업 자료를 초기화할 때만 쓰고 먼저 묻는다(RUNBOOK §3). 클라우드 VM에 띄운 시험 스택은 수업 자료가 없고 VM과 함께 사라지니 묻지 않고 비운다.
 - 키 있는 PC에서 실제 AI를 부르는 실행(키 모드 수업 한 바퀴, 강사 녹화, PBL 실측, AI 판단까지 도는 점검)은 중계 비용이 든다. 목적과 견적을 알리고 승인을 받은 뒤 돌린다(`CLAUDE.md` 0절).
 - 키(`LLM_API_KEY`, 강사 서명 비밀 키)는 출력 · 기록 · 커밋하지 않고, `.env`는 키 이름만 읽는다. 서명 비밀 키는 저장소 밖에만 있다.
 

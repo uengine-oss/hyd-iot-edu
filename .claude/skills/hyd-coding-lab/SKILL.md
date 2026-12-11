@@ -5,4 +5,4 @@ description: "HYD 제조 AI 교육과정 코딩 랩(VS Code에서 학생이 Code
 
 # 코딩 랩 — 입구
 
-`workspace/강의제작/지침/일하는방식.md` · `교재기준.md`와 `workspace/강의제작/지침/코딩랩.md`를 끝까지 읽고 한다(Codex도 같은 문서를 읽는다). 가이드 사진 · 학생 ZIP · 받기 시험은 `가이드.md`, 랩 영상은 `영상.md` · `촬영_웹VSCode.md`다.
+`workspace/강의제작/지침/일하는방식.md` · `교재기준.md`와 `workspace/강의제작/지침/코딩랩.md`를 끝까지 읽고 한다(Codex도 같은 문서를 읽는다). 가이드 사진 · 학생 파일 묶기 · 받기 시험은 `가이드.md`, 랩 영상은 `영상.md` · `촬영_웹VSCode.md`다.
