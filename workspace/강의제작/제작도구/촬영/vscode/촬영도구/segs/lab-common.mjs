@@ -80,6 +80,12 @@ export const LABS = {
  // 두 ZIP은 녹화 전 시험을 마친 시험 사본(build_session5_projects --dest)이다 — 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
  ag: {dir: 'D:/HYD-Practice/agp-7b5ce956/cause-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합5-실습-새로짜기/랩짓기/v14/cause-agent-lab.zip', features: 4, cues: '통합_05_04_원인후보좁히는에이전트_큐.json', readme: false},
  ha: {dir: 'D:/HYD-Practice/hap-f4b9d8cc/handover-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합5-실습-새로짜기/랩짓기/v14/handover-agent-lab.zip', features: 6, cues: '통합_05_06_할일까지추천하게키우기_큐.json', readme: false},
+ // sv · mv = 새 6회차 VS Code 1 · 2(일하는 방법을 스킬로 나누고 점검 스킬 더하기 · 점검 기록 도구를 MCP 서버로 짓고 여러 에이전트에 잇기, 편 폴더 합성/통합_06_04 · 통합_06_06).
+ // 실전반 덧붙임 편(실전_06_04덧 · 실전_06_06덧, 구간 · 큐 머리 sd · md)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다(sd-reset · md-reset).
+ // app/features 안에 폴더(skills/ · maintenance_team/)가 있어 features는 맨 위 항목 수다. mv ZIP은 랩 폴더 옆에 정비 시스템(maintenance-system/)을 함께 담아, 같은 자리에 함께 푼다.
+ // 두 ZIP은 녹화 전 시험(배관 · ③ · ④)을 마친 시험 사본(build_session6_projects --dest v16)이다 — 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
+ sv: {dir: 'D:/HYD-Practice/svp-bbf27ff8/skill-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-10_통합6-차례와-실습설계/랩짓기/v16/skill-agent-lab.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false},
+ mv: {dir: 'D:/HYD-Practice/mvp-4d170478/mcp-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-10_통합6-차례와-실습설계/랩짓기/v16/mcp-agent-lab.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에잇기_큐.json', readme: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
@@ -256,14 +262,24 @@ export async function trustFolder(p) {
  return true;
 }
 
-// 되돌리기 앞: Codex가 그 랩 app/features에 새로 만든 파일(ZIP에 없는 것 — 결과를 채우는 코드 같은)을 지운다. 남으면 resetLab이 파일 수로 멈춘다.
-// ZIP에 있는 파일은 건드리지 않는다(되살리기는 resetLab의 restore가 한다). ag-reset · ha-reset이 부른다.
+// 되돌리기 앞: Codex가 그 랩 app/features에 새로 만든 파일 · 폴더(ZIP에 없는 것 — 결과를 채우는 코드, 6회차 skills/ 아래 새 스킬 폴더 같은)를 지운다. 남으면 resetLab이 파일 수로 멈춘다.
+// app/features 아래 경로로 견준다 — 6회차처럼 그 안에 폴더(skills/ · maintenance_team/)가 있는 랩에서 이름만 견주면 ZIP에 있는 폴더까지 지운다.
+// ZIP에 있는 파일은 건드리지 않는다(되살리기는 resetLab의 restore가 한다). 편마다 <접두>-reset.mjs가 부른다.
 export function dropStrayFeatures(key) {
- const {dir: lab, zip} = labOf(key), root = lab.split('/').pop(), feat = lab + '/app/features';
- const listed = execFileSync('C:/Windows/System32/tar.exe', ['-tf', zip], {encoding: 'utf8'}).split(/\r?\n/);
- const inZip = new Set(listed.filter(e => e.startsWith(root + '/app/features/') && !e.endsWith('/')).map(e => e.split('/').pop()));
- if (!inZip.size) throw Error(key + ': ' + zip + ' 안에 ' + root + '/app/features/ 파일이 없음 (segs/lab-common.mjs dropStrayFeatures)');
- for (const f of existsSync(feat) ? readdirSync(feat) : []) if (f !== '__pycache__' && !inZip.has(f)) { rmSync(feat + '/' + f, {recursive: true}); console.log(key + ': ZIP에 없는 app/features/' + f + '을 지움'); }
+ const {dir: lab, zip} = labOf(key), root = lab.split('/').pop(), feat = lab + '/app/features', head = root + '/app/features/';
+ const listed = execFileSync('C:/Windows/System32/tar.exe', ['-tf', zip], {encoding: 'utf8'}).split(/\r?\n/)
+  .filter(e => e.startsWith(head) && e.length > head.length).map(e => e.slice(head.length).replace(/\/$/, ''));
+ if (!listed.length) throw Error(key + ': ' + zip + ' 안에 ' + head + ' 파일이 없음 (segs/lab-common.mjs dropStrayFeatures)');
+ const keep = new Set(listed.flatMap(e => e.split('/').map((_, i, a) => a.slice(0, i + 1).join('/'))));   // ZIP의 파일과 그 위 폴더들
+ const walk = rel => {
+  for (const f of readdirSync(rel ? feat + '/' + rel : feat, {withFileTypes: true})) {
+   if (f.name === '__pycache__') continue;
+   const r = rel ? rel + '/' + f.name : f.name;
+   if (!keep.has(r)) { rmSync(feat + '/' + r, {recursive: true}); console.log(key + ': ZIP에 없는 app/features/' + r + '을 지움'); }
+   else if (f.isDirectory()) walk(r);
+  }
+ };
+ if (existsSync(feat)) walk('');
 }
 
 // 녹화 밖 되돌리기(녹화하지 않는다, 부르기: ../run.sh reset <편>-reset.mjs). key = LABS의 접두. 녹화 브라우저의 첫 페이지에 그 랩 폴더를 열고(처음이면 신뢰), 터미널을 닫고, README.md 하나만 남기고, 폴더를 접는다.
