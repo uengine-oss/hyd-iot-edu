@@ -6,7 +6,8 @@
         [--key-file 경로 ...]
 
 - 검사 단위: push 는 끝 트리가 아니라 그 사이 커밋 하나하나를 본다 — 키를 넣은 커밋 뒤에 지우는 커밋을 더해도 앞 커밋이 이력으로 공개되기 때문이다.
-- 모든 텍스트에서 알려진 키 꼴(ElevenLabs · OpenAI · Anthropic · GitHub · Notion · AWS)과 개인 키 블록을 찾는다.
+- 모든 텍스트에서 알려진 키 꼴(ElevenLabs · OpenAI · Anthropic · GitHub · Notion · AWS · Google OAuth 클라이언트 비밀)과 개인 키 블록을 찾는다
+  (구글 비밀은 7회차 랩의 학생 배포 ZIP에만 들고 저장소에는 없어야 한다 — JSON 「client_secret」 칸은 이름 줄 규칙에 걸리지 않아 꼴로 잡는다).
 - 코드가 아닌 모든 텍스트(설정 · 문서 · 셸 · 배치 · SQL · `.env.example` …)에서 값이 든 `…API_KEY / …TOKEN / …SECRET / …PASSWORD` 이름 줄을
   찾는다(`이름=값` · `이름: 값` · JSON `"이름": "값"` · 목록 `- 이름=값` · `export` · `set` · `$env:`). 이름은 대문자(환경 변수 꼴)만,
   `${SECRET:이름}` · `${이름:-기본}` 같은 자리표시와 낱말뿐인 값(변수 이름)은 값으로 보지 않는다. 코드 파일(CODE)의 대입은 키 꼴과 아래
@@ -30,6 +31,7 @@ KEY_SHAPES = [
     ("GitHub 토큰", re.compile(rb"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{30,}")),
     ("Notion 토큰", re.compile(rb"\b(?:secret|ntn)_[A-Za-z0-9]{40,}")),
     ("AWS 키", re.compile(rb"\bAKIA[0-9A-Z]{16}\b")),
+    ("Google OAuth 클라이언트 비밀", re.compile(rb"\bGOCSPX-[A-Za-z0-9_\-]{20,}")),
     ("개인 키", re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
 ]
 # 이름 줄: 대문자 환경 변수 이름 · 따옴표 · 목록 · export/set/$env: 머리, = 또는 : 뒤의 값(8자 이상, 식 · 호출은 아래 is_literal 이 거른다)
