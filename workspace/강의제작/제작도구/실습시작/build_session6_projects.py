@@ -250,9 +250,7 @@ MCP_RULES = DB_RULE + '\n' + MCP_LLM_RULE
 SERVERS_MINE = {'inspection-records': {'command': 'python', 'args': [SERVER_FILE]},
                 'maintenance-requests': {'url': 'http://127.0.0.1:8765/mcp', 'enabled_tools': ['list_requests']}}
 SERVERS_TEAM = {'inspection-records': {'command': 'python', 'args': [SERVER_FILE]}}
-TASK_1 = '1호기의 가장 최근 점검 두 번에서 남은 정비를 추려 줘'
-TASK_TEAM = '3호기 점검 기록에서 아직 끝나지 않은 일을 모아 줘'
-TASK_GRAPH = '3호기 커플링 탄성체를 갈 때 쓰는 부품이 무엇이고, 같은 부품을 쓰는 설비가 또 어디인지 그래프에서 찾아 줘'      # 실전반 VS Code 2 덧붙임 — 정비팀 에이전트가 지식 그래프 서버를 쓴다
+TASK_1, TASK_TEAM, TASK_GRAPH = GD.TASK_1, GD.TASK_TEAM, GD.TASK_GRAPH      # 맡길 일 글은 가이드 원고 한 곳이 갖는다(가이드 명령 · 완성본 실행 · 시험 ③이 같은 글)
 GRAPH_SERVER = {'knowledge-graph': {'command': 'python', 'args': ['app/features/graph_server.py']}}
 
 
@@ -592,8 +590,6 @@ def fresh_check(archive, work, name, runs, request_server=False):
 def write_guide(key, folder):
     """랩 가이드를 랩 폴더 옆에 쓰고(실습 ZIP에도 든다) 단계 · 명령 · 정답 보기를 본다. 덧붙임 가이드 글을 돌려준다(write_addon이 담는다)."""
     lab = LABS[key]
-    if (GD.TASK_1, GD.TASK_TEAM, GD.TASK_GRAPH) != (TASK_1, TASK_TEAM, TASK_GRAPH):
-        raise ValueError('session6_lab_guides의 맡길 일 글(TASK_1 · TASK_TEAM · TASK_GRAPH)이 이 생성기의 것과 다릅니다 — 가이드 명령과 완성본 실행이 어긋납니다.')
     steps, text = GD.guide(key, folder, lab['title'])
     bad = GD.checks(text, steps, lab['commands'])
     addon_steps, start, addon_text = GD.addon_guide(key, folder, lab['title'])
