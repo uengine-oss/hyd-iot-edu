@@ -22,6 +22,10 @@
        [--notion-login <폴더>] [--google-login <폴더>] [--사람로그인]
   <py> reference/session7_guide_requests_trial.py quiz|report --plan        — 차례만 찍는다(아무것도 부르지 않는다)
   <py> reference/session7_guide_requests_trial.py report --이어 --out <그 바퀴의 --out> --practice <그 바퀴의 --practice> [--실습3 --google-login <그 범위로 로그인한 폴더>] [--사람로그인]
+  <py> reference/session7_guide_requests_trial.py quiz|report --zip … --out <새> --practice <새> --부터 <단계> --앞바퀴 <앞 바퀴의 --out> [--멈춤 <단계>]
+       — 랩(흐름 · 가이드)을 고친 뒤 그 단계부터만 다시 본다. 그 앞 차례 가운데 명령 · 키 · 로그인은 그대로 돌리고(노션 페이지 · 시트가 다시 생긴다),
+         Codex 부탁은 보내지 않고 앞 바퀴가 받은 바뀐 파일 사본(record.json 「바뀐 파일 사본」)을 같은 차례로 되살리며, 에이전트 대화는 건너뛴다.
+         그 단계의 첫 부탁은 새 Codex 대화로 보낸다 — 앞 부탁들의 대화 맥락이 없으니 기록에 그렇게 남는다(대화복사.py는 폴더 이름 report-agent-lab의 「r」 때문에 쓰지 못한다).
        — 멈춘 자리부터 잇는다. report는 --실습3이 없으면 실습 2 끝에서 멈춘다(실습 3은 지메일 범위까지 든 구글 로그인이 있어야 한다 — 사람이 동의 화면에서 누른다).
          --이어에 --google-login을 주면 이 시험 홈의 구글 로그인을 그 폴더의 사본으로 바꾼다.
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh), KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다).
@@ -70,7 +74,7 @@ REPORT = [('준비', ('env',)), ('2-02', ('run', 'check')), ('2-02', ('run', 'ca
           ('2-06', ('chat', [FIRST_REPORT, *FIXES])),
           ('2-07', ('ask', 1, GO)), ('2-08', ('ask', 1, GO)), ('2-08', ('chat', ['이번 주 보고서 써 줘'])),
           ('2-09', ('run', 'upload', week('blank_day')[0], week('blank_day')[1])), ('2-09', ('chat', ['11/30~12/4 주 보고서 써 줘'])),
-          ('2-09', ('fill', 1, GO)), ('2-09', ('chat', ['이번 주 보고서 써 줘'])),
+          ('2-09', ('fill', 1, GO)), ('2-09', ('ask', 2, GO)), ('2-09', ('chat', ['11/30~12/4 주 보고서 써 줘'])), ('2-09', ('chat', ['이번 주 보고서 써 줘'])),
           ('2-09', ('run', 'upload', week('short_memo')[0], week('short_memo')[1])), ('2-09', ('chat', ['11/23~11/27 주 보고서 써 줘'])),
           ('3-02', ('run', 'server-tools', D.GMAIL_URL)), ('3-02', ('ask', 1, GO)),
           ('3-03', ('say', SAY_DRAFT, GO)), ('3-03', ('login', 'google', [DRIVE, DRAFT])), ('3-03', ('run', 'check')),
@@ -327,6 +331,8 @@ def go(key, items, start, lab, home, out, record, state, human, end=None):
             record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
         elif kind in ('ask', 'say', 'fill'):
             text, mode = item[1], item[2]
+            if state.pop('새 대화', False):      # --부터: 앞 부탁들의 대화가 이 폴더에 없다
+                mode = NEW
             if kind == 'fill':
                 if not last_answer:
                     raise SystemExit(f'{step}: 붙일 앞 대화의 답이 없습니다.')
@@ -376,6 +382,32 @@ def go(key, items, start, lab, home, out, record, state, human, end=None):
     state['다음'] = len(items) if end is None else end
     save(out, record, state)
     return end is None or end >= len(items)
+
+
+def replay(key, items, start, lab, home, out, record, state, before_out):
+    """--부터: start 앞 차례를 되살린다 — 명령 · 키 · 로그인은 돌리고, Codex 부탁은 앞 바퀴의 바뀐 파일 사본으로, 대화는 건너뛴다."""
+    prev = json.loads((before_out / 'record.json').read_text(encoding='utf-8'))
+    first = items[start][0]
+    done = [r for r in prev if '바뀐 파일 사본' in r and r['단계'] < first]
+    asks = [i for i in range(start) if items[i][1][0] in ('ask', 'say', 'fill')]
+    if len(done) != len(asks):
+        raise SystemExit(f'--앞바퀴 {before_out}: {first} 앞 Codex 부탁이 {len(asks)}개인데 앞 바퀴 기록에는 {len(done)}개입니다 — 같은 흐름의 바퀴를 줍니다.')
+    for i in range(start):
+        step, item = items[i]
+        if item[0] in ('ask', 'say', 'fill'):
+            r = done[asks.index(i)]
+            for rel, name in r['바뀐 파일 사본'].items():
+                (lab / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(before_out / name, lab / rel)
+            for rel in r.get('없어진 파일', []):
+                (lab / rel).unlink(missing_ok=True)
+            record.append({'단계': step, '대신한 것': f'Codex 부탁을 보내지 않고 앞 바퀴({before_out.name})가 받은 바뀐 파일을 되살림', '바뀐 파일': r['바뀐 파일']})
+        elif item[0] in ('chat', 'talk'):
+            record.append({'단계': step, '대신한 것': f'에이전트 대화 건너뜀: {item[1]}'})
+        else:
+            go(key, items, i, lab, home, out, record, state, False, i + 1)
+    state['새 대화'] = True
+    save(out, record, state)
 
 
 def cleanup(key, lab, home, out, record, state):
@@ -436,6 +468,8 @@ def main():
     p.add_argument('--사람로그인', dest='human', action='store_true')
     p.add_argument('--이어', dest='resume', action='store_true')
     p.add_argument('--실습3', dest='p3', action='store_true', help='report — 실습 3까지 간다(없으면 실습 2 끝에서 멈춘다)')
+    p.add_argument('--부터', dest='since', help='이 단계(예: 2-09)부터만 다시 본다 — --앞바퀴와 함께(머리 「쓰는 법」)')
+    p.add_argument('--앞바퀴', dest='before', type=Path, help='--부터가 앞 차례의 Codex 결과 파일을 되살릴 앞 바퀴의 --out')
     p.add_argument('--멈춤', dest='stop', help='이 단계(예: 06)의 첫 차례 앞에서 끝낸다 — 그 앞 단계만 다시 볼 때. 끝낼 때 시험 페이지를 치운다')
     a = p.parse_args()
     items = plan(a.lab)
@@ -478,10 +512,18 @@ def main():
         record, state = [], {'lab': a.lab}
         if a.lab == 'report':
             record.append({'단계': '시험 준비', '대신한 것': '구글 로그인(받아 둔 drive.file 로그인 사본)', '기록': mark_asked(lab, home)})
-        state |= make_notes(lab, home, notes=a.lab == 'quiz')
+        try:
+            state |= make_notes(lab, home, notes=a.lab == 'quiz')
+        except BaseException:      # 노션이 503 등으로 답하지 않으면 — 이은 접속점을 남기지 않는다
+            unlink_home(home)
+            raise
         record.append({'단계': '시험 준비', '대신한 것': f'1회차 학습 노트와 실습 1의 2단계 카드 — 노션 「{TOP}」 아래(카드 {len(D.FIRST_CARDS + D.NEW_CARDS)}장)'
                        if a.lab == 'quiz' else f'학습 노트 밖에 내가 만든 페이지 — 노션 맨 위 「{TOP}」'})
         start = 0
+        if a.since:
+            start = next((i for i, (s, _) in enumerate(items) if s == a.since), None)
+            if start is None or not a.before:
+                raise SystemExit(f'--부터 {a.since}: 그런 단계가 없거나 --앞바퀴가 없습니다 — 있는 단계: {sorted({s for s, _ in items})}')
     end = None if a.lab != 'report' or a.p3 else next(i for i, (s, _) in enumerate(items) if s.startswith('3-'))
     if a.stop:
         end = next((i for i, (s, _) in enumerate(items) if s == a.stop), None)
@@ -489,6 +531,8 @@ def main():
             raise SystemExit(f'--멈춤 {a.stop}: 그런 단계가 없습니다 — 있는 단계: {sorted({s for s, _ in items})}')
     finished = False
     try:
+        if a.since and not a.resume:
+            replay(a.lab, items, start, lab, home, out, record, state, a.before.resolve())
         finished = go(a.lab, items, start, lab, home, out, record, state, a.human, end)
     except BaseException:
         (lab / '.env').unlink(missing_ok=True)
