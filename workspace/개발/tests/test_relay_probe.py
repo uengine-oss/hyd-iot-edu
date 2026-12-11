@@ -96,7 +96,7 @@ def test_키나_주소가_틀리면_중계를_부르지_않고_1로_끝난다(ca
 
 
 # ---------------------------------------------------------------- 관문과 같은 클라이언트: 실제 AI 호출과 같은 결과
-def certificates(folder):
+def certificates(folder, host='127.0.0.1'):
     """시험용 인증 기관 하나와 그 기관이 127.0.0.1 에 서명한 서버 인증서 — (기관 인증서 파일, 서버 인증서 파일, 서버 키 파일).
     학교 · 회사 보안 장비가 바깥 HTTPS 를 다시 서명할 때 PC가 받는 인증서 자리다."""
     import ipaddress
@@ -120,12 +120,13 @@ def certificates(folder):
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'hyd test re-signing CA')])
     ca = build(ca_name, ca_name, ca_key.public_key(), ca_key, (x509.BasicConstraints(ca=True, path_length=0), True),
                (x509.KeyUsage(digital_signature=False, key_encipherment=False, key_cert_sign=True, crl_sign=True, **usage), True))
-    server = build(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, '127.0.0.1')]), ca_name, server_key.public_key(), ca_key,
+    server = build(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)]), ca_name, server_key.public_key(), ca_key,
                    (x509.BasicConstraints(ca=False, path_length=None), True),
                    (x509.KeyUsage(digital_signature=True, key_encipherment=False, key_cert_sign=False, crl_sign=False, **usage), True),
                    (x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False),
                    (x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), False),
-                   (x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address('127.0.0.1'))]), False))
+                   (x509.SubjectAlternativeName([x509.DNSName(host)] if not host.replace('.', '').isdigit()
+                                                else [x509.IPAddress(ipaddress.ip_address(host))]), False))
     paths = folder / 'ca.pem', folder / 'server.pem', folder / 'server.key'
     paths[0].write_bytes(ca.public_bytes(serialization.Encoding.PEM))
     paths[1].write_bytes(server.public_bytes(serialization.Encoding.PEM))
@@ -183,3 +184,93 @@ def test_강의_중계_확인은_관문과_같은_인증서를_믿어_실제_AI_
         said = REASONS['relay_untrusted'].text
         assert (code_of(real), real.headers['x-should-retry']) == ('relay_untrusted', 'false') and real.json()['error']['message'].endswith(said)
         assert out['code'] == 'relay_untrusted' and out['message'].startswith(said)
+
+
+# ---------------------------------------------------------------- 프록시로만 바깥에 나가는 망(학교 · 회사)
+PROXY_ENV = ('HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'all_proxy', 'no_proxy')
+
+
+class ConnectProxy:
+    """CONNECT 만 받는 작은 프록시 — 학교 · 회사망의 바깥 출입구 자리. 이름 풀이(hosts)는 프록시만 안다: PC 는 relay.test 를 풀 수 없고,
+    프록시를 거쳐야만 닿는다. 받은 터널(호스트:포트)을 남긴다."""
+
+    def __init__(self, hosts):
+        import socket
+        import socketserver
+        import threading
+        proxy, self.tunnels = self, []
+
+        def pipe(a, b):
+            try:
+                while chunk := a.recv(65536):
+                    b.sendall(chunk)
+            except OSError:
+                pass
+            finally:
+                for end in (a, b):
+                    try:
+                        end.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+
+        class Handler(socketserver.BaseRequestHandler):
+            def handle(self):
+                head = b''
+                while b'\r\n\r\n' not in head:
+                    chunk = self.request.recv(1)
+                    if not chunk:
+                        return
+                    head += chunk
+                method, target = head.decode('latin-1').split()[:2]
+                if method != 'CONNECT':
+                    self.request.sendall(b'HTTP/1.1 405 Method Not Allowed\r\n\r\n')
+                    return
+                host, port = target.rsplit(':', 1)
+                proxy.tunnels.append(target)
+                upstream = socket.create_connection((hosts.get(host, host), int(port)), timeout=10)
+                self.request.sendall(b'HTTP/1.1 200 Connection established\r\n\r\n')
+                back = threading.Thread(target=pipe, args=(upstream, self.request), daemon=True)
+                back.start()
+                pipe(self.request, upstream)
+                back.join(10)
+
+        self.server = socketserver.ThreadingTCPServer(('127.0.0.1', 0), Handler)
+        self.server.daemon_threads = True
+        self.url = f'http://127.0.0.1:{self.server.server_address[1]}'
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
+def test_프록시로만_바깥에_나가는_PC_에서도_관문은_표준_프록시_설정을_따라_강의_중계에_닿는다(tmp_path, monkeypatch):
+    """2026-12-11 전수 점검(남은일 「포털 개편이 남긴 물음」 ①): 관문의 클라이언트가 trust_env=False 로 프록시 설정까지 무시해, 바깥으로
+    프록시를 거쳐야만 나가는 학교 · 회사망 PC 에서는 실제 AI 호출이 모두 닿지 않았다. 강의 중계 확인과 관문은 한 클라이언트(relay_client)라
+    확인으로 잰다. 인증서는 여전히 관문이 믿는 묶음(certifi)만 — 환경 인증서는 위 시험이 잰다."""
+    import certifi
+    ca, cert, key = certificates(tmp_path, host='relay.test')
+    fake, proxy = FakeRelay(tls=(cert, key)), ConnectProxy({'relay.test': '127.0.0.1'})
+    try:
+        monkeypatch.setattr(certifi, 'where', lambda: ca)
+        for name in PROXY_ENV:
+            monkeypatch.delenv(name, raising=False)
+        url = f'https://relay.test:{fake.server.server_address[1]}'
+        ask = lambda: relay_probe.ask(url, KEY, 'coding', call=True, sleep=lambda s: None, timeout=5)   # noqa: E731
+        assert ask()['ok'] is False and not proxy.tunnels and not fake.requests, '프록시 없이는 이 PC 가 relay.test 에 닿을 수 없다'
+        monkeypatch.setenv('HTTPS_PROXY', proxy.url)
+        out = ask()
+        assert out['ok'] is True, out
+        assert proxy.tunnels == [f'relay.test:{fake.server.server_address[1]}']
+        assert [(r['method'], r['path'], r['headers'].get('x-api-key')) for r in fake.requests] == [('POST', '/v1/messages', KEY)]
+    finally:
+        fake.server.shutdown()
+        proxy.server.shutdown()
+
+
+def test_이_PC_안_중계는_프록시_설정이_있어도_프록시를_거치지_않는다(asked, monkeypatch):
+    """프록시를 따르게 한 뒤에도 loopback 중계(이 PC 안 — 시험 · 개발)는 바로 간다: 닿지 않는 프록시가 적혀 있어도 묻기가 된다."""
+    for name in PROXY_ENV:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv('HTTP_PROXY', 'http://127.0.0.1:9')
+    monkeypatch.setenv('HTTPS_PROXY', 'http://127.0.0.1:9')
+    monkeypatch.setenv('ALL_PROXY', 'http://127.0.0.1:9')
+    out = asked([(200, {'data': [{'id': 'coding'}]})])
+    assert out['ok'] is True, out
+
