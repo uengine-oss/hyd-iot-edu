@@ -20,7 +20,8 @@
 그래프 랩(graph-lab.zip) — 실제 랩 DB를 띄운다:
  1. python run.py가 받은 스키마(data/model/)를 밝히고, 빈 매핑 표로 load하면 넣지 않고 매핑 표가 비었다고 알린다.
  2. 강사 매핑 표로 load → 원자료에서 따로 센 수만큼 들어가고, 다시 load해도 늘지 않는다. 가이드의 Browser 쿼리(넣은 그래프 보기 단계)가 가이드가 말한 대로 나온다.
- 3. 강사 질문 쿼리로 ask → 물을 값마다 랩 DB의 답이 참값과 뜻이 같다.
+ 3. 강사 질문 쿼리로 ask → 물을 값마다 랩 DB의 답이 참값과 뜻이 같다. 학교 · 회사망 PC처럼 프록시만 걸리고 NO_PROXY가 없어도(가짜 프록시) db · load · ask가
+    프록시를 거치지 않고 랩 DB(127.0.0.1)에 닿고, 쿼리 보내기를 urlopen으로 되돌린 사본은 같은 조건에서 프록시로 새어 멈춘다(확인이 결함을 잡는다).
  4. 매핑을 망가뜨리면(구성 요소 식별자를 이름만으로 → 카디널리티 · 관계 줄의 식별자 꼴이 클래스와 다름 · 이을 대상 없음 · 필수 속성 줄 빠짐 · 없는 열)
     넣지 않고 까닭을 짚는다 — 랩 DB의 수는 그대로다.
  5. 매핑 한 줄을 바꾸면(한계 줄 빼기 → clear → load) 질문 4의 답이 따라 바뀐다.
@@ -35,7 +36,9 @@ python reference/session2_feature_trials.py <ontology-lab.zip | graph-lab.zip> [
 """
 from pathlib import Path
 import argparse
+import contextlib
 import csv
+import http.server
 import io
 import json
 import os
@@ -43,6 +46,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -126,6 +130,50 @@ class Book:
 
 def lines_with(output, *marks):
     return [line.strip() for line in output.splitlines() if any(m in line for m in marks)]
+
+
+PROXY_ENV = ('HTTP_PROXY', 'http_proxy', 'HTTPS_PROXY', 'https_proxy')
+NO_PROXY_ENV = ('NO_PROXY', 'no_proxy')
+
+
+@contextlib.contextmanager
+def proxied():
+    """학교 · 회사망 PC처럼 프록시만 걸리고 NO_PROXY는 없는 조건(2026-12-11 실측 — 파이썬은 이때 127.0.0.1 · localhost 요청까지 프록시로 보낸다).
+    가짜 프록시가 받은 요청을 적고 502로 답한다 → 그 목록. 학생 명령(command)은 부를 때의 os.environ을 물려받으므로 이 안에서 부른 명령이 이 조건으로 돈다."""
+    seen = []
+
+    class Proxy(http.server.BaseHTTPRequestHandler):
+        def answer(self):
+            seen.append(self.requestline)
+            self.send_response(502)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+        do_GET = do_POST = do_PUT = do_DELETE = do_CONNECT = answer
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Proxy)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    kept = {k: os.environ.get(k) for k in PROXY_ENV + NO_PROXY_ENV}
+    os.environ.update({k: f'http://127.0.0.1:{server.server_port}' for k in PROXY_ENV})
+    for k in NO_PROXY_ENV:
+        os.environ.pop(k, None)
+    try:
+        yield seen
+    finally:
+        for k, v in kept.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        server.shutdown()
+        server.server_close()
+
+
+def tried(folder, *args):
+    """학생 명령 하나 → (출력, 성공했나). 실패해도 시험을 멈추지 않고 그 화면을 돌려준다(프록시 확인 · 되돌린 사본이 쓴다)."""
+    try:
+        return run(folder, *args), True
+    except AssertionError as e:
+        return json.dumps(e.args[0], ensure_ascii=False)[-600:], False
 
 
 # ───────────── 설계 랩 ─────────────
@@ -476,6 +524,25 @@ def graph_steps(folder, book, addon):
     shown = asked.count('랩 DB가 돌려준 줄')
     book.check('3 ask → 물을 값마다 보이고, 랩 DB의 답이 참값과 같음', all(v['같음'] for v in result.values()) and len(result) == len(truth)
                and shown == sum(len(A.VALUES[n]) for n in A.numbers(practical)), {'보인 물을 값 수': shown, '질문': result})
+
+    # 학교 · 회사망 프록시 — 이 PC 안 랩 DB(127.0.0.1)로 가는 요청(db 준비 확인 · load · ask의 쿼리)은 프록시를 거치지 않아야 닿는다
+    with proxied() as seen:
+        steps = {args[1]: tried(folder, *args) for args in (('run.py', 'db', '--no-open'), ('run.py', 'load', '--no-open'), ('run.py', 'ask', '--no-open'))}
+    book.check('3 학교 · 회사망 프록시(HTTP_PROXY, NO_PROXY 없음)에서도 db · load · ask가 프록시를 거치지 않고 랩 DB에 닿음',
+               all(ok for _, ok in steps.values()) and not seen and counts(folder) == first and steps['ask'][0].count('랩 DB가 돌려준 줄') == shown,
+               {'프록시가 받은 요청': seen[:3], **{k: lines_with(out, '늘어난 것', '랩 DB')[:2] if ok else out for k, (out, ok) in steps.items()}})
+    # 고침을 일부러 되돌린 사본(쿼리 보내기가 프록시 설정을 따르는 urlopen) — 같은 조건에서 프록시로 새어 멈춰야 이 확인이 결함을 잡는다는 뜻이다
+    reverted = folder.with_name(folder.name + '-urlopen')
+    shutil.copytree(folder, reverted, ignore=shutil.ignore_patterns('__pycache__', 'output'))
+    code = (reverted / 'app/utils/graphlab.py').read_text(encoding='utf-8')
+    good = 'with local_db.open_url(request, timeout=120) as response:'
+    assert code.count(good) == 1, 'graphlab.send의 open_url 자리를 찾지 못함 — 되돌린 사본을 만들 수 없다'
+    (reverted / 'app/utils/graphlab.py').write_text(code.replace(good, 'with urllib.request.urlopen(request, timeout=120) as response:'), encoding='utf-8', newline='\n')
+    with proxied() as leaked:
+        out, ok = tried(reverted, 'run.py', 'ask', '--no-open')
+    shutil.rmtree(reverted)      # 같은 랩 DB를 가리키는 사본이라 컨테이너는 그대로 둔다(끝에 graph가 지운다)
+    book.check('3 되돌린 사본(send가 urlopen)은 같은 프록시 조건에서 프록시로 새어 멈춤 — 위 확인이 결함을 잡음', not ok and leaked and '랩 DB에 닿지 못했어요' in out,
+               {'프록시가 받은 요청': leaked[:2], '화면': out[-300:]})
 
     mapping = answer['mapping.csv']
     by_name = {'Component.id': 'Component.id,components.csv,구성요소,\n', 'HAS_COMPONENT': 'HAS_COMPONENT,components.csv,설비코드 → 구성요소,\n',

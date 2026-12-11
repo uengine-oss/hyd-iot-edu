@@ -37,6 +37,8 @@ from lab_package import ROOT, pack, entry, register, student_files, write_zip
 from project_layout import write_metadata, errors, AI_RULES, DB_RULE
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / 'reference'))
+from session2_project_trials import STUDENT  # noqa: E402 — 학생 조건은 한 곳(2회차 강사 참조 시험)이 정한다
 REF = HERE / 'reference/session3_docs'
 VERSION = '2026-11-23-envkey'   # .env.example에 접속 주소 · 모델 이름을 채우고 키만 비움(안내도 「받은 키 한 줄」). 그 앞: 2026-11-17-decider2 독립 검토 고칠목록(가이드 · AGENTS · 기록 틀 문장, 요령 까닭은 lab_frame 한 곳). 그 앞: 2026-11-17-decider 학생은 AI로 파악하고 추천안을 따져 결정(코딩랩 K-3)
 WORK = ROOT / '작업/검사/session4-projects'
@@ -70,6 +72,7 @@ NAMES = {   # 이름만(경로 앞머리 없이)
     '.적재_문서.json': '.loaded_docs.json', '추가전_내보내기.json': 'export_before_add.json', '랩_연결.json': '.lab_connection.json',
     '조건표.csv': 'conditions.csv', '조치검토결과.json': 'action_review.json', '조치검토결과.md': 'action_review.md', '_검토.json': '_review.json',
     '폴더_표지.txt': '.folder_mark', '.보기_이전.json': '.previous.json', '보기.html': 'result.html', '입출력_계약.md': 'data/contract.md', '입출력_계약': 'data/contract',
+    '스키마_추가.csv': 'schema_additions.csv',   # 공용 lab_cypher가 2회차 v59 랩 몫으로 읽는 빈 틀(그 파일이 있는 랩만) — 이 랩들에는 없지만 실린 코드의 이름도 영어로
     '모델/graph.json': 'model/graph.json', '모델/schema.json': 'model/schema.json', **DOCS,
     '남은 질문': '추가 자료가 필요한 질문', '현재 값': '현재값', '조회문': '쿼리'}   # 장부 이름(사실표 「같은 말 · 같은 값」) — 「남은 질문」 · 「조회문」은 쓰지 않을 말
 OUTPUT_FILES = ['trial_chunk.json', 'selected_task.json', '.folder_mark', 'remaining_questions.json', 'knowledge_export.json', 'work_card_', '.loaded_docs.json',
@@ -93,7 +96,7 @@ CODE = [("    path = RESULT / name\n", "    path = HERE / 'app/features' / name\
         ('import llm_client as L', 'from app.utils import llm_client as L'), ('    import llm_client\n', '    from app.utils import llm_client\n'),
         ('    import lab_cypher, subprocess, sys\n', '    from app.utils import cypher as lab_cypher\n    import subprocess, sys\n'),
         ('    import lab_cypher\n', '    from app.utils import cypher as lab_cypher\n'),
-        ("[sys.executable, str(HERE / 'check.py')]", "[sys.executable, '-m', 'app.utils.check']"),
+        ("[sys.executable, str(HERE / 'check.py')]", "[sys.executable, '-X', 'utf8', '-m', 'app.utils.check']"),   # 자식 파이썬도 UTF-8로(코딩랩 「함정」)
         ('Path(__file__).resolve().parent\n', 'Path(__file__).resolve().parents[2]\n')]
 
 
@@ -262,9 +265,20 @@ CHECK_TEXT = [('app/features/의 Cypher 파일', 'output/의 Cypher 파일'), ('
               ('적재 파일을 아직 실행하지 않았습니다.', 'python run.py load를 아직 실행하지 않았습니다.'), ('(python -m app.utils.cypher export output/knowledge_export.json)', '(python run.py export)')]
 
 
+def utf8_out(text, name):
+    """학생 · Codex가 따로 칠 수 있는 제공 파일(check.py — python -m app.utils.check)의 출력을 늘 UTF-8로. 한국어 Windows에서 Codex가 대신 실행하면
+    파이썬이 cp949로 써서 「—」에서 멈춘다(코딩랩 「함정」). sys를 import한 뒤의 HERE 줄 바로 앞에 lab_frame.UTF8_OUT을 넣는다.
+    공용 파일(cypher.py · llm_client.py)은 제 __main__에서 스스로 맞추므로 여기서 넣지 않는다."""
+    head = '\nHERE = Path(__file__).resolve().parents[2]\n'
+    at = text.find(head)
+    if text.count(head) != 1 or not re.search(r'^import [^\n]*\bsys\b', text[:at], re.M):
+        raise ValueError(f'{name}: 출력 글자표 줄(lab_frame.UTF8_OUT)을 넣을 자리 — sys를 import한 뒤의 HERE 줄 하나 — 를 찾지 못했습니다.')
+    return text[:at + 1] + F.UTF8_OUT + text[at + 1:]
+
+
 def checker_source(template, folder, provided):
     """옛 검사기 알고리즘을 그대로 — 경로만 옮기고, 항목 번호 · 단계 말을 구조 검사 말로 바꾼다. 제공 파일 해시 대조를 넣는다."""
-    text = convert(template, code=True)
+    text = utf8_out(convert(template, code=True), 'app/utils/check.py')
     text = re.sub(r"(print\(f?')\[(?:\d+|\{[^}\]]*\})\] ", r'\1', text)   # 출력 줄 머리의 항목 번호만(코드의 [0] 같은 색인은 그대로)
     text = text.replace("print('완료 아님 — 남은 것:')", "print('구조 확인 필요:')").replace("print('구조상 빠진 단계는 없습니다. ' + END)", "print('구조 검사 통과. ' + END)")
     for old, new in CHECK_TEXT:
@@ -392,7 +406,7 @@ def other_twice(previous):
 
 def check(previous):
     import subprocess, sys
-    run = subprocess.run([sys.executable, '-m', 'app.utils.check'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=HERE)
+    run = subprocess.run([sys.executable, '-X', 'utf8', '-m', 'app.utils.check'], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=HERE)
     return [R.note('python run.py check 출력(종료 코드 ' + str(run.returncode) + ')\\n' + run.stdout.strip())]
 '''}
 
@@ -408,6 +422,7 @@ from app.utils import results__LLM_IMPORT__
 from app.utils import actions
 from app.ui.render import page
 
+''' + F.UTF8_OUT + '''
 ROOT = Path(__file__).resolve().parent__LLM_SETUP__
 
 
@@ -541,7 +556,7 @@ def build_project(key, src, L, folder):
     if graph:
         write(folder / 'app/utils/graph.py', convert((HERE / 'doc_graph.py').read_text(encoding='utf-8'), code=True)
               .replace('는 data/reviews에 없는 짝', '는 읽은 검토 결과(app/features/my_inputs/reviews가 있으면 그것, 없으면 data/reviews)에 없는 짝'))
-        write(folder / 'app/utils/cypher.py', convert((HERE / 'lab_cypher.py').read_text(encoding='utf-8'), code=True))
+        write(folder / 'app/utils/cypher.py', convert((HERE / 'lab_cypher.py').read_text(encoding='utf-8'), code=True))   # 직접 실행 출력은 공용 파일이 제 __main__에서 UTF-8로
         write(folder / 'app/utils/db.py', GP.db_source().replace('새 DB는 비어 있으니, 저장해 둔 적재 · 수정 파일을 같은 순서로 다시 실행하세요.', '설비 모델 · 조치 기준은 이어서 다시 올립니다.')
               .replace("print('새로 만든 랩 DB라 비어 있습니다. 적재부터 다시 실행하세요.')", "print('새로 만든 랩 DB라 빈 틀대로 올린 적재가 없습니다. 이어서 python run.py load → python run.py other를 실행합니다.')"))
         commands = GRAPH_COMMANDS[practical]
@@ -563,8 +578,14 @@ def build_project(key, src, L, folder):
     write(folder / 'app/utils/check.py', checker_source(check_template, folder, provided))
     title = L['title']
     write_metadata(folder, title, PURPOSE[key], command='python run.py db' if practical and graph else 'python run.py', extra_rules=rules_for(key))
+    bare = []
     for p in sorted(folder.rglob('*.py')):   # 옮긴 코드가 파이썬으로 읽히는지(실행 전에 파일:줄로 멈춘다)
-        compile(p.read_text(encoding='utf-8'), str(p), 'exec')
+        text = p.read_text(encoding='utf-8')
+        compile(text, str(p), 'exec')
+        bare += [f'{p.relative_to(folder).as_posix()}:{n}' for n, line in enumerate(text.splitlines(), 1)
+                 if '[sys.executable,' in line and "'-X', 'utf8'" not in line]
+    if bare:   # 자식 파이썬은 UTF-8 모드로 — 틀마다 따로 쓰여 하나만 고치면 다른 틀이 남는다(2026-12-12 그래프 랩 check)
+        raise RuntimeError(f'{folder.name}: 자식 파이썬을 -X utf8 없이 띄움 — ' + ', '.join(bare))
     bad = residue(folder)
     if bad:
         raise RuntimeError(f'{folder.name}: 옛 경로 · 이름이 남음\n- ' + '\n- '.join(bad[:40]))
@@ -982,9 +1003,23 @@ def validate(key, folder, L, steps):
 
 
 # ───────────── 학생용 완성본(시작 ZIP 밖, 모델을 새로 부르지 않음) ─────────────
+ENCODING_TROUBLE = ('UnicodeEncodeError', 'UnicodeDecodeError', 'EncodingWarning', '�')
+
+
 def run(folder, *args, ok=True, timeout=1800):
-    env = dict(os.environ, PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
-    r = subprocess.run([sys.executable, *args], cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=timeout)
+    """랩 명령 하나를 학생 조건(reference/session2_project_trials.STUDENT — UTF-8 모드 꺼짐 · cp949 파이프, 코딩랩 「함정」)으로 돌린다.
+    완성본을 짓는 실행과 강사 참조 시험(reference/session4_project_trials)이 모두 이 함수를 거친다. 출력이 UTF-8이 아니거나 글자표 오류 · 글자표를 적지 않은
+    입출력(EncodingWarning)이 보이면 종료 코드와 상관없이 멈춘다 — 이 PC의 PYTHONUTF8=1로 돌리면 가려져, 학생 PC에서 Codex가 대신 실행할 때야 드러났다."""
+    r = subprocess.run([sys.executable, *args], cwd=folder, capture_output=True, env=os.environ | STUDENT, timeout=timeout)
+    command = 'python ' + ' '.join(args)
+    try:
+        r = subprocess.CompletedProcess(r.args, r.returncode, r.stdout.decode('utf-8'), r.stderr.decode('utf-8'))
+    except UnicodeDecodeError as e:
+        raise RuntimeError(f'{folder.name}: {command} — 출력이 UTF-8이 아닙니다({e}): 학생 PC에서 Codex가 대신 실행하면 한글이 깨지거나 멈춥니다(글자표)\n'
+                           + (r.stdout + r.stderr)[-1500:].decode('cp949', 'replace'))
+    trouble = next((m for m in ENCODING_TROUBLE if m in r.stdout + r.stderr), None)
+    if trouble:
+        raise RuntimeError(f'{folder.name}: {command} — 학생 조건에서 글자표 문제({trouble!r})\n{(r.stdout + r.stderr)[-2500:]}')
     if ok and r.returncode:
         raise RuntimeError(f'{folder.name}: {" ".join(args)} 종료 코드 {r.returncode}\n{r.stdout[-3000:]}\n{r.stderr[-2000:]}')
     return r

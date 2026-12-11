@@ -102,7 +102,7 @@ def send(url, query, params):
     body = json.dumps({'statements': [{'statement': query, 'parameters': params, 'includeStats': True}]}).encode()
     request = urllib.request.Request(url, body, {'Content-Type': 'application/json', 'Accept': 'application/json'})
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with local_db.open_url(request, timeout=120) as response:      # 랩 DB는 이 PC 안 — 학교 · 회사망 프록시를 거치지 않는다(db.py의 open_url)
             data = json.loads(response.read())
     except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
         raise Off(f'랩 DB에 닿지 못했어요({e}) — python run.py db로 다시 준비합니다.')

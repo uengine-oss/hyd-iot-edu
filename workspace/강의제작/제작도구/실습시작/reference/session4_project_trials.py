@@ -8,6 +8,8 @@
    같은 적재를 다시 해도 수가 같음, 검사기에서 기록 칸 말고 남은 것 0, 옛 구조 갈래의 내보내기(갈래/그래프_*/지식_내보내기.json)와 경로만 다르고 같은지.
 3. 검사기 고의 손상 — 학생용 완성본(기본 갈래)을 풀어 손상 하나씩: `python run.py check`가 종료 코드 1과 그 손상의 글을 낸다.
 4. 받은 시작 ZIP을 새 폴더에 풀어 `python run.py --no-open`이 오류 없이 결과 화면을 쓴다.
+5. 글자표 자가시험 — 출력 글자표 고침(run.py · check.py의 UTF8_OUT, 구조 검사 자식 파이썬의 -X utf8)을 하나씩 되돌린 사본을 학생 조건 실행이 잡는다.
+모든 랩 명령은 학생 조건(UTF-8 모드 꺼짐 · cp949 파이프 — 생성기의 run)으로 돌고, 출력이 UTF-8이 아니거나 글자표 오류가 보이면 불일치다(코딩랩 「함정」).
 사용: python session4_project_trials.py <--dest 부모 폴더> [--out <판정 JSON>] [--skip-graph]
 """
 from __future__ import annotations
@@ -15,7 +17,6 @@ from __future__ import annotations
 from pathlib import Path
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -38,9 +39,13 @@ def fail(msg):
     print('불일치: ' + msg)
 
 
-def run(folder, *args, ok=None):
-    env = dict(os.environ, PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
-    return subprocess.run([sys.executable, *args], cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=1800)
+def run(folder, *args):
+    """랩 명령 하나를 학생 조건으로(생성기의 run — 갈래 실행 S.act와 같은 조건). 글자표 문제는 불일치로 적고 종료 코드 -1로 돌려준다."""
+    try:
+        return S.run(folder, *args, ok=False)
+    except RuntimeError as e:
+        fail(str(e))
+        return subprocess.CompletedProcess(args, -1, str(e), '')
 
 
 def same_text(a, b):
@@ -217,6 +222,44 @@ def damage_trials(parent, tmp, keys):
     return out
 
 
+def student_condition_selftest(parent, tmp):
+    """자가시험 — 이 생성기가 넣는 출력 글자표 고침(run.py · check.py의 lab_frame.UTF8_OUT, 구조 검사 자식 파이썬의 -X utf8)을 하나씩 되돌린 사본을
+    학생 조건 실행(S.run)이 잡는가. 못 잡으면 위 갈래 실행이 학생 조건으로 돈 것이 아니다. 고친 그대로의 사본은 같은 명령에서 글자표 문제가 없어야 한다.
+    공용 파일(cypher.py · llm_client.py)의 직접 실행은 공용 배관 시험(reference/lab_plumbing_trials.py)이 본다."""
+    out, utf8 = [], S.F.UTF8_OUT
+    for key in sorted(S.LABS):
+        cases = [('run.py 출력', {'run.py': utf8}, ('run.py', '--no-open')),
+                 ('구조 검사를 띄우는 자식 파이썬', {'app/utils/actions.py': "'-X', 'utf8', ", 'app/utils/check.py': utf8}, ('run.py', 'check', '--no-open')),
+                 ('check.py 직접 실행', {'app/utils/check.py': utf8}, ('-m', 'app.utils.check'))]
+        for n, (name, pieces, args) in enumerate(cases, 1):
+            good = fresh_copy(starter(parent, key), tmp / f'utf8-{key}-{n}-good' / S.LABS[key]['name'])
+            broken = fresh_copy(starter(parent, key), tmp / f'utf8-{key}-{n}' / S.LABS[key]['name'])
+            missing = []
+            for rel, piece in pieces.items():
+                text = (broken / rel).read_text(encoding='utf-8')
+                if piece not in text:
+                    missing.append(rel)
+                (broken / rel).write_text(text.replace(piece, ''), encoding='utf-8', newline='\n')
+            if missing:
+                fail(f'{key} 「{name}」: 되돌릴 고침을 찾지 못함 {missing}')
+                continue
+            try:
+                S.run(good, *args, ok=False)
+                good_ok = True
+            except RuntimeError as e:
+                good_ok = False
+                fail(f'{key} 「{name}」: 고친 그대로의 사본이 학생 조건에서 글자표 문제 — {e}')
+            try:
+                S.run(broken, *args, ok=False)
+                caught = ''
+            except RuntimeError as e:
+                caught = str(e).split('\n', 1)[0]
+            if '글자표' not in caught:
+                fail(f'{key} 「{name}」: 되돌린 글자표 결함을 학생 조건 실행이 잡지 못함 {caught!r}')
+            out.append({'lab': key, 'revert': name, 'good_ok': good_ok, 'caught': caught[-160:]})
+    return out
+
+
 def starter_zips(parent, tmp):
     out = []
     for key in sorted(S.LABS):
@@ -249,13 +292,16 @@ def main(argv=None):
                   'extract_branches': extract_branches(parent, tmp),
                   'graph_branches': [] if a.skip_graph else graph_branches(parent, tmp),
                   'damage': damage_trials(parent, tmp, [k for k in sorted(S.LABS) if not (a.skip_graph and S.LABS[k]['kind'] == 'graph')]),
-                  'starter_zips': starter_zips(parent, tmp)}
+                  'starter_zips': starter_zips(parent, tmp),
+                  'student_condition_selftest': student_condition_selftest(parent, tmp)}
     result['mismatches'] = BAD
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(json.dumps(result, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     dmg = [d for d in result['damage'] if 'damage' in d and d['damage'] != '(되돌린 뒤)']
-    print(f'추출 갈래 {len(result["extract_branches"])} · 그래프 갈래 {sum(1 for r in result["graph_branches"] if "nodes" in r)} · 고의 손상 {sum(d["caught"] for d in dmg)}/{len(dmg)} 잡음 · 시작 ZIP {len(result["starter_zips"])}')
+    selftest = result['student_condition_selftest']
+    print(f'추출 갈래 {len(result["extract_branches"])} · 그래프 갈래 {sum(1 for r in result["graph_branches"] if "nodes" in r)} · 고의 손상 {sum(d["caught"] for d in dmg)}/{len(dmg)} 잡음 · 시작 ZIP {len(result["starter_zips"])}'
+          f' · 글자표 되돌린 사본 {sum("글자표" in s["caught"] for s in selftest)}/{len(selftest)} 잡음')
     print('불일치 0' if not BAD else f'불일치 {len(BAD)}')
     return 1 if BAD else 0
 
