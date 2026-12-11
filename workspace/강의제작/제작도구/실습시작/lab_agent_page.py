@@ -459,7 +459,7 @@ def page(traces, setup, conf, expected, notes):
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD
             + f'<title>에이전트 실행 결과</title><style>{CSS}</style></head><body><main><h1>에이전트 실행 결과</h1><p class="sub">{sub}</p>'
             + stops + lead(traces, notes)
-            + f'<h2>결론과 답안지</h2>{finals}'
+            + f'<h2>{"결론과 답안지" if any(from_file(t) or t["alarm"].get("expected") for t in traces) else "결론"}</h2>{finals}'
             + '<h2>걸음 줄 — 걸음마다 요청한 도구 호출</h2><p class="note">에이전트 루프의 한 걸음은 모델을 한 번 부르고, 모델이 요청한 도구를 실행한 것입니다. '
               f'걸음마다 부른 도구와 그 도구에 넣은 값이 보입니다.</p>{steps_grid(traces)}'
             + '<h2>실행 기록<button class="all" type="button">모두 펼치기</button></h2><p class="note">걸음마다 모델에게 보낸 것과 받은 것, 도구가 돌려준 결과입니다.</p>'

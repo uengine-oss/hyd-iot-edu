@@ -1,7 +1,7 @@
 """스킬 자리 — 에이전트가 일하는 방법을 스킬로 꺼내 쓰게 하는 배관(미리 만들어 둔 코드, 고치지 않는다). run.py가 lab_agent.main(extensions=[skills])로 넘긴다.
 
-스킬은 한 가지 일을 하는 방법을 적어 둔 폴더 하나다. 이 랩의 스킬 자리는 app/features/skills/(사용자와 함께 채우는 app/features 안)이고, 이 랩의 에이전트들(app/features의 에이전트 ·
-정비팀 에이전트)이 모두 같은 자리를 읽는다. 폴더 하나에 스킬 하나:
+스킬은 한 가지 일을 하는 방법을 적어 둔 폴더 하나다. 이 랩의 스킬 자리는 app/features/skills/(사용자와 함께 채우는 app/features 안)이고, 이 랩의 에이전트가
+여럿이면(run.py의 agents) 모두 같은 자리를 읽는다. 폴더 하나에 스킬 하나:
 
     app/features/skills/<스킬 이름>/SKILL.md            맨 위(--- 줄 사이)에 name · description, 그 아래 본문(그 일의 방법)
     app/features/skills/<스킬 이름>/result_fields.json  (있으면) 그 일의 결과의 형식 — {"이름": "거기에 적는 것 한 줄"}(_로 시작하는 이름은 메모)
@@ -21,7 +21,9 @@
        본문 뒤에 붙여 함께 준다. 펼친 걸음은 실행 기록과 결과 화면에 남는다.
     3. 본문이 딸린 파일을 가리키면 모델이 같은 도구(file에 파일 이름)로 읽는다. 딸린 파이썬 프로그램이 있으면 그것을 돌리는 도구(run_skill_script)가
        도구 목록에 함께 들어간다(프로그램이 하나도 없으면 목록에 없다). run.py가 RESULT_INPUT을 켠 랩에서는 그 도구에 input_from이 있어,
-       앞서 부른 도구가 돌려준 결과를 고치지 않고 프로그램의 표준 입력으로 넘긴다(모델이 표 · 숫자를 옮겨 적지 않게).
+       앞서 부른 도구가 돌려준 결과를 고치지 않고 프로그램의 표준 입력으로 넘긴다(모델이 표 · 숫자를 옮겨 적지 않게). 그 도구를 이번 일에서 서로 다른 값으로
+       여러 번 불렀으면(시트 둘을 읽은 것처럼) 어느 부름의 결과인지 input_match(그 부름에 넣은 값 하나)로 가려야 한다 — 가리지 않으면 고르지 않고
+       부름들을 보이며 되묻는다(엉뚱한 결과로 셈하지 않게).
     4. 다 하고 나면, 펼친 스킬 가운데 결과의 형식을 가진 마지막 스킬의 형식으로 결과를 담고 견준다(result.py가 있으면 그것으로 담는다).
 
 스킬 자리가 없거나 비었으면 이 배관은 아무것도 더하지 않는다. SKILL.md의 맨 위를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
@@ -42,7 +44,7 @@ HARNESS_FILES = (SKILL_FILE, FORMAT_FILE, RESULT_CODE)        # 배관이 읽는
 NAME_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 ORIGIN = '스킬 자리'
 SCRIPT_TIMEOUT_S = 60
-RESULT_INPUT = False         # True면 run_skill_script가 input_from(앞 도구의 결과를 고치지 않고 프로그램의 표준 입력으로)을 받는다 — 그 랩의 run.py가 켠다.
+RESULT_INPUT = False         # True면 run_skill_script가 input_from · input_match(앞 도구의 결과를 고치지 않고 프로그램의 표준 입력으로)를 받는다 — 그 랩의 run.py가 켠다.
                              # 끈 랩은 도구 설명이 그대로라, 그 설명으로 받아 둔 답 기록(완성본)의 열쇠가 바뀌지 않는다
 _SKILLS = None               # start()가 읽은 스킬 {이름: {...}}
 
@@ -178,15 +180,16 @@ def open_skill(name: str, file: str | None = None) -> str:
     return text
 
 
-def run_skill_script(name: str, script: str, args: list[str] | None = None, input_from: str | None = None) -> dict:
+def run_skill_script(name: str, script: str, args: list[str] | None = None, input_from: str | None = None, input_match: str | None = None) -> dict:
     """스킬 폴더에 든 파이썬 프로그램 하나를 돌려, 끝 코드와 출력을 돌려준다. 스킬 본문이 그 프로그램을 돌려 결과를 쓰라고 적은 계산에 쓴다.
 
     Args:
         name: 그 프로그램이 든 스킬의 이름.
         script: 스킬 폴더 안 프로그램 파일 이름(예: scripts/calc.py).
         args: 프로그램에 넘길 값들(명령줄에 띄어 쓰는 차례대로). 없으면 비운다.
-        input_from: 이번 일에서 앞서 부른 도구의 이름. 그 도구가 마지막으로 돌려준 결과를 고치지 않고 그대로 프로그램의 표준 입력으로 넘긴다
+        input_from: 이번 일에서 앞서 부른 도구의 이름. 그 도구가 돌려준 결과를 고치지 않고 그대로 프로그램의 표준 입력으로 넘긴다
             (표 · 숫자를 옮겨 적지 않고 프로그램이 직접 읽게). 넘길 것이 없으면 비운다.
+        input_match: input_from의 도구를 이번 일에서 서로 다른 값으로 여러 번 불렀을 때, 넘길 결과를 낸 부름에 넣은 값 하나(예: 시트 id). 한 번만 불렀으면 비운다.
     """
     found = skills()
     if name not in found:
@@ -199,6 +202,16 @@ def run_skill_script(name: str, script: str, args: list[str] | None = None, inpu
         runs = [r for st in (A.RUNNING or {}).get('steps', []) for r in st.get('tool_runs', []) if r['tool'] == input_from and r['status'] == 'ok']
         if not runs:
             return {'error': f'이번 일에서 {input_from} 도구가 돌려준 결과가 아직 없습니다 — 그 도구를 먼저 부르고, input_from에는 그 도구 이름을 그대로 넣습니다.'}
+        shown = lambda r: json.dumps(r['arguments'], ensure_ascii=False)
+        if input_match:
+            picked = [r for r in runs if str(input_match) in shown(r)]
+            if not picked:
+                return {'error': f'이번 일에서 {input_from}에 「{input_match}」를 넣어 부른 결과가 없습니다 — 부른 값: ' + ' / '.join(dict.fromkeys(shown(r) for r in runs))}
+            runs = picked
+        calls = list(dict.fromkeys(shown(r) for r in runs))
+        if len(calls) > 1:                           # 다른 값으로 여러 번 불렀다 — 마지막 것을 고르면 엉뚱한 결과로 셈할 수 있으니 고르지 않고 되묻는다
+            return {'error': f'이번 일에서 {input_from}{A.josa(input_from, "을를")} 서로 다른 값으로 {len(calls)}번 불렀습니다 — 어느 부름의 결과를 넘길지 '
+                             f'input_match에 그 부름에 넣은 값 하나를 적습니다. 부른 값: ' + ' / '.join(f'{i}) {c}' for i, c in enumerate(calls, 1))}
         value = runs[-1]['result']
         stdin = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
     command = [sys.executable, '-X', 'utf8', str(A.ROOT / s['folder'] / script), *[str(x) for x in (args or [])]]
@@ -222,7 +235,8 @@ def tools():
     if any(scripts(s) for s in found.values()):
         spec = A.describe(run_skill_script)
         if not RESULT_INPUT:                         # 끈 랩은 input_from 없는 도구 설명 그대로(RESULT_INPUT 옆 설명)
-            del spec['function']['parameters']['properties']['input_from']
+            for key in ('input_from', 'input_match'):
+                del spec['function']['parameters']['properties'][key]
         out.append((run_skill_script, spec, ORIGIN))
     return out
 

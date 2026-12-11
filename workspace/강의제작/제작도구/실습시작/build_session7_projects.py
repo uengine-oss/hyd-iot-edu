@@ -52,10 +52,10 @@ REPORT_DIR = 'app/features/' + D.REPORT_AGENT
 SKILLS = 'app/features/skills'
 
 # 규칙 파일의 랩별 줄 — 근거: Codex의 실행 환경(Windows 샌드박스)은 밖의 서버에 닿지 못한다(2026-12-08 수업 중계 /v1/models 연결 거부 — project_layout.model_rule).
-# 노션 · 구글 서버도 같은 밖의 서버이고, 로그인은 브라우저 허가 화면을 사람이 눌러야 하며, 대화와 사람 승인(y/N)은 사람이 터미널에서 친다.
+# 노션 · 구글 서버도 같은 밖의 서버이고, 로그인은 브라우저 동의 화면에서 사람이 동의해야 하며, 대화와 사람 승인(y/N)은 사람이 터미널에서 친다.
 NET_RULE = ('- 노션 · 구글에 닿는 명령(`python run.py check` · `login` · `setup` · `server-tools` · `call` · `tools`{more})과 LLM을 부르는 대화(`python run.py chat`)는 '
             '사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 `output/`의 결과로 확인한다. AI의 실행 환경에서는 그 서버들과 LLM에 닿지 못하고, '
-            '로그인 허가와 대화 중 승인은 사람이 한다.')
+            '로그인 동의와 대화 중 승인은 사람이 한다.')
 PIPES = {'app/utils/lab_agent.py': 'lab_agent.py', 'app/ui/agent_page.py': 'lab_agent_page.py', 'app/ui/theme.py': 'lab_theme.py',
          'app/utils/skills.py': 'lab_skills.py', 'app/utils/mcp_client.py': 'lab_mcp.py', 'app/utils/oauth.py': 'lab_oauth.py',
          'app/utils/personal.py': 'lab_personal.py'}
@@ -93,6 +93,7 @@ def build_quiz(folder):
     write(folder / QUIZ_DIR / 'instructions.md', D.QUIZ_INSTRUCTIONS_BLANK)
     write(folder / QUIZ_DIR / 'agent.json', D.QUIZ_SETTINGS)
     write(folder / D.SETUP_FILE, D.setup_json('quiz'))
+    write(folder / D.KEYLESS_CARD, D.KEYLESS_CARD_JSON)
     return folder
 
 
@@ -119,6 +120,8 @@ def build_report(folder):
     write(folder / D.REPORT_FORM_FILE, D.REPORT_FORM)
     write(folder / D.SETUP_FILE, D.setup_json('report'))
     write(folder / D.PRACTICE_FILE, D.PRACTICE_PAGES)
+    write(folder / D.KEYLESS_REPORT, D.KEYLESS_REPORT_MD)
+    write(folder / D.KEYLESS_DRAFT, D.KEYLESS_DRAFT_JSON)
     if (folder / CLIENT_FILE).exists():
         raise ValueError(f'{CLIENT_FILE}가 랩 폴더에 있습니다 — 구글 앱 신분증은 배포 ZIP에만 넣습니다.')
     return folder
@@ -145,7 +148,7 @@ LABS = {
     'quiz': dict(name='quiz-agent-lab', id='integrated-07-quiz-agent', source='session7_quiz', build=build_quiz, reference=quiz_reference,
                  title='내 학습노트로 나를 시험하는 퀴즈 에이전트 만들기',
                  rules=NET_RULE.format(more=''),
-                 commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'tools', 'chat', 'pending', 'approve', 'edit', 'reject'}),
+                 commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'tools', 'chat'}),
     'report': dict(name='report-agent-lab', id='integrated-07-report-agent', source='session7_report', build=build_report, reference=report_reference,
                    title='구글 시트와 노션을 읽어 구글 독스에 보고서를 쓰는 에이전트 만들기 · 지메일을 더 이어 팀장에게 보낼 메일 초안까지',
                    rules=NET_RULE.format(more=' · `upload`'),

@@ -20,6 +20,8 @@
     --no-open                                   결과 화면을 브라우저로 열지 않는다
 
 읽는 파일(랩 폴더 기준 — 다른 자리에서 쓰려면 configure())
+    에이전트를 여럿 둔 랩(run.py의 agents)에서 --agent로 고른 에이전트는 아래 app/features/의 지시 · 설정 · 도구 · 결과의 형식 파일을 그 에이전트 폴더
+    (app/features/<에이전트>/)에서 읽는다. 경보 파일(data/alarms.csv)과 agent 명령 · 답안지는 경보를 맡기는 랩에만 있다(대화만 쓰는 랩은 main(alarms=False)).
     .env                        OPENAI_BASE_URL · LLM_API_KEY · LLM_MODEL. 키는 화면 · 터미널 · 실행 기록 어디에도 남기지 않는다.
     data/alarms.csv             한 줄 = 에이전트에게 맡길 경보 한 건. 첫 줄은 열 이름이고 alarm_id(번호) 열이 있어야 한다. 한 줄의 모든 열이
                                 「- 열 이름: 값」으로 사용자 메시지에 들어간다. --asset/--at 실행은 alarm_id · asset · time 세 열만 채워 보낸다.
@@ -40,7 +42,7 @@
     app/features/instructions.md
                                 지시 — 걸음마다 시스템 메시지로 보낸다(<!-- --> 주석은 빼고 보낸다). 결과의 형식(result_fields.json)이 있으면
                                 그 이름과 한 줄 설명을 「## 결과의 형식」으로 지시 뒤에 붙여 보낸다(모델은 파일을 읽지 못한다).
-    app/features/agent.json     설정 — {"max_turns": 10}. max_turns(걸음 한도) = 한 경보에서 모델을 부르는 횟수의 한도(종료 조건 가운데 「한도에 닿았을 때」).
+    app/features/agent.json     설정 — {"max_turns": 10}. max_turns(걸음 한도) = 한 일(경보 하나 · 대화의 말 하나)에서 모델을 부르는 횟수의 한도(종료 조건 가운데 「한도에 닿았을 때」).
                                 한 걸음 = 모델 한 번 + 그 답에서 요청한 도구 실행. _로 시작하는 이름은 사람이 읽는 메모로 본다.
     app/features/expected.csv   (있으면) 답안지 — 첫 열이 경보 번호이고, 나머지 열을 결과 화면에서 결론 옆에 나란히 보인다. # 줄은 건너뛴다.
     app/features/result.py      (있으면) 결과를 정해 둔 형식에 담는 학생 코드 — make_result(answer, tool_runs)가 {이름: 값}을 돌려준다.
@@ -510,7 +512,7 @@ def load_settings():
     value = read_settings()
     turns = value.get('max_turns')
     if turns is None:
-        raise Stop(f'{FILES["settings"]}의 max_turns(걸음 한도 — 한 경보에서 모델을 부르는 횟수의 한도)가 아직 비어 있습니다.')
+        raise Stop(f'{FILES["settings"]}의 max_turns(걸음 한도 — 한 일에서 모델을 부르는 횟수의 한도)가 아직 비어 있습니다.')
     if not isinstance(turns, int) or isinstance(turns, bool) or not 1 <= turns <= MAX_TURNS_LIMIT:
         raise Stop(f'{FILES["settings"]}의 max_turns는 1부터 {MAX_TURNS_LIMIT}까지의 정수여야 합니다(지금 {turns!r}).')
     return turns
@@ -838,7 +840,7 @@ def run_agent(alarm, setup, conf):
         trace['final_answer'] = trace['steps'][-1]['received']['text'] or ''
         return finish(trace, 'answered', f'모델이 도구 요청 없이 답해 끝났습니다(걸음 {len(trace["steps"])}).')
     return finish(trace, 'max_turns', f'걸음 한도 {setup["max_turns"]}에 닿아 멈췄습니다 — 마지막 걸음에서 요청한 도구는 실행했지만 '
-                                      '그 결과를 모델에게 다시 보내지 않아 마지막 답이 없습니다.')
+                                      '그 결과를 모델에게 다시 보내지 않아 마지막 답이 없습니다. ' + more_turns())
 
 
 def run_turn(trace, messages, setup, conf, state):
@@ -1342,7 +1344,7 @@ def command_chat(args):
             break
         if not answered:
             finish(trace, 'max_turns', f'말 {len(said)}에서 걸음 한도 {setup["max_turns"]}에 닿아 대화를 멈췄습니다 — 마지막 걸음에서 요청한 도구는 실행했지만 '
-                                       '그 결과를 모델에게 다시 보내지 않아 그 말의 답이 없습니다.')
+                                       '그 결과를 모델에게 다시 보내지 않아 그 말의 답이 없습니다. ' + more_turns())
             say('  ' + trace['stopped']['text'])
             break
         text = trace['steps'][-1]['received']['text'] or ''
@@ -1371,6 +1373,11 @@ def command_chat(args):
     write_json(ROOT / 'output/trace' / f'{run_name}.json', trace)
     write_page([trace], setup, conf, expected, notes, args)
     return failed.code if failed else 0
+
+
+def more_turns():
+    """걸음 한도에 닿았을 때 고칠 자리 — 그 에이전트 설정 파일과 칸 이름."""
+    return f'더 돌게 하려면 {FILES["settings"]}의 max_turns(걸음 한도)를 늘립니다(1~{MAX_TURNS_LIMIT}) — 같은 걸음을 되풀이했다면 지시 · 스킬부터 봅니다.'
 
 
 def choose_agent(name):

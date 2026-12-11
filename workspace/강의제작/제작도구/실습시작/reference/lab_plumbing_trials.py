@@ -5,6 +5,10 @@
   8    call의 이름=@파일 — 목록 · 객체 값을 파일에서 읽는다, 없는 파일 · 랩 폴더 밖은 멈춘다(lab_mcp.value_of)
   9    키가 없어도 tools는 로그인 서버에 실제로 이어 도구 목록을 받는다(lab_mcp.start)
   10   자기 도구 파일 없이 확장의 도구만 쓰는 에이전트의 빈 도구 목록 안내 · 경보 파일이 없는 대화 랩(main(alarms=False))의 명령 목록(lab_agent)
+  11   input_from의 도구를 서로 다른 값으로 여러 번 불렀으면 고르지 않고 되묻고, input_match로 가린 부름의 결과를 넘긴다(lab_skills.run_skill_script)
+  12   call의 @<파일>(이름 없이) — 넣을 값 전체를 파일에서, _ 메모 칸은 넘기지 않고 이름=값이 덮는다 · 서버 없이 call만 치면 이 설정의 서버 이름을 알림(lab_mcp)
+  13   걸음 한도에 닿으면 고칠 자리(설정 파일의 max_turns)를 알림 · 답안지가 없는 대화의 결과 화면 제목은 「결론」(lab_agent · lab_agent_page)
+  14   로그인 서버가 범위 모자람(403 insufficient scopes)으로 받지 않으면 영어 그대로가 아니라 「로그인 범위에 이 서버의 범위가 없습니다 — 다시 로그인」(lab_mcp)
 그다음 6~10의 고침을 하나씩 일부러 되돌린 사본(MUTANTS)으로 같은 차례를 돌려, 노린 칸이 실패하는지(잡히는지) 본다.
 
 5 · 6회차가 그대로인지는 이 시험이 아니라 그 회차의 배관 시험(session5_completed_trials · session6_*_trials)이 본다. 여기서는 그 둘이 기대는 것 하나만 더 본다 —
@@ -123,6 +127,8 @@ class Mcp(BaseHTTPRequestHandler):
         msg = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         auth = self.headers.get('Authorization')
         self.server.seen.append((msg.get('method'), auth))
+        if auth == 'Bearer tok-narrow':           # 로그인은 했지만 이 서버의 범위가 없는 토큰(구글 지메일 — 실측 403)
+            return self.reply(403, {'error': {'code': 403, 'message': 'Request had insufficient authentication scopes.', 'status': 'PERMISSION_DENIED'}})
         if auth != 'Bearer ' + TOKENS['fresh']:
             return self.reply(401, {'error': 'unauthorized'})
         if 'id' not in msg:
@@ -297,6 +303,14 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
     check('8 없는 값 파일 — 그 자리를 대며 멈춤(서버를 부르지 않음)', code != 0 and 'data/none.json' in text and len(mcp2.args) == 1, text[-300:])
     code, text = run(typo, 'call', 'sheet', 'read_sheet', 'rows=@../outside.json')
     check('8 랩 폴더 밖 값 파일 — 멈춤', code != 0 and '랩 폴더 안' in text, text[-300:])
+    write(typo / 'data/all.json', json.dumps({'_': '사람이 읽는 메모', 'rows': [1, 2], 'note': '파일'}, ensure_ascii=False))
+    n = len(mcp2.args)
+    code, text = run(typo, 'call', 'sheet', 'read_sheet', '@data/all.json', 'note=덮음')
+    check('12 call @파일 — 넣을 값 전체를 파일에서, 메모 칸(_)은 넘기지 않고 이름=값이 그 칸을 덮음', code == 0 and len(mcp2.args) == n + 1
+          and mcp2.args[-1] == {'rows': [1, 2], 'note': '덮음'}, (code, mcp2.args[-1:], text[-300:]))
+    code, text = run(typo, 'call')
+    check('12 서버 없이 call만 치면 — 다른 랩의 예시가 아니라 이 설정의 서버 이름(sheet)을 알림', code != 0 and '이 에이전트 설정의 서버: sheet' in text
+          and 'inspection_server' not in text, text[-300:])
 
     # 9. 키가 없어도 tools는 로그인 서버에 실제로 이어 목록을 받는다(녹화 기록이 없어도)
     nokey = out / 'nokey-tools'
@@ -306,6 +320,14 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
     code, text = run(nokey, 'tools')
     check('9 키 없이 tools — 로그인 서버에 실제로 이어 도구 목록(read_sheet)을 받음, 녹화 목록을 찾지 않음', code == 0 and '"read_sheet"' in text
           and sum(1 for m, _ in mcp2.seen if m == 'tools/list') == listed + 1 and '녹화 때' not in text, text[-500:])
+
+    # 14. 로그인은 했지만 이 서버의 범위가 없을 때(403 insufficient scopes)
+    narrow = out / 'narrow'
+    make_lab(narrow, sources, relay_url, mcp2_url)
+    write(narrow / 'oauth_state.json', json.dumps({'notion': 'tok-narrow', 'fresh': 'tok-narrow'}))
+    code, text = run(narrow, 'tools')
+    check('14 범위가 모자란 로그인(403) — 「로그인 범위에 이 서버의 범위가 없습니다 … 다시 로그인」으로 알림(영어 그대로가 아님)', '로그인 범위에 이 서버의 범위가 없습니다' in text
+          and 'python run.py login notion 명령으로 다시 로그인' in text, text[-500:])
 
     # 3. 키는 있는데 로그인하지 않았을 때 — 멈추고 login 명령을 알린다
     nologin = out / 'nologin'
@@ -334,6 +356,32 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
              'print(skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet"))\n')
     done = subprocess.run([sys.executable, '-X', 'utf8', '-c', probe], cwd=plain, capture_output=True)
     check('input_from의 도구가 이번 일에서 아직 돌지 않았으면 오류로 돌려준다', '아직 없습니다' in done.stdout.decode('utf-8'), done.stdout.decode('utf-8') + done.stderr.decode('utf-8')[-300:])
+
+    # 11. input_from의 도구를 서로 다른 값으로 여러 번 불렀을 때 — 고르지 않고 되묻고, input_match로 가린다
+    probe = ('import json,sys\nsys.path.insert(0,".")\nfrom app.utils import lab_agent as A, skills\nskills.RESULT_INPUT = True\n'
+             'run = lambda sid, rows: {"tool": "read_sheet", "status": "ok", "arguments": {"sheet": sid}, "result": {"rows": rows}}\n'
+             'A.RUNNING = {"steps": [{"tool_runs": [run("line1", [{"qty": 3}, {"qty": 4}])]}, {"tool_runs": [run("line2", [{"qty": 100}])]}]}\n'
+             'a = skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet")\n'
+             'b = skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet", input_match="line1")\n'
+             'c = skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet", input_match="line9")\n'
+             'A.RUNNING = {"steps": [{"tool_runs": [run("line1", [{"qty": 3}]), run("line1", [{"qty": 3}, {"qty": 4}])]}]}\n'
+             'd = skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet")\n'
+             'print(json.dumps([a, b, c, d], ensure_ascii=False))\n')
+    done = subprocess.run([sys.executable, '-X', 'utf8', '-c', probe], cwd=keyed, capture_output=True)
+    got = json.loads(done.stdout.decode('utf-8') or 'null') or [{}] * 4
+    check('11 같은 도구를 서로 다른 값으로 두 번 불렀으면 — 마지막 것을 고르지 않고 input_match를 쓰라고 되물으며 부른 값 둘을 보임', 'input_match' in str(got[0].get('error'))
+          and 'line1' in str(got[0].get('error')) and 'line2' in str(got[0].get('error')), (got, done.stderr.decode('utf-8')[-300:]))
+    check('11 input_match로 가리면 그 부름의 결과를 넘김(line1 → 7), 그 값으로 부른 적이 없으면 되물음, 같은 값으로 여러 번이면 마지막 것', got[1].get('stdout') == '7'
+          and 'line9' in str(got[2].get('error')) and got[3].get('stdout') == '7', got)
+
+    # 13. 걸음 한도에 닿으면 고칠 자리를 알림 · 답안지 없는 대화의 결과 화면 제목
+    page = (keyed / 'output/result.html').read_text(encoding='utf-8')
+    check('13 답안지가 없는 대화의 결과 화면 제목은 「결론」(「결론과 답안지」가 아님)', '<h2>결론</h2>' in page and '결론과 답안지' not in page, '')
+    limit = out / 'limit'
+    make_lab(limit, sources, relay_url, mcp2_url)
+    edit_settings(limit, lambda v: v.update({'max_turns': 1}))
+    code, text = run(limit, 'chat', SAY_1)
+    check('13 걸음 한도에 닿으면 — 대화를 멈추고 고칠 자리(app/features/agent.json의 max_turns)를 알림', 'app/features/agent.json의 max_turns(걸음 한도)를 늘립니다' in text, text[-400:])
 
     # 5. 키 가리기 — 키 꼴(sk-…)은 가리고, 실행 이름(ask-1f2e3d4c)의 「sk-」는 그대로 둔다
     probe = ('import json,sys\nsys.path.insert(0,".")\nfrom app.utils import lab_agent as A\n'
@@ -378,6 +426,10 @@ MUTANTS = [
     ('키가 없으면 tools도 녹화 목록으로', 'lab_mcp.py', "               and getattr(args, 'command', None) != 'tools')", "               )", '9 '),
     ('빈 목록 안내를 늘 tools.py로', 'lab_agent.py', "    if path('tools').is_file() or not OWN_TOOLS_OPTIONAL:\n        return own", "    if True:\n        return own", '10 자기 도구 파일 없이'),
     ('경보 명령을 늘 두기', 'lab_agent.py', "({'agent': '경보를 에이전트에게 맡긴다'} if alarms else {})", "({'agent': '경보를 에이전트에게 맡긴다'})", '10 main(alarms=False)'),
+    ('여러 번 부른 결과 가운데 마지막 것을 고르기', 'lab_skills.py', "        if len(calls) > 1:", "        if False:", '11 같은 도구를'),
+    ('@파일의 메모 칸도 넘기기', 'lab_mcp.py', "        arguments |= {k: v for k, v in whole.items() if not str(k).startswith('_')}", "        arguments |= whole", '12 call @파일'),
+    ('걸음 한도 멈춤 글에 고칠 자리 빼기', 'lab_agent.py', "    return f'더 돌게 하려면 {FILES[\"settings\"]}의 max_turns(걸음 한도)를 늘립니다", "    return ''\n    f'더 돌게 하려면 {FILES[\"settings\"]}의 max_turns(걸음 한도)를 늘립니다", '13 걸음 한도'),
+    ('범위 모자람(403)을 영어 그대로', 'lab_mcp.py', "                if exc.code == 403 and service and 'scope' in said.lower():", "                if False:", '14 '),
 ]
 
 

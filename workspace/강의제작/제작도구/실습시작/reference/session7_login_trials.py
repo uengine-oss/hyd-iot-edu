@@ -445,7 +445,7 @@ def scenario(oauth_text, out, loud=True):
         ok = code == 0 and fake.count['register'] == 1 and fake.count['authorize'] == 1 and fake.count['token_code'] == 1 and not fake.problems
         c('login: 찾기 → 등록 한 번 → 허가 → 토큰(PKCE · state · iss · resource를 가짜 서버가 확인)', ok,
           f'code {code}, {dict(fake.count)}, 문제 {fake.problems}, {text[-600:]}')
-        c('login 안내: 허가 화면 · 워크스페이스 이름 · 둔 자리(~ 꼴)', '허가 화면' in text and '가짜 워크스페이스' in text, text)
+        c('login 안내: 동의 화면 · 워크스페이스 이름 · 둔 자리(~ 꼴)', '동의 화면' in text and '가짜 워크스페이스' in text, text)
         stored = token_file.is_file() and client_file.is_file()
         plain = [p.name for p in home.rglob('*') if p.is_file() and any(x in p.read_text(encoding='utf-8', errors='replace') for x in fake.issued)]
         protected = stored and all(json.loads(p.read_text(encoding='utf-8')).get('protection') == ('windows-dpapi' if os.name == 'nt' else 'owner-only-file')
@@ -511,7 +511,7 @@ def scenario(oauth_text, out, loud=True):
 
         for mode, want, name in (('bad_state', 'state가 다름', 'state가 틀린 응답은 쓰지 않고 멈춤'),
                                  ('bad_iss', '아닌 곳', 'iss가 다른 응답은 쓰지 않고 멈춤'),
-                                 ('deny', '허용하지 않았습니다', '허가 화면에서 허용하지 않으면 그렇게 알림')):
+                                 ('deny', '동의하지 않았습니다', '동의 화면에서 동의하지 않으면 그렇게 알림')):
             fake.mode = {mode}
             before = fake.count['token_code']
             code, text = run('login', 'fake', *BARE)

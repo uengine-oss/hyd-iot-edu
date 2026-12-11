@@ -4,7 +4,7 @@ run.py가 lab_agent.main(extensions=[skills, mcp_client])로 넘긴다. 파이�
 MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한 가지 방식으로 쓰게 하는 공개 표준이다. 서버는 자기 도구의 목록(이름 · 설명 · 넣을 값)을
 내놓고, 에이전트는 서버에 이어 그 목록을 받아 모델에게 넘기며, 모델이 고른 도구를 서버에 불러 달라고 보낸다(명세 modelcontextprotocol.io, 판 2025-06-18).
 
-잇는 설정 — 에이전트 설정 파일(app/features/agent.json, 정비팀 에이전트는 app/features/maintenance_team/agent.json)의 "mcp_servers"에 서버마다 한 줄:
+잇는 설정 — 에이전트 설정 파일(app/features/agent.json — 에이전트를 여럿 둔 랩(run.py의 agents)이면 고른 에이전트 폴더의 agent.json)의 "mcp_servers"에 서버마다 한 줄:
     "mcp_servers": {
         "<서버 이름>": {"command": "python", "args": ["app/features/<서버 파일>.py"]},       에이전트가 직접 띄워 잇는 서버(stdio)
         "<서버 이름>": {"url": "http://127.0.0.1:8765/mcp", "enabled_tools": ["<도구>"]}    따로 켜져 있어 주소로 찾아가는 서버(HTTP)
@@ -37,6 +37,8 @@ MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한
     <서버>는 설정에 적힌 서버 이름, 서버 파일(…py — stdio로 띄운다), 또는 주소(http://…) 가운데 하나다. 값은 JSON으로 읽히면 그 값(숫자 · true …), 아니면 글이다.
     이름=@<파일>      그 값을 랩 폴더 기준 파일에서 읽는다(JSON으로 읽히면 그 값, 아니면 글) — 목록 · 객체 값은 Windows 터미널이 따옴표를 바꿔 명령줄에 그대로 치기 어렵다.
                       @로 시작하는 글 자체를 넘기려면 JSON 글로 쓴다(이름='"@…"').
+    @<파일>           (이름 없이) 넣을 값 전체를 그 파일의 JSON 객체({"이름": 값, …})에서 읽는다. _로 시작하는 이름은 사람이 읽는 메모라 넘기지 않는다.
+                      이름=값과 함께 쓰면 이름=값이 그 칸을 덮는다.
 """
 from pathlib import Path
 import json
@@ -205,8 +207,14 @@ class Server:
                 if exc.code == 401 and service and attempt == 1:
                     continue
                 if exc.code == 401 and service:
-                    raise McpError(f'{service} 로그인을 서버가 받지 않았습니다(401) — python run.py login {service}로 다시 로그인한 뒤 같은 명령을 다시 실행합니다')
-                raise McpError(f'서버가 {exc.code}로 답했습니다: {exc.read()[:200].decode("utf-8", "replace")}')
+                    raise McpError(f'{service_title(service)} 로그인을 서버가 받지 않았습니다(401) — python run.py login {service} 명령으로 다시 로그인한 뒤 같은 명령을 다시 실행합니다')
+                said = exc.read()[:300].decode('utf-8', 'replace')
+                if exc.code == 403 and service and 'scope' in said.lower():      # 로그인 범위에 이 서버가 드는 범위가 없다(구글 — insufficient scopes)
+                    from app.utils import oauth
+                    where = (getattr(oauth, 'SERVICES', {}).get(service) or {}).get('scopes_file')
+                    raise McpError(f'{service_title(service)} 로그인 범위에 이 서버의 범위가 없습니다(서버가 403으로 받지 않음) — '
+                                   + (f'{where}에 이 서버의 범위를 더하고 ' if where else '') + f'python run.py login {service} 명령으로 다시 로그인합니다')
+                raise McpError(f'서버가 {exc.code}로 답했습니다: {said[:200]}')
             except (urllib.error.URLError, OSError) as exc:
                 reason = getattr(exc, 'reason', exc)
                 if isinstance(reason, ConnectionRefusedError):
@@ -260,8 +268,18 @@ def login_token(service, refresh=False):
         raise A.Stop(f'로그인해 쓰는 서버(auth: {service})는 로그인 배관 app/utils/oauth.py가 있어야 잇습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
     value = oauth.token(service, refresh=refresh)
     if not value:
-        raise A.Stop(f'{service}에 아직 로그인하지 않았습니다 — 먼저 python run.py login {service}로 로그인한 뒤 같은 명령을 다시 실행합니다.')
+        title = service_title(service)
+        raise A.Stop(f'{title}에 아직 로그인하지 않았습니다 — 먼저 python run.py login {service} 명령으로 로그인한 뒤 같은 명령을 다시 실행합니다.')
     return value
+
+
+def service_title(service):
+    """로그인 배관이 아는 서비스의 이름(노션 · 구글) — 모르면 서비스 이름 그대로."""
+    try:
+        from app.utils import oauth
+    except ModuleNotFoundError:
+        return service
+    return (getattr(oauth, 'SERVICES', {}).get(service) or {}).get('title') or service
 
 
 def recorded_server(name, spec):
@@ -541,12 +559,19 @@ def value_of(text):
 
 def command_call(args):
     if len(args.targets) < 2:
-        raise A.Stop('call에는 서버와 도구 이름, 넣을 값을 줍니다(예: python run.py call app/features/inspection_server.py <도구> asset=HYD-01).')
+        names = list(configured())
+        raise A.Stop('call에는 서버와 도구 이름, 넣을 값을 줍니다(예: python run.py call <서버> <도구> 이름=값'
+                     + (f' — 이 에이전트 설정의 서버: {", ".join(names)}' if names else '') + ').')
     server_text, tool, *pairs = args.targets
     arguments = {}
-    for pair in pairs:
+    for pair in [x for x in pairs if x.startswith('@') and '=' not in x]:      # 넣을 값 전체를 파일에서 — 이름=값이 그 뒤에 덮는다(머리 설명)
+        whole = value_of(pair)
+        if not isinstance(whole, dict):
+            raise A.Stop(f'{pair}: 넣을 값 전체를 읽는 파일은 JSON 객체({{"이름": 값, …}})여야 합니다.')
+        arguments |= {k: v for k, v in whole.items() if not str(k).startswith('_')}
+    for pair in [x for x in pairs if not (x.startswith('@') and '=' not in x)]:
         if '=' not in pair:
-            raise A.Stop(f'「{pair}」: 넣을 값은 이름=값 꼴로 씁니다.')
+            raise A.Stop(f'「{pair}」: 넣을 값은 이름=값(또는 값 전체를 파일에서 읽는 @파일) 꼴로 씁니다.')
         key, value = pair.split('=', 1)
         arguments[key] = value_of(value)
     server = target(server_text)
@@ -555,7 +580,7 @@ def command_call(args):
         names = [t['name'] for t in server.tools]
         if tool not in names:
             raise A.Stop(f'{tool}: 이 서버에 없는 도구입니다. 있는 도구: {", ".join(names) or "없음"}.')
-        A.say(f'{label(server.name, server)}의 {tool}을 부릅니다 — 넣은 값 {json.dumps(arguments, ensure_ascii=False)}')
+        A.say(f'{label(server.name, server)}의 {tool}{A.josa(tool, "을를")} 부릅니다 — 넣은 값 {json.dumps(arguments, ensure_ascii=False)}')
         try:
             result = server.call(tool, arguments)
         except McpError as exc:

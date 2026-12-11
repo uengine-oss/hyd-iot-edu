@@ -7,7 +7,7 @@ description: 주간 보고서를 쓰거나 마무리할 때 쓴다. 「이번 �
 이 폴더의 spec.md(해야 할 일 · 하면 안 되는 일 · 완료 확인 기준)를 지킨다.
 
 1. 맡은 주의 실적 시트를 드라이브에서 찾는다(search_files — 제목에 「실적」이 든 시트. 이번 주면 「이번 주 실적」, 다른 주면 그 주의 날짜가 든 제목).
-2. 그 시트의 값을 get_values로 읽는다(범위는 A1:C40 — 맨 윗줄이 칸 이름이다).
+2. 그 시트의 값을 get_values로 읽는다(범위는 A1:Z100 — 표가 어디까지인지 모르니 넉넉히. 맨 윗줄이 칸 이름이다).
 3. 노션에서 그 주의 업무 메모를 찾아 읽는다(notion-search → notion-fetch. 이번 주면 「이번 주 업무 메모」).
 4. 합계 · 평균은 이 폴더의 calc.py를 run_skill_script로 돌려 얻는다 — input_from에 get_values를 넣어 시트에서 받은 값을 그대로 넘긴다. 숫자를 옮겨 적어 넘기지 않는다.
 5. 드라이브에서 「주간 보고」 폴더를 찾고, 없으면 만든다(create_file — contentMimeType에 application/vnd.google-apps.folder).

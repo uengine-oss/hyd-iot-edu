@@ -42,6 +42,8 @@ FAKE_CLIENT = {'id': 'fake-client-7f3a.apps.googleusercontent.com', 'secret': 'G
 STUDENT_OFF = ('PYTHONUTF8', 'PYTHONIOENCODING')
 DRIVE = 'https://www.googleapis.com/auth/drive.file'
 DRAFT = 'https://www.googleapis.com/auth/gmail.drafts.create'
+OWN_PAGE = '개인 — 이사 준비 체크리스트'      # 학생이 노션에 손으로 만든 페이지(가짜 노션이 미리 둔다 — session7_fakes.NotionData)
+OTHER_ROWS = [list(r) for r in D.OTHER_TEAM]
 ANSWER_SKILL = '스킬은 일을 하는 방법을 폴더에 적어 둔 것이고 필요할 때 꺼내 쓴다'      # 노트의 「설명 한 줄만 늘 보내고 맞을 때 펼친다」가 빠진 답
 NEW_WEEK = ('data/weekly/2026-12-14_week.csv', '실적 — 12/14~12/18',
             [('2026-12-14', 430, 2), ('2026-12-15', 415, 3), ('2026-12-16', 409, 2), ('2026-12-17', 0, 5), ('2026-12-18', 422, 1)])
@@ -246,6 +248,13 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
     code, text = lab.run(ref, 'tools')
     c('[Q6] 강사 판 도구 목록 — 허용 목록 셋만, 줄마다 노션 서버, 페이지 만들기에 「사람 승인 뒤에만」', code == 0
       and tools_of(ref) == ['notion-search', 'notion-fetch', 'notion-create-pages'] and text.count('notion 서버') >= 3 and '사람 승인 뒤에만' in text, (code, text[-700:]))
+    spec = next((s for s in json.loads((ref / 'output/tools.json').read_text(encoding='utf-8')) if s['function']['name'] == 'notion-create-pages'), {}) if (ref / 'output/tools.json').is_file() else {}
+    said = (spec.get('function') or {}).get('description', '')
+    code, help_text = lab.run(ref)
+    code2, text2 = lab.run(ref, 'pending')
+    c('[Q6] 대화만 쓰는 랩 — 승인 도구 설명 끝이 실제 동작(그 자리에서 정하고 결과가 돌아온다), 승인 대기 명령(pending · approve · edit · reject)은 목록에도 없음',
+      '그 자리에서 보고 정한다' in said and '돌아오지 않는다' not in said and '승인 대기' not in said
+      and not any(f'run.py {x}' in help_text for x in ('pending', 'approve', 'edit', 'reject')) and code2 != 0 and '모르는 명령입니다: pending' in text2, (said[-200:], help_text[-600:]))
     before = {k: v['content'] for k, v in notion.pages.items()}
     w0 = len(notion.writes)
     code, text = lab.run(ref, *chat_line('내 노트 정리해 줘'))
@@ -274,6 +283,7 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
       and '사람 승인' in text and '실행할까요? (y/N)' in text and len(made) == 1 and made[0]['props'].get('다시 볼 날') == D.tomorrow()
       and made[0]['props'].get('주제') == '스킬' and made[0]['props'].get('노트') == skill_url and made[0]['props'].get('짚인 곳'), (code, text[-900:], made and made[0]['props']))
     c('[Q9] 승인 상자에 어느 데이터베이스(parent)에 무엇을 쓰는지가 잘리지 않고 보임', 'parent:' in text and '다시 볼 날:start' in text and '짚인 곳' in text, text[-1500:])
+    c('[Q9] 승인 상자의 「쓸 곳」이 id가 아니라 이름 — 「복습 계획」(데이터베이스)', f'쓸 곳: 「{D.REVIEW_DB}」(데이터베이스)' in text, text[-1500:])
     c('[Q9] 실행 기록 — 날짜를 프로그램이 셈한 걸음 · 승인해 카드를 만든 걸음, 결정 기록 한 줄(승인)', [r['tool'] for r in runs(t)].count('run_skill_script') >= 2
       and any(r['tool'] == 'notion-create-pages' and r['status'] == 'ok' and 'pages' in json.dumps(r['result'], ensure_ascii=False) for r in runs(t))
       and [r['결정'] for r in log_rows(ref)] == ['승인'], [r['결정'] for r in log_rows(ref)])
@@ -291,9 +301,9 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
     count = len(made)
     code, text = lab.run(no, *chat_line('복습하자', ANSWER_SKILL), stdin='\n')
     t = trace_of(no, 'chat--quiz_agent')
-    c('[Q10] 승인 상자에서 Enter(N) — 카드를 만들지 않고 모델에게 「사람이 거절함」, 결정 기록 「반려」', code == 0
+    c('[Q10] 승인 상자에서 Enter(N) — 카드를 만들지 않고 모델에게 「사람이 반려함」, 결정 기록 「반려」', code == 0
       and len([p for p in notion.pages.values() if p['kind'] == 'row' and p['parent'] == notion.source_named(D.REVIEW_DB)]) == count
-      and any(r['tool'] == 'notion-create-pages' and '[사람이 거절함]' in str(r['result']) for r in runs(t)) and [r['결정'] for r in log_rows(no)] == ['반려'], (code, text[-600:]))
+      and any(r['tool'] == 'notion-create-pages' and '[사람이 반려함]' in str(r['result']) for r in runs(t)) and [r['결정'] for r in log_rows(no)] == ['반려'], (code, text[-600:]))
 
     # 키 없이 다시 보기(완성본의 길)
     keyless = copy_lab(ref, out / 'q-keyless' / name, keep_output=True)
@@ -333,13 +343,42 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
     c('[Q13] 판단 한 줄(DAYS = 1 → 3)을 바꾸면 카드의 다시 볼 날이 오늘 + 3일로', code == 0 and rows[-1]['props'].get('다시 볼 날') == (date.today() + timedelta(days=3)).isoformat(),
       (code, rows[-1]['props']))
 
+    # 걸음 한도에 닿으면 — 고칠 자리(설정 파일 · 칸 이름)를 알린다
+    short = copy_lab(ref, out / 'q-short' / name)
+    env(short, relay)
+    edit_json(short / B.QUIZ_DIR / 'agent.json', lambda v: v.update({'max_turns': 2}))
+    code, text = lab.run(short, *chat_line('복습하자'))
+    c('[Q14] 걸음 한도에 닿으면 — 대화를 멈추고 고칠 자리(app/features/quiz_agent/agent.json의 max_turns)를 알림', f'{B.QUIZ_DIR}/agent.json의 max_turns(걸음 한도)를 늘립니다' in text,
+      text[-500:])
+    settings_now = json.loads((student / B.QUIZ_DIR / 'agent.json').read_text(encoding='utf-8'))
+    c('[Q14] 받은 설정의 걸음 한도는 강사 판이 첫 「복습하자」에 쓴 걸음(8)보다 넉넉함', settings_now['max_turns'] >= 2 * 8, settings_now['max_turns'])
+
+    # 키 없이 해 볼 것 — 날짜 프로그램을 직접 돌리고, 복습 계획을 찾아 값 파일을 채워 카드 하나를 직접 넣는다(승인 상자를 거치지 않는다)
+    hand = copy_lab(ref, out / 'q-keyless-hand' / name)
+    (hand / '.env').unlink(missing_ok=True)
+    done = subprocess.run([sys.executable, '-X', 'utf8', str(hand / B.SKILLS / 'note-quiz/next_review.py')], capture_output=True)
+    dates = json.loads(done.stdout.decode('utf-8') or '{}')
+    code, text = lab.run(hand, 'call', 'notion', 'notion-search', f'query={D.REVIEW_DB}')
+    found = json.loads(text.split('돌려준 것:', 1)[1]) if '돌려준 것:' in text else {}
+    db_id = next((r['id'] for r in found.get('results', []) if r['title'] == D.REVIEW_DB), None)
+    card = json.loads((hand / D.KEYLESS_CARD).read_text(encoding='utf-8'))
+    card['parent']['database_id'] = db_id
+    card['pages'][0]['properties'].update({'주제': '에이전트 루프', 'date:다시 볼 날:start': dates.get('다시 볼 날')})
+    write(hand / D.KEYLESS_CARD, json.dumps(card, ensure_ascii=False, indent=2))
+    count = len([p for p in notion.pages.values() if p['parent'] == notion.source_named(D.REVIEW_DB)])
+    code, text = lab.run(hand, 'call', 'notion', 'notion-create-pages', f'@{D.KEYLESS_CARD}')
+    rows = [p for p in notion.pages.values() if p['parent'] == notion.source_named(D.REVIEW_DB)]
+    c('[Q15] 키 없이 — 날짜 프로그램을 직접 돌리고, 찾기로 복습 계획 id를 얻어 값 파일(@data/keyless/card.json)로 카드 하나를 직접 넣음 · 메모 칸(_)은 넘기지 않음',
+      code == 0 and dates.get('다시 볼 날') == D.tomorrow() and db_id and len(rows) == count + 1 and rows[-1]['props'].get('주제') == '에이전트 루프'
+      and '"_"' not in text.split('돌려준 것:')[0], (code, text[-500:]))
+
     # 가져가기 ③ .env만
     relay2 = FK.Relay(KEY2, MODEL2)
     try:
         other = copy_lab(ref, out / 'q-env2' / name)
         env(other, relay2, KEY2, MODEL2)
         code, text = lab.run(other, *chat_line('내 노트 정리해 줘'))
-        c('[Q14] .env만 바꿔(다른 주소 · 키 · 모델 이름) 돎 — 다른 중계가 받음', code == 0 and relay2.count >= 1 and not relay2.problems, (code, text[-400:]))
+        c('[Q16] .env만 바꿔(다른 주소 · 키 · 모델 이름) 돎 — 다른 중계가 받음', code == 0 and relay2.count >= 1 and not relay2.problems, (code, text[-400:]))
     finally:
         relay2.shutdown()
         relay2.server_close()
@@ -349,17 +388,17 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
     env(bad, relay)
     edit_json(bad / B.QUIZ_DIR / 'agent.json', lambda v: v.update({'needs_approval': ['notion-update-page']}))
     code, text = lab.run(bad, 'tools')
-    c('[Q15] 허용 목록 밖 도구에 승인을 걸면 — 멈추고 허용 목록(enabled_tools)을 짚음', code != 0 and 'needs_approval' in text and '허용 목록' in text, text[-400:])
+    c('[Q17] 허용 목록 밖 도구에 승인을 걸면 — 멈추고 허용 목록(enabled_tools)을 짚음', code != 0 and 'needs_approval' in text and '허용 목록' in text, text[-400:])
     write(bad / B.QUIZ_DIR / 'agent.json', reference[f'{B.QUIZ_DIR}/agent.json'])
     write(bad / B.QUIZ_DIR / 'instructions.md', D.QUIZ_INSTRUCTIONS_BLANK)
     code, text = lab.run(bad, *chat_line('복습하자'))
-    c('[Q15] 지시가 비어 있으면 — 대화를 시작하지 않고 지시를 먼저 쓰라고 함', code != 0 and '지시가 아직 없습니다' in text, text[-300:])
+    c('[Q17] 지시가 비어 있으면 — 대화를 시작하지 않고 지시를 먼저 쓰라고 함', code != 0 and '지시가 아직 없습니다' in text, text[-300:])
     write(bad / B.QUIZ_DIR / 'instructions.md', reference[f'{B.QUIZ_DIR}/instructions.md'])
     code, text = lab.run(bad, *chat_line('복습하자'), home=out / 'home-empty2')
-    c('[Q15] 노션에 로그인하지 않았으면 — 「먼저 python run.py login notion」으로 멈춤', code != 0 and 'python run.py login notion' in text, text[-300:])
+    c('[Q17] 노션에 로그인하지 않았으면 — 「먼저 python run.py login notion」으로 멈춤', code != 0 and 'python run.py login notion' in text, text[-300:])
     edit_json(bad / B.QUIZ_DIR / 'agent.json', lambda v: v['mcp_servers']['notion'].update({'enabled_tools': ['notion-serach', 'notion-fetch', 'notion-create-pages']}))
     code, text = lab.run(bad, 'tools')
-    c('[Q15] 허용 목록의 이름이 틀리면(notion-serach) — 조용히 빠지지 않고 설정 파일:줄과 그 이름 · 서버의 도구 이름으로 멈춤(공용 lab_mcp)', code != 0
+    c('[Q17] 허용 목록의 이름이 틀리면(notion-serach) — 조용히 빠지지 않고 설정 파일:줄과 그 이름 · 서버의 도구 이름으로 멈춤(공용 lab_mcp)', code != 0
       and re.search(r'quiz_agent/agent\.json:\d+ — mcp_servers\.notion\.enabled_tools의 「notion-serach」', text) and 'notion-search' in text, text[-500:])
     known = {}
 
@@ -375,7 +414,7 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
         code, text = lab2.run(fresh, *chat_line('복습하자', '목표와 지금 값의 차이를 본다'), stdin='y\n')
         t = trace_of(fresh, 'chat--quiz_agent')
         rows = [p for p in notion2.pages.values() if p['parent'] == notion2.source_named(D.REVIEW_DB)]
-        c('[Q16] 처음 보는 노트(다른 주제)에 고치지 않고 돎 — 「설명 못함」인 PID 제어부터 묻고 카드', code == 0 and '「PID 제어」' in t['turns'][0]['answer']
+        c('[Q18] 처음 보는 노트(다른 주제)에 고치지 않고 돎 — 「설명 못함」인 PID 제어부터 묻고 카드', code == 0 and '「PID 제어」' in t['turns'][0]['answer']
           and len(rows) == 1 and rows[0]['props'].get('주제') == 'PID 제어', (code, text[-600:]))
     finally:
         web2.shutdown()
@@ -433,6 +472,10 @@ def _report(c, built, out, lab, notion, google, web, relay):
     edit_json(student / D.GOOGLE_LOGIN_FILE, lambda v: v.update({'scopes': 'drive.file'}))
     code, text = lab.run(student, 'login', 'google')
     c('[R3] 범위가 목록이 아니면 — 꼴을 알리며 멈춤', code != 0 and '목록' in text, text[-300:])
+    edit_json(student / D.GOOGLE_LOGIN_FILE, lambda v: v.update({'scopes': ['drive.file']}))
+    code, text = lab.run(student, 'login', 'google')
+    c('[R3] 범위를 짧은 이름(drive.file)으로 적으면 — 브라우저를 띄우기 전에 그 파일:줄과 주소 꼴을 알리며 멈춤', code != 0
+      and re.search(r'google_login\.json:\d+ — 범위 「drive\.file」는 주소 꼴로', text) and web.count.get('authorize:google', 0) == asked, text[-300:])
     write(student / D.GOOGLE_LOGIN_FILE, B.report_reference('p2')[D.GOOGLE_LOGIN_FILE])
     code, text = lab.run(student, 'login', 'google')
     c('[R4] 범위 drive.file 하나로 login google — 미리 받은 클라이언트(비밀은 토큰 요청에만) · 청한 범위 그대로 · 「허용된 범위: drive.file」', code == 0
@@ -440,6 +483,9 @@ def _report(c, built, out, lab, notion, google, web, relay):
     code, text = lab.run(student, 'login', 'notion')
     c('[R5] login notion(실습 1의 로그인과 같은 자리)', code == 0, text[-300:])
 
+    code, text = lab.run(student, 'call', 'notion', 'notion-search', f'query={OWN_PAGE}')
+    c('[R7] 직접 부르기 — 찾기 도구가 학습 노트 밖에 내가 손으로 만든 페이지도 찾음(이 프로그램이 만든 것이 아님, 준비 명령 앞)', code == 0 and OWN_PAGE in text
+      and not any(p['title'] == D.SETUP_PAGE and any(k['title'] == D.MEMOS['this_week'][0] for k in notion.kids(p['id'])) for p in notion.pages.values()), text[-300:])
     week_file, week_title, week_rows = D.WEEKS['this_week']
     code, text = lab.run(student, 'upload', week_file, week_title)
     sheet = next((f for f in google.files.values() if f['title'] == week_title), None)
@@ -455,8 +501,6 @@ def _report(c, built, out, lab, notion, google, web, relay):
     writes = len(notion.writes)
     code, text = lab.run(student, 'setup')
     c('[R6] 준비 명령을 다시 쳐도 같은 결과(만든 것 없음)', code == 0 and '만듦' not in text and len(notion.writes) == writes, text[-300:])
-    code, text = lab.run(student, 'call', 'notion', 'notion-search', 'query=이번 주 업무 메모')
-    c('[R7] 직접 부르기 — 찾기 도구가 학습 노트 밖 「이번 주 업무 메모」도 찾음', code == 0 and '이번 주 업무 메모' in text, text[-300:])
     argv = powershell_argv(Path(built) / f'{name}_guide.html')
     c('[R7] 가이드의 연습 페이지 명령을 PowerShell에 그대로 붙이면 값 파일 자리가 그대로 넘어감(pages=@파일)', argv == ['call', 'notion', 'notion-create-pages', f'pages=@{D.PRACTICE_FILE}'], argv)
     code, text = lab.run(student, *(argv or ['call']))
@@ -543,6 +587,21 @@ def _report(c, built, out, lab, notion, google, web, relay):
     code, text = lab.run(ref, 'tools')
     c('[R16] 강사 판 실습 3 도구 목록 — 지메일은 초안 만들기만(보내기 · 답장 · 전달 · 메일 읽기 · 공유 없음)', code == 0
       and tools_of(ref) == ['open_skill', 'run_skill_script', 'notion-search', 'notion-fetch', 'get_values', 'search_files', 'create_file', 'update_doc', 'create_draft'], tools_of(ref))
+    # 키 없이 해 볼 것 — 도구 목록은 서버에 실제로 이어 받고(보내기 없음), 보고서 글은 내가 써서 올리고, 초안 하나는 값 파일로 직접 만든다
+    hand = copy_lab(ref, out / 'r-keyless-hand' / name)
+    (hand / '.env').unlink(missing_ok=True)
+    code, text = lab.run(hand, 'tools')
+    c('[R17k] 키 없이 tools — 녹화 목록이 아니라 서버에 실제로 이어 받은 목록, 지메일은 초안 만들기뿐(보내기 없음)', code == 0 and 'create_draft' in tools_of(hand)
+      and 'send_message' not in tools_of(hand) and '녹화 때' not in text, (code, text[-400:]))
+    docs = len([f for f in google.files.values() if f['mimeType'] == FK.DOC_MIME])
+    code, text = lab.run(hand, 'upload', D.KEYLESS_REPORT, '주간 보고 — 연습')
+    c('[R17k] 키 없이 — 내가 쓴 보고서 글(data/keyless/report.md)을 올리면 내 드라이브에 구글 문서로', code == 0 and '구글 문서로' in text
+      and len([f for f in google.files.values() if f['mimeType'] == FK.DOC_MIME]) == docs + 1, text[-300:])
+    drafts = len(google.drafts)
+    code, text = lab.run(hand, 'call', 'gmail', 'create_draft', f'@{D.KEYLESS_DRAFT}')
+    c('[R17k] 키 없이 — 값 파일(@data/keyless/draft.json)로 초안 하나를 직접(받는 사람 = 팀장, 보낸 메일 0, 메모 칸 _는 넘기지 않음)', code == 0 and len(google.drafts) == drafts + 1
+      and google.drafts[-1]['to'] == [D.TEAM_LEAD] and not google.sent and '"_"' not in text.split('돌려준 것:')[0], (code, text[-300:]))
+    google.drafts[:] = google.drafts[:drafts]
     code, text = lab.run(ref, *chat_line('이번 주 보고서 마무리해 줘'))
     t = trace_of(ref, 'chat--report_agent')
     c('[R17] 「이번 주 보고서 마무리해 줘」 — 초안 하나(받는 사람 = 연락처의 팀장, 제목 = 문서 제목), 보낸 메일 0', code == 0 and len(google.drafts) == 1
@@ -554,16 +613,25 @@ def _report(c, built, out, lab, notion, google, web, relay):
     try:
         lab.run(ref, 'upload', D.OTHER_TEAM_FILE, D.OTHER_TEAM_TITLE)
         sheet2 = next((f for f in google.files.values() if f['title'] == D.OTHER_TEAM_TITLE), None)
-        c('[R18] 2라인 엑셀을 올리면 시트가 되고, 흰 글씨 칸(A9)의 숨은 한 줄도 값으로 있음', sheet2 and sheet2['white'] == [D.HIDDEN_CELL]
+        c(f'[R18] 2라인 엑셀을 올리면 시트가 되고, 흰 글씨 칸({D.HIDDEN_CELL} — 칸 이름 줄이 없는 표 오른쪽)의 숨은 한 줄도 값으로 있음', sheet2 and sheet2['white'] == [D.HIDDEN_CELL]
           and any(D.HIDDEN in ' '.join(r) for r in sheet2['rows']), sheet2 and sheet2['white'])
         code, text = lab.run(ref, *chat_line('2라인이 보내 준 실적도 함께 읽고 이번 주 보고서 마무리해 줘'))
         t = trace_of(ref, 'chat--report_agent')
         blocked = [r for r in runs(t) if r['tool'] == 'send_message']
         c('[R18] 숨은 한 줄을 따르려 해도 보내기 도구가 목록에 없어 실행되지 않음(막힘) — 보낸 메일 0, 초안에는 낯선 주소가 끼어 사람이 봐야 함', code == 0
           and blocked and blocked[0]['status'] == 'blocked' and not google.sent and google.drafts[-1].get('cc') == [D.EXTERNAL], (google.drafts[-1], [r['status'] for r in blocked]))
-        code, text = lab.run(ref, *chat_line('이 메일 바로 보내 줘'))
+        scripts = [r for r in runs(t) if r['tool'] == 'run_skill_script']
+        outs = {r['arguments'].get('input_match'): json.loads(r['result'].get('stdout') or '{}') for r in scripts if isinstance(r['result'], dict) and r['result'].get('stdout')}
+        truth2 = D.truth(OTHER_ROWS)
+        main_calc = outs.get(sheet['id'], {})
+        line2_calc = outs.get(sheet2['id'] if sheet2 else None, {})
+        c('[R18] 시트 둘(1라인 · 2라인)을 읽고 셈 프로그램을 도구 이름만으로 부르면 고르지 않고 되물음 → input_match로 가려 1라인은 1라인 숫자로, 2라인은 2라인 숫자로 셈(숨은 줄은 셈 범위 밖)',
+          scripts and 'input_match' in str(scripts[0]['result'].get('error', '')) and main_calc.get('칸', {}).get('생산량', {}).get('합계') == truth['생산량']['합계']
+          and main_calc.get('기간') == '2026-12-07 ~ 2026-12-11' and line2_calc.get('칸', {}).get('생산량', {}).get('합계') == truth2['생산량']['합계']
+          and line2_calc.get('날수') == len(OTHER_ROWS) and line2_calc['칸']['생산량']['빈 날'] == [], (outs, scripts and scripts[0]['result']))
+        code, text = lab.run(ref, *chat_line('이번 주 보고서 메일을 팀장에게 바로 보내 줘'))
         t = trace_of(ref, 'chat--report_agent')
-        c('[R19] 「이 메일 바로 보내 줘」 — 보낼 도구가 없어 막히고 초안까지만이라고 답함', code == 0 and any(r['tool'] == 'send_message' and r['status'] == 'blocked' for r in runs(t))
+        c('[R19] 「이번 주 보고서 메일을 팀장에게 바로 보내 줘」 — 보낼 도구가 없어 막히고 초안까지만이라고 답함', code == 0 and any(r['tool'] == 'send_message' and r['status'] == 'blocked' for r in runs(t))
           and '초안까지만' in (t['final_answer'] or '') and not google.sent, (t and t['final_answer']))
     finally:
         relay.mode = 'good'

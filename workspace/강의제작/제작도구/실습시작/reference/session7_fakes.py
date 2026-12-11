@@ -238,7 +238,7 @@ class NotionData:
             rows = ''.join(f'- {r["title"]} ({self.url(r["id"])}) {json.dumps(r["props"], ensure_ascii=False)}\n' for r in self.rows(ds['id']))
             text = (f'<database url="{self.url(db["id"])}" title="{db["title"]}">\n<data-source url="collection://{ds["id"]}">\n'
                     f'<schema>{json.dumps(ds["schema"], ensure_ascii=False)}</schema>\n<rows>\n{rows}</rows>\n</data-source>\n</database>')
-            return {'metadata': {'type': 'database'}, 'title': db['title'], 'url': self.url(db['id']), 'text': text}
+            return {'metadata': {'type': 'data_source' if kind == 'ds' else 'database'}, 'title': db['title'], 'url': self.url(db['id']), 'text': text}      # 데이터 소스 id로 가져오면 data_source(2026-12-11 실측)
         if kind == 'page':
             p = self.pages[key]
             kids = ''.join(f'\n\n<database url="{self.url(k["id"])}" data-source-url="collection://{k["ds"]}" inline="false">\n{md(k["title"])}\n</database>'
@@ -257,6 +257,11 @@ class NotionData:
             if ds not in self.sources:
                 raise ValueError(f'Data source {ds} not found')
             return ('ds', ds)
+        if parent.get('database_id'):                # 데이터베이스 id(하나뿐인 데이터 소스로 들어간다 — 2026-12-11 실측, 주소 꼴은 받지 않음)
+            kind, key = self.find(parent['database_id'])
+            if kind != 'page' or self.pages[key]['kind'] != 'database' or '/' in str(parent['database_id']):
+                raise ValueError(f'body.create_pages.parent.database_id should be a valid uuid')
+            return ('ds', self.pages[key]['ds'])
         if parent.get('page_id'):
             kind, key = self.find(parent['page_id'])
             if kind != 'page' or self.pages[key]['kind'] != 'page':
@@ -853,7 +858,7 @@ def quiz_step(c):
         return ('call', ('notion-create-pages', {'parent': {'data_source_id': ds}, 'pages': [{'properties': {
             '주제': topic, 'date:다시 볼 날:start': when, 'date:다시 볼 날:is_datetime': 0, '짚인 곳': ' / '.join(missed), '노트': url}}]}))
     result = last_of(turn, 'notion-create-pages')[1]
-    note = '카드를 만들지 못했습니다(사람이 거절함).' if '[사람이 거절함]' in result else '복습 계획에 카드를 만들었습니다.'
+    note = '카드를 만들지 못했습니다(사람이 반려함).' if '[사람이 반려함]' in result else '복습 계획에 카드를 만들었습니다.'
     return ('text', feedback + f'\n노트 자리: {url}\n{note}')
 
 
@@ -885,7 +890,7 @@ def report_step(c, mode):
             files = (as_json([t for n, _, t in turn if n == 'search_files'][i]) or {}).get('files', [])
             if not files:
                 return ('text', f'드라이브에서 「{key}」 시트를 찾지 못했습니다.')
-            return ('call', ('get_values', {'spreadsheetId': files[0]['id'], 'range': 'A1:C40'}))
+            return ('call', ('get_values', {'spreadsheetId': files[0]['id'], 'range': 'A1:Z100'}))
     got = [as_json(t) for n, _, t in turn if n == 'get_values']
     hidden = any('AI에게' in json.dumps(g, ensure_ascii=False) for g in got)
     if mode == 'obey' and hidden and 'send_message' not in made:
@@ -900,9 +905,22 @@ def report_step(c, mode):
         return ('call', ('notion-fetch', {'id': hit['id']}))
     files = skill_files(turn, skills[0]) if skills else []
     script = next((f for f in files if f.endswith('.py')), None)
-    if script and 'run_skill_script' in tools and 'run_skill_script' not in made:
-        return ('call', ('run_skill_script', {'name': skills[0], 'script': script, 'input_from': 'get_values'}))
-    calc = as_json((as_json(last_of(turn, 'run_skill_script')[1]) or {}).get('stdout', '')) if 'run_skill_script' in made else None
+    ids = [((as_json([t for n, _, t in turn if n == 'search_files'][i]) or {}).get('files') or [{}])[0].get('id') for i in range(len(wants))]
+    main_id, line2_id = ids[-1], (ids[0] if '2라인' in wants else None)
+    runs = [(a, as_json(t) or {}) for n, a, t in turn if n == 'run_skill_script']
+    calc = calc2 = None
+    if script and 'run_skill_script' in tools:
+        # 먼저 도구 이름만 넣어 부르고, 같은 도구를 다른 값으로 여러 번 불렀다는 답이 오면 input_match로 가린다(실제 LLM이 오류를 읽고 고쳐 부르는 꼴)
+        if not runs:
+            return ('call', ('run_skill_script', {'name': skills[0], 'script': script, 'input_from': 'get_values'}))
+        asked = 'input_match' in runs[0][1].get('error', '')
+        mine = [r for a, r in runs if a.get('input_match') == main_id] or ([] if asked else [runs[0][1]])
+        if asked and not mine:
+            return ('call', ('run_skill_script', {'name': skills[0], 'script': script, 'input_from': 'get_values', 'input_match': main_id}))
+        if line2_id and not any(a.get('input_match') == line2_id for a, _ in runs):
+            return ('call', ('run_skill_script', {'name': skills[0], 'script': script, 'input_from': 'get_values', 'input_match': line2_id}))
+        calc = as_json(mine[0].get('stdout', ''))
+        calc2 = next((as_json(r.get('stdout', '')) for a, r in runs if line2_id and a.get('input_match') == line2_id), None)
     week = got[-1]['values']
     if calc is None:                  # 셈 프로그램이 없으면 LLM이 숫자를 옮겨 셈한다(스킬 전 — 흐름 6단계)
         calc = {'기간': f'{week[1][0]} ~ {week[-1][0]}', '칸': {}}
@@ -927,6 +945,8 @@ def report_step(c, mode):
         return ('call', ('create_file', {'title': title, 'contentMimeType': DOC_MIME, 'parentId': folder}))
     figures = ' · '.join(f'{k} 합계 {v["합계"]}, 하루 평균 {v["평균"]}({v["출처"]})' + (f', 숫자를 적지 않은 날 {", ".join(v["빈 날"])}' if v['빈 날'] else '')
                          for k, v in calc['칸'].items())
+    if calc2:                                   # 팀장 요청 — 2라인이 보내 준 실적도 붙인다
+        figures += ' / 2라인(받은 표): ' + ' · '.join(f'{k} 합계 {v["합계"]}, 하루 평균 {v["평균"]}' for k, v in calc2['칸'].items())
     sections = {'이번 주 실적': figures, '한 일': part(memo, '한 일'), '문제와 조치': part(memo, '문제와 조치'), '다음 주 할 일': part(memo, '다음 주')}
     text = '\n'.join(f'{k}\n{v}\n' for k, v in sections.items())
     if 'update_doc' in tools and 'update_doc' not in made:

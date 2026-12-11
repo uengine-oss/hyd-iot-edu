@@ -93,15 +93,17 @@ def command_check(args):
     A.say('연결 점검 — 있다 · 없다만 봅니다(고치지 않습니다).')
     ok = sys.version_info >= (3, 13)
     _line(ok, f'파이썬 3.13 이상(지금 {sys.version_info.major}.{sys.version_info.minor})', '' if ok else '파이썬을 새 판으로 설치합니다')
-    env = A.settings_env()
-    _line(bool(env['LLM_API_KEY']), 'LLM 키(.env의 LLM_API_KEY — 값은 찍지 않습니다)',
-          '' if env['LLM_API_KEY'] else '키가 없으면 LLM이 도는 단계는 따로 받는 완성본 폴더에서 봅니다. 노션 · 구글 로그인과 도구 직접 부르기는 이 폴더에서 합니다')
     servers = M.configured()
     services = list(dict.fromkeys(spec['auth'] for spec in servers.values() if spec.get('auth')))
     try:
         from app.utils import oauth
     except ModuleNotFoundError:
         raise A.Stop('로그인 배관 app/utils/oauth.py가 없습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
+    env = A.settings_env()
+    titles = ' · '.join((oauth.SERVICES.get(s) or {}).get('title', s) for s in services)
+    _line(bool(env['LLM_API_KEY']), 'LLM 키(.env의 LLM_API_KEY — 값은 찍지 않습니다)',
+          '' if env['LLM_API_KEY'] else '키가 없으면 LLM이 도는 단계는 따로 받는 완성본 폴더에서 봅니다. '
+          + (f'{titles} 로그인과 ' if titles else '') + '도구 직접 부르기는 이 폴더에서 합니다')
     logged = {}
     for service in services:
         conf = oauth.SERVICES.get(service)

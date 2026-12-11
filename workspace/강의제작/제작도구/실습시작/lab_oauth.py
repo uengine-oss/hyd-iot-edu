@@ -3,7 +3,7 @@
 
 붙이는 법 — run.py가 lab_agent.main(extensions=[…, oauth])로 넘기면 명령 둘이 생긴다(lab_agent 머리 설명 「확장」):
     python run.py login                 로그인할 수 있는 서비스와 지금 로그인돼 있는지를 띄운다
-    python run.py login <서비스>         브라우저에 그 서비스의 허가 화면을 띄우고, 허용하면 받은 토큰을 이 PC의 내 계정 폴더에 둔다
+    python run.py login <서비스>         브라우저에 그 서비스의 동의 화면을 띄우고, 동의하면 받은 토큰을 이 PC의 내 계정 폴더에 둔다
     python run.py logout <서비스>        그 서비스에 이 로그인의 허가를 끊어 달라고 알리고, 이 PC에 둔 토큰을 지운다
 다른 모듈(MCP 서버 잇기 — app/utils/mcp_client.py의 agent.json "auth" 칸)은 token(서비스, refresh=False) -> str | None 하나만 부른다.
     token(<서비스>)                지금 쓸 수 있는 접근 토큰 글(곧 끝나면 먼저 새로 받아 돌려준다)
@@ -17,7 +17,7 @@
 서비스 표 SERVICES — 서비스마다 다른 것만 적는다:
     title              화면에 부를 이름
     url                MCP 서버 주소(Streamable HTTP). 토큰은 이 서버에 쓰려고 받는다(허가 · 토큰 요청의 resource 값)
-    ports              (등록해 쓰는 서비스) 허가 화면에서 돌아올 127.0.0.1 포트 후보. 등록에 이 주소들을 적고, 로그인 때 그 가운데 빈 포트를 쓴다
+    ports              (등록해 쓰는 서비스) 동의 화면에서 돌아올 127.0.0.1 포트 후보. 등록에 이 주소들을 적고, 로그인 때 그 가운데 빈 포트를 쓴다
                        (등록한 돌아올 주소와 글자까지 같아야 받는 서버가 있다)
     client_file        (미리 받은 클라이언트를 쓰는 서비스) 그 서비스의 콘솔에서 내려받은 클라이언트 JSON 파일(랩 폴더 기준 자리) — installed(또는 web) 아래
                        client_id · client_secret을 읽는다(구글 클라우드 콘솔의 「JSON 다운로드」 꼴). 있으면 등록하지 않는다. 포트는 그때마다 빈 것을 쓴다
@@ -26,7 +26,8 @@
     scopes             (있으면) 고르는 범위의 목록. 없으면 서버가 401에서 알려 준 범위 → 보호 자원 메타데이터의 범위 → 범위 없이
     scopes_file        (scopes 대신, 사람이 범위를 고르는 서비스) 고른 범위를 적는 JSON 파일(랩 폴더 기준) — {"scopes": ["<범위>", …]}. 로그인할 때 그 목록을
                        청하고, 로그인한 뒤 목록이 바뀌면 token()이 「다시 로그인」으로 멈춘다(바뀐 범위는 다시 로그인해야 든다)
-    authorize_params   (있으면) 허가 화면 주소에 더 실을 값
+    authorize_params   (있으면) 동의 화면 주소에 더 실을 값
+    button             (있으면) 그 서비스 동의 화면에서 누르는 단추의 실제 글자(구글 「계속」) — 터미널 안내에 그대로 쓴다. 모르면 두지 않고 「동의」로만 말한다
 
 흐름 — MCP 명세 2026-07-28 basic/authorization과 노션 「Build an MCP client for Notion」(developers.notion.com/guides/mcp/build-mcp-client)을 따른다
   1. 찾기: 서버에 토큰 없이 보내 401의 WWW-Authenticate에서 보호 자원 메타데이터 주소와 범위를 읽는다(그 머리글이 없으면 /.well-known/oauth-protected-resource/<경로>
@@ -35,7 +36,7 @@
   2. 클라이언트: 미리 받은 클라이언트(.env)가 있으면 그것, 없으면 이 PC에 둔 등록(같은 인증 서버의 것), 그것도 없으면 등록 칸(registration_endpoint)에
      한 번 등록하고 둔다. 다시 등록하지 않는다 — 노션은 다시 등록하면 옛 허가가 고아가 된다. (명세가 앞세우는 클라이언트 ID 메타데이터 문서 방식은
      클라이언트가 HTTPS 주소에 문서를 올려 두어야 해, 학생 PC 하나로 도는 이 배관은 쓰지 않는다.)
-  3. 허가: PKCE(S256) · state · resource · 범위를 실은 허가 화면 주소를 브라우저로 열고, 127.0.0.1 루프백에서 돌아오는 응답을 WAIT_S초 기다린다.
+  3. 허가: PKCE(S256) · state · resource · 범위를 실은 동의 화면 주소를 브라우저로 열고, 127.0.0.1 루프백에서 돌아오는 응답을 WAIT_S초 기다린다.
      돌아온 응답은 iss(인증 서버가 늘 붙인다고 알렸거나 붙였으면) → state → error → code 차례로 본다. 어긋나면 그 코드는 쓰지 않고 멈춘다.
   4. 토큰: 코드 · code_verifier · resource를 보내 접근 토큰(과 리프레시 토큰)을 받아 둔다.
   5. 새로 받기: token()은 접근 토큰이 끝나기 REFRESH_MARGIN_S초 전부터(수명이 그보다 짧은 토큰은 수명의 절반이 지나면) 리프레시 토큰으로
@@ -53,7 +54,7 @@
     error · error_description만 옮기고, 그 안에 토큰 글이 있으면 가린다.
 
 멈추는 때(조용히 넘기지 않는다): 서버 · 인증 서버에 닿지 못함, 안내(메타데이터)가 없거나 어긋남, 안전한 주소(https — 이 PC 안 127.0.0.1만 예외)가 아님,
-등록 · 토큰 요청이 거절됨, 허가 화면에서 허용하지 않음, 응답이 이 로그인 요청과 맞지 않음, 제한 시간 안에 응답이 오지 않음, 돌아올 포트를 다른
+등록 · 토큰 요청이 거절됨, 동의 화면에서 동의하지 않음, 응답이 이 로그인 요청과 맞지 않음, 제한 시간 안에 응답이 오지 않음, 돌아올 포트를 다른
 프로그램이 씀, 저장한 로그인 정보를 풀 수 없음. 모두 무엇이 안 됐고 다음에 무엇을 하는지를 한국어로 알린다.
 """
 from base64 import b64decode, b64encode, urlsafe_b64encode
@@ -76,15 +77,15 @@ import webbrowser
 from app.utils import lab_agent as A
 
 HOME = Path.home() / '.hyd-course' / 'login'   # 로그인을 두는 자리(머리 설명 「두는 자리」)
-WAIT_S = 300                 # 허가 화면에서 돌아오기를 기다리는 시간
+WAIT_S = 300                 # 동의 화면에서 돌아오기를 기다리는 시간
 REFRESH_MARGIN_S = 300       # 접근 토큰이 이만큼 남으면 미리 새로 받는다(노션: 끝나기 5~10분 전)
 HTTP_TIMEOUT_S = 30          # 인증 서버 · MCP 서버에 보낸 요청 하나를 기다리는 시간
 LOCK_WAIT_S = 60             # 다른 실행이 새로 받는 중일 때 기다리는 시간
 LOCK_STALE_S = 120           # 이보다 오래된 잠금 파일은 멈춘 실행이 남긴 것으로 본다
-CLIENT_NAME = '실습 에이전트 (HYD 과정)'    # 등록 때 보내는 이름 — 허가 화면에 이 이름이 보일 수 있다
+CLIENT_NAME = '실습 에이전트 (HYD 과정)'    # 등록 때 보내는 이름 — 동의 화면에 이 이름이 보일 수 있다
 USER_AGENT = 'hyd-lab-agent/7.0'
-OPEN_BROWSER = webbrowser.open                # 허가 화면 주소를 여는 함수
-SERVICE_KEYS = ('title', 'url', 'ports', 'client_file', 'client_id_env', 'client_secret_env', 'scopes', 'scopes_file', 'authorize_params')
+OPEN_BROWSER = webbrowser.open                # 동의 화면 주소를 여는 함수
+SERVICE_KEYS = ('title', 'url', 'ports', 'client_file', 'client_id_env', 'client_secret_env', 'scopes', 'scopes_file', 'authorize_params', 'button')
 AUTH_METHODS = ('none', 'client_secret_post', 'client_secret_basic')
 
 SERVICES = {
@@ -93,7 +94,8 @@ SERVICES = {
     # 구글은 프로그램 등록 칸이 없어 앱을 만든 쪽이 콘솔에서 만든 클라이언트(앱 신분증)를 싣는다. 시트 주소로 받은 토큰 하나가 시트 · 드라이브 · 독스 · 지메일
     # 서버에 다 통한다(2026-12-11 실측). 범위는 사람이 고른다(scopes_file). 구글은 access_type=offline · prompt=consent가 있어야 리프레시 토큰을 준다
     'google': {'title': '구글', 'url': 'https://sheetsmcp.googleapis.com/mcp/v1', 'client_file': 'app/utils/google_client.json',
-               'scopes_file': 'app/features/google_login.json', 'authorize_params': {'access_type': 'offline', 'prompt': 'consent'}},
+               'scopes_file': 'app/features/google_login.json', 'authorize_params': {'access_type': 'offline', 'prompt': 'consent'},
+               'button': '계속'},          # 구글 동의 화면의 단추(2026-12-11 실측 — 조사 F 「실측」). 노션 단추 글자는 재지 않아 두지 않는다
 }
 
 _SECRETS = set()             # 이번 실행에서 본 토큰 · 코드 · 비밀 — 내보내는 글에서 가린다(_clean)
@@ -189,7 +191,20 @@ def _scopes_of(conf):
         raise LoginError(f'{where}의 scopes는 범위 주소의 목록(["https://www.googleapis.com/auth/…", …])이어야 합니다.')
     if not scopes:
         raise LoginError(f'{where}의 scopes가 비어 있습니다 — {conf["title"]}에 로그인할 때 청할 범위를 먼저 골라 적습니다.')
+    short = [x.strip() for x in scopes if not x.strip().startswith('https://')]
+    if short:                                    # drive.file처럼 줄여 적으면 서비스가 받지 않는다 — 브라우저를 띄우기 전에 그 자리를 댄다
+        lines = p.read_text(encoding='utf-8-sig').split('\n')
+        at = next((i for i, x in enumerate(lines, 1) if f'"{short[0]}"' in x), None)
+        raise LoginError(f'{where}{f":{at}" if at else ""} — 범위 「{short[0]}」는 주소 꼴로 적습니다(예: https://www.googleapis.com/auth/{short[0].split("/")[-1]}). '
+                         '터미널에 짧게 보이는 이름은 보기 좋게 줄인 것입니다.')
     return [x.strip() for x in scopes]
+
+
+def _agree(conf, end=False):
+    """동의 화면에서 할 일 — 그 서비스 단추의 실제 글자를 알면 「「계속」을 누르면」(end면 「누릅니다」), 모르면 「동의하면」(「동의합니다」)."""
+    if conf.get('button'):
+        return f'「{conf["button"]}」을 누' + ('릅니다' if end else '르면')
+    return '동의합니다' if end else '동의하면'
 
 
 def _short_scope(scope):
@@ -424,7 +439,7 @@ def _client_for(service, conf, record):
     return client
 
 
-# ───────────── 3. 허가 화면에서 돌아오는 응답 받기 ─────────────
+# ───────────── 3. 동의 화면에서 돌아오는 응답 받기 ─────────────
 class _Catch(ThreadingHTTPServer):
     allow_reuse_address = False      # 다른 프로그램이 쓰는 포트를 함께 잡지 않는다
     daemon_threads = True
@@ -492,7 +507,7 @@ def _code_of(answer, found, state, conf, service):
     one = {}
     for key, values in answer.items():
         if len(values) != 1:
-            raise LoginError(f'허가 화면에서 돌아온 응답에 {key} 값이 여러 개라 쓰지 않습니다 — {again}을 다시 합니다.')
+            raise LoginError(f'동의 화면에서 돌아온 응답에 {key} 값이 여러 개라 쓰지 않습니다 — {again}을 다시 합니다.')
         one[key] = values[0]
     if 'iss' in one:
         if one['iss'] != found['issuer']:
@@ -505,7 +520,7 @@ def _code_of(answer, found, state, conf, service):
                          f'브라우저의 다른 로그인 창을 닫고 {again}을 다시 합니다.')
     if 'error' in one:
         if one['error'] == 'access_denied':
-            raise LoginError(f'{title} 허가 화면에서 허용하지 않았습니다 — 에이전트가 내 계정으로 닿게 하려면 {again}을 다시 하고 허가 화면에서 「허용」을 누릅니다.')
+            raise LoginError(f'{title} 동의 화면에서 동의하지 않았습니다 — 에이전트가 내 계정으로 닿게 하려면 {again}을 다시 하고 동의 화면에서 {_agree(conf, end=True)}.')
         desc = one.get('error_description')
         raise LoginError(f'{title} 인증 서버가 로그인을 거절했습니다({one["error"]}{": " + desc if desc else ""}) — {again}을 다시 하고, 같은 글이 '
                          '또 나오면 강사에게 이 글을 보입니다.')
@@ -765,7 +780,7 @@ def login(service):
     url = endpoint + ('&' if '?' in endpoint else '?') + urllib.parse.urlencode(params)
     threading.Thread(target=catch.serve_forever, daemon=True).start()
     try:
-        _say(f'브라우저에 {title} 허가 화면을 띄웁니다 — 내 계정으로 로그인하고, 무엇을 허가하는지 읽은 뒤 「허용」을 누르면 이 터미널로 '
+        _say(f'브라우저에 {title} 동의 화면을 띄웁니다 — 내 계정으로 로그인하고, 무엇을 허락하는지 읽은 뒤 {_agree(conf)} 이 터미널로 '
              f'돌아옵니다({_span(WAIT_S)} 안에).')
         _say(f'  브라우저가 뜨지 않으면 이 주소를 브라우저 주소 칸에 붙여 넣습니다:\n  {url}')
         try:
@@ -773,7 +788,7 @@ def login(service):
         except webbrowser.Error as exc:
             _say(f'  브라우저를 띄우지 못했습니다({exc}) — 위 주소를 브라우저에 붙여 넣습니다.')
         if not catch.got.wait(WAIT_S):
-            raise LoginError(f'{_span(WAIT_S)} 안에 허가 화면에서 돌아온 응답이 없습니다 — 브라우저에서 「허용」을 눌렀는지 보고 {_again(service)}을 다시 합니다.')
+            raise LoginError(f'{_span(WAIT_S)} 안에 동의 화면에서 돌아온 응답이 없습니다 — 브라우저에서 동의했는지 보고 {_again(service)}을 다시 합니다.')
         answer = catch.answer
     finally:
         catch.shutdown()

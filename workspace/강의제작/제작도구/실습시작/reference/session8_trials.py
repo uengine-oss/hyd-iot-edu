@@ -472,8 +472,8 @@ def approval_trials(c, built, out, relay, port):
         relay.tool_texts.clear()
         code, text = lab(chat, 'chat', B.TASK_3, stdin='n\n이번 주는 코일 교체를 미룸\n')
         t = trace(chat, 'chat')
-        c('[9] 대화에서 N — 실행하지 않고 모델에게 「사람이 거절함」과 까닭, 대화 기록 하나', code == 0 and t and t['alarm'].get('kind') == 'chat'
-          and any(x.startswith('[사람이 거절함]') and '코일 교체를 미룸' in x for x in relay.tool_texts) and '실행할까요? (y/N)' in text
+        c('[9] 대화에서 N — 실행하지 않고 모델에게 「사람이 반려함」과 까닭, 대화 기록 하나', code == 0 and t and t['alarm'].get('kind') == 'chat'
+          and any(x.startswith('[사람이 반려함]') and '코일 교체를 미룸' in x for x in relay.tool_texts) and '실행할까요? (y/N)' in text
           and log_rows(chat)[0]['결정'] == '반려', (code, text[-700:]))
         before = len(requests_of(chat))
         relay.tool_texts.clear()
@@ -486,7 +486,7 @@ def approval_trials(c, built, out, relay, port):
         relay.tool_texts.clear()
         code, text = lab(chat, 'chat', B.TASK_3, stdin='')
         c('[9] 대화에서 입력 없음(사람이 없는 실행) — N으로(실행하지 않음)', code == 0 and len(requests_of(chat)) == before + 1
-          and any(x.startswith('[사람이 거절함]') for x in relay.tool_texts), (code, text[-500:]))
+          and any(x.startswith('[사람이 반려함]') for x in relay.tool_texts), (code, text[-500:]))
 
     print('실전반 VS Code 1')
     prac = copy_lab(student, out / 'a-prac' / name)
