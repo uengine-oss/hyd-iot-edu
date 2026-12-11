@@ -21,7 +21,7 @@
   이름 — Codex 명령 기록의 cwd 「file:///D:/HYD-Practice/2026-12-08_%ED%86%B5…」), 마크다운 링크의 /D:/…) 그대로 구분자와 드라이브 글자의 대소문자를 지켜 바꾼다(값과 키 모두). 바꿀 것이 없는 줄은 글자 그대로 둔다(다시 써도 바이트가 같은 꼴이다 — 압축 JSON, 한글 그대로).
   새 기록은 <계정>/sessions/<오늘>/rollout-<지금>-<새 id>.jsonl이고, <시험 이름>/대화복사.json = {id, 계정, 기록, 원래, 원래계정, 지점, 답수, 폴더, 랩, 덮기, 앞, 만든때, 답}.
 멈추는 때(파일 · 줄을 댄다): 대화를 못 찾거나 여럿 · 첫 줄이 session_meta가 아님 · 지점이 범위 밖 · 시험 계정이 무료이거나 요금제를 모름 · 시험 이름 폴더가 있거나 자리가 틀림 ·
-  시험 폴더 경로의 한 마디가 r · n · t · b · f · v · u · x · 0으로 시작함(Codex가 경로를 \\ 하나로 적으면 「\\r」 같은 꼴이 글자 이스케이프로 읽혀 파일을 못 찾았다 —
+  시험 폴더 경로에 새로 드는 마디(원래 대화의 폴더에 없는 마디 — 시험 이름 같은)가 r · n · t · b · f · v · u · x · 0으로 시작함(Codex가 경로를 \\ 하나로 적으면 「\\r」 같은 꼴이 글자 이스케이프로 읽혀 파일을 못 찾았다 —
   rehearsal-v84b 시험 turn01, 녹화 폴더 wdp-…에는 없던 막힘) · 바꾼 뒤에도 원래 폴더 경로 · 원래 폴더의 다른 이름 마디 · 원래 id가 한 줄이라도 남음(file:/// 밖의 URL 인코딩처럼
   이 도구가 모르는 꼴) · 랩 폴더 · 덮기 폴더가 없음 · --앞의 턴 기록 · 보내기 전 사본이 없거나 그 턴의 부탁을 그 대화에서 하나로 찾지 못함.
 자가시험: 같은 명령에 --자가시험 하나만 주면, 저장소 밖 임시 자리에 흉내 계정(무료 · 유료)과 흉내 기록(경로 꼴 여섯 · 끝난 답 셋) · 흉내 리허설 턴 기록을 만들어
@@ -254,7 +254,9 @@ def plan(args):
     sd, ssegs = parts_of(src_cwd)
     test = root / ssegs[-1]
     td, tsegs = parts_of(test)
-    bad = [s for s in tsegs if s[0] in ESCAPE_START]
+    # 막는 것은 시험이 새로 들이는 마디뿐이다 — 원래 대화의 폴더에도 같은 마디가 있으면(옮겨 오는 랩 폴더 이름 review-eval-lab · report-agent-lab 같은) 그 꼴은
+    # 녹화 폴더와 시험 폴더가 똑같이 겪으니, 시험이 녹화에 없던 막힘을 만들지 않는다
+    bad = [s for s in tsegs if s[0] in ESCAPE_START and s.lower() not in {x.lower() for x in ssegs}]
     if bad:
         stop(f'시험 폴더 경로의 마디 {bad}가 {"·".join(ESCAPE_START)} 가운데 하나로 시작한다 — Codex가 경로를 \\ 하나로 적으면 「\\{bad[0][0]}」가 글자 이스케이프로 읽혀 파일을 못 찾는다. 다른 이름을 준다')
     if same_path((sd, ssegs), (td, tsegs)):
@@ -488,6 +490,24 @@ def selftest():
                 print(f"  {'통과' if why in str(e) else '실패'} · 깨뜨림 {name}: {str(e)[:110]}")
                 if why not in str(e):
                     fails.append(name)
+        # 원래 폴더에도 있는 마디(옮겨 오는 랩 폴더 이름)가 r로 시작하면 받는다 — 시험이 새로 들이는 마디만 막는다
+        src_r = prac / 'wdp-5678abcd' / 'review-lab'
+        (src_r / 'app/features').mkdir(parents=True)
+        id3 = '01a20000-0000-7000-8000-000000000003'
+        src3 = h1 / 'sessions/2026/12/08' / f'rollout-2026-12-08T01-00-02-{id3}.jsonl'
+        wr = str(src_r).replace('/', '\\')
+        dump(src3, [dict(rows[0], payload=dict(rows[0]['payload'], id=id3, session_id=id3, cwd=wr)), rows[1],
+                    {'type': 'turn_context', 'payload': {'cwd': wr}}, rows[6]])
+        try:
+            plan({'practice': str(prac), '대화': str(src3), '지점': 1, '계정': str(h2), '시험 이름': str(prac / '2026-12-08_시험' / 'case-r'), '폴더': str(src_r), '마른': True})
+            check(True, '원래 폴더에도 있는 r로 시작하는 랩 폴더 이름은 받음')
+        except 멈춤 as e:
+            check(False, f'원래 폴더에도 있는 r로 시작하는 랩 폴더 이름을 막음: {str(e)[:110]}')
+        try:
+            plan({'practice': str(prac), '대화': str(src3), '지점': 1, '계정': str(h2), '시험 이름': str(prac / '2026-12-08_시험' / 'rx-case'), '폴더': str(src_r), '마른': True})
+            check(False, '깨뜨림 새로 드는 r 마디(같은 원래 대화): 멈추지 않음')
+        except 멈춤 as e:
+            check('글자 이스케이프' in str(e), f'깨뜨림 새로 드는 r 마디(같은 원래 대화): {str(e)[:80]}')
         # 이 도구가 모르는 꼴(URL 인코딩)이 남으면 멈춘다
         enc = dict(rows[4]['payload'])
         enc['uri2'] = 'vscode://file/' + s.replace(':', '%3A')

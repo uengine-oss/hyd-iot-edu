@@ -19,7 +19,8 @@
 - 자료: data_session8.py. 강사 참조: reference/session8_review/(검사 스크립트 · 검토 스킬 · 검토자 지시), reference/session8_practical/(실전반 — 승인할 사람 코드 ·
   표와 대 보는 검사 스크립트), VS Code 1의 점검 스킬 고침은 이 파일의 APPROVAL_STEP(6회차 강사 판의 글에 걸음을 더한다 — 바꿀 자리를 못 찾으면 멈춘다).
   강사 답안지는 data_session8.REQUEST_ANSWER(원문 줄 번호는 기록의 글에서 찾는다). 학생 폴더에는 들어가지 않는다(코딩랩 물음 5).
-- 실전반 덧붙임 ZIP <랩>_실전반덧붙임.zip: 두 랩 모두 정비 표준 작업 표 한 파일(data/notes/standard_work.csv — 새 파일).
+- 실전반 덧붙임 ZIP <랩>_실전반덧붙임.zip: 두 랩 모두 정비 표준 작업 표(data/notes/standard_work.csv — 새 파일), approval은 정비 시스템에 2호기 수시 점검 기록
+  (maintenance-system/inspections/HYD-02_2026-11-12.md — data_session8.ADDON_RECORDS, 설비를 세우지 않는 일이 있어 승인할 사람이 둘로 갈린다).
 - 가이드는 session8_lab_guides가 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도), 실전반 덧붙임 가이드 <랩>_실전반덧붙임_guide.html(덧붙임 ZIP 안과 옆).
 - 완성본(--completed)은 녹화 뒤에 짓는다(코딩랩 「완성본」) — 이 생성기에는 아직 없다.
 """
@@ -28,6 +29,7 @@ import argparse
 import csv
 import io
 import json
+import posixpath
 import shutil
 import sys
 import tempfile
@@ -93,9 +95,10 @@ def settings_edit(text, change):
     return json.dumps(value, ensure_ascii=False, indent=2) + '\n'
 
 
-def request_answer(assets, extra=None, task=False):
+def request_answer(assets, extra=None, task=False, practical=False):
     """강사 정비 요청 답안지 CSV — 맨 윗줄은 빈 답안지와 같은 꼴 설명, 근거(source)는 기록의 파일:줄(기록 글에서 그 줄을 찾는다).
-    extra = {(설비, 할 일): {열 이름: 값}} — 실전반이 더하는 열. task = 「맡길 글」 열을 둔다(VS Code 2 — 채점이 읽는다). 줄은 assets 차례대로."""
+    extra = {(설비, 할 일): {열 이름: 값}} — 실전반이 더하는 열. task = 「맡길 글」 열을 둔다(VS Code 2 — 채점이 읽는다). 줄은 assets 차례대로.
+    practical = 실전반 VS Code 1 덧붙임 기록의 일(data_session8.PRACTICAL_REQUEST_ANSWER)도 넣는다."""
     extra = extra or {}
     columns = (D.ANSWER_COLUMNS[:1] + ([D.TASK_COLUMN] if task else []) + D.ANSWER_COLUMNS[1:-1]
                + list(dict.fromkeys(k for v in extra.values() for k in v)) + D.ANSWER_COLUMNS[-1:])
@@ -104,10 +107,10 @@ def request_answer(assets, extra=None, task=False):
     w = csv.writer(out, lineterminator='\n')
     w.writerow(columns)
     for wanted in assets:
-        for asset, job, do, values, why, sources in D.REQUEST_ANSWER:
+        for asset, job, do, values, why, sources in D.REQUEST_ANSWER + (D.PRACTICAL_REQUEST_ANSWER if practical else []):
             if asset != wanted:
                 continue
-            where = ' · '.join(f'{D6.record_name(asset, day)}:{S6.line_of(D6.record_text(asset, day), needle, D6.record_name(asset, day))}' for day, needle in sources)
+            where = ' · '.join(f'{D.record_name(asset, day)}:{S6.line_of(D.record_text(asset, day), needle, D.record_name(asset, day))}' for day, needle in sources)
             row = {'설비': asset, D.TASK_COLUMN: D.task_message(asset), '할 일': job, D.DO: do, 'source': where, '까닭': why}
             if values is not None:
                 row |= {'asset': asset, 'task': job} | values
@@ -130,11 +133,15 @@ def write_system(system):
     write(system / 'request_server.py', (HERE / 'session8_approval/request_server.py').read_text(encoding='utf-8'))
 
 
-def addon_files(folder):
+def addon_files(folder, key):
+    """실전반 덧붙임 {랩 폴더 기준 경로: 글} — 두 랩 모두 정비 표준 작업 표, VS Code 1은 정비 시스템에 2호기 수시 점검 기록(../maintenance-system/… —
+    ZIP 안에서는 랩 폴더 옆 정비 시스템 자리, write_addon). 새 파일만 담는다."""
     addon = {'data/' + D.STANDARD_WORK_FILE: D.STANDARD_WORK}
+    if key == 'approval':
+        addon |= {f'../{SYSTEM}/inspections/{D.record_name(a, d)}': text for (a, d), text in D.ADDON_RECORDS.items()}
     for rel in addon:
         if (Path(folder) / rel).exists():
-            raise ValueError(f'실전반 덧붙임 파일 {rel}이 학생 폴더에 이미 있습니다 — 덧붙임은 새 파일만 담습니다.')
+            raise ValueError(f'실전반 덧붙임 파일 {rel}이 학생 폴더 · 정비 시스템에 이미 있습니다 — 덧붙임은 새 파일만 담습니다.')
     return addon
 
 
@@ -154,7 +161,8 @@ def build_approval(folder):
     write_metadata(folder, LABS['approval']['title'], '', extra_rules=APPROVAL_RULES, readme_file=False)
     write_system(folder.parent / SYSTEM)
     request_answer(D.APPROVAL_TASKS)                      # 강사 답안지의 원문 줄을 기록에서 찾을 수 있는지(못 찾으면 여기서 멈춘다)
-    return folder, addon_files(folder)
+    request_answer(D.PRACTICAL_APPROVAL_TASKS, practical=True)
+    return folder, addon_files(folder, 'approval')
 
 
 def approval_reference(course):
@@ -189,10 +197,10 @@ def approval_reference(course):
 def practical_approval(ref):
     """VS Code 1 실전반 덧붙임 뒤 — 답안지의 「승인할 사람」 칸, 승인할 사람을 정하는 코드와 그 설정."""
     roles = {}
-    for asset, task, do, values, why, sources in D.REQUEST_ANSWER:
+    for asset, task, do, values, why, sources in D.REQUEST_ANSWER + D.PRACTICAL_REQUEST_ANSWER:
         if asset in D.PRACTICAL_APPROVAL_TASKS and do == D.YES:
             roles[(asset, task)] = {'승인할 사람': who(task)}
-    return {EXPECTED: request_answer(D.PRACTICAL_APPROVAL_TASKS, roles),
+    return {EXPECTED: request_answer(D.PRACTICAL_APPROVAL_TASKS, roles, practical=True),
             'app/features/approval_roles.py': (PRACTICAL_REF / 'approval_roles.py').read_text(encoding='utf-8'),
             SETTINGS: settings_edit(ref[SETTINGS], lambda v: v.update({'approval_roles': 'app/features/approval_roles.py'}))}
 
@@ -228,7 +236,7 @@ def build_review(folder):
     write_metadata(folder, LABS['review']['title'], '', extra_rules=REVIEW_RULES, readme_file=False)
     write_system(folder.parent / SYSTEM)
     request_answer([a for a, *_ in D.REQUEST_ANSWER])
-    return folder, addon_files(folder)
+    return folder, addon_files(folder, 'review')
 
 
 def review_reference(course):
@@ -330,11 +338,17 @@ def build_all(key, where):
 
 
 def write_addon(key, addon, where):
-    """실전반 덧붙임 ZIP — 덧붙임 자료(랩 폴더 이름부터 시작하는 경로 — 실습 ZIP을 풀었던 자리에 풀면 랩 폴더에 합쳐진다)와 그 단계의 가이드(ZIP 맨 위 · ZIP 옆)."""
+    """실전반 덧붙임 ZIP — 덧붙임 자료(랩 폴더 이름부터 시작하는 경로 — 실습 ZIP을 풀었던 자리에 풀면 랩 폴더에 합쳐진다. 정비 시스템 자리의 것은
+    「maintenance-system/…」 — 실습 ZIP이 랩 폴더 옆에 둔 그 폴더에 합쳐진다)와 그 단계의 가이드(ZIP 맨 위 · ZIP 옆)."""
     data, guide_text = addon
     name = LABS[key]['name']
     guide_name = name + ADDON + F.GUIDE_SUFFIX
-    files = {f'{name}/{rel}': text.encode('utf-8') for rel, text in sorted(data.items())}
+    files = {}
+    for rel, text in sorted(data.items()):
+        path = posixpath.normpath(f'{name}/{rel}')
+        if path.startswith('..') or path.split('/')[0] not in (name, *LABS[key]['siblings']):
+            raise ValueError(f'덧붙임 파일 {rel}: 랩 폴더나 그 옆 정비 시스템 밖을 가리킵니다.')
+        files[path] = text.encode('utf-8')
     files[guide_name] = guide_text.encode('utf-8')
     where.mkdir(parents=True, exist_ok=True)
     archive = write_zip(where / (name + ADDON + '.zip'), list(files.items()))

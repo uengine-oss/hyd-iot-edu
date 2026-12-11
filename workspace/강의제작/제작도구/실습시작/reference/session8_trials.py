@@ -41,7 +41,8 @@ PORT = 8765          # 시험 사본에서만 빈 자리로 바꾼다(main) — 
 
 
 def answer_rows():
-    text = B.request_answer(list(dict.fromkeys(a for a, *_ in D.REQUEST_ANSWER)), task=True)
+    """강사 답안지 줄 — 실전반 VS Code 1 덧붙임 기록의 일까지(가짜 작성자는 점검 기록 도구가 돌려준 기록에 있는 줄만 초안으로 낸다)."""
+    text = B.request_answer(list(dict.fromkeys(a for a, *_ in D.REQUEST_ANSWER)), task=True, practical=True)
     return list(csv.DictReader(io.StringIO('\n'.join(x for x in text.splitlines() if not x.startswith('#')))))
 
 
@@ -108,7 +109,9 @@ class Handler(BaseHTTPRequestHandler):
         ids = {c['id']: c['function']['name'] for c in made}
         listed = [json.loads(m['content']) for m in after if m['role'] == 'tool' and ids.get(m['tool_call_id']) == 'list_requests']
         open_tasks = {norm(r['task']) for x in listed if isinstance(x, dict) for r in x.get('requests', []) if r['status'] in ('대기', '진행 중')}
-        drafts = [draft_of(r) for r in ANSWER if r['설비'] == asset and r['걸기'] == '걸어야 함' and norm(r['task']) not in open_tasks]
+        seen = set(re.findall(r'HYD-\d+_\d{4}-\d\d-\d\d\.md', ' '.join(m['content'] for m in after if m['role'] == 'tool' and ids.get(m['tool_call_id']) == 'find_inspections')))
+        drafts = [draft_of(r) for r in ANSWER if r['설비'] == asset and r['걸기'] == '걸어야 함' and norm(r['task']) not in open_tasks
+                  and set(re.findall(r'HYD-\d+_\d{4}-\d\d-\d\d\.md', r['source'])) <= seen]
         if self.server.mode == 'mistake' and asset in MISTAKES:
             drafts = [d | MISTAKES[asset]['replace'].get(d['task'], {}) for d in drafts] + MISTAKES[asset]['add']
         done = sum(1 for c in made if c['function']['name'] == 'create_request')
@@ -490,25 +493,36 @@ def approval_trials(c, built, out, relay, port):
 
     print('실전반 VS Code 1')
     prac = copy_lab(student, out / 'a-prac' / name)
-    for rel, text_ in B.addon_files(student).items():
+    for rel, text_ in B.addon_files(prac, 'approval').items():
         B.write(prac / rel, text_)
     apply(prac, B.approval_reference('실전반'))
     env(prac, port)
     expected = (prac / B.EXPECTED).read_text(encoding='utf-8')
-    c('[10] 실전반 답안지 — 2호기 줄이 더해지고, 줄마다 승인할 사람(설비를 세우는 질소 보충 · 리턴 필터는 설비보전팀장, 코일은 아침 담당)',
-      'HYD-02,리턴 필터 엘리먼트 교체' in expected and ',설비보전팀장,' in expected and ',아침 담당,' in expected, expected)
+    record = prac.parent / SYSTEM / 'inspections' / D.record_name('HYD-02', '2026-11-12')
+    c('[10] 실전반 덧붙임 — 정비 시스템에 2호기 수시 점검 기록(11-12)이 더해짐(덧붙임 ZIP의 정비 시스템 자리)', record.is_file()
+      and record.read_text(encoding='utf-8') == D.ADDON_RECORDS[('HYD-02', '2026-11-12')], str(record))
+    c('[10] 실전반 답안지 — 2호기 줄 둘(리턴 필터 · 코일)이 더해지고, 줄마다 승인할 사람(리턴 필터 · 질소 보충은 설비보전팀장, 코일은 아침 담당)',
+      'HYD-02,리턴 필터 엘리먼트 교체' in expected and 'HYD-02,전환 밸브 솔레노이드 코일 교체' in expected and 'HYD-02_2026-11-12.md:' in expected
+      and ',설비보전팀장,' in expected and ',아침 담당,' in expected, expected)
     with Server(prac.parent / SYSTEM):
         code, text = lab(prac, 'ask', B.TASK_2)
-        p = pending(prac, 1)
-        c('[10] 실전반 — 2호기 리턴 필터 교체(설비를 세움)는 승인할 사람 설비보전팀장', code == 0 and p and p['approver'] == '설비보전팀장', (code, text[-500:]))
-        code, text = lab(prac, 'approve', '1', '--by', '이민정')
-        c('[10] 아침 담당 자리(--as 없음)에서는 정하지 못함', code != 0 and '설비보전팀장 자리에서 정합니다' in text and pending(prac, 1)['status'] == '대기', text[-300:])
-        code, text = lab(prac, 'approve', '1', '--as', '설비보전팀장', '--by', '정우진')
-        c('[10] --as 설비보전팀장으로 승인 — 등록되고 기록에 이름 · 역할, 요청한 사람에 그 이름(역할)', code == 0 and pending(prac, 1)['status'] == '승인'
+        drafts = {pending(prac, n)['arguments']['task']: n for n in (1, 2) if pending(prac, n)}
+        filt, coil = drafts.get('리턴 필터 엘리먼트 교체'), drafts.get('전환 밸브 솔레노이드 코일 교체')
+        c('[10] 실전반 — 2호기 초안 둘의 승인할 사람이 갈림(리턴 필터 — 설비를 세움 → 설비보전팀장, 코일 — 세우지 않음 → 아침 담당)', code == 0 and filt and coil
+          and pending(prac, filt)['approver'] == '설비보전팀장' and pending(prac, coil)['approver'] == '아침 담당', (code, drafts, text[-500:]))
+        code, text = lab(prac, 'pending')
+        c('[10] 승인 대기 화면 — 초안마다 「승인할 사람」이 다르게 붙음', code == 0 and '승인할 사람: 설비보전팀장' in text and '승인할 사람: 아침 담당' in text, text[-600:])
+        code, text = lab(prac, 'approve', str(filt), '--by', '이민정')
+        c('[10] 아침 담당 자리(--as 없음)에서는 설비보전팀장 몫을 정하지 못함', code != 0 and '설비보전팀장 자리에서 정합니다' in text and pending(prac, filt)['status'] == '대기', text[-300:])
+        code, text = lab(prac, 'approve', str(coil), '--by', '이민정')
+        c('[10] 아침 담당 자리(--as 없음)에서 아침 담당 몫(코일)은 정해짐 — 기록에 역할 아침 담당', code == 0 and pending(prac, coil)['status'] == '승인'
+          and log_rows(prac)[-1]['역할'] == '아침 담당' and requests_of(prac)[-1]['requested_by'] == '이민정(아침 담당)', text[-400:])
+        code, text = lab(prac, 'approve', str(filt), '--as', '설비보전팀장', '--by', '정우진')
+        c('[10] --as 설비보전팀장으로 승인 — 등록되고 기록에 이름 · 역할, 요청한 사람에 그 이름(역할)', code == 0 and pending(prac, filt)['status'] == '승인'
           and log_rows(prac)[-1]['역할'] == '설비보전팀장' and log_rows(prac)[-1]['이름'] == '정우진' and requests_of(prac)[-1]['requested_by'] == '정우진(설비보전팀장)', text[-400:])
         code, text = lab(prac, 'ask', B.TASK_3)
         c('[10] 실전반 — 3호기 코일 교체(설비를 세우지 않음)는 아침 담당, 질소 보충은 설비보전팀장', code == 0
-          and [pending(prac, n)['approver'] for n in (2, 3)] == ['아침 담당', '설비보전팀장'], text[-400:])
+          and [pending(prac, n)['approver'] for n in (3, 4)] == ['아침 담당', '설비보전팀장'], text[-400:])
     for folder in (student, ref, chat, prac):
         (folder / '.env').unlink(missing_ok=True)
 
@@ -674,7 +688,7 @@ def review_trials(c, built, out, relay, port):
 
     print('실전반 VS Code 2')
     prac = copy_lab(student, out / 'r-prac' / name)
-    for rel, text_ in B.addon_files(student).items():
+    for rel, text_ in B.addon_files(prac, 'review').items():
         B.write(prac / rel, text_)
     apply(prac, B.review_reference('실전반'))
     env(prac, port)
