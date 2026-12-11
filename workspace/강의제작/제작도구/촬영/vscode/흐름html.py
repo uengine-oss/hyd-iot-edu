@@ -192,7 +192,7 @@ def 시험(folder):
                 raise 멈춤(f'{folder}: 기록이 가리킨 결과 화면 {shot}이 없음({sec}절 「{x["명령"]}」)')
             last = {'출력': x.get('출력', []), '끝 코드': x.get('끝 코드'), '뒤': [],
                     '화면': (folder / shot).read_text(encoding='utf-8') if shot else None}
-            idx[('명령', sec, x['명령'])].append(last)
+            idx[('명령', sec, x['명령'].replace('"', ''))].append(last)   # 시험 도구는 명령을 따옴표 없이 적는다(낱말을 이어 붙임) — 단계표는 학생이 치는 그대로 따옴표를 붙인다
         elif '키' in x:   # 키 한 줄 넣기(시험은 fill_lab_env.sh로 .env를 만들어 채운다 — 단계표의 .env 복사 명령이 이 걸음에 짝지어진다)
             idx[('키', sec)].append({'글': x['키']})
         elif 'Browser' in x:
@@ -415,7 +415,7 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
         sec = (r['guide'] or '').split('-')[0]
         if r['kind'] == '명령':
             c = re.findall(r'「([^」]*)」', r['target'])[0]
-            k = ('명령', sec, c)
+            k = ('명령', sec, c.replace('"', ''))
             got, i = idx.get(k, []), used[k]
             used[k] += 1
             if not got and ENV_COPY.fullmatch(c):   # 키 넣는 장면의 .env 복사 — 시험은 같은 일을 키 걸음으로 했다(그 걸음이 없으면 아래에서 멈춘다)
@@ -430,6 +430,10 @@ def 구간(seg, note, d, idx, used, take, codex, lines=None, 화면들=None):
                 parts.append(행('터미널', f'<pre class="term">&gt; {html.escape(c)}</pre>') if final else
                              행('시험 때 터미널', f'<div class="sub">&gt; {html.escape(c)} — 시험 때는 돌리지 않았다(이 단계의 즉석 부탁을 녹화에서 보낸 뒤에 친다)</div>'))
                 화면들['last'] = None
+                continue
+            if i >= len(got) and not c.startswith('python run.py') and not ENV_COPY.fullmatch(c):   # 실습 명령이 아닌 셸 · 서버 명령(파일 목록 보기, 정비 요청 서버 띄우기) — 시험 도구는 치지 않는다
+                parts.append(행('터미널', f'<pre class="term">&gt; {html.escape(c)}</pre>') if final else
+                             행('시험 때 터미널', f'<div class="sub">&gt; {html.escape(c)} — 실습 명령(python run.py)이 아니라 시험 때는 치지 않았다</div>'))
                 continue
             if i >= len(got):
                 raise 멈춤(f'구간 {seg["name"]} 줄 {r["n"]}: 시험 기록에 {sec}절의 「{c}」 {i + 1}째가 없음')
