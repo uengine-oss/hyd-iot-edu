@@ -274,3 +274,54 @@ def test_이_PC_안_중계는_프록시_설정이_있어도_프록시를_거치�
     out = asked([(200, {'data': [{'id': 'coding'}]})])
     assert out['ok'] is True, out
 
+
+def test_컨테이너에_프록시가_들어와도_내부_호출은_compose_의_NO_PROXY_로_프록시를_거치지_않는다(tmp_path):
+    """학교 · 회사망 PC 에서 Docker 가 컨테이너에 HTTP(S)_PROXY 를 넣은 경우(닿지 않는 프록시로 대신): 강의 중계 확인의 process 조회(urllib)와
+    서비스 사이 호출(httpx 기본 클라이언트)이 compose 의 우회 목록(x-no-proxy) 없이는 프록시로 가 실패하고, 있으면 바로 간다. urllib 은 프로세스가
+    처음 열 때 프록시 값을 정해 두므로(전역 opener) 따로 뜬 프로세스로 잰다 — 컨테이너 안 명령이 그렇게 돈다."""
+    import os
+    import subprocess
+    import sys
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    import yaml
+    from conftest import ROOT
+
+    class Process(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({'model': 'coding'}).encode()
+            self.send_response(200)
+            self.send_header('content-type', 'application/json')
+            self.send_header('content-length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Process)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f'http://127.0.0.1:{server.server_address[1]}'
+    value = yaml.safe_load((ROOT / 'compose.yaml').read_text(encoding='utf8'))['x-no-proxy']
+    code = ('import json, httpx, relay_probe\n'
+            'out = {}\n'
+            'for name, call in (("urllib", lambda: relay_probe.course_model(URL, timeout=3)), '
+            '("httpx", lambda: httpx.get(URL + "/api/course-access", timeout=3).json()["model"])):\n'
+            '    try:\n        out[name] = call()\n    except Exception as exc:\n        out[name] = type(exc).__name__\n'
+            'print(json.dumps(out))\n').replace('URL', repr(url))
+    try:
+        def run(no_proxy):
+            env = {k: v for k, v in os.environ.items() if k not in PROXY_ENV}
+            env.update(HTTP_PROXY='http://127.0.0.1:9', HTTPS_PROXY='http://127.0.0.1:9', PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
+            if no_proxy:
+                env.update(NO_PROXY=value, no_proxy=value)
+            done = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True, text=True, timeout=60)
+            assert done.returncode == 0, done.stderr[-2000:]
+            return json.loads(done.stdout.strip().splitlines()[-1])
+        without, with_list = run(False), run(True)
+        assert without['urllib'] != 'coding' and without['httpx'] != 'coding', without     # 프록시로 가 닿지 못함 — 잰 것이 실제 프록시 길이다
+        assert with_list == {'urllib': 'coding', 'httpx': 'coding'}, with_list
+    finally:
+        server.shutdown()
+
