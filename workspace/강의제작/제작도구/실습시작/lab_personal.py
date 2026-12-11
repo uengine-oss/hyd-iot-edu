@@ -141,7 +141,8 @@ def command_check(args):
                 server.connect()
                 for title in spec['찾을 것']:
                     hit = find_top(server, title, kinds=('page', 'database'))
-                    _line(bool(hit), f'노션 「{title}」', '' if hit else '내가 앞 회차에 만든 것 — 이름이 같은지 봅니다')
+                    _line(bool(hit), f'노션 「{title}」', '' if hit else '내가 앞 회차에 만든 것이라 이름이 같은지 봅니다. 방금 만들었으면 노션 찾기에 '
+                                                                         '걸리기까지 몇 분 걸리니 잠시 뒤 다시 칩니다')
                 make = spec['만들 것']
                 parent = top_page(server, make['페이지'], remember=False)
                 _line(bool(parent), f'노션 「{make["페이지"]}」 페이지', '' if parent else 'python run.py setup으로 만듭니다')
@@ -193,7 +194,7 @@ def _call(server, tool, values):
     try:
         result = server.call(tool, values)
     except M.McpError as exc:
-        raise A.Stop(f'노션이 {tool}을 받지 않았습니다 — {exc}. 잠시 뒤 python run.py setup을 다시 칩니다(이미 만든 것은 그대로 두고 이어서 만듭니다).')
+        raise A.Stop(f'노션이 {tool}{A.josa(tool, "을를")} 받지 않았습니다 — {exc}. 잠시 뒤 python run.py setup을 다시 칩니다(이미 만든 것은 그대로 두고 이어서 만듭니다).')
     if isinstance(result, dict) and 'error' in result:
         raise A.Stop(f'노션이 {tool}에 오류로 답했습니다 — {result["error"]}')
     return result
@@ -292,7 +293,7 @@ def command_setup(args):
                 _call(server, 'notion-create-pages', {'parent': {'page_id': parent['id']},
                                                        'pages': [{'properties': {'title': item['제목']}, 'content': item['본문']}]})
             A.say(f'  만듦    「{item["제목"]}」 {"데이터베이스" if kind == "database" else "페이지"} — 「{make["페이지"]}」 안')
-        A.say(f'노션 준비를 마쳤습니다 — 노션 왼쪽 「개인 페이지」의 「{make["페이지"]}」를 엽니다' + (f': {parent["url"]}' if parent.get('url') else '.'))
+        A.say(f'노션 준비를 마쳤습니다 — 노션 왼쪽 「개인 페이지」의 「{make["페이지"]}」{A.josa(make["페이지"], "을를")} 엽니다' + (f': {parent["url"]}' if parent.get('url') else '.'))
     finally:
         server.close()
     return 0

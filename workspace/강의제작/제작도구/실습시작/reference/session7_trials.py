@@ -222,6 +222,8 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
     c('[Q4] 준비 명령을 다시 치면 — 있던 「7회차 실습」은 그대로 두고 그 안에 「복습 계획」(주제 · 다시 볼 날 · 짚인 곳 · 노트)을 만듦', code == 0
       and f'그대로  「{D.SETUP_PAGE}」' in text and f'만듦    「{D.REVIEW_DB}」' in text and db and db['parent'] == tops[0]['id']
       and notion.sources[ds]['schema'] == D.REVIEW_PROPS and len([p for p in notion.pages.values() if p['title'] == D.SETUP_PAGE]) == 1, (code, text[-500:]))
+    c('[Q4] 준비 명령 끝 줄의 조사가 페이지 이름의 받침을 따름(「7회차 실습」을 엽니다 — 리허설 2026-12-12의 「…」를)',
+      f'「{D.SETUP_PAGE}」을 엽니다' in text and f'「{D.SETUP_PAGE}」를' not in text, text[-300:])
     writes = len(notion.writes)
     code, text = lab.run(student, 'setup')
     c('[Q4] 한 번 더 쳐도 같은 결과 — 만든 것 없음(다 「그대로」)', code == 0 and '만듦' not in text and len(notion.writes) == writes, text[-400:])
@@ -410,6 +412,14 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
         fresh = copy_lab(ref, out / 'q-fresh' / name)
         env(fresh, relay)
         code, text = lab2.run(fresh, 'login', 'notion')
+        import time
+        for p in notion2.pages.values():          # 1회차를 건너뛰어 방금 학습 노트를 만든 학생 — 실물 찾기는 방금 만든 것을 곧바로 찾지 못한다(리허설 2026-12-12)
+            if p['title'] in ('내 학습 노트', D.NOTES_DB):
+                p['seen_at'] = time.time() + 3600
+        code, text = lab2.run(fresh, 'check')
+        c('[Q4] 방금 만든 학습 노트가 아직 노션 찾기에 걸리지 않으면 — 「없다」와 함께 몇 분 뒤 다시 치라고 알림', code == 0
+          and '없다  노션 「내 학습 노트」' in text and '잠시 뒤 다시 칩니다' in text, text)
+        notion2.index_all()
         code, text = lab2.run(fresh, 'setup')
         code, text = lab2.run(fresh, *chat_line('복습하자', '목표와 지금 값의 차이를 본다'), stdin='y\n')
         t = trace_of(fresh, 'chat--quiz_agent')
