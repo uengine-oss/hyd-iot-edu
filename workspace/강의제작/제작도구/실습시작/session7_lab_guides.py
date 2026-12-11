@@ -34,7 +34,7 @@ PRACTICE_CALL = f'python run.py call notion notion-create-pages pages=@{D.PRACTI
 DELETE_CALL = 'python run.py call notion notion-delete-pages page_ids=<만든 페이지 id> user_confirmed=true'      # 실습 2의 2단계 — 노션 지우기 도구의 넣을 값(실측)
 SHORT_WEEK = D.WEEKS['short_memo']
 GMAIL_DRAFT_DOC = 'https://developers.google.com/workspace/gmail/api/reference/mcp/tools_list/create_draft'      # 실습 3의 2단계 — 초안 만들기 도구가 요구하는 범위 목록(구글 설명서, 2026-12-12 확인)
-SAY_DRAFT = '초안만 만들 수 있는 gmail.drafts.create 범위를 구글 로그인 설정에 더해 줘'      # 실습 3의 3단계 — Codex에게 해도 되는 말(③ 도구가 같은 글로 보낸다)
+SAY_DRAFT = '초안만 만들 수 있는 gmail.drafts.create 범위를 구글 로그인 설정에 더해 줘.'      # 실습 3의 3단계 — Codex에게 해도 되는 말(③ 도구가 같은 글로 보낸다)
 
 
 def flow_sections(key):
@@ -176,7 +176,9 @@ def quiz_steps(folder, name):
              '가져오기의 id에는 찾기 결과에서 그 주제 줄의 id를 붙여 넣는다'])],
             lead=G.commands([('python run.py call notion notion-search "query=스킬"', ok('키가 없으면 — 찾기 결과에 주제 모음의 「스킬」 카드가 id와 함께 나옵니다.')),
                              ('python run.py call notion notion-fetch "id=<찾기 결과의 id>"', ok('키가 없으면 — 그 카드의 본문이 나옵니다. 에이전트가 퀴즈를 낼 때 읽는 것이 이 글입니다.'))]),
-            asks=asks(['왜 그렇게 짚었는지 원인부터 알려 주고 스킬의 어디를 고칠지 추천해 줘'], note='짚은 것이 이상할 때만 보냅니다. 그때의 내 설명과 짚은 말을 붙여 보냅니다.'),
+            asks=asks(['방금 퀴즈에서 이렇게 짚었어(짚은 말을 붙인다). 왜 그렇게 짚었는지 원인부터 알려 주고, 스킬의 어디를 고치면 될지 추천해 줘.',
+                       "추천한 대로 고쳐 줘. 그 까닭은 스킬의 '놓치기 쉬운 것'에 한 줄로 남겨 줘."],
+                      note='짚은 것이 이상할 때만 보냅니다. (짚은 말을 붙인다) 자리에 그때 짚은 말을 붙이고, 원인과 추천을 본 뒤 둘째 글을 보냅니다.'),
             cmd='python run.py chat',
             check=ok('설명마다 짚은 곳과 노트 자리(어느 페이지의 어느 메모)가 오고, 노트에 없는 것을 물으면 지어내지 않고 노트에 없다고 하면 됩니다.'), ai=1),
         G.section(N['07'], [G.plan(

@@ -1,9 +1,13 @@
 """결과를 정해 둔 형식에 담는 코드 — make_result(answer, tool_runs)가 {이름: 값}을 돌려준다. 근거는 모델이 쓰지 않고, 이 코드가 실행 기록의 도구 결과에서
-값과 그 값을 잰 시각을 그대로 옮긴다(모델이 숫자를 옮겨 적다 기준과 잰 값을 섞지 않게). 나머지는 모델의 마지막 답(JSON 객체)에서 받는다."""
+값과 그 값을 잰 시각을 그대로 옮긴다(모델이 숫자를 옮겨 적다 기준과 잰 값을 섞지 않게). 사람이 정할 것도 모델이 쓰지 않고, 이 코드가 판단 기능이 해도 된다고
+낸 조치(순위)와 그 조치마다 매뉴얼의 승인 줄(「승인: …」 · 절의 「승인은 …이 한다」)을 옮긴다(모델이 쓰면 자료에 없는 승인자를 지어낼 수 있다).
+나머지는 모델의 마지막 답(JSON 객체)에서 받는다."""
 import json
 import re
+from pathlib import Path
 
 EVIDENCE = '근거'
+DECIDE = '사람이 정할 것'
 EXPECT = {'lt': '미만', 'gt': '초과', 'gte': '이상'}
 
 
@@ -70,7 +74,75 @@ def evidence(tool_runs):
     return '\n'.join(lines) or '없음 — 값을 읽은 도구 결과가 없다'
 
 
+def _manuals():
+    """랩의 data/manuals/ 폴더 — 이 파일에서 위로 올라가며 찾는다. 없으면 그렇다고 멈춘다(승인자를 지어내지 않게)."""
+    for folder in Path(__file__).resolve().parents:
+        if (folder / 'data/manuals').is_dir():
+            return folder, folder / 'data/manuals'
+    raise ValueError('data/manuals 폴더를 찾지 못해 매뉴얼의 승인 줄을 읽을 수 없습니다')
+
+
+def approvals():
+    """매뉴얼마다 조치 방법(### SOP-… 이름) → (이름, 승인하는 사람, 파일:줄). 조치 절의 「승인: …」 줄이 먼저이고, 없으면 그 조치가 든 절(##)의
+    「승인은 …이(가) 한다」 문장을 쓴다. 둘 다 없는 조치는 넣지 않는다(승인자를 지어내지 않는다)."""
+    root, folder = _manuals()
+    found = {}
+    for path in sorted(folder.glob('*.md')):
+        rel = path.relative_to(root).as_posix()
+        section, sops = None, []
+        for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+            head = re.match(r'^(#{2,3})\s+(\S+)\s*(.*)$', line)
+            if head and head[1] == '##':
+                section, sops = None, []
+            elif head and head[2].startswith('SOP-'):
+                sops.append(head[2])
+                found.setdefault(head[2], [head[3].strip(), None, None])
+            own = re.match(r'^승인\s*:\s*([^.。]+)', line.strip())
+            if own and sops:
+                found[sops[-1]][1:] = [own[1].strip(), f'{rel}:{number}']
+            whole = re.search(r'승인은\s*(.+?)(?:이|가)\s*한다', line)
+            if whole and not sops:
+                section = (whole[1].strip(), f'{rel}:{number}')
+            if section and sops and found[sops[-1]][1] is None:
+                found[sops[-1]][1:] = list(section)
+    return {sop: tuple(v) for sop, v in found.items() if v[1]}
+
+
+def decisions(tool_runs):
+    """사람이 정할 것 — 판단 기능이 해도 된다고 낸 조치(순위 차례) 가운데 고를 것과, 그 조치마다 매뉴얼에 적힌 승인하는 사람. 판단 기능의 순위가
+    실행 기록에 없으면 정할 것을 지어내지 않고 그렇다고 적는다."""
+    ranked = None
+    for r in tool_runs:
+        if r['status'] == 'ok' and r['tool'] == 'judge_actions' and isinstance(r['result'], dict):
+            answer = r['result'].get('판단_기능이_낸_것') or {}
+            if isinstance(answer.get('순위'), list):
+                ranked = answer['순위']
+    if not ranked:
+        return '판단 기능이 낸 순위가 실행 기록에 없어 고를 조치를 정하지 못했다 — 아침 담당이 판단 기능부터 다시 돌려 본다'
+    table = approvals()
+    names = [f'{x["조치"]} {table[x["조치"]][0]}'.strip() if x['조치'] in table else x['조치'] for x in ranked]
+    pick = (f'고를 것: {" · ".join(names)} 가운데 무엇을 할지(판단 기능이 해도 된다고 낸 순위 차례)' if len(names) > 1
+            else f'고를 것: {names[0]} — 할지 말지(판단 기능이 해도 된다고 낸 조치는 이것 하나)')
+    by_role = {}
+    for x in ranked:
+        who, where = table[x['조치']][1:] if x['조치'] in table else ('매뉴얼에 승인 줄이 없음 — 아침 담당이 확인', '')
+        by_role.setdefault(who, []).append((x['조치'], where))
+    said = [f'{" · ".join(s for s, _ in v)} — {who}' + (f'({_places(w for _, w in v)})' if any(w for _, w in v) else '') for who, v in by_role.items()]
+    return f'{pick} · 승인: {" / ".join(said)}'
+
+
+def _places(spots):
+    """['data/manuals/a.md:56', 'data/manuals/a.md:64'] → 'data/manuals/a.md:56 · 64'(같은 파일의 줄은 한데 모은다)."""
+    files = {}
+    for spot in spots:
+        if spot:
+            name, _, line = spot.rpartition(':')
+            files.setdefault(name, []).append(line)
+    return ' · '.join(f'{name}:{" · ".join(dict.fromkeys(lines))}' for name, lines in files.items())
+
+
 def make_result(answer, tool_runs):
     fields = _answer(answer)
     fields[EVIDENCE] = evidence(tool_runs)
+    fields[DECIDE] = decisions(tool_runs)
     return fields

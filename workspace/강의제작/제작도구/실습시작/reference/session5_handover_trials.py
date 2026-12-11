@@ -8,6 +8,7 @@
   돌려주는지(VS Code 1 값 도구는 같은 구간을 그대로 평균 낸다 — 둘을 나란히), 납기 도구가 경보 시각 기준인지, 못 모은 사실이 있으면 판단 기능을 부르지 않는지,
   판단 기능이 3회차 판단 기능과 같은 셈을 하는지(3회차 경보 상황), 결과 칸 코드가 정해 둔 칸을 다 채우는지(배관의 fill_result로).
 - 검사가 실제로 잡는지: 값을 쓸 기준의 개수를 2로 낮추면 값을 믿을 수 없는 경보가 「흔적이 있다」로 바뀌는지 본다(개수 기준이 없으면 그렇게 된다).
+  사람이 정할 것을 마지막 답에서 받는 옛 결과 코드로 되돌리면 지어낸 승인자가 남아, 그 칸의 검사가 실패하는지 본다.
 - 띄운 랩 DB 컨테이너는 끝에 docker rm -f -v로 지우고 지워졌는지 본다.
 """
 from pathlib import Path
@@ -240,7 +241,10 @@ def trials(zip_path, out):
     runs += [{'step': 2, 'tool': 'judge_actions', 'arguments': {'asset': 'HYD-01', 'alarm_time': ALARMS[4]}, 'status': 'ok', 'result': seen['4:judge'], 'seconds': 0},
              {'step': 2, 'tool': 'read_deadlines', 'arguments': {'asset': 'HYD-01', 'alarm_time': ALARMS[4]}, 'status': 'ok', 'result': seen['4:deadlines'], 'seconds': 0}]
     fields = json.loads((REF / 'result_fields.json').read_text(encoding='utf-8'))
-    answer = '```json\n' + json.dumps({k: '…' for k in fields if not k.startswith('_') and k != '근거'}, ensure_ascii=False) + '\n```'
+    # 마지막 답이 사람이 정할 것에 자료에 없는 승인자를 지어내도(시험 v11에서 실제로 「생산 계획 책임자도 함께 승인한다」가 나왔다) 결과에 남지 않아야 한다
+    made_up = '생산 계획 책임자도 함께 승인한다'
+    answer = '```json\n' + json.dumps({k: (made_up if k == '사람이 정할 것' else '…') for k in fields if not k.startswith('_') and k != '근거'},
+                                         ensure_ascii=False) + '\n```'
     trace = {'final_answer': answer, 'steps': [{'step': 1, 'tool_runs': [{k: v for k, v in r.items() if k != 'step'} for r in runs[:4]]},
                                                {'step': 2, 'tool_runs': [{k: v for k, v in r.items() if k != 'step'} for r in runs[4:]]}]}
     pipe = load_pipe(ref)
@@ -251,6 +255,30 @@ def trials(zip_path, out):
     c('근거 칸 — 도구가 돌려준 숫자와 잰 시각을 그대로(냉각 효율 평균 · 납기 · 설비 상태 시각)',
       str(seen[f'4:{EVIDENCE[0]}']['average']) in text and seen[f'4:{EVIDENCE[0]}']['last_good_measured_at'] in text and 'MO-1123-07' in text
       and '2026-11-24T02:00:00+09:00' in text, text)
+    decided = res['values'].get('사람이 정할 것', '')
+    ranked = [r['조치'] for r in seen['4:judge']['판단_기능이_낸_것']['순위']]
+    c('사람이 정할 것 칸 — 판단 기능이 해도 된다고 낸 조치와 매뉴얼의 승인 줄(운전원 · 그 줄 자리)로 코드가 채우고, 마지막 답이 지어낸 승인자는 남지 않음',
+      all(sop in decided for sop in ranked) and '운전원' in decided and 'hm8_manual.md:' in decided and made_up not in decided, decided)
+    # 검사가 잡는지 — 사람이 정할 것을 마지막 답에서 그대로 받는 옛 결과 코드로 되돌리면 지어낸 승인자가 남아 위 검사가 실패한다
+    code = ref / 'app/features/result.py'
+    kept = code.read_text(encoding='utf-8')
+    try:
+        code.write_text(kept.replace('    fields[DECIDE] = decisions(tool_runs)\n', ''), encoding='utf-8', newline='\n')
+        trace_old = {'final_answer': answer, 'steps': trace['steps']}
+        pipe.fill_result(trace_old)
+        old = trace_old['result']['values'].get('사람이 정할 것', '')
+    finally:
+        code.write_text(kept, encoding='utf-8', newline='\n')
+    c('검사가 잡는지 — 사람이 정할 것을 마지막 답에서 받는 결과 코드로 되돌리면 지어낸 승인자가 그대로 남음', made_up in old and '운전원' not in old, old)
+    # 강사 판 답안지의 사람이 정할 것이 코드가 이 자료에서 낸 글과 같은가 — 자료나 결과 코드를 고치면 여기서 어긋남이 보인다
+    spec = importlib.util.spec_from_file_location('result_ref', code)
+    result_ref = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(result_ref)
+    for no in ('4', '5'):
+        made = result_ref.decisions([{'status': 'ok', 'tool': 'judge_actions', 'result': seen[f'{no}:judge']}])
+        row = next(r for r in _csv.DictReader((REF / 'expected.csv').open(encoding='utf-8')) if r['alarm_id'] == no)
+        c(f'강사 판 답안지 {no}번 줄의 사람이 정할 것이 코드가 낸 글과 같다', row['사람이 정할 것'] == made, made)
+    (out / '사람이정할것_오늘밤.txt').write_text(decided + '\n', encoding='utf-8', newline='\n')
     trace2 = {'final_answer': '원인은 핀 오염입니다.', 'steps': trace['steps']}
     pipe.fill_result(trace2)
     c('결과 칸 — 마지막 답이 칸 꼴이 아니면 알림', any('make_result가 멈췄습니다' in p for p in trace2['result']['problems']), trace2['result']['problems'])

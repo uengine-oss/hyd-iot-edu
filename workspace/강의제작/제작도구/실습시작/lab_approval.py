@@ -190,8 +190,8 @@ class Gate:
         self.SETTINGS_KEYS = tuple(dict.fromkeys([k for ext in self.inner for k in getattr(ext, 'SETTINGS_KEYS', ())] + list(SETTINGS_KEYS)))
         self.COMMANDS = {k: v for ext in self.inner for k, v in getattr(ext, 'COMMANDS', {}).items()}
         self.COMMANDS |= {'pending': ('승인 대기와 초안마다 함께 보일 것을 띄운다', self.command_pending, 'args'),
-                          'approve': ('승인 대기의 초안 하나를 그대로 승인한다(배관이 실행한다)', self.command_approve, 'args'),
-                          'edit': ('승인 대기의 초안 하나를 고쳐서 승인한다(배관이 고친 값으로 실행한다)', self.command_edit, 'args'),
+                          'approve': ('승인 대기의 초안 하나를 그대로 승인한다(시스템이 실행한다)', self.command_approve, 'args'),
+                          'edit': ('승인 대기의 초안 하나를 고쳐서 승인한다(시스템이 고친 값으로 실행한다)', self.command_edit, 'args'),
                           'reject': ('승인 대기의 초안 하나를 사유와 함께 반려한다', self.command_reject, 'args')}
         self.own = ('pending', 'approve', 'edit', 'reject')
         self.fns, self.specs, self.origins, self.sources = {}, {}, {}, {}
@@ -283,7 +283,7 @@ class Gate:
         for name in need:
             ext = self.sources.get(name)
             if ext is not None and not all(callable(getattr(ext, x, None)) for x in ('configured', 'kept_tools')) and not hasattr(ext, 'Server'):
-                raise A.Stop(f'{where}의 needs_approval {name} — 이은 서버의 도구가 아니라 결정 뒤에 배관이 다시 부를 길이 없습니다.')
+                raise A.Stop(f'{where}의 needs_approval {name} — 이은 서버의 도구가 아니라 결정 뒤에 시스템이 다시 부를 길이 없습니다.')
         for i, item in enumerate(view, 1):
             if item.get('tool') is not None:
                 tool = item['tool']
@@ -656,7 +656,7 @@ def decide(number, kind, role, by, reason, changes=None, run=None, quiet=False, 
         A.say(f'{entry["number"]}번을 {label}했지만 {entry["tool"]} 실행이 실패했습니다 — {failed}\n'
               f'  초안은 아직 정할 수 있습니다: python run.py edit {entry["number"]} 이름=값 · reject {entry["number"]} --reason "…"')
     else:
-        A.say(f'{entry["number"]}번을 {label}했습니다 — 배관이 {entry["tool"]}{A.josa(entry["tool"], "을를")} 승인된 값으로 불렀습니다(LLM은 부르지 않음). 결정: {who}')
+        A.say(f'{entry["number"]}번을 {label}했습니다 — 시스템이 {entry["tool"]}{A.josa(entry["tool"], "을를")} 승인된 값으로 불렀습니다(LLM은 부르지 않음). 결정: {who}')
         A.say('  돌려준 것: ' + short(result, 300))
     A.say(f'결정 기록: {LOG} · 화면: {PAGE}')
     return result

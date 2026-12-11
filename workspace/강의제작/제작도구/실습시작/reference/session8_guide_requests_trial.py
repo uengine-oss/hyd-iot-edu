@@ -195,6 +195,14 @@ def go(name, items, start, lab, practice, out, record, state, addon):
     return True
 
 
+def flow_fill(items, step, where):
+    """그 단계에서 강사가 채우는 흐름 글 — 길을 다 돈 뒤 같은 단계를 한 바퀴 더 잇는 걸음(10단계를 두 번)도 그 단계의 글로 남긴다."""
+    found = [item[1] for s, item in items if s == step and item[0] == FILL]
+    if len(found) != 1:
+        raise SystemExit(f'{where} — 흐름에서 {step}단계의 강사가 채울 글을 하나로 찾지 못했습니다(찾은 수: {len(found)}).')
+    return found[0]
+
+
 def human(lab, out, record, step_file, state, items):
     """멈춘 자리(DECIDE · FILL)를 사람이 정한 걸음으로 채운다(머리 설명) → 다음 차례."""
     at = state['다음']
@@ -209,7 +217,7 @@ def human(lab, out, record, step_file, state, items):
                 raise SystemExit(f'{where} — 「…」 · 「붙인다)」를 채운 글 하나여야 합니다.')
             got = ask(lab, out, record, s, rest[0], GO, '부탁(강사가 채움)' if kind == 'fill' else '즉석 부탁')
             if kind == 'fill':
-                got['흐름 글'] = item[1]
+                got['흐름 글'] = flow_fill(items, s, where)
         else:
             raise SystemExit(f'{where} — 할 일은 run · fill · say 가운데 하나입니다(받은 것: {kind}).')
         save(out, record, state)
