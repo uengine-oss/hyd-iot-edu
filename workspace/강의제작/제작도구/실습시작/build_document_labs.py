@@ -2007,7 +2007,8 @@ def db():
     def run(statements):
         body = json.dumps({'statements': [{'statement': s, 'parameters': p} for s, p in statements]}).encode()
         req = urllib.request.Request(url, body, {'Content-Type': 'application/json', 'Accept': 'application/json'})
-        with urllib.request.urlopen(req, timeout=30) as r:
+        # 랩 DB는 이 PC 안 — 학교 · 회사망의 프록시 설정이 127.0.0.1까지 프록시로 보내지 않게 프록시를 거치지 않는 연결로 연다
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=30) as r:
             data = json.loads(r.read())
         if data.get('errors'):
             raise RuntimeError('; '.join(e.get('message', '') for e in data['errors']))

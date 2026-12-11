@@ -13,10 +13,25 @@
 전체를 지우는 문장(MATCH (n) DETACH DELETE 꼴)은 실행하지 않는다. 결과/내_입력/에 입력/과 같은 이름의 파일이 있으면 model은 그 파일을 쓴다.
 """
 from pathlib import Path
-import csv, io, json, re, sys, urllib.request, urllib.error
+import csv, io, ipaddress, json, re, sys, urllib.parse, urllib.request, urllib.error
 
 HERE = Path(__file__).resolve().parent
 STATE = HERE / '랩_연결.json'
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))      # 프록시를 거치지 않는 연결(open_url)
+
+
+def open_url(request, timeout):
+    """urllib.request.urlopen과 같되, 이 PC 안(localhost · 127.0.0.0/8 · ::1)으로 가는 요청은 프록시를 거치지 않는다 — 학교 · 회사망의 프록시 설정(HTTP_PROXY · 윈도우 시스템 프록시)은
+    로컬 주소까지 프록시로 보내(NO_PROXY가 없으면 127.0.0.1 · localhost도, 윈도우의 <local>은 점 없는 이름만 뺀다) 랩 DB · 이 PC의 서버에 닿지 못하게 한다.
+    바깥으로 가는 요청은 그 설정을 그대로 따른다."""
+    url = request.full_url if isinstance(request, urllib.request.Request) else str(request)
+    host = (urllib.parse.urlsplit(url).hostname or '').lower()
+    try:
+        local = host == 'localhost' or host.endswith('.localhost') or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        local = False
+    return (_DIRECT.open if local else urllib.request.urlopen)(request, timeout=timeout)
+
 WIPE = re.compile(r'MATCH\s*\(\s*\w*\s*\)\s*(DETACH\s+)?DELETE', re.I)
 PARAM = re.compile(r'\$(\w+)')
 TARGET = re.compile(r'^\s*//\s*넣을 것:\s*(\S+)\s*$')
@@ -50,7 +65,7 @@ def cypher(statements):
     body = json.dumps({'statements': [{'statement': s, 'parameters': p, 'includeStats': True} for s, p in statements]}).encode()
     req = urllib.request.Request(endpoint(), body, {'Content-Type': 'application/json', 'Accept': 'application/json'})
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with open_url(req, timeout=60) as r:
             data = json.loads(r.read())
     except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
         raise LabDbOff(f'랩 DB 꺼짐 — 연결하지 못했습니다({e}). python lab_db.py 로 DB를 다시 준비하세요.')
@@ -293,11 +308,11 @@ def try_create_twice(label, value, key='id'):
     headers = {'Content-Type': 'application/json', 'Accept': 'application/json'}
     try:
         opened = urllib.request.Request(endpoint().removesuffix('/commit'), json.dumps({'statements': [one, one]}).encode(), headers)
-        with urllib.request.urlopen(opened, timeout=60) as r:
+        with open_url(opened, timeout=60) as r:
             data = json.loads(r.read())
         if data.get('errors'):      # 오류가 난 트랜잭션은 DB가 되돌린다
             return '; '.join(e.get('message', '') for e in data['errors'])
-        with urllib.request.urlopen(urllib.request.Request(data['commit'].removesuffix('/commit'), headers=headers, method='DELETE'), timeout=60) as r:
+        with open_url(urllib.request.Request(data['commit'].removesuffix('/commit'), headers=headers, method='DELETE'), timeout=60) as r:
             if json.loads(r.read()).get('errors'):
                 raise RuntimeError('유일 제약을 시험한 트랜잭션을 되돌리지 못했습니다.')
     except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
@@ -436,7 +451,7 @@ def seek_plan(statement, rows):
     body = json.dumps({'statements': [{'statement': 'EXPLAIN ' + statement, 'parameters': {'rows': rows[:1]}}]}).encode()
     req = urllib.request.Request(endpoint(), body, {'Content-Type': 'application/json', 'Accept': 'application/json'})
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with open_url(req, timeout=60) as r:
             data = json.loads(r.read())
     except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
         raise LabDbOff(f'랩 DB 꺼짐 — 연결하지 못했습니다({e}). python lab_db.py 로 DB를 다시 준비하세요.')
@@ -461,10 +476,10 @@ def rolled_back(queries):
     headers = {'Content-Type': 'application/json', 'Accept': 'application/json'}
     body = json.dumps({'statements': [{'statement': s, 'parameters': p, 'includeStats': True} for s, p in queries]}).encode()
     try:
-        with urllib.request.urlopen(urllib.request.Request(endpoint().removesuffix('/commit'), body, headers), timeout=60) as r:
+        with open_url(urllib.request.Request(endpoint().removesuffix('/commit'), body, headers), timeout=60) as r:
             data = json.loads(r.read())
         if not data.get('errors'):      # 오류가 난 트랜잭션은 DB가 되돌린다
-            with urllib.request.urlopen(urllib.request.Request(data['commit'].removesuffix('/commit'), headers=headers, method='DELETE'), timeout=60) as r:
+            with open_url(urllib.request.Request(data['commit'].removesuffix('/commit'), headers=headers, method='DELETE'), timeout=60) as r:
                 if json.loads(r.read()).get('errors'):
                     raise RuntimeError('해 본 트랜잭션을 되돌리지 못했습니다.')
     except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
@@ -666,7 +681,7 @@ def walked(path, number, params):
         body = json.dumps({'statements': [{'statement': statement, 'parameters': {k: params[k] for k in need if k in params}, 'resultDataContents': ['graph']}]}).encode()
         req = urllib.request.Request(endpoint(), body, {'Content-Type': 'application/json', 'Accept': 'application/json'})
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with open_url(req, timeout=60) as r:
                 data = json.loads(r.read())
         except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
             raise LabDbOff(f'랩 DB 꺼짐 — 연결하지 못했습니다({e}). python lab_db.py 로 DB를 다시 준비하세요.')

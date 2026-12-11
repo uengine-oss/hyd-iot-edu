@@ -1,7 +1,7 @@
 """관계 조회 실습의 제공 예제만 적재한다. 학생이 작성할 조회문은 만들지 않는다."""
 from pathlib import Path
 import json,sys,urllib.request
-from lab_db import prepare
+from lab_db import open_url,prepare
 HERE=Path(__file__).resolve().parent
 
 def main():
@@ -12,7 +12,7 @@ def main():
         return
     def run(statement):
         req=urllib.request.Request(state['http']+'/db/neo4j/tx/commit',json.dumps({'statements':[{'statement':statement}]}).encode(),{'Content-Type':'application/json'})
-        with urllib.request.urlopen(req,timeout=30) as response:data=json.load(response)
+        with open_url(req,timeout=30) as response:data=json.load(response)
         if data['errors']:raise RuntimeError(data['errors'])
         return [x['row'] for x in data['results'][0]['data']]
     # 이 패키지의 고정 예제에는 문자열 내부 세미콜론이 없다.

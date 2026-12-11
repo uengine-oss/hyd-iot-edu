@@ -122,7 +122,9 @@ import time
 import traceback
 import types
 import typing
+import ipaddress
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 
@@ -218,6 +220,23 @@ def josa(word, pair):
     else:
         has = last.lower() in 'lmnr' or str(word).rstrip(' 」』)]\'"').lower().endswith('ng')      # 영문은 끝소리 — L · M · N · R과 -ng(띵)에 받침이 있다
     return pair[0] if has else pair[1]
+
+
+# ───────────── 연결 ─────────────
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))      # 프록시를 거치지 않는 연결(open_url)
+
+
+def open_url(request, timeout):
+    """urllib.request.urlopen과 같되, 이 PC 안(localhost · 127.0.0.0/8 · ::1)으로 가는 요청은 프록시를 거치지 않는다 — 학교 · 회사망의 프록시 설정(HTTP_PROXY · 윈도우 시스템 프록시)은
+    로컬 주소까지 프록시로 보내(NO_PROXY가 없으면 127.0.0.1 · localhost도, 윈도우의 <local>은 점 없는 이름만 뺀다) 랩 DB · 이 PC의 서버에 닿지 못하게 한다.
+    바깥(수업 중계 · 노션 · 구글)으로 가는 요청은 그 설정을 그대로 따른다."""
+    url = request.full_url if isinstance(request, urllib.request.Request) else str(request)
+    host = (urllib.parse.urlsplit(url).hostname or '').lower()
+    try:
+        local = host == 'localhost' or host.endswith('.localhost') or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        local = False
+    return (_DIRECT.open if local else urllib.request.urlopen)(request, timeout=timeout)
 
 
 # ───────────── .env ─────────────
@@ -623,7 +642,7 @@ def call_model(conf, messages, specs):
                                                                   'Content-Type': 'application/json'})
         started = time.monotonic()
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
+            with open_url(request, timeout=TIMEOUT_S) as response:
                 raw = response.read()
             break
         except urllib.error.HTTPError as exc:

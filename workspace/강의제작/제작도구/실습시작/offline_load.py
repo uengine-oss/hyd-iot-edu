@@ -1,7 +1,7 @@
 """오프라인1 제공 적재 절차. 온라인2 구현 과제에는 배포하지 않는다."""
 from pathlib import Path
 import json,re,urllib.request
-from lab_db import prepare
+from lab_db import open_url,prepare
 HERE=Path(__file__).resolve().parent
 
 def main():
@@ -15,7 +15,7 @@ def main():
         statements.append({'statement':f'CREATE CONSTRAINT practice_{label} IF NOT EXISTS FOR (n:{label}) REQUIRE n.id IS UNIQUE','parameters':{}})
     def run(items):
         req=urllib.request.Request(state['http']+'/db/neo4j/tx/commit',json.dumps({'statements':items}).encode(),{'Content-Type':'application/json'})
-        with urllib.request.urlopen(req,timeout=60) as response:data=json.load(response)
+        with open_url(req,timeout=60) as response:data=json.load(response)
         if data['errors']:raise RuntimeError(data['errors'])
         return data['results']
     run(statements);statements=[]
