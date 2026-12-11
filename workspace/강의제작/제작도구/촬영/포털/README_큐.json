@@ -61,7 +61,7 @@
     ],
     [
      "point",
-     "row:EMQX / Redpanda",
+     "row:ot-broker / Redpanda",
      0.35
     ]
    ]

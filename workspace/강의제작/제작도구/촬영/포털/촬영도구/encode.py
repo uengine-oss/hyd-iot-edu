@@ -2,6 +2,8 @@
 구간별 원본 시간을 그대로 두고(배속 · 중간 컷 없음) 구간 경계만 잇는다.
 사용(명령은 이 폴더에서, 리눅스 python3 · Windows PYTHONUTF8=1 python):
   encode.py [--도구 <이름>] <출력이름> <명세> … [--silent] [--음성교체 <json>] [--이음새허용 <번호,…>]
+    --silent: 음성 없이 합성한다(`take.sh record … --silent`로 찍은 take). 자막.srt는 글 길이로 어림한 말 시각으로 쓴다 — 음성을 사기 전에
+    `검사/화면대조.py 뽑기 <mp4> <자막.srt> <출력> --큐 <큐.json>`으로 큐마다 「말 · 그 시각 화면」 판을 뽑는 재료다.
   encode.py [--도구 <이름>] --교체 <합성기록.json> <번호>=<명세> … [--영상 <mp4>] [--출력 <이름>] [--음성교체 <json>] [--이음새허용 <번호,…>]
   encode.py [--도구 <이름>] --기록 <verification.json>     옛 합성기가 쓴 verification.json을 합성기록으로 옮긴다(인코딩 없음)
   encode.py --자가시험                                     시험 자료(ffmpeg testsrc 프레임 · 사인음 큐)로 실제 인코딩해 판정, 하나라도 어긋나면 종료 코드 1
@@ -90,6 +92,12 @@ def sha256(p):
 
 def stamp(ms):
     ms = round(ms); m, s = divmod(ms, 60000); return f'{m:02}:{s // 1000:02}.{s % 1000:03}'
+
+
+def srt_text(rows):
+    """큐 자리(g · dur ms)와 말(say)로 자막 글. 음성 없는 합성은 dur가 글 길이로 어림한 말 길이다."""
+    return '\n\n'.join(f"{i+1}\n00:{stamp(r['g']).replace('.', ',')} --> 00:{stamp(r['g'] + r['dur']).replace('.', ',')}\n{r['say']}"
+                       for i, r in enumerate(rows)) + '\n'
 
 
 def read(p):
@@ -568,8 +576,7 @@ def compose(name, chunks, out, *, crf=18, desc=None, silent=False, overrides=(),
                 w.writeframesraw(b'\0\0' * (r['s'] - cur)); w.writeframesraw(r['pcm']); cur = r['s'] + len(r['pcm']) // 2
             w.writeframesraw(b'\0\0' * max(0, round(total * SR) - cur))
         run([ff(), '-y', '-v', 'warning', '-f', 'concat', '-safe', '0', '-i', lst, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', mp4])
-        (dest / '자막.srt').write_text('\n\n'.join(f"{i+1}\n00:{stamp(r['g']).replace('.', ',')} --> 00:{stamp(r['g'] + r['dur']).replace('.', ',')}\n{r['say']}"
-                                                  for i, r in enumerate(rows)) + '\n', encoding='utf-8')
+    (dest / '자막.srt').write_text(srt_text(rows), encoding='utf-8')
     lst.unlink()
     run([ff(), '-v', 'error', '-i', mp4, '-f', 'null', '-'])
     tbv, vp = packets(mp4)
@@ -1011,6 +1018,7 @@ def self_test():
         check(k0b == k0c, '강조가 빈 목록인 녹화와 highlights 칸이 없는 녹화의 조각 키가 다르다')
         check(len({k0, k0b, kh}) == 3, '조각 키가 take · 강조를 가르지 못한다')
         r0 = encode('시험H0', ['h0'], root=root, silent=True, log=lambda m: None)
+        check((Path(P.work) / '시험H0' / '자막.srt').is_file(), '음성 없는 합성에 자막.srt가 없다(화면대조판 재료)')
         rh = encode('시험H', ['h'], root=root, silent=True, log=lambda m: None)
         check(rh['조각'][0].get('highlights') == hs and 'highlights' not in r0['조각'][0], '합성기록의 강조 칸')
         H0, HH = (Path(P.work) / n / f'{n}_1080p.mp4' for n in ('시험H0', '시험H'))

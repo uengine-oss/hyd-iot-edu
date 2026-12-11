@@ -512,7 +512,7 @@ class Trials:
             if sorted(c['sop'] for c in got['candidates']) != sorted(c['sop'] for c in event['candidates']) or code or '구조 검사 통과' not in chk:
                 self.fail(f'실전반 판 {branch}: 검토 결과의 후보가 판정 결과와 다르거나 검사기 통과 아님\n{chk[:600]}')
         rec['갈래마다 조치 검토 결과'] = branches
-        if branches[A.BASE_ORDER]['1순위'] == branches['경고뒤로']['1순위']:
+        if len({str(b['1순위']) for b in branches.values()}) < len(branches):      # 갈래마다 1순위가 달라야 고른 기준이 한 장에 드러난다(기본 갈래 이름에 묶지 않는다)
             self.fail('실전반 판: 두 갈래의 검토 결과 1순위가 같음 — 고른 기준이 받는 사람의 한 장에 드러나지 않는다')
 
         def csv_edit(f, fn):

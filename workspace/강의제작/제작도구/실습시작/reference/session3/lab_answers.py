@@ -261,9 +261,8 @@ ORDERS = {
         changes='경고가 붙은 후보가 1순위이던 경보의 1순위가 경고 없는 후보로 바뀐다',
         body="    return {k['sop']: '경고 ' + ' · '.join(k['warnings']) + '가 붙어 뒤에 보임' for k in kept if k['warnings']}\n"),
 }
-BASE_ORDER = '비교값순'
-STATEMENT = ('비교값은 이 오더의 납기까지 예상되는 손실을 만 원으로 더한 값이라 작을수록 앞이고, 정책 점수는 판단 시스템의 순위 규칙이 성과 득실과 납기 긴급도까지 넣어 매긴 점수라 높을수록 앞이다. '
-             '두 값은 식과 방향이 달라 같은 후보의 순위가 다를 수 있고, 비교값으로 정한 1순위는 견준 결과일 뿐 실행 승인이 아니다')
+BASE_ORDER = '경고뒤로'   # 영상에서 강사가 고르는 갈래(session3_requests 판단 기능 ⑤) — 학생용 완성본도 이 갈래(코딩랩 K-12)
+STATEMENT = ('비교값은 아직 하지 않은 조치 후보마다 이 오더의 납기까지 잃을 것으로 예상되는 손실을 만 원으로 더한 값이라 작을수록 앞이고, 성과 지표(KPI)는 지난 기간에 실제로 잰 값을 목표값과 견준 것이라 후보를 견주지 않는다. 비교값으로 정한 1순위는 견준 결과일 뿐 실행 승인이 아니다')
 OKJ, NONE14 = ('허용', ''), ('후보 아님', '')
 # 사례 다섯 종류의 기대(손으로 정함, 제공 조치 기준 = 구성요소 갈래) — [(종류, 경보, {SOP: (판정, 걸릴 규칙)})]
 EXPECTED_JUDGE = [
@@ -333,7 +332,7 @@ def judge_fill(branch, data, templates):
     c = ORDERS[branch]
     night = line_of(data['night_operation_rule.md'], '- 그래서 야간 근무조는')
     manual = finder(data['hm8_manual.md'])('조치 후 예측 유온이 55 ℃ 이상이면').split('.')[0]
-    metric = line_of(data['metrics/metric_definitions.md'], '## 정책 점수')
+    metric = line_of(data['metrics/metric_definitions.md'], '## 성과 지표(KPI)와 다른 점')
     return {
         'compare_rule.py': compare_file(templates['compare_rule.py'], branch),
         'expected.csv': csv_text(comment(templates['expected.csv']), ['사례_종류', '사례', '후보', '기대_판정', '기대_규칙', '근거'], rows),

@@ -252,11 +252,16 @@ METRICS = '''# 조치 후보를 견주는 네 손실 — 정의와 식
 
 네 손실과 결정표가 낸 감점 금액을 한 번씩 더한 값이 그 후보의 비교값이다.
 
-## 정책 점수
+## 성과 지표(KPI)와 다른 점
 
-판단 시스템은 조치 우선순위 결정표의 순위 규칙 `rule:rank-value`로 남은 후보마다 정책 점수를 매기고, 점수가 높을수록 앞에 둔다. 그 규칙의 설명은 다음과 같다.
+성과 지표(KPI)는 이미 일어난 일을 잰 값이다. 지난 기간(예: 최근 24시간)의 기록으로 실제값을 계산해 목표값과 견주고, 목표에 닿았는지(달성 · 미달)를 판정한다. 공장의 성과 지표 두 개를 예로 들면 다음과 같다.
 
-> {rank}
+| 성과 지표 | 식 | 목표값 |
+|---|---|---|
+| 설비 가동률 | 100 × Σ(관측 분 − 보호 정지 분) ÷ Σ 관측 분 (%) | 95 % 이상 |
+| 인터록 여유 | 유온 인터록 65 ℃ − 그 기간의 유온 최고값 (℃) | 10 ℃ 이상 |
+
+비교값은 아직 하지 않은 조치 후보마다, 그 조치를 하면 이 오더의 납기까지 얼마를 잃을지 미리 셈한 값이다. 성과 지표는 후보를 견주지 않고, 비교값은 지난 성과를 재지 않는다. 비교값으로 정한 1순위는 견준 결과이고, 조치를 실행해도 된다는 승인이 아니다.
 
 ## 값이 오는 곳
 
@@ -331,7 +336,7 @@ def metric_definitions(files, rows):
     if finish > p:
         raise ValueError('손으로 해 보는 예의 경보가 납기를 넘깁니다.')
     num = lambda x: f'{x:g}'
-    return METRICS.format(notice=NOTICE, rank=RANK_RULE, ex_id=r['경보_ID'], ex_f=f, ex_p=num(p), ex_r=num(remain), ex_h=r['고온_로트_수량_ea'],
+    return METRICS.format(notice=NOTICE, ex_id=r['경보_ID'], ex_f=f, ex_p=num(p), ex_r=num(remain), ex_h=r['고온_로트_수량_ea'],
                           ex_cost=cost, ex_prod=prod, ex_energy=energy, ex_finish=finish, ex_total=round(cost + prod + energy, 2))
 
 

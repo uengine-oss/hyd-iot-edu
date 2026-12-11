@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'reference/session3'))
 import lab_answers as A  # noqa: E402
 
-VERSION = 'v7-lab'   # 2026-11-19: 장난감 시험 · 학생 역 리허설(판정/리허설_i3v6_*.md) 고침 — 이유 없는 부탁은 결정이 아님(AGENTS), 근거 칸 꼴 검사, 결정 전에도 비교값 보기, 가이드 문장. 앞 판 v6-lab 2026-11-19: 독립 검토(판정/검토_통합3_*_v5.json) 고침 — 쿨러 핀 세척 예측을 덱 · 사실표와 같게, 복수 조건 규칙, 기대를 걸린 규칙까지 대조, 「쓰는 사람에 따라 갈리는 답」을 1순위로 내줄 기준으로. 앞 판 v5-lab 2026-11-18: 실습 랩 규모로 다시 만듦(코딩랩 K-3) — 제공 설비 모델은 2회차 v31의 다섯 대, 정할 지점은 랩마다 하나, 이름은 3회차 덱과 장부. 작업 2026-11-17_코딩랩-원리중심-학생결정자
+VERSION = 'v8-lab'   # 2026-12-07: 가이드를 2회차 v73 꼴로(목표 · 상황 · 뭐부터 해야 할까, 부탁 글과 까닭은 session3_requests), 확정 덱 차례대로 여는 말(조치 기준은 이론 두 단원을, 판단 기능은 포털 실습을 받음), 적용 범위를 기대 판정 앞으로, 제공 설비 모델을 2회차 그래프 랩과 같은 함수로, 비교값의 대비를 KPI로, 랩 폴더에서 README · requirements.md · review.md · 모델 설명 사본을 뺌(코딩랩 K-5). 작업 2026-12-07_통합3-VSCode랩-리허설. 앞 판 v7-lab 2026-11-19: 장난감 시험 · 학생 역 리허설(판정/리허설_i3v6_*.md) 고침 — 이유 없는 부탁은 결정이 아님(AGENTS), 근거 칸 꼴 검사, 결정 전에도 비교값 보기, 가이드 문장. 앞 판 v6-lab 2026-11-19: 독립 검토(판정/검토_통합3_*_v5.json) 고침 — 쿨러 핀 세척 예측을 덱 · 사실표와 같게, 복수 조건 규칙, 기대를 걸린 규칙까지 대조, 「쓰는 사람에 따라 갈리는 답」을 1순위로 내줄 기준으로. 앞 판 v5-lab 2026-11-18: 실습 랩 규모로 다시 만듦(코딩랩 K-3) — 제공 설비 모델은 2회차 v31의 다섯 대, 정할 지점은 랩마다 하나, 이름은 3회차 덱과 장부. 작업 2026-11-17_코딩랩-원리중심-학생결정자
 SRC = HERE / 'session3_lab'
 WORK = ROOT / '작업/검사/session3-projects'
 PRACTICAL_VERSION = 'p1-lab'   # 2026-12-07: 실전반 판 — 통합반 판단 기능 랩 v7-lab에 끝 한 단계(조치 검토 결과)만 얹음(사용자 2026-12-06 「통합반 베이스에 응용활용만 더하면」). 작업 2026-12-07_실전반-응용얹기-리허설
@@ -67,7 +67,6 @@ TEMPLATES = {
                                     '기대_판정 = 허용 · 제외 · 후보 아님 가운데 하나(후보 아님 = 그 경보의 고장 유형 · 확인된 원인 · 설비에 걸리지 않는 SOP) · '
                                     '기대_규칙 = 그 후보에 걸릴 규칙의 rule_id(맞을 규칙과, 값이 비어 확인되지 않은 조건으로 남을 규칙. 여럿이면 ;, 없으면 빈칸 — 결정표를 만든 뒤에 채운다) · ' + EVIDENCE_CELL),
         'decisions.csv': DECISIONS_HEAD + DECISIONS_COLUMNS + '적용 범위,,,\n',
-        'requirements.md': '# 요구사항\n\n## 목적과 답을 쓸 사람\n\n## 확인할 질문과 쓸 자료\n\n## 지킬 조건 · 범위 밖\n\n## 대조 결과 · 고친 점\n\n## 저장 시점 · 확인하지 못한 점\n',
     },
     'judge': {
         'compare_rule.py': ('"""' + MARK + ' — 정할 지점 「쓰는 사람에 따라 갈리는 답」을 구현하는 함수입니다.\n\n'
@@ -82,12 +81,11 @@ TEMPLATES = {
                                     '(후보 아님 = 그 경보의 고장 유형 · 확인된 원인 · 설비에 걸리지 않는 SOP) · '
                                     '기대_규칙 = 그 후보에 걸릴 규칙의 rule_id(맞을 규칙과, 값이 비어 확인되지 않은 조건으로 남을 규칙. 여럿이면 ;, 없으면 빈칸) · ' + EVIDENCE_CELL),
         'decisions.csv': DECISIONS_HEAD + STATEMENT_HEAD + DECISIONS_COLUMNS + '쓰는 사람에 따라 갈리는 답,,,\n비교 기준 문장,,,\n',
-        'review.md': '# 기대 결과와 실제 대조\n\n## 질문 · 쓸 자료 · 지킬 조건\n\n## 기대 판정과 실제 결과 · 고친 점\n\n## 손으로 해 본 계산\n\n## 저장 시점 · 확인하지 못한 점\n',
     },
 }
 KEEP_HEAD = '- `app/features/` 빈 틀 머리의 # 줄(칸 뜻)은 바꾸지 않는다. 그 아래 줄만 채운다.\n'
 EXTRA_RULES = {
-    'criteria': ('- 학생이 AI와 채우는 파일: `app/features/`의 `sop_items.csv` · `relations.csv` · `scope.csv` · `decision_table.csv` · `expected.csv` · `decisions.csv` · `requirements.md`. '
+    'criteria': ('- 학생이 AI와 채우는 파일: `app/features/`의 `sop_items.csv` · `relations.csv` · `scope.csv` · `decision_table.csv` · `expected.csv` · `decisions.csv`. '
                  '`output/sop.json`과 결과 화면은 `python run.py <기능>`이 쓴다. 직접 쓰지 않는다.\n'
                  '- 정할 지점은 「적용 범위」 하나다. 매뉴얼에 적용 범위가 없어 SOP를 어느 설비에 걸지는 학생이 정한다. `scope.csv`와, 적용 범위에 따라 달라지는 경보의 '
                  '`expected.csv` 줄은 학생이 `decisions.csv`의 「적용 범위」 줄을 정한 뒤에만 쓴다. 그 전에는 선택지와 각 선택의 결과를 보이고 묻는다.\n'
@@ -96,7 +94,7 @@ EXTRA_RULES = {
                  '- 한 번에 요청받은 파일 하나만 고치고, 그 기능을 실행해 실제 결과를 보인 뒤 멈춘다. 「다 해 줘」처럼 여러 기능을 한꺼번에 부탁받아도 파일 하나를 고친 뒤 멈추고 다음 기능을 할지 묻는다.\n'
                  + B2.NOT_DECIDED.format(files='`scope.csv`의 적용 범위 줄과 그 범위에 달린 `expected.csv` 줄') + '\n' + KEEP_HEAD +
                  '- 이번 범위 밖: 설비 모델(`data/model/`)을 고치는 일, 원문에서 조건을 자동으로 뽑는 일, 허용 후보를 손익으로 견주는 일.'),
-    'judge': ('- 학생이 AI와 채우는 파일: `app/features/`의 `compare_rule.py`(빈 함수) · `expected.csv` · `decisions.csv` · `review.md`. '
+    'judge': ('- 학생이 AI와 채우는 파일: `app/features/`의 `compare_rule.py`(빈 함수) · `expected.csv` · `decisions.csv`. '
               '`output/judgement.json`과 결과 화면은 `python run.py <기능>`이 쓴다. 직접 쓰지 않는다. 규칙은 결정표에서 읽으므로 함수에 다시 적지 않는다.\n'
               '- 정할 지점은 「쓰는 사람에 따라 갈리는 답」 하나다. 경고가 붙은 허용 후보를 1순위로 내줄지는 이 답을 누가 쓰는지에 달려 있고 학생이 정한다. '
               '`compare_rule.py`는 학생이 `decisions.csv`의 「쓰는 사람에 따라 갈리는 답」 줄을 정한 뒤에만 채운다. 그 전에는 선택지와 각 선택의 결과를 보이고 묻는다.\n'
@@ -176,14 +174,6 @@ PROVENANCE = '''# 제공된 조치 기준의 근거
 - 고장 유형과 원인: 쿨러 핀 세척은 원인이 쿨러 핀 오염일 때, 쿨러 팬 점검은 원인이 팬 구동 불량일 때 쓰는 조치 방법으로 이었습니다.
 - 적용 범위: 매뉴얼에 적용 범위가 없어, SOP가 다루는 구성 요소(쿨러 팬 · 오일 쿨러 · 주 펌프)가 모두 설비 모델에 있는 설비에만 걸었습니다. 건 설비는 `sop.json`의 `assets`에 있습니다. `sop.json`의 `model` 값은 조치 기준을 만들 때 쓴 설비 모델의 자리이고 이 폴더에는 그 모델이 없습니다.
 '''
-MODEL_NOTE = '''# 제공된 설비 모델
-
-이 폴더의 `schema.json`과 `graph.json`은 2회차 그래프 구현 실습의 제공 모델과 같은 설비 모델입니다. 2라인 유압 파워팩 다섯 대의 원자료와 현장 메모로 만든 것이고, 이번 실습은 이 모델을 읽기만 합니다.
-
-- 구성 요소(Component)는 설비 안의 구성 요소 자리입니다. 설비마다 다르게 적혀 있던 이름은 하나로 맞추고 원래 이름은 aliases에 남겼습니다.
-- 설비의 식별자는 설비 코드(HYD-01 …)이고, 구성 요소의 식별자는 설비 코드 뒤에 자리 이름을 붙인 것입니다.
-- 센서 · 물리량 · 부품 · 실물도 들어 있지만 이번 실습이 쓰는 것은 설비와 그 구성 요소입니다.
-'''
 JUDGE_DATA = ('hm8_manual.md', 'night_operation_rule.md', 'alarms.csv', 'metrics/metric_definitions.md', 'metrics/business_values.json', 'metrics/candidate_settings.csv')
 RUNS = {'criteria': ['sop', 'relations', 'scope', 'rules', 'check'], 'judge': ['judge', 'compare', 'write', 'cases', 'check']}
 PRACTICAL_RUNS = ['judge', 'compare', 'write', 'cases', 'review', 'check']
@@ -206,12 +196,11 @@ def write(path, text, bom=False):
 
 
 def model_files():
-    """설비 모델 — schema.json · graph.json은 통합 2회차 그래프 랩 제공 모델과 같은 바이트. {이름: 글}."""
+    """설비 모델 — schema.json · graph.json은 통합 2회차 그래프 랩 제공 모델과 같은 바이트(같은 함수 build_session2_projects.design_model · 같은 변환). {이름: 글}."""
     with D2.for_course('통합반'):
-        D2.require('통합반')
-        schema, graph = B.reference_model(False, B.GRAPH_LAB_INPUT['통합반'])
-        out = {name: P.convert(json.dumps(value, ensure_ascii=False, indent=2) + '\n') for name, value in (('schema.json', B.student_schema(schema)), ('graph.json', graph))}
-    out['provenance.md'] = MODEL_NOTE      # 두 json은 2회차와 같은 바이트, 설명은 이 랩의 글(2회차 글은 이 랩에 없는 원자료 줄과 적재를 가리킨다)
+        schema, graph = B2.design_model(B.GRAPH_LAB_INPUT['통합반'])
+        schema, graph = (json.loads(P.convert(json.dumps(x, ensure_ascii=False))) for x in (schema, graph))
+        out = {name: json.dumps(value, ensure_ascii=False, indent=2) + '\n' for name, value in (('schema.json', schema), ('graph.json', graph))}
     return out
 
 
@@ -294,7 +283,7 @@ def build(kind, folder, data, work, guide=True, course='통합반'):
     if practical:
         write(folder / 'app/features/action_review.csv', REVIEW_TEMPLATE)
     provided(kind, folder, practical)
-    write_metadata(folder, TITLE[kind], G.purpose(kind, practical), extra_rules=EXTRA_RULES[kind] + (REVIEW_RULES if practical else ''))
+    write_metadata(folder, TITLE[kind], G.purpose(kind, practical), extra_rules=EXTRA_RULES[kind] + (REVIEW_RULES if practical else ''), readme_file=False)
     checker(kind, folder, practical)
     steps = G.steps(kind, practical)
     if guide:
@@ -325,7 +314,7 @@ def completed(kind, starter, destination, work, data, course='통합반'):
     lines = '\n'.join(f'python run.py {c}' for c in runs(kind, course))
     write_metadata(folder, TITLE[kind] + ' · 완성본',
                    'AI 계정이 없거나 구현 중 막혔을 때 실행해 보는 묶음입니다. 정할 지점마다 한 가지를 골라 적용했으며 고른 것과 이유는 app/features/decisions.csv에 있습니다.',
-                   command=lines, extra_rules=EXTRA_RULES[kind] + (REVIEW_RULES if practical_of(course) else ''))
+                   command=lines, extra_rules=EXTRA_RULES[kind] + (REVIEW_RULES if practical_of(course) else ''), readme_file=False)
     logs = run(folder, runs(kind, course))
     Path(destination).mkdir(parents=True, exist_ok=True)
     archive = Path(destination) / (starter.name + '-completed.zip')
