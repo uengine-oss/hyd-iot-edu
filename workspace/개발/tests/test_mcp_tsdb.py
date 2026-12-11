@@ -72,7 +72,7 @@ def test_시계열_읽기_주소가_없으면_agent_가_켜질_때_까닭과_함
     done = subprocess.run([sys.executable, '-c', 'from agentsvc.tools import mcp_tsdb; mcp_tsdb.TimeSeriesDB()'], env=env,
                           capture_output=True, timeout=120)
     assert done.returncode != 0
-    assert 'RuntimeError: 시계열 DB 읽기 주소(TSDB_READ_DSN)가 없습니다 — compose.yaml 의 이 서비스 environment 를 확인하세요' in done.stderr.decode('utf8')
+    assert 'RuntimeError: 시계열 DB 읽기 주소(TSDB_READ_DSN)가 없습니다 — compose.yaml의 이 서비스 environment를 확인하세요' in done.stderr.decode('utf8')
 
 
 def test_시계열_읽기는_compose_가_준_읽기_전용_계정으로_붙는다(tsdb):

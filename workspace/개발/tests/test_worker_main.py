@@ -85,14 +85,14 @@ def test_업무_DB_process_주소_실행기_인증_파일_중_하나라도_없�
 @pytest.mark.parametrize('mode', ['', 'auto', 'REPLAY'], ids=['빈 값', '모르는 값', '대문자'])
 def test_AI_모드가_세_모드_밖이면_실제_AI_로_조용히_켜지지_않고_멈춘다(launch, mode):
     code, log = refused_start(launch(AI_MODE=mode))
-    assert code != 0 and 'AI_MODE 는 live, record, replay 중 하나여야 합니다' in log
+    assert code != 0 and 'AI_MODE는 live, record, replay 중 하나여야 합니다' in log
 
 
 def test_CLI_격리가_켜진_워커는_켜질_때_격리를_확인하고_걸_수_없는_곳이면_켜지지_않는다(launch):
     """G1-25: 이미지 빌드 때 옵션만 보던 시절, 격리를 못 거는 커널에서 상태 점은 초록인데 모든 AI 단계가 실패했다. 이 PC(Windows)는 격리를
     걸 수 없는 곳이다 — 이미지 값(HYD_CLI_SANDBOX=landlock) 그대로 켜면 그 까닭으로 멈춰야 한다."""
     code, log = refused_start(launch(HYD_CLI_SANDBOX='landlock'))
-    assert code != 0 and 'AI 실행 격리(HYD_CLI_SANDBOX=landlock)에는 Linux root · setpriv 가 필요합니다' in log
+    assert code != 0 and 'AI 실행 격리(HYD_CLI_SANDBOX=landlock)에는 Linux root · setpriv가 필요합니다' in log
 
 
 def test_깨진_녹화_파일이_있으면_키_없는_PC_의_워커는_켜지지_않는다(launch, tmp_path):

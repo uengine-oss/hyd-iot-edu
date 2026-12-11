@@ -121,7 +121,7 @@ def test_발주_금액은_견적_단가_곱하기_수량이고_모르면_승인�
     ({'id': 'T', 'tool': ep.WAIT_TOOL, 'service': {'durration': 'PT9H'}, 'outputData': ['waited']}, '모르는 설정 칸 durration'),
     ({'id': 'T', 'tool': ep.TEST_RUN_TOOL, 'service': {'criteria': {'PS1': ['=>', 165]}}, 'outputData': ['test_run', 'passed']}, '시운전 기준'),
     ({'id': 'T', 'tool': ep.REPORT_TOOL, 'service': {'outcome': '좋음'}, 'outputData': ['result_report']}, '결과\\(outcome\\)'),
-    ({'id': 'T', 'tool': ep.MCP_TOOL, 'service': {'server': 'hyd-effects', 'tool': 'send_mail'}, 'outputData': ['x']}, 'outputData 는'),
+    ({'id': 'T', 'tool': ep.MCP_TOOL, 'service': {'server': 'hyd-effects', 'tool': 'send_mail'}, 'outputData': ['x']}, 'outputData는'),
     ({'id': 'T', 'tool': ep.GR_TOOL, 'service': {'immediate': True}, 'outputData': ['goods_receipt', 'received']}, '모르는 설정 칸 immediate'),
     # 새1 · D-2: 시운전 기준의 기본값(유압 운전점 셋)을 지웠다 — 쿨러 결함을 다루지 않는 조치를 승인해도 시운전이 통과했다
     ({'id': 'T', 'tool': ep.TEST_RUN_TOOL, 'service': {}, 'outputData': ['test_run', 'passed']}, '시운전 기준을 적으세요 — 고친 결함이 드러나는 태그'),

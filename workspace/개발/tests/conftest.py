@@ -1676,6 +1676,12 @@ class EngineWorld:
             db.execute("UPDATE process_source_inbox SET status='FAILED', error='앞 시험의 남은 접수' "
                        "WHERE status IN ('PENDING','WAITING','CLAIMED')")
             db.execute('DELETE FROM process_source_state WHERE tenant_id=%s', (TENANT,))
+            # 수업 실행 장부(PC 전체 누적 사용량 hyd_course_grants · 실행 hyd_course_runs)도 이 시험의 것으로 — 워커 시험의 course 고정물과 같은
+            # 시작 상태. 장부는 줄지 않는 누적이라 한 DB 에서 앞 시험들의 키 있는 길(world.agent(cli=…)) 사용량이 쌓이면, 뒤 시험의 AI 단계가
+            # 「이 PC의 전체 AI 사용 한도를 다 썼습니다」(pc_limit)로 거절됐다(2026-12-11 고른 회귀 2,496개 묶음의 교대 보완 시험 — 한도는 수업
+            # 한 바퀴 실측의 네 바퀴 남짓이라 학생 PC 에서는 닿지 않는다)
+            db.execute('DELETE FROM hyd_course_runs')
+            db.execute('DELETE FROM hyd_course_grants')
         stack.timescale.clear()
         # 설비는 이 world 전에도 켜져 돌며 1초마다 보고했다(실제 plant-sim) — 판단의 근거 규칙 · 진단 규칙이 읽는 관측 구간(가장 긴 창 30분)을
         # 정상 운전의 기록으로 채운다. 그 뒤의 기록은 settle · report · reporting 이 설비가 낸 값으로 잇는다(_record)

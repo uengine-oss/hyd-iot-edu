@@ -39,7 +39,7 @@ def test_보류는_작업을_멈춤으로_두고_근거와_함께_기록하며_�
     row = repo.get_workitem(wid)
     assert (row['status'], row['consumer'], row['draft']['_deferral']['reason']) == ('PENDING', None, ASSESSMENT['reason'])
     assert _defer(repo, wid) == receipt, '같은 요청 id · 같은 내용이면 같은 영수증'
-    with pytest.raises(ValueError, match='같은 요청 id 로 다른 내용'):
+    with pytest.raises(ValueError, match='같은 요청 id로 다른 내용'):
         _defer(repo, wid, assessment=dict(ASSESSMENT, reason='다른 사유'))
 
 
