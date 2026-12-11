@@ -24,6 +24,12 @@ x-py-health: &py-health
   retries: 30
   start_period: 10s
 
+x-no-proxy: &no-proxy "localhost,127.0.0.1,::1,host.docker.internal,db.supabase.internal,ot-broker,plant-sim,fuxa,ot-bridge,fuxa-init,dmz-broker,connect-ingest,cmd-gateway,redpanda,topic-init,redpanda-console,timescaledb,connect-sink,grafana,detector,prometheus,neo4j,kg-seed,agent,process,enterprise-sim,effects-mcp,portal,enterprise-mcp,enterprise-mcp-maint,enterprise-mcp-purchase,dmn-mcp,agent-worker"
+# 내부 이름은 프록시를 거치지 않는다: 학교 · 회사망 PC 에서 Docker 의 프록시 설정이 컨테이너에 HTTP(S)_PROXY 를 넣으면, 표준 HTTP 클라이언트
+# (파이썬 urllib · httpx · requests, Go, AI 실행 도구)가 서비스 이름 · localhost(상태 검사까지)로 가는 요청도 프록시로 보내 스택 안 호출이 모두 끊긴다
+# (2026-12-11 실측: 닿지 않는 프록시를 넣자 강의 중계 확인의 process 조회부터 실패). 모든 서비스가 이 값 하나를 NO_PROXY · no_proxy 로 받는다 —
+# 서비스를 더하면 이름도 여기에 더한다(test_zones 가 잰다). 바깥(강의 중계)만 프록시를 따른다(it/process/procsvc/course_model.py relay_client).
+
 # 영역은 망으로 나뉜다: OT(ot-net) │ 경계 망 ot-dmz-net │ DMZ(dmz-broker · connect-ingest · cmd-gateway) │ 경계 망 dmz-it-net │ IT(it-net).
 # DMZ 의 서비스는 ot-net 에도 it-net 에도 붙지 않고 경계 망에만 붙는다. IT 쪽에서 경계 망에 나와 있는 것은 이벤트 로그(redpanda)와 DMZ 서비스의
 # 상태(/healthz · /metrics)를 읽는 서비스뿐이다.
@@ -71,6 +77,7 @@ volumes:
 services:
   # ───────────────────────────── OT (ot-net) ─────────────────────────────
   ot-broker:                              # L2 IoT 미들웨어 · 공장 브로커(MQTT): 공장 안의 센서값 · 상태 · 명령을 중계한다(ot/broker/mosquitto.conf)
+    environment: { NO_PROXY: *no-proxy, no_proxy: *no-proxy }
     restart: unless-stopped
     logging: *log
     mem_limit: 24m
@@ -93,6 +100,8 @@ services:
     build: { context: ., dockerfile: ot/plant-sim/Dockerfile }
     networks: [ot-net, sim-net]           # sim-net: process · portal 이 가상 설비 API(:8000)만 부른다(브로커에는 닿지 않는다)
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       MQTT_HOST: ot-broker
       TIME_SCALE: *time-scale
       DAQ_PROFILE: *daq-profile
@@ -103,6 +112,7 @@ services:
       <<: *py-health
 
   fuxa:                                   # L6(OT) 웹 SCADA
+    environment: { NO_PROXY: *no-proxy, no_proxy: *no-proxy }
     restart: unless-stopped
     logging: *log
     mem_limit: 192m
@@ -116,6 +126,7 @@ services:
       <<: *py-health
 
   ot-bridge:                              # L3 OT 공장 쪽 브리지: 공장 브로커와 DMZ 브로커에 스스로 접속해 값을 내보내고 승인된 명령을 가져온다(ot/bridge/mosquitto.conf)
+    environment: { NO_PROXY: *no-proxy, no_proxy: *no-proxy }
     restart: unless-stopped
     logging: *log
     mem_limit: 24m
@@ -134,6 +145,7 @@ services:
       start_period: 5s
 
   fuxa-init:                              # FUXA 프로젝트(태그·뷰·알람) 자동 주입
+    environment: { NO_PROXY: *no-proxy, no_proxy: *no-proxy }
     logging: *log
     mem_limit: 64m
     image: python:3.12-slim
@@ -147,6 +159,7 @@ services:
 
   # ───────────────────────────── DMZ (경계 망 ot-dmz-net + dmz-it-net) ─────────────────────────────
   dmz-broker:                             # L2 DMZ 브로커: 공장 쪽 브리지가 접속해 와서 값을 내놓고 명령을 가져가는 자리. 스스로는 어디에도 접속하지 않는다(dmz/broker/mosquitto.conf)
+    environment: { NO_PROXY: *no-proxy, no_proxy: *no-proxy }
     restart: unless-stopped
     logging: *log
     mem_limit: 24m
@@ -169,6 +182,8 @@ services:
     build: { context: ., dockerfile: dmz/connect-ingest/Dockerfile }
     networks: [ot-dmz-net, dmz-it-net]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       MQTT_HOST: dmz-broker               # 공장 브로커(ot-broker)가 아니다 — DMZ 는 공장 안으로 접속하지 않는다
       KAFKA_BOOTSTRAP: redpanda:9092
     depends_on:
@@ -186,6 +201,8 @@ services:
     build: { context: ., dockerfile: dmz/cmd-gateway/Dockerfile }
     networks: [ot-dmz-net, dmz-it-net]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       MQTT_HOST: dmz-broker
       KAFKA_BOOTSTRAP: redpanda:9092
       CMD_FINGERPRINT_KEY: ${CMD_FINGERPRINT_KEY:?시작 파일이 정합니다}   # 승인 장부 지문(HMAC) — process 와 같은 값(hydcommon/schemas.py)
@@ -199,6 +216,7 @@ services:
 
   # ───────────────────────────── IT (it-net) ─────────────────────────────
   redpanda:                               # L3 이벤트 백본 (Kafka API 호환)
+    environment: { NO_PROXY: *no-proxy, no_proxy: *no-proxy }
     restart: unless-stopped
     logging: *log
     mem_limit: 448m
@@ -221,6 +239,7 @@ services:
       start_period: 10s
 
   topic-init:                             # Kafka 토픽 7개 생성 (v3 5.2절)
+    environment: { NO_PROXY: *no-proxy, no_proxy: *no-proxy }
     logging: *log
     mem_limit: 128m
     image: redpandadata/redpanda:v24.2.7
@@ -240,6 +259,8 @@ services:
     networks: [it-net]
     ports: ["127.0.0.1:${HYD_PORT_8085:-8085}:8080"]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       KAFKA_BROKERS: redpanda:9092
     depends_on:
       redpanda: { condition: service_healthy }
@@ -253,6 +274,8 @@ services:
               "-c", "timescaledb.max_background_workers=4", "-c", "max_worker_processes=10", "-c", "timescaledb.telemetry_level=off"]
     networks: [it-net]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       POSTGRES_USER: hyd
       POSTGRES_PASSWORD: hyd
       POSTGRES_DB: hyd
@@ -273,6 +296,8 @@ services:
     build: { context: ., dockerfile: it/connect-sink/Dockerfile }
     networks: [it-net]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       KAFKA_BOOTSTRAP: redpanda:9092
       PG_DSN: postgresql://hyd:hyd@timescaledb:5432/hyd
     depends_on:
@@ -291,6 +316,8 @@ services:
     networks: [it-net]
     ports: ["127.0.0.1:${HYD_PORT_3000:-3000}:3000"]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_SECURITY_ALLOW_EMBEDDING: "true"
@@ -313,6 +340,8 @@ services:
     networks: [it-net]
     volumes: ["detector-data:/data"]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       KAFKA_BOOTSTRAP: redpanda:9092
       TIME_SCALE: *time-scale            # 저장 상태(/data)의 배속 · 수집 방식이 다르면 감지기가 켜지지 않는다 — 배속을 바꿀 때는 RUNBOOK 대로
       DAQ_PROFILE: *daq-profile
@@ -326,6 +355,7 @@ services:
       <<: *py-health
 
   prometheus:                             # L6 플랫폼 감시 (선택)
+    environment: { NO_PROXY: *no-proxy, no_proxy: *no-proxy }
     restart: unless-stopped
     logging: *log
     mem_limit: 128m
@@ -345,6 +375,8 @@ services:
     networks: [it-net]
     ports: ["127.0.0.1:${HYD_PORT_7474:-7474}:7474", "127.0.0.1:${HYD_PORT_7687:-7687}:7687"]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       NEO4J_AUTH: neo4j/hydpass123
       NEO4J_server_bolt_advertised__address: "localhost:${HYD_PORT_7687:-7687}"
       NEO4J_PLUGINS: '["apoc"]'
@@ -365,6 +397,7 @@ services:
       start_period: 20s
 
   kg-seed:                                # 온톨로지 스키마·인스턴스 적재 (멱등)
+    environment: { NO_PROXY: *no-proxy, no_proxy: *no-proxy }
     logging: *log
     mem_limit: 384m
     image: neo4j:5.26-community
@@ -382,6 +415,8 @@ services:
     build: { context: ., dockerfile: it/agent/Dockerfile }
     networks: [it-net, dmz-it-net, business-db]   # dmz-it-net: 설비 값이 지금 것인지 볼 때 수집기(connect-ingest) 상태를 읽는다(tools/mcp_prom.py)
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       TSDB_READ_DSN: *tsdb-read-dsn
       DAQ_PROFILE: *daq-profile          # 근거 구간의 공백 한도 = 감지기와 같은 수집 계약
       NEO4J_URI: bolt://neo4j:7687
@@ -408,6 +443,8 @@ services:
                                           # ot-net · 경계 망에는 붙이지 않는다 — IT 서비스가 브로커(ot-broker)에 직접 닿으면 DMZ(cmd-gateway)가 유일한 하향 통로가 아니게 된다
     volumes: ["process-data:/data", "worker-runtime:/run/hyd-credentials"]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       KAFKA_BOOTSTRAP: redpanda:9092
       PG_DSN: postgresql://hyd:hyd@timescaledb:5432/hyd
       NEO4J_URI: bolt://neo4j:7687
@@ -445,6 +482,8 @@ services:
     build: { context: ., dockerfile: it/enterprise-sim/Dockerfile }
     networks: [it-net, business-db]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       # 업무 DB(Supabase ent 스키마)가 원천이다
       SUPABASE_DSN: *business-db-dsn
       PROCESS_CALLER_TOKEN: ${PROCESS_CALLER_TOKEN:?시작 파일이 정합니다}   # 쓰기 · 초기화 끝점은 process 만(머리글 X-HYD-Process-Caller)
@@ -459,6 +498,8 @@ services:
     build: { context: ., dockerfile: it/effects-mcp/Dockerfile }
     networks: [it-net, business-db]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       # 메일은 이 PC의 업무 DB 메일함(Supabase Inbucket)으로만 — 망 business-db 안의 이름 · 받는 포트(바깥 포트와 상관없음)
       SMTP_HOST: inbucket
       SMTP_PORT: "1025"
@@ -484,6 +525,8 @@ services:
     networks: [it-net, dmz-it-net, sim-net]   # dmz-it-net: 같은 출처 길 /svc/cmd-gateway/ · /svc/connect-ingest/ (상태 · 기록 읽기). sim-net: /svc/plant-sim/ 이 가상 설비 API(:8000)에만 닿는다(브로커에는 닿지 않는다)
     ports: ["127.0.0.1:${HYD_PORT_8088:-8088}:80"]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       HYD_PORTS: ${HYD_PORTS:-}                  # 겹쳐서 옮긴 바깥 포트 표 "원래=새것 …"(시작이 .env에 씀). 새 탭으로 여는 도구 화면 주소에 쓴다
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
@@ -498,6 +541,8 @@ services:
     build: { context: ., dockerfile: it/enterprise-mcp/Dockerfile }
     networks: [it-net, business-db]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       ENTERPRISE_DSN: *business-read-dsn
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8199/healthz')"]
@@ -510,6 +555,8 @@ services:
     build: { context: ., dockerfile: it/enterprise-mcp/Dockerfile }
     networks: [it-net, business-db]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       ENTERPRISE_DSN: *business-read-dsn
       ENTERPRISE_MCP_TOOLSET: maintenance
       MCP_PORT: "8196"
@@ -524,6 +571,8 @@ services:
     build: { context: ., dockerfile: it/enterprise-mcp/Dockerfile }
     networks: [it-net, business-db]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       ENTERPRISE_DSN: *business-read-dsn
       ENTERPRISE_MCP_TOOLSET: purchasing
       MCP_PORT: "8195"
@@ -538,6 +587,8 @@ services:
     build: { context: ., dockerfile: it/dmn-mcp/Dockerfile }
     networks: [it-net, dmz-it-net, business-db]   # dmz-it-net: agent 와 같은 까닭(INGEST_URL)
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       TSDB_READ_DSN: *tsdb-read-dsn
       DAQ_PROFILE: *daq-profile          # 근거 구간의 공백 한도 = 감지기와 같은 수집 계약
       NEO4J_URI: bolt://neo4j:7687
@@ -562,6 +613,8 @@ services:
     # 저장된 AI 응답(재생모드.md): 강사 저장(AI_MODE=record)은 저장소 폴더에 쓰고, 키 없는 PC 재생은 git pull 로 받은 그 폴더를 읽는다
     volumes: ["worker-data:/workspace", "worker-runtime:/run/hyd-credentials:ro", "./it/agent-worker/replay:/srv/replay"]
     environment:
+      NO_PROXY: *no-proxy
+      no_proxy: *no-proxy
       # 시작 스크립트가 .env 에 정한다: 키 있으면 live, 없으면 replay(강사가 저장한 응답), 저장은 start_all.sh --record
       AI_MODE: ${AI_MODE:?시작 파일이 정합니다}
       AI_REPLAY_DIR: /srv/replay
