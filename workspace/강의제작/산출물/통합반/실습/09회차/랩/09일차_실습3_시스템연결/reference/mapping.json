@@ -22,7 +22,7 @@
       "config": {
         "outcome": "승인 지연",
         "title": "{asset} 냉각 조치 승인 지연",
-        "summary": "승인 대기 중 — 경보 {alert.alertId}. 승인하거나 거절할 때까지 기다립니다"
+        "summary": "승인 대기 중 — 경보 {alert.alertId}. 승인하거나 반려할 때까지 기다립니다"
       }
     },
     "R_rejected": {
@@ -30,7 +30,7 @@
       "config": {
         "outcome": "반려",
         "title": "{asset} 냉각 조치 결과",
-        "summary": "담당자가 거절했습니다 — 사유: {approval_reason}. 설비 명령은 내지 않았습니다"
+        "summary": "담당자가 반려했습니다. 설비 명령은 내지 않았습니다 — 사유: {approval_reason}"
       }
     },
     "T_cmd": {
@@ -47,7 +47,15 @@
       "config": {
         "outcome": "정상",
         "title": "{asset} 긴급 대응 결과",
-        "summary": "유온 정상 · 경보 해제, 작업지시 {work_order.ref}"
+        "summary": "유온 정상 · 경보 해제, 정비 요청 {work_order.ref}"
+      }
+    },
+    "R_kind": {
+      "part": "svc:report",
+      "config": {
+        "outcome": "실행하지 않음",
+        "title": "{asset} 냉각 조치 결과",
+        "summary": "고른 카드에는 설비 명령도 정비 요청도 없어 이 흐름이 실행하지 않습니다 — 냉각 흐름은 설비 명령이나 정비 요청이 있는 카드만 실행합니다. 이 처리 건은 여기서 끝나고, 설비 이상은 그대로라 사건은 책임자 확인으로 넘어갑니다"
       }
     },
     "R_fail": {
@@ -55,7 +63,27 @@
       "config": {
         "outcome": "미달",
         "title": "{asset} 긴급 대응 결과",
-        "summary": "재관측 기준 미달 — 승인자 {approved_by_name}"
+        "summary": "효과 확인(15분) 기준 미달 — {approved_by_name} 승인"
+      }
+    },
+    "T_wo_only": {
+      "part": "task:work-order"
+    },
+    "T_fix": {
+      "part": "svc:maintenance",
+      "config": {
+        "until": "work_order.after.window_starts_at"
+      }
+    },
+    "T_reobs_wo": {
+      "part": "task:reobserve"
+    },
+    "R_wo_only": {
+      "part": "svc:report",
+      "config": {
+        "outcome": "정상",
+        "title": "{asset} 긴급 대응 결과",
+        "summary": "정비 요청 {work_order.ref} 정비 뒤 효과 확인(15분) — 유온 정상 · 경보 해제, {approved_by_name} 승인"
       }
     }
   },
@@ -71,12 +99,33 @@
     "F_rejected": {
       "default": true
     },
+    "F_control": {
+      "var": "chosen_skill_kind",
+      "op": "==",
+      "value": "control"
+    },
     "F_yes": {
       "var": "recovered",
       "op": "==",
       "value": true
     },
     "F_no": {
+      "default": true
+    },
+    "F_other": {
+      "default": true
+    },
+    "F_work_order": {
+      "var": "chosen_skill_kind",
+      "op": "==",
+      "value": "work_order"
+    },
+    "F_wo_yes": {
+      "var": "recovered",
+      "op": "==",
+      "value": true
+    },
+    "F_wo_no": {
       "default": true
     }
   }
