@@ -246,7 +246,7 @@ def draft(_=None):
     blocks = [lead, block('facts', items=[('보낸 부탁', f'{len(text):,}글자 · {rel(REQUEST_FILE)}'), ('받은 원자료', f'{data_size():,}글자 · data/'),
                                           ('받은 답', reply['file']), ('스키마 표', f'{rel(SCHEMA_DIR)}/')])]
     if kept:
-        blocks.append(block('text', text='직전 초안을 함께 실어 보냈어요 — 이미 있는 이름은 그대로 두고, 질문에 답하는 데 새로 필요한 것만 더하게 했어요.'))
+        blocks.append(block('text', text='직전 초안을 함께 실어 보냈어요 — 이미 있는 이름은 그대로 두고, 질문에 답하는 데 새로 필요한 것만 더해 달라고 했어요.'))
     if problems:
         blocks.append(block('problems', items=problems))
     blocks += [block('notes', title='알아 둘 것', items=list(READ_NOTES))] if READ_NOTES else []
