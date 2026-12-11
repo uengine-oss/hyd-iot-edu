@@ -597,6 +597,27 @@ def saved_port(root: Path, default: int) -> int:
     return ports.get(default, default)
 
 
+LOOPBACK = ('127.0.0.1', 'localhost', '::1')
+#: 이 PC 의 스택(포털 같은 출처 길)만 부르는 열기 — 프록시를 쓰지 않는다. 학교 · 회사 PC 는 HTTP(S)_PROXY 환경 변수나 Windows 시스템 프록시
+#: (인터넷 옵션)를 쓰는데, 파이썬 urllib 은 둘 다 따르고 127.0.0.1 을 저절로 빼지 않는다(시스템 프록시의 「로컬 주소는 우회」 <local> 도 점이
+#: 없는 이름만 뺀다) — 그러면 시작 · 점검의 포털 확인이 프록시로 새 「응답하지 않음」 · 「배포하지 못함」이 됐다(2026-12-11 전수 점검).
+_LOCAL_OPENER = None
+
+
+def open_local(request, timeout: float):
+    """이 PC 안 주소(LOOPBACK)만 연다 — 프록시(환경 변수 · 시스템 설정) 없이. 다른 주소면 부르지 않고 실패한다(바깥은 이 길로 부르지 않는다)."""
+    import urllib.parse
+    import urllib.request
+    global _LOCAL_OPENER
+    url = request.full_url if isinstance(request, urllib.request.Request) else str(request)
+    host = urllib.parse.urlsplit(url).hostname
+    if host not in LOOPBACK:
+        raise ValueError(f'이 PC 안 주소만 이 길로 부릅니다: {url}')
+    if _LOCAL_OPENER is None:
+        _LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    return _LOCAL_OPENER.open(request, timeout=timeout)
+
+
 def service_url(root: Path, service: str) -> str:
     """이 PC 에서 서비스 API 를 부르는 주소 — 포털의 같은 출처 길 /svc/<서비스>(it/portal/nginx.conf 가 서비스 이름으로 넘긴다). 서비스 포트는
     PC 에 열지 않는다(compose.yaml 머리말 — PC 에 연 포트는 다른 망의 컨테이너에서도 닿는다). 시작 · 점검 · 개발 도구가 모두 이것을 쓴다."""

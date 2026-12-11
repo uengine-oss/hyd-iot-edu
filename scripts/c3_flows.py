@@ -31,7 +31,7 @@ def report(result: dict) -> list[str]:
         if row['reused']:
             lines.append(f"{row['definition']}: 지금 판(판본 {row['version']})이 배포돼 있음 — 그대로 둠")
         elif row.get('replaced'):
-            lines.append(f"{row['definition']}: 흐름이 바뀌어 새 판본 {row['version']}을 배포함(이전 판본 {row['replaced']}은 기록으로 남음)")
+            lines.append(f"{row['definition']}: 흐름이 바뀌어 새 판(판본 {row['version']})을 배포함 — 이전 판(판본 {row['replaced']})은 기록으로 남음")
         else:
             lines.append(f"{row['definition']}: 기본 제공 흐름 판본 {row['version']} 배포 완료")
     return lines
@@ -40,7 +40,7 @@ def report(result: dict) -> list[str]:
 def ensure(api: str) -> int:
     request = urllib.request.Request(api + '/api/course-bootstrap', data=b'{}', method='POST', headers={'Content-Type': 'application/json'})
     try:
-        with urllib.request.urlopen(request, timeout=300) as response:
+        with prepare_ports.open_local(request, timeout=300) as response:
             result = json.loads(response.read())
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode('utf-8', 'replace')

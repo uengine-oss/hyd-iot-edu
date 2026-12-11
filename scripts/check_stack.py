@@ -53,7 +53,7 @@ def http(method: str, url: str, body=None, timeout: float = 15):
     data = json.dumps(body, ensure_ascii=False).encode('utf-8') if body is not None else None
     request = urllib.request.Request(url, data=data, method=method, headers={'Content-Type': 'application/json; charset=utf-8'})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with prepare_ports.open_local(request, timeout=timeout) as response:
             return json.loads(response.read() or b'null')
     except urllib.error.HTTPError as exc:
         text, reason_code = exc.read().decode('utf-8', 'replace'), None
@@ -166,7 +166,7 @@ DOCKER_LISTENERS = ('com.docker.', 'wslrelay', 'vpnkit', 'docker')     # Docker 
 def _portal_answer(url: str) -> tuple[str | None, bool]:
     """(문제 — 없으면 None, PC 에서 연결 단계에서 실패했는가)."""
     try:
-        with urllib.request.urlopen(url, timeout=5) as response:
+        with prepare_ports.open_local(url, timeout=5) as response:
             return (None if response.status == 200 else f'{response.status} 로 응답함'), False
     except urllib.error.HTTPError as exc:
         return f'{exc.code} 로 응답함', False
