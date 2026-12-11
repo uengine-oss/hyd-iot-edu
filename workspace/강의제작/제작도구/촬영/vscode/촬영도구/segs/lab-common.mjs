@@ -81,7 +81,7 @@ export const LABS = {
  ag: {dir: 'D:/HYD-Practice/agp-7b5ce956/cause-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합5-실습-새로짜기/랩짓기/v14/cause-agent-lab.zip', features: 4, cues: '통합_05_04_원인후보좁히는에이전트_큐.json', readme: false},
  ha: {dir: 'D:/HYD-Practice/hap-f4b9d8cc/handover-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합5-실습-새로짜기/랩짓기/v14/handover-agent-lab.zip', features: 6, cues: '통합_05_06_할일까지추천하게키우기_큐.json', readme: false},
  // sv · mv = 새 6회차 VS Code 1 · 2(일하는 방법을 스킬로 나누고 점검 스킬 더하기 · 점검 기록 도구를 MCP 서버로 짓고 여러 에이전트에 잇기, 편 폴더 합성/통합_06_04 · 통합_06_06).
- // 실전반 덧붙임 편(실전_06_04덧 · 실전_06_06덧, 구간 · 큐 머리 sd · md)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다(sd-reset · md-reset).
+ // 실전반 덧붙임 편(실전_06_04덧 · 실전_06_06덧, 구간 · 큐 머리 sd · md)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다(sd-reset이 덧붙인 메모를 푼다. md는 받을 자료가 없어 되돌리기 없이 그대로 잇는다).
  // app/features 안에 폴더(skills/ · maintenance_team/)가 있어 features는 맨 위 항목 수다. mv ZIP은 랩 폴더 옆에 정비 시스템(maintenance-system/)을 함께 담아, 같은 자리에 함께 푼다.
  // 두 ZIP은 녹화 전 시험(배관 · ③ · ④)을 마친 시험 사본(build_session6_projects --dest v16)이다 — 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
  sv: {dir: 'D:/HYD-Practice/svp-bbf27ff8/skill-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-10_통합6-차례와-실습설계/랩짓기/v16/skill-agent-lab.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false},
