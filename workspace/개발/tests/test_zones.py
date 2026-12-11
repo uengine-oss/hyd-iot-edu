@@ -72,7 +72,7 @@ def test_업무_DB_망에는_IT_서비스만_있고_업무_DB를_부르는_서�
     env = {s: {k: str(v) for k, v in (svc.get('environment') or {}).items()} for s, svc in SERVICES.items()}
     users = {s for s, e in env.items() if any('@db.supabase.internal:5432/' in v or (k == 'SMTP_HOST' and v == 'inbucket') for k, v in e.items())}
     assert users and members('business-db') == users and users <= IT, (members('business-db'), users)
-    assert [(s, k) for s, e in env.items() for k, v in e.items() if 'host.docker.internal' in v] == []
+    assert [(s, k) for s, e in env.items() for k, v in e.items() if 'host.docker.internal' in v and k not in ('NO_PROXY', 'no_proxy')] == []   # 프록시 우회 목록은 부르는 곳이 아니다
 
 
 def test_OT와_IT는_가상_설비_API_망_말고는_닿지_않는다():
@@ -285,3 +285,21 @@ def test_IT_망_밖의_망에_붙는_서비스는_모두_그림에_있다():
     drawn = {c['name'].lower() for c in _diagram()['comps']}
     outside = {s for s, nets in NETS.items() if nets - {IT_NET, 'business-db'}}      # OT · 경계 망 둘 · 가상 설비 API 망 가운데 하나에라도 붙는 서비스(업무 DB 망은 IT 영역)
     assert outside - drawn == set(NOT_DRAWN)
+
+
+def test_모든_서비스는_내부_이름을_프록시_없이_부르고_바깥으로는_강의_중계만_프록시를_따른다():
+    """2026-12-11 전수 점검: 학교 · 회사망 PC 에서 Docker 의 프록시 설정이 컨테이너에 HTTP(S)_PROXY 를 넣으면 표준 HTTP 클라이언트가 서비스 이름 ·
+    localhost(상태 검사까지)로 가는 요청도 프록시로 보낸다(실측: 닿지 않는 프록시를 넣자 강의 중계 확인의 process 조회부터 실패). compose 의
+    x-no-proxy 한 값을 모든 서비스가 NO_PROXY · no_proxy 로 받고, 그 값에는 모든 서비스 이름 · loopback · 호스트 이름이 들어 있어야 한다.
+    서비스 설정의 http(s) 주소 가운데 프록시를 따르는 것(우회 목록 밖)은 강의 중계 하나뿐이다."""
+    doc = yaml.safe_load((ROOT / 'compose.yaml').read_text(encoding='utf8'))
+    value = doc['x-no-proxy']
+    bypass = set(value.split(','))
+    assert {s for s, svc in SERVICES.items()
+            if {k: (svc.get('environment') or {}).get(k) for k in ('NO_PROXY', 'no_proxy')} != {'NO_PROXY': value, 'no_proxy': value}} == set()
+    assert set(SERVICES) | {'localhost', '127.0.0.1', '::1', 'host.docker.internal'} <= bypass, set(SERVICES) - bypass
+    hosts = {m.group(1) for svc in SERVICES.values() for v in (svc.get('environment') or {}).values()
+             for m in re.finditer(r'https?://(?:[^@/\s]*@)?([A-Za-z0-9_.-]+)', str(v))}
+    relay = re.match(r'https?://([^/:]+)', str(SERVICES['process']['environment']['LLM_RELAY_URL'])).group(1)
+    assert hosts - bypass == {relay}, hosts - bypass
+

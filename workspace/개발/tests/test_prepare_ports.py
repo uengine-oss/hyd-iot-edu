@@ -576,3 +576,60 @@ def test_업무_DB가_새로_만들어지기_전에_만든_서비스_컨테이�
                   box('neo4j', 'it', created='2026-11-24T16:00:00Z')]                        # 업무 DB 를 쓰지 않는다
     assert pp.stale_services(containers, 'now', users, DB_MADE) == ['process']
     assert pp.stale_services(containers, 'now', users, '2026-11-25T01:20:08+09:00') == ['process']      # 리눅스 데몬의 지역 시각 꼴(같은 순간)
+
+
+# ---------------------------------------------------------------- 학교 · 회사 PC 의 프록시
+def test_시작_점검이_이_PC_스택을_부르는_길은_프록시_설정이_있어도_프록시를_거치지_않는다():
+    """2026-12-11 전수 점검: 학교 · 회사 PC 는 HTTP(S)_PROXY 환경 변수나 Windows 시스템 프록시를 쓰는데, 파이썬 urllib 은 둘 다 따르고
+    127.0.0.1 을 저절로 빼지 않아 시작 · 점검의 포털 확인 · 흐름 배포 · 지식 적재가 프록시로 샜다. 그 길은 prepare_ports.open_local 하나다 —
+    닿지 않는 프록시가 적힌 따로 뜬 프로세스(urllib 은 처음 열 때 프록시를 정해 둔다)에서 실제 세 스크립트의 부르는 함수가 이 PC 안 서버에
+    닿고, 같은 환경의 그냥 urlopen 은 닿지 못함(잰 것이 실제 프록시 길)을 본다. 시스템 프록시(레지스트리)는 같은 ProxyHandler 가 읽으므로
+    open_local 은 프록시 표를 비워(ProxyHandler({})) 둘 다 쓰지 않는다."""
+    import sys
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Portal(BaseHTTPRequestHandler):
+        def _answer(self):
+            self.rfile.read(int(self.headers.get('content-length') or 0))
+            body = json.dumps({'flows': [], 'ok': True}).encode()
+            self.send_response(200)
+            self.send_header('content-type', 'application/json')
+            self.send_header('content-length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        do_GET = do_POST = _answer
+
+        def log_message(self, *a):
+            pass
+
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Portal)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f'http://127.0.0.1:{server.server_address[1]}'
+    code = ('import json, urllib.request, check_stack, class_knowledge, c3_flows\n'
+            'out = {}\n'
+            'def run(name, call):\n'
+            '    try:\n        out[name] = call()\n    except Exception as exc:\n        out[name] = type(exc).__name__\n'
+            'run("urlopen", lambda: urllib.request.urlopen(URL + "/", timeout=3).status)\n'
+            'run("portal_check", lambda: check_stack._portal_answer(URL + "/")[0] is None)\n'
+            'run("check_http", lambda: check_stack.http("GET", URL + "/svc/process/healthz", timeout=3)["ok"])\n'
+            'run("knowledge", lambda: class_knowledge.http_call(URL + "/svc/process")("GET", "/api/x")["ok"])\n'
+            'run("flows", lambda: c3_flows.ensure(URL + "/svc/process"))\n'
+            'print(json.dumps(out))\n').replace('URL', repr(url))
+    proxy_env = ('HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'all_proxy', 'no_proxy')
+    env = {k: v for k, v in os.environ.items() if k not in proxy_env}
+    env.update(HTTP_PROXY='http://127.0.0.1:9', HTTPS_PROXY='http://127.0.0.1:9', http_proxy='http://127.0.0.1:9',
+               PYTHONPATH=os.pathsep.join([str(REPO / 'scripts'), *[p for p in sys.path if p]]))
+    try:
+        done = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True, text=True, timeout=60, cwd=REPO)
+        assert done.returncode == 0, done.stderr[-2000:]
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+    finally:
+        server.shutdown()
+    assert out['urlopen'] != 200, out          # 그냥 열면 프록시로 가 닿지 못한다
+    assert {k: v for k, v in out.items() if k != 'urlopen'} == {'portal_check': True, 'check_http': True, 'knowledge': True, 'flows': 0}, out
+
+
+def test_이_PC_안_주소가_아니면_open_local_은_부르지_않고_실패한다():
+    with pytest.raises(ValueError, match='이 PC 안 주소만'):
+        pp.open_local('http://hyd-relay.example/v1/models', timeout=1)
