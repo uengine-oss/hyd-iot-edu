@@ -70,6 +70,9 @@ class Handler(BaseHTTPRequestHandler):
                                 ('judge_actions', {'asset': fields['asset'], 'alarm_time': fields['time']})] if p[0] in tools]
             final = json.dumps({'원인': '가짜', '추천 조치': '가짜', '다른 선택지와 고른 이유': '가짜', '사람이 정할 것': '가짜', '확인하지 못한 것': '없음'}, ensure_ascii=False)
             return self.answer(step, plan, final)
+        if '그래프에서 찾아' in user:              # 실전반 — 정비팀 에이전트가 지식 그래프 서버의 도구로 부품을 찾는다
+            plan = [p for p in [('run_graph_query', {'query': "MATCH (c:Component)-[:USES_PART]->(p:Part {id:'P-CPL-ELM'}) RETURN c.id, p.name"})] if p[0] in tools]
+            return self.answer(step, plan, '가짜 중계 — 커플링 탄성체(P-CPL-ELM)')
         asset = 'HYD-03' if '3호기' in user else 'HYD-01'
         plan = [p for p in [('open_skill', {'name': 'inspection-followup'}), ('find_inspections', {'asset': asset}),
                             ('list_requests', {'asset': asset})] if p[0] in tools]
@@ -229,6 +232,11 @@ def trials(built, out):
         runs = tool_runs(t) if t else []
         c('실전반 경보 1 — 그래프 도구가 지식 그래프 서버에서 오고(에이전트 안에는 없음), 나머지는 그대로', t and any(r['tool'] == 'run_graph_query' and r.get('origin') == '지식 그래프 서버(knowledge-graph)' for r in runs)
           and 'run_graph_query' not in B.public_functions_of(practical / 'app/features/tools.py'), (t and [(r['tool'], r.get('origin')) for r in runs]))
+        t = trace(practical, B.run_name(['ask', B.TASK_GRAPH, '--agent', 'maintenance_team']))
+        runs = tool_runs(t) if t else []
+        c('실전반 정비팀 에이전트 — 설정 한 줄로 지식 그래프 서버를 이어 그 도구로 그래프를 읽음(자기 도구는 없음)', t and t['request'].get('agent') == 'maintenance_team'
+          and [(r['tool'], r.get('origin')) for r in runs] == [('run_graph_query', '지식 그래프 서버(knowledge-graph)')] and t['alarm'].get('expected') is None,
+          (t and [(r['tool'], r.get('origin')) for r in runs], t and t['alarm'].get('expected')))
         server.__exit__(None, None, None)
         server = None
         (practical / '.env').unlink(missing_ok=True)

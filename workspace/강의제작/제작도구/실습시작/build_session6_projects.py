@@ -173,7 +173,14 @@ def skill_reference(course):
     out['app/features/' + D.TEAM_FOLDER + '/agent.json'] = D.TEAM_SETTINGS
     alarm = f'{SKILLS}/cooler-alarm-response'
     out[f'{alarm}/SKILL.md'] = (REF / 'skills/cooler-alarm-response/SKILL.md').read_text(encoding='utf-8')
-    out[f'{alarm}/result_fields.json'] = (REF5 / 'result_fields.json').read_text(encoding='utf-8')
+    alarm_form = json.loads((REF5 / 'result_fields.json').read_text(encoding='utf-8'))
+    # 메모 줄(_)이 「결과의 형식 — …」으로 시작하면 모델이 그것을 칸 이름으로 읽어 「결과의 형식」 칸을 더 적었다(v8 · v9 실제 LLM — 경보 다섯 가운데 넷).
+    # 배관의 형식 머리(「## 결과의 형식」)는 5회차와 같은 파일이라 두고, 스킬로 옮기는 이 랩의 형식에서만 메모 줄의 머리말을 뗀다
+    if not alarm_form.get('_', '').startswith('결과의 형식 — '):
+        raise ValueError(f'{REF5 / "result_fields.json"}: 메모 줄(_)이 「결과의 형식 — 」으로 시작하지 않습니다 — 떼어 낼 머리말을 다시 봅니다.')
+    alarm_form['_'] = alarm_form['_'][len('결과의 형식 — '):]
+    out[f'{alarm}/result_fields.json'] = json.dumps(alarm_form, ensure_ascii=False, indent=2) + '\n'
+
     out[f'{alarm}/result.py'] = (REF5 / 'result.py').read_text(encoding='utf-8')
     for p in sorted((REF / 'skills/inspection-followup').rglob('*')):
         if p.is_file():
@@ -245,6 +252,8 @@ SERVERS_MINE = {'inspection-records': {'command': 'python', 'args': [SERVER_FILE
 SERVERS_TEAM = {'inspection-records': {'command': 'python', 'args': [SERVER_FILE]}}
 TASK_1 = '1호기의 가장 최근 점검 두 번에서 남은 정비를 추려 줘'
 TASK_TEAM = '3호기 점검 기록에서 아직 끝나지 않은 일을 모아 줘'
+TASK_GRAPH = '3호기 커플링 탄성체를 갈 때 쓰는 부품이 무엇이고, 같은 부품을 쓰는 설비가 또 어디인지 그래프에서 찾아 줘'      # 실전반 VS Code 2 덧붙임 — 정비팀 에이전트가 지식 그래프 서버를 쓴다
+GRAPH_SERVER = {'knowledge-graph': {'command': 'python', 'args': ['app/features/graph_server.py']}}
 
 
 def build_mcp(folder, base_graph=D5.BASE_GRAPH):
@@ -296,8 +305,8 @@ def mcp_reference(course):
     if course == '실전반':        # 덧붙임 — 5회차 그래프 도구를 지식 그래프 서버로 옮긴다(도구 함수 · 설명은 그대로, 에이전트는 서버에서 받는다)
         out['app/features/graph_server.py'] = (PRACTICAL_REF / 'mcp/graph_server.py').read_text(encoding='utf-8')
         out['app/features/tools.py'] = without_functions(out['app/features/tools.py'], ['run_graph_query', '_names'])
-        out['app/features/agent.json'] = settings_with(out['app/features/agent.json'],
-                                                       {**SERVERS_MINE, 'knowledge-graph': {'command': 'python', 'args': ['app/features/graph_server.py']}})
+        out['app/features/agent.json'] = settings_with(out['app/features/agent.json'], {**SERVERS_MINE, **GRAPH_SERVER})
+        out[TEAM_DIR + '/agent.json'] = settings_with(out[TEAM_DIR + '/agent.json'], {**SERVERS_TEAM, **GRAPH_SERVER})      # 정비팀 에이전트도 같은 서버에 한 줄
     return out
 
 
@@ -317,7 +326,7 @@ LABS = {
 # VS Code 2 ⑩ 1호기(두 서버) · ⑦ 점검 기록 서버를 띄우지 않고 · ⑧ 정비팀 에이전트 3호기
 COMPLETED_RUNS = {'skill': [['agent', 'all'], ['inspect', 'HYD-01'], ['inspect', 'HYD-03'], ['inspect', 'HYD-03', '--agent', 'maintenance_team']],
                   'mcp': [['ask', TASK_1], ['ask', TASK_1, '--without-server', 'inspection-records'], ['ask', TASK_TEAM, '--agent', 'maintenance_team']]}
-PRACTICAL_RUNS = {'skill': [], 'mcp': [['agent', '1']]}       # 실전반 덧붙임 단계의 실행(VS Code 1은 1호기 점검을 다시 — 위 inspect HYD-01이 그 실행이다)
+PRACTICAL_RUNS = {'skill': [], 'mcp': [['agent', '1'], ['ask', TASK_GRAPH, '--agent', 'maintenance_team']]}       # 실전반 덧붙임 단계의 실행(VS Code 1은 1호기 점검을 다시 — 위 inspect HYD-01이 그 실행이다)
 
 
 def public_functions_of(path):
@@ -563,6 +572,8 @@ def fresh_check(archive, work, name, runs, request_server=False):
 def write_guide(key, folder):
     """랩 가이드를 랩 폴더 옆에 쓰고(실습 ZIP에도 든다) 단계 · 명령 · 정답 보기를 본다. 덧붙임 가이드 글을 돌려준다(write_addon이 담는다)."""
     lab = LABS[key]
+    if (GD.TASK_1, GD.TASK_TEAM, GD.TASK_GRAPH) != (TASK_1, TASK_TEAM, TASK_GRAPH):
+        raise ValueError('session6_lab_guides의 맡길 일 글(TASK_1 · TASK_TEAM · TASK_GRAPH)이 이 생성기의 것과 다릅니다 — 가이드 명령과 완성본 실행이 어긋납니다.')
     steps, text = GD.guide(key, folder, lab['title'])
     bad = GD.checks(text, steps, lab['commands'])
     addon_steps, start, addon_text = GD.addon_guide(key, folder, lab['title'])

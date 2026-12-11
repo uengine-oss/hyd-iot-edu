@@ -16,7 +16,7 @@ MCP 서버를 잇는 설정은 에이전트 설정 파일(agent.json)의 "mcp_se
 app/utils/mcp_server.py(꼴은 그 맨 위 설명), 이 랩에서 짓는 서버 자리는 app/features/inspection_server.py다.
 정비 시스템: 랩 폴더 옆 maintenance-system/ — 점검 기록(inspections/)과 정비팀이 운영하는 정비 요청 서버(request_server.py · requests.csv).
 답안지: 경보는 app/features/expected.csv(첫 열이 경보 번호), 점검 일은 app/features/inspection_expected.csv(첫 열이 설비, 한 줄에 남은 정비 하나).
-ask로 맡긴 일의 결과 옆에는 점검 일의 답안지가 나란히 선다.
+ask로 맡긴 일이 점검 · 정비 일이면 결과 아래에 점검 일의 답안지(맡긴 글에 나온 설비의 줄)가 선다.
 에이전트 루프 · 실행 기록 · 결과 화면은 app/utils/lab_agent.py, 랩 DB에 쿼리를 보내는 통로는 app/utils/graph.py, 랩 DB 준비는 app/utils/db.py가 한다.
 """
 import sys
@@ -52,7 +52,10 @@ def load():
 
 
 def expected_for(text, columns, rows):
-    """맡긴 글에 나온 설비(「1호기」 · 「HYD-01」 꼴)의 답안지 줄 — 설비가 하나로 정해지지 않으면 답안지 전부를 두고 그렇다고 적는다."""
+    """맡긴 글에 나온 설비(「1호기」 · 「HYD-01」 꼴)의 답안지 줄 — 설비가 하나로 정해지지 않으면 답안지 전부를 두고 그렇다고 적는다.
+    답안지는 점검 일의 것이라, 맡긴 글이 점검 · 정비 일이 아니면(예: 그래프에서 부품 찾기) 두지 않는다(None)."""
+    if '점검' not in text and '정비' not in text:
+        return None
     named = {f'HYD-{int(n):02d}' for n in re.findall(r'(\d+)\s*호기', text)} | set(re.findall(r'HYD-\d{2}', text))
     if len(named) == 1 and columns:
         asset = named.pop()
@@ -61,7 +64,7 @@ def expected_for(text, columns, rows):
 
 
 def ask(args):
-    """ask "<맡길 일>" — 맡길 일을 글 그대로 에이전트에게 준다. 결과 옆에는 점검 일의 답안지를 둔다."""
+    """ask "<맡길 일>" — 맡길 일을 글 그대로 에이전트에게 준다. 점검 · 정비 일이면 결과 옆에 점검 일의 답안지를 둔다."""
     if len(args.targets) != 1 or not args.targets[0].strip():
         raise lab_agent.Stop('ask에는 맡길 일을 따옴표로 감싼 글 하나로 줍니다(예: python run.py ask "1호기의 가장 최근 점검 두 번에서 남은 정비를 추려 줘").')
     if args.asset or args.at:

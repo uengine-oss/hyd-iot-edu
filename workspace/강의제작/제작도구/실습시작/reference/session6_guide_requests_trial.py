@@ -51,7 +51,8 @@ MCP = [('02', ('env',)), ('02', ('run', 'load')), ('02', ('run', 'tools')),
 ADD = '실전반 덧붙임'
 PATHS = {'skill': ('## 3. VS Code 1', 'skill-agent-lab', SKILL), 'mcp': ('## 5. VS Code 2', 'mcp-agent-lab', MCP)}
 PRACTICAL = {'skill': [(ADD, ('addon',)), (ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('run', 'inspect', 'HYD-01'))],
-             'mcp': [(ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '1')), (ADD, ('run', 'tools'))]}
+             'mcp': [(ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '1')), (ADD, ('run', 'tools')), (ADD, ('ask', 2, GO)),
+                     (ADD, ('run', 'ask', '3호기 커플링 탄성체를 갈 때 쓰는 부품이 무엇이고, 같은 부품을 쓰는 설비가 또 어디인지 그래프에서 찾아 줘', '--agent', 'maintenance_team'))]}
 WORK_AREAS = ('app/features/', 'app/features/skills/')     # 학생과 함께 채우는 곳(규칙 파일) — 밖에 새로 생긴 파일은 기록에 따로 적는다
 # 스킬에 이 자료의 이름이 박혔는지 — 다른 설비 기록에 그대로 쓰지 못하는 꼴(흐름 VS Code 1 6단계 「설비 이름이나 날짜는 스킬에 박지 말고」)
 BAKED = {'설비 번호': r'HYD-\d+', '날짜': r'20\d\d-\d\d-\d\d|\d{1,2}/\d{1,2}', '점검자': r'박정훈|김민수|최현우|이민정'}

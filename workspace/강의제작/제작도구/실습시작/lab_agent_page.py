@@ -175,17 +175,19 @@ def lead(traces, notes):
     gone = sum(1 for t in traces if t.get('notes'))       # 확장이 남긴 알림(쓸 수 없던 서버 같은) — 끝까지 답했어도 초록으로 두지 않는다
     if counts['relay_error'] or counts['truncated'] or counts['no_record'] or notes:
         tone, text = 'stop', '돌리다 멈춘 곳이 있어요 — 위 빨간 상자의 안내를 먼저 보세요'
+    elif gone:                # 쓸 수 없던 서버가 먼저다 — 그 탓에 생긴 형식 알림에 가려지지 않게(함께 있으면 둘 다 센다)
+        tone, text = 'warn', (f'{n}건 가운데 {gone}건은 쓸 수 없던 서버가 있는 채로 돌았어요' + (f'(도구 오류나 결과 형식 알림 {flagged}건)' if flagged else '')
+                              + ' — 아래 빨간 글을 보세요')
     elif flagged:
         tone, text = 'warn', f'{n}건 가운데 {flagged}건에 도구 오류나 결과 형식 알림이 있어요 — 아래 빨간 글을 보세요'
-    elif gone:
-        tone, text = 'warn', f'{n}건 가운데 {gone}건은 쓸 수 없던 서버가 있는 채로 돌았어요 — 아래 빨간 글을 보세요'
     elif counts['max_turns']:
         tone, text = 'warn', f'{n}건 가운데 {counts["max_turns"]}건이 걸음 한도에 닿아 답 없이 멈췄어요'
     else:
         tone, text = 'ok', (f'{n}건 모두 에이전트가 도구 요청 없이 답을 내고 끝냈어요' if n > 1 else '에이전트가 도구 요청 없이 답을 내고 끝냈어요')
     ink, bg = TONE[tone]
+    sheet = any(from_file(t) or t['alarm'].get('expected') for t in traces)      # 답안지가 없는 일(그래프에서 부품 찾기 같은)만 돌렸으면 답안지 말을 하지 않는다
     return (f'<div class="lead" style="color:{ink};background:{bg}">{e(text)}'
-            '<p>결론 옆에 미리 적어 둔 답안지를 두었어요. 글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p></div>')
+            + ('<p>결론 옆에 미리 적어 둔 답안지를 두었어요. 글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p>' if sheet else '') + '</div>')
 
 
 def answer_object(text):
