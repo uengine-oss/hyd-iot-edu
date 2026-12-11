@@ -551,12 +551,17 @@ def rows_of(relative):
             if x.strip() and not x.lstrip().startswith('#')]
     if not kept:
         return [], []
-    reader = csv.DictReader(io.StringIO('\n'.join(x for _, x in kept)))
+    # 쉼표 뒤 빈칸 다음의 큰따옴표도 감싼 값으로 읽는다(「…, "쉼표가, 든 값"」 — AI가 자주 이렇게 쓰고, 값의 앞뒤 빈칸은 어차피 떼어 읽는다)
+    reader = csv.DictReader(io.StringIO('\n'.join(x for _, x in kept)), skipinitialspace=True)
     rows = []
     for row in reader:
         line = kept[reader.line_num - 1][0]
         if None in row:
-            raise Stop(f'{relative}:{line} — 값이 열 이름보다 많습니다(쉼표가 든 값은 큰따옴표로 감쌉니다).')
+            # 넘친 값을 버리면 그 줄의 뒤 칸이 밀린 채 읽힌다 — 칸 수와 넘친 값을 대며 멈춘다(무엇 탓인지는 그 줄을 보면 안다)
+            over = row[None]
+            raise Stop(f'{relative}:{line} — 이 줄은 값이 {len(reader.fieldnames) + len(over)}칸인데 맨 윗줄의 열은 {len(reader.fieldnames)}개라 '
+                       f'값이 제 칸에 들지 않습니다(넘친 값: {" · ".join(f"「{short(v, 40)}」" for v in over)}). '
+                       '쉼표가 하나 더 들었거나, 쉼표가 든 값을 큰따옴표로 감싸지 않은 줄입니다.')
         rows.append((line, {k.strip(): (v or '').strip() for k, v in row.items()}))
     return [c.strip() for c in reader.fieldnames or []], rows
 

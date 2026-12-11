@@ -24,7 +24,8 @@
        앞서 부른 도구가 돌려준 결과를 고치지 않고 프로그램의 표준 입력으로 넘긴다(모델이 표 · 숫자를 옮겨 적지 않게). 그 도구를 이번 일에서 서로 다른 값으로
        여러 번 불렀으면(시트 둘을 읽은 것처럼) 어느 부름의 결과인지 input_match(그 부름에 넣은 값 하나)로 가려야 한다 — 가리지 않으면 고르지 않고
        부름들을 보이며 되묻는다(엉뚱한 결과로 셈하지 않게).
-    4. 다 하고 나면, 펼친 스킬 가운데 결과의 형식을 가진 마지막 스킬의 형식으로 결과를 담고 견준다(result.py가 있으면 그것으로 담는다).
+    4. 다 하고 나면, 펼친 스킬 가운데 결과의 형식을 가진 스킬의 형식으로 결과를 담고 견준다(result.py가 있으면 그것으로 담는다). 그런 스킬을 여럿 펼쳤으면
+       마지막 답의 이름과 가장 많이 겹치는 형식으로(같으면 나중에 펼친 것) — 다른 에이전트의 스킬을 참고로 펼쳤다고 결과를 그 형식으로 견주지 않는다.
 
 스킬 자리가 없거나 비었으면 이 배관은 아무것도 더하지 않는다. SKILL.md의 맨 위를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
 """
@@ -264,11 +265,30 @@ def opened(trace):
     return out
 
 
+def answer_names(trace):
+    """마지막 답이 JSON 객체면(답 전체를 감싼 울타리 하나 · 답 글 사이의 ```json 상자 하나도) 그 이름들 — 아니면 빈 집합."""
+    answer = A.unfence(trace.get('final_answer') or '')
+    for text in [answer] + [b for b in A.BOX.findall(answer) if b.strip().startswith('{')][:1]:
+        try:
+            value = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            return set(value)
+    return set()
+
+
 def result_files(trace):
-    """그 실행의 결과의 형식 · 결과 코드 — 펼친 스킬 가운데 결과의 형식을 가진 마지막 스킬의 것. 없으면 None(그러면 app/features의 것)."""
-    for name in reversed(opened(trace)):
+    """그 실행의 결과의 형식 · 결과 코드 — 펼친 스킬 가운데 결과의 형식을 가진 스킬의 것. 그런 스킬을 여럿 펼쳤으면 마지막 답의 이름과 가장 많이
+    겹치는 형식(같으면 나중에 펼친 것) — 고칠 때 남의 스킬(검토 기준 같은)을 참고로 펼쳤다고 결과를 그 스킬의 형식으로 견주지 않게. 없으면 None(그러면 app/features의 것)."""
+    found = []
+    for name in dict.fromkeys(reversed(opened(trace))):          # 나중에 펼친 것부터, 한 번씩
         folder = skills()[name]['folder']
         if (A.ROOT / folder / FORMAT_FILE).is_file():
-            code = f'{folder}/{RESULT_CODE}'
-            return f'{folder}/{FORMAT_FILE}', code if (A.ROOT / code).is_file() else None
-    return None
+            found.append(folder)
+    if not found:
+        return None
+    names = answer_names(trace) if len(found) > 1 else set()
+    folder = max(found, key=lambda f: (len(names & {k for k, _ in (A.load_format(f'{f}/{FORMAT_FILE}') or ([], []))[0]}), -found.index(f)))
+    code = f'{folder}/{RESULT_CODE}'
+    return f'{folder}/{FORMAT_FILE}', code if (A.ROOT / code).is_file() else None

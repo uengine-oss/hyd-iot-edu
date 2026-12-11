@@ -44,13 +44,13 @@ T5.FLOW = HERE.parents[1] / '구성/통합반/08회차/실습흐름.md'
 STUDENT_URL = 'http://127.0.0.1:8765/mcp'
 DECIDE, FILL = 'decide', 'fill'
 ADD = '실전반 덧붙임'
-APPROVAL = [('02', ('env',)), ('02', ('serve',)), ('02', ('run', 'tools')),
+APPROVAL = [('02', ('env',)), ('02', ('serve',)), ('02', ('run', 'load')), ('02', ('run', 'tools')),
             ('03', ('ask', 1, NEW)), ('04', ('ask', 1, GO)), ('05', ('ask', 1, GO)), ('05', ('ask', 2, GO)),
             ('06', ('ask', 1, GO)), ('06', ('run', 'tools')), ('07', ('ask', 1, GO)),
             ('08', ('run', 'ask', TASK_3)), ('08', ('run', 'pending')),
             ('09', (DECIDE,)), ('09', ('run', 'call', STUDENT_URL, 'list_requests', 'asset=HYD-03')),
             ('10', ('run', 'ask', TASK_3))]
-REVIEW = [('02', ('env',)), ('02', ('serve',)), ('02', ('run', 'tools')),
+REVIEW = [('02', ('env',)), ('02', ('serve',)), ('02', ('run', 'load')), ('02', ('run', 'tools')),
           ('03', ('ask', 1, NEW)), ('04', ('run', 'eval')),
           ('05', ('ask', 1, GO)), ('06', ('ask', 1, GO)),
           ('07', ('ask', 1, GO)), ('07', ('run', 'tools', '--agent', 'reviewer')),

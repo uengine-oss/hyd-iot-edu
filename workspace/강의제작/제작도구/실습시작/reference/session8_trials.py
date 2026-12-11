@@ -7,7 +7,8 @@
 가짜 중계: 작성자(「N호기 남은 정비…」) · 고침(「짚인 자리:」) · 검토자(「작성자 에이전트가 맡은 일:」)를 글로 가려 답한다. 작성자는 점검 스킬 → 점검 기록 →
 정비 요청을 읽고, 정비 요청 도구가 돌려준 걸린 요청을 빼고 강사 답안지(data_session8.REQUEST_ANSWER)의 「걸어야 함」 줄을 초안으로 부른다.
 mode='mistake'면 일부러 틀린 초안(이미 걸린 일 · 기록에 없는 담당 · 점검 때 다시 재는 일)을 섞고, 고침 글을 받으면 짚인 자리대로 고친다(걸린 일 · 점검 때 하는 일은 빼고,
-담당은 비우고, 표의 정비 시간 · 부품은 채운다). 검토자는 기록에 없는 담당과 점검 때 하는 일을 짚는다.
+담당은 비우고, 표의 정비 시간 · 부품은 채운다). 고칠 때는 점검 스킬과 검토 스킬을 함께 펼쳐 본다(리허설 ④ 12-12에서 실제 작성자가 그랬다 — 결과는 점검 스킬의 형식이다).
+검토자는 기록에 없는 담당과 점검 때 하는 일을 짚는다.
 정비 요청 서버는 시험 사본에서만 빈 포트로 옮겨 띄우고(학생 ZIP은 8765 그대로) 끝에 끈 뒤 그 포트가 닫혔는지 본다.
 결과: <out>/결과.json. 띄운 정비 요청 서버 · 가짜 중계는 끝에 끈다. 랩 DB는 쓰지 않는다(이 시험의 일은 그래프를 읽지 않는다).
 """
@@ -94,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
         if said.startswith('작성자 에이전트가 맡은 일:'):
             return self.review(said, step, tools, len(messages))
         if '짚인 자리:' in said:
-            return self.fix(said, made, tools, len(messages))
+            return self.fix(said, made, step, tools, len(messages))
         m = re.search(r'(\d+)\s*호기', said)
         if m and '정비' in said:
             return self.write(f'HYD-{int(m.group(1)):02d}', after, made, step, tools, len(messages))
@@ -119,7 +120,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(('create_request', drafts[done]), None, n)
         return self.reply(None, json.dumps(final(asset, drafts), ensure_ascii=False), n)
 
-    def fix(self, said, made, tools, n):
+    def fix(self, said, made, step, tools, n):
+        reads = [('open_skill', {'name': x}) for x in ('inspection-followup', 'draft-review')] if 'open_skill' in tools else []
+        if step < len(reads):
+            return self.reply(reads[step], None, n)
         drafts = [json.loads(x) for x in re.findall(r'^초안 \d+ — create_request: (\{.*\})$', said.split('짚인 자리:')[0], re.M)]
         found = [json.loads(x) for x in re.findall(r'^- \([^)]*\) (\{.*\})$', said.split('짚인 자리:')[1], re.M)]
         keep = []
@@ -607,6 +611,14 @@ def review_trials(c, built, out, relay, port):
           and relay.count - calls == sum(t['totals']['model_calls'] for t in traces), [t and t['run'] for t in traces])
         code, text = lab(ref, 'pending')
         c('[15] pending — 고친 곳(빈 칸 표시)', code == 0 and '고친 곳: assignee 박정훈 → (빈 칸)' in text, text[-600:])
+        c('[15] pending · 승인 화면 — 잇기를 거친 초안은 짚은 자리 · 고친 곳이 없어도 「없음」으로 보임(코일 초안: 고친 곳 없음)', code == 0
+          and text.count('잇기: 짚을 것 없음') == 2 and text.count('남은 짚은 자리: 없음') == 2 and text.count('고친 곳: 없음') == 1
+          and '고친 곳 없음' in (ref / 'output/approvals.html').read_text(encoding='utf-8'), text[-900:])
+        result = (traces[2] or {}).get('result') or {}
+        c('[15] 고침에서 작성자가 검토 스킬까지 펼쳐도 결과는 점검 스킬의 형식으로 견줌(형식에 없는 이름 · 빠진 칸 알림 없음)',
+          result.get('format_file', '').endswith('inspection-followup/result_fields.json') and not result.get('problems')
+          and [r['arguments'].get('name') for s in traces[2]['steps'] for r in s.get('tool_runs', []) if r['tool'] == 'open_skill'] == ['inspection-followup', 'draft-review'],
+          (result.get('format_file'), result.get('problems')))
 
         relay.reviewer = 'broken'
         code, text = lab(ref, 'ask', B.TASK_3)
@@ -676,12 +688,17 @@ def review_trials(c, built, out, relay, port):
             ('「걸기」 칸에 읽지 못하는 값', skeep.replace(',걸어야 함,HYD-02,', ',건다,HYD-02,', 1), '「걸기」 칸의 「건다」을 읽지 못했습니다'),
             ('「걸기」 열 없음', skeep.replace(',걸기,', ',판단,', 1), '「걸기」 열이 없습니다'),
             ('초안의 칸과 같은 열 없음', re.sub(r'^설비,맡길 글,할 일,걸기,.*$', '설비,맡길 글,할 일,걸기,설비코드,일,담당,기한,근거,까닭', skeep, flags=re.M), '대 볼 것이 없습니다'),
+            ('걸지 않음 줄에 쉼표 하나 더(뒤 칸이 밀림)', skeep.replace(',걸지 않음,', ',걸지 않음,,', 1), f'{B.EXPECTED}:3 — 이 줄은 값이 11칸인데 맨 윗줄의 열은 10개'),
             ('한 과제의 맡길 글이 줄마다 다름', skeep.replace('2호기 남은 정비를 정리하고', '2호기 정비를 정리하고', 1).replace('"3호기 남은 정비를 정리하고, 필요한 정비 요청을 걸어 줘",전환', '"3호기 정비를 걸어 줘",전환', 1),
              '앞 줄과 다릅니다'),
         ]:
             sheet.write_text(broken, encoding='utf-8')
             code, text = lab(ref, 'eval', '--repeats', '1')
             c(f'[18] 답안지 — {label}: 그 줄 · 열을 대며 멈춤', code != 0 and expect in text, text[-300:])
+        spaced = skeep.replace(',"', ', "')
+        sheet.write_text(spaced, encoding='utf-8')
+        code, text = lab(ref, 'eval', 'HYD-03', '--repeats', '1')
+        c('[18] 답안지 — 쉼표 뒤 빈칸 다음 큰따옴표(「…, "쉼표가, 든 값"」)도 감싼 값으로 읽어 채점이 돈다', spaced != skeep and code == 0 and 'HYD-03: 1번 가운데' in text, text[-400:])
         sheet.write_text(skeep, encoding='utf-8')
         code, text = lab(ref, 'eval', 'HYD-09')
         c('[18] 답안지에 없는 과제 — 멈추고 과제를 댐', code != 0 and '답안지' in text and 'HYD-01' in text, text[-300:])
@@ -705,14 +722,15 @@ def review_trials(c, built, out, relay, port):
         (folder / '.env').unlink(missing_ok=True)
 
 
-def grading_trials(c):
-    """채점의 같은 값 규칙(lab_eval.same · grade)과 승인 대기의 「같은 일로 보이는 초안」(lab_approval.alike) — 랩 밖에서 함수만."""
+def grading_trials(c, built, out):
+    """채점의 같은 값 규칙(lab_eval.same · grade)과 승인 대기의 「같은 일로 보이는 초안」(lab_approval.alike) — 학생 ZIP에 든 배관(app/utils)의 함수만 부른다."""
+    lab_utils = unpack(built, B.LABS['review']['name'], out / 'g-lab') / 'app/utils'
     import importlib.util
     import types
     sys.modules.setdefault('app', types.ModuleType('app'))
     sys.modules.setdefault('app.utils', types.ModuleType('app.utils'))
-    for mod, file in (('lab_agent', 'lab_agent.py'), ('approval', 'lab_approval.py'), ('chain', 'lab_chain.py'), ('evaluate', 'lab_eval.py')):
-        spec = importlib.util.spec_from_file_location(f'app.utils.{mod}', HERE.parent / file)
+    for mod in ('lab_agent', 'approval', 'chain', 'evaluate'):
+        spec = importlib.util.spec_from_file_location(f'app.utils.{mod}', lab_utils / f'{mod}.py')
         m = importlib.util.module_from_spec(spec)
         sys.modules[f'app.utils.{mod}'] = m
         setattr(sys.modules['app.utils'], mod, m)
@@ -738,6 +756,10 @@ def grading_trials(c):
       r1['matched'] and r2['matched'] and [p['줄'] for p in r1['pairs']] == ['전환 밸브 솔레노이드 코일 교체', '어큐뮬레이터 질소 보충'] and not r3['matched']
       and len(r3['missing']) == 1 and r3['extra'] and r3['extra'][0]['나오지 않아야 할 줄'] is not None and '이미 걸림' in ' '.join(r3['problems'])
       and not r4['matched'] and any('사람이 채움' in n for n in r4['notes']), (r3['problems'], r4['notes']))
+    r5 = E.grade(good + [{'arguments': dict(good[0]['arguments'])}], rows, fields, decide, fill, skip=(D.TASK_COLUMN,))
+    c('[20] grade — 같은 일의 초안이 한 번 더 올라오면 틀림이고, 그 초안이 어느 초안과 같은 일인지 알림',
+      not r5['matched'] and len(r5['extra']) == 1 and {r5['extra'][0]['초안'], r5['extra'][0].get('같은 일의 초안')} == {1, len(good) + 1}
+      and any('같은 일로 보입니다' in x for x in r5['problems']), r5['problems'])
     a = {'asset': 'HYD-03', 'task': '어큐뮬레이터 질소 보충', 'assignee': '', 'due': '2026-12-10', 'source': 'HYD-03_2026-11-12.md:20'}
     c('[20] 같은 일로 보이는 초안 — 근거만 다르면 같은 일, 할 일이 다르면 다른 일', P.alike(a, a | {'source': 'HYD-03_2026-10-15.md:3'})
       and not P.alike(a, a | {'task': '전환 밸브 솔레노이드 코일 교체', 'source': 'HYD-03_2026-11-12.md:19'}), '')
@@ -762,7 +784,7 @@ def main():
     relay = Relay()
     threading.Thread(target=relay.serve_forever, daemon=True).start()
     try:
-        grading_trials(c)
+        grading_trials(c, args.review.resolve(), out)
         approval_trials(c, args.approval.resolve(), out, relay, relay.server_address[1])
         review_trials(c, args.review.resolve(), out, relay, relay.server_address[1])
     finally:

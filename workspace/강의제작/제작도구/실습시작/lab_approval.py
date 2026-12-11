@@ -738,11 +738,17 @@ def show_pending():
             A.say(f'  {v["name"]}: ' + lines[0])
             for line in lines[1:]:
                 A.say('      ' + line)
-        chain = e.get('chain') or {}
-        for f in chain.get('remaining', []):
-            A.say(f'  남은 짚은 자리({f.get("by", "")}): ' + short(finding_text(f), 200))
-        for c in chain.get('changes', []):
-            A.say(f'  고친 곳: {c["칸"]} {short(c["고치기 전"], 40) if not blank(c["고치기 전"]) else "(빈 칸)"} → {short(c["고친 뒤"], 40) if not blank(c["고친 뒤"]) else "(빈 칸)"}')
+        chain = e.get('chain')
+        if chain:                                    # 잇기를 거친 초안은 짚은 자리 · 고친 곳이 없어도 없다고 보인다(줄이 빠지면 잇기를 거쳤는지 알 수 없다)
+            A.say(f'  잇기: {chain.get("stopped", "")}')
+            for f in chain.get('remaining', []):
+                A.say(f'  남은 짚은 자리({f.get("by", "")}): ' + short(finding_text(f), 200))
+            if not chain.get('remaining'):
+                A.say('  남은 짚은 자리: 없음')
+            for c in chain.get('changes', []):
+                A.say(f'  고친 곳: {c["칸"]} {short(c["고치기 전"], 40) if not blank(c["고치기 전"]) else "(빈 칸)"} → {short(c["고친 뒤"], 40) if not blank(c["고친 뒤"]) else "(빈 칸)"}')
+            if not chain.get('changes'):
+                A.say('  고친 곳: 없음')
         if e.get('same_waiting'):
             A.say(f'  같은 일로 보이는 초안이 이미 대기 중: {", ".join(f"{n}번" for n in e["same_waiting"])} — 둘 다 승인하면 같은 요청이 두 번 걸린다')
         if e.get('decisions'):
@@ -815,6 +821,8 @@ def chain_html(chain):
         out += '<p class="label">고친 곳</p><ul class="vals">' + ''.join(
             f'<li><b>{e_(c["칸"])}</b> {"(빈 칸)" if blank(c["고치기 전"]) else e_(c["고치기 전"])} → {"(빈 칸)" if blank(c["고친 뒤"]) else e_(c["고친 뒤"])}'
             + (f' <span class="note">({e_(c.get("round", ""))}번째 고침)</span>' if c.get('round') else '') + '</li>' for c in changes) + '</ul>'
+    else:
+        out += '<p class="note">고친 곳 없음</p>'
     if chain.get('record'):
         out += f'<p class="note">잇기 기록 {e_(chain["record"])}</p>'
     return out

@@ -21,8 +21,9 @@ run.py가 넘긴다(답안지의 자리와, 그 답안지에서 읽을 열 이�
     띄어 쓴 데가 없는 값     (날짜 · 코드 · 이름 같은) 앞뒤 공백 · 대소문자만 빼고 글자가 같아야 같다
     띄어 쓴 글              띄어쓰기 · 문장 부호를 뺀 뒤 초안이 답안지 글을 품어야 같다(덧붙인 말은 괜찮고, 줄여 쓴 글은 다르다)
 한 번이 「맞음」이려면: 나와야 할 줄마다 그 줄과 맞는 초안이 하나씩 있고(빠진 초안 없음), 대 본 칸이 모두 같고, 남는 초안이 없어야 한다.
-    초안과 줄은 같은 칸이 가장 많은 짝부터 맺는다(대 보는 칸의 절반 넘게 같아야 짝이다). 짝이 없는 초안은 나오지 않아야 할 초안이고, 나오지 않아야 할 줄의
-    글과 같으면 그 줄의 까닭을 함께 보인다. 맞음이어도 어느 초안이 어느 줄과 짝지어졌는지를 보인다.
+    초안과 줄은 같은 칸이 가장 많은 짝부터 맺는다(대 보는 칸의 절반 넘게 같아야 짝이다). 짝이 없는 초안은 나오지 않아야 할 초안이고, 다른 초안과 같은 일로
+    보이면(승인 대기의 「같은 일로 보이는 초안」과 같은 잣대) 그 초안 번호를, 나오지 않아야 할 줄의 글과 같으면 그 줄의 까닭을 함께 보인다.
+    맞음이어도 어느 초안이 어느 줄과 짝지어졌는지를 보인다.
 
 쓰는 파일
     output/eval/<때>.json     채점 한 번 — 그때의 설정(승인이 필요한 도구 · 잇기) · 과제마다 회차별 초안 · 짝 · 맞음 여부 · 다른 곳 · 걸린 초 · LLM 부른 횟수 · 실행 기록 이름
@@ -118,8 +119,12 @@ def grade(drafts, rows, fields, decide, fill, skip=()):
         values = [v for v in d['arguments'].values() if not approval.blank(v)]
         why = next((r for r in dont for k, c in r.items() if k not in (*skip, first_key(r)) and c and len(norm(c)) >= 4
                     and any(same(c, v, fill) or same(v, c, fill) for v in values)), None)
-        extra.append({'초안': i + 1, '값': d['arguments'], '나오지 않아야 할 줄': why})
-        problems.append(f'나오지 않아야 할 초안 {i + 1}: {approval.draft_text(d["arguments"])}' + (f' — 답안지 「{label(why, skip)}」: {why_text(why, skip)}' if why else ''))
+        # 같은 일의 초안이 한 번 더 올라온 것이면 그렇다고 — 답안지 줄을 뒤지기 전에 어디서 생긴 초안인지가 먼저 보이게(승인 대기의 「같은 일로 보이는 초안」과 같은 잣대)
+        twin = next((j + 1 for j, o in enumerate(drafts) if j != i and approval.alike(d['arguments'], o['arguments'])), None)
+        extra.append({'초안': i + 1, '값': d['arguments'], '나오지 않아야 할 줄': why, '같은 일의 초안': twin})
+        problems.append(f'나오지 않아야 할 초안 {i + 1}: {approval.draft_text(d["arguments"])}'
+                        + (f' — 초안 {twin}{A.josa(twin, "과와")} 같은 일로 보입니다(같은 일이 한 번 더 올라옴)' if twin else '')
+                        + (f' — 답안지 「{label(why, skip)}」: {why_text(why, skip)}' if why else ''))
     return {'matched': not (wrong or missing or extra), 'pairs': shown, 'missing': missing, 'extra': extra, 'wrong': wrong,
             'problems': problems, 'notes': list(dict.fromkeys(notes)), 'compared': compared}
 

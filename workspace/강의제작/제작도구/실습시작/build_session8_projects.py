@@ -63,8 +63,11 @@ EXPECTED = 'app/features/' + D.REQUEST_EXPECTED_FILE
 TASK_3 = D.task_message('HYD-03')         # VS Code 1 8단계 · VS Code 2 8단계에서 맡기는 글
 TASK_2 = D.task_message('HYD-02')         # 실전반 VS Code 1 덧붙임에서 맡기는 글
 
-APPROVAL_RULES = DB_RULE + '\n' + model_rule('`python run.py agent` · `python run.py ask`')
-REVIEW_RULES = DB_RULE + '\n' + model_rule('`python run.py agent` · `python run.py ask` · `python run.py eval`')
+# 이 랩의 자료 절반(점검 기록 · 정비 요청)은 랩 폴더 밖 옆 폴더에 있다 — 공통 규칙의 「랩 구조」 줄은 랩 폴더 안만 말해, ③(2026-12-12, review 03)에서 Codex가
+# 「작업 폴더에는 정비 시스템의 점검 기록과 요청 목록이 없다」며 답안지를 넓히지 않고 되물었다(앞 ③ · 리허설에서는 스스로 찾음).
+SYSTEM_RULE = f'- 회사의 정비 시스템(점검 기록 `inspections/` · 정비 요청 표 · 정비 요청 서버)은 랩 폴더 옆 `../{SYSTEM}/`에 있다. 그 폴더는 읽기만 한다.'
+APPROVAL_RULES = SYSTEM_RULE + '\n' + DB_RULE + '\n' + model_rule('`python run.py agent` · `python run.py ask`')
+REVIEW_RULES = SYSTEM_RULE + '\n' + DB_RULE + '\n' + model_rule('`python run.py agent` · `python run.py ask` · `python run.py eval`')
 
 # ───────────── VS Code 1 강사 판 — 6회차 강사 판에서 바꾸는 곳 ─────────────
 STEP8_TAIL = ' 정비 요청을 새로 걸지는 않는다.'         # 6회차 점검 스킬 8단계의 끝 — 8회차에서는 9단계가 정비 요청 초안을 올린다
