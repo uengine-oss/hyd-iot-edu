@@ -901,6 +901,8 @@ def main(argv):
 
 
 if __name__ == '__main__':
+    for _stream in (sys.stdout, sys.stderr):
+        _stream.reconfigure(encoding='utf-8')     # 이 파일을 직접 실행할 때도 출력은 UTF-8 — 한국어 Windows에서 AI가 대신 실행하면 cp949로 써서 「—」 같은 글자에서 멈춘다
     try:
         sys.exit(main(sys.argv[1:]))
     except (OSError, ValueError, KeyError, RuntimeError) as e:

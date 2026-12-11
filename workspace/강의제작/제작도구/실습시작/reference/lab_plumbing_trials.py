@@ -9,6 +9,7 @@
   12   call의 @<파일>(이름 없이) — 넣을 값 전체를 파일에서, _ 메모 칸은 넘기지 않고 이름=값이 덮는다 · 목록 칸에 값 하나를 주면 그 하나만 든 목록으로 · 서버 없이 call만 치면 이 설정의 서버 이름을 알림(lab_mcp)
   13   걸음 한도에 닿으면 고칠 자리(설정 파일의 max_turns)를 알림 · 답안지가 없는 대화의 결과 화면 제목은 「결론」(lab_agent · lab_agent_page)
   14   로그인 서버가 범위 모자람(403 insufficient scopes)으로 받지 않으면 영어 그대로가 아니라 「로그인 범위에 이 서버의 범위가 없습니다 — 다시 로그인」(lab_mcp)
+  16   2~4회차 랩에 따로 드는 lab_llm · lab_cypher를 직접 실행해도(UTF-8 모드 꺼짐 · 파이프) 출력이 UTF-8이라 「—」에서 멈추지 않는다
   15   학교 · 회사망 프록시(HTTP_PROXY, NO_PROXY 없음) — 이 PC 안(127.0.0.1 · localhost)으로 가는 요청(LLM 중계 · MCP 서버 · 랩 DB)은 프록시를 거치지 않고, 바깥 주소는
        프록시를 거친다. 가짜 프록시가 받은 요청으로 잰다(lab_agent · lab_mcp는 명령으로, 2~4회차 랩에 따로 드는 lab_db · lab_cypher · lab_llm은 open_url을 직접)
 그다음 6~10의 고침을 하나씩 일부러 되돌린 사본(MUTANTS)으로 같은 차례를 돌려, 노린 칸이 실패하는지(잡히는지) 본다.
@@ -475,6 +476,17 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
             server.shutdown()
             server.server_close()
 
+    # 16. 2~4회차 랩에 따로 드는 연결 파일을 직접 실행해도(학생 조건 — UTF-8 모드 꺼짐 · Codex가 파이프로 받음) 출력이 UTF-8이라 「—」에서 멈추지 않는다
+    plain_env = {k: v for k, v in os.environ.items() if k not in ('PYTHONUTF8', 'PYTHONIOENCODING')}
+    for name, args in (('lab_llm.py', ['--paste', 'abc']), ('lab_cypher.py', [])):
+        done = subprocess.run([sys.executable, name, *args], cwd=typo, capture_output=True, env=plain_env, timeout=60)
+        try:
+            said = done.stdout.decode('utf-8')
+        except UnicodeDecodeError:
+            said = None
+        check(f'16 {name}을 학생 조건(UTF-8 모드 꺼짐 · 파이프)으로 직접 실행 — 인코딩 오류 없이 UTF-8로 「—」까지 씀',
+              said is not None and '—' in said and b'UnicodeEncodeError' not in done.stderr, (done.returncode, done.stderr.decode('utf-8', 'replace')[-300:]))
+
     # 5. 키 가리기 — 키 꼴(sk-…)은 가리고, 실행 이름(ask-1f2e3d4c)의 「sk-」는 그대로 둔다
     probe = ('import json,sys\nsys.path.insert(0,".")\nfrom app.utils import lab_agent as A\n'
              'print(json.dumps([A.hide(x) for x in ["output/trace/ask-1f2e3d4c.json", "키 sk-ant-fake-abcdEFGH", "LLM_API_KEY=sk-fake-test1234", '
@@ -528,6 +540,8 @@ MUTANTS = [
     *[(f'{name} — 이 PC 안도 프록시로', name, "        local = host == 'localhost' or host.endswith('.localhost') or ipaddress.ip_address(host).is_loopback",
        '        local = False', target) for name, target in (('lab_agent.py', '15 프록시가 있어도 이 PC의 MCP'), ('lab_db.py', '15 lab_db.py'),
                                                        ('lab_cypher.py', '15 lab_cypher.py'), ('lab_llm.py', '15 lab_llm.py'))],
+    *[(f'{name} — 직접 실행할 때 출력을 UTF-8로 바꾸지 않기', name, "_stream.reconfigure(encoding='utf-8')     # 이 파일을 직접", "pass     # 이 파일을 직접", f'16 {name}')
+      for name in ('lab_llm.py', 'lab_cypher.py')],
     ('범위 모자람(403)을 영어 그대로', 'lab_mcp.py', "                if exc.code == 403 and service and 'scope' in said.lower():", "                if False:", '14 '),
 ]
 
