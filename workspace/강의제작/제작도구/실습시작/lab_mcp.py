@@ -1,4 +1,4 @@
-"""MCP 서버 잇기 — 에이전트가 MCP 서버에 이어, 서버가 내놓는 도구를 자기 도구처럼 쓰게 하는 배관(미리 만들어 둔 코드, 고치지 않는다).
+"""MCP 서버 잇기 — 에이전트가 MCP 서버에 이어, 서버가 내놓는 도구를 자기 도구처럼 쓰게 하는 코드(미리 만들어 둔 것, 고치지 않는다).
 run.py가 lab_agent.main(extensions=[skills, mcp_client])로 넘긴다. 파이썬 3.13 이상 표준 라이브러리만 쓴다.
 
 MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한 가지 방식으로 쓰게 하는 공개 표준이다. 서버는 자기 도구의 목록(이름 · 설명 · 넣을 값)을
@@ -15,7 +15,7 @@ MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한
     disabled_tools     (있으면) 이 서버의 도구 가운데 목록에서 뺄 것.
                        두 목록에 서버가 내놓지 않는 이름(오타 같은)이 있으면 그 설정 파일:줄을 대며 멈춘다 — 조용히 빠지면 왜 도구가 없는지 모른다.
     auth               (url 서버만, 있으면) 로그인해 쓰는 서버의 서비스 이름 — 요청마다 그 계정의 토큰을 「Authorization: Bearer …」로 싣는다.
-                       토큰은 로그인 배관(app/utils/oauth.py의 token(서비스, refresh))에서 받고, 아직 로그인하지 않았으면 「먼저 python run.py login <서비스>」로 멈춘다.
+                       토큰은 로그인 코드(app/utils/oauth.py의 token(서비스, refresh))에서 받고, 아직 로그인하지 않았으면 「먼저 python run.py login <서비스>」로 멈춘다.
                        서버가 401로 답하면 토큰을 한 번 새로 받아 다시 보낸다.
     서버 이름은 영문 · 숫자 · 하이픈 · 밑줄로 짓는다. 도구 목록 · 실행 기록 · 결과 화면에는 도구마다 어느 서버에서 왔는지가 함께 남는다.
 
@@ -106,7 +106,7 @@ class Server:
         result = self.request('initialize', {'protocolVersion': PROTOCOL, 'capabilities': {}, 'clientInfo': CLIENT}, START_TIMEOUT_S)
         self.version = result.get('protocolVersion')
         if self.version not in SUPPORTED:
-            raise McpError(f'서버가 이 배관이 모르는 판({self.version})으로 답했습니다 — 아는 판: {", ".join(SUPPORTED)}')
+            raise McpError(f'서버가 이 연결 코드가 모르는 판({self.version})으로 답했습니다 — 아는 판: {", ".join(SUPPORTED)}')
         self.info = result.get('serverInfo') or {}
         self.notify('notifications/initialized')
         tools, cursor = [], None
@@ -259,14 +259,14 @@ class Server:
 
 
 def login_token(service, refresh=False):
-    """로그인한 계정의 토큰 — 로그인 배관 app/utils/oauth.py의 token(서비스, refresh)에서 받는다(refresh=True는 401 뒤 새로 받기). 아직 로그인하지 않았으면 멈춘다.
+    """로그인한 계정의 토큰 — 로그인 코드 app/utils/oauth.py의 token(서비스, refresh)에서 받는다(refresh=True는 401 뒤 새로 받기). 아직 로그인하지 않았으면 멈춘다.
     토큰은 요청 머리에만 싣고 화면 · 터미널 · 기록에 쓰지 않는다."""
     try:
         from app.utils import oauth
     except ModuleNotFoundError as exc:
         if exc.name != 'app.utils.oauth':
             raise
-        raise A.Stop(f'로그인해 쓰는 서버(auth: {service})는 로그인 배관 app/utils/oauth.py가 있어야 잇습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
+        raise A.Stop(f'로그인해 쓰는 서버(auth: {service})는 로그인 코드 app/utils/oauth.py가 있어야 잇습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
     value = oauth.token(service, refresh=refresh)
     if not value:
         title = service_title(service)
@@ -275,7 +275,7 @@ def login_token(service, refresh=False):
 
 
 def service_title(service):
-    """로그인 배관이 아는 서비스의 이름(노션 · 구글) — 모르면 서비스 이름 그대로."""
+    """로그인 코드가 아는 서비스의 이름(노션 · 구글) — 모르면 서비스 이름 그대로."""
     try:
         from app.utils import oauth
     except ModuleNotFoundError:
@@ -365,7 +365,7 @@ def label(name, server):
 
 
 def schema(tool):
-    """서버의 넣을 값 꼴(inputSchema) → 모델에게 보내는 도구 설명의 parameters. 배관의 넣을 값 검사가 읽는 properties · required를 갖춘다."""
+    """서버의 넣을 값 꼴(inputSchema) → 모델에게 보내는 도구 설명의 parameters. 에이전트 실행 코드의 넣을 값 검사가 읽는 properties · required를 갖춘다."""
     s = dict(tool.get('inputSchema') or {})
     s.setdefault('type', 'object')
     s['properties'] = s.get('properties') or {}
@@ -440,7 +440,7 @@ def start(args, agent):
     except A.Stop:                                   # 로그인하지 않은 서버에서 멈출 때 — 앞서 띄운 서버를 끄고 멈춘다
         finish()
         raise
-    for _, text, ok in _STATE:                       # 이은 서버는 여기서, 닿지 못한 서버는 배관이 notes()로 알린다
+    for _, text, ok in _STATE:                       # 이은 서버는 여기서, 닿지 못한 서버는 이 코드가 notes()로 알린다
         if ok:
             A.say(text)
 

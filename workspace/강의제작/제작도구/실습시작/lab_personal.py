@@ -1,4 +1,4 @@
-"""내 계정 실습 도우미 — 에이전트가 내 노션 · 구글에서 일하는 랩(7회차)에 더하는 배관(미리 만들어 둔 코드, 고치지 않는다). 랩에서는 app/utils/personal.py.
+"""내 계정 실습 도우미 — 에이전트가 내 노션 · 구글에서 일하는 랩(7회차)에 더하는 코드(미리 만들어 둔 것, 고치지 않는다). 랩에서는 app/utils/personal.py.
 파이썬 3.13 이상 표준 라이브러리만 쓴다. run.py가 lab_agent.main(extensions=[…, personal])로 넘기고, 그 랩에서 쓸 명령과 설정을 이 모듈의 이름에 정해 준다:
 
     personal.COMMANDS = personal.commands('check', 'setup', 'upload')   그 랩의 명령(아래)
@@ -100,7 +100,7 @@ def command_check(args):
     try:
         from app.utils import oauth
     except ModuleNotFoundError:
-        raise A.Stop('로그인 배관 app/utils/oauth.py가 없습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
+        raise A.Stop('로그인 코드 app/utils/oauth.py가 없습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
     env = A.settings_env()
     titles = ' · '.join((oauth.SERVICES.get(s) or {}).get('title', s) for s in services)
     _line(bool(env['LLM_API_KEY']), 'LLM 키(.env의 LLM_API_KEY — 값은 찍지 않습니다)',

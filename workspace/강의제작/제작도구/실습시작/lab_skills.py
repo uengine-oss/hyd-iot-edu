@@ -1,4 +1,4 @@
-"""스킬 자리 — 에이전트가 일하는 방법을 스킬로 꺼내 쓰게 하는 배관(미리 만들어 둔 코드, 고치지 않는다). run.py가 lab_agent.main(extensions=[skills])로 넘긴다.
+"""스킬 자리 — 에이전트가 일하는 방법을 스킬로 꺼내 쓰게 하는 코드(미리 만들어 둔 것, 고치지 않는다). run.py가 lab_agent.main(extensions=[skills])로 넘긴다.
 
 스킬은 한 가지 일을 하는 방법을 적어 둔 폴더 하나다. 이 랩의 스킬 자리는 app/features/skills/(사용자와 함께 채우는 app/features 안)이고, 이 랩의 에이전트가
 여럿이면(run.py의 agents) 모두 같은 자리를 읽는다. 폴더 하나에 스킬 하나:
@@ -27,7 +27,7 @@
     4. 다 하고 나면, 펼친 스킬 가운데 결과의 형식을 가진 스킬의 형식으로 결과를 담고 견준다(result.py가 있으면 그것으로 담는다). 그런 스킬을 여럿 펼쳤으면
        마지막 답의 이름과 가장 많이 겹치는 형식으로(같으면 나중에 펼친 것) — 다른 에이전트의 스킬을 참고로 펼쳤다고 결과를 그 형식으로 견주지 않는다.
 
-스킬 자리가 없거나 비었으면 이 배관은 아무것도 더하지 않는다. SKILL.md의 맨 위를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
+스킬 자리가 없거나 비었으면 이 코드는 아무것도 더하지 않는다. SKILL.md의 맨 위를 읽을 수 없으면 그 파일:줄과 까닭으로 멈춘다.
 """
 from pathlib import Path
 import json
@@ -41,7 +41,7 @@ FOLDER = 'app/features/skills'
 SKILL_FILE = 'SKILL.md'
 FORMAT_FILE = 'result_fields.json'
 RESULT_CODE = 'result.py'
-HARNESS_FILES = (SKILL_FILE, FORMAT_FILE, RESULT_CODE)        # 배관이 읽는 파일 — 딸린 파일 목록에 넣지 않는다
+HARNESS_FILES = (SKILL_FILE, FORMAT_FILE, RESULT_CODE)        # 이 코드가 읽는 파일 — 딸린 파일 목록에 넣지 않는다
 NAME_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 ORIGIN = '스킬 자리'
 SCRIPT_TIMEOUT_S = 60
@@ -167,7 +167,7 @@ def open_skill(name: str, file: str | None = None) -> str:
         return f'[없는 스킬] 「{name}」라는 스킬은 없습니다. 있는 스킬: {", ".join(found) or "없음"}.'
     s = found[name]
     if file:
-        # 스킬 폴더 안에 실제로 있는 파일은 무엇이든 읽어 준다 — 결과의 형식(result_fields.json)처럼 배관이 함께 읽는 파일도 모델이 이름을 보고 찾으면 그대로 준다
+        # 스킬 폴더 안에 실제로 있는 파일은 무엇이든 읽어 준다 — 결과의 형식(result_fields.json)처럼 이 코드가 함께 읽는 파일도 모델이 이름을 보고 찾으면 그대로 준다
         target = (A.ROOT / s['folder'] / file).resolve()
         if not target.is_relative_to((A.ROOT / s['folder']).resolve()) or not target.is_file():
             return f'[없는 파일] 스킬 {name} 폴더에 「{file}」 파일이 없습니다. 딸린 파일: {", ".join(s["files"]) or "없음"}.'

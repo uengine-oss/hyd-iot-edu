@@ -1,5 +1,5 @@
 """로그인 도우미 — 에이전트가 내 계정으로 원격 MCP 서버(노션 등)에 닿도록, 브라우저 로그인(OAuth)으로 받은 토큰을 이 PC의 내 계정 폴더에 두고
-필요할 때 건네는 배관(미리 만들어 둔 코드, 고치지 않는다). 랩에서는 app/utils/oauth.py. 파이썬 3.13 이상 표준 라이브러리만 쓴다.
+필요할 때 건네는 코드(미리 만들어 둔 것, 고치지 않는다). 랩에서는 app/utils/oauth.py. 파이썬 3.13 이상 표준 라이브러리만 쓴다.
 
 붙이는 법 — run.py가 lab_agent.main(extensions=[…, oauth])로 넘기면 명령 둘이 생긴다(lab_agent 머리 설명 「확장」):
     python run.py login                 로그인할 수 있는 서비스와 지금 로그인돼 있는지를 띄운다
@@ -35,7 +35,7 @@
      openid-configuration)를 받아 issuer가 같은지, PKCE S256을 받는지 본다. 하나라도 어긋나면 브라우저를 띄우기 전에 멈춘다.
   2. 클라이언트: 미리 받은 클라이언트(.env)가 있으면 그것, 없으면 이 PC에 둔 등록(같은 인증 서버의 것), 그것도 없으면 등록 칸(registration_endpoint)에
      한 번 등록하고 둔다. 다시 등록하지 않는다 — 노션은 다시 등록하면 옛 허가가 고아가 된다. (명세가 앞세우는 클라이언트 ID 메타데이터 문서 방식은
-     클라이언트가 HTTPS 주소에 문서를 올려 두어야 해, 학생 PC 하나로 도는 이 배관은 쓰지 않는다.)
+     클라이언트가 HTTPS 주소에 문서를 올려 두어야 해, 학생 PC 하나로 도는 이 코드는 쓰지 않는다.)
   3. 허가: PKCE(S256) · state · resource · 범위를 실은 동의 화면 주소를 브라우저로 열고, 127.0.0.1 루프백에서 돌아오는 응답을 WAIT_S초 기다린다.
      돌아온 응답은 iss(인증 서버가 늘 붙인다고 알렸거나 붙였으면) → state → error → code 차례로 본다. 어긋나면 그 코드는 쓰지 않고 멈춘다.
   4. 토큰: 코드 · code_verifier · resource를 보내 접근 토큰(과 리프레시 토큰)을 받아 둔다.
@@ -423,7 +423,7 @@ def _client(service, conf, found):
         raise LoginError(f'{title}에 이 프로그램을 등록하지 못했습니다({_oauth_error(status, value)[1]}) — 잠시 뒤 {_again(service)}을 다시 합니다.')
     method = value.get('token_endpoint_auth_method') or 'none'
     if method not in AUTH_METHODS:
-        raise LoginError(f'{title}이 등록한 프로그램에 이 배관이 모르는 인증 방식({method})을 정했습니다 — 로그인을 멈춥니다.')
+        raise LoginError(f'{title}이 등록한 프로그램에 이 로그인 코드가 모르는 인증 방식({method})을 정했습니다 — 로그인을 멈춥니다.')
     _secret(value.get('client_secret'))
     client = {'issuer': issuer, 'client_id': value['client_id'], 'client_secret': value.get('client_secret'), 'auth_method': method,
               'redirect_uris': value.get('redirect_uris') or uris, 'registered_at': datetime.now().isoformat(timespec='seconds')}

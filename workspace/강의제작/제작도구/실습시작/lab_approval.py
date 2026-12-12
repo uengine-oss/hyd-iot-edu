@@ -1,13 +1,13 @@
-"""사람 승인 자리 — 에이전트 설정에 적은 도구는 모델이 불러도 바로 실행하지 않고 승인 대기에 올리고, 사람이 승인 · 고쳐서 승인한 것만 배관이 그 값으로
-실행하는 배관(미리 만들어 둔 코드, 고치지 않는다). 파이썬 3.13 이상 표준 라이브러리만 쓴다. 대화(python run.py chat)로 맡기면 승인 대기에 올리지 않고
+"""사람 승인 자리 — 에이전트 설정에 적은 도구는 모델이 불러도 바로 실행하지 않고 승인 대기에 올리고, 사람이 승인 · 고쳐서 승인한 것만 이 코드가 그 값으로
+실행한다(미리 만들어 둔 코드, 고치지 않는다). 파이썬 3.13 이상 표준 라이브러리만 쓴다. 대화(python run.py chat)로 맡기면 승인 대기에 올리지 않고
 그 자리에서 묻는다(아래 「대화」).
 
-run.py가 MCP 서버 잇기(app/utils/mcp_client.py)를 이 배관으로 감싸 lab_agent.main(extensions=[…])로 넘긴다 — 이은 서버가 내놓는 도구를 이 배관이 받아,
+run.py가 MCP 서버 잇기(app/utils/mcp_client.py)를 이 코드로 감싸 lab_agent.main(extensions=[…])로 넘긴다 — 이은 서버가 내놓는 도구를 이 코드가 받아,
 승인이 필요한 도구만 바꿔 에이전트에게 준다:
     lab_agent.main(extensions=[skills, approval.around(mcp_client, role='아침 담당', signer='requested_by')])
     role   = 결정한 사람의 역할로 남길 이름(승인 대기에서는 결정 명령에 --as를 쓰지 않았을 때).
     signer = (있으면) 승인이 필요한 도구의 칸 가운데 「누가 걸었나」를 적는 칸 — 모델에게는 이 칸을 보이지 않고(모델이 지어 넣지 않게),
-             승인 · 고쳐서 승인으로 실행할 때 배관이 결정한 사람의 이름(역할)을 넣는다.
+             승인 · 고쳐서 승인으로 실행할 때 이 코드가 결정한 사람의 이름(역할)을 넣는다.
     name   = (있으면) --by를 쓰지 않았을 때 결정한 사람의 이름. 없으면 결정마다 --by가 있어야 한다 — 누가 정했는지가 기록에 남아야 책임을 묻는다.
 
 설정 — 에이전트 설정 파일(app/features/agent.json):
@@ -31,13 +31,13 @@ run.py가 MCP 서버 잇기(app/utils/mcp_client.py)를 이 배관으로 감싸 
 
 명령(사람이 자기 터미널에서 친다 — LLM을 부르지 않는다):
     python run.py pending                          승인 대기와 초안마다 함께 보일 것을 띄운다(output/approvals.html에도 쓴다)
-    python run.py approve <번호>                   그 초안을 그대로 승인한다 → 배관이 그 값으로 도구를 부르고 결과를 남긴다
+    python run.py approve <번호>                   그 초안을 그대로 승인한다 → 이 코드가 그 값으로 도구를 부르고 결과를 남긴다
     python run.py edit <번호> <칸 이름>=<값> …       그 칸을 고쳐서 승인한다(값은 JSON으로 읽히면 그 값, 아니면 글) → 고친 값으로 부른다
     python run.py reject <번호> --reason "<사유>"   반려한다(사유는 꼭 쓴다) → 부르지 않는다
     --by <이름>  --as <역할>  --reason "<사유>"    결정한 사람의 이름(꼭 — run.py가 정해 두지 않았으면) · 역할 · 결정의 사유(승인에도 붙일 수 있다).
                                                    --as가 없으면 run.py가 정한 역할로 남는다
 
-결정 뒤: 배관이 에이전트 설정의 그 서버에 이어 승인된 값으로 도구를 직접 부르고 기록만 남긴다 — 모델을 다시 부르지 않는다.
+결정 뒤: 이 코드가 에이전트 설정의 그 서버에 이어 승인된 값으로 도구를 직접 부르고 기록만 남긴다 — 모델을 다시 부르지 않는다.
     서버에 닿지 못하면 결정을 남기지 않고 멈춘다(서버를 켜고 같은 명령을 다시 친다). 도구가 오류를 돌려주면(빈 칸 · 없는 설비 같은) 「실행 실패」와 그 까닭을
     남기고, 그 초안은 다시 고쳐서 승인하거나 반려할 수 있다. 승인 · 고쳐서 승인 · 반려로 끝난 초안은 다시 결정하지 못한다.
 
@@ -51,7 +51,7 @@ run.py가 MCP 서버 잇기(app/utils/mcp_client.py)를 이 배관으로 감싸 
     output/approvals.csv         결정 기록 — 결정 하나에 한 줄(번호 · 때 · 이름 · 역할 · 결정 · 도구 · 초안 · 고친 칸 · 사유 · 실행 결과)
     output/approvals.html        승인 대기와 결정 기록 화면
 
-다른 배관이 쓰는 자리
+다른 코드가 쓰는 자리
     Gate.hold()      초안을 승인 대기에 올리지 않고 모아 두는 동안(잇기 · 채점이 쓴다) — with gate.hold() as held: …; held = [초안, …]
     Gate.submit()    모아 둔 초안을 승인 대기에 올린다(잇기가 짚은 자리 · 고친 곳을 함께 싣는다)
     그때의 맥락은 lab_agent.RUNNING(지금 도는 실행 기록)에서 읽는다.
@@ -260,7 +260,7 @@ class Gate:
                 spec = json.loads(json.dumps(spec))
                 spec['function']['description'] = (spec['function']['description'] or '').rstrip() + (NOTE_HERE if self.here else NOTE)
                 params = spec['function'].get('parameters') or {}
-                if self.signer and self.signer in params.get('properties', {}):      # 누가 걸었나는 배관이 결정한 사람으로 넣는다 — 모델에게 보이지 않는다
+                if self.signer and self.signer in params.get('properties', {}):      # 누가 걸었나는 이 코드가 결정한 사람으로 넣는다 — 모델에게 보이지 않는다
                     params['properties'].pop(self.signer)
                     params['required'] = [k for k in params.get('required', []) if k != self.signer]
                 self.specs[name] = spec
@@ -315,7 +315,7 @@ class Gate:
         return f'{WAIT_TAG} 승인 대기 {number}번 — 사람이 승인하거나 고쳐서 승인하면 시스템이 그 값으로 실행하고, 반려하면 실행하지 않습니다.'
 
     def servers_for(self, name):
-        """그 도구를 내놓은 서버의 설정({서버 이름: 설정}) — 결정 뒤 다른 실행에서 배관이 그 서버에 다시 이어 부른다."""
+        """그 도구를 내놓은 서버의 설정({서버 이름: 설정}) — 결정 뒤 다른 실행에서 이 코드가 그 서버에 다시 이어 부른다."""
         ext = self.sources.get(name)
         if ext is None or not callable(getattr(ext, 'configured', None)):
             return {}
@@ -477,7 +477,7 @@ class Gate:
 
 
 def around(*inner, role=None, signer=None, name=None):
-    """run.py가 부른다 — 안에 둘 확장(MCP 서버 잇기)을 감싼 승인 배관 하나(role · signer · name은 머리 설명)."""
+    """run.py가 부른다 — 안에 둘 확장(MCP 서버 잇기)을 감싼 승인 코드 하나(role · signer · name은 머리 설명)."""
     return Gate(inner, role, signer, name)
 
 
@@ -488,7 +488,7 @@ def alike(a, b):
 
 
 def gate_of(extensions=None):
-    """lab_agent에 넘긴 확장 가운데 승인 배관(잇기 · 채점이 찾는다). 없으면 None."""
+    """lab_agent에 넘긴 확장 가운데 승인 코드(잇기 · 채점이 찾는다). 없으면 None."""
     return next((e for e in (extensions if extensions is not None else A.EXTENSIONS) if isinstance(e, Gate)), None)
 
 
@@ -636,7 +636,7 @@ def decide(number, kind, role, by, reason, changes=None, run=None, quiet=False, 
             raise A.Stop(f'고친 값이 {entry["tool"]}의 꼴에 맞지 않아 실행하지 않았습니다 — {problem}.')
     result, failed = None, None
     if kind != 'reject':
-        if sign:                                     # 누가 걸었나 — 결정한 사람(배관이 넣는다, 모델이 지어 넣지 않는다)
+        if sign:                                     # 누가 걸었나 — 결정한 사람(이 코드가 넣는다, 모델이 지어 넣지 않는다)
             values[sign] = f'{by}({role})' if by and role else (by or role)
         result, failed = run(entry, values) if run else execute(entry, values)
     label = {'approve': '승인', 'edit': '고쳐서 승인', 'reject': '반려'}[kind]

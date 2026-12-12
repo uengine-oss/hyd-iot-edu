@@ -1,6 +1,6 @@
 """채점 — 같은 과제를 정한 횟수만큼 에이전트에게 맡겨, 사람 승인 앞에서 멈춘 초안을 답안지와 대 보고 과제마다 몇 번 맞았는지 · 걸린 시간 ·
-LLM을 부른 횟수를 재는 배관(미리 만들어 둔 코드, 고치지 않는다). 파이썬 3.13 이상 표준 라이브러리만 쓴다.
-채점은 초안까지만 본다 — 승인 대기에 올리지 않고, 아무것도 실행 · 등록하지 않는다(사람 승인 배관이 초안을 모아 둘 뿐이다). 작성자 설정에 잇기(chain)가
+LLM을 부른 횟수를 재는 코드(미리 만들어 둔 것, 고치지 않는다). 파이썬 3.13 이상 표준 라이브러리만 쓴다.
+채점은 초안까지만 본다 — 승인 대기에 올리지 않고, 아무것도 실행 · 등록하지 않는다(사람 승인 코드가 초안을 모아 둘 뿐이다). 작성자 설정에 잇기(chain)가
 있으면 잇기를 거친 마지막 초안을 본다.
 
 run.py가 넘긴다(답안지의 자리와, 그 답안지에서 읽을 열 이름 · 값은 run.py가 정한다):
@@ -192,7 +192,7 @@ class Eval:
     def evaluate(self, args):
         gate = approval.gate_of()
         if gate is None:
-            raise A.Stop('채점은 사람 승인 배관(app/utils/approval.py)과 함께 돕니다 — 초안을 승인 앞에서 모아야 합니다.')
+            raise A.Stop('채점은 사람 승인 코드(app/utils/approval.py)와 함께 돕니다 — 초안을 승인 앞에서 모아야 합니다.')
         if not 1 <= args.repeats <= REPEATS_LIMIT:
             raise A.Stop(f'--repeats는 1부터 {REPEATS_LIMIT}까지입니다(지금 {args.repeats}).')
         setup = A.prepare(args.without)

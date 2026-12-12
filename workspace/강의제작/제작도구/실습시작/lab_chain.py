@@ -1,6 +1,6 @@
-"""에이전트 잇기 — 만드는 에이전트(작성자)가 사람 승인 대기에 올리려는 초안을, 사람에게 가기 전에 검사 스크립트과 검토자 에이전트가 먼저 대 보고,
-짚은 자리를 작성자에게 돌려 고치게 하는 배관(미리 만들어 둔 코드, 고치지 않는다). 파이썬 3.13 이상 표준 라이브러리만 쓴다.
-작성자와 검토자, 두 에이전트가 한 일을 나눠 맡는 짜임이다. 사람 승인 배관(app/utils/approval.py)이 함께 있어야 돈다.
+"""에이전트 잇기 — 만드는 에이전트(작성자)가 사람 승인 대기에 올리려는 초안을, 사람에게 가기 전에 검사 스크립트와 검토자 에이전트가 먼저 대 보고,
+짚은 자리를 작성자에게 돌려 고치게 하는 코드(미리 만들어 둔 것, 고치지 않는다). 파이썬 3.13 이상 표준 라이브러리만 쓴다.
+작성자와 검토자, 두 에이전트가 한 일을 나눠 맡는 짜임이다. 사람 승인 코드(app/utils/approval.py)가 함께 있어야 돈다.
 
 설정 — 작성자 에이전트 설정 파일(app/features/agent.json)의 "chain":
     "chain": {
@@ -28,7 +28,7 @@
     output/trace/<실행 이름>.json · <실행 이름>--review-<n>.json · <실행 이름>--fix-<n>.json   걸음마다의 실행 기록(작성자 · 검토자 · 작성자 고침)
     output/chain/<실행 이름>.json   잇기 기록 — 차례마다 초안 · 짚은 자리(어디서) · 고친 곳 · 멈춘 까닭
     output/result.html              결과 화면 — 이 잇기의 실행 기록을 차례대로 나란히
-다른 배관이 쓰는 자리: cycle(일, args, submit=False) — 채점(app/utils/evaluate.py)이 승인 대기에 올리지 않고 마지막 초안만 받는다.
+다른 코드가 쓰는 자리: cycle(일, args, submit=False) — 채점(app/utils/evaluate.py)이 승인 대기에 올리지 않고 마지막 초안만 받는다.
 """
 from contextlib import contextmanager
 from copy import copy
@@ -221,7 +221,7 @@ def cycle(job, args, submit=True):
     """작성자 → 검사 · 검토 → (고침 → 검사 · 검토) … → 멈춤 → (submit이면) 승인 대기. → (마지막 초안, 실행 기록 목록, 잇기 기록, 작성자 setup · conf)."""
     gate = approval.gate_of()
     if gate is None:
-        raise A.Stop('잇기는 사람 승인 배관(app/utils/approval.py)과 함께 돕니다 — run.py가 approval.around(…)를 넘겨야 합니다.')
+        raise A.Stop('잇기는 사람 승인 코드(app/utils/approval.py)와 함께 돕니다 — run.py가 approval.around(…)를 넘겨야 합니다.')
     spec = read_chain()
     command = job['command']
     traces = []
