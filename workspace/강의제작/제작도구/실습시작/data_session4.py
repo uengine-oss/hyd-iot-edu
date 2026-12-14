@@ -250,11 +250,11 @@ def graph_cypher(new_unit=False):
             out.append(f"MATCH (c:Component {{id: {q(cid)}}}), (p:Part {{id: {q(r['교체부품'])}}}) MERGE (c)-[:USES_PART]->(p);")
     for r in t['sensors.csv']:
         sid = r['설비코드'] + ':' + r['태그']
-        props = [f"s.tag = {q(r['태그'])}", f"s.measures = {q(r['재는것'])}", f"s.normal = {r['정상값']}"]
+        props = [f"s.tag = {q(r['태그'])}", f"s.measures = {q(r['측정항목'])}", f"s.normal = {r['정상값']}"]
         if r['한계']:
             props += [f"s.limit = {r['한계']}", f"s.limitType = {q(r['한계구분'])}"]
         out.append(f"MERGE (s:Sensor {{id: {q(sid)}}}) SET {', '.join(props)};")
-        out.append(f"MATCH (c:Component {{id: {q(r['설비코드'] + ':' + r['붙은곳'])}}}), (s:Sensor {{id: {q(sid)}}}) MERGE (c)-[:MONITORED_BY]->(s);")
+        out.append(f"MATCH (c:Component {{id: {q(r['설비코드'] + ':' + r['설치위치'])}}}), (s:Sensor {{id: {q(sid)}}}) MERGE (c)-[:MONITORED_BY]->(s);")
     return '\n'.join(out) + '\n'
 
 

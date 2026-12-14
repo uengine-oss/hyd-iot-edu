@@ -136,13 +136,13 @@ def raw_answers(practical=False):
     model = {e['설비코드']: e['모델'] for e in eq}
     installed = {e['설비코드']: e['설치일'] for e in eq}
     group = {(c['설비코드'], c['구성요소']): c['계통'] for c in comp}
-    on = [s for s in sen if (s['설비코드'], s['붙은곳']) in group]
+    on = [s for s in sen if (s['설비코드'], s['설치위치']) in group]
     out = {}
     for code in VALUES[1]:
-        out[(1, code)] = [((s['붙은곳'], s['태그']), f'sensors.csv 설비코드 {code} · 태그 {s["태그"]}') for s in on if s['설비코드'] == code]
+        out[(1, code)] = [((s['설치위치'], s['태그']), f'sensors.csv 설비코드 {code} · 태그 {s["태그"]}') for s in on if s['설비코드'] == code]
     for what in VALUES[2]:
         out[(2, what)] = [((s['설비코드'], model[s['설비코드']], s['태그'], s['정상값'], s['한계'], s['한계구분']),
-                           f'sensors.csv 설비코드 {s["설비코드"]} · 태그 {s["태그"]}, equipment.csv 설비코드 {s["설비코드"]}') for s in on if s['재는것'] == what]
+                           f'sensors.csv 설비코드 {s["설비코드"]} · 태그 {s["태그"]}, equipment.csv 설비코드 {s["설비코드"]}') for s in on if s['측정항목'] == what]
     for name in VALUES[3]:
         numbers_ = {p['품번'] for p in part if p['품명'] == name}
         out[(3, name)] = [((c['설비코드'], c['구성요소']), f'components.csv 설비코드 {c["설비코드"]} · 구성요소 {c["구성요소"]} · 교체부품 {c["교체부품"]}, spare_parts.csv 품번 {c["교체부품"]}')
@@ -152,8 +152,8 @@ def raw_answers(practical=False):
                          for s in on if installed[s['설비코드']] < day and s['한계'] != '']
     if practical:
         for code in VALUES[5]:
-            out[(5, code)] = [((s['붙은곳'], s['태그'], s['재는것']), f'components.csv 설비코드 {code} · 구성요소 {s["붙은곳"]} · 계통 {DD.NEW_GROUP}, sensors.csv 태그 {s["태그"]}')
-                              for s in on if s['설비코드'] == code and group[(code, s['붙은곳'])] == DD.NEW_GROUP]
+            out[(5, code)] = [((s['설치위치'], s['태그'], s['측정항목']), f'components.csv 설비코드 {code} · 구성요소 {s["설치위치"]} · 계통 {DD.NEW_GROUP}, sensors.csv 태그 {s["태그"]}')
+                              for s in on if s['설비코드'] == code and group[(code, s['설치위치'])] == DD.NEW_GROUP]
     return out
 
 
@@ -188,7 +188,7 @@ Component.id,components.csv,설비코드 + 구성요소,같은 이름이 설비�
 Component.name,components.csv,구성요소,
 Sensor.id,sensors.csv,설비코드 + 태그,태그가 설비마다 같아 설비코드와 함께 가리킨다
 Sensor.tag,sensors.csv,태그,
-Sensor.measures,sensors.csv,재는것,
+Sensor.measures,sensors.csv,측정항목,
 Sensor.normal,sensors.csv,정상값,
 Sensor.limit,sensors.csv,한계,
 Sensor.limitType,sensors.csv,한계구분,
@@ -198,7 +198,7 @@ Part.id,spare_parts.csv,품번,품번이 부품 하나를 가리킨다
 Part.partNo,spare_parts.csv,품번,
 Part.name,spare_parts.csv,품명,
 HAS_COMPONENT,components.csv,설비코드 → 설비코드 + 구성요소,구성 요소 표 한 줄이 설비와 구성 요소를 잇는다
-MONITORED_BY,sensors.csv,설비코드 + 붙은곳 → 설비코드 + 태그,센서 표의 붙은곳이 구성 요소를 가리킨다
+MONITORED_BY,sensors.csv,설비코드 + 설치위치 → 설비코드 + 태그,센서 표의 설치위치가 구성 요소를 가리킨다
 HAS_MODEL,equipment.csv,설비코드 → 모델,설비 표 한 줄이 설비와 모델을 잇는다
 USES_PART,components.csv,설비코드 + 구성요소 → 교체부품,구성 요소 표의 교체부품이 품번이다
 '''

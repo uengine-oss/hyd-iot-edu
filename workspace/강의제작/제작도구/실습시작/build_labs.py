@@ -149,7 +149,7 @@ def recorded():
     sensors = rows('센서_목록.csv')
     keys = [(s['설비코드'], s['태그']) for s in sensors]
     return dict(kinds=any('계기 없음' in s['비고'] or ('수집방식' in s and '설정값' in s['수집방식']) for s in sensors),
-                asset_sensors=any(s['붙은곳'] == '설비 전체' for s in sensors),
+                asset_sensors=any(s['설치위치'] == '설비 전체' for s in sensors),
                 legacy=bool(legacy_rows(rows('설비_대장.csv'))),
                 sensor_repeats=len(keys) != len(set(keys)),
                 sensor_meta=bool(sensors) and '계장태그' in sensors[0])
@@ -213,8 +213,8 @@ def base_graph(branch='A'):
         aid=s['설비코드'];sid=aid+':'+s['태그']
         if sid in seen:continue                 # 점검표에서 다시 옮겨 적은 같은 센서
         seen.add(sid);model=models[aid]
-        q='quantity:'+WHAT_ALIAS[s['재는것']]
-        if pol[3]=='자리' and q=='quantity:TS1' and s['붙은곳']!='설비 전체' and comp_key(s['붙은곳'],{k for k,*_ in D.MODEL_COMPONENTS[model]})=='tank':
+        q='quantity:'+WHAT_ALIAS[s['측정항목']]
+        if pol[3]=='자리' and q=='quantity:TS1' and s['설치위치']!='설비 전체' and comp_key(s['설치위치'],{k for k,*_ in D.MODEL_COMPONENTS[model]})=='tank':
             q='quantity:TS3'   # 붙은 자리까지: 탱크에 붙은 유온계는 탱크 유온
         if pol[3]=='종류':q=D.QUANTITY_KINDS[q][0]   # 재는 값의 종류: 자리는 센서가 붙은 구성 요소가 말한다
         qunit=quantities_of(pol)[q][1]
@@ -229,7 +229,7 @@ def base_graph(branch='A'):
                    limit_direction={'상한':'upper','하한':'lower'}.get(s['한계구분']),sample_hz=hz,collection=how or None,
                    source_unit=raw if factor!=1 else None)
         node('Sensor',sid,**props)
-        place=s['붙은곳']
+        place=s['설치위치']
         if place=='설비 전체':rel('MONITORED_BY',aid,sid)
         else:rel('MONITORED_BY',aid+':'+comp_key(place,{k for k,*_ in D.MODEL_COMPONENTS[model]}),sid)
         rel('OBSERVES',sid,q)
@@ -547,7 +547,7 @@ if spread:
             elif (la,lb)==(s,top):per.setdefault(b,[]).append(a)
         if per:direct[(t,top,s,'/'.join(sorted(mids)))]=per
     for (t,top,s,mids),per in sorted(direct.items()):
-        print(f'참고: {mids}를 거치지 않고 {top}에 바로 붙은 {s} {sum(len(v) for v in per.values())}개({t}). 원자료의 붙은곳이 정말 {top} 전체인 행인지 대조하세요.')
+        print(f'참고: {mids}를 거치지 않고 {top}에 바로 붙은 {s} {sum(len(v) for v in per.values())}개({t}). 원자료의 설치위치가 정말 {top} 전체인 행인지 대조하세요.')
         print('  '+', '.join(f'{a} {len(v)}개' for a,v in sorted(per.items())[:12])+(' …' if len(per)>12 else ''))
 if errors:
     print(f'구조 확인 필요 {len(errors)}건');print('\\n'.join(errors[:40])+('\\n…' if len(errors)>40 else ''));sys.exit(1)
@@ -790,7 +790,7 @@ def expect_design_text(branch='A'):
     rows_ = []
     per = exp['sensors_by_asset'][EXPECT_ASSET]
     for key, tags in sorted(sorted(per.items(), key=lambda x: CANON_NAME[x[0]]), key=lambda x: -len(x[1]))[:3]:   # 질문 1은 구성 요소 셋
-        rows_.append(['1', EXPECT_ASSET, CANON_NAME[key], ' · '.join(sorted(tags)), f'자료/센서_목록.csv:{own[0]}~{own[-1]} 붙은곳 칸'])
+        rows_.append(['1', EXPECT_ASSET, CANON_NAME[key], ' · '.join(sorted(tags)), f'자료/센서_목록.csv:{own[0]}~{own[-1]} 설치위치 칸'])
     key = D.REMOVED_PUMP[1]
     serial_lines = [i for i, c in comps if c['설비코드'] == EXPECT_UNIT_ASSET and c['일련번호']]
     serials = (' · '.join(f'{s}({"지금" if current else "지난"})' for s, current in sorted(exp['units'][f'{EXPECT_UNIT_ASSET}:{key}'], key=lambda x: not x[1]))
@@ -798,7 +798,7 @@ def expect_design_text(branch='A'):
     rows_.append(['1', EXPECT_UNIT_ASSET, CANON_NAME[key] + ' 실물', serials, '자료/구성요소_목록.csv:' + ' · '.join(map(str, serial_lines)) + ' 일련번호 · 비고 칸'])
     props = exp['sensor_props']
     q = props[EXPECT_SENSORS[0]][0]
-    rows_.append(['2', names[q][0], '', ' · '.join(exp['quantity_members'][q]), '자료/센서_목록.csv 태그 · 재는것 · 붙은곳 칸'])
+    rows_.append(['2', names[q][0], '', ' · '.join(exp['quantity_members'][q]), '자료/센서_목록.csv 태그 · 측정항목 · 설치위치 칸'])
     for sid in EXPECT_SENSORS:
         q, unit, normal, limit, direction, _ = props[sid]
         value = ' · '.join([unit, '없음' if normal is None else '%g' % normal, '없음' if limit is None else '%g' % limit, {'upper': '상한', 'lower': '하한'}.get(direction, '없음')])

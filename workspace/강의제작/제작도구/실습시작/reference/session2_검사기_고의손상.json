@@ -13,7 +13,7 @@
    "  MONITORED_BY: Component → Sensor 90개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 검사 통과: 노드 206개, 관계 305개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요."
   ]
@@ -33,7 +33,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SAME_ITEM_AS: Part → Part 1개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 검사 통과: 노드 206개, 관계 306개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요."
   ]
@@ -54,7 +54,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 검사 통과: 노드 212개, 관계 326개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요."
   ]
@@ -75,7 +75,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 검사 통과: 노드 212개, 관계 326개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요."
   ]
@@ -96,7 +96,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 검사 통과: 노드 212개, 관계 326개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요."
   ]
@@ -117,7 +117,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 검사 통과: 노드 212개, 관계 326개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요."
   ]
@@ -136,7 +136,7 @@
    "  MONITORED_BY: Component → Sensor 90개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "중복 id: P-PMP-SEAL"
@@ -156,7 +156,7 @@
    "  MONITORED_BY: Component → Sensor 90개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "없는 관계 끝점: ('USES_PART', 'HYD-01:pump-a', 'P-PMP-SEAL-X')"
@@ -176,7 +176,7 @@
    "  MONITORED_BY: Component → Sensor 90개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "중복 관계: ('HAS_COMPONENT', 'HYD-01', 'HYD-01:cooler')"
@@ -198,7 +198,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "SUPPLIES supplier:A정밀→P-ACC-BLD approved='예': boolean 이어야 함, 실제 string — 참/거짓 자리에 글자가 들어 있음"
@@ -218,7 +218,7 @@
    "  MONITORED_BY: Component → Sensor 90개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "Sensor HYD-02:PS1 limit='130 bar': number 이어야 함, 실제 string — 숫자 자리에 글자(단위 포함 여부 확인)"
@@ -238,7 +238,7 @@
    "  MONITORED_BY: Component → Sensor 90개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "Sensor HYD-01:TS1: 필수 속성 unit 없음"
@@ -258,9 +258,9 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Component 1개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
-   "참고: Part를 거치지 않고 Component에 바로 붙은 Component 1개(USES_PART). 원자료의 붙은곳이 정말 Component 전체인 행인지 대조하세요.",
+   "참고: Part를 거치지 않고 Component에 바로 붙은 Component 1개(USES_PART). 원자료의 설치위치가 정말 Component 전체인 행인지 대조하세요.",
    "  HYD-04:pump-a 1개",
    "구조 확인 필요 1건",
    "USES_PART 끝 종류가 다름: HYD-04:pump-b ['Component'] (정의 Part)"
@@ -280,7 +280,7 @@
    "  MONITORED_BY: Component → Sensor 90개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "스키마에 없는 종류 Sensr: HYD-01:X"
@@ -300,7 +300,7 @@
    "  MONITORED_BY: Component → Sensor 90개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "Sensor HYD-01:PS1 limit_direction='하한': 허용 값 ['upper', 'lower'] 밖"
@@ -322,7 +322,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "SUPPLIES supplier:A정밀→P-ACC-BLD lead_days=2.5: integer 이어야 함, 실제 number"
@@ -376,7 +376,7 @@
    "  MONITORED_BY: Component → Sensor 18개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 76개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 76개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 19개, HYD-03 19개, HYD-04 17개, HYD-05 9개, HYD-06 9개, HYD-07 2개",
    "구조 검사 통과: 노드 206개, 관계 305개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요."
   ]
@@ -395,7 +395,7 @@
    "  HAS_COMPONENT: Asset → Component 68개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 76개(ATTACHED_TO). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 76개(ATTACHED_TO). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 19개, HYD-03 19개, HYD-04 17개, HYD-05 9개, HYD-06 9개, HYD-07 2개",
    "구조 검사 통과: 노드 206개, 관계 305개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요."
   ]
@@ -440,7 +440,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 22개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "SUPPLIES supplier:B-OEM→P-PMP-SEAL가 2개: 공급사 · 부품 쌍마다 하나만 둡니다(START.md 「공급 조건 형식」)."
@@ -462,7 +462,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "SUPPLIES supplier:A정밀→P-PMP-SEAL: approved 없음"
@@ -505,7 +505,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  QUOTED: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 2건",
    "schema.json relations에 공급 조건 관계 SUPPLIES가 없습니다(START.md 「공급 조건 형식」).",
@@ -528,7 +528,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "SUPPLIES supplier:A정밀→P-PMP-SEAL: defect_rate=12.0는 0~1 범위 밖입니다."
@@ -571,7 +571,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 2건",
    "SUPPLIES supplier:A정밀→P-ACC-BLD: 필수 속성 quote_date 없음",
@@ -588,7 +588,7 @@
   "출력": [
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "제공 파일이 바뀌었습니다: show_result.py — 받은 ZIP의 것으로 되돌리세요."
@@ -604,7 +604,7 @@
   "출력": [
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "제공 파일이 없습니다: lab_steps.py — 받은 ZIP의 것으로 되돌리세요."
@@ -620,7 +620,7 @@
   "출력": [
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "결과/정한_것.csv 1번째 행: 근거에 파일:줄이 없습니다."
@@ -636,7 +636,7 @@
   "출력": [
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "결과/정한_것.csv 1번째 행: 빈 칸 고른_것, 바뀌는_답(못 정했으면 고른_것에 「미결」)."
@@ -652,7 +652,7 @@
   "출력": [
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "결과/정한_것.csv: 열 이름이 지점,고른_것,근거,바뀌는_답이어야 합니다."
@@ -669,7 +669,7 @@
    "  MONITORED_BY: Component → Sensor 90개",
    "  OBSERVES: Sensor → Quantity 94개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 검사 통과: 노드 206개, 관계 305개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요."
   ]
@@ -750,7 +750,7 @@
   "출력": [
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "제공 파일이 바뀌었습니다: show_result.py — 받은 ZIP의 것으로 되돌리세요."
@@ -766,7 +766,7 @@
   "출력": [
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "제공 파일이 없습니다: lab_steps.py — 받은 ZIP의 것으로 되돌리세요."
@@ -782,7 +782,7 @@
   "출력": [
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "결과/정한_것.csv 1번째 행: 근거에 파일:줄이 없습니다."
@@ -798,7 +798,7 @@
   "출력": [
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "결과/정한_것.csv 1번째 행: 빈 칸 고른_것, 바뀌는_답(못 정했으면 고른_것에 「미결」)."
@@ -814,7 +814,7 @@
   "출력": [
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 확인 필요 1건",
    "결과/정한_것.csv: 열 이름이 지점,고른_것,근거,바뀌는_답이어야 합니다."
@@ -831,7 +831,7 @@
    "  OBSERVES: Sensor → Quantity 94개",
    "  SUPPLIES: Supplier → Part 21개",
    "  USES_PART: Component → Part 49개",
-   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 붙은곳이 정말 Asset 전체인 행인지 대조하세요.",
+   "참고: Component를 거치지 않고 Asset에 바로 붙은 Sensor 4개(MONITORED_BY). 원자료의 설치위치가 정말 Asset 전체인 행인지 대조하세요.",
    "  HYD-01 1개, HYD-02 1개, HYD-03 1개, HYD-04 1개",
    "구조 검사 통과: 노드 212개, 관계 326개. 원자료의 의미·단위·질문별 답은 별도로 대조하세요."
   ]

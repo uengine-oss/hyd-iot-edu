@@ -546,9 +546,9 @@ def graph_steps(folder, book, addon):
 
     mapping = answer['mapping.csv']
     by_name = {'Component.id': 'Component.id,components.csv,구성요소,\n', 'HAS_COMPONENT': 'HAS_COMPONENT,components.csv,설비코드 → 구성요소,\n',
-               'MONITORED_BY': 'MONITORED_BY,sensors.csv,붙은곳 → 설비코드 + 태그,\n', 'USES_PART': 'USES_PART,components.csv,구성요소 → 교체부품,\n'}
+               'MONITORED_BY': 'MONITORED_BY,sensors.csv,설치위치 → 설비코드 + 태그,\n', 'USES_PART': 'USES_PART,components.csv,구성요소 → 교체부품,\n'}
     broken = {'구성 요소 식별자를 이름만으로(관계 줄도 그 꼴로)': (mapping_with(mapping, by_name), '카디널리티를 어겼어요'),
-              '관계 줄의 식별자 꼴이 클래스와 다름(센서 끝을 태그만으로)': (mapping_with(mapping, {'MONITORED_BY': 'MONITORED_BY,sensors.csv,설비코드 + 붙은곳 → 태그,\n'}),
+              '관계 줄의 식별자 꼴이 클래스와 다름(센서 끝을 태그만으로)': (mapping_with(mapping, {'MONITORED_BY': 'MONITORED_BY,sensors.csv,설비코드 + 설치위치 → 태그,\n'}),
                                                        '같은 꼴로 만들어야 이어집니다'),
               '이을 대상 없음(센서의 시작 쪽을 태그 열로)': (mapping_with(mapping, {'MONITORED_BY': 'MONITORED_BY,sensors.csv,설비코드 + 태그 → 설비코드 + 태그,\n'}), '이을 대상이 없어요'),
               '필수 속성 줄 빠짐(Sensor.measures)': (mapping_with(mapping, remove=('Sensor.measures',)), 'measures'),

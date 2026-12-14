@@ -47,7 +47,7 @@ QUANTITY_RULES_BLANK = f"""# {F.MARK} — 같은 물리량을 가르는 내 판�
 
 def same_quantity(a, b):
     \"\"\"센서 행 두 개(a, b)를 같은 물리량을 재는 것으로 볼지. 제공 코드가 모든 짝에 부르고, True인 짝끼리 이어 한 묶음으로 만든다.
-    a, b = {{'설비코드', '태그', '센서명', '재는것', '단위', '붙은곳'(센서가 붙은 구성 요소의 이름 — 같은 모델의 설비끼리는 하나로 맞춘 이름), '계통'(그 구성 요소의 계통), '줄'(센서_목록.csv:<행>)}}.
+    a, b = {{'설비코드', '태그', '센서명', '측정항목', '단위', '설치위치'(센서가 붙은 구성 요소의 이름 — 같은 모델의 설비끼리는 하나로 맞춘 이름), '계통'(그 구성 요소의 계통), '줄'(센서_목록.csv:<행>)}}.
     돌려줄 것: True 또는 False.\"\"\"
     raise NotImplementedError
 
@@ -74,9 +74,9 @@ def quantity_rules_answer(scope='종류'):
     common = f'''
 
 def value_kind(row):
-    """재는 값의 종류(무엇의 어떤 값) — 재는것 이름에 든 말로 가른다. 작동유의 온도 · 압력 · 유량과, 따로 재는 냉각수 유량
+    """재는 값의 종류(무엇의 어떤 값) — 측정항목 이름에 든 말로 가른다. 작동유의 온도 · 압력 · 유량과, 따로 재는 냉각수 유량
     (현장 메모 {memo_line('냉각수 유량을 잽니다')}행) · 필터 차압 · 진동은 다른 종류다."""
-    what = row['재는것']
+    what = row['측정항목']
     for word, kind in (('냉각수', '냉각수 유량'), ('차압', '차압'), ('온도', '작동유 온도'), ('유온', '작동유 온도'),
                        ('압력', '작동유 압력'), ('유량', '작동유 유량'), ('진동', '진동')):
         if word in what:
@@ -85,15 +85,15 @@ def value_kind(row):
 
 
 def common_name(members):
-    """묶음에서 가장 많이 쓴 재는것(같은 수면 센서 목록에서 먼저 나온 것)."""
-    names = [m['재는것'] for m in members]
+    """묶음에서 가장 많이 쓴 측정항목(같은 수면 센서 목록에서 먼저 나온 것)."""
+    names = [m['측정항목'] for m in members]
     return max(names, key=lambda n: (names.count(n), -names.index(n)))
 '''
     if scope == '종류':
         return head + common + '''
 
 def same_quantity(a, b):
-    """근거: 재는 값의 종류가 같으면 같은 물리량 — 어디서 쟀는지는 센서 이름과 센서가 붙은 구성 요소(붙은곳)로 따로 읽는다."""
+    """근거: 재는 값의 종류가 같으면 같은 물리량 — 어디서 쟀는지는 센서 이름과 센서가 붙은 구성 요소(설치위치)로 따로 읽는다."""
     return value_kind(a) == value_kind(b)
 
 
@@ -120,7 +120,7 @@ def same_quantity(a, b):
 
 
 def quantity_name(members):
-    """근거: 묶음에서 가장 많이 쓴 재는것 — 붙은 자리를 가리키는 이름(유온 · 쿨러 출구 유온 · 탱크 유온)."""
+    """근거: 묶음에서 가장 많이 쓴 측정항목 — 붙은 자리를 가리키는 이름(유온 · 쿨러 출구 유온 · 탱크 유온)."""
     return common_name(members)
 '''
 
@@ -191,8 +191,8 @@ def integrated_design(branch='A', ids=None, properties=None, relations=None, lap
     files['결과/속성.csv'] = csv_text(DESIGN_EXPLAIN['속성.csv'], DESIGN_COLUMNS['속성.csv'], properties(rows) if properties else rows)
     rows = [
         ['HAS_COMPONENT', '가진다', '설비', '구성 요소', '1:N', '종료마다', '자료/구성요소_목록.csv:1 — 설비 하나에 구성 요소 여러 줄, 구성 요소는 설비 하나에만 달리고 설비 없는 구성 요소는 없어야 함'],
-        ['MONITORED_BY', '감시된다', '구성 요소', '센서', '1:N', '종료마다', '자료/센서_목록.csv:1 붙은곳 칸 — 한 구성 요소에 센서 여럿(센서가 없는 구성 요소도 있음), 센서는 붙은 구성 요소가 꼭 하나'],
-        ['OBSERVES', '잰다', '센서', '물리량', 'N:1', '시작마다', '자료/센서_목록.csv:1 재는것 칸 — 센서 하나는 물리량 하나를 재고, 무엇을 재는지 없는 센서는 없어야 함'],
+        ['MONITORED_BY', '감시된다', '구성 요소', '센서', '1:N', '종료마다', '자료/센서_목록.csv:1 설치위치 칸 — 한 구성 요소에 센서 여럿(센서가 없는 구성 요소도 있음), 센서는 붙은 구성 요소가 꼭 하나'],
+        ['OBSERVES', '잰다', '센서', '물리량', 'N:1', '시작마다', '자료/센서_목록.csv:1 측정항목 칸 — 센서 하나는 물리량 하나를 재고, 무엇을 재는지 없는 센서는 없어야 함'],
         ['USES_PART', '쓴다', '구성 요소', '부품', 'N:M', '없음', f'{memo("구동 모터는 교체 부품을 따로 두지 않아")} — 구성 요소 하나가 부품을 여럿 쓸 수 있고 한 부품을 여러 구성 요소가 씀. 교체 부품이 없는 구성 요소도 있음'],
         *([['INSTALLED_UNIT', '달고 있다', '구성 요소', '실물', '1:N', '종료마다', f'자료/구성요소_목록.csv:{gone} · {now} — 한 자리에 지금 실물과 지난 실물이 이어지고(일련번호가 없는 자리도 있음), 실물은 달린 자리가 꼭 하나']] if split else [])]
     files['결과/관계.csv'] = csv_text(DESIGN_EXPLAIN['관계.csv'], DESIGN_COLUMNS['관계.csv'], relations(rows) if relations else rows)

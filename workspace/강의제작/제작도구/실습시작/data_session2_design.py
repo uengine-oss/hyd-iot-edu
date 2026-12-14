@@ -3,7 +3,7 @@
 설비 · 구성 요소 · 태그 · 정상값 · 한계 · 품번의 사실은 data_session2.py의 정의(ASSETS · MODEL_COMPONENTS · LAB_TAGS · SENSOR_EDITS · PARTS · QUANTITIES —
 실습 랩 규모 판 LAB) 한 곳에서 읽고, 이 모듈은 그 가운데 고른 줄을 꼬임 없이 쓰기만 한다. data_session2.write_sources는 그대로 둔다(3회차 설비 모델이 그 출력에 기댄다).
 
-꼬임을 걷은 것: 같은 것의 다른 이름(구성 요소 · 재는것), 단위 섞임(같은 재는것은 그 물리량의 기준 단위로 바꿔 적음), 「품명 (품번)」 · 옛 품번 · 제조사 품번(교체부품은 사내 품번만),
+꼬임을 걷은 것: 같은 것의 다른 이름(구성 요소 · 측정항목), 단위 섞임(같은 측정항목은 그 물리량의 기준 단위로 바꿔 적음), 「품명 (품번)」 · 옛 품번 · 제조사 품번(교체부품은 사내 품번만),
 떼어 낸 펌프 줄, 통신 없는 예비 파워팩(HYD-07)과 그것만 쓰는 부품, 품번 교차표, 일련번호 · 작성자 · 비고 칸.
 남긴 차이(실제 공장이면 어차피 있는 것): 설비마다 같은 이름의 구성 요소 · 같은 태그, 후속 모델(HPP-45B)의 수냉 열교환기 · 쿨러 팬 없음 · 다른 정상값과 한계,
 교체 부품이 없는 구동 모터의 빈 교체부품 칸, 한계를 정하지 않은 센서의 빈 한계 칸.
@@ -25,7 +25,7 @@ import data_session2 as D
 CODES = ('HYD-01', 'HYD-02', 'HYD-03', 'HYD-04')      # 2라인 유압 파워팩 네 대(실습 랩 규모 LAB에서 HYD-07을 뺀 것)
 EQUIPMENT_COLS = ['설비코드', '설비명', '구분', '기능위치', '제조사', '모델', '일련번호', '설치일', '상태']
 COMPONENT_COLS = ['설비코드', '계통', '구성요소', '교체부품']
-SENSOR_COLS = ['설비코드', '태그', '센서명', '붙은곳', '재는것', '단위', '정상값', '한계', '한계구분']
+SENSOR_COLS = ['설비코드', '태그', '센서명', '설치위치', '측정항목', '단위', '정상값', '한계', '한계구분']
 PART_COLS = ['품번', '품명']
 SIZE = {'equipment.csv': 4, 'components.csv': 35, 'sensors.csv': 39, 'spare_parts.csv': 10}      # 설계안 2절의 줄 수 — 정의가 바뀌어 수가 달라지면 멈춘다
 UNIT_SCALE = {('W', 'kW'): 0.001, ('MPa', 'bar'): 10}      # 적힌 단위 → 기준 단위. 표에 없는 짝이 나오면 멈춘다
@@ -77,11 +77,11 @@ def sensor_rows():
         for tag, _, name, comp, what, quantity, unit, _, _, normal, limit, direction, _ in D.LAB_TAGS:
             if comp not in place:
                 continue      # 후속 모델(수냉)은 쿨러 팬이 없어 VS1이 없다
-            cells = {'센서명': name, '재는것': what, '단위': unit, '정상값': num(normal), '한계': '' if limit is None else num(limit)}
+            cells = {'센서명': name, '측정항목': what, '단위': unit, '정상값': num(normal), '한계': '' if limit is None else num(limit)}
             cells |= D.SENSOR_EDITS.get(code, {}).get(tag, {})
             base = D.LAB['QUANTITIES'][quantity][1]
             cells['단위'], (cells['정상값'], cells['한계']) = to_base(code, tag, cells['단위'], [cells['정상값'], cells['한계']], base)
-            rows.append([code, tag, cells['센서명'], place[comp], cells['재는것'], cells['단위'], cells['정상값'], cells['한계'], direction if cells['한계'] else ''])
+            rows.append([code, tag, cells['센서명'], place[comp], cells['측정항목'], cells['단위'], cells['정상값'], cells['한계'], direction if cells['한계'] else ''])
     return rows
 
 
@@ -259,7 +259,7 @@ def new_unit_texts():
     if found:
         raise ValueError('받은 자료에 새 설비 줄을 붙이면 꼬임 0 시험에 걸립니다: ' + ' / '.join(f'{n} {m}' for n, m in found))
     groups = {code: {r['구성요소'] for _, r in table(joined['components.csv']) if r['설비코드'] == code and r['계통'] == NEW_GROUP} for code in NEW_VALUES}
-    sensed = {(r['설비코드'], r['붙은곳']) for _, r in table(joined['sensors.csv'])}
+    sensed = {(r['설비코드'], r['설치위치']) for _, r in table(joined['sensors.csv'])}
     empty = [code for code, names in groups.items() if not names or not all((code, n) in sensed for n in names)]
     if empty:
         raise ValueError(f'새 질문의 물을 값 {empty}에 「{NEW_GROUP}」 계통 구성 요소가 없거나, 센서가 붙지 않은 그 구성 요소가 있습니다 — 새 질문의 답이 「어떤 구성 요소가 있나」를 다 보이지 못합니다.')
@@ -287,7 +287,7 @@ def twists(files):
     eq, comp, sens, parts = (table(files[n]) for n in ('equipment.csv', 'components.csv', 'sensors.csv', 'spare_parts.csv'))
     model = {r['설비코드']: r['모델'] for _, r in eq}
     found = []
-    # ① 같은 모델의 설비끼리 구성요소 이름의 모음이 같고, 같은 모델 · 같은 태그의 재는것 이름이 하나인가
+    # ① 같은 모델의 설비끼리 구성요소 이름의 모음이 같고, 같은 모델 · 같은 태그의 측정항목 이름이 하나인가
     names = {}
     for _, r in comp:
         names.setdefault(model.get(r['설비코드']), {}).setdefault(r['설비코드'], set()).add(r['구성요소'])
@@ -297,27 +297,27 @@ def twists(files):
             found.append(('①', f'모델 {m}의 설비마다 구성요소 이름이 다름 — ' + ' / '.join(f'{c}: {sorted(v - common)}' for c, v in sorted(by.items()) if v - common)))
     whats = {}
     for n, r in sens:
-        whats.setdefault((model.get(r['설비코드']), r['태그']), {}).setdefault(r['재는것'], []).append(n)
+        whats.setdefault((model.get(r['설비코드']), r['태그']), {}).setdefault(r['측정항목'], []).append(n)
     for (m, tag), by in sorted(whats.items(), key=str):
         if len(by) > 1:
-            found.append(('①', f'모델 {m}의 {tag} 재는것 이름이 여럿 — ' + ' · '.join(f'{w}(sensors.csv:{lines[0]})' for w, lines in by.items())))
-    # ② 같은 재는것의 단위가 하나인가
+            found.append(('①', f'모델 {m}의 {tag} 측정항목 이름이 여럿 — ' + ' · '.join(f'{w}(sensors.csv:{lines[0]})' for w, lines in by.items())))
+    # ② 같은 측정항목의 단위가 하나인가
     units = {}
     for n, r in sens:
-        units.setdefault(r['재는것'], {}).setdefault(r['단위'], []).append(n)
+        units.setdefault(r['측정항목'], {}).setdefault(r['단위'], []).append(n)
     for what, by in units.items():
         if len(by) > 1:
-            found.append(('②', f'재는것 {what}의 단위가 여럿 — ' + ' · '.join(f'{u or "(빈칸)"}(sensors.csv:{lines[0]})' for u, lines in by.items())))
+            found.append(('②', f'측정항목 {what}의 단위가 여럿 — ' + ' · '.join(f'{u or "(빈칸)"}(sensors.csv:{lines[0]})' for u, lines in by.items())))
     # ③ 교체부품 칸이 빈칸이거나 spare_parts.csv의 품번인가
     known = {r['품번'] for _, r in parts}
     for n, r in comp:
         if r['교체부품'] and r['교체부품'] not in known:
             found.append(('③', f'components.csv:{n} 교체부품 「{r["교체부품"]}」이 예비 부품 표의 품번이 아님'))
-    # ④ 붙은곳이 같은 설비의 구성요소 이름인가
+    # ④ 설치위치가 같은 설비의 구성요소 이름인가
     own = {(r['설비코드'], r['구성요소']) for _, r in comp}
     for n, r in sens:
-        if (r['설비코드'], r['붙은곳']) not in own:
-            found.append(('④', f'sensors.csv:{n} 붙은곳 「{r["붙은곳"]}」이 {r["설비코드"]}의 구성요소 이름이 아님'))
+        if (r['설비코드'], r['설치위치']) not in own:
+            found.append(('④', f'sensors.csv:{n} 설치위치 「{r["설치위치"]}」이 {r["설비코드"]}의 구성요소 이름이 아님'))
     # ⑤ 겹친 줄 — 같은 열쇠(설비코드 · 설비코드+구성요소 · 설비코드+태그 · 품번)가 두 번(같은 줄이 두 번이면 열쇠도 같다)
     for name, rows, key in (('equipment.csv', eq, ('설비코드',)), ('components.csv', comp, ('설비코드', '구성요소')),
                             ('sensors.csv', sens, ('설비코드', '태그')), ('spare_parts.csv', parts, ('품번',))):

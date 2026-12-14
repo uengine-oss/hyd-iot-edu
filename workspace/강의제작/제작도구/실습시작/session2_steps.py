@@ -436,8 +436,8 @@ def classes(previous):
                            note='빈 값으로 지은 식별자는 서로 겹칩니다. 그 클래스의 모든 행에 값이 있는 칸으로 짓습니다.'))
     if clash:
         out.append(R.cards('식별자가 겹친 곳', [dict(title=i, badge=k, state='bad', icon='warn', kind=k, lines=[('겹친 원자료 행', rows)]) for k, i, rows in clash]))
-    out.append(R.cards('센서 목록의 「재는것」 칸에 적힌 이름', [dict(title=f'{{len(written)}}가지', kind='물리량', text=' · '.join(f'{{name}} {{n}}행' for name, n in written))],
-                       note='「재는것」을 센서의 속성으로만 두면, 같은 것을 재는 센서를 모을 때 글자가 같은 행끼리만 모여 이만큼의 묶음이 됩니다. '
+    out.append(R.cards('센서 목록의 「측정항목」 칸에 적힌 이름', [dict(title=f'{{len(written)}}가지', kind='물리량', text=' · '.join(f'{{name}} {{n}}행' for name, n in written))],
+                       note='「측정항목」을 센서의 속성으로만 두면, 같은 것을 재는 센서를 모을 때 글자가 같은 행끼리만 모여 이만큼의 묶음이 됩니다. '
                             '물리량을 클래스로 따로 두면 다르게 적힌 이름도 한 물리량으로 이을 수 있고, 어느 이름을 같은 물리량으로 볼지는 뒤에서 내 규칙으로 정합니다.', wide=True))
     out.append(R.folded(R.table('클래스와 식별자(결과/클래스.csv)', ['클래스', '의미', 'ID_만드는_법', '원자료 행', '서로 다른 식별자'],
                                 [(k, c['의미'], c['id'], prev[k]['행'] if k in prev else '', prev[k]['개수'] if k in prev else '') for k, c in cls.items()])))
@@ -599,8 +599,8 @@ def sensors(previous):
                     [dict(left=sorted(v), mid=dict(text=k, kind='물리량', sub=base[k])) for k, v in sorted(groups.items())],
                     note='왼쪽 센서들이 오른쪽 물리량 하나를 잽니다. 같은 물리량이라고 본 센서끼리만 한 줄에 모입니다.')]
     if alone:
-        out.append(R.cards('내 규칙이 다른 센서와 묶지 않은 센서', [dict(title=s, kind='센서', badge='혼자인 묶음', state='warn', lines=[('붙인 물리량 이름', q), ('원자료의 재는것', what), ('원자료 행', line)]) for s, q, line, what in alone],
-                           note='규칙이 이 센서를 어떤 센서와도 같은 물리량으로 보지 않았습니다. 혼자 재는 것이 맞는지, 규칙이 놓친 것인지는 그 원자료 줄을 열어 태그나 「재는것」이 같은 다른 줄과 견줘 확인합니다.'))
+        out.append(R.cards('내 규칙이 다른 센서와 묶지 않은 센서', [dict(title=s, kind='센서', badge='혼자인 묶음', state='warn', lines=[('붙인 물리량 이름', q), ('원자료의 측정항목', what), ('원자료 행', line)]) for s, q, line, what in alone],
+                           note='규칙이 이 센서를 어떤 센서와도 같은 물리량으로 보지 않았습니다. 혼자 재는 것이 맞는지, 규칙이 놓친 것인지는 그 원자료 줄을 열어 태그나 「측정항목」이 같은 다른 줄과 견줘 확인합니다.'))
     if info['변환']:
         out.append(R.cards('단위를 기준 단위로 바꾼 센서', [dict(title=r[1], badge=f'{{r[3]}} → {{r[4]}}', kind='센서', lines=[('물리량', r[2]), ('원래 정상값 / 한계', r[5]), ('바꾼 정상값 / 한계', r[6]), ('원자료 행', r[0])]) for r in info['변환']]))
     if keep and mixed:

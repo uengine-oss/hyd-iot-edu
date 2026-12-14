@@ -311,8 +311,8 @@ def relation_examples():
     part = next((r for _, r in comp if r['교체부품']), None)
     unit = next((r for _, r in comp if r['일련번호']), None)
     out = {'설비-구성 요소': (comp[0][1]['설비코드'], comp[0][1]['구성요소']),
-           '구성 요소-센서': (f"{sensor['설비코드']} {sensor['붙은곳']}", f"{sensor['센서명']}({sensor['태그']})"),
-           '센서-물리량': (f"{sensor['센서명']}({sensor['태그']})", sensor['재는것'])}
+           '구성 요소-센서': (f"{sensor['설비코드']} {sensor['설치위치']}", f"{sensor['센서명']}({sensor['태그']})"),
+           '센서-물리량': (f"{sensor['센서명']}({sensor['태그']})", sensor['측정항목'])}
     if part:
         out['구성 요소-부품'] = (f"{part['설비코드']} {part['구성요소']}", part['교체부품'])
     if unit:
@@ -371,7 +371,7 @@ def name_map(src, rows_done, model_of):
     for line, r in src['구성요소_목록.csv']:
         if rows_done.get(('구성요소_목록.csv', line)) or r['설비코드'] not in model_of:
             continue
-        tags = sorted(s['태그'] for _, s in live_sensors if s['설비코드'] == r['설비코드'] and s['붙은곳'] == r['구성요소'])
+        tags = sorted(s['태그'] for _, s in live_sensors if s['설비코드'] == r['설비코드'] and s['설치위치'] == r['구성요소'])
         items.append({'설비코드': r['설비코드'], '모델': model_of[r['설비코드']], '계통': r['계통'], '이름': r['구성요소'], '태그': tags,
                       '부품': resolve_cell(r['교체부품'], parts, cross)[0] or '', '줄': f'구성요소_목록.csv:{line}'})
     groups = grouped(items, same_kind)
@@ -390,7 +390,7 @@ def name_map(src, rows_done, model_of):
 
 
 def name_of(named, raw, model):
-    """원자료 이름(붙은곳)을 그 모델의 설비끼리 하나로 맞춘 이름으로. 그 모델의 구성 요소 행에 없는 이름은 원자료 이름 그대로 견준다."""
+    """원자료 이름(설치위치)을 그 모델의 설비끼리 하나로 맞춘 이름으로. 그 모델의 구성 요소 행에 없는 이름은 원자료 이름 그대로 견준다."""
     return named.get((raw, model), raw)
 
 
@@ -424,7 +424,7 @@ def quantity_map(src, rows_done, assets, place_of):
         if rows_done.get(('센서_목록.csv', line)) or r['설비코드'] not in assets:
             continue
         place, group = place_of(line, r)
-        items.append((line, {**{k: r[k] for k in ('설비코드', '태그', '센서명', '재는것', '단위')}, '붙은곳': place, '계통': group, '줄': f'센서_목록.csv:{line}'}))
+        items.append((line, {**{k: r[k] for k in ('설비코드', '태그', '센서명', '측정항목', '단위')}, '설치위치': place, '계통': group, '줄': f'센서_목록.csv:{line}'}))
     out, named = {}, {}
     for members in grouped(items, lambda a, b: ask(mod, 'same_quantity', bool, dict(a[1]), dict(b[1]))):
         name = ask(mod, 'quantity_name', str, [dict(m) for _, m in members])
@@ -473,7 +473,7 @@ def kept(kind, src):
 
 def classes_view():
     """내 식별자 틀로 원자료 행마다 식별자를 지었을 때 — 서로 다른 식별자 수, 겹치는 행, 틀에 쓴 칸이 빈 행(이름은 아직 원자료 그대로).
-    돌려주는 것: (클래스, {클래스: {'행', '개수', '겹침', '빈칸', '파일'}}, 센서 목록의 재는것 칸에 적힌 이름마다 [(이름, 그 이름으로 적힌 센서 행 수)])."""
+    돌려주는 것: (클래스, {클래스: {'행', '개수', '겹침', '빈칸', '파일'}}, 센서 목록의 측정항목 칸에 적힌 이름마다 [(이름, 그 이름으로 적힌 센서 행 수)])."""
     classes = read_classes()
     src = raw()
     out = {}
@@ -487,7 +487,7 @@ def classes_view():
             except Stop:
                 blank.append(line)
         out[kind] = {'행': len(rows), '개수': len(seen), '겹침': {k: v for k, v in seen.items() if len(v) > 1}, '빈칸': blank, '파일': TABLE[kind]}
-    written = [r['재는것'] for _, r in src['센서_목록.csv']]
+    written = [r['측정항목'] for _, r in src['센서_목록.csv']]
     return classes, out, [(name, written.count(name)) for name in dict.fromkeys(written)]
 
 
@@ -561,11 +561,11 @@ def links_view():
                 뒤_없음=sorted(f'{said(s)}(구성요소_목록.csv:{rows[0][0]})' for s, rows in seats.items() if s[0] not in model_of))]
     per_seat, stray = {s: [] for s in seats}, []
     for line, r in live('센서_목록.csv'):
-        s = seat(r['설비코드'], r['붙은곳'])
+        s = seat(r['설비코드'], r['설치위치'])
         if s in seats:
             per_seat[s].append(r['태그'])
         else:
-            stray.append(f"{r['설비코드']}:{r['태그']}(센서_목록.csv:{line} 붙은곳 「{r['붙은곳']}」)")
+            stray.append(f"{r['설비코드']}:{r['태그']}(센서_목록.csv:{line} 설치위치 「{r['설치위치']}」)")
     out.append(dict(앞='구성 요소', 뒤='센서', 앞_최대=most(per_seat), 뒤_최대=(1 if any(per_seat.values()) else 0, []),
                     앞_없음=[f'{said(s)}(구성요소_목록.csv:{seats[s][0][0]})' for s, v in per_seat.items() if not v], 뒤_없음=stray))
     parts = {r['품번']: line for line, r in src['예비품_목록.csv']}
@@ -722,9 +722,9 @@ def build(stage, write=True):
             raise Stop(f'자료/센서_목록.csv:{line}: 설비코드 「{r["설비코드"]}」가 모델의 설비에 없습니다.')
 
     def place_of(line, r):
-        cname = name_of(named, r['붙은곳'], model_of[r['설비코드']])
+        cname = name_of(named, r['설치위치'], model_of[r['설비코드']])
         if (r['설비코드'], cname) not in comps:
-            raise Stop(f'자료/센서_목록.csv:{line}: 붙은곳 「{r["붙은곳"]}」(→ {cname})이 {r["설비코드"]}의 구성 요소에 없습니다 — 붙은곳 칸의 이름이 그 설비의 구성 요소 목록에 적힌 이름과 같은지 봅니다.')
+            raise Stop(f'자료/센서_목록.csv:{line}: 설치위치 「{r["설치위치"]}」(→ {cname})이 {r["설비코드"]}의 구성 요소에 없습니다 — 설치위치 칸의 이름이 그 설비의 구성 요소 목록에 적힌 이름과 같은지 봅니다.')
         return cname, comps[(r['설비코드'], cname)][2]['계통']
     qmap = quantity_map(src, rows_done, assets, place_of)
     base, base_shown = unit_map(src, qmap)
@@ -750,7 +750,7 @@ def build(stage, write=True):
         rel_('구성 요소-센서', comps[(code, place_of(line, r)[0])][0], sid, f'센서_목록.csv:{line}')
         quants.setdefault(qid, (qname, '' if base[qname] == UNKNOWN else base[qname], f'자료/센서_목록.csv:{line}'))
         rel_('센서-물리량', sid, qid, f'센서_목록.csv:{line}')
-        sensors.append((sid, code, r['태그'], qname, f'센서_목록.csv:{line}', r['재는것']))
+        sensors.append((sid, code, r['태그'], qname, f'센서_목록.csv:{line}', r['측정항목']))
     for qid, (qname, unit_, first) in quants.items():
         node('물리량', qid, first, {'물리량': qname, '기준단위': unit_})
     info['센서'] = sensors

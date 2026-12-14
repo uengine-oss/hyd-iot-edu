@@ -589,15 +589,15 @@ def schema_choices(folder, branch):
         return {'identifiers_clashing': want, 'model_stops': True}
     tried('sensor-identifier-without-asset-code', {'classes.csv': text('classes.csv').replace('{설비코드}:{태그}', '{태그}')}, id_without_asset_code)
 
-    def rule_by_written_name():      # 물리량 규칙을 「재는것 글자가 같으면 같다」로만 쓰면 사람마다 다르게 적은 이름이 따로 갈려 묶음 수와 질문 2의 답이 달라진다
-        written = len({r['재는것'] for r in sensors})
+    def rule_by_written_name():      # 물리량 규칙을 「측정항목 글자가 같으면 같다」로만 쓰면 사람마다 다르게 적은 이름이 따로 갈려 묶음 수와 질문 2의 답이 달라진다
+        written = len({r['측정항목'] for r in sensors})
         groups = next(b for b in blocks(folder, 'quantities') if b['kind'] == 'gather')
         assert len(groups['rows']) == written, (len(groups['rows']), written)
         command(folder, 'run.py', 'parts', '--no-open')
         off = [x for x in states() if x[1] != '같음']
         assert off and all(k.startswith('2 |') for k, _, _ in off), off
         return {'quantities': written, 'rows_different': len(off)}
-    tried('quantity-rule-by-written-name-only', {'quantity_rules.py': "def same_quantity(a, b):\n    return a['재는것'] == b['재는것']\n\n\ndef quantity_name(members):\n    return members[0]['재는것']\n"}, rule_by_written_name)
+    tried('quantity-rule-by-written-name-only', {'quantity_rules.py': "def same_quantity(a, b):\n    return a['측정항목'] == b['측정항목']\n\n\ndef quantity_name(members):\n    return members[0]['측정항목']\n"}, rule_by_written_name)
 
     before = states()
     assert before and all(state == '같음' for _, state, _ in before), before
