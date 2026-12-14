@@ -1,0 +1,29 @@
+"""다 만든 가이드 HTML을 크롬으로 열어 본다 — 폭 1440(큰 화면) · 900(반쪽 창) · 500(휴대폰)에서 복사 단추 · 그림 확대 · 가로 넘침 · 오른쪽 칸의 너비를 재고, 1440에서 한 화면(900)보다 긴 단계를 대며,
+실제 크기로 찍은 그림을 남긴다. 사용: <py> 가이드검사.py <가이드.html> [--그림 <폴더>]  — 걸린 것이 있으면 종료 1. 글이 쉬운지 · 테두리가 맞는 자리인지는 재지 못하니 남긴 그림을 한 장씩 본다."""
+import argparse, json, re, subprocess, tempfile
+from pathlib import Path
+from PIL import Image
+CH = next(p for p in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe') if Path(p).exists())
+T = r'''<script>(async()=>{const w=ms=>new Promise(z=>setTimeout(z,ms)),r={};let got='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async x=>{got=x}}});const N=e=>+e.closest('.step').id.slice(1);
+r.높이=document.documentElement.scrollHeight;r.긴단계=[...document.querySelectorAll('.step')].filter(x=>x.offsetHeight>innerHeight).map(x=>+x.id.slice(1));
+r.복사=[];for(const b of document.querySelectorAll('.cp')){b.click();await w(12);if(got!==b.previousElementSibling.textContent||!got.trim())r.복사.push(N(b));got=''}
+r.확대=[];const D=document.querySelector('dialog');for(const f of document.querySelectorAll('main .shot')){f.click();await w(8);if(!D.open)r.확대.push(N(f));D.click()}
+r.칸=[...new Set([...document.querySelectorAll('.side>*')].map(e=>Math.round(e.getBoundingClientRect().width)))];r.빈오른쪽=[...document.querySelectorAll('.side')].filter(e=>!e.children.length).map(N);
+r.넘침=[...document.querySelectorAll('.step *')].filter(e=>!e.closest('.shot')&&e.getBoundingClientRect().right>e.closest('.step').getBoundingClientRect().right+1).map(N).filter((x,i,a)=>a.indexOf(x)===i);
+document.title='R'+JSON.stringify(r)})()</script></body>'''
+def chrome(prof, w, h, url, *a): return subprocess.run([CH, '--headless=new', '--disable-gpu', f'--user-data-dir={prof}', '--hide-scrollbars', f'--window-size={w},{h}', '--virtual-time-budget=20000', *a, url], capture_output=True, timeout=180).stdout
+a = argparse.ArgumentParser(); a.add_argument('html', type=Path); a.add_argument('--그림', type=Path); o = a.parse_args(); bad = 0
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+    q = Path(d) / 't.html'; q.write_text(o.html.read_text(encoding='utf-8').replace('</body>', T), encoding='utf-8'); H = {}
+    for w in (1440, 900, 500):
+        m = re.search(r'<title>R(.*?)</title>', chrome(d + '/p', w, 900, q.as_uri(), '--dump-dom').decode('utf-8', 'replace'))
+        if not m: raise SystemExit(f'{o.html.name}: 폭 {w}에서 쪽이 끝까지 열리지 않았다')
+        r = json.loads(m[1]); H[w] = r.pop('높이'); wrong = [k for k in ('복사', '확대', '넘침', '빈오른쪽') if r[k]] + (['칸'] if len(r['칸']) > 1 else []); bad += len(wrong)
+        print(w, '걸림 ' + ' · '.join(f'{k} {r[k]}' for k in wrong) if wrong else '이상 없음', '· 한 화면보다 긴 단계', r['긴단계'] or '없음')
+    if o.그림:
+        o.그림.mkdir(parents=True, exist_ok=True)
+        for w in (1440, 500):
+            p = Path(d) / 's.png'; chrome(d + '/p', w, H[w] + 40, o.html.resolve().as_uri(), f'--screenshot={p}'); im = Image.open(p).convert('RGB'); n = 0
+            for y in range(0, H[w], 1500): n += 1; im.crop((0, y, w, min(y + 1540, im.height))).save(o.그림 / f'{o.html.stem}_{w}_{n:02d}.jpg', quality=88)
+            print(f'그림 폭 {w}: {n}장')
+raise SystemExit(1 if bad else 0)
