@@ -254,7 +254,7 @@ def graph_cypher(new_unit=False):
         if r['한계']:
             props += [f"s.limit = {r['한계']}", f"s.limitType = {q(r['한계구분'])}"]
         out.append(f"MERGE (s:Sensor {{id: {q(sid)}}}) SET {', '.join(props)};")
-        out.append(f"MATCH (c:Component {{id: {q(r['설비코드'] + ':' + r['붙은곳'])}}}), (s:Sensor {{id: {q(sid)}}}) MERGE (c)-[:HAS_SENSOR]->(s);")
+        out.append(f"MATCH (c:Component {{id: {q(r['설비코드'] + ':' + r['붙은곳'])}}}), (s:Sensor {{id: {q(sid)}}}) MERGE (c)-[:MONITORED_BY]->(s);")
     return '\n'.join(out) + '\n'
 
 

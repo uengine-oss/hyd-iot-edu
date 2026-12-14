@@ -273,7 +273,7 @@ def variant_model_as_property():
     texts['properties.csv'] += 'Asset,model,글자,예,질문 2가 설비 모델과 함께 견준다 — 모델에서 출발하는 질문이 없어 설비의 값으로 둔다\n'
     texts = drop(texts, 'relations.csv', ('HAS_MODEL,',))
     lines = drop(texts, 'paths.csv', ('2,',))['paths.csv'].splitlines(True)
-    lines.insert(2, '2,Sensor.measures,HAS_SENSOR → HAS_COMPONENT,,Asset.code | Asset.model | Sensor.tag | Sensor.normal | Sensor.limit | Sensor.limitType\n')
+    lines.insert(2, '2,Sensor.measures,MONITORED_BY → HAS_COMPONENT,,Asset.code | Asset.model | Sensor.tag | Sensor.normal | Sensor.limit | Sensor.limitType\n')
     texts['paths.csv'] = ''.join(lines)
     return texts
 
@@ -458,7 +458,7 @@ def expected_counts():
     t = A.tables(False)
     eq, comp, sen, part = t['equipment.csv'], t['components.csv'], t['sensors.csv'], t['spare_parts.csv']
     return {'Asset': len(eq), 'Component': len(comp), 'Sensor': len(sen), 'Model': len({e['모델'] for e in eq}), 'Part': len(part),
-            'HAS_COMPONENT': len(comp), 'HAS_SENSOR': len(sen), 'HAS_MODEL': len(eq), 'USES_PART': sum(1 for c in comp if c['교체부품'])}
+            'HAS_COMPONENT': len(comp), 'MONITORED_BY': len(sen), 'HAS_MODEL': len(eq), 'USES_PART': sum(1 for c in comp if c['교체부품'])}
 
 
 def mapping_with(text, replace=None, remove=()):
@@ -508,7 +508,7 @@ def graph_steps(folder, book, addon):
     book.check('2 다시 load해도 늘지 않음', counts(folder) == first, lines_with(again, '늘어난 것'))
     queries = sections(answer['questions.cypher'])
     # 가이드가 Browser에서 이미 넣은 설비를 CREATE · MERGE로 한 번 더 만들고 세던 과정은 07 최종 대본에서 빠져 가이드에도 없다 — 남은 쿼리만 본다
-    browser = probe(folder, [("MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:HAS_SENSOR]->(s:Sensor) RETURN a, r1, c, r2, s", {}),
+    browser = probe(folder, [("MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:MONITORED_BY]->(s:Sensor) RETURN a, r1, c, r2, s", {}),
                              ('MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType', {}),
                              ("MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c", {}),
                              ('MATCH (a:Asset) RETURN DISTINCT valueType(a.installed)', {})])
@@ -546,11 +546,11 @@ def graph_steps(folder, book, addon):
 
     mapping = answer['mapping.csv']
     by_name = {'Component.id': 'Component.id,components.csv,구성요소,\n', 'HAS_COMPONENT': 'HAS_COMPONENT,components.csv,설비코드 → 구성요소,\n',
-               'HAS_SENSOR': 'HAS_SENSOR,sensors.csv,붙은곳 → 설비코드 + 태그,\n', 'USES_PART': 'USES_PART,components.csv,구성요소 → 교체부품,\n'}
+               'MONITORED_BY': 'MONITORED_BY,sensors.csv,붙은곳 → 설비코드 + 태그,\n', 'USES_PART': 'USES_PART,components.csv,구성요소 → 교체부품,\n'}
     broken = {'구성 요소 식별자를 이름만으로(관계 줄도 그 꼴로)': (mapping_with(mapping, by_name), '카디널리티를 어겼어요'),
-              '관계 줄의 식별자 꼴이 클래스와 다름(센서 끝을 태그만으로)': (mapping_with(mapping, {'HAS_SENSOR': 'HAS_SENSOR,sensors.csv,설비코드 + 붙은곳 → 태그,\n'}),
+              '관계 줄의 식별자 꼴이 클래스와 다름(센서 끝을 태그만으로)': (mapping_with(mapping, {'MONITORED_BY': 'MONITORED_BY,sensors.csv,설비코드 + 붙은곳 → 태그,\n'}),
                                                        '같은 꼴로 만들어야 이어집니다'),
-              '이을 대상 없음(센서의 시작 쪽을 태그 열로)': (mapping_with(mapping, {'HAS_SENSOR': 'HAS_SENSOR,sensors.csv,설비코드 + 태그 → 설비코드 + 태그,\n'}), '이을 대상이 없어요'),
+              '이을 대상 없음(센서의 시작 쪽을 태그 열로)': (mapping_with(mapping, {'MONITORED_BY': 'MONITORED_BY,sensors.csv,설비코드 + 태그 → 설비코드 + 태그,\n'}), '이을 대상이 없어요'),
               '필수 속성 줄 빠짐(Sensor.measures)': (mapping_with(mapping, remove=('Sensor.measures',)), 'measures'),
               '없는 열(측정항목)': (mapping_with(mapping, {'Sensor.measures': 'Sensor.measures,sensors.csv,측정항목,\n'}), '측정항목')}
     for name, (text, mark) in broken.items():

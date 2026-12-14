@@ -29,7 +29,7 @@ import session2_guide_requests_trial as GR      # noqa: E402 — ZIP 풀기 · �
 
 NEW, GO = 'new', 'resume'
 # 가이드가 Browser에 치게 하는 쿼리 — 가이드 글과 같은지 시작할 때 본다(다르면 멈춘다)
-BROWSER = {'06': ["MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:HAS_SENSOR]->(s:Sensor) RETURN a, r1, c, r2, s",
+BROWSER = {'06': ["MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:MONITORED_BY]->(s:Sensor) RETURN a, r1, c, r2, s",
                   'MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType',
                   "MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c"]}
 MAPPING_FILE = 'app/features/mapping.csv'
