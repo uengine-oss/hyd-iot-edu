@@ -21,6 +21,7 @@ it/supabase/.branches/
 /workspace/
 /.claude/
 /.codex/hooks.json
+/.github/workflows/guide-web.yml
 /CLAUDE.md
 /AGENTS.md
 # 진행 중 작업 자리(이 PC 전용 — 작업 스펙 · 녹화 원본 · 임시 출력, 확정되면 지운다). 어느 브랜치에도 올리지 않는다.
