@@ -3,7 +3,7 @@
 import subprocess, sys
 from pathlib import Path
 H = Path(__file__).resolve().parent / 'assets/v2'
-P = dict(k=('#0E5A50', '#8FE3D3'), a=('#3A2FA3', '#C3BCFF'), p=('#86380F', '#FFC594'), h=('#171C26', '#FFFFFF'))
+BG, LINE, NUM = '#1D55C4', '#FFFFFF', '#FFB938'   # 메인 파랑 · 흰 그림 · 번호 주황 — 학생 가이드 틀(가이드틀.py COLOR)과 같은 색. 파트는 색이 아니라 그림으로 나뉜다(1~4 관계 · 5~8 에이전트 · 9~11 흐름)
 def line(x1, y1, x2, y2, c, w=3, o=1): return f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{c}" stroke-width="{w}" opacity="{o}"/>'
 def dot(x, y, r, f, s=None): return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{f}"' + (f' stroke="{s}" stroke-width="3"' if s else '') + '/>'
 def box(x, y, w, h, f, s=None, r=10): return f'<rect x="{x-w/2}" y="{y-h/2}" width="{w}" height="{h}" rx="{r}" fill="{f}"' + (f' stroke="{s}" stroke-width="3"' if s else '') + '/>'
@@ -37,17 +37,14 @@ def art(n, bg, c):
     if n == 10: return flow(225, [860, 970, 1100, 1230, 1340], bg, c, 3) + flow(375, [860, 970, 1100, 1230, 1340], bg, c, 2)
     s = flow(300, [1040, 1150, 1270, 1370], bg, c, 2)
     return line(905, 300, 1022, 300, c, 3, .5) + loop(840, 300, 70, bg, c, 3) + s
-def page(body, bg): return f'<!DOCTYPE html><meta charset="utf-8"><style>*{{margin:0}}body{{width:1500px;height:600px;background:{bg};overflow:hidden}}</style><svg width="1500" height="600" viewBox="0 0 1500 600">{body}</svg>'
+def page(body, bg): return f'<!DOCTYPE html><meta charset="utf-8"><style>*{{margin:0}}body{{width:1500px;height:600px;background:linear-gradient(100deg,#1a47a6,{bg});overflow:hidden}}</style><svg width="1500" height="600" viewBox="0 0 1500 600">{body}</svg>'
 def shot(name, doc):
     f = H / f'{name}.html'; f.write_text(doc, encoding='utf-8')
     subprocess.run([r'C:\Program Files\Google\Chrome\Application\chrome.exe', '--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=1500,600', f'--screenshot={H / (name + ".png")}', f.as_uri()], check=True, capture_output=True)
     f.unlink()
 for n in range(1, 12):
-    bg, c = P['k' if n <= 4 else 'a' if n <= 8 else 'p']
-    ticks = ''.join(f'<rect x="{116 + i * 34}" y="412" width="24" height="6" rx="3" fill="{c}" opacity="{1 if i < n else .25}"/>' for i in range(11))
-    shot(f'{n:02d}', page(f'<text x="104" y="372" font-family="Bahnschrift" font-weight="600" font-size="230" fill="#fff">{n:02d}</text>{ticks}{art(n, bg, c)}', bg))
-bg = P['h'][0]
-shot('home', page('<g transform="translate(-660 0)">' + graph(7, bg, P['k'][1]) + '</g>' + line(590, 300, 640, 300, '#fff', 3, .35)
-                  + '<g transform="translate(-330 0)">' + loop(1120, 300, 118, bg, P['a'][1], 3) + '</g>' + line(930, 300, 972, 300, '#fff', 3, .35)
-                  + '<g transform="translate(150 0)">' + flow(300, [850, 955, 1070, 1160], bg, P['p'][1], 2) + '</g>', bg))
+    ticks = ''.join(f'<rect x="{116 + i * 34}" y="412" width="24" height="6" rx="3" fill="{NUM if i < n else LINE}" opacity="{1 if i < n else .3}"/>' for i in range(11))
+    shot(f'{n:02d}', page(f'<text x="104" y="372" font-family="Bahnschrift" font-weight="600" font-size="230" fill="#fff">{n:02d}</text>{ticks}{art(n, BG, LINE)}', BG))
+shot('home', page('<g transform="translate(-660 0)">' + graph(7, BG, LINE) + '</g>' + line(590, 300, 640, 300, NUM, 5) + '<g transform="translate(-330 0)">' + loop(1120, 300, 118, BG, LINE, 3) + '</g>'
+                  + line(930, 300, 972, 300, NUM, 5) + '<g transform="translate(150 0)">' + flow(300, [850, 955, 1070, 1160], BG, LINE, 2) + '</g>', BG))
 print(sorted(p.name for p in H.glob('*.png')))
