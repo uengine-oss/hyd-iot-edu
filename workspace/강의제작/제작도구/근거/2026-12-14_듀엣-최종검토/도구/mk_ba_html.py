@@ -34,17 +34,49 @@ def sents(s):
     return [x for x in re.split(r'(?<=[.?!])\s+', s.strip()) if x]
 
 
+def _words(a, b):
+    """바뀐 문장 묶음 안에서 낱말끼리 견준다. 돌려주는 것: (앞 HTML, 뒤 HTML)."""
+    aw, bw = a.split(), b.split()
+    sm = difflib.SequenceMatcher(None, aw, bw, autojunk=False)
+    if sm.ratio() < 0.3:  # 거의 새로 쓴 문장은 통째로 칠한다
+        return f'<del>{E(a)}</del>', f'<ins>{E(b)}</ins>'
+    ops = [list(o) for o in sm.get_opcodes()]
+    # 바뀐 낱말 사이에 낀 같은 낱말 하나는 함께 칠한다(색 조각이 흩어지지 않게)
+    for k in range(1, len(ops) - 1):
+        if ops[k][0] == 'equal' and ops[k][2] - ops[k][1] == 1 and ops[k-1][0] != 'equal' and ops[k+1][0] != 'equal':
+            ops[k][0] = 'replace'
+    left, right = [], []
+    for tag, i1, i2, j1, j2 in ops:
+        x, y = E(' '.join(aw[i1:i2])), E(' '.join(bw[j1:j2]))
+        if tag == 'equal':
+            left.append(x); right.append(y)
+        else:
+            if x: left.append(f'<del>{x}</del>')
+            if y: right.append(f'<ins>{y}</ins>')
+    # 이웃한 표시는 하나로 잇는다
+    fix = lambda s: s.replace('</del> <del>', ' ').replace('</ins> <ins>', ' ')
+    return fix(' '.join(left)), fix(' '.join(right))
+
+
 def marked(old, new):
+    """문장끼리 먼저 맞추고, 바뀐 문장 묶음 안에서는 낱말까지 견준다."""
     a, b = sents(old), sents(new)
     left, right = [], []
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if tag == 'equal':
-            left += [f'<span class="s">{E(x)}</span>' for x in a[i1:i2]]
-            right += [f'<span class="s">{E(x)}</span>' for x in b[j1:j2]]
+            left.append(E(' '.join(a[i1:i2]))); right.append(E(' '.join(b[j1:j2])))
+        elif tag == 'delete':
+            left.append(f'<del>{E(" ".join(a[i1:i2]))}</del>')
+        elif tag == 'insert':
+            right.append(f'<ins>{E(" ".join(b[j1:j2]))}</ins>')
         else:
-            left += [f'<span class="s del">{E(x)}</span>' for x in a[i1:i2]]
-            right += [f'<span class="s add">{E(x)}</span>' for x in b[j1:j2]]
-    return ' '.join(left), ' '.join(right)
+            l, r = _words(' '.join(a[i1:i2]), ' '.join(b[j1:j2]))
+            left.append(l); right.append(r)
+    l, r = ' '.join(left), ' '.join(right)
+    # 색을 걷어 내면 앞 판 · 뒤 판의 말과 글자 하나 다르지 않아야 한다
+    plain = lambda s: html.unescape(re.sub(r'</?(del|ins)>', '', s))
+    assert plain(l).split() == old.split() and plain(r).split() == new.split(), (old, new)
+    return l, r
 
 
 def md_inline(s):
@@ -96,11 +128,12 @@ def episode_html(eid, short, title, fname, length, why):
 
 def main(out):
     why = json.loads((D / '윤문준비/02회차/전후/까닭.json').read_text(encoding='utf-8'))
-    parts, total, changed, nav = [], 0, 0, []
+    parts, total, changed, nav, summ = [], 0, 0, [], []
     for eid, short, title, fname, length in EPS:
         h, n, c = episode_html(eid, short, title, fname, length, why)
         parts.append(h); total += n; changed += c
         nav.append(f'<a href="#{eid}">{short} <span>{c}</span></a>')
+        summ.append(f'<tr><td><a href="#{eid}">{short}</a> {E(title)}</td><td>{c} / {n}</td><td>{length}</td></tr>')
     fixes = fix_rows()
     fix_cards = []
     for where, what, how in fixes:
@@ -110,8 +143,9 @@ def main(out):
 <h3>{pill}{md_inline(where)}</h3>
 <dl><dt>무엇이 왜 걸리나</dt><dd>{md_inline(what)}</dd><dt>어떻게 고치면 좋겠나</dt><dd>{md_inline(how)}</dd></dl>
 </article>''')
-    page = TEMPLATE.replace('@@NAV@@', '\n'.join(nav)).replace('@@EPISODES@@', '\n'.join(parts)) \
-        .replace('@@TOTAL@@', str(total)).replace('@@CHANGED@@', str(changed)) \
+    tpl = re.sub(r'\[\[(.+?)\]\]', r'<mark>\1</mark>', TEMPLATE)
+    page = tpl.replace('@@NAV@@', '\n'.join(nav)).replace('@@EPISODES@@', '\n'.join(parts)) \
+        .replace('@@SUMM@@', '\n'.join(summ)).replace('@@TOTAL@@', str(total)).replace('@@CHANGED@@', str(changed)) \
         .replace('@@FIXN@@', str(len(fixes))).replace('@@FIXES@@', '\n'.join(fix_cards))
     Path(out).write_text(page, encoding='utf-8')
     print(f'큐 {total}개 가운데 {changed}개, 고칠 곳 {len(fixes)}줄 → {out}')
@@ -130,7 +164,8 @@ TEMPLATE = '''<!DOCTYPE html>
 /* 짜임: 한 단 문서. 위에 요약과 07 판정, 그 아래 편마다 큐 카드(왜 → 앞 | 뒤 두 단, 좁으면 한 단). */
 :root{
   --bg:#f4f6f5; --surface:#ffffff; --ink:#1b2326; --muted:#5a676c; --line:#d6dcda; --accent:#0d6b6b;
-  --del-bg:#fde6e1; --del-ink:#7d2518; --add-bg:#dcf2e3; --add-ink:#12532c;
+  --del-bg:#fde6e1; --del-ink:#7d2518; --del-line:#e59a8c; --add-bg:#dcf2e3; --add-ink:#12532c; --add-line:#7fc79a;
+  --mark-bg:#fff1c2; --mark-ink:#4d3a00; --mark-line:#e2b93b;
   --crit:#a3271b; --warn:#8a5600; --quote:#eef2f1;
   --display:"IBM Plex Sans KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --body:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
@@ -140,14 +175,16 @@ TEMPLATE = '''<!DOCTYPE html>
   :root:not([data-theme="light"]){
     color-scheme:dark;
     --bg:#13181a; --surface:#1b2225; --ink:#e5eae9; --muted:#9ba8ac; --line:#2f3a3d; --accent:#62c7bf;
-    --del-bg:#4a2420; --del-ink:#f4b9ae; --add-bg:#1c3f2a; --add-ink:#a9e2bc;
+    --del-bg:#4a2420; --del-ink:#f4b9ae; --del-line:#a9493b; --add-bg:#1c3f2a; --add-ink:#a9e2bc; --add-line:#3f9160;
+    --mark-bg:#4a3d10; --mark-ink:#f6e2a0; --mark-line:#b3912a;
     --crit:#f08a7c; --warn:#e3b25a; --quote:#232c2f;
   }
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
   --bg:#13181a; --surface:#1b2225; --ink:#e5eae9; --muted:#9ba8ac; --line:#2f3a3d; --accent:#62c7bf;
-  --del-bg:#4a2420; --del-ink:#f4b9ae; --add-bg:#1c3f2a; --add-ink:#a9e2bc;
+  --del-bg:#4a2420; --del-ink:#f4b9ae; --del-line:#a9493b; --add-bg:#1c3f2a; --add-ink:#a9e2bc; --add-line:#3f9160;
+  --mark-bg:#4a3d10; --mark-ink:#f6e2a0; --mark-line:#b3912a;
   --crit:#f08a7c; --warn:#e3b25a; --quote:#232c2f;
 }
 *{box-sizing:border-box}
@@ -174,8 +211,15 @@ nav a span{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
 section{display:flex;flex-direction:column;gap:16px;scroll-margin-top:64px}
 .note{max-width:72ch}
 .legend{font-size:14px;color:var(--muted)}
-.s.del{background:var(--del-bg);color:var(--del-ink);border-radius:3px;padding:1px 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.s.add{background:var(--add-bg);color:var(--add-ink);border-radius:3px;padding:1px 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+del,ins,mark{text-decoration:none;border-radius:3px;padding:1px 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+del{background:var(--del-bg);color:var(--del-ink);border-bottom:2px solid var(--del-line)}
+ins{background:var(--add-bg);color:var(--add-ink);border-bottom:2px solid var(--add-line);font-weight:500}
+mark{background:var(--mark-bg);color:var(--mark-ink);border-bottom:2px solid var(--mark-line)}
+.summ{overflow-x:auto;margin-top:16px}
+table{border-collapse:collapse;font-size:14.5px;min-width:320px}
+th,td{text-align:left;padding:6px 18px 6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+th{font-family:var(--display);font-size:12px;color:var(--muted);font-weight:600}
+.key{margin-top:16px;font-size:15px;max-width:72ch}
 .epno{font-family:var(--mono);font-size:15px;color:var(--surface);background:var(--accent);padding:2px 10px;border-radius:6px}
 .epmeta{color:var(--muted);font-size:14px}
 .same{color:var(--muted);font-size:13px;font-family:var(--mono)}
@@ -227,6 +271,12 @@ footer{color:var(--muted);font-size:13px}
 <div><b>@@FIXN@@곳</b><span>말로는 못 고쳐 원본을 봐야 하는 곳</span></div>
 <div><b>07 · 07덧</b><span>랩 원본을 고친 뒤 윤문(보내지 않음)</span></div>
 </div>
+<p class="key">색 읽는 법: 왼쪽 「변경 전」에서 <del>빨간 낱말</del>이 빠지거나 바뀐 말이고, 오른쪽 「변경 후」에서 <ins>초록 낱말</ins>이 새로 들어가거나 바뀐 말입니다. 색이 없는 말은 그대로입니다. 판정과 찍은 편에서는 서로 <mark>어긋나는 말</mark>을 노랗게 칠했습니다.</p>
+<div class="summ"><table>
+<thead><tr><th>편</th><th>말이 바뀐 큐</th><th>말 길이</th></tr></thead>
+<tbody>
+@@SUMM@@
+</tbody></table></div>
 </header>
 
 <nav aria-label="차례">
@@ -246,13 +296,13 @@ footer{color:var(--muted);font-size:13px}
 <h3><span class="pill src">랩이 틀림 · 원본 고침</span>쓴다(USES_PART)가 몇 대 몇인가</h3>
 <div class="pair">
 <div class="q"><h4>찍은 이론 01에서 학생이 들은 말 (22:17~23:16)</h4>
-<p>「1호기 쿨러 팬 쪽에 서면, 이 쿨러 팬은 팬 베어링도 쓰고 팬 축 씰도 써요.」</p>
-<p>「구성 요소 하나에 부품이 여러 개죠.」</p>
-<p>「어느 쪽에 서도 반대쪽이 여러 개라서, 쓴다는 N 대 M입니다.」</p>
+<p>「1호기 쿨러 팬 쪽에 서면, 이 쿨러 팬은 [[팬 베어링도 쓰고 팬 축 씰도 써요]].」</p>
+<p>「구성 요소 하나에 [[부품이 여러 개]]죠.」</p>
+<p>「어느 쪽에 서도 반대쪽이 여러 개라서, 쓴다는 [[N 대 M]]입니다.」</p>
 <p>「쿨러 코어 한 가지만 쓰는 오일 쿨러도 같은 쓴다로 잇습니다.」</p></div>
 <div class="q"><h4>07 실습에서 듣고 보게 될 것</h4>
-<p>랩이 모두에게 미리 넣어 주는 스키마: <code>USES_PART,Component,Part,N:1,구성 요소는 갈아 끼울 부품 하나를 쓴다</code></p>
-<p>강사 말 wn0307: 「스키마에서는 구성 요소 하나가 부품 한 가지를 쓰는데, 하나로 합쳐진 주 펌프에는 부품이 두 가지 이어졌거든요.」</p>
+<p>랩이 모두에게 미리 넣어 주는 스키마: <code>USES_PART,Component,Part,[[N:1]],구성 요소는 갈아 끼울 [[부품 하나를 쓴다]]</code></p>
+<p>강사 말 wn0307: 「스키마에서는 구성 요소 하나가 [[부품 한 가지를 쓰는데]], 하나로 합쳐진 주 펌프에는 부품이 두 가지 이어졌거든요.」</p>
 <p>강사 말 wn0105: 이 스키마가 「스키마 초안에서 따져 본 그대로죠」</p></div>
 </div>
 <ul>
@@ -268,11 +318,11 @@ footer{color:var(--muted);font-size:13px}
 <h3><span class="pill name">둘 다 맞음 · 이름 맞춤</span>HAS_SENSOR와 감시된다(MONITORED_BY)</h3>
 <div class="pair">
 <div class="q"><h4>찍은 편</h4>
-<p>이론 01: 「구성 요소에서 센서 쪽으로, 감시된다라는 이름으로 잇자고 정한 것이에요.」</p>
-<p>실습 04(학생이 직접 침): 「감시된다를 영어로 MONITORED_BY라고 적었습니다.」</p></div>
+<p>이론 01: 「구성 요소에서 센서 쪽으로, [[감시된다]]라는 이름으로 잇자고 정한 것이에요.」</p>
+<p>실습 04(학생이 직접 침): 「감시된다를 영어로 [[MONITORED_BY]]라고 적었습니다.」</p></div>
 <div class="q"><h4>07 랩과 대본</h4>
-<p>스키마: <code>HAS_SENSOR,Component,Sensor,1:N,센서는 구성 요소에 붙는다</code></p>
-<p>wn0105: 「구성 요소에 센서가 붙어 있다는 HAS_SENSOR처럼 …」</p></div>
+<p>스키마: <code>[[HAS_SENSOR]],Component,Sensor,1:N,센서는 구성 요소에 붙는다</code></p>
+<p>wn0105: 「구성 요소에 센서가 붙어 있다는 [[HAS_SENSOR]]처럼 …」</p></div>
 </div>
 <ul>
 <li>방향(구성 요소 → 센서)도 개수(1 대 N)도 같습니다. 이름만 다릅니다.</li>
@@ -294,7 +344,7 @@ footer{color:var(--muted);font-size:13px}
 
 <section id="how-to-read">
 <h2>전후 읽는 법</h2>
-<p class="note">왼쪽이 고치기 전, 오른쪽이 고친 뒤의 말 전체입니다. <span class="s del">빠지거나 바뀐 문장</span>과 <span class="s add">새로 들어가거나 바뀐 문장</span>에만 색을 입혔고, 색이 없는 문장은 그대로입니다. 「왜」는 이 큐를 고친 까닭입니다. 조작 칸(화면에서 하는 일)은 바꾸지 않았고, 말이 바뀌어 맞지 않게 된 짚는 구절만 새 말에 맞췄습니다.</p>
+<p class="note">아래부터 편마다 바뀐 큐가 듣는 차례로 이어집니다. 왼쪽이 고치기 전, 오른쪽이 고친 뒤의 말 전체이고, <del>빠지거나 바뀐 낱말</del>과 <ins>새로 들어가거나 바뀐 낱말</ins>에만 색을 입혔습니다. 거의 새로 쓴 문장은 문장째 칠했습니다. 「왜」는 이 큐를 고친 까닭입니다. 조작 칸(화면에서 하는 일)은 바꾸지 않았고, 말이 바뀌어 맞지 않게 된 짚는 구절만 새 말에 맞췄습니다.</p>
 </section>
 
 @@EPISODES@@
@@ -320,12 +370,38 @@ footer{color:var(--muted);font-size:13px}
 <section id="recorded">
 <h2>이미 찍은 편에서 찾은 곳</h2>
 <p class="note">찍은 2회차 다섯 편(이론 01 · 02 · 03, 실습 04 · 05)도 듣는 차례로 다시 들었습니다. 파일은 한 글자도 고치지 않았습니다. 다시 찍을지는 정해 주셔야 합니다.</p>
-<ol class="plain">
-<li><strong>이론 03, 50장과 60장.</strong> 50장 「구성 요소 테이블에서 두 행이 맞아요」(오일 쿨러 · 쿨러 팬)와 60장 「결과가 3행」(주 펌프 · 쿨러 팬 · 오일 쿨러). 같은 2호기인데 구성 요소 수가 다릅니다. 넷 가운데 이것만 숫자가 서로 어긋나는 것이라, 판정 규칙으로 보면 한쪽을 고쳐야 하는 쪽입니다(50장 말 한 문장과 장 그림의 표).</li>
-<li><strong>실습 05 k0303과 이론 03 57장.</strong> 식별자에서는 「쌍점 앞이 클래스」, Cypher에서는 「쌍점 뒤에 레이블」인데 잇는 말이 없습니다. 둘 다 맞는 말입니다.</li>
-<li><strong>실습 05 k0601.</strong> 「가상 값에 아니요 … 설비에 실제로 달려 있다」가 1회차의 「가상 설비」와 부딪혀 들릴 수 있습니다.</li>
-<li><strong>실습 05 k0103.</strong> 조작 칸은 화면 문장을 「온톨로지입니다」로 적었고 말은 「지식 그래프」입니다. 찍힌 화면 글이 어느 쪽인지는 영상에서 보셔야 합니다.</li>
-</ol>
+<article class="verdict src">
+<h3><span class="pill src">숫자가 어긋남</span>이론 03, 50장과 60장 — 2호기의 구성 요소가 몇 개인가</h3>
+<div class="pair">
+<div class="q"><h4>50장 (표에서 찾기)</h4><p>「첫 번째 조인을 하면 구성 요소 테이블에서 [[두 행]]이 맞아요. [[오일 쿨러 행에도 쿨러 팬 행에도]] 2호기의 설비 코드가 적혀 있으니까요.」</p></div>
+<div class="q"><h4>60장 (그래프에서 찾기)</h4><p>「그래서 [[3행]]입니다. MATCH 절이 2호기의 구성 요소를 모두 찾았고, 찾은 구성 요소마다 이름이 한 행씩 나왔으니까요. [[주 펌프, 쿨러 팬, 오일 쿨러]]입니다.」</p></div>
+</div>
+<p>같은 2호기인데 한쪽은 둘, 한쪽은 셋입니다. 넷 가운데 이것만 서로 함께 맞을 수 없어서, 판정 규칙으로 보면 한쪽을 고쳐야 합니다(제가 보기엔 50장의 말 한 문장과 그 장의 표 그림). 어느 쪽을 고칠지는 정해 주세요.</p>
+</article>
+<article class="verdict name">
+<h3><span class="pill name">둘 다 맞음 · 잇는 말 없음</span>실습 05 k0303과 이론 03 57장 — 쌍점 앞과 뒤</h3>
+<div class="pair">
+<div class="q"><h4>실습 05 k0303 (식별자 <code>asset:hyd-01</code>)</h4><p>「[[쌍점 앞]]의 영어 낱말은 설비라는 뜻입니다. 이 노드의 [[클래스]]를 영어로 적어 둔 거예요.」</p></div>
+<div class="q"><h4>이론 03 57장 (Cypher <code>(:Asset)</code>)</h4><p>「[[쌍점 뒤]]에는 [[레이블]]을 적습니다. Asset이 있으니 이 노드는 설비죠.」</p></div>
+</div>
+<p>하나는 식별자 글자, 하나는 쿼리라 둘 다 사실입니다. 다만 학생은 며칠 사이에 「앞이 클래스」와 「뒤가 레이블」을 잇는 말 없이 듣습니다.</p>
+</article>
+<article class="verdict name">
+<h3><span class="pill name">부딪혀 들릴 수 있음</span>실습 05 k0601과 1회차 실습 — 「가상」</h3>
+<div class="pair">
+<div class="q"><h4>1회차 실습 06 v0631</h4><p>「여기 설비 세 대는 컴퓨터 안에서 도는 [[가상 설비]]예요.」</p></div>
+<div class="q"><h4>2회차 실습 05 k0601</h4><p>「맨 위 [[가상 값에 아니요]]라고 적힌 건, 이 센서가 [[설비에 실제로 달려 있다]]는 뜻이에요.」</p></div>
+</div>
+<p>가상 설비에 「실제로 달린」 센서라는 말이 됩니다. 화면의 「가상 값」은 계산으로 만든 값이냐는 뜻이라 틀린 말은 아닙니다.</p>
+</article>
+<article class="verdict name">
+<h3><span class="pill rec">영상에서 확인</span>실습 05 k0103 — 화면 글과 말</h3>
+<div class="pair">
+<div class="q"><h4>대본의 조작 칸이 적은 화면 문장</h4><p>「AI가 판단할 때 읽는 [[온톨로지]]입니다.」</p></div>
+<div class="q"><h4>강사 말</h4><p>「1회차에는 이것을 [[지식 그래프]]라고 불렀어요.」</p></div>
+</div>
+<p>대본의 메모 표와 포털 코드는 화면 글을 「…지식 그래프입니다」로 적고 있어 조작 칸만 옛 글일 가능성이 큽니다. 찍힌 화면이 어느 쪽인지는 영상에서 한 번 보셔야 합니다.</p>
+</article>
 </section>
 
 <section id="fix-list">
