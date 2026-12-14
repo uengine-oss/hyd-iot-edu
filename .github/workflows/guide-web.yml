@@ -1,0 +1,32 @@
+# 학생이 링크로 여는 실습 가이드(https://uengine-oss.github.io/hyd-iot-edu/<N-M>)를 원고에서 만들어 GitHub Pages에 올린다.
+# workspace 브랜치의 `웹에낼것.txt`가 바뀐 push에서만 돈다 — 원고를 고치는 것만으로는 학생 쪽이 바뀌지 않는다(내는 것은 승인받은 뒤다, 「배포」).
+# 저장소가 커서(이력 10 GB) 만드는 데 드는 폴더만 받는다.
+name: 실습 가이드 웹 쪽
+on:
+  push:
+    branches: [workspace]
+    paths: ['workspace/강의제작/제작도구/가이드/웹에낼것.txt']
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: guide-web, cancel-in-progress: true}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: '${{ steps.d.outputs.page_url }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /workspace/강의제작/제작도구/가이드/
+            /workspace/강의제작/제작도구/notion-design/표지만들기.py
+            /workspace/강의제작/제작도구/촬영/neo4j/통합반_관계조회_칸.json
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.14'}
+      - run: pip install pillow
+      - run: python -X utf8 workspace/강의제작/제작도구/가이드/웹쪽만들기.py --나갈곳 site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+      - id: d
+        uses: actions/deploy-pages@v4

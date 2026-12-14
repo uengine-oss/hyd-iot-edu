@@ -57,7 +57,7 @@ PRACTICE = Path("D:/HYD-Practice") if os.name == "nt" else Path.home() / "HYD-Pr
 LAB_STATES = (".lab_connection.json", "랩_연결.json")   # 랩 DB 연결 파일(새 구조 · 옛 구조 랩) — 그 id가 그 폴더 컨테이너의 라벨 값이다
 LAB_LABEL = "hyd.practice.id"
 REF_SUFFIXES = {".md", ".json", ".py", ".sh", ".txt", ".csv", ".yaml", ".yml", ".mjs", ".js", ".html"}
-PATHS = ["workspace", ".claude", ".codex/hooks.json", "CLAUDE.md", "AGENTS.md"]
+PATHS = ["workspace", ".claude", ".codex/hooks.json", ".github/workflows/guide-web.yml", "CLAUDE.md", "AGENTS.md"]
 SKIP_DIRS = {"__pycache__", ".pytest_cache", "node_modules", "worktrees", "슬라이드", "조각_저장"}   # 둘 다 도구가 다시 만든다
 SKIP_FILES = {".claude/settings.local.json"}
 GITHUB_FILE_LIMIT, GITHUB_FILE_WARN = 100 * 1024 ** 2, 50 * 1024 ** 2
