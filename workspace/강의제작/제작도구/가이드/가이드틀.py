@@ -31,19 +31,20 @@ nav a{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:6px 10px;borde
 .ready{background:#fff;border:1px solid #e1e7ef;border-radius:12px;padding:14px 28px;margin:0 0 16px;box-shadow:0 1px 2px #1a2b4a0a}.ready b{color:var(--c);margin-right:14px}
 .step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:36px;align-items:start;background:#fff;border:1px solid #e1e7ef;border-radius:12px;padding:28px;margin:0 0 16px;scroll-margin-top:16px;box-shadow:0 1px 2px #1a2b4a0a}
 h2{font-size:21px;line-height:1.4;letter-spacing:-.02em;color:#1a212c;margin:0 0 12px;display:flex;gap:10px}h2 .num{flex:none;min-width:25px;height:25px;margin-top:2px;border-radius:7px;background:var(--n);color:var(--k);font-size:14px;font-weight:700;letter-spacing:0;display:grid;place-items:center}
-p{margin:0 0 10px;text-wrap:pretty}.nb{white-space:nowrap}b{color:#1a212c}.txt>:last-child,.side>:last-child{margin-bottom:0}
+p{margin:0 0 10px;text-wrap:pretty}.nb{white-space:nowrap}b{color:#1a212c}.txt>:last-child{margin-bottom:0}.side{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.side>*{margin:0}
 .do{background:var(--s);border-radius:9px;padding:13px 16px;margin:16px 0 12px;line-height:1.85;color:#1a212c;font-weight:600}.do u{text-decoration:none;background:#fff;border:1px solid var(--l);border-bottom-width:2px;border-radius:6px;padding:1px 8px 0;margin:0 1px;color:var(--c);font-weight:700;white-space:nowrap}
 .copy{display:flex;align-items:stretch;border:1px solid #d5dae1;border-radius:9px;overflow:hidden;margin:0 0 12px;background:#fff}.copy pre{flex:1;min-width:0;margin:0;padding:10px 16px;font:inherit;color:#1a212c;white-space:pre-wrap;overflow-wrap:anywhere}
-.copy .nm{flex:none;width:92px;padding:10px 0 10px 16px;color:#66707f;font-size:15.5px}.copy .nm+pre{padding-left:0}main a{color:var(--c);font-weight:600;text-underline-offset:3px}.cp{flex:none;width:68px;border:0;background:var(--c);color:#fff;font:600 14.5px/1.4 inherit;font-family:inherit;cursor:pointer}.cp:hover{background:var(--d)}
+.copy .nm{flex:none;width:92px;padding:10px 0 10px 16px;color:#66707f;font-size:15.5px}.copy .nm+pre{padding-left:0}main a{color:var(--c);font-weight:600;text-underline-offset:3px}.cp{flex:none;width:68px;border:0;background:var(--c);color:#fff;font:600 14.5px/1.4 inherit;font-family:inherit;cursor:pointer}.cp:hover{background:var(--d)}.url pre{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.copies{border:1px solid #d5dae1;border-radius:9px;overflow:hidden;margin:0 0 12px}.copies .copy{border:0;margin:0;align-items:center}.copies .copy+.copy{border-top:1px solid #e6eaee;border-radius:0}.copies .nm{align-self:flex-start}.copies .cp{width:54px;margin-right:10px;padding:5px 0;border-radius:6px;background:var(--s);color:var(--c)}.copies .cp:hover{background:var(--l)}
 .tip{font-size:15.5px;line-height:1.65;color:#66707f}.care{font-size:15.5px;line-height:1.65;background:#fff6e3;color:#6d4300;border-radius:9px;padding:10px 16px 10px 42px;position:relative}.care::before{content:'!';position:absolute;left:14px;top:13px;width:19px;height:19px;border-radius:50%;background:#e59a00;color:#fff;font:700 13px/19px "Segoe UI",sans-serif;text-align:center}.care b{color:#6d4300}
 code{font:.92em Consolas,"Malgun Gothic",monospace;background:#eef1f4;color:#1a212c;border-radius:5px;padding:2px 6px;letter-spacing:0}
-.shot{position:relative;display:block;width:100%;padding:0;border:0;border-radius:9px;overflow:hidden;background:#fff;cursor:zoom-in;aspect-ratio:var(--w)/var(--h)}.shot+.shot{margin-top:12px}
+.shot{position:relative;display:block;width:100%;padding:0;border:0;border-radius:9px;overflow:hidden;background:#fff;cursor:zoom-in;aspect-ratio:var(--w)/var(--h)}
 .shot::after{content:'';position:absolute;inset:0;border:1px solid #d5dae1;border-radius:9px;pointer-events:none}
 .shot img{position:absolute;max-width:none;width:calc(var(--W)/var(--w)*100%);left:calc(var(--x)/var(--w)*-100%);top:calc(var(--y)/var(--h)*-100%)}
 .shot i{position:absolute;border:3px solid #e02020;border-radius:8px;left:calc((var(--a) - var(--x))/var(--w)*100%);top:calc((var(--b) - var(--y))/var(--h)*100%);width:calc(var(--c1)/var(--w)*100%);height:calc(var(--d1)/var(--h)*100%)}
-.term{border-radius:9px;overflow:hidden;background:#1a202b;color:#c3ccd9;margin:0 0 12px}.term .copy{border:0;border-radius:0;margin:0;background:#262e3c}.term .copy pre{font:600 15.5px/1.6 Consolas,"Malgun Gothic",monospace;letter-spacing:0;color:#fff}.term .cp{background:none;border-left:1px solid #3a4456;color:#c3ccd9}.term .cp:hover{background:#333d4f}
+.term{border-radius:9px;overflow:hidden;background:#1a202b;color:#c3ccd9}.term .copy{border:0;border-radius:0;margin:0;background:#262e3c}.term .copy pre{font:600 15.5px/1.6 Consolas,"Malgun Gothic",monospace;letter-spacing:0;color:#fff}.term .cp{background:none;border-left:1px solid #3a4456;color:#c3ccd9}.term .cp:hover{background:#333d4f}
 .term .out{margin:0;padding:14px 16px;font:15px/1.7 Consolas,"Malgun Gothic",monospace;letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere}
-table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #d5dae1;border-radius:9px;overflow:hidden;font-size:16px;line-height:1.6;margin:0 0 12px}th,td{text-align:left;vertical-align:top;padding:10px 16px;border-top:1px solid #e6eaee}tr:first-child>*{border-top:0}th{width:33%;background:#f3f7fe;color:#1a212c;font-weight:700}
+table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #d5dae1;border-radius:9px;overflow:hidden;font-size:16px;line-height:1.6}th,td{text-align:left;vertical-align:top;padding:10px 16px;border-top:1px solid #e6eaee}tr:first-child>*{border-top:0}th{width:33%;background:#f3f7fe;color:#1a212c;font-weight:700}
 details{border:1px solid #d5dae1;border-radius:9px;margin:0 0 12px}summary{cursor:pointer;padding:10px 16px;color:var(--c);font-weight:600}details>div{padding:0 12px 1px}details .copy pre{font-size:16px;line-height:1.65}
 dialog{border:0;padding:0;background:none;max-width:none;max-height:none;width:100vw;height:100vh}dialog[open]{display:grid;place-items:center}dialog::backdrop{background:#0d1219e0}dialog .shot{--x:0!important;--y:0!important;--w:var(--W)!important;--h:var(--H)!important;width:min(97vw,calc(95vh*var(--W)/var(--H)));cursor:zoom-out}
 :focus-visible{outline:3px solid #7fb2f5;outline-offset:2px}
@@ -52,18 +53,22 @@ dialog{border:0;padding:0;background:none;max-width:none;max-height:none;width:1
 @media print{nav,.cp{display:none!important}.page{display:block}.step{break-inside:avoid}}
 '''
 JS = r'''
-(()=>{const S=[...document.querySelectorAll('.step')],R=[...document.querySelectorAll('nav a')];
-const O=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const i=S.indexOf(e.target);R.forEach((a,j)=>a.classList.toggle('now',i===j))}}),{rootMargin:'-20% 0px -70% 0px'});S.forEach(s=>O.observe(s));R[0].classList.add('now');
+(()=>{const S=[...document.querySelectorAll('.step')],R=[...document.querySelectorAll('nav a')],N=document.querySelector('nav');
+const O=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const i=S.indexOf(e.target);R.forEach((a,j)=>a.classList.toggle('now',i===j));const a=R[i],y=a.offsetTop;if(y<N.scrollTop+40||y+a.offsetHeight>N.scrollTop+N.clientHeight-40)N.scrollTop=y-N.clientHeight/2}}),{rootMargin:'-20% 0px -70% 0px'});S.forEach(s=>O.observe(s));R[0].classList.add('now');
 document.querySelectorAll('.cp').forEach(b=>b.onclick=async()=>{const p=b.previousElementSibling;try{await navigator.clipboard.writeText(p.textContent)}catch(e){const r=document.createRange(),s=getSelection();r.selectNodeContents(p);s.removeAllRanges();s.addRange(r);if(!document.execCommand('copy')){b.textContent='Ctrl+C';return}s.removeAllRanges()}b.textContent='복사됨';setTimeout(()=>b.textContent='복사',1500)});
 const D=document.querySelector('dialog');document.querySelectorAll('main .shot').forEach(f=>f.onclick=()=>{D.replaceChildren(f.cloneNode(true));D.showModal()});D.onclick=()=>D.close()})();
 '''
 
 
 def inl(t):
-    t = html.escape(t, quote=False); t = re.sub(r'\[([^\]]+)\]\((https?://[^)\s]+)\)', r'<a href="\2" target="_blank" rel="noopener">\1</a>', t); t = re.sub(r'`([^`]+)`', r'<code>\1</code>', t); t = re.sub(r'\[([^\]]+)\]', r'<u>\1</u>', t)
-    t = re.sub(r'(?<![\w/.=-])([A-Z]{1,5}(?:-[A-Z0-9]+)+)(?![\w-])', r'<span class="nb">\1</span>', t)   # HYD-01 같은 이름이 줄 끝 붙임표에서 갈라지지 않게
+    t = html.escape(t, quote=False); t = re.sub(r'\[([^\]]+)\]\((https?://[^)\s]+)\)', r'<a href="\2" target="_blank" rel="noopener">\1</a>', t); t = re.sub(r'`([^`]+)`', lambda m: f'<code{" class=nb" if len(m[1]) <= 24 else ""}>{m[1]}</code>', t); t = re.sub(r'\[([^\]]+)\]', r'<u>\1</u>', t)
+    t = re.sub(r'(?<![A-Za-z0-9_/.=-])([A-Z]{1,5}(?:-[A-Z0-9]+)+)(?![A-Za-z0-9_-])', r'<span class="nb">\1</span>', t)   # HYD-01 같은 이름이 줄 끝 붙임표에서 갈라지지 않게
     return re.sub(r'\*\*([^*]+)\*\*', r'<b>\1</b>', t)
-def copy(t, name=''): return '<div class="copy">' + (f'<span class="nm">{html.escape(name)}</span>' if name else '') + f'<pre>{html.escape(t, quote=False)}</pre><button type="button" class="cp">복사</button></div>'
+def copy(t, name=''): return f'<div class="copy{" url" if len(t) > 60 and re.fullmatch("https?://[^ ]+", t) else ""}">' + (f'<span class="nm">{html.escape(name)}</span>' if name else '') + f'<pre>{html.escape(t, quote=False)}</pre><button type="button" class="cp">복사</button></div>'
+def copies(p):
+    """복사할 글이 하나면 파란 단추 하나, 여럿이면 한 상자에 모으고 단추를 옅게 둔다 — 키 큰 파란 단추가 쌓이면 할 일보다 눈에 띈다."""
+    p = [p] if isinstance(p, str) and p else list(p); x = ''.join(copy(i[1], i[0]) if isinstance(i, tuple) else copy(i) for i in p)
+    return f'<div class="copies">{x}</div>' if len(p) > 1 else x
 def term(cmd, out=''): return f'<div class="term">{copy(cmd)}' + (f'<pre class="out">{html.escape(out, quote=False)}</pre>' if out else '') + '</div>'
 def table(*xs): return '<table>' + ''.join(f'<tr><th>{inl(a)}</th><td>{inl(b)}</td></tr>' for a, b in xs) + '</table>'
 def shot(path, crop, boxes, alt):
@@ -84,7 +89,7 @@ class Guide:
         """왼쪽은 늘 설명(say) → 할 일(do) → 복사 칸(paste) → 정답 보기(answer) → 조심(care) · 참고(tip) 차례다."""
         self.n += 1; n = self.n; self.nav.append(f'<a href="#s{n}"><span class="num">{n}</span><span>{inl(title)}</span></a>')
         left = ''.join(f'<p>{inl(t)}</p>' for t in ([say] if isinstance(say, str) else say))
-        left += (f'<p class="do">{inl(do)}</p>' if do else '') + (copy(paste) if isinstance(paste, str) and paste else ''.join(copy(x[1], x[0]) if isinstance(x, tuple) else copy(x) for x in paste))
+        left += (f'<p class="do">{inl(do)}</p>' if do else '') + copies(paste)
         left += ('<details><summary>정답 보기</summary><div>' + ''.join(map(copy, answer)) + '</div></details>') if answer else ''
         left += (f'<p class="care">{inl(care)}</p>' if care else '') + (f'<p class="tip">{inl(tip)}</p>' if tip else '')
         self.body.append(f'<section class="step" id="s{n}"><div class="txt"><h2><span class="num">{n}</span><span>{inl(title)}</span></h2>{left}</div><div class="side">{"".join(side)}</div></section>')
