@@ -80,17 +80,31 @@ SCRIPT = '''<div class="collect"><button type="button" id="collect">의견 모�
     });
     memo.addEventListener('input', function () { state.memo = memo.value; saved[n] = state; save(); });
   });
+  function where(box) {   // 카드 페이지는 카드 제목, 화면과 대본 페이지는 앞에 나온 편 · 절 제목과 구간 이름
+    var card = box.closest('.card'), h2 = '', h3 = '';
+    if (card) return card.querySelector('h2, summary').textContent.trim();
+    document.querySelectorAll('h2, h3').forEach(function (h) {
+      if (!(h.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+      if (h.tagName === 'H2') { h2 = h.textContent.trim(); h3 = ''; } else h3 = h.textContent.trim();
+    });
+    return [h2, h3, box.dataset.card].filter(Boolean).join(' · ');
+  }
+  function show(text) {   // 복사가 막힌 화면에서는 글을 펼쳐 골라 둔다
+    var t = document.getElementById('copytext') || document.createElement('textarea');
+    t.id = 'copytext'; t.rows = 10; t.style.width = '100%'; t.value = text;
+    document.querySelector('.collect').appendChild(t); t.select();
+    document.getElementById('collected').textContent = '자동 복사가 막혀 있습니다 — 아래 글을 Ctrl+C로 복사해 주세요';
+  }
   document.getElementById('collect').addEventListener('click', function () {
     var lines = [];
-    document.querySelectorAll('.card').forEach(function (card) {
-      var box = card.querySelector('.vote'), head = card.querySelector('h2, summary');
+    document.querySelectorAll('.vote').forEach(function (box) {
       var s = saved[box.dataset.card] || {};
-      if (s.v || s.memo) lines.push(head.textContent.trim() + ' — ' + (s.v || '고르지 않음') + (s.memo ? ': ' + s.memo.trim() : ''));
+      if (s.v || s.memo) lines.push(where(box) + ' — ' + (s.v || '고르지 않음') + (s.memo ? ': ' + s.memo.trim() : ''));
     });
     var text = lines.length ? lines.join('\\n') : '아직 고른 절이 없습니다';
     var done = function () { document.getElementById('collected').textContent = lines.length + '개 절을 복사했습니다'; };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { window.prompt('복사해 주세요', text); });
-    else window.prompt('복사해 주세요', text);
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { show(text); });
+    else show(text);
   });
 })();
 </script>'''
