@@ -95,7 +95,7 @@ class Guide:
         self.body.append(f'<section class="step" id="s{n}"><div class="txt"><h2><span class="num">{n}</span><span>{inl(title)}</span></h2>{left}</div><div class="side">{"".join(side)}</div></section>')
     def write(self, path):
         f = Path(path); art = MOTIF['art'](int(self.no.split('-')[0]), COLOR['c'], '#ffffff')
-        f.write_text(f'<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.no} {html.escape(self.title)}</title><style>:root{{{"".join(f"--{k}:{v};" for k, v in COLOR.items())}}}{CSS}</style></head>'
+        f.write_text(f'<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.no} 가이드 · {html.escape(self.title)}</title><style>:root{{{"".join(f"--{k}:{v};" for k, v in COLOR.items())}}}{CSS}</style></head>'
                      f'<body><header><div><div class="h"><em>{self.no}</em><h1>{inl(self.title)}</h1><p>{inl(self.lead)}</p></div><svg viewBox="770 150 680 300" aria-hidden="true">{art}</svg></div></header>'
                      f'<div class="page"><nav aria-label="목차">{"".join(self.nav)}</nav><main><div class="ready"><b>준비</b>{inl(self.ready)}</div>{"".join(self.body)}</main></div><dialog></dialog><script>{JS}</script></body></html>', encoding='utf-8', newline='')
         print(f.name, f.stat().st_size // 1024, 'KB', self.n, '단계')
