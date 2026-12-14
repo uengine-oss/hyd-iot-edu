@@ -1,7 +1,7 @@
 """관계 조회 실습의 제공 예제만 적재한다. 학생이 작성할 조회문은 만들지 않는다."""
 from pathlib import Path
 import json,sys,urllib.request
-from lab_db import prepare
+from lab_db import DockerOff,open_url,prepare
 HERE=Path(__file__).resolve().parent
 
 def main():
@@ -12,7 +12,7 @@ def main():
         return
     def run(statement):
         req=urllib.request.Request(state['http']+'/db/neo4j/tx/commit',json.dumps({'statements':[{'statement':statement}]}).encode(),{'Content-Type':'application/json'})
-        with urllib.request.urlopen(req,timeout=30) as response:data=json.load(response)
+        with open_url(req,timeout=30) as response:data=json.load(response)
         if data['errors']:raise RuntimeError(data['errors'])
         return [x['row'] for x in data['results'][0]['data']]
     # 이 패키지의 고정 예제에는 문자열 내부 세미콜론이 없다.
@@ -26,5 +26,7 @@ def main():
 
 if __name__=='__main__':
     try:main()
+    except DockerOff:      # lab_db의 글은 lab_db.py를 다시 치라고 한다 — 여기서 그대로 따르면 예제 없이 빈 DB가 열린다
+        print('예제 준비 확인 필요: Docker Desktop이 켜져 있지 않습니다. Docker Desktop을 켜고 다 뜰 때까지 기다린 뒤 python prepare_example.py 를 다시 실행하세요.');sys.exit(1)
     except (OSError,ValueError,KeyError,RuntimeError) as e:
         print('예제 준비 확인 필요: '+str(e)+' — Docker Desktop이 켜져 있는지 보고 다시 실행하세요.');sys.exit(1)

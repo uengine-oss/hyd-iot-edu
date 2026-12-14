@@ -181,10 +181,10 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "Cypher로 그래프를 생성·조회·수정·삭제하고 설비 관계 탐색하기",
-      "version": "2026-12-14-relations-06",
+      "version": "2026-12-14-relations-07",
       "folder": "02회차/랩/02일차_실습1_관계조회",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/02일차_실습1_관계조회.zip",
-      "sha256": "efc7aa7b1e8073c776d59aec9b2f4ddbba41f11a572a22d7ccc1e31c2a4b4235",
+      "sha256": "0b3bc2f7a0d65ea909e2789abc7f7497a18dd006f345033ca8ab2feefb661537",
       "entry": "neo4j",
       "guide_web": "2-7"
     },

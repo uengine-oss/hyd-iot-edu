@@ -1,13 +1,39 @@
 """실습 폴더 전용 Neo4j 준비. 포털 DB에 접속하지 않는다."""
 from pathlib import Path
-import json,subprocess,sys,time,urllib.request,urllib.parse,uuid,webbrowser
+import ipaddress,json,subprocess,sys,time,urllib.request,urllib.parse,uuid,webbrowser
 HERE=Path(__file__).resolve().parent
 STATE=HERE/'랩_연결.json'
 IMAGE='neo4j:5.26-community'
 
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))      # 프록시를 거치지 않는 연결(open_url)
+
+
+def open_url(request, timeout):
+    """urllib.request.urlopen과 같되, 이 PC 안(localhost · 127.0.0.0/8 · ::1)으로 가는 요청은 프록시를 거치지 않는다 — 학교 · 회사망의 프록시 설정(HTTP_PROXY · 윈도우 시스템 프록시)은
+    로컬 주소까지 프록시로 보내(NO_PROXY가 없으면 127.0.0.1 · localhost도, 윈도우의 <local>은 점 없는 이름만 뺀다) 랩 DB · 이 PC의 서버에 닿지 못하게 한다.
+    바깥으로 가는 요청은 그 설정을 그대로 따른다."""
+    url = request.full_url if isinstance(request, urllib.request.Request) else str(request)
+    host = (urllib.parse.urlsplit(url).hostname or '').lower()
+    try:
+        local = host == 'localhost' or host.endswith('.localhost') or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        local = False
+    return (_DIRECT.open if local else urllib.request.urlopen)(request, timeout=timeout)
+
+
+class DockerOff(RuntimeError):
+    """Docker에 닿지 못했다(Docker Desktop이 꺼져 있거나 아직 다 뜨지 않았거나 깔려 있지 않다) — Docker의 영어 오류 대신 할 일을 말한다."""
+
+DOCKER_OFF='Docker Desktop이 켜져 있지 않습니다 — Docker Desktop을 켜고 다 뜰 때까지 기다린 뒤 python lab_db.py 를 다시 실행하세요.'
+
 def docker(*args):
-    result=subprocess.run(['docker',*args],capture_output=True,text=True,encoding='utf-8',errors='replace')
-    if result.returncode:raise RuntimeError(result.stderr.strip() or 'Docker 실행을 확인하세요.')
+    run=lambda *a:subprocess.run(['docker',*a],capture_output=True,text=True,encoding='utf-8',errors='replace')
+    try:result=run(*args)
+    except FileNotFoundError:raise DockerOff(DOCKER_OFF) from None      # docker 명령이 없다
+    if result.returncode:
+        # 실패한 까닭이 Docker에 닿지 못한 것인지는 오류 글로 짐작하지 않고 Docker에게 다시 물어 가른다. 닿는데도 실패한 것(없는 컨테이너 등)은 Docker의 글 그대로 낸다.
+        if run('version','--format','{{.Server.Version}}').returncode:raise DockerOff(DOCKER_OFF)
+        raise RuntimeError(result.stderr.strip() or 'Docker 실행을 확인하세요.')
     return result.stdout.strip()
 
 def create():
@@ -46,7 +72,7 @@ def prepare():
     deadline=time.monotonic()+90
     while True:
         try:
-            with urllib.request.urlopen(state['http'],timeout=3) as response:
+            with open_url(state['http'],timeout=3) as response:
                 if response.status==200:break
         except (OSError,TimeoutError):pass
         if time.monotonic()>deadline:raise RuntimeError('DB 시작 대기 시간을 넘었습니다. 같은 명령으로 다시 확인하세요.')
