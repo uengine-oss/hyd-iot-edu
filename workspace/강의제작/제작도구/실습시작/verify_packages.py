@@ -235,7 +235,12 @@ def verify_lab(item):
             if item['id'].endswith('-02-graph'):   # 받은 모델 — 설계 랩과 같은 꼴의 스키마 표 셋(v90부터, session2_graph_lab.MODEL)
                 for file in ('classes.csv','properties.csv','relations.csv'):assert base+input_dir+file in names,(item['id'],input_dir+file)
             return {'id':item['id'],'sha256':item['sha256'],'files':len(names),'guide':'outside','solution_boundary':'pass'}
-        required = ['guide.html']
+        web=item.get('guide_web')   # 가이드를 웹 주소로 여는 실습(제작도구/가이드) — ZIP에는 실행 파일만 둔다. 안에도 있으면 다음에 고칠 때 한쪽이 옛 판으로 남는다
+        if web:
+            listed={x.split()[0] for x in (HERE.parent/'가이드/웹에낼것.txt').read_text(encoding='utf-8').splitlines() if x.strip() and not x.startswith('#')}
+            assert web in listed,(item['id'],'웹에낼것.txt에 없는 가이드',web)
+            assert not any(Path(x).suffix=='.html' for x in names),(item['id'],'웹 가이드인데 ZIP 안에도 가이드가 있음')
+        required = [] if web else ['guide.html']
         if item.get('entry') == 'neo4j':
             required.extend(['prepare_example.py','lab_db.py','예제_적재.cypher'])
             assert not any(n.startswith(base+'결과/') or Path(n).name in ('AGENTS.md','CLAUDE.md','START.md','조회_기록.md','조회_작성.cypher') for n in names)
@@ -267,7 +272,8 @@ def verify_lab(item):
             assert Counter(photo_links.images)==expected, (item['id'],'절별 사진 목록 불일치')
             for name, record in photos.items():
                 assert hashlib.sha256(z.read(base+name)).hexdigest()==record['sha256'], (item['id'],name)
-        parser=Links();parser.feed(z.read(base+'guide.html').decode('utf-8'))
+        parser=Links()
+        if not web:parser.feed(z.read(base+'guide.html').decode('utf-8'))
         for link in parser.targets:
             path=urlsplit(link)
             if path.scheme or not path.path:continue
