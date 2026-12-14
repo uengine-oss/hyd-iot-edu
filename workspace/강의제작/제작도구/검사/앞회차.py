@@ -174,7 +174,7 @@ def spoken(path):
         if not line.startswith("|"):
             head = None
         elif not set(line.strip()) <= set("|-: "):
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]   # `\|`는 칸 안의 글자다(조작 칸이 짚는 터미널 글)
             if head is None:
                 head = cells
                 found = found or ("큐" in head and "발화" in head)
@@ -384,7 +384,7 @@ def selftest():
             "| 큐 | 발화 | 조작·결과 확인 — 비낭독 |",                            # 3
             "|---|---|---|",                                                       # 4
             "| wv0101 | 맨 아래에 먼저 깔아요. 2번은 HYD-02예요. | 「이 층」 상자에 띠 |",   # 5 소리 「2번」 — 조작 칸의 「이 층」은 아님
-            "| wv0102 | " + "가" * 200 + " 이 층에 들어가요. | 클릭 |",            # 6 소리 「이 층」 — 긴 칸도 걸린 자리를 보인다
+            "| wv0102 | " + "가" * 200 + " 이 층에 들어가요. | 터미널 「HYD-04 \\| 65 \\| 상한」 띠 |",   # 6 소리 「이 층」 — 긴 칸도 걸린 자리를 보이고, 조작 칸의 `\|`에 멈추지 않는다
             "",                                                                     # 7
             "| 이 층 | 큐 · 발화 머리가 아닌 표 |",                                 # 8 아님
             "# 촬영 본문 끝",                                                       # 9
