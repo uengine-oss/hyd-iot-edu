@@ -102,7 +102,7 @@ def read_skill(folder):
     if not (NAME_RE.fullmatch(name) and len(name) <= 64):
         raise A.Stop(f'{rel} — name 「{name}」: 영문 소문자 · 숫자 · 하이픈(-)만, 64자까지 씁니다(하이픈으로 시작 · 끝나거나 두 번 잇지 않는다).')
     if name != folder.name:
-        raise A.Stop(f'{rel} — name 「{name}」이 폴더 이름 「{folder.name}」과 다릅니다. 둘을 같게 둡니다.')
+        raise A.Stop(f'{rel} — name 「{name}」이 폴더 이름 「{folder.name}」과 다릅니다. 두 이름을 같게 맞춥니다.')
     if not description:
         raise A.Stop(f'{rel} — 맨 위에 description이 없습니다. 무엇을 하는지와 언제 쓰는지를 적습니다.')
     if len(description) > 1024:
