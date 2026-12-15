@@ -18,7 +18,8 @@
   따로 쓴다: --dest는 <dest>/배포/, --apply는 작업/_로컬/배포/07회차/(저장소 밖). 두 ZIP이 그 한 항목만 다른지, 저장소 쪽 파일 · ZIP에 두 값이 한 글자도
   없는지 지을 때마다 본다. 값은 화면 · 기록에 찍지 않는다.
 - 실전반: 7회차는 통합반과 같다(코딩랩 「실전반 덧붙임」 — 7회차 셋은 얹지 않는다). --apply는 두 과정 자리에 같은 바이트를 둔다.
-- 가이드는 session7_lab_guides가 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도). 강사 참조는 reference/session7_quiz/ · reference/session7_report/
+- 가이드는 session7_lab_guides가 학생 가이드 새 틀로 짓는다 — 영상마다 한 쪽: quiz는 7-2(랩 폴더 옆 <랩>_guide.html, 실습 ZIP 안에도), report는 7-4(같은 자리)와
+  7-6(같은 랩의 다음 영상 — 랩 폴더 옆 <랩>_7-6_guide.html, ZIP 밖. ZIP에는 랩 폴더 옆 가이드가 하나뿐이다). 강사 참조는 reference/session7_quiz/ · reference/session7_report/
   (p2 = 실습 2 끝, p3 = 실습 3 끝 — p2 위에 바뀌는 것만)이고 학생 폴더에는 들어가지 않는다(코딩랩 물음 5).
 - 완성본(키 없이 도는 판 — 노션 · 구글 도구 결과까지 output/tool_results/ · output/server_tools/의 녹화 기록으로 다시 보인다)은 녹화 뒤에 짓는다(코딩랩 「완성본」).
 """
@@ -190,7 +191,8 @@ def contains(data, values):
 
 def secret_free(folder, archive, values):
     """저장소에 들어가는 쪽(랩 폴더 · 옆 가이드 · ZIP — ZIP은 풀어서)에 신분증 값이 한 글자도 없는가 → 걸린 자리 목록."""
-    hits = [str(p.relative_to(folder.parent)) for p in [*folder.rglob('*'), F.guide_path(folder)] if p.is_file() and contains(p.read_bytes(), values)]
+    hits = [str(p.relative_to(folder.parent)) for p in [*folder.rglob('*'), *folder.parent.glob(f'{folder.name}_*guide.html')]
+            if p.is_file() and contains(p.read_bytes(), values)]
     with zipfile.ZipFile(archive) as z:
         hits += [f'{archive.name}!{n}' for n in z.namelist() if contains(z.read(n), values)]
     return hits
@@ -234,24 +236,30 @@ def validate(folder, key, course):
         raise ValueError(f'학생 폴더에 강사 답이 들어 있습니다: {leaked}')
     if 'AGENTS.md' not in {p.name for p in folder.iterdir()} or AI_RULES not in (folder / 'AGENTS.md').read_text(encoding='utf-8'):
         raise ValueError(f'{folder.name}/AGENTS.md가 공통 규칙으로 시작하지 않습니다.')
-    return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder)
+    return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder,
+                 guide_steps=[s['name'] for s in GD.steps_of(GD.LAB_PAGES[key][0])])      # ZIP 안 가이드의 단계 — verify_packages가 견준다
 
 
 def write_guide(key, folder):
+    """그 랩의 가이드 쪽을 다 쓴다 — 첫 쪽은 랩 폴더 옆 <랩>_guide.html(ZIP 안에도 든다), 그 뒤 쪽(7-6)은 랩 폴더 옆 ZIP 밖. 쓰기 전에 쪽마다 검사한다."""
     lab = LABS[key]
-    steps, text = GD.guide(key, folder, lab['title'])
-    bad = GD.checks(text, steps, lab['commands']) + GD.flow_checks(key, text, steps)
+    files = GD.guide_files(key, folder)
+    bad = []
+    for target, (page, steps, text) in files.items():
+        bad += [f'{target.name}: {x}' for x in GD.checks(text, steps, lab['commands'], GD.PAGES[page][5]) + GD.flow_checks(page, text, steps)]
     if bad:
         raise ValueError(f'{folder.name} 가이드:\n- ' + '\n- '.join(bad))
-    write(F.guide_path(folder), text)
+    for target, (_, _, text) in files.items():
+        write(target, text)
+    return list(files)
 
 
 def build_all(key, where, google_env):
     lab = LABS[key]
     folder = lab['build'](Path(where) / lab['name'])
-    write_guide(key, folder)
+    guides = write_guide(key, folder)
     item = validate(folder, key, '통합반')
-    out = {'folder': folder, 'zip': folder.parent / (folder.name + '.zip'), 'item': item}
+    out = {'folder': folder, 'zip': folder.parent / (folder.name + '.zip'), 'item': item, 'guides': guides}
     if key == 'report':
         client_text, values = google_client(google_env)
         hits = secret_free(folder, out['zip'], values)
@@ -288,7 +296,8 @@ def generate(key, dest=None, apply=False, google_env=GOOGLE_ENV):
             home.mkdir(parents=True, exist_ok=True)
             shutil.copytree(folder, target)
             shutil.copyfile(built['zip'], home / built['zip'].name)
-            shutil.copyfile(F.guide_path(folder), F.guide_path(target))
+            for guide in built['guides']:          # ZIP 안 가이드와, 같은 랩의 다음 영상 가이드(ZIP 밖)
+                shutil.copyfile(guide, home / guide.name)
             items.append(validate(target, key, course))
         B5.same_zip(COURSES['실전반']['home'] / '랩' / built['zip'].name, COURSES['통합반']['home'] / '랩' / built['zip'].name)
         register(items)

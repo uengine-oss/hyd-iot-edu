@@ -13,6 +13,9 @@
   - 가져가기 셋 — 판단 한 줄(다시 볼 날 · 평균 자리 수)을 바꾸면 결과가 따라 바뀌나, 처음 보는 같은 꼴 자료(다른 주제 · 다른 주)에 고치지 않고 도나, .env만 바꿔 도나
   - 키 없이 다시 보기(완성본의 길) — 노션 · 구글 도구 결과(output/tool_results/)와 도구 목록(output/server_tools/) 기록으로 서버에 닿지 않고 같은 대화를 다시 보이나
   - 출력 · 랩 폴더 어디에도 토큰 · 클라이언트 비밀이 없나
+  - 가이드(새 틀 — 7-2 · 7-4 · 7-6)의 명령 창 결과가 실제 출력인가(guide07): 가이드 단계 차례대로 학생이 칠 명령을 같은 PC에서 7-2 → 7-4 → 7-6으로 이어 치고
+    (7-2의 노션 로그인을 7-4가 그대로 쓴다), 결과(session7_lab_guides.SHOWN)가 실제 출력에 그 차례로 있는지 본다. 대화는 터미널에서 치듯 한 줄씩 넣고
+    친 말이 프롬프트 뒤에 남은 꼴로 견준다. 지은 가이드 세 쪽의 명령 창 결과가 SHOWN과 같은 묶음인지, 결과의 줄마다 한 글자를 바꾼 판 · 줄인 자리를 지운 판을 잡는지도 본다.
 결과: <out>/결과.json(종료 코드 0 = 모두 통과). 띄운 가짜 서버는 끝에 끈다. 시험 폴더의 .env는 끝에 지운다.
 """
 from datetime import date, timedelta
@@ -34,6 +37,7 @@ sys.path.insert(0, str(HERE))
 import build_session7_projects as B      # noqa: E402
 import data_session7 as D                # noqa: E402
 import session7_fakes as FK              # noqa: E402
+import session7_lab_guides as GL         # noqa: E402
 from session6_skill_trials import Checks  # noqa: E402
 
 KEY, MODEL = 'sk-session7test-0123456789abcdef', 'coding'
@@ -63,7 +67,8 @@ class Lab:
         e = {k: v for k, v in os.environ.items() if k not in STUDENT_OFF} | {'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONPATH': str(self.site),
                                                                            'TRIAL_HOSTS': json.dumps(self.web.hosts()), 'USERPROFILE': str(home or self.home),
                                                                            'HOME': str(home or self.home)} | (extra or {})
-        p = subprocess.run([sys.executable, 'run.py', *args, '--no-open'], cwd=folder, capture_output=True, env=e, input=stdin.encode('utf-8'), timeout=180)
+        p = subprocess.run([sys.executable, 'run.py', *args, '--no-open'], cwd=folder, capture_output=True, env=e, timeout=180,
+                           input=stdin if isinstance(stdin, bytes) else stdin.encode('utf-8'))
         text = (p.stdout + p.stderr).decode('utf-8', 'replace')
         for mark in ('Traceback', 'UnicodeEncodeError', 'UnicodeDecodeError'):
             if mark in text:
@@ -149,7 +154,7 @@ def powershell_argv(guide, tool='notion-create-pages', fill=None):
     import base64
     import html as h
     raw = Path(guide).read_text(encoding='utf-8')      # 자리 표시(<…>)는 HTML에 &lt;…&gt;로 들어 있다 — 날 글에서 찾고 찾은 것만 푼다
-    found = [h.unescape(x) for x in re.findall(r'<code>(python run\.py call notion ' + re.escape(tool) + r' [^<]*)</code>', raw)]
+    found = [h.unescape(x) for x in re.findall(r'<div class="term"><div class="copy[^"]*"><pre>(python run\.py call notion ' + re.escape(tool) + r' [^<]*)</pre>', raw)]
     if len(found) != 1:
         return None
     rest = found[0][len('python run.py '):]
@@ -708,6 +713,139 @@ def _report(c, built, out, lab, notion, google, web, relay):
     return known
 
 
+# ───────────── 가이드(새 틀) — 명령 창 결과가 실제 출력인가 ─────────────
+def typed(lab, folder, said, home=None):
+    """대화를 터미널에서 치듯 — 말을 한 줄씩 넣고 빈 줄로 끝낸다. 학생 조건의 파이썬은 파이프 입력을 이 PC의 로캘 인코딩으로 읽으니 그 인코딩으로 넣고,
+    터미널이 보여 주는 대로 친 말을 「나 >」 프롬프트 뒤에 남긴다(파이프로 받은 출력에는 친 말이 찍히지 않는다)."""
+    import locale
+    code, text = lab.run(folder, 'chat', stdin=''.join(x + '\n' for x in [*said, '']).encode(locale.getencoding()), home=home)
+    parts = text.replace('\r\n', '\n').split(GL.PROMPT)
+    return code, parts[0] + ''.join(GL.PROMPT + (said[i] if i < len(said) else '') + '\n' + rest for i, rest in enumerate(parts[1:]))
+
+
+def broken(shown):
+    """결과의 「…」 아닌 줄마다 한 글자를 바꾼 판 [(줄 번호, 판)] — 견주기가 그 줄을 실제로 보는지 잰다."""
+    lines, out = shown.split('\n'), []
+    for i, line in enumerate(lines):
+        k = next((j for j, ch in enumerate(line) if ch not in ' …'), None)
+        if line != '…' and k is not None:
+            out.append((i, '\n'.join(lines[:i] + [line[:k] + '¤' + line[k + 1:]] + lines[i + 1:])))
+    return out
+
+
+def guide07(c, built, out, site, relay):
+    """가이드 세 쪽(7-2 · 7-4 · 7-6)의 명령 창 결과(session7_lab_guides.SHOWN)를 실제 출력과 견준다 — 같은 PC에서 7-2 → 7-4 → 7-6 차례로 이어 친다."""
+    keep = out / 'guide07'
+    keep.mkdir(parents=True)
+    notion = FK.NotionData([*D.FIRST_CARDS, *D.NEW_CARDS])
+    google = FK.GoogleData()
+    web = FK.Web(notion, google, FAKE_CLIENT)
+    lab = Lab(site, web, out / 'home-guide')
+    got, seen = {}, []
+
+    def shot(key, code, text):
+        (keep / f'{len(seen) + 1:02d}_{key}.txt').write_text(f'(종료 코드 {code})\n' + text, encoding='utf-8')
+        if key in GL.CHATS:        # 대화 뒤 결과 화면도 남긴다(학생 자리에서 읽어 보는 재료)
+            page = next((out / ('g-quiz' if key.startswith('q') else 'g-report')).glob('*/output/result.html'), None)
+            if page:
+                shutil.copyfile(page, keep / f'{len(seen) + 1:02d}_{key}_result.html')
+        seen.append(key)
+        got[key] = text
+        miss = GL.shown_misses(GL.SHOWN[key], text)
+        c(f'[G7] {key} — 가이드 명령 창의 결과가 실제 출력에 그 차례로 있음', code == 0 and miss is None, f'코드 {code} · 맞지 않는 줄 「{miss}」 · 출력 {text[-700:]}')
+
+    def put(folder, files):
+        apply(folder, files)
+
+    try:
+        # 7-2 — quiz-agent-lab
+        name = B.LABS['quiz']['name']
+        q = unpack(Path(built) / f'{name}.zip', out / 'g-quiz') / name
+        env(q, relay)
+        shot('q1', *lab.run(q, 'check'))
+        shot('q3-login', *lab.run(q, 'login', 'notion'))
+        shot('q3-setup', *lab.run(q, 'setup'))
+        lab.run(q, 'server-tools', 'notion')
+        ref = B.quiz_reference()
+        put(q, {k: v for k, v in ref.items() if not k.startswith(B.SKILLS)})
+        shot('q3-tools', *lab.run(q, 'tools'))
+        shot('q4', *typed(lab, q, GL.CHATS['q4']))
+        put(q, {k: v for k, v in ref.items() if k.startswith(B.SKILLS) and not k.endswith('.py')})
+        shot('q6', *typed(lab, q, GL.CHATS['q6']))
+        code, text = lab.run(q, 'call', 'notion', 'notion-search', 'query=스킬')
+        shot('q6-search', code, text)
+        found = json.loads(text.split('돌려준 것:', 1)[1]) if '돌려준 것:' in text else {}
+        shot('q6-fetch', *lab.run(q, 'call', 'notion', 'notion-fetch', 'id=' + next((r['id'] for r in found.get('results', []) if r['title'] == '스킬'), 'x')))
+        put(q, ref)
+        shot('q7', *typed(lab, q, GL.CHATS['q7']))
+        code, text = lab.run(q, 'call', 'notion', 'notion-search', f'query={D.REVIEW_DB}')
+        shot('q7-search', code, text)
+        found = json.loads(text.split('돌려준 것:', 1)[1]) if '돌려준 것:' in text else {}
+        card = json.loads((q / D.KEYLESS_CARD).read_text(encoding='utf-8'))
+        card['parent']['database_id'] = next((r['id'] for r in found.get('results', []) if r['title'] == D.REVIEW_DB), None)
+        card['pages'][0]['properties'].update({'주제': '에이전트 루프', 'date:다시 볼 날:start': D.tomorrow()})
+        write(q / D.KEYLESS_CARD, json.dumps(card, ensure_ascii=False, indent=2))
+        shot('q7-create', *lab.run(q, 'call', 'notion', 'notion-create-pages', f'@{D.KEYLESS_CARD}'))
+
+        # 7-4 — report-agent-lab(같은 PC — 7-2의 노션 로그인 그대로)
+        name = B.LABS['report']['name']
+        r = unpack(Path(built) / '배포' / f'{name}.zip', out / 'g-report') / name
+        write(r / B.CLIENT_FILE, json.dumps({'installed': {'client_id': FAKE_CLIENT['id'], 'client_secret': FAKE_CLIENT['secret']}}))
+        env(r, relay)
+        shot('r1', *lab.run(r, 'check'))
+        shot('r2-search', *lab.run(r, 'call', 'notion', 'notion-search', f'query={OWN_PAGE}'))
+        shot('r2-create', *lab.run(r, 'call', 'notion', 'notion-create-pages', f'pages=@{D.PRACTICE_FILE}'))
+        practice = next((p for p in notion.pages.values() if p['title'] == D.PRACTICE_TITLE and p['parent'] is None), {'id': 'x'})
+        shot('r2-delete', *lab.run(r, 'call', 'notion', 'notion-delete-pages', f'page_ids={practice["id"]}', 'user_confirmed=true'))
+        p2, p3 = B.report_reference('p2'), B.report_reference('p3')
+        put(r, {D.GOOGLE_LOGIN_FILE: p2[D.GOOGLE_LOGIN_FILE]})
+        shot('r3', *lab.run(r, 'login', 'google'))
+        shot('r4-setup', *lab.run(r, 'setup'))
+        shot('r4-upload', *lab.run(r, 'upload', D.WEEKS['this_week'][0], D.WEEKS['this_week'][1]))
+        for server in ('notion', 'gsheets', 'gdrive', 'gdocs'):
+            lab.run(r, 'server-tools', server)
+        put(r, {f'{B.REPORT_DIR}/agent.json': p2[f'{B.REPORT_DIR}/agent.json']})
+        shot('r5-tools', *lab.run(r, 'tools'))
+        shot('r6', *typed(lab, r, GL.CHATS['r6']))
+        put(r, p2)
+        shot('r8', *typed(lab, r, GL.CHATS['r8']))
+        shot('r8-upload', *lab.run(r, 'upload', D.KEYLESS_REPORT, '주간 보고 — 연습'))
+        shot('r9-upload', *lab.run(r, 'upload', D.WEEKS['blank_day'][0], D.WEEKS['blank_day'][1]))
+        shot('r9', *typed(lab, r, GL.CHATS['r9']))
+        shot('r9-upload2', *lab.run(r, 'upload', D.WEEKS['short_memo'][0], D.WEEKS['short_memo'][1]))
+
+        # 7-6 — 같은 폴더에서 이어서
+        lab.run(r, 'server-tools', D.GMAIL_URL)
+        put(r, {D.GOOGLE_LOGIN_FILE: p3[D.GOOGLE_LOGIN_FILE]})
+        shot('m12', *lab.run(r, 'login', 'google'))
+        put(r, p3)
+        shot('m13-tools', *lab.run(r, 'tools'))
+        shot('m14', *typed(lab, r, GL.CHATS['m14']))
+        shot('m14-draft', *lab.run(r, 'call', 'gmail', 'create_draft', f'@{D.KEYLESS_DRAFT}'))
+        shot('m15-upload', *lab.run(r, 'upload', D.OTHER_TEAM_FILE, D.OTHER_TEAM_TITLE))
+        shot('m15', *typed(lab, r, GL.CHATS['m15']))
+        shot('m16', *typed(lab, r, GL.CHATS['m16']))
+    finally:
+        web.shutdown()
+        web.server_close()
+
+    c('[G7] SHOWN의 결과를 하나도 빠짐없이 실제 출력과 견줌', sorted(seen) == sorted(GL.SHOWN), sorted(set(GL.SHOWN) - set(seen)))
+    pages = [Path(built) / f'{B.LABS["quiz"]["name"]}_guide.html', Path(built) / f'{B.LABS["report"]["name"]}_guide.html',
+             Path(built) / f'{B.LABS["report"]["name"]}{GL.EXTRA_SUFFIX["mail"]}']
+    import html as _h
+    outs = [_h.unescape(x) for p in pages if p.is_file() for x in re.findall(r'<pre class="out">(.*?)</pre>', p.read_text(encoding='utf-8'), re.S)]
+    c('[G7] 지은 가이드 세 쪽(7-2 · 7-4 · 7-6)의 명령 창 결과가 SHOWN과 같은 묶음(빠진 것 · 남는 것 없음)', all(p.is_file() for p in pages)
+      and sorted(outs) == sorted(GL.SHOWN.values()), [p.name for p in pages if not p.is_file()] or sorted(set(GL.SHOWN.values()) ^ set(outs))[:3])
+    # 견주기가 재는지 — 결과의 줄마다 한 글자를 바꾸면 · 줄인 자리를 지워 붙은 줄로 만들면 · 출력 끝까지라던 결과에서 끝 줄을 빼면 잡아야 한다
+    caught = [(k, i) for k in GL.SHOWN for i, bad in broken(GL.SHOWN[k]) if GL.shown_misses(bad, got[k]) is None]
+    total = sum(len(broken(v)) for v in GL.SHOWN.values())
+    c(f'[G7] 자가시험 — 결과의 줄마다 한 글자를 바꾼 판 {total}개를 다 잡음', total > 0 and not caught, caught[:5])
+    glued = GL.SHOWN['q4'].replace(f'{GL.PROMPT}{GL.CHATS["q4"][0]}\n…\n', f'{GL.PROMPT}{GL.CHATS["q4"][0]}\n', 1)
+    short = GL.SHOWN['q1'].rsplit('\n', 1)[0]
+    c('[G7] 자가시험 — 줄인 자리(…)를 지운 판 · 끝 줄을 뺀 판을 잡음', glued != GL.SHOWN['q4'] and GL.shown_misses(glued, got['q4']) is not None
+      and GL.shown_misses(short, got['q1']) is not None, (glued[:200], short[-120:]))
+    return web.issued
+
 def leak_check(c, out, issued):
     secrets = {x for x in issued if len(x) >= 8} | {FAKE_CLIENT['secret']}
     places = [p for p in out.rglob('*') if p.is_file() and 'home-' not in str(p.relative_to(out)).split(os.sep)[0] and p.name not in ('google_client.json', '.env')]
@@ -738,6 +876,8 @@ def main():
         k2, i2 = report_trials(c, a.built.resolve(), out, site, relay)
         known |= {f'quiz — {k}': v for k, v in k1.items()} | {f'report — {k}': v for k, v in k2.items()}
         issued = i1 | i2
+        print('가이드 7-2 · 7-4 · 7-6 — 명령 창 결과', flush=True)
+        issued |= guide07(c, a.built.resolve(), out, site, relay)
     finally:
         relay.shutdown()
         relay.server_close()

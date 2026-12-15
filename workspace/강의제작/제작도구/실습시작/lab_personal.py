@@ -123,7 +123,7 @@ def command_check(args):
                 chosen = oauth._scopes_of(conf)
                 _line(True, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', ' · '.join(oauth._short_scope(x) for x in chosen))
             except oauth.LoginError:
-                _line(False, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', '아직 고르지 않았습니다 — 그 실습에서 고릅니다')
+                _line(False, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', f'아직 고르지 않았습니다 — {conf["title"]}에 로그인하기 전에 고릅니다')
         try:
             record = oauth._load(service, 'token')
             changed = oauth._scope_change(conf, record) if record else None
