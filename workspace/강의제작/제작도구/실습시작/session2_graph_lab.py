@@ -222,7 +222,7 @@ OWN_SCHEMA = ('<details><summary>내 스키마로 해 왔다면</summary>'
                             '스키마 초안 기능을 만든 폴더(`ontology-lab`)에서 새 질문까지 넣어 다시 뽑은 `output/schema/`를 이 폴더의 `output/schema/`로 바꿔 넣고, '
                             '질문 목록 · 답안지도 그 폴더의 `questions.md` · `expected.csv`로 바꿉니다.')
               + '</details>')
-EXTRA_LEAD = (f'실습 가이드(01~08단계)를 마친 `graph-lab` 폴더에서 이어 합니다. 이 단계에서 쓰는 것은 처음 받은 랩 폴더 맨 위 `{EXTRA}` 폴더에 들어 있습니다 — '
+EXTRA_LEAD = (f'실습 가이드(01~08단계)를 마친 `graph-lab` 폴더에서 이어 합니다. 추가 단계에서 쓰는 것은 처음 받은 랩 폴더 맨 위 `{EXTRA}` 폴더에 들어 있습니다 — '
               '보전팀이 나중에 따로 보낸 새 설비 자료와, 스키마 초안 기능에 새 질문까지 넣어 넓힌 스키마 · 질문 목록 · 답안지입니다.')
 
 
