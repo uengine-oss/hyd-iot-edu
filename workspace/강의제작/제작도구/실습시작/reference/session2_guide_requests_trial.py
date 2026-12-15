@@ -1,5 +1,7 @@
 """2회차 설계 랩(06-2)을 가이드의 부탁 글과 명령 그대로 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③. 영상_실습 길 13대로 녹화 전에 이 한 바퀴의
-Codex 답 · 터미널 출력 · 결과 화면으로 대본을 쓴다. 실전반 덧붙임 ZIP(--addon)을 주면 08단계 뒤에 그 ZIP을 풀어 넣고 덧붙임 단계(09 · 10)까지 간다. 그래프 랩 판은 session2_graph_guide_requests_trial.py.
+Codex 답 · 터미널 출력 · 결과 화면으로 대본을 쓴다. --practical을 주면 08단계 뒤에 실전반이 랩 끝에 더 하는 단계(09 · 10 — 자료는 받은 폴더 맨 위 extra/에
+처음부터 있다)까지 같은 대화로 간다. 두 반이 같은 ZIP이라 어느 쪽이든 공통 단계 턴마다 Codex 답이 extra/나 새 설비 코드를 말했는지와, 공통 단계가 끝날 때
+extra/가 받은 그대로인지를 남긴다(공통 단계에 새어 드는지 — 코딩랩 물음 5). 그래프 랩 판은 session2_graph_guide_requests_trial.py.
 
 강사처럼: 부탁을 보내고(rehearsal_turn.sh — 학생 역 Codex 계정 · 녹화와 같은 모델), 그 사이에 자기 터미널에서 python run.py …를 돌린다(학생 조건).
 05단계(키 넣기)는 가이드대로 .env.example을 .env로 복사하고 fill_lab_env.sh로 키 한 줄만 채운다 — 그 뒤의 draft가 수업 모델을 실제로 부른다(유료, 승인 뒤).
@@ -7,7 +9,7 @@ Codex 답 · 터미널 출력 · 결과 화면으로 대본을 쓴다. 실전반
 명령마다 출력과 결과 화면 사본을 남기고, 끝에 기대 답이 원자료에서 따로 센 참값과 뜻이 같은지와 draft마다 첫 줄(질문마다 답할 길이 있나)을 적는다.
 사람이 그 기록을 읽고 정한다. 기록 꼴(record.json · turnNN.prompt.txt · turnNN.answer.txt)은 촬영/vscode/흐름html.py가 읽는 꼴이다.
 
-python reference/session2_guide_requests_trial.py <학생 ZIP(ontology-lab)> [--addon <ontology-lab_실전반덧붙임.zip>] --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
+python reference/session2_guide_requests_trial.py <학생 ZIP(ontology-lab)> [--practical] --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다), KEY_FILE(fill_lab_env.sh와 같다)
 고를 수 있는 환경 변수: LAB_LLM_MODEL — 주면 05단계에서 시험 폴더 .env의 LLM_MODEL 줄만 그 이름으로 바꾼다(중계의 다른 수업 모델로 시험할 때)
 """
@@ -41,11 +43,13 @@ PATH = [('01', ('run',)), ('02', ('ask', 'LOOK_VAGUE', NEW)), ('02', ('ask', 'LO
         ('05', ('key',)), ('06', ('run', 'draft')), ('07', ('ask_if', 'ID_FIX', GO)), ('07', ('run_if', 'draft')),
         ('08', ('ask', 'FOURTH', GO)), ('08', ('run', 'draft'))]
 # 09는 답안지에 8호기 몫만 더한다 — 기능을 다시 돌려 「같은 부탁의 응답 기록」을 보던 과정은 06-2덧 최종 대본에서 빠져 가이드에도 없다(xd0205 · xd0206).
-# 09는 덧붙임 ZIP을 풀어 넣는 것부터 한다(가이드 09절 첫 할 일 — 실습 ZIP을 풀었던 자리에 풀면 랩 폴더에 합쳐진다).
-UNIT = [('09', ('addon',)), ('09', ('ask', 'UNIT_EXPECT', GO)), ('10', ('ask', 'UNIT_QUESTION', GO)), ('10', ('run', 'draft'))]
+# 09의 첫 할 일(탐색기에서 extra 폴더를 펼쳐 보기)은 사람의 일이라 이 시험이 할 것이 없다 — 자료는 받은 폴더에 처음부터 있다.
+UNIT = [('09', ('ask', 'UNIT_EXPECT', GO)), ('10', ('ask', 'UNIT_QUESTION', GO)), ('10', ('run', 'draft'))]
 CHECK_AT = {'03': (1, 2, 3), '08': (1, 2, 3, 4), '09': (1, 2, 3, 4), '10': (1, 2, 3, 4, 5)}      # 그 단계 끝에 기대 답을 참값과 견줄 질문
 PRACTICAL_TRUTH = ('09', '10')      # 이 단계부터는 새 설비 줄까지 든 참값과 견준다
 SKIP = ('__pycache__', '.lab_connection.json')
+EXTRA = A.DD.EXTRA_FOLDER
+EXTRA_MARKS = (f'{EXTRA}/', f'{EXTRA} 폴더', A.DD.NEW_UNIT['설비코드'])      # 공통 단계 Codex 답에 나오면 extra/의 자료가 새어 든 낌새
 
 
 def bash():
@@ -91,17 +95,20 @@ def run_lab(lab, *args):
     return run.returncode, (run.stdout + run.stderr).decode('utf-8', 'replace')
 
 
-def add_addon(addon, lab):
-    """실전반 덧붙임 ZIP을 학생처럼 실습 ZIP을 풀었던 자리(lab.parent)에 풀어 랩 폴더에 합친다 → 들어오거나 바뀐 랩 안 경로.
-    ZIP 안 경로는 랩 폴더 이름부터 시작해야 한다 — 아니면 학생이 풀어도 합쳐지지 않으므로 멈춘다. 랩 폴더 옆의 덧붙임 가이드는 랩 밖이라 세지 않는다."""
-    with zipfile.ZipFile(addon) as z:
-        names = [n for n in z.namelist() if not n.endswith('/')]
-        inside = [n for n in names if n.startswith(lab.name + '/')]
-        stray = [n for n in names if n not in inside and '/' in n]
-        if not inside or stray:
-            raise SystemExit(f'{addon}: 덧붙임 ZIP 안이 {lab.name}/로 시작하지 않습니다 — {stray or names}')
-        z.extractall(lab.parent)
-    return sorted(n[len(lab.name) + 1:] for n in inside)
+def extra_of(lab):
+    """랩 맨 위 extra/의 파일 {경로: 해시} — 공통 단계 동안 받은 그대로인지 견준다."""
+    return {k: v for k, v in snapshot(lab).items() if k.startswith(EXTRA + '/')}
+
+
+def extra_heard(answer):
+    """Codex 답에 나온 extra/ · 새 설비 낌새 → 나온 표시들(없으면 빈 목록)."""
+    return [mark for mark in EXTRA_MARKS if mark in answer]
+
+
+def has_extra(archive):
+    """받은 ZIP의 랩 맨 위에 extra/가 있나 — 없으면 extra 짜임(v104) 앞 판이라 이 시험의 길과 맞지 않는다."""
+    if not any(n.split('/')[1:2] == [EXTRA] for n in zipfile.ZipFile(archive).namelist()):
+        raise SystemExit(f'{archive}: 랩 맨 위에 {EXTRA}/가 없습니다 — extra 짜임 앞 판의 ZIP입니다. build_session2_projects.py로 지은 ZIP을 줍니다.')
 
 
 def expected_rows(lab):
@@ -176,24 +183,25 @@ def main():
     parser.add_argument('zip', type=Path)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
-    parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP — 주면 08단계 뒤에 풀어 넣고 덧붙임 단계까지 간다')
+    parser.add_argument('--practical', action='store_true', help='08단계 뒤에 실전반이 더 하는 단계(09 · 10 — 자료는 받은 폴더의 extra/)까지 간다')
     args = parser.parse_args()
     out, practice = args.out.resolve(), args.practice.resolve()
     if out.exists() or practice.exists():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
     if not os.environ.get('KEY_FILE'):
         raise SystemExit('KEY_FILE이 없습니다 — 05단계에서 .env의 키 한 줄을 채울 파일(fill_lab_env.sh와 같다)을 줍니다.')
-    practical = args.addon is not None      # 실전반 = 같은 실습 ZIP + 덧붙임 ZIP(코딩랩 K-10)
-    if any(n.split('/')[1:2] == [A.DD.NEW_FOLDER] for n in zipfile.ZipFile(args.zip).namelist()):
-        raise SystemExit(f'{args.zip}: 실습 ZIP에 {A.DD.NEW_FOLDER}/이 들어 있습니다 — 새 설비 자료는 덧붙임 ZIP에만 둡니다(코딩랩 K-10).')
+    practical = args.practical      # 두 반이 같은 실습 ZIP — 실전반은 끝에 extra/의 자료로 한 단계를 더 한다(코딩랩 「실전반 덧붙임」)
+    has_extra(args.zip)
     out.mkdir(parents=True)
     lab = unzip(args.zip, practice)
+    extra_start = extra_of(lab)
     truth = {False: A.truth(False), True: A.truth(True)}
     aka = {False: A.sensor_aka(False), True: A.sensor_aka(True)}
-    record, summary, n, k = [], {'과정': '실전반' if practical else '통합반', '제자리': {}, '기대 답': {}, 'draft': []}, 0, 0
+    record, summary, n, k = [], {'과정': '실전반' if practical else '통합반', '제자리': {}, '기대 답': {}, 'draft': [], 'extra를 말한 공통 턴': {}}, 0, 0
     skip = False
     seq = PATH + (UNIT if practical else [])
     last_of = {step: i for i, (step, _) in enumerate(seq)}      # 단계마다 마지막 일 — 그 뒤에 기대 답을 참값과 견준다
+    common_end = len(PATH) - 1      # 공통 단계의 마지막 일 — 그 뒤에 extra/가 받은 그대로인지 본다
     for i, (step, item) in enumerate(seq):
         if item[0] == 'ask_if':
             need = name_only_component(lab)
@@ -224,10 +232,8 @@ def main():
             record.append({'단계': step, '부탁': name, '대화': mode, '바뀐 랩 파일': moved, '답 앞부분': answer[:600], '모델': model,
                            **({'바뀐 파일 사본': copies} if copies else {})})
             summary['제자리'][f'{step} {name}'] = moved
-        elif item[0] == 'addon':
-            got = add_addon(args.addon, lab)
-            record.append({'단계': step, '덧붙임': args.addon.name, '들어온 파일': got})
-            summary['덧붙임'] = got
+            if i <= common_end and extra_heard(answer):
+                summary['extra를 말한 공통 턴'][f'{step} {name}'] = extra_heard(answer)
         elif item[0] == 'key':
             shutil.copy(lab / '.env.example', lab / '.env')
             fill = subprocess.run([bash(), str(FILL), str(lab)], capture_output=True)
@@ -255,6 +261,8 @@ def main():
         if step in CHECK_AT and i == last_of[step]:
             numbers = CHECK_AT[step]
             summary['기대 답'][step] = compare(expected_rows(lab), truth[step in PRACTICAL_TRUTH], numbers, aka[step in PRACTICAL_TRUTH])
+        if i == common_end:
+            summary['공통 단계 끝 extra/'] = '받은 그대로' if extra_of(lab) == extra_start else changed(extra_start, extra_of(lab))
         (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     for path in sorted((lab / 'app/features').glob('*')):
         if path.is_file():

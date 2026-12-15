@@ -4,35 +4,38 @@
 채팅에서 받은 답을 남기는 길과 같은 함수)로 응답 기록에 남기고 다시 돌린다 — 받은 답을 표로 옮기고 질문마다 답할 길을 보이는 제공 코드를 재는 시험이다.
 수업 모델이 실제로 그런 답을 내는지는 유료 시험(가이드 부탁 그대로 · 리허설)이 잰다.
 
+두 반이 같은 ZIP을 받으므로 한 번에 공통 단계와 실전반이 랩 끝에 더 하는 단계(extra/의 자료를 쓰는 단계)까지 본다.
+ 0. 받은 폴더 맨 위 extra/가 생성기가 정한 그대로이고, extra/ 밖(받은 원자료 · 앱 · 규칙 · 가이드)에 새 설비 코드 · 새 질문 글이 없다(build_session2_projects.extra_errors).
 설계 랩(ontology-lab.zip):
  1. 받은 그대로 python run.py가 원자료 표를 보이고, python run.py draft가 빈 기능의 그 파일:줄을 짚고 멈춘다. 출력 글자표 줄을 지운 사본은 학생 조건이 잡는다.
  2. 강사 기능 · 기준 · 질문 셋 · 맞는 답을 넣고 키 없이 draft → 키를 넣으라는 말로 멈추고 보낼 부탁 글을 남긴다.
  3. 질문 셋 몫 강사 답(```json 울타리 안) → 질문 셋 모두 답할 길 있음, 스키마 표가 답과 같다.
  4. 질문 4를 더하고 설치일이 없는 답 → 질문 4에 답할 길이 없다고 짚는다. 그 부탁에는 직전 초안의 표 셋이 실렸다(처음 부탁에는 없다). 기준에 한 줄을 더해
     부탁을 바꾸고 설치일까지 든 답 → 네 질문 모두 길 있음, 「직전 초안과 달라진 곳」에 설치일이 보인다. 아무것도 고치지 않고 다시 돌리면 직전에 보낸 부탁을
-    그대로 보내 받아 둔 답을 쓴다(새로 묻지 않는다).
+    그대로 보내 받아 둔 답을 쓴다(새로 묻지 않는다). extra/를 뺀 사본에서 python run.py와 draft를 돌려도 화면과 보낸 부탁 글이 같다(제공 코드는 extra/를 읽지 않는다).
  5. 꼴이 깨진 답(JSON으로 읽히지 않음 · 「관계」 묶음 빠짐) → 그 까닭과 받은 답의 자리를 짚고 멈춘다. 꼴을 어긴 맞는 답 표는 보내기 전에 멈춘다.
     답 길이 한도에서 잘린 답(finish_reason length)은 표로 옮기려 하지 않고 잘렸다고 멈춘다.
  6. 다른 맞는 판(설비 모델을 클래스 대신 설비의 속성으로) → 네 질문 모두 길 있음.
  7. 같은 꼴의 처음 보는 자료(다른 공장의 기계 · 공구 표와 질문) → 강사 기능을 고치지 않고 그 자료로 부탁을 짓고(부탁에 이 공장의 이름이 없다), 그 답으로 길이 선다.
- 실전반 8(--addon). 덧붙임 ZIP을 풀기 전에는 랩에 새 설비 자료가 없고(공통 단계가 두 반 같음), 풀어 넣으면 new_unit/만 들어온다. 질문 5와 새 설비 몫 맞는 답 →
-    다섯 질문 모두 길 있음.
+ 실전반 8. 09 · 10절의 부탁이 만들 질문 목록 · 답안지(질문 5와 extra/new_unit/의 새 설비 몫)와 그 답 → 다섯 질문 모두 길 있음 · 계통 속성(system).
 그래프 랩(graph-lab.zip) — 실제 랩 DB를 띄운다:
  1. python run.py가 받은 스키마(data/model/)를 밝히고, 빈 매핑 표로 load하면 넣지 않고 매핑 표가 비었다고 알린다.
  2. 강사 매핑 표로 load → 원자료에서 따로 센 수만큼 들어가고, 다시 load해도 늘지 않는다. 가이드의 Browser 쿼리(넣은 그래프 보기 단계)가 가이드가 말한 대로 나온다.
  3. 강사 질문 쿼리로 ask → 물을 값마다 랩 DB의 답이 참값과 뜻이 같다. 학교 · 회사망 PC처럼 프록시만 걸리고 NO_PROXY가 없어도(가짜 프록시) db · load · ask가
     프록시를 거치지 않고 랩 DB(127.0.0.1)에 닿고, 쿼리 보내기를 urlopen으로 되돌린 사본은 같은 조건에서 프록시로 새어 멈춘다(확인이 결함을 잡는다).
+    extra/를 뺀 사본에서 python run.py · load · ask를 돌려도 화면과 만든 쿼리가 같고(제공 코드는 extra/를 읽지 않는다), 그 사본의 add는
+    extra/new_unit/이 없다고 멈춘다(두 반 공통 코드).
  4. 매핑을 망가뜨리면(구성 요소 식별자를 이름만으로 → 카디널리티 · 관계 줄의 식별자 꼴이 클래스와 다름 · 이을 대상 없음 · 필수 속성 줄 빠짐 · 없는 열)
     넣지 않고 까닭을 짚는다 — 랩 DB의 수는 그대로다.
  5. 매핑 한 줄을 바꾸면(한계 줄 빼기 → clear → load) 질문 4의 답이 따라 바뀐다.
  6. 이 폴더에서 draft로 스키마를 다시 뽑으면 look · load가 output/schema/를 넣는다고 밝히고, 같은 스키마면 다시 넣어도 늘지 않는다.
- 실전반 7(--addon). 덧붙임 ZIP을 풀어 넣으면(넓힌 스키마 · 질문 목록 · 답안지 · new_unit/) 매핑 표를 고치기 전 load는 계통 줄이 없다고 넣지 않고 멈춘다.
-    매핑 표에 계통 줄 · 질문 5 쿼리를 더해 load → 노드 · 관계는 늘지 않고 계통 속성만 붙는다. add → 새 설비만큼 늘고 함께 쓰는 Model · Part는 그대로,
-    다섯 질문 모두 참값과 같다. 덧붙임 ZIP 없이 add → new_unit/이 없다고 멈춘다(두 반 공통 코드).
- 통합반 8. 같은 꼴의 처음 보는 자료(다른 공장의 표 · 스키마 · 매핑 · 쿼리)로 틀을 고치지 않고 넣고 묻는다.
+ 실전반 7. 09절 부탁이 하는 대로 extra/의 넓힌 판(스키마 표 넷 · 질문 목록 · 답안지)을 제자리(data/model/ · app/features/)에 넣으면 매핑 표를 고치기 전
+    load는 계통 줄이 없다고 넣지 않고 멈춘다. 매핑 표에 계통 줄 · 질문 5 쿼리를 더해 load → 노드 · 관계는 늘지 않고 계통 속성(system)만 붙는다.
+    add(extra/new_unit/) → 새 설비만큼 늘고 함께 쓰는 Model · Part는 그대로, 다섯 질문 모두 참값과 같다.
+ 8. 같은 꼴의 처음 보는 자료(다른 공장의 표 · 스키마 · 매핑 · 쿼리)로 틀을 고치지 않고 넣고 묻는다.
 끝나면 이 시험이 띄운 랩 DB 컨테이너를 익명 볼륨째 지운다. 기록: <out>/result.json(확인마다 통과 · 본 것) · <out>/화면.md(학생 명령마다 터미널 화면).
 
-python reference/session2_feature_trials.py <ontology-lab.zip | graph-lab.zip> [--addon <그 랩의 실전반 덧붙임 ZIP>] --out 작업/<작업 폴더>/검사/<새 이름>
+python reference/session2_feature_trials.py <ontology-lab.zip | graph-lab.zip> --out 작업/<작업 폴더>/검사/<새 이름>
 """
 from pathlib import Path
 import argparse
@@ -52,6 +55,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
+import build_session2_projects as B      # noqa: E402 — extra 검사(extra_errors)와 랩 정의(LABS)
 import lab_frame as F      # noqa: E402
 import session2_feature_answers as A      # noqa: E402
 from session2_project_trials import command      # noqa: E402 — 학생 조건(UTF-8 모드 꺼짐 · cp949 파이프)으로 랩 명령을 돌린다
@@ -71,20 +75,50 @@ def run(folder, *args, ok=True):
     return output
 
 
-def merge_addon(addon, lab):
-    """실전반 덧붙임 ZIP을 학생처럼 랩 폴더에 합친다 — ZIP 안 <랩 이름>/… 를 lab 아래로(랩 폴더 옆 가이드는 세지 않는다). → 들어오거나 바뀐 랩 안 경로."""
-    root = None
-    with zipfile.ZipFile(addon) as z:
-        names = [n for n in z.namelist() if not n.endswith('/') and '/' in n]
-        tops = {n.split('/', 1)[0] for n in names}
-        if len(tops) != 1:
-            raise AssertionError(f'{addon}: 덧붙임 ZIP 안 폴더가 하나가 아님 {sorted(tops)}')
-        root = tops.pop()
-        for n in names:
-            dest = lab / n[len(root) + 1:]
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(z.read(n))
-    return sorted(n[len(root) + 1:] for n in names)
+EXTRA = A.DD.EXTRA_FOLDER
+
+
+def extra_kept(book, base, kind):
+    """0 — 받은 폴더(ZIP을 푼 그대로, 옆에 가이드)의 extra/가 생성기 그대로이고 extra/ 밖에 새지 않았나."""
+    found = B.extra_errors(base, B.LABS[kind])
+    listed = sorted(p.relative_to(base).as_posix() for p in (base / EXTRA).rglob('*') if p.is_file())
+    book.check(f'0 받은 폴더 맨 위 {EXTRA}/가 생성기 그대로 · {EXTRA}/ 밖(원자료 · 앱 · 규칙 · 가이드)에 새 설비 · 새 질문 없음', not found and listed, found or listed)
+
+
+def without_extra(folder, book, label, commands, files=()):
+    """extra/를 뺀 사본에서 같은 학생 명령을 돌려 화면과 남긴 파일이 같은지 — 공통 단계의 제공 코드가 extra/를 읽지 않는지 잰다.
+    사본은 같은 랩 DB 연결(.lab_connection.json)을 쓴다. → 사본 폴더(부른 쪽이 더 쓰고 지운다)."""
+    bare = folder.with_name(folder.name + '-no-extra')
+    top = folder.resolve()
+    shutil.copytree(folder, bare, ignore=lambda where, names: [n for n in names if n == '__pycache__' or (n == EXTRA and Path(where).resolve() == top)])
+    def plain(text, where):      # 화면에 그 폴더의 절대 경로가 찍히면 같은 자리로 본다
+        for form in (str(where.resolve()), where.resolve().as_posix()):
+            text = text.replace(form, '<랩>')
+        return text
+    seen, ok = {}, True
+    for args in commands:
+        mine, theirs = run(folder, *args), run(bare, *args)
+        same_screen = plain(mine, folder) == plain(theirs, bare)
+        ok &= same_screen
+        seen[' '.join(a for a in args if a != '--no-open')] = '같음' if same_screen else {'extra 있음': mine[-400:], 'extra 없음': theirs[-400:]}
+    for name in files:
+        same_file = (folder / name).read_bytes() == (bare / name).read_bytes()
+        ok &= same_file
+        seen[name] = '같음' if same_file else '다름'
+    book.check(f'{label} {EXTRA}/를 뺀 사본에서도 화면 · 남긴 파일이 같음(제공 코드는 {EXTRA}/를 읽지 않음)', ok and not (bare / EXTRA).exists(), seen)
+    return bare
+
+
+def put_in_place(folder):
+    """07 이어서의 부탁이 Codex에게 시키는 일을 그대로 — extra/의 넓힌 판(스키마 표 · 질문 목록 · 답안지)을 지금 쓰는 자리에 넣는다. → 넣은 자리 목록."""
+    placed = {}
+    for path in sorted((folder / EXTRA).rglob('*')):
+        inner = path.relative_to(folder / EXTRA).as_posix()
+        if path.is_file() and not inner.startswith(A.DD.NEW_FOLDER + '/'):
+            target = f'data/{inner}' if inner.startswith('model/') else f'app/features/{inner}'
+            (folder / target).write_bytes(path.read_bytes())
+            placed[target] = inner
+    return placed
 
 
 def unzip(archive, out):
@@ -278,9 +312,10 @@ def variant_model_as_property():
     return texts
 
 
-def design(archive, out, book, addon):
-    practical = False      # 공통 단계는 두 반이 같은 통합반 판으로 돈다 — 실전반 몫은 끝의 덧붙임 단계에서야 들어온다
+def design(archive, out, book):
+    practical = False      # 공통 단계는 두 반이 같은 통합반 판으로 돈다 — 실전반 몫은 끝의 extra/ 단계에서야 쓴다
     base = unzip(archive, out / 'zip')
+    extra_kept(book, base, 'ontology')
     folder = out / 'lab'
     shutil.copytree(base, folder)
 
@@ -337,6 +372,7 @@ def design(archive, out, book, addon):
     sent_after = sorted(p.name for p in (folder / 'output/model_requests').glob('*.md'))
     book.check('4 고치지 않고 다시 draft → 같은 부탁 · 받아 둔 답(새로 묻지 않음)', sent_before == sent_after and f'질문 4개 {ALL_PATHS}' in same and '직전 초안과 같아요' in same,
                same.splitlines()[:1] + [f'부탁 기록 {len(sent_before)} → {len(sent_after)}'])
+    shutil.rmtree(without_extra(folder, book, '4', [('run.py', '--no-open'), ('run.py', 'draft', '--no-open')], files=('output/draft_request.md',)))
 
     bad = out / 'bad-reply'
     shutil.copytree(folder, bad, ignore=shutil.ignore_patterns('output'))
@@ -392,14 +428,10 @@ def design(archive, out, book, addon):
     book.check('7 처음 보는 자료 → 기능을 고치지 않고 그 자료로 부탁 · 길이 섬', not ours and all(n in sent for n in ('machines.csv', 'tool_types.csv', '공구코드'))
                and f'질문 3개 {ALL_PATHS}' in new_out, {'부탁에 남은 이 공장의 말': ours, '첫 줄': new_out.splitlines()[:1]})
 
-    if addon:
-        before = {p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()}
-        book.check('8 실전반 — 덧붙임을 풀기 전 랩에 새 설비 자료가 없음', not (folder / A.DD.NEW_FOLDER).exists(), sorted(before)[:3])
-        got = merge_addon(addon, folder)
-        book.check('8 실전반 — 덧붙임을 풀면 new_unit/만 들어옴', got == sorted(f'{A.DD.NEW_FOLDER}/{n}' for n in A.DD.new_unit_texts()), got)
-        write(folder, {'app/features/questions.md': A.questions_md(True), 'app/features/expected.csv': A.expected_csv(True)})
-        _, five, _ = draft_with(folder, reply_of(A.schema(True)))
-        book.check('8 실전반 질문 5 → 다섯 질문 모두 길 있음', f'질문 5개 {ALL_PATHS}' in five and 'group' in five, five.splitlines()[:1])
+    # 실전반이 랩 끝에 더 하는 단계 — 09 · 10절 부탁이 만들 질문 목록 · 답안지(8호기 몫은 extra/new_unit/의 표에서 센 참값)로 같은 기능을 다시 돌린다
+    write(folder, {'app/features/questions.md': A.questions_md(True), 'app/features/expected.csv': A.expected_csv(True)})
+    _, five, _ = draft_with(folder, reply_of(A.schema(True)))
+    book.check(f'8 실전반 질문 5 → 다섯 질문 모두 길 있음 · 계통 속성 {A.SYSTEM}', f'질문 5개 {ALL_PATHS}' in five and A.SYSTEM in five, five.splitlines()[:1])
 
 
 # ───────────── 그래프 랩 ─────────────
@@ -475,10 +507,11 @@ def container_of(folder):
     return json.loads(state.read_text(encoding='utf-8')).get('container') if state.is_file() else None
 
 
-def graph(archive, out, book, addon):
+def graph(archive, out, book):
     folder = unzip(archive, out / 'zip')
+    extra_kept(book, folder, 'graph')
     try:
-        graph_steps(folder, book, addon)
+        graph_steps(folder, book)
     finally:
         name = container_of(folder)
         if name:
@@ -487,8 +520,8 @@ def graph(archive, out, book, addon):
             book.check('끝 랩 DB 컨테이너 지움(익명 볼륨째)', not left, name)
 
 
-def graph_steps(folder, book, addon):
-    practical = False      # 공통 단계는 두 반이 같은 통합반 판으로 돈다 — 실전반 몫은 끝의 덧붙임 단계에서야 들어온다
+def graph_steps(folder, book):
+    practical = False      # 공통 단계는 두 반이 같은 통합반 판으로 돈다 — 실전반 몫은 끝의 extra/ 단계에서야 쓴다
     look = run(folder, 'run.py', '--no-open')
     book.check('1 받은 스키마를 밝히고 보임', look.splitlines()[0].startswith('[넣는 스키마] data/model/'), look.splitlines()[:1])
     db = run(folder, 'run.py', 'db', '--no-open')
@@ -543,6 +576,13 @@ def graph_steps(folder, book, addon):
     shutil.rmtree(reverted)      # 같은 랩 DB를 가리키는 사본이라 컨테이너는 그대로 둔다(끝에 graph가 지운다)
     book.check('3 되돌린 사본(send가 urlopen)은 같은 프록시 조건에서 프록시로 새어 멈춤 — 위 확인이 결함을 잡음', not ok and leaked and '랩 DB에 닿지 못했어요' in out,
                {'프록시가 받은 요청': leaked[:2], '화면': out[-300:]})
+    # 공통 단계의 제공 코드가 extra/를 읽지 않는가 — 같은 랩 DB에 다시 넣고 묻는 화면 · 만든 쿼리가 extra/ 없는 사본과 같아야 한다. 그 사본의 add는 두 반 공통 코드가
+    # 자료 없음을 어떻게 알리는지 본다(사본이 같은 랩 DB를 쓰므로 컨테이너는 끝에 graph가 지운다)
+    bare = without_extra(folder, book, '3', [('run.py', '--no-open'), ('run.py', 'load', '--no-open'), ('run.py', 'ask', '--no-open')], files=('output/load.cypher',))
+    none = run(bare, 'run.py', 'add', ok=False)
+    shutil.rmtree(bare)
+    book.check(f'3 {EXTRA}/new_unit/이 없는 폴더의 add → 그 자리가 없다고 멈춤 · 랩 DB 그대로', '나중에 받은 설비 자료가 없어요' in none and f'{EXTRA}/{A.DD.NEW_FOLDER}/' in none
+               and counts(folder) == first, lines_with(none, A.DD.NEW_FOLDER)[:2])
 
     mapping = answer['mapping.csv']
     by_name = {'Component.id': 'Component.id,components.csv,구성요소,\n', 'HAS_COMPONENT': 'HAS_COMPONENT,components.csv,설비코드 → 구성요소,\n',
@@ -552,7 +592,8 @@ def graph_steps(folder, book, addon):
                                                        '같은 꼴로 만들어야 이어집니다'),
               '이을 대상 없음(센서의 시작 쪽을 태그 열로)': (mapping_with(mapping, {'MONITORED_BY': 'MONITORED_BY,sensors.csv,설비코드 + 태그 → 설비코드 + 태그,\n'}), '이을 대상이 없어요'),
               '필수 속성 줄 빠짐(Sensor.measures)': (mapping_with(mapping, remove=('Sensor.measures',)), 'measures'),
-              '없는 열(측정항목)': (mapping_with(mapping, {'Sensor.measures': 'Sensor.measures,sensors.csv,측정항목,\n'}), '측정항목')}
+              # 원자료에 없는 열 — 센서 표의 옛 열 이름(2026-12-14 「재는것」 → 「측정항목」으로 바뀌어, 그 앞 판의 이 사례가 쓰던 「측정항목」은 이제 있는 열이다)
+              '없는 열(재는것)': (mapping_with(mapping, {'Sensor.measures': 'Sensor.measures,sensors.csv,재는것,\n'}), '재는것')}
     for name, (text, mark) in broken.items():
         write(folder, {'app/features/mapping.csv': text})
         stopped = run(folder, 'run.py', 'load', '--no-open', ok=False)
@@ -576,47 +617,47 @@ def graph_steps(folder, book, addon):
     book.check('6 이 폴더에서 draft → look · load가 output/schema/를 밝힘 · 늘지 않음', look2.splitlines()[0].startswith('[넣는 스키마] output/schema/')
                and reload_.splitlines()[0].startswith('[넣는 스키마] output/schema/') and counts(folder) == first, look2.splitlines()[:1] + lines_with(reload_, '늘어난 것'))
 
-    if addon:
-        none = run(folder, 'run.py', 'add', ok=False)
-        book.check('7 실전반 — 덧붙임 없이 add → new_unit/이 없다고 멈춤', '나중에 받은 설비 자료가 없어요' in none and counts(folder) == first, lines_with(none, 'new_unit')[:1])
-        shutil.rmtree(folder / 'output/schema')      # 6이 이 폴더에서 다시 뽑은 스키마를 지운다 — 덧붙임은 받은 스키마(data/model/)를 넓힌 판으로 바꾼다
-        got = merge_addon(addon, folder)
-        wider = {k for k, v in A.shipped_06_2(True).items() if A.shipped_06_2(False).get(k) != v}
-        book.check('7 실전반 — 덧붙임을 풀면 넓힌 판과 new_unit/만 들어옴', set(got) == wider | {f'{A.DD.NEW_FOLDER}/{n}' for n in A.DD.new_unit_texts()}, got)
-        stale = run(folder, 'run.py', 'load', ok=False)
-        book.check('7 실전반 — 매핑 표에 계통 줄이 없으면 load가 넣지 않고 멈춤', '넣기 전 검증 — 넣지 않았어요' in stale and counts(folder) == first, lines_with(stale, 'group')[:2])
-        write(folder, {f'app/features/{n}': t for n, t in A.answers_07(True).items()})
-        grouped = run(folder, 'run.py', 'load')
-        book.check('7 실전반 — 계통 줄을 더해 load → 노드 · 관계는 늘지 않음', counts(folder) == first, lines_with(grouped, '늘어난 것') + lines_with(grouped, 'group')[:2])
-        run(folder, 'run.py', 'add')
-        after = counts(folder)
-        grown = {k: after.get(k, 0) - first.get(k, 0) for k in sorted(set(after) | set(first))}
-        size = A.DD.NEW_SIZE
-        book.check('7 실전반 add → 새 설비만큼 늘고 Model · Part 그대로', grown.get('Model') == 0 and grown.get('Part') == 0
-                   and (grown.get('Asset'), grown.get('Component'), grown.get('Sensor')) == (size['equipment.csv'], size['components.csv'], size['sensors.csv']), grown)
-        result = same(answers(folder, sections(A.answers_07(True)['questions.cypher']), {n: A.VALUES[n] for n in A.numbers(True)}), A.truth(True))
-        book.check('7 실전반 다섯 질문 모두 참값과 같음', all(v['같음'] for v in result.values()) and len(result) == len(A.truth(True)), result)
-        run(folder, 'run.py', 'ask')
-    else:
-        run(folder, 'run.py', 'clear', '--no-open')
-        shutil.rmtree(folder / 'output/schema')
-        empty_data(folder)
-        write(folder, {**NEW_DATA, **{f'data/model/{n}': t for n, t in NEW_SCHEMA.items()}, 'app/features/mapping.csv': NEW_MAPPING,
-                       'app/features/questions.cypher': NEW_QUERIES, 'app/features/questions.md': NEW_QUESTIONS, 'app/features/expected.csv': NEW_EXPECTED})
-        run(folder, 'run.py', '--no-open')
-        run(folder, 'run.py', 'load', '--no-open')
-        now = {k: v for k, v in counts(folder).items() if k in NEW_COUNTS}
-        asked = run(folder, 'run.py', 'ask', '--no-open')
-        result = same(answers(folder, sections(NEW_QUERIES), NEW_VALUES), new_truth())
-        book.check('8 처음 보는 자료 → 틀을 고치지 않고 넣고 묻기', now == NEW_COUNTS and all(v['같음'] for v in result.values()) and len(result) == len(new_truth())
-                   and '랩 DB가 돌려준 줄' in asked, {'수': now, '질문': result})
+    # 실전반이 랩 끝에 더 하는 단계 — 09절 부탁이 Codex에게 시키는 대로 extra/의 넓힌 판을 제자리에 넣는다(6이 이 폴더에서 다시 뽑은 스키마는 지운다 —
+    # 넣는 스키마는 output/schema/가 먼저라, 남겨 두면 넓힌 판을 넣어도 쓰이지 않는다)
+    shutil.rmtree(folder / 'output/schema')
+    placed = put_in_place(folder)
+    wider = {k: v for k, v in A.shipped_06_2(True).items() if k.startswith('data/model/') or A.shipped_06_2(False).get(k) != v}
+    book.check(f'7 실전반 — {EXTRA}/의 넓힌 판을 제자리에 넣으면 06-2 이어서 강사 판(스키마 넷 · 질문 목록 · 답안지)과 같음',
+               set(placed) == set(wider) and all((folder / k).read_text(encoding='utf-8') == v for k, v in wider.items()), placed)
+    stale = run(folder, 'run.py', 'load', ok=False)
+    book.check('7 실전반 — 매핑 표에 계통 줄이 없으면 load가 넣지 않고 멈춤', '넣기 전 검증 — 넣지 않았어요' in stale and f'Component.{A.SYSTEM}' in stale and counts(folder) == first,
+               lines_with(stale, A.SYSTEM)[:2])
+    write(folder, {f'app/features/{n}': t for n, t in A.answers_07(True).items()})
+    grouped = run(folder, 'run.py', 'load')
+    book.check(f'7 실전반 — 계통 줄을 더해 load → 노드 · 관계는 늘지 않고 만든 쿼리에 {A.SYSTEM}', counts(folder) == first
+               and A.SYSTEM in (folder / 'output/load.cypher').read_text(encoding='utf-8'), lines_with(grouped, '늘어난 것') + lines_with(grouped, A.SYSTEM)[:2])
+    run(folder, 'run.py', 'add')
+    after = counts(folder)
+    grown = {k: after.get(k, 0) - first.get(k, 0) for k in sorted(set(after) | set(first))}
+    size = A.DD.NEW_SIZE
+    book.check(f'7 실전반 add({EXTRA}/{A.DD.NEW_FOLDER}/) → 새 설비만큼 늘고 Model · Part 그대로', grown.get('Model') == 0 and grown.get('Part') == 0
+               and (grown.get('Asset'), grown.get('Component'), grown.get('Sensor')) == (size['equipment.csv'], size['components.csv'], size['sensors.csv']), grown)
+    result = same(answers(folder, sections(A.answers_07(True)['questions.cypher']), {n: A.VALUES[n] for n in A.numbers(True)}), A.truth(True))
+    book.check('7 실전반 다섯 질문 모두 참값과 같음', all(v['같음'] for v in result.values()) and len(result) == len(A.truth(True)), result)
+    run(folder, 'run.py', 'ask')
+
+    run(folder, 'run.py', 'clear', '--no-open')
+    empty_data(folder)
+    write(folder, {**NEW_DATA, **{f'data/model/{n}': t for n, t in NEW_SCHEMA.items()}, 'app/features/mapping.csv': NEW_MAPPING,
+                   'app/features/questions.cypher': NEW_QUERIES, 'app/features/questions.md': NEW_QUESTIONS, 'app/features/expected.csv': NEW_EXPECTED})
+    run(folder, 'run.py', '--no-open')
+    run(folder, 'run.py', 'load', '--no-open')
+    now = {k: v for k, v in counts(folder).items() if k in NEW_COUNTS}
+    asked = run(folder, 'run.py', 'ask', '--no-open')
+    result = same(answers(folder, sections(NEW_QUERIES), NEW_VALUES), new_truth())
+    book.check('8 처음 보는 자료 → 틀을 고치지 않고 넣고 묻기', now == NEW_COUNTS and all(v['같음'] for v in result.values()) and len(result) == len(new_truth())
+               and '랩 DB가 돌려준 줄' in asked, {'수': now, '질문': result})
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('archive', type=Path, help='학생 ZIP — ontology-lab.zip 또는 graph-lab.zip')
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--addon', type=Path, help='그 랩의 실전반 덧붙임 ZIP — 주면 실전반 덧붙임 단계까지 본다')
     args = parser.parse_args()
     out = args.out.resolve()
     if out.exists():
@@ -624,11 +665,9 @@ def main():
     out.mkdir(parents=True)
     names = zipfile.ZipFile(args.archive).namelist()
     kind = names[0].split('/')[0]
-    if any(n.split('/')[1:2] == [A.DD.NEW_FOLDER] for n in names):
-        raise SystemExit(f'{args.archive}: 실습 ZIP에 {A.DD.NEW_FOLDER}/이 들어 있습니다 — 새 설비 자료는 덧붙임 ZIP에만 둡니다(코딩랩 K-10).')
     book = Book()
     try:
-        {'ontology-lab': design, 'graph-lab': graph}[kind](args.archive.resolve(), out, book, args.addon.resolve() if args.addon else None)
+        {'ontology-lab': design, 'graph-lab': graph}[kind](args.archive.resolve(), out, book)
     finally:
         (out / 'result.json').write_text(json.dumps(book.items, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
         (out / '화면.md').write_text(''.join(f'## {n}. {folder} — {cmd}\n\n```\n{text.rstrip()}\n```\n\n' for n, (folder, cmd, text) in enumerate(SCREENS, 1)),

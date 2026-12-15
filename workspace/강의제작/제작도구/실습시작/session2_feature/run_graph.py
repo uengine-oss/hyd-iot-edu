@@ -7,7 +7,7 @@ python run.py load     스키마와 app/features/mapping.csv로 원자료를 엮
 python run.py ask      app/features/questions.cypher의 질문마다(「// 질문 1」 줄 아래 쿼리 하나) app/features/expected.csv의 물을 값마다
                        그 값을 $value로 넘겨 보내고, 랩 DB가 돌려준 줄을 답안지 줄과 나란히 보인다
 python run.py clear    랩 DB의 노드와 관계를 모두 지운다(매핑을 고쳐 처음부터 다시 넣을 때)
-python run.py add      나중에 받은 설비 자료(new_unit/)의 줄을 같은 매핑 표로 엮어, 새로 생긴 노드 · 연결만 load와 같은 쿼리로 보낸다
+python run.py add      나중에 받은 설비 자료(extra/new_unit/)의 줄을 같은 매핑 표로 엮어, 새로 생긴 노드 · 연결만 load와 같은 쿼리로 보낸다
 python run.py draft    스키마 초안 기능(app/features/draft_schema.py)을 다시 돌려 output/schema/에 적는다 — 그 뒤 load · ask는 그 스키마를 쓴다
 
 매핑 표(mapping.csv)는 스키마의 클래스마다 식별자 한 줄 · 속성마다 한 줄 · 관계마다 한 줄이다(스키마에 없는 열은 적지 않는다):

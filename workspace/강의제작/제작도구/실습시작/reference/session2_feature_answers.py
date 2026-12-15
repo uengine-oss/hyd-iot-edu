@@ -5,7 +5,7 @@
   녹화 전 판: 스키마 표는 강사가 손으로 쓴 맞는 판이다. 06-2 녹화 뒤에는 녹화에서 Codex가 지은 파일과 그 실행 결과(output/schema/)로 이 글을 바꾼다.
 - 07 강사 답(answers_07): 매핑 표 · 질문 쿼리 — 강사 참조 시험만 쓴다. 학생 ZIP에는 넣지 않는다(코딩랩 K-4).
 - 참값(truth): 원자료에서 따로 센 질문의 답 — 시험이 랩이 낸 답과 뜻으로 견준다.
-실전반은 06-2 덧붙임(새 설비 HYD-08 · 다섯째 질문)까지 마친 판이다.
+실전반은 06-2 이어서(새 설비 HYD-08 · 다섯 번째 질문)까지 마친 판이다 — 07 랩의 extra/에 넓힌 판으로 든다(session2_graph_lab.extra_files).
 """
 import csv
 import io
@@ -106,8 +106,10 @@ USES_PART,Component,Part,N:M,구성 요소 하나가 부품을 여러 개 쓸 �
 3,Part.name,USES_PART → HAS_COMPONENT,,Asset.code | Component.name
 4,Asset.installed <,HAS_COMPONENT → MONITORED_BY,Sensor.limit 있음,Asset.code | Sensor.tag | Sensor.limit | Sensor.limitType
 '''}
-PRACTICAL_SCHEMA = {'properties.csv': f'Component,group,글자,예,질문 5가 {DD.NEW_GROUP} 계통인 구성 요소만 본다\n',
-                    'paths.csv': f'5,Asset.code,HAS_COMPONENT → MONITORED_BY,Component.group = {DD.NEW_GROUP},Component.name | Sensor.tag | Sensor.measures\n'}
+# 구성 요소의 계통 속성 이름 — 06-2 이어서 시험의 초안이 지은 이름(system)에 07 이어서도 맞춘다(사용자가_짚은곳 「남은 어긋남」, 2026-12-15 — 앞 판은 group)
+SYSTEM = 'system'
+PRACTICAL_SCHEMA = {'properties.csv': f'Component,{SYSTEM},글자,예,질문 5가 {DD.NEW_GROUP} 계통인 구성 요소만 본다\n',
+                    'paths.csv': f'5,Asset.code,HAS_COMPONENT → MONITORED_BY,Component.{SYSTEM} = {DD.NEW_GROUP},Component.name | Sensor.tag | Sensor.measures\n'}
 
 
 def schema(practical=False):
@@ -202,7 +204,7 @@ MONITORED_BY,sensors.csv,설비코드 + 설치위치 → 설비코드 + 태그,�
 HAS_MODEL,equipment.csv,설비코드 → 모델,설비 표 한 줄이 설비와 모델을 잇는다
 USES_PART,components.csv,설비코드 + 구성요소 → 교체부품,구성 요소 표의 교체부품이 품번이다
 '''
-PRACTICAL_MAPPING = 'Component.group,components.csv,계통,\n'
+PRACTICAL_MAPPING = f'Component.{SYSTEM},components.csv,계통,\n'
 QUERIES_HEAD = ('// 질문마다 「// 질문 1」 같은 줄 아래 쿼리 하나를 적는다 — 물을 값은 $value로 받는다(python run.py ask가 expected.csv의 물을 값을 넘긴다) · '
                 '레이블 · 관계 이름 · 화살표 방향과 답할 길은 data/model/의 스키마 그대로(다르면 아무것도 안 나온다) · 돌려줄 값은 expected.csv 답의 차례대로 · '
                 '날짜 속성은 날짜끼리 비교한다(글자와 비교하면 아무것도 안 나온다) · 설명은 //로 시작하는 줄에 적는다(#로 시작하는 줄은 Cypher가 읽지 못한다) · 쿼리 끝은 ;')
@@ -225,7 +227,7 @@ RETURN a.code, s.tag, s.limit, s.limitType;
 '''
 PRACTICAL_QUERY = f'''
 // 질문 5 — 설비에서 {DD.NEW_GROUP} 계통 구성 요소와 거기 붙은 센서로
-MATCH (a:Asset {{code: $value}})-[:HAS_COMPONENT]->(c:Component {{group: '{DD.NEW_GROUP}'}})-[:MONITORED_BY]->(s:Sensor)
+MATCH (a:Asset {{code: $value}})-[:HAS_COMPONENT]->(c:Component {{{SYSTEM}: '{DD.NEW_GROUP}'}})-[:MONITORED_BY]->(s:Sensor)
 RETURN c.name, s.tag, s.measures;
 '''
 
