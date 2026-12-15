@@ -5,10 +5,12 @@
 단계에서 눈에 띄는 것은 할 일 하나다. 색은 저마다 맡은 일이 있다 — 파랑은 머리 · 할 일 · 단추 · 목차, 노란빛 주황은 번호, 빨강은 그림의 누르거나 볼 곳, 옅은 노랑은 조심할 것.
 시간 · 진행 단추 · 끝맺는 말 · 스크롤에 따라오는 글은 두지 않는다. 글은 강사가 옆에서 해 주는 말이다.
 
-쓰는 법: g = Guide('2-2', '지식 지도 탐색', 머리 한두 문장, 준비) → g.group('목차 묶음') → g.step(제목, 설명, 할 일, [오른쪽 …], paste=…, care=…, tip=…) → g.main()
+쓰는 법: g = Guide('2-2', '지식 지도 탐색', 머리 한두 문장, 준비) → g.group('목차 묶음') → g.step(제목, 설명, 할 일, [오른쪽 …], paste=…, answer=…, care=…, tip=…) → g.main()
 - 글 안 표시: **굵게** · `코드` · [누를 이름](할 일 줄에서 단추처럼 보인다) · [글](https://주소)(새 창으로 열린다).
-- paste: 글 하나, 또는 여럿이면 (('제목', '글'), …)처럼 이름을 붙인 튜플.
-- 오른쪽: shot(사진, (x1, y1, x2, y2) 자르기, [(x1, y1, x2, y2) 빨간 테두리 …], '무슨 화면') · term(명령이나 쿼리, 나온 결과) · table((왼쪽, 오른쪽), …).
+- paste: 글 하나, 또는 여럿이면 (('제목', '글'), …)처럼 이름을 붙인 튜플. answer: 정답 보기에 넣을 글들(코딩 랩의 부탁 글 — 사람 눈에만 접어 둔다). say · tip은 글 하나나 여럿.
+- 오른쪽: shot(사진, (x1, y1, x2, y2) 자르기, [(x1, y1, x2, y2) 빨간 테두리 …], '무슨 화면') · term(명령이나 쿼리, 나온 결과) · table((왼쪽, 오른쪽), …) · file(파일 이름, 글).
+  모든 단계에 오른쪽이 있다(가이드검사가 빈 오른쪽을 잡는다).
+- 코딩 랩 가이드처럼 한 랩의 단계를 이어 쓰는 쪽(실전반 추가 단계)은 Guide(…, start=첫 번호)로 번호를 잇는다. 생성기가 쓰는 길은 html() — 파일로 쓰지 않고 글을 돌려준다.
 - 실행: <py> <원고>.py --나갈곳 <폴더>. 자르기나 테두리가 사진 밖이면 그 단계를 대며 멈춘다. 다 만든 뒤 `가이드검사.py <html>`로 본다.
 """
 import argparse, base64, html, io, re, sys
@@ -45,6 +47,7 @@ code{font:.92em Consolas,"Malgun Gothic",monospace;background:#eef1f4;color:#1a2
 .term{border-radius:9px;overflow:hidden;background:#1a202b;color:#c3ccd9}.term .copy{border:0;border-radius:0;margin:0;background:#262e3c}.term .copy pre{font:600 15.5px/1.6 Consolas,"Malgun Gothic",monospace;letter-spacing:0;color:#fff}.term .cp{background:none;border-left:1px solid #3a4456;color:#c3ccd9}.term .cp:hover{background:#333d4f}
 .term .out{margin:0;padding:14px 16px;font:15px/1.7 Consolas,"Malgun Gothic",monospace;letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere}
 table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #d5dae1;border-radius:9px;overflow:hidden;font-size:16px;line-height:1.6}th,td{text-align:left;vertical-align:top;padding:10px 16px;border-top:1px solid #e6eaee}tr:first-child>*{border-top:0}th{width:33%;background:#f3f7fe;color:#1a212c;font-weight:700}
+.file{border:1px solid #d5dae1;border-radius:9px;overflow:hidden;background:#fff}.file b{display:block;padding:8px 16px;background:#f3f7fe;border-bottom:1px solid #e6eaee;font:600 14.5px/1.5 Consolas,"Malgun Gothic",monospace;letter-spacing:0;color:#1a212c}.file pre{margin:0;padding:12px 16px;font:14.5px/1.7 Consolas,"Malgun Gothic",monospace;letter-spacing:0;color:#39424f;white-space:pre-wrap;overflow-wrap:anywhere}
 details{border:1px solid #d5dae1;border-radius:9px;margin:0 0 12px}summary{cursor:pointer;padding:10px 16px;color:var(--c);font-weight:600}details>div{padding:0 12px 1px}details .copy pre{font-size:16px;line-height:1.65}
 dialog{border:0;padding:0;background:none;max-width:none;max-height:none;width:100vw;height:100vh}dialog[open]{display:grid;place-items:center}dialog::backdrop{background:#0d1219e0}dialog .shot{--x:0!important;--y:0!important;--w:var(--W)!important;--h:var(--H)!important;width:min(97vw,calc(95vh*var(--W)/var(--H)));cursor:zoom-out}
 :focus-visible{outline:3px solid #7fb2f5;outline-offset:2px}
@@ -71,6 +74,9 @@ def copies(p):
     return f'<div class="copies">{x}</div>' if len(p) > 1 else x
 def term(cmd, out=''): return f'<div class="term">{copy(cmd)}' + (f'<pre class="out">{html.escape(out, quote=False)}</pre>' if out else '') + '</div>'
 def table(*xs): return '<table>' + ''.join(f'<tr><th>{inl(a)}</th><td>{inl(b)}</td></tr>' for a, b in xs) + '</table>'
+def file(name, text):
+    """편집기에서 여는 파일의 몇 줄 — 이름과 글(복사 단추는 없다: 학생이 옮겨 칠 글이 아니라 열어서 볼 자리다)."""
+    return f'<div class="file"><b>{html.escape(name)}</b><pre>{html.escape(text, quote=False)}</pre></div>'
 def shot(path, crop, boxes, alt):
     """원본 사진 전체를 담고 crop만 보인다(누르면 전체 화면). boxes = 누르거나 볼 곳(원본 좌표). 가장자리 선을 border로 두면 자르는 자리가 밀려 ::after로 얹는다."""
     im = Image.open(path).convert('RGB'); x1, y1, x2, y2 = crop = crop or (0, 0, im.width, im.height)
@@ -83,21 +89,23 @@ def shot(path, crop, boxes, alt):
 
 
 class Guide:
-    def __init__(self, no, title, lead, ready): self.no, self.title, self.lead, self.ready, self.body, self.nav, self.n = no, title, lead, ready, [], [], 0
+    def __init__(self, no, title, lead, ready, start=1): self.no, self.title, self.lead, self.ready, self.body, self.nav, self.n = no, title, lead, ready, [], [], start - 1
     def group(self, name): self.nav.append(f'<b>{inl(name)}</b>')
     def step(self, title, say, do='', side=(), paste='', answer=(), tip='', care=''):
         """왼쪽은 늘 설명(say) → 할 일(do) → 복사 칸(paste) → 정답 보기(answer) → 조심(care) · 참고(tip) 차례다."""
         self.n += 1; n = self.n; self.nav.append(f'<a href="#s{n}"><span class="num">{n}</span><span>{inl(title)}</span></a>')
         left = ''.join(f'<p>{inl(t)}</p>' for t in ([say] if isinstance(say, str) else say))
         left += (f'<p class="do">{inl(do)}</p>' if do else '') + copies(paste)
-        left += ('<details><summary>정답 보기</summary><div>' + ''.join(map(copy, answer)) + '</div></details>') if answer else ''
-        left += (f'<p class="care">{inl(care)}</p>' if care else '') + (f'<p class="tip">{inl(tip)}</p>' if tip else '')
+        left += ('<details class="answer"><summary>정답 보기</summary><div>' + ''.join(map(copy, answer)) + '</div></details>') if answer else ''
+        left += (f'<p class="care">{inl(care)}</p>' if care else '') + ''.join(f'<p class="tip">{inl(x)}</p>' for x in ([tip] if isinstance(tip, str) else tip) if x)
         self.body.append(f'<section class="step" id="s{n}"><div class="txt"><h2><span class="num">{n}</span><span>{inl(title)}</span></h2>{left}</div><div class="side">{"".join(side)}</div></section>')
+    def html(self):
+        art = MOTIF['art'](int(self.no.split('-')[0]), COLOR['c'], '#ffffff')
+        return (f'<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.no} 가이드 · {html.escape(self.title)}</title><style>:root{{{"".join(f"--{k}:{v};" for k, v in COLOR.items())}}}{CSS}</style></head>'
+                f'<body><header><div><div class="h"><em>{self.no}</em><h1>{inl(self.title)}</h1><p>{inl(self.lead)}</p></div><svg viewBox="770 150 680 300" aria-hidden="true">{art}</svg></div></header>'
+                f'<div class="page"><nav aria-label="목차">{"".join(self.nav)}</nav><main><div class="ready"><b>준비</b>{inl(self.ready)}</div>{"".join(self.body)}</main></div><dialog></dialog><script>{JS}</script></body></html>')
     def write(self, path):
-        f = Path(path); art = MOTIF['art'](int(self.no.split('-')[0]), COLOR['c'], '#ffffff')
-        f.write_text(f'<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.no} 가이드 · {html.escape(self.title)}</title><style>:root{{{"".join(f"--{k}:{v};" for k, v in COLOR.items())}}}{CSS}</style></head>'
-                     f'<body><header><div><div class="h"><em>{self.no}</em><h1>{inl(self.title)}</h1><p>{inl(self.lead)}</p></div><svg viewBox="770 150 680 300" aria-hidden="true">{art}</svg></div></header>'
-                     f'<div class="page"><nav aria-label="목차">{"".join(self.nav)}</nav><main><div class="ready"><b>준비</b>{inl(self.ready)}</div>{"".join(self.body)}</main></div><dialog></dialog><script>{JS}</script></body></html>', encoding='utf-8', newline='')
+        f = Path(path); f.write_text(self.html(), encoding='utf-8', newline='')
         print(f.name, f.stat().st_size // 1024, 'KB', self.n, '단계')
     def main(self):
         """원고 파일 이름과 같은 이름의 HTML을 `--나갈곳` 폴더에 만든다."""

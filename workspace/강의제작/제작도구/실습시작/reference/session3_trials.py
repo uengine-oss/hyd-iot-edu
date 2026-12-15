@@ -17,7 +17,8 @@
   → 견줄 성과 표로 원 순위와 계산(빈 표에 --set, 「1,667원」, 얻는 성과 · 같은 성과 · 겹치는 성과) → 환산값을 바꿔 1순위가 뒤집히는 지점.
 - 자가시험: 일부러 틀린 판단 기능 셋(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김 · 감점 규칙을 코드에 박음)을 넣으면 맞는 답 대조나 표 한 줄 바꿈이 어긋남을 잡는가.
   못 잡으면 이 시험은 판단 기능을 재지 못하는 것이다.
-- 실전반(코딩랩 「실전반 덧붙임」): 두 반의 실습 폴더가 한 벌이고, 덧붙임 ZIP의 자료(05 운전팀 다음 요청 · 06 2호기 자료)만 랩 맨 위에 풀리며 덧붙임 가이드 절이 실습 가이드 다음 번호인가
+- 실전반(코딩랩 「실전반 덧붙임」): 두 반의 실습 폴더가 한 벌이고, 추가 단계의 자료(05 운전팀 다음 요청 · 06 2호기 자료)는 랩 맨 위 extra/에만 있으며(data/ · app/ 밖)
+  실전반에만 내는 가이드 절이 실습 가이드 다음 번호인가
   → 05 팬 구동 불량의 SOP 둘(강사 판 · 구성 요소를 쿨러 팬으로 적은 판)이 알림 없이 읽히고, 그 표 넷을 06에 넣으면 결정표를 고치지 않아도 맞는 답 여덟이 같은가
   → 06 1호기 숫자 환산값으로 2호기를 돌리면 1호기 값으로 계산되고, 업무 값의 계산식으로 바꾸면 1호기 · 2호기가 각자의 값으로 계산되는가(계산식을 잘못 적은 꼴은 그 까닭과 자리를 알림).
 결과: <출력 폴더>/log.txt(명령과 출력 전부)와 단계마다 결과 화면 html. 기대와 다르면 AssertionError로 멈춘다.
@@ -40,6 +41,9 @@ import session3_criteria_lab as C  # noqa: E402
 import session3_criteria_practical as P  # noqa: E402
 import session3_judge_lab as J  # noqa: E402
 import session3_judge_answer as REF  # noqa: E402
+from project_layout import EXTRA_FOLDER  # noqa: E402
+
+NEXT = f'{EXTRA_FOLDER}/{D.NEXT_FOLDER}'      # 06 추가 단계의 2호기 경보 자리 — 랩 맨 위 extra/next_alarm
 
 # 학생 조건 — reference/session2_project_trials.py의 STUDENT와 같은 값(한국어 Windows에서 Codex가 명령을 대신 돌릴 때).
 STUDENT = {'PYTHONUTF8': '0', 'PYTHONIOENCODING': 'cp949', 'PYTHONWARNDEFAULTENCODING': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
@@ -589,29 +593,23 @@ def tree(folder):
 
 
 def practical(out):
-    """실전반 판(코딩랩 「실전반 덧붙임」) — 실습 폴더는 두 반이 한 벌이고, 덧붙임 ZIP의 자료만 랩 맨 위(data/ 밖)에 더해지며, 그 폴더에서 얹은 단계가 뜻대로 도는가."""
-    allowed = {C.FOLDER: {f'{D.NEXT_REQUEST_FOLDER}/{D.OPS_REQUEST_FAN_NAME}'},
-               J.FOLDER: {f'{D.NEXT_FOLDER}/alarm_case.json', f'{D.NEXT_FOLDER}/business_values.csv'}}
+    """실전반 판(코딩랩 「실전반 덧붙임」) — 실습 폴더는 두 반이 한 벌이고, 추가 단계의 자료는 랩 맨 위 extra/에만 있으며(data/ · app/ 밖), 그 폴더에서 얹은 단계가 뜻대로 도는가."""
+    allowed = {C.FOLDER: {f'{EXTRA_FOLDER}/{D.NEXT_REQUEST_FOLDER}/{D.OPS_REQUEST_FAN_NAME}'},
+               J.FOLDER: {f'{EXTRA_FOLDER}/{D.NEXT_FOLDER}/alarm_case.json', f'{EXTRA_FOLDER}/{D.NEXT_FOLDER}/business_values.csv'}}
     made = {}
     for module in (C, J):
         folders = {course: out / 'K10' / course / module.FOLDER for course in ('통합반', '실전반')}
         base = module.build(folders['통합반'])[1]
         module.build(folders['실전반'])
         assert tree(folders['통합반']) == tree(folders['실전반']), (module.FOLDER, 'K-10 두 반의 실습 폴더가 다름')
-        files, page, extra = module.addon()
-        assert {k.split('/', 1)[1] for k in files} == allowed[module.FOLDER] and all(k.startswith(module.FOLDER + '/') for k in files), (module.FOLDER, 'K-10 덧붙임 파일', sorted(files))
-        assert not any((folders['통합반'] / k).exists() for k in allowed[module.FOLDER]), (module.FOLDER, 'K-10 실습 폴더에 덧붙임 자료가 있음')
+        assert set(module.extra_files()) == allowed[module.FOLDER], (module.FOLDER, 'K-10 extra 파일', sorted(module.extra_files()))
+        got = {k for k in tree(folders['통합반']) if k.startswith(EXTRA_FOLDER + '/')}
+        assert got == allowed[module.FOLDER], (module.FOLDER, 'K-10 실습 폴더의 extra/', sorted(got))
+        page, extra = module.extra_guide()
         first = len(base) + 1
-        assert f'<section id="s{first}"><h2>{first:02d} {extra[0]["name"]}' in page and '<section id="s1">' not in page, (module.FOLDER, 'K-10 덧붙임 가이드 절 번호')
-        for k, data in files.items():      # 학생처럼 실습 ZIP을 풀었던 자리(랩 폴더의 부모)에 덧붙임을 푼다
-            target = folders['실전반'].parent / k
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-        a, b = tree(folders['통합반']), tree(folders['실전반'])
-        assert set(b) - set(a) == allowed[module.FOLDER] and all(a[k] == b[k] for k in a), (module.FOLDER, 'K-10 덧붙임을 푼 폴더', sorted(set(a) ^ set(b)))
+        assert f'<section id="s{first}"><h2>{first:02d} {extra[0]["name"]}' in page and '<section id="s1">' not in page, (module.FOLDER, 'K-10 실전반 가이드 절 번호')
         made[module.FOLDER] = folders
-        LOG.append(f'\nK-10 {module.FOLDER}: 두 반의 실습 폴더 같음 · 덧붙임 파일 {sorted(allowed[module.FOLDER])} · 덧붙임 가이드 {first:02d}절부터 {len(extra)}개\n')
-    assert all(not any(k.startswith('data/') for k in allowed[m]) for m in allowed), 'K-10 덧붙임 자료가 data/ 안에 있음'
+        LOG.append(f'\nK-10 {module.FOLDER}: 두 반의 실습 폴더 같음 · extra 파일 {sorted(allowed[module.FOLDER])} · 실전반 가이드 {first:02d}절부터 {len(extra)}개\n')
 
     # 05 — 팬 구동 불량의 SOP 둘을 같은 기준으로 더해도 넣을 수 없는 줄 없이 읽히고, 두 카드의 설비는 쿨러가 있는 세 대다
     P.check()
@@ -650,27 +648,27 @@ def practical(out):
     meas = (feat / 'compare_measures.csv').read_text(encoding='utf-8')
     put(feat / 'compare_measures.csv', meas + csv_rows(REF.MEASURES))
     assert ranking(run(g, out=out, label='K10_06_1호기_숫자')) == [('SOP-COOL-12', 645089), ('SOP-COOL-13', 888511), ('SOP-COOL-14', 1500300)]
-    stale = run(g, '--alarm', D.NEXT_FOLDER, out=out, label='K10_06_2호기_1호기숫자')
+    stale = run(g, '--alarm', NEXT, out=out, label='K10_06_2호기_1호기숫자')
     assert ranking(stale) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 370074), ('SOP-COOL-13', 740148), ('SOP-COOL-14', 1250250)], ranking(stale)
     put(feat / 'compare_measures.csv', meas + csv_rows(REF.NEXT_MEASURES))
     again = run(g, out=out, label='K10_06_1호기_계산')
     assert ranking(again) == [('SOP-COOL-12', 645089), ('SOP-COOL-13', 888511), ('SOP-COOL-14', 1500300)] and '1,667원(시간당_생산_가치 ÷ 시간당_생산량)' in again, ranking(again)
-    nxt = run(g, '--alarm', D.NEXT_FOLDER, out=out, label='K10_06_2호기_계산')
+    nxt = run(g, '--alarm', NEXT, out=out, label='K10_06_2호기_계산')
     assert ranking(nxt) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 355200), ('SOP-COOL-13', 710400), ('SOP-COOL-14', 1200000)], ranking(nxt)
     assert 'HYD-02' in nxt and '1,600원(시간당_생산_가치 ÷ 시간당_생산량)' in nxt and [v[0] for v in judged(nxt).values()] == ['허용'] * 4, ('K10 06 2호기', nxt[:2000])
     assert '경보 해제에 실패할 수 있다' not in nxt and '알아 둘 것' not in nxt, ('K10 06 2호기 표시', nxt[-1500:])
     # 계산식을 다르게 적은 꼴 — 항목 이름을 빈칸으로 적으면 같은 항목으로 읽고 알리며, 계산할 수 없으면 그 까닭과 자리를 알린다. --set도 계산식을 받는다
-    spaced = run(g, '--alarm', D.NEXT_FOLDER, '--set', '못_만든_개수=시간당 생산 가치 / 시간당 생산량', out=out, label='K10_06_빈칸이름')
+    spaced = run(g, '--alarm', NEXT, '--set', '못_만든_개수=시간당 생산 가치 / 시간당 생산량', out=out, label='K10_06_빈칸이름')
     assert ranking(spaced) == ranking(nxt) and '「시간당 생산 가치」, 「시간당 생산량」을 업무 값의 항목 이름으로 읽었습니다' in spaced, ('K10 06 빈칸 이름', spaced[-1500:])
     for name, bad, said in (('없는이름', '시간당_생산_가치 ÷ 시간당_생산', '없는 항목 이름입니다: 「시간당_생산」'), ('0으로나눔', '시간당_생산_가치 ÷ 0', '0으로 나누는 계산식'),
                             ('계산식이아님', '약 1667', '계산식도 아닙니다')):
-        text = run(g, '--alarm', D.NEXT_FOLDER, '--set', f'못_만든_개수={bad}', out=out, label=f'K10_06_{name}', code=1)
+        text = run(g, '--alarm', NEXT, '--set', f'못_만든_개수={bad}', out=out, label=f'K10_06_{name}', code=1)
         assert '견줄 성과 표에서 셀 수 없는 줄' in text and said in text and 'compare_measures.csv:' in text, (name, text[-1200:])
     nofolder = run(g, '--alarm', 'no_such_alarm', out=out, label='K10_06_없는경보폴더', code=2)
     assert 'no_such_alarm 폴더에 alarm_case.json, business_values.csv이 없습니다' in nofolder, nofolder[-600:]
-    wrongcmd = run(g, 'test', '--alarm', D.NEXT_FOLDER, out=out, label='K10_06_test에경보폴더', code=2)
+    wrongcmd = run(g, 'test', '--alarm', NEXT, out=out, label='K10_06_test에경보폴더', code=2)
     assert '--alarm은 경보 상황을 판정하는 python run.py에만 씁니다' in wrongcmd, wrongcmd[-600:]
-    low = run(g, '--alarm', D.NEXT_FOLDER, '--set', '못_만든_개수=500', out=out, label='K10_06_2호기_set500')
+    low = run(g, '--alarm', NEXT, '--set', '못_만든_개수=500', out=out, label='K10_06_2호기_set500')
     assert ranking(low) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 111000), ('SOP-COOL-13', 222000), ('SOP-COOL-14', 375000)], ranking(low)
 
 

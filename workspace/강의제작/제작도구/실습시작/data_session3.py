@@ -172,7 +172,7 @@ def write_criteria(data):
 
 
 def next_request_texts():
-    """실전반 05 끝 단계가 받는 운전팀의 다음 요청 → {next_request/ 안 이름: 글}(덧붙임 ZIP에 담는다)."""
+    """실전반 05 추가 단계가 받는 운전팀의 다음 요청 → {next_request/ 안 이름: 글}(두 반이 같이 받는 실습 ZIP의 랩 맨 위 extra/next_request/에 든다)."""
     return {OPS_REQUEST_FAN_NAME: OPS_REQUEST_FAN}
 
 
@@ -196,7 +196,7 @@ def write_judge(data):
 
 
 def next_alarm_texts():
-    """실전반 06 끝 단계가 받는 2호기의 경보 상황과 업무 값 → {next_alarm/ 안 이름: 글}(덧붙임 ZIP에 담는다)."""
+    """실전반 06 추가 단계가 받는 2호기의 경보 상황과 업무 값 → {next_alarm/ 안 이름: 글}(두 반이 같이 받는 실습 ZIP의 랩 맨 위 extra/next_alarm/에 든다)."""
     check_system('HYD-02', 'MO-0930-0415', NEXT_BUSINESS)
     check_plant()
     return case_texts(NEXT_ALARM, NEXT_BUSINESS)

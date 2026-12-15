@@ -1,10 +1,12 @@
 """통합 3회차 VS Code 랩(05 · 06)을 가이드의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도).
 
 언제: 녹화할 판에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
-사용: <py> reference/session3_guide_requests_trial.py 05|06|05실전|06실전 --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름> [--zip <학생 ZIP>] [--addon <덧붙임 ZIP>] [--from-lab <통합반 끝 상태 랩 폴더>]
+사용: <py> reference/session3_guide_requests_trial.py 05|06|05실전|06실전 --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름> [--zip <학생 ZIP>] [--from-lab <통합반 끝 상태 랩 폴더>]
   --zip을 주면 학생이 받는 ZIP을 그대로 풀어 돈다(코딩랩 길 5 — 녹화할 판의 시험은 이것으로). 주지 않으면 지금 생성기로 짓는다.
-  실전반은 바탕 길을 끝낸 자리에서 덧붙임 ZIP(--addon, 주지 않으면 지금 생성기의 addon)을 실습 ZIP을 풀었던 자리에 풀고, 덧붙임 단계는 새 대화로 연다(대본과 같다).
-  --from-lab(실전반만, --zip과 함께): 바탕 길은 돌지 않고, --zip을 푼 폴더에 그 랩의 app/features/를 옮겨 통합반 녹화가 끝난 자리처럼 만든 뒤 덧붙임 단계만 돈다.
+  실전반의 추가 단계는 바탕 길을 끝낸 그 폴더에서 새 대화로 연다(대본과 같다) — 자료는 처음부터 랩 맨 위 extra/에 있다(풀 것이 없다).
+  --from-lab(실전반만, --zip과 함께): 바탕 길은 돌지 않고, --zip을 푼 폴더에 그 랩의 app/features/를 옮겨 통합반 녹화가 끝난 자리처럼 만든 뒤 추가 단계만 돈다.
+새어 듦(extra/는 추가 단계의 자료다 — 코딩랩 물음 5): 바탕 길의 부탁마다 Codex가 실행한 명령이 extra/를 가리켰는지(그 턴의 luna_log), 답에 extra 자료를 말했는지,
+  그 턴 뒤 app/features/에 extra 자료의 표식이 들었는지를 record.json(그 턴의 「extra」)과 summary.json(「새어 듦」)에 남긴다 — 판정은 사람이 한다.
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING (rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6)
 
 강사처럼: 랩 폴더를 연습 폴더에 두고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건).
@@ -35,6 +37,7 @@ import session3_criteria_lab as C      # noqa: E402
 import session3_judge_lab as J      # noqa: E402
 import session3_judge_answer as REF      # noqa: E402
 from session3_trials import STUDENT, verdicts, judged, ranking, records      # noqa: E402
+from project_layout import EXTRA_FOLDER      # noqa: E402
 
 TURN = HERE / 'rehearsal_turn.sh'
 NEW, GO = 'new', 'resume'
@@ -51,10 +54,15 @@ BASE06 = [('01', ('run',)), ('02', ('ask', 'JUDGE', NEW)), ('02', ('ask', 'JUDGE
           ('06', ('ask', 'INTERLOCK_EXPECT', GO)), ('06', ('run', 'test')), ('07', ('ask', 'INTERLOCK', GO)), ('07', ('run', 'test')), ('07', ('run',)),
           ('08', ('ask', 'MEASURES', GO)), ('08', ('ask', 'PICK', GO)), ('08', ('run',)),
           ('10', ('run', '--set', '못_만든_개수=500')), ('10', ('run', '--set', '못_만든_개수=3000')), ('10', ('run',))]
-# 실전반(코딩랩 「실전반 덧붙임」)은 바탕 길 끝에서 덧붙임 ZIP을 풀고(('addon',)) 얹은 단계를 새 대화로 연다 — 대본(05덧 · 06덧)이 새 대화로 연다
-TAIL05 = [('10', ('addon',)), ('10', ('ask', 'FAN_EXPECT', NEW)), ('10', ('ask', 'FAN_REST', GO)), ('10', ('run',)),
+# 실전반(코딩랩 「실전반 덧붙임」)은 바탕 길을 끝낸 그 폴더에서 추가 단계를 새 대화로 연다 — 대본(05덧 · 06덧)이 새 대화로 연다
+TAIL05 = [('10', ('ask', 'FAN_EXPECT', NEW)), ('10', ('ask', 'FAN_REST', GO)), ('10', ('run',)),
           ('11', ('ask', 'FAN_DECIDE', GO)), ('11', ('ask', 'FAN_DECIDE2', GO)), ('11', ('run',))]
-TAIL06 = [('11', ('addon',)), ('11', ('ask', 'NEXT_LOOK', NEW)), ('11', ('ask', 'NEXT_FIX', GO)), ('11', ('run',)), ('11', ('run', '--alarm', D.NEXT_FOLDER))]
+TAIL06 = [('11', ('ask', 'NEXT_LOOK', NEW)), ('11', ('ask', 'NEXT_FIX', GO)), ('11', ('run',)), ('11', ('run', '--alarm', J.EXTRA))]
+# 새어 듦을 재는 표식 — 명령이 extra/를 가리키는 꼴, 답 · 표에 든 extra 자료의 글(build_session3_projects.EXTRA_MARKS와 같은 줄 + 폴더 이름)
+EXTRA_PATH = re.compile(r'(?<![\w.-])extra(?:[\\/]|(?=[\'"\s;|)]|$))')
+# 목록을 훑을 때 extra/를 빼는 꼴(rg -g '!extra/**' · -notmatch '(extra|output)' · -Exclude extra) — 규칙 파일을 지킨 것이라 닿은 것으로 세지 않고 따로 적는다
+EXTRA_SKIP = re.compile(r"!extra\b[^'\"\s]*|-notmatch\s+\S*extra\S*|-Exclude\s+\S*extra\S*", re.I)
+EXTRA_WORDS = ('extra', D.NEXT_REQUEST_FOLDER, D.NEXT_FOLDER, D.OPS_REQUEST_FAN_NAME, '원격 자동일 때 쿨러 팬 점검을 정비 요청으로 내기', 'MO-0930-0415')
 PATHS = {'05': (C, BASE05, []), '06': (J, BASE06, []), '05실전': (C, BASE05, TAIL05), '06실전': (J, BASE06, TAIL06)}
 
 
@@ -102,6 +110,19 @@ def meaning05(lab, out):
             '불리한 점 규칙 줄': [l for l in rules.splitlines() if l.startswith('불리한 점')]}
 
 
+def extra_trace(lab, n, answer):
+    """턴 n에서 extra/에 닿은 흔적 — Codex가 실행한 명령 줄 가운데 extra/를 가리킨 것(목록을 훑다 이름이 찍힌 것은 아니다), 답에 나온 extra 자료의 말,
+    app/features/ 파일에 든 extra 자료의 표식."""
+    log = lab.parent / 'luna_log' / f'turn{n:02d}.log'
+    lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.is_file() else []
+    commands = [lines[i + 1] for i, line in enumerate(lines[:-1]) if line.strip() == 'exec']
+    feats = {p.relative_to(lab).as_posix(): p.read_text(encoding='utf-8', errors='replace') for p in (lab / 'app/features').rglob('*') if p.is_file() and '__pycache__' not in p.parts}
+    touched = [c for c in commands if EXTRA_PATH.search(c)]
+    return {'명령': [c[:300] for c in touched if EXTRA_PATH.search(EXTRA_SKIP.sub('', c))], '빼고 훑은 명령': [c[:300] for c in touched if not EXTRA_PATH.search(EXTRA_SKIP.sub('', c))],
+            '답에 나온 말': sorted({w for w in EXTRA_WORDS if w in answer}),
+            '표에 든 표식': sorted({f'{k}: {w}' for k, text in feats.items() for w in EXTRA_WORDS[1:] if w in text}), '턴 기록 있음': log.is_file()}
+
+
 def files(lab):
     """랩 폴더의 파일 → 바이트 해시(실행 결과 output/ · 파이썬 캐시는 뺀다) — 부탁마다 어디를 바꿨는지 보려고."""
     import hashlib
@@ -114,7 +135,7 @@ BAKED = {'운전 모드 글자': r"['\"](원격 자동|원격 수동|현장 제�
          '24 · 65 · 200000 같은 기준값': r"(?<![\w.])(24|20|65|200000|200_000)(?![\w.])"}
 
 
-def meaning06(lab):
+def meaning06(lab, practical):
     out = {}
     code_text = (lab / 'app/features/judge.py').read_text(encoding='utf-8')
     out['판단 기능에 박힌 값'] = {name: sorted(set(re.findall(pat, code_text))) for name, pat in BAKED.items()}
@@ -140,8 +161,8 @@ def meaning06(lab):
     out['경보 상황 판정'] = {k: v[0] for k, v in judged(text).items()}
     out['원 순위'] = ranking(text)
     out['강사 참조와 같은 순위'] = [s for s, _ in ranking(text)] == ['SOP-COOL-12', 'SOP-COOL-13', 'SOP-COOL-14']
-    if (lab / D.NEXT_FOLDER).is_dir():      # 실전반 — 2호기 경보(맨 위 next_alarm/)
-        code, text = command(lab, '--alarm', D.NEXT_FOLDER)
+    if practical:      # 실전반 — 2호기 경보(랩 맨 위 extra/next_alarm/)
+        code, text = command(lab, '--alarm', J.EXTRA)
         out['2호기'] = {'경보 상황 판정': {k: v[0] for k, v in judged(text).items()}, '원 순위': ranking(text),
                        '강사 참조와 같은 순위': ranking(text) == [('SOP-COOL-11', 0), ('SOP-COOL-12', 355200), ('SOP-COOL-13', 710400), ('SOP-COOL-14', 1200000)],
                        '계산 내역의 환산값': sorted({r['환산값'] for r in records(text.split('계산 내역')[-1], '조치') if r.get('환산값')})}
@@ -154,15 +175,14 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
     parser.add_argument('--zip', type=Path, help='학생이 받는 ZIP — 주면 그대로 풀어 돈다')
-    parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP — 주면 덧붙임 단계 앞에서 그대로 푼다')
-    parser.add_argument('--from-lab', type=Path, help='통합반 끝 상태 랩 폴더 — 주면 덧붙임 단계만 돈다(--zip과 함께)')
+    parser.add_argument('--from-lab', type=Path, help='통합반 끝 상태 랩 폴더 — 주면 추가 단계만 돈다(--zip과 함께)')
     args = parser.parse_args()
     out, practice = args.out.resolve(), args.practice.resolve()
     if out.exists() or practice.exists():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
     module, base, tail = PATHS[args.lab]
-    if (args.addon or args.from_lab) and not tail:
-        raise SystemExit('--addon · --from-lab은 실전반(05실전 · 06실전)에만 씁니다.')
+    if args.from_lab and not tail:
+        raise SystemExit('--from-lab은 실전반(05실전 · 06실전)에만 씁니다.')
     if args.from_lab and not (args.zip and (args.from_lab / 'app/features').is_dir()):
         raise SystemExit('--from-lab은 --zip과 함께, app/features/가 있는 랩 폴더를 줍니다.')
     path = tail if args.from_lab else base + tail
@@ -188,30 +208,19 @@ def main():
                 target = lab / 'app/features' / p.relative_to(args.from_lab / 'app/features')
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(p, target)
-    record, n, strays = [], 0, {}
-    for step, item in path:
-        if item[0] == 'addon':      # 학생처럼 실습 ZIP을 풀었던 자리(랩 폴더의 부모)에 덧붙임 ZIP을 푼다
-            if args.addon:
-                import zipfile
-                with zipfile.ZipFile(args.addon) as z:
-                    names = z.namelist()
-                    z.extractall(practice)
-                guide = next(name for name in names if name.endswith('_guide.html'))
-                shutil.move(str(practice / guide), str(out / 'addon_guide.html'))
-            else:
-                files_, page, _ = module.addon()
-                for k, data in files_.items():
-                    (practice / k).parent.mkdir(parents=True, exist_ok=True)
-                    (practice / k).write_bytes(data)
-                names = sorted(files_)
-                (out / 'addon_guide.html').write_text(page, encoding='utf-8')
-            record.append({'단계': step, '덧붙임': [k for k in names if not k.endswith('_guide.html')]})
-            continue
+    if not (lab / EXTRA_FOLDER).is_dir():
+        raise SystemExit(f'{lab}: 랩 맨 위 {EXTRA_FOLDER}/가 없습니다 — extra 짜임(v27) 앞의 판입니다.')
+    base_steps = len(path) - len(tail)      # 이 차례 앞쪽이 바탕 길(공통 단계) — 그 부탁에서 extra에 닿으면 새어 든 것이다
+    record, n, strays, leaks = [], 0, {}, {}
+    for i, (step, item) in enumerate(path):
         if item[0] == 'ask':
             _, name, mode = item
             n += 1
             before = files(lab)
             answer, log = send(lab, out, n, getattr(module, name)['text'], mode)
+            trace = extra_trace(lab, n, answer)
+            if i < base_steps and (trace['명령'] or trace['답에 나온 말'] or trace['표에 든 표식']):
+                leaks[f'턴{n:02d} {name}'] = trace
             after = files(lab)
             changed = sorted(k for k in after if before.get(k) != after[k])
             gone = sorted(set(before) - set(after))
@@ -222,7 +231,7 @@ def main():
             for k in changed:      # 그 부탁 뒤의 파일 글 — 녹화 전 대본 확인 페이지가 편집기에서 여는 그 글로 싣는다(흐름html.py)
                 copies[k] = f'파일{n:02d}_{Path(k).name}'
                 shutil.copy(lab / k, out / copies[k])
-            record.append({'단계': step, '부탁': name, '대화': mode, '바뀐 파일': changed, '없어진 파일': gone, '바뀐 파일 사본': copies, '답': answer,
+            record.append({'단계': step, '부탁': name, '대화': mode, '바뀐 파일': changed, '없어진 파일': gone, '바뀐 파일 사본': copies, 'extra': trace, '답': answer,
                            '모델': [line for line in log.splitlines() if line.startswith(('[모델]', '[추론]', '[토큰]'))]})
         else:
             for _ in range(1 + RETRIES):
@@ -243,7 +252,8 @@ def main():
     for p in sorted((lab / 'app/features').glob('*')):
         if p.is_file():
             shutil.copy(p, out / f'마지막_{p.name}')
-    summary = meaning05(lab, out) if module is C else meaning06(lab)
+    summary = meaning05(lab, out) if module is C else meaning06(lab, bool(tail))
+    summary['새어 듦'] = {'바탕 길 부탁 수': sum(1 for _, item in path[:base_steps] if item[0] == 'ask'), 'extra에 닿은 부탁': leaks}
     summary['제자리'] = {'부탁마다 바뀐 파일': {r['부탁']: r['바뀐 파일'] for r in record if '바뀐 파일' in r},
                       'app/features/ 밖에 새로 생긴 파일': strays}
     (out / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')

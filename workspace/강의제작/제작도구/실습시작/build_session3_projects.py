@@ -4,11 +4,13 @@ python build_session3_projects.py criteria --dest 작업/<작업 폴더>/검사/
 python build_session3_projects.py judge --apply [--course 실전반]
 
 - 랩의 내용은 session3_criteria_lab(05) · session3_judge_lab(06)이 갖고, 강사가 05 끝에 고른 표 넷은 session3_answers 한 곳에 있다(06이 app/features/에 넣는다).
-- 실전반은 통합반과 같은 실습 ZIP 한 벌에, 그 랩 끝에 얹는 단계의 자료를 따로 묶은 「실전반 덧붙임 ZIP」을 더 받는다(코딩랩 「실전반 덧붙임」 —
-  2회차 build_session2_projects와 같은 꼴). 실습 ZIP은 두 반이 바이트까지 같아야 한다 — 실전반을 만들 때 통합반 실습 ZIP과 견줘 다르면 멈춘다
-  (build_session2_projects.same_zip). 덧붙임 ZIP(<랩>_실전반덧붙임.zip)은 실전반 산출물의 덧붙임/ 자리(verify_packages가 보는 랩/ 밖)에 두고,
-  안의 경로는 랩 폴더 이름부터 시작해 실습 ZIP을 풀었던 자리에 풀면 랩 폴더 맨 위에 합쳐진다. 05 덧붙임은 운전팀의 다음 요청(next_request/)과
-  10 · 11절 가이드, 06 덧붙임은 2호기 경보(next_alarm/)와 11절 가이드다. 덧붙임을 푼 폴더가 뜻대로 도는지는 reference/session3_trials.py가 잰다.
+- 두 반은 바이트까지 같은 실습 ZIP 한 벌을 받는다 — 실전반을 만들 때 같은 생성기로 지은 통합반 실습 ZIP과 견줘 다르면 멈춘다(build_session2_projects.same_zip).
+  실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료는 그 ZIP 안 랩 맨 위 extra/에 함께 든다(그 랩의 extra_files — 05는 운전팀의 다음 요청 extra/next_request/,
+  06은 2호기 경보 extra/next_alarm/). 받은 원자료(data/)와 학생이 채우는 곳(app/)에는 섞지 않는다(코딩랩 물음 5). 지은 폴더의 extra/가 생성기가 정한 그대로이고
+  extra/ 밖(랩 폴더 옆 가이드까지)에 그 자료가 새어 있지 않은지 묶기 전에 본다(extra_errors). 2회차와 같은 짜임이다(build_session2_projects 머리 — 사용자 결정
+  「이 짜임으로」, 3회차로 넓힘은 작업/2026-12-15_통합3-미리세팅). 그 단계의 가이드(<랩>_실전반덧붙임_guide.html — 그 랩의 extra_guide)는 실전반에만 따로 내고,
+  실전반 산출물의 덧붙임/ 자리(verify_packages가 보는 랩/ 밖)에 둔다. 앞 판(v26까지)의 실전반 덧붙임 ZIP(<랩>_실전반덧붙임.zip — 학생이 받아 실습 ZIP을 풀었던
+  자리에 풀던 것)은 없앴다 — --apply가 그 자리에 남은 옛 ZIP을 지운다. extra를 쓰는 추가 단계가 뜻대로 도는지는 reference/session3_trials.py가 잰다.
 - --dest는 검사용 사본을 저장소 작업/ 아래에 만들고(랩 폴더 · 가이드 · ZIP) 목록(package-index.json)은 건드리지 않는다 — 녹화 전 시험(코딩랩 길 5)은 이 ZIP을 그대로 푼 폴더로 한다.
   --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다.
 - 학생용 완성본(코딩랩 K-4)은 녹화 뒤 강사의 마지막 판으로 만든다 — 아직 없다.
@@ -23,37 +25,57 @@ v25 — 학생이 보는 글의 이름 둘을 과정 전체의 이름으로 맞�
 v26 — 2~6회차 대본을 다시 다듬을 때 함께 다듬은 부탁 글(작업 2026-12-11_대본윤문-2-6회차 묶음 3_05 · 3_06의 부탁글_결과.md)을 글자 그대로 넣고,
 06의 「셈」(견줄 성과 표의 셈 칸 · 결과 화면 「셈 내역」 · --set 셈이름 · 제공 코드의 알림 · 가이드)을 대본의 말 「계산」(계산 칸 · 「계산 내역」 · 계산식)으로,
 규칙을 입력 값에 대 보는 일은 대본대로 「맞춰 보다」로 맞춘 판. 말만 바뀐 판이라 Codex 시험은 다시 돌리지 않았다(코딩랩 「부탁 글」).
+v27 — 실전반 추가 단계의 자료를 덧붙임 ZIP에서 실습 ZIP 안 랩 맨 위 extra/로 옮긴 판(위 둘째 줄). 규칙 파일 끝에 extra 줄(project_layout.EXTRA_RULE),
+추가 단계 부탁 글 둘(05 FAN_EXPECT · 06 NEXT_LOOK)에 「extra 폴더에 따로 와 있어」, 2호기 명령은 `python run.py --alarm extra/next_alarm`.
 """
 from pathlib import Path
 import argparse
 import shutil
 import tempfile
-import zipfile
 
-from lab_package import ROOT, pack, entry, register, student_files, write_zip
-from project_layout import errors
+from lab_package import ROOT, pack, entry, register, student_files
+from project_layout import EXTRA_FOLDER, errors
 import data_session3 as D
 import session3_criteria_lab as CL
 import session3_judge_lab as JL
 from build_session2_projects import same_zip      # 두 반의 실습 ZIP 바이트 견주기 — 2회차와 한 함수
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v26-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v26-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v27-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v27-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 FOLDERS = {module.FOLDER for module in LABS.values()}
-# 덧붙임 자료가 풀리는 랩 맨 위 폴더 — 실습 ZIP에 있으면 공통 단계에 새어 든다(validate가 막는다)
-ADDON_TOPS = {CL.FOLDER: D.NEXT_REQUEST_FOLDER, JL.FOLDER: D.NEXT_FOLDER}
-ADDON = '_실전반덧붙임'      # 실전반 덧붙임 ZIP · 가이드 이름 꼬리 — <랩>_실전반덧붙임.zip, 그 안과 옆의 <랩>_실전반덧붙임_guide.html
-ADDON_DIR = '덧붙임'          # 실전반 산출물에서 덧붙임 ZIP을 두는 자리 — 랩/ 옆(<과정>/실습/03회차/덧붙임/)
+# extra/에만 둘 자료의 표식 — extra/ 밖 학생 파일(랩 폴더 옆 가이드까지)에 한 번이라도 나오면 새어 든 것이다(extra_errors).
+# 05: 운전팀 다음 요청의 첫 상황 줄(매뉴얼 8.1 · 8.2의 SOP 이름은 data/ 매뉴얼에 원래 있어 표식이 되지 못한다), 06: 2호기 생산 오더 번호(설비 코드 HYD-02는 data/plant/에 원래 있다).
+EXTRA_MARKS = {CL.FOLDER: ('원격 자동일 때 쿨러 팬 점검을 정비 요청으로 내기',), JL.FOLDER: ('MO-0930-0415',)}
+ADDON = '_실전반덧붙임'      # 실전반에만 내는 가이드의 이름 꼬리 — <랩>_실전반덧붙임_guide.html
+ADDON_DIR = '덧붙임'          # 실전반 산출물에서 그 가이드를 두는 자리 — 랩/ 옆(<과정>/실습/03회차/덧붙임/)
 WORK = ROOT / '작업/검사/session3-projects'      # --apply가 사본을 짓는 자리(끝나면 지운다)
 
 
+def extra_errors(folder, module):
+    """지은 랩 폴더의 extra/가 생성기가 정한 그대로인가, 그 자료가 extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드)에 새어 있지 않은가 → 걸린 것 목록.
+    2회차 build_session2_projects.extra_errors와 같은 검사를 3회차 랩의 자료와 표식으로 한다."""
+    want = {path: text.encode('utf-8') for path, text in module.extra_files().items()}
+    root = EXTRA_FOLDER + '/'
+    if not want or any(not path.startswith(root) for path in want):
+        return [f'{module.FOLDER}: extra_files의 경로가 비었거나 {root} 밖입니다: {sorted(want)}']
+    files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}
+    got = {path: data for path, data in files.items() if path.startswith(root)}
+    out = [f'{folder.name}/{path}: extra/에 {"없음" if path not in got else "생성기가 정한 것과 다름"}' for path in sorted(want) if got.get(path) != want[path]]
+    out += [f'{folder.name}/{path}: 생성기가 정하지 않은 파일이 extra/에 있음' for path in sorted(set(got) - set(want))]
+    if not all(any(mark.encode('utf-8') in data for data in want.values()) for mark in EXTRA_MARKS[folder.name]):
+        out.append(f'{folder.name}: 표식 {EXTRA_MARKS[folder.name]}이 extra/ 자료에 없습니다 — 자료가 바뀌었으면 EXTRA_MARKS를 다시 고릅니다(표식이 없으면 새어 듦을 재지 못한다).')
+    guide = folder.with_name(folder.name + '_guide.html')
+    outside = {**{path: data for path, data in files.items() if not path.startswith(root)}, **({guide.name: guide.read_bytes()} if guide.is_file() else {})}
+    for mark in EXTRA_MARKS[folder.name]:
+        out += [f'{path}: extra/에만 둘 「{mark}」가 extra/ 밖에 있음' for path, data in sorted(outside.items()) if mark.encode('utf-8') in data]
+    return out
+
+
 def validate(folder, L, steps, course):
-    """구조 검사(project_layout.errors)를 보고 실습 폴더에 덧붙임 자료가 없는지 본 뒤 ZIP을 묶고, 목록 항목을 만들어 verify_packages로 확인한다."""
-    issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
-    top = folder / ADDON_TOPS[folder.name]
-    if top.exists():
-        issues.append(f'{top}: 실습 폴더에 덧붙임 자료가 있습니다 — 덧붙임 자료는 실전반 덧붙임 ZIP에만 둡니다.')
+    """구조 검사(project_layout.errors)와 extra 검사(extra_errors)를 본 뒤 ZIP을 묶고, 목록 항목을 만들어 verify_packages로 확인한다."""
+    module = next(m for m in LABS.values() if m.FOLDER == folder.name)
+    issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name) + extra_errors(folder, module)
     if issues:
         raise ValueError(issues)
     pack(folder)
@@ -67,22 +89,19 @@ def validate(folder, L, steps, course):
     return item
 
 
-def write_addon(module, where):
-    """실전반 덧붙임 ZIP과 그 가이드를 where에 쓴다 → ZIP 경로. 다 쓴 뒤 ZIP을 다시 읽어 생성기가 낸 것과 같은지 본다."""
-    files, page, extra = module.addon()
+def write_extra_guide(module, where):
+    """실전반에만 내는 가이드를 where에 쓰고 → 그 경로. 그 자리에 앞 판의 덧붙임 ZIP이 남아 있으면 지운다(자료는 이제 실습 ZIP의 extra/에 있다)."""
     name = module.FOLDER
-    guide = name + ADDON + '_guide.html'
-    if any(not path.startswith(f'{name}/{ADDON_TOPS[name]}/') for path in files):
-        raise ValueError(f'{name}: 덧붙임 ZIP 안 경로는 {name}/{ADDON_TOPS[name]}/부터 시작해야 합니다 — 실습 ZIP을 풀었던 자리에 풀면 랩 폴더 맨 위에 합쳐지게.')
+    page, more = module.extra_guide()
     where.mkdir(parents=True, exist_ok=True)
-    (where / guide).write_bytes(page.encode('utf-8'))
-    archive = write_zip(where / (name + ADDON + '.zip'), [*files.items(), (guide, page.encode('utf-8'))])
-    with zipfile.ZipFile(archive) as z:
-        got = {n: z.read(n) for n in z.namelist()}
-    if got != {**files, guide: page.encode('utf-8')}:
-        raise ValueError(f'{archive}: 덧붙임 ZIP을 다시 읽은 것이 생성기가 낸 것과 다릅니다.')
-    print(f'{archive} — 덧붙임 {len(files)}개 파일 · 가이드 절 {", ".join(s["name"] for s in extra)}')
-    return archive
+    guide = where / (name + ADDON + '_guide.html')
+    guide.write_bytes(page.encode('utf-8'))
+    old = where / (name + ADDON + '.zip')
+    if old.exists():
+        old.unlink()
+        print(f'{old} — 앞 판의 덧붙임 ZIP을 지움(자료는 실습 ZIP의 extra/에 있다)')
+    print(f'{guide} — 실전반에만 내는 가이드 · 절 {", ".join(s["name"] for s in more)}')
+    return guide
 
 
 def replace_generated(source, target, dest):
@@ -123,7 +142,7 @@ def main():
                 L2, steps2 = module.build(twin)
                 validate(twin, L2, steps2, '통합반')
                 same_zip(folder.with_suffix('.zip'), twin.with_suffix('.zip'))
-            write_addon(module, parent / ADDON_DIR)
+            write_extra_guide(module, parent / ADDON_DIR)
     else:
         WORK.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=WORK, prefix='publish-') as temp:
@@ -137,7 +156,7 @@ def main():
             replace_generated(source, folder, dest)
             register([validate(folder, L, steps, args.course)])
             if practical:
-                write_addon(module, dest.parent / ADDON_DIR)
+                write_extra_guide(module, dest.parent / ADDON_DIR)
     print(folder)
 
 

@@ -18,6 +18,7 @@ from build_labs import PICTURE_TYPES, student_photos
 from lab_package import PRIVATE, guide_name, outside_guide, page_bytes, student_files, zip_root
 from lab_frame import ENV_FIXED, ENV_KEY, MARK, SHOW_RESULT
 from project_layout import errors as project_errors
+from lab_guide import headings as lab_guide_headings
 ROOT=Path(__file__).resolve().parents[4]
 HERE=Path(__file__).resolve().parent
 OUT=ROOT/'workspace/강의제작/산출물'
@@ -209,7 +210,8 @@ def verify_outside_guide(item,z,names,base):
                 head=' '.join((text_of(z.read(n)) or '').splitlines()[:3])
                 assert rest=='결과/README.md' or MARK in head,(item['id'],'결과/에 빈 틀이 아닌 파일',rest)
     text=guide.read_text(encoding='utf-8')
-    headings=[html.unescape(h) for h in re.findall(r'<section id="s\d+"><h2>\d+ (.*?)</h2>', text)]
+    # 단계 이름: 옛 틀(lab_frame.step_page)과 새 틀(lab_guide — 학생 가이드 새 모양, 3회차부터)을 둘 다 읽는다 — 아직 옛 틀로 내는 랩이 있다
+    headings=[html.unescape(h) for h in re.findall(r'<section id="s\d+"><h2>\d+ (.*?)</h2>', text)] or lab_guide_headings(text)
     steps=item.get('guide_steps',[]) if project else START_STEP.findall((text_of(z.read(base+'START.md')) or '').split('## 진행 단계',1)[-1].split('\n## ',1)[0])
     assert steps and headings==steps,(item['id'],'가이드 절과 랩 정의의 진행 단계가 다름',headings,steps)
     assert '<details class="answer">' in text,(item['id'],'정답 보기 토글 없음')
