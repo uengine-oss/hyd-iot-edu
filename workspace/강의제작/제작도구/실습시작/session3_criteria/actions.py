@@ -1,11 +1,11 @@
-"""조치 기준 만들기의 결과 화면 — app/features/의 표 넷을 그대로 보인다. 맞다 · 틀리다는 가르지 않는다. 미리 만들어 둔 코드 — 고치지 않는다.
+"""SOP와 결정표로 옮기기의 결과 화면 — app/features/의 표 네 개(답안지 · SOP · 결정 · 규칙)를 그대로 보인다. 맞다 · 틀리다는 가르지 않는다. 미리 만들어 둔 코드 — 고치지 않는다.
 
 SOP 카드는 항목마다 내용과 근거 문장을 나란히, 수행 단계 수와 그 SOP를 쓰는 설비(구성 요소 표에서), 한 줄도 적지 않은 항목을 함께 보인다.
 차례는 답안지 → 결정표 → SOP 카드다. 답안지 줄마다 그 조치의 조치 종류를 SOP에서 찾아 곁들여, 바로 아래 결정표의 규칙에 눈으로 맞춰 보게 한다.
 """
 from app.utils import tables as T
 
-TITLE = '조치 기준 만들기'
+TITLE = 'SOP와 결정표로 옮기기'     # 영상 · 가이드 이름과 같다(3-5)
 
 
 def block(kind, **values):
@@ -30,7 +30,7 @@ def show():
     blocks = []
     if not any(data.values()):
         return [block('lead', tone='info', text='아직 채운 표가 없어요',
-                      sub='app/features/의 표 넷(expected_cases · sop_table · decisions · rules)이 비어 있습니다. 채운 뒤 다시 실행하면 여기에 보입니다.')]
+                      sub='app/features/의 표 네 개(expected_cases · sop_table · decisions · rules)가 비어 있습니다. 채운 뒤 다시 실행하면 여기에 보입니다.')]
     count = f'SOP {len(cards)}개 · 결정 {len(decisions)}개 · 규칙 {len(rules)}개 · 답안지 {len(cases)}줄'
     if problems:
         blocks.append(block('lead', tone='stop', text=f'넣을 수 없는 줄이 {len(problems)}곳 있어요', sub=count))
@@ -80,4 +80,4 @@ def show():
     return blocks
 
 
-COMMANDS = {'show': ('조치 기준 보기', show)}
+COMMANDS = {'show': ('옮긴 표 보기', show)}

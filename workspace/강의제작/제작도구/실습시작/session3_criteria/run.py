@@ -1,4 +1,4 @@
-"""조치 기준 표 넷을 읽어 결과 화면(output/result.html)과 터미널에 보인다.
+"""답안지 · SOP · 결정 · 규칙 표 네 개를 읽어 결과 화면(output/result.html)과 터미널에 보인다.
 
 python run.py              app/features/의 답안지 · SOP · 결정 · 규칙을 SOP 카드와 결정표로 보인다
 """

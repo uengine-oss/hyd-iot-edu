@@ -1,6 +1,6 @@
-"""판단 기능 만들기의 실행 — 경보 상황 하나로 후보를 고르고, 내가 만든 판단 기능(app/features/judge.py)을 부르고, 남은 후보를 원으로 견준다.
+"""조치 판정하고 비교하기의 실행 — 경보 상황 하나로 후보를 고르고, 내가 만든 판단 기능(app/features/judge.py)을 부르고, 남은 후보를 원으로 견준다.
 이 파일은 고치지 않는다 — 판단 기능은 app/features/judge.py에 만든다. 답안지 채점은 내가 먼저 적은 답안지와 판단 기능의 답(판정, 감점이면 감점액까지)이 같은지만 보인다.
-조치 기준 표에 넣을 수 없는 줄이 있으면 판단 기능을 부르지 않는다 — 고친 뒤 다시 실행한다. 판단 기능이 낸 값이 파일 머리 「내는 것」의 꼴과 다르면 그 자리를 짚어 멈춘다.
+앞 실습의 표(답안지 · SOP · 결정 · 규칙)에 넣을 수 없는 줄이 있으면 판단 기능을 부르지 않는다 — 고친 뒤 다시 실행한다. 판단 기능이 낸 값이 파일 머리 「내는 것」의 꼴과 다르면 그 자리를 짚어 멈춘다.
 맞은 규칙 칸은 판단 기능이 낸 「결정 이름 규칙 번호」를 결정표에서 찾아 그 규칙의 조건과 판정을 읽은 말로 보인다(찾지 못하면 판단 기능이 적은 글 그대로).
 
 후보 고르기: 적용 대상에 경보 상황의 고장 유형이 든 SOP 가운데 완화 조치는 모두, 근본 조치는 없애는 원인에 진단된 원인이 들 때만(SOP에 적은 것으로).
@@ -16,7 +16,7 @@ from app.utils import tables as T
 from app.utils import forecast as FC
 from app.utils import money as M
 
-TITLE = '판단 기능 만들기'
+TITLE = '조치 판정하고 비교하기'     # 영상 · 가이드 이름과 같다(3-6)
 MEASURE_COLS = ['성과', 'BSC_관점', '계산', '환산값', '까닭']
 
 
@@ -34,7 +34,7 @@ def case_of(folder=None):
 
 
 def criteria():
-    """조치 기준 표 넷 → 판단 기능에 넘길 꼴(judge.py 머리 「받는 것」): 결정 줄에는 읽은 Hit Policy(policy), 규칙 줄에는 읽은 조건(tests)과 수로 읽은 감점액."""
+    """앞 실습의 표 네 개 → 판단 기능에 넘길 꼴(judge.py 머리 「받는 것」): 결정 줄에는 읽은 Hit Policy(policy), 규칙 줄에는 읽은 조건(tests)과 수로 읽은 감점액."""
     tables, problems, notes = T.load_criteria(T.FEATURES)
     cards = {sop: {slot: T.first(card, slot) for slot in card} for sop, card in T.sop_cards(tables['sop_table.csv']).items()}
     decisions = [{k: r[k] for k in ('결정', '물음', '입력_데이터', '여러_규칙이_맞을_때', 'policy')} for _, r in tables['decisions.csv'] if '_at' in r]
@@ -44,8 +44,8 @@ def criteria():
 
 def not_loaded(problems, notes):
     """넣을 수 없는 줄이 있을 때 — 판단 기능을 부르지 않고 그 자리들을 보인다(못 읽은 줄을 빼거나 읽은 조각만으로 판정하면 틀린 답이 맞아 보인다)."""
-    return ([block('lead', tone='stop', text=f'조치 기준 표에 넣을 수 없는 줄이 {len(problems)}곳 있어 판정하지 않았어요', sub='아래 자리를 고친 뒤 다시 실행합니다'),
-             block('problems', title='조치 기준 표에서 넣을 수 없는 줄', items=problems)]
+    return ([block('lead', tone='stop', text=f'앞 실습의 표에 넣을 수 없는 줄이 {len(problems)}곳 있어 판정하지 않았어요', sub='아래 자리를 고친 뒤 다시 실행합니다'),
+             block('problems', title='앞 실습의 표에서 넣을 수 없는 줄', items=problems)]
             + ([block('notes', items=notes)] if notes else []))
 
 
@@ -333,4 +333,4 @@ def test(overrides=None):
     return blocks
 
 
-COMMANDS = {'show': ('경보 상황 판정과 견주기', show), 'test': ('답안지로 채점', test)}
+COMMANDS = {'show': ('경보 상황', show), 'test': ('답안지로 채점', test)}

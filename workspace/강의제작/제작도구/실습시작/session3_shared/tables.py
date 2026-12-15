@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FEATURES = ROOT / 'app' / 'features'
 DATA = ROOT / 'data'
 
-# 조치 기준 표 넷의 칸 이름 — 빈 표의 머리 줄과 같다.
+# 05에서 채우는 표 네 개(답안지 · SOP · 결정 · 규칙)의 칸 이름 — 빈 표의 머리 줄과 같다.
 COLUMNS = {
     'expected_cases.csv': ['번호', '상황', '운전_모드', '조치', '팬100_연속_시간', '판정', '감점액', '근거_문장'],
     'sop_table.csv': ['SOP', '항목', '순서', '내용', '근거_문장'],
@@ -281,7 +281,7 @@ def won_of(text):
 
 
 def load_criteria(folder):
-    """조치 기준 표 넷을 읽고 뜻을 확인한다 → (표 묶음 {파일: [(줄, 줄 값)]}, 알림 [(자리, 까닭)], 알아 둘 것 [(자리, 읽은 꼴)]).
+    """답안지 · SOP · 결정 · 규칙 표 네 개를 읽고 뜻을 확인한다 → (표 묶음 {파일: [(줄, 줄 값)]}, 알림 [(자리, 까닭)], 알아 둘 것 [(자리, 읽은 꼴)]).
     답안지 줄에는 읽은 SOP 번호(_sop) · 시간(_h) · 감점액(_won) · 예상 유온(_t)을 — 빈 입력 칸은 모름(None) —, 결정 줄에는 읽은 Hit Policy(policy)와
     입력 이름(_inputs)을, 규칙 줄에는 읽은 조건(tests — parse_condition)과 읽은 감점액(_won, 감점이 아니면 0)을 더해 둔다."""
     folder = Path(folder)
