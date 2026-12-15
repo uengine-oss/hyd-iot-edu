@@ -17,7 +17,7 @@
   → 견줄 성과 표로 원 순위와 계산(빈 표에 --set, 「1,667원」, 얻는 성과 · 같은 성과 · 겹치는 성과) → 환산값을 바꿔 1순위가 뒤집히는 지점.
 - 자가시험: 일부러 틀린 판단 기능 셋(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김 · 감점 규칙을 코드에 박음)을 넣으면 맞는 답 대조나 표 한 줄 바꿈이 어긋남을 잡는가.
   못 잡으면 이 시험은 판단 기능을 재지 못하는 것이다.
-- 가이드(새 틀): 05 가이드 명령 창의 결과가 강사 표를 단계 차례대로 넣어 돌린 실제 출력과 같은가(guide05).
+- 가이드(새 틀): 05 · 06 가이드 명령 창의 결과가 강사 표를 단계 차례대로 넣어 돌린 실제 출력과 같은가(guide05 · guide06 — 「…」는 줄인 자리).
 - 실전반(코딩랩 「실전반 덧붙임」): 두 반의 실습 폴더가 한 벌이고, 추가 단계의 자료(05 운전팀 다음 요청 · 06 2호기 자료)는 랩 맨 위 extra/에만 있으며(data/ · app/ 밖)
   실전반에만 내는 가이드 절이 실습 가이드 다음 번호인가
   → 05 팬 구동 불량의 SOP 둘(강사 판 · 구성 요소를 쿨러 팬으로 적은 판)이 알림 없이 읽히고, 그 표 넷을 06에 넣으면 결정표를 고치지 않아도 맞는 답 여덟이 같은가
@@ -230,6 +230,50 @@ def guide05(out):
     text = run(f, out=out, label='05_가이드_10')
     assert text.splitlines()[0] == C.SHOWN[10], ('가이드 10 · 11 명령 창', C.SHOWN[10], text.splitlines()[0])
     LOG.append('\n가이드 05: 명령 창의 결과(빈 폴더 · 02 · 03 · 05 · 07 · 09 · 10)가 실제 출력과 같음\n')
+
+
+def shown_in(shown, text, label):
+    """가이드 명령 창의 결과(「…」는 줄인 자리)가 실제 출력에 그 차례로 있는가 — 「…」 밖의 줄을 실제 출력 줄에서 차례대로 찾는다."""
+    lines, i = text.splitlines(), 0
+    for want in (l for l in shown.split('\n') if l != '…'):
+        while i < len(lines) and lines[i] != want:
+            i += 1
+        assert i < len(lines), (label, '가이드 명령 창의 줄이 실제 출력에 없거나 차례가 다름', want)
+        i += 1
+
+
+def guide06(out):
+    """새 틀 06 가이드의 명령 창 결과(session3_judge_lab.SHOWN)가 실제 출력인가 — 강사 표 · 강사 판단 기능을 가이드 단계 차례대로 넣고 돌린다(guide05와 같은 뜻)."""
+    f = out / 'guide06' / J.FOLDER
+    J.build(f)
+    feat = f / 'app/features'
+    base = {n: (feat / n).read_text(encoding='utf-8') for n in ('rules.csv', 'decisions.csv', 'expected_cases.csv', 'compare_measures.csv')}
+    S = J.SHOWN
+    shown_in(S['01'], run(f, out=out, label='06_가이드_01', code=1), '06 가이드 01')
+    put(feat / 'judge.py', REF.JUDGE)
+    shown_in(S['03'], run(f, 'test', out=out, label='06_가이드_03'), '06 가이드 03')
+    put(feat / 'rules.csv', base['rules.csv'].replace('팬100_연속_시간 > 24', '팬100_연속_시간 > 20'))
+    shown_in(S['04a'], run(f, 'test', out=out, label='06_가이드_04a'), '06 가이드 04 바꿈')
+    put(feat / 'rules.csv', base['rules.csv'])
+    shown_in(S['04b'], run(f, 'test', out=out, label='06_가이드_04b'), '06 가이드 04 되돌림')
+    shown_in(S['05'], run(f, out=out, label='06_가이드_05'), '06 가이드 05')
+    head = base['expected_cases.csv'].splitlines()[0]
+    put(feat / 'expected_cases.csv', head + '\n' + ','.join(A.COLUMNS['expected_cases.csv'] + ['예상_유온']) + '\n'
+        + csv_rows([c + (REF.FAR,) for c in A.CASES] + [REF.INTERLOCK_CASE, REF.UNKNOWN_CASE]))
+    shown_in(S['06'], run(f, 'test', out=out, label='06_가이드_06'), '06 가이드 06')
+    put(feat / 'rules.csv', base['rules.csv'] + csv_rows([REF.INTERLOCK_RULE]))
+    put(feat / 'decisions.csv', base['decisions.csv'].replace('운전_모드|조치_종류', '운전_모드|조치_종류|예상_유온'))
+    shown_in(S['07a'], run(f, 'test', out=out, label='06_가이드_07a'), '06 가이드 07 채점')
+    shown_in(S['07b'], run(f, out=out, label='06_가이드_07b'), '06 가이드 07 경보')
+    put(feat / 'compare_measures.csv', base['compare_measures.csv'] + csv_rows(REF.MEASURES))
+    shown_in(S['08'], run(f, out=out, label='06_가이드_08'), '06 가이드 08')
+    shown_in(S['10a'], run(f, '--set', '못_만든_개수=500', out=out, label='06_가이드_10a'), '06 가이드 10 낮춤')
+    shown_in(S['10b'], run(f, '--set', '못_만든_개수=3000', out=out, label='06_가이드_10b'), '06 가이드 10 높임')
+    shown_in(S['10c'], run(f, out=out, label='06_가이드_10c'), '06 가이드 10 돌아옴')
+    put(feat / 'compare_measures.csv', base['compare_measures.csv'] + csv_rows(REF.NEXT_MEASURES))
+    shown_in(S['11a'], run(f, out=out, label='06_가이드_11a'), '06 가이드 11 1호기')
+    shown_in(S['11b'], run(f, '--alarm', NEXT, out=out, label='06_가이드_11b'), '06 가이드 11 2호기')
+    LOG.append('\n가이드 06: 명령 창의 결과(01 · 03 · 04 · 05 · 06 · 07 · 08 · 10 · 11)가 실제 출력에 그 차례로 있음\n')
 
 
 def lab05(out):
@@ -713,6 +757,7 @@ def main():
         lab05(out)
         guide05(out)
         lab06(out)
+        guide06(out)
         practical(out)
     finally:
         (out / 'log.txt').write_text(''.join(LOG), encoding='utf-8')
