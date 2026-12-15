@@ -472,6 +472,15 @@ def update_files():
     return {'changed.cypher': CHANGED, 'load.py': LOAD_V2}
 
 
+# VS Code 3 마지막 단계: 답안지의 질문 2 답을 새 판(3판 8.6 — data_session4.RECOVER_NEW) 원문으로 고친 것(새 틀 가이드의 명령 창 대조가 쓴다)
+EXPECTED_Q2 = ('2,조치 뒤 15분 동안 유온 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지되면 완화된 것,'
+               '조치 뒤 15분 동안 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지되면 완화에 성공한 것이다.,HM-8\n')
+EXPECTED_Q2_NEW = ('2,"조치 뒤 15분 동안 유온 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지되며, 같은 15분 동안 냉각 효율 CE가 조치 전보다 떨어지지 않으면 완화된 것",'
+                   '"조치 뒤 15분 동안 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지되며, 같은 15분 동안 냉각 효율 CE가 조치 전보다 떨어지지 않으면 완화에 성공한 것이다.",HM-8\n')
+assert EXPECTED.count(EXPECTED_Q2) == 1
+EXPECTED_UPDATE = EXPECTED.replace(EXPECTED_Q2, EXPECTED_Q2_NEW)
+
+
 # ───────────────────────────── 실전반 덧붙임 강사 판(덧붙임 ZIP을 합친 뒤 — 강사 참조 시험 · 완성본이 쓴다) ─────────────────────────────
 # VS Code 2 덧붙임: 조치 방법을 그 문서의 적용 모델(문서 목록)에도 잇는다(APPLIES_TO) — 같은 모델 설비가 나중에 들어와도 다시 넣지 않고 모델을 따라 찾는다.
 SCOPE_READ = '''

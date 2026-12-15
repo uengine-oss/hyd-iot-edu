@@ -211,9 +211,23 @@ def pair(a, b):
     return {'diff': (a, b), 'side': 'old'}, {'diff': (a, b), 'side': 'new'}
 
 
+def plain(value):
+    """학생 기능이 더 적은 값 하나를 읽는 글로 — 목록은 「 / 」로, dict는 빈 값을 빼고 「키: 값」을 「 · 」로 잇는다.
+    그대로 str()로 두면 [{'문장': …, '절': […]}] 같은 파이썬 꼴이 화면에 그대로 나와 읽지 못했다(근거 출처를 문장 · 절 목록으로 돌려준 기능)."""
+    if isinstance(value, (list, tuple)):
+        return ' / '.join(t for t in (plain(v) for v in value) if t)
+    if isinstance(value, dict):
+        return ' · '.join(f'{k}: {plain(v)}' for k, v in value.items() if plain(v))
+    return '' if value is None else str(value).strip()
+
+
 def extras(items, keys):
-    """학생 기능이 더 적어 돌려준 키(근거 문장이 나온 절 같은) — 항목마다 그 줄들의 값."""
-    return [' / '.join(str(r[k]) for r in items if r.get(k)) or {'quiet': '—'} for k in keys]
+    """학생 기능이 더 적어 돌려준 키(근거 문장이 나온 절 같은) — 항목마다 그 줄들의 값. 값이 여럿이면 칸 안에서 줄을 나눈다."""
+    out = []
+    for k in keys:
+        values = [t for t in (plain(r.get(k)) for r in items) if t]
+        out.append({'lines': values} if len(values) > 1 else values[0] if values else {'quiet': '—'})
+    return out
 
 
 def show(rows, asker):

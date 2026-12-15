@@ -6,6 +6,7 @@ python reference/session4_trials.py load <학생 랩 폴더> <연습 폴더 자�
 python reference/session4_trials.py load <학생 랩 폴더> <연습 폴더 자리> --reuse --review <판정 표.csv> --steps load,ask
 python reference/session4_trials.py update <학생 랩 폴더> <연습 폴더 자리>
 python reference/session4_trials.py extract|load|update <학생 랩 폴더> <연습 폴더 자리> --course 실전반 --addon <덧붙임 ZIP>   (덧붙임까지 마친 강사 판)
+python reference/session4_trials.py guide extract|load|update <연습 폴더 자리> [--course 실전반] [--replay <답 기록이 든 랩 폴더>] [--review <판정 표>] [--capture <json>] [--shots <폴더>]
 
 - 학생 랩 폴더(build_session4_labs.py --dest가 만든 것)를 연습 폴더 자리(CLAUDE.md 1절 — 저장소 밖)에 복사하고, app/features/에 강사 판을 넣고,
   .env를 KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다)로 채운 뒤 명령을 학생 조건(PYTHONUTF8 없이)으로 차례로 돌린다.
@@ -14,6 +15,13 @@ python reference/session4_trials.py extract|load|update <학생 랩 폴더> <연
 - 실전반(--addon): 실습 ZIP 폴더에 덧붙임 ZIP을 합치고 덧붙임까지 마친 강사 판(extract_files(addon=True) · load_addon_files · update_addon_files)을 넣는다.
   extract 실전반은 끝에 열교환기 매뉴얼을 뽑아, 통합반이 받는 뽑은 줄(reference/session4/통합반/)에 그 줄만 더한 것을 reference/session4/실전반/extract_sop_rows.csv로
   둔다 — VS Code 2 덧붙임 ZIP이 받는 것이고, 쿨러 · 정기 점검표 줄은 통합반 판과 글자까지 같아야 앞 편 판정이 그대로 쓰인다.
+- guide(새 틀 가이드의 명령 창 대조): 지금 생성기로 랩을 연습 폴더 자리에 새로 짓고, 강사 판을 가이드 단계 차례대로 app/features/에 넣으며 그 단계의 명령을
+  학생 조건으로 돌려, 가이드 명령 창의 「나온 결과」(session4_labs.SHOWN — 줄 「…」는 줄인 자리, 줄 안의 「…」는 LLM 답 · 랩 DB 포트처럼 볼 때마다 다른 자리)가
+  실제 출력에 그 차례로 있는지 본다. 실전반이면 덧붙임 ZIP 몫(session4_labs.addon)을 합쳐 추가 단계까지 돈다. 랩 DB는 끝에 지운다.
+  LLM을 부르는 명령은 --replay로 앞서 강사 판으로 돈 랩 폴더의 답 기록(output/model_responses · .folder_mark)을 옮겨 키 없이 다시 쓴다 — 기록에 없는 요청이면
+  보내지 않고 멈춘다(돈이 들지 않는다). --replay가 없으면 KEY_FILE의 키로 실제로 보낸다(유료). --capture는 출력을 json으로 남기고(가이드에 실을 줄을 고를 때),
+  --shots는 명령마다의 결과 화면(output/result.html)을 그 이름으로 옮겨 둔다(녹화 크기 캡처 · 학생 자리 읽기). update의 새로 뽑힌 줄 판정은 다시 뽑은 글에 묶여 있어,
+  --replay로 다른 실행의 답을 쓰면 그 실행의 판정 표를 --review로 준다(없으면 reference/session4/통합반/review_log_update.csv — 그 판정 표가 판정한 실행의 답일 때만 맞는다).
 """
 from pathlib import Path
 import argparse
@@ -99,7 +107,189 @@ def extract(folder, log, course, ship):
         print(f'뒤 편이 받을 뽑은 줄 → {dest}')
 
 
+# ───────────────────── 새 틀 가이드의 명령 창 대조(guide) ─────────────────────
+def put(folder, files):
+    for name, text in files.items():
+        (folder / 'app/features' / name).write_text(text, encoding='utf-8', newline='')
+
+
+def drop_db(folder):
+    """그 폴더의 랩 DB 컨테이너를 익명 볼륨째 지우고 지워졌는지 본다."""
+    import json
+    state = folder / '.lab_connection.json'
+    if not state.is_file():
+        return
+    name = json.loads(state.read_text(encoding='utf-8'))['container']
+    subprocess.run(['docker', 'rm', '-f', '-v', name], capture_output=True)
+    if subprocess.run(['docker', 'inspect', name], capture_output=True).returncode == 0:
+        raise SystemExit(f'{name}: 랩 DB 컨테이너가 지워지지 않았습니다.')
+    print(f'랩 DB {name} 지움')
+
+
+def trace(folder, query):
+    """넣어 둔 지식 따라가기 쿼리(Neo4j Browser에 넣는 글)를 이 폴더의 랩 DB에 보내 → (열 이름, 줄들). 오류면 멈춘다."""
+    import json
+    import urllib.request
+    state = json.loads((folder / '.lab_connection.json').read_text(encoding='utf-8'))
+    info = json.loads(subprocess.run(['docker', 'inspect', state['container']], capture_output=True, text=True).stdout)[0]
+    url = 'http://127.0.0.1:' + info['NetworkSettings']['Ports']['7474/tcp'][0]['HostPort'] + '/db/neo4j/tx/commit'
+    body = json.dumps({'statements': [{'statement': query}]}).encode()
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(urllib.request.Request(url, body, {'Content-Type': 'application/json'}), timeout=60) as r:
+        data = json.loads(r.read())
+    if data.get('errors'):
+        raise SystemExit(f'따라가기 쿼리가 돌지 않았습니다 — {data["errors"][0].get("message")}')
+    result = data['results'][0]
+    return result['columns'], [row['row'] for row in result['data']]
+
+
+def guide(lab, place, course, replay, shots=None, review=None, out=None):
+    """가이드 단계 차례대로 강사 판을 넣고 학생 조건으로 돌린 출력 → {명령 창 이름: 출력 글}. 이름은 session4_labs.SHOWN의 이름과 같다.
+    out을 주면 돈 명령마다 거기에 채운다 — 중간에 멈춰도(LLM 답 기록이 없는 요청 같은) 그때까지의 출력을 대조할 수 있게."""
+    import session4_labs as L4
+    name = L4.LABS[lab][0]
+    folder = Path(place) / name
+    if folder.exists():
+        raise SystemExit(f'{folder}: 이미 있습니다 — 새 자리를 씁니다.')
+    L4.build(lab, folder)
+    shutil.copyfile(folder / '.env.example', folder / '.env')      # 키 칸은 빈 채 — 키는 아래에서 KEY_FILE로만
+    if replay:
+        source = Path(replay) / 'output'
+        (folder / 'output').mkdir(exist_ok=True)
+        shutil.copytree(source / 'model_responses', folder / 'output/model_responses')
+        shutil.copyfile(source / '.folder_mark', folder / 'output/.folder_mark')
+    elif lab in ('extract', 'update'):
+        key = os.environ.get('KEY_FILE')
+        if not key:
+            raise SystemExit('LLM을 부르는 편입니다 — --replay(앞선 강사 판 실행의 답 기록) 또는 KEY_FILE(유료)을 줍니다.')
+        subprocess.run([BASH, str(HERE / 'fill_lab_env.sh'), str(folder)], check=True, env=dict(os.environ, KEY_FILE=key))
+    log = folder / 'trial_log.txt'
+    out = {} if out is None else out
+
+    def go(key, *args, files=None, code=0):
+        if files:
+            put(folder, files)
+        got, text = run(folder, log, *args)
+        if got != code:
+            raise SystemExit(f'{key}: python run.py {" ".join(args)}의 끝 코드가 {got}입니다({code}이어야 함) — {log}')
+        out[key] = '\n'.join(text.splitlines())
+        if shots:
+            Path(shots).mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(folder / 'output/result.html', Path(shots) / f'{lab}-{key}.html')
+
+    def addon():      # 실전반 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 푼 것과 같게 — 같은 이름의 파일은 바뀐다
+        for path, data in L4.addon(lab)[0].items():
+            (Path(place) / path).parent.mkdir(parents=True, exist_ok=True)
+            (Path(place) / path).write_bytes(data)
+
+    E = A.EXTRACT_FILES
+    try:
+        if lab == 'extract':
+            go('01')
+            go('03', 'sources', files={'source_choice.csv': E['source_choice.csv'], 'sources.py': E['sources.py']})
+            go('04', 'chunks', files={'chunks.py': E['chunks.py']})
+            go('08', 'extract', 'HM-8', files={k: E[k] for k in ('extract.py', 'extract_prompt.md', 'context_prompt.md')})
+            go('08b', 'extract')
+            go('09', 'extract', 'PM-02')
+            if course == '실전반':
+                addon()
+                go('10', 'extract', 'HX-45', files={'source_choice.csv': A.extract_files(addon=True)['source_choice.csv']})
+        elif lab == 'load':
+            go('01')
+            go('02', 'db')
+            put(folder, {'expected_answers.csv': A.EXPECTED})
+            go('04', 'link', files={'link.py': A.LINK})
+            go('05', 'pick', files={'review_pick.py': A.PICK})
+            go('06', 'pick', files={'review_log.csv': (SHIPPED / '통합반' / 'review_log.csv').read_text(encoding='utf-8')})
+            go('08', 'load', files={'load.py': A.LOAD})
+            go('09', 'ask', files={'questions.cypher': A.QUESTIONS})
+            if course == '실전반':
+                addon()
+                go('10a', 'link')
+                go('10b', 'pick', files={'review_log.csv': (SHIPPED / '실전반' / 'review_log.csv').read_text(encoding='utf-8')})
+                go('10c', 'load', files=A.load_addon_files())
+                go('10d', 'add')
+                go('10e', 'ask')
+        else:
+            go('01')
+            go('02', 'db')
+            columns, rows = trace(folder, L4.TRACE_QUERY)
+            assert rows and columns == ['항목', '내용', '근거_문장', '절', '문서와_판', '판정', '까닭', '판정한_사람', '판정한_때'], ('따라가기 쿼리', columns, rows[:2])
+            out['02-trace'] = '\n'.join(' | '.join('' if v is None else str(v) for v in row) for row in rows)
+            go('04a', 'diff')
+            go('04b', 'changed', files={'changed.cypher': A.CHANGED})
+            go('04c', 'reextract')
+            go('05a', 'pick')
+            verdicts = Path(review) if review else SHIPPED / '통합반' / 'review_log_update.csv'
+            go('05b', 'load', files={'review_log.csv': verdicts.read_text(encoding='utf-8'), 'load.py': A.LOAD_V2})
+            go('06', 'ask', files={'expected_answers.csv': A.EXPECTED_UPDATE})
+            if course == '실전반':
+                addon()
+                go('07a', 'load', files=A.update_addon_files())
+                go('07b', 'ask')
+    finally:
+        drop_db(folder)
+    return out
+
+
+def shown_in(shown, text, label):
+    """가이드 명령 창의 결과가 실제 출력에 그 차례로 있는가 — 줄 「…」는 건너뛴 줄들이고, 줄 안의 「…」는 볼 때마다 다른 자리(LLM 답의 수 · 랩 DB 포트)다.
+    「…」 밖의 글은 글자까지 같아야 한다 — 실제 출력 줄에서 차례대로 찾는다."""
+    import re
+    lines, i = text.splitlines(), 0
+    for want in (l for l in shown.split('\n') if l != '…'):
+        pattern = re.compile('.*?'.join(map(re.escape, want.split('…'))))
+        while i < len(lines) and not pattern.fullmatch(lines[i]):
+            i += 1
+        assert i < len(lines), (label, '가이드 명령 창의 줄이 실제 출력에 없거나 차례가 다름', want)
+        i += 1
+
+
+def verify(lab, out, course, stopped=None):
+    """session4_labs.SHOWN(실습 가이드)과, 실전반이면 EXTRA_SHOWN(추가 단계 가이드)의 그 편 결과가 실제 출력에 있는지 — 실은 명령 창을 돌리지 않았으면 멈춘다.
+    stopped = 명령 차례가 중간에 멈춘 까닭 — 그때까지 돈 명령 창만 대조하고, 돌리지 못한 것을 대며 실패로 끝낸다."""
+    import session4_labs as L4
+    shown = dict(L4.SHOWN[lab], **(L4.EXTRA_SHOWN[lab] if course == '실전반' else {}))
+    lacking = sorted(k for k in shown if k not in out)
+    if stopped:
+        for key in (k for k in shown if k in out):
+            shown_in(shown[key], out[key], f'{lab} 가이드 {key}')
+        raise SystemExit(f'가이드 {lab}: 돈 명령 창 {sorted(k for k in shown if k in out)}은 실제 출력에 있음. 돌리지 못한 명령 창 {lacking} — {stopped}')
+    if lacking:
+        raise SystemExit(f'가이드에 실었는데 돌리지 않은 명령 창: {lacking}')
+    for key, text in shown.items():
+        shown_in(text, out[key], f'{lab} 가이드 {key}')
+    skipped = '' if course == '실전반' else f' — 추가 단계 가이드의 {len(L4.EXTRA_SHOWN[lab])}곳은 --course 실전반으로 본다'
+    print(f'가이드 {lab}: 명령 창의 결과 {len(shown)}곳({", ".join(shown)})이 실제 출력에 그 차례로 있음{skipped}')
+
+
 def main():
+    sys.path.insert(0, str(HERE.parent))      # session4_labs(실습시작/) — guide가 쓴다
+    if sys.argv[1:2] == ['guide']:
+        parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        parser.add_argument('guide')
+        parser.add_argument('lab', choices=('extract', 'load', 'update'))
+        parser.add_argument('place', type=Path)
+        parser.add_argument('--course', default='통합반', choices=('통합반', '실전반'))
+        parser.add_argument('--replay', type=Path, help='LLM 답 기록(output/model_responses · .folder_mark)이 든, 앞서 강사 판으로 돈 랩 폴더 — 키 없이 다시 쓴다')
+        parser.add_argument('--review', type=Path, help='update만: 새로 뽑힌 줄까지 판정한 판정 표 — --replay로 쓴 실행의 판정 표')
+        parser.add_argument('--capture', type=Path, help='명령 창 이름마다의 실제 출력을 이 json에 남긴다')
+        parser.add_argument('--shots', type=Path, help='명령마다의 결과 화면을 이 폴더에 <편>-<이름>.html로 옮겨 둔다')
+        args = parser.parse_args()
+        out = {}
+        try:
+            guide(args.lab, args.place, args.course, args.replay, args.shots, args.review, out)
+        except SystemExit as stop:
+            if args.capture:
+                raise
+            verify(args.lab, out, args.course, stopped=str(stop))
+        if args.capture:
+            import json
+            args.capture.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8', newline='')
+            print(f'출력: {args.capture}')
+            return
+        verify(args.lab, out, args.course)
+        return
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('lab', choices=('extract', 'load', 'update'))
     parser.add_argument('folder', type=Path)

@@ -1,4 +1,4 @@
-"""고친 매뉴얼의 바뀐 절만 출처로 찾아 다시 넣기 — 두 판 견주기 · 바뀐 곳 찾기 쿼리 실행 · 걸린 청크만 다시 추출하기를 더한다. 미리 만들어 둔 코드 — 고치지 않는다.
+"""바뀐 곳만 다시 넣기 — 고친 매뉴얼의 바뀐 절에서 온 지식만 출처로 찾아 다시 넣는다. 두 판 견주기 · 바뀐 곳 찾기 쿼리 실행 · 걸린 청크만 다시 추출하기를 더한다. 미리 만들어 둔 코드 — 고치지 않는다.
 
 두 판을 절마다 견주는 일과, 바뀐 곳 찾기 쿼리가 찾은 줄의 SOP를 앞 편 기능으로 다시 뽑아 그 줄만 바꿔 넣는 실행은 누가 해도 같아서 여기서 한다.
 무엇을 바꿀지(바뀐 곳 찾기 쿼리 — 돌려준 SOP · 근거_문장이 바꿀 줄이다)와 지난 지식을 어떻게 둘지(넣는 기능)는 app/features/에서 정한다.
@@ -12,7 +12,7 @@ from app.utils import graph as GR
 from app.utils import load_actions as LA
 from app.utils.common import Asker, block, call, lead
 
-TITLE = '고친 매뉴얼의 바뀐 절만 출처로 찾아 다시 넣기'
+TITLE = '바뀐 곳만 다시 넣기'     # 영상 · 가이드 이름과 같다(4-7). 녹화 도구가 F5 뒤 이 제목의 앞머리를 본다 — 바꾸면 단계표 · 대본 조작 칸의 F5 제목도
 CHANGES = D.OUTPUT / 'changes.json'
 HITS = D.OUTPUT / 'changed.json'
 FRESH = D.OUTPUT / 'reextracted.json'
@@ -118,7 +118,7 @@ def changed(_):
         blocks.append(block('table', columns=cols, rows=[[LA.cell_text(v) for v in r['row']] for r in result['data']] or [['찾은 줄이 없어요'] + [''] * (len(cols) - 1)]))
     unmatched = [h for h in hits if hit_key(h.get('SOP'), h.get('근거_문장')) not in old_keys]
     if unmatched:      # 찾은 줄이 앞 편에서 넣은 줄과 짝지어지지 않으면 다시 추출해도 그 줄은 바뀌지 않는다 — 조용히 넘기지 않는다
-        blocks.append(block('problems', tone='info', title=f'찾은 줄 가운데 앞 편에서 넣은 SOP 줄과 근거 문장이 맞지 않는 줄 {len(unmatched)}개 — 다시 추출해도 이 줄은 바뀌지 않아요',
+        blocks.append(block('problems', tone='info', title=f'찾은 줄 가운데 앞 실습에서 넣은 SOP 줄과 근거 문장이 맞지 않는 줄 {len(unmatched)}개 — 다시 추출해도 이 줄은 바뀌지 않아요',
                             items=[(str(h.get('SOP')), str(h.get('근거_문장') or '(근거 문장 없음)')) for h in unmatched[:12]]))
     D.write_json(HITS, {'hits': hits, 'sops': sorted({str(h['SOP']) for h in hits} - {''})})
     return '바뀐 곳 찾기', blocks
@@ -244,8 +244,8 @@ def rebuild(url):
         query, params = (s, {}) if isinstance(s, str) else s
         _, error = GR.send(url, query, params)
         if error:
-            raise D.Stop([(f'앞 편 지식 다시 넣기 {i}번째 쿼리', error.get('message', ''))])
-    return [f'앞 편에서 넣은 지식을 다시 넣었어요(SOP 줄 {len(rows)}개 · 쿼리 {len(statements)}개)']
+            raise D.Stop([(f'앞 실습의 지식 다시 넣기 {i}번째 쿼리', error.get('message', ''))])
+    return [f'앞 실습에서 넣은 지식을 다시 넣었어요(SOP 줄 {len(rows)}개 · 쿼리 {len(statements)}개)']
 
 
 def db(args):
