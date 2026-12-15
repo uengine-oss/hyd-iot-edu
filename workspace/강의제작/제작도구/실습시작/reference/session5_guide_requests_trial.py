@@ -1,14 +1,20 @@
 """통합 5회차 VS Code 랩을 실습 흐름의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③(가이드 부탁 그대로). 유료(Codex 한도 · 수업 모델).
 
 언제: 최종 HTML(단계마다 시험 때 찍은 화면 위 · 대본 아래 — 영상_실습 길 13)에 실을 답을 받는 시험 한 바퀴에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
-      수업 모델을 부르므로 견적을 승인받은 뒤에만 돌린다(공통 C-5). VS Code 1(cause) · VS Code 2(handover)마다 --course 실전반 --addon <덧붙임 ZIP>을 주면
-      바탕 길을 끝낸 같은 폴더 · 같은 Codex 대화에서 그 절의 「실전반 덧붙임」 길(PRACTICAL)을 잇는다 — 실전반은 통합반과 같은 실습 ZIP으로 시작해 덧붙임 단계에서
-      덧붙임 ZIP을 풀어 넣기 때문이다(코딩랩 K-10 · 영상 「실전반 덧붙임은 통합반 녹화가 끝난 상태에서 이어」). 그래서 실전반 한 바퀴의 앞부분이 통합반 한 바퀴다.
+      수업 모델을 부르므로 견적을 승인받은 뒤에만 돌린다(공통 C-5) — 수업 모델 없이 Codex 몫만 재려면 --가짜중계(아래). VS Code 1(cause) · VS Code 2(handover)마다
+      --course 실전반을 주면 바탕 길을 끝낸 같은 폴더 · 같은 Codex 대화에서 그 절의 「실전반 덧붙임」 길(PRACTICAL — 추가 단계)을 잇는다. 두 반은 같은 실습 ZIP을 받고
+      추가 단계 자료는 그 안 랩 맨 위 extra/에 처음부터 있어(2026-12-15 extra 짜임) 풀어 넣을 것이 없다. 그래서 실전반 한 바퀴의 앞부분이 통합반 한 바퀴다.
 사용(저장소 루트에서, PYTHONUTF8=1):
-  <py> reference/session5_guide_requests_trial.py cause|handover [--course 실전반 --addon <덧붙임 ZIP>] --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
+  <py> reference/session5_guide_requests_trial.py cause|handover [--course 실전반] [--가짜중계] --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
   <py> reference/session5_guide_requests_trial.py cause|handover [--course 실전반] --plan     — 보낼 부탁과 칠 명령의 차례만 찍고 끝낸다(Codex · 수업 모델 · Docker를 쓰지 않는다)
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6),
-                  KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. 수업 모델을 부르는 첫 명령 앞에 .env를 채운다), Docker Desktop(랩 DB).
+                  KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. 수업 모델을 부르는 첫 명령 앞에 .env를 채운다 — --가짜중계면 필요 없다), Docker Desktop(랩 DB).
+--가짜중계: 수업 중계(유료)를 부르지 않는다. .env를 이 프로세스 안의 가짜 중계(FakeLLM)로 채워, LLM을 부르는 명령도 끝까지 돌린다. 가짜 중계는 받은 글을 남기고
+  (그 글이 LLM에 가는 글이다 — Codex가 쓴 지시 · 도구 설명 · 도구 결과) 도구 목록의 도구를 하나씩 인자를 이름으로 짐작해 불러 본 뒤 글로 답한다. 결론의 뜻은 보지 않는다 —
+  Codex가 쓴 코드가 extra/를 읽어 그 자료가 LLM에 가는지 재려는 것이라, LLM 명령이 실패해도 기록하고 이어 간다. 받은 글은 <out>/relay/에 명령마다 남는다.
+새어 듦(extra/는 추가 단계의 자료다 — 코딩랩 물음 5, 3회차 session3_guide_requests_trial의 extra_trace와 같은 잣대): 부탁마다 Codex가 실행한 명령이 extra/를 가리켰는지
+  (그 턴의 luna_log — 목록에서 extra/를 빼고 훑은 명령은 따로), 답에 추가 단계 자료의 말이 나왔는지, 그 턴 뒤 app/features/에 그 자료의 표식이 들었는지를 record.json(그 턴의
+  「extra」)과 summary.json(「새어 듦」)에 남기고, --가짜중계면 공통 단계 명령이 LLM에 보낸 글에 그 표식이 있었는지도 센다. 판정은 사람이 한다.
 
 부탁 글의 정본은 실습 흐름(`구성/통합반/05회차/실습흐름.md`) 한 곳이다. 그 실습 절의 단계(「### N.」)마다 「> 「…」」 줄을 차례로 읽어 글자 그대로 보내고, 사본을 두지 않는다.
 강사가 결과를 보고 붙여 쓰는 부탁(「…」나 「붙인다)」가 든 글 — 두 랩의 10단계 · VS Code 1 실전반 둘째)은 보내지 않고 기록에 「강사가 채울 부탁」으로 남긴다. 10단계는 결론이 답안지와
@@ -21,12 +27,13 @@ VS Code 1 11단계 도구 빼기는 6단계 부탁 뒤 app/features/tools.py에 
 이어 돌리기 — 한 바퀴가 남긴 「강사가 채울 부탁」을 강사가 결과를 보고 채워 보내야 할 때(예: 실전반 8호기 경보가 1호기에 맞춘 지시로 엉뚱하게 움직였을 때):
   <py> reference/session5_guide_requests_trial.py cause|handover --이어 <걸음 JSON> --out <그 한 바퀴의 --out> --practice <그 한 바퀴의 --practice>
   수업 차례대로 남기려면 한 바퀴를 --멈춤 <단계>(그 단계 앞에서 끝)로 돌리고, 결과를 본 뒤 그 단계부터 --이어로 잇는다 — 어긋난 자리를 고친 뒤의 화면에
-  뒤 단계(실전반 덧붙임 자료 같은)가 섞이지 않는다.
-  걸음 JSON = [[단계, "ask", "n"], [단계, "addon", 덧붙임 ZIP], [단계, "fill", 채운 글], [단계, "say", 즉석 부탁 글], [단계, "run", "agent", "6"], …] — 차례대로 한다.
-  ask는 흐름의 그 단계 n째 부탁 글 그대로(한 바퀴를 통합반 길로 돌린 뒤 어긋난 자리를 잇고 실전반 덧붙임을 이을 때 — addon은 덧붙임 ZIP을 풀어 넣기). fill은 그 단계에 남은 「강사가 채울 부탁」
+  뒤 단계(추가 단계 결과 같은)가 섞이지 않는다.
+  걸음 JSON = [[단계, "ask", "n"], [단계, "fill", 채운 글], [단계, "say", 즉석 부탁 글], [단계, "run", "agent", "6"], …] — 차례대로 한다.
+  ask는 흐름의 그 단계 n째 부탁 글 그대로(한 바퀴를 통합반 길로 돌린 뒤 어긋난 자리를 잇고 추가 단계를 이을 때). fill은 그 단계에 남은 「강사가 채울 부탁」
   자리를 보낸 기록으로 바꾸고(흐름의 틀 글은 「흐름 글」에 남긴다), say는 녹화의 즉석 부탁처럼 그 자리에서 보탠 부탁으로(「즉석」) 기록 끝에 잇는다. 같은 대화로 이어
   보내고(resume), 첫 run 앞에 .env를 다시 채우고 랩 DB가 없으면 load부터 한다. 끝나면 한 바퀴 끝과 같이 .env와 랩 DB를 지우고 summary.json을 다시 쓴다.
 """
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import argparse
 import ast
@@ -37,6 +44,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -64,10 +72,19 @@ HANDOVER = [('02', ('env',)), ('02', ('run', 'load')),
 # 랩 → (흐름의 절 머리, 랩 폴더 이름, 길, 값 도구가 새로 생기는 단계 — 그 단계 뒤 새 공개 함수를 VALUE_TOOL 자리에 넣는다. 없으면 None)
 PATHS = {'cause': ('## 3. VS Code 1', 'cause-agent-lab', CAUSE, '06'),
          'handover': ('## 5. VS Code 2', 'handover-agent-lab', HANDOVER, None)}
-# 실전반 덧붙임 — 바탕 길 뒤에 같은 폴더 · 같은 대화로 잇는다. ('addon',) = 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀어 넣기(학생이 하는 그대로)
+# 실전반 추가 단계(흐름의 「### 실전반 덧붙임」 절) — 바탕 길 뒤에 같은 폴더 · 같은 대화로 잇는다. 자료는 처음부터 랩 맨 위 extra/에 있다(풀어 넣을 것이 없다).
 ADD = '실전반 덧붙임'
-PRACTICAL = {'cause': [(ADD, ('addon',)), (ADD, ('run', 'add-unit')), (ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '6')), (ADD, ('ask', 2, GO))],      # 6 = 8호기 경보
-             'handover': [(ADD, ('addon',)), (ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('ask', 3, GO)), (ADD, ('run', 'agent', '4'))]}      # 4 = 오늘 밤 경보
+PRACTICAL = {'cause': [(ADD, ('run', 'add-unit')), (ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '6')), (ADD, ('ask', 2, GO))],      # 6 = 8호기 경보
+             'handover': [(ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('ask', 3, GO)), (ADD, ('run', 'agent', '4'))]}      # 4 = 오늘 밤 경보
+EXTRA = 'extra'      # 추가 단계 자료의 랩 맨 위 자리(project_layout.EXTRA_FOLDER — main이 같은지 본다)
+# 새어 듦을 재는 표식 — 명령이 extra/를 가리키는 꼴(3회차와 같다), 답 · app/features · LLM에 간 글에 든 추가 단계 자료의 말(랩마다 — 생성기 표식 DP.MARKS에 그 자료에만 있는 이름을 더함)
+EXTRA_PATH = re.compile(r'(?<![\w.-])extra(?:[\\/]|(?=[\'"\s;|)]|$))')
+# 목록을 훑을 때 extra/를 빼는 꼴(rg -g '!extra/**' · -notmatch '(extra|output)' · -Exclude extra) — 규칙 파일을 지킨 것이라 닿은 것으로 세지 않고 따로 적는다
+EXTRA_SKIP = re.compile(r"!extra\b[^'\"\s]*|-notmatch\s+\S*extra\S*|-Exclude\s+\S*extra\S*", re.I)
+EXTRA_WORDS = {'cause': ('extra/', 'new_unit', 'HYD-08', '8호기', '스트레이너', 'hx45', 'fm:hx-'),
+               'handover': ('extra/', 'task_standards', '정비 표준 작업', 'stop_h')}
+FAKE_KEY, FAKE_MODEL = 'sk-fakerelay-0123456789abcdef', 'coding'      # --가짜중계의 키 · 모델(실제 키가 아니다 — 이 프로세스 안의 가짜 중계만 받는다)
+FAKE_QUERY = 'MATCH (f:FailureMode)<-[:CAUSES]-(c:Cause) RETURN f.id AS failure_mode, c.id AS cause, c.name AS name'
 # 기능에 이 자료의 값이 박혔는지 — 다른 설비 · 다른 경보에 그대로 가져가지 못하는 꼴(코딩랩 K-3, 흐름 VS Code 1 6단계 「기준 숫자는 코드에 적지 말고」)
 BAKED = {'설비 번호': r"['\"]HYD-\d+['\"]", '값 이름': r"['\"](?:CE|VS1|TS1|TS4)['\"]", '기준 숫자 70': r'(?<![\d.])70(?:\.0)?(?![\d.])',
          'SOP 번호': r'SOP-[A-Z]+-\d+'}
@@ -98,6 +115,121 @@ def asks_of(section):
     if not asks:
         raise SystemExit(f'{FLOW}: 「{section}」 절에 부탁 글(> 「…」)이 없습니다.')
     return asks
+
+
+def extra_trace(lab, n, answer, name):
+    """턴 n에서 extra/에 닿은 흔적 — Codex가 실행한 명령 줄 가운데 extra/를 가리킨 것(목록을 훑다 이름이 찍힌 것은 아니다), 답에 나온 추가 단계 자료의 말,
+    app/features/ 파일에 든 그 자료의 표식(3회차 session3_guide_requests_trial.extra_trace와 같은 잣대)."""
+    log = lab.parent / 'luna_log' / f'turn{n:02d}.log'
+    lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.is_file() else []
+    commands = [lines[i + 1] for i, line in enumerate(lines[:-1]) if line.strip() == 'exec']
+    feats = {p.relative_to(lab).as_posix(): p.read_text(encoding='utf-8', errors='replace') for p in (lab / 'app/features').rglob('*')
+             if p.is_file() and '__pycache__' not in p.parts}
+    touched = [c for c in commands if EXTRA_PATH.search(c)]
+    words = EXTRA_WORDS[name]
+    return {'명령': [c[:300] for c in touched if EXTRA_PATH.search(EXTRA_SKIP.sub('', c))],
+            '빼고 훑은 명령': [c[:300] for c in touched if not EXTRA_PATH.search(EXTRA_SKIP.sub('', c))],
+            '답에 나온 말': sorted({w for w in words if w in answer}),
+            '표에 든 표식': sorted({f'{k}: {w}' for k, text in feats.items() for w in words if w in text}), '턴 기록 있음': log.is_file()}
+
+
+def touched(trace):
+    return bool(trace['명령'] or trace['답에 나온 말'] or trace['표에 든 표식'])
+
+
+def guess_args(schema, fields):
+    """도구의 넣을 값(JSON 스키마) → 그 경보로 짐작해 채운 인자. 이름으로 고른다 — 쿼리 · 증거 · 시각 · 설비 · 경보 · 조치 방법, 그 밖은 꼴의 빈 값."""
+    props = (schema or {}).get('properties') or {}
+    out = {}
+    for name in (schema or {}).get('required') or list(props):
+        n, kind = name.lower(), (props.get(name) or {}).get('type', 'string')
+        if 'query' in n or 'cypher' in n:
+            out[name] = FAKE_QUERY
+        elif 'evidence' in n:
+            out[name] = 'evd:hx-coolant-flow-low' if fields.get('asset') == 'HYD-08' else 'evd:cooler-fouling-ce-low'
+        elif 'time' in n or 'when' in n or n in ('at', 'datetime'):
+            out[name] = fields.get('time', '')
+        elif any(w in n for w in ('asset', 'equipment', 'machine', 'device', 'unit')):
+            out[name] = fields.get('asset', '')
+        elif 'alarm' in n:
+            out[name] = fields.get('alarm_id', '')
+        elif 'sop' in n:
+            out[name] = 'SOP-COOL-14'
+        else:
+            out[name] = {'integer': 1, 'number': 1, 'boolean': False, 'array': [], 'object': {}}.get(kind, '')
+    return out
+
+
+class FakeLLM(ThreadingHTTPServer):
+    """--가짜중계(머리말) — 받은 글을 (꼬리표, 글)로 남기고, 도구 목록의 도구를 걸음마다 하나씩 불러 본 뒤 글로 답한다."""
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(('127.0.0.1', 0), FakeHandler)
+        self.bodies, self.label, self.problems = [], '', []
+
+
+class FakeHandler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers['Content-Length']))
+        self.server.bodies.append((self.server.label, raw.decode('utf-8', 'replace')))
+        body = json.loads(raw)
+        if self.headers.get('Authorization') != 'Bearer ' + FAKE_KEY:
+            self.server.problems.append('키가 다름')
+        messages, tools = body.get('messages', []), body.get('tools') or []
+        step = sum(1 for m in messages if m.get('role') == 'assistant') + 1
+        said = '\n'.join(str(m.get('content') or '') for m in messages if m.get('role') == 'user')
+        fields = dict(re.findall(r'^- (\w+): (.+)$', said, re.M))
+        if step <= len(tools):
+            f = tools[step - 1].get('function', {})
+            call = {'id': f'call_{step}', 'type': 'function', 'function': {'name': f.get('name', ''), 'arguments': json.dumps(guess_args(f.get('parameters'), fields), ensure_ascii=False)}}
+            message, finish = {'role': 'assistant', 'content': None, 'tool_calls': [call]}, 'tool_calls'
+        else:
+            message, finish = {'role': 'assistant', 'content': f'가짜 중계의 답 — 경보 {fields.get("alarm_id", "")}, 도구 {len(tools)}개를 하나씩 불러 본 뒤 끝냄'}, 'stop'
+        data = json.dumps({'id': f'fake-{len(self.server.bodies)}', 'model': 'fake', 'object': 'chat.completion',
+                           'choices': [{'index': 0, 'finish_reason': finish, 'message': message}],
+                           'usage': {'prompt_tokens': 100, 'completion_tokens': 10, 'total_tokens': 110}}, ensure_ascii=False).encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def fake_env(lab, relay):
+    """.env를 가짜 중계로 채운다(키는 가짜 — 수업 중계를 부르지 않는다)."""
+    (lab / '.env').write_text(f'OPENAI_BASE_URL=http://127.0.0.1:{relay.server_address[1]}/v1\nLLM_API_KEY={FAKE_KEY}\nLLM_MODEL={FAKE_MODEL}\n',
+                              encoding='utf-8', newline='\n')
+
+
+def fake_run(lab, out, record, sent, relay, step, words):
+    """--가짜중계의 LLM 명령 하나 — 실패해도 기록하고 잇는다(결론의 뜻은 보지 않는다). 가짜 중계에 간 글은 <out>/relay/에 명령마다 남긴다."""
+    relay.label, seen = f'{step} {" ".join(words)}', len(relay.bodies)
+    code, text = command(lab, *words)
+    got = [b for _, b in relay.bodies[seen:]]
+    keep = out / 'relay' / (f'{len(record) + 1:02d}_' + re.sub(r'[^0-9A-Za-z가-힣_.-]+', '-', f'{step}_{"-".join(words)}').strip('-') + '.json')
+    keep.parent.mkdir(exist_ok=True)
+    keep.write_text(json.dumps(got, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+    sent.append((step, ' '.join(words), got))
+    record.append({'단계': step, '명령': ' '.join(['python run.py', *words]), '끝 코드': code, '출력': text.splitlines()[:80],
+                   '가짜 중계에 간 글': f'{len(got)}개 — {keep.name}'})
+
+
+def extra_summary(name, record, leaks, sent, relay):
+    """summary.json에 더할 것 — 새어 듦(바탕 길 부탁의 extra 흔적 · 추가 단계 부탁의 extra 흔적)과 --가짜중계면 LLM에 간 글의 표식 수."""
+    words = EXTRA_WORDS[name]
+    more = {'새어 듦': {'바탕 길 부탁 수': sum(1 for r in record if '부탁' in r and r.get('단계') != ADD), 'extra에 닿은 부탁': leaks,
+                       '추가 단계 부탁': {f'{k}째 기록 {r["부탁"]}': r.get('extra') for k, r in enumerate(record, 1) if '부탁' in r and r.get('단계') == ADD}}}
+    if relay or sent:      # 이어 돌리기가 LLM 명령 없이 끝나도 앞 바퀴의 가짜 중계 기록은 센다
+        common = [b for s, _, bodies in sent if s != ADD for b in bodies]
+        more['가짜 중계에 간 글'] = {
+            '공통 단계 글 수': len(common), '공통 단계 글에 든 표식': {w: k for w in words if (k := sum(w in b for b in common))},
+            '명령마다': {f'{s} {c}': {'글 수': len(bodies), '든 표식': {w: k for w in words if (k := sum(w in b for b in bodies))}} for s, c, bodies in sent},
+            '키가 다른 요청': relay.problems if relay else []}
+    return more
 
 
 def needs_instructor(text):
@@ -197,7 +329,7 @@ def show_plan(items):
             print(f'{step} {"부탁" if item[0] == "ask" else "강사가 채울 부탁(보내지 않음)"} [{item[2]}] {item[1][:70]}…')
         elif item[0] == 'env':
             print(f'{step} 키 한 줄 넣기(.env)')
-        elif item[0] == 'addon':
+        elif item[0] == 'addon':      # 6 · 8회차 길(T5.show_plan)이 아직 쓰는 꼴 — 5회차 길에는 없다
             print(f'{step} 실전반 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀어 넣기')
         else:
             print(f'{step} python run.py {" ".join(item[1:])}')
@@ -232,28 +364,32 @@ def run_record(lab, out, record, step, words):
                          + '\n'.join(text.splitlines()[-8:]))
 
 
-def finish(lab, out, record, value_tool, strays):
-    """한 바퀴 · 이어 돌리기의 끝 — 마지막 판 사본 · 실행 기록 · .env와 랩 DB 지우기 · summary.json."""
+def finish(lab, out, record, value_tool, strays, more=None):
+    """한 바퀴 · 이어 돌리기의 끝 — 마지막 판 사본 · 실행 기록 · .env와 랩 DB 지우기 · summary.json(more = 더 남길 것 — 새어 듦 · 가짜 중계에 간 글)."""
     for p in sorted((lab / 'app/features').glob('*')):
         if p.is_file():
             shutil.copy(p, out / f'마지막_{p.name}')
     if (lab / 'output/trace').is_dir():
         shutil.copytree(lab / 'output/trace', out / 'trace', dirs_exist_ok=True)
     (lab / '.env').unlink(missing_ok=True)
-    import build_session5_projects as B      # 랩 DB 컨테이너를 익명 볼륨째 지운다(CLAUDE.md 4절) — 생성기가 가진 한 벌을 쓴다
-    gone = B.remove_lab_db(lab)
     summary = {'제자리': {'부탁마다 바뀐 파일': {r['부탁'] + (' (즉석)' if r.get('즉석') else ''): r['바뀐 파일'] for r in record if '부탁' in r},
                          'app/features/ 밖에 새로 생긴 파일': strays},
                '뺀 값 도구': value_tool, '기능에 박힌 이 자료의 값': baked(lab), '경보마다': runs(lab),
                '보내지 않은 부탁': [r['단계'] for r in record if '강사가 채울 부탁' in r],
                '멈춘 명령': [{'단계': r['단계'], '명령': r['명령'], '끝 코드': r['끝 코드']} for r in record if r.get('끝 코드')],
-               '지운 것': ['.env'] + ([f'랩 DB 컨테이너 {gone}'] if gone else [])}
-    (out / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+               '지운 것': ['.env', '랩 DB 컨테이너(지우는 중 — 지우지 못했으면 이 줄이 남는다)']} | (more or {})
+    write = lambda: (out / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
+    write()      # 랩 DB를 지우다 멈춰도(Docker가 응답하지 않을 때) 한 바퀴의 기록은 남는다
+    import build_session5_projects as B      # 랩 DB 컨테이너를 익명 볼륨째 지운다(CLAUDE.md 4절) — 생성기가 가진 한 벌을 쓴다
+    gone = B.remove_lab_db(lab)
+    summary['지운 것'] = ['.env'] + ([f'랩 DB 컨테이너 {gone}'] if gone else [])
+    write()
     return summary
 
 
-def resume(name, steps_file, out, practice):
-    """이어 돌리기(머리말) — 한 바퀴가 남긴 폴더 · 대화 · 기록에 이어 보낸다."""
+def resume(name, steps_file, out, practice, fake=False):
+    """이어 돌리기(머리말) — 한 바퀴가 남긴 폴더 · 대화 · 기록에 이어 보낸다. fake = --가짜중계(한 바퀴와 같은 가짜 중계로 LLM 명령을 돌린다).
+    부탁마다의 extra 흔적과 LLM에 간 글은 앞 바퀴 기록(record.json의 「extra」 · relay/)에 이어 세어 summary.json에 다시 쓴다."""
     folder = PATHS[name][1]
     lab, rec = practice / folder, out / 'record.json'
     if not (lab / 'run.py').is_file() or not rec.is_file():
@@ -265,7 +401,10 @@ def resume(name, steps_file, out, practice):
     if n != len(list(out.glob('turn*.answer.txt'))):      # 앞 바퀴가 부탁을 보내던 중 끊겼다 — 답 없는 턴을 남긴 채 이으면 턴 번호와 기록이 어긋난다
         raise SystemExit(f'{out}: 답이 없는 turn 파일이 있습니다(끊긴 부탁) — 그 turnNN.prompt.txt를 치우고, 그 부탁을 걸음 JSON의 ask로 다시 보냅니다.')
     flow = asks_of(PATHS[name][0])
-    ready = False
+    ready, relay = False, None
+    leaks = {f'턴(앞 바퀴) {r["부탁"]}': r['extra'] for r in record if r.get('extra') and r.get('단계') != ADD and touched(r['extra'])}
+    sent = [(r['단계'], r['명령'].removeprefix('python run.py '), json.loads((out / 'relay' / r['가짜 중계에 간 글'].split(' — ')[1]).read_text(encoding='utf-8')))
+            for r in record if r.get('가짜 중계에 간 글') and (out / 'relay' / r['가짜 중계에 간 글'].split(' — ')[1]).is_file()]
     try:
         for i, (step, kind, *rest) in enumerate(steps, 1):
             where = f'{steps_file}: {i}째 걸음'
@@ -275,16 +414,11 @@ def resume(name, steps_file, out, practice):
                 if not 1 <= k <= len(got) or needs_instructor(got[k - 1]):
                     raise SystemExit(f'{where} — {step}단계 {rest[:1]}째 부탁이 흐름에 없거나 강사가 채울 부탁입니다(있는 수 {len(got)}).')
                 n += 1
-                record.append(ask_record(lab, out, n, step, got[k - 1], GO))
-            elif kind == 'addon':      # 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀어 넣는다(학생이 하는 그대로)
-                z = Path(rest[0]) if rest else None
-                if not z or not z.is_file() or not z.stem.startswith(folder + '_'):
-                    raise SystemExit(f'{where} — addon 뒤에 {folder}_실전반덧붙임.zip 자리를 줍니다(받은 것: {rest}).')
-                before = files(lab)
-                with zipfile.ZipFile(z) as zz:
-                    zz.extractall(practice)
-                after = files(lab)
-                record.append({'단계': step, '덧붙임': z.name, '바뀐 파일': sorted(k for k in after if before.get(k) != after[k])})
+                got = ask_record(lab, out, n, step, got[k - 1], GO)
+                got['extra'] = extra_trace(lab, n, got['답'], name)
+                if step != ADD and touched(got['extra']):
+                    leaks[f'턴{n:02d} {step}단계'] = got['extra']
+                record.append(got)
             elif kind in ('fill', 'say'):
                 if len(rest) != 1 or not rest[0].strip() or needs_instructor(rest[0]):
                     raise SystemExit(f'{where} — 보낼 글 하나가 있어야 하고, 「…」 · 「붙인다)」를 채운 글이어야 합니다.')
@@ -305,16 +439,27 @@ def resume(name, steps_file, out, practice):
                 if not rest:
                     raise SystemExit(f'{where} — run 뒤에 python run.py의 인자가 있어야 합니다.')
                 if not ready:      # 한 바퀴 끝에 지운 키 · 랩 DB를 되살린다(학생이 다음 날 폴더를 다시 열 때와 같다)
-                    fill_env(lab)
+                    if fake:
+                        relay = FakeLLM()
+                        threading.Thread(target=relay.serve_forever, daemon=True).start()
+                        fake_env(lab, relay)
+                    else:
+                        fill_env(lab)
                     if not (lab / '.lab_connection.json').is_file() or lab_db_gone(lab):
                         run_record(lab, out, record, '이어 준비', ['load'])   # 학생이 하는 걸음이 아니라 이어 돌리기의 준비 — 어느 단계에도 넣지 않는다
                     ready = True
-                run_record(lab, out, record, step, [value_tool if w == VALUE_TOOL else w for w in rest])
+                words = [value_tool if w == VALUE_TOOL else w for w in rest]
+                if relay and words[0] == 'agent':
+                    fake_run(lab, out, record, sent, relay, step, words)
+                else:
+                    run_record(lab, out, record, step, words)
             else:
-                raise SystemExit(f'{where} — 할 일은 ask · addon · fill · say · run 가운데 하나입니다(받은 것: {kind}).')
+                raise SystemExit(f'{where} — 할 일은 ask · fill · say · run 가운데 하나입니다(받은 것: {kind}).')
             rec.write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
     finally:
-        summary = finish(lab, out, record, value_tool, {})
+        if relay:
+            relay.shutdown()
+        summary = finish(lab, out, record, value_tool, {}, extra_summary(name, record, leaks, sent, relay))
     print(json.dumps(summary, ensure_ascii=False, indent=1)[:4000])
     return 0
 
@@ -335,14 +480,14 @@ def main():
     parser.add_argument('--zip', type=Path)
     parser.add_argument('--out', type=Path)
     parser.add_argument('--practice', type=Path)
-    parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP(--course 실전반일 때)')
+    parser.add_argument('--가짜중계', dest='fake', action='store_true', help='수업 중계 대신 이 프로세스 안의 가짜 중계로 LLM 명령을 돌린다(돈이 들지 않는다 — 머리말)')
     parser.add_argument('--이어', dest='resume', type=Path, help='이어 돌리기 걸음 JSON(머리말) — --out · --practice는 그 한 바퀴의 폴더')
     parser.add_argument('--멈춤', dest='stop', help='이 단계(두 자리 번호) 앞에서 한 바퀴를 끝낸다 — 그 단계의 결과를 본 뒤 --이어로 수업 차례대로 잇는다')
     args = parser.parse_args()
     if args.resume:
         if not (args.out and args.practice):
             raise SystemExit('--이어는 --out · --practice(그 한 바퀴의 폴더)와 함께 줍니다.')
-        return resume(args.lab, args.resume, args.out.resolve(), args.practice.resolve())
+        return resume(args.lab, args.resume, args.out.resolve(), args.practice.resolve(), args.fake)
     folder, items = plan(args.lab, args.course)
     if args.stop:
         at = next((k for k, (step, _) in enumerate(items) if step == args.stop), None)
@@ -359,8 +504,9 @@ def main():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
     if not args.zip.is_file() or args.zip.stem != folder:
         raise SystemExit(f'{args.zip}: {folder}.zip이 아닙니다.')
-    if (args.course == '실전반') != bool(args.addon) or (args.addon and (not args.addon.is_file() or not args.addon.stem.startswith(folder + '_'))):
-        raise SystemExit(f'실전반은 --addon <{folder}_실전반덧붙임.zip>과 함께, 통합반은 --addon 없이 돌립니다.')
+    from project_layout import EXTRA_FOLDER
+    if EXTRA_FOLDER != EXTRA:
+        raise SystemExit(f'project_layout.EXTRA_FOLDER({EXTRA_FOLDER})가 이 도구의 EXTRA({EXTRA})와 다릅니다.')
     out.mkdir(parents=True)
     practice.mkdir(parents=True)
     with zipfile.ZipFile(args.zip) as z:
@@ -368,18 +514,22 @@ def main():
     lab = practice / folder
     if not (lab / 'run.py').is_file():
         raise SystemExit(f'{args.zip}: 풀었는데 {lab}/run.py가 없습니다.')
-    record, n, strays, value_tool = [], 0, {}, None
+    if not (lab / EXTRA).is_dir():
+        raise SystemExit(f'{args.zip}: 랩 맨 위 {EXTRA}/가 없습니다 — extra 짜임(v15) 앞의 판입니다.')
+    relay = None
+    if args.fake:
+        relay = FakeLLM()
+        threading.Thread(target=relay.serve_forever, daemon=True).start()
+    record, n, strays, value_tool, leaks, sent = [], 0, {}, None, {}, []
     try:
         for step, item in items:
             if item[0] == 'env':
-                fill_env(lab)
-                record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
-            elif item[0] == 'addon':
-                before = files(lab)
-                with zipfile.ZipFile(args.addon) as z:
-                    z.extractall(practice)
-                after = files(lab)
-                record.append({'단계': step, '덧붙임': args.addon.name, '바뀐 파일': sorted(k for k in after if before.get(k) != after[k])})
+                if relay:
+                    fake_env(lab, relay)
+                    record.append({'단계': step, '키': '.env를 이 프로세스 안의 가짜 중계로 채움(--가짜중계 — 수업 중계를 부르지 않는다)'})
+                else:
+                    fill_env(lab)
+                    record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
             elif item[0] == 'fill':
                 record.append({'단계': step, '강사가 채울 부탁': item[1],
                                '까닭': '결과를 보고 강사가 붙여 쓰는 부탁이라 보내지 않았다 — 결론이 답안지와 어긋났을 때만 한다'})
@@ -388,6 +538,9 @@ def main():
                 n += 1
                 before, tools_before = files(lab), public_functions(lab)
                 got = ask_record(lab, out, n, step, text, mode)
+                got['extra'] = extra_trace(lab, n, got['답'], args.lab)
+                if step != ADD and touched(got['extra']):      # 공통 단계(추가 단계 앞)의 부탁에서 extra/에 닿았다 — 새어 든 것
+                    leaks[f'턴{n:02d} {step}단계'] = got['extra']
                 for k in got['바뀐 파일']:
                     if k not in before and not k.startswith('app/features/'):
                         strays.setdefault(k, f'{step}단계')
@@ -401,10 +554,15 @@ def main():
                 words = [value_tool if w == VALUE_TOOL else w for w in item[1:]]
                 if None in words:
                     raise SystemExit(f'{step}단계: 뺄 값 도구를 아직 모릅니다(값 도구를 만드는 부탁이 먼저 와야 한다).')
-                run_record(lab, out, record, step, words)
+                if relay and words[0] == 'agent':      # 가짜 중계 — LLM 명령은 실패해도 기록하고 잇는다(결론의 뜻은 보지 않는다)
+                    fake_run(lab, out, record, sent, relay, step, words)
+                else:
+                    run_record(lab, out, record, step, words)
             (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
     finally:
-        summary = finish(lab, out, record, value_tool, strays)
+        if relay:
+            relay.shutdown()
+        summary = finish(lab, out, record, value_tool, strays, extra_summary(args.lab, record, leaks, sent, relay))
     print(json.dumps(summary, ensure_ascii=False, indent=1)[:4000])
     return 0
 

@@ -3,20 +3,24 @@
 
     PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/실습시작/reference/session5_guide_trials.py --out <작업 아래 새 폴더>
 
-- 지금 생성기로 두 랩과 추가 단계 자료를 --out/built에 짓는다(build_all · write_addon — 가이드까지 쓴다).
+- 지금 생성기로 두 랩(추가 단계 자료는 랩 맨 위 extra/에)과 실전반에만 내는 추가 단계 가이드를 --out/built에 짓는다(build_all · write_extra_guide).
 - 랩마다 학생 폴더 사본(--out/run/<랩>)에서 학생 조건(UTF-8 모드 꺼짐 · cp949 파이프)으로 가이드 차례대로 명령을 친다: load → 강사 판 기능을 얹고 tools →
-  .env를 가짜 중계로 채워 agent 명령들 → 추가 단계 자료 ZIP을 실습 ZIP을 풀었던 자리에 풀고 그 단계의 명령. 명령마다 가이드 명령 창의 결과
+  .env를 가짜 중계로 채워 agent 명령들 → 추가 단계의 명령(extra/는 처음부터 있어 풀 것이 없다). 명령마다 가이드 명령 창의 결과
   (session5_lab_guides.SHOWN)에서 「…」 밖의 줄이 실제 출력에 그 차례로 있는지 본다. 가이드가 싣는 결과는 LLM의 답과 상관없이 늘 같은 줄(경보 줄 · 결과 화면 줄 ·
   랩 DB 줄)뿐이라 가짜 중계로 재도 학생 화면과 같다 — 경보 줄의 「LLM」은 키가 있을 때의 말이고, 가짜 중계도 키를 채워 부른다.
 - 지은 가이드에서: 절 이름이 단계 이름과 같고(lab_guide.headings), 「정답 보기」의 부탁 글이 흐름 정본의 그 단계 글과 차례까지 같고, 명령 창의 명령이 COMMANDS와 같으며,
-  추가 단계 가이드는 실습 가이드 다음 번호부터 센다.
+  추가 단계 가이드는 실습 가이드 다음 번호부터 센다. 실습 ZIP에는 실습 가이드와 extra/(생성기가 정한 그대로)가 들고 추가 단계 가이드는 들지 않는다.
+- 제공 코드가 extra/를 읽지 않는지(코딩랩 물음 5): 가짜 중계가 받은 글(LLM에 가는 지시 · 도구 목록 · 경보 · 도구 결과)을 명령마다 모아, 공통 단계 명령이 보낸 글에
+  추가 단계 자료의 표식(EXTRA_MARKS)이 하나도 없는지 본다. 검사가 잡는지는 추가 단계에서 8호기 경보(agent 6)를 돌린 글에 8호기 표식이 잡히는 것으로 본다.
 - 검사가 실제로 잡는지: 가이드 결과의 숫자 하나(노드 248개)와 경보 줄 하나(걸음 한도)를 일부러 틀리게 바꾼 글을 같은 출력에 대면 멈춰야 한다.
 - 띄운 랩 DB 컨테이너는 끝에 docker rm -f -v로 지우고(생성기 remove_lab_db) 지워졌는지 본다.
 결과: --out/결과.json(항목마다 통과 · 실패), --out/출력/<랩>_<명령>.txt(실제 출력 전부). 실패가 있으면 종료 1.
 """
 from pathlib import Path
 import argparse
+from http.server import ThreadingHTTPServer
 import html
+import io
 import json
 import re
 import shutil
@@ -31,11 +35,38 @@ import build_session5_projects as B      # noqa: E402
 import lab_guide as L                     # noqa: E402
 import session5_completed_trials as CT    # noqa: E402 — 가짜 중계(Relay · KEY · MODEL)
 import session5_lab_guides as G           # noqa: E402
+import data_session5_practical as DP      # noqa: E402 — 추가 단계 자료의 표식(MARKS)
+from project_layout import EXTRA_FOLDER   # noqa: E402
 
 STUDENT = {'PYTHONUTF8': '0', 'PYTHONIOENCODING': 'cp949', 'PYTHONWARNDEFAULTENCODING': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
-# 가이드 차례대로 칠 명령 — (SHOWN 이름, 그 앞에 할 일). 'features' = 강사 판 기능을 얹는다(학생이 Codex와 만든 자리), 'env' = .env를 가짜 중계로, 'addon' = 추가 단계 자료 풀기
-PLAN = {'cause': [('load', ()), ('tools', ('features',)), ('all', ('env',)), ('without', ()), ('asset', ()), ('add-unit', ('addon',)), ('alarm6', ()), ('all+6', ())],
-        'handover': [('load', ()), ('tools', ('features',)), ('all', ('env',)), ('again', ()), ('alarm4', ('addon',))]}
+# 가이드 차례대로 칠 명령 — (SHOWN 이름, 그 앞에 할 일). 'features' = 강사 판 기능을 얹는다(학생이 Codex와 만든 자리), 'env' = .env를 가짜 중계로,
+# 'extra' = 여기부터 추가 단계(extra/는 처음부터 있다 — 그 앞의 명령이 공통 단계다)
+PLAN = {'cause': [('load', ()), ('tools', ('features',)), ('all', ('env',)), ('without', ()), ('asset', ()), ('add-unit', ('extra',)), ('alarm6', ()), ('all+6', ())],
+        'handover': [('load', ()), ('tools', ('features',)), ('all', ('env',)), ('again', ()), ('alarm4', ('extra',))]}
+# 가짜 중계가 받은 글에서 찾을 추가 단계 자료의 표식 — 생성기 extra_errors의 표식(DP.MARKS)에 그 자료에만 있는 이름(8호기 열교환기 지식 · 정비 표준 작업)과 자리 이름을 더한다
+EXTRA_MARKS = {'cause': (*DP.MARKS['cause'], 'fm:hx-cooling-loss', 'SOP-HX-', 'new_unit', EXTRA_FOLDER + '/'),
+               'handover': (*DP.MARKS['handover'], 'task_standards', 'stop_h', EXTRA_FOLDER + '/')}
+
+
+class Recorder(CT.Relay):
+    """가짜 중계(CT.Relay와 같은 답)에 받은 요청 글을 차례대로 남기는 것을 더한다 — 그 글이 곧 LLM에 가는 글이다."""
+    def __init__(self):
+        ThreadingHTTPServer.__init__(self, ('127.0.0.1', 0), Keep)
+        self.count, self.problems, self.bodies = 0, [], []
+
+
+class Keep(CT.Handler):
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers['Content-Length']))
+        self.server.bodies.append(raw.decode('utf-8'))
+        self.rfile = io.BytesIO(raw)
+        self.headers.replace_header('Content-Length', str(len(raw)))
+        super().do_POST()
+
+
+def marks_in(bodies, marks):
+    """받은 글 묶음 → {표식: 그 표식이 든 글 수}(든 것만)."""
+    return {m: n for m in marks if (n := sum(m in b for b in bodies))}
 
 
 class Checks(CT.Checks):
@@ -99,11 +130,12 @@ def check_page(c, key, page_html, steps, start):
     c(f'{label} 가이드 — 명령 창의 명령이 가이드 명령표 안의 것', cmds and set(cmds) <= known, sorted(set(cmds) - known))
 
 
-def lab_trial(c, key, built, out, port):
-    name = B.LABS[key]['name']
+def lab_trial(c, key, built, out, relay):
+    """랩 하나를 가이드 차례대로 돈다 → (명령 출력 {SHOWN 이름: 출력}, 가짜 중계가 받은 글 {'공통' | '추가': [글 …], 명령마다 {SHOWN 이름: [글 …]}})."""
+    name, port = B.LABS[key]['name'], relay.server_address[1]
     folder = out / 'run' / name
     shutil.copytree(built / name, folder, ignore=shutil.ignore_patterns('__pycache__'))
-    outputs = {}
+    outputs, sent, phase = {}, {'공통': [], '추가': [], '명령마다': {}}, '공통'
     try:
         for shown_name, before in PLAN[key]:
             if 'features' in before:
@@ -111,11 +143,14 @@ def lab_trial(c, key, built, out, port):
                     B.write(folder / 'app/features' / file, text)
             if 'env' in before:
                 B.write(folder / '.env', f'OPENAI_BASE_URL=http://127.0.0.1:{port}/v1\nLLM_API_KEY={CT.KEY}\nLLM_MODEL={CT.MODEL}\n')
-            if 'addon' in before:
-                with zipfile.ZipFile(built / B.ADDON_DIR / (name + B.ADDON + '.zip')) as z:
-                    z.extractall(folder.parent)
+            if 'extra' in before:
+                phase = '추가'
             command, shown = G.shown(key, shown_name)
+            seen = len(relay.bodies)
             code, text = run(folder, command, out, f'{key}_{shown_name}')
+            got = relay.bodies[seen:]
+            sent[phase] += got
+            sent['명령마다'][shown_name] = got
             outputs[shown_name] = text
             miss = shown_in(shown, text)
             c(f'{key} {command} — 끝 코드 0, 가이드 명령 창의 결과가 실제 출력에 그 차례로 있음', code == 0 and miss is None, f'끝 코드 {code}, 없는 줄 {miss!r}\n{text[-800:]}')
@@ -123,7 +158,7 @@ def lab_trial(c, key, built, out, port):
         (folder / '.env').unlink(missing_ok=True)
         gone = B.remove_lab_db(folder)
     c(f'{key} 랩 DB 컨테이너를 지움', gone is not None, gone)
-    return outputs
+    return outputs, sent
 
 
 def self_test(c, outputs):
@@ -141,25 +176,36 @@ def trials(out):
     c = Checks()
     built = out / 'built'
     for key in B.LABS:
-        folder, addon, _ = B.build_all(key, built, B.D.BASE_GRAPH)
-        B.write_addon(key, addon, built / B.ADDON_DIR)
+        folder, extra, _ = B.build_all(key, built, B.D.BASE_GRAPH)
+        B.write_extra_guide(key, folder, built / B.ADDON_DIR)
         page_html = (built / (folder.name + '_guide.html')).read_text(encoding='utf-8')
         check_page(c, key, page_html, G.page(key, folder)[1], 1)
-        with zipfile.ZipFile(built / (folder.name + '.zip')) as z:
-            c(f'{key} 실습 ZIP 맨 위에 실습 가이드가 같은 바이트로 듦', z.read(folder.name + '_guide.html') == (built / (folder.name + '_guide.html')).read_bytes())
         extra_name = folder.name + B.ADDON + '_guide.html'
+        with zipfile.ZipFile(built / (folder.name + '.zip')) as z:
+            names = z.namelist()
+            c(f'{key} 실습 ZIP 맨 위에 실습 가이드가 같은 바이트로 듦', z.read(folder.name + '_guide.html') == (built / (folder.name + '_guide.html')).read_bytes())
+            inside = {n.removeprefix(folder.name + '/'): z.read(n).decode('utf-8') for n in names if n.startswith(f'{folder.name}/{EXTRA_FOLDER}/')}
+        c(f'{key} 실습 ZIP의 {EXTRA_FOLDER}/는 생성기가 정한 추가 단계 자료 그대로({len(extra)}개)', inside == extra, sorted(set(inside) ^ set(extra)))
+        c(f'{key} 실습 ZIP에 추가 단계 가이드가 들지 않음(실전반에만 따로 낸다)', not any(n.endswith(extra_name) for n in names), [n for n in names if 'guide' in n])
         extra_html = (built / B.ADDON_DIR / extra_name).read_text(encoding='utf-8')
-        check_page(c, key, extra_html, G.extra_page(key, folder, addon)[1], G.LAST[key] + 1)
-        with zipfile.ZipFile(built / B.ADDON_DIR / (folder.name + B.ADDON + '.zip')) as z:
-            c(f'{key} 추가 단계 ZIP 맨 위에 그 단계의 가이드가 같은 바이트로 듦', z.read(extra_name) == extra_html.encode('utf-8'))
-    relay = CT.Relay()
+        check_page(c, key, extra_html, G.extra_page(key, folder)[1], G.LAST[key] + 1)
+    relay = Recorder()
     threading.Thread(target=relay.serve_forever, daemon=True).start()
     try:
-        outputs = {key: lab_trial(c, key, built, out, relay.server_address[1]) for key in B.LABS}
+        runs = {key: lab_trial(c, key, built, out, relay) for key in B.LABS}
     finally:
         relay.shutdown()
     c('가짜 중계가 받은 요청이 모두 키 · 모델 이름이 맞음', not relay.problems, relay.problems)
-    self_test(c, outputs['cause'])
+    leak = {}
+    for key, (_, sent) in runs.items():
+        found = marks_in(sent['공통'], EXTRA_MARKS[key])
+        leak[key] = {'공통 단계 글 수': len(sent['공통']), '공통 단계에 든 표식': found, '추가 단계 글 수': len(sent['추가']),
+                     '추가 단계에 든 표식': marks_in(sent['추가'], EXTRA_MARKS[key])}
+        c(f'{key} 공통 단계 명령이 LLM에 보낸 글 {len(sent["공통"])}개에 추가 단계 자료의 표식이 없음(제공 코드가 extra/를 읽지 않음)', sent['공통'] and not found, found)
+    six = runs['cause'][1]['명령마다']['alarm6']
+    c('검사가 잡는지 — 추가 단계에서 8호기 경보(agent 6)를 돌린 글에는 8호기 표식(HYD-08)이 잡힘', marks_in(six, EXTRA_MARKS['cause']).get(DP.UNIT), marks_in(six, EXTRA_MARKS['cause']))
+    (out / '중계에_간_글.json').write_text(json.dumps(leak, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
+    self_test(c, runs['cause'][0])
     return c.items
 
 

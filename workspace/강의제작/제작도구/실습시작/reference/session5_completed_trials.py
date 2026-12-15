@@ -2,8 +2,8 @@
 
     PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/실습시작/reference/session5_completed_trials.py --built <생성기 --dest 폴더> --out <작업 아래 새 폴더>
 
-- --built는 build_session5_projects.py … --dest로 지은 폴더(cause-agent-lab · handover-agent-lab과 덧붙임/)다. 랩 · 과정마다 「녹화를 끝낸 학생 폴더」 흉내(source)를
-  짓는다: 학생 폴더 사본에(실전반은 덧붙임 ZIP을 풀어 넣고) 강사 판 기능 파일을 얹고, .env를 가짜 중계로 채워 COMPLETED_RUNS의 실행을 경보 하나씩 돌린다.
+- --built는 build_session5_projects.py … --dest로 지은 폴더(cause-agent-lab · handover-agent-lab — 추가 단계 자료는 그 안 extra/)다. 랩 · 과정마다 「녹화를 끝낸 학생 폴더」 흉내(source)를
+  짓는다: 학생 폴더 사본에 강사 판 기능 파일을 얹고(실전반은 추가 단계 명령 add-unit까지), .env를 가짜 중계로 채워 COMPLETED_RUNS의 실행을 경보 하나씩 돌린다.
   가짜 중계는 걸음 1에 그래프 쿼리(ORDER BY 없이 여러 줄이 오는 쿼리 — 같은 쿼리면 랩 DB가 줄 차례를 매번 같게 주는지가 키 없는 완성본의 전제다), 걸음 2에 값 도구,
   판단 기능 도구가 목록에 있으면 걸음 3에 그것을 부르고, 끝에 도구 없이 글로 답한다.
 - 그 source로 build_session5_projects.completed(--from과 같은 길)를 불러 완성본 ZIP을 짓는다. 생성기가 새 폴더에 풀어 키 없이 같은 실행을 다시 돌려 견준다(fresh_check).
@@ -91,27 +91,18 @@ class Checks:
         return ok
 
 
-def addon_of(built, name):
-    """덧붙임 ZIP → {랩 폴더 기준 경로: 글}(생성기 completed가 받는 꼴). ZIP 맨 위의 그 단계 가이드는 랩 폴더에 합쳐지는 자료가 아니라 뺀다."""
-    with zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')) as z:
-        return {n.removeprefix(f'{name}/'): z.read(n).decode('utf-8') for n in z.namelist() if n.startswith(f'{name}/')}
-
-
 def make_source(built, out, key, course, port, c):
     """녹화를 끝낸 학생 폴더 흉내 — 강사 판 기능 파일 · 가짜 중계로 받은 답 기록 · 실행 기록."""
     name = B.LABS[key]['name']
     folder = out / 'source' / course / name
     shutil.copytree(Path(built) / name, folder, ignore=shutil.ignore_patterns('__pycache__'))
-    if course == '실전반':
-        with zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')) as z:
-            z.extractall(folder.parent)
     for file, text in B.reference_files(key, course).items():
         B.write(folder / 'app/features' / file, text)
     B.write(folder / '.env', f'OPENAI_BASE_URL=http://127.0.0.1:{port}/v1\nLLM_API_KEY={KEY}\nLLM_MODEL={MODEL}\n')
     try:
         code, text = B.run_lab(folder, 'load')
         c(f'{course} {key} source — load', code == 0, text[-500:])
-        for args in (B.ADDON_RUN[key] if course == '실전반' else []):      # 덧붙임 자료를 풀어 넣은 뒤 치는 명령(add-unit)
+        for args in (B.EXTRA_RUN[key] if course == '실전반' else []):      # 실전반 추가 단계에서 치는 명령(add-unit — extra/new_unit/을 data/에 더한다)
             code, text = B.run_lab(folder, *args)
             c(f'{course} {key} source — {" ".join(args)}', code == 0, text[-500:])
         for args in B.expand(B.COMPLETED_RUNS[key], folder):
@@ -138,8 +129,7 @@ def trials(built, out):
                 kept = len(list((source / 'output/model_responses').glob('*.json')))
                 c(f'{course} {key} source — 가짜 중계에 보낸 수만큼 답 기록이 남음', kept == sent - getattr(relay, 'last', 0), (kept, sent))
                 relay.last = sent
-                addon = addon_of(built, name) if course == '실전반' else {}
-                archive, log = B.completed(Path(built) / name, out / 'completed', key, course, addon, source=source)
+                archive, log = B.completed(Path(built) / name, out / 'completed', key, course, source=source)
                 c(f'{course} {key} 완성본 — 지었고 새 폴더에서 키 없이 같은 결과(fresh_check)', archive.is_file() and all(v['같음'] for v in log['fresh']['실행'].values()),
                   log.get('fresh'))
                 c(f'{course} {key} 완성본 — 짓는 동안 수업 모델을 부르지 않음(답 기록에서만)', relay.count == sent and not any(r['asked_model'] for r in log['runs'].values()),

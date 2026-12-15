@@ -1,15 +1,15 @@
-"""5회차 실전반 덧붙임(코딩랩 K-10)이 쓰는 입력 — 통합반 자료(data_session5_agent · data_session5_handover)에 더하는 것만 둔다.
+"""5회차 실전반이 랩 끝에 더 하는 단계(추가 단계 — 코딩랩 「실전반 덧붙임」)가 쓰는 입력 — 통합반 자료(data_session5_agent · data_session5_handover)에 더하는 것만 둔다.
 
-build_session5_projects.py가 부른다 — 이 파일이 내는 것은 실전반 덧붙임 ZIP에만 담기고, 두 반이 같이 받는 실습 ZIP에는 들어가지 않는다(코딩랩 K-10).
-덧붙임 ZIP에는 학생 폴더에 없는 새 파일만 담고(경로는 랩 폴더 기준), 실습 ZIP을 풀었던 자리에 풀면 랩 폴더에 합쳐진다. 학생 폴더의 파일을 바꿔 넣지 않는다 —
-학생이 바탕 단계에서 정한 것과 바탕 단계의 결과가 그대로이게(생성기 check_addon이 본다).
+build_session5_projects.py가 부른다 — 이 파일이 내는 것은 두 반이 바이트까지 같이 받는 실습 ZIP 안 랩 맨 위 extra/에만 담긴다(2026-12-15 extra 짜임 — 2회차 사용자 결정
+「이 짜임으로」를 4~8회차로 넓힘 「옮김 (2회차처럼)」, 작업/2026-12-15_통합3-미리세팅). 받은 원자료(data/)와 학생이 채우는 곳(app/)에는 섞지 않는다 —
+학생의 AI는 폴더 전체를 읽으므로 공통 단계가 읽는 자리에 두면 공통 단계로 새어 든다(코딩랩 물음 5 — 2회차 실전반이 data/new_unit/을 처음부터 품었다가 공통 단계에서
+Codex가 8호기 표까지 LLM에 보냈다). extra/ 밖의 학생 파일은 하나도 바꾸지 않는다 — 학생이 바탕 단계에서 정한 것과 그 결과가 그대로이게(생성기 check_extra · extra_errors가 본다).
 
-VS Code 1 덧붙임(에이전트가 다른 설비에도 통하는지 보기 — 실습흐름.md 147~156행): 8호기(HYD-08) 자료를 랩 맨 위 new_unit/(data 밖)에 둔다. 두 반 공통 코드
-python run.py add-unit(session5_agent/new_unit.py)이 new_unit/의 경보 · 값 기록 · 그래프를 data/의 그 파일 뒤에 더하고 랩 DB에 다시 올린다 — new_unit/이 없으면
-멈춘다(본보기 — 2회차가 고친 꼴, session2_feature/graph_new_unit.py의 add). 매뉴얼과 운전팀 메모는 new_unit/에 그대로 남는다.
-8호기 자료를 실습 ZIP에 미리 품지 않는 까닭은 학생의 AI가 폴더 전체를 읽어 공통 단계로 새어 들기 때문이다(코딩랩 K-10 — 2회차 실전반이 data/new_unit/을
-처음부터 품었다가 공통 단계에서 Codex가 8호기 표까지 LLM에 보냈다). v1(2026-12-09)은 같은 자료를 실전반 실습 ZIP의 data/new_unit/에 품었고, v2는 덧붙임이 data/
-파일을 바꿔 넣었다.
+VS Code 1 추가 단계(에이전트가 다른 설비에도 통하는지 보기 — 실습흐름.md 「### 실전반 덧붙임」): 8호기(HYD-08) 자료를 extra/new_unit/에 둔다. 두 반 공통 코드
+python run.py add-unit(session5_agent/new_unit.py)이 extra/new_unit/의 경보 · 값 기록 · 그래프를 data/의 그 파일 뒤에 더하고 랩 DB에 다시 올린다
+(본보기 — 2회차가 고친 꼴, session2_feature/graph_new_unit.py의 add). 매뉴얼과 운전팀 메모는 extra/new_unit/에 그대로 남는다.
+앞 판: v1(2026-12-09)은 같은 자료를 실전반 실습 ZIP의 data/new_unit/에 품었고, v2는 덧붙임이 data/ 파일을 바꿔 넣었고, v3 ~ v14는 실습 ZIP 밖 덧붙임 ZIP을
+실습 ZIP을 풀었던 자리에 풀어 랩 맨 위 new_unit/에 넣었다.
 - 8호기 설비 · 구성 요소 · 센서: 바탕 그래프의 4호기(HYD-04) 노드를 id만 HYD-08로 옮겨 짓는다. 2회차 실전반이 8호기를 「같은 모델(HPP-45B) 설비의 정의를
   옮겨」 지은 그 방법 그대로다(data_session2_design.py:189~192 — NEW_LIKE = 'HYD-04'). 설비 고유의 값(이름 · 기능위치 · 일련번호 · 설치일)은 2회차 정의
   (data_session2_design.NEW_UNIT, 191행)에서 받고, 같은 모델이라도 한 대마다 다른 값(펌프 일련번호 Component.serial, 계기 번호 Sensor.instrument_tag)은
@@ -20,7 +20,8 @@ python run.py add-unit(session5_agent/new_unit.py)이 new_unit/의 경보 · 값
 - 경보 6(8호기 · 냉각수 유량 부족 — 스트레이너 막힘)과 그 값, 그날 아침 운전팀 메모.
 - 매뉴얼 HX-45를 4회차 실전반과 같은 이름 · 같은 바이트로 싣는다(지식을 가져온 원문).
 
-VS Code 2 덧붙임(원인을 없애는 정비를 언제 할지까지 추천하기 — 실습흐름.md 287~298행): 정비 관리(CMMS)의 표준 작업 — 쿨러 핀 세척에 설비를 세우는 시간.
+VS Code 2 추가 단계(원인을 없애는 정비를 언제 할지까지 추천하기 — 실습흐름.md 「### 실전반 덧붙임」): 정비 관리(CMMS)의 표준 작업 — 쿨러 핀 세척에 설비를 세우는 시간.
+extra/task_standards.csv 한 파일이다(앞 판의 덧붙임 ZIP은 data/business/에 풀었다). 학생의 납기 도구가 추가 단계에서 이 자리를 읽는다.
 - 값은 업무 DB 시드의 설비별 정비 기준(it/supabase/seed.sql:34~35 ent.maintenance_profiles.clean_h)을 생성할 때마다 읽는다(손으로 적지 않는다).
   clean_h가 쿨러 핀 세척의 정지 시간이라는 것은 it/supabase/migrations/20261008000037_cmms_task_standards.sql:2 · 5 · 45(「쿨러 핀 세척은 설비별 정비 기준
   (maintenance_profiles)을 그대로 따른다」 · stop_h = clean_h), 3회차 06 랩이 같은 값을 「핀_세척_정지_시간 3시간 · CMMS 정비 기준(HYD-01)」으로 받은
@@ -42,7 +43,8 @@ from lab_package import system_root
 UNIT, LIKE = DD.NEW_UNIT['설비코드'], DD.NEW_LIKE            # 'HYD-08' · 'HYD-04'
 MODEL = 'HPP-45B'                                           # HX-45.1 적용 범위(data_session4.py:74)
 HX_NAME = '수냉 열교환기'                                     # 바탕 그래프 HYD-04:cooler의 이름 · 2회차 components.csv의 구성요소 이름
-NEW = 'new_unit/'                                           # 랩 맨 위 자리(data 밖) — 2회차와 같은 이름(session2_feature/graph_new_unit.py NEW_UNIT), 생성기 new_unit.FOLDER와 같다
+EXTRA = 'extra/'                                            # 추가 단계 자료의 랩 맨 위 자리 — project_layout.EXTRA_FOLDER(생성기가 같은지 본다)
+NEW = EXTRA + 'new_unit/'                                   # 8호기 자료 — 2회차와 같은 이름(extra/new_unit/), 생성기 new_unit.FOLDER와 같다
 HX_FILE = NEW + D4.HX_FILE                                  # 랩 폴더 기준 — 이름은 4회차 실전반 랩과 같다
 UNIT_ONLY = {'Component': ('serial',), 'Sensor': ('instrument_tag',)}      # 한 대마다 다른 값 — 근거가 없어 옮기지 않는다
 ASSET_FROM_2ND = {'name': '설비명', 'functional_location': '기능위치', 'serial': '일련번호', 'installed': '설치일'}
@@ -189,8 +191,8 @@ def value_rows():
     return rows
 
 
-def cause_addon(data):
-    """통합반 VS Code 1의 data/ {상대 경로: 글} → 실전반 덧붙임 {랩 폴더 기준 경로: 글}: new_unit/에 8호기 자료 다섯 — 경보 · 값 기록은 data/의 그 파일과
+def cause_extra(data):
+    """통합반 VS Code 1의 data/ {상대 경로: 글} → 추가 단계 자료 {랩 폴더 기준 경로: 글}: extra/new_unit/에 8호기 자료 다섯 — 경보 · 값 기록은 data/의 그 파일과
     같은 열 이름으로, 그래프는 더할 노드 · 관계만. add-unit이 이것을 data/의 그 파일 뒤에 더한다. 더한 뒤에도 값 기록이 시각 차례로 이어져야 한다."""
     values = data['timeseries/values.csv']
     last = max(line.split(',')[2] for line in values.splitlines()[1:])
@@ -206,7 +208,7 @@ def cause_addon(data):
 
 
 # ───────────── VS Code 2 — 정비 관리(CMMS)의 표준 작업 ─────────────
-TASKS_FILE = 'business/task_standards.csv'
+TASKS_FILE = EXTRA + 'task_standards.csv'                   # 랩 폴더 기준
 TASKS_COLUMNS = ['asset', 'sop', 'task', 'stop_h']          # 업무 DB ent.task_standards와 같은 뜻(sop · name · stop_h — 「생산을 멈추는 시간(h)」)
 FIN_CLEANING = ('SOP-COOL-14', '쿨러 핀 세척')               # HM-8.7(매뉴얼 72행)
 
@@ -225,11 +227,14 @@ def task_standards_csv():
     return out.getvalue()
 
 
-def handover_addon(data):
-    """통합반 VS Code 2의 data/ → 실전반 덧붙임 {랩 폴더 기준 경로: 글}(정비 표준 작업 한 파일)."""
-    return {'data/' + TASKS_FILE: task_standards_csv()}
+def handover_extra(data):
+    """통합반 VS Code 2의 data/ → 추가 단계 자료 {랩 폴더 기준 경로: 글}(정비 표준 작업 한 파일)."""
+    return {TASKS_FILE: task_standards_csv()}
 
 
-# 실전반 덧붙임이 담는 새 파일(랩 폴더 기준 — 코딩랩 K-10 판정, 생성기 check_addon이 본다)
-ADDON = {'cause': [NEW + name for name in ('alarms.csv', 'values.csv', 'graph.json')] + [HX_FILE, MEMO_FILE],
-         'handover': ['data/' + TASKS_FILE]}
+# 추가 단계 자료의 파일(랩 폴더 기준, 모두 extra/ 아래 — 생성기 check_extra가 본다)
+FILES = {'cause': [NEW + name for name in ('alarms.csv', 'values.csv', 'graph.json')] + [HX_FILE, MEMO_FILE],
+         'handover': [TASKS_FILE]}
+# extra/ 밖(학생 폴더의 다른 파일 · 랩 폴더 옆 실습 가이드)에 한 번이라도 나오면 새어 든 것으로 보는 표식 — 그 자료에만 있는 글(생성기 extra_errors).
+# cause: 8호기 설비 코드(바탕 그래프 · 1호기 자료에는 없다 — unit_copy가 멈춘다)와 8호기 운전팀 메모의 줄, handover: 정비 표준 작업 표의 열 이름 줄.
+MARKS = {'cause': (UNIT, '스트레이너 망에'), 'handover': (','.join(TASKS_COLUMNS),)}
