@@ -204,7 +204,7 @@ EXTRACT_FILES = {'source_choice.csv': SOURCE_CHOICE, 'sources.py': SOURCES, 'chu
 
 
 def extract_files(addon=False):
-    """VS Code 1 강사 판 기능. addon = 실전반 덧붙임까지 마친 판(넣을 문서에 열교환기 매뉴얼 한 줄 — 실전반 덧붙임 ZIP의 시험 · 완성본만 쓴다)."""
+    """VS Code 1 강사 판 기능. addon = 추가 단계까지 마친 판(넣을 문서에 열교환기 매뉴얼 한 줄 — extra/를 data/에 넣은 실전반 길의 시험 · 완성본만 쓴다)."""
     files = dict(EXTRACT_FILES)
     if addon:
         files['source_choice.csv'] = SOURCE_CHOICE + SOURCE_CHOICE_PRACTICAL
@@ -481,7 +481,7 @@ assert EXPECTED.count(EXPECTED_Q2) == 1
 EXPECTED_UPDATE = EXPECTED.replace(EXPECTED_Q2, EXPECTED_Q2_NEW)
 
 
-# ───────────────────────────── 실전반 덧붙임 강사 판(덧붙임 ZIP을 합친 뒤 — 강사 참조 시험 · 완성본이 쓴다) ─────────────────────────────
+# ───────────────────────────── 추가 단계 강사 판(extra/를 data/에 넣은 뒤 — 강사 참조 시험 · 완성본이 쓴다) ─────────────────────────────
 # VS Code 2 덧붙임: 조치 방법을 그 문서의 적용 모델(문서 목록)에도 잇는다(APPLIES_TO) — 같은 모델 설비가 나중에 들어와도 다시 넣지 않고 모델을 따라 찾는다.
 SCOPE_READ = '''
 

@@ -25,6 +25,35 @@ import time
 
 HERE = Path(__file__).resolve().parent
 TURN = HERE / 'rehearsal_turn.sh'
+# luna_log(rehearsal_turn.sh가 턴마다 쓰는 Codex 기록)에서 extra/에 닿은 명령을 고르는 잣대 — 3 ~ 8회차 가이드 부탁 그대로 시험(③)이 모두 이것으로 잰다.
+# 명령이 extra/를 경로로 가리킨 꼴(목록을 훑다 「extra」라는 이름이 찍힌 것은 아니다)
+EXTRA_PATH = re.compile(r'(?<![\w.-])extra(?:[\\/]|(?=[\'"\s;|)]|$))')
+# 목록을 훑을 때 extra/를 빼는 꼴(rg -g '!extra/**' · -notmatch '(extra|output)' · -Exclude extra) — 규칙 파일을 지킨 것이라 닿은 것으로 세지 않고 따로 적는다
+EXTRA_SKIP = re.compile(r"!extra\b[^'\"\s]*|-notmatch\s+\S*extra\S*|-Exclude\s+\S*extra\S*", re.I)
+EXEC_END = re.compile(r'^ (succeeded in|exited )')      # 명령 한 덩이가 끝나고 그 출력이 시작되는 줄(그 뒤는 명령의 출력이라 세지 않는다)
+
+
+def exec_blocks(lines):
+    """luna_log 줄 → Codex가 실행한 명령 덩이들. 「exec」 다음 줄부터 끝 줄(EXEC_END) 앞까지가 명령 하나다 — 파이썬을 여러 줄로 넘기는 명령(@'…'@ | python -)은
+    경로가 둘째 줄 아래에 있어, 첫 줄만 보면 extra/를 읽은 명령을 놓친다(2026-12-15 6회차 추가 단계 ③ turn06 · 5회차 cause turn11이 그렇게 놓쳤다)."""
+    out, i = [], 0
+    while i < len(lines):
+        if lines[i].strip() == 'exec':
+            j = i + 1
+            while j < len(lines) and not EXEC_END.match(lines[j]) and lines[j].strip() not in ('exec', 'codex'):
+                j += 1
+            out.append('\n'.join(lines[i + 1:j]))
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def extra_commands(lines):
+    """luna_log 줄 → {'명령': extra/를 읽은 명령, '빼고 훑은 명령': extra/를 빼고 훑은 명령}(명령마다 앞 300자)."""
+    touched = [c for c in exec_blocks(lines) if EXTRA_PATH.search(c)]
+    return {'명령': [c[:300] for c in touched if EXTRA_PATH.search(EXTRA_SKIP.sub('', c))],
+            '빼고 훑은 명령': [c[:300] for c in touched if not EXTRA_PATH.search(EXTRA_SKIP.sub('', c))]}
 
 
 def asks_of(guide):

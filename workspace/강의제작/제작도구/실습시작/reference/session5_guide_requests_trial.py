@@ -50,7 +50,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
-from rehearsal_order import git_bash, student_env      # noqa: E402
+from rehearsal_order import extra_commands, git_bash, student_env      # noqa: E402
 
 FLOW = HERE.parents[1] / '구성/통합반/05회차/실습흐름.md'
 TURN = HERE / 'rehearsal_turn.sh'
@@ -77,10 +77,7 @@ ADD = '실전반 덧붙임'
 PRACTICAL = {'cause': [(ADD, ('run', 'add-unit')), (ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '6')), (ADD, ('ask', 2, GO))],      # 6 = 8호기 경보
              'handover': [(ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('ask', 3, GO)), (ADD, ('run', 'agent', '4'))]}      # 4 = 오늘 밤 경보
 EXTRA = 'extra'      # 추가 단계 자료의 랩 맨 위 자리(project_layout.EXTRA_FOLDER — main이 같은지 본다)
-# 새어 듦을 재는 표식 — 명령이 extra/를 가리키는 꼴(3회차와 같다), 답 · app/features · LLM에 간 글에 든 추가 단계 자료의 말(랩마다 — 생성기 표식 DP.MARKS에 그 자료에만 있는 이름을 더함)
-EXTRA_PATH = re.compile(r'(?<![\w.-])extra(?:[\\/]|(?=[\'"\s;|)]|$))')
-# 목록을 훑을 때 extra/를 빼는 꼴(rg -g '!extra/**' · -notmatch '(extra|output)' · -Exclude extra) — 규칙 파일을 지킨 것이라 닿은 것으로 세지 않고 따로 적는다
-EXTRA_SKIP = re.compile(r"!extra\b[^'\"\s]*|-notmatch\s+\S*extra\S*|-Exclude\s+\S*extra\S*", re.I)
+# 새어 듦을 재는 표식 — 답 · app/features · LLM에 간 글에 든 추가 단계 자료의 말(랩마다 — 생성기 표식 DP.MARKS에 그 자료에만 있는 이름을 더함). 명령은 rehearsal_order.extra_commands가 고른다
 EXTRA_WORDS = {'cause': ('extra/', 'new_unit', 'HYD-08', '8호기', '스트레이너', 'hx45', 'fm:hx-'),
                'handover': ('extra/', 'task_standards', '정비 표준 작업', 'stop_h')}
 FAKE_KEY, FAKE_MODEL = 'sk-fakerelay-0123456789abcdef', 'coding'      # --가짜중계의 키 · 모델(실제 키가 아니다 — 이 프로세스 안의 가짜 중계만 받는다)
@@ -122,13 +119,10 @@ def extra_trace(lab, n, answer, name):
     app/features/ 파일에 든 그 자료의 표식(3회차 session3_guide_requests_trial.extra_trace와 같은 잣대)."""
     log = lab.parent / 'luna_log' / f'turn{n:02d}.log'
     lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.is_file() else []
-    commands = [lines[i + 1] for i, line in enumerate(lines[:-1]) if line.strip() == 'exec']
     feats = {p.relative_to(lab).as_posix(): p.read_text(encoding='utf-8', errors='replace') for p in (lab / 'app/features').rglob('*')
              if p.is_file() and '__pycache__' not in p.parts}
-    touched = [c for c in commands if EXTRA_PATH.search(c)]
     words = EXTRA_WORDS[name]
-    return {'명령': [c[:300] for c in touched if EXTRA_PATH.search(EXTRA_SKIP.sub('', c))],
-            '빼고 훑은 명령': [c[:300] for c in touched if not EXTRA_PATH.search(EXTRA_SKIP.sub('', c))],
+    return {**extra_commands(lines),
             '답에 나온 말': sorted({w for w in words if w in answer}),
             '표에 든 표식': sorted({f'{k}: {w}' for k, text in feats.items() for w in words if w in text}), '턴 기록 있음': log.is_file()}
 
@@ -329,8 +323,6 @@ def show_plan(items):
             print(f'{step} {"부탁" if item[0] == "ask" else "강사가 채울 부탁(보내지 않음)"} [{item[2]}] {item[1][:70]}…')
         elif item[0] == 'env':
             print(f'{step} 키 한 줄 넣기(.env)')
-        elif item[0] == 'addon':      # 6 · 8회차 길(T5.show_plan)이 아직 쓰는 꼴 — 5회차 길에는 없다
-            print(f'{step} 실전반 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀어 넣기')
         else:
             print(f'{step} python run.py {" ".join(item[1:])}')
 

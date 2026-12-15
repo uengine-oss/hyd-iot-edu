@@ -468,7 +468,7 @@ def same_zip(practical, integrated):
         mine, theirs = {n: a.read(n) for n in a.namelist()}, {n: b.read(n) for n in b.namelist()}
     differ = sorted(n for n in mine.keys() | theirs.keys() if mine.get(n) != theirs.get(n))
     raise ValueError(f'{practical}: 실전반 실습 ZIP이 통합반 실습 ZIP({integrated})과 다릅니다 — 다른 항목 {differ or "(항목은 같고 묶음 바이트만 다름)"}. '
-                     '실전반 몫은 실습 ZIP이 아니라 덧붙임 ZIP에 둡니다(코딩랩 K-10).')
+                     '실전반이 더 하는 단계의 자료는 두 반 같은 실습 ZIP의 extra/에 두고, 실전반에만 따로 내는 것은 그 단계의 가이드뿐입니다(코딩랩 K-10).')
 
 
 def write_extra_guide(key, folder, where):

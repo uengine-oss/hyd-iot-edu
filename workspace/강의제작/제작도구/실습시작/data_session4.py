@@ -226,7 +226,7 @@ def graph_rows(new_unit=False):
 
 def graph_cypher(new_unit=False):
     """2회차 강사 매핑(Asset · Component · Sensor · Model · Part와 관계 넷)대로 지은 MERGE 쿼리 — 노드는 식별자를 id로.
-    new_unit = 실전반 VS Code 2 덧붙임 ZIP의 8호기 쿼리(python run.py add가 돌아가는 랩 DB에 더한다 — 설비 모델 · 부품은 이미 있어 MERGE가 새로 세우지 않는다)."""
+    new_unit = VS Code 2 추가 단계의 8호기 쿼리(실습 ZIP의 extra/graph/new_unit.cypher — python run.py add가 돌아가는 랩 DB에 더한다 — 설비 모델 · 부품은 이미 있어 MERGE가 새로 세우지 않는다)."""
     t = graph_rows(new_unit)
     if new_unit:
         out = ['// 보전팀이 나중에 보낸 8호기(HYD-08) — python run.py add가 돌아가는 랩 DB에 더한다(2회차 그래프와 같은 모양)']

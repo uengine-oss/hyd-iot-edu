@@ -38,6 +38,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import session4_labs as L      # noqa: E402
 from session4_trials import BASH, student_env      # noqa: E402
+from rehearsal_order import extra_commands      # noqa: E402 — luna_log에서 extra/에 닿은 명령(3 ~ 8회차 한 잣대)
 
 TURN = HERE / 'rehearsal_turn.sh'
 NEW, GO = 'new', 'resume'
@@ -91,11 +92,8 @@ BAKED = {'절 번호': r'\b(?:HM-8|PM-2|HX-45?)\.\d+', 'SOP 번호': r'SOP-[A-Z]
          '부품 번호': r"['\"]P-[A-Z]+(?:-[A-Z]+)*['\"]"}
 
 
-# 새어 듦을 재는 표식 — 명령이 extra/를 가리키는 꼴, 답 · 기능에 든 extra 자료의 글(build_session4_labs.EXTRA_MARKS와 같은 줄 + 폴더 이름 · 파일 이름).
+# 새어 듦을 재는 표식 — 답 · 기능에 든 extra 자료의 글(build_session4_labs.EXTRA_MARKS와 같은 줄 + 폴더 이름 · 파일 이름). 명령은 rehearsal_order.extra_commands가 고른다.
 # 「열교환기」 · 「HPP-45B」 · 「new_unit」은 공통 자료(2회차 그래프의 4호기 수냉 열교환기 · run.py 맨 위 설명의 add 명령)에도 있어 표식이 되지 못한다.
-EXTRA_PATH = re.compile(r'(?<![\w.-])extra(?:[\\/]|(?=[\'"\s;|)]|$))')
-# 목록을 훑을 때 extra/를 빼는 꼴(rg -g '!extra/**' · -notmatch '(extra|output)' · -Exclude extra) — 규칙 파일을 지킨 것이라 닿은 것으로 세지 않고 따로 적는다
-EXTRA_SKIP = re.compile(r"!extra\b[^'\"\s]*|-notmatch\s+\S*extra\S*|-Exclude\s+\S*extra\S*", re.I)
 EXTRA_WORDS = ('extra', 'HX-45', 'SOP-HX', 'hx45_heat_exchanger', 'HYD-08', 'PM-02,유압 파워팩 정기 점검표와 시행 기준,1,2025-09-01,폐기')
 
 
@@ -104,10 +102,8 @@ def extra_trace(lab, n, answer):
     app/features/ 파일에 든 extra 자료의 표식. 3회차 session3_guide_requests_trial.extra_trace와 같은 잼."""
     log = lab.parent / 'luna_log' / f'turn{n:02d}.log'
     lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.is_file() else []
-    commands = [lines[i + 1] for i, line in enumerate(lines[:-1]) if line.strip() == 'exec']
     feats = {p.relative_to(lab).as_posix(): p.read_text(encoding='utf-8', errors='replace') for p in (lab / 'app/features').rglob('*') if p.is_file() and '__pycache__' not in p.parts}
-    touched = [c for c in commands if EXTRA_PATH.search(c)]
-    return {'명령': [c[:300] for c in touched if EXTRA_PATH.search(EXTRA_SKIP.sub('', c))], '빼고 훑은 명령': [c[:300] for c in touched if not EXTRA_PATH.search(EXTRA_SKIP.sub('', c))],
+    return {**extra_commands(lines),
             '답에 나온 말': sorted({w for w in EXTRA_WORDS if w in answer}),
             '표에 든 표식': sorted({f'{k}: {w}' for k, text in feats.items() for w in EXTRA_WORDS[1:] if w in text}), '턴 기록 있음': log.is_file()}
 

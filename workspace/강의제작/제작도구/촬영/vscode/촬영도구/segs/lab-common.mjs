@@ -62,26 +62,27 @@ export const LABS = {
  // resetLab은 output/을 지우므로 첫 구간(결과 화면) 전에 녹화 밖에서 python run.py design을 다시 돌린다. 요청 구간을 다시 찍으려면 _3장끝/의 features를 되돌려 놓는다.
  ws: {dir: 'D:/HYD-Practice/wsp-c9e8ebbb/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 6, cues: '통합_02_샘플5분_큐.json', readme: false},
  p308: {dir: 'D:/HYD-Practice/p308p-f1a55b73/work-card-lab', zip: OUT + '실전반/실습/03회차/랩/work-card-lab.zip', features: 10, cues: '실전_03_08_작업카드_큐.json'},
- // ca · cj = 새 3회차 05 · 06(편 폴더 합성/통합_03_05 · 통합_03_06). 실전반 덧붙임 편(실전_03_05덧 · 실전_03_06덧)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에
- // 덧붙임 ZIP을 풀고 이어 찍는다(실전반 실습 ZIP은 통합반과 같은 바이트, 큐 파일은 그 단계표 머리). 랩은 v26 학생 ZIP(작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v26)이고,
- // 랩 안정화를 마쳐 산출물에 넣을 때 zip을 그 자리로 고친다(바이트가 바뀌면 새 폴더에 풀어 dir도). 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
+ // ca · cj = 새 3회차 05 · 06(편 폴더 합성/통합_03_05 · 통합_03_06). 실전반 덧붙임 편(실전_03_05덧 · 실전_03_06덧, 구간 · 큐 머리 xa · xj)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서
+ // 이어 찍는다(큐 파일은 그 단계표 머리). 그 편의 자료는 두 반 같은 실습 ZIP 안 extra/에 처음부터 있어(2026-12-15 extra 짜임) 덧붙임 편 되돌리기는 extra/가 받은 그대로인지와 그 편을 아직 안 찍었는지만 본다 — 아래 zip이 extra 앞 판이면 extraAsZip이 까닭을 대며 멈추니, 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀어 zip · dir를 함께 고친다. 랩은 지금 v26 학생 ZIP(작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v26)이다.
+ // 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
  ca: {dir: 'D:/HYD-Practice/cap-f248e1e8/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v26/통합반-criteria/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false},
  cj: {dir: 'D:/HYD-Practice/cjp-da25a845/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v26/통합반-judge/judgement-lab.zip', features: 6, cues: '통합_03_06_판정기능과성과견주기_큐.json', readme: false},
  // ie · ib · iu = 새 4회차 VS Code 1 · 2 · 3(매뉴얼을 골라 나누고 뽑기 · 뽑은 지식을 잇고 검토해 넣기 · 고친 매뉴얼의 바뀐 절만 다시 넣기, 편 폴더 합성/통합_04_05 · 06 · 07).
- // 실전반 덧붙임 편(실전_04_05덧 · 06덧 · 07덧, 구간 · 큐 머리 xe · xl · xu)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다 — 3 · 5회차와 달리 4회차 덧붙임 ZIP은
- // 새 폴더가 아니라 data/의 문서 목록 · 매뉴얼 · 그래프를 덮어쓰고 더하는 꼴이라 xe · xl · xu-reset(segs/addon4.mjs)이 그 ZIP을 랩 폴더에 겹쳐 푼다.
+ // 실전반 덧붙임 편(실전_04_05덧 · 06덧 · 07덧, 구간 · 큐 머리 xe · xl · xu)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다 — 그 편의 자료는 두 반 같은 실습 ZIP 안 extra/에 처음부터 있어(2026-12-15 extra 짜임) 덧붙임 편 되돌리기는 extra/가 받은 그대로인지와 그 편을 아직 안 찍었는지만 본다 — 아래 zip이 extra 앞 판이면 extraAsZip이 까닭을 대며 멈추니, 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀어 zip · dir를 함께 고친다.
+ // 4회차는 그 편 첫 부탁에서 Codex가 extra/의 자료를 data/의 같은 자리에 넣으므로, ie · ib · iu 되돌리기(segs/ingest4.mjs)가 data/와 extra/를 함께 ZIP 판으로 돌린다.
  // 세 ZIP은 녹화 전 시험(v3 판)을 마치고 말만 고친 v6(작업/2026-12-08_통합4-실습-새로짜기/검사/v6-* — v5에 윤문한 부탁 글 · 공용 LLM 이름)이다. VS Code 3의 ZIP은 VS Code 2 녹화 판으로 앞 편 몫을 다시 지어(그래프 노드 이름을 잇는다) 새 폴더에 풀고 이 줄을 고친다.
  // 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다. 옛 4회차 줄(i404 · i405)은 옛 판 지울 목록에 든다.
  ie: {dir: 'D:/HYD-Practice/iep-1f84bee9/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v6-e/ingest-extract-lab.zip', features: 4, cues: '통합_04_05_골라나누고뽑기_큐.json', readme: false},
  ib: {dir: 'D:/HYD-Practice/ibp-18c64c77/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v6-l/ingest-load-lab.zip', features: 12, cues: '통합_04_06_잇고검토해넣기_큐.json', readme: false},
  iu: {dir: 'D:/HYD-Practice/iup-2c82afa0/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v6-u/ingest-update-lab.zip', features: 13, cues: '통합_04_07_바뀐절만다시넣기_큐.json', readme: false},
  // ag · ha = 새 5회차 VS Code 1 · 2(원인 후보를 좁히는 에이전트 만들기 · 할 일까지 추천해 넘기게 키우기, 편 폴더 합성/통합_05_04 · 통합_05_06).
- // 실전반 덧붙임 편(실전_05_04덧 · 실전_05_06덧, 구간 · 큐 머리 xn · xh)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에 덧붙임 ZIP을 풀고 이어 찍는다(xn-reset · xh-reset).
+ // 실전반 덧붙임 편(실전_05_04덧 · 실전_05_06덧, 구간 · 큐 머리 xn · xh)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다 — 그 편의 자료는 두 반 같은 실습 ZIP 안 extra/에 처음부터 있어(2026-12-15 extra 짜임) 덧붙임 편 되돌리기는 extra/가 받은 그대로인지와 그 편을 아직 안 찍었는지만 본다 — 아래 zip이 extra 앞 판이면 extraAsZip이 까닭을 대며 멈추니, 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀어 zip · dir를 함께 고친다.
  // 두 ZIP은 녹화 전 시험을 마친 시험 사본(build_session5_projects --dest)이다 — 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
  ag: {dir: 'D:/HYD-Practice/agp-7b5ce956/cause-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합5-실습-새로짜기/랩짓기/v14/cause-agent-lab.zip', features: 4, cues: '통합_05_04_원인후보좁히는에이전트_큐.json', readme: false},
  ha: {dir: 'D:/HYD-Practice/hap-f4b9d8cc/handover-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합5-실습-새로짜기/랩짓기/v14/handover-agent-lab.zip', features: 6, cues: '통합_05_06_할일까지추천하게키우기_큐.json', readme: false},
  // sv · mv = 새 6회차 VS Code 1 · 2(일하는 방법을 스킬로 나누고 점검 스킬 더하기 · 점검 기록 도구를 MCP 서버로 짓고 여러 에이전트에 잇기, 편 폴더 합성/통합_06_04 · 통합_06_06).
- // 실전반 덧붙임 편(실전_06_04덧 · 실전_06_06덧, 구간 · 큐 머리 sd · md)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다(sd-reset이 덧붙인 메모를 푼다. md는 받을 자료가 없어 되돌리기 없이 그대로 잇는다).
+ // 실전반 덧붙임 편(실전_06_04덧 · 실전_06_06덧, 구간 · 큐 머리 sd · md)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다 — 그 편의 자료는 두 반 같은 실습 ZIP 안 extra/에 처음부터 있어(2026-12-15 extra 짜임) 덧붙임 편 되돌리기는 extra/가 받은 그대로인지와 그 편을 아직 안 찍었는지만 본다 — 아래 zip이 extra 앞 판이면 extraAsZip이 까닭을 대며 멈추니, 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀어 zip · dir를 함께 고친다.
+ // md는 받을 자료가 없어(mcp 랩에는 extra/가 없다) 되돌리기 없이 그대로 잇는다.
  // app/features 안에 폴더(skills/ · maintenance_team/)가 있어 features는 맨 위 항목 수다. mv ZIP은 랩 폴더 옆에 정비 시스템(maintenance-system/)을 함께 담아, 같은 자리에 함께 푼다.
  // 두 ZIP은 녹화 전 시험(배관 · ③ · ④)을 마친 시험 사본(build_session6_projects --dest v16)이다 — 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
  sv: {dir: 'D:/HYD-Practice/svp-bbf27ff8/skill-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-10_통합6-차례와-실습설계/랩짓기/v16/skill-agent-lab.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false},

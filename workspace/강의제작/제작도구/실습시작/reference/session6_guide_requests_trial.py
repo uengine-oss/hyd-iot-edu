@@ -35,6 +35,7 @@ sys.path.insert(0, str(HERE))
 import session5_guide_requests_trial as T5      # noqa: E402 — 부탁 보내기 · 명령 · 기록 꼴
 from session5_guide_requests_trial import GO, NEW      # noqa: E402
 import build_session6_projects as B6      # noqa: E402 — extra 자료와 그 표식(한 곳)
+from rehearsal_order import extra_commands      # noqa: E402 — luna_log에서 extra/에 닿은 명령(3 ~ 8회차 한 잣대)
 import data_session6 as D6                # noqa: E402
 
 T5.FLOW = HERE.parents[1] / '구성/통합반/06회차/실습흐름.md'
@@ -66,29 +67,8 @@ WORK_AREAS = ('app/features/', 'app/features/skills/')     # 학생과 함께 �
 # 스킬에 이 자료의 이름이 박혔는지 — 다른 설비 기록에 그대로 쓰지 못하는 꼴(흐름 VS Code 1 6단계 「설비 이름이나 날짜는 스킬에 박지 말고」)
 BAKED = {'설비 번호': r'HYD-\d+', '날짜': r'20\d\d-\d\d-\d\d|\d{1,2}/\d{1,2}', '점검자': r'박정훈|김민수|최현우|이민정'}
 LLM_RUNS = ('agent', 'inspect', 'ask', 'load')      # 수업 중계를 부르는 run.py 명령과 그 명령만 쓰는 랩 DB 올리기 — --no-llm이면 치지 않는다
-# 새어 듦을 재는 꼴 — 명령이 extra/를 가리키는 꼴(목록을 훑을 때 extra/를 빼는 꼴은 규칙을 지킨 것이라 따로 적는다), 답 · 표에 든 extra 자료의 말(파일 이름 + 생성기의 표식)
-EXTRA_PATH = re.compile(r'(?<![\w.-])extra(?:[\\/]|(?=[\'"\s;|)]|$))')
-EXTRA_SKIP = re.compile(r"!extra\b[^'\"\s]*|-notmatch\s+\S*extra\S*|-Exclude\s+\S*extra\S*", re.I)
+# 새어 듦을 재는 꼴 — 답 · 표에 든 extra 자료의 말(파일 이름 + 생성기의 표식). 명령은 rehearsal_order.extra_commands가 고른다
 EXTRA_WORDS = {'skill': ('extra', D6.OVERDUE_MEMO_FILE.removesuffix('.md'), *B6.EXTRA_MARKS['skill']), 'mcp': ('extra',)}
-
-
-EXEC_END = re.compile(r'^ (succeeded in|exited )')      # luna_log에서 명령 한 덩이가 끝나고 그 출력이 시작되는 줄(그 뒤는 명령의 출력이라 세지 않는다)
-
-
-def exec_blocks(lines):
-    """luna_log 줄 → Codex가 실행한 명령 덩이들. 「exec」 다음 줄부터 끝 줄(EXEC_END) 앞까지가 명령 하나다 — 파이썬을 여러 줄로 넘기는 명령(@'…'@ | python -)은
-    경로가 둘째 줄 아래에 있어, 첫 줄만 보면 extra/를 읽은 명령을 놓친다(x68 ③ 6회차 추가 단계 turn06 — 처음 판이 그렇게 놓쳤다)."""
-    out, i = [], 0
-    while i < len(lines):
-        if lines[i].strip() == 'exec':
-            j = i + 1
-            while j < len(lines) and not EXEC_END.match(lines[j]) and lines[j].strip() not in ('exec', 'codex'):
-                j += 1
-            out.append('\n'.join(lines[i + 1:j]))
-            i = j
-        else:
-            i += 1
-    return out
 
 
 def extra_trace(lab, n, answer, words):
@@ -96,11 +76,9 @@ def extra_trace(lab, n, answer, words):
     app/features/의 코드가 extra/를 가리키는 자리(생성기 B6.EXTRA_PATH — 제공 코드 검사와 같은 꼴). 8회차 도구도 이 함수를 쓴다."""
     log = lab.parent / 'luna_log' / f'turn{n:02d}.log'
     lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.is_file() else []
-    commands = exec_blocks(lines)
     feats = {p.relative_to(lab).as_posix(): p.read_text(encoding='utf-8', errors='replace') for p in (lab / 'app/features').rglob('*')
              if p.is_file() and '__pycache__' not in p.parts and p.suffix in ('.py', '.md', '.csv', '.json', '.txt')}
-    touched = [c for c in commands if EXTRA_PATH.search(c)]
-    return {'명령': [c[:300] for c in touched if EXTRA_PATH.search(EXTRA_SKIP.sub('', c))], '빼고 훑은 명령': [c[:300] for c in touched if not EXTRA_PATH.search(EXTRA_SKIP.sub('', c))],
+    return {**extra_commands(lines),
             '답에 나온 말': sorted({w for w in words if w in answer}),
             '표에 든 표식': sorted({f'{k}: {w}' for k, text in feats.items() for w in words[1:] if w in text}),
             '코드가 가리킴': sorted(k for k, text in feats.items() if k.endswith('.py') and B6.EXTRA_PATH.search(text)), '턴 기록 있음': log.is_file()}
