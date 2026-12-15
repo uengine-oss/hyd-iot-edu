@@ -17,30 +17,42 @@ def script_marks_review(folder, number, title):
     return any(re.search(header, f.read_text(encoding="utf-8"), re.M) for f in folder.glob("*.md"))
 
 
+END_TITLES = ("핵심 개념과 주요 용어 정리", "Review Quiz: 핵심 흐름 되짚어보기", "정답과 판단 기준")
+
+
+def has_end_frame(titles):
+    """끝 틀(복습 뒤 용어 정리 · 퀴즈 간지 · Quiz 셋 · 정답 여섯 장)이 덱 끝에 있나."""
+    return (titles[-6:-4] == list(END_TITLES[:2])
+            and all(t.startswith(f"Quiz {i}.") for i, t in enumerate(titles[-4:-1], 1))
+            and titles[-1] == END_TITLES[2])
+
+
 def slide_roles(slides, sections, rows, review_marked):
-    """회차 머리 · 끝 틀(「덱과실라버스」)의 장 역할을 한 번 구해 본문 장 수와 행별 낭독 시간에 함께 쓴다."""
+    """회차 머리 · 끝 틀(「덱과실라버스」)의 장 역할을 한 번 구해 본문 장 수와 행별 낭독 시간에 함께 쓴다.
+    마지막 실습으로 마치는 회차는 끝 틀이 없고(「덱과실라버스」), 그때는 끝 틀의 장이 하나도 없어야 한다."""
     roles = dict.fromkeys(slides, "미확인")
     total = len(slides)
     if total < 11 or list(slides) != list(range(1, total + 1)):
         return roles, [], "머리 · 끝 틀의 장 번호·순서 확인"
     titles = [slide["title"] for slide in slides.values()]
-    if (slides[1]["type"] != "표지" or titles[1:3] != ["학습목표", "목차"]
-            or titles[-6:-4] != ["핵심 개념과 주요 용어 정리", "Review Quiz: 핵심 흐름 되짚어보기"]
-            or not all(t.startswith(f"Quiz {i}.") for i, t in enumerate(titles[-4:-1], 1))
-            or titles[-1] != "정답과 판단 기준"):
-        return roles, [], "머리 · 끝 틀의 도입·복습·퀴즈 자리 확인"
+    if slides[1]["type"] != "표지" or titles[1:3] != ["학습목표", "목차"]:
+        return roles, [], "머리 틀의 표지·학습목표·목차 자리 확인"
+    ending = has_end_frame(titles)
+    if not ending and any(t in END_TITLES or re.match(r"^Quiz \d+\.", t) for t in titles):
+        return roles, [], "끝 틀의 복습·용어 정리·퀴즈 자리 확인(실습으로 마치는 회차면 끝 틀 장을 모두 뺀다)"
     roles = dict.fromkeys(slides, "자리")
-    if not review_marked:
+    if ending and not review_marked:
         roles[total - 6] = "미확인"
     misplaced = []
     kind = ""
-    for n in range(4, total - 6):  # 용어 장 바로 앞 복습부터는 마무리다.
+    frame_titles = (titles[1], titles[2]) + ((titles[-6], titles[-5], titles[-1]) if ending else ())
+    for n in range(4, total - 6 if ending else total + 1):  # 끝 틀이 있으면 용어 장 바로 앞 복습부터는 마무리다.
         if slides[n]["type"] == "간지":
             kind = sections.get(n, "")
             continue
         slide = slides[n]
         if (slide["type"] in ("표지", "목차", "퀴즈", "복습", "용어 정리", "정답", "학습목표")
-                or slide["title"] in (titles[1], titles[2], titles[-6], titles[-5], titles[-1])
+                or slide["title"] in frame_titles
                 or re.match(r"^(?:Quiz \d+\.|복습\s*[:：])", slide["title"])):
             misplaced.append(n)
             continue
@@ -133,7 +145,7 @@ for name in args.keys:
     if not md.is_file():
         sys.exit(f"{md}: 덱 원고가 없다")
     parts = re.split(r"(?m)^## SLIDE (\d+) — (.*)$", md.read_text(encoding="utf-8"))
-    review_number = (len(parts) - 1) // 3 - 6  # 머리 · 끝 틀에서 복습 뒤에는 용어·퀴즈·정답 여섯 장이 온다.
+    review_number = (len(parts) - 1) // 3 - 6  # 끝 틀이 있으면 복습 뒤에 용어·퀴즈·정답 여섯 장이 온다(없는 덱이면 쓰이지 않는다).
     slides = {}; sections = {}; review_marked = False
     for i in range(1, len(parts), 3):
         n = int(parts[i]); title = parts[i + 1].strip(); body = parts[i + 2]
