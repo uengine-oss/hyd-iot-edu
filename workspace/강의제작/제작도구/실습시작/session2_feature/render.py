@@ -9,6 +9,7 @@ import math
 import re
 
 from app.ui.theme import CSS, HEAD, TONE      # 모든 랩이 함께 쓰는 화면 모양(글꼴 · 색 · 표 · 꼬리표)
+from app.utils.schema import card_text      # 카디널리티 화면 글(양쪽이 여럿이면 N:M)
 
 
 def esc(text):
@@ -143,7 +144,7 @@ def path_html(b):
 # 글은 자르지 않고 상자 너비 안에서 접는다. 그림은 9할까지만 줄고, 그보다 넓으면 그림 칸 안에서 옆으로 밀어 본다(글자가 작아져 읽지 못하는 것보다 낫다).
 # 왼쪽에서 오른쪽으로 놓고 이름표를 두 상자 사이 좁은 틈에 끼우던 판은 관계 이름이 화살표 · 상자 · 다른 이름표와 겹치고, 클래스가 넷을 넘으면 그림이
 # 화면에 맞춰 줄어 글자가 11px까지 작아졌다(2회차 실전반 초안, 2026-12-09 시험 기록으로 다시 그려 봄).
-SIZE = {'name': 17, 'id': 13.5, 'attr': 14.5, 'kind': 13.5, 'rel': 13.5, 'card': 13}
+SIZE = {'name': 17, 'id': 14.5, 'attr': 14.5, 'kind': 14, 'rel': 13.5, 'card': 14}      # 식별자 · 카디널리티는 이 그림에서 볼 것이라 작게 두지 않는다(녹화 크기에서 13px는 흐렸다)
 PAD, MIN_W, MAX_W = 16, 190, 340          # 상자 안 여백 · 상자 너비의 아래 · 위
 ATTR_LINE, NAME_LINE, ID_LINE = 24, 23, 19
 BOX_GAP = 44                              # 같은 줄 상자 사이(관계가 없을 때)
@@ -251,8 +252,8 @@ class Pill:
 
     def __init__(self, r):
         self.rel = r
-        self.card = ':'.join(r.cardinality)
-        card_w = text_width(self.card, SIZE['card'])
+        self.card = card_text(r.cardinality)
+        card_w = text_width(self.card, SIZE['card'], True)
         lines = wrap(r.name, SIZE['rel'], PILL_MAX - 2 * PILL_PAD - card_w - 8, True)
         self.lines = lines
         widths = [text_width(x, SIZE['rel'], True) for x in lines]
@@ -655,7 +656,7 @@ def seg_hits(rect, p, q):
 
 
 def edge_title(r):
-    return f'{r.start.name} —{r.name}→ {r.end.name} ({":".join(r.cardinality)})' + (f' · {r.why}' if r.why else '')
+    return f'{r.start.name} —{r.name}→ {r.end.name} ({card_text(r.cardinality)})' + (f' · {r.why}' if r.why else '')
 
 
 def box_svg(b):
@@ -681,7 +682,7 @@ def pill_svg(p):
     x, y, w, h = p.rect()
     out = [f'<g><title>{esc(edge_title(p.rel))}</title><rect class="sg-pill" x="{x:.1f}" y="{y:.1f}" width="{w}" height="{h}" rx="{min(13, h / 2):.0f}"/>']
     for i, line in enumerate(p.lines):
-        card = (f'<tspan class="sg-card" dx="8" font-size="{SIZE["card"]}" font-weight="400">{esc(p.card)}</tspan>' if i == len(p.lines) - 1 else '')
+        card = (f'<tspan class="sg-card" dx="8" font-size="{SIZE["card"]}" font-weight="650">{esc(p.card)}</tspan>' if i == len(p.lines) - 1 else '')
         out.append(f'<text class="sg-rel" x="{p.x:.1f}" y="{y + 4 + PILL_LINE * (i + 1) - 5:.1f}" font-size="{SIZE["rel"]}" font-weight="700" '
                    f'text-anchor="middle">{esc(line)}{card}</text>')
     return ''.join(out) + '</g>'
@@ -714,7 +715,7 @@ def lines(blocks):
             for c in s.classes:
                 props = ', '.join(f'{p.name}({p.kind}{"·필수" if p.required else ""})' for p in c.props)
                 out.append(f'    {c.name} — 식별자: {c.identifier} · 속성: {props or "없음"}')
-            out += [f'    {r.start.name} -{r.name}→ {r.end.name} ({":".join(r.cardinality)})' for r in s.relations]
+            out += [f'    {r.start.name} -{r.name}→ {r.end.name} ({card_text(r.cardinality)})' for r in s.relations]
         elif kind == 'path':
             out.append(f'[질문 {b["number"]}]' + (f' {b["text"]}' if b['text'] else ''))
             if b['chain']:

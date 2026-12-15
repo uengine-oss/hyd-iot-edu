@@ -112,9 +112,10 @@ def send(url, query, params):
     return data['results'][0], None
 
 
-STATS = [('nodes_created', '노드 만듦'), ('nodes_deleted', '노드 지움'), ('relationships_created', '관계 만듦'), ('relationship_deleted', '관계 지움'),
-         ('properties_set', '속성 씀'), ('labels_added', '레이블 붙임'), ('labels_removed', '레이블 뗌'),
-         ('constraints_added', '제약 걸음'), ('constraints_removed', '제약 뗌'), ('indexes_added', '인덱스 만듦'), ('indexes_removed', '인덱스 지움')]
+# Neo4j가 돌려준 개수의 이름 — 「만든 노드 4개」처럼 개수 앞에 무엇인지를 둔다(「제약 걸음 1」은 걸음(발걸음)으로 읽혔다)
+STATS = [('nodes_created', '만든 노드'), ('nodes_deleted', '지운 노드'), ('relationships_created', '만든 관계'), ('relationship_deleted', '지운 관계'),
+         ('properties_set', '쓴 속성'), ('labels_added', '붙인 레이블'), ('labels_removed', '뗀 레이블'),
+         ('constraints_added', '건 제약'), ('constraints_removed', '없앤 제약'), ('indexes_added', '만든 인덱스'), ('indexes_removed', '지운 인덱스')]
 
 
 def counts(url):

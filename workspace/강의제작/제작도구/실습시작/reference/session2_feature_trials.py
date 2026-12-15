@@ -33,6 +33,9 @@
     load는 계통 줄이 없다고 넣지 않고 멈춘다. 매핑 표에 계통 줄 · 질문 5 쿼리를 더해 load → 노드 · 관계는 늘지 않고 계통 속성(system)만 붙는다.
     add(extra/new_unit/) → 새 설비만큼 늘고 함께 쓰는 Model · Part는 그대로, 다섯 질문 모두 참값과 같다.
  8. 같은 꼴의 처음 보는 자료(다른 공장의 표 · 스키마 · 매핑 · 쿼리)로 틀을 고치지 않고 넣고 묻는다.
+가이드(새 틀 — lab_guide): 두 랩 모두, 가이드 명령 창의 결과(session2_design_lab · session2_graph_lab의 SHOWN — 「…」는 줄인 자리)가 위 차례에서 같은 명령의
+실제 출력에 그 차례로 있고 학생이 받는 가이드(ZIP 안 · 실전반 가이드)에 그 글 그대로 실렸는지 본다(guide_shown). 명령 창의 값 하나를 일부러 틀리게 바꾼 글을
+그 대조가 잡는지도 본다(guide_selftest — 못 잡으면 대조가 없는 것과 같다).
 끝나면 이 시험이 띄운 랩 DB 컨테이너를 익명 볼륨째 지운다. 기록: <out>/result.json(확인마다 통과 · 본 것) · <out>/화면.md(학생 명령마다 터미널 화면).
 
 python reference/session2_feature_trials.py <ontology-lab.zip | graph-lab.zip> --out 작업/<작업 폴더>/검사/<새 이름>
@@ -41,6 +44,7 @@ from pathlib import Path
 import argparse
 import contextlib
 import csv
+import html
 import http.server
 import io
 import json
@@ -61,7 +65,7 @@ import session2_feature_answers as A      # noqa: E402
 from session2_project_trials import command      # noqa: E402 — 학생 조건(UTF-8 모드 꺼짐 · cp949 파이프)으로 랩 명령을 돌린다
 
 UTF8 = {'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1'}      # 시험이 랩 안에서 돌리는 제 코드(붙여 넣기 · DB 묻기) — 학생 명령이 아니다
-NO_KEY = '키가 없어 AI에 보내지 않았어요'
+NO_KEY = '키가 없어 LLM에 보내지 않았어요'
 ALL_PATHS = '모두 스키마에 답할 길이 있어요'
 
 
@@ -160,6 +164,37 @@ class Book:
         self.items.append({'확인': name, '통과': bool(ok), '본 것': seen})
         print(f'{"통과" if ok else "불일치"} — {name}' + ('' if ok else f'\n    {json.dumps(seen, ensure_ascii=False)[:600]}'))
         return ok
+
+
+def shown_in(shown, text):
+    """가이드 명령 창의 결과(「…」는 줄인 자리)가 실제 출력에 그 차례로 있는가 → 실제 출력에서 찾지 못한 첫 줄(다 있으면 None).
+    「…」 밖의 줄을 실제 출력 줄에서 차례대로 찾는다(3회차 reference/session3_trials.shown_in과 같은 셈)."""
+    lines, i = text.splitlines(), 0
+    for want in (line for line in shown.split('\n') if line != '…'):
+        while i < len(lines) and lines[i] != want:
+            i += 1
+        if i == len(lines):
+            return want
+        i += 1
+    return None
+
+
+def guide_shown(book, kind, key, text, page):
+    """가이드 명령 창 하나(랩 정의의 SHOWN[key] — 강사 판을 단계 차례대로 넣어 돌린 출력에서 옮긴 글)가 이 시험의 실제 출력에 그 차례로 있고,
+    학생이 받는 가이드(page — HTML)에 그 글 그대로 실렸는가. 표 읽기 · 화면 글이 바뀌어 가이드에 옛 출력이 남으면 여기서 걸린다."""
+    shown = B.LABS[kind].SHOWN[key]
+    missing = shown_in(shown, text)
+    in_page = html.escape(shown, quote=False) in page
+    book.check(f'가이드 {key} 명령 창 = 실제 출력(「…」 밖의 줄이 그 차례로) · 가이드에 그 글 그대로', missing is None and in_page,
+               {'실제 출력에 없는 줄': missing, '가이드에 실림': in_page})
+
+
+def guide_selftest(book, kind, key, text, old, new):
+    """자가시험 — 명령 창의 값 하나를 일부러 틀리게 바꾸면 위 대조(shown_in)가 잡는가. 못 잡으면 이 대조는 명령 창을 재지 못하는 것이다."""
+    shown = B.LABS[kind].SHOWN[key]
+    assert shown.count(old) == 1, (kind, key, old)
+    book.check(f'가이드 대조 자가시험 — 명령 창 {key}의 「{old}」를 「{new}」로 바꾸면 실제 출력과 다르다고 잡음', shown_in(shown.replace(old, new), text) is not None,
+               f'{old} → {new}')
 
 
 def lines_with(output, *marks):
@@ -318,9 +353,12 @@ def design(archive, out, book):
     extra_kept(book, base, 'ontology')
     folder = out / 'lab'
     shutil.copytree(base, folder)
+    page = base.with_name(base.name + '_guide.html').read_text(encoding='utf-8')      # ZIP 안 랩 폴더 옆의 가이드 — 가이드 명령 창이 이 시험의 실제 출력인지 함께 본다
+    extra_page = B.LABS['ontology'].extra_guide()[0]
 
     look = run(folder, 'run.py', '--no-open')
     book.check('1 받은 그대로 원자료 표 보기', '받은 원자료 표' in look.splitlines()[0], look.splitlines()[:1])
+    guide_shown(book, 'ontology', '01', look, page)
     stub = run(folder, 'run.py', 'draft', '--no-open', ok=False)
     book.check('1 빈 기능으로 draft → 그 파일:줄', 'app/features/draft_schema.py:' in stub and 'NotImplementedError' in stub, lines_with(stub, 'draft_schema.py'))
     broken = out / 'utf8-selftest'
@@ -344,6 +382,8 @@ def design(archive, out, book):
     book.check('2 키 없이 draft → 키 넣으라는 말 · 부탁 글 남김', NO_KEY in first and (folder / f'output/model_requests/{digest}.md').is_file(),
                lines_with(first, NO_KEY)[:1] + [f'부탁 {len(request):,}글자'])
     book.check('3 질문 셋 몫 답 → 질문 셋 모두 길 있음', f'질문 3개 {ALL_PATHS}' in second, second.splitlines()[:1])
+    guide_shown(book, 'ontology', '06', second, page)
+    guide_selftest(book, 'ontology', '06', second, '질문 3개', '질문 9개')
     book.check('3 스키마 표가 받은 답과 같음', schema_now(folder) == {n: table_rows(t) for n, t in three.items()}, sorted(schema_now(folder)))
     shown = lines_with(second, '    답안지 — ')
     book.check('3 길마다 물을 값별 답안지 첫 줄을 나란히 보임', len(shown) == 6, shown[:2])
@@ -366,6 +406,7 @@ def design(archive, out, book):
     after = full.split('직전 초안과 달라진 곳', 1)
     book.check('4 설치일까지 든 답 → 네 질문 모두 길 있음 · 달라진 곳에 설치일', f'질문 4개 {ALL_PATHS}' in full and len(after) == 2
                and any('installed' in l for l in after[1].splitlines()[:8]), full.splitlines()[:1] + (after[1].splitlines()[:6] if len(after) == 2 else []))
+    guide_shown(book, 'ontology', '08', full, page)
     # 아무것도 고치지 않고 다시 돌리면 직전에 보낸 부탁을 그대로 보내 받아 둔 답을 쓴다 — 직전 초안이 바뀌었어도 새로 묻지 않는다
     sent_before = sorted(p.name for p in (folder / 'output/model_requests').glob('*.md'))
     same = run(folder, 'run.py', 'draft', '--no-open')
@@ -399,8 +440,8 @@ def design(archive, out, book):
     write(bad, {'app/features/expected.csv': whole})
     sentence = run(bad, 'run.py', 'draft', '--no-open', ok=False)
     book.check('5 꼴을 어긴 맞는 답 표(물을_값에 답의 값 · 칸 사이 쉼표 빠짐 · 물을_값에 물을 말 전체) → 보내기 전에 그 자리를 짚음',
-               all('보내기 전에 고칠 곳' in o for o in (keys, comma, sentence)) and '질문 1 — 물을 말 2줄' in keys and '칸 사이 쉼표가 빠져' in comma
-               and '물을 말 전체를 적었어요' in sentence and sorted((bad / 'output/model_requests').glob('*.md')) == sent_before,
+               all('보내기 전에 고칠 곳' in o for o in (keys, comma, sentence)) and '질문 1 — 물어볼 말 2줄' in keys and '칸 사이 쉼표가 빠져' in comma
+               and '물어볼 말 전체를 적었어요' in sentence and sorted((bad / 'output/model_requests').glob('*.md')) == sent_before,
                lines_with(keys, '질문 1 —') + lines_with(comma, '머리 줄은')[:1] + lines_with(sentence, '질문 3 ·')[:1])
     # 답 길이 한도에서 잘린 답(finish_reason length — 수업 모델은 생각하는 몫까지 한도에 센다)은 표로 옮기려 하지 않고 잘렸다고 멈춘다
     write(bad, {'app/features/questions.md': questions_of((1,)), 'app/features/expected.csv': only_numbers(A.expected_csv(practical), (1,)),
@@ -432,6 +473,7 @@ def design(archive, out, book):
     write(folder, {'app/features/questions.md': A.questions_md(True), 'app/features/expected.csv': A.expected_csv(True)})
     _, five, _ = draft_with(folder, reply_of(A.schema(True)))
     book.check(f'8 실전반 질문 5 → 다섯 질문 모두 길 있음 · 계통 속성 {A.SYSTEM}', f'질문 5개 {ALL_PATHS}' in five and A.SYSTEM in five, five.splitlines()[:1])
+    guide_shown(book, 'ontology', '10', five, extra_page)
 
 
 # ───────────── 그래프 랩 ─────────────
@@ -522,10 +564,14 @@ def graph(archive, out, book):
 
 def graph_steps(folder, book):
     practical = False      # 공통 단계는 두 반이 같은 통합반 판으로 돈다 — 실전반 몫은 끝의 extra/ 단계에서야 쓴다
+    page = folder.with_name(folder.name + '_guide.html').read_text(encoding='utf-8')      # ZIP 안 랩 폴더 옆의 가이드
+    extra_page = B.LABS['graph'].extra_guide()[0]
     look = run(folder, 'run.py', '--no-open')
     book.check('1 받은 스키마를 밝히고 보임', look.splitlines()[0].startswith('[넣는 스키마] data/model/'), look.splitlines()[:1])
+    guide_shown(book, 'graph', '01', look, page)
     db = run(folder, 'run.py', 'db', '--no-open')
     book.check('1 랩 DB 준비', container_of(folder) is not None, db.strip().splitlines()[-1:])
+    guide_shown(book, 'graph', '02', db, page)
     empty = run(folder, 'run.py', 'load', '--no-open', ok=False)
     book.check('1 빈 매핑 표로 load → 넣지 않고 매핑 표가 비었다고 알림', '매핑 표가 비었어요' in empty and counts(folder) == {}, lines_with(empty, '매핑 표')[:2])
 
@@ -535,16 +581,16 @@ def graph_steps(folder, book):
     first = counts(folder)
     want = expected_counts()
     book.check('2 강사 매핑으로 load → 원자료에서 센 수만큼', first == want, {'랩 DB': first, '원자료에서 센 수': want})
+    guide_shown(book, 'graph', '05', loaded, page)
+    guide_selftest(book, 'graph', '05', loaded, '노드 90개', '노드 91개')
     book.check('2 만든 쿼리에 유일 제약과 MERGE', 'CREATE CONSTRAINT' in loaded and 'MERGE' in loaded and (folder / 'output/load.cypher').is_file(),
                lines_with(loaded, 'CREATE CONSTRAINT')[:1])
     again = run(folder, 'run.py', 'load', '--no-open')
     book.check('2 다시 load해도 늘지 않음', counts(folder) == first, lines_with(again, '늘어난 것'))
+    guide_shown(book, 'graph', '08', again, page)
     queries = sections(answer['questions.cypher'])
     # 가이드가 Browser에서 이미 넣은 설비를 CREATE · MERGE로 한 번 더 만들고 세던 과정은 07 최종 대본에서 빠져 가이드에도 없다 — 남은 쿼리만 본다
-    browser = probe(folder, [("MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:MONITORED_BY]->(s:Sensor) RETURN a, r1, c, r2, s", {}),
-                             ('MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType', {}),
-                             ("MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c", {}),
-                             ('MATCH (a:Asset) RETURN DISTINCT valueType(a.installed)', {})])
+    browser = probe(folder, [(q, {}) for q in B.LABS['graph'].BROWSER] + [('MATCH (a:Asset) RETURN DISTINCT valueType(a.installed)', {})])      # 가이드 6단계의 쿼리 셋 그대로 + 설치일 값의 자료형
     limited = sum(1 for s in A.tables(False)['sensors.csv'] if s['한계'])
     truth = A.truth(False)
     seen = {'HYD-01 길 줄': len(browser[0]['rows'] or []), '한계 센서': len(browser[1]['rows'] or []), '거꾸로': browser[2]['rows'], '설치일 값': browser[3]['rows']}
@@ -557,6 +603,7 @@ def graph_steps(folder, book):
     shown = asked.count('랩 DB가 돌려준 줄')
     book.check('3 ask → 물을 값마다 보이고, 랩 DB의 답이 참값과 같음', all(v['같음'] for v in result.values()) and len(result) == len(truth)
                and shown == sum(len(A.VALUES[n]) for n in A.numbers(practical)), {'보인 물을 값 수': shown, '질문': result})
+    guide_shown(book, 'graph', '07', asked, page)
 
     # 학교 · 회사망 프록시 — 이 PC 안 랩 DB(127.0.0.1)로 가는 요청(db 준비 확인 · load · ask의 쿼리)은 프록시를 거치지 않아야 닿는다
     with proxied() as seen:
@@ -599,6 +646,8 @@ def graph_steps(folder, book):
         stopped = run(folder, 'run.py', 'load', '--no-open', ok=False)
         book.check(f'4 망가뜨린 매핑 — {name} → 넣지 않고 짚음', mark in stopped and '넣지 않았어요' in stopped and counts(folder) == first,
                    lines_with(stopped, mark, '넣지 않았어요')[:4])
+        if name.startswith('구성 요소 식별자를 이름만으로'):      # 가이드 4단계(식별자 한 줄 바꿔 넣어 보기)가 넣는 매핑 — 넣기 전에 막히니 랩 DB에 든 것과 상관없이 같은 출력
+            guide_shown(book, 'graph', '04', stopped, page)
     write(folder, {'app/features/mapping.csv': mapping_with(mapping, remove=('Sensor.limit',))})
     run(folder, 'run.py', 'clear', '--no-open')
     run(folder, 'run.py', 'load', '--no-open')
@@ -629,9 +678,11 @@ def graph_steps(folder, book):
                lines_with(stale, A.SYSTEM)[:2])
     write(folder, {f'app/features/{n}': t for n, t in A.answers_07(True).items()})
     grouped = run(folder, 'run.py', 'load')
+    guide_shown(book, 'graph', '09a', grouped, extra_page)
     book.check(f'7 실전반 — 계통 줄을 더해 load → 노드 · 관계는 늘지 않고 만든 쿼리에 {A.SYSTEM}', counts(folder) == first
                and A.SYSTEM in (folder / 'output/load.cypher').read_text(encoding='utf-8'), lines_with(grouped, '늘어난 것') + lines_with(grouped, A.SYSTEM)[:2])
-    run(folder, 'run.py', 'add')
+    added = run(folder, 'run.py', 'add')
+    guide_shown(book, 'graph', '09b', added, extra_page)
     after = counts(folder)
     grown = {k: after.get(k, 0) - first.get(k, 0) for k in sorted(set(after) | set(first))}
     size = A.DD.NEW_SIZE
@@ -639,7 +690,7 @@ def graph_steps(folder, book):
                and (grown.get('Asset'), grown.get('Component'), grown.get('Sensor')) == (size['equipment.csv'], size['components.csv'], size['sensors.csv']), grown)
     result = same(answers(folder, sections(A.answers_07(True)['questions.cypher']), {n: A.VALUES[n] for n in A.numbers(True)}), A.truth(True))
     book.check('7 실전반 다섯 질문 모두 참값과 같음', all(v['같음'] for v in result.values()) and len(result) == len(A.truth(True)), result)
-    run(folder, 'run.py', 'ask')
+    guide_shown(book, 'graph', '09c', run(folder, 'run.py', 'ask'), extra_page)
 
     run(folder, 'run.py', 'clear', '--no-open')
     empty_data(folder)

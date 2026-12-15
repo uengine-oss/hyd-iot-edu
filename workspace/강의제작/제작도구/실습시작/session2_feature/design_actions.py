@@ -2,7 +2,7 @@
 from app.utils import draft as DR
 from app.utils.tables import DATA, Stop, data_tables, rel
 
-TITLE = '스키마 초안 실습 결과'
+TITLE = '온톨로지 설계'      # 결과 화면 머리글 — 학생이 클래스룸 · 노션에서 보는 실습 이름(노션 학생글 「온톨로지 설계」). 녹화 도구가 F5 뒤 이 제목을 본다(단계표 「결과 화면」 · F5)
 
 
 def look(_=None):

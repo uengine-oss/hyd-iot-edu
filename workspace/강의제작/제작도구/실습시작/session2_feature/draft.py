@@ -47,7 +47,7 @@ KEEP_NAMES = '''## 직전 초안
 SCHEMA_DIR = OUTPUT / 'schema'
 REQUEST_FILE = OUTPUT / 'draft_request.md'      # 방금 보낸 부탁 글 — 무엇을 보냈는지 편집기에서 연다
 SENT_FILE = OUTPUT / 'draft_sent.json'           # 직전에 보낸 부탁과 그때 학생 기능이 만든 부탁의 지문 — 학생 부탁이 그대로면 같은 부탁을 다시 보낸다(받아 둔 답)
-NO_KEY = (f'키가 없어 AI에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 보낼 글은 {rel(REQUEST_FILE)}에 남겼어요.\n'      # 할 일마다 한 줄
+NO_KEY = (f'키가 없어 LLM에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 보낼 글은 {rel(REQUEST_FILE)}에 남겼어요.\n'      # 할 일마다 한 줄
           '키가 있으면 .env.example을 복사해 이름을 .env로 바꾸고 LLM_API_KEY= 뒤에 넣어 저장한 뒤 같은 명령을 다시 실행합니다'
           '(수업에서 받은 키가 아니면 OPENAI_BASE_URL · LLM_MODEL도 그 키를 내준 서비스의 접속 주소와 모델 이름으로 바꿉니다).\n'
           '키가 없으면 따로 받는 완성본 폴더에서 같은 명령으로 실행 결과를 봅니다.')
@@ -169,18 +169,18 @@ def expected_problems(asks, expected, table):
         got = values.get(number, [])
         if lines and len(got) != len(lines):
             shown = ', '.join(f'「{v}」' for v, _ in got[:3]) + (' …' if len(got) > 3 else '')
-            counts.append(f'질문 {number} — 물을 말 {len(lines)}줄({lines[0][0]}부터) · 답안지의 물을_값 {len(got)}가지' + (f'({shown})' if got else ''))
+            counts.append(f'질문 {number} — 물어볼 말 {len(lines)}줄({lines[0][0]}부터) · 답안지의 물을_값 {len(got)}가지' + (f'({shown})' if got else ''))
         texts = {squash(text) for _, text in lines}
         whole += [f'{table.where(line)} — 질문 {number} · 「{value[:30]}{"…" if len(value) > 30 else ""}」' for value, line in got if squash(value) in texts]
     out = []
     if whole:
-        out.append(Problem('답안지의 물을_값에 물을 말 전체를 적었어요',
+        out.append(Problem('답안지의 물을_값에 물어볼 말 전체를 적었어요',
                            f'{rel(table.path)}의 물을_값은 questions.md의 「- 」 줄 글 전체가 아니라 그 줄에서 줄마다 바뀌는 값 그 글자만 적어요(「1호기(HYD-01)에는 …」 줄이면 HYD-01).', whole))
     if unknown:
         out.append(Problem('답안지에 질문 목록에 없는 번호가 있어요', f'{rel(table.path)}의 번호는 questions.md의 「1.」 질문 번호를 씁니다.', unknown))
     if counts:
         out.append(Problem('답안지의 물을_값이 질문 목록과 맞지 않아요',
-                           f'{rel(table.path)}의 물을_값은 questions.md에서 그 질문 아래 「- 」 줄마다 하나예요. 물을 값 하나에 답이 여럿이면 '
+                           f'{rel(table.path)}의 물을_값은 questions.md에서 그 질문 아래 「- 」 줄마다 하나예요. 물어볼 값 하나에 답이 여럿이면 '
                            '물을_값은 그대로 두고 답만 줄을 나눠 적어요.', counts))
     return out
 
@@ -205,11 +205,11 @@ def draft(_=None):
     try:
         questions, expected = inputs()
     except Stop as stop:
-        return '스키마 초안 받기', stopped('AI에 보내기 전에 고칠 곳이 있어요', stop)
+        return '스키마 초안 받기', stopped('LLM에 보내기 전에 고칠 곳이 있어요', stop)
     try:
         request, kept, own_key = to_send(own)
     except Stop as stop:
-        return '스키마 초안 받기', stopped('AI에 보내기 전에 고칠 곳이 있어요', stop)
+        return '스키마 초안 받기', stopped('LLM에 보내기 전에 고칠 곳이 있어요', stop)
     text = request_text(request)
     OUTPUT.mkdir(exist_ok=True)
     REQUEST_FILE.write_text(text, encoding='utf-8', newline='\n')
@@ -217,10 +217,10 @@ def draft(_=None):
     try:
         reply = llm_client.ask(request)
     except ModelStop as e:
-        return '스키마 초안 받기', [block('lead', text='AI에 보내지 못했어요', tone='stop', detail=e.message)]
+        return '스키마 초안 받기', [block('lead', text='LLM에 보내지 못했어요', tone='stop', detail=e.message)]
     if reply.get('finish_reason') == 'length':
         # AI는 답을 쓰기 전에 생각하는 몫까지 답 길이 한도에 센다 — 잘린 답을 표로 옮기려 하면 「꼴이 아니에요」로 엉뚱한 까닭을 짚는다
-        return '스키마 초안 받기', [block('lead', tone='stop', text='AI의 답이 길이 한도에서 잘려 끝까지 오지 않았어요',
+        return '스키마 초안 받기', [block('lead', tone='stop', text='LLM의 답이 길이 한도에서 잘려 끝까지 오지 않았어요',
                                         detail=f'받은 답: {reply["file"]}\n같은 부탁이면 이 잘린 답을 다시 쓰므로, 부탁에 싣는 표 요약이나 질문을 줄이는 쪽으로 '
                                                '부탁을 바꾼 뒤 python run.py draft로 다시 받습니다.')]
     try:
@@ -283,7 +283,8 @@ def chain(q):
     marks = {}
     for ref, op, want, text in q.conditions:
         marks.setdefault(ref.cls.name, []).append(text)
-    first = f'{q.start.label()} {q.op} 물을 값' + (f'(질문 글의 「{q.op_word}」로 읽음)' if q.op_word else '')
+    # 「물을 값」은 소리로 마시는 물로 들린다(사실표 01 「소리로 헷갈리는 말」) — 대본도 「물어볼 값」
+    first = f'{q.start.label()} {q.op} 물어볼 값' + (f'(질문 글의 「{q.op_word}」로 읽음)' if q.op_word else '')
     out = [(None, q.start.cls.name, [first] + marks.get(q.start.cls.name, []))]
     for r, forward in q.path:
         there = r.end if forward else r.start

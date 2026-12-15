@@ -8,7 +8,7 @@
 쓰는 법: g = Guide('2-2', '지식 지도 탐색', 머리 한두 문장, 준비) → g.group('목차 묶음') → g.step(제목, 설명, 할 일, [오른쪽 …], paste=…, answer=…, care=…, tip=…) → g.main()
 - 글 안 표시: **굵게** · `코드` · [누를 이름](할 일 줄에서 단추처럼 보인다) · [글](https://주소)(새 창으로 열린다).
 - paste: 글 하나, 또는 여럿이면 (('제목', '글'), …)처럼 이름을 붙인 튜플. answer: 정답 보기에 넣을 글들(코딩 랩의 부탁 글 — 사람 눈에만 접어 둔다). say · tip은 글 하나나 여럿.
-- 오른쪽: shot(사진, (x1, y1, x2, y2) 자르기, [(x1, y1, x2, y2) 빨간 테두리 …], '무슨 화면') · term(명령이나 쿼리, 나온 결과) · table((왼쪽, 오른쪽), …) · file(파일 이름, 글).
+- 오른쪽: shot(사진, (x1, y1, x2, y2) 자르기, [(x1, y1, x2, y2) 빨간 테두리 …], '무슨 화면') · term(명령이나 쿼리, 나온 결과, kind — 터미널이 아니면 'Browser') · table((왼쪽, 오른쪽), …) · file(파일 이름, 글).
   모든 단계에 오른쪽이 있다(가이드검사가 빈 오른쪽을 잡는다).
 - 코딩 랩 가이드처럼 한 랩의 단계를 이어 쓰는 쪽(실전반 추가 단계)은 Guide(…, start=첫 번호)로 번호를 잇는다. 생성기가 쓰는 길은 html() — 파일로 쓰지 않고 글을 돌려준다.
 - 실행: <py> <원고>.py --나갈곳 <폴더>. 자르기나 테두리가 사진 밖이면 그 단계를 대며 멈춘다. 다 만든 뒤 `가이드검사.py <html>`로 본다.
@@ -72,7 +72,10 @@ def copies(p):
     """복사할 글이 하나면 파란 단추 하나, 여럿이면 한 상자에 모으고 단추를 옅게 둔다 — 키 큰 파란 단추가 쌓이면 할 일보다 눈에 띈다."""
     p = [p] if isinstance(p, str) and p else list(p); x = ''.join(copy(i[1], i[0]) if isinstance(i, tuple) else copy(i) for i in p)
     return f'<div class="copies">{x}</div>' if len(p) > 1 else x
-def term(cmd, out=''): return f'<div class="term">{copy(cmd)}' + (f'<pre class="out">{html.escape(out, quote=False)}</pre>' if out else '') + '</div>'
+def term(cmd, out='', kind=''):
+    """명령 창 — kind는 그 글을 어디에 넣는지(터미널이 아니면 「Browser」 같은 이름). 화면은 같고, 녹화 도구(단계실행.mjs 가이드읽기)가 data-kind로 Browser 글을 가른다."""
+    mark = ' data-kind="' + html.escape(kind) + '"' if kind else ''
+    return f'<div class="term"{mark}>{copy(cmd)}' + (f'<pre class="out">{html.escape(out, quote=False)}</pre>' if out else '') + '</div>'
 def table(*xs): return '<table>' + ''.join(f'<tr><th>{inl(a)}</th><td>{inl(b)}</td></tr>' for a, b in xs) + '</table>'
 def file(name, text):
     """편집기에서 여는 파일의 몇 줄 — 이름과 글(복사 단추는 없다: 학생이 옮겨 칠 글이 아니라 열어서 볼 자리다)."""

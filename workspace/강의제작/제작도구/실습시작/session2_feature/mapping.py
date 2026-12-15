@@ -131,7 +131,7 @@ def bind(schema, tables):
         for p in c.props:
             if (c.name, p.name) not in props:
                 if p.required:
-                    problems.append(f'{rel(MAPPING)} — {c.name}.{p.name}은(는) 필수인데 어느 열에서 올지 없어요')
+                    problems.append(f'{rel(MAPPING)} — {c.name}.{p.name}: 필수 속성인데 어느 열에서 값이 오는지 적은 줄이 없어요')
                 else:
                     skipped.append(f'{c.name}.{p.name}')
                 continue
@@ -152,7 +152,7 @@ def bind(schema, tables):
         bound.notes.append(Problem('매핑하지 않은 속성은 값 없이 넣어요', '아래 속성은 매핑 표에 없어 값을 넣지 않아요(필수가 아니라 넣을 수는 있어요).', skipped))
     for r in schema.relations:
         if r.name not in links:
-            problems.append(f'{rel(MAPPING)} — 관계 {r.name}을(를) 어느 표의 어느 열로 이을지 없어요')
+            problems.append(f'{rel(MAPPING)} — 관계 {r.name}: 어느 표의 어느 열로 이을지 적은 줄이 없어요')
             continue
         where, row = links[r.name]
         start, end = bound.klass(r.start.name), bound.klass(r.end.name)
@@ -257,10 +257,10 @@ def build(bound, extra=None):
     for (cname, pname), places in empty_required.items():
         cls = bound.klass(cname)
         problems.append(Problem('꼭 있어야 하는 값이 비었어요',
-                                f'{cname}의 {pname}은(는) 필수인데, {cls.table.name}의 {cls.prop(pname).column} 열이 빈 줄이 {len(places)}개예요. '
+                                f'{cname}.{pname}: 필수 속성인데, {cls.table.name}의 {cls.prop(pname).column} 열이 빈 줄이 {len(places)}개예요. '
                                 '자료에 원래 없는 값이면 스키마에서 필수를 아니오로, 빠뜨린 값이면 자료를 보낸 쪽에 물을 일입니다.', places))
     for (cname, pname, kind), places in wrong_kind.items():
-        problems.append(Problem('자료형과 다른 값이에요', f'{cname}의 {pname}은(는) {kind}인데, {kind}(으)로 읽히지 않는 값이 {len(places)}개예요'
+        problems.append(Problem('자료형과 다른 값이에요', f'{cname}.{pname}: 자료형이 {kind}인데, {kind} 값으로 읽히지 않는 값이 {len(places)}개예요'
                                 + (' (날짜는 2024-07-08 꼴로 읽어요)' if kind == '날짜' else '') + '.', places))
     for cname, found in clashes.items():
         cls = bound.klass(cname)
@@ -277,7 +277,7 @@ def build(bound, extra=None):
                 continue
             missing = [f'시작 {r.start.name} `{a}`'] * (a not in graph.instances[r.start.name]) + [f'종료 {r.end.name} `{b}`'] * (b not in graph.instances[r.end.name])
             if missing:
-                lost.append(f'{src.where(line)} — ' + ' · '.join(missing) + '이(가) 없어요')
+                lost.append(f'{src.where(line)} — 없는 쪽: ' + ' · '.join(missing))
                 continue
             store.setdefault((a, b), []).append(src.where(line))
         if lost:
@@ -297,7 +297,7 @@ def build(bound, extra=None):
             if over:
                 here = r.end if by == 1 else r.start
                 problems.append(Problem('카디널리티를 어겼어요',
-                                        f'관계 {r.name}을(를) {r.cardinality[0]}:{r.cardinality[1]}(으)로 정했으니 {here.name} 하나에 이어지는 {other.name}은(는) 많아야 하나예요. '
+                                        f'관계 {r.name}의 카디널리티가 {S.card_text(r.cardinality)}이니, {here.name} 하나에 이어지는 {other.name}의 수는 많아야 하나예요. '
                                         f'둘 이상 이어진 {here.name}: {len(over)}개.',
                                         [f'{here.name} `{k}` ← {other.name} ' + ' · '.join(f'`{x}`' for x in sorted(v)) for k, v in over]))
     if problems:

@@ -835,7 +835,12 @@ export function 가이드읽기(html) {
   const body = m[2], no = String(m[1]).padStart(2, '0'), h2 = /<h2>([\s\S]*?)<\/h2>/.exec(body);
   const sec = {no, title: h2 ? 글만(h2[1]).replace(/^\d+\s*/, '') : '', todo: [], blocks: []};
   const pre = h => [...h.matchAll(/<div class="copy[^"]*">(?:<span class="nm">[^<]*<\/span>)?<pre>([\s\S]*?)<\/pre>/g)].map(x => unesc(x[1]).trim());
-  [...body.matchAll(/<div class="term"><div class="copy[^"]*"><pre>([\s\S]*?)<\/pre>/g)].forEach((x, i) => sec.blocks.push({kind: '명령', key: no + '-' + (i + 1), text: unesc(x[1]).trim(), before: ''}));
+  const nth = {'명령': 0, 'Browser': 0};   // 명령 창은 터미널 명령, data-kind="Browser"인 창은 Neo4j Browser 쿼리(가이드틀.term kind) — 번호는 종류마다 센다(옛 틀과 같다)
+  for (const x of body.matchAll(/<div class="term"(?: data-kind="([^"]*)")?><div class="copy[^"]*"><pre>([\s\S]*?)<\/pre>/g)) {
+   const kind = !x[1] ? '명령' : x[1] === 'Browser' ? 'Browser' : null;
+   if (!kind) throw Error('가이드 ' + no + '절: 모르는 명령 창 종류 「' + x[1] + '」 (촬영도구/단계실행.mjs 가이드읽기)');
+   sec.blocks.push({kind, key: no + '-' + (++nth[kind]), text: unesc(x[2]).trim(), before: ''});
+  }
   const answer = /<details class="answer">([\s\S]*?)<\/details>/.exec(body);
   if (answer) pre(answer[1]).forEach((text, i) => sec.blocks.push({kind: '부탁', key: no + '-' + (i + 1), text, before: ''}));
   out.push(sec);

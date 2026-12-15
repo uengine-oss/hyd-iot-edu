@@ -31,10 +31,8 @@ import session2_feature_trials as FT      # noqa: E402 — 랩 DB에 묻기 · �
 import session2_guide_requests_trial as GR      # noqa: E402 — ZIP 풀기 · 턴 보내기 · 바뀐 파일 · 학생 조건 명령
 
 NEW, GO = 'new', 'resume'
-# 가이드가 Browser에 치게 하는 쿼리 — 가이드 글과 같은지 시작할 때 본다(다르면 멈춘다)
-BROWSER = {'06': ["MATCH (a:Asset {code: 'HYD-01'})-[r1:HAS_COMPONENT]->(c:Component)-[r2:MONITORED_BY]->(s:Sensor) RETURN a, r1, c, r2, s",
-                  'MATCH (s:Sensor) WHERE s.limit IS NOT NULL RETURN s.id, s.limit, s.limitType',
-                  "MATCH (c:Component)-[:HAS_COMPONENT]->(a:Asset {code: 'HYD-01'}) RETURN c"]}
+# 가이드가 Browser에 치게 하는 쿼리 — 랩 정의(session2_graph_lab.BROWSER, 가이드 6단계) 한 곳에서 받고, 받은 가이드 글에 그대로 있는지 시작할 때 본다(다르면 멈춘다)
+BROWSER = {'06': list(GL.BROWSER)}
 MAPPING_FILE = 'app/features/mapping.csv'
 # 04는 식별자 한 줄을 바꿔 넣어 보는 단계 — 넣기 전 검증이 막는 것이 정상이고(끝 코드를 남긴다), 되돌린 매핑 표가 03 끝과 같은지 본다.
 # 07의 CAUSE는 가이드대로 조건부 — 질문 넷 가운데 참값과 다른 것이 있을 때만 보낸다. Browser에서 CREATE · MERGE로 한 번 더 만들던 과정과 코드 한 줄 찾아가기(FIND)는

@@ -4,6 +4,7 @@ import re
 import unicodedata
 
 from app.utils import graphlab as G
+from app.utils.schema import card_text
 from app.utils.tables import squash
 
 
@@ -25,7 +26,7 @@ def schema(s):
         props = ', '.join(f'{p.name}({p.kind}{"·필수" if p.required else ""})' for p in c.props)
         say(f'  {c.name} — 식별자: {c.identifier} · 속성: {props or "없음"}')
     for r in s.relations:
-        say(f'  ({r.start.name})-[:{r.name}]->({r.end.name}) {":".join(r.cardinality)}')
+        say(f'  ({r.start.name})-[:{r.name}]->({r.end.name}) {card_text(r.cardinality)}')
 
 
 def columns(tables):
@@ -46,7 +47,7 @@ def built(bound, graph):
 
 
 def stats_text(stats):
-    parts = [f'{label} {stats[key]}' for key, label in G.STATS if stats.get(key)]
+    parts = [f'{label} {stats[key]}개' for key, label in G.STATS if stats.get(key)]
     return ' · '.join(parts) if parts else '바뀐 것 없음'
 
 
@@ -66,8 +67,8 @@ def counts(before, after):
     """넣기 앞뒤의 개수 — 레이블 · 관계마다, 늘어난 것(지웠으면 줄어든 것)."""
     (nodes0, links0), (nodes1, links1) = before, after
     say('\n[랩 DB에 든 것]')
-    say('  노드: ' + (' · '.join(f'{k} {v}' for k, v in nodes1.items()) or '없음'))
-    say('  관계: ' + (' · '.join(f'{k} {v}' for k, v in links1.items()) or '없음'))
+    say('  노드: ' + (' · '.join(f'{k} {v}개' for k, v in nodes1.items()) or '없음'))
+    say('  관계: ' + (' · '.join(f'{k} {v}개' for k, v in links1.items()) or '없음'))
     grown = sum(nodes1.values()) - sum(nodes0.values()), sum(links1.values()) - sum(links0.values())
     if min(grown) >= 0:
         say(f'  늘어난 것: 노드 {grown[0]}개 · 관계 {grown[1]}개')
@@ -75,8 +76,8 @@ def counts(before, after):
         say(f'  줄어든 것: 노드 {-grown[0]}개 · 관계 {-grown[1]}개')
     else:
         say(f'  달라진 수: 노드 {grown[0]:+}개 · 관계 {grown[1]:+}개')
-    changed = [f'{k} {nodes0.get(k, 0)} → {v}' for k, v in nodes1.items() if nodes0.get(k, 0) != v]
-    changed += [f'{k} {v} → 0' for k, v in nodes0.items() if k not in nodes1]
+    changed = [f'{k} {nodes0.get(k, 0)}개 → {v}개' for k, v in nodes1.items() if nodes0.get(k, 0) != v]
+    changed += [f'{k} {v}개 → 0개' for k, v in nodes0.items() if k not in nodes1]
     if changed and sum(nodes0.values()):
         say('  바뀐 레이블: ' + ' · '.join(changed))
 
@@ -91,8 +92,8 @@ def cell_text(value):
 
 
 def answer(number, value, where, expected, result, error):
-    """질문 하나를 물을 값 하나로 물은 결과 — 답안지 줄과 랩 DB가 돌려준 줄을 같은 값끼리 한 줄에 나란히. 같다 · 다르다는 가르지 않는다."""
-    head = f'[질문 {number}' + (f' · 물을 값 {value}' if value is not None else '') + f'] {where}'
+    """질문 하나를 물어볼 값 하나로 물은 결과 — 답안지 줄과 랩 DB가 돌려준 줄을 같은 값끼리 한 줄에 나란히. 같다 · 다르다는 가르지 않는다."""
+    head = f'[질문 {number}' + (f' · 물어볼 값 {value}' if value is not None else '') + f'] {where}'      # 「물을 값」은 소리로 마시는 물로 들린다(사실표 01 「소리로 헷갈리는 말」)
     say(head)
     if error:
         say('  → Neo4j 오류')

@@ -50,7 +50,7 @@ def draft(args):
     output.mkdir(exist_ok=True)
     target = output / 'result.html'
     first = not target.exists()
-    target.write_text(local(page(f'그래프 실습 결과 — {title}', '방금 실행한 명령: python run.py draft', blocks)), encoding='utf-8', newline='\n')
+    target.write_text(local(page(f'그래프 DB에 넣기 — {title}', '방금 실행한 명령: python run.py draft', blocks)), encoding='utf-8', newline='\n')      # 머리글은 실습 이름(노션 학생글)
     print(local('\n'.join(lines(blocks))))
     print('\n결과 화면: output/result.html' + ('' if first else ' — 열어 둔 화면에서 F5로 새로 고침합니다'))
     if first and not args.no_open:

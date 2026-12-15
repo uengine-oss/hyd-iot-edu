@@ -20,10 +20,10 @@ import 가이드틀 as T  # noqa: E402
 term, table, file = T.term, T.table, T.file      # 오른쪽 칸 — 생성기가 이 이름으로 쓴다
 
 
-def step(name, say, do='', *, run=(), side=(), asks=(), care='', tip='', ai=0, group=''):
+def step(name, say, do='', *, run=(), browser=(), side=(), asks=(), care='', tip='', ai=0, group=''):
     """단계 하나. run = [(명령, 나온 결과) …] → 오른쪽 명령 창(차례대로), side = 그 밖의 오른쪽(표 · 파일 · 사진 — 명령 창보다 위),
-    asks = 부탁(session2_requests.ask) → 정답 보기, ai = 이 단계에서 Codex에게 보내는 부탁 수(사람 환산 셈), group = 이 단계부터 묶을 목차 이름."""
-    right = [*side, *(term(cmd, out) for cmd, out in run)]
+    browser = [(Neo4j Browser 쿼리, 나온 결과) …] → 명령 창 뒤의 쿼리 창(녹화 도구가 Browser 글로 읽는다), asks = 부탁(session2_requests.ask) → 정답 보기, ai = 이 단계에서 Codex에게 보내는 부탁 수(사람 환산 셈), group = 이 단계부터 묶을 목차 이름."""
+    right = [*side, *(term(cmd, out) for cmd, out in run), *(term(q, out, 'Browser') for q, out in browser)]
     if not right:
         raise ValueError(f'「{name}」: 오른쪽이 빈 단계입니다 — 명령 창 · 파일 · 표 가운데 하나를 둡니다(새 틀은 모든 단계에 오른쪽이 있다).')
     return dict(name=name, say=say, do=do, side=right, answer=[a['text'] for a in asks], care=care, tip=tip, ai=ai, group=group)

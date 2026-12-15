@@ -56,6 +56,11 @@ def parse_cardinality(text):
     return tuple('1' if x == '1' else 'N' for x in m.groups()) if m else None
 
 
+def card_text(cardinality):
+    """(시작 쪽, 종료 쪽) → 화면 글. 양쪽이 다 여럿이면 이론의 이름 그대로 N:M이다 — 「N:N」으로 보이던 판은 스키마 표의 N:M과 다른 말이 됐다."""
+    return 'N:M' if tuple(cardinality) == ('N', 'N') else ':'.join(cardinality)
+
+
 def convert(value, kind):
     """원자료의 글 → 자료형의 값. 못 바꾸면 ValueError."""
     if kind == '수':
@@ -104,12 +109,12 @@ def reply_object(text, where):
     """답 글에서 JSON 하나를 꺼낸다(앞뒤 설명 · ``` 울타리는 건너뛴다). JSON이 아니면 그 자리와 함께 멈춘다."""
     start, end = text.find('{'), text.rfind('}')
     if start < 0 or end < start:
-        raise Stop([Problem('답이 정한 꼴이 아니에요', f'AI의 답에 JSON({{ … }})이 없어요. 답 글은 {where}에 있어요. '
+        raise Stop([Problem('답이 정한 꼴이 아니에요', f'LLM의 답에 JSON({{ … }})이 없어요. 답 글은 {where}에 있어요. '
                             '답의 꼴은 부탁 끝에 붙여 보냈으니, 기준(criteria.md)이나 부탁의 다른 말이 그 꼴과 부딪히는지 봅니다.')])
     try:
         value = json.loads(text[start:end + 1])
     except json.JSONDecodeError as e:
-        raise Stop([Problem('답이 정한 꼴이 아니에요', f'AI의 답을 JSON으로 읽지 못했어요 — {e.msg}(답의 JSON {e.lineno}번째 줄 {e.colno}번째 글자). '
+        raise Stop([Problem('답이 정한 꼴이 아니에요', f'LLM의 답을 JSON으로 읽지 못했어요 — {e.msg}(답의 JSON {e.lineno}번째 줄 {e.colno}번째 글자). '
                             f'답 글은 {where}에 있어요.')])
     if not isinstance(value, dict):
         raise Stop([Problem('답이 정한 꼴이 아니에요', f'답의 JSON이 {{ … }} 묶음이 아니에요. 답 글은 {where}에 있어요.')])
@@ -145,7 +150,7 @@ def rows_from_reply(text, where):
             rows.append({column: cell(by_key.get(squash(field)), column) for field, column in columns.items()})
         out[name] = rows
     if problems:
-        raise Stop([Problem('답이 정한 꼴이 아니에요', f'AI의 답에 정한 묶음(클래스 · 속성 · 관계 · 질문)이 다 있지 않아요. 답 글은 {where}에 있어요.', problems)])
+        raise Stop([Problem('답이 정한 꼴이 아니에요', f'LLM의 답에 정한 묶음(클래스 · 속성 · 관계 · 질문)이 다 있지 않아요. 답 글은 {where}에 있어요.', problems)])
     return out
 
 
@@ -376,7 +381,7 @@ def read_path(row, where, text, schema):
         step = next((r for r in wanted if (r.start in reached) != (r.end in reached)), None)
         if step is None:
             left = ', '.join(r.name for r in wanted)
-            q.problems.append(f'{where} — 따라갈_관계의 {left}이(가) 출발 {q.start.cls.name}에서 이어지지 않아요'
+            q.problems.append(f'{where} — 따라갈_관계의 {left}: 출발 {q.start.cls.name}에서 이어지지 않아요'
                               + (' (이미 지난 두 클래스를 다시 잇는 관계예요)' if all(r.start in reached and r.end in reached for r in wanted) else ''))
             break
         forward = step.start in reached
@@ -403,7 +408,7 @@ def read_path(row, where, text, schema):
         try:
             q.conditions.append((ref, op, convert(value, ref.kind()), piece.strip()))
         except ValueError:
-            q.problems.append(f'{where} — 조건 `{piece.strip()}`의 값 `{value}`를 {ref.kind()}(으)로 읽지 못했어요')
+            q.problems.append(f'{where} — 조건 `{piece.strip()}`의 값 `{value}`를 {ref.kind()} 값으로 읽지 못했어요')
     q.show = [ref for ref, _ in refs_in(row['볼_것'], schema)]
     missing = unknown_refs(row['볼_것'], schema)
     if missing:
@@ -506,10 +511,10 @@ def differences(before, after):
     out += [(f'클래스 {c.name}', '있었음', '없어짐') for c in before.classes if not after.klass(c.name)]
     for r in after.relations:
         old = before.relation(r.name)
-        now = f'{r.start.name} → {r.end.name} {":".join(r.cardinality)}'
+        now = f'{r.start.name} → {r.end.name} {card_text(r.cardinality)}'
         if old is None:
             out.append((f'관계 {r.name}', '없음', f'새로 생김 — {now}'))
         elif (squash(old.start.name), squash(old.end.name), old.cardinality) != (squash(r.start.name), squash(r.end.name), r.cardinality):
-            out.append((f'관계 {r.name}', f'{old.start.name} → {old.end.name} {":".join(old.cardinality)}', now))
+            out.append((f'관계 {r.name}', f'{old.start.name} → {old.end.name} {card_text(old.cardinality)}', now))
     out += [(f'관계 {r.name}', f'{r.start.name} → {r.end.name}', '없어짐') for r in before.relations if not after.relation(r.name)]
     return out
