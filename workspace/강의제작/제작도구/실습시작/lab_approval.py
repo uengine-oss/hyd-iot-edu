@@ -124,6 +124,11 @@ def finding_text(f):
     return ' · '.join(f'{k}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}' for k, v in rest.items())
 
 
+def as_role(role):
+    """결정 명령의 「 --as <역할>」 — 띄어 쓴 역할(아침 담당)은 따옴표로 감싼다. 따옴표 없이 권하면 그대로 친 학생이 「unrecognized arguments」로 멈춘다."""
+    return f' --as "{role}"' if any(c.isspace() for c in role) else f' --as {role}'
+
+
 def draft_text(arguments):
     return ' · '.join(f'{k}={short(v, 60) if not blank(v) else "(빈 칸)"}' for k, v in arguments.items())
 
@@ -621,7 +626,7 @@ def decide(number, kind, role, by, reason, changes=None, run=None, quiet=False, 
         raise A.Stop(f'{entry["number"]}번은 이미 「{entry["status"]}」{euro(entry["status"])} 끝났습니다({last["at"][:16].replace("T", " ")}, {last["role"]}) — 다시 결정하지 않습니다.')
     need = entry.get('approver')
     if need and role != need:
-        raise A.Stop(f'{entry["number"]}번은 {need} 자리에서 정합니다(지금 자리: {role or "없음"}) — python run.py {kind} {entry["number"]} … --as {need}')
+        raise A.Stop(f'{entry["number"]}번은 {need} 자리에서 정합니다(지금 자리: {role or "없음"}) — python run.py {kind} {entry["number"]} …{as_role(need)}')
     values, changed = dict(entry['arguments']), []
     if kind == 'edit':
         props = entry['parameters'].get('properties', {})
@@ -757,7 +762,7 @@ def show_pending():
         ctx = e.get('context') or {}
         if ctx.get('task'):
             A.say(f'  맡긴 일: {short(ctx["task"], 90)}' + (f' (실행 기록 output/trace/{ctx["run"]}.json 걸음 {ctx["step"]})' if ctx.get('run') else ''))
-        role = f' --as {e["approver"]}' if e.get('approver') else ''
+        role = as_role(e['approver']) if e.get('approver') else ''
         A.say(f'  → python run.py approve {e["number"]} --by <이름>{role} · edit {e["number"]} 칸=값 --by <이름>{role} · reject {e["number"]} --reason "…" --by <이름>{role}')
 
 
@@ -776,8 +781,9 @@ def value_html(value):
         return ((f'<p class="meta">{" · ".join(f"{e_(k)} {e_(v)}" for k, v in other.items())}</p>' if other else '')
                 + '<div class="grid"><table class="md"><thead><tr>' + ''.join(f'<th>{e_(c)}</th>' for c in cols) + '</tr></thead><tbody>'
                 + ''.join('<tr>' + ''.join(f'<td>{e_(r.get(c, ""))}</td>' for c in cols) + '</tr>' for r in rows) + '</tbody></table></div>')
-    if isinstance(value, dict):
-        return '<ul class="vals">' + ''.join(f'<li><b>{e_(k)}</b> {e_(v)}</li>' for k, v in value.items()) + '</ul>'
+    if isinstance(value, dict):      # 칸마다 한 줄 — 안에 든 묶음(등록 도구가 돌려준 created 같은)도 칸마다 한 줄로 펼친다(JSON 글 그대로 두지 않는다)
+        return '<ul class="vals">' + ''.join(f'<li><b>{e_(k)}</b> ' + (value_html(v) if isinstance(v, dict) else ("(빈 칸)" if blank(v) else e_(v))) + '</li>'
+                                             for k, v in value.items()) + '</ul>'
     return f'<p class="text">{e_(value)}</p>'
 
 
@@ -848,7 +854,7 @@ def entry_html(e):
         if d['executed']:
             body += (f'<p class="meta">실행 실패: {e_(d["failed"])}</p>' if d['failed'] else f'<p class="meta">시스템이 실행한 결과</p>{value_html(d["result"])}')
     if e['status'] in WAITING:
-        role = f' --as {e["approver"]}' if e.get('approver') else ''
+        role = as_role(e['approver']) if e.get('approver') else ''
         body += (f'<p class="cmd">python run.py approve {e["number"]} --by 이름{e_(role)}<br>python run.py edit {e["number"]} 칸=값 --by 이름{e_(role)}<br>'
                  f'python run.py reject {e["number"]} --reason "사유" --by 이름{e_(role)}</p>')
     return f'<div class="card">{head}{meta}{body}</div>'
@@ -865,7 +871,7 @@ CSS_MORE = '''
 .src .ref{font:13.5px/1.5 var(--mono);color:var(--ink2);margin-right:8px;white-space:nowrap}
 .cmd{font:14px/1.7 var(--mono);color:var(--ink2);background:#f1f3f6;border-radius:var(--radius-s);padding:8px 12px;margin:14px 0 0}
 td.slot{font-weight:650;white-space:nowrap;width:1%} td.miss{background:var(--warn-soft);color:var(--warn);font-weight:650}
-ul.vals{margin:0;padding-left:20px;font-size:15px;line-height:1.6}
+ul.vals{margin:0;padding-left:20px;font-size:15px;line-height:1.6} td.when{white-space:nowrap}
 .grid{overflow:auto} table.md{font-size:14.5px}
 '''
 
@@ -882,10 +888,11 @@ def write_page():
             '<p>에이전트가 초안을 만들어 멈춘 자리예요. 승인하거나 고쳐서 승인한 것만 시스템이 실행하고, 결정 뒤에는 LLM을 다시 부르지 않아요.</p></div>')
     table = ''
     if log:
-        cols = LOG_COLUMNS
+        cols = [c for c in LOG_COLUMNS if c != '실행 결과']      # 실행 결과는 아래 「결정을 마친 초안」 카드에 칸마다 있다 — 표 칸에 JSON 글을 두지 않는다
         table = ('<div class="grid"><table class="md"><thead><tr>' + ''.join(f'<th>{e_(c)}</th>' for c in cols) + '</tr></thead><tbody>'
-                 + ''.join('<tr>' + ''.join(f'<td>{e_(r.get(c, "")[:16].replace("T", " ") if c == "때" else r.get(c, ""))}</td>' for c in cols) + '</tr>' for r in log)
-                 + '</tbody></table></div>')
+                 + ''.join('<tr>' + ''.join(f'<td class="when">{e_(r.get(c, "")[:16].replace("T", " "))}</td>' if c == '때' else f'<td>{e_(r.get(c, ""))}</td>'
+                                            for c in cols) + '</tr>' for r in log)
+                 + '</tbody></table></div><p class="note">실행 결과는 아래 「결정을 마친 초안」에 있어요.</p>')
     page = ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD + f'<title>승인 대기와 결정 기록</title><style>{CSS}{CSS_MORE}</style></head>'
             f'<body><main><h1>승인 대기와 결정 기록</h1><p class="sub">{e_(datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"))} · {PENDING}/ · {LOG}</p>{lead}'
             + '<h2>승인 대기</h2>' + (''.join(entry_html(e) for e in waiting) or '<p class="note">지금 정할 초안이 없어요.</p>')

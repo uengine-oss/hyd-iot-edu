@@ -9,6 +9,10 @@
   점검 일 1호기 · 3호기와 정비팀 에이전트 3호기 — 점검 스킬을 펼치고 그 형식으로 담기며, 결과 화면에 펼친 스킬과 그 설비의 답안지 줄이 서는지.
 - 검사가 잡는지: SKILL.md의 name이 폴더 이름과 다르면 그 파일을 대며 멈추는지, 스킬 폴더에 파이썬 프로그램이 생기면 그것을 돌리는 도구가 목록에 들어와 실제로 도는지.
 - 완성본: 강사 판 폴더를 --from으로 생성기 completed를 불러, 새 폴더에서 키 없이 같은 결과인지(fresh_check).
+- 가이드(새 틀): 6-3 가이드 · 추가 단계 가이드의 명령 창에 실은 결과(session6_lab_guides.SHOWN['skill'])가 실제 출력인가 — 받은 ZIP을 풀고 강사 판을
+  가이드 단계 차례대로 넣어 같은 명령을 돌린다(guide_skill). 결과 줄은 글자 그대로, 「…」만인 줄은 줄인 자리, 줄 안의 「…」는 그 자리만 아무 글이다
+  (Codex가 지은 스킬 · 도구 이름이나 LLM에 따라 다른 값). 블록마다 줄 하나씩 일부러 바꾼 판도 넣어 모두 잡는지 본다. 돌린 출력은 <out>/가이드_출력.json.
+  --guide-only면 이것만 돈다.
 결과: <out>/결과.json. 띄운 랩 DB 컨테이너는 끝에 지운다.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -28,6 +32,8 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import build_session6_projects as B      # noqa: E402
 import build_session5_projects as B5     # noqa: E402
+import data_session6 as D6               # noqa: E402
+import session6_lab_guides as GD         # noqa: E402
 
 KEY = 'sk-session6test-0123456789abcdef'
 MODEL = 'coding'
@@ -134,17 +140,120 @@ def env(folder, port):
     B.write(Path(folder) / '.env', f'OPENAI_BASE_URL=http://127.0.0.1:{port}/v1\nLLM_API_KEY={KEY}\nLLM_MODEL={MODEL}\n')
 
 
-def trials(built, out):
+# ───────────── 가이드 명령 창 대조(6 · 8회차 시험이 같이 쓴다) ─────────────
+def line_ok(want, got):
+    """가이드 한 줄과 실제 한 줄 — 「…」가 없으면 글자 그대로, 있으면 「…」 자리만 아무 글(Codex가 지은 이름 · LLM에 따라 다른 값)이고 나머지는 그대로."""
+    return got == want if '…' not in want else re.fullmatch('.*'.join(map(re.escape, want.split('…'))), got) is not None
+
+
+def shown_in(shown, text):
+    """가이드 명령 창의 결과가 실제 출력에 그 차례로 있는가 → 찾지 못한 가이드 줄(다 찾으면 None). 「…」만인 줄은 줄인 자리(몇 줄이든)."""
+    lines, i = text.splitlines(), 0
+    for want in shown.split('\n'):
+        if want == '…':
+            continue
+        while i < len(lines) and not line_ok(want, lines[i]):
+            i += 1
+        if i == len(lines):
+            return want
+        i += 1
+    return None
+
+
+def altered(shown):
+    """일부러 틀린 판들 — 「…」 아닌 줄마다 하나씩: 숫자가 든 줄은 마지막 수에 1을 더하고, 숫자가 없는 줄은 셋째 자리에 글자 하나를 끼운다.
+    줄 하나만 틀려도 대조가 잡아야 그 줄을 잰 것이다(같은 줄이 출력 뒤에 또 있어 못 잡으면 그 줄은 재지 못한 것)."""
+    lines, out = shown.split('\n'), []
+    for k, line in enumerate(lines):
+        if line == '…':
+            continue
+        numbers = list(re.finditer(r'\d+', line))
+        bad = (line[:numbers[-1].start()] + str(int(numbers[-1].group()) + 1) + line[numbers[-1].end():]) if numbers else line[:2] + '★' + line[2:]
+        out.append('\n'.join(lines[:k] + [bad] + lines[k + 1:]))
+    return out
+
+
+def guide_check(c, label, shown, text):
+    """명령 창 한 블록 — 실제 출력에 그 차례로 있고, 줄 하나씩 일부러 바꾼 판은 모두 잡는가."""
+    missing = shown_in(shown, text)
+    loose = [v for v in altered(shown) if shown_in(v, text) is None]
+    return c(f'가이드 {label} 명령 창 — 실제 출력에 그 차례로 있음 · 줄마다 일부러 바꾼 판은 잡음', missing is None and not loose,
+             f'찾지 못한 줄 「{missing}」 — 실제 출력 끝: {text[-700:]}' if missing else f'일부러 바꾼 판을 잡지 못함: {loose[:1]}')
+
+
+def guide_walk_end(c, key, shown, outputs, out):
+    """돌린 출력을 남기고, 가이드에 실은 블록(shown)과 돌린 블록이 같은 이름인지 본다 — 가이드에 실었는데 시험이 돌리지 않은 블록이 없어야 한다."""
+    path = out / '가이드_출력.json'
+    kept = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+    path.write_text(json.dumps(kept | {key: outputs}, ensure_ascii=False, indent=1), encoding='utf-8')
+    c(f'가이드 {key} — 명령 창 블록 이름 = 이 시험이 돌린 명령', set(shown) == set(outputs), (sorted(shown), sorted(outputs)))
+
+
+def guide_skill(c, built, out, port):
+    """6-3 가이드와 그 추가 단계 가이드의 명령 창 결과(GD.SHOWN['skill'])를 실제 출력과 견준다 — 받은 ZIP을 풀고 강사 판을 단계 차례대로 넣는다.
+    3단계 경보 스킬로 옮김(점검 일은 아직) → 6단계 답안지 · 점검 스킬 → 11단계 추가 단계 자료와 실전반 강사 판."""
+    name = B.LABS['skill']['name']
+    where = out / 'guide-skill'
+    with zipfile.ZipFile(Path(built) / f'{name}.zip') as z:
+        z.extractall(where)
+    lab = where / name
+    shown, outputs = GD.SHOWN['skill'], {}
+
+    def run(key, *args):
+        code, text = B5.run_lab(lab, *args)
+        outputs[key] = text
+        if key in shown:
+            guide_check(c, f'6-3 {key} ({" ".join(args[:3])})', shown[key], text)
+        return code
+
+    def put(files):
+        for p in B.student_paths(lab):
+            p.unlink()
+        for rel, text in files.items():
+            B.write(lab / rel, text)
+
+    ref = B.skill_reference('통합반')
+    try:
+        env(lab, port)
+        run('01', 'load')
+        put({rel: text for rel, text in ref.items() if 'inspection-followup' not in rel} | {'app/features/' + D6.INSPECTION_EXPECTED_FILE: D6.INSPECTION_EXPECTED_BLANK})
+        run('03', 'agent', 'all', '--no-open')
+        put(ref)
+        run('06', 'inspect', 'HYD-01', '--no-open')
+        run('07', 'inspect', 'HYD-01', '--no-open')
+        run('08', 'inspect', 'HYD-03', '--no-open')
+        run('09', 'inspect', 'HYD-03', '--agent', 'maintenance_team', '--no-open')
+        run('10', 'inspect', 'HYD-01', '--no-open')
+        with zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')) as z:
+            z.extractall(where)
+        put(B.skill_reference('실전반'))
+        run('11', 'inspect', 'HYD-01', '--no-open')
+    finally:
+        B5.remove_lab_db(lab)
+        (lab / '.env').unlink(missing_ok=True)
+    guide_walk_end(c, 'skill', shown, outputs, out)
+
+
+def trials(built, out, guide_only=False):
     c = Checks()
     relay = Relay()
     threading.Thread(target=relay.serve_forever, daemon=True).start()
     port = relay.server_address[1]
+    if guide_only:
+        try:
+            print('가이드')
+            guide_skill(c, built, out, port)
+        finally:
+            relay.shutdown()
+        return c
     name = B.LABS['skill']['name']
     student = out / 'student' / name
     with zipfile.ZipFile(Path(built) / f'{name}.zip') as z:
         z.extractall(out / 'student')
     ref = out / 'ref' / name
     try:
+        print('가이드')
+        guide_skill(c, built, out, port)
         print('시작본')
         code, text = B5.run_lab(student, 'tools')
         names = [s['function']['name'] for s in json.loads((student / 'output/tools.json').read_text(encoding='utf-8'))]
@@ -279,11 +388,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--built', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--guide-only', action='store_true', help='가이드 명령 창 대조만 돈다')
     args = parser.parse_args()
     if args.out.exists():
         raise SystemExit(f'{args.out}가 이미 있습니다.')
     args.out.mkdir(parents=True)
-    c = trials(args.built.resolve(), args.out.resolve())
+    c = trials(args.built.resolve(), args.out.resolve(), args.guide_only)
     failed = [x for x in c.items if not x['ok']]
     (args.out / '결과.json').write_text(json.dumps({'built': str(args.built), 'failed': len(failed), 'items': c.items}, ensure_ascii=False, indent=1),
                                        encoding='utf-8')

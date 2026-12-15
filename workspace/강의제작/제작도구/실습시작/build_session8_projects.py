@@ -21,7 +21,8 @@
   강사 답안지는 data_session8.REQUEST_ANSWER(원문 줄 번호는 기록의 글에서 찾는다). 학생 폴더에는 들어가지 않는다(코딩랩 물음 5).
 - 실전반 덧붙임 ZIP <랩>_실전반덧붙임.zip: 두 랩 모두 정비 표준 작업 표(data/notes/standard_work.csv — 새 파일), approval은 정비 시스템에 2호기 수시 점검 기록
   (maintenance-system/inspections/HYD-02_2026-11-12.md — data_session8.ADDON_RECORDS, 설비를 세우지 않는 일이 있어 승인할 사람이 둘로 갈린다).
-- 가이드는 session8_lab_guides가 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도), 실전반 덧붙임 가이드 <랩>_실전반덧붙임_guide.html(덧붙임 ZIP 안과 옆).
+- 가이드는 session8_lab_guides가 학생 가이드 새 틀(lab_guide)로 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도, 8-3 · 8-6), 추가 단계 가이드
+  <랩>_실전반덧붙임_guide.html(덧붙임 ZIP 안과 옆). 목록 항목에는 가이드의 단계 이름(guide_steps)을 실어 verify_packages가 가이드와 견준다.
 - 완성본(--completed)은 녹화 뒤에 짓는다(코딩랩 「완성본」) — 이 생성기에는 아직 없다.
 """
 from pathlib import Path
@@ -307,7 +308,7 @@ def validate(folder, key, course):
     if leaked:
         raise ValueError(f'학생 폴더에 강사 답이 그대로 들어 있습니다: {leaked}')
     return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder,
-                 **({'siblings': list(siblings)} if siblings else {}))
+                 guide_steps=[s['name'] for s in GD.guide(key, folder)[0]], **({'siblings': list(siblings)} if siblings else {}))
 
 
 def answer_files(key):
@@ -323,9 +324,9 @@ def write_guide(key, folder):
     lab = LABS[key]
     if (GD.TASK_3, GD.TASK_2) != (TASK_3, TASK_2):
         raise ValueError('session8_lab_guides의 맡길 일 글(TASK_3 · TASK_2)이 이 생성기의 것과 다릅니다.')
-    steps, text = GD.guide(key, folder, lab['title'])
+    steps, text = GD.guide(key, folder)
     bad = GD.checks(text, steps, lab['commands'])
-    addon_steps, start, addon_text = GD.addon_guide(key, folder, lab['title'])
+    addon_steps, start, addon_text = GD.addon_guide(key, folder)
     bad += GD.checks(addon_text, addon_steps, lab['commands'], start)
     if bad:
         raise ValueError(f'{folder.name} 가이드:\n- ' + '\n- '.join(bad))

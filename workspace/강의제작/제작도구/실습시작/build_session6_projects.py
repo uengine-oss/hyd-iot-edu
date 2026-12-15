@@ -1,6 +1,7 @@
 """6회차 VS Code 랩 둘을 짓는다 — 5회차에 만든 에이전트(5회차 VS Code 2 강사 마지막 판)를 받아, 일하는 방법은 스킬로(VS Code 1), 회사 시스템에 닿는 도구는
 MCP 서버로(VS Code 2) 꺼내 쓰게 키운다. 실습 흐름은 구성/통합반/06회차/실습흐름.md(사용자 확정 12-10 — 부탁 글의 정본), 짜임은 작업 폴더 설계.md 4절.
-가이드는 session6_lab_guides가 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도), 실전반 덧붙임 가이드 <랩>_실전반덧붙임_guide.html(덧붙임 ZIP 안과 옆).
+가이드는 session6_lab_guides가 학생 가이드 새 틀(lab_guide)로 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도, 6-3 · 6-6), 추가 단계 가이드
+<랩>_실전반덧붙임_guide.html(덧붙임 ZIP 안과 옆). 목록 항목에는 가이드의 단계 이름(guide_steps)을 실어 verify_packages가 가이드와 견준다.
 
     python build_session6_projects.py <skill|mcp> --dest 작업/<작업 폴더>/<새 폴더> [--completed [--from <랩 폴더>] [--key-file <파일>]]
     python build_session6_projects.py <skill|mcp> --apply [--completed …]     (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
@@ -351,7 +352,7 @@ def validate(folder, key, course):
     if problems:
         raise ValueError(problems)
     return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder,
-                 **({'siblings': list(siblings)} if siblings else {}))
+                 guide_steps=[s['name'] for s in GD.guide(key, folder)[0]], **({'siblings': list(siblings)} if siblings else {}))
 
 
 REQUESTS_PORT = 8765        # 정비 요청 서버가 기다리는 자리(maintenance-system/request_server.py — 학생 ZIP과 같은 값)
@@ -590,9 +591,9 @@ def fresh_check(archive, work, name, runs, request_server=False):
 def write_guide(key, folder):
     """랩 가이드를 랩 폴더 옆에 쓰고(실습 ZIP에도 든다) 단계 · 명령 · 정답 보기를 본다. 덧붙임 가이드 글을 돌려준다(write_addon이 담는다)."""
     lab = LABS[key]
-    steps, text = GD.guide(key, folder, lab['title'])
+    steps, text = GD.guide(key, folder)
     bad = GD.checks(text, steps, lab['commands'])
-    addon_steps, start, addon_text = GD.addon_guide(key, folder, lab['title'])
+    addon_steps, start, addon_text = GD.addon_guide(key, folder)
     bad += GD.checks(addon_text, addon_steps, lab['commands'], start)
     if bad:
         raise ValueError(f'{folder.name} 가이드:\n- ' + '\n- '.join(bad))

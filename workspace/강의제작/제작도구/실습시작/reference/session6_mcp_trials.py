@@ -10,6 +10,9 @@
   목록에서 빠지고 모델에게 쓸 수 없는 서버로 알려지며 실행 기록에 남는지, 정비팀 에이전트가 설정 한 줄로 같은 서버를 쓰는지, 정비 요청 서버가 꺼져 있으면
   닿지 못한 서버로 알리고 나머지로 도는지.
 - 완성본: 강사 판 폴더를 --from으로 생성기 completed를 불러, 정비 시스템까지 담기고 새 폴더에서 키 없이 같은 결과인지(fresh_check).
+- 가이드(새 틀): 6-6 가이드 · 추가 단계 가이드의 명령 창 결과(session6_lab_guides.SHOWN['mcp'])가 실제 출력인가 — 받은 ZIP을 풀고 강사 판을 가이드 단계
+  차례대로 넣어 같은 명령을 돌린다(guide_mcp — 대조하는 법은 session6_skill_trials.guide_check). 정비 요청 서버는 첫 줄(터미널에 뜨는 안내)까지 견준다.
+  --guide-only면 이것만 돈다.
 결과: <out>/결과.json. 띄운 랩 DB 컨테이너와 정비 요청 서버는 끝에 끈다.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,7 +32,8 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import build_session6_projects as B      # noqa: E402
 import build_session5_projects as B5     # noqa: E402
-from session6_skill_trials import Checks, KEY, MODEL, env, first_tool, trace     # noqa: E402
+import session6_lab_guides as GD         # noqa: E402
+from session6_skill_trials import Checks, KEY, MODEL, env, first_tool, guide_check, guide_walk_end, trace     # noqa: E402
 
 
 class Relay(ThreadingHTTPServer):
@@ -112,11 +116,98 @@ def tool_runs(t):
     return [r for s in t['steps'] for r in s.get('tool_runs', [])]
 
 
-def trials(built, out):
+def serve(system):
+    """정비 요청 서버를 띄우고 그 터미널 첫 줄(학생이 보는 안내)을 읽는다 → (서버, 첫 줄). 끌 때는 서버.__exit__."""
+    server = B.RequestServer(system).__enter__()
+    return server, server.proc.stdout.readline().decode('utf-8', 'replace').rstrip('\r\n')
+
+
+def guide_mcp(c, built, out, port):
+    """6-6 가이드와 그 추가 단계 가이드의 명령 창 결과(GD.SHOWN['mcp'])를 실제 출력과 견준다 — 받은 ZIP을 풀고 강사 판을 단계 차례대로 넣는다:
+    3단계 서버(강사 판) → 4단계 내 에이전트에 점검 기록 서버 → 5단계 점검 스킬 → 7단계 정비팀 에이전트 설정 → 8단계 정비 요청 서버 · 설정 → 9단계 답안지 ·
+    점검 스킬(정비 요청 걸음) → 11단계 실전반 강사 판(그래프 도구를 지식 그래프 서버로)."""
+    name = B.LABS['mcp']['name']
+    where = out / 'guide-mcp'
+    with zipfile.ZipFile(Path(built) / f'{name}.zip') as z:
+        z.extractall(where)
+    lab, system = where / name, where / B.SYSTEM
+    shown, outputs = GD.SHOWN['mcp'], {}
+
+    def run(key, *args):
+        code, text = B5.run_lab(lab, *args)
+        outputs[key] = text
+        if key in shown:
+            guide_check(c, f'6-6 {key} ({" ".join(args[:2])})', shown[key], text)
+        return code
+
+    def line(key, text):
+        outputs[key] = text
+        if key in shown:
+            guide_check(c, f'6-6 {key} (정비 요청 서버)', shown[key], text)
+
+    ref = B.mcp_reference('통합반')
+    settings = 'app/features/agent.json'
+    server = None
+    try:
+        env(lab, port)
+        run('01a', 'load')
+        run('01b', 'tools')
+        B.write(lab / B.SERVER_FILE, ref[B.SERVER_FILE])
+        run('03a', 'server-tools', B.SERVER_FILE)
+        run('03b', 'call', B.SERVER_FILE, 'find_inspections', f'asset={GD.OUTSIDE(name)}')
+        B.write(lab / settings, B.settings_with((lab / settings).read_text(encoding='utf-8'), {'inspection-records': B.SERVERS_MINE['inspection-records']}))
+        run('04', 'tools')
+        for rel, text in ref.items():
+            if rel.startswith(f'{B.SKILLS}/inspection-followup/'):
+                B.write(lab / rel, text)
+        run('05', 'ask', GD.TASK_1, '--no-open')
+        run('06', 'ask', GD.TASK_1, '--without-server', 'inspection-records', '--no-open')
+        B.write(lab / B.TEAM_DIR / 'agent.json', ref[B.TEAM_DIR + '/agent.json'])
+        run('07', 'ask', GD.TASK_TEAM, '--agent', 'maintenance_team', '--no-open')
+        server, first = serve(system)
+        line('08a', first)
+        run('08b', 'server-tools', GD.REQUESTS_URL)
+        B.write(lab / settings, ref[settings])
+        run('08c', 'tools')
+        for rel, text in ref.items():
+            B.write(lab / rel, text)
+        run('09', 'ask', GD.TASK_1, '--no-open')
+        server.__exit__(None, None, None)
+        server, first = serve(system)                 # 추가 단계 첫머리 — 앞 단계 끝에서 끈 서버를 다시 띄운다
+        line('11a', first)
+        for p in B.student_paths(lab):
+            p.unlink()
+        for rel, text in B.mcp_reference('실전반').items():
+            B.write(lab / rel, text)
+        run('11b', 'agent', '1', '--no-open')
+        run('11c', 'tools')
+        run('12', 'ask', GD.TASK_GRAPH, '--agent', 'maintenance_team', '--no-open')
+    finally:
+        if server:
+            server.__exit__(None, None, None)
+        B5.remove_lab_db(lab)
+        (lab / '.env').unlink(missing_ok=True)
+    guide_walk_end(c, 'mcp', shown, outputs, out)
+
+
+def trials(built, out, guide_only=False):
     c = Checks()
     relay = Relay()
     threading.Thread(target=relay.serve_forever, daemon=True).start()
     port = relay.server_address[1]
+    if guide_only:
+        try:
+            print('가이드')
+            guide_mcp(c, built, out, port)
+        finally:
+            relay.shutdown()
+        return c
+    print('가이드')
+    try:
+        guide_mcp(c, built, out, port)
+    except BaseException:
+        relay.shutdown()
+        raise
     name = B.LABS['mcp']['name']
     with zipfile.ZipFile(Path(built) / f'{name}.zip') as z:
         z.extractall(out / 'student')
@@ -259,11 +350,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--built', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--guide-only', action='store_true', help='가이드 명령 창 대조만 돈다')
     args = parser.parse_args()
     if args.out.exists():
         raise SystemExit(f'{args.out}가 이미 있습니다.')
     args.out.mkdir(parents=True)
-    c = trials(args.built.resolve(), args.out.resolve())
+    c = trials(args.built.resolve(), args.out.resolve(), args.guide_only)
     failed = [x for x in c.items if not x['ok']]
     (args.out / '결과.json').write_text(json.dumps({'built': str(args.built), 'failed': len(failed), 'items': c.items}, ensure_ascii=False, indent=1),
                                        encoding='utf-8')

@@ -10,7 +10,10 @@ mode='mistake'면 일부러 틀린 초안(이미 걸린 일 · 기록에 없는 
 담당은 비우고, 표의 정비 시간 · 부품은 채운다). 고칠 때는 점검 스킬과 검토 스킬을 함께 펼쳐 본다(리허설 ④ 12-12에서 실제 작성자가 그랬다 — 결과는 점검 스킬의 형식이다).
 검토자는 기록에 없는 담당과 점검 때 하는 일을 짚는다.
 정비 요청 서버는 시험 사본에서만 빈 포트로 옮겨 띄우고(학생 ZIP은 8765 그대로) 끝에 끈 뒤 그 포트가 닫혔는지 본다.
-결과: <out>/결과.json. 띄운 정비 요청 서버 · 가짜 중계는 끝에 끈다. 랩 DB는 쓰지 않는다(이 시험의 일은 그래프를 읽지 않는다).
+가이드(새 틀): 8-3 · 8-6 가이드와 그 추가 단계 가이드의 명령 창 결과(session8_lab_guides.SHOWN)가 실제 출력인가 — 받은 ZIP을 풀고 강사 판을 가이드 단계
+차례대로 넣어 같은 명령을 돌린다(guide_approval · guide_review, 대조하는 법은 session6_skill_trials.guide_check). 견주기 전에 시험 자리 포트를 학생 ZIP의 8765로 되돌려 읽는다.
+가이드의 첫 단계가 그래프를 올리므로 이 대조에서만 랩 DB를 띄우고 끝에 지운다. --guide-only면 이것만 돈다.
+결과: <out>/결과.json · 가이드_출력.json. 띄운 정비 요청 서버 · 가짜 중계는 끝에 끈다. 랩 DB는 가이드 대조에서만 쓴다(나머지 일은 그래프를 읽지 않는다).
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -34,7 +37,8 @@ import build_session5_projects as B5     # noqa: E402
 import build_session6_projects as S6     # noqa: E402
 import build_session8_projects as B      # noqa: E402
 import data_session8 as D                # noqa: E402
-from session6_skill_trials import Checks, KEY, MODEL, trace     # noqa: E402
+import session8_lab_guides as GD         # noqa: E402
+from session6_skill_trials import Checks, KEY, MODEL, guide_check, guide_walk_end, trace     # noqa: E402
 
 KEY2, MODEL2 = 'sk-session8test-fedcba9876543210', 'other-model'      # 「.env만 바꿔 도는지」 — 다른 주소 · 키 · 모델 이름
 SYSTEM = B.SYSTEM
@@ -245,8 +249,9 @@ def patch_port(folder):
 class Server:
     """정비 시스템의 정비 요청 서버(8회차 판)를 시험 자리(PORT)에 띄운다 — 그 자리가 이미 열려 있으면 멈춘다. 뜬 서버가 8회차 판인지 본다."""
 
-    def __init__(self, system):
-        self.system, self.proc = Path(system), None
+    def __init__(self, system, catch=False):
+        """catch면 서버 터미널의 첫 줄(학생이 보는 안내)을 self.first에 읽어 둔다(가이드 대조) — 그 뒤 출력은 읽지 않는다."""
+        self.system, self.proc, self.catch, self.first = Path(system), None, catch, ''
 
     def __enter__(self):
         import time
@@ -254,7 +259,10 @@ class Server:
         with socket.socket() as s:
             if s.connect_ex(('127.0.0.1', PORT)) == 0:
                 raise SystemExit(f'127.0.0.1:{PORT}가 이미 열려 있습니다 — 그 서버가 끝난 뒤 시험합니다.')
-        self.proc = subprocess.Popen([sys.executable, '-X', 'utf8', 'request_server.py'], cwd=self.system, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.proc = subprocess.Popen([sys.executable, '-X', 'utf8', 'request_server.py'], cwd=self.system,
+                                     stdout=subprocess.PIPE if self.catch else subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if self.catch:
+            self.first = self.proc.stdout.readline().decode('utf-8', 'replace').rstrip('\r\n')
         for _ in range(100):
             with socket.socket() as s:
                 if s.connect_ex(('127.0.0.1', PORT)) == 0:
@@ -765,11 +773,105 @@ def grading_trials(c, built, out):
       and not P.alike(a, a | {'task': '전환 밸브 솔레노이드 코일 교체', 'source': 'HYD-03_2026-11-12.md:19'}), '')
 
 
+# ───────────── 가이드 명령 창 대조(새 틀) ─────────────
+class Walk:
+    """가이드 한 쪽의 명령을 단계 차례대로 돌려 블록마다 GD.SHOWN[key]와 견준다. 시험 자리 포트는 학생 ZIP의 8765로 되돌려 읽는다."""
+
+    def __init__(self, c, key, lab):
+        self.c, self.key, self.lab, self.shown, self.outputs = c, key, lab, GD.SHOWN[key], {}
+
+    def put(self, block, text, label):
+        text = text.replace(f'127.0.0.1:{PORT}', '127.0.0.1:8765')
+        self.outputs[block] = text
+        if block in self.shown:
+            guide_check(self.c, f'{GD.NO[self.key]} {block} ({label})', self.shown[block], text)
+
+    def run(self, block, *args):
+        code, text = lab(self.lab, *args)
+        self.put(block, text, ' '.join(args[:2]))
+        return code
+
+
+def guide_approval(c, built, out, relay, port):
+    """8-3 가이드와 그 추가 단계 가이드 — 5단계 등록 도구 허용 · 사람 승인 설정 · 지시 → 6단계 점검 스킬 초안 걸음 · 답안지 → 7단계 3호기를 맡김(초안 둘) →
+    8단계 승인 · 고쳐서 승인(질소 보충의 빈 담당) · 반려(반려할 초안을 만들려고 가짜 작성자가 커플링 탄성체 교체를 잘못 올린 실행을 한 번 더) → 9단계 다시 맡김 →
+    11단계 추가 단계 자료 · 실전반 강사 판."""
+    name = B.LABS['approval']['name']
+    student = unpack(built, name, out / 'guide-approval')
+    w = Walk(c, 'approval', student)
+    ref = B.approval_reference('통합반')
+    env(student, port)
+    try:
+        with Server(student.parent / SYSTEM, catch=True) as server:
+            w.put('01a', server.first, '정비 요청 서버')
+            w.run('01b', 'load')
+            w.run('01c', 'tools')
+            for rel in (B.SETTINGS, 'app/features/instructions.md'):
+                B.write(student / rel, ref[rel])
+            patch_port(student)
+            w.run('05', 'tools')
+            apply(student, ref)
+            w.run('07a', 'ask', B.TASK_3)
+            w.run('07b', 'pending')
+            w.run('08a', 'approve', '1', '--by', '이민정')
+            w.run('08b', 'edit', '2', 'assignee=최현우', '--by', '이민정')
+            relay.mode = 'mistake'
+            lab(student, 'ask', B.TASK_3)
+            relay.mode = 'good'
+            w.run('08c', 'reject', '3', '--reason', '부품이 들어오면 정하는 조건부 일이라 아직 걸지 않음', '--by', '이민정')
+            w.run('08d', 'call', f'http://127.0.0.1:{PORT}/mcp', 'list_requests', 'asset=HYD-03')
+            w.run('09', 'ask', B.TASK_3)
+            for rel, text in B.addon_files(student, 'approval').items():
+                B.write(student / rel, text)
+            apply(student, B.approval_reference('실전반'))
+            w.run('11a', 'ask', B.TASK_2)
+            w.run('11b', 'pending')
+            filt = next(n for n in range(1, 20) if (pending(student, n) or {}).get('status') == '대기' and pending(student, n)['approver'] == '설비보전팀장')
+            w.run('11c', 'approve', str(filt), '--by', '정우진', '--as', '설비보전팀장')
+    finally:
+        B5.remove_lab_db(student)
+        (student / '.env').unlink(missing_ok=True)
+    guide_walk_end(c, 'approval', w.shown, w.outputs, out)
+
+
+def guide_review(c, built, out, relay, port):
+    """8-6 가이드와 그 추가 단계 가이드 — 2단계 답안지(설비 셋 · 맡길 글) → 3단계 채점 → 5 · 6단계 검사 스크립트 · 검토자 → 7단계 잇기 · 3호기 →
+    8 · 9단계 다시 채점 → 11단계 추가 단계 자료 · 실전반 강사 판."""
+    name = B.LABS['review']['name']
+    student = unpack(built, name, out / 'guide-review')
+    w = Walk(c, 'review', student)
+    ref = B.review_reference('통합반')
+    env(student, port)
+    try:
+        with Server(student.parent / SYSTEM, catch=True) as server:
+            w.put('01a', server.first, '정비 요청 서버')
+            w.run('01b', 'load')
+            w.run('01c', 'tools')
+            B.write(student / B.EXPECTED, ref[B.EXPECTED])
+            w.run('03', 'eval')
+            apply(student, {rel: text for rel, text in ref.items() if rel != B.SETTINGS} | {B.SETTINGS: (student / B.SETTINGS).read_text(encoding='utf-8')})
+            w.run('06', 'tools', '--agent', 'reviewer')
+            apply(student, ref)
+            w.run('07a', 'ask', B.TASK_3)
+            w.run('07b', 'pending')
+            w.run('08', 'eval')
+            w.run('09', 'eval')
+            for rel, text in B.addon_files(student, 'review').items():
+                B.write(student / rel, text)
+            apply(student, B.review_reference('실전반'))
+            w.run('11', 'eval', '--repeats', '1')
+    finally:
+        B5.remove_lab_db(student)
+        (student / '.env').unlink(missing_ok=True)
+    guide_walk_end(c, 'review', w.shown, w.outputs, out)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--approval', type=Path, required=True)
     parser.add_argument('--review', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--guide-only', action='store_true', help='가이드 명령 창 대조만 돈다')
     args = parser.parse_args()
     if args.out.exists():
         raise SystemExit(f'{args.out}가 이미 있습니다.')
@@ -784,9 +886,13 @@ def main():
     relay = Relay()
     threading.Thread(target=relay.serve_forever, daemon=True).start()
     try:
-        grading_trials(c, args.review.resolve(), out)
-        approval_trials(c, args.approval.resolve(), out, relay, relay.server_address[1])
-        review_trials(c, args.review.resolve(), out, relay, relay.server_address[1])
+        print('가이드')
+        guide_approval(c, args.approval.resolve(), out, relay, relay.server_address[1])
+        guide_review(c, args.review.resolve(), out, relay, relay.server_address[1])
+        if not args.guide_only:
+            grading_trials(c, args.review.resolve(), out)
+            approval_trials(c, args.approval.resolve(), out, relay, relay.server_address[1])
+            review_trials(c, args.review.resolve(), out, relay, relay.server_address[1])
     finally:
         relay.shutdown()
         for env_file in out.rglob('.env'):

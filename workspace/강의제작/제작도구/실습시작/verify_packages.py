@@ -291,6 +291,13 @@ def student_zips(args):
     paths=[Path(a).resolve() for a in args]
     return [p if p.suffix=='.zip' else p.parent/(p.name+'.zip') for p in paths]
 
+def beside_folders(zpath,folder):
+    """ZIP 맨 위에서 랩 폴더 말고 ZIP 옆(디스크)에도 있는 폴더 이름들 — 정비 시스템 폴더처럼 랩 폴더 옆에 함께 담은 폴더(lab_package.pack siblings)."""
+    with zipfile.ZipFile(zpath) as z:
+        tops={n.split('/',1)[0] for n in z.namelist() if '/' in n}
+    return tuple(sorted(n for n in tops if n!=folder.name and (zpath.parent/n).is_dir()))
+
+
 def main(argv):
     items = json.loads((HERE/'package-index.json').read_text(encoding='utf-8'))['labs']
     if argv:
@@ -318,7 +325,9 @@ def main(argv):
             errors,notes=[f'{label}: ZIP 또는 랩 폴더 없음'],[]
         else:
             listed=next((i for i in json.loads((HERE/'package-index.json').read_text(encoding='utf-8'))['labs'] if (ROOT/i['path']).resolve()==zpath.resolve()),{})
-            errors,notes=check_zip(zpath,folder,siblings=tuple(listed.get('siblings',())))
+            # 목록에 없는 ZIP(작업 폴더의 시험 빌드)은 ZIP 맨 위의 다른 폴더 가운데 ZIP 옆에도 있는 폴더를 옆 폴더로 본다 — 그 폴더와 바이트로 견주므로 느슨해지지 않는다
+            siblings=tuple(listed['siblings']) if 'siblings' in listed else (() if listed else beside_folders(zpath,folder))
+            errors,notes=check_zip(zpath,folder,siblings=siblings)
         failed+=bool(errors)
         print(f'{"실패" if errors else "통과"}({len(errors)})  {label}'+(f'  [{"; ".join(notes)}]' if notes else ''))
         for e in errors:print('    오류:',e)

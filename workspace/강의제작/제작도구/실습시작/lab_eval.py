@@ -260,7 +260,7 @@ class Eval:
             ok = sum(r['matched'] for r in v['runs'])
             A.say(f'  {t}: {len(v["runs"])}번 가운데 {ok}번 맞음 · 평균 {avg(r["seconds"] for r in v["runs"])}초 · LLM 평균 {avg(r["model_calls"] for r in v["runs"])}번')
         if answers == 'kept':
-            A.say('  키 없이 다시 보인 채점이라 회차마다 같은 답 기록이 나옵니다 — 회차 사이의 차이는 녹화 때의 채점 기록에서 봅니다.')
+            A.say('  키 없이 다시 보인 채점이라 실행마다 같은 답 기록이 나옵니다 — 실행 사이의 차이는 영상 속 채점 결과에서 봅니다.')
         A.say(f'채점 화면: {PAGE} · 기록: {FOLDER}/{tag}.json')
         return 0
 
@@ -332,17 +332,17 @@ def write_page():
     ink, bg = TONE['info']
     lead = (f'<div class="lead" style="color:{ink};background:{bg}">채점 {len(done)}번 — 같은 과제 · 같은 횟수로 나란히 견줘요'
             '<p>한 번이 맞음이려면 나와야 할 초안이 다 있고, 대 본 칸이 답안지와 같고, 나오지 않아야 할 초안이 없어야 해요. 채점은 초안까지만 보고 아무것도 등록하지 않아요.</p>'
-            + ('<p>키 없이 다시 보인 채점은 회차마다 같은 답 기록이 나와, 회차 사이의 차이를 재지 못해요.</p>' if kept else '') + '</div>')
+            + ('<p>키 없이 다시 보인 채점은 실행마다 같은 답 기록이 나와, 실행 사이의 차이를 재지 못해요.</p>' if kept else '') + '</div>')
     css = ('td.slot{font-weight:700;white-space:nowrap} .meta{color:var(--ink2);font-size:14.5px} .note{color:var(--muted);font-size:14.5px}'
            '.problem{background:var(--bad-soft);color:var(--bad);border-radius:var(--radius-s);padding:6px 10px;margin:4px 0;font-weight:600;font-size:14.5px}'
-           '.label{font-size:14.5px;font-weight:700;color:var(--ink2);margin:8px 0 2px} .draft{font:13.5px/1.6 var(--mono);color:var(--ink2);margin:2px 0}'
+           '.label{font-size:14.5px;font-weight:700;color:var(--ink2);margin:8px 0 2px} .draft{font-size:14.5px;line-height:1.6;color:var(--ink2);margin:2px 0}'
            '.pair{font-family:var(--font);color:var(--ok);font-weight:650}'
            '.run{border-left:3px solid var(--accent-soft);padding-left:14px;margin:10px 0} details{margin:10px 0} summary{cursor:pointer;font-weight:650}'
            '.grid{overflow:auto}')
     page = ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD + f'<title>채점 결과</title><style>{CSS}{css}</style></head><body><main>'
             f'<h1>채점 결과</h1><p class="sub">{e_(datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"))} · {FOLDER}/</p>{lead}'
             f'<h2>과제마다 맞은 수</h2><div class="grid"><table><thead>{head}</thead><tbody>{body}</tbody></table></div>'
-            f'<h2>회차마다 — 어디서 틀렸나</h2>{details}</main></body></html>')
+            f'<h2>실행마다 — 어디서 틀렸나</h2>{details}</main></body></html>')
     p = A.ROOT / PAGE
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(page, encoding='utf-8', newline='\n')
