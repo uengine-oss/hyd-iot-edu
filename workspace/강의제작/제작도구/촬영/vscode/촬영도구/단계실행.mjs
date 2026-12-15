@@ -829,7 +829,18 @@ export function 가이드읽기(html) {
   }
   out.push(sec);
  }
- if (!out.length) throw Error('가이드에 절(<section id="sN">)이 없음 (촬영도구/단계실행.mjs 가이드읽기)');
+ // 새 틀(제작도구/가이드/가이드틀.py — 학생 가이드 새 모양, 3회차 코딩 랩부터 실습시작/lab_guide.py가 그린다): 절은 <section class="step" id="sN">, 제목은 <h2>의 번호 뒤 글,
+ // 명령은 오른쪽 명령 창(<div class="term">의 복사 칸), Codex 글은 정답 보기(<details class="answer">) 안의 복사 칸이다. 「뭐부터 해야 할까?」 목록과 글 묶음 앞 안내 문단은 없다.
+ for (const m of html.matchAll(/<section class="step" id="s(\d+)">([\s\S]*?)<\/section>/g)) {
+  const body = m[2], no = String(m[1]).padStart(2, '0'), h2 = /<h2>([\s\S]*?)<\/h2>/.exec(body);
+  const sec = {no, title: h2 ? 글만(h2[1]).replace(/^\d+\s*/, '') : '', todo: [], blocks: []};
+  const pre = h => [...h.matchAll(/<div class="copy[^"]*">(?:<span class="nm">[^<]*<\/span>)?<pre>([\s\S]*?)<\/pre>/g)].map(x => unesc(x[1]).trim());
+  [...body.matchAll(/<div class="term"><div class="copy[^"]*"><pre>([\s\S]*?)<\/pre>/g)].forEach((x, i) => sec.blocks.push({kind: '명령', key: no + '-' + (i + 1), text: unesc(x[1]).trim(), before: ''}));
+  const answer = /<details class="answer">([\s\S]*?)<\/details>/.exec(body);
+  if (answer) pre(answer[1]).forEach((text, i) => sec.blocks.push({kind: '부탁', key: no + '-' + (i + 1), text, before: ''}));
+  out.push(sec);
+ }
+ if (!out.length) throw Error('가이드에 절(<section id="sN"> · 새 틀 <section class="step" id="sN">)이 없음 (촬영도구/단계실행.mjs 가이드읽기)');
  return out;
 }
 
