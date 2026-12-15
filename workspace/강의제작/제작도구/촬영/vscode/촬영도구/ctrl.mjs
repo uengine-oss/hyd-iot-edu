@@ -5,6 +5,7 @@
 //   큐 글은 큐 파일(opts.cues 폴더 — 기본 촬영/vscode/의 *_큐.json)에서 id로 읽는다(없거나 두 파일에 다른 글로 있으면 멈춤). 음성이 없어도 녹화된다.
 // ── 말 없는 take의 꼴(timing.json — 이 머리말이 정본이다. 맞추기 · 얹기 · measure.py · draw_check.mjs가 읽는다) ──
 //   {silent: true, start, frames, actions, motions, pointerEnd, highlights, drawings, figures, anchors, textmap, duration, error, result}. 말 없는 take를 encode.py로 바로 굽지 않는다(맞추기를 거친다).
+//   viewport = 이 구간을 찍은 화면 값({width, height, dsf | deviceScaleFactor} — config.json viewport, Neo4j Browser처럼 VP로 바꿔 찍으면 그 값. CSS px 칸들은 이 화면의 값이다 — 묶기가 config 값으로 옮긴다).
 //   pointerEnd = 녹화가 끝날 때 표시 화살표가 서 있던 자리 {x, y}(CSS px) | null — 다음 구간이 그 자리에서 잇는다(run.sh). 화살표를 한 번도 움직이지 않은 구간(그림만 그리는 06-1 7장)은 motions가 비어 있어 이것만이 자리를 안다.
 //   actions[] = {id, text, time(= cue_start의 rec), actionSentence?, actionStart, commit, actionEnd} — 말 길이(duration)가 없다(말이 없는 take).
 //   anchors[] = {kind, cue, rec(녹화 시각 ms, 첫 프레임부터), …} 녹화 시각 차례(같은 rec는 적은 차례). 맞추기는 닻 앞에서 멈춰 늘린다(seg_end만 그 뒤에 더한다). kind와 더 붙는 칸:
@@ -243,7 +244,7 @@ export async function run(opts){
   await serial(()=>p.evaluate(()=>document.getElementById('recording-draw')?.remove())).catch(e=>{error??='숨긴 그림 층 걷기 실패: '+String(e?.message??e);});
   await fs.writeFile(out+'/end-state.json',JSON.stringify(state,null,2));
   const ordered=anchors.map((a,i)=>[a,i]).sort((x,y)=>x[0].rec-y[0].rec||x[1]-y[1]).map(x=>x[0]);
-  await fs.writeFile(out+'/timing.json',JSON.stringify({silent:true,start,frames,actions,motions,pointerEnd,highlights:draw?.marks??[],drawings:draw?.log??[],figures:draw?.figures??{},anchors:ordered,textmap,duration,error,result},null,2));
+  await fs.writeFile(out+'/timing.json',JSON.stringify({silent:true,start,viewport:opts.viewport||CFG.viewport,frames,actions,motions,pointerEnd,highlights:draw?.marks??[],drawings:draw?.log??[],figures:draw?.figures??{},anchors:ordered,textmap,duration,error,result},null,2));
   await close().catch(e=>{error??='녹화 브라우저에서 떨어지지 못함: '+String(e?.message??e);});
   return {duration,frames:frames.length,cues:actions.length,anchors:anchors.length,textmap:textmap.length,error,result,url:state.url};
  }

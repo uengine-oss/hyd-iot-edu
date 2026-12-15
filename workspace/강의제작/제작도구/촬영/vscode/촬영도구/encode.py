@@ -247,7 +247,9 @@ for spec in specs:
             keep = []   # 아래에서 다시 쓰지 않는다
     for i, (f, x) in enumerate(keep):
         nxt = keep[i + 1][1] if i + 1 < len(keep) else end_ms
-        lines += [f"file '{(base / seg / f['file']).as_posix()}'", 'option framerate 1000', f'duration {max(0.001, (sh(nxt) - sh(x)) / 1000):.6f}']
+        if sh(nxt) - sh(x) <= 0:   # 다음 화면과 같은 때에 선 화면은 보이지 않는다 — 1ms로 늘려 넣으면 그만큼 화면이 소리보다 밀렸다(07덧 어림 176장 · 0.18초, place()와 같게 뺀다)
+            continue
+        lines += [f"file '{(base / seg / f['file']).as_posix()}'", 'option framerate 1000', f'duration {(sh(nxt) - sh(x)) / 1000:.6f}']
     for a in t['actions']:
         if a['time'] >= end_ms:
             continue

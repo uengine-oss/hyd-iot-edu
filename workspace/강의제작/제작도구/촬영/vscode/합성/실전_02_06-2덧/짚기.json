@@ -1,0 +1,5 @@
+[
+  {"cue": "xd0204", "phrase": "답이 왔어요", "text": "기존 질문의 답 4줄을 추가했습니다", "where": "codex", "shape": "band"},
+  {"cue": "xd0204", "phrase": "어느 질문에서 늘었는지", "text": "유온 센서와 토출 압력 센서의 설비별 비교에", "where": "codex", "shape": "box"},
+  {"cue": "xd0304", "phrase": "답안지에 일곱 줄이", "text": "+7", "where": "codex", "shape": "circle"}
+]

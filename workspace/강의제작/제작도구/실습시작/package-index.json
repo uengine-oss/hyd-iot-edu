@@ -15,52 +15,50 @@
       "id": "practical-02-graph",
       "course": "실전반",
       "session": "온라인 02회차",
-      "title": "설계한 온톨로지를 그래프 DB에 구현하고 검증하기",
-      "version": "v102-practical",
+      "title": "스키마대로 원자료를 그래프 DB에 넣는 기능 만들기",
+      "version": "v105-practical",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "1527f0e65c28c166c6a41758b430c7184d0a9295ff0959d7ee35cb25a4b9b356",
+      "sha256": "c242ab0f9d4cbbac52b9abaaaa246096d5d41516331d6cf28e917c1e918332f4",
       "guide_steps": [
-        "폴더 열고 랩 DB 켜기",
-        "기대 답 먼저 적기",
-        "유일 제약 걸고 막히는 것 보기",
-        "넣는 쿼리 초안 받고 다듬기",
-        "넣고 들어간 것 확인하기",
+        "폴더 열고 받은 것 보기",
+        "랩 DB 켜기",
+        "매핑 표 채우기",
+        "식별자 한 줄 바꿔 넣어 보기",
+        "넣고 들어간 것 보기",
         "그래프 보고 MATCH · WHERE 쳐 보기",
-        "질문 넷을 Cypher로 묻기",
-        "돌아가는 그래프에 새 설비 더하기"
+        "질문을 쿼리로 묻기",
+        "다시 넣어 보기"
       ],
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "70720675ce7ac49c24f55f7a4f72324326c346062149e0ec9e21f1842837f019"
+        "sha256": "96c02472d60c21e00282c8c240993b88158afd5da5cc7a5225bf07e5f88aebe2"
       }
     },
     {
       "id": "practical-02-ontology",
       "course": "실전반",
       "session": "온라인 02회차",
-      "title": "설비 정보를 체계화하는 온톨로지 직접 설계하기",
-      "version": "v102-practical",
+      "title": "역량 질문으로 온톨로지 스키마 초안을 내는 기능 만들기",
+      "version": "v105-practical",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "8da3163357c5f0d81ac1d447e3b95e407f50b7f9ed168eb192f66e61a756f563",
+      "sha256": "1af06eac6c1b4b2b5c1602394b9537136732b920c21b6c670cc67e90d20ebf50",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
-        "기대 답 먼저 적기",
-        "역량 질문 하나로 스키마 표 한 장 짓기",
-        "넣고 질문 1 묻기",
-        "질문 2 · 3에 필요한 것만 초안 받기",
-        "보탠 줄 따지고 골라 넣기",
-        "새 역량 질문으로 스키마 넓히기",
-        "새 설비를 내 스키마 그대로 넣고 기존 질문 다시 묻기",
-        "현장의 새 질문으로 스키마 넓히기"
+        "물어볼 질문을 보고 답안지부터 만들기",
+        "스키마 초안을 내는 기능 만들기",
+        "LLM 키 넣기",
+        "스키마 초안 받기",
+        "구성 요소의 식별자 보기",
+        "새 질문으로 스키마 넓히기"
       ],
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "137af9f9963e54321d29879645ce15a67d828aa189b7a371dc1075d796e63373"
+        "sha256": "25f127e8f284a5e2009b70241dd1a02e6d4ab6fbb0799c1d0ad0f9e91f5637c2"
       }
     },
     {
@@ -192,49 +190,50 @@
       "id": "integrated-02-graph",
       "course": "통합반",
       "session": "온라인 02회차",
-      "title": "설계한 온톨로지를 그래프 DB에 구현하고 검증하기",
-      "version": "v102-lab",
+      "title": "스키마대로 원자료를 그래프 DB에 넣는 기능 만들기",
+      "version": "v105-lab",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "ff4687e66f600b4d04a8fdb229f1a7be898e868271d2a452edbb2300bb6f815b",
+      "sha256": "c242ab0f9d4cbbac52b9abaaaa246096d5d41516331d6cf28e917c1e918332f4",
       "guide_steps": [
-        "폴더 열고 랩 DB 켜기",
-        "기대 답 먼저 적기",
-        "유일 제약 걸고 막히는 것 보기",
-        "넣는 쿼리 초안 받고 다듬기",
-        "넣고 들어간 것 확인하기",
+        "폴더 열고 받은 것 보기",
+        "랩 DB 켜기",
+        "매핑 표 채우기",
+        "식별자 한 줄 바꿔 넣어 보기",
+        "넣고 들어간 것 보기",
         "그래프 보고 MATCH · WHERE 쳐 보기",
-        "질문 넷을 Cypher로 묻기"
+        "질문을 쿼리로 묻기",
+        "다시 넣어 보기"
       ],
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "6c8d637f294c335b9b02bab0f4c74a4c441685c3b0b2818205387292bce31cde"
+        "sha256": "96c02472d60c21e00282c8c240993b88158afd5da5cc7a5225bf07e5f88aebe2"
       }
     },
     {
       "id": "integrated-02-ontology",
       "course": "통합반",
       "session": "온라인 02회차",
-      "title": "설비 정보를 체계화하는 온톨로지 직접 설계하기",
-      "version": "v102-lab",
+      "title": "역량 질문으로 온톨로지 스키마 초안을 내는 기능 만들기",
+      "version": "v105-lab",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "a1dd50051f2d325161f2ba65fc7e025c6104e2ebfc86c61a607833cf388cbbaa",
+      "sha256": "1af06eac6c1b4b2b5c1602394b9537136732b920c21b6c670cc67e90d20ebf50",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
-        "기대 답 먼저 적기",
-        "역량 질문 하나로 스키마 표 한 장 짓기",
-        "넣고 질문 1 묻기",
-        "질문 2 · 3에 필요한 것만 초안 받기",
-        "보탠 줄 따지고 골라 넣기",
-        "새 역량 질문으로 스키마 넓히기"
+        "물어볼 질문을 보고 답안지부터 만들기",
+        "스키마 초안을 내는 기능 만들기",
+        "LLM 키 넣기",
+        "스키마 초안 받기",
+        "구성 요소의 식별자 보기",
+        "새 질문으로 스키마 넓히기"
       ],
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "37deff0cbd77be5eb82e8f730aafd2e56ea53e81976ba588439a6590000782ce"
+        "sha256": "25f127e8f284a5e2009b70241dd1a02e6d4ab6fbb0799c1d0ad0f9e91f5637c2"
       }
     },
     {

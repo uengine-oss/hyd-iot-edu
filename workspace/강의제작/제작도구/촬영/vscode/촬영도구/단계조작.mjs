@@ -249,12 +249,19 @@ export async function 실행끝기다림(c, ctx, ran, prompt, text, timeout) {
 
 // ── 터미널 기다림(큐 밖): 명령을 친 뒤(엔터) 터미널에 text가 뜰 때까지. 녹화는 기다림 말을 하지 않고 닻 wait_start {lines, term}에 남기고, 끝나면 answer_done {term}을 남긴다
 //   (합칠 때 기다린 때와 말 길이로 넣을 말을 정하고, 기다린 시간은 그대로 둔다 — 닻셈). 리허설은 기다림 말을 말로 센다. ran = 엔터를 친 때. 끝난 뒤 결과 뒤 쉼.
-const termHas = async (c, ctx, text) => (await termRows(c, ctx)).some(r => r.includes(text));
-export async function 터미널기다림(c, ctx, ran, text, lines, timeout) {
+//   같은 명령을 다시 친 자리(06-2 · 06-2덧의 두 번째 draft)에서는 앞 실행이 남긴 같은 글(「결과 화면: …」)이 위에 남아 있어, 글만 보면 새 실행을 기다리지 않고 바로 끝났다
+//   (2026-12-16 06-2 wd-08b 녹화가 LLM 답이 오기 전에 구간을 끝냄). 그래서 보이는 줄 가운데 마지막 「<랩>> 명령」 줄(엔터로 친 줄) 뒤에 뜬 글만 센다 —
+//   출력이 길어 그 줄이 위로 밀려 안 보이면 보이는 줄은 모두 새 출력이다. 맨 끝의 빈 프롬프트 줄은 명령 줄이 아니다.
+const termHas = async (c, ctx, text, prompt) => {
+ const rows = await termRows(c, ctx);
+ const cmd = prompt ? rows.findLastIndex((r, i) => r.includes(prompt) && r.trimEnd().length > r.indexOf(prompt) + prompt.length && !(i === rows.length - 1 && r.trimEnd().endsWith(prompt))) : -1;
+ return rows.slice(cmd + 1).some(r => r.includes(text));
+};
+export async function 터미널기다림(c, ctx, ran, text, lines, timeout, prompt) {
  if (!ran) stop(ctx, '터미널 기다림 앞에 엔터가 없음 — 기다림을 셀 처음(명령을 친 때)이 없다');
  if (ctx.silent) ctx.anchor('wait_start', {lines: [...lines], term: text, since: ctx.rec(ran)});
  else for (const id of lines) await ctx.say(id, null);
- for (const t0 = Date.now(); !(await termHas(c, ctx, text));) {
+ for (const t0 = Date.now(); !(await termHas(c, ctx, text, prompt));) {
   if (Date.now() - t0 > timeout) stop(ctx, '터미널에 「' + text + '」이 ' + timeout / 1000 + '초 안에 뜨지 않음');
   await ctx.sleep(1000);
  }
@@ -378,7 +385,8 @@ async function 랩DB맞추기(labDir, db, rebuild) {
  return true;
 }
 const 파일넣기 = async (labDir, 사본, only = null) => {
- if (only) { for (const f of only) await fs.copyFile(사본 + '/output/' + f, labDir + '/output/' + f); return; }
+ // only = 결과 파일만 사본과 같게 — 사본에 없는 파일(결과 화면이 없는 그래프 랩)은 다시 만든 명령이 새로 썼으면 지워 사본과 같게 둔다
+ if (only) { for (const f of only) { const s = 사본 + '/output/' + f, d = labDir + '/output/' + f; if (await fs.stat(s).then(() => true, () => false)) await fs.copyFile(s, d); else await fs.rm(d, {force: true}); } return; }
  for (const d of 랩쪽) { await fs.rm(labDir + '/' + d, {recursive: true, force: true}); if (await fs.stat(사본 + '/' + d).then(() => true, () => false)) await fs.cp(사본 + '/' + d, labDir + '/' + d, {recursive: true}); }
 };
 // 되살리기(녹화 밖 — 녹화 시작 앞에 부른다). 계획 = 단계실행.mjs 되살림계획: {파일: {사본}, 화면: {화면} | null, 옛결과: {사본} | null}. 녹화 브라우저의 지금 페이지(ctx.p)에서 직접 하고 조작 기록에 남기지 않는다.

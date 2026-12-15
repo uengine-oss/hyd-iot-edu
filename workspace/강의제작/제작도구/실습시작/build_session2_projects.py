@@ -14,7 +14,8 @@ python build_session2_projects.py graph --apply [--course 실전반]
 - --dest는 검사용 사본을 저장소 작업/ 아래에 만들고 목록(package-index.json)은 건드리지 않는다. --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다.
 - 학생용 완성본(코딩랩 「완성본」)은 06-2 · 07 녹화 뒤 녹화에서 지은 파일로 만든다 — 아직 없다.
 
-판(VERSIONS): v104 — v103(기능 만드는 랩으로 다시 지은 판, 흐름 사용자 OK 2026-12-08 「ㅇㅋ 이대로」 · 「ㅇㅇ 이게 완벽 ㅇㅇ」)에 extra/를 더한 판(2026-12-15).
+판(VERSIONS): v105 — v104(v103 기능 만드는 랩 — 흐름 사용자 OK 2026-12-08 「ㅇㅋ 이대로」 · 「ㅇㅇ 이게 완벽 ㅇㅇ」 — 에 extra/를 더한 판, 2026-12-15 시험 ③ · ④ 판)에서
+LLM에 보내는 것을 부르는 화면 글만 「부탁」에서 「글 · 요청」으로 바꾼 판(2026-12-16 — 터미널 · 결과 화면 · 멈춤 글, 동작 · 부탁 글은 그대로).
 설계 랩은 원자료와 질문을 주면 수업 모델이 스키마 초안을 내는 기능(draft_schema.py · criteria.md)을 학생이 짓고 `python run.py draft`로 돌린다. 그래프 랩은 06-2 강사
 완성본과 그 스키마를 받아 매핑 표를 짓고, 틀이 그 표로 유일 제약 · MERGE 쿼리를 지어 넣으며(`load`), 질문 쿼리를 물을 값마다 보낸다(`ask`).
 옛 판(v102까지)의 손 설계 · 손 적재 흐름과 그 실행기는 git 이력에 있다.
@@ -30,8 +31,8 @@ import data_session2_design as DD
 import session2_design_lab as DL
 import session2_graph_lab as GL
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v104-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v104-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v105-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v105-practical')}
 LABS = {'ontology': DL, 'graph': GL}
 ADDON = '_실전반덧붙임'      # 실전반에만 내는 가이드의 이름 꼬리 — <랩>_실전반덧붙임_guide.html
 ADDON_DIR = '덧붙임'          # 실전반 산출물에서 그 가이드를 두는 자리 — 랩/ 옆(<과정>/실습/02회차/덧붙임/)

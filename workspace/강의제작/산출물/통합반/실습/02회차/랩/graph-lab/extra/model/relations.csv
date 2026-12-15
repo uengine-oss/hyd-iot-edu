@@ -1,0 +1,5 @@
+관계,시작,종료,카디널리티,까닭
+HAS_COMPONENT,Asset,Component,1:N,설비가 구성 요소를 가진다
+MONITORED_BY,Component,Sensor,1:N,구성 요소는 붙어 있는 센서로 감시된다
+HAS_MODEL,Asset,Model,N:1,설비는 모델 하나에 속한다
+USES_PART,Component,Part,N:M,구성 요소 하나가 부품을 여러 개 쓸 수 있고 한 부품을 여러 구성 요소가 쓴다

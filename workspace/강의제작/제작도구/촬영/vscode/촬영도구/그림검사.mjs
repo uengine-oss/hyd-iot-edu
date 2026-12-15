@@ -242,7 +242,15 @@ for (const [i, p] of 편들.entries()) {
  if (!fs.existsSync(p.cueFile) && !opt.단계표[p.pre]) die(`${p.pre}: 큐 파일이 없음 — ${p.cueFile} (대본 전 편이면 --단계표 ${p.pre}=<단계표.md>를 준다)`);
  let cues = fs.existsSync(p.cueFile) ? JSON.parse(fs.readFileSync(p.cueFile, 'utf8')).cues : [];
  p.segList = [...new Set(cues.map(q => q.segment))];
- p.manual = []; p.ran = [];
+ p.manual = []; p.ran = []; p.photo = [];
+ // 사진으로 엮은 장면(takes.txt 「=<엮기 json>」 — 첫 랩의 데스크톱 장면, 촬영_웹VSCode)의 큐는 웹 VS Code 구간이 아니라 펜 그림 · 글상자가 없다 — 그 구간은 돌리지 않는다
+ const photoCues = new Set();
+ if (opt.쓰인구간[p.pre]) for (const raw of fs.readFileSync(opt.쓰인구간[p.pre], 'utf8').split(/\r?\n/)) {
+  const l = raw.replace(/#.*/, '').trim(); if (!l.startsWith('=')) continue;
+  const jf = path.resolve(path.dirname(opt.쓰인구간[p.pre]), l.slice(1)); if (!fs.existsSync(jf)) die(`--쓰인구간 ${p.pre}: 엮기 ${jf}가 없음`);
+  for (const a of JSON.parse(fs.readFileSync(jf, 'utf8')).anchors ?? []) photoCues.add(a.cue);
+ }
+ const photoSegs = new Set(p.segList.filter(sg => cues.some(q => q.segment === sg) && cues.filter(q => q.segment === sg).every(q => photoCues.has(q.id))));
  REC.편 = p.pre;
  if (opt.단계표[p.pre]) {   // 표로만 찍는 구간은 그 뿌리의 단계실행.mjs가 표를 푼다(표 이름 → 정의 · 줄 차례)
   if (!fs.existsSync(p.tools + '단계실행.mjs')) die(`--단계표 ${p.pre}: ${p.tools}단계실행.mjs가 없음`);
@@ -261,6 +269,7 @@ for (const [i, p] of 편들.entries()) {
   REC.seg = seg; REC.cue = null;
   if (!fs.existsSync(p.segs + seg)) {
    if (p.table?.segs.has(seg.replace(/\.mjs$/, ''))) { if (await 표구간(p, seg.replace(/\.mjs$/, ''))) p.ran.push(seg); continue; }
+   if (photoSegs.has(seg)) { p.photo.push(seg); continue; }
    err(`${seg}: 큐 파일에 있는 구간 모듈 파일이 없음${p.table ? ' · 단계표 ' + path.basename(p.table.file) + '에도 그 구간이 없음' : ''}`); continue;
   }
   try {

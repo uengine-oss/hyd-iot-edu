@@ -1,0 +1,5 @@
+번호,출발,따라갈_관계,조건,볼_것
+1,Asset.code,HAS_COMPONENT → MONITORED_BY,,Component.name | Sensor.tag
+2,Sensor.measures,MONITORED_BY → HAS_COMPONENT → HAS_MODEL,,Asset.code | Model.name | Sensor.tag | Sensor.normal | Sensor.limit | Sensor.limitType
+3,Part.name,USES_PART → HAS_COMPONENT,,Asset.code | Component.name
+4,Asset.installed <,HAS_COMPONENT → MONITORED_BY,Sensor.limit 있음,Asset.code | Sensor.tag | Sensor.limit | Sensor.limitType

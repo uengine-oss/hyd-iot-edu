@@ -28,7 +28,10 @@ from app.utils.tables import ANSWER_TOKENS
 
 #UTF8_OUT#
 ROOT = Path(__file__).resolve().parent
-llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS)      # 응답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
+# 학생이 Codex에 치는 글을 「부탁」이라 부르는 랩이라, LLM에 보내는 것은 터미널에서 「글」 · 「요청」으로 부른다(강사말 「이름」 — 한 낱말이 두 대상을 가리키지 않게,
+# 2회차 확정 대본 wd0404 「request는 우리가 보낼 요청」 · wd0602 「모아 놓은 글을 LLM한테 보냈다는 줄」)
+ANNOUNCE = 'LLM에 글을 보냅니다(요청 해시 {digest}, 이 폴더 기록 {n}번째 · 안내용 상한 {cap}개) — 첫 요청은 1분쯤 걸릴 수 있습니다.'
+llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS, announce=ANNOUNCE, word='요청')      # 응답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
 
 from app.utils import actions      # noqa: E402 — llm_client를 이 폴더로 맞춘 뒤 불러온다
 from app.utils.tables import Stop      # noqa: E402

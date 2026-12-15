@@ -283,7 +283,9 @@ def one(ep, out, part, check, est, fresh=False):
         info['chap'] = {over.get(k, k): v for k, v in info['chap'].items()}
         info['order'] = [over.get(k, k) for k in info['order']]
         info['편'] = ep.name
-    if todo:                                             # 얹을 그림이 있는 편만 — 그 그림의 정의를 녹화 전 검사와 같은 잣대로 잰다
+    figs = [s for s in todo if any(d.get('hidden') for d in json.loads((WORK / s / 'timing.json').read_text(encoding='utf-8')).get('drawings', []))]
+    if figs:                                             # 얹을 그림(펜 그림 · 글상자)이 있는 편만 — 그 그림의 정의를 녹화 전 검사와 같은 잣대로 잰다. 짚기(강조)만 얹는 편은 잴 정의가 없다
+                                                         # (06-2덧 · 07처럼 표로만 찍고 그림이 없는 편에 돌리면 그림검사가 모르는 접두로 멈췄다)
         pres = sorted({c['segment'].split('-')[0] for c in load(qf)['cues']})
         if len(pres) != 1:
             fail(f'큐 파일 {qf.name}의 구간 접두가 하나가 아니다: {pres}')

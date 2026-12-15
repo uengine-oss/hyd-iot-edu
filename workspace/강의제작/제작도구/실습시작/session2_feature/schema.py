@@ -110,7 +110,7 @@ def reply_object(text, where):
     start, end = text.find('{'), text.rfind('}')
     if start < 0 or end < start:
         raise Stop([Problem('답이 정한 꼴이 아니에요', f'LLM의 답에 JSON({{ … }})이 없어요. 답 글은 {where}에 있어요. '
-                            '답의 꼴은 부탁 끝에 붙여 보냈으니, 기준(criteria.md)이나 부탁의 다른 말이 그 꼴과 부딪히는지 봅니다.')])
+                            '답의 꼴은 보낸 글 끝에 붙였으니, 기준(criteria.md)이나 글의 다른 말이 그 꼴과 부딪히는지 봅니다.')])
     try:
         value = json.loads(text[start:end + 1])
     except json.JSONDecodeError as e:

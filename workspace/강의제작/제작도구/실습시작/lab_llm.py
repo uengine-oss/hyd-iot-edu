@@ -239,7 +239,7 @@ def send(body, conf):
         raise Stop(f'요청을 보내지 못했습니다({error.code}): {_reason(error)}.')
     except (urllib.error.URLError, TimeoutError) as error:
         raise Stop(f'모델 서버에 닿지 못했습니다({getattr(error, "reason", error)}). 네트워크와 .env의 접속 주소(OPENAI_BASE_URL)를 보고, '
-                   '첫 부탁이면 서버가 준비되는 데 1분쯤 걸리므로 1분 뒤 다시 실행합니다.')
+                   f'첫 {WORD}이면 서버가 준비되는 데 1분쯤 걸리므로 1분 뒤 다시 실행합니다.')
 
 
 def write_request(digest, messages):
@@ -273,7 +273,7 @@ def ask(request, again=False):
         path = write_request(digest, messages)
         if NO_KEY is not None:
             raise Stop(NO_KEY, 2)
-        raise Stop(f'키가 없어 부탁을 보내지 않았습니다. 보낼 글을 {path.relative_to(HERE).as_posix()}에 남겼습니다.\n'
+        raise Stop(f'키가 없어 {WORD}을 보내지 않았습니다. 보낼 글을 {path.relative_to(HERE).as_posix()}에 남겼습니다.\n'
                    f'키 없이 이 한 {PIECE}만 받아 보려면: 그 글을 이 폴더를 모르는 채팅에 붙여 보내고, 받은 답을 `{CLIENT_COMMAND} --paste {digest} --model <채팅 화면의 모델 이름>`으로 남긴 뒤 '
                    '같은 코드를 다시 실행합니다.\n'
                    '키를 받았으면 .env의 LLM_API_KEY= 뒤에 붙여 넣어 저장하고 다시 실행합니다.', 2)

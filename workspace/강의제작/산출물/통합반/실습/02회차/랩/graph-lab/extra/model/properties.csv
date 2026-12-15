@@ -1,0 +1,13 @@
+클래스,속성,자료형,필수,까닭
+Asset,code,글자,예,질문 1의 출발
+Asset,installed,날짜,예,질문 4가 설치일의 앞뒤를 견주고 비면 그 설비가 답에서 빠진다
+Component,name,글자,예,질문 1 · 3의 답
+Sensor,tag,글자,예,질문 1 · 2의 답
+Sensor,measures,글자,예,질문 2의 출발
+Sensor,normal,수,예,질문 2가 정상값을 견준다
+Sensor,limit,수,아니오,한계를 정하지 않은 센서도 있다
+Sensor,limitType,글자,아니오,한계가 상한인지 하한인지 — 한계가 있는 센서에만 적혀 있다
+Model,name,글자,예,질문 2의 답
+Part,partNo,글자,예,부품을 가리키는 번호
+Part,name,글자,예,질문 3이 품명으로 묻는다
+Component,system,글자,예,질문 5가 냉각 계통인 구성 요소만 본다

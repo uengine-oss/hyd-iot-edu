@@ -48,13 +48,15 @@ async function replaySteps(tr, k, fail) {
  const recT = x => x > t.duration ? x - t.start : x;
  const cleared = new Map();   // 짚기가 시작하며 걷은 녹화 강조(번호 → 걷은 때) — 그 강조의 기록된 끝은 건너뛴다(이미 화면에 없다)
  for (const m of tr.extra ?? []) for (const i of m.clear ?? []) cleared.set(i, m.t);
+ const dropped = new Set((tr.extra ?? []).flatMap(m => m.drop ?? []));   // 짚기(대신)가 바꿔 그리는 녹화 강조 — 그리지도 지우지도 않는다(얹기.py 머리말 「짚기」)
  if (tr.replay) for (const x of replayOps(t)) {
   const a = {...x.arg};
   if (a.op === 'unmark' && a.ids.every(i => cleared.has(i) && cleared.get(i) <= recT(x.t))) continue;
+  if ((a.op === 'mark' && dropped.has(a.id)) || (a.op === 'unmark' && a.ids.every(i => dropped.has(i)))) continue;
   if (a.op === 'image') { const f = path.join(path.dirname(tr.timing), a.file); try { a.src = 'data:image/png;base64,' + (await fs.readFile(f)).toString('base64'); } catch { fail(`${tr.name} ${x.t}ms 그림 한 장 ${a.id}: 그림 파일이 없다 ${f}`); } }
   out.push({t: recT(x.t), arg: a, kd: kdOf(a.op), label: `${x.cue ?? ''} ${a.op}`});
  }
- for (const m of tr.extra ?? []) out.push(m.clear ? {t: m.t, kd: 'unmark', label: `짚기 앞 녹화 강조 ${m.clear} 걷기`, arg: {op: 'unmark', ids: m.clear, style: STYLE}}
+ for (const m of tr.extra ?? []) if (!m.drop) out.push(m.clear ? {t: m.t, kd: 'unmark', label: `짚기 앞 녹화 강조 ${m.clear} 걷기`, arg: {op: 'unmark', ids: m.clear, style: STYLE}}
   : {t: m.t, kd: m.unmark ? 'unmark' : 'mark', label: `짚기 ${m.id}`,
      arg: m.unmark ? {op: 'unmark', ids: [m.id], style: STYLE} : {op: 'mark', id: m.id, shape: m.shape, rects: m.rects.map(r => r.map(v => v * k)), style: STYLE}});
  return out.map((s, i) => [s, i]).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(x => x[0]);

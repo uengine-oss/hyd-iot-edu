@@ -50,6 +50,10 @@ CUR_MIN_H = 12      # 깜빡임 짝으로 받는 상자의 가장 낮은 높이(
 BLINK_EDITOR, BLINK_CODEX = 500, 530   # 커서 깜빡임 간격(ms) — 편집기 · 터미널 / Codex 입력칸
 CODEX_X = 1340      # 이 x(프레임 px)부터 오른쪽 Codex 칸(encode.py 기다림 빼기와 같은 경계)
 STILL_MS = 100      # 멈출 자리 앞에서 화면이 서 있어야 하는 때 — 이 안에서 바뀌면(애니메이션 · 출력이 흐르는 중) 멈춘 그림이 어중간하다
+TICK_W, TICK_H = 10, 12   # 멈출 자리를 막지 않는 작은 바뀜(프레임 px — 작은 숫자 하나). 화면 한 귀퉁이의 숫자가 바뀐 것(Codex 작업 목록의 「26m → 27m」 6 × 9, 06-2덧 g1216b-xd-01)은
+                          # 바뀌는 중인 화면이 아니라 멈춘 그림이 어중간해지지 않는다. 입력칸에 쳐지는 한글 한 자(약 17 × 19)보다 작게 둔다 — 치는 중에 멈추는 것은 그대로 잡는다.
+                          # 멈춤 검사(still)에만 쓰고 깜빡임 짝 · 닻셈의 바뀜 판정은 그대로 둔다
+SEND_MS = 600       # 보냄 멈춤에서 입력칸이 마지막 글자를 그리기를 기다리는 한도 — 입력칸은 키보다 늦게 그려진다(06-2 g1216d-wd-03b 약 220ms, 07 g1216-wn-03a 약 80ms)
 LAST_MS = 34        # 출력 한 프레임 — 멈춤이 끝나기 이 안에 드는 깜빡임은 놓지 않는다
 BLINK_BACK = 3000   # 깜빡임 짝을 찾는 거리 — 커서는 0.5초마다 깜빡이므로 3초 안에 짝이 없으면 깜빡이는 커서가 없다
 EPS = 0.01
@@ -153,8 +157,36 @@ def still(T, p):
         return '멈출 자리 앞에 프레임이 없다'
     for k in range(max(0, T.before(p - STILL_MS + 2 * EPS)), i):   # w0부터 p까지 떠 있던 프레임 — 이웃끼리가 아니라 멈출 화면과 견준다(서서히 바뀜을 잡는다)
         kind, box = T.change(k, i)
-        if kind == '바뀜':
+        if kind == '바뀜' and not (box[2] - box[0] <= TICK_W and box[3] - box[1] <= TICK_H):
             return f"화면이 바뀌는 중 — {T.xs[k]:.0f}ms 프레임({T.frames[k][0]['file']})과 멈출 화면({T.xs[i]:.0f}ms)이 커서 크기보다 넓게 다르다(상자 {box})"
+    return None
+
+
+def send_point(T, p, rows):
+    """쓰면서 말하기의 보냄(submit · commit) 멈춤 자리 p가 아직 입력칸 글이 그려지는 중일 때, 멈출 자리를 그 글이 다 그려진 프레임 뒤로 옮긴다 → 새 자리 또는 None.
+    입력칸은 키보다 늦게 그려져, 녹화기가 보낸 때에는 끝 글자 몇이 아직 없다 — 그 자리에서 멈추면 덜 쓴 부탁 글(06-2 g1216d-wd-03b 「…짧게 알」)이 말이 끝날 때까지 선다.
+    p 뒤 SEND_MS 안에서 입력칸 아래 줄(글 지도의 「Default permissions」 줄 — 보냄 단추가 돌기 시작하는 줄)이 처음 바뀌는 프레임을 찾아 그 바로 앞으로 옮긴다:
+    그 앞의 바뀜은 모두 그 줄 위(입력칸 글)이고, 그 줄이 바뀌면 보냄이 화면에 닿은 것이다(보낸 뒤 화살표가 먼저 떠나면 그 앞). 옮기는 사이에 화살표 이동이나
+    보냄 말고 다른 닻이 있으면 옮기지 않는다."""
+    maps = [m for m in T.t.get('textmap') or [] if m['rec'] <= p + EPS]
+    if not maps:
+        return None
+    items = json.loads((T.dir / maps[-1]['file']).read_text(encoding='utf-8')).get('items') or []
+    bar = next((it['box'][1] for it in items if it.get('where') == 'codex' and 'Default permissions' in (it.get('text') or '')), None)
+    if bar is None:
+        return None
+    i = T.before(p)
+    for j in range(max(i, 0) + 1, len(T.frames)):
+        if T.xs[j] > p + SEND_MS:
+            return None
+        kind, box = T.change(j - 1, j)
+        if kind == '같음' or box[3] <= bar - 2:   # 입력칸 글 줄이 그려지는 중
+            continue
+        nxt = min([m['start'] for m in T.t.get('motions') or [] if m['start'] > p + EPS] + [math.inf])   # 보낸 뒤 화살표가 떠나기 시작하면 그 앞에서 멈춘다
+        q = min(T.xs[j], nxt) - 1
+        if q <= p + EPS or T.moving(p, q) or any(p + EPS < r['rec'] < q - EPS and r['kind'] not in ('submit', 'commit', 'wait_start') for r in rows):
+            return None
+        return q
     return None
 
 
@@ -214,6 +246,11 @@ def 맞추기(src, out, 큐_파일들, 어림=False, 단위=100, 쉼줄임=True)
         why = still(T, h['rec'])
         row = next(x for x in rows if abs(x['rec'] - h['rec']) < EPS and x['hold'])
         h['닻'] = row['k']; h['kind'] = row['kind']; h['cue'] = row.get('cue')
+        if why and row['kind'] in ('submit', 'commit'):
+            q = send_point(T, h['rec'], rows)
+            if q is not None:
+                h['옮김'] = {'from': num(h['rec']), 'to': num(q), 'why': '입력칸 글이 다 그려진 뒤로 — ' + why}
+                h['rec'], why = q, None
         if why:
             raise 맞춤오류(f"take {src} 닻 {row['k']}({row['kind']} {row.get('cue') or ''}, rec {h['rec']:.0f}ms → {row['out']:.0f}ms, {h['ms']:.0f}ms 멈춤): 멈출 자리가 서 있지 않다 — {why}")
         h['i'] = T.before(h['rec'])
@@ -226,9 +263,21 @@ def 맞추기(src, out, 큐_파일들, 어림=False, 단위=100, 쉼줄임=True)
     Fm = lambda x: x + shift(x)                                   # 화면 시각
     anchor_rows = sorted(rows, key=lambda x: x['rec'])
 
-    def Lm(x):   # 녹화기가 그 줄에 닿았을 시각(숨긴 그림)
-        a = max((q for q in anchor_rows if q['rec'] <= x + EPS), key=lambda q: q['rec'], default=None)
-        return Fm(x) if a is None else max(Fm(x), a['out'] + (x - a['rec']) - (cut_before(x) - cut_before(a['rec'])))
+    cue_out = {q['cue']: q['out'] for q in rows if q['kind'] == 'cue_start' and q.get('cue')}
+
+    def Lm(x, cue=None, 지움=False):   # 녹화기가 그 줄에 닿았을 시각(숨긴 그림) — cue는 그 기록을 남길 때 말하던 큐
+        # 같은 녹화 시각에 닻이 여럿이면(묶기가 끼운 말만 하는 큐는 녹화에 자리가 없어 그 닻이 앞뒤 닻과 같은 rec이다) 가장 늦게 나가는 닻을 — 녹화기가 그 줄에 닿은 것은
+        # 그 말들이 끝난 뒤다(06-2 wd-01 글상자 첫 줄이 앞 말 wd0101 머리에 떠 45초 먼저 보였다). 펜 그림 · 글상자를 걷는 것도 같다 — 뒤에 끼운 말이 그 그림을 두고
+        # 하는 말일 수 있다(06-1 wb0103 「이 표와 메모가」). 다만 강조를 그 큐 말 끝에 지운 것(endBy 지움)은 그 큐가 시작한 뒤의 가장 이른 닻에 — 뒤에 끼운 말들
+        # 앞에 — 둔다. 강조는 말이 다음으로 넘어가면 지우는 것이라(영상 「강조 · 커서 · 글상자」), 07 wn0802 띠가 뒤 두 큐(맺는말)와 편 끝 닻 뒤까지 78초 남았다
+        before = [q for q in anchor_rows if q['rec'] <= x + EPS]
+        if not before:
+            return Fm(x)
+        a = max(before, key=lambda q: (q['rec'], q['out']))
+        if 지움 and cue_out.get(cue) is not None:
+            same = sorted((q for q in before if q['rec'] == a['rec']), key=lambda q: q['out'])
+            a = next((q for q in same if q['out'] >= cue_out[cue] - EPS), a)
+        return max(Fm(x), a['out'] + (x - a['rec']) - (cut_before(x) - cut_before(a['rec'])))
     start = t0['start']
     rel = lambda path: Path(os.path.relpath(path, dest)).as_posix()
     frames = []
@@ -296,15 +345,26 @@ def 맞추기(src, out, 큐_파일들, 어림=False, 단위=100, 쉼줄임=True)
     t['frames'] = frames
     t['actions'] = actions
     t['motions'] = [dict(m, start=num(Fm(m['start'])), end=num(Fm(m['end']))) for m in t0.get('motions') or []]
-    t['highlights'] = [dict(h, start=num((Lm if h.get('hidden') else Fm)(h['start'])) if h.get('start') is not None else None,
-                            end=num((Lm if h.get('hidden') else Fm)(h['end'])) if h.get('end') is not None else None) for h in t0.get('highlights') or []]
-    t['drawings'] = [dict(d, time=num((Lm if d.get('hidden') else Fm)(d['time']))) if isinstance(d.get('time'), (int, float)) and 0 <= d['time'] < 1e11 else dict(d) for d in t0.get('drawings') or []]
+    t['highlights'] = [dict(h, start=num(Lm(h['start'], h.get('cue')) if h.get('hidden') else Fm(h['start'])) if h.get('start') is not None else None,
+                            end=num(Lm(h['end'], h.get('cue'), h.get('endBy') == '지움') if h.get('hidden') else Fm(h['end'])) if h.get('end') is not None else None)
+                       for h in t0.get('highlights') or []]
+    t['drawings'] = [dict(d, time=num(Lm(d['time'], d.get('cue')) if d.get('hidden') else Fm(d['time']))) if isinstance(d.get('time'), (int, float)) and 0 <= d['time'] < 1e11 else dict(d)
+                     for d in t0.get('drawings') or []]
     for d in t['drawings']:   # 그림 한 장(image)의 파일은 take 폴더 기준 — 새 take 폴더에서 원래 파일을 가리키게
         if d.get('image') and d.get('file'):
             d['file'] = rel(T.dir / d['file'])
     if t0.get('textmap'):   # 답 굴리기 동안의 글 지도는 화면에 보이지 않는 때라 맞춘 take에서 뺀다(대본을 쓸 때는 말 없는 take의 글 지도로 읽는다)
         rolled = lambda x: any(c0 - EPS <= x < c1 - EPS for c0, c1, _ in r['굴림'])
-        t['textmap'] = [dict(m, rec=num(Fm(m['rec'])), file=rel(T.dir / m['file'])) for m in t0['textmap'] if not rolled(m['rec'])]
+        # 다만 굴리기의 마지막 멈춤 글 지도는 굴린 뒤 화면의 글 지도로 남긴다(때 = 빼는 자리 끝). 다 선 답은 맨 아래에서 굴리기 시작해 맨 아래에서 끝나
+        # (lab-common answerPass — 처음 자리로 돌아오지 않는다) 그 화면이 굴린 뒤에도 그대로 선다. 빼기만 하면 답이 선 뒤 다음 멈춤까지 글 지도가 없어,
+        # 그 사이 답 글을 짚는 짚기(07 wn0316)가 답이 오기 전 글 지도를 읽고 멈췄다. 처음 자리로 돌아왔으면 얹기가 짚는 칸의 화면을 견줘 멈춘다.
+        last = {}
+        for m in t0['textmap']:
+            c = next(((c0, c1) for c0, c1, _ in r['굴림'] if c0 - EPS <= m['rec'] < c1 - EPS), None)
+            if c and m.get('pass') is not None and (c not in last or m['pass'] > last[c]['pass']):
+                last[c] = m
+        after = [dict(m, rec=num(Fm(c[1])), file=rel(T.dir / m['file']), 굴린뒤=True) for c, m in last.items()]
+        t['textmap'] = sorted([dict(m, rec=num(Fm(m['rec'])), file=rel(T.dir / m['file'])) for m in t0['textmap'] if not rolled(m['rec'])] + after, key=lambda m: m['rec'])
     res = t.get('result') or {}
     if res.get('cut') is not None:   # 꼴 1: result.cut = seg_end의 rec — 맞춘 끝은 seg_end 뒤 tail을 더 보인 때
         res['cut'] = num(r['끝']['end'])

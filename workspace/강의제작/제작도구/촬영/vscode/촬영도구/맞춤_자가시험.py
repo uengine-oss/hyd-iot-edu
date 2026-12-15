@@ -2,7 +2,7 @@
 꼴 1 닻을 만들고(말없음), 그 녹화 때 음성으로 맞춰 원래 take와 견준다(항등). 바뀐 음성 · Codex 기다림을 빼지 않음 · 어림 · 큐 나눔과 합침 · 깨뜨린 입력도 본다.
 사용(Git Bash, 이 폴더에서): PYTHONUTF8=1 <py> 맞춤_자가시험.py <결과 폴더> [take …] [--깨뜨림]     (기본 take: r1201-wv03 r1201d-wo03b r1201d-wo08e)
   실제 말 없는 녹화: PYTHONUTF8=1 <py> 맞춤_자가시험.py <결과 폴더> --실물 <말 없는 take>:<같은 구간을 말을 기다리며 찍은 take>
-  시험 재료(이 PC에만 — 작업/촬영/vscode/, 06-1의 옛 큐 파일은 git 커밋 CUE_REV에서): take r1201-wv03 · r1201d-wo03b · r1201d-wo08e(통합 2회차 06-1 · 06-2), 녹화 때 말시각 s1203-맞춤-말시각-녹화때/.
+  시험 재료(이 PC에만 — 작업/촬영/vscode/, 06-1의 옛 큐 파일은 git 커밋 CUE_REV에서, 옛 06-2 대본의 부탁 글은 SCRIPT_REV에서): take r1201-wv03 · r1201d-wo03b · r1201d-wo08e(통합 2회차 06-1 · 06-2), 녹화 때 말시각 s1203-맞춤-말시각-녹화때/.
 나오는 것: <work>/s1203-맞춤-말없음-<take>(말 없는 take) · s1203-맞춤-<단위>-<take>(맞춘 take) 등, <결과 폴더>/<take>.json(견준 숫자) · 깨뜨림.json · 요약.json.
 이미 있는 출력 폴더는 지우고 다시 만든다(이 시험이 만든 s1203-맞춤-* 이름만). 말없음 만들기는 시험 전용이다 — 실제 말 없는 녹화의 닻은 녹화기(ctrl.mjs)가 남긴다.
 말없음이 원래 take에서 닻을 찾는 법(녹화기가 말을 기다리던 자리 — 닻 꼴은 닻셈.py 머리말 「읽는 것」):
@@ -50,7 +50,8 @@ def freeze_cues(out):
         CUEFILES[pre] = str(p.resolve())
 
 
-SCRIPT_WO = ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/대본/06_2_실습_온톨로지설계.md'
+# 옛 take(r1201d-wo*)를 찍은 06-2 대본 — 2026-12-16 새 대본(06_2_실습_스키마짓기)으로 바꿔 끼워 산출물에서 빠졌으니 마지막 판이 있는 커밋에서 읽는다
+SCRIPT_WO, SCRIPT_REV = 'workspace/강의제작/산출물/통합반/실습/02회차/대본/06_2_실습_온톨로지설계.md', '72af8be06'
 MARKS_AT_REC = WORK / 's1203-맞춤-말시각-녹화때'   # 녹화 때 말시각을 떠 둔 곳(2026-12-03, 이 PC에만 — 그 뒤 wv0352 음성을 덜어 지금 말시각은 다른 판)
 KEEP_CUE = 800       # 녹화기: 화면이 선 뒤 0.8초 쉬고 큐 시작
 CHAIN = 120          # 글자 치기 프레임 사이(ms) — 이보다 벌어지면 치기가 끝난 것
@@ -71,8 +72,11 @@ def fresh(name):
 
 
 # ── 구간 모듈에서 녹화기가 부른 것(큐 · at · 구절 · 쉼 · 부탁 조각 · 늘 말 · 기다림 말) ──
-def asks_in(md):
-    t = md.read_text(encoding='utf-8').replace('\r', '')
+def asks_in(rev, path):
+    r = subprocess.run(['git', '-C', str(ROOT), 'show', f'{rev}:{path}'], capture_output=True)
+    if r.returncode:
+        raise SystemExit(f'{rev}:{path}을 읽지 못했다 — {r.stderr.decode("utf-8", "replace")[:300]}')
+    t = r.stdout.decode('utf-8').replace('\r', '')
     i = t.index('\n### 부탁 글')
     out = {}
     for l in t[i + 5:].split('\n### ')[0].split('\n'):
@@ -106,7 +110,7 @@ def structure(take_t):
     else:
         st['by'] = 'wo-common'   # 옛 wo-common seamOut으로 끝난 구간
         common = seg_src('wo-common.mjs')
-        asks = asks_in(SCRIPT_WO)
+        asks = asks_in(SCRIPT_REV, SCRIPT_WO)
         for cid in re.findall(r"W\.along\(c, ctx, '(\w+)'\)", src):
             line = re.search(rf"^ {cid}: \['([①-⑳])', \[(.*)\]\],?\s*$", common, re.M)
             no, inner = line.groups()
@@ -745,7 +749,7 @@ def pass_test(OUT):
         used = {(W(out) / f['file']).resolve() for f in ft['frames']}
         res['바름'] = {'답 굴리기 빼기': pc, '빼기 길이 맞음(1550을 0.1초로 내린 1500)': [c['ms'] for c in pc] == [1500],
                      '굴리기 멈춤이 셈에 없음': not any(a['kind'] == 'settled' and a.get('pass') for a in r['닻']),
-                     '굴리기 글 지도 빠짐(앞 것은 남음)': [m.get('pass') for m in ft['textmap']] == [None],
+                     '굴리기 글 지도: 앞 것은 그대로 · 마지막 멈춤 것은 굴린 뒤 화면으로(맞춤.py)': [(m.get('pass'), bool(m.get('굴린뒤'))) for m in ft['textmap']] == [(None, False), (1, True)],
                      '그 자리 프레임(마지막 하나 말고) 안 씀': f'{sum(1 for q in inner[:-1] if q in used)} / {max(0, len(inner) - 1)}',
                      'duration': r['duration']}
     except (셈오류, 맞춤오류) as e:

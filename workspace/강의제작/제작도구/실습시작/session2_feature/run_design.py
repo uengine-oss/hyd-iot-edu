@@ -1,13 +1,13 @@
 """명령 하나를 실행하고, 결과를 터미널과 결과 화면(output/result.html)에 보인다.
 
 python run.py          받은 원자료 표마다 열 이름 · 줄 수 · 앞의 몇 줄
-python run.py draft    스키마 초안을 내는 기능을 실행한다 — app/features/draft_schema.py의 make_request(data_folder, features_folder)가 만든 부탁을
-                       AI에 한 번 보내고(접속 값과 키는 .env), 받은 답을 스키마 표 넷으로 output/schema/에 적은 뒤,
+python run.py draft    스키마 초안을 내는 기능을 실행한다 — app/features/draft_schema.py의 make_request(data_folder, features_folder)가 만든 글을
+                       LLM에 한 번 보내고(접속 값과 키는 .env), 받은 답을 스키마 표 넷으로 output/schema/에 적은 뒤,
                        스키마의 꼴과 app/features/questions.md의 질문마다 스키마에서 답할 길이 있는지 보인다.
-                       같은 부탁이면 다시 보내지 않고 받아 둔 답(output/model_responses/)을 쓴다.
+                       같은 글이면 다시 보내지 않고 받아 둔 답(output/model_responses/)을 쓴다.
 
-AI에게 받을 답의 꼴(스키마 표 꼴 — JSON 하나)은 미리 들어 있는 코드(app/utils/draft.py의 ANSWER_FORMAT)가 정하고,
-draft_schema.py가 만든 부탁 끝에 그 글을 그대로 붙여 보낸다. 그래서 draft_schema.py는 보낼 것(원자료의 생김새 · 질문 목록 · 기준)만 모은다.
+LLM에게 받을 답의 꼴(스키마 표 꼴 — JSON 하나)은 미리 들어 있는 코드(app/utils/draft.py의 ANSWER_FORMAT)가 정하고,
+draft_schema.py가 만든 글 끝에 그 글을 그대로 붙여 보낸다. 그래서 draft_schema.py는 보낼 것(원자료의 생김새 · 질문 목록 · 기준)만 모은다.
 """
 from pathlib import Path
 import argparse
@@ -20,7 +20,10 @@ from app.utils.tables import ANSWER_TOKENS
 
 #UTF8_OUT#
 ROOT = Path(__file__).resolve().parent
-llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS)      # 응답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
+# 학생이 Codex에 치는 글을 「부탁」이라 부르는 랩이라, LLM에 보내는 것은 터미널에서 「글」 · 「요청」으로 부른다(강사말 「이름」 — 한 낱말이 두 대상을 가리키지 않게,
+# 2회차 확정 대본 wd0404 「request는 우리가 보낼 요청」 · wd0602 「모아 놓은 글을 LLM한테 보냈다는 줄」)
+ANNOUNCE = 'LLM에 글을 보냅니다(요청 해시 {digest}, 이 폴더 기록 {n}번째 · 안내용 상한 {cap}개) — 첫 요청은 1분쯤 걸릴 수 있습니다.'
+llm_client.configure(ROOT, project=True, max_tokens=ANSWER_TOKENS, announce=ANNOUNCE, word='요청')      # 응답 기록은 output/model_responses/, 접속 값과 키는 이 폴더의 .env
 
 from app.utils import actions      # noqa: E402 — llm_client를 이 폴더로 맞춘 뒤 불러온다
 from app.utils.tables import Stop      # noqa: E402

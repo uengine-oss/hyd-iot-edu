@@ -45,14 +45,14 @@ export const LABS = {
  p307: {dir: 'D:/HYD-Practice/p307p-e0076eb3/condition-extract-lab', zip: OUT + '실전반/실습/03회차/랩/condition-extract-lab.zip', features: 8, cues: '실전_03_07_지식추출_큐.json'},
  // wb = 새 06-1(바이브 코딩 모범 패턴) · wd = 새 06-2(질문에 답하는 스키마 짓기) — 새 설계 랩(v99-lab)을 편마다 따로 푼 폴더에서 편 폴더의 단계표(합성/통합_02_06-1 · 06-2/단계표.md)로 찍는다.
  // 06-2는 새 대화로 열어 06-1의 대화를 잇지 않으므로, 06-1 대화가 06-2의 새 대화 화면 「Tasks」 목록에 뜨지 않게 폴더를 나눈다. 큐 파일은 대본을 쓴 뒤 큐만들기.py가 만든다(그 전에는 없어도 단계표가 대본 전이면 찍힌다 — 단계실행.mjs 큐파일).
- wb: {dir: 'D:/HYD-Practice/wbp-89457fa5/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-07_통합2-설계랩-다시짜기/검사/녹화준비3_통합/ontology-lab.zip', features: 4, cues: '통합_02_06-1_바이브코딩모범패턴_큐.json', readme: false},
- wd: {dir: 'D:/HYD-Practice/wdp-89457fa5/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-07_통합2-설계랩-다시짜기/검사/녹화준비3_통합/ontology-lab.zip', features: 4, cues: '통합_02_06-2_스키마짓기_큐.json', readme: false},
+ wb: {dir: 'D:/HYD-Practice/wbp-1af06eac/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '통합_02_06-1_바이브코딩모범패턴_큐.json', readme: false},
+ wd: {dir: 'D:/HYD-Practice/wdp-1af06eac/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '통합_02_06-2_스키마짓기_큐.json', readme: false},
  // wn = 새 07(스키마대로 원자료를 그래프 DB에 넣는 기능 — 기능 랩 v103f, 편 폴더 합성/통합_02_07새) · xg = 실전반 07 덧붙임(돌아가는 그래프에 새 설비 더하기, 편 폴더 합성/실전_02_07덧).
- // wb · wd · wn · xd · xg의 ZIP은 녹화 전 시험을 마친 판에서 말만 고친 시험 사본(build_session2_projects --dest 녹화준비3, 2026-12-10 06-2 가이드 · 공용 터미널 글 · 규칙 줄의 LLM 이름)이다 — 산출물에 넣을 때(생성기 --apply) 바이트가 같으면 zip만 그 자리로 고치고, 바이트가 바뀌면 새 폴더에 풀어 dir도 고친다.
+ // wb · wd · wn의 ZIP은 산출물의 v105(2026-12-16 --apply — 두 반 같은 실습 ZIP, extra/ 짜임)이다. 덧붙임 편(xd · xg)은 그 통합반 편의 촬영 폴더(wd · wn)에서 이어 찍으므로 같은 폴더 · ZIP을 가리킨다(되돌리기 xd-reset · xg-reset도 LABS.wd · wn을 읽는다).
  // xd · xg 덧붙임 편은 통합반 편이 끝난 상태에서 시작하므로, 녹화 밖에서 그 통합반 편이 Codex와 채운 파일을 이 폴더에 옮겨 두고(xg는 되돌리기가 랩 DB를 넣기까지 쌓는다) 새 대화로 찍는다.
- wn: {dir: 'D:/HYD-Practice/wnp-0ec16df7/graph-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-07_통합2-설계랩-다시짜기/검사/녹화준비3_통합/graph-lab.zip', features: 6, cues: '통합_02_07_넣는기능_큐.json', readme: false},
- xd: {dir: 'D:/HYD-Practice/xdp-89457fa5/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-07_통합2-설계랩-다시짜기/검사/녹화준비3_실전/ontology-lab.zip', features: 4, cues: '실전_02_06-2덧_새설비넓히기_큐.json', readme: false},
- xg: {dir: 'D:/HYD-Practice/xgp-0ec16df7/graph-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-07_통합2-설계랩-다시짜기/검사/녹화준비3_실전/graph-lab.zip', features: 6, cues: '실전_02_07덧_새설비더하기_큐.json', readme: false},
+ wn: {dir: 'D:/HYD-Practice/wnp-c242ab0f/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '통합_02_07_넣는기능_큐.json', readme: false},
+ xd: {dir: 'D:/HYD-Practice/wdp-1af06eac/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '실전_02_06-2덧_새설비넓히기_큐.json', readme: false},
+ xg: {dir: 'D:/HYD-Practice/wnp-c242ab0f/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '실전_02_07덧_새설비더하기_큐.json', readme: false},
  // wo = 이미 낸 옛 06-2(v64 설계 랩, 구간 모듈 segs/wo-*.mjs)를 찍은 폴더다. 새 06-2(wd)가 그 영상을 갈음하므로, 새 판을 학생에게 낸 뒤 이 줄 · wo-*.mjs · 그 폴더를 함께 지운다(그 전까지는 옛 판을 고칠 길로 둔다).
  // 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
  // wo · wg의 ZIP은 녹화한 판(v68-lab)을 녹화 원본 자리에 복사해 둔 것이다(2026-12-01): 산출물의 ZIP은 v69-lab(가드레일)으로 바뀌어 촬영 폴더 지문(12a5d8ec · f8e42da6)과 다르다. 영상 화면에 나오는 빈 틀 · 자료 · AGENTS.md 앞줄은 v69와 같은 바이트다.
@@ -119,11 +119,18 @@ export const termLine = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => 
 // 터미널에서 text가 담긴 줄이 보일 때까지 터미널 위에서 휠을 굴린다(up = 위로). 출력이 터미널 높이보다 길어 짚을 줄이 밀려 올라갔을 때 쓴다(회귀 dry p308-0210).
 // 터미널은 DOM에 보이는 줄만 그리므로, 줄을 찾으면 화면 안이다.
 export async function termScrollTo(c, ctx, text, up = true) {
- const seen = () => c.serial(() => ctx.p.evaluate(text => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].some(d => d.textContent.includes(text)), text));
+ // 보인다 = 그 줄이 터미널 칸 안에 있고, 위에 붙어 남는 명령 줄(sticky scroll — 굴려도 맨 위에 서는 「PS …> python run.py …」)에 덮이지 않는다.
+ // 덮인 줄까지 보인다고 치면 굴림이 그 줄을 맨 윗줄에 세워 명령 줄 밑에 숨기고, 그 줄의 강조가 명령 줄 위에 그려졌다(07덧 xg0403 · 화면 대조 12-16).
+ const seen = () => c.serial(() => ctx.p.evaluate(text => {
+  const w = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0); if (!w) return false;
+  const wb = w.getBoundingClientRect(), st = [...w.querySelectorAll('.terminal-sticky-scroll')].map(e => e.getBoundingClientRect()).filter(b => b.height > 0);
+  const top = Math.max(wb.top, ...st.map(b => b.bottom)) - 1;
+  return [...w.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div')].some(d => { const b = d.getBoundingClientRect(); return d.textContent.includes(text) && b.top >= top && b.bottom <= wb.bottom + 1; });
+ }, text));
  if (await seen()) return;
  const w = await c.serial(() => ctx.p.evaluate(() => { const b = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0).getBoundingClientRect(); return {x: b.x + b.width * 0.6, y: b.y + b.height / 2}; }));
  await c.move(w.x, w.y); await c.gate();
- for (let n = 0; n < 20; n++) { await c.serial(() => ctx.p.mouse.wheel(0, up ? -120 : 120)); await ctx.sleep(300); if (await seen()) return; }
+ for (let n = 0; n < 60; n++) { await c.serial(() => ctx.p.mouse.wheel(0, up ? -120 : 120)); await ctx.sleep(300); if (await seen()) return; }   // 휠 한 번에 세 줄쯤 — 넣기 출력(90줄, 2회차 07 load)의 맨 위 절까지 20번으로는 닿지 않았다(2026-12-16)
  throw Error('터미널을 굴려도 줄이 보이지 않음: ' + text);
 }
 // 위로 굴린 터미널을 맨 아래(보이는 마지막 줄이 빈 프롬프트)까지 휠로 내린다 — 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다(단계실행 「터미널 맨 아래로」)
@@ -148,7 +155,12 @@ export const lineAt = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => {
 export const rootHeader = (c, ctx) => c.serial(() => ctx.p.evaluate(() => { const b = document.querySelector('.pane-header[aria-label^="Explorer Section:"] .title').getBoundingClientRect(); return {x: b.x + 20, y: b.y + b.height / 2}; })).then(q => aimed(ctx, '탐색기 폴더 이름', q));
 // 탐색기 줄의 접기 화살표 쪽(이름 위에 오래 두면 경로 툴팁이 아래 줄을 가린다 — 촬영준비 함정)
 export const row = async (c, name, level) => { const q = await c.explorerRow(name, level); return aimed(c.ctx ?? {}, '탐색기 ' + name, {x: q.x - 34, y: q.y, box: c.ctx?.__aims?.at(-1)?.box}); };
-export const rowSeen = (ctx, name, level) => ctx.waitFor('[...document.querySelectorAll(".explorer-folders-view .monaco-list-row")].some(e => e.getAttribute("aria-level") === "' + level + '" && e.innerText.trim() === ' + JSON.stringify(name) + ')', 15000);
+// 탐색기 행 찾기(페이지 안에서 부르는 글) — name은 이름이거나 랩 폴더 기준 경로(「extra/model」). 경로면 그 행의 조상 행 이름까지 맞는 행만 고른다:
+// 이름 · 깊이만으로는 data/model과 extra/model처럼 같은 깊이의 같은 이름 폴더를 가르지 못해 07덧 1장 「폴더 펴기 extra/model」이 멈췄다(2026-12-16).
+// 조상은 목록에서 그 행보다 위에 있는 한 단계 얕은 행이다(탐색기는 펼친 차례대로 그린다).
+const ROWS_IN_PAGE = "((name, level) => { const parts = String(name).split('/'), leaf = parts.at(-1), stack = [], out = []; for (const e of document.querySelectorAll('.explorer-folders-view .monaco-list-row')) { const l = Number(e.getAttribute('aria-level')), n = e.querySelector('.label-name')?.textContent.trim(); stack.length = Math.max(0, l - 1); stack[l - 1] = n; if (l === Number(level) && n === leaf && parts.slice(0, -1).every((q, i) => stack[l - parts.length + i] === q)) out.push(e); } return out; })";
+const rowsJs = (name, level) => ROWS_IN_PAGE + '(' + JSON.stringify(name) + ', ' + JSON.stringify(level) + ')';
+export const rowSeen = (ctx, name, level) => ctx.waitFor(String(name).includes('/') ? rowsJs(name, level) + '.length === 1' : '[...document.querySelectorAll(".explorer-folders-view .monaco-list-row")].some(e => e.getAttribute("aria-level") === "' + level + '" && e.innerText.trim() === ' + JSON.stringify(name) + ')', 15000);
 // 결과 화면: 표에서 첫 칸 글이 name인 줄의 n번째 칸 · 글이 text로 시작하는 제목
 export const cell = (c, ctx, name, n = 0) => c.serial(() => ctx.p.evaluate(({name, n}) => {
  const tr = [...document.querySelectorAll('tr')].filter(r => r.cells[0]?.textContent.trim() === name);
@@ -773,22 +785,22 @@ export const codexInput = async (c, ctx) => { const q = await codexEl(c, ctx, {i
 export const label = name => ({sel: '.explorer-folders-view .monaco-list-row .label-name', text: name});   // 강조 대상: 탐색기 행의 이름 글자
 // 탐색기 행을 짚는 화살표 자리: 이름 왼쪽의 접기 화살표 칸(파일 아이콘보다 왼쪽). 이름이나 아이콘 위에 서면 전체 경로 풍선이 떠 아래 행을 가린다(촬영준비 함정 — wv03-dry2의 components.csv).
 // 위 row(이름 가운데에서 34px 왼쪽)는 긴 이름에서 아직 글자 위라 쓰지 않는다.
-export const twistie = (c, ctx, name, level) => c.serial(() => ctx.p.evaluate(({name, level}) => { const r = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].filter(e => e.getAttribute('aria-level') === String(level) && e.querySelector('.label-name')?.textContent.trim() === name); if (r.length !== 1) throw Error('탐색기 행 ' + name + '(깊이 ' + level + ')이 ' + r.length + '개'); const b = r[0].querySelector('.label-name').getBoundingClientRect(); return {x: b.left - 30, y: b.top + b.height / 2}; }, {name, level}));
+export const twistie = (c, ctx, name, level) => c.serial(() => ctx.p.evaluate(({name, level, js}) => { const r = (0, eval)(js)(name, level); if (r.length !== 1) throw Error('탐색기 행 ' + name + '(깊이 ' + level + ')이 ' + r.length + '개'); const b = r[0].querySelector('.label-name').getBoundingClientRect(); return {x: b.left - 30, y: b.top + b.height / 2}; }, {name, level, js: ROWS_IN_PAGE}));
 // 탐색기 폴더 행(이름 · 깊이)이 펴져 있는가 — 'true' | 'false', 그 행이 없으면 null(fold · wo-common unfold가 쓴다)
-export const expanded = (c, ctx, name, level) => c.serial(() => ctx.p.evaluate(({name, level}) => [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].find(e => e.getAttribute('aria-level') === String(level) && e.querySelector('.label-name')?.textContent.trim() === name)?.getAttribute('aria-expanded') ?? null, {name, level}));
+export const expanded = (c, ctx, name, level) => c.serial(() => ctx.p.evaluate(({name, level, js}) => (0, eval)(js)(name, level)[0]?.getAttribute('aria-expanded') ?? null, {name, level, js: ROWS_IN_PAGE}));
 // 폴더를 눌러 펴거나(open = true) 접는다 — 접기 화살표 칸을 누른다(twistie). 이미 그 상태면 앞 구간의 끝 상태가 어긋난 것이므로 큐 id를 대며 멈춘다(누르면 거꾸로 된다).
 export async function fold(c, ctx, name, level, open) {
  const now = await expanded(c, ctx, name, level);
  if (now === null) throw Error(ctx.cueId + ': 탐색기에 폴더 ' + name + '(깊이 ' + level + ')가 없음 (segs/lab-common.mjs fold)');
  if ((now === 'true') === open) throw Error(ctx.cueId + ': 탐색기 폴더 ' + name + '가 이미 ' + (open ? '펴져' : '접혀') + ' 있음 — 앞 구간의 끝 상태가 아니다 (segs/lab-common.mjs fold)');
  const q = await twistie(c, ctx, name, level); await c.clickAt(q.x, q.y);
- await ctx.waitFor('[...document.querySelectorAll(".explorer-folders-view .monaco-list-row")].find(e => e.getAttribute("aria-level") === "' + level + '" && e.querySelector(".label-name")?.textContent.trim() === ' + JSON.stringify(name) + ')?.getAttribute("aria-expanded") === "' + open + '"', 8000);
+ await ctx.waitFor(rowsJs(name, level) + '[0]?.getAttribute("aria-expanded") === "' + open + '"', 8000);
 }
 // 탐색기의 파일을 연다(행을 누른 뒤 Enter — 촬영준비 길 4, 누르는 자리는 이름 왼쪽 twistie). 이미 열린 탭이면 그 탭이 앞에 온다.
 export async function openFile(c, ctx, name, level) {
  await rowSeen(ctx, name, level);
  const f = await twistie(c, ctx, name, level); await c.clickAt(f.x, f.y); await c.key('Enter');
- await ctx.waitFor('document.querySelector(".tabs-container .tab.active .label-name")?.textContent === ' + JSON.stringify(name));
+ await ctx.waitFor('document.querySelector(".tabs-container .tab.active .label-name")?.textContent === ' + JSON.stringify(String(name).split('/').at(-1)));
  await ctx.sleep(400);
 }
 // 탐색기에서 파일을 복사해 같은 자리에 붙여 넣는다 — 학생 가이드가 시키는 길 그대로(4회차 키 넣기 「.env.example을 복사해 같은 자리에 붙여 넣고」), 그 행을 오른쪽 클릭해

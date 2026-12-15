@@ -99,7 +99,8 @@ import {pathToFileURL} from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const CUEDIR = HERE + '/..';   // 촬영/vscode/ — 큐 파일 *_큐.json 자리(ctrl.mjs와 같다)
 const AUDIO = HERE + '/../음성/';
-const WORK = path.resolve(HERE, JSON.parse(fs.readFileSync(HERE + '/config.json', 'utf8')).work).replace(/\\/g, '/');
+const CFG = JSON.parse(fs.readFileSync(HERE + '/config.json', 'utf8'));
+const WORK = path.resolve(HERE, CFG.work).replace(/\\/g, '/');
 const COLS = ['#', '가이드', '큐', '구절', '단계', '대상', '모양'];
 const SAME = '〃', END = '(말 끝)', BEFORE = '(말 앞)', SPECIAL = [SAME, END, BEFORE];
 const SHAPES = {'띠': 'band', '밑줄': 'underline', '테두리': 'box', '동그라미': 'circle'};
@@ -587,9 +588,9 @@ async function 한단계(c, ctx, r, st, P) {
   case '글상자': { const d = P.notes[a.note]; return c.note(a.n ? d.lines.slice(0, a.n) : d.lines, {title: d.title ?? undefined, at: d.at ?? undefined}); }
   case '글상자 걷기': return c.note(null);
   case '새 터미널': await newTerminal(c, ctx); await termWait(ctx, prompt); return afterResult(ctx);
-  case '폴더 펴기': return fold(c, ctx, a.name, a.level, true);
-  case '폴더 접기': return fold(c, ctx, a.name, a.level, false);
-  case '파일 열기': return openFile(c, ctx, a.name, a.level);
+  case '폴더 펴기': return fold(c, ctx, a.path, a.level, true);   // 경로로 넘겨 같은 깊이의 같은 이름 폴더(data/model · extra/model)를 가른다(lab-common ROWS_IN_PAGE)
+  case '폴더 접기': return fold(c, ctx, a.path, a.level, false);
+  case '파일 열기': return openFile(c, ctx, a.path, a.level);
   case '탭 닫기': return closeTab(c, ctx, a.name);
   case '탐색기 복사 붙여 넣기': st.pasted = {name: await copyPaste(c, ctx, a.name, a.level), level: a.level}; return afterResult(ctx);
   case '이름 바꾸기': { if (!st.pasted) throw Error(ctx.cueId + ': 이름 바꾸기 앞에 이 구간에서 「탐색기 복사 붙여 넣기」로 붙인 행이 없음 (촬영도구/단계실행.mjs)'); await renameRow(c, ctx, st.pasted.name, a.name, st.pasted.level); st.pasted = null; return afterResult(ctx); }
@@ -698,7 +699,7 @@ export function 구간(file, name) {
   for (const g of P.groups) {
    if (skip) { if (g === skip) skip = null; continue; }
    if (g.kind === 'end') { st.cut = await 끝맺기(c, ctx, [...st.shown].map(n => c.pen(P.pens[n]))); st.shown.clear(); continue; }
-   if (g.kind === 'wait' && g.term) { await 터미널기다림(c, ctx, st.ran, g.term.text, g.lines, g.term.timeout); st.ran = 0; continue; }
+   if (g.kind === 'wait' && g.term) { await 터미널기다림(c, ctx, st.ran, g.term.text, g.lines, g.term.timeout, prompt); st.ran = 0; continue; }
    if (g.kind === 'wait') {   // 답 기다림(큐 밖): 기다림 말 후보를 닻으로 남기고(녹화) 답이 다 서면 answer_done · 답 굴리기(lab-common codexWait), 결과 뒤 쉼
     if (st.sent === 'nosend') { for (const id of g.lines) await ctx.say(id, null); rep(ctx, {op: 'wait', target: 'Codex 답(리허설 — 보내지 않아 기다리지 않음)'}); st.sent = null; continue; }
     if (!st.sent) throw Error(name + ' ' + at(P.t, g.rows[0].no) + ': 답 기다림 앞에 보낸 부탁이 없음 (촬영도구/단계실행.mjs)');
@@ -964,6 +965,8 @@ export function 묶기(timing, P, take) {
   if (!pl) { out.push({...a, cue: map(a.cue)}); continue; }
   if (a.kind === 'first_op') {
    const ph = phOf.get(a.at) ?? no('첫 조작 닻의 자리 구절 ' + a.at + '을 표에서 찾지 못함');
+   // 큐의 둘째 덩이부터는 첫 조작 닻을 구절 닻으로 옮기는데, 그 줄이 부탁 줄이면 녹화가 같은 줄(⟦번호⟧)의 구절 닻도 남겼다 — 한 줄은 구절 닻 하나다(둘이면 닻셈이 둘째를 첫째 뒤에서 찾다 멈췄다)
+   if (!pl.first && timing.anchors.some(b => b.kind === 'phrase' && b.cue === a.cue && b.phrase === a.at)) continue;
    if (pl.first) out.push({...a, cue: pl.cue, at: ph, ...chars(pl.cue, ph, true)});
    else { const {at: _, pointFrac, commitFrac, pointDelay, commitLead, ...b} = a; out.push({...b, kind: 'phrase', cue: pl.cue, phrase: ph, ...chars(pl.cue, ph, false)}); }
    lastHead.set(a.cue, {first: pl.first, ph, out: out.at(-1)}); continue;
@@ -998,10 +1001,22 @@ export function 묶기(timing, P, take) {
   else if (a.actionEnd != null) cur.actionEnd = a.actionEnd;
  }
  const recue = x => x.cue != null && place.has(x.cue) ? {...x, cue: place.get(x.cue).cue} : x;
- return {...timing, anchors: out.map((a, i) => [a, i]).sort((x, y) => x[0].rec - y[0].rec || x[1] - y[1]).map(x => x[0]),
+ return 화면값맞춤({...timing, anchors: out.map((a, i) => [a, i]).sort((x, y) => x[0].rec - y[0].rec || x[1] - y[1]).map(x => x[0]),
   actions: [...acts.values()].sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id)),
   highlights: (timing.highlights ?? []).map(recue), drawings: (timing.drawings ?? []).map(recue),
-  result: {...timing.result, 단계: {...rec, 모드: '묶음', 표: path.relative(HERE, P.t.file).replace(/\\/g, '/'), 줄: P.rows}, 묶음: {from: take}}};
+  result: {...timing.result, 단계: {...rec, 모드: '묶음', 표: path.relative(HERE, P.t.file).replace(/\\/g, '/'), 줄: P.rows}, 묶음: {from: take}}}, take);
+}
+// 다른 화면 값(VP — Neo4j Browser 1536 × 864)으로 찍은 구간의 CSS px 칸(숨긴 강조 · 화살표 이동 · 끝 자리)을 config.json viewport의 CSS px로 옮긴다 — 맞추기 · 얹기 · encode.py는
+// 한 화면 값(1920 / config 폭)으로 프레임 px를 센다. 옮기지 않으면 07 wn-01b의 연결 단추 테두리가 프레임에서 135px 왼쪽에 그려지고 얹기가 화살표를 찾지 못했다.
+// 화면 값 기록이 없는 take(2026-12-16 전 녹화)는 그대로다. 그림(drawings)은 아직 옮기지 않는다 — 다른 화면 값의 구간에 그림이 있으면 멈춘다.
+function 화면값맞춤(t, take) {
+ const v = t.viewport, W = CFG.viewport.width;
+ if (!v || v.width === W) return t;
+ if ((t.drawings ?? []).length) throw new 표오류(take + ': 화면 값 ' + v.width + '로 찍은 구간에 그림이 있다 — 그림 좌표는 아직 옮기지 않는다(단계실행.mjs 화면값맞춤)');
+ const k = W / v.width, s = x => typeof x === 'number' ? Math.round(x * k * 100) / 100 : x, xy = o => o && {...o, x: s(o.x), y: s(o.y)};
+ return {...t, viewport: CFG.viewport, 찍은화면: v,
+  highlights: (t.highlights ?? []).map(h => ({...h, rects: (h.rects ?? []).map(r => r.map(s))})),
+  motions: (t.motions ?? []).map(m => ({...xy(m), from: xy(m.from)})), pointerEnd: xy(t.pointerEnd)};
 }
 
 // ── 점검: 묶기와 같은 셈을 take 없이 하고, 첫 걸림에서 멈추지 않고 걸린 것을 모두 모은다(촬영도구/고침범위.py가 읽는다) ──

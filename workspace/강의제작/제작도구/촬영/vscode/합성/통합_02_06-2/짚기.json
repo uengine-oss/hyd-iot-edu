@@ -1,0 +1,66 @@
+[
+ {
+  "cue": "wd0208",
+  "phrase": "답이 왔네요",
+  "text": "답안 33행을",
+  "where": "codex",
+  "to": {
+   "cue": "wd0208",
+   "phrase": "그런데 답안지를"
+  }
+ },
+ {
+  "cue": "wd0307",
+  "phrase": "파일 이름은 넣지 않았다고",
+  "text": "특정 자료나 파일 이름은 넣지 않았습니다",
+  "where": "codex"
+ },
+ {
+  "cue": "wd0304",
+  "phrase": "다 만들었다고",
+  "text": "make_request를 구현했습니다",
+  "where": "codex"
+ },
+ {
+  "cue": "wd0805",
+  "phrase": "네 번째 질문과 날짜",
+  "text": "답 15행을",
+  "where": "codex"
+ },
+ {
+  "cue": "wd0104",
+  "phrase": "criteria는 기준",
+  "text": "criteria.md",
+  "where": "explorer"
+ },
+ {
+  "cue": "wd0104",
+  "phrase": "draft_schema는",
+  "text": "draft_schema.py",
+  "where": "explorer"
+ },
+ {
+  "cue": "wd0104",
+  "phrase": "expected는",
+  "text": "expected.csv",
+  "where": "explorer"
+ },
+ {
+  "cue": "wd0104",
+  "phrase": "questions는 질문 목록",
+  "text": "questions.md",
+  "where": "explorer"
+ },
+ {
+  "cue": "wd0307",
+  "phrase": "속성 하나로 구별이 안 되면",
+  "text": "여러 값의 조합이 있어야 유일하다면 복합 식별자로",
+  "where": "editor"
+ },
+ {
+  "cue": "wd0704",
+  "phrase": "속성 하나로 구별이 안 되면",
+  "text": "여러 값의 조합이 있어야 유일하다면 복합 식별자로",
+  "where": "editor"
+ }
+]

@@ -15,14 +15,19 @@
   맞춤.json 닻 [{kind, cue, out, target, why}](맞춘 take 폴더) — 합칠 때 검사 「구절보다 늦게 섬」.
 짚기 — 편 폴더 짚기.json의 꼴과 뜻(이 머리말이 정본이다). 녹화 때 모듈이 짚을 수 있는 대상(단계표의 짚기 — 화살표가 실제로 그 대상에 가야 한다)은 녹화 때 c.emph로 짚어
   숨긴 강조로 남기고, 녹화 전에는 글을 알 수 없는 대상(Codex 답 안의 글)만 대본을 쓴 작업자가 녹화 뒤 글 지도를 보고 「이 구절에서 이 글을 짚는다」로 적는다. 얹기는 한 take에서
-  둘을 함께 그린다: [{cue, phrase, text, where?, shape?, to?, keep?}]
+  둘을 함께 그린다: [{cue, phrase, text, where?, shape?, to?, keep?, 대신?}]
   cue · phrase — 그 큐의 지금 말 글에 한 번만 있는 구절. 시작 = 그 take에서 그 큐 말 시작 + 구절 머리 때(phrase_at — 말시각(닻셈.py 말시각_파일 — <work>/말시각/<큐>@<음성 sha256 앞 16자>.json), 어림이면 글자 수 비율).
     말시각이 없거나 지금 음성과 다른 판이면 멈춘다(합성.py가 굽기 전에 말시각.py로 만든다).
   text — 글 지도 칸의 글에 든 글(빈칸 · 줄바꿈 없는 빈칸이 여럿이어도 빈칸 하나로 본다). where — editor · terminal · explorer · tab · codex · result · other 가운데 하나로 좁힌다.
   shape — band(기본) · underline · box · circle(고르는 기준은 영상 V-11). to — 끝 구절 {cue, phrase}. 없으면 시작 뒤 가장 이른 것: 다음 강조(녹화 강조 포함) · 다음 짚기의 시작,
     그 큐 말 끝, 조작 시작(actionStart), take 끝.
-  keep — 녹화기는 다음 강조가 시작하면 앞 강조를 지운다(견주는 말만 keep). 짚기도 같아서, 시작할 때 떠 있는 녹화 강조를 그때 걷고(얹은 take의 그 강조 끝도 그 때로 고쳐 적는다)
-    keep: true면 함께 둔다. 프레임에 구워진 강조(숨기지 않은 기록 — 말이 구워진 옛 take)는 걷을 수 없으므로 그때 떠 있으면 멈춘다.
+  keep — 녹화기는 다음 강조가 시작하면 앞 강조를 지운다(견주는 말만 keep). 짚기도 같아서, 시작할 때 떠 있는(같은 때 시작한 것까지) 녹화 강조를 그때 걷고(얹은 take의
+    그 강조 끝도 그 때로 고쳐 적는다 — 한 녹화 강조가 떠 있는 동안 짚기가 여럿 시작하면 가장 이른 짚기가 걷는다) keep: true면 함께 둔다. 프레임에 구워진 강조(숨기지 않은
+    기록 — 말이 구워진 옛 take)는 걷을 수 없으므로 그때 떠 있으면 멈춘다.
+  대신 — true면 이 짚기가 서 있는 동안(시작 ~ to) 시작하는 그 큐의 녹화 강조를 그리지 않고 이 짚기로 바꿔 그린다(얹은 take에는 그 강조의 끝을 시작과 같게,
+    endBy 「짚기 N 대신」으로 적는다). 녹화 짚기가 대상을 틀리게 칠했는데 다시 찍지 않고 고칠 때 쓴다 — 06-1 wb0905는 단계표가 오일 쿨러 세 줄을 범위
+    「HYD-01 …」~「HYD-03 …」로 적어 사이 줄 열아홉 개가 칠해졌다. 녹화 강조는 화살표 이동이 끝난 뒤 서므로 그냥 짚기를 얹으면 그 사이 틀린 강조가 잠깐 보인다.
+    to가 있어야 하고(없으면 바꿀 강조의 시작이 끝 후보가 된다), 그 동안 시작하는 그 큐의 녹화 강조가 없거나 프레임에 구워져 있으면 멈춘다.
   칸 찾기 — 시작 때 떠 있던 글 지도(rec ≤ 시작인 마지막 것)에서 text를 담은 칸이 꼭 하나여야 하고, 강조 상자는 그 칸의 box다(칸 단위 — 줄 안의 낱말 조각만 짚을 자리는
     녹화 때 c.emph로 짚어 숨긴 강조로 남긴다). 없거나 둘 이상이면 큐 · 구절 · 글과 찾은 칸들을 대며 멈춘다.
   짚는 동안 그 칸 자리의 화면이 글 지도를 찍은 때와 같아야 한다(화살표 그림 자리만 뺀다 — 차 PIN_DIFF 넘는 점이 칸 넓이의 PIN_PTS를 넘으면 굴렀거나 바뀐 것). 아니면 멈춘다.
@@ -373,7 +378,7 @@ def textmap_at(take, ms, who):
     return hits[-1]['rec'], json.loads(f.read_text(encoding='utf-8'))['items'], f
 
 
-def resolve_pins(take, pins, other_starts):
+def resolve_pins(take, pins):
     """이 take의 큐에 걸린 짚기 → 강조 op와 풀이 기록. pins = [(짚기 번호, 칸)]."""
     t, cues = take.t, {a['id'] for a in take.t['actions']}
     rows, ops = [], []
@@ -381,23 +386,51 @@ def resolve_pins(take, pins, other_starts):
     starts = []
     for j, p in mine:
         who = f"짚기 {j}(큐 {p['cue']} · 구절 「{p['phrase']}」 · 글 「{p['text']}」, take {take.name})"
-        bad = set(p) - {'cue', 'phrase', 'text', 'where', 'shape', 'to', 'keep'}
+        bad = set(p) - {'cue', 'phrase', 'text', 'where', 'shape', 'to', 'keep', '대신'}
         if bad or not all(isinstance(p.get(k), str) and p[k] for k in ('cue', 'phrase', 'text')):
-            fail(f'{who}: 짚기 칸은 {{cue, phrase, text, where?, shape?, to?, keep?}}다 — 모르는 칸 {sorted(bad)} 또는 빈 글')
+            fail(f'{who}: 짚기 칸은 {{cue, phrase, text, where?, shape?, to?, keep?, 대신?}}다 — 모르는 칸 {sorted(bad)} 또는 빈 글')
         if p.get('shape', 'band') not in ('band', 'underline', 'box', 'circle'):
             fail(f"{who}: shape는 band · underline · box · circle — {p['shape']}")
-        if not isinstance(p.get('keep', False), bool):
-            fail(f"{who}: keep은 true · false다 — {p['keep']}")
+        for k in ('keep', '대신'):
+            if not isinstance(p.get(k, False), bool):
+                fail(f"{who}: {k}은 true · false다 — {p[k]}")
+        if p.get('대신') and p.get('to') is None:
+            fail(f'{who}: 대신은 끝 구절 to와 함께 쓴다 — 없으면 바꿔 그릴 녹화 강조의 시작이 이 짚기의 끝이 된다')
+        if p.get('to') is not None and not (isinstance(p['to'], dict) and set(p['to']) == {'cue', 'phrase'}):
+            fail(f'{who}: to는 {{cue, phrase}}다 — {p["to"]}')
         x, a = phrase_at(t, p['cue'], p['phrase'], who)
         starts.append(x)
-    for (j, p), x in zip(mine, starts):
+    hl = t.get('highlights', [])
+    ends_to = [phrase_at(t, p['to']['cue'], p['to']['phrase'], f"짚기 {j} to")[0] if p.get('to') is not None else None for j, p in mine]
+    # 대신: 이 짚기가 서 있는 동안 시작하는 그 큐의 녹화 강조는 그리지 않는다(머리말 「짚기」)
+    dropped = {}
+    for n, (j, p) in enumerate(mine):
+        if p.get('대신'):
+            ids = [i for i, h in enumerate(hl) if h.get('cue') == p['cue'] and h.get('start') is not None and starts[n] <= rec_t(t, h['start']) < ends_to[n]]
+            who = f"짚기 {j}(큐 {p['cue']} · 구절 「{p['phrase']}」 · 대신, take {take.name})"
+            if not ids:
+                fail(f'{who}: {starts[n]:.0f} ~ {ends_to[n]:.0f}ms에 시작하는 그 큐의 녹화 강조가 없다 — 바꿔 그릴 것이 없으면 대신을 뺀다')
+            if not all(hl[i].get('hidden') for i in ids):
+                fail(f'{who}: 바꿔 그릴 녹화 강조가 프레임에 구워져 있다(숨기지 않은 기록) — 그리지 않을 수 없다')
+            for i in ids:
+                dropped.setdefault(i, n)
+    other_starts = [h['start'] for i, h in enumerate(hl) if h.get('start') is not None and i not in dropped]
+    # 녹화기는 다음 강조가 시작하면 앞 강조를 지운다(견주는 말만 keep) — 짚기도 시작할 때 떠 있는 녹화 강조를 걷는다. 같은 때 시작한 녹화 강조도
+    # 녹화기에서처럼 뒤에 온 짚기가 바꿔 그린다. 한 녹화 강조가 떠 있는 동안 짚기가 여럿 시작하면 가장 이른 짚기만 걷는다 — 뒤 짚기에게는 이미 화면에 없다
+    # (06-2 wd0104 — 폴더 강조 하나 위에서 파일 넷을 차례로 짚자 둘째 짚기가 없는 강조를 걷으려다 덧그림이 멈췄다)
+    def live_at(x):
+        return [i for i, h in enumerate(hl) if i not in dropped and h.get('start') is not None and rec_t(t, h['start']) <= x
+                and (h.get('end') is None or rec_t(t, h['end']) > x)]
+    gone = {}
+    for n in sorted(range(len(mine)), key=lambda n: (starts[n], n)):
+        if not mine[n][1].get('keep'):
+            for i in live_at(starts[n]):
+                gone.setdefault(i, n)
+    for n, ((j, p), x) in enumerate(zip(mine, starts)):
         who = f"짚기 {j}(큐 {p['cue']} · 구절 「{p['phrase']}」 · 글 「{p['text']}」, take {take.name})"
         a = next(a for a in t['actions'] if a['id'] == p['cue'])
         if p.get('to') is not None:
-            if not (isinstance(p['to'], dict) and set(p['to']) == {'cue', 'phrase'}):
-                fail(f'{who}: to는 {{cue, phrase}}다 — {p["to"]}')
-            end, _ = phrase_at(t, p['to']['cue'], p['to']['phrase'], who + ' to')
-            why = '구절(to)'
+            end, why = ends_to[n], '구절(to)'
         else:
             cands = [(a['time'] + a['duration'], '그 큐 말 끝'), (t['duration'], 'take 끝')]
             cands += [(s, '다음 강조') for s in other_starts + starts if s > x]
@@ -413,15 +446,16 @@ def resolve_pins(take, pins, other_starts):
             fail(f"{who}: {x:.0f}ms에 떠 있던 글 지도({f.name}, {rec:.0f}ms)에서 그 글{'(' + p['where'] + ')' if p.get('where') else ''}을 담은 칸이 {len(found)}개다"
                  + (' — ' + ' · '.join(near) if near else '') + ' — 글을 더 길게 주거나 where로 좁힌다')
         bx, by, bw, bh = found[0]['box']
-        # 녹화기는 다음 강조가 시작하면 앞 강조를 지운다(견주는 말만 keep) — 짚기도 시작할 때 떠 있는 녹화 강조를 걷는다. 프레임에 구워진 강조(숨기지 않은 기록)는 걷을 수 없다
-        live = [i for i, h in enumerate(t.get('highlights', [])) if h.get('start') is not None and rec_t(t, h['start']) < x
-                and (h.get('end') is None or rec_t(t, h['end']) > x)] if not p.get('keep') else []
+        # 프레임에 구워진 강조(숨기지 않은 기록)는 걷을 수 없다
+        live = [i for i in live_at(x) if gone.get(i) == n]
         if live and not all(t['highlights'][i].get('hidden') for i in live):
             fail(f"{who}: 시작({x:.0f}ms)에 프레임에 구워진 녹화 강조({', '.join(str(t['highlights'][i].get('cue')) for i in live)})가 떠 있다 — 걷을 수 없으니"
                  ' 그 강조가 걷힌 뒤의 구절을 고르거나, 함께 보일 말이면 keep: true를 준다')
         rows.append({'pin': j, 'cue': p['cue'], 'phrase': p['phrase'], 'text': p['text'], 'where': found[0].get('where'), 'found': found[0]['text'],
                      'box': [bx, by, bw, bh], 'textmap': f.name, 'rec': rec, 'start': round(x, 1), 'end': round(end, 1), 'endBy': why, 'shape': p.get('shape', 'band'),
-                     'cleared': live, 'who': who})
+                     'cleared': live, 'replaced': [i for i, m in dropped.items() if m == n], 'who': who})
+        if rows[-1]['replaced']:
+            ops.append({'t': round(x, 1), 'drop': rows[-1]['replaced']})
         if live:
             ops.append({'t': round(x, 1), 'clear': live})
         ops.append({'t': round(x, 1), 'id': f'z{j}', 'shape': p.get('shape', 'band'), 'rects': [[bx, by, bw, bh]]})
@@ -437,7 +471,7 @@ class Overlay:
         self.src, self.out_name, self.out = Take(take), out, WORK / out
         t = self.src.t
         self.hidden = hidden_count(t, f'take {take}')
-        self.pin_rows, pin_ops = resolve_pins(self.src, pins, [h['start'] for h in t.get('highlights', []) if h.get('start') is not None])
+        self.pin_rows, pin_ops = resolve_pins(self.src, pins)
         self.tracks = [{'name': 'pointer', 'kind': 'pointer', 'at': list(PTR_AT)}]
         if self.hidden or pin_ops:
             self.tracks.append({'name': 'layer', 'kind': 'replay', 'timing': str(self.src.dir / 'timing.json'), 'replay': bool(self.hidden), 'extra': pin_ops,
@@ -554,7 +588,8 @@ class Overlay:
         work = tmp / '_그림'; work.mkdir()
         renders = draw(work, self.tracks, f'얹기 멈춤: {self.src.name}')
         rp = renders['pointer']
-        self.ptr = 화살표그림(rp.load(rp.samples[0]['file']))
+        shot = self.src.t.get('찍은화면')   # 다른 화면 값으로 찍은 take(단계실행.mjs 화면값맞춤) — 화살표가 프레임에서 그만큼 크다
+        self.ptr = 화살표그림(rp.load(rp.samples[0]['file']), (1920 / shot['width']) / S if shot else 1.0)
         self.still_first = {}                               # 이동이 없는 take: near → 그 near로 처음 화살표를 찾은 프레임(arrow_spec)
         self.check_pins()
         R = renders.get('layer')
@@ -630,6 +665,8 @@ class Overlay:
         for r in self.pin_rows:
             for i in r['cleared']:                          # 짚기가 시작하며 걷은 녹화 강조 — 기록의 끝을 화면대로
                 t['highlights'][i].update(end=r['start'], endBy=f"짚기 {r['pin']} 시작")
+            for i in r['replaced']:                         # 짚기가 대신 그린 녹화 강조 — 그리지 않았으니 끝을 시작과 같게
+                t['highlights'][i].update(end=t['highlights'][i]['start'], endBy=f"짚기 {r['pin']} 대신")
         for r in self.pin_rows:
             t.setdefault('highlights', []).append({'cue': r['cue'], 'shape': r['shape'], 'rects': [[v / S for v in r['box']]], 'start': r['start'], 'end': r['end'] if r['end'] < t['duration'] else None,
                                                    'endBy': '짚기', 'pin': r['pin'], 'overlaid': True})
@@ -673,12 +710,18 @@ def grow(m):
 
 
 # ── 얹기: 화살표 찾기 · 얹은 그림 한 장 · 얹은 그림 보관함(나란히 도는 프로세스도 이 함수들을 쓴다) ──
-def 화살표그림(a):
-    """그린 화살표 한 장(1920×1080 RGBA float32 — Render.load) → 찾고 다시 얹는 값: rgb · msk(거의 불투명한 점) · paste(닿은 점을 한 점 넓힘) · off(그린 자리 PTR_AT에서 그림 왼쪽 위까지)."""
+def 화살표그림(a, k=1.0):
+    """그린 화살표 한 장(1920×1080 RGBA float32 — Render.load) → 찾고 다시 얹는 값: rgb · msk(거의 불투명한 점) · paste(닿은 점을 한 점 넓힘) · off(그린 자리 PTR_AT에서 그림 왼쪽 위까지).
+    k = 그 take를 찍은 화면에서 화살표가 config 화면보다 큰 배(Neo4j Browser를 VP 1536으로 찍으면 1.2 — 화살표는 CSS 크기가 같아 프레임에서 그만큼 크다). 묶기가 좌표를
+    config 화면 값으로 옮긴 take(timing 찍은화면)는 그림만 그 배로 키워 찾고 얹는다."""
     ys, xs = np.nonzero(a[..., 3] > 0)
     x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
     q = a[y0:y1, x0:x1]
-    return {'rgb': q[..., :3], 'msk': q[..., 3] >= 0.9 * 255, 'paste': grow(q[..., 3] > 0), 'off': (float(x0) - PTR_AT[0] * S, float(y0) - PTR_AT[1] * S)}
+    if abs(k - 1) > 1e-6:
+        im = PIL.Image.fromarray(np.clip(q, 0, 255).astype(np.uint8), "RGBA")
+        q = np.asarray(im.resize((round(q.shape[1] * k), round(q.shape[0] * k)), PIL.Image.LANCZOS)).astype(np.float32)
+    off = ((float(x0) - PTR_AT[0] * S) * k, (float(y0) - PTR_AT[1] * S) * k)
+    return {'rgb': q[..., :3], 'msk': q[..., 3] >= 0.9 * 255, 'paste': grow(q[..., 3] > 0), 'off': off}
 
 
 def 화살표자리(spec, near, P, img_of, who):

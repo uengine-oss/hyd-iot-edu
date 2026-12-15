@@ -279,7 +279,7 @@ def 셈(timing, 큐들, 음성들, 바뀜=None, 서있음=None, 움직임=None, 
             pass_cuts.append((a['rec'], a['rec'] + L, L))
     inside = lambda b: any(c0 + EPS < b['rec'] < c1 - EPS for c0, c1, _ in pass_cuts)
     for k, a in enumerate(anchors):
-        if inside(a) and not (a['kind'] == 'settled' and a.get('pass')):
+        if inside(a) and not (a['kind'] == 'settled' and a.get('pass') is not None):   # pass 0 = 답이 한 화면이라 굴리지 않고 선 때(lab-common answerPass) — 그것도 굴리기의 멈춤이다
             raise 셈오류(f"{take} 닻 {k}({a['kind']} {a.get('cue') or ''} rec {a['rec']:.0f}): 답 굴리기 안에 굴리기의 멈춤(settled pass) 말고 다른 닻이 있다")
     anchors = [a for a in anchors if not inside(a)]   # 굴리기의 멈춤은 빼는 자리라 셈하지 않는다
     seq = sorted([dict(a, _k=k) for k, a in enumerate(anchors)] + [dict(e, _k=None) for e in op_ends], key=lambda a: (a['rec'], 0 if a['_k'] is not None else 1))

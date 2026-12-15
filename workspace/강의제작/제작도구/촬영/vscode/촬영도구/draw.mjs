@@ -56,7 +56,7 @@ export function drawInPage(a){
    const txt=e=>norm(e.textContent||'');
    let es=[...document.querySelectorAll(s.sel)].filter(vis);
    if(s.text!=null)es=es.filter(e=>norm(e.getAttribute('aria-label')||e.textContent||'').trim()===s.text);
-   if(s.starts!=null)es=es.filter(e=>txt(e).trimStart().startsWith(s.starts));
+   if(s.starts!=null)es=es.filter(e=>txt(e).trimStart().startsWith(s.starts.trimStart()));   // 요소 글은 앞 빈칸을 걷고 견주므로 대상 글도 걷는다 — 들여 쓴 줄(「    raise …」 · 「   - 4호기…」)이 0개로 멈췄다(2026-12-16 06-2 녹화)
    if(s.has!=null)es=es.filter(e=>txt(e).includes(s.has));
    if(s.cell)es=es.filter(e=>norm(e.cells?.[s.cell[0]]?.textContent||'').trim()===s.cell[1]);
    if(s.pick==='last'&&es.length)es=[es.at(-1)];

@@ -1,2 +1,50 @@
-# 기대 답 하나마다 한 줄 — 번호: 질문 번호 · 물을_값: 그 질문의 물을 값 하나 · 답: 답 하나의 값들(원자료 글자 그대로, 여럿이면 |로 이음) · 근거: 그 답을 찾은 파일과 그 줄을 찾을 수 있는 값
+# 답안지 — 질문 목록의 「- 」 줄마다 답이 무엇이어야 하는지 원자료에서 찾아 미리 적어 둔다. 한 줄은 쉼표로 나눈 네 열이다 — 번호: 질문 번호 · 물을_값: 그 질문 아래 「- 」 줄에서 줄마다 바뀌는 값 그 글자만(줄 글 전체가 아니다 — 「1호기(HYD-01)에는 …」 줄이면 HYD-01, 날짜는 2020-01-01 꼴) · 답: 그 줄의 답을 이루는 값들(원자료 글자 그대로 — 단위는 원자료에 따로 적혀 있으니 값에 붙이지 않는다, 여럿이면 |로 잇는다 — |는 이 열 안에서만 쓴다) · 근거: 그 답을 찾은 파일과 그 줄을 찾을 수 있는 값(쉼표 없이 띄어 쓴다)
+# 답 하나에 한 줄 — 물을 값 하나에 답이 여럿이면(답이 여섯이면 여섯 줄) 줄을 나눠 적고, 그 줄들의 물을_값은 모두 같다
 번호,물을_값,답,근거
+1,HYD-01,오일 쿨러 | TS1,sensors.csv 설비코드 HYD-01 · 태그 TS1
+1,HYD-01,오일 쿨러 | TS2,sensors.csv 설비코드 HYD-01 · 태그 TS2
+1,HYD-01,작동유 탱크 | TS3,sensors.csv 설비코드 HYD-01 · 태그 TS3
+1,HYD-01,주 펌프 (A) | PS1,sensors.csv 설비코드 HYD-01 · 태그 PS1
+1,HYD-01,전환 밸브 | PS2,sensors.csv 설비코드 HYD-01 · 태그 PS2
+1,HYD-01,리턴 필터 | PS4,sensors.csv 설비코드 HYD-01 · 태그 PS4
+1,HYD-01,구동 모터 | EPS1,sensors.csv 설비코드 HYD-01 · 태그 EPS1
+1,HYD-01,주 펌프 (A) | FS1,sensors.csv 설비코드 HYD-01 · 태그 FS1
+1,HYD-01,오일 쿨러 | FS2,sensors.csv 설비코드 HYD-01 · 태그 FS2
+1,HYD-01,쿨러 팬 | VS1,sensors.csv 설비코드 HYD-01 · 태그 VS1
+1,HYD-04,수냉 열교환기 | TS1,sensors.csv 설비코드 HYD-04 · 태그 TS1
+1,HYD-04,수냉 열교환기 | TS2,sensors.csv 설비코드 HYD-04 · 태그 TS2
+1,HYD-04,작동유 탱크 | TS3,sensors.csv 설비코드 HYD-04 · 태그 TS3
+1,HYD-04,주 펌프 (A) | PS1,sensors.csv 설비코드 HYD-04 · 태그 PS1
+1,HYD-04,전환 밸브 | PS2,sensors.csv 설비코드 HYD-04 · 태그 PS2
+1,HYD-04,리턴 필터 | PS4,sensors.csv 설비코드 HYD-04 · 태그 PS4
+1,HYD-04,구동 모터 | EPS1,sensors.csv 설비코드 HYD-04 · 태그 EPS1
+1,HYD-04,주 펌프 (A) | FS1,sensors.csv 설비코드 HYD-04 · 태그 FS1
+1,HYD-04,수냉 열교환기 | FS2,sensors.csv 설비코드 HYD-04 · 태그 FS2
+2,유온,HYD-01 | HPP-45A | TS1 | 48 | 65 | 상한,"sensors.csv 설비코드 HYD-01 · 태그 TS1, equipment.csv 설비코드 HYD-01"
+2,유온,HYD-02 | HPP-45A | TS1 | 48 | 65 | 상한,"sensors.csv 설비코드 HYD-02 · 태그 TS1, equipment.csv 설비코드 HYD-02"
+2,유온,HYD-03 | HPP-45A | TS1 | 48 | 65 | 상한,"sensors.csv 설비코드 HYD-03 · 태그 TS1, equipment.csv 설비코드 HYD-03"
+2,유온,HYD-04 | HPP-45B | TS1 | 46 | 65 | 상한,"sensors.csv 설비코드 HYD-04 · 태그 TS1, equipment.csv 설비코드 HYD-04"
+2,토출 압력,HYD-01 | HPP-45A | PS1 | 182 | 130 | 하한,"sensors.csv 설비코드 HYD-01 · 태그 PS1, equipment.csv 설비코드 HYD-01"
+2,토출 압력,HYD-02 | HPP-45A | PS1 | 182 | 130 | 하한,"sensors.csv 설비코드 HYD-02 · 태그 PS1, equipment.csv 설비코드 HYD-02"
+2,토출 압력,HYD-03 | HPP-45A | PS1 | 182 | 130 | 하한,"sensors.csv 설비코드 HYD-03 · 태그 PS1, equipment.csv 설비코드 HYD-03"
+2,토출 압력,HYD-04 | HPP-45B | PS1 | 190 | 140 | 하한,"sensors.csv 설비코드 HYD-04 · 태그 PS1, equipment.csv 설비코드 HYD-04"
+3,커플링 탄성체,HYD-01 | 커플링,"components.csv 설비코드 HYD-01 · 구성요소 커플링 · 교체부품 P-CPL-ELM, spare_parts.csv 품번 P-CPL-ELM"
+3,커플링 탄성체,HYD-02 | 커플링,"components.csv 설비코드 HYD-02 · 구성요소 커플링 · 교체부품 P-CPL-ELM, spare_parts.csv 품번 P-CPL-ELM"
+3,커플링 탄성체,HYD-03 | 커플링,"components.csv 설비코드 HYD-03 · 구성요소 커플링 · 교체부품 P-CPL-ELM, spare_parts.csv 품번 P-CPL-ELM"
+3,커플링 탄성체,HYD-04 | 커플링,"components.csv 설비코드 HYD-04 · 구성요소 커플링 · 교체부품 P-CPL-ELM, spare_parts.csv 품번 P-CPL-ELM"
+3,펌프 축 씰 키트(고온형 FKM),HYD-04 | 주 펌프 (A),"components.csv 설비코드 HYD-04 · 구성요소 주 펌프 (A) · 교체부품 P-PMP-SEAL-HT, spare_parts.csv 품번 P-PMP-SEAL-HT"
+4,2020-01-01,HYD-01 | TS1 | 65 | 상한,"equipment.csv 설비코드 HYD-01 설치일 2019-04-22, sensors.csv 태그 TS1"
+4,2020-01-01,HYD-01 | PS1 | 130 | 하한,"equipment.csv 설비코드 HYD-01 설치일 2019-04-22, sensors.csv 태그 PS1"
+4,2020-01-01,HYD-01 | VS1 | 2 | 상한,"equipment.csv 설비코드 HYD-01 설치일 2019-04-22, sensors.csv 태그 VS1"
+4,2020-01-01,HYD-02 | TS1 | 65 | 상한,"equipment.csv 설비코드 HYD-02 설치일 2019-04-22, sensors.csv 태그 TS1"
+4,2020-01-01,HYD-02 | PS1 | 130 | 하한,"equipment.csv 설비코드 HYD-02 설치일 2019-04-22, sensors.csv 태그 PS1"
+4,2020-01-01,HYD-02 | VS1 | 2 | 상한,"equipment.csv 설비코드 HYD-02 설치일 2019-04-22, sensors.csv 태그 VS1"
+4,2021-01-01,HYD-01 | TS1 | 65 | 상한,"equipment.csv 설비코드 HYD-01 설치일 2019-04-22, sensors.csv 태그 TS1"
+4,2021-01-01,HYD-01 | PS1 | 130 | 하한,"equipment.csv 설비코드 HYD-01 설치일 2019-04-22, sensors.csv 태그 PS1"
+4,2021-01-01,HYD-01 | VS1 | 2 | 상한,"equipment.csv 설비코드 HYD-01 설치일 2019-04-22, sensors.csv 태그 VS1"
+4,2021-01-01,HYD-02 | TS1 | 65 | 상한,"equipment.csv 설비코드 HYD-02 설치일 2019-04-22, sensors.csv 태그 TS1"
+4,2021-01-01,HYD-02 | PS1 | 130 | 하한,"equipment.csv 설비코드 HYD-02 설치일 2019-04-22, sensors.csv 태그 PS1"
+4,2021-01-01,HYD-02 | VS1 | 2 | 상한,"equipment.csv 설비코드 HYD-02 설치일 2019-04-22, sensors.csv 태그 VS1"
+4,2021-01-01,HYD-03 | TS1 | 65 | 상한,"equipment.csv 설비코드 HYD-03 설치일 2020-02-17, sensors.csv 태그 TS1"
+4,2021-01-01,HYD-03 | PS1 | 130 | 하한,"equipment.csv 설비코드 HYD-03 설치일 2020-02-17, sensors.csv 태그 PS1"
+4,2021-01-01,HYD-03 | VS1 | 2 | 상한,"equipment.csv 설비코드 HYD-03 설치일 2020-02-17, sensors.csv 태그 VS1"

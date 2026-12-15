@@ -87,11 +87,11 @@ def make_request():
         frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.replace('\\', '/').endswith('app/features/draft_schema.py')]
         line = e.lineno if isinstance(e, SyntaxError) else frames[-1].lineno if frames else None      # 문법 오류는 그 자리를 예외가 들고 온다
         place = f'{where}:{line}' if line else where
-        raise Stop([Problem('부탁을 만들다 멈췄어요', f'{place}에서 {type(e).__name__}: {e}')])
+        raise Stop([Problem('보낼 글을 만들다 멈췄어요', f'{place}에서 {type(e).__name__}: {e}')])
     good_list = isinstance(request, list) and request and all(
         isinstance(m, dict) and m.get('role') in ('system', 'user', 'assistant') and isinstance(m.get('content'), str) for m in request)
     if not (isinstance(request, str) and request.strip()) and not good_list:
-        raise Stop([Problem('부탁의 꼴이 아니에요', f'{where}의 make_request가 돌려준 것이 글 하나도, {{"role": …, "content": …}} 목록도 아니에요'
+        raise Stop([Problem('보낼 글의 꼴이 아니에요', f'{where}의 make_request가 돌려준 것이 글 하나도, {{"role": …, "content": …}} 목록도 아니에요'
                             f'(돌려준 것: {type(request).__name__}).')])
     return request
 
@@ -126,7 +126,7 @@ def to_send(own):
         sent = json.loads(SENT_FILE.read_text(encoding='utf-8')) if SENT_FILE.is_file() else {}
     except (OSError, ValueError) as e:
         # 읽지 못한 기록을 없는 것으로 치면, 아무것도 고치지 않은 부탁도 새 부탁으로 보내 받아 둔 답을 쓴다는 약속이 말없이 깨진다 — 그 자리를 대며 멈춘다
-        raise Stop([Problem('직전에 보낸 부탁의 기록을 읽지 못했어요', f'{rel(SENT_FILE)}: {e}. 이 파일은 draft가 쓰는 기록이에요. '
+        raise Stop([Problem('직전에 보낸 글의 기록을 읽지 못했어요', f'{rel(SENT_FILE)}: {e}. 이 파일은 draft가 쓰는 기록이에요. '
                             '지우고 다시 실행하면 직전 초안을 실어 새로 보냅니다.')])
     if sent.get('own') == key and 'request' in sent:
         return sent['request'], bool(sent.get('kept')), key
@@ -221,8 +221,8 @@ def draft(_=None):
     if reply.get('finish_reason') == 'length':
         # AI는 답을 쓰기 전에 생각하는 몫까지 답 길이 한도에 센다 — 잘린 답을 표로 옮기려 하면 「꼴이 아니에요」로 엉뚱한 까닭을 짚는다
         return '스키마 초안 받기', [block('lead', tone='stop', text='LLM의 답이 길이 한도에서 잘려 끝까지 오지 않았어요',
-                                        detail=f'받은 답: {reply["file"]}\n같은 부탁이면 이 잘린 답을 다시 쓰므로, 부탁에 싣는 표 요약이나 질문을 줄이는 쪽으로 '
-                                               '부탁을 바꾼 뒤 python run.py draft로 다시 받습니다.')]
+                                        detail=f'받은 답: {reply["file"]}\n같은 글이면 이 잘린 답을 다시 쓰므로, 보낼 글에 싣는 표 요약이나 질문을 줄이는 쪽으로 '
+                                               '글을 바꾼 뒤 python run.py draft로 다시 받습니다.')]
     try:
         rows = S.rows_from_reply(reply.get('response_text') or '', reply['file'])
     except Stop as stop:
@@ -238,12 +238,12 @@ def draft(_=None):
         lead = block('lead', tone='stop', facts=counts, text='초안을 받았어요 — 스키마 표에 고칠 곳이 있어요' if problems else
                      (f'초안을 받았어요 — 질문 {", ".join(str(q.number) for q in blocked)}에 답할 길이 없어요' if blocked else
                       '초안을 받았어요 — app/features/questions.md에 「1. 질문 글」처럼 번호를 붙인 질문이 아직 없어요'),
-                     detail='기준(criteria.md)이나 부탁을 고쳐 python run.py draft로 다시 받습니다.')
+                     detail='기준(criteria.md)이나 보낼 글을 고쳐 python run.py draft로 다시 받습니다.')
     else:
         lead = block('lead', tone='ok', facts=counts, text=f'초안을 받았어요 — 질문 {len(paths)}개 모두 스키마에 답할 길이 있어요')
     # 글자 수 둘(부탁에 원자료를 통째로 담았는지 견줘 보는 값)과 파일 자리는 한 문장에 몰지 않고 이름 · 값으로 나눠 작게 — 한 문장에 몰아 쓴 줄은
     # 영상에서 읽히지 않았다(코딩랩 K-6, 2026-12-09)
-    blocks = [lead, block('facts', items=[('보낸 부탁', f'{len(text):,}글자 · {rel(REQUEST_FILE)}'), ('받은 원자료', f'{data_size():,}글자 · data/'),
+    blocks = [lead, block('facts', items=[('보낸 글', f'{len(text):,}글자 · {rel(REQUEST_FILE)}'), ('받은 원자료', f'{data_size():,}글자 · data/'),
                                           ('받은 답', reply['file']), ('스키마 표', f'{rel(SCHEMA_DIR)}/')])]
     if kept:
         blocks.append(block('text', text='직전 초안을 함께 실어 보냈어요 — 이미 있는 이름은 그대로 두고, 질문에 답하는 데 새로 필요한 것만 더해 달라고 했어요.'))
