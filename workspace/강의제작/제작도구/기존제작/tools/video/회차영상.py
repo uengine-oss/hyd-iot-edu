@@ -209,6 +209,8 @@ def main():
     if a.stage == "고침": return fix(a, nn, scripts, cfg, out)
     a.parallel = max(1, min(a.parallel, 3))
     a.workers = a.workers or max(1, (os.cpu_count() or 3) // min(a.parallel, len(scripts)))
+    tool, _ = video_tools()
+    tool.slide_images(tool.deck_of(scripts[0]))   # 장 그림 폴더는 회차에 하나라 굽기 전에 여기서 한 번만 다시 그린다 — 편마다 함께 지우고 그리면 서로 지운 그림을 찾다 멈춘다(2026-12-15 통합2)
     t0 = time.time()
     with ThreadPoolExecutor(a.parallel) as ex:
         bad = [x for x in ex.map(lambda s: bake_one(a, nn, s, cfg, out), scripts) if x]
