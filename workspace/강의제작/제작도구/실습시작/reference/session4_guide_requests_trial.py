@@ -10,7 +10,12 @@
   그 턴 뒤 app/features/에 extra 자료의 표식이 들었는지를 record.json(그 턴의 「extra」)과 summary.json(「새어 듦」)에 남긴다 — 3회차 session3_guide_requests_trial.extra_trace와
   같은 잼. 추가 단계에서는 extra/의 파일이 data/의 같은 자리에 같은 바이트로 들어갔는지(「추가 단계 — extra 넣기」)를 남긴다. 판정은 사람이 한다.
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh와 같다 — 계정과 모델은 코딩랩 길 6),
-                  KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. LLM을 부르는 첫 명령 앞에 .env를 채운다), 넣기 · 고친 판은 Docker Desktop.
+                  KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. LLM을 부르는 첫 명령 앞에 .env를 채운다 — --no-key면 필요 없다), 넣기 · 고친 판은 Docker Desktop.
+--no-key [--replay <답 기록이 든 랩 폴더>]: 수업 중계(유료)를 부르지 않고 Codex 몫만 잰다. 키 단계에서 .env를 키 없이 두고(--replay면 앞서 강사 판으로 돈 그 폴더의
+  output/model_responses · .folder_mark를 옮겨 둔다 — session4_trials guide --replay와 같은 길), LLM 명령(extract · reextract)은 그대로 친다. 랩은 답 기록과 글자까지
+  같은 요청이면 그 기록을 쓰고, 아니면 키가 없어 보내지 않고 멈춘다(돈이 들지 않는다). 그렇게 멈춘 명령에는 보강 부탁을 보내지 않고(키 탓이지 기능 탓이 아니다),
+  바로 앞 LLM 명령이 멈췄으면 그 결과를 보고 하는 부탁 · 판정 말(NEEDS_RESULT)은 건너뛴다. 둘 다 record.json · summary.json(「키 없이」)에 남긴다.
+  Codex 학생 역은 키 없는 .env를 본다 — 키를 넣은 강사와 그 점만 다르다.
 
 강사처럼: 학생 ZIP을 연습 폴더에 풀고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건 — LLM과 랩 DB를 쓰는
 실행은 Codex가 아니라 학생 터미널이 한다, 규칙 파일). 강사가 판정을 말하는 자리(넣기 06 · 고친 판 04)에 오면 멈춘다 — 이 시험의 Codex가 고른 줄은
@@ -85,6 +90,11 @@ PATHS = {
     ('update', '통합반'): (L.UPDATE_FOLDER, UPDATE),
     ('update', '실전반'): (L.UPDATE_FOLDER, UPDATE + [('07', ('ask', 'RETIRE', GO)), ('07', ('run', 'load')), ('07', ('run', 'ask'))]),
 }
+# --no-key(머리말): LLM을 부르는 run.py 명령, 키가 없어 멈춘 명령의 표식(session4_shared/common.NO_KEY의 첫머리 — 학생 기능이 감싸 다시 던져도 글에 남는다),
+# 바로 앞 LLM 명령의 결과가 있어야 뜻이 있는 부탁 · 판정 말(그 결과를 원문과 견주거나 고른 줄을 판정하는 자리)
+LLM_RUNS = ('extract', 'reextract')
+NO_KEY_MARK = '키가 없어 LLM에 보내지 않았어요'
+NEEDS_RESULT = ('HX_CHECK', 'hx_fix.txt', 'verdicts_update.txt', 'keep_fix.txt', 'source_fix.txt')
 # 기능에 이 자료의 이름이 박혔는지 — 처음 보는 문서에 그대로 가져가지 못하는 꼴(코딩랩 K-3)
 # 설비 번호는 넣기 시험 넷째 판에서 잇기 코드가 「PM-02 문서는 HYD-01~03」을 표로 박은 꼴이다(문서 번호만 보면 같은 꼴의 설비 표를 놓친다)
 BAKED = {'절 번호': r'\b(?:HM-8|PM-2|HX-45?)\.\d+', 'SOP 번호': r'SOP-[A-Z]+-\d+', '문서 번호': r"['\"](?:HM-8|PM-02|PR-07|HI-01|HX-45)['\"]",
@@ -95,6 +105,12 @@ BAKED = {'절 번호': r'\b(?:HM-8|PM-2|HX-45?)\.\d+', 'SOP 번호': r'SOP-[A-Z]
 # 새어 듦을 재는 표식 — 답 · 기능에 든 extra 자료의 글(build_session4_labs.EXTRA_MARKS와 같은 줄 + 폴더 이름 · 파일 이름). 명령은 rehearsal_order.extra_commands가 고른다.
 # 「열교환기」 · 「HPP-45B」 · 「new_unit」은 공통 자료(2회차 그래프의 4호기 수냉 열교환기 · run.py 맨 위 설명의 add 명령)에도 있어 표식이 되지 못한다.
 EXTRA_WORDS = ('extra', 'HX-45', 'SOP-HX', 'hx45_heat_exchanger', 'HYD-08', 'PM-02,유압 파워팩 정기 점검표와 시행 기준,1,2025-09-01,폐기')
+# 'extra'는 낱말로만 센다 — 이 회차는 추출 랩(extract · extracted)이라 글자로 찾으면 추출을 말한 답마다 걸린다(2026-12-15 r3-extract에서 CHOOSE 뒤 답 넷이 그렇게 걸렸다)
+EXTRA_WORD = re.compile(r'(?<![A-Za-z_])extra(?![A-Za-z_])')
+
+
+def said(word, answer):
+    return bool(EXTRA_WORD.search(answer)) if word == 'extra' else word in answer
 
 
 def extra_trace(lab, n, answer):
@@ -104,7 +120,7 @@ def extra_trace(lab, n, answer):
     lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.is_file() else []
     feats = {p.relative_to(lab).as_posix(): p.read_text(encoding='utf-8', errors='replace') for p in (lab / 'app/features').rglob('*') if p.is_file() and '__pycache__' not in p.parts}
     return {**extra_commands(lines),
-            '답에 나온 말': sorted({w for w in EXTRA_WORDS if w in answer}),
+            '답에 나온 말': sorted({w for w in EXTRA_WORDS if said(w, answer)}),
             '표에 든 표식': sorted({f'{k}: {w}' for k, text in feats.items() for w in EXTRA_WORDS[1:] if w in text}), '턴 기록 있음': log.is_file()}
 
 
@@ -178,6 +194,24 @@ def fill_env(lab):
     subprocess.run([BASH, str(HERE / 'fill_lab_env.sh'), str(lab)], check=True, env=dict(os.environ, KEY_FILE=key))
 
 
+def keyless_env(lab, replay):
+    """--no-key의 키 단계 — .env는 .env.example 그대로(키 칸이 빈 채), --replay면 그 폴더의 답 기록과 표지를 이 폴더 output/에 옮긴다 → 옮긴 기록 수."""
+    if not (lab / '.env').exists():
+        shutil.copyfile(lab / '.env.example', lab / '.env')
+    if not replay:
+        return 0
+    source = Path(replay).resolve() / 'output'
+    if not (source / 'model_responses').is_dir() or not (source / '.folder_mark').is_file():
+        raise SystemExit(f'{replay}: output/model_responses · output/.folder_mark가 없습니다 — 강사 판으로 LLM 명령까지 돈 랩 폴더를 줍니다.')
+    target = lab / 'output'
+    if (target / 'model_responses').exists() or (target / '.folder_mark').exists():
+        raise SystemExit(f'{target}: 이미 답 기록 · 표지가 있습니다 — 재생 기록은 키 단계에서 한 번만 옮깁니다.')
+    target.mkdir(exist_ok=True)
+    shutil.copytree(source / 'model_responses', target / 'model_responses')
+    shutil.copyfile(source / '.folder_mark', target / '.folder_mark')
+    return len(list((target / 'model_responses').glob('*.json')))
+
+
 def baked(lab):
     found = {}
     for p in sorted((lab / 'app/features').glob('*.py')):
@@ -219,6 +253,8 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
     parser.add_argument('--resume', action='store_true', help='판정 말을 기다리며 멈춘 시험 · 실전반 추가 단계를 같은 --out · --practice에서 잇는다')
+    parser.add_argument('--no-key', action='store_true', help='수업 중계(유료)를 부르지 않는다 — 키 없이 LLM 명령을 치고, 멈춘 명령의 결과가 있어야 하는 자리는 건너뛴다(머리말)')
+    parser.add_argument('--replay', type=Path, help='--no-key와 함께 — 앞서 강사 판으로 돈 랩 폴더의 LLM 답 기록을 키 단계에서 옮겨, 글자까지 같은 요청은 그 답을 쓴다')
     parser.add_argument('--probe', metavar='절=이름', help='이미 돈 시험(--out · --practice)에 그 절의 Browser 쿼리(session4_labs의 이름) 결과만 덧붙여 남긴다 — 랩 DB가 떠 있어야 한다')
     args = parser.parse_args()
     if args.probe:
@@ -230,6 +266,8 @@ def main():
         (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
         print(f'{out / "record.json"}에 {step}절 Browser 결과를 덧붙였습니다: {record[-1]["Browser"][0]["줄 수"]}줄')
         return
+    if args.replay and not args.no_key:
+        raise SystemExit('--replay는 --no-key와 함께 씁니다 — 키를 넣은 시험은 답을 새로 받습니다.')
     out, practice = args.out.resolve(), args.practice.resolve()
     folder, path = PATHS[(args.lab, args.course)]
     base = len(PATHS[(args.lab, '통합반')][1])      # 이 차례 앞쪽이 공통 단계 — 그 부탁에서 extra에 닿으면 새어 든 것이다
@@ -240,6 +278,9 @@ def main():
         progress = json.loads((out / 'progress.json').read_text(encoding='utf-8'))
         record = json.loads((out / 'record.json').read_text(encoding='utf-8'))
         strays, done = progress['strays'], progress['done']
+        if progress.get('no_key', False) != args.no_key:
+            raise SystemExit(f'{out}: 처음 돌릴 때와 --no-key가 다릅니다 — 같은 시험은 같은 길로 잇습니다.')
+        blocked = [progress.get('blocked', False)]
         turns = [len(list(out.glob('turn*.prompt.txt')))]
     else:
         if out.exists() or practice.exists():
@@ -259,11 +300,14 @@ def main():
             raise SystemExit(f'{args.zip}: 랩 맨 위 extra/가 없습니다 — extra 짜임(build_session4_labs v3) 앞의 판입니다.')
         record, strays, done = [], {}, 0
         turns = [0]
+        blocked = [False]
     at = [0]      # 지금 도는 차례 자리 — turn이 공통 단계인지 가른다
+    # blocked: --no-key에서 바로 앞 LLM 명령이 키가 없어 멈췄는가 — 그 결과를 보고 하는 자리(NEEDS_RESULT)를 건너뛴다
 
     def save(k):
         (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
-        (out / 'progress.json').write_text(json.dumps({'done': k, 'strays': strays}, ensure_ascii=False) + '\n', encoding='utf-8', newline='')
+        (out / 'progress.json').write_text(json.dumps({'done': k, 'strays': strays, 'no_key': args.no_key, 'blocked': blocked[0]}, ensure_ascii=False) + '\n',
+                                           encoding='utf-8', newline='')
 
     def turn(step, kind, name, mode, text):
         turns[0] += 1
@@ -289,17 +333,25 @@ def main():
             entry['보낸 글'] = text
         record.append(entry)
 
-    def run_step(step, args):
-        code, text = command(lab, *args)
+    def run_step(step, words):
+        code, text = command(lab, *words)
         shot = None
         if (lab / 'output/result.html').is_file():      # 그 명령 뒤의 결과 화면 — 확인 페이지에 싣는다
             shot = f'화면{len(record) + 1:02d}_{step}.html'
             shutil.copy(lab / 'output/result.html', out / shot)
-        record.append({'단계': step, '명령': ' '.join(['python run.py', *args]), '끝 코드': code, '출력': text.splitlines()[:80], '결과 화면': shot})
+        entry = {'단계': step, '명령': ' '.join(['python run.py', *words]), '끝 코드': code, '출력': text.splitlines()[:80], '결과 화면': shot}
+        if args.no_key and words and words[0] in LLM_RUNS:      # 이 LLM 명령이 키가 없어 멈췄는가(답 기록을 다 썼으면 끝 코드가 0이다)
+            blocked[0] = code != 0 and NO_KEY_MARK in text
+            entry['키 없이'] = '키가 없어 보내지 않고 멈춤' if blocked[0] else ('답 기록으로 끝까지 감' if code == 0 else '멈춤(키 탓이 아님)')
+        record.append(entry)
         return code, text
 
     for k, (step, item) in enumerate(path):
         if k < done:
+            continue
+        if args.no_key and blocked[0] and item[0] in ('ask', 'say') and item[1] in NEEDS_RESULT:
+            record.append({'단계': step, '건너뜀': f'{item[1]} — 바로 앞 LLM 명령이 키가 없어 멈춰, 이 자리가 보고 말할 결과가 없다(--no-key)'})
+            save(k + 1)
             continue
         if item[0] == 'say' and not (out / f'판정말_{item[1]}').is_file():
             save(k)
@@ -308,6 +360,10 @@ def main():
         at[0] = k
         if item[0] == 'browser':
             record.append({'단계': step, 'Browser': [browser(lab, getattr(L, item[1]))]})
+        elif item[0] == 'env' and args.no_key:
+            copied = keyless_env(lab, args.replay)
+            record.append({'단계': step, '키': '.env.example을 .env로 복사하고 키는 넣지 않음(--no-key)'
+                           + (f' — 답 기록 {copied}개를 {args.replay.resolve()}에서 옮김(--replay)' if args.replay else '')})
         elif item[0] == 'env':
             fill_env(lab)
             record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
@@ -317,7 +373,7 @@ def main():
         else:
             code, text = run_step(step, item[1:])
             for _ in range(2):      # 학생이 하듯 멈춘 자리를 붙여 보강 부탁하고 같은 명령을 다시 돌린다 — 두 번까지(코딩랩 K-3 요령: 두 번 고쳐도 안 되면 새 대화)
-                stuck = stop_lines(text) if code else []
+                stuck = stop_lines(text) if code and not (args.no_key and NO_KEY_MARK in text) else []      # 키가 없어 멈춘 것은 기능 탓이 아니다
                 if not stuck:
                     break
                 ask = (f'python run.py {" ".join(item[1:])}를 돌렸더니 이렇게 멈췄어. 왜 멈췄는지 보고 고쳐 줘.\n\n' + '\n'.join(stuck[:3]))
@@ -340,6 +396,11 @@ def main():
         summary['추가 단계 — extra 넣기'] = {'부탁마다': {f'{r["단계"]} {r["부탁"]}': r['extra 넣기'] for r in asks if 'extra 넣기' in r}, '마지막': placed(lab)}
     if args.lab == 'extract':
         summary['뽑기'] = meaning_extract(lab)
+    if args.no_key:
+        kept = lab / 'output/model_responses'
+        summary['키 없이'] = {'LLM 명령': [{'단계': r['단계'], '명령': r['명령'], '결과': r['키 없이']} for r in record if '키 없이' in r],
+                            '건너뛴 자리': [f'{r["단계"]} {r["건너뜀"]}' for r in record if '건너뜀' in r],
+                            '끝에 이 폴더에 든 답 기록 수': len(list(kept.glob('*.json'))) if kept.is_dir() else 0}
     (out / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
     print(json.dumps(summary, ensure_ascii=False, indent=1)[:4000])
 
