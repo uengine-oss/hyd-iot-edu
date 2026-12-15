@@ -150,7 +150,9 @@ def trials(labs_dir, addons_dir, out):
         want = DP.ADDON[key]
         with zipfile.ZipFile(addon_zip[key]) as z:
             inside = sorted(z.namelist())
-        c(f'K-10 {key} — 덧붙임 ZIP 안은 {name}/ 아래 정해 둔 새 파일뿐(풀면 랩 폴더에 합쳐짐)', inside == sorted(f'{name}/{n}' for n in want), inside)
+        guide = name + B.ADDON + '_guide.html'      # 그 단계의 가이드 — ZIP 맨 위(풀면 랩 폴더 옆, 실습 가이드와 같은 자리)
+        c(f'K-10 {key} — 덧붙임 ZIP 안은 {name}/ 아래 정해 둔 새 파일과 맨 위 그 단계의 가이드뿐(풀면 랩 폴더에 합쳐짐)',
+          inside == sorted([f'{name}/{n}' for n in want] + [guide]), inside)
         diff = sorted(n for n in ta & tb if not filecmp.cmp(a / n, b / n, shallow=False))
         c(f'K-10 {key} — 덧붙임을 풀어도 학생 폴더의 파일은 하나도 바뀌지 않고 정해 둔 새 파일만 더해짐', not diff and tb - ta == set(want) and not ta - tb,
           (diff, sorted(tb - ta)))
@@ -192,7 +194,8 @@ def trials(labs_dir, addons_dir, out):
         c(f'검사가 잡는지 — {key} 실전반 실습 ZIP에 덧붙임 파일 하나가 새어 들면 same_zip이 그 항목을 대며 멈춤', DP.ADDON[key][0] in same, same[:300])
         data = {p.relative_to(student['통합반', key] / 'data').as_posix(): p.read_text(encoding='utf-8')
                 for p in (student['통합반', key] / 'data').rglob('*') if p.is_file()}
-        addon = {n.removeprefix(f'{name}/'): zipfile.ZipFile(addon_zip[key]).read(n).decode('utf-8') for n in zipfile.ZipFile(addon_zip[key]).namelist()}
+        addon = {n.removeprefix(f'{name}/'): zipfile.ZipFile(addon_zip[key]).read(n).decode('utf-8') for n in zipfile.ZipFile(addon_zip[key]).namelist()
+                 if n.startswith(f'{name}/')}      # 랩 폴더에 합쳐지는 자료만(맨 위 가이드는 뺀다)
         try:
             B.check_addon(key, data, addon)
             ok = ''
@@ -207,7 +210,7 @@ def trials(labs_dir, addons_dir, out):
             stopped = str(why)
         c(f'검사가 잡는지 — {key} 덧붙임이 학생 폴더의 파일(data/alarms.csv)을 바꿔 넣으면 check_addon이 멈춤', '정해 둔 것과 다릅니다' in stopped or '이미 있습니다' in stopped, stopped[:300])
     cause_addon = {n.removeprefix('cause-agent-lab/'): zipfile.ZipFile(addon_zip['cause']).read(n).decode('utf-8')
-                   for n in zipfile.ZipFile(addon_zip['cause']).namelist()}
+                   for n in zipfile.ZipFile(addon_zip['cause']).namelist() if n.startswith('cause-agent-lab/')}
     cdata = {p.relative_to(student['통합반', 'cause'] / 'data').as_posix(): p.read_text(encoding='utf-8')
              for p in (student['통합반', 'cause'] / 'data').rglob('*') if p.is_file()}
     broken_graph = dict(cause_addon)

@@ -1,7 +1,7 @@
 """원인 후보를 좁히는 에이전트 만들기 — 실행 파일(미리 만들어 둔 코드, 고치지 않는다). 쓸 수 있는 명령:
 
     python run.py load                             랩 DB를 켜고 data/model/graph.json을 올린다(처음 한 번, 랩 DB를 새로 만들었을 때도)
-    python run.py tools                            모델이 받는 도구 목록을 그대로 띄운다(app/features/tools.py의 함수에서 만든다)
+    python run.py tools                            LLM이 받는 도구 목록을 그대로 띄운다(app/features/tools.py의 함수에서 만든다)
     python run.py agent 1                          경보 1(data/alarms.csv)을 에이전트에게 맡긴다 — 여럿은 띄어 쓰고(agent 1 3), 모두는 agent all
     python run.py agent 1 --without <도구 이름>     그 도구를 목록에서 뺀 채 돌린다
     python run.py agent --asset <설비> --at <시각>  기록에 없는 때를 경보로 삼아 돌린다(시각 예: 2026-11-03T02:14:00+09:00)

@@ -1,0 +1,488 @@
+"""통합 · 실전 5회차 VS Code 랩 둘(5-3 원인을 좁히는 에이전트 cause-agent-lab · 5-6 할 일까지 추천하기 handover-agent-lab)과 그 추가 단계의 학생 가이드 —
+학생 가이드 새 틀(lab_guide · 가이드틀, 사용자 확정 2026-12-14 · 3-5 견본 OK 2026-12-15)로 그린다. build_session5_projects의 build_all · write_addon이 부른다.
+
+- 단계는 사용자가 OK한 실습 흐름(`구성/통합반/05회차/실습흐름.md`)의 VS Code 절 단계와 같은 번호 · 같은 차례다 — 녹화 단계표의 「가이드」 칸(01 · 02 …)이 그 번호이고,
+  추가 단계는 실습 가이드의 마지막 단계 다음 번호부터 센다. 10단계(어긋날 때만)도 둔다 — 학생의 결론이 답안지와 어긋나면 그 학생이 할 일이라서다.
+- 「정답 보기」의 부탁 글은 그 흐름의 「> 「…」」 줄을 글자 그대로 읽는다(reference/session5_guide_requests_trial.asks_of — 시험 ③과 6회차 가이드가 같은 함수로 읽는다).
+  부탁 글의 정본은 흐름 한 곳이고 대본의 「### 부탁 글」은 그와 같은 글이다. 강사가 결과를 보고 붙여 쓰는 부탁(「…」 · 「붙인다)」 — 10단계 · 5-3 추가 단계 둘째)은
+  틀로 싣고 확인 글에 그렇다고 적는다.
+- 오른쪽 파일 칸은 지은 랩 폴더 · 추가 단계 자료에서 그때 읽는다(손으로 옮기지 않는다 — 자료가 바뀌면 같이 바뀐다). 읽을 자리를 찾지 못하면 그 자리를 대며 멈춘다.
+- 명령 창의 「나온 결과」(SHOWN)는 지금 판 배관으로 실제로 돌린 출력에서 LLM의 답과 상관없이 늘 같은 줄만 옮긴 것이고, 「…」는 줄인 자리다(LLM이 고른 도구 ·
+  쿼리 · 결론과 랩 DB의 포트 번호). 강사 참조 시험(reference/session5_guide_trials.py)이 강사 판 기능과 가짜 중계로 같은 명령을 학생 조건으로 돌려 「…」 밖의 줄이
+  그 차례로 있는지 본다. 경보 줄의 「LLM」은 키를 넣은 학생의 화면이다 — 완성본 폴더에서 키 없이 돌리면 「LLM의 답 기록」이다(확인 글에 적는다).
+"""
+from pathlib import Path
+import sys
+
+import data_session5_practical as DP
+import lab_guide as L
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / 'reference'))
+import session5_guide_requests_trial as T5      # noqa: E402 — 흐름 정본의 부탁 글 읽기(한 곳)
+
+FLOW = HERE.parent / '구성/통합반/05회차/실습흐름.md'
+SECTIONS = {'cause': '## 3. VS Code 1', 'handover': '## 5. VS Code 2'}
+ADD = '실전반 덧붙임'          # 흐름에서 추가 단계 절의 머리 이름(학생 글에는 쓰지 않는다)
+NAMES = {'cause': ('5-3', '원인을 좁히는 에이전트', 'cause-agent-lab'), 'handover': ('5-6', '할 일까지 추천하기', 'handover-agent-lab')}
+RUN, AT = 'python run.py', '2026-11-24T02:00:00+09:00'
+COPY_ENV = 'Copy-Item .env.example .env'
+VALUE_TOOL = 'compare_evidence'      # 녹화 · 강사 판의 값 도구 이름 — 학생 도구 이름이 다르면 그 이름으로 친다(확인 글)
+END = '결과 화면: output/result.html\n실행 기록: output/trace/'
+AGAIN = '결과 화면: output/result.html — 열린 화면에서 F5로 새로 고침합니다.\n실행 기록: output/trace/'
+LOADED = '랩 DB 준비 완료\n…\n그래프를 랩 DB에 올렸습니다 — data/model/graph.json의 노드 248개 · 관계 355개'
+
+
+def head(alarm, tools, turns, label='경보'):
+    return f'{label} {alarm} — LLM · 도구 {tools}개 · 걸음 한도 {turns}'
+
+
+def alarms(ids, tools, turns, end):
+    return '\n…\n'.join(head(i, tools, turns) for i in ids) + '\n…\n' + end
+
+
+def tool_list(n):
+    return f'LLM에게 보내는 도구 목록 그대로입니다(도구 {n}개).\n[\n…\n]\n같은 글: output/tools.json'
+
+
+# 명령 창의 「나온 결과」 — (랩, 이름) → 글. 강사 참조 시험(reference/session5_guide_trials.py)이 같은 명령을 돌려 대조한다.
+SHOWN = {
+    ('cause', 'load'): LOADED,
+    ('cause', 'tools'): tool_list(2),
+    ('cause', 'all'): alarms((1, 2, 3), 2, 10, END),
+    ('cause', 'without'): head(1, '1', 10).replace('도구 1개', f'도구 1개(뺀 도구 {VALUE_TOOL})') + '\n…\n' + AGAIN,
+    ('cause', 'asset'): head(f'HYD-01@{AT}', 2, 10, '직접 준 설비 · 시각') + '\n…\n' + AGAIN,
+    ('cause', 'add-unit'): ('새 설비 자료를 더했습니다 — 경보 1줄(data/alarms.csv) · 계측값 기록 363줄(data/timeseries/values.csv) · 그래프 노드 40개 · 관계 68개(data/model/graph.json)\n'
+                            '랩 DB 준비 완료\n…\n그래프를 랩 DB에 올렸습니다 — data/model/graph.json의 노드 288개 · 관계 423개'),
+    ('cause', 'alarm6'): head(6, 2, 10) + '\n…\n' + AGAIN,
+    ('cause', 'all+6'): alarms((1, 2, 3, 6), 2, 10, AGAIN),
+    ('handover', 'load'): LOADED,
+    ('handover', 'tools'): tool_list(4),
+    ('handover', 'all'): alarms((1, 2, 3, 4, 5), 4, 15, END),
+    ('handover', 'again'): alarms((1, 2, 3, 4, 5), 4, 15, AGAIN),
+    ('handover', 'alarm4'): head(4, 4, 15) + '\n…\n' + AGAIN,
+}
+COMMANDS = {('cause', 'load'): f'{RUN} load', ('cause', 'tools'): f'{RUN} tools', ('cause', 'all'): f'{RUN} agent all',
+            ('cause', 'without'): f'{RUN} agent 1 --without {VALUE_TOOL}', ('cause', 'asset'): f'{RUN} agent --asset HYD-01 --at {AT}',
+            ('cause', 'add-unit'): f'{RUN} add-unit', ('cause', 'alarm6'): f'{RUN} agent 6', ('cause', 'all+6'): f'{RUN} agent all',
+            ('handover', 'load'): f'{RUN} load', ('handover', 'tools'): f'{RUN} tools', ('handover', 'all'): f'{RUN} agent all',
+            ('handover', 'again'): f'{RUN} agent all', ('handover', 'alarm4'): f'{RUN} agent 4'}
+
+
+def shown(key, name):
+    return COMMANDS[key, name], SHOWN[key, name]
+
+
+def flow_asks(key):
+    """흐름 정본의 그 실습 절 부탁 글 → {단계: [글, …]}(단계는 두 자리 번호 또는 「실전반 덧붙임」)."""
+    before, T5.FLOW = T5.FLOW, FLOW      # 6회차 가이드가 같은 모듈의 FLOW를 바꿔 쓰므로 읽을 때마다 5회차 흐름으로 두고 되돌린다
+    try:
+        return T5.asks_of(SECTIONS[key])
+    finally:
+        T5.FLOW = before
+
+
+def asks(key, step, *nos):
+    """정답 보기에 실을 부탁(lab_guide.step의 asks 꼴) — 흐름의 그 단계 n째 글. 없으면 그 자리를 대며 멈춘다."""
+    got = flow_asks(key).get(step, [])
+    out = []
+    for n in nos:
+        if n > len(got):
+            raise ValueError(f'{FLOW.name}: {SECTIONS[key]}의 {step} 단계에 {n}째 부탁 글이 없습니다(있는 수 {len(got)}) — 가이드의 부탁 자리를 흐름에 맞춥니다.')
+        out.append({'text': got[n - 1]})
+    return tuple(out)
+
+
+# ───────────── 오른쪽 칸에 실을 파일 몇 줄 — 지은 랩 폴더에서 읽는다 ─────────────
+def read(folder, rel):
+    p = Path(folder) / rel
+    if not p.is_file():
+        raise ValueError(f'{p}: 가이드에 실을 파일이 없습니다.')
+    return p.read_text(encoding='utf-8')
+
+
+def lines_with(text, needles, where, head=False):
+    """needles가 든 줄을 차례로(첫 줄을 머리로 둘 수 있다), 이어지지 않는 자리는 「…」로. 찾지 못한 글이 있으면 멈춘다."""
+    rows = text.splitlines()
+    picked = [0] if head else []
+    for needle in needles:
+        hits = [i for i, row in enumerate(rows) if needle in row]
+        if len(hits) != 1:
+            raise ValueError(f'{where}: 「{needle}」가 든 줄이 {len(hits)}개입니다(하나여야 한다).')
+        picked.append(hits[0])
+    out = []
+    for i, n in enumerate(picked):
+        if i and n != picked[i - 1] + 1:
+            out.append('…')
+        out.append(rows[n].rstrip())
+    return '\n'.join(out)
+
+
+def block(text, start, stop, where):
+    """start가 든 줄부터 stop이 든 줄 앞까지(앞뒤 빈 줄은 뺀다)."""
+    rows = text.splitlines()
+    a = next((i for i, row in enumerate(rows) if start in row), None)
+    b = next((i for i, row in enumerate(rows) if a is not None and i > a and stop in row), None)
+    if a is None or b is None:
+        raise ValueError(f'{where}: 「{start}」부터 「{stop}」 앞까지를 찾지 못했습니다.')
+    return '\n'.join(rows[a:b]).strip('\n')
+
+
+def memo_heads(folder):
+    """운전팀 메모 — 경보마다 머리 줄과 첫 줄(메모를 열면 보이는 세 밤)."""
+    text = read(folder, 'data/notes/operations_memo.md')
+    rows = text.splitlines()
+    heads = [i for i, row in enumerate(rows) if row.startswith('## ')]
+    if len(heads) != 3:
+        raise ValueError(f'data/notes/operations_memo.md: 경보 머리(## …)가 {len(heads)}개입니다(세 개여야 한다).')
+    return '\n…\n'.join(rows[i] + '\n' + rows[i + 1] for i in heads) + '\n…'
+
+
+def evidence(folder, eid='evd:cooler-fouling-ce-low'):
+    """그래프 파일에서 증거 노드 하나의 속성 줄(편집기에서 그 id를 찾으면 보이는 자리)."""
+    text = read(folder, 'data/model/graph.json')
+    rows = text.splitlines()
+    hit = [i for i, row in enumerate(rows) if f'"id": "{eid}"' in row]
+    if len(hit) != 1:
+        raise ValueError(f'data/model/graph.json: 증거 {eid}의 id 줄이 {len(hit)}개입니다.')
+    a = next(i for i in range(hit[0], -1, -1) if '"props": {' in rows[i])
+    b = next(i for i in range(hit[0], len(rows)) if rows[i].strip() in ('}', '},'))
+    pad = min(len(r) - len(r.lstrip()) for r in rows[a:b + 1])
+    return '…\n' + '\n'.join(r[pad:] for r in rows[a:b + 1]) + '\n…'
+
+
+def loop_line(folder):
+    """미리 만들어 둔 코드에서 LLM이 요청한 도구를 실제로 돌리는 줄(9단계 — 링크를 누르면 가는 자리)."""
+    text = read(folder, 'app/utils/lab_agent.py')
+    hits = [(i + 1, row.strip()) for i, row in enumerate(text.splitlines()) if 'record, content = run_tool(call' in row]
+    if len(hits) != 1:
+        raise ValueError(f'app/utils/lab_agent.py: 도구를 돌리는 줄(run_tool)이 {len(hits)}개입니다(하나여야 한다).')
+    return f'…\n{hits[0][0]}줄  {hits[0][1]}\n…'
+
+
+def key_table(completed):
+    return L.table(('오프라인 수업', '강의에서 받은 키를 `LLM_API_KEY=` 뒤에 넣습니다. 접속 주소와 모델 이름은 그대로 둡니다'),
+                   ('온라인 수업 · 개인 키', '그 키를 넣고 `OPENAI_BASE_URL=` · `LLM_MODEL=`도 그 키를 내준 서비스의 것으로 바꿉니다. 적힌 주소와 이름은 수업용이라 다른 키로는 닿지 않습니다'),
+                   ('온라인 수업 · 키 없음', f'키를 넣지 않습니다. `python run.py agent …`는 따로 받은 완성본(`{completed}`)을 실습 폴더와 다른 자리에 풀고, 그 폴더에서 `load`부터 실행해 결과를 봅니다'))
+
+
+TRUST = '맨 위에 「제한 모드(Restricted Mode)」라고 나오면 **관리(Manage) → 신뢰(Trust)**를 누르세요. 그래야 Codex를 쓸 수 있습니다.'
+ALLOW = ('승인 창이 뜨면 `app/features` 안의 파일일 때만 **Allow once**를 누르세요. Codex가 `python run.py` 명령을 대신 실행하려 하면 **Deny**를 누르고 '
+         '내 터미널에서 실행합니다.')
+KEY_CARE = '키는 남에게 보이거나 어디에도 올리지 않습니다.'
+LOADED_TIP = ['「그래프를 랩 DB에 올렸습니다」 줄이 나오면 됩니다.',
+              '「Docker Desktop이 켜져 있지 않습니다」가 나오면 Docker Desktop을 켜고 다 뜰 때까지 기다린 뒤 같은 명령을 다시 실행합니다.']
+KEYLESS = '완성본 폴더에서 키 없이 돌리면 경보 줄에 「LLM」 대신 「LLM의 답 기록」이 나옵니다. 강사가 받아 둔 LLM의 답으로 같은 결과를 다시 보이는 것입니다.'
+TEMPLATE = '정답 보기의 글은 틀입니다. 「…」와 괄호 자리에 내 결과 화면 · 실행 기록에서 본 것을 넣어 보냅니다.'
+TERMINAL = '[터미널(Terminal)] → [새 터미널(New Terminal)]에서'
+
+
+# ───────────── 5-3 원인을 좁히는 에이전트(cause-agent-lab) ─────────────
+def cause_steps(folder):
+    S, name = L.step, NAMES['cause'][2]
+    return [
+        S('폴더 열고 오늘 만들 것 보기', [
+            f'5-3 실습 파일의 압축을 풀면 `{name}` 폴더가 나옵니다. 이 폴더를 VS Code로 엽니다.',
+            '밤에 1호기에 쿨러 경보가 뜨면 지식 그래프와 그날 밤 값을 읽어 원인 후보를 좁히고, 아침 담당에게 넘기는 에이전트를 만듭니다. '
+            '내가 채울 곳은 `app/features`의 파일 네 개이고, LLM을 부르고 LLM이 고른 도구를 돌려 실행 기록을 남기는 코드는 `app/utils`에 미리 들어 있습니다.'],
+          'VS Code로 폴더를 열고, Codex 새 대화를 열어 두세요.',
+          side=[L.table(('`data`', '받은 자료 — 경보, 운전팀 메모, 지식 그래프(`model/graph.json`), 계측값 기록(`timeseries/values.csv`), 쿨러 매뉴얼. 읽기만 합니다'),
+                        ('`app/features`', '내가 채울 파일 네 개 — 답안지 `expected.csv` · 도구 `tools.py` · 지시 `instructions.md` · 설정 `agent.json`'),
+                        ('`app/utils` · `app/ui`', '미리 만들어 둔 코드 — LLM 부르기 · 도구 돌리기 · 실행 기록 · 결과 화면 · 랩 DB'),
+                        ('`AGENTS.md`', 'AI가 지킬 공통 규칙'), ('`run.py`', '실행 파일'),
+                        ('`.env.example`', 'LLM의 접속 주소 · 모델 이름이 적힌 틀. 키 자리만 비어 있습니다'),
+                        ('`output`', '실행하면 생기는 결과 화면과 실행 기록'))],
+          group='준비', care=TRUST,
+          tip='`AGENTS.md`에는 「다 해 줘」처럼 정할 것을 통째로 넘기면 결과 대신 되묻게 하는 줄이 있습니다. 단계마다 내가 정하며 연습하라고 둔 장치라, 내 프로젝트에는 없어도 됩니다.'),
+        S('키 넣고 그래프를 랩 DB에 올리기', [
+            '에이전트의 머리인 LLM을 부르려면 키가 있어야 합니다. `.env.example`을 복사해 `.env`를 만들고, 표의 세 가지 가운데 내 경우에 맞는 길로 키를 넣어 **Ctrl+S**로 저장합니다.',
+            '그다음 Docker Desktop을 켜고 지식 그래프를 랩 DB에 올립니다. 처음에는 이 폴더 전용 랩 DB를 새로 띄우느라 시간이 좀 걸립니다. '
+            '기다리는 동안 경보 파일 `data/alarms.csv`를 열어 봅니다. 1호기 쿨러 경보 세 건은 경보 글이 똑같습니다.'],
+          f'{TERMINAL} `.env`를 만들어 키를 넣고, 그래프를 올리세요.',
+          side=[key_table(name + '-completed.zip')], run=[(COPY_ENV, ''), shown('cause', 'load')], care=KEY_CARE, tip=LOADED_TIP),
+        S('코드가 할 일과 에이전트가 판단할 일 나누기', [
+            '먼저 무엇을 만들려는지와 자료를 아직 잘 모른다는 것을 적고, 안쪽 폴더까지 열어 파일마다 무엇이 들었는지 예를 붙여 알려 달라고 합니다. 몇 줄인지는 파이썬으로 세어 달라고 합니다.',
+            '이어서 일을 둘로 나눕니다. 같은 값이면 늘 같은 답이 나와야 하는 결정론적인 일(냉각 효율 평균이 70 %보다 낮은가)은 코드로, 앞 결과를 보고 다음에 읽을 것을 '
+            '정하는 일은 에이전트에게 맡깁니다. 추천에서 밤의 에이전트가 할 수 없는 일(다음 날 아침 메모와 맞춰 보기)은 빼고, 쿼리는 에이전트가 적게 해 표처럼 정합니다.'],
+          'Codex에게 받은 자료를 먼저 묻고, 이어서 일을 나눠 달라고 부탁하세요.',
+          side=[L.table(('지식 도구 — 코드', '에이전트가 적은 쿼리를 랩 DB에 보내고 결과를 돌려준다(읽기만)'),
+                        ('값 도구 — 코드', '값의 평균을 내 증거의 기준과 견준다'),
+                        ('지시 — 에이전트에게', '무엇부터 읽고 결과에 따라 무엇을 더 읽을지, 아침 담당에게 넘길 글'))],
+          asks=asks('cause', '03', 1, 2), ai=2, group='만들기 전에', care=ALLOW,
+          tip='첫 번째 답에 파일마다 줄 수와 예가, 두 번째 답에 코드 쪽과 에이전트 쪽으로 나눈 추천과 까닭이 오면 됩니다. 이 단계에서는 파일이 바뀌지 않습니다.'),
+        S('답안지부터 적기', [
+            '에이전트를 돌리기 전에 답안지부터 적어야 결론을 채점할 수 있습니다. 운전팀 메모를 열어 보면 경보 글은 같았는데 세 밤이 저마다 달랐습니다. '
+            '앞으로 냉각 효율만 낮았던 밤(경보 1), 팬 진동도 높았던 밤(경보 2), 팬 진동 값이 없던 밤(경보 3)이라고 부릅니다.',
+            '경보마다 원인과 아침 담당이 무엇부터 하면 되는지를 메모의 줄 번호와 함께 적게 합니다. 팬 진동 값이 없던 밤은 센서 선이 빠진 것을 다음 날에야 알았으니, '
+            '원인 대신 무엇을 확인하지 못했고 무엇부터 확인하면 되는지를 적게 합니다. 에이전트는 그날 밤 값만 볼 수 있기 때문입니다.'],
+          'Codex에게 답안지를 채워 달라고 부탁하세요.',
+          side=[L.file('data/notes/operations_memo.md', memo_heads(folder))], asks=asks('cause', '04', 1), ai=1,
+          tip='`expected.csv`에 경보 세 줄이 생기고 줄마다 메모의 줄 번호가 붙으면 됩니다. 경보 3 줄에는 원인 대신 확인하지 못한 것과 먼저 확인할 곳이 있어야 합니다.'),
+        S('그래프를 읽는 팔다리 달기', [
+            '첫 번째 도구는 그래프를 읽는 지식 도구입니다. 에이전트가 쿼리를 적어 넘기면 랩 DB에 보내고 결과를 돌려주기만 합니다.',
+            '그래프를 바꾸는 쿼리는 돌리지 않고 읽기만 하게, 결과가 비었거나 쿼리가 틀렸으면 스키마를 같이 돌려주게, 너무 길면 앞 몇 줄만 주고 잘랐다고 알리게 합니다. '
+            'LLM은 도구 이름과 설명만 보고 고르니, 설명은 처음 보는 사람도 알게 써 달라고 합니다.'],
+          'Codex에게 지식 도구를 만들어 달라고 부탁하세요.',
+          side=[L.file('app/features/tools.py', read(folder, 'app/features/tools.py').strip())],
+          asks=asks('cause', '05', 1), ai=1, group='도구와 지시',
+          tip='`tools.py`에 공개 함수 하나가 생기고, 그 아래 설명 글에 언제 쓰는 도구인지와 넣을 값(`Args:`)이 적히면 됩니다. 몇 줄에서 자를지 같은 값은 사람마다 달라도 됩니다.'),
+        S('지금 값을 기준과 견주는 팔다리 달기', [
+            '두 번째는 값 도구입니다. 그래프 파일 `data/model/graph.json`에서 **Ctrl+F**로 `evd:cooler-fouling-ce-low`를 찾으면, 무엇을 얼마 동안 모아 어떤 기준과 견줄지가 적힌 증거가 나옵니다.',
+            '설비 번호 · 경보 시각 · 견줄 증거를 넣으면, 경보 시각에서 거꾸로 증거에 적힌 시간만큼 값을 모아 평균을 내고 「흔적이 있다」 · 「흔적이 없다」 · 「확인하지 못했다」(잰 값이 없을 때) '
+            '가운데 하나로 돌려주게 합니다. 기준 · 평균 · 개수 · 마지막으로 잰 시각도 따로 받고, 기준 숫자는 코드에 적지 않고 그래프에서 읽게 합니다.'],
+          '증거를 찾아본 뒤 Codex에게 값 도구를 부탁하고, 다 되면 도구 목록을 띄워 보세요.',
+          side=[L.file('data/model/graph.json', evidence(folder))], run=[shown('cause', 'tools')],
+          asks=asks('cause', '06', 1), ai=1,
+          tip='도구 목록 맨 위에 「도구 2개」가 나오고 도구마다 이름 · 설명 · 넣을 값이 보이면 됩니다. LLM은 이 글만 보고 도구를 고릅니다.'),
+        S('매번 함께 건넬 지시 쓰기', [
+            '지시에는 세 가지를 담습니다 — 무엇을 하려는지, 어떻게 할지, 무엇을 내면 끝인지(표). 한 가지씩 나눠 부탁합니다.',
+            '쿼리는 에이전트가 그때그때 적으니 지시에 쓰지 않고, 그 대신 그래프에 있는 이름을 알도록 스키마를 짧게 넣게 합니다. '
+            '맴돌 때를 대비해 걸음 한도도 정합니다 — 한 걸음은 LLM을 한 번 부르고 LLM이 요청한 도구를 돌리는 데까지입니다.'],
+          'Codex에게 지시를 세 번에 나눠 부탁하세요.',
+          side=[L.table(('무엇을 하려는지', '쿨러 경보 한 건을 받아 원인 후보를 좁혀 아침 담당에게 넘긴다 · 그래프의 스키마'),
+                        ('어떻게 할지', '매뉴얼의 원인 확인 절 차례대로 증거를 값 도구로 견준다 · 숫자는 도구가 준 그대로 · 흔적이 있으면 이어 할 절차를, '
+                         '확인하지 못하면 그 값을 재는 센서 자리를 찾아 넘긴다'),
+                        ('무엇을 내면 끝인지', '후보를 다 견주고 넘길 것까지 찾으면 멈춘다 · 걸음 한도 열 걸음(`agent.json`)'))],
+          asks=asks('cause', '07', 1, 2, 3), ai=3,
+          tip='`instructions.md`에 할 일 · 확인하는 차례 · 종료 조건 · 스키마가 있고 쿼리와 기준 숫자는 어디에도 없으며, `agent.json`의 `max_turns`가 10이면 됩니다.'),
+        S('지난 경보 세 건 돌리고 걸음 나란히 보기', [
+            '경보 세 건을 하나씩 에이전트에게 맡깁니다. LLM과 랩 DB를 쓰는 명령이라 Codex에게 시키지 않고 내 터미널에서 실행합니다.',
+            '결과 화면의 「걸음 줄」에서 세 경보의 걸음을 나란히 봅니다. 지시와 도구가 같아도, 견준 결과를 본 LLM이 다음에 읽을 것을 그때그때 정해 걸음이 갈립니다 — 에이전트 루프입니다. '
+            '그다음 「결론과 답안지」에서 결론을 채점하고, 결론의 숫자 하나가 「실행 기록」의 어느 걸음에서 왔는지 찾아봅니다.'],
+          '터미널에서 이 명령을 실행하고, 결과 화면에서 걸음 줄과 결론을 보세요.',
+          run=[shown('cause', 'all')], group='돌려 보기',
+          tip=['쓴 말이 달라도 가리키는 원인과 먼저 할 일이 답안지와 같으면 맞은 것입니다. LLM은 같은 입력에도 다르게 답할 수 있으니 몇 번 더 돌려 봅니다.', KEYLESS]),
+        S('코드에서 한 자리만 찾아가기', [
+            '걸음이 갈린 그 되풀이가 코드의 어디에서 도는지 한 자리만 찾아갑니다. 코드를 다 읽지 않고, 파일과 줄만 알려 달라고 합니다.'],
+          'Codex에게 물어보고, 답에 뜬 링크를 눌러 그 줄로 가 보세요.',
+          side=[L.file('app/utils/lab_agent.py', loop_line(folder))], asks=asks('cause', '09', 1), ai=1,
+          tip='LLM이 요청한 도구를 실제로 돌리는 줄로 가면 됩니다. 이 코드는 어떤 도구를 언제 부를지 정하지 않습니다 — 그것은 LLM이 정합니다. 나머지 코드는 읽지 않아도 됩니다.'),
+        S('어긋나면 원인부터 묻고 고치기', [
+            '결론이 답안지와 다른 경보가 있을 때만 하는 단계입니다. 결론을 손으로 고치면 다음 경보에서 같은 실수가 또 나오니, 실행 기록에서 어긋난 걸음을 찾아 원인부터 묻습니다.',
+            '고칠 곳이 도구 설명인지, 도구가 돌려주는 말인지, 지시인지 추천만 받고 아직 고치지 말라고 합니다. 추천을 듣고 고쳐 달라고 한 뒤 세 경보를 다시 돌립니다.'],
+          '어긋난 경보가 있으면, 본 것을 붙여 원인부터 물어보세요.',
+          run=[(COMMANDS['cause', 'all'], '')], asks=asks('cause', '10', 1), ai=2,
+          tip=[TEMPLATE, '어긋났던 경보가 답안지와 같은 뜻이 되고 맞던 경보도 그대로이면 됩니다. 처음부터 다 맞았으면 이 단계는 건너뜁니다.']),
+        S('도구 하나를 빼고 다시 돌리기', [
+            '붙인 도구가 곧 에이전트가 해낼 수 있는 일의 범위인지 봅니다. 도구 파일은 그대로 두고, 실행할 때만 `--without` 뒤에 값 도구 이름을 붙여 뺀 채 경보 1을 다시 맡깁니다.'],
+          '터미널에서 이 명령을 실행하고, 결과 화면을 F5로 새로 고치세요.',
+          run=[shown('cause', 'without')],
+          tip=[f'내 값 도구 이름이 `{VALUE_TOOL}`가 아니면 그 이름으로 바꿔 칩니다.',
+               '걸음 줄에 지식 도구만 있고, 결론이 값을 견주지 못해 원인을 확정하지 못했다고 적었으면 됩니다. 없는 숫자를 지어내지 않았는지도 봅니다.']),
+        S('준비해 두지 않은 시각 던져 보기', [
+            '설비와 시각을 명령에 직접 적으면 경보 파일에 없는 때를 경보로 삼아 돌립니다. 1호기 11월 24일 새벽 두 시는 답안지에도 없고, 계측값 기록에도 그 시각의 값이 없습니다.'],
+          '터미널에서 이 명령을 실행하고, 결과 화면을 F5로 새로 고치세요.',
+          run=[shown('cause', 'asset')],
+          tip=['값 도구가 「확인하지 못했다」(모인 값 0개)를 돌려주고, 에이전트가 값을 지어내지 않고 원인을 확정하지 못했다고 적었으면 됩니다.',
+               '다른 시각도 넣어 봅니다. 무엇이 나오든 걸음 줄을 따라가면 왜 그렇게 답했는지 보입니다.']),
+        S('오늘 만든 것을 내 말로 묶기', [
+            '늘 같은 답이 나와야 하는 일은 코드(값 도구)로 짜고, 결과를 보고 다음을 정해야 하는 일은 지시에 적어 에이전트에게 맡겼습니다. '
+            '돌리기 전에 답안지를 적었고, 돌린 뒤에는 결론을 채점하고 걸음 줄과 실행 기록으로 걸음이 왜 갈렸는지 따라갔습니다.',
+            '아침 담당이 정말 알고 싶은 「그래서 지금 무엇을 하면 되나」는 5-6에서 이어 갑니다.'],
+          side=[L.table(('답안지', '돌리기 전에 메모로 적은 경보마다의 답'), ('지식 도구', '쿼리는 에이전트가 적고, 도구는 읽기만 한다'),
+                        ('값 도구', '평균을 내 기준과 견준다 — 기준은 그래프에서 읽는다'), ('지시 · 설정', '할 일 · 확인하는 차례 · 종료 조건, 걸음 한도 열 걸음'))],
+          tip='**내 말로** 무엇을 코드로 짜고 무엇을 에이전트에게 맡겼는지, 지식 도구에 쿼리를 적어 두지 않은 까닭, 경보마다 걸음이 갈린 까닭, '
+              '값 도구를 빼자 결론이 어떻게 달라졌는지 말해 봅니다. 만든 파일은 `app/features`에 있으니 이 폴더를 USB나 개인 클라우드에 보관합니다.'),
+    ]
+
+
+NEW_UNIT = {'alarms.csv': '8호기 경보 한 건', 'graph.json': '8호기 설비와 수냉 열교환기의 원인 · 증거', 'values.csv': '그날 밤 8호기 계측값 기록',
+            'operations_memo.md': '다음 날 아침 8호기 운전팀 메모', 'hx45_heat_exchanger_manual.md': '수냉 열교환기 매뉴얼'}
+
+
+def cause_extra(folder):
+    """추가 단계 — 1호기에 맞춰 만든 에이전트를 8호기(수냉 열교환기)에 그대로 가져가 본다. 자료는 추가 단계 압축 파일로 받아 new_unit/에 풀린다."""
+    S, name = L.step, NAMES['cause'][2]
+    files = sorted(p.removeprefix(DP.NEW) for p in DP.ADDON['cause'])
+    unknown = sorted(set(files) - set(NEW_UNIT))
+    if unknown:
+        raise ValueError(f'추가 단계 자료 new_unit/의 {unknown}을 가이드 표에 적지 않았습니다 — NEW_UNIT에 한 줄씩 더합니다.')
+    return [
+        S('8호기 자료를 더하고 답안지부터 적기', [
+            '1호기에 맞춰 만든 에이전트를 8호기에 그대로 가져가 봅니다. 8호기는 물로 식히는 열교환기라 같은 냉각 경보라도 원인과 볼 값이 다릅니다. '
+            '원인 후보와 볼 값을 그래프에서 읽게 만들었다면 8호기에서도 제 일을 하고, 1호기에만 맞는 말이 박혀 있다면 엉뚱하게 움직입니다.',
+            f'추가 단계 자료 압축 파일을 5-3 실습 파일을 풀었던 자리에 그대로 풀면 `{name}` 맨 위에 `new_unit` 폴더가 생깁니다. '
+            '이 명령이 그 자료를 경보 · 계측값 기록 · 그래프 뒤에 더하고 랩 DB에 다시 올립니다. 그다음 8호기 운전팀 메모를 보고 답안지에 한 줄 더하게 합니다.'],
+          '압축 파일을 풀고 이 명령을 실행한 뒤, Codex에게 답안지 한 줄을 부탁하세요.',
+          side=[L.table(*[(f'`new_unit/{f}`', NEW_UNIT[f]) for f in files])],
+          run=[shown('cause', 'add-unit')], asks=asks('cause', ADD, 1), ai=1, group='추가 단계',
+          tip='경보 파일 맨 아래에 경보 6이 생기고, 답안지에 그날 밤 값으로 알 수 있는 데까지와 먼저 확인할 곳을 적은 경보 6 줄이 생기면 됩니다.'),
+        S('8호기 경보에 돌리고 1호기에만 맞춘 곳 고치기', [
+            '도구도 지시도 손대지 않은 채 8호기 경보를 맡기고, 걸음 줄에서 에이전트가 8호기의 원인과 증거를 읽었는지 1호기의 증거만 견주다 멈췄는지 봅니다.',
+            '1호기에만 맞춘 자리가 보이면 본 것을 붙여 원인부터 묻고, 1호기 경보 세 건은 건드리지 않고 고칠 방법을 추천받습니다. 추천대로 고친 뒤 경보 네 건을 모두 다시 돌립니다.'],
+          '8호기 경보를 돌려 본 뒤, 본 것을 붙여 원인부터 물어보세요.',
+          run=[shown('cause', 'alarm6'), shown('cause', 'all+6')], asks=asks('cause', ADD, 2), ai=2,
+          tip=[TEMPLATE, '고친 뒤 8호기 경보의 결론이 답안지와 같은 뜻이 되고 1호기 세 경보도 그대로 맞으면 됩니다.',
+               '**내 말로** 1호기에만 맞춘 자리가 어디였고 왜 1호기에서는 드러나지 않았는지, 새 설비에서는 무엇만 더하면 같은 에이전트가 일하는지 말해 봅니다.']),
+    ]
+
+
+# ───────────── 5-6 할 일까지 추천하기(handover-agent-lab) ─────────────
+def handover_steps(folder):
+    S, name = L.step, NAMES['handover'][2]
+    memo = read(folder, 'data/notes/morning_memo.md')
+    return [
+        S('폴더 열고 오늘 키울 것 보기', [
+            f'5-6 실습 파일의 압축을 풀면 `{name}` 폴더가 나옵니다. 이 폴더를 VS Code로 엽니다.',
+            '5-3의 에이전트는 원인 후보에서 멈췄습니다. 아침 담당이 정말 알고 싶은 「그래서 지금 무엇을 하면 되나」의 답은 여러 곳에 있습니다 — 지금 해도 되는지는 3회차 판단 기능에, '
+            '납기는 납기 기록에 있고, 고르는 것은 사람이 합니다. 그래서 같은 에이전트에 도구를 더하고, 결과를 아침 담당이 받을 형식에 담게 키웁니다.',
+            '`app/features`에는 5-3을 마친 에이전트(강사가 만든 판)가 들어 있습니다. 내 것과 이름이나 글이 조금 달라도 큰 틀만 같으면 됩니다.'],
+          'VS Code로 폴더를 열고, Codex 새 대화를 열어 두세요.',
+          side=[L.table(('`app/features`', '5-3의 도구 두 개 · 지시 · 설정 · 답안지, 새 빈 파일 두 개 — 결과의 형식 `result_fields.json` · 값을 쓸 기준 `value_limits.json`'),
+                        ('`data` — 새 자료', '설비 상태 기록 `plant/status.csv` · 납기 기록 `business/orders.csv` · 아침 담당 메모 `notes/morning_memo.md` · 3회차 판단 기능 `judge/`'),
+                        ('`data` — 5-3의 자료', '경보(두 건 더 들어옴) · 운전팀 메모 · 지식 그래프 · 계측값 기록 · 쿨러 매뉴얼. 읽기만 합니다'),
+                        ('`app/utils` · `app/ui`', '미리 만들어 둔 코드 — LLM 부르기 · 도구 돌리기 · 실행 기록 · 결과 화면 · 랩 DB'),
+                        ('`AGENTS.md` · `run.py` · `.env.example`', 'AI가 지킬 공통 규칙 · 실행 파일 · LLM 접속 설정의 틀'),
+                        ('`output`', '실행하면 생기는 결과 화면과 실행 기록'))],
+          group='준비', care=TRUST),
+        S('키 넣고 그래프 올리고 새 경보 보기', [
+            '5-3에서 한 그대로 `.env`를 만들어 내 경우에 맞는 길(표)로 키를 넣고, Docker Desktop을 켠 뒤 그래프를 랩 DB에 올립니다.',
+            '경보 파일 `data/alarms.csv`에는 두 건이 더 들어왔습니다. 경보 4는 이번 실습에서 오늘 밤에 뜬 경보이고, 경보 5는 센서 쪽 연결이 끊긴 뒤에 떠서 그 시각 냉각 효율 값에 '
+            '품질 나쁨 표시가 붙어 있습니다. 앞으로 오늘 밤 경보, 값을 믿을 수 없는 경보라고 부릅니다.'],
+          f'{TERMINAL} `.env`를 만들어 키를 넣고, 그래프를 올리세요.',
+          side=[key_table(name + '-completed.zip')], run=[(COPY_ENV, ''), shown('handover', 'load')], care=KEY_CARE, tip=LOADED_TIP),
+        S('물음마다 어디서 읽을지 정하기', [
+            '아침 담당 메모 `data/notes/morning_memo.md`에는 밤사이 경보를 넘겨받으면 늘 보는 여섯 가지가 있습니다. 이번 결과는 이 여섯 가지를 따라가니, '
+            '여섯 가지마다 답이 새 자료의 어디에 있는지와 자료로 정할 수 없는 것은 누가 정할지를 Codex에게 먼저 묻습니다.',
+            '답을 보고 나눕니다 — 지금 해도 되는지는 3회차 판단 기능에, 납기는 납기 기록에서, 고르고 승인하는 일은 아침 담당에게. '
+            'Codex가 훑어 정리한 답에는 틀린 데가 섞일 수 있으니, 판단에 쓰는 값은 도구가 그때그때 자료에서 직접 읽게 합니다.'],
+          'Codex에게 여섯 가지의 답이 어디 있는지 물어보세요.',
+          side=[L.file('data/notes/morning_memo.md', block(memo, '1. 무엇 때문인지', '값이 끊겼거나', 'morning_memo.md'))],
+          asks=asks('handover', '03', 1), ai=1, group='만들기 전에', care=ALLOW,
+          tip='여섯 가지마다 읽을 파일과 예가 되는 줄이 나오고, 자료로 정할 수 없는 것과 정할 사람이 짚히면 됩니다. 답에 적힌 값 하나는 그 파일을 열어 맞대 봅니다.'),
+        S('이번에도 답안지부터 적기', [
+            '조치를 지금 해도 되는지 따지려면 경보 때 설비가 어떻게 돌고 있었는지 알아야 합니다. 설비 상태 기록은 15분마다 한 줄이라, 경보 바로 앞 기록을 그 시각의 상태로 봅니다.',
+            '새 경보 두 건은 하나씩 부탁합니다. 오늘 밤 경보는 답안지에 메모의 여섯 가지 이름을 더하고, 완화 조치마다 지금 해도 되는지와 순위를 Codex가 따지지 않고 3회차 판단 기능을 '
+            '직접 돌려 정하게 합니다. 값을 믿을 수 없는 경보는 에이전트가 어디까지 하고 무엇을 넘길지를 매뉴얼과 메모에서 찾아 적게 합니다.'],
+          'Codex에게 두 경보의 답안지를 하나씩 부탁하세요.',
+          side=[L.file('data/plant/status.csv', lines_with(read(folder, 'data/plant/status.csv'), ['HYD-01,2026-11-24T02:00:00+09:00'], 'status.csv', head=True)),
+                L.file('data/judge/rules.csv', lines_with(read(folder, 'data/judge/rules.csv'), ['불리한 점은 없나,1,'], 'rules.csv', head=True))],
+          asks=asks('handover', '04', 1, 2), ai=2,
+          tip=['있던 세 줄은 그대로이고, 오늘 밤 경보 줄에 판단 기능이 낸 판정 · 맞은 규칙 줄 · 1순위 조치가 있으면 됩니다. '
+               '1순위에 감점이 붙었으면 결정표의 그 규칙 줄을 설비 상태 기록의 팬 연속 운전 시간과 맞대 봅니다.',
+               '값을 믿을 수 없는 경보 줄에는 원인을 가를 수 없다는 것과 아침 담당에게 넘길 것이 적혀 있으면 됩니다.']),
+        S('「지금 해도 되나」를 판단 기능에 맡기는 팔다리 달기', [
+            '판단 기능 파일 맨 위에 판단에 넣을 입력 데이터가 적혀 있습니다. 운전 모드와 설정은 설비 상태 기록에, 생산량과 납기는 납기 기록에, 주변 온도는 계측값 기록의 TS4에 있습니다.',
+            '설비 번호와 경보 시각만 넣으면 그 시각 자료에서 입력 데이터를 모아 판단 기능에 넣고, 판정과 순위를 판단 기능이 낸 그대로 돌려주게 합니다. '
+            '설비 상태가 몇 분 전 기록인지도 받고, 못 모은 입력 데이터가 있으면 판단 기능에 넣지 말고 무엇을 못 모았는지 돌려받습니다.'],
+          'Codex에게 판단 기능 도구를 부탁하고, 답에 적힌 「어디서 읽었는지」 하나를 열어 맞대 보세요.',
+          side=[L.file('data/judge/decide.py', block(read(folder, 'data/judge/decide.py'), '판단에 넣을 입력 데이터', '내는 것(dict)', 'decide.py'))],
+          asks=asks('handover', '05', 1), ai=1, group='도구 더하기',
+          tip='`tools.py`에 판단 기능을 부르는 도구가 더해지고, 입력 데이터를 하나라도 못 모으면 판단 기능을 부르지 않으면 됩니다. 돌던 오더는 납기 기록의 줄과 맞대 봅니다.'),
+        S('납기를 읽는 팔다리 달기', [
+            '부하를 줄이는 조치라면 아침 담당은 납기가 얼마나 남았는지도 봅니다. 설비 번호와 경보 시각을 넣으면 그 시각에 돌던 생산 오더와 납기까지 남은 시간을 돌려주게 하고, '
+            '돌던 오더가 없으면 빈 결과 대신 없다고 돌려받습니다. 빈 결과만으로는 못 찾은 것인지 정말 없는 것인지 가를 수 없습니다.',
+            '도구 목록에 설비를 움직이는 도구는 없습니다. 설비에 나간 명령은 사람이 근거를 보기 전에 설비를 움직이고, 되돌릴 수 없기 때문입니다.'],
+          'Codex에게 납기 도구를 부탁하고, 도구 목록을 띄워 보세요.',
+          side=[L.file('data/business/orders.csv', lines_with(read(folder, 'data/business/orders.csv'), ['MO-1123-07,HYD-01,'], 'orders.csv', head=True))],
+          run=[shown('handover', 'tools')], asks=asks('handover', '06', 1), ai=1,
+          tip='도구 목록 맨 위에 「도구 4개」가 나오면 됩니다 — 지식 도구 · 값 도구 · 판단 기능 도구 · 납기 도구.'),
+        S('믿을 수 없는 값으로 판단하지 않게 하기', [
+            '값을 거르는 일도 결정론적인 일이라 LLM에게 맡기지 않고 값 도구에 넣습니다. 품질이 「좋음」이 아닌 값은 빼고 견주게 하고, 빼고 남은 값이 너무 적으면 '
+            '「확인하지 못했다」로 돌려받습니다. 몇 개부터 너무 적은지는 값이 들어오는 간격을 보고 추천받아, 코드가 아니라 값을 쓸 기준 파일에 적게 합니다.',
+            '내 값 도구가 이미 품질 나쁜 값을 빼고 있다면 그 부분은 그대로 둡니다.'],
+          'Codex에게 값 도구를 고쳐 달라고 부탁하세요.',
+          side=[L.file('app/features/value_limits.json', read(folder, 'app/features/value_limits.json').strip())],
+          asks=asks('handover', '07', 1), ai=1,
+          tip='`value_limits.json`에 거르는 숫자가 들어오고 값 도구가 그 파일을 읽으면 됩니다. 숫자는 Codex가 추천한 것이라, 내 자료에서는 값이 들어오는 간격에 맞게 바꿉니다.'),
+        S('결과를 정해 둔 형식에 담고, 되돌릴 수 없는 일은 넘기게 하기', [
+            '결과의 형식, 근거와 승인할 사람을 채우는 코드, 지시의 종료 조건 — 세 가지를 차례로 부탁합니다.',
+            '결과의 형식은 메모의 여섯 가지대로 정하고 이름은 답안지에 더한 이름 그대로 씁니다. 이름이 같아야 결과 화면에서 결과와 답안지가 나란히 놓입니다. '
+            '근거와 승인할 사람은 LLM이 옮겨 적다 기준과 잰 값을 섞거나 없는 승인자를 지어낼 수 있으니, 실행 기록과 매뉴얼의 「승인:」 줄에서 코드가 옮기게 합니다.',
+            '종료 조건은 이 형식을 다 채울 때 끝내게 바꾸고, 설비를 움직이거나 정비 요청을 거는 것처럼 한 번 하면 되돌릴 수 없는 일은 추천안에 담아 넘기게 하고, 걸음 한도는 열다섯으로 늘립니다.'],
+          'Codex에게 형식 · 근거 · 종료 조건을 세 번에 나눠 부탁하세요.',
+          side=[L.table(('LLM이 쓰는 자리', '원인 · 지금 할 조치 · 다른 조치와 선택 이유 · 읽지 못했거나 믿기 어려운 값, 그리고 설명 글'),
+                        ('코드가 채우는 자리', '근거(도구가 돌려준 숫자 · 기준 · 잰 시각) · 승인할 사람(매뉴얼의 「승인:」 줄)'))],
+          asks=asks('handover', '08', 1, 2, 3), ai=3, group='결과의 형식',
+          tip='`result_fields.json`에 답안지와 같은 이름 여섯 개가 있고, `app/features/result.py`가 생기고, 종료 조건이 바뀌고, `agent.json`의 `max_turns`가 15이면 됩니다.'),
+        S('경보 다섯 건 모두 돌리기', [
+            '새 경보 두 건이 답안지와 같은지와 5-3에서 맞았던 세 경보가 틀어지지 않았는지를 함께 보려고 다섯 건을 한 번에 돌립니다.',
+            '오늘 밤 경보는 네 가지를 봅니다 — 추천한 조치를 판단 기능이 해도 된다고 했는지, 순위가 판단 기능이 낸 그대로인지, 근거의 숫자가 도구가 돌려준 값인지, '
+            '승인할 사람이 매뉴얼에 적힌 사람인지. 값을 믿을 수 없는 경보는 원인을 억지로 정하지 않았는지, 앞의 세 경보는 원인이 답안지 그대로인지 봅니다.'],
+          '터미널에서 이 명령을 실행하고, 결과 화면에서 경보마다 이름별로 결과와 답안지를 견주세요.',
+          run=[shown('handover', 'all')], group='돌려 보기',
+          tip=['근거와 승인할 사람은 코드가 옮긴 자리이고, 나머지 자리의 설명은 LLM이 씁니다. 그쪽은 근거와 실행 기록에 맞대 봅니다.', KEYLESS]),
+        S('어긋나면 원인부터 묻고 고치기', [
+            '결과가 답안지와 다른 경보가 있을 때만 하는 단계입니다. 실행 기록에서 그 경보의 도구 결과를 펼쳐 어긋난 걸음을 찾고, 본 것을 붙여 원인부터 묻습니다. '
+            '어디를 고치면 될지 추천만 받고, 고친 뒤에는 다섯 건을 다시 돌려 나머지가 틀어지지 않았는지도 봅니다.'],
+          '어긋난 경보가 있으면, 본 것을 붙여 원인부터 물어보세요.',
+          run=[shown('handover', 'again')], asks=asks('handover', '10', 1), ai=2,
+          tip=[TEMPLATE, '어긋났던 경보가 답안지와 같은 뜻이 되고 나머지 경보도 그대로이면 됩니다. 처음부터 다 맞았으면 이 단계는 건너뜁니다.',
+               '지시를 고쳐 바로잡았어도 그 실수는 줄어든 것이지 아주 막힌 것은 아닙니다. 갈래를 다 적을 수 있는 규칙이면 실제로 쓸 에이전트에서는 정해진 코드로 옮겨 둡니다.']),
+        S('두 실습에서 만든 에이전트를 내 말로 묶기', [
+            '이제 이 에이전트는 물음마다 맞는 곳에서 읽고, 믿을 수 없는 값은 거르고, 지금 해도 되는지는 판단 기능에서 받아 쓰고, 모르는 것은 모른다고 적어 정해 둔 형식으로 넘깁니다. '
+            '되돌릴 수 없는 일은 직접 하지 않고 사람에게 넘깁니다.',
+            '미리 만들어 둔 코드에는 쿨러에 맞춘 줄이 하나도 없습니다. 쿨러 일에 맞춘 것은 모두 표의 자리에 있으니, 내 일로 가져갈 때도 이것들을 바꾸면 됩니다.'],
+          side=[L.table(('자료', '경보 · 계측값 기록 · 설비 상태 · 납기 · 판단 기능의 표'),
+                        ('도구', '지식 도구 · 값 도구 · 판단 기능 도구 · 납기 도구 — 설비를 움직이는 도구는 없다'),
+                        ('지시 · 설정', '형식을 다 채우면 끝 · 되돌릴 수 없는 일은 추천안에 담아 넘김 · 걸음 한도 열다섯'),
+                        ('결과의 형식', '메모의 여섯 가지 — 근거와 승인할 사람은 코드가 채운다'))],
+          tip='**내 말로** 「지금 해도 되나」를 왜 판단 기능에 맡겼는지, 믿을 수 없는 값을 왜 값 도구에서 걸렀는지, 근거와 승인할 사람을 왜 코드가 채우게 했는지, '
+              '되돌릴 수 없는 일을 왜 사람에게 넘겼는지 말해 봅니다. 만든 파일은 `app/features`에 있으니 이 폴더를 USB나 개인 클라우드에 보관합니다.'),
+    ]
+
+
+def handover_extra(folder, addon):
+    """추가 단계 — 아침 담당 말고 설비보전팀장에게, 원인을 없애는 정비와 그 정비를 할 틈을 따로 추천하게 넓힌다. 정비 표준 작업 표는 추가 단계 압축 파일로 받는다."""
+    S = L.step
+    rel = 'data/' + DP.TASKS_FILE
+    if rel not in addon:
+        raise ValueError(f'추가 단계 자료에 {rel}이 없습니다 — 가이드에 실을 표를 찾지 못했습니다.')
+    return [
+        S('정비 표준 작업 표를 더하고 보전팀장 몫 답안지 적기', [
+            '아침 담당에게 넘긴 조치는 유온만 내리는 완화 조치라, 핀에 낀 먼지는 그대로 남습니다. 원인을 없애는 핀 세척은 설비를 세워야 하니 생산 오더 사이의 틈을 알아야 하고, '
+            '그 정비를 언제 할지는 설비보전팀장이 정합니다.',
+            '핀 세척에 설비를 몇 시간 세워야 하는지 적힌 정비 표준 작업 표는 추가 단계 자료 압축 파일로 받습니다. 5-6 실습 파일을 풀었던 자리에 그대로 풀면 `data/business`에 생깁니다. '
+            '이번에도 넓히기 전에, 오늘 밤 경보 줄에 보전팀장이 받을 것(근본 조치와 설비를 세울 틈)을 이름 하나를 더해 적게 합니다.'],
+          '압축 파일을 풀고 표를 열어 본 뒤, Codex에게 답안지를 부탁하세요.',
+          side=[L.file(rel, addon[rel].strip())], asks=asks('handover', ADD, 1), ai=1, group='추가 단계',
+          tip='답안지에 보전팀장이 받을 것이 더해지고, 오늘 밤 경보 줄에 근본 조치 · 정지 시간 · 오더 사이의 틈이 적히면 됩니다. 틈은 납기 기록의 오더 줄과 맞대 봅니다.'),
+        S('정비할 틈을 찾고 보전팀장 몫을 따로 내게 하기', [
+            '납기 도구가 남은 오더 사이에 정비 표준 작업 표의 시간만큼 설비를 세울 틈도 돌려주게 넓히고, 결과에 보전팀장 몫을 따로 내게 합니다. '
+            '정비 요청을 실제로 거는 도구는 만들지 않습니다 — 걸리는 순간 정비팀의 사람 · 부품 · 일정이 움직여 되돌릴 수 없기 때문입니다.',
+            '오늘 밤 경보를 다시 돌려 봅니다. 지시를 고쳤으니 다섯 건을 다 돌려 나머지가 그대로인지도 봅니다.'],
+          'Codex에게 두 번에 나눠 부탁한 뒤, 오늘 밤 경보를 다시 돌리세요.',
+          run=[shown('handover', 'alarm4')], asks=asks('handover', ADD, 2, 3), ai=2,
+          tip=['오늘 밤 경보에 보전팀장이 받을 것이 한 줄 더 생기고 근본 조치 · 작업 단계 · 정지 시간 · 틈과 남는 여유가 답안지와 같은 뜻이며, 아침 담당 쪽은 그대로면 됩니다.',
+               '**내 말로** 완화 조치와 근본 조치를 왜 다른 사람에게 넘겼는지, 정비 요청을 왜 에이전트가 직접 걸지 않는지 말해 봅니다.']),
+    ]
+
+
+# ───────────── 쪽 ─────────────
+LEADS = {
+    'cause': ('밤에 1호기에 쿨러 경보가 뜨면 지식 그래프와 그날 밤 값을 읽어 원인 후보를 좁히고, 아침 담당에게 넘기는 에이전트를 만듭니다. '
+              '도구 두 개와 지시를 내가 정하고, 지난 경보 세 건에 돌려 경보마다 걸음이 어떻게 갈리는지 봅니다.'),
+    'handover': ('5-3의 에이전트가 원인 후보에서 멈추지 않고, 아침 담당이 정말 알고 싶은 「그래서 지금 무엇을 하면 되나」까지 추천해 넘기게 키웁니다. '
+                 '지금 해도 되는지는 3회차 판단 기능에 맡기고, 납기를 읽고, 믿을 수 없는 값은 거르고, 결과를 정해 둔 형식에 담습니다.'),
+}
+EXTRA_LEADS = {'cause': '5-3을 마친 뒤 이어 하는 추가 단계입니다. 1호기에 맞춰 만든 에이전트를 8호기에 그대로 가져가, 다른 설비에도 통하는지 봅니다.',
+               'handover': '5-6을 마친 뒤 이어 하는 추가 단계입니다. 아침 담당 말고 설비보전팀장에게, 원인을 없애는 정비와 그 정비를 할 틈을 따로 추천하게 넓힙니다.'}
+STEPS = {'cause': cause_steps, 'handover': handover_steps}
+EXTRA = {'cause': lambda folder, addon: cause_extra(folder), 'handover': handover_extra}
+LAST = {'cause': 13, 'handover': 11}      # 실습 가이드의 마지막 단계 번호 — 흐름의 VS Code 절 단계 수(page가 지은 단계 수와 견준다)
+
+
+def ready(key):
+    no, _, name = NAMES[key]
+    return f'{no} 실습 파일, Codex를 쓸 수 있는 VS Code, 켜 둔 Docker Desktop이 필요합니다. LLM 키가 없으면 완성본 파일(`{name}-completed.zip`)도 받아 둡니다.'
+
+
+def extra_ready(key):
+    no, _, name = NAMES[key]
+    return f'{no} 실습(1~{LAST[key]}단계)을 마친 `{name}` 폴더와, 따로 받는 추가 단계 자료 압축 파일이 필요합니다.'
+
+
+def page(key, folder):
+    """실습 가이드 → (HTML, 단계). folder = 지은 학생 랩 폴더(오른쪽 파일 칸을 거기서 읽는다)."""
+    no, name, _ = NAMES[key]
+    steps = STEPS[key](folder)
+    if len(steps) != LAST[key]:
+        raise ValueError(f'{key} 가이드 단계가 {len(steps)}개입니다 — 흐름의 VS Code 절 단계 수 {LAST[key]}와 같아야 합니다.')
+    return L.page(no, name, LEADS[key], ready(key), steps), steps
+
+
+def extra_page(key, folder, addon):
+    """실전반에만 내는 추가 단계 가이드 → (HTML, 단계). 번호는 실습 가이드의 마지막 단계 다음부터 센다. addon = 추가 단계 자료 {랩 폴더 기준 경로: 글}."""
+    no, name, _ = NAMES[key]
+    steps = EXTRA[key](folder, addon)
+    return L.page(no, name + ' — 추가 단계', EXTRA_LEADS[key], extra_ready(key), steps, start=LAST[key] + 1), steps

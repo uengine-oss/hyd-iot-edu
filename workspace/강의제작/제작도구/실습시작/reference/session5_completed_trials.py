@@ -92,9 +92,9 @@ class Checks:
 
 
 def addon_of(built, name):
-    """덧붙임 ZIP → {랩 폴더 기준 경로: 글}(생성기 completed가 받는 꼴)."""
+    """덧붙임 ZIP → {랩 폴더 기준 경로: 글}(생성기 completed가 받는 꼴). ZIP 맨 위의 그 단계 가이드는 랩 폴더에 합쳐지는 자료가 아니라 뺀다."""
     with zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')) as z:
-        return {n.removeprefix(f'{name}/'): z.read(n).decode('utf-8') for n in z.namelist()}
+        return {n.removeprefix(f'{name}/'): z.read(n).decode('utf-8') for n in z.namelist() if n.startswith(f'{name}/')}
 
 
 def make_source(built, out, key, course, port, c):

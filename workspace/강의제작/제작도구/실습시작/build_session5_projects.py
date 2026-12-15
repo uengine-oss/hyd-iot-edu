@@ -25,7 +25,10 @@
   없으면(통합반 · 덧붙임 전) 까닭을 대며 멈춘다. handover는 정비 표준 작업 한 파일(data/business/). 덧붙임 파일이 학생 폴더에 없는 새 파일뿐인지 · add-unit이
   통합반 줄 · 노드를 차례 그대로 앞에 둔 채 세 파일에 다 더하고 두 번 돌려도 같은지 · 강사 답안지가 가리키는 줄이 그 글을 담는지를 지을 때마다 본다(check_addon).
   --dest는 <dest>/덧붙임/, --apply는 실전반 산출물의 덧붙임/ 자리(verify_packages가 보는 랩/ 밖 — 랩 폴더가 아니라 랩 폴더에 합칠 조각이다).
-  --apply는 두 과정 자리의 실습 ZIP을 바이트로 견줘 다르면 멈춘다(same_zip). 덧붙임 가이드는 가이드를 지을 때 이 ZIP에 더한다.
+  --apply는 두 과정 자리의 실습 ZIP을 바이트로 견줘 다르면 멈춘다(same_zip). 그 단계의 가이드(<랩>_실전반덧붙임_guide.html)는 이 ZIP 맨 위와 ZIP 옆에 둔다.
+- 학생 가이드(session5_lab_guides — 새 틀, 단계는 실습 흐름의 VS Code 절 단계와 같은 번호): 실습 가이드 <랩>_guide.html은 랩 폴더 옆에 쓰여 실습 ZIP에도 들고
+  (lab_package.pack), 목록 항목에 단계 이름(guide_steps)을 적는다(verify_packages가 가이드 절과 견준다). 추가 단계 가이드는 위 덧붙임 ZIP에. 가이드 만들기는 5회차만의 길
+  (build_all · write_addon)이라, 6회차가 부르는 build_handover는 가이드를 쓰지 않는다.
 - 강사 참조: reference/session5_agent/ · reference/session5_handover/(그 랩 끝의 한 판), 실전반은 reference/session5_practical.py(덧붙임이 바꾸는 곳만).
   학생 폴더에는 들어가지 않고(코딩랩 K-4), 완성본에만 들어간다.
 - --completed(코딩랩 K-4 — 실습 ZIP 밖의 별도 묶음): <랩>-completed.zip을 과정마다 하나 — 통합반은 실습 ZIP + 기능 파일, 실전반은 덧붙임까지 합친 것 + 기능 파일.
@@ -57,6 +60,7 @@ import data_session5_handover as DH
 import data_session5_practical as DP
 import lab_frame as F
 import session3_answers as A3
+import session5_lab_guides as G
 from lab_package import PRIVATE, ROOT, entry, pack, register, student_files, system_root, write_zip
 from project_layout import DB_RULE, errors, model_rule, write_metadata
 
@@ -98,10 +102,10 @@ def env_example():
 # 빈 파일 — 맨 윗줄에 무엇이 들어가는지 한 줄(코딩랩 K-5). 값 · 선택 · 해결 로직은 적지 않는다(K-4).
 BLANKS = {
     'tools.py': ('"""에이전트가 쓸 도구 — 이 파일의 공개 함수 하나가 도구 하나다(함수 이름 = 도구 이름, 인자 = 넣을 값).\n'
-                 '함수 바로 아래 설명 글은 실행 코드가 읽어 모델에게 보내는 도구 설명이다 — 맨 앞에 언제 쓰는 도구인지 쓰고, 그 아래 「Args:」 줄 뒤에\n'
+                 '함수 바로 아래 설명 글은 실행 코드가 읽어 LLM에게 보내는 도구 설명이다 — 맨 앞에 언제 쓰는 도구인지 쓰고, 그 아래 「Args:」 줄 뒤에\n'
                  '인자마다 「인자 이름: 뜻」을 한 줄씩 쓴다(꼴은 app/utils/lab_agent.py 맨 위 설명). 랩 DB에 쿼리를 보내는 통로는 app/utils/graph.py에 있다.\n"""\n'),
-    'instructions.md': '<!-- 에이전트가 매번 받는 지시를 적는 곳 — 이 주석 줄은 모델에게 보내지 않는다 -->\n',
-    'agent.json': '{"_": "에이전트 설정 — max_turns = 한 경보에서 모델을 부르는 횟수의 한도(걸음 한도)", "max_turns": null}\n',
+    'instructions.md': '<!-- 에이전트가 매번 받는 지시를 적는 곳 — 이 주석 줄은 LLM에게 보내지 않는다 -->\n',
+    'agent.json': '{"_": "에이전트 설정 — max_turns = 한 경보에서 LLM을 부르는 횟수의 한도(걸음 한도)", "max_turns": null}\n',
     'expected.csv': '# 답안지 — 경보마다 에이전트가 넘겼어야 할 답 한 줄. 첫 열은 경보 번호(data/alarms.csv의 alarm_id)이고, 그 뒤 열은 무엇을 적을지 정해 쓴다\n',
 }
 # 새 빈 자리는 둘이다(흐름 VS Code 2 ② — 결과의 형식 · 값을 쓸 기준). 근거를 채우는 app/features/result.py는 빈 파일로 두지 않는다 — 배관은 그 파일이 있으면
@@ -397,7 +401,8 @@ def validate(folder, key, course):
     problems = check_zip(folder.parent / (folder.name + '.zip'), folder)[0]
     if problems:
         raise ValueError(problems)
-    return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder)
+    return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder,
+                 guide_steps=[s['name'] for s in G.page(key, folder)[1]])
 
 
 def same_zip(practical, integrated):
@@ -414,15 +419,25 @@ def same_zip(practical, integrated):
 
 
 def write_addon(key, addon, where):
-    """실전반 덧붙임 ZIP을 where에 쓴다 → ZIP 경로. 안의 경로는 랩 폴더 이름부터(실습 ZIP을 풀었던 자리에 풀면 합쳐진다). 다 쓴 뒤 다시 읽어 견준다."""
+    """실전반 덧붙임 ZIP을 where에 쓴다 → ZIP 경로. 안의 경로는 랩 폴더 이름부터(실습 ZIP을 풀었던 자리에 풀면 합쳐진다)이고, 그 단계의 가이드는 ZIP 맨 위
+    (풀면 랩 폴더 옆 — 실습 가이드와 같은 자리)와 ZIP 옆에 둔다(코딩랩 「길」 「학생이 받는 것」). 다 쓴 뒤 다시 읽어 견준다."""
     name = LABS[key]['name']
-    files = {f'{name}/{rel}': text.encode('utf-8') for rel, text in sorted(addon.items())}
+    guide_name = name + ADDON + F.GUIDE_SUFFIX
+    guide = G.extra_page(key, None, addon)[0].encode('utf-8')
+    files = {f'{name}/{rel}': text.encode('utf-8') for rel, text in sorted(addon.items())} | {guide_name: guide}
     where.mkdir(parents=True, exist_ok=True)
     archive = write_zip(where / (name + ADDON + '.zip'), list(files.items()))
     with zipfile.ZipFile(archive) as z:
         if {n: z.read(n) for n in z.namelist()} != files:
             raise ValueError(f'{archive}: 덧붙임 ZIP을 다시 읽은 것이 생성기가 낸 것과 다릅니다.')
+    (where / guide_name).write_bytes(guide)
     return archive
+
+
+def write_guide(key, folder):
+    """실습 가이드를 랩 폴더 옆에 쓴다(실습 ZIP에도 든다 — validate가 묶는다)."""
+    text, steps = G.page(key, folder)
+    return F.write_guide(folder, text, ai_turns=sum(s['ai'] for s in steps))
 
 
 def remove_lab_db(folder):
@@ -625,6 +640,7 @@ def fresh_check(archive, work, name, runs):
 def build_all(key, where, base_graph):
     """where 아래에 학생 폴더 · 실습 ZIP을 짓고 검사한다 → (폴더, 실전반 덧붙임, 통합반 항목)."""
     folder, _, addon = LABS[key]['build'](Path(where) / LABS[key]['name'], base_graph)
+    write_guide(key, folder)
     item = validate(folder, key, '통합반')
     return folder, addon, item
 
@@ -657,6 +673,7 @@ def generate(key, dest=None, apply=False, with_completed=False, base_graph=D.BAS
                 shutil.rmtree(target)
             shutil.copytree(folder, target)
             shutil.copyfile(folder.parent / (lab['name'] + '.zip'), home / (lab['name'] + '.zip'))
+            shutil.copyfile(F.guide_path(folder), F.guide_path(target))
             items.append(validate(target, key, course))
             if course in done:
                 (info['home'] / COMPLETED_DIR).mkdir(parents=True, exist_ok=True)

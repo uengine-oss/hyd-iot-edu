@@ -1,4 +1,4 @@
-"""에이전트가 쓸 도구 — 함수 하나가 도구 하나다(설명 글은 모델이 읽고 고르는 설명, Args는 넣을 값). 원인 후보를 좁히는 에이전트의 완성본 한 판."""
+"""에이전트가 쓸 도구 — 함수 하나가 도구 하나다(설명 글은 LLM이 읽고 고르는 설명, Args는 넣을 값). 원인 후보를 좁히는 에이전트의 완성본 한 판."""
 import csv
 from datetime import datetime, timedelta
 from pathlib import Path
