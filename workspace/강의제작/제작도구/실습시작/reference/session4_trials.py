@@ -5,19 +5,21 @@ python reference/session4_trials.py extract <학생 랩 폴더> <연습 폴더 �
 python reference/session4_trials.py load <학생 랩 폴더> <연습 폴더 자리> [--course 실전반] [--steps db,link,pick]
 python reference/session4_trials.py load <학생 랩 폴더> <연습 폴더 자리> --reuse --review <판정 표.csv> --steps load,ask
 python reference/session4_trials.py update <학생 랩 폴더> <연습 폴더 자리>
-python reference/session4_trials.py extract|load|update <학생 랩 폴더> <연습 폴더 자리> --course 실전반 --addon <덧붙임 ZIP>   (덧붙임까지 마친 강사 판)
+python reference/session4_trials.py extract|load|update <학생 랩 폴더> <연습 폴더 자리> --course 실전반   (추가 단계까지 마친 강사 판)
 python reference/session4_trials.py guide extract|load|update <연습 폴더 자리> [--course 실전반] [--replay <답 기록이 든 랩 폴더>] [--review <판정 표>] [--capture <json>] [--shots <폴더>]
 
 - 학생 랩 폴더(build_session4_labs.py --dest가 만든 것)를 연습 폴더 자리(CLAUDE.md 1절 — 저장소 밖)에 복사하고, app/features/에 강사 판을 넣고,
   .env를 KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다)로 채운 뒤 명령을 학생 조건(PYTHONUTF8 없이)으로 차례로 돌린다.
 - 명령마다 터미널 출력을 <연습 폴더>/trial_log.txt에 남긴다. extract(통합반)는 --ship일 때만 뽑은 줄(output/sop_rows.csv)을 reference/session4/통합반/extract_sop_rows.csv로
   옮겨 뒤 편 실습 ZIP이 받게 한다(load의 판정 표 review_log.csv는 강사가 고른 줄을 보고 정해 같은 자리에 둔다 — 이 도구가 만들지 않는다).
-- 실전반(--addon): 실습 ZIP 폴더에 덧붙임 ZIP을 합치고 덧붙임까지 마친 강사 판(extract_files(addon=True) · load_addon_files · update_addon_files)을 넣는다.
-  extract 실전반은 끝에 열교환기 매뉴얼을 뽑아, 통합반이 받는 뽑은 줄(reference/session4/통합반/)에 그 줄만 더한 것을 reference/session4/실전반/extract_sop_rows.csv로
-  둔다 — VS Code 2 덧붙임 ZIP이 받는 것이고, 쿨러 · 정기 점검표 줄은 통합반 판과 글자까지 같아야 앞 편 판정이 그대로 쓰인다.
+- 실전반(--course 실전반): 추가 단계의 자료는 두 반 같은 실습 ZIP의 랩 맨 위 extra/에 처음부터 든다. 추가 단계에서 학생이 Codex에게 시키는 일과 같게
+  extra/의 파일을 data/의 같은 자리로 복사하고(take_extra — 같은 이름 파일은 바뀐다) 추가 단계까지 마친 강사 판(extract_files(addon=True) · load_addon_files ·
+  update_addon_files)을 넣는다. extract 실전반은 끝에 열교환기 매뉴얼을 뽑아, 통합반이 받는 뽑은 줄(reference/session4/통합반/)에 그 줄만 더한 것을
+  reference/session4/실전반/extract_sop_rows.csv로 둔다 — VS Code 2 랩의 extra/extracted/가 받는 것이고, 쿨러 · 정기 점검표 줄은 통합반 판과 글자까지 같아야
+  앞 편 판정이 그대로 쓰인다.
 - guide(새 틀 가이드의 명령 창 대조): 지금 생성기로 랩을 연습 폴더 자리에 새로 짓고, 강사 판을 가이드 단계 차례대로 app/features/에 넣으며 그 단계의 명령을
   학생 조건으로 돌려, 가이드 명령 창의 「나온 결과」(session4_labs.SHOWN — 줄 「…」는 줄인 자리, 줄 안의 「…」는 LLM 답 · 랩 DB 포트처럼 볼 때마다 다른 자리)가
-  실제 출력에 그 차례로 있는지 본다. 실전반이면 덧붙임 ZIP 몫(session4_labs.addon)을 합쳐 추가 단계까지 돈다. 랩 DB는 끝에 지운다.
+  실제 출력에 그 차례로 있는지 본다. 실전반이면 공통 단계를 마친 뒤 extra/를 data/에 넣고(take_extra) 추가 단계까지 돈다. 랩 DB는 끝에 지운다.
   LLM을 부르는 명령은 --replay로 앞서 강사 판으로 돈 랩 폴더의 답 기록(output/model_responses · .folder_mark)을 옮겨 키 없이 다시 쓴다 — 기록에 없는 요청이면
   보내지 않고 멈춘다(돈이 들지 않는다). --replay가 없으면 KEY_FILE의 키로 실제로 보낸다(유료). --capture는 출력을 json으로 남기고(가이드에 실을 줄을 고를 때),
   --shots는 명령마다의 결과 화면(output/result.html)을 그 이름으로 옮겨 둔다(녹화 크기 캡처 · 학생 자리 읽기). update의 새로 뽑힌 줄 판정은 다시 뽑은 글에 묶여 있어,
@@ -55,18 +57,31 @@ def run(folder, log, *args):
     return done.returncode, text
 
 
-def prepare(source, place, files, addon=None):
+def take_extra(folder):
+    """추가 단계 앞에서 학생이 Codex에게 시키는 일과 같게 — 랩 맨 위 extra/의 파일을 data/의 같은 자리로 복사한다(같은 이름 파일은 바뀐다, 규칙 파일 끝 줄).
+    → 넣은 파일(extra/ 안 경로) 목록. extra/가 없으면(extra 짜임 앞의 옛 판) 멈춘다."""
+    extra = Path(folder) / 'extra'
+    if not extra.is_dir():
+        raise SystemExit(f'{folder}: 랩 맨 위 extra/가 없습니다 — extra 짜임(build_session4_labs v3) 앞의 판입니다.')
+    placed = []
+    for path in sorted(extra.rglob('*')):
+        if path.is_file():
+            rel = path.relative_to(extra)
+            target = Path(folder) / 'data' / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+            placed.append(rel.as_posix())
+    print(f'extra/ → data/: {", ".join(placed)}')
+    return placed
+
+
+def prepare(source, place, files, practical=False):
     target = Path(place) / Path(source).name
     if target.exists():
         raise SystemExit(f'{target}: 이미 있습니다 — 새 자리를 씁니다.')
     shutil.copytree(source, target)
-    if addon:      # 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 풀면 랩 폴더에 합쳐진다(같은 이름의 파일은 바꾼다)
-        import zipfile
-        with zipfile.ZipFile(addon) as z:
-            for n in z.namelist():
-                if n.startswith(target.name + '/'):
-                    (Path(place) / n).parent.mkdir(parents=True, exist_ok=True)
-                    (Path(place) / n).write_bytes(z.read(n))
+    if practical:      # 추가 단계까지 마친 강사 판 — extra/의 자료를 data/에 넣은 폴더
+        take_extra(target)
     for name, text in files.items():
         (target / 'app/features' / name).write_text(text, encoding='utf-8', newline='')
     shutil.copyfile(target / '.env.example', target / '.env')
@@ -82,7 +97,7 @@ def extract(folder, log, course, ship):
         code, _ = run(folder, log, *args)
         if code:
             raise SystemExit(f'{" ".join(args)}가 실패했습니다 — {log}')
-    if course == '실전반':      # 덧붙임 — 처음 보는 열교환기 매뉴얼을 고치지 않은 기능으로 뽑는다
+    if course == '실전반':      # 추가 단계 — 처음 보는 열교환기 매뉴얼을 고치지 않은 기능으로 뽑는다
         code, _ = run(folder, log, 'extract', 'HX-45')
         if code:
             raise SystemExit(f'extract HX-45가 실패했습니다 — {log}')
@@ -99,7 +114,7 @@ def extract(folder, log, course, ship):
         dest = SHIPPED / '실전반' / 'extract_sop_rows.csv'
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(base + out.getvalue(), encoding='utf-8', newline='')
-        print(f'VS Code 2 덧붙임 ZIP이 받을 뽑은 줄(통합반 줄 + 열교환기 매뉴얼 줄) → {dest}')
+        print(f'VS Code 2 랩의 extra/extracted/가 받을 뽑은 줄(통합반 줄 + 열교환기 매뉴얼 줄) → {dest}')
         return
     if ship:
         dest = SHIPPED / course / 'extract_sop_rows.csv'
@@ -177,11 +192,6 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
             Path(shots).mkdir(parents=True, exist_ok=True)
             shutil.copyfile(folder / 'output/result.html', Path(shots) / f'{lab}-{key}.html')
 
-    def addon():      # 실전반 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 푼 것과 같게 — 같은 이름의 파일은 바뀐다
-        for path, data in L4.addon(lab)[0].items():
-            (Path(place) / path).parent.mkdir(parents=True, exist_ok=True)
-            (Path(place) / path).write_bytes(data)
-
     E = A.EXTRACT_FILES
     try:
         if lab == 'extract':
@@ -192,7 +202,7 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
             go('08b', 'extract')
             go('09', 'extract', 'PM-02')
             if course == '실전반':
-                addon()
+                take_extra(folder)
                 go('10', 'extract', 'HX-45', files={'source_choice.csv': A.extract_files(addon=True)['source_choice.csv']})
         elif lab == 'load':
             go('01')
@@ -204,7 +214,7 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
             go('08', 'load', files={'load.py': A.LOAD})
             go('09', 'ask', files={'questions.cypher': A.QUESTIONS})
             if course == '실전반':
-                addon()
+                take_extra(folder)
                 go('10a', 'link')
                 go('10b', 'pick', files={'review_log.csv': (SHIPPED / '실전반' / 'review_log.csv').read_text(encoding='utf-8')})
                 go('10c', 'load', files=A.load_addon_files())
@@ -224,7 +234,7 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
             go('05b', 'load', files={'review_log.csv': verdicts.read_text(encoding='utf-8'), 'load.py': A.LOAD_V2})
             go('06', 'ask', files={'expected_answers.csv': A.EXPECTED_UPDATE})
             if course == '실전반':
-                addon()
+                take_extra(folder)
                 go('07a', 'load', files=A.update_addon_files())
                 go('07b', 'ask')
     finally:
@@ -298,16 +308,13 @@ def main():
     parser.add_argument('--steps', help='load · update만: 돌릴 명령을 쉼표로(기본은 모두). 판정 표를 쓰기 전에 pick까지 돌리고, 판정 표를 둔 뒤 load부터 다시 부른다')
     parser.add_argument('--reuse', action='store_true', help='연습 폴더 자리에 이미 만든 폴더를 그대로 쓴다(--steps로 나눠 돌릴 때)')
     parser.add_argument('--review', type=Path, help='판정 표(review_log.csv)를 app/features/에 두고 돌린다 — 강사가 고른 줄을 보고 정한 판정')
-    parser.add_argument('--addon', type=Path, help='실전반 덧붙임 ZIP — --course 실전반과 함께')
     parser.add_argument('--ship', action='store_true', help='extract 통합반만: 뽑은 줄을 뒤 편 실습 ZIP이 받는 자리에 둔다')
     args = parser.parse_args()
     practical = args.course == '실전반'
-    if practical != bool(args.addon):
-        raise SystemExit('--addon은 --course 실전반과 함께 씁니다(실전반 덧붙임 ZIP).')
     files = {'extract': A.extract_files(addon=practical),
              'load': A.load_addon_files() if practical else A.load_files(),
              'update': {**A.update_files(), **A.update_addon_files()} if practical else A.update_files()}[args.lab]
-    folder = Path(args.place) / Path(args.folder).name if args.reuse else prepare(args.folder, args.place, files, args.addon)
+    folder = Path(args.place) / Path(args.folder).name if args.reuse else prepare(args.folder, args.place, files, practical)
     if not folder.exists():
         raise SystemExit(f'{folder}: 없습니다 — --reuse는 앞서 만든 폴더에만 씁니다.')
     if args.review:

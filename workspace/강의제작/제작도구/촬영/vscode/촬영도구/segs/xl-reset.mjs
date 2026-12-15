@@ -1,5 +1,6 @@
-// 실전반 4회차 VS Code 2편 덧붙임(조치를 설비 모델에 잇기 — 합성/실전_04_06덧): 녹화 밖 상태 맞춤 — 통합반 편(LABS.ib) 녹화가 끝난 그 촬영 폴더에 실전반 덧붙임 ZIP을 겹쳐 푼다(녹화하지 않는다).
-// 부르기: 통합반 편 마지막 구간을 찍은 뒤 같은 녹화 브라우저에서 XL_ADDON=<ingest-load-lab_실전반덧붙임.zip> ./run.sh reset xl-reset.mjs
-//   (덧붙임 ZIP 자리는 산출물 실전반 실습 04회차 덧붙임 또는 build_session4_labs --dest 사본의 덧붙임/ — 녹화할 판은 부르는 사람이 고른다. 하는 일과 멈추는 때는 ingest4.mjs unpackAddon4 머리말)
-const {unpackAddon4} = await import('./ingest4.mjs');
-await unpackAddon4('ib', 'XL_ADDON', 'xl');
+// 실전반 4회차 VS Code 2편 추가 단계(조치를 설비 모델에 잇기 — 합성/실전_04_06덧): 녹화 밖 확인 — 통합반 편(LABS.ib) 녹화가 끝난 그 촬영 폴더에서 이 편의 첫 화면이 맞는지만 보고 아무것도 바꾸지 않는다(녹화하지 않는다).
+// 이 편이 쓰는 자료는 두 반 같은 실습 ZIP의 랩 맨 위 extra/에 처음부터 있고, 학생은 이 편 1장에서 extra를 처음 연다(2026-12-15 extra 짜임 — 앞 판은 덧붙임 ZIP을 겹쳐 풀었다).
+// 부르기: 통합 06편 마지막 구간을 찍은 뒤 같은 녹화 브라우저에서 ./run.sh reset xl-reset.mjs
+// 하는 일과 멈추는 때는 ingest4.mjs checkExtra4 머리말.
+const {checkExtra4} = await import('./ingest4.mjs');
+await checkExtra4('ib', 'xl');

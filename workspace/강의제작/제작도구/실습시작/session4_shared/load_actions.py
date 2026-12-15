@@ -28,7 +28,7 @@ PICK_KEYS = ('줄', '까닭')
 
 def current_rows():
     """SOP 줄 — 이 폴더에서 다시 뽑은 것(output/)이 있으면 그것, 없으면 앞 편에서 받은 것(data/extracted/).
-    다시 뽑은 뒤에 받은 줄에 새 문서가 더해 왔으면(실전반 덧붙임 ZIP을 합친 때) 그 문서의 줄을 말없이 빼고 쓰지 않고 멈춘다."""
+    다시 뽑은 뒤에 받은 줄에 새 문서가 더해 왔으면(받은 줄을 새 판으로 바꾼 때) 그 문서의 줄을 말없이 빼고 쓰지 않고 멈춘다."""
     keys = ('줄', 'SOP', '항목', '내용', '근거_문장')
     if not ROWS_FILE.exists():
         return [r for _, r in D.table(EXTRACTED, keys)]

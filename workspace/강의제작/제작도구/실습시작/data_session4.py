@@ -11,8 +11,9 @@
 - 보전팀 메모: 보전팀이 그래프로 답하게 해 달라고 보낸 질문(이론의 역량 질문). 쿨러 고장 조치 · 정기 점검 · 그때 쓰는 부품.
 - 3회차 SOP 표: 3회차 05 강사 마지막 표(session3_answers.SOPS)를 항목 뜻 한 줄과 함께.
 - 2회차 그래프: 2회차 원자료 표 넷을 2회차 강사 매핑(reference/session2_feature_answers.MAPPING)대로 지은 MERGE 쿼리.
-- 실전반 덧붙임 자료(addon_files — 실습 ZIP 밖의 덧붙임 ZIP): HPP-45B 수냉 열교환기 매뉴얼(4호기 · 8호기의 모델 — 값은 2회차 4호기 자료의 수냉 열교환기 P-CLR-PLT · TS1 · TS2 · FS2와 맞춘다),
-  그 줄이 든 문서 관리 대장, 2회차 실전반 덧붙임에서 들어온 8호기의 그래프 쿼리, 정기 점검표가 폐기로 바뀐 대장.
+- 추가 단계 자료(extra_files — 실전반이 랩 끝에 더 하는 단계의 자료, 두 반이 같이 받는 실습 ZIP의 랩 맨 위 extra/에 든다): HPP-45B 수냉 열교환기 매뉴얼
+  (4호기 · 8호기의 모델 — 값은 2회차 4호기 자료의 수냉 열교환기 P-CLR-PLT · TS1 · TS2 · FS2와 맞춘다), 그 줄이 든 문서 관리 대장, 2회차 실전반 덧붙임에서 들어온
+  8호기의 그래프 쿼리, 정기 점검표가 폐기로 바뀐 대장. extra/ 안의 자리는 data/ 안의 같은 자리다 — 추가 단계에서 학생이 Codex에게 지금 쓰는 자리에 넣게 한다.
 """
 from pathlib import Path
 import csv
@@ -151,21 +152,21 @@ TITLES = {'HM-8': '유압 파워유닛 쿨러 팬 정비 매뉴얼', 'PM-02': '�
           'PR-07': '예비품 관리 · 구매 기준서', 'HI-01': '설비 점검·이상 확인 보충 매뉴얼', 'HX-45': 'HPP-45B 수냉 열교환기 정비 매뉴얼'}
 
 
-def document_list(stage='extract', addon=False):
+def document_list(stage='extract', extra=False):
     """문서 관리 대장 — stage: extract · load(같음) · update(HM-8 3판이 들어와 2판이 지난 판으로).
-    addon = 실전반 덧붙임 ZIP에 담는 새 대장(코딩랩 K-10 — 실습 ZIP의 대장은 두 반이 같다): extract · load는 HX-45 한 줄이 더해지고,
+    extra = 추가 단계에서 새로 온 대장(랩 맨 위 extra/document_list.csv — data/의 대장은 공통 단계 판 그대로다): extract · load는 HX-45 한 줄이 더해지고,
     update는 PM-02가 폐기로 바뀐다."""
     rows = [['HM-8', TITLES['HM-8'], '1', '2025-03-03', '지난 판', 'manuals/hm8_cooler_fan_manual_r1.md', 'HPP-45A'],
             ['HM-8', TITLES['HM-8'], '2', '2026-03-02', '사용 중', 'manuals/hm8_cooler_fan_manual_r2.md', 'HPP-45A'],
             ['PM-02', TITLES['PM-02'], '1', '2025-09-01', '사용 중', 'manuals/pm02_powerpack_pm_checklist.md', 'HPP-45A'],
             ['PR-07', TITLES['PR-07'], '1', '2026-01-05', '사용 중', 'manuals/pr07_spare_parts_standard.md', 'HPP-45A'],
             ['HI-01', TITLES['HI-01'], '1', '2026-10-27', '사용 중', 'manuals/hi01_shift_inspection_supplement.md', 'HPP-45A']]
-    if addon and stage in ('extract', 'load'):
+    if extra and stage in ('extract', 'load'):
         rows.append(['HX-45', TITLES['HX-45'], '1', '2026-11-16', '사용 중', 'manuals/' + HX_FILE, 'HPP-45B'])
     if stage == 'update':
         rows[1][4] = '지난 판'
         rows.insert(2, ['HM-8', TITLES['HM-8'], '3', '2026-12-01', '사용 중', 'manuals/' + R3_FILE, 'HPP-45A'])
-        if addon:
+        if extra:
             for row in rows:
                 if row[0] == 'PM-02':
                     row[4] = '폐기'
@@ -273,7 +274,7 @@ def write_text(path, text):
 
 
 def write(data, stage='extract'):
-    """랩 하나의 data/ — stage: extract · load · update. 두 반이 같은 한 벌이다(실전반 몫은 addon_files)."""
+    """랩 하나의 data/ — stage: extract · load · update. 두 반이 같은 한 벌이다(추가 단계의 자료는 extra_files — data/ 밖 extra/에 둔다)."""
     data = Path(data)
     for name, (_, _, text) in MANUALS.items():
         write_text(data / 'manuals' / name, text())
@@ -286,16 +287,17 @@ def write(data, stage='extract'):
         write_text(data / 'graph' / 'session2_graph.cypher', graph_cypher())
 
 
-NEW_UNIT_FILE = 'graph/new_unit.cypher'      # 실전반 VS Code 2 덧붙임의 8호기 — 미리 준 python run.py add가 읽는 자리(data/ 안)
+NEW_UNIT_FILE = 'graph/new_unit.cypher'      # VS Code 2 추가 단계의 8호기 — 미리 준 python run.py add가 읽는 자리(data/ 안 — 학생이 extra/에서 넣는다)
 
 
-def addon_files(stage):
-    """실전반 덧붙임 ZIP에 담는 자료 — {data/ 안 경로: 글}. 공통 단계가 읽는 자리에 미리 두지 않고 덧붙임 단계에서야 들어온다(코딩랩 K-10).
-    extract: 보전팀이 새로 보낸 열교환기 매뉴얼과 그 줄이 든 문서 관리 대장. load: 그 둘과 나중에 들어온 8호기의 그래프 쿼리.
-    update: 정기 점검표가 폐기로 바뀐 문서 관리 대장."""
+def extra_files(stage):
+    """추가 단계의 자료 — {extra/ 안 경로(= data/ 안의 같은 자리): 글}. 두 반이 같이 받는 실습 ZIP의 랩 맨 위 extra/에 들고, 공통 단계가 읽는 data/에는
+    두지 않는다(코딩랩 물음 5 — 학생의 AI는 폴더 전체를 읽어 공통 단계로 새어 든다). 추가 단계에서 학생이 Codex에게 data/의 같은 자리에 넣게 한다.
+    extract: 보전팀이 새로 보낸 열교환기 매뉴얼과 그 줄이 든 문서 관리 대장. load: 그 둘과 나중에 들어온 8호기의 그래프 쿼리
+    (앞 실습 추가 단계까지 뽑은 줄은 session4_labs.extra_files가 더한다). update: 정기 점검표가 폐기로 바뀐 문서 관리 대장."""
     if stage == 'update':
-        return {'document_list.csv': document_list('update', addon=True)}
-    files = {'manuals/' + HX_FILE: HX45, 'document_list.csv': document_list(stage, addon=True)}
+        return {'document_list.csv': document_list('update', extra=True)}
+    files = {'manuals/' + HX_FILE: HX45, 'document_list.csv': document_list(stage, extra=True)}
     if stage == 'load':
         files[NEW_UNIT_FILE] = graph_cypher(new_unit=True)
     return files
@@ -319,5 +321,5 @@ def check():
 if __name__ == '__main__':
     check()
     print(graph_cypher()[:400])
-    print(document_list('update', addon=True))
+    print(document_list('update', extra=True))
     print(graph_cypher(new_unit=True))
