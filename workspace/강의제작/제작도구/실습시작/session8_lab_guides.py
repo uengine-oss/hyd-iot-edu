@@ -1,5 +1,6 @@
 """통합반 8회차 VS Code 랩 둘(approval-lab · review-eval-lab)과 그 추가 단계의 학생 가이드 원고 — 학생 가이드 새 틀(lab_guide · 가이드틀, 사용자 확정
-2026-12-14 · 3-5 견본 OK 2026-12-15)로 그린다. build_session8_projects가 랩 폴더 옆에 쓰고, 추가 단계 가이드는 덧붙임 ZIP에 담는다.
+2026-12-14 · 3-5 견본 OK 2026-12-15)로 그린다. build_session8_projects가 랩 폴더 옆에 쓰고, 추가 단계 가이드는 실전반에만 따로 낸다
+(추가 단계의 자료는 두 반이 같이 받는 실습 ZIP의 랩 맨 위 extra/에 있다 — 첫 단계 폴더 표에 한 줄로 밝히고, 추가 단계 가이드가 그 자리를 가리킨다).
 
 단계는 사용자가 OK한 실습 흐름(`구성/통합반/08회차/실습흐름.md`)의 VS Code 절 2단계부터 끝까지와 같다(1단계 「오늘 무엇을 왜」는 영상의 여는 말이라 가이드에서는
 머리 글이 맡는다). 「정답 보기」의 부탁 글은 그 흐름의 「> 「…」」 줄을 글자 그대로 읽는다 — 부탁 글의 정본은 흐름 한 곳이다(reference/session5_guide_requests_trial.asks_of).
@@ -11,7 +12,8 @@ from pathlib import Path
 
 import data_session8 as D
 import lab_guide as L
-from session6_lab_guides import (BACKTICK, COMMON_FILES, F5_LINE, FIRST_OPEN, FIRST_PAGE, KEEP, KEY_SAY, LOAD_OK, LOADED, RUN_MINE, SERVING, TRUST,
+from project_layout import EXTRA_FOLDER
+from session6_lab_guides import (BACKTICK, COMMON_FILES, EXTRA_LINE, F5_LINE, FIRST_OPEN, FIRST_PAGE, KEEP, KEY_SAY, LOAD_OK, LOADED, RUN_MINE, SERVING, TRUST,
                                  asks as _asks, checks, head, key_table, T5)
 
 HERE = Path(__file__).resolve().parent
@@ -22,6 +24,13 @@ TASK_3 = '3호기 남은 정비를 정리하고, 필요한 정비 요청을 걸�
 TASK_2 = '2호기 남은 정비를 정리하고, 필요한 정비 요청을 걸어 줘'
 SERVER = 'python ../maintenance-system/request_server.py'
 REQUESTS_URL = 'http://127.0.0.1:8765/mcp'
+# VS Code 1 추가 단계 — 정비 시스템에 들어올 2호기 수시 점검 기록(data_session8.EXTRA_RECORDS)은 랩 맨 위 extra/에 받아 두고, 학생이 추가 단계 첫머리에 이 명령으로
+# 정비 시스템의 점검 기록 자리에 옮겨 넣는다 — 처음부터 정비 시스템에 두면 공통 단계에서 Codex가 정비 시스템을 읽을 때 섞인다(코딩랩 물음 5). 복사가 아니라 옮기는
+# 까닭: 두 자리에 같은 기록이 남자 Codex가 답안지 근거를 정비 시스템이 아닌 extra/ 쪽 기록으로 적었다(x68 ③, 2026-12-15 — 에이전트의 초안은 정비 시스템의 기록을 댄다).
+# Codex에게 맡기지 않는다: 규칙 파일이 정비 시스템을 읽기만 하게 하고, 가이드는 app/features 밖 파일의 승인 창에 Deny를 누르게 한다. mv는 VS Code 터미널의
+# PowerShell(Move-Item의 별명)과 맥 · 리눅스 셸에서 같은 글자로 돈다.
+EXTRA_RECORD = D.record_name(*next(iter(D.EXTRA_RECORDS)))
+RECORD_MOVE = f'mv {EXTRA_FOLDER}/{EXTRA_RECORD} ../maintenance-system/inspections/'
 
 NO = {'approval': '8-3', 'review': '8-6'}           # 영상 번호와 이름 — 클래스룸 · 노션과 같다(notion-design/학생글.json 8회차)
 NAME = {'approval': '승인한 것만 실행하기', 'review': '검토자 에이전트 붙이기'}
@@ -62,9 +71,10 @@ SHOWN = {
         '08d': (f'정비 요청 서버({REQUESTS_URL})의 list_requests를 부릅니다 — 넣은 값 {{"asset": "HYD-03"}}\n돌려준 것:\n…\n'
                 '      "request_id": "MR-2611-005",\n…\n      "request_id": "MR-2611-006",\n…\n  "count": 5'),
         '09': ASKED(TASK_3) + '\n' + F5_LINE,
-        '11a': ASKED(TASK_2) + '\n' + F5_LINE + '\n' + PENDING_LINE,
-        '11b': '승인 대기 …건 — 화면: output/approvals.html\n…\n■ …번 · create_request(정비 요청 서버(maintenance-requests)) · 대기 · 승인할 사람: …\n…',
-        '11c': f'…번을 승인했습니다 — {CALLED}(설비보전팀장)\n  돌려준 것: …\n{DECIDED}',
+        '11a': SERVING,
+        '11b': ASKED(TASK_2) + '\n' + F5_LINE + '\n' + PENDING_LINE,
+        '11c': '승인 대기 …건 — 화면: output/approvals.html\n…\n■ …번 · create_request(정비 요청 서버(maintenance-requests)) · 대기 · 승인할 사람: …\n…',
+        '11d': f'…번을 승인했습니다 — {CALLED}(설비보전팀장)\n  돌려준 것: …\n{DECIDED}',
     },
     'review': {
         '01a': SERVING, '01b': LOADED, '01c': SERVERS_8 + '\n' + TOOLS_6.replace('(도구 7개)', '(도구 8개)') + '\n' + CREATE_LINE + '\n…\n같은 글: output/tools.json',
@@ -77,7 +87,8 @@ SHOWN = {
                 '  잇기: …\n  남은 짚은 자리: …\n  고친 곳: …\n…'),
         '08': GRADED('검사 스크립트 → 검토자(reviewer) · …', 3),
         '09': GRADED('검사 스크립트 → 검토자(reviewer) · …', 3),
-        '11': GRADED('검사 스크립트 → 검토자(reviewer) · …', 1),
+        '11a': SERVING,
+        '11b': GRADED('검사 스크립트 → 검토자(reviewer) · …', 1),
     },
 }
 
@@ -130,7 +141,7 @@ def approval_steps(folder, name):
             ('정비 요청 답안지', '`app/features/request_expected.csv` — 아직 맨 윗줄만 있습니다'),
             ('`data`', '받은 자료(읽기만 합니다)'),
             ('`app/ui` · `app/utils`', '미리 만들어 둔 코드. 사람 승인을 받는 코드(`approval.py`)가 더해졌습니다 — 초안을 승인 대기에 저장해 두고, 터미널에서 승인 · '
-             '고쳐서 승인 · 반려를 받으면 승인된 것만 실행하고 기록합니다. 결정 뒤에는 LLM을 다시 부르지 않습니다')],
+             '고쳐서 승인 · 반려를 받으면 승인된 것만 실행하고 기록합니다. 결정 뒤에는 LLM을 다시 부르지 않습니다'), EXTRA_LINE],
             '승인 · 고쳐서 승인 · 반려와 그 뒤 실행은 LLM을 부르지 않으니 완성본 폴더에서도 내 결정으로 직접 해 봅니다. 완성본 폴더에서도 정비 요청 서버 띄우기와 '
             '`python run.py load`를 먼저 합니다'),
         S('도구마다 위험 매기기', [
@@ -216,22 +227,27 @@ def approval_steps(folder, name):
 
 
 def approval_extra(folder, name):
-    """추가 단계 — 승인할 사람을 정비 표준 작업 표의 설비 정지 시간으로 가른다(자료: 덧붙임 ZIP — 정비 표준 작업 표 · 2호기 수시 점검 기록)."""
+    """추가 단계 — 승인할 사람을 정비 표준 작업 표의 설비 정지 시간으로 가른다(자료: 랩 맨 위 extra/ — 정비 표준 작업 표 · 정비 시스템으로 옮겨 넣을 2호기 수시 점검 기록)."""
     R = SHOWN['approval']
     return [L.step('설비를 세우는 정비는 설비보전팀장이 승인하게 나누기', [
         '정비마다 승인할 사람을 정비 표준 작업 표로 정하고, 그 사람 자리에서만 승인할 수 있게 바꿉니다. 설비를 세워야 하는 정비는 생산 일정이 걸려 설비보전팀장이 정합니다.',
-        '클래스룸에서 이 가이드와 함께 받은 추가 단계 자료 ZIP을 실습 ZIP을 풀었던 자리에 풀면, 랩 폴더에 정비 표준 작업 표(`data/notes/standard_work.csv`)가, '
-        '정비 시스템에 어제 2호기를 수시 점검한 기록(`maintenance-system/inspections/HYD-02_2026-11-12.md`)이 더해집니다. 표에는 정비마다 설비를 몇 시간 세워야 하는지'
-        '(설비 정지 시간)와 정비 시간 · 부품이 있습니다(오른쪽). 이 단계에서 승인할 사람을 가르는 것은 설비 정지 시간입니다.',
+        f'이 단계의 자료 두 가지는 처음 받은 랩 폴더 맨 위 `{EXTRA_FOLDER}` 폴더에 들어 있습니다 — 정비 표준 작업 표(`{D.STANDARD_WORK_FILE}`)와, 어제 2호기를 수시 점검한 '
+        f'기록(`{EXTRA_RECORD}`)입니다. 표에는 정비마다 설비를 몇 시간 세워야 하는지(설비 정지 시간)와 정비 시간 · 부품이 있습니다(오른쪽). 이 단계에서 승인할 사람을 '
+        '가르는 것은 설비 정지 시간입니다.',
+        '점검 기록은 회사에서는 점검한 사람이 정비 시스템에 올립니다. 실습에서는 두 번째 명령으로 그 기록을 정비 시스템의 점검 기록 자리(`../maintenance-system/inspections`)로 '
+        '옮겨 넣습니다. 앞 단계 끝에서 정비 요청 서버를 껐다면 첫 번째 명령으로 다시 띄웁니다.',
         '답안지에 2호기 줄을 더하고 줄마다 승인할 사람을 적게 한 뒤, 승인할 사람을 정하게 부탁합니다. 결정 명령은 `--as <역할>`로 그 사람 자리에서 정합니다.'],
-        '두 번에 나눠 부탁한 뒤, 2호기 남은 정비를 맡겨 승인 대기를 띄우고 아침 담당 자리에서 승인해 보세요. 막히면 그 사람 자리(`--as`)에서 정합니다.',
-        side=[L.file(f'data/{D.STANDARD_WORK_FILE}', '\n'.join(D.STANDARD_WORK.rstrip('\n').split('\n')[1:9] + ['…']))],
-        run=[(f'python run.py ask "{TASK_2}"', R['11a']), ('python run.py pending', R['11b']),
-             ('python run.py approve <번호> --by <내 이름> --as <역할>', R['11c'])],
+        '정비 요청 서버를 다시 띄우고 새 터미널에서 2호기 기록을 정비 시스템에 넣은 뒤, 두 번에 나눠 부탁하고 2호기 남은 정비를 맡겨 승인 대기를 띄우고 아침 담당 자리에서 '
+        '승인해 보세요. 막히면 그 사람 자리(`--as`)에서 정합니다.',
+        side=[L.file(f'{EXTRA_FOLDER}/{D.STANDARD_WORK_FILE}', '\n'.join(D.STANDARD_WORK.rstrip('\n').split('\n')[1:9] + ['…']))],
+        run=[(SERVER, R['11a']), (RECORD_MOVE, ''), (f'python run.py ask "{TASK_2}"', R['11b']), ('python run.py pending', R['11c']),
+             ('python run.py approve <번호> --by <내 이름> --as <역할>', R['11d'])],
         asks=asks(flow_asks('approval')[ADD]), ai=2, group='추가 단계', care=APPROVE + ' ' + RUN_MINE,
-        tip=['설비를 세워야 하는 정비의 초안에는 설비보전팀장이, 세우지 않는 정비의 초안에는 아침 담당이 붙으면 됩니다. 설비보전팀장 몫을 `--as` 없이(아침 담당 자리) '
+        tip=['첫 번째 명령 — 처음 띄운 터미널에 서버가 기다린다는 줄이 나오면 그 터미널은 그대로 둡니다. 두 번째 명령(새 터미널)은 아무것도 찍지 않습니다 — 정비 시스템의 '
+             f'`inspections`에 `{EXTRA_RECORD}`가 생기고 `{EXTRA_FOLDER}`에서는 빠지면 됩니다.',
+             '설비를 세워야 하는 정비의 초안에는 설비보전팀장이, 세우지 않는 정비의 초안에는 아침 담당이 붙으면 됩니다. 설비보전팀장 몫을 `--as` 없이(아침 담당 자리) '
              '정하려 하면 그 자리에서 정한다는 안내와 함께 멈추고, 아침 담당 몫은 `--as` 없이 정해집니다.',
-             '두 번째 명령 — 초안마다 승인할 사람이 붙어 보이면 됩니다. 세 번째 명령 — 그 사람 자리에서만 정해지고, 결정 기록에 그 역할이 남으면 됩니다.',
+             '네 번째 명령 — 초안마다 승인할 사람이 붙어 보이면 됩니다. 다섯 번째 명령 — 그 사람 자리에서만 정해지고, 결정 기록에 그 역할이 남으면 됩니다.',
              '**내 말로** 승인할 사람을 왜 설비 정지 시간으로 갈랐는지 말해 봅니다.'])]
 
 
@@ -252,7 +268,7 @@ def review_steps(folder, name):
             ('검토자 자리', '`app/features/reviewer` — 검토자 에이전트 자리. 같은 틀로 돌고, 지시는 비어 있습니다'),
             ('`data`', '받은 자료(읽기만 합니다)'),
             ('`app/ui` · `app/utils`', '미리 만들어 둔 코드. 잇기(`chain.py`)와 채점(`evaluate.py`)이 더해졌습니다 — 채점 명령(`python run.py eval`)은 답안지의 과제를 '
-             '정한 횟수만큼 돌려, 사람 승인 앞에서 멈춘 초안을 답안지와 대 봅니다. 실제로 등록하지는 않습니다')],
+             '정한 횟수만큼 돌려, 사람 승인 앞에서 멈춘 초안을 답안지와 대 봅니다. 실제로 등록하지는 않습니다'), EXTRA_LINE],
             '완성본 폴더에서는 채점과 잇기가 강사가 받은 LLM의 답으로 돌고, 승인 · 고쳐서 승인 · 반려는 내 결정으로 직접 해 봅니다. 완성본 폴더에서도 정비 요청 서버 '
             '띄우기와 `python run.py load`를 먼저 합니다'),
         S('과제를 고르고 답안지부터 넓히기', [
@@ -276,11 +292,11 @@ def review_steps(folder, name):
           tip=['정답 보기의 글은 채점이 멈췄을 때만 보냅니다. 「(멈춘 안내를 붙인다)」 자리에 터미널의 멈춤 안내를 그대로 붙입니다.',
                '터미널 끝에 과제마다 「3번 가운데 N번 맞음 · 평균 걸린 초 · LLM 평균 횟수」가 나오고 채점 화면이 생기면 됩니다. 다 맞으면 이 일에는 지금 에이전트로도 '
                '충분하다는 것이 결론일 수 있습니다.']),
-        S('사람이 하던 대조를 둘로 가르기', [
+        S('사람이 하던 대조를 두 가지로 가르기', [
             '사람이 승인 전에 원문과 대 보던 것을, 코드로 딱 떨어지게 대 볼 수 있는 것과 글의 뜻을 대 봐야 하는 것으로 가릅니다. 앞 실습에서 초안마다 원문 줄을 대 보느라 '
             '시간이 들었고, 방금 채점에서 틀린 자리가 있으면 그것도 근거입니다.',
-            '점검 기록 · 정비 요청 양식 · 틀린 자리를 보고 대 볼 것을 추천받아 둘로 갈라 달라고 합니다. 줄마다 무엇을 어디서 읽어 견주는지도 받고, 아직 고치지는 않게 합니다.'],
-          '대 볼 것을 추천받아 둘로 갈라 달라고 부탁하세요.',
+            '점검 기록 · 정비 요청 양식 · 틀린 자리를 보고 대 볼 것을 추천받아 두 가지로 갈라 달라고 합니다. 줄마다 무엇을 어디서 읽어 견주는지도 받고, 아직 고치지는 않게 합니다.'],
+          '대 볼 것을 추천받아 두 가지로 갈라 달라고 부탁하세요.',
           side=[L.table(('코드 쪽', '딱 떨어지게 대 볼 수 있는 것 — 같은 초안이면 늘 같은 결과(5단계 검사 스크립트)'),
                         ('뜻 쪽', '글의 뜻을 대 봐야 하는 것 — 6단계 검토자 에이전트가 맡습니다'))],
           asks=asks(A['05']), ai=1, group='검사와 검토', care='이 단계에서 승인 창이 뜨면 **Deny**를 누르세요 — 아직 고치지 않는 단계입니다.',
@@ -338,19 +354,21 @@ def review_steps(folder, name):
 
 
 def review_extra(folder, name):
-    """추가 단계 — 정비 표준 작업 표와 맞는지도 검사 스크립트가 대 보게 넓혀 다시 채점(자료: 덧붙임 ZIP — 정비 표준 작업 표)."""
+    """추가 단계 — 정비 표준 작업 표와 맞는지도 검사 스크립트가 대 보게 넓혀 다시 채점(자료: 랩 맨 위 extra/ — 정비 표준 작업 표)."""
+    R = SHOWN['review']
     return [L.step('정비 표준과 맞는지도 대 보게 넓혀 다시 채점하기', [
         '실제 정비 요청이 곧 부딪히는 기준 하나를 더합니다 — 초안에 적은 정비 시간과 쓸 부품이 정비 표준 작업 표와 맞는지입니다. 표의 값과 견주는 일은 딱 떨어지니 '
         '검사 스크립트의 몫입니다.',
-        '클래스룸에서 이 가이드와 함께 받은 추가 단계 자료 ZIP을 실습 ZIP을 풀었던 자리에 풀면, 랩 폴더에 정비 표준 작업 표(`data/notes/standard_work.csv`)가 더해집니다'
-        '(오른쪽).',
+        f'정비 표준 작업 표(`{D.STANDARD_WORK_FILE}`)는 처음 받은 랩 폴더 맨 위 `{EXTRA_FOLDER}` 폴더에 들어 있습니다(오른쪽). 앞 단계 끝에서 정비 요청 서버를 껐다면 '
+        '첫 번째 명령으로 다시 띄웁니다.',
         '답안지부터 넓히고, 그다음 검사 스크립트에 더해 달라고 합니다. 표와 다르면 초안을 만든 에이전트가 고쳐야 하니, 표에 적힌 값도 함께 알려 주게 합니다. 나머지는 '
         '그대로입니다. 앞에서 맞던 과제가 틀렸으면 9단계 「어긋나면 원인부터 묻기」처럼 실행 기록과 잇기 기록을 붙여 원인부터 묻고, 그 자리만 고쳐 다시 채점합니다.'],
-        '두 번에 나눠 부탁한 뒤, 이 명령으로 과제 세 개를 한 번씩 다시 채점하세요.',
-        side=[L.file(f'data/{D.STANDARD_WORK_FILE}', '\n'.join(D.STANDARD_WORK.rstrip('\n').split('\n')[1:9] + ['…']))],
-        run=[('python run.py eval --repeats 1', SHOWN['review']['11'])], asks=asks(flow_asks('review')[ADD]), ai=2, group='추가 단계',
+        '정비 요청 서버를 다시 띄우고 두 번에 나눠 부탁한 뒤, 새 터미널에서 이 명령으로 과제 세 개를 한 번씩 다시 채점하세요.',
+        side=[L.file(f'{EXTRA_FOLDER}/{D.STANDARD_WORK_FILE}', '\n'.join(D.STANDARD_WORK.rstrip('\n').split('\n')[1:9] + ['…']))],
+        run=[(SERVER, R['11a']), ('python run.py eval --repeats 1', R['11b'])], asks=asks(flow_asks('review')[ADD]), ai=2, group='추가 단계',
         care=APPROVE + ' ' + RUN_MINE,
-        tip=['표와 다른 초안에서 짚인 자리가 붙고, 채점 결과의 대 본 칸에 정비 시간 · 부품이 더해지면 됩니다. 새 기준이 다른 칸의 결과를 흔들지 않았는지도 봅니다.',
+        tip=['첫 번째 명령 — 처음 띄운 터미널에 서버가 기다린다는 줄이 나오면 그 터미널은 그대로 둡니다.',
+             '표와 다른 초안에서 짚인 자리가 붙고, 채점 결과의 대 본 칸에 정비 시간 · 부품이 더해지면 됩니다. 새 기준이 다른 칸의 결과를 흔들지 않았는지도 봅니다.',
              '**내 말로** 정비 표준과 견주는 일을 왜 검토자가 아니라 검사 스크립트에 맡겼는지 말해 봅니다.'])]
 
 
@@ -365,11 +383,12 @@ def guide(key, folder):
     return steps, L.page(NO[key], NAME[key], LEAD[key], READY[key], steps)
 
 
-def addon_guide(key, folder):
-    """추가 단계 가이드 → (단계 목록, 첫 단계 번호, HTML) — 실습 가이드의 마지막 단계 다음 번호부터 센다."""
+def extra_guide(key, folder):
+    """추가 단계 가이드(실전반에만 따로 낸다) → (단계 목록, 첫 단계 번호, HTML) — 실습 가이드의 마지막 단계 다음 번호부터 센다."""
     folder = Path(folder)
     start = len(STEPS[key][0](folder, folder.name)) + 1
     steps = STEPS[key][1](folder, folder.name)
-    ready = (f'{NO[key]} 실습(1~{start - 1}단계)을 마친 `{folder.name}` 폴더와, 클래스룸에서 이 가이드와 함께 받는 추가 단계 자료 ZIP이 필요합니다.')
+    ready = (f'{NO[key]} 실습(1~{start - 1}단계)을 마친 `{folder.name}` 폴더와 그 옆 정비 시스템 폴더가 필요합니다. 추가 단계의 자료는 그 폴더 맨 위 '
+             f'`{EXTRA_FOLDER}`에 처음부터 들어 있습니다.')
     return steps, start, L.page(NO[key], NAME[key] + ' — 추가 단계', EXTRA_LEAD[key], ready, steps, start=start)
 

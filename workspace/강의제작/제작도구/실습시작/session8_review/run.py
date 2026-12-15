@@ -18,7 +18,7 @@
     --no-open                                      결과 화면(output/result.html)을 브라우저로 열지 않는다
 
 에이전트: app/features/(지시 instructions.md · 설정 agent.json · 도구 tools.py)가 이 랩의 에이전트(작성자)다. 정비팀 에이전트는 app/features/maintenance_team/,
-검토자 에이전트는 app/features/reviewer/(둘 다 지시 · 설정만 — 자기 도구는 없다). 모두 같은 스킬 자리(app/features/skills/ — app/utils/skills.py 맨 위 설명)를 읽는다.
+검토자 에이전트는 app/features/reviewer/(두 에이전트 모두 지시 · 설정만 — 자기 도구는 없다). 모두 같은 스킬 자리(app/features/skills/ — app/utils/skills.py 맨 위 설명)를 읽는다.
 MCP 서버를 잇는 설정은 에이전트 설정 파일(agent.json)의 "mcp_servers"다 — 꼴은 app/utils/mcp_client.py 맨 위 설명.
 사람 승인("needs_approval" · "approval_view")은 app/utils/approval.py, 잇기("chain")는 app/utils/chain.py, 채점은 app/utils/evaluate.py 맨 위 설명.
 정비 시스템: 랩 폴더 옆 maintenance-system/ — 점검 기록(inspections/)과 정비팀이 운영하는 정비 요청 서버(request_server.py · requests.csv).

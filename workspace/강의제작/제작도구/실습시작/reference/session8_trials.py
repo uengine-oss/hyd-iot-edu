@@ -13,6 +13,10 @@ mode='mistake'면 일부러 틀린 초안(이미 걸린 일 · 기록에 없는 
 가이드(새 틀): 8-3 · 8-6 가이드와 그 추가 단계 가이드의 명령 창 결과(session8_lab_guides.SHOWN)가 실제 출력인가 — 받은 ZIP을 풀고 강사 판을 가이드 단계
 차례대로 넣어 같은 명령을 돌린다(guide_approval · guide_review, 대조하는 법은 session6_skill_trials.guide_check). 견주기 전에 시험 자리 포트를 학생 ZIP의 8765로 되돌려 읽는다.
 가이드의 첫 단계가 그래프를 올리므로 이 대조에서만 랩 DB를 띄우고 끝에 지운다. --guide-only면 이것만 돈다.
+추가 단계 자료(extra/): 받은 ZIP의 랩 맨 위 extra/가 생성기 그대로이고 extra/ 밖(랩 폴더 옆 가이드 · 정비 시스템)에 새지 않았는지(extra_errors), 규칙 파일 끝 줄이 extra 줄인지,
+정비 시스템에 2호기 수시 점검 기록이 처음부터 없는지. 실전반 VS Code 1은 가이드 명령(session8_lab_guides.RECORD_MOVE)대로 그 기록을 extra/에서 정비 시스템으로 옮겨 넣고 잇는다.
+제공 코드가 extra/를 읽지 않는지 — VS Code 1 강사 판에서 extra/를 뺀 사본으로 같은 일을 맡겨 가짜 중계가 받은 요청(LLM에 보낸 글 전부)이 같은지 보고,
+extra 표의 글을 LLM에 가는 지시에 섞은 사본은 그 대조가 잡는지 본다.
 결과: <out>/결과.json · 가이드_출력.json. 띄운 정비 요청 서버 · 가짜 중계는 끝에 끈다. 랩 DB는 가이드 대조에서만 쓴다(나머지 일은 그래프를 읽지 않는다).
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -75,7 +79,7 @@ class Relay(ThreadingHTTPServer):
     def __init__(self, key=KEY, model=MODEL):
         super().__init__(('127.0.0.1', 0), Handler)
         self.key, self.model = key, model
-        self.count, self.problems, self.tool_texts = 0, [], []
+        self.count, self.problems, self.tool_texts, self.bodies = 0, [], [], []
         self.mode, self.reviewer = 'good', 'good'
 
 
@@ -90,6 +94,7 @@ class Handler(BaseHTTPRequestHandler):
             self.server.problems.append('키나 모델 이름이 다름')
             return self.send(401, {'error': {'message': 'bad key', 'type': 'auth_error'}})
         messages = body['messages']
+        self.server.bodies.append(json.dumps(messages, ensure_ascii=False, sort_keys=True))      # LLM에 간 글 전부 — extra/를 뺀 사본과 견준다
         tools = [t['function']['name'] for t in body.get('tools', [])]
         last = max(i for i, m in enumerate(messages) if m['role'] == 'user')
         said, after = messages[last]['content'], messages[last + 1:]
@@ -308,6 +313,23 @@ def copy_lab(src, dest):
     return dest
 
 
+def move_record(folder):
+    """실전반 VS Code 1 추가 단계 첫머리 — 가이드 명령(session8_lab_guides.RECORD_MOVE, mv)대로 extra/의 2호기 수시 점검 기록을 정비 시스템의 점검 기록 자리로 옮긴다."""
+    if GD.RECORD_MOVE != f'mv {B.EXTRA_FOLDER}/{GD.EXTRA_RECORD} ../{SYSTEM}/inspections/':
+        raise SystemExit(f'가이드 명령이 바뀌었습니다 — {GD.RECORD_MOVE}: 이 시험의 옮기기(move_record)를 그 명령에 맞춘다.')
+    shutil.move(Path(folder) / B.EXTRA_FOLDER / GD.EXTRA_RECORD, Path(folder).parent / SYSTEM / 'inspections' / GD.EXTRA_RECORD)
+
+
+def extra_checks(c, label, key, student):
+    """받은 폴더의 extra/ — 생성기 그대로 · 밖에 새지 않음 · 규칙 파일 끝 줄 · 정비 시스템에 추가 단계 기록이 처음부터 없음."""
+    found = S6.extra_errors(student, B.extra_files(key), B.EXTRA_MARKS[key], B.LABS[key]['siblings'])
+    c(f'{label} 받은 ZIP의 extra/가 생성기 그대로이고 extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드 · 정비 시스템)에 새지 않았고 제공 코드가 extra/를 가리키지 않음(extra_errors)',
+      not found and all((student / rel).is_file() for rel in B.extra_files(key)), found)
+    rules = (student / 'AGENTS.md').read_text(encoding='utf-8').rstrip('\n').split('\n')
+    c(f'{label} 규칙 파일 끝 줄이 extra 줄(project_layout.EXTRA_RULE) · 정비 시스템에 2호기 수시 점검 기록(11-12)이 처음부터 없음',
+      rules[-1] == B.EXTRA_RULE and not (student.parent / SYSTEM / 'inspections' / GD.EXTRA_RECORD).exists(), rules[-1])
+
+
 def apply(folder, files):
     for p in S6.student_paths(folder):
         p.unlink()
@@ -335,6 +357,7 @@ def approval_trials(c, built, out, relay, port):
       (student / 'data' / D.REQUEST_FORM_FILE).is_file() and (student / B.EXPECTED).read_text(encoding='utf-8') == D.REQUEST_EXPECTED_BLANK
       and (student / 'app/utils/approval.py').read_text(encoding='utf-8') == (HERE.parent / 'lab_approval.py').read_text(encoding='utf-8')
       and 'needs_approval' not in (student / B.SETTINGS).read_text(encoding='utf-8') and B.INSTRUCTION_OLD in (student / 'app/features/instructions.md').read_text(encoding='utf-8'), '')
+    extra_checks(c, '[1]', 'approval', student)
     header = (HERE.parent / 'lab_approval.py').read_text(encoding='utf-8').split('"""')[1]
     c('[1] 승인 배관 머리말이 답이 될 꼴(빈 칸 · 근거 원문 줄)을 이름으로 늘어놓지 않음 — 할 수 있는 일 둘(파일:줄 붙이기 · 읽는 도구 붙이기)만',
       'blank_fields' not in header and 'source_lines' not in header and '사람이 채울' not in header and 'file_lines' in header, '')
@@ -503,16 +526,35 @@ def approval_trials(c, built, out, relay, port):
         c('[9] 대화에서 입력 없음(사람이 없는 실행) — N으로(실행하지 않음)', code == 0 and len(requests_of(chat)) == before + 1
           and any(x.startswith('[사람이 반려함]') for x in relay.tool_texts), (code, text[-500:]))
 
+    print('제공 코드가 extra/를 읽지 않는지')
+    table = (student / B.EXTRA_FOLDER / D.STANDARD_WORK_FILE).read_text(encoding='utf-8')
+    bodies = {}
+    for label in ('그대로', 'extra를 뺀 사본', 'extra 글을 지시에 섞은 사본'):
+        probe = copy_lab(student, out / 'a-extra-probe' / label / name)
+        apply(probe, B.approval_reference('통합반'))
+        if label == 'extra를 뺀 사본':
+            shutil.rmtree(probe / B.EXTRA_FOLDER)
+        elif label != '그대로':
+            (probe / 'app/features/instructions.md').write_text((probe / 'app/features/instructions.md').read_text(encoding='utf-8') + '\n' + table, encoding='utf-8')
+        env(probe, port)
+        relay.bodies.clear()
+        with Server(probe.parent / SYSTEM):
+            code, text = lab(probe, 'ask', B.TASK_3)
+        bodies[label] = (code, list(relay.bodies))
+        (probe / '.env').unlink(missing_ok=True)
+    c('[10] extra/를 뺀 사본에서 같은 일(3호기)을 맡겨도 LLM에 간 글이 바이트까지 같음(제공 코드 · 정비 시스템은 extra/를 읽지 않는다)',
+      bodies['그대로'][0] == 0 and bodies['그대로'][1] and bodies['extra를 뺀 사본'] == bodies['그대로'], [(k, v[0], len(v[1])) for k, v in bodies.items()])
+    c('[10] 대조가 잡는지 — extra 표의 글을 지시에 섞은 사본은 LLM에 간 글이 달라짐', bodies['extra 글을 지시에 섞은 사본'][1] != bodies['그대로'][1], '')
+
     print('실전반 VS Code 1')
     prac = copy_lab(student, out / 'a-prac' / name)
-    for rel, text_ in B.addon_files(prac, 'approval').items():
-        B.write(prac / rel, text_)
+    move_record(prac)
     apply(prac, B.approval_reference('실전반'))
     env(prac, port)
     expected = (prac / B.EXPECTED).read_text(encoding='utf-8')
     record = prac.parent / SYSTEM / 'inspections' / D.record_name('HYD-02', '2026-11-12')
-    c('[10] 실전반 덧붙임 — 정비 시스템에 2호기 수시 점검 기록(11-12)이 더해짐(덧붙임 ZIP의 정비 시스템 자리)', record.is_file()
-      and record.read_text(encoding='utf-8') == D.ADDON_RECORDS[('HYD-02', '2026-11-12')], str(record))
+    c('[10] 실전반 추가 단계 — 가이드 명령대로 extra/의 2호기 수시 점검 기록(11-12)을 정비 시스템으로 옮겨 넣음(extra/에서는 빠짐)', record.is_file()
+      and record.read_text(encoding='utf-8') == D.EXTRA_RECORDS[('HYD-02', '2026-11-12')] and not (prac / B.EXTRA_FOLDER / GD.EXTRA_RECORD).exists(), str(record))
     c('[10] 실전반 답안지 — 2호기 줄 둘(리턴 필터 · 코일)이 더해지고, 줄마다 승인할 사람(리턴 필터 · 질소 보충은 설비보전팀장, 코일은 아침 담당)',
       'HYD-02,리턴 필터 엘리먼트 교체' in expected and 'HYD-02,전환 밸브 솔레노이드 코일 교체' in expected and 'HYD-02_2026-11-12.md:' in expected
       and ',설비보전팀장,' in expected and ',아침 담당,' in expected, expected)
@@ -548,6 +590,7 @@ def review_trials(c, built, out, relay, port):
     name = B.LABS['review']['name']
     student = unpack(built, name, out / 'r-student')
     system = out / 'r-student' / SYSTEM
+    extra_checks(c, '[11]', 'review', student)
     c('[11] 받은 폴더 — VS Code 1 강사 판(승인 · 3호기 답안지 · 고친 지시) · 검토자 자리(지시 빈칸) · 잇기 · 채점 배관, 잇기 설정은 아직 없음',
       'needs_approval' in (student / B.SETTINGS).read_text(encoding='utf-8') and 'chain' not in json.loads((student / B.SETTINGS).read_text(encoding='utf-8'))
       and (student / B.REVIEWER_DIR / 'instructions.md').read_text(encoding='utf-8') == D.REVIEWER_INSTRUCTIONS_BLANK
@@ -712,9 +755,7 @@ def review_trials(c, built, out, relay, port):
         c('[18] 답안지에 없는 과제 — 멈추고 과제를 댐', code != 0 and '답안지' in text and 'HYD-01' in text, text[-300:])
 
     print('실전반 VS Code 2')
-    prac = copy_lab(student, out / 'r-prac' / name)
-    for rel, text_ in B.addon_files(prac, 'review').items():
-        B.write(prac / rel, text_)
+    prac = copy_lab(student, out / 'r-prac' / name)      # 정비 표준 작업 표는 받은 폴더의 extra/에 이미 있다
     apply(prac, B.review_reference('실전반'))
     env(prac, port)
     with Server(prac.parent / SYSTEM):
@@ -795,7 +836,7 @@ class Walk:
 def guide_approval(c, built, out, relay, port):
     """8-3 가이드와 그 추가 단계 가이드 — 5단계 등록 도구 허용 · 사람 승인 설정 · 지시 → 6단계 점검 스킬 초안 걸음 · 답안지 → 7단계 3호기를 맡김(초안 둘) →
     8단계 승인 · 고쳐서 승인(질소 보충의 빈 담당) · 반려(반려할 초안을 만들려고 가짜 작성자가 커플링 탄성체 교체를 잘못 올린 실행을 한 번 더) → 9단계 다시 맡김 →
-    11단계 추가 단계 자료 · 실전반 강사 판."""
+    11단계 정비 요청 서버 다시 띄우기(첫 줄) · 2호기 기록을 정비 시스템에 복사 · 실전반 강사 판."""
     name = B.LABS['approval']['name']
     student = unpack(built, name, out / 'guide-approval')
     w = Walk(c, 'approval', student)
@@ -821,13 +862,13 @@ def guide_approval(c, built, out, relay, port):
             w.run('08c', 'reject', '3', '--reason', '부품이 들어오면 정하는 조건부 일이라 아직 걸지 않음', '--by', '이민정')
             w.run('08d', 'call', f'http://127.0.0.1:{PORT}/mcp', 'list_requests', 'asset=HYD-03')
             w.run('09', 'ask', B.TASK_3)
-            for rel, text in B.addon_files(student, 'approval').items():
-                B.write(student / rel, text)
+            w.put('11a', server.first, '정비 요청 서버 다시')      # 앞 단계 끝에 끈 서버를 다시 띄운 첫 줄 — 같은 서버라 첫 줄도 같다
+            move_record(student)
             apply(student, B.approval_reference('실전반'))
-            w.run('11a', 'ask', B.TASK_2)
-            w.run('11b', 'pending')
+            w.run('11b', 'ask', B.TASK_2)
+            w.run('11c', 'pending')
             filt = next(n for n in range(1, 20) if (pending(student, n) or {}).get('status') == '대기' and pending(student, n)['approver'] == '설비보전팀장')
-            w.run('11c', 'approve', str(filt), '--by', '정우진', '--as', '설비보전팀장')
+            w.run('11d', 'approve', str(filt), '--by', '정우진', '--as', '설비보전팀장')
     finally:
         B5.remove_lab_db(student)
         (student / '.env').unlink(missing_ok=True)
@@ -836,7 +877,7 @@ def guide_approval(c, built, out, relay, port):
 
 def guide_review(c, built, out, relay, port):
     """8-6 가이드와 그 추가 단계 가이드 — 2단계 답안지(설비 셋 · 맡길 글) → 3단계 채점 → 5 · 6단계 검사 스크립트 · 검토자 → 7단계 잇기 · 3호기 →
-    8 · 9단계 다시 채점 → 11단계 추가 단계 자료 · 실전반 강사 판."""
+    8 · 9단계 다시 채점 → 11단계 정비 요청 서버 다시 띄우기(첫 줄) · 실전반 강사 판(정비 표준 작업 표는 받은 폴더의 extra/에 있다)."""
     name = B.LABS['review']['name']
     student = unpack(built, name, out / 'guide-review')
     w = Walk(c, 'review', student)
@@ -856,10 +897,9 @@ def guide_review(c, built, out, relay, port):
             w.run('07b', 'pending')
             w.run('08', 'eval')
             w.run('09', 'eval')
-            for rel, text in B.addon_files(student, 'review').items():
-                B.write(student / rel, text)
+            w.put('11a', server.first, '정비 요청 서버 다시')
             apply(student, B.review_reference('실전반'))
-            w.run('11', 'eval', '--repeats', '1')
+            w.run('11b', 'eval', '--repeats', '1')
     finally:
         B5.remove_lab_db(student)
         (student / '.env').unlink(missing_ok=True)

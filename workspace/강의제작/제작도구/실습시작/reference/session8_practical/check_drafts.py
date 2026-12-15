@@ -6,7 +6,7 @@
 보는 것(설비마다 점검 기록 서버 · 정비 요청 서버의 읽는 도구로 원문을 읽는다 — 에이전트 설정 app/features/agent.json의 서버에 잇는다):
   1. 근거(source)에 적은 「파일:줄」이 그 설비의 점검 기록에 있고, 그 줄 가운데 하나에 할 일(task)이 적혀 있는가
   2. 같은 설비에 같은 할 일의 정비 요청이 이미 걸려 있는가(상태 대기 · 진행 중)
-  3. 정비 시간(hours)과 부품(parts)이 정비 표준 작업 표(data/notes/standard_work.csv)의 그 정비와 같은가
+  3. 정비 시간(hours)과 부품(parts)이 정비 표준 작업 표(랩 맨 위 extra/standard_work.csv — 추가 단계의 자료)의 그 정비와 같은가
 결과: 짚은 자리 목록 JSON을 표준 출력에 — [{"초안": 번호, "칸": …, "짚은 것": …, "본 것": …}, …]. 짚을 것이 없으면 [].
 """
 import json
@@ -20,7 +20,7 @@ from app.utils import mcp_client as M              # noqa: E402
 
 REF = re.compile(r'([^\s:·,;()]+\.md):(\d+)')
 OPEN = ('대기', '진행 중')
-STANDARD = ROOT / 'data/notes/standard_work.csv'
+STANDARD = ROOT / 'extra/standard_work.csv'
 
 
 def standard():

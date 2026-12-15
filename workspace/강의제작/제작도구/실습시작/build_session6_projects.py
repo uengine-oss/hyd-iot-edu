@@ -1,7 +1,7 @@
 """6회차 VS Code 랩 둘을 짓는다 — 5회차에 만든 에이전트(5회차 VS Code 2 강사 마지막 판)를 받아, 일하는 방법은 스킬로(VS Code 1), 회사 시스템에 닿는 도구는
 MCP 서버로(VS Code 2) 꺼내 쓰게 키운다. 실습 흐름은 구성/통합반/06회차/실습흐름.md(사용자 확정 12-10 — 부탁 글의 정본), 짜임은 작업 폴더 설계.md 4절.
 가이드는 session6_lab_guides가 학생 가이드 새 틀(lab_guide)로 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도, 6-3 · 6-6), 추가 단계 가이드
-<랩>_실전반덧붙임_guide.html(덧붙임 ZIP 안과 옆). 목록 항목에는 가이드의 단계 이름(guide_steps)을 실어 verify_packages가 가이드와 견준다.
+<랩>_실전반덧붙임_guide.html(실전반에만 따로 낸다 — 실전반 산출물의 덧붙임/ 자리). 목록 항목에는 가이드의 단계 이름(guide_steps)을 실어 verify_packages가 가이드와 견준다.
 
     python build_session6_projects.py <skill|mcp> --dest 작업/<작업 폴더>/<새 폴더> [--completed [--from <랩 폴더>] [--key-file <파일>]]
     python build_session6_projects.py <skill|mcp> --apply [--completed …]     (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
@@ -16,8 +16,12 @@ MCP 서버로(VS Code 2) 꺼내 쓰게 키운다. 실습 흐름은 구성/통합
 - mcp — VS Code 2 「점검 기록을 찾는 도구를 MCP 서버로 짓고, 정비팀의 서버와 함께 여러 에이전트에 잇기」(mcp-agent-lab). (아래 build_mcp)
 - 자료: data_session6.py. 강사 참조: reference/session6_skill/(지시 · 스킬 둘), 점검 일 답안지는 INSPECTION_ANSWER(기록의 글로 줄 번호를 찾아 짓는다).
   학생 폴더에는 들어가지 않고 완성본에만 들어간다(코딩랩 물음 5).
-- 실전반 덧붙임 ZIP <랩>_실전반덧붙임.zip: skill은 아침 담당이 덧붙인 메모 한 파일(data/notes/followup_memo_overdue.md — 기한 지난 정비와 기준일, 새 파일).
-- --completed: <랩>-completed.zip을 과정마다 — 강사 판(또는 --from 폴더의 app/features · app/features/skills · 답 기록)을 얹고 COMPLETED_RUNS를 돌려 답 기록을 싣고,
+- 실전반(코딩랩 「실전반 덧붙임」): 두 반이 바이트까지 같은 실습 ZIP 한 벌을 받는다(실전반을 --apply할 때 통합반 ZIP과 견준다 — same_zip). 실전반이 랩 끝에 더 하는
+  단계(추가 단계)의 자료는 그 ZIP 안 랩 맨 위 extra/에 든다(extra_files — skill은 아침 담당 메모 한 장 extra/followup_memo_overdue.md, mcp는 받을 자료가 없어
+  extra/가 없다). 받은 원자료(data/)와 학생이 채우는 곳(app/)에는 섞지 않는다(코딩랩 물음 5). 지은 폴더의 extra/가 정한 그대로이고, extra/ 밖(랩 폴더 옆 가이드 ·
+  정비 시스템까지)에 그 자료가 새어 있지 않고, 제공 코드가 extra/를 가리키지 않는지 묶기 전에 본다(extra_errors). 2 · 3회차와 같은 짜임이다(사용자 「옮김 (2회차처럼)」
+  2026-12-15 — 작업/2026-12-15_통합3-미리세팅). 앞 판(v1)의 실전반 덧붙임 ZIP(<랩>_실전반덧붙임.zip)은 없앴다 — --apply가 그 자리에 남은 옛 ZIP을 지운다.
+- --completed: <랩>-completed.zip을 과정마다 — 받은 폴더(extra/ 포함) 위에 강사 판(또는 --from 폴더의 app/features · app/features/skills · 답 기록)을 얹고 COMPLETED_RUNS를 돌려 답 기록을 싣고,
   새 폴더에 풀어 키 없이 같은 결과인지 본다(5회차 생성기와 같은 길 — fingerprint · fresh_check). 답 기록에 없는 실행은 --key-file이 있을 때만 수업 모델을 부른다(유료).
 """
 from pathlib import Path
@@ -43,14 +47,15 @@ import data_session6 as D                  # noqa: E402
 import lab_frame as F                      # noqa: E402
 import session6_lab_guides as GD           # noqa: E402
 from lab_package import PRIVATE, ROOT, entry, pack, register, student_files, write_zip    # noqa: E402
-from project_layout import DB_RULE, errors, write_metadata      # noqa: E402
+from project_layout import DB_RULE, EXTRA_FOLDER, EXTRA_RULE, errors, write_metadata      # noqa: E402
 from rehearsal_order import git_bash      # noqa: E402
+from build_session2_projects import same_zip      # noqa: E402 — 두 반의 실습 ZIP 바이트 견주기(2 · 3회차와 한 함수)
 
 SESSION = '온라인 06회차'
-COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/06회차', prefix='integrated', version='v1-lab'),
-           '실전반': dict(home=F.OUT / '실전반/실습/06회차', prefix='practical', version='v1-practical')}
-ADDON = B5.ADDON
-ADDON_DIR = B5.ADDON_DIR
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/06회차', prefix='integrated', version='v2-lab'),
+           '실전반': dict(home=F.OUT / '실전반/실습/06회차', prefix='practical', version='v2-practical')}
+ADDON = '_실전반덧붙임'      # 실전반에만 내는 추가 단계 가이드의 이름 꼬리 — <랩>_실전반덧붙임_guide.html(작업자 쪽 파일 이름 — 학생 글에는 쓰지 않는다)
+ADDON_DIR = '덧붙임'          # 실전반 산출물에서 그 가이드를 두는 자리 — 랩/ 옆(실전반/실습/06회차/덧붙임/)
 COMPLETED_DIR = B5.COMPLETED_DIR
 REF = HERE / 'reference/session6_skill'
 REF5 = HERE / 'reference/session5_handover'
@@ -60,7 +65,7 @@ SKILLS = 'app/features/skills'
 # 처음 두었던 .agents/skills/는 Codex가 제 스킬 자리로 읽어 랩의 스킬을 제 목록에 넣었다(v3 장난감 시험의 Codex 세션 기록, 랩 검토 v4 3번)
 LLM_RULE = ('- LLM을 부르는 명령(`python run.py agent` · `python run.py inspect`)은 사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 '
             '`output/`의 결과로 확인한다. AI의 실행 환경에서는 그 LLM에 닿지 못한다.')
-SKILL_RULES = DB_RULE + '\n' + LLM_RULE
+SKILL_RULES = DB_RULE + '\n' + LLM_RULE + '\n' + EXTRA_RULE      # 추가 단계의 자료가 랩 맨 위 extra/에 있는 랩만 끝에 extra 줄(project_layout.EXTRA_RULE)
 
 # 5회차 강사 마지막 판을 받아 시작한다 — 그 파일 머리의 「한 판」 말만 이 랩의 말로 바꾼다(바꿀 글이 꼭 한 번 있어야 한다)
 START_FROM_5 = {
@@ -139,10 +144,13 @@ def check_records():
 
 
 def build_skill(folder, base_graph=D5.BASE_GRAPH):
-    """VS Code 1 학생 랩 폴더 하나를 folder에 쓴다 → (폴더, 실전반 덧붙임 {상대 경로: 글})."""
+    """VS Code 1 학생 랩 폴더 하나를 folder에 쓴다 → 폴더. 추가 단계의 자료(extra/)는 여기서 쓰지 않는다 — 이 함수를 받아 짓는 VS Code 2 · 8회차 랩에
+    들지 않게, 그 랩의 extra는 build_all이 쓴다(write_extra)."""
     folder = Path(folder)
     check_records()
     B5.build_handover(folder, base_graph)                 # 5회차 VS Code 2 랩(자료 · 배관) — 아래에서 app/features · run.py · 규칙 파일을 바꾼다
+    if (folder / EXTRA_FOLDER).exists():                  # 5회차 랩의 추가 단계 자료(5회차 생성기가 extra/를 짓는 판) — 6회차 랩의 extra/는 6회차 자료만 담는다
+        shutil.rmtree(folder / EXTRA_FOLDER)
     shutil.rmtree(folder / 'app/features')
     for name, text in from_5().items():
         write(folder / 'app/features' / name, text)
@@ -157,11 +165,8 @@ def build_skill(folder, base_graph=D5.BASE_GRAPH):
     write(folder / 'app/utils/skills.py', (HERE / 'lab_skills.py').read_text(encoding='utf-8'))
     write(folder / 'run.py', run_source(LABS['skill']['name'], 'session6_skill'))
     write_metadata(folder, LABS['skill']['title'], '', extra_rules=SKILL_RULES, readme_file=False)
-    addon = {'data/' + D.OVERDUE_MEMO_FILE: D.OVERDUE_MEMO}
-    if (folder / 'data' / D.OVERDUE_MEMO_FILE).exists():
-        raise ValueError('실전반 덧붙임 파일이 학생 폴더에 이미 있습니다 — 덧붙임은 새 파일만 담습니다.')
     inspection_answer()                                   # 강사 답안지의 원문 줄을 기록에서 찾을 수 있는지(못 찾으면 여기서 멈춘다)
-    return folder, addon
+    return folder
 
 
 def skill_reference(course):
@@ -193,9 +198,9 @@ def skill_reference(course):
     return out
 
 
-# ───────────── 실전반 강사 판 — 덧붙임이 바꾸는 곳만(통합반 강사 판 위에) ─────────────
+# ───────────── 실전반 강사 판 — 추가 단계가 바꾸는 곳만(통합반 강사 판 위에) ─────────────
 PRACTICAL_REF = HERE / 'reference/session6_practical'
-BASE_DAY = '2026-11-24'          # 실전반 기준일 — 덧붙인 메모(data_session6.OVERDUE_MEMO)와 맡기는 글의 받는 날(session6_skill/run.py RECEIVE_DAY)이 같아야 한다
+BASE_DAY = '2026-11-24'          # 실전반 기준일 — extra/의 아침 담당 메모(data_session6.OVERDUE_MEMO)와 맡기는 글의 받는 날(session6_skill/run.py RECEIVE_DAY)이 같아야 한다
 OVERDUE_ANSWER = {('HYD-01', '리턴 필터 엘리먼트 교체'): '4일 지남', ('HYD-01', '구동 모터 베어링 진동 측정'): '아님',
                   ('HYD-01', '주 펌프(A) 축 씰 누유 지켜보기'): '아님', ('HYD-03', '전환 밸브 솔레노이드 코일 교체'): '5일 지남',
                   ('HYD-03', '어큐뮬레이터 질소 보충'): '아님'}      # 기한이 미정인 일은 비운다
@@ -204,14 +209,14 @@ OVERDUE_STEP = ('7. 남은 일마다 기한이 지났는지와 며칠 지났는�
 
 
 def practical_skill(ref):
-    """VS Code 1 실전반 덧붙임 뒤의 점검 스킬 — 계산 프로그램 · 그것을 돌리는 걸음 · 결과의 「기한 지남」 · 답안지의 「기한 지남」 칸(1호기)."""
+    """VS Code 1 실전반 추가 단계 뒤의 점검 스킬 — 계산 프로그램 · 그것을 돌리는 걸음 · 결과의 「기한 지남」 · 답안지의 「기한 지남」 칸(1호기)."""
     base = f'{SKILLS}/inspection-followup'
     skill = ref[f'{base}/SKILL.md']
     anchor = '6. 남은 일마다 그 일이 적힌 기록의 파일과 줄 번호를 붙인다(기록마다 줄 앞에 붙은 번호).'
     if skill.count(anchor) != 1:
         raise ValueError('실전반 점검 스킬: 걸음을 더할 자리(6단계 줄)를 찾지 못했습니다.')
     if BASE_DAY not in D.OVERDUE_MEMO or f"RECEIVE_DAY = '{BASE_DAY}" not in (HERE / 'session6_skill/run.py').read_text(encoding='utf-8'):
-        raise ValueError(f'실전반 기준일 {BASE_DAY}이 덧붙인 메모(data_session6.OVERDUE_MEMO)와 session6_skill/run.py RECEIVE_DAY(맡기는 글의 받는 날)에 같게 있어야 합니다.')
+        raise ValueError(f'실전반 기준일 {BASE_DAY}이 extra/의 아침 담당 메모(data_session6.OVERDUE_MEMO)와 session6_skill/run.py RECEIVE_DAY(맡기는 글의 받는 날)에 같게 있어야 합니다.')
     fields = json.loads(ref[f'{base}/result_fields.json'])
     fields['남은 정비'] = fields['남은 정비'] + ', 「기한 지남」(기한이 지났으면 며칠 지났는지, 지나지 않았으면 아님, 기한이 미정이면 빈 글)'
     rows = list(csv.reader(io.StringIO(ref['app/features/' + D.INSPECTION_EXPECTED_FILE])))
@@ -256,8 +261,8 @@ GRAPH_SERVER = {'knowledge-graph': {'command': 'python', 'args': ['app/features/
 
 
 def build_mcp(folder, base_graph=D5.BASE_GRAPH):
-    """VS Code 2 학생 랩 폴더 하나와 그 옆 정비 시스템 폴더를 짓는다 → (폴더, 실전반 덧붙임 {상대 경로: 글}). VS Code 1 강사 마지막 판에서 시작하고,
-    점검 기록은 랩 폴더 밖(정비 시스템)으로 옮긴다 — 에이전트가 거기 닿는 문은 서버 하나다(설계 4절)."""
+    """VS Code 2 학생 랩 폴더 하나와 그 옆 정비 시스템 폴더를 짓는다 → 폴더. VS Code 1 강사 마지막 판에서 시작하고,
+    점검 기록은 랩 폴더 밖(정비 시스템)으로 옮긴다 — 에이전트가 거기 닿는 문은 서버 하나다(설계 4절). 추가 단계는 받을 자료가 없어 extra/가 없다."""
     folder = Path(folder)
     build_skill(folder, base_graph)
     for p in student_paths(folder):
@@ -271,7 +276,7 @@ def build_mcp(folder, base_graph=D5.BASE_GRAPH):
     write(folder / 'run.py', run_source(LABS['mcp']['name'], 'session6_mcp'))
     write_metadata(folder, LABS['mcp']['title'], '', extra_rules=MCP_RULES, readme_file=False)
     write_system(folder.parent / SYSTEM)
-    return folder, {}
+    return folder
 
 
 def write_system(system):
@@ -301,7 +306,7 @@ def mcp_reference(course):
         if p.is_file():
             out[f'{SKILLS}/inspection-followup/{p.relative_to(REF6 / "skills/inspection-followup").as_posix()}'] = p.read_text(encoding='utf-8')
     out['app/features/' + D.INSPECTION_EXPECTED_FILE] = inspection_answer(requests=True)
-    if course == '실전반':        # 덧붙임 — 5회차 그래프 도구를 지식 그래프 서버로 옮긴다(도구 함수 · 설명은 그대로, 에이전트는 서버에서 받는다)
+    if course == '실전반':        # 추가 단계 — 5회차 그래프 도구를 지식 그래프 서버로 옮긴다(도구 함수 · 설명은 그대로, 에이전트는 서버에서 받는다)
         out['app/features/graph_server.py'] = (PRACTICAL_REF / 'mcp/graph_server.py').read_text(encoding='utf-8')
         out['app/features/tools.py'] = without_functions(out['app/features/tools.py'], ['run_graph_query', '_names'])
         out['app/features/agent.json'] = settings_with(out['app/features/agent.json'], {**SERVERS_MINE, **GRAPH_SERVER})
@@ -325,7 +330,7 @@ LABS = {
 # VS Code 2 ⑩ 1호기(두 서버) · ⑦ 점검 기록 서버를 띄우지 않고 · ⑧ 정비팀 에이전트 3호기
 COMPLETED_RUNS = {'skill': [['agent', 'all'], ['inspect', 'HYD-01'], ['inspect', 'HYD-03'], ['inspect', 'HYD-03', '--agent', 'maintenance_team']],
                   'mcp': [['ask', TASK_1], ['ask', TASK_1, '--without-server', 'inspection-records'], ['ask', TASK_TEAM, '--agent', 'maintenance_team']]}
-PRACTICAL_RUNS = {'skill': [], 'mcp': [['agent', '1'], ['ask', TASK_GRAPH, '--agent', 'maintenance_team']]}       # 실전반 덧붙임 단계의 실행(VS Code 1은 1호기 점검을 다시 — 위 inspect HYD-01이 그 실행이다)
+PRACTICAL_RUNS = {'skill': [], 'mcp': [['agent', '1'], ['ask', TASK_GRAPH, '--agent', 'maintenance_team']]}       # 실전반 추가 단계의 실행(VS Code 1은 1호기 점검을 다시 — 위 inspect HYD-01이 그 실행이다)
 
 
 def public_functions_of(path):
@@ -341,8 +346,59 @@ def lab_id(key, course):
     return LABS[key]['id'].replace('integrated', COURSES[course]['prefix'], 1)
 
 
+# ───────────── 추가 단계의 자료 — 실습 ZIP 안 랩 맨 위 extra/(모듈 머리 「실전반」) ─────────────
+# extra/에만 둘 자료의 표식 — extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드 · 정비 시스템)에 한 번이라도 나오면 새어 든 것이다(extra_errors).
+# skill: 아침 담당 메모의 기준일 문장(날짜 2026-11-24만으로는 5회차 경보 시각 · 점검 일을 맡기는 글에 원래 있어 표식이 되지 못한다).
+EXTRA_MARKS = {'skill': ('기준일은 2026-11-24(화)로 봐 주세요',), 'mcp': ()}
+# 제공 코드(.py)가 extra/를 가리키는 꼴 — 글 속 경로 조각(extra/ · extra\), pathlib의 / 'extra', os.path.join(…, 'extra'). 이름이 extra인 변수 · 사전 열쇠
+# (채점 결과의 'extra' 같은)는 폴더를 가리키지 않아 세지 않는다.
+EXTRA_PATH = re.compile(r'(?<![\w.-])extra[\\/]|/\s*[\'"]extra[\'"]|join\([^)]*[\'"]extra[\'"]')
+
+
+def extra_files(key):
+    """그 랩의 추가 단계 자료 {랩 폴더 기준 경로: 글} — 랩 맨 위 extra/에 두고 두 반이 같이 받는 실습 ZIP에 든다(build_all이 쓴다). 받을 자료가 없는 랩은 빈 dict(extra/ 없음)."""
+    return {'skill': {f'{EXTRA_FOLDER}/{D.OVERDUE_MEMO_FILE}': D.OVERDUE_MEMO}, 'mcp': {}}[key]
+
+
+def write_extra(folder, files):
+    for rel, text in files.items():
+        write(Path(folder) / rel, text)
+
+
+def extra_errors(folder, files, marks, siblings=()):
+    """지은 랩 폴더의 extra/가 files(생성기가 정한 그대로)인가, marks가 extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드 · 옆 폴더)에 새어 있지 않은가,
+    제공 코드(extra/ 밖 .py — 랩 폴더와 옆 폴더)가 extra/를 가리키지 않는가 → 걸린 것 목록. 2 · 3회차(build_session3_projects.extra_errors)와 같은 검사를
+    6 · 8회차 랩의 자료로 한다(build_session8_projects가 이 함수를 그 랩의 자료로 부른다)."""
+    folder, root = Path(folder), EXTRA_FOLDER + '/'
+    want = {path: text.encode('utf-8') for path, text in files.items()}
+    if any(not path.startswith(root) for path in want):
+        return [f'{folder.name}: 추가 단계 자료의 경로가 {root} 밖입니다: {sorted(want)}']
+    if bool(want) != bool(marks) or not all(any(m.encode('utf-8') in data for data in want.values()) for m in marks):
+        return [f'{folder.name}: 표식 {marks}이 extra/ 자료에 없거나, 자료가 있는데 표식이 없습니다 — 자료가 바뀌었으면 표식을 다시 고릅니다(표식이 없으면 새어 듦을 재지 못한다).']
+    mine = {p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}
+    got = {path: data for path, data in mine.items() if path.startswith(root)}
+    out = [f'{folder.name}/{path}: extra/에 {"없음" if path not in got else "생성기가 정한 것과 다름"}' for path in sorted(want) if got.get(path) != want[path]]
+    out += [f'{folder.name}/{path}: 생성기가 정하지 않은 파일이 extra/에 있음' for path in sorted(set(got) - set(want))]
+    outside = {f'{folder.name}/{path}': data for path, data in mine.items() if not path.startswith(root)}
+    guide = F.guide_path(folder)
+    if guide.is_file():
+        outside[guide.name] = guide.read_bytes()
+    for name in siblings:
+        side = folder.parent / name
+        outside |= {f'{name}/{p.relative_to(side).as_posix()}': p.read_bytes() for p in student_files(side)}
+    for mark in marks:
+        out += [f'{path}: extra/에만 둘 「{mark}」가 extra/ 밖에 있음' for path, data in sorted(outside.items()) if mark.encode('utf-8') in data]
+    for path, data in sorted(outside.items()):
+        hit = EXTRA_PATH.search(data.decode('utf-8', 'replace')) if path.endswith('.py') else None
+        if hit:
+            line = data.decode('utf-8', 'replace')[:hit.start()].count('\n') + 1
+            out.append(f'{path}:{line}: 제공 코드가 extra/를 가리킴 — 공통 단계의 코드가 추가 단계 자료를 읽으면 새어 든다(코딩랩 물음 5)')
+    return out
+
+
 def validate(folder, key, course):
     issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
+    issues += extra_errors(folder, extra_files(key), EXTRA_MARKS[key], LABS[key]['siblings'])
     if issues:
         raise ValueError(issues)
     siblings = LABS[key]['siblings']
@@ -459,9 +515,9 @@ def student_paths(folder):
     return [p for p in (Path(folder) / 'app/features').rglob('*') if p.is_file()]      # 스킬 자리(app/features/skills/)도 이 안이다
 
 
-def completed(starter, destination, key, course, addon, source=None, key_file=None):
+def completed(starter, destination, key, course, source=None, key_file=None):
     """완성본 하나 → (ZIP, 실행 기록 요약). 5회차 생성기 completed와 같은 길에, 학생 몫이 스킬 자리까지 넓고 실행이 명령(agent · inspect · ask · --agent)이며,
-    랩 폴더 옆 폴더(정비 시스템)를 함께 담고, 정비 요청 서버를 띄운 채 돌리는 것이 다르다."""
+    랩 폴더 옆 폴더(정비 시스템)를 함께 담고, 정비 요청 서버를 띄운 채 돌리는 것이 다르다. 추가 단계의 자료는 받은 폴더(starter)의 extra/에 이미 있어 따로 얹지 않는다."""
     lab = LABS[key]
     folder = Path(destination) / course / starter.name
     if folder.exists():
@@ -469,8 +525,6 @@ def completed(starter, destination, key, course, addon, source=None, key_file=No
     shutil.copytree(starter, folder, ignore=shutil.ignore_patterns('__pycache__'))
     for name in lab['siblings']:
         shutil.copytree(starter.parent / name, folder.parent / name, ignore=shutil.ignore_patterns('__pycache__'))
-    for rel, text in addon.items():
-        write(folder / rel, text)
     for p in student_paths(folder):
         p.unlink()
     if source:
@@ -589,39 +643,37 @@ def fresh_check(archive, work, name, runs, request_server=False):
 
 
 def write_guide(key, folder):
-    """랩 가이드를 랩 폴더 옆에 쓰고(실습 ZIP에도 든다) 단계 · 명령 · 정답 보기를 본다. 덧붙임 가이드 글을 돌려준다(write_addon이 담는다)."""
+    """랩 가이드를 랩 폴더 옆에 쓰고(실습 ZIP에도 든다) 단계 · 명령 · 정답 보기를 본다. 추가 단계 가이드 글을 돌려준다(write_extra_guide가 쓴다)."""
     lab = LABS[key]
     steps, text = GD.guide(key, folder)
     bad = GD.checks(text, steps, lab['commands'])
-    addon_steps, start, addon_text = GD.addon_guide(key, folder)
-    bad += GD.checks(addon_text, addon_steps, lab['commands'], start)
+    extra_steps, start, extra_text = GD.extra_guide(key, folder)
+    bad += GD.checks(extra_text, extra_steps, lab['commands'], start)
     if bad:
         raise ValueError(f'{folder.name} 가이드:\n- ' + '\n- '.join(bad))
     write(F.guide_path(folder), text)
-    return addon_text
+    return extra_text
 
 
 def build_all(key, where):
-    folder, addon = LABS[key]['build'](Path(where) / LABS[key]['name'])
-    addon_guide = write_guide(key, folder)
+    """학생 랩 폴더(와 옆 폴더) · 그 랩의 extra/ · 가이드를 짓고 묶어 검사한다 → (폴더, 추가 단계 가이드 글, 목록 항목)."""
+    folder = LABS[key]['build'](Path(where) / LABS[key]['name'])
+    write_extra(folder, extra_files(key))
+    extra_guide = write_guide(key, folder)
     item = validate(folder, key, '통합반')
-    return folder, (addon, addon_guide), item
+    return folder, extra_guide, item
 
 
-def write_addon(key, addon, where):
-    """실전반 덧붙임 ZIP — 덧붙임 자료(랩 폴더 이름부터 시작하는 경로 — 실습 ZIP을 풀었던 자리에 풀면 랩 폴더에 합쳐진다)와 그 단계의 가이드(ZIP 맨 위 · ZIP 옆)."""
-    data, guide_text = addon
+def write_extra_guide(key, guide_text, where):
+    """실전반에만 내는 추가 단계 가이드를 where에 쓴다 → 그 경로. 그 자리에 앞 판(v1)의 덧붙임 ZIP이 남아 있으면 지운다(자료는 이제 실습 ZIP의 extra/에 있다)."""
     name = LABS[key]['name']
-    guide_name = name + ADDON + F.GUIDE_SUFFIX
-    files = {f'{name}/{rel}': text.encode('utf-8') for rel, text in sorted(data.items())}
-    files[guide_name] = guide_text.encode('utf-8')
-    where.mkdir(parents=True, exist_ok=True)
-    archive = write_zip(where / (name + ADDON + '.zip'), list(files.items()))
-    with zipfile.ZipFile(archive) as z:
-        if {n: z.read(n) for n in z.namelist()} != files:
-            raise ValueError(f'{archive}: 덧붙임 ZIP을 다시 읽은 것이 생성기가 낸 것과 다릅니다.')
-    write(where / guide_name, guide_text)
-    return archive
+    guide = Path(where) / (name + ADDON + F.GUIDE_SUFFIX)
+    write(guide, guide_text)
+    old = Path(where) / (name + ADDON + '.zip')
+    if old.exists():
+        old.unlink()
+        print(f'{old} — 앞 판의 덧붙임 ZIP을 지움(자료는 실습 ZIP의 extra/에 있다)')
+    return guide
 
 
 def generate(key, dest=None, apply=False, with_completed=False, source=None, key_file=None):
@@ -632,18 +684,18 @@ def generate(key, dest=None, apply=False, with_completed=False, source=None, key
             raise SystemExit('--dest는 저장소 작업/ 아래 새 폴더입니다.')
         if (parent / lab['name']).exists():
             raise SystemExit(f'{parent / lab["name"]}가 이미 있습니다. 다른 --dest를 씁니다.')
-        folder, addon, _ = build_all(key, parent)
-        print(write_addon(key, addon, parent / ADDON_DIR))
+        folder, extra_guide, _ = build_all(key, parent)
+        print(write_extra_guide(key, extra_guide, parent / ADDON_DIR))
         if with_completed:
             for course in COURSES:
-                print(completed(folder, parent / COMPLETED_DIR, key, course, addon[0] if course == '실전반' else {}, source, key_file)[0])
+                print(completed(folder, parent / COMPLETED_DIR, key, course, source, key_file)[0])
         print(folder)
         return 0
     work = ROOT / '작업/검사/session6-projects'
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix='publish-') as temp:
-        folder, addon, _ = build_all(key, Path(temp) / 'out')
-        done = {course: completed(folder, Path(temp) / 'done', key, course, addon[0] if course == '실전반' else {}, source, key_file)[0]
+        folder, extra_guide, _ = build_all(key, Path(temp) / 'out')
+        done = {course: completed(folder, Path(temp) / 'done', key, course, source, key_file)[0]
                 for course in COURSES} if with_completed else {}
         items = []
         for course, info in COURSES.items():
@@ -663,9 +715,9 @@ def generate(key, dest=None, apply=False, with_completed=False, source=None, key
             if course in done:
                 (info['home'] / COMPLETED_DIR).mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(done[course], info['home'] / COMPLETED_DIR / done[course].name)
-        B5.same_zip(COURSES['실전반']['home'] / '랩' / (lab['name'] + '.zip'), COURSES['통합반']['home'] / '랩' / (lab['name'] + '.zip'))
+        same_zip(COURSES['실전반']['home'] / '랩' / (lab['name'] + '.zip'), COURSES['통합반']['home'] / '랩' / (lab['name'] + '.zip'))
         register(items)
-        print(write_addon(key, addon, COURSES['실전반']['home'] / ADDON_DIR))
+        print(write_extra_guide(key, extra_guide, COURSES['실전반']['home'] / ADDON_DIR))
     print(COURSES['통합반']['home'] / '랩' / lab['name'])
     return 0
 
@@ -674,8 +726,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('lab', choices=list(LABS))
     where = parser.add_mutually_exclusive_group(required=True)
-    where.add_argument('--dest', help='작업/ 아래 새 폴더 — 학생 랩 폴더 · 실습 ZIP · 덧붙임/(· 완성본/)을 그 안에 만든다')
-    where.add_argument('--apply', action='store_true', help='두 과정의 정본 자리(산출물/<과정>/실습/06회차/랩 · 실전반 덧붙임)에 바꿔 끼우고 package-index에 등록한다')
+    where.add_argument('--dest', help='작업/ 아래 새 폴더 — 학생 랩 폴더 · 실습 ZIP · 덧붙임/(실전반 추가 단계 가이드)(· 완성본/)을 그 안에 만든다')
+    where.add_argument('--apply', action='store_true', help='두 과정의 정본 자리(산출물/<과정>/실습/06회차/랩 · 실전반 덧붙임/의 추가 단계 가이드)에 바꿔 끼우고 package-index에 등록한다')
     parser.add_argument('--completed', action='store_true', help='두 과정의 완성본도 만든다(키 없이 도는지 새 폴더에서 본다)')
     parser.add_argument('--from', dest='source', type=Path, help='완성본의 학생 몫 · 답 기록 · 실행을 받을 랩 폴더(녹화 · 시험 한 바퀴를 끝낸 학생 폴더)')
     parser.add_argument('--key-file', type=Path, help='답 기록에 없는 실행을 수업 모델에 보낼 때 쓸 키 파일(LLM_API_KEY= 줄 — 저장소 밖, 유료)')

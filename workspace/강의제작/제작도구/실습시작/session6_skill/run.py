@@ -50,7 +50,7 @@ def load():
 
 
 def numbered(path):
-    """기록 한 건 → 맡기는 글에 넣을 꼴: 파일 자리 한 줄과, 줄마다 줄 번호를 붙인 원문(기록의 몇째 줄인지 가리킬 수 있게)."""
+    """기록 한 건 → 맡기는 글에 넣을 꼴: 파일 자리 한 줄과, 줄마다 줄 번호를 붙인 원문(기록의 몇 번째 줄인지 가리킬 수 있게)."""
     lines = path.read_text(encoding='utf-8').rstrip('\n').split('\n')
     return f'[{path.relative_to(ROOT).as_posix()}]\n' + '\n'.join(f'{no}: {line}' for no, line in enumerate(lines, 1))
 

@@ -214,6 +214,10 @@ def trials(built, out, guide_only=False):
     student = out / 'student' / name
     c('ZIP을 풀면 랩 폴더 옆에 정비 시스템(점검 기록 · 정비 요청 · 정비 요청 서버)이 선다', (out / 'student' / B.SYSTEM / 'request_server.py').is_file()
       and len(list((out / 'student' / B.SYSTEM / 'inspections').glob('*.md'))) == 12 and not (student / 'data/inspections').exists(), '')
+    # 이 랩의 추가 단계는 받을 자료가 없어 extra/가 없다 — VS Code 1(skill)의 extra를 이어받지 않았고(그 랩의 강사 판에서 시작한다), 규칙 파일에도 extra 줄이 없다
+    found = B.extra_errors(student, B.extra_files('mcp'), B.EXTRA_MARKS['mcp'], B.LABS['mcp']['siblings'])
+    c('추가 단계 자료 — 이 랩은 받을 자료가 없어 extra/가 없고 규칙 파일에 extra 줄도 없음 · 제공 코드 · 정비 시스템이 extra/를 가리키지 않음(extra_errors)',
+      not found and not (student / B.EXTRA_FOLDER).exists() and B.EXTRA_RULE not in (student / 'AGENTS.md').read_text(encoding='utf-8'), found)
     ref = out / 'ref' / name
     server = None
     try:
@@ -297,7 +301,7 @@ def trials(built, out, guide_only=False):
         B5.remove_lab_db(ref)
 
         print('완성본')
-        archive, log = B.completed(Path(built) / name, out / 'done', 'mcp', '통합반', {}, ref)
+        archive, log = B.completed(Path(built) / name, out / 'done', 'mcp', '통합반', ref)
         c('완성본 — 지었고 새 폴더에서 키 없이 같은 결과(fresh_check, 정비 요청 서버를 띄운 채)', archive.is_file() and all(x['같음'] for x in log['fresh']['실행'].values()), log.get('fresh'))
         c('완성본 — 수업 모델을 부르지 않음(답 기록에서만)', log['model_calls'] == 0, log['model_calls'])
         with zipfile.ZipFile(archive) as z:
@@ -332,7 +336,7 @@ def trials(built, out, guide_only=False):
         server = None
         (practical / '.env').unlink(missing_ok=True)
         B5.remove_lab_db(practical)
-        archive, log = B.completed(Path(built) / name, out / 'done', 'mcp', '실전반', {}, practical)
+        archive, log = B.completed(Path(built) / name, out / 'done', 'mcp', '실전반', practical)
         c('실전반 완성본 — 새 폴더에서 키 없이 같은 결과', archive.is_file() and all(x['같음'] for x in log['fresh']['실행'].values()), log.get('fresh'))
     finally:
         if server:

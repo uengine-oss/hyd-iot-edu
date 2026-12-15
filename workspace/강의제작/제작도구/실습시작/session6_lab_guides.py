@@ -1,5 +1,6 @@
 """통합반 6회차 VS Code 랩 둘(skill-agent-lab · mcp-agent-lab)과 그 추가 단계의 학생 가이드 원고 — 학생 가이드 새 틀(lab_guide · 가이드틀, 사용자 확정
-2026-12-14 · 3-5 견본 OK 2026-12-15 「네, 이대로 나머지 가이드도 지어 주세요」)로 그린다. build_session6_projects가 랩 폴더 옆에 쓰고, 추가 단계 가이드는 덧붙임 ZIP에 담는다.
+2026-12-14 · 3-5 견본 OK 2026-12-15 「네, 이대로 나머지 가이드도 지어 주세요」)로 그린다. build_session6_projects가 랩 폴더 옆에 쓰고, 추가 단계 가이드는 실전반에만 따로 낸다
+(추가 단계의 자료는 두 반이 같이 받는 실습 ZIP의 랩 맨 위 extra/에 있다 — 첫 단계 폴더 표에 한 줄로 밝히고, 추가 단계 가이드가 그 자리를 가리킨다).
 
 단계는 사용자가 OK한 실습 흐름(`구성/통합반/06회차/실습흐름.md`)의 VS Code 절 2단계부터 끝까지와 같다(1단계 「오늘 무엇을 왜」는 영상의 여는 말이라 가이드에서는
 머리 글이 맡는다). 「정답 보기」의 부탁 글은 그 흐름의 「> 「…」」 줄을 글자 그대로 읽는다 — 부탁 글의 정본은 흐름 한 곳이고, 시험 ③(reference/session6_guide_requests_trial.py)도
@@ -17,6 +18,7 @@ import sys
 
 import data_session6 as D
 import lab_guide as L
+from project_layout import EXTRA_FOLDER
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'reference'))
@@ -103,6 +105,8 @@ FIRST_OPEN = '결과 화면(`output/result.html`)이 이때 처음 열립니다.
 COMMON_FILES = [('`AGENTS.md`', 'AI가 지킬 공통 규칙. 「다 해 줘」에 결과 대신 정할 것을 되묻게 하는 줄은 단계마다 직접 정해 보게 하는 연습 장치라, 내 프로젝트에는 없습니다'),
                 ('`run.py`', '실행 파일. 쓸 수 있는 명령은 맨 위 설명에 있습니다'),
                 ('`output`', '실행하면 생기는 결과(결과 화면 `result.html`)')]
+# 두 반이 같은 ZIP을 받으니 추가 단계의 자료(extra)도 무엇인지 한 줄로 둔다(2 · 3회차 가이드와 같은 글 — 「열지 않는다」는 금지처럼 들려 「왜?」를 부른다, 사실만). 8회차 원고도 쓴다.
+EXTRA_LINE = (f'`{EXTRA_FOLDER}`', '실습을 마친 뒤 하는 추가 단계의 자료. 이 가이드에서는 쓰지 않습니다')
 
 
 def flow_asks(key):
@@ -164,7 +168,7 @@ def skill_steps(folder, name):
             ('스킬 자리', '`app/features/skills` — 이 랩의 에이전트들이 함께 읽는 자리. 정비 계획 · 부품 구매처럼 다른 일의 스킬이 이미 두 개 있습니다'),
             ('정비팀 에이전트', '`app/features/maintenance_team` — 내 에이전트와 같은 틀로 돌고, 지시와 설정만 있습니다(자기 도구는 없습니다)'),
             ('점검 답안지', '`app/features/inspection_expected.csv` — 점검 일의 답안지. 아직 맨 윗줄만 있습니다'),
-            ('`app/ui` · `app/utils`', '미리 만들어 둔 코드. 스킬을 읽는 `skills.py`가 더해졌지만 열어 볼 일은 없습니다')],
+            ('`app/ui` · `app/utils`', '미리 만들어 둔 코드. 스킬을 읽는 `skills.py`가 더해졌지만 열어 볼 일은 없습니다'), EXTRA_LINE],
             [('python run.py load', R['01'])]),
         S('지시에서 경보 일일 때만 필요한 것 가리기', [
             '이 에이전트에게 일이 하나 더 옵니다 — 점검 기록 두 건을 이어 보고 아직 남은 정비를 추려 아침 담당에게 넘기는 일입니다.',
@@ -250,16 +254,16 @@ def skill_steps(folder, name):
 
 
 def skill_extra(folder, name):
-    """추가 단계 — 기한 지난 정비를 점검 스킬 속 프로그램으로(자료: 덧붙임 ZIP의 아침 담당 메모 한 장)."""
+    """추가 단계 — 기한 지난 정비를 점검 스킬 속 프로그램으로(자료: 랩 맨 위 extra/의 아침 담당 메모 한 장)."""
     memo = D.OVERDUE_MEMO.rstrip('\n').split('\n')
     return [L.step('기한 지난 정비를 점검 스킬의 프로그램으로 계산하기', [
-        '아침 담당이 남은 정비 목록에서 가장 먼저 보고 싶어 하는 것은 기한이 이미 지난 정비와 며칠 지났는지입니다. 클래스룸에서 이 가이드와 함께 받은 추가 단계 '
-        f'자료 ZIP을 실습 ZIP을 풀었던 자리에 풀면, 랩 폴더에 아침 담당이 덧붙인 메모 한 장(`data/{D.OVERDUE_MEMO_FILE}`)이 더해집니다(오른쪽).',
+        '아침 담당이 남은 정비 목록에서 가장 먼저 보고 싶어 하는 것은 기한이 이미 지난 정비와 며칠 지났는지입니다. 그것을 적은 아침 담당 메모 한 장이 처음 받은 '
+        f'랩 폴더 맨 위 `{EXTRA_FOLDER}` 폴더에 들어 있습니다. VS Code 탐색기에서 `{EXTRA_FOLDER}`를 펼쳐 `{D.OVERDUE_MEMO_FILE}`을 엽니다(오른쪽).',
         '날짜 계산을 LLM이 글로 하면 실행마다 흔들릴 수 있습니다. 늘 같은 답이 나와야 하는 계산은 코드가 맡습니다. 그래서 먼저 그 메모의 기준일로 1호기 답안지의 '
         '줄마다 기한이 지났는지와 며칠 지났는지를 파이썬으로 계산해 답안지에 더하게 합니다(기한이 미정인 줄은 비웁니다). 그다음 그 계산을 점검 스킬 폴더에 '
         '작은 파이썬 프로그램으로 넣고, 본문에는 기한을 볼 때 그 프로그램을 돌려 결과를 쓰라고 적게 합니다. 나머지 기준은 그대로입니다.'],
         '메모를 읽고 두 번에 나눠 부탁한 뒤, 이 명령으로 1호기를 다시 맡기세요.',
-        side=[L.file(f'data/{D.OVERDUE_MEMO_FILE}', '\n'.join(['…'] + memo[2:]))], run=[('python run.py inspect HYD-01', SHOWN['skill']['11'])],
+        side=[L.file(f'{EXTRA_FOLDER}/{D.OVERDUE_MEMO_FILE}', '\n'.join(['…'] + memo[2:]))], run=[('python run.py inspect HYD-01', SHOWN['skill']['11'])],
         asks=asks(flow_asks('skill')[ADD]), ai=2, group='추가 단계', care=APPROVE + ' ' + RUN_MINE,
         tip=['실행 기록에 점검 스킬을 펼친 걸음 뒤로 그 프로그램을 돌린 걸음(`run_skill_script`)이 있고, 기한이 지났는지 · 며칠 지났는지가 답안지와 같으면 됩니다. '
              '여러 번 맡겨도 이 칸은 흔들리지 않습니다.',
@@ -435,13 +439,13 @@ def guide(key, folder):
     return steps, L.page(NO[key], NAME[key], LEAD[key], READY[key], steps)
 
 
-def addon_guide(key, folder):
-    """추가 단계 가이드 → (단계 목록, 첫 단계 번호, HTML) — 실습 가이드의 마지막 단계 다음 번호부터 센다."""
+def extra_guide(key, folder):
+    """추가 단계 가이드(실전반에만 따로 낸다) → (단계 목록, 첫 단계 번호, HTML) — 실습 가이드의 마지막 단계 다음 번호부터 센다."""
     folder = Path(folder)
     start = len(STEPS[key][0](folder, folder.name)) + 1
     steps = STEPS[key][1](folder, folder.name)
     ready = f'{NO[key]} 실습(1~{start - 1}단계)을 마친 `{folder.name}` 폴더가 필요합니다.' + (
-        ' 추가 단계 자료는 클래스룸에서 이 가이드와 함께 받는 ZIP에 들어 있습니다.' if key == 'skill' else ' 이 단계는 따로 받을 자료가 없습니다.')
+        f' 추가 단계의 자료는 그 폴더 맨 위 `{EXTRA_FOLDER}`에 처음부터 들어 있습니다.' if key == 'skill' else ' 이 단계는 따로 받을 자료가 없습니다.')
     return steps, start, L.page(NO[key], NAME[key] + ' — 추가 단계', EXTRA_LEAD[key], ready, steps, start=start)
 
 

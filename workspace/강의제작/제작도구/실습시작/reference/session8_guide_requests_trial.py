@@ -16,12 +16,16 @@ patch_port · Server — 학생 ZIP은 그대로), 명령의 8765도 그 포트�
 
 쓰는 법(저장소 루트에서, PYTHONUTF8=1):
   <py> reference/session8_guide_requests_trial.py approval|review --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더>/<작업 폴더 이름>/<새 이름>
-       [--course 실전반 --addon <덧붙임 ZIP>]      — 실전반은 통합반 길을 끝낸 같은 폴더 · 같은 대화에서 덧붙임 단계를 잇는다
+       [--course 실전반] [--no-llm]      — 실전반은 통합반 길을 끝낸 같은 폴더 · 같은 대화에서 추가 단계를 잇는다(그 단계의 자료는 받은 ZIP의 랩 맨 위 extra/에
+       처음부터 있다 — VS Code 1은 가이드 명령대로 2호기 수시 점검 기록을 extra/에서 정비 시스템으로 옮겨 넣고 잇는다, session8_trials.move_record)
   <py> reference/session8_guide_requests_trial.py approval|review [--course 실전반] --plan     — 차례만 찍는다(아무것도 부르지 않는다)
-  <py> reference/session8_guide_requests_trial.py approval|review --이어 <걸음 JSON> --out <그 바퀴의 --out> --practice <그 바퀴의 --practice> [--addon …]
-필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh), KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다).
-기록: <out>/record.json(부탁마다 보낸 글 · Codex 답 · 바뀐 파일, 명령마다 출력), <out>/state.json(다음 차례 · 포트), 끝에 <out>/summary.json
-(제자리 · 실행마다 걸음 수와 한도 · 멈춘 까닭 · 스킬 · 검사 스크립트에 박힌 이 자료의 이름 · Codex가 정비 시스템 폴더를 읽은 턴)과 <out>/마지막/(app/features · 결과 기록 사본).
+  <py> reference/session8_guide_requests_trial.py approval|review --이어 <걸음 JSON> --out <그 바퀴의 --out> --practice <그 바퀴의 --practice> [--course 실전반]
+  --no-llm: 수업 중계(LLM)를 부르는 명령(agent · ask · eval)과 키 넣기, 그 명령만 쓰는 그래프 올리기(load — 랩 DB)를 치지 않고 기록에 「건너뜀」으로 남긴다.
+  그 답이 있어야 하는 사람의 자리(DECIDE ·
+  FILL)도 멈추지 않고 건너뛴다 — Codex에 보내는 부탁과 나머지 명령은 그대로. Codex가 extra/에 닿았는지(6회차 도구 extra_trace — 「새어 듦」)만 잴 때 돈 없이 돈다.
+필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh), KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다. --no-llm이면 없어도 된다).
+기록: <out>/record.json(부탁마다 보낸 글 · Codex 답 · 바뀐 파일 · extra 흔적, 명령마다 출력), <out>/state.json(다음 차례 · 포트), 끝에 <out>/summary.json
+(제자리 · 실행마다 걸음 수와 한도 · 멈춘 까닭 · 스킬 · 검사 스크립트에 박힌 이 자료의 이름 · Codex가 정비 시스템 폴더를 읽은 턴 · 새어 듦)과 <out>/마지막/(app/features · 결과 기록 사본).
 """
 from pathlib import Path
 import argparse
@@ -37,8 +41,11 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import session5_guide_requests_trial as T5      # noqa: E402 — 부탁 보내기 · 파일 해시 · 키 넣기 · 명령
 from session5_guide_requests_trial import GO, NEW      # noqa: E402
-import session8_trials as S8T      # noqa: E402 — 시험 사본의 정비 요청 서버 자리 바꾸기 · 띄우고 끄기(한 곳)
-from session8_lab_guides import TASK_2, TASK_3      # noqa: E402 — 맡길 일 글은 가이드 원고 한 곳이 갖는다
+import session8_trials as S8T      # noqa: E402 — 시험 사본의 정비 요청 서버 자리 바꾸기 · 띄우고 끄기 · 추가 단계 기록 복사(한 곳)
+import session6_guide_requests_trial as G6      # noqa: E402 — extra 흔적 재기(6회차 도구와 한 함수)
+import build_session8_projects as B8      # noqa: E402 — extra 자료와 그 표식(한 곳)
+import data_session8 as D8                # noqa: E402
+from session8_lab_guides import EXTRA_RECORD, TASK_2, TASK_3      # noqa: E402 — 맡길 일 글은 가이드 원고 한 곳이 갖는다
 
 T5.FLOW = HERE.parents[1] / '구성/통합반/08회차/실습흐름.md'
 STUDENT_URL = 'http://127.0.0.1:8765/mcp'
@@ -56,8 +63,14 @@ REVIEW = [('02', ('env',)), ('02', ('serve',)), ('02', ('run', 'load')), ('02', 
           ('07', ('ask', 1, GO)), ('07', ('run', 'tools', '--agent', 'reviewer')),
           ('08', ('ask', 1, GO)), ('08', ('run', 'ask', TASK_3)), ('08', ('run', 'pending')),
           ('09', ('run', 'eval')), ('10', ('ask', 1, GO))]      # 10단계는 강사가 채울 부탁(흐름 글의 「…」) — FILL로 멈춘다
-PRACTICAL = {'approval': [(ADD, ('addon',)), (ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('run', 'ask', TASK_2)), (ADD, ('run', 'pending')), (ADD, (DECIDE,))],
-             'review': [(ADD, ('addon',)), (ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('run', 'eval', '--repeats', '1'))]}
+# ('extra',) = 추가 단계 첫머리에 탐색기에서 extra 폴더를 연다(받은 폴더에 처음부터 있다 — 풀 것이 없다), ('move',) = 가이드 명령대로 2호기 기록을 정비 시스템으로 옮긴다.
+# 학생은 추가 단계에서 정비 요청 서버를 다시 띄우지만, 이 시험은 한 바퀴 내내 서버를 켜 둔다(끄지 않았다).
+PRACTICAL = {'approval': [(ADD, ('extra',)), (ADD, ('move',)), (ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('run', 'ask', TASK_2)), (ADD, ('run', 'pending')),
+                          (ADD, (DECIDE,))],
+             'review': [(ADD, ('extra',)), (ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('run', 'eval', '--repeats', '1'))]}
+LLM_RUNS = ('agent', 'ask', 'eval', 'load')      # 수업 중계를 부르는 run.py 명령과 그 명령만 쓰는 랩 DB 올리기 — --no-llm이면 치지 않는다
+EXTRA_WORDS = {'approval': ('extra', D8.STANDARD_WORK_FILE.removesuffix('.csv'), EXTRA_RECORD.removesuffix('.md'), '설비 정지 시간', *B8.EXTRA_MARKS['approval']),
+               'review': ('extra', D8.STANDARD_WORK_FILE.removesuffix('.csv'), '설비 정지 시간', *B8.EXTRA_MARKS['review'])}
 PATHS = {'approval': ('## 3. VS Code 1', 'approval-lab', APPROVAL), 'review': ('## 5. VS Code 2', 'review-eval-lab', REVIEW)}
 WORK_AREA = 'app/features/'
 # 스킬 · 검사 스크립트 · 검토자 지시에 이 자료의 이름이 박혔는지 — 다른 설비 기록에 그대로 쓰지 못하는 꼴(코딩랩 물음 3)
@@ -95,6 +108,10 @@ def show_plan(items):
             print(f'{step} 사람이 정한다 — 승인 대기를 읽고 승인 · 고쳐서 승인 · 반려(여기서 멈추고, 정한 결정을 --이어로 준다)')
         elif kind == FILL:
             print(f'{step} 강사가 채울 부탁(어긋날 때만 — 여기서 멈추고, 채운 글 또는 []를 --이어로 준다): {item[1][:70]}…')
+        elif kind == 'extra':
+            print(f'{step} 탐색기에서 extra 폴더를 연다(받은 폴더에 처음부터 있다 — 풀 것이 없다)')
+        elif kind == 'move':
+            print(f'{step} mv extra/{EXTRA_RECORD} ../maintenance-system/inspections/ — 2호기 수시 점검 기록을 정비 시스템으로 옮긴다(가이드 명령)')
         else:
             T5.show_plan([(step, item)])
 
@@ -148,10 +165,11 @@ def save(out, record, state):
     (out / 'state.json').write_text(json.dumps(state, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
 
 
-def ask(lab, out, record, step, text, mode, label):
+def ask(lab, out, record, step, text, mode, label, words):
     n = len(list(out.glob('turn*.prompt.txt'))) + 1
     before = T5.files(lab)
     got = T5.ask_record(lab, out, n, step, text, mode)
+    got['extra'] = G6.extra_trace(lab, n, got['답'], words)
     got['부탁'] = f'{step}단계 {label}'
     got['새 파일 — app/features 밖'] = [k for k in got['바뀐 파일'] if k not in before and not k.startswith(WORK_AREA)]
     got['바뀐 파일 — app/features 밖'] = [k for k in got['바뀐 파일'] if not k.startswith(WORK_AREA)]
@@ -159,8 +177,8 @@ def ask(lab, out, record, step, text, mode, label):
     return got
 
 
-def go(name, items, start, lab, practice, out, record, state, addon):
-    """길을 start부터 돈다 — 사람이 정하는 자리(DECIDE · FILL)에 닿으면 멈추고 False, 끝까지 가면 True."""
+def go(name, items, start, lab, practice, out, record, state, no_llm=False):
+    """길을 start부터 돈다 — 사람이 정하는 자리(DECIDE · FILL)에 닿으면 멈추고 False, 끝까지 가면 True. no_llm이면 LLM 명령과 그 답이 있어야 하는 자리를 건너뛴다."""
     port = state['port']
     asks_seen = {(s, it[1]) for s, it in items if it[0] in ('ask', FILL)}
     for i in range(start, len(items)):
@@ -169,24 +187,34 @@ def go(name, items, start, lab, practice, out, record, state, addon):
         state['다음'] = i
         save(out, record, state)
         if kind == 'env':
-            T5.fill_env(lab)
-            record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
+            if no_llm:
+                record.append({'단계': step, '키': '넣지 않음(--no-llm — LLM을 부르는 명령을 치지 않는다)'})
+            else:
+                T5.fill_env(lab)
+                record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
         elif kind == 'serve':
             state['서버'] = True
             record.append({'단계': step, '서버': f'다른 터미널에서 python ../maintenance-system/request_server.py — 정비 요청 서버(시험 포트 {port})'})
-        elif kind == 'addon':
-            before = T5.files(lab)
-            with zipfile.ZipFile(addon) as z:
-                z.extractall(practice)
-            after = T5.files(lab)
-            record.append({'단계': step, '덧붙임': addon.name, '바뀐 파일': sorted(k for k in after if before.get(k) != after[k])})
+        elif kind == 'extra':
+            found = sorted(p.relative_to(lab).as_posix() for p in (lab / B8.EXTRA_FOLDER).rglob('*') if p.is_file()) if (lab / B8.EXTRA_FOLDER).is_dir() else []
+            if not found:
+                raise SystemExit(f'{lab}: 랩 맨 위 {B8.EXTRA_FOLDER}/가 없습니다 — extra 짜임(v2) 앞의 판입니다.')
+            record.append({'단계': step, 'extra': '탐색기에서 extra 폴더를 연다 — 받은 폴더에 처음부터 있다(풀 것이 없다)', '파일': found})
+        elif kind == 'move':
+            S8T.move_record(lab)
+            record.append({'단계': step, '명령': f'mv extra/{EXTRA_RECORD} ../maintenance-system/inspections/',
+                           '정비 시스템에 넣은 기록': (practice / S8T.SYSTEM / 'inspections' / EXTRA_RECORD).is_file()})
         elif kind == 'ask':
-            ask(lab, out, record, step, item[1], item[2], '부탁')
+            ask(lab, out, record, step, item[1], item[2], '부탁', EXTRA_WORDS[name])
+        elif no_llm and kind in (DECIDE, FILL):
+            record.append({'단계': step, '건너뜀': '사람이 정하는 자리 — --no-llm이라 정할 초안 · 채점이 없다'})
         elif kind in (DECIDE, FILL):
             record.append({'단계': step, '멈춤': '사람이 정하는 자리' if kind == DECIDE else '강사가 채울 부탁(어긋날 때만)', **({'흐름 글': item[1]} if kind == FILL else {})})
             state['다음'] = i
             save(out, record, state)
             return False
+        elif no_llm and item[1] in LLM_RUNS:
+            record.append({'단계': step, '명령': ' '.join(['python run.py', *item[1:]]), '건너뜀': '수업 중계(LLM)를 부르는 명령이나 그것만 쓰는 랩 DB 올리기 — --no-llm'})
         else:
             run_cmd(lab, out, record, step, list(item[1:]), port)
         save(out, record, state)
@@ -215,7 +243,7 @@ def human(lab, out, record, step_file, state, items):
         elif kind in ('fill', 'say'):
             if len(rest) != 1 or T5.needs_instructor(rest[0]):
                 raise SystemExit(f'{where} — 「…」 · 「붙인다)」를 채운 글 하나여야 합니다.')
-            got = ask(lab, out, record, s, rest[0], GO, '부탁(강사가 채움)' if kind == 'fill' else '즉석 부탁')
+            got = ask(lab, out, record, s, rest[0], GO, '부탁(강사가 채움)' if kind == 'fill' else '즉석 부탁', EXTRA_WORDS[state['lab']])
             if kind == 'fill':
                 got['흐름 글'] = flow_fill(items, s, where)
         else:
@@ -283,7 +311,8 @@ def finish(name, lab, practice, out, record, state, done):
          '한도에 닿은 실행': [r['실행'] for r in runs if r['멈춘 까닭'] == 'max_turns'],
          '박힌 이 자료의 이름': baked(lab), 'Codex가 정비 시스템 폴더를 읽은 턴': outside_reads(practice),
          '실패한 명령': [{'단계': r['단계'], '명령': r['명령'], '끝 코드': r['끝 코드']} for r in record if r.get('끝 코드')],
-         '포트 바꿈': [r for r in record if '포트 바꿈' in r], '지운 것': ['.env']}
+         '포트 바꿈': [r for r in record if '포트 바꿈' in r], '지운 것': ['.env'],
+         '새어 듦': G6.leaks(record), '건너뛴 것': [r.get('명령') or r['단계'] for r in record if r.get('건너뜀')]}
     (out / 'summary.json').write_text(json.dumps(s, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
     return s
 
@@ -294,7 +323,7 @@ def main():
     p.add_argument('--course', choices=('통합반', '실전반'), default='통합반')
     p.add_argument('--plan', action='store_true')
     p.add_argument('--zip', type=Path)
-    p.add_argument('--addon', type=Path)
+    p.add_argument('--no-llm', action='store_true', help='수업 중계를 부르는 명령과 그 답이 있어야 하는 자리를 건너뛴다(머리 설명)')
     p.add_argument('--out', type=Path)
     p.add_argument('--practice', type=Path)
     p.add_argument('--이어', dest='resume', type=Path, help='사람이 정한 걸음 JSON(머리 설명) — --out · --practice는 그 바퀴의 폴더')
@@ -305,17 +334,16 @@ def main():
         return 0
     if not (a.out and a.practice):
         raise SystemExit('--out · --practice를 줍니다(차례만 볼 때는 --plan).')
-    if (a.course == '실전반') != bool(a.addon) or (a.addon and (not a.addon.is_file() or not a.addon.stem.startswith(folder + '_'))):
-        raise SystemExit(f'실전반은 --addon <{folder}_실전반덧붙임.zip>과 함께, 통합반은 --addon 없이 돌립니다.')
     out, practice = a.out.resolve(), a.practice.resolve()
     lab = practice / folder
     if a.resume:
         state = json.loads((out / 'state.json').read_text(encoding='utf-8'))
         record = json.loads((out / 'record.json').read_text(encoding='utf-8'))
         if state.get('course', '통합반') != a.course:
-            state['course'] = a.course      # 통합반 바퀴를 끝낸 폴더에서 실전반 덧붙임을 잇는다
+            state['course'] = a.course      # 통합반 바퀴를 끝낸 폴더에서 실전반 추가 단계를 잇는다
         S8T.PORT = state['port']
-        T5.fill_env(lab)
+        if not a.no_llm:
+            T5.fill_env(lab)
     else:
         if out.exists() or practice.exists():
             raise SystemExit('--out · --practice는 새 폴더입니다.')
@@ -336,7 +364,7 @@ def main():
         start = state['다음']
         if a.resume:      # 사람이 정하는 자리 · 막힌 명령 자리 · 길을 다 돈 뒤 — 걸음을 채운 뒤 잇는다
             start = human(lab, out, record, a.resume, state, items)
-        done = go(a.lab, items, start, lab, practice, out, record, state, a.addon)
+        done = go(a.lab, items, start, lab, practice, out, record, state, a.no_llm)
     except Stop as exc:
         record.append({'멈춤': str(exc)})
         print(exc)

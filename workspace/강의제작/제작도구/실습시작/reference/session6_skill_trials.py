@@ -9,6 +9,9 @@
   점검 일 1호기 · 3호기와 정비팀 에이전트 3호기 — 점검 스킬을 펼치고 그 형식으로 담기며, 결과 화면에 펼친 스킬과 그 설비의 답안지 줄이 서는지.
 - 검사가 잡는지: SKILL.md의 name이 폴더 이름과 다르면 그 파일을 대며 멈추는지, 스킬 폴더에 파이썬 프로그램이 생기면 그것을 돌리는 도구가 목록에 들어와 실제로 도는지.
 - 완성본: 강사 판 폴더를 --from으로 생성기 completed를 불러, 새 폴더에서 키 없이 같은 결과인지(fresh_check).
+- 추가 단계 자료(extra/): 받은 ZIP의 랩 맨 위 extra/가 생성기 그대로이고 extra/ 밖(랩 폴더 옆 가이드까지)에 새지 않았는지(extra_errors), 규칙 파일 끝 줄이 extra 줄인지.
+  제공 코드가 extra/를 읽지 않는지 — 강사 판에서 extra/를 뺀 사본으로 같은 점검 일을 맡겨 가짜 중계가 받은 요청(LLM에 보낸 글 전부)이 같은지 보고,
+  extra 메모의 글을 LLM에 가는 지시에 섞은 사본은 그 대조가 잡는지 본다.
 - 가이드(새 틀): 6-3 가이드 · 추가 단계 가이드의 명령 창에 실은 결과(session6_lab_guides.SHOWN['skill'])가 실제 출력인가 — 받은 ZIP을 풀고 강사 판을
   가이드 단계 차례대로 넣어 같은 명령을 돌린다(guide_skill). 결과 줄은 글자 그대로, 「…」만인 줄은 줄인 자리, 줄 안의 「…」는 그 자리만 아무 글이다
   (Codex가 지은 스킬 · 도구 이름이나 LLM에 따라 다른 값). 블록마다 줄 하나씩 일부러 바꾼 판도 넣어 모두 잡는지 본다. 돌린 출력은 <out>/가이드_출력.json.
@@ -46,7 +49,7 @@ class Relay(ThreadingHTTPServer):
 
     def __init__(self):
         super().__init__(('127.0.0.1', 0), Handler)
-        self.count, self.problems, self.seen = 0, [], []
+        self.count, self.problems, self.seen, self.bodies = 0, [], [], []
 
 
 def answer_for(message):
@@ -69,6 +72,7 @@ class Handler(BaseHTTPRequestHandler):
         messages = body['messages']
         system, user = messages[0]['content'], messages[1]['content']
         self.server.seen.append(system)
+        self.server.bodies.append(json.dumps(messages, ensure_ascii=False, sort_keys=True))      # LLM에 간 글 전부 — extra/를 뺀 사본과 견준다
         tools = [t['function']['name'] for t in body.get('tools', [])]
         listed = dict(SKILL_LINE.findall(system.split('## 쓸 수 있는 스킬', 1)[1])) if '## 쓸 수 있는 스킬' in system else {}
         step = sum(1 for m in messages if m['role'] == 'assistant') + 1
@@ -191,7 +195,7 @@ def guide_walk_end(c, key, shown, outputs, out):
 
 def guide_skill(c, built, out, port):
     """6-3 가이드와 그 추가 단계 가이드의 명령 창 결과(GD.SHOWN['skill'])를 실제 출력과 견준다 — 받은 ZIP을 풀고 강사 판을 단계 차례대로 넣는다.
-    3단계 경보 스킬로 옮김(점검 일은 아직) → 6단계 답안지 · 점검 스킬 → 11단계 추가 단계 자료와 실전반 강사 판."""
+    3단계 경보 스킬로 옮김(점검 일은 아직) → 6단계 답안지 · 점검 스킬 → 11단계 실전반 강사 판(추가 단계 자료는 받은 ZIP의 extra/에 처음부터 있다)."""
     name = B.LABS['skill']['name']
     where = out / 'guide-skill'
     with zipfile.ZipFile(Path(built) / f'{name}.zip') as z:
@@ -224,8 +228,6 @@ def guide_skill(c, built, out, port):
         run('08', 'inspect', 'HYD-03', '--no-open')
         run('09', 'inspect', 'HYD-03', '--agent', 'maintenance_team', '--no-open')
         run('10', 'inspect', 'HYD-01', '--no-open')
-        with zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')) as z:
-            z.extractall(where)
         put(B.skill_reference('실전반'))
         run('11', 'inspect', 'HYD-01', '--no-open')
     finally:
@@ -278,6 +280,13 @@ def trials(built, out, guide_only=False):
         B5.remove_lab_db(student)
         (student / '.env').unlink(missing_ok=True)
 
+        print('추가 단계 자료(extra/)')
+        found = B.extra_errors(student, B.extra_files('skill'), B.EXTRA_MARKS['skill'], B.LABS['skill']['siblings'])
+        c('받은 ZIP의 extra/가 생성기 그대로이고 extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드)에 새지 않았고 제공 코드가 extra/를 가리키지 않음(extra_errors)',
+          not found and (student / B.EXTRA_FOLDER / D6.OVERDUE_MEMO_FILE).is_file(), found)
+        rules = (student / 'AGENTS.md').read_text(encoding='utf-8').rstrip('\n').split('\n')
+        c('규칙 파일 끝 줄이 extra 줄(project_layout.EXTRA_RULE)', rules[-1] == B.EXTRA_RULE, rules[-1])
+
         print('강사 판')
         shutil.copytree(student, ref, ignore=shutil.ignore_patterns('__pycache__', 'output'))
         for p in B.student_paths(ref):
@@ -318,6 +327,24 @@ def trials(built, out, guide_only=False):
           and t['result']['values'].get('설비') == 'HYD-03' and [s['function']['name'] for s in t['request']['tools']] == ['open_skill'], (code, text[-600:], t and t.get('result')))
         c('정비팀 에이전트 — 정비팀 지시로 돎', '정비팀의 에이전트' in json.dumps(t['steps'][0]['sent'], ensure_ascii=False), '')
 
+        print('제공 코드가 extra/를 읽지 않는지')
+        memo = (ref / B.EXTRA_FOLDER / D6.OVERDUE_MEMO_FILE).read_text(encoding='utf-8')
+        bodies = {}
+        for label in ('그대로', 'extra를 뺀 사본', 'extra 글을 지시에 섞은 사본'):
+            lab = ref if label == '그대로' else out / 'extra-probe' / label / name
+            if lab != ref:
+                shutil.copytree(ref, lab, ignore=shutil.ignore_patterns('__pycache__', 'output', '.lab_connection.json'))
+                if label == 'extra를 뺀 사본':
+                    shutil.rmtree(lab / B.EXTRA_FOLDER)
+                else:
+                    (lab / 'app/features/instructions.md').write_text((lab / 'app/features/instructions.md').read_text(encoding='utf-8') + '\n' + memo, encoding='utf-8')
+            relay.bodies.clear()
+            code, text = B5.run_lab(lab, 'inspect', 'HYD-01', '--no-open')
+            bodies[label] = (code, list(relay.bodies))
+        c('extra/를 뺀 사본에서 같은 점검 일을 맡겨도 LLM에 간 글이 바이트까지 같음(제공 코드는 extra/를 읽지 않는다)',
+          bodies['그대로'][0] == 0 and bodies['그대로'][1] and bodies['extra를 뺀 사본'] == bodies['그대로'], [(k, v[0], len(v[1])) for k, v in bodies.items()])
+        c('대조가 잡는지 — extra 메모의 글을 지시에 섞은 사본은 LLM에 간 글이 달라짐', bodies['extra 글을 지시에 섞은 사본'][1] != bodies['그대로'][1], '')
+
         print('검사가 잡는지')
         bad = ref / 'app/features/skills/inspection-followup/SKILL.md'
         keep = bad.read_text(encoding='utf-8')
@@ -341,7 +368,7 @@ def trials(built, out, guide_only=False):
         B5.remove_lab_db(ref)
 
         print('완성본')
-        archive, log = B.completed(Path(built) / name, out / 'done', 'skill', '통합반', {}, ref)
+        archive, log = B.completed(Path(built) / name, out / 'done', 'skill', '통합반', ref)
         c('완성본 — 지었고 새 폴더에서 키 없이 같은 결과(fresh_check)', archive.is_file() and all(x['같음'] for x in log['fresh']['실행'].values()), log.get('fresh'))
         c('완성본 — 수업 모델을 부르지 않음(답 기록에서만)', log['model_calls'] == 0, log['model_calls'])
         with zipfile.ZipFile(archive) as z:
@@ -351,9 +378,7 @@ def trials(built, out, guide_only=False):
             'app/features/maintenance_team/agent.json')) and not any(n.endswith('/.env') for n in inside), inside[:10])
         print('실전반 완성본')
         practical = out / 'practical' / name
-        shutil.copytree(student, practical, ignore=shutil.ignore_patterns('__pycache__', 'output'))
-        with zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')) as z:
-            z.extractall(practical.parent)
+        shutil.copytree(student, practical, ignore=shutil.ignore_patterns('__pycache__', 'output'))      # 추가 단계 자료는 받은 폴더의 extra/에 이미 있다
         for p in B.student_paths(practical):
             p.unlink()
         for rel, text in B.skill_reference('실전반').items():
@@ -370,9 +395,7 @@ def trials(built, out, guide_only=False):
           and '"지난 날수": 4' in runs[1]['result']['stdout'] and not t['result']['problems'], (t and runs, t and t.get('result')))
         (practical / '.env').unlink(missing_ok=True)
         B5.remove_lab_db(practical)
-        addon = {n.removeprefix(name + '/'): zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')).read(n).decode('utf-8')
-                 for n in zipfile.ZipFile(Path(built) / B.ADDON_DIR / (name + B.ADDON + '.zip')).namelist()}
-        archive, log = B.completed(Path(built) / name, out / 'done', 'skill', '실전반', addon, practical)
+        archive, log = B.completed(Path(built) / name, out / 'done', 'skill', '실전반', practical)
         c('실전반 완성본 — 새 폴더에서 키 없이 같은 결과', archive.is_file() and all(x['같음'] for x in log['fresh']['실행'].values()), log.get('fresh'))
     finally:
         relay.shutdown()
