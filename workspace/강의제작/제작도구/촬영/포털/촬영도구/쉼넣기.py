@@ -64,6 +64,7 @@
 
 만들기가 하는 일
   1. 바꾼 큐 — 옛 말 자리(첫 자막 −0.05초 ~ 끝 자막 +0.15초, 이웃 말은 건드리지 않음)를 비우고, 새 음성을 옛 말 크기에 맞춰(위 「소리 크기」) 놓는다.
+     새 음성 파일 끝에 붙은 딸깍(eleven_v4 — 무음 뒤 파일 끝 0.15초 이하 소리, voice_info)은 지우고 놓는다.
      새 말이 길어 모자란 시간은 맞춘 자리 앞의 말이 모자라면 앞 틈에서, 뒤의 말이 모자라면 뒤 틈에서 화면을 멈춰 만든다(앞은 앞 틈, 뒤는 뒤 틈, 글자는 둘 다).
   2. 쉼 — 단위 사이(새 말 자리 기준)가 「쉼」의 값보다 짧으면 모자란 만큼 넣는다. 이미 긴 사이는 줄이지 않는다.
      넣는 자리는 두 말 사이에서 소리가 조용하고 화면 움직임이 가장 적은 프레임이다(같으면 늦은 쪽 = 조작 결과가 다 뜬 뒤).
@@ -138,6 +139,7 @@ SCENE = 8.0      # 프레임 차이(96×54 회색 평균 절대차)가 이 값 �
 LOUD = ('앞뒤',)  # 「소리맞춤」 값 — 머리말 「소리 크기」
 LOUD_TOL = 0.1    # 맞춘 들리는 크기와 기준의 차가 이 LU 안이면 닿았다(ebur128 요약 눈금 한 칸)
 LOUD_TRIES = 8    # 재는 횟수 한도 — 1-04 모의 38단위가 단순 되풀이(이득 += 남은 차)로 최대 4번, 1-08 48단위가 최대 2번에 닿았다. 그 두 배
+TAIL_MAX, TAIL_GAP = 0.15, 0.4   # 새 음성 끝 딸깍(voice_info): 파일 끝에 닿은 이 초 이하 소리가 이 초 이상 무음 뒤에 있으면 지운다 — 1-04 실측 딸깍 10~130 ms · 앞 무음 0.57~0.96초
 LOUD_SLOPE = 0.1  # 이득 1 dB에 들리는 크기가 0.1 LU도 오르지 않으면 최고점 누르기가 이득을 거의 다 먹는다 — 더 올려도 닿지 않고 소리만 뭉개진다
 CORNERS = ('왼쪽 위', '오른쪽 위', '왼쪽 아래', '오른쪽 아래')
 STYLE = ('자리', '여백', '바탕', '글자색', '크기', '굵게', '안쪽', '투명도', '둥글기')   # 글상자 「꼴」의 칸 — 주면 다 적는다(좌표 자리는 여백을 쓰지 않는다)
@@ -453,7 +455,19 @@ def voice_info(path, sr, uid):
     if not len(d) or d.max() < 30:
         fail(f'단위 {uid}: 새 음성 {path}에 소리가 없다')
     thr = speech_thr(d) - 5
-    act = np.where(d > thr)[0]; on, off = act[0] / 100, (act[-1] + 1) / 100
+    act = np.where(d > thr)[0]
+    # 끝 딸깍: ElevenLabs eleven_v4(글자 시각과 함께 산 음성)는 말을 마치고 0.5~1초 쉰 뒤 파일 맨 끝 10~130 ms에 다음 소리의 머리 같은 딸깍을 남길 때가 있다
+    # (1-04 음성 112개 가운데 25개, 최고 −14 dBFS — 받아쓰기가 「자,」로 들었다). 말로 두면 결과에 그 소리가 들리고 말 끝이 파일 끝으로 밀린다.
+    # 진짜 말은 뒤에 무음이 붙어 파일 끝에 닿지 않으므로, 파일 끝에 닿은 TAIL_MAX 이하 소리가 TAIL_GAP 이상 무음 뒤에 있을 때만 지운다.
+    if len(act) and act[-1] >= len(d) - 3:
+        k = act[-1]
+        while k > 0 and d[k - 1] > thr:
+            k -= 1
+        before = act[act < k]
+        if act[-1] - k + 1 <= TAIL_MAX * 100 and len(before) and k - before[-1] - 1 >= TAIL_GAP * 100:
+            x = x.copy(); x[k * (sr // 100):] = 0; act = before
+            print(f'단위 {uid}: 새 음성 끝 딸깍 {len(x) / sr - k / 100:.2f}초를 지움({k / 100:.2f}초부터, 앞 무음 {(k - before[-1] - 1) / 100:.2f}초)')
+    on, off = act[0] / 100, (act[-1] + 1) / 100
     sil, runs, k = d <= thr, [], act[0]
     while k <= act[-1]:
         if sil[k]:
@@ -1313,6 +1327,18 @@ def selftest():
         got = (np.frombuffer(o, np.uint8).reshape(-1, 256)[:, 0] // 10).tolist()
         assert got == [0, 1, 4, 5, 6, 6, 6, 7, 8, 9, 10, 11], f'loop 의미가 바뀌었다: {got} — LOOP_SHIFT를 고친다'
         ok.append('loop 의미')
+        tsr = 44100; tv = np.zeros(int(2.0 * tsr), np.float32); tq = np.arange(len(tv)) / tsr
+        tv[(tq >= 0.1) & (tq < 1.0)] = (6000 * np.sin(2 * np.pi * 220 * tq))[(tq >= 0.1) & (tq < 1.0)]
+        for name, (b0, b1), talk_end, want, gone in (('끝 딸깍', (1.92, 2.0), 1.0, 1.0, True), ('끝에 닿은 긴 말', (1.70, 2.0), 1.0, 2.0, False),
+                                                     ('짧은 무음 뒤 끝 소리', (1.92, 2.0), 1.7, 2.0, False)):
+            tw = tv.copy(); tw[(tq >= 1.0) & (tq < talk_end)] = (6000 * np.sin(2 * np.pi * 220 * tq))[(tq >= 1.0) & (tq < talk_end)]
+            tw[(tq >= b0) & (tq < b1)] = (6000 * np.sin(2 * np.pi * 330 * tq))[(tq >= b0) & (tq < b1)]
+            tp = tmp / f'꼬리_{len(ok)}_{b0}.wav'
+            subprocess.run([ff, '-v', 'error', '-y', '-f', 's16le', '-ar', str(tsr), '-ac', '1', '-i', '-', str(tp)], input=tw.astype(np.int16).tobytes(), check=True)
+            vx, _, off, _ = voice_info(tp, tsr, name)
+            assert abs(off - want) <= 0.02, f'끝 딸깍 시험 {name}: 말 끝 {off:.2f}초, 기대 {want}초'
+            assert (np.abs(vx[int(1.93 * tsr):]).max() < 1) == gone, f'끝 딸깍 시험 {name}: 파일 끝 소리를 지운 여부가 {not gone}이다'
+        ok.append('끝 딸깍: 0.92초 무음 뒤 파일 끝 0.08초 소리는 지우고, 끝에 닿은 0.3초 말 · 0.22초 무음 뒤 0.08초 소리는 둔다')
         SR, N = 44100, 30 * 20
         frames = np.zeros((N, 72, 128), np.uint8)
         for i in range(N):   # 짝수 초는 프레임마다 밝기가 바뀌고(움직임), 홀수 초는 멈춰 있다
