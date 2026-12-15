@@ -18,7 +18,7 @@
   --마른      아무것도 쓰지 않고 할 일과 검사 결과만 보인다
   --연습자리  연습 폴더 자리(기본 동기화.py PRACTICE)를 바꾸고 작업 폴더 자리 검사를 건너뛴다 — 자가시험이 저장소 밖 임시 자리에서 돌 때만 쓴다(부탁시험.mjs --자가시험)
 하는 일: 기록 줄을 지점의 task_complete까지 옮기며 대화 id를 새 id(uuid7)로, 원래 폴더 경로를 시험 폴더 경로로 바꾼다. 경로는 글 안에 나오는 꼴(\\ 하나 · \\ 둘 · /, file:///와 그 안에서 마디마다 퍼센트 인코딩한 꼴(한글 폴더
-  이름 — Codex 명령 기록의 cwd 「file:///D:/HYD-Practice/2026-12-08_%ED%86%B5…」), 마크다운 링크의 /D:/…) 그대로 구분자와 드라이브 글자의 대소문자를 지켜 바꾼다(값과 키 모두). 바꿀 것이 없는 줄은 글자 그대로 둔다(다시 써도 바이트가 같은 꼴이다 — 압축 JSON, 한글 그대로).
+  이름 — Codex 명령 기록의 cwd 「file:///D:/HYD-Practice/2026-12-08_%ED%86%B5…」, 답의 마크다운 링크 「(D:/HYD-Practice/2026-12-15_%ED%86%B5…)」), 마크다운 링크의 /D:/…) 그대로 구분자와 드라이브 글자의 대소문자를 지켜 바꾼다(값과 키 모두). 바꿀 것이 없는 줄은 글자 그대로 둔다(다시 써도 바이트가 같은 꼴이다 — 압축 JSON, 한글 그대로).
   새 기록은 <계정>/sessions/<오늘>/rollout-<지금>-<새 id>.jsonl이고, <시험 이름>/대화복사.json = {id, 계정, 기록, 원래, 원래계정, 지점, 답수, 폴더, 랩, 덮기, 앞, 만든때, 답}.
 멈추는 때(파일 · 줄을 댄다): 대화를 못 찾거나 여럿 · 첫 줄이 session_meta가 아님 · 지점이 범위 밖 · 시험 계정이 무료이거나 요금제를 모름 · 시험 이름 폴더가 있거나 자리가 틀림 ·
   시험 폴더 경로에 새로 드는 마디(원래 대화의 폴더에 없는 마디 — 시험 이름 같은)가 r · n · t · b · f · v · u · x · 0으로 시작함(Codex가 경로를 \\ 하나로 적으면 「\\r」 같은 꼴이 글자 이스케이프로 읽혀 파일을 못 찾았다 —
@@ -108,12 +108,13 @@ def path_pattern(drive, segs):
 
 
 def encoded_pattern(drive, segs):
-    # file:/// 안의 경로는 마디마다 퍼센트 인코딩된다(한글 마디 — 연습 폴더 자리의 작업 폴더 이름). 구분자는 / 하나, 16진 글자는 대소문자 무시
-    return re.compile(r'(?<=file:///)(?P<d>' + re.escape(drive) + r'):/' + '/'.join(re.escape(quote(s, safe='')) for s in segs) + r'(?![\w\-%]|\.\w)', re.IGNORECASE)
+    # 퍼센트 인코딩된 경로 — file:/// 안과 답의 마크다운 링크 (D:/…)에서 마디마다 인코딩된다(한글 마디 — 연습 폴더 자리의 작업 폴더 이름).
+    # 구분자는 / 하나, 16진 글자는 대소문자 무시. 앞이 글자 · %이면 다른 경로의 한가운데라 바꾸지 않는다
+    return re.compile(r'(?<![\w%])(?P<d>' + re.escape(drive) + r'):/' + '/'.join(re.escape(quote(s, safe='')) for s in segs) + r'(?![\w\-%]|\.\w)', re.IGNORECASE)
 
 
 def make_replacer(src, dst):
-    """[(바꿀 패턴, 바꿀 함수) …] — 그대로 쓴 꼴과 file:/// 안의 퍼센트 인코딩 꼴."""
+    """[(바꿀 패턴, 바꿀 함수) …] — 그대로 쓴 꼴과 퍼센트 인코딩 꼴(file:/// 안 · 마크다운 링크)."""
     sd, ss = parts_of(src)
     dd, ds = parts_of(dst)
 
@@ -408,7 +409,7 @@ def selftest():
                 {'type': 'event_msg', 'payload': {'type': 'task_started'}},
                 ask('# AGENTS.md instructions for ' + w), ask('첫 부탁'),
                 {'type': 'turn_context', 'payload': {'cwd': w, 'note': 'mkdir:"' + w.replace('\\', '\\\\') + '"', 'link': '[x](/' + s + '/app/x.csv)', 'uri': 'file:///' + s,
-                                                  'uri_enc': 'file:///' + s[:3] + quote(s[3:])}},
+                                                  'uri_enc': 'file:///' + s[:3] + quote(s[3:]), 'link_enc': '[x](' + s[:3] + quote(s[3:]) + '/app/x.csv)'}},
                 {'type': 'event_msg', 'payload': {'type': 'item_completed', 'thread_id': old, 'changes': {w + '\\app\\x.csv': {'type': 'update'}}}},
                 {'type': 'event_msg', 'payload': {'type': 'task_complete', 'last_agent_message': '첫 답'}},
                 ask('둘째 부탁'),
@@ -438,6 +439,7 @@ def selftest():
         check(got[4]['payload']['uri'] == 'file:///' + tw.replace('\\', '/'), 'file:/// 꼴')
         tu = tw.replace('\\', '/')
         check('%' in quote(tu[3:]) and got[4]['payload']['uri_enc'] == 'file:///' + tu[:3] + quote(tu[3:]), 'file:/// 안의 퍼센트 인코딩 꼴(한글 마디)')
+        check(got[4]['payload']['link_enc'] == '[x](' + tu[:3] + quote(tu[3:]) + '/app/x.csv)', '마크다운 (D:/…) 안의 퍼센트 인코딩 꼴(한글 마디)')
         check(got[5]['payload']['thread_id'] == P['new_id'], '다른 줄의 id')
         check(list(got[5]['payload']['changes']) == [tw + '\\app\\x.csv'], '키로 쓴 경로(고친 파일 목록)')
         check(got[8]['payload']['last_agent_message'] == '둘째 답 — ' + tw + '\\app', '답 글 속 경로')
