@@ -22,7 +22,7 @@ CSS = '''
   --accent:#4f46e5;--accent-soft:#eef0ff;--ok:#047857;--ok-soft:#eaf8f1;--bad:#be123c;--bad-soft:#fdeef1;--warn:#b45309;--warn-soft:#fff5e6;
   --radius:16px;--radius-s:10px;--shadow:0 1px 2px rgba(17,24,39,.04),0 6px 22px rgba(17,24,39,.05);
   --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-  --mono:"JetBrains Mono","D2Coding",Consolas,"SFMono-Regular",monospace;
+  --mono:"JetBrains Mono","D2Coding",Consolas,"SFMono-Regular","Malgun Gothic","Apple SD Gothic Neo",monospace;
 }
 *{box-sizing:border-box}
 html{background:var(--bg)}

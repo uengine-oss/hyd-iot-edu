@@ -51,7 +51,7 @@ SHOWN = {
     ('cause', 'tools'): tool_list(2),
     ('cause', 'all'): alarms((1, 2, 3), 2, 10, END),
     ('cause', 'without'): head(1, '1', 10).replace('도구 1개', f'도구 1개(뺀 도구 {VALUE_TOOL})') + '\n…\n' + AGAIN,
-    ('cause', 'asset'): head(f'HYD-01@{AT}', 2, 10, '직접 준 설비 · 시각') + '\n…\n' + AGAIN,
+    ('cause', 'asset'): head(f'HYD-01@{AT}', 2, 10, '직접 고른 설비 · 시각') + '\n…\n' + AGAIN,
     ('cause', 'add-unit'): ('새 설비 자료를 더했습니다 — 경보 1줄(data/alarms.csv) · 계측값 기록 363줄(data/timeseries/values.csv) · 그래프 노드 40개 · 관계 68개(data/model/graph.json)\n'
                             '랩 DB 준비 완료\n…\n그래프를 랩 DB에 올렸습니다 — data/model/graph.json의 노드 288개 · 관계 423개'),
     ('cause', 'alarm6'): head(6, 2, 10) + '\n…\n' + AGAIN,

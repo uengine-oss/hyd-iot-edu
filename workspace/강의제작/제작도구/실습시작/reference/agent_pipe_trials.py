@@ -363,8 +363,8 @@ def trials(out, relay):
     after = lambda head: next((lines[i + 1].strip() for i, x in enumerate(lines[:-1]) if x.strip() == head), '')
     c('터미널: 도구 한 번이 두 줄(도구 — 넣은 값, 그 아래 → 돌려받은 것), 넣은 값이 없으면 줄표 없이', after('걸음 1 · lookup_stock — bolt').startswith('→ item=bolt · count=12')
       and after('걸음 2 · delete_everything').startswith('→ [실행하지 않음]') and after('걸음 3 · explode — 시험').startswith('→ [도구 오류]'), text)
-    c('터미널: 끝 줄과 횟수 · 시간 · 토큰 줄을 나눔, 결과 화면과 실행 기록 자리를 한 줄씩', '  끝 — 모델이 도구 요청 없이 답해 끝났습니다(걸음 5).' in lines
-      and any(x.strip().startswith('모델 5번 · 도구 5번 · ') for x in lines) and any(x.startswith('결과 화면: output/result.html') for x in lines)
+    c('터미널: 끝 줄과 횟수 · 시간 · 토큰 줄을 나눔, 결과 화면과 실행 기록 자리를 한 줄씩', '  끝 — LLM이 도구 요청 없이 답해 끝났습니다(걸음 5).' in lines
+      and any(x.strip().startswith('LLM 5번 · 도구 5번 · ') for x in lines) and any(x.startswith('결과 화면: output/result.html') for x in lines)
       and '실행 기록: output/trace/' in lines, text)
     page = (lab / 'output/result.html').read_text(encoding='utf-8') if (lab / 'output/result.html').is_file() else ''
     c('결과 화면 실행 기록: 둘째 걸음부터는 바로 위 걸음의 도구 요청 · 결과를 다시 늘어놓지 않음, tool_call_id 줄 없음',
@@ -479,13 +479,13 @@ def trials(out, relay):
     c('make_result가 도구 결과를 근거에 그대로 옮김', res.get('values', {}).get('근거') == [{'item': 'nut', 'count': 0, 'warehouse': 'west', 'note': '<b>x</b>'}], res)
     c('정해 둔 형식에서 빠진 것을 알림(터미널 · 기록)', res.get('problems') == ['「확인하지 못한 것」이 없습니다.'] and '[결과 형식] 「확인하지 못한 것」이 없습니다.' in text, (res, text))
     rpage = (rlab / 'output/result.html').read_text(encoding='utf-8') if (rlab / 'output/result.html').is_file() else ''
-    c('결과 화면: 결과의 형식이 있으면 이름마다 결과와 답안지 한 표, 모델의 답 그대로는 접음(결론 표를 따로 두지 않음), 빠진 것 알림은 줄바꿈되는 글',
-      '<th>담은 것</th>' in rpage and '<summary>모델의 마지막 답 그대로</summary>' in rpage and '에이전트의 결론' not in rpage
+    c('결과 화면: 결과의 형식이 있으면 이름마다 결과와 답안지 한 표, LLM의 답 그대로는 접음(결론 표를 따로 두지 않음), 빠진 것 알림은 줄바꿈되는 글',
+      '<th>담은 것</th>' in rpage and '<summary>LLM의 마지막 답 그대로</summary>' in rpage and '에이전트의 결론' not in rpage
       and '<p class="problem">「확인하지 못한 것」이 없습니다.</p>' in rpage and '결과 형식 알림이 있어요' in rpage, '')
 
     print('10. 중계 오류 가르기')
-    cases = [('401', '키(LLM_API_KEY)가 받은 키와 다르거나', 1), ('model', '모델 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다', 1),
-             ('invalid_model', '모델 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다', 1), ('budget', '사용 한도(예산)를 다 썼습니다', 1),
+    cases = [('401', '키(LLM_API_KEY)가 받은 키와 다르거나', 1), ('model', 'LLM 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다', 1),
+             ('invalid_model', 'LLM 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다', 1), ('budget', '사용 한도(예산)를 다 썼습니다', 1),
              ('429', '요청이 많아', 1), ('503', '콜드스타트', 1), ('garbage', '알아볼 수 없는 답', 1), ('noid', '번호(id)나 도구 이름이 없습니다', 1),
              ('drop', '두 번 보냈지만 중계에 닿지 못했습니다', 2)]
     for mode, needle, sends in cases:

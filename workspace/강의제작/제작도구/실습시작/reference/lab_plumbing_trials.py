@@ -319,7 +319,7 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
     check('로그인 서버 도구는 녹화 때의 결과로, 스킬 프로그램은 실제로 돈다', [(r['tool'], bool(r.get('replayed'))) for r in runs]
           == [('read_sheet', True), ('run_skill_script', False)], runs)
     page = (keyless / 'output/result.html').read_text(encoding='utf-8') if (keyless / 'output/result.html').is_file() else ''
-    check('결과 화면 · 터미널에 「녹화 때의 도구 결과」가 보인다', '녹화 때의 도구 결과' in page and '녹화 때의 도구 결과' in text)
+    check('결과 화면 · 터미널에 「영상 속 도구 결과」가 보인다', '영상 속 도구 결과' in page and '영상 속 도구 결과' in text)
     code, text = run(keyless, 'chat', '다른 말')
     check('키 없이 기록에 없는 말이면 멈추고 다시 볼 수 있는 대화 명령을 알린다', code == 1 and want in text, text[-600:])
     code, text = run(keyless, 'chat')

@@ -67,7 +67,7 @@ REQUEST_EXPECTED_EVAL_HEAD = (REQUEST_EXPECTED_BLANK.rstrip('\n') + '. 채점(py
                               '한 과제의 줄은 같은 글을 적는다. 쉼표가 든 값은 큰따옴표로 감싼다\n')
 REVIEWER_FOLDER = 'reviewer'
 REVIEWER_INSTRUCTIONS_BLANK = '<!-- 검토자 에이전트에게 매번 함께 건네는 지시 -->\n'
-REVIEWER_SETTINGS = '{"_": "검토자 에이전트 설정 — max_turns = 한 일에서 모델을 부르는 횟수의 한도(걸음 한도)", "max_turns": 8}\n'
+REVIEWER_SETTINGS = '{"_": "검토자 에이전트 설정 — max_turns = 한 일에서 LLM을 부르는 횟수의 한도(걸음 한도)", "max_turns": 8}\n'
 
 # ───────────── 실전반 덧붙임 — 정비 표준 작업 표 ─────────────
 STANDARD_WORK_FILE = 'notes/standard_work.csv'

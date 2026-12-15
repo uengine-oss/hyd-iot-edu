@@ -323,7 +323,7 @@ def _quiz(c, built, out, lab, notion, web, relay, site):
     replayed = [r for r in runs(t) if r.get('replayed')]
     c('[Q11] 키 · 로그인 없이 같은 대화 — 노션 도구와 날짜 프로그램은 녹화 때의 결과로, 노션 · LLM에 닿지 않고 같은 답', code == 0
       and t and t['request']['answers'] == 'kept' and {r['tool'] for r in replayed} >= {'notion-search', 'notion-fetch', 'notion-create-pages', 'run_skill_script'}
-      and web.mcp_calls() == calls and relay.count == relayed and t['final_answer'] == final_y and '실행할까요' not in text and '녹화 때의 도구 결과' in text, (code, text[-900:]))
+      and web.mcp_calls() == calls and relay.count == relayed and t['final_answer'] == final_y and '실행할까요' not in text and '영상 속 도구 결과' in text, (code, text[-900:]))
 
     # ── 학생이 고를 법한 다른 판 ──
     alt = copy_lab(ref, out / 'q-alt' / name)

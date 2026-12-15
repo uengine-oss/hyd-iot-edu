@@ -217,15 +217,15 @@ NOTION_URL = 'https://mcp.notion.com/mcp'
 GOOGLE_SERVERS = {'gsheets': 'https://sheetsmcp.googleapis.com/mcp/v1', 'gdrive': 'https://drivemcp.googleapis.com/mcp/v1',
                   'gdocs': 'https://docsmcp.googleapis.com/mcp/v1'}
 GMAIL_URL = 'https://gmailmcp.googleapis.com/mcp/v1'
-QUIZ_INSTRUCTIONS_BLANK = '<!-- 퀴즈 에이전트가 매번 받는 지시를 적는 곳 — 이 주석 줄은 모델에게 보내지 않는다 -->\n'
+QUIZ_INSTRUCTIONS_BLANK = '<!-- 퀴즈 에이전트가 매번 받는 지시를 적는 곳 — 이 주석 줄은 LLM에게 보내지 않는다 -->\n'
 QUIZ_SETTINGS = json.dumps({
-    '_': '퀴즈 에이전트 설정 — max_turns = 말 하나마다 모델을 부르는 횟수의 한도, mcp_servers = 잇는 서버(꼴은 app/utils/mcp_client.py 맨 위 설명). '
+    '_': '퀴즈 에이전트 설정 — max_turns = 말 하나마다 LLM을 부르는 횟수의 한도, mcp_servers = 잇는 서버(꼴은 app/utils/mcp_client.py 맨 위 설명). '
          'enabled_tools(허용 목록)에 넣은 도구만 에이전트의 도구 목록에 든다',
     'max_turns': 16,
     'mcp_servers': {'notion': {'url': NOTION_URL, 'auth': 'notion', 'enabled_tools': []}}}, ensure_ascii=False, indent=2) + '\n'
 # 보고서 에이전트 — 흐름은 지시를 쓰는 단계 없이 서버 잇기 · 먼저 맡기기 · 명세 · 스킬로 간다. 그래서 하는 일만 적은 짧은 지시를 미리 준다(판단 · 기준은 적지 않는다 —
 # 고쳐 준 말 · 명세 · 스킬이 학생 몫이다).
-REPORT_INSTRUCTIONS = ('<!-- 보고서 에이전트가 매번 받는 지시 — 이 주석 줄은 모델에게 보내지 않는다 -->\n'
+REPORT_INSTRUCTIONS = ('<!-- 보고서 에이전트가 매번 받는 지시 — 이 주석 줄은 LLM에게 보내지 않는다 -->\n'
                        '나를 대신해 내 구글(시트 · 드라이브 · 독스)과 노션의 업무 자료를 읽고, 내가 맡긴 업무 문서를 쓰는 보고서 에이전트다.\n')
 REPORT_SETTINGS = json.dumps({
     '_': '보고서 에이전트 설정 — mcp_servers = 잇는 서버(꼴은 app/utils/mcp_client.py 맨 위 설명). auth가 google인 서버는 구글 로그인 하나로 함께 닿는다. '

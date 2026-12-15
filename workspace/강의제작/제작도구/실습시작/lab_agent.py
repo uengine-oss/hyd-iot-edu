@@ -7,7 +7,7 @@
     sys.exit(lab_agent.main(more={'load': ('그래프를 랩 DB에 올린다', load)}))   # more = 그 랩에만 있는 명령
 
 명령
-    python run.py tools                         모델에게 보내는 도구 목록을 그대로 띄운다(output/tools.json에도 쓴다, 모델은 부르지 않는다)
+    python run.py tools                         LLM에게 보내는 도구 목록을 그대로 띄운다(output/tools.json에도 쓴다, LLM은 부르지 않는다)
     python run.py agent 1                       경보 1을 에이전트에게 맡긴다(번호 여럿은 띄어 쓴다: agent 1 3)
     python run.py agent all                     data/alarms.csv의 경보를 모두 차례로 맡긴다
     python run.py agent 1 --without <도구 이름>  그 도구를 목록에서 뺀 채 돌린다(여럿이면 --without을 거듭 쓴다).
@@ -74,7 +74,7 @@
       걸음에서는 짐작해 이어 가지 않고, 답이 기록된 명령을 알리며 그 걸음에서 멈춘다(stopped.reason no_record, 종료 코드 1). 답 기록은 늘리지 않는다.
       따로 받는 완성본이 이 길로 키 없이 돈다(완성본에 답 기록이 실려 있다).
     - 다만 기록해 두는 도구(로그인한 계정의 자료를 읽는 서버처럼, 다른 PC에서는 같은 결과가 나올 수 없는 도구 — 확장의 recorded_tools)는 돌리지 않고
-      도구 결과 기록(output/tool_results/)에서 그때 돌려준 결과를 꺼내 쓴다. 실행 기록 · 터미널 · 결과 화면에 「녹화 때의 도구 결과」로 보인다.
+      도구 결과 기록(output/tool_results/)에서 그때 돌려준 결과를 꺼내 쓴다. 실행 기록 · 터미널 · 결과 화면에 「영상 속 도구 결과」로 보인다.
       그 기록이 없으면 그 걸음에서 멈춘다(no_record).
     - 답 기록이 하나도 없으면 키를 넣는 법을 알리고 멈춘다(종료 코드 2).
 
@@ -143,7 +143,7 @@ MAX_TURNS_LIMIT = 50         # agent.json의 max_turns가 넘을 수 없는 수 
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,63}')
 SECTION_ARGS = ('Args:', '인자:')
 SECTION_HEADS = SECTION_ARGS + ('Returns:', 'Raises:', 'Yields:', 'Examples:', 'Example:', 'Note:', '돌려줌:', '예:')   # 설명은 이 절 제목 앞까지
-STATUS_TAG = {'blocked': '모델 밖에서 막힌 요청 — 목록에 없는 도구', 'bad_arguments': '넣은 값 오류', 'error': '도구 오류'}
+STATUS_TAG = {'blocked': '실행하지 않은 요청 — 목록에 없는 도구', 'bad_arguments': '넣은 값 오류', 'error': '도구 오류'}
 RESPONSES = 'output/model_responses'   # 답 기록 자리(머리 설명 「쓰는 파일」 · 「키가 없을 때」)
 TOOL_RESULTS = 'output/tool_results'   # 기록해 두는 도구의 결과 자리(같은 두 절)
 RUNNING = None               # 지금 도는 실행의 실행 기록 — 확장이 이번 실행에서 앞서 돌려준 도구 결과를 읽을 때 쓴다(스킬 프로그램에 그대로 넘기기)
@@ -284,7 +284,7 @@ def _read_doc(fn):
     name = fn.__name__
     lines, line0 = _docstring(fn)
     if not lines or not any(x.strip() for x in lines):
-        raise ToolFileError(fn.__code__.co_firstlineno, name, '함수 바로 아래에 설명 글(docstring)이 없습니다 — Args: 앞의 그 글이 모델이 읽는 도구 설명입니다')
+        raise ToolFileError(fn.__code__.co_firstlineno, name, '함수 바로 아래에 설명 글(docstring)이 없습니다 — Args: 앞의 그 글이 LLM이 읽는 도구 설명입니다')
     while not lines[0].strip():
         lines, line0 = lines[1:], line0 + 1
     paragraphs = [[]]
@@ -356,7 +356,7 @@ def describe(fn):
     """학생 함수 하나 → 모델이 받는 도구 설명(OpenAI 도구 꼴)."""
     name, line = fn.__name__, fn.__code__.co_firstlineno
     if not NAME_RE.fullmatch(name):
-        raise ToolFileError(line, name, '도구 이름은 영문 · 숫자 · _만, 64자까지 씁니다(모델 서버가 다른 글자를 받지 않는다)')
+        raise ToolFileError(line, name, '도구 이름은 영문 · 숫자 · _만, 64자까지 씁니다(LLM 서버가 다른 글자를 받지 않는다)')
     description, docs, doc_line = _read_doc(fn)
     try:
         hints = typing.get_type_hints(fn)
@@ -531,7 +531,7 @@ def load_settings():
     value = read_settings()
     turns = value.get('max_turns')
     if turns is None:
-        raise Stop(f'{FILES["settings"]}의 max_turns(걸음 한도 — 한 일에서 모델을 부르는 횟수의 한도)가 아직 비어 있습니다.')
+        raise Stop(f'{FILES["settings"]}의 max_turns(걸음 한도 — 한 일에서 LLM을 부르는 횟수의 한도)가 아직 비어 있습니다.')
     if not isinstance(turns, int) or isinstance(turns, bool) or not 1 <= turns <= MAX_TURNS_LIMIT:
         raise Stop(f'{FILES["settings"]}의 max_turns는 1부터 {MAX_TURNS_LIMIT}까지의 정수여야 합니다(지금 {turns!r}).')
     return turns
@@ -612,7 +612,7 @@ def relay_reason(status, body):
         return '이 키의 사용 한도(예산)를 다 썼습니다. 키를 준 강사만 한도를 풀 수 있으니 강사에게 알립니다'
     if 'key_model_access_denied' in low or 'model' in low and any(w in low for w in (
             'not allowed', 'not available', 'invalid model', 'not found', 'does not exist', 'no access')):
-        return '.env의 모델 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다. .env.example에 적힌 모델 이름과 같게 고칩니다'
+        return '.env의 LLM 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다. .env.example에 적힌 LLM 이름과 같게 고칩니다'
     if status == 401 and 'litellm.authenticationerror' in low:
         return '내 키는 받았지만 중계 쪽 설정이 맞지 않습니다. 내 .env 문제가 아니니 강사에게 알립니다'
     if status in (401, 403):
@@ -760,7 +760,7 @@ def keep_tool_results(step, conf, kept):
 def replay_tool(call, step):
     """키 없이 다시 보일 때, 기록해 두는 도구 하나의 결과를 도구 결과 기록에서 꺼낸다 → (실행 기록 한 줄, 모델에게 돌려줄 글). 없으면 그 걸음에서 멈춘다."""
     name, p = call['function']['name'], ROOT / TOOL_RESULTS / f'{step["request_key"]}.json'
-    missing = (f'걸음 {step["step"]}에서 {name} 도구가 녹화 때 돌려준 결과가 도구 결과 기록({TOOL_RESULTS}/{p.name})에 없어 멈춥니다 — '
+    missing = (f'걸음 {step["step"]}에서 {name} 도구가 영상에서 돌려준 결과가 도구 결과 기록({TOOL_RESULTS}/{p.name})에 없어 멈춥니다 — '
                '이 도구는 다른 PC에서 같은 결과가 나오지 않아 기록에서만 꺼내 보입니다. 키가 있는 PC에서 그 명령을 다시 돌려 기록을 남깁니다.')
     if not p.is_file():
         raise Stop(missing, reason='no_record')
@@ -862,9 +862,9 @@ def run_agent(alarm, setup, conf):
     messages = [{'role': 'system', 'content': setup['instructions']}, {'role': 'user', 'content': alarm_message(alarm)}]
     if run_turn(trace, messages, setup, conf, {'sent': 0}):
         trace['final_answer'] = trace['steps'][-1]['received']['text'] or ''
-        return finish(trace, 'answered', f'모델이 도구 요청 없이 답해 끝났습니다(걸음 {len(trace["steps"])}).')
+        return finish(trace, 'answered', f'LLM이 도구 요청 없이 답해 끝났습니다(걸음 {len(trace["steps"])}).')
     return finish(trace, 'max_turns', f'걸음 한도 {setup["max_turns"]}에 닿아 멈췄습니다 — 마지막 걸음에서 요청한 도구는 실행했지만 '
-                                      '그 결과를 모델에게 다시 보내지 않아 마지막 답이 없습니다. ' + more_turns())
+                                      '그 결과를 LLM에게 다시 보내지 않아 마지막 답이 없습니다. ' + more_turns())
 
 
 def run_turn(trace, messages, setup, conf, state):
@@ -897,7 +897,7 @@ def run_turn(trace, messages, setup, conf, state):
                           'reasoning': (usage.get('completion_tokens_details') or {}).get('reasoning_tokens')}   # 출력 가운데 생각한 몫
         step['model_seconds'] = seconds
         if step['received']['finish_reason'] == 'length':   # 길이 한도에서 잘린 답 — 쓰지 않고 중계 오류처럼 멈춘다(종료 코드 1)
-            stop = Stop(f'모델의 답이 한 번의 답 길이 한도({MAX_TOKENS:,}토큰 — 생각하는 몫까지 센다)에 닿아 잘렸습니다. '
+            stop = Stop(f'LLM의 답이 한 번의 답 길이 한도({MAX_TOKENS:,}토큰 — 생각하는 몫까지 센다)에 닿아 잘렸습니다. '
                         '잘린 답과 도구 요청은 쓰지 않고 멈춥니다 — 강사에게 알립니다.')
             stop.trace = finish(trace, 'truncated', stop.message)
             raise stop
@@ -981,7 +981,7 @@ def brief(value, size=200):
     """도구가 돌려준 값을 터미널 두 줄 안쪽으로: 목록 · 표는 개수로, 객체는 이름=값으로(따옴표 · 괄호 없이) — 한 값짜리를 먼저, 목록 · 객체는
     개수로 뒤에 둔다(견준 결과 같은 짧은 값이 긴 값 뒤에 묻히지 않게). 다 보는 자리는 결과 화면이다."""
     if isinstance(value, list):
-        return f'{len(value)}개' + (f' — 첫째 {short(value[0], size - 12)}' if value else '')
+        return f'{len(value)}개' + (f' — 첫 번째 {short(value[0], size - 12)}' if value else '')
     if not isinstance(value, dict):
         return short(value, size)
     single = [f'{k}={short(v, 40)}' for k, v in value.items() if not isinstance(v, (list, dict))]
@@ -999,7 +999,7 @@ def show_step(step_no, record):
     args, value = record['arguments'], record['result']
     shown = short(' · '.join(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in args.values()) if isinstance(args, dict) else args, 90)
     say(f'  걸음 {step_no} · {record["tool"]}' + (f' — {shown}' if shown else ''))
-    say('      → ' + ('녹화 때의 도구 결과 · ' if record.get('replayed') else '')
+    say('      → ' + ('영상 속 도구 결과 · ' if record.get('replayed') else '')
         + (short(value, 110) if record['status'] != 'ok' else brief(value)))   # 막힘 · 오류는 돌려준 글이 [실행하지 않음] · [도구 오류]로 시작한다
 
 
@@ -1024,7 +1024,7 @@ def answer_lines(text):
 def show_end(trace):
     t = trace['totals']
     say(f'  끝 — {trace["stopped"]["text"]}')
-    say(f'      모델 {t["model_calls"]}번 · 도구 {t["tool_runs"]}번 · {t["seconds"]}초 · {tokens_text(t)}')
+    say(f'      LLM {t["model_calls"]}번 · 도구 {t["tool_runs"]}번 · {t["seconds"]}초 · {tokens_text(t)}')
     lines = answer_lines(trace['final_answer'] or '')
     for x in lines[:3]:
         say('  │ ' + short(x, 110))
@@ -1120,7 +1120,7 @@ def prepare(without):
             name = spec['function']['name']
             if name in functions:
                 where_from = origins.get(name) or FILES['tools']
-                raise Stop(f'도구 이름 {name}{josa(name, "이가")} 두 곳({where_from} · {origin})에 있습니다 — 모델이 어느 것을 부르는지 가를 수 없어 멈춥니다.')
+                raise Stop(f'도구 이름 {name}{josa(name, "이가")} 두 곳({where_from} · {origin})에 있습니다 — LLM이 어느 것을 부르는지 가를 수 없어 멈춥니다.')
             functions[name], origins[name] = fn, origin
             specs.append(spec)
     unknown = [w for w in without if w not in functions]
@@ -1199,7 +1199,7 @@ def pick_alarms(args):
             raise Stop(f'--at {args.at}: {FILES["alarms"]}의 시각({sample})과 꼴이 다릅니다 — 끝의 시간대(+09:00 같은)를 경보 파일의 시각과 같게 씁니다.')
         ident = f'{args.asset}@{args.at}'
         return [{'id': ident, 'fields': {COLUMNS['id']: ident, COLUMNS['asset']: args.asset, COLUMNS['time']: args.at},
-                 'source': '직접 준 설비 · 시각', 'run_name': 'at-' + safe(ident) + ('--without-' + '-'.join(sorted(args.without)) if args.without else '')}]
+                 'source': '직접 고른 설비 · 시각', 'run_name': 'at-' + safe(ident) + ('--without-' + '-'.join(sorted(args.without)) if args.without else '')}]
     if not args.targets:
         raise Stop('맡길 경보를 줍니다: agent <번호> · agent all · agent --asset <설비> --at <시각>.')
     _, alarms = load_alarms()
@@ -1254,7 +1254,7 @@ def begin(args):
         conf['LLM_MODEL'], conf['answers'] = ' · '.join(models), 'kept'
         who = 'LLM의 답 기록'
         say(f'키가 없어 LLM에 보내지 않고, 이 폴더의 답 기록({RESPONSES}/ — {len(kept)}개)에서 같은 요청의 답을 꺼내 다시 보입니다. 도구는 실제로 돌립니다'
-            + ('(' + ' · '.join(sorted(setup['recorded'])) + '는 녹화 때의 결과로).' if setup.get('recorded') else '.'))
+            + ('(' + ' · '.join(sorted(setup['recorded'])) + '는 영상 속 결과로).' if setup.get('recorded') else '.'))
     for note in setup.get('notes', []):
         say(note)
     return setup, expected, conf, who
@@ -1368,7 +1368,7 @@ def command_chat(args):
             break
         if not answered:
             finish(trace, 'max_turns', f'말 {len(said)}에서 걸음 한도 {setup["max_turns"]}에 닿아 대화를 멈췄습니다 — 마지막 걸음에서 요청한 도구는 실행했지만 '
-                                       '그 결과를 모델에게 다시 보내지 않아 그 말의 답이 없습니다. ' + more_turns())
+                                       '그 결과를 LLM에게 다시 보내지 않아 그 말의 답이 없습니다. ' + more_turns())
             say('  ' + trace['stopped']['text'])
             break
         text = trace['steps'][-1]['received']['text'] or ''
@@ -1393,7 +1393,7 @@ def command_chat(args):
         fill_result(trace)
         t = trace['totals']
         say(f'  끝 — {trace["stopped"]["text"]}')
-        say(f'      모델 {t["model_calls"]}번 · 도구 {t["tool_runs"]}번 · {t["seconds"]}초 · {tokens_text(t)}')
+        say(f'      LLM {t["model_calls"]}번 · 도구 {t["tool_runs"]}번 · {t["seconds"]}초 · {tokens_text(t)}')
     write_json(ROOT / 'output/trace' / f'{run_name}.json', trace)
     write_page([trace], setup, conf, expected, notes, args)
     return failed.code if failed else 0
@@ -1401,7 +1401,7 @@ def command_chat(args):
 
 def more_turns():
     """걸음 한도에 닿았을 때 고칠 자리 — 그 에이전트 설정 파일과 칸 이름."""
-    return f'더 돌게 하려면 {FILES["settings"]}의 max_turns(걸음 한도)를 늘립니다(1~{MAX_TURNS_LIMIT}) — 같은 걸음을 되풀이했다면 지시 · 스킬부터 봅니다.'
+    return f'더 돌게 하려면 {FILES["settings"]}의 max_turns(걸음 한도)를 늘립니다(1~{MAX_TURNS_LIMIT}) — 같은 걸음을 되풀이했다면 지시부터 봅니다.'
 
 
 def choose_agent(name):
@@ -1433,7 +1433,7 @@ def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=N
     for ext in EXTENSIONS:
         more |= getattr(ext, 'COMMANDS', {})
     ext_commands = {k for ext in EXTENSIONS for k in getattr(ext, 'COMMANDS', {})}
-    commands = ({'tools': '모델에게 보내는 도구 목록을 그대로 띄운다'} | ({'agent': '경보를 에이전트에게 맡긴다'} if alarms else {})
+    commands = ({'tools': 'LLM에게 보내는 도구 목록을 그대로 띄운다'} | ({'agent': '경보를 에이전트에게 맡긴다'} if alarms else {})
                 | ({'chat': '사람의 말로 일을 맡기고 같은 대화에서 주고받는다'} if chat else {}) | {k: v[0] for k, v in more.items()})
     parser = argparse.ArgumentParser(prog='python run.py', description='에이전트 돌리기 — ' + ' · '.join(f'{k}: {v}' for k, v in commands.items()))
     parser.add_argument('command', nargs='?', help='명령: ' + ' · '.join(commands))

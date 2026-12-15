@@ -286,7 +286,7 @@ TEAM_INSTRUCTIONS = '''<!-- 정비팀 에이전트에게 매번 함께 건네는
 - 기록에 적힌 것만 쓴다. 누가 언제까지 할지 기록에 없으면 짐작으로 채우지 않는다.
 - 정비 요청을 걸거나 설비를 움직이는 일은 하지 않는다. 그런 일은 회의에서 정한다.
 '''
-TEAM_SETTINGS = '{"_": "정비팀 에이전트 설정 — max_turns = 한 일에서 모델을 부르는 횟수의 한도(걸음 한도)", "max_turns": 8}\n'
+TEAM_SETTINGS = '{"_": "정비팀 에이전트 설정 — max_turns = 한 일에서 LLM을 부르는 횟수의 한도(걸음 한도)", "max_turns": 8}\n'
 
 # ───────────── 빈 자리(VS Code 1) ─────────────
 INSPECTION_EXPECTED_FILE = 'inspection_expected.csv'
