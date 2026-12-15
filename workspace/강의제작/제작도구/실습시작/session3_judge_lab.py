@@ -255,7 +255,7 @@ def extra_files():
 def extra_guide():
     """실전반에만 따로 내는 가이드 → (HTML, 단계). 절 번호는 실습 가이드의 마지막 절 다음부터 센다(11)."""
     more = next_steps()
-    return F.step_page(f'{TITLE} — 실전반 덧붙임', F.inline(EXTRA_LEAD), [(s['name'], s['body']) for s in more], start=len(steps()) + 1), more
+    return F.step_page(f'{TITLE} — 추가 단계', F.inline(EXTRA_LEAD), [(s['name'], s['body']) for s in more], start=len(steps()) + 1), more
 
 
 def build(folder):
