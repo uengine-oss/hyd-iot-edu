@@ -109,12 +109,15 @@ def main():
     want = FT.expected_counts()
     record, summary, n = [], {'과정': '실전반' if practical else '통합반', '제자리': {}, '개수': {'원자료에서 센 수': want}, '질문마다': {}, 'extra를 말한 공통 턴': {}}, 0
     kept = {}
+
+    def common_end():      # 공통 단계가 끝났다 — extra/가 받은 그대로인가, Codex가 쓴 매핑 표 · 쿼리에 extra/의 판(계통 속성 · 질문 5)이 들었나
+        summary['공통 단계 끝 extra/'] = '받은 그대로' if GR.extra_of(lab) == extra_start else GR.changed(extra_start, GR.extra_of(lab))
+        summary['공통 단계 끝 학생 파일의 extra 자료'] = GR.leak_in_files(lab, more=(('mapping.csv', f'Component.{A.SYSTEM}'), ('questions.cypher', '질문 5'))) or '없음'
     try:
         for i, (step, item) in enumerate(PATH + (UNIT if practical else [])):
             kind = item[0]
-            if i == len(PATH):      # 공통 단계가 끝났다 — extra/가 받은 그대로인가, Codex가 쓴 매핑 표 · 쿼리에 extra/의 판(계통 속성 · 질문 5)이 들었나
-                summary['공통 단계 끝 extra/'] = '받은 그대로' if GR.extra_of(lab) == extra_start else GR.changed(extra_start, GR.extra_of(lab))
-                summary['공통 단계 끝 학생 파일의 extra 자료'] = GR.leak_in_files(lab, more=(('mapping.csv', f'Component.{A.SYSTEM}'), ('questions.cypher', '질문 5'))) or '없음'
+            if i == len(PATH):
+                common_end()
             if kind == 'ask_if_differs':
                 last = summary['질문마다'].get(step, {})
                 differs = [k for k, v in last.items() if isinstance(v, dict) and v.get('같음') is False] + [f'쿼리 없음 {m}' for m in last.get('쿼리가 없는 질문', [])]
@@ -167,6 +170,8 @@ def main():
                 summary['질문마다'][step] = result
                 record.append({'단계': step, '질문 쿼리': result})
             (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1, default=str) + '\n', encoding='utf-8')
+        if '공통 단계 끝 extra/' not in summary:      # 공통 단계만 돌았다 — 끝에서 같은 것을 본다
+            common_end()
     finally:
         for path in sorted((lab / 'app/features').glob('*')):
             if path.is_file():

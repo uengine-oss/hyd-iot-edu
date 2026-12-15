@@ -39,7 +39,7 @@ NEW, GO = 'new', 'resume'
 # 강사의 길 — (가이드 단계, 할 일). 부탁은 가이드 「정답 보기」의 글 그대로(DL의 같은 이름), 새 대화는 가이드의 note대로.
 # 07의 ID_FIX는 가이드대로 조건부다 — 초안의 구성 요소 식별자가 이름 하나뿐일 때만 보내고 다시 돌린다(ask_if · run_if). 보내지 않으면 기록에 그 까닭을 남긴다.
 PATH = [('01', ('run',)), ('02', ('ask', 'LOOK_VAGUE', NEW)), ('02', ('ask', 'LOOK_FULL', NEW)), ('02', ('ask', 'LOOK_MORE', GO)),
-        ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'PROGRAM', GO)), ('04', ('ask', 'CRITERIA', GO)), ('04', ('ask', 'MODEL_CALL', GO)),
+        ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'CRITERIA', GO)), ('04', ('ask', 'PROGRAM', GO)), ('04', ('ask', 'MODEL_CALL', GO)),
         ('05', ('key',)), ('06', ('run', 'draft')), ('07', ('ask_if', 'ID_FIX', GO)), ('07', ('run_if', 'draft')),
         ('08', ('ask', 'FOURTH', GO)), ('08', ('run', 'draft'))]
 # 09는 답안지에 8호기 몫만 더한다 — 기능을 다시 돌려 「같은 부탁의 응답 기록」을 보던 과정은 06-2덧 최종 대본에서 빠져 가이드에도 없다(xd0205 · xd0206).
