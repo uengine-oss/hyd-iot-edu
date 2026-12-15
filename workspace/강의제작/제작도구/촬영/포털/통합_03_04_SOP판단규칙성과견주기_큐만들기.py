@@ -1,7 +1,7 @@
 # 통합반 3회차 실습 04 「포털에서 SOP · 판단 규칙 · 성과 견주기 들여다보기」(2026-12 새 판)의 큐 JSON을 대본에서 만든다. 손으로 고치지 않는다.
 #   <py> 통합_03_04_SOP판단규칙성과견주기_큐만들기.py [<대본.md>]  → 같은 폴더의 통합_03_04_SOP판단규칙성과견주기_큐.json
 #   <py> 통합_03_04_SOP판단규칙성과견주기_큐만들기.py --고르기 <처음 큐>-<끝 큐> <출력.json>  → 그 범위(대본 표의 차례 기준)의 큐만 담은 사본(git 밖에 둔다)
-#   대본을 주지 않으면 확정 전 대본 자리(작업/2026-12-08_통합3-실습-다시짜기/흐름/대본/04_실습_SOP판단규칙성과견주기.md)를 읽는다 — 확정되면 산출물 자리로 옮기고 이 줄을 고친다.
+#   대본을 주지 않으면 지금 판 대본 자리(workspace/강의제작/제작도구/근거/2026-12-14_듀엣-최종검토/실습대본/03회차/04_실습_SOP판단규칙성과견주기.md)를 읽는다 — 산출물 자리로 옮기면 이 줄을 고친다.
 # 옛 판(통합_03_04_조치결과비교_큐만들기.py · 큐 t0101~)은 이미 낸 3회차 04 영상과 그 가이드 사진 도구가 쓰므로 그대로 둔다. 이 판의 큐 id는 pj로 시작해 겹치지 않는다.
 # 대본 「## 절」 하나가 구간 하나이고, 표의 한 줄(| pjNNNN | 발화 | 조작 |)이 큐 하나다. 큐의 차례는 표의 차례다. 글은 발화 칸 그대로다.
 # 쉼(gap, 초): 조작 칸의 「쉼: 큐 1.3 · 구간 2.3 · 결과 뒤 2.0 · 잇기 0.6」은 그 큐의 말이 끝난 뒤 다음 큐를 시작할 때까지의 쉼이다.
@@ -22,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 PICK = sys.argv[2:4] if sys.argv[1:2] == ['--고르기'] else None
-SRC = Path(sys.argv[1]) if len(sys.argv) > 1 and not PICK else ROOT / '작업/2026-12-08_통합3-실습-다시짜기/흐름/대본/04_실습_SOP판단규칙성과견주기.md'
+SRC = Path(sys.argv[1]) if len(sys.argv) > 1 and not PICK else ROOT / 'workspace/강의제작/제작도구/근거/2026-12-14_듀엣-최종검토/실습대본/03회차/04_실습_SOP판단규칙성과견주기.md'
 OUT = HERE / '통합_03_04_SOP판단규칙성과견주기_큐.json'
 VOICE, MODEL = 'tlxL9ilynpbOVf9sZXKh', 'eleven_v4'      # 영상 「음성」
 GAP_FIRST = 2.3
@@ -138,7 +138,7 @@ OPS = {
             C(T(f'{U} button', contains='쿨러 열화 주입'), '쿨러 열화 주입을')],
  'pj0103': [W(T('#labFollowPanel'), 10), H(T('#labFollowPanel'), 'box', '쿨러 성능이 떨어지면서'), LONG(T(FOLLOW, contains='처리 건이 열렸습니다'), 120)],
  'pj0104': [SCROLL(T('#labFollowPanel'), bottom=40), C(T(f'{FOLLOW} button, {FOLLOW} a', contains='처리 건에서 보기', nth=0), '처리 건에서 보기를'),
-            LONG(T(INST, contains='승인할까요?'), 180), H(T(f'{INST} p', contains='AI 판단', nth=0), 'band', '원인은 쿨러 핀 오염으로')],
+            LONG(T(INST, contains='승인할까요?'), 180), H(T(f'{INST} p', contains='AI 판단', nth=0), 'band', '원인을 쿨러 핀 오염으로')],
  'pj0105': [C(T(f'{INST} [data-open-tab="judge"]', nth=0), '판단 근거 · 후보 비교 보기를'), W(T(f'{CR} table.opts'), 15),
             H(T(f'{CR} h4.cr-h', contains='후보 비교'), 'underline', '아래 후보 비교 표를'), H(T(f'{CR} table.opts tbody tr:first-child', phrase='SOP-COOL-11'), 'underline', 'SOP-COOL-11이'),
             H(T(f'{CR} dl[data-cr-facts] > div', contains='좋아지는 것'), 'box', '위쪽에는')],
@@ -149,14 +149,14 @@ OPS = {
  'pj0201': [C(MENU('knowledge'), '지식 메뉴의'), C(TAB('skills'), '조치 방법을 엽니다'), W(T(f'{SL} .row:first-child .row-title', exact='팬 최대 운전'), 15),
             H(BOTH(f'{SL} .row:first-child', f'{SL} .row:nth-child(8)'), 'box', '이 목록의 한 줄 한 줄이'),
             C(T(f'{SROW(FAN)} .row-title', exact='팬 최대 운전', anchor='after'), '팬 최대 운전을 누르면'), OPENED('팬 최대 운전')],
- 'pj0202': [H(T(STEPS), 'box', '절차 칸에 수행 단계가 셋'), H(STEP(1, phrase='REMOTE_AUTO', **SM), 'underline', '화면에 REMOTE_AUTO라고'),
+ 'pj0202': [H(T(STEPS), 'box', '절차를 보면 수행 단계가 세 개'), H(STEP(1, phrase='REMOTE_AUTO', **SM), 'underline', '화면에 REMOTE_AUTO라고'),
             H(T(f'{STEPS} li:nth-child(1) .sk-ref', exact='HM-8.5'), 'underline', '단계 끝에 붙은'), H(KV1ROW('대상 고장 유형'), 'band', '그 아래 적용 대상인'),
             H(T(f'{KV1} dd .muted', exact='(완화 조치)'), 'underline', '괄호 안에'), H(KV1ROW('승인 역할'), 'band', '승인 역할은'),
             H(T(f'{SROW(FAN)} .row-meta', phrase='설비 제어', **MID), 'underline', '목록에서 팬 최대 운전 밑에')],
  'pj0203': [C(T(f'{SROW(FIN)} .row-title', exact='쿨러 핀 세척', anchor='after'), '쿨러 핀 세척을 볼게요'), OPENED('쿨러 핀 세척'),
             H(TEXT(f'{STEPS} li:nth-child(1)', contains='설비를 정지하고 현장 패널에서 LOCAL로 전환한 뒤 잠금(LOTO)을 건다.'), 'band', '첫 번째 단계가'),
             H(STEP(2, phrase='고압수는 쓰지 않는다.', **SM), 'underline', '두 번째 단계의'),
-            H(TEXT(f'{STEPS} li:nth-child(3)', contains='재가동 후 냉각 효율 CE가'), 'band', '세 번째 단계의'), H(T(STEPS), 'box', '이론에서는 칸을')],
+            H(TEXT(f'{STEPS} li:nth-child(3)', contains='재가동 후 냉각 효율 CE가'), 'band', '세 번째 단계의'), H(T(STEPS), 'box', '이론에서는 따로')],
  'pj0204': [C(T(f'{SROW(CAB)} .row-title', exact='캐비닛 환기 보강', anchor='after'), '캐비닛 환기 보강입니다'), OPENED('캐비닛 환기 보강'),
             C(T(f'{KFOLD} > summary', phrase='연결된 지식', anchor='after'), '연결된 지식을 펴 보면'), W(T(KV2), 5), SCROLL(T(KV2), bottom=90),
             H(KV2ROW('해당 원인'), 'band', '해당 원인이')],
@@ -167,9 +167,9 @@ OPS = {
  'pj0301': [SCROLL(T('#skillNew'), top=120), C(T('#skillNew'), '새 조치 방법을 누릅니다'), W(T('#skName'), 10)],
  'pj0302': [C(T('#skName'), '이름을 적고'), TYPE(MINE), SEL(T('#skRole'), '설비보전팀장', '설비보전팀장을'),
             C(T('#skDesc'), '사람이 현장에'), TYPE('핀 세척을 하기 전까지 설비를 세우지 않고 쿨러 바깥에서 바람을 더해 유온을 낮춘다.'),
-            C(T('#skSop'), '절차 번호 칸에는'), TYPE('SOP-COOL-16'), SEL(T('#skFm'), '쿨러 냉각 성능 상실', '대상 고장 유형은'), SEL(T('#skRel'), '완화 조치', '관계는 완화 조치'),
+            C(T('#skSop'), '절차 번호에는'), TYPE('SOP-COOL-16'), SEL(T('#skFm'), '쿨러 냉각 성능 상실', '대상 고장 유형은'), SEL(T('#skRel'), '완화 조치', '관계는 완화 조치'),
             H(T('#skKind'), 'box', '종류는 처음부터')],
- 'pj0303': [SCROLL(T('#skSteps'), bottom=140), C(T('#skSteps'), '절차 칸에는 수행 단계를'), TYPE(STEP_LINES[0] + '\n', '첫 번째 줄은'), TYPE(STEP_LINES[1] + '\n', '두 번째 줄은'),
+ 'pj0303': [SCROLL(T('#skSteps'), bottom=140), C(T('#skSteps'), '절차에는 수행 단계를'), TYPE(STEP_LINES[0] + '\n', '첫 번째 줄은'), TYPE(STEP_LINES[1] + '\n', '두 번째 줄은'),
             TYPE(STEP_LINES[2], '세 번째 줄은'), C(T('#skSave'), '추가를 누르면'), OPENED(MINE),
             H(T(f'{SL} .row', contains=MINE), 'band', '목록에 방금 만든'), H(T(f'{SK} .pane-title h2 .tag', exact='직접 추가', anchor='after', dy=-10), 'box', '직접 추가라고')],
  'pj0304': [C(T(f'{KFOLD} > summary', phrase='연결된 지식', anchor='after'), '연결된 지식을 펴 보면'), W(T(KV2), 5), SCROLL(T(KV2), bottom=90),
@@ -181,7 +181,7 @@ OPS = {
  'pj0402': [H(TEXT(f'{DR} .panel-head h2'), 'band', '결론이 처리 건에서'), SCROLL(T(f'{DR} .panel-sec:has(ul.evid) > h3'), '아래 근거를 보면', top=90),
             H(EVID('최근 2분 팬 진동 평균 정상 범위'), 'band', '팬 진동은'), H(EVID('최근 30초 냉각 효율 평균 저하'), 'band', '냉각 효율이 떨어져'),
             SCROLL(T(f'{DR} .panel-sec:has(table.opts) > h3'), '그 위의 조치 후보 비교가', top=76), H(T(OPTS), 'box')],
- 'pj0403': [H(T(FACT(3)), 'box', '조치 후보가 다섯이고'), SCROLL(T(f'{OPTS} thead'), '맨 아래에', top=70), H(OROW('SOP-COOL-16'), 'band'),
+ 'pj0403': [H(T(FACT(3)), 'box', '조치 후보가 다섯 개이고'), SCROLL(T(f'{OPTS} thead'), '맨 아래에', top=70), H(OROW('SOP-COOL-16'), 'band'),
             H(OROW('SOP-COOL-14'), 'band', '쿨러 핀 세척은 있는데')],
  'pj0404': [C(T(f'{MORE} > summary', phrase='자세히 보기', anchor='after'), '자세히 보기의'), W(T(INP), 5), C(T(f'{MORE} [data-dec-pane="rules"]'), '적용한 규칙 탭에'),
             W(T(RUL), 5), SCROLL(T(f'{MORE} > summary'), top=64),
@@ -198,11 +198,11 @@ OPS = {
  'pj0503': [SEL(MODE, '현장 제어', '현장 제어로도'), C(RUN, '돌려 볼게요'), W(T(CHANGED, contains='1순위는 그대로 쿨러 핀 세척입니다'), 15), H(T(FACT(3)), 'box', '같은 세 개가')],
  'pj0504': [SEL(MODE, '지금 값 그대로', '지금 값 그대로로'), C(FANH, '30을 넣어 볼게요'), TYPE('30'), C(RUN, '팬을 이미 30시간째'),
             W(T(CHANGED, contains='부하 70 %와 야간 핀 세척(으)로 바뀌었습니다'), 15), SCROLL(T(f'{OPTS} thead'), top=70),
-            H(OROW('SOP-COOL-11'), 'band', '두 조치에 감점이'), H(OROW('SOP-COOL-12'), 'band', keep=True),
+            H(OROW('SOP-COOL-11'), 'band', '조치 두 개에 감점이'), H(OROW('SOP-COOL-12'), 'band', keep=True),
             H(T(f'{OPTS} tbody tr:nth-child(2) .opts-why small', contains='감점 — 팬 100 % 연속 운전이 이미 24시간을 넘긴 경우'), 'underline', '화면에는 팬 수명 손실로'),
             H(TEXT(CHANGED), 'band', '1순위가 부하 70 %와')],
- 'pj0505': [C(FANH, '딱 24를 넣으면'), CLEAR(), TYPE('24'), C(RUN, '어떨까요'), W(T(CHANGED, contains='팬 최대 운전(으)로 바뀌었습니다'), 15),
-            H(OROW('SOP-COOL-11'), 'band', '감점이 붙지 않습니다'), C(FANH, '칸은 비워서'), CLEAR(), KEY('Delete')],
+ 'pj0505': [C(FANH, '딱 24시간을 넣으면'), CLEAR(), TYPE('24'), C(RUN, '어떨까요'), W(T(CHANGED, contains='팬 최대 운전(으)로 바뀌었습니다'), 15),
+            H(OROW('SOP-COOL-11'), 'band', '감점이 붙지 않습니다'), C(FANH, '팬 연속 운전 시간은 비워서'), CLEAR(), KEY('Delete')],
  # 6. 무엇이 나은가 — 두 잣대로 견주기
  'pj0601': [C(TAB('whatif'), '조건별 손익을 엽니다'), W(T('#wiLoad', exact='기준 계산'), 15), W(T('#wiAsset:has(option:first-child:checked)'), 5),
             W(T('#wiPattern:has(option[value="COOLER_DEGRADATION"]:checked)'), 5), C(T('#wiLoad'), '기준 계산을 누를게요'), LONG(T(WHEAD, exact=BASE_SAYS), 40)],
@@ -215,7 +215,7 @@ OPS = {
  'pj0604': [C(CARD(MINE), '제가 더한 조치도'), W(T(f'{MON} .seg button[aria-pressed="true"]', exact=MINE), 5), H(T(ITEMS), 'box', '손익이 미확인입니다'),
             H(ITEM('정비 작업비'), 'band', '업무 시스템에 없어서')],
  'pj0605': [C(T(f'{WI} [data-wi-tab="values"]'), '업무 값을 고르고'), LONG(T(BGO), 40), SCROLL(T(f'{BND} > h3'), '아래로 내려가면', top=99),
-            W(BCELL(2, exact='납기 지연 위약금'), 5), H(BTBOX, 'box', '1순위가 바뀌는 값을'), H(T(BR, contains='납기 지연 위약금'), 'band', '납기 지연 위약금 줄을'),
+            W(BCELL(2, exact='납기 지연 위약금'), 5), H(BTBOX, 'box', '1순위가 바뀌는 값이라는'), H(T(BR, contains='납기 지연 위약금'), 'band', '납기 지연 위약금 줄을'),
             H(BCELL(3), 'underline', '지금은 시간당', keep=1), H(BCELL(4), 'underline', '얼마 아래로', keep=1), C(T(BGO), '이 값으로 계산을'), W(T('#wiReset'), 20),
             W(T(WHEAD, contains='판단 1순위는 「부하 70 %와 야간 핀 세척」, 손익 1순위는 「팬 최대 운전」입니다'), 10)],
  'pj0606': [SCROLL(T(WHEAD), top=120), H(TEXT(WHEAD), 'band', '결론이 둘로'), H(WFACT('판단 1순위'), 'band', '판단 1순위는'), H(WFACT('손익 1순위'), 'band', '손익 1순위는', keep=True),
@@ -231,7 +231,7 @@ OPS = {
             H(T(TROW, contains='인터록 여유'), 'band', '인터록 여유 줄에'), C(T(f'{TROW} input', anchor='center'), '낮은 값을 넣고'), KEY('1'),
             C(T(f'{K} [data-kpi-trial-run]'), '시험 판정을'), LONG(T(f'{AL} h2', exact='시험 목표 1개를 적용해 판정한 결과입니다'), 30), SCROLL(T(AL), top=140),
             H(TEXT(WHY), 'band', '미달이 달성으로'), C(T(f'{AL} [data-kpi-trial-reset]'), '원래대로를 누르면'), LONG(T(f'{K} [data-kpi-group="missed"] .stat-value', exact='1개'), 30),
-            C(T(f'{K} [data-kpi-group="missed"]'), '위의 미달 칸을'), W(T(KC), 10)],      # 시험 판정에서 미달이 0개가 되면 화면이 달성 묶음으로 옮겨 가고, 원래대로 뒤에도 거기 머문다(kpi.js groupAuto)
+            C(T(f'{K} [data-kpi-group="missed"]'), '위의 미달을'), W(T(KC), 10)],      # 시험 판정에서 미달이 0개가 되면 화면이 달성 묶음으로 옮겨 가고, 원래대로 뒤에도 거기 머문다(kpi.js groupAuto)
  'pj0703': [SCROLL(T(KC), top=150), C(T(f'{KC} [data-kpi-trace]'), '원인 찾기를 누르면'), LONG(T(f'{SH} .sheet-body', contains='원인 처리 건'), 30),
             H(SHWHY('판정 원인 「쿨러 핀 오염」'), 'underline', '판정 원인은'), C(SHFOLD('영향 경로'), '영향 경로도 펴 볼게요'), W(SHWHY('쿨러 핀 오염도 → 냉각 효율 → 유온 → 인터록 여유'), 5),
             SCROLL(SHWHY('쿨러 핀 오염도 → 냉각 효율 → 유온 → 인터록 여유'), bottom=200),
