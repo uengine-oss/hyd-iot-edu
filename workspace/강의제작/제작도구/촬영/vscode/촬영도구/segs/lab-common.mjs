@@ -282,6 +282,22 @@ export function dropStrayFeatures(key) {
  if (existsSync(feat)) walk('');
 }
 
+// 덧붙임편 되돌리기(xd · xg) 앞: 촬영 폴더의 랩 맨 위 extra/(덧붙임편이 쓰는 자료 — 두 반이 같은 실습 ZIP에 처음부터 든다, 2회차 2026-12-15)가 그 ZIP에 든 그대로인가.
+// → {files: ZIP의 extra/ 파일(랩 폴더 기준 경로), wrong: 걸린 것 목록}. ZIP에 extra/가 없으면(extra 짜임 앞의 옛 판) 그 까닭을 대며 멈춘다. 폴더는 바꾸지 않는다.
+export function extraAsZip(key) {
+ const {dir: lab, zip} = labOf(key), root = lab.split('/').pop(), head = root + '/extra/', TAR = 'C:/Windows/System32/tar.exe';
+ const files = execFileSync(TAR, ['-tf', zip], {encoding: 'utf8'}).split(/\r?\n/).filter(e => e.startsWith(head) && !e.endsWith('/')).map(e => e.slice(root.length + 1));
+ if (!files.length) throw Error(key + ': ' + zip + ' 안에 ' + head + '이 없음 — extra 짜임 앞의 옛 판이다. 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀고 LABS를 고친다 (segs/lab-common.mjs extraAsZip)');
+ const want = new Set(files), wrong = [];
+ for (const f of files) {
+  if (!existsSync(lab + '/' + f)) { wrong.push(f + ' 없음'); continue; }
+  if (!readFileSync(lab + '/' + f).equals(execFileSync(TAR, ['-xOf', zip, root + '/' + f], {maxBuffer: 1 << 26}))) wrong.push(f + ' 바뀜');
+ }
+ if (existsSync(lab + '/extra')) for (const f of readdirSync(lab + '/extra', {recursive: true, withFileTypes: true}))
+  if (f.isFile()) { const r = path.relative(lab, path.join(f.parentPath, f.name)).replace(/\\/g, '/'); if (!want.has(r)) wrong.push(r + ' 더 생김'); }
+ return {files, wrong};
+}
+
 // 녹화 밖 되돌리기(녹화하지 않는다, 부르기: ../run.sh reset <편>-reset.mjs). key = LABS의 접두. 녹화 브라우저의 첫 페이지에 그 랩 폴더를 열고(처음이면 신뢰), 터미널을 닫고, README.md 하나만 남기고, 폴더를 접는다.
 // output/ · 실행 캐시를 지우고, 랩 DB(.lab_connection.json의 ID와 컨테이너 라벨이 같을 때만) 하나를 그 익명 볼륨과 함께 지운다(docker rm -f -v).
 // 촬영 폴더 이름의 해시가 정본 ZIP의 sha256 앞 8자리와 다르거나, app/features 파일 수가 시작본과 다르면 멈춘다 — 그때는 ZIP을 새 폴더에 새로 풀고 LABS를 고친다.
