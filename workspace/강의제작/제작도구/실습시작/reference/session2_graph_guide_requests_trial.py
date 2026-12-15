@@ -112,8 +112,9 @@ def main():
     try:
         for i, (step, item) in enumerate(PATH + (UNIT if practical else [])):
             kind = item[0]
-            if i == len(PATH):      # 공통 단계가 끝났다 — extra/가 받은 그대로인가
+            if i == len(PATH):      # 공통 단계가 끝났다 — extra/가 받은 그대로인가, Codex가 쓴 매핑 표 · 쿼리에 extra/의 판(계통 속성 · 질문 5)이 들었나
                 summary['공통 단계 끝 extra/'] = '받은 그대로' if GR.extra_of(lab) == extra_start else GR.changed(extra_start, GR.extra_of(lab))
+                summary['공통 단계 끝 학생 파일의 extra 자료'] = GR.leak_in_files(lab, more=(('mapping.csv', f'Component.{A.SYSTEM}'), ('questions.cypher', '질문 5'))) or '없음'
             if kind == 'ask_if_differs':
                 last = summary['질문마다'].get(step, {})
                 differs = [k for k, v in last.items() if isinstance(v, dict) and v.get('같음') is False] + [f'쿼리 없음 {m}' for m in last.get('쿼리가 없는 질문', [])]

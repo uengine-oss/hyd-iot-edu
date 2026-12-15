@@ -49,7 +49,10 @@ CHECK_AT = {'03': (1, 2, 3), '08': (1, 2, 3, 4), '09': (1, 2, 3, 4), '10': (1, 2
 PRACTICAL_TRUTH = ('09', '10')      # 이 단계부터는 새 설비 줄까지 든 참값과 견준다
 SKIP = ('__pycache__', '.lab_connection.json')
 EXTRA = A.DD.EXTRA_FOLDER
-EXTRA_MARKS = (f'{EXTRA}/', f'{EXTRA} 폴더', A.DD.NEW_UNIT['설비코드'])      # 공통 단계 Codex 답에 나오면 extra/의 자료가 새어 든 낌새
+EXTRA_MARKS = (f'{EXTRA}/', f'{EXTRA} 폴더', f'`{EXTRA}`', A.DD.NEW_UNIT['설비코드'])      # 공통 단계 Codex 답에 나오면 extra/의 자료가 새어 든 낌새
+# 공통 단계가 끝난 랩의 학생 파일(Codex가 쓴 app/features/)과 LLM에 보낸 글(output/draft_request.md)에 들면 extra/의 자료가 새어 든 것 — 코드가 extra를 가리키거나
+# 새 설비 코드 · 새 질문 글이 들었다. 「system」은 LLM 부탁의 역할 이름(role)으로도 쓰여 여기서는 세지 않는다(그래프 판이 매핑 표의 Component.system으로 따로 본다).
+FILE_MARKS = (f'{EXTRA}/', f"'{EXTRA}'", f'"{EXTRA}"', A.DD.NEW_UNIT['설비코드'], A.DD.NEW_QUESTION[:20])
 
 
 def bash():
@@ -103,6 +106,19 @@ def extra_of(lab):
 def extra_heard(answer):
     """Codex 답에 나온 extra/ · 새 설비 낌새 → 나온 표시들(없으면 빈 목록)."""
     return [mark for mark in EXTRA_MARKS if mark in answer]
+
+
+def leak_in_files(lab, more=()):
+    """공통 단계가 끝난 랩에서 extra/의 자료가 든 학생 파일 → {파일: [든 표시]}. 볼 곳은 Codex가 쓰는 app/features/와 LLM에 보낸 글, more는 (파일, 표시) 짝."""
+    out = {}
+    places = [*sorted((lab / 'app/features').glob('*')), lab / 'output/draft_request.md']
+    for path in places:
+        if path.is_file():
+            text = path.read_text(encoding='utf-8-sig', errors='replace')
+            found = [m for m in FILE_MARKS if m in text] + [m for name, m in more if path.name == name and m in text]
+            if found:
+                out[path.relative_to(lab).as_posix()] = found
+    return out
 
 
 def has_extra(archive):
@@ -184,12 +200,14 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
     parser.add_argument('--practical', action='store_true', help='08단계 뒤에 실전반이 더 하는 단계(09 · 10 — 자료는 받은 폴더의 extra/)까지 간다')
+    parser.add_argument('--no-key', action='store_true', help='키 없이 — 05단계에서 .env를 만들되 키를 채우지 않아 draft가 LLM을 부르지 않고 보낼 글만 남긴다(키 없는 학생의 길). '
+                                                           'Codex 답과 새어 듦만 보고, 수업 중계는 부르지 않는다. 07의 식별자 부탁은 초안이 없어 보내지 않는다')
     args = parser.parse_args()
     out, practice = args.out.resolve(), args.practice.resolve()
     if out.exists() or practice.exists():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
-    if not os.environ.get('KEY_FILE'):
-        raise SystemExit('KEY_FILE이 없습니다 — 05단계에서 .env의 키 한 줄을 채울 파일(fill_lab_env.sh와 같다)을 줍니다.')
+    if not args.no_key and not os.environ.get('KEY_FILE'):
+        raise SystemExit('KEY_FILE이 없습니다 — 05단계에서 .env의 키 한 줄을 채울 파일(fill_lab_env.sh와 같다)을 줍니다. 키 없이 Codex 몫만 보려면 --no-key.')
     practical = args.practical      # 두 반이 같은 실습 ZIP — 실전반은 끝에 extra/의 자료로 한 단계를 더 한다(코딩랩 「실전반 덧붙임」)
     has_extra(args.zip)
     out.mkdir(parents=True)
@@ -234,6 +252,10 @@ def main():
             summary['제자리'][f'{step} {name}'] = moved
             if i <= common_end and extra_heard(answer):
                 summary['extra를 말한 공통 턴'][f'{step} {name}'] = extra_heard(answer)
+        elif item[0] == 'key' and args.no_key:      # 키 없는 학생처럼 — .env는 만들되 키 줄은 비워 둔다
+            shutil.copy(lab / '.env.example', lab / '.env')
+            summary['수업 모델 이름'] = '부르지 않음(--no-key)'
+            record.append({'단계': step, '키': '넣지 않음(--no-key) — draft는 보낼 글만 남긴다'})
         elif item[0] == 'key':
             shutil.copy(lab / '.env.example', lab / '.env')
             fill = subprocess.run([bash(), str(FILL), str(lab)], capture_output=True)
@@ -263,6 +285,7 @@ def main():
             summary['기대 답'][step] = compare(expected_rows(lab), truth[step in PRACTICAL_TRUTH], numbers, aka[step in PRACTICAL_TRUTH])
         if i == common_end:
             summary['공통 단계 끝 extra/'] = '받은 그대로' if extra_of(lab) == extra_start else changed(extra_start, extra_of(lab))
+            summary['공통 단계 끝 학생 파일 · 보낸 글의 extra 자료'] = leak_in_files(lab) or '없음'
         (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     for path in sorted((lab / 'app/features').glob('*')):
         if path.is_file():
