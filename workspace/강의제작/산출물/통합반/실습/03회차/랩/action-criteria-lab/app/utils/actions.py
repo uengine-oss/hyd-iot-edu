@@ -7,7 +7,7 @@ SOP 카드는 항목마다 내용과 근거 문장을 나란히, 수행 단계 �
 """
 from app.utils import tables as T
 
-TITLE = 'SOP와 결정표로 옮기기'     # 영상 · 가이드 이름과 같다(3-5)
+TITLE = 'SOP와 결정표로 옮기기'     # 영상 · 가이드 이름과 같다(3-4)
 
 
 def block(kind, **values):

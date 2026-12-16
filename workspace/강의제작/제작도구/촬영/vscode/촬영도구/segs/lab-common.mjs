@@ -66,8 +66,8 @@ export const LABS = {
  // 촬영 폴더는 통합반 ZIP(extra: false)이고, plus는 덧붙이는 반(실전반)의 ZIP이다. 실전반 영상은 통합반 영상에 덧붙임을 이어 붙인 한 영상이라(강의 README 「이 강의」) 공통 편은 한 번만 찍고,
  // 덧붙임 편(실전_03_05덧 · 실전_03_06덧, 구간 · 큐 머리 xa · xj — 같은 접두)의 되돌리기가 그 폴더에 실전반 몫(extra/ · 규칙 파일 끝 줄 — plusOverlay)을 얹은 뒤 그 끝 화면에서 잇는다.
  // ZIP이 바뀌면 새 폴더에 풀어 zip · dir를 함께 고친다. 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
- ca: {dir: 'D:/HYD-Practice/cap-39e1692c/action-criteria-lab', zip: OUT + '통합반/실습/03회차/랩/action-criteria-lab.zip', plus: OUT + '실전반/실습/03회차/랩/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false, extra: false},
- cj: {dir: 'D:/HYD-Practice/cjp-66b9e580/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', plus: OUT + '실전반/실습/03회차/랩/judgement-lab.zip', features: 6, cues: '통합_03_06_판단기능과성과견주기_큐.json', readme: false, extra: false},
+ ca: {dir: 'D:/HYD-Practice/cap-bdb7ddd6/action-criteria-lab', zip: OUT + '통합반/실습/03회차/랩/action-criteria-lab.zip', plus: OUT + '실전반/실습/03회차/랩/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false, extra: false},
+ cj: {dir: 'D:/HYD-Practice/cjp-053f9673/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', plus: OUT + '실전반/실습/03회차/랩/judgement-lab.zip', features: 6, cues: '통합_03_06_판단기능과성과견주기_큐.json', readme: false, extra: false},
  // ie · ib · iu = 새 4회차 VS Code 1 · 2 · 3(매뉴얼을 골라 나누고 뽑기 · 뽑은 지식을 잇고 검토해 넣기 · 고친 매뉴얼의 바뀐 절만 다시 넣기, 편 폴더 합성/통합_04_05 · 06 · 07).
  // 반마다 실습 ZIP이 달라(위 ca · cj와 같은 꼴) 촬영 폴더는 통합반 ZIP(extra: false)이고 plus는 실전반 ZIP이다. 덧붙임 편(실전_04_05덧 · 06덧 · 07덧, 구간 · 큐 머리 xe · xl · xu — 같은 접두)의
  // 되돌리기(segs/ingest4.mjs overlayExtra4)가 통합반 편 끝 폴더에 실전반 몫(extra/ · 규칙 파일 · 추가 단계에서만 치는 명령)을 얹은 뒤 그 끝 화면에서 잇는다.

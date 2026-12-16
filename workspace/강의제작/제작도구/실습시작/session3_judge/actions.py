@@ -16,7 +16,7 @@ from app.utils import tables as T
 from app.utils import forecast as FC
 from app.utils import money as M
 
-TITLE = '조치 판정하고 비교하기'     # 영상 · 가이드 이름과 같다(3-6)
+TITLE = '조치 판정하고 비교하기'     # 영상 · 가이드 이름과 같다(3-7)
 MEASURE_COLS = ['성과', 'BSC_관점', '계산', '환산값', '까닭']
 
 

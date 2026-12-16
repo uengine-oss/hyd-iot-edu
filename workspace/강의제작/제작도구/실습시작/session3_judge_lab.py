@@ -104,9 +104,9 @@ PRACTICAL_ASKS = (NEXT_LOOK, NEXT_FIX)
 
 
 # ───────────── 가이드 — 학생 가이드 새 틀(lab_guide · 가이드틀, 사용자 확정 2026-12-14 · 3-5 견본 OK 2026-12-15)로 그린다 ─────────────
-NO, NAME = '3-6', '조치 판정하고 비교하기'      # 영상 번호와 이름 — 클래스룸 · 노션과 같다
+NO, NAME = '3-7', '조치 판정하고 비교하기'      # 영상 번호와 이름 — 클래스룸 · 노션과 같다
 LEAD = '앞 실습에서 만든 SOP와 결정표를 읽어, 경보 하나에 조치 후보마다 해도 되는지와 그 까닭을 내는 판단 기능을 만듭니다. 해도 되는 후보는 성과를 원으로 바꿔 견줘 순위를 냅니다.'
-READY = '3-6 실습 파일과, Codex를 쓸 수 있는 VS Code가 필요합니다.'
+READY = f'{NO} 실습 파일과, Codex를 쓸 수 있는 VS Code가 필요합니다.'
 RUN, TEST = 'python run.py', 'python run.py test'
 # 명령 창의 「나온 결과」 — 강사 표 · 강사 판단 기능(reference/session3_judge_answer)을 가이드 단계 차례대로 넣고 학생 조건으로 돌린 실제 출력에서 볼 줄만 옮긴 것
 # (작업/2026-12-15_통합3-미리세팅/검사/출력잡기06.py). 「…」는 줄인 자리다. 강사 참조 시험(reference/session3_trials.guide06)이 「…」 밖의 줄이 실제 출력에 그 차례로 있는지 본다.
@@ -150,7 +150,7 @@ def steps():
     S = L.step
     return [
         S('폴더 열고 자료 확인하기', [
-            f'3-6 실습 파일의 압축을 풀면 `{FOLDER}` 폴더가 나옵니다. 이 폴더를 VS Code로 엽니다.',
+            f'{NO} 실습 파일의 압축을 풀면 `{FOLDER}` 폴더가 나옵니다. 이 폴더를 VS Code로 엽니다.',
             '`app/features`에는 앞 실습의 표 네 개(답안지 · SOP · 결정 · 규칙)가 들어 있습니다. 내가 만든 표로 바꿔 넣어도 되지만, 그러면 화면에 나오는 줄 수와 답이 영상과 다를 수 있습니다. 처음에는 들어 있는 표로 해 보세요. '
             '이번에 채울 것은 판단 기능 `judge.py`와 견줄 성과 표 `compare_measures.csv`입니다.'],
           'VS Code로 폴더를 열고, [터미널(Terminal)] → [새 터미널(New Terminal)]에서 이 명령을 실행하세요.',
@@ -249,8 +249,8 @@ def check_model():
             raise SystemExit(f'forecast.py의 {name}이 설비 모델과 다릅니다(설비 모델 {want and want[1]}, forecast.py {have and have[1]})')
 
 
-EXTRA_LEAD = '3-6 실습을 마친 뒤 이어 하는 추가 단계입니다. 같은 경보가 뜬 2호기에도 같은 판단 기능을 써 봅니다.'
-EXTRA_READY = f'3-6 실습(1~10단계)을 마친 `{FOLDER}` 폴더가 필요합니다. 추가 단계의 자료는 그 폴더 맨 위 `{EXTRA_FOLDER}`에 처음부터 들어 있습니다.'
+EXTRA_LEAD = f'{NO} 실습을 마친 뒤 이어 하는 추가 단계입니다. 같은 경보가 뜬 2호기에도 같은 판단 기능을 써 봅니다.'
+EXTRA_READY = f'{NO} 실습(1~10단계)을 마친 `{FOLDER}` 폴더가 필요합니다. 추가 단계의 자료는 그 폴더 맨 위 `{EXTRA_FOLDER}`에 처음부터 들어 있습니다.'
 
 
 def extra_files():
