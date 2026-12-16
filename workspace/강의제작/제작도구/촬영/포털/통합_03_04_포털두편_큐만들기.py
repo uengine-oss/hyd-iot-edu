@@ -1,7 +1,7 @@
-# 통합반 3회차 실습 04 「포털에서 SOP · 판단 규칙 · 성과 견주기 들여다보기」(2026-12 새 판)의 큐 JSON을 대본에서 만든다. 손으로 고치지 않는다.
-#   <py> 통합_03_04_SOP판단규칙성과견주기_큐만들기.py [<대본.md>]  → 같은 폴더의 통합_03_04_SOP판단규칙성과견주기_큐.json
-#   <py> 통합_03_04_SOP판단규칙성과견주기_큐만들기.py --고르기 <처음 큐>-<끝 큐> <출력.json>  → 그 범위(대본 표의 차례 기준)의 큐만 담은 사본(git 밖에 둔다)
-#   대본을 주지 않으면 지금 판 대본 자리(workspace/강의제작/제작도구/근거/2026-12-14_듀엣-최종검토/실습대본/03회차/04_실습_SOP판단규칙성과견주기.md)를 읽는다 — 산출물 자리로 옮기면 이 줄을 고친다.
+# 통합반 3회차 포털 실습 두 편 — 04-1 「SOP와 판단 규칙 들여다보기」 · 04-2 「성과 견주기 들여다보기」의 큐 JSON을 대본에서 만든다. 손으로 고치지 않는다.
+#   <py> 통합_03_04_포털두편_큐만들기.py [<대본 폴더>]  → 같은 폴더의 통합_03_04_1_SOP와판단규칙_큐.json · 통합_03_04_2_성과견주기_큐.json
+#   <py> 통합_03_04_포털두편_큐만들기.py --고르기 <처음 큐>-<끝 큐> <출력.json> [<대본 폴더>]  → 그 범위(대본 표의 차례 기준)의 큐만 담은 사본(git 밖에 둔다)
+#   대본 폴더를 주지 않으면 정본 자리(workspace/강의제작/산출물/통합반/실습/03회차/대본)를 읽는다. 조작 표(OPS)는 두 편이 함께 쓰고, 큐 id가 편을 가른다.
 # 옛 판(통합_03_04_조치결과비교_큐만들기.py · 큐 t0101~)은 이미 낸 3회차 04 영상과 그 가이드 사진 도구가 쓰므로 그대로 둔다. 이 판의 큐 id는 pj로 시작해 겹치지 않는다.
 # 대본 「## 절」 하나가 구간 하나이고, 표의 한 줄(| pjNNNN | 발화 | 조작 |)이 큐 하나다. 큐의 차례는 표의 차례다. 글은 발화 칸 그대로다.
 # 쉼(gap, 초): 조작 칸의 「쉼: 큐 1.3 · 구간 2.3 · 결과 뒤 2.0 · 잇기 0.6」은 그 큐의 말이 끝난 뒤 다음 큐를 시작할 때까지의 쉼이다.
@@ -21,10 +21,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
-PICK = sys.argv[2:4] if sys.argv[1:2] == ['--고르기'] else None
-SRC = Path(sys.argv[1]) if len(sys.argv) > 1 and not PICK else ROOT / 'workspace/강의제작/제작도구/근거/2026-12-14_듀엣-최종검토/실습대본/03회차/04_실습_SOP판단규칙성과견주기.md'
-OUT = HERE / '통합_03_04_SOP판단규칙성과견주기_큐.json'
-VOICE, MODEL = 'tlxL9ilynpbOVf9sZXKh', 'eleven_v4'      # 영상 「음성」
+ARGS = sys.argv[1:]
+PICK = ARGS[1:3] if ARGS[:1] == ['--고르기'] else None
+REST = ARGS[3:] if PICK else ARGS
+SRC = Path(REST[0]) if REST else ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/대본'
+PARTS = [('04_1_실습_SOP와판단규칙들여다보기', '통합_03_04_1_SOP와판단규칙_큐.json', '포털에서 SOP와 판단 규칙 들여다보기'),
+         ('04_2_실습_성과견주기들여다보기', '통합_03_04_2_성과견주기_큐.json', '포털에서 성과 견주기 들여다보기')]
+VOICE, MODEL = '1PdAOcPlPTz12RwMyFVp', 'eleven_v4'      # 영상 「음성」 — 강사 본인 복제 음성 둘 가운데 지금 사는 계정에 있는 것(강의 README 「이 강의」)
 GAP_FIRST = 2.3
 SHAPE = {'밑줄': 'underline', '띠': 'band', '테두리': 'box'}
 TIMES = {'': 1, ' 둘': 2, ' 셋': 3}
@@ -56,6 +59,7 @@ FOLLOW = '#labFollow'
 INST = '#view-instances'
 CR = 'dialog[open]:has([data-cr-sheet-close])'      # 처리 건 단계 옆 판(「판단」 보기)
 REASON = '판단 근거를 살펴보려고 설비를 경보 상태로 둡니다.'
+REASON2 = '순위와 성과 지표를 살펴보려고 설비를 경보 상태로 둡니다.'
 
 # 2 · 3절. 조치 방법(hitl.js renderSkillList · renderSkillDetail · 새 조치 방법 폼)
 SL, SK = '#skillList', '#skillDetail'
@@ -113,6 +117,7 @@ BTBOX = BOTH(f'{BND} > h3', BT, phrase='1순위가 바뀌는 값')
 BR = f'{BT} tbody tr:nth-child(2)'      # 둘째 줄 = 납기 지연 위약금(pj0605가 확인한다)
 BCELL = lambda n, **k: T(f'{BR} td:nth-child({n})', **k)
 BGO = f'{BR} [data-wi-bound]'
+PROW = lambda name: T(f'{WO} .panel-sec:has(> h3) table tbody tr', contains=name, nth=0)      # 「조치 후보별 관점 득실」 표의 그 조치 줄
 PERSP = T(f'{WI} input[data-wi-persp]', nth=2, anchor='center')      # 관점 중요도 칸 넷(재무 · 고객 · 내부 프로세스 · 학습과 성장) 가운데 셋째 — id가 없어 숫자 키로 넣는다
 
 # 7절. 성과 지표(kpi.js)
@@ -136,12 +141,11 @@ OPS = {
  'pj0101': [W(T('#mainStages a.stat:nth-child(4) .stat-value'), 20)],
  'pj0102': [C(MENU('plant'), '유압 설비 메뉴의'), C(TAB('scenario'), '결함 시뮬레이션에서'), W(T(U), 15), H(T(U), 'box', '1호기 카드의'),
             C(T(f'{U} button', contains='쿨러 열화 주입'), '쿨러 열화 주입을')],
- 'pj0103': [W(T('#labFollowPanel'), 10), H(T('#labFollowPanel'), 'box', '쿨러 성능이 떨어지면서'), LONG(T(FOLLOW, contains='처리 건이 열렸습니다'), 120)],
+ 'pj0103': [W(T('#labFollowPanel'), 10), H(T('#labFollowPanel'), 'box', '1호기 카드 아래를'), LONG(T(FOLLOW, contains='처리 건이 열렸습니다'), 120)],
  'pj0104': [SCROLL(T('#labFollowPanel'), bottom=40), C(T(f'{FOLLOW} button, {FOLLOW} a', contains='처리 건에서 보기', nth=0), '처리 건에서 보기를'),
             LONG(T(INST, contains='승인할까요?'), 180), H(T(f'{INST} p', contains='AI 판단', nth=0), 'band', '원인을 쿨러 핀 오염으로')],
  'pj0105': [C(T(f'{INST} [data-open-tab="judge"]', nth=0), '판단 근거 · 후보 비교 보기를'), W(T(f'{CR} table.opts'), 15),
-            H(T(f'{CR} h4.cr-h', contains='후보 비교'), 'underline', '아래 후보 비교 표를'), H(T(f'{CR} table.opts tbody tr:first-child', phrase='SOP-COOL-11'), 'underline', 'SOP-COOL-11이'),
-            H(T(f'{CR} dl[data-cr-facts] > div', contains='좋아지는 것'), 'box', '위쪽에는')],
+            H(T(f'{CR} h4.cr-h', contains='후보 비교'), 'underline', '아래 후보 비교 표를'), H(T(f'{CR} table.opts tbody tr:first-child', phrase='SOP-COOL-11'), 'underline', 'SOP-COOL-11이')],
  'pj0106': [],      # 앞 큐의 강조를 그대로 둔다
  'pj0107': [C(T(f'{CR} [data-cr-sheet-close]'), '근거를 닫고'), C(T('#tdRejectOpen'), '반려를 누른 뒤'), W(T('#tdReason'), 5), C(T('#tdReason'), '사유를 한 줄'), TYPE(REASON),
             C(T('#tdRejectCard'), '반려 확정을'), W(T(INST, contains='승인 요청 반려'), 20)],
@@ -164,7 +168,7 @@ OPS = {
             C(T(f'{KFOLD} > summary', phrase='연결된 지식', anchor='after'), '연결된 지식을 펴 볼게요'), W(T(KV2), 5), SCROLL(T(KV2), bottom=60),
             H(KV2ROW('적용 규칙'), 'band', '적용 규칙에는'), H(KV2ROW('영향 지표'), 'band', '영향 지표에는')],
  # 3. 내 조치를 SOP로 하나 더하기 — 새 조치 방법(정비 요청만 만들 수 있다)
- 'pj0301': [SCROLL(T('#skillNew'), top=120), C(T('#skillNew'), '새 조치 방법을 누릅니다'), W(T('#skName'), 10)],
+ 'pj0301': [SCROLL(T('#skillNew'), top=120), H(T('#view-skills .page-head p', contains='이 목록에서 고릅니다'), 'underline', '위쪽에 AI가 조치 후보를'), C(T('#skillNew'), '새 조치 방법을 누릅니다'), W(T('#skName'), 10)],
  'pj0302': [C(T('#skName'), '이름을 적고'), TYPE(MINE), SEL(T('#skRole'), '설비보전팀장', '설비보전팀장을'),
             C(T('#skDesc'), '사람이 현장에'), TYPE('핀 세척을 하기 전까지 설비를 세우지 않고 쿨러 바깥에서 바람을 더해 유온을 낮춘다.'),
             C(T('#skSop'), '절차 번호에는'), TYPE('SOP-COOL-16'), SEL(T('#skFm'), '쿨러 냉각 성능 상실', '대상 고장 유형은'), SEL(T('#skRel'), '완화 조치', '관계는 완화 조치'),
@@ -194,26 +198,25 @@ OPS = {
             W(T(f'{FACT(3)} dd', exact='2개 가능 · 3개 제외'), 15), W(T(CHANGED, contains='1순위가 팬 최대 운전에서 쿨러 핀 세척(으)로 바뀌었습니다'), 5)],
  'pj0502': [H(T(FACT(3)), 'box', '설비 제어 세 개가'), SCROLL(T(f'{OPTS} thead'), '제외 옆에는', top=70),
             H(T(f'{OPTS} tbody tr:nth-child(3) .opts-why small', contains='제외 — PLC 운전 모드가'), 'underline'),
+            H(OROW('SOP-COOL-13'), 'band', '여기 ‘부하 70퍼센트와'),
             H(OROW('SOP-COOL-14'), 'band', '정비 요청인 쿨러 핀 세척과'), H(OROW('SOP-COOL-16'), 'band', '제가 더한 조치는', keep=True)],
  'pj0503': [SEL(MODE, '현장 제어', '현장 제어로도'), C(RUN, '돌려 볼게요'), W(T(CHANGED, contains='1순위는 그대로 쿨러 핀 세척입니다'), 15), H(T(FACT(3)), 'box', '같은 세 개가')],
  'pj0504': [SEL(MODE, '지금 값 그대로', '지금 값 그대로로'), C(FANH, '30을 넣어 볼게요'), TYPE('30'), C(RUN, '팬을 이미 30시간째'),
             W(T(CHANGED, contains='부하 70 %와 야간 핀 세척(으)로 바뀌었습니다'), 15), SCROLL(T(f'{OPTS} thead'), top=70),
             H(OROW('SOP-COOL-11'), 'band', '조치 두 개에 감점이'), H(OROW('SOP-COOL-12'), 'band', keep=True),
             H(T(f'{OPTS} tbody tr:nth-child(2) .opts-why small', contains='감점 — 팬 100 % 연속 운전이 이미 24시간을 넘긴 경우'), 'underline', '화면에는 팬 수명 손실로'),
-            H(TEXT(CHANGED), 'band', '1순위가 부하 70 %와')],
+            H(T(f'{OPTS} tbody tr:first-child', contains='SOP-COOL-13'), 'band', '1순위가 부하 70퍼센트와')],
  'pj0505': [C(FANH, '딱 24시간을 넣으면'), CLEAR(), TYPE('24'), C(RUN, '어떨까요'), W(T(CHANGED, contains='팬 최대 운전(으)로 바뀌었습니다'), 15),
             H(OROW('SOP-COOL-11'), 'band', '감점이 붙지 않습니다'), C(FANH, '팬 연속 운전 시간은 비워서'), CLEAR(), KEY('Delete')],
  # 6. 무엇이 나은가 — 두 잣대로 견주기
- 'pj0601': [C(TAB('whatif'), '조건별 손익을 엽니다'), W(T('#wiLoad', exact='기준 계산'), 15), W(T('#wiAsset:has(option:first-child:checked)'), 5),
-            W(T('#wiPattern:has(option[value="COOLER_DEGRADATION"]:checked)'), 5), C(T('#wiLoad'), '기준 계산을 누를게요'), LONG(T(WHEAD, exact=BASE_SAYS), 40)],
+ 'pj0601': [C(MENU('trial'), '판단 실험에서'), C(TAB('whatif'), '조건별 손익을'), W(T('#wiLoad', exact='기준 계산'), 15), W(T('#wiAsset:has(option:first-child:checked)'), 5),
+            W(T('#wiPattern:has(option[value="COOLER_DEGRADATION"]:checked)'), 5), C(T('#wiLoad'), '기준 계산을 누릅니다'), LONG(T(WHEAD, exact=BASE_SAYS), 40)],
  'pj0602': [H(T(WOPT), 'box', '표에 순위가'), H(COL(1, anchor='center'), 'band', '맨 앞의 순위는'), H(T(f'{WOPT} thead th', exact='정책 점수'), 'underline', '정책 점수는'),
             H(T(f'{WO} .turn-facts dt', exact='판단 1순위'), 'underline', '판단 순위라고'), H(COL(5), 'band', '오른쪽의 손익 순위는'), H(TEXT(WHEAD), 'band', '지금은 둘 다')],
  'pj0603': [SCROLL(T(f'{MON} > h3'), '아래 손익 내역에', top=70), H(T(f'{MON} .seg button[aria-pressed="true"]', exact='팬 최대 운전', anchor='left', dx=-14), 'box', '처음에는 팬 최대 운전이'),
             H(ITEM('고장 위험'), 'band', '고장 위험과'), H(ITEM('에너지비(팬)'), 'band', '전기 요금', keep=True), C(CARD('쿨러 핀 세척'), '쿨러 핀 세척을 고르면'),
-            W(T(f'{MON} .seg button[aria-pressed="true"]', exact='쿨러 핀 세척'), 5), H(ITEM('생산 감소'), 'band', '못 만드는 생산과'),
+            W(T(f'{MON} .seg button[aria-pressed="true"]', exact='쿨러 핀 세척'), 5), H(ITEM('생산 감소'), 'band', '첫 줄의 생산 감소가'),
             H(ITEM('납기 지연 위약금'), 'band', '위약금,', keep=True), H(ITEM('정비 작업비'), 'band', '정비 작업비가', keep=True)],
- 'pj0604': [C(CARD(MINE), '제가 더한 조치도'), W(T(f'{MON} .seg button[aria-pressed="true"]', exact=MINE), 5), H(T(ITEMS), 'box', '손익이 미확인입니다'),
-            H(ITEM('정비 작업비'), 'band', '업무 시스템에 없어서')],
  'pj0605': [C(T(f'{WI} [data-wi-tab="values"]'), '업무 값을 고르고'), LONG(T(BGO), 40), SCROLL(T(f'{BND} > h3'), '아래로 내려가면', top=99),
             W(BCELL(2, exact='납기 지연 위약금'), 5), H(BTBOX, 'box', '1순위가 바뀌는 값이라는'), H(T(BR, contains='납기 지연 위약금'), 'band', '납기 지연 위약금 줄을'),
             H(BCELL(3), 'underline', '지금은 시간당', keep=1), H(BCELL(4), 'underline', '얼마 아래로', keep=1), C(T(BGO), '이 값으로 계산을'), W(T('#wiReset'), 20),
@@ -223,6 +226,7 @@ OPS = {
  'pj0607': [C(T(f'{WI} [data-wi-tab="rules"]'), '규칙을 고르고'), W(T('#wiPersp'), 15), SCROLL(T(f'{WO} h3', contains='조치 후보별 관점 득실'), '내려가면', top=180),
             H(PERSP, 'box', '내부 프로세스에 3을'), C(PERSP, '세 배로'), KEY('3'), C(T('#wiPersp'), '관점 비중으로 다시 계산을'),
             LONG(T(WHEAD, contains='판단 1순위는 「쿨러 핀 세척」'), 40), SCROLL(T(WHEAD), top=120), H(TEXT(WHEAD), 'band', '판단 1순위가'),
+            SCROLL(T(f'{WO} h3', contains='조치 후보별 관점 득실'), '핀을 닦으면 유온이', top=90), H(PROW('쿨러 핀 세척'), 'band', '이 관점에서 잃는 게'),
             C(T('#wiReset'), '원래대로를 눌러 둡니다'), W(T(WHEAD, exact=BASE_SAYS), 15)],
  # 7. 회사 목표의 어디에 닿나 — 성과 지표
  'pj0701': [C(MENU('system'), '시스템 메뉴의'), C(TAB('kpi'), '성과 지표를 엽니다'), LONG(T(f'{K} .kpi-stats'), 40), W(T(f'{K} [data-kpi-period="24h"][aria-pressed="true"]'), 5),
@@ -239,13 +243,29 @@ OPS = {
  'pj0704': [C(SHFOLD('이 목표가 받치는 목표'), '이 목표가 받치는 목표도'), W(SHWHY('무재해 운전 → 설비 가용성 확보'), 5), SCROLL(SHWHY('무재해 운전 → 설비 가용성 확보'), bottom=80),
             H(T(f'{SH} .sheet-head p.muted', contains='무재해 운전'), 'underline', '무재해 운전이라는'), H(SHWHY('무재해 운전 → 설비 가용성 확보'), 'band', '그 무재해 운전이')],
  # 8. 돌려놓고 넘어가기
- 'pj0801': [C(T(f'{SH} [data-kpi-sheet-close]'), '이제 돌려놓을게요'), C(MENU('plant'), '결함 시뮬레이션에서'), C(TAB('scenario')), W(T(U), 15),
+ 'pj0801': [C(MENU('plant'), '유압 설비 메뉴의'), C(TAB('scenario'), '결함 시뮬레이션에서'), W(T(U), 15),
             C(T(f'{U} button', contains='쿨러 복구'), '쿨러 복구를 누르면'), C(MENU('knowledge'), '조치 방법에서'), C(TAB('skills')),
             C(T(f'{SL} .row', contains=MINE), '그 조치를 고르고'), OPENED(MINE), C(T('#skillMore-trigger'), '더 보기에서'), C(T('#skDelete'), '지우기를 누른 뒤'),
             C(T('dialog.confirm-dialog[open] button[value="ok"]'), '한 번 더 확인합니다'), W(T('[role="status"]', contains='함께 지웠습니다', nth=0), 15)],
  'pj0802': [C(MENU('plant'), '실시간 모니터링을'), C(TAB('trends'), '열어 보면'), W(T(f'{U1} b', exact='HYD-01'), 15),
             LONG(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 180), H(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 'box', '1호기가 다시 운전 중이고')],
- 'pj0803': [P(T('#view-trends .page-head p'), '추천안 한 장에서')],      # 강조 없는 이동 — 앞 큐의 테두리를 지운다
+ 'pj0803': [P(T('#view-trends .page-head p'), '이번 시간에 처음 받은')],      # 강조 없는 이동 — 앞 큐의 테두리를 지운다
+ # ── 04-2. 1절 추천안 다시 띄우기(04-1의 1절과 같은 화면 — 처리 건 목록에 04-1의 반려 건이 하나 있다)
+ 'pj0901': [W(T('#mainStages a.stat:nth-child(4) .stat-value'), 20)],
+ 'pj0902': [C(MENU('plant'), '유압 설비 메뉴에서'), C(TAB('scenario'), '결함 시뮬레이션을 열고'), W(T(U), 15), H(T(U), 'box', '1호기에서'),
+            C(T(f'{U} button', contains='쿨러 열화 주입'), '쿨러 열화 주입을'), W(T('#labFollowPanel'), 10), LONG(T(FOLLOW, contains='처리 건이 열렸습니다'), 120)],
+ 'pj0903': [SCROLL(T('#labFollowPanel'), bottom=40), C(T(f'{FOLLOW} button, {FOLLOW} a', contains='처리 건에서 보기', nth=0), '처리 건에서 보기를'),
+            LONG(T(INST, contains='승인할까요?'), 180), H(T(f'{INST} p', contains='AI 판단', nth=0), 'band', '팬 최대 운전을 추천했네요'),
+            C(T(f'{INST} [data-open-tab="judge"]', nth=0), '판단 근거 · 후보 비교 보기를'), W(T(f'{CR} table.opts'), 15),
+            H(T(f'{CR} table.opts tbody tr:first-child'), 'band', '아래 후보 비교 표에서'), H(T(f'{CR} dl[data-cr-facts] > div', contains='좋아지는 것'), 'box', '위쪽에는')],
+ 'pj0904': [C(T(f'{CR} [data-cr-sheet-close]'), '근거를 보던 창을 닫고'), C(T('#tdRejectOpen'), '반려를 누릅니다'), W(T('#tdReason'), 5), C(T('#tdReason'), '사유를 한 줄'), TYPE(REASON2),
+            C(T('#tdRejectCard'), '반려 확정을'), W(T(INST, contains='승인 요청 반려'), 20)],
+ # 4절. 돌려놓고 넘어가기 — 유압 설비 메뉴는 pj1001이 펴 둔 채라 pj1002는 화면만 바꾼다
+ 'pj1001': [C(T(f'{SH} [data-kpi-sheet-close]'), '이제 실습하면서 바꾼 걸'), C(MENU('plant'), '유압 설비 메뉴를'), C(TAB('scenario'), '결함 시뮬레이션에서'), W(T(U), 15),
+            C(T(f'{U} button', contains='쿨러 복구'), '쿨러 복구를 누릅니다')],
+ 'pj1002': [C(TAB('trends'), '실시간 모니터링을'), W(T(f'{U1} b', exact='HYD-01'), 15),
+            LONG(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 180), H(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 'box', '1호기가 다시 운전 중이고')],
+ 'pj1003': [P(T('#view-trends .page-head p'), '이번 시간에 본')],
 }
 
 
@@ -270,17 +290,15 @@ def marks(note):
     return want
 
 
-def build(md):
+def build(md, name):
     rs, cues = rows(md), []
     ids = [r[2] for r in rs]
     if not ids:
-        sys.exit(f'{SRC}: 큐 줄(| pjNNNN | 발화 | 조작 |)이 없다')
+        sys.exit(f'{name}: 큐 줄(| pjNNNN | 발화 | 조작 |)이 없다')
     if len(set(ids)) != len(ids):
         sys.exit(f'대본에 같은 큐 id가 두 번: {sorted(i for i, n in Counter(ids).items() if n > 1)}')
     if set(ids) - set(OPS):
         sys.exit(f'조작 표(OPS)에 없는 대본 큐: {[i for i in ids if i not in OPS]}')
-    if set(OPS) - set(ids):
-        sys.exit(f'대본에 없는 큐의 조작: {sorted(set(OPS) - set(ids))}')
     gap = GAP_FIRST
     for k, (seg, name, cid, text, note) in enumerate(rs):
         ops, last = OPS[cid], -1.0
@@ -312,27 +330,37 @@ def dump(doc, path):
 
 
 def main():
-    cues = build(SRC.read_text(encoding='utf-8'))
-    order = [c['id'] for c in cues]
+    made = []
+    for script, out, title in PARTS:
+        cues = build((SRC / f'{script}.md').read_text(encoding='utf-8'), script)
+        made.append((script, out, title, cues))
+    ids = [c['id'] for *_, cues in made for c in cues]
+    if len(set(ids)) != len(ids):
+        sys.exit(f'두 편에 같은 큐 id: {sorted(i for i, n in Counter(ids).items() if n > 1)}')
+    if set(OPS) - set(ids):
+        sys.exit(f'두 대본에 없는 큐의 조작: {sorted(set(OPS) - set(ids))}')
     if PICK:
         a, z = PICK[0].split('-')
-        if a not in order or z not in order or order.index(a) > order.index(z):
-            sys.exit(f'--고르기 범위가 큐 차례에 없다: {PICK[0]}')
-        part = cues[order.index(a):order.index(z) + 1]
-        dump({'voice_id': VOICE, 'model_id': MODEL, 'note': f'{OUT.name}의 {PICK[0]} 사본(--고르기)', 'cues': part}, PICK[1])
-        print(f'{PICK[0]}: 큐 {len(part)} · 구간 {sorted({c["segment"] for c in part})} · 글자 {sum(len(c["text"]) for c in part)} → {PICK[1]}')
-        return
-    dump({'voice_id': VOICE, 'model_id': MODEL,
-          'note': f'통합반 3회차 실습 04 포털에서 SOP · 판단 규칙 · 성과 견주기 들여다보기(포털 main 894ba38f9). {SRC.name}에서 {Path(__file__).name}로 만든다 — 손으로 고치지 않는다. '
-                  '모듈 segs/act04p.mjs → segs/map.mjs. gap은 앞 말이 끝나고 이 말을 시작할 때까지의 초(앞 큐 조작 칸의 「쉼:」).',
-          'cues': cues}, OUT)
-    by = {}
-    for c in cues:
-        by.setdefault((c['segment'], c['section']), []).append(c)
+        for script, out, title, cues in made:
+            order = [c['id'] for c in cues]
+            if a in order and z in order and order.index(a) <= order.index(z):
+                part = cues[order.index(a):order.index(z) + 1]
+                dump({'voice_id': VOICE, 'model_id': MODEL, 'note': f'{out}의 {PICK[0]} 사본(--고르기)', 'cues': part}, PICK[1])
+                print(f'{PICK[0]}: 큐 {len(part)} · 구간 {sorted({c["segment"] for c in part})} · 글자 {sum(len(c["text"]) for c in part)} → {PICK[1]}')
+                return
+        sys.exit(f'--고르기 범위가 한 편의 큐 차례에 없다: {PICK[0]}')
     hl = lambda cs: sum(1 for c in cs for o in c['ops'] if o[0] == 'point' and o[1].get('hl'))
-    for (n, name), cs in by.items():
-        print(f'구간 {n} {name}: 큐 {len(cs)} · 조작 {sum(len(c["ops"]) for c in cs)} · 강조 {hl(cs)} · 글자 {sum(len(c["text"]) for c in cs)}')
-    print(f'모두 큐 {len(cues)} · 구간 {len(by)} · 강조 {hl(cues)} · 글자 {sum(len(c["text"]) for c in cues)} → {OUT.name}')
+    for script, out, title, cues in made:
+        dump({'voice_id': VOICE, 'model_id': MODEL,
+              'note': f'통합반 3회차 실습 {title}. {script}.md에서 {Path(__file__).name}로 만든다 — 손으로 고치지 않는다. '
+                      '모듈 segs/act04p.mjs → segs/map.mjs. gap은 앞 말이 끝나고 이 말을 시작할 때까지의 초(앞 큐 조작 칸의 「쉼:」).',
+              'cues': cues}, HERE / out)
+        by = {}
+        for c in cues:
+            by.setdefault((c['segment'], c['section']), []).append(c)
+        for (n, name), cs in by.items():
+            print(f'구간 {n} {name}: 큐 {len(cs)} · 조작 {sum(len(c["ops"]) for c in cs)} · 강조 {hl(cs)} · 글자 {sum(len(c["text"]) for c in cs)}')
+        print(f'{out}: 큐 {len(cues)} · 구간 {len(by)} · 강조 {hl(cues)} · 글자 {sum(len(c["text"]) for c in cues)}')
 
 
 if __name__ == '__main__':

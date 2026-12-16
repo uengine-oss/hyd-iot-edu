@@ -39,7 +39,7 @@
 //   단계 · 대상(「」는 글을 그대로 감싼다):
 //     짚기 <짚을 대상> + 모양 칸 · 짚기 지움 · 글상자 <이름> [앞 N줄] · 글상자 걷기 · 새 터미널(열고 프롬프트를 기다린 뒤 결과 뒤 쉼) · 폴더 펴기 | 폴더 접기 | 파일 열기 <랩 폴더 기준 경로>(깊이는 경로 마디 수) ·
 //     탐색기 복사 붙여 넣기 <경로>(행을 골라 Ctrl+C · Ctrl+V — 붙인 새 행의 이름을 기억한다) · 이름 바꾸기 「새 이름」(같은 구간에서 방금 붙인 행을 F2로 — 4회차 「.env.example을 복사해 붙여 넣고 이름을 .env로」) ·
-//     저장(Ctrl+S — 앞 탭이 저장될 때까지) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」(앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로 — 단계조작.mjs 편집기찾기) ·
+//     저장(Ctrl+S — 앞 탭이 저장될 때까지) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기) ·
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
 //     터미널 굴리기 「보일 줄의 글」(출력이 터미널 칸보다 길어 짚을 줄이 위로 밀렸을 때 그 줄이 보일 때까지 휠로 위로 — lab-common termScrollTo) · 터미널 맨 아래로(빈 프롬프트가 맨 끝 줄로 보일 때까지 아래로.
 //     위로 굴린 뒤 명령 · 엔터 · 새 터미널 · 구간 끝 앞에 꼭 둔다 — 검사가 멈춘다. 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다) ·
@@ -234,7 +234,7 @@ export const 단계 = {
  '저장': none,
  '탭 닫기': s => { if (!s) throw '탭 이름'; return {name: quoted(s)[0] ?? s}; },
  '줄로 가기': s => { const m = /^(\d+)(?:~(\d+))?$/.exec(s); if (!m) throw '「N」 또는 「N~M」(파일의 줄 번호)'; return {n: Number(m[1]), m: Number(m[2] ?? m[1])}; },
- '편집기 찾기': s => ({text: one(s, '찾을 값(그 파일에서 한 줄만 걸리는 글 — Codex가 짚은 설비 코드 · 태그 같은 값)')}),
+ '편집기 찾기': s => { const m = /^(「[^」]*」) (\d+)개$/.exec(s); return {text: one(m ? m[1] : s, '찾을 값(그 파일에서 한 줄만 걸리는 글 — Codex가 짚은 설비 코드 · 태그 같은 값, 여럿이 걸리면 뒤에 N개)'), n: m ? Number(m[2]) : 1}; },
  '맨 위로': s => ({first: one(s, '그 파일 첫 줄의 앞 글')}),
  '명령': s => ({text: one(s, '칠 명령')}),
  '엔터': none,
@@ -599,7 +599,7 @@ async function 한단계(c, ctx, r, st, P) {
   case '저장': await c.key('Control+s'); await ctx.waitFor('!document.querySelector(".tabs-container .tab.active.dirty")', 5000); return rep(ctx, {op: 'key', target: '저장(Ctrl+S)'});
   case '줄로 가기': await editorShow(c, ctx, a.n, a.m); return rep(ctx, {op: 'scroll', target: '편집기 줄 ' + a.n + '~' + a.m});
   case '맨 위로': await editorTop(c, ctx, a.first); return rep(ctx, {op: 'scroll', target: '편집기 맨 위'});
-  case '편집기 찾기': return 편집기찾기(c, ctx, a.text);
+  case '편집기 찾기': return 편집기찾기(c, ctx, a.text, a.n);
   case '명령': { const q = await termLine(c, ctx, prompt); await c.clickAt(q.x + 300, q.y); await c.typeKeys(a.text); st.cmd = a.text; return; }
   case '엔터': if (st.cmd != null) await 친글확인(c, ctx, prompt, st.cmd); st.cmd = null; await c.key('Enter'); st.ran = Date.now(); return;
   case '실행 기다림': await 실행끝기다림(c, ctx, st.ran, prompt, a.text, 60000); return afterResult(ctx);

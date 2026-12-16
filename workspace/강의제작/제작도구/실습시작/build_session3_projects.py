@@ -33,6 +33,9 @@ v28 — 2회차 원자료 표를 부르는 이름을 2회차 07 · 사실표 「
 05 가이드 「구성 요소 표 · 줄」 → 「구성 요소 테이블 · 행」, 두 가이드 폴더 표 「설비 자료 표」 → 「원자료 테이블(plant 폴더)」, 05 부탁 글 FIRST 「설비 자료와 이어지거든」 → 「구성 요소 테이블과 이어지거든」,
 05 결과 화면 「받은 설비 자료(…)에 없습니다」 → 「구성 요소 테이블(…)에 없습니다」, 06 알림 「설비 자료 sensors.csv」 → 「센서 테이블(data/plant/sensors.csv)」. 말만 바뀐 판이라 Codex 시험은 다시 돌리지 않았다(코딩랩 「부탁 글」).
 v29(통합반만) — v28에서 실전반 몫을 뺀 판(2026-12-16 반마다 나눔 — 작업/2026-12-16_반마다-실습자료-나누기). 실전반은 v28 그대로이고, 공통 과정의 파일은 두 반이 바이트까지 같다.
+v30 — 2026-12-17 「왜 SOP와 결정표로 옮기나」를 자료와 화면에서 푼 판(작업/2026-12-16_실습-화면윤문/3회차): 운전팀 요청 글 · 05 가이드의 취지를 「경보가 뜨면 프로그램이 읽고 판정하게」로,
+05 결과 화면의 결정표를 입력 데이터마다 한 열로(읽지 못한 조건은 적힌 글 그대로 보임), 두 랩 규칙 파일에 쉼표 줄(session3_criteria_lab.RULES), 06 업무 값에서 쓰이지 않던 남은_주문을 뺌,
+부탁 글 스물셋을 확정 글로(05 6장의 쿨러 핀 세척 고침도 가이드에 든 부탁이 됐다).
 """
 from pathlib import Path
 import argparse
@@ -48,8 +51,8 @@ import session3_judge_lab as JL
 # 옛 구조 생성기가 같은 랩에 쓰던 package-index id(build_session3_lab.ID) — 이 생성기가 등록할 때 지운다
 OLD_IDS = {('통합반', 'criteria'): ('integrated-03-criteria',), ('통합반', 'judge'): ('integrated-03-judge',), ('실전반', 'judge'): ('practical-03-judge',)}
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v29-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v28-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v30-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v30-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 FOLDERS = {module.FOLDER for module in LABS.values()}
 # extra/에만 둘 자료의 표식 — extra/ 밖 학생 파일(랩 폴더 옆 가이드까지)에 한 번이라도 나오면 새어 든 것이다(extra_errors).

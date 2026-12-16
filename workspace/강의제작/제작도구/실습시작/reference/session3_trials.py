@@ -6,6 +6,7 @@
 하는 일(모든 랩 명령은 학생 조건 — UTF-8 모드 꺼짐 · cp949 파이프, 코딩랩 「함정」):
 - 지금 생성기로 두 랩을 새로 짓는다.
 - 05: 빈 표 → 강사 표(session3_answers — 이론의 꼴: 한 칸에 쉼표로 적은 「또는」 · 「-」 상관없음 · 조치 입력)가 알림 없이 읽히는가
+  → 결정표가 입력 데이터마다 한 칸인가(table_of), 읽지 못한 조건이 그 표에 적힌 글 그대로 보이는가(decision_table — 그것을 숨기는 화면 코드를 넣으면 잡히는지까지)
   → Unique도 받는가 → 일부러 틀린 줄 다섯이 다섯 다 파일:줄과 함께 알려지는가 → 한글이 ?로 깨진 표는 그 까닭과 함께 멈추는가.
 - 06: 빈 판단 기능 알림 → 판단 기능 판마다(강사 판 JUDGE · 다른 맞는 판 ALT_JUDGE) 맞는 답 여섯이 맞는 판정과 같은가,
   05 표를 다른 맞는 꼴(결정 차례 바꿈 · 제외 규칙을 두 줄로 나눔 · Unique)로 바꿔도 같은가 → 적은 꼴이 다른 표 → 결정마다 따로 낸 판단 기능
@@ -29,6 +30,7 @@
 """
 from pathlib import Path
 import csv
+import html
 import io
 import os
 import re
@@ -281,6 +283,58 @@ def guide06(out):
     LOG.append('\n가이드 06: 명령 창의 결과(01 · 03 · 04 · 05 · 06 · 07 · 08 · 10 · 11)가 실제 출력에 그 차례로 있음\n')
 
 
+def table_of(folder, title):
+    """05 결과 화면에서 제목이 title로 시작하는 결정표 → (칸 이름, [[칸 글 …] …]). 칸 글은 꼬리표를 걷고 줄(div · 아래 줄)은 「 / 」로 잇는다."""
+    page = (folder / 'output/result.html').read_text(encoding='utf-8')
+    card = next(c for c in page.split('<div class="card">')[1:] if re.sub(r'<[^>]+>', '', c.split('</h3>')[0]).startswith(title))
+    text = lambda cell: html.unescape(re.sub(r'\s*/\s*$|^\s*/\s*', '', re.sub(r'(?: / )+', ' / ', re.sub(r'<[^>]+>', '', re.sub(r'<div class="rule">|<span class="sub-line">', ' / ', cell))))).strip()
+    rows = [[text(c) for c in re.findall(r'<t[hd][^>]*>(.*?)</t[hd]>', tr, re.S)] for tr in re.findall(r'<tr>(.*?)</tr>', card.split('</table>')[0], re.S)]
+    return rows[0], rows[1:]
+
+
+def decision_screen(f, out):
+    """05 결정표 화면 — 이론 29장처럼 입력 데이터마다 한 칸이고, 읽지 못한 조건은 그 표에 적힌 글 그대로 보인다. f는 강사 표가 든 05 랩 폴더(끝나면 그대로 돌려놓는다)."""
+    run(f, out=out, label='05_5_결정표화면')
+    head, rows = table_of(f, '지금 해도 되나')
+    assert head == ['규칙', '운전 모드', '조치 종류', '판정', '근거 문장'], ('결정표 칸', head)
+    assert [r[1:4] for r in rows] == [['원격 자동', '원격 조치', '허용'], ['원격 수동, 현장 제어', '원격 조치', '제외'], ['-', '정비 요청', '허용']], ('결정표 줄', rows)
+    head, rows = table_of(f, '불리한 점은 없나')
+    assert head == ['규칙', '조치', '팬 100 % 연속(h)', '판정', '감점액(원)', '근거 문장'], ('감점 결정표 칸', head)
+    assert rows[0][1:5] == ['SOP-COOL-11 / 팬 최대 운전 / SOP-COOL-12 / 팬 최대 운전과 부하 80 %', '> 24', '감점', '200,000'], ('감점 결정표 줄', rows)
+
+    path, screen = f / 'app/features/rules.csv', f / 'app/utils/actions.py'
+    rules, code = path.read_text(encoding='utf-8'), screen.read_text(encoding='utf-8')
+    # 읽지 못하는 조건 꼴마다 — (규칙 번호, 조건 글, 그 표에 그대로 보여야 하는 글)
+    broken = [('11', '운전모드 = 원격 자동; 조치_종류 = 원격 조치', '운전모드 = 원격 자동'), ('12', '운전_모드 = 원격', '운전_모드 = 원격'),
+              ('13', '운전_모드 = 원격 자동; 팬100_연속_시간 > 하루', '팬100_연속_시간 > 하루'), ('14', '원격 자동일 때', '원격 자동일 때'), ('15', '', '(비어 있음)')]
+
+    def hidden():
+        """읽지 못한 조건 가운데 표에 보이지 않거나, 그 줄에 상관없음(-)이 찍혀 넓게 읽히는 것."""
+        head, rows = table_of(f, '지금 해도 되나')
+        by = {r[0]: r for r in rows}
+        return [no for no, _, raw in broken if raw not in by[no][1:-2] or '-' in by[no]]
+    put(path, rules + csv_rows([('지금 해도 되나', no, text, '허용', '', '') for no, text, _ in broken]))
+    shown = run(f, out=out, label='05_5_읽지못한조건', code=1)
+    assert table_of(f, '지금 해도 되나')[0] == ['규칙', '운전 모드', '조치 종류', '읽지 못한 조건', '판정', '근거 문장'], ('읽지 못한 조건 칸', table_of(f, '지금 해도 되나')[0])
+    assert not hidden(), ('읽지 못한 조건이 결정표에서 숨음', hidden(), table_of(f, '지금 해도 되나'))
+    part = shown[shown.index('[결정과 결정표]'):shown.index('[SOP 카드]')]
+    assert all(raw in part for *_, raw in broken), ('읽지 못한 조건이 터미널 결정표에서 숨음', part)
+    # 자가시험 — 읽지 못한 조건을 버리는 화면 코드를 넣으면 이 검사가 잡아야 한다
+    blind = code.replace('            unread.append(part)\n', '')
+    assert blind != code, '자가시험의 바꿀 자리를 찾지 못함'
+    put(screen, blind)
+    run(f, out=out, label='05_5_자가시험_조건을숨기는화면', code=1)
+    assert hidden(), '자가시험 실패 — 읽지 못한 조건을 버리는 화면을 잡지 못함'
+    LOG.append(f'자가시험 결정표: 읽지 못한 조건을 버리는 화면 — 규칙 {hidden()}에서 잡힘\n')
+    put(screen, code)
+    # 읽히지만 꼴이 다른 조건 — 범위 · 다른 연산자 글자 · 아님 · 입력 데이터에 적지 않은 입력(칸이 더 생긴다)
+    put(path, rules + csv_rows([('불리한 점은 없나', '2', '팬100_연속_시간 ≥ 20시간; 팬100_연속_시간 <= 24', '감점', '1', ''), ('불리한 점은 없나', '3', '운전_모드 != 원격 자동; 조치 = -', '감점', '1', '')]))
+    run(f, out=out, label='05_5_범위와아님', code=1)
+    head, rows = table_of(f, '불리한 점은 없나')
+    assert head[1:4] == ['조치', '팬 100 % 연속(h)', '운전 모드'] and [r[1:4] for r in rows[1:]] == [['-', '>= 20 그리고 <= 24', '-'], ['-', '-', '!= 원격 자동']], ('범위 · 아님', head, rows)
+    put(path, rules)
+
+
 def lab05(out):
     f = out / 'action-criteria-lab'
     B3.make(C, f, '통합반')
@@ -292,6 +346,7 @@ def lab05(out):
     # 강사 표는 이론의 꼴(한 칸에 쉼표로 여럿 · 「-」 · 조치 입력)이고 머리 줄대로 적었다 — 넣을 수 없는 줄도, 늘 뜨는 알아 둘 것도 없어야 한다
     assert '넣을 수 없는 줄' not in shown and '알아 둘 것' not in shown and shown.count('SOP-COOL-1') >= 5, ('05_2', shown[:800])
     assert shown.index('[결정과 결정표]') < shown.index('[SOP 카드]') and '조치 종류(SOP에서)' in shown, ('05_2 차례 · 조치 종류 칸', shown[:1500])
+    decision_screen(f, out)
     assert '적지 않은 항목' not in shown, ('05_2 강사 표는 항목을 다 적었다 — 완화 조치에는 없애는 원인을 묻지 않는다', shown[-2500:])
     # 한 SOP의 항목 줄을 아예 빼면(가이드 부탁 v18에서 Codex가 SOP-COOL-15의 작업 전제 조건을 이렇게 뺐다) 카드에 적지 않은 항목으로 보인다 — 막지는 않는다
     full = (f / 'app/features/sop_table.csv').read_text(encoding='utf-8')
@@ -334,7 +389,8 @@ def lab05(out):
     put(f / 'app/features/expected_cases.csv', cases + '7,원격 자동, 팬 30시간째에 팬 최대 운전,원격 자동,SOP-COOL-11,30,감점,200000,이미 24시간을 넘겼다면 팬 최대 운전 조치는 팬 수명 손실로 20만 원을 감점해서 비교한다.\n')
     assert (f / 'app/features/rules.csv').read_text(encoding='utf-8') != rules, '쉼표 시험의 바꿀 자리를 찾지 못함'
     commas = run(f, out=out, label='05_2_따옴표없는쉼표')
-    assert '넣을 수 없는 줄' not in commas and commas.count('이어 읽었습니다') == 2 and '조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시' in commas, ('05_2 쉼표', commas[:2000])
+    assert '넣을 수 없는 줄' not in commas and commas.count('이어 읽었습니다') == 2, ('05_2 쉼표', commas[:2000])
+    assert table_of(f, '불리한 점은 없나')[1][0][1:3] == ['SOP-COOL-11 / 팬 최대 운전 / SOP-COOL-12 / 팬 최대 운전과 부하 80 %', '> 24'], ('05_2 쉼표 — 이어 읽은 조건', table_of(f, '불리한 점은 없나'))
     put(f / 'app/features/expected_cases.csv', cases)
     # 줄 끝에 쉼표를 하나 더 찍은 줄(가이드 부탁 v15에서 Codex가 「매뉴얼에 없음 — …,,」로 적었다) — 빈 칸이라 그냥 빼고, 근거 문장에 쉼표가 들어가지도 알림이 뜨지도 않는다
     put(f / 'app/features/rules.csv', rules)
@@ -680,6 +736,9 @@ def practical(out):
         base = B3.make(module, folders['통합반'], '통합반')[1]
         B3.make(module, folders['실전반'], '실전반')
         share = module.share()
+        for course, folder in folders.items():      # 쉼표 줄은 두 반 · 두 랩 모두(공통 과정의 줄)
+            rules = (folder / 'AGENTS.md').read_text(encoding='utf-8')
+            assert rules.count(C.RULES) == 1 and (EXTRA_FOLDER + '/' in rules) == (course == '실전반'), (module.FOLDER, course, '규칙 파일의 쉼표 줄 · extra 줄', rules[-400:])
         left = integrated_errors(folders['통합반'], share, B3.EXTRA_MARKS[module.FOLDER])
         assert not left, (module.FOLDER, 'K-10 통합반 판에 실전반 몫이 남음', left)
         for folder in folders.values():

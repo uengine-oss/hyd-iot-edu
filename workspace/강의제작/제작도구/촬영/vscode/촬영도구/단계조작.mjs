@@ -26,10 +26,10 @@ export async function 크기표시기다림(c, ctx) {
 }
 
 // ── 편집기 찾기: 앞에 있는 편집기에서 Ctrl+F 찾기 창에 값을 넣어 그 줄로 간다(학생이 Codex가 짚은 찾는 값 — 설비 코드 · 태그 — 으로 원자료 줄을 여는 길, 설계안 7절 「자료를 보는 법」).
-// 커서를 그 파일 맨 앞에 두고 찾아 첫 걸림으로 가며, 걸림이 하나가 아니면 멈춘다(표에 한 줄만 가리키는 값을 적는다). 찾은 뒤 Esc로 찾기 창을 닫는다 — 찾은 글은 골라진 채 그 줄이 보인다.
+// 커서를 그 파일 맨 앞에 두고 찾아 첫 걸림으로 가며, 걸림이 하나가 아니면 멈춘다(표에 한 줄만 가리키는 값을 적는다 — 여럿이 걸리는 것을 보이는 장면은 n에 그 수를 주고, 그때는 찾기 창의 「1 of n」이 읽히게 잠깐 둔다). 찾은 뒤 Esc로 찾기 창을 닫는다 — 찾은 글은 골라진 채 그 줄이 보인다.
 // 편집기에 입력 초점이 없으면(Codex 칸 등) 편집기의 보이는 칸을 눌러 가져온다(누른 자리는 Ctrl+Home이 맨 앞으로 되돌린다). 글 전체 층(.view-lines)은 편집기를 굴린 만큼 위로 올라가
 //   화면 밖에 있을 수 있으므로, 누를 자리는 보이는 칸(.editor-scrollable)에서 잡는다.
-export async function 편집기찾기(c, ctx, text) {
+export async function 편집기찾기(c, ctx, text, n = 1) {
  const zone = () => c.serial(() => ctx.p.evaluate(zoneInPage));
  if (await zone() !== 'editor') {
   const e = await c.serial(() => ctx.p.evaluate(() => { const v = [...document.querySelectorAll('.part.editor .editor-instance .editor-scrollable')].find(x => x.getBoundingClientRect().height > 0); if (!v) return null; const b = v.getBoundingClientRect(); return {x: b.x + Math.min(b.width - 40, 520), y: b.y + 30}; }));
@@ -42,8 +42,9 @@ export async function 편집기찾기(c, ctx, text) {
  await c.key('Control+a');   // 찾기 창에 남은 앞 값을 고른 뒤 덮어 쓴다
  await c.type(text);
  const got = async () => c.serial(() => ctx.p.evaluate(() => document.querySelector('.part.editor .find-widget .matchesCount')?.textContent?.trim() ?? ''));
- let n = ''; for (let k = 0; k < 30 && !/^\d+ of \d+$|No results/.test(n = await got()); k++) await ctx.sleep(100);
- if (n !== '1 of 1') stop(ctx, '편집기 찾기 「' + text + '」: 걸림이 하나가 아님(' + (n || '셈 없음') + ') — 한 줄만 가리키는 값을 표에 적는다');
+ let count = ''; for (let k = 0; k < 30 && !/^\d+ of \d+$|No results/.test(count = await got()); k++) await ctx.sleep(100);
+ if (count !== '1 of ' + n) stop(ctx, '편집기 찾기 「' + text + '」: 걸림이 ' + (n === 1 ? '하나가' : n + '개가') + ' 아님(' + (count || '셈 없음') + ') — ' + (n === 1 ? '한 줄만 가리키는 값을 표에 적는다' : '표에 적은 수를 그 파일에서 다시 센다'));
+ if (n > 1) await ctx.sleep(1500);
  await c.key('Escape');
  await ctx.waitFor('!document.querySelector(".part.editor .find-widget.visible")', 5000);
  const seen = await c.serial(() => ctx.p.evaluate(t => { const A = document.querySelector('.part.editor .editor-instance .editor-scrollable')?.getBoundingClientRect(); const l = [...document.querySelectorAll('.part.editor .editor-instance .view-line')].find(x => x.textContent.replace(/\u00a0/g, ' ').includes(t)); const b = l?.getBoundingClientRect(); return !!(A && b && b.top >= A.top - 1 && b.bottom <= A.bottom + 1); }, text));

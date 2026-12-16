@@ -33,12 +33,15 @@ OPS_REQUEST = '''# 운전팀 요청 — 쿨러 성능 저하 경보 때 해도 �
 쿨러 성능 저하 경보가 뜨면 무엇을 해도 되는지 사람마다 판단이 다릅니다.
 같은 경보에 어떤 날은 팬을 올리고 어떤 날은 부하를 내렸고, 관제 화면에서 사람이 조작하고 있는데 원격 조치를 내리려던 일도 있었습니다.
 
-HM-8 매뉴얼(`manual_hm8_cooler.md`)의 쿨러 조치 부분을, 누가 판단해도 같은 답이 나오는 조치 기준으로 정리해 주세요.
+그래서 앞으로는 경보가 뜨면 프로그램이 조치마다 지금 해도 되는지 판정해서 담당자에게 보여 주게 하려고 합니다.
+그런데 조치 기준이 매뉴얼에 글로만 적혀 있어 프로그램이 읽어 쓸 수 없습니다.
+
+HM-8 매뉴얼(`manual_hm8_cooler.md`)의 쿨러 조치 부분을, 프로그램이 읽을 수 있는 표로 옮겨 주세요.
 조치마다 어떻게 하는지와, 지금 해도 되는지를 가를 조건이 있으면 됩니다.
 
 ## 먼저 알고 싶은 상황
 
-아래 다섯 상황에서 그 조치를 해도 되는지부터 알고 싶습니다.
+아래 다섯 상황에서 그 조치를 해도 되는지부터 알고 싶습니다. 5번 말고는 팬을 아직 최대로 돌리지 않은 때입니다.
 
 1. 원격 자동일 때 팬 최대 운전
 2. 관제 화면에서 사람이 조작하는 중(원격 수동)에 팬 최대 운전
@@ -83,15 +86,15 @@ ALARM_CASE = {
 }
 
 # 06 — 업무 값. 원 단위로 적는다(시드의 만원 값 × 10000). 설비마다 그 설비의 생산 오더와 정비 기준이다.
-def business_rows(unit, order, made, worth, left, stop, cost):
+# 생산 오더의 남은 주문 수량은 두지 않는다 — 어느 계산에도 쓰이지 않고, 손으로 따라가는 셈의 8시간 2,400개와 부딪혀 보였다(2026-12-17).
+def business_rows(unit, order, made, worth, stop, cost):
     return [('시간당_생산량', made, '개/시간', f'MES 생산 오더 {order}(펌프 부하 90 % 운전)'),
             ('시간당_생산_가치', worth, '원/시간', f'MES 생산 오더 {order}'),
-            ('남은_주문', left, '개', f'MES 생산 오더 {order}'),
             ('핀_세척_정지_시간', stop, '시간', f'CMMS 정비 기준({unit})'),
             ('핀_세척_작업비', cost, '원', f'CMMS 정비 기준({unit})')]
 
 
-BUSINESS = business_rows('HYD-01', 'MO-0930-0412', 300, 500000, 1500, 3, 400000)
+BUSINESS = business_rows('HYD-01', 'MO-0930-0412', 300, 500000, 3, 400000)
 
 # 실전반 06 — 2호기에도 같은 경보가 떴다(next_alarm/). 팬은 평소 운전점, 쿨러 상태는 가상 설비의 「moderate」 쿨러 성능 저하.
 NEXT_FOLDER = 'next_alarm'
@@ -112,7 +115,7 @@ NEXT_ALARM = {
     '단위': ALARM_CASE['단위'],
     '메모': '2호기에도 같은 경보가 떴다. 팬은 평소대로 60 %로 돌고 있고, 핀 오염으로 유온이 천천히 오르고 있다.',
 }
-NEXT_BUSINESS = business_rows('HYD-02', 'MO-0930-0415', 250, 400000, 800, 3, 400000)
+NEXT_BUSINESS = business_rows('HYD-02', 'MO-0930-0415', 250, 400000, 3, 400000)
 
 # 06 — 조치마다 설비 설정이 어떻게 바뀌는지(SOP 수행 단계의 문장에서). 예상 유온 계산이 이 표를 읽는다.
 SETTINGS_COLS = ['조치', '팬_속도', '펌프_부하', '설비_정지', '근거_문장']
@@ -205,11 +208,11 @@ def next_alarm_texts():
 def check_system(unit, order_id, rows):
     """06 업무 값이 main 업무 DB 시드와 같은지 본다 — 다르면 멈춘다(값을 손으로 맞추지 않는다)."""
     seed = (system_root() / 'it/supabase/seed.sql').read_text(encoding='utf-8')
-    order = re.search(rf"\('{order_id}', '{unit}', .*?, now\(\), (\d+), (\d+), (\d+),", seed)
+    order = re.search(rf"\('{order_id}', '{unit}', .*?, now\(\), \d+, (\d+), (\d+),", seed)
     profile = re.search(rf"\('{unit}', (\d+), (\d+), \d+, \d+, (?:true|false)\)", seed)
     if not order or not profile:
         raise SystemExit(f'it/supabase/seed.sql에서 {unit} 생산 오더 {order_id} · 정비 프로필 줄을 찾지 못했습니다 — 시드 꼴이 바뀌었으면 check_system을 다시 맞춥니다.')
-    want = {'남은_주문': int(order[1]), '시간당_생산량': int(order[2]), '시간당_생산_가치': int(order[3]) * 10000,
+    want = {'시간당_생산량': int(order[1]), '시간당_생산_가치': int(order[2]) * 10000,
             '핀_세척_정지_시간': int(profile[1]), '핀_세척_작업비': int(profile[2]) * 10000}
     have = {name: value for name, value, _, _ in rows}
     wrong = {k: (have.get(k), v) for k, v in want.items() if have.get(k) != v}
