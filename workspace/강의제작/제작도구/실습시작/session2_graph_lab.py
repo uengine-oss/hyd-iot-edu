@@ -153,6 +153,7 @@ FILES = [('`data`', '보전팀이 보낸 원자료 — 스키마 초안 기능�
          ('`app/ui` · `app/utils`', '미리 만들어 둔 처리 코드 — 매핑 표로 쿼리를 만들고 그래프 DB에 넣는 틀도 여기 있습니다'),
          DL.EXTRA_LINE]
 TRUST = DL.TRUST
+LIMIT = DL.LIMIT
 
 
 def steps():
@@ -183,7 +184,7 @@ def steps():
             '새 대화를 열고 하려는 일부터 말합니다. 스키마와 매핑 표가 어디 있는지는 Codex가 `AGENTS.md`(AI가 지킬 공통 규칙)의 폴더 짜임을 보고 찾습니다. '
             '**식별자**는 스키마의 클래스 표에 이미 정해 두었으니 그대로 따르게 합니다. 두 표를 잇는 열은 **관계**로 가는데, 시작 쪽 열과 종료 쪽 열로 만든 값이 양쪽 노드의 식별자와 같은 꼴이어야 이어집니다.'],
           'Codex 새 대화를 열고 매핑 표를 채워 달라고 부탁한 뒤, 열 여럿으로 만든 식별자 줄만 스키마와 맞는지 보세요.',
-          side=[L.file('app/features/mapping.csv', file_head(TEMPLATES['mapping.csv'], 9))], asks=(MAPPING,), ai=1, group='매핑과 넣기',
+          side=[L.file('app/features/mapping.csv', file_head(TEMPLATES['mapping.csv'], 9))], asks=(MAPPING,), ai=1, group='매핑과 넣기', care=LIMIT,
           tip='`mapping.csv`에 스키마의 클래스마다 식별자 줄, 속성마다 열 줄, 관계마다 시작 쪽 → 종료 쪽 줄이 있고, 열 여럿으로 만든 식별자와 관계 줄이 스키마와 같은 꼴이면 됩니다.'),
         S('식별자 한 줄 바꿔 넣어 보기', [
             '매핑 표의 판단 한 줄이 넣는 결과를 정하는지 봅니다. 지금 구성 요소 식별자는 설비코드와 구성요소 두 열로 만들었고, 그래프 DB는 아직 비어 있습니다.',
