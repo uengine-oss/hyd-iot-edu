@@ -2,8 +2,8 @@
 // 실전반 영상은 통합 07편 영상(마무리 큐만 뺌)에 이 편을 이어 붙인 한 영상이다(강의 README 「이 강의」). 그래서 이 편은 통합 07편 녹화가 끝난 그 촬영 폴더(LABS.wn — 통합반 ZIP)와
 //   끝 화면에서 잇고, 이 모듈이 그 폴더에 실전반 ZIP(LABS.wn.plus)에만 있거나 다른 파일 — 랩 맨 위 extra/(8호기 자료 new_unit/ · 넓힌 스키마 표 model/ · 질문 목록 · 답안지) · 규칙 파일 끝 줄 ·
 //   python run.py add(run.py 설명과 app/utils/actions.py) — 을 얹는다(lab-common plusOverlay). 랩 DB는 건드리지 않는다 — 07에서 넣은 그래프에 새 설비를 더하는 편이다.
-//   Codex 대화 · 터미널 · Neo4j Browser는 통합 07편 끝(wn-07) 그대로이고, 넓힌 판을 지금 쓰는 자리(data/model/ · app/features/)로 바꾸는 일은 2장의 부탁(09-1)이 07에서 연 그 대화에 맡긴다.
-// 부르기: 통합 07편 마지막 구간(wn-07)을 찍은 뒤 같은 녹화 브라우저에서 ./run.sh reset xg-reset.mjs
+//   Codex 대화 · 터미널 · Neo4j Browser는 통합 07편 끝(wn-07b) 그대로이고, 넓힌 판을 지금 쓰는 자리(data/model/ · app/features/)로 바꾸는 일은 2장의 부탁(09-1)이 07에서 연 그 대화에 맡긴다.
+// 부르기: 통합 07편 마지막 구간(wn-07b)을 찍은 뒤 같은 녹화 브라우저에서 ./run.sh reset xg-reset.mjs
 // 멈추는 때(까닭을 댄다): 녹화 브라우저에 그 폴더가 열려 있지 않다 · 실전반 몫이 app/features 안에 있다 · 09-1이 바꿀 파일이 통합반 ZIP 판이 아니다
 //   (이 편을 이미 찍은 폴더 — 통합 07편부터 다시 찍는다. wn-reset이 그 파일들과 실전반 몫을 통합반 판으로 돌린다).
 import fs from 'node:fs';
