@@ -1,11 +1,11 @@
 """5회차 실전반이 랩 끝에 더 하는 단계(추가 단계 — 코딩랩 「실전반 덧붙임」)가 쓰는 입력 — 통합반 자료(data_session5_agent · data_session5_handover)에 더하는 것만 둔다.
 
-build_session5_projects.py가 부른다 — 이 파일이 내는 것은 두 반이 바이트까지 같이 받는 실습 ZIP 안 랩 맨 위 extra/에만 담긴다(2026-12-15 extra 짜임 — 2회차 사용자 결정
-「이 짜임으로」를 4~8회차로 넓힘 「옮김 (2회차처럼)」, 작업/2026-12-15_통합3-미리세팅). 받은 원자료(data/)와 학생이 채우는 곳(app/)에는 섞지 않는다 —
+build_session5_projects.py가 부른다 — 이 파일이 내는 것은 실전반 실습 ZIP 안 랩 맨 위 extra/에만 담긴다(2026-12-15 extra 짜임 — 2회차 사용자 결정
+「이 짜임으로」를 4~8회차로 넓힘 「옮김 (2회차처럼)」, 작업/2026-12-15_통합3-미리세팅. 통합반 실습 ZIP에는 extra/가 없다 — 사용자 「반으로 나누셈」, 2026-12-16). 받은 원자료(data/)와 학생이 채우는 곳(app/)에는 섞지 않는다 —
 학생의 AI는 폴더 전체를 읽으므로 공통 단계가 읽는 자리에 두면 공통 단계로 새어 든다(코딩랩 물음 5 — 2회차 실전반이 data/new_unit/을 처음부터 품었다가 공통 단계에서
 Codex가 8호기 표까지 LLM에 보냈다). extra/ 밖의 학생 파일은 하나도 바꾸지 않는다 — 학생이 바탕 단계에서 정한 것과 그 결과가 그대로이게(생성기 check_extra · extra_errors가 본다).
 
-VS Code 1 추가 단계(에이전트가 다른 설비에도 통하는지 보기 — 실습흐름.md 「### 실전반 덧붙임」): 8호기(HYD-08) 자료를 extra/new_unit/에 둔다. 두 반 공통 코드
+VS Code 1 추가 단계(에이전트가 다른 설비에도 통하는지 보기 — 실습흐름.md 「### 실전반 덧붙임」): 8호기(HYD-08) 자료를 extra/new_unit/에 둔다. 실전반 판의
 python run.py add-unit(session5_agent/new_unit.py)이 extra/new_unit/의 경보 · 값 기록 · 그래프를 data/의 그 파일 뒤에 더하고 랩 DB에 다시 올린다
 (본보기 — 2회차가 고친 꼴, session2_feature/graph_new_unit.py의 add). 매뉴얼과 운전팀 메모는 extra/new_unit/에 그대로 남는다.
 앞 판: v1(2026-12-09)은 같은 자료를 실전반 실습 ZIP의 data/new_unit/에 품었고, v2는 덧붙임이 data/ 파일을 바꿔 넣었고, v3 ~ v14는 실습 ZIP 밖 덧붙임 ZIP을

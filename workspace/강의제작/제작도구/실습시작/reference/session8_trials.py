@@ -4,19 +4,23 @@
     PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/실습시작/reference/session8_trials.py \
         --approval <build_session8_projects.py approval --dest 폴더> --review <… review --dest 폴더> --out <새 폴더>
 
+--approval · --review는 생성기 --dest 폴더 — 그 안 통합반/ · 실전반/에 그 과정의 실습 ZIP이 있다(build_session8_projects 머리). 시작본 · 강사 판 · 채점은 통합반 ZIP으로,
+가이드 명령 창 대조와 실전반 강사 판은 실전반 ZIP으로 돈다(실전반 학생은 그 ZIP 하나로 공통 과정과 추가 단계를 잇는다 — 공통 과정의 파일은 same_zip이 두 반에서 같게 묶는다).
+
 가짜 중계: 작성자(「N호기 남은 정비…」) · 고침(「짚인 자리:」) · 검토자(「작성자 에이전트가 맡은 일:」)를 글로 가려 답한다. 작성자는 점검 스킬 → 점검 기록 →
 정비 요청을 읽고, 정비 요청 도구가 돌려준 걸린 요청을 빼고 강사 답안지(data_session8.REQUEST_ANSWER)의 「걸어야 함」 줄을 초안으로 부른다.
 mode='mistake'면 일부러 틀린 초안(이미 걸린 일 · 기록에 없는 담당 · 점검 때 다시 재는 일)을 섞고, 고침 글을 받으면 짚인 자리대로 고친다(걸린 일 · 점검 때 하는 일은 빼고,
 담당은 비우고, 표의 정비 시간 · 부품은 채운다). 고칠 때는 점검 스킬과 검토 스킬을 함께 펼쳐 본다(리허설 ④ 12-12에서 실제 작성자가 그랬다 — 결과는 점검 스킬의 형식이다).
 검토자는 기록에 없는 담당과 점검 때 하는 일을 짚는다.
 정비 요청 서버는 시험 사본에서만 빈 포트로 옮겨 띄우고(학생 ZIP은 8765 그대로) 끝에 끈 뒤 그 포트가 닫혔는지 본다.
-가이드(새 틀): 8-3 · 8-6 가이드와 그 추가 단계 가이드의 명령 창 결과(session8_lab_guides.SHOWN)가 실제 출력인가 — 받은 ZIP을 풀고 강사 판을 가이드 단계
+가이드(새 틀): 8-3 · 8-6 가이드와 그 추가 단계 가이드의 명령 창 결과(session8_lab_guides.SHOWN)가 실제 출력인가 — 실전반 ZIP을 풀고 강사 판을 가이드 단계
 차례대로 넣어 같은 명령을 돌린다(guide_approval · guide_review, 대조하는 법은 session6_skill_trials.guide_check). 견주기 전에 시험 자리 포트를 학생 ZIP의 8765로 되돌려 읽는다.
 가이드의 첫 단계가 그래프를 올리므로 이 대조에서만 랩 DB를 띄우고 끝에 지운다. --guide-only면 이것만 돈다.
-추가 단계 자료(extra/): 받은 ZIP의 랩 맨 위 extra/가 생성기 그대로이고 extra/ 밖(랩 폴더 옆 가이드 · 정비 시스템)에 새지 않았는지(extra_errors), 규칙 파일 끝 줄이 extra 줄인지,
-정비 시스템에 2호기 수시 점검 기록이 처음부터 없는지. 실전반 VS Code 1은 가이드 명령(session8_lab_guides.RECORD_MOVE)대로 그 기록을 extra/에서 정비 시스템으로 옮겨 넣고 잇는다.
-제공 코드가 extra/를 읽지 않는지 — VS Code 1 강사 판에서 extra/를 뺀 사본으로 같은 일을 맡겨 가짜 중계가 받은 요청(LLM에 보낸 글 전부)이 같은지 보고,
-extra 표의 글을 LLM에 가는 지시에 섞은 사본은 그 대조가 잡는지 본다.
+두 반 판: 실전반 ZIP에서 실전반 몫을 뺀 것이 통합반 ZIP과 바이트까지 같은지(same_zip — 정비 시스템까지), 실전반 ZIP의 랩 맨 위 extra/가 생성기 그대로이고
+extra/ 밖(랩 폴더 옆 가이드 · 정비 시스템)에 새지 않았는지(extra_errors) · 규칙 파일 끝 줄이 extra 줄인지, 통합반 ZIP에 실전반 몫이 없는지(integrated_errors),
+두 반 모두 정비 시스템에 2호기 수시 점검 기록이 처음부터 없는지(session6_skill_trials.course_checks). 실전반 VS Code 1은 가이드 명령(session8_lab_guides.RECORD_MOVE)대로
+그 기록을 extra/에서 정비 시스템으로 옮겨 넣고 잇는다. 제공 코드가 extra/를 읽지 않는지 — 같은 VS Code 1 강사 판을 얹은 통합반 ZIP 폴더와 실전반 ZIP 폴더에
+같은 일을 맡겨 가짜 중계가 받은 요청(LLM에 보낸 글 전부)이 같은지 보고, extra 표의 글을 LLM에 가는 지시에 섞은 사본은 그 대조가 잡는지 본다.
 결과: <out>/결과.json · 가이드_출력.json. 띄운 정비 요청 서버 · 가짜 중계는 끝에 끈다. 랩 DB는 가이드 대조에서만 쓴다(나머지 일은 그래프를 읽지 않는다).
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -42,7 +46,7 @@ import build_session6_projects as S6     # noqa: E402
 import build_session8_projects as B      # noqa: E402
 import data_session8 as D                # noqa: E402
 import session8_lab_guides as GD         # noqa: E402
-from session6_skill_trials import Checks, KEY, MODEL, guide_check, guide_walk_end, trace     # noqa: E402
+from session6_skill_trials import Checks, KEY, MODEL, course_checks, guide_check, guide_walk_end, trace, zip_of     # noqa: E402
 
 KEY2, MODEL2 = 'sk-session8test-fedcba9876543210', 'other-model'      # 「.env만 바꿔 도는지」 — 다른 주소 · 키 · 모델 이름
 SYSTEM = B.SYSTEM
@@ -300,8 +304,9 @@ class Server:
         raise SystemExit(f'정비 요청 서버를 껐는데 5초가 지나도 127.0.0.1:{PORT}가 열려 있습니다.')
 
 
-def unpack(built, name, where):
-    with zipfile.ZipFile(Path(built) / f'{name}.zip') as z:
+def unpack(built, name, where, course='통합반'):
+    """그 과정의 실습 ZIP(<built>/<과정>/<랩>.zip)을 where에 풀고 시험 자리 포트로 옮긴다 → 랩 폴더."""
+    with zipfile.ZipFile(zip_of(built, course, name)) as z:
         z.extractall(where)
     return patch_port(Path(where) / name)
 
@@ -320,14 +325,13 @@ def move_record(folder):
     shutil.move(Path(folder) / B.EXTRA_FOLDER / GD.EXTRA_RECORD, Path(folder).parent / SYSTEM / 'inspections' / GD.EXTRA_RECORD)
 
 
-def extra_checks(c, label, key, student):
-    """받은 폴더의 extra/ — 생성기 그대로 · 밖에 새지 않음 · 규칙 파일 끝 줄 · 정비 시스템에 추가 단계 기록이 처음부터 없음."""
-    found = S6.extra_errors(student, B.extra_files(key), B.EXTRA_MARKS[key], B.LABS[key]['siblings'])
-    c(f'{label} 받은 ZIP의 extra/가 생성기 그대로이고 extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드 · 정비 시스템)에 새지 않았고 제공 코드가 extra/를 가리키지 않음(extra_errors)',
-      not found and all((student / rel).is_file() for rel in B.extra_files(key)), found)
-    rules = (student / 'AGENTS.md').read_text(encoding='utf-8').rstrip('\n').split('\n')
-    c(f'{label} 규칙 파일 끝 줄이 extra 줄(project_layout.EXTRA_RULE) · 정비 시스템에 2호기 수시 점검 기록(11-12)이 처음부터 없음',
-      rules[-1] == B.EXTRA_RULE and not (student.parent / SYSTEM / 'inspections' / GD.EXTRA_RECORD).exists(), rules[-1])
+def extra_checks(c, label, key, built, student, practical):
+    """두 반 판(session6_skill_trials.course_checks — same_zip · 실전반 extra_errors · 통합반 integrated_errors)과, 두 반 모두 정비 시스템에 추가 단계 기록이 처음부터 없음.
+    student = 통합반 받은 폴더, practical = 실전반 받은 폴더(시험 자리 포트로 옮긴 사본 — 정비 시스템 폴더는 옮기지 않는다)."""
+    print(f'{label} 두 반 판')
+    course_checks(c, B, key, built, student, practical)
+    c(f'{label} 두 반 모두 정비 시스템에 2호기 수시 점검 기록(11-12)이 처음부터 없음',
+      not any((folder.parent / SYSTEM / 'inspections' / GD.EXTRA_RECORD).exists() for folder in (student, practical)), '')
 
 
 def apply(folder, files):
@@ -357,7 +361,8 @@ def approval_trials(c, built, out, relay, port):
       (student / 'data' / D.REQUEST_FORM_FILE).is_file() and (student / B.EXPECTED).read_text(encoding='utf-8') == D.REQUEST_EXPECTED_BLANK
       and (student / 'app/utils/approval.py').read_text(encoding='utf-8') == (HERE.parent / 'lab_approval.py').read_text(encoding='utf-8')
       and 'needs_approval' not in (student / B.SETTINGS).read_text(encoding='utf-8') and B.INSTRUCTION_OLD in (student / 'app/features/instructions.md').read_text(encoding='utf-8'), '')
-    extra_checks(c, '[1]', 'approval', student)
+    practical_student = unpack(built, name, out / 'a-student-practical', '실전반')
+    extra_checks(c, '[1]', 'approval', built, student, practical_student)
     header = (HERE.parent / 'lab_approval.py').read_text(encoding='utf-8').split('"""')[1]
     c('[1] 승인 배관 머리말이 답이 될 꼴(빈 칸 · 근거 원문 줄)을 이름으로 늘어놓지 않음 — 할 수 있는 일 둘(파일:줄 붙이기 · 읽는 도구 붙이기)만',
       'blank_fields' not in header and 'source_lines' not in header and '사람이 채울' not in header and 'file_lines' in header, '')
@@ -527,14 +532,12 @@ def approval_trials(c, built, out, relay, port):
           and any(x.startswith('[사람이 반려함]') for x in relay.tool_texts), (code, text[-500:]))
 
     print('제공 코드가 extra/를 읽지 않는지')
-    table = (student / B.EXTRA_FOLDER / D.STANDARD_WORK_FILE).read_text(encoding='utf-8')
+    table = (practical_student / B.EXTRA_FOLDER / D.STANDARD_WORK_FILE).read_text(encoding='utf-8')
     bodies = {}
-    for label in ('그대로', 'extra를 뺀 사본', 'extra 글을 지시에 섞은 사본'):
-        probe = copy_lab(student, out / 'a-extra-probe' / label / name)
+    for label in ('통합반 ZIP', '실전반 ZIP', 'extra 글을 지시에 섞은 사본'):
+        probe = copy_lab(practical_student if label == '실전반 ZIP' else student, out / 'a-extra-probe' / label / name)
         apply(probe, B.approval_reference('통합반'))
-        if label == 'extra를 뺀 사본':
-            shutil.rmtree(probe / B.EXTRA_FOLDER)
-        elif label != '그대로':
+        if label == 'extra 글을 지시에 섞은 사본':
             (probe / 'app/features/instructions.md').write_text((probe / 'app/features/instructions.md').read_text(encoding='utf-8') + '\n' + table, encoding='utf-8')
         env(probe, port)
         relay.bodies.clear()
@@ -542,12 +545,12 @@ def approval_trials(c, built, out, relay, port):
             code, text = lab(probe, 'ask', B.TASK_3)
         bodies[label] = (code, list(relay.bodies))
         (probe / '.env').unlink(missing_ok=True)
-    c('[10] extra/를 뺀 사본에서 같은 일(3호기)을 맡겨도 LLM에 간 글이 바이트까지 같음(제공 코드 · 정비 시스템은 extra/를 읽지 않는다)',
-      bodies['그대로'][0] == 0 and bodies['그대로'][1] and bodies['extra를 뺀 사본'] == bodies['그대로'], [(k, v[0], len(v[1])) for k, v in bodies.items()])
-    c('[10] 대조가 잡는지 — extra 표의 글을 지시에 섞은 사본은 LLM에 간 글이 달라짐', bodies['extra 글을 지시에 섞은 사본'][1] != bodies['그대로'][1], '')
+    c('[10] 실전반 ZIP(extra/가 있음)에 같은 강사 판을 얹어 같은 일(3호기)을 맡겨도 LLM에 간 글이 통합반 ZIP과 바이트까지 같음(제공 코드 · 정비 시스템은 extra/를 읽지 않는다)',
+      bodies['통합반 ZIP'][0] == 0 and bodies['통합반 ZIP'][1] and bodies['실전반 ZIP'] == bodies['통합반 ZIP'], [(k, v[0], len(v[1])) for k, v in bodies.items()])
+    c('[10] 대조가 잡는지 — extra 표의 글을 지시에 섞은 사본은 LLM에 간 글이 달라짐', bodies['extra 글을 지시에 섞은 사본'][1] != bodies['통합반 ZIP'][1], '')
 
     print('실전반 VS Code 1')
-    prac = copy_lab(student, out / 'a-prac' / name)
+    prac = copy_lab(practical_student, out / 'a-prac' / name)
     move_record(prac)
     apply(prac, B.approval_reference('실전반'))
     env(prac, port)
@@ -577,7 +580,7 @@ def approval_trials(c, built, out, relay, port):
         code, text = lab(prac, 'ask', B.TASK_3)
         c('[10] 실전반 — 3호기 코일 교체(설비를 세우지 않음)는 아침 담당, 질소 보충은 설비보전팀장', code == 0
           and [pending(prac, n)['approver'] for n in (3, 4)] == ['아침 담당', '설비보전팀장'], text[-400:])
-    for folder in (student, ref, chat, prac):
+    for folder in (student, practical_student, ref, chat, prac):
         (folder / '.env').unlink(missing_ok=True)
 
 
@@ -590,7 +593,8 @@ def review_trials(c, built, out, relay, port):
     name = B.LABS['review']['name']
     student = unpack(built, name, out / 'r-student')
     system = out / 'r-student' / SYSTEM
-    extra_checks(c, '[11]', 'review', student)
+    practical_student = unpack(built, name, out / 'r-student-practical', '실전반')
+    extra_checks(c, '[11]', 'review', built, student, practical_student)
     c('[11] 받은 폴더 — VS Code 1 강사 판(승인 · 3호기 답안지 · 고친 지시) · 검토자 자리(지시 빈칸) · 잇기 · 채점 배관, 잇기 설정은 아직 없음',
       'needs_approval' in (student / B.SETTINGS).read_text(encoding='utf-8') and 'chain' not in json.loads((student / B.SETTINGS).read_text(encoding='utf-8'))
       and (student / B.REVIEWER_DIR / 'instructions.md').read_text(encoding='utf-8') == D.REVIEWER_INSTRUCTIONS_BLANK
@@ -755,7 +759,7 @@ def review_trials(c, built, out, relay, port):
         c('[18] 답안지에 없는 과제 — 멈추고 과제를 댐', code != 0 and '답안지' in text and 'HYD-01' in text, text[-300:])
 
     print('실전반 VS Code 2')
-    prac = copy_lab(student, out / 'r-prac' / name)      # 정비 표준 작업 표는 받은 폴더의 extra/에 이미 있다
+    prac = copy_lab(practical_student, out / 'r-prac' / name)      # 정비 표준 작업 표는 실전반 받은 폴더의 extra/에 이미 있다
     apply(prac, B.review_reference('실전반'))
     env(prac, port)
     with Server(prac.parent / SYSTEM):
@@ -767,7 +771,7 @@ def review_trials(c, built, out, relay, port):
         got = json.loads(sorted((prac / 'output/eval').glob('*.json'))[-1].read_text(encoding='utf-8'))
         c('[19] 실전반 채점 — 정비 시간 · 부품 칸까지 대 보고 셋 다 맞음', code == 0 and {'hours', 'parts'} <= set(got['config']['fields'])
           and all(r['matched'] for t in got['tasks'].values() for r in t['runs']), (code, text[-900:]))
-    for folder in (student, ref, prac):
+    for folder in (student, practical_student, ref, prac):
         (folder / '.env').unlink(missing_ok=True)
 
 
@@ -836,9 +840,9 @@ class Walk:
 def guide_approval(c, built, out, relay, port):
     """8-3 가이드와 그 추가 단계 가이드 — 5단계 등록 도구 허용 · 사람 승인 설정 · 지시 → 6단계 점검 스킬 초안 걸음 · 답안지 → 7단계 3호기를 맡김(초안 둘) →
     8단계 승인 · 고쳐서 승인(질소 보충의 빈 담당) · 반려(반려할 초안을 만들려고 가짜 작성자가 커플링 탄성체 교체를 잘못 올린 실행을 한 번 더) → 9단계 다시 맡김 →
-    11단계 정비 요청 서버 다시 띄우기(첫 줄) · 2호기 기록을 정비 시스템에 복사 · 실전반 강사 판."""
+    11단계 정비 요청 서버 다시 띄우기(첫 줄) · 2호기 기록을 정비 시스템에 옮김 · 실전반 강사 판. 실전반 ZIP 하나로 공통 과정에서 추가 단계까지 돈다(실전반 학생처럼)."""
     name = B.LABS['approval']['name']
-    student = unpack(built, name, out / 'guide-approval')
+    student = unpack(built, name, out / 'guide-approval', '실전반')
     w = Walk(c, 'approval', student)
     ref = B.approval_reference('통합반')
     env(student, port)
@@ -877,9 +881,10 @@ def guide_approval(c, built, out, relay, port):
 
 def guide_review(c, built, out, relay, port):
     """8-6 가이드와 그 추가 단계 가이드 — 2단계 답안지(설비 셋 · 맡길 글) → 3단계 채점 → 5 · 6단계 검사 스크립트 · 검토자 → 7단계 잇기 · 3호기 →
-    8 · 9단계 다시 채점 → 11단계 정비 요청 서버 다시 띄우기(첫 줄) · 실전반 강사 판(정비 표준 작업 표는 받은 폴더의 extra/에 있다)."""
+    8 · 9단계 다시 채점 → 11단계 정비 요청 서버 다시 띄우기(첫 줄) · 실전반 강사 판(정비 표준 작업 표는 실전반 받은 폴더의 extra/에 있다).
+    실전반 ZIP 하나로 공통 과정에서 추가 단계까지 돈다(실전반 학생처럼)."""
     name = B.LABS['review']['name']
-    student = unpack(built, name, out / 'guide-review')
+    student = unpack(built, name, out / 'guide-review', '실전반')
     w = Walk(c, 'review', student)
     ref = B.review_reference('통합반')
     env(student, port)

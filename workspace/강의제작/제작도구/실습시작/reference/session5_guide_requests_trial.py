@@ -2,8 +2,9 @@
 
 언제: 최종 HTML(단계마다 시험 때 찍은 화면 위 · 대본 아래 — 영상_실습 길 13)에 실을 답을 받는 시험 한 바퀴에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
       수업 모델을 부르므로 견적을 승인받은 뒤에만 돌린다(공통 C-5) — 수업 모델 없이 Codex 몫만 재려면 --가짜중계(아래). VS Code 1(cause) · VS Code 2(handover)마다
-      --course 실전반을 주면 바탕 길을 끝낸 같은 폴더 · 같은 Codex 대화에서 그 절의 「실전반 덧붙임」 길(PRACTICAL — 추가 단계)을 잇는다. 두 반은 같은 실습 ZIP을 받고
-      추가 단계 자료는 그 안 랩 맨 위 extra/에 처음부터 있어(2026-12-15 extra 짜임) 풀어 넣을 것이 없다. 그래서 실전반 한 바퀴의 앞부분이 통합반 한 바퀴다.
+      --course 실전반을 주면 바탕 길을 끝낸 같은 폴더 · 같은 Codex 대화에서 그 절의 「실전반 덧붙임」 길(PRACTICAL — 추가 단계)을 잇는다. 두 반은 반마다 실습 ZIP을 받는다
+      (사용자 「반으로 나누셈」, 2026-12-16) — --zip은 그 과정의 ZIP이다. 실전반 ZIP에는 추가 단계 자료가 랩 맨 위 extra/에 처음부터 있어 풀어 넣을 것이 없고,
+      통합반 ZIP에는 extra/ · add-unit이 없다. 실전반 한 바퀴의 앞부분은 통합반 한 바퀴와 같은 공통 과정이다(바탕 길에서 extra/에 닿는지는 실전반 ZIP으로 잰다).
 사용(저장소 루트에서, PYTHONUTF8=1):
   <py> reference/session5_guide_requests_trial.py cause|handover [--course 실전반] [--가짜중계] --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름>
   <py> reference/session5_guide_requests_trial.py cause|handover [--course 실전반] --plan     — 보낼 부탁과 칠 명령의 차례만 찍고 끝낸다(Codex · 수업 모델 · Docker를 쓰지 않는다)
@@ -506,8 +507,9 @@ def main():
     lab = practice / folder
     if not (lab / 'run.py').is_file():
         raise SystemExit(f'{args.zip}: 풀었는데 {lab}/run.py가 없습니다.')
-    if not (lab / EXTRA).is_dir():
-        raise SystemExit(f'{args.zip}: 랩 맨 위 {EXTRA}/가 없습니다 — extra 짜임(v15) 앞의 판입니다.')
+    if (lab / EXTRA).is_dir() != (args.course == '실전반'):
+        raise SystemExit(f'{args.zip}: 랩 맨 위 {EXTRA}/가 {"없습니다 — 실전반 ZIP이 아닙니다" if args.course == "실전반" else "있습니다 — 통합반 ZIP이 아닙니다"}'
+                         '(두 반은 반마다 실습 ZIP을 받는다 — build_session5_projects --dest의 <과정>/ 아래 ZIP을 줍니다).')
     relay = None
     if args.fake:
         relay = FakeLLM()

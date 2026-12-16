@@ -16,8 +16,9 @@ patch_port · Server — 학생 ZIP은 그대로), 명령의 8765도 그 포트�
 
 쓰는 법(저장소 루트에서, PYTHONUTF8=1):
   <py> reference/session8_guide_requests_trial.py approval|review --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더>/<작업 폴더 이름>/<새 이름>
-       [--course 실전반] [--no-llm]      — 실전반은 통합반 길을 끝낸 같은 폴더 · 같은 대화에서 추가 단계를 잇는다(그 단계의 자료는 받은 ZIP의 랩 맨 위 extra/에
-       처음부터 있다 — VS Code 1은 가이드 명령대로 2호기 수시 점검 기록을 extra/에서 정비 시스템으로 옮겨 넣고 잇는다, session8_trials.move_record)
+       [--course 실전반] [--no-llm]      — --zip은 그 과정의 실습 ZIP(생성기 --dest의 <과정>/<랩>.zip — 두 반 ZIP이 따로다). 실전반 바퀴는 실전반 ZIP으로
+       공통 과정을 돌고, 그 길을 끝낸 같은 폴더 · 같은 대화에서 추가 단계를 잇는다(그 단계의 자료는 실전반 ZIP의 랩 맨 위 extra/에 처음부터 있다 — VS Code 1은
+       가이드 명령대로 2호기 수시 점검 기록을 extra/에서 정비 시스템으로 옮겨 넣고 잇는다, session8_trials.move_record). 통합반 ZIP에는 extra/가 없다
   <py> reference/session8_guide_requests_trial.py approval|review [--course 실전반] --plan     — 차례만 찍는다(아무것도 부르지 않는다)
   <py> reference/session8_guide_requests_trial.py approval|review --이어 <걸음 JSON> --out <그 바퀴의 --out> --practice <그 바퀴의 --practice> [--course 실전반]
   --no-llm: 수업 중계(LLM)를 부르는 명령(agent · ask · eval)과 키 넣기, 그 명령만 쓰는 그래프 올리기(load — 랩 DB)를 치지 않고 기록에 「건너뜀」으로 남긴다.
@@ -198,7 +199,7 @@ def go(name, items, start, lab, practice, out, record, state, no_llm=False):
         elif kind == 'extra':
             found = sorted(p.relative_to(lab).as_posix() for p in (lab / B8.EXTRA_FOLDER).rglob('*') if p.is_file()) if (lab / B8.EXTRA_FOLDER).is_dir() else []
             if not found:
-                raise SystemExit(f'{lab}: 랩 맨 위 {B8.EXTRA_FOLDER}/가 없습니다 — extra 짜임(v2) 앞의 판입니다.')
+                raise SystemExit(f'{lab}: 랩 맨 위 {B8.EXTRA_FOLDER}/가 없습니다 — 통합반 ZIP으로 돈 폴더이거나 extra 짜임(v2) 앞의 판입니다. 실전반 바퀴는 실전반 ZIP으로 시작합니다.')
             record.append({'단계': step, 'extra': '탐색기에서 extra 폴더를 연다 — 받은 폴더에 처음부터 있다(풀 것이 없다)', '파일': found})
         elif kind == 'move':
             S8T.move_record(lab)

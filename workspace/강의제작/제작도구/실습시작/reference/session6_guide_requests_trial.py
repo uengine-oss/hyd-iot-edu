@@ -7,7 +7,8 @@
 사용(저장소 루트에서, PYTHONUTF8=1):
   <py> reference/session6_guide_requests_trial.py skill|mcp [--course 실전반] [--no-llm] --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름> --practice <연습 폴더>/<작업 폴더 이름>/<새 이름>
   <py> reference/session6_guide_requests_trial.py skill|mcp [--course 실전반] --plan     — 보낼 부탁과 칠 명령의 차례만 찍는다(아무것도 부르지 않는다)
-  실전반은 통합반 길을 끝낸 같은 폴더 · 같은 대화에서 추가 단계를 잇는다 — 그 단계의 자료는 받은 ZIP의 랩 맨 위 extra/에 처음부터 있다(풀 것이 없다).
+  --zip은 그 과정의 실습 ZIP이다(생성기 --dest의 <과정>/<랩>.zip — 두 반 ZIP이 따로다). 실전반 바퀴는 실전반 ZIP으로 공통 과정을 돌고, 그 길을 끝낸 같은 폴더 ·
+  같은 대화에서 --course 실전반으로 추가 단계를 잇는다 — 그 단계의 자료는 실전반 ZIP의 랩 맨 위 extra/에 처음부터 있다(풀 것이 없다). 통합반 ZIP에는 extra/가 없다.
   --no-llm: 수업 중계(LLM)를 부르는 명령(agent · inspect · ask)과 키 넣기, 그 명령만 쓰는 그래프 올리기(load — 랩 DB)를 치지 않고 기록에 「건너뜀」으로 남긴다 —
   Codex에 보내는 부탁과 나머지 명령은 그대로.
   Codex가 extra/에 닿았는지(아래 「새어 듦」)만 잴 때 돈이 드는 실행 없이 돈다.
@@ -236,7 +237,7 @@ def main():
             elif item[0] == 'extra':
                 found = sorted(p.relative_to(lab).as_posix() for p in (lab / B6.EXTRA_FOLDER).rglob('*') if p.is_file()) if (lab / B6.EXTRA_FOLDER).is_dir() else []
                 if not found:
-                    raise SystemExit(f'{lab}: 랩 맨 위 {B6.EXTRA_FOLDER}/가 없습니다 — extra 짜임(v2) 앞의 판입니다.')
+                    raise SystemExit(f'{lab}: 랩 맨 위 {B6.EXTRA_FOLDER}/가 없습니다 — 통합반 ZIP으로 돈 폴더이거나 extra 짜임(v2) 앞의 판입니다. 실전반 바퀴는 실전반 ZIP으로 시작합니다.')
                 record.append({'단계': step, 'extra': '탐색기에서 extra 폴더를 연다 — 받은 폴더에 처음부터 있다(풀 것이 없다)', '파일': found})
             elif item[0] == 'serve':
                 serving = RequestServer(practice / 'maintenance-system')

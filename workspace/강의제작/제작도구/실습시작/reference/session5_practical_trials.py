@@ -1,15 +1,18 @@
 """5회차 실전반 추가 단계 두 랩의 강사 참조 시험 — 수업 모델 없이(돈이 들지 않는다) 강사 판 도구 함수를 그 자료에 직접 부른다(session5_handover_trials.py의 꼴).
 
     PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/실습시작/reference/session5_practical_trials.py \\
-        --labs <cause-agent-lab.zip · handover-agent-lab.zip이 든 폴더> --out <작업 아래 새 폴더>
+        --labs <build_session5_projects --dest 폴더 — 통합반/ · 실전반/ 아래 두 랩의 실습 ZIP과 옆 실습 가이드> --out <작업 아래 새 폴더>
 
-- 두 반은 바이트까지 같은 실습 ZIP을 받고, 추가 단계 자료는 그 ZIP 안 랩 맨 위 extra/에 처음부터 있다(build_session5_projects 머리 — 2026-12-15 extra 짜임).
-  학생 ZIP을 --out/student에 풀고 본다 — extra/가 정해 둔 추가 단계 자료(data_session5_practical.FILES)뿐이고 생성기가 낸 그대로인지, extra/ 밖(랩 폴더 옆 실습 가이드까지)에
-  그 자료의 표식이 없는지(build_session5_projects.extra_errors), 학생 폴더에 답이 없는지(K-4). 일부러 깨뜨려 검사가 잡는지도 본다 — 두 반 실습 ZIP의 extra/ 파일 하나가
-  다르면 same_zip이, 추가 단계 자료가 data/의 파일을 바꿔 넣거나 extra/ 밖에 있거나 그래프에 같은 id가 두 번 들면 check_extra가, extra/ 밖에 표식이 새거나 extra/
-  파일이 바뀌거나 더 생기면 extra_errors가 잡고, extra/new_unit/이 없으면 add-unit(두 반 공통 코드)이 자료가 없다며 멈춘다.
+- 두 반은 반마다 실습 ZIP을 받는다(build_session5_projects 머리 — 사용자 「반으로 나누셈」, 2026-12-16). 추가 단계 자료는 실전반 ZIP 안 랩 맨 위 extra/에만 처음부터 있다.
+  과정마다 학생 ZIP을 --out/student/<과정>에 풀고 본다 — 실전반은 extra/가 정해 둔 추가 단계 자료(data_session5_practical.FILES)뿐이고 생성기가 낸 그대로인지, extra/ 밖
+  (랩 폴더 옆 실습 가이드까지)에 그 자료의 표식이 없는지(build_session5_projects.extra_errors), 통합반은 실전반 몫(build_session5_projects.share — extra/ · 규칙 파일과
+  가이드의 extra 줄 · cause의 add-unit과 app/utils/new_unit.py)과 추가 단계 표식이 하나도 없는지(project_layout.integrated_errors)와 add-unit을 치면 모르는 명령이라
+  알리는지, 실전반 ZIP에서 실전반 몫을 뺀 것이 통합반 ZIP과 바이트까지 같은지(project_layout.same_zip), 두 반 학생 폴더에 답이 없는지(K-4).
+  일부러 깨뜨려 검사가 잡는지도 본다 — 통합반 ZIP의 공통 파일 한 글자가 다르거나 통합반 ZIP에 실전반 조각(규칙 파일의 extra 줄) · extra/ 파일이 남으면 same_zip이,
+  통합반 폴더에 실전반 몫(add-unit 코드 · extra 줄)이 남으면 integrated_errors가, 추가 단계 자료가 data/의 파일을 바꿔 넣거나 extra/ 밖에 있거나 그래프에 같은 id가 두 번 들면
+  check_extra가, extra/ 밖에 표식이 새거나 extra/ 파일이 바뀌거나 더 생기면 extra_errors가 잡고, extra/new_unit/이 없으면 실전반 판 add-unit이 자료가 없다며 멈춘다.
   그리고 실전반 강사 판(reference/session5_practical.files)이 통합반 강사 판과 정해 둔 파일(CHANGED)에서만 다른지.
-- cause: 통합반 그래프에서 쿨러 고장 유형이 오일 쿨러에만 이어지는지(4호기 수냉 열교환기에는 없음). 학생 ZIP에 실전반 강사 판을 얹어 랩 DB를 띄우고
+- cause: 통합반 그래프에서 쿨러 고장 유형이 오일 쿨러에만 이어지는지(4호기 수냉 열교환기에는 없음). 통합반 학생 ZIP에 통합반 강사 판을, 실전반 학생 ZIP에 실전반 강사 판을 얹어 랩 DB를 띄우고
   ① add-unit 앞에는 1호기 경보 셋의 값 도구 결과와 그래프 쿼리가 통합반과 같고 경보 6을 돌릴 수 없는지, ② python run.py add-unit을
   돌리면 경보 · 값 기록 · 그래프에 8호기가 더해지고 랩 DB에 올라가며 한 번 더 돌려도 파일이 그대로인지, ③ 그 뒤에도 1호기 경보 셋의 값 도구 결과가 그대로인지, ④ 8호기 경보 6에서 강사 판 도구가 무엇을 돌려주는지
   (열교환기 증거 셋 · 1호기 쿨러 증거를 8호기에 견줄 때), 설비로 좁힌 쿼리와 측정 기록의 첫 쿼리(설비로 좁히지 않음)가 무엇을 주는지,
@@ -37,8 +40,8 @@ sys.path.insert(0, str(HERE.parent))
 import session5_handover_trials as T      # noqa: E402 — 같은 꼴의 도움 함수(py · probe · remove_db · Checks · STUDENT · K4)
 import session5_practical as R            # noqa: E402
 import data_session5_practical as DP      # noqa: E402
-import build_session5_projects as B       # noqa: E402 — 두 반 ZIP 견주기 · 추가 단계 자료 검사(check_extra · extra_errors)
-from project_layout import EXTRA_FOLDER   # noqa: E402
+import build_session5_projects as B       # noqa: E402 — 실전반 몫(share · INTEGRATED_MARKS) · 추가 단계 자료 검사(check_extra · extra_errors)
+from project_layout import EXTRA_FOLDER, integrated_errors, same_zip   # noqa: E402 — 두 반 판 검사(한 곳)
 
 LABS = {'cause': 'cause-agent-lab', 'handover': 'handover-agent-lab'}
 AT = {1: '2026-11-03T02:14:00+09:00', 2: '2026-11-10T01:40:00+09:00', 3: '2026-11-17T03:05:00+09:00', 4: '2026-11-24T02:10:00+09:00',
@@ -145,50 +148,81 @@ def caught(fn, *args):
 def trials(labs_dir, out):
     c = T.Checks()
     seen_all = {}
-    print('1. 학생 폴더(실습 ZIP을 그대로 푼 것 — 두 반 같은 한 벌)와 그 안 extra/')
-    student = {}
+    print('1. 학생 폴더(과정마다 실습 ZIP을 그대로 푼 것)와 실전반의 extra/ · 통합반의 실전반 몫')
+    student, zips = {}, {}
+    for course in ('통합반', '실전반'):
+        for key, name in LABS.items():
+            zips[course, key] = labs_dir / course / (name + '.zip')
+            student[course, key] = unpack(zips[course, key], out / 'student' / course)
     for key, name in LABS.items():
-        student['통합반', key] = unpack(labs_dir / (name + '.zip'), out / 'student')
-    for key, name in LABS.items():
-        a = student['통합반', key]
+        a = student['실전반', key]
         ta, want = tree(a), DP.FILES[key]
         got = sorted(n for n in ta if n.startswith(EXTRA_FOLDER + '/'))
-        c(f'{key} — 실습 ZIP 안 {EXTRA_FOLDER}/는 정해 둔 추가 단계 자료(DP.FILES {len(want)}개)뿐', got == sorted(want), got)
-        c(f'{key} — 실습 가이드가 ZIP 맨 위(풀면 랩 폴더 옆)에 듦', (out / 'student' / (name + '_guide.html')).is_file(), '')
+        c(f'{key} — 실전반 실습 ZIP 안 {EXTRA_FOLDER}/는 정해 둔 추가 단계 자료(DP.FILES {len(want)}개)뿐', got == sorted(want), got)
+        for course in ('통합반', '실전반'):
+            c(f'{key} — {course} 실습 가이드가 ZIP 맨 위(풀면 랩 폴더 옆)에 듦', (out / 'student' / course / (name + '_guide.html')).is_file(), '')
         errs = B.extra_errors(a, key, extra_of(a, key))
         c(f'{key} — 지은 {EXTRA_FOLDER}/가 생성기가 낸 그대로이고, {EXTRA_FOLDER}/ 밖(실습 가이드까지)에 추가 단계 자료의 표식 {DP.MARKS[key]}이 없음(extra_errors)', not errs, errs)
-        hits = []
-        for p in sorted(a.rglob('*')):
-            if p.is_file():
-                text = p.read_text(encoding='utf-8', errors='replace')
-                for said in ('강사에게', '키를 준 강사만'):
-                    text = text.replace(said, '')
-                hits += [f'{p.relative_to(a).as_posix()}: {w}' for w in T.K4 if w in text]
-        c(f'K-4 {key} — 학생 폴더(extra/까지)에 reference · 제작용 · 강사 · 정답 · 해결 로직이 없다', not hits, hits)
+        i = student['통합반', key]
+        errs = integrated_errors(i, B.share(key), B.INTEGRATED_MARKS[key])
+        c(f'{key} — 통합반 실습 ZIP에 {EXTRA_FOLDER}/ · 실전반 몫 · 추가 단계 표식 {B.INTEGRATED_MARKS[key]}이 없음(integrated_errors)', not errs and not (i / EXTRA_FOLDER).exists(), errs)
+        same = caught(same_zip, zips['실전반', key], zips['통합반', key], name, B.share(key))
+        c(f'{key} — 실전반 실습 ZIP에서 실전반 몫을 뺀 것이 통합반 실습 ZIP과 바이트까지 같음(same_zip)', same == '', same[:300])
+        for course in ('통합반', '실전반'):
+            hits = []
+            for p in sorted(student[course, key].rglob('*')):
+                if p.is_file():
+                    text = p.read_text(encoding='utf-8', errors='replace')
+                    for said in ('강사에게', '키를 준 강사만'):
+                        text = text.replace(said, '')
+                    hits += [f'{p.relative_to(student[course, key]).as_posix()}: {w}' for w in T.K4 if w in text]
+            c(f'K-4 {key} — {course} 학생 폴더{"(extra/까지)" if course == "실전반" else ""}에 reference · 제작용 · 강사 · 정답 · 해결 로직이 없다', not hits, hits)
         ref_i = {name: (R.BASE[key] / name).read_text(encoding='utf-8') for name in R.NAMES[key]}
         ref_p = R.files(key)
         changed = sorted(n for n in ref_i if ref_i[n] != ref_p[n])
         c(f'실전반 강사 판 {key} — 통합반 강사 판과 다른 파일은 추가 단계가 바꾸는 것뿐 {list(R.CHANGED[key])}', changed == sorted(R.CHANGED[key]), changed)
+    i = student['통합반', 'cause']
+    before = {t_: (i / t_).read_bytes() for t_ in DATA}
+    code, text = T.py(i, 'run.py', 'add-unit', env=T.STUDENT)
+    c('통합반 cause — python run.py add-unit은 「모르는 명령입니다」로 멈추고 쓸 수 있는 명령에 add-unit이 없으며 파일을 바꾸지 않음',
+      code != 0 and '모르는 명령입니다: add-unit' in text and 'python run.py add-unit' not in text and {t_: (i / t_).read_bytes() for t_ in DATA} == before, text[-400:])
 
-    print('1-1. 일부러 깨뜨려 검사가 잡는지 — 두 반 ZIP 견주기 · 추가 단계 자료 검사')
+    print('1-1. 일부러 깨뜨려 검사가 잡는지 — 두 반 ZIP 견주기 · 통합반 판 검사 · 추가 단계 자료 검사')
     for key, name in LABS.items():
-        zip_i = labs_dir / (name + '.zip')
-        twin = out / 'broken' / f'{name}-practical.zip'
-        twin.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(zip_i, twin)
-        try:
-            B.same_zip(twin, zip_i)
-            same = ''
-        except ValueError as why:
-            same = str(why)
-        c(f'{key} — 같은 바이트의 실습 ZIP은 same_zip을 지남', same == '', same)
-        first = DP.FILES[key][0]
-        with zipfile.ZipFile(zip_i) as z, zipfile.ZipFile(twin, 'w') as w:
+        zip_p, zip_i = zips['실전반', key], zips['통합반', key]
+        with zipfile.ZipFile(zip_p) as z:
+            practical_rules = z.read(f'{name}/AGENTS.md')
+        breaks = {'공통 파일 data/alarms.csv 한 글자가 다르면': lambda n, d: d + b'x' if n == f'{name}/data/alarms.csv' else d,
+                  '실전반 조각(규칙 파일의 extra 줄)이 남으면': lambda n, d: practical_rules if n == f'{name}/AGENTS.md' else d}
+        for no, (label, change) in enumerate(breaks.items(), 1):
+            twin = out / 'broken' / f'{name}-integrated-{no}.zip'
+            twin.parent.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(zip_i) as z, zipfile.ZipFile(twin, 'w') as w:
+                for n in z.namelist():
+                    w.writestr(n, change(n, z.read(n)))
+            same = caught(same_zip, zip_p, twin, name, B.share(key))
+            first = 'data/alarms.csv' if 'alarms' in label else 'AGENTS.md'
+            c(f'검사가 잡는지 — {key} 통합반 실습 ZIP에 {label} same_zip이 그 항목을 대며 멈춤', f'{name}/{first}' in same, same[:300])
+        twin = out / 'broken' / f'{name}-integrated-extra.zip'
+        with zipfile.ZipFile(zip_i) as z, zipfile.ZipFile(zip_p) as zp, zipfile.ZipFile(twin, 'w') as w:
             for n in z.namelist():
-                w.writestr(n, z.read(n) + (b'changed\n' if n == f'{name}/{first}' else b''))      # 한 반 ZIP의 extra/ 파일 하나가 다른 꼴
-        same = caught(B.same_zip, twin, zip_i)
-        c(f'검사가 잡는지 — {key} 두 반 실습 ZIP의 {first}가 다르면 same_zip이 그 항목을 대며 멈춤', first in same, same[:300])
-        folder = student['통합반', key]
+                w.writestr(n, z.read(n))
+            left = f'{name}/{DP.FILES[key][0]}'
+            w.writestr(left, zp.read(left))      # 통합반 ZIP에 extra/ 파일 하나가 남은 꼴
+        same = caught(same_zip, zip_p, twin, name, B.share(key))
+        c(f'검사가 잡는지 — {key} 통합반 실습 ZIP에 {DP.FILES[key][0]}가 남으면 same_zip이 그 항목을 대며 멈춤', left in same, same[:300])
+        left_over = out / 'broken' / f'{name}-integrated' / name
+        shutil.copytree(student['통합반', key], left_over)
+        shutil.copyfile(student['실전반', key] / 'AGENTS.md', left_over / 'AGENTS.md')      # 통합반 폴더에 규칙 파일의 extra 줄이 남은 꼴
+        moved = ['AGENTS.md']
+        if key == 'cause':      # add-unit의 코드와 명령 설명이 남은 꼴
+            for rel in ('run.py', 'app/utils/new_unit.py'):
+                shutil.copyfile(student['실전반', key] / rel, left_over / rel)
+            moved += ['run.py', 'app/utils/new_unit.py']
+        errs = integrated_errors(left_over, B.share(key), B.INTEGRATED_MARKS[key])
+        c(f'검사가 잡는지 — {key} 통합반 폴더에 실전반 몫({", ".join(moved)})이 남으면 integrated_errors가 그 파일을 다 댐',
+          all(any(f'{name}/{rel}' in e or e.startswith(rel + ':') for e in errs) for rel in moved), errs)
+        folder = student['실전반', key]
         data = {p.relative_to(folder / 'data').as_posix(): p.read_text(encoding='utf-8') for p in (folder / 'data').rglob('*') if p.is_file()}
         extra = extra_of(folder, key)
         ok = caught(B.check_extra, key, data, extra)
@@ -214,15 +248,15 @@ def trials(labs_dir, out):
         errs = B.extra_errors(broken, key, extra)
         c(f'검사가 잡는지 — {key} {EXTRA_FOLDER}/ 파일 하나가 바뀌고 정하지 않은 파일이 더 생기면 extra_errors가 둘 다 댐',
           any('생성기가 정한 것과 다름' in e for e in errs) and any('정하지 않은 파일' in e for e in errs), errs)
-        guide = out / 'student' / (name + '_guide.html')
+        guide = out / 'student' / '실전반' / (name + '_guide.html')
         if guide.is_file():
             g2 = broken.with_name(name + '_guide.html')
             g2.write_text(guide.read_text(encoding='utf-8').replace('</body>', f'{mark}</body>'), encoding='utf-8')      # 실습 가이드에 표식이 새어 든 꼴
             errs = B.extra_errors(broken, key, extra)
             c(f'검사가 잡는지 — {key} 랩 폴더 옆 실습 가이드에 표식 「{mark}」가 들면 extra_errors가 가이드를 댐', any(g2.name in e for e in errs), errs)
-    cause_extra = extra_of(student['통합반', 'cause'], 'cause')
-    cdata = {p.relative_to(student['통합반', 'cause'] / 'data').as_posix(): p.read_text(encoding='utf-8')
-             for p in (student['통합반', 'cause'] / 'data').rglob('*') if p.is_file()}
+    cause_extra = extra_of(student['실전반', 'cause'], 'cause')
+    cdata = {p.relative_to(student['실전반', 'cause'] / 'data').as_posix(): p.read_text(encoding='utf-8')
+             for p in (student['실전반', 'cause'] / 'data').rglob('*') if p.is_file()}
     broken_graph = dict(cause_extra)
     g = json.loads(broken_graph[DP.NEW + 'graph.json'])
     g['nodes'].append(json.loads(json.dumps(g['nodes'][0])))      # 같은 id의 노드가 두 번 — add-unit이 더하지 않고 멈춰야 한다
@@ -230,12 +264,12 @@ def trials(labs_dir, out):
     stopped = caught(B.check_extra, 'cause', cdata, broken_graph)
     c('검사가 잡는지 — 추가 단계 그래프에 같은 id의 노드가 두 번 들면 check_extra(add-unit 계획)가 멈춤', '두 번' in stopped, stopped[:300])
     gone = out / 'broken' / 'cause-no-extra' / 'cause-agent-lab'
-    shutil.copytree(student['통합반', 'cause'], gone)
+    shutil.copytree(student['실전반', 'cause'], gone)
     shutil.rmtree(gone / DP.NEW)
     code, text = T.py(gone, 'run.py', 'add-unit', env=T.STUDENT)
-    c(f'{DP.NEW}이 없으면 python run.py add-unit은 「새 설비 자료가 없습니다」로 멈추고 파일을 바꾸지 않음(두 반 공통 코드)',
+    c(f'{DP.NEW}이 없으면 실전반 판 python run.py add-unit은 「새 설비 자료가 없습니다」로 멈추고 파일을 바꾸지 않음',
       code != 0 and '새 설비 자료가 없습니다' in text
-      and all((gone / t_).read_text(encoding='utf-8') == (student['통합반', 'cause'] / t_).read_text(encoding='utf-8') for t_ in DATA), text[-400:])
+      and all((gone / t_).read_text(encoding='utf-8') == (student['실전반', 'cause'] / t_).read_text(encoding='utf-8') for t_ in DATA), text[-400:])
 
     print('2. cause — 그래프 파일 · 8호기 자료를 랩 DB 없이 본다')
     graph = json.loads((student['통합반', 'cause'] / 'data/model/graph.json').read_text(encoding='utf-8'))
@@ -246,7 +280,7 @@ def trials(labs_dir, out):
     broken['rels'].append({'type': 'OCCURS_IN', 'a': 'fm:cooler-cooling-loss', 'b': 'HYD-04:cooler', 'props': {}})
     c('검사가 잡는지 — 4호기 수냉 열교환기에 쿨러 고장 유형을 일부러 이으면 위 검사가 다르다고 봄',
       sorted(k for k, v in occurs(broken).items() if 'fm:cooler-cooling-loss' in v) != OIL_COOLERS, sorted(occurs(broken)))
-    s = student['통합반', 'cause']
+    s = student['실전반', 'cause']
     unit = module(s / 'app/utils/new_unit.py', 'lab_new_unit')
     have = {t_: (s / t_).read_text(encoding='utf-8') for t_ in unit.TARGETS.values()}
     new = {n: cause_extra[f'{unit.FOLDER}/{n}'] for n in unit.TARGETS}
@@ -300,7 +334,7 @@ def trials(labs_dir, out):
     after_plan |= {f'scoped:{DP.UNIT}': ('run_graph_query', {'query': SCOPED.format(asset=DP.UNIT)})}
     after_plan['fs2-where'] = ('run_graph_query', {'query': f"MATCH (c:Component)-[:MONITORED_BY]->(s:Sensor {{id: '{DP.UNIT}:FS2'}}) RETURN c.id, c.name"})
     after_plan['flow-low-remedy'] = ('run_graph_query', {'query': "MATCH (f:FailureMode)-[:REMEDIED_BY]->(s:Skill)-[:ADDRESSES]->(:Cause {id: 'cause:hx-coolant-flow-low'}) RETURN f.id, s.id, s.name, s.actionType"})
-    ref = with_reference(student['통합반', 'cause'], out / 'ref' / '실전반' / LABS['cause'], R.files('cause'))
+    ref = with_reference(student['실전반', 'cause'], out / 'ref' / '실전반' / LABS['cause'], R.files('cause'))
     before_files = {t: (ref / t).read_bytes() for t in DATA}
     runs = {}
     try:
@@ -320,7 +354,7 @@ def trials(labs_dir, out):
     seen_all |= {'cause 통합반': seen_i, 'cause 실전반 add-unit 앞': seen_before, 'cause 실전반 add-unit 뒤': seen_after,
                  '명령 출력': {k: {'끝 코드': v[0], '출력': v[1][-1500:]} for k, v in runs.items()}}
     same = {k: (seen_i[k], seen_before[k]) for k in base_plan if seen_i[k] != seen_before[k]}
-    c('add-unit 앞 — 1호기 경보 셋의 값 도구 결과 12번과 그래프 쿼리 셋(설비로 좁힌 1 · 4호기, 측정 기록의 첫 쿼리)이 통합반과 같다(extra/가 있어도)', not same, same)
+    c('add-unit 앞 — 1호기 경보 셋의 값 도구 결과 12번과 그래프 쿼리 셋(설비로 좁힌 1 · 4호기, 측정 기록의 첫 쿼리)이 통합반 판과 같다(실전반 판에 extra/가 있어도)', not same, same)
     code, text = runs['agent 6 (add-unit 앞)']
     c('add-unit 앞 — python run.py agent 6은 「경보 6은 data/alarms.csv에 없습니다」로 멈춤(모델을 부르지 않음 — extra/의 8호기 경보를 읽지 않는다)', code != 0 and '6은 data/alarms.csv에 없습니다' in text, text[-400:])
     code, text = runs['add-unit 첫째']
@@ -361,7 +395,7 @@ def trials(labs_dir, out):
       avg[HX[0]] < 12 and avg[HX[2]] > 52 and avg[HX[1]] < 16 and '12 L/min 미만' in row6 and '52 ℃ 초과' in row6, (avg, row6))
 
     print('5. handover — 랩 DB를 띄워 실전반 강사 판 도구를 직접 부른다')
-    href = with_reference(student['통합반', 'handover'], out / 'ref' / '실전반' / LABS['handover'], R.files('handover'))
+    href = with_reference(student['실전반', 'handover'], out / 'ref' / '실전반' / LABS['handover'], R.files('handover'))
     c(f'실전반 handover — 정비 표준 작업 표는 {DP.TASKS_FILE}에만 있고 data/에는 없다(공통 단계가 읽는 자리에 두지 않음)',
       (href / DP.TASKS_FILE).is_file() and not any(p.name == Path(DP.TASKS_FILE).name for p in (href / 'data').rglob('*')), '')
     code, text = T.py(href, 'run.py', 'tools', env=T.STUDENT)
@@ -446,7 +480,7 @@ def trials(labs_dir, out):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--labs', required=True, type=Path, help='두 실습 ZIP(과 그 옆 실습 가이드)이 든 폴더(두 반 같은 한 벌)')
+    parser.add_argument('--labs', required=True, type=Path, help='생성기 --dest 폴더 — 통합반/ · 실전반/ 아래 두 실습 ZIP과 그 옆 실습 가이드')
     parser.add_argument('--out', required=True, type=Path)
     args = parser.parse_args()
     out = args.out.resolve()

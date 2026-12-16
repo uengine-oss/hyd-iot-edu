@@ -6,9 +6,10 @@
 - 자료: data_session3.write_criteria(랩 판 매뉴얼 · 2회차 설비 자료 · 운전팀 요청)
 - 제공 코드: session3_shared/의 tables.py → app/utils/, render.py → app/ui/, lab_theme.py → app/ui/theme.py(모든 랩이 함께 쓰는 화면 모양), session3_criteria/의 actions.py → app/utils/, run.py → 루트.
   표를 읽어 답안지 · 결정표 · SOP 카드를 나란히 보일 뿐 판정하지 않는다(판단 기능은 06에서 만든다).
-- AGENTS.md: 모든 랩 공통 다섯(project_layout.AI_RULES) + extra 줄(project_layout.EXTRA_RULE).
+- AGENTS.md: 모든 랩 공통 다섯(project_layout.AI_RULES) + 실전반 판에만 extra 줄(project_layout.EXTRA_RULE).
 - 강사의 마지막 표: session3_answers(06이 그대로 받는다).
-- 실전반(코딩랩 「실전반 덧붙임」): 두 반이 바이트까지 같은 실습 ZIP 한 벌을 받는다. 실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료는 그 ZIP 안 랩 맨 위
+- 실전반(코딩랩 「실전반 덧붙임」): 두 반은 공통 과정이 같고 반마다 실습 ZIP을 받는다. build는 실전반 판을 쓰고, 통합반 판은 그 판에서 실전반 몫(share — extra/ ·
+  규칙 파일의 extra 줄 · 가이드 폴더 표의 extra 줄)을 뺀 것이다(project_layout.to_integrated). 실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료는 실전반 ZIP 안 랩 맨 위
   extra/에 든다(extra_files) — 운전팀이 나중에 보낸 다음 요청(extra/next_request/ops_request_fan.md). 그 단계의 가이드(10 · 11절 「다른 원인의 SOP를 같은 기준으로
   더하기」 · 「애매한 줄 정하고 결정표가 버티나 보기」)는 실전반에만 따로 낸다(extra_guide). 자리가 data/ 밖인 까닭과 규칙 파일의 extra 줄은
   project_layout.EXTRA_RULE 머리 — 2회차와 같은 짜임이다(사용자 2026-12-15 「이 짜임으로」, 3회차로 넓힘은 「3회차도 미리 세팅해두는게 어떤가요??」 —
@@ -23,7 +24,7 @@ import lab_frame as F
 import lab_guide as L
 import session2_requests as R
 import session3_answers as A
-from project_layout import EXTRA_FOLDER, EXTRA_RULE, write_metadata
+from project_layout import EXTRA_FOLDER, EXTRA_RULE, GUIDE, Share, rules_piece, write_metadata
 
 HERE = Path(__file__).resolve().parent
 SHARED = HERE / 'session3_shared'
@@ -151,6 +152,10 @@ def shown(n):
     return [(RUN, SHOWN[n] + '\n…')]
 
 
+# 첫 단계 폴더 표의 extra 줄 — 실전반 판에만 있다(share). 「열지 않는다」는 금지처럼 들려 「왜?」를 부른다 — 사실만(2회차 session2_design_lab.EXTRA_LINE과 같은 글)
+EXTRA_LINE = (f'`{EXTRA_FOLDER}`', '실습을 마친 뒤 하는 추가 단계의 자료. 이 가이드에서는 쓰지 않습니다')
+
+
 def steps():
     """실습 가이드 단계 — 두 반이 같다. 차례와 이름은 실습 영상 05의 절과 같다(1 · 4절은 영상의 절 이름과 뜻이 같은 짧은 이름).
     실전반이 끝에 더하는 두 단계(fan_steps)는 실전반에만 내는 가이드에 있다(extra_guide)."""
@@ -163,7 +168,7 @@ def steps():
           'VS Code로 폴더를 열고, [터미널(Terminal)] → [새 터미널(New Terminal)]에서 이 명령을 실행하세요.',
           side=[L.table(('`data`', '받은 자료 — 운전팀 요청 글, 쿨러 매뉴얼, 원자료 테이블(`plant` 폴더). 읽기만 합니다'), ('`app/features`', 'Codex와 함께 채울 빈 표 네 개 — 답안지, SOP, 결정, 규칙'),
                         ('`AGENTS.md`', 'AI가 지킬 공통 규칙'), ('`run.py`', '실행 파일'), ('`output`', '실행하면 생기는 결과 화면'),
-                        (f'`{EXTRA_FOLDER}`', '실습을 마친 뒤 하는 추가 단계의 자료. 이 가이드에서는 쓰지 않습니다'))],
+                        EXTRA_LINE)],
           run=[(RUN, EMPTY)], group='준비',
           care='맨 위에 「제한 모드(Restricted Mode)」라고 나오면 **관리(Manage) → 신뢰(Trust)**를 누르세요. 그래야 Codex를 쓸 수 있습니다.',
           tip='결과 화면이 열리고 「아직 채운 표가 없어요」가 나오면 됩니다. 이 화면은 닫지 말고, 다음부터는 명령을 실행한 뒤 F5로 새로 고칩니다.'),
@@ -253,8 +258,13 @@ EXTRA_READY = f'3-5 실습(1~9단계)을 마친 `{FOLDER}` 폴더가 필요합�
 
 
 def extra_files():
-    """랩 맨 위 extra/에 두는 것 {랩 폴더 안 경로: 글} — 두 반이 같이 받는 실습 ZIP에 든다(build가 쓴다)."""
+    """랩 맨 위 extra/에 두는 것 {랩 폴더 안 경로: 글} — 실전반 실습 ZIP에만 든다(build가 쓰고, 통합반 판은 to_integrated가 지운다)."""
     return {f'{EXTRA}/{name}': text for name, text in sorted(D.next_request_texts().items())}
+
+
+def share():
+    """실전반 몫(project_layout.Share) — extra/ 밖에서는 규칙 파일의 extra 줄과 가이드 폴더 표의 extra 줄. 통합반 판은 이것을 뺀 판이다."""
+    return Share(pieces={'AGENTS.md': (rules_piece('', EXTRA_RULE),), GUIDE: (L.row(*EXTRA_LINE),)})
 
 
 def extra_guide():
@@ -264,7 +274,7 @@ def extra_guide():
 
 
 def build(folder):
-    """학생 폴더 하나를 쓴다 — 두 반이 같은 한 벌. 실전반이 랩 끝에 더 하는 단계의 자료도 맨 위 extra/에 함께 든다(가이드만 extra_guide로 따로 낸다)."""
+    """실전반 판 학생 폴더 하나를 쓴다 — 추가 단계의 자료가 맨 위 extra/에 든다(그 단계의 가이드는 extra_guide로 따로 낸다). 통합반 판은 이 폴더에서 share()를 뺀다."""
     A.check()
     folder = Path(folder)
     D.write_criteria(folder / 'data')

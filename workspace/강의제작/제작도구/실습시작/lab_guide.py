@@ -20,6 +20,12 @@ import 가이드틀 as T  # noqa: E402
 term, table, file = T.term, T.table, T.file      # 오른쪽 칸 — 생성기가 이 이름으로 쓴다
 
 
+def row(name, text):
+    """table(…)에 든 줄 하나의 HTML — 실전반 판에만 있는 폴더 표 줄(project_layout.Share의 가이드 조각)을 통합반 판에서 뺄 때 쓴다."""
+    whole = table((name, text))
+    return whole.removeprefix('<table>').removesuffix('</table>')
+
+
 def step(name, say, do='', *, run=(), browser=(), side=(), asks=(), care='', tip='', ai=0, group=''):
     """단계 하나. run = [(명령, 나온 결과) …] → 오른쪽 명령 창(차례대로), side = 그 밖의 오른쪽(표 · 파일 · 사진 — 명령 창보다 위),
     browser = [(Neo4j Browser 쿼리, 나온 결과) …] → 명령 창 뒤의 쿼리 창(녹화 도구가 Browser 글로 읽는다), asks = 부탁(session2_requests.ask) → 정답 보기, ai = 이 단계에서 Codex에게 보내는 부탁 수(사람 환산 셈), group = 이 단계부터 묶을 목차 이름."""

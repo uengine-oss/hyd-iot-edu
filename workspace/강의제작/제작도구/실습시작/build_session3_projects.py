@@ -4,15 +4,17 @@ python build_session3_projects.py criteria --dest 작업/<작업 폴더>/검사/
 python build_session3_projects.py judge --apply [--course 실전반]
 
 - 랩의 내용은 session3_criteria_lab(05) · session3_judge_lab(06)이 갖고, 강사가 05 끝에 고른 표 넷은 session3_answers 한 곳에 있다(06이 app/features/에 넣는다).
-- 두 반은 바이트까지 같은 실습 ZIP 한 벌을 받는다 — 실전반을 만들 때 같은 생성기로 지은 통합반 실습 ZIP과 견줘 다르면 멈춘다(build_session2_projects.same_zip).
-  실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료는 그 ZIP 안 랩 맨 위 extra/에 함께 든다(그 랩의 extra_files — 05는 운전팀의 다음 요청 extra/next_request/,
-  06은 2호기 경보 extra/next_alarm/). 받은 원자료(data/)와 학생이 채우는 곳(app/)에는 섞지 않는다(코딩랩 물음 5). 지은 폴더의 extra/가 생성기가 정한 그대로이고
-  extra/ 밖(랩 폴더 옆 가이드까지)에 그 자료가 새어 있지 않은지 묶기 전에 본다(extra_errors). 2회차와 같은 짜임이다(build_session2_projects 머리 — 사용자 결정
-  「이 짜임으로」, 3회차로 넓힘은 작업/2026-12-15_통합3-미리세팅). 그 단계의 가이드(<랩>_실전반덧붙임_guide.html — 그 랩의 extra_guide)는 실전반에만 따로 내고,
+- 두 반은 공통 과정이 같고 반마다 실습 ZIP을 받는다(코딩랩 「실전반 덧붙임」, 사용자 「반으로 나누셈」 2026-12-16). 랩 모듈의 build는 실전반 판을 쓰고, 통합반 판은
+  그 폴더에서 실전반 몫(그 랩의 share — 랩 맨 위 extra/, 규칙 파일의 extra 줄, 가이드 폴더 표의 extra 줄)을 뺀다(project_layout.to_integrated). 실전반을 만들 때
+  그 실습 ZIP에서 실전반 몫을 뺀 것이 통합반 실습 ZIP과 바이트까지 같은지 보고 다르면 멈춘다(project_layout.same_zip — 2회차와 한 함수).
+  실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료는 실전반 ZIP 안 랩 맨 위 extra/에 든다(그 랩의 extra_files — 05는 운전팀의 다음 요청 extra/next_request/,
+  06은 2호기 경보 extra/next_alarm/). 받은 원자료(data/)와 학생이 채우는 곳(app/)에는 섞지 않는다(코딩랩 물음 5). 실전반 판은 extra/가 생성기가 정한 그대로이고
+  extra/ 밖(랩 폴더 옆 가이드까지)에 그 자료가 새어 있지 않은지(extra_errors), 통합반 판은 실전반 몫이 하나도 남지 않았는지(project_layout.integrated_errors) 묶기 전에 본다.
+  2회차와 같은 짜임이다(build_session2_projects 머리 — 3회차로 넓힘은 작업/2026-12-15_통합3-미리세팅). 그 단계의 가이드(<랩>_실전반덧붙임_guide.html — 그 랩의 extra_guide)는 실전반에만 따로 내고,
   실전반 산출물의 덧붙임/ 자리(verify_packages가 보는 랩/ 밖)에 둔다. 앞 판(v26까지)의 실전반 덧붙임 ZIP(<랩>_실전반덧붙임.zip — 학생이 받아 실습 ZIP을 풀었던
   자리에 풀던 것)은 없앴다 — --apply가 그 자리에 남은 옛 ZIP을 지운다. extra를 쓰는 추가 단계가 뜻대로 도는지는 reference/session3_trials.py가 잰다.
 - --dest는 검사용 사본을 저장소 작업/ 아래에 만들고(랩 폴더 · 가이드 · ZIP) 목록(package-index.json)은 건드리지 않는다 — 녹화 전 시험(코딩랩 길 5)은 이 ZIP을 그대로 푼 폴더로 한다.
-  --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다.
+  --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다 — 통합반을 먼저 하고, 실전반은 이미 바꿔 끼운 통합반 실습 ZIP과 견준다.
 - 학생용 완성본(코딩랩 K-4)은 녹화 뒤 강사의 마지막 판으로 만든다 — 아직 없다.
 
 판: v15 — 2026-12-08 처음부터 새로 지은 판(v11)에 사용자가 확정한 흐름 HTML 4판의 부탁 글과 단계를 넣고(v12), 녹화 전 시험 넷에서 드러난 곳을 고친 판(v13 · v14 — 경위는 git 이력)에, 한 부탁에 지시를 몰아넣지 않는 부탁 글 규칙(영상_실습 V-13 — 「프롬포트가 너무 과하게 긴데요」)대로 긴 부탁 셋(05 첫 SOP · 06 판단 기능 · 실전반 05 애매한 줄 정하기)을 둘로 나누고, 기대 답 상황 목록을 부탁 글에서 운전팀 요청 글(data/ops_request.md · ops_request_fan.md)로 옮긴 판. 나눈 06 판정 부탁의 시험에서 감점액 문장이 모든 판정에 걸려 「제외 200,000원」이 나와 「그때」로 감점일 때만으로 좁혔고, Codex가 여러_규칙이_맞을_때 글을 짐작해 견주다 틀려 빈 판단 기능 머리와 tables.policy에 그 글을 읽는 법을 적었으며, 결과 화면을 모든 랩이 함께 쓰는 모양(lab_theme.py — 판정 꼬리표, 기대 답 시험은 「✓ 같음」)으로 바꿨다. 옛 3회차 생성기(build_session3_lab.py)의 판은 쓰지 않는다.
@@ -30,6 +32,7 @@ v27 — 실전반 추가 단계의 자료를 덧붙임 ZIP에서 실습 ZIP 안 
 v28 — 2회차 원자료 표를 부르는 이름을 2회차 07 · 사실표 「같은 말 · 같은 값」(2회차 원자료 파일 줄 — 테이블을 배운 뒤는 「설비 테이블 · 구성 요소 테이블」과 「행」)대로 맞춘 판:
 05 가이드 「구성 요소 표 · 줄」 → 「구성 요소 테이블 · 행」, 두 가이드 폴더 표 「설비 자료 표」 → 「원자료 테이블(plant 폴더)」, 05 부탁 글 FIRST 「설비 자료와 이어지거든」 → 「구성 요소 테이블과 이어지거든」,
 05 결과 화면 「받은 설비 자료(…)에 없습니다」 → 「구성 요소 테이블(…)에 없습니다」, 06 알림 「설비 자료 sensors.csv」 → 「센서 테이블(data/plant/sensors.csv)」. 말만 바뀐 판이라 Codex 시험은 다시 돌리지 않았다(코딩랩 「부탁 글」).
+v29(통합반만) — v28에서 실전반 몫을 뺀 판(2026-12-16 반마다 나눔 — 작업/2026-12-16_반마다-실습자료-나누기). 실전반은 v28 그대로이고, 공통 과정의 파일은 두 반이 바이트까지 같다.
 """
 from pathlib import Path
 import argparse
@@ -37,16 +40,15 @@ import shutil
 import tempfile
 
 from lab_package import ROOT, pack, entry, register, student_files
-from project_layout import EXTRA_FOLDER, errors
+from project_layout import EXTRA_FOLDER, errors, integrated_errors, same_zip, to_integrated
 import data_session3 as D
 import session3_criteria_lab as CL
 import session3_judge_lab as JL
 
 # 옛 구조 생성기가 같은 랩에 쓰던 package-index id(build_session3_lab.ID) — 이 생성기가 등록할 때 지운다
 OLD_IDS = {('통합반', 'criteria'): ('integrated-03-criteria',), ('통합반', 'judge'): ('integrated-03-judge',), ('실전반', 'judge'): ('practical-03-judge',)}
-from build_session2_projects import same_zip      # 두 반의 실습 ZIP 바이트 견주기 — 2회차와 한 함수
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v28-lab'),
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v29-lab'),
            '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v28-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 FOLDERS = {module.FOLDER for module in LABS.values()}
@@ -59,7 +61,7 @@ WORK = ROOT / '작업/검사/session3-projects'      # --apply가 사본을 짓�
 
 
 def extra_errors(folder, module):
-    """지은 랩 폴더의 extra/가 생성기가 정한 그대로인가, 그 자료가 extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드)에 새어 있지 않은가 → 걸린 것 목록.
+    """실전반 판 랩 폴더의 extra/가 생성기가 정한 그대로인가, 그 자료가 extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드)에 새어 있지 않은가 → 걸린 것 목록.
     2회차 build_session2_projects.extra_errors와 같은 검사를 3회차 랩의 자료와 표식으로 한다."""
     want = {path: text.encode('utf-8') for path, text in module.extra_files().items()}
     root = EXTRA_FOLDER + '/'
@@ -78,10 +80,19 @@ def extra_errors(folder, module):
     return out
 
 
+def make(module, folder, course):
+    """그 과정 판 랩 폴더를 짓는다 — 실전반 판을 쓰고, 통합반이면 실전반 몫을 뺀다. → (랩 정의, 단계)."""
+    L, steps = module.build(folder)
+    if course == '통합반':
+        to_integrated(folder, module.share())
+    return L, steps
+
+
 def validate(folder, L, steps, course):
-    """구조 검사(project_layout.errors)와 extra 검사(extra_errors)를 본 뒤 ZIP을 묶고, 목록 항목을 만들어 verify_packages로 확인한다."""
+    """구조 검사(project_layout.errors)와 반 검사(실전반 extra_errors · 통합반 integrated_errors)를 본 뒤 ZIP을 묶고, 목록 항목을 만들어 verify_packages로 확인한다."""
     module = next(m for m in LABS.values() if m.FOLDER == folder.name)
-    issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name) + extra_errors(folder, module)
+    issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
+    issues += extra_errors(folder, module) if course == '실전반' else integrated_errors(folder, module.share(), EXTRA_MARKS[folder.name])
     if issues:
         raise ValueError(issues)
     pack(folder)
@@ -140,24 +151,24 @@ def main():
         folder = parent / name
         if folder.exists():
             parser.error(f'{folder}: 검사 폴더가 이미 있습니다. 다른 --dest를 씁니다.')
-        L, steps = module.build(folder)
+        L, steps = make(module, folder, args.course)
         validate(folder, L, steps, args.course)
-        if practical:      # 견줄 통합반 판을 같은 생성기로 따로 지어 실습 ZIP을 바이트로 견준다
+        if practical:      # 견줄 통합반 판을 같은 생성기로 따로 지어 실습 ZIP을 견준다
             with tempfile.TemporaryDirectory(dir=parent, prefix='integrated-') as temp:
                 twin = Path(temp) / name
-                L2, steps2 = module.build(twin)
+                L2, steps2 = make(module, twin, '통합반')
                 validate(twin, L2, steps2, '통합반')
-                same_zip(folder.with_suffix('.zip'), twin.with_suffix('.zip'))
+                same_zip(folder.with_suffix('.zip'), twin.with_suffix('.zip'), name, module.share())
             write_extra_guide(module, parent / ADDON_DIR)
     else:
         WORK.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=WORK, prefix='publish-') as temp:
             source = Path(temp).resolve() / name
-            L, steps = module.build(source)
+            L, steps = make(module, source, args.course)
             validate(source, L, steps, args.course)
             dest = COURSES[args.course]['dest']
-            if practical:      # 실전반 실습 ZIP은 이미 바꿔 끼운 통합반 실습 ZIP과 같아야 한다 — 통합반을 먼저 --apply한다
-                same_zip(source.with_suffix('.zip'), COURSES['통합반']['dest'] / (name + '.zip'))
+            if practical:      # 실전반 실습 ZIP에서 실전반 몫을 뺀 것은 이미 바꿔 끼운 통합반 실습 ZIP과 같아야 한다 — 통합반을 먼저 --apply한다
+                same_zip(source.with_suffix('.zip'), COURSES['통합반']['dest'] / (name + '.zip'), name, module.share())
             folder = dest / name
             replace_generated(source, folder, dest)
             # 같은 ZIP 자리를 옛 구조 생성기(build_session3_lab.ID)의 id로 가리키던 줄은 지운다 — 남으면 그 줄의 옛 해시로 verify_packages가 멈춘다

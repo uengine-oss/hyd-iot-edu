@@ -4,15 +4,18 @@
 채팅에서 받은 답을 남기는 길과 같은 함수)로 응답 기록에 남기고 다시 돌린다 — 받은 답을 표로 옮기고 질문마다 답할 길을 보이는 제공 코드를 재는 시험이다.
 수업 모델이 실제로 그런 답을 내는지는 유료 시험(가이드 부탁 그대로 · 리허설)이 잰다.
 
-두 반이 같은 ZIP을 받으므로 한 번에 공통 단계와 실전반이 랩 끝에 더 하는 단계(extra/의 자료를 쓰는 단계)까지 본다.
- 0. 받은 폴더 맨 위 extra/가 생성기가 정한 그대로이고, extra/ 밖(받은 원자료 · 앱 · 규칙 · 가이드)에 새 설비 코드 · 새 질문 글이 없다(build_session2_projects.extra_errors).
+반마다 실습 ZIP을 받는다 — 통합반 ZIP은 실전반 ZIP에서 실전반 몫(extra/ · 규칙 파일의 extra 줄 · 가이드 폴더 표의 extra 줄 · 그래프 랩의 add)을 뺀 판이다
+(build_session2_projects 머리). 실전반 ZIP으로 한 번에 공통 단계와 실전반이 랩 끝에 더 하는 단계(extra/의 자료를 쓰는 단계)까지 보고, 공통 단계의 두 자리(설계 4 · 그래프 3)에서
+통합반 ZIP의 받은 파일로 바꾼 사본이 같은 명령에 같은 화면 · 같은 파일을 내는지 본다(as_integrated).
+ 0. 실전반: 받은 폴더 맨 위 extra/가 생성기가 정한 그대로이고, extra/ 밖(받은 원자료 · 앱 · 규칙 · 가이드)에 새 설비 코드 · 새 질문 글이 없다(build_session2_projects.extra_errors).
+    통합반: 받은 폴더 · 가이드에 실전반 몫이 하나도 없고(project_layout.integrated_errors), 실전반 ZIP에서 실전반 몫을 뺀 것과 바이트까지 같다(project_layout.same_zip).
 설계 랩(ontology-lab.zip):
  1. 받은 그대로 python run.py가 원자료 표를 보이고, python run.py draft가 빈 기능의 그 파일:줄을 짚고 멈춘다. 출력 글자표 줄을 지운 사본은 학생 조건이 잡는다.
  2. 강사 기능 · 기준 · 질문 셋 · 맞는 답을 넣고 키 없이 draft → 키를 넣으라는 말로 멈추고 보낼 부탁 글을 남긴다.
  3. 질문 셋 몫 강사 답(```json 울타리 안) → 질문 셋 모두 답할 길 있음, 스키마 표가 답과 같다.
  4. 질문 4를 더하고 설치일이 없는 답 → 질문 4에 답할 길이 없다고 짚는다. 그 부탁에는 직전 초안의 표 셋이 실렸다(처음 부탁에는 없다). 기준에 한 줄을 더해
     부탁을 바꾸고 설치일까지 든 답 → 네 질문 모두 길 있음, 「직전 초안과 달라진 곳」에 설치일이 보인다. 아무것도 고치지 않고 다시 돌리면 직전에 보낸 부탁을
-    그대로 보내 받아 둔 답을 쓴다(새로 묻지 않는다). extra/를 뺀 사본에서 python run.py와 draft를 돌려도 화면과 보낸 부탁 글이 같다(제공 코드는 extra/를 읽지 않는다).
+    그대로 보내 받아 둔 답을 쓴다(새로 묻지 않는다). 통합반 판 사본에서 python run.py와 draft를 돌려도 화면과 보낸 부탁 글이 같다(제공 코드는 extra/를 읽지 않는다).
  5. 꼴이 깨진 답(JSON으로 읽히지 않음 · 「관계」 묶음 빠짐) → 그 까닭과 받은 답의 자리를 짚고 멈춘다. 꼴을 어긴 맞는 답 표는 보내기 전에 멈춘다.
     답 길이 한도에서 잘린 답(finish_reason length)은 표로 옮기려 하지 않고 잘렸다고 멈춘다.
  6. 다른 맞는 판(설비 모델을 클래스 대신 설비의 속성으로) → 네 질문 모두 길 있음.
@@ -23,8 +26,7 @@
  2. 강사 매핑 표로 load → 원자료에서 따로 센 수만큼 들어가고, 다시 load해도 늘지 않는다. 가이드의 Browser 쿼리(넣은 그래프 보기 단계)가 가이드가 말한 대로 나온다.
  3. 강사 질문 쿼리로 ask → 물을 값마다 랩 DB의 답이 참값과 뜻이 같다. 학교 · 회사망 PC처럼 프록시만 걸리고 NO_PROXY가 없어도(가짜 프록시) db · load · ask가
     프록시를 거치지 않고 랩 DB(127.0.0.1)에 닿고, 쿼리 보내기를 urlopen으로 되돌린 사본은 같은 조건에서 프록시로 새어 멈춘다(확인이 결함을 잡는다).
-    extra/를 뺀 사본에서 python run.py · load · ask를 돌려도 화면과 만든 쿼리가 같고(제공 코드는 extra/를 읽지 않는다), 그 사본의 add는
-    extra/new_unit/이 없다고 멈춘다(두 반 공통 코드).
+    통합반 판 사본에서 python run.py · load · ask를 돌려도 화면과 만든 쿼리가 같고(제공 코드는 extra/를 읽지 않는다), 그 사본에는 add 명령이 없다(실전반 몫).
  4. 매핑을 망가뜨리면(구성 요소 식별자를 이름만으로 → 카디널리티 · 관계 줄의 식별자 꼴이 클래스와 다름 · 이을 대상 없음 · 필수 속성 줄 빠짐 · 없는 열)
     넣지 않고 까닭을 짚는다 — 랩 DB의 수는 그대로다.
  5. 매핑 한 줄을 바꾸면(한계 줄 빼기 → clear → load) 질문 4의 답이 따라 바뀐다.
@@ -38,7 +40,7 @@
 그 대조가 잡는지도 본다(guide_selftest — 못 잡으면 대조가 없는 것과 같다).
 끝나면 이 시험이 띄운 랩 DB 컨테이너를 익명 볼륨째 지운다. 기록: <out>/result.json(확인마다 통과 · 본 것) · <out>/화면.md(학생 명령마다 터미널 화면).
 
-python reference/session2_feature_trials.py <ontology-lab.zip | graph-lab.zip> --out 작업/<작업 폴더>/검사/<새 이름>
+python reference/session2_feature_trials.py <실전반 ontology-lab.zip | graph-lab.zip> --integrated <통합반 같은 랩 ZIP> --out 작업/<작업 폴더>/검사/<새 이름>
 """
 from pathlib import Path
 import argparse
@@ -59,7 +61,8 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
-import build_session2_projects as B      # noqa: E402 — extra 검사(extra_errors)와 랩 정의(LABS)
+import build_session2_projects as B      # noqa: E402 — extra 검사(extra_errors) · 표식(MARKS)과 랩 정의(LABS)
+from project_layout import integrated_errors, same_zip      # noqa: E402 — 통합반 판 검사(실전반 몫이 남지 않았나 · 실전반에서 몫을 뺀 것과 같은가)
 import lab_frame as F      # noqa: E402
 import session2_feature_answers as A      # noqa: E402
 from session2_project_trials import command      # noqa: E402 — 학생 조건(UTF-8 모드 꺼짐 · cp949 파이프)으로 랩 명령을 돌린다
@@ -89,28 +92,51 @@ def extra_kept(book, base, kind):
     book.check(f'0 받은 폴더 맨 위 {EXTRA}/가 생성기 그대로 · {EXTRA}/ 밖(원자료 · 앱 · 규칙 · 가이드)에 새 설비 · 새 질문 없음', not found and listed, found or listed)
 
 
-def without_extra(folder, book, label, commands, files=()):
-    """extra/를 뺀 사본에서 같은 학생 명령을 돌려 화면과 남긴 파일이 같은지 — 공통 단계의 제공 코드가 extra/를 읽지 않는지 잰다.
+def integrated_kept(book, practical, integrated, kind, out):
+    """0 — 통합반 ZIP을 푼 폴더 · 가이드에 실전반 몫이 하나도 없고, 실전반 ZIP에서 실전반 몫을 뺀 것과 바이트까지 같은가."""
+    base = unzip(integrated, out)
+    found = integrated_errors(base, B.LABS[kind].share(), B.MARKS)
+    try:
+        same_zip(practical, integrated, base.name, B.LABS[kind].share())
+        differ = ''
+    except ValueError as why:
+        differ = str(why)
+    book.check(f'0 통합반 ZIP — 실전반 몫({EXTRA}/ · extra 줄 · 추가 단계 명령) 없음 · 실전반 ZIP에서 실전반 몫을 뺀 것과 같음', not found and not differ, found or differ)
+
+
+def as_integrated(folder, book, label, commands, practical, integrated, files=()):
+    """통합반 판 사본에서 같은 학생 명령을 돌려 화면과 남긴 파일이 같은지 — 공통 단계의 제공 코드가 실전반 몫(extra/ · 추가 단계 명령)에 기대지 않는지 잰다.
+    사본 = 지금 폴더(학생 파일 · 결과 · 랩 DB 연결 그대로)에서 실전반 ZIP에만 있는 파일을 지우고, 받은 파일(app/features/ 밖)을 통합반 ZIP의 것으로 바꾼 것.
     사본은 같은 랩 DB 연결(.lab_connection.json)을 쓴다. → 사본 폴더(부른 쪽이 더 쓰고 지운다)."""
-    bare = folder.with_name(folder.name + '-no-extra')
-    top = folder.resolve()
-    shutil.copytree(folder, bare, ignore=lambda where, names: [n for n in names if n == '__pycache__' or (n == EXTRA and Path(where).resolve() == top)])
+    twin = folder.with_name(folder.name + '-integrated')
+    shutil.copytree(folder, twin, ignore=shutil.ignore_patterns('__pycache__'))
+    with zipfile.ZipFile(practical) as a, zipfile.ZipFile(integrated) as b:
+        root = a.namelist()[0].split('/')[0]
+        mine = {n[len(root) + 1:] for n in a.namelist() if n.startswith(root + '/') and not n.endswith('/')}
+        theirs = {n[len(root) + 1:]: b.read(n) for n in b.namelist() if n.startswith(root + '/') and not n.endswith('/')}
+    for rel in sorted(mine - set(theirs)):
+        (twin / rel).unlink(missing_ok=True)
+    if (twin / EXTRA).exists():
+        shutil.rmtree(twin / EXTRA)
+    for rel, data in theirs.items():
+        if not rel.startswith('app/features/'):
+            (twin / rel).write_bytes(data)
     def plain(text, where):      # 화면에 그 폴더의 절대 경로가 찍히면 같은 자리로 본다
         for form in (str(where.resolve()), where.resolve().as_posix()):
             text = text.replace(form, '<랩>')
         return text
     seen, ok = {}, True
     for args in commands:
-        mine, theirs = run(folder, *args), run(bare, *args)
-        same_screen = plain(mine, folder) == plain(theirs, bare)
+        mine_out, theirs_out = run(folder, *args), run(twin, *args)
+        same_screen = plain(mine_out, folder) == plain(theirs_out, twin)
         ok &= same_screen
-        seen[' '.join(a for a in args if a != '--no-open')] = '같음' if same_screen else {'extra 있음': mine[-400:], 'extra 없음': theirs[-400:]}
+        seen[' '.join(a for a in args if a != '--no-open')] = '같음' if same_screen else {'실전반 판': mine_out[-400:], '통합반 판': theirs_out[-400:]}
     for name in files:
-        same_file = (folder / name).read_bytes() == (bare / name).read_bytes()
+        same_file = (folder / name).read_bytes() == (twin / name).read_bytes()
         ok &= same_file
         seen[name] = '같음' if same_file else '다름'
-    book.check(f'{label} {EXTRA}/를 뺀 사본에서도 화면 · 남긴 파일이 같음(제공 코드는 {EXTRA}/를 읽지 않음)', ok and not (bare / EXTRA).exists(), seen)
-    return bare
+    book.check(f'{label} 통합반 판 사본에서도 화면 · 남긴 파일이 같음(공통 단계의 제공 코드는 실전반 몫에 기대지 않음)', ok and not (twin / EXTRA).exists(), seen)
+    return twin
 
 
 def put_in_place(folder):
@@ -347,10 +373,11 @@ def variant_model_as_property():
     return texts
 
 
-def design(archive, out, book):
-    practical = False      # 공통 단계는 두 반이 같은 통합반 판으로 돈다 — 실전반 몫은 끝의 extra/ 단계에서야 쓴다
+def design(archive, integrated, out, book):
+    practical = False      # 공통 단계의 강사 답은 통합반 판(질문 넷) — 실전반 몫은 끝의 extra/ 단계에서야 쓴다
     base = unzip(archive, out / 'zip')
     extra_kept(book, base, 'ontology')
+    integrated_kept(book, archive, integrated, 'ontology', out / 'zip-integrated')
     folder = out / 'lab'
     shutil.copytree(base, folder)
     page = base.with_name(base.name + '_guide.html').read_text(encoding='utf-8')      # ZIP 안 랩 폴더 옆의 가이드 — 가이드 명령 창이 이 시험의 실제 출력인지 함께 본다
@@ -413,7 +440,7 @@ def design(archive, out, book):
     sent_after = sorted(p.name for p in (folder / 'output/model_requests').glob('*.md'))
     book.check('4 고치지 않고 다시 draft → 같은 부탁 · 받아 둔 답(새로 묻지 않음)', sent_before == sent_after and f'질문 4개 {ALL_PATHS}' in same and '직전 초안과 같아요' in same,
                same.splitlines()[:1] + [f'부탁 기록 {len(sent_before)} → {len(sent_after)}'])
-    shutil.rmtree(without_extra(folder, book, '4', [('run.py', '--no-open'), ('run.py', 'draft', '--no-open')], files=('output/draft_request.md',)))
+    shutil.rmtree(as_integrated(folder, book, '4', [('run.py', '--no-open'), ('run.py', 'draft', '--no-open')], archive, integrated, files=('output/draft_request.md',)))
 
     bad = out / 'bad-reply'
     shutil.copytree(folder, bad, ignore=shutil.ignore_patterns('output'))
@@ -549,11 +576,12 @@ def container_of(folder):
     return json.loads(state.read_text(encoding='utf-8')).get('container') if state.is_file() else None
 
 
-def graph(archive, out, book):
+def graph(archive, integrated, out, book):
     folder = unzip(archive, out / 'zip')
     extra_kept(book, folder, 'graph')
+    integrated_kept(book, archive, integrated, 'graph', out / 'zip-integrated')
     try:
-        graph_steps(folder, book)
+        graph_steps(folder, book, archive, integrated)
     finally:
         name = container_of(folder)
         if name:
@@ -562,8 +590,8 @@ def graph(archive, out, book):
             book.check('끝 랩 DB 컨테이너 지움(익명 볼륨째)', not left, name)
 
 
-def graph_steps(folder, book):
-    practical = False      # 공통 단계는 두 반이 같은 통합반 판으로 돈다 — 실전반 몫은 끝의 extra/ 단계에서야 쓴다
+def graph_steps(folder, book, archive, integrated):
+    practical = False      # 공통 단계의 강사 답은 통합반 판(질문 넷) — 실전반 몫은 끝의 extra/ 단계에서야 쓴다
     page = folder.with_name(folder.name + '_guide.html').read_text(encoding='utf-8')      # ZIP 안 랩 폴더 옆의 가이드
     extra_page = B.LABS['graph'].extra_guide()[0]
     look = run(folder, 'run.py', '--no-open')
@@ -623,13 +651,15 @@ def graph_steps(folder, book):
     shutil.rmtree(reverted)      # 같은 랩 DB를 가리키는 사본이라 컨테이너는 그대로 둔다(끝에 graph가 지운다)
     book.check('3 되돌린 사본(send가 urlopen)은 같은 프록시 조건에서 프록시로 새어 멈춤 — 위 확인이 결함을 잡음', not ok and leaked and '랩 DB에 닿지 못했어요' in out,
                {'프록시가 받은 요청': leaked[:2], '화면': out[-300:]})
-    # 공통 단계의 제공 코드가 extra/를 읽지 않는가 — 같은 랩 DB에 다시 넣고 묻는 화면 · 만든 쿼리가 extra/ 없는 사본과 같아야 한다. 그 사본의 add는 두 반 공통 코드가
-    # 자료 없음을 어떻게 알리는지 본다(사본이 같은 랩 DB를 쓰므로 컨테이너는 끝에 graph가 지운다)
-    bare = without_extra(folder, book, '3', [('run.py', '--no-open'), ('run.py', 'load', '--no-open'), ('run.py', 'ask', '--no-open')], files=('output/load.cypher',))
-    none = run(bare, 'run.py', 'add', ok=False)
-    shutil.rmtree(bare)
-    book.check(f'3 {EXTRA}/new_unit/이 없는 폴더의 add → 그 자리가 없다고 멈춤 · 랩 DB 그대로', '나중에 받은 설비 자료가 없어요' in none and f'{EXTRA}/{A.DD.NEW_FOLDER}/' in none
-               and counts(folder) == first, lines_with(none, A.DD.NEW_FOLDER)[:2])
+    # 공통 단계의 제공 코드가 실전반 몫에 기대지 않는가 — 같은 랩 DB에 다시 넣고 묻는 화면 · 만든 쿼리가 통합반 판 사본과 같아야 한다. 통합반 판에는 add가 없다
+    # (추가 단계에서만 치는 명령 — 실전반 몫). 사본이 같은 랩 DB를 쓰므로 컨테이너는 끝에 graph가 지운다
+    twin = as_integrated(folder, book, '3', [('run.py', '--no-open'), ('run.py', 'load', '--no-open'), ('run.py', 'ask', '--no-open')], archive, integrated,
+                         files=('output/load.cypher',))
+    none = run(twin, 'run.py', 'add', ok=False)
+    listed = 'python run.py add' in (twin / 'run.py').read_text(encoding='utf-8')
+    shutil.rmtree(twin)
+    book.check('3 통합반 판에는 add가 없음(맨 위 설명에 없고, python run.py add → 없는 명령) · 랩 DB 그대로', "invalid choice: 'add'" in none and not listed
+               and counts(folder) == first, none.strip().splitlines()[-1:])
 
     mapping = answer['mapping.csv']
     by_name = {'Component.id': 'Component.id,components.csv,구성요소,\n', 'HAS_COMPONENT': 'HAS_COMPONENT,components.csv,설비코드 → 구성요소,\n',
@@ -707,7 +737,8 @@ def graph_steps(folder, book):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('archive', type=Path, help='학생 ZIP — ontology-lab.zip 또는 graph-lab.zip')
+    parser.add_argument('archive', type=Path, help='실전반 학생 ZIP — ontology-lab.zip 또는 graph-lab.zip')
+    parser.add_argument('--integrated', type=Path, required=True, help='통합반 학생 ZIP — 같은 랩')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     out = args.out.resolve()
@@ -718,7 +749,7 @@ def main():
     kind = names[0].split('/')[0]
     book = Book()
     try:
-        {'ontology-lab': design, 'graph-lab': graph}[kind](args.archive.resolve(), out, book)
+        {'ontology-lab': design, 'graph-lab': graph}[kind](args.archive.resolve(), args.integrated.resolve(), out, book)
     finally:
         (out / 'result.json').write_text(json.dumps(book.items, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
         (out / '화면.md').write_text(''.join(f'## {n}. {folder} — {cmd}\n\n```\n{text.rstrip()}\n```\n\n' for n, (folder, cmd, text) in enumerate(SCREENS, 1)),

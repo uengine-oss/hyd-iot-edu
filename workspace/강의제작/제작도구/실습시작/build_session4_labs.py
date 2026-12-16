@@ -4,11 +4,13 @@ python build_session4_labs.py extract --dest 작업/<작업 폴더>/검사/<새 
 python build_session4_labs.py load --apply [--course 실전반]
 
 - 랩의 내용은 session4_labs, 자료는 data_session4, 미리 주는 코드는 session4_shared/, 강사 판 기능은 reference/session4_answers 한 곳에 있다.
-- 두 반은 바이트까지 같은 실습 ZIP 한 벌을 받는다 — 실전반을 만들 때 같은 생성기로 지은 통합반 실습 ZIP과 견줘 다르면 멈춘다(same_zip).
-  실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료는 그 ZIP 안 랩 맨 위 extra/에 함께 든다(session4_labs.extra_files — extra/ 안의 자리는 data/ 안의 같은 자리이고,
+- 두 반은 공통 과정이 같고 반마다 실습 ZIP을 받는다(코딩랩 「실전반 덧붙임」, 사용자 「반으로 나누셈」 2026-12-16). session4_labs.build는 실전반 판을 쓰고, 통합반 판은
+  그 폴더에서 실전반 몫(session4_labs.share — extra/, 규칙 파일 끝 줄, 가이드 폴더 표의 extra 줄, VS Code 2 · 3의 `python run.py add`)을 뺀다(project_layout.to_integrated).
+  실전반을 만들 때 그 실습 ZIP에서 실전반 몫을 뺀 것이 통합반 실습 ZIP과 바이트까지 같은지 보고 다르면 멈춘다(project_layout.same_zip — 2 · 3회차와 한 함수).
+  실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료는 실전반 ZIP 안 랩 맨 위 extra/에 든다(session4_labs.extra_files — extra/ 안의 자리는 data/ 안의 같은 자리이고,
   추가 단계에서 학생이 Codex에게 data/의 그 자리에 넣게 한다). 받은 원자료(data/)와 학생이 채우는 곳(app/)에는 섞지 않는다 — 2회차 실전반 설계 랩이 8호기 자료를
-  처음부터 data/에 품었다가 공통 단계 코드가 8호기 표까지 LLM에 보냈다(코딩랩 물음 5). 지은 폴더의 extra/가 생성기가 정한 그대로이고 extra/ 밖(랩 폴더 옆 가이드까지)에
-  그 자료의 표식이 새어 있지 않은지 묶기 전에 본다(extra_errors). 2 · 3회차와 같은 짜임이다(사용자 「옮김 (2회차처럼)」 2026-12-15 — build_session2_projects 머리).
+  처음부터 data/에 품었다가 공통 단계 코드가 8호기 표까지 LLM에 보냈다(코딩랩 물음 5). 실전반 판은 extra/가 생성기가 정한 그대로이고 extra/ 밖(랩 폴더 옆 가이드까지)에
+  그 자료의 표식이 새어 있지 않은지(extra_errors), 통합반 판은 실전반 몫이 하나도 남지 않았는지(project_layout.integrated_errors) 묶기 전에 본다. 2 · 3회차와 같은 짜임이다(사용자 「옮김 (2회차처럼)」 2026-12-15 — build_session2_projects 머리).
   그 단계의 가이드(<랩>_실전반덧붙임_guide.html — session4_labs.extra_guide)는 실전반에만 따로 내고, 실전반 산출물의 덧붙임/ 자리(verify_packages가 보는 랩/ 밖)에 둔다.
   앞 판(v2)의 실전반 덧붙임 ZIP(<랩>_실전반덧붙임.zip — 학생이 받아 실습 ZIP을 풀었던 자리에 겹쳐 풀던 것)은 없앴다 — --apply가 그 자리에 남은 옛 ZIP을 지운다.
 - --dest는 검사용 사본을 저장소 작업/ 아래에 만들고(랩 폴더 · 가이드 · ZIP, 실전반이면 덧붙임/에 실전반 가이드까지) 목록(package-index.json)은 건드리지 않는다
@@ -16,7 +18,8 @@ python build_session4_labs.py load --apply [--course 실전반]
   (옛 4회차 랩 두 폴더 knowledge-extract-lab · knowledge-graph-lab은 새 판이 들어가는 커밋에서 지운다). 실전반 --apply는 통합반을 먼저 --apply한 뒤 한다.
 - 학생용 완성본(코딩랩 K-4)은 session4_completed.py가 만든다.
 
-판: v3 — 2026-12-15 추가 단계 자료를 덧붙임 ZIP에서 실습 ZIP 안 랩 맨 위 extra/로(위 둘째 줄), 규칙 파일 끝에 extra 줄(session4_labs.EXTRA_RULE4),
+판: v4 — 2026-12-16 반마다 나눔: 통합반 판은 v3에서 실전반 몫을 뺀 판(실전반 판은 v3 그대로 — 작업/2026-12-16_반마다-실습자료-나누기).
+v3 — 2026-12-15 추가 단계 자료를 덧붙임 ZIP에서 실습 ZIP 안 랩 맨 위 extra/로(위 둘째 줄), 규칙 파일 끝에 extra 줄(session4_labs.EXTRA_RULE4),
 추가 단계 부탁 글 셋(HX_ADD · HX_PLACE(새로) · RETIRE)에 「extra 폴더에 와 있어」와 지금 쓰는 자리에 넣는 말.
 v2 — 2026-12-10 실전반 실습 ZIP = 통합반 실습 ZIP, 덧붙임 ZIP 따로(사용자 「실전반 실습 ZIP = 통합반 실습 ZIP, 덧붙임 자료는 따로 된 덧붙임 ZIP」).
 """
@@ -24,13 +27,12 @@ from pathlib import Path
 import argparse
 import shutil
 import tempfile
-import zipfile
 
 from lab_package import ROOT, pack, entry, register, student_files
-from project_layout import EXTRA_FOLDER, errors
+from project_layout import EXTRA_FOLDER, errors, integrated_errors, same_zip, to_integrated
 import session4_labs as L4
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/04회차/랩', prefix='integrated', version='v3-lab'),
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/04회차/랩', prefix='integrated', version='v4-lab'),
            '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/04회차/랩', prefix='practical', version='v3-practical')}
 ADDON = '_실전반덧붙임'      # 실전반에만 내는 가이드의 이름 꼬리 — <랩>_실전반덧붙임_guide.html
 ADDON_DIR = '덧붙임'          # 실전반 산출물에서 그 가이드를 두는 자리 — 랩/ 옆(<과정>/실습/04회차/덧붙임/)
@@ -43,21 +45,8 @@ EXTRA_MARKS = {'extract': ('SOP-HX-11', 'HPP-45B 수냉 열교환기 정비 매�
                'update': ('PM-02,유압 파워팩 정기 점검표와 시행 기준,1,2025-09-01,폐기',)}
 
 
-def same_zip(practical, integrated):
-    """실전반 실습 ZIP이 통합반 실습 ZIP과 바이트까지 같은지(코딩랩 「실전반 덧붙임」) — 다르면 다른 항목을 대며 멈춘다."""
-    if not Path(integrated).is_file():
-        raise ValueError(f'{integrated}: 견줄 통합반 실습 ZIP이 없습니다 — 통합반을 먼저 만듭니다.')
-    if Path(practical).read_bytes() == Path(integrated).read_bytes():
-        return
-    with zipfile.ZipFile(practical) as a, zipfile.ZipFile(integrated) as b:
-        mine, theirs = {n: a.read(n) for n in a.namelist()}, {n: b.read(n) for n in b.namelist()}
-    differ = sorted(n for n in mine.keys() | theirs.keys() if mine.get(n) != theirs.get(n))
-    raise ValueError(f'{practical}: 실전반 실습 ZIP이 통합반 실습 ZIP({integrated})과 다릅니다 — 다른 항목 {differ or "(항목은 같고 묶음 바이트만 다름)"}. '
-                     '실전반이 더 하는 단계의 자료는 두 반 같은 실습 ZIP의 extra/에 두고, 실전반에만 따로 내는 것은 그 단계의 가이드뿐입니다.')
-
-
 def extra_errors(folder, lab):
-    """지은 랩 폴더의 extra/가 생성기가 정한 그대로인가, 그 자료가 extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드)에 새어 있지 않은가 → 걸린 것 목록.
+    """실전반 판 랩 폴더의 extra/가 생성기가 정한 그대로인가, 그 자료가 extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드)에 새어 있지 않은가 → 걸린 것 목록.
     2 · 3회차 extra_errors(build_session2_projects · build_session3_projects)와 같은 검사를 4회차 랩의 자료와 표식으로 한다."""
     want = {path: text.encode('utf-8') for path, text in L4.extra_files(lab).items()}
     root = EXTRA_FOLDER + '/'
@@ -92,10 +81,19 @@ def write_extra_guide(lab, where):
     return guide
 
 
+def make(lab, folder, course):
+    """그 과정 판 랩 폴더를 짓는다 — 실전반 판을 쓰고, 통합반이면 실전반 몫을 뺀다. → (랩 정의, 단계)."""
+    L, steps = L4.build(lab, folder)
+    if course == '통합반':
+        to_integrated(folder, L4.share(lab))
+    return L, steps
+
+
 def validate(folder, L, steps, course):
-    """구조 검사(project_layout.errors)와 extra 검사(extra_errors)를 본 뒤 ZIP을 묶고, 목록 항목을 만들어 verify_packages로 확인한다."""
+    """구조 검사(project_layout.errors)와 반 검사(실전반 extra_errors · 통합반 integrated_errors)를 본 뒤 ZIP을 묶고, 목록 항목을 만들어 verify_packages로 확인한다."""
     lab = next(key for key, (name, _) in L4.LABS.items() if name == folder.name)
-    issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name) + extra_errors(folder, lab)
+    issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
+    issues += extra_errors(folder, lab) if course == '실전반' else integrated_errors(folder, L4.share(lab), EXTRA_MARKS[lab])
     if issues:
         raise ValueError(issues)
     pack(folder)
@@ -137,24 +135,24 @@ def main():
         folder = parent / name
         if folder.exists():
             parser.error(f'{folder}: 검사 폴더가 이미 있습니다. 다른 --dest를 씁니다.')
-        L, steps = L4.build(args.lab, folder)
+        L, steps = make(args.lab, folder, args.course)
         validate(folder, L, steps, args.course)
-        if practical:      # 견줄 통합반 판을 같은 생성기로 따로 지어 실습 ZIP을 바이트로 견준다
+        if practical:      # 견줄 통합반 판을 같은 생성기로 따로 지어 실습 ZIP을 견준다
             with tempfile.TemporaryDirectory(dir=parent, prefix='integrated-') as temp:
                 twin = Path(temp) / name
-                L2, steps2 = L4.build(args.lab, twin)
+                L2, steps2 = make(args.lab, twin, '통합반')
                 validate(twin, L2, steps2, '통합반')
-                same_zip(folder.with_suffix('.zip'), twin.with_suffix('.zip'))
+                same_zip(folder.with_suffix('.zip'), twin.with_suffix('.zip'), name, L4.share(args.lab))
             write_extra_guide(args.lab, parent / ADDON_DIR)
     else:
         WORK.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=WORK, prefix='publish-') as temp:
             source = Path(temp).resolve() / name
-            L, steps = L4.build(args.lab, source)
+            L, steps = make(args.lab, source, args.course)
             validate(source, L, steps, args.course)
             dest = COURSES[args.course]['dest']
-            if practical:      # 실전반 실습 ZIP은 이미 바꿔 끼운 통합반 실습 ZIP과 같아야 한다 — 통합반을 먼저 --apply한다
-                same_zip(source.with_suffix('.zip'), COURSES['통합반']['dest'] / (name + '.zip'))
+            if practical:      # 실전반 실습 ZIP에서 실전반 몫을 뺀 것은 이미 바꿔 끼운 통합반 실습 ZIP과 같아야 한다 — 통합반을 먼저 --apply한다
+                same_zip(source.with_suffix('.zip'), COURSES['통합반']['dest'] / (name + '.zip'), name, L4.share(args.lab))
             folder = dest / name
             replace_generated(source, folder, dest)
             register([validate(folder, L, steps, args.course)])

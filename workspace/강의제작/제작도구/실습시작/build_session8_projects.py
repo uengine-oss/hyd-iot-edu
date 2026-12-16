@@ -5,6 +5,9 @@
     python build_session8_projects.py <approval|review> --dest 작업/<작업 폴더>/<새 폴더>
     python build_session8_projects.py <approval|review> --apply        (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
 
+- --dest는 두 반 판을 <새 폴더>/통합반/ · <새 폴더>/실전반/에 짓는다(그 안에 랩 폴더 · 정비 시스템 · 가이드 · 실습 ZIP, 실전반/덧붙임/에 추가 단계 가이드).
+  목록(package-index.json)은 건드리지 않는다. --apply는 두 반을 짓고 검사한 뒤 두 과정의 정본 자리에 바꿔 끼우고 등록한다.
+
 - approval — VS Code 1 「정비 요청을 사람이 승인한 것만 거는 에이전트로 키우기」(approval-lab). 6회차 VS Code 2 랩을 6회차 생성기(build_session6_projects.build_mcp)로
   지은 뒤 app/features를 그 랩의 강사 마지막 판(build_session6_projects.mcp_reference)으로 바꾸고, 8회차 몫을 더한다: 정비 요청 양식 data/notes/request_form.md,
   빈 정비 요청 답안지 app/features/request_expected.csv, 사람 승인 배관 app/utils/approval.py(lab_approval.py 그대로), 이 랩의 run.py(session8_approval/run.py),
@@ -19,16 +22,21 @@
 - 자료: data_session8.py. 강사 참조: reference/session8_review/(검사 스크립트 · 검토 스킬 · 검토자 지시), reference/session8_practical/(실전반 — 승인할 사람 코드 ·
   표와 대 보는 검사 스크립트), VS Code 1의 점검 스킬 고침은 이 파일의 APPROVAL_STEP(6회차 강사 판의 글에 걸음을 더한다 — 바꿀 자리를 못 찾으면 멈춘다).
   강사 답안지는 data_session8.REQUEST_ANSWER(원문 줄 번호는 기록의 글에서 찾는다). 학생 폴더에는 들어가지 않는다(코딩랩 물음 5).
-- 실전반(코딩랩 「실전반 덧붙임」): 두 반이 바이트까지 같은 실습 ZIP 한 벌을 받는다(실전반을 --apply할 때 통합반 ZIP과 견준다 — same_zip). 실전반이 랩 끝에 더 하는
-  단계(추가 단계)의 자료는 그 ZIP 안 랩 맨 위 extra/에 든다(extra_files) — 두 랩 모두 정비 표준 작업 표 extra/standard_work.csv, approval은 정비 시스템에 들어올
-  2호기 수시 점검 기록 extra/HYD-02_2026-11-12.md(data_session8.EXTRA_RECORDS — 설비를 세우지 않는 일이 있어 승인할 사람이 둘로 갈린다). 그 기록은 정비 시스템
-  폴더에 처음부터 두지 않는다 — 공통 단계에서 Codex가 정비 시스템을 읽을 때 섞이므로, 학생이 추가 단계 첫머리에 정비 시스템의 점검 기록 자리로 옮겨 넣는다
-  (session8_lab_guides.RECORD_MOVE). 지은 폴더의 extra/가 정한 그대로이고, extra/ 밖(랩 폴더 옆 가이드 · 정비 시스템까지)에 그 자료가 새어 있지 않고, 제공 코드가
-  extra/를 가리키지 않는지 묶기 전에 본다(build_session6_projects.extra_errors). 2 · 3회차와 같은 짜임이다(사용자 「옮김 (2회차처럼)」 2026-12-15). 앞 판(v1)의 실전반
-  덧붙임 ZIP(<랩>_실전반덧붙임.zip)은 없앴다 — --apply가 그 자리에 남은 옛 ZIP을 지운다.
+- 실전반(코딩랩 「실전반 덧붙임」): 두 반은 공통 과정이 같고 반마다 실습 ZIP을 받는다(사용자 「공통만 공통인 것만 공통으로 하지」 · 「반으로 나누셈」 2026-12-16).
+  build는 실전반 판을 쓰고, 통합반 판은 그 폴더에서 실전반 몫(share — 랩 맨 위 extra/, 규칙 파일 끝의 extra 줄, 가이드 첫 단계 폴더 표의 extra 줄 —
+  build_session6_projects.extra_share)을 뺀 것이다(project_layout.to_integrated). 추가 단계도 공통 과정의 명령(ask · pending · approve · eval)을 써서 추가 단계에서만
+  치는 명령은 없다. 두 반 실습 ZIP은 실전반 ZIP에서 실전반 몫을 뺀 것이 통합반 ZIP과 바이트까지 같아야 한다(project_layout.same_zip — 정비 시스템도 두 반이 같다).
+  실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료는 실전반 ZIP 안 랩 맨 위 extra/에 든다(extra_files) — 두 랩 모두 정비 표준 작업 표 extra/standard_work.csv,
+  approval은 정비 시스템에 들어올 2호기 수시 점검 기록 extra/HYD-02_2026-11-12.md(data_session8.EXTRA_RECORDS — 설비를 세우지 않는 일이 있어 승인할 사람이 둘로
+  갈린다). 그 기록은 정비 시스템 폴더에 처음부터 두지 않는다 — 공통 단계에서 Codex가 정비 시스템을 읽을 때 섞이므로, 학생이 추가 단계 첫머리에 정비 시스템의 점검 기록
+  자리로 옮겨 넣는다(session8_lab_guides.RECORD_MOVE). 실전반 판은 extra/가 정한 그대로이고 extra/ 밖(랩 폴더 옆 가이드 · 정비 시스템까지)에 그 자료가 새어 있지 않고
+  제공 코드가 extra/를 가리키지 않는지(build_session6_projects.extra_errors), 통합반 판은 실전반 몫이 하나도 남지 않았는지(project_layout.integrated_errors) 묶기 전에
+  본다. 2 · 3 · 4회차와 같은 짜임이다. 앞 판(v1)의 실전반 덧붙임 ZIP(<랩>_실전반덧붙임.zip)은 없앴다 — --apply가 그 자리에 남은 옛 ZIP을 지운다.
 - 가이드는 session8_lab_guides가 학생 가이드 새 틀(lab_guide)로 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도, 8-3 · 8-6), 추가 단계 가이드
   <랩>_실전반덧붙임_guide.html(실전반에만 따로 낸다 — 실전반 산출물의 덧붙임/ 자리). 목록 항목에는 가이드의 단계 이름(guide_steps)을 실어 verify_packages가 가이드와 견준다.
-- 완성본(--completed)은 녹화 뒤에 짓는다(코딩랩 「완성본」) — 이 생성기에는 아직 없다.
+- 완성본(--completed)은 녹화 뒤에 짓는다(코딩랩 「완성본」) — 이 생성기에는 아직 없다. 지을 때는 6회차 생성기처럼 과정마다 그 과정 판의 받은 폴더 위에 짓는다.
+
+판: 통합반 v3 — v2에서 실전반 몫을 뺀 판(2026-12-16 반마다 나눔 — 작업/2026-12-16_반마다-실습자료-나누기). 실전반은 v2 그대로이고 공통 과정의 파일은 두 반이 같다.
 """
 from pathlib import Path
 import argparse
@@ -48,11 +56,11 @@ import data_session8 as D                  # noqa: E402
 import lab_frame as F                      # noqa: E402
 import session8_lab_guides as GD           # noqa: E402
 from lab_package import ROOT, entry, pack, register, student_files    # noqa: E402
-from project_layout import DB_RULE, EXTRA_FOLDER, EXTRA_RULE, errors, model_rule, write_metadata      # noqa: E402
-from build_session2_projects import same_zip      # noqa: E402 — 두 반의 실습 ZIP 바이트 견주기(2 · 3 · 6회차와 한 함수)
+from project_layout import (DB_RULE, EXTRA_FOLDER, EXTRA_RULE, Share, errors, integrated_errors, join_rules, model_rule, same_zip, to_integrated,      # noqa: E402
+                            write_metadata)
 
 SESSION = '온라인 08회차'
-COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/08회차', prefix='integrated', version='v2-lab'),
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/08회차', prefix='integrated', version='v3-lab'),
            '실전반': dict(home=F.OUT / '실전반/실습/08회차', prefix='practical', version='v2-practical')}
 ADDON = S6.ADDON              # 실전반에만 내는 추가 단계 가이드의 이름 꼬리 · 그 자리 — 6회차 생성기와 같다
 ADDON_DIR = S6.ADDON_DIR
@@ -70,9 +78,9 @@ TASK_2 = D.task_message('HYD-02')         # 실전반 VS Code 1 추가 단계에
 # 이 랩의 자료 절반(점검 기록 · 정비 요청)은 랩 폴더 밖 옆 폴더에 있다 — 공통 규칙의 「랩 구조」 줄은 랩 폴더 안만 말해, ③(2026-12-12, review 03)에서 Codex가
 # 「작업 폴더에는 정비 시스템의 점검 기록과 요청 목록이 없다」며 답안지를 넓히지 않고 되물었다(앞 ③ · 리허설에서는 스스로 찾음).
 SYSTEM_RULE = f'- 회사의 정비 시스템(점검 기록 `inspections/` · 정비 요청 표 · 정비 요청 서버)은 랩 폴더 옆 `../{SYSTEM}/`에 있다. 그 폴더는 읽기만 한다.'
-# 두 랩 모두 추가 단계의 자료가 랩 맨 위 extra/에 있어 끝에 extra 줄(project_layout.EXTRA_RULE)을 붙인다.
-APPROVAL_RULES = SYSTEM_RULE + '\n' + DB_RULE + '\n' + model_rule('`python run.py agent` · `python run.py ask`') + '\n' + EXTRA_RULE
-REVIEW_RULES = SYSTEM_RULE + '\n' + DB_RULE + '\n' + model_rule('`python run.py agent` · `python run.py ask` · `python run.py eval`') + '\n' + EXTRA_RULE
+# 두 반 공통 랩별 줄. 두 랩 모두 추가 단계의 자료가 랩 맨 위 extra/에 있어 실전반 판은 그 뒤에 extra 줄(project_layout.EXTRA_RULE)을 붙인다(rules_for · share).
+APPROVAL_RULES = SYSTEM_RULE + '\n' + DB_RULE + '\n' + model_rule('`python run.py agent` · `python run.py ask`')
+REVIEW_RULES = SYSTEM_RULE + '\n' + DB_RULE + '\n' + model_rule('`python run.py agent` · `python run.py ask` · `python run.py eval`')
 
 # ───────────── VS Code 1 강사 판 — 6회차 강사 판에서 바꾸는 곳 ─────────────
 STEP8_TAIL = ' 정비 요청을 새로 걸지는 않는다.'         # 6회차 점검 스킬 8단계의 끝 — 8회차에서는 9단계가 정비 요청 초안을 올린다
@@ -149,7 +157,7 @@ EXTRA_MARKS = {'approval': (STANDARD_MARK, '전환 밸브가 가끔 늦게 넘�
 
 
 def extra_files(key):
-    """그 랩의 추가 단계 자료 {랩 폴더 기준 경로: 글} — 랩 맨 위 extra/에 두고 두 반이 같이 받는 실습 ZIP에 든다(build_all이 쓴다). 두 랩 모두 정비 표준 작업 표,
+    """그 랩의 추가 단계 자료 {랩 폴더 기준 경로: 글} — 랩 맨 위 extra/에 두고 실전반 실습 ZIP에만 든다(build_course가 쓴다). 두 랩 모두 정비 표준 작업 표,
     VS Code 1은 정비 시스템에 들어올 2호기 수시 점검 기록도(학생이 추가 단계 첫머리에 정비 시스템의 점검 기록 자리로 옮겨 넣는다 — 모듈 머리)."""
     files = {f'{EXTRA_FOLDER}/{D.STANDARD_WORK_FILE}': D.STANDARD_WORK}
     if key == 'approval':
@@ -157,9 +165,21 @@ def extra_files(key):
     return files
 
 
+def rules_for(key, course):
+    """그 과정 판 규칙 파일의 랩별 줄 — 공통 랩별 줄(LABS[key]['rules']), 실전반 판은 그 뒤에 extra 줄."""
+    rules = LABS[key]['rules']
+    return join_rules(rules, EXTRA_RULE) if course == '실전반' and extra_files(key) else rules
+
+
+def share(key):
+    """그 랩의 실전반 몫(project_layout.Share) — 6회차 VS Code 1과 같은 꼴(규칙 파일 끝의 extra 줄 · 가이드 폴더 표의 extra 줄, S6.extra_share)."""
+    return S6.extra_share(LABS[key]['rules']) if extra_files(key) else Share()
+
+
 # ───────────── approval — VS Code 1 ─────────────
 def build_approval(folder):
-    """VS Code 1 학생 랩 폴더 하나와 그 옆 정비 시스템을 짓는다 → 폴더. 추가 단계의 자료(extra/)는 build_all이 쓴다(이 함수를 받아 짓는 VS Code 2에 들지 않게)."""
+    """VS Code 1 실전반 판 학생 랩 폴더 하나(규칙 파일 끝에 extra 줄)와 그 옆 정비 시스템을 짓는다 → 폴더. 추가 단계의 자료(extra/)는 build_course가 쓴다
+    (이 함수를 받아 짓는 VS Code 2에 들지 않게). 통합반 판은 build_course가 이 폴더에서 share('approval')를 뺀다."""
     folder = Path(folder)
     S6.build_mcp(folder)                                  # 6회차 VS Code 2 학생 랩(자료 · 배관 · 정비 시스템) — 아래에서 app/features를 그 강사 판으로
     for p in S6.student_paths(folder):
@@ -170,7 +190,7 @@ def build_approval(folder):
     write(folder / EXPECTED, D.REQUEST_EXPECTED_BLANK)
     write(folder / 'app/utils/approval.py', (HERE / 'lab_approval.py').read_text(encoding='utf-8'))
     write(folder / 'run.py', run_source(LABS['approval']['name'], 'session8_approval'))
-    write_metadata(folder, LABS['approval']['title'], '', extra_rules=APPROVAL_RULES, readme_file=False)
+    write_metadata(folder, LABS['approval']['title'], '', extra_rules=rules_for('approval', '실전반'), readme_file=False)
     write_system(folder.parent / SYSTEM)
     request_answer(D.APPROVAL_TASKS)                      # 강사 답안지의 원문 줄을 기록에서 찾을 수 있는지(못 찾으면 여기서 멈춘다)
     request_answer(D.PRACTICAL_APPROVAL_TASKS, practical=True)
@@ -229,7 +249,7 @@ def who(task):
 
 # ───────────── review — VS Code 2 ─────────────
 def build_review(folder):
-    """VS Code 2 학생 랩 폴더 하나와 그 옆 정비 시스템을 짓는다 — VS Code 1 강사 마지막 판에서 시작한다 → 폴더(추가 단계의 extra/는 build_all이 쓴다)."""
+    """VS Code 2 실전반 판 학생 랩 폴더 하나와 그 옆 정비 시스템을 짓는다 — VS Code 1 강사 마지막 판에서 시작한다 → 폴더(추가 단계의 extra/는 build_course가 쓴다)."""
     folder = Path(folder)
     build_approval(folder)
     for p in S6.student_paths(folder):
@@ -245,7 +265,7 @@ def build_review(folder):
     write(folder / 'app/utils/chain.py', (HERE / 'lab_chain.py').read_text(encoding='utf-8'))
     write(folder / 'app/utils/evaluate.py', (HERE / 'lab_eval.py').read_text(encoding='utf-8'))
     write(folder / 'run.py', run_source(LABS['review']['name'], 'session8_review'))
-    write_metadata(folder, LABS['review']['title'], '', extra_rules=REVIEW_RULES, readme_file=False)
+    write_metadata(folder, LABS['review']['title'], '', extra_rules=rules_for('review', '실전반'), readme_file=False)
     write_system(folder.parent / SYSTEM)
     request_answer([a for a, *_ in D.REQUEST_ANSWER])
     return folder
@@ -301,8 +321,10 @@ def lab_id(key, course):
 
 
 def validate(folder, key, course):
+    """구조 검사와 반 검사(실전반 S6.extra_errors · 통합반 integrated_errors), 묶기 · verify_packages, 강사 답이 학생 폴더에 그대로 든 것이 없는지 → 목록 항목."""
     issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
-    issues += S6.extra_errors(folder, extra_files(key), EXTRA_MARKS[key], LABS[key]['siblings'])
+    issues += (S6.extra_errors(folder, extra_files(key), EXTRA_MARKS[key], LABS[key]['siblings']) if course == '실전반'
+               else integrated_errors(folder, share(key), EXTRA_MARKS[key]))
     if issues:
         raise ValueError(issues)
     siblings = LABS[key]['siblings']
@@ -343,13 +365,27 @@ def write_guide(key, folder):
     return extra_text
 
 
-def build_all(key, where):
-    """학생 랩 폴더와 옆 정비 시스템 · 그 랩의 extra/ · 가이드를 짓고 묶어 검사한다 → (폴더, 추가 단계 가이드 글, 목록 항목)."""
+def build_course(key, where, course):
+    """그 과정 판 학생 랩 폴더와 옆 정비 시스템을 where에 짓고 묶어 검사한다 → (폴더, 추가 단계 가이드 글, 목록 항목). 실전반 판을 짓고(extra/ · 가이드까지),
+    통합반이면 실전반 몫(share)을 뺀다."""
     folder = LABS[key]['build'](Path(where) / LABS[key]['name'])
     S6.write_extra(folder, extra_files(key))
     extra_guide = write_guide(key, folder)
-    item = validate(folder, key, '통합반')
-    return folder, extra_guide, item
+    if course == '통합반':
+        to_integrated(folder, share(key))
+    return folder, extra_guide, validate(folder, key, course)
+
+
+def build_all(key, where):
+    """두 반 판을 where/<과정>/에 짓고, 실전반 실습 ZIP에서 실전반 몫을 뺀 것이 통합반 실습 ZIP과 바이트까지 같은지 본다
+    → ({과정: 랩 폴더}, 추가 단계 가이드 글, 목록 항목들)."""
+    folders, items = {}, []
+    for course in COURSES:
+        folders[course], extra_guide, item = build_course(key, Path(where) / course, course)
+        items.append(item)
+    zips = {course: folder.parent / (folder.name + '.zip') for course, folder in folders.items()}
+    same_zip(zips['실전반'], zips['통합반'], LABS[key]['name'], share(key))
+    return folders, extra_guide, items
 
 
 def write_extra_guide(key, guide_text, where):
@@ -370,18 +406,20 @@ def generate(key, dest=None, apply=False):
         parent = Path(dest).resolve()
         if not parent.is_relative_to((ROOT / '작업').resolve()):
             raise SystemExit('--dest는 저장소 작업/ 아래 새 폴더입니다.')
-        if (parent / lab['name']).exists():
-            raise SystemExit(f'{parent / lab["name"]}가 이미 있습니다. 다른 --dest를 씁니다.')
-        folder, extra_guide, _ = build_all(key, parent)
-        print(write_extra_guide(key, extra_guide, parent / ADDON_DIR))
-        print(folder)
+        if any((parent / c).exists() for c in COURSES):
+            raise SystemExit(f'{parent}에 과정 폴더(통합반 · 실전반)가 이미 있습니다. 다른 --dest를 씁니다.')
+        folders, extra_guide, _ = build_all(key, parent)
+        print(write_extra_guide(key, extra_guide, parent / '실전반' / ADDON_DIR))
+        for folder in folders.values():
+            print(folder)
         return 0
     work = ROOT / '작업/검사/session8-projects'
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix='publish-') as temp:
-        folder, extra_guide, _ = build_all(key, Path(temp) / 'out')
+        folders, extra_guide, _ = build_all(key, Path(temp) / 'out')
         items = []
         for course, info in COURSES.items():
+            folder = folders[course]
             home = info['home'] / '랩'
             target = home / lab['name']
             if target.exists():
@@ -395,7 +433,7 @@ def generate(key, dest=None, apply=False):
             shutil.copyfile(folder.parent / (lab['name'] + '.zip'), home / (lab['name'] + '.zip'))
             shutil.copyfile(F.guide_path(folder), F.guide_path(target))
             items.append(validate(target, key, course))
-        same_zip(COURSES['실전반']['home'] / '랩' / (lab['name'] + '.zip'), COURSES['통합반']['home'] / '랩' / (lab['name'] + '.zip'))
+        same_zip(COURSES['실전반']['home'] / '랩' / (lab['name'] + '.zip'), COURSES['통합반']['home'] / '랩' / (lab['name'] + '.zip'), lab['name'], share(key))
         register(items)
         print(write_extra_guide(key, extra_guide, COURSES['실전반']['home'] / ADDON_DIR))
     print(COURSES['통합반']['home'] / '랩' / lab['name'])
@@ -406,7 +444,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('lab', choices=list(LABS))
     where = parser.add_mutually_exclusive_group(required=True)
-    where.add_argument('--dest', help='작업/ 아래 새 폴더 — 학생 랩 폴더 · 정비 시스템 · 실습 ZIP · 덧붙임/(실전반 추가 단계 가이드)을 그 안에 만든다')
+    where.add_argument('--dest', help='작업/ 아래 새 폴더 — 통합반/ · 실전반/에 그 과정 판 학생 랩 폴더 · 정비 시스템 · 실습 ZIP, 실전반/덧붙임/(추가 단계 가이드)을 만든다')
     where.add_argument('--apply', action='store_true', help='두 과정의 정본 자리(산출물/<과정>/실습/08회차/랩 · 실전반 덧붙임/의 추가 단계 가이드)에 바꿔 끼우고 package-index에 등록한다')
     args = parser.parse_args(argv)
     return generate(args.lab, args.dest, args.apply)

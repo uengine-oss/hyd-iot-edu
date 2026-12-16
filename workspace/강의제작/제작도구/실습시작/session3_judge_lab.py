@@ -8,7 +8,8 @@
 - 제공 코드: session3_shared/(표 읽기 · 화면), lab_theme.py → app/ui/theme.py(모든 랩이 함께 쓰는 화면 모양), session3_judge/의 forecast.py(예상 유온 — 설비 모델과 같은 식, 상수는 main plant_model과 견줘 다르면 멈춤) ·
   money.py(성과 계산의 산수) · actions.py(후보 고르기 · 학생 판단 기능 부르기 · 견주기) · run.py. 빈 판단 기능은 judge_blank.py.
 - 강사 참조: reference/session3_judge_answer.py.
-- 실전반(코딩랩 「실전반 덧붙임」): 두 반이 바이트까지 같은 실습 ZIP 한 벌을 받는다. 실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료는 그 ZIP 안 랩 맨 위
+- 실전반(코딩랩 「실전반 덧붙임」): 두 반은 공통 과정이 같고 반마다 실습 ZIP을 받는다. build는 실전반 판을 쓰고, 통합반 판은 그 판에서 실전반 몫(share — extra/ ·
+  규칙 파일의 extra 줄 · 가이드 폴더 표의 extra 줄)을 뺀 것이다(project_layout.to_integrated). 실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료는 실전반 ZIP 안 랩 맨 위
   extra/에 든다(extra_files) — 2호기의 경보 상황과 업무 값(extra/next_alarm/ — 공통 단계가 읽는 data/ 밖). 그 단계의 가이드(11절 「다음 경보에 같은 판단 기능 쓰기」)는
   실전반에만 따로 낸다(extra_guide). 짜임은 05와 같다(session3_criteria_lab 머리). 제공 코드는 두 과정이 같다 — 다른 경보 폴더로 돌리는 `python run.py --alarm 폴더`는
   판단 기능이 처음 보는 경보 한 장에도 그대로 도는 일반 기능이라 두 과정 모두 갖는다. 판단 기능과 표는 그대로 쓰고, 1호기 자료로 정한 값(환산값)을 2호기에서 다시 본다.
@@ -24,7 +25,7 @@ import session2_requests as R
 import session3_answers as A
 import session3_criteria_lab as C
 from lab_package import system_root
-from project_layout import EXTRA_FOLDER, EXTRA_RULE, write_metadata
+from project_layout import EXTRA_FOLDER, EXTRA_RULE, GUIDE, Share, rules_piece, write_metadata
 
 HERE = Path(__file__).resolve().parent
 SHARED = HERE / 'session3_shared'
@@ -165,6 +166,10 @@ def judge_head():
     return '\n'.join([lines[0], '', pick('받는 것'), pick('- sop'), pick('- facts'), '…', pick('내는 것'), '…', pick('def judge'), pick('    raise')])
 
 
+# 첫 단계 폴더 표의 extra 줄 — 실전반 판에만 있다(share). 「열지 않는다」는 금지처럼 들려 「왜?」를 부른다 — 사실만(2회차 session2_design_lab.EXTRA_LINE과 같은 글)
+EXTRA_LINE = (f'`{EXTRA_FOLDER}`', '실습을 마친 뒤 하는 추가 단계의 자료. 이 가이드에서는 쓰지 않습니다')
+
+
 def steps():
     """실습 가이드 단계 — 두 반이 같다. 차례와 이름은 실습 영상 06의 절과 같다(5 · 7 · 9 · 10은 영상의 절 이름을 줄인 것).
     실전반이 끝에 더하는 단계(next_steps)는 실전반에만 내는 가이드에 있다(extra_guide)."""
@@ -178,7 +183,7 @@ def steps():
           side=[L.table(('`data`', '받은 자료 — 경보 상황, 업무 값, 조치별 설정, 쿨러 매뉴얼, 원자료 테이블(`plant` 폴더). 읽기만 합니다'),
                         ('`app/features`', '앞 실습의 표 네 개와, 채울 판단 기능 · 견줄 성과 표'),
                         ('`AGENTS.md`', 'AI가 지킬 공통 규칙'), ('`run.py`', '실행 파일'), ('`output`', '실행하면 생기는 결과 화면'),
-                        (f'`{EXTRA_FOLDER}`', '실습을 마친 뒤 하는 추가 단계의 자료. 이 가이드에서는 쓰지 않습니다'))],
+                        EXTRA_LINE)],
           run=[(RUN, SHOWN['01'])], group='준비',
           care='맨 위에 「제한 모드(Restricted Mode)」라고 나오면 **관리(Manage) → 신뢰(Trust)**를 누르세요. 그래야 Codex를 쓸 수 있습니다.',
           tip='결과 화면이 열리고 맨 위에 경보 상황과 「판단 기능을 아직 쓸 수 없어요」가 나오면 됩니다. 이 화면은 닫지 말고, 다음부터는 명령을 실행한 뒤 F5로 새로 고칩니다.'),
@@ -275,8 +280,13 @@ EXTRA_READY = f'3-6 실습(1~10단계)을 마친 `{FOLDER}` 폴더가 필요합�
 
 
 def extra_files():
-    """랩 맨 위 extra/에 두는 것 {랩 폴더 안 경로: 글} — 두 반이 같이 받는 실습 ZIP에 든다(build가 쓴다)."""
+    """랩 맨 위 extra/에 두는 것 {랩 폴더 안 경로: 글} — 실전반 실습 ZIP에만 든다(build가 쓰고, 통합반 판은 to_integrated가 지운다)."""
     return {f'{EXTRA}/{name}': text for name, text in sorted(D.next_alarm_texts().items())}
+
+
+def share():
+    """실전반 몫(project_layout.Share) — extra/ 밖에서는 규칙 파일의 extra 줄과 가이드 폴더 표의 extra 줄. 통합반 판은 이것을 뺀 판이다."""
+    return Share(pieces={'AGENTS.md': (rules_piece('', EXTRA_RULE),), GUIDE: (L.row(*EXTRA_LINE),)})
 
 
 def extra_guide():
@@ -286,7 +296,7 @@ def extra_guide():
 
 
 def build(folder):
-    """학생 폴더 하나를 쓴다 — 두 반이 같은 한 벌. 실전반이 랩 끝에 더 하는 단계의 자료도 맨 위 extra/에 함께 든다(가이드만 extra_guide로 따로 낸다)."""
+    """실전반 판 학생 폴더 하나를 쓴다 — 추가 단계의 자료가 맨 위 extra/에 든다(그 단계의 가이드는 extra_guide로 따로 낸다). 통합반 판은 이 폴더에서 share()를 뺀다."""
     A.check()
     check_model()
     folder = Path(folder)

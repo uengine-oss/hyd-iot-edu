@@ -9,7 +9,7 @@
   - 가이드는 웹 주소 `https://uengine-oss.github.io/hyd-iot-edu/2-7`(원고 `workspace/강의제작/제작도구/가이드/2-7_관계조회.py`) — ZIP에는 실행 파일만 있다
 - [02일차_실습2_지식지도탐색](랩/02일차_실습2_지식지도탐색/) · [한 파일 가이드](랩/02일차_실습2_지식지도탐색.html)
   - [가이드 원본](랩/02일차_실습2_지식지도탐색/가이드.html)
-- [온톨로지 설계](랩/ontology-lab/) · [ZIP](랩/ontology-lab.zip)(실전반도 이 ZIP)
+- [온톨로지 설계](랩/ontology-lab/) · [ZIP](랩/ontology-lab.zip)(통합반 판 — 실전반은 추가 단계 자료가 든 실전반 자리의 ZIP)
   - [HTML 가이드](랩/ontology-lab_guide.html)
 - [그래프 구현과 검증](랩/graph-lab/) · [ZIP](랩/graph-lab.zip) · [완성본 ZIP](완성본/graph-lab-completed.zip)
   - [HTML 가이드](랩/graph-lab_guide.html)

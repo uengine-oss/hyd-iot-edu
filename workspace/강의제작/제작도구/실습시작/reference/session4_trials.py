@@ -12,12 +12,14 @@ python reference/session4_trials.py guide extract|load|update <연습 폴더 자
   .env를 KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다)로 채운 뒤 명령을 학생 조건(PYTHONUTF8 없이)으로 차례로 돌린다.
 - 명령마다 터미널 출력을 <연습 폴더>/trial_log.txt에 남긴다. extract(통합반)는 --ship일 때만 뽑은 줄(output/sop_rows.csv)을 reference/session4/통합반/extract_sop_rows.csv로
   옮겨 뒤 편 실습 ZIP이 받게 한다(load의 판정 표 review_log.csv는 강사가 고른 줄을 보고 정해 같은 자리에 둔다 — 이 도구가 만들지 않는다).
-- 실전반(--course 실전반): 추가 단계의 자료는 두 반 같은 실습 ZIP의 랩 맨 위 extra/에 처음부터 든다. 추가 단계에서 학생이 Codex에게 시키는 일과 같게
+- 반마다 실습 ZIP이다(build_session4_labs 머리) — 통합반 판은 실전반 판에서 실전반 몫(extra/ · 규칙 끝 줄 · 가이드 폴더 표의 extra 줄 · VS Code 2 · 3의 add)을 뺀 것이라,
+  통합반 시험에는 통합반 판 폴더를, 실전반 시험에는 실전반 판 폴더를 준다(guide는 --course대로 짓는다).
+- 실전반(--course 실전반): 추가 단계의 자료는 실전반 실습 ZIP의 랩 맨 위 extra/에 처음부터 든다. 추가 단계에서 학생이 Codex에게 시키는 일과 같게
   extra/의 파일을 data/의 같은 자리로 복사하고(take_extra — 같은 이름 파일은 바뀐다) 추가 단계까지 마친 강사 판(extract_files(addon=True) · load_addon_files ·
   update_addon_files)을 넣는다. extract 실전반은 끝에 열교환기 매뉴얼을 뽑아, 통합반이 받는 뽑은 줄(reference/session4/통합반/)에 그 줄만 더한 것을
   reference/session4/실전반/extract_sop_rows.csv로 둔다 — VS Code 2 랩의 extra/extracted/가 받는 것이고, 쿨러 · 정기 점검표 줄은 통합반 판과 글자까지 같아야
   앞 편 판정이 그대로 쓰인다.
-- guide(새 틀 가이드의 명령 창 대조): 지금 생성기로 랩을 연습 폴더 자리에 새로 짓고, 강사 판을 가이드 단계 차례대로 app/features/에 넣으며 그 단계의 명령을
+- guide(새 틀 가이드의 명령 창 대조): 지금 생성기로 그 반 판 랩을 연습 폴더 자리에 새로 짓고(build_session4_labs.make), 강사 판을 가이드 단계 차례대로 app/features/에 넣으며 그 단계의 명령을
   학생 조건으로 돌려, 가이드 명령 창의 「나온 결과」(session4_labs.SHOWN — 줄 「…」는 줄인 자리, 줄 안의 「…」는 LLM 답 · 랩 DB 포트처럼 볼 때마다 다른 자리)가
   실제 출력에 그 차례로 있는지 본다. 실전반이면 공통 단계를 마친 뒤 extra/를 data/에 넣고(take_extra) 추가 단계까지 돈다. 랩 DB는 끝에 지운다.
   LLM을 부르는 명령은 --replay로 앞서 강사 판으로 돈 랩 폴더의 답 기록(output/model_responses · .folder_mark)을 옮겨 키 없이 다시 쓴다 — 기록에 없는 요청이면
@@ -162,11 +164,12 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
     """가이드 단계 차례대로 강사 판을 넣고 학생 조건으로 돌린 출력 → {명령 창 이름: 출력 글}. 이름은 session4_labs.SHOWN의 이름과 같다.
     out을 주면 돈 명령마다 거기에 채운다 — 중간에 멈춰도(LLM 답 기록이 없는 요청 같은) 그때까지의 출력을 대조할 수 있게."""
     import session4_labs as L4
+    import build_session4_labs as B4
     name = L4.LABS[lab][0]
     folder = Path(place) / name
     if folder.exists():
         raise SystemExit(f'{folder}: 이미 있습니다 — 새 자리를 씁니다.')
-    L4.build(lab, folder)
+    B4.make(lab, folder, course)      # 그 반 판 — 통합반은 실전반 몫(extra/ · add 등)을 뺀 판
     shutil.copyfile(folder / '.env.example', folder / '.env')      # 키 칸은 빈 채 — 키는 아래에서 KEY_FILE로만
     if replay:
         source = Path(replay) / 'output'

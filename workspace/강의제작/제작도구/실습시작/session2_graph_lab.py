@@ -10,9 +10,10 @@
   draft_schema.py · criteria.md · questions.md · expected.csv. 그래서 이 폴더 하나에 「자료 → 스키마 초안 → 그래프」 프로그램 전체가 남는다.
 - 제공 코드: session2_feature/의 tables · schema · draft · render(설계 랩과 같은 바이트), mapping · graphlab · graph_actions(→ app/utils/actions.py) · show(→ app/ui/) ·
   run_graph(→ run.py), 수업 모델 부르기 lab_llm, 랩 DB 띄우기 lab_db(session2_graph_project.db_source).
-- AGENTS.md: 공통 다섯 + 랩 DB 줄(project_layout.DB_RULE) + 수업 모델 줄(project_layout.model_rule) + extra 줄(session2_design_lab.EXTRA_RULE).
-- 실전반(코딩랩 「실전반 덧붙임」): 두 반이 바이트까지 같은 실습 ZIP 한 벌을 받는다(`python run.py add`도 두 반 공통 코드 — extra/new_unit/이 없으면 그 까닭을 대며 멈춘다).
-  실전반이 랩 끝에 더 하는 단계의 자료는 그 ZIP 안 랩 맨 위 extra/에 든다(extra_files) — 보전팀이 나중에 보낸 8호기 자료(extra/new_unit/)와, 06-2 이어서
+- AGENTS.md: 공통 다섯 + 랩 DB 줄(project_layout.DB_RULE) + 수업 모델 줄(project_layout.model_rule) + 실전반 판에만 extra 줄(session2_design_lab.EXTRA_RULE).
+- 실전반(코딩랩 「실전반 덧붙임」): 두 반은 공통 과정이 같고 반마다 실습 ZIP을 받는다. build는 실전반 판을 쓰고, 통합반 판은 그 판에서 실전반 몫(share — extra/ ·
+  규칙 파일의 extra 줄 · 가이드 폴더 표의 extra 줄 · 추가 단계에서만 치는 `python run.py add`의 명령 설명 줄과 그 코드)을 뺀 것이다(project_layout.to_integrated).
+  실전반이 랩 끝에 더 하는 단계의 자료는 실전반 ZIP 안 랩 맨 위 extra/에 든다(extra_files) — 보전팀이 나중에 보낸 8호기 자료(extra/new_unit/)와, 06-2 이어서
   새 질문까지 넣어 넓힌 판(extra/model/의 스키마 표 넷 — 구성 요소의 계통 속성 system · 다섯 번째 질문의 길, extra/questions.md, 8호기 몫 · 다섯 번째 질문의 답이 든
   extra/expected.csv). 그 단계의 가이드(9단계)는 실전반에만 따로 낸다(extra_guide). 9단계에서 extra 폴더를 열고, 07의 Codex 대화에 이어 부탁 하나로 넓힌 판을
   제자리(data/model/ · app/features/)에 넣고 매핑 표에 계통 줄 · 냉각 계통 질문 쿼리를 받아 load(계통 속성만 붙음) → add(8호기만 늚) → ask(질문 다섯 개)를 한다.
@@ -27,7 +28,7 @@ import lab_guide as L
 import session2_design_lab as DL
 import session2_graph_project as GP
 import session2_requests as R
-from project_layout import DB_RULE, model_rule, write_metadata
+from project_layout import DB_RULE, GUIDE, Share, join_rules, model_rule, rules_piece, write_metadata
 from reference import session2_feature_answers as A
 
 TITLE = '스키마대로 원자료를 그래프 DB에 넣는 기능 만들기'      # 이론 덱 66장 간지와 같은 글자(공통 C-9 — 이론 세션이 정함, 2026-12-09)
@@ -253,7 +254,7 @@ EXTRA_READY = (f'2-8 실습(1~8단계)을 마친 `graph-lab` 폴더가 필요합
 
 
 def extra_files():
-    """랩 맨 위 extra/에 두는 것 {랩 폴더 안 경로: 글} — 두 반이 같이 받는 실습 ZIP에 든다(build가 쓴다). 넓힌 판은 06-2 강사 판(shipped_06_2)의 실전반 판에서 온다:
+    """랩 맨 위 extra/에 두는 것 {랩 폴더 안 경로: 글} — 실전반 실습 ZIP에만 든다(build가 쓴다). 넓힌 판은 06-2 강사 판(shipped_06_2)의 실전반 판에서 온다:
     스키마 표는 넷 다(학생이 「다시 뽑은 스키마」 한 벌로 보고 그대로 바꿔 넣게), 앱 파일은 공통 판과 달라지는 질문 목록 · 답안지만 — 그 둘이 아닌 것이 달라지면 멈춘다."""
     common, wider = A.shipped_06_2(False), A.shipped_06_2(True)
     files = {f'{EXTRA}/model/{path.removeprefix("data/model/")}': text for path, text in wider.items() if path.startswith('data/model/')}
@@ -280,8 +281,27 @@ def new_unit_source():
     return code
 
 
+RULES = DB_RULE + '\n' + model_rule('`python run.py draft`')      # 두 반 공통 랩별 줄 — 실전반 판은 그 뒤에 extra 줄(DL.EXTRA_RULE)
+
+
+def add_line():
+    """run.py 맨 위 명령 설명에서 추가 단계에서만 치는 `python run.py add`의 줄(줄바꿈까지)."""
+    found = [line for line in DL.provided('run_graph.py').splitlines(keepends=True) if line.startswith('python run.py add ')]
+    if len(found) != 1:
+        raise ValueError(f'session2_feature/run_graph.py 맨 위 설명에 `python run.py add` 줄이 {len(found)}개입니다(하나여야 실전반 몫으로 뺄 수 있다).')
+    return found[0]
+
+
+def share():
+    """실전반 몫(project_layout.Share) — extra/ 밖에서는 규칙 파일의 extra 줄, 가이드 폴더 표의 extra 줄, 추가 단계에서만 치는 add의 명령 설명 줄과
+    그 코드(actions.py 끝에 붙인 graph_new_unit.py — COMMANDS['add']까지). 통합반 판은 이것을 뺀 판이라 `python run.py add`가 없다."""
+    return Share(pieces={'AGENTS.md': (rules_piece(RULES, DL.EXTRA_RULE),), GUIDE: (L.row(*DL.EXTRA_LINE),),
+                         'run.py': (add_line(),), 'app/utils/actions.py': (new_unit_source(),)})
+
+
 def build(folder):
-    """학생 폴더 하나를 쓴다 — 두 반이 같은 한 벌. 실전반이 랩 끝에 더 하는 단계의 자료도 맨 위 extra/에 함께 든다(가이드만 extra_guide로 따로 낸다)."""
+    """실전반 판 학생 폴더 하나를 쓴다 — 추가 단계의 자료가 맨 위 extra/에 들고 add 명령이 있다(그 단계의 가이드는 extra_guide로 따로 낸다).
+    통합반 판은 이 폴더에서 share()를 뺀다."""
     folder = Path(folder)
     DD.write(folder / 'data')
     for path, text in A.shipped_06_2(False).items():
@@ -293,11 +313,11 @@ def build(folder):
     DL.write_common(folder)
     for name in ('mapping.py', 'graphlab.py'):
         F.write(folder / 'app/utils' / name, DL.provided(name))
-    F.write(folder / 'app/utils/actions.py', DL.provided('graph_actions.py') + new_unit_source())      # add는 두 반 공통 코드 — extra/new_unit/이 없으면 멈춘다
+    F.write(folder / 'app/utils/actions.py', DL.provided('graph_actions.py') + new_unit_source())      # add는 실전반 몫(share) — extra/new_unit/이 없으면 멈춘다
     F.write(folder / 'app/ui/show.py', DL.provided('show.py'))
     F.write(folder / 'app/utils/db.py', GP.renamed(GP.db_source(), DB_TERMS))
     F.write(folder / 'run.py', DL.run_source('run_graph.py'))
-    write_metadata(folder, TITLE, PURPOSE, extra_rules=DB_RULE + '\n' + model_rule('`python run.py draft`') + '\n' + DL.EXTRA_RULE, readme_file=False)
+    write_metadata(folder, TITLE, PURPOSE, extra_rules=join_rules(RULES, DL.EXTRA_RULE), readme_file=False)
     lab_steps = steps()
     F.write_guide(folder, L.page(NO, NAME, LEAD, READY, lab_steps), ai_turns=sum(s['ai'] for s in lab_steps))
     return {'title': TITLE, 'kind': 'graph-v4'}, lab_steps

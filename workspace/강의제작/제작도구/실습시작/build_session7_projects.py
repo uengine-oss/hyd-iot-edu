@@ -38,7 +38,7 @@ import data_session7 as D                  # noqa: E402
 import lab_frame as F                      # noqa: E402
 import session7_lab_guides as GD           # noqa: E402
 from lab_package import ROOT, entry, pack, register, student_files, write_zip    # noqa: E402
-from project_layout import AI_RULES, errors, write_metadata      # noqa: E402
+from project_layout import AI_RULES, errors, same_zip, write_metadata      # noqa: E402
 
 SESSION = '온라인 07회차'
 COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/07회차', prefix='integrated', version='v1-lab'),
@@ -299,7 +299,8 @@ def generate(key, dest=None, apply=False, google_env=GOOGLE_ENV):
             for guide in built['guides']:          # ZIP 안 가이드와, 같은 랩의 다음 영상 가이드(ZIP 밖)
                 shutil.copyfile(guide, home / guide.name)
             items.append(validate(target, key, course))
-        B5.same_zip(COURSES['실전반']['home'] / '랩' / built['zip'].name, COURSES['통합반']['home'] / '랩' / built['zip'].name)
+        # 7회차는 실전반 덧붙임이 없어(강의 README 「이 강의」) 실전반 몫이 비었다 — 두 반 실습 ZIP이 그대로 같아야 한다
+        same_zip(COURSES['실전반']['home'] / '랩' / built['zip'].name, COURSES['통합반']['home'] / '랩' / built['zip'].name, built['zip'].stem)
         register(items)
         if 'client' in built:
             print(distribution_zip(built['zip'], LOCAL_OUT / built['zip'].name, lab['name'], *built['client']),

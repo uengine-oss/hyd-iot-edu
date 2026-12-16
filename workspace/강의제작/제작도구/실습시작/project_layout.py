@@ -1,7 +1,10 @@
-"""간결한 학생 프로젝트의 안내·AI 설정·구조 검사. 기존 START 랩은 바꾸지 않는다."""
+"""간결한 학생 프로젝트의 안내·AI 설정·구조 검사, 두 반 판 나누기(실전반 몫 — Share). 기존 START 랩은 바꾸지 않는다."""
+from dataclasses import dataclass, field
 from pathlib import Path
 import json
 import re
+import shutil
+import zipfile
 
 
 # 모든 랩의 AGENTS.md는 같은 넷(코딩랩 K-6): 랩 구조와 실행 · 받은 자료와 제공 코드를 고치지 않기 · 부탁받은 것만 하고 다음 단계로 넘어가지 않기 · 정할 것을 넘기면 되묻기,
@@ -34,13 +37,121 @@ def model_rule(commands):
             'AI의 실행 환경에서는 LLM에 닿지 못한다.')
 
 
-# 실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료를 두는 랩 맨 위 폴더 — 받은 원자료(data/) · app/ 밖. 두 반이 바이트까지 같은 실습 ZIP을 받으니 통합반 폴더에도 있다(코딩랩 「실전반 덧붙임」).
+# 실전반이 랩 끝에 더 하는 단계(추가 단계)의 자료를 두는 랩 맨 위 폴더 — 받은 원자료(data/) · app/ 밖, 실전반 판에만 있다(코딩랩 「실전반 덧붙임」).
 # 그 단계의 자료를 data/ · app/에 처음부터 두자 공통 단계에서 Codex가 짠 코드가 그것까지 읽었다(2회차 리허설 — 코딩랩 물음 5). 자리를 뺀 것이 주된 막음이고,
 # EXTRA_RULE은 그 랩의 extra_rules에 더하는 보조 줄이다 — 사용자 「규칙파일에 못으로 단단히 고정해두면도잖아 이거까지 하지말라」 · 「사용자가 하겠다고 안하면 언급 x」(2026-12-15).
 # 공통 단계에 새어 드는지는 리허설로 잰다. 추가 단계에서 받은 파일을 새 판으로 바꾸는 랩은 그 다루는 법을 그 랩의 줄에 더 적는다(2회차 session2_design_lab.EXTRA_RULE — 첫 문장이 이 줄과 같다).
+# 이 줄도 실전반 몫이다 — 통합반 판의 규칙 파일에는 없다(없는 폴더를 가리키는 줄이 된다).
 EXTRA_FOLDER = 'extra'
 EXTRA_RULE = (f'- `{EXTRA_FOLDER}/`는 이 랩을 마친 뒤 하는 추가 단계의 자료다. '
               '사용자가 추가 단계를 하자고 하기 전에는 이 폴더를 열지도, 읽지도, 말하지도 않는다.')
+
+
+# ───────────── 두 반 판 — 통합반 판 = 실전반 판 − 실전반 몫 ─────────────
+# 두 반은 공통 과정이 같고 실전반만 추가 단계를 더 한다(강의 README 「이 강의」). 공통 과정이 같은 것만 같게 두고, 추가 단계에서만 쓰는 것은 실전반 판에만 둔다
+# (사용자 「공통만 공통인 것만 공통으로 하지 다른 거는 왜 똑같이 하냐고」 · 「반으로 나누셈」, 2026-12-16 — 앞 판은 두 반이 바이트까지 같은 ZIP이라 통합반에도 extra/가 들었다).
+# 생성기는 실전반 판을 지은 뒤 통합반 판을 to_integrated로 덜어 내어 짓고, 두 반 실습 ZIP을 same_zip으로 견준다 — 따로 --apply한 두 반 ZIP 사이에 생성기가 바뀌어
+# 공통 과정이 갈라지면 그 검사가 잡는다.
+GUIDE = '<guide>'      # Share.pieces의 키 — 랩 폴더 옆 가이드(<랩>_guide.html — ZIP 안에도 든다)
+
+
+@dataclass(frozen=True)
+class Share:
+    """실전반 몫 — 실전반 판에만 있는 것. 랩 맨 위 extra/는 늘 실전반 몫이라 적지 않는다.
+    files = 추가 단계에서만 쓰는 파일(랩 폴더 기준 경로 — 2회차 그래프 랩의 add처럼 추가 단계에서만 치는 명령의 코드),
+    pieces = {랩 폴더 기준 경로 또는 GUIDE: (실전반 판의 그 파일에만 있는 글 조각, …)} — 규칙 파일의 extra 줄(rules_piece), 가이드 폴더 표의 extra 줄
+    (lab_guide.row), run.py 맨 위 명령 설명의 추가 단계 명령 줄 같은 것. 조각마다 실전반 판에 정확히 한 번 있어야 한다."""
+    files: tuple = ()
+    pieces: dict = field(default_factory=dict)
+
+
+def rules_text(extra_rules=''):
+    """write_metadata가 쓰는 AGENTS.md 글."""
+    return AI_RULES + ('\n' + extra_rules.strip() + '\n' if extra_rules.strip() else '')
+
+
+def rules_piece(base, added):
+    """규칙 파일에서 실전반 몫인 조각 — base(두 반 공통 랩별 줄, 없으면 '') 뒤에 added(실전반 줄)를 붙인 판과 base만 쓴 판의 차이.
+    실전반 판은 write_metadata(extra_rules=join_rules(base, added))로 쓴다."""
+    short, long = rules_text(base), rules_text(join_rules(base, added))
+    if not long.startswith(short):
+        raise ValueError('규칙 파일의 실전반 줄이 공통 줄 뒤에 붙지 않습니다 — rules_text를 확인합니다.')
+    return long[len(short):]      # 공통 랩별 줄이 있으면 「<실전반 줄>\n」, 없으면 빈 줄까지 「\n<실전반 줄>\n」
+
+
+def join_rules(base, added):
+    return (base.strip() + '\n' + added.strip()) if base.strip() else added.strip()
+
+
+def strip_share(text, pieces, where):
+    """글에서 실전반 몫 조각을 하나씩 뺀다 — 조각이 정확히 한 번 있지 않으면 멈춘다(생성기의 Share와 지은 글이 어긋났다)."""
+    for piece in pieces:
+        count = text.count(piece)
+        if count != 1:
+            raise ValueError(f'{where}: 실전반 몫 조각이 {count}번 있습니다(한 번이어야 합니다) — 생성기의 Share와 지은 글이 어긋났습니다: {piece[:120]!r}')
+        text = text.replace(piece, '', 1)
+    return text
+
+
+def guide_of(folder):
+    folder = Path(folder)
+    return folder.with_name(folder.name + '_guide.html')
+
+
+def to_integrated(folder, share):
+    """실전반 판으로 지은 랩 폴더(옆 가이드까지)를 통합반 판으로 바꾼다 — extra/와 share.files를 지우고 share.pieces의 조각을 뺀다."""
+    folder = Path(folder)
+    if (folder / EXTRA_FOLDER).exists():
+        shutil.rmtree(folder / EXTRA_FOLDER)
+    for rel in share.files:
+        path = folder / rel
+        if not path.is_file():
+            raise ValueError(f'{path}: 실전반 몫 파일이 실전반 판에 없습니다 — 생성기의 Share를 확인합니다.')
+        path.unlink()
+    for key, pieces in share.pieces.items():
+        path = guide_of(folder) if key == GUIDE else folder / key
+        path.write_bytes(strip_share(path.read_bytes().decode('utf-8'), pieces, path).encode('utf-8'))
+
+
+def integrated_errors(folder, share, marks=()):
+    """통합반 판 랩 폴더(옆 가이드까지)에 실전반 몫이 남았나 → 걸린 것 목록. extra/ · share.files가 있거나, 조각 · 표식(marks — 추가 단계 자료에만 있는 글)이
+    어느 파일에 한 번이라도 나오면 걸린다. 규칙 파일 · 가이드가 그 폴더를 부르는 꼴(「`extra/`」, 가이드 글 칸의 `extra` — `<code class=nb>extra</code>`처럼
+    꼬리표가 붙어도 `>extra</code>`로 잡는다)도 표식으로 본다."""
+    folder = Path(folder)
+    out = [f'{folder.name}/{EXTRA_FOLDER}/: 통합반 판에 있음'] if (folder / EXTRA_FOLDER).exists() else []
+    out += [f'{folder.name}/{rel}: 실전반 몫 파일이 통합반 판에 있음' for rel in share.files if (folder / rel).exists()]
+    files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob('*')
+             if p.is_file() and p.suffix != '.pyc' and '__pycache__' not in p.parts}
+    if guide_of(folder).is_file():
+        files[guide_of(folder).name] = guide_of(folder).read_bytes()
+    looks = [*(p for ps in share.pieces.values() for p in ps), *marks, f'`{EXTRA_FOLDER}/`', f'>{EXTRA_FOLDER}</code>']
+    for path, data in sorted(files.items()):
+        out += [f'{path}: 실전반 몫 「{look[:60]}」이 통합반 판에 있음' for look in looks if look.encode('utf-8') in data]
+    return out
+
+
+def same_zip(practical, integrated, root, share=Share()):
+    """실전반 실습 ZIP에서 실전반 몫(랩 root 맨 위 extra/ · share)을 뺀 것이 통합반 실습 ZIP과 바이트까지 같은가 — 다르면 다른 항목을 대며 멈춘다.
+    실전반 몫이 없는 랩(share가 비고 extra/가 없는 랩)은 두 ZIP이 그대로 같아야 한다. root = 랩 폴더 이름(ZIP 안 맨 위 폴더)."""
+    practical, integrated = Path(practical), Path(integrated)
+    if not integrated.is_file():
+        raise ValueError(f'{integrated}: 견줄 통합반 실습 ZIP이 없습니다 — 통합반을 먼저 만듭니다.')
+    with zipfile.ZipFile(practical) as a, zipfile.ZipFile(integrated) as b:
+        mine = {i.filename: a.read(i) for i in a.infolist() if not i.is_dir()}
+        theirs = {i.filename: b.read(i) for i in b.infolist() if not i.is_dir()}
+    keys = {(root + '_guide.html' if key == GUIDE else f'{root}/{key}'): key for key in share.pieces}
+    absent = sorted({f'{root}/{rel}' for rel in share.files} - set(mine)) + sorted(set(keys) - set(mine))
+    if absent:
+        raise ValueError(f'{practical}: 실전반 몫이 든 파일이 실전반 실습 ZIP에 없습니다 — {absent}(생성기의 Share를 확인합니다).')
+    want = {}
+    for name, data in mine.items():
+        if name.startswith(f'{root}/{EXTRA_FOLDER}/') or name in {f'{root}/{rel}' for rel in share.files}:
+            continue
+        want[name] = strip_share(data.decode('utf-8'), share.pieces[keys[name]], f'{practical.name}:{name}').encode('utf-8') if name in keys else data
+    differ = sorted(n for n in want.keys() | theirs.keys() if want.get(n) != theirs.get(n))
+    if differ:
+        raise ValueError(f'{practical}: 실전반 실습 ZIP에서 실전반 몫({EXTRA_FOLDER}/ · 추가 단계에서만 쓰는 것)을 뺀 것이 통합반 실습 ZIP({integrated})과 다릅니다 — '
+                         f'다른 항목 {differ}. 두 반의 공통 과정은 같아야 합니다(코딩랩 「실전반 덧붙임」).')
 
 
 HIDDEN = {'.vscode': True,
@@ -77,7 +188,7 @@ def write_metadata(folder, title, purpose, command='python run.py', extra_rules=
     folder.mkdir(parents=True, exist_ok=True)
     if readme_file:
         (folder / 'README.md').write_text(readme(title, purpose, command), encoding='utf-8-sig', newline='\n')
-    rules = AI_RULES + ('\n' + extra_rules.strip() + '\n' if extra_rules.strip() else '')
+    rules = rules_text(extra_rules)
     for relative in ('AGENTS.md',):
         p = folder / relative
         p.parent.mkdir(parents=True, exist_ok=True)

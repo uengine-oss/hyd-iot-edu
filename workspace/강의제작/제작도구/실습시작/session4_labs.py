@@ -5,9 +5,11 @@
 - ingest-update(VS Code 3): 바뀐 절에서 온 지식을 출처로 찾는 쿼리 · 새로 뽑힌 것만 판정 · 지난 기준은 남기고 질문의 답에서 빼기 · 같은 질문 다시.
 - 뒤 편 ZIP은 앞 편의 결과(data/extracted/)와 앞 편 기능 강사 판(app/features/ — reference/session4_answers)을 받는다(작업 폴더 흐름 초안 0절).
 - 학생이 Codex와 짓는 것은 app/features/의 기능(판단이 든 코드)이고, 미리 주는 것은 배관(session4_shared — 문서 읽기 · LLM 부르기 · 랩 DB · 결과 화면)이다(코딩랩 K-3).
-- 실전반(코딩랩 「실전반 덧붙임」): 두 반이 바이트까지 같은 실습 ZIP 한 벌을 받고, 실전반은 편마다 랩 끝에 한 단계(추가 단계)를 더한다 —
+- 실전반(코딩랩 「실전반 덧붙임」): 두 반은 공통 과정이 같고 반마다 실습 ZIP을 받는다. build는 실전반 판을 쓰고, 통합반 판은 그 판에서 실전반 몫(share — extra/ ·
+  규칙 파일 끝 줄 EXTRA_RULE4 · 가이드 폴더 표의 extra 줄, VS Code 2 · 3은 추가 단계에서 8호기를 더하는 `python run.py add`의 명령 설명 줄과 그 코드)을 뺀 것이다
+  (project_layout.to_integrated). 실전반은 편마다 랩 끝에 한 단계(추가 단계)를 더한다 —
   1 보전팀이 새로 보낸 열교환기 매뉴얼에 그대로 돌리기, 2 그 매뉴얼을 모델에 잇고 나중에 들어온 8호기도 다시 넣지 않고 답하는지 보기, 3 문서 한 편 폐기.
-  그 자료(새 매뉴얼 · 새 문서 목록 · 앞 실습 추가 단계까지 뽑은 줄 · 8호기)는 실습 ZIP 안 랩 맨 위 extra/에 든다(extra_files — extra/ 안의 자리는 data/ 안의 같은 자리).
+  그 자료(새 매뉴얼 · 새 문서 목록 · 앞 실습 추가 단계까지 뽑은 줄 · 8호기)는 실전반 실습 ZIP 안 랩 맨 위 extra/에 든다(extra_files — extra/ 안의 자리는 data/ 안의 같은 자리).
   공통 단계가 읽는 data/에는 두지 않는다 — 학생의 AI는 폴더 전체를 읽어 공통 단계로 새어 든다(코딩랩 물음 5). 추가 단계에서 학생이 Codex에게 data/의 같은 자리에
   넣게 하고(규칙 파일 끝 줄 EXTRA_RULE4), 그 단계의 가이드는 실전반에만 따로 낸다(extra_guide). 2 · 3회차와 같은 짜임이다(사용자 「옮김 (2회차처럼)」 2026-12-15 —
   앞 판은 실습 ZIP 밖의 덧붙임 ZIP을 실습 ZIP을 풀었던 자리에 겹쳐 풀었다).
@@ -23,7 +25,7 @@ import data_session4 as D
 import lab_frame as F
 import lab_guide as L
 import session2_requests as R
-from project_layout import DB_RULE, EXTRA_FOLDER, EXTRA_RULE, model_rule, write_metadata
+from project_layout import DB_RULE, EXTRA_FOLDER, EXTRA_RULE, GUIDE as BESIDE_GUIDE, Share, join_rules, model_rule, rules_piece, write_metadata
 
 HERE = Path(__file__).resolve().parent
 SHARED = HERE / 'session4_shared'
@@ -48,6 +50,16 @@ TABLE_RULE = ('- 표(csv)는 맨 윗줄(「#」으로 시작)이 그 표에 무�
 # 들어 멈췄고, 파일 내용을 옮겨 적다 줄을 빠뜨렸다(작업/2026-12-15_통합2-실전반-extra폴더 판정/r4-graph-1 · -2). 「파일을 복사한다」로 고친 뒤에는 Copy-Item으로 정확히 같았다.
 EXTRA_RULE4 = (EXTRA_RULE + ' 추가 단계에서 사용자가 `extra/`의 자료를 지금 쓰는 자리에 넣자고 하면, `extra/` 안의 파일을 `data/`의 같은 자리로 복사한다'
                '(같은 이름 파일은 통째로 바뀐다) — 내용을 옮겨 적지 않고 파일을 복사한다. 받은 자료가 새로 온 것이라 받은 원자료를 고치는 일이 아니다.')
+# 랩마다 규칙 파일의 공통 랩별 줄을 짓는 값 — (LLM을 부르는 명령, 랩 DB를 쓰나). 실전반 판은 그 뒤에 EXTRA_RULE4를 붙인다(share가 그 줄을 실전반 몫으로 뺀다).
+RULE_ARGS = {'extract': ('python run.py extract', False), 'load': ('python run.py extract', True), 'update': ('python run.py extract · reextract', True)}
+
+
+def lab_rules(lab):
+    """두 반 공통 랩별 줄. 공용 model_rule은 아직 「수업 모델」이라 부른다(코딩랩 함정 — 공용 글을 바꿀지는 사용자에게 묻는다). 4회차 랩은 과정 장부의 이름 LLM으로 싣는다."""
+    commands, db = RULE_ARGS[lab]
+    return model_rule(commands).replace('수업 모델', 'LLM') + '\n' + TABLE_RULE + ('\n' + DB_RULE if db else '')
+
+
 # .env.example 맨 윗줄 — 공용 lab_frame.ENV_EXAMPLE의 윗줄은 「강의에서 받은 키를 붙여 넣」으라 해 모든 학생이 키를 받는 것처럼 읽힌다(코딩랩 함정).
 # 2회차(session2_design_lab.ENV_HEAD)처럼 이 랩에서 윗줄만 키 세 갈래(가이드 「LLM 키 넣기」)와 어긋나지 않는 말로 바꾼다.
 ENV_HEAD = (f'# 이 파일을 복사해 이름을 .env로 바꾸면 실습 코드가 접속 주소 · 키 · 모델 이름을 여기서 읽습니다. '
@@ -61,8 +73,9 @@ def env_example():
     return ENV_HEAD + '\n' + rest
 
 
-def provided(folder, run_name, actions, model_commands, db=False, doc=None):
-    """미리 만든 코드 — run.py · app/utils(actions = {app/utils/ 안 이름: session4_shared/ 안 파일}) · app/ui · .env.example. 돌려주는 것: AGENTS.md에 더할 줄(끝은 extra 줄)."""
+def provided(folder, run_name, actions, lab, doc=None):
+    """미리 만든 코드 — run.py · app/utils(actions = {app/utils/ 안 이름: session4_shared/ 안 파일}) · app/ui · .env.example. 돌려주는 것: 실전반 판 AGENTS.md에 더할 줄(끝은 extra 줄)."""
+    db = RULE_ARGS[lab][1]
     run = (SHARED / run_name).read_text(encoding='utf-8')
     if run.count('#UTF8_OUT#\n') != 1:
         raise ValueError(f'{run_name}의 #UTF8_OUT# 자리가 하나가 아닙니다.')
@@ -84,8 +97,7 @@ def provided(folder, run_name, actions, model_commands, db=False, doc=None):
     F.write(folder / 'app/ui/render.py', (SHARED / 'render.py').read_text(encoding='utf-8'))
     F.write(folder / 'app/ui/theme.py', (HERE / 'lab_theme.py').read_text(encoding='utf-8'))
     F.write(folder / '.env.example', env_example())
-    # 공용 model_rule은 아직 「수업 모델」이라 부른다(코딩랩 함정 — 공용 글을 바꿀지는 사용자에게 묻는다). 4회차 랩은 과정 장부의 이름 LLM으로 싣는다
-    return model_rule(model_commands).replace('수업 모델', 'LLM') + '\n' + TABLE_RULE + ('\n' + DB_RULE if db else '') + '\n' + EXTRA_RULE4
+    return join_rules(lab_rules(lab), EXTRA_RULE4)
 
 
 def verdict(name, part='통합반'):
@@ -184,7 +196,7 @@ ALLOW = '승인 창이 뜨면 `app/features` 안의 파일일 때만 **Allow onc
 STORE = '이 폴더를 USB나 개인 클라우드에 보관합니다.'
 RULES = ('`AGENTS.md`', 'AI가 지킬 공통 규칙')
 COMMON = [('`run.py`', '실행 파일'), ('`output`', '실행하면 생기는 결과 화면')]
-# 두 반이 같은 ZIP을 받으니 추가 단계의 자료(extra)도 폴더 둘러보기에 한 줄로 둔다 — 2 · 3회차와 같은 글(「열지 않는다」는 금지처럼 들려 「왜?」를 부른다 — 사실만)
+# 실전반 판에는 추가 단계의 자료(extra)도 폴더 둘러보기에 한 줄로 둔다(통합반 판은 뺀다 — share) — 2 · 3회차와 같은 글(「열지 않는다」는 금지처럼 들려 「왜?」를 부른다 — 사실만)
 EXTRA_LINE = (f'`{EXTRA_FOLDER}`', '실습을 마친 뒤 하는 추가 단계의 자료. 이 가이드에서는 쓰지 않습니다')
 
 # 명령 창의 「나온 결과」 — 강사 판(reference/session4_answers)을 가이드 단계 차례대로 넣고 학생 조건으로 돌린 실제 출력에서 볼 줄만 옮긴 것.
@@ -573,7 +585,7 @@ def hx_steps():
 def build_extract(folder):
     D.write(folder / 'data', 'extract')
     templates(folder, EXTRACT_TEMPLATES)
-    rules = provided(folder, 'run_extract.py', {'actions.py': 'extract_actions.py'}, 'python run.py extract')
+    rules = provided(folder, 'run_extract.py', {'actions.py': 'extract_actions.py'}, 'extract')
     write_metadata(folder, EXTRACT_TITLE, EXTRACT_PURPOSE, extra_rules=rules, readme_file=False)
     lab_steps = extract_steps()
     F.write_guide(folder, L.page(EXTRACT_NO, EXTRACT_NAME, EXTRACT_LEAD, EXTRACT_READY, lab_steps), ai_turns=sum(s['ai'] for s in lab_steps))
@@ -808,8 +820,7 @@ def build_load(folder):
     F.write(folder / 'data/extracted/sop_rows.csv', shipped('extract_sop_rows.csv'))
     templates(folder, A.extract_files())
     templates(folder, LOAD_TEMPLATES)
-    rules = provided(folder, 'run_graph.py', {'actions.py': 'load_actions.py', 'extract_actions.py': 'extract_actions.py'},
-                     'python run.py extract', db=True, doc=LOAD_DOC)
+    rules = provided(folder, 'run_graph.py', {'actions.py': 'load_actions.py', 'extract_actions.py': 'extract_actions.py'}, 'load', doc=LOAD_DOC)
     write_metadata(folder, LOAD_TITLE, LOAD_PURPOSE, extra_rules=rules, readme_file=False)
     lab_steps = load_steps()
     F.write_guide(folder, L.page(LOAD_NO, LOAD_NAME, LOAD_LEAD, LOAD_READY, lab_steps), ai_turns=sum(s['ai'] for s in lab_steps))
@@ -946,7 +957,7 @@ def build_update(folder):
     templates(folder, {'review_log.csv': shipped('review_log.csv')})
     templates(folder, UPDATE_TEMPLATES)
     rules = provided(folder, 'run_graph.py', {'actions.py': 'update_actions.py', 'load_actions.py': 'load_actions.py', 'extract_actions.py': 'extract_actions.py'},
-                     'python run.py extract · reextract', db=True, doc=UPDATE_DOC)
+                     'update', doc=UPDATE_DOC)
     write_metadata(folder, UPDATE_TITLE, UPDATE_PURPOSE, extra_rules=rules, readme_file=False)
     lab_steps = update_steps()
     F.write_guide(folder, L.page(UPDATE_NO, UPDATE_NAME, UPDATE_LEAD, UPDATE_READY, lab_steps), ai_turns=sum(s['ai'] for s in lab_steps))
@@ -972,7 +983,7 @@ def extra_ready(lab):
 
 
 def extra_files(lab):
-    """랩 맨 위 extra/에 두는 것 {랩 폴더 안 경로: 글} — 두 반이 같이 받는 실습 ZIP에 든다(build가 쓴다). extra/ 안의 자리는 data/ 안의 같은 자리다 —
+    """랩 맨 위 extra/에 두는 것 {랩 폴더 안 경로: 글} — 실전반 실습 ZIP에만 든다(build가 쓴다). extra/ 안의 자리는 data/ 안의 같은 자리다 —
     추가 단계에서 학생이 Codex에게 그 자리에 넣게 한다(EXTRA_RULE4). load는 앞 실습(4-4) 추가 단계까지 마친 판의 뽑은 줄을 함께 받는다
     (열교환기 매뉴얼까지 뽑은 줄 — 쿨러 · 정기 점검표 줄은 data/extracted/의 통합반 판과 글자까지 같아 앞 실습 판정이 그대로 쓰인다)."""
     files = {f'{EXTRA_FOLDER}/{path}': text for path, text in D.extra_files(lab).items()}
@@ -981,8 +992,39 @@ def extra_files(lab):
     return dict(sorted(files.items()))
 
 
+def add_line():
+    """run.py 맨 위 명령 설명(LOAD_DOC — UPDATE_DOC도 이어 받는다)에서 추가 단계에서만 치는 `python run.py add`의 줄(줄바꿈까지)."""
+    found = [line for line in LOAD_DOC.splitlines(keepends=True) if line.startswith('python run.py add ')]
+    if len(found) != 1:
+        raise ValueError(f'LOAD_DOC에 `python run.py add` 줄이 {len(found)}개입니다(하나여야 실전반 몫으로 뺄 수 있다).')
+    return found[0]
+
+
+ADD_ENTRY = "    ('add', ('새 설비 더하기', add)),\n"      # load_actions.COMMANDS의 add 줄
+
+
+def add_code():
+    """load_actions.py에서 add의 코드 — NEW_UNIT · add() 블록(앞 빈 줄까지)과 COMMANDS의 그 줄. 못 찾으면 멈춘다."""
+    code = (SHARED / 'load_actions.py').read_text(encoding='utf-8')
+    start, body = code.find('\n\n\nNEW_UNIT = '), code.find('\n\n\ndef add(_):')
+    end = code.find('\n\n\ndef ', body + 1) if 0 <= start < body else -1      # add 다음 함수 앞까지
+    if end < 0 or code.count(ADD_ENTRY) != 1:
+        raise ValueError('session4_shared/load_actions.py에서 add 블록(NEW_UNIT · def add)이나 COMMANDS의 add 줄을 찾지 못했습니다 — 실전반 몫으로 뺄 자리를 다시 정합니다.')
+    return code[start:end], ADD_ENTRY
+
+
+def share(lab):
+    """실전반 몫(project_layout.Share) — extra/ 밖에서는 규칙 파일 끝 줄(EXTRA_RULE4)과 가이드 폴더 표의 extra 줄, VS Code 2 · 3은 추가 단계에서 8호기를
+    더하는 add의 명령 설명 줄과 그 코드(load_actions.py — VS Code 2는 app/utils/actions.py, VS Code 3은 app/utils/load_actions.py로 든다). 통합반 판은 이것을 뺀 판이다."""
+    pieces = {'AGENTS.md': (rules_piece(lab_rules(lab), EXTRA_RULE4),), BESIDE_GUIDE: (L.row(*EXTRA_LINE),)}
+    if lab in ('load', 'update'):
+        pieces['run.py'] = (add_line(),)
+        pieces['app/utils/actions.py' if lab == 'load' else 'app/utils/load_actions.py'] = add_code()
+    return Share(pieces=pieces)
+
+
 def build(lab, folder):
-    """학생 폴더 하나를 쓴다 — 두 반이 같은 한 벌. 실전반이 랩 끝에 더 하는 단계의 자료도 맨 위 extra/에 함께 든다(가이드만 extra_guide로 따로 낸다)."""
+    """실전반 판 학생 폴더 하나를 쓴다 — 추가 단계의 자료가 맨 위 extra/에 든다(그 단계의 가이드는 extra_guide로 따로 낸다). 통합반 판은 이 폴더에서 share(lab)를 뺀다."""
     D.check()
     folder = Path(folder)
     made = LABS[lab][1](folder)

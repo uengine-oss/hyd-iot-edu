@@ -3,6 +3,9 @@
 
     PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/실습시작/reference/session6_mcp_trials.py --built <생성기 --dest 폴더> --out <작업 아래 새 폴더>
 
+--built는 생성기 --dest 폴더 — 그 안 통합반/ · 실전반/에 그 과정의 실습 ZIP이 있다. 이 랩은 실전반 몫이 없어 두 ZIP이 바이트까지 같아야 한다(두 반 판 검사).
+시작본 · 강사 판은 통합반 ZIP으로, 가이드 명령 창 대조와 실전반 강사 판 · 실전반 완성본은 실전반 ZIP으로 돈다.
+
 - 시작본: 서버 설정이 없어 도구는 5회차 넷 + 스킬 펼치기, 빈 서버 골격은 도구 0개로 뜨는지. 정비 요청 서버를 띄우면 server-tools가 읽기 · 등록 두 도구와
   서버가 붙인 표시를 띄우고 output/server_tools/에 쓰는지.
 - 강사 판: 도구 목록에 점검 기록 서버 · 정비 요청 서버의 도구가 「어디서」와 함께 들어오고 등록 도구는 허용 목록 밖이라 없는지, call로 폴더 밖 · 없는 설비를
@@ -10,7 +13,7 @@
   목록에서 빠지고 모델에게 쓸 수 없는 서버로 알려지며 실행 기록에 남는지, 정비팀 에이전트가 설정 한 줄로 같은 서버를 쓰는지, 정비 요청 서버가 꺼져 있으면
   닿지 못한 서버로 알리고 나머지로 도는지.
 - 완성본: 강사 판 폴더를 --from으로 생성기 completed를 불러, 정비 시스템까지 담기고 새 폴더에서 키 없이 같은 결과인지(fresh_check).
-- 가이드(새 틀): 6-6 가이드 · 추가 단계 가이드의 명령 창 결과(session6_lab_guides.SHOWN['mcp'])가 실제 출력인가 — 받은 ZIP을 풀고 강사 판을 가이드 단계
+- 가이드(새 틀): 6-6 가이드 · 추가 단계 가이드의 명령 창 결과(session6_lab_guides.SHOWN['mcp'])가 실제 출력인가 — 실전반 ZIP을 풀고 강사 판을 가이드 단계
   차례대로 넣어 같은 명령을 돌린다(guide_mcp — 대조하는 법은 session6_skill_trials.guide_check). 정비 요청 서버는 첫 줄(터미널에 뜨는 안내)까지 견준다.
   --guide-only면 이것만 돈다.
 결과: <out>/결과.json. 띄운 랩 DB 컨테이너와 정비 요청 서버는 끝에 끈다.
@@ -33,7 +36,7 @@ sys.path.insert(0, str(HERE))
 import build_session6_projects as B      # noqa: E402
 import build_session5_projects as B5     # noqa: E402
 import session6_lab_guides as GD         # noqa: E402
-from session6_skill_trials import Checks, KEY, MODEL, env, first_tool, guide_check, guide_walk_end, trace     # noqa: E402
+from session6_skill_trials import Checks, KEY, MODEL, course_checks, env, first_tool, guide_check, guide_walk_end, trace, unzip     # noqa: E402
 
 
 class Relay(ThreadingHTTPServer):
@@ -128,9 +131,8 @@ def guide_mcp(c, built, out, port):
     점검 스킬(정비 요청 걸음) → 11단계 실전반 강사 판(그래프 도구를 지식 그래프 서버로)."""
     name = B.LABS['mcp']['name']
     where = out / 'guide-mcp'
-    with zipfile.ZipFile(Path(built) / f'{name}.zip') as z:
-        z.extractall(where)
-    lab, system = where / name, where / B.SYSTEM
+    lab = unzip(built, '실전반', name, where)          # 실전반 학생처럼 공통 과정에서 추가 단계까지 한 폴더로(이 랩은 두 반 ZIP이 같다)
+    system = where / B.SYSTEM
     shown, outputs = GD.SHOWN['mcp'], {}
 
     def run(key, *args):
@@ -209,15 +211,14 @@ def trials(built, out, guide_only=False):
         relay.shutdown()
         raise
     name = B.LABS['mcp']['name']
-    with zipfile.ZipFile(Path(built) / f'{name}.zip') as z:
-        z.extractall(out / 'student')
-    student = out / 'student' / name
+    student = unzip(built, '통합반', name, out / 'student')
+    student_practical = unzip(built, '실전반', name, out / 'student-practical')
     c('ZIP을 풀면 랩 폴더 옆에 정비 시스템(점검 기록 · 정비 요청 · 정비 요청 서버)이 선다', (out / 'student' / B.SYSTEM / 'request_server.py').is_file()
       and len(list((out / 'student' / B.SYSTEM / 'inspections').glob('*.md'))) == 12 and not (student / 'data/inspections').exists(), '')
-    # 이 랩의 추가 단계는 받을 자료가 없어 extra/가 없다 — VS Code 1(skill)의 extra를 이어받지 않았고(그 랩의 강사 판에서 시작한다), 규칙 파일에도 extra 줄이 없다
-    found = B.extra_errors(student, B.extra_files('mcp'), B.EXTRA_MARKS['mcp'], B.LABS['mcp']['siblings'])
-    c('추가 단계 자료 — 이 랩은 받을 자료가 없어 extra/가 없고 규칙 파일에 extra 줄도 없음 · 제공 코드 · 정비 시스템이 extra/를 가리키지 않음(extra_errors)',
-      not found and not (student / B.EXTRA_FOLDER).exists() and B.EXTRA_RULE not in (student / 'AGENTS.md').read_text(encoding='utf-8'), found)
+    # 이 랩의 추가 단계는 받을 자료가 없어 실전반 몫이 없다 — VS Code 1(skill)의 extra를 이어받지 않았고(그 랩의 강사 판에서 시작한다), 규칙 파일에도 extra 줄이 없다
+    course_checks(c, B, 'mcp', built, student, student_practical)
+    c('두 반 실습 ZIP이 바이트까지 같음(실전반 몫이 없는 랩) · 어느 쪽에도 extra/가 없음', (Path(built) / '실전반' / f'{name}.zip').read_bytes() == (Path(built) / '통합반' / f'{name}.zip').read_bytes()
+      and not (student / B.EXTRA_FOLDER).exists() and not (student_practical / B.EXTRA_FOLDER).exists(), '')
     ref = out / 'ref' / name
     server = None
     try:
@@ -301,7 +302,7 @@ def trials(built, out, guide_only=False):
         B5.remove_lab_db(ref)
 
         print('완성본')
-        archive, log = B.completed(Path(built) / name, out / 'done', 'mcp', '통합반', ref)
+        archive, log = B.completed(Path(built) / '통합반' / name, out / 'done', 'mcp', '통합반', ref)
         c('완성본 — 지었고 새 폴더에서 키 없이 같은 결과(fresh_check, 정비 요청 서버를 띄운 채)', archive.is_file() and all(x['같음'] for x in log['fresh']['실행'].values()), log.get('fresh'))
         c('완성본 — 수업 모델을 부르지 않음(답 기록에서만)', log['model_calls'] == 0, log['model_calls'])
         with zipfile.ZipFile(archive) as z:
@@ -310,8 +311,8 @@ def trials(built, out, guide_only=False):
           and any(n == 'mcp-agent-lab/app/features/inspection_server.py' for n in inside) and not any(n.endswith('/.env') for n in inside), inside[:8])
         print('실전반 완성본')
         practical = out / 'practical' / name
-        shutil.copytree(student, practical, ignore=shutil.ignore_patterns('__pycache__', 'output'))
-        shutil.copytree(out / 'student' / B.SYSTEM, practical.parent / B.SYSTEM)
+        shutil.copytree(student_practical, practical, ignore=shutil.ignore_patterns('__pycache__', 'output'))
+        shutil.copytree(out / 'student-practical' / B.SYSTEM, practical.parent / B.SYSTEM)
         for p in B.student_paths(practical):
             p.unlink()
         for rel, text_ in B.mcp_reference('실전반').items():
@@ -336,13 +337,13 @@ def trials(built, out, guide_only=False):
         server = None
         (practical / '.env').unlink(missing_ok=True)
         B5.remove_lab_db(practical)
-        archive, log = B.completed(Path(built) / name, out / 'done', 'mcp', '실전반', practical)
+        archive, log = B.completed(Path(built) / '실전반' / name, out / 'done', 'mcp', '실전반', practical)
         c('실전반 완성본 — 새 폴더에서 키 없이 같은 결과', archive.is_file() and all(x['같음'] for x in log['fresh']['실행'].values()), log.get('fresh'))
     finally:
         if server:
             server.__exit__(None, None, None)
         relay.shutdown()
-        for folder in (student, ref, out / 'practical' / name):
+        for folder in (student, student_practical, ref, out / 'practical' / name):
             if folder.exists():
                 B5.remove_lab_db(folder)
                 (folder / '.env').unlink(missing_ok=True)

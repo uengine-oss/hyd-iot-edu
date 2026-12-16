@@ -6,7 +6,8 @@
   그 말마다 답을 원자료에서 먼저 찾아 답안지(expected.csv)에 적고, 스키마 초안을 내는 기능(draft_schema.py — 수업 모델에 보낼 글을 만드는 코드)과 그 기준(criteria.md)을
   Codex와 두 부탁으로 짓고, 수업 모델을 부르는 한 줄만 찾아간 뒤 `python run.py draft`로 돌린다. 초안의 구성 요소가 이름 하나로만 하나를 가리키면
   기준에 규칙 한 줄을 더해 다시 돌리고, 새 질문 하나를 더해 같은 기능을 다시 돌려 스키마가 질문을 따라 넓어지는지 본다.
-- 실전반(코딩랩 「실전반 덧붙임」): 두 반이 바이트까지 같은 실습 ZIP 한 벌을 받는다. 실전반이 랩 끝에 더 하는 단계의 자료는 그 ZIP 안 랩 맨 위
+- 실전반(코딩랩 「실전반 덧붙임」): 두 반은 공통 과정이 같고 반마다 실습 ZIP을 받는다. build는 실전반 판을 쓰고, 통합반 판은 그 판에서 실전반 몫(share — extra/ ·
+  규칙 파일의 extra 줄 · 가이드 폴더 표의 extra 줄)을 뺀 것이다(project_layout.to_integrated). 실전반이 랩 끝에 더 하는 단계의 자료는 실전반 ZIP 안 랩 맨 위
   extra/에 든다(extra_files) — 보전팀이 나중에 따로 보낸 새 설비 8호기 자료(extra/new_unit/). 그 단계의 가이드(9 · 10단계)는 실전반에만 따로 낸다
   (extra_guide — 통합반 가이드는 8단계에서 끝난다). 9단계에서 extra 폴더를 처음 열어 새 설비로 기존 질문의 답이 달라지는 줄을 답안지에 먼저 더하고, 새 설비
   대장의 머리 줄이 원래 설비 대장과 같은지 견줘 스키마를 넓힐 일이 없음을 보고, 10단계에서 보전팀의 새 질문을 더하고 다시 돌려 스키마가 넓어지는지 본다(설비가 늘 때와
@@ -14,8 +15,8 @@
   보냈다(코딩랩 물음 5). 규칙 파일의 extra 줄(EXTRA_RULE)은 보조 장치이고, 공통 단계에 새어 드는지는 리허설로 잰다.
 
 제공 코드: session2_feature/의 tables · schema · draft · design_actions(→ app/utils/actions.py) · render(→ app/ui/) · run_design(→ run.py), 수업 모델 부르기 lab_llm(→ app/utils/llm_client.py).
-특정 클래스 · 칸 이름을 박지 않는다. AGENTS.md: 공통 다섯 + 수업 모델 줄(project_layout.model_rule) + extra 줄(EXTRA_RULE).
-build_session2_projects.py가 build(folder, course)를 부른다. 설계 · 근거는 작업 폴더 `설계_기능랩.md`, 진행은 `흐름_2회차.md`.
+특정 클래스 · 칸 이름을 박지 않는다. AGENTS.md: 공통 다섯 + 수업 모델 줄(project_layout.model_rule) + 실전반 판에만 extra 줄(EXTRA_RULE).
+build_session2_projects.py가 build(folder) · share() · extra_guide()를 부른다. 설계 · 근거는 작업 폴더 `설계_기능랩.md`, 진행은 `흐름_2회차.md`.
 """
 from pathlib import Path
 
@@ -23,7 +24,7 @@ import data_session2_design as DD
 import lab_frame as F
 import lab_guide as L
 import session2_requests as R
-from project_layout import write_metadata, model_rule
+from project_layout import GUIDE, Share, join_rules, model_rule, rules_piece, write_metadata
 
 HERE = Path(__file__).resolve().parent
 PROVIDED = HERE / 'session2_feature'
@@ -55,7 +56,7 @@ TEMPLATES = {
 }
 DRAFT_CMD = 'python run.py draft'
 EXTRA = f'{DD.EXTRA_FOLDER}/{DD.NEW_FOLDER}'      # 새 설비 자료의 랩 안 자리 — extra/new_unit
-# 규칙 파일의 extra 줄 — 두 랩이 같은 글. 사용자가 extra 짜임을 고르며 「규칙파일에 못으로 단단히 고정해두면도잖아 이거까지 하지말라」(2026-12-15)라 한 줄이다.
+# 규칙 파일의 extra 줄 — 두 랩이 같은 글, 실전반 판에만 둔다(share). 사용자가 extra 짜임을 고르며 「규칙파일에 못으로 단단히 고정해두면도잖아 이거까지 하지말라」(2026-12-15)라 한 줄이다.
 # 시험 근거: 8호기 자료를 data/new_unit/에 둔 판에서 공통 06-2의 Codex가 짠 코드가 그 표까지 LLM에 보냈다(코딩랩 물음 5). 자리를 data/ 밖으로 뺀 것이 주된 막음이고
 # 이 줄은 보조 — 단계 번호 · 할 일은 적지 않고, 그 자료를 언제 여는지와 그 단계에서 받은 파일을 어떻게 다루는지만 적는다(코딩랩 물음 6).
 # 둘째 문장의 시험 근거: 그래프 랩 학생 역 리허설(작업/2026-12-15_통합2-실전반-extra폴더/판정/r4-graph-1.md)에서 학생이 「extra의 넓힌 판으로 바꿔 줘」라고 하자
@@ -233,7 +234,7 @@ def env_lines():
     return '\n'.join(line.split('=', 1)[0] + '=…' if line.startswith('OPENAI_BASE_URL=') else line for line in env_example().splitlines())
 
 
-# 폴더 둘러보기 — 폴더 · 파일마다 한 줄(코딩랩 「랩 가이드」 첫 단계). 두 반이 같은 ZIP을 받으니 추가 단계의 자료(extra)도 무엇인지 한 줄로 둔다(두 랩이 같은 글)
+# 폴더 둘러보기 — 폴더 · 파일마다 한 줄(코딩랩 「랩 가이드」 첫 단계). 실전반 판에는 추가 단계의 자료(extra)도 무엇인지 한 줄로 둔다(두 랩이 같은 글 — 통합반 판은 뺀다, share)
 EXTRA_LINE = (f'`{DD.EXTRA_FOLDER}`', '실습을 마친 뒤 하는 추가 단계의 자료. 이 가이드에서는 쓰지 않습니다')      # 「열지 않는다」는 금지처럼 들려 「왜?」를 부른다 — 사실만
 FILES = [('`data`', '보전팀이 보낸 원자료 — 설비 대장 · 구성 요소 표 · 센서 표 · 예비 부품 표 네 개와 현장 메모(`field_notes.md`). 읽기만 합니다'),
          ('`app/features`', 'Codex와 함께 채울 파일 — 답안지 · 질문 목록 · 기준 · 스키마 초안을 내는 기능. 단계를 따라 하나씩 채웁니다'),
@@ -376,8 +377,16 @@ EXTRA_READY = f'2-4 · 2-5 실습(1~8단계)을 마친 `ontology-lab` 폴더가 
 
 
 def extra_files():
-    """랩 맨 위 extra/에 두는 것 {랩 폴더 안 경로: 글} — 두 반이 같이 받는 실습 ZIP에 든다(build가 쓴다)."""
+    """랩 맨 위 extra/에 두는 것 {랩 폴더 안 경로: 글} — 실전반 실습 ZIP에만 든다(build가 쓰고, 통합반 판은 to_integrated가 지운다)."""
     return {f'{EXTRA}/{name}': text for name, text in sorted(DD.new_unit_texts().items())}
+
+
+RULES = model_rule('`python run.py draft`')      # 두 반 공통 랩별 줄 — 실전반 판은 그 뒤에 EXTRA_RULE
+
+
+def share():
+    """실전반 몫(project_layout.Share) — extra/ 밖에서는 규칙 파일의 extra 줄과 가이드 폴더 표의 extra 줄. 통합반 판은 이것을 뺀 판이다."""
+    return Share(pieces={'AGENTS.md': (rules_piece(RULES, EXTRA_RULE),), GUIDE: (L.row(*EXTRA_LINE),)})
 
 
 def extra_guide():
@@ -409,7 +418,7 @@ def run_source(name):
 
 
 def build(folder):
-    """학생 폴더 하나를 쓴다 — 두 반이 같은 한 벌. 실전반이 랩 끝에 더 하는 단계의 자료도 맨 위 extra/에 함께 든다(가이드만 extra_guide로 따로 낸다)."""
+    """실전반 판 학생 폴더 하나를 쓴다 — 추가 단계의 자료가 맨 위 extra/에 든다(그 단계의 가이드는 extra_guide로 따로 낸다). 통합반 판은 이 폴더에서 share()를 뺀다."""
     folder = Path(folder)
     DD.write(folder / 'data')
     for name, text in TEMPLATES.items():
@@ -419,7 +428,7 @@ def build(folder):
     write_common(folder)
     F.write(folder / 'app/utils/actions.py', provided('design_actions.py'))
     F.write(folder / 'run.py', run_source('run_design.py'))
-    write_metadata(folder, TITLE, PURPOSE, extra_rules=model_rule('`python run.py draft`') + '\n' + EXTRA_RULE, readme_file=False)
+    write_metadata(folder, TITLE, PURPOSE, extra_rules=join_rules(RULES, EXTRA_RULE), readme_file=False)
     lab_steps = steps()
     F.write_guide(folder, L.page(NO, NAME, LEAD, READY, lab_steps), ai_turns=sum(s['ai'] for s in lab_steps))
     return {'title': TITLE, 'kind': 'design-v4'}, lab_steps

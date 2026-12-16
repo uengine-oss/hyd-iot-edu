@@ -18,8 +18,11 @@
 - 자가시험: 일부러 틀린 판단 기능 셋(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김 · 감점 규칙을 코드에 박음)을 넣으면 맞는 답 대조나 표 한 줄 바꿈이 어긋남을 잡는가.
   못 잡으면 이 시험은 판단 기능을 재지 못하는 것이다.
 - 가이드(새 틀): 05 · 06 가이드 명령 창의 결과가 강사 표를 단계 차례대로 넣어 돌린 실제 출력과 같은가(guide05 · guide06 — 「…」는 줄인 자리).
-- 실전반(코딩랩 「실전반 덧붙임」): 두 반의 실습 폴더가 한 벌이고, 추가 단계의 자료(05 운전팀 다음 요청 · 06 2호기 자료)는 랩 맨 위 extra/에만 있으며(data/ · app/ 밖)
-  실전반에만 내는 가이드 절이 실습 가이드 다음 번호인가
+- 공통 단계(위 05 · 06 · 05 가이드)는 통합반 판 폴더로 돈다 — 실전반 판에서 실전반 몫을 뺀 것(build_session3_projects.make, project_layout.to_integrated).
+  06 가이드는 실전반에만 내는 가이드 11절(2호기)까지 같은 폴더에서 이어 보므로 실전반 판으로 돈다.
+- 실전반(코딩랩 「실전반 덧붙임」): 반마다 실습 ZIP이고 실전반 ZIP에서 실전반 몫(extra/ · 규칙 파일의 extra 줄 · 가이드 폴더 표의 extra 줄)을 빼면 통합반 ZIP과 같은가
+  (project_layout.same_zip), 통합반 판에 실전반 몫이 남지 않았는가(integrated_errors), 추가 단계의 자료(05 운전팀 다음 요청 · 06 2호기 자료)는 실전반 판의 랩 맨 위 extra/에만
+  있으며(data/ · app/ 밖) 실전반에만 내는 가이드 절이 실습 가이드 다음 번호인가
   → 05 팬 구동 불량의 SOP 둘(강사 판 · 구성 요소를 쿨러 팬으로 적은 판)이 알림 없이 읽히고, 그 표 넷을 06에 넣으면 결정표를 고치지 않아도 맞는 답 여덟이 같은가
   → 06 1호기 숫자 환산값으로 2호기를 돌리면 1호기 값으로 계산되고, 업무 값의 계산식으로 바꾸면 1호기 · 2호기가 각자의 값으로 계산되는가(계산식을 잘못 적은 꼴은 그 까닭과 자리를 알림).
 결과: <출력 폴더>/log.txt(명령과 출력 전부)와 단계마다 결과 화면 html. 기대와 다르면 AssertionError로 멈춘다.
@@ -42,7 +45,9 @@ import session3_criteria_lab as C  # noqa: E402
 import session3_criteria_practical as P  # noqa: E402
 import session3_judge_lab as J  # noqa: E402
 import session3_judge_answer as REF  # noqa: E402
-from project_layout import EXTRA_FOLDER  # noqa: E402
+from project_layout import EXTRA_FOLDER, integrated_errors, same_zip, to_integrated  # noqa: E402
+from lab_package import pack  # noqa: E402
+import build_session3_projects as B3  # noqa: E402 — 반 판 짓기(make)와 extra/에만 둘 자료의 표식(EXTRA_MARKS)
 import lab_guide  # noqa: E402
 
 NEXT = f'{EXTRA_FOLDER}/{D.NEXT_FOLDER}'      # 06 추가 단계의 2호기 경보 자리 — 랩 맨 위 extra/next_alarm
@@ -210,7 +215,7 @@ def guide05(out):
     """새 틀 05 가이드의 명령 창 결과(session3_criteria_lab.EMPTY · SHOWN)가 실제 출력인가 — 강사 표를 가이드 단계 차례대로 넣고 돌려 첫 줄을 견준다
     (빈 폴더 첫 실행은 출력 전체). 표 읽기 · 화면 글이 바뀌어 가이드에 옛 출력이 남으면 여기서 멈춘다."""
     f = out / 'guide05' / C.FOLDER
-    C.build(f)
+    B3.make(C, f, '통합반')
     feat = f / 'app/features'
     head = {n: (feat / n).read_text(encoding='utf-8') for n in A.COLUMNS}
     first = run(f, out=out, label='05_가이드_01')
@@ -245,7 +250,7 @@ def shown_in(shown, text, label):
 def guide06(out):
     """새 틀 06 가이드의 명령 창 결과(session3_judge_lab.SHOWN)가 실제 출력인가 — 강사 표 · 강사 판단 기능을 가이드 단계 차례대로 넣고 돌린다(guide05와 같은 뜻)."""
     f = out / 'guide06' / J.FOLDER
-    J.build(f)
+    B3.make(J, f, '실전반')      # 실전반에만 내는 가이드 11절(2호기 — extra/next_alarm)까지 같은 폴더에서 이어 본다
     feat = f / 'app/features'
     base = {n: (feat / n).read_text(encoding='utf-8') for n in ('rules.csv', 'decisions.csv', 'expected_cases.csv', 'compare_measures.csv')}
     S = J.SHOWN
@@ -278,7 +283,7 @@ def guide06(out):
 
 def lab05(out):
     f = out / 'action-criteria-lab'
-    C.build(f)
+    B3.make(C, f, '통합반')
     run(f, out=out, label='05_1_빈표')
     for name, text in A.tables().items():
         head = (f / 'app/features' / name).read_text(encoding='utf-8').splitlines()[0]
@@ -355,7 +360,7 @@ def lab05(out):
 
 def lab06(out):
     f = out / 'judgement-lab'
-    J.build(f)
+    B3.make(J, f, '통합반')
     first = run(f, out=out, label='06_1_빈판정기능', code=1)
     assert '판단 기능을 아직 쓸 수 없어요' in first and '알아 둘 것' not in first, first[:800]
     features = f / 'app/features'
@@ -665,25 +670,32 @@ def tree(folder):
 
 
 def practical(out):
-    """실전반 판(코딩랩 「실전반 덧붙임」) — 실습 폴더는 두 반이 한 벌이고, 추가 단계의 자료는 랩 맨 위 extra/에만 있으며(data/ · app/ 밖), 그 폴더에서 얹은 단계가 뜻대로 도는가."""
+    """실전반 판(코딩랩 「실전반 덧붙임」) — 실전반 ZIP에서 실전반 몫을 빼면 통합반 ZIP과 같고, 추가 단계의 자료는 실전반 판의 랩 맨 위 extra/에만 있으며(data/ · app/ 밖),
+    그 폴더에서 얹은 단계가 뜻대로 도는가."""
     allowed = {C.FOLDER: {f'{EXTRA_FOLDER}/{D.NEXT_REQUEST_FOLDER}/{D.OPS_REQUEST_FAN_NAME}'},
                J.FOLDER: {f'{EXTRA_FOLDER}/{D.NEXT_FOLDER}/alarm_case.json', f'{EXTRA_FOLDER}/{D.NEXT_FOLDER}/business_values.csv'}}
     made = {}
     for module in (C, J):
         folders = {course: out / 'K10' / course / module.FOLDER for course in ('통합반', '실전반')}
-        base = module.build(folders['통합반'])[1]
-        module.build(folders['실전반'])
-        assert tree(folders['통합반']) == tree(folders['실전반']), (module.FOLDER, 'K-10 두 반의 실습 폴더가 다름')
+        base = B3.make(module, folders['통합반'], '통합반')[1]
+        B3.make(module, folders['실전반'], '실전반')
+        share = module.share()
+        left = integrated_errors(folders['통합반'], share, B3.EXTRA_MARKS[module.FOLDER])
+        assert not left, (module.FOLDER, 'K-10 통합반 판에 실전반 몫이 남음', left)
+        for folder in folders.values():
+            pack(folder)
+        same_zip(folders['실전반'].with_suffix('.zip'), folders['통합반'].with_suffix('.zip'), module.FOLDER, share)      # 다르면 다른 항목을 대며 멈춘다
         assert set(module.extra_files()) == allowed[module.FOLDER], (module.FOLDER, 'K-10 extra 파일', sorted(module.extra_files()))
-        got = {k for k in tree(folders['통합반']) if k.startswith(EXTRA_FOLDER + '/')}
-        assert got == allowed[module.FOLDER], (module.FOLDER, 'K-10 실습 폴더의 extra/', sorted(got))
+        got = {k for k in tree(folders['실전반']) if k.startswith(EXTRA_FOLDER + '/')}
+        assert got == allowed[module.FOLDER], (module.FOLDER, 'K-10 실전반 판의 extra/', sorted(got))
         page, extra = module.extra_guide()
         first = len(base) + 1
         new = lab_guide.headings(page)      # 새 틀(lab_guide) — 옛 틀(lab_frame.step_page)로 그린 랩은 아래 둘째 줄
         assert (new and lab_guide.first_number(page) == first and new == [s['name'] for s in extra]) or (
             f'<section id="s{first}"><h2>{first:02d} {extra[0]["name"]}' in page and '<section id="s1">' not in page), (module.FOLDER, 'K-10 실전반 가이드 절 번호', new)
         made[module.FOLDER] = folders
-        LOG.append(f'\nK-10 {module.FOLDER}: 두 반의 실습 폴더 같음 · extra 파일 {sorted(allowed[module.FOLDER])} · 실전반 가이드 {first:02d}절부터 {len(extra)}개\n')
+        LOG.append(f'\nK-10 {module.FOLDER}: 실전반 ZIP − 실전반 몫 = 통합반 ZIP · 통합반 판에 실전반 몫 없음 · extra 파일 {sorted(allowed[module.FOLDER])} · '
+                   f'실전반 가이드 {first:02d}절부터 {len(extra)}개\n')
 
     # 05 — 팬 구동 불량의 SOP 둘을 같은 기준으로 더해도 넣을 수 없는 줄 없이 읽히고, 두 카드의 설비는 쿨러가 있는 세 대다
     P.check()
