@@ -1,6 +1,6 @@
 """2회차 설계 랩(06-2)을 가이드의 부탁 글과 명령 그대로 강사의 길을 끝까지 돈다 — 코딩랩 길 5 표 ③. 영상_실습 길 13대로 녹화 전에 이 한 바퀴의
 Codex 답 · 터미널 출력 · 결과 화면으로 대본을 쓴다. --practical을 주면 08단계 뒤에 실전반이 랩 끝에 더 하는 단계(09 · 10 — 자료는 받은 폴더 맨 위 extra/에
-처음부터 있다)까지 같은 대화로 간다. 두 반이 같은 ZIP이라 어느 쪽이든 공통 단계 턴마다 Codex 답이 extra/나 새 설비 코드를 말했는지와, 공통 단계가 끝날 때
+처음부터 있다)까지 같은 대화로 간다. 받는 ZIP은 extra/가 든 실전반 ZIP이어야 하고(has_extra — 반마다 나눈 2026-12-16 뒤 통합반 ZIP으로 도는 길은 아직 없다), 공통 단계 턴마다 Codex 답이 extra/나 새 설비 코드를 말했는지와, 공통 단계가 끝날 때
 extra/가 받은 그대로인지를 남긴다(공통 단계에 새어 드는지 — 코딩랩 물음 5). 그래프 랩 판은 session2_graph_guide_requests_trial.py.
 
 강사처럼: 부탁을 보내고(rehearsal_turn.sh — 학생 역 Codex 계정 · 녹화와 같은 모델), 그 사이에 자기 터미널에서 python run.py …를 돌린다(학생 조건).
@@ -208,7 +208,7 @@ def main():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
     if not args.no_key and not os.environ.get('KEY_FILE'):
         raise SystemExit('KEY_FILE이 없습니다 — 05단계에서 .env의 키 한 줄을 채울 파일(fill_lab_env.sh와 같다)을 줍니다. 키 없이 Codex 몫만 보려면 --no-key.')
-    practical = args.practical      # 두 반이 같은 실습 ZIP — 실전반은 끝에 extra/의 자료로 한 단계를 더 한다(코딩랩 「실전반 덧붙임」)
+    practical = args.practical      # 실전반 ZIP(extra/가 든 판)으로 돈다 — 실전반은 끝에 extra/의 자료로 한 단계를 더 한다(코딩랩 「실전반 덧붙임」)
     has_extra(args.zip)
     out.mkdir(parents=True)
     lab = unzip(args.zip, practice)

@@ -98,7 +98,7 @@ def main():
     out, practice = args.out.resolve(), args.practice.resolve()
     if out.exists() or practice.exists():
         raise SystemExit('--out · --practice는 새 폴더입니다.')
-    practical = args.practical      # 두 반이 같은 실습 ZIP — 실전반은 끝에 extra/의 자료로 한 단계를 더 한다(코딩랩 「실전반 덧붙임」)
+    practical = args.practical      # 실전반 ZIP(extra/가 든 판)으로 돈다(has_extra — 통합반 ZIP으로 도는 길은 아직 없다) — 실전반은 끝에 extra/의 자료로 한 단계를 더 한다(코딩랩 「실전반 덧붙임」)
     GR.has_extra(args.zip)
     out.mkdir(parents=True)
     lab = GR.unzip(args.zip, practice)

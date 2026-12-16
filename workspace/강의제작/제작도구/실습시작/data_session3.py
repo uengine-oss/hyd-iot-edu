@@ -6,7 +6,7 @@
 - 06 경보 상황 · 업무 값: 값은 main 시스템과 같다 — 설비 모델(common/hydcommon/plant_model.py), 업무 DB 시드(it/supabase/seed.sql의
   설비별 생산 오더 · 정비 프로필). 출처가 다르면 멈춘다(check_system).
 - 실전반이 랩 끝에 얹는 단계의 자료(코딩랩 「실전반 덧붙임」): 05는 운전팀의 다음 요청(next_request/ — 팬 진동이 함께 오를 때, 매뉴얼 8.1 · 8.2는 이미 매뉴얼에 있다),
-  06은 2호기의 경보 상황과 업무 값(next_alarm/). 두 반이 같이 받는 실습 ZIP의 랩 맨 위 extra/ 아래에 든다(next_request_texts · next_alarm_texts가 글을 내고
+  06은 2호기의 경보 상황과 업무 값(next_alarm/). 실전반 실습 ZIP의 랩 맨 위 extra/ 아래에만 든다(next_request_texts · next_alarm_texts가 글을 내고
   생성기가 넣는다) — data/에 두면 학생의 AI가 공통 단계에서 읽으므로 extra/에 두고, 규칙 파일 끝 줄이 부탁받기 전에는 extra/를 읽지 않게 한다. 2호기 쿨러 상태는 가상 설비의 쿨러 성능 저하 「moderate」 값(ot/plant-sim thermal.MODERATE_HEALTH),
   팬 속도는 평소 운전점(NORMAL_FAN_PCT)이다 — 다르면 멈춘다(check_plant).
 """
@@ -172,7 +172,7 @@ def write_criteria(data):
 
 
 def next_request_texts():
-    """실전반 05 추가 단계가 받는 운전팀의 다음 요청 → {next_request/ 안 이름: 글}(두 반이 같이 받는 실습 ZIP의 랩 맨 위 extra/next_request/에 든다)."""
+    """실전반 05 추가 단계가 받는 운전팀의 다음 요청 → {next_request/ 안 이름: 글}(실전반 실습 ZIP의 랩 맨 위 extra/next_request/에만 든다)."""
     return {OPS_REQUEST_FAN_NAME: OPS_REQUEST_FAN}
 
 
@@ -196,7 +196,7 @@ def write_judge(data):
 
 
 def next_alarm_texts():
-    """실전반 06 추가 단계가 받는 2호기의 경보 상황과 업무 값 → {next_alarm/ 안 이름: 글}(두 반이 같이 받는 실습 ZIP의 랩 맨 위 extra/next_alarm/에 든다)."""
+    """실전반 06 추가 단계가 받는 2호기의 경보 상황과 업무 값 → {next_alarm/ 안 이름: 글}(실전반 실습 ZIP의 랩 맨 위 extra/next_alarm/에만 든다)."""
     check_system('HYD-02', 'MO-0930-0415', NEXT_BUSINESS)
     check_plant()
     return case_texts(NEXT_ALARM, NEXT_BUSINESS)
