@@ -72,6 +72,32 @@
       "sha256": "6741afeeca125e57b3274cc965b1f22e85c9183ed08136e3c54dc02c66c511ff"
     },
     {
+      "id": "practical-03-action-criteria",
+      "course": "실전반",
+      "session": "온라인 03회차",
+      "title": "작업 절차와 판단 조건을 연결해 조치 기준 만들기",
+      "version": "v28-practical",
+      "folder": "action-criteria-lab",
+      "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-criteria-lab.zip",
+      "sha256": "282f395aa94896ccf9a01979409527343e20fefcd81a33e278644be590ed408e",
+      "guide_steps": [
+        "폴더 열고 자료 확인하기",
+        "답안지부터 적기",
+        "첫 SOP 하나는 직접 정하기",
+        "이 SOP를 어느 설비에 쓰는지 보기",
+        "나머지 SOP 네 개는 Codex에게 맡기기",
+        "Codex가 옮긴 것은 애매한 줄부터 확인하기",
+        "결정표 「지금 해도 되나」 만들기",
+        "만든 결정표를 답안지로 채점하기",
+        "손해를 따질 결정 「불리한 점은 없나」 더하기"
+      ],
+      "layout": "project",
+      "guide_file": {
+        "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-criteria-lab_guide.html",
+        "sha256": "878c6db947354719fb81ce04c2a15d1b9967d3490898d9413a225d9f663e4a03"
+      }
+    },
+    {
       "id": "practical-03-extract",
       "course": "실전반",
       "session": "온라인 03회차",
@@ -99,29 +125,30 @@
       }
     },
     {
-      "id": "practical-03-judge",
+      "id": "practical-03-judgement",
       "course": "실전반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "p1-lab",
+      "version": "v28-practical",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "958adc4d4963a3d1bc887233115a97840ecca0a821485aa9fe5939cd50b6e558",
+      "sha256": "ab7e667e46d1e7e0ba519cf8d7eeb2cf6e7f1276245a3424cccaa69cdd84461d",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
-        "Codex에게 물어 경보 표와 조치 기준 파악하기",
-        "사례 다섯 종류의 기대 판정 정하기",
-        "결정표로 판정하기: 적용 대상과 확인되지 않은 조건",
-        "손익으로 견주기: 무엇을 1순위로 내줄지 정하기",
-        "비교값과 정책 점수: 비교 기준 문장 쓰기",
-        "사례 대조로 검증하기",
-        "조치 검토 결과로 넘기기: 받는 사람이 무엇을 더 확인할지 정하기",
-        "저장하고 다시 확인하기"
+        "판단 기능 만들기",
+        "맞게 만들었는지 답안지로 채점하기",
+        "표 한 줄을 바꿔 답이 따라 바뀌는지 보기",
+        "실제 경보 한 건에 써 보기",
+        "빠진 규칙을 더하기 전에 답안지부터 더하기",
+        "인터록에 닿는 조치를 규칙으로 걸러 내기",
+        "견줄 성과 고르기",
+        "한 후보만 손으로 따라가기",
+        "What-if 분석 — 1순위가 어느 값에 기대는지 보기"
       ],
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "b6238c875fef330137ee9c04de999800081cc053ab86b1ed43d34f614c1146ad"
+        "sha256": "f373584ac553ac578e1f30ffd330674c5bb402b7750afcd62ee422a3a15d03d3"
       }
     },
     {
@@ -237,54 +264,56 @@
       }
     },
     {
-      "id": "integrated-03-criteria",
+      "id": "integrated-03-action-criteria",
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "작업 절차와 판단 조건을 연결해 조치 기준 만들기",
-      "version": "v7-lab",
+      "version": "v28-lab",
       "folder": "action-criteria-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/action-criteria-lab.zip",
-      "sha256": "55cf12466260f4e4ab0a9ed657eef9f559f915af831f641b0de4093c73d4c347",
+      "sha256": "282f395aa94896ccf9a01979409527343e20fefcd81a33e278644be590ed408e",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
-        "Codex에게 물어 매뉴얼과 결정표 파악하기",
-        "확인할 질문과 기대 판정 정하기",
-        "SOP와 결정표가 담는 것: 조건 문장을 SOP 항목으로 나누기",
-        "고장 유형 · 원인 · 조치 잇기",
-        "적용 범위 정하기: 어느 설비에 걸 것인가",
-        "조건을 결정표의 규칙으로 옮기기",
-        "확인 사례로 검증하기",
-        "저장하고 다시 확인하기"
+        "답안지부터 적기",
+        "첫 SOP 하나는 직접 정하기",
+        "이 SOP를 어느 설비에 쓰는지 보기",
+        "나머지 SOP 네 개는 Codex에게 맡기기",
+        "Codex가 옮긴 것은 애매한 줄부터 확인하기",
+        "결정표 「지금 해도 되나」 만들기",
+        "만든 결정표를 답안지로 채점하기",
+        "손해를 따질 결정 「불리한 점은 없나」 더하기"
       ],
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/action-criteria-lab_guide.html",
-        "sha256": "9c75e41344c3784c57dc85ab486bed7ee1b4c2e7d34d8ae6e03a2c318f2de029"
+        "sha256": "878c6db947354719fb81ce04c2a15d1b9967d3490898d9413a225d9f663e4a03"
       }
     },
     {
-      "id": "integrated-03-judge",
+      "id": "integrated-03-judgement",
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v7-lab",
+      "version": "v28-lab",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "fc91a8661d54d5b72670e99877700340a47359bc93b0469e50571cc1a5519b99",
+      "sha256": "ab7e667e46d1e7e0ba519cf8d7eeb2cf6e7f1276245a3424cccaa69cdd84461d",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
-        "Codex에게 물어 경보 표와 조치 기준 파악하기",
-        "사례 다섯 종류의 기대 판정 정하기",
-        "결정표로 판정하기: 적용 대상과 확인되지 않은 조건",
-        "손익으로 견주기: 무엇을 1순위로 내줄지 정하기",
-        "비교값과 정책 점수: 비교 기준 문장 쓰기",
-        "사례 대조로 검증하기",
-        "저장하고 다시 확인하기"
+        "판단 기능 만들기",
+        "맞게 만들었는지 답안지로 채점하기",
+        "표 한 줄을 바꿔 답이 따라 바뀌는지 보기",
+        "실제 경보 한 건에 써 보기",
+        "빠진 규칙을 더하기 전에 답안지부터 더하기",
+        "인터록에 닿는 조치를 규칙으로 걸러 내기",
+        "견줄 성과 고르기",
+        "한 후보만 손으로 따라가기",
+        "What-if 분석 — 1순위가 어느 값에 기대는지 보기"
       ],
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "c72b4a431977156d5e6873569013e3a28294e2bbd7560d5211828cda59808476"
+        "sha256": "f373584ac553ac578e1f30ffd330674c5bb402b7750afcd62ee422a3a15d03d3"
       }
     },
     {

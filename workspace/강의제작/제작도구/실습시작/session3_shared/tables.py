@@ -407,7 +407,7 @@ def first(card, slot):
 
 
 def plant_components():
-    """받은 설비 자료의 구성 요소 표 → {구성 요소 이름: [설비 코드 …]}."""
+    """받은 원자료의 구성 요소 테이블 → {구성 요소 이름: [설비 코드 …]}."""
     rows, bad = unreadable(read(DATA / 'plant' / 'components.csv', ['설비코드', '계통', '구성요소', '교체부품']), short(DATA / 'plant' / 'components.csv'))
     if bad:
         raise Stop(f'{bad[0][0]} {bad[0][1]}')

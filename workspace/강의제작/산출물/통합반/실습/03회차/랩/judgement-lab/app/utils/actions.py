@@ -1,261 +1,336 @@
-"""설비 조건별 최적의 조치를 비교하는 판단 기능 만들기 — 기능마다 결과 화면에 보일 표를 만든다(제공 — 고치지 않는다). 판단의 답은 이 파일에 없다."""
-from pathlib import Path
-import collections
+"""조치 판정하고 비교하기의 실행 — 경보 상황 하나로 후보를 고르고, 내가 만든 판단 기능(app/features/judge.py)을 부르고, 남은 후보를 원으로 견준다.
+이 파일은 고치지 않는다 — 판단 기능은 app/features/judge.py에 만든다. 답안지 채점은 내가 먼저 적은 답안지와 판단 기능의 답(판정, 감점이면 감점액까지)이 같은지만 보인다.
+앞 실습의 표(답안지 · SOP · 결정 · 규칙)에 넣을 수 없는 줄이 있으면 판단 기능을 부르지 않는다 — 고친 뒤 다시 실행한다. 판단 기능이 낸 값이 파일 머리 「내는 것」의 꼴과 다르면 그 자리를 짚어 멈춘다.
+맞은 규칙 칸은 판단 기능이 낸 「결정 이름 규칙 번호」를 결정표에서 찾아 그 규칙의 조건과 판정을 읽은 말로 보인다(찾지 못하면 판단 기능이 적은 글 그대로).
+
+후보 고르기: 적용 대상에 경보 상황의 고장 유형이 든 SOP 가운데 완화 조치는 모두, 근본 조치는 없애는 원인에 진단된 원인이 들 때만(SOP에 적은 것으로).
+이름이 글자 그대로 같지 않고 그 이름을 담고 있으면 같은 것으로 읽고 「알아 둘 것」에 알리며, 후보에서 뺀 SOP는 까닭과 함께 보인다.
+"""
 import importlib
+import re
 import json
-import subprocess
 import sys
+import traceback
 
-from app.utils import compare as C
-from app.utils import rules as R
-from app.utils.results import Blank, Stop, compare, counts, note, read_text, rel, table
+from app.utils import tables as T
+from app.utils import forecast as FC
+from app.utils import money as M
 
-HERE = Path(__file__).resolve().parents[2]
-DATA, FEATURES, OUTPUT = HERE / 'data', HERE / 'app/features', HERE / 'output'
-TITLE = '설비 조건별 최적의 조치를 비교하는 판단 기능 만들기'
-KINDS = ['정상', '경계', '복수 조건', '모두 제외', '필수값 누락']
-EXPECTED_COLUMNS = ['사례_종류', '사례', '후보', '기대_판정', '기대_규칙', '근거']
-VERDICTS = ('허용', '제외', '후보 아님')
-DECISION_COLUMNS = ['지점', '고른_것', '근거', '바뀌는_답']
-ORDER_POINT, STATEMENT_POINT = '쓰는 사람에 따라 갈리는 답', '비교 기준 문장'
-NEEDS = {ORDER_POINT: DECISION_COLUMNS[1:], STATEMENT_POINT: ['고른_것', '근거']}      # 비교 기준 문장은 내 말로 쓰는 줄이라 바뀌는_답을 받지 않는다
+TITLE = '조치 판정하고 비교하기'     # 영상 · 가이드 이름과 같다(3-6)
+MEASURE_COLS = ['성과', 'BSC_관점', '계산', '환산값', '까닭']
 
 
-def criteria_dir():
-    """쓰는 조치 기준. `app/features/criteria/`에 decision_table.csv와 sop.json이 둘 다 있으면 그것, 아니면 제공 기준."""
-    mine = FEATURES / 'criteria'
-    return mine if (mine / 'decision_table.csv').is_file() and (mine / 'sop.json').is_file() else DATA / 'criteria'
+def block(kind, **values):
+    return dict(kind=kind, **values)
 
 
-def load():
-    folder = criteria_dir()
+def stopped(text, stop):
+    return [block('lead', tone='stop', text=text, sub=str(stop))]
+
+
+def case_of(folder=None):
+    """경보 상황 — folder는 경보 상황과 업무 값이 든 폴더(없으면 data/)."""
+    return json.loads(((folder or T.DATA) / 'alarm_case.json').read_text(encoding='utf-8-sig'))
+
+
+def criteria():
+    """앞 실습의 표 네 개 → 판단 기능에 넘길 꼴(judge.py 머리 「받는 것」): 결정 줄에는 읽은 Hit Policy(policy), 규칙 줄에는 읽은 조건(tests)과 수로 읽은 감점액."""
+    tables, problems, notes = T.load_criteria(T.FEATURES)
+    cards = {sop: {slot: T.first(card, slot) for slot in card} for sop, card in T.sop_cards(tables['sop_table.csv']).items()}
+    decisions = [{k: r[k] for k in ('결정', '물음', '입력_데이터', '여러_규칙이_맞을_때', 'policy')} for _, r in tables['decisions.csv'] if '_at' in r]
+    rules = [{**{k: r[k] for k in ('결정', '규칙', '조건', '판정', '근거_문장', 'tests')}, '감점액': r['_won'] or 0} for _, r in tables['rules.csv']]
+    return tables, problems, notes, cards, decisions, rules
+
+
+def not_loaded(problems, notes):
+    """넣을 수 없는 줄이 있을 때 — 판단 기능을 부르지 않고 그 자리들을 보인다(못 읽은 줄을 빼거나 읽은 조각만으로 판정하면 틀린 답이 맞아 보인다)."""
+    return ([block('lead', tone='stop', text=f'앞 실습의 표에 넣을 수 없는 줄이 {len(problems)}곳 있어 판정하지 않았어요', sub='아래 자리를 고친 뒤 다시 실행합니다'),
+             block('problems', title='앞 실습의 표에서 넣을 수 없는 줄', items=problems)]
+            + ([block('notes', items=notes)] if notes else []))
+
+
+def holds(text, name):
+    """칸의 글이 그 이름이면 'same', 이름을 담고 있으면 'part', 아니면 ''."""
+    text, name = str(text or '').strip(), str(name).strip()
+    return 'same' if text == name else ('part' if name and name in text else '')
+
+
+def candidates(cards, case):
+    """→ (후보 [(SOP, 고른 까닭)], 뺀 SOP [(SOP, 까닭)], 알아 둘 것 [(자리, 읽은 꼴)])."""
+    picked, skipped, notes = [], [], []
+    failure, cause = case['고장_유형'], case['진단된_원인']
+    for sop, card in cards.items():
+        here = f'app/features/sop_table.csv의 {sop}'
+        target = holds(card.get('적용_대상'), failure)
+        if not target:
+            skipped.append((sop, f'적용 대상 「{card.get("적용_대상", "")}」에 경보의 고장 유형 「{failure}」{T.josa(failure, "이가")} 없다'))
+            continue
+        if target == 'part':
+            notes.append((here, f'적용 대상 「{card["적용_대상"]}」에 고장 유형 「{failure}」{T.josa(failure, "이가")} 들어 있어 같은 고장으로 읽었습니다'))
+        kind = card.get('완화_근본')
+        if kind == '완화':
+            picked.append((sop, '완화 조치'))
+        elif kind == '근본':
+            gone = holds(card.get('없애는_원인'), cause)
+            if not gone:
+                skipped.append((sop, f'근본 조치인데 없애는 원인 「{card.get("없애는_원인", "")}」{T.josa(card.get("없애는_원인", "") or "원인", "이가")} 진단된 원인 「{cause}」{T.josa(cause, "과와")} 다르다'))
+                continue
+            if gone == 'part':
+                notes.append((here, f'없애는 원인 「{card["없애는_원인"]}」에 진단된 원인 「{cause}」{T.josa(cause, "이가")} 들어 있어 같은 원인으로 읽었습니다'))
+            picked.append((sop, f'근본 조치 — 없애는 원인이 진단된 원인({cause})과 같다'))
+        else:
+            skipped.append((sop, f'완화_근본이 「{kind or "비어 있음"}」이라 완화 조치인지 근본 조치인지 모른다'))
+    return picked, skipped, notes
+
+
+def call_judge(sop, facts, decisions, rules):
+    """학생 판단 기능을 부른다 → (결과 dict, 알릴 말). 비었거나 오류가 나면 그 자리를 알린다."""
+    sys.modules.pop('app.features.judge', None)
     try:
-        doc = json.loads(read_text(folder / 'sop.json')[0])
-    except json.JSONDecodeError as e:
-        raise Stop(f'{rel(folder / "sop.json")}:{e.lineno}: JSON 꼴이 아닙니다 — {e.msg}') from None
-    return doc, R.load_rules(folder / 'decision_table.csv'), R.read_rows(DATA / 'alarms.csv')
+        judge = importlib.import_module('app.features.judge').judge
+        result = judge(sop, dict(facts), decisions, rules)
+    except NotImplementedError:
+        return None, 'app/features/judge.py의 판단 기능이 아직 비어 있습니다'
+    except Exception as e:      # noqa: BLE001 — 학생 코드의 오류를 그 자리(파일:줄)와 함께 보인다
+        frame = [f for f in traceback.extract_tb(e.__traceback__) if 'features' in f.filename.replace('\\', '/')]
+        at = f'app/features/judge.py:{frame[-1].lineno}' if frame else 'app/features/judge.py'
+        return None, f'{at} — 판정 중 오류: {type(e).__name__}: {e}'
+    return result, contract(sop, result)
 
 
-def decision(point):
-    """decisions.csv에서 그 줄. 채워야 할 칸이 비어 있으면 그 줄을 짚고 멈춘다."""
-    path = FEATURES / 'decisions.csv'
-    rows = [r for r in R.read_rows(path, DECISION_COLUMNS) if r['지점'] == point]
+def contract(sop, result):
+    """판단 기능이 낸 값이 파일 머리 「내는 것」의 꼴인지 — 어긋나면 알릴 말, 맞으면 빈 글. 꼴이 다른 값을 짐작으로 읽으면 감점이 0원이 되거나 순위에서 빠져도 모른다."""
+    at = f'app/features/judge.py — {sop}의 판정 결과에서'
+    if not isinstance(result, dict):
+        return f'app/features/judge.py — 판단 기능은 조치 하나에 판정 하나를 dict로 내야 합니다(파일 머리 「내는 것」) — 지금 {type(result).__name__}'
+    missing = [k for k in ('판정', '감점액', '맞은_규칙', '근거_문장', '까닭') if k not in result]
+    if missing:
+        return (f'app/features/judge.py — 판단 기능은 조치 하나에 판정 하나를 dict로 내야 합니다(파일 머리 「내는 것」). '
+                f'빠진 칸: {" · ".join(missing)} / 받은 칸: {" · ".join(map(str, result))}')
+    verdict, won = result['판정'], result['감점액']
+    if verdict not in T.ANSWERS:
+        return f'{at} 판정이 「{verdict}」입니다 — 판정은 {" · ".join(T.ANSWERS)} 가운데 하나를 그 글자 그대로 냅니다'
+    if isinstance(won, bool) or not isinstance(won, (int, float)):
+        return f'{at} 감점액이 수가 아닙니다(받은 값: {won!r}) — 감점액은 원 단위 수(200000처럼)로 냅니다'
+    if verdict == '감점' and not won > 0:
+        return f'{at} 판정이 감점인데 감점액이 {won:g}입니다 — 감점이면 맞은 감점 규칙의 감점액을 더한 0보다 큰 수를 냅니다'
+    if verdict != '감점' and won != 0:
+        return f'{at} 판정이 {verdict}인데 감점액이 {won:g}입니다 — 감점이 아니면 감점액은 0입니다'
+    names, sources = result['맞은_규칙'], result['근거_문장']
+    if not isinstance(names, (list, tuple)) or not isinstance(sources, (list, tuple)):
+        return f'{at} 맞은_규칙 · 근거_문장이 목록이 아닙니다 — 맞은 규칙마다 한 칸씩 목록으로 냅니다'
+    if len(names) != len(sources):
+        return f'{at} 맞은 규칙이 {len(names)}개인데 근거 문장이 {len(sources)}개입니다 — 맞은 규칙마다 그 규칙의 근거 문장을 같은 차례로 냅니다'
+    return ''
+
+
+def facts_for(sop, card, case, forecast):
+    """판단 기능에 넘길 입력 값 — 모르는 값(빈 칸 · 계산하지 못한 예상 유온)은 넣지 않는다."""
+    facts = {'조치': sop, '운전_모드': case['운전_모드'], '조치_종류': card.get('조치_종류'), '팬100_연속_시간': case['팬100_연속_시간'],
+             '예상_유온': forecast.get(sop)}
+    return {k: v for k, v in facts.items() if v not in (None, '')}
+
+
+def number_text(q):
+    return f'{q:,.0f}' if float(q) == int(q) else f'{q:,.1f}'
+
+
+def amount_text(q, calc):      # 계산이 센 양 — 개 · 원 · 시간은 수에 붙여(267개), ℃ · %는 띄어(6.5 ℃) 쓴다
+    unit = M.unit(calc)
+    return f'{number_text(q)}{"" if unit in ("개", "원", "시간") else " "}{unit}'
+
+
+def rule_said(names, rules):
+    """판단 기능이 낸 맞은 규칙(「지금 해도 되나 1」처럼) → 그 규칙의 조건과 판정을 읽은 말 목록. 결정표에서 찾지 못한 이름은 적힌 글 그대로 둔다."""
+    flat = lambda text: re.sub(r'\s+|규칙|#|번', '', str(text))
+    words = {flat(f"{r['결정']} {r['규칙']}"): T.rule_words(r) for r in rules}
+    names = names if isinstance(names, (list, tuple)) else [names]
+    return [words.get(flat(n), str(n)) for n in names if str(n).strip()]
+
+
+def rules_cell(result, rules, sources=True):
+    """맞은 규칙 칸 — 규칙마다 그 조건과 판정을 읽은 말(sources면 그 아래 근거 문장). 맞은 규칙이 없거나 판정할 수 없음이면 판단 기능이 적은 까닭을 붙인다.
+    판정할 수 없음은 맞은 규칙이 있어도(원격 자동이라 규칙 1은 맞았지만 예상 유온을 모름) 무엇을 몰랐는지가 답이라 까닭이 보여야 한다."""
+    said = rule_said(result['맞은_규칙'], rules)
+    reason = str(result.get('까닭') or '').strip()
+    return {'rules': [(words, str(src) if sources else '') for words, src in zip(said, result['근거_문장'])],
+            'reason': reason if reason and (not said or result['판정'] == '판정할 수 없음') else ''}
+
+
+def verdict_text(result):
+    return result['판정'] + (f' {result["감점액"]:,.0f}원' if result['판정'] == '감점' else '')
+
+
+def show(overrides=None, folder=None):
+    """경보 상황 하나로 후보를 고르고 판정한 뒤 남은 후보를 견준다 — folder는 경보 상황과 업무 값이 든 폴더(없으면 data/)."""
+    case = case_of(folder)
+    tables, problems, read_notes, cards, decisions, rules = criteria()
+    if problems:
+        return not_loaded(problems, read_notes)
+    forecast, now = FC.forecast(case)
+    blocks = []
+    facts = [('설비', case['설비코드']), ('경보', case['경보']), ('진단된 원인', case['진단된_원인']), ('운전 모드', case['운전_모드']),
+             ('팬', f'{case["지금_설정"]["팬_속도"]} %({case["팬100_연속_시간"]}시간째)'), ('부하', f'{case["지금_설정"]["펌프_부하"]} %'),
+             ('유온', f'{case["유온"]} ℃({case["유온_변화"]})'), ('지금 설정 그대로면', f'평형 유온 {now} ℃')]
+    blocks.append(block('lead', tone='info', text='경보 상황', facts=facts))
+    if read_notes:
+        blocks.append(block('notes', items=read_notes))
+    picked, skipped, pick_notes = candidates(cards, case)
+    if pick_notes:
+        blocks.append(block('notes', items=pick_notes))
+    grouped = {}
+    for sop, why in skipped:      # 까닭이 같은 SOP는 한데 묶어 한 번만 말한다
+        grouped.setdefault(why, []).append(f'{sop} {cards[sop].get("이름", "")}'.strip())
+    left_out = ' / '.join(f'{", ".join(names)} — {why}' for why, names in grouped.items())
+    if not picked:
+        blocks.append(block('lead', tone='stop', text='후보가 없어요 — SOP에서 이 경보에 맞는 조치를 찾지 못했습니다',
+                            sub=left_out or '적어 둔 SOP가 없습니다'))
+        return blocks
+    rows, results = [], {}
+    for sop, why in picked:
+        result, note = call_judge(sop, facts_for(sop, cards[sop], case, forecast), decisions, rules)
+        if note:
+            blocks.append(block('lead', tone='stop', text='판단 기능을 아직 쓸 수 없어요', sub=note))
+            return blocks
+        results[sop] = result
+        rows.append([{'sop': sop, 'name': cards[sop].get('이름', '')}, why, f'{forecast[sop]} ℃' if sop in forecast else '모름', {'verdict': verdict_text(result)},
+                     rules_cell(result, rules)])
+    blocks.append(block('heading', text='후보마다 판정'))
+    blocks.append(block('table', columns=['조치', '후보로 고른 까닭', '예상 유온', '판정', '맞은 규칙 — 근거 문장'], rows=rows,
+                        note=['예상 유온은 그 조치의 설정을 그대로 두면 닿는 평형 유온입니다(설비 모델의 계산).']
+                             + ([f'후보에서 뺀 SOP: {left_out}'] if left_out else [])))
+    blocks += compare(case, cards, results, forecast, overrides or {}, folder)
+    return blocks
+
+
+WON = re.compile(r'\s*원\s*(/\s*\S+)?\s*$')     # 환산값 끝의 「원」 · 「원/개」
+
+
+def won_value(text, values):
+    """환산값 글 → (수 또는 None, 읽은 꼴을 알릴 말, 계산식 글, 계산하지 못한 까닭). 비었으면 (None, '', '', '').
+    수가 아니면 업무 값 이름으로 쓴 계산식으로 읽어 그 경보의 업무 값으로 계산한다(money.rate)."""
+    raw = str(text).strip()
+    if not raw:
+        return None, '', '', ''
+    bare = WON.sub('', raw)
+    value = T.number(bare)
+    if value is not None:
+        said = '' if T.number(raw) == value else f'환산값 「{raw}」 → {number_text(value)}원으로 읽었습니다'
+        return value, said, '', ''
+    spaced = [key for key in sorted(values, key=len, reverse=True) if '_' in key and key.replace('_', ' ') in bare]
+    for key in spaced:      # 칸 이름을 밑줄 대신 빈칸으로 적은 계산식 — 같은 항목으로 읽고 알린다
+        bare = bare.replace(key.replace('_', ' '), key)
+    said = f'환산값의 {", ".join("「" + k.replace("_", " ") + "」" for k in spaced)}{T.josa(spaced[-1], "을를")} 업무 값의 항목 이름으로 읽었습니다' if spaced else ''
+    try:
+        return round(M.rate(bare, values)), said, bare.strip(), ''      # 계산식은 원 단위로 — 화면의 환산값과 손으로 한 계산이 같은 수가 되게
+    except ValueError as why:
+        return None, '', '', str(why)
+
+
+def compare(case, cards, results, forecast, overrides, folder=None):
+    """남은 후보(허용 · 감점)를 compare_measures.csv의 성과로 견준다. 표가 비어 있으면 아무것도 보이지 않는다(--set을 주었으면 쓸 곳이 없다고 알린다)."""
+    path = T.FEATURES / 'compare_measures.csv'
+    rows = T.read(path, MEASURE_COLS, numbers=('환산값',))
     if not rows:
-        raise Stop(f'{rel(path)}: 「{point}」 줄이 없습니다. 받은 빈 틀의 그 줄을 지우지 않습니다.')
-    r = rows[0]
-    empty = [c for c in NEEDS[point] if not r[c]]
-    if empty:
-        how = '내가 고른 것과 이유를 적고' if point == ORDER_POINT else '내 말로 쓴 문장과 읽은 근거 줄을 적고'
-        raise Stop(f'{rel(path)}:{r["_line"]}: 「{point}」의 ' + ' · '.join(empty) + f' 칸이 비어 있습니다. {how} 다시 실행합니다.')
-    return r
-
-
-def judged(doc, rules, alarms):
-    """경보마다 후보 선택과 판정 — [{'row', 'candidates': [판정 dict], 'not_candidates': [{'sop', 'reason'}]}]."""
-    out = []
-    for row in alarms:
-        picked = R.candidates(row, doc)
-        out.append({'row': row, 'candidates': [R.judge(sid, row, rules) for sid, ok, _ in picked if ok],
-                    'not_candidates': [{'sop': sid, 'reason': why} for sid, ok, why in picked if not ok]})
+        if overrides:
+            return [block('heading', text='남은 후보를 원으로 견주기'),
+                    block('problems', title='견줄 성과 표에서 셀 수 없는 줄',
+                          items=[(T.short(path), '견줄 성과 표가 비어 있어 --set으로 준 값을 쓸 곳이 없습니다 — 견줄 성과를 먼저 적습니다')])]
+        return []
+    values = M.business(folder)
+    rows, problems = T.unreadable(rows, T.short(path))      # 칸 수가 맞지 않아 읽지 못한 줄 — 짐작한 값으로 견주지 않는다
+    notes, money, other, counted = [], [], [], {}
+    for line, r in rows:
+        at = f'{T.short(path)}:{line}'
+        notes += [(at, said) for said in r['_꼴']]      # 따옴표 없이 쉼표를 적어 칸을 이어 읽은 줄 — 어떻게 읽었는지 보인다(조용히 넘기면 환산값이 틀린 채 순위가 선다)
+        if r['계산'] not in M.CALCS:
+            problems.append((at, f'계산 「{r["계산"]}」{T.josa(r["계산"], "을를")} 모릅니다 — 이 코드가 할 줄 아는 계산: {", ".join(M.CALCS)}'))
+            continue
+        if r['계산'] in counted:      # 같은 양을 두 줄로 세면 그 손해를 후보마다 두 번 더한다
+            problems.append((at, f'계산 「{r["계산"]}」{T.josa(r["계산"], "이가")} {counted[r["계산"]]}에도 있습니다 — 같은 계산은 한 줄로 셉니다'))
+            continue
+        counted[r['계산']] = at
+        given = overrides.get(r['계산'], r['환산값'])
+        value, said, formula, why = won_value(given, values)
+        if str(given).strip() == '':
+            other.append(r)
+        elif value is None:
+            problems.append((at, f'환산값 「{given}」{T.josa(given, "을를")} 계산하지 못했습니다 — {why}. 환산값 칸에는 그 계산이 세는 것 1단위에 몇 원인지 수나 업무 값 이름으로 쓴 계산식을 적고, 원으로 바꾸지 않을 성과면 비워 둡니다'))
+        elif value < 0:
+            problems.append((at, f'환산값이 {value:,.0f}원입니다 — 환산값은 1단위가 몇 원어치인지라 0보다 작을 수 없습니다. 잃는 것인지 얻는 것인지는 계산이 정합니다'))
+        else:
+            if said:
+                notes.append((at, said))
+            money.append(dict(r, 환산값=value, 환산식=formula))
+    unknown = sorted(set(overrides) - {r['계산'] for _, r in rows})
+    problems += [('python run.py --set', f'「{k}」{T.josa(k, "은는")} compare_measures.csv의 계산 칸에 없습니다') for k in unknown]
+    out = [block('heading', text='남은 후보를 원으로 견주기')]
+    if problems:      # 셀 수 없는 줄을 빼고 견주면 순위가 틀린 채 선다 — 견주지 않고 그 자리를 보인다
+        return out + [block('lead', tone='stop', text=f'견줄 성과 표에 셀 수 없는 줄이 {len(problems)}곳 있어 견주지 않았어요', sub='아래 자리를 고친 뒤 다시 실행합니다'),
+                      block('problems', title='견줄 성과 표에서 셀 수 없는 줄', items=problems)]
+    if notes:
+        out.append(block('notes', items=notes))
+    left = [sop for sop, r in results.items() if r['판정'] in ('허용', '감점')]
+    if not left:
+        return out + [block('lead', tone='warn', text='남은 후보가 없어요 — 후보가 모두 제외되었거나 판정할 수 없습니다')]
+    settings = FC.settings()
+    detail, items = [], []
+    for sop in left:
+        parts = []
+        for r in money:
+            qty = M.amount(r['계산'], sop, case, settings, values, forecast)
+            sign = 1 if M.loss(r['계산']) else -1
+            parts.append(sign * qty * r['환산값'])
+            detail.append([sop, r['성과'], amount_text(qty, r['계산']), f'{number_text(r["환산값"])}원' + (f'({r["환산식"]})' if r['환산식'] else ''),
+                           f'{sign * qty * r["환산값"]:,.0f}원' + ('' if sign > 0 else ' (얻는 것이라 뺌)')])
+        penalty = results[sop]['감점액']
+        parts.append(penalty)
+        if penalty:      # 감점이 없는 후보는 0원 줄을 늘어놓지 않는다
+            detail.append([sop, '감점(판단 규칙)', '', '', f'{penalty:,.0f}원'])
+        flags = [f'{r["성과"]} {amount_text(M.amount(r["계산"], sop, case, settings, values, forecast), r["계산"])}' for r in other]
+        warnings = []
+        if forecast.get(sop, 0) >= case['경보_기준_유온']:      # 그 경보의 기준값(경보 상황 자료) — 조치 뒤에도 그 위면 경보가 풀리지 않는다(매뉴얼 8.6)
+            warnings.append(f'예상 유온 {forecast[sop]} ℃ — 경보 해제에 실패할 수 있다')
+        items.append(dict(name=f'{sop} {cards[sop].get("이름", "")}', values=parts, flags=flags, warnings=warnings))
+    items.sort(key=lambda i: sum(i['values']))
+    tried = ' · '.join(f'{k}={v}' for k, v in overrides.items())
+    gains = [r['성과'] for r in money if not M.loss(r['계산'])]
+    out.append(block('bars', title='잃는 돈이 적은 차례' + (f' (가정값: {tried})' if tried else ''),
+                     parts=[r['성과'] for r in money] + ['감점'], items=items,
+                     note='막대는 후보마다 잃는 돈이고, 짧을수록 위에 옵니다. 노란 표시는 원으로 바꾸지 않고 따로 보는 성과, 빨간 표시는 그 조치 뒤에도 남는 걱정거리입니다.'
+                          + (f' {", ".join(gains)}은 클수록 좋은 성과라 원으로 바꾼 만큼 잃는 돈에서 뺐습니다.' if gains else '')))
+    out.append(block('table', title='계산 내역', columns=['조치', '성과', '양', '환산값', '원'], rows=detail))
     return out
 
 
-def verdict_rows(events):
-    rows = []
-    for e in events:
-        rid = e['row']['경보_ID']
-        rows += [{'사례 / 후보': f'{rid} / {j["sop"]}', '설비': e['row']['설비'], '판정': j['status'], '규칙': R.rule_ids(j), '판정_상세': R.short(j)} for j in e['candidates']]
-        rows += [{'사례 / 후보': f'{rid} / {n["sop"]}', '설비': e['row']['설비'], '판정': '후보 아님', '규칙': '', '판정_상세': f'후보 아님 — {n["reason"]}'} for n in e['not_candidates']]
-    return rows
+def test(overrides=None):
+    """답안지(expected_cases.csv)의 상황마다 판단 기능의 답을 내고, 먼저 적은 판정(감점이면 감점액까지)과 같은지 보인다."""
+    tables, problems, read_notes, cards, decisions, rules = criteria()
+    if problems:
+        return not_loaded(problems, read_notes)
+    cases = tables['expected_cases.csv']
+    if not cases:
+        return [block('lead', tone='stop', text='답안지에 적은 상황이 없어요', sub='app/features/expected_cases.csv에 상황을 적은 뒤 다시 실행합니다')]
+    blocks = [block('notes', items=read_notes)] if read_notes else []
+    hot = any(c['_t'] is not None for _, c in cases)
+    rows, same = [], 0
+    for _, c in cases:
+        sop = c['_sop']
+        expect = c['판정'] + (f' {c["_won"]:,.0f}원' if c['판정'] == '감점' else '')
+        shown = [c['상황'], {'sop': sop, 'name': ''}] + ([c['예상_유온'] or '모름'] if hot else [])      # 상황 글이 조치를 이미 말해 이름은 되풀이하지 않는다
+        if sop not in cards:
+            rows.append(shown + ['SOP에 없는 조치', {'same': False, 'text': f'✗ 답안지는 {expect}'}, ''])
+            continue
+        facts = {'조치': sop, '운전_모드': c['운전_모드'], '조치_종류': cards[sop].get('조치_종류'), '팬100_연속_시간': c['_h'], '예상_유온': c['_t']}
+        result, note = call_judge(sop, {k: v for k, v in facts.items() if v not in (None, '')}, decisions, rules)
+        if note:
+            return blocks + [block('lead', tone='stop', text='판단 기능을 아직 쓸 수 없어요', sub=note)]
+        hit = result['판정'] == c['판정'] and (c['판정'] != '감점' or abs(result['감점액'] - c['_won']) < 0.5)
+        same += hit
+        rows.append(shown + [{'verdict': verdict_text(result)}, {'same': hit, 'text': '✓ 같음' if hit else f'✗ 답안지는 {expect}'}, rules_cell(result, rules, sources=False)])
+    blocks.insert(0, block('lead', tone='ok' if same == len(rows) else 'warn', text=f'답안지 {len(rows)}줄 가운데 {same}줄이 판단 기능의 답과 같아요'))
+    blocks.append(block('table', columns=['상황', '조치'] + (['예상 유온(℃)'] if hot else []) + ['판정', '답안지와', '맞은 규칙'], rows=rows))
+    return blocks
 
 
-def condition_text(rule):
-    return ' 그리고 '.join(f'{c["input"]} {c["operator"]} {c["value"]:g} {c["unit"]}'.strip() if isinstance(c['value'], float) else f'{c["input"]} {c["operator"]} {c["value"]}'
-                         for c in rule['conditions'])
-
-
-def sources(_):
-    doc, rules, alarms = load()
-    blank = [[r['경보_ID'], r['설비'], ' · '.join(k for k, v in r.items() if k != '_line' and v == '')] for r in alarms if '' in [v for k, v in r.items() if k != '_line']]
-    return [table('받은 자료', ['파일', '줄 수'], [[p.relative_to(HERE).as_posix(), len(read_text(p)[0].splitlines())] for p in sorted(DATA.rglob('*')) if p.is_file()]),
-            counts(f'쓰는 조치 기준 — {rel(criteria_dir())}', [('SOP', len(doc['sops'])), ('관계', len(doc['relations'])), ('결정표 규칙', len(rules))]),
-            table('결정표의 규칙', ['규칙', '결과', '감점(만원)', '적용 대상', '조건', '출처'],
-                  [[r['id'], r['result'], '' if r['penalty'] is None else f'{r["penalty"]:g}', ' · '.join(r['targets']), condition_text(r), r['source']] for r in rules],
-                  note='조건이 「그리고」로 이어진 규칙은 조건이 모두 맞아야 맞습니다.'),
-            table('SOP마다 건 설비', ['SOP', '이름', '종류', '건 설비'], [[s['id'], s['name'], s['kind'], ' · '.join(s['assets']) or '-'] for s in doc['sops']]),
-            counts('설비마다 경보 수', sorted(collections.Counter(r['설비'] for r in alarms).items())),
-            table('값이 빈 칸이 있는 경보', ['경보', '설비', '빈 칸'], blank)]
-
-
-def expected_rows():
-    rows = R.read_rows(FEATURES / 'expected.csv', EXPECTED_COLUMNS)
-    doc, rules, alarms = load()
-    ids, sops, known = {r['경보_ID'] for r in alarms}, {s['id'] for s in doc['sops']}, {r['id'] for r in rules}
-    for r in rows:
-        where = f'app/features/expected.csv:{r["_line"]}'
-        if r['사례_종류'] not in KINDS:
-            raise Stop(f'{where}: 사례_종류는 ' + ' · '.join(KINDS) + f' 가운데 하나입니다(지금: 「{r["사례_종류"]}」).')
-        if r['사례'] not in ids:
-            raise Stop(f'{where}: 사례 「{r["사례"]}」가 data/alarms.csv의 경보_ID에 없습니다.')
-        if r['후보'] not in sops:
-            raise Stop(f'{where}: 후보 「{r["후보"]}」가 조치 기준의 SOP에 없습니다.')
-        if r['기대_판정'] not in VERDICTS:
-            raise Stop(f'{where}: 기대_판정은 ' + ' · '.join(VERDICTS) + f' 가운데 하나입니다(지금: 「{r["기대_판정"]}」).')
-        odd = [x for x in R.split(r['기대_규칙']) if x not in known]
-        if odd:
-            raise Stop(f'{where}: 기대_규칙 {odd}이 결정표의 rule_id에 없습니다.')
-        R.check_evidence(r['근거'], where)
-    return rows
-
-
-def expected(_):
-    rows = expected_rows()
-    if not rows:
-        raise Blank('app/features/expected.csv에 기대 판정이 아직 없습니다.')
-    seen = collections.Counter(k for k, _ in {(r['사례_종류'], r['사례']) for r in rows})
-    return [table('내가 정한 기대 판정', EXPECTED_COLUMNS, rows),
-            counts('사례 종류마다 고른 경보 수', [(k, seen[k]) for k in KINDS])]
-
-
-def judge_view(_):
-    doc, rules, alarms = load()
-    rows = verdict_rows(judged(doc, rules, alarms))
-    return [table('경보 · 후보마다 판정과 이유', ['사례 / 후보', '설비', '판정'], [[r['사례 / 후보'], r['설비'], r['판정_상세']] for r in rows]),
-            counts('판정 수', sorted(collections.Counter(r['판정'] for r in rows).items()))]
-
-
-def held(kept):
-    """학생이 구현한 함수를 부른다 — 견준 후보 가운데 1순위로 내주지 않고 뒤에 보일 후보와 그 까닭. 아직 빈 틀이면 그렇다고 알린다."""
-    sys.path.insert(0, str(HERE))
-    try:
-        module = importlib.import_module('app.features.compare_rule')
-        back = module.hold_back(kept)
-    except NotImplementedError:
-        raise Blank('app/features/compare_rule.py의 hold_back이 아직 빈 틀입니다.') from None
-    if not isinstance(back, dict) or any(k not in {x['sop'] for x in kept} or not isinstance(v, str) or not v.strip() for k, v in back.items()):
-        raise Stop('app/features/compare_rule.py: hold_back은 {뒤에 보일 후보 ID: 까닭 글}을 돌려줘야 합니다. 받은 후보에 없는 ID나 빈 까닭이 있습니다.')
-    return back
-
-
-def order(totals, back):
-    """내줄 차례 — 뒤로 미루지 않은 후보를 비교값이 작은 차례로, 그 뒤에 미룬 후보를 비교값이 작은 차례로."""
-    return sorted(totals, key=lambda s: (s in back, totals[s], s))
-
-
-def compared(ordered=True):
-    """판정에 비교값 · 순위를 더하고, ordered면 내줄 차례까지 더한다. 허용된 후보는 경고나 감점이 붙어도 모두 견준다.
-    비교값과 비교값 순위는 정할 지점과 상관없이 같으므로 ordered=False로 결정 전에도 볼 수 있다."""
-    if ordered:
-        decision(ORDER_POINT)
-    doc, rules, alarms = load()
-    events = judged(doc, rules, alarms)
-    loaded = C.load()
-    for e in events:
-        totals = {}
-        for j in e['candidates']:
-            j['comparison'], j['not_compared'], j['rank'], j['held_back'] = None, None, None, None
-            if j['status'] != '허용':
-                continue
-            values, missing = C.losses(j['sop'], e['row'], sum(h['penalty'] for h in j['hits'] if h['result'] == '감점'), loaded)
-            if values is None:
-                j['not_compared'] = '값이 없는 칸: ' + ' · '.join(missing)
-            else:
-                j['comparison'] = values
-                totals[j['sop']] = values['비교값']
-        by = {j['sop']: j for j in e['candidates']}
-        for sop, rank in C.ranked(totals).items():
-            by[sop]['rank'] = rank
-        kept = [{'sop': s, 'warnings': [h['rule_id'] for h in by[s]['hits'] if h['result'] == '경고'] + [u['rule_id'] for u in by[s]['unknown'] if u['result'] == '경고'],
-                 'penalties': [h['rule_id'] for h in by[s]['hits'] if h['result'] == '감점']} for s in totals]
-        back = held(kept) if kept and ordered else {}
-        for sop, why in back.items():
-            by[sop]['held_back'] = why
-        e['order'] = order(totals, back)
-        e['top'] = e['order'][:1]
-    return doc, events
-
-
-def compare_view(_):
-    try:
-        doc, events = compared()
-    except Stop as wait:      # 결정 줄이나 함수가 아직 비었으면 결정과 상관없는 비교값까지만 보이고, 무엇이 비었는지 알린다
-        doc, events = compared(ordered=False)
-        rows = []
-        for e in events:
-            for j in e['candidates']:
-                c = j['comparison']
-                rows.append([e['row']['경보_ID'], e['row']['팬100_연속_h'], j['sop'], R.short(j), *([f'{c[k]:.2f}' for k in (*C.PARTS, '비교값')] if c else [''] * 6), j['rank'] or '', j['not_compared'] or ''])
-        shown = table('후보마다 비교값(만 원)과 비교값 순위 — 1순위로 내줄 차례는 아직 정하지 않음', ['경보', '팬100_연속_h', '후보', '판정', *C.PARTS, '비교값', '비교값 순위', '견주지 못한 까닭'], rows,
-                      note='비교값과 비교값 순위는 내가 정할 것과 상관없이 같습니다. 경고가 붙은 후보가 비교값 순위 1인 경보를 여기서 찾을 수 있습니다.')
-        if isinstance(wait, Blank):
-            return [shown, note('아직 비어 있습니다: ' + str(wait))]
-        return [shown, {'kind': 'error', 'title': '확인 필요', 'text': str(wait)}]
-    name = {s['id']: s['name'] for s in doc['sops']}
-    rows, tops = [], []
-    for e in events:
-        rid = e['row']['경보_ID']
-        by = {j['sop']: j for j in e['candidates']}
-        for j in e['candidates']:
-            c = j['comparison']
-            place = e['order'].index(j['sop']) + 1 if j['sop'] in e['order'] else ''
-            rows.append([rid, j['sop'], R.short(j), *([f'{c[k]:.2f}' for k in (*C.PARTS, '비교값')] if c else [''] * 6), j['rank'] or '', place, j['held_back'] or j['not_compared'] or ''])
-        tops.append([rid, e['row']['설비'], e['row']['팬100_연속_h'], ' · '.join(f'{s} {name[s]}' for s in e['top']) or '없음',
-                     ' · '.join(R.short(by[s]) for s in e['top']), ' · '.join(s for s in e['order'] if by[s]['held_back']) or '-'])
-    return [table('경보마다 1순위로 내줄 후보', ['경보', '설비', '팬100_연속_h', '1순위', '1순위의 판정', '뒤로 미룬 후보'], tops,
-                  note='1순위는 내가 정한 기준으로 맨 앞에 내주는 후보입니다. 실행 승인이 아닙니다. 팬100_연속_h가 0보다 크면 그 설비는 팬이 이미 100 %로 돌고 있습니다.'),
-            table('후보마다 비교값(만 원)과 순위', ['경보', '후보', '판정', *C.PARTS, '비교값', '비교값 순위', '내줄 차례', '뒤로 미룬 까닭 · 견주지 못한 까닭'], rows)]
-
-
-def view(e):
-    return {'id': e['row']['경보_ID'], 'asset': e['row']['설비'],
-            'candidates': [{'sop': j['sop'], 'status': j['status'], 'hits': j['hits'], 'unknown': j['unknown'], 'comparison': j['comparison'],
-                            'not_compared': j['not_compared'], 'rank': j['rank'], 'held_back': j['held_back']} for j in e['candidates']],
-            'not_candidates': e['not_candidates'], 'order': e['order'], 'top': e['top']}
-
-
-def write(_):
-    statement = decision(STATEMENT_POINT)
-    doc, events = compared()
-    out = {'criteria': rel(criteria_dir()), 'decisions': {ORDER_POINT: decision(ORDER_POINT)['고른_것'], STATEMENT_POINT: statement['고른_것']},
-           'events': [view(e) for e in events]}
-    OUTPUT.mkdir(exist_ok=True)
-    (OUTPUT / 'judgement.json').write_text(json.dumps(out, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
-    with_top = sum(1 for e in events if e['top'])
-    return [note('비교 기준 문장: ' + statement['고른_것']),
-            counts('output/judgement.json에 쓴 것', [('경보', len(events)), ('1순위가 있는 경보', with_top), ('1순위가 없는 경보', len(events) - with_top)]),
-            note('output/judgement.json을 썼습니다. 1순위는 내가 정한 기준으로 맨 앞에 내주는 후보이고 실행 승인이 아닙니다.')]
-
-
-def cases_view(_):
-    exp = expected_rows()
-    if not exp:
-        raise Blank('app/features/expected.csv에 기대 판정이 아직 없습니다.')
-    doc, rules, alarms = load()
-    actual = verdict_rows(judged(doc, rules, alarms))
-    keys = {f'{r["사례"]} / {r["후보"]}' for r in exp}
-    seen = collections.Counter(k for k, _ in {(r['사례_종류'], r['사례']) for r in exp})
-    return [compare('사례 대조 — 기대 ↔ 판정', '사례 / 후보', [{'사례 / 후보': f'{r["사례"]} / {r["후보"]}', '판정': r['기대_판정'], '규칙': R.norm_ids(r['기대_규칙'])} for r in exp],
-                    [a for a in actual if a['사례 / 후보'] in keys], ['판정', '규칙'],
-                    note='규칙 칸은 그 후보에 걸린 규칙 이름입니다(맞은 규칙과 확인되지 않은 조건으로 남은 규칙). 판정이 같아도 걸린 규칙이 다르면 다름입니다.'),
-            table('대조한 줄의 판정 이유', ['사례 종류', '사례 / 후보', '판정'],
-                  [[r['사례_종류'], f'{r["사례"]} / {r["후보"]}', next(a['판정_상세'] for a in actual if a['사례 / 후보'] == f'{r["사례"]} / {r["후보"]}')] for r in exp]),
-            counts('사례 종류마다 대조한 경보 수', [(k, seen[k]) for k in KINDS])]
-
-
-def check(_):
-    p = subprocess.run([sys.executable, '-m', 'app.utils.check'], cwd=HERE, capture_output=True, text=True, encoding='utf-8')
-    text = (p.stdout + p.stderr).strip()
-    if p.returncode:
-        raise Stop(text)
-    return [note(text)]
-
-
-COMMANDS = {
-    'sources': ('받은 자료', sources),
-    'expected': ('기대 판정', expected),
-    'judge': ('후보 선택과 판정', judge_view),
-    'compare': ('비교값과 내줄 차례', compare_view),
-    'write': ('비교 기준 문장과 결과 파일', write),
-    'cases': ('사례 대조', cases_view),
-    'check': ('구조 검사', check),
-}
+COMMANDS = {'show': ('경보 상황', show), 'test': ('답안지로 채점', test)}

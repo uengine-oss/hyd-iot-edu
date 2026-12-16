@@ -1,2 +1,0 @@
-# 제공 빈 틀 — 한 줄이 관계 하나 · type = MITIGATED_BY(고장 유형 → 완화 조치 SOP) · REMEDIED_BY(고장 유형 → 근본 조치 SOP) · ADDRESSES(SOP → 그 SOP가 맞는 원인) 가운데 하나 · from · to = 양 끝 ID(고장 유형 · 원인은 data/failure_modes.csv, SOP는 data/targets.csv의 ID) · 원문 = 근거 문장 번호(여럿이면 ;)
-type,from,to,원문

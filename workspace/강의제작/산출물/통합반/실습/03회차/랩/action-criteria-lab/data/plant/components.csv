@@ -1,0 +1,36 @@
+설비코드,계통,구성요소,교체부품
+HYD-01,냉각,오일 쿨러,P-CLR-CORE
+HYD-01,냉각,쿨러 팬,P-FAN-BRG
+HYD-01,동력,주 펌프 (A),P-PMP-SEAL
+HYD-01,동력,구동 모터,
+HYD-01,동력,커플링,P-CPL-ELM
+HYD-01,저장·여과,작동유 탱크,P-HYD-OIL
+HYD-01,저장·여과,리턴 필터,P-RTN-FLT
+HYD-01,저장·여과,흡입 스트레이너,P-SUC-STR
+HYD-01,제어,전환 밸브,P-VLV-COIL
+HYD-02,냉각,오일 쿨러,P-CLR-CORE
+HYD-02,냉각,쿨러 팬,P-FAN-BRG
+HYD-02,동력,주 펌프 (A),P-PMP-SEAL
+HYD-02,동력,구동 모터,
+HYD-02,동력,커플링,P-CPL-ELM
+HYD-02,저장·여과,작동유 탱크,P-HYD-OIL
+HYD-02,저장·여과,리턴 필터,P-RTN-FLT
+HYD-02,저장·여과,흡입 스트레이너,P-SUC-STR
+HYD-02,제어,전환 밸브,P-VLV-COIL
+HYD-03,냉각,오일 쿨러,P-CLR-CORE
+HYD-03,냉각,쿨러 팬,P-FAN-BRG
+HYD-03,동력,주 펌프 (A),P-PMP-SEAL
+HYD-03,동력,구동 모터,
+HYD-03,동력,커플링,P-CPL-ELM
+HYD-03,저장·여과,작동유 탱크,P-HYD-OIL
+HYD-03,저장·여과,리턴 필터,P-RTN-FLT
+HYD-03,저장·여과,흡입 스트레이너,P-SUC-STR
+HYD-03,제어,전환 밸브,P-VLV-COIL
+HYD-04,냉각,수냉 열교환기,P-CLR-PLT
+HYD-04,동력,주 펌프 (A),P-PMP-SEAL-HT
+HYD-04,동력,구동 모터,
+HYD-04,동력,커플링,P-CPL-ELM
+HYD-04,저장·여과,작동유 탱크,P-HYD-OIL
+HYD-04,저장·여과,리턴 필터,P-RTN-FLT
+HYD-04,저장·여과,흡입 스트레이너,P-SUC-STR
+HYD-04,제어,전환 밸브,P-VLV-COIL

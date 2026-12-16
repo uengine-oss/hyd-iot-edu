@@ -6,7 +6,7 @@
   개수는 개 단위로 반올림한다.
 - 설비_복구_시간(시간, 잃는 것): 설비를 세우는 조치면 세워 두는 시간(업무 값의 핀_세척_정지_시간), 아니면 0
 - 정비_작업비(원, 잃는 것): 업무 값의 핀_세척_작업비 — 완화 조치를 골라도 원인(핀 오염)은 남아 쿨러 핀 세척을 정비 요청으로 하므로 어느 후보에나 센다
-- 인터록_여유(℃, 얻는 것 — 클수록 좋다): 유온 센서 한계(설비 자료 sensors.csv의 TS1 상한) − 예상 유온.
+- 인터록_여유(℃, 얻는 것 — 클수록 좋다): 유온 센서 한계(센서 테이블 sensors.csv의 TS1 상한) − 예상 유온.
   환산값을 적으면 잃는 돈에서 그만큼 뺀다.
 환산값 칸에는 원 단위 수를 적거나, 업무 값(business_values.csv)의 항목 이름과 수를 + − × ÷ 와 괄호로 이은 계산식을 적는다
 (계산식은 판단하는 경보의 업무 값으로 계산해 원 단위로 반올림한다).
@@ -60,7 +60,7 @@ def interlock(code):
         for r in csv.DictReader(f):
             if r['설비코드'] == code and r['태그'] == 'TS1':
                 return float(r['한계'])
-    raise ValueError(f'설비 자료 sensors.csv에 {code}의 유온 센서(TS1) 한계가 없습니다')
+    raise ValueError(f'센서 테이블(data/plant/sensors.csv)에 {code}의 유온 센서(TS1) 한계가 없습니다')
 
 
 def unmade(sop, case, settings, values):

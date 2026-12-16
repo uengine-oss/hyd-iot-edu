@@ -27,6 +27,9 @@ v26 — 2~6회차 대본을 다시 다듬을 때 함께 다듬은 부탁 글(작
 규칙을 입력 값에 대 보는 일은 대본대로 「맞춰 보다」로 맞춘 판. 말만 바뀐 판이라 Codex 시험은 다시 돌리지 않았다(코딩랩 「부탁 글」).
 v27 — 실전반 추가 단계의 자료를 덧붙임 ZIP에서 실습 ZIP 안 랩 맨 위 extra/로 옮긴 판(위 둘째 줄). 규칙 파일 끝에 extra 줄(project_layout.EXTRA_RULE),
 추가 단계 부탁 글 둘(05 FAN_EXPECT · 06 NEXT_LOOK)에 「extra 폴더에 따로 와 있어」, 2호기 명령은 `python run.py --alarm extra/next_alarm`.
+v28 — 2회차 원자료 표를 부르는 이름을 2회차 07 · 사실표 「같은 말 · 같은 값」(2회차 원자료 파일 줄 — 테이블을 배운 뒤는 「설비 테이블 · 구성 요소 테이블」과 「행」)대로 맞춘 판:
+05 가이드 「구성 요소 표 · 줄」 → 「구성 요소 테이블 · 행」, 두 가이드 폴더 표 「설비 자료 표」 → 「원자료 테이블(plant 폴더)」, 05 부탁 글 FIRST 「설비 자료와 이어지거든」 → 「구성 요소 테이블과 이어지거든」,
+05 결과 화면 「받은 설비 자료(…)에 없습니다」 → 「구성 요소 테이블(…)에 없습니다」, 06 알림 「설비 자료 sensors.csv」 → 「센서 테이블(data/plant/sensors.csv)」. 말만 바뀐 판이라 Codex 시험은 다시 돌리지 않았다(코딩랩 「부탁 글」).
 """
 from pathlib import Path
 import argparse
@@ -38,10 +41,13 @@ from project_layout import EXTRA_FOLDER, errors
 import data_session3 as D
 import session3_criteria_lab as CL
 import session3_judge_lab as JL
+
+# 옛 구조 생성기가 같은 랩에 쓰던 package-index id(build_session3_lab.ID) — 이 생성기가 등록할 때 지운다
+OLD_IDS = {('통합반', 'criteria'): ('integrated-03-criteria',), ('통합반', 'judge'): ('integrated-03-judge',), ('실전반', 'judge'): ('practical-03-judge',)}
 from build_session2_projects import same_zip      # 두 반의 실습 ZIP 바이트 견주기 — 2회차와 한 함수
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v27-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v27-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v28-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v28-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 FOLDERS = {module.FOLDER for module in LABS.values()}
 # extra/에만 둘 자료의 표식 — extra/ 밖 학생 파일(랩 폴더 옆 가이드까지)에 한 번이라도 나오면 새어 든 것이다(extra_errors).
@@ -154,7 +160,8 @@ def main():
                 same_zip(source.with_suffix('.zip'), COURSES['통합반']['dest'] / (name + '.zip'))
             folder = dest / name
             replace_generated(source, folder, dest)
-            register([validate(folder, L, steps, args.course)])
+            # 같은 ZIP 자리를 옛 구조 생성기(build_session3_lab.ID)의 id로 가리키던 줄은 지운다 — 남으면 그 줄의 옛 해시로 verify_packages가 멈춘다
+            register([validate(folder, L, steps, args.course)], drop=OLD_IDS.get((args.course, args.lab), ()))
             if practical:
                 write_extra_guide(module, dest.parent / ADDON_DIR)
     print(folder)

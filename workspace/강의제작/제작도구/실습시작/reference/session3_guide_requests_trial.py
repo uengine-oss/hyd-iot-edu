@@ -101,7 +101,7 @@ def meaning05(lab, out):
     slot = lambda name: {s: [r[3] for r in sop_rows if r[0] == s and r[1] == name] for s in dict.fromkeys(r[0] for r in sop_rows)}
     return {'06 판정에서 멈춤': [l.strip() for l in text.splitlines() if 'csv:' in l] if stopped else '', '맞는 답 줄': len(got), '맞는 판정과 같은 줄': sum(v[0] == v[1] for v in got.values()),
             'SOP마다 구성 요소': slot('구성_요소'), 'SOP마다 작업 전제 조건': slot('작업_전제_조건'),
-            '설비에 잇지 못한 SOP(결과 화면)': (lab / 'output/result.html').read_text(encoding='utf-8').count('가 받은 설비 자료('),
+            '설비에 잇지 못한 SOP(결과 화면)': (lab / 'output/result.html').read_text(encoding='utf-8').count('구성 요소 테이블(data/plant/components.csv)에 없습니다'),
             '다른 줄': {k: v for k, v in got.items() if v[0] != v[1]},
             '넣을 수 없는 줄 알림': '넣을 수 없는 줄' in shown, '알아 둘 것': '알아 둘 것' in shown,
             'SOP 카드': shown.count('(수행 단계 '), '수행 단계 수': [l.strip() for l in shown.splitlines() if '(수행 단계 ' in l],
