@@ -16,10 +16,10 @@
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "스키마대로 원자료를 그래프 DB에 넣는 기능 만들기",
-      "version": "v105-practical",
+      "version": "v107-practical",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "c242ab0f9d4cbbac52b9abaaaa246096d5d41516331d6cf28e917c1e918332f4",
+      "sha256": "ead52284274e1ca0fd6b65a3b58b28e9f89fb7fdb348901597cd84e1eaeaf409",
       "guide_steps": [
         "폴더 열고 받은 것 보기",
         "랩 DB 켜기",
@@ -33,7 +33,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "96c02472d60c21e00282c8c240993b88158afd5da5cc7a5225bf07e5f88aebe2"
+        "sha256": "0cf535e4e010f77b4a1eabbd3b3cad7a829041c3154c201ccd6f4b4ec5dbe31e"
       }
     },
     {
@@ -41,10 +41,10 @@
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "역량 질문으로 온톨로지 스키마 초안을 내는 기능 만들기",
-      "version": "v105-practical",
+      "version": "v107-practical",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "1af06eac6c1b4b2b5c1602394b9537136732b920c21b6c670cc67e90d20ebf50",
+      "sha256": "084703d3025016fbfe2e8367bfe1494384d5dd35b8d715e513780049d0c1e885",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -58,7 +58,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "25f127e8f284a5e2009b70241dd1a02e6d4ab6fbb0799c1d0ad0f9e91f5637c2"
+        "sha256": "f21866ecf626c0d533a801bed04794e0ad6dfab2f2bc8b7b997b6d558f16f76f"
       }
     },
     {
@@ -76,10 +76,10 @@
       "course": "실전반",
       "session": "온라인 03회차",
       "title": "작업 절차와 판단 조건을 연결해 조치 기준 만들기",
-      "version": "v28-practical",
+      "version": "v30-practical",
       "folder": "action-criteria-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-criteria-lab.zip",
-      "sha256": "282f395aa94896ccf9a01979409527343e20fefcd81a33e278644be590ed408e",
+      "sha256": "9f0eea2d0625c5b6e91177cdc4dfcdc3e5cc380a2dfacb68fff63930269f8342",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "답안지부터 적기",
@@ -94,7 +94,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-criteria-lab_guide.html",
-        "sha256": "878c6db947354719fb81ce04c2a15d1b9967d3490898d9413a225d9f663e4a03"
+        "sha256": "706eeb34af747968b80997542ba5a547214db472242702a7d1ff04e752acf1aa"
       }
     },
     {
@@ -129,10 +129,10 @@
       "course": "실전반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v28-practical",
+      "version": "v30-practical",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "ab7e667e46d1e7e0ba519cf8d7eeb2cf6e7f1276245a3424cccaa69cdd84461d",
+      "sha256": "04aed2f9e0db134f3e8cdae19664ef1ba40ab114ba0ed6afcccb12827fe373b4",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "판단 기능 만들기",
@@ -148,7 +148,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "f373584ac553ac578e1f30ffd330674c5bb402b7750afcd62ee422a3a15d03d3"
+        "sha256": "f76147aba2488f1391e336583a107938792e4ed8388b5118b2580fc5c2e35b28"
       }
     },
     {
@@ -218,10 +218,10 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "스키마대로 원자료를 그래프 DB에 넣는 기능 만들기",
-      "version": "v106-lab",
+      "version": "v107-lab",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "b309065865e8eae739c7aa4e80719024a59a581efd88f2eea3c657d775abf46c",
+      "sha256": "088d249ad28c611e0722ecad51232632a67af27ec787333dd81ddace4b8d2ece",
       "guide_steps": [
         "폴더 열고 받은 것 보기",
         "랩 DB 켜기",
@@ -235,7 +235,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "2fd100780b1375dca637920bb1b28ce5bb91298c9362d1be38d9b750ea920632"
+        "sha256": "b12ff627f65f7618f37db5717ab933b6e999f0064b430cc68338b21be4c20eb2"
       }
     },
     {
@@ -243,10 +243,10 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "역량 질문으로 온톨로지 스키마 초안을 내는 기능 만들기",
-      "version": "v106-lab",
+      "version": "v107-lab",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "28bcf11023cfac49621871cd53e00992ff57a5a5390a79aa36771b86e3b9ff29",
+      "sha256": "a11e9ec51d1647fbf71a5b772fe529abe10081468a4e9a44475ef8b3c0d3ebbd",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -260,7 +260,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "38f44c5fea7377e551fc44ebadea75706c906298335146dadbfbd911ed23e53b"
+        "sha256": "7d2a5cff67b2de216d9fd2b72d6dd41268c30001816035d946f6320f39433f76"
       }
     },
     {
@@ -268,10 +268,10 @@
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "작업 절차와 판단 조건을 연결해 조치 기준 만들기",
-      "version": "v29-lab",
+      "version": "v30-lab",
       "folder": "action-criteria-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/action-criteria-lab.zip",
-      "sha256": "caaff4c21d335ee6dfe199134aa3ef3447c09bd888fd203988c3a1a2c74a18f5",
+      "sha256": "39e1692c7ec51bd04c28edd5f8eb051990ca6c19563bec8bd51dcfd5b54a5d4f",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "답안지부터 적기",
@@ -286,7 +286,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/action-criteria-lab_guide.html",
-        "sha256": "4f33dc439e8987e9edfeb4bf40acc1c0ca4547e4fd6134759b908e92ce0bcdf7"
+        "sha256": "6fccb1f0ced24330278c0c5f278238d5fb21ebc5255249d7395589bd724c14b0"
       }
     },
     {
@@ -294,10 +294,10 @@
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v29-lab",
+      "version": "v30-lab",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "8c4de37bd57cba6748dc5fc1ad17524826d73036fa04772db005f7f6438327d7",
+      "sha256": "66b9e5806c7906af4d6e4b018066f1149dacb3405a0c90720d7ee8a2410b156a",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "판단 기능 만들기",
@@ -313,7 +313,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "9ceabadbc29163b8662d06413914a791b1dd60a0698f65b53b900bae175ae5f7"
+        "sha256": "a322722ca3512c6a0afcc16751a9416733fc31382c10b62e9e1ed91691704d30"
       }
     },
     {

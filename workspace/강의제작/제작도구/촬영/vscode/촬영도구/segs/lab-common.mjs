@@ -43,16 +43,16 @@ export const LABS = {
  p209: {dir: 'D:/HYD-Practice/p209p-d3849a15/condition-table-lab', zip: OUT + '실전반/실습/02회차/랩/condition-table-lab.zip', features: 5, cues: '실전_02_09_조치조건표_큐.json'},
  p305: {dir: 'D:/HYD-Practice/p305p-a187ceba/action-review-lab', zip: OUT + '실전반/실습/03회차/랩/action-review-lab.zip', features: 5, cues: '실전_03_05_조치검토_큐.json'},
  p307: {dir: 'D:/HYD-Practice/p307p-e0076eb3/condition-extract-lab', zip: OUT + '실전반/실습/03회차/랩/condition-extract-lab.zip', features: 8, cues: '실전_03_07_지식추출_큐.json'},
- // wb = 새 06-1(바이브 코딩 모범 패턴) · wd = 새 06-2(질문에 답하는 스키마 짓기) — 새 설계 랩(v99-lab)을 편마다 따로 푼 폴더에서 편 폴더의 단계표(합성/통합_02_06-1 · 06-2/단계표.md)로 찍는다.
+ // wb = 새 06-1(바이브 코딩 모범 패턴) · wd = 새 06-2(질문에 답하는 스키마 짓기) — 설계 랩을 편마다 따로 푼 폴더에서 편 폴더의 단계표(합성/통합_02_06-1 · 06-2/단계표.md)로 찍는다.
  // 06-2는 새 대화로 열어 06-1의 대화를 잇지 않으므로, 06-1 대화가 06-2의 새 대화 화면 「Tasks」 목록에 뜨지 않게 폴더를 나눈다. 큐 파일은 대본을 쓴 뒤 큐만들기.py가 만든다(그 전에는 없어도 단계표가 대본 전이면 찍힌다 — 단계실행.mjs 큐파일).
- wb: {dir: 'D:/HYD-Practice/wbp-1af06eac/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '통합_02_06-1_바이브코딩모범패턴_큐.json', readme: false},
- wd: {dir: 'D:/HYD-Practice/wdp-1af06eac/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '통합_02_06-2_스키마짓기_큐.json', readme: false},
- // wn = 새 07(스키마대로 원자료를 그래프 DB에 넣는 기능 — 기능 랩 v103f, 편 폴더 합성/통합_02_07새) · xg = 실전반 07 덧붙임(돌아가는 그래프에 새 설비 더하기, 편 폴더 합성/실전_02_07덧).
- // wb · wd · wn의 ZIP은 산출물의 v105(2026-12-16 --apply — 두 반 같은 실습 ZIP, extra/ 짜임)이다. 덧붙임 편(xd · xg)은 그 통합반 편의 촬영 폴더(wd · wn)에서 이어 찍으므로 같은 폴더 · ZIP을 가리킨다(되돌리기 xd-reset · xg-reset도 LABS.wd · wn을 읽는다).
- // xd · xg 덧붙임 편은 통합반 편이 끝난 상태에서 시작하므로, 녹화 밖에서 그 통합반 편이 Codex와 채운 파일을 이 폴더에 옮겨 두고(xg는 되돌리기가 랩 DB를 넣기까지 쌓는다) 새 대화로 찍는다.
- wn: {dir: 'D:/HYD-Practice/wnp-c242ab0f/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '통합_02_07_넣는기능_큐.json', readme: false},
- xd: {dir: 'D:/HYD-Practice/wdp-1af06eac/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '실전_02_06-2덧_새설비넓히기_큐.json', readme: false},
- xg: {dir: 'D:/HYD-Practice/wnp-c242ab0f/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '실전_02_07덧_새설비더하기_큐.json', readme: false},
+ wb: {dir: 'D:/HYD-Practice/wbp-a11e9ec5/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', plus: OUT + '실전반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '통합_02_06-1_바이브코딩모범패턴_큐.json', readme: false, extra: false},
+ wd: {dir: 'D:/HYD-Practice/wdp-a11e9ec5/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', plus: OUT + '실전반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '통합_02_06-2_스키마짓기_큐.json', readme: false, extra: false},
+ // wn = 07(스키마대로 원자료를 그래프 DB에 넣는 기능, 편 폴더 합성/통합_02_07새) · xd · xg = 실전반 06-2 · 07 추가 단계편(편 폴더 합성/실전_02_06-2덧 · 실전_02_07덧).
+ // wb · wd · wn의 ZIP은 산출물의 통합반 v107(2026-12-17 --apply — 반마다 나눈 ZIP이라 extra/가 없다: extra: false)이고, plus는 실전반 ZIP이다. 추가 단계편은 통합반 편을 끝까지 찍은
+ // 그 촬영 폴더(wd · wn)에서 이어 찍으므로 xd · xg 줄도 같은 폴더를 가리키고, 되돌리기 xd-reset · xg-reset이 그 폴더에 실전반 몫을 얹는다(3회차 ca · xa와 같은 꼴).
+ wn: {dir: 'D:/HYD-Practice/wnp-088d249a/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', plus: OUT + '실전반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '통합_02_07_넣는기능_큐.json', readme: false, extra: false},
+ xd: {dir: 'D:/HYD-Practice/wdp-a11e9ec5/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', plus: OUT + '실전반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '실전_02_06-2덧_새설비넓히기_큐.json', readme: false, extra: false},
+ xg: {dir: 'D:/HYD-Practice/wnp-088d249a/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', plus: OUT + '실전반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '실전_02_07덧_새설비더하기_큐.json', readme: false, extra: false},
  // wo = 이미 낸 옛 06-2(v64 설계 랩, 구간 모듈 segs/wo-*.mjs)를 찍은 폴더다. 새 06-2(wd)가 그 영상을 갈음하므로, 새 판을 학생에게 낸 뒤 이 줄 · wo-*.mjs · 그 폴더를 함께 지운다(그 전까지는 옛 판을 고칠 길로 둔다).
  // 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
  // wo · wg의 ZIP은 녹화한 판(v68-lab)을 녹화 원본 자리에 복사해 둔 것이다(2026-12-01): 산출물의 ZIP은 v69-lab(가드레일)으로 바뀌어 촬영 폴더 지문(12a5d8ec · f8e42da6)과 다르다. 영상 화면에 나오는 빈 틀 · 자료 · AGENTS.md 앞줄은 v69와 같은 바이트다.
@@ -66,16 +66,17 @@ export const LABS = {
  // 촬영 폴더는 통합반 ZIP(extra: false)이고, plus는 덧붙이는 반(실전반)의 ZIP이다. 실전반 영상은 통합반 영상에 덧붙임을 이어 붙인 한 영상이라(강의 README 「이 강의」) 공통 편은 한 번만 찍고,
  // 덧붙임 편(실전_03_05덧 · 실전_03_06덧, 구간 · 큐 머리 xa · xj — 같은 접두)의 되돌리기가 그 폴더에 실전반 몫(extra/ · 규칙 파일 끝 줄 — plusOverlay)을 얹은 뒤 그 끝 화면에서 잇는다.
  // ZIP이 바뀌면 새 폴더에 풀어 zip · dir를 함께 고친다. 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
- ca: {dir: 'D:/HYD-Practice/cap-caaff4c2/action-criteria-lab', zip: OUT + '통합반/실습/03회차/랩/action-criteria-lab.zip', plus: OUT + '실전반/실습/03회차/랩/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false, extra: false},
- cj: {dir: 'D:/HYD-Practice/cjp-8c4de37b/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', plus: OUT + '실전반/실습/03회차/랩/judgement-lab.zip', features: 6, cues: '통합_03_06_판정기능과성과견주기_큐.json', readme: false, extra: false},
+ ca: {dir: 'D:/HYD-Practice/cap-39e1692c/action-criteria-lab', zip: OUT + '통합반/실습/03회차/랩/action-criteria-lab.zip', plus: OUT + '실전반/실습/03회차/랩/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false, extra: false},
+ cj: {dir: 'D:/HYD-Practice/cjp-66b9e580/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', plus: OUT + '실전반/실습/03회차/랩/judgement-lab.zip', features: 6, cues: '통합_03_06_판단기능과성과견주기_큐.json', readme: false, extra: false},
  // ie · ib · iu = 새 4회차 VS Code 1 · 2 · 3(매뉴얼을 골라 나누고 뽑기 · 뽑은 지식을 잇고 검토해 넣기 · 고친 매뉴얼의 바뀐 절만 다시 넣기, 편 폴더 합성/통합_04_05 · 06 · 07).
- // 실전반 덧붙임 편(실전_04_05덧 · 06덧 · 07덧, 구간 · 큐 머리 xe · xl · xu)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다 — 그 편의 자료는 두 반 같은 실습 ZIP 안 extra/에 처음부터 있어(2026-12-15 extra 짜임) 덧붙임 편 되돌리기는 extra/가 받은 그대로인지와 그 편을 아직 안 찍었는지만 본다 — 아래 zip이 extra 앞 판이면 extraAsZip이 까닭을 대며 멈추니, 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀어 zip · dir를 함께 고친다.
- // 4회차는 그 편 첫 부탁에서 Codex가 extra/의 자료를 data/의 같은 자리에 넣으므로, ie · ib · iu 되돌리기(segs/ingest4.mjs)가 data/와 extra/를 함께 ZIP 판으로 돌린다.
- // 세 ZIP은 녹화 전 시험(v3 판)을 마치고 말만 고친 v6(작업/2026-12-08_통합4-실습-새로짜기/검사/v6-* — v5에 윤문한 부탁 글 · 공용 LLM 이름)이다. VS Code 3의 ZIP은 VS Code 2 녹화 판으로 앞 편 몫을 다시 지어(그래프 노드 이름을 잇는다) 새 폴더에 풀고 이 줄을 고친다.
- // 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다. 옛 4회차 줄(i404 · i405)은 옛 판 지울 목록에 든다.
- ie: {dir: 'D:/HYD-Practice/iep-1f84bee9/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v6-e/ingest-extract-lab.zip', features: 4, cues: '통합_04_05_골라나누고뽑기_큐.json', readme: false},
- ib: {dir: 'D:/HYD-Practice/ibp-18c64c77/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v6-l/ingest-load-lab.zip', features: 12, cues: '통합_04_06_잇고검토해넣기_큐.json', readme: false},
- iu: {dir: 'D:/HYD-Practice/iup-2c82afa0/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합4-실습-새로짜기/검사/v6-u/ingest-update-lab.zip', features: 13, cues: '통합_04_07_바뀐절만다시넣기_큐.json', readme: false},
+ // 반마다 실습 ZIP이 달라(위 ca · cj와 같은 꼴) 촬영 폴더는 통합반 ZIP(extra: false)이고 plus는 실전반 ZIP이다. 덧붙임 편(실전_04_05덧 · 06덧 · 07덧, 구간 · 큐 머리 xe · xl · xu — 같은 접두)의
+ // 되돌리기(segs/ingest4.mjs overlayExtra4)가 통합반 편 끝 폴더에 실전반 몫(extra/ · 규칙 파일 · 추가 단계에서만 치는 명령)을 얹은 뒤 그 끝 화면에서 잇는다.
+ // 그 편 첫 부탁에서 Codex가 extra/의 자료를 data/의 같은 자리에 넣으므로, ie · ib · iu 되돌리기는 ZIP과 다른 파일을 모두 ZIP 판으로 돌린다.
+ // 지금 ZIP은 12-16 반마다 나눈 판(작업/2026-12-16_반마다-실습자료-나누기/검사/s4-*)의 사본이다. 산출물에 --apply한 뒤 녹화할 때는 zip · plus를 산출물 자리로 고치고, 바이트가 바뀌면 새 폴더에 풀어 dir도 고친다.
+ // VS Code 3의 ZIP은 VS Code 2 녹화 판으로 앞 편 몫을 다시 지어(그래프 노드 이름을 잇는다) 새 폴더에 풀고 이 줄을 고친다. 옛 4회차 줄(i404 · i405)은 옛 판 지울 목록에 든다.
+ ie: {dir: 'D:/HYD-Practice/iep-695ade93/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_pra.zip', features: 4, cues: '통합_04_05_골라나누고뽑기_큐.json', readme: false, extra: false},
+ ib: {dir: 'D:/HYD-Practice/ibp-1c5933c6/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_pra.zip', features: 12, cues: '통합_04_06_잇고검토해넣기_큐.json', readme: false, extra: false},
+ iu: {dir: 'D:/HYD-Practice/iup-a433401a/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_pra.zip', features: 13, cues: '통합_04_07_바뀐절만다시넣기_큐.json', readme: false, extra: false},
  // ag · ha = 새 5회차 VS Code 1 · 2(원인 후보를 좁히는 에이전트 만들기 · 할 일까지 추천해 넘기게 키우기, 편 폴더 합성/통합_05_04 · 통합_05_06).
  // 실전반 덧붙임 편(실전_05_04덧 · 실전_05_06덧, 구간 · 큐 머리 xn · xh)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다 — 그 편의 자료는 두 반 같은 실습 ZIP 안 extra/에 처음부터 있어(2026-12-15 extra 짜임) 덧붙임 편 되돌리기는 extra/가 받은 그대로인지와 그 편을 아직 안 찍었는지만 본다 — 아래 zip이 extra 앞 판이면 extraAsZip이 까닭을 대며 멈추니, 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀어 zip · dir를 함께 고친다.
  // 두 ZIP은 녹화 전 시험을 마친 시험 사본(build_session5_projects --dest)이다 — 산출물에 넣을 때 바이트가 같으면 zip만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
