@@ -2,11 +2,13 @@
 VS Code Codex 확장에 든 `codex.exe exec`를 부른다(사용자 「apikey로말고 효율ㅈ거으 보내는거」, 2026-12-16).
 언제: 의뢰 틀 `검사/의뢰/의뢰_대본윤문.md`의 칸을 채워 묶은 부탁을 보낼 때(일하는방식 3 · 9). 아스트라는 파일을 열지 못하니 묶음에 말과 그림을 다 담는다.
 쓰는 법(저장소 루트):
-  <py> workspace/강의제작/제작도구/검사/아스트라보내기.py <묶음 폴더> [--글 <부탁.md>] [--계정 D:/HYD-Practice/_codex_luna4] [--생각 xhigh] [--시간 3600] [--보기]
+  <py> workspace/강의제작/제작도구/검사/아스트라보내기.py <묶음 폴더> [--글 <부탁.md>] [--계정 D:/HYD-Practice/_codex_luna4] [--생각 xhigh] [--시간 3600] [--저장소] [--보기]
 - 묶음: --글을 주면 그 MD(글 속 `![이름](파일)`이 그림 — 묶음 폴더 기준 경로, `바깥검토.py`의 보낸글.md 꼴)를, 없으면 묶음 폴더의 `요청.json`
   (OpenAI Responses 꼴 — input[0].content에 input_text · input_image(data URL))을 보낸다. 글은 차례대로 한 프롬프트로 잇고 그림은 `-i`로 붙이며,
   그림 자리에는 「[그림 N]」을 남긴다(붙인 차례와 같은 번호).
 - 저장소 밖 임시 폴더에서 읽기 전용 · 셸 도구 끔으로 돈다 — 규칙 파일 · 저장소 파일을 읽지 않고 글로만 답하게. 끝나면 그 폴더를 지운다.
+- --저장소: 저장소 루트에서 읽기 전용 · 셸 켬으로 돈다 — 우리 작업자와 같은 자리에서 `AGENTS.md` · 지침 · 이론 · 랩을 스스로 열어 판단하게(쓰기는 막힌 그대로).
+  사용자 「너랑 같은환경에서 모델만 … 바꾼정도로 시켜야하는건데」(2026-12-17) — 묶음에 담아 준 것만 본 윤문이 까닭 말을 지웠다. 시험 중이라 `CLAUDE.md` 4절은 아직 그대로다.
 - 쓰는 것(묶음 폴더): `결과.md`(마지막 답), `아스트라_기록.json`(모델 · 생각 · 계정 · 종료 · 분 · 토큰 · 도구 사용 · 그림 수), `아스트라_events.jsonl` · `아스트라_stderr.log`.
   `결과.md`가 이미 있으면 멈춘다 — 같은 판을 다시 보내지 않는다(대목만 다듬기는 새 묶음 폴더로). 답이 비거나 끝나지 않으면 stderr 끝을 대며 멈춘다.
 - --보기는 보내지 않고 글자 수 · 그림 수만 낸다. 인증 파일(auth.json)은 열지 않는다(있는지만 본다). 한도에 걸리면 stderr에 그 말이 남는다 — 사용자에게 알린다.
@@ -24,6 +26,7 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding='utf-8')
 MODEL = 'gpt-6.3-astra'
+REPO = Path(__file__).resolve().parents[4]   # 저장소 루트(workspace/강의제작/제작도구/검사/ 위)
 EXT = Path(os.environ.get('USERPROFILE', '')) / '.vscode/extensions'
 
 
@@ -77,8 +80,8 @@ def main():
     a = sys.argv[1:]
     if not a or a[0].startswith('--'):
         die(__doc__.split('\n')[4].strip())
-    out, look = Path(a[0]).resolve(), '--보기' in a
-    a = [x for x in a[1:] if x != '--보기']
+    out, look, repo = Path(a[0]).resolve(), '--보기' in a, '--저장소' in a
+    a = [x for x in a[1:] if x not in ('--보기', '--저장소')]
     if len(a) % 2:
         die(f'인자 짝이 맞지 않는다 — {a}')
     opt = {a[i][2:]: a[i + 1] for i in range(0, len(a), 2)}
@@ -101,21 +104,23 @@ def main():
             parts, images = from_request(out / '요청.json', run)
         else:
             die(f'{out}에 요청.json이 없고 --글도 없다')
-        head = ('이 대화는 글 다듬기 부탁이야. 파일을 읽거나 명령을 돌리지 말고, 아래 부탁에 답만 글로 돌려줘.'
+        head = (('이 대화는 저장소 안에서 하는 부탁이야. 판단에 필요한 저장소 파일은 스스로 열어 읽되, 어떤 파일도 고치지 말고 답은 글로 돌려줘.' if repo
+                 else '이 대화는 글 다듬기 부탁이야. 파일을 읽거나 명령을 돌리지 말고, 아래 부탁에 답만 글로 돌려줘.')
                 + (f' 붙인 그림 {len(images)}장은 붙인 차례대로 번호가 있고, 글 속 「[그림 N]」이 그 그림이야.' if images else '') + '\n\n')
         prompt = (head + '\n\n'.join(p.strip('\n') for p in parts if p.strip())).encode('utf-8')
-        print(f'{out.name}: 글 {len(prompt.decode("utf-8")):,}자 · 그림 {len(images)}장 · {MODEL} · 생각 {effort} · 계정 {home.name}', flush=True)
+        print(f'{out.name}: 글 {len(prompt.decode("utf-8")):,}자 · 그림 {len(images)}장 · {MODEL} · 생각 {effort} · 계정 {home.name}'
+              + (' · 저장소 안(읽기 전용 · 셸 켬)' if repo else ''), flush=True)
         if look:
             return
         cmd = [str(codex_bin()), 'exec', '--skip-git-repo-check', '-s', 'read-only', '--json',
-               '-m', MODEL, '-c', f'model_reasoning_effort="{effort}"', '-c', 'features.shell_tool=false', '-o', str(out / '결과.md')]
+               '-m', MODEL, '-c', f'model_reasoning_effort="{effort}"'] + ([] if repo else ['-c', 'features.shell_tool=false']) + ['-o', str(out / '결과.md')]
         for p in images:
             cmd += ['-i', str(p)]
         cmd.append('-')
         env = dict(os.environ, CODEX_HOME=str(home.resolve()), PYTHONUTF8='1', PYTHONIOENCODING='utf-8')
         t0 = time.time()
         try:
-            p = subprocess.run(cmd, cwd=run, env=env, input=prompt, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=limit)
+            p = subprocess.run(cmd, cwd=REPO if repo else run, env=env, input=prompt, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=limit)
             raw, err, code = p.stdout, p.stderr, p.returncode
         except subprocess.TimeoutExpired as e:
             raw, err, code = e.stdout or b'', e.stderr or b'', 'timeout'
