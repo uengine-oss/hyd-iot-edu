@@ -88,7 +88,12 @@ wsl --update --web-download
 
 실습 폴더는 **Git으로 한 번 받고, 새 판도 같은 폴더에서 받는다.** 실습 기록(처리 건 · 적재한 지식 · 업무 데이터)은 폴더 하나에 묶여 있어서, 새 판을 다른 폴더에 받으면 빈 시스템이 하나 더 생긴다(시작 파일이 「다른 폴더의 시스템이 있습니다」라고 알려 준다).
 
-- **처음 받기**: 위 「실행 환경」의 Git을 설치한 뒤, 터미널에서 실습 폴더를 둘 곳(공용 PC · 개인 PC 모두 `C:\`처럼 OneDrive가 동기화하지 않는 곳 — 「문서」 · 「바탕 화면」은 OneDrive 백업 대상인 PC가 많아, 키가 든 `.env`가 클라우드로 올라가고 Docker가 읽는 파일이 자리표시 파일로 바뀔 수 있다)으로 이동해 `git clone --depth 1 https://github.com/uengine-oss/hyd-iot-edu.git` 을 실행한다(`--depth 1`은 지난 기록 없이 수업에 쓰는 지금 판만 받는 옵션이다. 강사용 영상 자료까지 받지 않아 몇 초면 끝난다). 만들어진 `hyd-iot-edu` 폴더(공용 PC면 `C:\hyd-iot-edu` — `README.md`, `compose.yaml`, `scripts`, `setup`이 함께 있는 폴더)가 프로젝트 루트다.
+- **처음 받기**: 위 「실행 환경」의 Git을 설치한 뒤, 터미널에서 실습 폴더를 둘 곳(공용 PC · 개인 PC 모두 `C:\`처럼 OneDrive가 동기화하지 않는 곳 — 「문서」 · 「바탕 화면」은 OneDrive 백업 대상인 PC가 많아, 키가 든 `.env`가 클라우드로 올라가고 Docker가 읽는 파일이 자리표시 파일로 바뀔 수 있다)으로 이동해 아래 명령을 실행한다(`--depth 1`은 지난 기록 없이 수업에 쓰는 지금 판만 받는 옵션이다. 강사용 영상 자료까지 받지 않아 몇 초면 끝난다). 만들어진 `hyd-iot-edu` 폴더(공용 PC면 `C:\hyd-iot-edu` — `README.md`, `compose.yaml`, `scripts`, `setup`이 함께 있는 폴더)가 프로젝트 루트다.
+
+  ```bash
+  git clone --depth 1 https://github.com/uengine-oss/hyd-iot-edu.git
+  ```
+
 - **새 판 받기**: 강사가 새 판이 나왔다고 알리거나 점검 파일이 「새 판을 받으세요」라고 하면(시작 파일과 점검 파일은 이 PC의 판이 최신인지는 재지 않는다), 수업 시스템을 끈 뒤(`끄기.bat` · Mac `끄기.command`) 프로젝트 루트에서 `git pull` 을 실행하고 시작 파일을 다시 실행한다. `git pull`이 `it/supabase/config.toml` 때문에 멈추면(2026년 10월 20~29일 판 시작이 그 파일에 이 PC 값을 써 넣었다) `git checkout -- it/supabase/config.toml` 뒤 다시 `git pull` 한다 — 그 파일의 이 PC 값은 시작 파일이 `.hyd-runtime`의 기록에서 다시 만든다.
 - **clone · pull이 `schannel: server closed abruptly`로 끊길 때**: 학교망 보안 장비가 Windows 기본 암호화 연결을 끊는 경우다. `git config --global http.sslBackend openssl` 을 한 번 실행한 뒤 다시 받는다. 그래도 안 되면 휴대폰 핫스팟에서 받는다. 같은 망에서는 시작 파일의 받기 단계(업무 DB 준비 · 이미지 받기와 빌드)도 인증서 · SSL 오류로 멈출 수 있다 — 시작 창이 그 오류를 보이면 핫스팟으로 바꿔 시작 파일을 다시 실행한다.
 - Git이 아직 없어 자동 설치 파일로 프로그램부터 준비하려면, [ZIP 다운로드](https://github.com/uengine-oss/hyd-iot-edu/archive/refs/heads/main.zip)로 받은 폴더에서 아래 「자동 설치 파일」만 실행하고, 설치가 끝나면 위처럼 `git clone`으로 실습 폴더를 받는다(ZIP 폴더는 설치용이라 지워도 된다).
