@@ -271,7 +271,7 @@ def hyd_unit() -> str:
     o += [line(232, 280, 262, 280, sw=9), circle(300, 280, 40, fill=PALE), circle(287, 280, 15, fill=WHITE, sw=3),
           circle(313, 280, 15, fill=WHITE, sw=3)]
     # 부하: 유압 실린더
-    o += [rect(760, 80, 200, 60, 8, fill=WHITE), rect(852, 85, 14, 50, 2, fill=NAVY, sw=2), line(866, 110, 1044, 110, sw=10),
+    o += [rect(760, 80, 200, 60, 8, fill=WHITE), rect(784, 85, 14, 50, 2, fill=NAVY, sw=2), line(798, 110, 1044, 110, sw=10),
           circle(1058, 110, 13, fill=WHITE)]
     # 오일 쿨러
     o += radiator(620, 232, 220, 158, ON, fins=15, r=10)
@@ -772,7 +772,7 @@ def hyd_unit_f(focus=None) -> str:
     pump += [line(232, 280, 262, 280, sw=9), circle(300, 280, 40, fill=PALE), circle(287, 280, 15, fill=WHITE, sw=3),
              circle(313, 280, 15, fill=WHITE, sw=3)]
     P("pump", pump)
-    P("load", [rect(760, 80, 200, 60, 8, fill=WHITE), rect(852, 85, 14, 50, 2, fill=NAVY, sw=2), line(866, 110, 1044, 110, sw=10),
+    P("load", [rect(760, 80, 200, 60, 8, fill=WHITE), rect(784, 85, 14, 50, 2, fill=NAVY, sw=2), line(798, 110, 1044, 110, sw=10),
                circle(1058, 110, 13, fill=WHITE)])
     P("cooler", radiator(620, 232, 220, 158, ON, fins=15, r=10) + [
         path("M 820,232 L 820,264 L 652,264 A 23 23 0 0 0 652,310 L 808,310 A 23 23 0 0 1 808,356 L 660,356 L 660,388",
@@ -932,7 +932,10 @@ def data_command_routes() -> str:
     o += plc(xs[0], yt, ON) + edge_gw(xs[1], yt, ON)
     o += server(xs[2], yt, ON) + window(xs[3], yt, ON, "gate")
     o += logstrip(xs[4] - 72, yt, ON, n=6) + window(xs[5], yt, ON, "detect")
-    o += plc(xs[0], yb, ON) + edge_gw(xs[1], yb, ON)
+    o += plc(xs[0], yb, ON)
+    o.append(f'<g transform="translate({2 * xs[1]} 0) scale(-1 1)">')   # 요청은 오른쪽에서 왼쪽으로 내려간다
+    o += edge_gw(xs[1], yb, ON)
+    o.append('</g>')
     o += server(xs[2], yb, ON)
     o.append('<g transform="translate(1750 0) scale(-1 1)">')
     o += window(xs[3], yb, ON, "gate")
