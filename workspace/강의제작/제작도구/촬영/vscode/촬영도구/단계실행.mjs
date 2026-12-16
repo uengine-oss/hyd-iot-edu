@@ -8,6 +8,8 @@
 //                                                                     (보낸 부탁은 되돌릴 수 없다 — 그 구간의 보낸 덩이까지 건너뛰고 마지막으로 보낸 때부터 답을 잇는다)
 //   STEPS_RESTORE=1 STEPS=… ./run.sh rec|dry …                     그 구간을 다시 찍을 때(리허설 · 멈춘 take 뒤) 녹화 시작 앞에 앞 구간 끝 화면을 되살린다(아래 「구간 끝 화면」). 터미널 줄까지
 //                                                                     다시 쳐야 하면 STEPS_RETYPE=1. 처음부터 차례로 찍을 때는 주지 않는다 — 앞 구간 끝 화면이 그대로 시작이다
+//   DRY_TRIAL=<시험 한 바퀴 폴더> STEPS=… ./run.sh dry …               리허설에서 보내지 않은 부탁의 답 기다림 자리에, 그 시험에서 같은 번호의 부탁이 바꾼 파일 사본(record.json)을 랩에 넣는다 —
+//                                                                     뒤 줄이 여는 파일 · 치는 명령 · 결과 화면이 Codex가 고친 판을 본다(DRY_SHOTS=1 그림을 녹화 전 화면 재료로 쓸 때)
 //   node 단계실행.mjs 되살림계획 <단계표>#<구간> [--기록 <폴더>] [--지금 <화면 json>]   화면 없이 되살릴 것만 본다(기본 기록 폴더 <work>/_단계/끝화면)
 //   node 단계실행.mjs 검사 <단계표>[#<구간>]       화면 없이 표만 본다: 단계 · 대상 꼴, 큐 차례가 큐 파일의 그 구간과 같은지, 구절이 큐 글에 차례대로 있는지, 부탁 조각을 이은 글이 부탁 글과 같고
 //                                                  말 안에 드는지(음성이 있으면 그 길이, 없으면 글자 수 어림), 다른 큐 파일에 같은 큐가 다른 글로 있는지, 그림 · 글상자 정의가 있고 칸 이름이 그 정의에 있는지
@@ -636,12 +638,26 @@ async function 부탁(c, ctx, p, st, P) {
  const pairs = p.pairs.map(x => x[2]?.row ? [x[0], '', (c2, ctx2) => 한단계(c2, ctx2, x[2].row, st, P)] : x);   // 쓰는 사이 조작 = 그 줄을 한 단계로
  return askAlong(c, ctx, p.text, pairs, async () => {
   if (!st.nosend) { st.sent = await codexSubmit(c, ctx); await 보냄적기(ctx, 작업자리(ctx), {since: st.sent, cue: ctx.cueId, head: lastSent()?.since === st.sent ? lastSent().head : null, ...where}); await 답끝으로(c, ctx); return st.sent; }
+  await ctx.snap?.('부탁');   // DRY_SHOTS=1 — 다 써 넣은 부탁 글이 입력칸에 선 화면(ctrl.mjs dryRun)
   await c.serial(() => ctx.p.keyboard.press('Control+a'));
   if (await c.serial(() => ctx.p.evaluate(zoneInPage)) !== 'codex') throw Error(ctx.cueId + ': 입력 초점이 Codex가 아님 — 지우지 않고 멈춤 (촬영도구/단계실행.mjs)');
   await c.serial(() => ctx.p.keyboard.press('Delete'));
   if (await composerText(ctx)) throw Error(ctx.cueId + ': 리허설 — 넣은 부탁 글이 지워지지 않음 (촬영도구/단계실행.mjs)');
-  rep(ctx, {op: 'key', target: 'Enter(리허설 — 보내지 않음)'}); st.sent = 'nosend'; await 보냄적기(ctx, 작업자리(ctx), {nosend: true, cue: ctx.cueId, ...where}); await 답끝으로(c, ctx); return null;
+  rep(ctx, {op: 'key', target: 'Enter(리허설 — 보내지 않음)'}); st.sent = 'nosend'; st.asked = p.ask; await 보냄적기(ctx, 작업자리(ctx), {nosend: true, cue: ctx.cueId, ask: p.ask, ...where}); await 답끝으로(c, ctx); return null;
  });
+}
+// DRY_TRIAL(리허설만): 보내지 않은 부탁 ask의 답 자리에서, 시험 한 바퀴 기록(record.json — 부탁이 든 줄마다 「단계」(절)와 바뀐 파일 사본 · 없어진 파일)에서 같은 번호
+// (<절>-<그 절 몇째 부탁> — 가이드읽기의 부탁 번호와 같은 셈)의 줄을 찾아 그 사본을 랩에 넣고 없어진 파일을 지운다. 시험에 없는 부탁(즉석 부탁 등)은 넣지 않고 기록만 남긴다.
+function 시험판넣기(ctx, P, ask) {
+ const dir = process.env.DRY_TRIAL;
+ if (!dir || !ctx.rehearsal) return;
+ const rec = JSON.parse(fs.readFileSync(path.join(dir, 'record.json'), 'utf8')), n = {};
+ const hit = rec.filter(e => '부탁' in e).find(e => (e.단계 + '-' + (n[e.단계] = (n[e.단계] ?? 0) + 1)) === ask);
+ if (!hit) { rep(ctx, {op: 'put', target: '시험 기록(' + dir + ')에 부탁 ' + ask + '이 없어 넣은 파일 없음'}); return; }
+ const put = Object.entries(hit['바뀐 파일 사본'] ?? {});
+ for (const [to, from] of put) fs.copyFileSync(path.join(dir, from), P.labDir + '/' + to);
+ for (const f of hit['없어진 파일'] ?? []) fs.rmSync(P.labDir + '/' + f, {force: true});
+ rep(ctx, {op: 'put', target: '부탁 ' + ask + '의 시험 답이 바꾼 파일 — ' + (put.map(x => x[0]).join(' · ') || '없음') + ((hit['없어진 파일'] ?? []).length ? ' · 지움 ' + hit['없어진 파일'].join(' · ') : '')});
 }
 export function 구간(file, name) {
  const P = 계획(표읽기(file), name);
@@ -683,6 +699,7 @@ export function 구간(file, name) {
   if (P.prePen) { const b = ctx.draw.pen(P.pens[P.prePen.pen], (x, y) => c.move(x, y)); await b.show(...P.prePen.ids); if (P.prePen.ring) await b.ring(P.prePen.ring); if (P.prePen.trace) await b.trace(P.prePen.trace); st.shown.add(P.prePen.pen); }
   if (P.preNote) { const d = P.notes[P.preNote]; await ctx.draw.note(d.lines, {title: d.title ?? undefined, at: d.at ?? undefined}); }
   if (P.prevAsk) st.sent = await 보냄읽기(ctx, 작업자리(ctx), P.prevAsk, name + '의 「- 앞 부탁」');
+  if (st.sent === 'nosend') st.asked = JSON.parse(fs.readFileSync(작업자리(ctx) + '/_단계/보냄.json', 'utf8')).ask;   // 리허설 — 앞 구간이 쓰기만 한 부탁 번호(시험판넣기)
   // 보낸 뒤 멈춘 take를 잇기(STEPS_SINCE=last): 이 구간에서 마지막으로 보낸 덩이까지 건너뛰고 그 보낸 때부터 답을 기다린다
   let skip = null;
   if (resume) {
@@ -701,7 +718,7 @@ export function 구간(file, name) {
    if (g.kind === 'end') { st.cut = await 끝맺기(c, ctx, [...st.shown].map(n => c.pen(P.pens[n]))); st.shown.clear(); continue; }
    if (g.kind === 'wait' && g.term) { await 터미널기다림(c, ctx, st.ran, g.term.text, g.lines, g.term.timeout, prompt); st.ran = 0; continue; }
    if (g.kind === 'wait') {   // 답 기다림(큐 밖): 기다림 말 후보를 닻으로 남기고(녹화) 답이 다 서면 answer_done · 답 굴리기(lab-common codexWait), 결과 뒤 쉼
-    if (st.sent === 'nosend') { for (const id of g.lines) await ctx.say(id, null); rep(ctx, {op: 'wait', target: 'Codex 답(리허설 — 보내지 않아 기다리지 않음)'}); st.sent = null; continue; }
+    if (st.sent === 'nosend') { for (const id of g.lines) await ctx.say(id, null); rep(ctx, {op: 'wait', target: 'Codex 답(리허설 — 보내지 않아 기다리지 않음)'}); 시험판넣기(ctx, P, st.asked); st.sent = null; continue; }
     if (!st.sent) throw Error(name + ' ' + at(P.t, g.rows[0].no) + ': 답 기다림 앞에 보낸 부탁이 없음 (촬영도구/단계실행.mjs)');
     await waitLines(ctx, st.sent, g.lines); await codexWait(ctx, st.sent);
     await afterResult(ctx);

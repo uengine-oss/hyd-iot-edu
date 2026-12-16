@@ -14,7 +14,7 @@
 //     자주 짚는 대상은 아래 em.line · em.term · em.row · em.codex로 만든다.
 
 import fs from 'node:fs/promises';
-import {readFileSync, existsSync, readdirSync, rmSync} from 'node:fs';
+import {readFileSync, existsSync, readdirSync, rmSync, writeFileSync, mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -62,11 +62,12 @@ export const LABS = {
  // resetLab은 output/을 지우므로 첫 구간(결과 화면) 전에 녹화 밖에서 python run.py design을 다시 돌린다. 요청 구간을 다시 찍으려면 _3장끝/의 features를 되돌려 놓는다.
  ws: {dir: 'D:/HYD-Practice/wsp-c9e8ebbb/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 6, cues: '통합_02_샘플5분_큐.json', readme: false},
  p308: {dir: 'D:/HYD-Practice/p308p-f1a55b73/work-card-lab', zip: OUT + '실전반/실습/03회차/랩/work-card-lab.zip', features: 10, cues: '실전_03_08_작업카드_큐.json'},
- // ca · cj = 새 3회차 05 · 06(편 폴더 합성/통합_03_05 · 통합_03_06). 실전반 덧붙임 편(실전_03_05덧 · 실전_03_06덧, 구간 · 큐 머리 xa · xj)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서
- // 이어 찍는다(큐 파일은 그 단계표 머리). 그 편의 자료는 두 반 같은 실습 ZIP 안 extra/에 처음부터 있어(2026-12-15 extra 짜임) 덧붙임 편 되돌리기는 extra/가 받은 그대로인지와 그 편을 아직 안 찍었는지만 본다 — 아래 zip이 extra 앞 판이면 extraAsZip이 까닭을 대며 멈추니, 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀어 zip · dir를 함께 고친다. 랩은 지금 v26 학생 ZIP(작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v26)이다.
- // 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
- ca: {dir: 'D:/HYD-Practice/cap-f248e1e8/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v26/통합반-criteria/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false},
- cj: {dir: 'D:/HYD-Practice/cjp-da25a845/judgement-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-08_통합3-실습-다시짜기/검사/zip-v26/통합반-judge/judgement-lab.zip', features: 6, cues: '통합_03_06_판정기능과성과견주기_큐.json', readme: false},
+ // ca · cj = 새 3회차 05 · 06(편 폴더 합성/통합_03_05 · 통합_03_06). 2026-12-16부터 반마다 실습 ZIP이 달라(통합반 = 실전반 − 실전반 몫, 작업/2026-12-16_반마다-실습자료-나누기)
+ // 촬영 폴더는 통합반 ZIP(extra: false)이고, plus는 덧붙이는 반(실전반)의 ZIP이다. 실전반 영상은 통합반 영상에 덧붙임을 이어 붙인 한 영상이라(강의 README 「이 강의」) 공통 편은 한 번만 찍고,
+ // 덧붙임 편(실전_03_05덧 · 실전_03_06덧, 구간 · 큐 머리 xa · xj — 같은 접두)의 되돌리기가 그 폴더에 실전반 몫(extra/ · 규칙 파일 끝 줄 — plusOverlay)을 얹은 뒤 그 끝 화면에서 잇는다.
+ // ZIP이 바뀌면 새 폴더에 풀어 zip · dir를 함께 고친다. 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
+ ca: {dir: 'D:/HYD-Practice/cap-caaff4c2/action-criteria-lab', zip: OUT + '통합반/실습/03회차/랩/action-criteria-lab.zip', plus: OUT + '실전반/실습/03회차/랩/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false, extra: false},
+ cj: {dir: 'D:/HYD-Practice/cjp-8c4de37b/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', plus: OUT + '실전반/실습/03회차/랩/judgement-lab.zip', features: 6, cues: '통합_03_06_판정기능과성과견주기_큐.json', readme: false, extra: false},
  // ie · ib · iu = 새 4회차 VS Code 1 · 2 · 3(매뉴얼을 골라 나누고 뽑기 · 뽑은 지식을 잇고 검토해 넣기 · 고친 매뉴얼의 바뀐 절만 다시 넣기, 편 폴더 합성/통합_04_05 · 06 · 07).
  // 실전반 덧붙임 편(실전_04_05덧 · 06덧 · 07덧, 구간 · 큐 머리 xe · xl · xu)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다 — 그 편의 자료는 두 반 같은 실습 ZIP 안 extra/에 처음부터 있어(2026-12-15 extra 짜임) 덧붙임 편 되돌리기는 extra/가 받은 그대로인지와 그 편을 아직 안 찍었는지만 본다 — 아래 zip이 extra 앞 판이면 extraAsZip이 까닭을 대며 멈추니, 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀어 zip · dir를 함께 고친다.
  // 4회차는 그 편 첫 부탁에서 Codex가 extra/의 자료를 data/의 같은 자리에 넣으므로, ie · ib · iu 되돌리기(segs/ingest4.mjs)가 data/와 extra/를 함께 ZIP 판으로 돌린다.
@@ -295,12 +296,15 @@ export function dropStrayFeatures(key) {
  if (existsSync(feat)) walk('');
 }
 
-// 덧붙임편 되돌리기(xd · xg) 앞: 촬영 폴더의 랩 맨 위 extra/(덧붙임편이 쓰는 자료 — 두 반이 같은 실습 ZIP에 처음부터 든다, 2회차 2026-12-15)가 그 ZIP에 든 그대로인가.
-// → {files: ZIP의 extra/ 파일(랩 폴더 기준 경로), wrong: 걸린 것 목록}. ZIP에 extra/가 없으면(extra 짜임 앞의 옛 판) 그 까닭을 대며 멈춘다. 폴더는 바꾸지 않는다.
+// 덧붙임편 되돌리기(xd · xg) 앞: 촬영 폴더의 랩 맨 위 extra/(덧붙임편이 쓰는 자료 — 덧붙임을 잇는 반의 실습 ZIP에 처음부터 든다, 2회차 2026-12-15)가 그 ZIP에 든 그대로인가.
+// → {files: ZIP의 extra/ 파일(랩 폴더 기준 경로), wrong: 걸린 것 목록}. 폴더는 바꾸지 않는다.
+// LABS 줄이 extra: false(덧붙임 자료가 없는 반의 ZIP — 2026-12-16 반마다 나눔부터 통합반)이면 ZIP에 extra/가 없어야 하고(있으면 멈춘다), 폴더의 extra/ 파일은 모두 「더 생김」이다.
+// 그 밖의 줄에서 ZIP에 extra/가 없으면(extra 짜임 앞의 옛 판) 그 까닭을 대며 멈춘다.
 export function extraAsZip(key) {
- const {dir: lab, zip} = labOf(key), root = lab.split('/').pop(), head = root + '/extra/', TAR = 'C:/Windows/System32/tar.exe';
+ const {dir: lab, zip, extra = true} = labOf(key), root = lab.split('/').pop(), head = root + '/extra/', TAR = 'C:/Windows/System32/tar.exe';
  const files = execFileSync(TAR, ['-tf', zip], {encoding: 'utf8'}).split(/\r?\n/).filter(e => e.startsWith(head) && !e.endsWith('/')).map(e => e.slice(root.length + 1));
- if (!files.length) throw Error(key + ': ' + zip + ' 안에 ' + head + '이 없음 — extra 짜임 앞의 옛 판이다. 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀고 LABS를 고친다 (segs/lab-common.mjs extraAsZip)');
+ if (!extra && files.length) throw Error(key + ': LABS 줄이 extra: false(덧붙임 자료가 없는 반)인데 ' + zip + ' 안에 ' + head + '이 있음 — 덧붙임을 잇는 반의 ZIP을 가리킨다. 그 반의 ZIP과 줄을 맞춘다 (segs/lab-common.mjs extraAsZip)');
+ if (extra && !files.length) throw Error(key + ': ' + zip + ' 안에 ' + head + '이 없음 — extra 짜임 앞의 옛 판이거나 덧붙임 자료가 없는 반의 ZIP이다(그 반이면 LABS 줄에 extra: false). 옛 판이면 생성기 --apply 뒤 새 ZIP을 새 폴더에 풀고 LABS를 고친다 (segs/lab-common.mjs extraAsZip)');
  const want = new Set(files), wrong = [];
  for (const f of files) {
   if (!existsSync(lab + '/' + f)) { wrong.push(f + ' 없음'); continue; }
@@ -309,6 +313,27 @@ export function extraAsZip(key) {
  if (existsSync(lab + '/extra')) for (const f of readdirSync(lab + '/extra', {recursive: true, withFileTypes: true}))
   if (f.isFile()) { const r = path.relative(lab, path.join(f.parentPath, f.name)).replace(/\\/g, '/'); if (!want.has(r)) wrong.push(r + ' 더 생김'); }
  return {files, wrong};
+}
+
+// 덧붙임편 되돌리기(xa · xj) — 반마다 ZIP이 다를 때: 공통 편을 찍은 통합반 촬영 폴더에, LABS 줄 plus(덧붙이는 반의 ZIP)에만 있거나 바이트가 다른 랩 폴더 안 파일(실전반 몫 —
+// extra/ · 규칙 파일 끝 줄)을 얹는다. 두 ZIP은 실전반 몫 밖이 바이트까지 같다(생성기 same_zip). 얹을 파일이 app/features 안이면 학생이 Codex와 채운 것을 덮게 되니 멈춘다.
+// → {put: 얹은 파일(랩 폴더 기준 경로), same: 이미 그 판이라 그대로 둔 것}. 녹화 밖 상태 맞춤이다 — 그 편의 첫 화면 탐색기에 extra가 새로 보인다.
+export function plusOverlay(key) {
+ const {dir: lab, zip, plus} = labOf(key), root = lab.split('/').pop(), TAR = 'C:/Windows/System32/tar.exe';
+ if (!plus) throw Error(key + ': LABS 줄에 plus(덧붙이는 반의 ZIP)가 없음 (segs/lab-common.mjs plusOverlay)');
+ const list = z => new Set(execFileSync(TAR, ['-tf', z], {encoding: 'utf8'}).split(/\r?\n/).filter(e => e.startsWith(root + '/') && !e.endsWith('/')));
+ const read = (z, e) => execFileSync(TAR, ['-xOf', z, e], {maxBuffer: 1 << 26});
+ const base = list(zip), put = [], same = [];
+ for (const e of list(plus)) {
+  const body = read(plus, e);
+  if (base.has(e) && read(zip, e).equals(body)) continue;   // 두 반 공통 파일
+  const rel = e.slice(root.length + 1);
+  if (rel.startsWith('app/features/')) throw Error(key + ': 덧붙이는 반 ZIP에만 다른 ' + rel + '이 app/features 안에 있음 — 공통 편에서 채운 파일을 덮게 된다. 생성기의 실전반 몫을 본다 (segs/lab-common.mjs plusOverlay)');
+  const f = lab + '/' + rel;
+  if (existsSync(f) && readFileSync(f).equals(body)) { same.push(rel); continue; }
+  mkdirSync(path.dirname(f), {recursive: true}); writeFileSync(f, body); put.push(rel);
+ }
+ return {put, same};
 }
 
 // 녹화 밖 되돌리기(녹화하지 않는다, 부르기: ../run.sh reset <편>-reset.mjs). key = LABS의 접두. 녹화 브라우저의 첫 페이지에 그 랩 폴더를 열고(처음이면 신뢰), 터미널을 닫고, README.md 하나만 남기고, 폴더를 접는다.
