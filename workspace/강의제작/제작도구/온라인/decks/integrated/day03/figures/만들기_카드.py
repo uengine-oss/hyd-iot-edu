@@ -1337,14 +1337,14 @@ def u37():
     LX, RX, W, H = 300, 900, 460, 104
     f.lab("전략 목표", "Strategic Objective", LX, 0, 380, strong=True)
     f.lab("KPI", "Key Performance Indicator", RX, 0, 380, strong=True)
-    for cy, goal, per, kpi in ((136, "설비를 멈추지 않고 돌린다", "내부 프로세스", "설비 가동률(%)"), (272, "주문을 제때 낸다", "고객", "납기 준수율(%)")):
+    for cy, goal, per, kpi in ((136, "설비를 멈추지 않고 돌린다", "내부 프로세스", "설비 가동률(%)"), (272, "제때 납품한다", "고객", "납기 준수율(%)")):
         tcard(f, LX, cy, W, H, goal, per)
         tcard(f, RX, cy, W, H, kpi)
         rel(f, RX - W / 2 - 8, LX + W / 2 + 8, cy, "잰다")
     return f.fin(0, foot(f, "지식의 성과 영역에서 KPI 하나가 성과 지표 인스턴스 하나다", 272 + H / 2 + 36))
 
 
-GOALS = ("이익을 지킨다", "주문을 제때 낸다", "설비를 멈추지 않고 돌린다", "정비 판단 지식을 쌓는다")
+GOALS = ("이익을 지킨다", "제때 납품한다", "설비를 멈추지 않고 돌린다", "정비 판단 지식을 쌓는다")
 
 
 def u38():
