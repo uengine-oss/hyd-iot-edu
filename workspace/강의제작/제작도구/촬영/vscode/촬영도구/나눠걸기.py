@@ -115,8 +115,8 @@ def 만들기(new, job, 글):
     last = {}
     for a in t['anchors']:
         if a['kind'] == 'phrase' and a.get('phrase'):
-            if a['point_char'] < last.get(a['cue'], (-1,))[0]: fail(f'{new}: {a["cue"]} 「{a["phrase"]}」이 앞 닻 「{last[a["cue"]][1]}」보다 먼저 하는 말')
-            last[a['cue']] = (a['point_char'], a['phrase'])
+            if a['point_char'] < last.get(a['cue'], (-1,))[0] - 1: fail(f'{new}: {a["cue"]} 「{a["phrase"]}」이 앞 닻 「{last[a["cue"]][1]}」보다 먼저 하는 말이거나 겹친다(맞추기가 멈춘다)')
+            last[a['cue']] = (a['commit_char'], a['phrase'])
     dst.mkdir()
     for q in src.iterdir():
         if q.name in ('timing.json', 'frames'): continue

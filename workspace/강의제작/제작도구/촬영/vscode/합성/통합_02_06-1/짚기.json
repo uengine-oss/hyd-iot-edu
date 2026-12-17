@@ -30,36 +30,5 @@
   "text": "오일 쿨러",
   "where": "codex",
   "tag": "td"
- },
- {
-  "cue": "wb0905",
-  "phrase": "1호기, 2호기, 3호기 오일 쿨러에",
-  "text": "HYD-01,냉각,오일 쿨러",
-  "where": "editor",
-  "to": {
-   "cue": "wb0905",
-   "phrase": "그럼 이 세 대를 뭘로"
-  },
-  "대신": true
- },
- {
-  "cue": "wb0905",
-  "phrase": "2호기, 3호기 오일 쿨러에",
-  "text": "HYD-02,냉각,오일 쿨러",
-  "where": "editor",
-  "to": {
-   "cue": "wb0905",
-   "phrase": "그럼 이 세 대를 뭘로"
-  }
- },
- {
-  "cue": "wb0905",
-  "phrase": "3호기 오일 쿨러에",
-  "text": "HYD-03,냉각,오일 쿨러",
-  "where": "editor",
-  "to": {
-   "cue": "wb0905",
-   "phrase": "그럼 이 세 대를 뭘로"
-  }
  }
 ]

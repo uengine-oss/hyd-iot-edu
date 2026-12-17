@@ -29,18 +29,31 @@ export async function 크기표시기다림(c, ctx) {
 // 커서를 그 파일 맨 앞에 두고 찾아 첫 걸림으로 가며, 걸림이 하나가 아니면 멈춘다(표에 한 줄만 가리키는 값을 적는다 — 여럿이 걸리는 것을 보이는 장면은 n에 그 수를 주고, 그때는 찾기 창의 「1 of n」이 읽히게 잠깐 둔다). 찾은 뒤 Esc로 찾기 창을 닫는다 — 찾은 글은 골라진 채 그 줄이 보인다.
 // 편집기에 입력 초점이 없으면(Codex 칸 등) 편집기의 보이는 칸을 눌러 가져온다(누른 자리는 Ctrl+Home이 맨 앞으로 되돌린다). 글 전체 층(.view-lines)은 편집기를 굴린 만큼 위로 올라가
 //   화면 밖에 있을 수 있으므로, 누를 자리는 보이는 칸(.editor-scrollable)에서 잡는다.
-export async function 편집기찾기(c, ctx, text, n = 1) {
+// 칸이 뜨고 글이 써지고 닫히기까지 1.5초라, 강사가 「컨트롤 F를 누르면 … HYD-04를 적고 … 여기 있네요」로 나눠 말하는 장면에서는 말할 때 칸이 이미 닫혀 있었다(2회차 06-1, 화면 대조 12-17).
+//   그런 장면은 표에 `찾기 칸 열기` · `찾기 칸에 넣기 「조각」`(여러 줄) · `편집기 찾기 「값」`을 저마다의 구절에 건다 — 마지막 줄은 아직 안 넣은 글을 마저 넣고 셈을 본 뒤 칸을 닫는다. 나눠 말하지 않으면 `편집기 찾기` 한 줄이 다 한다.
+export async function 찾기칸열기(c, ctx) {
  const zone = () => c.serial(() => ctx.p.evaluate(zoneInPage));
  if (await zone() !== 'editor') {
   const e = await c.serial(() => ctx.p.evaluate(() => { const v = [...document.querySelectorAll('.part.editor .editor-instance .editor-scrollable')].find(x => x.getBoundingClientRect().height > 0); if (!v) return null; const b = v.getBoundingClientRect(); return {x: b.x + Math.min(b.width - 40, 520), y: b.y + 30}; }));
-  if (!e) stop(ctx, '편집기 찾기 「' + text + '」: 열린 편집기가 없음 — 먼저 그 파일을 연다');
+  if (!e) stop(ctx, '찾기 칸: 열린 편집기가 없음 — 먼저 그 파일을 연다');
   await c.clickAt(e.x, e.y);
  }
  await c.key('Control+Home');
  await c.key('Control+f');
- await ctx.waitFor('!!document.activeElement?.closest(".part.editor .find-widget")', 5000);
- await c.key('Control+a');   // 찾기 창에 남은 앞 값을 고른 뒤 덮어 쓴다
- await c.type(text);
+ await ctx.waitFor(찾기초점, 5000);
+ await c.key('Control+a'); await c.key('Delete');   // 앞에 찾던 값 · 커서가 있던 낱말이 칸에 남아 뜬다 — 지워서 빈 칸으로 선다(남은 글이 강사 말과 상관없이 보였다, 2회차 06-1 8장 12-17)
+ ctx.__find = '';
+}
+const 찾기초점 = '!!document.activeElement?.closest(".part.editor .find-widget")';
+export async function 찾기칸넣기(c, ctx, text) {
+ if (ctx.__find == null) stop(ctx, '찾기 칸에 넣기 「' + text + '」: 앞에 「찾기 칸 열기」가 없음');
+ await ctx.waitFor(찾기초점, 2000); await c.type(text); ctx.__find += text;
+}
+export async function 편집기찾기(c, ctx, text, n = 1) {
+ if (ctx.__find == null) await 찾기칸열기(c, ctx);
+ if (!text.startsWith(ctx.__find)) stop(ctx, '편집기 찾기 「' + text + '」: 찾기 칸에 먼저 넣은 「' + ctx.__find + '」로 시작하지 않음');
+ if (ctx.__find !== text) await 찾기칸넣기(c, ctx, text.slice(ctx.__find.length));
+ ctx.__find = null;
  const got = async () => c.serial(() => ctx.p.evaluate(() => document.querySelector('.part.editor .find-widget .matchesCount')?.textContent?.trim() ?? ''));
  let count = ''; for (let k = 0; k < 30 && !/^\d+ of \d+$|No results/.test(count = await got()); k++) await ctx.sleep(100);
  if (count !== '1 of ' + n) stop(ctx, '편집기 찾기 「' + text + '」: 걸림이 ' + (n === 1 ? '하나가' : n + '개가') + ' 아님(' + (count || '셈 없음') + ') — ' + (n === 1 ? '한 줄만 가리키는 값을 표에 적는다' : '표에 적은 수를 그 파일에서 다시 센다'));

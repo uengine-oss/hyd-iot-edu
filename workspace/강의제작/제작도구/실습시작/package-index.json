@@ -19,7 +19,7 @@
       "version": "v107-practical",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "01301e8428c0bffc57db09619f57debc42c3f6d1deda3759ad72b461267fea4d",
+      "sha256": "22ee98c5fa0e865a9842a4a29953b92e43e6ce793b167624964fe0c4cfe390a9",
       "guide_steps": [
         "폴더 열고 받은 것 보기",
         "랩 DB 켜기",
@@ -44,7 +44,7 @@
       "version": "v107-practical",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "c7606433d0c22ef7855202ab9dec71a630ac33bfdfba370c609cba6ec4b684a6",
+      "sha256": "c4e9e55cd0db23ec377cf0d754d7872e9db940d0cfb9b9f0f552b759a7c172cf",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -58,7 +58,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "61620791d00e3ccc7549531821188dd418821220670e629234b6fce4ab5ac76b"
+        "sha256": "0ea29c5460af08a9b792268a42b5df69874471c5093d027183c8a8e29619c663"
       }
     },
     {
@@ -76,10 +76,10 @@
       "course": "실전반",
       "session": "온라인 03회차",
       "title": "작업 절차와 판단 조건을 연결해 조치 기준 만들기",
-      "version": "v31-practical",
+      "version": "v32-practical",
       "folder": "action-criteria-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-criteria-lab.zip",
-      "sha256": "64215a8f0e82765fda388c97028e65f8381d300d416b1347d2f61f8da98a2a55",
+      "sha256": "1c3974db4c8b9c8d2dd8b9136fdaea9392a134dc4b31d698c8b12e4c77434376",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "답안지부터 적기",
@@ -129,10 +129,10 @@
       "course": "실전반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v31-practical",
+      "version": "v32-practical",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "77dadd764ec8f4223eb7cc6a805f46e66f263da2b3aa567489a5cbb88282d52c",
+      "sha256": "515fd48a9a728dec6c8896debca16457a205b63b82ca5eed30f2524d54219c59",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "판단 기능 만들기",
@@ -221,7 +221,7 @@
       "version": "v107-lab",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "6003358623c5530ef073169226aaa6ad80e4844aabb4e5ce40cbe2cdd3dd82bf",
+      "sha256": "11158827cc33593ead77d36bd3080279283c2af09c0b51669c28d8828cdbd4fc",
       "guide_steps": [
         "폴더 열고 받은 것 보기",
         "랩 DB 켜기",
@@ -246,7 +246,7 @@
       "version": "v107-lab",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "bc451b1476eed913b0ef61704dc26ad54a73243781894ebdc95a7d01522ac351",
+      "sha256": "6697cb5a7b3d4c9591a8e34d2da9fe2d4a3b1ad022f6c8e219dd188cea85b8a4",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -260,7 +260,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "1d09105f06b2769df4b223197418b833ca91c8006a337b18f21e7ac848707544"
+        "sha256": "47ec6957eaff7f960cb628c98a73aa9c756e09456613b2a13a0499f6fa132fdd"
       }
     },
     {
@@ -268,10 +268,10 @@
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "작업 절차와 판단 조건을 연결해 조치 기준 만들기",
-      "version": "v31-lab",
+      "version": "v32-lab",
       "folder": "action-criteria-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/action-criteria-lab.zip",
-      "sha256": "bdb7ddd675b8e1e269ba78a948ce8715b36f67089c5862eed83648dfc2518be3",
+      "sha256": "89438b41e2479cdb603525981e4c7b338fca391acad4e12675f9583f4f479c0a",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "답안지부터 적기",
@@ -294,10 +294,10 @@
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v31-lab",
+      "version": "v32-lab",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "053f96734d191bd2233360e2268f9ed3b99c60963ce2f8b54ca72836411082f2",
+      "sha256": "9b3e11c2f5416dd057fbc16b2e36dba9d93b2f8434e5993029037274f40f064e",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "판단 기능 만들기",

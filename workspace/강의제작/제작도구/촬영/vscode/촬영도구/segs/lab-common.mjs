@@ -45,14 +45,15 @@ export const LABS = {
  p307: {dir: 'D:/HYD-Practice/p307p-e0076eb3/condition-extract-lab', zip: OUT + '실전반/실습/03회차/랩/condition-extract-lab.zip', features: 8, cues: '실전_03_07_지식추출_큐.json'},
  // wb = 새 06-1(바이브 코딩 모범 패턴) · wd = 새 06-2(질문에 답하는 스키마 짓기) — 설계 랩을 편마다 따로 푼 폴더에서 편 폴더의 단계표(합성/통합_02_06-1 · 06-2/단계표.md)로 찍는다.
  // 06-2는 새 대화로 열어 06-1의 대화를 잇지 않으므로, 06-1 대화가 06-2의 새 대화 화면 「Tasks」 목록에 뜨지 않게 폴더를 나눈다. 큐 파일은 대본을 쓴 뒤 큐만들기.py가 만든다(그 전에는 없어도 단계표가 대본 전이면 찍힌다 — 단계실행.mjs 큐파일).
- wb: {dir: 'D:/HYD-Practice/wbp-bc451b14/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', plus: OUT + '실전반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '통합_02_06-1_바이브코딩모범패턴_큐.json', readme: false, extra: false},
- wd: {dir: 'D:/HYD-Practice/wdp-bc451b14/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', plus: OUT + '실전반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '통합_02_06-2_스키마짓기_큐.json', readme: false, extra: false},
+ wb: {dir: 'D:/HYD-Practice/wbp-bc451b14/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v107_bc451b14.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_실전_v107_c7606433.zip', features: 4, cues: '통합_02_06-1_바이브코딩모범패턴_큐.json', readme: false, extra: false},
+ wd: {dir: 'D:/HYD-Practice/wdp-bc451b14/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v107_bc451b14.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_실전_v107_c7606433.zip', features: 4, cues: '통합_02_06-2_스키마짓기_큐.json', readme: false, extra: false},
  // wn = 07(스키마대로 원자료를 그래프 DB에 넣는 기능, 편 폴더 합성/통합_02_07새) · xd · xg = 실전반 06-2 · 07 추가 단계편(편 폴더 합성/실전_02_06-2덧 · 실전_02_07덧).
- // wb · wd · wn의 ZIP은 산출물의 통합반 v107(2026-12-17 --apply — 반마다 나눈 ZIP이라 extra/가 없다: extra: false)이고, plus는 실전반 ZIP이다. 추가 단계편은 통합반 편을 끝까지 찍은
+ // wb · wd · wn의 ZIP은 녹화한 판(통합반 v107 — 반마다 나눈 ZIP이라 extra/가 없다: extra: false)을 녹화 원본 자리에 복사해 둔 것이고, plus는 그때의 실전반 ZIP이다. 산출물의 ZIP은 v108이고 다른 곳은 AGENTS.md 첫 줄의
+ // 「PowerShell에서는 Get-Content -Encoding UTF8로 읽는다」 하나와 가이드의 06-1 부탁 글 둘뿐이다(2026-12-17) — 규칙 파일 안은 영상에 나오지 않아 06-2 · 07은 다시 찍지 않았고, 06-1은 7장부터 새 규칙 파일과 새 부탁 글로 다시 찍었다. 추가 단계편은 통합반 편을 끝까지 찍은
  // 그 촬영 폴더(wd · wn)에서 이어 찍으므로 xd · xg 줄도 같은 폴더를 가리키고, 되돌리기 xd-reset · xg-reset이 그 폴더에 실전반 몫을 얹는다(3회차 ca · xa와 같은 꼴).
- wn: {dir: 'D:/HYD-Practice/wnp-60033586/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', plus: OUT + '실전반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '통합_02_07_넣는기능_큐.json', readme: false, extra: false},
- xd: {dir: 'D:/HYD-Practice/wdp-bc451b14/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', plus: OUT + '실전반/실습/02회차/랩/ontology-lab.zip', features: 4, cues: '실전_02_06-2덧_새설비넓히기_큐.json', readme: false, extra: false},
- xg: {dir: 'D:/HYD-Practice/wnp-60033586/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', plus: OUT + '실전반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '실전_02_07덧_새설비더하기_큐.json', readme: false, extra: false},
+ wn: {dir: 'D:/HYD-Practice/wnp-60033586/graph-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_v107_60033586.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_실전_v107_01301e84.zip', features: 6, cues: '통합_02_07_넣는기능_큐.json', readme: false, extra: false},
+ xd: {dir: 'D:/HYD-Practice/wdp-bc451b14/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v107_bc451b14.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_실전_v107_c7606433.zip', features: 4, cues: '실전_02_06-2덧_새설비넓히기_큐.json', readme: false, extra: false},
+ xg: {dir: 'D:/HYD-Practice/wnp-60033586/graph-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_v107_60033586.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_실전_v107_01301e84.zip', features: 6, cues: '실전_02_07덧_새설비더하기_큐.json', readme: false, extra: false},
  // wo = 이미 낸 옛 06-2(v64 설계 랩, 구간 모듈 segs/wo-*.mjs)를 찍은 폴더다. 새 06-2(wd)가 그 영상을 갈음하므로, 새 판을 학생에게 낸 뒤 이 줄 · wo-*.mjs · 그 폴더를 함께 지운다(그 전까지는 옛 판을 고칠 길로 둔다).
  // 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
  // wo · wg의 ZIP은 녹화한 판(v68-lab)을 녹화 원본 자리에 복사해 둔 것이다(2026-12-01): 산출물의 ZIP은 v69-lab(가드레일)으로 바뀌어 촬영 폴더 지문(12a5d8ec · f8e42da6)과 다르다. 영상 화면에 나오는 빈 틀 · 자료 · AGENTS.md 앞줄은 v69와 같은 바이트다.
@@ -66,8 +67,8 @@ export const LABS = {
  // 촬영 폴더는 통합반 ZIP(extra: false)이고, plus는 덧붙이는 반(실전반)의 ZIP이다. 실전반 영상은 통합반 영상에 덧붙임을 이어 붙인 한 영상이라(강의 README 「이 강의」) 공통 편은 한 번만 찍고,
  // 덧붙임 편(실전_03_05덧 · 실전_03_06덧, 구간 · 큐 머리 xa · xj — 같은 접두)의 되돌리기가 그 폴더에 실전반 몫(extra/ · 규칙 파일 끝 줄 — plusOverlay)을 얹은 뒤 그 끝 화면에서 잇는다.
  // ZIP이 바뀌면 새 폴더에 풀어 zip · dir를 함께 고친다. 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
- ca: {dir: 'D:/HYD-Practice/cap-bdb7ddd6/action-criteria-lab', zip: OUT + '통합반/실습/03회차/랩/action-criteria-lab.zip', plus: OUT + '실전반/실습/03회차/랩/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false, extra: false},
- cj: {dir: 'D:/HYD-Practice/cjp-053f9673/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', plus: OUT + '실전반/실습/03회차/랩/judgement-lab.zip', features: 6, cues: '통합_03_06_판단기능과성과견주기_큐.json', readme: false, extra: false},
+ ca: {dir: 'D:/HYD-Practice/cap-89438b41/action-criteria-lab', zip: OUT + '통합반/실습/03회차/랩/action-criteria-lab.zip', plus: OUT + '실전반/실습/03회차/랩/action-criteria-lab.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false, extra: false},
+ cj: {dir: 'D:/HYD-Practice/cjp-9b3e11c2/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', plus: OUT + '실전반/실습/03회차/랩/judgement-lab.zip', features: 6, cues: '통합_03_06_판단기능과성과견주기_큐.json', readme: false, extra: false},
  // ie · ib · iu = 새 4회차 VS Code 1 · 2 · 3(매뉴얼을 골라 나누고 뽑기 · 뽑은 지식을 잇고 검토해 넣기 · 고친 매뉴얼의 바뀐 절만 다시 넣기, 편 폴더 합성/통합_04_05 · 06 · 07).
  // 반마다 실습 ZIP이 달라(위 ca · cj와 같은 꼴) 촬영 폴더는 통합반 ZIP(extra: false)이고 plus는 실전반 ZIP이다. 덧붙임 편(실전_04_05덧 · 06덧 · 07덧, 구간 · 큐 머리 xe · xl · xu — 같은 접두)의
  // 되돌리기(segs/ingest4.mjs overlayExtra4)가 통합반 편 끝 폴더에 실전반 몫(extra/ · 규칙 파일 · 추가 단계에서만 치는 명령)을 얹은 뒤 그 끝 화면에서 잇는다.
@@ -118,31 +119,42 @@ export const termLine = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => 
  const b = l.getBoundingClientRect(), w = rows.closest('.terminal-wrapper').getBoundingClientRect();
  return {x: b.x + 120, y: b.y + b.height / 2, box: {left: w.left, top: w.top, right: w.right, bottom: w.bottom}};
 }, text)).then(q => aimed(ctx, '터미널 줄 ~' + text, q));
-// 터미널에서 text가 담긴 줄이 보일 때까지 터미널 위에서 휠을 굴린다(up = 위로). 출력이 터미널 높이보다 길어 짚을 줄이 밀려 올라갔을 때 쓴다(회귀 dry p308-0210).
-// 터미널은 DOM에 보이는 줄만 그리므로, 줄을 찾으면 화면 안이다.
-export async function termScrollTo(c, ctx, text, up = true) {
- // 보인다 = 그 줄이 터미널 칸 안에 있고, 위에 붙어 남는 명령 줄(sticky scroll — 굴려도 맨 위에 서는 「PS …> python run.py …」)에 덮이지 않는다.
- // 덮인 줄까지 보인다고 치면 굴림이 그 줄을 맨 윗줄에 세워 명령 줄 밑에 숨기고, 그 줄의 강조가 명령 줄 위에 그려졌다(07덧 xg0403 · 화면 대조 12-16).
- const seen = () => c.serial(() => ctx.p.evaluate(text => {
-  const w = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0); if (!w) return false;
-  const wb = w.getBoundingClientRect(), st = [...w.querySelectorAll('.terminal-sticky-scroll')].map(e => e.getBoundingClientRect()).filter(b => b.height > 0);
-  const top = Math.max(wb.top, ...st.map(b => b.bottom)) - 1;
-  return [...w.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div')].some(d => { const b = d.getBoundingClientRect(); return d.textContent.includes(text) && b.top >= top && b.bottom <= wb.bottom + 1; });
- }, text));
- if (await seen()) return;
- const w = await c.serial(() => ctx.p.evaluate(() => { const b = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0).getBoundingClientRect(); return {x: b.x + b.width * 0.6, y: b.y + b.height / 2}; }));
- await c.move(w.x, w.y); await c.gate();
- for (let n = 0; n < 60; n++) { await c.serial(() => ctx.p.mouse.wheel(0, up ? -120 : 120)); await ctx.sleep(300); if (await seen()) return; }   // 휠 한 번에 세 줄쯤 — 넣기 출력(90줄, 2회차 07 load)의 맨 위 절까지 20번으로는 닿지 않았다(2026-12-16)
- throw Error('터미널을 굴려도 줄이 보이지 않음: ' + text);
+// 터미널 굴리기 — 터미널은 DOM에 보이는 줄만 그린다. 출력이 터미널 높이보다 길어 짚을 줄이 화면 밖일 때, 터미널 위에서 휠(한 번에 세 줄쯤)을 굴려 그 줄을 칸 위쪽에 세운다.
+// 보인다 = 그 줄이 터미널 칸 안에 있고, 위에 붙어 남는 명령 줄(sticky scroll — 굴려도 맨 위에 서는 「PS …> python run.py …」)에 덮이지 않는다.
+// 덮인 줄까지 보인다고 치면 굴림이 그 줄을 맨 윗줄에 세워 명령 줄 밑에 숨기고, 그 줄의 강조가 명령 줄 위에 그려졌다(07덧 xg0403 · 화면 대조 12-16).
+const termView = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => {
+ const w = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0); if (!w) throw Error('보이는 터미널이 없음');
+ const wb = w.getBoundingClientRect(), st = [...w.querySelectorAll('.terminal-sticky-scroll')].map(e => e.getBoundingClientRect()).filter(b => b.height > 0);
+ const top = Math.max(wb.top, ...st.map(b => b.bottom)) - 1, rows = [...w.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => ({t: d.textContent.replace(/\u00a0/g, ' '), b: d.getBoundingClientRect()}));
+ const shown = rows.filter(r => r.b.top >= top && r.b.bottom <= wb.bottom + 1);
+ return {at: text == null ? -1 : shown.findIndex(r => r.t.includes(text)), last: rows.map(r => r.t.trimEnd()).filter(Boolean).at(-1) ?? '', key: rows.map(r => r.t).join('\n'), x: wb.x + wb.width * 0.6, y: wb.y + wb.height / 2};
+}, text));
+// 휠 한 번 — 줄이 바뀌어 그려질 때까지(0.3초 안) 기다려 다음 화면을 돌려준다. 바뀌지 않으면 끝에 닿은 것이다(moved: false)
+const termWheel = async (c, ctx, text, v, down) => {
+ await c.serial(() => ctx.p.mouse.wheel(0, down ? 120 : -120)); await ctx.sleep(110);
+ for (let k = 0; ; k++) { const n = await termView(c, ctx, text); if (n.key !== v.key) return {...n, moved: true}; if (k >= 5) return {...n, moved: false}; await ctx.sleep(40); }
+};
+// 그 줄이 보이게 굴린다. 맨 아래에 있으면 위로 찾고, 이미 위로 굴려 둔 터미널이면 먼저 아래로 찾는다 — 전에는 늘 위로만 찾아, 다음 결과로 내려가려면 「터미널 맨 아래로」를 거쳐야 했고
+//   볼 자리를 지나 맨 아래까지 내려갔다가 다시 올라오는 것이 영상에 찍혔다(2회차 07 · 07덧, 화면 대조 12-17 — 말이 나올 때 엉뚱한 질문의 결과가 보였다).
+export async function termScrollTo(c, ctx, text, prompt) {
+ let v = await termView(c, ctx, text); if (v.at >= 0) return;
+ await c.move(v.x, v.y); await c.gate();
+ const atEnd = () => v.last.endsWith(prompt);
+ for (let n = 0; n < 80 && v.at < 0 && !atEnd() && v.moved !== false; n++) v = await termWheel(c, ctx, text, v, true);
+ if (v.at >= 0) {   // 아래에서 들어온 줄은 칸 맨 아래에 걸린다 — 위쪽에 설 때까지 더 내리고, 지나쳤으면 한 번 되돌린다
+  while (v.at > 2 && !atEnd()) { const n = await termWheel(c, ctx, text, v, true); if (!n.moved) break; if (n.at < 0) { v = await termWheel(c, ctx, text, n, false); break; } v = n; }
+  if (v.at < 0) throw Error('터미널을 내리다 줄을 지나침: ' + text + ' (segs/lab-common.mjs termScrollTo)');
+  return;
+ }
+ v.moved = true; for (let n = 0; n < 80 && v.at < 0 && v.moved; n++) v = await termWheel(c, ctx, text, v, false);   // 넣기 출력(90줄, 2회차 07 load)의 맨 위 절은 20번으로 닿지 않았다(2026-12-16)
+ if (v.at < 0) throw Error('터미널을 굴려도 줄이 보이지 않음: ' + text);
 }
 // 위로 굴린 터미널을 맨 아래(보이는 마지막 줄이 빈 프롬프트)까지 휠로 내린다 — 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다(단계실행 「터미널 맨 아래로」)
 export async function termScrollDown(c, ctx, prompt) {
- const atEnd = () => c.serial(() => ctx.p.evaluate(pr => { const w = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0); const r = [...(w?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [])].map(d => d.textContent.replace(/ /g, ' ').trimEnd()).filter(Boolean); return !!r.length && r.at(-1).endsWith(pr); }, prompt));
- if (await atEnd()) return;
- const w = await c.serial(() => ctx.p.evaluate(() => { const b = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0).getBoundingClientRect(); return {x: b.x + b.width * 0.6, y: b.y + b.height / 2}; }));
- await c.move(w.x, w.y); await c.gate();
- for (let n = 0; n < 30; n++) { await c.serial(() => ctx.p.mouse.wheel(0, 120)); await ctx.sleep(300); if (await atEnd()) return; }
- throw Error('터미널을 굴려도 맨 아래(빈 프롬프트 「' + prompt + '」)로 가지 않음');
+ let v = await termView(c, ctx, null); if (v.last.endsWith(prompt)) return;
+ await c.move(v.x, v.y); await c.gate();
+ for (let n = 0; n < 80 && !v.last.endsWith(prompt); n++) { v = await termWheel(c, ctx, null, v, true); if (!v.moved) break; }
+ if (!v.last.endsWith(prompt)) throw Error('터미널을 굴려도 맨 아래(빈 프롬프트 「' + prompt + '」)로 가지 않음');
 }
 // 터미널에 text가 담긴 줄이 뜰 때까지 기다린다
 export const termWait = (ctx, text, timeout = 15000) => ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div")].some(d => d.textContent.includes(' + JSON.stringify(text) + '))', timeout);
