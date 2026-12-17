@@ -24,7 +24,10 @@
   const cardOf = id => ((W.view || W.base)?.cards || []).find(c => c.id === id);
   const cardName = id => { const c = cardOf(id); return c ? UI.idText(c.name) : '없음'; };
 
-  async function call(path, body) { return postJ(API.agent + '/api/agent/whatif' + path, body || {}); }
+  // 시험 계산은 바꾸는 것이 없는 긴 계산이고 화면이 계산 중 · 지난 시간을 따로 보인다 — 공용 요청 함수의 쓰기 한도(30초) 없이 기다린다
+  // (app.js requestJ: 0 = 제한 없음, 채점 evaluation.js longJ 와 같은 길). 1순위가 바뀌는 값은 이 PC가 한가할 때 5초쯤인데, 영상 굽기로
+  // CPU가 꽉 찬 3회차 녹화(2026-12-17)에서 30초를 넘겨 「응답 시간 초과. 처리 결과를 새로 확인한 뒤 다시 시도하세요」가 떴다
+  async function call(path, body) { return postJ(API.agent + '/api/agent/whatif' + path, body || {}, 'POST', { timeout: 0 }); }
 
   function mount(el) {
     W.el = el;
