@@ -1333,7 +1333,7 @@
      "wait",
      {
       "css": "#decResult p[data-dec-change]",
-      "contains": "1순위가 팬 최대 운전에서 쿨러 핀 세척(으)로 바뀌었습니다"
+      "contains": "1순위가 팬 최대 운전에서 쿨러 핀 세척으로 바뀌었습니다"
      },
      5
     ]
@@ -1500,7 +1500,7 @@
      "wait",
      {
       "css": "#decResult p[data-dec-change]",
-      "contains": "부하 70 %와 야간 핀 세척(으)로 바뀌었습니다"
+      "contains": "부하 70 %와 야간 핀 세척으로 바뀌었습니다"
      },
      15
     ],
@@ -1592,7 +1592,7 @@
      "wait",
      {
       "css": "#decResult p[data-dec-change]",
-      "contains": "팬 최대 운전(으)로 바뀌었습니다"
+      "contains": "팬 최대 운전으로 바뀌었습니다"
      },
      15
     ],
