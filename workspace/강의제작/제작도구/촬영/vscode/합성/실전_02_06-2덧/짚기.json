@@ -17,5 +17,12 @@
   "text": "+7",
   "where": "codex",
   "shape": "circle"
+ },
+ {
+  "cue": "xd0207",
+  "phrase": "그 아래에 8호기가",
+  "text": "HYD-08,HYD-08 유압 파워팩",
+  "where": "editor",
+  "shape": "band"
  }
 ]

@@ -19,10 +19,10 @@
       "version": "v107-practical",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "4d97ee988841c84eaf3d5cb73b22862ff9230b595a181ebe193a6b0f0ced3922",
+      "sha256": "37173eb76e3906b600b5a83e2e5d201a34c772358b0045e44e5ffa4d2fc7a557",
       "guide_steps": [
         "폴더 열고 받은 것 보기",
-        "랩 DB 켜기",
+        "그래프 DB 켜기",
         "매핑 표 채우기",
         "식별자 한 줄 바꿔 넣어 보기",
         "넣고 들어간 것 보기",
@@ -33,7 +33,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "391b5bff3961ac77bf44d875672b3ed6c207a9d04d761a78f9a6e74cc4462411"
+        "sha256": "b25fad2389adeda4cb8cbda3b4467fdcd72f4b2eeb94d778c01b3373f2beb94e"
       }
     },
     {
@@ -44,7 +44,7 @@
       "version": "v107-practical",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "6fe951fe92527d9352c2f0de012f3bda048317743d53295ad9a1b31ea78b22d4",
+      "sha256": "d60c984a2b10f527f3432bd338b081606289996d52d15394e43c1a1c9bf28e6a",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -58,7 +58,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "0ea29c5460af08a9b792268a42b5df69874471c5093d027183c8a8e29619c663"
+        "sha256": "fc212152eac1e33a30e098351c249487166535add33f52abbe18e208a7e46982"
       }
     },
     {
@@ -221,10 +221,10 @@
       "version": "v107-lab",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "11158827cc33593ead77d36bd3080279283c2af09c0b51669c28d8828cdbd4fc",
+      "sha256": "0ef19c5d38011cfc4edbe2981086c0157362b624e0266afb08ecba5d966c89df",
       "guide_steps": [
         "폴더 열고 받은 것 보기",
-        "랩 DB 켜기",
+        "그래프 DB 켜기",
         "매핑 표 채우기",
         "식별자 한 줄 바꿔 넣어 보기",
         "넣고 들어간 것 보기",
@@ -235,7 +235,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "8e9e459cf72c2e79bc66951a0969ff251caef2c71b52c18e71ddc5a97dd06530"
+        "sha256": "0015596b52e722c813873e848ec20c746ccf1cc45b8063d628a2a6d7354df250"
       }
     },
     {
@@ -246,7 +246,7 @@
       "version": "v107-lab",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "6697cb5a7b3d4c9591a8e34d2da9fe2d4a3b1ad022f6c8e219dd188cea85b8a4",
+      "sha256": "380dcddeb04efdc65ce469af9d82a8eaf7b65e82b38087127716758c2a4cea52",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",
@@ -260,7 +260,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "47ec6957eaff7f960cb628c98a73aa9c756e09456613b2a13a0499f6fa132fdd"
+        "sha256": "533e37ba2063a8d926972c40482ff91684906d9f635388917739198f1d9ad853"
       }
     },
     {
