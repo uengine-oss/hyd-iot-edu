@@ -97,6 +97,7 @@ async function drawTrack(tr, browser, part, parts) {
  const p = await browser.newPage({viewport: {width: V.width, height: V.height}, deviceScaleFactor: DSF});
  await (await p.context().newCDPSession(p)).send('Emulation.setDeviceMetricsOverride', {width: V.width, height: V.height, deviceScaleFactor: DSF, mobile: false});
  await p.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:transparent"></body></html>');
+ await p.evaluate(src => { window.__draw = (0, eval)('(' + src + ')'); }, drawInPage.toString());   // 그리기 · 멈추기를 한 차례로 부르려고 페이지에 둔다(아래 op 차례)
  const inner = await p.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
  const seq = [], durs = [], marks = {}, cores = {}, boxes = [], shot = {새로: 0, 보관함: 0};
  let prefix = H(BASE + tr.kind);
@@ -176,13 +177,14 @@ async function drawTrack(tr, browser, part, parts) {
    const o = ops[i], kd = o.kd, drawn = ['pen', 'note', 'image'].includes(kd);
    await flush(o.t);
    const a = o.arg ?? await arg(o.o);
-   const r = await p.evaluate(drawInPage, a);
+   // 그리기와 그 움직임 멈추기를 페이지 안 한 차례로 한다 — 한 차례 안에서는 문서 시계가 가지 않아, 새 움직임은 늘 0ms에서 멈춘다. 둘을 따로 부르면 그 사이 실제 시간이 흘러,
+   // 바쁜 PC에서는 짧은 움직임(강조 지우기 150ms — 끝나며 요소도 걷는다)이 멈추기 전에 끝나 목록에서 사라졌고, 브라우저마다 잡힌 움직임이 달라 찍는 때가 갈렸다(2026-12-17 2회차 굽기).
+   // 앞 op의 것은 「다 그림」에서 끝냈거나, 겹친 강조면 찍을 때마다 제 시각에 둔다. 글꼴 기다림도 멈춘 뒤에 한다.
+   const {r, fresh} = await p.evaluate(({a, still}) => { const r = window.__draw(a); const seen = window.__seen ??= new Set(); const fresh = document.getAnimations().filter(x => !seen.has(x));
+    fresh.forEach(x => { seen.add(x); x.pause(); x.currentTime = 0; if (still) x.finish(); }); (window.__groups ??= []).push(fresh); return {r, fresh: fresh.map(x => x.effect.getComputedTiming().endTime)}; }, {a, still: !!o.still});
    if (r?.error) fail(`${tr.name} ${o.t}ms ${o.label}: ${r.error}`);
    prefix = H(prefix + H(JSON.stringify(a)));   // 이 op까지 부른 차례 — 그림 상태의 지문
    if (i === 0) await p.evaluate(() => document.fonts.ready.then(() => 0));
-   // 이 op가 만든 움직임을 멈추고 시계에 올린다(앞 op의 것은 「다 그림」에서 끝냈거나, 겹친 강조면 찍을 때마다 제 시각에 둔다)
-   const fresh = await p.evaluate(still => { const seen = window.__seen ??= new Set(); const fresh = document.getAnimations().filter(a => !seen.has(a));
-    fresh.forEach(a => { seen.add(a); a.pause(); a.currentTime = 0; if (still) a.finish(); }); (window.__groups ??= []).push(fresh); return fresh.map(a => a.effect.getComputedTiming().endTime); }, !!o.still);
    const g = groups.push({t: o.t, done: !!o.still}) - 1;
    const dur = o.still ? 0 : (r?.dur != null ? Math.max(0, r.dur) : Math.max(0, ...fresh)) + 20;   // drawInPage가 돌려준 「다 그려질 때까지」(강조는 움직임 길이) + 한 프레임 여유
    durs.push(dur);
