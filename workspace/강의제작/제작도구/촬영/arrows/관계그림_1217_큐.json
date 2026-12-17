@@ -2,6 +2,19 @@
  "voice_id": "1PdAOcPlPTz12RwMyFVp",
  "model_id": "eleven_v4",
  "note": "2026-12-17 마지막 정독 판 대본(08_실습_관계그림.md) — 지금 게시본(12-15 판)에 쉼넣기로 끼우려고 사는 큐. 글은 대본 그대로, 차례는 말하는 차례",
+ "read_as": {
+  "CAUSES": "Causes",
+  "INDICATES": "Indicates",
+  "ADDRESSES": "Addresses",
+  "STYLE": "Style",
+  "JSON": "Json",
+  "SOP-COOL-15": "SOP Cool 15",
+  "SOP-COOL-14": "SOP Cool 14",
+  "SOP-COOL-11": "SOP Cool 11",
+  "SOP-FAN-11": "SOP Fan 11",
+  "COOL": "Cool",
+  "FAN": "Fan"
+ },
  "cues": [
   {
    "id": "g001",
