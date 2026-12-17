@@ -49,6 +49,52 @@ def test_도구가_성공하면_ok_봉투다(dmn):
     assert dmn.enveloped(lambda: {'x': 1})() == {'result': 'ok', 'document': {'x': 1}}
 
 
+@pytest.fixture
+def graph_errors(neo4j_graph):
+    """실제 Neo4j 드라이버가 낸 오류 둘: 부른 쪽이 준 질의 시간 한도를 넘김(바쁜 PC에서 막 켠 그래프의 첫 질의가 이랬다) · 질의 문법 결함."""
+    import neo4j
+    from neo4j import unit_of_work
+    from hydcommon import graphdb
+
+    @unit_of_work(timeout=0.05)
+    def slow(tx):       # Neo4j 는 시간 한도를 몇 초 간격으로 검사한다 — 그 간격보다 확실히 긴 질의여야 늘 넘긴다(5천만은 한 번 한도 안에 끝났다)
+        return tx.run('UNWIND range(1, 1000000000) AS x RETURN count(x) AS n').single()
+    with graphdb.connect() as driver, driver.session() as s:
+        with pytest.raises(neo4j.exceptions.ClientError) as late:
+            s.execute_read(slow)
+        with pytest.raises(neo4j.exceptions.CypherSyntaxError) as broken:
+            s.run('MATCH (n RETURN n').consume()
+    assert 'TransactionTimedOut' in late.value.code
+    return late.value, broken.value
+
+
+def test_그래프가_제때_답하지_않으면_도구는_다시_부를_수_있다고_답하고_원문은_학생_글에_싣지_않는다(dmn, graph_errors):
+    """2026-12-17 3회차 포털 녹화: 막 켠 그래프의 첫 질의가 5초 한도를 넘긴 한 번이 「ClientError: {neo4j_code: …}」 UNKNOWN 으로 나가, 재생
+    워커가 다시 불러 볼 새 없이 「AI 판단 등록 실패」로 굳었다. 그래프가 늦은 것은 아무것도 등록되지 않은 곧 풀릴 일(UNAVAILABLE)이고,
+    질의 결함은 그대로 UNKNOWN 이다(「잠시 뒤 다시」로 가리지 않는다)."""
+    late, broken = graph_errors
+    out = dmn.enveloped(raises(late))()
+    assert out == {'result': 'error', 'error_kind': 'UNAVAILABLE', 'message': '지식 그래프(Neo4j)가 제때 답하지 않았습니다'}
+    assert dmn.enveloped(raises(broken))()['error_kind'] == 'UNKNOWN'
+
+
+def test_판단_계산_중_그래프가_늦으면_아무것도_등록하지_않고_다시_부를_수_있는_실패로_남긴다(dmn, graph_errors):
+    """판단 엔진이 계산 도중(지식 묶음 읽기) 그래프의 시간 한도 넘김을 만나면 — 그래프 읽기는 모두 제출 앞이다 — 판단 기록이
+    SOURCE_UNAVAILABLE · retryable 이 되어 쓰기 도구가 UNAVAILABLE 로 답한다. 그래프는 실제 드라이버가 낸 오류를 돌려주는 자리만 바꿨다."""
+    decide = importlib.import_module('agentsvc.decide')
+    late, _ = graph_errors
+
+    class LateGraph:
+        def dmn(self):
+            raise late
+    rec = decide.decide(LateGraph(), decide.DecisionRegistry(), None, 'HYD-01', 'COOLER_DEGRADATION', {'id': 'cause:cooler-fouling'})
+    assert (rec['status'], rec['error_code'], rec['retryable']) == ('FAILED', 'SOURCE_UNAVAILABLE', True)
+    assert rec['error'] == '지식 그래프(Neo4j)가 제때 답하지 않았습니다' and 'submit' not in [s['name'] for s in rec['steps']]
+    with pytest.raises(dmn.NotRegistered) as err:
+        dmn.registered(rec, '조치 카드 판단')
+    assert err.value.kind == 'UNAVAILABLE'
+
+
 @pytest.mark.parametrize('rec, kind, phrase', [
     ({'status': 'FAILED', 'error_code': 'SUBMIT_REFUSED', 'submit_status': 409, 'error': '처리 범위가 다릅니다'}, 'INVALID', '처리 범위가 다릅니다'),
     ({'status': 'FAILED', 'error_code': 'SUBMIT_REFUSED', 'submit_status': 503, 'error': '잠시 뒤'}, 'UNKNOWN', '잠시 뒤'),

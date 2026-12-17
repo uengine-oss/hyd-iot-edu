@@ -97,7 +97,7 @@ def test_그래프에_닿지_못한_오류만_까닭을_내고_질의_결함은_
 
     @unit_of_work(timeout=0.05)
     def slow(tx):
-        return tx.run('UNWIND range(1, 50000000) AS x RETURN count(x) AS n').single()
+        return tx.run('UNWIND range(1, 1000000000) AS x RETURN count(x) AS n').single()   # 한도 검사 간격(몇 초)보다 확실히 길게 — 5천만은 한 번 한도 안에 끝났다
     with graphdb.connect() as driver, driver.session() as s:
         with pytest.raises(neo4j.exceptions.ClientError) as timed_out:
             s.execute_read(slow)
@@ -105,8 +105,10 @@ def test_그래프에_닿지_못한_오류만_까닭을_내고_질의_결함은_
             s.run('MATCH (n RETURN n').consume()
     assert 'TransactionTimedOut' in timed_out.value.code
     assert '제때 답하지 않아' in graphdb.unreachable_reason(timed_out.value)
-    assert graphdb.unreachable_reason(syntax.value) is None
+    assert graphdb.unreached_fact(timed_out.value) == '지식 그래프(Neo4j)가 제때 답하지 않았습니다'   # 도구 봉투 · 판단 기록의 사실 한 줄
+    assert graphdb.unreachable_reason(syntax.value) is None and graphdb.unreached_fact(syntax.value) is None
     monkeypatch.setenv('NEO4J_URI', 'bolt://127.0.0.1:1')          # 아무도 듣지 않는 포트
     with graphdb.connect(connection_timeout=2) as driver, pytest.raises(neo4j.exceptions.ServiceUnavailable) as gone:
         driver.verify_connectivity()
     assert '연결하지 못해' in graphdb.unreachable_reason(gone.value)
+    assert graphdb.unreached_fact(gone.value) == '지식 그래프(Neo4j)에 연결하지 못했습니다'
