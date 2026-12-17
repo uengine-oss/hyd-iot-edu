@@ -40,8 +40,28 @@ if [ "$(uname -s)" = Darwin ] && ! docker info >/dev/null 2>&1; then
   for i in $(seq 1 36); do docker info >/dev/null 2>&1 && break; sleep 5; done
 fi
 if ! docker info >/dev/null 2>&1 && [ -n "${DD_EXE:-}" ] && [ -f "$DD_EXE" ]; then   # Windows(Git Bash): 꺼져 있으면 켜고 엔진이 뜰 때까지 기다린다
-  echo "Docker Desktop을 켭니다. 엔진이 준비될 때까지 최대 3분 기다립니다. 처음 켜는 PC는 Docker Desktop 창에 약관 동의가 뜹니다 — 작업 표시줄의 Docker 아이콘을 눌러 창을 열고 동의해야 엔진이 켜집니다."
-  HYD_DOCKER_DESKTOP_EXE="$(cygpath -w "$DD_EXE")" powershell.exe -NoProfile -Command 'Start-Process -WindowStyle Hidden -FilePath $env:HYD_DOCKER_DESKTOP_EXE' >/dev/null 2>&1
+  # 약관 동의는 Windows 계정마다 이 파일에 적힌다. 동의 전에는 엔진이 켜지지 않으므로, 동의를 기다리는 시간은 엔진을 기다리는 3분에 넣지 않는다
+  docker_terms_accepted() { grep -qE '"LicenseTermsVersion"[[:space:]]*:[[:space:]]*[1-9]' "$(cygpath -u "$APPDATA")/Docker/settings-store.json" 2>/dev/null; }
+  docker_desktop_running() { tasklist.exe //FI 'IMAGENAME eq Docker Desktop.exe' 2>/dev/null | grep -qi 'Docker Desktop.exe'; }
+  open_docker_desktop() {
+    HYD_STYLE=$1 HYD_DOCKER_DESKTOP_EXE="$(cygpath -w "$DD_EXE")" powershell.exe -NoProfile -Command 'Start-Process -WindowStyle $env:HYD_STYLE -FilePath $env:HYD_DOCKER_DESKTOP_EXE' >/dev/null 2>&1 ||
+      die "Docker Desktop을 켜지 못했습니다. 시작 메뉴에서 Docker Desktop을 직접 열어 'Engine running'이 된 뒤 다시 실행하세요."
+  }
+  if docker_terms_accepted; then
+    open_docker_desktop Hidden
+  else
+    open_docker_desktop Normal
+    printf '\n★ Docker Desktop 창에서 약관을 확인하고 「Accept」를 눌러 주세요. 누르면 나머지는 저절로 이어집니다(누를 때까지 기다립니다).\n  창이 안 보이면 작업 표시줄의 Docker 아이콘을 누르세요.\n\n'
+    seen=''
+    for (( i = 1; ; i++ )); do
+      if docker_terms_accepted || docker info >/dev/null 2>&1; then break; fi
+      if docker_desktop_running; then seen=1
+      elif [ -n "$seen" ]; then die "약관에 동의하기 전에 Docker Desktop이 닫혔습니다. $START_ENTRY 을 다시 실행하고 Docker Desktop 창에서 「Accept」를 누르세요."
+      elif [ "$i" -gt 12 ]; then die "Docker Desktop이 켜지지 않습니다. $INSTALL_ENTRY 을 다시 실행해 결과 표의 Docker Desktop · WSL 줄을 확인하세요."; fi
+      sleep 5
+    done
+  fi
+  echo "Docker 엔진이 준비될 때까지 최대 3분 기다립니다."
   for i in $(seq 1 36); do docker info >/dev/null 2>&1 && break; sleep 5; done
 fi
 command -v docker >/dev/null 2>&1 || die "docker 명령이 없습니다. $INSTALL_ENTRY 으로 Docker Desktop 설치를 확인하세요."

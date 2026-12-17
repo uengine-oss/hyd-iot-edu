@@ -5,10 +5,15 @@
 # 설치는 winget(Windows 기본 설치 도구)으로 한다.
 # 기준과 같거나 높으면 유지, 낮거나 없으면 설치/업데이트 후 버전을 재확인한다.
 # 버전을 확인할 수 없으면 실패로 표시한다. 끝에 결과와 재시작 필요 여부를 보인다.
+# -Unattended: 한번에.bat(scripts\setup_all.ps1)이 부른다 — 다 되면 묻지 않고 닫고, 결과 표를 -ResultFile에 남기며, 다시 로그인이 필요할 때도 3010을 돌려준다
+#   (재시작 한 번이 다시 로그인을 겸한다). 손이 필요한 실패에서는 똑같이 멈춰 표를 보인다.
+# -PracticeFolder: 이 폴더가 git으로 받은 실습 폴더가 아닐 때(ZIP) 실습 폴더를 받을 자리.
+param([switch]$Unattended, [string]$ResultFile, [string]$PracticeFolder)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 . (Join-Path $PSScriptRoot 'install_version_policy.ps1')
 . (Join-Path $PSScriptRoot 'install_windows_winget.ps1')
+. (Join-Path $PSScriptRoot 'setup_all_steps.ps1')
 $Versions = Get-InstallVersions
 
 function Say($text, $color = 'Gray') { Write-Host $text -ForegroundColor $color }
@@ -166,8 +171,15 @@ if (-not $v) { $v = Installed-App 'Git version *' }
 return $v
 }
 
-# 저장소 폴더: 복제된 PC의 다른 계정도 쓰게 한다. 사용자 폴더(C:\Users\…) 안이면 개인 PC로 보고 그대로 둔다(여러 계정이 쓸 PC면 공용 폴더에 받으라는 안내만 — 실패가 아니다).
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if ($PracticeFolder) {
+    try {
+        Record '실습 폴더' '준비함' (Initialize-PracticeFolder $repo $PracticeFolder)
+        $repo = $PracticeFolder
+    } catch { Record '실습 폴더' '실패' $_.Exception.Message }
+}
+
+# 저장소 폴더: 복제된 PC의 다른 계정도 쓰게 한다. 사용자 폴더(C:\Users\…) 안이면 개인 PC로 보고 그대로 둔다(여러 계정이 쓸 PC면 공용 폴더에 받으라는 안내만 — 실패가 아니다).
 $usersRoot = Join-Path $env:SystemDrive 'Users'
 if ($repo.StartsWith($usersRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
     Record '저장소 위치' '개인 폴더' "$repo — 이 계정만 씁니다. 여러 계정이 함께 쓸(복제할) PC라면 C:\hyd-iot-edu 같은 공용 폴더에 받으세요"
@@ -191,12 +203,22 @@ $ramGb = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemor
 if ($ramGb -lt 8) { Record 'PC 메모리' '부족할 수 있음' "$ramGb GB — 8 GB 이상을 권장합니다" } else { Record 'PC 메모리' '충분' "$ramGb GB" }
 
 Say "`n== 결과" 'White'
-$results | Format-Table -AutoSize -Wrap | Out-String -Width 160 | Write-Host
+$table = $results | Format-Table -AutoSize -Wrap | Out-String -Width 160
+Write-Host $table
+if ($ResultFile) { [IO.File]::WriteAllText($ResultFile, $table, (New-Object Text.UTF8Encoding $false)) }
 $failed = @($results | Where-Object { $_.결과 -in @('실패', '꺼짐') })
-if ($failed.Count) { Say "손이 필요한 항목이 $($failed.Count)개 있습니다(실패 · 꺼짐). 위 비고대로 한 뒤 설치.bat을 다시 실행하세요." 'Red' }
-if ($restart) { Say "PC를 다시 시작하세요(WSL · Windows 기능 또는 설치 프로그램이 요구합니다). 다시 시작한 뒤 Docker Desktop을 한 번 열어 약관에 동의하고, 그다음 시작.bat을 더블클릭합니다." 'Yellow' }
-elseif ($relogin) { Say "로그아웃한 뒤 다시 로그인하세요(Docker 사용 권한이 그때 적용됩니다 — PC 재시작은 필요 없습니다). 그다음 Docker Desktop을 한 번 열어 약관에 동의하고 시작.bat을 더블클릭합니다." 'Yellow' }
-elseif (-not $failed.Count) { Say "설치 대상 확인이 끝났습니다. Docker Linux 엔진 실행과 실습용 접속 설정을 확인한 뒤 시작.bat을 실행하세요." 'Green' }
+$next = '시작.bat을 더블클릭하세요. Docker Desktop은 시작.bat이 켭니다(약관 창이 뜨면 「Accept」를 누르세요).'
+if ($failed.Count) {
+    $next = if ($Unattended) { '한번에.bat을 다시 실행하세요.' } else { '설치.bat을 다시 실행하세요.' }
+    Say "손이 필요한 항목이 $($failed.Count)개 있습니다(실패 · 꺼짐). 위 비고대로 한 뒤 $next" 'Red'
+}
+if ($Unattended -and -not $failed.Count) {
+    if ($restart -or $relogin) { exit 3010 }
+    exit 0
+}
+if ($restart) { Say "PC를 다시 시작하세요(WSL · Windows 기능 또는 설치 프로그램이 요구합니다). 다시 시작한 뒤 $next" 'Yellow' }
+elseif ($relogin) { Say "로그아웃한 뒤 다시 로그인하세요(Docker 사용 권한이 그때 적용됩니다 — PC 재시작은 필요 없습니다). 그다음 $next" 'Yellow' }
+elseif (-not $failed.Count) { Say "설치 확인이 끝났습니다. $next" 'Green' }
 Read-Host '창을 닫으려면 Enter'
 if ($failed.Count) { exit 1 }
 if ($restart) { exit 3010 }

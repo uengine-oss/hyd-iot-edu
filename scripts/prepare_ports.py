@@ -243,11 +243,11 @@ def choose_names(root, record, base, inventory, *, saved, pinned=False, exists=o
         live = [r for r in others if exists(r)]
         mine.update(norm(r) for r in others if not exists(r))      # 없어진 폴더가 만든 컨테이너 = 옮겨 온 이 폴더의 것
         if live and (claimed or (pinned and kind == 'compose')):
-            raise PrepareError(f'다른 폴더({live[0]})가 이 폴더의 수업 시스템 이름({name})을 쓰고 있어 실습 기록을 지키려고 멈췄습니다. '
+            raise PrepareError(f'다른 폴더({live[0]})가 이 폴더의 HYD 포털이 쓰는 이름({name})을 쓰고 있어 실습 기록을 지키려고 멈췄습니다. '
                                f'두 폴더 중 하나만 쓰세요 — 이 폴더를 쓰려면 그 폴더를 지운 뒤(실습 기록은 남습니다) 다시 시작하세요.')
         if live:
             names.append(_unique(name, here, inventory[kind], limit))
-            notes.append(f'이 PC에는 다른 폴더({live[0]})의 수업 시스템이 있습니다. 그 실습 기록은 그 폴더의 시작 파일로 이어지고(새 판은 그 폴더에서 git pull), '
+            notes.append(f'이 PC에는 다른 폴더({live[0]})의 HYD 포털이 있습니다. 그 실습 기록은 그 폴더의 시작 파일로 이어지고(새 판은 그 폴더에서 git pull), '
                          f'이 폴더는 빈 시스템으로 따로 시작합니다.')
         elif not owner['roots'] and owner['volumes'] and not ours:
             names.append(_unique(name, here, inventory[kind], limit))
