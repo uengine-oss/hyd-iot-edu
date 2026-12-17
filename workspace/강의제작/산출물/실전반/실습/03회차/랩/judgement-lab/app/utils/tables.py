@@ -46,6 +46,7 @@ POLICIES = {'unique': 'Unique', 'priority': 'Priority', 'collect': 'Collect'}
 ANY = ('-', '—', '상관없음', '아무거나')       # 결정표에서 「이 입력은 무엇이든 상관없다」
 VALUES = re.compile(r'\s*(?:,|\||또는|\sor\s)\s*')    # 한 칸에 적은 여러 값(그 가운데 하나)
 SOP_ID = re.compile(r'SOP-[A-Z]+-\d+')
+NAMED_SOP = re.compile(r'(SOP-[A-Z]+-\d+) [^,;|&"\'「」“”‘’]+')      # 「SOP-COOL-11 팬 최대 운전」 — 쉼표나 ; 앞까지가 이름
 CONDITION = re.compile(r'^\s*(\S+?)\s*(!=|<=|>=|=|<|>)\s*(.+?)\s*$')
 JOINS = re.compile(r'\s*(?:;|&&|&|\s그리고\s|\sand\s|\sAND\s)\s*')     # 조건 여럿을 잇는 말
 SAME_OPS = [('==', '='), ('≠', '!='), ('≥', '>='), ('≤', '<=')]       # 같은 뜻의 다른 연산자 글자
@@ -196,7 +197,7 @@ def parse_condition(text):
             canon.append(f'{name} {op} {number(value):g}')
     if not canon and not problems:
         problems.append('조건이 비어 있습니다 — 어느 입력이든 상관없는 규칙이면 「입력 = -」로 적습니다')
-    plain = re.sub(r'\s+', ' ', str(text)).strip()
+    plain = NAMED_SOP.sub(r'\1', re.sub(r'\s+', ' ', str(text)).strip())      # SOP 번호 뒤에 이름을 함께 적은 것은 정해 둔 꼴이라 다르게 읽은 것으로 알리지 않는다
     read_as = '; '.join(canon)
     return tests, problems, ('' if problems or read_as.replace(' ', '') == plain.replace(' ', '') else read_as)
 

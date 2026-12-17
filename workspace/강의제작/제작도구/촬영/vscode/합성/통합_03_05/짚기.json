@@ -1,0 +1,65 @@
+[
+ {
+  "cue": "ca0307",
+  "phrase": "이름부터 작업 전제",
+  "text": "SOP-COOL-11의 지정하신 항목을",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ca0307",
+  "phrase": "다만 완화라고",
+  "text": "완화는 매뉴얼의 HM-8.5",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ca0505",
+  "phrase": "쿨러 핀 세척의 안전 조건이",
+  "text": "SOP-COOL-14 안전 조건: 첫 수행 단계의",
+  "where": "codex",
+  "tag": "li"
+ },
+ {
+  "cue": "ca0505",
+  "phrase": "캐비닛 환기 보강의 구성",
+  "text": "SOP-COOL-15 구성 요소: 데이터의",
+  "where": "codex",
+  "tag": "li"
+ },
+ {
+  "cue": "ca0505",
+  "phrase": "그 아래에는 없애는",
+  "text": "SOP-COOL-15 없애는 원인: 매뉴얼의",
+  "where": "codex",
+  "tag": "li"
+ },
+ {
+  "cue": "ca0707",
+  "phrase": "결정 하나에 규칙",
+  "text": "와 세 규칙을 각각",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ca0707",
+  "phrase": "두 번째 규칙에서는",
+  "text": "두 운전 모드 조건은 한 칸에",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ca0905",
+  "phrase": "팬을 24시간 넘게",
+  "text": "결정을 decisions.csv에, 규칙을",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ca0905",
+  "phrase": "그 아래 딱 24시간일",
+  "text": "정확히 24시간일 때는",
+  "where": "codex",
+  "tag": "p"
+ }
+]

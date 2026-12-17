@@ -1,0 +1,37 @@
+[
+ {
+  "cue": "cj0206",
+  "phrase": "결정마다 맞는 규칙을",
+  "text": "함수에서 조건 비교와",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "cj0206",
+  "phrase": "그런데 거기서 나온",
+  "text": "여러 결정의 결과를",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "cj0212",
+  "phrase": "결정마다 나온 답을",
+  "text": "맞은 제외 규칙이 있으면",
+  "where": "codex",
+  "tag": "li"
+ },
+ {
+  "cue": "cj0212",
+  "phrase": "값이 없어서 판정할",
+  "text": "규칙을 확인하는 데 필요한",
+  "where": "codex",
+  "tag": "li"
+ },
+ {
+  "cue": "cj0212",
+  "phrase": "아직 실행해 보지는",
+  "text": "함수만 수정했고",
+  "where": "codex",
+  "tag": "p"
+ }
+]

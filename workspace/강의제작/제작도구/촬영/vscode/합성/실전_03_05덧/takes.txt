@@ -1,0 +1,13 @@
+# 1장
+k6-xa-01a
+k6-xa-01b
+k6-xa-01c
+k6-xa-01d
+k6-xa-01e
+k6-xa-01f
+k6-xa-01g
+# 2장
+k6-xa-02a
+k6-xa-02b
+k6-xa-02c
+k6-xa-02d

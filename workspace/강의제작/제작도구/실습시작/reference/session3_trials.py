@@ -393,6 +393,13 @@ def lab05(out):
     assert '넣을 수 없는 줄이 2곳' in commas and commas.count('큰따옴표로 감싸야 한 칸으로 읽힙니다') == 2, ('05_2 쉼표', commas[:2000])
     assert 'rules.csv:' in commas and 'expected_cases.csv:' in commas, ('05_2 쉼표 — 두 파일의 자리', commas[:2000])
     put(f / 'app/features/expected_cases.csv', cases)
+    # 조치 번호에 이름을 함께 적은 조건(2026-12-17 녹화에서 Codex가 이렇게 적었다) — 머리 줄이 받는 꼴이라 알림 없이 읽는다
+    named = rules.replace('조치 = SOP-COOL-11, SOP-COOL-12;', '조치 = SOP-COOL-11 팬 최대 운전, SOP-COOL-12 팬 최대 운전과 부하 80 %;')
+    assert named != rules, '이름을 함께 적을 자리를 찾지 못함'
+    put(f / 'app/features/rules.csv', named)
+    both = run(f, out=out, label='05_2_번호와이름')
+    assert '알아 둘 것' not in both and '넣을 수 없는 줄' not in both, ('05_2 번호와 이름', both[:1500])
+    assert table_of(f, '불리한 점은 없나')[1][0][1:3] == ['SOP-COOL-11 / 팬 최대 운전 / SOP-COOL-12 / 팬 최대 운전과 부하 80 %', '> 24'], ('05_2 번호와 이름 — 결정표', table_of(f, '불리한 점은 없나'))
     # 줄 끝에 쉼표를 하나 더 찍은 줄(가이드 부탁 v15에서 Codex가 「매뉴얼에 없음 — …,,」로 적었다) — 빈 칸이라 그냥 빼고, 근거 문장에 쉼표가 들어가지도 알림이 뜨지도 않는다
     put(f / 'app/features/rules.csv', rules)
     put(f / 'app/features/sop_table.csv', sop + 'SOP-COOL-12,금지_사항,,매뉴얼에 없음 — 금지 사항이 적혀 있지 않아서,,\n')
