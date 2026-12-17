@@ -354,8 +354,9 @@ def overlay(ffmpeg, src, f0, f1, marks, font, tmp, k, lead=0):
             body += f"file '{png.as_posix()}'\nduration {c / FPS:.5f}\n"
             lastpng = png
         lst = tmp / f"list{k:03d}.txt"; lst.write_text(body + f"file '{lastpng.as_posix()}'\n", encoding="utf-8")
+        # 색 형식은 fps보다 먼저 바꾼다 — 뒤에 두면 한 그림을 되풀이한 프레임마다 따로 바꿔, 오래 머무는 표시에서 메모리를 12GB까지 잡는다(앞에 두면 354MB, 나온 프레임은 같다)
         cmd = [ffmpeg, "-v", "error", "-y", "-i", str(src), "-f", "concat", "-safe", "0", "-i", str(lst), "-filter_complex",
-               f"[0:v]{base}[b];[1:v]fps={FPS},format=rgba[o];[b][o]overlay=eof_action=pass,format=yuv420p[v]", "-map", "[v]"]
+               f"[0:v]{base}[b];[1:v]format=yuva420p,fps={FPS}[o];[b][o]overlay=eof_action=pass,format=yuv420p[v]", "-map", "[v]"]
     else:
         cmd = [ffmpeg, "-v", "error", "-y", "-i", str(src), "-vf", f"{base},format=yuv420p"]
     part = tmp / f"p{k:03d}.mp4"
