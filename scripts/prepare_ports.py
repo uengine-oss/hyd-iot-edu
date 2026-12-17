@@ -67,7 +67,10 @@ DB_FIELDS = {
     ('analytics', 'vector_port'): (54328, 'SUPABASE_ANALYTICS_VECTOR_PORT'),
 }
 SECTION_ALIAS = {'inbucket': 'local_smtp'}
-SUPABASE_ENV_HEAD = '# 시작(scripts/prepare_ports.py)이 만드는 이 PC의 업무 DB 이름 · 포트 — Supabase CLI가 읽는다. 손으로 고치지 않는다(git에 올라가지 않는다).'
+# it/supabase/.env 를 시작이 만들었다는 표식은 첫 줄의 이 앞머리뿐이다. 뒤의 설명 글은 고쳐도 되지만 앞머리는 바꾸지 않는다 —
+# 설명 글째 견주던 때 12-11 띄어쓰기 정리(「CLI 가」 → 「CLI가」)가 표식을 바꿔, 그 전에 시작한 PC가 제가 만든 이 파일을 남의 파일로 보고 시작을 멈췄다
+SUPABASE_ENV_MARK = '# 시작(scripts/prepare_ports.py)이 만드는 '
+SUPABASE_ENV_HEAD = SUPABASE_ENV_MARK + '이 PC의 업무 DB 이름 · 포트 — Supabase CLI가 읽는다. 손으로 고치지 않는다(git에 올라가지 않는다).'
 # 이 PC 안에서만 쓰는 확인 값 — process 만 업무 쓰기 · 메일 도구를 부르게(enterprise-sim · effects-mcp), 승인 장부 지문(cmd-gateway)
 PC_SECRETS = ('PROCESS_CALLER_TOKEN', 'CMD_FINGERPRINT_KEY')
 # compose.yaml 에서 뺀 볼륨 → 뺀 날 · 까닭. 그 데이터는 지금 판의 어느 코드도 읽지 않는다
@@ -424,7 +427,7 @@ def prepare(root: Path, *, inventory=None, container_ports=None, probe=available
         if not values.get(key, '').strip():
             updates[key] = secrets.token_urlsafe(32)
     supa_path = root / SUPABASE_ENV
-    if supa_path.exists() and not supa_path.read_text(encoding='utf-8').startswith(SUPABASE_ENV_HEAD):
+    if supa_path.exists() and not supa_path.read_text(encoding='utf-8').startswith(SUPABASE_ENV_MARK):
         raise PrepareError(f'{SUPABASE_ENV.as_posix()} 가 시작이 만든 파일이 아닙니다. 그 안의 값을 다른 곳에 옮긴 뒤 파일을 지우고 다시 시작하세요.')
 
     stale = stale_keys(values, compose_text)          # 시작이 쓰는 키는 모두 compose 가 읽는 키다(겹치면 hyd_env 가 멈춘다)
