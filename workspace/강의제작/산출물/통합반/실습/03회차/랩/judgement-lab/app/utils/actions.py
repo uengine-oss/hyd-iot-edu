@@ -18,6 +18,11 @@ from app.utils import money as M
 
 TITLE = '조치 판정하고 비교하기'     # 영상 · 가이드 이름과 같다(3-7)
 MEASURE_COLS = ['성과', 'BSC_관점', '계산', '환산값', '까닭']
+# 판단할 때 쓰는 값 — 다른 경보 폴더(--alarm)를 받아도 무엇이 모자란지 알리고 멈추려고 입구에서 한 번에 본다(case_of · business_of)
+CASE_KEYS = ['설비코드', '경보', '고장_유형', '진단된_원인', '운전_모드', '팬100_연속_시간', '지금_설정', '유온', '유온_변화', '주변_온도', '쿨러_상태',
+             '야간_정비까지_시간', '경보_기준_유온']
+SETTING_KEYS = ['팬_속도', '펌프_부하']
+BUSINESS_KEYS = ['시간당_생산량', '핀_세척_정지_시간', '핀_세척_작업비']
 
 
 def block(kind, **values):
@@ -29,8 +34,31 @@ def stopped(text, stop):
 
 
 def case_of(folder=None):
-    """경보 상황 — folder는 경보 상황과 업무 값이 든 폴더(없으면 data/)."""
-    return json.loads(((folder or T.DATA) / 'alarm_case.json').read_text(encoding='utf-8-sig'))
+    """경보 상황 — folder는 경보 상황과 업무 값이 든 폴더(없으면 data/). 읽을 수 없거나 판단할 때 쓰는 값이 없으면 그 자리를 들고 멈춘다.
+    모르는 값은 null로 적는다 — 팬100_연속_시간만 모를 수 있고(판단 기능에 모름으로 넘긴다), 나머지는 예상 유온과 견주기에 꼭 쓴다."""
+    path = (folder or T.DATA) / 'alarm_case.json'
+    try:
+        case = json.loads(path.read_text(encoding='utf-8-sig'))
+    except json.JSONDecodeError as e:
+        raise T.Stop(f'{T.short(path)}:{e.lineno} JSON으로 읽지 못했습니다 — 그 줄이나 바로 윗줄에 쉼표 · 따옴표 · 괄호가 빠졌는지 봅니다') from None
+    lost = [k for k in CASE_KEYS if k not in case or (case[k] is None and k != '팬100_연속_시간')]
+    lost += [f'지금_설정의 {k}' for k in SETTING_KEYS if '지금_설정' not in lost and case['지금_설정'].get(k) is None]
+    if lost:
+        raise T.Stop(f'{T.short(path)}에 판단할 때 쓰는 값이 없습니다 — {", ".join(lost)}')
+    return case
+
+
+def business_of(folder=None):
+    """업무 값 {항목: 값} — 성과를 셀 때 쓰는 항목이 없거나 수가 아니면 그 자리를 들고 멈춘다."""
+    path = (folder or T.DATA) / 'business_values.csv'
+    rows, bad = T.unreadable(T.read(path, ['항목', '값', '단위', '출처']), T.short(path))
+    bad += [(f'{T.short(path)}:{line}', f'{r["항목"]}의 값 「{r["값"]}」{T.josa(r["값"], "이가")} 수가 아닙니다') for line, r in rows if T.number(r['값']) is None]
+    if bad:
+        raise T.Stop(' / '.join(f'{at} {why}' for at, why in bad))
+    lost = [k for k in BUSINESS_KEYS if k not in {r['항목'] for _, r in rows}]
+    if lost:
+        raise T.Stop(f'{T.short(path)}에 성과를 셀 때 쓰는 항목이 없습니다 — {", ".join(lost)}')
+    return {r['항목']: T.number(r['값']) for _, r in rows}
 
 
 def criteria():
@@ -157,6 +185,12 @@ def rules_cell(result, rules, sources=True):
             'reason': reason if reason and (not said or result['판정'] == '판정할 수 없음') else ''}
 
 
+def unset_said(sop, cards):
+    """조치별 설정 표에 줄이 없는 조치 — 무엇을 어디에 채우면 되는지."""
+    return (f'{sop} {cards[sop].get("이름", "")}의 줄이 {T.short(FC.SETTINGS)}에 없습니다 — 그 조치 때 팬 속도와 펌프 부하를 얼마로 두고 설비를 세우는지 매뉴얼에서 찾아 '
+            '한 줄 더하면 예상 유온과 잃는 돈을 계산합니다.')
+
+
 def verdict_text(result):
     return result['판정'] + (f' {result["감점액"]:,.0f}원' if result['판정'] == '감점' else '')
 
@@ -198,6 +232,7 @@ def show(overrides=None, folder=None):
     blocks.append(block('heading', text='후보마다 판정'))
     blocks.append(block('table', columns=['조치', '후보로 고른 까닭', '예상 유온', '판정', '맞은 규칙 — 근거 문장'], rows=rows,
                         note=['예상 유온은 그 조치의 설정을 그대로 두면 닿는 평형 유온입니다(설비 모델의 계산).']
+                             + [f'예상 유온이 모름인 조치: {unset_said(sop, cards)}' for sop, _ in picked if sop not in forecast]
                              + ([f'후보에서 뺀 SOP: {left_out}'] if left_out else [])))
     blocks += compare(case, cards, results, forecast, overrides or {}, folder)
     return blocks
@@ -230,19 +265,18 @@ def won_value(text, values):
 def compare(case, cards, results, forecast, overrides, folder=None):
     """남은 후보(허용 · 감점)를 compare_measures.csv의 성과로 견준다. 표가 비어 있으면 아무것도 보이지 않는다(--set을 주었으면 쓸 곳이 없다고 알린다)."""
     path = T.FEATURES / 'compare_measures.csv'
-    rows = T.read(path, MEASURE_COLS, numbers=('환산값',))
+    rows = T.read(path, MEASURE_COLS)
     if not rows:
         if overrides:
             return [block('heading', text='남은 후보를 원으로 견주기'),
                     block('problems', title='견줄 성과 표에서 셀 수 없는 줄',
                           items=[(T.short(path), '견줄 성과 표가 비어 있어 --set으로 준 값을 쓸 곳이 없습니다 — 견줄 성과를 먼저 적습니다')])]
         return []
-    values = M.business(folder)
+    values = business_of(folder)
     rows, problems = T.unreadable(rows, T.short(path))      # 칸 수가 맞지 않아 읽지 못한 줄 — 짐작한 값으로 견주지 않는다
     notes, money, other, counted = [], [], [], {}
     for line, r in rows:
         at = f'{T.short(path)}:{line}'
-        notes += [(at, said) for said in r['_꼴']]      # 따옴표 없이 쉼표를 적어 칸을 이어 읽은 줄 — 어떻게 읽었는지 보인다(조용히 넘기면 환산값이 틀린 채 순위가 선다)
         if r['계산'] not in M.CALCS:
             problems.append((at, f'계산 「{r["계산"]}」{T.josa(r["계산"], "을를")} 모릅니다 — 이 코드가 할 줄 아는 계산: {", ".join(M.CALCS)}'))
             continue
@@ -274,6 +308,16 @@ def compare(case, cards, results, forecast, overrides, folder=None):
     if not left:
         return out + [block('lead', tone='warn', text='남은 후보가 없어요 — 후보가 모두 제외되었거나 판정할 수 없습니다')]
     settings = FC.settings()
+    unset = [sop for sop in left if sop not in settings]
+    if unset:      # 설정을 모르면 예상 유온도 못 만든 개수도 계산할 수 없다 — 그 후보를 빼고 견주면 순위가 틀린 채 선다
+        return out + [block('lead', tone='stop', text=f'설정을 모르는 조치가 {len(unset)}개 있어 견주지 않았어요', sub='아래 자리를 채운 뒤 다시 실행합니다'),
+                      block('problems', title='조치별 설정 표에 없는 조치',
+                            items=[(T.short(FC.SETTINGS), f'{unset_said(sop, cards)} 아직 정해지지 않은 조치면 SOP에서 빼고 견줍니다.') for sop in unset])]
+    if any(r['계산'] == '인터록_여유' for r in money + other):
+        try:
+            M.interlock(case['설비코드'])
+        except ValueError as why:
+            raise T.Stop(str(why)) from None
     detail, items = [], []
     for sop in left:
         parts = []
@@ -289,7 +333,7 @@ def compare(case, cards, results, forecast, overrides, folder=None):
             detail.append([sop, '감점(판단 규칙)', '', '', f'{penalty:,.0f}원'])
         flags = [f'{r["성과"]} {amount_text(M.amount(r["계산"], sop, case, settings, values, forecast), r["계산"])}' for r in other]
         warnings = []
-        if forecast.get(sop, 0) >= case['경보_기준_유온']:      # 그 경보의 기준값(경보 상황 자료) — 조치 뒤에도 그 위면 경보가 풀리지 않는다(매뉴얼 8.6)
+        if forecast[sop] >= case['경보_기준_유온']:      # 그 경보의 기준값(경보 상황 자료) — 조치 뒤에도 그 위면 경보가 풀리지 않는다(매뉴얼 8.6)
             warnings.append(f'예상 유온 {forecast[sop]} ℃ — 경보 해제에 실패할 수 있다')
         items.append(dict(name=f'{sop} {cards[sop].get("이름", "")}', values=parts, flags=flags, warnings=warnings))
     items.sort(key=lambda i: sum(i['values']))

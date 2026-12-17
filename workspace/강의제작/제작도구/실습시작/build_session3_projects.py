@@ -38,6 +38,10 @@ v30 — 2026-12-17 「왜 SOP와 결정표로 옮기나」를 자료와 화면�
 부탁 글 스물셋을 확정 글로(05 6장의 쿨러 핀 세척 고침도 가이드에 든 부탁이 됐다).
 v31 — 2026-12-17 학생 번호를 새 수업 순서로(05는 3-4, 06은 3-7 — 구성/통합반/03회차/구성.json playback), 05 추가 단계의 첫 고침 부탁(FAN_DECIDE)이 두 SOP의 조치 종류 · 담당 역할을 함께 정하게
 (앞 글은 쿨러 팬 점검만 정해 시험 세 번 가운데 한 번 벨트 교체의 담당 역할이 「매뉴얼에 없음」으로 남았다).
+v32 — 2026-12-17 근본 고침(사용자 「랩같은거말이야 뭐든지 근본수정으로 가야한다」): ① 따옴표 없는 쉼표로 칸이 밀린 줄을 표 읽기가 짐작해 잇던 코드(v4 ~ v22에서 Codex가
+다르게 쓸 때마다 덧댄 것 — v17 줄의 numbers도)를 지우고, 그 자리를 대고 멈춘다. 쓰는 쪽은 v30의 쉼표 줄이 맡는다. ② 06에 자기 조치나 자기 경보 자료(--alarm)를 넣을 때 설정 ·
+업무 값 · 센서 한계가 모자라면 파이썬 오류가 쏟아지던 것을, 무엇이 어느 파일에 없는지 알리게 했다(actions.case_of · business_of · unset_said, 시험 own_data). ③ 규칙 파일의 공통 줄이 PowerShell로 읽는 법까지 적은 판
+(project_layout.AI_RULES — 2회차 녹화에서 나온 근본 고침).
 """
 from pathlib import Path
 import argparse
@@ -53,8 +57,8 @@ import session3_judge_lab as JL
 # 옛 구조 생성기가 같은 랩에 쓰던 package-index id(build_session3_lab.ID) — 이 생성기가 등록할 때 지운다
 OLD_IDS = {('통합반', 'criteria'): ('integrated-03-criteria',), ('통합반', 'judge'): ('integrated-03-judge',), ('실전반', 'judge'): ('practical-03-judge',)}
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v31-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v31-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v32-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v32-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 FOLDERS = {module.FOLDER for module in LABS.values()}
 # extra/에만 둘 자료의 표식 — extra/ 밖 학생 파일(랩 폴더 옆 가이드까지)에 한 번이라도 나오면 새어 든 것이다(extra_errors).

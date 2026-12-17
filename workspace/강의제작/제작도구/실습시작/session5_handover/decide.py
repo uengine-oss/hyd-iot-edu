@@ -66,9 +66,9 @@ def _check(situation):
 
 
 def _rows(name):
-    """이 폴더의 결정표 하나를 3회차 판단 기능이 읽던 법(tables.read — 열 이름 · 따옴표 없는 쉼표 · 천 단위 쉼표)으로 읽는다. 짐작으로 읽지 않은 줄이 있으면
+    """이 폴더의 결정표 하나를 3회차 판단 기능이 읽던 법(tables.read)으로 읽는다. 칸이 밀려 읽지 못한 줄이 있으면
     그 줄로 판단하지 않고 자리와 까닭을 알리며 멈춘다(tables.unreadable)."""
-    rows = T.read(HERE / name, T.COLUMNS[name], T.OPTIONAL.get(name, ()), T.REALIGN.get(name, ()), '근거_문장', T.NUMBERS.get(name, ()))
+    rows = T.read(HERE / name, T.COLUMNS[name], T.OPTIONAL.get(name, ()))
     rows, bad = T.unreadable(rows, T.short(HERE / name))
     if bad:
         raise CannotDecide(f'{name}에 읽지 못한 줄이 있어 판단하지 않았습니다:\n' + '\n'.join(f'{at} — {why}' for at, why in bad))

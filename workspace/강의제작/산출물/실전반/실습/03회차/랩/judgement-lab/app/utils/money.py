@@ -23,12 +23,6 @@ OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast
 CALCS = {'못_만든_개수': ('개', True), '설비_복구_시간': ('시간', True), '정비_작업비': ('원', True), '인터록_여유': ('℃', False)}
 
 
-def business(folder=None):
-    """업무 값 {항목: 값} — folder는 경보 상황과 업무 값이 든 폴더(없으면 data/)."""
-    with open((folder or ROOT / 'data') / 'business_values.csv', encoding='utf-8-sig', newline='') as f:
-        return {r['항목']: float(r['값']) for r in csv.DictReader(f)}
-
-
 def rate(text, values):
     """환산값의 계산식 글 → 수. 업무 값 이름과 수를 + − × ÷ 와 괄호로 이은 계산식만 받는다 — 계산할 수 없으면 ValueError(쉬운 말)."""
     expr = str(text).replace('÷', '/').replace('×', '*').replace('−', '-').replace(',', '')

@@ -10,6 +10,7 @@ import csv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+SETTINGS = ROOT / 'data' / 'action_settings.csv'
 K_HEAT = 1.0
 K_BASE = 0.005
 K_COOL = 0.05036
@@ -23,7 +24,7 @@ def steady(load_pct, fan_pct, health, t_amb, running=True):
 
 def settings():
     """data/action_settings.csv → {SOP 번호: {'팬_속도', '펌프_부하', '설비_정지', '근거_문장'}} — 「그대로」는 지금 설정을 그대로 둔다는 뜻."""
-    with open(ROOT / 'data' / 'action_settings.csv', encoding='utf-8-sig', newline='') as f:
+    with open(SETTINGS, encoding='utf-8-sig', newline='') as f:
         return {r['조치']: r for r in csv.DictReader(f)}
 
 

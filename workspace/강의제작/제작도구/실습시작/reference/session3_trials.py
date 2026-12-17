@@ -16,6 +16,7 @@
   → 인터록 규칙 뒤 여덟이 모두 같고(세 판 — Codex가 만든 꼴 CODEX_JUDGE는 판정할 수 없음에도 맞은 규칙을 낸다), 결과 화면의 8번 줄에 모른 값의 까닭이 보이며
     허용 줄에는 까닭이 붙지 않는가, 경보 상황에서 팬 최대가 제외되는가 → 후보 고르기(이름을 담은 칸 · 원인이 다른 근본 조치 · 후보 없음)
   → 견줄 성과 표로 원 순위와 계산(빈 표에 --set, 「1,667원」, 얻는 성과 · 같은 성과 · 겹치는 성과) → 환산값을 바꿔 1순위가 뒤집히는 지점.
+- 내 자료(own_data): 설정 표에 없는 자기 조치 · 모자란 자기 경보 자료(--alarm)를 넣으면 파이썬 오류가 아니라 무엇이 어느 파일에 없는지로 멈추고, 채우면 도는가.
 - 자가시험: 일부러 틀린 판단 기능 셋(맞는 규칙이 없으면 허용 · Priority를 무시하고 허용이 이김 · 감점 규칙을 코드에 박음)을 넣으면 맞는 답 대조나 표 한 줄 바꿈이 어긋남을 잡는가.
   못 잡으면 이 시험은 판단 기능을 재지 못하는 것이다.
 - 가이드(새 틀): 05 · 06 가이드 명령 창의 결과가 강사 표를 단계 차례대로 넣어 돌린 실제 출력과 같은가(guide05 · guide06 — 「…」는 줄인 자리).
@@ -383,14 +384,14 @@ def lab05(out):
     assert '넣을 수 없는 줄' not in many and many.count('금지 사항') >= 2, ('05_2 금지 사항 여러 줄', many[:1200])
     rules = (f / 'app/features/rules.csv').read_text(encoding='utf-8')
     cases = (f / 'app/features/expected_cases.csv').read_text(encoding='utf-8')
-    # 따옴표 없이 쉼표가 든 조건 · 상황 칸(가이드 부탁 v4에서 Codex가 이렇게 적었다) — 칸이 밀리지 않게 읽고 알아 둘 것에 알린다
+    # 따옴표 없이 쉼표가 든 조건 · 상황 칸(가이드 부탁 v4에서 Codex가 이렇게 적었다 — 이제 규칙 파일의 쉼표 줄이 막는다) — 짐작으로 잇지 않고 두 줄 다 그 자리를 알리고 멈춘다
     put(f / 'app/features/sop_table.csv', sop)
     put(f / 'app/features/rules.csv', rules.replace('불리한 점은 없나,1,"조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시간 > 24"', '불리한 점은 없나,1,조치 = SOP-COOL-11, SOP-COOL-12; 팬100_연속_시간 > 24'))
     put(f / 'app/features/expected_cases.csv', cases + '7,원격 자동, 팬 30시간째에 팬 최대 운전,원격 자동,SOP-COOL-11,30,감점,200000,이미 24시간을 넘겼다면 팬 최대 운전 조치는 팬 수명 손실로 20만 원을 감점해서 비교한다.\n')
     assert (f / 'app/features/rules.csv').read_text(encoding='utf-8') != rules, '쉼표 시험의 바꿀 자리를 찾지 못함'
-    commas = run(f, out=out, label='05_2_따옴표없는쉼표')
-    assert '넣을 수 없는 줄' not in commas and commas.count('이어 읽었습니다') == 2, ('05_2 쉼표', commas[:2000])
-    assert table_of(f, '불리한 점은 없나')[1][0][1:3] == ['SOP-COOL-11 / 팬 최대 운전 / SOP-COOL-12 / 팬 최대 운전과 부하 80 %', '> 24'], ('05_2 쉼표 — 이어 읽은 조건', table_of(f, '불리한 점은 없나'))
+    commas = run(f, out=out, label='05_2_따옴표없는쉼표', code=1)
+    assert '넣을 수 없는 줄이 2곳' in commas and commas.count('큰따옴표로 감싸야 한 칸으로 읽힙니다') == 2, ('05_2 쉼표', commas[:2000])
+    assert 'rules.csv:' in commas and 'expected_cases.csv:' in commas, ('05_2 쉼표 — 두 파일의 자리', commas[:2000])
     put(f / 'app/features/expected_cases.csv', cases)
     # 줄 끝에 쉼표를 하나 더 찍은 줄(가이드 부탁 v15에서 Codex가 「매뉴얼에 없음 — …,,」로 적었다) — 빈 칸이라 그냥 빼고, 근거 문장에 쉼표가 들어가지도 알림이 뜨지도 않는다
     put(f / 'app/features/rules.csv', rules)
@@ -578,13 +579,14 @@ def lab06(out):
     put(features / 'compare_measures.csv', meas + csv_rows([(m[0], m[1], m[2], '1,667원' if m[3] else '', m[4]) for m in REF.MEASURES]))
     wonly = run(f, out=out, label='06_7_환산값에원')
     assert ranking(wonly) == ranking(money) and '「1,667원」 → 1,667원으로 읽었습니다' in wonly, ('1,667원', wonly[-1500:])
-    # 환산값과 까닭에 천 단위 쉼표를 따옴표 없이 적은 줄(v16 실전반 시험에서 Codex가 쓴 꼴 — 예전 판은 환산값을 「1」로 읽고 알리지 않아 1순위가 바뀌었다)도
-    # 같은 수로 읽고, 어떻게 읽었는지 두 칸 다 알린다
+    # 환산값과 까닭에 천 단위 쉼표를 따옴표 없이 적은 줄(v16 실전반 시험에서 Codex가 쓴 꼴) — 짐작으로 잇지 않고 그 자리를 알리고 견주지 않는다
     bare = f'{REF.MEASURES[0][0]},{REF.MEASURES[0][1]},{REF.MEASURES[0][2]},1,667원/개,못 만든 개수를 원으로 바꿔 견준다. 한 개에 약 1,667원이다.\n'
     put(features / 'compare_measures.csv', meas + bare + csv_rows(REF.MEASURES[1:]))
-    split_money = run(f, out=out, label='06_7_환산값에따옴표없는쉼표')
-    assert ranking(split_money) == ranking(money), ('따옴표 없는 쉼표', ranking(split_money))
-    assert '환산값 칸의 수 「1,667원/개」를 따옴표 없이 적어' in split_money and '까닭 칸의 글에 따옴표 없이 쉼표가 있어' in split_money, split_money[-1500:]
+    split_money = run(f, out=out, label='06_7_환산값에따옴표없는쉼표', code=1)
+    assert '견주지 않았어요' in split_money and 'compare_measures.csv:' in split_money and '큰따옴표로 감싸야' in split_money and not ranking(split_money), split_money[-1500:]
+    # 큰따옴표로 감싸면 천 단위 쉼표와 단위가 있어도 같은 수로 읽는다
+    put(features / 'compare_measures.csv', meas + csv_rows([(*REF.MEASURES[0][:3], '1,667원/개', '한 개에 약 1,667원이다.'), *REF.MEASURES[1:]]))
+    assert ranking(run(f, out=out, label='06_7_환산값에따옴표')) == ranking(money), '따옴표로 감싼 환산값'
     # 얻는 성과(인터록 여유)에 환산값을 주면 잃는 돈에서 뺀다 · 같은 성과(정비 작업비)는 순위를 바꾸지 않는다 · 겹치는 성과(설비 복구 시간)는 설비를 세우는 후보만 더 깎는다
     put(features / 'compare_measures.csv', meas + csv_rows([REF.MEASURES[0], ('안전(인터록 여유)', '내부 프로세스', '인터록_여유', '1000', '시험')]))
     gain = run(f, out=out, label='06_7_얻는성과를원으로')
@@ -594,6 +596,7 @@ def lab06(out):
     more = run(f, out=out, label='06_7_같은성과겹치는성과')
     assert ranking(more) == [('SOP-COOL-12', 1045089), ('SOP-COOL-13', 1288511), ('SOP-COOL-14', 3400300)], ranking(more)
     put(features / 'compare_measures.csv', meas + csv_rows(REF.MEASURES))
+    own_data(f, out, features, base, ranking(money))
     flips = {}
     for value in (500, 740, 760, 3000):
         flips[value] = ranking(run(f, '--set', f'못_만든_개수={value}', out=out, label=f'06_8_환산{value}'))[0][0]
@@ -612,6 +615,62 @@ def lab06(out):
     text = run(f, out=out, label='06_점검_쉼표하나더', code=1)
     assert '칸이 칸 이름 줄보다 1개 많습니다' in text and '견주지 않았어요' in text and not ranking(text), ('쉼표 하나 더', text[-1200:])
     put(features / 'compare_measures.csv', meas + csv_rows(REF.MEASURES))
+
+
+def own_data(f, out, features, base, expected):
+    """학생이 자기 조치나 자기 경보 자료를 넣었을 때 — 되는 것은 돌고, 모자란 것은 파이썬 오류가 아니라 무엇이 어느 파일에 없는지로 멈추는가.
+    예전 판은 설정 표에 없는 조치와 모자란 경보 자료에서 KeyError · ValueError가 그대로 쏟아졌다(2026-12-17)."""
+    def stops(label, said, *args):
+        text = run(f, *args, out=out, label=f'06_내자료_{label}', code=1)
+        assert all(s in text for s in said) and 'Traceback' not in text and not ranking(text), (label, text[-1500:])
+
+    # 자기 조치 — 설정 표에 없는 완화 조치를 SOP에 더하면 판정 화면부터 채울 자리를 알린다. 예상 유온을 보는 규칙(인터록)이 있으면 판정할 수 없음이라 견주기에서 빠지고,
+    # 그 규칙이 없으면 허용으로 남으니 견주지 않고 멈춘다. 설정 한 줄을 더하면 함께 견준다
+    settings = f / 'data/action_settings.csv'
+    given = settings.read_text(encoding='utf-8')
+    put(features / 'sop_table.csv', base['sop_table.csv'] + csv_rows([
+        ('SOP-COOL-16', '이름', '', '이동식 송풍기 임시 냉각', '시험'), ('SOP-COOL-16', '적용_대상', '', '쿨러 냉각 성능 상실', '시험'),
+        ('SOP-COOL-16', '조치_종류', '', '정비 요청', '시험'), ('SOP-COOL-16', '완화_근본', '', '완화', '시험')]))
+    said = 'SOP-COOL-16 이동식 송풍기 임시 냉각의 줄이 data/action_settings.csv에 없습니다'
+    text = run(f, out=out, label='06_내자료_설정없는조치_인터록규칙있음')
+    assert judged(text)['SOP-COOL-16'][0] == '판정할 수 없음' and said in text and ranking(text) == expected, text[-2500:]
+    now = {n: (features / n).read_text(encoding='utf-8') for n in ('rules.csv', 'decisions.csv')}
+    for n in now:
+        put(features / n, base[n])
+    stops('설정없는조치', ('견주지 않았어요', said))
+    for n, t in now.items():
+        put(features / n, t)
+    put(settings, given + csv_rows([('SOP-COOL-16', '그대로', '80', '아니오', '시험')]))
+    added = ranking(run(f, out=out, label='06_내자료_설정더한조치'))
+    assert ('SOP-COOL-16', 445089) in added and [r for r in added if r[0] != 'SOP-COOL-16'] == expected, added
+    put(settings, given)
+    put(features / 'sop_table.csv', base['sop_table.csv'])
+
+    # 자기 경보 — data/와 같은 꼴이면 그대로 돌고, 모자라면 그 자리를 댄다
+    folder = f / 'data/my_alarm'
+    folder.mkdir(exist_ok=True)
+    alarm, money = ((f / 'data' / n).read_text(encoding='utf-8') for n in ('alarm_case.json', 'business_values.csv'))
+
+    def give(case, values):
+        put(folder / 'alarm_case.json', case)
+        put(folder / 'business_values.csv', values)
+
+    def without(text, mark):
+        return ''.join(l for l in text.splitlines(keepends=True) if not l.strip().startswith(mark))
+    give(alarm, money)
+    assert ranking(run(f, '--alarm', 'data/my_alarm', out=out, label='06_내자료_같은꼴')) == expected, '같은 꼴의 경보 자료'
+    for label, case, values, said in (
+            ('센서없는설비', alarm.replace('"HYD-01"', '"HYD-05"'), money, ('sensors.csv', 'HYD-05')),
+            ('주변온도빠짐', without(alarm, '"주변_온도": 25'), money, ('alarm_case.json', '주변_온도')),
+            ('설정빠짐', without(alarm, '"펌프_부하": 90').replace('"팬_속도": 100,', '"팬_속도": 100'), money, ('alarm_case.json', '지금_설정의 펌프_부하')),
+            ('JSON쉼표빠짐', alarm.replace('"운전_모드": "원격 자동",', '"운전_모드": "원격 자동"'), money, ('alarm_case.json:', 'JSON으로 읽지 못했습니다')),
+            ('업무값빠짐', alarm, without(money, '핀_세척_정지_시간,'), ('business_values.csv', '핀_세척_정지_시간')),
+            ('업무값빈칸', alarm, money.replace('시간당_생산량,300,', '시간당_생산량,,'), ('business_values.csv:', '시간당_생산량'))):
+        assert (case, values) != (alarm, money), (label, '바꿀 자리를 찾지 못함')
+        give(case, values)
+        stops(label, said, '--alarm', 'data/my_alarm')
+    shutil.rmtree(folder)
+    LOG.append('내 자료: 설정 없는 조치와 모자란 경보 자료 여섯 — 모두 자리를 대고 멈춤, 채우면 돈다\n')
 
 
 def audit06(f, out, features, base, reset):
@@ -663,11 +722,12 @@ def audit06(f, out, features, base, reset):
             assert '판정하지 않았어요' in text and 'rules.csv:' in text and '답안지 6줄 가운데' not in text and '[후보마다 판정]' not in text, (label, cmd, text[:1500])
     reset()
 
-    # 가-4 — 감점액에 천 단위 쉼표를 따옴표 없이 적어도 한 수로 읽고 알린다(예전에는 200원으로 읽었다)
+    # 가-4 — 감점액에 천 단위 쉼표를 따옴표 없이 적으면 칸이 밀린 줄이라 멈추고(예전에는 200원으로 읽었다), 큰따옴표로 감싸면 한 수로 읽는다
     put(features / 'rules.csv', rules.replace(',감점,200000,', ',감점,200,000,'))
-    text = run(f, 'test', out=out, label='06_점검_감점액에따옴표없는쉼표')
-    same_as_expected(text, '감점액 따옴표 없는 쉼표')
-    assert '감점액 칸의 수 「200,000」' in text, ('감점액 쉼표 알림', text[:1500])
+    text = run(f, 'test', out=out, label='06_점검_감점액에따옴표없는쉼표', code=1)
+    assert 'rules.csv:' in text and '큰따옴표로 감싸야' in text and '답안지 6줄 가운데' not in text, ('감점액 쉼표', text[:1500])
+    put(features / 'rules.csv', rules.replace(',감점,200000,', ',감점,"200,000",'))
+    same_as_expected(run(f, 'test', out=out, label='06_점검_감점액에따옴표'), '감점액 따옴표')
     # 가-5 · 가-6 · 나-4 — 0 이하의 감점액, 겹친 규칙 · 결정, 결정의 입력 데이터에 없는 입력은 넣을 수 없는 줄
     cases_of_bad = (
         ('감점액이음수', 'rules.csv', rules.replace(',감점,200000,', ',감점,-200000,'), '0보다 큰 수'),

@@ -52,7 +52,7 @@ def main():
     try:
         blocks = action(overrides) if folder is None else action(overrides, folder)
     except Stop as stop:
-        blocks = actions.stopped('읽지 못한 표가 있어요', stop)
+        blocks = actions.stopped('읽지 못한 자료가 있어요', stop)
     output = ROOT / 'output'
     output.mkdir(exist_ok=True)
     target = output / 'result.html'

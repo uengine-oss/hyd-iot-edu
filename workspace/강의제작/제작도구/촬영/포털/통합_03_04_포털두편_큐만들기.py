@@ -215,7 +215,7 @@ OPS = {
             H(T(f'{WO} .turn-facts dt', exact='판단 1순위'), 'underline', '판단 순위라고'), H(COL(5), 'band', '오른쪽의 손익 순위는'), H(TEXT(WHEAD), 'band', '지금은 둘 다')],
  'pj0603': [SCROLL(T(f'{MON} > h3'), '아래 손익 내역에', top=70), H(T(f'{MON} .seg button[aria-pressed="true"]', exact='팬 최대 운전', anchor='left', dx=-14), 'box', '처음에는 팬 최대 운전이'),
             H(ITEM('고장 위험'), 'band', '고장 위험과'), H(ITEM('에너지비(팬)'), 'band', '전기 요금', keep=True), C(CARD('쿨러 핀 세척'), '쿨러 핀 세척을 고르면'),
-            W(T(f'{MON} .seg button[aria-pressed="true"]', exact='쿨러 핀 세척'), 5), H(ITEM('생산 감소'), 'band', '첫 줄의 생산 감소가'),
+            W(T(f'{MON} .seg button[aria-pressed="true"]', exact='쿨러 핀 세척'), 5), H(ITEM('생산 감소'), 'band', '첫 번째 줄의 생산 감소가'),
             H(ITEM('납기 지연 위약금'), 'band', '위약금,', keep=True), H(ITEM('정비 작업비'), 'band', '정비 작업비가', keep=True)],
  'pj0605': [C(T(f'{WI} [data-wi-tab="values"]'), '업무 값을 고르고'), LONG(T(BGO), 40), SCROLL(T(f'{BND} > h3'), '아래로 내려가면', top=99),
             W(BCELL(2, exact='납기 지연 위약금'), 5), H(BTBOX, 'box', '1순위가 바뀌는 값이라는'), H(T(BR, contains='납기 지연 위약금'), 'band', '납기 지연 위약금 줄을'),

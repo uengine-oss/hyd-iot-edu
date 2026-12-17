@@ -8,11 +8,7 @@ app/features/ · data/의 CSV를 읽는다. 맨 윗줄 #은 그 파일에 무엇
 - 조건은 「입력 연산자 값」이고 여럿이면 ;로 잇는다(모두 맞아야 그 규칙이 맞는다). 「그리고」 · and · &로 이어도,
   == · ≥ · ≤ · ≠로 써도, 값에 따옴표나 단위(h · 시간 · ℃)를 붙여도 같은 뜻으로 읽는다.
 - 결정표 한 칸에 값을 여럿 적은 것(「원격 수동, 현장 제어」)은 「그 가운데 하나」(또는)로, 「-」는 그 입력이 무엇이든 상관없다는 뜻으로 읽는다.
-- 따옴표 없이 쉼표가 든 글 칸(조건 · 상황 · 근거 문장)은 판정 · 운전 모드 칸을 기준으로 칸이 밀리지 않게 이어 읽는다.
-  맨 끝 글 칸(근거 문장 · 까닭)은 쉼표 뒤가 띄어 쓰였거나 숫자 사이의 천 단위 쉼표일 때만 글 속 쉼표로 보고 이어 읽는다. 띄어 쓰지 않은 값이
-  넘치는 줄(칸을 새로 더하고 칸 이름 줄에는 적지 않았거나, 칸 사이에 쉼표가 하나 더 든 줄)은 넣을 수 없는 줄로 알린다.
-- 수 칸(감점액 · 시간 · 유온 · 환산값)에 천 단위 쉼표를 따옴표 없이 적어 칸이 갈린 것(「200,000」이 「200」과 「000」으로)은 한 수로 이어 읽는다.
-그 밖에 뜻이 둘로 읽히거나 표끼리 어긋나는 것(같은 결정 · 같은 규칙이 두 줄, 결정의 입력 데이터에 없는 입력을 보는 규칙, 0 이하의 감점액)은
+그 밖에 뜻이 둘로 읽히거나 표끼리 어긋나는 것(쉼표가 든 글이나 수를 큰따옴표로 감싸지 않아 칸이 밀린 줄, 같은 결정 · 같은 규칙이 두 줄, 결정의 입력 데이터에 없는 입력을 보는 규칙, 0 이하의 감점액)은
 짐작으로 읽지 않고 넣을 수 없는 줄로 알린다 — 판정은 넣을 수 없는 줄이 하나도 없을 때만 한다.
 """
 from pathlib import Path
@@ -46,11 +42,6 @@ INPUTS = {'운전_모드': ('원격 자동', '원격 수동', '현장 제어'), 
           '팬100_연속_시간': 'h', '예상_유온': '℃'}
 VERDICTS = ('허용', '제외', '감점')
 ANSWERS = VERDICTS + ('판정할 수 없음',)      # 답안지 · 판단 기능이 낼 수 있는 판정
-# 따옴표 없이 쉼표가 든 글 칸을 바로잡을 기준 — (글 칸, 기준 칸, 기준 칸에 올 수 있는 값). 조건 칸은 이론대로 「원격 수동, 현장 제어」처럼 쉼표를 쓴다
-REALIGN = {'rules.csv': [('조건', '판정', VERDICTS)],
-           'expected_cases.csv': [('상황', '운전_모드', INPUTS['운전_모드'])]}
-# 수 칸 — 천 단위 쉼표를 따옴표 없이 적어 칸이 갈려도 한 수로 잇는다
-NUMBERS = {'rules.csv': ('감점액',), 'expected_cases.csv': ('팬100_연속_시간', '감점액', '예상_유온')}
 POLICIES = {'unique': 'Unique', 'priority': 'Priority', 'collect': 'Collect'}
 ANY = ('-', '—', '상관없음', '아무거나')       # 결정표에서 「이 입력은 무엇이든 상관없다」
 VALUES = re.compile(r'\s*(?:,|\||또는|\sor\s)\s*')    # 한 칸에 적은 여러 값(그 가운데 하나)
@@ -59,8 +50,6 @@ CONDITION = re.compile(r'^\s*(\S+?)\s*(!=|<=|>=|=|<|>)\s*(.+?)\s*$')
 JOINS = re.compile(r'\s*(?:;|&&|&|\s그리고\s|\sand\s|\sAND\s)\s*')     # 조건 여럿을 잇는 말
 SAME_OPS = [('==', '='), ('≠', '!='), ('≥', '>='), ('≤', '<=')]       # 같은 뜻의 다른 연산자 글자
 UNITS = re.compile(r'\s*(시간|h|H|℃|°C|도)\s*$')
-THOUSANDS_HEAD = re.compile(r'\s*\d{1,3}(?:,\d{3})*')    # 단위가 붙기 전까지 이은 수(「1」 · 「1,234」) — fullmatch로 쓴다
-THOUSANDS_TAIL = re.compile(r'^\d{3}(?!\d)')        # 천 단위 쉼표 뒤 토막(「667원/개」 · 「000」)
 
 
 class Stop(Exception):
@@ -80,14 +69,11 @@ def short(path):
     return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name
 
 
-def read(path, columns, optional=(), realign=(), tail=None, numbers=()):
+def read(path, columns, optional=()):
     """CSV 하나 → [(줄 번호, {칸: 값})]. 파일이 없거나 칸 이름이 다르면 그 자리를 들고 멈춘다. optional은 맨 뒤에 있어도 되는 칸(없으면 빈 값).
-    따옴표 없이 쉼표가 든 글 칸 때문에 칸 수가 많은 줄은 뜻으로 바로잡는다 — realign [(글 칸, 기준 칸, 기준 칸에 올 수 있는 값)]은
-    기준 칸이 그 값이 될 때까지 글 칸을 이어 붙이고, numbers [수 칸]은 천 단위 쉼표에서 갈린 수(「1」 · 「667원/개」)를 한 수로 잇고,
-    그래도 남는 칸은 글 속 쉼표가 분명할 때만(쉼표 뒤가 띄어 쓰였거나 숫자 사이 천 단위 쉼표) tail 칸(없으면 맨 끝 칸)의 글로 이어 읽는다.
-    그렇지 않은 줄은 짐작으로 읽지 않고 줄 값에 '_못읽음'(까닭)만 남긴다 — 부르는 쪽은 unreadable로 떼어 넣을 수 없는 줄로 알린다.
-    읽은 꼴은 줄 값의 '_꼴'에 남긴다 — 부르는 쪽은 그 말을 「알아 둘 것」으로 보인다.
-    줄 끝에 쉼표를 더 찍어 칸 수보다 많아진 빈 칸은 담긴 글이 없으니 그냥 뺀다(알리지 않는다)."""
+    값이 칸 이름보다 많은 줄(쉼표가 든 글이나 수를 큰따옴표로 감싸지 않으면 쉼표 자리에서 칸이 갈린다)은 어느 칸의 쉼표인지 짐작하지 않고
+    줄 값에 '_못읽음'(까닭)만 남긴다 — 부르는 쪽은 unreadable로 떼어 넣을 수 없는 줄로 알린다.
+    줄 끝에 쉼표를 더 찍어 생긴 빈 칸은 담긴 글이 없으니 그냥 뺀다."""
     path = Path(path)
     if not path.exists():
         raise Stop(f'{short(path)} 파일이 없습니다')
@@ -118,39 +104,14 @@ def read(path, columns, optional=(), realign=(), tail=None, numbers=()):
         line = head + 1 + reader.line_num
         if not any(v.strip() for v in values):
             continue
-        said = []
         while len(values) > len(columns) and not values[-1].strip():      # 줄 끝에 쉼표를 하나 더 찍어 생긴 빈 칸 — 담긴 글이 없어 그냥 뺀다
             values = values[:-1]
-        for free, anchor, allowed in realign:      # 글 칸에 따옴표 없이 쉼표가 들어간 줄 — 기준 칸이 맞는 값이 될 때까지 그 칸의 글로 이어 읽는다
-            at_free, at_anchor, tried = columns.index(free), columns.index(anchor), values
-            while len(tried) > len(columns) and tried[at_anchor].strip() not in allowed:
-                tried = tried[:at_free] + [tried[at_free] + ',' + tried[at_free + 1]] + tried[at_free + 2:]
-            if tried is not values and tried[at_anchor].strip() in allowed:      # 기준 칸이 맞는 값이 되지 않으면 이 칸의 쉼표가 아니다 — 되돌린다
-                values = tried
-                said.append(f'{free} 칸의 글에 따옴표 없이 쉼표가 있어, {anchor} 칸 앞까지를 {free} 칸 하나로 이어 읽었습니다 — 그 칸을 큰따옴표로 감싸면 표 편집기에서도 칸이 맞습니다')
-        for name in [n for n in numbers if n in columns]:      # 수 칸의 천 단위 쉼표를 따옴표 없이 적어 칸이 갈린 줄 — 뒤 토막이 세 자리 수로 시작하는 동안 한 수로 잇는다(맨 뒤 선택 칸은 있을 때만)
-            at, joined = columns.index(name), False
-            while len(values) > len(columns) and THOUSANDS_HEAD.fullmatch(values[at]) and THOUSANDS_TAIL.match(values[at + 1]):
-                values = values[:at] + [values[at] + ',' + values[at + 1]] + values[at + 2:]
-                joined = True
-            if joined:
-                number_said = values[at].strip()
-                said.append(f'{name} 칸의 수 「{number_said}」{josa(number_said, "을를")} 따옴표 없이 적어 쉼표에서 칸이 갈렸습니다 — 천 단위 쉼표로 보고 '
-                            '한 수로 이어 읽었습니다. 그 칸을 큰따옴표로 감싸거나 쉼표 없이 적으면 표 편집기에서도 칸이 맞습니다')
-        if len(values) > len(columns):      # 남은 쉼표 — tail 칸(근거 문장 같은 뒤쪽 글 칸)의 글 속 쉼표가 분명할 때만 그 칸의 글로 이어 읽는다
-            at_tail, extra = (columns.index(tail) if tail in columns else len(columns) - 1), len(values) - len(columns)
-            pieces = values[at_tail:at_tail + extra + 1]
-            prose = all(piece.strip() and (piece[:1].isspace() or (before.rstrip()[-1:].isdigit() and THOUSANDS_TAIL.match(piece)))
-                        for before, piece in zip(pieces, pieces[1:]))      # 글 속 쉼표는 뒤가 띄어 쓰이고, 칸을 가르는 쉼표는 다음 값이 바로 붙는다
-            if not prose:      # 띄어 쓰지 않은 값이 넘친다 — 칸을 더하고 칸 이름 줄에는 적지 않았거나 칸 사이에 쉼표가 하나 더 든 줄이다. 짐작으로 읽지 않는다
-                rows.append((line, {'_못읽음': f'칸이 칸 이름 줄보다 {extra}개 많습니다(칸 이름 {len(columns)}개 · 이 줄 {len(values)}개) — '
-                                                 '칸을 새로 더하고 맨 윗줄 칸 이름 줄에는 적지 않았거나, 칸 사이에 쉼표가 하나 더 들어간 줄입니다. '
-                                                 '글에 쉼표가 들었으면 그 칸을 큰따옴표로 감쌉니다', '_꼴': said}))
-                continue
-            values = values[:at_tail] + [','.join(pieces)] + values[at_tail + extra + 1:]
-            said.append(f'{columns[at_tail]} 칸의 글에 따옴표 없이 쉼표가 있어 한 칸으로 이어 읽었습니다')
+        if len(values) > len(columns):
+            rows.append((line, {'_못읽음': f'칸이 칸 이름 줄보다 {len(values) - len(columns)}개 많습니다(칸 이름 {len(columns)}개 · 이 줄 {len(values)}개) — '
+                                        '쉼표가 든 글이나 수는 그 칸을 큰따옴표로 감싸야 한 칸으로 읽힙니다. 칸을 새로 더한 것이면 맨 윗줄 칸 이름 줄에도 적습니다'}))
+            continue
         values = values + [''] * (len(columns) - len(values))
-        rows.append((line, {**{c: '' for c in optional}, **{c: v.strip() for c, v in zip(columns, values)}, '_꼴': said}))
+        rows.append((line, {**{c: '' for c in optional}, **{c: v.strip() for c, v in zip(columns, values)}}))
     return rows
 
 
@@ -285,14 +246,12 @@ def load_criteria(folder):
     답안지 줄에는 읽은 SOP 번호(_sop) · 시간(_h) · 감점액(_won) · 예상 유온(_t)을 — 빈 입력 칸은 모름(None) —, 결정 줄에는 읽은 Hit Policy(policy)와
     입력 이름(_inputs)을, 규칙 줄에는 읽은 조건(tests — parse_condition)과 읽은 감점액(_won, 감점이 아니면 0)을 더해 둔다."""
     folder = Path(folder)
-    tables = {name: read(folder / name, cols, OPTIONAL.get(name, ()), REALIGN.get(name, ()), '근거_문장', NUMBERS.get(name, ()))
-              for name, cols in COLUMNS.items()}
+    tables = {name: read(folder / name, cols, OPTIONAL.get(name, ())) for name, cols in COLUMNS.items()}
     at = lambda name, line: f'{short(folder / name)}:{line}'
-    problems, seen = [], {}
+    problems, notes, seen = [], [], {}
     for name in tables:      # 칸 수가 맞지 않아 읽지 못한 줄 — 짐작한 값으로 판정하지 않는다
         tables[name], bad = unreadable(tables[name], short(folder / name))
         problems += bad
-    notes = [(at(name, line), said) for name, rows in tables.items() for line, r in rows for said in r['_꼴']]
     numbered = {}
     for line, r in tables['expected_cases.csv']:
         here = at('expected_cases.csv', line)
