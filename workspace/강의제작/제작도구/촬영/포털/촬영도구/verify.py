@@ -2,14 +2,14 @@
 사람이 귀로 듣는 확인을 대신하지 않는다(발음 · 억양은 사용자 재생 확인). 기계로 잴 수 있는 것만 잰다.
   1. 길이: 영상 · 음성 길이 차이 0.1초 이내(영상.md V-14, 합성기와 같은 기준), 마지막 자막이 영상 안에서 끝남
   2. 자막: 시간이 거꾸로 가거나 겹치지 않음
-  3. 소리: 통합 크기(LUFS) · 최고점, 자막이 있는 구간이 무음이 아님(말 잘림 · 빠진 음성), 자막 사이 무음이 너무 길지 않음(기본 8초)
+  3. 소리: 통합 크기가 기준(common.LOUD_I ± 1 LU) 안이고 최고점이 기준(LOUD_TP)보다 0.5 dB 넘게 높지 않음 — 벗어나면 join.py에 그 영상 한 편을 주어 맞춘다, 자막이 있는 구간이 무음이 아님(말 잘림 · 빠진 음성), 자막 사이 무음이 너무 길지 않음(기본 8초)
   4. 화면: 검은 화면 0.5초 이상 없음, 문장마다 한 장면(문장 3/4 지점)을 뽑아 모음 그림으로 남김 — 화면 · 화살표 · 말이 맞는지는 이 그림을 눈으로 대조한다
 결과: <결과 폴더>/검증.json · 장면_NN.jpg. 하나라도 실패하면 종료 코드 1."""
 import json, re, subprocess, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 sys.stdout.reconfigure(encoding='utf-8')
-from common import ffmpeg
+from common import ffmpeg, LOUD_I, LOUD_TP
 
 ff = ffmpeg()
 mp4, srt = Path(sys.argv[1]), Path(sys.argv[2])
@@ -46,7 +46,8 @@ e = subprocess.run([ff, '-nostats', '-i', str(mp4), '-map', '0:a', '-af', 'ebur1
 lufs = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', e)[-1]); peak = float(re.findall(r'Peak:\s+(-?[\d.]+) dBFS', e)[-1])
 sil = [(float(s), float(t)) for s, t in zip(re.findall(r'silence_start: (-?[\d.]+)', e), re.findall(r'silence_end: ([\d.]+)', e))]
 report.update(lufs=lufs, true_peak_dbfs=peak, silences=len(sil))
-if peak > -0.5: fails.append(f'최고점 {peak} dBFS(찌그러짐 위험)')
+if abs(lufs - LOUD_I) > 1.0: fails.append(f'소리 크기 {lufs} LUFS — 기준 {LOUD_I} ± 1(join.py <출력> <이 영상>:<자막> 한 편으로 맞춘다)')
+if peak > LOUD_TP + 0.5: fails.append(f'최고점 {peak} dBFS — 기준 {LOUD_TP}보다 높음(찌그러짐 위험)')
 # 자막(말) 구간 안의 긴 무음 = 말이 빠졌거나 잘림. 문장 사이 쉼(0.6초 남짓)은 자막 경계에 걸쳐 있으므로, 자막 안쪽에 1.2초 넘게 들어간 무음만 본다
 for s, t in sil:
     for c0, c1, txt in cues:

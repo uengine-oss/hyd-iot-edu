@@ -1,7 +1,8 @@
 """여러 영상을 한 편으로 잇는다(예: README 설명 → 설치부터 실행까지 → 포털 소개). 사용:
   python3 join.py <출력.mp4> <조각1.mp4>:<조각1.srt>[:<장 이름>] <조각2.mp4>:<조각2.srt>[:<장 이름>] ...
+  python3 join.py <출력.mp4> <영상.mp4>[:<자막.srt>]   — 한 편: 소리만 기준(common.LOUD_*)으로 맞추고 영상 줄기 · 장은 그대로 옮긴다(다시 굽지 않는다). 자막은 <출력>.srt로 복사
   1. 조각마다 소리 크기를 잰다(loudnorm 1차). 다른 세션 · 다른 도구로 만든 조각은 크기가 다르다(2026-10-23: −22.0 · −16.3 · −21.5 LUFS).
-  2. 모두 −16 LUFS · 최고점 −1.5 dB로 맞춰 48 kHz 한 채널로 잇고, 영상은 1920×1080 30 fps libx264 crf 18로 다시 만든다(시간 기준이 조각마다 달라 그냥 붙이지 않는다).
+  2. 모두 기준 크기(common.LOUD_* — −16 LUFS · 최고점 −1.5 dB)로 맞춰 48 kHz 한 채널로 잇고, 영상은 1920×1080 30 fps libx264 crf 18로 다시 만든다(시간 기준이 조각마다 달라 그냥 붙이지 않는다).
   3. 자막은 앞 조각들의 길이만큼 시간을 밀어 하나로 합친다(<출력>.srt).
   4. 장(chapter): 조각에 장이 있으면 앞 조각 길이만큼 밀어 옮기고, 없으면 <장 이름>을 준 조각에 장 하나를 단다.
      ffmpeg 기본값은 첫 장 있는 조각의 장을 시간 그대로 옮긴다 — 2026-10-23 합본이 그래서 README 구간에 「Python」 장이 붙었다.
@@ -9,11 +10,11 @@
   --흐림 <조각 번호>:<시작초>-<끝초>:<x>,<y>,<w>,<h>(여러 번) — 그 조각 안 시각(조각 처음이 0)에 그 칸만 흐리게 가린다(영상 V-6 — 화면에 찍힌
      그날 뉴스 검색어처럼 수업과 무관한 글자). 같은 인코딩 안에서 하므로 화질을 한 번 더 잃지 않는다. 조각 번호는 1부터, 칸은 1920×1080 화소다.
 영상은 git이 아니라 Release `영상`에 올리므로(영상 V-7) 한도는 Release 첨부 한도 2 GiB다. 넘으면 실패한다. 끝나면 verify.py로 검증한다."""
-import json, re, subprocess, sys
+import json, re, shutil, subprocess, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 sys.stdout.reconfigure(encoding='utf-8')
-from common import ffmpeg, chapters, write_chapters
+from common import ffmpeg, chapters, write_chapters, LOUDNORM
 
 ff = ffmpeg()
 argv, blurs = sys.argv[1:], {}
@@ -26,7 +27,8 @@ while '--흐림' in argv:
     blurs.setdefault(n - 1, []).append((t0, t1, x, y, w, h))
 out = Path(argv[0]); parts = [(a.split(':') + [None, None])[:3] for a in argv[1:]]   # 조각, 자막, 장 이름
 if max(blurs, default=-1) >= len(parts): sys.exit(f'--흐림: 조각 {max(blurs) + 1}이 없다')
-if len(parts) < 2: sys.exit('조각이 둘 이상 필요하다')
+if not parts: sys.exit('조각이 없다')
+if len(parts) == 1 and blurs: sys.exit('--흐림은 영상을 다시 굽는 일이라 한 편 맞추기와 함께 쓰지 않는다 — 조각 둘 이상으로 잇는다')
 CRF = int(__import__('os').environ.get('CRF', '18'))
 
 
@@ -36,13 +38,27 @@ def dur(f):
 
 meas, durs = [], []
 for v, _, _ in parts:
-    e = subprocess.run([ff, '-nostats', '-i', v, '-map', '0:a', '-af', 'aresample=48000,loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    e = subprocess.run([ff, '-nostats', '-i', v, '-map', '0:a', '-af', f'aresample=48000,{LOUDNORM}:print_format=json', '-f', 'null', '-'], capture_output=True, text=True).stderr
     m = json.loads(e[e.rindex('{'):e.rindex('}') + 1]); meas.append(m); durs.append(dur(v))
     print(f'{Path(v).name}: {durs[-1]:.2f}s · {m["input_i"]} LUFS · 최고점 {m["input_tp"]}')
+def norm(i, m):   # 1차에서 잰 값으로 맞추는 2차 loudnorm — 조각 i의 소리 → [a{i}]
+    return (f"[{i}:a]aresample=48000,{LOUDNORM}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:"
+            f"measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,aresample=48000,aformat=channel_layouts=mono[a{i}]")
+
+
+if len(parts) == 1:   # 한 편 — 소리만 맞춘다. 영상 줄기는 복사하고 장 · 꼬리표는 입력 그대로
+    v, srt, _ = parts[0]
+    subprocess.run([ff, '-y', '-nostats', '-i', v, '-filter_complex', norm(0, meas[0]), '-map', '0:v', '-map', '[a0]', '-c:v', 'copy',
+                    '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-map_chapters', '0', '-movflags', '+faststart', str(out)], check=True, capture_output=True)
+    if srt: shutil.copyfile(srt, out.with_suffix('.srt'))
+    total = dur(str(out))
+    print(json.dumps({'output': str(out), 'duration_s': round(total, 2), 'input_s': round(durs[0], 2), 'size_mib': round(out.stat().st_size / 2**20, 1),
+                      'input_lufs': meas[0]['input_i'], 'chapters': len(chapters(out))}, ensure_ascii=False))
+    if abs(total - durs[0]) > 0.3: sys.exit('맞춘 영상 길이가 입력과 0.3초 넘게 다르다')
+    sys.exit(0)
 fc = []
 for i, m in enumerate(meas):
-    fc.append(f"[{i}:a]aresample=48000,loudnorm=I=-16:TP=-1.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:"
-              f"measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,aresample=48000,aformat=channel_layouts=mono[a{i}]")
+    fc.append(norm(i, m))
     bl = blurs.get(i, [])
     fc.append(f'[{i}:v]setpts=PTS-STARTPTS,scale=1920:1080,fps=30,format=yuv420p[' + (f'b{i}_0' if bl else f'v{i}') + ']')
     for k, (t0, t1, x, y, w, h) in enumerate(bl):

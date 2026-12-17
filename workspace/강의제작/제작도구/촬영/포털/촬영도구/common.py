@@ -10,6 +10,9 @@ CFG = json.loads((HERE / 'config.json').read_text(encoding='utf-8'))
 WORK = (HERE / CFG['work']).resolve()
 AUDIO = (HERE / CFG['audio']).resolve()
 TOOLS = HERE.parent.parent   # 촬영/ — 도구마다 <도구>/촬영도구/config.json, 합성기록은 <도구>/합성기록/
+# 학생에게 내는 영상의 소리 크기(영상.md 「합본 검사 · 잇기」) — join.py가 맞추고 verify.py가 기준을 벗어나면 실패로 낸다.
+LOUD_I, LOUD_TP, LOUD_LRA = -16, -1.5, 11
+LOUDNORM = f'loudnorm=I={LOUD_I}:TP={LOUD_TP}:LRA={LOUD_LRA}'
 
 
 def tool(name='포털', root=TOOLS):
