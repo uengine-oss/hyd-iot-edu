@@ -3,7 +3,7 @@
 쉼넣기.py는 옛 말 자리에 새 말을 끼우므로 큐가 거의 다 바뀌면 큐마다 어긋난다 — 여기서는 옛 말을 버리고 화면 일과 새 말만으로 시간을 새로 짠다(통합반 1회차 실습 네 편, 2026-12-17).
 
 명령(저장소 루트에서, ffmpeg는 PATH나 환경변수 FFMPEG):
-  <py> 다시맞춤.py 만들기 <설정.json> <출력.mp4> [--셈만] [--어림]     # 한 번 인코딩. --셈만: 굽지 않고 보고만 · --어림: 사지 않은 음성은 글자 수로 어림(소리 없음, 굽지 않음)
+  <py> 다시맞춤.py 만들기 <설정.json> <출력.mp4> [--셈만] [--어림] [--소리만 <구운 영상.mp4>]     # 한 번 인코딩. --소리만: 화면 시각이 같은 구운 영상의 화면을 그대로 옮기고 소리만 새로 얹는다(다르면 멈춘다) · --셈만: 굽지 않고 보고만 · --어림: 사지 않은 음성은 글자 수로 어림(소리 없음, 굽지 않음)
   <py> 다시맞춤.py 보기 <설정.json> <출력.mp4> <판 폴더> [--일 | --문장만] [--큐 a~b|id,…] [--열 6] [--폭 420] [--판 36]
        # 그 말을 할 때 보일 화면을 판으로 모은다. 출력 mp4가 있으면 그 영상에서, 없으면 --셈만의 시각표로 바탕 영상에서 뽑는다 — 굽기 전에 먼저 본다
        # --일: 화면 일마다 그 구절 0.5초 뒤 · --문장만: 일이 없는 문장(앞 말의 강조가 남았는지) · 없으면 문장마다
@@ -31,6 +31,7 @@ TOOL = Path(__file__).resolve().parent; R = TOOL.parents[5]
 sys.path.insert(0, str(TOOL)); sys.path.insert(0, str(R / 'workspace/강의제작/제작도구/기존제작/tools/video'))
 sp = importlib.util.spec_from_file_location('swn', TOOL / '쉼넣기.py'); K = importlib.util.module_from_spec(sp); sp.loader.exec_module(K)
 from 읽는소리 import said_자리
+import 끝소리
 FPS, SR = 30, 44100
 KEEP = 6          # 움직임과 움직임 사이 선 화면에서 적어도 남길 장수(0.2초)
 SEE = 20          # 결과가 뜬 뒤 다음 큐 말이 시작하기까지 적어도 남길 장수(0.67초, 바탕에 그만큼 있을 때)
@@ -103,7 +104,8 @@ def voice(c, folder, guess, base_audio):
             for j in range(len(t)):
                 if st[j] is None: st[j] = en[j] = last
                 last = en[j]
-        x = x[:int((off + 0.12) * SR)].copy(); f = int(0.04 * SR); x[-f:] *= np.linspace(1, 0, f); runs = silence(x)
+        새어든 = 끝소리.찾기(np.clip(x, -32768, 32767).astype(np.int16), m['alignment']) if m else None      # 말끝 뒤에 새어 든 다음 말의 첫소리 — 시각은 두고 소리만 뺀다
+        x = x[:int(min(off + 0.12, 새어든[1] - 0.01 if 새어든 else 1e9) * SR)].copy(); f = int(0.04 * SR); x[-f:] *= np.linspace(1, 0, f); runs = silence(x)
         en[-1] = min(en[-1], off)
     cuts = []
     for q in starts[1:]:
@@ -144,7 +146,7 @@ def silence(x, least=0.08):
     return out
 
 
-def make(cfgp, out, guess=False, only=False):
+def make(cfgp, out, guess=False, only=False, sound=None):
     out = Path(out).resolve(); cfg = settings(cfgp); base, folder = path(cfg['바탕']), path(cfg['음성'])
     if not path(cfg['변화']).exists(): change(base, path(cfg['변화']))
     n = load_move(path(cfg['변화'])); NF = len(n); still = n < cfg.get('선문턱', 3)      # 깜빡이는 글자 자리까지 움직임으로 세는 영상은 문턱을 올린다
@@ -280,6 +282,10 @@ def make(cfgp, out, guess=False, only=False):
             if used[k] > 1: ins.append((k, used[k] - 1))
             k += 1
     M = K.Map(cut, ins); out.parent.mkdir(parents=True, exist_ok=True)
+    if sound:
+        sound = Path(sound).resolve(); old = json.loads(sound.with_name(sound.stem + '_시각.json').read_text(encoding='utf-8'))
+        if sound == out: raise SystemExit('소리만 바꾼 영상은 다른 이름으로 낸다')
+        if old != json.loads(json.dumps(M.dump())): raise SystemExit(f'{sound.name}: 화면 시각이 지금 설정 · 음성과 달라 소리만 바꿀 수 없다 — 만들기로 다시 굽는다')
     tcf = lambda v: '%02d:%02d:%06.3f' % (int(v // 3600), int(v % 3600 // 60), v % 60)
     out.with_suffix('.srt').write_text('\n\n'.join(f'{i + 1}\n{tcf(a)} --> {tcf(b)}\n{g}'.replace('.', ',', 0) for i, (a, b, g, _) in enumerate(srt)) + '\n', encoding='utf-8')
     txt = out.with_suffix('.srt').read_text(encoding='utf-8'); txt = re.sub(r'(\d\d:\d\d:\d\d)\.(\d{3})', r'\1,\2', txt); out.with_suffix('.srt').write_text(txt, encoding='utf-8', newline='\n')
@@ -299,6 +305,9 @@ def make(cfgp, out, guess=False, only=False):
     for a, z, ci in speech: i = int(a * SR); y[i:i + len(z)] += z * gains[ci]
     y = np.clip(K.limit(y[:int(T * SR)], SR), -32768, 32767).astype(np.int16); wav = out.with_suffix('.tmp.wav')
     with wave.open(str(wav), 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(y.tobytes())
+    if sound:      # 화면은 그대로 옮기고 소리만 새로 얹는다
+        subprocess.run([FF, '-v', 'error', '-y', '-i', str(sound), '-i', str(wav), '-map', '0:v', '-map', '1:a', '-map_chapters', '0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-movflags', '+faststart', str(out)], check=True)
+        wav.unlink(); print(f'소리만 바꿈 {out.name} · {T:.1f}초'); return
     ch = K.chapters(str(base)); extra = []
     if ch:
         cc = [(M(a), M(b), t) for a, b, t in ch]; cc = [c for c in cc if c[1] - c[0] >= 1.0]
@@ -381,7 +390,7 @@ def view(cfgp, out, folder, opt, has):
 
 if __name__ == '__main__':
     a = sys.argv[1:]; has = a.__contains__; opt = lambda k, d: a[a.index(k) + 1] if k in a else d
-    if len(a) >= 3 and a[0] == '만들기': make(a[1], a[2], has('--어림'), has('--셈만'))
+    if len(a) >= 3 and a[0] == '만들기': make(a[1], a[2], has('--어림'), has('--셈만'), opt('--소리만', None))
     elif len(a) >= 4 and a[0] == '보기': view(a[1], a[2], a[3], opt, has)
     elif len(a) == 3 and a[0] == '변화': change(path(a[1]), path(a[2]))
     else: raise SystemExit(__doc__)

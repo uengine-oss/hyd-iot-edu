@@ -5,9 +5,10 @@
       <py> …/회차영상.py <덱키> 굽기 --voice <ID> --출력 <폴더> [--편 …] [--동시 3] [--일꾼 4]
       <py> …/회차영상.py <덱키> 고침 --voice <ID> --출력 <폴더> --편 <하나> --기존 <낸 영상.mp4> [--장 25,30] [--상한 <누계>]
 - 고침(낸 영상의 작은 고침 — 사용자 영상 확인 뒤): 대본 · 덱 · 강조 설정을 고친 뒤 돌린다. 바꿀 장은 낭독이 낸 영상과 다른 구획(changed_of — 낸 영상 옆
-  기록의 자막이 말한 글과 지금 대본을 견준다. 음성을 산 뒤 다시 돌려도 같은 장이 나온다)과 --장으로 준 장이다. 견적 → 쉼 옮기기 → 강조 앵커 다시 붙이기
+  기록의 자막이 말한 글과 지금 대본을 견준다. 음성을 산 뒤 다시 돌려도 같은 장이 나온다), 낸 영상의 화면이 지금 덱 그림과 다른 장(`검사/덱그림대조.py`),
+  --장으로 준 장이다. 견적 → 쉼 옮기기 → 강조 앵커 다시 붙이기
   (`강조좌표.py --다시붙이기`) → 강조 대조 → (새 음성이 있으면 --상한을 받아) 바뀐 구획 가운데 음성 캐시가 없는 구획만 사기 → `장바꿔끼우기.py`(바뀐 장만
-  새 토막 · 강조, 이음새 · 자막 · 장넘김 · 말머리 검사) → `입고.py --시험`. 사람이 정할 것(새 쉼 자리 · 낱말이 사라진 강조)은 대본 글만 보고 정하므로
+  새 토막 · 강조, 이음새 · 자막 · 장넘김 · 말머리 검사) → 덱 그림 대조(옛 그림이 남은 장이 없는지) → `입고.py --시험`. 사람이 정할 것(새 쉼 자리 · 낱말이 사라진 강조)은 대본 글만 보고 정하므로
   음성을 사기 전에 그 목록을 찍고 멈춘다. 채운 뒤 같은 명령을 다시 돌리면 이미 한 것은 건너뛴다. 낸 영상 옆 기록(`_작업/영상_자막_기록/`의 자막 · 시간표)이
   없거나 읽을 수 없으면 좌표를 대며 멈춘다. 목소리는 낸 영상의 시간표 머리와 같아야 한다.
 - 덱키: `통합N`. 대본은 `산출물/통합반/이론/NN회차/대본/*.md`, 강조 설정은 `구성/통합반/NN회차/강조_통합반_NN회차_<대본 이름>.json`.
@@ -151,8 +152,12 @@ def fix(a, nn, scripts, cfg, out):
     tool, _ = video_tools()
     S = tool.slides_text(s)
     extra = {int(x) for x in a.slides.split(",") if x.strip()}
+    sys.path.insert(0, str(HERE / "검사")); import 덱그림대조
+    _, moved = 덱그림대조.changed(old, s)   # 덱 글 · 그림만 바뀌고 말은 그대로인 장 — 낭독 견줌으로는 보이지 않는다
+    if moved: print(f"[덱이 바뀐 장] {', '.join(str(n) for n, _, _ in moved)} — 낸 영상의 화면이 지금 덱 그림과 다르다. 함께 다시 만든다", flush=True)
+    extra |= {n for n, _, _ in moved}
     firsts = sorted({f for f, _, _, _ in changed} | {f for f, l, _ in S if extra & set(range(f, l + 1))})
-    if not firsts: stop("바뀐 구획이 없다 — 화면이나 강조만 바꿨으면 --장으로 그 장을 준다")
+    if not firsts: stop("바뀐 구획이 없다(말 · 덱 그림 모두 낸 영상과 같다) — 강조만 바꿨으면 --장으로 그 장을 준다")
     chars = sum(len(t) for _, _, t, _ in new)
     print(f"[바뀐 장] {', '.join(map(str, firsts))} · 낭독이 낸 영상과 다른 구획 {len(changed)}개 · 새로 살 구획 {len(new)}개 · "
           f"{chars}자(약 {chars * 0.485:.0f}크레딧 — 글자당 0.485, 통합3 실측)", flush=True)
@@ -185,6 +190,7 @@ def fix(a, nn, scripts, cfg, out):
         print(f"[사기] {sec}초 · {text.strip().splitlines()[-1] if text.strip() else ''}", flush=True)
         if code: stop(f"음성 사기가 멈췄다 — 로그 {logs / f'고침_{s.stem}_사기.txt'}")
     step("바꿔 끼우기", [PY, HERE / "장바꿔끼우기.py", old, s, *firsts, "--출력", out / s.stem] + (["--audio-ledger", out / "음성기록.json"] if new else []))
+    step("덱 그림 대조", [PY, HERE / "검사/덱그림대조.py", out / s.stem / "강조" / f"{name}.mp4", s])
     step("입고 시험", [PY, HERE / "입고.py", out / s.stem, "--시험"])
     record(out, f"고침 {s.stem} · 전체", round(time.time() - t0, 1))
     print(f"고침 통과 · {time.time() - t0:.0f}초 — {out / s.stem / '이음새'}의 그림을 본 뒤 입고.py {out / s.stem}로 올린다(영상 길 12 · 19)", flush=True)
@@ -194,7 +200,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("deck"); ap.add_argument("stage", choices=["준비", "사기", "굽기", "고침"])
     ap.add_argument("--기존", dest="old", default="", help="고침: 낸 영상(강조까지 입힌 mp4)")
-    ap.add_argument("--장", dest="slides", default="", help="고침: 화면 · 강조만 바뀐 장(쉼표로 여럿)")
+    ap.add_argument("--장", dest="slides", default="", help="고침: 강조만 바뀐 장(쉼표로 여럿). 덱 글 · 그림이 바뀐 장은 스스로 찾는다")
     ap.add_argument("--voice", required=True); ap.add_argument("--출력", dest="out", required=True)
     ap.add_argument("--편", dest="only", default="")
     ap.add_argument("--상한", dest="cap", type=int, default=0)
