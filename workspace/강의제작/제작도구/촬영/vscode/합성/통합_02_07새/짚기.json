@@ -39,5 +39,39 @@
    "phrase": "아까 구동 모터는"
   },
   "대신": true
+ },
+ {
+  "cue": "wn0105",
+  "phrase": "위쪽 다섯 줄은",
+  "text": "Asset — 식별자: 설비 코드",
+  "where": "terminal"
+ },
+ {
+  "cue": "wn0105",
+  "phrase": "MONITORED_BY는",
+  "text": "(Component)-[:MONITORED_BY]->(Sensor)",
+  "where": "terminal",
+  "to": {
+   "cue": "wn0105",
+   "phrase": "맨 아래로 내려가면"
+  }
+ },
+ {
+  "cue": "wn0402",
+  "phrase": "설비 테이블 네 행은",
+  "text": "equipment.csv 4줄 → Asset 4개",
+  "where": "terminal"
+ },
+ {
+  "cue": "wn0402",
+  "phrase": "센서도 서른아홉 행에서",
+  "text": "sensors.csv 39줄 → Sensor 39개",
+  "where": "terminal"
+ },
+ {
+  "cue": "wn0406",
+  "phrase": "MATCH로 양쪽 노드를",
+  "text": "MATCH (a:Asset {id: row.from_id})",
+  "where": "editor"
  }
 ]
