@@ -18,7 +18,7 @@ python build_session4_labs.py load --apply [--course 실전반]
   (옛 4회차 랩 두 폴더 knowledge-extract-lab · knowledge-graph-lab은 새 판이 들어가는 커밋에서 지운다). 실전반 --apply는 통합반을 먼저 --apply한 뒤 한다.
 - 학생용 완성본(코딩랩 K-4)은 session4_completed.py가 만든다.
 
-판: v4 — 2026-12-16 반마다 나눔: 통합반 판은 v3에서 실전반 몫을 뺀 판(실전반 판은 v3 그대로 — 작업/2026-12-16_반마다-실습자료-나누기).
+판: v4 — 2026-12-16 반마다 나눔: 통합반 판은 v3에서 실전반 몫을 뺀 판(실전반 판은 v3 그대로 — workspace 269e041d).
 v3 — 2026-12-15 추가 단계 자료를 덧붙임 ZIP에서 실습 ZIP 안 랩 맨 위 extra/로(위 둘째 줄), 규칙 파일 끝에 extra 줄(session4_labs.EXTRA_RULE4),
 추가 단계 부탁 글 셋(HX_ADD · HX_PLACE(새로) · RETIRE)에 「extra 폴더에 와 있어」와 지금 쓰는 자리에 넣는 말.
 v2 — 2026-12-10 실전반 실습 ZIP = 통합반 실습 ZIP, 덧붙임 ZIP 따로(사용자 「실전반 실습 ZIP = 통합반 실습 ZIP, 덧붙임 자료는 따로 된 덧붙임 ZIP」).

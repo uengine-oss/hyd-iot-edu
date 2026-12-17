@@ -8,7 +8,7 @@ python session3_completed.py <criteria|judge> --from <녹화 끝의 랩 사본> 
 - --from은 그 편 녹화의 마지막 take가 남긴 랩 사본(작업/촬영/vscode/<take>/랩사본 — app/features/와 그 take 끝 화면 output/result.html)이다. 실전반 덧붙임 편은
   통합반 편을 찍은 같은 폴더에 이어 찍어 그 폴더가 덧붙임 끝 상태이므로, 통합반 완성본은 공통 편 마지막 take의 사본에서 짓는다. 2026-12-17 녹화의 네 자리:
     criteria 통합반 p1217-ca-10 · 실전반 p1217-xa-02d,  judge 통합반 p1217-cj-11 · 실전반 p1217-xj-01f
-  녹화 폴더(촬영도구/segs/lab-common.mjs의 ca · cj)의 받은 파일은 v37과 AGENTS.md의 실전반 extra 줄(v35)만 다르다(작업/2026-12-16_실습-화면윤문/3회차/완성본_만든것.md).
+  녹화 폴더(촬영도구/segs/lab-common.mjs의 ca · cj)의 받은 파일은 v37과 AGENTS.md의 실전반 extra 줄(v35)만 다르다(2026-12-17 완성본을 만들 때 잼).
 - 확인: 묶은 ZIP을 새 폴더에 풀어 .env 없이 학생 조건(UTF-8 모드 꺼짐)으로 가이드의 명령 차례(COMMANDS)를 돌려 끝 코드가 모두 0이고, 마지막 명령이 쓴 결과 화면이
   녹화 마지막 화면(--from의 output/result.html)과 바이트까지 같은지 본다 — 「방금 실행한 명령」 줄까지 같으므로 녹화 끝이 가이드 끝 명령이었는지도 함께 잰다.
   판단 기능 랩은 python run.py test의 답안지 줄마다 판단 기능의 답이 답안지와 같은지도 본다. 반이 맞는 사본인지도 본다 — 통합반 완성본에는 실전반 몫

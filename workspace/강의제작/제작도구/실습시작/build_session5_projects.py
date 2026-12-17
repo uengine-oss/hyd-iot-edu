@@ -82,7 +82,7 @@ WORK = ROOT / '작업/검사/session5-projects'
 SESSION = '온라인 05회차'
 COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v16-lab'),
            '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v15-practical')}
-# v16(2026-12-16, 통합반만): v15에서 실전반 몫(share)을 뺀 판 — 반마다 나눔(사용자 「반으로 나누셈」, 작업/2026-12-16_반마다-실습자료-나누기). 공통 과정의 파일은 v15와
+# v16(2026-12-16, 통합반만): v15에서 실전반 몫(share)을 뺀 판 — 반마다 나눔(사용자 「반으로 나누셈」, workspace 269e041d). 공통 과정의 파일은 v15와
 # 바이트까지 같고, 실전반 판은 v15 그대로다.
 # v15(2026-12-15): 실전반 추가 단계 자료를 덧붙임 ZIP에서 실습 ZIP 안 랩 맨 위 extra/로(사용자 「옮김 (2회차처럼)」 — 4~8회차, 작업/2026-12-15_통합3-미리세팅).
 # 규칙 파일 끝에 extra 줄(project_layout.EXTRA_RULE), add-unit은 extra/new_unit/을 읽고, 정비 표준 작업은 extra/task_standards.csv. 추가 단계 부탁 글 둘에 「extra 폴더에 따로 와 있는」

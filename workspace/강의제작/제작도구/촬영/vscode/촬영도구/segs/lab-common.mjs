@@ -63,7 +63,7 @@ export const LABS = {
  // resetLab은 output/을 지우므로 첫 구간(결과 화면) 전에 녹화 밖에서 python run.py design을 다시 돌린다. 요청 구간을 다시 찍으려면 _3장끝/의 features를 되돌려 놓는다.
  ws: {dir: 'D:/HYD-Practice/wsp-c9e8ebbb/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 6, cues: '통합_02_샘플5분_큐.json', readme: false},
  p308: {dir: 'D:/HYD-Practice/p308p-f1a55b73/work-card-lab', zip: OUT + '실전반/실습/03회차/랩/work-card-lab.zip', features: 10, cues: '실전_03_08_작업카드_큐.json'},
- // ca · cj = 새 3회차 05 · 06(편 폴더 합성/통합_03_05 · 통합_03_06). 2026-12-16부터 반마다 실습 ZIP이 달라(통합반 = 실전반 − 실전반 몫, 작업/2026-12-16_반마다-실습자료-나누기)
+ // ca · cj = 새 3회차 05 · 06(편 폴더 합성/통합_03_05 · 통합_03_06). 2026-12-16부터 반마다 실습 ZIP이 달라(통합반 = 실전반 − 실전반 몫, workspace 269e041d)
  // 촬영 폴더는 통합반 ZIP(extra: false)이고, plus는 덧붙이는 반(실전반)의 ZIP이다. 실전반 영상은 통합반 영상에 덧붙임을 이어 붙인 한 영상이라(강의 README 「이 강의」) 공통 편은 한 번만 찍고,
  // 덧붙임 편(실전_03_05덧 · 실전_03_06덧, 구간 · 큐 머리 xa · xj — 같은 접두)의 되돌리기가 그 폴더에 실전반 몫(extra/ · 규칙 파일 끝 줄 — plusOverlay)을 얹은 뒤 그 끝 화면에서 잇는다.
  // ZIP이 바뀌면 새 폴더에 풀어 zip · dir를 함께 고친다. 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
@@ -75,7 +75,7 @@ export const LABS = {
  // 반마다 실습 ZIP이 달라(위 ca · cj와 같은 꼴) 촬영 폴더는 통합반 ZIP(extra: false)이고 plus는 실전반 ZIP이다. 덧붙임 편(실전_04_05덧 · 06덧 · 07덧, 구간 · 큐 머리 xe · xl · xu — 같은 접두)의
  // 되돌리기(segs/ingest4.mjs overlayExtra4)가 통합반 편 끝 폴더에 실전반 몫(extra/ · 규칙 파일 · 추가 단계에서만 치는 명령)을 얹은 뒤 그 끝 화면에서 잇는다.
  // 그 편 첫 부탁에서 Codex가 extra/의 자료를 data/의 같은 자리에 넣으므로, ie · ib · iu 되돌리기는 ZIP과 다른 파일을 모두 ZIP 판으로 돌린다.
- // 지금 ZIP은 12-16 반마다 나눈 판(작업/2026-12-16_반마다-실습자료-나누기/검사/s4-*)의 사본이다. 산출물에 --apply한 뒤 녹화할 때는 zip · plus를 산출물 자리로 고치고, 바이트가 바뀌면 새 폴더에 풀어 dir도 고친다.
+ // 지금 ZIP은 4회차 작업 폴더 `화면찍기/랩/`의 녹화용 판이다(랩 고침 workspace 47f29ccf). 산출물에 --apply한 뒤 녹화할 때는 zip · plus를 산출물 자리로 고치고, 바이트가 바뀌면 새 폴더에 풀어 dir도 고친다.
  // VS Code 3의 ZIP은 VS Code 2 녹화 판으로 앞 편 몫을 다시 지어(그래프 노드 이름을 잇는다) 새 폴더에 풀고 이 줄을 고친다. 옛 4회차 줄(i404 · i405)은 옛 판 지울 목록에 든다.
  ie: {dir: 'D:/HYD-Practice/iep-695ade93/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_pra.zip', features: 4, cues: '통합_04_05_골라나누고뽑기_큐.json', readme: false, extra: false},
  ib: {dir: 'D:/HYD-Practice/ibp-1c5933c6/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_pra.zip', features: 12, cues: '통합_04_06_잇고검토해넣기_큐.json', readme: false, extra: false},
