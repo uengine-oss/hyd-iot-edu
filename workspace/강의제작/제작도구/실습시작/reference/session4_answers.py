@@ -519,13 +519,25 @@ assert EXPECTED.count(EXPECTED_Q2) == 1
 EXPECTED_UPDATE = EXPECTED.replace(EXPECTED_Q2, EXPECTED_Q2_NEW)
 
 
+PROHIBITION_RULE = '- 금지_사항은 그 문장만 읽어도 무엇을 하면 안 되는지 알 수 있게 적는다(「…하지 않는다」처럼).\n'      # 부탁 06-1(BANS) 끝이 더하게 한 한마디
+
+
+def extract_prompt_load():
+    """VS Code 2를 마친 추출 지시 — 판정하며 뜻이 거꾸로 읽히는 금지 사항을 고친 뒤 부탁 06-1로 「지킬 것」에 한마디를 더한 판(갱신 랩이 받는다).
+    추출 랩 완성본은 녹화에서 받은 LLM의 답을 다시 쓰니 VS Code 1 판(extract_prompt) 그대로 둔다 — 지시 글이 바뀌면 같은 요청으로 보지 않는다."""
+    text, anchor = extract_prompt(), '- 청크 글에 없는 항목은 「같이 읽을 절」에서 찾아 채운다.\n'
+    if text.count(anchor) != 1:
+        raise ValueError(f'추출 지시의 「지킬 것」 끝 줄이 {text.count(anchor)}번 있습니다(한 번이어야 함)')
+    return text.replace(anchor, anchor + PROHIBITION_RULE)
+
+
 def extract_prompt_update():
     """VS Code 3 4단계: 추출 지시 안 본보기(팬 최대 운전)의 완료 확인 기준을 새 판(3판 8.6 — data_session4.RECOVER_NEW) 원문으로 고친 것(부탁 OURS — 강사 참조 시험이 쓴다)."""
     import data_session4 as D4
     old_quote, new_quote = json.dumps(D4.RECOVER_OLD, ensure_ascii=False), json.dumps(D4.RECOVER_NEW, ensure_ascii=False)
     old_text = json.dumps('조치 뒤 15분 동안 유온 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지된다', ensure_ascii=False)
     new_text = json.dumps('조치 뒤 15분 동안 유온 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지되며, 같은 15분 동안 냉각 효율 CE가 조치 전보다 떨어지지 않는다', ensure_ascii=False)
-    text = extract_prompt()
+    text = extract_prompt_load()
     for old, new in ((old_quote, new_quote), (old_text, new_text)):
         if text.count(old) != 1:
             raise ValueError(f'추출 지시의 본보기에 고칠 글이 {text.count(old)}번 있습니다(한 번이어야 함): {old[:60]}')

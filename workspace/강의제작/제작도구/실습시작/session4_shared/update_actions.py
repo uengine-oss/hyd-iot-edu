@@ -1,4 +1,4 @@
-"""바뀐 곳만 다시 넣기 — 고친 매뉴얼의 바뀐 절에서 온 지식만 출처로 찾아 다시 넣는다. 두 판 견주기 · 바뀐 곳 찾기 쿼리 실행 · 걸린 청크만 다시 추출하기를 더한다. 미리 만들어 둔 코드 — 고치지 않는다.
+"""새 판본 갱신 — 고친 매뉴얼의 바뀐 절에서 온 지식만 출처로 찾아 다시 넣는다. 두 판 견주기 · 바뀐 곳 찾기 쿼리 실행 · 걸린 청크만 다시 추출하기를 더한다. 미리 만들어 둔 코드 — 고치지 않는다.
 
 두 판을 절마다 견주는 일과, 바뀐 곳 찾기 쿼리가 찾은 줄의 SOP를 앞 편 기능으로 다시 뽑아 그 줄만 바꿔 넣는 실행은 누가 해도 같아서 여기서 한다.
 무엇을 바꿀지(바뀐 곳 찾기 쿼리 — 돌려준 SOP · 근거_문장이 바꿀 줄이다)와 지난 지식을 어떻게 둘지(넣는 기능)는 app/features/에서 정한다.
@@ -12,7 +12,7 @@ from app.utils import graph as GR
 from app.utils import load_actions as LA
 from app.utils.common import Asker, block, call, lead
 
-TITLE = '바뀐 곳만 다시 넣기'
+TITLE = '새 판본 갱신'
 CHANGES = D.OUTPUT / 'changes.json'
 HITS = D.OUTPUT / 'changed.json'
 FRESH = D.OUTPUT / 'reextracted.json'

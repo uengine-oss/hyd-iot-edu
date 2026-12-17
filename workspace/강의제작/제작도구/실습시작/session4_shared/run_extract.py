@@ -1,6 +1,7 @@
 """명령 하나를 실행하고, 결과를 터미널과 결과 화면(output/result.html)에 보인다.
 
 python run.py                 폴더의 문서 목록(data/document_list.csv)을 보인다
+python run.py show            닫은 결과 화면(output/result.html)을 브라우저로 다시 연다 — 명령은 실행하지 않는다
 python run.py sources         넣을 문서를 고르는 기능 — app/features/sources.py의 choose_sources(data_folder, features_folder)를 부른다.
                               돌려줄 것: 문서마다 dict 하나 {'문서_번호', '판', '파일'(data/ 안의 경로), '넣음'(True · False, 또는 표에 적는 말 「넣음」 · 「뺌」), '까닭'} — 빼는 문서도 함께
 python run.py chunks          청크로 나누는 기능 — 넣는 문서(choose_sources에서 넣음이 True인 것)를 app/features/chunks.py의 make_chunks(documents)에 넘긴다.
@@ -48,6 +49,14 @@ def main():
         except llm_client.Stop as stop:      # 멈춘 까닭은 여기서 한 번만 찍는다(명령 실행 중의 멈춤은 결과 블록이 찍는다)
             print(stop.message)
             sys.exit(stop.code)
+    if sys.argv[1:] == ['show']:      # 닫은 결과 화면을 다시 연다 — 명령은 실행하지 않는다
+        target = ROOT / 'output' / 'result.html'
+        if not target.exists():
+            print('아직 결과 화면이 없어요 — 명령을 하나 실행하면 output/result.html이 생깁니다')
+            sys.exit(1)
+        print('결과 화면: output/result.html — 브라우저로 엽니다')
+        webbrowser.open(target.as_uri())
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=actions.TITLE)
     parser.add_argument('action', nargs='?', default='look', choices=list(actions.COMMANDS))
     parser.add_argument('documents', nargs='*', help='extract만 — 돌릴 문서 번호(비우면 넣는 문서 모두)')
@@ -69,7 +78,7 @@ def main():
     command = 'python run.py' + (f' {args.action}' if args.action != 'look' else '') + ''.join(f' {d}' for d in args.documents)
     target.write_text(local(page(f'{actions.TITLE} — {title}', f'방금 실행한 명령: {command}', blocks)), encoding='utf-8', newline='\n')
     print(local('\n'.join(lines(blocks))))
-    print('\n결과 화면: output/result.html' + ('' if first else ' — 열어 둔 화면에서 F5로 새로 고침합니다'))
+    print('\n결과 화면: output/result.html' + ('' if first else ' — 열어 둔 화면에서 F5로 새로 고침합니다(닫았으면 python run.py show)'))
     if first and not args.no_open:
         webbrowser.open(target.as_uri())
     sys.exit(1 if any(b['kind'] == 'lead' and b.get('tone') == 'stop' for b in blocks) else 0)

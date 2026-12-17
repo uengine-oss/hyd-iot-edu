@@ -1,7 +1,7 @@
 """통합반 · 실전반 4회차 VS Code 랩 셋 — 매뉴얼을 지식 그래프에 넣는 인제스천 기능 하나의 세 토막(build_session4_labs.py가 build(lab, folder) · extra_guide(lab)를 부른다).
 
 - ingest-extract(VS Code 1): 넣을 문서 고르기 · 지금 쓰는 판만 · 절마다 자르기 · 청크마다 LLM에게 SOP 뽑게 하기 — 3회차 SOP 표와 견주어 고친다.
-- ingest-load(VS Code 2): 답안지 · 개체 연결(그래프의 설비 · 부품에 잇기) · 사람이 볼 것 고르기 · 판정 · 넣을 모양 · 뺄 것만 빼고 넣기 · 보전팀 질문 쿼리.
+- ingest-load(VS Code 2): 답안지 · 개체 연결(그래프의 구성 요소 · 부품에 잇기) · 사람이 볼 것 고르기 · 판정 · 넣을 모양 · 뺄 것만 빼고 넣기 · 보전팀 질문 쿼리.
 - ingest-update(VS Code 3): 바뀐 절에서 온 지식을 출처로 찾는 쿼리 · 새로 뽑힌 것만 판정 · 지난 기준은 남기고 질문의 답에서 빼기 · 같은 질문 다시.
 - 뒤 편 ZIP은 앞 편의 결과(data/extracted/)와 앞 편 기능 강사 판(app/features/ — reference/session4_answers)을 받는다(작업 폴더 흐름 초안 0절).
 - 학생이 Codex와 짓는 것은 app/features/의 기능(판단이 든 코드)이고, 미리 주는 것은 배관(session4_shared — 문서 읽기 · LLM 부르기 · 랩 DB · 결과 화면)이다(코딩랩 K-3).
@@ -674,6 +674,7 @@ LOAD_PURPOSE = ('이론에서 배운 개체 연결 · 검토 · 적재 · 역량
 LOAD_DOC = """명령 하나를 실행하고, 결과를 터미널과 결과 화면(output/result.html)에 보인다. 넣은 그래프는 Neo4j Browser에서 본다.
 
 python run.py              앞에서 뽑은 SOP 줄(data/extracted/sop_rows.csv)의 수
+python run.py show         닫은 결과 화면(output/result.html)을 브라우저로 다시 연다 — 명령은 실행하지 않는다
 python run.py db           이 폴더 전용 랩 DB를 켠다. 비어 있으면 2회차 지식 그래프(설비 · 부품, data/graph/session2_graph.cypher)를 넣는다. Neo4j Browser 주소를 보인다
 python run.py link         잇는 기능 — SOP 줄과 그래프의 노드를 app/features/link.py의 link_rows(rows, graph)에 넘긴다.
                            rows: SOP 줄마다 dict 하나(줄 · 문서_번호 · 판 · 절 · 청크_번호 · SOP · 항목 · 순서 · 내용 · 근거_문장 · 근거_절 …) — 줄은 「SOP:항목:번호」로 줄마다 다르다
@@ -750,7 +751,7 @@ def load_steps():
           'Codex 새 대화를 열고 답안지를 부탁하세요. 답이 오면 근거 문장 한두 개를 원문에서 [Ctrl+F]로 찾아보세요.',
           side=[L.file('data/maintenance_request.md', memo_questions())], asks=(EXPECT,), ai=1, group='답안지', care=ALLOW,
           tip='질문 여섯 개마다 답과 근거 문장이 답안지(`expected_answers.csv`)에 있고, 찾아본 근거 문장이 원문에 글자 그대로 있으면 됩니다.'),
-        S('개체 연결 — 그래프의 설비 · 부품에 잇기', [
+        S('개체 연결 — 그래프의 구성 요소 · 부품에 잇기', [
             '글에 적힌 이름을 그래프에 이미 있는 노드에 잇는 개체 연결입니다. 구성 요소 · 준비사항 항목의 이름을 2회차 그래프의 구성 요소 · 부품에 이어야, 설비를 물었을 때 그 설비의 매뉴얼 조치까지 따라갑니다.',
             '품번이 있으면 품번으로, 없으면 이름으로 잇되 띄어쓰기 · 괄호와, 매뉴얼 쪽 이름 뒤의 수량 · 괄호 속 덧붙임은 표기 차이로 봅니다. 그래프 쪽 이름의 괄호 속 종류(고온형 같은)는 '
             '다른 부품을 가르는 이름이라 떼지 않습니다. 구성 요소는 그 문서를 쓰는 모델의 설비(문서 목록의 적용 모델)마다 다 잇고, '
@@ -962,7 +963,7 @@ def retire_steps():
 def build_update(folder):
     D.write(folder / 'data', 'update')
     F.write(folder / 'data/extracted/sop_rows.csv', shipped('extract_sop_rows.csv'))
-    templates(folder, A.extract_files())
+    templates(folder, {**A.extract_files(), 'extract_prompt.md': A.extract_prompt_load()})      # 실습 2(VS Code 2)를 마친 지시
     templates(folder, A.load_files())
     templates(folder, {'review_log.csv': shipped('review_log.csv')})
     templates(folder, UPDATE_TEMPLATES)

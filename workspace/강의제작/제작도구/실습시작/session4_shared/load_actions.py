@@ -1,4 +1,4 @@
-"""검토해서 그래프에 넣기 — 뽑은 SOP를 그래프에 잇고 사람이 볼 줄을 골라 판정한 뒤 넣고, 보전팀 질문으로 확인한다. 명령마다 학생 기능(app/features/)을 불러 실행하고 결과를 블록으로 돌려준다. 미리 만들어 둔 코드 — 고치지 않는다.
+"""개체 연결 · 검토 · 적재 — 뽑은 SOP를 그래프에 잇고 사람이 볼 줄을 골라 판정한 뒤 넣고, 보전팀 질문으로 확인한다. 명령마다 학생 기능(app/features/)을 불러 실행하고 결과를 블록으로 돌려준다. 미리 만들어 둔 코드 — 고치지 않는다.
 
 맞다 · 틀리다는 가르지 않는다. 질문의 답은 답안지(app/features/expected_answers.csv)의 답 옆에 나란히 놓아 사람이 본다.
 넣을 수 없는 곳(Neo4j가 돌려준 오류)은 그 쿼리를 짚어 알리고, 오류 없이 지나갔지만 찾는 노드가 없어 아무 일도 하지 않은 쿼리도 짚어 알린다.
@@ -12,7 +12,7 @@ from app.utils import graph as GR
 from app.utils.common import Blank, block, call, lead
 from app.utils.extract_actions import check_list      # 학생 기능이 돌려준 목록의 꼴 검사 — 추출 · 넣기가 한 벌을 쓴다
 
-TITLE = '검토해서 그래프에 넣기'
+TITLE = '개체 연결 · 검토 · 적재'      # 실습 1(잇기 · 볼 줄) · 실습 2(판정 · 넣기 · 질문)에 걸친 랩 — 옛 「검토해서 그래프에 넣기」는 실습 1 화면에서 「아직 넣지 않았다」는 말과 부딪혔다
 EXTRACTED = D.DATA / 'extracted' / 'sop_rows.csv'      # 앞에서 SOP를 뽑아 받은 결과
 ROWS_FILE = D.OUTPUT / 'sop_rows.csv'                  # 이 폴더에서 다시 뽑았으면 이쪽
 LINKS_FILE = D.OUTPUT / 'links.csv'
@@ -217,7 +217,7 @@ def link(_):
                                g['sops'][0] + (f' 외 {len(g["sops"]) - 1}개' if len(g['sops']) > 1 else ''),
                                {'lines': g['why']} if len(g['why']) > 1 else (g['why'][0] if g['why'] else '')]
                               for (name, how, _), g in groups.items()]))
-    return '개체 연결로 그래프의 설비 · 부품에 잇기', blocks
+    return '개체 연결로 그래프의 구성 요소 · 부품에 잇기', blocks
 
 
 def pick(_, rows=None, what='SOP 줄'):
@@ -513,7 +513,7 @@ def ask(_):
 COMMANDS = OrderedDict([
     ('look', ('넣을 SOP 줄', lambda _: ('넣을 SOP 줄', [lead(f'SOP 줄 {len(current_rows())}개', 'info', '앞에서 뽑은 것: data/extracted/sop_rows.csv')]))),
     ('db', ('랩 DB 켜기', db)),
-    ('link', ('개체 연결로 그래프의 설비 · 부품에 잇기', link)),
+    ('link', ('개체 연결로 그래프의 구성 요소 · 부품에 잇기', link)),
     ('pick', ('사람이 볼 줄 고르기', pick)),
     ('load', ('그래프에 넣기', load)),
     ('ask', ('보전팀 질문 묻기', ask)),
