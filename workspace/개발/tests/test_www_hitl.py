@@ -134,7 +134,8 @@ def test_화면에서_만든_조치_방법만_지우기_단추가_있고_거절�
             page.locator("dialog.confirm-dialog button[value='ok']").click()
             page.wait_for_function("!document.querySelector(\"#skillList [data-skill='skill:sop-mine-1']\")", timeout=8000)
             toast = page.locator('#toaster').inner_text()
-            assert '「내가 만든 조치」 조치 방법을 지웠습니다' in toast and '판단 기록 3건은 남습니다' in toast and '후보 규칙 1개도 함께 지웠습니다' in toast
+            assert ('「내가 만든 조치」 조치 방법을 지웠습니다. 이 조치 방법을 고른 판단 기록 3건은 남습니다. '
+                    '이 조치 방법만 내던 후보 규칙 1개도 함께 지웠습니다.') in toast      # 문장 사이를 띄운다(붙여 이어 「…지웠습니다.이 …」로 보였다)
             assert deletes == [('skill:sop-mine-2', True), ('skill:sop-mine-1', True)]
             b.close()
     finally:
