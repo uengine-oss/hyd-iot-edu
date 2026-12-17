@@ -15,6 +15,7 @@
     문장바꾸기.py가 문장 경계를 고르는 데 쓴다. 받은 글자를 이으면 보낸 said와 같아야 하고 꼴(세 목록 길이 · 시각 차례 · 음성 길이 안 — 공용 문장끼우기.py와 같은 검사)이
     맞아야 한다 — 다르면 산 음성과 기록은 남기고(다시 사지 않게) 그 큐 id를 대며 멈춘다. 이 칸이 있는 기록이 「글자 시각과 함께 산 음성」이고, 읽는 쪽은 값이 틀리면 받아쓰기로
     넘어가지 않고 멈춘다. 2026-12-03 앞에 산 음성 기록에는 이 칸이 없다(말시각.py · 문장바꾸기.py가 받아쓰기 길로 다룬다).
+  끝소리 = 사자마자 걷어 낸 「끝에 새어 든 다음 말의 첫소리」의 앞 길이와 시작(끝소리.py — 걷어 낸 큐에만 있고, duration_ms · 글자 시각의 끝은 걷어 낸 뒤의 값이다).
   previous_text · next_text = 요청에 보낸 앞뒤 글 그대로(보내지 않은 쪽은 null — 아래 「앞뒤 글」).
   read_as · comma_pause = said를 만든 큐 파일 값({} · false 포함). 말시각.py가 said 글자를 큐 글 자리로 되돌릴 때 쓴다(큐 파일을 찾지 않게 기록이 스스로 갖는다).
   문장바꾸기.py가 끼운 기록에는 spliced(끼운 차례), 줄이기.py가 던 기록에는 cuts · before_cuts가 더 붙는다(쓰는 법은 그 파일 머리말).
@@ -29,6 +30,7 @@ from pathlib import Path
 from common import ffmpeg, tool
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / '기존제작' / 'tools' / 'video'))   # 이론 · 실습 공용 음성 부품
 from 읽는소리 import said as said_of
+import 끝소리
 import 문장끼우기
 import 음성주문
 sys.stdout.reconfigure(encoding='utf-8')
@@ -80,6 +82,7 @@ if AUDIO is None:
 if not estimate:
     AUDIO.mkdir(parents=True, exist_ok=True)
 made = chars = credits = 0
+off = []   # 글자 시각이 실제 말과 어긋나 끝소리를 가를 수 없던 큐
 new = []
 order = cfg['cues']   # 앞뒤 글은 큐 파일 차례에서 고른다(구간 · --큐로 고르기 전 — 머리말 「앞뒤 글」)
 for n, c in enumerate(order):
@@ -120,10 +123,16 @@ for n, c in enumerate(order):
         sys.exit(f"{c['id']}: 받은 글자를 이으면 보낸 said와 다르다(받은 {len(chs)}자 · 보낸 {len(send)}자, 처음 다른 자리 "
                  f"{next((i for i, (a, b) in enumerate(zip(chs, send)) if a != b), min(len(chs), len(send)))}) — 기록 {meta.name}의 alignment를 본다(다시 사지 않는다)")
     made += 1; chars += len(c['text']); credits += cost
-    print(c['id'], dur, cost, flush=True)
+    try:
+        leak = 끝소리.고침(mp3, meta, ff)   # 끝에 새어 든 다음 말의 첫소리(까닭 · 판정은 그 파일 머리말)
+    except 끝소리.어긋남 as e:
+        off.append(c['id']); leak = 0; print(f"{c['id']}: {e} — 들어 보고 다시 산다", flush=True)
+    print(c['id'], dur - leak, cost, f'끝소리 {leak}ms 걷어 냄' if leak else '', flush=True)
 if estimate:
     print(f"견적(사지 않음): 음성 {cfg['voice_id']} · {cfg['model_id']} · 쓸 폴더 {AUDIO}")
     print('새로 살 큐', len(new), '보낼 글자', sum(n for _, n in new), '— 크레딧 어림은 글자 수 × 영상 V-4 단가')
     print(' '.join(i for i, _ in new))
     sys.exit(0)
 print('generated', made, 'chars', chars, 'credits', credits)
+if off:
+    sys.exit(f'글자 시각이 실제 말과 어긋난 큐: {off}')
