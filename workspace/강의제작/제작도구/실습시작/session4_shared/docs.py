@@ -67,7 +67,14 @@ def table(path, required=()):
 
 
 def write_table(path, columns, rows):
-    """줄 dict 목록을 CSV로 — columns에 없는 키는 뒤에 붙인다."""
+    """줄 dict 목록을 CSV로 — columns에 없는 키는 뒤에 붙인다. 쉼표가 든 값의 따옴표는 알아서 붙는다.
+    이미 있는 파일이면 맨 위 # 줄(그 표에 무엇을 적는지 알리는 설명)은 그대로 두고 그 아래를 쓴다."""
+    note = []
+    if Path(path).exists():
+        for line in read_text(path).splitlines():
+            if not line.lstrip().startswith('#'):
+                break
+            note.append(line)
     keys = list(columns)
     for row in rows:
         for k in row:
@@ -79,7 +86,7 @@ def write_table(path, columns, rows):
     for row in rows:
         w.writerow([row.get(k, '') if not isinstance(row.get(k), (list, dict)) else json.dumps(row.get(k), ensure_ascii=False) for k in keys])
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(buf.getvalue(), encoding='utf-8', newline='')
+    Path(path).write_text(''.join(line + '\n' for line in note) + buf.getvalue(), encoding='utf-8', newline='')
 
 
 def document_list():
@@ -99,8 +106,15 @@ def squash(text):
 
 
 def sentences(text):
-    """근거 칸의 글을 문장으로 나눈다 — 문장 끝 부호(. ! ? 。) 뒤 띄어쓰기에서 끊는다."""
-    return [s for s in re.split(r'(?<=[.!?。])\s+', str(text).strip()) if s.strip()]
+    """근거 칸의 글을 문장으로 나눈다 — 문장 끝 부호(. ! ? 。) 뒤 띄어쓰기와 줄바꿈에서 끊는다. 「1.」처럼 단계 앞에 붙은 번호는 뒤 문장에 붙여 둔다.
+    줄바꿈에서도 끊어야 「## 절 제목」 줄과 그 아래 문장을 한 칸에 이어 적은 근거가 원문의 두 자리에서 따로 찾아진다."""
+    out = []
+    for s in re.split(r'(?<=[.!?。])\s+|\s*\n\s*', str(text).strip()):
+        if out and re.fullmatch(r'\d+\.', out[-1]):
+            out[-1] += ' ' + s
+        elif s.strip():
+            out.append(s)
+    return out
 
 
 def quoted(sentence, text):

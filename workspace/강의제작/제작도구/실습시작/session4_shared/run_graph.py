@@ -30,7 +30,11 @@ def local(text):
 
 def main():
     if sys.argv[1:2] and sys.argv[1] in ('--paste', '--count'):      # 키 없이 채팅으로 받은 답 남기기 · 받은 답 기록 수 보기 — LLM이 멈출 때 이 명령을 알려 준다
-        sys.exit(llm_client.main(sys.argv[1:]))
+        try:
+            sys.exit(llm_client.main(sys.argv[1:]))
+        except llm_client.Stop as stop:      # 멈춘 까닭은 여기서 한 번만 찍는다(명령 실행 중의 멈춤은 결과 블록이 찍는다)
+            print(stop.message)
+            sys.exit(stop.code)
     parser = argparse.ArgumentParser(description=actions.TITLE)
     parser.add_argument('action', nargs='?', default='look', choices=list(actions.COMMANDS))
     parser.add_argument('documents', nargs='*', help='extract만 — 돌릴 문서 번호(비우면 넣는 문서 모두)')
@@ -46,7 +50,7 @@ def main():
     except llm_client.Stop as stop:
         title, blocks = name, [lead('LLM에 보내지 못했어요', 'stop', model_message(stop))]
     except (Off, DockerOff) as off:
-        title, blocks = name, [lead('랩 DB에 닿지 못했어요', 'stop', str(off))]
+        title, blocks = name, [lead(getattr(off, 'head', Off.head), 'stop', str(off))]
     output = ROOT / 'output'
     output.mkdir(exist_ok=True)
     target = output / 'result.html'

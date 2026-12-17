@@ -5,7 +5,8 @@
   고칠 문장은 원문에 꼭 한 번 있어야 하고, 없으면 멈춘다(원문이 바뀌면 여기를 다시 본다).
 - HM-8 1판(지난 판): 2판과 다른 곳은 SOP-COOL-14 핀 세척 한 곳 — 1판은 고압수 세척을 허용했고 2판이 금지로 고쳤다(실제 개정에서 흔한 고침).
 - HM-8 3판(ingest-update): 8.6 첫 문장에 냉각 효율 조건만 더한다. 55 ℃와 15분은 그대로다(5회차 · 3회차 판단 기능이 그 값을 쓴다 — 작업 폴더 흐름 초안 8절).
-- 문서 목록: 회사 문서 관리 대장 꼴(문서 번호 · 제목 · 판 · 시행일 · 상태 · 파일 · 적용 모델). 상태는 사용 중 · 지난 판 · 폐기.
+- 문서 목록: 회사 문서 관리 대장 꼴(문서 번호 · 제목 · 판 · 시행일 · 상태 · 적용 모델 · 파일). 상태는 사용 중 · 지난 판 · 폐기.
+  적용 모델을 긴 파일 이름보다 앞에 둔다 — 맨 끝에 두었더니 편집기에서 줄이 오른쪽으로 잘려, 어느 설비에 이을지 정하는 근거가 화면에 안 보였다.
   적용 모델은 그 문서를 쓰는 설비 모델(2회차 그래프의 설비 모델 id) — 정기 점검표 첫머리 「같은 모델의 유압 파워팩 세 대(1~3호기)」처럼 문서마다 쓰는 설비가 정해져 있어,
   개체 연결이 같은 이름의 구성 요소를 그 모델의 설비에만 잇게 한다(4호기 HPP-45B는 수냉 열교환기 설비라 쿨러 매뉴얼 · 정기 점검표 밖).
 - 보전팀 메모: 보전팀이 그래프로 답하게 해 달라고 보낸 질문(이론의 역량 질문). 쿨러 고장 조치 · 정기 점검 · 그때 쓰는 부품.
@@ -147,7 +148,7 @@ R3_FILE = 'hm8_cooler_fan_manual_r3.md'
 HX_FILE = 'hx45_heat_exchanger_manual.md'
 
 # ---------------------------------------------------------------- 문서 목록
-LIST_COLUMNS = ['문서_번호', '제목', '판', '시행일', '상태', '파일', '적용_모델']
+LIST_COLUMNS = ['문서_번호', '제목', '판', '시행일', '상태', '적용_모델', '파일']
 TITLES = {'HM-8': '유압 파워유닛 쿨러 팬 정비 매뉴얼', 'PM-02': '유압 파워팩 정기 점검표와 시행 기준',
           'PR-07': '예비품 관리 · 구매 기준서', 'HI-01': '설비 점검·이상 확인 보충 매뉴얼', 'HX-45': 'HPP-45B 수냉 열교환기 정비 매뉴얼'}
 
@@ -156,16 +157,16 @@ def document_list(stage='extract', extra=False):
     """문서 관리 대장 — stage: extract · load(같음) · update(HM-8 3판이 들어와 2판이 지난 판으로).
     extra = 추가 단계에서 새로 온 대장(랩 맨 위 extra/document_list.csv — data/의 대장은 공통 단계 판 그대로다): extract · load는 HX-45 한 줄이 더해지고,
     update는 PM-02가 폐기로 바뀐다."""
-    rows = [['HM-8', TITLES['HM-8'], '1', '2025-03-03', '지난 판', 'manuals/hm8_cooler_fan_manual_r1.md', 'HPP-45A'],
-            ['HM-8', TITLES['HM-8'], '2', '2026-03-02', '사용 중', 'manuals/hm8_cooler_fan_manual_r2.md', 'HPP-45A'],
-            ['PM-02', TITLES['PM-02'], '1', '2025-09-01', '사용 중', 'manuals/pm02_powerpack_pm_checklist.md', 'HPP-45A'],
-            ['PR-07', TITLES['PR-07'], '1', '2026-01-05', '사용 중', 'manuals/pr07_spare_parts_standard.md', 'HPP-45A'],
-            ['HI-01', TITLES['HI-01'], '1', '2026-10-27', '사용 중', 'manuals/hi01_shift_inspection_supplement.md', 'HPP-45A']]
+    rows = [['HM-8', TITLES['HM-8'], '1', '2025-03-03', '지난 판', 'HPP-45A', 'manuals/hm8_cooler_fan_manual_r1.md'],
+            ['HM-8', TITLES['HM-8'], '2', '2026-03-02', '사용 중', 'HPP-45A', 'manuals/hm8_cooler_fan_manual_r2.md'],
+            ['PM-02', TITLES['PM-02'], '1', '2025-09-01', '사용 중', 'HPP-45A', 'manuals/pm02_powerpack_pm_checklist.md'],
+            ['PR-07', TITLES['PR-07'], '1', '2026-01-05', '사용 중', 'HPP-45A', 'manuals/pr07_spare_parts_standard.md'],
+            ['HI-01', TITLES['HI-01'], '1', '2026-10-27', '사용 중', 'HPP-45A', 'manuals/hi01_shift_inspection_supplement.md']]
     if extra and stage in ('extract', 'load'):
-        rows.append(['HX-45', TITLES['HX-45'], '1', '2026-11-16', '사용 중', 'manuals/' + HX_FILE, 'HPP-45B'])
+        rows.append(['HX-45', TITLES['HX-45'], '1', '2026-11-16', '사용 중', 'HPP-45B', 'manuals/' + HX_FILE])
     if stage == 'update':
         rows[1][4] = '지난 판'
-        rows.insert(2, ['HM-8', TITLES['HM-8'], '3', '2026-12-01', '사용 중', 'manuals/' + R3_FILE, 'HPP-45A'])
+        rows.insert(2, ['HM-8', TITLES['HM-8'], '3', '2026-12-01', '사용 중', 'HPP-45A', 'manuals/' + R3_FILE])
         if extra:
             for row in rows:
                 if row[0] == 'PM-02':
@@ -186,13 +187,13 @@ MEMO = '''# 보전팀 요청 — 매뉴얼을 지식 그래프에 넣어 주세�
 
 보전팀에서 데이터 담당께 드립니다.
 
-지난번 설비 · 부품 그래프 덕분에 「이 부품이 어느 설비에 들어가나」는 바로 찾게 됐습니다. 그런데 현장에서 가장 자주 받는 질문은
+지난번에 설비 · 부품을 넣어 둔 지식 그래프 덕분에 「이 부품이 어느 설비에 들어가나」는 바로 찾게 됐습니다. 그런데 현장에서 가장 자주 받는 질문은
 「이럴 때 무엇을 하나」입니다. 쿨러가 말썽일 때의 조치, 정기 점검, 그리고 그때 쓰는 부품에 대한 질문이 대부분이라,
 아래 질문에 그래프가 매뉴얼 근거와 함께 답하게 해 주세요. 지금은 매번 매뉴얼을 뒤져 답하고 있습니다.
 
 {questions}
 
-매뉴얼은 문서 관리 대장(document_list.csv)에 있는 것을 그대로 보냅니다.
+매뉴얼은 문서 목록(document_list.csv)에 있는 것을 그대로 보냅니다.
 '''
 
 
@@ -231,7 +232,7 @@ def graph_cypher(new_unit=False):
     if new_unit:
         out = ['// 보전팀이 나중에 보낸 8호기(HYD-08) — python run.py add가 돌아가는 랩 DB에 더한다(2회차 그래프와 같은 모양)']
     else:
-        out = ['// 2회차에 만든 설비 · 부품 그래프 — python run.py db가 비어 있는 랩 DB에 넣는다',
+        out = ['// 2회차에 설비 · 부품을 넣은 지식 그래프 — python run.py db가 비어 있는 그래프 DB에 넣는다',
                'CREATE CONSTRAINT asset_id IF NOT EXISTS FOR (n:Asset) REQUIRE n.id IS UNIQUE;',
                'CREATE CONSTRAINT component_id IF NOT EXISTS FOR (n:Component) REQUIRE n.id IS UNIQUE;',
                'CREATE CONSTRAINT sensor_id IF NOT EXISTS FOR (n:Sensor) REQUIRE n.id IS UNIQUE;',

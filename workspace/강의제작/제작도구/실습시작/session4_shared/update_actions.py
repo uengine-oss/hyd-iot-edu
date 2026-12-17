@@ -12,27 +12,14 @@ from app.utils import graph as GR
 from app.utils import load_actions as LA
 from app.utils.common import Asker, block, call, lead
 
-TITLE = '바뀐 곳만 다시 넣기'     # 영상 · 가이드 이름과 같다(4-7). 녹화 도구가 F5 뒤 이 제목의 앞머리를 본다 — 바꾸면 단계표 · 대본 조작 칸의 F5 제목도
+TITLE = '바뀐 곳만 다시 넣기'
 CHANGES = D.OUTPUT / 'changes.json'
 HITS = D.OUTPUT / 'changed.json'
 FRESH = D.OUTPUT / 'reextracted.json'
 CHANGED_QUERY = D.FEATURES / 'changed.cypher'
 
 
-# 두 판을 절마다 견주는 일 — 이 편(고친 판)에만 있다. 추출 랩에서는 문서를 어떻게 청크로 나눌지가 학생이 정할 일이라,
-# 절 나누기를 미리 주면 학생 기능이 그 함수 한 줄을 부르는 것으로 끝나기 때문이다.
-def sections(text):
-    """[(절 머리 줄, 절 글)] — 「## 」로 시작하는 줄마다 한 절(그 아래 ### 줄은 그 절에 든다). 첫 ## 앞 글은 머리말로 둔다."""
-    out, title, body = [], '머리말', []
-    for line in text.splitlines():
-        if line.startswith('## '):
-            if title != '머리말' or ''.join(body).strip():
-                out.append((title, '\n'.join(body).strip()))
-            title, body = line[3:].strip(), []
-        else:
-            body.append(line)
-    out.append((title, '\n'.join(body).strip()))
-    return out
+sections, section_of = LA.sections, LA.section_of      # 절 나누기와 근거 문장의 절 찾기 — 넣기와 한 벌(넣는 기능은 app/utils/actions.py의 section_of를 쓴다)
 
 
 def compare(old_text, new_text):
@@ -95,7 +82,7 @@ def changed(_):
     changes = D.read_json(CHANGES)
     if not changes:
         return '바뀐 곳 찾기', [lead('먼저 python run.py diff로 두 판을 견줍니다', 'info')]
-    url = GR.endpoint()
+    url = GR.ready()
     queries = GR.statements(CHANGED_QUERY)
     if not queries:
         return '바뀐 곳 찾기', [lead('app/features/changed.cypher에 아직 쿼리가 없어요', 'info')]
@@ -118,7 +105,7 @@ def changed(_):
         blocks.append(block('table', columns=cols, rows=[[LA.cell_text(v) for v in r['row']] for r in result['data']] or [['찾은 줄이 없어요'] + [''] * (len(cols) - 1)]))
     unmatched = [h for h in hits if hit_key(h.get('SOP'), h.get('근거_문장')) not in old_keys]
     if unmatched:      # 찾은 줄이 앞 편에서 넣은 줄과 짝지어지지 않으면 다시 추출해도 그 줄은 바뀌지 않는다 — 조용히 넘기지 않는다
-        blocks.append(block('problems', tone='info', title=f'찾은 줄 가운데 앞 실습에서 넣은 SOP 줄과 근거 문장이 맞지 않는 줄 {len(unmatched)}개 — 다시 추출해도 이 줄은 바뀌지 않아요',
+        blocks.append(block('problems', tone='info', title=f'찾은 줄 가운데 앞에서 넣은 SOP 줄과 근거 문장이 맞지 않는 줄 {len(unmatched)}개 — 다시 추출해도 이 줄은 바뀌지 않아요',
                             items=[(str(h.get('SOP')), str(h.get('근거_문장') or '(근거 문장 없음)')) for h in unmatched[:12]]))
     D.write_json(HITS, {'hits': hits, 'sops': sorted({str(h['SOP']) for h in hits} - {''})})
     return '바뀐 곳 찾기', blocks
@@ -228,24 +215,23 @@ def pick(args):
     fresh = set(D.read_json(FRESH) or [])
     if not fresh:
         return LA.pick(args)
-    title, blocks = LA.pick(args, rows=[r for r in LA.current_rows() if r['줄'] in fresh])
+    title, blocks = LA.pick(args, rows=[r for r in LA.current_rows() if r['줄'] in fresh], what='새로 뽑힌 줄')
     return '새로 뽑힌 줄에서 볼 줄 고르기', blocks
 
 
 def rebuild(url):
     """비어 있는 랩 DB에 앞 편에서 넣은 지식을 다시 넣는다 — 앞 편 기능(app/features/link.py · load.py)과 판정 표로."""
     rows = [r for _, r in D.table(LA.EXTRACTED)]
-    links = call('link', 'link_rows', rows, GR.nodes(url))
+    links = LA.linked(rows, GR.nodes(url))
     D.write_table(LA.LINKS_FILE, ['줄', 'SOP', '항목', '이름', '노드', '레이블', '방법', '까닭'], links)
     reviews = LA.reviews(rows)
-    links = LA.relinked(rows, reviews, url)      # 판정 표에서 수정한 줄은 고친 이름으로 — 앞 편 넣기와 같게
     statements = call('load', 'build_statements', rows, links, reviews)
     for i, s in enumerate(statements, 1):
         query, params = (s, {}) if isinstance(s, str) else s
         _, error = GR.send(url, query, params)
         if error:
-            raise D.Stop([(f'앞 실습의 지식 다시 넣기 {i}번째 쿼리', error.get('message', ''))])
-    return [f'앞 실습에서 넣은 지식을 다시 넣었어요(SOP 줄 {len(rows)}개 · 쿼리 {len(statements)}개)']
+            raise D.Stop([(f'앞에서 넣은 지식 다시 넣기 {i}번째 쿼리', error.get('message', ''))])
+    return [f'앞에서 넣은 지식을 다시 넣었어요(SOP 줄 {len(rows)}개 · 쿼리 {len(statements)}개)']
 
 
 def db(args):

@@ -4,7 +4,7 @@
 블록 종류: lead(한 줄 요약 — sub는 글 하나나 줄마다 하나씩인 목록) · problems(자리와 까닭 목록 — tone이 stop이면 넣을 수 없는 곳,
 info면 알아 둘 곳) · table(표 — narrow면 칸 수만큼만 넓게) · fold(접어 둔 글 — 청크 글) · question(질문 하나 — 번호 · 질문 글과 그 아래 블록들을 한 묶음으로).
 표의 칸은 글 그대로이거나 {'verdict': 판정 글}(판정마다 색 꼬리표) · {'same': 참 거짓}(지난 것과 같은지 — 다를 때만 눈에 띄게) · {'quiet': 글}(흐리게) ·
-{'lines': [글 …]}(한 칸에 여러 줄) · {'delta': 수}(늘거나 준 수) · {'diff': (지난 글, 새 글), 'side': 'old' · 'new'}(바뀐 말만 표시) ·
+{'lines': [글 …]}(한 칸에 여러 줄) · {'delta': 수}(늘거나 준 수) · {'diff': (지난 글, 새 글), 'side': 'old' · 'new'}(바뀐 말만 표시 — 나란히 견줄 때는 'left' · 'right', 두 쪽을 같은 색으로) ·
 {'evidence': [(근거 문장, 원문에 있나 참 · 거짓)]}(근거 문장 — 원문에 없는 문장에만 빨간 꼬리표, 있는 문장은 꼬리표 없이)이다.
 """
 import difflib
@@ -18,6 +18,7 @@ VERDICT_TAG = {'채택': 'ok', '수정': 'warn', '제외': 'bad', '보류': 'inf
                '넣음': 'ok', '바뀜': 'warn', '빠짐': 'bad', '사용 중': 'ok', '폐기': 'bad'}
 QUIET = 'color:var(--muted)'
 DEL = 'background:var(--bad-soft);color:var(--bad);text-decoration:line-through;border-radius:4px;padding:0 2px'
+BOTH = 'background:var(--warn-soft);color:inherit;font-weight:650;border-radius:4px;padding:0 2px'      # 나란히 견줄 때 — 어느 쪽이 맞는지 정하지 않고 다른 말만 칠한다
 INS = 'background:var(--ok-soft);color:var(--ok);text-decoration:none;font-weight:650;border-radius:4px;padding:0 2px'
 TERMINAL = 118      # 터미널 표 한 줄의 너비(한글 한 글자는 2) — 넘으면 넓은 칸부터 줄이고 줄인 칸 끝에 「…」
 
@@ -39,7 +40,8 @@ def subs(b):
 
 
 def tokens(text):
-    return re.findall(r'\s+|\S+', str(text))
+    """견줄 낱말 — 띄어쓰기와 괄호 · 쉼표 · 가운뎃점에서 끊는다(「오염(먼지 · 유막…)」과 「오염」의 같은 낱말이 다르게 칠해지지 않게)."""
+    return re.findall(r'\s+|[(),·]|[^\s(),·]+', str(text))
 
 
 def changes(old, new):
@@ -55,9 +57,11 @@ def marked(old, new, side):
     """바뀐 말만 표시한 글(HTML) — 지난 글은 빠진 말에 줄을 긋고, 새 글은 더한 말을 칠한다."""
     out = []
     for same, a, b in changes(old, new):
-        text = a if side == 'old' else b
+        text = a if side in ('old', 'left') else b
         if same or not text.strip():
             out.append(esc(text))
+        elif side in ('left', 'right'):
+            out.append(f'<span style="{BOTH}">{esc(text)}</span>')
         else:
             out.append(f'<del style="{DEL}">{esc(text)}</del>' if side == 'old' else f'<ins style="{INS}">{esc(text)}</ins>')
     return ''.join(out)
@@ -67,7 +71,7 @@ def excerpt(old, new, side):
     """터미널에 보일 바뀐 곳 — 첫 바뀐 말 조금 앞부터, 바뀐 말은 [ ]로 묶는다(잘려도 바뀐 곳이 보이게)."""
     parts, first = [], None
     for same, a, b in changes(old, new):
-        text = a if side == 'old' else b
+        text = a if side in ('old', 'left') else b
         if not same and text.strip():
             first = len(parts) if first is None else first
             text = f'[{text.strip()}]'

@@ -66,6 +66,21 @@ def extra_errors(folder, lab):
     return out
 
 
+# 새 설비를 더하는 add는 VS Code 2 실전반 추가 단계에서만 친다 — 그 밖의 판(통합반 판 셋 · 실전반 VS Code 1 · 3)의 학생 파일과 옆 가이드에 add를 가리키는 글이 남으면
+# 학생 AI가 없는 명령을 가리킨다(랩 검토 2026-12-17 — 규칙 줄 · run.py 설명 · graph_shape.txt 머리가 「db · load · add」로 남았다. project_layout.integrated_errors는
+# Share 조각만 찾아 글 속 낱말을 잡지 못한다).
+ADD_MARKS = ('run.py add', '`add`', 'load · add', 'def add(', "'add'")
+
+
+def add_errors(folder):
+    """그 판 랩 폴더(옆 가이드까지)에 add를 가리키는 글이 있나 → 걸린 것 목록."""
+    files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}
+    guide = folder.with_name(folder.name + '_guide.html')
+    if guide.is_file():
+        files[guide.name] = guide.read_bytes()
+    return [f'{path}: add를 가리키는 「{mark}」가 있음(add는 VS Code 2 실전반 추가 단계에만 있다)' for path, data in sorted(files.items()) for mark in ADD_MARKS if mark.encode('utf-8') in data]
+
+
 def write_extra_guide(lab, where):
     """실전반에만 내는 가이드를 where에 쓰고 → 그 경로. 그 자리에 앞 판의 덧붙임 ZIP이 남아 있으면 지운다(자료는 이제 실습 ZIP의 extra/에 있다)."""
     name = L4.LABS[lab][0]
@@ -94,6 +109,8 @@ def validate(folder, L, steps, course):
     lab = next(key for key, (name, _) in L4.LABS.items() if name == folder.name)
     issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
     issues += extra_errors(folder, lab) if course == '실전반' else integrated_errors(folder, L4.share(lab), EXTRA_MARKS[lab])
+    if not (lab == 'load' and course == '실전반'):
+        issues += add_errors(folder)
     if issues:
         raise ValueError(issues)
     pack(folder)

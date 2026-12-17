@@ -2,14 +2,15 @@
 
 python run.py                 폴더의 문서 목록(data/document_list.csv)을 보인다
 python run.py sources         넣을 문서를 고르는 기능 — app/features/sources.py의 choose_sources(data_folder, features_folder)를 부른다.
-                              돌려줄 것: 문서마다 dict 하나 {'문서_번호', '판', '파일'(data/ 안의 경로), '넣음'(True · False), '까닭'} — 빼는 문서도 함께
+                              돌려줄 것: 문서마다 dict 하나 {'문서_번호', '판', '파일'(data/ 안의 경로), '넣음'(True · False, 또는 표에 적는 말 「넣음」 · 「뺌」), '까닭'} — 빼는 문서도 함께
 python run.py chunks          청크로 나누는 기능 — 넣는 문서(choose_sources에서 넣음이 True인 것)를 app/features/chunks.py의 make_chunks(documents)에 넘긴다.
                               documents: 넣는 문서마다 choose_sources가 돌려준 dict에 '글'(파일 내용 전체)을 더한 것
                               돌려줄 것: 청크마다 dict 하나 {'청크_번호'(겹치지 않게), '문서_번호', '판', '절'(절 번호와 제목), '글'}
 python run.py extract [문서 번호 …]
                               청크마다 SOP를 뽑는 기능 — 청크(문서 번호를 주면 그 문서의 청크만)를 app/features/extract.py의 extract(chunks, ask)에 넘긴다.
                               ask(글)을 부르면 그 글을 LLM에 한 번 보내고 답 글을 돌려준다(같은 글이면 다시 보내지 않고 받아 둔 답을 쓴다).
-                              돌려줄 것: SOP 표의 줄마다 dict 하나 {'SOP', '항목', '순서', '내용', '근거_문장', '청크_번호'}
+                              돌려줄 것: SOP 표의 줄마다 dict 하나 {'SOP', '항목', '순서', '내용', '근거_문장', '청크_번호'} — 내용 · 근거_문장은 글 하나(없으면 빈 글,
+                              근거 문장이 여럿이면 한 칸에 이어 적는다)
                               — 항목 이름과 뜻은 data/session3_sop_table.csv 맨 윗줄과 같다. 더 적을 것이 있으면 키를 더하면 결과 화면에 칸으로 보인다.
                               결과는 output/sop_rows.csv에 쓴다(이번에 돌린 문서의 줄만 바꾼다). 3회차 SOP 표에 같은 SOP가 있으면 항목마다 나란히 보이고,
                               근거 문장마다 원문에 글자 그대로 있는지 보인다.
@@ -42,7 +43,11 @@ def local(text):
 
 def main():
     if sys.argv[1:2] and sys.argv[1] in ('--paste', '--count'):      # 키 없이 채팅으로 받은 답 남기기 · 받은 답 기록 수 보기 — LLM이 멈출 때 이 명령을 알려 준다
-        sys.exit(llm_client.main(sys.argv[1:]))
+        try:
+            sys.exit(llm_client.main(sys.argv[1:]))
+        except llm_client.Stop as stop:      # 멈춘 까닭은 여기서 한 번만 찍는다(명령 실행 중의 멈춤은 결과 블록이 찍는다)
+            print(stop.message)
+            sys.exit(stop.code)
     parser = argparse.ArgumentParser(description=actions.TITLE)
     parser.add_argument('action', nargs='?', default='look', choices=list(actions.COMMANDS))
     parser.add_argument('documents', nargs='*', help='extract만 — 돌릴 문서 번호(비우면 넣는 문서 모두)')

@@ -195,7 +195,7 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
             Path(shots).mkdir(parents=True, exist_ok=True)
             shutil.copyfile(folder / 'output/result.html', Path(shots) / f'{lab}-{key}.html')
 
-    E = A.EXTRACT_FILES
+    E = A.extract_files()
     try:
         if lab == 'extract':
             go('01')
@@ -204,6 +204,7 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
             go('08', 'extract', 'HM-8', files={k: E[k] for k in ('extract.py', 'extract_prompt.md', 'context_prompt.md')})
             go('08b', 'extract')
             go('09', 'extract', 'PM-02')
+            go('09b', 'extract')      # 지시를 다 고친 뒤 두 문서를 다시 — 쿨러도 마지막 기능으로
             if course == '실전반':
                 take_extra(folder)
                 go('10', 'extract', 'HX-45', files={'source_choice.csv': A.extract_files(addon=True)['source_choice.csv']})
@@ -231,11 +232,13 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
             out['02-trace'] = '\n'.join(' | '.join('' if v is None else str(v) for v in row) for row in rows)
             go('04a', 'diff')
             go('04b', 'changed', files={'changed.cypher': A.CHANGED})
+            # 본보기(추출 지시 안 팬 최대 운전의 완료 확인 기준)와 답안지 질문 2를 새 판으로 맞춘 뒤 다시 뽑는다 — 가이드 4단계(부탁 OURS)의 차례
+            put(folder, {'extract_prompt.md': A.extract_prompt_update(), 'expected_answers.csv': A.EXPECTED_UPDATE})
             go('04c', 'reextract')
             go('05a', 'pick')
             verdicts = Path(review) if review else SHIPPED / '통합반' / 'review_log_update.csv'
             go('05b', 'load', files={'review_log.csv': verdicts.read_text(encoding='utf-8'), 'load.py': A.LOAD_V2})
-            go('06', 'ask', files={'expected_answers.csv': A.EXPECTED_UPDATE})
+            go('06', 'ask')
             if course == '실전반':
                 take_extra(folder)
                 go('07a', 'load', files=A.update_addon_files())

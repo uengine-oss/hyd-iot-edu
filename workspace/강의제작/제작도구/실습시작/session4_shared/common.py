@@ -58,7 +58,7 @@ def where(exc):
 
 
 ANNOUNCE = 'LLM에 보냅니다(요청 해시 {digest}, 이 폴더 기록 {n}번째 · 안내용 상한 {cap}개) — 첫 요청은 1분쯤 걸릴 수 있습니다.'   # 보낼 때 터미널에 찍는 줄
-MAX_REQUESTS = 200   # 이 폴더에서 LLM에 보낼 요청의 안내용 상한 — 결과를 보고 지시를 고쳐 다시 돌리는 것이 이 랩의 몫이라, 쿨러만 돌려도 열 개 안팎이 나간다
+MAX_REQUESTS = 200   # 이 폴더에서 LLM에 보낼 요청의 안내용 상한 — 결과를 보고 지시를 고쳐 다시 돌리면 쿨러 매뉴얼 한 편에도 열 개 안팎이 나간다
 ANSWER_TOKENS = 16_000   # 요청마다 답의 길이 상한 — LLM은 생각하는 몫까지 여기에 세어서, 4,000쯤이면 SOP가 든 청크의 답이 잘린다
 
 
@@ -71,7 +71,10 @@ class Asker:
         self.reused = 0
 
     def __call__(self, text):
-        if not isinstance(text, str) or not text.strip():
+        if not isinstance(text, str):
+            raise Stop([('ask', f'ask(글)에는 LLM에 보낼 글(str) 하나를 넘깁니다 — 지금 넘긴 것은 {type(text).__name__}예요. '
+                                '지시와 청크를 나눠 두었으면 한 글로 이어 붙여 넘깁니다.')])
+        if not text.strip():
             raise Stop([('ask', 'LLM에 보낼 글이 비어 있어요 — ask(글)에는 보낼 글 하나를 넘깁니다.')])
         reply = llm_client.ask(text)
         if reply.get('sent'):
@@ -90,8 +93,9 @@ class Asker:
         return f'LLM에 새로 보낸 것 {self.sent}번 · 받아 둔 답을 쓴 것 {self.reused}번'
 
 
-NO_KEY = ('키가 없어 LLM에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 키를 넣는 길은 가이드의 「LLM 키 넣기」 단계에 있어요 — '
-          '키를 넣었으면 같은 명령을 다시 실행하고, 키가 없으면 따로 받은 완성본 폴더에서 같은 명령을 실행해 결과를 봅니다.')
+KEY_STEP = '가이드의 「LLM 키 넣기」 단계'      # 키를 넣는 길과 키 없이 완성본으로 보는 길을 적은 곳
+NO_KEY = ('키가 없어 LLM에 보내지 않았어요(.env가 없거나 LLM_API_KEY가 비어 있음). 키를 넣었으면 같은 명령을 다시 실행합니다. '
+          f'키를 넣는 길과, 키가 없을 때 완성본 폴더에서 결과를 보는 차례는 {KEY_STEP}에 있어요.')
 
 
 def model_message(exc):

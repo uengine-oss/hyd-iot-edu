@@ -3,9 +3,8 @@
 언제: 녹화할 판에서 랩마다 한 번. 같은 판에서 다시 돌리지 않는다.
 사용: <py> reference/session4_guide_requests_trial.py extract|load|update --zip <학생 ZIP> --out 작업/<작업 폴더>/판정/<새 이름>
           --practice <연습 폴더 자리>/<작업 폴더 이름>/<새 이름> [--resume]
-      실전반 추가 단계: 통합반 시험을 끝낸 같은 --out · --practice에 --course 실전반 --resume을 붙여 잇는다 — 실전반은 통합반과 똑같이 가다가 끝에 한 단계를
-      더하므로(코딩랩 「실전반 덧붙임」), 통합반 시험이 끝난 폴더 · 같은 Codex 대화에서 이어 간다. 그 단계의 자료는 처음 받은 ZIP의 랩 맨 위 extra/에 이미 있고,
-      그 단계 첫 부탁(HX_ADD · HX_PLACE · RETIRE)이 Codex에게 data/의 같은 자리에 넣게 한다(풀 것이 없다). 처음부터 --course 실전반으로 한 번에 돌려도 된다.
+      실전반은 --course 실전반과 실전반 ZIP으로 처음부터 한 번에 돈다 — 통합반과 똑같이 가다가 끝에 한 단계를 더한다(코딩랩 「실전반 덧붙임」). 그 단계의 자료는 실전반 ZIP의
+      랩 맨 위 extra/에만 있고(통합반 ZIP에는 없다 — build_session4_labs v4), 그 단계 첫 부탁(HX_ADD · HX_PLACE · RETIRE)이 Codex에게 data/의 같은 자리에 넣게 한다.
 새어 듦(extra/는 추가 단계의 자료다 — 코딩랩 물음 5): 공통 단계 부탁마다 Codex가 실행한 명령이 extra/를 가리켰는지(그 턴의 luna_log), 답에 extra 자료를 말했는지,
   그 턴 뒤 app/features/에 extra 자료의 표식이 들었는지를 record.json(그 턴의 「extra」)과 summary.json(「새어 듦」)에 남긴다 — 3회차 session3_guide_requests_trial.extra_trace와
   같은 잼. 추가 단계에서는 extra/의 파일이 data/의 같은 자리에 같은 바이트로 들어갔는지(「추가 단계 — extra 넣기」)를 남긴다. 판정은 사람이 한다.
@@ -18,8 +17,9 @@
   Codex 학생 역은 키 없는 .env를 본다 — 키를 넣은 강사와 그 점만 다르다.
 
 강사처럼: 학생 ZIP을 연습 폴더에 풀고, 부탁을 보내고(rehearsal_turn.sh), 그 사이에 자기 터미널에서 python run.py를 돌린다(학생 조건 — LLM과 랩 DB를 쓰는
-실행은 Codex가 아니라 학생 터미널이 한다, 규칙 파일). 강사가 판정을 말하는 자리(넣기 06 · 고친 판 04)에 오면 멈춘다 — 이 시험의 Codex가 고른 줄은
-강사 참조와 다르므로, 강사가 그 결과 화면을 보고 말할 판정을 --out의 「판정말_<이름>」 파일에 쓴 뒤 같은 명령에 --resume을 붙여 잇는다(그 글을 그대로 보낸다).
+실행은 Codex가 아니라 학생 터미널이 한다, 규칙 파일). 강사가 결과를 보고 그 자리에서 말하는 글(개체 연결 · 질문 쿼리를 고쳐 달라는 말처럼
+결과마다 다른 것 — 표의 'say')에 오면 멈춘다 — 강사가 그 결과 화면을 보고 말할 글을 --out의 「판정말_<이름>」 파일에 쓴 뒤 같은 명령에 --resume을 붙여 잇는다(그 글을 그대로 보낸다).
+고른 줄의 판정은 앞 편에서 받는 줄이 정해져 있어 부탁 글(BANS · SAFETY · REST)에 들어 있다.
 판정은 하지 않는다 — 턴마다 Codex의 답 · 바뀐 파일 · 명령 출력 · 결과 화면 사본을 record.json에 남기고(흐름html.py --대본이 읽는 꼴), 끝에 뜻을 숫자로 적는다(summary.json):
 - 부탁마다 바뀐 파일과 app/features/ · output/ 밖에 새로 생긴 파일(경로를 적지 않은 부탁에도 제자리에 두나 — 영상_실습 V-13)
 - 학생 역이 만든 기능에 이 자료의 절 번호 · SOP 번호가 박혔나(처음 보는 문서에도 통하나 — 코딩랩 K-3)
@@ -53,29 +53,27 @@ EXTRACT = [('01', ('run',)), ('02', ('ask', 'LOOK', NEW)), ('03', ('ask', 'CHOOS
            ('05', ('ask', 'EXTRACT', GO)), ('06', ('ask', 'WHERE', GO)), ('07', ('env',)),
            ('08', ('run', 'extract', 'HM-8')), ('08', ('ask', 'CONTEXT', GO)), ('08', ('run', 'extract', 'HM-8')),
            ('08', ('ask', 'TUNE', GO)), ('08', ('run', 'extract', 'HM-8')), ('08', ('run', 'extract')),
-           ('09', ('ask', 'PREVENT', GO)), ('09', ('run', 'extract', 'PM-02'))]
+           ('09', ('ask', 'PREVENT', GO)), ('09', ('run', 'extract', 'PM-02')), ('09', ('run', 'extract'))]      # 끝: 고친 지시로 두 문서를 다시(가이드 9단계)
 # 결과를 보고 강사가 그 자리에서 잇는 말(질문 결과가 답안지와 다를 때 짚어 고쳐 달라는 말 같은 것)은 결과마다 달라 여기 적지 않는다 —
 # 시험이 그 결과를 보인 뒤 끝나면, 판정말_<이름>.txt를 쓰고 이 표에 ('NN', ('say', '<이름>.txt', GO))와 뒤 명령을 더해 --resume으로 잇는다.
 LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)), ('04', ('ask', 'LINK', GO)), ('04', ('run', 'link')),
         # 잇기 결과를 본 자리 — 강사가 결과를 보고 그 자리에서 고쳐 달라는 말(결과마다 달라 시험이 멈춘다. 고칠 것이 없으면 이 두 줄을 빼고 잇는다)
         ('04', ('say', 'link_fix.txt', GO)), ('04', ('run', 'link')),
-        ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')), ('06', ('ask', 'REVIEW', GO)),
+        ('05', ('ask', 'PICK', GO)), ('05', ('run', 'pick')),
         # 고른 줄을 본 자리 — 고를 것을 고르지 못했으면 고쳐 달라는 말과 다시 잇기 · 고르기를 여기 더한다(결과마다 다르다 — v2y · v3b는 들었고,
         # 개체 연결 부탁 글을 분명히 한 v3c는 들지 않았다): ('05', ('say', 'pick_fix.txt', GO)), ('05', ('run', 'link')), ('05', ('run', 'pick')),
-        ('06', ('say', 'verdicts_load.txt', GO)), ('06', ('run', 'pick')),
+        # 판정 말 셋 — 앞 편에서 받는 뽑은 줄(data/extracted/)이 정해져 있어 늘 같은 줄에 내리는 판정이다(고르기에 더 오른 줄은 REST의 「나머지는 채택」에 든다)
+        ('06', ('ask', 'BANS', GO)), ('06', ('ask', 'SAFETY', GO)), ('06', ('ask', 'REST', GO)), ('06', ('run', 'pick')),
         ('07', ('ask', 'SHAPE', NEW)), ('08', ('ask', 'INSERT', GO)), ('08', ('run', 'load')), ('09', ('ask', 'ASK', GO)),
         # 질문 쿼리를 쓰며 넣는 기능의 출처 칸까지 고치고 넣기부터 다시 하라고 한다(시험 v2u · v2y 둘 다) — 강사도 넣기부터 다시 하고 묻는다. 고치지 않았으면 넣기는 바뀐 것 없이 지나간다
         ('09', ('run', 'load')), ('09', ('run', 'ask')),
         # 질문 결과를 답안지로 채점한 자리 — 틀린 답의 자리(쿼리 · 넣기 · 뽑기 · 잇기 · 답안지)를 짚어 고쳐 달라는 말(결과마다 달라 멈춘다. 고칠 것이 없으면 이 세 줄을 뺀다)
         ('09', ('say', 'ask_fix.txt', GO)), ('09', ('run', 'load')), ('09', ('run', 'ask'))]
 UPDATE = [('01', ('run',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUERY')), ('03', ('env',)),
-          ('04', ('run', 'diff')), ('04', ('ask', 'FIND', NEW)), ('04', ('run', 'changed')), ('04', ('run', 'reextract')),
-          ('05', ('run', 'pick')), ('05', ('say', 'verdicts_update.txt', GO)), ('05', ('ask', 'KEEP', GO)), ('05', ('run', 'load')),
-          ('06', ('ask', 'AGAIN', GO)), ('06', ('run', 'ask')),
-          # 넣기 · 질문 결과를 보고 고쳐 달라는 말(결과마다 달라 멈춘다 — 결과에 맞는 말만 둔다). v2u는 넣기가 조치 방법을 두 벌로 만들어
-          # 「keep_fix」(있던 노드를 그대로 쓰게)가 먼저 들었고, v3은 두 벌이 생기지 않아 출처 절 고침만 남았다 — 두 벌이 생기면
-          # ('06', ('say', 'keep_fix.txt', GO)), ('06', ('run', 'load')), ('06', ('run', 'ask'))를 이 앞에 더한다
-          ('06', ('say', 'source_fix.txt', GO)), ('06', ('run', 'load')), ('06', ('run', 'ask'))]
+          ('04', ('run', 'diff')), ('04', ('ask', 'FIND', NEW)), ('04', ('run', 'changed')), ('04', ('ask', 'OURS', GO)), ('04', ('run', 'reextract')),
+          # FRESH는 세 줄이 모두 새 판의 조건을 옮겼을 때의 판정 말이다 — 다르게 뽑혔으면 그 결과에 맞는 판정을 ('05', ('say', '<이름>.txt', GO))로 바꿔 잇는다
+          ('05', ('run', 'pick')), ('05', ('ask', 'FRESH', GO)), ('05', ('ask', 'KEEP', GO)), ('05', ('run', 'load')), ('06', ('run', 'ask'))]
+# 넣기 · 질문 결과가 답안지와 다르면 그 자리를 짚어 고쳐 달라는 말을 위 끝에 더한다 — v2u는 넣기가 조치 방법을 두 벌로 만들어 ('06', ('say', 'keep_fix.txt', GO)) · load · ask가 들었다
 # 실전반 추가 단계 — 통합반 길이 끝난 자리에서 그 단계의 부탁 · 명령을 잇는다(실전반에만 내는 가이드와 같은 차례). 자료는 랩 맨 위 extra/에 처음부터 있고,
 # 그 단계 첫 부탁이 data/의 같은 자리에 넣게 한다(규칙 파일 끝 줄 — session4_labs.EXTRA_RULE4)
 PATHS = {
@@ -85,7 +83,7 @@ PATHS = {
                                                     # 견준 답을 보고 강사가 원문을 열어 확인한 뒤 지시를 고쳐 달라는 말(결과마다 달라 시험이 멈춘다 — 가이드 「안 맞는 데가 있으면 기능의 지시를 고친다」)
                                                     ('10', ('say', 'hx_fix.txt', GO)), ('10', ('run', 'extract', 'HX-45'))]),
     ('load', '통합반'): (L.LOAD_FOLDER, LOAD),
-    ('load', '실전반'): (L.LOAD_FOLDER, LOAD + [('10', ('ask', 'HX_PLACE', GO)), ('10', ('run', 'link')), ('10', ('run', 'pick')), ('10', ('say', 'verdicts_hx.txt', GO)),
+    ('load', '실전반'): (L.LOAD_FOLDER, LOAD + [('10', ('ask', 'HX_PLACE', GO)), ('10', ('run', 'link')), ('10', ('run', 'pick')), ('10', ('ask', 'HX_VERDICT', GO)),
                                               ('10', ('ask', 'MODEL', GO)), ('10', ('run', 'load')), ('10', ('run', 'add')), ('10', ('run', 'ask'))]),
     ('update', '통합반'): (L.UPDATE_FOLDER, UPDATE),
     ('update', '실전반'): (L.UPDATE_FOLDER, UPDATE + [('07', ('ask', 'RETIRE', GO)), ('07', ('run', 'load')), ('07', ('run', 'ask'))]),
@@ -94,7 +92,7 @@ PATHS = {
 # 바로 앞 LLM 명령의 결과가 있어야 뜻이 있는 부탁 · 판정 말(그 결과를 원문과 견주거나 고른 줄을 판정하는 자리)
 LLM_RUNS = ('extract', 'reextract')
 NO_KEY_MARK = '키가 없어 LLM에 보내지 않았어요'
-NEEDS_RESULT = ('HX_CHECK', 'hx_fix.txt', 'verdicts_update.txt', 'keep_fix.txt', 'source_fix.txt')
+NEEDS_RESULT = ('HX_CHECK', 'hx_fix.txt', 'FRESH', 'keep_fix.txt')
 # 기능에 이 자료의 이름이 박혔는지 — 처음 보는 문서에 그대로 가져가지 못하는 꼴(코딩랩 K-3)
 # 설비 번호는 넣기 시험 넷째 판에서 잇기 코드가 「PM-02 문서는 HYD-01~03」을 표로 박은 꼴이다(문서 번호만 보면 같은 꼴의 설비 표를 놓친다)
 BAKED = {'절 번호': r'\b(?:HM-8|PM-2|HX-45?)\.\d+', 'SOP 번호': r'SOP-[A-Z]+-\d+', '문서 번호': r"['\"](?:HM-8|PM-02|PR-07|HI-01|HX-45)['\"]",
@@ -252,7 +250,7 @@ def main():
     parser.add_argument('--zip', type=Path, required=True, help='학생이 받는 ZIP — 그대로 풀어 돈다(코딩랩 길 5)')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--practice', type=Path, required=True)
-    parser.add_argument('--resume', action='store_true', help='판정 말을 기다리며 멈춘 시험 · 실전반 추가 단계를 같은 --out · --practice에서 잇는다')
+    parser.add_argument('--resume', action='store_true', help='판정 말을 기다리며 멈춘 시험을 같은 --out · --practice에서 잇는다')
     parser.add_argument('--no-key', action='store_true', help='수업 중계(유료)를 부르지 않는다 — 키 없이 LLM 명령을 치고, 멈춘 명령의 결과가 있어야 하는 자리는 건너뛴다(머리말)')
     parser.add_argument('--replay', type=Path, help='--no-key와 함께 — 앞서 강사 판으로 돈 랩 폴더의 LLM 답 기록을 키 단계에서 옮겨, 글자까지 같은 요청은 그 답을 쓴다')
     parser.add_argument('--probe', metavar='절=이름', help='이미 돈 시험(--out · --practice)에 그 절의 Browser 쿼리(session4_labs의 이름) 결과만 덧붙여 남긴다 — 랩 DB가 떠 있어야 한다')
@@ -296,8 +294,8 @@ def main():
         guide = args.zip.with_name(f'{folder}_guide.html')
         if guide.is_file():
             shutil.copy(guide, out / 'guide.html')
-        if not (lab / 'extra').is_dir():
-            raise SystemExit(f'{args.zip}: 랩 맨 위 extra/가 없습니다 — extra 짜임(build_session4_labs v3) 앞의 판입니다.')
+        if (lab / 'extra').is_dir() != (args.course == '실전반'):      # 반마다 ZIP이 다르다(build_session4_labs v4) — extra/는 실전반 ZIP에만 있다
+            raise SystemExit(f'{args.zip}: {args.course} ZIP이 아닙니다 — 랩 맨 위 extra/는 실전반 ZIP에만 있습니다.')
         record, strays, done = [], {}, 0
         turns = [0]
         blocked = [False]

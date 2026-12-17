@@ -13,8 +13,9 @@ SOURCE_KEYS = ('문서_번호', '판', '파일', '넣음', '까닭')
 CHUNK_KEYS = ('청크_번호', '문서_번호', '판', '절', '글')
 ROW_KEYS = ('SOP', '항목', '순서', '내용', '근거_문장')
 ROWS_FILE = D.OUTPUT / 'sop_rows.csv'
-EXTRACTED = D.DATA / 'extracted' / 'sop_rows.csv'      # 뒤 편 랩: 앞 편에서 받은 결과(이 폴더에서 다시 뽑으면 output/에 그 문서의 줄만 바꿔 쓴다)
+EXTRACTED = D.DATA / 'extracted' / 'sop_rows.csv'      # 앞에서 뽑아 받은 줄 — 있으면 이 폴더에서 다시 뽑을 때 바탕으로 두고, 돌린 문서의 줄만 바꿔 output/에 쓴다
 FIRST = ['줄', '문서_번호', '판', '절', '청크_번호', 'SOP', '항목', '순서', '내용', '근거_문장']
+PUT = {True: True, '넣음': True, False: False, '뺌': False}      # 넣음 칸에 받는 값 — run.py 맨 위 설명과 source_choice.csv 맨 윗줄이 말하는 둘
 
 
 def check_list(value, keys, what, where):
@@ -38,17 +39,20 @@ def check_list(value, keys, what, where):
 
 
 def sources_now():
-    found = call('sources', 'choose_sources', D.DATA, D.FEATURES)
-    return check_list(found, SOURCE_KEYS, '문서', 'choose_sources')
+    """choose_sources가 돌려준 문서들 — 넣음 칸은 참 · 거짓으로 바꿔 둔다. 정해 둔 값 밖이면 그 문서를 짚어 멈춘다(넣을지 모르는 문서를 말없이 빼지 않는다)."""
+    found = check_list(call('sources', 'choose_sources', D.DATA, D.FEATURES), SOURCE_KEYS, '문서', 'choose_sources')
+    bad = [(f'choose_sources의 {i}번째 문서({d.get("문서_번호")})', f'넣음이 「{d["넣음"]}」({type(d["넣음"]).__name__})예요 — 넣음은 True · False(또는 표에 적는 말 그대로 「넣음」 · 「뺌」)로 돌려줍니다')
+           for i, d in enumerate(found, 1) if not isinstance(d['넣음'], (bool, str)) or d['넣음'] not in PUT]
+    if bad:
+        raise D.Stop(bad[:12])
+    for d in found:
+        d['넣음'] = PUT[d['넣음']]
+    return found
 
 
 def chosen():
     """넣는 문서 — choose_sources에서 넣음이 참인 것에 글을 더해."""
-    out = []
-    for doc in sources_now():
-        if doc['넣음'] in (True, '넣음', '예', 'true', 'True', 1):
-            out.append(dict(doc, 글=D.document_text(doc['파일'])))
-    return out
+    return [dict(doc, 글=D.document_text(doc['파일'])) for doc in sources_now() if doc['넣음']]
 
 
 def chunks_now(numbers=()):
@@ -77,16 +81,24 @@ def look(_):
 def sources(_):
     found = sources_now()
     D.write_json(D.OUTPUT / 'sources.json', found)
-    used = [d for d in found if d['넣음'] in (True, '넣음', '예', 'true', 'True', 1)]
+    used = sum(1 for d in found if d['넣음'])
+    head = (lead(f'넣는 문서 {used}편 · 빼는 문서 {len(found) - used}편', 'ok') if used else
+            lead(f'넣는 문서가 없어요 — 문서 {len(found)}편을 모두 뺐어요', 'warn',
+                 '넣기로 한 문서가 있으면, choose_sources가 그 문서의 넣음을 True로 돌려주는지와 넣을 문서를 고르는 표에 그 문서가 「넣음」으로 적혀 있는지 봅니다'))
     return '넣을 문서 고르기', [
-        lead(f'넣는 문서 {len(used)}편 · 빼는 문서 {len(found) - len(used)}편', 'ok'),
+        head,
         block('table', columns=['문서 번호', '판', '넣음', '까닭'],
-              rows=[[d['문서_번호'], d['판'], {'verdict': '넣음'} if d in used else {'quiet': '뺌'}, d['까닭']] for d in found])]
+              rows=[[d['문서_번호'], d['판'], {'verdict': '넣음'} if d['넣음'] else {'quiet': '뺌'}, d['까닭']] for d in found])]
 
 
 def chunks(_):
     found = chunks_now()
     D.write_json(D.OUTPUT / 'chunks.json', found)
+    if not found:
+        given = [d['문서_번호'] for d in chosen()]
+        return '청크로 나누기', [lead('청크가 0개예요', 'warn',
+                                    f'make_chunks에 넣는 문서 {len(given)}편({", ".join(given)})을 넘겼는데 청크를 하나도 돌려주지 않았어요 — 문서 글을 무엇으로 나누는지 봅니다' if given
+                                    else '넣는 문서가 없어 make_chunks에 넘긴 문서가 없어요 — 먼저 python run.py sources로 넣는 문서를 봅니다')]
     per = OrderedDict()
     for c in found:
         per.setdefault(f'{c["문서_번호"]} {c["판"]}판', []).append(c)
@@ -125,10 +137,17 @@ def placed(value, chunks):
     by_id = {str(c['청크_번호']): c for c in chunks}
     bad = []
     for i, r in enumerate(rows, 1):
+        at = f'extract의 {i}번째 줄({r.get("SOP")} {r.get("항목")})'
+        for k in ('내용', '근거_문장'):      # 글 하나 — 없으면 빈 글. 목록을 글로 바꿔 견주면 원문에 있는 문장도 「원문에 없음」으로 보인다
+            if r[k] is None:
+                r[k] = ''
+            elif not isinstance(r[k], (str, int, float)):
+                bad.append((at, f'{k}이 {type(r[k]).__name__}예요 — {k}은 글 하나로 돌려줍니다. 문장이 여럿이면 한 칸에 이어 적습니다'))
+            else:
+                r[k] = str(r[k]).strip()
         c = by_id.get(str(r.get('청크_번호')))
         if c is None:
-            bad.append((f'extract의 {i}번째 줄({r.get("SOP")} {r.get("항목")})',
-                        f'청크_번호 「{r.get("청크_번호")}」인 청크를 넘겨준 적이 없어요 — 줄마다 그 줄을 뽑은 청크의 청크_번호를 그대로 돌려줍니다'))
+            bad.append((at, f'청크_번호 「{r.get("청크_번호")}」인 청크를 넘겨준 적이 없어요 — 줄마다 그 줄을 뽑은 청크의 청크_번호를 그대로 돌려줍니다'))
             continue
         for k in ('문서_번호', '판', '절'):
             if not r.get(k):
@@ -142,6 +161,8 @@ def placed(value, chunks):
 def extract(args):
     numbers = tuple(getattr(args, 'documents', None) or ())
     found_chunks = chunks_now(numbers)
+    if not found_chunks:
+        return '청크마다 SOP 추출하기', [lead('extract에 넘길 청크가 없어요 — 뽑지 않았어요', 'warn', '먼저 python run.py chunks로 넣는 문서와 청크를 봅니다')]
     asker = Asker()
     rows = numbered(placed(call('extract', 'extract', found_chunks, asker), found_chunks))
     texts = {}
@@ -154,7 +175,7 @@ def extract(args):
     for r in rows:
         ok = D.quoted(r['근거_문장'], texts[r['문서_번호']])
         r['원문'] = '' if ok is None else ('원문에 있음' if ok else '원문에 없음')
-    done = {r.get('문서_번호') for r in rows} | set(numbers)
+    done = {c['문서_번호'] for c in found_chunks} | {r.get('문서_번호') for r in rows}      # 이번에 돌린 문서 — 줄이 하나도 안 나온 문서도 지난 줄을 남기지 않는다
     base = ROWS_FILE if ROWS_FILE.exists() else EXTRACTED
     kept = [r for _, r in D.table(base)] if base.exists() else []
     kept = [r for r in kept if r.get('문서_번호') not in done]
@@ -208,12 +229,12 @@ def pair(a, b):
         return (plain_cell(a) if a is not None else {'quiet': '—'}), (plain_cell(b) if b is not None else {'quiet': '—'})
     if a == b or none(a) and none(b):      # 둘 다 원문에 없어 비운 항목이면 까닭 글이 달라도 뜻이 같다 — 칠하지 않는다
         return plain_cell(a), plain_cell(b)
-    return {'diff': (a, b), 'side': 'old'}, {'diff': (a, b), 'side': 'new'}
+    return {'diff': (a, b), 'side': 'left'}, {'diff': (a, b), 'side': 'right'}
 
 
 def plain(value):
     """학생 기능이 더 적은 값 하나를 읽는 글로 — 목록은 「 / 」로, dict는 빈 값을 빼고 「키: 값」을 「 · 」로 잇는다.
-    그대로 str()로 두면 [{'문장': …, '절': […]}] 같은 파이썬 꼴이 화면에 그대로 나와 읽지 못했다(근거 출처를 문장 · 절 목록으로 돌려준 기능)."""
+    그대로 str()로 두면 [{'문장': …, '절': […]}] 같은 파이썬 꼴이 화면에 그대로 나와 읽지 못한다."""
     if isinstance(value, (list, tuple)):
         return ' / '.join(t for t in (plain(v) for v in value) if t)
     if isinstance(value, dict):
@@ -235,6 +256,10 @@ def show(rows, asker):
     sops = OrderedDict()
     for r in rows:
         sops.setdefault(r['SOP'], []).append(r)
+    if not rows:
+        return [lead('뽑은 줄이 없어요 — extract가 빈 목록을 돌려줬어요', 'warn',
+                     [asker.summary(), '이번에 돌린 문서의 지난 줄은 output/sop_rows.csv에서 뺐어요',
+                      'LLM이 답한 것이 줄로 옮겨지지 않았는지, 청크마다 SOP를 뽑게 했는지 봅니다 — LLM의 답은 output/model_responses/에 있어요'])]
     missing = sum(1 for r in rows if r['원문'] == '원문에 없음')
     matched = [s for s in sops if s in answer]
     head = f'SOP {len(sops)}개 · 줄 {len(rows)}개를 뽑았어요 — ' + (f'근거 문장이 원문에 없는 줄 {missing}개' if missing else '근거 문장은 모두 원문에 있어요')
