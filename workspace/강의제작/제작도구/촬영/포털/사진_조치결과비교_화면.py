@@ -12,7 +12,7 @@ PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/촬
   HYD-01이 「운전 중」이 아니면 멈춘다 — 앞 결함이 남은 채 찍으면 학생의 화면과 다르다. 뒤쪽 장면에서 멈췄으면 포털에서 열화를 넣고 그 카드를
   반려한 뒤 `--판단부터`로 부르면 열화 주입 · 반려 사진은 앞 실행의 원본(`--work`의 png와 표시 json)을 쓰고 규칙 판단부터 찍는다.
 - 화면은 영상과 같은 크기다(CSS 1280×720 × 배율 1.5 = 1920×1080 — 촬영도구/config.json의 viewport). 빨간 표시는 짚을 요소의 실제 상자(CSS 좌표 × 1.5)에
-  여백을 더해 그리고, 그리기 전에 `사진_지식지도.mark_problems`로 표시가 글자를 가로지르지 않는지 본다. 하나라도 어기면 아무 사진도 쓰지 않는다.
+  여백을 더해 그리고, 그리기 전에 `사진표시.mark_problems`로 표시가 글자를 가로지르지 않는지 본다. 하나라도 어기면 아무 사진도 쓰지 않는다.
 - 원본 화면(`--work`, git 밖)은 늘 그대로 두고 표시는 원본에 다시 그린다. 근거에는 main 커밋, 찍은 시각, 원본 sha256, 표시 좌표가 남는다.
 """
 from pathlib import Path
@@ -29,7 +29,7 @@ from PIL import Image, ImageDraw
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 sys.path.insert(0, str(HERE))
-from 사진_지식지도 import INK, RED, WIDTH, mark_problems, text_pixels  # noqa: E402
+from 사진표시 import INK, RED, WIDTH, mark_problems, text_pixels  # noqa: E402
 
 LAB = 'workspace/강의제작/산출물/통합반/실습/03회차/랩/03일차_실습1_조치결과비교/images'
 PROVENANCE = HERE.parent.parent/'실습시작/capture-provenance.json'
