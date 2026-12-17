@@ -46,6 +46,7 @@ v33 — 2026-12-17 05 가이드만(랩 폴더는 v32와 글자까지 같다): 6�
 작업 전제 조건)로 바꾸고, 5 · 6단계 글을 카드 둘의 구성 요소 · 작업 전제 조건 · 안전 조건을 함께 보게 고쳤다. 06은 v32 그대로다.
 v34 — 2026-12-17 조건의 조치 값에 번호와 이름을 함께 적으면(머리 줄과 표 읽기가 받는 꼴) 「이렇게 읽었습니다」 알림이 뜨던 것을 없앴다(tables.NAMED_SOP).
 v35 — 2026-12-17 실전반만. 규칙 파일의 extra 줄이 「추가 단계나 이 폴더를 먼저 말하기 전에는」으로 — 부탁에 폴더를 대도 규칙이 막던 것(project_layout.EXTRA_RULE).
+v36 — 2026-12-17 판단 기능 랩만. 06 가이드 10단계에 `--set 못_만든_개수=500`의 500이 개수가 아니라 한 개 값(원)이라는 한 문장(감독 이름 검토).
 """
 from pathlib import Path
 import argparse
@@ -61,8 +62,8 @@ import session3_judge_lab as JL
 # 옛 구조 생성기가 같은 랩에 쓰던 package-index id(build_session3_lab.ID) — 이 생성기가 등록할 때 지운다
 OLD_IDS = {('통합반', 'criteria'): ('integrated-03-criteria',), ('통합반', 'judge'): ('integrated-03-judge',), ('실전반', 'judge'): ('practical-03-judge',)}
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v34-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v35-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v36-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v36-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 FOLDERS = {module.FOLDER for module in LABS.values()}
 # extra/에만 둘 자료의 표식 — extra/ 밖 학생 파일(랩 폴더 옆 가이드까지)에 한 번이라도 나오면 새어 든 것이다(extra_errors).
