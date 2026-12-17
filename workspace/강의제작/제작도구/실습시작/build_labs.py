@@ -420,7 +420,7 @@ RULES='''# 실습 작업 규칙
 - START.md 「이번 범위 밖」의 일(다음 실습에서 할 일 포함)은 만들지 않는다.
 '''
 
-# RULES는 아직 단계 랩 틀로 바뀌지 않은 3회차 랩(build_session3_documents · build_session3_whatif)이 import한다. 단계 랩의 작업 규칙은 lab_frame.STEP_RULES.
+# RULES는 아직 단계 랩 틀로 바뀌지 않은 3회차 랩(build_session3_documents)이 import한다. 단계 랩의 작업 규칙은 lab_frame.STEP_RULES.
 
 CHECKER='''"""학생 결과의 구조·자료형 검사. 생성·수정·DB 접속을 하지 않는다.
 사용: python check.py            (결과/schema.json·graph.json)
