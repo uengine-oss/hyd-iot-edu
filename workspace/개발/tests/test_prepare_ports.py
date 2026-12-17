@@ -90,6 +90,30 @@ def ports(root):
     return {int(k): v for k, v in json.loads((root / '.hyd-runtime' / 'ports.json').read_text(encoding='utf-8')).items()}
 
 
+# ---------------------------------------------------------------- it/supabase/.env 는 시작이 만든 것만 고쳐 쓴다
+# 앞 판 시작이 쓴 첫 줄(12-11 띄어쓰기 정리 전). 이 PC와 그 전에 시작한 학생 PC에 이 줄로 된 파일이 남아 있다
+HEAD_BEFORE_1211 = '# 시작(scripts/prepare_ports.py)이 만드는 이 PC의 업무 DB 이름 · 포트 — Supabase CLI 가 읽는다. 손으로 고치지 않는다(git 에 올라가지 않는다).'
+
+
+@pytest.mark.parametrize('head', [pp.SUPABASE_ENV_HEAD, HEAD_BEFORE_1211], ids=['지금_판이_쓴_파일', '12-11_전_판이_쓴_파일'])
+def test_앞_판_시작이_쓴_업무DB_설정은_설명_글이_달라도_이어_받아_지금_판으로_다시_쓴다(tmp_path, head):
+    root = make_checkout(tmp_path / 'hyd')
+    (root / 'it' / 'supabase' / '.env').write_text(f'{head}\nSUPABASE_PROJECT_ID=hyd-portal-latest\nSUPABASE_DB_PORT=64322\n', encoding='utf-8')
+    run(root)
+    assert (root / 'it' / 'supabase' / '.env').read_text(encoding='utf-8').startswith(pp.SUPABASE_ENV_HEAD + '\n')
+    supa = hyd_env.read(root / 'it' / 'supabase' / '.env')
+    assert supa['SUPABASE_PROJECT_ID'] == 'hyd-portal-latest' and supa['SUPABASE_DB_PORT'] == '64322'   # 앞 값을 이어받는다
+
+
+def test_시작이_만들지_않은_업무DB_설정은_고쳐_쓰지_않고_멈춘다(tmp_path):
+    root = make_checkout(tmp_path / 'hyd')
+    mine = 'SUPABASE_PROJECT_ID=my-own\n'
+    (root / 'it' / 'supabase' / '.env').write_text(mine, encoding='utf-8')
+    with pytest.raises(pp.PrepareError, match='시작이 만든 파일이 아닙니다'):
+        run(root)
+    assert (root / 'it' / 'supabase' / '.env').read_text(encoding='utf-8') == mine
+
+
 # ---------------------------------------------------------------- git 이 추적하는 파일을 바꾸지 않는다
 @pytest.mark.parametrize('config', [None, dirty_config(), dirty_config('hyd-portal-latest-05e566f4a3', 10000, 18088)],
                          ids=['받은_그대로', '앞_판이_이름_포트를_고침', '앞_판이_포털_포트까지_고침'])
