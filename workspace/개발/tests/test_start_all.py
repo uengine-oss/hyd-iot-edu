@@ -2,6 +2,7 @@
 
 규칙(정답의 출처): 시작이 멈추면 그 단계에서 실제로 일어난 일의 까닭과 학생이 할 일을 말한다. 다른 까닭의 안내(포트 겹침 · 로그 보기)만 내밀지 않는다.
   · Docker Desktop 이 Windows 컨테이너 모드면 이미지 받기까지 가지 않고 1단계에서 바꾸는 법을 말하며 멈춘다.
+  · Docker Desktop 약관에 아직 동의하지 않은 계정이면 동의할 때까지 기다렸다가 이어 간다(동의를 기다리는 시간은 엔진을 기다리는 3분에 넣지 않는다).
   · 업무 DB 를 켜다 이미지 받기(망)에서 멈추면 망을 확인하라고 말한다.
   · 4단계가 빌드 · 받기에서 멈추면 까닭은 위 출력에 있다고 말한다(뜨지도 않은 서비스의 로그를 보라고만 하지 않는다).
   · 지식 지도 내용 검사(kg-seed 되읽기)가 실패해 AI 판단 서비스가 켜지지 않으면, 검사가 짚은 줄과 그 까닭(지식 지도를 직접 고침)과 되돌리는 길을 말한다.
@@ -23,7 +24,7 @@ from conftest import ROOT, git
 DOCKER = r'''#!/bin/bash
 case "$*" in
   "info --format {{.OSType}}") echo "${FAKE_OSTYPE:-linux}";;
-  info*) exit 0;;
+  info*) [ -z "${FAKE_ENGINE:-}" ] || [ -f "$FAKE_ENGINE" ]; exit;;                     # FAKE_ENGINE: 이 파일이 생겨야 엔진이 응답한다
   "compose version") exit 0;;
   "compose up -d --build --remove-orphans") printf '%s\n' "${FAKE_UP_OUTPUT:-}" >&2; exit "${FAKE_UP_EXIT:-0}";;
   "compose restart ot-broker dmz-broker ot-bridge") exit 0;;
@@ -77,11 +78,13 @@ def pc(tmp_path):
         (bin_dir / 'docker.cmd').write_text(f'@"{bash}" "%~dp0docker" %*\r\n', encoding='oem', newline='')
     keep = {k: v for k, v in os.environ.items() if k not in ('LLM_API_KEY', 'OPENAI_BASE_URL', 'LLM_MODEL', 'AI_MODE', 'COMPOSE_PROFILES')}
 
-    def run(script, **fake):
+    def run(script, env_extra=None, **fake):
         env = dict(keep, PATH=f'{bin_dir}{os.pathsep}{keep["PATH"]}', **{f'FAKE_{k.upper()}': str(v) for k, v in fake.items()})
+        if env_extra:      # 파이썬은 Windows 환경 변수 이름을 대문자로 준다 — 같은 이름의 다른 꼴이 둘 남지 않게 바꿔 끼운다
+            env = {k: v for k, v in env.items() if k.upper() not in {e.upper() for e in env_extra}} | env_extra
         out = subprocess.run([bash, f'scripts/{script}'], cwd=repo, env=env, capture_output=True, text=True, encoding='utf-8', timeout=120)
         return out.returncode, out.stdout + out.stderr
-    run.repo = repo
+    run.repo, run.bin = repo, bin_dir
     return run
 
 
@@ -98,6 +101,37 @@ def test_Windows_컨테이너_모드면_이미지를_받기_전에_바꾸는_법
     said = stopped(text)
     assert code == 1 and 'Windows 컨테이너 모드' in said and 'Switch to Linux containers' in said
     assert '2/8' not in text                                   # 이 PC 값 준비 · 이미지 받기로 넘어가지 않았다
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Docker Desktop 을 켜는 길은 Windows(Git Bash) 것')
+@pytest.mark.parametrize('answer', ['동의', '닫음', '이미 동의'])
+def test_약관에_동의하지_않은_계정이면_동의를_기다렸다가_이어_가고_창을_닫으면_까닭을_말한다(pc, tmp_path, answer):
+    """사용자 2026-12-17 「동의를 누르면 알아서 이어서 되나요」: 전에는 동의와 엔진을 합쳐 3분만 기다리고 멈췄고, 창을 숨겨 켜서 약관이 보이지 않았다.
+    tasklist 대역이 두 번째로 불릴 때 사람이 창에서 한 일(Accept · 닫기)을 일으킨다."""
+    store, engine, style = tmp_path / 'appdata' / 'Docker' / 'settings-store.json', tmp_path / 'engine', tmp_path / 'style'
+    store.parent.mkdir(parents=True)
+    desktop = tmp_path / 'pf' / 'Docker' / 'Docker' / 'Docker Desktop.exe'
+    desktop.parent.mkdir(parents=True)
+    desktop.write_text('', encoding='utf-8')
+    accepted = '{ "LicenseTermsVersion": 2 }'
+    if answer == '이미 동의':
+        store.write_text(accepted, encoding='utf-8')
+    accept = f"printf '%s' '{accepted}' > '{store.as_posix()}'; touch '{engine.as_posix()}'"
+    for name, body in {
+        'powershell.exe': f"echo $HYD_STYLE > '{style.as_posix()}'" + (f"; touch '{engine.as_posix()}'" if answer == '이미 동의' else ''),
+        'tasklist.exe': f"n='{(tmp_path / 'n').as_posix()}'; if [ ! -f \"$n\" ]; then touch \"$n\"; echo 'Docker Desktop.exe'; exit; fi\n"
+                        + (f"{accept}; echo 'Docker Desktop.exe'" if answer == '동의' else 'echo 없음'),
+    }.items():
+        (pc.bin / name).write_text(f'#!/bin/bash\n{body}\n', encoding='utf-8', newline='\n')
+        (pc.bin / name).chmod(0o755)
+    code, text = pc('start_all.sh', env_extra={'ProgramFiles': str(tmp_path / 'pf'), 'APPDATA': str(tmp_path / 'appdata')},
+                    engine=engine.as_posix(), up_exit=1, up_output='약관 뒤에서 멈춤')
+    assert style.read_text().strip() == ('Hidden' if answer == '이미 동의' else 'Normal'), text      # 약관을 볼 사람이 있을 때만 창을 앞에 띄운다
+    assert ('「Accept」를 눌러 주세요' in text) is (answer != '이미 동의')
+    if answer == '닫음':
+        assert code == 1 and '동의하기 전에 Docker Desktop이 닫혔습니다' in stopped(text) and '2/8' not in text
+    else:
+        assert '4/8' in text and '시스템을 켜지 못했습니다' in stopped(text), text      # 1단계를 지나갔다
 
 
 def test_업무_DB를_켜다_이미지_받기에서_멈추면_포트가_아니라_망을_확인하라고_말한다(pc):

@@ -56,9 +56,10 @@ def test_Mac_실행_파일은_git에_실행_권한으로_들어_있다():
 
 
 def test_Windows와_Mac에_같은_단계의_실행_파일이_있다():
-    names = {p.stem: p.suffix for p in (ROOT / 'setup').iterdir()}
-    stems = {p.stem for p in (ROOT / 'setup').iterdir()}
-    assert {s for s in stems if not (ROOT / 'setup' / f'{s}.bat').exists() or not (ROOT / 'setup' / f'{s}.command').exists()} == set(), names
+    # 한번에.bat은 Windows에만 둔다: 설치와 시작 사이의 재시작 · WSL 준비를 잇는 파일이고 Mac에는 그 틈이 없다(설치.command → 시작.command)
+    files = {p.name for p in (ROOT / 'setup').iterdir()}
+    stems = {Path(name).stem for name in files}
+    assert {s for s in stems if not {f'{s}.bat', f'{s}.command'} <= files} == {'한번에'} and '한번에.bat' in files, files
 
 
 def test_이_검사는_새로_만들고_git에_넣지_않은_스크립트를_잡는다(tmp_path):

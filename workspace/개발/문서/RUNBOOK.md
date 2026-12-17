@@ -5,6 +5,7 @@
 ## 0. 설치 (한 번)
 
 - 학생 PC: `setup/설치.bat`(Windows, 관리자 승인 창이 뜬다) · `설치.command`(Mac). 기준 판은 `scripts/versions.txt` 한 곳(Docker Desktop · Node · Git · Python 3.13 이상(없으면 3.14.7) · WSL · VS Code). Supabase CLI는 따로 깔지 않는다 — 시작 · 끄기가 `npx supabase@<versions.txt의 SUPABASE_CLI>`로 부른다. Claude Code CLI는 AI 워커 이미지 안에 있다.
+- PC 여러 대를 혼자 준비할 때(Windows): `setup/한번에.bat` → `scripts/setup_all.ps1`이 설치(`install_windows.ps1 -Unattended`) → 재시작(로그인 때 이어가기는 그 계정의 RunOnce) → `시작.bat` → 포털 열기를 잇는다. Docker 약관 동의는 Windows 계정마다 `%APPDATA%\Docker\settings-store.json`의 `LicenseTermsVersion`에 적히고, 이 파일에서만 그 기록을 미리 넣는다(`scripts/setup_all_steps.ps1`). `설치.bat`이 시작까지 잇지 않는 까닭: 1회차 영상이 두 파일을 차례로 가르치고, ZIP 폴더는 설치에만 쓴다.
 - 개발 PC만: 공식 Python 3.14로 `.venv314`를 만들고 `.venv314/Scripts/python.exe -m pip install -r workspace/requirements-dev.txt`. uv로 받은 파이썬은 Smart App Control에 막힌다.
 - 학생이 `.env`에 넣는 것은 `LLM_API_KEY=` 한 줄(강의 중계 키)뿐이다. 나머지 `.env` 값은 시작이 정한다. 수업 구성 값(배속 등)은 `compose.yaml`의 `x-class` 한 곳이다 — 개발 · 강사가 바꿀 때는 저장소 루트 `compose.override.yaml`(git 무시, compose가 저절로 합친다)에 `services: <서비스>: environment: {이름: 값}`.
 
