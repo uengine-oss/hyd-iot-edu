@@ -19,7 +19,7 @@
       "version": "v107-practical",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "22ee98c5fa0e865a9842a4a29953b92e43e6ce793b167624964fe0c4cfe390a9",
+      "sha256": "4d97ee988841c84eaf3d5cb73b22862ff9230b595a181ebe193a6b0f0ced3922",
       "guide_steps": [
         "폴더 열고 받은 것 보기",
         "랩 DB 켜기",
@@ -44,7 +44,7 @@
       "version": "v107-practical",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "c4e9e55cd0db23ec377cf0d754d7872e9db940d0cfb9b9f0f552b759a7c172cf",
+      "sha256": "6fe951fe92527d9352c2f0de012f3bda048317743d53295ad9a1b31ea78b22d4",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "Codex에게 물어 자료 파악하기",

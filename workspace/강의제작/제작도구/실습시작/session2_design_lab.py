@@ -24,6 +24,7 @@ import data_session2_design as DD
 import lab_frame as F
 import lab_guide as L
 import session2_requests as R
+import project_layout
 from project_layout import GUIDE, Share, join_rules, model_rule, rules_piece, write_metadata
 
 HERE = Path(__file__).resolve().parent
@@ -66,9 +67,12 @@ EXTRA = f'{DD.EXTRA_FOLDER}/{DD.NEW_FOLDER}'      # 새 설비 자료의 랩 안
 # 「파일은 파일 편집 도구로 쓴다」 쪽으로 기운 것. 가이드 부탁 글 그대로 보낸 시험(판정/r3-graph-practical-1 · -4)은 Copy-Item으로 파일째 복사해 정확히 같았다.
 # 「말하지도 않는다」: 사용자 「말 자체를 언급을 안하면됨 … 사용자가 하겠다고 안하면 언급 x」(2026-12-15) — 앞 판에서 Codex가 공통 단계 답에 「`extra/` 자료는
 # 열지 않았습니다」처럼 지킨다는 말을 스스로 꺼냈다(판정/r3-design-common-3 turn01). 이름은 사용자 말 「추가 단계」 하나로 쓴다(가이드 EXTRA_LINE · EXTRA_LEAD와 같은 말).
-EXTRA_RULE = (f'- `{DD.EXTRA_FOLDER}/`는 이 랩을 마친 뒤 하는 추가 단계의 자료다. 사용자가 추가 단계를 하자고 하기 전에는 이 폴더를 열지도, 읽지도, 말하지도 않는다. '
-              f'추가 단계에서 사용자가 지금 쓰는 파일을 `{DD.EXTRA_FOLDER}/`의 새 판으로 바꾸자고 하면, `data/`와 `app/features/`의 같은 이름 파일을 그 판으로 통째로 바꾼다 — '
-              '내용을 옮겨 적지 않고 파일을 복사한다. 받은 자료의 새 판이 온 것이라 받은 원자료를 고치는 일이 아니다.')
+EXTRA_RULE = (project_layout.EXTRA_RULE + ' '      # 첫 두 문장은 모든 회차가 같은 한 줄(project_layout)
+              f'추가 단계에서 사용자가 지금 쓰는 파일을 `{DD.EXTRA_FOLDER}/`의 새 판으로 바꾸자고 하면, `{DD.EXTRA_FOLDER}/` 바로 아래의 새 판만 '
+              '`data/`와 `app/features/`의 같은 이름 파일 · 폴더와 통째로 바꾼다 — 내용을 옮겨 적지 않고 파일을 복사한다. 받은 자료의 새 판이 온 것이라 받은 원자료를 고치는 일이 아니다. '
+              f'`{DD.EXTRA_FOLDER}/{DD.NEW_FOLDER}/`은 새로 들여온 설비의 자료라 새 판이 아니다 — `data/`의 파일과 바꾸거나 거기에 옮겨 적지 않는다.')
+# 「바로 아래의 새 판만」 · new_unit 문장: 「같은 이름 파일」이라고만 적은 판에서는 그래프 랩 07덧 첫 부탁(스키마 · 질문 목록 · 답안지를 extra 것으로 바꿔 줘)을 받은 Codex가
+# extra/new_unit/의 components · equipment · sensors · field_notes도 이름이 같다며 data/에 덮어썼다(새 대화 다섯 번 가운데 한 번, 2026-12-17) — 1 ~ 4호기 원자료가 8호기 한 대로 바뀐다.
 # .env.example — 값 줄(접속 주소 · 키 이름 · 모델 이름)은 lab_frame.ENV_EXAMPLE 한 곳 그대로 쓰고, 맨 윗줄 안내만 이 랩 것으로 바꾼다.
 # lab_frame의 윗줄은 「강의에서 받은 키를 붙여 넣는다」라 모든 학생이 키를 받는 것처럼 읽히는데, 이 랩 가이드의 키 단계는 듣는 수업에 따라
 # 갈래가 나뉜다(오프라인은 받은 키 · 온라인은 개인 키 또는 완성본 — 사용자 2026-12-10). 윗줄은 어느 갈래와도 어긋나지 않게 키 자리와 다루는 법만 적는다.
