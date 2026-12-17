@@ -1,13 +1,13 @@
 # 1장
-k7-xa-01a
-k7-xa-01b
-k7-xa-01c
-k7-xa-01d
-k7-xa-01e
-k7-xa-01f
-k7-xa-01g
+k8-xa-01a
+k8-xa-01b
+k8-xa-01c
+k8-xa-01d
+k8-xa-01e
+k8-xa-01f
+k8-xa-01g
 # 2장
-k7-xa-02a
-k7-xa-02b
-k7-xa-02c
-k7-xa-02d
+k8-xa-02a
+k8-xa-02b
+k8-xa-02c
+k8-xa-02d

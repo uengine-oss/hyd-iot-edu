@@ -76,10 +76,10 @@
       "course": "실전반",
       "session": "온라인 03회차",
       "title": "작업 절차와 판단 조건을 연결해 조치 기준 만들기",
-      "version": "v35-practical",
+      "version": "v37-practical",
       "folder": "action-criteria-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-criteria-lab.zip",
-      "sha256": "06ee79762a0875c8f1acae159c01a2614051b4851e95a1754417913978b49cc9",
+      "sha256": "9aed07006a6cddfcd40abe2d59c256c7febf5a8cbb62cc4a3a15c2ef7219350c",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "답안지부터 적기",
@@ -94,7 +94,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-criteria-lab_guide.html",
-        "sha256": "668e66bfd26c8f4727d8228097115d62d56e7ee69ae9860267c2abf439425977"
+        "sha256": "afaa42d1153fa6c610d18d5dcda0e097938647462c940fa125262d0911df0d57"
       }
     },
     {
@@ -129,10 +129,10 @@
       "course": "실전반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v36-practical",
+      "version": "v37-practical",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "c2d6672d45026fcf06f66774fa36cdfbd645ac5a267ee5fdbee463dcfb43010e",
+      "sha256": "e115a76eb0e9c1a9d8c052bc3d7578e6ce1a53d84657286563f13f7ea7438bef",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "판단 기능 만들기",
@@ -148,7 +148,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "1d7fbc487e6b80a2f9c2d781a13ab92e0dcc250d0108019bd3e722b65e54314c"
+        "sha256": "06619e2c3796faa608f4818084880c956ae8ba6155935f98e7ecc482f93c5565"
       }
     },
     {
@@ -268,10 +268,10 @@
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "작업 절차와 판단 조건을 연결해 조치 기준 만들기",
-      "version": "v34-lab",
+      "version": "v37-lab",
       "folder": "action-criteria-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/action-criteria-lab.zip",
-      "sha256": "f46acee96843be3a8936a83789be9bddba1e2b53306fd157e65a6da79a09e525",
+      "sha256": "e9b407aa790e12a8f92c83d6311c6c848577691c384a632b4a55b0ea6f5bccc6",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "답안지부터 적기",
@@ -286,7 +286,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/action-criteria-lab_guide.html",
-        "sha256": "d64a4d121f73a25e6f8f5aaa6e1bf1f05415b66f307602bfecb13547dd029997"
+        "sha256": "62f7f83c1c39918fdc770a874f195d826eaf325c06f505f06d2e721996602616"
       }
     },
     {
@@ -294,10 +294,10 @@
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v36-lab",
+      "version": "v37-lab",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "631dde3bbab6630224f7b8aae0b22b76f200b1c3d3fe8646660bc39c8b636df3",
+      "sha256": "4d3dc5a93b4f9d97f9280feddd3b501563828e28c4d7b8e81000542901e8c422",
       "guide_steps": [
         "폴더 열고 자료 확인하기",
         "판단 기능 만들기",
@@ -313,7 +313,7 @@
       "layout": "project",
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "65ea92357e4248b9ddb904adb0a11866056b16ae2ed1eac59e2f74ddec7b8842"
+        "sha256": "0e9a0db3531d9c231dbe691aecbe8ed0fe39c6bb7247fdf2b26c403dde78b96d"
       }
     },
     {

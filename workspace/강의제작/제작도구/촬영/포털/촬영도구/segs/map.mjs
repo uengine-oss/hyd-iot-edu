@@ -243,7 +243,8 @@ function layer(ctx, report) {
    // 창 가장자리 여백(위 60 · 아래 26)은 굴러가는 영역 안의 대상에만 건다. 어떤 스크롤 영역에도 들지 않는 고정 막대(위 막대 · 메뉴 머리)의 대상은 창 안이면 보인다.
    const winOut = r.sc.length ? (r.y < 60 || r.y > r.h - 26 || r.x < 4 || r.x > r.w - 26) : (r.y < 0 || r.y > r.h || r.x < 0 || r.x > r.w);
    const s = r.sc.find((s) => outY(s) || outX(s)) || (winOut ? (r.sc.find((s) => s.yv && s.sel === '#content') || r.sc.find((s) => s.yv)) : null);
-   if (!s) { if (winOut) throw Error('창 밖 대상인데 굴릴 영역 없음: ' + JSON.stringify(t)); r.scrolled = i; return r; }
+   // 굴릴 영역 없이 창 밖이면 막 나타나며 움직이는 대상일 수 있다(키트 알림은 0.3초 동안 창 아래에서 올라온다 — 리허설은 쉼 없이 바로 짚어 걸렸다, 2026-12-17 pj0804). 0.6초까지 다시 잰다
+   if (!s) { if (winOut) { if (i < 4) { await sleep(150); continue; } throw Error('창 밖 대상인데 굴릴 영역 없음: ' + JSON.stringify(t)); } r.scrolled = i; return r; }
    if (t.inview) throw Error('대상이 화면 밖이라 누르지 않음(inview): ' + JSON.stringify(t));
    const lo = Math.max(s.top, 60), hi = Math.min(s.bottom, r.h - 26);
    const dy = (outY(s) || winOut) ? Math.round(r.y - (lo + (hi - lo) * (t.place ?? 0.4))) : 0;

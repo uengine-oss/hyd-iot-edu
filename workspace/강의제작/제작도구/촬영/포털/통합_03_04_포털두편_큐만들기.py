@@ -11,6 +11,7 @@
 #   keep은 앞 강조를 지우지 않고 함께 두는 자리다(조작 칸의 「함께 둔다」 — True는 모두, 1은 먼저 뜬 하나만 남긴다).
 # 멈춘다(큐 id를 대며): 대본의 큐에 조작 표가 없을 때, 조작 표에 대본에 없는 큐가 있을 때, 시점 구절이 발화에 없거나 차례가 거꾸로일 때,
 #   조작 칸의 모양 표시 수 · 모양과 그 큐의 hl 수 · 모양이 다를 때, 「쉼:」을 읽지 못할 때.
+# 승인 카드의 「AI 판단」 줄은 `#todoPanel [data-ai-slot]` 칸의 `<p><b>AI 판단</b> …`(instances.js fillAi)이라 그 칸 안의 p로 짚는다(녹화 도구의 선택자는 `:has(> …)`를 받지 않는다). 그 칸은 진행 상황이 그려진 뒤에 채워져, 승인 카드가 뜬 뒤 그 줄을 따로 기다린다 — 12-11부터 처리 건 화면 맨 위 설명 글에도 「AI 판단」이 들어가, `p`만 주면 그 설명 글이 먼저 잡혀 2026-12-17 녹화 두 편(pj0104 · pj0903)의 띠 · 커서가 설명 글로 갔다(녹화 기록을 고쳐 다시 합성함).
 # 대상은 main 894ba38f9의 포털 코드(instances.js · caseRecord.js · hitl.js · enterprise.js · whatif.js · kpi.js · app.js)와 2026-12-10 떠 있던 포털 화면에서 찾았다.
 #   녹화 모듈은 촬영도구/segs/act04p.mjs(→ map.mjs). 옛 판 생성기의 선택자(조치 방법 · 규칙 판단 · 조건별 손익 · 성과 지표)를 그대로 쓰는 자리가 많다.
 # 녹화 전에 사람이 볼 것(되돌릴 수 없는 상태라 큐가 잡지 않는다): 처리 건 0건(학생 첫 화면), 조치 방법 목록에 「이동식 송풍기 임시 냉각」이 없음, 1호기 운전 중.
@@ -65,7 +66,8 @@ REASON2 = '순위와 성과 지표를 살펴보려고 설비를 경보 상태로
 SL, SK = '#skillList', '#skillDetail'
 SROW = lambda i: f'{SL} .row[data-skill="skill:{i}"]'
 FAN, FIN, CAB = 'sop-cool-11', 'sop-cool-14', 'sop-cool-15'
-OPENED = lambda name: W(T(f'{SK} .pane-title h2', contains=name), 10)
+TOAST_DEL = T('#toaster .toast', contains='함께 지웠습니다', nth=0, anchor='left')   # 지운 뒤 알림(ui.js UI.toast · 8초) — 창 오른쪽 끝에 붙어 있어 기준점을 왼쪽에 둔다(뒤에 두면 창 밖)
+OPENED = lambda name: LONG(T(f'{SK} .pane-title h2', contains=name), 30)   # 저장 뒤 상세가 열림 — 막 띄운 스택은 첫 그래프 쓰기가 10초를 넘기도 한다(12-17 리허설)
 STEPS = f'{SK} ol.sk-steps'
 STEP = lambda n, **k: T(f'{STEPS} li:nth-child({n})', **k)
 SM = dict(anchor='margin', dx=-18)
@@ -143,7 +145,7 @@ OPS = {
             C(T(f'{U} button', contains='쿨러 열화 주입'), '쿨러 열화 주입을')],
  'pj0103': [W(T('#labFollowPanel'), 10), H(T('#labFollowPanel'), 'box', '1호기 카드 아래를'), LONG(T(FOLLOW, contains='처리 건이 열렸습니다'), 120)],
  'pj0104': [SCROLL(T('#labFollowPanel'), bottom=40), C(T(f'{FOLLOW} button, {FOLLOW} a', contains='처리 건에서 보기', nth=0), '처리 건에서 보기를'),
-            LONG(T(INST, contains='승인할까요?'), 180), H(T(f'{INST} p', contains='AI 판단', nth=0), 'band', '원인을 쿨러 핀 오염으로')],
+            LONG(T(INST, contains='승인할까요?'), 180), W(T(f'{INST} [data-ai-slot] p', contains='AI 판단', nth=0), 30), H(T(f'{INST} [data-ai-slot] p', contains='AI 판단', nth=0), 'band', '원인을 쿨러 핀 오염으로')],
  'pj0105': [C(T(f'{INST} [data-open-tab="judge"]', nth=0), '판단 근거 · 후보 비교 보기를'), W(T(f'{CR} table.opts'), 15),
             H(T(f'{CR} h4.cr-h', contains='후보 비교'), 'underline', '아래 후보 비교 표를'), H(T(f'{CR} table.opts tbody tr:first-child', phrase='SOP-COOL-11'), 'underline', 'SOP-COOL-11이')],
  'pj0106': [],      # 앞 큐의 강조를 그대로 둔다
@@ -246,16 +248,20 @@ OPS = {
  'pj0801': [C(MENU('plant'), '유압 설비 메뉴의'), C(TAB('scenario'), '결함 시뮬레이션에서'), W(T(U), 15),
             C(T(f'{U} button', contains='쿨러 복구'), '쿨러 복구를 누르면'), C(MENU('knowledge'), '조치 방법에서'), C(TAB('skills')),
             C(T(f'{SL} .row', contains=MINE), '그 조치를 고르고'), OPENED(MINE), C(T('#skillMore-trigger'), '더 보기에서'), C(T('#skDelete'), '지우기를 누른 뒤'),
-            C(T('dialog.confirm-dialog[open] button[value="ok"]'), '한 번 더 확인합니다'), W(T('[role="status"]', contains='함께 지웠습니다', nth=0), 15)],
+            C(T('dialog.confirm-dialog[open] button[value="ok"]'), '한 번 더 확인합니다'), W(TOAST_DEL, 30)],
+ # 지우는 데 10초 남짓 걸려, 알림을 말하는 문장을 알림이 뜬 뒤의 큐로 뗐다(2026-12-17 화면 대조 — 말이 알림보다 7초 앞서 목록에 지운 조치가 그대로 보였다). 알림은 8초 떠 있다(hitl.js timeout 8000)
+ 'pj0804': [H(TOAST_DEL, 'box', '오른쪽 아래 알림을')],
  'pj0802': [C(MENU('plant'), '실시간 모니터링을'), C(TAB('trends'), '열어 보면'), W(T(f'{U1} b', exact='HYD-01'), 15),
-            LONG(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 180), H(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 'box', '1호기가 다시 운전 중이고')],
+            LONG(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 180)],
+ # 운전 중을 기다리는 동안 말이 먼저 「운전 중이고」를 말해, 그 문장을 기다림 뒤의 큐로 뗐다(2026-12-17 화면 대조 — 04-2 pj1002는 경보 발생 화면에서 25초 앞서 말했다)
+ 'pj0805': [H(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 'box', '1호기가 다시 운전 중이고')],
  'pj0803': [P(T('#view-trends .page-head p'), '이번 시간에 처음 받은')],      # 강조 없는 이동 — 앞 큐의 테두리를 지운다
  # ── 04-2. 1절 추천안 다시 띄우기(04-1의 1절과 같은 화면 — 처리 건 목록에 04-1의 반려 건이 하나 있다)
  'pj0901': [W(T('#mainStages a.stat:nth-child(4) .stat-value'), 20)],
  'pj0902': [C(MENU('plant'), '유압 설비 메뉴에서'), C(TAB('scenario'), '결함 시뮬레이션을 열고'), W(T(U), 15), H(T(U), 'box', '1호기에서'),
             C(T(f'{U} button', contains='쿨러 열화 주입'), '쿨러 열화 주입을'), W(T('#labFollowPanel'), 10), LONG(T(FOLLOW, contains='처리 건이 열렸습니다'), 120)],
  'pj0903': [SCROLL(T('#labFollowPanel'), bottom=40), C(T(f'{FOLLOW} button, {FOLLOW} a', contains='처리 건에서 보기', nth=0), '처리 건에서 보기를'),
-            LONG(T(INST, contains='승인할까요?'), 180), H(T(f'{INST} p', contains='AI 판단', nth=0), 'band', '팬 최대 운전을 추천했네요'),
+            LONG(T(INST, contains='승인할까요?'), 180), W(T(f'{INST} [data-ai-slot] p', contains='AI 판단', nth=0), 30), H(T(f'{INST} [data-ai-slot] p', contains='AI 판단', nth=0), 'band', '팬 최대 운전을 추천했네요'),
             C(T(f'{INST} [data-open-tab="judge"]', nth=0), '판단 근거 · 후보 비교 보기를'), W(T(f'{CR} table.opts'), 15),
             H(T(f'{CR} table.opts tbody tr:first-child'), 'band', '아래 후보 비교 표에서'), H(T(f'{CR} dl[data-cr-facts] > div', contains='좋아지는 것'), 'box', '위쪽에는')],
  'pj0904': [C(T(f'{CR} [data-cr-sheet-close]'), '근거를 보던 창을 닫고'), C(T('#tdRejectOpen'), '반려를 누릅니다'), W(T('#tdReason'), 5), C(T('#tdReason'), '사유를 한 줄'), TYPE(REASON2),
@@ -264,7 +270,8 @@ OPS = {
  'pj1001': [C(T(f'{SH} [data-kpi-sheet-close]'), '이제 실습하면서 바꾼 걸'), C(MENU('plant'), '유압 설비 메뉴를'), C(TAB('scenario'), '결함 시뮬레이션에서'), W(T(U), 15),
             C(T(f'{U} button', contains='쿨러 복구'), '쿨러 복구를 누릅니다')],
  'pj1002': [C(TAB('trends'), '실시간 모니터링을'), W(T(f'{U1} b', exact='HYD-01'), 15),
-            LONG(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 180), H(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 'box', '1호기가 다시 운전 중이고')],
+            LONG(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 180)],
+ 'pj1004': [H(T(f'{U1} [data-f="state"] .tag', exact='운전 중'), 'box', '1호기가 다시 운전 중이고')],
  'pj1003': [P(T('#view-trends .page-head p'), '이번 시간에 본')],
 }
 
