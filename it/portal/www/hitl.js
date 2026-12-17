@@ -211,8 +211,10 @@
       try {
         const r = await requestJ(API.process + '/api/kg/skills/' + encodeURIComponent(k.id) + '?by=' + encodeURIComponent(by) + '&request_id=' + UI.uuid(), { method: 'DELETE' });
         clearSkillDraft(key); H.skillSel = null; box.dataset.key = '';
-        UI.toast(`「${r.name || k.name}」 조치 방법을 지웠습니다.` + (r.decision_cases ? `이 조치 방법을 고른 판단 기록 ${r.decision_cases}건은 남습니다.` : '이 조치 방법을 고른 판단 기록은 없었습니다.')
-          + ((r.removed_rules || []).length ? `이 조치 방법만 내던 후보 규칙 ${r.removed_rules.length}개도 함께 지웠습니다.` : ''), { tone: 'ok', timeout: 8000 });
+        // 문장은 띄어 잇는다 — 붙여 이으면 「…지웠습니다.이 조치 방법…」으로 보였다(2026-12-17, 3회차 포털 3-3 영상 · 가이드 사진)
+        UI.toast([`「${r.name || k.name}」 조치 방법을 지웠습니다.`,
+          r.decision_cases ? `이 조치 방법을 고른 판단 기록 ${r.decision_cases}건은 남습니다.` : '이 조치 방법을 고른 판단 기록은 없었습니다.',
+          (r.removed_rules || []).length ? `이 조치 방법만 내던 후보 규칙 ${r.removed_rules.length}개도 함께 지웠습니다.` : ''].filter(Boolean).join(' '), { tone: 'ok', timeout: 8000 });
         await loadSkills();
       } catch (e) {
         if (box.dataset.key === key) $('#skAlert').innerHTML = UI.errorBlock('지우지 못했습니다', e.message);
