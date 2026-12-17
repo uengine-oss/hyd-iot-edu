@@ -13,7 +13,7 @@
  },
  {
   "cue": "wb0502",
-  "phrase": "아래쪽 입력칸에",
+  "phrase": "아래쪽 입력창에",
   "text": "Ask Codex anything",
   "where": "codex",
   "shape": "box"
