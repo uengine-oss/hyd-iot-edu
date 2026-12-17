@@ -214,7 +214,13 @@ try {
   const res = await Promise.all(browsers.slice(0, parts).map((b, part) => drawTrack(tr, b, part, parts)));
   const one = JSON.stringify(res[0].same);
   const odd = res.findIndex(r => JSON.stringify(r.same) !== one);
-  if (odd > 0) fail(`${tr.name}: 함께 그린 브라우저 ${odd}번이 0번과 다른 찍는 때 · 그림 상태를 냈다 — 같은 일감이 같은 차례를 밟지 않았다`);
+  if (odd > 0) {   // 어느 값이 갈렸는지 함께 댄다(원인을 좇을 관측 — 판정은 그대로 멈춤)
+   const a = res[0].same, b = res[odd].same, k = Object.keys(a).find(x => JSON.stringify(a[x]) !== JSON.stringify(b[x]));
+   const at = Array.isArray(a[k]) ? a[k].findIndex((x, i) => JSON.stringify(x) !== JSON.stringify(b[k][i])) : -1;
+   const show = v => JSON.stringify(v)?.slice(0, 300);
+   fail(`${tr.name}: 함께 그린 브라우저 ${odd}번이 0번과 다른 찍는 때 · 그림 상태를 냈다 — 같은 일감이 같은 차례를 밟지 않았다. 갈린 값 ${k}` +
+        (at >= 0 ? `[${at}] (길이 ${a[k].length} · ${b[k]?.length}): 0번 ${show(a[k][at])} / ${odd}번 ${show(b[k][at])}` : `: 0번 ${show(a[k])} / ${odd}번 ${show(b[k])}`));
+  }
   const {seq, ...rest} = res[0].same;
   const samples = seq.map(({t, key}) => ({t, key, file: path.join(job.store, key.slice(0, 2), key + '.png').replaceAll(path.sep, '/')}));
   for (const s of samples) if (!await fs.access(s.file).then(() => true, () => false)) fail(`${tr.name} ${s.t}ms: 그림 ${s.file}이 보관함에 없다 — 그린 뒤 누가 지웠다`);
