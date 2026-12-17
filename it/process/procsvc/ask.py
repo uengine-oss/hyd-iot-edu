@@ -21,12 +21,13 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 from hydcommon.handover_tools import BASE_SERVERS
-from hydcommon.timeutil import parse_iso
+from hydcommon.timeutil import KOREA, parse_iso
 from pydantic import BaseModel
 
 from . import engine
@@ -397,7 +398,9 @@ def _matches(item, call) -> bool:
     return False
 
 
-_ID_PATTERN = (r'(?<![A-Za-z0-9_])(?:[a-z][a-z_]*:[a-zA-Z0-9_:-]+|[A-Z]{2,}-\d+(?:-\d+)*(?![A-Za-z0-9_])'
+# 이름표 ID 는 쌍점으로 끝나지 않는다 — 답이 「rule:hm-8-4-fouling-diagnosis: 경보 패턴 …」처럼 ID 뒤에 쌍점을 붙이면 그 쌍점까지 ID 로 읽어
+# 원문의 같은 ID 를 「찾지 못함」으로 냈다(2026-12-18 실제 스택, 5회차 질문 1의 판단 규칙 근거)
+_ID_PATTERN = (r'(?<![A-Za-z0-9_])(?:[a-z][a-z_]*:[a-zA-Z0-9_:-]*[a-zA-Z0-9_-]|[A-Z]{2,}-\d+(?:-\d+)*(?![A-Za-z0-9_])'
                # 날짜 · 시각은 통째로 하나의 값이다(2026-10-30 을 2026 · 10 · 30 낱개 수로 쪼개지 않는다)
                r'|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?|(?<![\d:])\d{1,2}:\d{2}(?::\d{2})?(?![\d:]))')
 _NUMBER = r'(?<![\d.])-?\d[\d,]*(?:\.\d+)?(?![\d.])'
@@ -422,17 +425,98 @@ def literal_facts(value) -> dict[str, str]:
     return out
 
 
+_WHEN = re.compile(r'(?P<date>\d{4}-\d{2}-\d{2})(?:[T ](?P<time>\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?P<zone>Z|[+-]\d{2}:?\d{2})?)?'
+                   r'|(?P<clock>\d{1,2}:\d{2}(?::\d{2})?)')
+
+
+def _when(text):
+    """대조할 시각 글 하나 → ('date', date) | ('clock', 하루 안 초, 단위 초) | ('at', 시각, 단위 초, 시간대 있음). 시각이 아니면 None.
+    단위는 글에 적힌 자릿수다(분까지면 60초, 초까지면 1초, 소수 초면 그 자리)."""
+    m = _WHEN.fullmatch(text)
+    if not m:
+        return None
+    def unit(hms):
+        whole, _, frac = hms.partition('.')
+        return 60.0 if whole.count(':') == 1 else 10.0 ** -len(frac) if frac else 1.0
+    try:
+        if m['clock']:
+            h, mi, *s = (int(x) for x in m['clock'].split(':'))
+            return ('clock', h * 3600 + mi * 60 + (s[0] if s else 0), unit(m['clock'])) if h < 24 and mi < 60 else None
+        if not m['time']:
+            return ('date', datetime.fromisoformat(m['date']).date())
+        zone = m['zone'] or ''
+        zone = '+00:00' if zone == 'Z' else zone if ':' in zone or not zone else zone[:3] + ':' + zone[3:]
+        at = datetime.fromisoformat(f"{m['date']}T{m['time']}{zone}")
+    except ValueError:
+        return None
+    return ('at', at, unit(m['time']), at.tzinfo is not None)
+
+
+def _same_value(raw, present_numbers, present_times, present_dates) -> bool:
+    """글자는 다르지만 같은 값인가 — 에이전트가 조회 원문을 학생이 읽는 꼴로 옮겨 적은 두 가지만 같은 값으로 본다.
+    ① 소수 자리가 있는 수는 그 자리에서 반올림해 같으면(원문 0.5583 → 답 0.56, 27.96 → 28.0). 정수는 그대로 견준다 — 개수 · 번호를
+       반올림으로 맞히면 셈이 틀린 답을 놓친다.
+    ② 시각은 같은 순간이면(원문 UTC 「2026-12-09 10:33:50.41+00:00」 → 답 한국 시각 「2026-12-09 19:33:50」). 시간대 없이 적힌 시각은
+       학생 화면의 한국 시각(timeutil.KOREA)으로도, 원문을 옮긴 UTC 로도 읽어 본다. 원문의 시간대 없는 시각은 timeutil.parse_iso 처럼 UTC 다.
+       허용 차는 답에 적힌 자릿수 하나 미만이다(초까지 적었으면 1초 — 버림이든 반올림이든).
+    2026-12-17: 5회차 포털 질문하기 화면에서 강사가 읽는 팬 진동 0.56 · 측정 시각 · 28.0 밑에 「잘못 옮긴 값인지 확인하세요」가 떴다."""
+    from decimal import Decimal, InvalidOperation
+    when = _when(raw)
+    if when is None:
+        _, dot, frac = raw.replace(',', '').partition('.')
+        if not dot or not frac:
+            return False
+        try:
+            value, half = Decimal(raw.replace(',', '')), Decimal(5).scaleb(-len(frac) - 1)
+        except InvalidOperation:
+            return False
+        return any(abs(p - value) <= half for p in present_numbers)
+    if when[0] == 'date':
+        return when[1] in present_dates or any(t.astimezone(z).date() == when[1] for t in present_times for z in (timezone.utc, KOREA))
+    if when[0] == 'clock':
+        _, second, unit = when
+        def gap(t, z):
+            local = t.astimezone(z)
+            d = abs(local.hour * 3600 + local.minute * 60 + local.second + local.microsecond / 1e6 - second)
+            return min(d, 86400 - d)
+        return any(gap(t, z) < unit for t in present_times for z in (timezone.utc, KOREA))
+    _, at, unit, zoned = when
+    readings = [at] if zoned else [at.replace(tzinfo=KOREA), at.replace(tzinfo=timezone.utc)]
+    return any(abs((r - t).total_seconds()) < unit for r in readings for t in present_times)
+
+
+def _present(originals):
+    """조회 원문들 → (글자 값 열쇠들, 수들, 시각들, 날짜들). 시간대 없는 원문 시각은 UTC(timeutil.parse_iso 와 같은 규칙)."""
+    from decimal import Decimal, InvalidOperation
+    keys, numbers, times, dates = set(), [], [], set()
+    for original in originals:
+        facts = literal_facts(original)
+        keys |= set(facts)
+        for key, raw in facts.items():
+            when = _when(raw)
+            if when and when[0] == 'at':
+                times.append(when[1] if when[3] else when[1].replace(tzinfo=timezone.utc))
+            elif when and when[0] == 'date':
+                dates.add(when[1])
+            elif when is None:
+                try:
+                    numbers.append(Decimal(key))
+                except InvalidOperation:
+                    pass
+    return keys, numbers, times, dates
+
+
 def result_comparison(claimed, calls):
     """A warning about literal numbers/ids, never a semantic truth certificate (units/calculations may differ)."""
     originals = [c.get('_output') for c in calls if c.get('output_complete')]
     if not originals or len(originals) != len(calls):
         return {'status': 'unavailable', 'note': '조회 결과 원문 전체가 없어 답의 수치·ID를 대조하지 못했습니다'}
-    present = set().union(*(literal_facts(x) for x in originals))
+    present, numbers, times, dates = _present(originals)
     stated = literal_facts(claimed)
-    missing = [stated[k] for k in sorted(stated) if k not in present]
+    missing = [stated[k] for k in sorted(stated) if k not in present and not _same_value(stated[k], numbers, times, dates)]
     return {'status': 'review' if missing else 'literal_match', 'missing': missing,
             'note': ('조회 결과에서 찾지 못한 수치·ID가 있습니다. 계산·단위 환산 또는 잘못 옮긴 값인지 확인하세요' if missing else
-                     '수치·ID의 표기만 대조했습니다. 답의 의미와 계산이 맞다는 보증은 아닙니다')}
+                     '수치·ID를 조회 결과와 대조했습니다. 답의 의미와 계산이 맞다는 보증은 아닙니다')}
 
 
 def verdict(output, calls) -> dict:
