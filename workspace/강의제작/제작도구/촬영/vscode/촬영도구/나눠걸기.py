@@ -1,0 +1,151 @@
+"""나눠걸기 — 말 없이 찍은(또는 묶은) take에서, 한 구절에 몰려 찍힌 조작을 여러 구절에 나눠 걸고, 다음 말까지 남는 강조를 앞 말 끝에서 걷은 새 take를 만든다. 다시 찍지 않는다.
+언제: 조작은 다 찍혀 있는데 단계표 한 줄이 여러 순간을 한 구절에 몰아 담아, 단계표의 구절만 바꿔 다시 묶는 것(`단계실행.mjs 묶기`)으로는 말과 맞지 않을 때. 2회차 06-1의
+  `편집기 찾기`가 그랬다 — 찾기 칸이 뜨고 글이 써지고 닫히기까지 1.5초인데, 「찾기 칸에 HYD-04를 적고」라는 말은 5초 뒤에 나와 그때 화면에 칸이 없었다.
+사용: PYTHONUTF8=1 <py> 나눠걸기.py <편 폴더> [<새 take> …]      편 폴더의 나눔.json에 적힌 새 take를 만든다(이름을 주면 그것만). 이미 있으면 멈춘다.
+      PYTHONUTF8=1 <py> 나눠걸기.py --칸 <take> <시작 ms> <끝 ms> <그림.png> [x0,y0,x1,y1]      그 사이 화면 조각(기본은 찾기 칸 자리)이 바뀐 때를 녹화 시각과 함께 늘어놓는다(「때」를 정하는 그림)
+나눔.json: {"<새 take>": {"원래": "<묶은 take — 묶지 않아도 되면 찍은 take>",
+    "나눔": [[큐, 녹화 ms, 구절], …]     그 녹화 때부터를 그 구절에서 시작한다. 때는 화면이 바뀌기 바로 앞이다.
+    "걷기": [[큐, 그 큐의 몇 번째 강조(1부터), 구절], …]     그 강조를 그 구절에서 걷는다(원래 끝나던 때보다 앞이어야 한다).
+    "빠르게": [[녹화 ms, 녹화 ms, 배], …]     그 사이(터미널 · 편집기를 굴리는 동안)를 그 배로 빨리 지나가게 한다. 굴리기가 말보다 길어 「여기 HYD-01」이라고 할 때 화면이 아직
+                                       올라가는 중인 자리에 쓴다(2회차 07 wn-06b — 줄 예순을 올리는 데 7초). 도구가 굴린 시간만 줄인다 — Codex 답 · 실행을 기다린 시간에는 쓰지 않는다(「영상」 「기다림은 자르지 않는다」).
+    "건너뛰기": [[녹화 ms, 녹화 ms], …]      앞 때의 화면에서 뒤 때로 바로 잇는다. 두 때의 화면이 같아야 한다(커서 말고) — 도구의 「터미널 맨 아래로 → 터미널 굴리기」가 볼 자리를 지나 맨 아래까지
+                                       내려갔다가 다시 올라온 자리에 쓴다(2회차 07 · 07덧 — 말이 나올 때 엉뚱한 질문의 결과가 보였다). 그 사이에 있던 구절 · 실행 · 화면 섬 닻은 없애고, 그 사이에 시작하던 큐는 이은 자리에서 시작한다.
+                                       위 세 칸의 때는 줄이기 전 녹화 시각으로 적는다.
+  }}
+하는 일: 구절마다 phrase 닻(ctrl.mjs 머리말 「말 없는 take의 꼴」)을 그 녹화 때에 더한다. 맞추기가 멈춰 늘리려면 그 앞 화면이 서 있어야 하므로, 그 앞 STILL 안의 프레임은 시각을 조금(0.1초 안) 당긴다.
+  프레임 그림은 원래 take를 가리킨다. 한 일은 timing.json 「나눠걸기」에 남는다. 다시 묶을 때는 원래 take를 묶은 뒤 이 도구를 다시 돌린다.
+멈추는 때: 건너뛸 두 때의 화면이 다르거나 그 사이에 화살표 이동 · 강조가 있음, 빠르게 · 건너뛸 사이에 기다림(wait_start · answer_done · submit) 닻이 있음, 구절이 그 큐 글에 한 번이 아님, 같은 큐의 닻이 말 차례와 어긋남, 그 때가 녹화 밖 · 다른 큐 안임, 걷을 강조가 없거나 걷을 때가 강조 밖임."""
+import json, os, shutil, sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.stdout.reconfigure(encoding='utf-8')
+from common import WORK
+
+STILL = 105      # 맞춤.py STILL_MS(100)보다 조금 길게
+BOX = (784, 88, 1216, 120)      # 편집기 찾기 칸(프레임 px)
+
+
+def fail(m): sys.exit('나눠걸기 멈춤: ' + m)
+
+
+def 글자(text, cue, phrase):
+    if text.count(phrase) != 1: fail(f'{cue} 구절 「{phrase}」이 큐 글에 {text.count(phrase)}번')
+    i = text.index(phrase); return {'point_char': max(0, i - 1), 'commit_char': i + len(phrase)}
+
+
+def 그린때(t, f, 새=None):      # 프레임이 화면에 그려진 녹화 시각(맞춤.py Take.xs와 같은 셈 — time은 녹화기가 받은 때라 0.1초쯤 늦다)
+    if 새 is None: return f['sourceTimestamp'] * 1000 - t['start']
+    f['time'], f['sourceTimestamp'] = round(새, 3), (새 + t['start']) / 1000
+
+
+시각칸 = {'actions': ['time', 'actionStart', 'commit', 'actionEnd', 'plannedPoint', 'plannedCommit'], 'motions': ['start', 'end'], 'highlights': ['start', 'end'],
+       'drawings': ['time'], 'anchors': ['rec', 'rec_end', 'since', 'seen'], 'textmap': ['rec']}
+
+
+def 줄이기(t, spans, new):      # [처음, 끝, 배] — 배가 무한대면 건너뛴다
+    spans = sorted(spans)
+    for (a, b, k), n in zip(spans, spans[1:] + [(1e12, 0, 0)]):
+        if not (0 < a < b <= n[0] and k > 1): fail(f'{new}: 빠르게 [{a}, {b}, {k}]이 겹치거나 꼴이 틀림')
+        w = [x for x in t['anchors'] if a < x['rec'] < b and x['kind'] in ('wait_start', 'answer_done', 'submit')]
+        if w: fail(f'{new}: 빠르게 {a} ~ {b} 안에 {w[0]["kind"]}({w[0]["rec"]})가 있음 — 기다림은 줄이지 않는다')
+    for a, b, k in spans:
+        if k != 1e12: continue
+        fr = sorted(t['frames'], key=lambda f: f['sourceTimestamp']); 앞, 뒤 = ([f for f in fr if 그린때(t, f) <= x + .5][-1] for x in (a, b))
+        if not 같은화면(앞, 뒤): fail(f'{new}: 건너뛰기 {a} ~ {b}의 두 화면이 다르다({앞["file"]} · {뒤["file"]})')
+        w = [m for m in t['motions'] if a < m['end'] and m['start'] < b] + [h for h in t['highlights'] if a < h['start'] < b]
+        if w: fail(f'{new}: 건너뛰기 {a} ~ {b} 안에 화살표 이동이나 강조가 있다({w[0]["start"]})')
+        안 = lambda x, *kinds: a < x['rec'] < b and x['kind'] in kinds
+        for c in [x for x in t['anchors'] if 안(x, 'cue_start')]:      # 그 사이에 시작하는 큐는 이은 자리에서 말을 시작한다. 첫 조작이 사이에서 없어지면 그 큐의 다음 구절이 첫 조작이다
+            c['rec'] = b
+            if any(안(x, 'first_op') and x['cue'] == c['cue'] for x in t['anchors']):
+                x = next((x for x in t['anchors'] if x.get('cue') == c['cue'] and x['rec'] >= b and x['kind'] == 'phrase'), None)
+                if x: x.update(kind='first_op', at=x.pop('phrase'), pointDelay=250, commitLead=250)
+        t['anchors'] = sorted((x for x in t['anchors'] if not 안(x, 'phrase', 'first_op', 'commit', 'settled', 'op_end')), key=lambda x: x['rec'])
+        t['frames'] = [f for f in t['frames'] if not a + .5 < 그린때(t, f) < b - .5]; t['textmap'] = [m for m in t['textmap'] if not a < m['rec'] < b]
+        w = [x for x in t['anchors'] if a < x['rec'] < b]
+        if w: fail(f'{new}: 건너뛰기 {a} ~ {b} 안에 {w[0]["kind"]}({w[0].get("cue")}, {w[0]["rec"]})가 있다')
+    def 새때(ms): return round(ms - sum((min(ms, b) - a) * (1 - 1 / k) for a, b, k in spans if ms > a), 3)
+    for f in t['frames']: 그린때(t, f, 새때(그린때(t, f)))
+    for key, cols in 시각칸.items():
+        for x in t.get(key) or []:
+            for c in cols:
+                if isinstance(x.get(c), (int, float)): x[c] = 새때(x[c])
+    t['duration'] = 새때(t['duration'])
+    for c in ('cut', 'since'):
+        if isinstance(t['result'].get(c), (int, float)): t['result'][c] = 새때(t['result'][c])
+
+
+def 같은화면(f, g):
+    import numpy as np
+    from PIL import Image
+    a, b = (np.asarray(Image.open(os.path.normpath(WORK / 'x' / x['file'])).convert('RGB')).astype(int) for x in (f, g))
+    return (np.abs(a - b).max(2) > 60)[100:1050].sum() < 200      # 커서 · 굴림 막대 끝 몇 점은 봐준다
+
+
+def 만들기(new, job, 글):
+    src, dst = WORK / job['원래'], WORK / new
+    if dst.exists(): fail(f'{dst} 이미 있음')
+    t = json.loads((src / 'timing.json').read_text(encoding='utf-8')); A, fr = t['anchors'], sorted(t['frames'], key=lambda f: f['sourceTimestamp'])
+    t['frames'] = fr
+    def 큐범위(cue):
+        k = [i for i, a in enumerate(A) if a.get('cue') == cue and a['kind'] in ('cue_start', 'first_op')]
+        if not k: fail(f'{new}: {cue}가 이 take에 없음')
+        return A[k[0]]['rec'], next((a['rec'] for a in A[k[0] + 1:] if (a['kind'] in ('cue_start', 'first_op') and a.get('cue') != cue) or a['kind'] == 'seg_end'), t['duration'])
+    add = []
+    for cue, rec, phrase in job.get('나눔', []):
+        lo, hi = 큐범위(cue)
+        if not lo < rec < hi: fail(f'{new}: {cue} {rec}ms가 그 큐({lo} ~ {hi}) 밖')
+        add.append({'kind': 'phrase', 'cue': cue, 'rec': rec, 'phrase': phrase, **글자(글[cue], cue, phrase)})
+        k, lim = max(i for i, f in enumerate(fr) if 그린때(t, f) < rec), rec - STILL
+        while k >= 0 and 그린때(t, fr[k]) > lim: 그린때(t, fr[k], lim); lim -= 12; k -= 1
+    for cue, n, phrase in job.get('걷기', []):
+        H = sorted((h for h in t['highlights'] if h.get('cue') == cue), key=lambda h: h['start'])
+        if not 0 < n <= len(H): fail(f'{new}: {cue} 강조가 {len(H)}개 — {n}번째가 없음')
+        h = H[n - 1]; nxt = min(a['rec'] for a in A + add if a['rec'] > h['start'] + 1 and a['kind'] in ('phrase', 'first_op', 'speech_end', 'commit', 'seg_end')); rec = nxt - 60
+        if not h['start'] + 100 < rec < (h['end'] or 1e12): fail(f'{new}: {cue} {n}번째 강조({h["start"]} ~ {h["end"]})를 걷을 자리({rec})가 없음')
+        add.append({'kind': 'phrase', 'cue': cue, 'rec': rec, 'phrase': phrase, **글자(글[cue], cue, phrase)})
+        for x in H:
+            if x['end'] == h['end']: x['end'], x['endBy'] = rec, f'나눠걸기 — {phrase}'
+    t['anchors'] = sorted(A + add, key=lambda a: a['rec'])
+    for f in fr:
+        if not f['file'].startswith('..'): f['file'] = f'../{src.name}/{f["file"]}'
+    spans = [tuple(x) for x in job.get('빠르게', [])] + [(a, b, 1e12) for a, b in job.get('건너뛰기', [])]
+    if spans: 줄이기(t, spans, new)
+    last = {}
+    for a in t['anchors']:
+        if a['kind'] == 'phrase' and a.get('phrase'):
+            if a['point_char'] < last.get(a['cue'], (-1,))[0]: fail(f'{new}: {a["cue"]} 「{a["phrase"]}」이 앞 닻 「{last[a["cue"]][1]}」보다 먼저 하는 말')
+            last[a['cue']] = (a['point_char'], a['phrase'])
+    dst.mkdir()
+    for q in src.iterdir():
+        if q.name in ('timing.json', 'frames'): continue
+        shutil.copytree(q, dst / q.name) if q.is_dir() else shutil.copy2(q, dst / q.name)
+    t['나눠걸기'] = job
+    (dst / 'timing.json').write_text(json.dumps(t, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+    print(f'만듦 {new} ← {src.name} — 닻 {len(A)} → {len(t["anchors"])}')
+
+
+def 칸보기(take, a, b, out, box):
+    import numpy as np
+    from PIL import Image, ImageDraw
+    t = json.loads((WORK / take / 'timing.json').read_text(encoding='utf-8')); prev, rows = None, []
+    for f in (f for f in t['frames'] if a <= 그린때(t, f) <= b):
+        im = Image.open(os.path.normpath(WORK / take / f['file'])).convert('RGB').crop(box); x = np.asarray(im).astype(int)
+        if prev is None or (np.abs(x - prev).max(2) > 40).sum() > 15: rows.append((그린때(t, f), im))
+        prev = x
+    w, h = box[2] - box[0], box[3] - box[1] + 2; s = Image.new('RGB', (w + 70, h * len(rows)), (60, 0, 0)); d = ImageDraw.Draw(s)
+    for i, (ms, im) in enumerate(rows): d.text((4, i * h + 8), str(round(ms)), fill=(255, 255, 0)); s.paste(im, (70, i * h))
+    s.save(out); print(out, len(rows), '장')
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    if a and a[0] == '--칸': 칸보기(a[1], float(a[2]), float(a[3]), a[4], tuple(map(int, a[5].split(','))) if len(a) > 5 else BOX); sys.exit()
+    if not a: sys.exit(__doc__)
+    ep = Path(a[0]); jobs = json.loads((ep / '나눔.json').read_text(encoding='utf-8')); q = json.loads((ep / '편.json').read_text(encoding='utf-8'))['큐']
+    from common import ROOT
+    글 = {c['id']: c['text'] for f in ([q] if isinstance(q, str) else q) for c in json.loads((Path(ROOT) / f).read_text(encoding='utf-8'))['cues']}
+    for n in (a[1:] or list(jobs)):
+        if n not in jobs: fail(f'나눔.json에 {n}이 없음')
+        만들기(n, jobs[n], 글)

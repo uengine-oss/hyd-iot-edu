@@ -1,15 +1,35 @@
 [
  {
+  "cue": "wb0302",
+  "phrase": "받은 자료는 data에",
+  "text": "data",
+  "where": "explorer"
+ },
+ {
+  "cue": "wb0302",
+  "phrase": "app 안의 features다",
+  "text": "features",
+  "where": "explorer"
+ },
+ {
+  "cue": "wb0502",
+  "phrase": "아래쪽 입력칸에",
+  "text": "Ask Codex anything",
+  "where": "codex",
+  "shape": "box"
+ },
+ {
   "cue": "wb0603",
   "phrase": "오히려 우리한테 묻네요",
-  "text": "어떤 자료를 어떤 기준으로 정리할까요?",
+  "text": "어떤 형태로 정리할까요?",
   "where": "codex"
  },
  {
   "cue": "wb0904",
   "phrase": "아래 표에서 오일 쿨러를 보면",
   "text": "오일 쿨러",
-  "where": "codex"
+  "where": "codex",
+  "tag": "td"
  },
  {
   "cue": "wb0905",
@@ -18,7 +38,7 @@
   "where": "editor",
   "to": {
    "cue": "wb0905",
-   "phrase": "나중에 스키마를 그릴 때"
+   "phrase": "그럼 이 세 대를 뭘로"
   },
   "대신": true
  },
@@ -29,7 +49,7 @@
   "where": "editor",
   "to": {
    "cue": "wb0905",
-   "phrase": "나중에 스키마를 그릴 때"
+   "phrase": "그럼 이 세 대를 뭘로"
   }
  },
  {
@@ -39,7 +59,7 @@
   "where": "editor",
   "to": {
    "cue": "wb0905",
-   "phrase": "나중에 스키마를 그릴 때"
+   "phrase": "그럼 이 세 대를 뭘로"
   }
  }
 ]

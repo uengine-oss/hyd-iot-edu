@@ -1,4 +1,14 @@
 [
-  {"cue": "xg0203", "phrase": "스키마와 질문 목록, 답안지는", "text": "새 스키마, 질문 목록, 답안지를 현재 파일에 복사했습니다", "where": "codex"},
-  {"cue": "xg0203", "phrase": "8호기 자료는 아직", "text": "8호기 자료는 열거나 반영하지 않았습니다", "where": "codex"}
+ {
+  "cue": "xg0203",
+  "phrase": "스키마와 질문 목록, 답안지는",
+  "text": "extra/expected.csv를 app/features/에 반영했습니다",
+  "where": "codex"
+ },
+ {
+  "cue": "xg0203",
+  "phrase": "8호기 자료가 아직",
+  "text": "HYD-08 원자료는 extra/new_unit/에 별도로 있으므로",
+  "where": "codex"
+ }
 ]

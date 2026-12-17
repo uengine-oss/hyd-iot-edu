@@ -19,6 +19,7 @@
   cue · phrase — 그 큐의 지금 말 글에 한 번만 있는 구절. 시작 = 그 take에서 그 큐 말 시작 + 구절 머리 때(phrase_at — 말시각(닻셈.py 말시각_파일 — <work>/말시각/<큐>@<음성 sha256 앞 16자>.json), 어림이면 글자 수 비율).
     말시각이 없거나 지금 음성과 다른 판이면 멈춘다(합성.py가 굽기 전에 말시각.py로 만든다).
   text — 글 지도 칸의 글에 든 글(빈칸 · 줄바꿈 없는 빈칸이 여럿이어도 빈칸 하나로 본다). where — editor · terminal · explorer · tab · codex · result · other 가운데 하나로 좁힌다.
+  tag — codex 칸의 요소 이름(td · li · p · h2 …, 글 지도의 tag)으로 더 좁힌다. 표의 한 칸과 그 아래 본문에 같은 글이 있을 때 쓴다(2회차 06-1 wb0904 「오일 쿨러」).
   shape — band(기본) · underline · box · circle(고르는 기준은 영상 V-11). to — 끝 구절 {cue, phrase}. 없으면 시작 뒤 가장 이른 것: 다음 강조(녹화 강조 포함) · 다음 짚기의 시작,
     그 큐 말 끝, 조작 시작(actionStart), take 끝.
   keep — 녹화기는 다음 강조가 시작하면 앞 강조를 지운다(견주는 말만 keep). 짚기도 같아서, 시작할 때 떠 있는(같은 때 시작한 것까지) 녹화 강조를 그때 걷고(얹은 take의
@@ -386,9 +387,9 @@ def resolve_pins(take, pins):
     starts = []
     for j, p in mine:
         who = f"짚기 {j}(큐 {p['cue']} · 구절 「{p['phrase']}」 · 글 「{p['text']}」, take {take.name})"
-        bad = set(p) - {'cue', 'phrase', 'text', 'where', 'shape', 'to', 'keep', '대신'}
+        bad = set(p) - {'cue', 'phrase', 'text', 'where', 'tag', 'shape', 'to', 'keep', '대신'}
         if bad or not all(isinstance(p.get(k), str) and p[k] for k in ('cue', 'phrase', 'text')):
-            fail(f'{who}: 짚기 칸은 {{cue, phrase, text, where?, shape?, to?, keep?, 대신?}}다 — 모르는 칸 {sorted(bad)} 또는 빈 글')
+            fail(f'{who}: 짚기 칸은 {{cue, phrase, text, where?, tag?, shape?, to?, keep?, 대신?}}다 — 모르는 칸 {sorted(bad)} 또는 빈 글')
         if p.get('shape', 'band') not in ('band', 'underline', 'box', 'circle'):
             fail(f"{who}: shape는 band · underline · box · circle — {p['shape']}")
         for k in ('keep', '대신'):
@@ -440,11 +441,12 @@ def resolve_pins(take, pins):
             fail(f'{who}: 끝({end:.0f}ms)이 시작({x:.0f}ms)보다 앞이다')
         rec, items, f = textmap_at(take, x, who)
         q = norm(p['text'])
-        found = [it for it in items if q in norm(it['text']) and (p.get('where') is None or it.get('where') == p['where'])]
+        found = [it for it in items if q in norm(it['text']) and (p.get('where') is None or it.get('where') == p['where'])
+                 and (p.get('tag') is None or it.get('tag') == p['tag'])]
         if len(found) != 1:
             near = [f"{it.get('where')} 「{it['text'][:40]}」 {it['box']}" for it in found[:6]]
             fail(f"{who}: {x:.0f}ms에 떠 있던 글 지도({f.name}, {rec:.0f}ms)에서 그 글{'(' + p['where'] + ')' if p.get('where') else ''}을 담은 칸이 {len(found)}개다"
-                 + (' — ' + ' · '.join(near) if near else '') + ' — 글을 더 길게 주거나 where로 좁힌다')
+                 + (' — ' + ' · '.join(near) if near else '') + ' — 글을 더 길게 주거나 where · tag로 좁힌다')
         bx, by, bw, bh = found[0]['box']
         # 프레임에 구워진 강조(숨기지 않은 기록)는 걷을 수 없다
         live = [i for i in live_at(x) if gone.get(i) == n]

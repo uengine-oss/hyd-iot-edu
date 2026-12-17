@@ -47,7 +47,7 @@ const HERE=decodeURIComponent(new URL('.',import.meta.url).pathname).replace(/^\
 const CFG=JSON.parse(await fs.readFile(HERE+'config.json','utf8'));
 const abs=r=>new URL(r,'file:///'+HERE).pathname.replace(/^\/([A-Za-z]:)/,'$1').replace(/\/$/,'');
 const WORK=decodeURIComponent(abs(CFG.work)),AUDIO=decodeURIComponent(abs(CFG.audio)),CUES=decodeURIComponent(abs('..'));
-const {openPage,wrap,folderUrl,NAV}=await import(new URL('page.mjs',import.meta.url).href);
+const {openPage,wrap,folderUrl,NAV,tildes}=await import(new URL('page.mjs',import.meta.url).href);
 // 페이지와 화면 값. 화면 값은 config.json viewport(CSS 크기 × 배율)이고, VS Code 밖 화면을 다른 크기로 찍을 때만 opts.viewport({width,height,dsf})로 바꾼다.
 // 녹화 브라우저에는 웹 VS Code와 지금 편이 쓰는 둘째 페이지 하나까지만 둔다 — 시험 때 연 페이지가 닫히지 않고 남아 돌면 이동 중 프레임이 끊기고(07 녹화 때 여덟 페이지),
 // 페이지 차례가 바뀌어 둘째 페이지가 엉뚱한 페이지로 잡힐 수 있다. 넘으면 주소를 대며 멈춘다(편 되돌리기 resetLab이 웹 VS Code 말고 모두 닫는다).
@@ -92,7 +92,7 @@ function plan(c,at){
 // 첫 실패 조작에서 멈추는 오류(대상 없음 · 화면 밖 · 화면 크기 다름)와 기준을 넘은 값(fail)을 모두 실패로 돌려준다.
 async function dryRun(opts,audio,out){
  await fs.mkdir(out,{recursive:true});
- const {p,close}=await pageOf(opts);await metrics(p,opts);
+ const {p,close}=await pageOf(opts);await metrics(p,opts);await tildes(p);
  let queue=Promise.resolve();const serial=fn=>{const r=queue.then(fn);queue=r.catch(()=>{});return r;};
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));const report=[];let error=null,result=null;
  const {drawLayer}=await import('file:///'+HERE+'draw.mjs?'+Date.now());const t0=Date.now();
@@ -131,7 +131,7 @@ export async function run(opts){
  if(opts.dry)return dryRun(opts,audio,out);
  await fs.mkdir(out+'/frames',{recursive:true});
  if((await fs.readdir(out+'/frames')).length)throw Error('Output folder already has frames: '+out);
- const {p,close}=await pageOf(opts);await metrics(p,opts);
+ const {p,close}=await pageOf(opts);await metrics(p,opts);await tildes(p);
  let queue=Promise.resolve();const serial=fn=>{const r=queue.then(fn);queue=r.catch(()=>{});return r;};
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  let recording=false,done=false,error=null,writeQueue=Promise.resolve(),bufferBytes=0,start=null,lastFrameAt=0;const frames=[],actions=[],motions=[],anchors=[],textmap=[];

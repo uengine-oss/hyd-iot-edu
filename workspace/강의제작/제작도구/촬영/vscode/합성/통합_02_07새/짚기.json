@@ -1,10 +1,32 @@
 [
-  {"cue": "wn0204", "phrase": "구성 요소는 여러 설비에", "text": "Component.id: 설비코드 + 구성요소", "where": "codex"},
-  {"cue": "wn0204", "phrase": "센서는 여러 설비에", "text": "Sensor.id: 설비코드 + 태그", "where": "codex"},
-  {"cue": "wn0304", "phrase": "구성 요소의 식별자에는", "text": "Component.id는 구성요소 열만 사용하고", "where": "codex"},
-  {"cue": "wn0314", "phrase": "MONITORED_BY도 시작 쪽을", "text": "MONITORED_BY의 시작 쪽 열을 설치위치 하나로 바꿨습니다", "where": "codex"},
-  {"cue": "wn0316", "phrase": "MONITORED_BY 줄만 바꾸기 전으로", "text": "MONITORED_BY 행을 방금 바꾸기 전으로 되돌렸습니다", "where": "codex"},
-  {"cue": "wn0310", "phrase": "관계 줄까지 전부", "text": "구성 요소 관련 변경을 처음 채웠던 값으로 되돌렸습니다", "where": "codex"},
-  {"cue": "wn0704", "phrase": "질문마다 쿼리를 하나씩 썼고", "text": "질문마다 쿼리 하나씩 작성하고", "where": "codex"},
-  {"cue": "wn0704", "phrase": "직접 돌려 보지는 않았다고", "text": "실행 검증은 하지 않았습니다", "where": "codex"}
+ {
+  "cue": "wn0204",
+  "phrase": "구성 요소는 여러 설비에",
+  "text": "Component.id: 설비코드 + 구성요소",
+  "where": "codex"
+ },
+ {
+  "cue": "wn0204",
+  "phrase": "센서는 여러 설비에",
+  "text": "Sensor.id: 설비코드 + 태그",
+  "where": "codex"
+ },
+ {
+  "cue": "wn0304",
+  "phrase": "구성 요소의 식별자에는",
+  "text": "Component.id를 구성요소만 쓰도록 바꾸고",
+  "where": "codex"
+ },
+ {
+  "cue": "wn0310",
+  "phrase": "구성 요소의 식별자도 관계",
+  "text": "구성 요소 쪽 열을 처음 값으로 되돌렸습니다",
+  "where": "codex"
+ },
+ {
+  "cue": "wn0704",
+  "phrase": "질문마다 쿼리를 하나씩 썼고",
+  "text": "각 쿼리 바로 위에 출발점과 관계 경로를 적고",
+  "where": "codex"
+ }
 ]

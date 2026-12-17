@@ -23,6 +23,16 @@ export const NAV={timeout:60000,waitUntil:'domcontentloaded'};
 
 // 떠나는 중인 프레임(웹뷰가 다시 그려지는 순간)만 건너뛴다. 그 밖의 오류는 그대로 올린다.
 const gone=e=>/detached|destroyed|closed|navigat/i.test(String(e?.message??e));
+// Codex 답의 물결표 — Codex 칸은 물결표 하나도 취소선 표시로 읽어, 범위가 둘 든 글(「8~9개, 센서는 9~10개」)을 물결표를 지운 채 줄을 그어 「89개, 센서는 910개」로 그린다.
+// 답에 적힌 글 그대로 보이게, 그 요소의 줄을 걷고 앞뒤에 물결표를 다시 보인다. 모양(CSS)만 바꾸고 요소는 건드리지 않는다(Codex 화면이 제 요소를 다시 그릴 때 어긋나지 않게).
+// 녹화 · 리허설이 구간을 시작할 때마다 부른다 — 웹뷰가 새로 뜨면 사라지므로(ctrl.mjs). 2026-12-17 2회차 06-1 8장에서 본 일.
+export async function tildes(p){
+ for(const f of p.frames()){if(f===p.mainFrame())continue;
+  try{await f.evaluate(()=>{if(document.getElementById('recording-tildes'))return;const s=document.createElement('style');s.id='recording-tildes';
+   s.textContent='del{text-decoration:none!important}del::before,del::after{content:"~"}';(document.head??document.documentElement).append(s);});}
+  catch(e){if(!gone(e))throw e;}}
+}
+
 const readText=()=>{
  let body=document.body?.innerText??'';
  for(const e of document.querySelectorAll('script,style'))if(e.textContent)body=body.replace(e.textContent,'');   // 확장 호스트 프레임은 스크립트 글이 본문 글로 읽힌다
