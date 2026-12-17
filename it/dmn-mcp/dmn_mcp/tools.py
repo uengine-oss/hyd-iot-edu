@@ -7,16 +7,20 @@ process service (a person approves them there).
 """
 from __future__ import annotations
 
+import logging
+
 from hydcommon.words import particle
 import psycopg
 
 from agentsvc import card as cardlib, decide as decidelib
 from agentsvc.tools import mcp_ent, mcp_kg, mcp_prom, mcp_tsdb
-from hydcommon import topics
+from hydcommon import graphdb, topics
 from hydcommon.fabric import CROSS_QUERIES, ENT, TS, Fabric
 from hydcommon.maintenance_policy import PM_PATTERN
 from hydcommon.skill_scope import PURCHASE_PATTERN
 from hydcommon.tool_result import UNAVAILABLE
+
+log = logging.getLogger(__name__)
 
 
 #: Recorded in a decision's origin: where the cause argument of evaluate_cards/submit_decision was checked against.
@@ -49,8 +53,8 @@ def ok(document) -> dict:
 
 
 def error(kind: str, message: str) -> dict:
-    """kind: INVALID (bad input) | UNAVAILABLE (판단에 쓸 값을 원천에서 아직 받지 못했다 — 아무것도 등록하지 않았고, 같은 인자로 잠시 뒤
-    다시 부르면 된다) | UNKNOWN (engine / graph / network). KeyError · TypeError 는 엔진 · 그래프 결함이라 UNKNOWN 이다 —
+    """kind: INVALID (bad input) | UNAVAILABLE (판단에 쓸 값을 원천에서 아직 받지 못했거나 지식 그래프가 제때 답하지 않았다 — 아무것도
+    등록하지 않았고, 같은 인자로 잠시 뒤 다시 부르면 된다) | UNKNOWN (engine / graph / network). KeyError · TypeError 는 엔진 · 그래프 결함이라 UNKNOWN 이다 —
     INVALID 로 내면 에이전트가 자기 인자 탓으로 알고 인자를 바꿔 되풀이했다(검진 G2-18). UNAVAILABLE 을 UNKNOWN 으로 내면 부른 쪽이 잠깐의
     미수신과 엔진 결함을 가르지 못해, 재생 워커가 한 번의 미수신을 그 단계의 실패로 굳혔다(2026-11-14)."""
     return {"result": "error", "error_kind": kind, "message": message}
@@ -199,6 +203,12 @@ def enveloped(fn):
         except Exception as e:  # noqa: BLE001
             if getattr(e, 'transient', False):      # decide.FactUnavailable · mcp_ent.SourceUnavailable 의 곧 풀릴 수 있는 미수신
                 return error(UNAVAILABLE, str(e)[:800])
+            fact = graphdb.unreached_fact(e)
+            if fact:
+                # 지식 그래프가 늦거나 끊겼다 — 도구는 그래프를 다 읽은 뒤에야 판단을 한 번 등록하므로(decide.submit) 아무것도 등록되지
+                # 않았다. 원문은 이 서버의 기록에 남기고, 부른 쪽에는 사실 한 줄과 UNAVAILABLE 을 준다(재생 워커 · 에이전트가 다시 부른다).
+                log.warning("%s: knowledge graph unreachable — answering UNAVAILABLE: %s: %s", fn.__name__, type(e).__name__, str(e)[:300])
+                return error(UNAVAILABLE, fact)
             return error("UNKNOWN", f"{type(e).__name__}: {str(e)[:300]}")
     run.__name__, run.__doc__ = fn.__name__, fn.__doc__
     return run

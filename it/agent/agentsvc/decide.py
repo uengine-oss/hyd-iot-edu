@@ -21,6 +21,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 from . import card as cardlib, cards, guardrail
+from hydcommon import graphdb
 from hydcommon.timeutil import KOREA
 from hydcommon.words import josa, particle
 from hydcommon.maintenance_policy import PM_PATTERN
@@ -266,7 +267,9 @@ def gather_facts(inputs: list[dict], asset: str, known: dict, tsdb, *, variables
             raise FactUnavailable(var, i.get('name'), i.get('sourceName') or src,
                                   f'원천에 닿지 못했습니다({type(e).__name__}: {str(e)[:160]}) — 잠시 뒤 다시 시도하세요', transient=True) from e
         except Exception as e:  # noqa: BLE001 — 계약 위반 · 지식 결함도 그 변수의 까닭으로(조용히 None 으로 두지 않는다)
-            raise FactUnavailable(var, i.get('name'), i.get('sourceName') or src, str(e)[:300] or type(e).__name__) from e
+            fact = graphdb.unreached_fact(e)      # 지식 그래프가 늦거나 끊긴 것은 곧 풀릴 수 있다 — 결함과 가른다
+            raise FactUnavailable(var, i.get('name'), i.get('sourceName') or src, fact or str(e)[:300] or type(e).__name__,
+                                  transient=fact is not None) from e
         prov.append(row)
     return facts, prov
 
@@ -593,8 +596,13 @@ def decide(kg, registry: DecisionRegistry, tsdb, asset: str, pattern: str, cause
     except Exception as e:  # noqa: BLE001
         if purchase_part is not None and isinstance(e, ValueError) and not rec.get('error_code'):
             rec['error_code'] = 'PURCHASE_MODEL_INVALID'
+        # 지식 그래프가 늦거나 끊겨 멈췄다 — 그래프 읽기는 모두 제출(submit) 앞이라 아무것도 등록되지 않았고 곧 풀릴 수 있다. 판단 사실을
+        # 원천에서 못 읽은 것과 같은 표시로 두어, 판단 도구가 UNAVAILABLE 로 답하고 재생 워커가 다시 부른다(graphdb.unreached_fact)
+        graph_fact = None if rec.get('error_code') else graphdb.unreached_fact(e)
+        if graph_fact:
+            rec['error_code'], rec['retryable'] = 'SOURCE_UNAVAILABLE', True
         log.exception("decision %s failed", rec["id"])
         step("error", {"error": str(e)}, "실패", status="FAILED")
         rec["status"] = "FAILED"
-        rec["error"] = str(e)
+        rec["error"] = graph_fact or str(e)
         return rec

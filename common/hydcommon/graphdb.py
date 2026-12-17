@@ -64,17 +64,39 @@ def connect(*, asynchronous=False, **opts):
     return factory.driver(uri, auth=auth, **{**DEFAULTS, **opts})
 
 
-def unreachable_reason(exc):
-    """지식 그래프에 닿지 못해 난 오류면 사람이 읽는 까닭 한 줄, 아니면 None. 닿지 못함 = 연결이 없거나 끊김(ServiceUnavailable ·
-    SessionExpired), 서버가 다시 해 보라는 일시 오류(TransientError), 부른 쪽이 준 질의 시간 한도를 넘김(…TransactionTimedOut…).
-    질의 문법 · 제약 · 인증 · 설정 오류는 코드나 설정의 결함이라 None — 「잠시 뒤 다시」로 가리지 않는다."""
+def _unreached(exc):
+    """지식 그래프에 닿지 못해 난 오류의 종류 — 'gone'(연결이 없거나 끊김: ServiceUnavailable · SessionExpired), 'late'(서버가 다시 해 보라는
+    일시 오류 TransientError, 부른 쪽이 준 질의 시간 한도를 넘김 …TransactionTimedOut…), 아니면 None. 질의 문법 · 제약 · 인증 · 설정 오류는
+    코드나 설정의 결함이라 None — 「잠시 뒤 다시」로 가리지 않는다. 아래 두 함수가 이 한 판정을 같이 쓴다."""
     from neo4j.exceptions import ClientError, ServiceUnavailable, SessionExpired, TransientError
-    detail = f'{type(exc).__name__}: {str(exc)[:200]}'
     if isinstance(exc, (ServiceUnavailable, SessionExpired)):
-        return f'지식 그래프(Neo4j)에 연결하지 못해 이 요청을 처리하지 못했습니다 — 잠시 뒤 다시 시도하세요 ({detail})'
+        return 'gone'
     if isinstance(exc, TransientError) or (isinstance(exc, ClientError) and 'TransactionTimedOut' in (exc.code or '')):
-        return f'지식 그래프(Neo4j)가 제때 답하지 않아 이 요청을 처리하지 못했습니다 — 잠시 뒤 다시 시도하세요 ({detail})'
+        return 'late'
     return None
+
+
+def unreachable_reason(exc):
+    """지식 그래프에 닿지 못해 난 오류(_unreached)면 사람이 읽는 까닭 한 줄(「잠시 뒤 다시」 안내와 오류 원문까지), 아니면 None — API 가 503 으로
+    답하는 글(answer_unreachable)."""
+    kind = _unreached(exc)
+    if kind is None:
+        return None
+    detail = f'{type(exc).__name__}: {str(exc)[:200]}'
+    if kind == 'gone':
+        return f'지식 그래프(Neo4j)에 연결하지 못해 이 요청을 처리하지 못했습니다 — 잠시 뒤 다시 시도하세요 ({detail})'
+    return f'지식 그래프(Neo4j)가 제때 답하지 않아 이 요청을 처리하지 못했습니다 — 잠시 뒤 다시 시도하세요 ({detail})'
+
+
+def unreached_fact(exc):
+    """지식 그래프에 닿지 못해 난 오류(_unreached)면 사실 한 줄(안내 · 오류 원문 없이), 아니면 None — 다시 부를지와 그 안내를 부른 쪽이 따로 맡는
+    자리가 쓴다: 판단 도구 봉투의 UNAVAILABLE(dmn_mcp.tools.enveloped) · 판단 기록의 retryable(agentsvc.decide) → 재생 워커가 같은 인자로
+    다시 부르고, 끝내 안 되면 「잠시 뒤 다시 수행」을 한 번 붙인다. 이 자리가 그래프 오류를 「알 수 없는 오류」로 내자, 바쁜 PC에서 막 켠 그래프의
+    첫 질의가 5초 한도를 넘긴 한 번이 다시 불러 볼 새 없이 「AI 판단 등록 실패」로 굳었다(2026-12-17 3회차 포털 녹화)."""
+    kind = _unreached(exc)
+    if kind is None:
+        return None
+    return '지식 그래프(Neo4j)에 연결하지 못했습니다' if kind == 'gone' else '지식 그래프(Neo4j)가 제때 답하지 않았습니다'
 
 
 def answer_unreachable(app) -> None:
