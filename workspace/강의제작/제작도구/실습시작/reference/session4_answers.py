@@ -520,15 +520,16 @@ EXPECTED_UPDATE = EXPECTED.replace(EXPECTED_Q2, EXPECTED_Q2_NEW)
 
 
 PROHIBITION_RULE = '- 금지_사항은 그 문장만 읽어도 무엇을 하면 안 되는지 알 수 있게 적는다(「…하지 않는다」처럼).\n'      # 부탁 06-1(BANS) 끝이 더하게 한 한마디
+SAFETY_RULE = '- 안전_조건은 근거 문장에 적힌 할 일을 하나도 빼지 않고 다 적는다.\n'      # 부탁 06-2(SAFETY)가 더하게 한 한마디
 
 
 def extract_prompt_load():
-    """VS Code 2를 마친 추출 지시 — 판정하며 뜻이 거꾸로 읽히는 금지 사항을 고친 뒤 부탁 06-1로 「지킬 것」에 한마디를 더한 판(갱신 랩이 받는다).
-    추출 랩 완성본은 녹화에서 받은 LLM의 답을 다시 쓰니 VS Code 1 판(extract_prompt) 그대로 둔다 — 지시 글이 바뀌면 같은 요청으로 보지 않는다."""
+    """VS Code 2를 마친 추출 지시 — 판정하며 뜻이 거꾸로 읽히는 금지 사항과 근거 문장의 말을 일부 빠뜨린 안전 조건을 고친 뒤 부탁 06-1 · 06-2로 「지킬 것」에
+    한마디씩 더한 판(갱신 랩이 받는다). 추출 랩 완성본은 녹화에서 받은 LLM의 답을 다시 쓰니 VS Code 1 판(extract_prompt) 그대로 둔다 — 지시 글이 바뀌면 같은 요청으로 보지 않는다."""
     text, anchor = extract_prompt(), '- 청크 글에 없는 항목은 「같이 읽을 절」에서 찾아 채운다.\n'
     if text.count(anchor) != 1:
         raise ValueError(f'추출 지시의 「지킬 것」 끝 줄이 {text.count(anchor)}번 있습니다(한 번이어야 함)')
-    return text.replace(anchor, anchor + PROHIBITION_RULE)
+    return text.replace(anchor, anchor + PROHIBITION_RULE + SAFETY_RULE)
 
 
 def extract_prompt_update():
