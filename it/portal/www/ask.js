@@ -287,8 +287,11 @@
     const tSig = JSON.stringify([replay(), A.pending, v && [v.id, v.state, v.message, (v.tool_calls || []).length, v.result, (v.agent || {}).name, v.workitem, A.sending]]);
     if (thread._sig !== tSig) {
       thread._sig = tSig;
+      // 실시간 상자(host)는 떼었다 다시 붙이면 안의 굴림 자리가 0이 된다 — 앞 줄을 읽던 사람이 도구 호출이 늘 때마다 맨 위로 끌려갔다(2026-12-18, 5회차 포털 녹화 준비에서 잼).
+      // trace.js morph처럼 붙이기 전에 재 두고 붙인 뒤 되돌린다. 맨 아래를 보던 사람의 따라 내려가기는 trace.js followNewest가 그대로 한다
+      const scrolled = host ? [host, ...host.querySelectorAll('*')].filter(e => e.scrollTop > 0).map(e => [e, e.scrollTop]) : [];
       thread.innerHTML = threadHtml();
-      const slot = thread.querySelector('[data-ask-work]'); if (slot && host) slot.replaceWith(host);
+      const slot = thread.querySelector('[data-ask-work]'); if (slot && host) { slot.replaceWith(host); scrolled.forEach(([e, top]) => { e.scrollTop = top; }); }
       if (A.pending) thread.scrollIntoView({ block: 'end' });
       thread.querySelector('.ask-process')?.addEventListener('toggle', e => { A.processOpen = e.target.open; });
       thread.querySelector('.ask-evidence')?.addEventListener('toggle', e => { A.evidenceOpen = e.target.open; });
