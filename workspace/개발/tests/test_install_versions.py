@@ -43,7 +43,7 @@ def windows_versions() -> dict:
     ('visual-studio-code', 'VSCODE_MIN'),
     ('node', 'NODE_MIN'),
     ('git', 'GIT_MIN'),
-    ('python@3.14', 'PYTHON_MIN'),                  # Python 은 있는 판이 기준 이상이면 그대로(새로 넣을 때만 PYTHON_NEW 판)
+    ('python@3.14', 'PYTHON_MIN'),                  # Mac 은 3.13 이상이면 그대로 — Windows 설치만 학교 설치 목록대로 PYTHON_NEW 미만이면 그 판을 넣는다(2026-12-18)
 ])
 def test_Mac_설치가_요구하는_최소_판은_Windows_설치와_같다(package, key):
     assert mac_minimums()[package] == windows_versions()[key]
@@ -58,13 +58,13 @@ def test_기준_판_파일의_줄이_빠지면_Windows_설치는_시작하지_�
     assert out.returncode != 0 and 'VSCODE_MIN' in out.stderr + out.stdout
 
 
-@pytest.mark.parametrize('key, program', [('VSCODE_MIN', 'VS Code'), ('NODE_MIN', 'Node.js'), ('GIT_MIN', 'Git'), ('PYTHON_MIN', 'Python'),
+@pytest.mark.parametrize('key, program', [('VSCODE_MIN', 'VS Code'), ('NODE_MIN', 'Node.js'), ('GIT_MIN', 'Git'), ('PYTHON_NEW', 'Python'),
                                           ('WSL_MIN', 'WSL'), ('DOCKER_DESKTOP_MIN', 'Docker Desktop')])
 def test_README_실행_환경_표의_기준_판은_versions_txt와_같다(key, program):
-    """학생이 읽는 표(README 「실행 환경」)는 설치 · 시작이 읽는 기준 판과 같은 숫자다 — Git · WSL 도 「최신판」이 아니라 같은 규칙."""
+    """학생이 읽는 표(README 「실행 환경」)는 Windows 설치가 읽는 기준 판과 같은 숫자다 — Git · WSL 도 「최신판」이 아니라 같은 규칙.
+    Python 은 Windows 설치가 PYTHON_NEW(학교 설치 목록 판) 미만이면 그 판을 넣으므로 그 판으로 적는다(2026-12-18)."""
     row = next(line for line in (ROOT / 'README.md').read_text(encoding='utf-8').splitlines() if line.startswith(f'| {program} |'))
-    wanted = windows_versions()[key]
-    assert row.split('|')[2].strip().startswith(wanted[:-2] if key == 'PYTHON_MIN' else wanted)   # Python 은 「3.13 이상」으로 적는다
+    assert row.split('|')[2].strip().startswith(windows_versions()[key])
 
 
 def test_winget이_없으면_학생이_할_일을_한국어로_알린다(tmp_path):
