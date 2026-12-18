@@ -343,7 +343,7 @@ SHOWN = {
                 '…\n'
                 '  FailureMode         | 0  | 2  | +2\n'
                 '…\n'
-                '  Prohibition         | 0  | 17 | +17\n'
+                '  Prohibition         | 0  | 16 | +16\n'      # 강사 판정 표가 SOP-PM-12 금지 사항(낮에 세우지 않는다)도 제외한 뒤(47f29ccf) — 22줄에서 「매뉴얼에 없음」 셋 · 제외 셋을 뺀 수
                 '  SafetyCondition     | 0  | 7  | +7\n'
                 '…\n'
                 '  Skill               | 0  | 14 | +14\n'
@@ -462,9 +462,9 @@ EXTRA_SHOWN = {
                  '…\n'
                  '  - 그래프의 답 …줄\n'
                  '…\n'
-                 '    HYD-04 | SOP-HX-11   | 냉각수 밸브 전개 …\n'
+                 '    HYD-04 | 냉각수 밸브 전개 …\n'
                  '…\n'
-                 '    HYD-08 | SOP-HX-11   | 냉각수 밸브 전개 …\n'
+                 '    HYD-08 | 냉각수 밸브 전개 …\n'
                  '…'),
     },
     'update': {

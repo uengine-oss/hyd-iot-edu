@@ -11,6 +11,8 @@
     채택으로 넣었다. 그래서 FAN SOP는 고장 유형에 이어지지 않는다(그래프의 FailureMode가 2개뿐인 까닭). 녹화의 기능으로 다시 뽑을 때 이 줄들을 보고, 판정 표도 그 결과로 다시 짓는다.
 - 기능은 이 자료의 절 번호 · 부품 이름을 박지 않고, 기준(지시 글 · 같은 대상 기준 · 볼 것 기준)을 읽어 돈다 — 처음 보는 매뉴얼(HX-45)에도 그대로 돈다.
 """
+import csv
+import io
 import json
 
 # ───────────────────────────── ingest-extract(VS Code 1) ─────────────────────────────
@@ -568,20 +570,28 @@ SCOPE_LINK = """    scope = model_scope()
 """
 assert LOAD.count('    return out\n') == 1
 LOAD_MODEL = LOAD.replace('    return out\n', SCOPE_LINK) + SCOPE_READ
+# 질문 7(부탁 MODEL — 06덧 10-3): 설비마다, 그 설비 모델에 쓰는 매뉴얼에서 냉각 성능이 떨어질 때 할 완화 조치와 근본 조치를 빠짐없이.
+# 답 표의 열은 부탁이 정한 넷(설비 · 조치 · 근거_문장 · 출처), 답안지는 앞에서 만든 답안지에 일곱 번째 질문으로 두 모델(1~3호기 HPP-45A · 4호기 HPP-45B)에 한 번씩.
+# 앞 판은 완화(MITIGATED_BY)만 따라가 A 셋 · B 둘이었다 — 부탁과 대본(xl0206 · xl0305 — A 다섯 · B 넷)이 완화와 근본을 다 찾게 한 뒤로 이 판만 달랐다.
 QUESTION_MODEL = '''
-// 질문 7 — 설비마다 그 설비 모델에 쓰는 매뉴얼에서 냉각 성능이 떨어질 때 할 조치
-MATCH (a:Asset)-[:HAS_MODEL]->(:Model)<-[:APPLIES_TO]-(p:Skill)<-[:MITIGATED_BY]-(f:FailureMode)
+// 질문 7 — 설비마다 그 설비 모델에 쓰는 매뉴얼에서 냉각 성능이 떨어질 때 할 완화 · 근본 조치
+MATCH (a:Asset)-[:HAS_MODEL]->(:Model)<-[:APPLIES_TO]-(p:Skill)<-[:MITIGATED_BY|REMEDIED_BY]-(f:FailureMode)
+WHERE f.name CONTAINS '냉각 성능'
 OPTIONAL MATCH (p)-[:HAS_STEP]->(s:Step)
-WITH a, p, f, s ORDER BY s.order
-WITH a, p, f, collect(s.evidence) AS 근거, head(collect(s.section)) AS 절
-RETURN a.id AS 설비, p.sopId AS SOP, p.name AS 조치, f.name AS 고장, 근거, p.doc + ' ' + p.rev + '판 · ' + coalesce(절, '') AS 출처
-ORDER BY 설비, SOP;
+WITH a, p, s ORDER BY s.order
+WITH a, p, collect(s.evidence) AS 근거, head(collect(s.section)) AS 절
+RETURN a.id AS 설비, p.name AS 조치, 근거 AS 근거_문장, p.doc + ' ' + p.rev + '판 · ' + coalesce(절, '') AS 출처
+ORDER BY 설비, p.sopId;
 '''
 
 
-EXPECTED_MODEL = '''7,1~3호기(HPP-45A): SOP-COOL-11 팬 최대 운전 · SOP-COOL-12 팬 최대 운전과 부하 80 % · SOP-COOL-13 부하 70 %와 야간 핀 세척,원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다.,HM-8
-7,4 · 8호기(HPP-45B): SOP-HX-11 냉각수 밸브 전개 · SOP-HX-12 냉각수 밸브 전개와 부하 80 %,원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다.,HX-45
-'''
+EXPECTED_MODEL = ('7,1~3호기(HPP-45A): 완화 SOP-COOL-11 팬 최대 운전 · SOP-COOL-12 팬 최대 운전과 부하 80 % · SOP-COOL-13 부하 70 %와 야간 핀 세척 / '
+                  '근본 SOP-COOL-14 쿨러 핀 세척 · SOP-COOL-15 캐비닛 환기 보강,'
+                  '원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다. | 원인에 맞는 근본 조치를 CMMS 작업지시로 발행한다.,HM-8\n'
+                  '7,4호기(HPP-45B): 완화 SOP-HX-11 냉각수 밸브 전개 · SOP-HX-12 냉각수 밸브 전개와 부하 80 % / '
+                  '근본 SOP-HX-21 냉각수 스트레이너 청소 · SOP-HX-22 플레이트 팩 세척,'
+                  '원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다. | 원인에 맞는 근본 조치를 CMMS 작업지시로 발행한다.,HX-45\n')
+assert all(len(r) == 4 for r in csv.reader(io.StringIO(EXPECTED_MODEL))), '답안지 한 줄은 번호 · 답 · 근거_문장 · 문서_번호 넷 — 값에 쉼표가 들면 큰따옴표로 감싼다'
 
 
 def load_addon_files():
