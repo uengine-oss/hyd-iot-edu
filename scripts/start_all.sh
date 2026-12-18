@@ -19,6 +19,8 @@ die() { printf '\n[멈춤] %s\n' "$*" >&2; exit 1; }
 . scripts/windows_paths.sh
 . scripts/macos_paths.sh
 . scripts/versions.txt
+. scripts/docker_answers.sh
+ENGINE_WAIT_S=${HYD_ENGINE_WAIT_S:-180}      # Docker 엔진을 기다리는 벽시계 초(안내 글의 「최대 3분」)
 INSTALL_ENTRY='설치.bat'; START_ENTRY='시작.bat'; STOP_ENTRY='끄기.bat'
 if [ "$(uname -s)" = Darwin ]; then INSTALL_ENTRY='설치.command'; START_ENTRY='시작.command'; STOP_ENTRY='끄기.command'; fi
 
@@ -34,12 +36,14 @@ echo $$ > "$LOCK/pid"
 trap 'rm -rf "$LOCK"' EXIT
 
 say "1/8 Docker 확인"
-if [ "$(uname -s)" = Darwin ] && ! docker info >/dev/null 2>&1; then
+docker_ok=''
+if docker_answers; then docker_ok=1; fi
+if [ -z "$docker_ok" ] && [ "$(uname -s)" = Darwin ]; then
   echo 'Docker Desktop을 엽니다. 초기 설정·약관 동의를 완료하세요(최대 3분 대기).'
   open -a Docker || die "Docker Desktop을 열지 못했습니다. $INSTALL_ENTRY 로 설치를 확인하세요."
-  for i in $(seq 1 36); do docker info >/dev/null 2>&1 && break; sleep 5; done
+  if docker_wait "$ENGINE_WAIT_S"; then docker_ok=1; fi
 fi
-if ! docker info >/dev/null 2>&1 && [ -n "${DD_EXE:-}" ] && [ -f "$DD_EXE" ]; then   # Windows(Git Bash): 꺼져 있으면 켜고 엔진이 뜰 때까지 기다린다
+if [ -z "$docker_ok" ] && [ -n "${DD_EXE:-}" ] && [ -f "$DD_EXE" ]; then   # Windows(Git Bash): 꺼져 있으면 켜고 엔진이 뜰 때까지 기다린다
   # 약관 동의는 Windows 계정마다 이 파일에 적힌다. 동의 전에는 엔진이 켜지지 않으므로, 동의를 기다리는 시간은 엔진을 기다리는 3분에 넣지 않는다
   docker_terms_accepted() { grep -qE '"LicenseTermsVersion"[[:space:]]*:[[:space:]]*[1-9]' "$(cygpath -u "$APPDATA")/Docker/settings-store.json" 2>/dev/null; }
   docker_desktop_running() { tasklist.exe //FI 'IMAGENAME eq Docker Desktop.exe' 2>/dev/null | grep -qi 'Docker Desktop.exe'; }
@@ -54,7 +58,7 @@ if ! docker info >/dev/null 2>&1 && [ -n "${DD_EXE:-}" ] && [ -f "$DD_EXE" ]; th
     printf '\n★ Docker Desktop 창에서 약관을 확인하고 「Accept」를 눌러 주세요. 누르면 나머지는 저절로 이어집니다(누를 때까지 기다립니다).\n  창이 안 보이면 작업 표시줄의 Docker 아이콘을 누르세요.\n\n'
     seen=''
     for (( i = 1; ; i++ )); do
-      if docker_terms_accepted || docker info >/dev/null 2>&1; then break; fi
+      if docker_terms_accepted || docker_answers; then break; fi
       if docker_desktop_running; then seen=1
       elif [ -n "$seen" ]; then die "약관에 동의하기 전에 Docker Desktop이 닫혔습니다. $START_ENTRY 을 다시 실행하고 Docker Desktop 창에서 「Accept」를 누르세요."
       elif [ "$i" -gt 12 ]; then die "Docker Desktop이 켜지지 않습니다. $INSTALL_ENTRY 을 다시 실행해 결과 표의 Docker Desktop · WSL 줄을 확인하세요."; fi
@@ -62,10 +66,10 @@ if ! docker info >/dev/null 2>&1 && [ -n "${DD_EXE:-}" ] && [ -f "$DD_EXE" ]; th
     done
   fi
   echo "Docker 엔진이 준비될 때까지 최대 3분 기다립니다."
-  for i in $(seq 1 36); do docker info >/dev/null 2>&1 && break; sleep 5; done
+  if docker_wait "$ENGINE_WAIT_S"; then docker_ok=1; fi
 fi
 command -v docker >/dev/null 2>&1 || die "docker 명령이 없습니다. $INSTALL_ENTRY 으로 Docker Desktop 설치를 확인하세요."
-docker info >/dev/null 2>&1 || die "Docker가 응답하지 않습니다. Docker Desktop을 열어 약관 동의 창이 있으면 동의하고, 'Engine running'이 된 뒤 다시 실행하세요. Windows에서 Docker Desktop이 켜지지 않으면 $INSTALL_ENTRY 을 다시 실행해 결과 표의 WSL · 가상화(BIOS) 줄을 확인하고, 설치 뒤 PC를 다시 켜지 않았다면 다시 켭니다."
+[ -n "$docker_ok" ] || die "Docker가 응답하지 않습니다. Docker Desktop을 열어 약관 동의 창이 있으면 동의하고, 'Engine running'이 된 뒤 다시 실행하세요. Windows에서 Docker Desktop이 켜지지 않으면 $INSTALL_ENTRY 을 다시 실행해 결과 표의 WSL · 가상화(BIOS) 줄을 확인하고, 설치 뒤 PC를 다시 켜지 않았다면 다시 켭니다."
 docker compose version >/dev/null 2>&1 || die "docker compose가 없습니다. Docker Desktop을 최신으로 설치하세요."
 # 이 시스템의 이미지는 모두 Linux 컨테이너다. Windows 컨테이너 모드에서는 이미지 받기가 뜻 모를 오류(no matching manifest)로 멈춘다
 [ "$(docker info --format '{{.OSType}}' 2>/dev/null)" = linux ] || die "Docker Desktop이 Windows 컨테이너 모드입니다. 작업 표시줄의 Docker 아이콘을 오른쪽 클릭해 'Switch to Linux containers...'를 누르고, 바뀐 뒤 다시 실행하세요."

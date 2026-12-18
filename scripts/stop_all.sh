@@ -8,8 +8,9 @@ cd "$(dirname "$0")/.."
 . scripts/windows_paths.sh
 . scripts/macos_paths.sh
 . scripts/versions.txt
+. scripts/docker_answers.sh
 die() { printf '[멈춤] %s\n' "$*" >&2; exit 1; }
-docker info >/dev/null 2>&1 || die 'Docker가 응답하지 않습니다. Docker Desktop을 연 뒤 다시 실행하세요(Docker가 꺼져 있으면 실습 스택도 이미 꺼져 있습니다).'
+docker_answers || die 'Docker가 응답하지 않습니다. Docker Desktop을 연 뒤 다시 실행하세요(Docker가 꺼져 있으면 실습 스택도 이미 꺼져 있습니다).'
 unset COMPOSE_PROFILES
 # stop 은 시작이 정하는 값(compose.yaml 의 ${이름:?…} — AI_MODE · 호출자 토큰 · 지문 키 · 업무 DB 이름)을 쓰지 않지만 compose 는 파일 전체를 읽는다 —
 # 새 판을 받고 아직 시작하지 않은 .env(그 값이 없음)에서도 끌 수 있게 이 명령에만 자리 값을 준다(켜는 명령에는 주지 않는다)

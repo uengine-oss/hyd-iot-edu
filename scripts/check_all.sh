@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 . scripts/macos_paths.sh
 . scripts/versions.txt
 . scripts/find_python.sh
+. scripts/docker_answers.sh
 [ "${#PYTHON[@]}" -gt 0 ] || { echo "[멈춤] Python $PYTHON_MIN 이상이 없습니다. 설치 파일을 먼저 실행하세요." >&2; exit 1; }
-docker info >/dev/null 2>&1 || { echo '[멈춤] Docker가 응답하지 않습니다. Docker Desktop을 열고 시작 파일을 먼저 끝까지 실행하세요.' >&2; exit 1; }
+docker_answers || { echo '[멈춤] Docker가 응답하지 않습니다. Docker Desktop을 열고 시작 파일을 먼저 끝까지 실행하세요.' >&2; exit 1; }
 "${PYTHON[@]}" scripts/check_stack.py all
