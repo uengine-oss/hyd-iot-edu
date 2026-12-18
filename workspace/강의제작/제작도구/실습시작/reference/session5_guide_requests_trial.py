@@ -64,7 +64,7 @@ CAUSE = [('02', ('env',)), ('02', ('run', 'load')),
          ('07', ('ask', 1, GO)), ('07', ('ask', 2, GO)), ('07', ('ask', 3, GO)),
          ('08', ('run', 'agent', 'all')), ('09', ('ask', 1, GO)), ('10', ('ask', 1, GO)),
          ('11', ('run', 'agent', '1', '--without', VALUE_TOOL)),
-         ('12', ('run', 'agent', '--asset', 'HYD-01', '--at', '2026-11-24T02:00:00+09:00'))]      # 경보도 값 기록도 없는 새벽 — 무엇이 나올지 정하지 않는다
+         ('12', ('run', 'agent', '--asset', 'HYD-01', '--at', '2026-11-05T14:00:00+09:00'))]      # 핀을 닦고 이틀 뒤, 경보가 없던 평소 낮(값 기록은 있다)
 HANDOVER = [('02', ('env',)), ('02', ('run', 'load')),
             ('03', ('ask', 1, NEW)), ('04', ('ask', 1, GO)), ('04', ('ask', 2, GO)), ('05', ('ask', 1, GO)),
             ('06', ('ask', 1, GO)), ('06', ('run', 'tools')), ('07', ('ask', 1, GO)),
@@ -140,6 +140,8 @@ def guess_args(schema, fields):
         n, kind = name.lower(), (props.get(name) or {}).get('type', 'string')
         if 'query' in n or 'cypher' in n:
             out[name] = FAKE_QUERY
+        elif 'cause' in n:
+            out[name] = 'cause:hx-coolant-flow-low' if fields.get('asset') == 'HYD-08' else 'cause:cooler-fin-fouling'
         elif 'evidence' in n:
             out[name] = 'evd:hx-coolant-flow-low' if fields.get('asset') == 'HYD-08' else 'evd:cooler-fouling-ce-low'
         elif 'time' in n or 'when' in n or n in ('at', 'datetime'):

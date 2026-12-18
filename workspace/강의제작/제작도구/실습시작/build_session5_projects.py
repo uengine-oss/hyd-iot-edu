@@ -126,7 +126,7 @@ def env_example():
 BLANKS = {
     'tools.py': ('"""에이전트가 쓸 도구 — 이 파일의 공개 함수 하나가 도구 하나다(함수 이름 = 도구 이름, 인자 = 넣을 값).\n'
                  '함수 바로 아래 설명 글은 실행 코드가 읽어 LLM에게 보내는 도구 설명이다 — 맨 앞에 언제 쓰는 도구인지 쓰고, 그 아래 「Args:」 줄 뒤에\n'
-                 '인자마다 「인자 이름: 뜻」을 한 줄씩 쓴다(꼴은 app/utils/lab_agent.py 맨 위 설명). 랩 DB에 쿼리를 보내는 통로는 app/utils/graph.py에 있다.\n"""\n'),
+                 '인자마다 「인자 이름: 뜻」을 한 줄씩 쓴다(꼴은 app/utils/lab_agent.py 맨 위 설명). 그래프 DB에 쿼리를 보내는 통로는 app/utils/graph.py에 있다.\n"""\n'),
     'instructions.md': '<!-- 에이전트가 매번 받는 지시를 적는 곳 — 이 주석 줄은 LLM에게 보내지 않는다 -->\n',
     'agent.json': '{"_": "에이전트 설정 — max_turns = 한 경보에서 LLM을 부르는 횟수의 한도(걸음 한도)", "max_turns": null}\n',
     'expected.csv': '# 답안지 — 경보마다 에이전트가 넘겼어야 할 답 한 줄. 첫 열은 경보 번호(data/alarms.csv의 alarm_id)이고, 그 뒤 열은 무엇을 적을지 정해 쓴다\n',
@@ -149,7 +149,7 @@ MEMO_LINES = {6: '핀 사이에 먼지와 기름때', 7: '팬은 소리와 떨�
 MANUAL_LINES = {38: '핀 오염을 1순위 원인으로'}
 # handover 강사 답안지가 가리키는 줄(아침 담당 메모 · 판단 기능의 결정표 · 납기 기록 · 매뉴얼)
 MORNING_LINES = {5: '무엇 때문인지부터', 6: '언제 잰 값인지와 함께', 7: '하나를 먼저 추천', 8: '왜 그것을 고르지 않았는지', 9: '납기가 얼마나 남았는지',
-                 10: '제가 승인합니다', 11: '믿을 수 없는 값이 있었으면', 13: '그 값으로 원인을 정하지 마세요'}
+                 10: '제가 승인하고', 11: '믿을 수 없는 값이 있었으면', 13: '그 값으로 원인을 정하지 마세요'}
 RULE_LINES = {2: '지금 해도 되나,1,', 5: '불리한 점은 없나,1,', 6: '지금 해도 되나,4,'}
 ORDER_LINES = {10: 'MO-1123-07,HYD-01,'}
 HANDOVER_MANUAL_LINES = {34: '핀 오염으로 판정한다', 67: '경보 해제에 실패할 수 있으므로'}
@@ -325,6 +325,27 @@ def judge_source(ref):
     return head + '\n' + first[1]
 
 
+# 이 랩에 없는 「업무 값」 표(business_values.csv)를 가리키는 설명과, 그 표가 있어야 세는 계산 둘을 money.py에서 걷어낸다 — 2026-12-17 리허설에서 Codex가
+# 「그 표가 없어 추천을 다 정할 수 없다」고 답했다. 3회차 파일은 그대로 둔다.
+MONEY_PAIRS = [
+    ('1단위에 몇 원으로 볼지는 app/features/compare_measures.csv가 정한다', '1단위에 몇 원으로 볼지는 같은 폴더의 compare_measures.csv가 정한다', 1),
+    ('- 못_만든_개수(개, 잃는 것): 부하를 낮추면 야간 정비 시간까지 시간당 생산량 × (1 − 새 부하 ÷ 지금 부하) × 남은 시간, 설비를 세우면 시간당 생산량 × 세우는 시간.\n'
+     '  개수는 개 단위로 반올림한다.\n- 설비_복구_시간(시간, 잃는 것): 설비를 세우는 조치면 세워 두는 시간(업무 값의 핀_세척_정지_시간), 아니면 0\n'
+     '- 정비_작업비(원, 잃는 것): 업무 값의 핀_세척_작업비 — 완화 조치를 골라도 원인(핀 오염)은 남아 쿨러 핀 세척을 정비 요청으로 하므로 어느 후보에나 센다\n',
+     '- 못_만든_개수(개, 잃는 것): 부하를 낮추면 시간당 생산량 × (1 − 새 부하 ÷ 지금 부하) × 남은 시간. 개 단위로 반올림한다.\n'
+     '  설비를 세우는 조치(핀 세척 같은 정비)는 몇 시간 세우는지를 받지 않으므로 세지 않고 멈춘다 — 이 판단 기능은 유온부터 낮추는 완화 조치끼리 견준다.\n', 1),
+    ('환산값 칸에는 원 단위 수를 적거나, 업무 값(business_values.csv)의 항목 이름과 수를 + − × ÷ 와 괄호로 이은 계산식을 적는다\n(계산식은 판단하는 경보의 업무 값으로 계산해 원 단위로 반올림한다).',
+     '환산값 칸에는 원 단위 수를 적거나, 시간당_생산량과 수를 + − × ÷ 와 괄호로 이은 계산식을 적는다(원 단위로 반올림한다).', 1),
+    ("'설비_복구_시간': ('시간', True), '정비_작업비': ('원', True), ", '', 1),
+    ('환산값의 계산식 글 → 수. 업무 값 이름과 수를', '환산값의 계산식 글 → 수. values의 이름과 수를', 1),
+    ('업무 값(business_values.csv)에 없는 항목 이름입니다: 「{node.id}」 — 있는 항목:', '환산값 계산식에 쓸 수 없는 이름입니다: 「{node.id}」 — 쓸 수 있는 이름:', 1),
+    ('수도 아니고, 업무 값 이름과 수를', '수도 아니고, 쓸 수 있는 이름과 수를', 2),
+    ("        return values['시간당_생산량'] * values['핀_세척_정지_시간']\n",
+     "        raise ValueError('설비를 세우는 조치는 몇 시간 세우는지를 받지 않아 견주지 않습니다 — 완화 조치만 넣습니다')\n", 1),
+    ("    if calc == '설비_복구_시간':\n        return values['핀_세척_정지_시간'] if settings[sop]['설비_정지'] == '예' else 0\n    if calc == '정비_작업비':\n        return values['핀_세척_작업비']\n", '', 1),
+]
+
+
 def judge_files():
     """data/judge/ — 3회차 판단 기능(judge.py · 예상 유온 계산 · 원 환산 계산 · 표 읽기)과 그 표. 생성할 때마다 3회차의 지금 판에서 읽는다.
     표는 3회차 강사의 마지막 판: 05의 결정표(session3_answers) + 06에서 더한 인터록 규칙과 결정의 입력 데이터(예상_유온) + 06 견줄 성과 표 + 조치별 설정 + 센서 한계."""
@@ -337,7 +358,7 @@ def judge_files():
                        [("ROOT / 'data' / 'action_settings.csv'", "Path(__file__).resolve().parent / 'action_settings.csv'", 1),
                         ('"""data/action_settings.csv →', '"""같은 폴더의 action_settings.csv →', 1)], 'session3_judge/forecast.py')
     money = renamed((S3 / 'money.py').read_text(encoding='utf-8'),
-                    [("ROOT / 'data' / 'plant' / 'sensors.csv'", "Path(__file__).resolve().parent / 'sensors.csv'", 1)], 'session3_judge/money.py')
+                    [("ROOT / 'data' / 'plant' / 'sensors.csv'", "Path(__file__).resolve().parent / 'sensors.csv'", 1), *MONEY_PAIRS], 'session3_judge/money.py')
     return {'judge/decide.py': (SRC2 / 'decide.py').read_text(encoding='utf-8'),
             'judge/judge.py': judge_source(ref),
             'judge/forecast.py': forecast,

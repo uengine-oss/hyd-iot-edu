@@ -16,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-BASE_GRAPH = ROOT / 'workspace/강의제작/산출물/통합반/실습/04회차/랩/knowledge-graph-lab/data/model/graph.json'
+BASE_GRAPH = Path(__file__).resolve().parent / 'session5_agent/base_graph.json'      # 설비 · 구성 요소 · 센서 · 재는 양 · 부품(노드 206 · 관계 305) — 5회차가 갖는 사본
 MANUAL = 'it/portal/www/samples/HM-8_cooler-fan-manual.md'      # 시스템 루트(lab_package.system_root) 기준 — 그대로 싣는다
 KST = timezone(timedelta(hours=9))
 ASSET = 'HYD-01'
@@ -137,6 +137,11 @@ ALARMS = [
     (2, datetime(2026, 11, 10, 1, 40, 0, tzinfo=KST), {'CE': (66.0, 1.1), 'VS1': (1.18, 0.08), 'TS4': (30.2, 0.5), 'TS1': (56.6, 0.4)}),
     (3, datetime(2026, 11, 17, 3, 5, 0, tzinfo=KST), {'CE': (64.8, 1.3), 'VS1': None, 'TS4': (30.8, 0.5), 'TS1': (57.3, 0.4)}),
 ]
+# 경보가 없던 평소 낮 — 준비해 두지 않은 시각을 던져 보는 12단계가 쓴다. 1호기 핀을 세척한 11월 3일의 이틀 뒤(메모 「세척 뒤 냉각 효율이 80 % 위로 돌아왔다」)라
+# 값은 설비 모델(ot/plant-sim thermal.py)의 평소 운전점이다 — 쿨러 상태 0.98 · 팬 60 % · 부하 90 % · 주변 26 ℃ → 냉각 효율 82.3 % · 유온 49.4 ℃ · 캐비닛 29 ℃.
+# 네 시간을 넣는다 — 학생이 그 사이 아무 시각이나 넣어도 값이 있게(경보 앞 10분만 있으면 어느 시각을 넣어도 「확인하지 못했다」만 나온다).
+QUIET = (datetime(2026, 11, 5, 13, 0, 0, tzinfo=KST), datetime(2026, 11, 5, 17, 0, 0, tzinfo=KST),
+         {'CE': (82.3, 1.1), 'VS1': (0.60, 0.05), 'TS4': (29.0, 0.5), 'TS1': (49.4, 0.4)})
 ALARM_MESSAGE = '유온 55 ℃ 초과 · 냉각 효율 70 % 미만 · 유온 상승 중'
 
 
@@ -161,6 +166,10 @@ def values_csv():
                 t = at - timedelta(seconds=5 * k)
                 drift = (120 - k) / 120 * (0.8 if tag == 'TS1' else 0)
                 rows.append([ASSET, tag, t.isoformat(), round(mean + drift + rnd.uniform(-jitter, jitter), 2), 'good'])
+    start, end, spec = QUIET                      # 경보들 뒤에 뽑는다 — 앞 세 경보의 값이 한 글자도 바뀌지 않게
+    for tag, (mean, jitter) in spec.items():
+        for k in range(int((end - start).total_seconds()) // 5 + 1):
+            rows.append([ASSET, tag, (start + timedelta(seconds=5 * k)).isoformat(), round(mean + rnd.uniform(-jitter, jitter), 2), 'good'])
     rows.sort(key=lambda r: (r[2], r[1]))
     return _csv(['asset', 'tag', 'measured_at', 'value', 'quality'], rows)
 

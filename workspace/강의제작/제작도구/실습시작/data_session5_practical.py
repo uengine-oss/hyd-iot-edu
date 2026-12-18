@@ -112,6 +112,21 @@ def unit_copy(base):
     return nodes, rels
 
 
+def hx_steps():
+    """HX-45 매뉴얼의 SOP 절(### SOP-HX-…)마다 번호 붙은 줄 → 작업 단계 노드와 HAS_STEP 관계. 꼴은 HM-8 지식과 같다(<SOP>:step<N> · order · text)."""
+    out, rels, sop = [], [], None
+    for line in D4.HX45.split('\n'):
+        if line.startswith('#'):
+            sop = next((w for w in line.split() if w.startswith('SOP-HX-')), None)
+        head, dot, text = line.partition('. ')
+        if sop and dot and head.isdigit():
+            out.append(node(['Step'], id=f'{sop}:step{head}', order=int(head), text=text.strip()))
+            rels.append(rel('HAS_STEP', sop, f'{sop}:step{head}'))
+    if {r['a'] for r in rels} != {'SOP-HX-11', 'SOP-HX-12', 'SOP-HX-21', 'SOP-HX-22'}:
+        raise ValueError(f'HX-45 매뉴얼에서 작업 단계를 읽은 SOP가 {sorted({r["a"] for r in rels})}입니다 — 네 SOP 모두 번호 붙은 단계가 있어야 합니다.')
+    return out, rels
+
+
 def hx_knowledge(nodes, rels):
     """HX-45.3 고장 유형 · 원인 · 증거와 HX-45.4 · 45.6 조치 방법(매뉴얼 줄은 data_session4.HX45 기준) — HPP-45B 설비의 수냉 열교환기에 잇는다.
     증상 「유온 상승」은 HM-8 지식의 증상 노드(sym:ts1-rise — 같은 양 TS1의 같은 증상)를 함께 쓴다."""
@@ -136,6 +151,8 @@ def hx_knowledge(nodes, rels):
         node(['Skill'], id='SOP-HX-21', name='냉각수 스트레이너 청소', actionType='정비 요청'),        # 47행
         node(['Skill'], id='SOP-HX-22', name='플레이트 팩 세척', actionType='정비 요청'),              # 52행
     ]
+    steps, step_rels = hx_steps()
+    add += steps
     known = {n['props']['id'] for n in nodes}
     if 'sym:ts1-rise' not in known:
         raise ValueError('그래프에 HM-8 지식의 증상 sym:ts1-rise(유온 상승)가 없습니다 — 열교환기 고장 유형이 함께 쓸 증상 노드를 찾지 못했습니다.')
@@ -153,7 +170,7 @@ def hx_knowledge(nodes, rels):
         rel('MITIGATED_BY', fm, 'SOP-HX-11'), rel('MITIGATED_BY', fm, 'SOP-HX-12'),
         rel('REMEDIED_BY', fm, 'SOP-HX-21'), rel('REMEDIED_BY', fm, 'SOP-HX-22'),
         rel('ADDRESSES', 'SOP-HX-21', 'cause:hx-coolant-flow-low'), rel('ADDRESSES', 'SOP-HX-22', 'cause:hx-plate-scale'),
-    ] + [rel('OCCURS_IN', fm, w) for w in where]
+    ] + step_rels + [rel('OCCURS_IN', fm, w) for w in where]
     return add, add_rels
 
 

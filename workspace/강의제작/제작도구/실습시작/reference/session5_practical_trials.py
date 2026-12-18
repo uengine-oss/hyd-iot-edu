@@ -15,7 +15,7 @@
 - cause: 통합반 그래프에서 쿨러 고장 유형이 오일 쿨러에만 이어지는지(4호기 수냉 열교환기에는 없음). 통합반 학생 ZIP에 통합반 강사 판을, 실전반 학생 ZIP에 실전반 강사 판을 얹어 랩 DB를 띄우고
   ① add-unit 앞에는 1호기 경보 셋의 값 도구 결과와 그래프 쿼리가 통합반과 같고 경보 6을 돌릴 수 없는지, ② python run.py add-unit을
   돌리면 경보 · 값 기록 · 그래프에 8호기가 더해지고 랩 DB에 올라가며 한 번 더 돌려도 파일이 그대로인지, ③ 그 뒤에도 1호기 경보 셋의 값 도구 결과가 그대로인지, ④ 8호기 경보 6에서 강사 판 도구가 무엇을 돌려주는지
-  (열교환기 증거 셋 · 1호기 쿨러 증거를 8호기에 견줄 때), 설비로 좁힌 쿼리와 측정 기록의 첫 쿼리(설비로 좁히지 않음)가 무엇을 주는지,
+  (값 도구는 원인 후보 하나를 받아 그 증거를 그래프에서 모두 찾아 견준다 — 열교환기 원인 후보 둘과 그 증거 셋 · 1호기 쿨러 원인 후보를 8호기에 견줄 때), 설비로 좁힌 쿼리와 측정 기록의 첫 쿼리(설비로 좁히지 않음)가 무엇을 주는지,
   ⑤ python run.py agent 6이 경보를 찾고 수업 모델을 부르기 전(키 · 답 기록 없음)에서 멈추는지 본다. 지시 글에 1호기에만 맞는 말이 없는지 보고, 일부러 넣으면 잡는지 본다.
 - handover: 실전반 강사 판 납기 도구가 남은 오더 사이의 틈과 정비 하나의 정지 시간(정비 표준 작업)이 그 틈에 들어가는지를 경보 시각 기준으로 돌려주는지,
   정지 시간이 없는 정비 · 남은 오더가 없는 때에 짐작하지 않는지, 정지 시간을 바꾸면 고르는 틈이 따라 바뀌는지(그 숫자가 코드에 박히지 않았나 — 코딩랩 길 5 표 ①),
@@ -46,8 +46,11 @@ from project_layout import EXTRA_FOLDER, integrated_errors, same_zip   # noqa: E
 LABS = {'cause': 'cause-agent-lab', 'handover': 'handover-agent-lab'}
 AT = {1: '2026-11-03T02:14:00+09:00', 2: '2026-11-10T01:40:00+09:00', 3: '2026-11-17T03:05:00+09:00', 4: '2026-11-24T02:10:00+09:00',
       5: '2026-11-19T04:26:00+09:00', 6: DP.ALARM_AT.isoformat()}
-HM8 = ['evd:cooler-fouling-ce-low', 'evd:cooler-fouling-vs1-normal', 'evd:ambient-temperature-high', 'evd:fan-drive-vibration-high']
-HX = ['evd:hx-coolant-flow-low', 'evd:hx-scale-fs2-normal', 'evd:hx-scale-ts2-high']
+HM8 = T.CAUSES      # 1호기 쿨러 고장 유형의 원인 후보 셋과 그 증거
+# 8호기 수냉 열교환기 고장 유형의 원인 후보 둘과 그 증거(data_session5_practical.py의 Cause -EVIDENCED_BY→ Evidence) — 값 도구는 원인을 받아 이 증거를 그래프에서 찾는다
+HX = {'cause:hx-coolant-flow-low': ['evd:hx-coolant-flow-low'], 'cause:hx-plate-scale': ['evd:hx-scale-fs2-normal', 'evd:hx-scale-ts2-high']}
+HX_FLOW, HX_SCALE = HX
+HX_EVIDENCE = [e for found in HX.values() for e in found]      # 냉각수 유량 낮음 · 유량 정상 · 출구 유온 52 ℃ 초과
 OIL_COOLERS = ['HYD-01:cooler', 'HYD-02:cooler', 'HYD-03:cooler', 'HYD-05:cooler', 'HYD-06:cooler']     # 바탕 그래프에서 이름이 「오일 쿨러」인 구성 요소
 DATA = ['data/alarms.csv', 'data/timeseries/values.csv', 'data/model/graph.json']
 # 측정 기록(작업/2026-12-08_통합5-실습-새로짜기/측정/결과/1회/trace/alarm-1.json)에서 수업 모델이 맨 처음 보낸 쿼리 그대로 — 설비로 좁히지 않는다
@@ -323,14 +326,15 @@ def trials(labs_dir, out):
     c('검사가 잡는지 — 「팬 진동 VS1부터」를 지시에 일부러 넣으면 잡음', only_unit1(planted) == ['VS1', '팬'], only_unit1(planted))
 
     print('4. cause — 랩 DB를 띄워 강사 판 도구를 직접 부른다(통합반 강사 판 · 실전반 강사 판의 add-unit 앞뒤)')
-    base_plan = {f'{no}:{e}': ('compare_evidence', {'asset': 'HYD-01', 'alarm_time': AT[no], 'evidence_id': e}) for no in (1, 2, 3) for e in HM8}
+    base_plan = {f'{no}:{cause}': ('compare_evidence', {'asset': 'HYD-01', 'alarm_time': AT[no], 'cause_id': cause}) for no in (1, 2, 3) for cause in HM8}
+    compared = sum(1 for name, _ in base_plan.values() if name == 'compare_evidence')
     base_plan |= {'scoped:HYD-01': ('run_graph_query', {'query': SCOPED.format(asset='HYD-01')}),
                   'scoped:HYD-04': ('run_graph_query', {'query': SCOPED.format(asset='HYD-04')}),
                   'measured-first': ('run_graph_query', {'query': MEASURED_FIRST})}
     seen_i = load_and_probe(with_reference(student['통합반', 'cause'], out / 'ref' / '통합반' / LABS['cause'], {n: (R.BASE['cause'] / n).read_text(encoding='utf-8') for n in R.NAMES['cause']}),
                             base_plan, c, '통합반 cause')
     after_plan = dict(base_plan)
-    after_plan |= {f'6:{e}': ('compare_evidence', {'asset': DP.UNIT, 'alarm_time': AT[6], 'evidence_id': e}) for e in HX + HM8}
+    after_plan |= {f'6:{cause}': ('compare_evidence', {'asset': DP.UNIT, 'alarm_time': AT[6], 'cause_id': cause}) for cause in [*HX, *HM8]}
     after_plan |= {f'scoped:{DP.UNIT}': ('run_graph_query', {'query': SCOPED.format(asset=DP.UNIT)})}
     after_plan['fs2-where'] = ('run_graph_query', {'query': f"MATCH (c:Component)-[:MONITORED_BY]->(s:Sensor {{id: '{DP.UNIT}:FS2'}}) RETURN c.id, c.name"})
     after_plan['flow-low-remedy'] = ('run_graph_query', {'query': "MATCH (f:FailureMode)-[:REMEDIED_BY]->(s:Skill)-[:ADDRESSES]->(:Cause {id: 'cause:hx-coolant-flow-low'}) RETURN f.id, s.id, s.name, s.actionType"})
@@ -354,7 +358,8 @@ def trials(labs_dir, out):
     seen_all |= {'cause 통합반': seen_i, 'cause 실전반 add-unit 앞': seen_before, 'cause 실전반 add-unit 뒤': seen_after,
                  '명령 출력': {k: {'끝 코드': v[0], '출력': v[1][-1500:]} for k, v in runs.items()}}
     same = {k: (seen_i[k], seen_before[k]) for k in base_plan if seen_i[k] != seen_before[k]}
-    c('add-unit 앞 — 1호기 경보 셋의 값 도구 결과 12번과 그래프 쿼리 셋(설비로 좁힌 1 · 4호기, 측정 기록의 첫 쿼리)이 통합반 판과 같다(실전반 판에 extra/가 있어도)', not same, same)
+    c(f'add-unit 앞 — 1호기 경보 셋의 값 도구 결과 {compared}번(경보 셋 × 원인 후보 셋)과 그래프 쿼리 셋(설비로 좁힌 1 · 4호기, 측정 기록의 첫 쿼리)이 통합반 판과 같다(실전반 판에 extra/가 있어도)',
+      not same, same)
     code, text = runs['agent 6 (add-unit 앞)']
     c('add-unit 앞 — python run.py agent 6은 「경보 6은 data/alarms.csv에 없습니다」로 멈춤(모델을 부르지 않음 — extra/의 8호기 경보를 읽지 않는다)', code != 0 and '6은 data/alarms.csv에 없습니다' in text, text[-400:])
     code, text = runs['add-unit 첫째']
@@ -367,15 +372,25 @@ def trials(labs_dir, out):
     c('add-unit을 한 번 더 — 이미 더했다고 알리고 세 파일은 바이트 그대로', code == 0 and '이미 더해 두었습니다' in text and second_files == after_files, text[-400:])
     same = {k: (seen_before[k], seen_after[k]) for k in base_plan if k.startswith(('1:', '2:', '3:')) and seen_before[k] != seen_after[k]}
     c('add-unit 뒤 — 1호기 경보 셋의 값 도구 결과는 그대로', not same, same)
-    got6 = {e: seen_after[f'6:{e}'].get('result') for e in HX}
-    c('경보 6 — 냉각수 유량 부족 흔적이 있다 · 플레이트 스케일의 「유량 정상」 흔적이 없다 · 「출구 유온 52 ℃ 초과」 흔적이 있다',
-      got6 == {HX[0]: '흔적이 있다', HX[1]: '흔적이 없다', HX[2]: '흔적이 있다'}, got6)
+    ev6 = {e: x for cause in HX for e, x in T.by_evidence(seen_after[f'6:{cause}']).items()}
+    told = {cause: [x['evidence'] for x in seen_after[f'6:{cause}'].get('evidence', [])] for cause in HX}
+    in_graph = T.graph_causes(ref, HX)
+    c('경보 6 — 값 도구가 8호기 원인 후보마다 그 증거를 그래프에서 빠짐없이 찾아 견줌(add-unit이 더한 그래프 파일의 EVIDENCED_BY와 같음)',
+      in_graph == HX and told == HX, (in_graph, told))
+    got6 = ({cause: seen_after[f'6:{cause}'].get('result') for cause in HX}, [ev6.get(e, {}).get('result') for e in HX_EVIDENCE])
+    c('경보 6 — 냉각수 유량 부족 흔적이 있다(유량 낮음 맞음) · 플레이트 스케일 흔적이 없다(「유량 정상」 어긋남 · 「출구 유온 52 ℃ 초과」 맞음)',
+      got6 == ({HX_FLOW: '흔적이 있다', HX_SCALE: '흔적이 없다'}, ['맞음', '어긋남', '맞음']), got6)
     c('경보 6 — 값 도구가 기준을 그래프의 증거에서 읽음(12 · 16 · 52, 구간 120초, 값 25개)',
-      [(seen_after[f'6:{e}']['threshold'], seen_after[f'6:{e}']['window_seconds'], seen_after[f'6:{e}']['count']) for e in HX] == [(12, 120, 25), (16, 120, 25), (52, 120, 25)],
-      [seen_after[f'6:{e}'] for e in HX])
-    errs = {e: seen_after[f'6:{e}'].get('error', '') for e in HM8}
-    c('경보 6 — 1호기 쿨러 증거를 8호기에 견주면 값 도구가 견주지 않고 알림(8호기 계측값 기록에 CE · VS1 · TS4 없음)',
-      all(f'{DP.UNIT}의 계측값 기록에' in v and '값이 없습니다' in v for v in errs.values()), errs)
+      [(ev6.get(e, {}).get('threshold'), ev6.get(e, {}).get('window_seconds'), ev6.get(e, {}).get('count')) for e in HX_EVIDENCE] == [(12, 120, 25), (16, 120, 25), (52, 120, 25)],
+      [ev6.get(e) for e in HX_EVIDENCE])
+    # 1호기 쿨러 원인 후보의 증거가 재는 값(CE · VS1 · TS4)이 8호기 계측값 기록에 없다 — add-unit이 더한 값 기록에서 직접 본다
+    tags8 = sorted({r['tag'] for r in csv.DictReader(io.StringIO((ref / 'data/timeseries/values.csv').read_text(encoding='utf-8'))) if r['asset'] == DP.UNIT})
+    on8 = {cause: seen_after[f'6:{cause}'] for cause in HM8}
+    c('경보 6 — 1호기 쿨러 원인 후보를 8호기에 견주면 값 도구가 평균을 지어내지 않고 「확인하지 못했다」(8호기 계측값 기록에 CE · VS1 · TS4가 없어 증거마다 값 0개)',
+      tags8 and not {'CE', 'VS1', 'TS4'} & set(tags8)
+      and all(v.get('result') == '확인하지 못했다' and [x['evidence'] for x in v.get('evidence', [])] == HM8[cause]
+              and all(x['result'] == '확인하지 못함' and x['count'] == 0 and x['average'] is None for x in v['evidence']) for cause, v in on8.items()),
+      (tags8, on8))
     scoped = {a: [[f, sorted(cs)] for f, cs in seen_after[f'scoped:{a}']['rows']] for a in ('HYD-01', 'HYD-04', DP.UNIT)}
     c('설비로 좁힌 쿼리 — 8호기 · 4호기는 열교환기 고장 유형과 원인 둘만', scoped[DP.UNIT] == scoped['HYD-04'] == [['fm:hx-cooling-loss', ['cause:hx-coolant-flow-low', 'cause:hx-plate-scale']]],
       scoped)
@@ -389,10 +404,12 @@ def trials(labs_dir, out):
       seen_after['flow-low-remedy']['rows'] == [['fm:hx-cooling-loss', 'SOP-HX-21', '냉각수 스트레이너 청소', '정비 요청']], seen_after['flow-low-remedy'])
     code, text = runs['agent 6 (add-unit 뒤)']
     c('add-unit 뒤 — python run.py agent 6은 경보를 찾고, 수업 모델을 부르기 전 키가 없다고 멈춤(답 기록도 없음)', code == 2 and '키가 없어 LLM을 부르지 않았습니다' in text, text[-400:])
-    avg = {e: seen_after[f'6:{e}']['average'] for e in HX}
+    flow, normal, outlet = (ev6.get(e, {}) for e in HX_EVIDENCE)
     row6 = R.CAUSE_ROW
-    c('실전반 답안지 6번 줄의 뜻이 도구 결과와 맞음(유량 12 미만 · 출구 유온 52 초과 · 유량 정상 아님)',
-      avg[HX[0]] < 12 and avg[HX[2]] > 52 and avg[HX[1]] < 16 and '12 L/min 미만' in row6 and '52 ℃ 초과' in row6, (avg, row6))
+    c('실전반 답안지 6번 줄의 뜻이 도구 결과와 맞음(유량 12 L/min 미만 · 출구 유온 52 ℃ 초과 · 유량 정상 아님 — 기준과 단위는 도구가 그래프에서 읽은 것)',
+      all(isinstance(x.get('average'), (int, float)) for x in (flow, normal, outlet)) and flow['average'] < 12 and outlet['average'] > 52 and normal['average'] < 16
+      and f'{flow.get("threshold")} {flow.get("unit")} 미만' in row6 and f'{outlet.get("threshold")} {outlet.get("unit")} 초과' in row6,
+      ({e: (x.get('average'), x.get('threshold'), x.get('unit')) for e, x in zip(HX_EVIDENCE, (flow, normal, outlet))}, row6))
 
     print('5. handover — 랩 DB를 띄워 실전반 강사 판 도구를 직접 부른다')
     href = with_reference(student['실전반', 'handover'], out / 'ref' / '실전반' / LABS['handover'], R.files('handover'))

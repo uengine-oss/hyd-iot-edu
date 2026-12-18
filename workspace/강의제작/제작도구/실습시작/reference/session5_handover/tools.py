@@ -64,21 +64,21 @@ def run_graph_query(query: str) -> dict:
     return out
 
 
-def compare_evidence(asset: str, alarm_time: str, evidence_id: str) -> dict:
-    """설비 하나의 계측값 기록에서, 증거 하나가 정한 구간(경보 시각까지)의 값을 모아 평균을 내고 그 증거의 기준과 견준다.
-    믿을 수 있는 값만 쓴다 — 품질이 좋음이 아닌 값은 빼고 견주고, 빼고 남은 값이 값을 쓸 기준의 개수보다 적으면 견주지 않고 '확인하지 못했다'를 낸다.
-    견준 결과는 '흔적이 있다' · '흔적이 없다' · '확인하지 못했다' 가운데 하나다. 기준 숫자는 지식 그래프의 그 증거에서 읽는다.
-    기준 · 평균 · 구간에 든 값과 뺀 값 · 남은 값의 개수 · 마지막으로 잰 좋은 값의 시각을 함께 돌려준다.
+def compare_evidence(asset: str, alarm_time: str, cause_id: str) -> dict:
+    """설비 하나의 계측값 기록에서, 원인 후보 하나의 흔적이 있는지 견준다. 그 원인에 이어진 증거를 지식 그래프에서 모두 찾아, 증거마다 정해진 구간(경보 시각까지)의
+    평균을 그 증거의 기준과 견주고, 원인 하나의 결과로 합쳐 돌려준다.
+    결과는 증거가 모두 맞으면 '흔적이 있다', 하나라도 어긋나면 '흔적이 없다', 어긋난 것은 없는데 믿을 수 있는 값이 모자란 증거가 있으면 '확인하지 못했다'이다.
+    증거마다 기준 · 평균 · 개수 · 뺀 값 · 남은 값의 개수와 마지막으로 잰 좋은 값의 시각을 함께 돌려준다. 기준 숫자는 지식 그래프에서 읽는다.
 
     Args:
-        asset: 설비 번호(예: HYD-01).
+        asset: 설비 코드(예: HYD-01).
         alarm_time: 경보 시각(예: 2026-11-03T02:14:00+09:00). 구간은 이 시각에서 끝난다.
-        evidence_id: 견줄 증거의 id(그래프의 Evidence 노드 id).
+        cause_id: 견줄 원인 후보의 id(그래프의 Cause 노드 id).
     """
-    rows = graph.run('MATCH (e:Evidence {id: $id}) RETURN e.tag, e.windowSeconds, e.expect, e.threshold, e.name', {'id': evidence_id}, read_only=True)['rows']
-    if not rows:
-        return {'error': f'그래프에 id가 {evidence_id}인 증거가 없습니다. 원인에서 EVIDENCED_BY로 이어진 증거의 id를 찾아 넣으세요.'}
-    tag, window, expect, threshold, name = rows[0]
+    found = graph.run('MATCH (c:Cause {id: $id})-[:EVIDENCED_BY]->(e:Evidence) RETURN c.name, e.id, e.name, e.tag, e.windowSeconds, e.expect, e.threshold ORDER BY e.id',
+                      {'id': cause_id}, read_only=True)['rows']
+    if not found:
+        return {'error': f'그래프에 id가 {cause_id}인 원인이 없거나, 그 원인에 이어진 증거가 없습니다. 고장 유형에서 CAUSES로 이어진 원인의 id를 찾아 넣으세요.'}
     try:
         good, least = _limits()
     except ValueError as why:
@@ -87,28 +87,34 @@ def compare_evidence(asset: str, alarm_time: str, evidence_id: str) -> dict:
     assets = sorted({r['asset'] for r in table})
     if asset not in assets:
         return {'error': f'계측값 기록에 설비 {asset}이 없습니다.', 'assets': assets}
-    tags = sorted({r['tag'] for r in table if r['asset'] == asset})
-    if tag not in tags:
-        return {'error': f'{asset}의 계측값 기록에 {tag} 값이 없습니다.', 'tags': tags}
     try:
         end = datetime.fromisoformat(alarm_time)
     except ValueError:
         return {'error': f'경보 시각 {alarm_time}을 읽지 못했습니다. 2026-11-03T02:14:00+09:00 꼴로 넣으세요.'}
-    start = end - timedelta(seconds=window)
-    mine = [r for r in table if r['asset'] == asset and r['tag'] == tag and datetime.fromisoformat(r['measured_at']) <= end]
-    picked = [r for r in mine if start <= datetime.fromisoformat(r['measured_at'])]
-    kept = [r for r in picked if r['quality'] == good]
-    last_good = max((r['measured_at'] for r in mine if r['quality'] == good), default=None)
-    base = {'evidence': evidence_id, 'name': name, 'tag': tag, 'window_seconds': window, 'expect': expect, 'threshold': threshold,
-            'from': start.isoformat(), 'to': end.isoformat(), 'count': len(picked), 'removed_not_good': len(picked) - len(kept),
-            'kept_good': len(kept), 'min_good_values': least, 'last_good_measured_at': last_good}
-    if len(kept) < least:
-        return {**base, 'average': None, 'result': '확인하지 못했다',
-                'why': f'구간에 든 값 {len(picked)}개 가운데 품질이 {good}인 값이 {len(kept)}개라 기준({least}개 이상)보다 적다'}
-    average = round(sum(float(r['value']) for r in kept) / len(kept), 2)
-    hit = {'lt': average < threshold, 'gt': average > threshold, 'gte': average >= threshold}[expect]
-    return {**base, 'average': average, 'last_good_measured_at': max(r['measured_at'] for r in kept),
-            'result': '흔적이 있다' if hit else '흔적이 없다'}
+    # 태그가 무엇을 재는지(이름 · 단위)도 그래프에서 읽어 같이 돌려준다 — 결과를 읽는 사람과 코드가 CE 같은 기호로 이름을 찾아다니지 않게
+    seen = graph.run('MATCH (s:Sensor)-[:OBSERVES]->(q:Quantity) WHERE s.id STARTS WITH $asset RETURN s.tag, q.name, s.unit', {'asset': asset + ':'}, read_only=True)['rows']
+    measures = {tag: (what, unit) for tag, what, unit in seen}
+    checks = []
+    for _, evidence_id, name, tag, window, expect, threshold in found:
+        start = end - timedelta(seconds=window)
+        mine = [r for r in table if r['asset'] == asset and r['tag'] == tag and datetime.fromisoformat(r['measured_at']) <= end]
+        picked = [r for r in mine if start <= datetime.fromisoformat(r['measured_at'])]
+        kept = [r for r in picked if r['quality'] == good]
+        last_good = max((r['measured_at'] for r in mine if r['quality'] == good), default=None)
+        what, unit = measures.get(tag, (None, None))
+        one = {'evidence': evidence_id, 'name': name, 'tag': tag, 'measures': what, 'unit': unit, 'window_seconds': window, 'expect': expect, 'threshold': threshold,
+               'from': start.isoformat(), 'to': end.isoformat(), 'count': len(picked), 'removed_not_good': len(picked) - len(kept),
+               'kept_good': len(kept), 'min_good_values': least, 'last_good_measured_at': last_good}
+        if len(kept) < least:
+            checks.append({**one, 'average': None, 'result': '확인하지 못함',
+                           'why': f'구간에 든 값 {len(picked)}개 가운데 품질이 {good}인 값이 {len(kept)}개라 기준({least}개 이상)보다 적다'})
+            continue
+        average = round(sum(float(r['value']) for r in kept) / len(kept), 2)
+        hit = {'lt': average < threshold, 'lte': average <= threshold, 'gt': average > threshold, 'gte': average >= threshold}[expect]
+        checks.append({**one, 'average': average, 'result': '맞음' if hit else '어긋남'})
+    results = [c['result'] for c in checks]
+    result = '흔적이 없다' if '어긋남' in results else '확인하지 못했다' if '확인하지 못함' in results else '흔적이 있다'
+    return {'cause': cause_id, 'name': found[0][0], 'result': result, 'evidence': checks}
 
 
 def _hours(later, earlier):
@@ -131,7 +137,7 @@ def judge_actions(asset: str, alarm_time: str) -> dict:
     못 모은 입력 데이터가 있으면 판단 기능을 부르지 않고 무엇을 못 모았는지 돌려준다. 이 도구는 설비를 움직이지 않는다 — 판정과 순위를 받아 오기만 한다.
 
     Args:
-        asset: 설비 번호(예: HYD-01).
+        asset: 설비 코드(예: HYD-01).
         alarm_time: 경보 시각(예: 2026-11-24T02:10:00+09:00). 입력 데이터는 이 시각에 맞는 값을 모은다.
     """
     try:
@@ -191,7 +197,7 @@ def read_deadlines(asset: str, alarm_time: str) -> dict:
     남아 있던 오더는 그 시각에 이미 확정돼 있고 납기가 아직 오지 않은 오더다(그 시각에 돌고 있던 오더와 그 뒤에 잡힌 오더). 남은 오더가 없으면 없다고 돌려준다.
 
     Args:
-        asset: 설비 번호(예: HYD-01).
+        asset: 설비 코드(예: HYD-01).
         alarm_time: 경보 시각(예: 2026-11-24T02:10:00+09:00). 남은 시간은 이 시각부터 센다.
     """
     try:

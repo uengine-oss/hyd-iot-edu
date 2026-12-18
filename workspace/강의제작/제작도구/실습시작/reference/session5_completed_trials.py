@@ -33,7 +33,7 @@ import build_session5_projects as B      # noqa: E402
 KEY = 'sk-completedtest-0123456789abcdef'     # 가짜 중계만 받는 시험 키(실제 키가 아니다)
 MODEL = 'coding'
 QUERY = 'MATCH (f:FailureMode)<-[:CAUSES]-(c:Cause) RETURN f.id AS failure_mode, c.id AS cause, c.name AS name'
-EVIDENCE = {'HYD-08': 'evd:hx-coolant-flow-low'}      # 그 밖의 설비는 evd:cooler-fouling-ce-low
+CAUSE = {'HYD-08': 'cause:hx-coolant-flow-low'}      # 그 밖의 설비는 cause:cooler-fin-fouling
 
 
 class Relay(ThreadingHTTPServer):
@@ -60,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
         fields = dict(re.findall(r'^- (\w+): (.+)$', messages[1]['content'], re.M))
         asset, at = fields.get('asset', ''), fields.get('time', '')
         plan = [('run_graph_query', {'query': QUERY}),
-                ('compare_evidence', {'asset': asset, 'alarm_time': at, 'evidence_id': EVIDENCE.get(asset, 'evd:cooler-fouling-ce-low')}),
+                ('compare_evidence', {'asset': asset, 'alarm_time': at, 'cause_id': CAUSE.get(asset, 'cause:cooler-fin-fouling')}),
                 ('judge_actions', {'asset': asset, 'alarm_time': at})]
         plan = [p for p in plan if p[0] in tools]
         if step <= len(plan):

@@ -8,7 +8,7 @@ from pathlib import Path
 
 EVIDENCE = '근거'
 DECIDE = '사람이 정할 것'
-EXPECT = {'lt': '미만', 'gt': '초과', 'gte': '이상'}
+EXPECT = {'lt': '미만', 'lte': '이하', 'gt': '초과', 'gte': '이상'}
 
 
 def _answer(answer):
@@ -22,13 +22,21 @@ def _answer(answer):
     return value
 
 
-def _evidence_line(v):
-    if v.get('average') is None:
-        seen = f'구간 {v["from"]} ~ {v["to"]}에 든 값 {v["count"]}개 가운데 품질이 좋은 값 {v["kept_good"]}개(뺀 값 {v["removed_not_good"]}개)'
-        return (f'- {v["name"]}({v["tag"]}) — {v["result"]}: {seen}, 마지막으로 잰 좋은 값 {v["last_good_measured_at"] or "없음"} '
-                f'(기준 {v["threshold"]} {EXPECT.get(v["expect"], v["expect"])}, 남아야 하는 좋은 값 {v["min_good_values"]}개)')
-    return (f'- {v["name"]}({v["tag"]}) — {v["result"]}: 최근 {v["window_seconds"]}초 평균 {v["average"]} · 기준 {v["threshold"]} {EXPECT.get(v["expect"], v["expect"])} · '
-            f'좋은 값 {v["kept_good"]}개(뺀 값 {v["removed_not_good"]}개) · 마지막으로 잰 시각 {v["last_good_measured_at"]}')
+def _evidence_lines(v):
+    """값 도구가 원인 후보 하나에 돌려준 결과 → 그 원인의 결과 한 줄과, 그 아래 증거마다 한 줄. 무엇을 재는지와 단위는 도구가 그래프에서 읽어 준 그대로 붙인다."""
+    lines = [f'- 원인 후보 {v["name"]}({v["cause"]}) — {v["result"]}']
+    for e in v['evidence']:
+        unit = f' {e["unit"]}' if e.get('unit') else ''
+        what = f'{e["measures"]} {e["tag"]}' if e.get('measures') else e['tag']
+        rule = f'기준 {e["threshold"]}{unit} {EXPECT.get(e["expect"], e["expect"])}'
+        if e.get('average') is None:
+            seen = f'구간 {e["from"]} ~ {e["to"]}에 든 값 {e["count"]}개 가운데 품질이 좋은 값 {e["kept_good"]}개(뺀 값 {e["removed_not_good"]}개)'
+            lines.append(f'  - {e["name"]}({what}) — {e["result"]}: {seen}, 마지막으로 잰 좋은 값 {e["last_good_measured_at"] or "없음"} '
+                         f'({rule}, 남아야 하는 좋은 값 {e["min_good_values"]}개)')
+        else:
+            lines.append(f'  - {e["name"]}({what}) — {e["result"]}: 최근 {e["window_seconds"]}초 평균 {e["average"]}{unit} · {rule} · '
+                         f'좋은 값 {e["kept_good"]}개(뺀 값 {e["removed_not_good"]}개) · 마지막으로 잰 좋은 값 {e["last_good_measured_at"]}')
+    return lines
 
 
 def _facts_line(v):
@@ -57,7 +65,7 @@ def _deadline_lines(v):
 
 
 def evidence(tool_runs):
-    """실행 기록의 도구 결과 → 근거 글(줄마다 「- 」). 같은 도구를 같은 값으로 여러 번 불렀으면 마지막 결과 하나만 옮긴다."""
+    """실행 기록의 도구 결과 → 근거 글(줄마다 「- 」, 원인 후보의 증거는 그 원인 줄 아래 「  - 」). 같은 도구를 같은 값으로 여러 번 불렀으면 마지막 결과 하나만 옮긴다."""
     last = {}
     for r in tool_runs:
         if r['status'] == 'ok' and isinstance(r['result'], dict) and r['tool'] in ('compare_evidence', 'judge_actions', 'read_deadlines'):
@@ -66,7 +74,7 @@ def evidence(tool_runs):
     for (tool, _), r in last.items():
         v = r['result']
         if tool == 'compare_evidence' and 'result' in v:
-            lines.append(_evidence_line(v))
+            lines += _evidence_lines(v)
         elif tool == 'judge_actions' and ('넣은_입력_데이터' in v or '모은_입력_데이터' in v):
             lines += _facts_line(v)
         elif tool == 'read_deadlines' and 'orders' in v:
