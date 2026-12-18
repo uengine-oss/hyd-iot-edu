@@ -3,6 +3,7 @@
 규칙(정답의 출처): 시작이 멈추면 그 단계에서 실제로 일어난 일의 까닭과 학생이 할 일을 말한다. 다른 까닭의 안내(포트 겹침 · 로그 보기)만 내밀지 않는다.
   · Docker Desktop 이 Windows 컨테이너 모드면 이미지 받기까지 가지 않고 1단계에서 바꾸는 법을 말하며 멈춘다.
   · Docker Desktop 약관에 아직 동의하지 않은 계정이면 동의할 때까지 기다렸다가 이어 간다(동의를 기다리는 시간은 엔진을 기다리는 3분에 넣지 않는다).
+  · Docker 가 대답하지 않으면(엔진이 못 떠 Docker Desktop 이 연결만 받아 둠) 시작 · 끄기 · 점검은 정한 시간 안에 [멈춤] 으로 끝나고, 기다리던 docker 를 남기지 않는다.
   · 업무 DB 를 켜다 이미지 받기(망)에서 멈추면 망을 확인하라고 말한다.
   · 4단계가 빌드 · 받기에서 멈추면 까닭은 위 출력에 있다고 말한다(뜨지도 않은 서비스의 로그를 보라고만 하지 않는다).
   · 지식 지도 내용 검사(kg-seed 되읽기)가 실패해 AI 판단 서비스가 켜지지 않으면, 검사가 짚은 줄과 그 까닭(지식 지도를 직접 고침)과 되돌리는 길을 말한다.
@@ -14,8 +15,10 @@ hyd-business-db-hyd-portal-latest).
 스크립트 · 파이썬 보조(scripts/*) · git 은 실제 것이다. 이 PC 값은 임시 저장소 안(.env · .hyd-runtime · it/supabase/.env)에만 쓰인다.
 """
 import os
+import random
 import shutil
 import subprocess
+import time
 
 import pytest
 
@@ -24,7 +27,10 @@ from conftest import ROOT, git
 DOCKER = r'''#!/bin/bash
 case "$*" in
   "info --format {{.OSType}}") echo "${FAKE_OSTYPE:-linux}";;
-  info*) [ -z "${FAKE_ENGINE:-}" ] || [ -f "$FAKE_ENGINE" ]; exit;;                     # FAKE_ENGINE: 이 파일이 생겨야 엔진이 응답한다
+  info*) if [ -n "${FAKE_HANG:-}" ]; then         # FAKE_HANG: 엔진이 못 떠 연결만 받아 둔 Docker Desktop — 진짜 docker 처럼 껍데기 밑의 Windows 프로그램이 대답 없이 돈다
+           "$(cygpath -u "$SYSTEMROOT")/System32/PING.EXE" -n "$FAKE_HANG" 127.0.0.1 >/dev/null
+         fi
+         [ -z "${FAKE_ENGINE:-}" ] || [ -f "$FAKE_ENGINE" ]; exit;;                     # FAKE_ENGINE: 이 파일이 생겨야 엔진이 응답한다
   "compose version") exit 0;;
   "compose up -d --build --remove-orphans") printf '%s\n' "${FAKE_UP_OUTPUT:-}" >&2; exit "${FAKE_UP_EXIT:-0}";;
   "compose restart ot-broker dmz-broker ot-bridge") exit 0;;
@@ -132,6 +138,47 @@ def test_약관에_동의하지_않은_계정이면_동의를_기다렸다가_�
         assert code == 1 and '동의하기 전에 Docker Desktop이 닫혔습니다' in stopped(text) and '2/8' not in text
     else:
         assert '4/8' in text and '시스템을 켜지 못했습니다' in stopped(text), text      # 1단계를 지나갔다
+
+
+def pings(token, stop=False):
+    """대역 docker 가 대답 없이 돌린 PING(-n token) 의 수 — stop 이면 남은 것을 끝낸다."""
+    found = (f"@(Get-CimInstance Win32_Process -Filter \"Name='PING.EXE'\" | Where-Object {{ $_.CommandLine -match ' -n {token} ' }})")
+    command = f'{found} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}' if stop else f'{found}.Count'
+    out = subprocess.run(['powershell.exe', '-NoProfile', '-Command', command], capture_output=True, text=True, timeout=60)
+    return None if stop else int(out.stdout.strip())
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='대답 없는 Docker Desktop 과 그 밑의 Windows 프로그램 끝내기는 Windows(Git Bash) 길')
+@pytest.mark.parametrize('script, said', [
+    ('start_all.sh', 'Docker가 응답하지 않습니다. Docker Desktop을 열어'),
+    ('stop_all.sh', 'Docker가 응답하지 않습니다. Docker Desktop을 연 뒤'),
+    ('check_all.sh', 'Docker가 응답하지 않습니다. Docker Desktop을 열고 시작 파일을'),
+], ids=['시작', '끄기', '점검'])
+def test_엔진이_못_떠_Docker가_대답하지_않으면_정한_시간_안에_까닭을_말하며_멈추고_docker를_남기지_않는다(pc, tmp_path, script, said):
+    """2026-12-18 빈 Windows 가상 PC(가상화 없음): Docker Desktop 은 엔진이 못 떠도 연결을 받아 둔 채 대답하지 않아 docker info 가 끝나지 않았고,
+    시작 창은 「1/8 Docker 확인」에서 14분 넘게 아무 말 없이 멈췄다(엔진 3분 기다림도 [멈춤] 안내도 닿지 못함). 한도는 줄여 준다(한 번 묻기 2초 ·
+    엔진 기다림 8초) — 실제 값(20초 · 3분)으로 재면 시험이 몇 분이 된다. bash 의 kill 만으로는 껍데기 밑의 Windows 프로그램이 남는다(실측)."""
+    token = random.randint(30000, 60000)
+    desktop = tmp_path / 'pf' / 'Docker' / 'Docker' / 'Docker Desktop.exe'
+    desktop.parent.mkdir(parents=True)
+    desktop.write_text('', encoding='utf-8')
+    store, style = tmp_path / 'appdata' / 'Docker' / 'settings-store.json', tmp_path / 'style'
+    store.parent.mkdir(parents=True)
+    store.write_text('{ "LicenseTermsVersion": 2 }', encoding='utf-8')          # 약관은 동의했다 — 엔진만 뜨지 못한다
+    (pc.bin / 'powershell.exe').write_text(f"#!/bin/bash\necho $HYD_STYLE > '{style.as_posix()}'\n", encoding='utf-8', newline='\n')
+    (pc.bin / 'powershell.exe').chmod(0o755)
+    begin = time.monotonic()
+    try:
+        code, text = pc(script, env_extra={'ProgramFiles': str(tmp_path / 'pf'), 'APPDATA': str(tmp_path / 'appdata'),
+                                           'HYD_DOCKER_ANSWER_S': '2', 'HYD_ENGINE_WAIT_S': '8'}, hang=token)
+        took = time.monotonic() - begin
+        assert code == 1 and said in stopped(text), text
+        assert took < 60, f'{took:.0f}초 걸렸다 — 한 번 묻기 2초 · 엔진 기다림 8초면 1분 안에 끝나야 한다\n{text}'
+        assert pings(token) == 0, '대답 없던 docker 밑의 Windows 프로그램이 남았다'
+        if script == 'start_all.sh':
+            assert style.read_text().strip() == 'Hidden' and '최대 3분 기다립니다' in text and '2/8' not in text, text      # 켜고 기다린 뒤 멈췄다
+    finally:
+        pings(token, stop=True)
 
 
 def test_업무_DB를_켜다_이미지_받기에서_멈추면_포트가_아니라_망을_확인하라고_말한다(pc):
