@@ -27,7 +27,9 @@ export const Browser페이지 = url => /^http:\/\/127\.0\.0\.1:\d+\/browser\//.t
 export async function Browser열기(c, ctx, labDir) {
  const url = Browser주소(labDir);
  // 학생이 처음 여는 화면(연결 창)에서 시작한다 — 같은 랩 DB 주소로 앞서 연 Browser는 연결과 지난 결과 카드를 그 주소의 저장소에 기억해, 다시 열면 연결 창 없이 곧바로 붙었다(07 r1208n-wn-01b2)
- await c.serial(() => ctx.p.cdp('Storage.clearDataForOrigin', {origin: new URL(url).origin, storageTypes: 'all'}));
+ // 쿠키는 지우지 않는다 — 쿠키는 포트를 가리지 않고 호스트(127.0.0.1)에 묶여, 「all」로 지우면 웹 VS Code(같은 호스트 다른 포트)의 접속 쿠키 vscode-tkn까지 지워졌다.
+ //   그 뒤 같은 폴더를 새로 고치는 되돌리기(resetLab reload)가 「Forbidden: missing or invalid connection token」 화면에서 멈췄다(4회차 iu-07c 뒤 iu-reset, 2026-12-19). Browser의 연결 기억은 쿠키가 아니라 아래 저장소에 있다
+ await c.serial(() => ctx.p.cdp('Storage.clearDataForOrigin', {origin: new URL(url).origin, storageTypes: 'local_storage,indexeddb,cache_storage,service_workers,file_systems,websql'}));
  await c.serial(() => ctx.p.goto(url));
  await c.serial(() => ctx.p.evaluate(() => localStorage.setItem('queryPinnedTabsTourShown', 'true')));   // 탭 기능 소개 투어를 띄우지 않는다(머리말)
  await c.serial(() => ctx.p.goto(url));

@@ -942,36 +942,53 @@ export const lines = (c, ctx, from, to = from, more = false, same = false, trim 
  if (!out.length) throw Error('편집기 줄에 글자가 없음: ' + from);
  return {rects: out};
 }, {from, to, more, same, trim}));
-// 편집기를 굴려 줄 번호 n~m이 모두 보이는 칸 안에 오게 한다(화살표를 편집기 빈 곳으로 옮긴 뒤 휠 — 굴리기는 말하지 않는다, 영상 V-14)
-export async function editorShow(c, ctx, n, m = n) {
- const read = () => c.serial(() => ctx.p.evaluate(({n, m}) => {
-  const vis = e => { const b = e.getBoundingClientRect(); return b.height > 0 && b.width > 0; };
-  const sc = [...document.querySelectorAll('.editor-instance .editor-scrollable')].find(vis); if (!sc) return null;
-  const A = sc.getBoundingClientRect();
-  const nums = [...document.querySelectorAll('.editor-instance .margin-view-overlays .line-numbers')].filter(vis).map(e => ({k: Number(e.textContent.trim()), b: e.getBoundingClientRect()})).filter(x => x.k > 0 && x.b.top >= A.top - 1 && x.b.bottom <= A.bottom + 1).sort((a, b) => a.k - b.k);
-  if (!nums.length) return null;
-  const lh = nums.length > 1 ? (nums.at(-1).b.top - nums[0].b.top) / (nums.at(-1).k - nums[0].k) : 19;
-  return {first: nums[0].k, last: nums.at(-1).k, lh, x: A.x + A.width * 0.7, y: A.y + A.height * 0.5};
- }, {n, m}));
- let v = await read(); if (!v) throw Error(ctx.cueId + ': 보이는 편집기가 없음 (segs/lab-common.mjs editorShow)');
- if (v.first <= n && v.last >= m) return;
- await c.move(v.x, v.y); await c.gate();
- let f = 1, last = null;
- for (let k = 0; k < 20; k++) {
-  const up = v.first > n, dy = up ? (n - v.first - 1) * v.lh : (m - v.last + 1) * v.lh;
-  if (k && up !== last) f /= 2; last = up;   // 넘쳐 굴러 방향이 바뀌면 한 번에 굴리는 양을 줄인다
-  await c.serial(() => ctx.p.mouse.wheel(0, Math.round(dy * f))); await ctx.sleep(450);
-  v = await read(); if (v && v.first <= n && v.last >= m) return;
+// 앞 편집기가 칸 안에 다 보이는 줄 번호의 처음 · 끝, 줄 높이(px), 화살표를 둘 빈 곳. 편집기가 없으면 null.
+//   칸 위쪽에 붙어 있는 줄(Sticky Scroll — 마크다운은 지금 절의 제목이 붙는다)에 가려진 줄은 보이지 않는 줄로 센다 — 4회차 iu-10a에서 「## 본보기」가 붙어 그 밑 줄을 가렸다
+const editorView = (c, ctx) => c.serial(() => ctx.p.evaluate(() => {
+ const vis = e => { const b = e.getBoundingClientRect(); return b.height > 0 && b.width > 0; };
+ const sc = [...document.querySelectorAll('.editor-instance .editor-scrollable')].find(vis); if (!sc) return null;
+ const A = sc.getBoundingClientRect(), sw = [...document.querySelectorAll('.editor-instance .sticky-widget')].find(vis), top = sw ? Math.max(A.top, sw.getBoundingClientRect().bottom) : A.top;
+ const nums = [...document.querySelectorAll('.editor-instance .margin-view-overlays .line-numbers')].filter(vis).map(e => ({k: Number(e.textContent.trim()), b: e.getBoundingClientRect()})).filter(x => x.k > 0 && x.b.top >= top - 1 && x.b.bottom <= A.bottom + 1).sort((a, b) => a.k - b.k);
+ if (!nums.length) return null;
+ const lh = nums.length > 1 ? (nums.at(-1).b.top - nums[0].b.top) / (nums.at(-1).k - nums[0].k) : 19;
+ return {first: nums[0].k, last: nums.at(-1).k, lh, x: A.x + A.width * 0.7, y: A.y + A.height * 0.5};
+}));
+// 편집기를 휠로 굴린다 — left(v) = 더 굴려야 할 줄 수(아래로 +, 위로 −, 다 됐으면 0), at = 화살표를 둘 자리(없으면 편집기 빈 곳). 굴리기는 말하지 않는다(영상 V-14).
+// 휠 한 번이 굴리는 양은 일정하지 않다. 웹 VS Code 편집기는 휠 한 번을 요청한 px만큼 굴리기도 하고, 요청과 상관없이 3줄쯤(약 50px)만 굴리기도 한다 — 앞선 휠의 내력에 따라 바뀐다(2026-12-19 실측: 60 · 120 · 600 · 2,400px 모두 3줄 안팎).
+//   그래서 굴린 뒤 실제로 움직인 줄 수를 재고, 남은 거리를 그 걸음으로 나눈 횟수만큼 잇달아 굴린다(학생이 휠을 여러 칸 돌리는 것과 같다). 요청한 만큼 굴렀다고 보고 방향이 바뀔 때마다 반씩 줄이던 셈은
+//   먼 줄에 스무 번 안에 닿지 못해 멈췄다(4회차 iu-10a 「줄로 가기 90~102」 — 40째 줄에서 스무 번 굴려 90째 줄, 리허설 세 번 중 두 번).
+async function editorWheel(c, ctx, left, at, what) {
+ const where = ' (segs/lab-common.mjs ' + what + ')';
+ let v = await editorView(c, ctx); if (!v) throw Error(ctx.cueId + ': 보이는 편집기가 없음' + where);
+ if (!left(v)) return;
+ await c.move(at ? at.x : v.x, at ? at.y : v.y); await c.gate();
+ // 휠 뒤 화면이 멎을 때까지 잰다 — 움직이기까지 0.3~0.6초(바쁘면 더) 걸려 2초까지 보고, 움직였으면 같은 자리가 세 번 이어 읽힐 때
+ const settle = async from => {
+  let prev = from, same = 0;
+  for (let t = 0; t < 40; t++) { await ctx.sleep(50); const w = await editorView(c, ctx); if (!w) continue; if (w.first !== prev) { prev = w.first; same = 0; } else if (w.first !== from && ++same >= 3) return w; }
+  return editorView(c, ctx);
+ };
+ let per = null;   // 휠 한 번에 실제로 움직인 줄 수(굴릴 때마다 다시 잰다)
+ for (let k = 0; k < 10; k++) {
+  const d = left(v), times = per ? Math.min(40, Math.max(1, Math.round(Math.abs(d) / per))) : 1, dy = Math.round(Math.sign(d) * Math.min(Math.abs(d), per ?? Infinity) * v.lh), from = v.first;
+  for (let i = 0; i < times; i++) { if (i) await ctx.sleep(40); await c.serial(() => ctx.p.mouse.wheel(0, dy)); }
+  v = await settle(from); if (!v) throw Error(ctx.cueId + ': 굴리는 동안 편집기가 사라짐' + where);
+  if (!left(v)) return;
+  const moved = Math.abs(v.first - from);
+  if (!moved) throw Error(ctx.cueId + ': 편집기에 휠을 굴려도 움직이지 않음 — 파일 끝이거나 화살표 아래 다른 칸이 휠을 받음' + where);
+  per = moved / times;
  }
- throw Error(ctx.cueId + ': 편집기를 굴려도 줄 ' + n + '~' + m + '이 함께 보이지 않음 (segs/lab-common.mjs editorShow)');
+ throw Error(ctx.cueId + ': 편집기를 열 번 굴려도 닿지 않음(보일 줄이 편집기 높이보다 많은가)' + where);
 }
+// 편집기를 굴려 줄 번호 n~m이 모두 보이는 칸 안에 오게 한다(화살표를 편집기 빈 곳으로 옮긴 뒤 휠)
+export const editorShow = (c, ctx, n, m = n) => editorWheel(c, ctx, v => v.first > n ? -(v.first - n + 1) : v.last < m ? m - v.last + 1 : 0, null, 'editorShow 줄 ' + n + '~' + m);
 // 편집기를 맨 위로 굴린다(화살표를 편집기 빈 곳으로 옮긴 뒤 휠) — first = 그 파일 첫 줄의 앞 글
 export async function editorTop(c, ctx, first) {
  const e = await c.serial(() => ctx.p.evaluate(() => { const b = document.querySelector('.editor-instance .editor-scrollable').getBoundingClientRect(); return {x: b.x + b.width * 0.75, y: b.y + b.height * 0.6}; }));
  await c.move(e.x, e.y); await c.gate();
- const seen = () => c.serial(() => ctx.p.evaluate(first => { const A = document.querySelector('.editor-instance .editor-scrollable').getBoundingClientRect(); const l = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].find(x => x.textContent.replace(/\u00a0/g, ' ').startsWith(first)); return !!l && l.getBoundingClientRect().top >= A.top - 1; }, first));
- for (let n = 0; n < 20; n++) { if (await seen()) return; await c.serial(() => ctx.p.mouse.wheel(0, -480)); await ctx.sleep(450); }
- throw Error(ctx.cueId + ': 편집기를 올려도 첫 줄이 보이지 않음 — ' + first + ' (segs/lab-common.mjs editorTop)');
+ await editorWheel(c, ctx, v => v.first > 1 ? -v.first : 0, e, 'editorTop');
+ const seen = await c.serial(() => ctx.p.evaluate(first => { const A = document.querySelector('.editor-instance .editor-scrollable').getBoundingClientRect(); const l = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].find(x => x.textContent.replace(/\u00a0/g, ' ').startsWith(first)); return !!l && l.getBoundingClientRect().top >= A.top - 1; }, first));
+ if (!seen) throw Error(ctx.cueId + ': 편집기를 올려도 첫 줄이 보이지 않음 — ' + first + ' (segs/lab-common.mjs editorTop)');
 }
 // 편집기 줄을 짚는 화살표 자리: 그 줄 왼쪽 줄 번호 칸 옆(글을 덮지 않는다). t = 강조 대상({rects} · {box})
 export const gutter = (c, ctx, t) => c.serial(() => ctx.p.evaluate(r => { const v = [...document.querySelectorAll('.editor-instance .view-lines')].find(e => e.getBoundingClientRect().height > 0); if (!v) throw Error('보이는 편집기가 없음'); const b = v.getBoundingClientRect(); return {x: b.x - 22, y: r[1] + r[3] / 2 - 6}; }, (t.rects ?? [t.box])[0]));
