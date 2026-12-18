@@ -39,7 +39,7 @@
 //   단계 · 대상(「」는 글을 그대로 감싼다):
 //     짚기 <짚을 대상> + 모양 칸 · 짚기 지움 · 글상자 <이름> [앞 N줄] · 글상자 걷기 · 새 터미널(열고 프롬프트를 기다린 뒤 결과 뒤 쉼) · 폴더 펴기 | 폴더 접기 | 파일 열기 <랩 폴더 기준 경로>(깊이는 경로 마디 수) ·
 //     탐색기 복사 붙여 넣기 <경로>(행을 골라 Ctrl+C · Ctrl+V — 붙인 새 행의 이름을 기억한다) · 이름 바꾸기 「새 이름」(같은 구간에서 방금 붙인 행을 F2로 — 4회차 「.env.example을 복사해 붙여 넣고 이름을 .env로」) ·
-//     저장(Ctrl+S — 앞 탭이 저장될 때까지) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기.
+//     저장(Ctrl+S — 앞 탭이 저장될 때까지) · 줄 꺾기(Alt+Z — 앞 편집기의 칸보다 긴 줄을 꺾는다. 탭이 열린 동안만이라 다시 연 파일은 다시 꺾고, 이미 꺾였거나 꺾을 줄이 없으면 멈춘다. 꺾인 줄을 「편집기 줄」로 짚으면 이어진 화면 줄까지 한 줄) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기.
 //     찾기를 나눠 말하는 장면은 그 앞에 찾기 칸 열기 · 찾기 칸에 넣기 「조각」(여러 줄)을 저마다의 구절에 둔다 — 편집기 찾기가 남은 글을 마저 넣고 칸을 닫는다) ·
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
 //     터미널 굴리기 「보일 줄의 글」(출력이 터미널 칸보다 길어 짚을 줄이 화면 밖일 때 그 줄이 칸 위쪽에 설 때까지 휠로 — 이미 위로 굴려 두었으면 아래로 먼저 찾는다. 다음 결과로 내려갈 때 「맨 아래로」를 거치지 않는다 — lab-common termScrollTo) · 터미널 맨 아래로(빈 프롬프트가 맨 끝 줄로 보일 때까지 아래로.
@@ -93,7 +93,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, termScrollTo, termScrollDown, afterResult, codexEl, composerText, zoneInPage,
  askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, imageView, exists, codexFocus, lastSent, noteSent,
- pre, fold, openFile, copyPaste, renameRow, closeTab, twistie, label, tabName, lineNo, lines, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, palette, 말시각읽기} from './segs/lab-common.mjs';
+ pre, fold, openFile, copyPaste, renameRow, closeTab, twistie, label, tabName, lineNo, lines, wrappedAfter, wrappedRows, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, palette, 말시각읽기} from './segs/lab-common.mjs';
 import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 찾기칸열기, 찾기칸넣기, 실행끝기다림} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
 import {Browser열기, Browser연결, Browser넣기, Browser되부르기, Browser고치기, Browser실행, Browser짚기, Browser페이지} from './브라우저조작.mjs';
@@ -233,6 +233,7 @@ export const 단계 = {
  '탐색기 복사 붙여 넣기': pathArg,
  '이름 바꾸기': s => ({name: one(s, '새 이름(같은 구간에서 앞서 「탐색기 복사 붙여 넣기」로 붙인 행의 새 이름)')}),
  '저장': none,
+ '줄 꺾기': none,
  '탭 닫기': s => { if (!s) throw '탭 이름'; return {name: quoted(s)[0] ?? s}; },
  '줄로 가기': s => { const m = /^(\d+)(?:~(\d+))?$/.exec(s); if (!m) throw '「N」 또는 「N~M」(파일의 줄 번호)'; return {n: Number(m[1]), m: Number(m[2] ?? m[1])}; },
  '편집기 찾기': s => { const m = /^(「[^」]*」) (\d+)개$/.exec(s); return {text: one(m ? m[1] : s, '찾을 값(그 파일에서 한 줄만 걸리는 글 — Codex가 짚은 설비 코드 · 태그 같은 값, 여럿이 걸리면 뒤에 N개)'), n: m ? Number(m[2]) : 1}; },
@@ -557,7 +558,7 @@ export async function 정의풀기(P) {
 }
 
 // ── 실행: 계획 → 구간 함수(ctrl.mjs가 ctx를 준다 — 구간 모듈의 export default와 같은 꼴) ──
-async function 짚을것(c, ctx, a) {
+async function 짚을것(c, ctx, a, o = {}) {   // o.phrase = 조각을 짚는다(꺾인 줄이어도 그 글이 든 화면 줄 하나 — 구절은 요소 하나에서 잰다)
  switch (a.where) {
   case '탐색기 칸': return area(c, ctx, '.part.sidebar');
   case '편집기 칸': return area(c, ctx, '.part.editor');
@@ -567,7 +568,8 @@ async function 짚을것(c, ctx, a) {
   case '탐색기': return label(a.name);
   case '탭': return tabName(a.text ?? null);
   case '칸 탭': return {sel: '.part.auxiliarybar .composite-bar .action-item', has: a.text};   // 오른쪽 칸의 보기 탭(lab-common showCodex가 누르는 그 탭)
-  case '편집기 줄': return a.all ? lines(c, ctx, a.text, a.text, false, true) : a.to ? lines(c, ctx, a.text, a.to) : em.line(a.text);
+  case '편집기 줄': return a.all ? lines(c, ctx, a.text, a.text, false, true) : a.to ? lines(c, ctx, a.text, a.to)
+   : !o.phrase && await wrappedAfter(c, ctx, a.text) ? lines(c, ctx, a.text, a.text, false, false, true) : em.line(a.text);   // 줄 꺾기로 꺾인 줄은 이어진 화면 줄까지(lab-common lines)
   case '줄 번호': return lineNo(a.n);
   case '터미널': return em.term(a.text);
   case '글상자': return {note: a.n ?? a.text};
@@ -594,7 +596,7 @@ async function 한단계(c, ctx, r, st, P) {
    if (a.where === '결과') return 결과짚기(c, ctx, {...a.spec, ...(h.phrase ? {phrase: h.phrase} : {})}, h.shape, {keep: h.keep, point: h.point, scroll: h.scroll, faint: h.faint, top: h.top, group: h.group});
    if (h.arrow === 'twistie') o.at = await twistie(c, ctx, a.name, a.level);
    if (h.arrow === 'gutter') o.at = await gutter(c, ctx, await lines(c, ctx, a.text));
-   const tg = await 짚을것(c, ctx, a);
+   const tg = await 짚을것(c, ctx, a, {phrase: !!o.phrase});
    return h.faint ? faint(c, ctx, tg, o) : c.emph(tg, o);
   }
   case '짚기 지움': return c.clearEmph();
@@ -607,6 +609,15 @@ async function 한단계(c, ctx, r, st, P) {
   case '탭 닫기': return closeTab(c, ctx, a.name);
   case '탐색기 복사 붙여 넣기': st.pasted = {name: await copyPaste(c, ctx, a.name, a.level), level: a.level}; return afterResult(ctx);
   case '이름 바꾸기': { if (!st.pasted) throw Error(ctx.cueId + ': 이름 바꾸기 앞에 이 구간에서 「탐색기 복사 붙여 넣기」로 붙인 행이 없음 (촬영도구/단계실행.mjs)'); await renameRow(c, ctx, st.pasted.name, a.name, st.pasted.level); st.pasted = null; return afterResult(ctx); }
+  case '줄 꺾기': {   // Alt+Z(View: Toggle Word Wrap) — 앞 편집기의 긴 줄을 칸 너비에서 꺾는다. 꺾기는 그 탭이 열린 동안만이라 파일을 다시 열면 다시 꺾는다(학생 VS Code도 같다)
+   const n0 = await wrappedRows(c, ctx);
+   if (n0 === null) throw Error(ctx.cueId + ': 줄 꺾기 — 열린 편집기가 없음 (촬영도구/단계실행.mjs)');
+   if (n0 > 0) throw Error(ctx.cueId + ': 줄 꺾기 — 앞 편집기가 이미 꺾여 있음(Alt+Z는 되돌린다) — 이 단계를 빼거나 그 파일을 다시 연 뒤에 둔다 (촬영도구/단계실행.mjs)');
+   await c.key('Alt+z');
+   for (let i = 0; i < 40 && !(await wrappedRows(c, ctx)); i++) await ctx.sleep(50);
+   if (!(await wrappedRows(c, ctx))) throw Error(ctx.cueId + ': 줄 꺾기 — Alt+Z 뒤에도 꺾인 줄이 없음(칸보다 긴 줄이 화면에 없다) (촬영도구/단계실행.mjs)');
+   return rep(ctx, {op: 'key', target: '줄 꺾기(Alt+Z)'});
+  }
   case '저장': await c.key('Control+s'); await ctx.waitFor('!document.querySelector(".tabs-container .tab.active.dirty")', 5000); return rep(ctx, {op: 'key', target: '저장(Ctrl+S)'});
   case '줄로 가기': await editorShow(c, ctx, a.n, a.m); return rep(ctx, {op: 'scroll', target: '편집기 줄 ' + a.n + '~' + a.m});
   case '맨 위로': await editorTop(c, ctx, a.first); return rep(ctx, {op: 'scroll', target: '편집기 맨 위'});

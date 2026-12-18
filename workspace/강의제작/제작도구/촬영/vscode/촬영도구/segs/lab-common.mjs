@@ -893,27 +893,55 @@ export async function closeTab(c, ctx, name) {
 }
 // 편집기
 export const tabName = (name = null) => name ? {sel: '.tabs-container .tab .label-name', text: name} : {sel: '.tabs-container .tab.active .label-name'};   // 편집기 탭의 파일 이름
+// 앞 편집기에서 그 글로 시작하는 화면 줄(한 줄 짚기처럼 앞 빈칸을 걷고 견준다) 뒤에 꺾여 이어진 화면 줄이 몇 개인가(줄 꺾기 뒤에만 0보다 크다 — lines의 셈과 같다).
+//   그 글의 줄이 꼭 하나가 아니면 0 — 한 줄 짚기가 그 까닭으로 멈춘다
+export const wrappedAfter = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => {
+ const norm = s => s.replace(/\u00a0/g, ' ').trimStart(); text = text.trimStart();
+ const ls = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].filter(e => e.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+ const nums = [...document.querySelectorAll('.editor-instance .margin-view-overlays .line-numbers')].filter(e => e.textContent.trim()).map(e => e.getBoundingClientRect().top);
+ if (ls.filter(e => norm(e.textContent).startsWith(text)).length !== 1) return 0;
+ let i = ls.findIndex(e => norm(e.textContent).startsWith(text)), n = 0;
+ while (i + 1 < ls.length && !nums.some(t => Math.abs(t - ls[i + 1].getBoundingClientRect().top) < 3)) { i++; n++; }
+ return n;
+}, text));
+// 앞 편집기의 꺾여 이어진 화면 줄 수(줄 꺾기 단계가 꺾기 전후를 잰다). 열린 편집기가 없으면 null
+export const wrappedRows = (c, ctx) => c.serial(() => ctx.p.evaluate(() => {
+ const ed = document.querySelector('.editor-group-container .editor-instance'); if (!ed) return null;
+ const nums = [...ed.querySelectorAll('.margin-view-overlays .line-numbers')].filter(e => e.textContent.trim()).map(e => e.getBoundingClientRect().top);
+ return [...ed.querySelectorAll('.view-lines .view-line')].filter(e => { const r = e.getBoundingClientRect(); return r.height > 0 && !nums.some(t => Math.abs(t - r.top) < 3); }).length;
+}));
 export const lineNo = n => ({sel: '.editor-instance .margin-view-overlays .line-numbers', text: String(n)});   // 줄 번호 칸의 숫자
 // 편집기 줄들의 글자 자리(줄마다 하나) — from으로 시작하는 줄부터 to로 시작하는 줄까지. more = true면 to 줄이 꺾여 이어진 화면 줄(빈 줄 앞까지)도 넣는다.
 // 돌려주는 값은 강조 대상 {rects}다. 띠는 줄마다, 테두리는 모두를 두르는 상자 하나로 그려진다(draw.mjs). 글자가 편집기 오른쪽 밖으로 나간 줄은 보이는 데까지만 잰다.
-export const lines = (c, ctx, from, to = from, more = false, same = false) => c.serial(() => ctx.p.evaluate(({from, to, more, same}) => {
- const norm = s => s.replace(/\u00a0/g, ' ');
+// 줄 꺾기(Alt+Z)로 꺾인 파일 줄은 이어진 화면 줄까지 한 줄이다 — 꺾여 이어진 화면 줄에는 줄 번호가 붙지 않으므로(줄 번호 칸이 그 높이에 없다) 그것으로 가른다.
+//   꺾지 않은 편집기에는 그런 화면 줄이 없어 그전과 같다(2026-12-18 — 5회차 답안지 CSV 한 줄이 1,900자라 꺾어 보인다).
+// trim = true면 한 줄 짚기(em.line — draw.mjs)처럼 앞 빈칸을 걷고 견준다(꺾인 한 줄을 이 셈으로 잡을 때 — 단계실행 「편집기 줄」).
+export const lines = (c, ctx, from, to = from, more = false, same = false, trim = false) => c.serial(() => ctx.p.evaluate(({from, to, more, same, trim}) => {
+ const norm = s => { s = s.replace(/\u00a0/g, ' '); return trim ? s.trimStart() : s; };
+ if (trim) { from = from.trimStart(); to = to.trimStart(); }
  const ls = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].filter(e => e.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+ const nums = [...document.querySelectorAll('.editor-instance .margin-view-overlays .line-numbers')].filter(e => e.textContent.trim()).map(e => e.getBoundingClientRect().top);
+ const wrapped = i => i < ls.length && !nums.some(t => Math.abs(t - ls[i].getBoundingClientRect().top) < 3);   // 꺾여 이어진 화면 줄
+ const whole = i => { while (wrapped(i + 1)) i++; return i; };
  const i0 = ls.findIndex(e => norm(e.textContent).startsWith(from)); let i1 = ls.findIndex(e => norm(e.textContent).startsWith(to));
  if (i0 < 0 || i1 < i0) throw Error('편집기에 줄 없음: ' + (i0 < 0 ? from : to));
+ i1 = whole(i1);
  if (more) while (i1 + 1 < ls.length && norm(ls[i1 + 1].textContent).trim() !== '') i1++;
- if (same) while (i1 + 1 < ls.length && norm(ls[i1 + 1].textContent).startsWith(from)) i1++;   // 그 글로 시작하는 이어진 줄 모두(편집기 줄 「…」 모두)
+ if (same) while (i1 + 1 < ls.length && norm(ls[i1 + 1].textContent).startsWith(from)) i1 = whole(i1 + 1);   // 그 글로 시작하는 이어진 줄 모두(편집기 줄 「…」 모두)
  const A = (ls[i0].closest('.editor-scrollable') || ls[i0].closest('.monaco-editor')).getBoundingClientRect(), out = [];
- for (const e of ls.slice(i0, i1 + 1)) {
+ for (let k = i0; k <= i1; k++) {
+  const e = ls[k];
   const g = document.createRange(); g.selectNodeContents(e); let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
   for (const q of g.getClientRects()) { if (q.width <= 0 || q.height <= 0) continue; l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); }
   if (r === -Infinity) continue;
+  // 꺾여 이어진 화면 줄은 한 줄이 편집기 높이보다 길면(답안지 한 줄 1,900자) 칸 밖에 남는다 — 보이는 데까지만 짚는다. 줄의 첫 화면 줄이 칸 밖이면 굴러간 것이라 멈춘다
+  if ((t < A.top - 1 || b > A.bottom + 1) && k > i0 && wrapped(k)) continue;
   if (t < A.top - 1 || b > A.bottom + 1) throw Error('편집기 줄이 보이는 칸 밖으로 굴러가 있음: ' + norm(e.textContent).slice(0, 30));
   r = Math.min(r, A.right - 24); if (r > l) out.push([l, t, r - l, b - t]);
  }
  if (!out.length) throw Error('편집기 줄에 글자가 없음: ' + from);
  return {rects: out};
-}, {from, to, more, same}));
+}, {from, to, more, same, trim}));
 // 편집기를 굴려 줄 번호 n~m이 모두 보이는 칸 안에 오게 한다(화살표를 편집기 빈 곳으로 옮긴 뒤 휠 — 굴리기는 말하지 않는다, 영상 V-14)
 export async function editorShow(c, ctx, n, m = n) {
  const read = () => c.serial(() => ctx.p.evaluate(({n, m}) => {

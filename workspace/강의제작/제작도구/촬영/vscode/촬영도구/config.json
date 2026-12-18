@@ -13,6 +13,7 @@
   "workbench.colorTheme": "Dark Modern",
   "window.menuBarVisibility": "visible",
   "workbench.startupEditor": "none",
+  "workbench.editor.restoreViewState": false,
   "terminal.integrated.initialHint": false,
   "terminal.integrated.gpuAcceleration": "off",
   "chat.disableAIFeatures": false,

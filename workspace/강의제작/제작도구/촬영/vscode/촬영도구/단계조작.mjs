@@ -145,8 +145,12 @@ export const 결과찾기 = s => {
   if (s.card != null) base = [...sc.querySelectorAll('.card')].filter(cd => {
    const old = cd.matches('.cards .card') ? cd.querySelector('.ch b') : null;
    if (old) { const t = norm(old.textContent); return s.cardHas ? t.includes(s.card) : t === s.card; }
-   const t = norm(cd.querySelector(':scope > h3, :scope > summary b')?.textContent);
-   return !!t && (t === s.card || t.startsWith(s.card + ' ')); });
+   // 제목 옆 배지(.tag — 5회차 결과 화면의 「종료 조건 — …」)는 제목 글에서 뺀다 — 빈칸 없이 붙어 「경보 1종료 조건 …」이 되어 카드를 못 찾았다(2026-12-18)
+   const h = cd.querySelector(':scope > h3, :scope > summary b');
+   const t = norm(h ? [...h.childNodes].filter(n => !(n.nodeType === 1 && n.classList.contains('tag'))).map(n => n.textContent).join('') : '');
+   // 카드 이름 끝의 「…」는 앞머리로 찾는다 — 제목에 돌린 시각처럼 실행마다 바뀌는 글이 빈칸 없이 붙을 때(5회차 「경보 1 — 도구 다 붙임(12월 … 돌린 기록)」, 2026-12-18)
+   const pre = s.card.endsWith('…') ? s.card.slice(0, -1) : null;
+   return !!t && (pre != null ? t.startsWith(pre) : t === s.card || t.startsWith(s.card + ' ')); });
   if (s.cmp != null) base = [...sc.querySelectorAll('.tbl.cmp tbody tr')].filter(tr => norm(tr.cells[1]?.textContent) === s.cmp);
   if (s.row != null) base = base.flatMap(b => [...b.querySelectorAll('tbody tr')]).filter(tr => norm(tr.cells[0]?.textContent) === s.row);   // 카드를 주면 그 카드 안의 줄만
   if (s.other != null) base = base.filter(tr => [...tr.cells].slice(1).some(x => norm(x.textContent) === s.other));   // 첫 칸이 같은 줄이 여럿일 때 다른 칸 하나의 글로 가린다
@@ -185,7 +189,7 @@ const 묶음 = rs => { const x = Math.min(...rs.map(r => r[0])), y = Math.min(..
 // o.group = 뒤이어 「이어서」로 짚을 결과 화면 대상들 — 있으면 대상과 그 무리를 한 덩어리로 재어, 그 덩어리의 맨 위를 화면 위쪽에 둔다(한 화면에 못 들면 멈춘다).
 // 돌려주는 값 = 자리 잡은 대상의 잼(결과찾기).
 export async function 결과보이기(c, ctx, s, o = {}) {
- let last = null;
+ let last = null, forced = false;
  for (let n = 0; n < 40; n++) {
   const r = await 결과지금(c, ctx, s);
   if (r.n !== 1) stop(ctx, '결과 화면에 보이는 대상이 ' + r.n + '개' + (r.why ? '(' + r.why + ')' : '') + ' — ' + JSON.stringify(s));
@@ -204,9 +208,11 @@ export async function 결과보이기(c, ctx, s, o = {}) {
   }
   const lo = 70, hi = Math.max(lo, r.vh - H - 70), want = o.at === 'top' ? lo : Math.min(hi, r.vh * 0.3), stuck = last !== null && Math.abs(r.top - last) < 1;
   if ((o.at === 'top' ? Math.abs(Y - lo) < 30 : Y >= lo && Y <= hi) || (stuck && Y >= 0 && Y + H <= r.vh)) return r;
-  if (stuck) stop(ctx, '결과 화면을 굴려도 대상이 화면 안에 다 들어오지 않음(높이 ' + Math.round(H) + 'px) — ' + JSON.stringify(s));
+  // 휠이 페이지를 못 움직였으면 마우스 아래의 긴 글 상자(실행 기록의 pre — overflow)가 휠을 받아 그 안만 구른 것이다(5회차 결과 화면, 2026-12-18) — 한 번만 페이지 자체를 굴리고, 그래도 안 들어오면 멈춘다
+  if (stuck && forced) stop(ctx, '결과 화면을 굴려도 대상이 화면 안에 다 들어오지 않음(높이 ' + Math.round(H) + 'px) — ' + JSON.stringify(s));
   last = r.top; await c.clearEmph();
-  await c.serial(() => ctx.p.mouse.wheel(0, Math.max(-600, Math.min(600, Y - want))));
+  if (stuck) { forced = true; await c.serial(() => ctx.p.evaluate(d => scrollBy(0, d), Y - want)); }
+  else await c.serial(() => ctx.p.mouse.wheel(0, Math.max(-600, Math.min(600, Y - want))));
   // 휠이 화면을 굴리기까지 0.3~0.6초 걸린다(2026-12-08 실측 — 바쁘면 더). 정해 둔 시간만 기다리면 아직 안 굴러간 것을 「더 안 굴러감」으로 본다 — 움직일 때까지(2초까지) 보고, 움직였으면 멎은 뒤 잰다
   for (let t = 0, prev = r.top; t < 40; t++) {
    await ctx.sleep(50);
