@@ -76,7 +76,8 @@ if (-not ($cs.HypervisorPresent -or $cpu.VirtualizationFirmwareEnabled)) {   # �
     Record '가상화(BIOS)' '꺼짐' 'WSL · Docker가 돌지 않으면 BIOS에서 Intel VT-x / AMD SVM을 켠다'
 }
 
-function Ensure-Minimum($name, $id, $minimum, [scriptblock]$probe, $installExtra = @()) {
+function Ensure-Minimum($name, $id, $minimum, [scriptblock]$probe, $installExtra = @(), $exact = $null) {
+    # $exact: 없거나 낮을 때 그때의 최신 판이 아니라 이 판을 정확히 깐다(학교 설치 목록 — 사용자 2026-12-18). 높은 판은 그대로 둔다
     try {
         $found = & $probe
         $action = Get-InstallAction $found $minimum
@@ -87,6 +88,7 @@ function Ensure-Minimum($name, $id, $minimum, [scriptblock]$probe, $installExtra
         Say "  현재: $found / 최소 기준: $minimum / 작업: $action"
         $extra = @()
         if ($action -eq 'install') { $extra = $installExtra }
+        if ($exact) { $extra = @($extra) + @('--version', $exact) }
         Install-Winget $id $action $extra
         $after = & $probe
         if ((Get-InstallAction $after $minimum) -ne 'keep') {
@@ -149,13 +151,14 @@ return $v
 } @('--scope', 'machine')
 
 # 3. Node.js (+ supabase CLI: 없어도 시작.bat이 npx로 대신 받는다)
-#    장기 지원판(LTS) 줄을 깐다. OpenJS.NodeJS는 최신판(Current) 줄이다(2026-11-06 winget: Current 26.12.1 · LTS 26.13.0)
+#    없거나 낮으면 정확히 NODE_MIN 판을 깐다(학교 설치 목록). 그 판은 주 판 번호 패키지(OpenJS.NodeJS.24)에만 있다 —
+#    OpenJS.NodeJS.LTS 는 지금의 LTS 줄(2026-12-18 winget: 26.x만)이라 24.22.1이 없다
 Say "`n[3/4] Node.js"
-Ensure-Minimum 'Node.js' 'OpenJS.NodeJS.LTS' $Versions.NODE_MIN {
+Ensure-Minimum 'Node.js' "OpenJS.NodeJS.$(($Versions.NODE_MIN -split '\.')[0])" $Versions.NODE_MIN {
 $v = Version-Of 'node' @('--version')
 if (-not $v) { $v = Installed-App 'Node.js*' }
 return $v
-}
+} @() $Versions.NODE_MIN
 # Supabase uses the supported npx distribution, not npm global install.
 try {
     $supabaseVersion = Version-Of 'npx.cmd' @('-y', "supabase@$($Versions.SUPABASE_CLI)", '--version')

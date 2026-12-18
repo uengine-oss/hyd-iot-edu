@@ -20,18 +20,19 @@ function Get-PythonVersion {
 function Ensure-Python {
     try {
         $found = Get-PythonVersion
-        # 기준(PYTHON_MIN) 이상이면 학교 PC의 Python을 그대로 쓰고(사용자 2026-10-29), 없거나 낮을 때만 PYTHON_NEW 판을 옆에 설치한다
-        if ((Get-InstallAction $found $Versions.PYTHON_MIN) -eq 'keep') {
-            Record 'Python' '있음' "$found — 기준 $($Versions.PYTHON_MIN) 이상, 유지"; return
+        # 학교 설치 목록의 판(PYTHON_NEW) 이상이면 그대로 두고(높아도 — 사용자 2026-12-18 「높으면 그냥 두는거임」), 없거나 낮으면
+        # 그때의 최신 3.14.x 가 아니라 정확히 그 판을 옆에 설치한다(「파이썬버전이 매우중요」 — 3.13 이상이면 두던 2026-10-29 결정을 바꿈)
+        if ((Get-InstallAction $found $Versions.PYTHON_NEW) -eq 'keep') {
+            Record 'Python' '있음' "$found — 기준 $($Versions.PYTHON_NEW) 이상, 유지"; return
         }
         $line = ($Versions.PYTHON_NEW -split '\.')[0..1] -join '.'
         # Older major/minor Python is a different winget package; install side by side.
         $target = Installed-App "Python $line*"
         $action = Get-InstallAction $target $Versions.PYTHON_NEW
         if ($action -eq 'keep') { throw "Python $line 설치 기록은 있으나 실행할 수 없습니다. 기존 설치 복구가 필요합니다." }
-        Install-Winget "Python.Python.$line" $action @('--scope', 'machine')
+        Install-Winget "Python.Python.$line" $action @('--scope', 'machine', '--version', $Versions.PYTHON_NEW)
         $after = Get-PythonVersion
-        if ((Get-InstallAction $after $Versions.PYTHON_MIN) -ne 'keep') { throw "Python 설치 후 기준 미충족: $after" }
+        if ((Get-InstallAction $after $Versions.PYTHON_NEW) -ne 'keep') { throw "Python 설치 후 기준 $($Versions.PYTHON_NEW) 미충족: $after" }
         Record 'Python' '설치/업데이트함' "$after — 기존 Python/Anaconda는 삭제하지 않음"
     } catch { Record 'Python' '실패' $_.Exception.Message }
 }

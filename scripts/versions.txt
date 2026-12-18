@@ -1,5 +1,6 @@
 # 설치 · 시작이 쓰는 프로그램 기준 판 — 이 파일 하나가 기준이다(Windows 설치 · Mac 설치 · 시작 · 끄기가 여기서 읽는다).
 # *_MIN: 이 판과 같거나 높으면 그대로 두고, 없거나 낮으면 설치 · 업데이트한다. PYTHON_NEW: Python 이 없거나 낮을 때 새로 넣는 판.
+# Windows 설치는 Python · Node.js 를 그때의 최신이 아니라 정확히 PYTHON_NEW · NODE_MIN 판으로 넣고, Python 은 PYTHON_NEW 보다 낮으면 넣는다(학교 설치 목록).
 # 셸은 이 파일을 그대로 불러 쓰고(. scripts/versions.txt), PowerShell 은 「이름=값」 줄만 읽는다 — 이 모양 그대로 고친다.
 DOCKER_DESKTOP_MIN=4.87.0
 VSCODE_MIN=1.132.0

@@ -30,8 +30,8 @@ Windows에서는 Git Bash와 Docker Desktop의 WSL 2 기반 Linux 컨테이너�
 
 | 프로그램 | 프로젝트 준비 기준 | 공식 다운로드·문서 | 설치 확인 |
 |---|---|---|---|
-| Python | 3.13 이상(없으면 3.14.7 설치) | [Windows x64 EXE](https://www.python.org/ftp/python/3.14.7/python-3.14.7-amd64.exe) · [macOS Universal2 PKG](https://www.python.org/ftp/python/3.14.7/python-3.14.7-macos11.pkg) · [릴리스 정보](https://www.python.org/downloads/release/python-3147/) | `python --version` / macOS `python3 --version` |
-| Node.js | 24.22.1 이상(자동 설치 파일은 그때의 LTS 최신판을 설치한다) | [Windows x64 MSI](https://nodejs.org/dist/v24.22.1/node-v24.22.1-x64.msi) · [macOS PKG](https://nodejs.org/dist/v24.22.1/node-v24.22.1.pkg) · [다른 CPU·버전](https://nodejs.org/en/download) | `node --version`, `npm --version` |
+| Python | 3.14.7 이상(Windows 설치 파일은 없거나 낮으면 3.14.7을 설치한다. Mac은 3.13 이상이면 그대로 쓴다) | [Windows x64 EXE](https://www.python.org/ftp/python/3.14.7/python-3.14.7-amd64.exe) · [macOS Universal2 PKG](https://www.python.org/ftp/python/3.14.7/python-3.14.7-macos11.pkg) · [릴리스 정보](https://www.python.org/downloads/release/python-3147/) | `python --version` / macOS `python3 --version` |
+| Node.js | 24.22.1 이상(Windows 설치 파일은 없거나 낮으면 24.22.1을 설치한다) | [Windows x64 MSI](https://nodejs.org/dist/v24.22.1/node-v24.22.1-x64.msi) · [macOS PKG](https://nodejs.org/dist/v24.22.1/node-v24.22.1.pkg) · [다른 CPU·버전](https://nodejs.org/en/download) | `node --version`, `npm --version` |
 | Git | 2.54.0 이상 | [Windows](https://git-scm.com/install/windows) · [macOS](https://git-scm.com/install/mac) | `git --version` |
 | VS Code | 1.132.0(2026년 8월 판) 이상. 프로젝트 편집용 | [Windows](https://code.visualstudio.com/download) · [macOS Universal ZIP](https://update.code.visualstudio.com/latest/darwin-universal/stable) · [Mac 설치](https://code.visualstudio.com/docs/setup/mac) | 정보(About) 또는 `code --version` |
 | WSL | 2.7.12.0 이상, WSL 2 실행 환경(Windows) | [설치](https://learn.microsoft.com/ko-kr/windows/wsl/install) · [명령](https://learn.microsoft.com/ko-kr/windows/wsl/basic-commands) | `wsl --version`, `wsl --status` |
@@ -39,7 +39,7 @@ Windows에서는 Git Bash와 Docker Desktop의 WSL 2 기반 Linux 컨테이너�
 
 메모리: 시스템 전체가 켜진 채 Docker가 쓰는 메모리는 약 3.4 GB다(2026-11-23 이 저장소의 서비스와 업무 DB를 모두 켜고 잰 값). Docker Desktop에 4 GB 이상이 잡혀 있어야 하고, Windows의 WSL 2는 기본으로 PC 메모리의 절반까지 쓰므로 PC 메모리는 8 GB 이상이 필요하다. Docker에 잡힌 메모리는 `docker info`의 `Total Memory`로 본다.
 
-여섯 프로그램 모두 기준 이상이면 그대로 쓰고, 없거나 낮으면 설치·업데이트 후 재확인한다. 표시한 버전은 프로젝트 준비 기준이며 제품 자체의 최소 시스템 요구 사항과는 다르다. 기준 이상 모든 판의 호환성을 보장하는 목록은 아니다. 설치 파일(`설치.bat` · `설치.command`)과 시작 파일이 쓰는 기준 판은 `scripts/versions.txt` 한 곳에 있다.
+여섯 프로그램 모두 기준 이상이면 그대로 쓰고, 없거나 낮으면 설치·업데이트 후 재확인한다. Windows 설치 파일은 Python·Node.js를 그때의 최신 판이 아니라 표의 판(3.14.7·24.22.1)으로 설치한다. 표시한 버전은 프로젝트 준비 기준이며 제품 자체의 최소 시스템 요구 사항과는 다르다. 기준 이상 모든 판의 호환성을 보장하는 목록은 아니다. 설치 파일(`설치.bat` · `설치.command`)과 시작 파일이 쓰는 기준 판은 `scripts/versions.txt` 한 곳에 있다.
 
 **XG5000 4.73**은 winget에 없어 `설치.bat`이 건드리지 않으므로 직접 설치한다: [한국어판 약 394 MB](https://sftpssqblobcdn.blob.core.windows.net/prod/largefile/document/16849776042931/XG5000_V4.73_20230522_Kr.exe) · [영어판](https://sftpssqblobcdn.blob.core.windows.net/prod/largefile/document/16849776042930/XG5000_V4.73_20230522_En.exe). LS ELECTRIC 자료 페이지(<https://ssq.ls-electric.com/kr/ko/product/document/2201>)의 판 목록에서 4.73을 고른 파일이다.
 
@@ -125,7 +125,7 @@ Windows에서는 설치·업데이트가 필요한 항목에 `winget`을 사용�
 1. 실습 폴더(또는 Git이 없을 때 위 ZIP을 Finder에서 푼 폴더)에 `setup` 폴더(`설치.command` · `시작.command` · `점검.command` · `끄기.command`)와 `scripts` 폴더가 함께 있는지 확인한다.
 2. **`setup` 폴더의 `설치.command`를 더블클릭**한다. [Homebrew](https://brew.sh/)가 없으면 공식 설치 스크립트로 먼저 준비한다. 터미널의 설치 내용·Enter·관리자 암호 요청을 확인한다. 암호 입력 중 글자가 보이지 않는 것은 정상이다. 전체 파일을 `sudo`로 실행하지 않는다.
 3. Docker Desktop·VS Code·Node.js·Git·Python의 `[유지]`·`[완료]`·`[실패]` 결과를 확인한다. 기준 미달인 항목만 [Homebrew 설치·업데이트](https://docs.brew.sh/Manpage)를 수행한다. 의존 패키지도 함께 설치될 수 있다. Docker·VS Code는 업데이트 전에 작업을 저장하고 종료한다. `/Applications`와 `~/Applications`의 앱을 확인하며 두 곳에 중복된 앱은 자동 교체하지 않는다.
-4. **Python도 설치 파일이 준비한다.** 3.13 이상이 있으면 유지하며(Windows와 같은 기준) 기존 Python·Anaconda는 삭제하지 않는다. Mac에는 WSL·Git Bash가 필요 없다.
+4. **Python도 설치 파일이 준비한다.** 3.13 이상이 있으면 유지하며(Windows 설치 파일은 3.14.7 미만이면 3.14.7을 옆에 설치한다) 기존 Python·Anaconda는 삭제하지 않는다. Mac에는 WSL·Git Bash가 필요 없다.
 5. Docker Desktop을 열어 초기 설정과 약관 동의를 완료하고 **Engine running**을 확인한다. 현재 macOS가 [Docker Desktop 지원 조건](https://docs.docker.com/desktop/setup/install/mac-install/)과 Homebrew 지원 조건을 만족해야 한다.
 
 ZIP 다운로드 후 실행 권한 오류가 나면 터미널에서 `cd ` 뒤에 압축을 푼 폴더를 끌어다 놓고 Enter를 누른 다음 아래를 한 번 실행한다. 이후 더블클릭할 수 있다.
