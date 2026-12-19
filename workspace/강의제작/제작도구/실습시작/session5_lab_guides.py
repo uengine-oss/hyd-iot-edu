@@ -31,7 +31,6 @@ ADD = '실전반 덧붙임'          # 흐름에서 추가 단계 절의 머리 
 NAMES = {'cause': ('5-3', '원인을 좁히는 에이전트', 'cause-agent-lab'), 'handover': ('5-6', '할 일까지 추천하기', 'handover-agent-lab')}
 CAUSES = 'MATCH (f:FailureMode)<-[a:CAUSES]-(c:Cause)-[b:EVIDENCED_BY]->(e:Evidence) RETURN f, a, c, b, e'
 RUN, AT = 'python run.py', '2026-11-05T14:00:00+09:00'
-COPY_ENV = 'Copy-Item .env.example .env'
 VALUE_TOOL = 'compare_evidence'      # 녹화 · 강사 판의 값 도구 이름 — 학생 도구 이름이 다르면 그 이름으로 친다(확인 글)
 END = '결과 화면: output/result.html\n실행 기록: output/trace/'
 AGAIN = '결과 화면: output/result.html — 열린 화면에서 F5로 새로 고침합니다.\n실행 기록: output/trace/'
@@ -201,13 +200,13 @@ def cause_steps(folder):
           group='준비', care=TRUST,
           tip='`AGENTS.md`에는 「다 해 줘」처럼 정할 것을 통째로 넘기면 결과 대신 되묻게 하는 줄이 있습니다. 단계마다 내가 정하며 연습하라고 둔 장치라, 내 프로젝트에는 없어도 됩니다.'),
         S('키 넣고 지식 그래프 올리기', [
-            '에이전트의 머리인 LLM을 부르려면 키가 있어야 합니다. `.env.example`을 복사해 `.env`를 만들고, 표의 세 가지 가운데 내 경우에 맞는 길로 키를 넣어 **Ctrl+S**로 저장합니다.',
+            '에이전트의 머리인 LLM을 부르려면 키가 있어야 합니다. 탐색기에서 `.env.example`을 복사해 같은 자리에 붙여 넣고 이름을 `.env`로 바꿉니다. 그 파일을 열어 표의 세 가지 가운데 내 경우에 맞는 길로 키를 넣고 **Ctrl+S**로 저장합니다.',
             '그다음 Docker Desktop을 켜고 지식 그래프를 그래프 DB에 올립니다. 처음에는 이 폴더에서 쓸 그래프 DB를 새로 띄우느라 시간이 좀 걸립니다(터미널에는 그래프 DB가 「랩 DB」라고 나옵니다). '
             '기다리는 동안 경보 파일 `data/alarms.csv`를 열어 봅니다. 1호기 쿨러 경보 세 건은 경보 글이 똑같습니다.',
             '다 올라가면 터미널에 나온 Neo4j Browser 주소를 열고, 비밀번호는 비운 채 연결해 이 쿼리로 원인과 증거를 봅니다.',
             f'`{CAUSES}`'],
-          f'{TERMINAL} `.env`를 만들어 키를 넣고, 그래프를 올리세요.',
-          side=[key_table(name + '-completed.zip')], run=[(COPY_ENV, ''), shown('cause', 'load')], care=KEY_CARE, tip=LOADED_TIP),
+          f'탐색기에서 `.env`를 만들어 키를 넣고, {TERMINAL} 그래프를 올리세요.',
+          side=[key_table(name + '-completed.zip')], run=[shown('cause', 'load')], care=KEY_CARE, tip=LOADED_TIP),
         S('코드가 할 일과 에이전트가 판단할 일 나누기', [
             '먼저 무엇을 만들려는지와 자료를 아직 잘 모른다는 것을 적고, 안쪽 폴더까지 열어 파일마다 무엇이 들었는지 예를 붙여 알려 달라고 합니다. 몇 줄인지는 파이썬으로 세어 달라고 합니다.',
             '이어서 일을 두 가지로 나눕니다. 같은 값이면 늘 같은 답이 나와야 하는 결정론적인 일(냉각 효율 평균이 70 %보다 낮은가)은 코드로, 앞 결과를 보고 다음에 읽을 것을 '
@@ -350,11 +349,11 @@ def handover_steps(folder):
                         ('`output`', '실행하면 생기는 결과 화면과 실행 기록'), EXTRA_ROW)],
           group='준비', care=TRUST),
         S('키 넣고 그래프 올리고 새 경보 보기', [
-            '5-3에서 한 그대로 `.env`를 만들어 내 경우에 맞는 길(표)로 키를 넣고, Docker Desktop을 켠 뒤 지식 그래프를 그래프 DB에 올립니다.',
+            '5-3에서 한 그대로 탐색기에서 `.env.example`을 복사해 `.env`를 만들고, 내 경우에 맞는 길(표)로 키를 넣습니다. 그다음 Docker Desktop을 켠 뒤 지식 그래프를 그래프 DB에 올립니다.',
             '경보 파일 `data/alarms.csv`에는 두 건이 더 들어왔습니다. 경보 4는 이번 실습에서 오늘 밤에 뜬 경보이고, 경보 5는 센서 쪽 연결이 끊긴 뒤에 떠서 그 시각 냉각 효율 값에 '
             '품질 나쁨 표시가 붙어 있습니다. 앞으로 오늘 밤 경보, 값을 믿을 수 없는 경보라고 부릅니다.'],
-          f'{TERMINAL} `.env`를 만들어 키를 넣고, 그래프를 올리세요.',
-          side=[key_table(name + '-completed.zip')], run=[(COPY_ENV, ''), shown('handover', 'load')], care=KEY_CARE, tip=LOADED_TIP),
+          f'탐색기에서 `.env`를 만들어 키를 넣고, {TERMINAL} 그래프를 올리세요.',
+          side=[key_table(name + '-completed.zip')], run=[shown('handover', 'load')], care=KEY_CARE, tip=LOADED_TIP),
         S('물음마다 어디서 읽을지 정하기', [
             '아침 담당 메모 `data/notes/morning_memo.md`에는 밤사이 경보를 넘겨받으면 늘 보는 여섯 가지가 있습니다. 이번 결과는 이 여섯 가지를 따라가니, '
             '여섯 가지마다 답이 새 자료의 어디에 있는지와 자료로 정할 수 없는 것은 누가 정할지를 Codex에게 먼저 묻습니다.',
@@ -454,7 +453,7 @@ def handover_extra(folder):
         S('정비할 틈을 찾고 보전팀장 몫을 따로 내게 하기', [
             '납기 도구가 남은 오더 사이에 정비 표준 작업 표의 시간만큼 설비를 세울 틈도 돌려주게 넓히고, 결과에 보전팀장 몫을 따로 내게 합니다. '
             '정비 요청을 실제로 거는 도구는 만들지 않습니다 — 걸리는 순간 정비팀의 사람 · 부품 · 일정이 움직여 되돌릴 수 없기 때문입니다.',
-            '오늘 밤 경보를 다시 돌려 봅니다. 지시를 고쳤으니 다섯 건을 다 돌려 나머지가 그대로인지도 봅니다.'],
+            '오늘 밤 경보를 다시 돌려 봅니다.'],
           'Codex에게 두 번에 나눠 부탁한 뒤, 오늘 밤 경보를 다시 돌리세요.',
           run=[shown('handover', 'alarm4')], asks=asks('handover', ADD, 2, 3), ai=2,
           tip=['오늘 밤 경보에 보전팀장이 받을 것이 한 줄 더 생기고 근본 조치 · 작업 단계 · 정지 시간 · 틈과 남는 여유가 답안지와 같은 뜻이며, 아침 담당 쪽은 그대로면 됩니다.',

@@ -127,7 +127,7 @@ def check_page(c, course, key, page_html, steps, start):
     pool = [t for k, v in flow.items() if (k == G.ADD) == (start > 1) for t in v]
     c(f'{label} 가이드 — 정답 보기의 글이 흐름 정본의 그 절 부탁 글과 차례까지 같다({len(pool)}개)', texts == pool, (len(texts), len(pool)))
     cmds = [x for no in sorted(commands_by_step(page_html)) for x in commands_by_step(page_html)[no]]
-    known = set(G.COMMANDS.values()) | {G.COPY_ENV}
+    known = set(G.COMMANDS.values())
     c(f'{label} 가이드 — 명령 창의 명령이 가이드 명령표 안의 것', cmds and set(cmds) <= known, sorted(set(cmds) - known))
 
 
