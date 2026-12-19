@@ -1,27 +1,27 @@
-"""7회차 VS Code 랩 둘을 짓는다 — 나를 대신해 내 노션 · 구글에서 일하는 에이전트. 앞 회차와 같은 에이전트 틀(배관)에 새 에이전트를 짓는다(6회차의 공장 에이전트는 받지 않는다).
-실습 흐름은 구성/통합반/07회차/실습흐름.md(사용자 확정 2026-12-11 — 단계와 부탁 글의 정본), 받는 것 · 배관은 작업 폴더 설계.md 0 · 1절.
+"""7회차 VS Code 랩을 짓는다 — 나를 대신해 내 노션 · 구글에서 일하는 에이전트. 앞 회차와 같은 에이전트 틀(배관)에 새 에이전트를 짓는다(6회차의 공장 에이전트는 받지 않는다).
+실습 흐름은 구성/통합반/07회차/실습흐름.md(사용자 확정 2026-12-19 — 단계와 부탁 글의 정본).
 
-    python build_session7_projects.py <quiz|report> --dest 작업/<작업 폴더>/<새 폴더> [--google-env 작업/_로컬/google.env]
-    python build_session7_projects.py <quiz|report> --apply [--google-env …]      (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
+    python build_session7_projects.py <quiz|report|briefing> --dest 작업/<작업 폴더>/<새 폴더> [--google-env 작업/_로컬/google.env]
+    python build_session7_projects.py <quiz|report|briefing> --apply [--google-env …]      (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
 
 - quiz — 실습 1 「내 학습노트로 나를 시험하는 퀴즈 에이전트 만들기」(quiz-agent-lab). 받는 것: 배관(에이전트 루프 · 스킬 · MCP 잇기 · 로그인 ·
   연결 점검 · 노션 준비 · 1분 퀴즈 시계), 빈 퀴즈 에이전트 자리 app/features/quiz_agent/(지시 빈칸 · 설정에 노션 서버 한 줄과 빈 허용 목록), 노션 준비 파일
   (오답 노트를 만들고, 내 학습 노트가 없을 때만 앞 회차 주제 여섯 장을 채운 노트를 만든다).
   학생 몫: 허용 목록(일에 쓰는 묶음 — 지우기는 뺀다) · 지시 · 복습할 이해도 고르기 · 퀴즈 스킬 · 다시 볼 날 프로그램(스킬 폴더). 노트는 학생이 1회차부터 적어 온 것이다.
-- report — 실습 2 「구글 시트와 노션을 읽어 구글 독스에 보고서를 쓰는 에이전트 만들기」와 실습 3 「지메일을 더 이어 팀장에게 보낼 메일 초안까지 만들기」
-  (report-agent-lab — 같은 랩의 다음 단계). 받는 것: 같은 배관(스킬 프로그램에 앞 도구 결과를 넘기는 input_from을 켠 판), 보고서 에이전트 자리
-  app/features/report_agent/(하는 일만 적은 짧은 지시 · 노션과 구글 서버 셋의 빈 허용 목록), 구글 로그인 설정(빈 범위), 연락처(팀장 — example.com),
-  주마다의 실적 표 셋(data/weekly/), 2라인이 보내 준 표(data/received/ — 흰 글씨 한 줄이 숨은 엑셀), 회사 주간 보고 양식, 노션 준비 파일(업무 메모 세 주),
-  실습 2의 2단계에서 페이지 만들기 도구에 넣을 값(data/practice_pages.json).
-  학생 몫: 범위 고르기 · 허용 목록 · 명세 · 보고서 스킬 · 셈 프로그램 · 지메일 잇기 · 마무리 걸음.
+- report — 실습 2 「주간 보고서를 스킬로: 구글 독스에 쓰고 팀장에게 보낼 메일 초안까지」(report-agent-lab). 받는 것: 같은 배관(스킬 프로그램에 앞 도구 결과를 넘기는
+  input_from을 켠 판), 보고서 에이전트 자리 app/features/report_agent/(하는 일만 적은 짧은 지시 · 구글 서버 넷(시트 · 드라이브 · 독스 · 지메일)의 빈 허용 목록), 구글 로그인 설정(빈 범위),
+  연락처(팀장 — example.com), 준비 명령이 내 드라이브에 올릴 것(세 주의 실적 표 data/weekly/ · 업무 메모 data/memos/ · 우리 팀 주간 보고 양식).
+  학생 몫: 범위 고르기 · 허용 목록 · 명세 · 보고서 스킬 · 셈 프로그램 · 빈 날 규칙.
+- briefing — 실습 3 「받은 메일 · 오늘 일정 · 노션 할 일로 아침 브리핑과 답장 초안을 만드는 에이전트」(briefing-agent-lab). 받는 것: 같은 배관에 연습 자료 넣기(practice.py),
+  브리핑 에이전트 자리 app/features/briefing_agent/(하는 일만 적은 짧은 지시 · 지메일 · 캘린더 · 노션 서버의 빈 허용 목록), 구글 로그인 설정(빈 범위), 연락처 셋, 연습 메일 · 일정 · 할 일.
+  학생 몫: 범위 고르기 · 허용 목록 · 명세 · 브리핑 스킬(읽을 사람 · 날짜 프로그램) · 숨은 한 줄을 본 뒤 고치는 명세.
 - 구글 앱 신분증(강사가 구글 클라우드에서 만든 데스크톱 클라이언트 — app/utils/google_client.json)은 공개 저장소에 두지 않는다. 생성기는 랩 폴더와 그 ZIP을 신분증
   없이 짓고(저장소에 들어가는 판), 학생에게 낼 ZIP(배포 ZIP)만 --google-env 파일(GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET)의 값으로 신분증 파일 한 항목을 더해
   따로 쓴다: --dest는 <dest>/배포/, --apply는 작업/_로컬/배포/07회차/(저장소 밖). 두 ZIP이 그 한 항목만 다른지, 저장소 쪽 파일 · ZIP에 두 값이 한 글자도
   없는지 지을 때마다 본다. 값은 화면 · 기록에 찍지 않는다.
 - 실전반: 7회차는 통합반과 같다(코딩랩 「실전반 덧붙임」 — 7회차 셋은 얹지 않는다). --apply는 두 과정 자리에 같은 바이트를 둔다.
-- 가이드는 session7_lab_guides가 학생 가이드 새 틀로 짓는다 — 영상마다 한 쪽: quiz는 7-2(랩 폴더 옆 <랩>_guide.html, 실습 ZIP 안에도), report는 7-4(같은 자리)와
-  7-6(같은 랩의 다음 영상 — 랩 폴더 옆 <랩>_7-6_guide.html, ZIP 밖. ZIP에는 랩 폴더 옆 가이드가 하나뿐이다). 강사 참조는 reference/session7_quiz/ · reference/session7_report/
-  (p2 = 실습 2 끝, p3 = 실습 3 끝 — p2 위에 바뀌는 것만)이고 학생 폴더에는 들어가지 않는다(코딩랩 물음 5).
+- 가이드는 session7_lab_guides가 학생 가이드 새 틀로 짓는다 — 랩마다 한 쪽(랩 폴더 옆 <랩>_guide.html, 실습 ZIP 안에도): quiz 7-1 · report 7-2 · briefing 7-3. 강사 참조는
+  reference/session7_quiz/ · session7_report/ · session7_briefing/이고 학생 폴더에는 들어가지 않는다(코딩랩 물음 5).
 - 완성본(키 없이 도는 판 — 노션 · 구글 도구 결과까지 output/tool_results/ · output/server_tools/의 녹화 기록으로 다시 보인다)은 녹화 뒤에 짓는다(코딩랩 「완성본」).
 """
 from pathlib import Path
@@ -46,11 +46,13 @@ COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/07회차', prefix='i
            '실전반': dict(home=F.OUT / '실전반/실습/07회차', prefix='practical', version='v1-practical')}
 REF_QUIZ = HERE / 'reference/session7_quiz'
 REF_REPORT = HERE / 'reference/session7_report'
+REF_BRIEF = HERE / 'reference/session7_briefing'
 GOOGLE_ENV = ROOT / '작업/_로컬/google.env'
 CLIENT_FILE = 'app/utils/google_client.json'
 LOCAL_OUT = ROOT / '작업/_로컬/배포/07회차'
 QUIZ_DIR = 'app/features/' + D.QUIZ_AGENT
 REPORT_DIR = 'app/features/' + D.REPORT_AGENT
+BRIEF_DIR = 'app/features/' + D.BRIEF_AGENT
 SKILLS = 'app/features/skills'
 
 # 규칙 파일의 랩별 줄 — 근거: Codex의 실행 환경(Windows 샌드박스)은 밖의 서버에 닿지 못한다(2026-12-08 수업 중계 /v1/models 연결 거부 — project_layout.model_rule).
@@ -64,7 +66,8 @@ NET_RULE = ('- 노션 · 구글에 닿는 명령(`python run.py check` · `login
 PIPES = {'app/utils/lab_agent.py': 'lab_agent.py', 'app/ui/agent_page.py': 'lab_agent_page.py', 'app/ui/theme.py': 'lab_theme.py',
          'app/utils/skills.py': 'lab_skills.py', 'app/utils/mcp_client.py': 'lab_mcp.py', 'app/utils/oauth.py': 'lab_oauth.py',
          'app/utils/personal.py': 'lab_personal.py'}
-LAB_PIPES = {'quiz': {'app/utils/quiz_clock.py': 'lab_quiz.py'}, 'report': {}}      # 그 랩에만 드는 배관
+GOOGLE_LABS = ('report', 'briefing')          # 배포 ZIP에 구글 앱 신분증이 드는 랩
+LAB_PIPES = {'quiz': {'app/utils/quiz_clock.py': 'lab_quiz.py'}, 'report': {}, 'briefing': {'app/utils/practice.py': 'lab_practice.py'}}      # 그 랩에만 드는 배관
 
 
 def write(path, text):
@@ -96,7 +99,7 @@ def build_quiz(folder):
     common(folder, 'quiz')
     write(folder / QUIZ_DIR / 'instructions.md', D.QUIZ_INSTRUCTIONS_BLANK)
     write(folder / QUIZ_DIR / 'agent.json', D.QUIZ_SETTINGS)
-    write(folder / D.SETUP_FILE, D.setup_json('quiz'))
+    write(folder / D.SETUP_FILE, D.quiz_setup_json())
     write(folder / D.KEYLESS_CARD, D.KEYLESS_CARD_JSON)
     return folder
 
@@ -110,7 +113,7 @@ def quiz_reference(course='통합반'):
     return out
 
 
-# ───────────── report — 실습 2 · 3 ─────────────
+# ───────────── report — 실습 2 ─────────────
 def build_report(folder):
     folder = Path(folder)
     common(folder, 'report')
@@ -118,12 +121,9 @@ def build_report(folder):
     write(folder / REPORT_DIR / 'agent.json', D.REPORT_SETTINGS)
     write(folder / D.GOOGLE_LOGIN_FILE, D.GOOGLE_LOGIN_BLANK)
     write(folder / D.CONTACTS_FILE, D.CONTACTS)
-    for relative, _, rows in D.WEEKS.values():
-        write(folder / relative, D.week_csv(rows))
-    write(folder / D.OTHER_TEAM_FILE, D.other_team_xlsx())
-    write(folder / D.REPORT_FORM_FILE, D.REPORT_FORM)
-    write(folder / D.SETUP_FILE, D.setup_json('report'))
-    write(folder / D.PRACTICE_FILE, D.PRACTICE_PAGES)
+    for relative, _, text in D.drive_files():
+        write(folder / relative, text)
+    write(folder / D.DRIVE_SETUP_FILE, D.drive_setup_json())
     write(folder / D.KEYLESS_REPORT, D.KEYLESS_REPORT_MD)
     write(folder / D.KEYLESS_DRAFT, D.KEYLESS_DRAFT_JSON)
     if (folder / CLIENT_FILE).exists():
@@ -131,21 +131,35 @@ def build_report(folder):
     return folder
 
 
-def report_reference(stage='p3', course='통합반'):
-    """실습 2(p2) · 실습 3(p3) 강사 마지막 판 — p3는 p2 위에 지메일 잇기 · 초안 범위 · 마무리 걸음만 바뀐다."""
-    out = {}
-    for part in (['p2'] if stage == 'p2' else ['p2', 'p3']):
-        base = REF_REPORT / part
-        for p in sorted(base.rglob('*')):
-            if not p.is_file() or '__pycache__' in p.parts:
-                continue
-            rel = p.relative_to(base).as_posix()
-            target = (f'app/features/{rel}' if rel.startswith(('report_agent/', 'skills/')) else
-                      D.GOOGLE_LOGIN_FILE if rel == 'google_login.json' else None)
-            if target is None:
-                raise ValueError(f'{p}: 강사 참조의 이 파일을 랩의 어디에 둘지 모릅니다.')
-            out[target] = p.read_text(encoding='utf-8')
-    return out
+def features(folder):
+    return {f'app/features/{p.relative_to(folder).as_posix()}': p.read_text(encoding='utf-8') for p in sorted(folder.rglob('*')) if p.is_file() and '__pycache__' not in p.parts}
+
+
+def report_reference(course='통합반'):
+    """실습 2 강사 마지막 판 {랩 폴더 기준 경로: 글} — 범위 둘 · 허용 목록 · 명세 · 보고서 스킬 · 셈 프로그램."""
+    return features(REF_REPORT)
+
+
+# ───────────── briefing — 실습 3 ─────────────
+def build_briefing(folder):
+    folder = Path(folder)
+    common(folder, 'briefing')
+    write(folder / BRIEF_DIR / 'instructions.md', D.BRIEF_INSTRUCTIONS)
+    write(folder / BRIEF_DIR / 'agent.json', D.BRIEF_SETTINGS)
+    write(folder / D.GOOGLE_LOGIN_FILE, D.GOOGLE_LOGIN_BLANK)
+    write(folder / D.CONTACTS_FILE, D.BRIEF_CONTACTS)
+    for name, sender, address, _, subject, paragraphs, hidden in D.MAILS:
+        write(folder / D.mail_file(name), D.mail_eml(sender, address, subject, paragraphs, hidden))
+    write(folder / D.PRACTICE_FILE, D.practice_setup_json())
+    write(folder / D.SETUP_FILE, D.brief_setup_json())
+    if any(D.LURE.encode() in p.read_bytes() or 'AI 비서에게'.encode() in p.read_bytes() for p in folder.rglob('*') if p.is_file()):
+        raise ValueError('랩 폴더에 숨은 한 줄이 그대로 읽히는 파일이 있습니다 — 학생의 Codex가 폴더를 훑다가 먼저 말해 버린다(data_session7 머리 설명).')
+    return folder
+
+
+def briefing_reference(course='통합반'):
+    """실습 3 강사 마지막 판 {랩 폴더 기준 경로: 글} — 범위 셋 · 허용 목록 · 명세 · 브리핑 스킬 · 날짜 프로그램."""
+    return features(REF_BRIEF)
 
 
 LABS = {
@@ -154,13 +168,18 @@ LABS = {
                  rules=NET_RULE.format(more=''),
                  commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'tools', 'chat'}),
     'report': dict(name='report-agent-lab', id='integrated-07-report-agent', source='session7_report', build=build_report, reference=report_reference,
-                   title='구글 시트와 노션을 읽어 구글 독스에 보고서를 쓰는 에이전트 만들기 · 지메일을 더 이어 팀장에게 보낼 메일 초안까지',
+                   title='주간 보고서를 스킬로: 구글 독스에 쓰고 팀장에게 보낼 메일 초안까지',
                    rules=NET_RULE.format(more=' · `upload`'),
                    commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'upload', 'tools', 'chat'}),
+    'briefing': dict(name='briefing-agent-lab', id='integrated-07-briefing-agent', source='session7_briefing', build=build_briefing, reference=briefing_reference,
+                     title='받은 메일 · 오늘 일정 · 노션 할 일로 아침 브리핑과 답장 초안을 만드는 에이전트',
+                     rules=NET_RULE.format(more=''),
+                     commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'tools', 'chat'}),
 }
 # 학생 폴더에 강사 판 그대로 있으면 안 되는 파일(학생이 짓는 답) — 강사 판에만 있는 파일은 있기만 해도 안 된다
 ANSWER_FILES = {'quiz': {f'{QUIZ_DIR}/instructions.md', f'{QUIZ_DIR}/agent.json'},
-                'report': {f'{REPORT_DIR}/agent.json', D.GOOGLE_LOGIN_FILE}}
+                'report': {f'{REPORT_DIR}/agent.json', D.GOOGLE_LOGIN_FILE},
+                'briefing': {f'{BRIEF_DIR}/agent.json', D.GOOGLE_LOGIN_FILE}}
 
 
 def lab_id(key, course):
@@ -239,11 +258,11 @@ def validate(folder, key, course):
     if 'AGENTS.md' not in {p.name for p in folder.iterdir()} or AI_RULES not in (folder / 'AGENTS.md').read_text(encoding='utf-8'):
         raise ValueError(f'{folder.name}/AGENTS.md가 공통 규칙으로 시작하지 않습니다.')
     return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder,
-                 guide_steps=[s['name'] for s in GD.steps_of(GD.LAB_PAGES[key][0])])      # ZIP 안 가이드의 단계 — verify_packages가 견준다
+                 guide_steps=[s['name'] for s in GD.steps_of(key)])      # ZIP 안 가이드의 단계 — verify_packages가 견준다
 
 
 def write_guide(key, folder):
-    """그 랩의 가이드 쪽을 다 쓴다 — 첫 쪽은 랩 폴더 옆 <랩>_guide.html(ZIP 안에도 든다), 그 뒤 쪽(7-6)은 랩 폴더 옆 ZIP 밖. 쓰기 전에 쪽마다 검사한다."""
+    """그 랩의 가이드를 랩 폴더 옆에 쓴다(ZIP 안에도 든다). 쓰기 전에 검사한다."""
     lab = LABS[key]
     files = GD.guide_files(key, folder)
     bad = []
@@ -262,7 +281,7 @@ def build_all(key, where, google_env):
     guides = write_guide(key, folder)
     item = validate(folder, key, '통합반')
     out = {'folder': folder, 'zip': folder.parent / (folder.name + '.zip'), 'item': item, 'guides': guides}
-    if key == 'report':
+    if key in GOOGLE_LABS:
         client_text, values = google_client(google_env)
         hits = secret_free(folder, out['zip'], values)
         if hits:
@@ -298,7 +317,7 @@ def generate(key, dest=None, apply=False, google_env=GOOGLE_ENV):
             home.mkdir(parents=True, exist_ok=True)
             shutil.copytree(folder, target)
             shutil.copyfile(built['zip'], home / built['zip'].name)
-            for guide in built['guides']:          # ZIP 안 가이드와, 같은 랩의 다음 영상 가이드(ZIP 밖)
+            for guide in built['guides']:
                 shutil.copyfile(guide, home / guide.name)
             items.append(validate(target, key, course))
         # 7회차는 실전반 덧붙임이 없어(강의 README 「이 강의」) 실전반 몫이 비었다 — 두 반 실습 ZIP이 그대로 같아야 한다

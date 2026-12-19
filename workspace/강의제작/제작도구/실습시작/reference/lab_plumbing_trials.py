@@ -5,7 +5,7 @@
   8    call의 이름=@파일 — 목록 · 객체 값을 파일에서 읽는다, 없는 파일 · 랩 폴더 밖은 멈춘다(lab_mcp.value_of)
   9    키가 없어도 tools는 로그인 서버에 실제로 이어 도구 목록을 받는다(lab_mcp.start)
   10   자기 도구 파일 없이 확장의 도구만 쓰는 에이전트의 빈 도구 목록 안내 · 경보 파일이 없는 대화 랩(main(alarms=False))의 명령 목록(lab_agent)
-  11   input_from의 도구를 서로 다른 값으로 여러 번 불렀으면 고르지 않고 되묻고, input_match로 가린 부름의 결과를 넘긴다(lab_skills.run_skill_script)
+  11   input_from의 도구를 서로 다른 값으로 여러 번 불렀으면 고르지 않고 되묻고, input_match로 가린 부름의 결과를 넘긴다 — 둘을 적으면 적은 차례의 목록으로(lab_skills.run_skill_script)
   12   call의 @<파일>(이름 없이) — 넣을 값 전체를 파일에서, _ 메모 칸은 넘기지 않고 이름=값이 덮는다 · 목록 칸에 값 하나를 주면 그 하나만 든 목록으로 · 서버 없이 call만 치면 이 설정의 서버 이름을 알림(lab_mcp)
   13   걸음 한도에 닿으면 고칠 자리(설정 파일의 max_turns)를 알림 · 답안지가 없는 대화의 결과 화면 제목은 「결론」(lab_agent · lab_agent_page)
   14   로그인 서버가 범위 모자람(403 insufficient scopes)으로 받지 않으면 영어 그대로가 아니라 「로그인 범위에 이 서버의 범위가 없습니다 — 다시 로그인」(lab_mcp)
@@ -421,15 +421,22 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
              'e = skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet")\n'
              'A.RUNNING = {"steps": [{"tool_runs": [run("Sheet1!line1", [{"qty": 100}]), run("line1", [{"qty": 3}, {"qty": 4}])]}]}\n'
              'f = skills.run_skill_script("sum-sheet", "scripts/total.py", input_from="read_sheet", input_match="line1")\n'
-             'print(json.dumps([a, b, c, d, e, f], ensure_ascii=False))\n')
+             'open("app/features/skills/sum-sheet/scripts/echo.py", "w").write("import sys; print(sys.stdin.read())")\n'
+             'skills.start(None, None)\n'
+             'A.RUNNING = {"steps": [{"tool_runs": [run("line1", [{"qty": 3}]), run("line2", [{"qty": 100}])]}]}\n'
+             'g = skills.run_skill_script("sum-sheet", "scripts/echo.py", input_from="read_sheet", input_match=["line2", "line1"])\n'
+             'h = skills.run_skill_script("sum-sheet", "scripts/echo.py", input_from="read_sheet", input_match=["line1", "line9"])\n'
+             'print(json.dumps([a, b, c, d, e, f, g, h], ensure_ascii=False))\n')
     done = subprocess.run([sys.executable, '-X', 'utf8', '-c', probe], cwd=keyed, capture_output=True)
-    got = json.loads(done.stdout.decode('utf-8') or 'null') or [{}] * 6
+    got = json.loads(done.stdout.decode('utf-8') or 'null') or [{}] * 8
     check('11 같은 도구를 서로 다른 값으로 두 번 불렀으면 — 마지막 것을 고르지 않고 input_match를 쓰라고 되물으며 부른 값 둘을 보임', 'input_match' in str(got[0].get('error'))
           and 'line1' in str(got[0].get('error')) and 'line2' in str(got[0].get('error')), (got, done.stderr.decode('utf-8')[-300:]))
     check('11 input_match로 가리면 그 부름의 결과를 넘김(line1 → 7), 그 값으로 부른 적이 없으면 되물음, 같은 값으로 여러 번이면 마지막 것', got[1].get('stdout') == '7'
           and 'line9' in str(got[2].get('error')) and got[3].get('stdout') == '7', got)
     check('11 오류로 답한 부름은 고를 거리에서 빠지고(그 하나만 남으면 묻지 않음), input_match는 넣은 값과 글자까지 같은 부름만 고름(「line1」은 「Sheet1!line1」이 아님)',
           got[4].get('stdout') == '7' and got[5].get('stdout') == '7', got[4:])
+    check('11 input_match에 둘을 적으면 적은 차례의 목록으로 함께 넘김, 하나라도 부른 적이 없으면 되물음', json.loads(got[6].get('stdout') or 'null') == [{'rows': [{'qty': 100}]}, {'rows': [{'qty': 3}]}]
+          and 'line9' in str(got[7].get('error')), got[6:])
 
     # 13. 걸음 한도에 닿으면 고칠 자리를 알림 · 답안지 없는 대화의 결과 화면 제목
     page = (keyed / 'output/result.html').read_text(encoding='utf-8')

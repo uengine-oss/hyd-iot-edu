@@ -9,11 +9,17 @@
     personal.SETUP = 'data/notion_setup.json'                 노션 준비 파일 — 내 노션에 있어야 할 것과 준비 명령이 만들 것:
         {"찾을 것": ["내가 이미 만든 페이지 · 데이터베이스 이름", …],
          "만들 것": {"페이지": "<내 노션 맨 위에 둘 페이지 이름>", "설명": "<그 페이지 첫 줄>",
-                    "데이터베이스": [{"제목": "…", "칸": "CREATE TABLE (\"칸 이름\" TITLE, …)"}, …],      칸은 노션 데이터베이스 만들기 도구의 꼴(SQL DDL)
+                    "데이터베이스": [{"제목": "…", "칸": "CREATE TABLE (\"칸 이름\" TITLE, …)", "카드": […]}, …],      칸은 노션 데이터베이스 만들기 도구의 꼴(SQL DDL),
+                                  카드(없어도 됨)는 아래 「없으면 만들 것」의 카드와 같은 꼴이고, 칸 값의 {오늘} · {금요일} · {다음 주 월요일}은 준비 명령을 친 날에서 센 날짜로 바뀐다
                     "페이지들": [{"제목": "…", "본문": "…(노션 마크다운)"}, …]},
          "없으면 만들 것": [{"페이지": "<내가 앞 회차에 만든 페이지 이름>", "설명": "<그 페이지 첫 줄>",      (있으면) 그 이름의 페이지가 내 노션에 없을 때만
                           "데이터베이스": {"제목": "…", "칸": "CREATE TABLE (…)"},                  그 페이지 · 그 안의 데이터베이스 하나 · 카드들을 만든다.
                           "카드": [{"칸": {"칸 이름": "값", …}, "본문": "…"}, …]}, …]}                     있으면 한 글자도 손대지 않는다
+    personal.DRIVE_SETUP = 'data/drive_setup.json'            (있으면) 드라이브 준비 파일 — 준비 명령이 내 드라이브에 올릴 것:
+        {"폴더": "<내 드라이브 맨 위에 둘 폴더 이름>", "파일들": [{"파일": "<랩 폴더 안 파일>", "제목": "<드라이브에 둘 제목>"}, …]}
+    personal.SETUP = None                                     노션에 준비할 것이 없는 랩
+    personal.MORE_SETUP = practice.prepare                    (있으면) 준비 명령이 끝에 부를 그 랩의 준비 — again=True면 다시 넣기(python run.py setup again)
+    personal.MORE_CHECKS = practice.check                     (있으면) 연결 점검이 끝에 부를 그 랩의 점검
 
 명령(사람이 자기 터미널에서 친다 — LLM을 부르지 않는다):
     python run.py check                연결 점검 — 파이썬 · LLM 키 · 로그인(서비스마다) · 구글 앱 신분증 · 노션 준비물이 있는지를 있다 · 없다로 띄운다.
@@ -27,6 +33,8 @@
                                        그 안의 것은 그 페이지를 가져와(fetch) 본다. 「없으면 만들 것」은 그 이름의 페이지를 찾기로 먼저 보고(만든 뒤에는 기억), 없을 때만
                                        그 페이지를 맨 위에 만든다(만들다 멈췄으면 다시 쳤을 때 그다음부터). 이름이 다른 내 노트는 찾지 못하니, 그때는 만든 연습용과 내 것 가운데
                                        쓸 것을 고른다.
+                                       드라이브(DRIVE_SETUP)는 그 폴더를 찾거나 만들고, 폴더 안에 없는 제목만 올린다(꼴은 아래 upload와 같다). 이 앱이 만든 파일이라
+                                       「이 앱이 만든 파일만」 범위로 읽힌다. 실습이 끝나면 그 폴더 하나만 지우면 된다.
     python run.py upload <파일> [제목]  내 파일을 드라이브 서버의 파일 만들기 도구(create_file)로 내 드라이브에 올린다 — .csv · .xlsx는 구글 시트로,
                                        .md · .txt는 구글 문서로 바뀐다. 이 앱으로 올린 파일이라 「이 앱이 만든 파일만」 범위(drive.file)로도 읽힌다.
                                        제목을 쓰지 않으면 파일 이름을 제목으로 쓴다. 에이전트 설정의 드라이브 서버(UPLOAD_SERVER)를 쓰고, 허용 목록은 거치지 않는다
@@ -36,6 +44,7 @@
 연락처 · 준비 파일이 JSON이 아니거나 꼴이 틀림 — 무엇이 안 됐고 다음에 무엇을 하는지를 그 파일:줄과 함께 알린다.
 """
 from base64 import b64encode
+from datetime import date, timedelta
 from pathlib import Path
 import json
 import re
@@ -45,6 +54,9 @@ from app.utils import lab_agent as A
 
 UPLOAD_SERVER = 'gdrive'
 SETUP = 'data/notion_setup.json'
+DRIVE_SETUP = None
+MORE_SETUP = MORE_CHECKS = None
+FOLDER_MIME = 'application/vnd.google-apps.folder'
 MEMORY = Path.home() / '.hyd-course' / 'notion_pages.json'     # 준비 명령이 쓰는 맨 위 페이지 {이름: {id, url}} — 머리 설명 setup
 CONTACTS = None
 RECORDED = set()
@@ -53,7 +65,7 @@ KINDS = {'.csv': ('text', 'text/csv', '구글 시트'), '.xlsx': ('base64', 'app
 SHOWN = ('id', 'title', 'name', 'mimeType', 'parentId', 'webViewLink')      # 올린 결과에서 보이는 칸 — 주인 이메일 같은 칸은 화면에 찍지 않는다
 
 
-def _json_file(relative, what):
+def json_file(relative, what):
     p = A.ROOT / relative
     if not p.is_file():
         return None
@@ -75,7 +87,7 @@ def instructions():
     """연락처 — 값이 있는 이름만 「## 연락처」로 지시 뒤에 붙인다. 파일이 없거나 값이 없으면 붙이지 않는다."""
     if not CONTACTS:
         return ''
-    value = _json_file(CONTACTS, '연락처 파일')
+    value = json_file(CONTACTS, '연락처 파일')
     if not value:
         return ''
     rows = [(k, v) for k, v in value.items() if not k.startswith('_')]
@@ -89,7 +101,7 @@ def instructions():
 
 
 # ───────────── 연결 점검 ─────────────
-def _line(found, what, note=''):
+def line(found, what, note=''):
     A.say(f'  {"있다" if found else "없다"}  {what}' + (f' — {note}' if note else ''))
 
 
@@ -99,7 +111,7 @@ def command_check(args):
     from app.utils import mcp_client as M
     A.say('연결 점검 — 있다 · 없다만 봅니다(고치지 않습니다).')
     ok = sys.version_info >= (3, 13)
-    _line(ok, f'파이썬 3.13 이상(지금 {sys.version_info.major}.{sys.version_info.minor})', '' if ok else '파이썬을 새 판으로 설치합니다')
+    line(ok, f'파이썬 3.13 이상(지금 {sys.version_info.major}.{sys.version_info.minor})', '' if ok else '파이썬을 새 판으로 설치합니다')
     servers = M.configured()
     services = list(dict.fromkeys(spec['auth'] for spec in servers.values() if spec.get('auth')))
     try:
@@ -108,34 +120,34 @@ def command_check(args):
         raise A.Stop('로그인 코드 app/utils/oauth.py가 없습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
     env = A.settings_env()
     titles = ' · '.join((oauth.SERVICES.get(s) or {}).get('title', s) for s in services)
-    _line(bool(env['LLM_API_KEY']), 'LLM 키(.env의 LLM_API_KEY — 값은 찍지 않습니다)',
+    line(bool(env['LLM_API_KEY']), 'LLM 키(.env의 LLM_API_KEY — 값은 찍지 않습니다)',
           '' if env['LLM_API_KEY'] else '키가 없으면 LLM이 도는 단계는 따로 받는 완성본 폴더에서 봅니다. '
           + (f'{titles} 로그인과 ' if titles else '') + '도구 직접 부르기는 이 폴더에서 합니다')
     logged = {}
     for service in services:
         conf = oauth.SERVICES.get(service)
         if conf is None:
-            _line(False, f'{service} 로그인', f'{A.FILES["settings"]}의 auth 「{service}」는 로그인할 수 있는 서비스가 아닙니다')
+            line(False, f'{service} 로그인', f'{A.FILES["settings"]}의 auth 「{service}」는 로그인할 수 있는 서비스가 아닙니다')
             continue
         if conf.get('client_file'):
             try:
                 oauth._client_file(conf)
-                _line(True, f'{conf["title"]} 앱 신분증({conf["client_file"]})')
+                line(True, f'{conf["title"]} 앱 신분증({conf["client_file"]})')
             except oauth.LoginError as exc:
-                _line(False, f'{conf["title"]} 앱 신분증({conf["client_file"]})', exc.message)
+                line(False, f'{conf["title"]} 앱 신분증({conf["client_file"]})', exc.message)
         if conf.get('scopes_file'):
             try:
                 chosen = oauth._scopes_of(conf)
-                _line(True, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', ' · '.join(oauth._short_scope(x) for x in chosen))
+                line(True, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', ' · '.join(oauth._short_scope(x) for x in chosen))
             except oauth.LoginError:
-                _line(False, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', f'아직 고르지 않았습니다 — {conf["title"]}에 로그인하기 전에 고릅니다')
+                line(False, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', f'아직 고르지 않았습니다 — {conf["title"]}에 로그인하기 전에 고릅니다')
         try:
             record = oauth._load(service, 'token')
             changed = oauth._scope_change(conf, record) if record else None
         except oauth.LoginError as exc:
             record, changed = None, exc.message
         logged[service] = bool(record) and not changed
-        _line(logged[service], f'{conf["title"]} 로그인', changed or ('' if record else f'python run.py login {service}'))
+        line(logged[service], f'{conf["title"]} 로그인', changed or ('' if record else f'python run.py login {service}'))
     spec = setup_spec() if SETUP else None
     if spec:
         if not logged.get('notion'):
@@ -146,31 +158,50 @@ def command_check(args):
                 server.connect()
                 for title in spec['찾을 것']:
                     hit = find_top(server, title, kinds=('page', 'database'))
-                    _line(bool(hit), f'노션 「{title}」', '' if hit else '내가 앞 회차에 만든 것이라 이름이 같은지 봅니다. 방금 만들었으면 노션 찾기에 '
+                    line(bool(hit), f'노션 「{title}」', '' if hit else '내가 앞 회차에 만든 것이라 이름이 같은지 봅니다. 방금 만들었으면 노션 찾기에 '
                                                                          '걸리기까지 몇 분 걸리니 잠시 뒤 다시 칩니다')
                 for item in spec['없으면 만들 것']:
                     hit = top_page(server, item['페이지'], remember=False)
-                    _line(bool(hit) and not half_made(item['페이지'], hit), f'노션 「{item["페이지"]}」',
+                    line(bool(hit) and not half_made(item['페이지'], hit), f'노션 「{item["페이지"]}」',
                           '' if hit and not half_made(item['페이지'], hit) else '만들다 멈췄습니다 — python run.py setup을 다시 칩니다' if hit
                           else 'python run.py setup이 연습용으로 만들어 줍니다')
                 make = spec['만들 것']
                 parent = top_page(server, make['페이지'], remember=False)
-                _line(bool(parent), f'노션 「{make["페이지"]}」 페이지', '' if parent else 'python run.py setup으로 만듭니다')
+                line(bool(parent), f'노션 「{make["페이지"]}」 페이지', '' if parent else 'python run.py setup으로 만듭니다')
                 inside = children(server, parent['id']) if parent else set()
                 for kind, item in wanted_children(make):
                     found = (kind, item['제목']) in inside
-                    _line(found, f'노션 「{make["페이지"]}」 안의 「{item["제목"]}」', '' if found else 'python run.py setup으로 만듭니다')
+                    line(found, f'노션 「{make["페이지"]}」 안의 「{item["제목"]}」', '' if found else 'python run.py setup으로 만듭니다')
             except (M.McpError, A.Stop) as exc:
                 A.say(f'  —   노션 준비물 — 노션 서버에 닿지 못했습니다({getattr(exc, "message", exc)}). 잠시 뒤 다시 봅니다')
             finally:
                 server.close()
+    if DRIVE_SETUP:
+        want = drive_spec()
+        server = drive_server() if logged.get('google') else None
+        if server is None:
+            A.say('  —   드라이브 준비물 — 구글에 로그인한 뒤 python run.py check로 다시 봅니다')
+    if DRIVE_SETUP and server:
+        try:
+            server.connect()
+            folder = drive_folder(server, want['폴더'])
+            line(bool(folder), f'내 드라이브의 「{want["폴더"]}」 폴더', '' if folder else 'python run.py setup으로 만듭니다')
+            inside = drive_titles(server, folder['id']) if folder else set()
+            for item in want['파일들']:
+                line(item['제목'] in inside, f'「{want["폴더"]}」 안의 「{item["제목"]}」', '' if item['제목'] in inside else 'python run.py setup으로 올립니다')
+        except (M.McpError, A.Stop) as exc:
+            A.say(f'  —   드라이브 준비물 — 드라이브 서버에 닿지 못했습니다({google_reason(getattr(exc, "message", exc))}). 잠시 뒤 다시 봅니다')
+        finally:
+            server.close()
+    if MORE_CHECKS:
+        MORE_CHECKS()
     return 0
 
 
 # ───────────── 노션 준비 ─────────────
 def setup_spec():
     """노션 준비 파일 — 꼴이 틀리면 그 자리를 대며 멈춘다."""
-    value = _json_file(SETUP, '노션 준비 파일')
+    value = json_file(SETUP, '노션 준비 파일')
     if value is None:
         raise A.Stop(f'{SETUP}이 없습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
     make = value.get('만들 것')
@@ -180,10 +211,10 @@ def setup_spec():
         items = make.get(key, []) if isinstance(make, dict) else None
         ok = ok and isinstance(items, list) and all(isinstance(x, dict) and all(isinstance(x.get(k), str) and x[k].strip() for k in need) for x in items)
     spare = value.get('없으면 만들 것', [])
-    ok = ok and isinstance(spare, list) and all(
+    cards_ok = lambda x: isinstance(x.get('카드', []), list) and all(isinstance(c, dict) and isinstance(c.get('칸'), dict) and c['칸'] for c in x.get('카드', []))
+    ok = ok and all(cards_ok(x) for x in make.get('데이터베이스', [])) and isinstance(spare, list) and all(
         isinstance(x, dict) and isinstance(x.get('페이지'), str) and x['페이지'].strip() and isinstance(x.get('데이터베이스'), dict)
-        and all(isinstance(x['데이터베이스'].get(k), str) and x['데이터베이스'][k].strip() for k in ('제목', '칸'))
-        and isinstance(x.get('카드', []), list) and all(isinstance(c, dict) and isinstance(c.get('칸'), dict) and c['칸'] for c in x.get('카드', [])) for x in spare)
+        and all(isinstance(x['데이터베이스'].get(k), str) and x['데이터베이스'][k].strip() for k in ('제목', '칸')) and cards_ok(x) for x in spare)
     if not ok:
         raise A.Stop(f'{SETUP} — 꼴이 맞지 않습니다: {{"찾을 것": [이름, …], "만들 것": {{"페이지": 이름, "데이터베이스": [{{"제목", "칸"}}], "페이지들": [{{"제목", "본문"}}]}}, '
                      '"없으면 만들 것": [{"페이지": 이름, "데이터베이스": {"제목", "칸"}, "카드": [{"칸", "본문"}]}]} '
@@ -225,7 +256,12 @@ def _memory():
 
 
 def _remember(title, page):
-    value = _memory() | {title: {k: page[k] for k in ('id', 'url', '만드는 중') if page.get(k)}}
+    _keep(title, {k: page[k] for k in ('id', 'url', '만드는 중') if page.get(k)})
+
+
+def _keep(key, item):
+    """기억 파일의 한 칸을 바꾼다 — item이 None이면 지운다."""
+    value = {k: v for k, v in (_memory() | {key: item}).items() if v is not None}
     MEMORY.parent.mkdir(parents=True, exist_ok=True)
     MEMORY.write_text(json.dumps(value, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
 
@@ -276,8 +312,19 @@ def children(server, page_id):
 
 
 def command_setup(args):
-    if args.targets:
-        raise A.Stop('setup에는 다른 값을 주지 않습니다 — python run.py setup')
+    again = bool(MORE_SETUP) and args.targets == ['again']
+    if args.targets and not again:
+        raise A.Stop('setup에는 다른 값을 주지 않습니다 — python run.py setup' + (' (넣은 연습 자료를 지웠으면 python run.py setup again)' if MORE_SETUP else ''))
+    if SETUP:
+        prepare_notion()
+    if DRIVE_SETUP:
+        prepare_drive()
+    if MORE_SETUP:
+        MORE_SETUP(again=again)
+    return 0
+
+
+def prepare_notion():
     spec = setup_spec()
     make = spec['만들 것']
     server = notion_server()
@@ -300,11 +347,11 @@ def command_setup(args):
             A.say(f'  만듦    「{make["페이지"]}」 페이지 — 내 노션 맨 위(내 개인 페이지)')
         inside = children(server, parent['id'])
         for kind, item in wanted_children(make):
-            if (kind, item['제목']) in inside:
+            if (kind, item['제목']) in inside and not _memory().get(_filling(parent['id'], item['제목'])):
                 A.say(f'  그대로  「{item["제목"]}」 — 이미 있습니다')
                 continue
             if kind == 'database':
-                _call(server, 'notion-create-database', {'parent': {'page_id': parent['id']}, 'title': item['제목'], 'schema': item['칸']})
+                make_database(server, parent['id'], item, item.get('카드', []))
             else:
                 _call(server, 'notion-create-pages', {'parent': {'page_id': parent['id']},
                                                        'pages': [{'properties': {'title': item['제목']}, 'content': item['본문']}]})
@@ -314,25 +361,56 @@ def command_setup(args):
         A.say(f'노션 준비를 마쳤습니다 — 노션 왼쪽 「개인 페이지」의 「{make["페이지"]}」{A.josa(make["페이지"], "을를")} 엽니다' + (f': {parent["url"]}' if parent.get('url') else '.'))
     finally:
         server.close()
-    return 0
 
 
 DATA_SOURCE = re.compile(r'collection://([0-9a-fA-F-]{32,36})')      # 데이터베이스를 만든 답에 든 그 데이터 소스의 주소(2026-12-11 실측)
 
 
+def _filling(page_id, title):
+    """카드를 넣다 멈춘 데이터베이스를 기억해 두는 칸 이름."""
+    return f'{page_id} 안의 {title}'
+
+
+def day_words(value):
+    """칸 값의 날짜 자리({오늘} · {금요일} · {다음 주 월요일})를 준비 명령을 친 날에서 센 날짜로 바꾼다. {금요일}은 오늘이 금요일이면 오늘, 주말이면 다음 금요일."""
+    today = date.today()
+    days = {'{오늘}': today, '{금요일}': today + timedelta(days=(4 - today.weekday()) % 7), '{다음 주 월요일}': today + timedelta(days=7 - today.weekday())}
+    if isinstance(value, str):
+        for word, day in days.items():
+            value = value.replace(word, day.isoformat())
+    return value
+
+
+def make_database(server, page_id, db, cards):
+    """페이지 안에 데이터베이스 하나와 카드들을 만든다. 데이터베이스만 만들고 멈췄으면 그 자리를 기억해 두고, 다시 부르면 카드부터 넣는다(빈 데이터베이스로 남지 않게)."""
+    key = _filling(page_id, db['제목'])
+    source = _memory().get(key)
+    if not source:
+        answer = _call(server, 'notion-create-database', {'parent': {'page_id': page_id}, 'title': db['제목'], 'schema': db['칸']})
+        if not cards:
+            return
+        found = DATA_SOURCE.search(answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False))
+        if not found:
+            raise A.Stop(f'노션이 「{db["제목"]}」 데이터베이스를 만들었다는 답에서 카드 넣을 자리를 찾지 못했습니다 — 노션에서 「{db["제목"]}」을 지우고 python run.py setup을 다시 칩니다.')
+        source = found.group(1)
+        _keep(key, source)
+    _call(server, 'notion-create-pages', {'parent': {'data_source_id': source},
+                                           'pages': [{'properties': {k: day_words(v) for k, v in c['칸'].items()}, 'content': c.get('본문', '')} for c in cards]})
+    _keep(key, None)
+
+
 def half_made(title, page):
-    """준비 명령이 그 페이지를 만들다 멈춘 자리 — {'할 일': 'database' | 'cards', 'source': …}. 다 만들었거나 내가 만든 페이지면 {}."""
-    kept = _memory().get(title) or {}
-    return kept.get('만드는 중') or {} if page and kept.get('id') == page['id'] else {}
+    """준비 명령이 그 페이지를 만들다 멈췄는가 — 다 만들었거나 내가 만든 페이지면 False."""
+    kept = _memory().get(title)
+    return bool(page and isinstance(kept, dict) and kept.get('id') == page['id'] and kept.get('만드는 중'))
 
 
 def make_if_missing(server, item):
     """그 이름의 페이지가 내 노션에 없을 때만 페이지 하나 · 그 안의 데이터베이스 하나 · 카드들을 만든다(머리 설명 setup 「없으면 만들 것」). 있으면 손대지 않는다.
-    만들다 멈추면 어디까지 했는지를 기억해 두고, 다시 치면 그다음부터 만든다(빈 페이지를 「이미 있습니다」로 지나치지 않게)."""
+    만들다 멈추면 다시 쳤을 때 그다음부터 만든다(빈 페이지를 「이미 있습니다」로 지나치지 않게)."""
     title, db, cards = item['페이지'], item['데이터베이스'], item.get('카드', [])
     page = top_page(server, title)
-    left = half_made(title, page)
-    if page and not left:
+    if page and not half_made(title, page):
         A.say(f'  그대로  「{title}」 — 이미 있습니다(내 노트라 한 글자도 바꾸지 않습니다)')
         return
     if not page:
@@ -340,28 +418,112 @@ def make_if_missing(server, item):
         page = (made.get('pages') or [{}])[0] if isinstance(made, dict) else {}
         if not page.get('id'):
             raise A.Stop(f'노션이 「{title}」 페이지를 만들었다는 답에 id가 없습니다 — 노션에서 그 페이지가 생겼는지 보고 python run.py setup을 다시 칩니다.')
-        left = {'할 일': 'database'}
-        _remember(title, page | {'만드는 중': left})
-    if left['할 일'] == 'database':
-        answer = _call(server, 'notion-create-database', {'parent': {'page_id': page['id']}, 'title': db['제목'], 'schema': db['칸']})
-        source = DATA_SOURCE.search(answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False))
-        if not source:
-            raise A.Stop(f'노션이 「{db["제목"]}」 데이터베이스를 만들었다는 답에서 카드 넣을 자리를 찾지 못했습니다 — 노션에서 「{title}」 페이지를 지우고 python run.py setup을 다시 칩니다.')
-        left = {'할 일': 'cards', 'source': source.group(1)}
-        _remember(title, page | {'만드는 중': left})
-    if cards:
-        _call(server, 'notion-create-pages', {'parent': {'data_source_id': left['source']},
-                                               'pages': [{'properties': c['칸'], 'content': c.get('본문', '')} for c in cards]})
+        _remember(title, page | {'만드는 중': True})
+    make_database(server, page['id'], db, cards)
     _remember(title, page)
     A.say(f'  만듦    「{title}」 — 내 노션에 없어 연습용으로 만들었습니다(「{db["제목"]}」 카드 {len(cards)}장)')
 
 
-# ───────────── 올리기 ─────────────
-def command_upload(args):
+# ───────────── 드라이브 준비 · 올리기 ─────────────
+API_OFF = re.compile(r'(?:has not been used in project|it is disabled|SERVICE_DISABLED)')
+API_PAGE = re.compile(r'https://console\.\S+?(?=[\s"\'}]|\.?\s|\.?$)')
+
+
+def google_reason(text):
+    """구글이 받지 않은 까닭 — 앱을 만든 쪽이 그 기능(API)을 켜지 않았으면 영어 글 대신 무엇을 어디서 켜는지로 바꿔 알린다."""
+    text = str(text)
+    if not API_OFF.search(text):
+        return text
+    page = API_PAGE.search(text)
+    return ('이 앱을 만든 구글 클라우드 프로젝트에 이 서비스의 기능(API)이 꺼져 있습니다' + (f' — {page.group(0)} 에서 「사용」을 누르고 몇 분 뒤 다시 합니다' if page else '')
+            + '. 수업에서 받은 랩이면 강사에게 이 글을 보입니다')
+
+
+def drive_spec():
+    """드라이브 준비 파일 — 꼴이 틀리거나 올릴 파일이 없으면 그 자리를 대며 멈춘다."""
+    value = json_file(DRIVE_SETUP, '드라이브 준비 파일')
+    if value is None:
+        raise A.Stop(f'{DRIVE_SETUP}이 없습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
+    items = value.get('파일들')
+    if not (isinstance(value.get('폴더'), str) and value['폴더'].strip() and isinstance(items, list) and items
+            and all(isinstance(x, dict) and all(isinstance(x.get(k), str) and x[k].strip() for k in ('파일', '제목')) for x in items)):
+        raise A.Stop(f'{DRIVE_SETUP} — 꼴이 맞지 않습니다: {{"폴더": 이름, "파일들": [{{"파일", "제목"}}, …]}} (꼴은 app/utils/personal.py 맨 위 설명).')
+    for x in items:
+        upload_values(x['파일'], x['제목'])
+    return value
+
+
+def drive_server():
     from app.utils import mcp_client as M
-    if not 1 <= len(args.targets) <= 2:
-        raise A.Stop('upload에는 올릴 파일과 (쓰면) 제목을 줍니다 — python run.py upload data/weekly/this_week.csv "이번 주 실적"')
-    relative, title = args.targets[0], (args.targets[1] if len(args.targets) > 1 else None)
+    servers = M.configured()
+    if UPLOAD_SERVER not in servers:
+        raise A.Stop(f'{A.FILES["settings"]}에 드라이브 서버 「{UPLOAD_SERVER}」가 없습니다 — 올리기는 그 서버의 파일 만들기 도구를 부릅니다.')
+    return M.Server(UPLOAD_SERVER, servers[UPLOAD_SERVER])
+
+
+def drive_call(server, tool, values, doing):
+    from app.utils import mcp_client as M
+    try:
+        result = server.call(tool, values)
+    except M.McpError as exc:
+        raise A.Stop(f'{doing} — {google_reason(exc)}')
+    if isinstance(result, dict) and 'error' in result:
+        raise A.Stop(f'{doing} — {google_reason(result["error"])}')
+    return result if isinstance(result, dict) else {}
+
+
+def drive_files(server, query):
+    got = drive_call(server, 'search_files', {'query': query, 'pageSize': 50, 'excludeContentSnippets': True}, '드라이브에서 찾지 못했습니다')
+    return [f for f in got.get('files') or [] if isinstance(f, dict) and f.get('id')]
+
+
+def drive_folder(server, title):
+    """내 드라이브에서 이름이 꼭 같은, 이 앱이 만든 폴더(없으면 None)."""
+    quoted = title.replace("'", "\\'")
+    found = [f for f in drive_files(server, f"title = '{quoted}' and mimeType = '{FOLDER_MIME}'") if str(f.get('title', '')).strip() == title]
+    if len(found) > 1:
+        A.say(f'  같은 이름의 「{title}」 폴더가 {len(found)}개입니다 — 맨 앞의 것을 씁니다(나머지는 드라이브에서 지워도 됩니다).')
+    return found[0] if found else None
+
+
+def drive_titles(server, folder_id):
+    return {str(f.get('title', '')).strip() for f in drive_files(server, f"parentId = '{folder_id}'")}
+
+
+def prepare_drive():
+    from app.utils import mcp_client as M
+    want = drive_spec()
+    name, server = want['폴더'], drive_server()
+    try:
+        server.connect()
+    except M.McpError as exc:
+        raise A.Stop(f'{UPLOAD_SERVER} 서버에 연결하지 못했습니다 — {google_reason(exc)}')
+    try:
+        A.say(f'드라이브 준비 — 내 드라이브의 「{name}」 폴더와 그 안의 것을 봅니다({DRIVE_SETUP}).')
+        folder = drive_folder(server, name)
+        if folder:
+            A.say(f'  그대로  「{name}」 폴더 — 이미 있습니다')
+        else:
+            folder = drive_call(server, 'create_file', {'title': name, 'contentMimeType': FOLDER_MIME}, f'「{name}」 폴더를 만들지 못했습니다')
+            if not folder.get('id'):
+                raise A.Stop(f'드라이브가 「{name}」 폴더를 만들었다는 답에 id가 없습니다 — 드라이브에서 그 폴더가 생겼는지 보고 python run.py setup을 다시 칩니다.')
+            A.say(f'  만듦    「{name}」 폴더 — 내 드라이브 맨 위')
+        inside = drive_titles(server, folder['id'])
+        for item in want['파일들']:
+            title = item['제목']
+            if title in inside:
+                A.say(f'  그대로  「{title}」 — 이미 있습니다')
+                continue
+            values, becomes, _ = upload_values(item['파일'], title)
+            drive_call(server, 'create_file', values | {'parentId': folder['id']}, f'「{title}」을 올리지 못했습니다(python run.py setup을 다시 치면 남은 것만 이어서 올립니다)')
+            A.say(f'  올림    「{title}」 — {becomes}')
+        A.say(f'드라이브 준비를 마쳤습니다 — 내 드라이브의 「{name}」 폴더를 엽니다: https://drive.google.com/drive/folders/{folder["id"]}')
+    finally:
+        server.close()
+
+
+def upload_values(relative, title):
+    """랩 폴더 안의 파일 하나 → (드라이브 파일 만들기 도구에 넣을 값, 무엇으로 바뀌나, 화면에 보일 값). 올릴 수 없으면 그 까닭으로 멈춘다."""
     p = (A.ROOT / relative).resolve()
     if not p.is_relative_to(A.ROOT.resolve()):
         raise A.Stop(f'{relative}: 랩 폴더 안의 파일만 올립니다.')
@@ -370,42 +532,37 @@ def command_upload(args):
     kind = KINDS.get(p.suffix.lower())
     if kind is None:
         raise A.Stop(f'{relative}: 올릴 수 있는 꼴이 아닙니다 — {" · ".join(KINDS)} 가운데 하나입니다.')
-    servers = M.configured()
-    if UPLOAD_SERVER not in servers:
-        raise A.Stop(f'{A.FILES["settings"]}에 드라이브 서버 「{UPLOAD_SERVER}」가 없습니다 — 올리기는 그 서버의 파일 만들기 도구를 부릅니다.')
-    title = (title or p.stem).strip()
     how, mime, becomes = kind
     if how == 'text':
         text = p.read_text(encoding='utf-8-sig')
-        values = {'title': title, 'textContent': text, 'contentMimeType': mime}
-        shown = f'textContent={A.rel(p)}의 글 {len(text.splitlines())}줄'
-    else:
-        raw = p.read_bytes()
-        values = {'title': title, 'base64Content': b64encode(raw).decode('ascii'), 'contentMimeType': mime}
-        shown = f'base64Content={A.rel(p)}({len(raw):,}바이트)'
-    server = M.Server(UPLOAD_SERVER, servers[UPLOAD_SERVER])
+        return {'title': title, 'textContent': text, 'contentMimeType': mime}, becomes, f'textContent={A.rel(p)}의 글 {len(text.splitlines())}줄'
+    raw = p.read_bytes()
+    return {'title': title, 'base64Content': b64encode(raw).decode('ascii'), 'contentMimeType': mime}, becomes, f'base64Content={A.rel(p)}({len(raw):,}바이트)'
+
+
+def command_upload(args):
+    from app.utils import mcp_client as M
+    if not 1 <= len(args.targets) <= 2:
+        raise A.Stop('upload에는 올릴 파일과 (쓰면) 제목을 줍니다 — python run.py upload data/weekly/this_week.csv "이번 주 실적"')
+    relative = args.targets[0]
+    title = (args.targets[1] if len(args.targets) > 1 else Path(relative).stem).strip()
+    values, becomes, shown = upload_values(relative, title)
+    server = drive_server()
     try:
         server.connect()
-        if 'create_file' not in [t['name'] for t in server.tools]:
-            raise A.Stop(f'{M.label(UPLOAD_SERVER, server)}에 파일 만들기 도구(create_file)가 없습니다.')
-        A.say(f'{M.label(UPLOAD_SERVER, server)}의 create_file을 부릅니다 — title={title} · contentMimeType={mime} · {shown}')
-        try:
-            result = server.call('create_file', values)
-        except M.McpError as exc:
-            raise A.Stop(f'올리지 못했습니다 — {exc}')
+        A.say(f'{M.label(UPLOAD_SERVER, server)}의 create_file을 부릅니다 — title={title} · contentMimeType={values["contentMimeType"]} · {shown}')
+        result = drive_call(server, 'create_file', values, '올리지 못했습니다')
     except M.McpError as exc:
-        raise A.Stop(f'{UPLOAD_SERVER} 서버에 연결하지 못했습니다 — {exc}')
+        raise A.Stop(f'{UPLOAD_SERVER} 서버에 연결하지 못했습니다 — {google_reason(exc)}')
     finally:
         server.close()
-    if isinstance(result, dict) and 'error' in result:
-        raise A.Stop(f'드라이브가 받지 않았습니다 — {result["error"]}')
-    picked = {k: result[k] for k in SHOWN if isinstance(result, dict) and k in result}
+    picked = {k: result[k] for k in SHOWN if k in result}
     A.say(f'내 드라이브에 올렸습니다({becomes}로) — ' + json.dumps(picked, ensure_ascii=False))
     return 0
 
 
 ALL = {'check': ('연결 점검 — 파이썬 · LLM 키 · 로그인 · 앱 신분증 · 노션 준비물이 있는지', command_check, 'args'),
-       'setup': ('노션 준비 — 실습에 쓸 페이지 · 데이터베이스를 내 노션에 만든다(이미 있으면 그대로)', command_setup, 'args'),
+       'setup': ('실습 준비 — 실습에 쓸 것을 내 계정에 만들어 둔다(이미 있으면 그대로)', command_setup, 'args'),
        'upload': ('내 파일을 드라이브 서버의 파일 만들기 도구로 내 드라이브에 올린다', command_upload, 'args')}
 COMMANDS = {}
 

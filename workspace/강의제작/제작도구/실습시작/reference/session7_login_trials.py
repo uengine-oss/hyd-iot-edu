@@ -232,7 +232,8 @@ class FakeHandler(BaseHTTPRequestHandler):
             return self.send(400, raw='bad redirect'.encode())
 
         def back(**params):
-            params['iss'] = 'http://127.0.0.1:1' if 'bad_iss' in s.mode else s.base
+            if 'error' not in params or 'deny_no_iss' not in s.mode:          # 구글은 거절 응답에 iss를 붙이지 않는다(2026-12-19 실측)
+                params['iss'] = 'http://127.0.0.1:1' if 'bad_iss' in s.mode else s.base
             return self.send(302, headers={'Location': redirect + '?' + urllib.parse.urlencode(params)})
         state = q.get('state')
         if q.get('response_type') != 'code':
@@ -246,7 +247,7 @@ class FakeHandler(BaseHTTPRequestHandler):
         if q.get('scope') != s.scope:
             self.problem(f'허가 요청의 범위가 다름: {q.get("scope")}')
             return back(error='invalid_scope', state=state)
-        if 'deny' in s.mode:
+        if 'deny' in s.mode or 'deny_no_iss' in s.mode:
             return back(error='access_denied', error_description='The user denied the request', state=state)
         code = 'code-' + secrets.token_urlsafe(24)
         s.issued.add(code)
@@ -511,7 +512,8 @@ def scenario(oauth_text, out, loud=True):
 
         for mode, want, name in (('bad_state', 'state가 다름', 'state가 틀린 응답은 쓰지 않고 멈춤'),
                                  ('bad_iss', '아닌 곳', 'iss가 다른 응답은 쓰지 않고 멈춤'),
-                                 ('deny', '동의하지 않았습니다', '동의 화면에서 동의하지 않으면 그렇게 알림')):
+                                 ('deny', '동의하지 않았습니다', '동의 화면에서 동의하지 않으면 그렇게 알림'),
+                                 ('deny_no_iss', '동의하지 않았습니다', '거절 응답에 보낸 곳(iss)이 없어도(구글) 동의하지 않았다고 알림')):
             fake.mode = {mode}
             before = fake.count['token_code']
             code, text = run('login', 'fake', *BARE)

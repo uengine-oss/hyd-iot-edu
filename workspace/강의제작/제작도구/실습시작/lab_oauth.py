@@ -37,7 +37,7 @@
      한 번 등록하고 둔다. 다시 등록하지 않는다 — 노션은 다시 등록하면 옛 허가가 고아가 된다. (명세가 앞세우는 클라이언트 ID 메타데이터 문서 방식은
      클라이언트가 HTTPS 주소에 문서를 올려 두어야 해, 학생 PC 하나로 도는 이 코드는 쓰지 않는다.)
   3. 허가: PKCE(S256) · state · resource · 범위를 실은 동의 화면 주소를 브라우저로 열고, 127.0.0.1 루프백에서 돌아오는 응답을 WAIT_S초 기다린다.
-     돌아온 응답은 iss(인증 서버가 늘 붙인다고 알렸거나 붙였으면) → state → error → code 차례로 본다. 어긋나면 그 코드는 쓰지 않고 멈춘다.
+     돌아온 응답은 iss(인증 서버가 늘 붙인다고 알렸거나 붙였으면 — 코드 없이 거절만 온 응답은 빼고) → state → error → code 차례로 본다. 어긋나면 그 코드는 쓰지 않고 멈춘다.
   4. 토큰: 코드 · code_verifier · resource를 보내 접근 토큰(과 리프레시 토큰)을 받아 둔다.
   5. 새로 받기: token()은 접근 토큰이 끝나기 REFRESH_MARGIN_S초 전부터(수명이 그보다 짧은 토큰은 수명의 절반이 지나면) 리프레시 토큰으로
      새로 받는다. 한 번에 한 실행만 받고(잠금 파일), 새 리프레시 토큰이 오면 접근 토큰과 함께 곧바로 바꿔 저장하고 옛 것은 다시 보내지 않는다(노션은
@@ -85,7 +85,7 @@ LOCK_STALE_S = 120           # 이보다 오래된 잠금 파일은 멈춘 실�
 CLIENT_NAME = '실습 에이전트 (HYD 과정)'    # 등록 때 보내는 이름 — 동의 화면에 이 이름이 보일 수 있다
 USER_AGENT = 'hyd-lab-agent/7.0'
 OPEN_BROWSER = webbrowser.open                # 동의 화면 주소를 여는 함수
-SERVICE_KEYS = ('title', 'url', 'ports', 'client_file', 'client_id_env', 'client_secret_env', 'scopes', 'scopes_file', 'authorize_params', 'button')
+SERVICE_KEYS = ('title', 'url', 'ports', 'client_file', 'client_id_env', 'client_secret_env', 'scopes', 'scopes_file', 'authorize_params', 'button', 'again')
 AUTH_METHODS = ('none', 'client_secret_post', 'client_secret_basic')
 
 SERVICES = {
@@ -147,7 +147,8 @@ def _span(seconds):
 
 
 def _again(service):
-    return f'python run.py login {service}'
+    """그 서비스에 다시 로그인하는 명령 — 다른 명령이 대신 로그인하는 서비스면 표의 again에 적은 그 명령."""
+    return (SERVICES.get(service) or {}).get('again') or f'python run.py login {service}'
 
 
 # ───────────── 서비스 표 ─────────────
@@ -509,11 +510,12 @@ def _code_of(answer, found, state, conf, service):
         if len(values) != 1:
             raise LoginError(f'동의 화면에서 돌아온 응답에 {key} 값이 여러 개라 쓰지 않습니다 — {again}을 다시 합니다.')
         one[key] = values[0]
+    refused = 'error' in one and 'code' not in one and one.get('state') == state      # 거절 응답에는 쓸 코드가 없다 — 구글은 여기에 iss를 붙이지 않는다(2026-12-19 실측)
     if 'iss' in one:
         if one['iss'] != found['issuer']:
             raise LoginError(f'돌아온 응답이 {title} 인증 서버({found["issuer"]})가 아닌 곳({one["iss"]})에서 왔다고 적혀 있어 쓰지 않습니다 — '
                              f'브라우저의 다른 로그인 창을 닫고 {again}을 다시 합니다.')
-    elif found['meta'].get('authorization_response_iss_parameter_supported') is True:
+    elif found['meta'].get('authorization_response_iss_parameter_supported') is True and not refused:
         raise LoginError(f'돌아온 응답에 보낸 곳(iss)이 없습니다 — {title} 인증 서버는 늘 붙인다고 알렸으니 이 응답은 쓰지 않습니다. {again}을 다시 합니다.')
     if one.get('state') != state:
         raise LoginError('돌아온 응답이 이 로그인 요청과 맞지 않습니다(state가 다름) — 다른 곳에서 보낸 응답일 수 있어 쓰지 않습니다. '
@@ -865,6 +867,26 @@ def logout(service):
     _say(f'{title}에서 로그아웃했습니다 — {title}에 이 로그인의 허가를 끊어 달라고 알렸고, 이 PC에 둔 토큰을 지웠습니다. '
          f'다시 쓰려면 {_again(service)}.')
     return 0
+
+
+def signed_in(service):
+    """이 PC에 그 서비스의 토큰이 있는가(풀 수 없는 것도 있는 것으로 본다)."""
+    try:
+        return _load(service, 'token') is not None
+    except LoginError:
+        return True
+
+
+def lacking(service):
+    """로그인할 때 청했지만 동의 화면에서 허용하지 않은 범위의 짧은 이름들(구글은 줄마다 고를 수 있다)."""
+    record = _load(service, 'token') or {}
+    granted = (record.get('scope') or '').split()
+    return [_short_scope(x) for x in record.get('asked') or [] if granted and x not in granted]
+
+
+def forget(service):
+    """허가가 서비스 쪽에서 이미 끊긴 로그인의 토큰을 이 PC에서 지운다(서비스에는 알리지 않는다)."""
+    _remove(service, 'token')
 
 
 def status_lines():
