@@ -44,8 +44,8 @@ EXTRA_LEAD = {'approval': '8-3 실습을 마친 뒤 이어 하는 추가 단계�
                         '맞는지 — 를 검사 스크립트에 더해 다시 채점합니다.'}
 
 # ───────────── 명령 창의 「나온 결과」 — 실제 출력에서 볼 줄만(6회차 원고 머리말과 같은 꼴) ─────────────
-SERVERS_6 = '점검 기록 서버(inspection-records) — 이음, 도구 1개\n정비 요청 서버(maintenance-requests) — 이음, 도구 1개(서버가 내놓은 2개 가운데 허용 목록의 것만)'
-SERVERS_8 = '점검 기록 서버(inspection-records) — 이음, 도구 1개\n정비 요청 서버(maintenance-requests) — 이음, 도구 2개'
+SERVERS_6 = '점검 기록 서버(inspection-records) — 연결됨, 도구 1개\n정비 요청 서버(maintenance-requests) — 연결됨, 도구 1개(서버가 내놓은 2개 가운데 허용 목록의 것만)'
+SERVERS_8 = '점검 기록 서버(inspection-records) — 연결됨, 도구 1개\n정비 요청 서버(maintenance-requests) — 연결됨, 도구 2개'
 TOOLS_6 = ('LLM에게 보내는 도구 목록 그대로입니다(도구 7개).\n'
            '  run_graph_query   에이전트 안 도구…\n  compare_evidence  에이전트 안 도구…\n'
            '  judge_actions     에이전트 안 도구…\n  read_deadlines    에이전트 안 도구…\n'
@@ -80,7 +80,7 @@ SHOWN = {
     'review': {
         '01a': SERVING, '01b': LOADED, '01c': SERVERS_8 + '\n' + TOOLS_6.replace('(도구 7개)', '(도구 8개)') + '\n' + CREATE_LINE + '\n…\n같은 글: output/tools.json',
         '03': '…\n채점 HYD-03 · 1번째 — LLM · 도구 8개 · 걸음 한도 15\n' + GRADED('잇기 없음', 3),
-        '06': ('점검 기록 서버(…) — 이음, 도구 1개\n정비 요청 서버(…) — 이음, 도구 1개(서버가 내놓은 2개 가운데 허용 목록의 것만)\n'
+        '06': ('점검 기록 서버(…) — 연결됨, 도구 1개\n정비 요청 서버(…) — 연결됨, 도구 1개(서버가 내놓은 2개 가운데 허용 목록의 것만)\n'
                'LLM에게 보내는 도구 목록 그대로입니다(도구 …개).\n…\n같은 글: output/tools.json'),
         '07a': (ASKED(TASK_3, 9) + '\n검사 1번째 — 검사 스크립트 …\n…\n검토 1번째 「…」 — 검토자 에이전트 — LLM · 도구 4개 · 걸음 한도 8\n…\n잇기 끝 — …\n' + FIRST_PAGE
                 + '\n잇기 기록: output/chain/…\n' + PENDING_LINE),

@@ -116,7 +116,7 @@ SHOWN = {
                  '노션 준비를 마쳤습니다 — 노션 왼쪽 「개인 페이지」의 「7회차 실습」을 엽니다: …'),
     'q2-notes': ('연습용 노트 — 「내 학습 노트 (연습용)」을 내 노션 맨 위에 만듭니다. 「내 학습 노트」는 그대로 둡니다.\n'
                  '  만듦    「내 학습 노트 (연습용)」 — 연습용으로 만들었습니다(「주제 모음」 카드 6장)'),
-    'q3-tools': '…\nnotion 서버 — 이음, 도구 …\nLLM에게 보내는 도구 목록 그대로입니다(도구 …개).\n…',
+    'q3-tools': '…\nnotion 서버 — 연결됨, 도구 …\nLLM에게 보내는 도구 목록 그대로입니다(도구 …개).\n…',
     'q4': talk(CHATS['q4'], QUIZ_HEAD, first=True),
     'q5': talk(CHATS['q5']),
     'q7': talk(CHATS['q7'], then=[x.format(n=5) for x in QUIZ_SCREEN]),
@@ -134,7 +134,7 @@ SHOWN = {
            '  올림    「실적 — 11/16~11/20」 — 구글 시트\n'
            '  올림    「이번 주 업무 메모」 — 구글 문서\n  올림    「업무 메모 — 11/30~12/4」 — 구글 문서\n  올림    「업무 메모 — 11/23~11/27」 — 구글 문서\n'
            '  올림    「우리 팀 주간 보고 양식」 — 구글 문서\n드라이브 준비를 마쳤습니다 — 내 드라이브의 「7회차 실습」 폴더를 엽니다: https://drive.google.com/drive/folders/…'),
-    'r4-tools': ('…\ngsheets 서버 — 이음, 도구 …\ngdrive 서버 — 이음, 도구 …\ngdocs 서버 — 이음, 도구 …\ngmail 서버 — 이음, 도구 …\n'
+    'r4-tools': ('…\ngsheets 서버 — 연결됨, 도구 …\ngdrive 서버 — 연결됨, 도구 …\ngdocs 서버 — 연결됨, 도구 …\ngmail 서버 — 연결됨, 도구 …\n'
                  'LLM에게 보내는 도구 목록 그대로입니다(도구 …개).\n…'),
     'r5': talk(CHATS['r5'], REPORT_HEAD, first=True),
     'r7': talk(CHATS['r7']),
@@ -155,7 +155,7 @@ SHOWN = {
            + '  적음    에이전트 설정(app/features/briefing_agent/agent.json)에 「7회차 실습」 캘린더\n  넣는 데 쓴 허가를 거둡니다.\n…\n'
            '연습 자료를 다 넣었습니다 — 지메일 받은편지함과 구글 캘린더를 열어 봅니다.'),
     'b3-login': '…\n구글에 로그인했습니다.\n  허용된 범위: gmail.readonly · calendar.events.readonly · gmail.drafts.create\n…',
-    'b3-tools': ('…\ngmail 서버 — 이음, 도구 …\ngcalendar 서버 — 이음, 도구 …\nnotion 서버 — 이음, 도구 …\nLLM에게 보내는 도구 목록 그대로입니다(도구 …개).\n…'),
+    'b3-tools': ('…\ngmail 서버 — 연결됨, 도구 …\ngcalendar 서버 — 연결됨, 도구 …\nnotion 서버 — 연결됨, 도구 …\nLLM에게 보내는 도구 목록 그대로입니다(도구 …개).\n…'),
     'b3-check': ('…\n  있다  구글 로그인\n  있다  노션 로그인\n…\n  있다  오늘 쓸 연습 메일 · 일정\n  있다  에이전트 설정의 「7회차 실습」 캘린더\n'
                  '  있다  구글 로그인으로 「7회차 실습」 캘린더 열기'),
     'b5': talk(CHATS['b5'], BRIEF_HEAD, first=True),
