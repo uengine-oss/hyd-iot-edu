@@ -3,12 +3,12 @@
 - 강사 참조 시험(reference/session4_trials.py)이 이 판으로 미리 준 코드를 돌린다.
 - 뒤 편 ZIP은 앞 편의 이 판을 app/features/에 받는다(ingest-load ← EXTRACT, ingest-update ← EXTRACT + LOAD). 녹화 뒤 강사가 실제로 고른 판과 다르면 이 파일을 그 판으로 바꾼다.
   그때 함께 고칠 것(랩 검토 2026-12-17 — 결과_랩검토_extract 7 · _update 4):
-  · 추출 지시(EXTRACT_PROMPT)의 적용_대상 뜻에 이 매뉴얼의 원인 이름(「핀 오염 · 환기 불량 같은」)과 HM-8.4의 「팬 구동 불량(벨트 슬립 · 베어링 마모)」에 맞춘 문장이 박혀 있다 —
-    VS Code 1 가이드 8단계가 「한 SOP에 맞춘 답이나 절 이름을 지시에 적지 않는다」로 가르친 꼴이라, 녹화의 기능으로 바꿀 때 지시에 이 문서의 이름이 들어가지 않았는지 보고
-    그전까지 나가는 판이면 예를 빼고 일반 말(「고장을 일으킨 까닭」)로 쓴다.
+  · 녹화의 기능으로 바꿀 때 추출 지시에 이 매뉴얼의 이름(원인 · SOP · 절)이 들어가지 않았는지 본다 — VS Code 1 가이드 8단계가 「한 SOP에 맞춘 답이나 절 이름을 지시에 적지 않는다」로
+    가르친다. 이 판의 지시(EXTRACT_PROMPT)에서는 2026-12-19에 예로 든 원인 이름(「핀 오염 · 환기 불량」)을 뺐다.
   · 이 판으로 뽑은 결과(reference/session4/통합반/extract_sop_rows.csv — 뒤 편 data/extracted/)의 흠: SOP-FAN-11의 완화_근본이 까닭 없는 「매뉴얼에 없음」,
-    적용_대상이 매뉴얼이 원인으로 든 「팬 구동 불량」, SOP-FAN-12의 적용_대상이 고장 유형이 아닌 「벨트 처짐이 기준을 벗어나거나 균열이 보임」이고 셋 다 「볼 줄로 고르지 않은 줄」
-    채택으로 넣었다. 그래서 FAN SOP는 고장 유형에 이어지지 않는다(그래프의 FailureMode가 2개뿐인 까닭). 녹화의 기능으로 다시 뽑을 때 이 줄들을 보고, 판정 표도 그 결과로 다시 짓는다.
+    적용_대상이 매뉴얼이 원인으로 든 「팬 구동 불량」, SOP-FAN-12의 적용_대상이 고장 유형이 아닌 「벨트 처짐이 기준을 벗어나거나 균열이 보임」이다. 뽑은 줄은 두고,
+    VS Code 2에서 볼 줄로 골라(PICK — 어느 고장에 어떤 관계로 이을지 못 정한 줄) 사람이 매뉴얼을 보고 정한다(2026-12-19 — 앞 판은 안 본 채 넣어 두 조치가 고장 유형에 안 이어졌다).
+    녹화의 기능으로 다시 뽑을 때 이 줄들이 어떻게 나오는지 보고, 판정 표도 그 결과로 다시 짓는다.
 - 기능은 이 자료의 절 번호 · 부품 이름을 박지 않고, 기준(지시 글 · 같은 대상 기준 · 볼 것 기준)을 읽어 돈다 — 처음 보는 매뉴얼(HX-45)에도 그대로 돈다.
 """
 import csv
@@ -90,10 +90,10 @@ EXTRACT = '''"""청크마다 LLM에게 SOP를 뽑게 하는 기능 — python ru
 한 청크에서 LLM을 두 차례 부른다.
 1. 같이 읽을 절 고르기(context_prompt.md): 그 문서의 목차와 청크를 보여 주고, 청크에 든 SOP 번호와 같이 읽어야 할 절을 고르게 한다
    — 어느 고장을 다루는지 · 끝났는지 보는 기준이 SOP가 든 절이 아니라 다른 절(원인 · 회복 판정)에 있어서다. 절 번호는 정해 두지 않는다.
-2. 추출(extract_prompt.md — 항목마다 뜻과, 3회차 SOP 표의 첫 SOP를 옮겨 둔 본보기): SOP마다 따로, 그 지시 + 청크 + 고른 절을 보내 그 SOP 하나만 항목대로 받는다
+2. 추출(extract_prompt.md — 항목마다 뜻과, 3회차 SOP 표에서 SOP 하나를 옮겨 둔 본보기): SOP마다 따로, 그 지시 + 청크 + 고른 절을 보내 그 SOP 하나만 항목대로 받는다
    — 한 번에 SOP 넷을 받으면 답이 길이 상한에서 잘린다. 본보기는 이 기능의 지시라 지시 파일에 함께 둔다(받은 3회차 표는 3회차에 확인을 마친 기록이라 고치지 않는다).
 청크에 '뽑음': False가 붙어 오면 그 청크에서는 뽑지 않고 목차와 같이 읽을 절로만 쓴다(바뀐 곳만 다시 뽑을 때).
-LLM에게는 JSON 키를 영어로 받고 돌려줄 때 run.py의 이름으로 바꾼다 — 한글 키는 가끔 한 글자가 한자로 바뀌어 온다.
+답은 받을 형식(PICK_FORM · ROW_FORM — 칸 이름과 고를 수 있는 값)을 지시와 함께 넘겨 JSON으로 받는다(구조화 출력). 칸 이름은 3회차 표의 열 이름 그대로라 받은 대로 돌려준다.
 근거 문장이 어느 절에서 왔는지(근거_절)는 LLM에게 묻지 않고, 근거 문장을 그 문서의 청크 글에서 찾아 그 청크의 절을 적는다 — LLM은 절 이름 대신 SOP 제목을 적는 일이 잦다.
 """
 import json
@@ -101,7 +101,11 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-KEYS = {'sop': 'SOP', 'item': '항목', 'step': '순서', 'content': '내용', 'quote': '근거_문장'}
+ITEMS = ['이름', '적용_대상', '구성_요소', '조치_종류', '완화_근본', '없애는_원인', '담당_역할', '작업_전제_조건', '안전_조건', '준비사항', '수행_단계', '금지_사항', '완료_확인_기준']
+TEXT = {'type': 'string'}
+PICK_FORM = {'type': 'object', 'properties': {'SOP': {'type': 'array', 'items': TEXT}, '같이_읽을_절': {'type': 'array', 'items': TEXT}}}
+ROW_FORM = {'type': 'object', 'properties': {'줄': {'type': 'array', 'items': {'type': 'object', 'properties': {
+    'SOP': TEXT, '항목': {'type': 'string', 'enum': ITEMS}, '순서': TEXT, '내용': TEXT, '근거_문장': TEXT}}}}}
 
 
 def squash(text):
@@ -126,10 +130,10 @@ def extract(chunks, ask):
         same_doc = [c for c in chunks if c['문서_번호'] == chunk['문서_번호'] and c['판'] == chunk['판']]
         by_title = {plain(c['절']): c for c in same_doc}
         toc = '\\n'.join('- ' + c['절'] for c in same_doc)
-        picked = json_part(ask(context_rule + '\\n\\n## 목차\\n' + toc + '\\n\\n## 청크\\n' + chunk['글']), '{', '}')
-        sops = [str(s) for s in picked.get('sops') or []]
+        picked = json.loads(ask(context_rule + '\\n\\n## 목차\\n' + toc + '\\n\\n## 청크\\n' + chunk['글'], PICK_FORM))
+        sops = picked['SOP']
         unknown = [s for s in sops if s not in chunk['글']]
-        titles = [plain(t) for t in picked.get('sections') or []]
+        titles = [plain(t) for t in picked['같이_읽을_절']]
         missing = [t for t in titles if t not in by_title]
         if unknown or missing:
             raise ValueError(f"{chunk['청크_번호']}: 고르기 답이 청크 · 목차와 맞지 않아요 — 청크에 없는 SOP {unknown} · 목차에 없는 절 {missing}")
@@ -139,8 +143,7 @@ def extract(chunks, ask):
                     + '\\n\\n## 청크(SOP를 뽑을 글)\\n' + chunk['글']
                     + ('\\n\\n## 같이 읽을 절\\n' + context if context else '')
                     + '\\n\\n## 뽑을 SOP\\n' + sop)
-            got = [{name: str(r.get(k, '') or '') for k, name in KEYS.items()} for r in json_part(ask(text), '[', ']') if isinstance(r, dict)]
-            got = [r for r in got if r['SOP'] == sop]
+            got = [r for r in json.loads(ask(text, ROW_FORM))['줄'] if r['SOP'] == sop]
             if not got:
                 raise ValueError(f"{chunk['청크_번호']}: {sop}를 뽑아 달라고 했는데 그 SOP의 줄이 답에 없어요")
             for row in got:
@@ -150,17 +153,6 @@ def extract(chunks, ask):
                 row['근거_절'] = home[0]['절'] if home else ''
                 rows.append(row)
     return rows
-
-
-def json_part(reply, opener, closer):
-    """답 글에서 JSON 한 덩이를 꺼낸다 — 없으면 멈춘다(빈 결과로 넘어가지 않는다)."""
-    text = reply.strip()
-    if text.startswith('```'):
-        text = text.split('\\n', 1)[1].rsplit('```', 1)[0]
-    start, end = text.find(opener), text.rfind(closer)
-    if start < 0 or end < start:
-        raise ValueError('LLM의 답에 JSON이 없어요 — 답 첫머리: ' + text[:80])
-    return json.loads(text[start:end + 1])
 '''
 
 CONTEXT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기기 전에, 같이 읽어야 할 절을 고르는 일을 한다. 아래는 매뉴얼 한 편의 목차와 그 가운데 한 청크다.
@@ -169,18 +161,16 @@ CONTEXT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 �
 2. 그 SOP들을 항목대로 채우려면 청크와 함께 읽어야 할 다른 절을 목차에서 고른다 — 그 조치가 다루는 고장과 그 고장이 생기는 곳, 없애는 원인,
    지킬 조건, 하면 안 되는 것, 끝났는지 보는 기준이 청크 밖에 있으면 그 절이다. 청크에 든 절은 고르지 않는다.
 
-JSON 하나로만 답한다: {"sops": ["SOP 번호", …], "sections": ["목차에 적힌 절 제목 그대로", …]}
-청크에 SOP가 없으면 {"sops": [], "sections": []}만 답한다.
+「SOP」에는 SOP 번호만, 「같이_읽을_절」에는 목차에 적힌 절 제목을 글자 그대로 적는다. 청크에 SOP가 없으면 둘 다 비워 둔다.
 '''
 
-EXTRACT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기는 일을 한다. 아래 「청크」에 든 SOP 가운데 「뽑을 SOP」 하나만, 항목 하나에 한 줄씩 JSON 목록으로 답한다.
-JSON 말고 다른 글은 쓰지 않는다.
+EXTRACT_PROMPT = '''너는 정비 매뉴얼에서 SOP(표준 작업 절차)를 항목대로 옮기는 일을 한다. 아래 「청크」에 든 SOP 가운데 「뽑을 SOP」 하나만, 항목 하나에 한 줄씩 「줄」에 적는다.
 
-줄 하나: {"sop": SOP 번호, "item": 항목 이름, "step": 수행_단계일 때만 몇째 단계(그 밖은 ""), "content": 그 항목의 값, "quote": 그 내용이 나온 원문 문장}
+줄마다: 「SOP」에는 SOP 번호, 「항목」에는 항목 이름, 「순서」에는 수행_단계일 때만 몇째 단계(그 밖은 빈 글), 「내용」에는 그 항목의 값, 「근거_문장」에는 그 내용이 나온 원문 문장.
 
 항목마다 뜻:
 - 이름: SOP 제목
-- 적용_대상: 이 조치가 다루는 고장 유형 — 원인(핀 오염 · 환기 불량 같은)이 아니라 그 원인으로 생긴 고장을 적고, 원인은 없애는_원인에 적는다. 매뉴얼이 어떤 고장의 원인으로 든 것은 그 아래에 더 자세한 원인이 붙어 있어도 고장이 아니라 원인이다. 고장 나기 전에 막는 정기 점검이면 그 점검이 막으려는 고장을 적는다
+- 적용_대상: 이 조치가 다루는 고장 유형 — 고장을 일으킨 원인이 아니라 그 원인으로 생긴 고장을 적고, 원인은 없애는_원인에 적는다. 매뉴얼이 어떤 고장의 원인으로 든 것은 그 아래에 더 자세한 원인이 붙어 있어도 고장이 아니라 원인이다. 고장 나기 전에 막는 정기 점검이면 그 점검이 막으려는 고장을 적는다
 - 구성_요소: 그 고장이 생기는 설비 부분(조치로 손대는 곳이 아니라)
 - 조치_종류: 원격 조치(설비를 세우지 않고 설정값을 원격으로 바꿈) · 정비 요청(정비 쪽에 요청해 사람이 현장에서 함) 가운데 하나
 - 완화_근본: 완화(증상을 우선 낮춤) · 근본(원인을 없앰) · 예방(고장 나기 전에 미리 막음) 가운데 하나
@@ -194,26 +184,29 @@ JSON 말고 다른 글은 쓰지 않는다.
 - 완료_확인_기준: 끝났는지 보는 기준
 
 지킬 것:
-- quote는 원문 문장을 글자 그대로 옮긴다. 원문에 없는 항목은 지어내지 말고 content에 「매뉴얼에 없음 — 왜 없다고 봤는지」를 적고 quote는 비운다(본보기와 같은 꼴).
-- 청크 글에 없는 항목은 「같이 읽을 절」에서 찾아 채운다.
+- 근거_문장은 원문 문장을 글자 그대로 옮긴다. 원문에 없는 항목은 지어내지 말고 내용에 「매뉴얼에 없음 — 왜 없다고 봤는지」를 적고 근거_문장은 비운다(본보기와 같은 꼴).
+- 내용은 근거_문장의 뜻을 그대로 적는다 — 시간 · 수치 · 조건을 빼거나 다른 말로 바꾸지 않는다.
+- 청크 글에 없거나 다른 절을 보라고만 적힌 항목은 「같이 읽을 절」에서 찾아 그 절에 적힌 내용으로 채운다.
 '''
 
-EXAMPLE_KEYS = {'sop': 'SOP', 'item': '항목', 'step': '순서', 'content': '내용', 'quote': '근거_문장'}      # 본보기의 키 — 추출 기능이 LLM에게 받는 영어 키(EXTRACT의 KEYS)와 같다
-EXAMPLE_HEAD = '\n\n## 본보기(3회차 SOP 표의 첫 SOP)\n'      # 지시 파일 안 본보기의 머리 — 앞 판(본보기를 data/의 3회차 표에서 그때그때 읽던 판)이 보낸 글과 글자까지 같게
+EXAMPLE = 'SOP-COOL-11'             # 본보기 — VS Code 1의 부탁(EXTRACT)대로 3회차 SOP 표의 첫 SOP
+EXAMPLE_UPDATE = 'SOP-COOL-14'      # VS Code 3이 받는 지시의 본보기 — 새 판에서 다시 뽑는 세 SOP(COOL-11 · 12 · 13)가 아닌 것(extract_prompt_update)
 
 
-def example(table):
-    """3회차 SOP 표 글에서 첫 SOP의 줄들 → 본보기 JSON(키는 영어)."""
-    import csv
-    rows = list(csv.DictReader([l for l in table.splitlines() if not l.startswith('#')]))
-    picked = [{k: r[name] for k, name in EXAMPLE_KEYS.items() if name in r} for r in rows if r['SOP'] == rows[0]['SOP']]
-    return json.dumps(picked, ensure_ascii=False, indent=1)
+def example(table, sop):
+    """3회차 SOP 표 글에서 그 SOP의 줄들 → 본보기 JSON. 칸 이름은 LLM에게 받는 형식(EXTRACT의 ROW_FORM)과 같은 표의 열 이름이다."""
+    rows = [r for r in csv.DictReader([l for l in table.splitlines() if not l.startswith('#')]) if r['SOP'] == sop]
+    if not rows:
+        raise ValueError(f'3회차 SOP 표에 본보기로 쓸 {sop}가 없습니다')
+    return json.dumps({'줄': [{k: r[k] for k in ('SOP', '항목', '순서', '내용', '근거_문장')} for r in rows]}, ensure_ascii=False, indent=1)
 
 
-def extract_prompt():
-    """추출 지시 파일(extract_prompt.md)의 글 — 항목마다 뜻 + 본보기(학생이 받는 3회차 SOP 표의 첫 SOP)."""
+def extract_prompt(sop=EXAMPLE):
+    """추출 지시 파일(extract_prompt.md)의 글 — 항목마다 뜻 + 본보기(학생이 받는 3회차 SOP 표의 SOP 하나)."""
     import data_session4      # 실습시작/ — 생성기 · 시험이 sys.path에 둔다
-    return EXTRACT_PROMPT + EXAMPLE_HEAD + example(data_session4.session3_table())
+    table = data_session4.session3_table()
+    name = next(r['내용'] for r in csv.DictReader([l for l in table.splitlines() if not l.startswith('#')]) if r['SOP'] == sop and r['항목'] == '이름')
+    return EXTRACT_PROMPT + f'\n\n## 본보기(3회차 SOP 표의 「{name}」)\n' + example(table, sop)
 
 
 def extract_files(addon=False):
@@ -315,6 +308,7 @@ def link_rows(rows, graph):
 PICK = '''"""사람이 볼 줄을 고르는 기능 — python run.py pick이 pick_rows(rows, links, quotes)를 부른다.
 
 볼 것 기준: 틀렸을 때 위험한 줄 — 근거 문장이 원문에서 안 찾아진 것, 못 이었거나 새로 세운 이름이 든 것,
+완화 · 근본이 「매뉴얼에 없음」이라 어느 고장에 어떤 관계로 이을지 못 정한 SOP의 그 줄과 적용 대상 줄(그대로 넣으면 고장 유형에서 그 조치를 찾아가지 못한다),
 안전 조건과 금지 사항은 「매뉴얼에 없음」인 줄까지 모두(하나만 잘못 적혀도 사람이 다칠 수 있다 — 빠진 말이나 뒤집힌 뜻은 낱말을 견주는 일로 다 잡히지 않는다),
 그 밖의 항목은 근거 문장과 견줘 부정(않는다 · 금지)이 달라졌거나 근거 문장에 없는 숫자 · 단위가 든 것(부정이나 숫자가 들기만 한 줄은 절반 가까이라 고르는 뜻이 없다)
 — 그리고 나머지에서 무작위로 몇 줄(나머지가 괜찮은지 보려고). 줄마다 고른 까닭을 붙인다.
@@ -333,6 +327,7 @@ def values(text):
 
 def pick_rows(rows, links, quotes):
     loose = {l['줄'] for l in links if l['방법'] in ('남김', '새로')}
+    unsure = {r['SOP'] for r in rows if r['항목'] == '완화_근본' and r['내용'].startswith('매뉴얼에 없음')}
     picked, rest = [], []
     for row in rows:
         why = []
@@ -340,6 +335,8 @@ def pick_rows(rows, links, quotes):
             why.append('근거 문장이 원문에 없음')
         if row['줄'] in loose:
             why.append('못 이었거나 새로 세운 이름')
+        if row['SOP'] in unsure and row['항목'] in ('완화_근본', '적용_대상'):
+            why.append('어느 고장에 어떤 관계로 이을지 못 정함')
         if row['항목'] in ('안전_조건', '금지_사항'):
             why.append(row['항목'].replace('_', ' '))
         if row['근거_문장'] and bool(NEGATIVE.search(row['내용'])) != bool(NEGATIVE.search(row['근거_문장'])):
@@ -467,7 +464,7 @@ MATCH (:FailureMode)-[:PREVENTED_BY]->(p:Skill)-[:HAS_COMPLETION_CRITERION]->(k:
 RETURN p.sopId AS SOP, p.name AS 조치, k.text AS 완료_확인_기준, k.evidence AS 근거_문장, k.doc + ' ' + k.rev + '판 · ' + k.section AS 출처;
 '''
 
-REVIEW_HEAD = '# 판정 하나마다 한 줄 — 줄: 판정한 줄(sop_rows.csv의 줄 열 그대로) · 판정: 채택 · 수정 · 제외 · 보류 · 내용: 판정할 때 본 그 줄의 내용(sop_rows.csv의 내용 그대로 — 다시 뽑아 내용이 바뀌면 그 판정은 쓰지 않는다) · 고친_내용: 수정이면 고친 값 · 근거_문장: 고친 값이나 판정의 근거 문장(원문 글자 그대로 — 매뉴얼이 고쳐져 이 문장이 원문에서 사라지면 그 판정은 쓰지 않는다) · 까닭 · 판정한_사람 · 판정한_때 (쉼표가 든 값은 큰따옴표로 감싼다)'
+REVIEW_HEAD = '# 판정 하나마다 한 줄 — 줄: 판정한 줄(sop_rows.csv의 줄 열 그대로) · 판정: 채택 · 수정 · 제외 · 보류 · 내용: 판정할 때 본 그 줄의 내용(sop_rows.csv에서 그 줄을 읽어 글자 그대로, 손으로 옮겨 적지 않는다 — 다시 뽑아 내용이 바뀌면 그 판정은 쓰지 않는다) · 고친_내용: 수정이면 고친 값 · 근거_문장: 고친 값이나 판정의 근거 문장(원문 글자 그대로 — 매뉴얼이 고쳐져 이 문장이 원문에서 사라지면 그 판정은 쓰지 않는다) · 까닭 · 판정한_사람 · 판정한_때 (쉼표가 든 값은 큰따옴표로 감싼다)'
 REVIEW_COLUMNS = '줄,판정,내용,고친_내용,근거_문장,까닭,판정한_사람,판정한_때'
 
 
@@ -512,7 +509,7 @@ def update_files():
     return {'changed.cypher': CHANGED, 'load.py': LOAD_V2}
 
 
-# VS Code 3 마지막 단계: 답안지의 질문 2 답을 새 판(3판 8.6 — data_session4.RECOVER_NEW) 원문으로 고친 것(새 틀 가이드의 명령 창 대조가 쓴다)
+# VS Code 3 6단계(같은 질문을 다시 묻기 앞 — 부탁 OURS): 답안지의 질문 2 답을 새 판(3판 8.6 — data_session4.RECOVER_NEW) 원문으로 고친 것(새 틀 가이드의 명령 창 대조가 쓴다)
 EXPECTED_Q2 = ('2,조치 뒤 15분 동안 유온 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지되면 완화된 것,'
                '조치 뒤 15분 동안 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지되면 완화에 성공한 것이다.,HM-8\n')
 EXPECTED_Q2_NEW = ('2,"조치 뒤 15분 동안 유온 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지되며, 같은 15분 동안 냉각 효율 CE가 조치 전보다 떨어지지 않으면 완화된 것",'
@@ -521,31 +518,11 @@ assert EXPECTED.count(EXPECTED_Q2) == 1
 EXPECTED_UPDATE = EXPECTED.replace(EXPECTED_Q2, EXPECTED_Q2_NEW)
 
 
-PROHIBITION_RULE = '- 금지_사항은 그 문장만 읽어도 무엇을 하면 안 되는지 알 수 있게 적는다(「…하지 않는다」처럼).\n'      # 부탁 06-1(BANS) 끝이 더하게 한 한마디
-SAFETY_RULE = '- 안전_조건은 근거 문장에 적힌 할 일을 하나도 빼지 않고 다 적는다.\n'      # 부탁 06-2(SAFETY)가 더하게 한 한마디
-
-
-def extract_prompt_load():
-    """VS Code 2를 마친 추출 지시 — 판정하며 뜻이 거꾸로 읽히는 금지 사항과 근거 문장의 말을 일부 빠뜨린 안전 조건을 고친 뒤 부탁 06-1 · 06-2로 「지킬 것」에
-    한마디씩 더한 판(갱신 랩이 받는다). 추출 랩 완성본은 녹화에서 받은 LLM의 답을 다시 쓰니 VS Code 1 판(extract_prompt) 그대로 둔다 — 지시 글이 바뀌면 같은 요청으로 보지 않는다."""
-    text, anchor = extract_prompt(), '- 청크 글에 없는 항목은 「같이 읽을 절」에서 찾아 채운다.\n'
-    if text.count(anchor) != 1:
-        raise ValueError(f'추출 지시의 「지킬 것」 끝 줄이 {text.count(anchor)}번 있습니다(한 번이어야 함)')
-    return text.replace(anchor, anchor + PROHIBITION_RULE + SAFETY_RULE)
-
-
 def extract_prompt_update():
-    """VS Code 3 4단계: 추출 지시 안 본보기(팬 최대 운전)의 완료 확인 기준을 새 판(3판 8.6 — data_session4.RECOVER_NEW) 원문으로 고친 것(부탁 OURS — 강사 참조 시험이 쓴다)."""
-    import data_session4 as D4
-    old_quote, new_quote = json.dumps(D4.RECOVER_OLD, ensure_ascii=False), json.dumps(D4.RECOVER_NEW, ensure_ascii=False)
-    old_text = json.dumps('조치 뒤 15분 동안 유온 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지된다', ensure_ascii=False)
-    new_text = json.dumps('조치 뒤 15분 동안 유온 TS1이 55 ℃ 미만이고 경보가 해제된 상태가 유지되며, 같은 15분 동안 냉각 효율 CE가 조치 전보다 떨어지지 않는다', ensure_ascii=False)
-    text = extract_prompt_load()
-    for old, new in ((old_quote, new_quote), (old_text, new_text)):
-        if text.count(old) != 1:
-            raise ValueError(f'추출 지시의 본보기에 고칠 글이 {text.count(old)}번 있습니다(한 번이어야 함): {old[:60]}')
-        text = text.replace(old, new)
-    return text
+    """VS Code 3 랩이 받는 추출 지시 — 뜻은 VS Code 1과 같고 본보기만 이번에 다시 뽑지 않는 쿨러 핀 세척이다. 새 판에서 다시 뽑는 세 줄은 모두 회복 판정 절의 한 문장에서
+    나오는데, 그 문장을 쓰는 팬 최대 운전을 본보기로 두면 LLM에게 답(또는 지난 판의 답)을 먼저 보여 주고 뽑게 하는 것이 된다 — 새 판 문장을 본보기에 적어 준 시험에서
+    본보기에만 있는 말(「유온 TS1이」)이 세 줄에 그대로 나왔다(작업 2026-12-16_통합4-정독윤문 검토/실제장면_실습2.md 1-1). 쿨러 핀 세척은 2판과 3판이 같고 완료 확인 기준도 제 절에서 나온다."""
+    return extract_prompt(EXAMPLE_UPDATE)
 
 
 # ───────────────────────────── 추가 단계 강사 판(extra/를 data/에 넣은 뒤 — 강사 참조 시험 · 완성본이 쓴다) ─────────────────────────────
@@ -572,7 +549,7 @@ assert LOAD.count('    return out\n') == 1
 LOAD_MODEL = LOAD.replace('    return out\n', SCOPE_LINK) + SCOPE_READ
 # 질문 7(부탁 MODEL — 06덧 10-3): 설비마다, 그 설비 모델에 쓰는 매뉴얼에서 냉각 성능이 떨어질 때 할 완화 조치와 근본 조치를 빠짐없이.
 # 답 표의 열은 부탁이 정한 넷(설비 · 조치 · 근거_문장 · 출처), 답안지는 앞에서 만든 답안지에 일곱 번째 질문으로 두 모델(1~3호기 HPP-45A · 4호기 HPP-45B)에 한 번씩.
-# 앞 판은 완화(MITIGATED_BY)만 따라가 A 셋 · B 둘이었다 — 부탁과 대본(xl0206 · xl0305 — A 다섯 · B 넷)이 완화와 근본을 다 찾게 한 뒤로 이 판만 달랐다.
+# A 모델은 완화 셋 · 근본 넷(쿨러 팬 점검 · 벨트 교체는 검토에서 근본으로 정한 것), B 모델은 완화 둘 · 근본 둘이다.
 QUESTION_MODEL = '''
 // 질문 7 — 설비마다 그 설비 모델에 쓰는 매뉴얼에서 냉각 성능이 떨어질 때 할 완화 · 근본 조치
 MATCH (a:Asset)-[:HAS_MODEL]->(:Model)<-[:APPLIES_TO]-(p:Skill)<-[:MITIGATED_BY|REMEDIED_BY]-(f:FailureMode)
@@ -586,8 +563,8 @@ ORDER BY 설비, p.sopId;
 
 
 EXPECTED_MODEL = ('7,1~3호기(HPP-45A): 완화 SOP-COOL-11 팬 최대 운전 · SOP-COOL-12 팬 최대 운전과 부하 80 % · SOP-COOL-13 부하 70 %와 야간 핀 세척 / '
-                  '근본 SOP-COOL-14 쿨러 핀 세척 · SOP-COOL-15 캐비닛 환기 보강,'
-                  '원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다. | 원인에 맞는 근본 조치를 CMMS 작업지시로 발행한다.,HM-8\n'
+                  '근본 SOP-FAN-11 쿨러 팬 점검 · SOP-FAN-12 벨트 교체 · SOP-COOL-14 쿨러 핀 세척 · SOP-COOL-15 캐비닛 환기 보강,'
+                  '원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다. | 최근 2분 팬 진동 VS1 평균이 0.9 mm/s 이상이면 HM-8.1 점검으로 넘어간다. | 원인에 맞는 근본 조치를 CMMS 작업지시로 발행한다.,HM-8\n'
                   '7,4호기(HPP-45B): 완화 SOP-HX-11 냉각수 밸브 전개 · SOP-HX-12 냉각수 밸브 전개와 부하 80 % / '
                   '근본 SOP-HX-21 냉각수 스트레이너 청소 · SOP-HX-22 플레이트 팩 세척,'
                   '원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다. | 원인에 맞는 근본 조치를 CMMS 작업지시로 발행한다.,HX-45\n')

@@ -230,19 +230,17 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
             columns, rows = trace(folder, L4.TRACE_QUERY)
             assert rows and columns == ['항목', '내용', '근거_문장', '절', '문서와_판', '판정', '까닭', '판정한_사람', '판정한_때'], ('따라가기 쿼리', columns, rows[:2])
             out['02-trace'] = '\n'.join(' | '.join('' if v is None else str(v) for v in row) for row in rows)
-            go('04a', 'diff')
-            go('04b', 'changed', files={'changed.cypher': A.CHANGED})
-            # 본보기(추출 지시 안 팬 최대 운전의 완료 확인 기준)와 답안지 질문 2를 새 판으로 맞춘 뒤 다시 뽑는다 — 가이드 4단계(부탁 OURS)의 차례
-            put(folder, {'extract_prompt.md': A.extract_prompt_update(), 'expected_answers.csv': A.EXPECTED_UPDATE})
-            go('04c', 'reextract')
-            go('05a', 'pick')
+            go('03a', 'diff')
+            go('03b', 'changed', files={'changed.cypher': A.CHANGED})
+            go('05', 'reextract')
+            go('06a', 'pick')
             verdicts = Path(review) if review else SHIPPED / '통합반' / 'review_log_update.csv'
-            go('05b', 'load', files={'review_log.csv': verdicts.read_text(encoding='utf-8'), 'load.py': A.LOAD_V2})
-            go('06', 'ask')
+            go('06b', 'load', files={'review_log.csv': verdicts.read_text(encoding='utf-8'), 'load.py': A.LOAD_V2})
+            go('07', 'ask', files={'expected_answers.csv': A.EXPECTED_UPDATE})      # 답안지 질문 2를 새 판으로 고친 뒤 같은 질문을 다시 묻는다 — 가이드 7단계(부탁 OURS)의 차례
             if course == '실전반':
                 take_extra(folder)
-                go('07a', 'load', files=A.update_addon_files())
-                go('07b', 'ask')
+                go('08a', 'load', files=A.update_addon_files())
+                go('08b', 'ask')
     finally:
         drop_db(folder)
     return out

@@ -17,7 +17,8 @@ EXTRACTED = D.DATA / 'extracted' / 'sop_rows.csv'      # 앞에서 SOP를 뽑아
 ROWS_FILE = D.OUTPUT / 'sop_rows.csv'                  # 이 폴더에서 다시 뽑았으면 이쪽
 LINKS_FILE = D.OUTPUT / 'links.csv'
 PICK_FILE = D.OUTPUT / 'review_list.csv'
-SEEN_FILE = D.OUTPUT / 'review_seen.csv'      # 한 번이라도 볼 줄로 고른 줄 — 앞에서 골라 판정했지만 이번 고르기에서는 고르지 않은 줄을 따로 보이려고
+SEEN_FILE = D.OUTPUT / 'review_seen.csv'      # 한 번이라도 볼 줄로 고른 줄 — 앞에서 골라 판정했지만 이번 고르기에서는 고르지 않은 줄을 따로 보이려고. 판정_기다림 ○는 판정 없이 화면에 나온 적이 있는 줄(picked_unread)
+VERSIONS_FILE = D.OUTPUT / 'row_versions.csv'      # 이 폴더에서 한 번이라도 쓴 SOP 줄의 글 — 다시 뽑아 줄이 바뀐 뒤에도 지난 판정이 어느 글에 내린 것인지 안다(miscopied)
 REVIEW = D.FEATURES / 'review_log.csv'
 EXPECTED = D.FEATURES / 'expected_answers.csv'
 QUESTIONS = D.FEATURES / 'questions.cypher'
@@ -103,6 +104,58 @@ def stale_reviews(rows):
     live = {v['줄'] for v, why in found if not why}
     stale = sorted((v['줄'], why) for v, why in found if why and v['줄'] not in live)
     return stale, sum(1 for v, why in found if why and v['줄'] in live)
+
+
+def known_texts(rows):
+    """줄 이름마다 이 폴더에 있었던 글들 — 앞에서 받은 줄(data/extracted/), 지금 줄, 이 폴더에서 다시 뽑아 쓴 적 있는 줄. 지금 줄을 더해 파일에 남긴다."""
+    out = {}
+    for source in ([r for _, r in D.table(VERSIONS_FILE)] if VERSIONS_FILE.exists() else []), ([r for _, r in D.table(EXTRACTED)] if EXTRACTED.exists() else []), rows:
+        for r in source:
+            texts = out.setdefault(r['줄'], [])
+            if r['내용'] not in texts:
+                texts.append(r['내용'])
+    D.write_table(VERSIONS_FILE, ['줄', '내용'], [{'줄': k, '내용': t} for k, texts in out.items() for t in texts])
+    return out
+
+
+def miscopied(rows):
+    """판정 표에 옮겨 적다 어긋난 판정 — [(줄, 까닭)]. 줄 이름은 맞는데 「내용」이 이 폴더에 있었던 그 줄의 어느 글과도 다르거나, 「근거_문장」이 그 문서의 어느 판 원문에도 없는 것이다.
+    지난 판에 내린 판정(그 글 · 그 문장이 지난 판에 있다)과 가른다. 이런 판정은 쓰이지 않는데, 그 줄에 뒤에서 채택이 새로 붙으면 사람이 뺀 줄이 말없이 그래프에 들어간다.
+    그래서 다른 판정이 있어도 바로 적을 때까지 넣지 않는다."""
+    if not REVIEW.exists():
+        return []
+    now, known, texts, out = {r['줄']: r for r in rows}, known_texts(rows), {}, []
+    for n, v in D.table(REVIEW, ('줄', '판정', '내용')):
+        row = now.get(v['줄'])
+        if row is None:      # 줄 이름이 없는 판정은 orphan_reviews가 알린다
+            continue
+        doc = row.get('문서_번호', '')
+        if doc not in texts:
+            texts[doc] = [D.document_text(d['파일']) for d in D.document_list() if d['문서_번호'] == doc]
+        evidence = (v.get('근거_문장') or '').strip()
+        if not any(same_text(v['내용'], t) for t in known.get(v['줄'], [])):
+            why = f'내용 칸에 「{v["내용"]}」이라고 적혀 있는데 뽑은 줄은 「{row["내용"]}」이에요'
+        elif evidence and texts[doc] and not any(D.quoted(evidence, t) for t in texts[doc]):
+            why = f'근거 문장 「{evidence}」이 {doc} 원문에 글자 그대로 없어요'
+        else:
+            continue
+        out.append((v['줄'], f'{D.rel(REVIEW)}:{n}의 판정 「{v["판정"]}」 — {why}'))
+    return out
+
+
+FIX_COPY = '뽑은 줄의 내용과 원문의 문장을 글자 그대로 다시 적어야 그 판정이 쓰여요'
+UNREAD = re.compile(r'고르지\s*않|읽지\s*않')      # 사람이 읽지 않고 채택한 줄이라고 남긴 까닭
+
+
+def picked_unread():
+    """사람의 판정을 기다리던 볼 줄인데 까닭에는 고르지 않았다 · 읽지 않았다고 적힌 판정 — [(줄, 까닭)]. 판정이 빠진 줄이 읽지 않은 줄과 함께 채택으로 채워진 것이다.
+    기다리던 줄은 고르기 화면에 판정 없이 나온 줄이다 — 이미 채택한 줄이 새 문서를 더한 뒤 무작위로 다시 골라진 것은 아니다."""
+    if not (PICK_FILE.exists() and SEEN_FILE.exists() and REVIEW.exists()):
+        return []
+    picked = {r['줄'] for _, r in D.table(PICK_FILE)} & {r['줄'] for _, r in D.table(SEEN_FILE) if r.get('판정_기다림')}
+    last = {v['줄']: (n, v) for n, v in D.table(REVIEW, ('줄', '판정', '내용'))}      # 같은 줄에 판정이 여럿이면 맨 뒤의 것
+    return [(line, f'{D.rel(REVIEW)}:{n}의 판정 「{v["판정"]}」 — 볼 줄로 고른 줄인데 까닭에는 「{v.get("까닭", "")}」이라고 적혀 있어요. 사람이 읽고 판정합니다')
+            for line, (n, v) in last.items() if line in picked and UNREAD.search(v.get('까닭') or '')]
 
 
 def links_now():
@@ -242,21 +295,30 @@ def pick(_, rows=None, what='SOP 줄'):
             v = verdict.get(p['줄'], {})
             cells += [{'verdict': v['판정']} if v.get('판정') else {'quiet': '아직'}, v.get('고친_내용', '') or {'quiet': '—'}]
         table_rows.append(cells)
-    seen = [l for l in dict.fromkeys([s['줄'] for _, s in D.table(SEEN_FILE)] if whole and SEEN_FILE.exists() else []) if l in by_line]
+    before = {s['줄']: s.get('판정_기다림', '') for _, s in D.table(SEEN_FILE)} if whole and SEEN_FILE.exists() else {}
+    seen = [l for l in before if l in by_line]
     if whole:
-        D.write_table(SEEN_FILE, ['줄'], [{'줄': l} for l in dict.fromkeys(seen + [p['줄'] for p in picked])])
+        waiting = {l for l, mark in before.items() if mark} | {p['줄'] for p in picked if p['줄'] not in verdict}
+        D.write_table(SEEN_FILE, ['줄', '판정_기다림'], [{'줄': l, '판정_기다림': '○' if l in waiting else ''} for l in dict.fromkeys(seen + [p['줄'] for p in picked])])
     now = {p['줄'] for p in picked}
     earlier = [l for l in seen if l not in now and l in verdict]      # 앞에서 골라 판정했는데 이번에는 고르지 않은 줄
+    beside = [l for l in by_line if l not in now and l not in seen and l in verdict and verdict[l]['판정'] != '채택'] if whole else []      # 고른 적 없지만 사람이 고치거나 뺀 줄
+    wrong = miscopied(rows)
     stale, replaced = stale_reviews(rows)
+    stale = [s for s in stale if s[0] not in {line for line, _ in wrong}]
     blocks = [lead(f'{what} {len(rows)}개 가운데 볼 줄 {len(picked)}개' + (f' · 그 가운데 판정한 줄 {done}개' if done else ''), 'ok',
                    ['고른 줄은 output/review_list.csv에 적었어요'] + (['판정은 app/features/review_log.csv에서 읽어요'] if done else [])
                    + ([f'앞에서 골라 판정했지만 이번 고르기에서는 고르지 않은 줄 {len(earlier)}개는 아래에 따로 보여요'] if earlier else [])
                    + ([f'판정 표에 남은 지난 판정 {replaced}개는 같은 줄의 새 판정으로 바뀌어 쓰지 않아요'] if replaced else [])),
+              *([lead(f'판정 표에 잘못 옮겨 적은 판정이 {len(wrong)}개 있어요 — 이 판정은 쓰이지 않아요', 'warn', FIX_COPY), block('problems', tone='warn', title='어느 줄인가', items=wrong[:12])] if wrong else []),
               block('table', columns=['줄', '내용', '근거 문장', '고른 까닭'] + (['판정', '고친 내용'] if done else []), rows=table_rows)]
     if earlier:
         blocks.append(block('table', title=f'앞에서 골라 판정했지만 이번 고르기에서는 고르지 않은 줄 {len(earlier)}개 — 판정은 판정 표에 그대로 있어요',
                             columns=['줄', '내용', '판정', '고친 내용'],
                             rows=[[l, by_line[l]['내용'], {'verdict': verdict[l]['판정']}, verdict[l].get('고친_내용', '') or {'quiet': '—'}] for l in earlier]))
+    if beside:
+        blocks.append(block('table', title=f'볼 줄로 고르지 않았지만 고치거나 뺀 줄 {len(beside)}개', columns=['줄', '내용', '판정', '고친 내용'],
+                            rows=[[l, by_line[l]['내용'], {'verdict': verdict[l]['판정']}, verdict[l].get('고친_내용', '') or {'quiet': '—'}] for l in beside]))
     if stale:
         blocks.append(block('problems', tone='info', title=f'판정 표에 있지만 쓰지 않은 판정 {len(stale)}개 — 줄마다 까닭을 보고, 지금 내용과 원문으로 다시 판정합니다',
                             items=stale))
@@ -394,6 +456,8 @@ def load(_):
     verdicts = reviews(rows)
     # 넣는 줄은 모두 판정이 있어야 한다 — 판정이 없는 줄을 넣으면 그래프에서 누가 어떻게 보고 넣었는지(출처)가 비고,
     # 판정 표의 줄 이름이 어긋나 판정이 쓰이지 않은 줄(「않는다」를 되살린 수정 같은)이 뽑힌 글 그대로 들어간다.
+    if wrong := miscopied(rows) + picked_unread():      # 사람이 뺀 줄 · 사람이 봐야 할 줄이 채택으로 새로 채워져 말없이 들어가지 않게, 다른 판정이 있어도 멈춘다
+        raise D.Stop([(D.rel(REVIEW), f'판정 표에서 바로 적어야 할 판정 {len(wrong)}개 — {FIX_COPY}. 그 줄에 다른 판정을 덧붙였으면 사람이 정한 것인지도 봅니다')] + wrong[:12])
     judged_lines = {v['줄'] for v in verdicts}
     stale = dict(stale_reviews(rows)[0])      # 판정은 있지만 쓸 수 없는 줄 — 그 까닭
     unusable = [r['줄'] for r in rows if r['줄'] not in judged_lines and r['줄'] in stale]
@@ -402,7 +466,7 @@ def load(_):
         problems = []
         if lacking:
             problems.append((D.rel(REVIEW), f'판정이 없는 줄 {len(lacking)}개(처음 몇 줄: {", ".join(lacking[:5])}) — 넣는 줄은 모두 판정이 있어야 해요. '
-                                            '고른 줄은 판정을 말해 적고, 고르지 않은 줄은 볼 줄로 고르지 않았다는 까닭과 함께 채택으로 적은 뒤 넣습니다'))
+                                            '고른 줄은 판정을 말해 적고, 고르지 않은 줄은 사람이 읽지 않은 줄이라는 까닭과 함께 채택으로 적은 뒤 넣습니다'))
         if unusable:
             problems.append((D.rel(REVIEW), f'판정이 있지만 쓸 수 없는 줄 {len(unusable)}개 — 아래 까닭을 보고 그 줄을 지금 내용과 원문으로 다시 판정합니다'))
             problems += [(line, stale[line]) for line in unusable[:6]]

@@ -63,20 +63,21 @@ ANSWER_TOKENS = 16_000   # 요청마다 답의 길이 상한 — LLM은 생각�
 
 
 class Asker:
-    """기능에 넘기는 ask(글) — 부를 때마다 LLM에 한 번 보내고 답 글을 돌려준다. 같은 글이면 받아 둔 답을 쓴다.
+    """기능에 넘기는 ask(글, 형식) — 부를 때마다 LLM에 한 번 보내고 답 글을 돌려준다. 같은 글 · 같은 형식이면 받아 둔 답을 쓴다.
+    형식(받을 답의 JSON 스키마)을 주면 요청에 함께 넘긴다(구조화 출력) — 답 글은 그 칸 이름과 꼴의 JSON이다.
     답이 길이 상한에서 잘렸거나 쓸 내용이 없으면 그 답을 기능에 넘기지 않고 멈춘다 — 잘린 답으로 뽑으면 줄이 빠진 채 지나가기 때문이다."""
 
     def __init__(self):
         self.sent = 0
         self.reused = 0
 
-    def __call__(self, text):
+    def __call__(self, text, form=None):
         if not isinstance(text, str):
             raise Stop([('ask', f'ask(글)에는 LLM에 보낼 글(str) 하나를 넘깁니다 — 지금 넘긴 것은 {type(text).__name__}예요. '
                                 '지시와 청크를 나눠 두었으면 한 글로 이어 붙여 넘깁니다.')])
         if not text.strip():
             raise Stop([('ask', 'LLM에 보낼 글이 비어 있어요 — ask(글)에는 보낼 글 하나를 넘깁니다.')])
-        reply = llm_client.ask(text)
+        reply = llm_client.ask(text, form=form)
         if reply.get('sent'):
             self.sent += 1
         else:
@@ -84,6 +85,10 @@ class Asker:
         if reply.get('finish_reason') == 'length':
             raise Stop([(reply['file'], f'LLM의 답이 길이 상한({llm_client.MAX_TOKENS:,}토큰)에서 잘려 끝까지 오지 않았어요. '
                                         '한 번에 받는 양을 줄이게(청크를 더 작게 나누거나 부탁을 나눠) 고친 뒤 다시 실행합니다.')])
+        if reply.get('off_form'):
+            raise Stop([(reply['file'], f'받을 형식을 함께 넘겼는데 LLM이 그 형식대로 답하지 않았어요({reply["off_form"]}). 같은 명령을 다시 실행하면 한 번 더 보냅니다. '
+                                        '또 그러면 지금 쓰는 LLM이 받을 형식을 함께 받는 기능(구조화 출력, structured outputs)을 지원하지 않는 것일 수 있으니, '
+                                        '지원하는 모델 이름으로 .env의 LLM_MODEL을 바꿉니다.')])
         if reply.get('usable') is False:
             raise Stop([(reply['file'], f'LLM이 쓸 수 있는 답을 주지 않았어요({reply.get("note", "답 글이 비어 있음")}). '
                                         '같은 명령을 다시 실행하면 한 번 더 보냅니다.')])

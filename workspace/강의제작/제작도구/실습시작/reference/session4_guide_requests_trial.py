@@ -69,11 +69,12 @@ LOAD = [('01', ('run',)), ('02', ('run', 'db')), ('03', ('ask', 'EXPECT', NEW)),
         ('09', ('run', 'load')), ('09', ('run', 'ask')),
         # 질문 결과를 답안지로 채점한 자리 — 틀린 답의 자리(쿼리 · 넣기 · 뽑기 · 잇기 · 답안지)를 짚어 고쳐 달라는 말(결과마다 달라 멈춘다. 고칠 것이 없으면 이 세 줄을 뺀다)
         ('09', ('say', 'ask_fix.txt', GO)), ('09', ('run', 'load')), ('09', ('run', 'ask'))]
-UPDATE = [('01', ('run',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUERY')), ('03', ('env',)),
-          ('04', ('run', 'diff')), ('04', ('ask', 'FIND', NEW)), ('04', ('run', 'changed')), ('04', ('ask', 'OURS', GO)), ('04', ('run', 'reextract')),
-          # FRESH는 세 줄이 모두 새 판의 조건을 옮겼을 때의 판정 말이다 — 다르게 뽑혔으면 그 결과에 맞는 판정을 ('05', ('say', '<이름>.txt', GO))로 바꿔 잇는다
-          ('05', ('run', 'pick')), ('05', ('ask', 'FRESH', GO)), ('05', ('ask', 'KEEP', GO)), ('05', ('run', 'load')), ('06', ('run', 'ask'))]
-# 넣기 · 질문 결과가 답안지와 다르면 그 자리를 짚어 고쳐 달라는 말을 위 끝에 더한다 — v2u는 넣기가 조치 방법을 두 벌로 만들어 ('06', ('say', 'keep_fix.txt', GO)) · load · ask가 들었다
+UPDATE = [('01', ('run',)), ('02', ('run', 'db')), ('02', ('browser', 'TRACE_QUERY')),
+          ('03', ('run', 'diff')), ('03', ('ask', 'FIND', NEW)), ('03', ('run', 'changed')), ('04', ('env',)), ('05', ('run', 'reextract')),
+          # FRESH는 세 줄이 모두 새 판의 조건을 옮겼을 때의 판정 말이다 — 다르게 뽑혔으면 그 결과에 맞는 판정을 ('06', ('say', '<이름>.txt', GO))로 바꿔 잇는다
+          ('06', ('run', 'pick')), ('06', ('ask', 'FRESH', GO)), ('06', ('ask', 'KEEP', GO)), ('06', ('run', 'load')),
+          ('07', ('ask', 'OURS', GO)), ('07', ('run', 'ask'))]
+# 넣기 · 질문 결과가 답안지와 다르면 그 자리를 짚어 고쳐 달라는 말을 위 끝에 더한다 — v2u는 넣기가 조치 방법을 두 벌로 만들어 ('07', ('say', 'keep_fix.txt', GO)) · load · ask가 들었다
 # 실전반 추가 단계 — 통합반 길이 끝난 자리에서 그 단계의 부탁 · 명령을 잇는다(실전반에만 내는 가이드와 같은 차례). 자료는 랩 맨 위 extra/에 처음부터 있고,
 # 그 단계 첫 부탁이 data/의 같은 자리에 넣게 한다(규칙 파일 끝 줄 — session4_labs.EXTRA_RULE4)
 PATHS = {
@@ -86,7 +87,7 @@ PATHS = {
     ('load', '실전반'): (L.LOAD_FOLDER, LOAD + [('10', ('ask', 'HX_PLACE', GO)), ('10', ('run', 'link')), ('10', ('run', 'pick')), ('10', ('ask', 'HX_VERDICT', GO)),
                                               ('10', ('ask', 'MODEL', GO)), ('10', ('run', 'load')), ('10', ('run', 'add')), ('10', ('run', 'ask'))]),
     ('update', '통합반'): (L.UPDATE_FOLDER, UPDATE),
-    ('update', '실전반'): (L.UPDATE_FOLDER, UPDATE + [('07', ('ask', 'RETIRE', GO)), ('07', ('run', 'load')), ('07', ('run', 'ask'))]),
+    ('update', '실전반'): (L.UPDATE_FOLDER, UPDATE + [('08', ('ask', 'RETIRE', GO)), ('08', ('run', 'load')), ('08', ('run', 'ask'))]),
 }
 # --no-key(머리말): LLM을 부르는 run.py 명령, 키가 없어 멈춘 명령의 표식(session4_shared/common.NO_KEY의 첫머리 — 학생 기능이 감싸 다시 던져도 글에 남는다),
 # 바로 앞 LLM 명령의 결과가 있어야 뜻이 있는 부탁 · 판정 말(그 결과를 원문과 견주거나 고른 줄을 판정하는 자리)

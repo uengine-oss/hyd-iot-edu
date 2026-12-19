@@ -91,7 +91,9 @@ LLM_DOC = '''"""LLM(OpenAI 호환 /chat/completions)에 요청을 보내는 도�
 
 - 쓰는 법(명령 · 응답 기록 자리 · 이 폴더의 안내용 상한 · 답의 길이 상한)은 run.py 맨 위 설명과 run.py의 configure(…)에 있다.
   키 없이 채팅으로 받은 답 남기기와 받은 답 기록 수 보기도 run.py로 한다: python run.py --paste <요청 해시> --model <모델 이름> · python run.py --count
-- 코드에서: ask(요청) — 요청은 글 하나 또는 [{"role": "system"|"user", "content": "..."}] 목록. 돌려주는 dict의 response_text가 받은 답 글이다.
+- 코드에서: ask(요청, form=형식) — 요청은 글 하나 또는 [{"role": "system"|"user", "content": "..."}] 목록. 돌려주는 dict의 response_text가 받은 답 글이다.
+  형식(JSON 스키마)을 주면 요청에 함께 넘겨(구조화 출력) LLM이 그 칸 이름과 꼴대로만 답한다 — 다듬기와 온 답 보기는 app/utils/answer_form.py.
+  서비스가 이 기능을 받지 않거나 형식을 버리고 답하면 조용히 넘어가지 않고 알리고 멈춘다.
 - 보낸 요청과 받은 답은 응답 기록 파일 하나에 남는다(키 · 헤더는 남기지 않는다). 같은 모델 · 같은 요청이면 다시 보내지 않고 이 폴더의 그 기록을 쓴다.
 - 답이 비었거나 서버가 걸러 낸 답은 쓸 수 없는 기록으로 남기고 알린다 — 같은 요청을 다시 실행하면 한 번 더 보낸다(같은 요청은 두 번까지).
 - 키가 없으면 보내지 않고, 무엇을 했는지 알린 뒤 멈춘다.
@@ -106,6 +108,54 @@ LLM_SWAPS = (
     ("f'모델 서버에 닿지 못했습니다(", "f'LLM에 닿지 못했습니다("),
     ("/에 모델 서버로 보낸 기록이 {count}개라", "/에 LLM에 보낸 기록이 {count}개라"),
     ("/: 모델 서버로 보낸 기록 {len(sent)}개", "/: LLM에 보낸 기록 {len(sent)}개"),
+)
+
+# 받을 형식(JSON 스키마)을 요청에 함께 넘기기 — 이론의 구조화 출력을 랩이 실제로 쓴다(2026-12-19). 앞 판은 지시 글로만 JSON을 부탁해 한글 칸 이름이 가끔 한 글자씩
+# 한자로 바뀌어 왔고, 그것을 피하려고 키를 영어로 받게 했다 — 형식을 함께 넘기면 생기지 않는 고장이라 그 말을 뺐다(작업 2026-12-16_통합4-정독윤문
+# 검토/실제장면_포털실습1.md 1-2). 공용 lab_llm.py는 다른 회차도 쓰니 이 회차 사본에만 넣는다. 형식을 다듬고 온 답을 보는 일은 session4_shared/answer_form.py다.
+FORM_SWAPS = (
+    ('HERE = Path(__file__).resolve().parent\n', 'from app.utils import answer_form\n\nHERE = Path(__file__).resolve().parent\n'),
+    ("def body_of(messages, model):\n    return {'model': model, 'messages': messages, 'max_completion_tokens': MAX_TOKENS}\n",
+     "def body_of(messages, model, form=None):\n"
+     "    body = {'model': model, 'messages': messages, 'max_completion_tokens': MAX_TOKENS}\n"
+     "    if form is not None:      # 받을 형식도 함께 넘긴다 — LLM이 이 칸 이름과 꼴대로만 답한다(구조화 출력)\n"
+     "        body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': 'answer', 'strict': True, 'schema': form}}\n"
+     "    return body\n"),
+    ('def _reason(error):\n', 'FORM_WORDS = (\'response_format\', \'json_schema\', \'structured\', \'output_format\', \'output_config\')      # 받을 형식 탓에 거절한 글에 나오는 말\n\n\ndef _reason(error, form=False):\n'),
+    ("        detail = json.loads(error.read().decode('utf-8')).get('error') or {}\n    except ValueError:\n",
+     "        detail = json.loads(error.read().decode('utf-8'))\n"
+     "        detail = (detail[0] if isinstance(detail, list) else detail).get('error') or {}      # 오류를 목록에 담아 보내는 서비스도 있다\n"
+     "        detail = detail if isinstance(detail, dict) else {'message': detail}\n"
+     "    except (ValueError, AttributeError, IndexError):\n"),
+    ("    if error.code == 404:\n",
+     "    if form and any(word in message.lower() for word in FORM_WORDS):\n"
+     "        return (f'지금 쓰는 LLM이 받을 형식(JSON 스키마)을 함께 넘긴 요청을 받지 않았습니다 — {message[:200]}. 개인 키를 쓰고 있으면, 구조화 출력(structured outputs)을 '\n"
+     "                '지원하는 모델 이름으로 .env의 LLM_MODEL을 바꿉니다. 지원하는 모델인데도 이 글이 나오면 넘긴 형식에 그 서비스가 받지 않는 조건이 있는지 이 글을 Codex에 붙여 물어봅니다')\n"
+     "    if error.code == 404:\n"),
+    ("        return f'서버가 요청의 모양을 받지 않았습니다 — {message[:200]}'\n",
+     "        return f'서버가 요청의 모양을 받지 않았습니다 — {message[:200]}' + ('. 받을 형식을 함께 넘긴 요청이라, 지금 쓰는 LLM이 구조화 출력(structured outputs)을 지원하지 않는 것일 수도 있습니다' if form else '')\n"),
+    ("{_reason(error)}.')\n", "{_reason(error, \'response_format\' in body)}.')\n"),
+    ("def write_request(digest, messages):\n", "def write_request(digest, messages, form=None):\n"),
+    ("    path.write_text(''.join(f'## {m[\"role\"]}\\n\\n{m[\"content\"]}\\n\\n' for m in messages), encoding='utf-8', newline='\\n')\n",
+     "    asked = f'## 받을 형식(JSON 스키마) — 이 칸 이름과 꼴의 JSON으로만 답한다\\n\\n{json.dumps(form, ensure_ascii=False, indent=1)}\\n' if form else ''\n"
+     "    path.write_text(''.join(f'## {m[\"role\"]}\\n\\n{m[\"content\"]}\\n\\n' for m in messages) + asked, encoding='utf-8', newline='\\n')\n"),
+    ("def ask(request, again=False):\n", "def ask(request, again=False, form=None):\n"),
+    ("    messages = as_messages(request)\n    conf = settings()\n",
+     "    messages = as_messages(request)\n"
+     "    try:\n"
+     "        form = None if form is None else answer_form.prepared(form)\n"
+     "    except answer_form.Wrong as wrong:\n"
+     "        raise Stop(str(wrong))\n"
+     "    conf = settings()\n"),
+    ("    body = body_of(messages, conf['LLM_MODEL'])\n", "    body = body_of(messages, conf['LLM_MODEL'], form)\n"),
+    ("        path = write_request(digest, messages)\n", "        path = write_request(digest, messages, form)\n"),
+    ("    ok = bool(text.strip()) and finish not in EMPTY_REASONS and not refusal\n",
+     "    off = answer_form.differs(text, form) if form is not None and text.strip() and finish != 'length' and not refusal else ''      # 길이 상한에서 잘린 답은 잘렸다고 따로 알린다\n"
+     "    ok = bool(text.strip()) and finish not in EMPTY_REASONS and not refusal and not off\n"),
+    ("        data['note'] = f'서버가 거절함: {refusal}' if refusal else f'끝난 까닭 {finish}' + (', 답 글이 비어 있음' if not text.strip() else '')\n",
+     "        data['note'] = f'서버가 거절함: {refusal}' if refusal else f'받을 형식과 다름: {off}' if off else f'끝난 까닭 {finish}' + (', 답 글이 비어 있음' if not text.strip() else '')\n"
+     "        data['off_form'] = off\n"),
+    ('경고: 받은 답에 쓸 내용이 없습니다({data["note"]}).', '경고: 받은 답을 쓸 수 없습니다({data["note"]}).'),
 )
 
 
@@ -133,7 +183,7 @@ def llm_client_source():
     if not text.startswith('"""LLM(OpenAI 호환') or text.count('\n"""\n') < 1:
         raise ValueError('lab_llm.py의 머리말 꼴이 바뀌었습니다 — session4_labs.LLM_DOC를 바꿔 끼울 자리를 다시 정합니다.')
     text = LLM_DOC + text.split('\n"""\n', 1)[1]
-    for old, new in LLM_SWAPS:
+    for old, new in LLM_SWAPS + FORM_SWAPS:
         if text.count(old) != 1:
             raise ValueError(f'lab_llm.py에 바꿔 끼울 글이 {text.count(old)}번 있습니다(한 번이어야 함): {old[:60]}')
         text = text.replace(old, new)
@@ -169,6 +219,7 @@ def provided(folder, run_name, actions, lab, doc=None):
     for name, source in actions.items():
         F.write(folder / 'app/utils' / name, (SHARED / source).read_text(encoding='utf-8'))
     F.write(folder / 'app/utils/llm_client.py', llm_client_source())
+    F.write(folder / 'app/utils/answer_form.py', (SHARED / 'answer_form.py').read_text(encoding='utf-8'))
     if db:
         import session2_graph_project as GP
         F.write(folder / 'app/utils/db.py', GP.db_source())
@@ -322,14 +373,14 @@ SHOWN = {
                 '- 이은 이름 51개 — 같은 이름끼리 묶음\n'
                 '  주 펌프 A … | HYD-01:주 펌프 (A) / HYD-02… …\n'
                 '…'),
-        '05': ('■ SOP 줄 242개 가운데 볼 줄 54개\n'
+        '05': ('■ SOP 줄 242개 가운데 볼 줄 58개\n'
                 '  고른 줄은 output/review_list.csv에 적었어요\n'
                 '  줄 … | 고른 까닭\n'
                 '  SOP-PM-11:안전_조건:1 … | 안전 조건\n'
                 '  SOP-PM-11:준비사항:1 … | 못 이었거나 새로 세운 이름\n'
                 '  SOP-PM-11:금지_사항:1 … | 금지 사항 …\n'
                 '…'),
-        '06': ('■ SOP 줄 242개 가운데 볼 줄 54개 · 그 가운데 판정한 줄 54개\n'
+        '06': ('■ SOP 줄 242개 가운데 볼 줄 58개 · 그 가운데 판정한 줄 58개\n'
                 '  고른 줄은 output/review_list.csv에 적었어요\n'
                 '  판정은 app/features/review_log.csv에서 읽어요\n'
                 '  줄 … | 판정 | 고친 내용\n'
@@ -380,37 +431,37 @@ SHOWN = {
                 '■ Neo4j Browser 주소\n'
                 '  http://127.0.0.1:…/browser/?connectURL=…\n'
                 '  Username: neo4j / Password: 비워 둠'),
-        '04a': ('■ HM-8 2판 → 3판 — 절 9개 가운데 바뀐 절 1개: HM-8.6 회복 판정\n'
+        '03a': ('■ HM-8 2판 → 3판 — 절 9개 가운데 바뀐 절 1개: HM-8.6 회복 판정\n'
                  '  그대로인 절 8개는 맨 아래에 접어 두었어요\n'
                  '- HM-8.6 회복 판정 — 바뀜(빠진 말은 줄을 긋고, 더한 말은 칠했어요)\n'
                  '  지난 판 … | 새 판\n'
                  '  … | … 해제된 상태가 [유지되며, 같은 15분 동안 냉각 …\n'
                  '…'),
-        '04b': ('■ HM-8: 바뀐 절(HM-8.6 회복 판정)에서 온 지식 3줄\n'
+        '03b': ('■ HM-8: 바뀐 절(HM-8.6 회복 판정)에서 온 지식 3줄\n'
                  '  쿼리에 넘긴 값: $doc = HM-8 · $old_rev = 2 · $new_rev = 3 · $sections = HM-8.6 회복 판정\n'
                  '  SOP         | 항목 …\n'
                  '  SOP-COOL-11 | 완료_확인_기준 | …\n'
                  '  SOP-COOL-12 | 완료_확인_기준 | …\n'
                  '  SOP-COOL-13 | 완료_확인_기준 | …'),
-        '04c': ('■ 다시 뽑은 SOP 3개(SOP-COOL-11, SOP-COOL-12, SOP-COOL-13) — 바뀐 곳 찾기가 찾은 줄 3개를 새로 뽑은 줄 …개로 바꿨어요\n'
+        '05': ('■ 다시 뽑은 SOP 3개(SOP-COOL-11, SOP-COOL-12, SOP-COOL-13) — 바뀐 곳 찾기가 찾은 줄 3개를 새로 뽑은 줄 …개로 바꿨어요\n'
                  '  그 SOP의 나머지 줄 46개와 다른 SOP의 줄은 지난 판 그대로 두고 어느 판에서 왔는지만 새 판으로 적었어요(다시 뽑으면 같은 문장도 말이 조금씩 달라져서)\n'
                  '  LLM에 새로 보낸 것 …번 · 받아 둔 답을 쓴 것 …번\n'
                  '  뽑은 줄은 output/sop_rows.csv에 적었어요\n'
                  '- SOP-COOL-11 — 바꾼 줄, 지난 판과 새로 뽑은 것\n'
                  '…'),
-        '05a': ('■ 새로 뽑힌 줄 …개 가운데 볼 줄 …개\n'
+        '06a': ('■ 새로 뽑힌 줄 …개 가운데 볼 줄 …개\n'
                  '  고른 줄은 output/review_list.csv에 적었어요\n'
                  '…\n'
                  '· 판정 표에 있지만 쓰지 않은 판정 …개 — 줄마다 까닭을 보고, 지금 내용과 원문으로 다시 판정합니다\n'
                  '…'),
-        '05b': ('■ 쿼리 …개를 보냈어요 — …\n'
+        '06b': ('■ 쿼리 …개를 보냈어요 — …\n'
                  '  보낸 쿼리는 output/load.cypher에 적었어요\n'
                  '…\n'
                  '  CompletionCriterion | 11 | 14 | +3\n'
                  '…\n'
                  '- 관계 — 넣기 전과 뒤\n'
                  '…'),
-        '06': ('■ 질문 6개를 랩 DB에 물었어요\n'
+        '07': ('■ 질문 6개를 랩 DB에 물었어요\n'
                 '…\n'
                 '◆ 질문 2 — 팬 최대 운전을 한 뒤 무엇을 보면 완화됐다고 하나?\n'
                 '…\n'
@@ -468,10 +519,10 @@ EXTRA_SHOWN = {
                  '…'),
     },
     'update': {
-        '07a': ('■ 쿼리 …개를 보냈어요 — …\n'
+        '08a': ('■ 쿼리 …개를 보냈어요 — …\n'
                  '  보낸 쿼리는 output/load.cypher에 적었어요\n'
                  '…'),
-        '07b': ('■ 질문 6개를 랩 DB에 물었어요\n'
+        '08b': ('■ 질문 6개를 랩 DB에 물었어요\n'
                  '…\n'
                  '◆ 질문 4 — 2,000시간 정기 점검에는 어떤 부품이 드나?\n'
                  '…\n'
@@ -511,7 +562,7 @@ def ask_doc():
     """run.py 맨 위 설명에서 추출 기능이 받는 ask의 뜻 — LLM을 부르는 자리를 찾을 때 볼 곳."""
     lines = (SHARED / 'run_extract.py').read_text(encoding='utf-8').splitlines()
     at = next(i for i, l in enumerate(lines) if l.startswith('python run.py extract'))
-    return '\n'.join(l.strip() for l in lines[at:at + 3])
+    return '\n'.join(l.strip() for l in lines[at:at + 5])
 
 
 def env_lines():
@@ -525,7 +576,7 @@ def env_lines():
 NO_KEY_WAY = {
     'extract': '온라인 수업에서 개인 키가 없으면 키를 넣지 않고, 이 뒤의 `python run.py extract`는 따로 받는 완성본 폴더에서 실행합니다. '
                '완성본에는 다 고친 기능과 강사가 받은 LLM의 답이 들어 있어, 키 없이 같은 명령이 돌고 마지막 기능의 결과가 나옵니다.',
-    'update': '온라인 수업에서 개인 키가 없으면 키를 넣지 않고, 4단계의 다시 뽑는 명령부터는 따로 받는 완성본 폴더에서 합니다. 다시 뽑은 줄을 뒤 단계가 이어 받으니, '
+    'update': '온라인 수업에서 개인 키가 없으면 키를 넣지 않고, 다음 단계의 다시 뽑는 명령부터는 따로 받는 완성본 폴더에서 합니다. 다시 뽑은 줄을 뒤 단계가 이어 받으니, '
               '완성본 폴더에서 `python run.py db` → `diff` → `changed` → `reextract` → `pick` → `load` → `ask`를 차례대로 실행합니다. '
               '완성본에는 강사가 만든 기능과 판정, 강사가 받은 LLM의 답이 들어 있어 키 없이 돕니다.',
 }
@@ -587,10 +638,12 @@ def extract_steps():
         S('청크마다 SOP를 뽑게 하는 기능 만들기', [
             '이론에서 본 추출입니다. 청크마다 LLM에게 3회차 SOP 표의 항목대로 SOP를 뽑아 오게 합니다.',
             'LLM은 지시에 적힌 것만 압니다. 3회차 표 맨 윗줄의 항목 뜻과 표의 첫 SOP 본보기를 지시에 넣고, 청크는 통째로 보내되 묻는 것은 SOP마다 나눕니다(한꺼번에 받으면 답이 잘립니다). '
-            '항목마다 근거 문장을 원문 글자 그대로 받고, 원문에 없는 항목은 3회차 표처럼 「매뉴얼에 없음」과 그 까닭을 적게 합니다. 답은 JSON(이론의 구조화 출력)으로 받되 키 이름은 영어로 합니다.'],
+            '항목마다 근거 문장을 원문 글자 그대로 받고, 원문에 없는 항목은 3회차 표처럼 「매뉴얼에 없음」과 그 까닭을 적게 합니다.',
+            '답은 이론에서 본 구조화 출력으로 받습니다. 받을 칸을 정한 형식을 LLM을 부를 때 함께 넘기면 LLM은 그 칸 이름과 꼴대로만 답합니다. 지시 글로만 JSON으로 답하라고 하면 칸이 빠지거나 이름이 바뀌어 올 수 있습니다. '
+            '칸 이름은 3회차 표의 열 이름 그대로 씁니다.'],
           '이 기능을 부탁하세요. 실행은 키를 넣은 뒤 8단계에서 합니다.',
           side=[L.file('data/session3_sop_table.csv', sop_table_head())], asks=(EXTRACT,), ai=1, group='추출',
-          tip='추출 기능과, 그 기능이 LLM에게 보내는 지시 글이 생기면 됩니다. 항목 뜻 · 본보기 · 근거 문장 · 영어 키가 지시에 다 들어갔는지 Codex의 답으로 봅니다.'),
+          tip='추출 기능과, 그 기능이 LLM에게 보내는 지시 글이 생기면 됩니다. 항목 뜻 · 본보기 · 근거 문장이 지시에 들어갔는지, 받을 형식을 LLM을 부를 때 함께 넘기는지 Codex의 답으로 봅니다.'),
         S('LLM을 부르는 자리 찾아가기', [
             'Codex가 짠 코드를 다 읽을 필요는 없습니다. LLM을 부르는 자리 하나만 Codex에게 물어 찾아갑니다. 무엇을 언제 물을지는 우리 코드가 정하고, LLM은 불릴 때마다 답만 합니다.'],
           '파일과 줄만 알려 달라고 부탁하고, 답에 뜬 링크를 눌러 그 줄로 가세요.',
@@ -601,7 +654,7 @@ def extract_steps():
             '문서 두 편을 다 돌리기 전에, 3회차 표라는 답안지가 있는 쿨러 매뉴얼만 먼저 돌려 채점합니다. 결과 화면이 3회차 표와 뽑은 것을 항목마다 나란히 놓고, 서로 다른 말을 칠해 줍니다.',
             '적용 대상 · 구성 요소 · 완료 확인 기준은 SOP가 든 절이 아니라 원인 · 회복 판정 절에 있어, 청크 하나만 받은 LLM은 처음에 놓치기 쉽습니다. '
             '그러면 추출 전에 LLM이 목차에서 같이 읽을 절을 고르게 하고, 청크에 없는 항목은 그 절에서 채우게 고칩니다. 근거 문장이 어느 절에서 왔는지는 프로그램이 원문에서 찾아 적게 합니다.',
-            '다시 돌려도 어긋나면, 내가 말한 것이 지시에 다 들어갔는지부터 보게 합니다. 적용 대상에 고장 유형과 함께 원인(쿨러 핀 오염 같은)까지 적어 오면, '
+            '다시 돌려도 어긋나면, 내가 말한 것이 지시에 다 들어갔는지부터 보게 합니다. 고장 유형을 설명한 절을 같이 읽고도 적용 대상이 「매뉴얼에 없음」이면, SOP에 고장 이름이 바로 적혀 있지 않아도 같이 읽은 절로 알 수 있으면 적게 합니다. 적용 대상에 고장 유형과 함께 원인(쿨러 핀 오염 같은)까지 적어 오면, '
             '적용 대상에는 고장 유형의 이름만 적게 항목 뜻을 더 분명히 합니다. 한 SOP에 맞춘 답이나 절 이름을 지시에 적지는 않습니다. 쿨러는 맞아도 다음 문서에는 통하지 않습니다.'],
           '쿨러 매뉴얼만 돌려 채점하고, 어긋난 곳을 말해 기능을 고치게 한 뒤 다시 돌리세요. 쿨러가 맞으면 문서 두 편을 다 돌리세요.',
           run=[('python run.py extract HM-8', E('08')), ('python run.py extract', E('08b'))], asks=(CONTEXT, TUNE), ai=2,
@@ -721,7 +774,7 @@ LOAD_LEAD = '앞에서 매뉴얼로 뽑은 SOP 줄을 2회차 지식 그래프�
 LOAD_READY = '4-5 실습 파일과, Codex를 쓸 수 있는 VS Code, 그리고 켜 둔 Docker Desktop이 필요합니다.'
 SHAPE_TABLE = (('SOP 하나', '조치 방법 — SOP 번호로 같은 것을 알아본다'),
                ('수행 단계', '순서를 단 작업 단계 — SOP 번호와 몇 번째 단계로 알아본다'),
-               ('적용 대상', '고장 유형 — 이름으로 알아보고, 조치 방법과는 완화 · 근본 · 예방으로 잇는다(완화 · 근본 항목이 「매뉴얼에 없음」이면 잇지 않는다)'),
+               ('적용 대상', '고장 유형 — 이름으로 알아보고, 조치 방법과는 완화 · 근본 · 예방으로 잇는다(완화 · 근본 항목이 판정까지 마친 뒤에도 「매뉴얼에 없음」이면 잇지 않는다)'),
                ('작업 전제 조건 · 안전 조건 · 금지 사항 · 완료 확인 기준', '항목마다 따로 세워 조치 방법에 잇는다'),
                ('구성 요소 · 준비사항', '개체 연결에서 이은 그래프의 구성 요소 · 부품에 잇는다. 판정에서 이름을 정한 부품은 판정 표의 이름으로, 새로 세우기로 한 부품은 새 노드를 세워 잇는다'))
 
@@ -763,12 +816,12 @@ def load_steps():
                '구성 요소가 모두 「남김」으로 나오면, 같은 이름이 설비마다 있는 것은 못 정하는 경우가 아니라고 다시 말해 고치게 합니다.']),
         S('사람이 볼 줄만 고르기', [
             '242줄을 사람이 다 볼 수는 없으니, 틀리면 위험한 줄과 나머지에서 무작위로 고른 다섯 줄만 봅니다. 안전 조건과 금지 사항은 하나만 잘못 적혀도 사람이 다칠 수 있어, 「매뉴얼에 없음」인 줄까지 빼지 않고 다 봅니다.',
-            '나머지 항목에서는 근거 문장이 원문에서 안 찾아지는 줄, 개체 연결에서 못 정했거나 새로 세울 이름이 든 줄, 그리고 근거 문장과 견줘 부정하는 말(「않는다」)이 한쪽에만 있거나 근거 문장에 없는 숫자가 든 줄을 고르게 합니다. '
+            '나머지 항목에서는 근거 문장이 원문에서 안 찾아지는 줄, 개체 연결에서 못 정했거나 새로 세울 이름이 든 줄, 완화 · 근본이 「매뉴얼에 없음」이라 어느 고장에 어떤 관계로 이을지 못 정한 SOP의 그 줄과 적용 대상 줄, 그리고 근거 문장과 견줘 부정하는 말(「않는다」)이 한쪽에만 있거나 근거 문장에 없는 숫자가 든 줄을 고르게 합니다. '
             '숫자는 단위까지 붙여 견줍니다. 5분이 5시간으로 바뀌면 숫자만으로는 같아 보이기 때문입니다.',
             '무작위로 고르는 줄은 다시 돌려도 같은 줄이 나오게 합니다. 판정을 적은 뒤 다시 돌려 판정이 붙었는지 봐야 하기 때문입니다.'],
           '고르는 기준을 말해 기능을 부탁하고, 이 명령을 실행하세요.',
           run=[('python run.py pick', E('05'))], asks=(PICK,), ai=1,
-          tip='볼 줄이 고른 까닭과 함께 나오면 됩니다. 안전 조건 15줄과 금지 사항 22줄이 모두 올라왔는지, 개체 연결에서 못 정한 씰 키트 줄도 있는지 봅니다.'),
+          tip='볼 줄이 고른 까닭과 함께 나오면 됩니다. 안전 조건 15줄과 금지 사항 22줄이 모두 올라왔는지, 개체 연결에서 못 정한 씰 키트 줄과 쿨러 팬 점검 · 벨트 교체의 완화 · 근본 줄도 있는지 봅니다.'),
         S('검토하고 판정 적기', [
             f'앞에서 쓰던 `{LOAD_FOLDER}` 폴더를 그대로 엽니다. 컴퓨터를 껐다 켰으면 Docker Desktop부터 켜고, 터미널에서 `python run.py db`와 `python run.py pick`을 실행해 '
             '그래프 DB와 고른 줄을 다시 불러옵니다. 개체 연결 결과와 고른 줄은 파일에 남아 있어, 판정은 Codex 새 대화에서 말해도 됩니다.',
@@ -776,11 +829,13 @@ def load_steps():
             'Codex에게 판정 표(`review_log.csv`)에 적게 합니다. 판정과 그 까닭, 누가 언제 판정했는지, 수정한 줄은 고친 내용과 근거 문장까지 남깁니다. '
             '고친 것은 뽑은 SOP 줄(`sop_rows.csv`)이나 개체 연결 결과에 바로 고쳐 쓰지 않고 판정 표에만 적습니다. 다시 뽑거나 다시 이으면 그 파일들은 새로 써지기 때문입니다.',
             '금지 사항은 「않는다」가 빠져 떼어 읽으면 해도 되는 일로 읽히는 줄이 없는지, 안전 조건은 원문에 있는 말이 빠지지 않았는지, 「매뉴얼에 없음」인 줄은 원문에도 정말 없는지 봅니다. '
-            '나머지에서는 못 정한 부품 이름, 부품이 아닌 이름(사람 · 공기), 근거 문장에 없는 숫자를 따져 봅니다. 골라졌다고 다 틀린 것은 아닙니다.',
-            '같은 꼴의 잘못이 여러 줄에 나오면, 이미 뽑은 줄은 판정 표에서 고치고 다음 매뉴얼에서 또 생기지 않게 추출 지시에도 한마디 더하게 합니다.'],
+            '나머지에서는 못 정한 부품 이름(2회차 그래프에서 그 설비에 이어진 부품을 봅니다), 부품이 아닌 이름(사람 · 공기), 근거 문장에 없는 숫자를 따져 봅니다. 골라졌다고 다 틀린 것은 아닙니다.',
+            '금지 사항에서 뺀 말이 매뉴얼에 있는 제한이면, 원래 적혀 있던 자리에 남아 있는지도 봅니다. 완화 · 근본을 못 정한 조치는 쿨러 매뉴얼의 원인 절에서 무엇을 없애는 조치인지 보고 정합니다. '
+            '정하지 않고 넣으면 고장 유형에서 그 조치를 찾아가지 못합니다.',
+            '같은 꼴의 잘못이 여러 줄에 나오면 추출 지시가 모자란 것입니다. 이번에는 금지 사항과 안전 조건을 모두 읽으니 판정 표에서 고쳐 넣고, 다음 매뉴얼을 뽑기 전에 지시부터 고쳐 답안지로 다시 채점합니다.'],
           'Codex 새 대화를 열고, 금지 사항을 보고 판정을 말하고, 안전 조건을 보고 말하고, 나머지를 보고 말하세요. 그다음 다시 실행해 판정이 붙었는지 보세요.',
           run=[('python run.py pick', E('06'))], asks=(BANS, SAFETY, REST), ai=3, group='판정',
-          tip=['고른 줄마다 판정이 붙고, 수정한 줄에는 고친 내용이 보이면 됩니다.',
+          tip=['고른 줄마다 판정이 붙고, 수정한 줄에는 고친 내용이 보이면 됩니다. 볼 줄로 고르지 않았지만 고친 줄은 아래에 따로 나옵니다.',
                '정답 보기의 글은 영상에서 고른 줄에 내린 판정입니다. 내가 고른 줄이 다르면 내 줄을 보고 내 판정을 말합니다.']),
         S('그래프에 넣을 모양 정하기', [
             '이론에서 배운 적재를 하는 기능입니다. 넣는 것은 판정 표를 다 채운 다음이라, 지금은 넣을 모양만 정합니다. 대화가 길어졌으니 새 대화를 엽니다. 개체 연결 결과도 판정도 파일에 남아 있습니다.',
@@ -790,12 +845,12 @@ def load_steps():
           side=[L.table(*SHAPE_TABLE)], asks=(SHAPE,), ai=1, group='넣고 확인하기',
           tip='넣는 기능이 생기고, 같은 것을 무엇으로 알아보는지(조치 방법은 SOP 번호, 고장 유형은 이름, 작업 단계는 SOP 번호와 단계 번호)가 Codex의 답에 나오면 됩니다. 넣는 것은 다음 단계에서 합니다.'),
         S('뺄 것만 빼고 넣기', [
-            '넣는 줄은 모두 판정이 있어야 합니다. 무작위로 고른 줄까지 원문과 맞았으니 고르지 않은 줄도 믿고 채택으로 적되, 까닭에 볼 줄로 고르지 않았다고 적어 사람이 본 줄과 가릅니다. '
+            '넣는 줄은 모두 판정이 있어야 합니다. 틀리면 위험한 줄은 다 읽었으니, 볼 줄로 고르지 않은 줄도 채택으로 적어 넣습니다. 다만 읽어 보고 맞다고 한 것이 아니니 까닭에 사람이 읽지 않은 줄이라고 적어, 사람이 본 줄과 가릅니다. '
             '그다음 제외 · 보류한 줄만 건너뛰고 넣습니다. 그래프 DB에 닿는 명령은 내 터미널에서 칩니다. 만들기만 하고 한 번도 돌려 보지 않은 기능이라, 넣을 쿼리가 끝까지 만들어지는지 Codex가 먼저 돌려 보게 합니다.'],
           '판정 표를 채우고 넣는 명령을 알려 달라고 부탁한 뒤, 이 명령을 실행하세요.',
           run=[('python run.py load', E('08'))], asks=(INSERT,), ai=1,
           tip=['넣기 전과 뒤에서 고장 유형(FailureMode) · 조치 방법(Skill) · 작업 단계(Step)와 항목 넷(Precondition · SafetyCondition · Prohibition · CompletionCriterion)이 새로 생기고, '
-               '새로 생긴 설비 · 구성 요소 · 부품은 그래프에 없던 것뿐이면 됩니다. 「… 넣은 지식과 이어지지 않았어요」가 나오지 않으면, 판정에서 남긴 구성 요소 · 준비사항 줄이 모두 그래프의 노드에 이어진 것입니다.',
+               '새로 생긴 설비 · 구성 요소 · 부품은 그래프에 없던 것뿐이면 됩니다. 완화 · 근본 · 예방 관계를 더하면 조치 방법 14개가 모두 고장 유형에 이어져 있습니다. 「… 넣은 지식과 이어지지 않았어요」가 나오지 않으면, 판정에서 남긴 구성 요소 · 준비사항 줄이 모두 그래프의 노드에 이어진 것입니다.',
                '「멈춘 곳이 있어요」가 나오면 그래프는 넣기 전 그대로입니다. 그때나 「넣은 지식과 이어지지 않았어요」가 나왔을 때는 화면의 그 글을 그대로 Codex에게 붙여 넣는 기능을 고치게 한 뒤 다시 넣습니다. '
                '「찾는 노드가 없어 아무 일도 하지 않은 쿼리」나 「설비에 달리지 않은 구성 요소」가 나오면 그 쿼리가 무엇을 이으려던 것인지 Codex에게 물어봅니다.']),
         S('보전팀 질문으로 확인하기', [
@@ -822,10 +877,10 @@ def model_steps():
         '앞에서 그 매뉴얼까지 뽑은 SOP 줄(`extracted/sop_rows.csv`), 곧 들어올 8호기의 그래프 쿼리(`graph/new_unit.cypher`)입니다. '
         f'`{EXTRA_FOLDER}`의 파일은 프로그램이 읽지 않으니, Codex에게 `data`의 같은 자리에 넣게 합니다. 문서 목록과 SOP 줄은 새 판으로 바뀌고, 매뉴얼과 그래프 쿼리는 더해집니다.',
         '새로 온 줄도 앞에서 한 대로 잇고, 볼 줄을 골라 판정한 뒤 넣습니다. 처음 보는 문서일수록 검토를 건너뛰지 않습니다. 옛 줄은 앞에서 적은 판정이 붙어 나오니, '
-        '판정이 없는 새 줄만 읽고 판정을 말합니다. 고르지 않은 새 줄은 볼 줄로 고르지 않았다는 까닭과 함께 채택으로 적게 합니다.',
+        '판정이 없는 새 줄만 읽고 판정을 말합니다. 고르지 않은 새 줄은 사람이 읽지 않은 줄이라는 까닭과 함께 채택으로 적게 합니다.',
         '조치 방법을 그 문서의 적용 모델에도 이으면, 넣은 뒤에 들어온 같은 모델 설비도 매뉴얼을 다시 넣지 않고 모델을 따라 조치를 찾습니다. 설비마다 묻는 질문도 하나 더하고, '
         '그 답은 그래프에 묻기 전에 매뉴얼 원문에서 찾아 앞에서 만든 답안지에 먼저 적게 합니다. 같은 모델의 설비는 답이 같으니 답안지에는 설비마다가 아니라 모델마다 한 번씩, '
-        '1~3호기의 HPP-45A와 4호기의 HPP-45B 둘 다 적습니다.'],
+        '1~3호기의 HPP-45A와 4호기의 HPP-45B 둘 다 적습니다. 다 적으면 열교환기 매뉴얼의 즉시 완화 조치 절과 근본 조치 절을 열어, 답안지의 조치가 빠짐없이 맞는지 봅니다. HPP-45A에는 앞에서 우리가 근본으로 정한 쿨러 팬 점검 · 벨트 교체까지 있는지 보고, 빠졌으면 더합니다.'],
         f'탐색기에서 `{EXTRA_FOLDER}` 폴더를 펼쳐 본 뒤, Codex 새 대화를 열어 지금 쓰는 자리에 넣어 달라고 하고, 잇고 고른 다음 판정을 말하세요. 모델에도 잇게 부탁해 넣은 다음, 8호기를 더하고 다시 물어보세요.',
         run=[('python run.py link', E('10a')), ('python run.py pick', E('10b')), ('python run.py load', E('10c')),
              ('python run.py add', E('10d')), ('python run.py ask', E('10e'))],
@@ -876,15 +931,13 @@ TRACE_QUERY = ("MATCH (p:Skill {id: 'SOP-COOL-11'})-->(k)\n"
                "RETURN k.item AS 항목, k.text AS 내용, k.evidence AS 근거_문장, k.section AS 절,\n"
                "       k.doc + ' ' + k.rev + '판' AS 문서와_판, k.verdict AS 판정, k.reason AS 까닭, k.reviewer AS 판정한_사람, k.reviewedAt AS 판정한_때\n"
                "ORDER BY 절 DESC, k.order, 항목")
-# OURS: 지난 판을 보고 우리가 만들어 둔 것(LLM에게 보이는 본보기 — 추출 기능의 지시에 넣어 둔 3회차 SOP 표의 첫 SOP, 그리고 답안지)을 다시 뽑기 전에 새 판으로 맞춘다.
-# 본보기를 지난 판 그대로 두고 뽑으면 새 판을 읽고도 본보기의 지난 기준을 적어 왔다(학생 쪽 시험 다섯 번 중 두 번) — 나온 줄을 고치지 않고 보여 주는 것을 고친다.
-# 본보기는 추출 기능의 일부라 app/features/의 지시 파일에 있다(강사 판 — reference/session4_answers.extract_prompt). 앞 판은 data/의 3회차 표를 고치게 해
-# 「받은 원자료는 고치지 않는다」 규칙과 부딪히고, 완성본(app/features/만 옮긴다)에서 본보기가 옛 판으로 돌아가며, 지난 기준을 남기는 이 편의 가르침과도 어긋났다(랩 검토 2026-12-17).
+# OURS: 지난 판을 보고 만들어 둔 답안지를 같은 질문을 다시 묻기 전에(7단계) 새 판으로 고친다. 앞 판은 다시 뽑기 전에 LLM에게 보이는 본보기까지 새 판 문장으로 고치게 했는데, 그 본보기가
+# 다시 뽑을 바로 그 SOP라 답을 보여 주고 뽑게 하는 것이었다 — 본보기를 이번에 다시 뽑지 않는 SOP로 바꿔 두고(reference/session4_answers.extract_prompt_update) 그 일을 뺐다(2026-12-19).
 FIND, OURS, FRESH, KEEP, RETIRE = map(said, ('FIND', 'OURS', 'FRESH', 'KEEP', 'RETIRE'))
 
 
 UPDATE_LEAD = '보전팀이 쿨러 매뉴얼의 새 판을 보냈습니다. 다 지우고 다시 넣지 않고, 바뀐 절에서 온 지식만 출처로 찾아 다시 뽑아 판정하고, 지난 기준은 지우지 않고 질문의 답에서만 뺍니다.'
-UPDATE_READY = '4-7 실습 파일과, Codex를 쓸 수 있는 VS Code, 그리고 켜 둔 Docker Desktop이 필요합니다. 3단계에서 LLM 키를 넣습니다.'
+UPDATE_READY = '4-7 실습 파일과, Codex를 쓸 수 있는 VS Code, 그리고 켜 둔 Docker Desktop이 필요합니다. 4단계에서 LLM 키를 넣습니다.'
 
 
 def update_steps():
@@ -900,7 +953,7 @@ def update_steps():
           OPEN,
           side=[L.table(('`data`', '받은 자료 — 쿨러 매뉴얼의 새 판까지 든 매뉴얼(`manuals`), 고친 문서 목록, 앞에서 넣은 SOP 줄(`extracted`), 2회차 그래프(`graph`), 3회차 SOP 표'),
                         ('`app/features`', '앞에서 만든 기능과 판정 표, 그리고 이번에 Codex와 채울 바뀐 곳 찾기 쿼리'),
-                        RULES, *COMMON, ('`.env.example`', 'LLM에 닿는 접속 값의 틀 — 3단계에서 씁니다'), EXTRA_LINE)],
+                        RULES, *COMMON, ('`.env.example`', 'LLM에 닿는 접속 값의 틀 — 4단계에서 씁니다'), EXTRA_LINE)],
           run=[('python run.py', E('01'))], group='준비', care=TRUST,
           tip='결과 화면이 열리고 SOP 줄 242개가 나오면 됩니다. 앞에서 판정해서 그래프에 넣은 그 줄들입니다. '
               '이 화면은 닫지 말고, 다음부터는 명령을 실행한 뒤 F5로 새로 고칩니다.'),
@@ -912,35 +965,38 @@ def update_steps():
           run=[('python run.py db', E('02'))], browser=[(TRACE_QUERY, '')], group='출처 따라가기',
           tip='지식마다 근거 문장 · 절 · 문서와 판 · 판정과 그 까닭 · 판정한 사람과 때가 한 줄에 보이면 됩니다. '
               '완료 확인 기준 줄은 회복 판정 절(HM-8.6)에서 왔다고 적혀 있습니다. 이 조치가 적힌 즉시 완화 조치 절이 아닌 다른 절입니다.'),
-        key_step('update'),
-        S('바뀐 절에서 온 것 찾아 다시 추출하기', [
+        S('바뀐 절에서 온 것 찾기', [
             '먼저 지난 판과 새 판을 절마다 견줘 무엇이 바뀌었는지 봅니다(미리 들어 있는 명령). 그다음 바뀐 절에서 온 지식을 그래프에서 찾는 쿼리를 Codex에게 만들게 합니다. '
             'SOP의 지식은 완료 확인 기준처럼 다른 절에서 오기도 하니, 지난 판 지식에 적어 둔 절(출처)을 보고 작업 단계든 다른 항목이든 가리지 않고 다 찾게 합니다.',
-            '그래프 밖에도 지난 판을 보고 만들어 둔 것이 둘 있습니다. 추출 기능의 지시(`app/features/extract_prompt.md` 끝)에 LLM에게 본보기로 넣어 둔 팬 최대 운전 SOP(3회차 SOP 표의 첫 SOP를 옮긴 것)와, '
-            '답안지(`expected_answers.csv`)의 질문 2입니다. '
-            '본보기가 지난 판 그대로면 LLM이 새 판을 읽고도 지난 기준을 적어 올 수 있으니, 다시 뽑기 전에 둘 다 새 판 원문으로 맞춥니다. 3회차 SOP 표는 3회차에 확인을 마친 기록이라 그대로 둡니다.',
-            '그다음 찾은 SOP를 새 판에서 앞에서 만든 추출 기능으로 다시 뽑습니다. 쿼리를 그래프 DB에 보내는 명령과 다시 뽑는 명령(LLM을 부릅니다)은 미리 들어 있어 내 터미널에서 칩니다.'],
-          '두 판을 견준 뒤 Codex 새 대화를 열고 쿼리를 부탁해 찾는 명령을 실행하세요. 그다음 본보기와 답안지를 새 판으로 고치게 하고, 고친 데를 3판 원문의 회복 판정 절과 [Ctrl+F]로 견줘 본 뒤 다시 뽑는 명령을 실행하세요.',
-          run=[('python run.py diff', E('04a')), ('python run.py changed', E('04b')), ('python run.py reextract', E('04c'))],
-          asks=(FIND, OURS), ai=2, group='다시 뽑고 넣기', care=ALLOW,
-          tip=['바뀐 절은 회복 판정 절 하나이고, 그 절에서 기준을 받아 온 조치 세 개의 완료 확인 기준이 걸려 나오면 됩니다. 조치 세 개가 적힌 절은 바뀌지 않았는데도 걸립니다.',
-               '다시 뽑은 세 줄에 새 조건(냉각 효율)이 들어 있으면 됩니다. 찾은 줄만 새로 뽑은 줄로 바뀌고, 나머지 줄은 지난 판 그대로 둔 채 어느 판에서 왔는지만 새 판으로 적힙니다. '
-               '키가 없으면 다시 뽑는 명령부터는 3단계에 적은 차례대로 완성본 폴더에서 실행합니다.']),
+            '쿼리를 그래프 DB에 보내는 명령은 미리 들어 있어 내 터미널에서 칩니다.'],
+          '두 판을 견준 뒤 Codex 새 대화를 열고 쿼리를 부탁해, 찾는 명령을 실행하세요.',
+          run=[('python run.py diff', E('03a')), ('python run.py changed', E('03b'))], asks=(FIND,), ai=1, group='바뀐 곳 찾기', care=ALLOW,
+          tip='바뀐 절은 회복 판정 절 하나이고, 그 절에서 기준을 받아 온 조치 세 개의 완료 확인 기준이 걸려 나오면 됩니다. 조치 세 개가 적힌 절은 바뀌지 않았는데도 걸립니다.'),
+        dict(key_step('update'), group='다시 뽑고 넣기'),      # LLM을 처음 부르는 다음 단계 바로 앞 — 앞의 명령 셋(db · diff · changed)에는 키가 필요 없다(영상의 차례와 같다, 2026-12-19)
+        S('찾은 것만 새 판에서 다시 추출하기', [
+            '찾은 SOP를 새 판에서 앞에서 만든 추출 기능으로 다시 뽑습니다. 바뀐 문장만 떼어 보내면 무슨 작업을 하고 나서 확인하라는 기준인지 알 수 없으니, 작업이 적힌 청크와 필요한 절을 같이 읽힙니다.',
+            '다시 뽑는 명령(LLM을 부릅니다)은 미리 들어 있어 내 터미널에서 칩니다. 키가 없으면 이 명령부터는 앞 단계에 적은 차례대로 완성본 폴더에서 실행합니다.'],
+          '다시 뽑는 명령을 실행하고, 바뀐 줄에 새 조건이 들어 있는지 보세요.',
+          run=[('python run.py reextract', E('05'))],
+          tip='다시 뽑은 세 줄에 새 조건(냉각 효율)이 들어 있으면 됩니다. 찾은 줄만 새로 뽑은 줄로 바뀌고, 나머지 줄은 지난 판 그대로 둔 채 어느 판에서 왔는지만 새 판으로 적힙니다.'),
         S('새로 뽑힌 것만 판정하고 지난 기준은 남기기', [
             '다시 뽑은 뒤에는 새로 뽑힌 줄만 볼 줄 고르기에 넘어옵니다. 근거 문장과 견줘 판정을 말하고, 지난 판정 기록은 지우지 않고 그 아래에 이어 적게 합니다.',
             '그대로 넣으면 SOP 번호가 같아 지난 판의 글을 덮어쓰는데, 지난 판 기준대로 한 일을 나중에 되짚으려면 그때 기준이 남아 있어야 합니다. 그래서 글이 바뀌는 지식은 지난 글을 남기되 질문의 답에는 안 나오게 하고, '
             '글이 그대로인 지식은 노드를 새로 만들지 않고 어느 판에서 왔는지만 새 판으로 고치게 합니다.'],
           '볼 줄을 고르고 판정을 말한 뒤, 지난 기준을 남기게 부탁하고 넣는 명령을 실행하세요.',
-          run=[('python run.py pick', E('05a')), ('python run.py load', E('05b'))], asks=(FRESH, KEEP), ai=2,
-          tip=['넣은 뒤 완료 확인 기준 노드(CompletionCriterion)가 11개에서 14개로 늘면 됩니다. 새 기준이 지난 기준을 덮어썼다면 개수는 그대로였을 것입니다.',
+          run=[('python run.py pick', E('06a')), ('python run.py load', E('06b'))], asks=(FRESH, KEEP), ai=2,
+          tip=['정답 보기의 첫 글은 세 줄이 모두 새 판 문장과 뜻이 같을 때의 판정입니다. 내 화면에서 「15분 동안」이 「15분 뒤」로 바뀐 것처럼 뜻이 달라진 줄이 있으면, 그 줄은 고친 내용과 함께 수정으로 말합니다.',
+               '넣은 뒤 완료 확인 기준 노드(CompletionCriterion)가 11개에서 14개로 늘면 됩니다. 새 기준이 지난 기준을 덮어썼다면 개수는 그대로였을 것입니다.',
                '「판정이 없는 줄」이나 「판정이 있지만 쓸 수 없는 줄」로 멈추면 결과 화면의 멈춘 자리와 까닭을 그대로 Codex에게 붙여 왜 멈췄는지 보고 고치게 합니다. 판정 표에 적힌 내용이 지금 줄의 글과 한 글자라도 다르면 그 판정은 쓰지 않습니다.']),
         S('같은 질문 다시 묻기', [
-            '질문 2(팬 최대 운전을 한 뒤 무엇을 보면 완화됐다고 하나)가 이번에 바뀐 기준을 묻습니다. 답안지는 4단계에서 새 판으로 고쳐 두었으니, 같은 질문을 다시 물어 새 판의 기준으로 답하는지와 지난 기준이 섞이지 않는지 답안지 옆에 놓고 봅니다.'],
-          '이 명령으로 다시 물어보고, 출처까지 확인하세요.',
-          run=[('python run.py ask', E('06'))], group='확인',
+            '질문 2(팬 최대 운전을 한 뒤 무엇을 보면 완화됐다고 하나)가 이번에 바뀐 기준을 묻습니다. 답안지(`expected_answers.csv`)도 지난 판을 보고 만든 것이라, 그대로 채점하면 그래프가 새 기준으로 맞게 답해도 답안지와 다르게 나옵니다. '
+            '먼저 질문 2의 답과 근거 문장을 새 판 원문으로 고치게 하고, 고친 데를 원문과 견줘 봅니다.',
+            '그다음 같은 질문을 다시 물어, 새 판의 기준으로 답하는지와 지난 기준이 섞이지 않는지 답안지 옆에 놓고 봅니다.'],
+          '답안지를 새 판으로 고치게 하고 3판 원문의 회복 판정 절과 [Ctrl+F]로 견줘 본 뒤, 이 명령으로 다시 물어보고 출처까지 확인하세요.',
+          run=[('python run.py ask', E('07'))], asks=(OURS,), ai=1, group='확인', care=ALLOW,
           tip=['질문 2의 그래프의 답이 HM-8 3판으로, 냉각 효율 조건까지 답안지와 같은 뜻이면 됩니다.',
                '출처의 절도 봅니다. 회복 판정 절이 아닌 다른 절로 나오는 줄이 있으면, 다음 개정 때 바뀐 곳 찾기 쿼리가 그 기준을 놓칩니다. 근거 문장이 든 절이 출처로 적히게 넣는 기능을 고칩니다.',
-               '**내 말로** 왜 다 지우고 다시 넣지 않았는지, 바뀐 절에서 온 지식을 무엇으로 찾았는지, 본보기를 왜 먼저 고쳤는지, 지난 기준을 왜 남겼는지 말해 봅니다. '
+               '**내 말로** 왜 다 지우고 다시 넣지 않았는지, 바뀐 절에서 온 지식을 무엇으로 찾았는지, 지난 기준을 왜 남겼는지, 답안지를 왜 다시 묻기 전에 고쳤는지 말해 봅니다. '
                f'만든 기능과 판정 표는 `app/features`에 있습니다. {STORE}']),
     ]
 
@@ -956,7 +1012,7 @@ def retire_steps():
         '폐기 전에 그 점검표대로 한 정비가 무엇을 따랐는지 되짚어야 하니 지우지는 않습니다. 넣는 기능이 문서 목록을 보고 폐기된 문서에서 온 것에 표시만 하게 하고, '
         '질문 쿼리는 표시된 것을 빼고 답하게 합니다. 설비 · 부품 · 고장 유형은 문서와 상관없이 있는 것이라 그대로 둡니다.'],
         f'탐색기에서 `{EXTRA_FOLDER}` 폴더의 문서 목록을 본 뒤, 목록을 바꾸고 표시하고 빼게 부탁하고, 다시 넣고 물어보세요.',
-        run=[('python run.py load', E('07a')), ('python run.py ask', E('07b'))], asks=(RETIRE,), ai=1, group='추가 단계',
+        run=[('python run.py load', E('08a')), ('python run.py ask', E('08b'))], asks=(RETIRE,), ai=1, group='추가 단계',
         tip=['정기 점검을 묻는 질문 4 · 5 · 6은 그래프의 답이 없고, 쿨러를 묻는 질문 1 · 2 · 3은 그대로 답하고, 정기 점검표에서 온 지식은 지워지지 않고 그래프에 남아 있으면 됩니다. '
              '답안지는 폐기 전에 만든 것이라 질문 4 · 5 · 6에도 답이 그대로 남아 있습니다. '
              '폐기를 무엇으로 표시했는지에 따라 넣은 뒤의 노드 · 관계 수는 그대로일 수도, 늘 수도 있습니다.',
@@ -966,7 +1022,7 @@ def retire_steps():
 def build_update(folder):
     D.write(folder / 'data', 'update')
     F.write(folder / 'data/extracted/sop_rows.csv', shipped('extract_sop_rows.csv'))
-    templates(folder, {**A.extract_files(), 'extract_prompt.md': A.extract_prompt_load()})      # 실습 2(VS Code 2)를 마친 지시
+    templates(folder, {**A.extract_files(), 'extract_prompt.md': A.extract_prompt_update()})      # 본보기는 이번에 다시 뽑지 않는 SOP(쿨러 핀 세척) — 까닭은 그 함수
     templates(folder, A.load_files())
     templates(folder, {'review_log.csv': shipped('review_log.csv')})
     templates(folder, UPDATE_TEMPLATES)

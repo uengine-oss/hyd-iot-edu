@@ -158,7 +158,10 @@ def reextract(_):
     # 다시 뽑은 SOP에서도 바꾸는 것은 찾은 줄뿐이다 — LLM은 같은 문장도 뽑을 때마다 말을 조금씩 달리 적어서, SOP를 통째로 바꾸면
     # 매뉴얼이 바뀌지 않은 줄까지 글이 달라지고 판정을 다시 하게 된다. 그대로 둔 줄은 어느 판에서 왔는지만 새 판으로 적는다.
     leaving_slots = {(r['SOP'], r['항목']) for r in leaving}
-    coming = [r for r in fresh if (r['SOP'], r['항목']) in leaving_slots or from_changed(r)]
+    # 바뀐 절에서 새로 온 줄이라도 같은 SOP · 항목에 같은 내용이 이미 있으면 새 지식이 아니다 — LLM이 그 지식의 근거로 이번에는 바뀐 절의 문장을 든 것뿐이라, 더하면 같은 지식이 두 줄이 된다
+    have = {(r['SOP'], r['항목'], D.squash(r['내용'])) for r in old_rows if r['줄'] not in leaving_ids}
+    again = [r for r in fresh if (r['SOP'], r['항목']) not in leaving_slots and from_changed(r) and (r['SOP'], r['항목'], D.squash(r['내용'])) in have]
+    coming = [r for r in fresh if (r['SOP'], r['항목']) in leaving_slots or from_changed(r) and r not in again]
     coming_slots = {(r['SOP'], r['항목']) for r in coming}
     kept = []
     for r in old_rows:
@@ -189,6 +192,7 @@ def reextract(_):
     blocks = [lead(f'다시 뽑은 SOP {len(sops)}개({", ".join(sops)}) — 바뀐 곳 찾기가 찾은 줄 {len(leaving)}개를 새로 뽑은 줄 {len(coming)}개로 바꿨어요',
                    'ok' if coming else 'warn',
                    [f'그 SOP의 나머지 줄 {staying}개와 다른 SOP의 줄은 지난 판 그대로 두고 어느 판에서 왔는지만 새 판으로 적었어요(다시 뽑으면 같은 문장도 말이 조금씩 달라져서)',
+                    *([f'이미 있는 지식을 바뀐 절의 문장으로 다시 든 줄 {len(again)}개는 더하지 않았어요: {", ".join(r["SOP"] + " " + EX.label(r["항목"]) for r in again)}'] if again else []),
                     asker.summary(), '뽑은 줄은 output/sop_rows.csv에 적었어요'])]
     if not coming:
         blocks.append(lead('바꿀 줄로 새로 뽑힌 것이 없어요 — 바뀐 곳 찾기가 찾은 줄과 추출 기능이 낸 항목을 봅니다', 'warn'))
