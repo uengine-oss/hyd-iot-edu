@@ -5,9 +5,10 @@
     python run.py logout notion                  그 로그인의 허가를 끊고 이 PC에 둔 토큰을 지운다
     python run.py setup                          노션 준비 — 내 노션 맨 위에 「7회차 실습」 페이지와 그 안의 「오답 노트」 데이터베이스를 만든다(이미 있으면 그대로).
                                                  「내 학습 노트」가 없을 때만 앞 회차 주제 여섯 장을 채운 「내 학습 노트」도 만든다(있으면 손대지 않는다)
+    python run.py setup notes                    내 노트에 적어 둔 주제가 몇 장뿐일 때 — 「내 학습 노트 (연습용)」을 하나 더 만든다(내 노트는 그대로)
     python run.py server-tools notion            노션 서버가 내놓는 도구 목록을 그대로 띄운다(output/server_tools/notion.json에도 쓴다)
-    python run.py call notion <도구> [이름=값 …]  노션 서버의 도구 하나를 내가 직접 부른다(모델은 부르지 않는다 — 허용 목록을 거치지 않는다).
-                                                 넣을 값 전체를 파일에서: @<파일>(예: @data/keyless/card.json — 키 없이 카드 하나 넣기)
+    python run.py call notion <도구> [이름=값 …]  노션 서버의 도구 하나를 내가 직접 부른다(LLM은 부르지 않는다 — 허용 목록을 거치지 않는다).
+                                                 넣을 값 전체를 파일에서: @<파일>(예: @app/features/keyless/card.json — 키 없이 카드 하나 넣기)
     python run.py tools                          퀴즈 에이전트가 받는 도구 목록을 그대로 띄운다(도구마다 어디서 왔는지)
     python run.py chat                           퀴즈 에이전트와 대화한다 — 한 줄 적고 Enter, 빈 줄에서 Enter면 끝난다.
                                                  할 말을 미리 적으면 그 차례대로 보내고 끝낸다: python run.py chat "다섯 문제 복습하자"

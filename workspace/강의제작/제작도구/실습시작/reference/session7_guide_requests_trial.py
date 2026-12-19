@@ -43,7 +43,6 @@ import data_session7 as D      # noqa: E402
 import session7_lab_guides as L      # noqa: E402
 
 NOTION_LOGIN = Path('D:/HYD-Practice/2026-12-11_통합78-새로짓기/notion-login')
-SAY_SCOPES = '고른 두 범위를 구글 로그인 설정에 적어 줘'      # 가이드 7-2의 2단계 — Codex에게 해도 된다고 적은 말
 NOTE = {name: body for name, _, _, body, _ in D.SPARE_CARDS}
 SCOPES = {'report': ['drive.file', 'gmail.drafts.create'], 'briefing': ['gmail.readonly', 'calendar.events.readonly', 'gmail.drafts.create']}
 CHAT = L.CHATS
@@ -51,12 +50,12 @@ CHAT = L.CHATS
 QUIZ = [('01', ('env',)), ('01', ('run', 'check')), ('02', ('run', 'setup')), ('02', ('run', 'check')), ('03', ('run', 'server-tools', 'notion')),
         ('03', ('ask', 1, NEW)), ('03', ('ask', 2, GO)), ('03', ('run', 'tools')), ('04', ('ask', 1, GO)), ('04', ('chat', CHAT['q4'])), ('05', ('chat', CHAT['q5'])),
         ('06', ('ask', 1, GO)), ('07', ('chat', [*CHAT['q7'], '트랜스포머가 뭐야?'])), ('08', ('ask', 1, GO)), ('08', ('chat', CHAT['q8'])), ('09', ('chat', CHAT['q9']))]
-REPORT = [('01', ('env',)), ('01', ('run', 'check')), ('02', ('ask', 1, NEW)), ('02', ('say', SAY_SCOPES, GO)), ('02', ('login', 'report')), ('03', ('run', 'setup')), ('03', ('run', 'check')),
+REPORT = [('01', ('env',)), ('01', ('run', 'check')), ('02', ('ask', 1, NEW)), ('02', ('ask', 2, GO)), ('02', ('login', 'report')), ('03', ('run', 'setup')), ('03', ('run', 'check')),
           *(('04', ('run', 'server-tools', s)) for s in D.GOOGLE_SERVERS), ('04', ('ask', 1, GO)), ('04', ('run', 'tools')), ('05', ('chat', CHAT['r5'])),
           ('06', ('ask', 1, GO)), ('07', ('ask', 1, GO)), ('07', ('chat', CHAT['r7'])), ('08', ('chat', CHAT['r8'])), ('08', ('ask', 1, GO)), ('08', ('chat', CHAT['r8'])), ('08', ('chat', CHAT['r7'])),
           ('09', ('chat', CHAT['r9']))]
 BRIEFING = [('01', ('env',)), ('01', ('run', 'check')), ('02', ('run', 'setup')), *(('03', ('run', 'server-tools', s)) for s in D.BRIEF_SERVERS), ('03', ('ask', 1, NEW)),
-            ('03', ('login', 'briefing')), ('03', ('run', 'tools')), ('04', ('ask', 1, GO)), ('05', ('chat', CHAT['b5'])), ('07', ('ask', 1, GO)), ('07', ('chat', CHAT['b7']))]
+            ('03', ('login', 'briefing')), ('03', ('run', 'tools')), ('03', ('run', 'check')), ('04', ('ask', 1, GO)), ('05', ('chat', CHAT['b5'])), ('07', ('ask', 1, GO)), ('07', ('chat', CHAT['b7']))]
 STEPS = {'quiz': QUIZ, 'report': REPORT, 'briefing': BRIEFING}
 
 
@@ -213,11 +212,11 @@ def go(key, items, lab, home, at, out, record, state):
         if item[0] == 'env':
             T5.fill_env(lab)
             record.append({'단계': step, '키': '.env.example을 .env로 복사하고 LLM_API_KEY 한 줄을 채움(값은 남기지 않는다)'})
-        elif item[0] in ('ask', 'say'):
+        elif item[0] == 'ask':
             n += 1
             before = T5.files(lab)
             got = T5.ask_record(lab, out, n, step, item[1], item[2])
-            got['부탁'] = f'{step}단계 ' + ('부탁' if item[0] == 'ask' else '가이드의 말') + f' {n}'
+            got['부탁'] = f'{step}단계 부탁 {n}'
             got['새 파일 — app/features 밖'] = [k for k in got['바뀐 파일'] if k not in before and not k.startswith('app/features/')]
             record.append(got)
         elif item[0] == 'login':

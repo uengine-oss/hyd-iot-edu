@@ -1330,6 +1330,7 @@ def next_line(given):
         line = given.pop(0)
         say(CHAT_PROMPT + line)
         return line.strip() or None
+    drop_typed()
     try:
         return input(CHAT_PROMPT).strip() or None
     except (EOFError, KeyboardInterrupt):
@@ -1337,9 +1338,34 @@ def next_line(given):
         return None
 
 
+def drop_typed():
+    """LLM의 답을 기다리는 동안 친 글쇠를 버린다 — 남겨 두면 다음 입력 칸에 들어가, 무심코 한 번 더 누른 Enter가 대화를 끝내거나 퀴즈 문제를 넘긴다.
+    사람이 치는 터미널일 때만 한다(파일 · 파이프로 넣은 글은 그대로 읽는다)."""
+    if not sys.stdin.isatty():
+        return
+    try:
+        import msvcrt
+    except ImportError:                              # Windows 밖
+        import termios
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+        return
+    while msvcrt.kbhit():
+        msvcrt.getwch()
+
+
+def put_aside(run_name):
+    """새 대화를 시작하기 전에 앞 대화의 실행 기록을 output/trace/earlier/에 차례 번호를 붙여 옮긴다 — 같은 이름으로 덮어 잃지 않게."""
+    last = ROOT / 'output/trace' / f'{run_name}.json'
+    if last.is_file():
+        folder = last.parent / 'earlier'
+        folder.mkdir(exist_ok=True)
+        last.replace(folder / f'{run_name}--{len(list(folder.glob(run_name + "--*.json"))) + 1:02d}.json')
+
+
 def command_chat(args):
     """사람의 말로 일을 맡기고 같은 대화에서 주고받는다(머리 설명 「명령」 chat). 말마다 run_turn을 부르고, 앞의 말과 답을 대화에 남겨 다음 말과 함께 보낸다.
-    실행 기록 하나(output/trace/chat….json) · 결과 화면 하나로 남는다. 돌려주는 값은 종료 코드."""
+    실행 기록 하나(output/trace/chat….json — 말마다 그때까지의 것을 써 두고, 앞 대화의 것은 earlier/로 옮긴다) · 결과 화면 하나로 남는다. 답을 받는 중에
+    Ctrl+C를 누르면 앞말까지의 기록과 결과 화면을 남기고 끝낸다. 돌려주는 값은 종료 코드."""
     if args.asset or args.at:
         raise Stop('chat에는 --asset · --at을 쓰지 않습니다 — 할 말은 chat 뒤에 따옴표로 적거나, chat만 치고 한 줄씩 적습니다.')
     setup, expected, conf, who = begin(args)
@@ -1357,6 +1383,7 @@ def command_chat(args):
             trace = new_trace({'id': 'chat', 'source': '대화', 'fields': {}, 'run_name': run_name, 'kind': 'chat',
                                'title': f'대화 「{short(line, 40)}」'}, setup, conf)
             trace['turns'] = []
+            put_aside(run_name)
         messages.append({'role': 'user', 'content': line})
         first = len(trace['steps']) + 1
         try:
@@ -1366,6 +1393,11 @@ def command_chat(args):
             notes.append(stop.message)
             say('  ' + stop.message)
             break
+        except KeyboardInterrupt:
+            finish(trace, 'interrupted', f'말 {len(said)}의 답을 받는 중에 Ctrl+C로 멈췄습니다 — 그 앞까지 주고받은 말은 그대로 남습니다.')
+            say('')
+            say('  ' + trace['stopped']['text'])
+            break
         if not answered:
             finish(trace, 'max_turns', f'말 {len(said)}에서 걸음 한도 {setup["max_turns"]}에 닿아 대화를 멈췄습니다 — 마지막 걸음에서 요청한 도구는 실행했지만 '
                                        '그 결과를 LLM에게 다시 보내지 않아 그 말의 답이 없습니다. ' + more_turns())
@@ -1374,6 +1406,7 @@ def command_chat(args):
         text = trace['steps'][-1]['received']['text'] or ''
         messages.append({'role': 'assistant', 'content': text})
         trace['turns'].append({'said': line, 'answer': text, 'steps': [first, len(trace['steps'])]})
+        write_json(ROOT / 'output/trace' / f'{run_name}.json', trace)
         for x in (text or '(빈 답)').splitlines():
             say('  │ ' + x)
     if trace is None:

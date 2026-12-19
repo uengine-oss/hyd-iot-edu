@@ -43,8 +43,8 @@ JS = ('<script>document.querySelectorAll("button.all").forEach(function(b){b.add
       'var open=b.dataset.open!=="1";document.querySelectorAll("details.trace").forEach(function(d){d.open=open});'
       'b.dataset.open=open?"1":"0";b.textContent=open?"모두 접기":"모두 펼치기"})})</script>')
 STOP_LABEL = {'answered': '종료 조건 — 도구 요청 없이 답함', 'max_turns': '종료 조건 — 걸음 한도에 닿음', 'relay_error': 'LLM에 보내지 못해 멈춤',
-              'truncated': '답이 길이 한도에서 잘려 멈춤', 'no_record': '답 기록에 없는 요청이라 멈춤'}
-STOP_TONE = {'answered': 'ok', 'max_turns': 'warn', 'relay_error': 'bad', 'truncated': 'bad', 'no_record': 'bad'}
+              'truncated': '답이 길이 한도에서 잘려 멈춤', 'no_record': '답 기록에 없는 요청이라 멈춤', 'interrupted': '답을 받는 중에 Ctrl+C로 멈춤'}
+STOP_TONE = {'answered': 'ok', 'max_turns': 'warn', 'relay_error': 'bad', 'truncated': 'bad', 'no_record': 'bad', 'interrupted': 'warn'}
 
 
 def e(x):
@@ -191,6 +191,8 @@ def lead(traces, notes):
         tone, text = 'warn', f'{n}건 가운데 {flagged}건에 도구 오류나 결과 형식 알림이 있어요 — 아래 빨간 글을 보세요'
     elif counts['max_turns']:
         tone, text = 'warn', (f'{n}건 가운데 {counts["max_turns"]}건이' if n > 1 else '에이전트가') + ' 걸음 한도에 닿아 답 없이 멈췄어요'
+    elif counts['interrupted']:
+        tone, text = 'warn', '답을 받는 중에 멈췄어요 — 그 앞까지 주고받은 말은 아래에 있어요'
     elif all(t['alarm'].get('kind') == 'chat' for t in traces):
         tone, text = 'ok', '에이전트가 말마다 답하고 대화를 끝냈어요'
     else:

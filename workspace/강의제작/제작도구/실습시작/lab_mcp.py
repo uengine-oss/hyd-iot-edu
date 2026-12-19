@@ -214,7 +214,8 @@ class Server:
                     from app.utils import oauth
                     where = (getattr(oauth, 'SERVICES', {}).get(service) or {}).get('scopes_file')
                     raise McpError(f'{service_title(service)} 로그인 범위에 이 서버의 범위가 없습니다(서버가 403으로 받지 않음) — '
-                                   + (f'{where}에 이 서버의 범위를 더하고 ' if where else '') + f'python run.py login {service} 명령으로 다시 로그인합니다')
+                                   + (f'{where}에 그 범위가 적혀 있는지 보고(적혀 있으면 동의 화면에서 그 줄을 고르지 않은 것입니다) ' if where else '')
+                                   + f'python run.py login {service} 명령으로 다시 로그인합니다')
                 raise McpError(f'서버가 {exc.code}로 답했습니다: {said[:200]}')
             except (urllib.error.URLError, OSError) as exc:
                 reason = getattr(exc, 'reason', exc)

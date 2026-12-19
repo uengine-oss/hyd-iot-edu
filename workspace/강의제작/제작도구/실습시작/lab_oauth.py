@@ -768,7 +768,7 @@ def login(service):
     found = _discover(conf)
     client, registered = _client(service, conf, found)
     if registered:
-        _say(f'  이 PC에서 처음 잇는 것이라 {title}에 이 프로그램을 한 번 등록했습니다 — 다음 로그인부터는 이 등록을 그대로 씁니다.')
+        _say(f'  이 PC에서 처음 연결하는 것이라 {title}에 이 프로그램을 한 번 등록했습니다 — 다음 로그인부터는 이 등록을 그대로 씁니다.')
     catch = _listen(client.get('redirect_uris'))
     redirect = f'http://127.0.0.1:{catch.server_address[1]}/callback'
     verifier, challenge = _pkce()
@@ -818,7 +818,8 @@ def login(service):
         _say('  허용된 범위: ' + (' · '.join(_short_scope(x) for x in granted) or '(서비스가 알리지 않음)'))
         missing = [x for x in record['asked'] if granted and x not in granted]
         if missing:
-            _say('  청했지만 허용되지 않은 범위: ' + ' · '.join(_short_scope(x) for x in missing) + ' — 그 범위가 드는 도구는 서버가 받지 않습니다.')
+            _say('  동의 화면에서 고르지 않은 줄이 있습니다: ' + ' · '.join(_short_scope(x) for x in missing) + f' — 그 줄이 있어야 되는 일을 할 수 없습니다. '
+                 f'{_again(service)}을 다시 치고, 동의 화면의 줄을 모두 고른 뒤 {_agree(conf, end=True)}.')
     until = (f'접근 토큰은 {_when(record["expires_at"])}까지이고, ' if record['expires_at'] else '')
     after = '그 뒤에는 에이전트가 알아서 새로 받습니다.' if record['refresh_token'] else f'끝나면 {_again(service)}로 다시 로그인합니다.'
     _say(f'  이 로그인은 {_show(HOME / service)}에 두었습니다(랩 폴더 밖, 이 PC의 내 계정만 열 수 있게). {until}{after}')
@@ -889,9 +890,21 @@ def forget(service):
     _remove(service, 'token')
 
 
+def lab_services():
+    """이 랩에서 사람이 로그인하는 서비스 — 설정의 서버들이 쓰는 것(auth). 설정을 읽을 수 없거나 서버를 아직 적지 않았으면 표 전체. 다른 명령이 대신 로그인하는
+    서비스(표에 again이 있는 것 — 연습 자료 넣기)는 빼서, 그 명령이 하는 뒷정리(허가 거두기) 없이 로그인만 남지 않게 한다."""
+    mine = [n for n, c in SERVICES.items() if not c.get('again')]
+    try:
+        from app.utils import mcp_client
+        used = {s.get('auth') for s in mcp_client.configured().values()}
+    except A.Stop:                                   # 설정이 깨졌어도 로그인은 할 수 있어야 한다 — 까닭은 그 설정을 쓰는 명령이 알린다
+        used = set()
+    return [n for n in mine if n in used] or mine
+
+
 def status_lines():
     lines = []
-    for name, conf in SERVICES.items():
+    for name, conf in ((n, SERVICES[n]) for n in lab_services()):
         try:
             record = _load(name, 'token')
         except LoginError as exc:
@@ -922,7 +935,12 @@ def command_login(args):
         return 0
     if len(args.targets) != 1:
         raise LoginError('login에는 서비스 하나를 줍니다(예: python run.py login notion).')
-    return login(args.targets[0])
+    name = args.targets[0]
+    if (SERVICES.get(name) or {}).get('again'):
+        raise LoginError(f'「{name}」은 따로 로그인하지 않습니다 — {SERVICES[name]["again"]} 명령이 로그인부터 허가 거두기까지 함께 합니다.')
+    if name in SERVICES and name not in lab_services():
+        raise LoginError(f'이 랩은 {SERVICES[name]["title"]}에 로그인하지 않습니다 — 이 랩에서 로그인하는 서비스: {", ".join(lab_services())}.')
+    return login(name)
 
 
 def command_logout(args):

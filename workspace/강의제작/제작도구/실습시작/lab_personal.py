@@ -14,7 +14,8 @@
                     "페이지들": [{"제목": "…", "본문": "…(노션 마크다운)"}, …]},
          "없으면 만들 것": [{"페이지": "<내가 앞 회차에 만든 페이지 이름>", "설명": "<그 페이지 첫 줄>",      (있으면) 그 이름의 페이지가 내 노션에 없을 때만
                           "데이터베이스": {"제목": "…", "칸": "CREATE TABLE (…)"},                  그 페이지 · 그 안의 데이터베이스 하나 · 카드들을 만든다.
-                          "카드": [{"칸": {"칸 이름": "값", …}, "본문": "…"}, …]}, …]}                     있으면 한 글자도 손대지 않는다
+                          "카드": [{"칸": {"칸 이름": "값", …}, "본문": "…"}, …],                         있으면 한 글자도 손대지 않는다.
+                          "연습용": "<이름>"}, …]}                                                     (있으면) python run.py setup notes가 그 이름으로 하나 더 만든다
     personal.DRIVE_SETUP = 'data/drive_setup.json'            (있으면) 드라이브 준비 파일 — 준비 명령이 내 드라이브에 올릴 것:
         {"폴더": "<내 드라이브 맨 위에 둘 폴더 이름>", "파일들": [{"파일": "<랩 폴더 안 파일>", "제목": "<드라이브에 둘 제목>"}, …]}
     personal.SETUP = None                                     노션에 준비할 것이 없는 랩
@@ -35,6 +36,8 @@
                                        쓸 것을 고른다.
                                        드라이브(DRIVE_SETUP)는 그 폴더를 찾거나 만들고, 폴더 안에 없는 제목만 올린다(꼴은 아래 upload와 같다). 이 앱이 만든 파일이라
                                        「이 앱이 만든 파일만」 범위로 읽힌다. 실습이 끝나면 그 폴더 하나만 지우면 된다.
+    python run.py setup notes          (「없으면 만들 것」에 「연습용」 이름이 있는 랩) 내 노트에 적어 둔 것이 몇 장뿐일 때 — 연습용 노트를 다른 이름으로 하나 더 만든다.
+                                       내 노트는 그대로 둔다.
     python run.py upload <파일> [제목]  내 파일을 드라이브 서버의 파일 만들기 도구(create_file)로 내 드라이브에 올린다 — .csv · .xlsx는 구글 시트로,
                                        .md · .txt는 구글 문서로 바뀐다. 이 앱으로 올린 파일이라 「이 앱이 만든 파일만」 범위(drive.file)로도 읽힌다.
                                        제목을 쓰지 않으면 파일 이름을 제목으로 쓴다. 에이전트 설정의 드라이브 서버(UPLOAD_SERVER)를 쓰고, 허용 목록은 거치지 않는다
@@ -146,6 +149,8 @@ def command_check(args):
             changed = oauth._scope_change(conf, record) if record else None
         except oauth.LoginError as exc:
             record, changed = None, exc.message
+        if record and not changed and (lacking := oauth.lacking(service)):
+            changed = f'동의 화면에서 고르지 않은 줄이 있습니다({" · ".join(lacking)}) — python run.py login {service}로 다시 로그인하고 줄을 모두 고릅니다'
         logged[service] = bool(record) and not changed
         line(logged[service], f'{conf["title"]} 로그인', changed or ('' if record else f'python run.py login {service}'))
     spec = setup_spec() if SETUP else None
@@ -279,7 +284,7 @@ def top_page(server, title, remember=True):
         if isinstance(got, dict) and 'error' not in got and str(got.get('title', '')).strip() == title and not trashed:
             return {'id': kept['id'], 'url': got.get('url') or kept.get('url')}
         A.say(f'  기억해 둔 「{title}」 페이지가 ' + ('노션 휴지통에 있습니다(되살리려면 노션 휴지통에서 복원합니다)' if trashed else '지금 로그인한 노션에 없습니다(지웠거나 다른 워크스페이스)')
-              + ' — 찾기로 다시 찾고, 없으면 새로 만듭니다.')
+              + (' — 찾기로 다시 찾고, 없으면 새로 만듭니다.' if remember else ' — 찾기로 다시 찾아봅니다.'))
     found = find_top(server, title)
     if not found:
         return None
@@ -313,8 +318,13 @@ def children(server, page_id):
 
 def command_setup(args):
     again = bool(MORE_SETUP) and args.targets == ['again']
+    spares = [x for x in setup_spec()['없으면 만들 것'] if x.get('연습용')] if SETUP else []
+    if spares and args.targets == ['notes']:
+        prepare_spares(spares)
+        return 0
     if args.targets and not again:
-        raise A.Stop('setup에는 다른 값을 주지 않습니다 — python run.py setup' + (' (넣은 연습 자료를 지웠으면 python run.py setup again)' if MORE_SETUP else ''))
+        raise A.Stop('setup에는 다른 값을 주지 않습니다 — python run.py setup' + (' (넣은 연습 자료를 지웠으면 python run.py setup again)' if MORE_SETUP else '')
+                     + (' (연습용 노트를 하나 더 받으려면 python run.py setup notes)' if spares else ''))
     if SETUP:
         prepare_notion()
     if DRIVE_SETUP:
@@ -324,15 +334,31 @@ def command_setup(args):
     return 0
 
 
-def prepare_notion():
-    spec = setup_spec()
-    make = spec['만들 것']
-    server = notion_server()
+def connected_notion():
     from app.utils import mcp_client as M
+    server = notion_server()
     try:
         server.connect()
     except M.McpError as exc:
         raise A.Stop(f'노션 서버에 연결하지 못했습니다 — {exc}')
+    return server
+
+
+def prepare_spares(items):
+    """python run.py setup notes — 「없으면 만들 것」을 「연습용」 이름으로 하나 더 만든다. 같은 이름이 이미 있으면 그대로 둔다."""
+    server = connected_notion()
+    try:
+        for item in items:
+            A.say(f'연습용 노트 — 「{item["연습용"]}」{A.josa(item["연습용"], "을를")} 내 노션 맨 위에 만듭니다. 「{item["페이지"]}」{A.josa(item["페이지"], "은는")} 그대로 둡니다.')
+            make_if_missing(server, item | {'페이지': item['연습용']}, spare=True)
+    finally:
+        server.close()
+
+
+def prepare_notion():
+    spec = setup_spec()
+    make = spec['만들 것']
+    server = connected_notion()
     try:
         A.say(f'노션 준비 — 내 노션 맨 위의 「{make["페이지"]}」 페이지와 그 안의 것을 봅니다({SETUP}).')
         parent = top_page(server, make['페이지'])
@@ -348,7 +374,9 @@ def prepare_notion():
         inside = children(server, parent['id'])
         for kind, item in wanted_children(make):
             if (kind, item['제목']) in inside and not _memory().get(_filling(parent['id'], item['제목'])):
-                A.say(f'  그대로  「{item["제목"]}」 — 이미 있습니다')
+                day = _memory().get(_dated(parent['id'], item['제목']))
+                A.say(f'  그대로  「{item["제목"]}」 — ' + ('이미 있습니다' if day in (None, date.today().isoformat()) else
+                      f'{day}에 만든 것이라 날짜가 그날에 맞춰져 있습니다. 오늘에 맞추려면 노션에서 「{item["제목"]}」{A.josa(item["제목"], "을를")} 지우고 python run.py setup을 다시 칩니다'))
                 continue
             if kind == 'database':
                 make_database(server, parent['id'], item, item.get('카드', []))
@@ -369,6 +397,11 @@ DATA_SOURCE = re.compile(r'collection://([0-9a-fA-F-]{32,36})')      # 데이터
 def _filling(page_id, title):
     """카드를 넣다 멈춘 데이터베이스를 기억해 두는 칸 이름."""
     return f'{page_id} 안의 {title}'
+
+
+def _dated(page_id, title):
+    """카드의 날짜를 센 날(준비 명령이 그 데이터베이스를 만든 날)을 기억해 두는 칸 이름 — 다른 날 다시 치면 옛 날짜라고 알린다."""
+    return f'{page_id} 안의 {title} 만든 날'
 
 
 def day_words(value):
@@ -397,6 +430,8 @@ def make_database(server, page_id, db, cards):
     _call(server, 'notion-create-pages', {'parent': {'data_source_id': source},
                                            'pages': [{'properties': {k: day_words(v) for k, v in c['칸'].items()}, 'content': c.get('본문', '')} for c in cards]})
     _keep(key, None)
+    if any(day_words(v) != v for c in cards for v in c['칸'].values()):
+        _keep(_dated(page_id, db['제목']), date.today().isoformat())
 
 
 def half_made(title, page):
@@ -405,13 +440,15 @@ def half_made(title, page):
     return bool(page and isinstance(kept, dict) and kept.get('id') == page['id'] and kept.get('만드는 중'))
 
 
-def make_if_missing(server, item):
+def make_if_missing(server, item, spare=False):
     """그 이름의 페이지가 내 노션에 없을 때만 페이지 하나 · 그 안의 데이터베이스 하나 · 카드들을 만든다(머리 설명 setup 「없으면 만들 것」). 있으면 손대지 않는다.
     만들다 멈추면 다시 쳤을 때 그다음부터 만든다(빈 페이지를 「이미 있습니다」로 지나치지 않게)."""
     title, db, cards = item['페이지'], item['데이터베이스'], item.get('카드', [])
     page = top_page(server, title)
     if page and not half_made(title, page):
-        A.say(f'  그대로  「{title}」 — 이미 있습니다(내 노트라 한 글자도 바꾸지 않습니다)')
+        A.say(f'  그대로  「{title}」 — 이미 있습니다(' + ('다시 만들지 않습니다)' if spare else '내 노트라 한 글자도 바꾸지 않습니다)'))
+        if item.get('연습용') and not spare:
+            A.say('          적어 둔 주제가 몇 장뿐이면 python run.py setup notes로 연습용 노트를 하나 더 받습니다')
         return
     if not page:
         made = _call(server, 'notion-create-pages', {'pages': [{'properties': {'title': title}, 'content': item.get('설명', '')}]})
@@ -421,7 +458,7 @@ def make_if_missing(server, item):
         _remember(title, page | {'만드는 중': True})
     make_database(server, page['id'], db, cards)
     _remember(title, page)
-    A.say(f'  만듦    「{title}」 — 내 노션에 없어 연습용으로 만들었습니다(「{db["제목"]}」 카드 {len(cards)}장)')
+    A.say(f'  만듦    「{title}」 — ' + ('' if spare else '내 노션에 없어 ') + f'연습용으로 만들었습니다(「{db["제목"]}」 카드 {len(cards)}장)')
 
 
 # ───────────── 드라이브 준비 · 올리기 ─────────────

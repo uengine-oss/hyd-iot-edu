@@ -168,7 +168,7 @@ def prepare(again=False):
         oauth.logout(SERVICE)
         if held:
             oauth.forget('google')
-            A.say('  구글은 이 앱에 준 허가를 한꺼번에 거둡니다. 그래서 앞에서 한 구글 로그인도 함께 끊겼습니다 — 범위를 고른 뒤 python run.py login google로 다시 로그인합니다.')
+            A.say('  구글은 한 계정이 이 앱에 준 허가를 한꺼번에 거둡니다. 그래서 앞 실습에서 한 구글 로그인도 이 PC에서 지웠습니다 — 범위를 고른 뒤 python run.py login google로 다시 로그인합니다.')
     A.say('연습 자료를 다 넣었습니다 — 지메일 받은편지함과 구글 캘린더를 열어 봅니다.')
 
 
@@ -230,5 +230,28 @@ def check():
     want, state = spec(), memory()
     waiting = any(left(want, state))
     personal.line(not waiting, '오늘 쓸 연습 메일 · 일정', 'python run.py setup으로 넣습니다' if waiting else '')
-    known = want['이름'] in calendars()
-    personal.line(known, f'에이전트 설정의 「{want["이름"]}」 캘린더', '' if known else 'python run.py setup이 적습니다')
+    known = calendars().get(want['이름'])
+    personal.line(bool(known), f'에이전트 설정의 「{want["이름"]}」 캘린더', '' if known else 'python run.py setup이 적습니다')
+    if known and not waiting and oauth.signed_in('google') and not oauth.lacking('google'):
+        same_account(want['이름'], known)
+
+
+def same_account(name, calendar_id):
+    """에이전트의 구글 로그인으로 그 캘린더가 열리는지 — 준비 명령과 다른 계정으로 로그인했으면 열리지 않는다(로그인과 도구 목록은 멀쩡해 보여 까닭을 알기 어렵다)."""
+    from app.utils import mcp_client as M
+    servers = M.configured()
+    found = next((n for n in servers if 'calendar' in n), None)
+    if not found:
+        return
+    server, problem = M.Server(found, servers[found]), ''
+    day = now().date()
+    try:
+        server.connect()
+        got = server.call('list_events', {'calendarId': calendar_id, 'startTime': f'{day}T00:00:00+09:00', 'endTime': f'{day}T23:59:59+09:00'})
+        problem = str(got['error']) if isinstance(got, dict) and 'error' in got else ''
+    except M.McpError as exc:
+        problem = str(exc)
+    finally:
+        server.close()
+    personal.line(not problem, f'구글 로그인으로 「{name}」 캘린더 열기',
+                  f'열리지 않았습니다({personal.google_reason(problem)[:160]}). 준비 명령에서 고른 계정과 다른 계정으로 로그인했으면 python run.py login google로 다시 로그인합니다' if problem else '')

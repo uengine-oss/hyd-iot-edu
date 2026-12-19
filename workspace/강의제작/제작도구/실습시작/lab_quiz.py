@@ -3,7 +3,7 @@
 
 도구 ask_quiz — 앞 문제의 채점 · 해설(feedback)을 먼저 보이고, 문제를 보인 뒤 학생이 친 한 줄을 돌려준다. 에이전트는 이 도구를 부르고 답이 올 때까지 멈춰 있다.
     - 정한 초(기본 60초)가 지나면 「시간 초과」를 돌려준다. 그 뒤에 친 줄은 답으로 받지 않는다 — Enter를 누르면 다음으로 간다.
-    - 아무것도 치지 않고 Enter만 누르면 「답하지 않고 넘김」을 돌려준다.
+    - 아무것도 치지 않고 Enter만 누르면 넘기지 않고 답을 다시 받는다(시간은 문제가 나온 때부터 그대로 흐른다). 채점을 기다리는 동안 친 글쇠는 다음 문제 앞에서 버린다.
     - 입력이 끝났거나(Ctrl+Z) Ctrl+C를 누르면 「학생이 퀴즈를 그만둠」을 돌려준다.
 키 없이 다시 보일 때는 녹화 때 학생이 친 답을 그대로 쓴다(run.py가 personal.RECORDED에 ask_quiz를 넣는다 — app/utils/lab_agent.py 맨 위 「키가 없을 때」).
 시험에서는 답을 파이프로 준다: python run.py chat "세 문제 복습하자" < 답.txt (대화의 할 말은 명령 뒤에 적고, 문제의 답만 한 줄씩 파일에 둔다)
@@ -17,7 +17,6 @@ ORIGIN = '퀴즈 시계'
 SECONDS = 60                 # 문제 하나를 기다리는 기본 시간
 SHORTEST, LONGEST = 5, 600   # 에이전트가 넣을 수 있는 시간의 범위
 TIMEOUT = '시간 초과'
-SKIPPED = '답하지 않고 넘김'
 QUIT = '학생이 퀴즈를 그만둠'
 
 
@@ -54,28 +53,34 @@ def ask_quiz(question: str, feedback: str = '', number: int = 0, total: int = 0,
     count = f'문제 {number}/{total}' if number > 0 and total > 0 else f'문제 {number}' if number > 0 else '문제'
     A.say('')
     A.say(f'  [{count} · {seconds}초] {question}')
-    box, started = {}, time.monotonic()
-    reader = threading.Thread(target=_read_line, args=(box,), daemon=True)
-    reader.start()
-    try:
-        reader.join(seconds)
-        if reader.is_alive():
+    A.drop_typed()
+    started = time.monotonic()
+    while True:
+        box = {}
+        reader = threading.Thread(target=_read_line, args=(box,), daemon=True)
+        reader.start()
+        try:
+            reader.join(max(0, started + seconds - time.monotonic()))
+            if reader.is_alive():
+                A.say('')
+                A.say(f'  {TIMEOUT} — {seconds}초가 지났습니다. Enter를 누르면 다음으로 갑니다.')
+                reader.join()                    # 늦게 친 줄은 답으로 받지 않는다 — 다음 문제의 입력 칸과 섞이지 않게 그 줄이 끝나기를 기다린다
+                return TIMEOUT
+        except KeyboardInterrupt:
             A.say('')
-            A.say(f'  {TIMEOUT} — {seconds}초가 지났습니다. Enter를 누르면 다음으로 갑니다.')
-            reader.join()                        # 늦게 친 줄은 답으로 받지 않는다 — 다음 문제의 입력 칸과 섞이지 않게 그 줄이 끝나기를 기다린다
+            A.say(f'  {QUIT} — Enter를 누르면 퀴즈를 끝냅니다.')
+            reader.join()
+            return QUIT
+        if 'error' in box:
+            raise box['error']
+        if box['line'] is None:
+            return QUIT
+        if box['at'] - started > seconds:        # 시간이 막 지난 뒤에 들어온 줄
             return TIMEOUT
-    except KeyboardInterrupt:
-        A.say('')
-        A.say(f'  {QUIT} — Enter를 누르면 퀴즈를 끝냅니다.')
-        reader.join()
-        return QUIT
-    if 'error' in box:
-        raise box['error']
-    if box['line'] is None:
-        return QUIT
-    if box['at'] - started > seconds:            # 시간이 막 지난 뒤에 들어온 줄
-        return TIMEOUT
-    return box['line'].strip() or SKIPPED
+        if box['line'].strip():
+            A.say('  채점하고 있습니다.')
+            return box['line'].strip()
+        A.say('  빈 줄입니다 — 답을 적고 Enter를 누릅니다(모르면 「모르겠다」라고 적습니다).')
 
 
 def tools():

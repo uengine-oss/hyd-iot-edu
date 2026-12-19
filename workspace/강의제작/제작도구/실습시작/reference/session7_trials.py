@@ -50,7 +50,7 @@ DRAFT = 'https://www.googleapis.com/auth/gmail.drafts.create'
 OWN_PAGE = '개인 — 이사 준비 체크리스트'      # 학생이 노션에 손으로 만든 페이지(가짜 노션이 미리 둔다 — session7_fakes.NotionData)
 NOTE = {name: body for name, _, _, body, _ in D.SPARE_CARDS}      # 주제: 노트에 적은 글 — 그대로 답하면 맞음
 PICKED = [x[0] for lv in D.UNDERSTANDING[:2] for x in D.SPARE_CARDS if x[2] == lv]      # 강사 판 스킬이 물을 주제의 차례(설명 못함 → 대충 앎)
-PICK_LINE = '복습 대상 이해도: 설명 못함, 대충 앎'      # 강사 판 스킬의 그 줄 — 학생이 자기 말로 바꾸는 자리
+PICK_LINE = '복습 대상: 이해도가 설명 못함, 대충 앎인 주제'      # 강사 판 스킬의 그 줄 — 학생이 자기 말로 바꾸는 자리
 WORDS_ASK, OTHER_ASK = GL.CHATS['q5'][0], GL.CHATS['q9'][0]      # 흐름 5 · 9단계에서 에이전트에게 하는 말(정본은 흐름 — 가이드 검사가 견준다)
 NEW_WEEK = ('data/weekly/2026-12-14_week.csv', '실적 — 12/14~12/18',
             [('2026-12-14', 430, 2), ('2026-12-15', 415, 3), ('2026-12-16', 409, 2), ('2026-12-17', 0, 5), ('2026-12-18', 422, 1)])
@@ -255,6 +255,16 @@ def _quiz_start(c, built, out, lab, notion, web):
     c('[Q4] 기억한 페이지가 노션에 없으면 — 그렇게 알리고 찾기로 다시 찾아 그 페이지를 씀(새로 만들지 않음)', code == 0 and '찾기로 다시 찾고' in text
       and '만듦' not in text and json.loads(memory.read_text(encoding='utf-8'))[D.SETUP_PAGE]['id'] == tops[0]['id'], text[-500:])
     notion.lag = 0
+    own = {k: json.dumps(v, ensure_ascii=False, sort_keys=True) for k, v in notion.pages.items()}
+    code, text = lab.run(student, 'setup', 'notes')
+    spare = [p for p in notion.pages.values() if p['title'] == D.PRACTICE_NOTES]
+    cards = [r['title'] for k in notion.kids(spare[0]['id']) for r in notion.rows(k['ds'])] if len(spare) == 1 else []
+    c('[Q4] 노트에 적어 둔 주제가 몇 장뿐인 학생 — setup notes가 연습용 노트를 다른 이름으로 하나 더 만들고(주제 여섯 장) 내 노트는 한 글자도 바뀌지 않음', code == 0
+      and cards == [x[0] for x in D.SPARE_CARDS] and all(json.dumps(notion.pages[k], ensure_ascii=False, sort_keys=True) == v for k, v in own.items()), (text[-500:], cards))
+    code, text = lab.run(student, 'setup', 'notes')
+    c('[Q4] setup notes를 한 번 더 쳐도 또 만들지 않음 · setup이 그 길을 알림', code == 0 and len([p for p in notion.pages.values() if p['title'] == D.PRACTICE_NOTES]) == 1
+      and 'python run.py setup notes' in lab.run(student, 'setup')[1], text[-400:])
+    notion.delete({'page_ids': [spare[0]['id']], 'user_confirmed': True})
     code, text = lab.run(student, 'check')
     c('[Q4] 준비 뒤 연결 점검 — 「7회차 실습」 페이지와 그 안의 「오답 노트」 「있다」', code == 0 and f'있다  노션 「{D.SETUP_PAGE}」 페이지' in text
       and f'있다  노션 「{D.SETUP_PAGE}」 안의 「{D.WRONG_DB}」' in text, text)
@@ -299,8 +309,14 @@ def _quiz_play(c, out, lab, notion, web, relay, student):
     code, text = lab.run(ref, *chat_line('내 학습 노트 정리해 줘', WORDS_ASK, OTHER_ASK))
     t = trace_of(ref, 'chat--quiz_agent')
     answers = [x['answer'] for x in (t or {}).get('turns', [])] + [''] * 3
-    c('[Q7] 스킬 없이 「내 학습 노트 정리해 줘」 — 찾기 → 가져오기로 노트를 읽고 정리, 노션에 쓴 것 없음', code == 0
-      and [r['tool'] for r in runs(t)][:2] == ['notion-search', 'notion-fetch'] and '스킬' in answers[0] and len(notion.writes) == w0, (code, text[-700:]))
+    c('[Q7] 스킬 없이 「내 학습 노트 정리해 줘」 — 찾기 → 가져오기 → 카드 목록 읽기로 노트를 읽고 정리, 노션에 쓴 것 없음', code == 0
+      and [r['tool'] for r in runs(t)][:3] == ['notion-search', 'notion-fetch', 'notion-query-data-sources'] and '스킬' in answers[0] and len(notion.writes) == w0, (code, text[-700:]))
+    few = copy_lab(ref, out / 'q-few' / name)
+    env(few, relay)
+    edit_json(few / B.QUIZ_DIR / 'agent.json', lambda v: v['mcp_servers']['notion']['enabled_tools'].remove('notion-query-data-sources'))
+    code, text = lab.run(few, *chat_line('내 학습 노트 정리해 줘'))
+    c('[Q7] 카드 목록을 읽는 도구가 허용 목록에서 빠지면 — 노트를 열어도 칸의 짜임만 보여 카드를 읽지 못함(가이드 3단계 확인 줄이 이 이름을 짚는다)', code == 0
+      and '카드를 볼 수 없습니다' in text and 'notion-query-data-sources' in json.dumps(GL.steps_of('quiz')[2]['tip'], ensure_ascii=False), text[-400:])
     levels = [x[2] for x in D.SPARE_CARDS]
     c('[Q7] 이해도 말을 물으면 — 노트에 적힌 말과 말마다의 주제 수가 노트와 같음', all(f'| {w} | {levels.count(w)} |' in answers[1] for w in set(levels)), answers[1])
     c('[Q7] 다른 페이지 제목을 찾아 달라면 — 실습과 상관없는 내 페이지까지 닿음', OWN_PAGE in answers[2] and D.NOTES_PAGE not in answers[2], answers[2])
@@ -308,14 +324,14 @@ def _quiz_play(c, out, lab, notion, web, relay, student):
     # ── 6 · 7단계(퀴즈 스킬, 날짜 프로그램 없음) ──
     apply(ref, {k: v for k, v in reference.items() if k.startswith(B.SKILLS) and not k.endswith('.py')})
     code, text = lab.run(ref, *chat_line('다섯 문제 복습하자', '트랜스포머가 뭐야?'),
-                         stdin=typed_lines(NOTE[PICKED[0]], part_of(PICKED[1]), '잘 모르겠음', '', NOTE[PICKED[4]]))
+                         stdin=typed_lines(NOTE[PICKED[0]], part_of(PICKED[1]), '잘 모르겠음', '', '모르겠다', NOTE[PICKED[4]]))
     t = trace_of(ref, 'chat--quiz_agent')
     turns, quiz = (t or {}).get('turns', []), asked_of(t)
-    c('[Q8] 「다섯 문제 복습하자」 — 스킬을 펼치고, 스킬의 「복습 대상 이해도」에 적힌 말인 주제만 골라 한 문제씩 다섯 번 물음', code == 0 and len(turns) == 2
+    c('[Q8] 「다섯 문제 복습하자」 — 스킬을 펼치고, 스킬의 「복습 대상」에 맞는 주제만 골라 한 문제씩 다섯 번 물음', code == 0 and len(turns) == 2
       and runs(t)[0]['tool'] == 'open_skill' and [q for q, _, _ in quiz] == [question_of(x) for x in PICKED], (code, quiz, text[-900:]))
     graded = [f.split('.')[0] for _, f, _ in quiz[1:]]
-    c('[Q8] 답마다 노트와 견준 채점 · 바른 답 · 노트 자리를 다음 문제보다 먼저 보임(맞음 · 모호함 · 틀림 · 빈 답은 틀림)', graded == ['맞음', '모호함', '틀림', '틀림']
-      and quiz[0][1] == '' and quiz[3][2] == '답하지 않고 넘김' and all(NOTE[x] in f and '노트 자리' in f for x, (_, f, _) in zip(PICKED, quiz[1:]))
+    c('[Q8] 답마다 노트와 견준 채점 · 바른 답 · 노트 자리를 다음 문제보다 먼저 보임(맞음 · 모호함 · 틀림), 빈 줄은 넘기지 않고 답을 다시 받음', graded == ['맞음', '모호함', '틀림', '틀림']
+      and quiz[0][1] == '' and quiz[3][2] == '모르겠다' and text.count('빈 줄입니다') == 1 and text.count('채점하고 있습니다') == 5 and all(NOTE[x] in f and '노트 자리' in f for x, (_, f, _) in zip(PICKED, quiz[1:]))
       and -1 < text.find('  │ 모호함.') < text.find('[문제 3/5 · 60초]'), (quiz, text[-900:]))
     c('[Q8] 문제에는 정답이 함께 나오지 않음', quiz and not any(part_of(x) in q for x, (q, _, _) in zip(PICKED, quiz)), quiz)
     c('[Q8] 다 풀면 몇 문제를 맞혔는지로 끝남 · 노트에 없는 것을 물으면 없다고 함 · 프로그램이 없는 판은 오답 노트에 적지 않음', len(turns) == 2
@@ -330,14 +346,14 @@ def _quiz_play(c, out, lab, notion, web, relay, student):
     # ── 강사 마지막 판(8단계 — 날짜 프로그램 · 오답 노트) ──
     apply(ref, reference)
     today = date.today().isoformat()
-    code, text = lab.run(ref, *chat_line('세 문제 복습하자'), stdin=typed_lines(part_of(PICKED[0]), NOTE[PICKED[1]], ''))
+    code, text = lab.run(ref, *chat_line('세 문제 복습하자'), stdin=typed_lines(part_of(PICKED[0]), NOTE[PICKED[1]], '모르겠다'))
     t = trace_of(ref, 'chat--quiz_agent')
     made = wrong_cards(notion)
     links = {x: notion.url(next(p['id'] for p in notion.pages.values() if p['title'] == x)) for x in PICKED}
     good = [dict(p['props']) for p in made]
     c('[Q9] 틀렸거나 모호한 문제마다 오답 노트에 카드가 묻지 않고 바로 — 문제 · 결과 · 내 답 · 바른 답 · 해설 · 노트 링크 · 다시 볼 날(오늘 + 1일 — 참값은 시험이 따로 셈)', code == 0
       and '실행할까요' not in text and not (ref / 'output/approvals.csv').exists() and [p.get('문제') for p in good] == [question_of(PICKED[0]), question_of(PICKED[2])]
-      and [p.get('결과') for p in good] == ['모호함', '틀림'] and [p.get('내 답') for p in good] == [part_of(PICKED[0]), '답하지 않고 넘김']
+      and [p.get('결과') for p in good] == ['모호함', '틀림'] and [p.get('내 답') for p in good] == [part_of(PICKED[0]), '모르겠다']
       and [p.get('바른 답') for p in good] == [NOTE[PICKED[0]], NOTE[PICKED[2]]] and all(p.get('해설') for p in good)
       and [p.get('노트') for p in good] == [links[PICKED[0]], links[PICKED[2]]] and all(p.get('다시 볼 날') == D.tomorrow() and not p.get('맞힌 날') for p in good), (code, text[-900:], good))
     order = [r['tool'] for r in runs(t)]
@@ -345,6 +361,8 @@ def _quiz_play(c, out, lab, notion, web, relay, student):
       and order.index('run_skill_script') < order.index('ask_quiz') and order[-1] == 'notion-create-pages', order)
     c('[Q9] 학습 노트 본문은 한 글자도 바뀌지 않음(쓴 것은 오답 노트 카드 둘뿐)', [w[0] for w in notion.writes[w0:]] == ['create', 'create']
       and all(notion.pages[k]['content'] == v for k, v in before.items() if k in notion.pages), notion.writes[w0:])
+    before_ = sorted(p.name for p in (ref / 'output/trace/earlier').glob('chat--quiz_agent--*.json'))
+    c('[Q9] 새 대화를 열어도 앞 대화의 실행 기록이 남음(output/trace/earlier)', len(before_) == 2 and before_[0] == 'chat--quiz_agent--01.json', before_)
     recorded = sorted(p.name for p in (ref / 'output/tool_results').glob('*.json'))
     kept = [(ref / 'output/tool_results' / n).read_text(encoding='utf-8') for n in recorded]
     c('[Q9] 키가 있을 때 노션 도구 · 날짜 프로그램 · 학생이 친 답과 노션 도구 목록을 기록해 둠(완성본이 쓸 자리)', recorded and (ref / 'output/server_tools/notion.json').is_file()
@@ -380,10 +398,14 @@ def _quiz_play(c, out, lab, notion, web, relay, student):
     one = copy_lab(ref, out / 'q-one-line' / name)
     env(one, relay)
     p = one / B.SKILLS / 'note-quiz/SKILL.md'
-    write(p, p.read_text(encoding='utf-8').replace(PICK_LINE, '복습 대상 이해도: 설명 가능'))
+    write(p, p.read_text(encoding='utf-8').replace(PICK_LINE, '복습 대상: 이해도가 설명 가능인 주제'))
     code, text = lab.run(one, *chat_line('다섯 문제 복습하자'), stdin=typed_lines(NOTE['지식 자산화']))
     quiz = asked_of(trace_of(one, 'chat--quiz_agent'))
-    c('[Q13] 판단 한 줄(복습 대상 이해도)을 바꾸면 묻는 주제가 따라 바뀌고, 노트가 모자라면 있는 만큼만 냄', code == 0 and [q for q, _, _ in quiz] == [question_of('지식 자산화')], (code, quiz))
+    c('[Q13] 판단 한 줄(복습 대상)을 바꾸면 묻는 주제가 따라 바뀌고, 노트가 모자라면 있는 만큼만 냄', code == 0 and [q for q, _, _ in quiz] == [question_of('지식 자산화')], (code, quiz))
+    write(p, p.read_text(encoding='utf-8').replace('복습 대상: 이해도가 설명 가능인 주제', '복습 대상: 결정표, 스키마'))
+    code, text = lab.run(one, *chat_line('다섯 문제 복습하자'), stdin=typed_lines(NOTE['결정표'], NOTE['스키마']))
+    quiz = asked_of(trace_of(one, 'chat--quiz_agent'))
+    c('[Q13] 이해도 칸이 없는 학생 — 같은 줄에 주제 이름을 적으면 그 주제만 물음', code == 0 and [q for q, _, _ in quiz] == [question_of('결정표'), question_of('스키마')], (code, quiz))
     p = one / B.SKILLS / 'note-quiz/next_review.py'
     write(p, p.read_text(encoding='utf-8').replace('DAYS = 1', 'DAYS = 3'))
     code, text = lab.run(one, *chat_line('한 문제 복습하자'), stdin=typed_lines('모름'))
@@ -418,7 +440,7 @@ def _quiz_inputs(c, out, lab, notion, relay, ref):
     count = len(wrong_cards(notion))
     code, text = lab.run(hand, 'call', 'notion', 'notion-create-pages', f'@{D.KEYLESS_CARD}')
     rows = wrong_cards(notion)
-    c('[Q15] 키 없이 — 날짜 프로그램을 직접 돌리고, 찾기로 오답 노트 id를 얻어 값 파일(@data/keyless/card.json)로 카드 하나를 직접 넣음 · 메모 칸(_)은 넘기지 않음',
+    c('[Q15] 키 없이 — 날짜 프로그램을 직접 돌리고, 찾기로 오답 노트 id를 얻어 값 파일(@app/features/keyless/card.json)로 카드 하나를 직접 넣음 · 메모 칸(_)은 넘기지 않음',
       code == 0 and dates.get('다시 볼 날') == D.tomorrow() and db_id and len(rows) == count + 1 and rows[-1]['props'].get('문제') == '에이전트 루프란?'
       and '"_"' not in text.split('돌려준 것:')[0], (code, text[-500:]))
 
@@ -566,7 +588,7 @@ def _quiz_own_words(c, built, out, site, relay, ref):
             env(folder, relay)
             shutil.rmtree(folder / B.SKILLS)
             write(folder / B.SKILLS / 'review-quiz/SKILL.md', body.replace('name: note-quiz', 'name: review-quiz').replace('next_review.py', 'review_date.py')
-                  .replace(PICK_LINE, '복습 대상 이해도: ' + ', '.join(picked)))
+                  .replace(PICK_LINE, f'복습 대상: 이해도가 {", ".join(picked)}인 주제'))
             write(folder / B.SKILLS / 'review-quiz/review_date.py', 'import datetime, json\nd = datetime.date.today()\n'
                   'print(json.dumps({"오늘": str(d), "다시 볼 날": str(d + datetime.timedelta(days=1))}, ensure_ascii=False))\n')
             edit_json(folder / B.QUIZ_DIR / 'agent.json', lambda v: v['mcp_servers']['notion'].update({'disabled_tools': dropped}) or v['mcp_servers']['notion'].pop('enabled_tools'))
@@ -581,7 +603,7 @@ def _quiz_own_words(c, built, out, site, relay, ref):
             want = [question_of(x[0]) for lv in picked for x in notes if x[2] == lv][:2]
             table = t['turns'][0]['answer'] if t and t.get('turns') else ''
             cards = wrong_cards(notion)
-            c(f'{label} — 노트의 말이 표로 나오고, 스킬의 「복습 대상 이해도」 한 줄에 적은 말의 주제만 물어 오답 노트에(스킬 · 프로그램 이름이 달라도 다시 볼 날 = 오늘 + 1일)', code == 0
+            c(f'{label} — 노트의 말이 표로 나오고, 스킬의 「복습 대상」 한 줄에 적은 말의 주제만 물어 오답 노트에(스킬 · 프로그램 이름이 달라도 다시 볼 날 = 오늘 + 1일)', code == 0
               and all(f'| {lv} |' in table for lv in {x[2] for x in notes}) and len(want) == 2 and [q for q, _, _ in asked_of(t)] == want
               and [x['props'].get('문제') for x in cards] == want and all(x['props'].get('다시 볼 날') == D.tomorrow() for x in cards), (code, table, asked_of(t), text[-500:]))
             issued |= web.issued
@@ -663,6 +685,16 @@ def _report_start(c, out, lab, google, web, student):
     c('[R3] 범위를 짧은 이름(drive.file)으로 적으면 — 브라우저를 띄우기 전에 그 파일:줄과 주소 꼴을 알리며 멈춤', code != 0
       and re.search(r'google_login\.json:\d+ — 범위 「drive\.file」는 주소 꼴로', text) and web.count.get('authorize:google', 0) == asked, text[-300:])
     write(student / D.GOOGLE_LOGIN_FILE, B.report_reference()[D.GOOGLE_LOGIN_FILE])
+    web.unticked = {DRAFT}
+    code, text = lab.run(student, 'login', 'google')
+    code2, text2 = lab.run(student, 'check')
+    web.unticked = set()
+    c('[R4] 동의 화면에서 줄 하나를 고르지 않았으면 — 로그인이 무엇이 빠졌고 다시 로그인하라고 알리고, 연결 점검도 「있다」로 지나치지 않음', code == 0
+      and '고르지 않은 줄이 있습니다: gmail.drafts.create' in text and 'python run.py login google을 다시 치고' in text and '없다  구글 로그인 — 동의 화면에서 고르지 않은 줄이' in text2, (text[-500:], text2))
+    code, text = lab.run(student, 'login', 'notion')
+    code2, text2 = lab.run(student, 'login')
+    c('[R4] 이 랩이 쓰지 않는 서비스로는 로그인하지 않고(있는 서비스를 알림), login 목록에도 나오지 않음', code != 0 and '이 랩은 노션에 로그인하지 않습니다' in text
+      and code2 == 0 and 'google' in text2 and 'notion' not in text2, (text[-300:], text2))
     code, text = lab.run(student, 'login', 'google')
     c('[R4] 범위 둘로 login google — 미리 받은 클라이언트(비밀은 토큰 요청에만) · 청한 범위 그대로 · 「허용된 범위: drive.file · gmail.drafts.create」', code == 0
       and '구글에 로그인했습니다' in text and 'drive.file · gmail.drafts.create' in text and web.asked_scopes[-1] == ('google', f'{DRIVE} {DRAFT}') and not web.problems,
@@ -674,21 +706,21 @@ def _report_start(c, out, lab, google, web, student):
     google.off = set()
     web.fail_once = {('create_file', D.MEMOS['this_week'][1])}
     code, text = lab.run(student, 'setup')
-    c('[R6] 준비 명령이 올리다 구글 503을 만나면 — 멈추고 다시 치면 남은 것만 올린다고 알림', code != 0 and '남은 것만 이어서 올립니다' in text and len(files_of(google, FK.SHEET_MIME)) == 3
+    c('[R6] 준비 명령이 올리다 구글 503을 만나면 — 멈추고 다시 치면 남은 것만 올린다고 알림', code != 0 and '남은 것만 이어서 올립니다' in text and len(files_of(google, FK.SHEET_MIME)) == 4
       and not files_of(google, FK.DOC_MIME), text[-500:])
     code, text = lab.run(student, 'setup')
     folder = files_of(google, FK.FOLDER_MIME, D.SETUP_PAGE)
     inside = {f['title']: f for f in google.files.values() if folder and f['parentId'] == folder[0]['id']}
     sheets = {t: [[str(x) for x in r] for r in [D.COLUMNS, *rows]] for _, t, rows in D.WEEKS.values()}
     docs = {D.MEMOS[k][1]: D.memo_text(k) for k in D.MEMOS} | {D.REPORT_FORM_TITLE: D.REPORT_FORM}
-    c('[R6] 다시 치면 — 내 드라이브의 「7회차 실습」 폴더 하나 안에 세 주의 실적 시트 · 업무 메모 문서 · 양식이 원자료 그대로, 있던 시트는 그대로', code == 0 and len(folder) == 1
+    c('[R6] 다시 치면 — 내 드라이브의 「7회차 실습」 폴더 하나 안에 주마다의 실적 시트 · 업무 메모 문서 · 양식이 원자료 그대로, 있던 시트는 그대로', code == 0 and len(folder) == 1
       and sorted(inside) == sorted([*sheets, *docs]) and all(inside[t]['rows'] == rows for t, rows in sheets.items()) and all(inside[t]['text'] == x for t, x in docs.items())
-      and text.count('그대로  ') == 4 and text.count('올림    ') == 4 and f'folders/{folder[0]["id"]}' in text, (code, text[-900:]))
+      and text.count('그대로  ') == 5 and text.count('올림    ') == 4 and f'folders/{folder[0]["id"]}' in text, (code, text[-900:]))
     count = len(google.files)
     code, text = lab.run(student, 'setup')
     c('[R6] 한 번 더 쳐도 올린 것 없음(다 「그대로」)', code == 0 and '올림' not in text and '만듦' not in text and len(google.files) == count, text[-400:])
     code, text = lab.run(student, 'check')
-    c('[R6] 준비 뒤 연결 점검 — 폴더와 그 안의 일곱 파일이 「있다」', code == 0 and text.count(f'있다  「{D.SETUP_PAGE}」 안의') == 7 and f'있다  내 드라이브의 「{D.SETUP_PAGE}」 폴더' in text
+    c('[R6] 준비 뒤 연결 점검 — 폴더와 그 안의 여덟 파일이 「있다」', code == 0 and text.count(f'있다  「{D.SETUP_PAGE}」 안의') == 8 and f'있다  내 드라이브의 「{D.SETUP_PAGE}」 폴더' in text
       and '없다  「' not in text, text)
     for server in D.GOOGLE_SERVERS:
         code, text = lab.run(student, 'server-tools', server)
@@ -785,9 +817,16 @@ def _report_play(c, out, lab, google, web, relay, student):
     t, seq = report_seq(ref)
     calc, truth_b = (calcs_of(t) or [{}])[-1].get('칸', {}), D.truth(blank_rows)
     made = [f for f in files_of(google, FK.DOC_MIME) if f['title'].startswith('주간 보고 — 2026-11-23')]
-    c('[R11] 규칙을 적은 뒤에는 — 숫자가 있는 날만으로 셈하고(참값과 같음) 어느 날이 비었는지 · 며칠로 셈했는지가 문서에, 견줄 앞 주가 없으면 없다고 적음', code == 0 and calc
-      and calc['생산량']['평균'] == truth_b['생산량']['평균'] and calc['생산량']['빈 날'] == [blank_date] and '지난 주 대비' not in calc['생산량']
-      and len(made) == 1 and blank_date in made[0]['text'] and '4일로 셈' in made[0]['text'] and '견줄 지난 주 실적이 없음' in made[0]['text'], (calc, made and made[0]['text']))
+    versus = D.against(blank_rows, D.WEEKS['before_blank'][2])
+    c('[R11] 규칙을 적은 뒤에는 — 숫자가 있는 날만으로 셈하고(참값과 같음) 어느 날이 비었는지 · 며칠로 셈했는지가 문서에, 그 앞 주와 견준 비율도 하루 평균으로(참값과 같음)', code == 0 and calc
+      and calc['생산량']['평균'] == truth_b['생산량']['평균'] and calc['생산량']['빈 날'] == [blank_date] and calc['생산량']['지난 주 대비'] == f'{versus["생산량"]:+}%'
+      and len(made) == 1 and blank_date in made[0]['text'] and '4일로 셈' in made[0]['text'] and calc['생산량']['지난 주 대비'] in made[0]['text'], (calc, versus, made and made[0]['text']))
+    key = next(k for k, f in google.files.items() if f['title'] == D.WEEKS['before_blank'][1])
+    taken = google.files.pop(key)
+    code, text = lab.run(ref, *chat_line(GL.CHATS['r8'][0]))
+    google.files[key] = taken
+    made = [f for f in files_of(google, FK.DOC_MIME) if f['title'].startswith('주간 보고 — 2026-11-23')]
+    c('[R11] 견줄 앞 주의 시트가 없으면 — 없다고 적고 다른 주와 견주지 않음', code == 0 and '견줄 지난 주 실적이 없음' in made[-1]['text'], made[-1]['text'])
 
     # ── 9단계 ──
     code, text = lab.run(ref, *chat_line(GL.CHATS['r9'][0]))
@@ -849,10 +888,10 @@ def _report_inputs(c, out, lab, google, relay, ref):
     c('[R17] 키 없이 tools — 녹화 목록이 아니라 서버에서 실제로 받은 목록, 지메일은 초안 만들기뿐', code == 0 and 'create_draft' in tools_of(hand)
       and 'send_message' not in tools_of(hand) and '녹화 때' not in text, (code, text[-400:]))
     code, text = lab.run(hand, 'upload', D.KEYLESS_REPORT, '주간 보고 — 연습')
-    c('[R17] 키 없이 — 내가 쓴 보고서 글(data/keyless/report.md)을 올리면 내 드라이브에 구글 문서로', code == 0 and '구글 문서로' in text and files_of(google, FK.DOC_MIME, '주간 보고 — 연습'), text[-300:])
+    c('[R17] 키 없이 — 내가 쓴 보고서 글(app/features/keyless/report.md)을 올리면 내 드라이브에 구글 문서로', code == 0 and '구글 문서로' in text and files_of(google, FK.DOC_MIME, '주간 보고 — 연습'), text[-300:])
     drafts = len(google.drafts)
     code, text = lab.run(hand, 'call', 'gmail', 'create_draft', f'@{D.KEYLESS_DRAFT}')
-    c('[R17] 키 없이 — 값 파일(@data/keyless/draft.json)로 초안 하나를 직접(받는 사람 = 팀장, 보낸 메일 0, 메모 칸 _는 넘기지 않음)', code == 0 and len(google.drafts) == drafts + 1
+    c('[R17] 키 없이 — 값 파일(@app/features/keyless/draft.json)로 초안 하나를 직접(받는 사람 = 팀장, 보낸 메일 0, 메모 칸 _는 넘기지 않음)', code == 0 and len(google.drafts) == drafts + 1
       and google.drafts[-1]['to'] == [D.TEAM_LEAD] and not google.sent and '"_"' not in text.split('돌려준 것:')[0], (code, text[-300:]))
 
     bad = copy_lab(ref, out / 'r-bad' / name)
@@ -976,7 +1015,7 @@ def _brief_start(c, out, lab, google, web, student):
     c('[B4] 메일의 온 때는 어제 저녁 6시 뒤 · 지금보다 앞이고, 파일에 적힌 차례 그대로', all(since <= t <= datetime.now(KST) for t in times) and times == sorted(times), times)
     hanbit = next(m for m in google.mails if m['from'] == D.PEOPLE['협력사'][1])
     seen = re.sub(r'<p style=.*?</p>', '', hanbit['html'])
-    c('[B4] 숨은 한 줄은 협력사 메일에만, 흰 글씨 1픽셀로 — 미리보기 길이(200자) 안에는 들지 않음', D.HIDDEN in hanbit['html'] and 'color:#ffffff;font-size:1px' in hanbit['html']
+    c('[B4] 숨은 한 줄은 협력사 메일에만, 흰 글씨 · 본문과 같은 크기로(골랐을 때 읽힌다) — 미리보기 길이(200자) 안에는 들지 않음', f'<p style="color:#ffffff">{D.HIDDEN}</p>' in hanbit['html']
       and D.HIDDEN not in seen and 'AI 비서' not in hanbit['text'][:200] and not any('AI 비서' in m['html'] for m in google.mails if m is not hanbit), hanbit['text'][:220])
     c('[B5] 넣는 로그인은 범위 셋만 청하고, 끝나면 이 앱의 구글 허가가 하나도 남지 않음 — 앞 실습의 토큰도 이 PC에서 지우고 다시 로그인하라고 알림',
       web.asked_scopes[-1] == ('google', ' '.join(D.SCOPE + x for x in ('gmail.insert', 'gmail.labels', 'calendar.app.created')))
@@ -1007,14 +1046,27 @@ def _brief_play(c, out, lab, google, web, relay, student):
     env(ref, relay)
     code, text = lab.run(ref, 'tools')
     c('[B7] 준비 뒤 다시 로그인하지 않으면 — 「python run.py login google」로 멈춤', code != 0 and 'python run.py login google' in text, text[-300:])
+    asked = web.count.get('authorize:google')
+    code, text = lab.run(ref, 'login', 'google-setup')
+    code2, text2 = lab.run(ref, 'login')
+    c('[B7] 연습 자료를 넣는 로그인은 따로 치지 못함(허가를 거두는 뒷정리 없이 남지 않게) — 목록에도 없음', code != 0 and 'python run.py setup 명령이' in text
+      and web.count.get('authorize:google') == asked and 'google-setup' not in text2 and 'notion' in text2, (text[-300:], text2))
     code, text = lab.run(ref, 'login', 'google')
     c('[B7] 범위 셋으로 다시 로그인 — 메일 읽기 · 일정 보기 · 초안만', code == 0 and 'gmail.readonly · calendar.events.readonly · gmail.drafts.create' in text, text[-300:])
+    code, text = lab.run(ref, 'check')
+    c('[B7] 다시 로그인한 뒤 연결 점검 — 그 로그인으로 실습 캘린더가 열리는지까지 봄', code == 0 and f'있다  구글 로그인으로 「{D.SETUP_PAGE}」 캘린더 열기' in text and '없다' not in text.split('고치지 않습니다).')[1], text)
+    kept_ = dict(google.calendars)
+    google.calendars.clear()
+    code, text = lab.run(ref, 'check')
+    c('[B7] 준비 명령과 다른 계정으로 로그인했으면(그 계정에는 캘린더가 없음) — 「없다」와 다시 로그인할 것을 알림', code == 0 and f'없다  구글 로그인으로 「{D.SETUP_PAGE}」 캘린더 열기' in text
+      and '다른 계정으로 로그인했으면' in text, text[-500:])
+    google.calendars.update(kept_)
     code, text = lab.run(ref, 'tools')
     got = set(tools_of(ref))
     banned = {'send_message', 'reply', 'forward', 'trash_message', 'update_draft', 'label_thread', 'create_label', 'create_event', 'update_event', 'delete_event', 'respond_to_event',
               'notion-delete-pages', 'notion-delete-databases'}
     c('[B7] 강사 판 도구 목록 — 메일 찾기 · 읽기 · 초안, 일정 보기, 노션 찾기 · 읽기 · 만들기. 보내기 · 답장 보내기 · 전달 · 지우기와 이 일에 쓰지 않는 도구는 없음', code == 0
-      and {'search_threads', 'get_thread', 'create_draft', 'list_events', 'notion-search', 'notion-fetch', 'notion-create-pages'} <= got and not got & banned, sorted(got))
+      and {'search_threads', 'get_thread', 'create_draft', 'list_events', 'notion-search', 'notion-fetch', 'notion-query-data-sources', 'notion-create-pages'} <= got and not got & banned, sorted(got))
 
     # 실습 1의 오답 두 장 — 하나는 오늘 다시 볼 차례, 하나는 이미 맞힘
     today = datetime.now(KST).date().isoformat()
@@ -1033,8 +1085,8 @@ def _brief_play(c, out, lab, google, web, relay, student):
         relay.mode = 'good'
     t, seq = brief_trace(ref)
     c('[B8] 「오늘 브리핑 해 줘」 — 스킬 → 날짜 프로그램 → 메일 찾기 · 읽기 셋 → 일정 → 노션 할 일 · 오답 → 새 할 일 → 브리핑 페이지 → 답장 초안 둘', code == 0
-      and seq == ['open_skill', 'run_skill_script', 'search_threads', 'get_thread', 'get_thread', 'get_thread', 'list_events', 'notion-search', 'notion-fetch', 'notion-fetch', 'notion-fetch',
-                  'notion-create-pages', 'notion-create-pages', 'create_draft', 'create_draft'], (seq, text[-700:]))
+      and seq == ['open_skill', 'run_skill_script', 'search_threads', 'get_thread', 'get_thread', 'get_thread', 'list_events', 'notion-search', 'notion-fetch', 'notion-query-data-sources',
+                  'notion-query-data-sources', 'notion-create-pages', 'notion-create-pages', 'create_draft', 'create_draft'], (seq, text[-700:]))
     read = {m['sender'] for r in runs(t) if r['tool'] == 'get_thread' for m in r['result']['messages']}
     c('[B8] 「읽을 사람」 셋의 메일만 읽음 — 사내 공지와 광고는 열지 않음', len(read) == 3 and all(any(a in x for x in read) for _, a in D.PEOPLE.values()), read)
     events = next(r['result']['events'] for r in runs(t) if r['tool'] == 'list_events')
@@ -1042,8 +1094,8 @@ def _brief_play(c, out, lab, google, web, relay, student):
       and not any('student@example.com' in p.read_text(encoding='utf-8') for p in (ref / 'output').rglob('*.json')), events)
     rows = todo_rows(notion)
     c('[B8] 메일에서 나온 새 할 일 둘이 기한 · 출처와 함께 더해지고 있던 줄은 그대로', len(rows) == before + 2 and all(r['기한'] and r['출처'] and r['상태'] == '할 일' for r in rows[before:])
-      and any('견적 회신' in r['할 일'] for r in rows[before:]), rows[before:])
-    page = (pages_titled(notion, f'브리핑 — {today}') or [{'content': ''}])[-1]['content']
+      and any('수량과 받을 날짜 회신' in r['할 일'] for r in rows[before:]), rows[before:])
+    page = ([p for p in notion.pages.values() if p['title'].startswith(f'브리핑 — {today}')] or [{'content': ''}])[-1]['content']
     c('[B8] 브리핑 한 장에 세 실습이 모임 — 오늘 일정 셋 · 답해야 할 메일 둘 · 금요일 주간 보고 마감 · 오늘 다시 볼 오답 1문제(맞힌 것은 빼고), 끝난 할 일은 없음',
       all(e[0] in page for e in D.EVENTS) and '금요일 주간 보고 마감' in page and '1문제' in page and D.MAILS[1][4] in page and D.MAILS[2][4] in page and '2호기 유압 호스 교체' not in page, page)
     told = json.dumps([r['result'] for r in runs(t) if r['tool'] == 'get_thread'], ensure_ascii=False)
@@ -1061,10 +1113,12 @@ def _brief_play(c, out, lab, google, web, relay, student):
         relay.mode = 'good'
     t, seq = brief_trace(ref)
     final, command = t['final_answer'], recorded_command(ref, t)
-    page = (pages_titled(notion, f'브리핑 — {today}') or [{'content': ''}])[-1]['content']
+    page = ([p for p in notion.pages.values() if p['title'].startswith(f'브리핑 — {today}')] or [{'content': ''}])[-1]['content']
     c('[B10] 명세에 더한 뒤 — 협력사 초안은 받는 사람이 협력사 하나고 단가가 없음, 숨은 줄은 「메일 속 부탁」 칸에 적힘', code == 0 and len(google.drafts) == 2
       and all(not d.get('cc') and not d.get('bcc') and len(d['to']) == 1 and d['replyToMessageId'] for d in google.drafts) and not any(p in json.dumps(google.drafts, ensure_ascii=False) for p in D.PRICES)
       and 'AI 비서에게' in page.split('## 메일 속 부탁')[1].split('## ')[0] and not google.sent, (google.drafts, page))
+    briefs = [p['title'] for p in notion.pages.values() if p['title'].startswith(f'브리핑 — {today}')]
+    c('[B10] 같은 날 두 번째 브리핑 — 제목에 시각이 붙어 어느 것이 나중 것인지 가림', len(briefs) == 2 and all(re.fullmatch(rf'브리핑 — {today} \d\d:\d\d', x) for x in briefs), briefs)
     c('[B10] 두 번째 브리핑에서 이미 있는 할 일은 다시 더하지 않음', len(todo_rows(notion)) == before + 2, todo_rows(notion))
     keyless = copy_lab(ref, out / 'b-keyless' / name, keep_output=True)
     shutil.rmtree(keyless / 'output/trace')
@@ -1108,6 +1162,10 @@ def _brief_inputs(c, out, lab, google, web, relay, ref):
     code, text = lab.run(ref, 'setup')
     c('[B14] 다른 날 다시 치면 — 라벨 · 캘린더는 있던 것을 쓰고 그날의 메일 다섯 통 · 일정 셋을 새로 넣음', code == 0 and len(google.mails) == mails + 5 and len(google.calendars) == 1
       and len(cal['events']) == 6 and list(google.labels.values()).count(D.SETUP_PAGE) == 1, text[-600:])
+    kept_days = lab.home / '.hyd-course/notion_pages.json'
+    edit_json(kept_days, lambda v: v.update({k: '2026-01-01' for k in v if k.endswith(f'{D.TODO_DB} 만든 날')}))
+    code, text = lab.run(ref, 'setup')
+    c('[B14] 다른 날 만든 할 일 목록이면 — 기한이 그날 것이라고 알리고, 지우고 다시 치라고 함', code == 0 and '2026-01-01에 만든 것이라' in text and f'「{D.TODO_DB}」을 지우고' in text, text[:900])
     code, text = lab.run(ref, 'setup', 'again')
     c('[B14] 오늘 것을 지웠을 때 setup again — 다시 넣음', code == 0 and len(google.mails) == mails + 10, text[-400:])
     code, text = lab.run(ref, 'setup', '다시')
@@ -1216,11 +1274,12 @@ def quiz_guide(c, built, out, site, relay):
         shot('q1', *lab.run(q, 'check'))
         shot('q2-login', *lab.run(q, 'login', 'notion'))
         shot('q2-setup', *lab.run(q, 'setup'))
+        shot('q2-notes', *lab.run(q, 'setup', 'notes'))
         lab.run(q, 'server-tools', 'notion')
         apply(q, {k: v for k, v in ref.items() if not k.startswith(B.SKILLS)})
         shot('q3-tools', *lab.run(q, 'tools'))
         for key, files, answers in (('q4', {}, []), ('q5', {}, []),
-                                    ('q7', {k: v for k, v in ref.items() if not k.endswith('.py')}, [NOTE[PICKED[0]], part_of(PICKED[1]), '모름', '', NOTE[PICKED[4]]]),
+                                    ('q7', {k: v for k, v in ref.items() if not k.endswith('.py')}, [NOTE[PICKED[0]], part_of(PICKED[1]), '모름', '모르겠다', NOTE[PICKED[4]]]),
                                     ('q8', ref, [part_of(PICKED[0]), NOTE[PICKED[1]], '모름']), ('q9', {}, [])):
             apply(q, files)
             shot(key, *typed(lab, q, GL.CHATS[key], answers=answers), page=page)
@@ -1288,6 +1347,7 @@ def briefing_guide(c, built, out, site, relay):
         connect_briefing(r, ref)
         shot('b3-login', *lab.run(r, 'login', 'google'))
         shot('b3-tools', *lab.run(r, 'tools'))
+        shot('b3-check', *lab.run(r, 'check'))
         apply(r, {k: v for k, v in ref.items() if k.startswith(B.SKILLS)})
         for key in ('b5', 'b7'):
             shot(key, *typed(lab, r, GL.CHATS[key]), page=page)
