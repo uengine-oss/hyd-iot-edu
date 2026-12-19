@@ -202,9 +202,13 @@ export async function firstView(c, ctx, root) {
  })));
  if (view.title !== 'README.md' || view.root?.toLowerCase() !== root || view.w !== VIEW_W || Math.abs(view.dpr - 1.25) > 0.01 || view.rows.includes('output') || view.terminal) throw Error('첫 화면 조건 불일치(화면 폭 기대 ' + VIEW_W + '): ' + JSON.stringify(view));
  const snap = await c.serial(() => ctx.p.text());
- if (!snap.includes('Ask Codex anything.') || !snap.includes('Get Plus') || snap.includes('Intelligence') || snap.includes('Restricted Mode') || snap.includes('Unable to send message')) throw Error('빈 Codex 새 대화 · 모델 · 폴더 신뢰를 먼저 확인합니다.');
+ if (!isNewChat(snap) || snap.includes('Intelligence') || snap.includes('Restricted Mode') || snap.includes('Unable to send message')) throw Error('빈 Codex 새 대화 · 모델 · 폴더 신뢰를 먼저 확인합니다.');
  return view;
 }
+
+// Codex 칸이 빈 새 대화 화면인가: 입력칸 안내 글이 있고 앞 답의 「Worked for Ns」 줄이 없다. 계정의 요금제와 상관없는 글만 본다 — 무료 계정에만 있는 「Get Plus」 단추로
+//   알아보던 판은 Plus로 올린 계정에서 되돌리기가 60초 뒤 멈췄다(2026-12-19 luna2).
+export const isNewChat = t => t.includes('Ask Codex anything') && !t.includes('Worked for');
 
 // 결과 화면 공간의 시작: 방금 쓴 결과 파일을 다시 읽고 크기를 확인한다(녹화 전).
 export async function resultView(c, ctx, lab, title) {
@@ -406,7 +410,7 @@ export async function resetLab(key, {restore = [], top = [], reload = false} = {
  // 신뢰가 있는 폴더에서 새 대화 화면 글이 뜰 때까지 기다린 뒤에 명령을 보낸다(Restricted Mode에서는 Codex가 꺼져 있으므로 신뢰 뒤에 기다린다).
  // 처음 여는 폴더는 오른쪽 칸에 Chat 탭이 앞에 있어 Codex 글이 뜨지 않는다 — Codex 탭을 먼저 앞에 둔 뒤 기다린다(wvp-c9e8ebbb 첫 되돌리기가 60초 뒤 멈춤, 2026-11-27).
  await showCodex(p);
- for (let k = 0; ; k++) { const sn = await p.text(); if (sn.includes('Ask Codex anything') && sn.includes('Get Plus')) break; if (k >= 60) throw Error('되돌리기: Codex 새 대화 화면이 60초 안에 뜨지 않음'); await p.waitForTimeout(1000); }
+ for (let k = 0; ; k++) { if (isNewChat(await p.text())) break; if (k >= 60) throw Error('되돌리기: Codex 새 대화 화면이 60초 안에 뜨지 않음'); await p.waitForTimeout(1000); }
  await p.waitForTimeout(1000);
  // 폴더를 바꾼 직후에는 Welcome 탭이 늦게 뜬다 — 다 뜬 뒤에 닫는다
  for (let k = 0; k < 15 && !(await p.evaluate(() => document.querySelectorAll('.tabs-container .tab').length)); k++) await p.waitForTimeout(1000);
@@ -464,7 +468,7 @@ export async function resetLab(key, {restore = [], top = [], reload = false} = {
  out.codex = false;
  for (let k = 0; k < 20 && !out.codex; k++) {   // 폴더를 바꾼 직후에는 Codex 웹뷰가 늦게 뜬다 — 고정 대기 대신 화면 글을 기다린다
   const snap = await p.text();
-  out.codex = snap.includes('Ask Codex anything') && snap.includes('Get Plus');
+  out.codex = isNewChat(snap);
   if (!out.codex) await p.waitForTimeout(1000);
  }
  console.log(JSON.stringify(out));
@@ -819,8 +823,7 @@ export async function faint(c, ctx, target, o = {}) {
 }
 // 새 대화 단추를 누른 뒤 빈 새 대화가 뜰 때까지 기다린다: 입력칸 안내 글이 있고 앞 답의 「Worked for Ns」 줄이 없다(10초 안에 안 뜨면 그 큐에서 멈춘다)
 export async function blankChat(c, ctx) {
- const blank = t => t.includes('Ask Codex anything') && !t.includes('Worked for');
- for (let k = 0; !blank(await c.serial(() => ctx.p.text())); k++) { if (k >= 20) throw Error((ctx.cueId ?? '(큐 밖)') + ': 새 대화를 눌러도 빈 대화가 뜨지 않음 (segs/lab-common.mjs blankChat)'); await ctx.sleep(500); }
+ for (let k = 0; !isNewChat(await c.serial(() => ctx.p.text())); k++) { if (k >= 20) throw Error((ctx.cueId ?? '(큐 밖)') + ': 새 대화를 눌러도 빈 대화가 뜨지 않음 (segs/lab-common.mjs blankChat)'); await ctx.sleep(500); }
 }
 // Codex 요청 입력칸의 상자(테두리로 짚는다)
 export const codexInput = async (c, ctx) => { const q = await codexEl(c, ctx, {input: true}); return em.box({x: q.x - q.w / 2, y: q.y - q.h / 2, w: q.w, h: q.h}); };

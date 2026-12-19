@@ -9,7 +9,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {openPage, folderUrl, VIEW, NAV, WORK} from '../page.mjs';
-import {LABS, palette, focusedIn, trustFolder, showCodex, zoneInPage, codexScrollX, codexTop, edScrollX} from './lab-common.mjs';
+import {LABS, palette, focusedIn, trustFolder, showCodex, zoneInPage, codexScrollX, codexTop, edScrollX, isNewChat} from './lab-common.mjs';
 import {SEGS, SNAP, RESULT, PROMPT} from './wo-common.mjs';
 
 const seg = process.env.SEG ?? '', i = SEGS.findIndex(s => s.name === seg);
@@ -70,8 +70,7 @@ if (S.page === 1) {
   await p.cdp('Emulation.setDeviceMetricsOverride', {...VIEW, mobile: false});
   await p.goto(await folderUrl(LAB), NAV); await p.waitForSelector('.monaco-workbench', {timeout: 60000}); await p.waitForTimeout(6000);
   await trustFolder(p); await showCodex(p);
-  const newChat = t => t.includes('Ask Codex anything') && t.includes('Get Plus') && !t.includes('Worked for');
-  for (let k = 0; !newChat(await p.text()); k++) { if (k >= 60) throw Error('편 첫 화면: Codex 새 대화 화면이 60초 안에 뜨지 않음 (segs/wo-reset.mjs)'); await p.waitForTimeout(1000); }
+  for (let k = 0; !isNewChat(await p.text()); k++) { if (k >= 60) throw Error('편 첫 화면: Codex 새 대화 화면이 60초 안에 뜨지 않음 (segs/wo-reset.mjs)'); await p.waitForTimeout(1000); }
   await p.waitForTimeout(1500);
   await palette(p, 'View: Close All Editors');
   await topAll(p);
@@ -107,7 +106,7 @@ if (S.page === 1) {
    open: [...document.querySelectorAll('.explorer-folders-view .monaco-list-row[aria-expanded="true"] .label-name')].map(e => e.textContent.trim()),
    terms: document.querySelectorAll('.terminal-tabs-entry').length, restricted: [...document.querySelectorAll('.statusbar-item')].some(e => e.innerText.includes('Restricted Mode')),
   }));
-  out.termRows = await rows(); out.codexNew = newChat(text); out.model = /6-Luna\s*Medium/.test(text);
+  out.termRows = await rows(); out.codexNew = isNewChat(text); out.model = /6-Luna\s*Medium/.test(text);
   await p.screenshot({path: path.join(WORK, '_wo', '첫화면.jpg'), type: 'jpeg', quality: 70}).catch(() => {});
   await close();
   const {p: q, close: close1} = await openPage(1);
