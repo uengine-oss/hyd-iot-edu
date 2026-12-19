@@ -4,7 +4,7 @@
     python run.py login google                   브라우저에 구글 동의 화면을 띄워 내 계정으로 로그인한다. app/features/google_login.json에 적은 범위를 청한다
     python run.py logout google                  그 로그인의 허가를 끊고 이 PC에 둔 토큰을 지운다
     python run.py setup                          드라이브 준비 — 내 드라이브의 「7회차 실습」 폴더에 주마다의 실적 표 · 업무 메모와 보고 양식을 올린다(이미 있으면 그대로)
-    python run.py server-tools <서버>             그 MCP 서버가 내놓는 도구 목록을 그대로 띄운다(설정의 서버 이름 또는 주소 https://…)
+    python run.py server-tools <서버>             그 MCP 서버가 내놓는 도구 목록을 띄운다(이름과 설명 첫 문장 — 설명 전체는 output/server_tools/<서버>.json)
     python run.py call <서버> <도구> [이름=값 …]   그 서버의 도구 하나를 내가 직접 부른다(LLM은 부르지 않는다 — 허용 목록을 거치지 않는다).
                                                  넣을 값 전체는 파일에서: @<파일>(예: python run.py call gmail create_draft @app/features/keyless/draft.json — 키 없이 초안 하나 만들기)
     python run.py upload <파일> [제목]            내 파일을 드라이브 서버의 파일 만들기 도구로 내 드라이브에 올린다(.csv · .xlsx → 구글 시트, .md · .txt → 구글 문서)
@@ -30,7 +30,7 @@ AGENT = 'report_agent'
 AGENTS = {AGENT: ('app/features/report_agent', '보고서 에이전트')}
 
 skills.RESULT_INPUT = True
-personal.COMMANDS = personal.commands('check', 'setup', 'upload', 'tools')
+personal.COMMANDS = personal.commands('check', 'setup', 'upload', 'server-tools', 'tools')
 personal.SETUP, personal.DRIVE_SETUP = None, 'data/drive_setup.json'
 personal.CONTACTS = 'app/features/contacts.json'
 

@@ -1099,7 +1099,8 @@ def quiz_round(c):
         return ('text', f'복습 대상({", ".join(levels)})에 맞는 주제가 노트에 없습니다.')
     asked = [(a, t) for n, a, t in turn if n == 'ask_quiz']
     results = []
-    for (_, answer), q in zip(asked, questions):
+    for (_, told), q in zip(asked, questions):
+        answer = told.rpartition('\n학생 답: ')[2]
         if q['card'] is None:
             q['right'] = page_body(fetched(turn, q['url'])).split('\n\n▶ 아직 모르는 곳', 1)[0].split('\n\n아직 모르는 곳:', 1)[0]
         result, missed = ('시간 초과', [q['right']]) if answer == '시간 초과' else grade(answer, q['right'])

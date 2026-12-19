@@ -1,8 +1,11 @@
 """퀴즈 시계 — 에이전트가 문제를 하나 내고, 정한 시간 안에 학생의 답을 기다리는 도구(미리 만들어 둔 것, 고치지 않는다). 랩에서는 app/utils/quiz_clock.py.
 파이썬 3.13 이상 표준 라이브러리만 쓴다. run.py가 lab_agent.main(extensions=[…, quiz_clock])로 넘긴다.
 
-도구 ask_quiz — 앞 문제의 채점 · 해설(feedback)을 먼저 보이고, 문제를 보인 뒤 학생이 친 한 줄을 돌려준다. 에이전트는 이 도구를 부르고 답이 올 때까지 멈춰 있다.
-    - 정한 초(기본 60초)가 지나면 「시간 초과」를 돌려준다. 그 뒤에 친 줄은 답으로 받지 않는다 — Enter를 누르면 다음으로 간다.
+도구 ask_quiz — 앞 문제의 채점 · 해설(feedback)을 먼저 보이고, 문제를 보인 뒤 학생이 친 한 줄을 그 문제와 짝지어 돌려준다. 에이전트는 이 도구를 부르고 답이 올 때까지 멈춰 있다.
+    답만 돌려주면 LLM이 오답 카드에 다른 문제를 적는 일이 있었다(_told). 넣는 값은 feedback이 question보다 앞이고 둘 다 꼭 넣는 값이다 —
+    feedback이 비워도 되는 값이던 때 LLM은 다음 문제를 먼저 쓰고 채점을 맨 끝에 써, 앞 문제의 바른 답 자리에 방금 지은 문제의 답을 적곤 했다(2026-12-19 잰 것: 채점 48개
+    가운데 2개, 바꾼 뒤 49개 가운데 0개).
+    - 정한 초(기본 60초)가 지나면 학생 답을 「시간 초과」로 돌려준다. 그 뒤에 친 줄은 답으로 받지 않는다 — Enter를 누르면 다음으로 간다.
     - 아무것도 치지 않고 Enter만 누르면 넘기지 않고 답을 다시 받는다(시간은 문제가 나온 때부터 그대로 흐른다). 채점을 기다리는 동안 친 글쇠는 다음 문제 앞에서 버린다.
     - 입력이 끝났거나(Ctrl+Z) Ctrl+C를 누르면 「학생이 퀴즈를 그만둠」을 돌려준다.
 키 없이 다시 보일 때는 녹화 때 학생이 친 답을 그대로 쓴다(run.py가 personal.RECORDED에 ask_quiz를 넣는다 — app/utils/lab_agent.py 맨 위 「키가 없을 때」).
@@ -17,7 +20,13 @@ ORIGIN = '퀴즈 시계'
 SECONDS = 60                 # 문제 하나를 기다리는 기본 시간
 SHORTEST, LONGEST = 5, 600   # 에이전트가 넣을 수 있는 시간의 범위
 TIMEOUT = '시간 초과'
+ANSWER = '\n학생 답: '      # 돌려주는 글에서 문제와 답을 가르는 줄
 QUIT = '학생이 퀴즈를 그만둠'
+
+
+def _told(question, answer):
+    """에이전트에게 돌려줄 글 — 낸 문제와 학생 답 한 짝."""
+    return f'문제: {question}{ANSWER}{answer}'
 
 
 def _read_line(box):
@@ -49,15 +58,15 @@ def show_run(record):
     """문제 하나를 마친 뒤의 걸음 줄 자리 — 방금 주고받은 문제와 답은 이미 화면에 있으니 되풀이하지 않는다. 키 없이 다시 보일 때는 묻지 않으므로 문제와 녹화 때의 답을 보인다."""
     if record.get('replayed'):
         _show_question(**record['arguments'])
-        A.say(f'  답 > {record["result"]}')
+        A.say('  답 > ' + record['result'].rpartition(ANSWER)[2])
 
 
-def ask_quiz(question: str, feedback: str = '', number: int = 0, total: int = 0, seconds: int = SECONDS) -> str:
-    """퀴즈 문제 하나를 학생에게 보이고 답을 기다린다. 학생이 친 답 글을 돌려주고, 정한 초 안에 답하지 않으면 '시간 초과'를 돌려준다. 문제마다 이 도구를 한 번씩 부른다.
+def ask_quiz(feedback: str, question: str, number: int = 0, total: int = 0, seconds: int = SECONDS) -> str:
+    """퀴즈 문제 하나를 학생에게 보이고 답을 기다린다. 낸 문제와 학생이 친 답을 짝지어 돌려주고, 정한 초 안에 답하지 않으면 학생 답이 '시간 초과'다. 문제마다 이 도구를 한 번씩 부른다. 마지막 문제의 답을 받은 뒤에는 부르지 않고, 그 채점은 학생에게 하는 말에 적는다.
 
     Args:
+        feedback: 바로 앞 문제(이 도구가 방금 돌려준 문제)의 채점 · 바른 답 · 해설. 이번에 낼 question의 답은 적지 않는다. 문제보다 먼저 학생에게 보인다. 첫 문제면 빈 글.
         question: 낼 문제 하나의 글. 번호는 적지 않는다(화면이 「[문제 1/5 · 60초]」를 앞에 붙인다). 정답이나 힌트를 함께 적지 않는다.
-        feedback: 바로 앞 문제의 채점 · 바른 답 · 해설. 문제보다 먼저 학생에게 보인다. 첫 문제면 비운다.
         number: 몇 번째 문제인지(1부터). 모르면 0.
         total: 이번에 낼 문제 수. 모르면 0.
         seconds: 기다리는 초.
@@ -80,7 +89,7 @@ def ask_quiz(question: str, feedback: str = '', number: int = 0, total: int = 0,
                 A.say('')
                 A.say(f'  {TIMEOUT} — {seconds}초가 지났습니다. Enter를 누르면 다음으로 갑니다.')
                 reader.join()                    # 늦게 친 줄은 답으로 받지 않는다 — 다음 문제의 입력 칸과 섞이지 않게 그 줄이 끝나기를 기다린다
-                return TIMEOUT
+                return _told(question, TIMEOUT)
         except KeyboardInterrupt:
             A.say('')
             A.say(f'  {QUIT} — Enter를 누르면 퀴즈를 끝냅니다.')
@@ -91,10 +100,10 @@ def ask_quiz(question: str, feedback: str = '', number: int = 0, total: int = 0,
         if box['line'] is None:
             return QUIT
         if box['at'] - started > seconds:        # 시간이 막 지난 뒤에 들어온 줄
-            return TIMEOUT
+            return _told(question, TIMEOUT)
         if box['line'].strip():
             A.say('  채점하고 있습니다.')
-            return box['line'].strip()
+            return _told(question, box['line'].strip())
         A.say('  빈 줄입니다 — 답을 적고 Enter를 누릅니다(모르면 「모르겠다」라고 적습니다).')
 
 

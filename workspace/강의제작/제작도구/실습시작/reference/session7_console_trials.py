@@ -43,6 +43,7 @@ class Slow(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         turn = body['messages'][max(i for i, m in enumerate(body['messages']) if m['role'] == 'user'):]
         got, said = [m['content'] for m in turn if m['role'] == 'tool'], turn[0]['content']
+        got = [x.rpartition('\n학생 답: ')[2] for x in got]                # 도구는 문제와 답을 짝지어 돌려준다
         time.sleep(THINK)
         if '복습' in said and len(got) < 3:
             n = len(got) + 1

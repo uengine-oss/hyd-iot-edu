@@ -6,7 +6,7 @@
     python run.py setup again                    오늘 넣은 연습 메일 · 일정을 지웠을 때 다시 넣는다
     python run.py login <notion|google>          브라우저에 그 서비스의 동의 화면을 띄워 내 계정으로 로그인한다. 구글은 app/features/google_login.json에 적은 범위를 청한다
     python run.py logout <notion|google>         그 로그인의 허가를 끊고 이 PC에 둔 토큰을 지운다
-    python run.py server-tools <서버>             그 MCP 서버가 내놓는 도구 목록을 그대로 띄운다(output/server_tools/<서버>.json에도 쓴다)
+    python run.py server-tools <서버>             그 MCP 서버가 내놓는 도구 목록을 띄운다(이름과 설명 첫 문장 — 설명 전체는 output/server_tools/<서버>.json)
     python run.py call <서버> <도구> [이름=값 …]   그 서버의 도구 하나를 내가 직접 부른다(LLM은 부르지 않는다 — 허용 목록을 거치지 않는다)
     python run.py tools                          브리핑 에이전트가 받는 도구 목록을 띄운다(설명 전체는 output/tools.json, 도구마다 어느 서버에서 왔는지)
     python run.py chat                           브리핑 에이전트와 대화한다 — 한 줄 적고 Enter, 빈 줄에서 Enter면 끝난다.
@@ -27,7 +27,7 @@ from app.utils import lab_agent, mcp_client, oauth, personal, practice, skills
 AGENT = 'briefing_agent'
 AGENTS = {AGENT: ('app/features/briefing_agent', '브리핑 에이전트')}
 
-personal.COMMANDS = personal.commands('check', 'setup', 'tools')
+personal.COMMANDS = personal.commands('check', 'setup', 'server-tools', 'tools')
 personal.CONTACTS = 'app/features/contacts.json'
 personal.MORE_SETUP, personal.MORE_CHECKS = practice.prepare, practice.check
 personal.RECORDED = {'run_skill_script'}       # 오늘 날짜로 셈하는 프로그램은 키 없이 다시 보일 때 녹화 때의 결과를 쓴다

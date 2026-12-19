@@ -6,7 +6,7 @@
     python run.py setup                          노션 준비 — 내 노션 맨 위에 「7회차 실습」 페이지와 그 안의 「오답 노트」 데이터베이스를 만든다(이미 있으면 그대로).
                                                  「내 학습 노트」가 없을 때만 앞 회차 주제 여섯 장을 채운 「내 학습 노트」도 만든다(있으면 손대지 않는다)
     python run.py setup notes                    내 노트에 적어 둔 주제가 몇 장뿐일 때 — 「내 학습 노트 (연습용)」을 하나 더 만든다(내 노트는 그대로)
-    python run.py server-tools notion            노션 서버가 내놓는 도구 목록을 그대로 띄운다(output/server_tools/notion.json에도 쓴다)
+    python run.py server-tools notion            노션 서버가 내놓는 도구 목록을 띄운다(이름과 설명 첫 문장 — 설명 전체는 output/server_tools/notion.json)
     python run.py call notion <도구> [이름=값 …]  노션 서버의 도구 하나를 내가 직접 부른다(LLM은 부르지 않는다 — 허용 목록을 거치지 않는다).
                                                  넣을 값 전체를 파일에서: @<파일>(예: @app/features/keyless/card.json — 키 없이 카드 하나 넣기)
     python run.py tools                          퀴즈 에이전트가 받는 도구 목록을 띄운다(설명 전체는 output/tools.json, 도구마다 어디서 왔는지)
@@ -27,7 +27,7 @@ from app.utils import lab_agent, mcp_client, oauth, personal, quiz_clock, skills
 AGENT = 'quiz_agent'
 AGENTS = {AGENT: ('app/features/quiz_agent', '퀴즈 에이전트')}
 
-personal.COMMANDS = personal.commands('check', 'setup', 'tools')
+personal.COMMANDS = personal.commands('check', 'setup', 'server-tools', 'tools')
 personal.RECORDED = {'run_skill_script', 'ask_quiz'}      # 오늘 날짜로 셈하는 프로그램과 학생이 친 답은 키 없이 다시 보일 때 녹화 때의 것을 쓴다
 
 

@@ -62,9 +62,10 @@ SKILLS = 'app/features/skills'
 # 자기와 나눈 대화로 알아듣고 기록을 열지 않아, 고쳐 준 말이 빠진 명세를 썼다(③ 2026-12-19 보고서 6단계 두 번). 규칙 파일은 Codex가 셸을 거치지 않고 읽는다.
 # 스킬 자리와 이름 — 이 줄이 없을 때 같은 부탁(실습 1 「퀴즈 스킬을 만들어 줘」)을 새 대화 여럿에 보내자 한 번은 스킬을 지시 파일(instructions.md)에 쓰고, 한 번은 폴더를 한글 · name을 영문으로 지어
 # 대화가 멈췄다(2026-12-19, 작업 기록 skname · t3c_quiz). 스킬 폴더가 처음에는 없어 app/features만 본 AI는 자리를 모른다.
+# 「처음부터」 — 줄이 있어도 열다섯 대화 가운데 둘은 한글 이름으로 만들었다가 영문으로 바꿨다. Codex의 편집 도구는 파일만 지워 빈 폴더가 남고, 스킬을 읽는 코드가 그 폴더에서 멈춘다(2026-12-19 quiz12 · quiz16).
 # 시간대 — 이 줄이 없을 때 실습 3의 「한국 시각」을 받은 Codex가 날짜 프로그램 스물일곱 가운데 열여섯을 ZoneInfo('Asia/Seoul')로 썼다(2026-12-19 시험 폴더를 셈). python.org의 Windows 파이썬에는
 # 시간대 자료가 없어 학생 PC에서는 ZoneInfoNotFoundError로 멈춘다 — 시험은 tzdata가 깔린 개발용 파이썬으로 돌아 드러나지 않았다(이제 rehearsal_order.STUDENT_PYTHON으로 돈다).
-SKILL_RULE = ('- 스킬은 `app/features/skills/` 아래 폴더 하나에 하나씩 둔다. 폴더 이름은 그 스킬의 `name`과 같은 영문 이름이고, 적는 꼴은 `app/utils/skills.py` 맨 위 설명에 있다.\n'
+SKILL_RULE = ('- 스킬은 `app/features/skills/` 아래 폴더 하나에 하나씩 둔다. 폴더 이름은 그 스킬의 `name`과 같은 영문 소문자 이름으로 처음부터 짓는다(다른 이름으로 만들었다가 바꾸면 빈 폴더가 남고, 실행이 그 폴더에서 멈춘다). 적는 꼴은 `app/utils/skills.py` 맨 위 설명에 있다.\n'
               '- 스킬에 넣는 프로그램은 파이썬 표준 라이브러리만으로 쓴다. Windows에 깐 파이썬에는 시간대 자료가 없어 `ZoneInfo(\'Asia/Seoul\')`이 오류로 멈추니, '
               '한국 시각은 `timezone(timedelta(hours=9))`로 적는다.')
 # 명세 자리 — 이 줄이 없을 때 실습 2의 「명세로 정리해 줘」가 명세를 에이전트의 지시(instructions.md — LLM을 부를 때마다 함께 간다)에 덮어썼고, 실습 3의 「명세부터 적고 그 명세대로

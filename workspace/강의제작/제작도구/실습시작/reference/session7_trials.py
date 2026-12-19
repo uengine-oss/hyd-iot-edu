@@ -163,7 +163,7 @@ def part_of(topic):
 
 def asked_of(t):
     """그 대화에서 낸 문제 [(문제, 앞 문제의 채점 · 해설, 학생 답)]."""
-    return [(r['arguments']['question'], r['arguments'].get('feedback', ''), r['result']) for r in runs(t) if r['tool'] == 'ask_quiz']
+    return [(r['arguments']['question'], r['arguments'].get('feedback', ''), r['result'].removeprefix('문제: ' + r['arguments']['question'].strip() + '\n학생 답: ')) for r in runs(t) if r['tool'] == 'ask_quiz']
 
 
 def question_of(topic):
@@ -271,8 +271,8 @@ def _quiz_start(c, built, out, lab, notion, web):
       and f'있다  노션 「{D.SETUP_PAGE}」 안의 「{D.WRONG_DB}」' in text, text)
     code, text = lab.run(student, 'server-tools', 'notion')
     listed = json.loads((student / 'output/server_tools/notion.json').read_text(encoding='utf-8')) if (student / 'output/server_tools/notion.json').is_file() else {}
-    c('[Q5] server-tools notion — 도구 스무 개 넘게 · 서버가 붙인 읽기 표시(readOnlyHint)까지 · 같은 목록을 파일로 · 긴 목록이라 맨 끝에 개수', code == 0 and len(listed.get('tools', [])) > 20 and f'도구 {len(listed["tools"])}개를 다 띄웠습니다.' in text.splitlines()[-3:]
-      and 'readOnlyHint=true' in text and 'readOnlyHint=false' in text, (code, text[-400:]))
+    c('[Q5] server-tools notion — 도구 스무 개 넘게 · 이름과 설명 첫 문장만 터미널이 남기는 1,000줄 안에(맨 위 도구까지 보인다) · 읽기 표시(readOnlyHint)까지 든 전체 목록은 파일로 · 맨 끝에 개수', code == 0 and len(listed.get('tools', [])) > 20 and f'도구 {len(listed["tools"])}개를 다 띄웠습니다.' in text.splitlines()[-3:]
+      and len(text.splitlines()) < 500 and all(f'■ {t["name"]}' in text for t in listed['tools']) and {t['annotations']['readOnlyHint'] for t in listed['tools']} == {True, False}, (code, text[-400:]))
 
     # 기억해 둔 맨 위 페이지가 휴지통에 들면 — 가져오기에는 deleted로 나오니 그 페이지를 쓰지 않고 새로 만든다(실물 2026-12-11)
     trash = copy_lab(student, out / 'q-trash' / name)

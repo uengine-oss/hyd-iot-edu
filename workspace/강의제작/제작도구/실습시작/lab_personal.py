@@ -1,7 +1,7 @@
 """내 계정 실습 도우미 — 에이전트가 내 노션 · 구글에서 일하는 랩(7회차)에 더하는 코드(미리 만들어 둔 것, 고치지 않는다). 랩에서는 app/utils/personal.py.
 파이썬 3.13 이상 표준 라이브러리만 쓴다. run.py가 lab_agent.main(extensions=[…, personal])로 넘기고, 그 랩에서 쓸 명령과 설정을 이 모듈의 이름에 정해 준다:
 
-    personal.COMMANDS = personal.commands('check', 'setup', 'upload', 'tools')   그 랩의 명령(아래)
+    personal.COMMANDS = personal.commands('check', 'setup', 'upload', 'server-tools', 'tools')   그 랩의 명령(아래)
     personal.RECORDED = {'run_skill_script'}                   (있으면) 키가 있을 때 결과를 기록해 두고, 키 없이 다시 보일 때는 기록을 쓰는 도구 —
                                                                오늘 날짜처럼 다시 돌리면 결과가 달라지는 도구(app/utils/lab_agent.py 맨 위 「키가 없을 때」)
     personal.CONTACTS = 'app/features/contacts.json'          (있으면) 연락처 파일 — {"이름": "주소"}(_로 시작하는 이름은 메모). 값이 있는 이름을 지시 뒤에
@@ -663,7 +663,33 @@ def command_tools(args):
     return 0
 
 
-ALL = {'tools': ('LLM에게 보내는 도구 목록을 띄운다(도구마다 어디서 왔는지)', command_tools, 'args'),
+def command_server_tools(args):
+    """그 서버가 내놓는 도구 목록 — 이름과 설명의 첫 문장만 띄우고, 설명 전체와 넣을 값은 파일에 쓴다. 공용 명령(mcp_client.command_server_tools)은 다 화면에 찍는데,
+    노션 · 지메일은 그 글이 1,400줄을 넘어 VS Code 터미널이 남기는 1,000줄에서 맨 위 도구부터 사라진다 — 지메일은 첫째인 초안 만들기를 볼 수 없었다(2026-12-19 녹화 리허설)."""
+    from app.utils import mcp_client as M
+    if len(args.targets) != 1:
+        raise A.Stop('server-tools에는 서버 하나를 줍니다(예: python run.py server-tools notion).')
+    server = M.target(args.targets[0])
+    if M.service_conf(server.spec.get('auth')).get('open_tools'):      # 로그인 없이도 목록을 내주는 서버 — 목록을 보고 범위와 도구를 고른 다음 로그인한다
+        server.spec = {k: v for k, v in server.spec.items() if k != 'auth'}
+    try:
+        server.connect()
+    except M.McpError as exc:
+        raise A.Stop(f'{args.targets[0]}에 연결하지 못했습니다 — {exc}')
+    finally:
+        server.close()
+    A.say(f'{server.name} 서버가 내놓는 도구 {len(server.tools)}개입니다(설명은 첫 문장만).')      # 서버가 적어 보낸 제 이름은 구글이 「StatelessServer」라 쓰지 않는다
+    for t in server.tools:
+        about = (t.get('description') or '').strip() or '(설명 없음)'
+        A.say(f'■ {t["name"]}')
+        A.say('  ' + ' '.join(re.split(r'(?<=[.!?])\s|\n', about, maxsplit=1)[0].split()))
+    A.say(f'\n도구 {len(server.tools)}개를 다 띄웠습니다.')
+    A.say(f'설명 전체와 넣을 값: {A.rel(M.keep_server_tools(server))}')
+    return 0
+
+
+ALL = {'server-tools': ('그 서버가 내놓는 도구 목록을 띄운다(이름과 설명 첫 문장)', command_server_tools, 'args'),
+       'tools': ('LLM에게 보내는 도구 목록을 띄운다(도구마다 어디서 왔는지)', command_tools, 'args'),
        'check': ('연결 점검 — 파이썬 · LLM 키 · 로그인 · 앱 신분증 · 노션 준비물이 있는지', command_check, 'args'),
        'setup': ('실습 준비 — 실습에 쓸 것을 내 계정에 만들어 둔다(이미 있으면 그대로)', command_setup, 'args'),
        'upload': ('내 파일을 드라이브 서버의 파일 만들기 도구로 내 드라이브에 올린다', command_upload, 'args')}
