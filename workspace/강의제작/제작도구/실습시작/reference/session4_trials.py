@@ -190,6 +190,8 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
         got, text = run(folder, log, *args)
         if got != code:
             raise SystemExit(f'{key}: python run.py {" ".join(args)}의 끝 코드가 {got}입니다({code}이어야 함) — {log}')
+        if args[:1] == ('load',) and ('그래프에 남지 않았어요' in text or '넣은 지식과 이어지지 않았어요' in text):
+            raise SystemExit(f'{key}: 넣기는 끝났지만 승인한 줄이 모두 그래프에 있지 않습니다(강사 판이면 헛알림인지부터 봅니다) — {log}')
         out[key] = '\n'.join(text.splitlines())
         if shots:
             Path(shots).mkdir(parents=True, exist_ok=True)

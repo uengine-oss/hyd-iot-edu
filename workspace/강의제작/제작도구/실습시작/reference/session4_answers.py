@@ -7,7 +7,7 @@
     가르친다. 이 판의 지시(EXTRACT_PROMPT)에서는 2026-12-19에 예로 든 원인 이름(「핀 오염 · 환기 불량」)을 뺐다.
   · 이 판으로 뽑은 결과(reference/session4/통합반/extract_sop_rows.csv — 뒤 편 data/extracted/)의 흠: SOP-FAN-11의 완화_근본이 까닭 없는 「매뉴얼에 없음」,
     적용_대상이 매뉴얼이 원인으로 든 「팬 구동 불량」, SOP-FAN-12의 적용_대상이 고장 유형이 아닌 「벨트 처짐이 기준을 벗어나거나 균열이 보임」이다. 뽑은 줄은 두고,
-    VS Code 2에서 볼 줄로 골라(PICK — 어느 고장에 어떤 관계로 이을지 못 정한 줄) 사람이 매뉴얼을 보고 정한다(2026-12-19 — 앞 판은 안 본 채 넣어 두 조치가 고장 유형에 안 이어졌다).
+    VS Code 2에서 볼 줄로 골라(PICK — 어느 고장에 어떻게 이을지 모르는 SOP의 두 항목 줄) 사람이 매뉴얼을 보고 정한다(2026-12-19 — 앞 판은 안 본 채 넣어 두 조치가 고장 유형에 안 이어졌다).
     녹화의 기능으로 다시 뽑을 때 이 줄들이 어떻게 나오는지 보고, 판정 표도 그 결과로 다시 짓는다.
 - 기능은 이 자료의 절 번호 · 부품 이름을 박지 않고, 기준(지시 글 · 같은 대상 기준 · 볼 것 기준)을 읽어 돈다 — 처음 보는 매뉴얼(HX-45)에도 그대로 돈다.
 """
@@ -93,7 +93,9 @@ EXTRACT = '''"""청크마다 LLM에게 SOP를 뽑게 하는 기능 — python ru
 2. 추출(extract_prompt.md — 항목마다 뜻과, 3회차 SOP 표에서 SOP 하나를 옮겨 둔 본보기): SOP마다 따로, 그 지시 + 청크 + 고른 절을 보내 그 SOP 하나만 항목대로 받는다
    — 한 번에 SOP 넷을 받으면 답이 길이 상한에서 잘린다. 본보기는 이 기능의 지시라 지시 파일에 함께 둔다(받은 3회차 표는 3회차에 확인을 마친 기록이라 고치지 않는다).
 청크에 '뽑음': False가 붙어 오면 그 청크에서는 뽑지 않고 목차와 같이 읽을 절로만 쓴다(바뀐 곳만 다시 뽑을 때).
-답은 받을 형식(PICK_FORM · ROW_FORM — 칸 이름과 고를 수 있는 값)을 지시와 함께 넘겨 JSON으로 받는다(구조화 출력). 칸 이름은 3회차 표의 열 이름 그대로라 받은 대로 돌려준다.
+답은 받을 형식(pick_form · ROW_FORM — 칸 이름과 고를 수 있는 값)을 지시와 함께 넘겨 JSON으로 받는다(구조화 출력). 칸 이름은 3회차 표의 열 이름 그대로라 받은 대로 돌려준다.
+고르기의 SOP 번호와 절 제목은 그 청크 · 목차에 있는 것만 고를 수 있게 형식에 값을 적는다 — 적지 않으면 LLM이 번호를 줄여(「SOP-」를 떼고) 적을 때가 있고, 그 번호로는 SOP를 뽑을 수 없다.
+추출의 SOP 칸에는 값을 적지 않는다 — 뽑을 번호 하나만 값으로 적었더니, 같은 글인데도 적용 대상 · 완화 근본을 「매뉴얼에 없음」으로 적는 일이 늘었다(SOP-COOL-15의 적용 대상 16번 가운데 9번, 적지 않으면 8번에 0번).
 근거 문장이 어느 절에서 왔는지(근거_절)는 LLM에게 묻지 않고, 근거 문장을 그 문서의 청크 글에서 찾아 그 청크의 절을 적는다 — LLM은 절 이름 대신 SOP 제목을 적는 일이 잦다.
 """
 import json
@@ -103,9 +105,19 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ITEMS = ['이름', '적용_대상', '구성_요소', '조치_종류', '완화_근본', '없애는_원인', '담당_역할', '작업_전제_조건', '안전_조건', '준비사항', '수행_단계', '금지_사항', '완료_확인_기준']
 TEXT = {'type': 'string'}
-PICK_FORM = {'type': 'object', 'properties': {'SOP': {'type': 'array', 'items': TEXT}, '같이_읽을_절': {'type': 'array', 'items': TEXT}}}
+NUMBER = re.compile(r'SOP(?:-[0-9A-Z]+)+')      # 매뉴얼이 SOP에 붙인 번호
+
+
+def one_of(values):
+    return {'type': 'string', 'enum': values} if values else TEXT      # 고를 것이 없으면(절이 하나뿐인 문서) 값을 적지 않는다 — 빈 목록은 받을 형식이 되지 못한다
+
+
+def pick_form(numbers, titles):
+    return {'type': 'object', 'properties': {'SOP': {'type': 'array', 'items': one_of(numbers)}, '같이_읽을_절': {'type': 'array', 'items': one_of(titles)}}}
+
+
 ROW_FORM = {'type': 'object', 'properties': {'줄': {'type': 'array', 'items': {'type': 'object', 'properties': {
-    'SOP': TEXT, '항목': {'type': 'string', 'enum': ITEMS}, '순서': TEXT, '내용': TEXT, '근거_문장': TEXT}}}}}
+    'SOP': TEXT, '항목': one_of(ITEMS), '순서': TEXT, '내용': TEXT, '근거_문장': TEXT}}}}}
 
 
 def squash(text):
@@ -127,12 +139,16 @@ def extract(chunks, ask):
     for chunk in chunks:
         if chunk.get('뽑음') is False:
             continue
+        numbers = list(dict.fromkeys(NUMBER.findall(chunk['글'])))
+        if not numbers:      # SOP 번호가 없는 청크에서는 뽑을 것이 없다 — LLM에 묻지 않는다
+            continue
         same_doc = [c for c in chunks if c['문서_번호'] == chunk['문서_번호'] and c['판'] == chunk['판']]
         by_title = {plain(c['절']): c for c in same_doc}
         toc = '\\n'.join('- ' + c['절'] for c in same_doc)
-        picked = json.loads(ask(context_rule + '\\n\\n## 목차\\n' + toc + '\\n\\n## 청크\\n' + chunk['글'], PICK_FORM))
-        sops = picked['SOP']
-        unknown = [s for s in sops if s not in chunk['글']]
+        others = [c['절'] for c in same_doc if c is not chunk]
+        picked = json.loads(ask(context_rule + '\\n\\n## 목차\\n' + toc + '\\n\\n## 청크\\n' + chunk['글'], pick_form(numbers, others)))
+        sops = list(dict.fromkeys(picked['SOP']))
+        unknown = [s for s in sops if s not in numbers]
         titles = [plain(t) for t in picked['같이_읽을_절']]
         missing = [t for t in titles if t not in by_title]
         if unknown or missing:
@@ -308,7 +324,7 @@ def link_rows(rows, graph):
 PICK = '''"""사람이 볼 줄을 고르는 기능 — python run.py pick이 pick_rows(rows, links, quotes)를 부른다.
 
 볼 것 기준: 틀렸을 때 위험한 줄 — 근거 문장이 원문에서 안 찾아진 것, 못 이었거나 새로 세운 이름이 든 것,
-완화 · 근본이 「매뉴얼에 없음」이라 어느 고장에 어떤 관계로 이을지 못 정한 SOP의 그 줄과 적용 대상 줄(그대로 넣으면 고장 유형에서 그 조치를 찾아가지 못한다),
+적용 대상이나 완화 · 근본이 「매뉴얼에 없음」이라 어느 고장에 어떻게 이을지 모르는 SOP의 그 두 항목 줄(그대로 넣으면 고장 유형에서 그 조치를 찾아가지 못한다),
 안전 조건과 금지 사항은 「매뉴얼에 없음」인 줄까지 모두(하나만 잘못 적혀도 사람이 다칠 수 있다 — 빠진 말이나 뒤집힌 뜻은 낱말을 견주는 일로 다 잡히지 않는다),
 그 밖의 항목은 근거 문장과 견줘 부정(않는다 · 금지)이 달라졌거나 근거 문장에 없는 숫자 · 단위가 든 것(부정이나 숫자가 들기만 한 줄은 절반 가까이라 고르는 뜻이 없다)
 — 그리고 나머지에서 무작위로 몇 줄(나머지가 괜찮은지 보려고). 줄마다 고른 까닭을 붙인다.
@@ -327,7 +343,7 @@ def values(text):
 
 def pick_rows(rows, links, quotes):
     loose = {l['줄'] for l in links if l['방법'] in ('남김', '새로')}
-    unsure = {r['SOP'] for r in rows if r['항목'] == '완화_근본' and r['내용'].startswith('매뉴얼에 없음')}
+    unsure = {r['SOP'] for r in rows if r['항목'] in ('적용_대상', '완화_근본') and r['내용'].startswith('매뉴얼에 없음')}
     picked, rest = [], []
     for row in rows:
         why = []
@@ -335,8 +351,8 @@ def pick_rows(rows, links, quotes):
             why.append('근거 문장이 원문에 없음')
         if row['줄'] in loose:
             why.append('못 이었거나 새로 세운 이름')
-        if row['SOP'] in unsure and row['항목'] in ('완화_근본', '적용_대상'):
-            why.append('어느 고장에 어떤 관계로 이을지 못 정함')
+        if row['SOP'] in unsure and row['항목'] in ('적용_대상', '완화_근본'):
+            why.append('어느 고장에 어떻게 이을지 모름')
         if row['항목'] in ('안전_조건', '금지_사항'):
             why.append(row['항목'].replace('_', ' '))
         if row['근거_문장'] and bool(NEGATIVE.search(row['내용'])) != bool(NEGATIVE.search(row['근거_문장'])):

@@ -184,6 +184,23 @@ def stop_lines(text):
     return found or [l.strip() for l in lines if 'app/features/' in l and '멈췄어요' in l]
 
 
+LOST = re.compile(r'가운데 \d+개가 (넣은 지식과 이어지지|그래프에 남지) 않았어요')      # load_actions의 알림 — 쿼리는 다 들어갔지만 승인한 줄이 그래프에 없다
+
+
+def lost_lines(text):
+    """넣기(load)가 끝까지 갔는데 승인한 줄이 그래프에 없다고 알린 글 — 알림 줄과 그 아래 줄 이름들. 없으면 빈 목록.
+    끝 코드는 0이고 개수도 늘어나 맞아 보여, 이것을 보지 않으면 줄이 사라진 채 완주로 센다(2026-12-19 — 새로 쓴 넣기 25번 가운데 6번이 그랬다)."""
+    out, keep = [], False
+    for line in text.splitlines():
+        if LOST.search(line):
+            keep = True
+        elif not line.startswith('  - '):
+            keep = False
+        if keep:
+            out.append(line.strip())
+    return out
+
+
 def fill_env(lab):
     key = os.environ.get('KEY_FILE')
     if not key:
@@ -339,6 +356,8 @@ def main():
             shot = f'화면{len(record) + 1:02d}_{step}.html'
             shutil.copy(lab / 'output/result.html', out / shot)
         entry = {'단계': step, '명령': ' '.join(['python run.py', *words]), '끝 코드': code, '출력': text.splitlines()[:80], '결과 화면': shot}
+        if words and words[0] == 'load':
+            entry['그래프에 없는 승인한 줄'] = lost_lines(text)
         if args.no_key and words and words[0] in LLM_RUNS:      # 이 LLM 명령이 키가 없어 멈췄는가(답 기록을 다 썼으면 끝 코드가 0이다)
             blocked[0] = code != 0 and NO_KEY_MARK in text
             entry['키 없이'] = '키가 없어 보내지 않고 멈춤' if blocked[0] else ('답 기록으로 끝까지 감' if code == 0 else '멈춤(키 탓이 아님)')
@@ -373,9 +392,11 @@ def main():
             code, text = run_step(step, item[1:])
             for _ in range(2):      # 학생이 하듯 멈춘 자리를 붙여 보강 부탁하고 같은 명령을 다시 돌린다 — 두 번까지(코딩랩 K-3 요령: 두 번 고쳐도 안 되면 새 대화)
                 stuck = stop_lines(text) if code and not (args.no_key and NO_KEY_MARK in text) else []      # 키가 없어 멈춘 것은 기능 탓이 아니다
-                if not stuck:
+                lost = lost_lines(text) if not stuck else []
+                if not stuck and not lost:
                     break
-                ask = (f'python run.py {" ".join(item[1:])}를 돌렸더니 이렇게 멈췄어. 왜 멈췄는지 보고 고쳐 줘.\n\n' + '\n'.join(stuck[:3]))
+                ask = (f'python run.py {" ".join(item[1:])}를 돌렸더니 이렇게 멈췄어. 왜 멈췄는지 보고 고쳐 줘.\n\n' + '\n'.join(stuck[:3]) if stuck else
+                       f'python run.py {" ".join(item[1:])}를 돌렸더니 이런 알림이 나왔어. 왜 그런지 보고 고쳐 줘.\n\n' + '\n'.join(lost))      # 가이드 8단계 — 화면의 그 글을 그대로 붙인다
                 turn(step, 'fix', '보강', GO, ask)
                 code, text = run_step(step, item[1:])
         save(k + 1)
@@ -386,6 +407,11 @@ def main():
                          'app/features/ 밖에 새로 생긴 파일': strays},
                '기능에 박힌 이름': baked(lab),
                '멈춘 명령': [{'단계': r['단계'], '명령': r['명령'], '끝 코드': r['끝 코드']} for r in record if r.get('끝 코드')]}
+    loads = [r for r in record if '그래프에 없는 승인한 줄' in r]
+    if loads:      # 완주로 세려면 단계마다 마지막 넣기에서 승인한 줄이 모두 그래프에 있어야 한다
+        last = {r['단계']: r for r in loads}
+        summary['승인한 줄이 모두 그래프에 있다'] = {'판정': all(not r['그래프에 없는 승인한 줄'] and not r['끝 코드'] for r in last.values()),
+                                         '넣을 때마다': [{'단계': r['단계'], '끝 코드': r['끝 코드'], '없는 줄': r['그래프에 없는 승인한 줄']} for r in loads]}
     asks = [r for r in record if 'extra' in r]
     summary['새어 듦'] = {'공통 단계 부탁 수': sum(1 for r in asks if r['공통 단계']),
                         'extra에 닿은 공통 단계 부탁': {f'{r["단계"]} {r["부탁"]}': r['extra'] for r in asks

@@ -391,10 +391,11 @@ NAMED = ('구성_요소', '준비사항')      # 그래프의 설비 · 부품 �
 NONE_YET = '매뉴얼에 없음'
 # 줄 하나가 넣은 지식과 이어졌나 — 그 줄의 노드(개체 연결의 노드 id, 또는 판정 · 뽑은 줄 · 개체 연결에 적힌 이름의 2회차 레이블 노드)에서
 # 2회차 레이블이 아닌 노드만 거쳐 두 걸음 안에, 그 줄의 SOP 번호를 속성 값으로 가진 노드(조치 방법 같은)가 있는가. 어느 관계 · 방향으로 이었는지는 묻지 않는다.
+# 번호 앞에 말을 붙여 적은 값(「SOP:SOP-COOL-11」)도 그 SOP로 본다 — 넣는 기능마다 식별자를 적는 꼴이 다르다
 JOINED = ('UNWIND $lines AS line '
           'OPTIONAL MATCH (x) WHERE any(l IN labels(x) WHERE l IN $base) AND (x.id IN line.ids OR x.name IN line.names) '
           'WITH line, x, EXISTS { MATCH p = (x)-[*1..2]-(y) WHERE none(n IN tail(nodes(p)) WHERE any(l IN labels(n) WHERE l IN $base)) '
-          '                       AND any(k IN keys(y) WHERE y[k] = line.sop) } AS joined '
+          '                       AND any(k IN keys(y) WHERE toStringOrNull(y[k]) ENDS WITH line.sop) } AS joined '
           'WITH line, collect(CASE WHEN joined THEN coalesce(x.id, x.name, elementId(x)) END) AS ok '
           'RETURN line.line AS line, line.name AS name, ok, [i IN line.ids WHERE NOT i IN ok] AS missing')
 
@@ -433,6 +434,57 @@ def unlinked_lines(url, rows, links, verdicts):
              for r in bad[:12]]
     return [block('problems', tone='warn', title=f'판정이 채택 · 수정인 구성 요소 · 준비사항 줄 {len(lines)}개 가운데 {len(bad)}개가 넣은 지식과 이어지지 않았어요. '
                                                  '넣는 기능이 개체 연결 결과(links)의 노드와, 판정 표에서 정한 부품 이름을 모두 쓰는지 봅니다',
+                  items=items + ([('그 밖', f'{len(bad) - 12}줄 더')] if len(bad) > 12 else []))]
+
+
+OWN = ('수행_단계', '작업_전제_조건', '안전_조건', '금지_사항', '완료_확인_기준')      # 줄마다 노드가 따로 있어야 하는 항목
+AROUND = ('UNWIND $sops AS sop MATCH (s) WHERE any(k IN keys(s) WHERE toStringOrNull(s[k]) ENDS WITH sop) '
+          'MATCH p = (s)-[*0..2]-(y) WHERE none(n IN nodes(p) WHERE any(l IN labels(n) WHERE l IN $base)) '
+          'RETURN DISTINCT sop, elementId(y) AS node, properties(y) AS props')
+
+
+def overwritten_lines(url, rows, verdicts):
+    """판정이 채택 · 수정인 작업 단계 · 조건 · 금지 사항 줄 가운데 넣은 뒤 그 내용이 적힌 노드가 없는 줄 → 블록 목록.
+    한 SOP에 금지 사항이 세 줄인데 넣는 기능이 「SOP 번호 + 항목」으로만 같은 노드인지 가리면, 뒤의 줄이 앞의 줄을 덮어써 한 줄만 남는다. 쿼리는 오류 없이 다 들어가고
+    개수도 늘어나 맞아 보이니, 넣자마자 사라진 줄의 이름을 댄다. 속성 이름은 넣는 기능마다 다르니 묻지 않고, 줄의 내용이 그 SOP 둘레의 어느 노드에든 적혀 있는지로 본다.
+    한 SOP 안에서 노드 하나는 한 줄의 몫이다 — 같은 문장이 안전 조건과 금지 사항에 다 있을 때 하나가 사라진 것도 찾는다. 글이 같은 줄끼리 SOP 여럿이 노드 하나를 함께 쓰는 것은 사라진 것이 아니다."""
+    verdict = {v['줄']: v for v in verdicts if v.get('판정') in ('채택', '수정')}
+    lines, same = [], set()
+    for r in rows:
+        v = verdict.get(r['줄'])
+        if not v or r['항목'] not in OWN:
+            continue
+        text = ((v.get('고친_내용') or '').strip() if v.get('판정') == '수정' else '') or str(r['내용']).strip()
+        key = (r['SOP'], r['항목'], r['순서'], text)
+        if text and not text.startswith(NONE_YET) and key not in same:      # 한 항목에 같은 글이 두 번 뽑혔으면 한 줄로 본다
+            same.add(key)
+            lines.append((r['줄'], r['SOP'], text))
+    if not lines:
+        return []
+    _, around = GR.rows(url, AROUND, {'sops': sorted({sop for _, sop, _ in lines}), 'base': list(BASE_LABELS)})
+    plain = lambda text: D.squash(text).rstrip('.。!?…')
+    said = {}      # 그 SOP 둘레의 노드마다 적힌 글 — {SOP: [(노드, 글)]}
+    for n in around:
+        said.setdefault(n['sop'], []).append((n['node'], '\n'.join(plain(cell_text(value)) for value in n['props'].values())))
+    taken = {}      # {(SOP, 노드): 그 노드를 제 몫으로 쓴 줄}
+
+    def settle(line, seen):
+        """그 줄의 내용이 적힌 노드를 하나 맡긴다 — 같은 SOP의 다른 줄이 먼저 맡은 노드면 그 줄을 다른 노드로 옮길 수 있는지 본다."""
+        for node, text in said.get(line[1], []):
+            if node in seen or plain(line[2]) not in text:
+                continue
+            seen.add(node)
+            if (line[1], node) not in taken or settle(taken[line[1], node], seen):
+                taken[line[1], node] = line
+                return True
+        return False
+
+    bad = [line for line in lines if not settle(line, set())]
+    if not bad:
+        return []
+    items = [(line, f'「{text[:70]}{"…" if len(text) > 70 else ""}」 — 이 내용이 적힌 노드가 없어요') for line, _, text in bad[:12]]
+    return [block('problems', tone='warn', title=f'판정이 채택 · 수정인 작업 단계 · 조건 · 금지 사항 줄 {len(lines)}개 가운데 {len(bad)}개가 그래프에 남지 않았어요. '
+                                                 '한 SOP에 금지 사항이 세 줄이면 노드도 세 개여야 해요. 노드 하나에 적으면 나중에 넣은 줄이 앞줄을 덮어써요. 넣는 기능이 줄마다 다른 노드로 만드는지, 수정한 줄은 고친 내용으로 넣는지 봅니다',
                   items=items + ([('그 밖', f'{len(bad) - 12}줄 더')] if len(bad) > 12 else []))]
 
 
@@ -506,6 +558,7 @@ def load(_):
                  items=[(f'같은 쿼리 {len(values)}개' if len(values) > 1 else '쿼리 1개', q[:160] + ('…' if len(q) > 160 else '') + (f' — 넘긴 값 {values[0][:120]}' if values[0] else ''))
                         for q, values in list(empty.items())[:6]])] if empty else []),
         *unlinked_lines(url, rows, links, verdicts),
+        *overwritten_lines(url, rows, verdicts),
         block('table', title='노드 — 넣기 전과 뒤', columns=['레이블', '전', '뒤', '바뀐 수'], rows=rows_of(0), narrow=True),
         block('table', title='관계 — 넣기 전과 뒤', columns=['관계', '전', '뒤', '바뀐 수'], rows=rows_of(1), narrow=True),
         *grown(url, before_keys)]
