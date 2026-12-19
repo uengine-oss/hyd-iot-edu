@@ -31,11 +31,32 @@ def _read_line(box):
     box['at'] = time.monotonic()
 
 
+def _show_question(question, feedback='', number=0, total=0, seconds=SECONDS):
+    """앞 문제의 채점 · 해설, 그 아래 문제 — 여러 줄이어도 같은 칸에 맞춘다."""
+    if feedback.strip():
+        A.say('')
+        for line in feedback.strip().splitlines():
+            A.say('  │ ' + line)
+    count = f'문제 {number}/{total}' if number > 0 and total > 0 else f'문제 {number}' if number > 0 else '문제'
+    first, *rest = [line.strip() for line in question.strip().splitlines() if line.strip()]
+    A.say('')
+    A.say(f'  [{count} · {seconds}초] {first}')
+    for line in rest:
+        A.say('  ' + line)
+
+
+def show_run(record):
+    """문제 하나를 마친 뒤의 걸음 줄 자리 — 방금 주고받은 문제와 답은 이미 화면에 있으니 되풀이하지 않는다. 키 없이 다시 보일 때는 묻지 않으므로 문제와 녹화 때의 답을 보인다."""
+    if record.get('replayed'):
+        _show_question(**record['arguments'])
+        A.say(f'  답 > {record["result"]}')
+
+
 def ask_quiz(question: str, feedback: str = '', number: int = 0, total: int = 0, seconds: int = SECONDS) -> str:
     """퀴즈 문제 하나를 학생에게 보이고 답을 기다린다. 학생이 친 답 글을 돌려주고, 정한 초 안에 답하지 않으면 '시간 초과'를 돌려준다. 문제마다 이 도구를 한 번씩 부른다.
 
     Args:
-        question: 낼 문제 하나. 정답이나 힌트를 함께 적지 않는다.
+        question: 낼 문제 하나의 글. 번호는 적지 않는다(화면이 「[문제 1/5 · 60초]」를 앞에 붙인다). 정답이나 힌트를 함께 적지 않는다.
         feedback: 바로 앞 문제의 채점 · 바른 답 · 해설. 문제보다 먼저 학생에게 보인다. 첫 문제면 비운다.
         number: 몇 번째 문제인지(1부터). 모르면 0.
         total: 이번에 낼 문제 수. 모르면 0.
@@ -46,13 +67,7 @@ def ask_quiz(question: str, feedback: str = '', number: int = 0, total: int = 0,
         raise ValueError('문제(question)가 비어 있습니다')
     if not SHORTEST <= seconds <= LONGEST:
         raise ValueError(f'seconds는 {SHORTEST}~{LONGEST} 사이의 초입니다(넣은 값 {seconds})')
-    if feedback.strip():
-        A.say('')
-        for line in feedback.strip().splitlines():
-            A.say('  │ ' + line)
-    count = f'문제 {number}/{total}' if number > 0 and total > 0 else f'문제 {number}' if number > 0 else '문제'
-    A.say('')
-    A.say(f'  [{count} · {seconds}초] {question}')
+    _show_question(question, feedback, number, total, seconds)
     A.drop_typed()
     started = time.monotonic()
     while True:
@@ -81,6 +96,9 @@ def ask_quiz(question: str, feedback: str = '', number: int = 0, total: int = 0,
             A.say('  채점하고 있습니다.')
             return box['line'].strip()
         A.say('  빈 줄입니다 — 답을 적고 Enter를 누릅니다(모르면 「모르겠다」라고 적습니다).')
+
+
+SHOW = {'ask_quiz': show_run}      # 확장 자리 — 이 도구의 걸음은 show_run이 보인다(app/utils/lab_agent.py show_step)
 
 
 def tools():

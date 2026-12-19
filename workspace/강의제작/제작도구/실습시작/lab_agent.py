@@ -88,6 +88,7 @@
     notes()                     그 실행 기록과 결과 화면에 남길 알림 목록
     recorded_tools()            키가 있을 때 결과를 기록해 두고, 키 없이 다시 보일 때는 돌리지 않고 그 기록을 쓰는 도구 이름들(위 「키가 없을 때」)
     finish()                    다 돌린 뒤 한 번(띄운 것을 끈다)
+    SHOW                        {"도구 이름": 함수(record)} — 그 도구의 걸음을 터미널에 보이는 함수(사람에게 바로 묻는 도구처럼 이미 화면에 나온 글을 되풀이하지 않게). 없으면 두 줄 꼴
     COMMANDS                    {"명령": ("설명", 함수(args))} — 그 확장의 명령. 그 명령은 확장들의 start · finish를 거치지 않는다(필요한 것은 그 명령이 잇고 끈다 —
                                 로그인 명령이 「먼저 로그인」으로 서버 잇기에 막히지 않게)
 에이전트가 여럿인 랩은 main(agents={"이름": "폴더"})로 준다(값을 ("폴더", "화면에 보일 이름")으로 주면 결과 화면이 그 이름으로 부른다). 그러면 --agent <이름>으로 그 폴더의 instructions.md · agent.json · tools.py(없으면 자기 도구 없음)로 돈다.
@@ -995,7 +996,11 @@ def brief(value, size=200):
 
 
 def show_step(step_no, record):
-    """도구 한 번을 두 줄로: 부른 도구와 넣은 값, 그 아래 돌려받은 것. 넣은 값은 결과 화면 걸음 줄과 같은 꼴(값만 · 로)이다."""
+    """도구 한 번을 두 줄로: 부른 도구와 넣은 값, 그 아래 돌려받은 것. 넣은 값은 결과 화면 걸음 줄과 같은 꼴(값만 · 로)이다.
+    사람에게 바로 보이는 도구(확장의 SHOW — 퀴즈 문제를 내는 도구 같은)는 그 확장이 보인다 — 이미 화면에 나온 글을 걸음 줄로 되풀이하지 않게."""
+    show = next((ext.SHOW[record['tool']] for ext in EXTENSIONS if record['tool'] in getattr(ext, 'SHOW', {})), None)
+    if show and record['status'] == 'ok':
+        return show(record)
     args, value = record['arguments'], record['result']
     shown = short(' · '.join(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in args.values()) if isinstance(args, dict) else args, 90)
     say(f'  걸음 {step_no} · {record["tool"]}' + (f' — {shown}' if shown else ''))

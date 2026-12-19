@@ -329,6 +329,7 @@ def _quiz_play(c, out, lab, notion, web, relay, student):
     turns, quiz = (t or {}).get('turns', []), asked_of(t)
     c('[Q8] 「다섯 문제 복습하자」 — 스킬을 펼치고, 스킬의 「복습 대상」에 맞는 주제만 골라 한 문제씩 다섯 번 물음', code == 0 and len(turns) == 2
       and runs(t)[0]['tool'] == 'open_skill' and [q for q, _, _ in quiz] == [question_of(x) for x in PICKED], (code, quiz, text[-900:]))
+    c('[Q8] 문제 · 답 · 채점이 한 번씩만 보임 — 걸음 줄로 되풀이하지 않음(다른 도구의 걸음 줄은 그대로)', 'ask_quiz —' not in text and text.count(question_of(PICKED[1])) == 1 and 'notion-search —' in text, text[:1500])
     graded = [f.split('.')[0] for _, f, _ in quiz[1:]]
     c('[Q8] 답마다 노트와 견준 채점 · 바른 답 · 노트 자리를 다음 문제보다 먼저 보임(맞음 · 모호함 · 틀림), 빈 줄은 넘기지 않고 답을 다시 받음', graded == ['맞음', '모호함', '틀림', '틀림']
       and quiz[0][1] == '' and quiz[3][2] == '모르겠다' and text.count('빈 줄입니다') == 1 and text.count('채점하고 있습니다') == 5 and all(NOTE[x] in f and '노트 자리' in f for x, (_, f, _) in zip(PICKED, quiz[1:]))
@@ -379,6 +380,7 @@ def _quiz_play(c, out, lab, notion, web, relay, student):
     c('[Q11] 키 · 로그인 없이 같은 대화 — 노션 도구 · 날짜 프로그램 · 학생 답은 녹화 때의 것으로, 노션 · LLM에 닿지 않고 답을 기다리지도 않고 같은 문제 · 같은 끝', code == 0
       and t and t['request']['answers'] == 'kept' and {r['tool'] for r in replayed} >= {'notion-search', 'notion-fetch', 'notion-create-pages', 'run_skill_script', 'ask_quiz'}
       and web.mcp_calls() == calls and relay.count == relayed and t['final_answer'] == final_y and asked_of(t) == quiz_y and '영상 속 도구 결과' in text, (code, text[-900:]))
+    c('[Q11] 키 없이 다시 볼 때 — 문제와 녹화 때의 답이 화면에 보임', all(q in text and f'답 > {a}' in text for q, _, a in quiz_y), text[-1200:])
 
     # 오답부터 다시 — 카드의 다시 볼 날을 오늘로 바꾸면(흐름 8단계) 그 문제부터 나오고, 맞히면 맞힌 날, 또 틀리면 다시 볼 날이 하루 뒤로
     for p in made:
