@@ -56,7 +56,7 @@ import sys
 from app.utils import lab_agent as A
 
 UPLOAD_SERVER = 'gdrive'
-DRIVE_MADE = 'output/setup/drive.json'      # 준비 명령이 만든 폴더 · 파일의 id(이름: id) — 드라이브 검색은 갓 만든 문서를 몇 분 늦게 보여서, 점검과 다시 치기는 이 id로 바로 묻는다
+DRIVE_MADE = 'output/setup/drive.json'      # 준비 명령이 만든 폴더 · 파일의 id(이름: id) — 드라이브의 폴더 찾기는 갓 만든 문서를 오래 빠뜨려서, 점검과 다시 치기는 이 id로 묻는다
 SETUP = 'data/notion_setup.json'
 DRIVE_SETUP = None
 MORE_SETUP = MORE_CHECKS = None
@@ -192,7 +192,7 @@ def command_check(args):
             server.connect()
             folder = drive_folder(server, want['폴더'])
             line(bool(folder), f'내 드라이브의 「{want["폴더"]}」 폴더', '' if folder else 'python run.py setup으로 만듭니다')
-            inside = drive_titles(server, folder['id']) if folder else set()
+            inside = drive_titles(server, folder['id'], [x['제목'] for x in want['파일들']]) if folder else set()
             for item in want['파일들']:
                 line(item['제목'] in inside, f'「{want["폴더"]}」 안의 「{item["제목"]}」', '' if item['제목'] in inside else 'python run.py setup으로 올립니다')
         except (M.McpError, A.Stop) as exc:
@@ -554,11 +554,18 @@ def drive_folder(server, title):
     return found[0] if found else drive_alive(server, title)
 
 
-def drive_titles(server, folder_id):
-    """그 폴더 안의 파일 이름들 — 검색에 아직 안 잡힌 것은 적어 둔 id로 하나씩 묻는다."""
+def drive_titles(server, folder_id, wanted):
+    """그 폴더 안에 있는 wanted의 이름들. 폴더로 한 번에 찾고, 안 잡힌 것은 적어 둔 id로, 그래도 없으면 이름으로 하나씩 다시 찾는다 —
+    드라이브의 폴더 찾기(parentId)는 갓 만든 문서 몇을 30분이 지나도 빠뜨렸고, 이름과 id로는 나왔다(2026-12-19 실측)."""
     inside = {str(f.get('title', '')).strip() for f in drive_files(server, f"parentId = '{folder_id}'")}
-    late = (drive_alive(server, t) for t in drive_made() if t not in inside)
-    return inside | {str(f['title']).strip() for f in late if f and f.get('parentId') == folder_id}
+    for title in wanted:
+        if title in inside:
+            continue
+        kept, quoted = drive_alive(server, title), title.replace("'", "\\'")
+        found = [kept] if kept else drive_files(server, f"title = '{quoted}'")
+        if any(str(f.get('title', '')).strip() == title and f.get('parentId') == folder_id for f in found):
+            inside.add(title)
+    return inside
 
 
 def prepare_drive():
@@ -580,7 +587,7 @@ def prepare_drive():
                 raise A.Stop(f'드라이브가 「{name}」 폴더를 만들었다는 답에 id가 없습니다 — 드라이브에서 그 폴더가 생겼는지 보고 python run.py setup을 다시 칩니다.')
             keep_made(name, folder)
             A.say(f'  만듦    「{name}」 폴더 — 내 드라이브 맨 위')
-        inside = drive_titles(server, folder['id'])
+        inside = drive_titles(server, folder['id'], [x['제목'] for x in want['파일들']])
         for item in want['파일들']:
             title = item['제목']
             if title in inside:

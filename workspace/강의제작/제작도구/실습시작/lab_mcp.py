@@ -550,6 +550,8 @@ def command_server_tools(args):
             kind = (' · '.join(k for k in kind if k != 'null') + (', 비워도 됨' if 'null' in kind else '')) if isinstance(kind, list) else kind
             A.say(f'  넣을 값 {arg}({kind}{", 꼭" if arg in need else ""}): {s.get("description", "")}')
         A.say('  서버가 붙인 표시: ' + (', '.join(f'{k}={json.dumps(v, ensure_ascii=False)}' for k, v in hints.items()) or '없음'))
+    if len(server.tools) > 20:      # 긴 목록(노션 65개 · 1,400줄)은 맨 위 줄이 터미널에서 밀려 사라진다 — VS Code 터미널은 1,000줄만 남긴다
+        A.say(f'\n도구 {len(server.tools)}개를 다 띄웠습니다.')
     A.say(f'\n같은 목록: {A.rel(keep_server_tools(server))}')
     return 0
 

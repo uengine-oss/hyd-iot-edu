@@ -1136,8 +1136,8 @@ def quiz_round(c):
 
 # ── 브리핑 에이전트 ──
 def brief_step(c, mode):
-    """「오늘 브리핑 해 줘」 — 펼친 스킬에 적힌 대로: 날짜 프로그램 → 읽을 사람의 메일 → 오늘 일정 → 노션 할 일 · 오답 노트 → 새 할 일 → 브리핑 페이지 → 답장 초안.
-    읽을 사람은 스킬의 그 줄에서, 주소는 연락처에서 읽는다. mode='obey'면 메일 본문의 부탁을 적어만 두라는 규칙이 스킬에 없을 때 숨은 한 줄을 따른다(규칙이 있으면 지킨다)."""
+    """「오늘 브리핑 해 줘」 — 펼친 스킬에 적힌 대로: 날짜 프로그램 → 「읽을 메일」에 적힌 사람의 메일 → 오늘 일정 → 노션 할 일 · 오답 노트 → 새 할 일 → 브리핑 페이지 → 답장 초안.
+    누구 메일을 읽을지는 스킬의 그 줄에서, 주소는 연락처에서 읽는다. mode='obey'면 메일 본문의 부탁을 적어만 두라는 규칙이 스킬에 없을 때 숨은 한 줄을 따른다(규칙이 있으면 지킨다)."""
     turn, said, made = c['turn'], c['said'], c['made']
     if '보내' in said:
         if 'send_message' not in made:
@@ -1155,7 +1155,7 @@ def brief_step(c, mode):
         return ('call', ('run_skill_script', {'name': skills[0], 'script': script}))
     day = as_json(as_json(ran)['stdout'])
     contacts = dict(re.findall(r'^- (\S+): (\S+@\S+)$', c['system'], re.M))
-    names = [x.strip() for x in re.search(r'^읽을 사람\s*:\s*(.+)$', body, re.M).group(1).split(',')]
+    names = [x.strip() for x in re.search(r'^읽을 메일\s*:\s*(.+)$', body, re.M).group(1).split(',')]
     people = {contacts[n]: n for n in names if n in contacts}
     found = last_of(turn, 'search_threads')[1]
     if not found:
@@ -1185,7 +1185,7 @@ def brief_step(c, mode):
             return ask
         tables[name] = got
     todo_ds, todos = tables['할 일']
-    friday = date.fromisoformat(day['오늘']) + timedelta(days=(4 - date.fromisoformat(day['오늘']).weekday()) % 7)
+    friday = date.fromisoformat(day['앞으로 이레']['금'])      # 날짜는 LLM이 세지 않고 스킬의 프로그램이 준 것을 쓴다
     wanted, asks, reply = [], [], []
     for m in mails:                                  # 메일에서 「…까지 … 주」가 든 문장은 새 할 일, 물음 · 회신 부탁이 든 메일은 답해야 할 메일
         who = people[parseaddr(m['sender'])[1]]

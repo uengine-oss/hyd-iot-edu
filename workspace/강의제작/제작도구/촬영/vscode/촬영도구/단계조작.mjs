@@ -331,6 +331,35 @@ export async function 터미널기다림(c, ctx, ran, text, lines, timeout, prom
  await after(ctx);
 }
 
+// ── 대화 답을 문제에 맞춰 고르기: 에이전트가 내는 문제는 녹화할 때마다 주제가 달라, 편 폴더의 답 표(JSON — {"주제 낱말": {"맞게": "…", "모자라게": "…"}, …})에서 지금 선 문제에 든 낱말의 답을 고른다.
+//   지금 선 문제 = 터미널에 보이는 마지막 「[문제 」 줄부터 끝까지. 낱말이 여럿 들었으면 문제에서 먼저 나온 것을 고르고, 하나도 없으면 문제 글을 대며 멈춘다(준비하지 않은 주제의 답을 지어 치지 않는다).
+export async function 문제답(c, ctx, file, how) {
+ const table = JSON.parse(await fs.readFile(file, 'utf8')), rows = await termRows(c, ctx), i = rows.findLastIndex(r => r.includes('[문제 '));
+ if (i < 0) stop(ctx, '대화 답 — 터미널에 「[문제 」로 시작하는 줄이 보이지 않음');
+ const q = rows.slice(i).map(r => r.trim()).join(' '), hit = Object.keys(table).map(k => ({k, n: q.indexOf(k)})).filter(x => x.n >= 0).sort((a, b) => a.n - b.n)[0];
+ if (!hit) stop(ctx, '대화 답 — 답 표(' + path.basename(file) + ')에 이 문제의 주제가 없음: ' + q.slice(0, 160));
+ if (!table[hit.k][how]) stop(ctx, '대화 답 — 답 표의 「' + hit.k + '」에 「' + how + '」 답이 없음');
+ return table[hit.k][how];
+}
+
+// ── 대화 기다림(큐 밖): 랩의 대화 실행(python run.py chat)에서 맨 끝 줄이 빈 「나 >」 · 「답 >」로 설 때까지 — 말을 보낸 뒤 에이전트가 답을 마치고 다음 말을 받을 자리가 선 때다.
+//   그 줄에 친 글이 있으면 빈 줄이 아니라 엔터 직후의 옛 줄에 속지 않는다. 기다리는 동안 대화가 멈춰 셸 프롬프트로 돌아오면 그 글을 대며 멈춘다. 기다림 말 · 닻은 터미널 기다림과 같다.
+export async function 대화기다림(c, ctx, ran, chat, lines, timeout, prompt) {
+ if (!ran) stop(ctx, '대화 기다림 앞에 엔터가 없음 — 기다림을 셀 처음(말을 보낸 때)이 없다');
+ if (ctx.silent) ctx.anchor('wait_start', {lines: [...lines], term: chat, since: ctx.rec(ran)});
+ else for (const id of lines) await ctx.say(id, null);
+ for (const t0 = Date.now(); ;) {
+  const last = ((await termRows(c, ctx)).at(-1) ?? '').trim();
+  if (last === chat) break;
+  if (last.endsWith(prompt)) stop(ctx, '대화 기다림 — 대화가 이미 끝나 셸 프롬프트로 돌아옴');
+  if (Date.now() - t0 > timeout) stop(ctx, '터미널 맨 끝 줄이 ' + timeout / 1000 + '초 안에 빈 「' + chat + '」로 서지 않음(보이는 끝: ' + last.slice(-60) + ')');
+  await ctx.sleep(300);
+ }
+ if (ctx.silent) ctx.anchor('answer_done', {term: chat, seen: ctx.rec(), since: ctx.rec(ran), ms: Date.now() - ran});
+ rep(ctx, {op: 'wait', target: '대화 ' + chat});
+ await after(ctx);
+}
+
 // ── 구간 끝: 말 끝과 구간 끝을 적고(lab-common segEnd) 남은 강조 · 펜 그림 · 글상자를 걷는다. 돌려주는 값 = 합칠 때 자를 자리(걷기 직전) ──
 // 다음 구간이 녹화 전에 같은 그림을 다시 띄우면(단계표 「녹화 전 그림」) 잘라 낸 합본에서 그림이 이음새를 넘어 그대로 떠 있다.
 export async function 끝맺기(c, ctx, pens) {

@@ -72,7 +72,7 @@ const segs = [...t.segs.values()].map(s => ({name: s.name, meta: v(s.meta),
 const needBrowser = segs.some(s => s.rows.some(r => r.kind === 'Browser 넣기' && !r.target.startsWith('파일 ')));
 process.stdout.write(JSON.stringify({meta: v(t.meta), segs, asks: m.부탁글(t) ?? {}, browser: needBrowser ? m.브라우저글(t) : {}}));
 """
-SKIP = ('Codex 입력칸 누르기', '엔터', '실행 기다림', '짚기 지움', '구간 끝', '쉼', '터미널 기다림')
+SKIP = ('Codex 입력칸 누르기', '엔터', '실행 기다림', '짚기 지움', '구간 끝', '쉼', '터미널 기다림', '대화 기다림')
 SCREEN = {'0': '웹 VS Code', '1': '결과 화면'}
 
 
@@ -288,6 +288,8 @@ def 하는일(seg, asks):
             '답 기다림': lambda: '답을 기다린다',
             '새 터미널': lambda: '새 터미널을 연다',
             '명령': lambda: f'터미널에 <code>{html.escape(q[0] if q else t)}</code>를 친다',
+            '대화': lambda: f'대화에 <code>{html.escape(q[0] if q else t)}</code>라고 적어 보낸다',
+            '대화 답': lambda: f'문제에 <code>{html.escape(q[0] if q else t)}</code>라고 답한다',
             'F5': lambda: '결과 화면을 새로 고친다(F5)',
             '편집기 찾기': lambda: f'「{html.escape(q[0] if q else t)}」 줄로 간다',
             'Browser 연결': lambda: 'Browser에 연결한다',

@@ -356,6 +356,9 @@ def trials(out, relay):
     shown = subprocess.run([sys.executable, '-X', 'utf8', '-c', probe], cwd=lab, capture_output=True, timeout=60).stdout.decode('utf-8').split()
     c('목록을 받는 칸에 목록을 글로 감싸 넣으면 풀어서 부르고(글 칸은 그대로), 풀어도 꼴이 틀리면 지금처럼 [넣은 값 오류]', ''.join(shown) ==
       '["ok",[1,2],[3,"[3]"]]["bad_arguments","1,2",""]["bad_arguments","{}",""]["bad_arguments",["x"],""]', shown)
+    broken = probe.split('for a in')[0] + ('r, _ = A.run_tool({"function": {"name": "add", "arguments": json.dumps({"values": "[[1, 2}, 3]"})}}, {"add": lambda values: 0}, spec)\nprint(r["status"], r["result"])')
+    said = subprocess.run([sys.executable, '-X', 'utf8', '-c', broken], cwd=lab, capture_output=True, timeout=60).stdout.decode('utf-8')
+    c('글로 감싼 목록의 JSON이 깨졌으면 몇 번째 글자에서 깨졌는지와 그 앞뒤를 돌려줌(LLM이 그 자리를 고쳐 다시 부르게)', said.startswith('bad_arguments') and '6번째 글자에서 깨졌습니다' in said and '[[1, 2⟦여기⟧}, 3]' in said, said)
     raise_line = TOOLS.split('\n').index(next(x for x in TOOLS.split('\n') if 'raise RuntimeError' in x)) + 1
     c(f'넷째 요청: 도구 예외를 [도구 오류]와 자리(tools.py:{raise_line})로 돌려줌', len(bodies) > 3 and tool_msgs(bodies[3])[-1].startswith('[도구 오류]')
       and f'app/features/tools.py:{raise_line}' in tool_msgs(bodies[3])[-1], bodies[3:4] and tool_msgs(bodies[3])[-1])
@@ -638,11 +641,12 @@ def prose_check(page_file):
 
 MUTANTS = {   # 이름 → (바꿀 글, 바꿔 넣을 글) — 시험이 실제로 잡는지 보려고 일부러 망가뜨린 배관
     'no_block': ("    if name not in functions:\n        record['status'] = 'blocked'", "    if False:\n        record['status'] = 'blocked'"),
-    'one_more_turn': ("range(1, setup['max_turns'] + 1)", "range(1, setup['max_turns'] + 2)"),
+    'one_more_turn': ("range(first, first + setup['max_turns'])", "range(first, first + setup['max_turns'] + 1)"),
     'no_arg_check': ('    problem = broken or argument_problem(args, parameters)\n', '    problem = broken\n'),
+    'no_broken_at': (" + (_broken_json(value) if kind in ('array', 'object') else '')\n", '\n'),
     'no_unwrap': ('        args = record[\'arguments\'] = unwrapped(args, parameters)\n', '        pass\n'),
     'no_truncate_stop': ("        if step['received']['finish_reason'] == 'length':", "        if False:"),
-    'no_hide': ("    if _KEY:\n        text = text.replace(_KEY, '(키 가림)')\n    text = re.sub(r'sk-[A-Za-z0-9_\\-.]{4,}', 'sk-(키 가림)', text)\n", ''),
+    'no_hide': ("    if _KEY:\n        text = text.replace(_KEY, '(키 가림)')\n    text = re.sub(r'(?<![A-Za-z0-9])sk-[A-Za-z0-9_\\-.]{4,}', 'sk-(키 가림)', text)   # 낱말 첫머리의 sk-만 — 실행 이름 ask-1f2e…의 「sk-」는 키가 아니다\n", ''),
     'no_keep': ('    keep_answer(key, conf, answer, seconds)\n', ''),
     'no_tz_check': ("        if aware is not None and aware != (at.tzinfo is not None):", "        if False:"),
     'no_iso': ("    if isinstance(o, (datetime, date, dtime)):\n        return o.isoformat()\n", ''),

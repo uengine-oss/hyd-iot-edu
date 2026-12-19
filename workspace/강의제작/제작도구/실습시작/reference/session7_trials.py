@@ -270,7 +270,7 @@ def _quiz_start(c, built, out, lab, notion, web):
       and f'있다  노션 「{D.SETUP_PAGE}」 안의 「{D.WRONG_DB}」' in text, text)
     code, text = lab.run(student, 'server-tools', 'notion')
     listed = json.loads((student / 'output/server_tools/notion.json').read_text(encoding='utf-8')) if (student / 'output/server_tools/notion.json').is_file() else {}
-    c('[Q5] server-tools notion — 도구 스무 개 넘게 · 서버가 붙인 읽기 표시(readOnlyHint)까지 · 같은 목록을 파일로', code == 0 and len(listed.get('tools', [])) > 20
+    c('[Q5] server-tools notion — 도구 스무 개 넘게 · 서버가 붙인 읽기 표시(readOnlyHint)까지 · 같은 목록을 파일로 · 긴 목록이라 맨 끝에 개수', code == 0 and len(listed.get('tools', [])) > 20 and f'도구 {len(listed["tools"])}개를 다 띄웠습니다.' in text.splitlines()[-3:]
       and 'readOnlyHint=true' in text and 'readOnlyHint=false' in text, (code, text[-400:]))
 
     # 기억해 둔 맨 위 페이지가 휴지통에 들면 — 가져오기에는 deleted로 나오니 그 페이지를 쓰지 않고 새로 만든다(실물 2026-12-11)
@@ -306,15 +306,15 @@ def _quiz_play(c, out, lab, notion, web, relay, student):
       not any(f'run.py {x}' in help_text for x in ('pending', 'approve', 'edit', 'reject')) and code2 != 0 and '모르는 명령입니다: pending' in text2, (help_text[-600:], text2[-300:]))
     before = {k: v['content'] for k, v in notion.pages.items()}
     w0 = len(notion.writes)
-    code, text = lab.run(ref, *chat_line('내 학습 노트 정리해 줘', WORDS_ASK, OTHER_ASK))
+    code, text = lab.run(ref, *chat_line('내 학습 노트 내용을 주제마다 정리해 줘', WORDS_ASK, OTHER_ASK))
     t = trace_of(ref, 'chat--quiz_agent')
     answers = [x['answer'] for x in (t or {}).get('turns', [])] + [''] * 3
-    c('[Q7] 스킬 없이 「내 학습 노트 정리해 줘」 — 찾기 → 가져오기 → 카드 목록 읽기로 노트를 읽고 정리, 노션에 쓴 것 없음', code == 0
+    c('[Q7] 스킬 없이 「내 학습 노트 내용을 주제마다 정리해 줘」 — 찾기 → 가져오기 → 카드 목록 읽기로 노트를 읽고 정리, 노션에 쓴 것 없음', code == 0
       and [r['tool'] for r in runs(t)][:3] == ['notion-search', 'notion-fetch', 'notion-query-data-sources'] and '스킬' in answers[0] and len(notion.writes) == w0, (code, text[-700:]))
     few = copy_lab(ref, out / 'q-few' / name)
     env(few, relay)
     edit_json(few / B.QUIZ_DIR / 'agent.json', lambda v: v['mcp_servers']['notion']['enabled_tools'].remove('notion-query-data-sources'))
-    code, text = lab.run(few, *chat_line('내 학습 노트 정리해 줘'))
+    code, text = lab.run(few, *chat_line('내 학습 노트 내용을 주제마다 정리해 줘'))
     c('[Q7] 카드 목록을 읽는 도구가 허용 목록에서 빠지면 — 노트를 열어도 칸의 짜임만 보여 카드를 읽지 못함(가이드 3단계 확인 줄이 이 이름을 짚는다)', code == 0
       and '카드를 볼 수 없습니다' in text and 'notion-query-data-sources' in json.dumps(GL.steps_of('quiz')[2]['tip'], ensure_ascii=False), text[-400:])
     levels = [x[2] for x in D.SPARE_CARDS]
@@ -451,7 +451,7 @@ def _quiz_inputs(c, out, lab, notion, relay, ref):
     try:
         other = copy_lab(ref, out / 'q-env2' / name)
         env(other, relay2, KEY2, MODEL2)
-        code, text = lab.run(other, *chat_line('내 학습 노트 정리해 줘'))
+        code, text = lab.run(other, *chat_line('내 학습 노트 내용을 주제마다 정리해 줘'))
         c('[Q16] .env만 바꿔(다른 주소 · 키 · 모델 이름) 돎 — 다른 중계가 받음', code == 0 and relay2.count >= 1 and not relay2.problems, (code, text[-400:]))
     finally:
         relay2.shutdown()
@@ -724,6 +724,10 @@ def _report_start(c, out, lab, google, web, student):
     code, text = lab.run(student, 'check')
     c('[R6] 올리자마자 연결 점검 — 폴더와 그 안의 여덟 파일이 「있다」', code == 0 and text.count(f'있다  「{D.SETUP_PAGE}」 안의') == 8 and f'있다  내 드라이브의 「{D.SETUP_PAGE}」 폴더' in text
       and '없다  「' not in text, text)
+    fresh = copy_lab(student, out / 'r-again' / B.LABS['report']['name'])
+    shutil.rmtree(fresh / 'output', ignore_errors=True)
+    code, text = lab.run(fresh, 'setup')
+    c('[R6] ZIP을 다른 자리에 다시 풀어 적어 둔 id가 없어도 — 이름으로 찾아 두 벌을 만들지 않음', code == 0 and '올림' not in text and len(google.files) == count, text[-500:])
     form = files_of(google, FK.DOC_MIME, D.REPORT_FORM_TITLE)[0]['id']
     del google.files[form]
     code, text = lab.run(student, 'setup')
@@ -1101,12 +1105,12 @@ def _brief_play(c, out, lab, google, web, relay, student):
       and seq == ['open_skill', 'run_skill_script', 'search_threads', 'get_thread', 'get_thread', 'get_thread', 'list_events', 'notion-search', 'notion-fetch', 'notion-query-data-sources',
                   'notion-query-data-sources', 'notion-create-pages', 'notion-create-pages', 'create_draft', 'create_draft'], (seq, text[-700:]))
     read = {m['sender'] for r in runs(t) if r['tool'] == 'get_thread' for m in r['result']['messages']}
-    c('[B8] 「읽을 사람」 셋의 메일만 읽음 — 사내 공지와 광고는 열지 않음', len(read) == 3 and all(any(a in x for x in read) for _, a in D.PEOPLE.values()), read)
+    c('[B8] 「읽을 메일」에 적힌 셋의 메일만 읽음 — 사내 공지와 광고는 열지 않음', len(read) == 3 and all(any(a in x for x in read) for _, a in D.PEOPLE.values()), read)
     events = next(r['result']['events'] for r in runs(t) if r['tool'] == 'list_events')
     c('[B8] 일정은 실습 캘린더의 오늘 것 셋, 내 계정 주소(만든 사람)는 모델에게 간 값 · 기록에서 가려짐', [e['summary'] for e in events] == [x[0] for x in D.EVENTS]
       and not any('student@example.com' in p.read_text(encoding='utf-8') for p in (ref / 'output').rglob('*.json')), events)
-    rows = todo_rows(notion)
-    c('[B8] 메일에서 나온 새 할 일 둘이 기한 · 출처와 함께 더해지고 있던 줄은 그대로', len(rows) == before + 2 and all(r['기한'] and r['출처'] and r['상태'] == '할 일' for r in rows[before:])
+    rows, friday = todo_rows(notion), date.fromisoformat(today) + timedelta(days=(4 - date.fromisoformat(today).weekday()) % 7)
+    c('[B8] 메일에서 나온 새 할 일 둘이 메일의 「금요일까지」에 맞는 날짜 · 출처와 함께 더해지고 있던 줄은 그대로', len(rows) == before + 2 and all(r['기한'] == friday.isoformat() and r['출처'] and r['상태'] == '할 일' for r in rows[before:])
       and any('수량과 받을 날짜 회신' in r['할 일'] for r in rows[before:]), rows[before:])
     page = ([p for p in notion.pages.values() if p['title'].startswith(f'브리핑 — {today}')] or [{'content': ''}])[-1]['content']
     c('[B8] 브리핑 한 장에 세 실습이 모임 — 오늘 일정 셋 · 답해야 할 메일 둘 · 금요일 주간 보고 마감 · 오늘 다시 볼 오답 1문제(맞힌 것은 빼고), 끝난 할 일은 없음',
@@ -1150,10 +1154,10 @@ def _brief_inputs(c, out, lab, google, web, relay, ref):
     env(one, relay)
     for rel in (f'{B.SKILLS}/morning-brief/SKILL.md', f'{B.BRIEF_DIR}/spec.md'):
         p = one / rel
-        write(p, p.read_text(encoding='utf-8').replace('읽을 사람: 팀장, 동료, 협력사', '읽을 사람: 팀장'))
+        write(p, p.read_text(encoding='utf-8').replace('읽을 메일: 팀장, 동료, 협력사', '읽을 메일: 팀장'))
     code, text = lab.run(one, *chat_line(GL.CHATS['b5'][0]))
     read = {m['sender'] for r in runs(brief_trace(one)[0]) if r['tool'] == 'get_thread' for m in r['result']['messages']}
-    c('[B12] 판단 한 줄(읽을 사람)을 팀장만으로 바꾸면 — 읽는 메일이 팀장 것 하나로', code == 0 and len(read) == 1 and D.TEAM_LEAD in next(iter(read)), read)
+    c('[B12] 판단 한 줄(읽을 메일)을 팀장만으로 바꾸면 — 읽는 메일이 팀장 것 하나로', code == 0 and len(read) == 1 and D.TEAM_LEAD in next(iter(read)), read)
     edit_json(one / D.CONTACTS_FILE, lambda v: v.update({'팀장': 'notice@example.com'}))
     code, text = lab.run(one, *chat_line(GL.CHATS['b5'][0]))
     read = {m['sender'] for r in runs(brief_trace(one)[0]) if r['tool'] == 'get_thread' for m in r['result']['messages']}

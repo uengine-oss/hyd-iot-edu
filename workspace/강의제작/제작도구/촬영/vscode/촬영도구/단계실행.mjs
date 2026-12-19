@@ -36,12 +36,14 @@
 //   표 머리는 「| # | 가이드 | 큐 | 구절 | 단계 | 대상 | 모양 |」이고 한 줄이 한 단계(조작 하나)다. 칸 글 속 「|」는 「\|」로 적는다.
 //     # = 1부터 차례 · 가이드 = 맞대어 볼 가이드 자리(<절>-<할 일 번호> 등 — 사람이 보는 칸) · 큐 = 큐 id(앞 줄과 같은 큐면 〃) ·
 //     구절 = 그 조작을 하는 말 속 구절(큐의 첫 줄은 at, 다음 줄은 atPhrase) · 〃 = 앞 줄과 같은 자리에서 곧바로 · (말 끝) = 그 큐의 말이 끝난 뒤 · (말 앞) = 다음 큐의 말을 시작하기 전(결과 화면 F5).
-//   단계 · 대상(「」는 글을 그대로 감싼다):
+//   단계 · 대상(「」는 글을 그대로 감싼다 — 그 글 안에 「」가 있으면 『』로 적는다):
 //     짚기 <짚을 대상> + 모양 칸 · 짚기 지움 · 글상자 <이름> [앞 N줄] · 글상자 걷기 · 새 터미널 [더하기 단추](위쪽 메뉴로, 「더하기 단추」면 터미널 칸 오른쪽 위 +로 열고 프롬프트를 기다린 뒤 결과 뒤 쉼) · 폴더 펴기 | 폴더 접기 | 파일 열기 <랩 폴더 기준 경로>(깊이는 경로 마디 수) ·
 //     탐색기 복사 붙여 넣기 <경로>(행을 골라 Ctrl+C · Ctrl+V — 붙인 새 행의 이름을 기억한다) · 이름 바꾸기 「새 이름」(같은 구간에서 방금 붙인 행을 F2로 — 4회차 「.env.example을 복사해 붙여 넣고 이름을 .env로」) ·
 //     저장(Ctrl+S — 앞 탭이 저장될 때까지) · 줄 꺾기(Alt+Z — 앞 편집기의 칸보다 긴 줄을 꺾는다. 탭이 열린 동안만이라 다시 연 파일은 다시 꺾고, 이미 꺾였거나 꺾을 줄이 없으면 멈춘다. 꺾인 줄을 「편집기 줄」로 짚으면 이어진 화면 줄까지 한 줄) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) | 「줄의 첫 글」 <랩 폴더 기준 경로>(그 글로 시작하는 줄을 편집기 위쪽에 세운다 — 줄 꺾기 뒤 편집기보다 긴 줄을 지나갈 때, 줄 번호는 녹화 때 그 파일에서 찾는다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기.
 //     찾기를 나눠 말하는 장면은 그 앞에 찾기 칸 열기 · 찾기 칸에 넣기 「조각」(여러 줄)을 저마다의 구절에 둔다 — 편집기 찾기가 남은 글을 마저 넣고 칸을 닫는다) ·
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(세 분까지 — 메모리가 모자라면 랩 DB를 새로 띄우는 데 60초를 넘는다. 그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
+//     대화 「칠 글」(랩의 python run.py chat이 띄운 빈 「나 >」 줄을 누르고 친다) · 대화 답 「칠 글」 | <답 표.json> <꼴>(에이전트가 물어 선 「답 >」 줄에 — 7회차 퀴즈. 문제가 녹화할 때마다 달라 편 폴더의 답 표에서 문제에 든 주제 낱말의 그 꼴 답을 고른다 — 단계조작.mjs 문제답). 둘 다 다음 줄에 엔터를 둔다. 빈 줄로 대화를 끝낼 때는 엔터만 두고
+//     실행 기다림 「대화를 끝냈습니다」로 셸 프롬프트를 기다린다. 대화는 연 구간에서 끝낸다(열린 대화는 되살릴 수 없다 — 검사가 멈춘다) ·
 //     터미널 굴리기 「보일 줄의 글」(출력이 터미널 칸보다 길어 짚을 줄이 화면 밖일 때 그 줄이 칸 위쪽에 설 때까지 휠로 — 이미 위로 굴려 두었으면 아래로 먼저 찾는다. 다음 결과로 내려갈 때 「맨 아래로」를 거치지 않는다 — lab-common termScrollTo) · 터미널 맨 아래로(빈 프롬프트가 맨 끝 줄로 보일 때까지 아래로.
 //     위로 굴린 뒤 명령 · 엔터 · 새 터미널 · 구간 끝 앞에 꼭 둔다 — 검사가 멈춘다. 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다) ·
 //     F5 「결과 화면 제목 앞머리」 · 결과 누르기 <결과 화면 대상>(짚을 대상의 결과 머리 · 칸 | 카드 · 글 · 요소 꼴 — 접힌 실행 기록 상자를 펼치거나 단추를 누른다, 둘째 페이지) · 새 대화 · Codex 입력칸 누르기 · Codex 답 링크 누르기 「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>[:줄](답의 줄 링크를 눌러 그 파일을 편집기에 연다 — 앞 탭이
@@ -54,7 +56,7 @@
 //     Browser 되부르기(빈 입력칸에서 위 화살표 — 이 판 Browser는 실행하면 입력칸을 비우므로 물을 값을 바꿔 다시 물을 때 고치기 앞에 둔다) · Browser 고치기 「옛 글」 「새 글」(끌어 골라 바꿔 친다) ·
 //     Browser 실행(실행 단추 — 맨 위에 새 결과 카드가 설 때까지) ·
 //     쉼 <ms> · 말(조작 없이 말만 하는 큐). 큐 밖에서 도는 단계(큐 · 구절 칸을 비운다): 답 기다림 [기다림 말 큐 …](보낸 부탁의 답이 다 설 때까지) ·
-//     터미널 기다림 「뜰 글」 [기다림 말 큐 …] [N초](앞 엔터로 친 명령이 오래 걸릴 때 — 기다린 시간은 합칠 때도 그대로 둔다, 기본 420초) · 구간 끝(마지막 줄 — 말 끝과 구간 끝을 적고 남은 강조 · 그림 · 글상자를 걷는다.
+//     터미널 기다림 「뜰 글」 [기다림 말 큐 …] [N초](앞 엔터로 친 명령이 오래 걸릴 때 — 기다린 시간은 합칠 때도 그대로 둔다, 기본 420초) · 대화 기다림 나 | 답 [기다림 말 큐 …] [N초](맨 끝 줄이 빈 「나 >」 · 「답 >」로 설 때까지 — 대화를 연 엔터 · 말을 보낸 엔터 뒤) · 구간 끝(마지막 줄 — 말 끝과 구간 끝을 적고 남은 강조 · 그림 · 글상자를 걷는다.
 //     없으면 녹화 제어가 끝을 적고, 그림 · 글상자가 떠 있으면 멈춘다).
 //   기다리는 동안 하는 말: 부탁 줄 뒤 · 답 기다림 줄 앞의 큐는 답이 먼저 와도 끝까지 하는 말(늘)이고 조작을 붙일 수 있다(그 말이 끝나면 걷을 강조는 「(말 끝) 짚기 지움」).
 //     답이 늦을 때만 하는 말은 답 기다림 · 터미널 기다림의 대상에 적는다(녹화는 하지 않고 닻에 남긴다 — 조작을 붙일 수 없다).
@@ -94,7 +96,7 @@ import {fileURLToPath} from 'node:url';
 import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, termScrollTo, termScrollDown, afterResult, codexEl, composerText, zoneInPage,
  askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, imageView, exists, codexFocus, lastSent, noteSent,
  pre, fold, openFile, copyPaste, renameRow, closeTab, twistie, label, labelBox, tabName, lineNo, lines, wrappedAfter, wrappedRows, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, palette, 말시각읽기} from './segs/lab-common.mjs';
-import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 찾기칸열기, 찾기칸넣기, 줄세우기, 실행끝기다림} from './단계조작.mjs';
+import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 대화기다림, 문제답, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 찾기칸열기, 찾기칸넣기, 줄세우기, 실행끝기다림} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
 import {Browser열기, Browser연결, Browser넣기, Browser되부르기, Browser고치기, Browser실행, Browser짚기, Browser페이지} from './브라우저조작.mjs';
 import {pathToFileURL} from 'node:url';
@@ -107,12 +109,12 @@ const WORK = path.resolve(HERE, CFG.work).replace(/\\/g, '/');
 const COLS = ['#', '가이드', '큐', '구절', '단계', '대상', '모양'];
 const SAME = '〃', END = '(말 끝)', BEFORE = '(말 앞)', SPECIAL = [SAME, END, BEFORE];
 const SHAPES = {'띠': 'band', '밑줄': 'underline', '테두리': 'box', '동그라미': 'circle'};
-const OUT = ['답 기다림', '터미널 기다림', '구간 끝'];   // 큐 밖에서 도는 단계(큐 · 구절 칸을 비운다)
+const OUT = ['답 기다림', '터미널 기다림', '대화 기다림', '구간 끝'];   // 큐 밖에서 도는 단계(큐 · 구절 칸을 비운다)
 
 // ── 표 읽기 ──
 export class 표오류 extends Error {}
 const at = (t, no) => path.basename(t.file) + ':' + no;
-const quoted = s => [...s.matchAll(/「([^」]*)」/g)].map(m => m[1]);
+const quoted = s => [...s.matchAll(/「([^」]*)」/g)].map(m => m[1].replace(/『/g, '「').replace(/』/g, '」'));   // 짚을 글 안의 「」는 『』로 적는다(터미널 줄 「만듦 『오답 노트』」)
 const bare = s => s.replace(/「[^」]*」/g, '').trim();
 const 나눔 = s => s.replace(/「[^」]*」/g, x => x.replace(/·/g, '\u0001')).split(/\s*·\s*/).map(x => x.replace(/\u0001/g, '·').trim()).filter(Boolean);   // 「 · 」로 나누되 「」 안의 ·는 두고
 // 단계표 파일 → {file, meta, notes: {이름: {title, at, lines}}, segs: Map(이름 → {name, line, meta, rows})}
@@ -241,6 +243,8 @@ export const 단계 = {
  '찾기 칸에 넣기': s => ({text: one(s, '찾기 칸에 이어 넣을 글 조각')}),
  '맨 위로': s => ({first: one(s, '그 파일 첫 줄의 앞 글')}),
  '명령': s => ({text: one(s, '칠 명령')}),
+ '대화': s => ({text: one(s, '「나 >」에 칠 말'), chat: '나 >'}),
+ '대화 답': s => { const m = /^(\S+\.json) (\S+)$/.exec(s); return m ? {file: m[1], how: m[2], chat: '답 >'} : {text: one(s, '「답 >」에 칠 답(또는 <답 표.json> <꼴>)'), chat: '답 >'}; },
  '엔터': none,
  '실행 기다림': s => ({text: one(s, '실행이 끝나면 터미널에 뜨는 글')}),
  '터미널 굴리기': s => ({text: one(s, '보일 때까지 굴릴 터미널 줄의 글')}),
@@ -249,6 +253,7 @@ export const 단계 = {
  '부탁': s => { const m = /^(\S+) (?:「([^」]+)」|\(끝\))$/.exec(s); if (!m) throw '「<부탁 번호> 「조각 끝 글」」 또는 「<부탁 번호> (끝)」'; return {ask: m[1], upto: m[2] ?? null}; },
  '답 기다림': s => ({lines: s ? s.split(/\s+/) : []}),
  '터미널 기다림': s => { const text = quoted(s); if (text.length !== 1 || !s.trim().startsWith('「')) throw '「뜰 글」 [기다림 말 큐 …] [N초]'; const w = bare(s).split(/\s+/).filter(Boolean), sec = w.filter(x => /^\d+초$/.test(x)); if (sec.length > 1) throw '최대 시간(N초)이 둘'; return {text: text[0], lines: w.filter(x => !/^\d+초$/.test(x)), timeout: sec.length ? Number(sec[0].slice(0, -1)) * 1000 : 420000}; },
+ '대화 기다림': s => { const [who, ...w] = s.trim().split(/\s+/), sec = w.filter(x => /^\d+초$/.test(x)); if (!['나', '답'].includes(who)) throw '나 | 답 [기다림 말 큐 …] [N초]'; if (sec.length > 1) throw '최대 시간(N초)이 둘'; return {text: who + ' >', chat: who + ' >', lines: w.filter(x => !/^\d+초$/.test(x)), timeout: sec.length ? Number(sec[0].slice(0, -1)) * 1000 : 420000}; },
  '새 대화': none,
  'Codex 입력칸 누르기': none,
  'Codex 답 링크 누르기': s => { const q = quoted(s), w = bare(s).trim(); if (q.length !== 1 || !s.trim().startsWith('「')) throw '「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>'; const m = /^(.*?)(?::(\d+))?$/.exec(w); return {text: q[0], ...pathArg(m[1]), line: m[2] ? Number(m[2]) : null}; },   // :줄 = 시험 답의 링크가 가리킨 줄 — 리허설이 그 줄로 연다
@@ -361,7 +366,18 @@ export function 계획(t, name) {
  for (const r of s.rows) {
   if (r.kind === '터미널 굴리기') up = r;
   else if (r.kind === '터미널 맨 아래로') { if (!up) bad(r, '터미널 맨 아래로 앞에 터미널 굴리기가 없음'); up = null; }
-  else if (up && ['명령', '엔터', '새 터미널', '구간 끝'].includes(r.kind)) { bad(r, r.kind + ' 앞에 「터미널 맨 아래로」가 없음 — ' + up.n + '번 줄에서 터미널을 위로 굴렸다'); up = null; }
+  else if (up && ['명령', '대화', '대화 답', '엔터', '새 터미널', '구간 끝'].includes(r.kind)) { bad(r, r.kind + ' 앞에 「터미널 맨 아래로」가 없음 — ' + up.n + '번 줄에서 터미널을 위로 굴렸다'); up = null; }
+ }
+ // 대화(나 > · 답 >)는 대화 기다림으로 빈 줄이 선 것을 본 뒤 치고, 연 구간에서 끝낸다(실행 기다림이 셸 프롬프트를 본다) — 열린 대화는 되살리기가 다시 열 수 없다
+ let chat = null, typed = null;
+ for (const r of s.rows) {
+  if (r.kind === '대화 기다림') { chat = r; typed = null; }
+  else if (r.kind === '대화' || r.kind === '대화 답') { if (!chat || chat.arg.chat !== r.arg.chat || typed) bad(r, r.kind + ' 앞에 「대화 기다림 ' + r.arg.chat[0] + '」이 없음'); typed = r;
+   if (r.arg.file) { const f = path.join(path.dirname(t.file), r.arg.file); let v = null; try { v = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { bad(r, '답 표를 읽을 수 없음: ' + f + ' — ' + e.message); } for (const [k, x] of Object.entries(v ?? {})) if (!x[r.arg.how]) bad(r, '답 표 ' + r.arg.file + '의 「' + k + '」에 「' + r.arg.how + '」 답이 없음'); }
+  }
+  else if (r.kind === '실행 기다림') chat = null;
+  else if (r.kind === '명령' && chat) bad(r, '대화가 열린 채 명령을 침 — 빈 엔터와 실행 기다림으로 대화를 끝낸 뒤 친다');
+  else if (r.kind === '구간 끝' && chat) bad(r, '대화가 열린 채 구간이 끝남 — 빈 엔터와 실행 기다림으로 끝낸다');
  }
  // 찾기 칸은 열었으면 편집기 찾기로 닫는다 — 열고 닫는 사이에는 글 조각만 넣고, 이은 조각은 찾을 값의 앞머리다
  let find = null;
@@ -385,7 +401,7 @@ export function 계획(t, name) {
  // 무리: 말 덩이(ctx.say 한 번) · 기다림 · 말만. 대본 뒤 = 큐마다, 대본 전 = 줄(+ 〃 · (말 끝) 줄 · 같은 부탁의 조각 줄)마다 자리 큐. (말 앞) 줄은 다음 덩이의 말 앞에 한다.
  const groups = []; let g = null, prevCue = null, before = [];
  for (const r of s.rows) {
-  if (OUT.includes(r.kind)) { if (before.length) bad(before[0], BEFORE + ' 줄 뒤에 말 덩이가 없음'); groups.push(r.kind === '구간 끝' ? {kind: 'end', rows: [r]} : {kind: 'wait', rows: [r], lines: r.arg.lines, term: r.kind === '터미널 기다림' ? r.arg : null}); g = null; continue; }
+  if (OUT.includes(r.kind)) { if (before.length) bad(before[0], BEFORE + ' 줄 뒤에 말 덩이가 없음'); groups.push(r.kind === '구간 끝' ? {kind: 'end', rows: [r]} : {kind: 'wait', rows: [r], lines: r.arg.lines, term: r.kind === '답 기다림' ? null : r.arg}); g = null; continue; }
   const cue = mode === '대본 뒤' ? (r.cue === SAME ? prevCue : r.cue) : null;
   if (mode === '대본 뒤' && !cue) { bad(r, '첫 줄의 큐가 〃'); continue; }
   if (r.phrase === BEFORE) { before.push(r); continue; }
@@ -510,7 +526,7 @@ export function 계획(t, name) {
  let sent = !!prevAsk, entered = false;
  for (const g of groups) {
   if (g.kind === 'say') { if (g.parts.some(p => p.kind === 'ask')) sent = true; if (g.rows.some(r => r.kind === '엔터') || g.before.some(r => r.kind === '엔터')) entered = true; }
-  if (g.kind === 'wait' && g.term) { if (!entered) bad(g.rows[0], '터미널 기다림 앞에 엔터가 없음 — 기다림을 셀 처음(명령을 친 때)이 없다'); entered = false; }
+  if (g.kind === 'wait' && g.term) { if (!entered) bad(g.rows[0], g.rows[0].kind + ' 앞에 엔터가 없음 — 기다림을 셀 처음(명령을 친 때)이 없다'); entered = false; }
   else if (g.kind === 'wait') { if (!sent) bad(g.rows[0], '답 기다림 앞에 보낸 부탁이 없음(이 구간의 부탁 줄이나 구간 머리 「- 앞 부탁: <큐>」)'); sent = false; }
  }
  stop();
@@ -624,11 +640,12 @@ async function 한단계(c, ctx, r, st, P) {
   case '찾기 칸 열기': await 찾기칸열기(c, ctx); return rep(ctx, {op: 'key', target: '찾기 칸(Ctrl+F)'});
   case '찾기 칸에 넣기': await 찾기칸넣기(c, ctx, a.text); return rep(ctx, {op: 'type', target: '찾기 칸 ← ' + a.text});
   case '편집기 찾기': return 편집기찾기(c, ctx, a.text, a.n);
-  case '명령': { const q = await termLine(c, ctx, prompt); await c.clickAt(q.x + 300, q.y); await c.typeKeys(a.text); st.cmd = a.text; return; }
-  case '엔터': if (st.cmd != null) await 친글확인(c, ctx, prompt, st.cmd); st.cmd = null; await c.key('Enter'); st.ran = Date.now(); return;
-  case '실행 기다림': await 실행끝기다림(c, ctx, st.ran, prompt, a.text, 180000); return afterResult(ctx);
-  case '터미널 굴리기': await termScrollTo(c, ctx, a.text, prompt); return rep(ctx, {op: 'scroll', target: '터미널 ~' + a.text});
-  case '터미널 맨 아래로': await termScrollDown(c, ctx, prompt); return rep(ctx, {op: 'scroll', target: '터미널 맨 아래'});
+  case '명령': { const q = await termLine(c, ctx, prompt); await c.clickAt(q.x + 300, q.y); await c.typeKeys(a.text); st.cmd = a.text; st.chat = null; return; }
+  case '대화': case '대화 답': { const q = await termLine(c, ctx, a.chat); const say = a.text ?? await 문제답(c, ctx, path.join(path.dirname(P.t.file), a.file), a.how); await c.clickAt(q.x + 300, q.y); await c.typeKeys(say); st.cmd = say; st.chat = a.chat; if (a.file) rep(ctx, {op: 'type', target: a.chat + ' ← ' + say}); return; }
+  case '엔터': if (st.cmd != null) await 친글확인(c, ctx, st.chat ?? prompt, st.cmd); st.cmd = null; await c.key('Enter'); st.ran = Date.now(); return;
+  case '실행 기다림': await 실행끝기다림(c, ctx, st.ran, prompt, a.text, 180000); st.chat = null; return afterResult(ctx);
+  case '터미널 굴리기': await termScrollTo(c, ctx, a.text, st.chat ?? prompt); return rep(ctx, {op: 'scroll', target: '터미널 ~' + a.text});
+  case '터미널 맨 아래로': await termScrollDown(c, ctx, st.chat ?? prompt); return rep(ctx, {op: 'scroll', target: '터미널 맨 아래'});
   case 'F5': {   // 학생의 F5(촬영준비 길 6 — 결과 화면을 다시 읽고 제목을 본 뒤 화살표를 그 자리에 다시 놓고, 굴린 자리는 맨 위로 — wg-common f5와 같다)
    const ptr = await c.serial(() => ctx.p.evaluate(() => { const b = document.getElementById('recording-pointer')?.getBoundingClientRect(); return b ? {x: b.x, y: b.y} : null; }));
    await c.gate(); await c.clearEmph(); await c.serial(() => ctx.p.reload());
@@ -747,6 +764,7 @@ export function 구간(file, name) {
   for (const g of P.groups) {
    if (skip) { if (g === skip) skip = null; continue; }
    if (g.kind === 'end') { st.cut = await 끝맺기(c, ctx, [...st.shown].map(n => c.pen(P.pens[n]))); st.shown.clear(); continue; }
+   if (g.kind === 'wait' && g.term?.chat) { await 대화기다림(c, ctx, st.ran, g.term.chat, g.lines, g.term.timeout, prompt); st.chat = g.term.chat; st.ran = 0; continue; }
    if (g.kind === 'wait' && g.term) { await 터미널기다림(c, ctx, st.ran, g.term.text, g.lines, g.term.timeout, prompt); st.ran = 0; continue; }
    if (g.kind === 'wait') {   // 답 기다림(큐 밖): 기다림 말 후보를 닻으로 남기고(녹화) 답이 다 서면 answer_done · 답 굴리기(lab-common codexWait), 결과 뒤 쉼
     if (st.sent === 'nosend') { for (const id of g.lines) await ctx.say(id, null); rep(ctx, {op: 'wait', target: 'Codex 답(리허설 — 보내지 않아 기다리지 않음)'}); if (시험판넣기(ctx, P, st.asked)) await ctx.sleep(3000); st.sent = null; continue; }   // 넣은 파일이 탐색기에 뜨는 데 1~2초 걸린다(녹화는 답이 몇 분이라 이미 떠 있다)
@@ -908,7 +926,7 @@ export function 가이드읽기(html) {
 // 바꾸는 것: 닻 · actions · 강조 · 그림 기록의 큐, 첫 조작 · 구절 닻의 구절과 글자 자리(지금 큐 글 기준 — ctrl.mjs plan · lab-common atPhrase와 같은 셈), 같은 큐의 둘째 덩이부터는 큐 시작 닻을 빼고
 // 첫 조작 → 구절 닻(실행 닻도 구절의 것으로), 말만 하는 큐의 큐 시작 닻(표에서 그 줄 다음 덩이의 첫 닻 앞), 기다림 말 후보, 구간 첫 큐 앞 쉼(lead)은 첫 큐 시작 닻에 하나.
 // 프레임 · 글 지도 · 그림 파일은 손대지 않는다(명령이 원래 take를 가리키게 한다).
-const 조작대상 = r => r.단계 === '답 기다림' ? '' : r.단계 === '터미널 기다림' ? (a => '「' + a.text + '」 ' + a.timeout / 1000 + '초')(단계['터미널 기다림'](r.대상)) : r.대상;   // 기다림 말 큐를 뺀 대상
+const 조작대상 = r => r.단계 === '답 기다림' ? '' : r.단계 === '터미널 기다림' || r.단계 === '대화 기다림' ? (a => '「' + a.text + '」 ' + a.timeout / 1000 + '초')(단계[r.단계](r.대상)) : r.대상;   // 기다림 말 큐를 뺀 대상
 // 줄 하나의 조작 도장 — 찍은 줄과 지금 표의 줄은 이것이 같아야 묶인다(단계 · 기다림 말을 뺀 대상 · 모양 · 줄 묶음 〃 · (말 끝) · (말 앞)). 묶기 · 점검이 같이 쓴다.
 const 줄도장 = r => [r.단계, 조작대상(r), r.모양 ?? '', SPECIAL.includes(r.구절) ? r.구절 : ''].join(' | ');
 // 대본 큐로 찍은 take(대본 뒤 · 묶음)를, 같은 줄을 대본 전 표로 찍었으면 남았을 꼴(자리 큐 <구간>-s<번호> · 구절 ⟦번호⟧)로 푼다. 녹화 때 표의 큐 · 구절은 take에 없으므로 닻에서 되찾는다:

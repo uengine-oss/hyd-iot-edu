@@ -778,6 +778,16 @@ def replay_tool(call, step):
 
 
 # ───────────── 도구 한 번 실행 ─────────────
+def _broken_json(value):
+    """목록 · 객체를 글로 감싸 보냈는데 그 글이 JSON으로 풀리지 않으면, 어디서 깨졌는지 — 자리를 모르면 LLM이 같은 글을 되풀이해 보낸다(구글 시트의 긴 requests, 2026-12-19 실측)."""
+    if isinstance(value, str) and value.lstrip()[:1] in ('[', '{'):
+        try:
+            json.loads(value)
+        except json.JSONDecodeError as exc:
+            return f'. 글로 감싸 보낸 JSON이 {exc.pos}번째 글자에서 깨졌습니다({exc.msg}) — 그 앞뒤: {value[max(0, exc.pos - 40):exc.pos]}⟦여기⟧{value[exc.pos:exc.pos + 20]}'
+    return ''
+
+
 def _type_error(value, schema, name):
     if value is None:
         return None if 'null' in (schema.get('type') if isinstance(schema.get('type'), list) else [schema.get('type')]) or None in schema.get('enum', ())             else f'{name}에 값이 없습니다(null)'
@@ -791,7 +801,7 @@ def _type_error(value, schema, name):
               'number': lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
               'object': lambda v: isinstance(v, dict), 'array': lambda v: isinstance(v, list)}
     if kind in checks and not checks[kind](value):
-        return f'{name}{josa(name, "은는")} {kind} 꼴이어야 합니다(받은 값 {json.dumps(value, ensure_ascii=False)[:80]})'
+        return f'{name}{josa(name, "은는")} {kind} 꼴이어야 합니다(받은 값 {json.dumps(value, ensure_ascii=False)[:80]})' + (_broken_json(value) if kind in ('array', 'object') else '')
     if kind == 'array' and 'items' in schema:
         for i, item in enumerate(value):
             problem = _type_error(item, schema['items'], f'{name}[{i}]')

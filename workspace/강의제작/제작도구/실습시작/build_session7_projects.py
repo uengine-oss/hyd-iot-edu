@@ -14,7 +14,7 @@
   학생 몫: 범위 고르기 · 허용 목록 · 명세 · 보고서 스킬 · 셈 프로그램 · 빈 날 규칙.
 - briefing — 실습 3 「받은 메일 · 오늘 일정 · 노션 할 일로 아침 브리핑과 답장 초안을 만드는 에이전트」(briefing-agent-lab). 받는 것: 같은 배관에 연습 자료 넣기(practice.py),
   브리핑 에이전트 자리 app/features/briefing_agent/(하는 일만 적은 짧은 지시 · 지메일 · 캘린더 · 노션 서버의 빈 허용 목록), 구글 로그인 설정(빈 범위), 연락처 셋, 연습 메일 · 일정 · 할 일.
-  학생 몫: 범위 고르기 · 허용 목록 · 명세 · 브리핑 스킬(읽을 사람 · 날짜 프로그램) · 숨은 한 줄을 본 뒤 고치는 명세.
+  학생 몫: 범위 고르기 · 허용 목록 · 명세 · 브리핑 스킬(읽을 메일 · 날짜 프로그램) · 숨은 한 줄을 본 뒤 고치는 명세.
 - 구글 앱 신분증(강사가 구글 클라우드에서 만든 데스크톱 클라이언트 — app/utils/google_client.json)은 공개 저장소에 두지 않는다. 생성기는 랩 폴더와 그 ZIP을 신분증
   없이 짓고(저장소에 들어가는 판), 학생에게 낼 ZIP(배포 ZIP)만 --google-env 파일(GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET)의 값으로 신분증 파일 한 항목을 더해
   따로 쓴다: --dest는 <dest>/배포/, --apply는 작업/_로컬/배포/07회차/(저장소 밖). 두 ZIP이 그 한 항목만 다른지, 저장소 쪽 파일 · ZIP에 두 값이 한 글자도
@@ -58,16 +58,17 @@ SKILLS = 'app/features/skills'
 # 규칙 파일의 랩별 줄 — 근거: Codex의 실행 환경(Windows 샌드박스)은 밖의 서버에 닿지 못한다(2026-12-08 수업 중계 /v1/models 연결 거부 — project_layout.model_rule).
 # 노션 · 구글 서버도 같은 밖의 서버이고, 로그인은 브라우저 동의 화면에서 사람이 동의해야 하며, 대화는 사람이 터미널에서 친다.
 # 도구 목록이 남는 자리는 이 줄에 둔다 — 그 자리는 run.py 맨 위 설명에만 있었는데, Codex가 Windows PowerShell로 run.py를 -Encoding 없이 읽어 깨진 글만 보고
-# 목록을 붙여 달라며 허용 목록을 비운 채 멈췄다(③ 2026-12-12 퀴즈 3단계 첫 바퀴). 규칙 파일은 Codex가 셸을 거치지 않고 읽는다.
+# 목록을 붙여 달라며 허용 목록을 비운 채 멈췄다(③ 2026-12-12 퀴즈 3단계 첫 바퀴). 대화가 남는 자리도 같다 — 이어진 대화에서 「보고서 에이전트와 나눈 대화」를
+# 자기와 나눈 대화로 알아듣고 기록을 열지 않아, 고쳐 준 말이 빠진 명세를 썼다(③ 2026-12-19 보고서 6단계 두 번). 규칙 파일은 Codex가 셸을 거치지 않고 읽는다.
 # 스킬 자리와 이름 — 이 줄이 없을 때 같은 부탁(실습 1 「퀴즈 스킬을 만들어 줘」)을 새 대화 여럿에 보내자 한 번은 스킬을 지시 파일(instructions.md)에 쓰고, 한 번은 폴더를 한글 · name을 영문으로 지어
 # 대화가 멈췄다(2026-12-19, 작업 기록 skname · t3c_quiz). 스킬 폴더가 처음에는 없어 app/features만 본 AI는 자리를 모른다.
 SKILL_RULE = ('- 스킬은 `app/features/skills/` 아래 폴더 하나에 하나씩 둔다. 폴더 이름은 그 스킬의 `name`과 같은 영문 이름이고, 적는 꼴은 `app/utils/skills.py` 맨 위 설명에 있다.')
 # 명세 자리 — 이 줄이 없을 때 실습 2의 「명세로 정리해 줘」가 명세를 에이전트의 지시(instructions.md — LLM을 부를 때마다 함께 간다)에 덮어썼고, 실습 3의 「명세부터 적고 그 명세대로
 # 스킬을」은 명세를 따로 남기지 않고 스킬에 섞었다(2026-12-19 t3_report · t3b_briefing). 학생은 명세를 스킬과 견주고, 고칠 때도 명세부터 고친다.
-SPEC_RULE = '- 맡길 일의 명세는 그 에이전트 폴더의 `spec.md`에 둔다(스킬 · `instructions.md`와 따로 두는 문서다).'
+SPEC_RULE = '- 맡길 일의 명세는 부탁받았을 때 그 에이전트 폴더의 `spec.md`에 적는다(스킬 · `instructions.md`와 따로 두는 문서다).'
 NET_RULE = ('- 노션 · 구글에 닿는 명령(`python run.py check` · `login` · `setup` · `server-tools` · `call` · `tools`{more})과 LLM을 부르는 대화(`python run.py chat`)는 '
             '사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 `output/`의 결과로 확인한다(`server-tools`가 받은 서버의 도구 목록은 '
-            '`output/server_tools/<서버 이름>.json`에 남는다). AI의 실행 환경에서는 그 서버들과 LLM에 닿지 못하고, '
+            '`output/server_tools/<서버 이름>.json`에, `chat`에서 에이전트와 나눈 대화는 `output/trace/`에 남는다). AI의 실행 환경에서는 그 서버들과 LLM에 닿지 못하고, '
             '로그인 동의는 사람이 한다.')
 PIPES = {'app/utils/lab_agent.py': 'lab_agent.py', 'app/ui/agent_page.py': 'lab_agent_page.py', 'app/ui/theme.py': 'lab_theme.py',
          'app/utils/skills.py': 'lab_skills.py', 'app/utils/mcp_client.py': 'lab_mcp.py', 'app/utils/oauth.py': 'lab_oauth.py',
