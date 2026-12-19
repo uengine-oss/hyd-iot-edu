@@ -1,4 +1,4 @@
-"""대화 복사 — Codex 대화를 그 N번째 답까지 유료 시험 계정의 새 대화로 옮기고, 그 대화가 일할 시험 폴더(그 지점의 랩 파일)를 만든다. 원래 대화와 랩 폴더는 읽기만 한다.
+"""대화 복사 — Codex 대화를 그 N번째 답까지 시험 계정의 새 대화로 옮기고, 그 대화가 일할 시험 폴더(그 지점의 랩 파일)를 만든다. 원래 대화와 랩 폴더는 읽기만 한다.
 언제: 랩을 고친 뒤 막혔던 자리에서 같은 대화를 갈라, 가이드 글 그대로 · 같은 내용을 낱말 · 순서만 바꿔 쓴 갖춘 부탁 · 「다 해 줘」를 갈래마다 따로 보내 랩이 제대로 도는지 볼 때
   (코딩랩 길 11). 갈래마다 이 도구를 부르고 보내고 결과 표를 남기는 것은 부탁시험.mjs가 한다.
 쓰는 법(저장소 루트에서):
@@ -8,8 +8,8 @@
               지점은 그 대화에서 그 턴의 부탁 앞까지 끝난 답 수, 랩 파일은 그 턴을 보내기 전 사본 turnNN.before/다. 그 턴이 새 대화의 첫 부탁이면 옮길 대화가 없어 멈춘다
   <대화>      원래 대화 — 기록 파일(rollout-….jsonl) 경로, 또는 대화 id(연습 폴더 자리의 계정 폴더 _codex_*/sessions · archived_sessions에서 찾는다 — 하나여야 한다)
   <지점>      몇째 답까지 이어받는가(1부터). 그 답의 task_complete 줄까지 옮기고 뒤는 버린다. 원래 대화의 끝난 답 수를 넘으면 멈춘다
-  <계정>      시험 계정의 CODEX_HOME(계정 폴더는 코딩랩 길 6). 그 계정의 최근 기록이 무료 요금제(plan_type free)면 멈춘다 — 무료 계정은 학생과 같은 녹화 계정이라
-              한도를 녹화에 남기고, 녹화 밖에서 부탁을 보내는 일은 유료 계정으로 한다(코딩랩 길 6). 요금제를 기록에서 찾지 못해도 멈춘다
+  <계정>      시험 계정의 CODEX_HOME(계정 폴더는 코딩랩 길 6). 그 계정의 최근 기록이 무료 요금제(plan_type free)가 아니면 멈춘다 — 유료 계정은
+              대본 윤문(아스트라)에만 쓴다(코딩랩 「학생 역 Codex 계정」). 요금제를 기록에서 찾지 못해도 멈춘다
   <시험 이름>  새로 만들 폴더(아직 없어야 한다) — <연습 폴더 자리>/<작업 폴더 이름>/<시험 이름>(CLAUDE.md 1절 — 학생 AI가 저장소 규칙 파일을 읽지 않게). 그 안에 원래 대화의
               폴더 이름으로 시험 폴더(새 대화가 일할 랩 폴더)와 이 도구의 기록 대화복사.json을 두고, 부탁시험.mjs의 턴 기록(luna_log · 갈래.json)도 쌓인다
   --폴더      시험 폴더에 복사할 랩 폴더(읽기만 한다). 랩 DB 연결 파일(.lab_connection.json · 랩_연결.json)은 옮기지 않는다 — 옮기면 시험이 원래 폴더의 랩 DB 컨테이너를 쓴다
@@ -20,7 +20,7 @@
 하는 일: 기록 줄을 지점의 task_complete까지 옮기며 대화 id를 새 id(uuid7)로, 원래 폴더 경로를 시험 폴더 경로로 바꾼다. 경로는 글 안에 나오는 꼴(\\ 하나 · \\ 둘 · /, file:///와 그 안에서 마디마다 퍼센트 인코딩한 꼴(한글 폴더
   이름 — Codex 명령 기록의 cwd 「file:///D:/HYD-Practice/2026-12-08_%ED%86%B5…」, 답의 마크다운 링크 「(D:/HYD-Practice/2026-12-15_%ED%86%B5…)」), 마크다운 링크의 /D:/…) 그대로 구분자와 드라이브 글자의 대소문자를 지켜 바꾼다(값과 키 모두). 바꿀 것이 없는 줄은 글자 그대로 둔다(다시 써도 바이트가 같은 꼴이다 — 압축 JSON, 한글 그대로).
   새 기록은 <계정>/sessions/<오늘>/rollout-<지금>-<새 id>.jsonl이고, <시험 이름>/대화복사.json = {id, 계정, 기록, 원래, 원래계정, 지점, 답수, 폴더, 랩, 덮기, 앞, 만든때, 답}.
-멈추는 때(파일 · 줄을 댄다): 대화를 못 찾거나 여럿 · 첫 줄이 session_meta가 아님 · 지점이 범위 밖 · 시험 계정이 무료이거나 요금제를 모름 · 시험 이름 폴더가 있거나 자리가 틀림 ·
+멈추는 때(파일 · 줄을 댄다): 대화를 못 찾거나 여럿 · 첫 줄이 session_meta가 아님 · 지점이 범위 밖 · 시험 계정이 유료이거나 요금제를 모름 · 시험 이름 폴더가 있거나 자리가 틀림 ·
   시험 폴더 경로에 새로 드는 마디(원래 대화의 폴더에 없는 마디 — 시험 이름 같은)가 r · n · t · b · f · v · u · x · 0으로 시작함(Codex가 경로를 \\ 하나로 적으면 「\\r」 같은 꼴이 글자 이스케이프로 읽혀 파일을 못 찾았다 —
   rehearsal-v84b 시험 turn01, 녹화 폴더 wdp-…에는 없던 막힘) · 바꾼 뒤에도 원래 폴더 경로 · 원래 폴더의 다른 이름 마디 · 원래 id가 한 줄이라도 남음(file:/// 밖의 URL 인코딩처럼
   이 도구가 모르는 꼴) · 랩 폴더 · 덮기 폴더가 없음 · --앞의 턴 기록 · 보내기 전 사본이 없거나 그 턴의 부탁을 그 대화에서 하나로 찾지 못함.
@@ -242,9 +242,9 @@ def plan(args):
     if not dst_home.is_dir():
         stop(f'시험 계정 폴더가 없다: {dst_home}')
     plan_type = plan_of(dst_home)
-    if plan_type in (None, 'free'):
-        stop(f'시험 계정 {dst_home.as_posix()}의 요금제가 ' + ('기록에 없다' if plan_type is None else '무료(plan_type free)다') +
-             ' — 무료 계정은 학생과 같은 녹화 계정이라 한도를 녹화에 남기고, 녹화 밖에서 부탁을 보내는 일은 유료 계정으로 한다(코딩랩 길 6)')
+    if plan_type != 'free':
+        stop(f'시험 계정 {dst_home.as_posix()}의 요금제가 ' + ('기록에 없다' if plan_type is None else f'유료(plan_type {plan_type})다') +
+             ' — 유료 계정은 대본 윤문(아스트라)에만 쓰고, 부탁 시험은 무료 계정으로 한다(코딩랩 「학생 역 Codex 계정」)')
     root = Path(args['시험 이름']).resolve()
     if not args.get('practice'):
         if not root.is_relative_to(practice.resolve()):
@@ -416,12 +416,12 @@ def selftest():
                 {'type': 'event_msg', 'payload': {'type': 'task_complete', 'last_agent_message': '둘째 답 — ' + w + '\\app'}},
                 ask('셋째 부탁'),
                 {'type': 'event_msg', 'payload': {'type': 'task_complete', 'last_agent_message': '셋째 답'}}]
-        h1, h2, hfree = prac / '_codex_a', prac / '_codex_b', prac / '_codex_free'
+        h1, h2, hplus = prac / '_codex_a', prac / '_codex_b', prac / '_codex_plus'
         src = h1 / 'sessions/2026/12/08' / f'rollout-2026-12-08T01-00-00-{old}.jsonl'
         dump(src, rows)
-        fake_home(h1, 'plus')
-        fake_home(h2, 'plus')
-        fake_home(hfree, 'free')
+        fake_home(h1, 'free')
+        fake_home(h2, 'free')
+        fake_home(hplus, 'plus')
         before = src.read_bytes()
         # 길 하나: <대화> <지점> --폴더 --덮기
         P = run({'practice': str(prac), '대화': str(src), '지점': 2, '계정': str(h2), '시험 이름': str(prac / '2026-12-08_시험' / 'case-a'), '폴더': str(src_lab), '덮기': [str(cover)]})
@@ -450,7 +450,7 @@ def selftest():
         check(not (test / '.lab_connection.json').exists(), '랩 DB 연결 파일은 옮기지 않음')
         check((src_lab / '.lab_connection.json').exists(), '원래 랩 폴더는 그대로')
         check(json.loads((test.parent / '대화복사.json').read_text(encoding='utf-8'))['id'] == P['new_id'], '대화복사.json')
-        # 길 둘: --앞 <리허설 턴> — 흉내 리허설(유료 계정 h1의 codex_exec 대화, 턴 셋, 턴마다 보내기 전 사본)에서 셋째 턴 앞으로 같은 계정에 가른다
+        # 길 둘: --앞 <리허설 턴> — 흉내 리허설(무료 계정 h1의 codex_exec 대화, 턴 셋, 턴마다 보내기 전 사본)에서 셋째 턴 앞으로 같은 계정에 가른다
         reh = prac / '2026-12-08_시험' / 'reh' / 'ontology-lab'
         rid = '01a20000-0000-7000-8000-000000000003'
         rw = str(reh).replace('/', '\\')
@@ -470,11 +470,11 @@ def selftest():
         qrows = [json.loads(x) for x in Q['dst_file'].read_text(encoding='utf-8').splitlines()]
         check(Q['n'] == 2 and len(qrows) == 5 and qrows[-1]['payload']['last_agent_message'] == '둘 답', '--앞 turn03 = 그 대화의 둘째 답까지')
         check((Q['test'] / 'app/step.txt').read_text(encoding='utf-8') == '2', '--앞의 랩 파일 = turn03을 보내기 전 사본')
-        check(Q['src_home'] == h1.resolve(), '같은 id의 다른 폴더 기록은 workdir로 가림 · 리허설 계정과 같은 유료 계정에 가를 수 있음')
+        check(Q['src_home'] == h1.resolve(), '같은 id의 다른 폴더 기록은 workdir로 가림 · 리허설 계정과 같은 계정에 가를 수 있음')
         check(json.loads((Q['root'] / '대화복사.json').read_text(encoding='utf-8'))['앞'].endswith('luna_log/turn03'), '대화복사.json에 앞 턴')
         # 일부러 깨뜨린 입력: 모두 까닭을 대며 멈춰야 한다
         bads = {
-            '무료 계정': ({'계정': str(hfree)}, '무료(plan_type free)'),
+            '유료 계정': ({'계정': str(hplus)}, '유료(plan_type plus)'),
             '요금제 모름': ({'계정': str(prac / 'wdp-1234abcd')}, '기록에 없다'),
             '지점 넘침': ({'지점': 4}, '끝난 답은 3개'),
             '이스케이프 마디': ({'시험 이름': str(prac / '2026-12-08_시험' / 'rehearsal-x')}, '글자 이스케이프'),

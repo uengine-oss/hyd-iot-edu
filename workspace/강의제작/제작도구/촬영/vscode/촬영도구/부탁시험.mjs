@@ -1,4 +1,4 @@
-// 부탁 시험 — 녹화 전에, 고치거나 더한 부탁을 유료 시험 계정의 시험 대화(대화복사.py가 녹화 대화에서 그 지점까지 옮긴 대화)에 보내
+// 부탁 시험 — 녹화 전에, 고치거나 더한 부탁을 시험 계정의 시험 대화(대화복사.py가 녹화 대화에서 그 지점까지 옮긴 대화)에 보내
 //   Codex가 다음 단계로 이어 갈 답을 내는지 본다(영상_실습 길 13). 화면은 없다 — 학생 역 턴 도구 실습시작/reference/rehearsal_turn.sh로 보내고,
 //   부탁마다 시험 폴더에서 Codex가 바꾼 파일과 그 뒤 학생이 칠 명령의 결과를 표 하나로 모은다. 녹화(run.sh rec)가 아니다.
 // 쓰는 법(Git Bash, 이 폴더에서). 환경 변수 CODEX_BIN · CODEX_MODEL · CODEX_REASONING은 rehearsal_turn.sh와 같고(모델 · 추론은 녹화와 같게 — 코딩랩 길 6), 계정은 대화복사.json이 정한다.
@@ -194,8 +194,8 @@ function 자가시험() {
   fs.mkdirSync(path.dirname(rollout), {recursive: true});
   fs.mkdirSync(dstHome, {recursive: true});
   fs.writeFileSync(dstHome + '/auth.json', '{}');
-  fs.mkdirSync(dstHome + '/sessions/2026/12/01', {recursive: true});   // 대화복사.py가 시험 계정의 요금제(plan_type)를 기록에서 읽는다 — 유료여야 한다
-  fs.writeFileSync(dstHome + '/sessions/2026/12/01/rollout-2026-12-01T00-00-00-01a20000-0000-7000-8000-0000000000aa.jsonl', JSON.stringify({type: 'event_msg', payload: {type: 'token_count', rate_limits: {plan_type: 'plus'}}}) + '\n');
+  fs.mkdirSync(dstHome + '/sessions/2026/12/01', {recursive: true});   // 대화복사.py가 시험 계정의 요금제(plan_type)를 기록에서 읽는다 — 무료여야 한다
+  fs.writeFileSync(dstHome + '/sessions/2026/12/01/rollout-2026-12-01T00-00-00-01a20000-0000-7000-8000-0000000000aa.jsonl', JSON.stringify({type: 'event_msg', payload: {type: 'token_count', rate_limits: {plan_type: 'free'}}}) + '\n');
   fs.writeFileSync(rollout, rows.map(r => JSON.stringify(r)).join('\n') + '\n');
   const before = fs.readFileSync(rollout);
   const fake = root + '/fakecodex';
