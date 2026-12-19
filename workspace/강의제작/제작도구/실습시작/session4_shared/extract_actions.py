@@ -251,6 +251,19 @@ def extras(items, keys):
     return out
 
 
+def blank_lines(rows, rest):
+    """내용 칸이 빈 줄 → 블록 목록(title = 「내용이 빈 줄 N」 + rest). LLM은 매뉴얼에 없는 항목을 「매뉴얼에 없음」이라고 적지 않고 비워 보내기도 하고, 있는 것을 빠뜨리기도 한다.
+    화면에는 빈칸으로만 보이고 그대로 넣으면 글 없는 노드가 되니, 말없이 지나가지 않게 줄 이름을 댄다."""
+    blank = [r for r in rows if not str(r['내용']).strip()]
+    if not blank:
+        return []
+    return [block('problems', tone='info', title=f'내용이 빈 줄 {len(blank)}{rest}',
+                  items=[(r['줄'], f'{r.get("절", "")} — 근거 문장 「{r["근거_문장"]}」' if r['근거_문장'] else f'{r.get("절", "")} — 근거 문장도 비어 있음') for r in blank[:12]])]
+
+
+BLANK_READ = '개 — 매뉴얼에 없어서 비운 것인지 LLM이 빠뜨린 것인지 이대로는 알 수 없어요. 원문을 보고, 정말 없는 항목이면 「매뉴얼에 없음」이라고 적게 합니다'
+
+
 def show(rows, asker):
     answer = session3()
     sops = OrderedDict()
@@ -266,7 +279,7 @@ def show(rows, asker):
     sub = [asker.summary(), '뽑은 줄은 output/sop_rows.csv에 적었어요']
     if matched:
         sub.append(f'3회차 표에 있는 SOP {len(matched)}개는 3회차 표와 항목마다 나란히 놓고, 서로 다른 말을 칠했어요')
-    blocks = [lead(head, 'warn' if missing else 'ok', sub)]
+    blocks = [lead(head, 'warn' if missing else 'ok', sub), *blank_lines(rows, BLANK_READ)]
     keys = [k for k in (rows[0].keys() if rows else []) if k not in FIRST + ['원문']]
     for sop in matched + [s for s in sops if s not in answer]:
         items = sops[sop]

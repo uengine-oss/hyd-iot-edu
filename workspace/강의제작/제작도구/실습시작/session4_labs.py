@@ -18,7 +18,9 @@
 단계 이름과 차례 · 정답 보기의 부탁 글은 옛 틀 판 그대로다(녹화 도구 가이드읽기가 같은 번호 · 같은 글을 읽는다). 명령 창의 결과는 SHOWN — 강사 참조 시험 guide가 대조한다.
 """
 from pathlib import Path
+import csv
 import importlib.util
+import io
 import json
 import re
 
@@ -716,7 +718,30 @@ def shipped(name, part='통합반'):
     path = SHIPPED / part / name
     if not path.is_file():
         raise SystemExit(f'{path}: 앞 편 강사 판의 결과가 없습니다 — 먼저 reference/session4_trials.py로 앞 편을 돌려 그 결과를 이 자리에 둡니다.')
-    return path.read_text(encoding='utf-8')
+    text = path.read_text(encoding='utf-8')
+    if name == 'extract_sop_rows.csv' and (wrong := row_errors(text)):
+        raise SystemExit(f'{path}: 학생에게 줄 수 없는 SOP 줄 {len(wrong)}개\n  ' + '\n  '.join(wrong))
+    return text
+
+
+def row_errors(text):
+    """뒤 편 학생이 받는 SOP 줄에서 ① 내용이 빈 줄(넣으면 글 없는 노드가 된다 — 없으면 「매뉴얼에 없음」이라고 적는다) ② 근거 문장이 그 줄을 뽑은 절에 있는데 근거_절은 다른 절인 줄
+    (같은 문장이 절마다 있는 정기 점검표에서 2,000 h 점검의 절이 4,000 h 점검 줄에 적혀 나갔다 — 그 절이 고쳐져도 이 줄을 찾지 못한다)을 찾는다."""
+    squash = lambda s: re.sub(r'\s+', '', re.sub(r'(?m)^\s*(#+|\d+\.|-|\|)\s*', '', str(s)).replace('|', ''))      # session4_shared/docs.squash와 같은 견줄 꼴
+    manuals = {(doc, str(rev)): make() for doc, rev, make in D.MANUALS.values()} | {('HX-45', '1'): D.HX45}
+    parts, out = {}, []
+    for (doc, rev), body in manuals.items():
+        for part in ('\n' + body).split('\n## ')[1:]:
+            parts[doc, rev, part.splitlines()[0].strip()] = squash(part)
+    for r in csv.DictReader(io.StringIO(text)):
+        own, quote = parts.get((r['문서_번호'], r['판'], r['절'])), squash(r['근거_문장'])
+        if own is None:
+            out.append(f'{r["줄"]}: {r["문서_번호"]} {r["판"]}판에 「{r["절"]}」 절이 없음')
+        if not r['내용'].strip():
+            out.append(f'{r["줄"]}: 내용이 비어 있음')
+        if quote and own and quote in own and r['근거_절'] != r['절']:
+            out.append(f'{r["줄"]}: 근거 문장이 제 절 「{r["절"]}」에 있는데 근거_절은 「{r["근거_절"]}」')
+    return out
 
 
 # ═════════════════════════════════ ingest-load(VS Code 2) ═════════════════════════════════
@@ -744,7 +769,8 @@ python run.py load         넣는 기능 — app/features/load.py의 build_state
                            보내기 전에 모두 검사해 틀린 쿼리를 한꺼번에 알리고, 하나라도 틀리면 아무것도 넣지 않는다(그래프는 넣기 전 그대로다).
                            reviews: 판정 표의 줄들 · 돌려줄 것: 쿼리 목록 — 쿼리 글 하나, 또는 값을 따로 넘기려면 (쿼리 글, 값 dict). 보낸 쿼리는 output/load.cypher
                            Neo4j의 속성 하나에는 글 · 숫자 · 참/거짓이나 그 목록만 들어간다 — dict(판정 기록 같은 묶음)는 속성을 나눠 하나씩 넣는다
-                           넣는 기능이 쓸 수 있는 도구: app/utils/actions.py의 section_of(근거 문장, 문서_번호, 판) — 그 문장이 원문의 어느 절에 있는지(절 이름, 못 찾으면 빈 글)
+                           넣는 기능이 쓸 수 있는 도구: app/utils/actions.py의 section_of(근거 문장, 문서_번호, 판, 절) — 그 문장이 원문의 어느 절에 있는지(절 이름, 못 찾으면 빈 글).
+                           절에는 그 줄을 뽑은 절(줄의 「절」)을 넘긴다 — 여러 절에 똑같이 적힌 문장은 그 절에서 먼저 찾는다
                            넣은 뒤에는 판정이 채택 · 수정인 구성 요소 · 준비사항 줄마다, 그 줄의 노드(개체 연결 결과의 노드 · 판정에서 이름을 고친 줄은 판정 표의
                            고친 이름의 노드)가 그 SOP의 지식에 이어졌는지 보고 이어지지 않은 줄을 알린다
                            그래프를 바꾸는 명령은 돌릴 때마다 그래프에 든 레이블 · 속성 · 관계의 이름을 output/graph_shape.txt에 적어 둔다 — 쿼리를 쓸 때 본다

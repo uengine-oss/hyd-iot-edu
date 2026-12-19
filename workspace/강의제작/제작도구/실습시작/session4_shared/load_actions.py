@@ -10,7 +10,7 @@ from app.utils import db as local_db
 from app.utils import docs as D
 from app.utils import graph as GR
 from app.utils.common import Blank, block, call, lead
-from app.utils.extract_actions import check_list      # 학생 기능이 돌려준 목록의 꼴 검사 — 추출 · 넣기가 한 벌을 쓴다
+from app.utils.extract_actions import blank_lines, check_list      # 내용이 빈 줄 알리기 · 학생 기능이 돌려준 목록의 꼴 검사 — 추출 · 넣기가 한 벌을 쓴다
 
 TITLE = '개체 연결 · 검토 · 적재'      # 실습 1(잇기 · 볼 줄) · 실습 2(판정 · 넣기 · 질문)에 걸친 랩 — 옛 「검토해서 그래프에 넣기」는 실습 1 화면에서 「아직 넣지 않았다」는 말과 부딪혔다
 EXTRACTED = D.DATA / 'extracted' / 'sop_rows.csv'      # 앞에서 SOP를 뽑아 받은 결과
@@ -345,14 +345,17 @@ def sections(text):
     return out
 
 
-def section_of(sentence, doc, rev):
+def section_of(sentence, doc, rev, own, *also):
     """근거 문장이 그 문서 · 판의 원문에서 어느 절에 있나 → 절 머리(「## 」 줄의 글). 문장이 여럿이면 첫 문장이 있는 절, 못 찾으면 빈 글.
+    own은 그 줄을 뽑은 절(줄의 「절」)이다 — 정기 점검표의 「승인: 설비보전팀장.」처럼 절마다 되풀이되는 문장은 그 절에서 먼저 찾아야 다른 점검의 절이 적히지 않는다.
+    거기 없으면 also로 준 절, 그래도 없으면 문서에 처음 나온 절이다.
     넣는 기능이 쓰는 도구다 — 검토하며 근거 문장을 고친 줄은 처음 뽑은 절이 아니라 고친 문장이 실제로 있는 절을 적어야, 그 절이 바뀔 때 이 지식을 찾는다."""
     files = {(d['문서_번호'], d['판']): d['파일'] for d in D.document_list()}
     key = (str(doc), str(rev))
     if key not in files or not str(sentence or '').strip():
         return ''
     parts = sections(D.document_text(files[key]))
+    parts = [p for name in (own, *also) if name for p in parts if p[0] in name or name in p[0]] + parts
     for one in D.sentences(sentence):
         for title, body in parts:
             if D.quoted(one, title + '\n' + body):
@@ -559,6 +562,7 @@ def load(_):
                         for q, values in list(empty.items())[:6]])] if empty else []),
         *unlinked_lines(url, rows, links, verdicts),
         *overwritten_lines(url, rows, verdicts),
+        *blank_lines([r for r in rows if r['줄'] in {v['줄'] for v in verdicts if v['판정'] == '채택'}], '개를 채택했어요. 넣을 글이 없는 줄이라 그대로 넣으면 글 없는 노드가 생겨요. 넣는 기능이 이 줄을 건너뛰는지 봅니다'),
         block('table', title='노드 — 넣기 전과 뒤', columns=['레이블', '전', '뒤', '바뀐 수'], rows=rows_of(0), narrow=True),
         block('table', title='관계 — 넣기 전과 뒤', columns=['관계', '전', '뒤', '바뀐 수'], rows=rows_of(1), narrow=True),
         *grown(url, before_keys)]

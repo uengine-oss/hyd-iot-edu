@@ -6,6 +6,7 @@ python reference/session4_trials.py load <학생 랩 폴더> <연습 폴더 자�
 python reference/session4_trials.py load <학생 랩 폴더> <연습 폴더 자리> --reuse --review <판정 표.csv> --steps load,ask
 python reference/session4_trials.py update <학생 랩 폴더> <연습 폴더 자리>
 python reference/session4_trials.py extract|load|update <학생 랩 폴더> <연습 폴더 자리> --course 실전반   (추가 단계까지 마친 강사 판)
+python reference/session4_trials.py rows <연습 폴더 자리>   (LLM · 랩 DB 없이 — 근거 절과 빈 내용)
 python reference/session4_trials.py guide extract|load|update <연습 폴더 자리> [--course 실전반] [--replay <답 기록이 든 랩 폴더>] [--review <판정 표>] [--capture <json>] [--shots <폴더>]
 
 - 학생 랩 폴더(build_session4_labs.py --dest가 만든 것)를 연습 폴더 자리(CLAUDE.md 1절 — 저장소 밖)에 복사하고, app/features/에 강사 판을 넣고,
@@ -19,6 +20,8 @@ python reference/session4_trials.py guide extract|load|update <연습 폴더 자
   update_addon_files)을 넣는다. extract 실전반은 끝에 열교환기 매뉴얼을 뽑아, 통합반이 받는 뽑은 줄(reference/session4/통합반/)에 그 줄만 더한 것을
   reference/session4/실전반/extract_sop_rows.csv로 둔다 — VS Code 2 랩의 extra/extracted/가 받는 것이고, 쿨러 · 정기 점검표 줄은 통합반 판과 글자까지 같아야
   앞 편 판정이 그대로 쓰인다.
+- rows: 같은 문장이 여러 절에 있을 때 강사 판 추출 · section_of가 그 줄의 절을 적는지, 빈 내용이 「매뉴얼에 없음」으로 적히고 넣기에서 빠지며 제공 코드가 빈 줄을 알리는지 본다.
+  답을 정해 둔 가짜 ask로 부르므로 돈 · DB가 들지 않는다(학생 자료 자체의 검사는 session4_labs.row_errors — 랩을 지을 때마다 돈다).
 - guide(새 틀 가이드의 명령 창 대조): 지금 생성기로 그 반 판 랩을 연습 폴더 자리에 새로 짓고(build_session4_labs.make), 강사 판을 가이드 단계 차례대로 app/features/에 넣으며 그 단계의 명령을
   학생 조건으로 돌려, 가이드 명령 창의 「나온 결과」(session4_labs.SHOWN — 줄 「…」는 줄인 자리, 줄 안의 「…」는 LLM 답 · 랩 DB 포트처럼 볼 때마다 다른 자리)가
   실제 출력에 그 차례로 있는지 본다. 실전반이면 공통 단계를 마친 뒤 extra/를 data/에 넣고(take_extra) 추가 단계까지 돈다. 랩 DB는 끝에 지운다.
@@ -122,6 +125,62 @@ def extract(folder, log, course, ship):
         dest = SHIPPED / course / 'extract_sop_rows.csv'
         dest.write_text((folder / 'output/sop_rows.csv').read_text(encoding='utf-8'), encoding='utf-8', newline='')
         print(f'뒤 편이 받을 뽑은 줄 → {dest}')
+
+
+# ───────────────────── 근거 절과 빈 내용(rows) — LLM · 랩 DB 없이 ─────────────────────
+ROWS_CHILD = r"""
+import json, sys
+sys.path.insert(0, '.')
+from app.features import extract as E, load as LO
+from app.utils import actions as LA, docs as D, extract_actions as EX
+chunks = [c for c in EX.chunks_now(('PM-02',))]
+title = {c['절'].split()[0]: c['절'] for c in chunks}
+says = [('SOP-PM-22', '수행_단계', '4', '잠금을 풀고 PM-2.9 시운전 확인을 한다', '잠금을 풀고 PM-2.9 시운전 확인을 한다.'),      # 제 청크에도 앞 절(PM-2.6)에도 있는 문장
+        ('SOP-PM-22', '담당_역할', '', '설비보전팀장', '승인: 설비보전팀장.'),
+        ('SOP-PM-22', '안전_조건', '', '잔압 해제를 확인한다', '압력계 PS1이 0 bar인지 확인한 뒤에만 배관을 연다.'),      # 제 청크에는 없고 다른 절에만 있는 문장
+        ('SOP-PM-22', '없애는_원인', '', '', ''),
+        ('SOP-PM-22', '금지_사항', '', '', '허용 오차 상한을 넘기는 일정은 잡지 않는다.')]      # 근거는 있는데 내용을 빠뜨린 줄 — 없다고 적으면 거짓이 된다
+def ask(prompt, form):
+    if '같이_읽을_절' in form['properties']:
+        return json.dumps({'SOP': ['SOP-PM-22'], '같이_읽을_절': [title['PM-2.6']]}, ensure_ascii=False)
+    return json.dumps({'줄': [dict(zip(('SOP', '항목', '순서', '내용', '근거_문장'), s)) for s in says]}, ensure_ascii=False)
+picked = [dict(c, 뽑음=c['절'] == title['PM-2.7']) for c in chunks]
+rows = EX.numbered(EX.placed(E.extract(picked, ask), chunks))
+got = {r['항목']: (r['내용'], r['근거_절'].split()[0]) if r['근거_절'] else (r['내용'], '') for r in rows}
+verdicts = [{'줄': r['줄'], '판정': '채택', '내용': r['내용']} for r in rows]
+fixed = [dict(v, 판정='수정', 고친_내용='점검을 마치면 잠금을 푼다', 근거_문장='잠금을 풀고 PM-2.9 시운전 확인을 한다.') if v['줄'].startswith('SOP-PM-22:안전_조건') else v for v in verdicts]
+put = {p['prov']['line']: (p['text'], p['prov']['section'].split()[0]) for _, p in LO.build_statements(rows, [], fixed) if isinstance(p, dict) and 'prov' in p and 'text' in p}
+note = [b for b in EX.blank_lines(rows, EX.BLANK_READ)]
+both = '승인: 설비보전팀장.'
+print(json.dumps({'뽑은 줄': got, '넣는 줄': put, '빈 줄 알림': [i[0] for b in note for i in b['items']],
+                  'section_of': [LA.section_of(both, 'PM-02', '1', title['PM-2.9']).split()[0], LA.section_of(both, 'PM-02', '1', title['PM-2.8']).split()[0], LA.section_of(both, 'PM-02', '1', title['PM-2.9'], title['PM-2.7']).split()[0], LA.section_of('원문에 없는 문장이다.', 'PM-02', '1', title['PM-2.8'])]}, ensure_ascii=False))
+"""
+
+
+def rows_check(place):
+    """적재 랩(통합반 판)에 강사 판 추출 · 넣기를 넣고 정해 둔 답으로 돌린다 → 어긋나면 그 이름과 값을 대며 멈춘다."""
+    import json
+    import build_session4_labs as B4
+    import session4_labs as L4
+    folder = Path(place) / L4.LABS['load'][0]
+    if folder.exists():
+        raise SystemExit(f'{folder}: 이미 있습니다 — 새 자리를 씁니다.')
+    B4.make('load', folder, '통합반')      # 여기서 학생 자료도 row_errors를 거친다
+    put(folder, {**A.extract_files(), 'load.py': A.LOAD})
+    done = subprocess.run([sys.executable, '-X', 'utf8', '-c', ROWS_CHILD], cwd=folder, capture_output=True)
+    if done.returncode:
+        raise SystemExit(done.stderr.decode('utf-8', errors='replace')[-1500:])
+    got = json.loads(done.stdout.decode('utf-8').strip().splitlines()[-1])
+    want = {'뽑은 줄': {'수행_단계': ['잠금을 풀고 PM-2.9 시운전 확인을 한다', 'PM-2.7'], '담당_역할': ['설비보전팀장', 'PM-2.7'], '안전_조건': ['잔압 해제를 확인한다', 'PM-2.6'],
+                      '없애는_원인': ['매뉴얼에 없음', ''], '금지_사항': ['', 'PM-2.3']},
+            '넣는 줄': {'SOP-PM-22:수행_단계:4': ['잠금을 풀고 PM-2.9 시운전 확인을 한다', 'PM-2.7'], 'SOP-PM-22:담당_역할:1': ['설비보전팀장', 'PM-2.7'],
+                      'SOP-PM-22:안전_조건:1': ['점검을 마치면 잠금을 푼다', 'PM-2.7']},
+            '빈 줄 알림': ['SOP-PM-22:금지_사항:1'], 'section_of': ['PM-2.5', 'PM-2.8', 'PM-2.7', '']}
+    wrong = [f'{key} {k}: {g.get(k)} — {w.get(k)}이어야 함' for key, value in want.items() for w, g in [tuple(v if isinstance(v, dict) else dict(enumerate(v)) for v in (value, got[key]))]
+             for k in {**w, **g} if w.get(k) != g.get(k)]
+    if wrong:
+        raise SystemExit('근거 절 · 빈 내용이 어긋남\n  ' + '\n  '.join(wrong))
+    print('근거 절 · 빈 내용 확인 —', ' · '.join(f'{k} {len(v)}' for k, v in want.items()))
 
 
 # ───────────────────── 새 틀 가이드의 명령 창 대조(guide) ─────────────────────
@@ -281,6 +340,9 @@ def verify(lab, out, course, stopped=None):
 
 def main():
     sys.path.insert(0, str(HERE.parent))      # session4_labs(실습시작/) — guide가 쓴다
+    if sys.argv[1:2] == ['rows'] and len(sys.argv) == 3:
+        rows_check(sys.argv[2])
+        return
     if sys.argv[1:2] == ['guide']:
         parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
         parser.add_argument('guide')

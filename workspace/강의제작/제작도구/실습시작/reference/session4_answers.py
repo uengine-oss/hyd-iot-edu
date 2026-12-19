@@ -97,6 +97,9 @@ EXTRACT = '''"""청크마다 LLM에게 SOP를 뽑게 하는 기능 — python ru
 고르기의 SOP 번호와 절 제목은 그 청크 · 목차에 있는 것만 고를 수 있게 형식에 값을 적는다 — 적지 않으면 LLM이 번호를 줄여(「SOP-」를 떼고) 적을 때가 있고, 그 번호로는 SOP를 뽑을 수 없다.
 추출의 SOP 칸에는 값을 적지 않는다 — 뽑을 번호 하나만 값으로 적었더니, 같은 글인데도 적용 대상 · 완화 근본을 「매뉴얼에 없음」으로 적는 일이 늘었다(SOP-COOL-15의 적용 대상 16번 가운데 9번, 적지 않으면 8번에 0번).
 근거 문장이 어느 절에서 왔는지(근거_절)는 LLM에게 묻지 않고, 근거 문장을 그 문서의 청크 글에서 찾아 그 청크의 절을 적는다 — LLM은 절 이름 대신 SOP 제목을 적는 일이 잦다.
+같은 문장이 여러 절에 있으면 LLM이 읽은 글에서 먼저 찾는다 — SOP가 든 청크, 같이 읽은 절, 그다음이 문서 차례. 정기 점검표는 「승인: 설비보전팀장.」이 점검마다 있어,
+문서 차례로만 찾으면 4,000 h 점검의 줄에 2,000 h 점검의 절이 적힌다.
+LLM이 내용도 근거 문장도 비워 보낸 항목은 「매뉴얼에 없음」으로 적는다 — 빈칸으로 두면 없는 것인지 빠뜨린 것인지 화면에서 가릴 수 없다.
 """
 import json
 import re
@@ -153,7 +156,8 @@ def extract(chunks, ask):
         missing = [t for t in titles if t not in by_title]
         if unknown or missing:
             raise ValueError(f"{chunk['청크_번호']}: 고르기 답이 청크 · 목차와 맞지 않아요 — 청크에 없는 SOP {unknown} · 목차에 없는 절 {missing}")
-        context = '\\n\\n'.join(by_title[t]['글'] for t in titles if t != plain(chunk['절']))
+        beside = [by_title[t] for t in titles if t != plain(chunk['절'])]
+        context = '\\n\\n'.join(c['글'] for c in beside)
         for sop in sops:
             text = (rule
                     + '\\n\\n## 청크(SOP를 뽑을 글)\\n' + chunk['글']
@@ -165,8 +169,10 @@ def extract(chunks, ask):
             for row in got:
                 row['청크_번호'] = chunk['청크_번호']
                 quote = squash(row['근거_문장'])
-                home = [c for c in same_doc if quote and quote in squash(c['글'])]
+                home = [c for c in [chunk] + beside + same_doc if quote and quote in squash(c['글'])]
                 row['근거_절'] = home[0]['절'] if home else ''
+                if not quote and not row['내용'].strip():
+                    row['내용'] = '매뉴얼에 없음'
                 rows.append(row)
     return rows
 '''
@@ -373,9 +379,10 @@ LOAD = '''"""판정을 거친 SOP 줄을 그래프에 넣는 쿼리를 짓는 �
 조치 방법 -WORKS_ON-> 구성 요소(개체 연결이 이은 구성 요소 모두 — 설비가 구성 요소를 가진다는 2회차의 HAS_COMPONENT와 뜻이 달라 다른 이름), 조치 방법 -NEEDS_PART-> 부품.
 판정에서 어느 부품인지 정하거나 이름을 고친 준비사항 줄은 개체 연결 결과가 아니라 판정 표의 그 이름(뒤에 붙은 수량은 뗀다)으로 잇는다 — 그래프에 그 이름의 부품이 있으면 그 노드에, 없으면 새로 세운다.
 작업 단계 · 항목 노드와 고장 유형을 이은 관계에는 항목 이름(item) · 근거 문장 · 문서 · 판 · 절과 판정 기록(판정 · 까닭 · 판정한 사람 · 때)을 붙인다.
-검토하며 근거 문장을 고친 줄은 고친 문장이 실제로 있는 절을 원문에서 찾아 적는다(미리 준 section_of) — 처음 뽑은 절을 그대로 두면, 그 문장이 있는 절이 바뀔 때 이 지식을 놓친다.
+검토하며 근거 문장을 고친 줄은 고친 문장이 실제로 있는 절을 원문에서 찾아 적는다(미리 준 section_of — 같은 문장이 여러 절에 있으면 그 줄을 뽑은 절, 앞서 근거를 찾은 절부터 본다)
+— 처음 뽑은 절을 그대로 두면, 그 문장이 있는 절이 바뀔 때 이 지식을 놓친다.
 같은 것 기준: 고장 유형은 이름, 조치 방법은 SOP 번호, 작업 단계는 SOP 번호 + 몇 번째 단계 — MERGE라 고쳐서 다시 넣어도 늘지 않는다.
-뺄 것: 판정 표에서 제외 · 보류인 줄과 「매뉴얼에 없음」인 줄(넣을 내용이 없다 — 왜 없는지는 뽑은 줄과 판정 표에 남는다). 수정인 줄은 고친 내용으로 넣는다.
+뺄 것: 판정 표에서 제외 · 보류인 줄과 「매뉴얼에 없음」이거나 내용이 빈 줄(넣을 내용이 없다 — 왜 없는지는 뽑은 줄과 판정 표에 남는다). 수정인 줄은 고친 내용으로 넣는다.
 """
 import re
 
@@ -399,7 +406,7 @@ def build_statements(rows, links, reviews):
             continue
         if v.get('판정') == '수정' and v.get('고친_내용'):
             quote = v.get('근거_문장') or row['근거_문장']
-            home = row.get('근거_절', '') if quote == row['근거_문장'] else section_of(quote, row.get('문서_번호', ''), row.get('판', ''))
+            home = row.get('근거_절', '') if quote == row['근거_문장'] else section_of(quote, row.get('문서_번호', ''), row.get('판', ''), row.get('절', ''), row.get('근거_절', ''))
             row = dict(row, 내용=v['고친_내용'], 근거_문장=quote, 근거_절=home)
         keep.append((row, v))
     sops = {}
@@ -412,7 +419,7 @@ def build_statements(rows, links, reviews):
                     {'sop': sop, 'name': first('이름'), 'type': first('조치_종류'), 'doc': items[0][0].get('문서_번호', ''), 'rev': items[0][0].get('판', '')}))
         kind = KIND.get(first('완화_근본'))
         for row, v in items:
-            if row['내용'].startswith(NONE):
+            if not row['내용'].strip() or row['내용'].startswith(NONE):
                 continue
             prov = {'item': row['항목'], 'evidence': row['근거_문장'], 'section': row.get('근거_절') or row.get('절', ''), 'doc': row.get('문서_번호', ''), 'rev': row.get('판', ''),
                     'verdict': v.get('판정', ''), 'reason': v.get('까닭', ''), 'reviewer': v.get('판정한_사람', ''), 'reviewedAt': v.get('판정한_때', ''), 'line': row['줄']}

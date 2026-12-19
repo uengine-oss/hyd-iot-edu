@@ -199,6 +199,7 @@ def reextract(_):
     if unseen:
         blocks.append(block('problems', tone='warn', title=f'바뀐 곳 찾기에 걸리지 않았는데 근거 문장이 새 판에 없는 줄 {len(unseen)}개 — 지난 글 그대로라 판정에 넘겨요',
                             items=[(r['줄'], r['근거_문장']) for r in unseen[:12]]))
+    blocks += EX.blank_lines(coming, EX.BLANK_READ)
     for sop in sops:
         old_by = {(r['항목'], r['줄'].rsplit(':', 1)[1]): r for r in leaving if r['SOP'] == sop}
         rows = []
