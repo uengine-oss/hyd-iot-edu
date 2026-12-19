@@ -1,6 +1,7 @@
 // 끊지 않는 한 번 녹화(로컬 ego · 클라우드 Playwright). 구간 여러 개를 녹화 한 번으로 찍어 이음새가 생기지 않는다. encode.py가 그대로 합성한다.
 // 실행: take.sh가 부른다 — 클라우드 · 이 PC Playwright는 node <실행 파일>(먼저 run.sh up), ego는 ego-browser nodejs -e "…await take({...})". 브라우저 연결은 아래 openPage 한 곳.
 //   mode:'rehearse'  소리 길이 0 · 녹화 없음으로 같은 조작을 한다. 통과한 큐마다 조작 표시를 rehearsal-<이름 앞부분>.json에 남긴다. 이어서 돌린 리허설도 합친다.
+//     TAKE_SHOTS=1이면 강조가 뜰 때와 큐 조작이 끝날 때마다 그 화면을 <work>/<name>/shots/<차례>-<큐>-<무엇>.jpg로 남기고, 그때 떠 있던 강조 상자를 shots.json에 적는다(확인 HTML의 큐마다 화면 — 웹 VS Code의 DRY_SHOTS와 같은 쓰임).
 //   mode:'record'    모든 큐가 지금 조작 그대로 통과했을 때만 녹화한다. 큐 하나를 고치면 그 큐만 다시 리허설한다(대사만 바꾼 큐는 다시 돌지 않는다).
 // 커서: 페이지에 그리지 않고 이동을 기록해 합성 때 그린다(ui.mjs virtualPointer). 클릭은 도착 뒤 대상을 다시 찾고 맨 위 요소인지 확인한 뒤 누른다.
 // 실패 복구: resume:{prev,fromCue} — 페이지를 그대로 둔 채 그 큐부터 이어 찍는다. 앞 take는 그 큐 시작에서 잘라 쓴다(이음.json). 이음새검수.py가 두 화면이 같은지 잰다.
@@ -93,6 +94,10 @@ export async function take(opts){
   await sleep(8);
  }})().catch(e=>{error=String(e);done=true;});
  let speechFree=0,actionFree=0,result=null;
+ const shots=[];const snap=rehearsal&&process.env.TAKE_SHOTS==='1'?async what=>{
+  await fs.mkdir(out+'/shots',{recursive:true});await sleep(250);
+  const file=String(shots.length+1).padStart(3,'0')+'-'+current+'-'+what+'.jpg';await serial(()=>p.screenshot({path:out+'/shots/'+file,type:'jpeg',quality:85}));
+  shots.push({file,cue:current,what,marks:hl.list.filter(h=>h.end===null).map(h=>({shape:h.shape,rects:h.rects}))});}:async()=>{};
  const seam=opts.resume?await resumePoint(opts.resume):null;
  if(seam)await fs.writeFile(out+'/이음.json',JSON.stringify({prev:opts.resume.prev,fromCue:opts.resume.fromCue,cut_ms:seam.cut,pointer:seam.pointer}));
  // after: 구간으로 나눠 찍을 때 앞 take(끝까지 찍은 것)의 마지막 커서 자리에서 시작한다 — 영상 길 16. 페이지는 앞 take 끝 화면 그대로다(browser.mjs가 쥐고 있다).
@@ -104,7 +109,7 @@ export async function take(opts){
  const pos0=seam?seam.pointer:after||{x:760,y:430};
  if(after)await fs.writeFile(out+'/이음.json',JSON.stringify({prev:opts.after,fromCue:null,cut_ms:(await loadTiming(opts.after)).duration+1,pointer:after}));   // 이음새검수.py가 앞 take 끝 프레임과 이 take 첫 프레임을 견준다
  let waitingFor=opts.resume?.fromCue||null;
- const ctx={p,serial,sleep,fs,out,audio,cueFile:opts.cueFile,rehearsal,virtualPointer:pos0,resuming:!!seam,hl,
+ const ctx={p,serial,sleep,fs,out,audio,cueFile:opts.cueFile,rehearsal,virtualPointer:pos0,resuming:!!seam,hl:{...hl,mark:async(...a)=>{await hl.mark(...a);await snap('강조');}},
   recordMotion:m=>motions.push({...m,cue:current,start:m.start-start,end:m.end-start,glide:m.glide-start}),
   recordClick:c=>clicks.push({...c,cue:current,time:Date.now()-start}),
   amendMotion:(x,y)=>{const m=motions.at(-1);if(m)Object.assign(m,{x,y,amended:true});},
@@ -134,7 +139,7 @@ export async function take(opts){
    if(opts.failAt===id&&!opts.resume)throw Error('복구 시험: 일부러 실패');
    if(!fn){actionFree=Math.max(actionFree,t0);return;}
    const pw=t0+(opt.pointDelay??250)-Date.now();if(pw>0&&!rehearsal)await sleep(pw);
-   ctx.commitAt=0;ctx.committed=null;a.actionStart=Date.now()-start;await fn();a.commit=ctx.committed?ctx.committed-start:null;a.actionEnd=Date.now()-start;actionFree=Date.now();},
+   ctx.commitAt=0;ctx.committed=null;a.actionStart=Date.now()-start;await fn();await snap('끝');a.commit=ctx.committed?ctx.committed-start:null;a.actionEnd=Date.now()-start;actionFree=Date.now();},
  };
  try{
   await ctx.installPointer(pos0);
@@ -156,6 +161,7 @@ export async function take(opts){
  // 실패했으면 마지막 큐만 빼고 통과로 친다. 고친 뒤 그 큐부터 이어 돌리면 된다.
  if(rehearsal){const ok=new Set(actions.slice(0,error?-1:undefined).map(a=>a.id));for(const c of allCues)if(ok.has(c.id))passed[c.id]=opsMark(c);await fs.writeFile(proof,JSON.stringify(passed,null,1));}
  await close();
+ if(shots.length)await fs.writeFile(out+'/shots.json',JSON.stringify(shots,null,1));
  const r={mode:opts.mode,duration,frames:frames.length,captures,cues:actions.length,motions:motions.length,clicks:clicks.length,highlights:hl.list.length,retargets:retargets.length,error};
  console.log(JSON.stringify(r));return r;
 }

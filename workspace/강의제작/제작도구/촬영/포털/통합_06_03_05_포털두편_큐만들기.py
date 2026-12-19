@@ -78,7 +78,7 @@ G.OPS = {
  'sk0601': [C(MENU('plant'), '‘유압 설비’를 펼치고'), C(TAB('scenario'), '‘결함 시뮬레이션’을 누르세요'), W(T(U), 15), C(T(f'{U} button[data-act="degrade"]'), '‘쿨러 열화 주입’을 눌러')],
  'sk0602': [LONG(T(STATE, exact='경보 발생'), 180), LONG(T(GO_CASE), 60)],
  'sk0603': [C(TAB('instances'), '‘처리 건’을 눌러'), W(T('#instList .row', contains='냉각 긴급 대응', nth=0), 15), C(T('#instList .row', contains='냉각 긴급 대응', nth=0, phrase='냉각 긴급 대응', anchor='after'), '그걸 열어 주세요'),
-            LONG(STEP('원인 진단 · 냉각 조치 제안'), 30), P(STEP('원인 진단 · 냉각 조치 제안'), '‘원인 진단 · 냉각 조치 제안’ 단계예요'), LONG(T('#todoPanel .turn h3', contains='승인할까요?'), 180)],
+            LONG(STEP('원인 진단 · 냉각 조치 제안'), 30), P(STEP('원인 진단 · 냉각 조치 제안'), '‘원인 진단 · 냉각 조치 제안’ 단계예요'), LONG(T('#todoPanel .turn h3', contains='승인할까요?'), 180), P(T(G.TURN), '‘내가 할 일’이라고 적힌')],
  'sk0604': [C(STEP_AI, '‘원인 진단 · 냉각 조치 제안’을 누르시고'), W(T(f'{CR} [data-cr-tab="log"]'), 15), C(T(f'{CR} [data-cr-tab="log"]'), '‘실행 기록’을 눌러')],
  'sk0605': [LONG(LOGLINE('스킬 문서를 읽었습니다'), 30), H(LOGLINE('스킬 문서를 읽었습니다'), 'band', '‘스킬 문서를 읽었습니다.’')],
  # 7절 맞춰 보기
@@ -97,16 +97,17 @@ G.OPS = {
  'mp0301': [C(SV('판단 서비스'), '‘판단 서비스’를 눌러'), W(SVD('판단 서비스'), 15), W(T(TL('diagnose')), 15), H(T('#mcpDetail .pane-title > p', phrase='HTTP 연결'), 'underline', '‘HTTP 연결’이라고'), P(NAME('diagnose'), '맨 위가 ‘원인 진단’이에요'),
             SCROLL(NAME('evaluate_cards'), '목록을 아래로 내려', top=300), P(NAME('evaluate_cards'), '‘대안 평가’가 있고'), SCROLL(NAME('submit_decision'), '조금 더 내려가면', top=300), P(NAME('submit_decision'), '‘판단 제출’도 있죠'), SCROLL(NAME('diagnose'), '다시 맨 위로', top=260)],
  'mp0302': [C(TRY('diagnose'), '‘써 보기’를 누르세요'), W(T(f'{INFO("diagnose")} > summary'), 15), P(T(f'{INFO("diagnose")} > summary', phrase='에이전트가 읽는 설명 · 입력 형식'), '‘에이전트가 읽는 설명'), C(T(f'{INFO("diagnose")} > summary', phrase='에이전트가 읽는 설명 · 입력 형식', anchor='left', dx=-10), '화살표를 눌러서')],
- 'mp0303': [SCROLL(T(f'{INFO("diagnose")} > summary'), '여기 보이는 글이', top=120), H(T(f'{INFO("diagnose")} .mcp-more > p', nth=0), 'box', '서버가 보내 준 도구 설명이에요'), P(ARG('diagnose', 'asset'), '그 아래 표에는'), H(ARG('diagnose', 'asset'), 'band', 'asset에는 설비 코드를'), H(ARG('diagnose', 'pattern'), 'band', 'pattern에는 어떤 경보인지를')],
+ 'mp0303': [SCROLL(T(f'{INFO("diagnose")} > summary'), '여기 보이는 글이', top=120), H(T(f'{INFO("diagnose")} .mcp-more > p', nth=0), 'box', '서버가 보내 준 도구 설명이에요'), P(ARG('diagnose', 'asset'), '그 아래 표에는'), H({**ARG('diagnose', 'asset'), 'phrase': '설비 코드 (HYD-01 | HYD-02 | HYD-03)'}, 'band', 'asset에는 설비 코드를'),   # 표가 판보다 넓어 줄 전체는 화면 밖으로 나간다(12-19 리허설)
+            H({**ARG('diagnose', 'pattern'), 'phrase': '이상 패턴 코드 (예: COOLER_DEGRADATION'}, 'band', 'pattern에는 어떤 경보인지를')],
  # 4절 직접 불러 보기
  'mp0401': [C(SV('정비 업무 자료'), '‘정비 업무 자료’를 누르시고'), W(SVD('정비 업무 자료'), 15), C(T('#mcpPane .mcp-tool', contains='정비 이력 조회', nth=0, phrase='써 보기'), '‘써 보기’를 눌러 주세요'), W(IN, 15)],
  'mp0402': [P(IN, '입력창이 하나 열렸죠'), P(T('#mcpPane .mcp-try label', contains='설비', nth=0), '‘설비 코드’ 옆에'), C(IN, 'HYD-01을 그대로'), TYPE('HYD-01'), C(RUN, '‘실행해 보기’를 눌러')],
  'mp0403': [LONG(T(RES, contains='결과를 받았습니다'), 30), H(T(RES, phrase='결과를 받았습니다'), 'underline', '‘결과를 받았습니다’라고'), SCROLL(T(f'{RES} h4.mcp-h', contains='records', nth=0), '영어 이름이 죽 나오는', top=200),
-            P(T(f'{RES} h4.mcp-h', contains='records', nth=0), 'records라고 적힌 표까지'), H(T(f'{RES} .mcp-rows', nth=0), 'box', '이게 서버가 찾아서')],
+            P(T(f'{RES} h4.mcp-h', contains='records', nth=0), 'records라고 적힌 표까지'), H(T(f'{RES} .mcp-rows', nth=0, anchor='below', dx=220), 'box', '이게 서버가 찾아서')],
  'mp0404': [SCROLL(IN, '이번엔 아까 입력한', top=300), C(IN, '맨 끝 숫자를'), ['clear', IN], TYPE('HYD-03'), C(RUN, '‘실행해 보기’를 한 번 더'), LONG(T(RES, contains='HYD-03'), 30)],
  # 5절 없는 설비
  'mp0501': [C(IN, '맨 끝 숫자 3을'), ['clear', IN], TYPE('HYD-09'), C(RUN, '‘실행해 보기’를 눌러 보세요'), LONG(T(RES, contains='도구가 오류를 돌려줬습니다'), 30)],
- 'mp0502': [H(T(RES, phrase='도구가 오류를 돌려줬습니다'), 'underline', '‘도구가 오류를 돌려줬습니다’라고'), H(T(RES, phrase='그 대상의 자료가 없습니다'), 'band', '업무 DB에 그 대상의')],
+ 'mp0502': [H(T(RES, phrase='도구가 오류를 돌려줬습니다'), 'underline', '‘도구가 오류를 돌려줬습니다’라고'), H(T(f'{RES} .mcp-shape', phrase='그 대상의 자료가 없습니다'), 'band', '업무 DB에 그 대상의')],
  'mp0503': [],
  # 6절 써 볼 수 없는 도구
  'mp0601': [C(SV('판단 서비스'), '‘판단 서비스’를 다시 누르고'), W(SVD('판단 서비스'), 15), SCROLL(NAME('submit_decision'), '오른쪽 목록을 아래로', top=260), H(T(f'{TL("submit_decision")} .mcp-tool-head .tag'), 'box', '‘써 보기 불가’라고 붙어'),

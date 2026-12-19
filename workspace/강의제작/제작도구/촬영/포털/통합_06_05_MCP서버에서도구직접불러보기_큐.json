@@ -373,6 +373,7 @@
       "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] details.mcp-info table tbody tr",
       "contains": "asset",
       "nth": 0,
+      "phrase": "설비 코드 (HYD-01 | HYD-02 | HYD-03)",
       "hl": "band"
      },
      {
@@ -385,6 +386,7 @@
       "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] details.mcp-info table tbody tr",
       "contains": "pattern",
       "nth": 0,
+      "phrase": "이상 패턴 코드 (예: COOLER_DEGRADATION",
       "hl": "band"
      },
      {
@@ -548,6 +550,8 @@
      {
       "css": "#mcpResult .mcp-rows",
       "nth": 0,
+      "anchor": "below",
+      "dx": 220,
       "hl": "box"
      },
      {
@@ -679,7 +683,7 @@
     [
      "point",
      {
-      "css": "#mcpResult",
+      "css": "#mcpResult .mcp-shape",
       "phrase": "그 대상의 자료가 없습니다",
       "hl": "band"
      },
