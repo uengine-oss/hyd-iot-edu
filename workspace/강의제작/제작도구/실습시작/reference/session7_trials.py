@@ -210,8 +210,8 @@ def _quiz_start(c, built, out, lab, notion, web):
             for rel, src in (B.PIPES | B.LAB_PIPES['quiz']).items()}
     c('[Q1] 배관은 공용 파일 그대로(에이전트 루프 · 서버 연결 · 스킬 · 로그인 · 연결 점검 · 퀴즈 시계 · 결과 화면)', all(same.values()), same)
     rules = (student / 'AGENTS.md').read_text(encoding='utf-8')
-    c('[Q1] 규칙 파일 — 공통 규칙 + 노션 · LLM 명령은 사용자 터미널에서(랩별 줄 하나)', rules.startswith('# AI가 지킬 공통 규칙') and '`python run.py chat`' in rules
-      and rules.count('\n- ') == 6, rules[-600:])
+    c('[Q1] 규칙 파일 — 공통 규칙 + 랩별 줄 둘(스킬 자리와 이름 · 노션 · LLM 명령은 사용자 터미널에서)뿐', rules.startswith('# AI가 지킬 공통 규칙')
+      and rules.rstrip().endswith(B.SKILL_RULE + '\n' + B.NET_RULE.format(more='')) and rules.count('\n- ') == 7, rules[-600:])
 
     code, text = lab.run(student, 'check')
     c('[Q2] 로그인 전 연결 점검 — 노션 로그인 「없다」, 노션 준비물은 로그인 뒤에 본다고 알림, LLM 키 「없다」', code == 0 and '없다  노션 로그인' in text
