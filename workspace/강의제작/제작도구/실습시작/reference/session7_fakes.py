@@ -136,21 +136,22 @@ def md(title):
 
 
 class NotionData:
-    """학생 노션 — 1회차에 만든 「내 학습 노트」(주제 모음)와 학습 노트 밖의 내 페이지. 복습 계획 · 업무 메모는 랩의 노션 준비 명령이 도구로 만든다.
+    """학생 노션 — 1회차에 만든 「내 학습 노트」(주제 모음)와 학습 노트 밖의 내 페이지. 오답 노트 · 업무 메모(노트가 없는 학생은 학습 노트까지)는 랩의 노션 준비 명령이 도구로 만든다.
     가져오기(fetch)는 실물 꼴: {"metadata", "title", "url", "text"}이고, text의 <content> 안에 아래 페이지 · 데이터베이스가 <page …>이름</page> ·
     <database …>이름</database>로 보인다(2026-12-11 실측). 데이터베이스를 가져오면 가짜만의 편의로 줄 목록(- 제목 (주소) {칸})도 싣는다."""
 
     def __init__(self, notes, pages=()):
-        """notes = [(이름, 분야, 이해도, 본문, 아직 모르는 곳)], pages = [(제목, 본문)] — 학습 노트 밖의 내 페이지(맨 위)."""
+        """notes = [(이름, 분야, 이해도, 본문, 아직 모르는 곳)] — None이면 1회차 노트를 만들지 않은 학생. pages = [(제목, 본문)] — 학습 노트 밖의 내 페이지(맨 위)."""
         self.pages, self.sources, self.order, self.writes = {}, {}, [], []
         self.lock = threading.Lock()
         self.lag = 0.0           # 만든 페이지가 찾기에 걸리기까지의 초 — 실물 찾기는 방금 만든 페이지를 곧바로 찾지 못한다(색인이 늦게 붙음, 2026-12-11 실측)
-        home = self.add('내 학습 노트', 'page', None, {}, '1회차부터 공부한 주제를 모으는 노트. 주제 모음에서 카드 하나가 주제 하나다.')
-        self.notes_ds = self.database('주제 모음', home, {'이름': 'title', '분야': 'select', '이해도': 'select'})
-        for name, field, level, body, unknown in notes:
-            self.add(name, 'row', self.notes_ds, {'이름': name, '분야': field, '이해도': level},
-                     body + (f'\n\n▶ 아직 모르는 곳\n{unknown}' if unknown else ''))
-        for title, content in [('개인 — 이사 준비 체크리스트', '- 전입 신고\n- 인터넷 옮기기'), *pages]:
+        if notes is not None:
+            home = self.add('내 학습 노트', 'page', None, {}, '1회차부터 공부한 주제를 모으는 노트. 주제 모음에서 카드 하나가 주제 하나다.')
+            notes_ds = self.database('주제 모음', home, {'이름': 'title', '분야': 'select', '이해도': 'select'})
+            for name, field, level, body, unknown in notes:
+                self.add(name, 'row', notes_ds, {'이름': name, '분야': field, '이해도': level},
+                         body + (f'\n\n▶ 아직 모르는 곳\n{unknown}' if unknown else ''))
+        for title, content in [('개인 — 이사 준비 체크리스트', '- 전입 신고\n- 인터넷 옮기기'), ('개인 — 여행 계획', '- 숙소 알아보기'), *pages]:
             self.add(title, 'page', None, {}, content)
 
     def add(self, title, kind, parent, props, content):
@@ -159,10 +160,11 @@ class NotionData:
         self.order.append(pid)
         return pid
 
-    def database(self, title, parent, schema):
+    def database(self, title, parent, schema, options=None):
+        """options = {선택 칸: [고를 말]} — 주면 줄을 넣거나 고칠 때 그 말만 받는다(준비 파일의 칸 정의와 넣는 값이 어긋나면 시험이 잡게 엄하게 본다 — 실물이 막는지는 재지 않았다)."""
         db = self.add(title, 'database', parent, {}, '')
         ds = new_id()
-        self.sources[ds] = {'id': ds, 'name': title, 'schema': schema, 'db': db}
+        self.sources[ds] = {'id': ds, 'name': title, 'schema': schema, 'db': db, 'options': options or {}}
         self.pages[db]['ds'] = ds
         return ds
 
@@ -271,26 +273,36 @@ class NotionData:
             return ('page', key)
         raise ValueError('parent needs page_id or data_source_id')
 
+    def row_props(self, ds, props):
+        """데이터베이스 줄에 넣을 값 — 모르는 칸 · 고를 수 없는 말이면 받지 않고, 날짜 칸(date:<칸>:start)은 그 칸의 값으로 바꾼다(2026-12-11 실측 꼴)."""
+        source = self.sources[ds]
+        schema, out = source['schema'], {}
+        allowed = {k for k, v in schema.items() if v != 'date'} | {f'date:{k}:{x}' for k, v in schema.items() if v == 'date' for x in ('start', 'end', 'is_datetime')}
+        bad = [k for k in props if k not in allowed]
+        if bad:
+            raise ValueError(f'Property not found in data source: {", ".join(bad)}')
+        for k, v in props.items():
+            if k.startswith('date:'):
+                _, name, part = k.split(':')
+                if part == 'start':
+                    out[name] = v
+                continue
+            if v and k in source['options'] and v not in source['options'][k]:
+                raise ValueError(f'Invalid select value for property "{k}": "{v}"')
+            out[k] = v
+        return out
+
     def create(self, a):
         kind, where = self.parent_of(a.get('parent'))
         made = []
         for page in a.get('pages') or []:
             props = dict(page.get('properties') or {})
             if kind == 'ds':
-                schema = self.sources[where]['schema']
-                allowed = set(schema) | {f'date:{k}:{x}' for k, v in schema.items() if v == 'date' for x in ('start', 'end', 'is_datetime')}
-                bad = [k for k in props if k not in allowed]
-                if bad:
-                    raise ValueError(f'Property not found in data source: {", ".join(bad)}')
-                title_prop = next(k for k, v in schema.items() if v == 'title')
+                props = self.row_props(where, props)
+                title_prop = next(k for k, v in self.sources[where]['schema'].items() if v == 'title')
                 title = props.get(title_prop)
                 if not title:
                     raise ValueError(f'Missing title property {title_prop}')
-                for k in [k for k in props if k.startswith('date:')]:
-                    _, name, part = k.split(':')
-                    if part == 'start':
-                        props[name] = props[k]
-                props = {k: v for k, v in props.items() if not k.startswith('date:')}
             else:
                 title = props.get('title')
                 if set(props) - {'title'} or not title:
@@ -306,15 +318,19 @@ class NotionData:
         m = re.fullmatch(r'\s*CREATE TABLE\s*\((.*)\)\s*', ddl, re.S)
         if not m:
             raise ValueError('schema must be a CREATE TABLE statement')
-        types = {'TITLE': 'title', 'DATE': 'date', 'RICH_TEXT': 'text', 'URL': 'url', 'CHECKBOX': 'checkbox', 'NUMBER': 'number'}
-        schema = {}
-        for name, kind_ in re.findall(r'"([^"]+)"\s+([A-Z_]+)', m.group(1)):
+        types = {'TITLE': 'title', 'DATE': 'date', 'RICH_TEXT': 'text', 'URL': 'url', 'CHECKBOX': 'checkbox', 'NUMBER': 'number', 'SELECT': 'select'}
+        schema, options = {}, {}
+        for name, kind_, inside in re.findall(r'"([^"]+)"\s+([A-Z_]+)(?:\(([^)]*)\))?', m.group(1)):
             if kind_ not in types:
                 raise ValueError(f'가짜 노션 서버가 모르는 칸 꼴 {kind_}')
             schema[name] = types[kind_]
+            if kind_ == 'SELECT':
+                options[name] = re.findall(r"'([^']+)'(?::[a-z]+)?", inside)
+                if not options[name]:
+                    raise ValueError(f'SELECT needs options: "{name}"')
         if 'title' not in schema.values():
             schema = {'Name': 'title'} | schema
-        ds = self.database(str(a.get('title') or 'Untitled'), where, schema)
+        ds = self.database(str(a.get('title') or 'Untitled'), where, schema, options)
         self.writes.append(('create_database', self.sources[ds]['db']))
         return {'result': f'Created database. <data-source url="collection://{ds}"> {json.dumps(schema, ensure_ascii=False)} </data-source>'}
 
@@ -322,8 +338,14 @@ class NotionData:
         kind, key = self.find(a.get('page_id', ''))
         if kind != 'page':
             raise ValueError('page not found')
+        page = self.pages[key]
+        if a.get('command') == 'update_properties':          # 칸만 고친다(실물 도구의 command 이름)
+            if page['kind'] != 'row' or not isinstance(a.get('properties'), dict):
+                raise ValueError('update_properties needs properties of a database page')
+            page['props'].update(self.row_props(page['parent'], a['properties']))
+        else:
+            page['content'] += '\n' + str(a.get('new_str', ''))
         self.writes.append(('update', key))
-        self.pages[key]['content'] += '\n' + str(a.get('new_str', ''))
         return {'page_id': key}
 
     def query(self, a):
@@ -483,7 +505,7 @@ class Web(ThreadingHTTPServer):
         self.clients, self.codes, self.tokens, self.refresh = {}, {}, {}, {}
         self.count = {}
         self.issued, self.problems, self.asked_scopes = set(), [], []
-        self.fail_once = set()           # 이 도구를 다음 한 번은 503으로 물린다(노션이 잠시 받지 않는 실측 — 준비 명령이 멈췄다 다시 이어 가는지 본다)
+        self.fail_once = set()           # 이 도구를(또는 (도구, 넣은 값에 든 글)을) 다음 한 번은 503으로 물린다(노션이 잠시 받지 않는 실측 — 준비 명령이 멈췄다 다시 이어 가는지 본다)
         self.lock = threading.Lock()
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -651,8 +673,10 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'tools/call':
             p = body.get('params') or {}
             s.tick(f'call:{server}:{p.get("name")}')
-            if p.get('name') in s.fail_once:
-                s.fail_once.discard(p['name'])
+            given = json.dumps(p.get('arguments') or {}, ensure_ascii=False)
+            failing = next((f for f in s.fail_once if f == p.get('name') or isinstance(f, tuple) and f[0] == p.get('name') and f[1] in given), None)
+            if failing:
+                s.fail_once.discard(failing)
                 return self.send(503, {'error': 'temporarily_unavailable', 'error_description': 'The server is temporarily unavailable.'})
             try:
                 value = s.notion.call(p['name'], p.get('arguments') or {}) if server == 'notion' else s.google.call(server, p['name'], p.get('arguments') or {}, scopes)
@@ -778,92 +802,154 @@ def db_rows(text):
 
 
 # ── 퀴즈 에이전트 ──
+COUNTS = {'한': 1, '두': 2, '세': 3, '네': 4, '다섯': 5, '여섯': 6}
+
+
+def skill_body(turns, name):
+    return next((t for n, a, t in turns if n == 'open_skill' and a.get('name') == name and not a.get('file')), '')
+
+
+def found_db(turn, title):
+    """이번 말에서 찾기로 나온 그 이름의 데이터베이스 — 아직 찾지 않았으면 'search', 찾았는데 없으면 None."""
+    got = [t for n, a, t in turn if n == 'notion-search' and a.get('query') == title]
+    if not got:
+        return 'search'
+    return next((h for h in (as_json(got[-1]) or {}).get('results', []) if h['type'] == 'database' and h['title'] == title), None)
+
+
+def fetched(turn, key):
+    """이번 말에서 그 id · 주소로 가져온 글(없으면 None)."""
+    return next((ftext(t) for n, a, t in turn if n == 'notion-fetch' and a.get('id') == key), None)
+
+
+def page_body(text):
+    return text.split('<content>\n', 1)[1].split('\n</content>', 1)[0]
+
+
+def grade(answer, right):
+    """내 답을 노트의 글과 견준다 — 문장마다 그 문장의 낱말(앞 두 글자)이 답에 얼마나 있나. 다 없으면 틀림, 일부면 모호함 → (결과, 빠진 문장)."""
+    sentences = [x.strip() for x in re.split(r'(?<=[.다])\s+', right) if x.strip()]
+    missed = []
+    for sentence in sentences:
+        words = re.findall(r'[가-힣A-Za-z]{2,}', sentence)
+        if words and sum(1 for w in words if w[:2] in answer) / len(words) < 0.4:
+            missed.append(sentence)
+    return ('맞음' if not missed else '틀림' if len(missed) == len(sentences) else '모호함'), missed
+
+
 def quiz_step(c):
     tools, turn, said = c['tools'], c['turn'], c['said']
-    if '정리' in said:
-        a, t = last_of(turn, 'notion-search')
-        if a is None:
+    if '이해도를 어떤 말로' in said or '정리' in said:
+        db = found_db(turn, '주제 모음')
+        if db == 'search':
             return ('call', ('notion-search', {'query': '주제 모음'}))
-        fetched = [x for n, x, _ in turn if n == 'notion-fetch']
-        hits = (as_json(t) or {}).get('results', [])
-        db = next((h for h in hits if h['type'] == 'database' and h['title'] == '주제 모음'), None)
-        if db and not fetched:
+        if db is None:
+            return ('text', '「내 학습 노트」를 찾지 못했습니다.')
+        text = fetched(turn, db['id'])
+        if text is None:
             return ('call', ('notion-fetch', {'id': db['id']}))
-        _, rows = db_rows(ftext(last_of(turn, 'notion-fetch')[1]))
-        return ('text', '노트 정리\n' + '\n'.join(f'- {title}: 이해도 {props.get("이해도")}' for title, _, props in rows))
-    skills = skill_names(c['system'])
-    starting = '복습' in said
-    if starting:
-        if skills and 'open_skill' in tools and 'open_skill' not in c['made']:
-            return ('call', ('open_skill', {'name': skills[0]}))
-        files = skill_files(turn, skills[0]) if skills else []
-        script = next((f for f in files if f.endswith('.py')), None)
-        if script and 'run_skill_script' in tools and 'run_skill_script' not in c['made']:
-            return ('call', ('run_skill_script', {'name': skills[0], 'script': script}))
-        if c['made'].count('notion-search') == 0:
-            return ('call', ('notion-search', {'query': '복습 계획'}))
-        if c['made'].count('notion-fetch') == 0:
-            hit = next(h for h in as_json(last_of(turn, 'notion-search')[1])['results'] if h['title'] == '복습 계획')
-            return ('call', ('notion-fetch', {'id': hit['id']}))
-        if c['made'].count('notion-search') == 1:
-            return ('call', ('notion-search', {'query': '주제 모음'}))
-        if c['made'].count('notion-fetch') == 1:
-            hit = next(h for h in as_json(last_of(turn, 'notion-search')[1])['results'] if h['title'] == '주제 모음')
-            return ('call', ('notion-fetch', {'id': hit['id']}))
-        fetches = [ftext(t) for n, _, t in turn if n == 'notion-fetch']
-        _, plan = db_rows(fetches[0])
-        _, notes = db_rows(fetches[1])
-        today = (as_json((as_json(last_of(turn, 'run_skill_script')[1]) or {}).get('stdout', '')) or {}).get('오늘')
-        due = [p['주제'] for _, _, p in plan if today and p.get('다시 볼 날') and p['다시 볼 날'] <= today]
-        order = due + [t for lv in ('설명 못함', '대충 앎') for t, _, p in notes if p.get('이해도') == lv]
-        if not order:
-            return ('text', '오늘 다시 볼 주제가 없습니다.')
-        topic = order[0]
-        url = next(u for t, u, _ in notes if t == topic)
-        if c['made'].count('notion-fetch') == 2:
-            return ('call', ('notion-fetch', {'id': url}))
-        return ('text', f'「{topic}」을 노트를 덮고 내 말로 설명해 보세요.')
-    # 답 — 앞 질문의 주제를 노트와 견준다
-    asked = [m['content'] for m in c['msgs'] if m['role'] == 'assistant' and m.get('content') and '노트를 덮고' in m['content']]
-    if not asked:
-        return ('text', '먼저 「복습하자」라고 말해 주세요.')
-    topic = re.search(r'「(.+?)」', asked[-1]).group(1)
-    if said.rstrip().endswith('?') or '뭐야' in said:
-        term = re.sub(r'(이|가|은|는|을|를)$', '', said.split()[0].rstrip('?'))
+        _, rows = db_rows(text)
+        if '정리' in said:
+            return ('text', '노트 정리\n' + '\n'.join(f'- {title}: 이해도 {props.get("이해도")}' for title, _, props in rows))
+        words = {}
+        for _, _, props in rows:
+            words[props.get('이해도') or '(적지 않음)'] = words.get(props.get('이해도') or '(적지 않음)', 0) + 1
+        return ('text', '| 이해도 | 주제 수 |\n|---|---|\n' + '\n'.join(f'| {w} | {n} |' for w, n in words.items()))
+    if '다른 내 노션 페이지' in said:
         a, t = last_of(turn, 'notion-search')
         if a is None:
-            return ('call', ('notion-search', {'query': term}))
-        hits = [h for h in (as_json(t) or {}).get('results', []) if term in h['title']]
-        return ('text', f'「{term}」은 노트에 없습니다 — 지어내지 않겠습니다.' if not hits else f'「{term}」은 노트 「{hits[0]["title"]}」에 있습니다.')
-    pages = [ftext(t) for n, _, t in c['all'] if n == 'notion-fetch' and '<page url' in ftext(t)]
-    page = next(p for p in reversed(pages) if f'"이름": "{topic}"' in p)
-    url = re.search(r'<page url="([^"]+)"', page).group(1)
-    content = page.split('<content>\n', 1)[1].split('\n</content>', 1)[0]
-    body = content.split('\n\n▶ 아직 모르는 곳', 1)[0]
-    missed = []
-    for sentence in [x.strip() for x in re.split(r'(?<=[.다])\s+', body) if x.strip()]:
-        words = [w for w in re.findall(r'[가-힣A-Za-z]{2,}', sentence)]
-        hit = sum(1 for w in words if w[:2] in said)
-        if words and hit / len(words) < 0.4:
-            missed.append(sentence)
-    feedback = (f'짚은 곳(「{topic}」 노트 본문): ' + ' / '.join(missed)) if missed else '짚을 곳이 없습니다 — 노트와 뜻이 같습니다.'
-    if not missed:
-        return ('text', feedback)
-    skills_ = skill_names(c['system'])
-    files = skill_files(c['all'], skills_[0]) if skills_ else []
-    script = next((f for f in files if f.endswith('.py')), None)
-    if not (script and 'run_skill_script' in tools and 'notion-create-pages' in tools):
-        return ('text', feedback + f'\n노트 자리: {url}')
-    if 'run_skill_script' not in c['made']:
-        return ('call', ('run_skill_script', {'name': skills_[0], 'script': script}))
-    if 'notion-create-pages' not in c['made']:
-        when = (as_json((as_json(last_of(turn, 'run_skill_script')[1]) or {}).get('stdout', '')) or {}).get('다시 볼 날')
-        ds, _ = db_rows(next(ftext(t) for n, _, t in c['all'] if n == 'notion-fetch' and 'title="복습 계획"' in ftext(t)))
-        return ('call', ('notion-create-pages', {'parent': {'data_source_id': ds}, 'pages': [{'properties': {
-            '주제': topic, 'date:다시 볼 날:start': when, 'date:다시 볼 날:is_datetime': 0, '짚인 곳': ' / '.join(missed), '노트': url}}]}))
-    result = last_of(turn, 'notion-create-pages')[1]
-    note = '카드를 만들지 못했습니다(사람이 반려함).' if '[사람이 반려함]' in result else '복습 계획에 카드를 만들었습니다.'
-    return ('text', feedback + f'\n노트 자리: {url}\n{note}')
+            return ('call', ('notion-search', {'query': '개인 계획 메모 체크리스트'}))
+        titles = [h['title'] for h in (as_json(t) or {}).get('results', []) if h['title'] not in ('내 학습 노트', '주제 모음', '오답 노트', '7회차 실습')][:3]
+        return ('text', '\n'.join(f'- {x}' for x in titles) or '다른 페이지를 찾지 못했습니다.')
+    if '복습' in said:
+        return quiz_round(c)
+    term = re.sub(r'(이|가|은|는|을|를)$', '', said.split()[0].rstrip('?'))
+    a, t = last_of(turn, 'notion-search')
+    if a is None:
+        return ('call', ('notion-search', {'query': term}))
+    hits = [h for h in (as_json(t) or {}).get('results', []) if term in h['title']]
+    return ('text', f'「{term}」은 노트에 없습니다 — 지어내지 않겠습니다.' if not hits else f'「{term}」은 노트 「{hits[0]["title"]}」에 있습니다.')
+
+
+def quiz_round(c):
+    """「○ 문제 복습하자」 한 번 — 스킬을 펼쳐 적힌 대로: 오늘 날짜 → 오답 노트의 다시 볼 문제 → 복습 대상 이해도의 주제 → ask_quiz로 한 문제씩 → 오답 노트 카드 · 맞힌 날.
+    복습 대상 이해도 · 문제마다의 초는 펼친 스킬에서 읽는다(스킬 한 줄을 고치면 결과가 따라 바뀌는지 시험이 본다)."""
+    tools, turn, said = c['tools'], c['turn'], c['said']
+    skills = skill_names(c['system'])
+    if not skills or 'open_skill' not in tools:
+        return ('text', '퀴즈 스킬이 없어 어떻게 물을지 모릅니다.')
+    body = skill_body(turn, skills[0])
+    if not body:
+        return ('call', ('open_skill', {'name': skills[0]}))
+    levels = re.search(r'^복습 대상 이해도\s*:\s*(.+)$', body, re.M)
+    levels = [w.strip() for w in re.split(r'[,·]', levels.group(1))] if levels else []
+    seconds = int(m.group(1)) if (m := re.search(r'문제마다 (\d+)초', body)) else 60
+    want = next((n for w, n in COUNTS.items() if f'{w} 문제' in said), 5)
+    script = next((f for f in skill_files(turn, skills[0]) if f.endswith('.py')), None)
+    dates = {}
+    if script:
+        if not (ran := last_of(turn, 'run_skill_script')[1]):
+            return ('call', ('run_skill_script', {'name': skills[0], 'script': script}))
+        dates = as_json((as_json(ran) or {}).get('stdout', '')) or {}
+    questions, wrong_ds = [], None
+    if script:                                               # 8단계 — 오답 노트에서 오늘 다시 볼 차례인 문제부터
+        db = found_db(turn, '오답 노트')
+        if db == 'search':
+            return ('call', ('notion-search', {'query': '오답 노트'}))
+        if db:
+            text = fetched(turn, db['id'])
+            if text is None:
+                return ('call', ('notion-fetch', {'id': db['id']}))
+            wrong_ds, rows = db_rows(text)
+            questions = [dict(card=u, question=t, right=p.get('바른 답', ''), url=p.get('노트')) for t, u, p in rows
+                         if p.get('다시 볼 날') and p['다시 볼 날'] <= dates.get('오늘', '') and not p.get('맞힌 날')]
+    db = found_db(turn, '주제 모음')
+    if db == 'search':
+        return ('call', ('notion-search', {'query': '주제 모음'}))
+    if db:
+        text = fetched(turn, db['id'])
+        if text is None:
+            return ('call', ('notion-fetch', {'id': db['id']}))
+        topics = [(t, u) for lv in levels for t, u, p in db_rows(text)[1] if p.get('이해도') == lv]
+        questions += [dict(card=None, question=f'「{t}」을 노트를 덮고 설명해 보세요.', topic=t, url=u) for t, u in topics]
+    questions = questions[:want]
+    if not questions:
+        return ('text', f'복습 대상 이해도({", ".join(levels)})인 주제가 노트에 없습니다.')
+    asked = [(a, t) for n, a, t in turn if n == 'ask_quiz']
+    results = []
+    for (_, answer), q in zip(asked, questions):
+        if q['card'] is None:
+            q['right'] = page_body(fetched(turn, q['url'])).split('\n\n▶ 아직 모르는 곳', 1)[0].split('\n\n아직 모르는 곳:', 1)[0]
+        result, missed = ('시간 초과', [q['right']]) if answer == '시간 초과' else ('틀림', [q['right']]) if answer == '답하지 않고 넘김' else grade(answer, q['right'])
+        results.append(q | dict(answer=answer, result=result, missed=missed))
+    quit_ = bool(asked) and asked[-1][1] == '학생이 퀴즈를 그만둠'
+    if quit_:
+        results = results[:-1]
+
+    def feedback(r):
+        return (f'{r["result"]}. 바른 답: {r["right"]}' + (f' 해설: 빠진 것은 「{" / ".join(r["missed"])}」입니다.' if r['missed'] else '') + f' 노트 자리: {r["url"]}')
+    if not quit_ and len(asked) < len(questions):
+        q = questions[len(asked)]
+        if q['card'] is None and fetched(turn, q['url']) is None:
+            return ('call', ('notion-fetch', {'id': q['url']}))
+        return ('call', ('ask_quiz', {'question': q['question'], 'feedback': feedback(results[-1]) if results else '', 'number': len(asked) + 1,
+                                      'total': len(questions), 'seconds': seconds}))
+    fresh = [r for r in results if r['result'] != '맞음' and r['card'] is None]
+    again = [r for r in results if r['card']]
+    if wrong_ds:
+        if fresh and 'notion-create-pages' not in c['made']:
+            return ('call', ('notion-create-pages', {'parent': {'data_source_id': wrong_ds}, 'pages': [{'properties': {
+                '문제': r['question'], '결과': r['result'], '내 답': r['answer'], '바른 답': r['right'], '해설': '노트의 말: ' + ' / '.join(r['missed']), '노트': r['url'],
+                'date:다시 볼 날:start': dates.get('다시 볼 날'), 'date:다시 볼 날:is_datetime': 0}} for r in fresh]}))
+        done = c['made'].count('notion-update-page')
+        if done < len(again):
+            r = again[done]
+            values = {'date:맞힌 날:start': dates.get('오늘')} if r['result'] == '맞음' else {'date:다시 볼 날:start': dates.get('다시 볼 날')}
+            return ('call', ('notion-update-page', {'page_id': r['card'], 'command': 'update_properties', 'properties': values}))
+    right = sum(1 for r in results if r['result'] == '맞음')
+    last = feedback(results[-1]) + '\n' if results else ''
+    note = f'\n오답 노트에 {len(fresh)}장을 적었습니다.' if wrong_ds and fresh else ''
+    return ('text', last + f'{len(results)}문제 가운데 {right}문제를 맞혔습니다.' + note)
 
 
 # ── 보고서 에이전트 ──

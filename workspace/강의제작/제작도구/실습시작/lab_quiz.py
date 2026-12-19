@@ -1,0 +1,83 @@
+"""퀴즈 시계 — 에이전트가 문제를 하나 내고, 정한 시간 안에 학생의 답을 기다리는 도구(미리 만들어 둔 것, 고치지 않는다). 랩에서는 app/utils/quiz_clock.py.
+파이썬 3.13 이상 표준 라이브러리만 쓴다. run.py가 lab_agent.main(extensions=[…, quiz_clock])로 넘긴다.
+
+도구 ask_quiz — 앞 문제의 채점 · 해설(feedback)을 먼저 보이고, 문제를 보인 뒤 학생이 친 한 줄을 돌려준다. 에이전트는 이 도구를 부르고 답이 올 때까지 멈춰 있다.
+    - 정한 초(기본 60초)가 지나면 「시간 초과」를 돌려준다. 그 뒤에 친 줄은 답으로 받지 않는다 — Enter를 누르면 다음으로 간다.
+    - 아무것도 치지 않고 Enter만 누르면 「답하지 않고 넘김」을 돌려준다.
+    - 입력이 끝났거나(Ctrl+Z) Ctrl+C를 누르면 「학생이 퀴즈를 그만둠」을 돌려준다.
+키 없이 다시 보일 때는 녹화 때 학생이 친 답을 그대로 쓴다(run.py가 personal.RECORDED에 ask_quiz를 넣는다 — app/utils/lab_agent.py 맨 위 「키가 없을 때」).
+시험에서는 답을 파이프로 준다: python run.py chat "세 문제 복습하자" < 답.txt (대화의 할 말은 명령 뒤에 적고, 문제의 답만 한 줄씩 파일에 둔다)
+"""
+import threading
+import time
+
+from app.utils import lab_agent as A
+
+ORIGIN = '퀴즈 시계'
+SECONDS = 60                 # 문제 하나를 기다리는 기본 시간
+SHORTEST, LONGEST = 5, 600   # 에이전트가 넣을 수 있는 시간의 범위
+TIMEOUT = '시간 초과'
+SKIPPED = '답하지 않고 넘김'
+QUIT = '학생이 퀴즈를 그만둠'
+
+
+def _read_line(box):
+    """학생이 친 한 줄을 상자에 담는다 — 다른 스레드에서 돈다(시간이 지나도 이 줄이 끝날 때까지 입력 칸을 붙들고 있다)."""
+    try:
+        box['line'] = input('  답 > ')
+    except EOFError:
+        box['line'] = None
+    except Exception as exc:                     # 입력 칸을 읽을 수 없으면(터미널이 닫힘) 그 까닭을 도구 오류로 알린다
+        box['error'] = exc
+    box['at'] = time.monotonic()
+
+
+def ask_quiz(question: str, feedback: str = '', number: int = 0, total: int = 0, seconds: int = SECONDS) -> str:
+    """퀴즈 문제 하나를 학생에게 보이고 답을 기다린다. 학생이 친 답 글을 돌려주고, 정한 초 안에 답하지 않으면 '시간 초과'를 돌려준다. 문제마다 이 도구를 한 번씩 부른다.
+
+    Args:
+        question: 낼 문제 하나. 정답이나 힌트를 함께 적지 않는다.
+        feedback: 바로 앞 문제의 채점 · 바른 답 · 해설. 문제보다 먼저 학생에게 보인다. 첫 문제면 비운다.
+        number: 몇 번째 문제인지(1부터). 모르면 0.
+        total: 이번에 낼 문제 수. 모르면 0.
+        seconds: 기다리는 초.
+    """
+    question = question.strip()
+    if not question:
+        raise ValueError('문제(question)가 비어 있습니다')
+    if not SHORTEST <= seconds <= LONGEST:
+        raise ValueError(f'seconds는 {SHORTEST}~{LONGEST} 사이의 초입니다(넣은 값 {seconds})')
+    if feedback.strip():
+        A.say('')
+        for line in feedback.strip().splitlines():
+            A.say('  │ ' + line)
+    count = f'문제 {number}/{total}' if number > 0 and total > 0 else f'문제 {number}' if number > 0 else '문제'
+    A.say('')
+    A.say(f'  [{count} · {seconds}초] {question}')
+    box, started = {}, time.monotonic()
+    reader = threading.Thread(target=_read_line, args=(box,), daemon=True)
+    reader.start()
+    try:
+        reader.join(seconds)
+        if reader.is_alive():
+            A.say('')
+            A.say(f'  {TIMEOUT} — {seconds}초가 지났습니다. Enter를 누르면 다음으로 갑니다.')
+            reader.join()                        # 늦게 친 줄은 답으로 받지 않는다 — 다음 문제의 입력 칸과 섞이지 않게 그 줄이 끝나기를 기다린다
+            return TIMEOUT
+    except KeyboardInterrupt:
+        A.say('')
+        A.say(f'  {QUIT} — Enter를 누르면 퀴즈를 끝냅니다.')
+        reader.join()
+        return QUIT
+    if 'error' in box:
+        raise box['error']
+    if box['line'] is None:
+        return QUIT
+    if box['at'] - started > seconds:            # 시간이 막 지난 뒤에 들어온 줄
+        return TIMEOUT
+    return box['line'].strip() or SKIPPED
+
+
+def tools():
+    """에이전트에게 주는 도구 — 퀴즈 문제를 내고 시간을 재는 것 하나."""
+    return [(ask_quiz, A.describe(ask_quiz), ORIGIN)]

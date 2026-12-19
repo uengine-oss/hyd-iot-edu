@@ -5,8 +5,9 @@
     python build_session7_projects.py <quiz|report> --apply [--google-env …]      (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
 
 - quiz — 실습 1 「내 학습노트로 나를 시험하는 퀴즈 에이전트 만들기」(quiz-agent-lab). 받는 것: 배관(에이전트 루프 · 스킬 · MCP 잇기 · 로그인 ·
-  연결 점검 · 노션 준비), 빈 퀴즈 에이전트 자리 app/features/quiz_agent/(지시 빈칸 · 설정에 노션 서버 한 줄과 빈 허용 목록), 노션 준비 파일(학습 노트를 찾고 복습 계획을 만든다).
-  학생 몫: 허용 목록(일에 쓰는 묶음 — 지우기는 뺀다) · 지시 · 퀴즈 스킬 · 다시 볼 날 프로그램(스킬 폴더). 노트는 학생 노션에 있다.
+  연결 점검 · 노션 준비 · 1분 퀴즈 시계), 빈 퀴즈 에이전트 자리 app/features/quiz_agent/(지시 빈칸 · 설정에 노션 서버 한 줄과 빈 허용 목록), 노션 준비 파일
+  (오답 노트를 만들고, 내 학습 노트가 없을 때만 앞 회차 주제 여섯 장을 채운 노트를 만든다).
+  학생 몫: 허용 목록(일에 쓰는 묶음 — 지우기는 뺀다) · 지시 · 복습할 이해도 고르기 · 퀴즈 스킬 · 다시 볼 날 프로그램(스킬 폴더). 노트는 학생이 1회차부터 적어 온 것이다.
 - report — 실습 2 「구글 시트와 노션을 읽어 구글 독스에 보고서를 쓰는 에이전트 만들기」와 실습 3 「지메일을 더 이어 팀장에게 보낼 메일 초안까지 만들기」
   (report-agent-lab — 같은 랩의 다음 단계). 받는 것: 같은 배관(스킬 프로그램에 앞 도구 결과를 넘기는 input_from을 켠 판), 보고서 에이전트 자리
   app/features/report_agent/(하는 일만 적은 짧은 지시 · 노션과 구글 서버 셋의 빈 허용 목록), 구글 로그인 설정(빈 범위), 연락처(팀장 — example.com),
@@ -63,6 +64,7 @@ NET_RULE = ('- 노션 · 구글에 닿는 명령(`python run.py check` · `login
 PIPES = {'app/utils/lab_agent.py': 'lab_agent.py', 'app/ui/agent_page.py': 'lab_agent_page.py', 'app/ui/theme.py': 'lab_theme.py',
          'app/utils/skills.py': 'lab_skills.py', 'app/utils/mcp_client.py': 'lab_mcp.py', 'app/utils/oauth.py': 'lab_oauth.py',
          'app/utils/personal.py': 'lab_personal.py'}
+LAB_PIPES = {'quiz': {'app/utils/quiz_clock.py': 'lab_quiz.py'}, 'report': {}}      # 그 랩에만 드는 배관
 
 
 def write(path, text):
@@ -81,7 +83,7 @@ def run_source(name, source):
 
 def common(folder, key):
     lab = LABS[key]
-    for place, source in PIPES.items():
+    for place, source in (PIPES | LAB_PIPES[key]).items():
         write(folder / place, (HERE / source).read_text(encoding='utf-8'))
     write(folder / 'run.py', run_source(lab['name'], lab['source']))
     write(folder / '.env.example', B5.env_example())
@@ -148,7 +150,7 @@ def report_reference(stage='p3', course='통합반'):
 
 LABS = {
     'quiz': dict(name='quiz-agent-lab', id='integrated-07-quiz-agent', source='session7_quiz', build=build_quiz, reference=quiz_reference,
-                 title='내 학습노트로 나를 시험하는 퀴즈 에이전트 만들기',
+                 title='내 학습 노트로 나를 시험하는 퀴즈 에이전트 만들기',
                  rules=NET_RULE.format(more=''),
                  commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'tools', 'chat'}),
     'report': dict(name='report-agent-lab', id='integrated-07-report-agent', source='session7_report', build=build_report, reference=report_reference,

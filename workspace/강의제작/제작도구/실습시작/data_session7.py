@@ -3,8 +3,9 @@
 
 학생의 자료는 학생 계정(노션 · 구글)에 있다. 그래서 랩 폴더의 data/에는 학생이 내 계정으로 올릴 표 · 받은 양식과, 노션 준비 명령(python run.py setup)이
 학생 노션에 만들 것의 정의(data/notion_setup.json)만 있다. 노션 준비 명령은 노션 로그인 뒤 학생 노션 맨 위에 「7회차 실습」 페이지 하나를 만들고, 그 안에
-「복습 계획」 데이터베이스(퀴즈 랩) · 업무 메모 세 주(보고서 랩)를 만든다 — 강사 노션의 공개 템플릿에 기대지 않는다(2026-12-11 실측: 부모 없이 페이지 · 그 안에
-데이터베이스(SQL DDL) · 페이지 만들기가 학생 로그인 하나로 됨). 「내 학습 노트」 · 「주제 모음」은 학생이 1회차에 만든 것이라 만들지 않고 찾기만 한다.
+「오답 노트」 데이터베이스(퀴즈 랩) · 업무 메모 세 주(보고서 랩)를 만든다 — 강사 노션의 공개 템플릿에 기대지 않는다(2026-12-11 실측: 부모 없이 페이지 · 그 안에
+데이터베이스(SQL DDL) · 페이지 만들기가 학생 로그인 하나로 됨). 퀴즈는 학생이 1회차부터 적어 온 「내 학습 노트」(주제 모음 데이터베이스)로 풀고, 그 노트가 없는
+학생에게만 준비 명령이 같은 꼴의 노트를 앞 회차 주제 여섯 장(SPARE_CARDS)으로 채워 만들어 준다. 있으면 한 글자도 손대지 않는다.
 
 - 실적 표(WEEKS): 날마다의 생산량 · 점검 건수 — 이번 주 · 하루 숫자가 빈 주 · 메모가 짧은 주. 학생이 python run.py upload로 내 드라이브에 시트로 올린다
   (drive.file — 이 앱이 만든 파일만 읽힌다). 이름은 경로가 영문이어야 해서(랩 구조 검사) 파일은 영문, 시트 제목은 한국어로 올린다(UPLOAD_TITLES).
@@ -141,10 +142,11 @@ PRACTICE_PAGES = json.dumps([{'properties': {'title': PRACTICE_TITLE},
 # _로 시작하는 이름은 사람이 읽는 메모라 도구에 넘기지 않는다(app/utils/mcp_client.py 「@<파일>」). 내 노션 · 내 계정에 따라 달라지는 값은 「…」 자리를 내가 채운다.
 KEYLESS_CARD = 'data/keyless/card.json'
 KEYLESS_CARD_JSON = json.dumps({
-    '_': '키 없이 복습 계획에 카드 하나를 넣을 값 — python run.py call notion notion-create-pages @data/keyless/card.json. '
-         'database_id에는 python run.py call notion notion-search "query=복습 계획"이 보여 준 「복습 계획」 줄의 id를, 다시 볼 날에는 내 날짜 프로그램이 알려 준 날을 넣는다',
-    'parent': {'database_id': '「복습 계획」 줄의 id를 붙여 넣는다'},
-    'pages': [{'properties': {'주제': '짚인 주제', 'date:다시 볼 날:start': 'YYYY-MM-DD'}}]}, ensure_ascii=False, indent=2) + '\n'
+    '_': '키 없이 오답 노트에 카드 하나를 넣을 값 — python run.py call notion notion-create-pages @data/keyless/card.json. '
+         'database_id에는 python run.py call notion notion-search "query=오답 노트"가 보여 준 「오답 노트」 줄의 id를, 다시 볼 날에는 내 날짜 프로그램이 알려 준 날을 넣는다',
+    'parent': {'database_id': '「오답 노트」 줄의 id를 붙여 넣는다'},
+    'pages': [{'properties': {'문제': '내가 틀린 문제', '결과': '틀림', '내 답': '내가 한 답', '바른 답': '노트에 적힌 답', '해설': '노트를 근거로 한 풀이',
+                              'date:다시 볼 날:start': 'YYYY-MM-DD'}}]}, ensure_ascii=False, indent=2) + '\n'
 KEYLESS_REPORT = 'data/keyless/report.md'
 KEYLESS_REPORT_MD = ('''# 주간 보고 — 12/7~12/11 (연습)
 
@@ -167,27 +169,39 @@ KEYLESS_DRAFT_JSON = json.dumps({
 
 
 # ───────────── 노션 쪽 글 — 학습 노트는 학생이 1회차에 만든 것(가짜 노션 시험이 쓴다), 복습 계획 · 업무 메모는 노션 준비 명령이 만든다 ─────────────
-# 「내 학습 노트」(1회차에 만든 꼴) — 주제 모음 데이터베이스: 이름 · 분야 · 이해도. 1회차 카드 셋은 「설명 가능」, 실습 1의 2단계에서 학생이 둘을 더한다
-# (아래 둘은 강사 판 — 학생은 자기 말로 적는다).
+# 「내 학습 노트」(1회차에 만든 꼴 — 1회차 실습 02) — 주제 모음 데이터베이스: 이름 · 분야 · 이해도(선택). 이해도 말은 1회차가 알려 준 셋이지만 학생마다 바꿔
+# 적었을 수 있다(사용자 2026-12-19 「이해도는 사람마다 표기가 다를거임」) — 그래서 랩은 말을 정해 두지 않고, 에이전트가 먼저 읽은 말 가운데 학생이 고른다.
+NOTES_PAGE = '내 학습 노트'
 NOTES_DB = '주제 모음'
 NOTES_PROPS = {'이름': 'title', '분야': 'select', '이해도': 'select'}
 UNDERSTANDING = ('설명 못함', '대충 앎', '설명 가능')
-FIRST_CARDS = [
-    ('노션 익히기', '도구', '설명 가능', '노션은 블록을 쌓아 페이지를 만든다. 페이지 안에 하위 페이지를 두고, 데이터베이스는 같은 꼴의 페이지를 모아 표 · 갤러리로 본다.', ''),
-    ('지식 자산화', '학습 방법', '설명 가능', '읽은 것을 그대로 두지 않고 내 말로 다시 적어야 내 것이 된다. 적어 둔 것은 나중에 찾아 쓸 수 있는 자산이 된다.', ''),
-    ('이상 감지', 'AI 실습', '설명 가능', '평소 값의 범위를 먼저 알아야 벗어난 값을 이상으로 본다. 값 하나보다 흐름을 본다.', ''),
-]
-NEW_CARDS = [
+# 앞 회차 주제 여섯 장(1~6회차에 하나씩) — 노트가 없는 학생에게 준비 명령이 만들어 주는 노트의 내용이자 강사 노트의 본보기. 내용은 그 회차 확정 이론 대본의 말이다.
+SPARE_CARDS = [
+    ('지식 자산화', '학습 방법', '설명 가능',
+     '읽은 것을 그대로 두지 않고 내 말로 다시 적어야 내 것이 된다. 적어 둔 것은 나중에 찾아 쓸 수 있는 자산이 된다.', ''),
+    ('스키마', 'AI 실습', '대충 앎',
+     '온톨로지를 바탕으로 데이터를 어떻게 기록할지까지 정리해 둔 기준이다. 어떤 클래스가 있고, 클래스끼리 어떤 관계로 이어지는지, 속성은 무엇인지를 적는다. '
+     '실제 기록(인스턴스 데이터)은 이 기준에 맞춰 적는다.', '관계의 방향은 어떻게 정하는지'),
+    ('결정표', 'AI 실습', '대충 앎',
+     '어떤 조건에 어떤 답을 내릴지 짝지어 적는 표다. 왼쪽 칸이 조건, 오른쪽 칸이 답이고, 한 줄이 규칙 하나다. 매뉴얼에서 읽어 옮겨 적고, DMN 엔진이 이 표를 읽고 판정한다.',
+     '규칙이 여러 줄 맞으면 답을 어떻게 내는지'),
+    ('문서 인제스천', 'AI 실습', '설명 못함',
+     '매뉴얼처럼 글로 된 문서에서 지식을 뽑아 스키마에 맞게 지식 그래프에 넣는 일이다. 긴 문서는 청크로 나눠 LLM에 건넨다. 뽑은 지식은 어느 청크에서 왔는지 함께 남긴다.',
+     '청크는 얼마나 크게 자르는지'),
     ('에이전트 루프', 'AI 실습', '대충 앎',
-     '모델이 다음에 할 일을 정하면 실행 코드가 그 도구를 돌리고, 돌려준 결과를 다시 모델에게 보낸다. 모델이 도구 없이 답하면 끝난다.',
-     '걸음 한도에 닿으면 마지막에 돌린 도구의 결과는 어떻게 되는지'),
+     'LLM이 부를 도구와 넣을 값을 정하면, 실행하는 부분이 그 도구를 돌리고 결과를 붙여 다시 LLM에게 건넨다. 도구를 부르고, 결과를 보고, 다음 할 일을 정하는 것을 일을 마칠 때까지 되풀이한다. '
+     'LLM은 앞 걸음을 기억하는 것이 아니라 붙여 준 글을 다시 읽는다.', '걸음 한도에 닿으면 어떻게 되는지'),
     ('스킬', 'AI 실습', '설명 못함',
-     '일하는 방법을 폴더 하나에 적어 둔 것. 평소에는 이름과 설명 한 줄만 보내고, 맡은 일이 맞을 때만 본문을 펼쳐 읽는다.',
-     '지시와 스킬은 무엇이 다른지'),
+     '에이전트가 어떤 일을 할 때 따를 방법과 자료를 폴더 하나에 묶어 둔 것이다. 이름과 설명 한 줄은 늘 보내고, 맡은 일이 맞을 때만 본문을 펼쳐 읽는다. '
+     '지시 밖에 따로 있어서 여러 에이전트가 같은 폴더를 쓴다.', '지시와 스킬은 무엇이 다른지'),
 ]
-# 「복습 계획」 데이터베이스 — 퀴즈 에이전트가 짚인 주제마다 카드를 더한다(실습 1의 7단계). 처음에는 비어 있다.
-REVIEW_DB = '복습 계획'
-REVIEW_PROPS = {'주제': 'title', '다시 볼 날': 'date', '짚인 곳': 'text', '노트': 'url'}
+# 시험이 쓰는 학생 노트 — 1회차 노트를 쓰고 이해도 말을 자기 말로 바꿔 적은 학생(가짜 노션 · 부탁 그대로 시험)
+STUDENT_WORDS = ('헷갈림', '어느 정도 앎', '다 앎')
+STUDENT_CARDS = [(name, field, STUDENT_WORDS[UNDERSTANDING.index(level)], body, unknown) for name, field, level, body, unknown in SPARE_CARDS]
+# 「오답 노트」 데이터베이스 — 퀴즈 에이전트가 틀렸거나 모호했거나 시간을 넘긴 문제마다 카드를 더한다(실습 1의 8단계). 처음에는 비어 있다.
+WRONG_DB = '오답 노트'
+WRONG_PROPS = {'문제': 'title', '결과': 'select', '내 답': 'text', '바른 답': 'text', '해설': 'text', '노트': 'url', '다시 볼 날': 'date', '맞힌 날': 'date'}
+WRONG_RESULTS = (('틀림', 'red'), ('모호함', 'yellow'), ('시간 초과', 'gray'))
 # 업무 메모 — 실습 2의 보고서 재료(노션). 주마다 한 페이지.
 MEMOS = {
     'this_week': ('이번 주 업무 메모', '12/7~12/11', [
@@ -221,7 +235,7 @@ QUIZ_INSTRUCTIONS_BLANK = '<!-- 퀴즈 에이전트가 매번 받는 지시를 �
 QUIZ_SETTINGS = json.dumps({
     '_': '퀴즈 에이전트 설정 — max_turns = 말 하나마다 LLM을 부르는 횟수의 한도, mcp_servers = 잇는 서버(꼴은 app/utils/mcp_client.py 맨 위 설명). '
          'enabled_tools(허용 목록)에 넣은 도구만 에이전트의 도구 목록에 든다',
-    'max_turns': 16,
+    'max_turns': 40,
     'mcp_servers': {'notion': {'url': NOTION_URL, 'auth': 'notion', 'enabled_tools': []}}}, ensure_ascii=False, indent=2) + '\n'
 # 보고서 에이전트 — 흐름은 지시를 쓰는 단계 없이 서버 잇기 · 먼저 맡기기 · 명세 · 스킬로 간다. 그래서 하는 일만 적은 짧은 지시를 미리 준다(판단 · 기준은 적지 않는다 —
 # 고쳐 준 말 · 명세 · 스킬이 학생 몫이다).
@@ -243,20 +257,38 @@ SCOPE = 'https://www.googleapis.com/auth/'
 SETUP_FILE = 'data/notion_setup.json'
 SETUP_PAGE = '7회차 실습'
 SETUP_NOTE = '7회차 실습에서 에이전트가 읽고 쓰는 것을 모아 둔 페이지입니다. 준비 명령(python run.py setup)이 만들었습니다.'
-REVIEW_DDL = 'CREATE TABLE (' + ', '.join(f'"{k}" {dict(title="TITLE", date="DATE", text="RICH_TEXT", url="URL")[v]}' for k, v in REVIEW_PROPS.items()) + ')'
+DDL_TYPES = {'title': 'TITLE', 'date': 'DATE', 'text': 'RICH_TEXT', 'url': 'URL'}
+
+
+def ddl(props, options):
+    """노션 데이터베이스 만들기 도구의 칸 글(SQL DDL) — 선택 칸은 options의 말과 색으로(SELECT('말':색, …) — 노션 도구 설명의 꼴)."""
+    cols = [f'"{k}" ' + (f"SELECT({', '.join(chr(39) + w + chr(39) + ':' + color for w, color in options[k])})" if v == 'select' else DDL_TYPES[v]) for k, v in props.items()]
+    return f'CREATE TABLE ({", ".join(cols)})'
+
+
+WRONG_DDL = ddl(WRONG_PROPS, {'결과': WRONG_RESULTS})
+NOTES_DDL = ddl(NOTES_PROPS, {'분야': [(w, 'blue') for w in dict.fromkeys(c[1] for c in SPARE_CARDS)],
+                              '이해도': list(zip(UNDERSTANDING, ('red', 'yellow', 'green')))})
+
+
+def note_body(body, unknown):
+    """학습 노트 카드 한 장의 본문 — 1회차 카드의 꼴(내 말로 적은 것, 끝에 「아직 모르는 곳」)."""
+    return body + (f'\n\n아직 모르는 곳: {unknown}' if unknown else '')
 
 
 def setup_json(key):
-    """quiz — 학습 노트를 찾고 복습 계획을 만든다. report — 업무 메모 세 주를 만든다(같은 맨 위 페이지 안)."""
+    """quiz — 오답 노트를 만들고, 「내 학습 노트」가 없을 때만 앞 회차 주제 여섯 장을 채운 노트를 만든다. report — 업무 메모 세 주를 만든다(같은 맨 위 페이지 안)."""
     make = {'페이지': SETUP_PAGE, '설명': SETUP_NOTE, '데이터베이스': [], '페이지들': []}
-    find = []
+    spare = []
     if key == 'quiz':
-        find = ['내 학습 노트', NOTES_DB]
-        make['데이터베이스'] = [{'제목': REVIEW_DB, '칸': REVIEW_DDL}]
+        make['데이터베이스'] = [{'제목': WRONG_DB, '칸': WRONG_DDL}]
+        spare = [{'페이지': NOTES_PAGE, '설명': '앞 회차에 배운 주제를 모은 노트입니다(준비 명령이 만든 연습용). 주제 모음에서 카드 하나가 주제 하나입니다.',
+                  '데이터베이스': {'제목': NOTES_DB, '칸': NOTES_DDL},
+                  '카드': [{'칸': {'이름': name, '분야': field, '이해도': level}, '본문': note_body(body, unknown)} for name, field, level, body, unknown in SPARE_CARDS]}]
     else:
         make['페이지들'] = [{'제목': MEMOS[k][0], '본문': memo_text(k)} for k in MEMOS]
-    return json.dumps({'_': '노션 준비 파일 — 찾을 것은 내가 앞 회차에 만든 것, 만들 것은 python run.py setup이 내 노션에 만드는 것(꼴은 app/utils/personal.py 맨 위 설명)',
-                       '찾을 것': find, '만들 것': make}, ensure_ascii=False, indent=2) + '\n'
+    return json.dumps({'_': '노션 준비 파일 — 만들 것은 python run.py setup이 내 노션에 만드는 것, 없으면 만들 것은 그 이름의 내 페이지가 없을 때만 만드는 것(꼴은 app/utils/personal.py 맨 위 설명)',
+                       '찾을 것': [], '만들 것': make, **({'없으면 만들 것': spare} if spare else {})}, ensure_ascii=False, indent=2) + '\n'
 
 
 

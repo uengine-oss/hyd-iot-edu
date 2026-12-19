@@ -10,7 +10,10 @@
         {"찾을 것": ["내가 이미 만든 페이지 · 데이터베이스 이름", …],
          "만들 것": {"페이지": "<내 노션 맨 위에 둘 페이지 이름>", "설명": "<그 페이지 첫 줄>",
                     "데이터베이스": [{"제목": "…", "칸": "CREATE TABLE (\"칸 이름\" TITLE, …)"}, …],      칸은 노션 데이터베이스 만들기 도구의 꼴(SQL DDL)
-                    "페이지들": [{"제목": "…", "본문": "…(노션 마크다운)"}, …]}}
+                    "페이지들": [{"제목": "…", "본문": "…(노션 마크다운)"}, …]},
+         "없으면 만들 것": [{"페이지": "<내가 앞 회차에 만든 페이지 이름>", "설명": "<그 페이지 첫 줄>",      (있으면) 그 이름의 페이지가 내 노션에 없을 때만
+                          "데이터베이스": {"제목": "…", "칸": "CREATE TABLE (…)"},                  그 페이지 · 그 안의 데이터베이스 하나 · 카드들을 만든다.
+                          "카드": [{"칸": {"칸 이름": "값", …}, "본문": "…"}, …]}, …]}                     있으면 한 글자도 손대지 않는다
 
 명령(사람이 자기 터미널에서 친다 — LLM을 부르지 않는다):
     python run.py check                연결 점검 — 파이썬 · LLM 키 · 로그인(서비스마다) · 구글 앱 신분증 · 노션 준비물이 있는지를 있다 · 없다로 띄운다.
@@ -21,7 +24,9 @@
                                        가져와 쓴다 — 노션 찾기는 방금 만든 페이지를 곧바로 찾지 못한다(색인이 늦게 붙는다, 2026-12-11 실측). 기억이 없거나 기억한 페이지가
                                        노션에 없으면(지웠거나 다른 워크스페이스) 그렇게 알리고 찾기 도구로 이름이 같은 페이지를 찾는다. 휴지통에 든 페이지도 가져오기에는
                                        나오니(<page … deleted>, 2026-12-11 실측) 그것은 없는 것으로 본다 — 휴지통의 페이지에 이어 만들면 만든 것이 모두 휴지통에 든다.
-                                       그 안의 것은 그 페이지를 가져와(fetch) 본다.
+                                       그 안의 것은 그 페이지를 가져와(fetch) 본다. 「없으면 만들 것」은 그 이름의 페이지를 찾기로 먼저 보고(만든 뒤에는 기억), 없을 때만
+                                       그 페이지를 맨 위에 만든다(만들다 멈췄으면 다시 쳤을 때 그다음부터). 이름이 다른 내 노트는 찾지 못하니, 그때는 만든 연습용과 내 것 가운데
+                                       쓸 것을 고른다.
     python run.py upload <파일> [제목]  내 파일을 드라이브 서버의 파일 만들기 도구(create_file)로 내 드라이브에 올린다 — .csv · .xlsx는 구글 시트로,
                                        .md · .txt는 구글 문서로 바뀐다. 이 앱으로 올린 파일이라 「이 앱이 만든 파일만」 범위(drive.file)로도 읽힌다.
                                        제목을 쓰지 않으면 파일 이름을 제목으로 쓴다. 에이전트 설정의 드라이브 서버(UPLOAD_SERVER)를 쓰고, 허용 목록은 거치지 않는다
@@ -143,6 +148,11 @@ def command_check(args):
                     hit = find_top(server, title, kinds=('page', 'database'))
                     _line(bool(hit), f'노션 「{title}」', '' if hit else '내가 앞 회차에 만든 것이라 이름이 같은지 봅니다. 방금 만들었으면 노션 찾기에 '
                                                                          '걸리기까지 몇 분 걸리니 잠시 뒤 다시 칩니다')
+                for item in spec['없으면 만들 것']:
+                    hit = top_page(server, item['페이지'], remember=False)
+                    _line(bool(hit) and not half_made(item['페이지'], hit), f'노션 「{item["페이지"]}」',
+                          '' if hit and not half_made(item['페이지'], hit) else '만들다 멈췄습니다 — python run.py setup을 다시 칩니다' if hit
+                          else 'python run.py setup이 연습용으로 만들어 줍니다')
                 make = spec['만들 것']
                 parent = top_page(server, make['페이지'], remember=False)
                 _line(bool(parent), f'노션 「{make["페이지"]}」 페이지', '' if parent else 'python run.py setup으로 만듭니다')
@@ -169,10 +179,16 @@ def setup_spec():
     for key, need in (('데이터베이스', ('제목', '칸')), ('페이지들', ('제목', '본문'))):
         items = make.get(key, []) if isinstance(make, dict) else None
         ok = ok and isinstance(items, list) and all(isinstance(x, dict) and all(isinstance(x.get(k), str) and x[k].strip() for k in need) for x in items)
+    spare = value.get('없으면 만들 것', [])
+    ok = ok and isinstance(spare, list) and all(
+        isinstance(x, dict) and isinstance(x.get('페이지'), str) and x['페이지'].strip() and isinstance(x.get('데이터베이스'), dict)
+        and all(isinstance(x['데이터베이스'].get(k), str) and x['데이터베이스'][k].strip() for k in ('제목', '칸'))
+        and isinstance(x.get('카드', []), list) and all(isinstance(c, dict) and isinstance(c.get('칸'), dict) and c['칸'] for c in x.get('카드', [])) for x in spare)
     if not ok:
-        raise A.Stop(f'{SETUP} — 꼴이 맞지 않습니다: {{"찾을 것": [이름, …], "만들 것": {{"페이지": 이름, "데이터베이스": [{{"제목", "칸"}}], "페이지들": [{{"제목", "본문"}}]}}}} '
+        raise A.Stop(f'{SETUP} — 꼴이 맞지 않습니다: {{"찾을 것": [이름, …], "만들 것": {{"페이지": 이름, "데이터베이스": [{{"제목", "칸"}}], "페이지들": [{{"제목", "본문"}}]}}, '
+                     '"없으면 만들 것": [{"페이지": 이름, "데이터베이스": {"제목", "칸"}, "카드": [{"칸", "본문"}]}]} '
                      '(꼴은 app/utils/personal.py 맨 위 설명).')
-    return {'찾을 것': value.get('찾을 것', []), '만들 것': make}
+    return {'찾을 것': value.get('찾을 것', []), '만들 것': make, '없으면 만들 것': spare}
 
 
 def wanted_children(make):
@@ -209,7 +225,7 @@ def _memory():
 
 
 def _remember(title, page):
-    value = _memory() | {title: {'id': page['id'], 'url': page.get('url')}}
+    value = _memory() | {title: {k: page[k] for k in ('id', 'url', '만드는 중') if page.get(k)}}
     MEMORY.parent.mkdir(parents=True, exist_ok=True)
     MEMORY.write_text(json.dumps(value, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
 
@@ -269,7 +285,7 @@ def command_setup(args):
     try:
         server.connect()
     except M.McpError as exc:
-        raise A.Stop(f'노션 서버에 잇지 못했습니다 — {exc}')
+        raise A.Stop(f'노션 서버에 연결하지 못했습니다 — {exc}')
     try:
         A.say(f'노션 준비 — 내 노션 맨 위의 「{make["페이지"]}」 페이지와 그 안의 것을 봅니다({SETUP}).')
         parent = top_page(server, make['페이지'])
@@ -293,10 +309,51 @@ def command_setup(args):
                 _call(server, 'notion-create-pages', {'parent': {'page_id': parent['id']},
                                                        'pages': [{'properties': {'title': item['제목']}, 'content': item['본문']}]})
             A.say(f'  만듦    「{item["제목"]}」 {"데이터베이스" if kind == "database" else "페이지"} — 「{make["페이지"]}」 안')
+        for item in spec['없으면 만들 것']:
+            make_if_missing(server, item)
         A.say(f'노션 준비를 마쳤습니다 — 노션 왼쪽 「개인 페이지」의 「{make["페이지"]}」{A.josa(make["페이지"], "을를")} 엽니다' + (f': {parent["url"]}' if parent.get('url') else '.'))
     finally:
         server.close()
     return 0
+
+
+DATA_SOURCE = re.compile(r'collection://([0-9a-fA-F-]{32,36})')      # 데이터베이스를 만든 답에 든 그 데이터 소스의 주소(2026-12-11 실측)
+
+
+def half_made(title, page):
+    """준비 명령이 그 페이지를 만들다 멈춘 자리 — {'할 일': 'database' | 'cards', 'source': …}. 다 만들었거나 내가 만든 페이지면 {}."""
+    kept = _memory().get(title) or {}
+    return kept.get('만드는 중') or {} if page and kept.get('id') == page['id'] else {}
+
+
+def make_if_missing(server, item):
+    """그 이름의 페이지가 내 노션에 없을 때만 페이지 하나 · 그 안의 데이터베이스 하나 · 카드들을 만든다(머리 설명 setup 「없으면 만들 것」). 있으면 손대지 않는다.
+    만들다 멈추면 어디까지 했는지를 기억해 두고, 다시 치면 그다음부터 만든다(빈 페이지를 「이미 있습니다」로 지나치지 않게)."""
+    title, db, cards = item['페이지'], item['데이터베이스'], item.get('카드', [])
+    page = top_page(server, title)
+    left = half_made(title, page)
+    if page and not left:
+        A.say(f'  그대로  「{title}」 — 이미 있습니다(내 노트라 한 글자도 바꾸지 않습니다)')
+        return
+    if not page:
+        made = _call(server, 'notion-create-pages', {'pages': [{'properties': {'title': title}, 'content': item.get('설명', '')}]})
+        page = (made.get('pages') or [{}])[0] if isinstance(made, dict) else {}
+        if not page.get('id'):
+            raise A.Stop(f'노션이 「{title}」 페이지를 만들었다는 답에 id가 없습니다 — 노션에서 그 페이지가 생겼는지 보고 python run.py setup을 다시 칩니다.')
+        left = {'할 일': 'database'}
+        _remember(title, page | {'만드는 중': left})
+    if left['할 일'] == 'database':
+        answer = _call(server, 'notion-create-database', {'parent': {'page_id': page['id']}, 'title': db['제목'], 'schema': db['칸']})
+        source = DATA_SOURCE.search(answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False))
+        if not source:
+            raise A.Stop(f'노션이 「{db["제목"]}」 데이터베이스를 만들었다는 답에서 카드 넣을 자리를 찾지 못했습니다 — 노션에서 「{title}」 페이지를 지우고 python run.py setup을 다시 칩니다.')
+        left = {'할 일': 'cards', 'source': source.group(1)}
+        _remember(title, page | {'만드는 중': left})
+    if cards:
+        _call(server, 'notion-create-pages', {'parent': {'data_source_id': left['source']},
+                                               'pages': [{'properties': c['칸'], 'content': c.get('본문', '')} for c in cards]})
+    _remember(title, page)
+    A.say(f'  만듦    「{title}」 — 내 노션에 없어 연습용으로 만들었습니다(「{db["제목"]}」 카드 {len(cards)}장)')
 
 
 # ───────────── 올리기 ─────────────
@@ -337,7 +394,7 @@ def command_upload(args):
         except M.McpError as exc:
             raise A.Stop(f'올리지 못했습니다 — {exc}')
     except M.McpError as exc:
-        raise A.Stop(f'{UPLOAD_SERVER} 서버에 잇지 못했습니다 — {exc}')
+        raise A.Stop(f'{UPLOAD_SERVER} 서버에 연결하지 못했습니다 — {exc}')
     finally:
         server.close()
     if isinstance(result, dict) and 'error' in result:
