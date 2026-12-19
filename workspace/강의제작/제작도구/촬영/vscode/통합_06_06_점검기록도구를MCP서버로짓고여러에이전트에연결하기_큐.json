@@ -20,7 +20,7 @@
     {
       "id": "mv0201",
       "segment": "mv-02.mjs",
-      "text": "먼저 앞 실습에서 하신 대로 키를 넣을게요. .env.example을 열어 보세요. 이 파일을 복사해서 .env를 만들 거예요. 새 터미널을 열고 Copy-Item .env.example .env를 입력해 주세요. 이제 .env를 열어서 LLM_API_KEY 옆에 있는 등호 뒤에 키를 붙여 넣고 저장하시면 됩니다. 파일은 닫으시고, 터미널에 python run.py load를 쳐서 그래프도 올려 둘게요."
+      "text": "먼저 앞 실습에서 하신 대로 키를 넣을게요. .env.example을 복사해서 .env를 만들고, LLM_API_KEY 옆에 있는 등호 뒤에 키를 붙여 넣은 다음 저장해 주세요. 파일은 닫으시고, 새 터미널에 python run.py load를 쳐서 그래프도 올려 둘게요."
     },
     {
       "id": "mv0202",
