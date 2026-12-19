@@ -59,6 +59,9 @@ SKILLS = 'app/features/skills'
 # 노션 · 구글 서버도 같은 밖의 서버이고, 로그인은 브라우저 동의 화면에서 사람이 동의해야 하며, 대화는 사람이 터미널에서 친다.
 # 도구 목록이 남는 자리는 이 줄에 둔다 — 그 자리는 run.py 맨 위 설명에만 있었는데, Codex가 Windows PowerShell로 run.py를 -Encoding 없이 읽어 깨진 글만 보고
 # 목록을 붙여 달라며 허용 목록을 비운 채 멈췄다(③ 2026-12-12 퀴즈 3단계 첫 바퀴). 규칙 파일은 Codex가 셸을 거치지 않고 읽는다.
+# 스킬 자리와 이름 — 이 줄이 없을 때 같은 부탁(실습 1 「퀴즈 스킬을 만들어 줘」)을 새 대화 여럿에 보내자 한 번은 스킬을 지시 파일(instructions.md)에 쓰고, 한 번은 폴더를 한글 · name을 영문으로 지어
+# 대화가 멈췄다(2026-12-19, 작업 기록 skname · t3c_quiz). 스킬 폴더가 처음에는 없어 app/features만 본 AI는 자리를 모른다.
+SKILL_RULE = ('- 스킬은 `app/features/skills/` 아래 폴더 하나에 하나씩 둔다. 폴더 이름은 그 스킬의 `name`과 같은 영문 이름이고, 적는 꼴은 `app/utils/skills.py` 맨 위 설명에 있다.')
 NET_RULE = ('- 노션 · 구글에 닿는 명령(`python run.py check` · `login` · `setup` · `server-tools` · `call` · `tools`{more})과 LLM을 부르는 대화(`python run.py chat`)는 '
             '사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 `output/`의 결과로 확인한다(`server-tools`가 받은 서버의 도구 목록은 '
             '`output/server_tools/<서버 이름>.json`에 남는다). AI의 실행 환경에서는 그 서버들과 LLM에 닿지 못하고, '
@@ -165,15 +168,15 @@ def briefing_reference(course='통합반'):
 LABS = {
     'quiz': dict(name='quiz-agent-lab', id='integrated-07-quiz-agent', source='session7_quiz', build=build_quiz, reference=quiz_reference,
                  title='내 학습 노트로 나를 시험하는 퀴즈 에이전트 만들기',
-                 rules=NET_RULE.format(more=''),
+                 rules=SKILL_RULE + '\n' + NET_RULE.format(more=''),
                  commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'tools', 'chat'}),
     'report': dict(name='report-agent-lab', id='integrated-07-report-agent', source='session7_report', build=build_report, reference=report_reference,
                    title='주간 보고서를 스킬로: 구글 독스에 쓰고 팀장에게 보낼 메일 초안까지',
-                   rules=NET_RULE.format(more=' · `upload`'),
+                   rules=SKILL_RULE + '\n' + NET_RULE.format(more=' · `upload`'),
                    commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'upload', 'tools', 'chat'}),
     'briefing': dict(name='briefing-agent-lab', id='integrated-07-briefing-agent', source='session7_briefing', build=build_briefing, reference=briefing_reference,
                      title='받은 메일 · 오늘 일정 · 노션 할 일로 아침 브리핑과 답장 초안을 만드는 에이전트',
-                     rules=NET_RULE.format(more=''),
+                     rules=SKILL_RULE + '\n' + NET_RULE.format(more=''),
                      commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'tools', 'chat'}),
 }
 # 학생 폴더에 강사 판 그대로 있으면 안 되는 파일(학생이 짓는 답) — 강사 판에만 있는 파일은 있기만 해도 안 된다
