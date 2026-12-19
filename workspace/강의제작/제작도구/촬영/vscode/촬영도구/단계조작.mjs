@@ -45,6 +45,34 @@ export async function 찾기칸열기(c, ctx) {
  ctx.__find = '';
 }
 const 찾기초점 = '!!document.activeElement?.closest(".part.editor .find-widget")';
+// ── 줄로 가기 「줄의 첫 글」 <파일>: 그 글로 시작하는 줄을 앞 편집기의 위쪽(맨 위에서 세 줄 안)에 세운다 ──
+// 줄 번호로 굴리는 「줄로 가기 N」(lab-common editorShow)은 그 줄 번호가 보이기만 하면 멈추고, 줄 번호가 하나도 보이지 않는 자리를 지나가지 못한다. 「줄 꺾기」로 꺾인 한 줄이 편집기보다 길면
+//   (4회차 05덧1 답안지 한 줄 2,100자 = 화면 35줄, 편집기 30줄) 그런 자리가 생기므로, 여기서는 굴린 양을 px로 재며 간다. 줄 번호는 그때의 파일에서 찾는다 — Codex가 쓴 파일은 줄 수가 녹화마다 다르다.
+export async function 줄세우기(c, ctx, file, text) {
+ const what = '줄로 가기 「' + text + '」: ', at = (await fs.readFile(file, 'utf8')).split(/\r?\n/).flatMap((l, i) => l.trimStart().startsWith(text) ? [i + 1] : []);
+ if (at.length !== 1) stop(ctx, what + '그 글로 시작하는 줄이 ' + path.basename(file) + '에 ' + at.length + '개');
+ const n = at[0], see = () => c.serial(() => ctx.p.evaluate(n => {
+  const vis = e => { const b = e.getBoundingClientRect(); return b.height > 0 && b.width > 0; };
+  const sc = [...document.querySelectorAll('.editor-instance .editor-scrollable')].find(vis); if (!sc) return null;
+  const A = sc.getBoundingClientRect(), sw = [...document.querySelectorAll('.editor-instance .sticky-widget')].find(vis), top = sw ? Math.max(A.top, sw.getBoundingClientRect().bottom) : A.top;
+  const nums = [...document.querySelectorAll('.editor-instance .margin-view-overlays .line-numbers')].filter(vis).map(e => ({k: Number(e.textContent.trim()), t: e.getBoundingClientRect().top})).filter(x => x.k > 0 && x.t >= top - 1 && x.t < A.bottom - 10).sort((a, b) => a.k - b.k);
+  return {off: nums.find(x => x.k === n)?.t - top, first: nums[0]?.k, px: sc.querySelector('.view-lines').getBoundingClientRect().top, top0: sc.querySelector('.view-lines').getBoundingClientRect().top >= A.top - 1, h: A.bottom - top, x: A.x + A.width * 0.7, y: A.y + A.height * 0.5};
+ }, n));
+ let v = await see(), dir = 1, per = null; if (!v) stop(ctx, what + '보이는 편집기가 없음 — 먼저 그 파일을 연다');
+ const there = () => v.off >= -1 && v.off <= 57;      // 줄 번호가 보이지 않으면 off는 NaN이라 거짓이다
+ if (there()) return;
+ await c.move(v.x, v.y); await c.gate();
+ for (let k = 0; k < 15; k++) {
+  if (v.first !== undefined) dir = n > v.first ? 1 : -1;      // 세 줄 폭의 가운데(28px)를 겨눈다. 줄 번호가 하나도 보이지 않으면(긴 줄 안) 가던 쪽으로 잇는다
+  const d = Number.isNaN(v.off) ? dir * v.h * 0.8 : v.off - 28, times = per ? Math.min(40, Math.max(1, Math.round(Math.abs(d) / per))) : 1, dy = Math.round(Math.sign(d) * Math.min(Math.abs(d), per ?? Infinity)), from = v.px;
+  for (let i = 0; i < times; i++) { if (i) await ctx.sleep(40); await c.serial(() => ctx.p.mouse.wheel(0, dy)); }
+  for (let t = 0, prev = from, same = 0; t < 40 && same < 3; t++) { await ctx.sleep(50); v = await see(); if (!v) stop(ctx, what + '굴리는 동안 편집기가 사라짐'); if (v.px !== prev) { prev = v.px; same = 0; } else if (v.px !== from) same++; }
+  if (there()) return;
+  if (v.px === from) stop(ctx, what + '편집기에 휠을 굴려도 움직이지 않음 — 파일 끝이거나 화살표 아래 다른 칸이 휠을 받음');
+  if (!v.top0) per = Math.abs(v.px - from) / times;      // 휠 한 번이 실제로 간 px(요청과 상관없이 50px만 가기도 한다) — 파일 맨 위에서 잘린 이동은 재지 않는다
+ }
+ stop(ctx, what + '편집기를 열다섯 번 굴려도 그 줄이 위쪽에 서지 않음');
+}
 export async function 찾기칸넣기(c, ctx, text) {
  if (ctx.__find == null) stop(ctx, '찾기 칸에 넣기 「' + text + '」: 앞에 「찾기 칸 열기」가 없음');
  await ctx.waitFor(찾기초점, 2000); await c.type(text); ctx.__find += text;
