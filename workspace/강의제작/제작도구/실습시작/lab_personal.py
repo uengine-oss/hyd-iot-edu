@@ -56,6 +56,7 @@ import sys
 from app.utils import lab_agent as A
 
 UPLOAD_SERVER = 'gdrive'
+DRIVE_MADE = 'output/setup/drive.json'      # 준비 명령이 만든 폴더 · 파일의 id(이름: id) — 드라이브 검색은 갓 만든 문서를 몇 분 늦게 보여서, 점검과 다시 치기는 이 id로 바로 묻는다
 SETUP = 'data/notion_setup.json'
 DRIVE_SETUP = None
 MORE_SETUP = MORE_CHECKS = None
@@ -514,17 +515,50 @@ def drive_files(server, query):
     return [f for f in got.get('files') or [] if isinstance(f, dict) and f.get('id')]
 
 
+def drive_made():
+    """준비 명령이 만들며 적어 둔 {이름: id} — 없으면 빈 것(다른 폴더에 새로 푼 랩은 검색으로 찾는다)."""
+    p = A.ROOT / DRIVE_MADE
+    return json.loads(p.read_text(encoding='utf-8')) if p.is_file() else {}
+
+
+def keep_made(title, made):
+    if made.get('id'):
+        p = A.ROOT / DRIVE_MADE
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(drive_made() | {title: made['id']}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+
+
+def drive_alive(server, title):
+    """적어 둔 id로 바로 물은 그 파일 — 적어 둔 것이 없거나, 지웠거나, 휴지통에 있으면 None."""
+    from app.utils import mcp_client as M
+    file_id = drive_made().get(title)
+    if not file_id:
+        return None
+    try:
+        got = server.call('get_file_metadata', {'fileId': file_id})
+    except M.McpError as exc:
+        raise A.Stop(f'드라이브에서 「{title}」을 보지 못했습니다 — {google_reason(exc)}')
+    if isinstance(got, dict) and 'error' in got:
+        if 'not found' in str(got['error']).lower():
+            return None
+        raise A.Stop(f'드라이브에서 「{title}」을 보지 못했습니다 — {google_reason(got["error"])}')
+    return got if isinstance(got, dict) and str(got.get('title', '')).strip() == title and not got.get('trashed') else None
+
+
 def drive_folder(server, title):
     """내 드라이브에서 이름이 꼭 같은, 이 앱이 만든 폴더(없으면 None)."""
     quoted = title.replace("'", "\\'")
     found = [f for f in drive_files(server, f"title = '{quoted}' and mimeType = '{FOLDER_MIME}'") if str(f.get('title', '')).strip() == title]
     if len(found) > 1:
         A.say(f'  같은 이름의 「{title}」 폴더가 {len(found)}개입니다 — 맨 앞의 것을 씁니다(나머지는 드라이브에서 지워도 됩니다).')
-    return found[0] if found else None
+    return found[0] if found else drive_alive(server, title)
 
 
 def drive_titles(server, folder_id):
-    return {str(f.get('title', '')).strip() for f in drive_files(server, f"parentId = '{folder_id}'")}
+    """그 폴더 안의 파일 이름들 — 검색에 아직 안 잡힌 것은 적어 둔 id로 하나씩 묻는다."""
+    inside = {str(f.get('title', '')).strip() for f in drive_files(server, f"parentId = '{folder_id}'")}
+    late = (drive_alive(server, t) for t in drive_made() if t not in inside)
+    return inside | {str(f['title']).strip() for f in late if f and f.get('parentId') == folder_id}
 
 
 def prepare_drive():
@@ -544,6 +578,7 @@ def prepare_drive():
             folder = drive_call(server, 'create_file', {'title': name, 'contentMimeType': FOLDER_MIME}, f'「{name}」 폴더를 만들지 못했습니다')
             if not folder.get('id'):
                 raise A.Stop(f'드라이브가 「{name}」 폴더를 만들었다는 답에 id가 없습니다 — 드라이브에서 그 폴더가 생겼는지 보고 python run.py setup을 다시 칩니다.')
+            keep_made(name, folder)
             A.say(f'  만듦    「{name}」 폴더 — 내 드라이브 맨 위')
         inside = drive_titles(server, folder['id'])
         for item in want['파일들']:
@@ -552,7 +587,8 @@ def prepare_drive():
                 A.say(f'  그대로  「{title}」 — 이미 있습니다')
                 continue
             values, becomes, _ = upload_values(item['파일'], title)
-            drive_call(server, 'create_file', values | {'parentId': folder['id']}, f'「{title}」을 올리지 못했습니다(python run.py setup을 다시 치면 남은 것만 이어서 올립니다)')
+            made = drive_call(server, 'create_file', values | {'parentId': folder['id']}, f'「{title}」을 올리지 못했습니다(python run.py setup을 다시 치면 남은 것만 이어서 올립니다)')
+            keep_made(title, made)
             A.say(f'  올림    「{title}」 — {becomes}')
         A.say(f'드라이브 준비를 마쳤습니다 — 내 드라이브의 「{name}」 폴더를 엽니다: https://drive.google.com/drive/folders/{folder["id"]}')
     finally:

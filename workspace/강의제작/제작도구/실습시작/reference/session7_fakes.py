@@ -422,6 +422,7 @@ class GoogleData:
     def __init__(self):
         self.files, self.drafts, self.sent, self.shared, self.calls = {}, [], [], [], []
         self.mails, self.labels, self.calendars = [], {'INBOX': 'INBOX', 'UNREAD': 'UNREAD'}, {}
+        self.late = 0            # 초 — 갓 만든 문서가 「parentId = …」 찾기에 이만큼 늦게 잡힌다(실물은 몇 분, 2026-12-19 실측. 이름 · id로 물으면 바로 나온다)
         self.off = set()         # 앱을 만든 쪽이 켜지 않은 서비스(서버 이름) — 실물이 주는 글로 물린다
         self.lock = threading.Lock()
         self.add('내 연봉 계획(내가 브라우저에서 만든 시트)', SHEET_MIME, None, app=False, rows=[['항목', '금액'], ['기본', '1']], tab='시트1')
@@ -429,7 +430,7 @@ class GoogleData:
     def add(self, title, mime, parent, app=True, rows=None, text='', tab='Untitled', white=()):
         fid = new_id(44)[:33]
         self.files[fid] = {'id': fid, 'title': title, 'mimeType': mime, 'parentId': parent or 'root', 'app': app, 'rows': rows, 'text': text, 'tab': tab,
-                           'white': list(white), 'sheetId': len(self.files) * 7 + 11, 'charts': []}
+                           'white': list(white), 'sheetId': len(self.files) * 7 + 11, 'charts': [], 'made': time.monotonic()}
         return fid
 
     def found(self, query, scopes):
@@ -442,6 +443,8 @@ class GoogleData:
             key, op, want = m.group(1), m.group(2), m.group(3).replace("\\'", "'")
             read = (lambda f: f['title'] + ' ' + f['text']) if key == 'fullText' else (lambda f, k=key: f[k])
             files = [f for f in files if (read(f) == want if op == '=' else want in read(f))]
+            if key == 'parentId' and self.late:
+                files = [f for f in files if f['mimeType'] != DOC_MIME or time.monotonic() - f['made'] >= self.late]
         return files
 
     def off_text(self, server):

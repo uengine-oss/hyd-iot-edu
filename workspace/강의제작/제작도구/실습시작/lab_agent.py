@@ -800,6 +800,23 @@ def _type_error(value, schema, name):
     return None
 
 
+def unwrapped(args, parameters):
+    """목록 · 객체를 받는 칸에 그 값을 JSON 글로 감싸 넣었으면 풀어서 돌려준다 — 큰 값을 넣을 때 LLM이 자주 하는 꼴이다(구글 시트 도구의 requests — 2026-12-19 실제 대화에서
+    세 번 모두). 풀어서 그 칸의 꼴과 맞는 것만 바꾸고, 나머지는 받은 그대로 두어 argument_problem이 짚는다."""
+    out = dict(args)
+    for key, value in args.items():
+        kind = parameters['properties'].get(key, {}).get('type')
+        want = {'array': list, 'object': dict}.get(next((k for k in kind if k != 'null'), None) if isinstance(kind, list) else kind)
+        if want and isinstance(value, str):
+            try:
+                opened = json.loads(value)
+            except ValueError:
+                continue
+            if isinstance(opened, want):
+                out[key] = opened
+    return out
+
+
 def argument_problem(args, parameters):
     """넣은 값을 도구 설명과 견준다 — 문제가 없으면 None."""
     if not isinstance(args, dict):
@@ -832,6 +849,8 @@ def run_tool(call, functions, specs_by_name):
         record['result'] = f'[실행하지 않음] {name}{josa(name, "은는")} 이 에이전트의 도구 목록에 없어 실행하지 않았습니다. 쓸 수 있는 도구: {", ".join(functions) or "없음"}.'
         return record, record['result']
     parameters = specs_by_name[name]['function']['parameters']
+    if isinstance(args, dict):
+        args = record['arguments'] = unwrapped(args, parameters)
     problem = broken or argument_problem(args, parameters)
     if problem:
         record['status'] = 'bad_arguments'

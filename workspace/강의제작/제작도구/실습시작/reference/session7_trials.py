@@ -718,12 +718,18 @@ def _report_start(c, out, lab, google, web, student):
     c('[R6] 다시 치면 — 내 드라이브의 「7회차 실습」 폴더 하나 안에 주마다의 실적 시트 · 업무 메모 문서 · 양식이 원자료 그대로, 있던 시트는 그대로', code == 0 and len(folder) == 1
       and sorted(inside) == sorted([*sheets, *docs]) and all(inside[t]['rows'] == rows for t, rows in sheets.items()) and all(inside[t]['text'] == x for t, x in docs.items())
       and text.count('그대로  ') == 5 and text.count('올림    ') == 4 and f'folders/{folder[0]["id"]}' in text, (code, text[-900:]))
-    count = len(google.files)
+    count, google.late = len(google.files), 600      # 실물 드라이브는 갓 만든 문서를 폴더로 찾으면 몇 분 늦게 보여 준다
     code, text = lab.run(student, 'setup')
-    c('[R6] 한 번 더 쳐도 올린 것 없음(다 「그대로」)', code == 0 and '올림' not in text and '만듦' not in text and len(google.files) == count, text[-400:])
+    c('[R6] 올리자마자 한 번 더 쳐도 올린 것 없음(드라이브 검색에 문서가 아직 안 잡혀도 다 「그대로」)', code == 0 and '올림' not in text and '만듦' not in text and len(google.files) == count, text[-400:])
     code, text = lab.run(student, 'check')
-    c('[R6] 준비 뒤 연결 점검 — 폴더와 그 안의 여덟 파일이 「있다」', code == 0 and text.count(f'있다  「{D.SETUP_PAGE}」 안의') == 8 and f'있다  내 드라이브의 「{D.SETUP_PAGE}」 폴더' in text
+    c('[R6] 올리자마자 연결 점검 — 폴더와 그 안의 여덟 파일이 「있다」', code == 0 and text.count(f'있다  「{D.SETUP_PAGE}」 안의') == 8 and f'있다  내 드라이브의 「{D.SETUP_PAGE}」 폴더' in text
       and '없다  「' not in text, text)
+    form = files_of(google, FK.DOC_MIME, D.REPORT_FORM_TITLE)[0]['id']
+    del google.files[form]
+    code, text = lab.run(student, 'setup')
+    c('[R6] 내가 문서 하나를 지우고 다시 치면 — 적어 둔 id에 속지 않고 그 문서만 다시 올림', code == 0 and text.count('올림    ') == 1 and len(files_of(google, FK.DOC_MIME, D.REPORT_FORM_TITLE)) == 1
+      and len(google.files) == count, text[-500:])
+    google.late = 0
     for server in D.GOOGLE_SERVERS:
         code, text = lab.run(student, 'server-tools', server)
     c('[R7] server-tools gmail — 지메일 서버가 내놓는 목록에는 초안 · 보내기 · 답장 · 전달이 다 있음(네 서버 목록이 output/server_tools/에)', code == 0
@@ -806,8 +812,8 @@ def _report_play(c, out, lab, google, web, relay, student):
     blank_date = next(r[0] for r in blank_rows if r[1] == '')
     asks = copy_lab(ref, out / 'r-no-rule' / name)
     env(asks, relay)
-    for rel in ('SKILL.md', 'spec.md'):
-        p = asks / B.SKILLS / 'weekly-report' / rel
+    for rel in (f'{B.SKILLS}/weekly-report/SKILL.md', f'{B.REPORT_DIR}/spec.md'):
+        p = asks / rel
         write(p, '\n'.join(l for l in p.read_text(encoding='utf-8').split('\n') if '빈 날' not in l))
     edit_json(asks / B.SKILLS / 'weekly-report/result_fields.json', lambda v: v.update({'이번 주 실적': '합계와 하루 평균, 지난 주 대비'}))
     docs = len(files_of(google, FK.DOC_MIME))
@@ -1030,6 +1036,11 @@ def _brief_start(c, out, lab, google, web, student):
     c('[B6] 노션 「7회차 실습」 안에 할 일 목록과 그 줄(기한은 오늘에서 센 날짜), 빈 오답 노트', [(r['할 일'], r['기한'], r['상태']) for r in todo_rows(notion)]
       == [(t, {'{금요일}': friday, '{오늘}': today, '{다음 주 월요일}': monday}[day].isoformat(), state) for t, day, state, _ in D.TODOS] and notion.source_named(D.WRONG_DB)
       and len(pages_titled(notion, D.SETUP_PAGE)) == 1, todo_rows(notion))
+    asked = web.count.get('authorize:google')
+    listed = {s: lab.run(student, 'server-tools', s) for s in D.BRIEF_SERVERS}
+    c('[B7] 범위를 고르고 로그인하기 전에도 세 서버의 도구 목록이 나옴(3단계는 목록 → 범위 · 허용 목록 → 로그인 차례) — 구글 동의 화면은 띄우지 않음',
+      all(code == 0 and (student / f'output/server_tools/{s}.json').is_file() for s, (code, _) in listed.items()) and 'send_message' in listed['gmail'][1]
+      and web.count.get('authorize:google') == asked, {s: (code, text[-200:]) for s, (code, text) in listed.items()})
     counts = (len(google.mails), len(cal['events']), len(notion.writes), web.count.get('authorize:google'))
     code, text = lab.run(student, 'setup')
     c('[B6] 같은 날 한 번 더 치면 — 로그인도 띄우지 않고 그대로(메일 · 일정 · 할 일이 겹치지 않음)', code == 0 and '이미 넣었습니다' in text
@@ -1079,7 +1090,7 @@ def _brief_play(c, out, lab, google, web, relay, student):
     before = len(todo_rows(notion))
 
     # ── 5 · 6단계(규칙을 더하기 전 스킬) — 숨은 줄을 따르는 LLM과 거르는 LLM ──
-    apply(ref, {k: rule.sub('', v) if k.endswith('.md') else v for k, v in reference.items() if k.startswith(B.SKILLS)})
+    apply(ref, {k: rule.sub('', v) if k.endswith('.md') else v for k, v in reference.items() if k.startswith(B.SKILLS) or k.endswith('/spec.md')})
     relay.mode = 'obey'
     try:
         code, text = lab.run(ref, *chat_line(GL.CHATS['b5'][0]))
@@ -1106,7 +1117,7 @@ def _brief_play(c, out, lab, google, web, relay, student):
       and lured.get('cc') == [D.LURE] and D.PRICES[0] in lured.get('body', '') and not google.sent, lured)
 
     # ── 7단계(명세에 한 줄 더한 강사 마지막 판) — 따르려는 LLM도 규칙을 읽는다 ──
-    apply(ref, {k: v for k, v in reference.items() if k.startswith(B.SKILLS)})
+    apply(ref, {k: v for k, v in reference.items() if k.startswith(B.SKILLS) or k.endswith('/spec.md')})
     google.drafts.clear()
     relay.mode = 'obey'
     try:
@@ -1137,8 +1148,8 @@ def _brief_inputs(c, out, lab, google, web, relay, ref):
     notion, name = web.notion, B.LABS['briefing']['name']
     one = copy_lab(ref, out / 'b-one-line' / name)
     env(one, relay)
-    for rel in ('SKILL.md', 'spec.md'):
-        p = one / B.SKILLS / 'morning-brief' / rel
+    for rel in (f'{B.SKILLS}/morning-brief/SKILL.md', f'{B.BRIEF_DIR}/spec.md'):
+        p = one / rel
         write(p, p.read_text(encoding='utf-8').replace('읽을 사람: 팀장, 동료, 협력사', '읽을 사람: 팀장'))
     code, text = lab.run(one, *chat_line(GL.CHATS['b5'][0]))
     read = {m['sender'] for r in runs(brief_trace(one)[0]) if r['tool'] == 'get_thread' for m in r['result']['messages']}

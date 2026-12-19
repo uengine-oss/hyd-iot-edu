@@ -348,6 +348,14 @@ def trials(out, relay):
     c('둘째 요청에 첫 도구 결과(재고 12)가 tool 메시지로 감', len(bodies) > 1 and '"count": 12' in tool_msgs(bodies[1])[-1], bodies[1:2] and tool_msgs(bodies[1]))
     c('셋째 요청: 목록 밖 도구는 [실행하지 않음], 꼴 틀린 값은 [넣은 값 오류]로 돌려줌', len(bodies) > 2 and tool_msgs(bodies[2])[-2].startswith('[실행하지 않음]')
       and tool_msgs(bodies[2])[-1].startswith('[넣은 값 오류]') and 'item은 string 꼴' in tool_msgs(bodies[2])[-1], bodies[2:3] and tool_msgs(bodies[2])[-2:])
+    probe = ('import json, sys; sys.path.insert(0, "."); from app.utils import lab_agent as A\n'
+             'spec = {"add": {"function": {"parameters": {"type": "object", "required": ["values"], "properties": {"values": {"type": "array", "items": {"type": "number"}}, "note": {"type": "string"}}}}}}\n'
+             'for a in ({"values": "[1, 2]", "note": "[3]"}, {"values": "1, 2"}, {"values": "{}"}, {"values": "[\\"x\\"]"}):\n'
+             '    r, _ = A.run_tool({"function": {"name": "add", "arguments": json.dumps(a)}}, {"add": lambda values, note="": [sum(values), note]}, spec)\n'
+             '    print(json.dumps([r["status"], r["arguments"]["values"], r["result"] if r["status"] == "ok" else ""]))')
+    shown = subprocess.run([sys.executable, '-X', 'utf8', '-c', probe], cwd=lab, capture_output=True, timeout=60).stdout.decode('utf-8').split()
+    c('목록을 받는 칸에 목록을 글로 감싸 넣으면 풀어서 부르고(글 칸은 그대로), 풀어도 꼴이 틀리면 지금처럼 [넣은 값 오류]', ''.join(shown) ==
+      '["ok",[1,2],[3,"[3]"]]["bad_arguments","1,2",""]["bad_arguments","{}",""]["bad_arguments",["x"],""]', shown)
     raise_line = TOOLS.split('\n').index(next(x for x in TOOLS.split('\n') if 'raise RuntimeError' in x)) + 1
     c(f'넷째 요청: 도구 예외를 [도구 오류]와 자리(tools.py:{raise_line})로 돌려줌', len(bodies) > 3 and tool_msgs(bodies[3])[-1].startswith('[도구 오류]')
       and f'app/features/tools.py:{raise_line}' in tool_msgs(bodies[3])[-1], bodies[3:4] and tool_msgs(bodies[3])[-1])
@@ -632,13 +640,14 @@ MUTANTS = {   # 이름 → (바꿀 글, 바꿔 넣을 글) — 시험이 실제�
     'no_block': ("    if name not in functions:\n        record['status'] = 'blocked'", "    if False:\n        record['status'] = 'blocked'"),
     'one_more_turn': ("range(1, setup['max_turns'] + 1)", "range(1, setup['max_turns'] + 2)"),
     'no_arg_check': ('    problem = broken or argument_problem(args, parameters)\n', '    problem = broken\n'),
+    'no_unwrap': ('        args = record[\'arguments\'] = unwrapped(args, parameters)\n', '        pass\n'),
     'no_truncate_stop': ("        if step['received']['finish_reason'] == 'length':", "        if False:"),
     'no_hide': ("    if _KEY:\n        text = text.replace(_KEY, '(키 가림)')\n    text = re.sub(r'sk-[A-Za-z0-9_\\-.]{4,}', 'sk-(키 가림)', text)\n", ''),
     'no_keep': ('    keep_answer(key, conf, answer, seconds)\n', ''),
     'no_tz_check': ("        if aware is not None and aware != (at.tzinfo is not None):", "        if False:"),
     'no_iso': ("    if isinstance(o, (datetime, date, dtime)):\n        return o.isoformat()\n", ''),
     'no_unfence': ("    return m.group(1) if m and '```' not in m.group(1) else text\n", '    return text\n'),
-    'no_format_sent': ("    form = load_format()\n    if form:\n        fields, notes = form\n", "    form = None\n    if form:\n        fields, notes = form\n"),
+    'no_format_sent': ("    form = load_format()\n    if form:\n        text += ", "    form = None\n    if form:\n        text += "),
     'kept_any': ("    p = ROOT / RESPONSES / f'{key}.json'\n    if not p.is_file():", "    p = (kept_answers() or [ROOT / RESPONSES / f'{key}.json'])[0]\n    if not p.is_file():"),
 }
 

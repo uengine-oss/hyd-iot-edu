@@ -275,13 +275,20 @@ def login_token(service, refresh=False):
     return value
 
 
-def service_title(service):
-    """로그인 코드가 아는 서비스의 이름(노션 · 구글) — 모르면 서비스 이름 그대로."""
+def service_conf(service):
+    """로그인 코드가 아는 그 서비스의 표(app/utils/oauth.py SERVICES) — 로그인을 쓰지 않는 서버(service가 없음)나 로그인 코드가 없는 랩이면 빈 표."""
+    if not service:
+        return {}
     try:
         from app.utils import oauth
-    except ModuleNotFoundError:
-        return service
-    return (getattr(oauth, 'SERVICES', {}).get(service) or {}).get('title') or service
+    except ImportError:
+        return {}
+    return getattr(oauth, 'SERVICES', {}).get(service) or {}
+
+
+def service_title(service):
+    """로그인 코드가 아는 서비스의 이름(노션 · 구글) — 모르면 서비스 이름 그대로."""
+    return service_conf(service).get('title') or service
 
 
 def recorded_server(name, spec):
@@ -523,6 +530,8 @@ def command_server_tools(args):
     if len(args.targets) != 1:
         raise A.Stop('server-tools에는 서버 하나를 줍니다(예: python run.py server-tools http://127.0.0.1:8765/mcp).')
     server = target(args.targets[0])
+    if service_conf(server.spec.get('auth')).get('open_tools'):      # 로그인 없이도 목록을 내주는 서버 — 목록을 보고 범위와 도구를 고른 다음 로그인할 수 있게
+        server.spec = {k: v for k, v in server.spec.items() if k != 'auth'}
     try:
         server.connect()
     except McpError as exc:

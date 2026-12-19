@@ -27,6 +27,7 @@
     scopes_file        (scopes 대신, 사람이 범위를 고르는 서비스) 고른 범위를 적는 JSON 파일(랩 폴더 기준) — {"scopes": ["<범위>", …]}. 로그인할 때 그 목록을
                        청하고, 로그인한 뒤 목록이 바뀌면 token()이 「다시 로그인」으로 멈춘다(바뀐 범위는 다시 로그인해야 든다)
     authorize_params   (있으면) 동의 화면 주소에 더 실을 값
+    open_tools         (있으면) True면 그 서비스의 서버가 로그인 없이도 도구 목록을 내준다 — server-tools가 로그인 전에도 목록을 띄운다(lab_mcp)
     button             (있으면) 그 서비스 동의 화면에서 누르는 단추의 실제 글자(구글 「계속」) — 터미널 안내에 그대로 쓴다. 모르면 두지 않고 「동의」로만 말한다
 
 흐름 — MCP 명세 2026-07-28 basic/authorization과 노션 「Build an MCP client for Notion」(developers.notion.com/guides/mcp/build-mcp-client)을 따른다
@@ -85,7 +86,7 @@ LOCK_STALE_S = 120           # 이보다 오래된 잠금 파일은 멈춘 실�
 CLIENT_NAME = '실습 에이전트 (HYD 과정)'    # 등록 때 보내는 이름 — 동의 화면에 이 이름이 보일 수 있다
 USER_AGENT = 'hyd-lab-agent/7.0'
 OPEN_BROWSER = webbrowser.open                # 동의 화면 주소를 여는 함수
-SERVICE_KEYS = ('title', 'url', 'ports', 'client_file', 'client_id_env', 'client_secret_env', 'scopes', 'scopes_file', 'authorize_params', 'button', 'again')
+SERVICE_KEYS = ('title', 'url', 'ports', 'client_file', 'client_id_env', 'client_secret_env', 'scopes', 'scopes_file', 'authorize_params', 'button', 'again', 'open_tools')
 AUTH_METHODS = ('none', 'client_secret_post', 'client_secret_basic')
 
 SERVICES = {
@@ -95,6 +96,7 @@ SERVICES = {
     # 서버에 다 통한다(2026-12-11 실측). 범위는 사람이 고른다(scopes_file). 구글은 access_type=offline · prompt=consent가 있어야 리프레시 토큰을 준다
     'google': {'title': '구글', 'url': 'https://sheetsmcp.googleapis.com/mcp/v1', 'client_file': 'app/utils/google_client.json',
                'scopes_file': 'app/features/google_login.json', 'authorize_params': {'access_type': 'offline', 'prompt': 'consent'},
+               'open_tools': True,         # 로그인하지 않아도 서버가 도구 목록을 내준다(2026-12-19 실측 — 시트 · 드라이브 · 독스 · 지메일 · 캘린더). 노션은 401이라 로그인한 뒤에 본다
                'button': '계속'},          # 구글 동의 화면의 단추(2026-12-11 실측 — 조사 F 「실측」). 노션 단추 글자는 재지 않아 두지 않는다
 }
 
