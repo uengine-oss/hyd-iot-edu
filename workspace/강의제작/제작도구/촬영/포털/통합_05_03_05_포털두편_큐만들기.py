@@ -242,7 +242,7 @@ OPS = {
             LONG(LOGLINE('판단 제출을 마쳤습니다'), 90), H(LOGLINE('판단 제출을 마쳤습니다'), 'band', '‘판단 제출을 마쳤습니다’ 줄이')],
  # 승인 카드를 기다리는 자리는 이 큐 끝이다 — pb0304의 말(「카드가 하나 생겼네요」)이 카드보다 앞서지 않게
  'pb0303': [LONG(T('#todoPanel .turn h3', contains='승인할까요?'), 180)],
- 'pb0304': [C(T(f'{CR} [data-cr-sheet-close]'), '오른쪽 기록은 닫을게요'), SCROLL(T(TURN), top=90), P(T(TURN), '‘내가 할 일’이라고 적힌'), H(T('#todoPanel .turn h3'), 'underline', '‘팬 최대 운전을 승인할까요?’'),
+ 'pb0304': [C(T(f'{CR} [data-cr-sheet-close]'), '오른쪽 창은 닫을게요'), SCROLL(T(TURN), top=90), P(T(TURN), '‘내가 할 일’이라고 적힌'), H(T('#todoPanel .turn h3'), 'underline', '‘팬 최대 운전을 승인할까요?’'),
             P(T('#tdGo', anchor='center', dy=30), '여기 있는 단추는')],      # 승인 단추 바로 밑 빈자리 — 단추에 올리면 누르기 직전처럼 보인다
  # 4절 판단 기록 — 옆 판 「판단」 → 「데이터 · 지식」의 가져온 데이터
  'pb0401': [C(T(f'{CASE} .step-row', contains='원인 진단 · 냉각 조치 제안', nth=0, phrase='원인 진단 · 냉각 조치 제안', anchor='after'), '‘원인 진단 · 냉각 조치 제안’ 줄을'),
@@ -266,7 +266,7 @@ OPS = {
             H(OK(1), 'box', '두 가지가 다 맞았네요', keep=True),
             H(T(f'{EV} thead th', exact='잰 값'), 'underline', '‘잰 값’하고'), H(T(f'{EV} thead th', exact='기준'), 'underline', '‘기준’ 두 칸에', keep=True)],
  # 6절 질문 3 — 보내고 답이 끝날 때까지 기다린 뒤 pb0602가 읽는다
- 'pb0601': [C(T(f'{CR} [data-cr-sheet-close]'), '판단 기록에서 나와서'), C(MENU('agents'), '‘AI 에이전트’를 펼치고'), C(TAB('ask'), '‘질문하기’를 눌러'),
+ 'pb0601': [C(T(f'{CR} [data-cr-sheet-close]'), '오른쪽 창을 닫고'), C(MENU('agents'), '‘AI 에이전트’를 펼쳐서'), C(TAB('ask'), '‘질문하기’를 눌러'),
             W(T('#askText'), 15), C(T('#askText'), '아래 입력창에 이렇게'), TYPE(ASKED, '‘1호기 냉각 효율의'), C(T('#askSend'), '언제 잰 거야'),
             LONG(WHO_TAG('답변 완료'), 240)],
  'pb0602': [P(WHO_TAG('답변 완료'), '답이 왔네요'), H(T(f'{ANS} > :first-child'), 'band', '첫 줄에'),
