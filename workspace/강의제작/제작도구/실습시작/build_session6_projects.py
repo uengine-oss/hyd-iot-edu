@@ -12,11 +12,11 @@ MCP 서버로(VS Code 2) 꺼내 쓰게 키운다. 실습 흐름은 구성/통합
 - skill — VS Code 1 「앞에서 만든 에이전트의 일하는 방법을 스킬로 나누고 점검 스킬 더하기」(skill-agent-lab). 5회차 VS Code 2 랩을 5회차 생성기
   (build_session5_projects.build_handover)로 지은 뒤 app/features를 그 랩의 강사 마지막 판(reference/session5_handover — 도구 넷 · 지시 · 설정 ·
   결과의 형식 · 결과 코드 · 값을 쓸 기준 · 답안지)으로 바꾸고, 6회차 몫을 더한다: 스킬 자리 app/features/skills/(이웃 스킬 둘 — 정기 정비 계획 · 예비 부품 구매),
-  점검 기록 data/inspections/(1호기 · 3호기 두 건씩), 아침 담당 메모 data/notes/followup_memo.md, 정비팀 에이전트 app/features/maintenance_team/(지시 · 설정),
+  점검 기록 data/inspections/(설비 셋 두 건씩), 아침 담당 메모 data/notes/followup_memo.md, 정비팀 에이전트 app/features/maintenance_team/(지시 · 설정),
   점검 일의 빈 답안지 app/features/inspection_expected.csv, 스킬 배관 app/utils/skills.py(lab_skills.py 그대로)와 이 랩의 run.py(session6_skill/run.py).
   배관 app/utils/lab_agent.py · app/ui/agent_page.py는 5회차와 같은 파일이다(확장 자리 — lab_agent 머리 「확장」).
-  학생 몫: 지시에서 경보 일일 때만 필요한 것 가르기 → 경보 스킬로 옮기기(결과의 형식 · 결과 코드도) → 점검 일의 답안지 → 점검 스킬 → 돌려 보기.
-- mcp — VS Code 2 「점검 기록을 찾는 도구를 MCP 서버로 짓고, 정비팀의 서버와 함께 여러 에이전트에 잇기」(mcp-agent-lab). (아래 build_mcp)
+  학생 몫: 지시에서 경보를 처리할 때만 필요한 것 가르기 → 경보 스킬로 옮기기(결과의 형식 · 결과 코드도) → 점검 일의 답안지 → 점검 스킬 → 돌려 보기.
+- mcp — VS Code 2 「점검 기록을 찾는 도구를 MCP 서버로 짓고, 정비팀의 서버와 함께 여러 에이전트에 연결하기」(mcp-agent-lab). (아래 build_mcp)
 - 자료: data_session6.py. 강사 참조: reference/session6_skill/(지시 · 스킬 둘), 점검 일 답안지는 INSPECTION_ANSWER(기록의 글로 줄 번호를 찾아 짓는다).
   학생 폴더에는 들어가지 않고 완성본에만 들어간다(코딩랩 물음 5).
 - 실전반(코딩랩 「실전반 덧붙임」): 두 반은 공통 과정이 같고 반마다 실습 ZIP을 받는다(사용자 「공통만 공통인 것만 공통으로 하지」 · 「반으로 나누셈」 2026-12-16).
@@ -147,7 +147,7 @@ def run_source(name, source):
 
 def check_records():
     """VS Code 1이 받는 기록이 정비 시스템의 그 설비 가장 최근 두 건과 같은가(VS Code 2 6단계의 「VS Code 1에서 본 그 두 건」)."""
-    for asset in ('HYD-01', 'HYD-03'):
+    for asset in ('HYD-01', 'HYD-02', 'HYD-03'):
         days = sorted(d for a, d in D.RECORDS if a == asset)
         lab = sorted(d for a, d in D.LAB1_RECORDS if a == asset)
         if days[-2:] != lab:
@@ -332,7 +332,7 @@ LABS = {
                   build=build_skill, reference=skill_reference, rules=SKILL_RULES, siblings=(), commands={'load', 'tools', 'agent', 'inspect'},
                   tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill'],
                   tools_practical=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'run_skill_script']),
-    'mcp': dict(name='mcp-agent-lab', id='integrated-06-mcp-agent', title='점검 기록을 찾는 도구를 MCP 서버로 짓고, 정비팀의 서버와 함께 여러 에이전트에 잇기',
+    'mcp': dict(name='mcp-agent-lab', id='integrated-06-mcp-agent', title='점검 기록을 찾는 도구를 MCP 서버로 짓고, 정비팀의 서버와 함께 여러 에이전트에 연결하기',
                 build=build_mcp, reference=mcp_reference, rules=MCP_RULES, siblings=(SYSTEM,), request_server=True,
                 commands={'load', 'tools', 'agent', 'ask', 'server-tools', 'call'},
                 tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'find_inspections', 'list_requests'],

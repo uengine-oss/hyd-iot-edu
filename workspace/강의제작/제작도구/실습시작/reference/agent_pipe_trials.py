@@ -474,7 +474,8 @@ def trials(out, relay):
     sent = [(m.get('content') or '') for b in relay.log[:1] for m in (b['body'] or {}).get('messages', []) if m.get('role') == 'system']
     c('결과의 형식이 있으면 그 이름 · 한 줄 설명 · 메모를 지시 뒤에 붙여 모델에 보냄(모델은 파일을 읽지 못한다)',
       len(sent) == 1 and sent[0].find('## 결과의 형식') > 0 and '## 결과의 형식 (app/features/result_fields.json)' in sent[0]
-      and '- 「원인」: 원인 한 줄' in sent[0] and '- 「확인하지 못한 것」: 못 본 것' in sent[0] and '- 메모' in sent[0], sent[:1])
+      and '- 「원인」: 원인 한 줄' in sent[0] and '- 「확인하지 못한 것」: 못 본 것' in sent[0] and '\n메모\n' in sent[0] and '- 메모' not in sent[0]
+      and 'JSON 앞뒤에 다른 글은 적지 않는다.' in sent[0], sent[:1])
     res = (t or {}).get('result') or {}
     c('make_result가 도구 결과를 근거에 그대로 옮김', res.get('values', {}).get('근거') == [{'item': 'nut', 'count': 0, 'warehouse': 'west', 'note': '<b>x</b>'}], res)
     c('정해 둔 형식에서 빠진 것을 알림(터미널 · 기록)', res.get('problems') == ['「확인하지 못한 것」이 없습니다.'] and '[결과 형식] 「확인하지 못한 것」이 없습니다.' in text, (res, text))

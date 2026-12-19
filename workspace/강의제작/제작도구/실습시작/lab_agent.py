@@ -90,7 +90,7 @@
     finish()                    다 돌린 뒤 한 번(띄운 것을 끈다)
     SHOW                        {"도구 이름": 함수(record)} — 그 도구의 걸음을 터미널에 보이는 함수(사람에게 바로 묻는 도구처럼 이미 화면에 나온 글을 되풀이하지 않게). 없으면 두 줄 꼴
     COMMANDS                    {"명령": ("설명", 함수(args))} — 그 확장의 명령. 그 명령은 확장들의 start · finish를 거치지 않는다(필요한 것은 그 명령이 잇고 끈다 —
-                                로그인 명령이 「먼저 로그인」으로 서버 잇기에 막히지 않게)
+                                로그인 명령이 「먼저 로그인」으로 서버 연결에 막히지 않게)
 에이전트가 여럿인 랩은 main(agents={"이름": "폴더"})로 준다(값을 ("폴더", "화면에 보일 이름")으로 주면 결과 화면이 그 이름으로 부른다). 그러면 --agent <이름>으로 그 폴더의 instructions.md · agent.json · tools.py(없으면 자기 도구 없음)로 돈다.
 
 멈추는 때(조용히 넘기지 않는다)
@@ -437,7 +437,7 @@ def load_file(relative):
 def load_tools():
     """(이름 → 함수, 도구 설명 목록 — 파일에 적힌 차례). 이 파일에서 정의한 공개 함수 하나가 도구 하나다."""
     if not path('tools').is_file():
-        if OWN_TOOLS_OPTIONAL:                       # 자기 도구 없이 확장의 도구(스킬 펼치기 · 이은 서버의 도구)만 쓰는 에이전트
+        if OWN_TOOLS_OPTIONAL:                       # 자기 도구 없이 확장의 도구(스킬 펼치기 · 연결한 서버의 도구)만 쓰는 에이전트
             return {}, []
         raise Stop(f'{FILES["tools"]}{josa(FILES["tools"], "이가")} 없습니다 — 받은 ZIP의 빈 파일을 지우지 않습니다.')
     module = _load_module('tools')
@@ -494,9 +494,10 @@ def load_format(relative=None):
 def format_text(form, relative):
     """결과의 형식을 모델에 보내는 글 — 지시 뒤(load_instructions)에도, 그 형식을 가진 확장이 돌려주는 글에도 같은 꼴로 붙는다."""
     fields, notes = form
+    memo = ' '.join(n.strip() for n in notes if isinstance(n, str) and n.strip())      # 메모는 이름 목록 밖의 문장으로 — 목록 줄로 섞이면 모델이 메모를 맨 위 이름으로 읽는다
     return (f'## 결과의 형식 ({relative})\n'
-            '마지막 답은 아래 이름을 모두 가진 JSON 객체 하나로 낸다. 이름은 글자 그대로 쓰고, 이름마다 옆에 적힌 것을 적는다.\n'
-            + ''.join(f'- {n}\n' for n in notes if isinstance(n, str) and n.strip())
+            + (memo + '\n' if memo else '')
+            + '마지막 답은 아래 이름을 모두 맨 위에 둔 JSON 객체 하나로 낸다 — 다른 이름으로 한 번 더 감싸지 않는다. JSON 앞뒤에 다른 글은 적지 않는다. 이름은 글자 그대로 쓰고, 이름마다 옆에 적힌 것을 적는다.\n'
             + ''.join(f'- 「{k}」: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n' for k, v in fields)).rstrip('\n')
 
 
@@ -918,7 +919,7 @@ def run_turn(trace, messages, setup, conf, state):
             except Stop as stop:
                 stop.trace = finish(trace, stop.reason, stop.message)
                 raise
-            if setup.get('origins', {}).get(record['tool']):     # 확장이 더한 도구 — 어디서 온 도구인지(스킬 · 이은 서버)를 함께 남긴다
+            if setup.get('origins', {}).get(record['tool']):     # 확장이 더한 도구 — 어디서 온 도구인지(스킬 · 연결한 서버)를 함께 남긴다
                 record['origin'] = setup['origins'][record['tool']]
             if name in recorded and conf['answers'] == 'model':
                 kept.append((call, record, content))
@@ -1091,7 +1092,7 @@ def fill_result(trace):
                 problems.append('마지막 답이 정해 둔 형식(JSON 객체)이 아닙니다.')
     if given and not code_file and (ROOT / FILES['result_code']).is_file():
         problems.append(f'{FILES["result_code"]}{josa(FILES["result_code"], "이가")} 있지만, 이 실행의 결과의 형식은 펼친 스킬의 것({form_file})이라 쓰지 않았습니다 — '
-                        '그 결과 코드를 쓰려면 그 스킬 폴더로 옮깁니다.')
+                        '결과를 그 형식에 담는 코드(result.py)를 쓰려면 그 스킬 폴더로 옮깁니다.')
     if result is not None and not isinstance(result, dict):
         problems.append(f'결과는 {{"이름": 값}} 꼴이어야 합니다(받은 것: {type(result).__name__}).')
         result = None
@@ -1151,7 +1152,7 @@ def empty_tools(own, head='도구 목록이 비어 있습니다'):
     places = []
     for ext in EXTENSIONS:
         if 'mcp_servers' in getattr(ext, 'SETTINGS_KEYS', ()):
-            places.append(f'이은 서버의 도구는 에이전트 설정({FILES["settings"]})의 허용 목록(enabled_tools)에 넣은 것만 듭니다')
+            places.append(f'연결한 서버의 도구는 에이전트 설정({FILES["settings"]})의 허용 목록(enabled_tools)에 넣은 것만 듭니다')
         elif callable(getattr(ext, 'open_skill', None)) and getattr(ext, 'FOLDER', None):
             places.append(f'스킬은 {ext.FOLDER}/<스킬 이름>/SKILL.md가 있어야 듭니다')
     return f'{head} — 이 에이전트는 자기 도구 파일 없이 확장의 도구만 씁니다' + (' — ' + ' · '.join(places) if places else '') + '.'
@@ -1504,7 +1505,7 @@ def main(argv=None, root=None, more=None, no_key=None, extensions=None, agents=N
         if args.command == 'tools' and (args.targets or args.asset or args.at):
             raise Stop('tools에는 --without' + (' · --agent' if AGENTS else '') + '만 씁니다.')
         choose_agent(getattr(args, 'agent', None))
-        if args.command in ext_commands:             # 확장의 명령(서버 목록 보기 · 로그인 …)은 그 명령이 스스로 잇고 끈다 — 다른 확장의 start(서버 잇기 같은)를 거치지 않는다
+        if args.command in ext_commands:             # 확장의 명령(서버 목록 보기 · 로그인 …)은 그 명령이 스스로 잇고 끈다 — 다른 확장의 start(서버 연결 같은)를 거치지 않는다
             return more[args.command][1](args) or 0
         ext_call('start', args, AGENT)
         started = True

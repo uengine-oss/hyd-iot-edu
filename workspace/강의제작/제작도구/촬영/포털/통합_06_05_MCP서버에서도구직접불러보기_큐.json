@@ -1,0 +1,1047 @@
+{
+ "voice_id": "1PdAOcPlPTz12RwMyFVp",
+ "model_id": "eleven_v4",
+ "note": "통합반 5회차 실습 포털의 MCP 서버에서 도구를 직접 불러 보고 에이전트의 실행 기록과 견주어 보기. 05_실습_MCP서버에서도구직접불러보기.md에서 통합_05_03_05_포털두편_큐만들기.py로 만든다 — 손으로 고치지 않는다. 모듈 segs/agent05p.mjs → segs/map.mjs. gap은 앞 말이 끝나고 이 말을 시작할 때까지의 초(생성기의 AFTER 표).",
+ "cues": [
+  {
+   "id": "mp0101",
+   "segment": 1,
+   "section": "1. 무엇을 왜 해 보는지 먼저 세운다",
+   "text": "앞에서 포털에 쿨러 경보를 냈을 때, 에이전트의 실행 기록에서 ‘원인 진단’, ‘대안 평가’, ‘판단 제출’을 봤죠. 그때 세 줄 모두 도구 이름 밑에 작게 ‘판단 서비스’라고 적혀 있었어요. 이 판단 서비스가 어디에 있었는지 기억나세요?",
+   "gap": 2.3,
+   "ops": [
+    [
+     "wait",
+     {
+      "css": "#mainStages a.stat:nth-child(4) .stat-value"
+     },
+     20
+    ]
+   ]
+  },
+  {
+   "id": "mp0102",
+   "segment": 1,
+   "section": "1. 무엇을 왜 해 보는지 먼저 세운다",
+   "text": "에이전트 화면 오른쪽에 ‘연결됨’이라고 표시된 곳이 세 군데 있었죠. 지식 그래프, 업무 자료, 판단 서비스예요. 전에 에이전트에 연결해 둔 세 군데라고 불렀던 곳들이 바로 이론에서 배운 MCP 서버입니다. 포털에서는 ‘도구 서버’라고도 불러요.",
+   "gap": 1.3,
+   "ops": []
+  },
+  {
+   "id": "mp0103",
+   "segment": 1,
+   "section": "1. 무엇을 왜 해 보는지 먼저 세운다",
+   "text": "이번 시간에는 포털에 이미 연결해 둔 서버를 하나씩 열어 볼게요. 먼저 LLM이 도구를 고를 때 읽는 설명을 찾아보겠습니다. 그다음엔 읽기 도구 하나를 골라서 여러분이 직접 값을 넣고 불러 보실 거예요. 마지막에는 에이전트가 ‘원인 진단’을 불렀을 때 어떤 값을 넣고 무슨 답을 받았는지 찾아볼게요.",
+   "gap": 1.3,
+   "ops": []
+  },
+  {
+   "id": "mp0201",
+   "segment": 2,
+   "section": "2. 도구 연결 화면에서 서버 목록을 본다",
+   "text": "왼쪽 메뉴에서 ‘AI 에이전트’를 펼쳐 주세요. 전에 들어가 본 ‘에이전트 · 스킬’ 바로 아래에 ‘도구 연결’이 있죠. 그걸 누르세요.",
+   "gap": 2.3,
+   "ops": [
+    [
+     "click",
+     {
+      "css": "#menuList summary[data-menu=\"agents\"]"
+     },
+     {
+      "at": "‘AI 에이전트’를 펼쳐"
+     }
+    ],
+    [
+     "click",
+     {
+      "css": "#menuList a[data-tab=\"mcp\"]"
+     },
+     {
+      "at": "그걸 누르세요"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpServers > .row"
+     },
+     15
+    ]
+   ]
+  },
+  {
+   "id": "mp0202",
+   "segment": 2,
+   "section": "2. 도구 연결 화면에서 서버 목록을 본다",
+   "text": "왼쪽 목록을 위에서부터 볼게요. ‘지식 그래프’, ‘판단 서비스’, ‘업무 자료’. 아까 말씀드린 세 곳이 다 있죠. 그 아래 ‘정비 업무 자료’하고 ‘구매 업무 자료’까지, MCP 서버가 모두 다섯 개예요. 이름 옆에 ‘연결됨’이라고 표시돼 있고, 이름 밑에는 서버마다 도구를 몇 개씩 내놓았는지 적혀 있어요. 맨 위 ‘지식 그래프’는 그래프 자체가 아니라, 그래프를 읽는 도구를 두 개 내놓은 서버인 거죠. ‘정비 업무 자료’하고 ‘구매 업무 자료’는 업무 자료 가운데 정비에 쓰는 도구와 구매에 쓰는 도구만 따로 묶은 서버예요. 정비를 맡은 에이전트는 업무 자료 전체가 아니라 정비 쪽에만 연결하려고 나눠 둔 거죠.",
+   "gap": 2.0,
+   "ops": [
+    [
+     "point",
+     {
+      "css": "#mcpServers > .row",
+      "contains": "지식 그래프",
+      "nth": 0,
+      "phrase": "지식 그래프",
+      "anchor": "after"
+     },
+     {
+      "at": "‘지식 그래프’, ‘판단"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpServers > .row",
+      "contains": "판단 서비스",
+      "nth": 0,
+      "phrase": "판단 서비스",
+      "anchor": "after"
+     },
+     {
+      "at": "‘판단 서비스’, ‘업무"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpServers > .row",
+      "contains": "업무 자료",
+      "nth": 0,
+      "phrase": "업무 자료",
+      "anchor": "after"
+     },
+     {
+      "at": "‘업무 자료’. 아까"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpServers > .row",
+      "contains": "정비 업무 자료",
+      "nth": 0,
+      "phrase": "정비 업무 자료",
+      "anchor": "after"
+     },
+     {
+      "at": "그 아래 ‘정비 업무 자료’하고"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpServers > .row",
+      "contains": "구매 업무 자료",
+      "nth": 0,
+      "phrase": "구매 업무 자료",
+      "anchor": "after"
+     },
+     {
+      "at": "‘구매 업무 자료’까지"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpServers > .row .tag",
+      "exact": "연결됨",
+      "nth": 0
+     },
+     {
+      "at": "이름 옆에 ‘연결됨’이라고"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpServers > .row .row-meta",
+      "nth": 0
+     },
+     {
+      "at": "이름 밑에는 서버마다"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpServers > .row",
+      "contains": "지식 그래프",
+      "nth": 0,
+      "hl": "band"
+     },
+     {
+      "at": "맨 위 ‘지식 그래프’는"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0301",
+   "segment": 3,
+   "section": "3. 서버 하나의 도구 목록과 설명을 연다",
+   "text": "그럼 ‘판단 서비스’를 눌러 보세요. 오른쪽에 크게 적힌 ‘판단 서비스’ 바로 밑에 ‘HTTP 연결’이라고 돼 있죠. 따로 켜져 있는 서버에 주소로 찾아가서 연결하는 방식이었어요. 이 서버에는 도구가 열일곱 개 있네요. 맨 위가 ‘원인 진단’이에요. 목록을 아래로 내려 보시면 ‘대안 평가’가 있고, 조금 더 내려가면 ‘판단 제출’도 있죠. 실행 기록에서 봤던 도구 세 개가 다 여기 있었네요. 다시 맨 위로 올라갈게요.",
+   "gap": 2.3,
+   "ops": [
+    [
+     "click",
+     {
+      "css": "#mcpServers > .row",
+      "contains": "판단 서비스",
+      "nth": 0,
+      "phrase": "판단 서비스",
+      "anchor": "after"
+     },
+     {
+      "at": "‘판단 서비스’를 눌러"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpDetail .pane-title h2",
+      "contains": "판단 서비스"
+     },
+     15
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"]"
+     },
+     15
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpDetail .pane-title > p",
+      "phrase": "HTTP 연결",
+      "hl": "underline"
+     },
+     {
+      "at": "‘HTTP 연결’이라고"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] .mcp-tool-head b"
+     },
+     {
+      "at": "맨 위가 ‘원인 진단’이에요"
+     }
+    ],
+    [
+     "scroll",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"evaluate_cards\"] .mcp-tool-head b",
+      "top": 300
+     },
+     {
+      "at": "목록을 아래로 내려"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"evaluate_cards\"] .mcp-tool-head b"
+     },
+     {
+      "at": "‘대안 평가’가 있고"
+     }
+    ],
+    [
+     "scroll",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"submit_decision\"] .mcp-tool-head b",
+      "top": 300
+     },
+     {
+      "at": "조금 더 내려가면"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"submit_decision\"] .mcp-tool-head b"
+     },
+     {
+      "at": "‘판단 제출’도 있죠"
+     }
+    ],
+    [
+     "scroll",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] .mcp-tool-head b",
+      "top": 260
+     },
+     {
+      "at": "다시 맨 위로"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0302",
+   "segment": 3,
+   "section": "3. 서버 하나의 도구 목록과 설명을 연다",
+   "text": "LLM이 ‘원인 진단’을 고를 때 어떤 설명을 읽었는지 볼까요? ‘원인 진단’ 오른쪽에 있는 ‘써 보기’를 누르세요. 그 아래에 ‘에이전트가 읽는 설명 · 입력 형식’이 보이죠. 앞에 있는 화살표를 눌러서 펼쳐 주세요.",
+   "gap": 1.3,
+   "ops": [
+    [
+     "click",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] [data-try]"
+     },
+     {
+      "at": "‘써 보기’를 누르세요"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] details.mcp-info > summary"
+     },
+     15
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] details.mcp-info > summary",
+      "phrase": "에이전트가 읽는 설명 · 입력 형식"
+     },
+     {
+      "at": "‘에이전트가 읽는 설명"
+     }
+    ],
+    [
+     "click",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] details.mcp-info > summary",
+      "phrase": "에이전트가 읽는 설명 · 입력 형식",
+      "anchor": "left",
+      "dx": -10
+     },
+     {
+      "at": "화살표를 눌러서"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0303",
+   "segment": 3,
+   "section": "3. 서버 하나의 도구 목록과 설명을 연다",
+   "text": "여기 보이는 글이 서버가 보내 준 도구 설명이에요. 어려운 말이 많은데, 앞부분만 풀어 보면 원인 후보를 찾고, 증거와 견줘서, 순위를 매긴다는 얘기예요. 그 뒤에는 근거가 없으면 원인을 마음대로 고르지 말라는 말도 있는데, 이 도구가 준 결과를 어떻게 쓰라는 안내고요. 그 아래 표에는 어떤 이름으로 어떤 값을 넣어야 하는지 나와요. 포털에서는 이걸 입력 형식이라고 해요. asset에는 설비 코드를, pattern에는 어떤 경보인지를 넣으라고 돼 있네요. 우리도 처음 도구를 만들 때 이름, 하는 일, 넣을 값을 적어 줬잖아요. 그때는 에이전트 코드 안에 직접 적었는데, 지금은 이 세 가지를 서버에서 받아 옵니다. LLM은 이 설명을 읽고 도구를 골라요. 그러니 다른 사람이 만든 서버에 연결할 때는 이렇게 설명을 끝까지 펼쳐 보세요. 비밀 키 파일을 읽어 넣으라는 것처럼, 도구가 하는 일과 상관없는 줄이 숨어 있지는 않은지 보는 거예요.",
+   "gap": 2.0,
+   "ops": [
+    [
+     "scroll",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] details.mcp-info > summary",
+      "top": 120
+     },
+     {
+      "at": "여기 보이는 글이"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] details.mcp-info .mcp-more > p",
+      "nth": 0,
+      "hl": "box"
+     },
+     {
+      "at": "서버가 보내 준 도구 설명이에요"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] details.mcp-info table tbody tr",
+      "contains": "asset",
+      "nth": 0
+     },
+     {
+      "at": "그 아래 표에는"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] details.mcp-info table tbody tr",
+      "contains": "asset",
+      "nth": 0,
+      "hl": "band"
+     },
+     {
+      "at": "asset에는 설비 코드를"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"diagnose\"] details.mcp-info table tbody tr",
+      "contains": "pattern",
+      "nth": 0,
+      "hl": "band"
+     },
+     {
+      "at": "pattern에는 어떤 경보인지를"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0401",
+   "segment": 4,
+   "section": "4. 읽기 도구를 내가 고른 값으로 직접 불러 본다",
+   "text": "그럼 이번엔 우리가 직접 도구를 불러서 1호기에 그동안 어떤 정비를 했는지 찾아볼까요? 왼쪽 서버 목록에서 ‘정비 업무 자료’를 누르시고, 오른쪽에서 ‘정비 이력 조회’ 옆에 있는 ‘써 보기’를 눌러 주세요.",
+   "gap": 2.3,
+   "ops": [
+    [
+     "click",
+     {
+      "css": "#mcpServers > .row",
+      "contains": "정비 업무 자료",
+      "nth": 0,
+      "phrase": "정비 업무 자료",
+      "anchor": "after"
+     },
+     {
+      "at": "‘정비 업무 자료’를 누르시고"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpDetail .pane-title h2",
+      "contains": "정비 업무 자료"
+     },
+     15
+    ],
+    [
+     "click",
+     {
+      "css": "#mcpPane .mcp-tool",
+      "contains": "정비 이력 조회",
+      "nth": 0,
+      "phrase": "써 보기"
+     },
+     {
+      "at": "‘써 보기’를 눌러 주세요"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpPane [data-key=\"asset\"]"
+     },
+     15
+    ]
+   ]
+  },
+  {
+   "id": "mp0402",
+   "segment": 4,
+   "section": "4. 읽기 도구를 내가 고른 값으로 직접 불러 본다",
+   "text": "이번엔 설비 코드를 넣는 입력창이 하나 열렸죠. 서버가 알려 준 입력 형식을 보고 포털이 이렇게 입력창을 만들어 준 거예요. ‘설비 코드’ 옆에 괄호 안을 보시면 1호기부터 3호기까지 코드가 차례로 적혀 있어요. 첫 번째에 있는 1호기 코드, HYD-01을 그대로 입력하시고, ‘실행해 보기’를 눌러 주세요.",
+   "gap": 2.0,
+   "ops": [
+    [
+     "point",
+     {
+      "css": "#mcpPane [data-key=\"asset\"]"
+     },
+     {
+      "at": "입력창이 하나 열렸죠"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-try label",
+      "contains": "설비",
+      "nth": 0
+     },
+     {
+      "at": "‘설비 코드’ 옆에"
+     }
+    ],
+    [
+     "click",
+     {
+      "css": "#mcpPane [data-key=\"asset\"]"
+     },
+     {
+      "at": "HYD-01을 그대로"
+     }
+    ],
+    [
+     "type",
+     "HYD-01"
+    ],
+    [
+     "click",
+     {
+      "css": "#mcpCall"
+     },
+     {
+      "at": "‘실행해 보기’를 눌러"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0403",
+   "segment": 4,
+   "section": "4. 읽기 도구를 내가 고른 값으로 직접 불러 본다",
+   "text": "아래에 ‘결과를 받았습니다’라고 나오네요. 영어 이름이 죽 나오는 데는 지나서, records라고 적힌 표까지 내려가 볼게요. 이게 서버가 찾아서 돌려준 1호기의 정비 이력이에요. 쿨러 핀을 언제 세척했는지도 여기 나와 있네요. 에이전트가 이 도구를 부를 때도 똑같아요. 값을 넣어 부르면 서버가 결과를 돌려주죠.",
+   "gap": 1.3,
+   "ops": [
+    [
+     "wait",
+     {
+      "css": "#mcpResult",
+      "contains": "결과를 받았습니다",
+      "long": true
+     },
+     30
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpResult",
+      "phrase": "결과를 받았습니다",
+      "hl": "underline"
+     },
+     {
+      "at": "‘결과를 받았습니다’라고"
+     }
+    ],
+    [
+     "scroll",
+     {
+      "css": "#mcpResult h4.mcp-h",
+      "contains": "records",
+      "nth": 0,
+      "top": 200
+     },
+     {
+      "at": "영어 이름이 죽 나오는"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpResult h4.mcp-h",
+      "contains": "records",
+      "nth": 0
+     },
+     {
+      "at": "records라고 적힌 표까지"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpResult .mcp-rows",
+      "nth": 0,
+      "hl": "box"
+     },
+     {
+      "at": "이게 서버가 찾아서"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0404",
+   "segment": 4,
+   "section": "4. 읽기 도구를 내가 고른 값으로 직접 불러 본다",
+   "text": "이번엔 아까 입력한 설비 코드에서 맨 끝 숫자를 1에서 3으로 바꿔 주세요. 이렇게 하면 3호기 코드가 되죠. ‘실행해 보기’를 한 번 더 누르시면 이번에는 3호기의 정비 이력이 나와요. 같은 도구에 설비만 바꿔서 넣었더니 그 설비의 기록을 찾아 주네요.",
+   "gap": 1.3,
+   "ops": [
+    [
+     "scroll",
+     {
+      "css": "#mcpPane [data-key=\"asset\"]",
+      "top": 300
+     },
+     {
+      "at": "이번엔 아까 입력한"
+     }
+    ],
+    [
+     "click",
+     {
+      "css": "#mcpPane [data-key=\"asset\"]"
+     },
+     {
+      "at": "맨 끝 숫자를"
+     }
+    ],
+    [
+     "clear",
+     {
+      "css": "#mcpPane [data-key=\"asset\"]"
+     }
+    ],
+    [
+     "type",
+     "HYD-03"
+    ],
+    [
+     "click",
+     {
+      "css": "#mcpCall"
+     },
+     {
+      "at": "‘실행해 보기’를 한 번 더"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpResult",
+      "contains": "HYD-03",
+      "long": true
+     },
+     30
+    ]
+   ]
+  },
+  {
+   "id": "mp0501",
+   "segment": 5,
+   "section": "5. 없는 설비를 넣어 본다",
+   "text": "그럼 위에 적혀 있는 설비는 3호기까지인데, 9호기의 정비 이력을 찾아 달라고 하면 어떻게 될까요? 방금 입력한 코드에서 맨 끝 숫자 3을 9로 바꾸고 ‘실행해 보기’를 눌러 보세요.",
+   "gap": 2.3,
+   "ops": [
+    [
+     "click",
+     {
+      "css": "#mcpPane [data-key=\"asset\"]"
+     },
+     {
+      "at": "맨 끝 숫자 3을"
+     }
+    ],
+    [
+     "clear",
+     {
+      "css": "#mcpPane [data-key=\"asset\"]"
+     }
+    ],
+    [
+     "type",
+     "HYD-09"
+    ],
+    [
+     "click",
+     {
+      "css": "#mcpCall"
+     },
+     {
+      "at": "‘실행해 보기’를 눌러 보세요"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpResult",
+      "contains": "도구가 오류를 돌려줬습니다",
+      "long": true
+     },
+     30
+    ]
+   ]
+  },
+  {
+   "id": "mp0502",
+   "segment": 5,
+   "section": "5. 없는 설비를 넣어 본다",
+   "text": "이번에는 ‘도구가 오류를 돌려줬습니다’라고 나오죠. 그 아래에 뭐라고 적혀 있는지 볼게요. 업무 DB에 그 대상의 자료가 없다고 하네요. 여기서 쓸 수 있는 설비 코드도 알려 줬어요. 1호기, 2호기, 3호기예요. 서버가 빈 결과만 내놓고 넘어가지 않고, 없다는 것과 그 까닭까지 알려 준 거예요. 이렇게 답해 줘야 에이전트도 그럴듯한 기록을 지어내지 않고, 설비 코드를 바로잡아 다시 부르거나 없다고 적을 수 있죠.",
+   "gap": 2.0,
+   "ops": [
+    [
+     "point",
+     {
+      "css": "#mcpResult",
+      "phrase": "도구가 오류를 돌려줬습니다",
+      "hl": "underline"
+     },
+     {
+      "at": "‘도구가 오류를 돌려줬습니다’라고"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpResult",
+      "phrase": "그 대상의 자료가 없습니다",
+      "hl": "band"
+     },
+     {
+      "at": "업무 DB에 그 대상의"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0503",
+   "segment": 5,
+   "section": "5. 없는 설비를 넣어 본다",
+   "text": "여기서 ‘오류’라는 글자가 떴어도 서버에서 답은 왔어요. 덕분에 우리가 넣은 설비 코드부터 다시 확인해 볼 수 있죠. 그런데 서버에 아예 닿지 못했다면 자료가 있는지 없는지도 알 수 없잖아요. 그때는 확인하지 못했다고 적어야 해요. 다음 VS Code 실습에서는 서버 없이 에이전트를 돌려서 그 경우도 한번 볼게요.",
+   "gap": 1.3,
+   "ops": []
+  },
+  {
+   "id": "mp0601",
+   "segment": 6,
+   "section": "6. 써 볼 수 없는 도구를 보고, 막힌 까닭을 읽는다",
+   "text": "이번엔 에이전트가 추천안을 올릴 때 썼던 ‘판단 제출’을 찾아볼게요. 왼쪽에서 ‘판단 서비스’를 다시 누르고, 오른쪽 목록을 아래로 내려 보세요. ‘판단 제출’ 옆에 ‘써 보기 불가’라고 붙어 있죠. 오른쪽 ‘써 보기’ 단추도 흐리게 나와요. 바로 아래에 까닭이 적혀 있네요. 서버가 이 도구를 쓰기 도구로 표시했고, 포털의 ‘써 보기’에서는 쓰기 도구를 부르지 않는다고요.",
+   "gap": 2.3,
+   "ops": [
+    [
+     "click",
+     {
+      "css": "#mcpServers > .row",
+      "contains": "판단 서비스",
+      "nth": 0,
+      "phrase": "판단 서비스",
+      "anchor": "after"
+     },
+     {
+      "at": "‘판단 서비스’를 다시 누르고"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpDetail .pane-title h2",
+      "contains": "판단 서비스"
+     },
+     15
+    ],
+    [
+     "scroll",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"submit_decision\"] .mcp-tool-head b",
+      "top": 260
+     },
+     {
+      "at": "오른쪽 목록을 아래로"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"submit_decision\"] .mcp-tool-head .tag",
+      "hl": "box"
+     },
+     {
+      "at": "‘써 보기 불가’라고 붙어"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"submit_decision\"] [data-try]",
+      "anchor": "left",
+      "dx": -14
+     },
+     {
+      "at": "‘써 보기’ 단추도"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool[data-tool=\"submit_decision\"] .mcp-why",
+      "hl": "band"
+     },
+     {
+      "at": "바로 아래에 까닭이"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0602",
+   "segment": 6,
+   "section": "6. 써 볼 수 없는 도구를 보고, 막힌 까닭을 읽는다",
+   "text": "조금 더 내려가 보세요. ‘구매 판단 등록’ 옆에도 ‘써 보기 불가’라고 나와요. 두 도구 다 한 번 부르면 판단한 내용이 새로 저장돼요. 그래서 포털에서는 이렇게 시험 삼아 불러 보는 자리에서 두 도구를 다 막아 뒀어요. 그런데 앞에서 쿨러 경보를 처리한 에이전트는 분명히 ‘판단 제출’을 불렀죠.",
+   "gap": 1.3,
+   "ops": [
+    [
+     "scroll",
+     {
+      "css": "#mcpPane .mcp-tool",
+      "contains": "구매 판단 등록",
+      "nth": 0,
+      "top": 300
+     },
+     {
+      "at": "조금 더 내려가"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpPane .mcp-tool .mcp-tool-head b",
+      "contains": "구매 판단 등록",
+      "nth": 0
+     },
+     {
+      "at": "‘구매 판단 등록’ 옆에도"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0603",
+   "segment": 6,
+   "section": "6. 써 볼 수 없는 도구를 보고, 막힌 까닭을 읽는다",
+   "text": "같은 ‘판단 제출’도 에이전트가 추천안을 올릴 때는 쓸 수 있게 해 둔 거예요. 추천안이 올라왔다고 그 자리에서 설비가 움직이진 않잖아요. 사람이 추천안을 보고 승인한 뒤에야 시스템이 설비에 명령을 내립니다. 여기서 ‘쓰기’라는 표시는 서버가 붙인 안내였죠. 그 도구를 어디서 쓸 수 있게 할지는 서버에 연결하는 쪽에서 정해요. 우리도 에이전트를 서버에 연결할 때는 맡길 일에 맞춰서 허용 목록을 정해 줄 겁니다.",
+   "gap": 1.3,
+   "ops": []
+  },
+  {
+   "id": "mp0701",
+   "segment": 7,
+   "section": "7. 에이전트가 서버의 도구를 무엇을 넣어 불렀는지 견준다",
+   "text": "아까 우리는 설비 코드를 직접 넣어서 도구를 불렀죠. 그럼 에이전트는 도구를 부를 때 어떤 값을 넣었을까요? 화면을 다시 위로 올리시고, ‘판단 서비스’ 아래에 있는 ‘호출 기록’을 눌러 보세요. 에이전트가 이 서버의 도구를 부를 때마다, 어떤 값을 넣고 어떤 답을 받았는지 여기에 남아요. 가장 최근에 부른 게 맨 위에 나옵니다.",
+   "gap": 2.3,
+   "ops": [
+    [
+     "scroll",
+     {
+      "css": "#mcpDetail [data-mcp-tab=\"calls\"]",
+      "top": 200
+     },
+     {
+      "at": "화면을 다시 위로"
+     }
+    ],
+    [
+     "click",
+     {
+      "css": "#mcpDetail [data-mcp-tab=\"calls\"]"
+     },
+     {
+      "at": "‘호출 기록’을 눌러"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpCallList .mcp-calls > li:first-child"
+     },
+     15
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpCallList .mcp-calls > li:first-child .line-text > b"
+     },
+     {
+      "at": "맨 위에 나옵니다"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0702",
+   "segment": 7,
+   "section": "7. 에이전트가 서버의 도구를 무엇을 넣어 불렀는지 견준다",
+   "text": "지금은 위에 ‘판단 제출’하고 ‘대안 평가’가 보이네요. 여기서 ‘원인 진단’만 찾아볼게요. 위쪽에 ‘도구’라고 적힌 곳 바로 밑에 ‘전체’를 누르시고 ‘원인 진단’을 고르세요. 이제 ‘원인 진단’을 부른 기록만 남았죠. 그중에 ‘냉각 긴급 대응’이라고 적힌 1호기 건을 보세요. 바로 뒤에 ‘원인 진단 · 냉각 조치 제안’이라고 나오네요. 그 단계에서 도구를 부른 거예요. ‘입력’에 적힌 값 가운데 두 가지만 같이 읽어 볼게요. asset에는 아까 우리가 직접 넣어 본 1호기 코드가 있죠. pattern에 영어로 적힌 건 쿨러 성능 저하 경보라는 뜻이에요. 에이전트가 이렇게 설비하고 경보를 넣어서 원인 진단을 부른 겁니다. 그 아래 ‘결과’에는 서버가 돌려준 진단 내용이 들어 있고요.",
+   "gap": 1.3,
+   "ops": [
+    [
+     "point",
+     {
+      "css": "#mcpCallList .mcp-calls > li:first-child .line-text > b"
+     },
+     {
+      "at": "‘판단 제출’하고"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpCallTool"
+     },
+     {
+      "at": "위쪽에 ‘도구’라고"
+     }
+    ],
+    [
+     "select",
+     {
+      "css": "#mcpCallTool"
+     },
+     "diagnose",
+     {
+      "at": "‘원인 진단’을 고르세요"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "#mcpCallList .mcp-calls > li:first-child",
+      "contains": "원인 진단"
+     },
+     15
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpCallList .mcp-calls > li:first-child .line-sub",
+      "hl": "underline"
+     },
+     {
+      "at": "‘냉각 긴급 대응’이라고 적힌"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpCallList .mcp-calls > li:first-child dd code",
+      "nth": 0,
+      "phrase": "HYD-01",
+      "hl": "band"
+     },
+     {
+      "at": "asset에는 아까"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpCallList .mcp-calls > li:first-child dd code",
+      "nth": 0,
+      "phrase": "COOLER_DEGRADATION",
+      "hl": "band"
+     },
+     {
+      "at": "pattern에 영어로"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#mcpCallList .mcp-calls > li:first-child dd code",
+      "nth": 1
+     },
+     {
+      "at": "그 아래 ‘결과’에는"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0703",
+   "segment": 7,
+   "section": "7. 에이전트가 서버의 도구를 무엇을 넣어 불렀는지 견준다",
+   "text": "이 기록이 처리 건에서는 어떻게 보이는지 한번 볼까요? ‘원인 진단’ 아래에 있는 ‘처리 건에서 보기’를 눌러 주세요. 이 도구를 부른 ‘원인 진단 · 냉각 조치 제안’이 바로 열리죠. 위쪽에서 ‘실행 기록’을 눌러 보세요. ‘원인 진단을 마쳤습니다’라는 줄이 있죠. 그 밑을 보시면 가장 유력한 원인이 쿨러 핀 오염이라고 적혀 있어요. 방금 서버의 호출 기록에서 찾아본 게 바로 이거예요. 여기서는 원인 진단을 하기 전하고 그 뒤에 에이전트가 무슨 일을 했는지도 한눈에 보이죠.",
+   "gap": 1.3,
+   "ops": [
+    [
+     "click",
+     {
+      "css": "#mcpCallList .mcp-calls > li:first-child .mcp-call-acts a"
+     },
+     {
+      "at": "‘처리 건에서 보기’를"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "dialog[open]:has([data-cr-sheet-close]) [data-cr-tab=\"log\"]",
+      "long": true
+     },
+     30
+    ],
+    [
+     "click",
+     {
+      "css": "dialog[open]:has([data-cr-sheet-close]) [data-cr-tab=\"log\"]"
+     },
+     {
+      "at": "‘실행 기록’을 눌러"
+     }
+    ],
+    [
+     "wait",
+     {
+      "css": "dialog[open]:has([data-cr-sheet-close]) .line",
+      "contains": "원인 진단을 마쳤습니다",
+      "nth": 0
+     },
+     15
+    ],
+    [
+     "point",
+     {
+      "css": "dialog[open]:has([data-cr-sheet-close]) .line",
+      "contains": "원인 진단을 마쳤습니다",
+      "nth": 0,
+      "hl": "band"
+     },
+     {
+      "at": "‘원인 진단을 마쳤습니다’라는"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0704",
+   "segment": 7,
+   "section": "7. 에이전트가 서버의 도구를 무엇을 넣어 불렀는지 견준다",
+   "text": "바로 윗줄에 스킬 문서를 읽었다고 돼 있네요. 이제 여기까지 어떻게 왔는지 이어 볼까요? 스킬에서 원인을 진단할 차례라는 걸 읽고, LLM이 도구 설명을 보고 ‘원인 진단’을 골라서 어떤 값을 넣어 부를지 요청을 적어요. 그 요청을 받아서 실행하는 부분이 판단 서비스에 있는 도구를 부른 겁니다.",
+   "gap": 1.3,
+   "ops": [
+    [
+     "point",
+     {
+      "css": "dialog[open]:has([data-cr-sheet-close]) .line",
+      "contains": "스킬 문서를 읽었습니다",
+      "nth": 0
+     },
+     {
+      "at": "바로 윗줄에 스킬 문서를"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0801",
+   "segment": 8,
+   "section": "8. 해 본 것을 한 흐름으로 묶는다",
+   "text": "이번 시간에 우리가 ‘정비 이력 조회’를 부를 때는 직접 설비 코드를 넣었고, 에이전트가 ‘원인 진단’을 부를 때는 설비하고 경보를 넣었죠. 두 번 다 MCP 서버가 도구를 실행해서 결과를 돌려줬어요. 그런데 서버의 도구 목록에 있어도 ‘판단 제출’은 우리가 직접 불러 볼 수 없었잖아요. 서버가 어떤 도구를 내놓는지 살펴보고 나면, 그중에 어떤 도구를 어디까지 쓰게 할지도 정해야 하는 거예요.",
+   "gap": 2.3,
+   "ops": [
+    [
+     "click",
+     {
+      "css": "dialog[open]:has([data-cr-sheet-close]) [data-cr-sheet-close]"
+     },
+     {
+      "at": "이번 시간에 우리가"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mp0802",
+   "segment": 8,
+   "section": "8. 해 본 것을 한 흐름으로 묶는다",
+   "text": "지금까지는 포털에 이미 연결돼 있는 서버를 써 봤죠. 이제 VS Code에서 점검 기록을 찾아오는 도구를 MCP 서버로 직접 만들어 볼게요. 그러고 나서 우리 에이전트하고 정비팀 에이전트의 설정에 한 줄씩만 더해서, 두 에이전트가 같은 도구를 함께 쓰게 해 보겠습니다.",
+   "gap": 1.3,
+   "ops": []
+  }
+ ]
+}

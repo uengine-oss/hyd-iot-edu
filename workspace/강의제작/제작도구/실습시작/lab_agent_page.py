@@ -268,7 +268,9 @@ def conclusion_block(trace, expected):
         right = (pairs_html(cells) + f'<p class="note">답안지 {e(where)}</p>') if expected else missing
         body = (f'{problems}<table><thead><tr><th>에이전트의 결론</th><th>답안지</th></tr></thead>'
                 f'<tbody><tr><td class="half wide">{left}</td><td class="half narrow">{right}</td></tr></tbody></table>')
-    return f'<div class="card"><h3>{e(run_title(trace))}{stop_badge(trace)}</h3>{body}</div>'
+    skills = opened_skills(trace)                    # 스킬을 펼친 실행만 — 스킬이 없는 랩의 경보 카드는 그대로
+    head = f'<p class="meta">펼친 스킬: {e(", ".join(skills))}</p>' if skills else ''
+    return f'<div class="card"><h3>{e(run_title(trace))}{stop_badge(trace)}</h3>{head}{body}</div>'
 
 
 def rows_table(rows, columns=None):

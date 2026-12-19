@@ -73,7 +73,7 @@ class Handler(BaseHTTPRequestHandler):
             fields = dict(re.findall(r'^- (\w+): (.+)$', user, re.M))
             plan = [p for p in [('open_skill', {'name': 'cooler-alarm-response'}),
                                 ('run_graph_query', {'query': 'MATCH (f:FailureMode)<-[:CAUSES]-(c:Cause) RETURN f.id, c.id, c.name'}),
-                                ('compare_evidence', {'asset': fields['asset'], 'alarm_time': fields['time'], 'evidence_id': 'evd:cooler-fouling-ce-low'}),
+                                ('compare_evidence', {'asset': fields['asset'], 'alarm_time': fields['time'], 'cause_id': 'cause:cooler-fin-fouling'}),
                                 ('judge_actions', {'asset': fields['asset'], 'alarm_time': fields['time']})] if p[0] in tools]
             final = json.dumps({'원인': '가짜', '추천 조치': '가짜', '다른 선택지와 고른 이유': '가짜', '사람이 정할 것': '가짜', '확인하지 못한 것': '없음'}, ensure_ascii=False)
             return self.answer(step, plan, final)

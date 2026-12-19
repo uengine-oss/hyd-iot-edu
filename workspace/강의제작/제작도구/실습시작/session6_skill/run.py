@@ -1,7 +1,7 @@
 """일하는 방법을 스킬로 꺼내 쓰는 에이전트 — 실행 파일(미리 만들어 둔 코드, 고치지 않는다). 쓸 수 있는 명령:
 
     python run.py load                             랩 DB를 켜고 data/model/graph.json을 올린다(처음 한 번, 랩 DB를 새로 만들었을 때도)
-    python run.py tools                            모델이 받는 도구 목록을 그대로 띄운다(app/features/tools.py의 함수 + 스킬 펼치기 도구)
+    python run.py tools                            LLM이 받는 도구 목록을 그대로 띄운다(app/features/tools.py의 함수 + 스킬 펼치기 도구)
     python run.py agent 1                          경보 1(data/alarms.csv)을 에이전트에게 맡긴다 — 여럿은 띄어 쓰고(agent 1 3), 모두는 agent all
     python run.py agent 1 --without <도구 이름>     그 도구를 목록에서 뺀 채 돌린다
     python run.py agent --asset <설비> --at <시각>  기록에 없는 때를 경보로 삼아 돌린다(시각 예: 2026-11-03T02:14:00+09:00)
@@ -12,7 +12,7 @@
 에이전트: app/features/(지시 instructions.md · 설정 agent.json · 도구 tools.py)가 이 랩의 에이전트다. 정비팀 에이전트는 app/features/maintenance_team/
 (지시 · 설정만 — 자기 도구는 없다)이고, 두 에이전트 모두 같은 스킬 자리를 읽는다.
 스킬 자리: app/features/skills/<스킬 이름>/ — SKILL.md(맨 위에 name · description, 그 아래 본문)와 그 일의 결과의 형식(result_fields.json) ·
-결과 코드(result.py)를 둔다. 꼴과 에이전트가 스킬을 쓰는 차례는 app/utils/skills.py 맨 위 설명.
+결과를 그 형식에 담는 코드(result.py)를 둔다. 꼴과 에이전트가 스킬을 쓰는 차례는 app/utils/skills.py 맨 위 설명.
 답안지: 경보는 app/features/expected.csv(첫 열이 경보 번호), 점검 일은 app/features/inspection_expected.csv(첫 열이 설비, 한 줄에 남은 정비 하나).
 inspect로 맡긴 일의 결과 옆에는 그 설비의 줄이 나란히 선다.
 에이전트 루프 · 실행 기록 · 결과 화면은 app/utils/lab_agent.py, 랩 DB에 쿼리를 보내는 통로는 app/utils/graph.py, 랩 DB 준비는 app/utils/db.py가 한다.

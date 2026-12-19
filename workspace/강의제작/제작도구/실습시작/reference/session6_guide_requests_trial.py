@@ -45,10 +45,12 @@ TOOL, ARG, NAME = '<서버 도구>', '<첫 인자>', '<서버 이름>'
 from session6_lab_guides import TASK_1, TASK_TEAM, TASK_GRAPH      # noqa: E402 — 맡길 일 글은 가이드 원고 한 곳이 갖는다
 REQUESTS_URL = 'http://127.0.0.1:8765/mcp'
 SKILL = [('02', ('env',)), ('02', ('run', 'load')),
-         ('03', ('ask', 1, NEW)), ('04', ('ask', 1, GO)), ('04', ('run', 'agent', 'all')),
+         ('03', ('run', 'inspect', 'HYD-01')), ('03', ('ask', 1, NEW)), ('04', ('ask', 1, GO)), ('04', ('run', 'agent', 'all')),
          ('05', ('ask', 1, GO)), ('05', ('ask', 2, GO)), ('06', ('ask', 1, GO)),
          ('07', ('run', 'inspect', 'HYD-01')), ('08', ('ask', 1, GO)), ('09', ('run', 'inspect', 'HYD-03')),
-         ('10', ('run', 'inspect', 'HYD-03', '--agent', 'maintenance_team'))]
+         ('10', ('run', 'inspect', 'HYD-02')), ('10', ('ask', 1, GO)), ('10', ('ask', 2, GO)), ('10', ('run', 'inspect', 'HYD-02')),
+         ('10', ('run', 'inspect', 'HYD-01')), ('10', ('run', 'agent', '1')),
+         ('11', ('run', 'inspect', 'HYD-02', '--agent', 'maintenance_team'))]
 MCP = [('02', ('env',)), ('02', ('run', 'load')), ('02', ('run', 'tools')),
        ('03', ('ask', 1, NEW)), ('04', ('ask', 1, GO)), ('04', ('run', 'server-tools', SERVER_FILE)),
        ('04', ('run', 'call', SERVER_FILE, TOOL, ARG + '=../../mcp-agent-lab/data/notes/followup')),
@@ -56,7 +58,7 @@ MCP = [('02', ('env',)), ('02', ('run', 'load')), ('02', ('run', 'tools')),
        ('06', ('ask', 1, GO)), ('06', ('run', 'ask', TASK_1)),
        ('07', ('run', 'ask', TASK_1, '--without-server', NAME)),
        ('08', ('ask', 1, GO)), ('08', ('run', 'ask', TASK_TEAM, '--agent', 'maintenance_team')),
-       ('09', ('serve',)), ('09', ('run', 'server-tools', REQUESTS_URL)), ('09', ('ask', 1, GO)), ('09', ('ask', 2, GO)), ('09', ('run', 'tools')),
+       ('09', ('serve',)), ('09', ('run', 'server-tools', REQUESTS_URL)), ('09', ('ask', 1, GO)), ('09', ('run', 'tools')),
        ('10', ('ask', 1, GO)), ('10', ('ask', 2, GO)), ('10', ('run', 'ask', TASK_1))]
 ADD = '실전반 덧붙임'
 PATHS = {'skill': ('## 3. VS Code 1', 'skill-agent-lab', SKILL), 'mcp': ('## 5. VS Code 2', 'mcp-agent-lab', MCP)}

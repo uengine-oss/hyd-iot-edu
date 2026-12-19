@@ -1,18 +1,18 @@
-"""회사 시스템에 닿는 도구를 MCP 서버로 잇는 에이전트 — 실행 파일(미리 만들어 둔 코드, 고치지 않는다). 쓸 수 있는 명령:
+"""회사 시스템에 닿는 도구를 MCP 서버로 연결하는 에이전트 — 실행 파일(미리 만들어 둔 코드, 고치지 않는다). 쓸 수 있는 명령:
 
     python run.py load                             랩 DB를 켜고 data/model/graph.json을 올린다(처음 한 번, 랩 DB를 새로 만들었을 때도)
-    python run.py tools                            모델이 받는 도구 목록을 그대로 띄운다(도구마다 어디서 왔는지 — 에이전트 안 · 스킬 자리 · 이은 MCP 서버)
+    python run.py tools                            LLM이 받는 도구 목록을 그대로 띄운다(도구마다 어디서 왔는지 — 에이전트 안 · 스킬 자리 · 연결한 MCP 서버)
     python run.py agent 1                          경보 1(data/alarms.csv)을 에이전트에게 맡긴다 — 여럿은 띄어 쓰고(agent 1 3), 모두는 agent all
     python run.py ask "<맡길 일>"                   맡길 일을 글로 준다(예: python run.py ask "1호기의 가장 최근 점검 두 번에서 남은 정비를 추려 줘")
-    python run.py server-tools <서버>               그 MCP 서버가 내놓는 도구 목록을 띄운다(에이전트에 잇기 전에 읽어 본다)
-    python run.py call <서버> <도구> [이름=값 …]     그 MCP 서버의 도구 하나를 직접 부른다(모델은 부르지 않는다)
+    python run.py server-tools <서버>               그 MCP 서버가 내놓는 도구 목록을 띄운다(에이전트를 연결하기 전에 읽어 본다)
+    python run.py call <서버> <도구> [이름=값 …]     그 MCP 서버의 도구 하나를 직접 부른다(LLM은 부르지 않는다)
     --agent maintenance_team                       app/features의 에이전트 대신 정비팀 에이전트(app/features/maintenance_team/)로 돌린다
     --without-server <서버 이름>                    설정에 적힌 그 서버를 이번 실행에서만 띄우지 않는다
     --no-open                                      결과 화면(output/result.html)을 브라우저로 열지 않는다
 
 에이전트: app/features/(지시 instructions.md · 설정 agent.json · 도구 tools.py)가 이 랩의 에이전트다. 정비팀 에이전트는 app/features/maintenance_team/
 (지시 · 설정만 — 자기 도구는 없다). 두 에이전트 모두 같은 스킬 자리(app/features/skills/ — app/utils/skills.py 맨 위 설명)를 읽는다.
-MCP 서버를 잇는 설정은 에이전트 설정 파일(agent.json)의 "mcp_servers"다 — 꼴은 app/utils/mcp_client.py 맨 위 설명. 서버 파일을 짓는 틀은
+MCP 서버에 연결하는 설정은 에이전트 설정 파일(agent.json)의 "mcp_servers"다 — 꼴은 app/utils/mcp_client.py 맨 위 설명. 서버 파일을 짓는 틀은
 app/utils/mcp_server.py(꼴은 그 맨 위 설명), 이 랩에서 짓는 서버 자리는 app/features/inspection_server.py다.
 정비 시스템: 랩 폴더 옆 maintenance-system/ — 점검 기록(inspections/)과 정비팀이 운영하는 정비 요청 서버(request_server.py · requests.csv).
 답안지: 경보는 app/features/expected.csv(첫 열이 경보 번호), 점검 일은 app/features/inspection_expected.csv(첫 열이 설비, 한 줄에 남은 정비 하나).

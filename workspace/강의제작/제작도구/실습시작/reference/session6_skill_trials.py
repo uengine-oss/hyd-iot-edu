@@ -233,7 +233,7 @@ def guide_walk_end(c, key, shown, outputs, out):
 
 def guide_skill(c, built, out, port):
     """6-3 가이드와 그 추가 단계 가이드의 명령 창 결과(GD.SHOWN['skill'])를 실제 출력과 견준다 — 실전반 ZIP을 풀고(실전반 학생처럼 공통 과정에서 추가 단계까지
-    한 폴더로) 강사 판을 단계 차례대로 넣는다. 3단계 경보 스킬로 옮김(점검 일은 아직) → 6단계 답안지 · 점검 스킬 → 11단계 실전반 강사 판(추가 단계 자료는
+    한 폴더로) 강사 판을 단계 차례대로 넣는다. 3단계 경보 스킬로 옮김(점검 일은 아직) → 6단계 답안지 · 점검 스킬 → 12단계 실전반 강사 판(추가 단계 자료는
     실전반 ZIP의 extra/에 처음부터 있다). 공통 과정의 명령 · 제공 코드는 통합반 ZIP과 같다(same_zip)."""
     name = B.LABS['skill']['name']
     lab = unzip(built, '실전반', name, out / 'guide-skill')
@@ -256,16 +256,21 @@ def guide_skill(c, built, out, port):
     try:
         env(lab, port)
         run('01', 'load')
+        run('02', 'inspect', 'HYD-01', '--no-open')      # 나누기 전 — 받은 그대로의 에이전트에게 점검 기록을 맡긴다(가이드 3단계 첫 명령)
         put({rel: text for rel, text in ref.items() if 'inspection-followup' not in rel} | {'app/features/' + D6.INSPECTION_EXPECTED_FILE: D6.INSPECTION_EXPECTED_BLANK})
         run('03', 'agent', 'all', '--no-open')
         put(ref)
         run('06', 'inspect', 'HYD-01', '--no-open')
         run('07', 'inspect', 'HYD-01', '--no-open')
         run('08', 'inspect', 'HYD-03', '--no-open')
-        run('09', 'inspect', 'HYD-03', '--agent', 'maintenance_team', '--no-open')
-        run('10', 'inspect', 'HYD-01', '--no-open')
-        put(B.skill_reference('실전반'))
+        run('09a', 'inspect', 'HYD-02', '--no-open')
+        run('09b', 'inspect', 'HYD-02', '--no-open')
+        run('09c', 'inspect', 'HYD-01', '--no-open')
+        run('09d', 'agent', '1', '--no-open')
+        run('10', 'inspect', 'HYD-02', '--agent', 'maintenance_team', '--no-open')
         run('11', 'inspect', 'HYD-01', '--no-open')
+        put(B.skill_reference('실전반'))
+        run('12', 'inspect', 'HYD-01', '--no-open')
     finally:
         B5.remove_lab_db(lab)
         (lab / '.env').unlink(missing_ok=True)
@@ -300,7 +305,7 @@ def trials(built, out, guide_only=False):
         c('정비팀 에이전트 도구 목록 = 스킬 펼치기 하나', code == 0 and names == ['open_skill'], (code, names))
         code, text = B5.run_lab(student, 'inspect', 'HYD-01', '--no-open')
         c('키 없이 inspect — 부르지 않고 키 넣는 법 · 완성본 ZIP 이름을 알림', code == 2 and 'skill-agent-lab-completed.zip' in text, text[-400:])
-        code, text = B5.run_lab(student, 'inspect', 'HYD-02', '--no-open')
+        code, text = B5.run_lab(student, 'inspect', 'HYD-04', '--no-open')
         c('기록이 없는 설비 — 있는 설비를 대며 멈춤', code != 0 and 'HYD-01' in text and 'HYD-03' in text, text[-400:])
         env(student, port)
         code, text = B5.run_lab(student, 'load')
@@ -352,6 +357,9 @@ def trials(built, out, guide_only=False):
             page = (ref / 'output/result.html').read_text(encoding='utf-8')
             c(f'강사 판 점검 {asset} — 결과 화면에 펼친 스킬 · 답안지 · 남은 정비 표', '펼친 스킬: inspection-followup' in page and '<h4>답안지</h4>' in page
               and '어큐뮬레이터' in page, page[:300])
+        code, text = B5.run_lab(ref, 'inspect', 'HYD-02', '--no-open')
+        c('강사 판 점검 HYD-02 — 답안지에 2호기 줄이 없다고 알림(10단계: 맞는지는 기록을 쓴 사람에게)',
+          code == 0 and '이 일의 줄이 아직 없습니다 — 설비 HYD-02' in (ref / 'output/result.html').read_text(encoding='utf-8'), text[-400:])
         code, text = B5.run_lab(ref, 'inspect', 'HYD-03', '--agent', 'maintenance_team', '--no-open')
         t = trace(ref, 'inspect-HYD-03--maintenance_team')
         c('정비팀 에이전트 3호기 — 같은 점검 스킬을 펼치고 그 형식으로 담김(설명 글 사이의 JSON 상자를 읽고 상자 밖 글을 알림)', code == 0 and t and t['request'].get('agent') == 'maintenance_team'

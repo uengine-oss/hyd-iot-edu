@@ -1,12 +1,12 @@
-"""MCP 서버 잇기 — 에이전트가 MCP 서버에 이어, 서버가 내놓는 도구를 자기 도구처럼 쓰게 하는 코드(미리 만들어 둔 것, 고치지 않는다).
+"""MCP 서버에 연결하기 — 에이전트가 MCP 서버에 연결해, 서버가 내놓는 도구를 자기 도구처럼 쓰게 하는 코드(미리 만들어 둔 것, 고치지 않는다).
 run.py가 lab_agent.main(extensions=[skills, mcp_client])로 넘긴다. 파이썬 3.13 이상 표준 라이브러리만 쓴다.
 
 MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한 가지 방식으로 쓰게 하는 공개 표준이다. 서버는 자기 도구의 목록(이름 · 설명 · 넣을 값)을
 내놓고, 에이전트는 서버에 이어 그 목록을 받아 모델에게 넘기며, 모델이 고른 도구를 서버에 불러 달라고 보낸다(명세 modelcontextprotocol.io, 판 2025-06-18).
 
-잇는 설정 — 에이전트 설정 파일(app/features/agent.json — 에이전트를 여럿 둔 랩(run.py의 agents)이면 고른 에이전트 폴더의 agent.json)의 "mcp_servers"에 서버마다 한 줄:
+연결하는 설정 — 에이전트 설정 파일(app/features/agent.json — 에이전트를 여럿 둔 랩(run.py의 agents)이면 고른 에이전트 폴더의 agent.json)의 "mcp_servers"에 서버마다 한 줄:
     "mcp_servers": {
-        "<서버 이름>": {"command": "python", "args": ["app/features/<서버 파일>.py"]},       에이전트가 직접 띄워 잇는 서버(stdio)
+        "<서버 이름>": {"command": "python", "args": ["app/features/<서버 파일>.py"]},       에이전트가 직접 띄워 연결하는 서버(stdio)
         "<서버 이름>": {"url": "http://127.0.0.1:8765/mcp", "enabled_tools": ["<도구>"]}    따로 켜져 있어 주소로 찾아가는 서버(HTTP)
     }
     command · args     에이전트가 띄울 명령과 그 뒤의 값(랩 폴더에서 띄운다). command가 python이면 지금 도는 파이썬으로 띄운다(UTF-8 모드).
@@ -27,11 +27,11 @@ MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한
 모두 이 하나를 지나 같으므로, 기록으로 다시 보여도 요청 열쇠가 어긋나지 않고, 녹화한 사람의 계정이 기록 · 완성본에 남지 않는다. 자료 속 주소(메일 받는 사람 ·
 표 · 메모의 글)는 계정을 가리키는 칸이 아니라 그대로 둔다.
 
-돌릴 때(tools · agent · ask …): 설정에 적힌 서버를 차례로 이어 도구 목록을 받는다. 닿지 못한 서버(띄우지 못함 · 주소에 닿지 못함 · 약속대로 답하지 않음)는
+돌릴 때(tools · agent · ask …): 설정에 적힌 서버에 차례로 연결해 도구 목록을 받는다. 닿지 못한 서버(띄우지 못함 · 주소에 닿지 못함 · 약속대로 답하지 않음)는
 그 까닭을 터미널 · 실행 기록 · 결과 화면에 남기고, 그 서버의 도구 없이 돈다 — 모델에게도 그 서버에 닿지 못해 그 도구가 이번에 없다고 알린다(지어내지 않게).
-    --without-server <서버 이름>      설정은 그대로 두고, 이번 실행에서만 그 서버를 띄우지 · 잇지 않는다(거듭 쓸 수 있다)
+    --without-server <서버 이름>      설정은 그대로 두고, 이번 실행에서만 그 서버를 띄우거나 연결하지 않는다(거듭 쓸 수 있다)
 
-명령(서버를 에이전트에 잇기 전에 사람이 직접 해 본다):
+명령(에이전트를 서버에 연결하기 전에 사람이 직접 해 본다):
     python run.py server-tools <서버>             그 서버가 내놓는 도구 목록을 그대로 띄운다(이름 · 설명 · 넣을 값 · 서버가 붙인 표시). output/server_tools/에도 쓴다
     python run.py call <서버> <도구> [이름=값 …]   그 서버의 도구 하나를 넣은 값으로 직접 불러 돌려준 것을 띄운다(모델은 부르지 않는다)
     <서버>는 설정에 적힌 서버 이름, 서버 파일(…py — stdio로 띄운다), 또는 주소(http://…) 가운데 하나다. 값은 JSON으로 읽히면 그 값(숫자 · true …), 아니면 글이다.
@@ -71,7 +71,7 @@ ACCOUNT_KEYS = frozenset({'owner', 'owners', 'owner_name', 'ownerName', 'owner_e
 ACCOUNT_PARAMS = ('ouid', 'authuser')          # 구글 주소에 붙는 로그인 사용자 번호 · 계정 차례
 ACCOUNT_PARAM = re.compile(r'([?&](?:' + '|'.join(ACCOUNT_PARAMS) + r')=)(?!\(로그인한 계정\))[^&#\s"\']+')
 _ACCOUNT_SEEN = set()        # 이번 실행에서 계정 칸에서 본 값 — 다른 자리에 또 나오면 거기서도 가린다
-_SERVERS = {}                # 이번 실행에서 이은 서버 {이름: Server}
+_SERVERS = {}                # 이번 실행에서 연결한 서버 {이름: Server}
 _STATE = []                  # 설정에 적힌 서버마다 (이름, 상태 글, 이었나)
 
 
@@ -88,7 +88,7 @@ class Server:
         self.session, self.version, self.info, self.tools = None, None, {}, []
         self.token, self.recorded = None, False      # 로그인 토큰(auth 서버) · 녹화 때의 도구 목록으로만 세운 서버인가(recorded_server)
 
-    # ── 잇기 ──
+    # ── 연결하기 ──
     def connect(self):
         if 'url' in self.spec:
             self.url = self.spec['url']
@@ -267,7 +267,7 @@ def login_token(service, refresh=False):
     except ModuleNotFoundError as exc:
         if exc.name != 'app.utils.oauth':
             raise
-        raise A.Stop(f'로그인해 쓰는 서버(auth: {service})는 로그인 코드 app/utils/oauth.py가 있어야 잇습니다 — 받은 ZIP의 파일을 지우지 않습니다.')
+        raise A.Stop(f'로그인해 쓰는 서버(auth: {service})는 로그인 코드 app/utils/oauth.py가 있어야 연결합니다 — 받은 ZIP의 파일을 지우지 않습니다.')
     value = oauth.token(service, refresh=refresh)
     if not value:
         title = service_title(service)
@@ -389,7 +389,7 @@ def configured(settings=None):
         if unknown:
             raise A.Stop(f'{where} mcp_servers.{name}의 {", ".join(unknown)} — 읽지 않는 이름입니다(읽는 이름: {" · ".join(KEYS)}).')
         if 'auth' in spec and not ('url' in spec and isinstance(spec['auth'], str) and spec['auth'].strip()):
-            raise A.Stop(f'{where} mcp_servers.{name}.auth — 주소로 잇는 서버(url)에만, 로그인할 서비스 이름 글 하나로 적습니다(예: "auth": "notion").')
+            raise A.Stop(f'{where} mcp_servers.{name}.auth — 주소로 연결하는 서버(url)에만, 로그인할 서비스 이름 글 하나로 적습니다(예: "auth": "notion").')
         for key in ('args', 'enabled_tools', 'disabled_tools'):
             if key in spec and not (isinstance(spec[key], list) and all(isinstance(x, str) for x in spec[key])):
                 raise A.Stop(f'{where} mcp_servers.{name}.{key}는 글의 목록(["…", "…"])이어야 합니다.')
@@ -398,7 +398,7 @@ def configured(settings=None):
 
 # ───────────── 확장 자리(lab_agent 머리 설명 「확장」) ─────────────
 def add_arguments(parser):
-    parser.add_argument('--without-server', action='append', default=[], metavar='서버', help='설정에 적힌 그 서버를 이번 실행에서 띄우지 · 잇지 않는다')
+    parser.add_argument('--without-server', action='append', default=[], metavar='서버', help='설정에 적힌 그 서버를 이번 실행에서 띄우거나 연결하지 않는다')
 
 
 def start(args, agent):
@@ -410,7 +410,7 @@ def start(args, agent):
     if unknown:
         raise A.Stop(f'--without-server {", ".join(unknown)}: 이 에이전트 설정({A.FILES["settings"]})에 없는 서버입니다. 있는 서버: {", ".join(servers) or "없음"}.')
     keyless = (any(spec.get('auth') for spec in servers.values()) and not A.settings_env()['LLM_API_KEY']
-               and getattr(args, 'command', None) != 'tools')      # 도구 목록만 보는 tools는 LLM을 부르지 않는다 — 키가 없어도 서버에 실제로 잇는다(머리 설명)
+               and getattr(args, 'command', None) != 'tools')      # 도구 목록만 보는 tools는 LLM을 부르지 않는다 — 키가 없어도 서버에 실제로 연결한다(머리 설명)
     try:
         for name, spec in servers.items():
             if name in off:
@@ -437,11 +437,11 @@ def start(args, agent):
             if spec.get('auth'):
                 keep_server_tools(server)
             kept, offered = len(kept_tools(name, server)), len(server.tools)
-            _STATE.append((name, f'{label(name, server)} — 이음, 도구 {kept}개' + (f'(서버가 내놓은 {offered}개 가운데 허용 목록의 것만)' if kept != offered else ''), True))
+            _STATE.append((name, f'{label(name, server)} — 연결됨, 도구 {kept}개' + (f'(서버가 내놓은 {offered}개 가운데 허용 목록의 것만)' if kept != offered else ''), True))
     except A.Stop:                                   # 로그인하지 않은 서버에서 멈출 때 — 앞서 띄운 서버를 끄고 멈춘다
         finish()
         raise
-    for _, text, ok in _STATE:                       # 이은 서버는 여기서, 닿지 못한 서버는 이 코드가 notes()로 알린다
+    for _, text, ok in _STATE:                       # 연결한 서버는 여기서, 닿지 못한 서버는 이 코드가 notes()로 알린다
         if ok:
             A.say(text)
 
@@ -494,7 +494,7 @@ def instructions():
 
 
 def notes():
-    """실행 기록 · 결과 화면에 남길 알림 — 띄우지 않았거나 닿지 못한 서버(이은 서버는 start가 터미널에 이미 알렸다)."""
+    """실행 기록 · 결과 화면에 남길 알림 — 띄우지 않았거나 닿지 못한 서버(연결한 서버는 start가 터미널에 이미 알렸다)."""
     return [text for _, text, ok in _STATE if not ok]
 
 
@@ -506,7 +506,7 @@ def finish():
 
 # ───────────── 명령: server-tools · call ─────────────
 def target(text):
-    """<서버> 글 → Server(아직 잇기 전). 설정의 서버 이름 · 서버 파일(.py) · 주소."""
+    """<서버> 글 → Server(아직 연결하기 전). 설정의 서버 이름 · 서버 파일(.py) · 주소."""
     if text.startswith(('http://', 'https://')):
         return Server(text, {'url': text})
     if text.endswith('.py'):
@@ -526,7 +526,7 @@ def command_server_tools(args):
     try:
         server.connect()
     except McpError as exc:
-        raise A.Stop(f'{args.targets[0]}에 잇지 못했습니다 — {exc}')
+        raise A.Stop(f'{args.targets[0]}에 연결하지 못했습니다 — {exc}')
     finally:
         server.close()
     info = server.info or {}
@@ -592,7 +592,7 @@ def command_call(args):
         except McpError as exc:
             raise A.Stop(f'부르지 못했습니다 — {exc}')
     except McpError as exc:
-        raise A.Stop(f'{server_text}에 잇지 못했습니다 — {exc}')
+        raise A.Stop(f'{server_text}에 연결하지 못했습니다 — {exc}')
     finally:
         server.close()
     A.say('돌려준 것:')

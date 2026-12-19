@@ -3,7 +3,7 @@
 서버 파일(예: app/features/inspection_server.py)이 이렇게 쓴다:
     from app.utils.mcp_server import read_only, serve
 
-    @read_only                                  # (붙이면) 이 도구에 읽기 전용 표시(readOnlyHint)를 단다 — 서버를 잇는 쪽에 알리는 안내다.
+    @read_only                                  # (붙이면) 이 도구에 읽기 전용 표시(readOnlyHint)를 단다 — 서버에 연결하는 쪽에 알리는 안내다.
     def find_something(asset: str) -> dict:     #  실제로 무엇을 읽고 무엇을 못 하게 막는지는 함수의 코드가 정한다
         \"\"\"도구 설명 — 모델이 읽고 고르는 글.
 
@@ -20,8 +20,8 @@
 - 이 틀이 MCP 명세(modelcontextprotocol.io, 판 2025-06-18)대로 주고받는다: 표준 입출력에 한 줄에 JSON-RPC 메시지 하나(stdio). initialize에 서버 이름과
   할 수 있는 일(도구)을 답하고, tools/list에 도구마다 name · description · inputSchema(넣을 값의 꼴)와 표시(annotations)를, tools/call에 그 함수를 불러
   돌려준 값을 글(content)과 구조화된 값(structuredContent)으로 답한다. 넣은 값이 꼴에 맞지 않거나 함수가 예외를 내면 서버를 멈추지 않고 그 까닭을
-  오류 결과(isError)로 돌려준다 — 잇는 쪽(에이전트)이 그것을 읽고 지어내지 않게.
-- 이 서버는 잇는 쪽이 띄운다(에이전트 설정의 command · args — app/utils/mcp_client.py). 사람이 직접 띄울 일은 없고, 도구를 직접 불러 보려면
+  오류 결과(isError)로 돌려준다 — 연결하는 쪽(에이전트)이 그것을 읽고 지어내지 않게.
+- 이 서버는 연결하는 쪽이 띄운다(에이전트 설정의 command · args — app/utils/mcp_client.py). 사람이 직접 띄울 일은 없고, 도구를 직접 불러 보려면
   python run.py call <서버 파일> <도구> 이름=값 을 쓴다. 표준 출력은 주고받기에만 쓰므로 함수 안의 print는 표준 오류로 옮겨 적는다.
 """
 from datetime import date, datetime, time as dtime
@@ -30,7 +30,7 @@ import inspect
 import json
 import sys
 
-PROTOCOLS = ('2025-11-25', '2025-06-18', '2025-03-26')      # 아는 판 — 잇는 쪽이 이 가운데 하나를 말하면 그 판으로, 아니면 맨 앞 판으로 답한다
+PROTOCOLS = ('2025-11-25', '2025-06-18', '2025-03-26')      # 아는 판 — 연결하는 쪽이 이 가운데 하나를 말하면 그 판으로, 아니면 맨 앞 판으로 답한다
 
 
 def read_only(fn):
