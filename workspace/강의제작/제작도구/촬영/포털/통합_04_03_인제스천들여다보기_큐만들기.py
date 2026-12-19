@@ -138,7 +138,7 @@ OPS = {
            H(TEXT(f'{FAB} .field-hint', contains='고온 구간으로 기록한 로트'), 'band'), C(T('#fabRun')), W(T(RESULT_H2, contains='물은 항목 6개의 값을 모두 읽었습니다'), 10),
            W(T(Q2(5, 2), exact='0 분'), 5)],      # g0413이 「여기에 0분이라고 나오면」이라고 한다 — 최근 한 시간에 1호기 유온이 55 ℃를 넘은 PC면 여기서 멈춘다
  'g0412': [H(TEXT(RESULT_H2), 'band'), H(T(f'{ANS} > .table-container thead th:nth-child(3)', exact='원천'), 'underline'), H(BOTH(Q2(1, 3), Q2(4, 3), exact='업무 DB'), 'box'),
-           H(T(Q2(1, 1)), 'underline', keep=True), H(BOTH(Q2(5, 3), Q2(6, 3), exact='시계열 DB'), 'box'), H(T(Q2(1, 2)), 'box'), H(T(Q2(5, 2)), 'box', keep=True)],
+           H(T(Q2(1, 1)), 'underline', keep=True), H(BOTH(Q2(5, 3), Q2(6, 3), exact='시계열 DB'), 'box')],
  'g0413': [H(TEXT(LIMIT, contains='기준값'), 'band'), H(T(Q2(5, 1), contains='기준 초과 시간'), 'box'), H(T(Q2(5, 2), exact='0 분'), 'underline', keep=True),
            H(T(LIMIT, contains='기준값', phrase='지식 그래프', anchor='below'), 'underline'), H(BOTH(Q2(1, 2), Q2(6, 2)), 'box', keep=True)],
  'g0414': [바로(P(쉼자리))],

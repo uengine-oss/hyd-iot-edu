@@ -4,7 +4,7 @@
 
 - 길이: 시간표(기본 산출물/영상/_작업/영상_자막_기록/, --시간표 폴더들 아래에서 먼저 찾음)의 장 구획 음성(쉼 포함) 초. 묶음(NN~MM)은 둘째 장 시작 시각으로 나눈다. --어림이면 대본 시간 계수.
 - 덱키는 「통합」에 회차를 붙인 꼴 하나다 — 이론 덱은 두 반 · 온라인 · 현장 수업이 같이 쓰는 한 벌이라 통합반 자리에만 있다.
-- 강조: 구성/통합반/<NN>회차/강조_*.json의 장별 표시 수, --계획 틀(예 작업/x/{덱}/강조계획.json)이 있으면 계획 수를 함께 적는다.
+- 강조: 구성/통합반/<NN>회차/ 아래 지금 대본마다의 강조 설정(강조_통합반_<NN>회차_<대본 이름>.json)의 장별 표시 수, --계획 틀(예 작업/x/{덱}/강조계획.json)이 있으면 계획 수를 함께 적는다.
 - 대상 · 까닭: --바탕(같은 표가 `## 덱키` 절 아래 있는 판, 음성 전 판을 준다 — 생성한 판을 다시 바탕으로 쓰면 까닭이 굳는다). 없으면 대상 = 덱 제목 + 계획의 대상.
 - 강조가 0인 장의 까닭: 바탕 표, --뺀목록 틀(한 줄 = 계획번호|편|장|대상|까닭), --까닭 파일({"덱키": {"장": "까닭"}}) 순서. 하나도 없는 장이 있으면 쓰지 않고 목록을 내고 멈춘다.
 - --어림 --장 1-8: 덱 하나의 단원만 확인해 같은 --출력에 누적한다. 해당 범위의 까닭은 이번 입력에서 받는다. 장 순서가 바뀌면 영향을 받은 행을 먼저 확인한다.
@@ -142,7 +142,8 @@ def main():
         if text.startswith(PIECES + "\n") and set(base) != set(all_slides):
             sys.exit(f"{key}: 누적표에서 덱과 다른 장 {sorted(set(all_slides) ^ set(base))} — 전 단원 점검 뒤 실행한다")
         ln = estimates(sd) if a.rough else lengths(course, nn, sd, folders, a.partial)
-        final, _ = counts(sorted((G / f"제작도구/구성/{course}/{nn}회차").glob("강조_*.json")))
+        # 지금 대본에 딸린 설정만 센다 — 이름이 바뀐 옛 편의 설정도 다시 만들 재료로 그 폴더에 남아 있다
+        final, _ = counts([c for x in sorted(sd.glob("*.md")) if (c := G / f"제작도구/구성/{course}/{nn}회차/강조_{course}_{nn}회차_{x.stem}.json").exists()])
         plan, ptargets = {}, {}
         if a.plan and Path(a.plan.format(덱=key)).exists():
             plan, ptargets = counts([a.plan.format(덱=key)])
