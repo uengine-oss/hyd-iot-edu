@@ -29,8 +29,8 @@ FLOW = HERE.parent / '구성/통합반/06회차/실습흐름.md'
 SECTIONS = {'skill': '## 3. VS Code 1', 'mcp': '## 5. VS Code 2'}
 ADD = '실전반 덧붙임'          # 흐름 정본에서 추가 단계 부탁 글이 든 절 이름(작업자 문서의 이름 — 학생 글에는 쓰지 않는다)
 TASK_1 = '1호기의 가장 최근 점검 두 번에서 남은 정비를 추려 줘'
-TASK_TEAM = '3호기 점검 기록에서 아직 끝나지 않은 일을 모아 줘'
-TASK_GRAPH = '3호기 커플링에 쓰는 부품이 무엇이고, 같은 부품을 쓰는 설비가 또 어디인지 그래프에서 찾아 줘'
+TASK_TEAM = '3호기(HYD-03) 점검 기록에서 아직 끝나지 않은 일을 모아 줘'
+TASK_GRAPH = '3호기(HYD-03) 커플링에 쓰는 부품이 무엇이고, 같은 부품을 쓰는 설비가 또 어디인지 그래프에서 찾아 줘'
 PART_GRAPH = '커플링 탄성체'      # TASK_GRAPH의 답 — 3호기 커플링이 쓰는 부품(그래프 HYD-03:coupling → USES_PART)
 REQUESTS_URL = 'http://127.0.0.1:8765/mcp'
 REQUEST_SERVER = 'python ../maintenance-system/request_server.py'
@@ -92,7 +92,7 @@ SHOWN = {
         '11b': RECORDS_LINE + '\n' + REQUESTS_LINE + '\n지식 그래프 서버(…) — 연결됨, 도구 1개\n경보 1 — LLM · 도구 7개 · 걸음 한도 15\n…\n' + F5_LINE,
         '11c': (RECORDS_LINE + '\n' + REQUESTS_LINE + '\n지식 그래프 서버(…) — 연결됨, 도구 1개\nLLM에게 보내는 도구 목록 그대로입니다(도구 7개).\n…\n'
                 '  run_graph_query … 지식 그래프 서버(…)\n…\n같은 글: output/tools.json'),
-        '12': (RECORDS_LINE + '\n지식 그래프 서버(…) — 연결됨, 도구 1개\n맡긴 일 「3호기 커플링에 쓰는 부품이 무엇이고, 같은 부품을 쓰는 설비가 또 어…」 — 정비팀 에이전트 — '
+        '12': (RECORDS_LINE + '\n지식 그래프 서버(…) — 연결됨, 도구 1개\n맡긴 일 「3호기(HYD-03) 커플링에 쓰는 부품이 무엇이고, 같은 부품을 쓰는…」 — 정비팀 에이전트 — '
                'LLM · 도구 3개 · 걸음 한도 8\n…\n  걸음 … · run_graph_query — …\n…\n' + F5_LINE),
     },
 }

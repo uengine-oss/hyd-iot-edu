@@ -94,8 +94,8 @@ export const LABS = {
  // mv는 실전반에만 주는 자료가 없어 두 반 ZIP이 바이트까지 같다(plus 없음) — md는 되돌리기 없이 그 끝 화면에서 그대로 잇는다.
  // app/features 안에 폴더(skills/ · maintenance_team/)가 있어 features는 맨 위 항목 수다. mv ZIP은 랩 폴더 옆에 정비 시스템(maintenance-system/)을 함께 담아, 같은 자리에 함께 푼다.
  // ZIP은 정본 생성기(workspace 4c3bd239 — 추천 조치 문장을 고친 판)로 지은 것(build_session6_projects --dest)을 녹화ZIP_6회차/에 옮긴 것이다(이름 끝은 통합반 ZIP sha256 앞 8자리). 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
- sv: {dir: 'D:/HYD-Practice/svp-519de834/skill-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/통합반-skill-agent-lab-519de834.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/실전반-skill-agent-lab-519de834.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false, extra: false},
- mv: {dir: 'D:/HYD-Practice/mvp-8a058027/mcp-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/mcp-agent-lab-8a058027.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에연결하기_큐.json', readme: false, extra: false},
+ sv: {dir: 'D:/HYD-Practice/svp-5f8e0448/skill-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/통합반-skill-agent-lab-5f8e0448.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/실전반-skill-agent-lab-5f8e0448.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false, extra: false},
+ mv: {dir: 'D:/HYD-Practice/mvp-f665c292/mcp-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/mcp-agent-lab-f665c292.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에연결하기_큐.json', readme: false, extra: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
@@ -162,8 +162,8 @@ export async function termScrollDown(c, ctx, prompt) {
  for (let n = 0; n < 80 && !v.last.endsWith(prompt); n++) { v = await termWheel(c, ctx, null, v, true); if (!v.moved) break; }
  if (!v.last.endsWith(prompt)) throw Error('터미널을 굴려도 맨 아래(빈 프롬프트 「' + prompt + '」)로 가지 않음');
 }
-// 터미널에 text가 담긴 줄이 뜰 때까지 기다린다
-export const termWait = (ctx, text, timeout = 15000) => ctx.waitFor('[...document.querySelectorAll(".terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div")].some(d => d.textContent.includes(' + JSON.stringify(text) + '))', timeout);
+// 보이는 터미널에 text가 담긴 줄이 뜰 때까지 기다린다(뒤에 가려진 터미널의 줄은 세지 않는다 — 둘째 터미널을 열 때 첫 터미널의 프롬프트를 보고 지나갔다, 6회차 VS Code 2)
+export const termWait = (ctx, text, timeout = 15000) => ctx.waitFor('[...([...document.querySelectorAll(".terminal-wrapper")].find(w => w.getBoundingClientRect().height > 0)?.querySelectorAll(".xterm-rows:not(.terminal-sticky-scroll *) > div") ?? [])].some(d => d.textContent.includes(' + JSON.stringify(text) + '))', timeout);
 // 편집기에서 글이 text로 시작하는 줄의 앞쪽(영역 = 편집기의 보이는 줄 칸 — 미리 그려 둔 줄이라도 그 칸 밖이면 화면 밖이다)
 export const lineAt = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => {
  const l = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].find(e => e.textContent.replace(/\u00a0/g, ' ').startsWith(text));
@@ -480,10 +480,15 @@ export async function resetLab(key, {restore = [], top = [], reload = false} = {
 
 // ── 여러 편이 같은 꼴로 하는 조작 ──
 // 위 메뉴 줄의 Terminal → New Terminal(조작만, 큐는 부르는 쪽이 준다). 메뉴 줄은 촬영준비 길 4의 설정(window.menuBarVisibility visible)으로 편다 — ☰ 단추만 있으면 Terminal 단추를 못 찾아 멈춘다
-export async function newTerminal(c, ctx) {
+// plus면 터미널 칸 오른쪽 위 + 단추로(이미 터미널이 열려 있을 때 — 말이 「더하기 단추」라고 부르는 자리), 아니면 위쪽 메뉴로 연다. 새 터미널이 앞에 설 때까지 기다린다.
+export async function newTerminal(c, ctx, plus = false) {
+ await c.serial(() => ctx.p.evaluate(() => { for (const w of document.querySelectorAll('.terminal-wrapper')) w.__old = true; }));
+ const up = () => ctx.waitFor('(w => !!w && !w.__old)([...document.querySelectorAll(".terminal-wrapper")].find(w => w.getBoundingClientRect().height > 0))', 15000);
+ if (plus) { await c.clickSel('.part.panel .title-actions .action-label.codicon-plus'); return up(); }
  const shown = text => ctx.waitFor('[...document.querySelectorAll(".monaco-menu .action-label, .context-view .action-label")].some(e => e.textContent.trim() === ' + JSON.stringify(text) + ' && e.getBoundingClientRect().width > 0)', 5000);   // 메뉴가 그려진 뒤에 고른다
  await c.clickSel('.menubar-menu-button', 'Terminal'); await shown('New Terminal');
  await c.menuItem('New Terminal');
+ await up();
 }
 // ── Codex 패널(웹뷰) ── 녹화 브라우저는 웹뷰 프레임 안의 요소까지 잰다. 이름이나 글이 있는 단추와 입력칸은 비율 좌표로 어림하지 않고 codexEl로 잰다.
 // want = {label: 'aria-label의 앞 글'}(예: 'New chat' · 'Archive chat') | {text: '정확히 같은 글'} | {input: true}(요청 입력칸). 보이는 요소가 하나가 아니면 멈춘다.

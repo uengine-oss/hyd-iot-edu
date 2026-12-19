@@ -209,7 +209,9 @@ export const 결과찾기 = s => {
  } else if (e.els) { g.setStartBefore(e.els[0]); g.setEndAfter(e.els.at(-1)); } else g.selectNodeContents(e);
  const ls = [];   // 글자 상자를 줄마다 하나로
  for (const q of g.getClientRects()) { if (q.width <= 0 || q.height <= 0) continue; const m = q.top + q.height / 2, l = ls.find(l => m > l[1] && m < l[3]); if (l) { l[0] = Math.min(l[0], q.left); l[1] = Math.min(l[1], q.top); l[2] = Math.max(l[2], q.right); l[3] = Math.max(l[3], q.bottom); } else ls.push([q.left, q.top, q.right, q.bottom]); }
- return {n: 1, box: [b.x, b.y, b.width, b.height], rects: ls.map(l => [l[0], l[1], l[2] - l[0], l[3] - l[1]]), vh: innerHeight, top: scrollY};
+ let inner = null;      // 안쪽에 따로 스크롤이 있는 상자(실행 기록의 긴 pre) — 그 안에서 가려진 글인지 결과보이기가 본다
+ for (let a = e.els ? e.els[0] : e; a && a !== document.body && !inner; a = a.parentElement) if (a.scrollHeight > a.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(a).overflowY)) { const q = a.getBoundingClientRect(); inner = [q.x, q.y, q.width, q.height]; }
+ return {n: 1, inner, box: [b.x, b.y, b.width, b.height], rects: ls.map(l => [l[0], l[1], l[2] - l[0], l[3] - l[1]]), vh: innerHeight, top: scrollY};
 };
 const 결과지금 = (c, ctx, s) => c.serial(() => ctx.p.evaluate(결과찾기, s));
 const 묶음 = rs => { const x = Math.min(...rs.map(r => r[0])), y = Math.min(...rs.map(r => r[1])); return {x, y, w: Math.max(...rs.map(r => r[0] + r[2])) - x, h: Math.max(...rs.map(r => r[1] + r[3])) - y}; };
@@ -217,7 +219,7 @@ const 묶음 = rs => { const x = Math.min(...rs.map(r => r[0])), y = Math.min(..
 // o.group = 뒤이어 「이어서」로 짚을 결과 화면 대상들 — 있으면 대상과 그 무리를 한 덩어리로 재어, 그 덩어리의 맨 위를 화면 위쪽에 둔다(한 화면에 못 들면 멈춘다).
 // 돌려주는 값 = 자리 잡은 대상의 잼(결과찾기).
 export async function 결과보이기(c, ctx, s, o = {}) {
- let last = null, forced = false;
+ let last = null, forced = false, 안쪽 = 0;
  for (let n = 0; n < 40; n++) {
   const r = await 결과지금(c, ctx, s);
   if (r.n !== 1) stop(ctx, '결과 화면에 보이는 대상이 ' + r.n + '개' + (r.why ? '(' + r.why + ')' : '') + ' — ' + JSON.stringify(s));
@@ -234,8 +236,19 @@ export async function 결과보이기(c, ctx, s, o = {}) {
    if (bottom - top > r.vh - 140) stop(ctx, '「맨 위로」와 그 뒤 「이어서」 대상들이 한 화면(' + Math.round(r.vh) + 'px)에 들지 않음(높이 ' + Math.round(bottom - top) + 'px) — 무리를 나눠 짚는다 — ' + JSON.stringify(s));
    Y = top; H = bottom - top;
   }
+  // 대상이 안쪽 스크롤 상자에 가려졌으면 먼저 그 상자를 화면에 들이고, 상자 위에서 휠을 굴려 대상을 상자의 보이는 칸 위쪽에 세운다(6회차 VS Code 2 덧붙임 — 그래프가 돌려준 긴 JSON)
+  const hid = r.inner && (Y < r.inner[1] - 1 || Y + H > r.inner[1] + r.inner[3] + 1);
+  if (hid) {
+   const [ix, iy, iw, ih] = r.inner;
+   if (iy >= 60 && iy + Math.min(ih, r.vh - 140) <= r.vh - 60) {
+    if (++안쪽 > 12) stop(ctx, '안쪽 스크롤 상자를 굴려도 대상이 보이지 않음 — ' + JSON.stringify(s));
+    await c.clearEmph(); await c.move(ix + iw * 0.5, iy + Math.min(ih, r.vh - iy - 70) * 0.5); await c.gate();
+    await c.serial(() => ctx.p.mouse.wheel(0, Math.max(-600, Math.min(600, Y - iy - ih * 0.3)))); await ctx.sleep(600); last = null; continue;
+   }
+   Y = iy; H = Math.min(ih, r.vh - 140);
+  }
   const lo = 70, hi = Math.max(lo, r.vh - H - 70), want = o.at === 'top' ? lo : Math.min(hi, r.vh * 0.3), stuck = last !== null && Math.abs(r.top - last) < 1;
-  if ((o.at === 'top' ? Math.abs(Y - lo) < 30 : Y >= lo && Y <= hi) || (stuck && Y >= 0 && Y + H <= r.vh)) return r;
+  if (!hid && ((o.at === 'top' ? Math.abs(Y - lo) < 30 : Y >= lo && Y <= hi) || (stuck && Y >= 0 && Y + H <= r.vh))) return r;
   // 휠이 페이지를 못 움직였으면 마우스 아래의 긴 글 상자(실행 기록의 pre — overflow)가 휠을 받아 그 안만 구른 것이다(5회차 결과 화면, 2026-12-18) — 한 번만 페이지 자체를 굴리고, 그래도 안 들어오면 멈춘다
   if (stuck && forced) stop(ctx, '결과 화면을 굴려도 대상이 화면 안에 다 들어오지 않음(높이 ' + Math.round(H) + 'px) — ' + JSON.stringify(s));
   last = r.top; await c.clearEmph();

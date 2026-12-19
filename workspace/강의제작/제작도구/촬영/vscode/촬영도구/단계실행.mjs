@@ -37,7 +37,7 @@
 //     # = 1부터 차례 · 가이드 = 맞대어 볼 가이드 자리(<절>-<할 일 번호> 등 — 사람이 보는 칸) · 큐 = 큐 id(앞 줄과 같은 큐면 〃) ·
 //     구절 = 그 조작을 하는 말 속 구절(큐의 첫 줄은 at, 다음 줄은 atPhrase) · 〃 = 앞 줄과 같은 자리에서 곧바로 · (말 끝) = 그 큐의 말이 끝난 뒤 · (말 앞) = 다음 큐의 말을 시작하기 전(결과 화면 F5).
 //   단계 · 대상(「」는 글을 그대로 감싼다):
-//     짚기 <짚을 대상> + 모양 칸 · 짚기 지움 · 글상자 <이름> [앞 N줄] · 글상자 걷기 · 새 터미널(열고 프롬프트를 기다린 뒤 결과 뒤 쉼) · 폴더 펴기 | 폴더 접기 | 파일 열기 <랩 폴더 기준 경로>(깊이는 경로 마디 수) ·
+//     짚기 <짚을 대상> + 모양 칸 · 짚기 지움 · 글상자 <이름> [앞 N줄] · 글상자 걷기 · 새 터미널 [더하기 단추](위쪽 메뉴로, 「더하기 단추」면 터미널 칸 오른쪽 위 +로 열고 프롬프트를 기다린 뒤 결과 뒤 쉼) · 폴더 펴기 | 폴더 접기 | 파일 열기 <랩 폴더 기준 경로>(깊이는 경로 마디 수) ·
 //     탐색기 복사 붙여 넣기 <경로>(행을 골라 Ctrl+C · Ctrl+V — 붙인 새 행의 이름을 기억한다) · 이름 바꾸기 「새 이름」(같은 구간에서 방금 붙인 행을 F2로 — 4회차 「.env.example을 복사해 붙여 넣고 이름을 .env로」) ·
 //     저장(Ctrl+S — 앞 탭이 저장될 때까지) · 줄 꺾기(Alt+Z — 앞 편집기의 칸보다 긴 줄을 꺾는다. 탭이 열린 동안만이라 다시 연 파일은 다시 꺾고, 이미 꺾였거나 꺾을 줄이 없으면 멈춘다. 꺾인 줄을 「편집기 줄」로 짚으면 이어진 화면 줄까지 한 줄) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) | 「줄의 첫 글」 <랩 폴더 기준 경로>(그 글로 시작하는 줄을 편집기 위쪽에 세운다 — 줄 꺾기 뒤 편집기보다 긴 줄을 지나갈 때, 줄 번호는 녹화 때 그 파일에서 찾는다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기.
 //     찾기를 나눠 말하는 장면은 그 앞에 찾기 칸 열기 · 찾기 칸에 넣기 「조각」(여러 줄)을 저마다의 구절에 둔다 — 편집기 찾기가 남은 글을 마저 넣고 칸을 닫는다) ·
@@ -93,7 +93,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, termScrollTo, termScrollDown, afterResult, codexEl, composerText, zoneInPage,
  askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, imageView, exists, codexFocus, lastSent, noteSent,
- pre, fold, openFile, copyPaste, renameRow, closeTab, twistie, label, tabName, lineNo, lines, wrappedAfter, wrappedRows, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, palette, 말시각읽기} from './segs/lab-common.mjs';
+ pre, fold, openFile, copyPaste, renameRow, closeTab, twistie, label, labelBox, tabName, lineNo, lines, wrappedAfter, wrappedRows, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, palette, 말시각읽기} from './segs/lab-common.mjs';
 import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 찾기칸열기, 찾기칸넣기, 줄세우기, 실행끝기다림} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
 import {Browser열기, Browser연결, Browser넣기, Browser되부르기, Browser고치기, Browser실행, Browser짚기, Browser페이지} from './브라우저조작.mjs';
@@ -228,7 +228,7 @@ export const 단계 = {
  '짚기 지움': none,
  '글상자': s => { const m = /^(\S+)(?: (\d+))?$/.exec(s); if (!m) throw '「<글상자 이름> [앞 N줄]」'; return {note: m[1], n: m[2] == null ? null : Number(m[2])}; },
  '글상자 걷기': none,
- '새 터미널': none,
+ '새 터미널': s => { if (!s) return {}; if (s === '더하기 단추') return {plus: true}; throw '비우거나(위쪽 메뉴) 「더하기 단추」(터미널 칸 오른쪽 위 +)'; },
  '폴더 펴기': pathArg, '폴더 접기': pathArg, '파일 열기': pathArg,
  '탐색기 복사 붙여 넣기': pathArg,
  '이름 바꾸기': s => ({name: one(s, '새 이름(같은 구간에서 앞서 「탐색기 복사 붙여 넣기」로 붙인 행의 새 이름)')}),
@@ -565,7 +565,7 @@ async function 짚을것(c, ctx, a, o = {}) {   // o.phrase = 조각을 짚는�
   case 'Codex 칸': return em.codex(0.02, 0.01, 0.98, 0.99);
   case 'Codex 입력칸': return codexInput(c, ctx);
   case '탐색기 머리': return {sel: '.pane-header[aria-label^="Explorer Section:"] .title'};
-  case '탐색기': return label(a.name);
+  case '탐색기': { const b = await labelBox(c, ctx, a.name, a.path, a.level); return b ? em.box(b) : label(a.name); }
   case '탭': return tabName(a.text ?? null);
   case '칸 탭': return {sel: '.part.auxiliarybar .composite-bar .action-item', has: a.text};   // 오른쪽 칸의 보기 탭(lab-common showCodex가 누르는 그 탭)
   case '편집기 줄': return a.all ? lines(c, ctx, a.text, a.text, false, true) : a.to ? lines(c, ctx, a.text, a.to)
@@ -602,7 +602,7 @@ async function 한단계(c, ctx, r, st, P) {
   case '짚기 지움': return c.clearEmph();
   case '글상자': { const d = P.notes[a.note]; return c.note(a.n ? d.lines.slice(0, a.n) : d.lines, {title: d.title ?? undefined, at: d.at ?? undefined}); }
   case '글상자 걷기': return c.note(null);
-  case '새 터미널': await newTerminal(c, ctx); await termWait(ctx, prompt); return afterResult(ctx);
+  case '새 터미널': await newTerminal(c, ctx, a.plus); await termWait(ctx, prompt); return afterResult(ctx);
   case '폴더 펴기': return fold(c, ctx, a.path, a.level, true);   // 경로로 넘겨 같은 깊이의 같은 이름 폴더(data/model · extra/model)를 가른다(lab-common ROWS_IN_PAGE)
   case '폴더 접기': return fold(c, ctx, a.path, a.level, false);
   case '파일 열기': return openFile(c, ctx, a.path, a.level);
@@ -671,17 +671,24 @@ async function 부탁(c, ctx, p, st, P) {
  });
 }
 // DRY_TRIAL(리허설만): 보내지 않은 부탁 ask의 답 자리에서, 시험 한 바퀴 기록(record.json — 부탁이 든 줄마다 「단계」(절)와 바뀐 파일 사본 · 없어진 파일)에서 같은 번호
-// (<절>-<그 절 몇째 부탁> — 가이드읽기의 부탁 번호와 같은 셈)의 줄을 찾아 그 사본을 랩에 넣고 없어진 파일을 지운다. 시험에 없는 부탁(즉석 부탁 등)은 넣지 않고 기록만 남긴다.
+// (<절>-<그 절 몇째 부탁> — 가이드읽기의 부탁 번호와 같은 셈)의 줄을 찾아 그 사본을 랩에 넣고 없어진 파일을 지운다. 부탁 글을 대본에서 읽는 표(번호 ① …)는 그 부탁 줄의 「가이드」 칸(절)과 표에서
+// 그 절 몇째 부탁인지로 같은 번호를 만든다(시험번호). 시험에 없는 부탁(즉석 부탁 등)은 넣지 않고 기록만 남긴다.
+function 시험번호(t, ask) {
+ const n = {}, no = new Map();
+ for (const s of t.segs.values()) for (const r of s.rows) { const a = r.kind === '부탁' ? r.target.split(' ')[0] : null; if (a && !no.has(a)) no.set(a, r.guide + '-' + (n[r.guide] = (n[r.guide] ?? 0) + 1)); }
+ return no.get(ask) ?? ask;
+}
 function 시험판넣기(ctx, P, ask) {
  const dir = process.env.DRY_TRIAL;
  if (!dir || !ctx.rehearsal) return;
- const rec = JSON.parse(fs.readFileSync(path.join(dir, 'record.json'), 'utf8')), n = {};
- const hit = rec.filter(e => '부탁' in e).find(e => (e.단계 + '-' + (n[e.단계] = (n[e.단계] ?? 0) + 1)) === ask);
- if (!hit) { rep(ctx, {op: 'put', target: '시험 기록(' + dir + ')에 부탁 ' + ask + '이 없어 넣은 파일 없음'}); return; }
+ const rec = JSON.parse(fs.readFileSync(path.join(dir, 'record.json'), 'utf8')), n = {}, key = (/^\d{2}-\d+$/.test(ask) ? ask : 시험번호(P.t, ask)).replace(/\s/g, '');
+ const hit = rec.filter(e => '부탁' in e).find(e => (e.단계 + '-' + (n[e.단계] = (n[e.단계] ?? 0) + 1)).replace(/\s/g, '') === key);
+ if (!hit) { rep(ctx, {op: 'put', target: '시험 기록(' + dir + ')에 부탁 ' + ask + '(' + key + ')이 없어 넣은 파일 없음'}); return; }
  const put = Object.entries(hit['바뀐 파일 사본'] ?? {});
  for (const [to, from] of put) { fs.mkdirSync(path.dirname(P.labDir + '/' + to), {recursive: true}); fs.copyFileSync(path.join(dir, from), P.labDir + '/' + to); }   // Codex가 새로 만든 폴더(6회차 스킬 자리) 안의 파일도 있다
  for (const f of hit['없어진 파일'] ?? []) fs.rmSync(P.labDir + '/' + f, {force: true});
  rep(ctx, {op: 'put', target: '부탁 ' + ask + '의 시험 답이 바꾼 파일 — ' + (put.map(x => x[0]).join(' · ') || '없음') + ((hit['없어진 파일'] ?? []).length ? ' · 지움 ' + hit['없어진 파일'].join(' · ') : '')});
+ return put.length > 0;
 }
 export function 구간(file, name) {
  const P = 계획(표읽기(file), name);
@@ -742,7 +749,7 @@ export function 구간(file, name) {
    if (g.kind === 'end') { st.cut = await 끝맺기(c, ctx, [...st.shown].map(n => c.pen(P.pens[n]))); st.shown.clear(); continue; }
    if (g.kind === 'wait' && g.term) { await 터미널기다림(c, ctx, st.ran, g.term.text, g.lines, g.term.timeout, prompt); st.ran = 0; continue; }
    if (g.kind === 'wait') {   // 답 기다림(큐 밖): 기다림 말 후보를 닻으로 남기고(녹화) 답이 다 서면 answer_done · 답 굴리기(lab-common codexWait), 결과 뒤 쉼
-    if (st.sent === 'nosend') { for (const id of g.lines) await ctx.say(id, null); rep(ctx, {op: 'wait', target: 'Codex 답(리허설 — 보내지 않아 기다리지 않음)'}); 시험판넣기(ctx, P, st.asked); st.sent = null; continue; }
+    if (st.sent === 'nosend') { for (const id of g.lines) await ctx.say(id, null); rep(ctx, {op: 'wait', target: 'Codex 답(리허설 — 보내지 않아 기다리지 않음)'}); if (시험판넣기(ctx, P, st.asked)) await ctx.sleep(3000); st.sent = null; continue; }   // 넣은 파일이 탐색기에 뜨는 데 1~2초 걸린다(녹화는 답이 몇 분이라 이미 떠 있다)
     if (!st.sent) throw Error(name + ' ' + at(P.t, g.rows[0].no) + ': 답 기다림 앞에 보낸 부탁이 없음 (촬영도구/단계실행.mjs)');
     await waitLines(ctx, st.sent, g.lines); await codexWait(ctx, st.sent);
     await afterResult(ctx);
@@ -829,7 +836,7 @@ const 계획글 = plan => plan.첫구간 ? [plan.까닭] : ['앞 구간 ' + plan
 
 // 구간 머리 「- 시작: …」을 녹화 전에 화면에서 잰다(다르면 그 편의 되돌리기부터 — 촬영준비 길 6)
 async function 시작확인(c, ctx, P) {
- const v = await c.serial(() => ctx.p.evaluate(() => ({tabs: [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent), terminal: !!document.querySelector('.terminal-wrapper')?.checkVisibility(), rows: [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].map(e => e.innerText.trim())})));
+ const v = await c.serial(() => ctx.p.evaluate(() => ({tabs: [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent), terminal: [...document.querySelectorAll('.terminal-wrapper')].some(w => w.checkVisibility()), rows: [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].map(e => e.innerText.trim())})));
  const out = await exists(ctx, P.labDir + '/output'), miss = [];
  for (const w of 나눔(P.start.v)) {
   let m;
