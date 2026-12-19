@@ -93,9 +93,9 @@ export const LABS = {
  // sv는 5회차 ag와 같은 꼴이다 — 촬영 폴더는 통합반 ZIP(extra: false)이고, 실전반 ZIP(plus)에만 있는 몫(extra/followup_memo_overdue.md · 규칙 파일 끝 줄)은 sd-reset.mjs가 얹는다.
  // mv는 실전반에만 주는 자료가 없어 두 반 ZIP이 바이트까지 같다(plus 없음) — md는 되돌리기 없이 그 끝 화면에서 그대로 잇는다.
  // app/features 안에 폴더(skills/ · maintenance_team/)가 있어 features는 맨 위 항목 수다. mv ZIP은 랩 폴더 옆에 정비 시스템(maintenance-system/)을 함께 담아, 같은 자리에 함께 푼다.
- // ZIP은 정본 생성기(workspace 32310b18)로 지은 것(build_session6_projects --dest)을 녹화ZIP_6회차/에 옮긴 것이다. 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
- sv: {dir: 'D:/HYD-Practice/svp-36c1a5e5/skill-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/통합반-skill-agent-lab-32310b18.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/실전반-skill-agent-lab-32310b18.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false, extra: false},
- mv: {dir: 'D:/HYD-Practice/mvp-998d39b6/mcp-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/mcp-agent-lab-32310b18.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에연결하기_큐.json', readme: false, extra: false},
+ // ZIP은 정본 생성기(workspace 4c3bd239 — 추천 조치 문장을 고친 판)로 지은 것(build_session6_projects --dest)을 녹화ZIP_6회차/에 옮긴 것이다(이름 끝은 통합반 ZIP sha256 앞 8자리). 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
+ sv: {dir: 'D:/HYD-Practice/svp-519de834/skill-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/통합반-skill-agent-lab-519de834.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/실전반-skill-agent-lab-519de834.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false, extra: false},
+ mv: {dir: 'D:/HYD-Practice/mvp-8a058027/mcp-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/mcp-agent-lab-8a058027.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에연결하기_큐.json', readme: false, extra: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
