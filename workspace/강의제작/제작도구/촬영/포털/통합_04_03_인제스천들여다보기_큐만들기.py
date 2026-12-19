@@ -86,6 +86,7 @@ PHASE = lambda name: T('#manualSteps .phase', exact=name, phrase=name)
 PHASES = T('#manualSteps .phase', exact='올리기', also=[{'css': '#manualSteps'}])
 HM8 = '#providedDocs button.row[data-provided="HM-8_cooler-fan-manual.md"]'
 PROVIDED = BOTH('#manualPick button[data-pick-mode="provided"]', '#providedDocs .doc-prov', anchor='center', dy=14)      # 「제공 문서에서 고르기」와 그 아래 목록
+LOADED = TEXT('#manualResult .result-label', exact='이미 적재된 문서', anchor='after', dy=-10)
 RV = '#manualReview'
 TRAIL = f'{RV} .doc-trail li[data-step="verify"]'                # 결과 머리 밑 둘째 줄 「추출 결과를 원문 · 지금 지식과 대조」
 VALID = f'{RV} .doc-valid > p'
@@ -148,8 +149,8 @@ OPS = {
  'g0416': [H(PHASES, 'box'), H(PHASE('올리기'), 'underline'), H(PHASE('AI 추출'), 'underline')],
  'g0417': [H(PHASE('검토'), 'underline'), H(PHASE('적재'), 'underline')],
  'g0418': [H(PHASE('올리기'), 'underline'), H(PROVIDED, 'box'), H(BOTH(HM8 + ' .row-title', HM8), 'band', keep=True), C(T(HM8 + ' .row-title', anchor='after')),
-           W(T('#manualAgentExtract')), W(T('#manualStageNote', contains='기본 제공'), 5)],
- 'g0419': [H(TEXT('#manualResult .result-label', exact='이미 적재된 문서', anchor='after', dy=-10), 'band'), H(T('#manualAgentExtract'), 'box'), C(T('#manualAgentExtract')),
+           W(T('#manualAgentExtract')), W(T('#manualStageNote', contains='기본 제공'), 5), 바로(P(LOADED))],      # 누른 자리에 화살표를 두면 바뀐 화면의 안내 글을 덮는다
+ 'g0419': [H(LOADED, 'band'),H(T('#manualAgentExtract'), 'box'), C(T('#manualAgentExtract')),
            LONG(T(RV), 30), W(T(f'{TRAIL} .lv-note', contains='원문의 그 자리에 있습니다'), 10)],
  'g0420': [H(PHASE('AI 추출'), 'underline'), H(PHASE('검토'), 'underline', keep=True), H(TEXT(f'{RV} .result-main'), 'band')],
  'g0421': [SCROLL(BAR, top=70), H(ROWS_OF(FAN11, VENT), 'box'), H(ROW(MAX), 'band'), C(PRESS(MAX)), W(T(PANE(MAX)), 5)],

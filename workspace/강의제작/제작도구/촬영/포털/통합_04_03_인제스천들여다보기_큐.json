@@ -984,6 +984,17 @@
       "contains": "기본 제공"
      },
      5
+    ],
+    [
+     "point",
+     {
+      "css": "#manualResult .result-label",
+      "also": [],
+      "text": true,
+      "exact": "이미 적재된 문서",
+      "anchor": "after",
+      "dy": -10
+     }
     ]
    ]
   },
