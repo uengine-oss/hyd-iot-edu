@@ -377,7 +377,8 @@ LOAD = '''"""판정을 거친 SOP 줄을 그래프에 넣는 쿼리를 짓는 �
 조치 방법 -HAS_STEP-> 순서를 단 작업 단계(Step), 조치 방법 -HAS_ 뒤에 그 이름-> 작업 전제 조건(Precondition) · 안전 조건(SafetyCondition) · 금지 사항(Prohibition) ·
 완료 확인 기준(CompletionCriterion) — 보전팀 질문이 묻는 항목이라 저마다 노드로 세운다. 담당 역할 · 준비사항의 글 · 없애는 원인은 그 밖의 항목(OtherItem),
 조치 방법 -WORKS_ON-> 구성 요소(개체 연결이 이은 구성 요소 모두 — 설비가 구성 요소를 가진다는 2회차의 HAS_COMPONENT와 뜻이 달라 다른 이름), 조치 방법 -NEEDS_PART-> 부품.
-판정에서 어느 부품인지 정하거나 이름을 고친 준비사항 줄은 개체 연결 결과가 아니라 판정 표의 그 이름(뒤에 붙은 수량은 뗀다)으로 잇는다 — 그래프에 그 이름의 부품이 있으면 그 노드에, 없으면 새로 세운다.
+판정에서 이름을 고친 줄은 개체 연결 결과(고치기 전 이름의 노드)가 아니라 판정 표의 그 이름으로 잇는다. 준비사항은 그 이름(뒤에 붙은 수량은 뗀다)의 부품이 그래프에 있으면 그 노드에, 없으면 새로 세운다.
+구성 요소는 설비마다 같은 이름이 있으니 개체 연결과 같은 기준(link.py의 norm · scope)으로 그 문서를 쓰는 모델의 설비에서 다시 찾는다(RELINK).
 작업 단계 · 항목 노드와 고장 유형을 이은 관계에는 항목 이름(item) · 근거 문장 · 문서 · 판 · 절과 판정 기록(판정 · 까닭 · 판정한 사람 · 때)을 붙인다.
 검토하며 근거 문장을 고친 줄은 고친 문장이 실제로 있는 절을 원문에서 찾아 적는다(미리 준 section_of — 같은 문장이 여러 절에 있으면 그 줄을 뽑은 절, 앞서 근거를 찾은 절부터 본다)
 — 처음 뽑은 절을 그대로 두면, 그 문장이 있는 절이 바뀔 때 이 지식을 놓친다.
@@ -386,6 +387,7 @@ LOAD = '''"""판정을 거친 SOP 줄을 그래프에 넣는 쿼리를 짓는 �
 """
 import re
 
+from app.features.link import norm, scope
 from app.utils.actions import section_of
 
 KIND = {'완화': 'MITIGATED_BY', '근본': 'REMEDIED_BY', '예방': 'PREVENTED_BY'}
@@ -395,6 +397,16 @@ OTHER = ('OtherItem', 'HAS_OTHER_ITEM')
 SKIP = ('제외', '보류')
 NONE = '매뉴얼에 없음'
 COUNT = re.compile(r'\\s*\\d.*$')      # 이름 뒤에 붙은 수량 · 규격(숫자부터 끝까지) — 개체 연결과 같은 기준
+# 이름을 고친 구성 요소를 다시 찾아 잇는다. 띄어쓰기 · 괄호만 다른 이름은 같은 이름이고, 같은 이름이 없으면 한쪽이 다른 쪽 안에 든 이름을 본다. 설비마다 있는 같은 구성 요소에는 모두 잇는다.
+# 서로 다른 구성 요소가 여럿 걸리면 잇지 않고(넣은 뒤 화면이 이어지지 않은 줄로 알린다), 하나도 없으면 새로 세운다 — link.py의 candidates · link_rows가 하는 것과 같다.
+RELINK = \'\'\'MATCH (p:Skill {id: $sop})
+OPTIONAL MATCH (c:Component) WHERE $model = '' OR EXISTS { (c)<-[:HAS_COMPONENT]-(:Asset)-[:HAS_MODEL]->(:Model {id: $model}) }
+WITH p, collect({node: c, name: reduce(t = toLower(c.name), x IN [' ', '·', '(', ')'] | replace(t, x, ''))}) AS every
+WITH p, [x IN every WHERE x.name = $key] AS same, [x IN every WHERE x.name CONTAINS $key OR $key CONTAINS x.name] AS near
+WITH p, CASE WHEN size(same) > 0 THEN same ELSE near END AS found
+WITH p, [x IN found | x.node] AS nodes, size(reduce(names = [], x IN found | CASE WHEN x.name IN names THEN names ELSE names + [x.name] END)) AS kinds
+FOREACH (c IN CASE WHEN kinds = 1 THEN nodes ELSE [] END | MERGE (p)-[:WORKS_ON]->(c))
+FOREACH (_ IN CASE WHEN kinds = 0 THEN [1] ELSE [] END | MERGE (n:Component {id: 'new:' + $name}) SET n.name = $name, n.fromManual = true MERGE (p)-[:WORKS_ON]->(n))\'\'\'
 
 
 def build_statements(rows, links, reviews):
@@ -438,8 +450,10 @@ def build_statements(rows, links, reviews):
     # 판정에서 이름을 정한 준비사항 줄 — {줄: (SOP, 부품 이름)}. 개체 연결이 못 정했거나 다르게 이었어도 사람이 정한 이름이 앞선다
     named = {r['줄']: (r['SOP'], COUNT.sub('', r['내용']).strip()) for r, v in keep
              if r['항목'] == '준비사항' and v.get('판정') == '수정' and v.get('고친_내용') and not r['내용'].startswith(NONE)}
+    # 판정에서 이름을 고친 구성 요소 줄 — {줄: 그 줄(내용은 고친 이름)}
+    moved = {r['줄']: r for r, v in keep if r['항목'] == '구성_요소' and v.get('판정') == '수정' and v.get('고친_내용') and not r['내용'].startswith(NONE)}
     for l in links:
-        if not l['노드'] or l['줄'] in skipped or l['줄'] in named:
+        if not l['노드'] or l['줄'] in skipped or l['줄'] in named or l['줄'] in moved:
             continue
         if l['노드'].startswith('new:'):
             out.append((f'MERGE (n:{l["레이블"]} {{id: $id}}) SET n.name = $name, n.fromManual = true', {'id': l['노드'], 'name': l['이름']}))
@@ -450,6 +464,9 @@ def build_statements(rows, links, reviews):
     for sop, name in named.values():
         out.append(('MATCH (p:Skill {id: $sop}) MERGE (n:Part {name: $name}) ON CREATE SET n.id = $id, n.fromManual = true MERGE (p)-[:NEEDS_PART]->(n)',
                     {'sop': sop, 'name': name, 'id': 'new:' + name}))
+    models = scope() if moved else {}
+    for r in moved.values():
+        out.append((RELINK, {'sop': r['SOP'], 'name': r['내용'].strip(), 'key': norm(r['내용']), 'model': models.get(r.get('문서_번호'), '')}))
     return out
 '''
 

@@ -24,6 +24,7 @@ EXPECTED = D.FEATURES / 'expected_answers.csv'
 QUESTIONS = D.FEATURES / 'questions.cypher'
 GRAPH_FILE = D.DATA / 'graph' / 'session2_graph.cypher'
 LINK_KEYS = ('줄', '이름', '노드', '방법')
+LINK_COLUMNS = ['줄', 'SOP', '항목', '이름', '노드', '레이블', '방법', '까닭']      # output/links.csv의 열
 PICK_KEYS = ('줄', '까닭')
 
 
@@ -247,7 +248,7 @@ def link(_):
     rows = current_rows()
     url = GR.ready()
     found = linked(rows, GR.nodes(url))
-    D.write_table(LINKS_FILE, ['줄', 'SOP', '항목', '이름', '노드', '레이블', '방법', '까닭'], found)
+    D.write_table(LINKS_FILE, LINK_COLUMNS, found)
     by = OrderedDict()
     for r in found:
         by[r['방법']] = by.get(r['방법'], 0) + 1
@@ -394,9 +395,14 @@ NAMED = ('구성_요소', '준비사항')      # 그래프의 설비 · 부품 �
 NONE_YET = '매뉴얼에 없음'
 # 줄 하나가 넣은 지식과 이어졌나 — 그 줄의 노드(개체 연결의 노드 id, 또는 판정 · 뽑은 줄 · 개체 연결에 적힌 이름의 2회차 레이블 노드)에서
 # 2회차 레이블이 아닌 노드만 거쳐 두 걸음 안에, 그 줄의 SOP 번호를 속성 값으로 가진 노드(조치 방법 같은)가 있는가. 어느 관계 · 방향으로 이었는지는 묻지 않는다.
+# 이름은 띄어쓰기 · 괄호 차이를 지우고 견준다(SAME_NAME) — 판정 표에 「주 펌프 A」라고 적은 것이 그래프의 「주 펌프 (A)」에 이어졌으면 이어진 것이다.
+# 고친 이름이 구성 요소면 한쪽이 다른 쪽 안에 든 이름도 본다(near) — 개체 연결이 그렇게도 잇는다. 부품은 「씰 키트」와 「씰 키트(고온형)」이 다른 부품이라 그렇게 보지 않는다
 # 번호 앞에 말을 붙여 적은 값(「SOP:SOP-COOL-11」)도 그 SOP로 본다 — 넣는 기능마다 식별자를 적는 꼴이 다르다
+SAME_NAME = (' ', '·', '(', ')')
 JOINED = ('UNWIND $lines AS line '
-          'OPTIONAL MATCH (x) WHERE any(l IN labels(x) WHERE l IN $base) AND (x.id IN line.ids OR x.name IN line.names) '
+          'OPTIONAL MATCH (x) WHERE any(l IN labels(x) WHERE l IN $base) AND (x.id IN line.ids '
+          '  OR any(t IN [reduce(s = toLower(toStringOrNull(x.name)), c IN $same_name | replace(s, c, ""))] WHERE t IN line.names '
+          '         OR line.near AND any(n IN line.names WHERE t CONTAINS n OR n CONTAINS t))) '
           'WITH line, x, EXISTS { MATCH p = (x)-[*1..2]-(y) WHERE none(n IN tail(nodes(p)) WHERE any(l IN labels(n) WHERE l IN $base)) '
           '                       AND any(k IN keys(y) WHERE toStringOrNull(y[k]) ENDS WITH line.sop) } AS joined '
           'WITH line, collect(CASE WHEN joined THEN coalesce(x.id, x.name, elementId(x)) END) AS ok '
@@ -405,13 +411,13 @@ JOINED = ('UNWIND $lines AS line '
 
 def unlinked_lines(url, rows, links, verdicts):
     """판정이 채택 · 수정인 구성 요소 · 준비사항 줄 가운데 넣은 뒤 어느 노드에도 이어지지 않은 줄 → 블록 목록.
-    넣는 기능이 개체 연결 결과를 다 쓰지 않거나, 판정에서 정한 부품(어느 부품인지 정하거나 이름을 고친 줄)을 잇지 않아도 쿼리는 오류 없이 다 들어간다 —
+    넣는 기능이 개체 연결 결과를 다 쓰지 않거나, 판정에서 이름을 고친 줄을 그 이름으로 잇지 않아도 쿼리는 오류 없이 다 들어간다 —
     설비에서 조치까지 가는 길이 없는 것을 질문할 때에야 알게 되니, 넣자마자 줄 이름과 함께 알린다. 개체 연결이 여러 노드(설비마다 있는 구성 요소)에 이은 줄은 그 노드가 모두 이어졌는지 본다."""
     verdict = {v['줄']: v for v in verdicts if v.get('판정') in ('채택', '수정')}
     by_line = OrderedDict()
     for l in links:
         by_line.setdefault(l['줄'], []).append(l)
-    lines = []
+    lines, renamed = [], set()
     for r in rows:
         v = verdict.get(r['줄'])
         if not v or r['항목'] not in NAMED:
@@ -421,22 +427,27 @@ def unlinked_lines(url, rows, links, verdicts):
         if not name or name.startswith(NONE_YET):
             continue
         if fixed:      # 판정에서 이름을 정한 줄 — 개체 연결의 노드가 아니라 판정 표의 그 이름(뒤에 붙은 수량을 뗀 이름도)으로 찾는다
+            renamed.add(r['줄'])
             ids, names = [], sorted({fixed, re.sub(r'\s*\d.*$', '', fixed).strip()} - {''})
         else:
             mine = by_line.get(r['줄'], [])
             ids = sorted({str(l['노드']).strip() for l in mine if str(l.get('노드') or '').strip() and not str(l['노드']).startswith('new:')})
             names = sorted({name, *(str(l.get('이름') or '').strip() for l in mine)} - {''})
-        lines.append({'line': r['줄'], 'sop': r['SOP'], 'name': name, 'ids': ids, 'names': names})
+        lines.append({'line': r['줄'], 'sop': r['SOP'], 'name': name, 'ids': ids, 'near': bool(fixed) and r['항목'] == '구성_요소',
+                      'names': [''.join(c for c in n.lower() if c not in SAME_NAME) for n in names]})
     if not lines:
         return []
-    _, found = GR.rows(url, JOINED, {'lines': lines, 'base': list(BASE_LABELS)})
+    _, found = GR.rows(url, JOINED, {'lines': lines, 'base': list(BASE_LABELS), 'same_name': list(SAME_NAME)})
     bad = [r for r in found if not r['ok'] or r['missing']]
     if not bad:
         return []
-    items = [(r['line'], f'「{r["name"]}」 — ' + (f'이어지지 않은 노드 {", ".join(r["missing"][:4])}' + (' …' if len(r['missing']) > 4 else '') if r['ok'] else '이어진 노드가 없어요'))
+    # 개체 연결 결과에 아예 없는 줄 — 다시 뽑거나 새 문서를 더한 뒤 개체 연결을 다시 하지 않은 것이다. 넣는 기능을 들여다봐도 고칠 것이 없으니 할 명령을 바로 말한다
+    absent = {r['line'] for r in bad if r['line'] not in by_line and r['line'] not in renamed}
+    todo = ([f'{len(absent)}개는 개체 연결 결과(output/links.csv)에 없는 줄이에요. python run.py link로 지금 SOP 줄을 그래프에 잇고 다시 넣습니다'] if absent else []) + \
+           (['넣는 기능이 개체 연결 결과(links)의 노드와, 판정 표에서 고친 이름을 모두 쓰는지 봅니다'] if len(absent) < len(bad) else [])
+    items = [(r['line'], f'「{r["name"]}」 — ' + ('개체 연결 결과에 이 줄이 없어요' if r['line'] in absent else f'이어지지 않은 노드 {", ".join(r["missing"][:4])}' + (' …' if len(r['missing']) > 4 else '') if r['ok'] else '이어진 노드가 없어요'))
              for r in bad[:12]]
-    return [block('problems', tone='warn', title=f'판정이 채택 · 수정인 구성 요소 · 준비사항 줄 {len(lines)}개 가운데 {len(bad)}개가 넣은 지식과 이어지지 않았어요. '
-                                                 '넣는 기능이 개체 연결 결과(links)의 노드와, 판정 표에서 정한 부품 이름을 모두 쓰는지 봅니다',
+    return [block('problems', tone='warn', title=f'판정이 채택 · 수정인 구성 요소 · 준비사항 줄 {len(lines)}개 가운데 {len(bad)}개가 넣은 지식과 이어지지 않았어요. ' + '. '.join(todo),
                   items=items + ([('그 밖', f'{len(bad) - 12}줄 더')] if len(bad) > 12 else []))]
 
 

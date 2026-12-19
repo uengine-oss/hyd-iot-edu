@@ -81,8 +81,8 @@ export const LABS = {
  // iu의 ZIP(앞 실습 몫 — 넣는 기능 · 판정 표)은 강사 판이다. 2-1 녹화 판으로 다시 지어 그래프 이름을 이을지는 05 대본 제작 확인용대로 2-1 녹화 뒤에 정하고, 다시 지으면 새 폴더에 풀어 이 줄을 고친다.
  // 옛 4회차 줄(i404 · i405)은 옛 판 지울 목록에 든다.
  ie: {dir: 'D:/HYD-Practice/iep-a360690b/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_pra.zip', features: 4, cues: '통합_04_04-1_추출_큐.json', readme: false, extra: false},
- ib: {dir: 'D:/HYD-Practice/ibp-de64cf9d/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_pra.zip', features: 12, cues: '통합_04_04-2_개체연결과볼줄고르기_큐.json', readme: false, extra: false},
- iu: {dir: 'D:/HYD-Practice/iup-5cb394ac/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_pra.zip', features: 13, cues: '통합_04_05-2_갱신_큐.json', readme: false, extra: false},
+ ib: {dir: 'D:/HYD-Practice/ibp-f1afd765/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_pra.zip', features: 12, cues: '통합_04_04-2_개체연결과볼줄고르기_큐.json', readme: false, extra: false},
+ iu: {dir: 'D:/HYD-Practice/iup-027035b7/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_pra.zip', features: 13, cues: '통합_04_05-2_갱신_큐.json', readme: false, extra: false},
  // ag · ha = 새 5회차 VS Code 1 · 2(원인 후보를 좁히는 에이전트 만들기 · 할 일까지 추천해 넘기게 키우기, 편 폴더 합성/통합_05_04 · 통합_05_06).
  // 실전반 덧붙임 편(실전_05_04덧 · 실전_05_06덧, 구간 · 큐 머리 xn · xh)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다. 두 반은 반마다 실습 ZIP을 받아(2026-12-16 「반으로 나누셈」) 촬영 폴더는 통합반 ZIP이고, 덧붙임 자료(extra/)와 그것을 가리키는 규칙 파일 끝 줄은 실전반 ZIP(plus)에만 있다 — 덧붙임 편 되돌리기가 그 몫을 얹은 뒤 잇는다(3회차 ca와 같은 꼴, extra: false).
  // 두 반 ZIP은 녹화 전 시험을 마친 시험 사본(build_session5_projects --dest, 5회차 작업 폴더 랩_w16 — 2026-12-19 대본 75곳 확정: 부탁 ⑤ 「이름 그대로」 · 06 부탁 ③, 키 파일을 탐색기에서 복사하는 가이드, 공용 배관 234e03ed)을 녹화ZIP_5회차/에 옮긴 것이다. 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
@@ -98,9 +98,9 @@ export const LABS = {
  mv: {dir: 'D:/HYD-Practice/mvp-a76cb5be/mcp-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/mcp-agent-lab-a76cb5be.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에연결하기_큐.json', readme: false, extra: false},
  // qz · rp · br = 7회차 VS Code 세 편(퀴즈 · 보고서 · 아침 브리핑, 편 폴더 합성/통합_07_01~03). 두 반이 같은 ZIP을 받는다(덧붙임 없음). rp · br ZIP에는 저장소에 올리지 않는 구글 앱 신분증(app/utils/google_client.json)이 들어 있어
  // 생성기의 배포/ 판을 녹화 원본 자리에 복사해 둔 것이다 — 이 폴더의 ZIP은 남에게 주거나 올리지 않는다. 로그인은 랩 폴더 밖(~/.hyd-course)에 남으므로 되돌리기(personal7.mjs)가 앞 로그인이 있으면 멈춘다.
- qz: {dir: 'D:/HYD-Practice/qzp-1e658c91/quiz-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_7회차/quiz-agent-lab-1e658c91.zip', features: 2, cues: '통합_07_01_퀴즈에이전트_큐.json', readme: false, extra: false},
- rp: {dir: 'D:/HYD-Practice/rpp-dc86b5ff/report-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_7회차/report-agent-lab-dc86b5ff.zip', features: 4, cues: '통합_07_02_보고서에이전트_큐.json', readme: false, extra: false},
- br: {dir: 'D:/HYD-Practice/brp-1e2bf7b2/briefing-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_7회차/briefing-agent-lab-1e2bf7b2.zip', features: 3, cues: '통합_07_03_아침브리핑에이전트_큐.json', readme: false, extra: false},
+ qz: {dir: 'D:/HYD-Practice/qzp-580a7bf0/quiz-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_7회차/quiz-agent-lab-580a7bf0.zip', features: 2, cues: '통합_07_01_퀴즈에이전트_큐.json', readme: false, extra: false},
+ rp: {dir: 'D:/HYD-Practice/rpp-80907145/report-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_7회차/report-agent-lab-80907145.zip', features: 4, cues: '통합_07_02_보고서에이전트_큐.json', readme: false, extra: false},
+ br: {dir: 'D:/HYD-Practice/brp-66976cbc/briefing-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_7회차/briefing-agent-lab-66976cbc.zip', features: 3, cues: '통합_07_03_아침브리핑에이전트_큐.json', readme: false, extra: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.

@@ -6,7 +6,8 @@ python reference/session4_trials.py load <학생 랩 폴더> <연습 폴더 자�
 python reference/session4_trials.py load <학생 랩 폴더> <연습 폴더 자리> --reuse --review <판정 표.csv> --steps load,ask
 python reference/session4_trials.py update <학생 랩 폴더> <연습 폴더 자리>
 python reference/session4_trials.py extract|load|update <학생 랩 폴더> <연습 폴더 자리> --course 실전반   (추가 단계까지 마친 강사 판)
-python reference/session4_trials.py rows <연습 폴더 자리>   (LLM · 랩 DB 없이 — 근거 절과 빈 내용)
+python reference/session4_trials.py rows <연습 폴더 자리>   (LLM · 랩 DB 없이 — 근거 절과 빈 내용, 이름을 고친 구성 요소, 개체 연결 결과)
+python reference/session4_trials.py named <연습 폴더 자리>   (랩 DB만 — 이름을 고친 구성 요소가 개체 연결과 같은 노드에 이어지는지, 랩 DB를 지웠다 다시 켠 뒤)
 python reference/session4_trials.py guide extract|load|update <연습 폴더 자리> [--course 실전반] [--replay <답 기록이 든 랩 폴더>] [--review <판정 표>] [--capture <json>] [--shots <폴더>]
 
 - 학생 랩 폴더(build_session4_labs.py --dest가 만든 것)를 연습 폴더 자리(CLAUDE.md 1절 — 저장소 밖)에 복사하고, app/features/에 강사 판을 넣고,
@@ -21,7 +22,10 @@ python reference/session4_trials.py guide extract|load|update <연습 폴더 자
   reference/session4/실전반/extract_sop_rows.csv로 둔다 — VS Code 2 랩의 extra/extracted/가 받는 것이고, 쿨러 · 정기 점검표 줄은 통합반 판과 글자까지 같아야
   앞 편 판정이 그대로 쓰인다.
 - rows: 같은 문장이 여러 절에 있을 때 강사 판 추출 · section_of가 그 줄의 절을 적는지, 빈 내용이 「매뉴얼에 없음」으로 적히고 넣기에서 빠지며 제공 코드가 빈 줄을 알리는지 본다.
+  판정에서 이름을 고친 구성 요소를 고치기 전 노드에 잇지 않는지, 이어지지 않은 줄의 알림이 할 일을 바로 말하는지, 갱신 랩의 db가 다시 뽑은 줄로 개체 연결 결과를 적는지도 본다.
   답을 정해 둔 가짜 ask로 부르므로 돈 · DB가 들지 않는다(학생 자료 자체의 검사는 session4_labs.row_errors — 랩을 지을 때마다 돈다).
+- named: 학생 자료에는 이름을 고친 구성 요소가 없어, 판정 표의 구성 요소 다섯 줄을 일부러 고쳐(표기만 다름 · 일부만 맞음 · 여럿이 걸림 · 그래프에 없음 · 모델이 다른 설비에만 있음)
+  실제로 넣고, 이은 노드가 강사 판 개체 연결(link_rows)에 그 이름을 준 결과와 같은지 본다. 갱신 랩은 다시 뽑은 뒤 랩 DB를 지우고 db → load만 해도 이어지는지 본다.
 - guide(새 틀 가이드의 명령 창 대조): 지금 생성기로 그 반 판 랩을 연습 폴더 자리에 새로 짓고(build_session4_labs.make), 강사 판을 가이드 단계 차례대로 app/features/에 넣으며 그 단계의 명령을
   학생 조건으로 돌려, 가이드 명령 창의 「나온 결과」(session4_labs.SHOWN — 줄 「…」는 줄인 자리, 줄 안의 「…」는 LLM 답 · 랩 DB 포트처럼 볼 때마다 다른 자리)가
   실제 출력에 그 차례로 있는지 본다. 실전반이면 공통 단계를 마친 뒤 extra/를 data/에 넣고(take_extra) 추가 단계까지 돈다. 랩 DB는 끝에 지운다.
@@ -152,7 +156,19 @@ fixed = [dict(v, 판정='수정', 고친_내용='점검을 마치면 잠금을 �
 put = {p['prov']['line']: (p['text'], p['prov']['section'].split()[0]) for _, p in LO.build_statements(rows, [], fixed) if isinstance(p, dict) and 'prov' in p and 'text' in p}
 note = [b for b in EX.blank_lines(rows, EX.BLANK_READ)]
 both = '승인: 설비보전팀장.'
-print(json.dumps({'뽑은 줄': got, '넣는 줄': put, '빈 줄 알림': [i[0] for b in note for i in b['items']],
+part = lambda n, item, text: {'줄': n, 'SOP': n.split(':')[0], '항목': item, '순서': '', '내용': text, '근거_문장': '', '문서_번호': 'HM-8', '판': '2', '절': ''}
+three = [part('SOP-COOL-14:구성_요소:1', '구성_요소', '오일 쿨러'), part('SOP-COOL-15:구성_요소:1', '구성_요소', '오일 쿨러'), part('SOP-COOL-11:구성_요소:1', '구성_요소', '오일 쿨러')]
+links = [{'줄': r['줄'], 'SOP': r['SOP'], '항목': '구성_요소', '이름': '오일 쿨러', '노드': 'HYD-01:오일 쿨러', '레이블': 'Component'} for r in three[:2]]      # 셋째 줄은 개체 연결 결과에 없다
+said = [{'줄': r['줄'], '판정': '채택', '내용': r['내용']} for r in three]
+said[0].update(판정='수정', 고친_내용='주 펌프 A')
+sent = LO.build_statements(three, links, said)
+moved = [{k: p[k] for k in ('sop', 'key', 'model')} for q, p in sent if isinstance(p, dict) and 'key' in p]
+old = [p['sop'] for q, p in sent if isinstance(p, dict) and p.get('node') == 'HYD-01:오일 쿨러']
+LA.GR.rows = lambda url, query, params: (None, [{'line': l['line'], 'name': l['name'], 'ok': [], 'missing': l['ids']} for l in params['lines']])
+alarm = LA.unlinked_lines('', three, links, said)[0]
+only = LA.unlinked_lines('', three[2:], links, said[2:])[0]
+print(json.dumps({'고친 구성 요소': moved, '처음 노드에 이은 SOP': old, '이어지지 않은 줄': [list(i) for i in alarm['items']], '할 일': [k for k in ('run.py link', '넣는 기능이') if k in alarm['title']] + ['|'] + [k for k in ('run.py link', '넣는 기능이') if k in only['title']],
+                  '뽑은 줄': got, '넣는 줄': put, '빈 줄 알림': [i[0] for b in note for i in b['items']],
                   'section_of': [LA.section_of(both, 'PM-02', '1', title['PM-2.9']).split()[0], LA.section_of(both, 'PM-02', '1', title['PM-2.8']).split()[0], LA.section_of(both, 'PM-02', '1', title['PM-2.9'], title['PM-2.7']).split()[0], LA.section_of('원문에 없는 문장이다.', 'PM-02', '1', title['PM-2.8'])]}, ensure_ascii=False))
 """
 
@@ -166,7 +182,7 @@ def rows_check(place):
     if folder.exists():
         raise SystemExit(f'{folder}: 이미 있습니다 — 새 자리를 씁니다.')
     B4.make('load', folder, '통합반')      # 여기서 학생 자료도 row_errors를 거친다
-    put(folder, {**A.extract_files(), 'load.py': A.LOAD})
+    put(folder, {**A.extract_files(), **A.load_files()})
     done = subprocess.run([sys.executable, '-X', 'utf8', '-c', ROWS_CHILD], cwd=folder, capture_output=True)
     if done.returncode:
         raise SystemExit(done.stderr.decode('utf-8', errors='replace')[-1500:])
@@ -175,12 +191,133 @@ def rows_check(place):
                       '없애는_원인': ['매뉴얼에 없음', ''], '금지_사항': ['', 'PM-2.3']},
             '넣는 줄': {'SOP-PM-22:수행_단계:4': ['잠금을 풀고 PM-2.9 시운전 확인을 한다', 'PM-2.7'], 'SOP-PM-22:담당_역할:1': ['설비보전팀장', 'PM-2.7'],
                       'SOP-PM-22:안전_조건:1': ['점검을 마치면 잠금을 푼다', 'PM-2.7']},
+            '고친 구성 요소': [{'sop': 'SOP-COOL-14', 'key': '주펌프a', 'model': 'HPP-45A'}], '처음 노드에 이은 SOP': ['SOP-COOL-15'],
+            '이어지지 않은 줄': [['SOP-COOL-14:구성_요소:1', '「주 펌프 A」 — 이어진 노드가 없어요'], ['SOP-COOL-15:구성_요소:1', '「오일 쿨러」 — 이어진 노드가 없어요'],
+                          ['SOP-COOL-11:구성_요소:1', '「오일 쿨러」 — 개체 연결 결과에 이 줄이 없어요']], '할 일': ['run.py link', '넣는 기능이', '|', 'run.py link'],
             '빈 줄 알림': ['SOP-PM-22:금지_사항:1'], 'section_of': ['PM-2.5', 'PM-2.8', 'PM-2.7', '']}
     wrong = [f'{key} {k}: {g.get(k)} — {w.get(k)}이어야 함' for key, value in want.items() for w, g in [tuple(v if isinstance(v, dict) else dict(enumerate(v)) for v in (value, got[key]))]
              for k in {**w, **g} if w.get(k) != g.get(k)]
     if wrong:
-        raise SystemExit('근거 절 · 빈 내용이 어긋남\n  ' + '\n  '.join(wrong))
-    print('근거 절 · 빈 내용 확인 —', ' · '.join(f'{k} {len(v)}' for k, v in want.items()))
+        raise SystemExit('근거 절 · 빈 내용 · 구성 요소가 어긋남\n  ' + '\n  '.join(wrong))
+    update = Path(place) / L4.LABS['update'][0]      # 다시 뽑은 줄(output/sop_rows.csv)이 있는 갱신 랩에서 빈 랩 DB를 채운다
+    B4.make('update', update, '통합반')
+    done = subprocess.run([sys.executable, '-X', 'utf8', '-c', REBUILD_CHILD], cwd=update, capture_output=True)
+    if done.returncode or done.stdout.decode('utf-8').strip().splitlines()[-1] != '있음':
+        raise SystemExit('갱신 랩: 랩 DB를 새로 채우자 다시 뽑은 줄이 개체 연결 결과(output/links.csv)에서 빠졌습니다\n' + done.stderr.decode('utf-8', errors='replace')[-900:])
+    print('근거 절 · 빈 내용 · 구성 요소 확인 —', ' · '.join(f'{k} {len(v)}' for k, v in want.items()), '· 갱신 랩의 개체 연결 결과 있음')
+
+
+REBUILD_CHILD = r"""
+import sys
+sys.path.insert(0, '.')
+from app.utils import actions as UA, docs as D, load_actions as LA
+rows = [r for _, r in D.table(LA.EXTRACTED)]
+fresh = dict(next(r for r in rows if r['항목'] == '구성_요소'), 줄='SOP-COOL-11:구성_요소:9')      # 새 판에서 다시 뽑혀 이름이 새로 붙은 줄
+D.write_table(LA.ROWS_FILE, list(rows[0]), rows + [fresh])
+UA.GR.nodes = lambda url: {'Component': [{'id': 'HYD-01:주 펌프 (A)', 'name': '주 펌프 (A)', 'asset': 'HYD-01'}], 'Asset': [{'id': 'HYD-01', 'model': 'HPP-45A'}], 'Part': []}
+UA.GR.send = lambda url, query, params=None: ({}, None)
+UA.rebuild('')
+print('있음' if any(l['줄'] == fresh['줄'] for l in LA.links_now()) else '없음')
+"""
+
+
+# ───────────────────── 이름을 고친 구성 요소(named) — 랩 DB만 ─────────────────────
+RENAME = {'SOP-COOL-14:구성_요소:1': '주 펌프 A', 'SOP-COOL-15:구성_요소:1': '흡입 스트레이너 망', 'SOP-FAN-11:구성_요소:1': '쿨러', 'SOP-PM-11:구성_요소:1': '축 씰부', 'SOP-PM-12:구성_요소:1': '수냉 열교환기'}
+NAMED_CHILD = r"""
+import csv, json, sys
+sys.path.insert(0, '.')
+from app.features import link as K
+from app.utils import actions as LA, docs as D
+rename = json.loads(sys.argv[1]); url = LA.GR.ready(); nodes = json.loads(open('output/nodes_before.json', encoding='utf-8').read())
+rows = [dict(r, 내용=rename[r['줄']]) for r in LA.current_rows() if r['줄'] in rename]
+want = {}
+for l in K.link_rows(rows, nodes): want.setdefault(l['SOP'], set()).update({l['노드']} - {''})      # 같은 이름을 개체 연결에 주면 잇는 노드
+_, got = LA.GR.rows(url, 'MATCH (p:Skill)-[:WORKS_ON]->(c:Component) RETURN p.id AS sop, collect(c.id) AS ids')
+got = {r['sop']: set(r['ids']) for r in got}
+print(json.dumps({r['SOP']: [r['내용'], sorted(want.get(r['SOP'], [])), sorted(got.get(r['SOP'], []))] for r in rows}, ensure_ascii=False))
+"""
+
+
+def named_check(place):
+    """판정 표의 구성 요소 이름을 일부러 고쳐 실제로 넣고, 이은 노드가 개체 연결의 기준과 같은지 본다. 이어 갱신 랩에서 랩 DB를 지웠다 다시 켠 길을 본다 → 어긋나면 멈춘다."""
+    import csv
+    import io
+    import json
+    import build_session4_labs as B4
+    import session4_labs as L4
+    place = Path(place); lab, again = place / L4.LABS['load'][0], place / L4.LABS['update'][0]
+    if lab.exists() or again.exists():
+        raise SystemExit(f'{place}: 이미 있습니다 — 새 자리를 씁니다.')
+
+    def go(folder, *args):
+        code, text = run(folder, folder / 'trial_log.txt', *args)
+        if code:
+            raise SystemExit(f'python run.py {" ".join(args)}가 멈췄습니다 — {folder / "trial_log.txt"}')
+        return text
+
+    def reviews(folder, change):
+        text = (SHIPPED / '통합반' / 'review_log.csv').read_text(encoding='utf-8')
+        rows = list(csv.DictReader(l for l in text.splitlines(True) if not l.startswith('#')))
+        for r in rows:
+            if r['줄'] in change:
+                r.update(판정='수정', 고친_내용=change[r['줄']], 까닭='시험 — 구성 요소 이름을 고침')
+        out = io.StringIO()
+        w = csv.DictWriter(out, list(rows[0]), lineterminator='\n')
+        w.writeheader()
+        w.writerows(rows)
+        (folder / 'app/features/review_log.csv').write_text(out.getvalue(), encoding='utf-8', newline='')
+
+    try:
+        B4.make('load', lab, '통합반')
+        put(lab, A.load_files())
+        reviews(lab, RENAME)
+        go(lab, 'db')
+        subprocess.run([sys.executable, '-X', 'utf8', '-c', "import json, sys; sys.path.insert(0, '.')\nfrom app.utils import actions as LA\n"
+                        "open('output/nodes_before.json', 'w', encoding='utf-8').write(json.dumps(LA.GR.nodes(LA.GR.ready()), ensure_ascii=False))"], cwd=lab, check=True)
+        go(lab, 'link')
+        text = go(lab, 'load')
+        done = subprocess.run([sys.executable, '-X', 'utf8', '-c', NAMED_CHILD, json.dumps(RENAME, ensure_ascii=False)], cwd=lab, capture_output=True)
+        if done.returncode:
+            raise SystemExit(done.stderr.decode('utf-8', errors='replace')[-1500:])
+        got = json.loads(done.stdout.decode('utf-8').strip().splitlines()[-1])
+        for sop, (name, want, have) in got.items():
+            print(f'  {sop} 「{name}」 → {have or "잇지 않음"}')
+        wrong = [f'{sop} 「{name}」: 이은 노드 {have} — 개체 연결은 {want}' for sop, (name, want, have) in got.items() if want != have]
+        told = [line for line in RENAME if f'{line} — ' in text]      # 여럿이 걸려 잇지 않은 줄만 알려야 한다
+        if wrong or told != ['SOP-FAN-11:구성_요소:1']:
+            raise SystemExit('이름을 고친 구성 요소가 어긋남\n  ' + '\n  '.join(wrong + [f'알린 줄 {told} — SOP-FAN-11:구성_요소:1만이어야 함']))
+        again_text = go(lab, 'load')
+        if '새로 생긴 노드' in again_text or '새로 생긴 관계' in again_text:
+            raise SystemExit('다시 넣자 노드 · 관계가 또 생겼습니다 — ' + again_text.splitlines()[0])
+        drop_db(lab)
+        go(lab, 'db')      # 랩 DB를 지웠다 다시 켠 학생 — 개체 연결 결과는 폴더에 남아 있어 load만 하면 된다
+        back = go(lab, 'load')
+        told = [line for line in back.splitlines() if '— 이어진 노드가 없어요' in line or '이 줄이 없어요' in line]
+        if len(told) != 1:
+            raise SystemExit('적재 랩: 랩 DB를 다시 켠 뒤 넣자 이어지지 않은 줄이 달라졌습니다\n' + '\n'.join(told[:6]))
+    finally:
+        drop_db(lab)
+    try:
+        B4.make('update', again, '통합반')
+        rows = list(csv.DictReader(io.StringIO((again / 'data/extracted/sop_rows.csv').read_text(encoding='utf-8'))))
+        for r in rows:      # 새 판에서 다시 뽑혀 줄 이름이 바뀐 것처럼 — 앞 편 줄의 개체 연결 결과에는 없는 이름이다
+            if r['SOP'] == 'SOP-COOL-11' and r['항목'] == '구성_요소':
+                r['줄'] = 'SOP-COOL-11:구성_요소:2'
+        (again / 'output').mkdir(exist_ok=True)
+        for path, items in ((again / 'output/sop_rows.csv', rows),):
+            with open(path, 'w', encoding='utf-8', newline='') as f:
+                w = csv.DictWriter(f, list(items[0]), lineterminator='\n')
+                w.writeheader()
+                w.writerows(items)
+        log = again / 'app/features/review_log.csv'
+        log.write_text(log.read_text(encoding='utf-8').replace('SOP-COOL-11:구성_요소:1,', 'SOP-COOL-11:구성_요소:2,'), encoding='utf-8', newline='')
+        go(again, 'db')
+        text = go(again, 'load')
+        if '넣은 지식과 이어지지 않았어요' in text:
+            raise SystemExit('갱신 랩: 다시 뽑은 뒤 랩 DB를 새로 켜면 이어지지 않는 줄이 생깁니다\n' + '\n'.join(l for l in text.splitlines() if '이어지지' in l or '없어요' in l))
+    finally:
+        drop_db(again)
+    print('이름을 고친 구성 요소 다섯이 개체 연결과 같은 노드에 이어졌고, 랩 DB를 다시 켠 뒤에도 이어짐(적재 · 갱신)')
 
 
 # ───────────────────── 새 틀 가이드의 명령 창 대조(guide) ─────────────────────
@@ -342,6 +479,9 @@ def main():
     sys.path.insert(0, str(HERE.parent))      # session4_labs(실습시작/) — guide가 쓴다
     if sys.argv[1:2] == ['rows'] and len(sys.argv) == 3:
         rows_check(sys.argv[2])
+        return
+    if sys.argv[1:2] == ['named'] and len(sys.argv) == 3:
+        named_check(sys.argv[2])
         return
     if sys.argv[1:2] == ['guide']:
         parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

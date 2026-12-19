@@ -225,10 +225,10 @@ def pick(args):
 
 
 def rebuild(url):
-    """비어 있는 랩 DB에 앞 편에서 넣은 지식을 다시 넣는다 — 앞 편 기능(app/features/link.py · load.py)과 판정 표로."""
-    rows = [r for _, r in D.table(LA.EXTRACTED)]
-    links = LA.linked(rows, GR.nodes(url))
-    D.write_table(LA.LINKS_FILE, ['줄', 'SOP', '항목', '이름', '노드', '레이블', '방법', '까닭'], links)
+    """비어 있는 랩 DB에 앞 편에서 넣은 지식을 다시 넣는다 — 앞 편 기능(app/features/link.py · load.py)과 판정 표로.
+    개체 연결 결과 파일(output/links.csv)은 다음 넣기가 쓸 줄로 적는다 — 이 폴더에서 다시 뽑은 줄이 있는데 앞 편 줄의 결과로 덮어쓰면, 다시 뽑은 줄의 구성 요소 · 부품이 이어지지 않은 채 들어간다."""
+    rows, nodes = [r for _, r in D.table(LA.EXTRACTED)], GR.nodes(url)
+    links = LA.linked(rows, nodes)
     reviews = LA.reviews(rows)
     statements = call('load', 'build_statements', rows, links, reviews)
     for i, s in enumerate(statements, 1):
@@ -236,6 +236,7 @@ def rebuild(url):
         _, error = GR.send(url, query, params)
         if error:
             raise D.Stop([(f'앞에서 넣은 지식 다시 넣기 {i}번째 쿼리', error.get('message', ''))])
+    D.write_table(LA.LINKS_FILE, LA.LINK_COLUMNS, LA.linked(LA.current_rows(), nodes) if LA.ROWS_FILE.exists() else links)
     return [f'앞에서 넣은 지식을 다시 넣었어요(SOP 줄 {len(rows)}개 · 쿼리 {len(statements)}개)']
 
 
