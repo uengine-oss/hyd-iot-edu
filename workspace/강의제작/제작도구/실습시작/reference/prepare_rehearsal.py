@@ -20,10 +20,10 @@ def split_guide(guide, out):
     page = guide.read_text(encoding='utf-8')
     toggles = out/'정답_토글'
     toggles.mkdir()
-    sections = re.split(r'(?=<section id="s\d+")', page)
+    sections = re.split(r'(?=<section (?:class="step" )?id="s\d+")', page)      # class는 지금 가이드 틀(가이드/가이드틀.py), 없는 것은 옛 랩 가이드
     body = []
     for sec in sections:
-        m = re.match(r'<section id="s(\d+)"', sec)
+        m = re.match(r'<section (?:class="step" )?id="s(\d+)"', sec)
         found = re.findall(r'<details class="answer".*?</details>', sec, flags=re.S)
         if found:
             if not m:

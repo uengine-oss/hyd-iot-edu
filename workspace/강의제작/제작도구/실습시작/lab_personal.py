@@ -1,7 +1,7 @@
 """내 계정 실습 도우미 — 에이전트가 내 노션 · 구글에서 일하는 랩(7회차)에 더하는 코드(미리 만들어 둔 것, 고치지 않는다). 랩에서는 app/utils/personal.py.
 파이썬 3.13 이상 표준 라이브러리만 쓴다. run.py가 lab_agent.main(extensions=[…, personal])로 넘기고, 그 랩에서 쓸 명령과 설정을 이 모듈의 이름에 정해 준다:
 
-    personal.COMMANDS = personal.commands('check', 'setup', 'upload')   그 랩의 명령(아래)
+    personal.COMMANDS = personal.commands('check', 'setup', 'upload', 'tools')   그 랩의 명령(아래)
     personal.RECORDED = {'run_skill_script'}                   (있으면) 키가 있을 때 결과를 기록해 두고, 키 없이 다시 보일 때는 기록을 쓰는 도구 —
                                                                오늘 날짜처럼 다시 돌리면 결과가 달라지는 도구(app/utils/lab_agent.py 맨 위 「키가 없을 때」)
     personal.CONTACTS = 'app/features/contacts.json'          (있으면) 연락처 파일 — {"이름": "주소"}(_로 시작하는 이름은 메모). 값이 있는 이름을 지시 뒤에
@@ -36,6 +36,7 @@
                                        쓸 것을 고른다.
                                        드라이브(DRIVE_SETUP)는 그 폴더를 찾거나 만들고, 폴더 안에 없는 제목만 올린다(꼴은 아래 upload와 같다). 이 앱이 만든 파일이라
                                        「이 앱이 만든 파일만」 범위로 읽힌다. 실습이 끝나면 그 폴더 하나만 지우면 된다.
+    python run.py tools                에이전트가 받는 도구 목록 — 이름과 온 자리만 띄우고, 설명 전체는 output/tools.json에 쓴다(서버에 연결한다).
     python run.py setup notes          (「없으면 만들 것」에 「연습용」 이름이 있는 랩) 내 노트에 적어 둔 것이 몇 장뿐일 때 — 연습용 노트를 다른 이름으로 하나 더 만든다.
                                        내 노트는 그대로 둔다.
     python run.py upload <파일> [제목]  내 파일을 드라이브 서버의 파일 만들기 도구(create_file)로 내 드라이브에 올린다 — .csv · .xlsx는 구글 시트로,
@@ -641,7 +642,29 @@ def command_upload(args):
     return 0
 
 
-ALL = {'check': ('연결 점검 — 파이썬 · LLM 키 · 로그인 · 앱 신분증 · 노션 준비물이 있는지', command_check, 'args'),
+def command_tools(args):
+    """에이전트가 받는 도구 목록 — 이름과 온 자리만 띄우고, 도구마다의 설명 전체는 파일에 쓴다. 공용 명령(lab_agent.command_tools)은 설명 전체도 화면에 찍는데, 내 계정 서버의
+    도구는 설명이 길어(퀴즈 여섯 개가 1,097줄) VS Code 터미널이 남기는 1,000줄을 넘겨, 정작 볼 목록이 위로 사라진다(2026-12-19)."""
+    A.ext_call('start', args, A.AGENT)               # 서버에 연결하는 확장은 여기서 잇는다
+    try:
+        setup = A.prepare(args.without)
+        if not setup['all_specs']:
+            raise A.Stop(A.empty_tools('도구가 아직 없습니다'))
+        A.write_json(A.ROOT / 'output/tools.json', setup['specs'])
+        for note in setup.get('notes', []):
+            A.say(note)
+        names = [s['function']['name'] for s in setup['specs']]
+        A.say(f'LLM에게 보내는 도구 목록입니다(도구 {len(names)}개' + (f', 뺀 도구 {", ".join(setup["removed"])}' if setup['removed'] else '') + ').')
+        for name in names:
+            A.say(f'  {name:<{max(map(len, names))}}  ' + (setup['origins'].get(name) or '에이전트 안 도구'))
+        A.say('도구마다의 설명 전체: output/tools.json')
+    finally:
+        A.ext_call('finish')
+    return 0
+
+
+ALL = {'tools': ('LLM에게 보내는 도구 목록을 띄운다(도구마다 어디서 왔는지)', command_tools, 'args'),
+       'check': ('연결 점검 — 파이썬 · LLM 키 · 로그인 · 앱 신분증 · 노션 준비물이 있는지', command_check, 'args'),
        'setup': ('실습 준비 — 실습에 쓸 것을 내 계정에 만들어 둔다(이미 있으면 그대로)', command_setup, 'args'),
        'upload': ('내 파일을 드라이브 서버의 파일 만들기 도구로 내 드라이브에 올린다', command_upload, 'args')}
 COMMANDS = {}

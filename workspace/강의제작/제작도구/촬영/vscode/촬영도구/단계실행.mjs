@@ -42,7 +42,7 @@
 //     저장(Ctrl+S — 앞 탭이 저장될 때까지) · 줄 꺾기(Alt+Z — 앞 편집기의 칸보다 긴 줄을 꺾는다. 탭이 열린 동안만이라 다시 연 파일은 다시 꺾고, 이미 꺾였거나 꺾을 줄이 없으면 멈춘다. 꺾인 줄을 「편집기 줄」로 짚으면 이어진 화면 줄까지 한 줄) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) | 「줄의 첫 글」 <랩 폴더 기준 경로>(그 글로 시작하는 줄을 편집기 위쪽에 세운다 — 줄 꺾기 뒤 편집기보다 긴 줄을 지나갈 때, 줄 번호는 녹화 때 그 파일에서 찾는다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기.
 //     찾기를 나눠 말하는 장면은 그 앞에 찾기 칸 열기 · 찾기 칸에 넣기 「조각」(여러 줄)을 저마다의 구절에 둔다 — 편집기 찾기가 남은 글을 마저 넣고 칸을 닫는다) ·
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(세 분까지 — 메모리가 모자라면 랩 DB를 새로 띄우는 데 60초를 넘는다. 그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
-//     대화 「칠 글」(랩의 python run.py chat이 띄운 빈 「나 >」 줄을 누르고 친다) · 대화 답 「칠 글」 | <답 표.json> <꼴>(에이전트가 물어 선 「답 >」 줄에 — 7회차 퀴즈. 문제가 녹화할 때마다 달라 편 폴더의 답 표에서 문제에 든 주제 낱말의 그 꼴 답을 고른다 — 단계조작.mjs 문제답). 둘 다 다음 줄에 엔터를 둔다. 빈 줄로 대화를 끝낼 때는 엔터만 두고
+//     대화 「칠 글」(랩의 python run.py chat이 띄운 빈 「나 >」 줄을 누르고 친다) · 대화 답 「칠 글」 | <답 표.json> <꼴>(에이전트가 물어 선 「답 >」 줄에 — 7회차 퀴즈. 문제가 녹화할 때마다 달라 편 폴더의 답 표에서 문제에 든 주제 낱말의 그 꼴 답을 고른다. 표의 답이 「(시간 초과)」면 치지 않고 문제 시계가 다 갈 때까지 기다린다 — 단계조작.mjs 문제답). 둘 다 다음 줄에 엔터를 둔다. 빈 줄로 대화를 끝낼 때는 엔터만 두고
 //     실행 기다림 「대화를 끝냈습니다」로 셸 프롬프트를 기다린다. 대화는 연 구간에서 끝낸다(열린 대화는 되살릴 수 없다 — 검사가 멈춘다) ·
 //     터미널 굴리기 「보일 줄의 글」(출력이 터미널 칸보다 길어 짚을 줄이 화면 밖일 때 그 줄이 칸 위쪽에 설 때까지 휠로 — 이미 위로 굴려 두었으면 아래로 먼저 찾는다. 다음 결과로 내려갈 때 「맨 아래로」를 거치지 않는다 — lab-common termScrollTo) · 터미널 맨 아래로(빈 프롬프트가 맨 끝 줄로 보일 때까지 아래로.
 //     위로 굴린 뒤 명령 · 엔터 · 새 터미널 · 구간 끝 앞에 꼭 둔다 — 검사가 멈춘다. 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다) ·
@@ -96,7 +96,7 @@ import {fileURLToPath} from 'node:url';
 import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, termScrollTo, termScrollDown, afterResult, codexEl, composerText, zoneInPage,
  askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, imageView, exists, codexFocus, lastSent, noteSent,
  pre, fold, openFile, copyPaste, renameRow, closeTab, twistie, label, labelBox, tabName, lineNo, lines, wrappedAfter, wrappedRows, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, palette, 말시각읽기} from './segs/lab-common.mjs';
-import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 대화기다림, 문제답, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 찾기칸열기, 찾기칸넣기, 줄세우기, 실행끝기다림} from './단계조작.mjs';
+import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 대화기다림, 답넘김, 시간초과확인, 문제답, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 찾기칸열기, 찾기칸넣기, 줄세우기, 실행끝기다림} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
 import {Browser열기, Browser연결, Browser넣기, Browser되부르기, Browser고치기, Browser실행, Browser짚기, Browser페이지} from './브라우저조작.mjs';
 import {pathToFileURL} from 'node:url';
@@ -641,7 +641,9 @@ async function 한단계(c, ctx, r, st, P) {
   case '찾기 칸에 넣기': await 찾기칸넣기(c, ctx, a.text); return rep(ctx, {op: 'type', target: '찾기 칸 ← ' + a.text});
   case '편집기 찾기': return 편집기찾기(c, ctx, a.text, a.n);
   case '명령': { const q = await termLine(c, ctx, prompt); await c.clickAt(q.x + 300, q.y); await c.typeKeys(a.text); st.cmd = a.text; st.chat = null; return; }
-  case '대화': case '대화 답': { const q = await termLine(c, ctx, a.chat); const say = a.text ?? await 문제답(c, ctx, path.join(path.dirname(P.t.file), a.file), a.how); await c.clickAt(q.x + 300, q.y); await c.typeKeys(say); st.cmd = say; st.chat = a.chat; if (a.file) rep(ctx, {op: 'type', target: a.chat + ' ← ' + say}); return; }
+  case '대화': case '대화 답': { const q = await termLine(c, ctx, a.chat); const say = a.text ?? await 문제답(c, ctx, path.join(path.dirname(P.t.file), a.file), a.how);
+   if (say === 답넘김) { rep(ctx, {op: 'wait', target: a.chat + ' 시간 초과를 기다림'}); await (ctx.silent ? rest(ctx, 62000) : ctx.sleep(62000)); await 시간초과확인(c, ctx); st.cmd = null; st.chat = a.chat; return; }
+   await c.clickAt(q.x + 300, q.y); await c.typeKeys(say); st.cmd = say; st.chat = a.chat; if (a.file) rep(ctx, {op: 'type', target: a.chat + ' ← ' + say}); return; }
   case '엔터': if (st.cmd != null) await 친글확인(c, ctx, st.chat ?? prompt, st.cmd); st.cmd = null; await c.key('Enter'); st.ran = Date.now(); return;
   case '실행 기다림': await 실행끝기다림(c, ctx, st.ran, prompt, a.text, 180000); st.chat = null; return afterResult(ctx);
   case '터미널 굴리기': await termScrollTo(c, ctx, a.text, st.chat ?? prompt); return rep(ctx, {op: 'scroll', target: '터미널 ~' + a.text});

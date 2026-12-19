@@ -8,7 +8,7 @@
     python run.py logout <notion|google>         그 로그인의 허가를 끊고 이 PC에 둔 토큰을 지운다
     python run.py server-tools <서버>             그 MCP 서버가 내놓는 도구 목록을 그대로 띄운다(output/server_tools/<서버>.json에도 쓴다)
     python run.py call <서버> <도구> [이름=값 …]   그 서버의 도구 하나를 내가 직접 부른다(LLM은 부르지 않는다 — 허용 목록을 거치지 않는다)
-    python run.py tools                          브리핑 에이전트가 받는 도구 목록을 그대로 띄운다(도구마다 어느 서버에서 왔는지)
+    python run.py tools                          브리핑 에이전트가 받는 도구 목록을 띄운다(설명 전체는 output/tools.json, 도구마다 어느 서버에서 왔는지)
     python run.py chat                           브리핑 에이전트와 대화한다 — 한 줄 적고 Enter, 빈 줄에서 Enter면 끝난다.
                                                  할 말을 미리 적으면 그 차례대로 보내고 끝낸다: python run.py chat "오늘 브리핑 해 줘"
     --no-open                                    결과 화면(output/result.html)을 브라우저로 열지 않는다
@@ -27,7 +27,7 @@ from app.utils import lab_agent, mcp_client, oauth, personal, practice, skills
 AGENT = 'briefing_agent'
 AGENTS = {AGENT: ('app/features/briefing_agent', '브리핑 에이전트')}
 
-personal.COMMANDS = personal.commands('check', 'setup')
+personal.COMMANDS = personal.commands('check', 'setup', 'tools')
 personal.CONTACTS = 'app/features/contacts.json'
 personal.MORE_SETUP, personal.MORE_CHECKS = practice.prepare, practice.check
 personal.RECORDED = {'run_skill_script'}       # 오늘 날짜로 셈하는 프로그램은 키 없이 다시 보일 때 녹화 때의 결과를 쓴다

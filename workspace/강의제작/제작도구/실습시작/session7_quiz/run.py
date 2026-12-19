@@ -9,7 +9,7 @@
     python run.py server-tools notion            노션 서버가 내놓는 도구 목록을 그대로 띄운다(output/server_tools/notion.json에도 쓴다)
     python run.py call notion <도구> [이름=값 …]  노션 서버의 도구 하나를 내가 직접 부른다(LLM은 부르지 않는다 — 허용 목록을 거치지 않는다).
                                                  넣을 값 전체를 파일에서: @<파일>(예: @app/features/keyless/card.json — 키 없이 카드 하나 넣기)
-    python run.py tools                          퀴즈 에이전트가 받는 도구 목록을 그대로 띄운다(도구마다 어디서 왔는지)
+    python run.py tools                          퀴즈 에이전트가 받는 도구 목록을 띄운다(설명 전체는 output/tools.json, 도구마다 어디서 왔는지)
     python run.py chat                           퀴즈 에이전트와 대화한다 — 한 줄 적고 Enter, 빈 줄에서 Enter면 끝난다.
                                                  할 말을 미리 적으면 그 차례대로 보내고 끝낸다: python run.py chat "다섯 문제 복습하자"
                                                  퀴즈 문제는 에이전트가 ask_quiz 도구로 낸다 — 문제가 보인 때부터 1분 안에 답하고 Enter(app/utils/quiz_clock.py)
@@ -27,7 +27,7 @@ from app.utils import lab_agent, mcp_client, oauth, personal, quiz_clock, skills
 AGENT = 'quiz_agent'
 AGENTS = {AGENT: ('app/features/quiz_agent', '퀴즈 에이전트')}
 
-personal.COMMANDS = personal.commands('check', 'setup')
+personal.COMMANDS = personal.commands('check', 'setup', 'tools')
 personal.RECORDED = {'run_skill_script', 'ask_quiz'}      # 오늘 날짜로 셈하는 프로그램과 학생이 친 답은 키 없이 다시 보일 때 녹화 때의 것을 쓴다
 
 

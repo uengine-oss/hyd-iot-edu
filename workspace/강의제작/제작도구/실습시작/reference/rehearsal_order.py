@@ -88,6 +88,10 @@ def git_bash():
     return str(bash)
 
 
+# 학생이 치는 python — 개발용 .venv314가 아니라 그 바탕이 된 python.org의 파이썬. 가상 환경에는 학생 PC에 없는 패키지(tzdata 등)가 깔려 있어, 그것에 기댄 프로그램이 시험에서만 돈다(7회차 2026-12-19).
+STUDENT_PYTHON = sys._base_executable
+
+
 def student_env():
     env = {k: v for k, v in os.environ.items() if k not in ('PYTHONUTF8', 'PYTHONIOENCODING')}
     env['BROWSER'] = r'C:\Program Files\Git\usr\bin\true.exe'      # 결과 화면을 사용자 화면에 띄우지 않는다

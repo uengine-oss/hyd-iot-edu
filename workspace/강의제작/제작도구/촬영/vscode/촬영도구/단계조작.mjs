@@ -333,6 +333,11 @@ export async function 터미널기다림(c, ctx, ran, text, lines, timeout, prom
 
 // ── 대화 답을 문제에 맞춰 고르기: 에이전트가 내는 문제는 녹화할 때마다 주제가 달라, 편 폴더의 답 표(JSON — {"주제 낱말": {"맞게": "…", "모자라게": "…"}, …})에서 지금 선 문제에 든 낱말의 답을 고른다.
 //   지금 선 문제 = 터미널에 보이는 마지막 「[문제 」 줄부터 끝까지. 낱말이 여럿 들었으면 문제에서 먼저 나온 것을 고르고, 하나도 없으면 문제 글을 대며 멈춘다(준비하지 않은 주제의 답을 지어 치지 않는다).
+export const 답넘김 = '(시간 초과)';   // 답 표의 이 값은 답을 치지 않고 시계가 다 가게 둔다는 뜻이다
+export async function 시간초과확인(c, ctx) {
+ const rows = await termRows(c, ctx), i = rows.findLastIndex(r => r.includes('[문제 '));
+ if (i < 0 || !rows.slice(i).some(r => r.includes('시간 초과'))) stop(ctx, '대화 답 — 기다렸는데 마지막 문제 밑에 「시간 초과」가 뜨지 않음');
+}
 export async function 문제답(c, ctx, file, how) {
  const table = JSON.parse(await fs.readFile(file, 'utf8')), rows = await termRows(c, ctx), i = rows.findLastIndex(r => r.includes('[문제 '));
  if (i < 0) stop(ctx, '대화 답 — 터미널에 「[문제 」로 시작하는 줄이 보이지 않음');

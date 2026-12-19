@@ -37,7 +37,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import session5_guide_requests_trial as T5      # noqa: E402 — 부탁 보내기 · 파일 해시 · 키 넣기
 from session5_guide_requests_trial import GO, NEW      # noqa: E402
-from rehearsal_order import student_env      # noqa: E402
+from rehearsal_order import STUDENT_PYTHON, student_env      # noqa: E402
 import build_session7_projects as B      # noqa: E402
 import data_session7 as D      # noqa: E402
 import session7_lab_guides as L      # noqa: E402
@@ -81,7 +81,7 @@ def env_for(home):
 
 
 def command(lab, home, *args, stdin=''):
-    run = subprocess.run([sys.executable, 'run.py', *args, '--no-open'], cwd=lab, input=stdin.encode('utf-8'), capture_output=True, env=env_for(home), timeout=3600)
+    run = subprocess.run([STUDENT_PYTHON, 'run.py', *args, '--no-open'], cwd=lab, input=stdin.encode('utf-8'), capture_output=True, env=env_for(home), timeout=3600)
     return run.returncode, (run.stdout + run.stderr).decode('utf-8', 'replace')
 
 
@@ -101,7 +101,7 @@ def scopes_into(lab, key):
 
 def human(lab, home, at, number, *args):
     """사람이 동의 화면에서 누르는 명령 — 누를 주소를 <자리>/로그인주소.txt에 더하고 끝날 때까지 기다린다."""
-    run = subprocess.Popen([sys.executable, 'run.py', *args, '--no-open'], cwd=lab, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env_for(home))
+    run = subprocess.Popen([STUDENT_PYTHON, 'run.py', *args, '--no-open'], cwd=lab, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env_for(home))
     text = []
     for raw in run.stdout:
         line = raw.decode('utf-8', 'replace').rstrip()
@@ -150,7 +150,7 @@ def quiz_answer(question, number):
 
 def chat(lab, home, lines, wait=3600):
     """사람처럼 주고받는다 — 「나 >」에는 할 말을 차례로(다 하면 빈 줄), 「답 >」에는 퀴즈 답을. 시간을 넘기는 문제는 「시간 초과」가 뜬 뒤에 Enter를 친다."""
-    run = subprocess.Popen([sys.executable, 'run.py', 'chat', '--no-open'], cwd=lab, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env_for(home))
+    run = subprocess.Popen([STUDENT_PYTHON, 'run.py', 'chat', '--no-open'], cwd=lab, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env_for(home))
     buf, left, pos, asked, late = bytearray(), list(lines), 0, 0, False
     threading.Thread(target=lambda: [buf.extend(x) for x in iter(lambda: os.read(run.stdout.fileno(), 4096), b'')], daemon=True).start()
 

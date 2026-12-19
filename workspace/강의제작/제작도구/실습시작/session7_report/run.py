@@ -8,7 +8,7 @@
     python run.py call <서버> <도구> [이름=값 …]   그 서버의 도구 하나를 내가 직접 부른다(LLM은 부르지 않는다 — 허용 목록을 거치지 않는다).
                                                  넣을 값 전체는 파일에서: @<파일>(예: python run.py call gmail create_draft @app/features/keyless/draft.json — 키 없이 초안 하나 만들기)
     python run.py upload <파일> [제목]            내 파일을 드라이브 서버의 파일 만들기 도구로 내 드라이브에 올린다(.csv · .xlsx → 구글 시트, .md · .txt → 구글 문서)
-    python run.py tools                          보고서 에이전트가 받는 도구 목록을 그대로 띄운다(도구마다 어느 서버에서 왔는지)
+    python run.py tools                          보고서 에이전트가 받는 도구 목록을 띄운다(설명 전체는 output/tools.json, 도구마다 어느 서버에서 왔는지)
     python run.py chat                           보고서 에이전트와 대화한다 — 한 줄 적고 Enter, 빈 줄에서 Enter면 끝난다.
                                                  할 말을 미리 적으면 그 차례대로 보내고 끝낸다: python run.py chat "이번 주 보고서 써 줘"
     --no-open                                    결과 화면(output/result.html)을 브라우저로 열지 않는다
@@ -30,7 +30,7 @@ AGENT = 'report_agent'
 AGENTS = {AGENT: ('app/features/report_agent', '보고서 에이전트')}
 
 skills.RESULT_INPUT = True
-personal.COMMANDS = personal.commands('check', 'setup', 'upload')
+personal.COMMANDS = personal.commands('check', 'setup', 'upload', 'tools')
 personal.SETUP, personal.DRIVE_SETUP = None, 'data/drive_setup.json'
 personal.CONTACTS = 'app/features/contacts.json'
 

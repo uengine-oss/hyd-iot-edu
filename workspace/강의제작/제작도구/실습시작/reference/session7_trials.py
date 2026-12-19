@@ -40,6 +40,7 @@ import data_session7 as D                # noqa: E402
 import session7_fakes as FK              # noqa: E402
 import session7_lab_guides as GL         # noqa: E402
 from session6_skill_trials import Checks  # noqa: E402
+from rehearsal_order import STUDENT_PYTHON  # noqa: E402
 
 KEY, MODEL = 'sk-session7test-0123456789abcdef', 'coding'
 KEY2, MODEL2 = 'sk-session7othertest-fedcba9876543210', 'other-model'
@@ -70,7 +71,7 @@ class Lab:
         e = {k: v for k, v in os.environ.items() if k not in STUDENT_OFF} | {'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONPATH': str(self.site),
                                                                            'TRIAL_HOSTS': json.dumps(self.web.hosts()), 'USERPROFILE': str(home or self.home),
                                                                            'HOME': str(home or self.home)} | (extra or {})
-        p = subprocess.run([sys.executable, 'run.py', *args, '--no-open'], cwd=folder, capture_output=True, env=e, timeout=180,
+        p = subprocess.run([STUDENT_PYTHON, 'run.py', *args, '--no-open'], cwd=folder, capture_output=True, env=e, timeout=180,
                            input=stdin if isinstance(stdin, bytes) else stdin.encode('utf-8'))
         text = (p.stdout + p.stderr).decode('utf-8', 'replace')
         for mark in ('Traceback', 'UnicodeEncodeError', 'UnicodeDecodeError'):
@@ -210,8 +211,8 @@ def _quiz_start(c, built, out, lab, notion, web):
             for rel, src in (B.PIPES | B.LAB_PIPES['quiz']).items()}
     c('[Q1] 배관은 공용 파일 그대로(에이전트 루프 · 서버 연결 · 스킬 · 로그인 · 연결 점검 · 퀴즈 시계 · 결과 화면)', all(same.values()), same)
     rules = (student / 'AGENTS.md').read_text(encoding='utf-8')
-    c('[Q1] 규칙 파일 — 공통 규칙 + 랩별 줄 둘(스킬 자리와 이름 · 노션 · LLM 명령은 사용자 터미널에서)뿐', rules.startswith('# AI가 지킬 공통 규칙')
-      and rules.rstrip().endswith(B.SKILL_RULE + '\n' + B.NET_RULE.format(more='')) and rules.count('\n- ') == 7, rules[-600:])
+    c('[Q1] 규칙 파일 — 공통 규칙 + 랩별 줄 셋(스킬 자리와 이름 · 스킬 프로그램은 표준 라이브러리로 · 노션 · LLM 명령은 사용자 터미널에서)뿐', rules.startswith('# AI가 지킬 공통 규칙')
+      and rules.rstrip().endswith(B.SKILL_RULE + '\n' + B.NET_RULE.format(more='')) and rules.count('\n- ') == 8, rules[-600:])
 
     code, text = lab.run(student, 'check')
     c('[Q2] 로그인 전 연결 점검 — 노션 로그인 「없다」, 노션 준비물은 로그인 뒤에 본다고 알림, LLM 키 「없다」', code == 0 and '없다  노션 로그인' in text
@@ -430,7 +431,7 @@ def _quiz_inputs(c, out, lab, notion, relay, ref):
     # 키 없이 해 볼 것 — 날짜 프로그램을 직접 돌리고, 오답 노트를 찾아 값 파일을 채워 카드 하나를 직접 넣는다
     hand = copy_lab(ref, out / 'q-keyless-hand' / name)
     (hand / '.env').unlink(missing_ok=True)
-    done = subprocess.run([sys.executable, '-X', 'utf8', str(hand / B.SKILLS / 'note-quiz/next_review.py')], capture_output=True)
+    done = subprocess.run([STUDENT_PYTHON, '-X', 'utf8', str(hand / B.SKILLS / 'note-quiz/next_review.py')], capture_output=True)
     dates = json.loads(done.stdout.decode('utf-8') or '{}')
     code, text = lab.run(hand, 'call', 'notion', 'notion-search', f'query={D.WRONG_DB}')
     found = json.loads(text.split('돌려준 것:', 1)[1]) if '돌려준 것:' in text else {}
@@ -489,7 +490,7 @@ def _late(lab, folder, relay):
     write(p, p.read_text(encoding='utf-8').replace('문제마다 60초', '문제마다 5초'))
     e = {k: v for k, v in os.environ.items() if k not in STUDENT_OFF} | {'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONUNBUFFERED': '1', 'PYTHONPATH': str(lab.site),
                                                                          'TRIAL_HOSTS': json.dumps(lab.web.hosts()), 'USERPROFILE': str(lab.home), 'HOME': str(lab.home)}
-    run = subprocess.Popen([sys.executable, 'run.py', *chat_line('세 문제 복습하자'), '--no-open'], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    run = subprocess.Popen([STUDENT_PYTHON, 'run.py', *chat_line('세 문제 복습하자'), '--no-open'], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, env=e)
     seen, got_all = [], threading.Event()
 
