@@ -6,7 +6,7 @@
          작업/_로컬/배포/유튜브_클라이언트.json(Google Cloud에서 받은 데스크톱 OAuth 클라이언트)을 읽어
          동의 주소를 브라우저로 열고, 사용자가 로그인 · 동의하면 갱신 토큰을 작업/_로컬/배포/유튜브토큰.json에 쓴다.
   올리기 <py> workspace/강의제작/제작도구/배포/유튜브.py 올리기 <mp4> --제목 "1-1 이론 · 지식 자산화" [--설명 "…"] [--dry]
-         일부 공개(unlisted) · 아동용 아님 · 교육 분류(27)로 올리고, 받은 영상 id를 작업/_로컬/배포/영상제목.json에 더한 뒤
+         일부 공개(unlisted) · 아동용 아님 · 교육 분류(27) · 구독자 알림 끔(notifySubscribers=false)으로 올리고, 받은 영상 id를 작업/_로컬/배포/영상제목.json에 더한 뒤
          oEmbed 제목을 대조한다. --dry는 네트워크 없이 올릴 파일 · 크기 · 제목만 찍는다.
   대조   <py> workspace/강의제작/제작도구/배포/유튜브.py 대조 <영상 id> --제목 "…"
   지우기 <py> workspace/강의제작/제작도구/배포/유튜브.py 지우기 <영상 id> --제목 "…"
@@ -214,7 +214,7 @@ def cmd_upload(a):
         return
     tok = access_token()
     c = http.client.HTTPSConnection("www.googleapis.com", timeout=120)
-    c.request("POST", "/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+    c.request("POST", "/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&notifySubscribers=false",
               body=json.dumps(meta, ensure_ascii=False).encode("utf-8"), headers={
                   "Authorization": f"Bearer {tok}", "Content-Type": "application/json; charset=UTF-8",
                   "X-Upload-Content-Length": str(size), "X-Upload-Content-Type": "video/mp4"})
