@@ -18,11 +18,12 @@ ROOT = Path(__file__).resolve().parents[4]
 CLOUD = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
 GUIDES = "workspace/강의제작/지침"
 ASKS = "workspace/강의제작/제작도구/검사/의뢰"
+TODO = "workspace/강의제작/남은일"
 WORK_DOCS = ("일하는방식", "교재기준", "강사말", "덱과실라버스", "영상", "촬영_웹VSCode", "촬영_도구실습", "코딩랩", "가이드", "배포", "본보기")
 FILES = ("CLAUDE.md", "AGENTS.md", "workspace/README.md", "workspace/강의제작/남은일.md", "workspace/강의제작/산출물/README.md",
          "workspace/강의제작/산출물/통합반/README.md", "workspace/강의제작/산출물/실전반/README.md", "workspace/강의제작/산출물/영상/README.md",
          ".claude/클라우드.md", ".codex/hooks.json")
-SCOPE_DIRS = (f"{GUIDES}/", f"{ASKS}/", ".claude/", ".codex/")   # 이 아래가 커밋에 들면 잰다(사실표는 지침 폴더 안이지만 재지 않는다 — 코드 줄 인용이 많은 사실 장부다)
+SCOPE_DIRS = (f"{GUIDES}/", f"{ASKS}/", f"{TODO}/", ".claude/", ".codex/")   # 이 아래가 커밋에 들면 잰다(사실표는 지침 폴더 안이지만 재지 않는다 — 코드 줄 인용이 많은 사실 장부다)
 MD_LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 BT_PATH = re.compile(r"`((?:workspace|\.claude|\.codex|작업)/[^`\s]*)`")
 PLACEHOLDER = re.compile(r"[<>{}*…|〔〕]|NN|\.\.\.")
@@ -38,8 +39,8 @@ EX_QUOTE = re.compile(r"(?<!\d)(\d{1,3})장(?:의|은|는|이|에서)? 「([^」
 
 
 def docs(root):
-    """재는 문서: 지침 맨 위의 .md, 의뢰 틀, 스킬 아래 .md, FILES."""
-    out = sorted((root / GUIDES).glob("*.md")) + sorted((root / ASKS).glob("*.md")) + sorted((root / ".claude/skills").rglob("*.md"))
+    """재는 문서: 지침 맨 위의 .md, 의뢰 틀, 스킬 아래 .md, 남은일/ 의 .md, FILES."""
+    out = sorted((root / GUIDES).glob("*.md")) + sorted((root / ASKS).glob("*.md")) + sorted((root / ".claude/skills").rglob("*.md")) + sorted((root / TODO).glob("*.md"))
     return out + [root / n for n in FILES if (root / n).exists()]
 
 

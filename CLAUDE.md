@@ -18,7 +18,7 @@
 | `workspace/강의제작/지침/` | 모든 교재 일이 먼저 읽는 `일하는방식.md` · `교재기준.md`, 일 문서 여덟(`강사말` · `덱과실라버스` · `영상` · `촬영_웹VSCode` · `촬영_도구실습` · `코딩랩` · `가이드` · `배포`), 사용자가 OK한 판의 자리 `본보기.md`, 사실표, 설계서 | workspace |
 | `workspace/강의제작/산출물/` | 완성본의 최신 판만 둔다. 무엇이 어느 자리에 있는지와 그 강의의 사실(누구에게 · 회차 짜임 · 반 · 수업 방식)은 그 폴더 `README.md`가 갖는다 | workspace |
 | `workspace/강의제작/제작도구/` | 다시 만들 재료(원고, 구성, 큐, 촬영도구, 음성 캐시, 검사 도구, 의뢰 틀 `검사/의뢰/`) | workspace |
-| `workspace/강의제작/남은일.md` | 회차마다의 다음 한 걸음과 정말 남은 일 | workspace |
+| `workspace/강의제작/남은일.md` | 회차마다의 다음 한 걸음. 갈래별 남은 일은 `남은일/` 폴더에 있고 그 표가 가리킨다 | workspace |
 | `workspace/개발/` | 시스템 개발용 문서, 테스트, 생성기, 확인 도구. 목록은 `workspace/README.md` | workspace |
 | `workspace/동기화.py` · `secret_scan.py` · `requirements-dev.txt` | 두 브랜치 동기화와 작업 폴더 시작 · 정리(`동기화.py`), 키 검사(`secret_scan.py`), 개발 의존성 | workspace |
 | `.claude/` · `CLAUDE.md` · `AGENTS.md` · `.codex/hooks.json` | Claude와 Codex가 저장소 루트에서 읽는 계약, 스킬, 훅(클라우드 세션 규칙은 `.claude/클라우드.md`) | workspace |

@@ -555,7 +555,8 @@ def session_note(hook=False):
     if rest:
         stale = sum(age_days(t) > STALE_DAYS for t in rest)
         print(f"그 밖의 작업 폴더 {len(rest)}개(그중 {STALE_DAYS}일 넘게 안 바뀐 것 {stale}개) — 사용자 범위가 그 일이거나 정리할 때만 `status`로 본다")
-    close = [t for t in found if t not in show and state(t) != "중단" and (state(t) == "끝" or age_days(t) > CLOSE_DAYS)]
+    close = [t for t in found if t not in show and state(t) != "중단" and (state(t) == "끝" or age_days(t) > CLOSE_DAYS)
+             and not still_used(t, found)]   # 열린 일이 쓰는 폴더는 오래 그대로여도 후보가 아니다
     if close:
         print(f"닫을 후보 {len(close)}개(끝났거나 {CLOSE_DAYS}일 넘게 그대로): {' · '.join(t.name for t in close)} — 그 일의 결과물을 이미 냈는지 보고, 지울 것과 남길 것을 사용자에게 보인 뒤 닫는다")
     try:
@@ -633,6 +634,20 @@ def push():
     print(repo_size_note())
 
 
+def live_text(task):
+    """작업 폴더 맨 위 문서(.md)의 지금 글 — 기록의 「지난 길」 뒤는 끝난 경위라 뺀다."""
+    out = []
+    for f in task.glob("*.md"):
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            out.append(f.read_text(encoding="utf-8").split("\n## 지난 길")[0])
+    return "\n".join(out)
+
+
+def still_used(task, found):
+    """아직 끝나지 않은 다른 작업 폴더 가운데 지금 글이 이 폴더를 가리키는 것 — 지우면 그 일이 재료를 잃는다."""
+    return [o for o in found if o.name != task.name and state(o) != "끝" and task.name in live_text(o)]
+
+
 def referrers(task):
     """작업 폴더 밖의 규칙 · 작업 자료 가운데 이 폴더 경로(작업/<이름> · 근거/<이름>)나 그 연습 폴더(HYD-Practice/<이름>)를 적은 파일 — 지우면 그 링크가 끊긴다."""
     keys, out = (f"{task.parent.name}/{task.name}", f"{PRACTICE.name}/{task.name}"), []
@@ -645,7 +660,7 @@ def referrers(task):
                     text = f.read_text(encoding="utf-8")
                     if any(k in text for k in keys):
                         out.append(f.relative_to(ROOT).as_posix())
-    return out
+    return out + [o.relative_to(ROOT).as_posix() for o in still_used(task, tasks())]
 
 
 def clean(run):
