@@ -139,7 +139,10 @@ export async function 편집기찾기(c, ctx, text, n = 1) {
  if (n > 1) await ctx.sleep(1500);
  await c.key('Escape');
  await ctx.waitFor('!document.querySelector(".part.editor .find-widget.visible")', 5000);
- const seen = await c.serial(() => ctx.p.evaluate(t => { const A = document.querySelector('.part.editor .editor-instance .editor-scrollable')?.getBoundingClientRect(); const l = [...document.querySelectorAll('.part.editor .editor-instance .view-line')].find(x => x.textContent.replace(/\u00a0/g, ' ').includes(t)); const b = l?.getBoundingClientRect(); return !!(A && b && b.top >= A.top - 1 && b.bottom <= A.bottom + 1); }, text));
+ // 긴 줄은 꺾여 찾은 글이 화면 줄 둘에 걸린다(마크다운은 처음부터 꺾여 있다 — 4회차 iu0513 「냉각 효율 CE가 조치 전보다」) — 이어진 화면 줄을 붙여 찾고, 그 줄이 모두 보이는지 본다
+ const seen = await c.serial(() => ctx.p.evaluate(t => { const A = document.querySelector('.part.editor .editor-instance .editor-scrollable')?.getBoundingClientRect(); if (!A) return false;
+  const L = [...document.querySelectorAll('.part.editor .editor-instance .view-line')].map(x => ({t: x.textContent.replace(/\u00a0/g, ' '), b: x.getBoundingClientRect()})).sort((x, y) => x.b.top - y.b.top);
+  return L.some((_, i) => { for (let j = i, s = ''; j < L.length && j < i + 5; j++) { s += L[j].t; if (s.includes(t)) return L.slice(i, j + 1).every(l => l.b.top >= A.top - 1 && l.b.bottom <= A.bottom + 1); } return false; }); }, text));
  if (!seen) stop(ctx, '편집기 찾기 「' + text + '」: 찾은 줄이 편집기의 보이는 칸에 없음');
  rep(ctx, {op: 'find', target: '편집기 찾기 ' + text});
  return after(ctx);
