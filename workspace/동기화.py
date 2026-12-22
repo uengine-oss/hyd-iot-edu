@@ -65,6 +65,7 @@ INDEX_CFG = ("-c", "core.autocrlf=false", "-c", "core.splitIndex=false", "-c", "
 OLD_VERSION = re.compile(r"(?:[_-]v\d+|[_-]\d{8}|[_ -]?사본\d*| \(\d+\))$", re.I)
 STATES = ("진행", "중단", "끝")
 STALE_DAYS = 3
+CLOSE_DAYS = 7   # 이만큼 그대로인 작업 폴더는 세션 시작 때 닫을 후보로 이름을 알린다(지우지 않는다)
 NOW_WARN = 5000   # 기록.md 「지금」 절이 이보다 길면 경고만 한다 — 갈래 카드에 지난 경위가 쌓였다는 신호(맞춰야 할 숫자가 아니다)
 HOOK_STATE = ROOT / "작업" / "_훅"   # guide_gate.py가 세션마다 고친 작업 폴더를 적는 자리(<세션>__main.json의 「편집」)
 SPEC = """# {title}
@@ -554,6 +555,9 @@ def session_note(hook=False):
     if rest:
         stale = sum(age_days(t) > STALE_DAYS for t in rest)
         print(f"그 밖의 작업 폴더 {len(rest)}개(그중 {STALE_DAYS}일 넘게 안 바뀐 것 {stale}개) — 사용자 범위가 그 일이거나 정리할 때만 `status`로 본다")
+    close = [t for t in found if t not in show and state(t) != "중단" and (state(t) == "끝" or age_days(t) > CLOSE_DAYS)]
+    if close:
+        print(f"닫을 후보 {len(close)}개(끝났거나 {CLOSE_DAYS}일 넘게 그대로): {' · '.join(t.name for t in close)} — 그 일의 결과물을 이미 냈는지 보고, 지울 것과 남길 것을 사용자에게 보인 뒤 닫는다")
     try:
         note = behind_note(tip(), fetch_origin())
     except SystemExit as e:                     # git()이 실패를 sys.exit로 낸다 — 시작을 막지 않고 못 본 것을 그대로 알린다

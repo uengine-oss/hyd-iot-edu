@@ -41,7 +41,7 @@ export const SEGS = [
 export const TITLE = {sources: '원자료', expected: '기대 답', classes: '클래스와 식별자', properties: '속성과 자료형', relations: '관계와 카디널리티', names: '구성 요소 이름과 실물', quantities: '물리량과 센서', parts: '부품과 모델', query: '질문별 대조', check: '넣기 전 검증'};
 
 // ── 부탁 글: 정본 대본 「제작 확인용 — 부탁 글」의 번호 줄(① …)을 그대로 읽는다(대본이 한 곳의 주인 — 모듈에 사본을 두지 않고, 대본을 고치면 여기는 저절로 따라간다) ──
-export const SCRIPT = 'D:/work/study/hyd-iot-edu-system/workspace/강의제작/산출물/통합반/실습/02회차/대본/06_2_실습_온톨로지설계.md';
+export const SCRIPT = 'D:/work/피지컬_AI_사관학교/workspace/강의제작/산출물/통합반/실습/02회차/대본/06_2_실습_온톨로지설계.md';
 const ASKS = asksIn(SCRIPT);
 export function askNo(no) { if (!ASKS[no]) throw Error('부탁 ' + no + ': 정본 대본 「부탁 글」에 이 번호 줄이 없음 (segs/wo-common.mjs askNo)'); return ASKS[no]; }
 // 쓰면서 말하기의 짝(영상 V-13 「부탁 글을 말없이 써 넣지 않는다」): 큐 → [부탁 번호, [[말 속 구절, 그 조각의 끝 글], …, [마지막 구절]]] — lab-common cutPairs가 부탁 글을 끝 글에서 잘라 조각을 만든다.

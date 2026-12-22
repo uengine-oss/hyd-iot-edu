@@ -30,7 +30,7 @@ export const page = lab => 'file:///' + lab + '/output/result.html';
 // 큐 id는 `<접두>-<구간 2자리><번호>`(i206-0101)이거나 `<영문 접두><장 2자리><번호 2자리>`(wb0301)다 — cueKey가 접두와 구간을 가른다.
 // 촬영 폴더는 ZIP을 새로 푼 D:/HYD-Practice/<접두>p-<ZIP sha256 앞 8자리>/<랩>이다. 작업 폴더가 아니라 ZIP 판에 묶여 있어 `동기화.py 정리 --실행`이 지우지 않는다(CLAUDE.md 1절).
 // ZIP이 바뀌면 resetLab이 멈춘다. 그때 표를 고치는 작업자는 새 ZIP을 새 폴더에 풀어 이 표를 고치고, 옛 폴더를 그 안 랩 DB(.lab_connection.json의 id와 라벨 hyd.practice.id가 같은 컨테이너, docker rm -f -v)와 함께 지운다.
-const OUT = 'D:/work/study/hyd-iot-edu-system/workspace/강의제작/산출물/';
+const OUT = 'D:/work/피지컬_AI_사관학교/workspace/강의제작/산출물/';
 export const LABS = {
  i206: {dir: 'D:/HYD-Practice/i206p-de28cdbd/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 13, cues: '통합_02_06_온톨로지설계_큐.json'},
  i207: {dir: 'D:/HYD-Practice/i207p-3b60ca65/graph-lab', zip: OUT + '통합반/실습/02회차/랩/graph-lab.zip', features: 6, cues: '통합_02_07_그래프구현_큐.json'},
@@ -45,20 +45,20 @@ export const LABS = {
  p307: {dir: 'D:/HYD-Practice/p307p-e0076eb3/condition-extract-lab', zip: OUT + '실전반/실습/03회차/랩/condition-extract-lab.zip', features: 8, cues: '실전_03_07_지식추출_큐.json'},
  // wb = 새 06-1(바이브 코딩 모범 패턴) · wd = 새 06-2(질문에 답하는 스키마 짓기) — 설계 랩을 편마다 따로 푼 폴더에서 편 폴더의 단계표(합성/통합_02_06-1 · 06-2/단계표.md)로 찍는다.
  // 06-2는 새 대화로 열어 06-1의 대화를 잇지 않으므로, 06-1 대화가 06-2의 새 대화 화면 「Tasks」 목록에 뜨지 않게 폴더를 나눈다. 큐 파일은 대본을 쓴 뒤 큐만들기.py가 만든다(그 전에는 없어도 단계표가 대본 전이면 찍힌다 — 단계실행.mjs 큐파일).
- wb: {dir: 'D:/HYD-Practice/wbp-bc451b14/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v107_bc451b14.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_실전_v107_c7606433.zip', features: 4, cues: '통합_02_06-1_바이브코딩모범패턴_큐.json', readme: false, extra: false},
- wd: {dir: 'D:/HYD-Practice/wdp-bc451b14/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v107_bc451b14.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_실전_v107_c7606433.zip', features: 4, cues: '통합_02_06-2_스키마짓기_큐.json', readme: false, extra: false},
+ wb: {dir: 'D:/HYD-Practice/wbp-bc451b14/ontology-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/ontology-lab_v107_bc451b14.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/ontology-lab_실전_v107_c7606433.zip', features: 4, cues: '통합_02_06-1_바이브코딩모범패턴_큐.json', readme: false, extra: false},
+ wd: {dir: 'D:/HYD-Practice/wdp-bc451b14/ontology-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/ontology-lab_v107_bc451b14.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/ontology-lab_실전_v107_c7606433.zip', features: 4, cues: '통합_02_06-2_스키마짓기_큐.json', readme: false, extra: false},
  // wn = 07(스키마대로 원자료를 그래프 DB에 넣는 기능, 편 폴더 합성/통합_02_07새) · xd · xg = 실전반 06-2 · 07 추가 단계편(편 폴더 합성/실전_02_06-2덧 · 실전_02_07덧).
  // wb · wd · wn의 ZIP은 녹화한 판(통합반 v107 — 반마다 나눈 ZIP이라 extra/가 없다: extra: false)을 녹화 원본 자리에 복사해 둔 것이고, plus는 그때의 실전반 ZIP이다. 산출물의 ZIP은 v108이고 다른 곳은 AGENTS.md 첫 줄의
  // 「PowerShell에서는 Get-Content -Encoding UTF8로 읽는다」 하나와 가이드의 06-1 부탁 글 둘뿐이다(2026-12-17) — 규칙 파일 안은 영상에 나오지 않아 06-2 · 07은 다시 찍지 않았고, 06-1은 7장부터 새 규칙 파일과 새 부탁 글로 다시 찍었다. 추가 단계편은 통합반 편을 끝까지 찍은
  // 그 촬영 폴더(wd · wn)에서 이어 찍으므로 xd · xg 줄도 같은 폴더를 가리키고, 되돌리기 xd-reset · xg-reset이 그 폴더에 실전반 몫을 얹는다(3회차 ca · xa와 같은 꼴).
- wn: {dir: 'D:/HYD-Practice/wnp-60033586/graph-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_v107_60033586.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_실전_v107_01301e84.zip', features: 6, cues: '통합_02_07_넣는기능_큐.json', readme: false, extra: false},
- xd: {dir: 'D:/HYD-Practice/wdp-bc451b14/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v107_bc451b14.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_실전_v107_c7606433.zip', features: 4, cues: '실전_02_06-2덧_새설비넓히기_큐.json', readme: false, extra: false},
- xg: {dir: 'D:/HYD-Practice/wnp-60033586/graph-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_v107_60033586.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_실전_v107_01301e84.zip', features: 6, cues: '실전_02_07덧_새설비더하기_큐.json', readme: false, extra: false},
+ wn: {dir: 'D:/HYD-Practice/wnp-60033586/graph-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/graph-lab_v107_60033586.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/graph-lab_실전_v107_01301e84.zip', features: 6, cues: '통합_02_07_넣는기능_큐.json', readme: false, extra: false},
+ xd: {dir: 'D:/HYD-Practice/wdp-bc451b14/ontology-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/ontology-lab_v107_bc451b14.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/ontology-lab_실전_v107_c7606433.zip', features: 4, cues: '실전_02_06-2덧_새설비넓히기_큐.json', readme: false, extra: false},
+ xg: {dir: 'D:/HYD-Practice/wnp-60033586/graph-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/graph-lab_v107_60033586.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/graph-lab_실전_v107_01301e84.zip', features: 6, cues: '실전_02_07덧_새설비더하기_큐.json', readme: false, extra: false},
  // wo = 이미 낸 옛 06-2(v64 설계 랩, 구간 모듈 segs/wo-*.mjs)를 찍은 폴더다. 새 06-2(wd)가 그 영상을 갈음하므로, 새 판을 학생에게 낸 뒤 이 줄 · wo-*.mjs · 그 폴더를 함께 지운다(그 전까지는 옛 판을 고칠 길로 둔다).
  // 07(wg)은 이 폴더의 모델을 가져가지 않고 그래프 랩 ZIP에 든 모델을 쓴다(07 대본 wg0202).
  // wo · wg의 ZIP은 녹화한 판(v68-lab)을 녹화 원본 자리에 복사해 둔 것이다(2026-12-01): 산출물의 ZIP은 v69-lab(가드레일)으로 바뀌어 촬영 폴더 지문(12a5d8ec · f8e42da6)과 다르다. 영상 화면에 나오는 빈 틀 · 자료 · AGENTS.md 앞줄은 v69와 같은 바이트다.
- wo: {dir: 'D:/HYD-Practice/wvp-12a5d8ec/ontology-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/ontology-lab_v68_12a5d8ec.zip', features: 7, cues: '통합_02_06-2_온톨로지설계_큐.json', readme: false},
- wg: {dir: 'D:/HYD-Practice/wgp-f8e42da6/graph-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/graph-lab_v68_f8e42da6.zip', features: 7, cues: '통합_02_07_그래프구현과검증_큐.json', readme: false},
+ wo: {dir: 'D:/HYD-Practice/wvp-12a5d8ec/ontology-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/ontology-lab_v68_12a5d8ec.zip', features: 7, cues: '통합_02_06-2_온톨로지설계_큐.json', readme: false},
+ wg: {dir: 'D:/HYD-Practice/wgp-f8e42da6/graph-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/graph-lab_v68_f8e42da6.zip', features: 7, cues: '통합_02_07_그래프구현과검증_큐.json', readme: false},
  // ws = 06-2 4장을 랩 한 바퀴 5분으로 줄인 예시(판정/샘플5분_대본.md). 폴더는 06-2 2 · 3장을 학생 역 Codex로 마친 상태로 만든 뒤 쓰고(app/features의 표를 Codex가 채웠다), 그 상태의 사본을 옆 폴더 _3장끝/에 둔다.
  // resetLab은 output/을 지우므로 첫 구간(결과 화면) 전에 녹화 밖에서 python run.py design을 다시 돌린다. 요청 구간을 다시 찍으려면 _3장끝/의 features를 되돌려 놓는다.
  ws: {dir: 'D:/HYD-Practice/wsp-c9e8ebbb/ontology-lab', zip: OUT + '통합반/실습/02회차/랩/ontology-lab.zip', features: 6, cues: '통합_02_샘플5분_큐.json', readme: false},
@@ -69,7 +69,7 @@ export const LABS = {
  // ZIP이 바뀌면 새 폴더에 풀어 zip · dir를 함께 고친다. 옛 3회차 줄(i305 · i306 · p305 · p307 · p308)은 옛 판 지울 목록에 든다.
  // ca의 ZIP은 녹화한 판(v32)이다. 산출물 판(통합반 v34 · 실전반 v35)과는 app/utils/tables.py(조건에 번호와 이름을 함께 적어도 알림 없이 읽음) · 가이드 · 실전반 규칙 파일 끝 줄이 다르다 —
  //   표 읽기가 다른 05 결과 화면 두 구간(ca-09c · ca-10)은 v34 표 읽기로 다시 만든 결과로 찍었다.
- ca: {dir: 'D:/HYD-Practice/cap-89438b41/action-criteria-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_3회차/통합반-action-criteria-lab-v32.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_3회차/실전반-action-criteria-lab-v32.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false, extra: false},
+ ca: {dir: 'D:/HYD-Practice/cap-89438b41/action-criteria-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_3회차/통합반-action-criteria-lab-v32.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_3회차/실전반-action-criteria-lab-v32.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false, extra: false},
  cj: {dir: 'D:/HYD-Practice/cjp-4d650915/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', plus: OUT + '실전반/실습/03회차/랩/judgement-lab.zip', features: 6, cues: '통합_03_06_판단기능과성과견주기_큐.json', readme: false, extra: false},
  // ie · ib · iu = 새 4회차 VS Code 실습 두 편의 랩 폴더 셋(추출 · 넣기 · 갱신). 실습 1 = ie(1-1 추출) → ib(1-2 개체 연결과 볼 줄 고르기), 실습 2 = ib(2-1 검토와 적재) → iu(2-2 갱신)이고,
  // 녹화는 한 번에 찍고 랩 폴더가 바뀌는 자리에서 잘라 영상 넷이 된다(2026-12-18 사용자). 편 폴더는 영상마다 하나(합성/통합_04_04-1 · 04-2 · 05-1 · 05-2 — 단계표 한 장이 랩 폴더 하나를 받는다).
@@ -80,27 +80,28 @@ export const LABS = {
  // 지금 ZIP은 4회차 작업 폴더 `화면찍기/랩/`의 녹화용 판이다(2026-12-19 — 장면 고침 · 위화감 고침을 넣은 실습시작으로 지음, sha256 앞 8자리가 폴더 이름). 산출물에 --apply한 뒤 녹화할 때는 zip · plus를 산출물 자리로 고치고, 바이트가 바뀌면 새 폴더에 풀어 dir도 고친다.
  // iu의 ZIP(앞 실습 몫 — 넣는 기능 · 판정 표)은 강사 판이다. 2-1 녹화 판으로 다시 지어 그래프 이름을 이을지는 05 대본 제작 확인용대로 2-1 녹화 뒤에 정하고, 다시 지으면 새 폴더에 풀어 이 줄을 고친다.
  // 옛 4회차 줄(i404 · i405)은 옛 판 지울 목록에 든다.
- ie: {dir: 'D:/HYD-Practice/iep-a360690b/ingest-extract-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_pra.zip', features: 4, cues: '통합_04_04-1_추출_큐.json', readme: false, extra: false},
- ib: {dir: 'D:/HYD-Practice/ibp-f1afd765/ingest-load-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_pra.zip', features: 12, cues: '통합_04_04-2_개체연결과볼줄고르기_큐.json', readme: false, extra: false},
- iu: {dir: 'D:/HYD-Practice/iup-027035b7/ingest-update-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_int.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_pra.zip', features: 13, cues: '통합_04_05-2_갱신_큐.json', readme: false, extra: false},
+ ie: {dir: 'D:/HYD-Practice/iep-a360690b/ingest-extract-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_int.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_pra.zip', features: 4, cues: '통합_04_04-1_추출_큐.json', readme: false, extra: false},
+ ib: {dir: 'D:/HYD-Practice/ibp-f1afd765/ingest-load-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_int.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_pra.zip', features: 12, cues: '통합_04_04-2_개체연결과볼줄고르기_큐.json', readme: false, extra: false},
+ iu: {dir: 'D:/HYD-Practice/iup-027035b7/ingest-update-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_int.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_pra.zip', features: 13, cues: '통합_04_05-2_갱신_큐.json', readme: false, extra: false},
+ is: {dir: 'D:/HYD-Practice/isp-0979a310/ingest-update-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_4회차보기/ingest-update-lab_열아홉편_0979a310.zip', features: 14, cues: '통합_04_06_열아홉편으로돌려보기_큐.json', readme: false, extra: false},
  // ag · ha = 새 5회차 VS Code 1 · 2(원인 후보를 좁히는 에이전트 만들기 · 할 일까지 추천해 넘기게 키우기, 편 폴더 합성/통합_05_04 · 통합_05_06).
  // 실전반 덧붙임 편(실전_05_04덧 · 실전_05_06덧, 구간 · 큐 머리 xn · xh)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다. 두 반은 반마다 실습 ZIP을 받아(2026-12-16 「반으로 나누셈」) 촬영 폴더는 통합반 ZIP이고, 덧붙임 자료(extra/)와 그것을 가리키는 규칙 파일 끝 줄은 실전반 ZIP(plus)에만 있다 — 덧붙임 편 되돌리기가 그 몫을 얹은 뒤 잇는다(3회차 ca와 같은 꼴, extra: false).
  // 두 반 ZIP은 녹화 전 시험을 마친 시험 사본(build_session5_projects --dest, 5회차 작업 폴더 랩_w16 — 2026-12-19 대본 75곳 확정: 부탁 ⑤ 「이름 그대로」 · 06 부탁 ③, 키 파일을 탐색기에서 복사하는 가이드, 공용 배관 234e03ed)을 녹화ZIP_5회차/에 옮긴 것이다. 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
- ag: {dir: 'D:/HYD-Practice/agp-0ae6e937/cause-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_5회차/통합반-cause-agent-lab-w16.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_5회차/실전반-cause-agent-lab-w16.zip', features: 4, cues: '통합_05_04_원인후보좁히는에이전트_큐.json', readme: false, extra: false},
- ha: {dir: 'D:/HYD-Practice/hap-561236e6/handover-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_5회차/통합반-handover-agent-lab-w16.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_5회차/실전반-handover-agent-lab-w16.zip', features: 6, cues: '통합_05_06_할일까지추천하게키우기_큐.json', readme: false, extra: false},
+ ag: {dir: 'D:/HYD-Practice/agp-0ae6e937/cause-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_5회차/통합반-cause-agent-lab-w16.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_5회차/실전반-cause-agent-lab-w16.zip', features: 4, cues: '통합_05_04_원인후보좁히는에이전트_큐.json', readme: false, extra: false},
+ ha: {dir: 'D:/HYD-Practice/hap-561236e6/handover-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_5회차/통합반-handover-agent-lab-w16.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_5회차/실전반-handover-agent-lab-w16.zip', features: 6, cues: '통합_05_06_할일까지추천하게키우기_큐.json', readme: false, extra: false},
  // sv · mv = 새 6회차 VS Code 1 · 2(경보 방법을 스킬로 나누고 점검 스킬 더하기 · 점검 기록 도구를 MCP 서버로 짓고 여러 에이전트에 연결하기, 편 폴더 합성/통합_06_04 · 통합_06_06).
  // 실전반 덧붙임 편(실전_06_04덧 · 실전_06_06덧, 구간 · 큐 머리 sd · md)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다.
  // sv는 5회차 ag와 같은 꼴이다 — 촬영 폴더는 통합반 ZIP(extra: false)이고, 실전반 ZIP(plus)에만 있는 몫(extra/followup_memo_overdue.md · 규칙 파일 끝 줄)은 sd-reset.mjs가 얹는다.
  // mv는 실전반에만 주는 자료가 없어 두 반 ZIP이 바이트까지 같다(plus 없음) — md는 되돌리기 없이 그 끝 화면에서 그대로 잇는다.
  // app/features 안에 폴더(skills/ · maintenance_team/)가 있어 features는 맨 위 항목 수다. mv ZIP은 랩 폴더 옆에 정비 시스템(maintenance-system/)을 함께 담아, 같은 자리에 함께 푼다.
  // ZIP은 정본 생성기(workspace 4c3bd239 — 추천 조치 문장을 고친 판)로 지은 것(build_session6_projects --dest)을 녹화ZIP_6회차/에 옮긴 것이다(이름 끝은 통합반 ZIP sha256 앞 8자리). 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
- sv: {dir: 'D:/HYD-Practice/svp-3bc82943/skill-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/통합반-skill-agent-lab-3bc82943.zip', plus: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/실전반-skill-agent-lab-3bc82943.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false, extra: false},
- mv: {dir: 'D:/HYD-Practice/mvp-a76cb5be/mcp-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_6회차/mcp-agent-lab-a76cb5be.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에연결하기_큐.json', readme: false, extra: false},
+ sv: {dir: 'D:/HYD-Practice/svp-3bc82943/skill-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/통합반-skill-agent-lab-3bc82943.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/실전반-skill-agent-lab-3bc82943.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false, extra: false},
+ mv: {dir: 'D:/HYD-Practice/mvp-a76cb5be/mcp-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/mcp-agent-lab-a76cb5be.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에연결하기_큐.json', readme: false, extra: false},
  // qz · rp · br = 7회차 VS Code 세 편(퀴즈 · 보고서 · 아침 브리핑, 편 폴더 합성/통합_07_01~03). 두 반이 같은 ZIP을 받는다(덧붙임 없음). rp · br ZIP에는 저장소에 올리지 않는 구글 앱 신분증(app/utils/google_client.json)이 들어 있어
  // 생성기의 배포/ 판을 녹화 원본 자리에 복사해 둔 것이다 — 이 폴더의 ZIP은 남에게 주거나 올리지 않는다. 로그인은 랩 폴더 밖(~/.hyd-course)에 남으므로 되돌리기(personal7.mjs)가 앞 로그인이 있으면 멈춘다.
- qz: {dir: 'D:/HYD-Practice/qzp-580a7bf0/quiz-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_7회차/quiz-agent-lab-580a7bf0.zip', features: 2, cues: '통합_07_01_퀴즈에이전트_큐.json', readme: false, extra: false},
- rp: {dir: 'D:/HYD-Practice/rpp-80907145/report-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_7회차/report-agent-lab-80907145.zip', features: 4, cues: '통합_07_02_보고서에이전트_큐.json', readme: false, extra: false},
- br: {dir: 'D:/HYD-Practice/brp-66976cbc/briefing-agent-lab', zip: 'D:/work/study/hyd-iot-edu-system/작업/촬영/vscode/녹화ZIP_7회차/briefing-agent-lab-66976cbc.zip', features: 3, cues: '통합_07_03_아침브리핑에이전트_큐.json', readme: false, extra: false},
+ qz: {dir: 'D:/HYD-Practice/qzp-580a7bf0/quiz-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/quiz-agent-lab-580a7bf0.zip', features: 2, cues: '통합_07_01_퀴즈에이전트_큐.json', readme: false, extra: false},
+ rp: {dir: 'D:/HYD-Practice/rpp-80907145/report-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/report-agent-lab-80907145.zip', features: 4, cues: '통합_07_02_보고서에이전트_큐.json', readme: false, extra: false},
+ br: {dir: 'D:/HYD-Practice/brp-66976cbc/briefing-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/briefing-agent-lab-66976cbc.zip', features: 3, cues: '통합_07_03_아침브리핑에이전트_큐.json', readme: false, extra: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
@@ -597,7 +598,7 @@ export async function askAlong(c, ctx, ask, pairs, send) {
  } else { let from = q.from ?? 0; for (const [phrase] of pairs) { const i = q.text.indexOf(phrase, from); if (i < 0) no((q.text.includes(phrase) ? '앞 구절보다 앞에 있는 구절' : '큐 글에 없는 구절') + ' — ' + phrase); from = i + phrase.length; } }   // 녹화: 한 글자도 넣기 전에 구절 차례만 본다(시간은 합칠 때)
  ctx.commitAt = 0; ctx.commitMark = null; await codexFocus(c, ctx);   // 구절이 시작할 때 누르고 쓴다(ctx.say · atPhrase가 정한 「구절 끝 250ms 전」을 쓰지 않는다)
  const left = await composerText(ctx); if (left) no('입력칸에 남은 글이 있음 — 「' + left.slice(0, 40) + '」');
- const guard = async () => { if (await c.serial(() => ctx.p.evaluate(zoneInPage)) !== 'codex') no('입력 초점이 Codex가 아님 — 더 넣지 않고, 보내지 않고 멈춤'); };
+ const guard = async () => { const z = await c.serial(() => ctx.p.evaluate(zoneInPage)); if (z !== 'codex') no('입력 초점이 Codex가 아니라 ' + z + ' — 더 넣지 않고, 보내지 않고 멈춤'); };
  let done = '', n = 0; const t0 = Date.now();
  for (const [phrase, piece, act] of pairs) {
   await atPhrase(ctx, phrase);

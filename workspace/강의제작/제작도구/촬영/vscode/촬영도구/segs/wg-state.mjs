@@ -12,7 +12,7 @@ import {resetLab, palette, trustFolder, showCodex, focusedIn, zoneInPage, codexS
 import {openPage, folderUrl, NAV, VIEW, WORK} from '../page.mjs';
 import {LAB, ROOT, RESULT, snapDir, ORDER, STAGES, FEATURES, PROMPT} from './wg-common.mjs';
 
-const PY = 'D:/work/study/hyd-iot-edu-system/.venv314/Scripts/python.exe';   // 녹화 밖 명령의 파이썬(랩은 3.13 이상 표준 라이브러리만 쓴다)
+const PY = 'D:/work/피지컬_AI_사관학교/.venv314/Scripts/python.exe';   // 녹화 밖 명령의 파이썬(랩은 3.13 이상 표준 라이브러리만 쓴다)
 const MARK = ROOT + '/_승인말.txt';
 // 탭 이름 → 랩 폴더 안 경로(탭의 title에 경로가 없을 때). 구간 끝에 열려 있을 수 있는 파일만 — schema.json · graph.json은 여는 구간 안에서 닫는다.
 const NAMES = {'sensors.csv': 'data/sensors.csv', 'components.csv': 'data/components.csv', 'equipment.csv': 'data/equipment.csv', 'equipment_changes.csv': 'data/changes/2026-10-20/equipment_changes.csv', 'sensor_changes.csv': 'data/changes/2026-10-20/sensor_changes.csv',

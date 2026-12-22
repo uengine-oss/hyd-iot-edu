@@ -508,7 +508,7 @@ export const TITLE = {sources: '원자료와 모델', db: '랩 DB 준비', statu
 
 // ── 부탁 글(대본 조작 칸의 글 그대로 — 대본을 고치면 여기도 고친다) ──
 // 부탁 글: 정본 대본 「제작 확인용 — 부탁 글」의 번호 줄(① …)을 그대로 읽는다(대본이 한 곳의 주인 — 모듈에 사본을 두지 않는다)
-export const SCRIPT = 'D:/work/study/hyd-iot-edu-system/workspace/강의제작/산출물/통합반/실습/02회차/대본/07_실습_그래프구현과검증.md';
+export const SCRIPT = 'D:/work/피지컬_AI_사관학교/workspace/강의제작/산출물/통합반/실습/02회차/대본/07_실습_그래프구현과검증.md';
 const ASKS = asksIn(SCRIPT);
 export function askNo(no) { if (!ASKS[no]) throw Error('부탁 ' + no + ': 정본 대본 「부탁 글」에 이 번호 줄이 없음 (segs/wg-common.mjs askNo)'); return ASKS[no]; }
 // 길잡이: 오늘 할 일 세 칸을 작게 줄여 왼쪽 아래(탐색기 아래 빈 곳)에 둔 것 — 장마다 지금 칸에 동그라미(대본 wg0152 · wg0451 · wg0751 · wg1051). 자리는 리허설 프레임으로 맞춘다.
