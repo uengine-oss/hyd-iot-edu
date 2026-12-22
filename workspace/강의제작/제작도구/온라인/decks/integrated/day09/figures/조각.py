@@ -137,7 +137,7 @@ def 화살(ps, col=NAVY, sw=4, size=None): return arrow(list(ps), col, sw=sw, si
 
 def 작은그림(x, y, w=150, h=170, col=BLUE, 접음=26, 꼴='갈래'):
     """BPMN 그림이 그려진 종이. 갈래 = 마름모에서 둘로 갈려 끝이 둘(쿨러 경보), 곧게 = 갈래 없이 한 줄."""
-    k = w / 150; m = y + h * .55; X = lambda v: x + v * k; s = 2.6; 촉 = 6.5 * k                                      # noqa: E731
+    k = w / 150; m = y + h * .6; X = lambda v: x + v * k; s = 2.6; 촉 = 6.5 * k                                      # noqa: E731
     o = [*종이(x, y, w, h, 접음 * k, edge=col, sw=3), circle(X(19), m, 8 * k, fill=WHITE, stroke=col, sw=s), 화살([(X(28), m), (X(40), m)], col, s, 촉)]
     네모 = lambda a, b=30: rect(X(a), m - 11 * k, b * k, 22 * k, 5 * k, fill=WHITE, stroke=col, sw=s)                  # noqa: E731
     끝 = lambda a, yy: circle(X(a), yy, 7 * k, fill=WHITE, stroke=col, sw=4.4 * k)                                     # noqa: E731
@@ -146,6 +146,23 @@ def 작은그림(x, y, w=150, h=170, col=BLUE, 접음=26, 꼴='갈래'):
     d = 22 * k
     return o + [네모(41), 화살([(X(72), m), (X(83), m)], col, s, 촉), path(f'M {X(94)},{m - 10 * k} L {X(104)},{m} L {X(94)},{m + 10 * k} L {X(84)},{m} Z', fill=WHITE, stroke=col, sw=s),
                 화살([(X(94), m - 11 * k), (X(94), m - d), (X(122), m - d)], col, s, 촉), 화살([(X(94), m + 11 * k), (X(94), m + d), (X(122), m + d)], col, s, 촉), 끝(131, m - d), 끝(131, m + d)]
+
+
+def 곧은(x0, y0, x1, y1, col=BLUE, sw=5.5, size=18):
+    """옅게 시작해 짙어지는 곧은 화살표(5회차 모양). BPMN 그림의 화살표는 순서라는 뜻이 있어 화살()로 그린다."""
+    return 흐름선([(x0, y0), (x1, y1)], sw=sw, size=size, color=col, 옅음='#C9D3E0' if col == NAVY else '#C9E3F8')
+
+
+def 꺾은(*점, col=BLUE, sw=5, size=17, r=14): return 흐름선(꺾은길(*점, r=r), sw=sw, size=size, color=col, 옅음='#C9D3E0' if col == NAVY else '#C9E3F8')
+def 테동(k, cx, cy, r=40, 비=1.14, 고리=True): return [*테두리원(cx, cy, r, 고리), 아이콘(k, cx, cy, r * 비, BLUE, 1.7)]
+
+
+def 남색테(cx, cy, r): return [circle(cx, cy, r + 8, stroke='#B4C0CF', sw=2.2), circle(cx, cy, r, fill=WHITE, stroke=NAVY, sw=3.5)]     # 말이 「파란 것 하나」를 짚는 장에서 나머지 동그라미
+
+
+def 강조원(cx, cy, r, col=BLUE):
+    """그 장에서 하나만 짚는 채운 동그라미. 바깥에 흰 틈과 옅은 고리를 둔다."""
+    return [circle(cx, cy, r + 14, fill='#C4DCF2', stroke='none', sw=0), circle(cx, cy, r + 5, fill=WHITE, stroke='none', sw=0), circle(cx, cy, r, fill=col, stroke='none', sw=0)]
 
 
 def 동(k, cx, cy, r=44, fill=FLAT, col=NAVY, 비=1.08): return [점(cx, cy, r, fill), 아이콘(k, cx, cy, r * 비, col, 1.7)]
