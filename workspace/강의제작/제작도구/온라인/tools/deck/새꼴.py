@@ -103,6 +103,66 @@ def 변(a, b, ra, rb, color=GREY, sw=3, 촉=False, **kw):
     return arrow([p, q], color, sw=sw, size=13) if 촉 else line(*p, *q, stroke=color, sw=sw, **kw)
 
 
+# ── 동그라미와 화살표의 스타일(사용자 2026-12-22 「1 또는 2로 이정도 ㅇㅇ」 — 납작한 동그라미 하나에 글자만 두면 단조롭다) ─────────
+def 겹고리(cx, cy, r, 강조=False):
+    """글자가 드는 동그라미: 흰 바탕에 하늘색 테와 옅은 고리. 강조 = 파란 동그라미에 고리 둘(화살표가 모이는 곳 하나에만).
+    글은 f.lab 으로 얹는다 — 흰 동그라미는 파란 글자(r 35에 「원인 2」면 t=13.5, tc=BLUE), 강조는 흰 글자. 글자 둘레에 여유가 없으면 동그라미를 키운다
+    (사용자 2026-12-22: 하늘색 바탕에 남색 글자를 「글자 색이랑 크기가 좀 맘에안든」다며 「흰 바탕에 파란 글자」를 골랐다)."""
+    if 강조:
+        return [circle(cx, cy, r + 25, fill='#D2E6F7', stroke='none', sw=0), circle(cx, cy, r + 13, fill='#B5D3EF', stroke='none', sw=0), circle(cx, cy, r + 5, fill=WHITE, stroke='none', sw=0), circle(cx, cy, r, fill=BLUE, stroke='none', sw=0)]
+    return [circle(cx, cy, r + 7, fill='#C0E2FA', stroke='none', sw=0), circle(cx, cy, r + 2, fill=SKY, stroke='none', sw=0), circle(cx, cy, r - 2, fill=WHITE, stroke='none', sw=0)]
+
+
+def 테두리원(cx, cy, r, 고리=True):
+    """그림이나 아이콘이 드는 동그라미: 흰 바탕에 파란 선, 바깥에 가는 고리 하나."""
+    return ([circle(cx, cy, r + 8, stroke='#8DB9E2', sw=2.2)] if 고리 else []) + [circle(cx, cy, r, fill=WHITE, stroke=BLUE, sw=3.5)]
+
+
+def _섞기(a, b, u):
+    return '#' + ''.join(f'{round(int(a[i:i + 2], 16) * (1 - u) + int(b[i:i + 2], 16) * u):02X}' for i in (1, 3, 5))
+
+
+def 흐름선(점, sw=5, color=BLUE, 옅음='#C9E3F8', size=16):
+    """옅게 시작해 끝으로 갈수록 짙어지는 화살표. 점 = 지나는 점들(많을수록 매끄럽다), 마지막 점이 화살촉 끝."""
+    (x1, y1), (x2, y2) = 점[-2], 점[-1]
+    a = math.atan2(y2 - y1, x2 - x1)
+    점 = [*점[:-1], (x2 - size * .7 * math.cos(a), y2 - size * .7 * math.sin(a))]
+    길이 = [0]
+    for p, q in zip(점, 점[1:]):
+        길이.append(길이[-1] + math.dist(p, q))
+    칸 = max(16, int(길이[-1] / 5))
+    잘게, i = [], 0
+    for k in range(칸 + 1):
+        s = 길이[-1] * k / 칸
+        while i < len(점) - 2 and 길이[i + 1] < s:
+            i += 1
+        u = (s - 길이[i]) / ((길이[i + 1] - 길이[i]) or 1)
+        잘게.append((점[i][0] + (점[i + 1][0] - 점[i][0]) * u, 점[i][1] + (점[i + 1][1] - 점[i][1]) * u))
+    o = [circle(*잘게[0], sw / 2, fill=옅음, stroke='none', sw=0)]
+    for k in range(칸):      # 토막 끝을 조금 겹쳐 이은 자리가 보이지 않게 한다
+        (p, q), (u, v) = 잘게[k], 잘게[k + 1]
+        d = math.dist((p, q), (u, v)) or 1
+        o.append(line(p, q, u + (u - p) / d * 1.2, v + (v - q) / d * 1.2, stroke=_섞기(옅음, color, min(1, k / 칸 * 1.35)), sw=sw, stroke_linecap='butt'))
+    return o + [head(x2, y2, a, color, size)]
+
+
+def 휜화살(시작, 끝, 각, sw=5, size=16, 휨=100, 나감=0, **k):
+    """시작에서 나감(도) 방향으로 나가 끝에 각(도) 방향으로 들어가는 부드러운 화살표."""
+    a, b = math.radians(나감), math.radians(각)
+    p1, p2 = (시작[0] + 휨 * math.cos(a), 시작[1] + 휨 * math.sin(a)), (끝[0] - 휨 * math.cos(b), 끝[1] - 휨 * math.sin(b))
+    return 흐름선([tuple((1 - u) ** 3 * w0 + 3 * (1 - u) ** 2 * u * w1 + 3 * (1 - u) * u * u * w2 + u ** 3 * w3 for w0, w1, w2, w3 in zip(시작, p1, p2, 끝)) for u in [n / 40 for n in range(41)]], sw=sw, size=size, **k)
+
+
+def 꺾은길(*점, r=28):
+    """모서리를 둥글린 꺾은 길의 점들 — 흐름선에 넣는다."""
+    o = [점[0]]
+    for a, b, c in zip(점, 점[1:], 점[2:]):
+        q = min(r, math.dist(a, b) / 2, math.dist(b, c) / 2)
+        u, v = [(b[i] + (a[i] - b[i]) * q / math.dist(a, b)) for i in (0, 1)], [(b[i] + (c[i] - b[i]) * q / math.dist(b, c)) for i in (0, 1)]
+        o += [tuple((1 - t) ** 2 * u[i] + 2 * (1 - t) * t * b[i] + t * t * v[i] for i in (0, 1)) for t in [n / 8 for n in range(9)]]
+    return [*o, 점[-1]]
+
+
 class Fig:
     def __init__(self, name):
         self.name, self.body, self.items, self.styles = name, [], [], []
