@@ -1446,6 +1446,16 @@ class StdinDeck:
 def save_stable(prs, out: Path) -> bool:
     """PPTX를 zip 항목 날짜 · 만든 체계를 고정해 저장한다 — 같은 원고면 같은 바이트(sha · git 변경이 원고 판을 가리킨다).
     이미 같은 바이트면 파일을 쓰지 않는다(mtime도 그대로). 썼으면 True."""
+    # 파워포인트는 글의 언어 표시가 없으면 한글 낱말을 글자 사이에서 자른다(eaLnBrk=0은 듣지 않고, LibreOffice 렌더에서는 보이지 않는다)
+    for sl in prs.slides:
+        for tag in ("a:r", "a:br", "a:endParaRPr"):
+            for el in sl._element.iter(qn(tag)):
+                r = el if tag == "a:endParaRPr" else el.find(qn("a:rPr"))
+                if r is None:
+                    r = el.makeelement(qn("a:rPr"), {})
+                    el.insert(0, r)
+                if not r.get("lang"):
+                    r.set("lang", "ko-KR")
     buf = io.BytesIO()
     prs.save(buf)
     fixed = io.BytesIO()
