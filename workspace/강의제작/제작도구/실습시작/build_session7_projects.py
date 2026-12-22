@@ -66,7 +66,7 @@ SKILLS = 'app/features/skills'
 # 시간대 — 이 줄이 없을 때 실습 3의 「한국 시각」을 받은 Codex가 날짜 프로그램 스물일곱 가운데 열여섯을 ZoneInfo('Asia/Seoul')로 썼다(2026-12-19 시험 폴더를 셈). python.org의 Windows 파이썬에는
 # 시간대 자료가 없어 학생 PC에서는 ZoneInfoNotFoundError로 멈춘다 — 시험은 tzdata가 깔린 개발용 파이썬으로 돌아 드러나지 않았다(이제 rehearsal_order.STUDENT_PYTHON으로 돈다).
 SKILL_RULE = ('- 스킬은 `app/features/skills/` 아래 폴더 하나에 하나씩 둔다. 폴더 이름은 그 스킬의 `name`과 같은 영문 소문자 이름으로 처음부터 짓는다(다른 이름으로 만들었다가 바꾸면 빈 폴더가 남고, 실행이 그 폴더에서 멈춘다). 적는 꼴은 `app/utils/skills.py` 맨 위 설명에 있다.\n'
-              '- 스킬에 넣는 프로그램은 파이썬 표준 라이브러리만으로 쓴다. Windows에 깐 파이썬에는 시간대 자료가 없어 `ZoneInfo(\'Asia/Seoul\')`이 오류로 멈추니, '
+              '- 스킬에 넣는 파이썬 코드는 표준 라이브러리만으로 쓴다. Windows에 깐 파이썬에는 시간대 자료가 없어 `ZoneInfo(\'Asia/Seoul\')`이 오류로 멈추니, '
               '한국 시각은 `timezone(timedelta(hours=9))`로 적는다.')
 # 명세 자리 — 이 줄이 없을 때 실습 2의 「명세로 정리해 줘」가 명세를 에이전트의 지시(instructions.md — LLM을 부를 때마다 함께 간다)에 덮어썼고, 실습 3의 「명세부터 적고 그 명세대로
 # 스킬을」은 명세를 따로 남기지 않고 스킬에 섞었다(2026-12-19 t3_report · t3b_briefing). 학생은 명세를 스킬과 견주고, 고칠 때도 명세부터 고친다.

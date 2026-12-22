@@ -71,7 +71,7 @@ CONTACTS = json.dumps({'_': '연락처 — 에이전트가 받는 사람으로 �
 KEYLESS_CARD = 'app/features/keyless/card.json'
 KEYLESS_CARD_JSON = json.dumps({
     '_': '키 없이 오답 노트에 카드 하나를 넣을 값 — python run.py call notion notion-create-pages @app/features/keyless/card.json. '
-         'database_id에는 python run.py call notion notion-search "query=오답 노트"가 보여 준 「오답 노트」 줄의 id를, 다시 볼 날에는 내 날짜 프로그램이 알려 준 날을 넣는다',
+         'database_id에는 python run.py call notion notion-search "query=오답 노트"가 보여 준 「오답 노트」 줄의 id를, 다시 볼 날에는 날짜를 알려 주는 내 파이썬 코드가 알려 준 날을 넣는다',
     'parent': {'database_id': '「오답 노트」 줄의 id를 붙여 넣는다'},
     'pages': [{'properties': {'문제': '내가 틀린 문제', '결과': '틀림', '내 답': '내가 한 답', '바른 답': '노트에 적힌 답', '해설': '노트를 근거로 한 풀이',
                               'date:다시 볼 날:start': 'YYYY-MM-DD'}}]}, ensure_ascii=False, indent=2) + '\n'
@@ -173,7 +173,7 @@ REPORT_SETTINGS = json.dumps({
     'max_turns': 40,
     'mcp_servers': {name: {'url': url, 'auth': 'google', 'enabled_tools': []} for name, url in GOOGLE_SERVERS.items()}}, ensure_ascii=False, indent=2) + '\n'
 GOOGLE_LOGIN_FILE = 'app/features/google_login.json'
-GOOGLE_LOGIN_BLANK = json.dumps({'_': '구글 로그인 설정 — scopes = 로그인할 때 청할 범위의 주소 목록(https://www.googleapis.com/auth/… 꼴). '
+GOOGLE_LOGIN_BLANK = json.dumps({'_': '구글 로그인 설정 — scopes = 로그인할 때 청할 범위의 주소 목록(https://www.googleapis.com/auth/… 꼴). 사용자가 말한 범위 이름을 그대로 적는다 — 새로 생긴 범위는 AI가 모를 수도 있다. '
                                       '바꾸면 python run.py login google로 다시 로그인한다', 'scopes': []}, ensure_ascii=False, indent=2) + '\n'
 SCOPE = 'https://www.googleapis.com/auth/'
 

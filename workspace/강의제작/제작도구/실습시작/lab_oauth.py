@@ -423,7 +423,7 @@ def _client(service, conf, found):
     status, _, body = _request(endpoint, asked)
     value = _json(body)
     if status not in (200, 201) or not isinstance(value, dict) or not isinstance(value.get('client_id'), str):
-        raise LoginError(f'{title}에 이 프로그램을 등록하지 못했습니다({_oauth_error(status, value)[1]}) — 잠시 뒤 {_again(service)}을 다시 합니다.')
+        raise LoginError(f'{title}에 이 실습 폴더를 등록하지 못했습니다({_oauth_error(status, value)[1]}) — 잠시 뒤 {_again(service)}을 다시 합니다.')
     method = value.get('token_endpoint_auth_method') or 'none'
     if method not in AUTH_METHODS:
         raise LoginError(f'{title}이 등록한 프로그램에 이 로그인 코드가 모르는 인증 방식({method})을 정했습니다 — 로그인을 멈춥니다.')
@@ -770,7 +770,7 @@ def login(service):
     found = _discover(conf)
     client, registered = _client(service, conf, found)
     if registered:
-        _say(f'  이 PC에서 처음 연결하는 것이라 {title}에 이 프로그램을 한 번 등록했습니다 — 다음 로그인부터는 이 등록을 그대로 씁니다.')
+        _say(f'  이 PC에서 처음 연결하는 것이라 {title}에 이 실습 폴더를 한 번 등록했습니다 — 다음 로그인부터는 이 등록을 그대로 씁니다.')
     catch = _listen(client.get('redirect_uris'))
     redirect = f'http://127.0.0.1:{catch.server_address[1]}/callback'
     verifier, challenge = _pkce()
