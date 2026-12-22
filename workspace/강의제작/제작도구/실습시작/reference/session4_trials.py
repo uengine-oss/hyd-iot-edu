@@ -409,10 +409,10 @@ def guide(lab, place, course, replay, shots=None, review=None, out=None):
         elif lab == 'load':
             go('01')
             go('02', 'db')
-            put(folder, {'expected_answers.csv': A.EXPECTED})
-            go('04', 'link', files={'link.py': A.LINK})
-            go('05', 'pick', files={'review_pick.py': A.PICK})
-            go('06', 'pick', files={'review_log.csv': (SHIPPED / '통합반' / 'review_log.csv').read_text(encoding='utf-8')})
+            go('03', 'link', files={'link.py': A.LINK})
+            go('04', 'pick', files={'review_pick.py': A.PICK})
+            go('05', 'pick', files={'review_log.csv': (SHIPPED / '통합반' / 'review_log.csv').read_text(encoding='utf-8')})
+            put(folder, {'expected_answers.csv': A.EXPECTED})      # 6단계 — 답안지는 판정 뒤, 넣기 앞에 만든다
             go('08', 'load', files={'load.py': A.LOAD})
             go('09', 'ask', files={'questions.cypher': A.QUESTIONS})
             if course == '실전반':

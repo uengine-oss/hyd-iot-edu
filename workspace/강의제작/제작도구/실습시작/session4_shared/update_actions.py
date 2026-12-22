@@ -52,7 +52,7 @@ def revisions():
 def diff(_):
     found = revisions()
     if not found:
-        return '두 판 견주기', [lead('그래프에 넣어 둔 판과 지금 쓰는 판이 다른 문서가 없어요', 'info')]
+        return '두 판 비교하기', [lead('그래프에 넣어 둔 판과 지금 쓰는 판이 다른 문서가 없어요', 'info')]
     changes, blocks = {}, []
     for doc, (old, new) in found.items():
         parts = compare(D.document_text(old['파일']), D.document_text(new['파일']))
@@ -68,7 +68,7 @@ def diff(_):
         if same:
             blocks.append(block('fold', title=f'{doc} — 그대로인 절 {len(same)}개', text='\n'.join(same)))
     D.write_json(CHANGES, changes)
-    return '두 판 견주기', blocks
+    return '두 판 비교하기', blocks
 
 
 HIT_KEYS = ('SOP', '근거_문장')      # 바뀐 곳 찾기 쿼리가 돌려줄 열 — 무엇을 다시 뽑을지(SOP)와 어느 줄을 바꿀지(근거 문장)를 이 둘로 안다
@@ -81,7 +81,7 @@ def hit_key(sop, evidence):
 def changed(_):
     changes = D.read_json(CHANGES)
     if not changes:
-        return '바뀐 곳 찾기', [lead('먼저 python run.py diff로 두 판을 견줍니다', 'info')]
+        return '바뀐 곳 찾기', [lead('먼저 python run.py diff로 두 판을 비교합니다', 'info')]
     url = GR.ready()
     queries = GR.statements(CHANGED_QUERY)
     if not queries:
@@ -246,7 +246,7 @@ def db(args):
 
 COMMANDS = OrderedDict(LA.COMMANDS)
 COMMANDS['db'] = ('랩 DB 켜기', db)
-COMMANDS['diff'] = ('두 판 견주기', diff)
+COMMANDS['diff'] = ('두 판 비교하기', diff)
 COMMANDS['changed'] = ('바뀐 곳 찾기', changed)
 COMMANDS['reextract'] = ('걸린 청크만 다시 추출하기', reextract)
 COMMANDS['pick'] = ('사람이 볼 줄 고르기', pick)
