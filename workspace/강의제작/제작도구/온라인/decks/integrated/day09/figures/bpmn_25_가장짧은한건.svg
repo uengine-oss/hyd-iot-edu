@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 510" width="1200" height="510">
-<circle cx="210" cy="215" r="30" fill="#FFFFFF" stroke="#1A6FC4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="195.0" y="204.5" width="30" height="21" rx="2" ry="2" fill="#E7F3FD" stroke="#1A6FC4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M 195.0,204.5 L 210.0,217.0 L 225.0,204.5" stroke="#1A6FC4" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 240.0,215.0 L 429.5,215.0" stroke="#13294B" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><polygon points="440.0,215.0 426.8,222.0 426.8,208.0" fill="#13294B" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="440" y="165" width="320" height="100" rx="16" ry="16" fill="#FFFFFF" stroke="#13294B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 760.0,215.0 L 947.5,215.0" stroke="#13294B" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><polygon points="958.0,215.0 944.8,222.0 944.8,208.0" fill="#13294B" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="990" cy="215" r="30" fill="#FFFFFF" stroke="#13294B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
