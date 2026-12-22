@@ -11,7 +11,7 @@
 # 멈춘다(큐 id를 대며): 대본의 큐와 OPS의 큐가 다를 때, 조작 칸의 구절이 발화에 한 번이 아닐 때(따옴표 ‘ ’만 다른 것은 같게 본다)나 차례가 거꾸로일 때,
 #   조작 칸의 구절마다 적힌 일(밑줄 · 띠 · 테두리와 「함께 둔다」, 누르기 · 고르기 · 굴리기)이 OPS와 수 · 차례 · 모양에서 다를 때, SPLIT · AFTER에 대본에 없는 큐가 있을 때.
 # 대상은 main 08812b4d0의 포털 코드(fabric.js · hitl.js · liveStream.js · ui.js · app.js · main.js · index.html · knowledge.css)에서 찾고,
-#   2026-12-19에 그 코드로 띄운 포털에서 42큐 리허설로 맞는지 봤다.
+#   2026-12-23에 그 코드로 띄운 포털에서 확정 대본(2026-12-21)의 39큐를 처음부터 끝까지 리허설로 맞는지 봤다.
 #   녹화 모듈은 촬영도구/segs/ingest04p.mjs(→ map.mjs). 길뚫기는 take.sh rehearse로 한다(dry.mjs는 옛 모듈용이라 map.mjs 큐를 읽지 못한다).
 # 짚는 자리를 따로 준 까닭: 문장 가운데 구절은 글 끝 뒤에 화살표를 두면 이어지는 글을 덮어 구절 바로 밑(anchor below)을, 고르기 칸과 단계 글 칸은 칸 오른쪽 끝이 화면 가장자리라 칸 가운데(글 뒤 빈자리)를,
 #   목록 줄(ROW)은 줄 오른쪽 바깥을 짚고, 바로 밑에 글이 붙은 제목은 글 끝보다 조금 위(dy 음수)를 짚는다.
@@ -123,31 +123,21 @@ OPS = {
  'g0403': [C(MENU('knowledge')), C(TAB('fabric')), W(T(f'{FAB} p.fab-line', contains='모두 연결돼 있고'))],
  'g0404': [H(T('#view-fabric .page-head h1'), 'underline')],
  'g0405': [H(ENT_HEAD, 'underline'), H(T(ASSETS), 'band'), C(T(ASSETS)), W(T(f'{ROWS} tbody tr:nth-child(1)'), 10), 바로(SCROLL(T(PICKED(3)), bottom=60))],
- 'g0406': [H(T(COLS), 'box'), H(T(ROWS), 'box'), H(T(f'{ROWS} tbody tr:nth-child(1)'), 'band'), H(T(f'{ROWS} thead tr'), 'box'),
-           H(BOTH(f'{ROWS} tbody tr:nth-child(1) td:nth-child(2)', f'{ROWS} tbody tr:nth-child(3) td:nth-child(2)'), 'box')],
+ 'g0406': [H(T(ROWS), 'box'), H(T(f'{ROWS} tbody tr:nth-child(1)'), 'band'), H(T(COLS), 'box')],
  'g0407': [H(JOIN, 'box'), C(JOIN), W(T('#fabRun'), 10), H(T('#fabAsset'), 'box'), H(T('#fabQuery'), 'box', keep=True),
            C(T('#fabRun')), W(T(RESULT_H2, contains='두 원천에서 읽었습니다'), 10)],
  'g0408': [H(T(f'{ANS} > h3', contains='업무 DB'), 'underline'), H(BOTH(f'{ENT} tr:nth-child(1) td:nth-child(3)', f'{ENT} tr:nth-child(3) td:nth-child(3)'), 'box'),
-           H(WHERE_HEAD, 'box'), H(WHERE1, 'underline', keep=True), H(ASSET_HEAD, 'box'), H(ASSET1, 'box'), H(WHERE1, 'underline', keep=True)],
+           H(WHERE_HEAD, 'box'), H(ASSET_HEAD, 'box')],
  'g0409': [SCROLL(T(f'{ANS} > h3', contains='시계열 DB'), top=110), H(TS5, 'box'),
            H(BOTH(f'{TS} tr:nth-child(4) td:nth-child(2) code', f'{TS} tr:nth-child(4)', exact='TS1'), 'band'), H(T(f'{TS} tr:nth-child(4) td:nth-child(3)'), 'underline', keep=True),
-           H(TS5, 'box'), H(T(f'{TS} tr:nth-child(1) td:nth-child(2) small', contains='판단 입력'), 'underline', keep=True),
-           H(T(f'{TS} tr:nth-child(1) td:nth-child(1)', exact='센서'), 'box'), H(T(f'{TS} tr:nth-child(1) td:nth-child(4) small', contains='초 전'), 'underline')],
- 'g0410': [H(BOTH(f'{TS} tr:nth-child(2) td:nth-child(2)', f'{TS} tr:nth-child(3) td:nth-child(2)'), 'box'), H(T(f'{TS} tr:nth-child(4) td:nth-child(2) code', exact='TS1'), 'underline'), H(TS5, 'box')],
- 'g0411': [SCROLL(T('#fabResult .panel-head'), top=110), SEL(T('#fabQuery'), '고온 구간 로트와 실제 유온 기록'),
-           H(TEXT(f'{FAB} .field-hint', contains='고온 구간으로 기록한 로트'), 'band'), C(T('#fabRun')), W(T(RESULT_H2, contains='물은 항목 6개의 값을 모두 읽었습니다'), 10),
-           W(T(Q2(5, 2), exact='0 분'), 5)],      # g0413이 「여기에 0분이라고 나오면」이라고 한다 — 최근 한 시간에 1호기 유온이 55 ℃를 넘은 PC면 여기서 멈춘다
- 'g0412': [H(TEXT(RESULT_H2), 'band'), H(T(f'{ANS} > .table-container thead th:nth-child(3)', exact='원천'), 'underline'), H(BOTH(Q2(1, 3), Q2(4, 3), exact='업무 DB'), 'box'),
-           H(T(Q2(1, 1)), 'underline', keep=True), H(BOTH(Q2(5, 3), Q2(6, 3), exact='시계열 DB'), 'box')],
- 'g0413': [H(TEXT(LIMIT, contains='기준값'), 'band'), H(T(Q2(5, 1), contains='기준 초과 시간'), 'box'), H(T(Q2(5, 2), exact='0 분'), 'underline', keep=True),
-           H(T(LIMIT, contains='기준값', phrase='지식 그래프', anchor='below'), 'underline'), H(BOTH(Q2(1, 2), Q2(6, 2)), 'box', keep=True)],
+           H(T(f'{TS} tr:nth-child(4) td:nth-child(4) small', contains='초 전'), 'underline', keep=True)],
+ 'g0410': [H(T(f'{TS} tr:nth-child(4) td:nth-child(3)'), 'underline'), H(T(f'{TS} tr:nth-child(4) td:nth-child(2) code', exact='TS1'), 'underline')],
  'g0414': [바로(P(쉼자리))],
 
  # ── 2절 쿨러 매뉴얼을 다시 뽑게 하고, AI가 무엇을 뽑았는지 — 문서 등록
  # 제공 문서의 제목과 「적재됨」은 파일 · 적재 목록을 읽은 뒤에 붙는다. 「적재됨」 앞에 누르면 새 문서로 올라가 「이미 적재된 문서」가 뜨지 않는다
  'g0415': [C(TAB('knowledge')), W(T(f'{HM8} .row-title', exact='유압 파워유닛 쿨러 팬 정비 매뉴얼')), W(T(f'{HM8} .doc-state .tag', exact='적재됨'))],
- 'g0416': [H(PHASES, 'box'), H(PHASE('올리기'), 'underline'), H(PHASE('AI 추출'), 'underline')],
- 'g0417': [H(PHASE('검토'), 'underline'), H(PHASE('적재'), 'underline')],
+ 'g0416': [H(PHASES, 'box'), H(PHASE('올리기'), 'underline'), H(PHASE('AI 추출'), 'underline'), H(PHASE('검토'), 'underline'), H(PHASE('적재'), 'underline', keep=True)],
  'g0418': [H(PHASE('올리기'), 'underline'), H(PROVIDED, 'box'), H(BOTH(HM8 + ' .row-title', HM8), 'band', keep=True), C(T(HM8 + ' .row-title', anchor='after')),
            W(T('#manualAgentExtract')), W(T('#manualStageNote', contains='기본 제공'), 5), 바로(P(LOADED))],      # 누른 자리에 화살표를 두면 바뀐 화면의 안내 글을 덮는다
  'g0419': [H(LOADED, 'band'),H(T('#manualAgentExtract'), 'box'), C(T('#manualAgentExtract')),
@@ -155,9 +145,10 @@ OPS = {
  'g0420': [H(PHASE('AI 추출'), 'underline'), H(PHASE('검토'), 'underline', keep=True), H(TEXT(f'{RV} .result-main'), 'band')],
  'g0421': [SCROLL(BAR, top=70), H(ROWS_OF(FAN11, VENT), 'box'), H(ROW(MAX), 'band'), C(PRESS(MAX)), W(T(PANE(MAX)), 5)],
  'g0422': [SCROLL(T(LINKS), top=84), H(FIELD('fm'), 'box'), H(FIELD('rel'), 'box', keep=True), H(FIELD('rel'), 'box')],
- 'g0423': [H(BOTH(f'{LINKS} > legend', LINKS), 'box'), H(T(f'{PANE(MAX)} input[data-manual-name="SOP-COOL-11"]', anchor='center'), 'box')],
+ 'g0423': [H(BOTH(f'{LINKS} > legend', LINKS), 'box')],
  'g0424': [H(T(f'{PANE(MAX)} .field > label', exact='대상 고장 유형'), 'underline')],
- 'g0425': [H(FIELD('fm'), 'box')],
+ 'g0425': [H(FIELD('fm'), 'box'), H(T(f'{PANE(MAX)} .field > label', exact='영향 지표'), 'underline'),
+           H(T(f'{PANE(MAX)} input[data-affects="SOP-COOL-11"]', anchor='center'), 'box', keep=True)],      # 칸의 글은 sv:fan-speed:+ 하나다(추출 묶음의 SOP-COOL-11 affects)
  'g0426': [SCROLL(T(f'{PANE(MAX)} ol.doc-steps'), top=150), H(CITE(MAX, 1), 'box'), C(CITE(MAX, 1)), W(CITED(MAX, 1), 5)],
  'g0427': [H(T(f'{STEP(MAX, 1)} textarea', anchor='center'), 'box'), H(CITED(MAX, 1), 'box', keep=True),
            H(T(f'{STEP(MAX, 1)} details.fold blockquote', phrase='REMOTE_AUTO', anchor='below'), 'underline', keep=True), H(T(f'{STEP(MAX, 1)} > .badge', exact='HM-8.5'), 'underline', keep=True)],
@@ -173,8 +164,8 @@ OPS = {
  # 규칙 줄은 화면 아래쪽 절반에 둔다 — 가운데로 들이면 누른 뒤 오른쪽 판의 제목이 화면 위로 잘린다(2026-12-09 화면). 이 줄의 이름은 「…」로 잘린다
  'g0432': [바로(P(쉼자리)), SCROLL(T(ITEM(RULE)), top=480), H(ROW(RULE), 'band'), C(T(ITEM(RULE))),
            W(T(f'{PANE(RULE)} blockquote', contains='REMOTE_AUTO가 아닐 때 쓰지 않는다'), 5)],
- 'g0433': [H(TITLE(RULE), 'band'), H(INTITLE(RULE, 'REMOTE_AUTO'), 'underline', keep=True), H(INTITLE(RULE, 'SOP-COOL-11~13'), 'underline', keep=True), H(QUOTE(RULE), 'box')],
- 'g0434': [H(INQUOTE(RULE, '아닐 때'), 'underline'), H(INQUOTE(RULE, '쓰지 않는다'), 'underline', keep=True),
+ 'g0433': [H(TITLE(RULE), 'band'), H(QUOTE(RULE), 'box'), H(INQUOTE(RULE, 'SOP-COOL-11~13'), 'underline', keep=True), H(INQUOTE(RULE, 'REMOTE_AUTO'), 'underline', keep=True)],
+ 'g0434': [H(INQUOTE(RULE, '아닐 때'), 'underline'),
            H(INTITLE(RULE, '아니면'), 'underline', keep=True),
            H(T(f'{PANE(RULE)} header h2', phrase='쓰지 않는다', anchor='after', dx=6), 'underline', keep=True)],
  'g0435': [H(SUB(RULE, '제외'), 'underline')],
@@ -183,10 +174,11 @@ OPS = {
  'g0438': [H(TITLE(AMBIENT), 'band'), H(SUB(AMBIENT, '사전 확률 0.2'), 'underline'),
            H(T(ITEM(DRIVE) + ' .row-meta', phrase='사전 확률 0.2', anchor='after', dx=118), 'underline', keep=True),      # 화살표는 그 줄 글이 끝난 뒤 빈자리
            H(QUOTE(AMBIENT), 'box'),
-           H(INQUOTE(AMBIENT, '사전 확률 0.2로 본다'), 'underline', keep=True), H(SUB(AMBIENT, '사전 확률 0.2'), 'underline', keep=True)],
+           H(INQUOTE(AMBIENT, '사전 확률 0.2로 본다'), 'underline', keep=True)],
  'g0439': [SCROLL(BAR, top=70), 바로(C(KIND('proc', anchor='center'))), W(T(PANE(FAN11)), 5), C(PRESS(VENT)), W(T(PANE(VENT)), 5),
            SCROLL(T(f'{PANE(VENT)} ol.doc-steps'), top=150), C(CITE(VENT, 2)), W(T(f'{STEP(VENT, 2)} details.fold[open] blockquote', contains='환기 필터를 청소하고'), 5),
-           H(BOTH(f'{STEP(VENT, 2)} textarea', f'{STEP(VENT, 2)} details.fold .doc-quote', anchor='center'), 'box'), H(TEXT(f'{RV} .doc-confirm label.doc-check'), 'box'), C(T('#manualReviewed')), C(T('#manualCommit')), W(COMMIT, 10),
+           H(BOTH(f'{STEP(VENT, 2)} textarea', f'{STEP(VENT, 2)} details.fold .doc-quote', anchor='center'), 'box')],
+ 'g0443': [H(TEXT(f'{RV} .doc-confirm label.doc-check'), 'box'), C(T('#manualReviewed')), C(T('#manualCommit')), W(COMMIT, 10),
            바로(P(COMMIT))],      # 누른 자리에 화살표를 두면 바뀐 화면의 문서 목록 줄 끝 「더 보기」 말풍선이 뜬다
  # 적재가 끝나 「지식 지도에 적재했습니다」가 뜬 뒤에 다음 말을 시작한다. 빠지는 항목이 있어 확인 창이 뜨면 여기서 멈춘다(묶음과 처음 판본이 같아 빠지는 것이 없어야 한다)
  'g0440': [H(COMMIT, 'band'), LONG(T('#manualCommitTitle', exact=DONE), 60)],
@@ -195,9 +187,9 @@ OPS = {
 }
 
 # 절 안에서 구간을 가르는 큐(그 큐부터 새 구간). 앞 큐에서 본 화면이 멈춰 있는 자리다
-SPLIT = ['g0407', 'g0411', 'g0421', 'g0431', 'g0439']
+SPLIT = ['g0407', 'g0421', 'g0431', 'g0439']
 # 그 큐 뒤의 쉼을 따로 정한 자리(나머지는 머리말의 규칙). 화제 — 「이번에는 …」처럼 새 이야기로 넘어간다, 잇기 — 앞 말이 가리킨 것을 바로 받는다
-AFTER = {'g0402': '화제', 'g0410': '화제', 'g0413': '화제', 'g0436': '화제', 'g0424': '잇기'}
+AFTER = {'g0402': '화제', 'g0410': '화제', 'g0436': '화제', 'g0424': '잇기'}
 
 
 def rows(md):
