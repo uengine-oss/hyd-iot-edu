@@ -80,7 +80,7 @@ TH = '[data-ask-thread]'
 WHO = T(f'{TH} .ask-who')
 WHO_TAG = lambda s=None: T(f'{TH} .ask-who .tag', **({'exact': s} if s else {}))
 LOG = f'{TH} .lv-log'                                           # 실시간 상자의 줄 칸(liveStream.js agentWork → trace.js flat — max-height 320 · 안에서 굴러감)
-TOOL = lambda name: T(f'{LOG} .tr-k-tool .tr-line > b', exact=name, nth=0)      # 도구 줄의 이름(plainWords.js toolName)
+TOOL = lambda name: T(f'{LOG} .tr-k-tool .tr-line > b', exact=name, nth=0, dy=-7)      # 도구 줄의 이름(plainWords.js toolName)
 PLACEHOLDER = '에이전트가 자기 도구로 조회해 답할 수 있는 것을 묻습니다'
 ANS = f'{TH} .ask-answer'
 ANS_LI = lambda s: T(f'{ANS} li', contains=s, nth=0)
@@ -90,9 +90,9 @@ PROC_SUM = T(f'{PROC} > summary', phrase='처리 과정', anchor='after')
 EVHEAD = lambda tool, **k: T(f'{TH} .ask-evid > li > div > p:first-child', contains=tool, nth=0, **k)      # 「<도구> — 실행 기록에서 확인됨」
 EVHEAD0 = lambda **k: T(f'{TH} .ask-evid > li > div > p:first-child', nth=0, **k)                          # 맨 위 근거의 머리(어느 도구든)
 EVSUM = lambda s: T(f'{TH} .ask-evid > li > div > p.muted', contains=s, nth=0)                     # 「에이전트 요약: …」 · 대조 줄
-CYLI = f'{TH} .ask-evid > li:has(pre[data-lang="cypher"])'      # 쿼리가 Cypher인 근거(지식 그래프 조회) — 접힌 원문 칸도 DOM에 있다
-CY_HEAD = T(f'{CYLI} > div > p:first-child', nth=0)
-CY_SUM = lambda s: T(f'{CYLI} details.raw > summary', contains=s, nth=0, phrase=s, anchor='after')
+# 원인 후보 세 이름이 요약에 다 든 지식 그래프 조회 근거 하나(몇째인지는 답마다 다르다 — 12-22 답 셋에서 첫 근거는 셋 다 경보 조건이었다). 그런 근거가 없는 답이면 멈춘다
+CAUSES3 = dict(css=f'{TH} .ask-evid > li', has='pre[data-lang="cypher"]', at='p.muted', all=['쿨러 핀 오염', '주변 온도 상승', '팬 구동 불량'])
+IN3 = lambda css, **k: T(css, within=CAUSES3, **k)
 INSTR = f'{PROC} .lv-log .tr-k-start'                           # 「담당 배정」 줄과 그 안의 「에이전트에게 준 지시」 원문 접기(trace.js rowsOf task_started fold)
 INSTR_TEXT = lambda **k: T(f'{INSTR} details.raw[open] pre', **k)
 HIST_CUR = '[data-ask-history] .row[aria-current="true"]'
@@ -127,184 +127,169 @@ CR = 'dialog[open]:has([data-cr-sheet-close])'                  # 단계 옆 판
 PROVC = lambda k, s, **o: T(f'{CR} table.cr-table tbody tr td:nth-child({k})', contains=s, nth=0, **o)      # 가져온 데이터 표의 k째 칸(1 값 · 2 읽은 값 · 3 어느 시스템 · 4 어떻게 — 4는 옆 판 폭을 넘어 오른쪽이 잘려 줄 전체에는 긋지 않는다)
 EVH = T(f'{CR} h4.cr-h', contains='원인 후보와 증거')
 EV = f'{CR} h4.cr-h + .table-container table.cr-table'          # 원인 후보와 증거 표(knowledgeHtml — 원인 · 점수 · 증거 · 잰 값 · 기준 · 판정)
-EVC = lambda row, k: T(f'{EV} tbody tr:nth-child({row}) td:nth-last-child({k})')      # 끝에서 k째 칸: 4 증거 · 3 잰 값 · 2 기준(첫 줄은 원인 · 점수 칸이 앞에 더 있다)
-OK = lambda row: T(f'{EV} tbody tr:nth-child({row}) td:last-child .tag', exact='맞음')
+CE, VS = '최근 30초 냉각 효율 평균 저하', '팬 진동 평균 정상 범위'      # 쿨러 핀 오염의 증거 두 줄 — 줄 차례는 포털 쿼리가 정하지 않아 그래프를 다시 넣으면 바뀐다(12-19는 CE가 위, 12-22는 팬 진동이 위). 그래서 줄의 글로 고른다
+EVROW = lambda s: T(f'{EV} tbody tr', contains=s)
+EVC = lambda s, k: T(f'td:nth-last-child({k})', within=dict(css=f'{EV} tbody tr', at='td', all=[s]))      # 그 줄의 끝에서 k째 칸: 4 증거 · 3 잰 값 · 2 기준 · 1 판정
+OK = lambda s: T('td:last-child .tag', exact='맞음', within=dict(css=f'{EV} tbody tr', at='td', all=[s]))
 
 OPS = {
- # ── 03. 1절 오늘 무엇을 왜 — 포털 홈(학생 첫 화면) → 질문하기
+ # ── 03. 1절 이번 시간에 할 일 — 포털 홈(학생 첫 화면)
  'pa0101': [W(HOME, 20)],
  'pa0102': [],
  'pa0103': [],
- 'pa0104': [C(MENU('agents'), '‘AI 에이전트’를 펼치고'), C(TAB('ask'), '‘질문하기’를 눌러'), W(T('#askText'), 15),
-            P(T('#askText', ph=PLACEHOLDER), '오른쪽 아래에 질문을 적는'), P(T(f'{TH} > .empty'), '그 위에 에이전트가 찾아보는'),
-            H(T('#askAgent'), 'box', '입력창 왼쪽 아래를')],
- # 2절 질문 1 — 보내고 답이 끝날 때까지 이 구간에 든다
- 'pa0201': [C(T('#askText'), '질문을 적어 볼게요'), TYPE(ASKED)],
- 'pa0202': [C(T('#askSend'), '위로 향한 화살표를'), P(T(f'{TH} .ask-q .ask-bubble'), '위에 우리가 보낸 질문이'),
-            P(WHO_TAG(), '그 밑에 ‘보내는 중’이라고'), LONG(WHO_TAG('조회 중'), 90),
-            LONG(T(f'{LOG} .tr-k-start details.raw > summary', contains='에이전트에게 준 지시'), 60),
-            P(T(f'{LOG} .tr-k-start details.raw > summary', contains='에이전트에게 준 지시', phrase='에이전트에게 준 지시'), '여기 ‘에이전트에게 준 지시’라는'),
-            LONG(T(f'{LOG} .tr-k-wait .tr-shimmer'), 30), P(T(f'{LOG} .tr-k-wait .tr-shimmer'), '그 밑에는 ‘다음 행동을 정하는 중’이라고')],
- # 첫 도구 줄은 상자 맨 위 쪽이라 상자를 굴리지 않고 짚는다(굴린 자리는 다음 도구 호출에 맨 위로 돌아간다 — 머리말 3). 화면을 먼저 올려 상자가 입력창에 가리지 않게 한다
- 'pa0203': [LONG(TOOL('지식 그래프 구조 보기'), 60), SCROLL(WHO, '제 화면에 처음으로', top=70),
-            H(TOOL('지식 그래프 구조 보기'), 'underline', '‘지식 그래프 구조 보기’예요'),
-            LONG(TOOL('지식 그래프 조회'), 60), SCROLL(TOOL('지식 그래프 조회'), '이 상자 안에서 조금 내려가', top=360), P(TOOL('지식 그래프 조회'), '여기 ‘지식 그래프 조회’가'),
-            LONG(TOOL('센서 기록 조회'), 60), SCROLL(TOOL('센서 기록 조회'), '그 아래에 ‘센서 기록 조회’도', top=420), P(TOOL('센서 기록 조회'))],
- 'pa0204': [P(T(f'{LOG} .tr-k-note .tr-line > b', nth=0), '‘AI 에이전트 판단’이라고 적힌'),
-            H(T(f'{LOG} .tr-k-note .tr-note', contains='현재 값', nth=0), 'band', '이번에는 1호기의 지금 값을'),
-            P(T(f'{TH} .ask-q .ask-bubble'), '우리가 보낸 질문을 한번 떠올려'),
-            LONG(WHO_TAG('답변 완료'), 240)],
+ # 2절 답할 수 있는 질문 — 질문하기를 열고, 보내고, 답이 끝날 때까지 이 구간에 든다
+ 'pa0104': [C(MENU('agents'), '‘AI 에이전트’를 눌러서'), C(TAB('ask'), '‘질문하기’를 눌러'), W(T('#askText'), 15),
+            P(T('#askText', ph=PLACEHOLDER), '오른쪽 아래에 질문을 적는'), H(T('#askAgent'), 'box', '그 칸 왼쪽 아래를')],
+ 'pa0201': [C(T('#askText'), '먼저 이렇게 물어볼게요'), TYPE(ASKED)],
+ 'pa0202': [C(T('#askSend'), '오른쪽 아래 화살표를'), LONG(WHO_TAG('조회 중'), 90), LONG(T(f'{LOG} .tr-k-wait .tr-shimmer'), 60),
+            P(T(f'{LOG} .tr-k-wait .tr-shimmer'), '‘다음 행동을 정하는 중’이라고')],
+ # 화면을 먼저 올려 상자가 입력창에 가리지 않게 한다
+ 'pa0203': [LONG(TOOL('지식 그래프 구조 보기'), 60), SCROLL(WHO, '제 화면에서는', top=70),
+            H(TOOL('지식 그래프 구조 보기'), 'underline', '‘지식 그래프 구조 보기’부터'),
+            LONG(TOOL('지식 그래프 조회'), 60), SCROLL(TOOL('지식 그래프 조회'), '조금 내려가면', top=360), H(TOOL('지식 그래프 조회'), 'underline', '‘지식 그래프 조회’가'),
+            LONG(TOOL('센서 기록 조회'), 60), SCROLL(TOOL('센서 기록 조회'), '그 아래 ‘센서 기록 조회’는', top=420), H(TOOL('센서 기록 조회'), 'underline')],
+ # 판단 줄의 글은 답마다 달라 줄 머리만 짚는다
+ 'pa0204': [H(T(f'{LOG} .tr-k-note .tr-line > b', nth=0), 'underline', '‘AI 에이전트 판단’이라고 적힌'), LONG(WHO_TAG('답변 완료'), 240)],
  'pa0205': [P(WHO_TAG('답변 완료'), '‘답변 완료’라고 떴네요'), SCROLL(ANS_LI('쿨러 핀 오염'), '원인 후보가 세 가지', top=150),
-            H(ANS_LI('쿨러 핀 오염'), 'box', '첫 번째인 ‘쿨러 핀 오염’부터'),
-            H(T(f'{ANS} p', contains='경보 조건에 해당하지', nth=0), 'band', '아래에 있는 문단도 보세요')],
- # 3절 답이 무엇에 기댔나 — 근거(ask.js resultHtml) · 처리 과정(답이 끝난 뒤라 상자가 다시 그려지지 않는다)
- 'pa0301': [SCROLL(EVID_SUM, '답이 끝나는 데까지 내려가', top=330), P(EVID_SUM, '그 아래에 ‘근거’하고'), P(PROC_SUM, '‘처리 과정’이 있어요'),
+            H(ANS_LI('쿨러 핀 오염'), 'box', '첫 번째인 쿨러 핀 오염만'),
+            H(T(f'{ANS} p, {ANS} li', re='[^.:]*경보 조건[^.]*(않|아니)[^.]*'), 'band', '아래에도 경보가 뜰 상황이')      # 답마다 표현이 다르다(「경보 조건에 해당하지 않습니다」 · 「경보 조건 전체가 성립하지 않습니다」 · 「경보 조건이 아니며」) — 맨 뒤 하나
+           ],
+ # 3절 정말 찾아보고 답했는지 — 근거(ask.js resultHtml) · 처리 과정(답이 끝난 뒤라 상자가 다시 그려지지 않는다)
+ 'pa0301': [SCROLL(EVID_SUM, '답 맨 아래까지 내려가면', top=330), P(EVID_SUM, '‘근거’와'), P(PROC_SUM, '‘처리 과정’이 있어요'),
             C(EVID_SUM, '‘근거’부터 펼쳐')],
  # 근거는 에이전트가 답에 적는 것이라 무엇을 어떤 차례로 들지가 실행마다 다르다(12-19 리허설: 구조 보기가 근거에 없었다) — 어느 답에도 있는 대상만 짚는다
  'pa0302': [P(EVHEAD0(), '맨 위에 있는 근거를'),
             H(EVHEAD0(phrase='실행 기록에서 확인됨'), 'underline', '‘실행 기록에서 확인됨’이라고'),
-            SCROLL(CY_HEAD, '‘지식 그래프 조회’ 근거를', top=150), P(CY_HEAD),
-            C(CY_SUM('쿼리'), '‘쿼리’를 눌러서'), H(T(f'{CYLI} pre[data-lang="cypher"]', nth=0), 'box', '온톨로지에 정해 둔 이름을'),
-            P(CY_SUM('실제 조회 결과'), '‘실제 조회 결과’를 펼치면'),
-            SCROLL(EVSUM('팬 구동 불량'), '조금 더 내려가서', top=200), H(EVSUM('팬 구동 불량'), 'band', '쿨러 핀 오염, 주변 온도')],
+            SCROLL(IN3('p:first-child', nth=0), '조금 내려가서', top=150), P(IN3('p:first-child', nth=0), '‘지식 그래프 조회’를'),
+            H(IN3('p.muted', contains='팬 구동 불량', nth=0), 'band', '‘에이전트 요약’에'),
+            C(IN3('details.raw > summary', contains='실제 조회 결과', phrase='실제 조회 결과', anchor='after'), '‘실제 조회 결과’를 펼쳐서'), H(IN3('details.raw[open] pre', nth=0), 'box', '지식 그래프가 돌려준 결과에도')],
  # 이 줄은 답에 조회 결과에 없는 숫자가 있을 때만 뜬다 — 말을 따로 사 두고, 안 뜬 날은 이 큐를 빼고 찍는다(대본 ※)
  'pa0306': [SCROLL(EVSUM('조회 결과에서 찾지 못한'), '어떤 근거 아래에는', top=200),
-            H(EVSUM('조회 결과에서 찾지 못한'), 'underline', '‘조회 결과에서 찾지 못한 수치’라는')],
- 'pa0304': [C(EVID_SUM, '‘근거’를 다시 눌러서'), C(PROC_SUM, '‘처리 과정’을 펼쳐'), SCROLL(PROC_SUM, '아까 답을 기다리는 동안', top=90),
-            H(T(f'{PROC} .lv-log .tr-k-tool .tr-line', contains='지식 그래프 구조 보기', nth=0), 'band', '여기 ‘지식 그래프 구조 보기’ 줄을'),
-            SCROLL(T(f'{PROC} .lv-log .tr-k-done'), '이 상자 안에서 맨 아래까지', top=420),
-            H(T(f'{PROC} .lv-log .tr-k-done .tr-line > b', exact='단계 완료'), 'underline', '여기 ‘단계 완료’로')],
+            H(EVSUM('조회 결과에서 찾지 못한'), 'underline', '‘조회 결과에서 찾지 못한 수치·ID’라는')],
+ 'pa0307': [C(IN3('details.raw > summary', contains='쿼리', phrase='쿼리', anchor='after'), '‘쿼리’도 펼쳐'), H(IN3('pre[data-lang="cypher"]'), 'box', '온톨로지에 정해 둔 이름을')],
+ 'pa0304': [C(EVID_SUM, '‘근거’를 접고'), C(PROC_SUM, '‘처리 과정’을 펼쳐'), SCROLL(PROC_SUM, '이게 실행 기록이에요', top=90),
+            H(T(f'{PROC} .lv-log .tr-k-tool .tr-line', contains='지식 그래프 구조 보기', nth=0), 'band', '맨 처음에 스키마부터')],
  # 상자를 맨 위로(top 400 — 맨 윗줄이라 굴림 끝에서 멈춘다) 올린 뒤 지시 원문을 편다. 글은 ask_agent_v1.json의 instruction 앞부분
- 'pa0305': [SCROLL(T(INSTR), '맨 위로 다시 올라가서', top=400),
+ 'pa0305': [SCROLL(T(INSTR), '‘처리 과정’ 맨 위로', top=400),
             C(T(f'{INSTR} details.raw > summary', contains='에이전트에게 준 지시', phrase='에이전트에게 준 지시', anchor='after'), '‘에이전트에게 준 지시’를 펼쳐'),
-            H(INSTR_TEXT(phrase='노드 이름을 추측하지 말고 메타데이터를 먼저 읽으세요'), 'underline', '여기 앞부분에')],
- # 4절 질문 2(지식에 없는 것) — 보내고 답이 끝날 때까지 이 구간에 든다
- 'pa0401': [H(INSTR_TEXT(phrase='도구로 실제 조회한 결과에서만'), 'underline', '그 위에 있는 문장도'),
-            C(T('#askText'), '아래 입력창에 이렇게'), TYPE(ASKED, '‘1호기 쿨러 팬 모터를'), C(T('#askSend'), '질문을 보내 주세요')],
- 'pa0402': [LONG(T(LOG), 60), SCROLL(WHO, '답이 올 때까지', top=70),
-            LONG(TOOL('지식 그래프 구조 보기'), 90), P(TOOL('지식 그래프 구조 보기'), '여기 ‘지식 그래프 구조 보기’가'),
-            LONG(TOOL('업무 자료 목록 보기'), 60), P(TOOL('업무 자료 목록 보기'), '‘업무 자료 목록 보기’도 보이죠'),
+            H(INSTR_TEXT(phrase='노드 이름을 추측하지 말고 메타데이터를 먼저 읽으세요'), 'underline', '노드 이름을 추측하지 말고')],
+ # 4절 답이 없는 질문 — 보내고 답이 끝날 때까지 이 구간에 든다
+ 'pa0401': [C(T('#askText'), '질문을 적는 칸에 이렇게'), TYPE(ASKED, '‘1호기 쿨러 팬 모터를'), C(T('#askSend'), '이 에이전트가 볼 수 있는')],
+ 'pa0402': [LONG(T(LOG), 60), SCROLL(WHO, '답을 기다리면서', top=70),
+            LONG(TOOL('지식 그래프 구조 보기'), 90), H(TOOL('지식 그래프 구조 보기'), 'underline', '‘지식 그래프 구조 보기’로'),
+            LONG(TOOL('업무 자료 목록 보기'), 60), H(TOOL('업무 자료 목록 보기'), 'underline', '‘업무 자료 목록 보기’도'),
             LONG(WHO_TAG('답변 완료'), 240)],
- 'pa0403': [P(T(f'{HIST_CUR} .row-title'), '왼쪽 ‘지난 질문’에서'), H(T(f'{HIST_CUR} .tag', exact='답할 수 없음'), 'box', '‘답할 수 없음’이라고 나왔죠'),
-            H(WHO_TAG('답변 완료'), 'box', '오른쪽에는 ‘답변 완료’라고', keep=True),
-            P(T(f'{TH} .ask-a .alert h2', exact='답할 수 없음'), '여기 답을 읽어 보시면'),
-            H(T(f'{TH} .ask-a .alert section'), 'box', '그 어디에도 모터를')],      # 이유 글은 답마다 세부가 달라(12-19 리허설) 글 전체를 짚는다
- 'pa0404': [P(T(f'{TH} .ask-a .alert'), '어디까지 알아봤고 뭐가 없어서')],
- # 5절 에이전트 · 스킬 — 인공지능 에이전트의 목표 · 도구 서버 · 작업 규칙
- 'pa0501': [C(TAB('agents'), '‘에이전트 · 스킬’을 눌러'), W(T(f'{AGL} > .row'), 15),
-            C(AGROW('인공지능 에이전트'), '‘인공지능 에이전트’를 골라'), W(T(f'{AGD} .pane-title h2', contains='인공지능 에이전트'), 15)],
- 'pa0502': [H(T(f'{AGD} .pane-title > p', contains='경보의 원인을 진단하고', nth=0), 'band', '오른쪽에 이름 바로 밑을'),
-            P(T(f'{AGD} .pane-grid .row .tag', exact='연결됨', nth=0), '‘연결됨’이라고 붙은'),
-            P(SRV('지식 그래프'), '지식 그래프 쪽 도구예요'), P(SRV('업무 자료 (생산 · 구매 · 정비)'), '그 아래 업무 자료 쪽'),
-            P(SRV('판단 서비스'), '마지막 판단 서비스 쪽'), P(T(f'{AGD} .pane-grid .panel-sec h3', contains='도구 서버'), '그 도구를 정해 두는 자리가')],
- # 작업 규칙 전문은 접힌 긴 글이라 [전체 보기] 단추로 편다(머리말 2 — 말은 「마우스를 놓고 내려가시면」)
- 'pa0503': [C(SET_SUM, '‘설정’을 펼쳐 주세요'), SCROLL(RULE_H4, '여기 ‘작업 규칙 전문’이', top=150), P(RULE_H4),
-            C(T(f'{AGD} .pane-fold [data-longtext-toggle]', nth=0), '동그란 단추를 누르면'),
-            P(T(f'{RULES} h2', exact='반드시'), '‘반드시’라고 적힌'),
-            H(RULE_LI('추측 대신 도구로 확인', phrase='추측 대신 도구로 확인하세요'), 'underline', '연결된 도구가 있으면 추측'),
-            SCROLL(RULE_LI('모르면 모른다고'), '조금 더 내려가 보세요', top=300),
-            H(RULE_LI('모르면 모른다고', phrase='모르면 모른다고 결과에 적으세요'), 'underline', '모르면 모른다고 결과에')],
- 'pa0504': [SCROLL(RULE_LI('설비 명령(PLC 쓰기)'), '펼친 글 맨 아래까지', top=300),
-            H(RULE_LI('설비 명령(PLC 쓰기)', phrase='설비 명령(PLC 쓰기), 업무 시스템 조치 실행, 사람 대신 승인'), 'band', '여기 ‘설비 명령’으로')],
- 'pa0505': [P(RULE_H4, '여기 있는 작업 규칙은')],      # 머리말 9
+ # 왼쪽 꼬리표는 「답변 완료」보다 몇 초 늦게 바뀐다
+ 'pa0403': [LONG(T(f'{HIST_CUR} .tag', exact='답할 수 없음'), 30), P(T(f'{HIST_CUR} .row-title'), '왼쪽 ‘지난 질문’에서'), H(T(f'{HIST_CUR} .tag', exact='답할 수 없음'), 'box', '‘답할 수 없음’이라고 나왔죠'),
+            H(T(f'{TH} .ask-a .alert section'), 'box', '오른쪽 답을 보면')],      # 이유 글은 답마다 세부가 달라(12-19 리허설) 글 전체를 짚는다
+ 'pa0404': [H(WHO_TAG('답변 완료'), 'box', '‘답변 완료’라고 돼'), P(T(f'{TH} .ask-a .alert'), '어디까지 찾아봤고 뭐가')],
+ # 5절 에이전트 · 스킬 — 인공지능 에이전트의 도구 서버 · 작업 규칙
+ 'pa0501': [C(TAB('agents'), '‘에이전트 · 스킬’을 누르고'), W(T(f'{AGL} > .row'), 15),
+            C(AGROW('인공지능 에이전트'), '‘인공지능 에이전트’를 눌러'), W(T(f'{AGD} .pane-title h2', contains='인공지능 에이전트'), 15)],
+ 'pa0502': [P(T(f'{AGD} .pane-grid .row .tag', exact='연결됨', nth=0), '‘연결됨’이라고 적힌'),
+            H(SRV('지식 그래프'), 'underline', '‘지식 그래프’에,'), H(SRV('업무 자료 (생산 · 구매 · 정비)'), 'underline', '‘업무 자료’에 들어'),
+            H(SRV('판단 서비스'), 'underline', '‘판단 서비스’에 있고요'), P(T(f'{AGD} .pane-grid .panel-sec h3', contains='도구 서버'), '이렇게 붙여 준 도구만')],
+ # 작업 규칙 전문은 접힌 긴 글이라 [전체 보기] 단추로 편다
+ 'pa0503': [C(SET_SUM, '‘설정’을 펼쳐 주세요'), SCROLL(RULE_H4, '아까 본 건 질문에', top=150), P(RULE_H4, '‘작업 규칙 전문’은'),
+            C(T(f'{AGD} .pane-fold [data-longtext-toggle]', nth=0), '가운데 동그란 단추를'),
+            SCROLL(RULE_LI('추측 대신 도구로 확인'), '끝까지 펼쳐 볼게요', top=300),
+            H(RULE_LI('추측 대신 도구로 확인', phrase='추측 대신 도구로 확인하세요'), 'underline', '추측하지 말고 도구로'),
+            H(RULE_LI('모르면 모른다고', phrase='모르면 모른다고 결과에 적으세요'), 'underline', '모르면 모른다고 적으라고', keep=True)],
+ 'pa0504': [SCROLL(RULE_LI('설비 명령(PLC 쓰기)'), '맨 아래까지 내려가면', top=300),
+            H(RULE_LI('설비 명령(PLC 쓰기)', phrase='설비 명령(PLC 쓰기), 업무 시스템 조치 실행, 사람 대신 승인'), 'band', '‘설비 명령’으로 시작하는')],
  # 6절 묶기 — 말만
  'pa0601': [],
  'pa0602': [],
 
- # ── 05. 1절 오늘 무엇을 왜 — 포털 홈(학생 첫 화면)
+ # ── 05. 1절 이번 시간에 할 일 — 포털 홈(학생 첫 화면)
  'pb0101': [W(HOME, 20)],
  'pb0102': [],
  'pb0103': [],
  # 2 · 3절(한 구간) 쿨러 열화 주입 → 경보 → 처리 건 → AI 판단이 끝나 승인 카드가 뜰 때까지
  'pb0201': [C(MENU('plant'), '‘유압 설비’를 펼치고'), C(TAB('scenario'), '‘결함 시뮬레이션’을 눌러'), W(T(U), 15),
             H(T(U), 'box', '맨 왼쪽이 1호기예요'), H(T(FACT), 'underline', '지금은 쿨러 성능이'),
-            C(T(f'{U} button[data-act="degrade"]'), '검은색 ‘쿨러 열화 주입’을')],
+            P(T(f'{U} button[data-act="degrade"]', anchor='center', dx=80), '검은색 ‘쿨러 열화 주입’을'), C(T(f'{U} button[data-act="degrade"]'), '이 원인을 찾아내는지도')],
  # 따라가기 줄은 1초마다 다시 그려진다(liveStream.js steps draw) — 강조는 다시 그려지지 않는 #labFollow에 구절로 잰다
- 'pb0202': [H(T(FACT), 'band', '숫자 두 개가'), SCROLL(T('#labFollowPanel'), '화면 아래쪽에', top=420), W(RISE_B, 15), P(RISE_B, '‘유온이 오르는 중’이라는'),
+ 'pb0202': [H(T(FACT), 'band', '쿨러 성능은 떨어지고'), W(T('#labFollowPanel'), 15), SCROLL(T('#labFollowPanel'), '그 아래 작은 글씨를', top=420), W(RISE_B, 15),
             W(T('#labFollow', contains='냉각 효율'), 15),      # 「유온이 오르는 중」보다 조금 늦게 붙는다(12-19 리허설 — 말 없이 돌면 그 틈에 멈췄다)
-            H(T('#labFollow', phrase='냉각 효율'), 'underline', '쿨러 성능 옆에 냉각 효율이'),
-            H(T(STATE), 'box', '위쪽에 1호기 이름 옆을'), LONG(T(STATE, exact='경보 발생'), 180)],
- 'pb0203': [H(T(STATE, exact='경보 발생'), 'box', '‘경보 발생’으로 바뀌었네요'), LONG(T(GO_CASE), 60), C(T(GO_CASE), '새로 생긴 ‘처리 건에서 보기’를'),
-            LONG(CASE_NAME, 30), P(CASE_NAME, '오른쪽에 ‘냉각 긴급 대응’이라는'),
-            LONG(T(CASE_TAG, exact='AI 판단 중'), 20), H(T(CASE_TAG, exact='AI 판단 중'), 'box', '제목 옆을 보시면')],
- 'pb0301': [P(T(f'{CASE} > header h3', exact='진행 상황'), '오른쪽 ‘진행 상황’을'), P(STEP('센서 경보로 시작'), '맨 위에 ‘센서 경보로 시작’이라고'),
-            H(T(f'{CASE} .step-sub', contains='경보 규칙에 걸려', nth=0), 'band', '그 밑에 냉각 효율하고'),
-            P(STEP('원인 진단 · 냉각 조치 제안'), '그다음 줄은'),
-            H(T(f'{CASE} [data-cr-steps] > .step', contains='원인 진단 · 냉각 조치 제안', nth=0, phrase='냉각 긴급 대응 에이전트'), 'underline', '‘냉각 긴급 대응 에이전트’예요')],
- # 흘러나오는 줄은 AI 단계가 끝나면 사라진다 — 그 단계는 처리 건이 열리고 40~48초에 끝나고(12-19 두 판) 이 큐는 음성으로 약 50초 뒤라, 옆 판 「실행 기록」(늘 남음)에서 읽는다
- #   판단이 도는 동안에는 그 줄을 눌러도 옆 판이 열리지 않았다(12-19 리허설) — 판단이 끝난 표시(승인 카드)를 기다린 뒤 누른다
- 'pb0302': [LONG(T('#todoPanel .turn h3', contains='승인할까요?'), 180),
+            H(T('#labFollow', phrase='냉각 효율'), 'underline', '냉각 효율도 따로'),
+            H(T(STATE), 'box', '1호기 이름 옆에 있는'), LONG(T(STATE, exact='경보 발생'), 180)],
+ 'pb0203': [H(T(STATE, exact='경보 발생'), 'box', '‘경보 발생’으로 바뀌었네요'), LONG(T(GO_CASE), 60), C(T(GO_CASE), '‘처리 건에서 보기’가'),
+            LONG(CASE_NAME, 30), P(CASE_NAME, '‘냉각 긴급 대응’이라는'),
+            LONG(T(CASE_TAG, exact='AI 판단 중'), 20), H(T(CASE_TAG, exact='AI 판단 중'), 'box', '제목 옆을 보세요')],
+ 'pb0301': [P(T(f'{CASE} > header h3', exact='진행 상황'), '오른쪽 ‘진행 상황’을'), P(STEP('센서 경보로 시작'), '‘센서 경보로 시작’ 아래에'),
+            H(T(f'{CASE} .step-sub', contains='경보 규칙에 걸려', nth=0), 'band', '냉각 효율과 유온이'),
+            P(STEP('원인 진단 · 냉각 조치 제안'), '‘원인 진단 · 냉각 조치 제안’은'),
+            H(T(f'{CASE} [data-cr-steps] > .step', contains='원인 진단 · 냉각 조치 제안', nth=0, phrase='냉각 긴급 대응 에이전트'), 'underline', '‘냉각 긴급 대응 에이전트’가'),
+            LONG(T('#todoPanel .turn h3', contains='승인할까요?'), 180)],      # 이 큐 끝에서 카드를 기다린다 — 다음 말(「카드가 떴네요」)이 카드보다 앞서지 않게
+ # 흘러나오는 줄은 AI 단계가 끝나면 사라진다 — 옆 판 「실행 기록」(늘 남음)에서 읽는다. 판단이 도는 동안에는 그 줄을 눌러도 옆 판에 「판단」 탭이 없었다(12-19 리허설)
+ 'pb0302': [P(T('#todoPanel .turn h3', contains='승인할까요?'), '카드가 떴네요'),
             C(T(f'{CASE} .step-row', contains='원인 진단 · 냉각 조치 제안', nth=0, phrase='원인 진단 · 냉각 조치 제안', anchor='after'), '‘원인 진단 · 냉각 조치 제안’ 줄을'),
-            W(T(f'{CR} [data-cr-tab="judge"]'), 15), P(T(f'{CR} [data-cr-tab="judge"]'), '위쪽에 ‘판단’하고'), P(T(f'{CR} [data-cr-tab="log"]'), '‘실행 기록’이 나란히'),
-            C(T(f'{CR} [data-cr-tab="log"]'), '‘실행 기록’을 눌러'),
-            LONG(LOGLINE('원인 진단을 마쳤습니다'), 60), H(LOGLINE('원인 진단을 마쳤습니다'), 'band', '먼저 ‘원인 진단을 마쳤습니다’'),
-            LONG(LOGLINE('대안 평가'), 60), H(LOGLINE('대안 평가'), 'band', '‘대안 평가’로 시작하는'),
-            LONG(LOGLINE('판단 제출을 마쳤습니다'), 90), H(LOGLINE('판단 제출을 마쳤습니다'), 'band', '‘판단 제출을 마쳤습니다’ 줄이')],
- # 승인 카드를 기다리는 자리는 이 큐 끝이다 — pb0304의 말(「카드가 하나 생겼네요」)이 카드보다 앞서지 않게
- 'pb0303': [LONG(T('#todoPanel .turn h3', contains='승인할까요?'), 180)],
- 'pb0304': [C(T(f'{CR} [data-cr-sheet-close]'), '오른쪽 창은 닫을게요'), SCROLL(T(TURN), top=90), P(T(TURN), '‘내가 할 일’이라고 적힌'), H(T('#todoPanel .turn h3'), 'underline', '‘팬 최대 운전을 승인할까요?’'),
-            P(T('#tdGo', anchor='center', dy=30), '여기 있는 단추는')],      # 승인 단추 바로 밑 빈자리 — 단추에 올리면 누르기 직전처럼 보인다
- # 4절 판단 기록 — 옆 판 「판단」 → 「데이터 · 지식」의 가져온 데이터
+            W(T(f'{CR} [data-cr-tab="log"]'), 15), C(T(f'{CR} [data-cr-tab="log"]'), '‘실행 기록’을 눌러'),
+            LONG(LOGLINE('원인 진단을 마쳤습니다'), 60), H(LOGLINE('원인 진단을 마쳤습니다'), 'band', '‘원인 진단’은 우리가'),
+            LONG(LOGLINE('대안 평가'), 60), H(LOGLINE('대안 평가'), 'band', '‘대안 평가’는 우리가')],
+ # 두 조회 줄은 LLM이 그때그때 부른 것이라 없는 날이 있다(대본 — 여러분 화면에는 없을 수도) — 없으면 이 큐에서 멈추니 말을 그날 기록에 맞춘다
+ 'pb0305': [H(LOGLINE('생산 주문 조회를 마쳤습니다'), 'band', '‘생산 주문 조회’와'), H(LOGLINE('정비 시간 계획 조회를 마쳤습니다'), 'band', '‘정비 시간 계획 조회’가', keep=True),
+            H(LOGLINE('판단 제출을 마쳤습니다'), 'band', '그다음 ‘판단 제출’에서')],
+ 'pb0303': [H(LOGLINE('원인 진단을 마쳤습니다'), 'box', '‘원인 진단’과 ‘대안 평가’'), H(LOGLINE('대안 평가'), 'box', '‘판단 서비스’라고 작게', keep=True)],
+ 'pb0304': [C(T(f'{CR} [data-cr-sheet-close]'), '오른쪽 창을 닫고'), SCROLL(T(TURN), top=90), P(T(TURN), '‘내가 할 일’ 카드를'), H(T('#todoPanel .turn h3'), 'underline', '‘팬 최대 운전을 승인할까요?’'),
+            P(T('#todoPanel button', contains='다른 안 고르기', nth=0, anchor='center', dy=30), '‘다른 안 고르기’에서'),
+            P(T('#tdGo', anchor='center', dy=30), '아직 승인은 누르지')],      # 단추 바로 밑 빈자리 — 단추에 올리면 누르기 직전처럼 보인다
+ # 4절 값을 어디서 읽어 왔나 — 옆 판 「판단」 → 「데이터 · 지식」의 가져온 데이터
  'pb0401': [C(T(f'{CASE} .step-row', contains='원인 진단 · 냉각 조치 제안', nth=0, phrase='원인 진단 · 냉각 조치 제안', anchor='after'), '‘원인 진단 · 냉각 조치 제안’ 줄을'),
-            W(T(f'{CR} [data-cr-tab="judge"]'), 15), P(T(f'{CR} [data-cr-tab="judge"]'), '이번에는 ‘판단’을'),
-            H(T(f'{CR} .cr-judge .result-main'), 'band', '결론을 보시면'),
+            W(T(f'{CR} [data-cr-tab="judge"]'), 15), P(T(f'{CR} [data-cr-tab="judge"]'), '이번에는 ‘판단’이'),
+            H(T(f'{CR} .cr-judge .result-main'), 'band', '원인을 쿨러 핀 오염으로'),
             C(T(f'{CR} [data-cr-tab="data"]'), '‘데이터 · 지식’을 눌러'), W(T(f'{CR} h4.cr-h', contains='가져온 데이터'), 15)],
- 'pb0402': [P(T(f'{CR} h4.cr-h', contains='가져온 데이터'), '‘가져온 데이터’라는 표가'),
-            H(PROVC(1, 'PLC 운전 모드'), 'band', '먼저 ‘PLC 운전 모드’예요'), H(PROVC(3, '설비 제어'), 'underline', '‘어느 시스템’ 칸에는', keep=1),
-            H(PROVC(4, 'PLC 운전 상태 최신값', phrase='PLC 운전 상태 최신값'), 'underline', '‘어떻게’ 칸에는', keep=1),
-            H(PROVC(1, '긴급 오더 남은 시간'), 'band', '여기 ‘긴급 오더 남은 시간’이'), H(PROVC(3, '생산 관리'), 'underline', '이건 ‘생산 관리’', keep=1),
-            H(PROVC(1, '납기 지연 시 시간당 보상'), 'band', '그 아래 ‘납기 지연 시 시간당 보상’'), H(PROVC(3, '구매 · 재고 관리'), 'underline', '‘구매 · 재고 관리’에서', keep=1)],
+ 'pb0402': [P(T(f'{CR} h4.cr-h', contains='가져온 데이터'), '맨 위에 ‘가져온 데이터’가'),
+            H(PROVC(1, '긴급 오더 남은 시간'), 'band', '‘긴급 오더 남은 시간’은'), H(PROVC(3, '생산 관리'), 'underline', '‘생산 관리’에서', keep=1),
+            H(PROVC(1, 'PLC 운전 모드'), 'band', '‘PLC 운전 모드’는'), H(PROVC(3, '설비 제어'), 'underline', '‘설비 제어’에서', keep=1),
+            P(T(f'{CR} table.cr-table tbody tr', contains='PLC 운전 모드', nth=0, phrase='원격 자동'), '값이 ‘원격 자동’이죠')],
  # 5절 원인 후보와 증거 — 냉각 효율 줄을 왼쪽부터(띠는 남기고 칸마다 밑줄을 바꾼다)
- 'pb0501': [SCROLL(EVH, '조금 내려가시면', top=140), P(EVH, '‘원인 후보와 증거’라는 표가'),
-            W(T(f'{EV} tbody tr:first-child', contains='최근 30초 냉각 효율 평균 저하'), 5), W(T(f'{EV} tbody tr:nth-child(2)', contains='팬 진동'), 5),
-            H(BOTH(f'{EV} tbody tr:first-child', f'{EV} tbody tr:nth-child(2)'), 'box', '증거가 두 줄 있죠'),
-            H(T(f'{EV} tbody tr:first-child'), 'band', '냉각 효율이 적힌 줄을'),
-            H(EVC(1, 4), 'underline', '먼저 ‘증거’ 칸을', keep=1), H(EVC(1, 3), 'underline', '바로 옆 ‘잰 값’ 칸에', keep=1),
-            H({**EVH, 'phrase': '센서 기록에서 잰 값'}, 'underline', '표 제목에도', keep=1), H(EVC(1, 2), 'underline', '그다음 ‘기준’ 칸에는', keep=1),
-            P(T(f'{EV} tbody tr:first-child td:last-child'), '맨 오른쪽 ‘판정’ 칸에')],
- 'pb0502': [H(OK(1), 'box', '여기 ‘맞음’이라고'), P(EVC(2, 4), '바로 밑에 팬 진동도'), H(OK(2), 'box', '여기도 ‘맞음’이죠'),
-            H(OK(1), 'box', '두 가지가 다 맞았네요', keep=True),
-            H(T(f'{EV} thead th', exact='잰 값'), 'underline', '‘잰 값’하고'), H(T(f'{EV} thead th', exact='기준'), 'underline', '‘기준’ 두 칸에', keep=True)],
+ 'pb0501': [SCROLL(EVH, '조금 아래로 내려가면', top=140), P(EVH, '‘원인 후보와 증거’ 표에서'),
+            W(EVROW(CE), 5), W(EVROW(VS), 5),
+            H(EVC(CE, 4), 'band', '냉각 효율 줄을 왼쪽부터'),
+            H(EVC(CE, 3), 'underline', '‘잰 값’ 칸에 숫자가', keep=1), H(EVC(CE, 2), 'underline', '바로 옆 ‘기준’ 칸에는', keep=1),
+            H({**EVH, 'phrase': '센서 기록에서 잰 값'}, 'underline', '표 제목에도', keep=1)],
+ 'pb0502': [H(OK(CE), 'box', '‘맞음’이라고 돼'), P(EVC(VS, 4), '바로 아래 팬 진동도'), H(OK(VS), 'box', '‘맞음’이네요'),
+            H(OK(CE), 'box', '두 가지가 다 맞으니까', keep=True)],
  # 6절 질문 3 — 보내고 답이 끝날 때까지 기다린 뒤 pb0602가 읽는다
  'pb0601': [C(T(f'{CR} [data-cr-sheet-close]'), '오른쪽 창을 닫고'), C(MENU('agents'), '‘AI 에이전트’를 펼쳐서'), C(TAB('ask'), '‘질문하기’를 눌러'),
-            W(T('#askText'), 15), C(T('#askText'), '아래 입력창에 이렇게'), TYPE(ASKED, '‘1호기 냉각 효율의'), C(T('#askSend'), '언제 잰 거야'),
+            W(T('#askText'), 15), C(T('#askText'), '질문 칸에 이렇게'), TYPE(ASKED, '‘1호기 냉각 효율의'), C(T('#askSend'), '언제 잰 거야'),
             LONG(WHO_TAG('답변 완료'), 240)],
- 'pb0602': [P(WHO_TAG('답변 완료'), '답이 왔네요'), H(T(f'{ANS} > :first-child'), 'band', '첫 줄에'),
-            H(T(f'{TH} .ask-q > .muted'), 'underline', '위에 제가 보낸 질문 밑에', keep=True)],      # 답의 시각 표기 · 덧붙인 말은 답마다 다르다(12-19) — 첫 줄과 보낸 시각만 짚는다
- # 7절 에이전트가 어디까지 하나 — 승인 카드 다시 보기 · 냉각 긴급 대응 에이전트
- 'pb0701': [C(TAB('instances'), '‘처리 건’을 눌러서'), C(T('#instList .row', contains='냉각 긴급 대응', nth=0, phrase='냉각 긴급 대응', anchor='after'), '1호기의 ‘냉각 긴급 대응’으로'),
-            W(T('#todoPanel .turn h3', contains='승인할까요?'), 15), H(T('#todoPanel .turn h3'), 'underline', '‘팬 최대 운전을 승인할까요?’'),
-            H(T('#todoPanel .turn-head p', contains='승인하면 시스템이', nth=0), 'band', '그 밑에 한 줄 더'),
-            H(FACTCELL('예측'), 'box', '아래에 있는 예상 유온은'), H(FACTCELL('납기까지'), 'box', '그 옆에는 납기까지'), H(FACTCELL('지연 보상'), 'box', '지연 보상도 적혀', keep=True),
-            P(T('#todoPanel .turn-foot .who'), '실제로 팬을 최대로 돌릴지는')],
- 'pb0702': [C(MENU('agents'), '‘AI 에이전트’를 펼치고'), C(TAB('agents'), '‘에이전트 · 스킬’을 눌러'), W(T(f'{AGL} > .row'), 15),
-            C(AGROW('냉각 긴급 대응 에이전트'), '‘냉각 긴급 대응 에이전트’를 고르세요'), W(T(f'{AGD} .pane-title h2', contains='냉각 긴급 대응 에이전트'), 15),
-            H(T(f'{AGD} .pane-grid > .panel-sec:nth-child(2) .rows'), 'box', '연결된 곳은')],
+ 'pb0602': [P(WHO_TAG('답변 완료'), '답이 왔네요'), H(T(f'{ANS} > :first-child'), 'band', '첫 줄에 나온'),
+            H(T(f'{TH} .ask-q > .muted'), 'underline', '위에 제가 질문을 보낸', keep=True), P(EVID_SUM, '아래에 있는 ‘근거’를')],      # 답의 시각 표기 · 덧붙인 말은 답마다 다르다(12-19) — 첫 줄과 보낸 시각만 짚는다
+ # 7절 사람이 정할 일 — 승인 카드 다시 보기 · 냉각 긴급 대응 에이전트
+ 'pb0701': [C(TAB('instances'), '‘처리 건’을 눌러서'), C(T('#instList .row', contains='냉각 긴급 대응', nth=0, phrase='냉각 긴급 대응', anchor='after'), '‘냉각 긴급 대응’으로'),
+            W(T('#todoPanel .turn h3', contains='승인할까요?'), 15), P(T('#todoPanel .turn h3'), '카드를 보세요'), H(FACTCELL('예측'), 'box', '제 화면에선 유온이')],
+ 'pb0703': [H(T('#todoPanel .turn-head p', contains='승인하면 시스템이', nth=0), 'band', '승인을 누르면 되고')],
+ 'pb0702': [C(MENU('agents'), '‘AI 에이전트’ 아래에'), C(TAB('agents'), '‘에이전트 · 스킬’을 누르고'), W(T(f'{AGL} > .row'), 15),
+            C(AGROW('냉각 긴급 대응 에이전트'), '‘냉각 긴급 대응 에이전트’를 눌러'), W(T(f'{AGD} .pane-title h2', contains='냉각 긴급 대응 에이전트'), 15),
+            H(T(f'{AGD} .pane-grid > .panel-sec:nth-child(2) .rows'), 'box', '‘연결됨’이라고 적힌')],
  # 8절 되돌리고 묶기 — 쿨러 복구(누르면 열화로 열린 처리 건이 스스로 닫힌다)
  'pb0801': [C(MENU('plant'), '‘유압 설비’를 펼치고'), C(TAB('scenario'), '‘결함 시뮬레이션’으로 들어가세요'), W(T(U), 15),
-            P(T(RESTORE), '‘쿨러 복구’가 있죠'), C(T(RESTORE), '이걸 눌러 주세요'), W(T('#scenarioMsg', contains='쿨러 복구'), 15),
+            C(T(RESTORE), '‘쿨러 복구’를 눌러'), W(T('#scenarioMsg', contains='쿨러 복구'), 15),
             W(T(f'{U} .lab-note.fault', contains='복구'), 15),      # 복구를 누르고 몇 초 뒤 붙고 복구가 끝나면(약 50초) 사라진다 — 말 없이 돌면 붙기 전에 멈췄다(12-19 리허설)
-            H(T(f'{U} .lab-note.fault', contains='복구'), 'underline', '지금 1호기 카드에 복구가'),
-            H(T('#scenarioMsg', contains='처리 건에 기록했습니다'), 'underline', '아래에는 아까 경보가 나서')],
+            H(T('#scenarioMsg', contains='처리 건에 기록했습니다'), 'underline', '아까 열린 처리 건에')],
+ 'pb0802': [],
  'pb0803': [],
 }
 
 # 쉼: 그 큐의 말이 끝난 뒤 다음 큐까지(위 머리말). 한 문맥으로 이어지면 잇기, 결과가 막 뜬 뒤면 결과 뒤, 절이 바뀌면 구간
 AFTER = {
- 'pa0101': '큐', 'pa0102': '큐', 'pa0103': '큐', 'pa0104': '구간',
+ 'pa0101': '큐', 'pa0102': '큐', 'pa0103': '구간', 'pa0104': '큐',
  'pa0201': '큐', 'pa0202': '결과 뒤', 'pa0203': '큐', 'pa0204': '결과 뒤', 'pa0205': '구간',
- 'pa0301': '결과 뒤', 'pa0302': '큐', 'pa0306': '큐', 'pa0304': '큐', 'pa0305': '구간',
+ 'pa0301': '결과 뒤', 'pa0302': '큐', 'pa0306': '큐', 'pa0307': '큐', 'pa0304': '큐', 'pa0305': '구간',
  'pa0401': '큐', 'pa0402': '결과 뒤', 'pa0403': '큐', 'pa0404': '구간',
- 'pa0501': '결과 뒤', 'pa0502': '큐', 'pa0503': '큐', 'pa0504': '큐', 'pa0505': '구간',
+ 'pa0501': '결과 뒤', 'pa0502': '큐', 'pa0503': '큐', 'pa0504': '구간',
  'pa0601': '큐',
  'pb0101': '큐', 'pb0102': '큐', 'pb0103': '구간',
  'pb0201': '결과 뒤', 'pb0202': '결과 뒤', 'pb0203': '구간',
- 'pb0301': '큐', 'pb0302': '큐', 'pb0303': '결과 뒤', 'pb0304': '구간',
+ 'pb0301': '큐', 'pb0302': '큐', 'pb0305': '큐', 'pb0303': '큐', 'pb0304': '구간',
  'pb0401': '결과 뒤', 'pb0402': '구간',
  'pb0501': '잇기', 'pb0502': '구간',
  'pb0601': '결과 뒤', 'pb0602': '구간',
- 'pb0701': '큐', 'pb0702': '구간',
- 'pb0801': '구간',
+ 'pb0701': '큐', 'pb0703': '큐', 'pb0702': '구간',
+ 'pb0801': '구간', 'pb0802': '큐',
 }
 
 

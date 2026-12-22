@@ -11,7 +11,7 @@
 - Symptom(id, name) — 증상
 - Cause(id, name, prior) — 원인(prior는 사전 확률)
 - Evidence(id, name, tag, windowSeconds, expect, threshold, rule) — 원인을 확인하는 증거
-- Skill(id 예: SOP-FAN-11, name) — 조치 방법(SOP), Step(id, order, text) — 그 단계
+- Skill(id 예: SOP-FAN-11, name, manualSection, manualText) — 조치 방법(SOP)과 그 조치가 실린 매뉴얼 절 번호 · 절 첫머리 글, Step(id, order, text) — 그 단계
 
 관계:
 - (Asset)-[:HAS_COMPONENT]->(Component), (Component)-[:MONITORED_BY]->(Sensor), (Asset)-[:MONITORED_BY]->(Sensor), (Sensor)-[:OBSERVES]->(Quantity), (Component)-[:USES_PART]->(Part)

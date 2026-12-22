@@ -5,7 +5,7 @@
 // 조작: point · click · chip(칸 단추 체크 끄기, 대상은 칸 제목 글) · select(대상, 값) · type(글) · clear(입력칸 전체 고르기) · key(키) · scroll(대상 위끝을 창 위 top px 자리로, 대상에 bottom을 주면 대상 아래끝을 창 아래에서 bottom px 자리로)
 //   · wait(대상이 하나 이상 나타날 때까지) · settle(문서 높이 · 굴린 자리가 1.2초 그대로일 때까지, 셋째 값은 최대 초 — 처리 건이 끝나며 위에 결과 칸이 끼어드는 화면).
 // 대상: {css, contains, exact, nth, anchor, dx, dy} — 보이는 요소가 정확히 하나여야 한다(아니면 멈춘다). 가리키는 자리는 글을 가리지 않게 aim()이 고른다. after는 글 마지막 줄의 끝 바로 뒤다.
-//   phrase: 그 요소 안 구절 하나(한 번만 나와야 한다)를 기준으로 anchor를 잡는다 — after(구절 끝 바로 뒤) · below(구절 밑) · center.
+//   phrase: 그 요소 안 구절 하나(한 번만 나와야 한다)를 기준으로 anchor를 잡는다. within: {css, has, at, all} — css 칸 가운데 has 요소가 있고 at 글에 all이 모두 든 첫 칸 안에서만 찾는다. re: 정규식 — 답마다 표현이 다른 글에(맞는 글이 든 요소 가운데 맨 뒤 하나, 맞은 글이 phrase가 된다) — after(구절 끝 바로 뒤) · below(구절 밑) · center.
 //   pathAt: SVG 선(path) 위의 길이 비율 자리. cy: 지식 지도 캔버스(Cytoscape, window.hydEnt.kg.cy)의 항목 id — 이름표가 보이면 이름표 끝, 아니면 점 오른쪽.
 //     '@node' · '@edge'는 캔버스 가운데에 가장 가까운 항목 · 선이다. '출발 id>도착 id'는 그 두 항목을 잇는 선 하나다(화살표는 도착 쪽 끝을 짚는다). long: wait에서 6초 넘는 기다림을 실패로 치지 않는다(주입 뒤 경보 · 효과 확인처럼 일부러 기다리는 자리).
 //   hl: point 대상에 강조 모양('underline' | 'band' | 'box')을 주면 화살표가 닿은 때 그 대상(구절이 있으면 그 구절)의 화면 상자와 시각을 기록하고 encode.py가 그린다(../hl.mjs).
@@ -79,11 +79,21 @@ function locateInPage(t) {
   main = [{left: b.left + hb.x1, top: b.top + hb.y1, right: b.left + hb.x2, bottom: b.top + hb.y2}];
   window.__hlTarget = {box: [b.left + hb.x1, b.top + hb.y1, hb.w, hb.h]};      // 강조가 잴 상자(hl.mjs)
  } else {
-  let es = [...document.querySelectorAll(t.css)].filter(vis);
+  let root = document;
+  if (t.within) {   // 글로 고른 칸 안에서만 찾는다 — 목록의 몇째 칸인지는 답마다 달라 차례로 고르면 엉뚱한 칸을 누른다
+   const said = (w) => [...w.querySelectorAll(t.within.at)].map((q) => q.textContent).join(' ');
+   root = [...document.querySelectorAll(t.within.css)].filter(vis).find((w) => (!t.within.has || w.querySelector(t.within.has)) && t.within.all.every((q) => said(w).includes(q)));
+   if (!root) return {error: `글 「${t.within.all.join(' · ')}」이 모두 든 칸 없음: ${t.within.css}`};
+  }
+  let es = [...root.querySelectorAll(t.css)].filter(vis);
   if (t.contains) es = es.filter((el) => el.textContent.includes(t.contains));
   if (t.exact) es = es.filter((el) => norm(el) === t.exact);
+  if (t.re) {   // 답마다 표현이 다른 글: 정규식에 맞는 글이 든 것 가운데 맨 뒤 하나를 고르고, 맞은 글을 구절로 삼는다
+   const R = new RegExp(t.re), hit = (el) => { for (let w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n; (n = w.nextNode());) { const m = R.exec(n.data); if (m) return m[0]; } return null; };
+   es = es.filter((el) => hit(el)).slice(-1); if (es.length) t = {...t, phrase: hit(es[0])};
+  }
   if (t.nth !== undefined) es = es.slice(t.nth, t.nth + 1);
-  if (es.length !== 1 && !(t.any && es.length)) return {error: `대상 ${JSON.stringify({css: t.css, contains: t.contains, exact: t.exact})} — 보이는 요소 ${es.length}개`};
+  if (es.length !== 1 && !(t.any && es.length)) return {error: `대상 ${JSON.stringify({css: t.css, contains: t.contains, exact: t.exact})} — 보이는 요소 ${es.length}개${t.re ? ' (글 꼴 ' + t.re + ')' : ''}`};
   e = es[0]; b = e.getBoundingClientRect();
   window.__hlTarget = e;      // 강조가 잴 요소(hl.mjs)
   let r = b, rs = null;
@@ -154,7 +164,7 @@ function locateInPage(t) {
   sc.push({sel: 'html', top: Math.max(0, barB), bottom: innerHeight, left: 0, right: innerWidth, xv: false, yv: true});
  }
  const top = document.elementFromPoint(x, y);
- return {x, y, top: b.top, bt: b.bottom, bl: b.left, br: b.right, sc, hit: !!top && (top === e || e.contains(top)), h: innerHeight, w: innerWidth};
+ return {...(t.re ? {phrase: t.phrase} : {}), x, y, top: b.top, bt: b.bottom, bl: b.left, br: b.right, sc, hit: !!top && (top === e || e.contains(top)), h: innerHeight, w: innerWidth};
 }
 
 function coverInPage({x, y, css, contains, exact}) {
@@ -183,7 +193,7 @@ function layer(ctx, report) {
  const rep = (o) => { if (report) report.push({cue: ctx.cueId, ...o}); };
  const name = (t) => t.css + (t.contains ? ` ~${t.contains}` : '') + (t.exact ? ` =${t.exact}` : '');
  const p = ctx.p, q1 = (fn) => ctx.serial(fn), sleep = ctx.sleep;
- const find = (t) => q1(() => p.evaluate(locateInPage, t)).then((r) => { if (r.error) throw Error(r.error); return r; });
+ const find = (t) => q1(() => p.evaluate(locateInPage, t)).then((r) => { if (r.error) throw Error(r.error); if (r.phrase) t.phrase = r.phrase; return r; });
  let pos = ctx.virtualPointer;
  const G = {lastMoveEnd: 0};
  const run = (fn, arg) => q1(() => p.evaluate(fn, arg));
@@ -237,21 +247,25 @@ function layer(ctx, report) {
   }, {sel, g}));
  }
  async function inView(t) {
+  let 앞y = null; const 본 = [];   // 못 들였을 때 까닭을 볼 수 있게 — 볼 때마다 대상 y와 굴릴 영역의 위 · 아래
   for (let i = 0; i < 8; i++) {
-   const r = await find(t);
+   const r = await find(t); 본.push(Math.round(r.y) + '@' + r.sc.filter((s) => s.yv).map((s) => s.sel.slice(-24) + '[' + Math.round(s.top) + '~' + Math.round(s.bottom) + ']').join(''));
    const outY = (s) => s.yv && (r.y < s.top + 6 || r.y > s.bottom - 26), outX = (s) => s.xv && (r.bl < s.left - 2 || Math.min(r.br, r.x) > s.right - 26);   // 가로는 대상 상자로 잰다(왼쪽 여백을 가리키는 머리글은 가리킬 점이 지도 밖이다)
    // 창 가장자리 여백(위 60 · 아래 26)은 굴러가는 영역 안의 대상에만 건다. 어떤 스크롤 영역에도 들지 않는 고정 막대(위 막대 · 메뉴 머리)의 대상은 창 안이면 보인다.
    const winOut = r.sc.length ? (r.y < 60 || r.y > r.h - 26 || r.x < 4 || r.x > r.w - 26) : (r.y < 0 || r.y > r.h || r.x < 0 || r.x > r.w);
    const s = r.sc.find((s) => outY(s) || outX(s)) || (winOut ? (r.sc.find((s) => s.yv && s.sel === '#content') || r.sc.find((s) => s.yv)) : null);
    // 굴릴 영역 없이 창 밖이면 막 나타나며 움직이는 대상일 수 있다(키트 알림은 0.3초 동안 창 아래에서 올라온다 — 리허설은 쉼 없이 바로 짚어 걸렸다, 2026-12-17 pj0804). 0.6초까지 다시 잰다
    if (!s) { if (winOut) { if (i < 4) { await sleep(150); continue; } throw Error('창 밖 대상인데 굴릴 영역 없음: ' + JSON.stringify(t)); } r.scrolled = i; return r; }
+   // 더 굴릴 수 없는 끝에 닿았는데 여백만 모자라면(실시간 상자의 맨 끝 줄 — 5회차 pa0203이 4px 모자라 멈췄다, 2026-12-22) 보이는 대상이니 받는다
+   if (i && r.y === 앞y && !winOut && !outX(s) && r.y >= s.top + 6 && r.y <= s.bottom - 6) { r.scrolled = i; return r; }
+   앞y = r.y;
    if (t.inview) throw Error('대상이 화면 밖이라 누르지 않음(inview): ' + JSON.stringify(t));
    const lo = Math.max(s.top, 60), hi = Math.min(s.bottom, r.h - 26);
    const dy = (outY(s) || winOut) ? Math.round(r.y - (lo + (hi - lo) * (t.place ?? 0.4))) : 0;
    const dx = outX(s) ? Math.round(r.bl - (s.left + (s.right - s.left) * 0.3)) : 0;
    await over({...s, top: lo, bottom: hi}); await glide(s.sel, dx, dy);
   }
-  throw Error('화면 안으로 들이지 못함: ' + JSON.stringify(t));
+  throw Error('화면 안으로 들이지 못함: ' + JSON.stringify(t) + ' — 본 자리 ' + 본.join(' → '));
  }
  async function settled(t) {
   let r = await inView(t); const sc = r.scrolled;
@@ -265,9 +279,12 @@ function layer(ctx, report) {
   if (t.hl && !ctx.hl) throw Error('강조(hl)는 take.mjs로 찍을 때만 기록한다: ' + JSON.stringify(t));
   // 강조: 화살표가 출발하기 전에 대상 상자를 재고(바로 앞의 find가 대상을 잡아 둔다), 닿은 뒤 같은 상자인지 다시 재어 그때를 시작으로 남긴다
   const arrive = async (r, at) => {
-   const o = t.hl ? {shape: t.hl, phrase: t.phrase, keep: t.keep ?? false} : null, before = o ? (await find(at), await ctx.hl.read(run, o)) : null;
+   const o = t.hl ? {shape: t.hl, phrase: t.phrase, keep: t.keep ?? false} : null;
+   // 찾은 뒤 재기 전에 화면이 그 칸을 새로 그리면(처리 건 카드는 유온을 주기로 갱신한다 — 5회차 pb0701) 잡아 둔 요소가 사라진다 — 다시 찾아 잰다
+   const 재기 = async (f) => { for (let k = 0; ; k++) { await find(at); try { return await f(); } catch (e) { if (k >= 4 || !/화면에서 사라짐/.test(e.message)) throw e; await sleep(200); } } };
+   const before = o ? await 재기(() => ctx.hl.read(run, o)) : null;
    await move(r.x, r.y, !!o);
-   if (o) { await find(at); await ctx.hl.mark(run, sleep, o, before); }
+   if (o) await 재기(() => ctx.hl.mark(run, sleep, o, before));
   };
   if (t.cy) { const r = await settled(a); await arrive(r, a); rep({op: 'point', target: 'cy:' + t.cy, scrolled: r.scrolled || 0, hl: t.hl}); return; }      // 캔버스 글자는 DOM 글자가 아니라 덮음 검사를 하지 않는다
   const coverAt = (r) => q1(() => p.evaluate(coverInPage, {x: r.x, y: r.y, css: t.css, contains: t.contains, exact: t.exact}));

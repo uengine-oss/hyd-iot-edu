@@ -27,7 +27,7 @@
 //   「### 그림 <이름>」 아래 「- 정의: <모듈>#<경로>」 — 펜 그림 정의 {id, board, items}(꼴은 draw.mjs). 정의는 모듈 한 곳에 두고 단계표 · 넘김그림.mjs · 그림검사.mjs가 같은 이름으로 부른다.
 //   「### 구간 <접두>-<두 자리>[글자]」 — 큐 파일의 segment(<구간>.mjs)와 같은 이름. 그 아래 머리 줄 「- 페이지: 0 | 1」(기본 0 웹 VS Code · 1 결과 화면) ·
 //     「- 결과 화면: 「제목 앞머리」」(결과 화면을 처음 여는 페이지 1 구간 — 녹화 전에 연다) · 「- 그림 화면: <1920×1080 그림의 절대 경로>」(웹 VS Code 밖의 화면 위에
-//     펜 그림 · 글상자를 그리는 페이지 1 구간 — 녹화 전에 둘째 페이지에 그 그림을 가득 띄운다, lab-common imageView. 16:9가 아니면 멈춘다) · 「- Browser 화면: 열기」(Neo4j Browser를
+//     펜 그림 · 글상자를 그리는 페이지 1 구간 — 녹화 전에 둘째 페이지에 그 그림을 가득 띄운다, lab-common imageView. 16:9가 아니면 멈춘다) · 「- 결과 화면: 옛 「제목 앞머리」」(Browser로 바꿔 쓰던 둘째 페이지에 결과 화면을 다시 띄우는 구간 — Browser로 바꾸기 앞의 옛 결과를 띄워, 그 구간의 F5가 새 결과를 읽는다) · 「- Browser 화면: 이어서」(결과 화면을 보고 Browser로 돌아온 구간 — 연결 · 지난 결과 카드가 남은 채 연다) · 「- Browser 화면: 열기」(Neo4j Browser를
 //     처음 여는 페이지 1 구간 — 녹화 전에 둘째 페이지를 그 랩 폴더 연결 파일의 Browser 주소로 새로 열어 연결 창에서 시작한다. 결과 화면 · 그림 화면과 함께 쓰지 않는다) · 「- 시작: 탭 없음 | 탭 a, b · 터미널 닫힘 | 열림 · 탐색기 a, b · output 없음 | 있음」
 //     (녹화 전에 화면을 재고 다르면 멈춘다) · 「- 화살표: x, y」(앞 구간을 주지 않을 때 화살표 자리, CSS px) · 「- 다음: …」 ·
 //     「- 녹화 전 그림: <그림> <칸 …>[ · 고리 <칸>][ · 덧긋기 <획>]」 · 「- 녹화 전 글상자: <이름>」(앞 구간 끝에 떠 있던 것을 긋는 움직임 없이 다시 띄운다 — 조작 기록 밖) ·
@@ -39,8 +39,8 @@
 //   단계 · 대상(「」는 글을 그대로 감싼다 — 그 글 안에 「」가 있으면 『』로 적는다):
 //     짚기 <짚을 대상> + 모양 칸 · 짚기 지움 · 글상자 <이름> [앞 N줄] · 글상자 걷기 · 새 터미널 [더하기 단추](위쪽 메뉴로, 「더하기 단추」면 터미널 칸 오른쪽 위 +로 열고 프롬프트를 기다린 뒤 결과 뒤 쉼) · 폴더 펴기 | 폴더 접기 | 파일 열기 <랩 폴더 기준 경로>(깊이는 경로 마디 수) ·
 //     탐색기 복사 붙여 넣기 <경로>(행을 골라 Ctrl+C · Ctrl+V — 붙인 새 행의 이름을 기억한다) · 이름 바꾸기 「새 이름」(같은 구간에서 방금 붙인 행을 F2로 — 4회차 「.env.example을 복사해 붙여 넣고 이름을 .env로」) ·
-//     저장(Ctrl+S — 앞 탭이 저장될 때까지) · 줄 꺾기(Alt+Z — 앞 편집기의 칸보다 긴 줄을 꺾는다. 탭이 열린 동안만이라 다시 연 파일은 다시 꺾고, 이미 꺾였거나 꺾을 줄이 없으면 멈춘다. 꺾인 줄을 「편집기 줄」로 짚으면 이어진 화면 줄까지 한 줄) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) | 「줄의 첫 글」 <랩 폴더 기준 경로>(그 글로 시작하는 줄을 편집기 위쪽에 세운다 — 줄 꺾기 뒤 편집기보다 긴 줄을 지나갈 때, 줄 번호는 녹화 때 그 파일에서 찾는다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기.
-//     찾기를 나눠 말하는 장면은 그 앞에 찾기 칸 열기 · 찾기 칸에 넣기 「조각」(여러 줄)을 저마다의 구절에 둔다 — 편집기 찾기가 남은 글을 마저 넣고 칸을 닫는다) ·
+//     편집기 고치기 「그 줄에만 있는 글」 「옛 낱말」 「새 낱말」(학생이 손으로 고치는 값 하나 — 보이는 줄에서 옛 낱말을 두 번 눌러 고르고 새로 친다. 뒤에 저장을 둔다) · 저장(Ctrl+S — 앞 탭이 저장될 때까지) · 줄 꺾기(Alt+Z — 앞 편집기의 칸보다 긴 줄을 꺾는다. 탭이 열린 동안만이라 다시 연 파일은 다시 꺾고, 이미 꺾였거나 꺾을 줄이 없으면 멈춘다. 꺾인 줄을 「편집기 줄」로 짚으면 이어진 화면 줄까지 한 줄) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) | 「줄의 첫 글」 <랩 폴더 기준 경로>(그 글로 시작하는 줄을 편집기 위쪽에 세운다 — 줄 꺾기 뒤 편집기보다 긴 줄을 지나갈 때, 줄 번호는 녹화 때 그 파일에서 찾는다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기.
+//     찾기를 나눠 말하는 장면은 그 앞에 찾기 칸 열기 · 찾기 칸에 넣기 「조각」(여러 줄)을 저마다의 구절에 둔다 — 편집기 찾기가 남은 글을 마저 넣고 칸을 닫는다. 「0개」는 그 파일에 없는 것을 보이는 장면 — 「No results」를 확인하고 닫는다) ·
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(세 분까지 — 메모리가 모자라면 랩 DB를 새로 띄우는 데 60초를 넘는다. 그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
 //     대화 「칠 글」(랩의 python run.py chat이 띄운 빈 「나 >」 줄을 누르고 친다) · 대화 답 「칠 글」 | <답 표.json> <꼴>(에이전트가 물어 선 「답 >」 줄에 — 7회차 퀴즈. 문제가 녹화할 때마다 달라 편 폴더의 답 표에서 문제에 든 주제 낱말의 그 꼴 답을 고른다. 표의 답이 「(시간 초과)」면 치지 않고 문제 시계가 다 갈 때까지 기다린다 — 단계조작.mjs 문제답). 둘 다 다음 줄에 엔터를 둔다. 빈 줄로 대화를 끝낼 때는 엔터만 두고
 //     실행 기다림 「대화를 끝냈습니다」로 셸 프롬프트를 기다린다. 대화는 연 구간에서 끝낸다(열린 대화는 되살릴 수 없다 — 검사가 멈춘다) ·
@@ -60,10 +60,10 @@
 //     없으면 녹화 제어가 끝을 적고, 그림 · 글상자가 떠 있으면 멈춘다).
 //   기다리는 동안 하는 말: 부탁 줄 뒤 · 답 기다림 줄 앞의 큐는 답이 먼저 와도 끝까지 하는 말(늘)이고 조작을 붙일 수 있다(그 말이 끝나면 걷을 강조는 「(말 끝) 짚기 지움」).
 //     답이 늦을 때만 하는 말은 답 기다림 · 터미널 기다림의 대상에 적는다(녹화는 하지 않고 닻에 남긴다 — 조작을 붙일 수 없다).
-//   짚을 대상: 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」(오른쪽 칸 위의 보기 탭 — Chat · Codex) · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」 | 모두] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 ·
+//   짚을 대상: 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」(오른쪽 칸 위의 보기 탭 — Chat · Codex) · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」 | 모두] · 편집기 글 「든 글」[~「끝 글」](줄 첫 글이 아니어도 되고 꺾인 줄도 이어 본다, 안 보이면 굴려 들인다 — 녹화 답을 읽고 채운다) · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 ·
 //     글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름(aria-label)」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [「다른 칸 글」] [칸 N](문서 전체에서 한 줄 — 첫 칸이 같은 줄이 여럿이면 다른 칸 하나의 글로 가린다) · 결과 머리 [「CSS」] ·
 //     결과 칸 「제목에 든 글(h3 · 새꼴은 h2)」 | 결과 카드 「카드 제목(앞머리만 적어도 된다 — 3회차 새꼴은 .card의 h3 · summary b)」 + [행 「첫 칸 글」 [칸 N]](그 칸 · 카드 안의 표 줄, 칸 N은 0부터) +
-//     [「CSS」 [「든 글」]] · 결과 글 「든 글」(그 글을 품은 가장 작은 요소 — 문서 전체에서 하나) · 결과 요소 「CSS」 [「든 글」](문서 전체에서 하나 — 제목 없는 카드 안의 표 줄처럼
+//     [「CSS」 [「든 글」 [첫째]]](첫째 = 그 글이 든 것이 여럿이면 맨 앞 — LLM이 쓴 결론처럼 같은 말이 몇 번 나올지 모르는 자리) · 결과 글 「든 글」(그 글을 품은 가장 작은 요소 — 문서 전체에서 하나) · 결과 요소 「CSS」 [「든 글」](문서 전체에서 하나 — 제목 없는 카드 안의 표 줄처럼
 //     칸 · 카드로 좁힐 수 없고 글도 녹화 전에 모르는 대상을 자리로 짚는다. 3회차 기대 답 시험 표의 Codex가 더한 줄은 「tbody > tr:nth-child(8)」)(결과 화면 대상은 화면 밖이면 굴려 들인다) · Browser 입력칸 | 실행 단추 | 연결 단추 | 그림 ·
 //     Browser 결과 [「든 글」](맨 위 카드, 든 글을 주면 그 글을 품은 가장 작은 요소 — Browser 대상에는 조각 · 흐리게 · 굴리지 않고를 쓰지 않는다). 모양 칸은 「 · 」로 이은 낱말: 띠 | 밑줄 | 테두리 | 동그라미(하나) · 흐리게 ·
 //     이어서(앞 강조를 남긴다) · 화살표 없이 · 화살표 접기칸(탐색기 대상 — 경로 툴팁을 피해 접기 화살표 칸에) · 화살표 줄머리(편집기 줄 — 줄 번호 칸 옆에) · 조각 「줄 안의 글」 ·
@@ -96,7 +96,7 @@ import {fileURLToPath} from 'node:url';
 import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, termScrollTo, termScrollDown, afterResult, codexEl, composerText, zoneInPage,
  askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, imageView, exists, codexFocus, lastSent, noteSent,
  pre, fold, openFile, copyPaste, renameRow, closeTab, twistie, label, labelBox, tabName, lineNo, lines, wrappedAfter, wrappedRows, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, palette, 말시각읽기} from './segs/lab-common.mjs';
-import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 대화기다림, 답넘김, 시간초과확인, 문제답, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 찾기칸열기, 찾기칸넣기, 줄세우기, 실행끝기다림} from './단계조작.mjs';
+import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 대화기다림, 답넘김, 시간초과확인, 문제답, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 편집기글, 찾기칸열기, 찾기칸넣기, 편집기고치기, 옛결과두기, 옛결과화면, 줄세우기, 실행끝기다림} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
 import {Browser열기, Browser연결, Browser넣기, Browser되부르기, Browser고치기, Browser실행, Browser짚기, Browser페이지} from './브라우저조작.mjs';
 import {pathToFileURL} from 'node:url';
@@ -173,6 +173,7 @@ function 짚기대상(s) {
  if (b === '탭' && q.length === 1) return {where: '탭', text: q[0]};
  if (b === '칸 탭' && q.length === 1) return {where: '칸 탭', text: q[0]};
  if ((m = /^편집기 줄 「([^」]+)」(?:~「([^」]+)」| (모두))?$/.exec(s))) return {where: '편집기 줄', text: m[1], to: m[2] ?? null, all: !!m[3]};   // 모두 = 그 글로 시작하는 이어진 줄 모두(맞는 답 표의 질문 1 줄 셋)
+ if ((m = /^편집기 글 「([^」]+)」(?:~「([^」]+)」)?$/.exec(s))) return {where: '편집기 글', text: m[1], to: m[2] ?? null};   // 줄 안의 글(꺾인 줄도) — 보이지 않으면 굴려 들인다(단계조작 편집기글)
  if (b === '터미널' && q.length === 1) return {where: '터미널', text: q[0]};
  if (b === '글상자' && q.length === 1) return {where: '글상자', text: q[0]};
  if ((m = /^줄 번호 (\d+)$/.exec(s))) return {where: '줄 번호', n: Number(m[1])};
@@ -186,12 +187,12 @@ function 짚기대상(s) {
  if ((m = /^결과 머리(?: 「([^」]+)」)?$/.exec(s))) return {where: '결과', spec: {top: true, ...(m[1] != null ? {css: m[1]} : {})}};
  if ((m = /^결과 글 「([^」]+)」$/.exec(s))) return {where: '결과', spec: {leaf: m[1]}};
  if ((m = /^결과 요소 「([^」]+)」(?: 「([^」]+)」)?$/.exec(s))) return {where: '결과', spec: {css: m[1], ...(m[2] != null ? {has: m[2]} : {})}};
- if ((m = /^결과 (칸|카드) 「([^」]+)」(?: 행 「([^」]+)」(?: 칸 (\d+))?)?(?: 「([^」]+)」(?: 「([^」]+)」)?)?$/.exec(s)))
+ if ((m = /^결과 (칸|카드) 「([^」]+)」(?: 행 「([^」]+)」(?: 칸 (\d+))?)?(?: 「([^」]+)」(?: 「([^」]+)」( 첫째)?)?)?$/.exec(s)))
   return {where: '결과', spec: {...(m[1] === '칸' ? {sec: m[2]} : {card: m[2]}), ...(m[3] != null ? {row: m[3]} : {}), ...(m[4] != null ? {td: Number(m[4])} : {}),
-   ...(m[5] != null ? {css: m[5]} : {}), ...(m[6] != null ? {has: m[6]} : {})}};
+   ...(m[5] != null ? {css: m[5]} : {}), ...(m[6] != null ? {has: m[6]} : {}), ...(m[7] ? {nth: 0} : {})}};
  if (/^결과 (머리|칸|카드|글|요소)(?: |$)/.test(s)) throw '결과 머리 [「CSS」] · 결과 칸 | 카드 「제목」 [행 「첫 칸 글」 [칸 N]] [「CSS」 [「든 글」]] · 결과 글 「든 글」 · 결과 요소 「CSS」 [「든 글」]';
  if ((m = /^탐색기 (.+)$/.exec(s)) && !['칸', '머리'].includes(m[1])) return {where: '탐색기', ...pathArg(m[1])};
- throw '짚을 대상 꼴 — 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」 · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」 | 모두] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 · 글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] · 결과 칸 | 카드 「제목」 [행 「첫 칸 글」 [칸 N]] [「CSS」 [「든 글」]] · 결과 글 「든 글」 · 결과 요소 「CSS」 [「든 글」] · Browser 입력칸 | 실행 단추 | 연결 단추 | 그림 · Browser 결과 [「든 글」]';
+ throw '짚을 대상 꼴 — 탐색기 칸 · 편집기 칸 · Codex 칸 · Codex 입력칸 · 칸 탭 「이름」 · 탐색기 머리 · 탐색기 <경로> · 편집기 줄 「줄의 첫 글」[~「끝 줄의 첫 글」 | 모두] · 편집기 글 「든 글」[~「끝 글」] · 줄 번호 N · 탭 [「이름」] · 터미널 「든 글」 · 글상자 N | 「든 글」 · 그림 칸 <칸> · Codex 단추 「이름」 · Codex 답 「CSS」 「든 글」 [N번째 | 마지막] · 결과 행 「첫 칸 글」 [칸 N] · 결과 머리 [「CSS」] · 결과 칸 | 카드 「제목」 [행 「첫 칸 글」 [칸 N]] [「CSS」 [「든 글」]] · 결과 글 「든 글」 · 결과 요소 「CSS」 [「든 글」] · Browser 입력칸 | 실행 단추 | 연결 단추 | 그림 · Browser 결과 [「든 글」]';
 }
 // Codex 답 안의 요소: 「Codex 답 「CSS」 「든 글」 [N번째 | 마지막]」 → {css, has, nth(0부터 | 'last' | null)}
 function 답대상(s) {
@@ -210,7 +211,7 @@ function 모양읽기(s, tg) {
   else if (w === '화살표 없이') o.point = false;
   else if (w === '화살표 접기칸') { if (tg.where !== '탐색기') throw '화살표 접기칸은 탐색기 대상에만'; o.arrow = 'twistie'; }
   else if (w === '화살표 줄머리') { if (tg.where !== '편집기 줄' || tg.to) throw '화살표 줄머리는 편집기 줄 하나에만'; o.arrow = 'gutter'; }
-  else if ((m = /^조각 「([^」]+)」$/.exec(w))) o.phrase = m[1];
+  else if ((m = /^조각 「([^」]+)」$/.exec(w))) { if (tg.where === '편집기 글') throw '편집기 글은 그 글 자체가 조각이라 조각을 더 적지 않는다'; o.phrase = m[1]; }
   else if (w === '맨 위로') { if (tg.where !== '결과') throw '맨 위로는 결과 화면 대상에만(그 대상을 화면 위쪽에 두어 그 아래 대상과 함께 보이게 — 「이어서」로 함께 짚을 짝이 멀 때)'; o.top = true; }
   else if (w === '굴리지 않고') { if (!['Codex 답', '결과'].includes(tg.where)) throw '굴리지 않고는 Codex 답 · 결과 화면 대상에만'; o.scroll = false; }
   else if ((m = /^자리 (0(?:\.\d+)?|1)$/.exec(w))) { if (tg.where !== 'Codex 답') throw '자리는 Codex 답 대상에만'; o.frac = Number(m[1]); }
@@ -236,6 +237,7 @@ export const 단계 = {
  '이름 바꾸기': s => ({name: one(s, '새 이름(같은 구간에서 앞서 「탐색기 복사 붙여 넣기」로 붙인 행의 새 이름)')}),
  '저장': none,
  '줄 꺾기': none,
+ '편집기 고치기': s => { const q = quoted(s); if (q.length !== 3 || bare(s) || !q[0].includes(q[1])) throw '「그 줄에만 있는 글」 「그 글 안의 옛 낱말」 「새 낱말」(예 「"max_turns": 10」 「10」 「3」 — 옛 낱말을 두 번 눌러 골라 새로 친다)'; return {line: q[0], old: q[1], neu: q[2]}; },
  '탭 닫기': s => { if (!s) throw '탭 이름'; return {name: quoted(s)[0] ?? s}; },
  '줄로 가기': s => { const t = /^「([^」]+)」\s+(\S+)$/.exec(s); if (t) return {text: t[1], path: t[2]}; const m = /^(\d+)(?:~(\d+))?$/.exec(s); if (!m) throw '「N」 또는 「N~M」(파일의 줄 번호), 또는 「줄의 첫 글」 <랩 폴더 기준 경로>'; return {n: Number(m[1]), m: Number(m[2] ?? m[1])}; },
  '편집기 찾기': s => { const m = /^(「[^」]*」) (\d+)개$/.exec(s); return {text: one(m ? m[1] : s, '찾을 값(그 파일에서 한 줄만 걸리는 글 — Codex가 짚은 설비 코드 · 태그 같은 값, 여럿이 걸리면 뒤에 N개)'), n: m ? Number(m[2]) : 1}; },
@@ -486,8 +488,8 @@ export function 계획(t, name) {
  if (![0, 1].includes(page)) bad(s.meta['페이지'].no, '페이지는 0(웹 VS Code) · 1(결과 화면)');
  let ptr = null;
  if (s.meta['화살표']) { ptr = s.meta['화살표'].v.split(/[,\s]+/).filter(Boolean).map(Number); if (ptr.length !== 2 || ptr.some(x => !Number.isFinite(x))) bad(s.meta['화살표'].no, '화살표는 「x, y」(CSS px)'); }
- let first = null;
- if (s.meta['결과 화면']) try { first = one(s.meta['결과 화면'].v, '결과 화면 제목의 앞머리'); } catch (e) { bad(s.meta['결과 화면'].no, e); }
+ let first = null, old = false;
+ if (s.meta['결과 화면']) try { old = s.meta['결과 화면'].v.startsWith('옛 '); first = one(s.meta['결과 화면'].v.replace(/^옛 /, ''), '결과 화면 제목의 앞머리'); } catch (e) { bad(s.meta['결과 화면'].no, e); }
  let image = null;
  if (s.meta['그림 화면']) {
   const m = s.meta['그림 화면']; image = m.v.replace(/\\/g, '/');
@@ -497,10 +499,11 @@ export function 계획(t, name) {
   else if (!fs.existsSync(image)) bad(m.no, '그림 화면 파일이 없음 — ' + image);
  }
  // Neo4j Browser(그래프 랩): 「- Browser 화면: 열기」 = 녹화 전에 둘째 페이지를 랩 DB의 Browser 주소(연결 창)로 새로 연다. Browser 단계 · 대상은 둘째 페이지 구간에만 쓴다
- let browser = false;
+ let browser = false, again = false;
  if (s.meta['Browser 화면']) {
   const m = s.meta['Browser 화면']; browser = true;
-  if (m.v !== '열기') bad(m.no, 'Browser 화면은 「열기」(연결 창을 새로 연다)만');
+  again = m.v === '이어서';
+  if (!['열기', '이어서'].includes(m.v)) bad(m.no, 'Browser 화면은 「열기」(연결 창을 새로 연다) · 「이어서」(결과 화면을 보고 돌아온 자리 — 연결 · 지난 결과 카드가 남은 채로 다시 연다)');
   if (page !== 1) bad(m.no, 'Browser는 둘째 페이지에 띄운다 — 구간 머리 「- 페이지: 1」');
   if (first || image) bad(m.no, '한 구간에 Browser 화면과 결과 화면 · 그림 화면을 함께 적음 — 하나만');
  }
@@ -532,7 +535,7 @@ export function 계획(t, name) {
  stop();
  const 자리 = new Map();
  for (const g of groups.filter(g => g.kind === 'say')) for (const r of [...g.before, ...g.rows]) 자리.set(r, g.placeholder ? g.cue : null);
- return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, image, browser, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk,
+ return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, old, image, browser, again, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk,
   rows: s.rows.map(r => ({...표줄(r), 자리: 자리.get(r) ?? null}))};
 }
 // 표 한 줄을 take에 적는 꼴(result.단계.줄 — 자리 칸은 계획이 붙인다). 점검은 계획이 서지 않는 표에서도 이 꼴로 찍은 줄과 견준다.
@@ -586,6 +589,7 @@ async function 짚을것(c, ctx, a, o = {}) {   // o.phrase = 조각을 짚는�
   case '칸 탭': return {sel: '.part.auxiliarybar .composite-bar .action-item', has: a.text};   // 오른쪽 칸의 보기 탭(lab-common showCodex가 누르는 그 탭)
   case '편집기 줄': return a.all ? lines(c, ctx, a.text, a.text, false, true) : a.to ? lines(c, ctx, a.text, a.to)
    : !o.phrase && await wrappedAfter(c, ctx, a.text) ? lines(c, ctx, a.text, a.text, false, false, true) : em.line(a.text);   // 줄 꺾기로 꺾인 줄은 이어진 화면 줄까지(lab-common lines)
+  case '편집기 글': return 편집기글(c, ctx, a.text, a.to, {keep: o.keep});
   case '줄 번호': return lineNo(a.n);
   case '터미널': return em.term(a.text);
   case '글상자': return {note: a.n ?? a.text};
@@ -612,7 +616,7 @@ async function 한단계(c, ctx, r, st, P) {
    if (a.where === '결과') return 결과짚기(c, ctx, {...a.spec, ...(h.phrase ? {phrase: h.phrase} : {})}, h.shape, {keep: h.keep, point: h.point, scroll: h.scroll, faint: h.faint, top: h.top, group: h.group});
    if (h.arrow === 'twistie') o.at = await twistie(c, ctx, a.name, a.level);
    if (h.arrow === 'gutter') o.at = await gutter(c, ctx, await lines(c, ctx, a.text));
-   const tg = await 짚을것(c, ctx, a, {phrase: !!o.phrase});
+   const tg = await 짚을것(c, ctx, a, {phrase: !!o.phrase, keep: h.keep});
    return h.faint ? faint(c, ctx, tg, o) : c.emph(tg, o);
   }
   case '짚기 지움': return c.clearEmph();
@@ -634,6 +638,7 @@ async function 한단계(c, ctx, r, st, P) {
    if (!(await wrappedRows(c, ctx))) throw Error(ctx.cueId + ': 줄 꺾기 — Alt+Z 뒤에도 꺾인 줄이 없음(칸보다 긴 줄이 화면에 없다) (촬영도구/단계실행.mjs)');
    return rep(ctx, {op: 'key', target: '줄 꺾기(Alt+Z)'});
   }
+  case '편집기 고치기': await 편집기고치기(c, ctx, a.line, a.old, a.neu); return rep(ctx, {op: 'type', target: '편집기 「' + a.line + '」의 ' + a.old + ' → ' + a.neu});
   case '저장': await c.key('Control+s'); await ctx.waitFor('!document.querySelector(".tabs-container .tab.active.dirty")', 5000); return rep(ctx, {op: 'key', target: '저장(Ctrl+S)'});
   case '줄로 가기': if (a.text) { await 줄세우기(c, ctx, P.labDir + '/' + a.path, a.text); return rep(ctx, {op: 'scroll', target: '편집기 줄 「' + a.text + '」'}); } await editorShow(c, ctx, a.n, a.m); return rep(ctx, {op: 'scroll', target: '편집기 줄 ' + a.n + '~' + a.m});
   case '맨 위로': await editorTop(c, ctx, a.first); return rep(ctx, {op: 'scroll', target: '편집기 맨 위'});
@@ -739,9 +744,9 @@ export function 구간(file, name) {
   // 녹화 전에 페이지를 새로 여는 구간(결과 화면 · 그림 화면 · Browser 열기)은 녹화 제어가 앞 구간 끝 자리에 그려 둔 화살표가 페이지와 함께 사라진다 — 열기 전 자리를 읽어 두었다가 연 뒤 다시 그린다
   const 새로염 = P.page === 1 && (P.first || P.image || P.browser);
   const 연앞화살표 = 새로염 ? await c.serial(() => ctx.p.evaluate(() => { const e = document.getElementById('recording-pointer'); if (!e) return null; const m = new DOMMatrix(getComputedStyle(e).transform); return {x: m.m41, y: m.m42}; })) : null;
-  if (P.page === 1 && P.first) await resultView(c, ctx, P.labDir, P.first);
+  if (P.page === 1 && P.first) await (P.old ? 옛결과화면(ctx, P.labDir, () => resultView(c, ctx, P.labDir, P.first)) : resultView(c, ctx, P.labDir, P.first));
   if (P.page === 1 && P.image) await imageView(c, ctx, P.image);
-  if (P.page === 1 && P.browser) await Browser열기(c, ctx, P.labDir);
+  if (P.page === 1 && P.browser) { if (P.again) await 옛결과두기(ctx, P.labDir); await Browser열기(c, ctx, P.labDir, P.again); }
   if (P.page === 1 && !P.browser && P.s.rows.some(r => r.kind.startsWith('Browser ') || (r.kind === '짚기' && r.arg.where === 'Browser')) && !Browser페이지(await c.serial(() => ctx.p.url()))) throw Error(name + ': Browser 단계가 있는데 둘째 페이지가 Neo4j Browser가 아님 — 앞 Browser 구간에서 이어 찍거나 「- Browser 화면: 열기」 (촬영도구/단계실행.mjs)');
   if (P.page === 0) await 크기표시기다림(c, ctx);
   if (P.start) await pre(ctx, () => 시작확인(c, ctx, P));

@@ -24,8 +24,18 @@ export function Browser주소(labDir) {
 export const Browser페이지 = url => /^http:\/\/127\.0\.0\.1:\d+\/browser\//.test(url ?? '');
 
 // 녹화 전(조작 기록 밖): 둘째 페이지를 Browser 주소로 새로 연다 — 학생이 python run.py db를 처음 쳤을 때 뜨는 연결 창(Connect 단추가 보이는 화면)까지.
-export async function Browser열기(c, ctx, labDir) {
+export async function Browser열기(c, ctx, labDir, again = false) {
  const url = Browser주소(labDir);
+ if (again) {   // 「- Browser 화면: 이어서」 — 저장소를 비우지 않아 연결과 지난 결과 카드가 남는다(학생이 열어 둔 탭으로 돌아온 화면)
+  await c.serial(() => ctx.p.goto(url));
+  for (let n = 0; ; n++) {
+   const v = await c.serial(() => ctx.p.evaluate(ed => ({ed: [...document.querySelectorAll(ed)].some(e => e.getBoundingClientRect().height > 0), connect: [...document.querySelectorAll('button')].some(e => e.textContent.trim() === 'Connect' && e.getBoundingClientRect().width > 0)}), ED));
+   if (v.ed && !v.connect) break;
+   if (n > 100) fail(ctx, v.connect ? '이어서 연 Browser가 연결 창에서 섬 — 앞 구간의 연결이 이 주소에 남아 있지 않음' : '이어서 연 Browser에 입력칸이 뜨지 않음 — ' + url);
+   await ctx.sleep(150);
+  }
+  await 데이터베이스선택(c, ctx); await ctx.sleep(600); return;
+ }
  // 학생이 처음 여는 화면(연결 창)에서 시작한다 — 같은 랩 DB 주소로 앞서 연 Browser는 연결과 지난 결과 카드를 그 주소의 저장소에 기억해, 다시 열면 연결 창 없이 곧바로 붙었다(07 r1208n-wn-01b2)
  // 쿠키는 지우지 않는다 — 쿠키는 포트를 가리지 않고 호스트(127.0.0.1)에 묶여, 「all」로 지우면 웹 VS Code(같은 호스트 다른 포트)의 접속 쿠키 vscode-tkn까지 지워졌다.
  //   그 뒤 같은 폴더를 새로 고치는 되돌리기(resetLab reload)가 「Forbidden: missing or invalid connection token」 화면에서 멈췄다(4회차 iu-07c 뒤 iu-reset, 2026-12-19). Browser의 연결 기억은 쿠키가 아니라 아래 저장소에 있다
@@ -96,7 +106,16 @@ export async function Browser연결(c, ctx) {
   if (n > 150) fail(ctx, 'Connect를 눌러도 연결되지 않음');
   await ctx.sleep(100);
  }
- await ctx.sleep(800);
+ await 데이터베이스선택(c, ctx); await ctx.sleep(800);
+}
+// 연결 표시가 먼저 켜지고 데이터베이스는 조금 뒤 골라진다 — 그 사이에 실행한 쿼리는 「No active database」로 끝난다(5회차 리허설 2026-12-22). 위쪽 줄에 「Database: <이름>」이 서고 왼쪽 판이 노드 수를 읽을 때까지 기다린다
+async function 데이터베이스선택(c, ctx) {
+ for (let n = 0; ; n++) {
+  const ok = await c.serial(() => ctx.p.evaluate(() => /Database:\s*neo4j/.test(document.body.innerText) && /Nodes \(\d/.test(document.body.innerText)));
+  if (ok) return;
+  if (n > 300) fail(ctx, '연결했는데 데이터베이스가 골라지지 않음(위쪽 줄 「Database: neo4j」 · 왼쪽 「Nodes (N)」)');
+  await ctx.sleep(100);
+ }
 }
 
 // 입력칸에 글을 넣는다: 입력칸을 누르고 Ctrl+A로 앞 글을 고른 뒤 붙여 넣은 것처럼 한 번에 넣고, 화살표는 입력칸 오른쪽 빈 곳으로 비킨다. 들어간 글이 넣은 글과 다르면 멈춘다.

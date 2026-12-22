@@ -151,6 +151,10 @@ def hx_knowledge(nodes, rels):
         node(['Skill'], id='SOP-HX-21', name='냉각수 스트레이너 청소', actionType='정비 요청'),        # 47행
         node(['Skill'], id='SOP-HX-22', name='플레이트 팩 세척', actionType='정비 요청'),              # 52행
     ]
+    places = A.manual_places(D4.HX45)      # 조치 방법마다 매뉴얼 절 번호 · 절 첫머리 글(HM-8 지식과 같은 칸)
+    for n in add:
+        if 'Skill' in n['labels']:
+            n['props'] |= dict(zip(('manualSection', 'manualText'), places[n['props']['id']]))
     steps, step_rels = hx_steps()
     add += steps
     known = {n['props']['id'] for n in nodes}

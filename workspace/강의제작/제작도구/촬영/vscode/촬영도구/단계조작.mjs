@@ -73,6 +73,52 @@ export async function 줄세우기(c, ctx, file, text) {
  }
  stop(ctx, what + '편집기를 열다섯 번 굴려도 그 줄이 위쪽에 서지 않음');
 }
+// 앞 편집기에서 글 하나(또는 글~글)를 짚을 자리 — 줄 첫 글이 아니라 줄 안의 글로 찾고, 꺾여 이어진 화면 줄도 이어 붙여 본다. 보이지 않으면 휠로 굴려 들인다(지금 자리에서 아래로, 끝에 닿으면 맨 위부터 한 번 더).
+//   녹화 답을 보고서야 아는 글에 쓴다 — Codex가 새로 쓴 도구 설명, 지시에 더한 줄, 한 화면보다 긴 답안지 줄의 끝 값(5회차 — 파일만 열어서는 대본이 읽는 자리가 화면 밖이었다).
+//   멀리 있으면 앞에 「줄로 가기」를 둔다(굴리는 시간이 준다). 보이는 칸에 그 글이 여럿이거나 한 화면에 다 들지 않으면 멈춘다. o.keep = 앞 강조를 남기므로 굴리지 않는다.
+export async function 편집기글(c, ctx, from, to = null, o = {}) {
+ const what = '편집기 글 「' + from + '」' + (to ? '~「' + to + '」' : '') + ': ';
+ const see = () => c.serial(() => ctx.p.evaluate(({from, to}) => {
+  const vis = e => { const b = e.getBoundingClientRect(); return b.height > 0 && b.width > 0; };
+  const sc = [...document.querySelectorAll('.editor-instance .editor-scrollable')].find(vis); if (!sc) return null;
+  const A = sc.getBoundingClientRect(), sw = [...document.querySelectorAll('.editor-instance .sticky-widget')].find(vis), top = sw ? Math.max(A.top, sw.getBoundingClientRect().bottom) : A.top;
+  const all = sc.querySelector('.view-lines').getBoundingClientRect(), out = {px: all.top, x: A.x + A.width * 0.7, y: A.y + A.height * 0.5, h: A.bottom - top, top};
+  const rows = [...sc.querySelectorAll('.view-lines .view-line')].map(e => ({e, b: e.getBoundingClientRect()})).filter(r => r.b.height > 0 && r.b.top >= top - 1 && r.b.bottom <= A.bottom + 1).sort((a, b) => a.b.top - b.b.top);
+  let flat = ''; const map = [], norm = t => t.replace(/[\s\u00a0]+/g, '');      // 빈칸은 빼고 견준다 — 꺾인 줄은 들여쓰기 빈칸이 앞에 더 붙는다
+  rows.forEach((r, k) => { for (let w = document.createTreeWalker(r.e, NodeFilter.SHOW_TEXT), n; (n = w.nextNode());) for (let i = 0; i < n.data.length; i++) if (!/[\s\u00a0]/.test(n.data[i])) { flat += n.data[i]; map.push([n, i, k]); } });
+  const a = norm(from), i = flat.indexOf(a); if (i < 0) return out;
+  if (flat.indexOf(a, i + 1) >= 0) return {...out, many: true};
+  out.y0 = rows[map[i][2]].b.top; let j = i + a.length - 1;
+  if (to != null) { const z = norm(to), q = flat.indexOf(z, i); if (q < 0) return {...out, half: true}; j = q + z.length - 1; }
+  const rects = [];
+  for (let k = map[i][2]; k <= map[j][2]; k++) {
+   const m = map.slice(i, j + 1).filter(x => x[2] === k); if (!m.length) continue;
+   const g = document.createRange(); g.setStart(m[0][0], m[0][1]); g.setEnd(m.at(-1)[0], m.at(-1)[1] + 1);
+   const q = [...g.getClientRects()].filter(r => r.width > 0 && r.height > 0), l = Math.min(...q.map(r => r.left)), t = Math.min(...q.map(r => r.top)), r = Math.max(...q.map(r => r.right)), b = Math.max(...q.map(r => r.bottom));
+   if (r > A.right - 14) return {...out, wide: true};
+   rects.push([l, t, r - l, b - t]);
+  }
+  return {...out, rects};
+ }, {from, to}));
+ let v = await see(), up = false, per = null; if (!v) stop(ctx, what + '보이는 편집기가 없음 — 먼저 그 파일을 연다');
+ for (let k = 0; ; k++) {
+  if (v.many) stop(ctx, what + '보이는 칸에 그 글이 여럿 — 더 긴 글로 적는다');
+  if (v.wide) stop(ctx, what + '줄이 칸 오른쪽을 넘음 — 앞에 「줄 꺾기」를 둔다');
+  if (v.rects && (o.keep || !k || v.y0 <= v.top + v.h * 0.75 || v.end)) return {rects: v.rects};
+  if (o.keep) stop(ctx, what + '「이어서」 짚을 글이 보이지 않음');
+  if (v.half && v.y0 < v.top + 40) stop(ctx, what + '한 화면에 다 들지 않음 — 끝 글을 앞으로 당긴다');
+  if (k > 60) stop(ctx, what + '편집기를 끝까지 굴려도 그 글이 없음');
+  if (!k) { await c.clearEmph(); await c.move(v.x, v.y); await c.gate(); }
+  const d = v.y0 != null ? v.y0 - v.top - (v.half ? 20 : v.h * 0.35) : v.h * 0.7, from0 = v.px, times = per ? Math.min(40, Math.max(1, Math.round(Math.abs(d) / per))) : 1;
+  for (let i = 0; i < times; i++) { if (i) await ctx.sleep(40); await c.serial(() => ctx.p.mouse.wheel(0, Math.round(Math.sign(d) * Math.min(Math.abs(d), per ?? Infinity)))); }
+  for (let t = 0, prev = from0, same = 0; t < 40 && same < 3; t++) { await ctx.sleep(50); v = await see(); if (!v) stop(ctx, what + '굴리는 동안 편집기가 사라짐'); if (v.px !== prev) { prev = v.px; same = 0; } else if (v.px !== from0) same++; }
+  if (Math.abs(v.px - from0) >= 1) { per = Math.abs(v.px - from0) / times; continue; }
+  if (v.y0 != null && !v.half) { v.end = true; continue; }      // 파일 끝이라 더 못 올라간다 — 보이는 자리에서 짚는다
+  if (up) stop(ctx, what + '파일을 끝까지 굴려도 그 글이 없음');
+  up = true; per = null;      // 끝까지 갔는데 없다 — 맨 위로 올라가 다시 내려온다
+  for (let i = 0, last = null; i < 200 && last !== v.px; i++) { last = v.px; for (let j = 0; j < 10; j++) { await c.serial(() => ctx.p.mouse.wheel(0, -2400)); await ctx.sleep(30); } await ctx.sleep(600); v = await see(); }
+ }
+}
 export async function 찾기칸넣기(c, ctx, text) {
  if (ctx.__find == null) stop(ctx, '찾기 칸에 넣기 「' + text + '」: 앞에 「찾기 칸 열기」가 없음');
  await ctx.waitFor(찾기초점, 2000); await c.type(text); ctx.__find += text;
@@ -84,6 +130,11 @@ export async function 편집기찾기(c, ctx, text, n = 1) {
  ctx.__find = null;
  const got = async () => c.serial(() => ctx.p.evaluate(() => document.querySelector('.part.editor .find-widget .matchesCount')?.textContent?.trim() ?? ''));
  let count = ''; for (let k = 0; k < 30 && !/^\d+ of \d+$|No results/.test(count = await got()); k++) await ctx.sleep(100);
+ if (n === 0) {   // 그 파일에 없는 것을 보이는 장면(5회차 「코드에 세척이 하나도 없다」)
+  if (count !== 'No results') stop(ctx, '편집기 찾기 「' + text + '」 0개: 걸림이 있음(' + (count || '셈 없음') + ')');
+  await ctx.sleep(1500); await c.key('Escape'); await ctx.waitFor('!document.querySelector(".part.editor .find-widget.visible")', 5000);
+  rep(ctx, {op: 'find', target: '편집기 찾기 ' + text + ' 0개'}); return after(ctx);
+ }
  if (count !== '1 of ' + n) stop(ctx, '편집기 찾기 「' + text + '」: 걸림이 ' + (n === 1 ? '하나가' : n + '개가') + ' 아님(' + (count || '셈 없음') + ') — ' + (n === 1 ? '한 줄만 가리키는 값을 표에 적는다' : '표에 적은 수를 그 파일에서 다시 센다'));
  if (n > 1) await ctx.sleep(1500);
  await c.key('Escape');
@@ -92,6 +143,44 @@ export async function 편집기찾기(c, ctx, text, n = 1) {
  if (!seen) stop(ctx, '편집기 찾기 「' + text + '」: 찾은 줄이 편집기의 보이는 칸에 없음');
  rep(ctx, {op: 'find', target: '편집기 찾기 ' + text});
  return after(ctx);
+}
+
+// ── 편집기 고치기 「줄의 글」 「옛 낱말」 「새 낱말」: 보이는 편집기에서 그 글이 든 줄 하나를 찾아 옛 낱말을 두 번 눌러 고르고 새로 친다(학생이 agent.json의 걸음 한도를 손으로 바꾸는 장면 — 5회차) ──
+export async function 편집기고치기(c, ctx, line, old, neu) {
+ const spot = () => c.serial(() => ctx.p.evaluate(([line, old]) => {
+  const norm = t => t.replace(/\u00a0/g, ' '), ed = [...document.querySelectorAll('.part.editor .editor-instance .editor-scrollable')].find(e => e.getBoundingClientRect().height > 0);
+  if (!ed) return {why: '열린 편집기가 없음'};
+  const A = ed.getBoundingClientRect(), hits = [];
+  for (const l of ed.querySelectorAll('.view-line')) {
+   const map = []; let flat = '';
+   for (let w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT), n; (n = w.nextNode());) for (let i = 0; i < n.data.length; i++) { flat += norm(n.data[i]); map.push([n, i]); }
+   const at = flat.indexOf(line); if (at < 0) continue;
+   const k = at + line.lastIndexOf(old), g = document.createRange(); g.setStart(...map[k]); const z = map[k + old.length - 1]; g.setEnd(z[0], z[1] + 1);
+   const b = g.getBoundingClientRect(); if (b.top >= A.top && b.bottom <= A.bottom) hits.push({x: b.x + b.width / 2, y: b.y + b.height / 2});
+  }
+  return hits.length === 1 ? hits[0] : {why: '「' + line + '」이 든 보이는 줄이 ' + hits.length + '개'};
+ }, [line, old]));
+ const r = await spot(); if (r.why) stop(ctx, '편집기 고치기: ' + r.why);
+ await c.move(r.x, r.y); await c.gate();
+ await c.serial(() => ctx.p.mouse.click(r.x, r.y, {clickCount: 2})); await ctx.sleep(500);
+ await c.type(neu);   // c.typeKeys는 터미널 초점만 받는다
+ const now = await c.serial(() => ctx.p.evaluate(want => [...document.querySelectorAll('.part.editor .view-line')].some(l => l.textContent.replace(/\u00a0/g, ' ').includes(want)), line.slice(0, line.lastIndexOf(old)) + neu));
+ if (!now) stop(ctx, '편집기 고치기: 친 뒤 「' + line.slice(0, line.lastIndexOf(old)) + neu + '」이 편집기에 없음 — 두 번 누름이 낱말 ' + old + '을 고르지 못함');
+ return after(ctx);
+}
+
+// ── 둘째 페이지 하나를 결과 화면과 Neo4j Browser가 번갈아 쓰는 편(5회차 VS Code 1의 12장) ── 학생은 탭 둘을 오가지만 녹화 브라우저의 둘째 페이지는 하나다.
+// 옛결과두기: Browser로 바꾸기 앞에 지금 결과 파일을 둔다. 옛결과화면: 결과 화면으로 돌아오는 구간에서 그 파일을 잠깐 끼워 열고 지금 파일로 되돌린다(그 구간의 F5가 새 결과를 읽는다).
+const 옛결과자리 = labDir => labDir + '/../_옛결과';
+export async function 옛결과두기(ctx, labDir) {
+ await fs.rm(옛결과자리(labDir), {recursive: true, force: true}); await fs.mkdir(옛결과자리(labDir) + '/output', {recursive: true});
+ for (const f of ['result.html', 'result.json']) if (await fs.stat(labDir + '/output/' + f).then(() => true, () => false)) await fs.copyFile(labDir + '/output/' + f, 옛결과자리(labDir) + '/output/' + f);
+}
+export async function 옛결과화면(ctx, labDir, open) {
+ const old = 옛결과자리(labDir); if (!(await fs.stat(old + '/output/result.html').then(() => true, () => false))) stop(ctx, '「- 결과 화면: 옛 …」: 앞에 「- Browser 화면: 이어서」 구간이 둔 옛 결과가 없음 — ' + old);
+ const keep = old + '/지금'; await fs.rm(keep, {recursive: true, force: true}); await fs.mkdir(keep + '/output', {recursive: true});
+ for (const f of ['result.html', 'result.json']) if (await fs.stat(labDir + '/output/' + f).then(() => true, () => false)) await fs.copyFile(labDir + '/output/' + f, keep + '/output/' + f);
+ try { await 파일넣기(labDir, old, ['result.html', 'result.json']); return await open(); } finally { await 파일넣기(labDir, keep, ['result.html', 'result.json']); }
 }
 
 // ── Codex 답 안의 요소: f = {css, has, nth: 0부터 | 'last' | null, src?: 그 값을 적은 자리(멈출 때 「녹화한 답을 보고 그 자리를 고친다」로 댄다 — 예 FIND.a1T)} — 하나여야 한다(nth가 없으면 정확히 하나) ──

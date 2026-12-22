@@ -57,26 +57,31 @@ FLOW = HERE.parents[1] / '구성/통합반/05회차/실습흐름.md'
 TURN = HERE / 'rehearsal_turn.sh'
 NEW, GO = 'new', 'resume'
 VALUE_TOOL = '<값 도구>'       # 6단계 부탁 뒤에 새로 생긴 공개 함수 이름으로 바뀐다
-# 강사의 길 — (흐름의 단계 번호, 할 일). ('ask', n, 대화) = 그 단계의 n째 부탁 글, ('run', …) = 학생 터미널의 python run.py …, ('env',) = 키 한 줄 넣기
+# 강사의 길 — (흐름의 단계 번호, 할 일). ('ask', n, 대화) = 그 단계의 n째 부탁 글, ('run', …) = 학생 터미널의 python run.py …, ('env',) = 키 한 줄 넣기,
+# ('turns', n) = 학생이 agent.json의 걸음 한도를 n으로 바꿔 저장, ('cypher', 쿼리) = 학생이 Neo4j Browser에서 그래프를 바꾸는 쿼리
+LOWER = ("MATCH (e:Evidence {id: 'evd:cooler-fouling-ce-low'}) SET e.threshold = 60, e.rule = '최근 30초 냉각 효율 CE 평균이 60 % 미만' "
+         'RETURN e.name, e.threshold, e.rule')      # 매뉴얼의 냉각 효율 기준이 바뀌었다고 치고 고친다 — 대본이 화면에 띄우는 쿼리와 같은 글
 CAUSE = [('02', ('env',)), ('02', ('run', 'load')),
          ('03', ('ask', 1, NEW)), ('03', ('ask', 2, GO)), ('04', ('ask', 1, GO)), ('05', ('ask', 1, GO)),
          ('06', ('ask', 1, GO)), ('06', ('run', 'tools')),
          ('07', ('ask', 1, GO)), ('07', ('ask', 2, GO)), ('07', ('ask', 3, GO)),
          ('08', ('run', 'agent', 'all')), ('09', ('ask', 1, GO)), ('10', ('ask', 1, GO)),
-         ('11', ('run', 'agent', '1', '--without', VALUE_TOOL)),
-         ('12', ('run', 'agent', '--asset', 'HYD-01', '--at', '2026-11-05T14:00:00+09:00'))]      # 핀을 닦고 이틀 뒤, 경보가 없던 평소 낮(값 기록은 있다)
-HANDOVER = [('02', ('env',)), ('02', ('run', 'load')),
+         ('11', ('turns', 3)), ('11', ('run', 'agent', '1')), ('11', ('turns', 10)),
+         ('12', ('cypher', LOWER)), ('12', ('run', 'agent', '1')), ('12', ('run', 'load')), ('12', ('run', 'agent', '1')),
+         ('13', ('run', 'agent', '1', '--without', VALUE_TOOL)),
+         ('14', ('run', 'agent', '--asset', 'HYD-01', '--at', '2026-11-05T14:00:00+09:00'))]      # 핀을 닦고 이틀 뒤, 경보가 없던 평소 낮(값 기록은 있다)
+HANDOVER = [('02', ('env',)), ('02', ('run', 'load')), ('02', ('run', 'agent', '4', '5')),      # 아무것도 고치기 전에 새 경보 둘을 그대로 맡겨 본다
             ('03', ('ask', 1, NEW)), ('04', ('ask', 1, GO)), ('04', ('ask', 2, GO)), ('05', ('ask', 1, GO)),
             ('06', ('ask', 1, GO)), ('06', ('run', 'tools')), ('07', ('ask', 1, GO)),
-            ('08', ('ask', 1, GO)), ('08', ('ask', 2, GO)), ('08', ('ask', 3, GO)),
-            ('09', ('run', 'agent', 'all')), ('10', ('ask', 1, GO))]
+            ('08', ('ask', 1, GO)), ('08', ('ask', 2, GO)), ('08', ('ask', 3, GO)), ('08', ('ask', 4, GO)),
+            ('09', ('run', 'agent', 'all')), ('10', ('ask', 1, GO)), ('11', ('ask', 1, GO)), ('11', ('run', 'agent', 'all'))]
 # 랩 → (흐름의 절 머리, 랩 폴더 이름, 길, 값 도구가 새로 생기는 단계 — 그 단계 뒤 새 공개 함수를 VALUE_TOOL 자리에 넣는다. 없으면 None)
 PATHS = {'cause': ('## 3. VS Code 1', 'cause-agent-lab', CAUSE, '06'),
          'handover': ('## 5. VS Code 2', 'handover-agent-lab', HANDOVER, None)}
 # 실전반 추가 단계(흐름의 「### 실전반 덧붙임」 절) — 바탕 길 뒤에 같은 폴더 · 같은 대화로 잇는다. 자료는 처음부터 랩 맨 위 extra/에 있다(풀어 넣을 것이 없다).
 ADD = '실전반 덧붙임'
 PRACTICAL = {'cause': [(ADD, ('run', 'add-unit')), (ADD, ('ask', 1, GO)), (ADD, ('run', 'agent', '6')), (ADD, ('ask', 2, GO))],      # 6 = 8호기 경보
-             'handover': [(ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('ask', 3, GO)), (ADD, ('run', 'agent', '4'))]}      # 4 = 오늘 밤 경보
+             'handover': [(ADD, ('ask', 1, GO)), (ADD, ('ask', 2, GO)), (ADD, ('ask', 3, GO)), (ADD, ('run', 'agent', 'all'))]}      # 지시를 또 고쳤으니 다섯 건을 다 다시 돌린다
 EXTRA = 'extra'      # 추가 단계 자료의 랩 맨 위 자리(project_layout.EXTRA_FOLDER — main이 같은지 본다)
 # 새어 듦을 재는 표식 — 답 · app/features · LLM에 간 글에 든 추가 단계 자료의 말(랩마다 — 생성기 표식 DP.MARKS에 그 자료에만 있는 이름을 더함). 명령은 rehearsal_order.extra_commands가 고른다
 EXTRA_WORDS = {'cause': ('extra/', 'new_unit', 'HYD-08', '8호기', '스트레이너', 'hx45', 'fm:hx-'),
@@ -326,6 +331,8 @@ def show_plan(items):
             print(f'{step} {"부탁" if item[0] == "ask" else "강사가 채울 부탁(보내지 않음)"} [{item[2]}] {item[1][:70]}…')
         elif item[0] == 'env':
             print(f'{step} 키 한 줄 넣기(.env)')
+        elif item[0] in ('turns', 'cypher'):
+            print(f'{step} 손으로 바꾸기 — {item[0]} {item[1]}')
         else:
             print(f'{step} python run.py {" ".join(item[1:])}')
 
@@ -352,11 +359,31 @@ def run_record(lab, out, record, step, words):
     if (lab / 'output/result.html').is_file():      # 그 명령 뒤의 결과 화면 — 확인 페이지에 싣는다
         shot = f'화면{len(record) + 1:02d}_{step}.html'
         shutil.copy(lab / 'output/result.html', out / shot)
+    if words[0] == 'agent' and (lab / 'output/trace').is_dir():      # 같은 경보를 여러 번 맡기면 기록 파일이 덮인다 — 명령마다 그때의 실행 기록을 남긴다
+        shutil.copytree(lab / 'output/trace', out / f'기록{len(record) + 1:02d}_{step}')
     record.append({'단계': step, '명령': ' '.join(['python run.py', *words]), '끝 코드': code, '출력': text.splitlines()[:80], '결과 화면': shot})
     if code:      # 명령이 실패한 채 부탁을 이어 보내면 Codex 한도만 쓰고 쓸 수 없는 기록이 남는다(2026-12-10 — Docker가 멈춰 load가 실패한 뒤 부탁 여덟을 보냈다)
         (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
         raise SystemExit(f'{step}단계 python run.py {" ".join(words)}가 끝 코드 {code}로 실패해 멈춥니다 — 원인을 고친 뒤 다시 돌립니다.\n'
                          + '\n'.join(text.splitlines()[-8:]))
+
+
+def edit_record(lab, record, step, item):
+    """학생이 손으로 바꾸는 것 하나 — 걸음 한도(turns)는 agent.json의 max_turns만, 그래프(cypher)는 랩 DB에 쿼리 하나(Neo4j Browser 몫). 바뀐 것이 없으면 멈춘다."""
+    if item[0] == 'turns':
+        path = lab / 'app/features/agent.json'
+        text, count = re.subn(r'("max_turns":\s*)\d+', rf'\g<1>{item[1]}', path.read_text(encoding='utf-8'))
+        if count != 1:
+            raise SystemExit(f'{step}단계: {path}에서 max_turns 줄 하나를 찾지 못했습니다(찾은 수 {count}).')
+        path.write_text(text, encoding='utf-8', newline='')
+        record.append({'단계': step, '손으로 바꾼 것': f'app/features/agent.json 걸음 한도 → {item[1]}'})
+        return
+    run = subprocess.run([sys.executable, '-c', 'import json, sys; from app.utils import graph; print(json.dumps(graph.run(sys.argv[1]), ensure_ascii=False))', item[1]],
+                         cwd=lab, capture_output=True, env=student_env())
+    text = (run.stdout + run.stderr).decode('utf-8', 'replace').strip()
+    if run.returncode or not json.loads(text.splitlines()[-1])['rows']:
+        raise SystemExit(f'{step}단계: 그래프를 바꾸는 쿼리가 실패했거나 바꾼 것이 없습니다.\n{text[-600:]}')
+    record.append({'단계': step, '손으로 바꾼 것': f'Neo4j Browser — {item[1]}', '출력': [text.splitlines()[-1]]})
 
 
 def finish(lab, out, record, value_tool, strays, more=None):
@@ -546,6 +573,8 @@ def main():
                         raise SystemExit(f'{step}단계 부탁 뒤 tools.py에 새로 생긴 공개 함수가 하나가 아닙니다 — {new}. 뺄 값 도구를 정하지 못해 멈춥니다.')
                     value_tool = new[0]
                 record.append(got)
+            elif item[0] in ('turns', 'cypher'):
+                edit_record(lab, record, step, item)
             else:
                 words = [value_tool if w == VALUE_TOOL else w for w in item[1:]]
                 if None in words:

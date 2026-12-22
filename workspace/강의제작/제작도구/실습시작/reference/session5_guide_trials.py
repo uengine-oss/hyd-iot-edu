@@ -41,9 +41,11 @@ from project_layout import EXTRA_FOLDER   # noqa: E402
 
 STUDENT = {'PYTHONUTF8': '0', 'PYTHONIOENCODING': 'cp949', 'PYTHONWARNDEFAULTENCODING': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
 # 가이드 차례대로 칠 명령 — (SHOWN 이름, 그 앞에 할 일). 'features' = 강사 판 기능을 얹는다(학생이 Codex와 만든 자리), 'env' = .env를 가짜 중계로,
+# ('turns', n) · ('cypher', 쿼리) = 학생이 손으로 바꾸는 것(걸음 한도 · Neo4j Browser에서 그래프의 기준 — session5_guide_requests_trial.edit_record),
 # 'extra' = 여기부터 추가 단계(실전반 판에만 — extra/는 처음부터 있다. 그 앞의 명령이 공통 단계이고 통합반 판은 거기까지 친다)
-PLAN = {'cause': [('load', ()), ('tools', ('features',)), ('all', ('env',)), ('without', ()), ('asset', ()), ('add-unit', ('extra',)), ('alarm6', ()), ('all+6', ())],
-        'handover': [('load', ()), ('tools', ('features',)), ('all', ('env',)), ('again', ()), ('alarm4', ('extra',))]}
+PLAN = {'cause': [('load', ()), ('tools', ('features',)), ('all', ('env',)), ('three', (('turns', 3),)), ('one', (('turns', 10), ('cypher', G.LOWER))),
+                  ('without', ()), ('asset', ()), ('add-unit', ('extra',)), ('alarm6', ()), ('all+6', ())],
+        'handover': [('load', ()), ('first', ('env',)), ('tools', ('features',)), ('all', ()), ('again', ()), ('again', ('extra',))]}
 # 가짜 중계가 받은 글에서 찾을 추가 단계 자료의 표식 — 생성기 extra_errors의 표식(DP.MARKS)에 그 자료에만 있는 이름(8호기 열교환기 지식 · 정비 표준 작업)과 자리 이름을 더한다
 EXTRA_MARKS = {'cause': (*DP.MARKS['cause'], 'fm:hx-cooling-loss', 'SOP-HX-', 'new_unit', EXTRA_FOLDER + '/'),
                'handover': (*DP.MARKS['handover'], 'task_standards', 'stop_h', EXTRA_FOLDER + '/')}
@@ -127,7 +129,7 @@ def check_page(c, course, key, page_html, steps, start):
     pool = [t for k, v in flow.items() if (k == G.ADD) == (start > 1) for t in v]
     c(f'{label} 가이드 — 정답 보기의 글이 흐름 정본의 그 절 부탁 글과 차례까지 같다({len(pool)}개)', texts == pool, (len(texts), len(pool)))
     cmds = [x for no in sorted(commands_by_step(page_html)) for x in commands_by_step(page_html)[no]]
-    known = set(G.COMMANDS.values())
+    known = {*G.COMMANDS.values(), G.LOWER}
     c(f'{label} 가이드 — 명령 창의 명령이 가이드 명령표 안의 것', cmds and set(cmds) <= known, sorted(set(cmds) - known))
 
 
@@ -146,6 +148,8 @@ def lab_trial(c, key, course, built, out, relay):
                     B.write(folder / 'app/features' / file, text)
             if 'env' in before:
                 B.write(folder / '.env', f'OPENAI_BASE_URL=http://127.0.0.1:{port}/v1\nLLM_API_KEY={CT.KEY}\nLLM_MODEL={CT.MODEL}\n')
+            for hand in (b for b in before if isinstance(b, tuple)):
+                G.T5.edit_record(folder, [], shown_name, hand)
             if 'extra' in before:
                 phase = '추가'
             command, shown = G.shown(key, shown_name)

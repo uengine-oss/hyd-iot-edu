@@ -55,6 +55,26 @@ def manual_sops(manual_text):
     return out
 
 
+SECTION = re.compile(r'^## (\S+) ')
+
+
+def manual_places(manual_text):
+    """조치 방법마다 {SOP 번호: (매뉴얼 절 번호, 그 절 첫머리 글)} — 첫머리 글은 「## 절」 제목 바로 아래 문단 그대로(그 조치를 언제 왜 하는지). 그래프의 조치 방법 노드에 원문과
+    출처를 함께 두어, 에이전트가 매뉴얼 문장을 근거로 댈 때 지어내지 않고 그래프에서 읽게 한다(2026-12-22 — 매뉴얼 문장이 어디에도 없어 5회차 VS Code 2의 에이전트가 근거를 대지 못했다)."""
+    out, no, head = {}, None, ''
+    for line in manual_text.splitlines():
+        section, sop = SECTION.match(line), SOP_HEAD.match(line)
+        if section:
+            no, head = section.group(1), ''
+        elif sop:
+            if not no or not head:
+                raise ValueError(f'매뉴얼의 {sop.group(1)} 위에 절 번호(## …)나 그 절의 첫머리 글이 없습니다.')
+            out[sop.group(1)] = (no, head)
+        elif no and not head and line.strip() and line[0] not in '#|-':
+            head = line.strip()
+    return out
+
+
 def knowledge(base_nodes, manual_text):
     """HM-8.3 · 8.4 · 8.1 · 8.5 · 8.7의 지식 — 문장은 매뉴얼 그대로, 숫자는 포털 추출 묶음 그대로. 바탕의 오일 쿨러 구성 요소마다 OCCURS_IN을 잇는다.
     조치 방법의 이름과 작업 단계는 매뉴얼 글에서 그대로 읽는다(일곱 모두 — 일부만 단계를 넣으면 단계가 있는 절차만 그래프에서 찾혀 답이 그쪽으로 기운다)."""
@@ -85,8 +105,9 @@ def knowledge(base_nodes, manual_text):
     if missing:
         raise ValueError(f'매뉴얼에 조치 방법 {missing}의 절(### SOP-… 이름)이나 단계(1. …)가 없습니다.')
     sops = [(sid, found[sid][0], kind, found[sid][1]) for sid, kind in kinds]
+    places = manual_places(manual_text)
     for sid, name, kind, steps in sops:
-        nodes.append(node(['Skill'], id=sid, name=name, actionType=kind))
+        nodes.append(node(['Skill'], id=sid, name=name, actionType=kind, manualSection=places[sid][0], manualText=places[sid][1]))
         for i, text in enumerate(steps, 1):
             nodes.append(node(['Step'], id=f'{sid}:step{i}', order=i, text=text))
     rels = [
