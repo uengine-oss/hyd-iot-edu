@@ -19,7 +19,7 @@ CLOUD = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
 GUIDES = "workspace/강의제작/지침"
 ASKS = "workspace/강의제작/제작도구/검사/의뢰"
 TODO = "workspace/강의제작/남은일"
-WORK_DOCS = ("일하는방식", "교재기준", "강사말", "덱과실라버스", "영상", "촬영_웹VSCode", "촬영_도구실습", "코딩랩", "가이드", "배포", "본보기")
+WORK_DOCS = ("일하는방식", "교재기준", "강사말", "덱과실라버스", "영상", "영상_길", "촬영_웹VSCode", "촬영_도구실습", "코딩랩", "가이드", "배포", "본보기")
 FILES = ("CLAUDE.md", "AGENTS.md", "workspace/README.md", "workspace/강의제작/남은일.md", "workspace/강의제작/산출물/README.md",
          "workspace/강의제작/산출물/통합반/README.md", "workspace/강의제작/산출물/실전반/README.md", "workspace/강의제작/산출물/영상/README.md",
          ".claude/클라우드.md", ".codex/hooks.json")

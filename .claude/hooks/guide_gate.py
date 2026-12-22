@@ -1,6 +1,6 @@
 """교재 일 하나 = 두 기둥(`일하는방식.md` · `교재기준.md`) 전체 + 그 일 문서 전체를 끝까지 읽어야 그 일의 산출물 · 도구를 고친다. Claude Code 훅이 부른다.
 일 문서는 경로로 고른다(어느 일에 무엇을 읽는지의 지도는 `일하는방식.md` 「어디에 무엇이 있나」): 이론 · 실습 대본은 `강사말`(실습 대본은 + `영상`), 덱 · PPTX · 구성 · 실라버스는
-`덱과실라버스`(PPTX 노트와 구성은 `강사말`로도), 영상 도구는 `영상`, 웹 VS Code 촬영은 `영상` + `촬영_웹VSCode`, 그 밖의 촬영은 `영상` + `촬영_도구실습`,
+`덱과실라버스`(PPTX 노트와 구성은 `강사말`로도), 영상 도구는 `영상` + `영상_길`, 웹 VS Code 촬영은 거기에 `촬영_웹VSCode`, 그 밖의 촬영은 `촬영_도구실습`을 더한다,
 랩은 `코딩랩`, 학생 ZIP · 사진 · 가이드 도구는 `가이드`, 배포 도구는 `배포`.
 언제: settings.json 훅 — SessionStart(compact) `compact`, PostToolUse(Read · Edit · Write) `read`, PreToolUse(Edit · Write · NotebookEdit · Bash · PowerShell · Agent) `gate`.
 명령: <py> .claude/hooks/guide_gate.py selftest
@@ -15,8 +15,8 @@ from pathlib import Path
 
 GUIDE = "workspace/강의제작/지침/{}.md"
 BASE = (GUIDE.format("일하는방식"), GUIDE.format("교재기준"))   # 모든 교재 일이 먼저 읽는 두 장 — 둘 다 요구한다
-LINES, DECK, VIDEO, VSCODE, TOOLS, LAB, GUIDES, DELIVER = (GUIDE.format(d) for d in
-    ("강사말", "덱과실라버스", "영상", "촬영_웹VSCode", "촬영_도구실습", "코딩랩", "가이드", "배포"))
+LINES, DECK, VIDEO, VWAY, VSCODE, TOOLS, LAB, GUIDES, DELIVER = (GUIDE.format(d) for d in
+    ("강사말", "덱과실라버스", "영상", "영상_길", "촬영_웹VSCode", "촬영_도구실습", "코딩랩", "가이드", "배포"))
 PAST = "## 지난 길"   # 기록.md에서 이 줄부터는 끝낸 경위 — 요구하지 않는다
 TASKS = ("작업", "workspace/강의제작/제작도구/근거")   # 작업 폴더의 부모: 이 PC · 클라우드
 TASK_DOC = re.compile(r"^(?:작업|workspace/강의제작/제작도구/근거)/[^/]+/(스펙|기록)\.md$")
@@ -25,7 +25,7 @@ STATES = ("진행", "중단", "끝")
 STALE_DAYS = 3
 TRACKED = re.compile(r"^workspace/강의제작/지침/[^/]+\.md$|" + TASK_DOC.pattern)
 RUN = r"(?<![\w.])(?:python\S*|py)[\"']?\s+(?:-\S+\s+)*[\"']?[^\s\"']*"   # 파이썬의 첫 인자로 실행할 때만(이름이 글에 나온 것은 아님)
-BUILD = [(re.compile(RUN + r"deck2pptx\.py"), [DECK]), (re.compile(RUN + r"(강의영상|강조표시)\.py"), [VIDEO])]
+BUILD = [(re.compile(RUN + r"deck2pptx\.py"), [DECK]), (re.compile(RUN + r"(강의영상|강조표시)\.py"), [VIDEO, VWAY])]
 READ_ONLY = re.compile(r"(--dry|--check|--help|-h)(\s|$)")
 GUIDE_TOOL = re.compile(r"(학생가이드|build_student_guide|build_전체과정_학생가이드|apply_student_guide|사진)")
 DECK_OR_LINES = (DECK, LINES)   # PPTX 노트 · 구성은 대본 일도 고친다 — 둘 중 하나
@@ -46,9 +46,9 @@ def work_guides(rel, root):
     m = re.match(r"workspace/강의제작/제작도구/촬영/([^/]+)/(.*)", rel)
     if m:
         if GUIDE_TOOL.match(m[2]): return [GUIDES]
-        return [VIDEO, VSCODE if m[1] == "vscode" else TOOLS]
+        return [VIDEO, VWAY, VSCODE if m[1] == "vscode" else TOOLS]
     if rel.startswith("workspace/강의제작/산출물/실라버스/"): return [DECK]
-    if rel.startswith(("workspace/강의제작/산출물/영상/", "workspace/강의제작/제작도구/기존제작/tools/video/")): return [VIDEO]
+    if rel.startswith(("workspace/강의제작/산출물/영상/", "workspace/강의제작/제작도구/기존제작/tools/video/")): return [VIDEO, VWAY]
     m = re.match(r"workspace/강의제작/산출물/(통합반|실전반)/([^/]+)/", rel)
     if m:
         if m[2] == "이론": return [LINES if "/대본/" in rel else DECK_OR_LINES]
@@ -62,7 +62,7 @@ def work_guides(rel, root):
                 ): return [LAB]
                 # START와 원자료는 포털 · 작도용 학생 묶음과 코딩 랩이 같은 자리에 둔다.
                 return [(GUIDES, LAB)]
-    if re.match(r"workspace/강의제작/제작도구/구성/.*/강조_[^/]*\.json$", rel): return [VIDEO]
+    if re.match(r"workspace/강의제작/제작도구/구성/.*/강조_[^/]*\.json$", rel): return [VIDEO, VWAY]
     if re.match(r"workspace/강의제작/제작도구/(구성|온라인/decks)/", rel): return [DECK_OR_LINES]
     if rel.startswith(".claude/skills/hyd-course-deck/"): return [DECK]
     if rel.startswith(("workspace/강의제작/제작도구/실습시작/", "workspace/강의제작/제작도구/온라인/labs/")): return [LAB]
@@ -219,7 +219,7 @@ def selftest():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         CLOUD = "workspace/강의제작/제작도구/근거/2026-01-01_클라우드/기록.md"
-        for rel in (*BASE, LINES, DECK, VIDEO, VSCODE, TOOLS, LAB, GUIDES, DELIVER, "작업/2026-01-01_시험/스펙.md", "작업/2026-01-01_정리됨/기록.md",
+        for rel in (*BASE, LINES, DECK, VIDEO, VWAY, VSCODE, TOOLS, LAB, GUIDES, DELIVER, "작업/2026-01-01_시험/스펙.md", "작업/2026-01-01_정리됨/기록.md",
                     CLOUD, CLOUD.replace("기록", "스펙"), "workspace/강의제작/제작도구/근거/2026-01-01_인계자료/인계.md"):
             f = root / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_text("가\n" * 99 + "끝\n", encoding="utf-8")
 
@@ -301,12 +301,15 @@ def selftest():
         for cmd in ("echo 강의영상.py; git log --grep 강조표시.py", "grep -n x 가리킴검사.py 강의영상.py", 'python workspace/동기화.py commit "m" --만 tools/video/강조표시.py'):
             call("gate", sh(cmd), 0, f"이름만 나온 명령은 막지 않음: {cmd!r}")
         call("read", rd(VIDEO, 41, 60), 0, "영상 나머지")
-        call("gate", sh("python 강의영상.py out s.md"), 0, "영상 + 두 기둥이면 이론 빌드 통과")
+        says(call("gate", sh("python 강의영상.py out s.md"), 2, "이론 빌드: 영상_길 남음"), [VWAY], [VIDEO + "("], "이론 빌드는 영상 + 영상_길")
+        says(call("gate", ed(S + "실습/02회차/대본/05_실습.md"), 2, "실습 대본: 강사말만 남음"), [LINES], [VWAY, VIDEO + "("], "실습 대본은 영상_길을 요구하지 않는다")
+        call("read", rd(VWAY), 0, "영상_길")
+        call("gate", sh("python 강의영상.py out s.md"), 0, "영상 + 영상_길 + 두 기둥이면 이론 빌드 통과")
         TOOL_V = "workspace/강의제작/제작도구/기존제작/tools/video/회차영상.py"
         call("gate", ed(TOOL_V), 0, "영상 도구는 영상 문서")
         call("gate", ed("workspace/강의제작/산출물/영상/README.md"), 0, "영상 상태 행은 막지 않음(README)")
-        says(call("gate", ed(QUE), 2, "도구 촬영: 촬영_도구실습 남음"), [TOOLS], [VIDEO + "(", VSCODE, LINES], "도구 실습 촬영은 영상 + 촬영_도구실습")
-        says(call("gate", ed(VQUE), 2, "웹 VS Code 촬영: 촬영_웹VSCode 남음"), [VSCODE], [VIDEO + "(", TOOLS], "웹 VS Code 촬영은 영상 + 촬영_웹VSCode")
+        says(call("gate", ed(QUE), 2, "도구 촬영: 촬영_도구실습 남음"), [TOOLS], [VIDEO + "(", VSCODE, LINES], "도구 실습 촬영은 영상 · 영상_길 + 촬영_도구실습")
+        says(call("gate", ed(VQUE), 2, "웹 VS Code 촬영: 촬영_웹VSCode 남음"), [VSCODE], [VIDEO + "(", TOOLS], "웹 VS Code 촬영은 영상 · 영상_길 + 촬영_웹VSCode")
         says(call("gate", ed(S + "실습/02회차/대본/05_실습.md"), 2, "실습 대본: 강사말 남음"), [LINES], [VIDEO + "(", TOOLS], "실습 대본은 강사말 + 영상")
         call("read", rd(TOOLS), 0, "촬영_도구실습")
         call("gate", ed(QUE), 0, "도구 실습 촬영 통과")
