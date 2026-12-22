@@ -485,7 +485,7 @@ def trials(out, relay):
     sent = [(m.get('content') or '') for b in relay.log[:1] for m in (b['body'] or {}).get('messages', []) if m.get('role') == 'system']
     c('결과의 형식이 있으면 그 이름 · 한 줄 설명 · 메모를 지시 뒤에 붙여 모델에 보냄(모델은 파일을 읽지 못한다)',
       len(sent) == 1 and sent[0].find('## 결과의 형식') > 0 and '## 결과의 형식 (app/features/result_fields.json)' in sent[0]
-      and '- 「원인」: 원인 한 줄' in sent[0] and '- 「확인하지 못한 것」: 못 본 것' in sent[0] and '\n메모\n' in sent[0] and '- 메모' not in sent[0]
+      and '- "원인": 원인 한 줄' in sent[0] and '- "확인하지 못한 것": 못 본 것' in sent[0] and '「원인」' not in sent[0] and '\n메모\n' in sent[0] and '- 메모' not in sent[0]
       and 'JSON 앞뒤에 다른 글은 적지 않는다.' in sent[0], sent[:1])
     res = (t or {}).get('result') or {}
     c('make_result가 도구 결과를 근거에 그대로 옮김', res.get('values', {}).get('근거') == [{'item': 'nut', 'count': 0, 'warehouse': 'west', 'note': '<b>x</b>'}], res)
@@ -494,6 +494,12 @@ def trials(out, relay):
     c('결과 화면: 결과의 형식이 있으면 이름마다 결과와 답안지 한 표, LLM의 답 그대로는 접음(결론 표를 따로 두지 않음), 빠진 것 알림은 줄바꿈되는 글',
       '<th>담은 것</th>' in rpage and '<summary>LLM의 마지막 답 그대로</summary>' in rpage and '에이전트의 결론' not in rpage
       and '<p class="problem">「확인하지 못한 것」이 없습니다.</p>' in rpage and '결과 형식 알림이 있어요' in rpage, '')
+    wlab = make_lab(out / 'lab-result-wrapped', port, extra=extra | {'app/features/result.py': "def make_result(answer, tool_runs):\n"
+                    "    return {'values': {'원인': '가', '근거': '나', '확인하지 못한 것': '다'}, 'fields': ['원인', '근거', '확인하지 못한 것']}\n"})
+    code, text = run(wlab, 'agent', 'A3')
+    got = ((trace_of(wlab, 'alarm-A3') or {}).get('result') or {}).get('problems') or []
+    c('이름을 다른 이름 아래에 한 겹 더 싸서 돌려주면(학생 역 Codex가 실제로 그랬다, 2026-12-23) 고칠 곳 하나만 알림', len(got) == 1 and '「values」 아래에 한 겹 더' in got[0]
+      and 'app/features/result.py의 make_result' in got[0] and good(code, text), (got, text))
 
     print('10. 중계 오류 가르기')
     cases = [('401', '키(LLM_API_KEY)가 받은 키와 다르거나', 1), ('model', 'LLM 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다', 1),
@@ -652,6 +658,7 @@ MUTANTS = {   # 이름 → (바꿀 글, 바꿔 넣을 글) — 시험이 실제�
     'no_iso': ("    if isinstance(o, (datetime, date, dtime)):\n        return o.isoformat()\n", ''),
     'no_unfence': ("    return m.group(1) if m and '```' not in m.group(1) else text\n", '    return text\n'),
     'no_format_sent': ("    form = load_format()\n    if form:\n        text += ", "    form = None\n    if form:\n        text += "),
+    'no_wrap_check': ('    if wrap is not None:', '    if False:'),
     'kept_any': ("    p = ROOT / RESPONSES / f'{key}.json'\n    if not p.is_file():", "    p = (kept_answers() or [ROOT / RESPONSES / f'{key}.json'])[0]\n    if not p.is_file():"),
 }
 

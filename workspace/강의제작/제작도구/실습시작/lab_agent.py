@@ -46,7 +46,7 @@
                                 한 걸음 = 모델 한 번 + 그 답에서 요청한 도구 실행. _로 시작하는 이름은 사람이 읽는 메모로 본다.
     app/features/expected.csv   (있으면) 답안지 — 첫 열이 경보 번호이고, 나머지 열을 결과 화면에서 결론 옆에 나란히 보인다. # 줄은 건너뛴다.
     app/features/result.py      (있으면) 결과를 정해 둔 형식에 담는 학생 코드 — make_result(answer, tool_runs)가 {이름: 값}을 돌려준다.
-                                answer = 모델의 마지막 답 글(답 전체를 감싼 ```json … ``` 울타리 하나는 벗겨 넘긴다),
+                                형식의 이름이 맨 바깥에 바로 온다(다른 이름 아래에 한 겹 더 싸면 화면에 담지 못한다). answer = 모델의 마지막 답 글(답 전체를 감싼 ```json … ``` 울타리 하나는 벗겨 넘긴다),
                                 tool_runs = [{"step", "tool", "arguments", "status", "result", "seconds"}]
                                 (실행한 도구 호출과 돌려준 결과 그대로 — 근거를 도구 결과에서 옮겨 넣을 때 쓴다).
     app/features/result_fields.json
@@ -497,8 +497,8 @@ def format_text(form, relative):
     memo = ' '.join(n.strip() for n in notes if isinstance(n, str) and n.strip())      # 메모는 이름 목록 밖의 문장으로 — 목록 줄로 섞이면 모델이 메모를 맨 위 이름으로 읽는다
     return (f'## 결과의 형식 ({relative})\n'
             + (memo + '\n' if memo else '')
-            + '마지막 답은 아래 이름을 모두 맨 위에 둔 JSON 객체 하나로 낸다 — 다른 이름으로 한 번 더 감싸지 않는다. JSON 앞뒤에 다른 글은 적지 않는다. 이름은 글자 그대로 쓰고, 이름마다 옆에 적힌 것을 적는다.\n'
-            + ''.join(f'- 「{k}」: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n' for k, v in fields)).rstrip('\n')
+            + '마지막 답은 아래 이름을 모두 맨 위에 둔 JSON 객체 하나로 낸다 — 다른 이름으로 한 번 더 감싸지 않는다. JSON 앞뒤에 다른 글은 적지 않는다. 이름은 큰따옴표까지 글자 그대로 쓰고, 이름마다 옆에 적힌 것을 적는다.\n'
+            + ''.join(f'- {json.dumps(k, ensure_ascii=False)}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n' for k, v in fields)).rstrip('\n')      # 이름은 JSON 꼴로 보인다 — 「원인」으로 적어 보내자 모델이 낫표를 흉내 내 JSON이 깨졌다(104번 중 1번, 2026-12-23)
 
 
 def load_instructions():
@@ -1125,7 +1125,14 @@ def fill_result(trace):
     if result is not None and not isinstance(result, dict):
         problems.append(f'결과는 {{"이름": 값}} 꼴이어야 합니다(받은 것: {type(result).__name__}).')
         result = None
-    if result is not None and fields:
+    wrap = None
+    if result is not None and fields and not any(f in result for f in fields):
+        wrap = next((k for k, v in result.items() if isinstance(v, dict) and any(f in v for f in fields)), None)
+    if wrap is not None:      # 형식의 이름이 모두 다른 이름 아래에 있다 — 풀어서 쓰지 않고, 이름마다 「없습니다」 대신 고칠 곳 하나를 알린다
+        who = f'{code_file}의 make_result가 돌려준 결과' if has_code else '마지막 답'
+        problems.append(f'{who}에서 「{fields[0]}」 같은 이름이 「{wrap}」 아래에 한 겹 더 싸여 있어 화면에 담지 못했습니다. '
+                        f'이름이 맨 바깥에 바로 오게 고칩니다(이 줄을 Codex에 붙여 고쳐 달라고 하면 됩니다).')
+    elif result is not None and fields:
         problems += [f'「{f}」{josa(f, "이가")} 없습니다.' for f in fields if f not in result]
         problems += [f'「{f}」{josa(f, "이가")} 비어 있습니다.' for f in fields if f in result and result[f] in (None, '', [], {})]
         problems += [f'「{f}」{josa(f, "은는")} {form_file}의 형식에 없는 이름입니다.' for f in result if f not in fields]
