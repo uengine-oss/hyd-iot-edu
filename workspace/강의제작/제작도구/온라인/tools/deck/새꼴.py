@@ -106,15 +106,15 @@ def 변(a, b, ra, rb, color=GREY, sw=3, 촉=False, **kw):
 # ── 동그라미와 화살표의 스타일(사용자 2026-12-22 「1 또는 2로 이정도 ㅇㅇ」 — 납작한 동그라미 하나에 글자만 두면 단조롭다) ─────────
 def 겹고리(cx, cy, r, 강조=False):
     """글자가 드는 동그라미: 흰 바탕에 하늘색 테와 옅은 고리. 강조 = 파란 동그라미에 고리 둘(화살표가 모이는 곳 하나에만).
-    글은 f.lab 으로 얹는다 — 흰 동그라미는 파란 글자(r 35에 「원인 2」면 t=13.5, tc=BLUE), 강조는 흰 글자. 글자 둘레에 여유가 없으면 동그라미를 키운다
-    (사용자 2026-12-22: 하늘색 바탕에 남색 글자를 「글자 색이랑 크기가 좀 맘에안든」다며 「흰 바탕에 파란 글자」를 골랐다)."""
+    글은 f.lab 으로 얹는다(r 35에 「원인 2」면 t=13.5, tc=BLUE). 글자 둘레에 여유가 없으면 동그라미를 키운다.
+    고를 수 있는 모양의 하나일 뿐이다 — 파란 바탕에 흰 글자 · 흰 아이콘도 좋다. 하늘색 바탕에 검은 글자만 어색했다(사용자 2026-12-23 「이런걸로 고정해서 제한을 두면안됨」)."""
     if 강조:
         return [circle(cx, cy, r + 25, fill='#D2E6F7', stroke='none', sw=0), circle(cx, cy, r + 13, fill='#B5D3EF', stroke='none', sw=0), circle(cx, cy, r + 5, fill=WHITE, stroke='none', sw=0), circle(cx, cy, r, fill=BLUE, stroke='none', sw=0)]
     return [circle(cx, cy, r + 7, fill='#C0E2FA', stroke='none', sw=0), circle(cx, cy, r + 2, fill=SKY, stroke='none', sw=0), circle(cx, cy, r - 2, fill=WHITE, stroke='none', sw=0)]
 
 
 def 테두리원(cx, cy, r, 고리=True):
-    """그림이나 아이콘이 드는 동그라미: 흰 바탕에 파란 선, 바깥에 가는 고리 하나."""
+    """흰 바탕에 파란 선, 바깥에 가는 고리 하나. 그림이나 아이콘을 얹기 좋다(파랗게 채운 동그라미에 흰 아이콘을 얹어도 된다)."""
     return ([circle(cx, cy, r + 8, stroke='#8DB9E2', sw=2.2)] if 고리 else []) + [circle(cx, cy, r, fill=WHITE, stroke=BLUE, sw=3.5)]
 
 
