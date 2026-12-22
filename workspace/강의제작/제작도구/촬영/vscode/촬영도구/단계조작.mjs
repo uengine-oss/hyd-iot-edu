@@ -345,7 +345,8 @@ export async function 결과보이기(c, ctx, s, o = {}) {
   if (stuck && forced) stop(ctx, '결과 화면을 굴려도 대상이 화면 안에 다 들어오지 않음(높이 ' + Math.round(H) + 'px) — ' + JSON.stringify(s));
   last = r.top; await c.clearEmph();
   if (stuck) { forced = true; await c.serial(() => ctx.p.evaluate(d => scrollBy(0, d), Y - want)); }
-  else await c.serial(() => ctx.p.mouse.wheel(0, Math.max(-600, Math.min(600, Y - want))));
+  // 아주 먼 대상은 크게 굴린다 — 600px씩이면 423줄 표의 아래쪽 줄(4회차 is0202)에 마흔 번으로도 닿지 못하고, 닿아도 스무 초 넘게 굴러가는 화면만 찍힌다
+  else { const 폭 = Math.abs(Y - want) > 3600 ? 2400 : 600; await c.serial(() => ctx.p.mouse.wheel(0, Math.max(-폭, Math.min(폭, Y - want)))); }
   // 휠이 화면을 굴리기까지 0.3~0.6초 걸린다(2026-12-08 실측 — 바쁘면 더). 정해 둔 시간만 기다리면 아직 안 굴러간 것을 「더 안 굴러감」으로 본다 — 움직일 때까지(2초까지) 보고, 움직였으면 멎은 뒤 잰다
   for (let t = 0, prev = r.top; t < 40; t++) {
    await ctx.sleep(50);
