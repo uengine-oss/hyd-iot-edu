@@ -2,7 +2,7 @@
 from 조각 import *   # noqa: F401,F403
 
 
-def 조장(cx, cy, s=1.0): return 운전원(cx, cy, s, NAVY)
+def 생산관리자(cx, cy, s=1.0): return 운전원(cx, cy, s, NAVY)
 
 
 def s45():
@@ -107,16 +107,16 @@ def s51():
 
 
 def s52():
-    """위: 점선 시계가 울리면 토큰이 하나 더 나와 조장에게 알린다. 승인에 있던 토큰은 그대로다. 아래: 처음에는 아침 6시에야 알았고, 이번에는 10분 만에 알았다."""
+    """위: 점선 시계가 울리면 토큰이 하나 더 나와 생산관리자에게 알린다. 승인에 있던 토큰은 그대로다. 아래: 처음에는 아침 6시에야 알았고, 이번에는 10분 만에 알았다."""
     f = Fig('52_10분뒤알림.svg'); y = 176
     f.add(면(0, 0, 1200, 306)); f.add(큰작업(36, 40, 330, 136, 'user')).lab('운전원 승인', '', 206, 92, 300, t=24, mid=True)
     f.add(화살([(370, y), (528, y)], BLUE, 6, 21), 토큰(446, y, 19), 토큰(200, 140, 16), 시계(320, y, 44)).lab('02:12', '', 320, 228, 170, t=22, tc=BLUE)
-    f.add(조장(612, 170, 1.6), 풍선(716, 100, 250, 92, (668, 160), '왼', fill=WHITE, edge='none')).lab('조장', '', 612, 246, 130, t=19).lab('“승인 좀 // 봐 주세요.”', '', 841, 146, 240, t=20, mid=True)
+    f.add(생산관리자(612, 170, 1.6), 풍선(716, 100, 250, 92, (668, 160), '왼', fill=WHITE, edge='none')).lab('생산관리자', '', 612, 246, 170, t=19).lab('“승인 좀 // 봐 주세요.”', '', 841, 146, 240, t=20, mid=True)
     f.add(곧은(976, 146, 1056, 146, NAVY, 6, 20), 운전원(1120, 170, 1.6)).lab('운전원', '', 1120, 246, 130, t=19)
-    for y, t, w, e, c in ((372, '처음', 700, '06:00에야 봤다', NAVY), (454, '이번', 74, '10분 만에 조장이 안다', BLUE)):
+    for y, t, w, e, c in ((372, '처음', 650, '06:00에야 봤다', NAVY), (454, '이번', 74, '10분 만에 생산관리자가 안다', BLUE)):
         f.lab(t, '', 0, y, 110, t=22, al='l', tc=c if c == BLUE else None, mid=True)
-        f.add(rect(116, y - 24, 700, 48, 24, fill=FLAT, stroke='none', sw=0), rect(116, y - 24, w, 48, 24, fill=c, stroke='none', sw=0)).lab(e, '', 846, y, 350, t=22, al='l', tc=c if c == BLUE else None, mid=True)
-    f.add(달(780, 372, 15, NAVY), 아이콘('bell-ringing', 153, 454, 32, WHITE, 2)).lab('아무도 못 본 네 시간', '', 440, 372, 460, t=17, tc=WHITE, mid=True)
+        f.add(rect(116, y - 24, 650, 48, 24, fill=FLAT, stroke='none', sw=0), rect(116, y - 24, w, 48, 24, fill=c, stroke='none', sw=0)).lab(e, '', 792, y, 408, t=21, al='l', tc=c if c == BLUE else None, mid=True)
+    f.add(달(730, 372, 15, NAVY), 아이콘('bell-ringing', 153, 454, 32, WHITE, 2)).lab('아무도 못 본 네 시간', '', 420, 372, 460, t=17, tc=WHITE, mid=True)
     return f
 
 
@@ -144,7 +144,7 @@ def s54():
     for x, t in zip(xs, ('진단', '승인', '명령', '보고')): f.lab('', t, x, 232, 110, d=16, dc=NAVY)
     f.add(면(718, 0, 482, 511, FLAT)).lab('1호기 건에서 한 일', '', 750, 14, 420, t=21, al='l')
     f.add(line(780, 114, 780, 458, stroke=GREY, sw=5))
-    for i, (k, t, d) in enumerate((('', '02:02', '에이전트가 추천했다'), ('bell-ringing', '02:12', '조장에게 알렸다'), ('user-check', '02:25', '운전원이 승인했다'), ('snowflake', '02:25', '냉각 명령을 보냈다'), ('file-text', '02:26', '결과를 보고했다'))):
+    for i, (k, t, d) in enumerate((('', '02:02', '에이전트가 추천했다'), ('bell-ringing', '02:12', '생산관리자에게 알렸다'), ('user-check', '02:25', '운전원이 승인했다'), ('snowflake', '02:25', '냉각 명령을 보냈다'), ('file-text', '02:26', '결과를 보고했다'))):
         y = 114 + i * 86
         f.add(점(780, y, 33, WHITE), 점(780, y, 28, BLUE), 아이콘(k, 780, y, 32, WHITE, 1.9) if k else 로봇(780, y + 4, .5)).lab(d, t, 832, y, 350, t=19, d=16, al='l', dc=BLUE, mid=True)
     f.lab('한 달 치를 모으면 막히는 데가 보인다', '', 0, 316, 690, t=19, al='l')
