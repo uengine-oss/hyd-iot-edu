@@ -245,11 +245,13 @@
 <path d="M 216,412 L 231,412 A 4 4 0 0 1 235,416 L 235,421 A 4 4 0 0 1 231,425 L 216,425 A 4 4 0 0 1 212,421 L 212,416 A 4 4 0 0 1 216,412 Z" stroke="none" stroke-width="0" fill="#13294B" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 444,412 L 459,412 A 4 4 0 0 1 463,416 L 463,421 A 4 4 0 0 1 459,425 L 444,425 A 4 4 0 0 1 440,421 L 440,416 A 4 4 0 0 1 444,412 Z" stroke="none" stroke-width="0" fill="#D3D9E1" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="782" y1="214" x2="1200" y2="214" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="804" cy="314" r="22" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<g transform="translate(789.15,299.15) scale(1.2375)">
-  <path fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
-<circle cx="804" cy="404" r="22" fill="#13294B" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
-<g transform="translate(789.15,389.15) scale(1.2375)">
-  <path fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" />
-  <path fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" /></g>
+<circle cx="802" cy="314" r="29" fill="none" stroke="#8DB9E2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="802" cy="314" r="21" fill="#FFFFFF" stroke="#1A6FC4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(788.35,300.35) scale(1.1375)">
+  <path fill="none" stroke="#1A6FC4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+<circle cx="802" cy="404" r="29" fill="none" stroke="#9FADC0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="802" cy="404" r="21" fill="#FFFFFF" stroke="#13294B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(788.35,390.35) scale(1.1375)">
+  <path fill="none" stroke="#13294B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" />
+  <path fill="none" stroke="#13294B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" /></g>
 </svg>
