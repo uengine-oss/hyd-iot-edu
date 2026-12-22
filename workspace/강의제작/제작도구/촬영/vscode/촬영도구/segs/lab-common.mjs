@@ -71,19 +71,19 @@ export const LABS = {
  //   표 읽기가 다른 05 결과 화면 두 구간(ca-09c · ca-10)은 v34 표 읽기로 다시 만든 결과로 찍었다.
  ca: {dir: 'D:/HYD-Practice/cap-89438b41/action-criteria-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_3회차/통합반-action-criteria-lab-v32.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_3회차/실전반-action-criteria-lab-v32.zip', features: 4, cues: '통합_03_05_SOP와결정표_큐.json', readme: false, extra: false},
  cj: {dir: 'D:/HYD-Practice/cjp-4d650915/judgement-lab', zip: OUT + '통합반/실습/03회차/랩/judgement-lab.zip', plus: OUT + '실전반/실습/03회차/랩/judgement-lab.zip', features: 6, cues: '통합_03_06_판단기능과성과견주기_큐.json', readme: false, extra: false},
- // ie · ib · iu = 새 4회차 VS Code 실습 두 편의 랩 폴더 셋(추출 · 넣기 · 갱신). 실습 1 = ie(1-1 추출) → ib(1-2 개체 연결과 볼 줄 고르기), 실습 2 = ib(2-1 검토와 적재) → iu(2-2 갱신)이고,
- // 녹화는 한 번에 찍고 랩 폴더가 바뀌는 자리에서 잘라 영상 넷이 된다(2026-12-18 사용자). 편 폴더는 영상마다 하나(합성/통합_04_04-1 · 04-2 · 05-1 · 05-2 — 단계표 한 장이 랩 폴더 하나를 받는다).
- // 반마다 실습 ZIP이 달라(위 ca · cj와 같은 꼴) 촬영 폴더는 통합반 ZIP(extra: false)이고 plus는 실전반 ZIP이다. 덧붙임 편(실전_04_04-1덧 · 05-1덧 · 05-2덧, 구간 · 큐 머리 xe · xl · xu)의
+ // ie · ib · iu = 4회차 VS Code 1~4의 랩 폴더 셋(추출 · 넣기 · 갱신). VS Code 1 = ie(합성/통합_04_04) · VS Code 2 = ib(통합_04_05 — 이을 자리와 볼 줄) · VS Code 3 = ib(통합_04_06 — 검토와 넣기, 2의 끝에서 잇는다) · VS Code 4 = iu(통합_04_07 — 갱신)이다.
+ // is = VS Code 5(통합_04_08 — 매뉴얼 열아홉 편으로 돌려 보기). 편 폴더는 영상마다 하나이고, 단계표 한 장이 랩 폴더 하나를 받는다.
+ // 반마다 실습 ZIP이 달라(위 ca · cj와 같은 꼴) 촬영 폴더는 통합반 ZIP(extra: false)이고 plus는 실전반 ZIP이다. 덧붙임 편(실전_04_04덧 · 04_06덧 · 04_07덧, 구간 · 큐 머리 xe · xl · xu)의
  // 되돌리기(segs/ingest4.mjs overlayExtra4)가 통합반 편 끝 폴더에 실전반 몫(extra/ · 규칙 파일 · 추가 단계에서만 치는 명령)을 얹은 뒤 그 끝 화면에서 잇는다.
  // 그 편 첫 부탁에서 Codex가 extra/의 자료를 data/의 같은 자리에 넣으므로, ie · ib · iu 되돌리기는 ZIP과 다른 파일을 모두 ZIP 판으로 돌린다.
- // cues는 그 랩의 첫 영상 큐 파일이다(ib의 2-1 표 · 덧 표는 표 머리 「- 큐 파일:」로 제 큐 파일을 준다). 큐 파일은 녹화 뒤 대본을 영상 넷으로 나눌 때 큐만들기.py가 만든다.
- // 지금 ZIP은 4회차 작업 폴더 `화면찍기/랩/`의 녹화용 판이다(2026-12-19 — 장면 고침 · 위화감 고침을 넣은 실습시작으로 지음, sha256 앞 8자리가 폴더 이름). 산출물에 --apply한 뒤 녹화할 때는 zip · plus를 산출물 자리로 고치고, 바이트가 바뀌면 새 폴더에 풀어 dir도 고친다.
- // iu의 ZIP(앞 실습 몫 — 넣는 기능 · 판정 표)은 강사 판이다. 2-1 녹화 판으로 다시 지어 그래프 이름을 이을지는 05 대본 제작 확인용대로 2-1 녹화 뒤에 정하고, 다시 지으면 새 폴더에 풀어 이 줄을 고친다.
+ // cues는 그 랩의 첫 영상 큐 파일이다(통합_04_06 표와 덧 표는 표 머리 「- 큐 파일:」로 제 큐 파일을 준다). 큐 파일은 녹화 뒤 큐만들기.py가 만든다.
+ // 지금 ZIP은 확정 대본에 맞춘 실습시작(workspace 628bfb79)으로 지은 판을 녹화ZIP_4회차/에 옮긴 것이다(2026-12-22, 이름 끝이 sha256 앞 8자리). 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
+ // iu의 ZIP(앞 실습 몫 — 넣는 기능 · 판정 표)은 강사 판이다. 통합_04_06 녹화 판으로 다시 지어 그래프 이름을 이을지는 그 편을 녹화한 뒤에 정하고, 다시 지으면 새 폴더에 풀어 이 줄을 고친다.
  // 옛 4회차 줄(i404 · i405)은 옛 판 지울 목록에 든다.
- ie: {dir: 'D:/HYD-Practice/iep-a360690b/ingest-extract-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_int.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-extract-lab_pra.zip', features: 4, cues: '통합_04_04-1_추출_큐.json', readme: false, extra: false},
- ib: {dir: 'D:/HYD-Practice/ibp-f1afd765/ingest-load-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_int.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-load-lab_pra.zip', features: 12, cues: '통합_04_04-2_개체연결과볼줄고르기_큐.json', readme: false, extra: false},
- iu: {dir: 'D:/HYD-Practice/iup-027035b7/ingest-update-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_int.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/2026-12-16_통합4-정독윤문/화면찍기/랩/ingest-update-lab_pra.zip', features: 13, cues: '통합_04_05-2_갱신_큐.json', readme: false, extra: false},
- is: {dir: 'D:/HYD-Practice/isp-0979a310/ingest-update-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_4회차보기/ingest-update-lab_열아홉편_0979a310.zip', features: 14, cues: '통합_04_06_열아홉편으로돌려보기_큐.json', readme: false, extra: false},
+ ie: {dir: 'D:/HYD-Practice/iep-a360690b/ingest-extract-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_4회차/통합반-ingest-extract-lab-a360690b.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_4회차/실전반-ingest-extract-lab-e29a5ad8.zip', features: 4, cues: '통합_04_04_매뉴얼골라나누고뽑기_큐.json', readme: false, extra: false},
+ ib: {dir: 'D:/HYD-Practice/ibp-d072b5ad/ingest-load-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_4회차/통합반-ingest-load-lab-d072b5ad.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_4회차/실전반-ingest-load-lab-47276285.zip', features: 12, cues: '통합_04_05_이을자리찾고볼줄고르기_큐.json', readme: false, extra: false},
+ iu: {dir: 'D:/HYD-Practice/iup-aee81395/ingest-update-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_4회차/통합반-ingest-update-lab-aee81395.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_4회차/실전반-ingest-update-lab-b9cf23aa.zip', features: 13, cues: '통합_04_07_새매뉴얼로갱신하기_큐.json', readme: false, extra: false},
+ is: {dir: 'D:/HYD-Practice/isp-0979a310/ingest-update-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_4회차보기/ingest-update-lab_열아홉편_0979a310.zip', features: 14, cues: '통합_04_08_열아홉편으로돌려보기_큐.json', readme: false, extra: false},
  // ag · ha = 새 5회차 VS Code 1 · 2(원인 후보를 좁히는 에이전트 만들기 · 할 일까지 추천해 넘기게 키우기, 편 폴더 합성/통합_05_04 · 통합_05_06).
  // 실전반 덧붙임 편(실전_05_04덧 · 실전_05_06덧, 구간 · 큐 머리 xn · xh)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다. 두 반은 반마다 실습 ZIP을 받아(2026-12-16 「반으로 나누셈」) 촬영 폴더는 통합반 ZIP이고, 덧붙임 자료(extra/)와 그것을 가리키는 규칙 파일 끝 줄은 실전반 ZIP(plus)에만 있다 — 덧붙임 편 되돌리기가 그 몫을 얹은 뒤 잇는다(3회차 ca와 같은 꼴, extra: false).
  // 두 반 ZIP은 녹화 전 시험을 마친 시험 사본(build_session5_projects --dest, 5회차 작업 폴더 랩_w17 — 2026-12-22 확정 대본의 새 장면(걸음 한도 · 기준 바꾸기 · 찾은 문제 고치기)이 든 가이드, 조치 방법마다 매뉴얼 절 · 첫머리 글이 든 그래프)을 녹화ZIP_5회차/에 옮긴 것이다. 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
