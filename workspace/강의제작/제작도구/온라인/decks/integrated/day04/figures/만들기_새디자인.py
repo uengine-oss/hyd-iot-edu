@@ -32,9 +32,14 @@ def 점노드(cx, cy, r, 꼴='있음'):
     return [circle(cx, cy, r, fill=WHITE, stroke=SKY, sw=4.5)]
 
 
-def 뜻원(cx, cy, r, 꼴, color=BLUE):
-    """아이콘 하나가 드는 동그라미. 색이 뜻을 가질 때(채택 · 수정은 파랑, 제외는 회색, 보류는 남색) 쓴다."""
-    return [circle(cx, cy, r + 8, stroke={BLUE: '#8DB9E2', MUTED: '#BCC5D0', NAVY: '#9FADC0'}[color], sw=2.2), circle(cx, cy, r, fill=WHITE, stroke=color, sw=3.5), 아이콘(꼴, cx, cy, r * 1.3, color, 2.2)]
+def 뜻원(cx, cy, r, 꼴, color=BLUE, 채움=False):
+    """아이콘 하나가 드는 동그라미. 흰 바탕과 채운 것을 한 장에 섞어 쓴다(사용자 2026-12-23 「꼭 속이 하얀색일 필욘ㄴ없어 … 골고루」)."""
+    return [circle(cx, cy, r + 8, stroke={BLUE: '#8DB9E2', MUTED: '#BCC5D0', NAVY: '#9FADC0'}[color], sw=2.2), circle(cx, cy, r, fill=color if 채움 else WHITE, stroke=color, sw=3.5), 아이콘(꼴, cx, cy, r * 1.3, WHITE if 채움 else color, 2.2)]
+
+
+def 파란고리(cx, cy, r):
+    """겹고리의 채운 꼴 — 파랑에 흰 글자."""
+    return [circle(cx, cy, r + 7, fill='#C0E2FA', stroke='none', sw=0), circle(cx, cy, r + 1, fill=BLUE, stroke='none', sw=0)]
 
 
 def s05():
@@ -56,9 +61,9 @@ def s05():
     y = 384
     f.add(면(0, 296, 1200, 215))
     f.lab('그때 읽으면', '어디서 읽을지만 / 적어 둔다', 36, 403, 230, t=20, al='l', tc=BLUE, mid=True)
-    f.add(면(286, 316, 296, 168, WHITE, 20), 변((350, y), (512, y), 47, 53, SKY, 4), 겹고리(350, y, 40), 겹고리(512, y, 46))
+    f.add(면(286, 316, 296, 168, WHITE, 20), 변((350, y), (512, y), 47, 53, SKY, 4), 겹고리(350, y, 40), 파란고리(512, y, 46))
     f.lab('', '지식 그래프', 434, 460, 200, d=14, dc=BLUE, mid=True)
-    f.lab('2호기', '', 350, y, 84, t=14, tc=BLUE, mid=True).lab('유온 // 태그', '', 512, y, 90, t=14, tc=BLUE, mid=True)
+    f.lab('2호기', '', 350, y, 84, t=14, tc=BLUE, mid=True).lab('유온 // 태그', '', 512, y, 90, t=14, tc=WHITE, mid=True)
     f.add(화살([(596, y), (716, y)], BLUE, sw=4, size=14), 통(788, y - 8, 104, 104), 화살([(860, y), (944, y)], BLUE, sw=4, size=14))
     f.lab('시계열 저장소', '유온의 **원천**', 788, 434, 200, t=15)
     f.lab('54 ℃', '지금 유온', 966, y + 4, 224, t=32, al='l', tc=BLUE, mid=True)
@@ -164,8 +169,8 @@ def s16():
     cool, eq = [(820, 104), (820, 200), (820, 296)], [(1080, 104), (1080, 200), (1080, 296)]
     f.add(변(A, B, 80, 88, BLUE, 4, stroke_dasharray='10 9'))
     for c, e in zip(cool, eq):
-        f.add(변(c, e, 43, 43, SKY, 4), 변(B, c, 88, 51, BLUE, 4, stroke_dasharray='10 9'), 겹고리(*c, 36), 겹고리(*e, 36))
-        f.lab('오일 // 쿨러', '', *c, 90, t=14, tc=BLUE, mid=True)
+        f.add(변(c, e, 43, 43, SKY, 4), 변(B, c, 88, 51, BLUE, 4, stroke_dasharray='10 9'), 파란고리(*c, 36), 겹고리(*e, 36))
+        f.lab('오일 // 쿨러', '', *c, 90, t=14, tc=WHITE, mid=True)
     for i, e in enumerate(eq, 1):
         f.lab(f'{i}호기', '', *e, 90, t=14, tc=BLUE, mid=True)
     f.add(노드(*A, 72, '새'), 노드(*B, 80, '새'))
@@ -203,7 +208,7 @@ def s23():
     f.lab('58줄', '매뉴얼 두 편에서 뽑은 242줄 가운데 / 사람이 본 줄은 네 줄에 한 줄쯤이다', 772, 22, 428, t=44, d=14, al='l')
     f.add(line(782, 214, 1200, 214, stroke=GREY, sw=2))
     f.lab('', '무작위로 뽑은 줄이', 772, 232, 420, d=14, al='l', dc=MUTED)
-    f.add(뜻원(802, 314, 21, 'check'), 뜻원(802, 404, 21, 'refresh', NAVY))
+    f.add(뜻원(802, 314, 21, 'check', 채움=True), 뜻원(802, 404, 21, 'refresh', NAVY))
     f.lab('', '미리 정한 것보다 적게 틀렸으면', 838, 298, 360, d=14, al='l', dc=MUTED, mid=True).lab('나머지도 넣는다', '', 838, 329, 360, t=17, al='l', mid=True)
     f.lab('', '미리 정한 것보다 많이 틀렸으면', 838, 388, 360, d=14, al='l', dc=MUTED, mid=True).lab('지시를 고쳐 전부 다시 뽑는다', '', 838, 419, 362, t=17, al='l', mid=True)
     return f
@@ -347,7 +352,7 @@ def s11():
     f.lab('붙여 둔다', '', 30, 424, 200, t=19, al='l', tc=BLUE, mid=True)
     쪽지(360, 64, '8.7절', '쿨러 핀 세척', BLUE)
     쪽지(424, 64, '8.4절', '쿨러 냉각 성능 상실', BLUE, BLUE)
-    f.add(circle(548, 424, 25, fill=WHITE, stroke=BLUE, sw=3), 아이콘('settings', 548, 424, 32, BLUE, 1.9), 화살([(586, 424), (756, 424)], BLUE, sw=4, size=13))
+    f.add(circle(548, 424, 25, fill=BLUE, stroke=WHITE, sw=3), 아이콘('settings', 548, 424, 32, WHITE, 1.9), 화살([(586, 424), (756, 424)], BLUE, sw=4, size=13))
     f.lab('', '코드', 671, 400, 80, d=14, dc=BLUE, mid=True)
     f.lab('LLM에게 보낼 글이 준비됐다', '8.4절을 꺼내 붙이는 일은 코드가 한다', 768, 424, 420, t=18, d=14, al='l', tc=BLUE, mid=True)
     return f
@@ -550,7 +555,7 @@ def s22():
     칸 = ((147, 'check', BLUE, '채택', '근거 문장과 뜻이 같고 / 여기에 넣을 지식이다', '그대로 넣는다'), (433, 'pencil', BLUE, '수정', '틀리거나 / 빠진 데가 있다', '고쳐서 넣는다'),
           (747, 'x', MUTED, '제외', '매뉴얼에 있어도 / 여기에 넣을 지식이 아니다', '넣지 않는다'), (1057, 'question-mark', NAVY, '보류', '매뉴얼을 다시 읽어도 / 잘 모르겠다', '물어보고 정한다'))
     for x, i, c, t, d, v in 칸:
-        f.add(뜻원(x, 47, 25, i, c))
+        f.add(뜻원(x, 47, 25, i, c, 채움=c == BLUE))
         f.lab(t, d, x, 84, 276, t=26, d=14, tc=c if c != NAVY else None)
         f.lab(v, '되풀이되면 지시도 고친다' if t == '수정' else '', x, 434, 270, t=18, tc=c if c != NAVY else None)
         f.add(rect(x - 125, 216, 250, 206, 12, fill=WHITE, stroke='none', sw=0))
@@ -585,7 +590,7 @@ def s24():
     for x in xs:
         f.add(변(c, (x, 350), 90, 19, BLUE, 4), 점노드(x, 350, 17))
     for i, y in enumerate((104, 156, 208), 1):
-        f.add(변(c, (1000, y), 90, 17, BLUE, 4), 점노드(1000, y, 15))
+        f.add(변(c, (1000, y), 90, 17, BLUE, 4), 노드(1000, y, 16))
         f.lab('', f'{i}호기 오일 쿨러', 1020, y, 164, d=14, al='l', mid=True)
     f.add(겹고리(*c, 64, True))
     f.lab('쿨러 냉각 // 성능 상실', '', *c, 134, t=15, tc=WHITE, mid=True).lab('', '이미 있던 노드에 잇는다', 1076, 236, 220, dc=MUTED)
@@ -598,11 +603,11 @@ def s24():
 def s25():
     """왼쪽 지식 노드에 출처라는 꼬리표가 달려 있다 — 매뉴얼 · 판 · 절 · 근거 문장 · 사람이 봤는지. 오른쪽은 꼬리표가 있을 때 할 수 있는 세 가지."""
     f = Fig('새_25_출처.svg')
-    f.add(겹고리(91, 206, 65, True))
-    f.lab('고압수는 // 쓰지 않는다', '', 91, 206, 150, t=14, tc=WHITE, mid=True)
+    f.add(겹고리(91, 206, 74))
+    f.lab('고압수는 // 쓰지 않는다', '', 91, 206, 150, t=15, tc=BLUE, mid=True)
     f.lab('', '지식', 91, 300, 120, d=15)
     f.add(path('M 262,206 L 316,60 A 20 20 0 0 1 334,48 H 742 A 20 20 0 0 1 762,68 V 344 A 20 20 0 0 1 742,364 H 334 A 20 20 0 0 1 316,352 Z', stroke=BLUE, sw=3.5, fill=PALE),
-          path('M 182,206 C 212,188 250,224 296,206', stroke=NAVY, sw=3.5), circle(300, 206, 12, fill=WHITE, stroke=BLUE, sw=3.5))
+          path('M 174,206 C 206,188 248,224 296,206', stroke=NAVY, sw=3.5), circle(300, 206, 12, fill=WHITE, stroke=BLUE, sw=3.5))
     for i, (a, b) in enumerate((('매뉴얼', '쿨러 매뉴얼'), ('판', '2판'), ('절', '8.7절'), ('근거 문장', '“고압수는 쓰지 않는다.”'), ('검토', '사람이 보고 넣었다'))):
         y = 82 + i * 62
         f.lab('', a, 340, y, 130, d=14, al='l', dc=MUTED, mid=True).lab(b, '', 462, y, 290, t=16, al='l', mid=True)
@@ -610,7 +615,7 @@ def s25():
             f.add(line(350, y - 31, 738, y - 31, stroke=GREY, sw=2))
     f.lab('출처가 있으면', '', 812, 34, 340, t=17, al='l', tc=BLUE)
     for y, i, t in ((122, 'message-question', '어디에 나온 말인지 // 바로 보여 준다'), (220, 'user-search', '틀린 지식이 나오면, 보고도 // 놓친 건지 안 본 건지 안다'), (318, 'refresh', '매뉴얼이 고쳐지면 // 바꿀 지식을 찾는다')):
-        f.add(테두리원(854, y, 31), 아이콘(i, 854, y, 36, BLUE, 1.8))
+        f.add(뜻원(854, y, 30, i, 채움=True))
         f.lab(t, '', 902, y, 298, t=16, al='l', mid=True)
     f.lab('', '앞 단계에서 다 받아 둔 것이라, 버리지 않고 지식에 붙여 두기만 하면 된다', 600, 430, 1000, d=16)
     return f
@@ -653,7 +658,7 @@ def s28():
     f.add(line(706, 12, 706, 320, stroke=GREY, sw=2))
     f.lab('나머지 지식', '내용은 3판에도 똑같이 적혀 있다', 744, 4, 440, t=19, d=14, al='l')
     for x in (770, 910, 1050):
-        f.add(변((x, 128), (x + 70, 184), 16, 16, SKY, 3.5), 점노드(x, 128, 14), 점노드(x + 70, 184, 14))
+        f.add(변((x, 128), (x + 70, 184), 16, 16, SKY, 3.5), 점노드(x, 128, 14), 노드(x + 70, 184, 16))
         if x < 1050:
             f.add(변((x + 70, 184), (x + 140, 128), 16, 16, SKY, 3.5))
     f.lab('2판 → 3판', '출처에 적힌 판 번호만 바꾼다', 744, 268, 420, t=24, d=14, al='l', mid=True)
