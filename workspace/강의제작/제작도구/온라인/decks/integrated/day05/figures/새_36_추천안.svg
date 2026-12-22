@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 511" width="1200" height="511">
+<path d="M 19.5,1.5 L 1180.5,1.5 A 18 18 0 0 1 1198.5,19.5 L 1198.5,491.5 A 18 18 0 0 1 1180.5,509.5 L 19.5,509.5 A 18 18 0 0 1 1.5,491.5 L 1.5,19.5 A 18 18 0 0 1 19.5,1.5 Z" stroke="#D3D9E1" stroke-width="3" fill="#FFFFFF" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="24" y1="54" x2="1176" y2="54" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="24" y1="108" x2="1176" y2="108" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="24" y1="162" x2="1176" y2="162" stroke="#D3D9E1" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1.5" y="216" width="1197" height="237" rx="0" ry="0" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 344,236 L 730,236 A 14 14 0 0 1 744,250 L 744,419 A 14 14 0 0 1 730,433 L 344,433 A 14 14 0 0 1 330,419 L 330,250 A 14 14 0 0 1 344,236 Z" stroke="none" stroke-width="0" fill="#FFFFFF" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="372" cy="316" r="15" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(361.88,305.88) scale(0.8438)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+<circle cx="372" cy="376" r="15" fill="#13294B" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(361.88,365.88) scale(0.8438)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M18 6l-12 12" />
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12" /></g>
+<path d="M 776,236 L 1162,236 A 14 14 0 0 1 1176,250 L 1176,419 A 14 14 0 0 1 1162,433 L 776,433 A 14 14 0 0 1 762,419 L 762,250 A 14 14 0 0 1 776,236 Z" stroke="none" stroke-width="0" fill="#FFFFFF" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="804" cy="316" r="15" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(793.88,305.88) scale(0.8438)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+<circle cx="804" cy="376" r="15" fill="#13294B" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(793.88,365.88) scale(0.8438)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M18 6l-12 12" />
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12" /></g>
+</svg>
