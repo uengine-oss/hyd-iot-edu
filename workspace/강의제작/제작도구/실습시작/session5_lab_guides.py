@@ -32,6 +32,8 @@ NAMES = {'cause': ('5-3', '원인을 좁히는 에이전트', 'cause-agent-lab')
 # 12단계에서 그래프의 냉각 효율 기준을 바꾸는 쿼리 — 시험 도구(reference/session5_guide_requests_trial.LOWER)와 한 글
 LOWER = T5.LOWER
 CAUSES = 'MATCH (f:FailureMode)<-[a:CAUSES]-(c:Cause)-[b:EVIDENCED_BY]->(e:Evidence) RETURN f, a, c, b, e'
+EVIDENCES = ("MATCH (c:Cause {name: '쿨러 핀 오염'})-[:EVIDENCED_BY]->(e:Evidence) "
+             'RETURN e.name, e.rule, e.tag, e.windowSeconds, e.expect, e.threshold ORDER BY e.windowSeconds')      # 녹화(단계표 ag-03b)와 같은 두 쿼리
 RUN, AT = 'python run.py', '2026-11-05T14:00:00+09:00'
 VALUE_TOOL = 'compare_evidence'      # 녹화 · 강사 판의 값 도구 이름 — 학생 도구 이름이 다르면 그 이름으로 친다(확인 글)
 END = '결과 화면: output/result.html\n실행 기록: output/trace/'
@@ -208,10 +210,9 @@ def cause_steps(folder):
             '에이전트의 머리인 LLM을 부르려면 키가 있어야 합니다. 탐색기에서 `.env.example`을 복사해 같은 자리에 붙여 넣고 이름을 `.env`로 바꿉니다. 그 파일을 열어 표의 세 가지 가운데 내 경우에 맞는 길로 키를 넣고 **Ctrl+S**로 저장합니다.',
             '그다음 Docker Desktop을 켜고 지식 그래프를 그래프 DB에 올립니다. 처음에는 이 폴더에서 쓸 그래프 DB를 새로 띄우느라 시간이 좀 걸립니다(터미널에는 그래프 DB가 「랩 DB」라고 나옵니다). '
             '기다리는 동안 경보 파일 `data/alarms.csv`를 열어 봅니다. 1호기 쿨러 경보 세 건은 경보 글이 똑같습니다.',
-            '다 올라가면 터미널에 나온 Neo4j Browser 주소를 열고, 비밀번호는 비운 채 연결해 이 쿼리로 원인과 증거를 봅니다.',
-            f'`{CAUSES}`'],
+            '다 올라가면 터미널에 나온 Neo4j Browser 주소를 열고, 비밀번호는 비운 채 연결합니다. 오른쪽 첫 번째 쿼리로 원인과 증거를 그림으로 보고, 두 번째 쿼리로 쿨러 핀 오염의 증거에 적힌 기준을 표로 봅니다.'],
           f'탐색기에서 `.env`를 만들어 키를 넣고, {TERMINAL} 그래프를 올리세요.',
-          side=[key_table(name + '-completed.zip')], run=[shown('cause', 'load')], care=KEY_CARE, tip=LOADED_TIP),
+          side=[key_table(name + '-completed.zip')], run=[shown('cause', 'load')], browser=[(CAUSES, ''), (EVIDENCES, '')], care=KEY_CARE, tip=LOADED_TIP),
         S('코드가 할 일과 에이전트가 판단할 일 나누기', [
             '먼저 무엇을 만들려는지와 자료를 아직 잘 모른다는 것을 적고, 안쪽 폴더까지 열어 파일마다 무엇이 들었는지 예를 붙여 알려 달라고 합니다. 몇 줄인지는 파이썬으로 세어 달라고 합니다.',
             '이어서 일을 두 가지로 나눕니다. 같은 값이면 늘 같은 답이 나와야 하는 결정론적인 일(냉각 효율 평균이 70 %보다 낮은가)은 코드로, 앞 결과를 보고 다음에 읽을 것을 '
@@ -288,6 +289,7 @@ def cause_steps(folder):
           'Neo4j Browser에 쿼리를 넣고 [Run]을 누른 뒤, 터미널에서 이 명령을 실행하고 결과 화면을 F5로 새로 고치세요.',
           browser=[(LOWER, '')], run=[shown('cause', 'one')],
           tip=['평균은 그대로인데 이번에는 쿨러 핀 오염의 흔적이 없다고 나오면 됩니다. 「실행 기록」에서 값 도구가 돌려준 기준이 60인지도 봅니다.',
+               '완성본 폴더에서 돌리고 있으면, 그 폴더의 터미널에 나온 Neo4j Browser 주소에서 기준을 바꿉니다. 폴더마다 그래프 DB가 따로 있기 때문입니다.',
                '기준을 바꿨는데 결론이 그대로면, 값 도구가 기준을 그래프 DB가 아닌 다른 곳에서 읽는 것입니다. Codex에게 비교할 때마다 그래프 DB에 올려 둔 증거에서 기준을 읽게 고쳐 달라고 합니다.']),
         S('도구 하나를 빼고 다시 돌리기', [
             '붙인 도구가 곧 에이전트가 해낼 수 있는 일의 범위인지 봅니다. 도구 파일은 그대로 두고, 실행할 때만 `--without` 뒤에 값 도구 이름을 붙여 뺀 채 경보 1을 다시 맡깁니다.'],

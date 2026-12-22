@@ -64,7 +64,7 @@ const D=document.querySelector('dialog');document.querySelectorAll('main .shot')
 
 
 def inl(t):
-    t = html.escape(t, quote=False); t = re.sub(r'\[([^\]]+)\]\((https?://[^)\s]+)\)', r'<a href="\2" target="_blank" rel="noopener">\1</a>', t); t = re.sub(r'`([^`]+)`', lambda m: f'<code{" class=nb" if len(m[1]) <= 24 else ""}>{m[1]}</code>', t); t = re.sub(r'\[([^\]]+)\]', r'<u>\1</u>', t)
+    t = html.escape(t, quote=False); t = re.sub(r'\[([^\]]+)\]\((https?://[^)\s]+)\)', r'<a href="\2" target="_blank" rel="noopener">\1</a>', t); t = re.sub(r'`([^`]+)`', lambda m: f'<code{" class=nb" if len(m[1]) <= 24 else ""}>{m[1]}</code>', t); t = ''.join(x if x.startswith('<code') else re.sub(r'\[([^\]]+)\]', r'<u>\1</u>', x) for x in re.split(r'(<code.*?</code>)', t))   # 코드 속 대괄호는 단추 이름이 아니다 — 쿼리의 [ ]가 사라지면 복사한 학생이 문법 오류를 만난다
     t = re.sub(r'(?<![A-Za-z0-9_/.=-])([A-Z]{1,5}(?:-[A-Z0-9]+)+)(?![A-Za-z0-9_-])', r'<span class="nb">\1</span>', t)   # HYD-01 같은 이름이 줄 끝 붙임표에서 갈라지지 않게
     return re.sub(r'\*\*([^*]+)\*\*', r'<b>\1</b>', t)
 def copy(t, name=''): return f'<div class="copy{" url" if len(t) > 60 and re.fullmatch("https?://[^ ]+", t) else ""}">' + (f'<span class="nm">{html.escape(name)}</span>' if name else '') + f'<pre>{html.escape(t, quote=False)}</pre><button type="button" class="cp">복사</button></div>'
