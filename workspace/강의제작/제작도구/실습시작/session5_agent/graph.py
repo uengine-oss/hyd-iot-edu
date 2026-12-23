@@ -7,7 +7,7 @@
 - run은 쿼리 한 문장을 랩 DB에 보낸다. read_only=True면 읽기 모드로 보내, 그래프를 바꾸는 쿼리(CREATE · MERGE · SET · DELETE …)를 랩 DB가 받지 않고
   GraphError로 돌려준다. 넣지 않으면(기본) 그래프를 바꾸는 쿼리도 그대로 돈다 — 무엇을 막을지는 이 통로를 쓰는 쪽(도구)이 정한다.
 - 랩 DB가 쿼리를 받지 않으면 GraphError(랩 DB가 낸 글 그대로)를, 랩 DB가 없거나 꺼져 있으면 LabDbOff를 낸다. 결과 줄은 줄이거나 고치지 않는다.
-- replace_all은 python run.py load만 부른다 — 랩 DB를 비우고 그래프 파일을 그대로 올린다.
+- replace_all은 python run.py load만 부른다 — 랩 DB를 그래프 파일과 똑같이 맞춘다(빠진 것은 넣고, 바뀐 값은 되돌리고, 파일에 없는 것은 지운다).
 """
 from collections import defaultdict
 from pathlib import Path
@@ -56,16 +56,41 @@ def run(query, parameters=None, read_only=False):
 
 
 def replace_all(graph):
-    """랩 DB를 비우고 그래프({nodes: [{labels, props}], rels: [{type, a, b, props}]})를 그대로 올린다. 올린 뒤 센 (노드 수, 관계 수)를 돌려준다."""
+    """랩 DB를 그래프({nodes: [{labels, props}], rels: [{type, a, b, props}]})와 똑같이 맞춘다. 맞춘 뒤 센 (노드 수, 관계 수)를 돌려준다.
+    파일에 없는 노드 · 관계는 지우고, 빠진 것은 넣고, 있는 것은 속성을 파일 값으로 되돌린다.
+    비우고 다시 넣지 않는 까닭: 지웠다 넣으면 그래프 DB가 같은 쿼리의 줄 차례를 올릴 때마다 바꿔 돌려준다(차례를 정하지 않은 쿼리는 그래도 된다).
+    그러면 LLM에 가는 글이 달라져, 같은 경보를 다시 돌려 견줄 수도 없고 키 없이 답 기록으로 다시 보는 실행도 멈춘다."""
+    nodes = {(n['props']['id'], *sorted(n['labels'])): n for n in graph['nodes']}
+    rels = {(r['type'], r['a'], r['b']): r for r in graph['rels']}
+    if len(nodes) != len(graph['nodes']) or len(rels) != len(graph['rels']):
+        raise GraphError('그래프 파일에 같은 노드나 관계가 두 번 적혀 있어 올리지 않았습니다.')
+    in_db = _send([('MATCH (n) RETURN elementId(n), n.id, labels(n)', None),
+                   ('MATCH (a)-[r]->(b) RETURN elementId(r), type(r), elementId(a), elementId(b)', None)], 'READ')
+    have, linked, ids, extra_nodes, extra_rels = {}, {}, {}, [], []      # ids = 남길 노드의 랩 DB 번호 → id
+    for at, name, labels in (row['row'] for row in in_db[0]['data']):
+        key = (str(name), *sorted(labels))
+        if key in nodes and key not in have:
+            have[key], ids[at] = at, key[0]
+        else:
+            extra_nodes.append(at)
+    for at, kind, a, b in (row['row'] for row in in_db[1]['data']):
+        key = (kind, ids.get(a), ids.get(b))
+        if key in rels and key not in linked:
+            linked[key] = at
+        else:
+            extra_rels.append(at)
     by_label, by_type = defaultdict(list), defaultdict(list)
-    for n in graph['nodes']:
-        by_label[tuple(n['labels'])].append(n['props'])
-    for r in graph['rels']:
-        by_type[r['type']].append({'a': r['a'], 'b': r['b'], 'props': r.get('props') or {}})
-    statements = [('MATCH (n) DETACH DELETE n', None)]
-    statements += [('UNWIND $rows AS p CREATE (n' + ''.join(f':`{x}`' for x in labels) + ') SET n = p', {'rows': rows}) for labels, rows in by_label.items()]
-    statements += [(f'UNWIND $rows AS r MATCH (a {{id: r.a}}), (b {{id: r.b}}) CREATE (a)-[x:`{kind}`]->(b) SET x = r.props', {'rows': rows})
-                   for kind, rows in by_type.items()]
-    _send(statements, 'WRITE')
+    for key, n in nodes.items():
+        if key not in have:
+            by_label[tuple(n['labels'])].append(n['props'])
+    for key, r in rels.items():
+        if key not in linked:
+            by_type[r['type']].append({'a': r['a'], 'b': r['b'], 'props': r.get('props') or {}})
+    _send([('MATCH ()-[r]->() WHERE elementId(r) IN $rows DELETE r', {'rows': extra_rels}),
+           ('MATCH (n) WHERE elementId(n) IN $rows DETACH DELETE n', {'rows': extra_nodes}),
+           ('UNWIND $rows AS r MATCH (n) WHERE elementId(n) = r.at SET n = r.props', {'rows': [{'at': at, 'props': nodes[key]['props']} for key, at in have.items()]}),
+           ('UNWIND $rows AS r MATCH ()-[x]->() WHERE elementId(x) = r.at SET x = r.props', {'rows': [{'at': at, 'props': rels[key].get('props') or {}} for key, at in linked.items()]}),
+           *[('UNWIND $rows AS p CREATE (n' + ''.join(f':`{x}`' for x in labels) + ') SET n = p', {'rows': rows}) for labels, rows in by_label.items()],
+           *[(f'UNWIND $rows AS r MATCH (a {{id: r.a}}), (b {{id: r.b}}) CREATE (a)-[x:`{kind}`]->(b) SET x = r.props', {'rows': rows}) for kind, rows in by_type.items()]], 'WRITE')
     counted = _send([('MATCH (n) RETURN count(n)', None), ('MATCH ()-[r]->() RETURN count(r)', None)], 'READ')
     return counted[0]['data'][0]['row'][0], counted[1]['data'][0]['row'][0]

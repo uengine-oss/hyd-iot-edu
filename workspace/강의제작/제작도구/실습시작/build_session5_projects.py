@@ -41,23 +41,32 @@
 - 강사 참조: reference/session5_agent/ · reference/session5_handover/(그 랩 끝의 한 판), 실전반은 reference/session5_practical.py(추가 단계가 바꾸는 곳만).
   학생 폴더에는 들어가지 않고(코딩랩 K-4), 완성본에만 들어간다.
 - --completed(코딩랩 K-4 — 실습 ZIP 밖의 별도 묶음): <랩>-completed.zip을 과정마다 하나, 그 과정 판 폴더에서 짓는다 — 통합반은 통합반 판(실전반 몫 없이) + 기능 파일,
-  실전반은 실전반 판에서 추가 단계 명령(add-unit)까지 돌린 것 + 기능 파일.
+  실전반은 실전반 판 + 기능 파일(추가 단계 자료는 extra/에 그대로 두어, 학생이 그 단계에서 add-unit을 친다).
   키 없이 돈다: output/model_responses/에 수업 모델의 답 기록을 실어, 학생이 키 없이 python run.py agent …를 돌리면 배관이 그 기록에서 같은 요청의 답을 꺼낸다
-  (lab_agent 머리 「키가 없을 때」). 기능 파일 · 답 기록 · 돌릴 실행은 --from <랩 폴더>(녹화나 시험 한 바퀴를 끝낸 학생 폴더 — 「키 없이 도는 완성본도 녹화 답으로」)의
-  app/features/ · output/model_responses/ · output/trace/에서 받고(한 폴더를 두 과정이 같이 쓴다), --from이 없으면 강사 참조와 COMPLETED_RUNS를 쓴다. 실행마다 먼저 키 없이 돌려 보고,
-  답 기록에 없는 실행만 --key-file(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않고 reference/fill_lab_env.sh가 .env에 채운다, 끝에 지운다)로 수업 모델을 불러
-  채운다(유료 — 쓴 값을 알린다). --key-file 없이 채울 실행이 남으면 그 실행을 대며 멈춘다. 실행 기록이 쓴 답 기록만 남기고, 새 폴더에 ZIP을 풀어 키 없이 같은 실행을
-  다시 돌려 걸음마다 요청 열쇠 · 받은 답 · 도구 상태와 결과 · 마지막 답 · 멈춘 까닭이 같고 답 기록 수가 그대로인지 본다(fresh_check). 띄운 랩 DB 컨테이너는
+  (lab_agent 머리 「키가 없을 때」). 기능 파일과 답은 --from에서 받고, --from이 없으면 강사 참조를 쓴다. --from은 둘 가운데 하나다(과정마다 다르면 <폴더>/<과정>/<랩>으로 둔 그 위 폴더):
+  녹화나 시험 한 바퀴를 끝낸 학생 폴더(「키 없이 도는 완성본도 녹화 답으로」 — 실행 기록이 있으면 그때 물은 것과 견줘 같은 물음의 답을 싣는다. 도구 결과의 줄 차례만 다른 것도 같은
+  물음이다)이거나, 먼저 지은 완성본을 푼 폴더(답 기록을 그대로 이어 써 수업 모델에 다시 묻지 않는다 — 랩을 고친 뒤 다시 지을 때).
+  돌리는 것은 키 없는 학생이 완성본에서 밟는 길 그대로다(student_path — 가이드가 완성본으로 옮기라고 하는 단계부터 끝까지, 걸음 한도를 줄이고 기준을 바꿨다 되돌리는 것까지).
+  실행마다 먼저 키 없이 돌려 보고, 받아 둔 답이 없는 걸음만 --key-file(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않고 reference/fill_lab_env.sh가 .env에 채운다, 끝에 지운다)로
+  수업 모델을 불러 채운다(유료 — 쓴 값을 알린다. 있는 답은 다시 묻지 않는다 — KeptFirst).
+  --key-file 없이 채울 실행이 남으면 그 실행을 대며 멈춘다. 그 길이 쓴 답 기록만 남기고, 새 폴더에 ZIP을 풀어 키 없이 같은 길을 다시 돌려 걸음마다 요청 열쇠 · 받은 답 ·
+  도구 상태와 결과 · 마지막 답 · 멈춘 까닭이 같고 답 기록 수가 그대로인지 본다(fresh_check). 띄운 랩 DB 컨테이너는
   docker rm -f -v로 지운다. 실행마다의 출력과 견준 결과는 <완성본 ZIP 이름>-execution.json에 남는다.
 """
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import threading
+import urllib.error
+import urllib.request
 import tempfile
 import zipfile
 
@@ -454,11 +463,17 @@ LABS = {
                      reference=('tools.py', 'instructions.md', 'agent.json', 'expected.csv', 'result_fields.json', 'value_limits.json', 'result.py'),
                      tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines']),
 }
-# 강사 참조로 완성본을 지을 때(--from 없음) 돌릴 실행 — 흐름의 실행 단계대로(VS Code 1 ⑧ 경보 셋 · ⑪ 값 도구 빼기 · ⑫ 준비해 두지 않은 시각, VS Code 2 ⑨ 경보 다섯).
-# 경보 번호 'all'은 그 완성본의 data/alarms.csv에 있는 경보 하나하나로 푼다(실전반 cause는 8호기 경보 6까지) — 답 기록에 없는 경보만 수업 모델에 보내려고 하나씩 돌린다.
-EXTRA_RUN = {'cause': [['add-unit']], 'handover': []}      # 실전반 추가 단계에서 치는 명령(실습 흐름 VS Code 1 「실전반 덧붙임」 — extra/new_unit/을 data/에 더한다)
-COMPLETED_RUNS = {'cause': [['all'], ['1', '--without', 'compare_evidence'], ['--asset', 'HYD-01', '--at', '2026-11-24T02:00:00+09:00']],
-                  'handover': [['all']]}
+
+
+def student_path(key, course, value_tool):
+    """키 없는 학생이 완성본에서 밟는 길 — 가이드가 완성본으로 옮기라고 하는 단계(session5_lab_guides.MOVE)부터 끝까지, 시키는 차례 그대로다.
+    [('run', agent 뒤에 치는 글) | ('turns', 걸음 한도) | ('cypher', 그래프를 바꾸는 쿼리) | ('lab', 그 밖의 명령), …]. 경보 번호 'all'은 그때 data/alarms.csv에 있는 경보 하나하나로 푼다.
+    완성본의 답 기록은 이 길을 통째로 돌려 본 것만 싣는다 — 같은 agent 1이라도 기준을 60으로 바꾼 뒤에는 LLM에 가는 글이 달라, 마지막 실행의 답만 실으면 학생이 그 단계에서 멈춘다."""
+    if key == 'handover':
+        return [('run', ['all'])]
+    path = [('run', ['all']), ('turns', 3), ('run', ['1']), ('turns', 10), ('cypher', G.LOWER), ('run', ['1']), ('lab', 'load'), ('run', ['1']),
+            ('run', ['1', '--without', value_tool]), ('run', ['--asset', 'HYD-01', '--at', G.AT])]
+    return path + ([('lab', 'add-unit'), ('run', ['6']), ('run', ['all'])] if course == '실전반' else [])
 
 
 # ───────────── 두 반 판 — 통합반 판 = 실전반 판 − 실전반 몫(project_layout 「두 반 판」) ─────────────
@@ -480,9 +495,9 @@ def add_unit_pieces():
 
 
 def share(key):
-    """실전반 몫(project_layout.Share) — extra/ 밖에서는 규칙 파일 끝의 extra 줄과 실습 가이드 첫 단계 폴더 표의 extra 줄(session5_lab_guides.EXTRA_ROW),
+    """실전반 몫(project_layout.Share) — extra/ 밖에서는 규칙 파일 끝의 extra 줄, 실습 가이드 첫 단계 폴더 표의 extra 줄과 마지막 단계의 다음 가이드 줄(session5_lab_guides.EXTRA_ROW · EXTRA_NEXT),
     cause는 추가 단계에서만 치는 add-unit — run.py 맨 위 명령 설명 줄 · 코드(add_unit_pieces)와 app/utils/new_unit.py. 통합반 판은 이것을 뺀 판이다."""
-    pieces = {'AGENTS.md': (rules_piece(RULES, EXTRA_RULE),), BESIDE_GUIDE: (L.row(*G.EXTRA_ROW),)}
+    pieces = {'AGENTS.md': (rules_piece(RULES, EXTRA_RULE),), BESIDE_GUIDE: (L.row(*G.EXTRA_ROW), f'<p class="tip">{G.EXTRA_NEXT}</p>')}
     if key == 'cause':
         return Share(files=('app/utils/new_unit.py',), pieces=pieces | {'run.py': add_unit_pieces()})
     return Share(pieces=pieces)
@@ -593,20 +608,6 @@ def alarm_ids(folder):
         return [row['alarm_id'] for row in csv.DictReader(f)]
 
 
-def runs_from(source):
-    """녹화 · 시험을 끝낸 랩 폴더의 실행 기록(output/trace/) → 돌릴 실행 목록(경보 하나씩). 실행 기록이 없으면 None."""
-    traces = sorted((Path(source) / 'output/trace').glob('*.json')) if (Path(source) / 'output/trace').is_dir() else []
-    out = []
-    for p in traces:
-        t = json.loads(p.read_text(encoding='utf-8'))
-        a = t['alarm']
-        args = [a['id']] if a['source'].startswith('data/alarms.csv') else ['--asset', a['fields']['asset'], '--at', a['fields']['time']]
-        for tool in t['request']['tools_removed']:
-            args += ['--without', tool]
-        out.append(args)
-    return out or None
-
-
 def expand(runs, folder):
     out = []
     for args in runs:
@@ -632,9 +633,145 @@ def fingerprint(trace):
             'final': trace['final_answer'], 'stopped': trace['stopped']['reason']}
 
 
-def completed(starter, destination, key, course, source=None, key_file=None):
+def settled(value):
+    """목록 안을 글 순서로 세운 값 — 줄 차례만 다른 두 결과를 같다고 보려고 견줄 때만 쓴다."""
+    if isinstance(value, dict):
+        return {k: settled(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return sorted((settled(v) for v in value), key=lambda v: json.dumps(v, ensure_ascii=False, sort_keys=True))
+    return value
+
+
+def question(messages, tools):
+    """LLM에 묻는 것 하나를 견줄 글로 — 도구 결과는 줄 차례를 무시한다. 그 밖(지시 · 경보 · 앞에서 받은 답 · 도구 목록 · 값 하나하나)은 글자까지 같아야 같은 물음이다."""
+    out = []
+    for m in messages:
+        content = m.get('content')
+        if m['role'] == 'tool':
+            try:
+                content = settled(json.loads(content))
+            except ValueError:
+                pass
+        out.append([m['role'], content, m.get('tool_calls')])
+    return json.dumps([out, tools or None], ensure_ascii=False, sort_keys=True)
+
+
+def recorded_answers(folders):
+    """녹화한 랩 폴더(그때그때의 사본)들의 실행 기록 → [(물음, 그때 받은 답), …] — 앞에 준 폴더의 것이 먼저다. 실행 기록에 적힌 답과 답 기록 파일이 다르면(뒤 실행이 덮었다) 쓰지 않는다."""
+    out = []
+    for folder in map(Path, folders):
+        for p in sorted((folder / 'output/trace').glob('*.json')):
+            trace, messages = json.loads(p.read_text(encoding='utf-8')), []
+            for step in trace['steps']:
+                messages = messages + step['sent']['new_messages']
+                kept = folder / 'output/model_responses' / f'{step.get("request_key")}.json'
+                if 'received' not in step or not kept.is_file():
+                    break
+                answer = json.loads(kept.read_text(encoding='utf-8'))['response']
+                got = answer['choices'][0]['message']
+                if (got.get('content'), [c['id'] for c in got.get('tool_calls') or []]) != (step['received']['text'], [c['id'] for c in step['received']['tool_calls']]):
+                    break
+                out.append((question(messages, trace['request']['tools']), answer))
+    return out
+
+
+class KeptFirst(ThreadingHTTPServer):
+    """완성본을 지을 때만 이 PC에 띄우는 중계 — 답 기록에 있는 요청에는 그 답을, 녹화 때 같은 것을 물은 적이 있으면(recorded — 도구 결과의 줄 차례만 다른 것도 같은 물음이다) 그때의 답을
+    돌려주고, 둘 다 없는 요청만 수업 중계로 넘긴다(upstream이 없으면 멈춘다). 랩은 키가 있으면 걸음마다 새로 묻고 같은 열쇠의 답을 덮어쓴다. 그래서 이것 없이 빠진 실행을 채우면 이미 실은
+    실행의 첫 답이 바뀌어 그 뒤가 끊긴다(기준 60의 실행과 70의 실행은 첫 걸음의 요청이 같다)."""
+    daemon_threads = True
+
+    def __init__(self, kept, recorded=(), upstream=''):
+        super().__init__(('127.0.0.1', 0), KeptFirstHandler)
+        self.kept, self.recorded, self.upstream, self.asked = Path(kept), recorded, upstream and upstream.rstrip('/') + '/chat/completions', 0
+
+
+class KeptFirstHandler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers['Content-Length']))
+        body = json.loads(raw)
+        asked = {'messages': body['messages'], 'tools': body.get('tools') or None, 'max_completion_tokens': body['max_completion_tokens']}      # lab_agent.request_key와 같은 몫
+        record = self.server.kept / (hashlib.sha256(json.dumps(asked, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()[:16] + '.json')
+        if record.is_file():
+            return self.reply(200, json.dumps(json.loads(record.read_text(encoding='utf-8'))['response'], ensure_ascii=False).encode('utf-8'))
+        same = question(body['messages'], body.get('tools'))
+        found = next((answer for asked_then, answer in self.server.recorded if asked_then == same), None)
+        if found is not None:
+            return self.reply(200, json.dumps(found, ensure_ascii=False).encode('utf-8'))
+        if not self.server.upstream:
+            return self.reply(404, json.dumps({'error': {'message': '녹화 때 받은 답에 없는 물음'}}, ensure_ascii=False).encode('utf-8'))
+        self.server.asked += 1
+        request = urllib.request.Request(self.server.upstream, data=raw, headers={'Authorization': self.headers['Authorization'], 'Content-Type': 'application/json'})
+        try:
+            with urllib.request.urlopen(request, timeout=300) as answer:
+                self.reply(200, answer.read())
+        except urllib.error.HTTPError as why:
+            self.reply(why.code, why.read())
+
+    def reply(self, status, data):
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def walk(folder, path, where, key_file=None, recorded=()):
+    """학생이 밟는 길(student_path)을 그 폴더에서 차례로 돌린다 → {「02 alarm-1」처럼 차례 번호가 붙은 실행 이름: 실행 하나의 요약}. where = 멈출 때 댈 이름.
+    키가 없으면(.env 없음) 답 기록에서 다시 보이는 것이고, 기록에 없는 걸음은 KeptFirst가 녹화 때 받은 답(recorded)으로, 그것도 없으면 key_file이 있을 때만 수업 모델에 물어 채운다."""
+    folder, runs, n = Path(folder), {}, 0
+    for kind, what in path:
+        if kind == 'lab':
+            code, text = run_lab(folder, what)
+            if code:
+                raise RuntimeError(f'{where}: {what} 실패\n{text[-3000:]}')
+            continue
+        if kind != 'run':
+            G.T5.edit_record(folder, [], where, (kind, what))      # 걸음 한도 · 그래프의 기준 — 학생이 손으로 바꾸는 것(시험 ③과 같은 함수)
+            continue
+        for args in expand([what], folder):
+            n += 1
+            name, asked = run_name(args), 0
+            trace_file = folder / 'output/trace' / f'{name}.json'
+            code, text = run_lab(folder, 'agent', *args, '--no-open')
+            missing = code == 2 or (trace_file.is_file() and json.loads(trace_file.read_text(encoding='utf-8'))['stopped']['reason'] == 'no_record')
+            if missing:
+                if not key_file and not recorded:
+                    raise RuntimeError(f'{where} {n:02d} {name}: 답 기록에 없어 수업 모델을 불러야 합니다(유료) — --key-file로 다시 짓습니다.\n{text[-1500:]}')
+                relay = KeptFirst(folder / 'output/model_responses', recorded, F.ENV_FIXED['OPENAI_BASE_URL'] if key_file else '')
+                threading.Thread(target=relay.serve_forever, daemon=True).start()
+                try:
+                    shutil.copyfile(folder / '.env.example', folder / '.env')
+                    if key_file:
+                        subprocess.run([git_bash(), str(HERE / 'reference/fill_lab_env.sh'), str(folder)], check=True, env=dict(os.environ, KEY_FILE=str(key_file)), capture_output=True)
+                    env = (folder / '.env').read_text(encoding='utf-8')
+                    env = env if key_file else re.sub(r'(?m)^LLM_API_KEY=\s*$', 'LLM_API_KEY=recorded-answers-only', env)
+                    write(folder / '.env', re.sub(r'(?m)^OPENAI_BASE_URL=.*$', f'OPENAI_BASE_URL=http://127.0.0.1:{relay.server_address[1]}/v1', env))
+                    code, text = run_lab(folder, 'agent', *args, '--no-open')
+                finally:
+                    (folder / '.env').unlink(missing_ok=True)
+                    relay.shutdown()
+                asked = relay.asked
+            if code:
+                raise RuntimeError(f'{where} {n:02d} {name} 실행 실패(끝 코드 {code}){"" if key_file or not missing else " — 녹화 때 받은 답에 없는 걸음이 있습니다. --key-file로 다시 짓습니다(유료)."}\n{text[-3000:]}')
+            trace = json.loads(trace_file.read_text(encoding='utf-8'))
+            broken = [f'걸음 {s["step"]} {r["tool"]} — {str(r["result"])[:200]}' for s in trace['steps'] for r in s.get('tool_runs', []) if r['status'] == 'error']
+            if broken:
+                raise RuntimeError(f'{where} {n:02d} {name}: 도구가 오류를 낸 실행은 완성본에 싣지 않습니다 — ' + ' / '.join(broken))
+            runs[f'{n:02d} {name}'] = {'args': args, 'asked_model': bool(asked), 'stopped': trace['stopped'], 'model_calls': asked, 'answers': trace['request']['answers'],
+                                       'fingerprint': fingerprint(trace)}
+    return runs
+
+
+def completed(starter, destination, key, course, source=None, key_file=None, records=(), earlier=None):
     """완성본 하나 → (ZIP, 실행 기록 요약). starter = 그 과정의 실습 ZIP을 묶은 학생 폴더 — 통합반은 통합반 판(실전반 몫 없이), 실전반은 실전반 판
-    (추가 단계 자료는 그 extra/에 이미 있다 — EXTRA_RUN을 더 돌린다). 다른 과정 판 폴더를 주면 멈춘다."""
+    (추가 단계 자료는 그 extra/에 그대로 있고, 그 자료를 더하는 명령은 학생이 친다). 다른 과정 판 폴더를 주면 멈춘다.
+    source = 기능 파일과 답을 가져올 폴더 — 녹화를 마친 랩 폴더(실행 기록 output/trace가 있다)이거나, 먼저 지은 완성본을 푼 폴더(답 기록만 있다).
+    records = 녹화하며 구간마다 남긴 랩 사본들 — 뒤 실행이 덮어 source에 없는 답까지 여기서 찾는다(앞에 준 것이 먼저 — 영상에 나온 첫 실행을 앞에 둔다).
+    earlier = 먼저 지은 다른 과정의 완성본 폴더 — 같은 실행은 그 답을 그대로 이어 써, 두 과정의 완성본이 같은 결과를 내고 수업 모델에 다시 묻지 않는다."""
     lab = LABS[key]
     starter = Path(starter)
     if (starter / EXTRA_FOLDER).is_dir() != (course == '실전반'):
@@ -656,83 +793,63 @@ def completed(starter, destination, key, course, source=None, key_file=None):
     for name, text in features.items():
         write(folder / 'app/features' / name, text)
     write_metadata(folder, lab['title'] + ' · 완성본', '', extra_rules=PRACTICAL_RULES if course == '실전반' else RULES, readme_file=False)
-    runs = runs_from(source) if source else None
-    if source and runs is None:
-        raise SystemExit(f'{source}: 실행 기록(output/trace/)이 없어 완성본에서 돌릴 실행을 정하지 못했습니다.')
-    runs = expand(runs or COMPLETED_RUNS[key], folder)
-    log = {'source': str(source) if source else 'reference', 'runs': {}, 'model_calls': 0}
+    (folder / 'output/model_responses').mkdir(parents=True, exist_ok=True)
+    log = {'source': str(source) if source else 'reference'}
+    tried = folder.parent / 'walked' / folder.name      # 길을 밟으면 자료 · 설정이 바뀌므로 사본에서 돌리고, 완성본에는 그 길이 쓴 답만 옮긴다
+    shutil.copytree(folder, tried)
     try:
-        code, text = run_lab(folder, 'load')
+        code, text = run_lab(tried, 'load')
         if code:
             raise RuntimeError(f'완성본 load 실패\n{text[-3000:]}')
-        for args in (EXTRA_RUN[key] if course == '실전반' else []):      # 실전반 — 추가 단계에서 치는 명령(학생이 치는 그대로)
-            code, text = run_lab(folder, *args)
-            if code:
-                raise RuntimeError(f'완성본 {" ".join(args)} 실패\n{text[-3000:]}')
         if not source:      # 강사 판 그래프 도구는 그래프를 바꾸는 쿼리를 랩 DB가 거절해 읽기만 한다(흐름 VS Code 1 ⑤)
-            p = subprocess.run([sys.executable, '-X', 'utf8', '-B', '-c', READ_ONLY_CHECK], cwd=folder, capture_output=True, text=True, encoding='utf-8')
+            p = subprocess.run([sys.executable, '-X', 'utf8', '-B', '-c', READ_ONLY_CHECK], cwd=tried, capture_output=True, text=True, encoding='utf-8')
             if p.returncode:
                 raise RuntimeError(f'완성본 읽기 전용 확인 실패\n{(p.stdout + p.stderr)[-2000:]}')
-        for args in runs:
-            name = run_name(args)
-            code, text = run_lab(folder, 'agent', *args, '--no-open')
-            asked = False
-            if code:
-                trace = folder / 'output/trace' / f'{name}.json'
-                stopped = json.loads(trace.read_text(encoding='utf-8'))['stopped']['reason'] if trace.is_file() else None
-                if code == 2 or stopped == 'no_record':
-                    if not key_file:
-                        raise RuntimeError(f'완성본 {course} {name}: 답 기록에 없어 수업 모델을 불러야 합니다(유료) — --key-file로 다시 짓습니다.\n{text[-1500:]}')
-                    shutil.copyfile(folder / '.env.example', folder / '.env')
-                    subprocess.run([git_bash(), str(HERE / 'reference/fill_lab_env.sh'), str(folder)], check=True, env=dict(os.environ, KEY_FILE=str(key_file)),
-                                   capture_output=True)
-                    try:
-                        code, text = run_lab(folder, 'agent', *args, '--no-open')
-                    finally:
-                        (folder / '.env').unlink(missing_ok=True)
-                    asked = True
-            if code:
-                raise RuntimeError(f'완성본 {course} {name} 실행 실패(끝 코드 {code})\n{text[-3000:]}')
-            trace = json.loads((folder / 'output/trace' / f'{name}.json').read_text(encoding='utf-8'))
-            broken = [f'걸음 {s["step"]} {r["tool"]} — {str(r["result"])[:200]}' for s in trace['steps'] for r in s.get('tool_runs', []) if r['status'] == 'error']
-            if broken:
-                raise RuntimeError(f'완성본 {course} {name}: 도구가 오류를 낸 실행은 완성본에 싣지 않습니다 — ' + ' / '.join(broken))
-            log['runs'][name] = {'args': args, 'asked_model': asked, 'stopped': trace['stopped'], 'model_calls': trace['totals']['model_calls'],
-                                 'fingerprint': fingerprint(trace)}
-            log['model_calls'] += trace['totals']['model_calls'] if asked else 0
-        code, text = run_lab(folder, 'tools')
+        code, text = run_lab(tried, 'tools')
         if code:
             raise RuntimeError(f'완성본 tools 실패\n{text[-2000:]}')
-        names = [s['function']['name'] for s in json.loads((folder / 'output/tools.json').read_text(encoding='utf-8'))]
+        names = [s['function']['name'] for s in json.loads((tried / 'output/tools.json').read_text(encoding='utf-8'))]
         if not source and names != lab['tools']:
             raise RuntimeError(f'완성본 도구 목록이 강사 참조와 다릅니다: {names}')
         log['tools'] = names
-    finally:
-        (folder / '.env').unlink(missing_ok=True)
-        log['지운 랩 DB'] = remove_lab_db(folder)
-    used = {s['key'] for r in log['runs'].values() for s in r['fingerprint']['steps']}
-    for p in sorted((folder / 'output/model_responses').glob('*.json')):
-        if p.stem not in used:
+        path = student_path(key, course, value_tool_of(names))
+        recorded = recorded_answers([*records, source]) if source else []
+        for p in (tried / 'output/model_responses').glob('*.json') if recorded else ():      # 녹화 때의 답은 물음으로 견줘 다시 싣는다 — 열쇠만 보면 뒤 실행이 덮은 첫 답이 앞 실행을 끊는다
             p.unlink()
-    left = sorted(p.stem for p in (folder / 'output/model_responses').glob('*.json'))
-    if sorted(used) != left:
-        raise RuntimeError(f'완성본 {course}: 실행 기록이 쓴 답 기록 {len(used)}개와 남은 답 기록 {len(left)}개가 다릅니다.')
-    for name in ('trace',):
-        shutil.rmtree(folder / 'output' / name, ignore_errors=True)
-    for name in ('result.html', 'tools.json'):
-        (folder / 'output' / name).unlink(missing_ok=True)
+        for p in (Path(earlier) / 'output/model_responses').glob('*.json') if earlier else ():      # 완성본의 답은 덮인 것이 없어 열쇠 그대로 쓴다
+            shutil.copyfile(p, tried / 'output/model_responses' / p.name)
+        log['runs'] = walk(tried, path, f'완성본 {course}', key_file, recorded)
+        log['model_calls'] = sum(r['model_calls'] for r in log['runs'].values())
+    finally:
+        (tried / '.env').unlink(missing_ok=True)
+        log['지운 랩 DB'] = remove_lab_db(tried)
+    used = {s['key'] for r in log['runs'].values() for s in r['fingerprint']['steps']}
+    kept = folder / 'output/model_responses'
+    for p in sorted(kept.glob('*.json')):
+        p.unlink()
+    for name in sorted(used):
+        shutil.copyfile(tried / 'output/model_responses' / f'{name}.json', kept / f'{name}.json')
+    shutil.rmtree(tried.parent)
     entries = [(starter.name + '/' + p.relative_to(folder).as_posix(), p.read_bytes()) for p in student_files(folder, PRIVATE)]
     if any(Path(n).name in PRIVATE for n, _ in entries):
         raise RuntimeError('완성본 ZIP에 .env나 랩 DB 연결 파일이 들어갑니다.')
     archive = write_zip(Path(destination) / course / (starter.name + '-completed.zip'), entries)
-    log['답 기록'] = len(left)
-    log['fresh'] = fresh_check(archive, Path(destination) / course / 'fresh', starter.name, log['runs'])
+    log['답 기록'] = len(used)
+    log['fresh'] = fresh_check(archive, Path(destination) / course / 'fresh', starter.name, path, log['runs'])
     write(archive.with_name(archive.stem + '-execution.json'), json.dumps(log, ensure_ascii=False, indent=1) + '\n')
     return archive, log
 
 
-def fresh_check(archive, work, name, runs):
-    """새 폴더에 완성본 ZIP을 풀어 키 없이 같은 실행을 돌린다 — 실행마다 견줄 몫이 같고, 수업 모델에 보내지 않고, 답 기록 수가 그대로여야 한다."""
+def value_tool_of(names):
+    """도구 목록에서 값 도구의 이름 — 강사 참조와 녹화 판의 이름이 다르다."""
+    found = [n for n in names if n in (G.VALUE_TOOL, 'compare_evidence')]
+    if len(found) != 1:
+        raise RuntimeError(f'완성본 도구 목록 {names}에서 값 도구를 하나로 정하지 못했습니다.')
+    return found[0]
+
+
+def fresh_check(archive, work, name, path, runs):
+    """새 폴더에 완성본 ZIP을 풀어 키 없이 같은 길(student_path)을 돌린다 — 실행마다 견줄 몫이 같고, 수업 모델에 보내지 않고, 답 기록 수가 그대로여야 한다."""
     if work.exists():
         raise SystemExit(f'{work}가 이미 있습니다.')
     with zipfile.ZipFile(archive) as z:
@@ -746,14 +863,12 @@ def fresh_check(archive, work, name, runs):
         code, text = run_lab(folder, 'load')
         if code:
             raise RuntimeError(f'완성본 새 폴더 load 실패\n{text[-2000:]}')
+        got = walk(folder, path, '완성본 새 폴더')
         for run, info in runs.items():
-            code, text = run_lab(folder, 'agent', *info['args'], '--no-open')
-            trace = folder / 'output/trace' / f'{run}.json'
-            got = json.loads(trace.read_text(encoding='utf-8')) if trace.is_file() else None
-            same = got is not None and fingerprint(got) == info['fingerprint'] and got['request']['answers'] == 'kept'
-            out[run] = {'끝 코드': code, '같음': same}
-            if code or not same or '답 기록' not in text:
-                raise RuntimeError(f'완성본 새 폴더 {run}: 키 없이 돌린 결과가 지을 때와 다릅니다(끝 코드 {code}, 같음 {same})\n{text[-2000:]}')
+            same = run in got and got[run]['fingerprint'] == info['fingerprint'] and got[run]['answers'] == 'kept'
+            out[run] = {'같음': same}
+            if not same:
+                raise RuntimeError(f'완성본 새 폴더 {run}: 키 없이 돌린 결과가 지을 때와 다릅니다')
     finally:
         gone = remove_lab_db(folder)
     if count() != before:
@@ -774,6 +889,7 @@ def zip_of(folder):
 
 def generate(key, dest=None, apply=False, with_completed=False, base_graph=D.BASE_GRAPH, source=None, key_file=None):
     lab = LABS[key]
+    of = lambda course: Path(source) / course / lab['name'] if source and (Path(source) / course / lab['name']).is_dir() else source      # 과정마다 다른 폴더(--from 도움말)
     if dest is not None:
         parent = Path(dest).resolve()
         if not parent.is_relative_to((ROOT / '작업').resolve()):
@@ -786,7 +902,7 @@ def generate(key, dest=None, apply=False, with_completed=False, base_graph=D.BAS
         write_extra_guide(key, folders['실전반'], parent / '실전반' / ADDON_DIR)
         if with_completed:
             for course in COURSES:
-                print(completed(folders[course], parent / COMPLETED_DIR, key, course, source, key_file)[0])
+                print(completed(folders[course], parent / COMPLETED_DIR, key, course, of(course), key_file)[0])
         for folder in folders.values():
             print(folder)
         return 0
@@ -794,7 +910,7 @@ def generate(key, dest=None, apply=False, with_completed=False, base_graph=D.BAS
     with tempfile.TemporaryDirectory(dir=WORK, prefix='publish-') as temp:
         built = {course: build_course(key, Path(temp) / 'out' / course, course, base_graph) for course in COURSES}
         same_zip(zip_of(built['실전반'][0]), zip_of(built['통합반'][0]), lab['name'], share(key))
-        done = {course: completed(built[course][0], Path(temp) / 'done', key, course, source, key_file)[0]
+        done = {course: completed(built[course][0], Path(temp) / 'done', key, course, of(course), key_file)[0]
                 for course in COURSES} if with_completed else {}
         items = []
         for course, info in COURSES.items():
@@ -825,7 +941,7 @@ def main(argv=None):
     where.add_argument('--dest', help='작업/ 아래 새 폴더 — 과정마다 <과정>/<랩>/ · 실습 ZIP · 실습 가이드, 실전반/덧붙임/(실전반에만 내는 추가 단계 가이드)(· 완성본/)을 그 안에 만든다')
     where.add_argument('--apply', action='store_true', help='두 과정의 정본 자리(산출물/<과정>/실습/05회차/랩에 그 과정 판 · 실전반 덧붙임/의 추가 단계 가이드)에 바꿔 끼우고 package-index에 등록한다')
     parser.add_argument('--completed', action='store_true', help='두 과정의 완성본도 그 과정 판 폴더에서 만든다(키 없이 도는지 새 폴더에서 본다)')
-    parser.add_argument('--from', dest='source', type=Path, help='완성본의 기능 파일 · 답 기록 · 실행을 받을 랩 폴더(녹화 · 시험 한 바퀴를 끝낸 학생 폴더)')
+    parser.add_argument('--from', dest='source', type=Path, help='완성본의 기능 파일 · 답을 받을 폴더(녹화 · 시험 한 바퀴를 끝낸 학생 폴더, 또는 먼저 지은 완성본을 푼 폴더). 과정마다 다르면 <폴더>/<과정>/<랩 이름>으로 둔 그 위 폴더')
     parser.add_argument('--key-file', type=Path, help='답 기록에 없는 실행을 수업 모델에 보낼 때 쓸 키 파일(LLM_API_KEY= 줄 — 저장소 밖, 유료)')
     parser.add_argument('--base-graph', type=Path, default=D.BASE_GRAPH, help='지식 층을 얹을 바탕 그래프(nodes · rels JSON)')
     args = parser.parse_args(argv)

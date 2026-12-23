@@ -3,8 +3,8 @@
     PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/실습시작/reference/session5_completed_trials.py --built <생성기 --dest 폴더> --out <작업 아래 새 폴더>
 
 - --built는 build_session5_projects.py … --dest로 지은 폴더(통합반/ · 실전반/ 아래 cause-agent-lab · handover-agent-lab — 실전반 판만 추가 단계 자료가 그 안 extra/에)다.
-  랩 · 과정마다 그 과정 판 학생 폴더로 「녹화를 끝낸 학생 폴더」 흉내(source)를 짓는다: 사본에 강사 판 기능 파일을 얹고(실전반은 추가 단계 명령 add-unit까지),
-  .env를 가짜 중계로 채워 COMPLETED_RUNS의 실행을 경보 하나씩 돌린다.
+  랩 · 과정마다 그 과정 판 학생 폴더로 「녹화를 끝낸 학생 폴더」 흉내(source)를 짓는다: 사본에 강사 판 기능 파일을 얹고, .env를 가짜 중계로 채워 학생이 완성본에서 밟는 길
+  (생성기 student_path — 걸음 한도를 줄이고, 기준을 60으로 바꿨다 되돌리고, 실전반은 add-unit까지)을 통째로 돌린다.
   가짜 중계는 걸음 1에 그래프 쿼리(ORDER BY 없이 여러 줄이 오는 쿼리 — 같은 쿼리면 랩 DB가 줄 차례를 매번 같게 주는지가 키 없는 완성본의 전제다), 걸음 2에 값 도구,
   판단 기능 도구가 목록에 있으면 걸음 3에 그것을 부르고, 끝에 도구 없이 글로 답한다.
 - 그 source로 build_session5_projects.completed(--from과 같은 길)를 불러 완성본 ZIP을 짓는다. 생성기가 새 폴더에 풀어 키 없이 같은 실행을 다시 돌려 견준다(fresh_check).
@@ -41,7 +41,7 @@ class Relay(ThreadingHTTPServer):
 
     def __init__(self):
         super().__init__(('127.0.0.1', 0), Handler)
-        self.count, self.problems = 0, []
+        self.count, self.problems, self.asked = 0, [], set()      # asked = 받은 요청의 서로 다른 글(같은 요청은 답 기록 하나로 덮인다)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -55,6 +55,7 @@ class Handler(BaseHTTPRequestHandler):
             self.server.problems.append('키나 모델 이름이 다름')
             return self.send(401, {'error': {'message': 'bad key', 'type': 'auth_error'}})
         messages = body['messages']
+        getattr(self.server, 'asked', set()).add(json.dumps([messages, body.get('tools')], ensure_ascii=False, sort_keys=True))
         tools = [t['function']['name'] for t in body.get('tools', [])]
         step = sum(1 for m in messages if m['role'] == 'assistant') + 1
         fields = dict(re.findall(r'^- (\w+): (.+)$', messages[1]['content'], re.M))
@@ -104,16 +105,17 @@ def make_source(built, out, key, course, port, c):
     try:
         code, text = B.run_lab(folder, 'load')
         c(f'{course} {key} source — load', code == 0, text[-500:])
-        for args in (B.EXTRA_RUN[key] if course == '실전반' else []):      # 실전반 추가 단계에서 치는 명령(add-unit — extra/new_unit/을 data/에 더한다)
-            code, text = B.run_lab(folder, *args)
-            c(f'{course} {key} source — {" ".join(args)}', code == 0, text[-500:])
-        for args in B.expand(B.COMPLETED_RUNS[key], folder):
-            code, text = B.run_lab(folder, 'agent', *args, '--no-open')
-            c(f'{course} {key} source — agent {" ".join(args)} (가짜 중계)', code == 0 and '경보' in text and 'LLM · 도구' in text, text[-600:])
+        copies, done = [], []
+        for step in B.student_path(key, course, 'compare_evidence'):      # 녹화처럼 실행마다 그때의 실행 기록 · 답 기록을 사본으로 남긴다 — 뒤 실행이 같은 경보의 기록을 덮는다
+            done += list(B.walk(folder, [step], f'{course} {key} source').values())
+            if step[0] == 'run':
+                copies.append(out / 'copies' / course / key / f'{len(copies) + 1:02d}')
+                shutil.copytree(folder / 'output', copies[-1] / 'output')
+        c(f'{course} {key} source — 학생이 밟는 길 {len(done)}번 실행(가짜 중계)', all(r['answers'] == 'model' for r in done), len(done))
     finally:
         (folder / '.env').unlink(missing_ok=True)
         B.remove_lab_db(folder)
-    return folder
+    return folder, copies
 
 
 def trials(built, out):
@@ -126,12 +128,12 @@ def trials(built, out):
             name = B.LABS[key]['name']
             for course in B.COURSES:
                 print(f'{course} {key}')
-                source = make_source(built, out, key, course, port, c)
+                source, copies = make_source(built, out, key, course, port, c)
                 sent = relay.count
                 kept = len(list((source / 'output/model_responses').glob('*.json')))
-                c(f'{course} {key} source — 가짜 중계에 보낸 수만큼 답 기록이 남음', kept == sent - getattr(relay, 'last', 0), (kept, sent))
-                relay.last = sent
-                archive, log = B.completed(Path(built) / course / name, out / 'completed', key, course, source=source)
+                c(f'{course} {key} source — 서로 다른 요청의 수만큼 답 기록이 남음', kept == len(relay.asked), (kept, len(relay.asked)))
+                relay.asked.clear()
+                archive, log = B.completed(Path(built) / course / name, out / 'completed', key, course, source=source, records=copies)
                 c(f'{course} {key} 완성본 — 지었고 새 폴더에서 키 없이 같은 결과(fresh_check)', archive.is_file() and all(v['같음'] for v in log['fresh']['실행'].values()),
                   log.get('fresh'))
                 c(f'{course} {key} 완성본 — 짓는 동안 수업 모델을 부르지 않음(답 기록에서만)', relay.count == sent and not any(r['asked_model'] for r in log['runs'].values()),
@@ -158,7 +160,13 @@ def trials(built, out):
                 c(f'{course} {key} 완성본 — 실행마다 도구를 실제로 부른 걸음까지 기록에서 다시 보임(걸음 {steps})',
                   steps == want and all(r['stopped']['reason'] == 'answered' for r in log['runs'].values()), log['runs'].keys())
                 if course == '실전반' and key == 'cause':
-                    c('실전반 cause 완성본 — 8호기 경보 6까지 돌림', 'alarm-6' in log['runs'], list(log['runs']))
+                    c('실전반 cause 완성본 — 8호기 경보 6까지 돌림', any(n.endswith(' alarm-6') for n in log['runs']), list(log['runs']))
+                    with zipfile.ZipFile(archive) as z:
+                        alarms = z.read(f'{name}/data/alarms.csv').decode('utf-8')
+                    c('실전반 cause 완성본 — 8호기 자료는 아직 더하지 않은 채로 듦(학생이 추가 단계에서 add-unit을 친다)', 'HYD-08' not in alarms, alarms[-200:])
+                if key == 'cause':
+                    once = [r['fingerprint']['final'] for n, r in log['runs'].items() if n.endswith(' alarm-1')]
+                    c(f'{course} cause 완성본 — 기준을 60으로 바꾼 실행이 70의 실행과 따로 실림', len({json.dumps(r['fingerprint'], ensure_ascii=False) for n, r in log['runs'].items() if n.endswith(' alarm-1')}) >= 2, len(once))
                 broken = out / 'broken' / course / key / archive.name
                 broken.parent.mkdir(parents=True, exist_ok=True)
                 with zipfile.ZipFile(archive) as z, zipfile.ZipFile(broken, 'w') as w:
@@ -167,11 +175,11 @@ def trials(built, out):
                         if n != dropped:
                             w.writestr(n, z.read(n))
                 try:
-                    B.fresh_check(broken, out / 'broken' / course / key / 'fresh', name, log['runs'])
+                    B.fresh_check(broken, out / 'broken' / course / key / 'fresh', name, B.student_path(key, course, 'compare_evidence'), log['runs'])
                     stopped = ''
                 except RuntimeError as why:
                     stopped = str(why)
-                c(f'{course} {key} 검사가 잡는지 — 답 기록 하나를 뺀 완성본은 새 폴더에서 멈춤', '키 없이 돌린 결과가 지을 때와 다릅니다' in stopped, stopped[:300])
+                c(f'{course} {key} 검사가 잡는지 — 답 기록 하나를 뺀 완성본은 새 폴더에서 멈춤', '답 기록에 없어' in stopped, stopped[:300])
                 leftover = out / 'broken' / course / key / 'fresh' / name
                 if leftover.is_dir():
                     B.remove_lab_db(leftover)
