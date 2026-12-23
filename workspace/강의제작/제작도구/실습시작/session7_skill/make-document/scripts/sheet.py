@@ -9,6 +9,12 @@ NAME = re.compile(r'\[([^\]]+)\]')
 
 
 # ───────────── 검사 ─────────────
+def days(page):
+    """첫 칸이 모두 날짜(2026-12-07 꼴)면 그 날짜들, 아니면 빈 목록."""
+    first = [str(r[0]) for r in page.get('줄') or [] if isinstance(r, list) and r]
+    return first if first and all(DAY.fullmatch(x) for x in first) else []
+
+
 def check(content):
     book, out, pages = load(HOME / 'sheets.json'), [], content.get('시트') or []
     check_cells('맨 위', book['맨 위'], {k: v for k, v in content.items() if k not in ('틀', '시트', '비교')}, {}, out)
@@ -45,6 +51,8 @@ def check(content):
                     out.append(f'{where} 계산 「{c.get("머리")}」 — [{n}]이라는 칸이 없습니다.')
         for k in ('합계', '평균'):
             out += [f'{where} 「{k}」 — 「{n}」은 숫자 칸이 아닙니다.' for n in p.get(k) or [] if n not in numeric | set(made)]
+        if days(p) and p.get('합계') and set(p['합계']) - set(p.get('평균') or []):
+            out.append(f'{where} 「평균」 — 날짜별 숫자에는 합계와 평균을 함께 둡니다. 「평균」에도 적습니다: {" · ".join(p["합계"])}')
         g = p.get('그래프')
         if g:
             check_cells(f'{where} 그래프', book['시트']['그래프']['칸'], g, {}, out)
@@ -59,6 +67,9 @@ def check(content):
                 out.append(f'비교 「{side}」 — 「{v.get(side)}」이라는 시트가 없습니다.')
             else:
                 out += [f'비교 — 시트 「{v[side]}」의 「{v.get("무엇으로")}」에 「{n}」이 없습니다.' for n in v.get('항목') or [] if n not in (page.get(v.get('무엇으로')) or [])]
+        first = [days(find.get(v.get(side)) or {}) for side in ('앞', '뒤')]
+        if all(first) and min(first[0]) > min(first[1]):
+            out.append(f'비교 — 「앞」에는 먼저 있었던 기간을 적습니다. 지금은 거꾸로라 늘어난 것이 줄어든 것으로 나옵니다: 앞 「{v["뒤"]}」, 뒤 「{v["앞"]}」')
         if v.get('무엇으로') not in ('합계', '평균') or not v.get('항목'):
             out.append('비교 — 「무엇으로」는 합계나 평균, 「항목」은 비교할 칸 이름을 적습니다.')
     return out
