@@ -517,7 +517,7 @@ def broken(queries, bad):
     return out + [('그래프', '넣기 전 그대로예요. 틀린 쿼리가 하나라도 있으면 아무것도 넣지 않으니, 고친 뒤 다시 넣으면 됩니다')]
 
 
-def load(_):
+def load(args):
     rows = current_rows()
     verdicts = reviews(rows)
     # 넣는 줄은 모두 판정이 있어야 한다 — 판정이 없는 줄을 넣으면 그래프에서 누가 어떻게 보고 넣었는지(출처)가 비고,
@@ -548,7 +548,14 @@ def load(_):
     queries = [(s, {}) if isinstance(s, str) else s for s in statements]
     if bad := GR.check(url, queries):
         raise D.Stop(broken(queries, bad))
-    sent, stopped = GR.send_all(url, queries)
+    # 빠지는 줄이 있으면 확정하지 않는다 — 넣고 나서 알리면, 기능을 고쳐 다시 넣어도 잘못 들어간 노드가 남는다
+    missing = None if getattr(args, 'anyway', False) else lambda tx: [*unlinked_lines(tx, rows, links, verdicts), *overwritten_lines(tx, rows, verdicts)]
+    try:
+        sent, stopped = GR.send_all(url, queries, missing)
+    except GR.Held as held:
+        return '그래프에 넣기', [lead('아직 넣지 않았어요 — 빠지는 줄이 있어요. 그래프는 넣기 전 그대로예요', 'stop',
+                                ['아래에 나온 줄을 Codex에 붙여 넣고 넣는 기능을 고친 뒤, 이 명령을 다시 실행합니다',
+                                 '빼려고 정한 줄이라 이대로 넣으려면 python run.py load --anyway를 실행합니다']), *held.blocks]
     if stopped:
         raise D.Stop(broken(queries, [stopped]))
     for (query, params), (result, found) in zip(queries, sent):

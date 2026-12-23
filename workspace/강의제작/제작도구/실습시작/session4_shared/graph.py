@@ -171,11 +171,19 @@ def check(url, queries):
     return bad
 
 
-def send_all(url, queries):
+class Held(Exception):
+    """묶음을 보냈지만 넣기로 한 줄이 빠져 되돌렸다 — blocks에 빠진 줄이 있다. 그래프는 넣기 전 그대로다."""
+    def __init__(self, blocks):
+        super().__init__()
+        self.blocks = blocks
+
+
+def send_all(url, queries, missing=None):
     """쿼리 목록 [(쿼리, 값 dict), …]을 한 묶음으로 보낸다 → ([(결과, 찾은 줄 수 — 세지 못하는 쿼리면 None)], 멈춘 (차례, 오류) 또는 None).
     하나라도 멈추면 앞에서 보낸 것까지 모두 없던 일이 된다 — 반쯤 들어간 그래프가 남지 않는다.
     MATCH가 아무것도 찾지 못하면 Neo4j는 오류 없이 지나가서, 이으려던 관계가 하나도 안 생겨도 조용하다. 새로 생긴 수만 보면 이미 있어서 안 생긴 것과
-    갈리지 않으니, 쿼리마다 몇 줄을 찾았는지 PROFILE로 함께 센다."""
+    갈리지 않으니, 쿼리마다 몇 줄을 찾았는지 PROFILE로 함께 센다.
+    missing(묶음 주소): 확정하기 앞에 그 묶음 안에서 빠진 줄을 보는 함수 — 빠진 줄 블록이 있으면 묶음을 되돌리고 Held로 알린다."""
     out, tx = [None] * len(queries), url.removesuffix('/commit')
     order = sorted(range(len(queries)), key=lambda i: not SCHEMA.match(queries[i][0]))      # 제약 · 색인을 먼저(따로) 건다
     for i in order:
@@ -193,6 +201,9 @@ def send_all(url, queries):
         tx = data['commit'].removesuffix('/commit')
         out[i] = (data['results'][0], found_rows(data['results'][0]) if counted else None)
     if tx != url.removesuffix('/commit'):
+        if missing and (blocks := missing(tx)):
+            post(tx, [], 'DELETE')
+            raise Held(blocks)
         data = post(tx + '/commit', [])
         if data.get('errors'):
             return out, (len(queries), data['errors'][0])

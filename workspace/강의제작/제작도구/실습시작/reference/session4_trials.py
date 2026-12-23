@@ -275,7 +275,10 @@ def named_check(place):
         subprocess.run([sys.executable, '-X', 'utf8', '-c', "import json, sys; sys.path.insert(0, '.')\nfrom app.utils import actions as LA\n"
                         "open('output/nodes_before.json', 'w', encoding='utf-8').write(json.dumps(LA.GR.nodes(LA.GR.ready()), ensure_ascii=False))"], cwd=lab, check=True)
         go(lab, 'link')
-        text = go(lab, 'load')
+        code, held = run(lab, lab / 'trial_log.txt', 'load')
+        if not code or '아직 넣지 않았어요' not in held or 'SOP-FAN-11:구성_요소:1 — ' not in held:
+            raise SystemExit('빠지는 줄이 있는데 넣기가 멈추지 않았습니다 — ' + held[:600])
+        text = go(lab, 'load', '--anyway')
         done = subprocess.run([sys.executable, '-X', 'utf8', '-c', NAMED_CHILD, json.dumps(RENAME, ensure_ascii=False)], cwd=lab, capture_output=True)
         if done.returncode:
             raise SystemExit(done.stderr.decode('utf-8', errors='replace')[-1500:])
@@ -286,12 +289,12 @@ def named_check(place):
         told = [line for line in RENAME if f'{line} — ' in text]      # 여럿이 걸려 잇지 않은 줄만 알려야 한다
         if wrong or told != ['SOP-FAN-11:구성_요소:1']:
             raise SystemExit('이름을 고친 구성 요소가 어긋남\n  ' + '\n  '.join(wrong + [f'알린 줄 {told} — SOP-FAN-11:구성_요소:1만이어야 함']))
-        again_text = go(lab, 'load')
+        again_text = go(lab, 'load', '--anyway')
         if '새로 생긴 노드' in again_text or '새로 생긴 관계' in again_text:
             raise SystemExit('다시 넣자 노드 · 관계가 또 생겼습니다 — ' + again_text.splitlines()[0])
         drop_db(lab)
         go(lab, 'db')      # 랩 DB를 지웠다 다시 켠 학생 — 개체 연결 결과는 폴더에 남아 있어 load만 하면 된다
-        back = go(lab, 'load')
+        back = go(lab, 'load', '--anyway')
         told = [line for line in back.splitlines() if '— 이어진 노드가 없어요' in line or '이 줄이 없어요' in line]
         if len(told) != 1:
             raise SystemExit('적재 랩: 랩 DB를 다시 켠 뒤 넣자 이어지지 않은 줄이 달라졌습니다\n' + '\n'.join(told[:6]))

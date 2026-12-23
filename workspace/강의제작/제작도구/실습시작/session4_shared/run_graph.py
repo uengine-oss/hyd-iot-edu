@@ -47,6 +47,7 @@ def main():
     parser.add_argument('action', nargs='?', default='look', choices=list(actions.COMMANDS))
     parser.add_argument('documents', nargs='*', help='extract만 — 돌릴 문서 번호(비우면 넣는 문서 모두)')
     parser.add_argument('--no-open', action='store_true', help='결과 화면을 브라우저로 열지 않습니다')
+    parser.add_argument('--anyway', action='store_true', help='load만 — 빠지는 줄이 있어도 그대로 넣습니다')
     args = parser.parse_args()
     name, action = actions.COMMANDS[args.action]
     try:
