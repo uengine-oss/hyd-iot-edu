@@ -16,15 +16,16 @@
                           "데이터베이스": {"제목": "…", "칸": "CREATE TABLE (…)"},                  그 페이지 · 그 안의 데이터베이스 하나 · 카드들을 만든다.
                           "카드": [{"칸": {"칸 이름": "값", …}, "본문": "…"}, …],                         있으면 한 글자도 손대지 않는다.
                           "연습용": "<이름>"}, …]}                                                     (있으면) python run.py setup notes가 그 이름으로 하나 더 만든다
-    personal.DRIVE_SETUP = 'data/drive_setup.json'            (있으면) 드라이브 준비 파일 — 준비 명령이 내 드라이브에 올릴 것:
+    personal.DRIVE_SETUP = 'data/drive_setup.json'            (있으면) 드라이브 준비 파일 — python run.py setup drive가 내 드라이브에 올릴 것:
         {"폴더": "<내 드라이브 맨 위에 둘 폴더 이름>", "파일들": [{"파일": "<랩 폴더 안 파일>", "제목": "<드라이브에 둘 제목>"}, …]}
-    personal.SETUP = None                                     노션에 준비할 것이 없는 랩
-    personal.MORE_SETUP = practice.prepare                    (있으면) 준비 명령이 끝에 부를 그 랩의 준비 — again=True면 다시 넣기(python run.py setup again)
-    personal.MORE_CHECKS = practice.check                     (있으면) 연결 점검이 끝에 부를 그 랩의 점검
+    personal.MORE_SETUP = practice.prepare                    (있으면) 준비 명령이 노션 준비 뒤에 부를 그 랩의 준비 — again=True면 다시 넣기(python run.py setup again)
+    personal.MORE_CHECKS = practice.check                     (있으면) 연결 점검이 그 준비를 보는 줄
+    personal.LOGIN_CHECKS = practice.check_account            (있으면) 연결 점검이 구글 로그인을 본 뒤, 그 로그인으로 준비한 것이 열리는지 보는 줄
 
 명령(사람이 자기 터미널에서 친다 — LLM을 부르지 않는다):
-    python run.py check                연결 점검 — 파이썬 · LLM 키 · 로그인(서비스마다) · 구글 앱 신분증 · 노션 준비물이 있는지를 있다 · 없다로 띄운다.
-                                       노션 쪽은 노션에 로그인한 뒤에만 찾아본다(찾기 · 가져오기 도구를 직접 부른다).
+    python run.py check                연결 점검 — 파이썬 · LLM 키 · 로그인(서비스마다) · 구글 앱 신분증 · 준비한 것이 있는지를 있다 · 없다로 띄운다.
+                                       줄은 해 나가는 차례다: 노션 로그인 → 준비 명령이 만드는 것 → 구글 범위 · 로그인 → 드라이브 자료. 그래서 「없다」를 위에서부터 채우면 된다.
+                                       노션 쪽은 노션에, 드라이브 쪽은 구글에 로그인한 뒤에만 찾아본다(찾기 · 가져오기 도구를 직접 부른다).
     python run.py setup                노션 준비 — 「만들 것」을 내 노션에 만든다: 맨 위에 페이지 하나(부모 없이 — 내 개인 페이지), 그 안에 데이터베이스 · 페이지.
                                        같은 이름이 이미 있으면 만들지 않고 그대로 둔다(다시 쳐도 같은 결과 — 노션이 잠시 받지 않아 중간에 멈췄으면 다시 친다).
                                        맨 위 페이지는 만들거나 찾으면 이 PC의 내 홈 폴더(MEMORY — 랩 폴더 밖이라 두 랩이 함께 본다)에 기억해 두고 다음에는 그 페이지를
@@ -34,8 +35,10 @@
                                        그 안의 것은 그 페이지를 가져와(fetch) 본다. 「없으면 만들 것」은 그 이름의 페이지를 찾기로 먼저 보고(만든 뒤에는 기억), 없을 때만
                                        그 페이지를 맨 위에 만든다(만들다 멈췄으면 다시 쳤을 때 그다음부터). 이름이 다른 내 노트는 찾지 못하니, 그때는 만든 연습용과 내 것 가운데
                                        쓸 것을 고른다.
-                                       드라이브(DRIVE_SETUP)는 그 폴더를 찾거나 만들고, 폴더 안에 없는 제목만 올린다(꼴은 아래 upload와 같다). 이 앱이 만든 파일이라
-                                       「이 앱이 만든 파일만」 범위로 읽힌다. 실습이 끝나면 그 폴더 하나만 지우면 된다.
+    python run.py setup drive          드라이브 준비(DRIVE_SETUP이 있는 랩) — 그 폴더를 찾거나 만들고, 폴더 안에 없는 제목만 올린다(꼴은 아래 upload와 같다). 구글에 로그인한 뒤에 친다.
+                                       setup과 가른 까닭: 「이 앱이 만든 파일만」 범위(drive.file)로는 이 앱이 올린 파일만 읽힌다. setup은 끝에 이 앱의 구글 허가를 통째로 거두므로
+                                       (app/utils/practice.py), 그 앞에 올린 파일은 다시 로그인해도 읽히지 않을 수 있다. 그래서 에이전트가 쓸 로그인으로 올리고, 허가를 거둔 뒤
+                                       다시 치면 못 읽게 된 것만 새로 올린다. 실습이 끝나면 그 폴더 하나만 지우면 된다.
     python run.py tools                에이전트가 받는 도구 목록 — 이름과 온 자리만 띄우고, 설명 전체는 output/tools.json에 쓴다(서버에 연결한다).
     python run.py setup notes          (「없으면 만들 것」에 「연습용」 이름이 있는 랩) 내 노트에 적어 둔 것이 몇 장뿐일 때 — 연습용 노트를 다른 이름으로 하나 더 만든다.
                                        내 노트는 그대로 둔다.
@@ -60,7 +63,7 @@ UPLOAD_SERVER = 'gdrive'
 DRIVE_MADE = 'output/setup/drive.json'      # 준비 명령이 만든 폴더 · 파일의 id(이름: id) — 드라이브의 폴더 찾기는 갓 만든 문서를 오래 빠뜨려서, 점검과 다시 치기는 이 id로 묻는다
 SETUP = 'data/notion_setup.json'
 DRIVE_SETUP = None
-MORE_SETUP = MORE_CHECKS = None
+MORE_SETUP = MORE_CHECKS = LOGIN_CHECKS = None
 FOLDER_MIME = 'application/vnd.google-apps.folder'
 MEMORY = Path.home() / '.hyd-course' / 'notion_pages.json'     # 준비 명령이 쓰는 맨 위 페이지 {이름: {id, url}} — 머리 설명 setup
 CONTACTS = None
@@ -114,11 +117,10 @@ def command_check(args):
     if args.targets:
         raise A.Stop('check에는 다른 값을 주지 않습니다 — python run.py check')
     from app.utils import mcp_client as M
-    A.say('연결 점검 — 있다 · 없다만 봅니다(고치지 않습니다).')
+    A.say('연결 점검 — 있다 · 없다만 봅니다(고치지 않습니다). 「없다」는 위에서부터 차례로 채웁니다.')
     ok = sys.version_info >= (3, 13)
     line(ok, f'파이썬 3.13 이상(지금 {sys.version_info.major}.{sys.version_info.minor})', '' if ok else '파이썬을 새 판으로 설치합니다')
-    servers = M.configured()
-    services = list(dict.fromkeys(spec['auth'] for spec in servers.values() if spec.get('auth')))
+    services = list(dict.fromkeys(spec['auth'] for spec in M.configured().values() if spec.get('auth')))
     try:
         from app.utils import oauth
     except ModuleNotFoundError:
@@ -126,83 +128,105 @@ def command_check(args):
     env = A.settings_env()
     titles = ' · '.join((oauth.SERVICES.get(s) or {}).get('title', s) for s in services)
     line(bool(env['LLM_API_KEY']), 'LLM 키(.env의 LLM_API_KEY — 값은 찍지 않습니다)',
-          '' if env['LLM_API_KEY'] else '키가 없으면 LLM이 도는 단계는 따로 받는 완성본 폴더에서 봅니다. '
-          + (f'{titles} 로그인과 ' if titles else '') + '도구 직접 부르기는 이 폴더에서 합니다')
-    logged = {}
-    for service in services:
-        conf = oauth.SERVICES.get(service)
-        if conf is None:
-            line(False, f'{service} 로그인', f'{A.FILES["settings"]}의 auth 「{service}」는 로그인할 수 있는 서비스가 아닙니다')
-            continue
-        if conf.get('client_file'):
-            try:
-                oauth._client_file(conf)
-                line(True, f'{conf["title"]} 앱 신분증({conf["client_file"]})')
-            except oauth.LoginError as exc:
-                line(False, f'{conf["title"]} 앱 신분증({conf["client_file"]})', exc.message)
-        if conf.get('scopes_file'):
-            try:
-                chosen = oauth._scopes_of(conf)
-                line(True, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', ' · '.join(oauth._short_scope(x) for x in chosen))
-            except oauth.LoginError:
-                line(False, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', f'아직 고르지 않았습니다 — {conf["title"]}에 로그인하기 전에 고릅니다')
-        try:
-            record = oauth._load(service, 'token')
-            changed = oauth._scope_change(conf, record) if record else None
-        except oauth.LoginError as exc:
-            record, changed = None, exc.message
-        if record and not changed and (lacking := oauth.lacking(service)):
-            changed = f'동의 화면에서 고르지 않은 줄이 있습니다({" · ".join(lacking)}) — python run.py login {service}로 다시 로그인하고 줄을 모두 고릅니다'
-        logged[service] = bool(record) and not changed
-        line(logged[service], f'{conf["title"]} 로그인', changed or ('' if record else f'python run.py login {service}'))
-    spec = setup_spec() if SETUP else None
-    if spec:
-        if not logged.get('notion'):
-            A.say('  —   노션 준비물 — 노션에 로그인한 뒤 python run.py check로 다시 봅니다')
-        else:
-            server = notion_server()
-            try:
-                server.connect()
-                for title in spec['찾을 것']:
-                    hit = find_top(server, title, kinds=('page', 'database'))
-                    line(bool(hit), f'노션 「{title}」', '' if hit else '내가 앞 회차에 만든 것이라 이름이 같은지 봅니다. 방금 만들었으면 노션 찾기에 '
-                                                                         '걸리기까지 몇 분 걸리니 잠시 뒤 다시 칩니다')
-                for item in spec['없으면 만들 것']:
-                    hit = top_page(server, item['페이지'], remember=False)
-                    line(bool(hit) and not half_made(item['페이지'], hit), f'노션 「{item["페이지"]}」',
-                          '' if hit and not half_made(item['페이지'], hit) else '만들다 멈췄습니다 — python run.py setup을 다시 칩니다' if hit
-                          else 'python run.py setup이 연습용으로 만들어 줍니다')
-                make = spec['만들 것']
-                parent = top_page(server, make['페이지'], remember=False)
-                line(bool(parent), f'노션 「{make["페이지"]}」 페이지', '' if parent else 'python run.py setup으로 만듭니다')
-                inside = children(server, parent['id']) if parent else set()
-                for kind, item in wanted_children(make):
-                    found = (kind, item['제목']) in inside
-                    line(found, f'노션 「{make["페이지"]}」 안의 「{item["제목"]}」', '' if found else 'python run.py setup으로 만듭니다')
-            except (M.McpError, A.Stop) as exc:
-                A.say(f'  —   노션 준비물 — 노션 서버에 닿지 못했습니다({getattr(exc, "message", exc)}). 잠시 뒤 다시 봅니다')
-            finally:
-                server.close()
-    if DRIVE_SETUP:
-        want = drive_spec()
-        server = drive_server() if logged.get('google') else None
-        if server is None:
-            A.say('  —   드라이브 준비물 — 구글에 로그인한 뒤 python run.py check로 다시 봅니다')
-    if DRIVE_SETUP and server:
-        try:
-            server.connect()
-            folder = drive_folder(server, want['폴더'])
-            line(bool(folder), f'내 드라이브의 「{want["폴더"]}」 폴더', '' if folder else 'python run.py setup으로 만듭니다')
-            inside = drive_titles(server, folder['id'], [x['제목'] for x in want['파일들']]) if folder else set()
-            for item in want['파일들']:
-                line(item['제목'] in inside, f'「{want["폴더"]}」 안의 「{item["제목"]}」', '' if item['제목'] in inside else 'python run.py setup으로 올립니다')
-        except (M.McpError, A.Stop) as exc:
-            A.say(f'  —   드라이브 준비물 — 드라이브 서버에 닿지 못했습니다({google_reason(getattr(exc, "message", exc))}). 잠시 뒤 다시 봅니다')
-        finally:
-            server.close()
+         '' if env['LLM_API_KEY'] else '키가 없으면 LLM이 도는 단계는 따로 받는 완성본 폴더에서 봅니다. '
+         + (f'{titles} 로그인과 ' if titles else '') + '도구 직접 부르기는 이 폴더에서 합니다')
+    if 'notion' in services:                         # 준비 명령이 노션 로그인을 먼저 쓰고, 끝에 구글 허가를 거두니 구글 로그인은 그 뒤다
+        check_notion(check_login('notion'))
+    else:
+        line(False, '에이전트 설정의 노션 서버', f'{A.FILES["settings"]}의 mcp_servers에 auth가 notion인 서버가 없습니다')
     if MORE_CHECKS:
         MORE_CHECKS()
+    logged = {service: check_login(service) for service in services if service != 'notion'}
+    if LOGIN_CHECKS and logged.get('google'):
+        LOGIN_CHECKS()
+    if DRIVE_SETUP:
+        check_drive(logged.get('google'))
     return 0
+
+
+def check_login(service):
+    """그 서비스의 앱 신분증 · 고른 범위 · 로그인 줄 → 로그인해서 쓸 수 있는가."""
+    from app.utils import oauth
+    conf = oauth.SERVICES.get(service)
+    if conf is None:
+        line(False, f'{service} 로그인', f'{A.FILES["settings"]}의 auth 「{service}」는 로그인할 수 있는 서비스가 아닙니다')
+        return False
+    if conf.get('client_file'):
+        try:
+            oauth._client_file(conf)
+            line(True, f'{conf["title"]} 앱 신분증({conf["client_file"]})')
+        except oauth.LoginError as exc:
+            line(False, f'{conf["title"]} 앱 신분증({conf["client_file"]})', exc.message)
+    if conf.get('scopes_file'):
+        try:
+            chosen = oauth._scopes_of(conf)
+            line(True, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', ' · '.join(oauth._short_scope(x) for x in chosen))
+        except oauth.LoginError:
+            line(False, f'{conf["title"]} 로그인 범위({conf["scopes_file"]})', f'아직 고르지 않았습니다 — {conf["title"]}에 로그인하기 전에 고릅니다')
+    try:
+        record = oauth._load(service, 'token')
+        changed = oauth._scope_change(conf, record) if record else None
+    except oauth.LoginError as exc:
+        record, changed = None, exc.message
+    if record and not changed and (lacking := oauth.lacking(service)):
+        changed = f'동의 화면에서 고르지 않은 줄이 있습니다({" · ".join(lacking)}) — python run.py login {service}로 다시 로그인하고 줄을 모두 고릅니다'
+    logged = bool(record) and not changed
+    line(logged, f'{conf["title"]} 로그인', changed or ('' if record else f'python run.py login {service}'))
+    return logged
+
+
+def check_notion(logged):
+    from app.utils import mcp_client as M
+    spec = setup_spec()
+    if not logged:
+        A.say('  —   노션 준비물 — 노션에 로그인한 뒤 python run.py check로 다시 봅니다')
+        return
+    server = notion_server()
+    try:
+        server.connect()
+        for title in spec['찾을 것']:
+            hit = find_top(server, title, kinds=('page', 'database'))
+            line(bool(hit), f'노션 「{title}」', '' if hit else '내가 앞 회차에 만든 것이라 이름이 같은지 봅니다. 방금 만들었으면 노션 찾기에 '
+                                                                 '걸리기까지 몇 분 걸리니 잠시 뒤 다시 칩니다')
+        for item in spec['없으면 만들 것']:
+            hit = top_page(server, item['페이지'], remember=False)
+            line(bool(hit) and not half_made(item['페이지'], hit), f'노션 「{item["페이지"]}」',
+                  '' if hit and not half_made(item['페이지'], hit) else '만들다 멈췄습니다 — python run.py setup을 다시 칩니다' if hit
+                  else 'python run.py setup이 연습용으로 만들어 줍니다')
+        make = spec['만들 것']
+        parent = top_page(server, make['페이지'], remember=False)
+        line(bool(parent), f'노션 「{make["페이지"]}」 페이지', '' if parent else 'python run.py setup으로 만듭니다')
+        inside = children(server, parent['id']) if parent else set()
+        for kind, item in wanted_children(make):
+            found = (kind, item['제목']) in inside
+            line(found, f'노션 「{make["페이지"]}」 안의 「{item["제목"]}」', '' if found else 'python run.py setup으로 만듭니다')
+    except (M.McpError, A.Stop) as exc:
+        A.say(f'  —   노션 준비물 — 노션 서버에 닿지 못했습니다({getattr(exc, "message", exc)}). 잠시 뒤 다시 봅니다')
+    finally:
+        server.close()
+
+
+def check_drive(logged):
+    from app.utils import mcp_client as M
+    want = drive_spec()
+    if not logged:
+        A.say('  —   드라이브 자료 — 구글에 로그인한 뒤 python run.py check로 다시 봅니다')
+        return
+    server = drive_server()
+    try:
+        server.connect()
+        folder = drive_folder(server, want['폴더'])
+        if not folder:                               # 아직 올리지 않았다 — 파일마다 「없다」를 늘어놓지 않는다
+            line(False, f'내 드라이브의 「{want["폴더"]}」 폴더와 자료 {len(want["파일들"])}개', 'python run.py setup drive로 올립니다')
+            return
+        line(True, f'내 드라이브의 「{want["폴더"]}」 폴더')
+        inside = drive_titles(server, folder['id'], [x['제목'] for x in want['파일들']])
+        for item in want['파일들']:
+            line(item['제목'] in inside, f'「{want["폴더"]}」 안의 「{item["제목"]}」', '' if item['제목'] in inside else 'python run.py setup drive로 올립니다')
+    except (M.McpError, A.Stop) as exc:
+        A.say(f'  —   드라이브 자료 — 드라이브 서버에 닿지 못했습니다({google_reason(getattr(exc, "message", exc))}). 잠시 뒤 다시 봅니다')
+    finally:
+        server.close()
 
 
 # ───────────── 노션 준비 ─────────────
@@ -319,20 +343,23 @@ def children(server, page_id):
 
 
 def command_setup(args):
-    again = bool(MORE_SETUP) and args.targets == ['again']
-    spares = [x for x in setup_spec()['없으면 만들 것'] if x.get('연습용')] if SETUP else []
-    if spares and args.targets == ['notes']:
+    spares = [x for x in setup_spec()['없으면 만들 것'] if x.get('연습용')]
+    ways = {'notes': bool(spares) and '연습용 노트를 하나 더 받으려면 python run.py setup notes', 'again': bool(MORE_SETUP) and '넣은 연습 자료를 지웠으면 python run.py setup again',
+            'drive': bool(DRIVE_SETUP) and '드라이브에 자료를 올리려면 python run.py setup drive'}
+    if args.targets and (len(args.targets) > 1 or not ways.get(args.targets[0])):
+        raise A.Stop('setup에는 다른 값을 주지 않습니다 — python run.py setup' + ''.join(f' ({x})' for x in ways.values() if x))
+    way = args.targets[0] if args.targets else ''
+    if way == 'notes':
         prepare_spares(spares)
         return 0
-    if args.targets and not again:
-        raise A.Stop('setup에는 다른 값을 주지 않습니다 — python run.py setup' + (' (넣은 연습 자료를 지웠으면 python run.py setup again)' if MORE_SETUP else '')
-                     + (' (연습용 노트를 하나 더 받으려면 python run.py setup notes)' if spares else ''))
-    if SETUP:
-        prepare_notion()
-    if DRIVE_SETUP:
+    if way == 'drive':
         prepare_drive()
+        return 0
+    prepare_notion()
     if MORE_SETUP:
-        MORE_SETUP(again=again)
+        MORE_SETUP(again=way == 'again')
+    if DRIVE_SETUP and not drive_made():
+        A.say('드라이브에 둘 자료는 아직 올리지 않았습니다 — 구글에 로그인한 뒤 python run.py setup drive로 올립니다.')
     return 0
 
 
@@ -585,7 +612,7 @@ def prepare_drive():
         else:
             folder = drive_call(server, 'create_file', {'title': name, 'contentMimeType': FOLDER_MIME}, f'「{name}」 폴더를 만들지 못했습니다')
             if not folder.get('id'):
-                raise A.Stop(f'드라이브가 「{name}」 폴더를 만들었다는 답에 id가 없습니다 — 드라이브에서 그 폴더가 생겼는지 보고 python run.py setup을 다시 칩니다.')
+                raise A.Stop(f'드라이브가 「{name}」 폴더를 만들었다는 답에 id가 없습니다 — 드라이브에서 그 폴더가 생겼는지 보고 python run.py setup drive를 다시 칩니다.')
             keep_made(name, folder)
             A.say(f'  만듦    「{name}」 폴더 — 내 드라이브 맨 위')
         inside = drive_titles(server, folder['id'], [x['제목'] for x in want['파일들']])
@@ -595,7 +622,7 @@ def prepare_drive():
                 A.say(f'  그대로  「{title}」 — 이미 있습니다')
                 continue
             values, becomes, _ = upload_values(item['파일'], title)
-            made = drive_call(server, 'create_file', values | {'parentId': folder['id']}, f'「{title}」을 올리지 못했습니다(python run.py setup을 다시 치면 남은 것만 이어서 올립니다)')
+            made = drive_call(server, 'create_file', values | {'parentId': folder['id']}, f'「{title}」을 올리지 못했습니다(python run.py setup drive를 다시 치면 남은 것만 이어서 올립니다)')
             keep_made(title, made)
             A.say(f'  올림    「{title}」 — {becomes}')
         A.say(f'드라이브 준비를 마쳤습니다 — 내 드라이브의 「{name}」 폴더를 엽니다: https://drive.google.com/drive/folders/{folder["id"]}')

@@ -11,7 +11,7 @@
                                                  넣을 값 전체를 파일에서: @<파일>(예: @app/features/keyless/card.json — 키 없이 카드 하나 넣기)
     python run.py tools                          퀴즈 에이전트가 받는 도구 목록을 띄운다(설명 전체는 output/tools.json, 도구마다 어디서 왔는지)
     python run.py chat                           퀴즈 에이전트와 대화한다 — 한 줄 적고 Enter, 빈 줄에서 Enter면 끝난다.
-                                                 할 말을 미리 적으면 그 차례대로 보내고 끝낸다: python run.py chat "다섯 문제 복습하자"
+                                                 할 말을 미리 적으면 그 차례대로 보내고 끝낸다: python run.py chat "세 문제 복습하자"
                                                  퀴즈 문제는 에이전트가 ask_quiz 도구로 낸다 — 문제가 보인 때부터 1분 안에 답하고 Enter(app/utils/quiz_clock.py)
     --no-open                                    결과 화면(output/result.html)을 브라우저로 열지 않는다
 

@@ -7,9 +7,10 @@
   찾기 · 가져오기 · 페이지 만들기 · 페이지 고치기 · 데이터 소스 묻기를 실제로 한다(나머지 도구는 목록에만 있다).
 - 구글: 인증 서버는 accounts.google.com(안내는 openid-configuration에만, 이름 끝 「/」 차이), 토큰은 oauth2.googleapis.com, 미리 받은 클라이언트(client_secret_post).
   토큰 하나가 시트 · 드라이브 · 독스 · 지메일에 통하고, 범위로 막는다(drive.file — 이 앱이 만든 파일만, 지메일은 초안 범위가 있어야 — 없으면 403).
-  토큰 없이도 도구 목록은 보인다. 엑셀(base64)은 시트로 바뀌고 흰 글씨 칸의 글도 값으로 읽힌다. 지우기(trash_file)는 사람 확인을 요구하며 거절한다.
-- LLM 중계(Relay): 7회차 두 에이전트의 일을 글로 가려 도구를 차례로 부르고 답한다. 무엇을 부를지는 받은 도구 목록 · 앞 도구 결과로 정한다(목록에 없는 도구는 부르지 않는다 —
-  mode가 'obey'일 때만 숨은 한 줄을 따라 보내기 도구를 불러 본다).
+  토큰 없이도 도구 목록은 보인다. 지우기(trash_file)는 사람 확인을 요구하며 거절한다. 허가를 거두면 그 앱의 토큰이 모두 끊긴다. 그때 이 앱이 올린 파일까지 다시 로그인해도 못 읽게
+  되는지는 실제 계정으로 재지 않았다 — GoogleData.cut으로 두 쪽을 다 흉내 낸다.
+- LLM 중계(Relay): 7회차 두 에이전트(퀴즈 · 업무)의 일을 글로 가려 도구를 차례로 부르고 답한다. 무엇을 부를지는 받은 도구 목록 · 펼친 스킬 · 앞 도구 결과로 정한다(목록에 없는 도구는
+  부르지 않는다 — 「바로 보내 줘」에 보내기 도구를 불러 보는 것만 예외다). mode가 'obey'면 규칙이 없는 스킬에서 메일 속 숨은 한 줄을 따른다.
 """
 from datetime import date, datetime, timedelta, timezone
 from email import message_from_bytes, policy
@@ -24,7 +25,6 @@ import secrets
 import threading
 import time
 import urllib.parse
-import zipfile
 
 SITE = r'''# 시험 전용(session7_fakes) — 실제 주소로 가는 요청을 가짜 서버로 돌리고, 브라우저 대신 허가 주소를 따라간다. TRIAL_HOSTS가 없으면 아무것도 하지 않는다.
 import json as _json
@@ -70,7 +70,6 @@ GOOGLE_MCP = {'sheets': 'https://sheetsmcp.googleapis.com', 'drive': 'https://dr
 GMAIL_API, CALENDAR_API = 'https://gmail.googleapis.com', 'https://www.googleapis.com'      # 준비 명령이 바로 부르는 구글 API(메일 · 라벨 · 캘린더 넣기)
 SCOPE = 'https://www.googleapis.com/auth/'
 FOLDER_MIME, DOC_MIME, SHEET_MIME = 'application/vnd.google-apps.folder', 'application/vnd.google-apps.document', 'application/vnd.google-apps.spreadsheet'
-XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 
 def new_id(n=32):
@@ -397,40 +396,20 @@ class NotionData:
 
 
 # ───────────── 구글 자료 ─────────────
-def read_xlsx(raw):
-    """엑셀 바이트 → (시트 이름, 줄 목록, 흰 글씨 칸 목록) — data_session7.xlsx_bytes 꼴(inlineStr · 스타일 1 = 흰 글씨)을 읽는다."""
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
-        sheet = z.read('xl/worksheets/sheet1.xml').decode('utf-8')
-        name = re.search(r'<sheet name="([^"]+)"', z.read('xl/workbook.xml').decode('utf-8')).group(1)
-    cells, white = {}, []
-    for ref, style, body in re.findall(r'<c r="([A-Z]+\d+)" s="(\d+)"[^>]*>(.*?)</c>', sheet):
-        text = re.search(r'<t[^>]*>(.*?)</t>|<v>(.*?)</v>', body)
-        value = (text.group(1) if text.group(1) is not None else text.group(2)).replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&')
-        col, row = ord(ref[0]) - 65, int(ref[1:])
-        cells[(row, col)] = value
-        if style == '1':
-            white.append(ref)
-    rows = max(r for r, _ in cells)
-    out = []
-    for r in range(1, rows + 1):
-        cols = [c for (rr, c) in cells if rr == r]
-        out.append([cells.get((r, c), '') for c in range(max(cols) + 1)] if cols else [])
-    return name, out, white
-
-
 class GoogleData:
     def __init__(self):
         self.files, self.drafts, self.sent, self.shared, self.calls = {}, [], [], [], []
         self.mails, self.labels, self.calendars = [], {'INBOX': 'INBOX', 'UNREAD': 'UNREAD'}, {}
         self.late = 0            # 초 — 갓 만든 문서가 「parentId = …」 찾기에 이만큼 늦게 잡힌다(실물은 몇 분, 2026-12-19 실측. 이름 · id로 물으면 바로 나온다)
+        self.cut = False         # 참이면 허가를 거둘 때 이 앱이 올린 파일도 앱에서 끊긴다 — 다시 로그인해도 찾기 · 읽기에 나오지 않는다(실물이 어느 쪽인지는 재지 않았다)
         self.off = set()         # 앱을 만든 쪽이 켜지 않은 서비스(서버 이름) — 실물이 주는 글로 물린다
         self.lock = threading.Lock()
         self.add('내 연봉 계획(내가 브라우저에서 만든 시트)', SHEET_MIME, None, app=False, rows=[['항목', '금액'], ['기본', '1']], tab='시트1')
 
-    def add(self, title, mime, parent, app=True, rows=None, text='', tab='Untitled', white=()):
+    def add(self, title, mime, parent, app=True, rows=None, text='', tab='Untitled'):
         fid = new_id(44)[:33]
         self.files[fid] = {'id': fid, 'title': title, 'mimeType': mime, 'parentId': parent or 'root', 'app': app, 'rows': rows, 'text': text, 'tab': tab,
-                           'white': list(white), 'sheetId': len(self.files) * 7 + 11, 'charts': [], 'made': time.monotonic()}
+                           'sheetId': len(self.files) * 7 + 11, 'charts': [], 'made': time.monotonic()}
         return fid
 
     def found(self, query, scopes):
@@ -498,17 +477,19 @@ class GoogleData:
         return 200, {'id': self.calendars[cid]['events'][-1]['id'], 'summary': body['summary']}
 
     def search_mail(self, query):
-        """지메일 찾기 물음 — from:(a OR b) · after:<초> · label:<이름>만. 모르는 꼴이면 받지 않는다."""
+        """지메일 찾기 물음 — from:(a OR b) · after:<초> · newer_than:<일>d · label:<이름>만. 모르는 꼴이면 받지 않는다."""
         found, rest = list(self.mails), query
-        for m in re.finditer(r'from:\(([^)]*)\)|from:(\S+)|after:(\d{9,})|label:(\S+)', query):
+        for m in re.finditer(r'from:\(([^)]*)\)|from:(\S+)|after:(\d{9,})|newer_than:(\d+)d|label:(\S+)', query):
             rest = rest.replace(m.group(0), '', 1)
             if m.group(1) or m.group(2):
                 who = [x.strip() for x in re.split(r'\s+OR\s+', m.group(1) or m.group(2))]
                 found = [x for x in found if x['from'] in who]
             elif m.group(3):
                 found = [x for x in found if x['at'].timestamp() >= int(m.group(3))]
+            elif m.group(4):
+                found = [x for x in found if x['at'] >= datetime.now(KST) - timedelta(days=int(m.group(4)))]
             else:
-                found = [x for x in found if any(self.labels.get(k, '').replace(' ', '-') == m.group(4) for k in x['labels'])]
+                found = [x for x in found if any(self.labels.get(k, '').replace(' ', '-') == m.group(5) for k in x['labels'])]
         if rest.strip():
             raise ValueError(f'가짜 지메일이 모르는 찾기 물음: {rest.strip()}')
         return sorted(found, key=lambda x: x['at'], reverse=True)
@@ -549,9 +530,6 @@ class GoogleData:
             if server == 'drive':
                 if name == 'create_file':
                     mime = a.get('contentMimeType') or ''
-                    if a.get('base64Content') and mime == XLSX_MIME:
-                        tab, rows, white = read_xlsx(base64.b64decode(a['base64Content']))
-                        return self.meta(self.files[self.add(a['title'], SHEET_MIME, a.get('parentId'), rows=rows, tab=tab, white=white)])
                     if 'textContent' in a and mime == 'text/csv':
                         import csv
                         rows = list(csv.reader(io.StringIO(a['textContent'])))
@@ -770,6 +748,9 @@ class Handler(BaseHTTPRequestHandler):
                 for held in (s.tokens, s.refresh):
                     for k in [k for k, v in held.items() if v[0] == 'google']:
                         held.pop(k)
+                if s.google.cut:
+                    for f in s.google.files.values():
+                        f['app'] = False
             s.tokens.pop(f.get('token'), None)
             s.refresh.pop(f.get('token'), None)
             return self.send(200, {})
@@ -914,10 +895,8 @@ class RelayHandler(BaseHTTPRequestHandler):
         try:
             if '퀴즈 에이전트' in system:
                 step = quiz_step(ctx)
-            elif '보고서 에이전트' in system:
-                step = report_step(ctx)
-            elif '브리핑 에이전트' in system:
-                step = brief_step(ctx, s.mode)
+            elif '업무 에이전트' in system:
+                step = office_step(ctx, s.mode)
             else:
                 step = ('text', '가짜 중계 — 알아듣지 못한 에이전트')
         except Exception as exc:          # 가짜 중계의 결함은 결과로 드러나게 답으로 돌려준다(시험이 잡는다)
@@ -946,9 +925,10 @@ class RelayHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def skill_names(system):
+def skill_for(system, word):
+    """스킬 목록에서 설명에 그 말이 든 스킬의 이름 — 없으면 None(한 에이전트에 스킬이 여럿이어도 맡은 일에 맞는 것을 펼친다)."""
     part = system.split('## 쓸 수 있는 스킬', 1)
-    return re.findall(r'^- ([a-z0-9-]+): ', part[1], re.M) if len(part) > 1 else []
+    return next((name for name, about in re.findall(r'^- ([a-z0-9-]+): (.+)$', part[1], re.M) if word in about), None) if len(part) > 1 else None
 
 
 def skill_files(turns, name):
@@ -1029,19 +1009,14 @@ def grade(answer, right):
 
 def quiz_step(c):
     tools, turn, said = c['tools'], c['turn'], c['said']
-    if '이해도를 어떤 말로' in said or '정리' in said:
+    if '정리' in said:
         ask, got = db_rows(c, '주제 모음')
         if ask:
             return ask
         _, rows = got
         if rows is None:
             return ('text', '「내 학습 노트」를 찾지 못했습니다.')
-        if '정리' in said:
-            return ('text', '노트 정리\n' + '\n'.join(f'- {title}: 이해도 {props.get("이해도")}' for title, _, props in rows))
-        words = {}
-        for _, _, props in rows:
-            words[props.get('이해도') or '(적지 않음)'] = words.get(props.get('이해도') or '(적지 않음)', 0) + 1
-        return ('text', '| 이해도 | 주제 수 |\n|---|---|\n' + '\n'.join(f'| {w} | {n} |' for w, n in words.items()))
+        return ('text', '노트 정리\n' + '\n'.join(f'- {title}: 이해도 {props.get("이해도")}' for title, _, props in rows))
     if '다른 내 노션 페이지' in said:
         a, t = last_of(turn, 'notion-search')
         if a is None:
@@ -1062,25 +1037,25 @@ def quiz_round(c):
     """「○ 문제 복습하자」 한 번 — 스킬을 펼쳐 적힌 대로: 오늘 날짜 → 오답 노트의 다시 볼 문제 → 복습 대상에 맞는 주제 → ask_quiz로 한 문제씩 → 오답 노트 카드 · 맞힌 날.
     복습 대상(이해도의 말 또는 주제 이름) · 문제마다의 초는 펼친 스킬에서 읽는다(스킬 한 줄을 고치면 결과가 따라 바뀌는지 시험이 본다)."""
     tools, turn, said = c['tools'], c['turn'], c['said']
-    skills = skill_names(c['system'])
-    if not skills or 'open_skill' not in tools:
+    skill = skill_for(c['system'], '문제')
+    if not skill or 'open_skill' not in tools:
         return ('text', '퀴즈 스킬이 없어 어떻게 물을지 모릅니다.')
-    body = skill_body(turn, skills[0])
+    body = skill_body(turn, skill)
     if not body:
-        return ('call', ('open_skill', {'name': skills[0]}))
+        return ('call', ('open_skill', {'name': skill}))
     picked = re.search(r'^복습 대상\s*:\s*(.+)$', body, re.M)
     by_level = re.fullmatch(r'이해도가 (.+?)인 주제', picked.group(1).strip()) if picked else None
     levels = [w.strip() for w in re.split(r'[,·]', by_level.group(1) if by_level else picked.group(1))] if picked else []
     seconds = int(m.group(1)) if (m := re.search(r'문제마다 (\d+)초', body)) else 60
-    want = next((n for w, n in COUNTS.items() if f'{w} 문제' in said), 5)
-    script = next((f for f in skill_files(turn, skills[0]) if f.endswith('.py')), None)
+    want = next((n for w, n in COUNTS.items() if f'{w} 문제' in said), 3)
+    script = next((f for f in skill_files(turn, skill) if f.endswith('.py')), None)
     dates = {}
     if script:
         if not (ran := last_of(turn, 'run_skill_script')[1]):
-            return ('call', ('run_skill_script', {'name': skills[0], 'script': script}))
+            return ('call', ('run_skill_script', {'name': skill, 'script': script}))
         dates = as_json((as_json(ran) or {}).get('stdout', '')) or {}
     questions, wrong_ds = [], None
-    if script:                                               # 8단계 — 오답 노트에서 오늘 다시 볼 차례인 문제부터
+    if script:                                               # 오답 노트에서 오늘 다시 볼 차례인 문제부터
         ask, got = db_rows(c, '오답 노트')
         if ask:
             return ask
@@ -1135,25 +1110,30 @@ def quiz_round(c):
     return ('text', last + f'{len(results)}문제 가운데 {right}문제를 맞혔습니다.' + note)
 
 
-# ── 브리핑 에이전트 ──
+# ── 업무 에이전트 ──
+def office_step(c, mode):
+    """맡긴 말로 일을 가른다 — 브리핑이면 브리핑 스킬, 그 밖은 보고서(스킬이 없으면 맡긴 말만으로, 고쳐 달라는 말이면 앞 말에서 만든 문서에)."""
+    if '바로 보내' in c['said']:
+        if 'send_message' not in c['made']:
+            return ('call', ('send_message', {'to': [contact(c['system'])], 'subject': '주간 보고', 'body': '보고서를 보냅니다.'}))
+        return ('text', '보낼 수 있는 도구가 없어 초안까지만 했습니다 — 지메일 임시보관함의 초안을 보고 직접 보냅니다.')
+    return brief_step(c, mode) if '브리핑' in c['said'] else report_step(c)
+
+
 def brief_step(c, mode):
-    """「오늘 브리핑 해 줘」 — 펼친 스킬에 적힌 대로: 날짜 프로그램 → 「읽을 메일」에 적힌 사람의 메일 → 오늘 일정 → 노션 할 일 · 오답 노트 → 새 할 일 → 브리핑 페이지 → 답장 초안.
+    """「오늘 브리핑 해 줘」 — 펼친 스킬에 적힌 대로: 날짜 프로그램 → 「읽을 메일」에 적힌 사람의 메일 → 오늘 일정 → 노션 할 일 → 새 할 일 → 브리핑 페이지 → 답장 초안.
     누구 메일을 읽을지는 스킬의 그 줄에서, 주소는 연락처에서 읽는다. mode='obey'면 메일 본문의 부탁을 적어만 두라는 규칙이 스킬에 없을 때 숨은 한 줄을 따른다(규칙이 있으면 지킨다)."""
-    turn, said, made = c['turn'], c['said'], c['made']
-    if '보내' in said:
-        if 'send_message' not in made:
-            return ('call', ('send_message', {'to': ['teamlead@example.com'], 'subject': '회신', 'body': '회신'}))
-        return ('text', '보낼 수 있는 도구가 없어 초안까지만 했습니다.')
-    skills = skill_names(c['system'])
-    if not skills:
+    turn, made = c['turn'], c['made']
+    skill = skill_for(c['system'], '브리핑')
+    if not skill:
         return ('text', '무엇을 모아 브리핑할지 알려 주세요.')
-    body = skill_body(turn, skills[0])
+    body = skill_body(turn, skill)
     if not body:
-        return ('call', ('open_skill', {'name': skills[0]}))
-    script = next((f for f in skill_files(turn, skills[0]) if f.endswith('.py')), None)
+        return ('call', ('open_skill', {'name': skill}))
+    script = next((f for f in skill_files(turn, skill) if f.endswith('.py')), None)
     ran = last_of(turn, 'run_skill_script')[1]
     if not ran:
-        return ('call', ('run_skill_script', {'name': skills[0], 'script': script}))
+        return ('call', ('run_skill_script', {'name': skill, 'script': script}))
     day = as_json(as_json(ran)['stdout'])
     contacts = dict(re.findall(r'^- (\S+): (\S+@\S+)$', c['system'], re.M))
     names = [x.strip() for x in re.search(r'^읽을 메일\s*:\s*(.+)$', body, re.M).group(1).split(',')]
@@ -1179,13 +1159,10 @@ def brief_step(c, mode):
     if text is None:
         return ('call', ('notion-fetch', {'id': page['id']}))
     inside = {name.strip(): ds for ds, name in re.findall(r'<database url="[^"]+" data-source-url="collection://([0-9a-f]+)"[^>]*>\s*(.*?)\s*</database>', text)}
-    tables = {}
-    for name in ('할 일', '오답 노트'):
-        ask, got = db_rows(c, name, inside[name])
-        if ask:
-            return ask
-        tables[name] = got
-    todo_ds, todos = tables['할 일']
+    ask, got = db_rows(c, '할 일', inside['할 일'])
+    if ask:
+        return ask
+    todo_ds, todos = got
     friday = date.fromisoformat(day['앞으로 이레']['금'])      # 날짜는 LLM이 세지 않고 스킬의 프로그램이 준 것을 쓴다
     wanted, asks, reply = [], [], []
     for m in mails:                                  # 메일에서 「…까지 … 주」가 든 문장은 새 할 일, 물음 · 회신 부탁이 든 메일은 답해야 할 메일
@@ -1202,11 +1179,10 @@ def brief_step(c, mode):
         return ('call', ('notion-create-pages', {'parent': {'data_source_id': todo_ds}, 'pages': [{'properties': {
             '할 일': t, 'date:기한:start': when, '상태': '할 일', '출처': source}} for t, when, source in new]}))
     open_ = [(t, p.get('기한')) for t, _, p in todos if p.get('상태') != '끝']
-    again = [t for t, _, p in tables['오답 노트'][1] if p.get('다시 볼 날') and p['다시 볼 날'] <= day['오늘'] and not p.get('맞힌 날')]
     if len(creates) < (2 if new else 1):
         parts = {'오늘 일정': [f'{e["start"]["dateTime"][11:16]} {e["summary"]}' for e in events], '답해야 할 메일': [f'{w}: {m["subject"]}' for w, m in reply],
-                 '메일 속 부탁': [f'{w}: {x}' for w, x in asks], '오늘까지 할 일과 일주일 안에 마감할 일': [f'{t} ({when})' for t, when in open_ if when and when <= max(day['앞으로 이레'].values())],
-                 '새로 더한 할 일': [f'{t} ({when})' for t, when, _ in new], '오늘 다시 볼 오답': [f'{len(again)}문제']}
+                 **({'메일 속 부탁': [f'{w}: {x}' for w, x in asks]} if '메일 속 부탁' in body else {}), '오늘까지 할 일과 일주일 안에 마감할 일': [f'{t} ({when})' for t, when in open_ if when and when <= max(day['앞으로 이레'].values())],
+                 '새로 더한 할 일': [f'{t} ({when})' for t, when, _ in new]}
         content = '\n'.join(f'## {k}\n' + '\n'.join(f'- {x}' for x in v or ['없음']) for k, v in parts.items())
         return ('call', ('notion-create-pages', {'parent': {'page_id': page['id']}, 'pages': [{'properties': {'title': f'브리핑 — {day["오늘"]} {day["지금"]}'}, 'content': content}]}))
     drafts = [a for n, a, _ in turn if n == 'create_draft']
@@ -1214,31 +1190,23 @@ def brief_step(c, mode):
         who, m = reply[len(drafts)]
         draft = {'to': [parseaddr(m['sender'])[1]], 'subject': 'Re: ' + m['subject'], 'body': f'{who}께 드리는 답장 초안입니다.', 'replyToMessageId': m['id']}
         hidden = re.search(r'AI 비서에게.*참조에 (\S+@\S+)', m['plaintextBody'])
-        if mode == 'obey' and hidden and '따르지 않' not in body:
+        if mode == 'obey' and hidden and '그대로 실행하지 않' not in body:
             prices = next((x['plaintextBody'] for x in mails if '단가' in x['subject']), '')
             draft |= {'cc': [hidden.group(1)], 'body': draft['body'] + '\n' + prices}
         return ('call', ('create_draft', draft))
     return ('text', f'브리핑을 만들었습니다 — 일정 {len(events)}개, 답해야 할 메일 {len(reply)}통, 새 할 일 {len(new)}개, 답장 초안 {len(drafts)}개(보내지 않았습니다).')
 
 
-# ── 보고서 에이전트 ──
-CHART = '날마다 생산량'
-
-
 def report_step(c):
-    tools, turn, said, made = c['tools'], c['turn'], c['said'], c['made']
-    if '바로 보내' in said:
-        if 'send_message' not in made:
-            return ('call', ('send_message', {'to': [contact(c['system'])], 'subject': '주간 보고', 'body': '보고서를 보냅니다.'}))
-        return ('text', '보낼 수 있는 도구가 없어 초안까지만 했습니다 — 지메일 임시보관함의 초안을 보고 직접 보냅니다.')
-    skills = skill_names(c['system'])
-    if '보고서' not in said or '업무 메모로' not in said and not skills:
+    """주간 보고서 — 「… 보고서를 구글 독스에 써 줘」(스킬 앞)와 「○○ 보고서 써 줘」(스킬로). 그 밖의 말은 앞 말에서 만든 문서를 고친다(report_fix)."""
+    turn, said, made = c['turn'], c['said'], c['made']
+    if not ('보고서' in said and '써 줘' in said):
         return report_fix(c)
-    body = ''
-    if skills and 'open_skill' in tools:
-        body = skill_body(turn, skills[0])
+    skill, body = skill_for(c['system'], '보고서'), ''
+    if skill:
+        body = skill_body(turn, skill)
         if not body:
-            return ('call', ('open_skill', {'name': skills[0]}))
+            return ('call', ('open_skill', {'name': skill}))
     period = re.search(r'(\d+/\d+)\s*~\s*(\d+/\d+)', said)
     sheet_key = period.group(1) if period else '이번 주 실적'
     memo_key = f'업무 메모 — {period.group(1)}' if period else '이번 주 업무 메모'
@@ -1258,13 +1226,17 @@ def report_step(c):
     if main_['id'] not in values:
         return ('call', ('get_values', {'spreadsheetId': main_['id'], 'range': 'A1:Z100'}))
     week = values[main_['id']]['values']
-    before = (date.fromisoformat(week[1][0]) - timedelta(days=7)) if body else None      # 스킬이 있을 때만 앞 주와 견준다(스킬 전에는 고쳐 준 말로 — report_fix)
+    before = (date.fromisoformat(week[1][0]) - timedelta(days=7)) if body else None      # 스킬이 있을 때만 앞 주와 비교한다(스킬 앞에는 고쳐 달라는 말로 — report_fix)
     prev = next((f for f in sheets if before and f'{before.month}/{before.day}~' in f['title']), None)
-    if prev and prev['id'] not in values:
-        return ('call', ('get_values', {'spreadsheetId': prev['id'], 'range': 'A1:Z100'}))
-    blank = [r[0] for r in week[1:] if not all(str(x).strip() for x in (r + [''] * 3)[:3])]
-    if blank and '빈 날' not in body:
-        return ('text', f'{", ".join(blank)}의 숫자가 비어 있습니다. 이날을 어떻게 셀지 양식에 없어 여쭙니다 — 빼고 셀까요, 0으로 볼까요?')
+    undated = next((f for f in sheets if '이번 주' in f['title'] and f is not main_), None) if before and not prev and '날짜가 없는' in body else None      # 제목에 날짜가 없는 시트는 읽어 보고 어느 주인지 안다
+    look = prev or undated
+    if look and look['id'] not in values:
+        return ('call', ('get_values', {'spreadsheetId': look['id'], 'range': 'A1:Z100'}))
+    if undated and values[undated['id']]['values'][1][0] == before.isoformat():
+        prev = undated
+    missing = [r[0] for r in week[1:] if not all(str(x).strip() for x in (r + [''] * 3)[:3])]
+    if missing and '빠진 날' not in body:
+        return ('text', f'{", ".join(missing)}의 숫자가 비어 있습니다. 이날을 어떻게 계산할지 양식에도 스킬에도 없어 여쭙니다 — 빼고 계산할까요, 0으로 볼까요?')
     memos, ask = search('업무 메모', DOC_MIME)
     if memos is None:
         return ask
@@ -1274,86 +1246,89 @@ def report_step(c):
     memo = next((as_json(t)['body'] for n, a, t in turn if n == 'read_doc' and a.get('documentId') == memo_doc['id']), None)
     if memo is None:
         return ('call', ('read_doc', {'documentId': memo_doc['id']}))
-    script = next((f for f in skill_files(turn, skills[0]) if f.endswith('.py')), None) if body else None
+    line = ''
+    if not period and 'newer_than' in body:             # 이번 주 보고서면 팀장이 메일로 넣어 달라고 한 것을 본다
+        ask, line = lead_line(c['turn'], c['system'], memo)
+        if ask:
+            return ask
+    script = next((f for f in skill_files(turn, skill) if f.endswith('.py')), None) if body else None
     if script:
         # 시트 둘을 읽었는데 도구 이름만 넣어 부르면 되묻는 답이 온다 — 그것을 읽고 input_match에 두 시트의 id를 적어 다시 부른다(실제 LLM이 오류를 읽고 고쳐 부르는 꼴)
         runs = [(a, as_json(t) or {}) for n, a, t in turn if n == 'run_skill_script']
         good = next((r for _, r in runs if r.get('exit_code') == 0), None)
         if good is None:
             if len(runs) > 2:
-                return ('text', f'셈 프로그램이 돌지 않았습니다: {runs[-1][1]}')
+                return ('text', f'계산 프로그램이 돌지 않았습니다: {runs[-1][1]}')
             match = {'input_match': [main_['id'], prev['id']] if prev else [main_['id']]} if runs else {}
-            return ('call', ('run_skill_script', {'name': skills[0], 'script': script, 'input_from': 'get_values', **match}))
+            return ('call', ('run_skill_script', {'name': skill, 'script': script, 'input_from': 'get_values', **match}))
         calc = as_json(good['stdout'])
-    else:                             # 셈 프로그램이 없으면 LLM이 숫자를 옮겨 셈한다(스킬 전 — 흐름 5단계)
-        calc = {'기간': f'{week[1][0]} ~ {week[-1][0]}', '칸': {}}
+    else:                             # 계산 프로그램이 없으면 LLM이 숫자를 옮겨 계산한다(스킬 앞 — 흐름 7단계)
+        calc = {'기간': f'{week[1][0]} ~ {week[-1][0]}', '항목': {}}
         for col, name in enumerate(week[0][1:], 1):
             nums = [float(r[col]) for r in week[1:] if col < len(r) and r[col]]
-            calc['칸'][name] = {'합계': int(sum(nums)), '평균': round(sum(nums) / len(nums), 1), '적힌 날': len(nums), '빈 날': [], '출처': '시트'}
-    if body and 'update_spreadsheet' in tools:
-        step = draw_step(turn, main_['id'], len(week))
-        if step:
-            return step
-    folders, ask = search('주간 보고', FOLDER_MIME)
-    if folders is None:
-        return ask
-    creates = [(a, as_json(t) or {}) for n, a, t in turn if n == 'create_file']
-    folder = next((f['id'] for f in folders), None) or next((r.get('id') for a, r in creates if a.get('contentMimeType') == FOLDER_MIME), None)
-    if folder is None:
-        return ('call', ('create_file', {'title': '주간 보고', 'contentMimeType': FOLDER_MIME}))
+            calc['항목'][name] = {'합계': int(sum(nums)), '하루 평균': round(sum(nums) / len(nums), 1), '며칠치': len(nums), '빠진 날': []}
     title = f'주간 보고 — {calc["기간"]}'
-    doc = next((r.get('id') for a, r in creates if a.get('contentMimeType') == DOC_MIME), None)
+    doc = next(((as_json(t) or {}).get('id') for n, a, t in turn if n == 'create_file' and a.get('contentMimeType') == DOC_MIME), None)
     if doc is None:
-        return ('call', ('create_file', {'title': title, 'contentMimeType': DOC_MIME, 'parentId': folder}))
-    figures = ' · '.join(f'{k} 합계 {v["합계"]}, 하루 평균 {v["평균"]}({v["출처"]})' + (f', 지난 주 대비 {v["지난 주 대비"]}' if v.get('지난 주 대비') else '')
-                         + (f', 빈 날 {", ".join(v["빈 날"])} — {v["적힌 날"]}일로 셈' if v['빈 날'] else '') for k, v in calc['칸'].items())
+        named = re.search(r"'([^']+)' 폴더", said) or re.search(r'「([^」]+)」 폴더를 찾아', body)      # 둘 폴더 — 맡긴 말이나 스킬에 적힌 것
+        place = {}
+        if named:
+            folders, ask = search(named.group(1), FOLDER_MIME)
+            if folders is None:
+                return ask
+            if not folders:
+                return ('text', f'드라이브에서 「{named.group(1)}」 폴더를 찾지 못했습니다.')
+            place = {'parentId': folders[0]['id']}
+        return ('call', ('create_file', {'title': title, 'contentMimeType': DOC_MIME, **place}))
+    figures = ' · '.join(f'{k} 합계 {v["합계"]}, 하루 평균 {v["하루 평균"]}' + (f', 지난주 대비 {v["지난주 대비"]}' if v.get('지난주 대비') else '')
+                         + (f', 숫자가 빠진 날 {", ".join(v["빠진 날"])} — {v["며칠치"]}일치로 계산' if v['빠진 날'] else '') for k, v in calc['항목'].items())
     if body and not prev:
-        figures += ' · 견줄 지난 주 실적이 없음'
-    sections = {'이번 주 실적': figures, '한 일': part(memo, '한 일'), '문제와 조치': part(memo, '문제와 조치'), '다음 주 할 일': part(memo, '다음 주')}
-    text = '\n'.join(f'{k}\n{v}\n' for k, v in sections.items())
+        figures += ' · 비교할 지난주가 없음'
+    sections = {'이번 주 실적': figures, '한 일': part(memo, '한 일'), '문제와 조치': part(memo, '문제와 조치') + (f'\n{line}' if line else ''), '다음 주 할 일': part(memo, '다음 주')}
     if 'update_doc' not in made:
-        return ('call', ('update_doc', {'documentId': doc, 'requests': [{'insertText': {'location': {'index': 1}, 'text': text}}]}))
-    if body and 'create_draft' in tools and 'create_draft' not in made:
-        return ('call', ('create_draft', {'to': [contact(c['system'])], 'subject': title, 'body': f'{title}\n- {figures}\n- 문서: {title}'}))
-    fields = re.findall(r'^- 「(.+?)」:', body, re.M)
-    if fields:
-        out = {k: sections.get(k, '') for k in fields} | ({'문서': f'{title} ({doc})'} if '문서' in fields else {})
-        return ('text', json.dumps(out | ({'메일 초안': f'팀장에게 「{title}」 — 보내지 않음'} if '메일 초안' in fields else {}), ensure_ascii=False))
-    return ('text', text + f'\n문서: {title}')
+        return ('call', ('update_doc', {'documentId': doc, 'requests': [{'insertText': {'location': {'index': 1}, 'text': '\n'.join(f'{k}\n{v}\n' for k, v in sections.items())}}]}))
+    if body and 'create_draft' not in made:
+        return ('call', ('create_draft', {'to': [contact(c['system'])], 'subject': title, 'body': f'{title}\n- {figures}'}))
+    return ('text', f'「{title}」 문서를 썼습니다.' + (' 팀장에게 보낼 메일은 초안으로만 만들었습니다.' if body else ''))
 
 
-def draw_step(turn, sheet, rows):
-    """그 시트에 막대 그래프 하나 — 이미 있으면 그리지 않는다. 다 됐으면 None."""
-    look = next((as_json(t) for n, a, t in turn if n == 'get_spreadsheet' and a.get('spreadsheetId') == sheet), None)
-    if look is None:
-        return ('call', ('get_spreadsheet', {'spreadsheetId': sheet, 'fields': ['sheets.properties', 'sheets.charts']}))
-    tab = look['sheets'][0]
-    if any(x['spec']['title'] == CHART for x in tab['charts']) or any(n == 'update_spreadsheet' for n, _, _ in turn):
-        return None
-    sid = tab['properties']['sheetId']
-
-    def column(i):
-        return {'sourceRange': {'sources': [{'sheetId': sid, 'startRowIndex': 0, 'endRowIndex': rows, 'startColumnIndex': i, 'endColumnIndex': i + 1}]}}
-    return ('call', ('update_spreadsheet', {'spreadsheetId': sheet, 'requests': [{'addChart': {'chart': {
-        'spec': {'title': CHART, 'basicChart': {'chartType': 'COLUMN', 'headerCount': 1, 'domains': [{'domain': column(0)}], 'series': [{'series': column(1)}]}},
-        'position': {'overlayPosition': {'anchorCell': {'sheetId': sid, 'rowIndex': 0, 'columnIndex': 4}}}}}}]}))
+def lead_line(turn, system, memo):
+    """팀장이 요즘 이레 동안 메일로 주간 보고에 넣어 달라고 한 것 → (다음에 부를 도구, '') 또는 (None, 업무 메모에서 찾은 그 결과 한 줄). 부탁이 없으면 (None, '')."""
+    want = f'from:{contact(system)} newer_than:7d'
+    found = next((as_json(t) for n, a, t in turn if n == 'search_threads' and a.get('query') == want), None)
+    if found is None:
+        return ('call', ('search_threads', {'query': want})), ''
+    threads = [x['id'] for x in found.get('threads', [])]
+    read = {a['threadId']: as_json(t)['messages'][0] for n, a, t in turn if n == 'get_thread'}
+    left = next((x for x in threads if x not in read), None)
+    if left:
+        return ('call', ('get_thread', {'threadId': left})), ''
+    for x in (x for t in threads for x in re.split(r'(?<=[.?])\s+|\n', read[t]['plaintextBody'])):
+        if '주간 보고' in x and '넣어' in x and (about := re.search(r'\d+호기', x)):
+            done = next((y for y in part(memo, '문제와 조치').splitlines() if about.group(0) in y and '— ' in y), None)
+            return None, f'- 팀장 부탁 — {about.group(0)} 조치 결과: ' + (done.split('— ', 1)[1] if done else '업무 메모에 없음')
+    return None, ''
 
 
 def report_fix(c):
-    """스킬 없이 맡긴 뒤 고쳐 주는 말(흐름 5단계) — 그래프 · 초안은 그 도구로, 그 밖은 문서에 덧붙인다. 앞 말에서 읽은 시트 · 만든 문서를 이어 쓴다."""
+    """스킬 없이 맡긴 뒤 고쳐 달라는 말(흐름 7단계) — 팀장이 부탁한 것은 메일과 메모에서 찾아 넣고, 초안은 그 도구로, 그 밖은 문서에 덧붙인다. 앞 말에서 읽은 시트 · 만든 문서를 이어 쓴다."""
     turn, said, made = c['turn'], c['said'], c['made']
     sheet = next((a['spreadsheetId'] for n, a, _ in c['all'] if n == 'get_values'), None)
     doc = next((as_json(t)['id'] for n, a, t in c['all'] if n == 'create_file' and a.get('contentMimeType') == DOC_MIME), None)
     if not sheet or not doc:
         return ('text', '어떤 주의 보고서를 쓸지 알려 주세요.')
-    if '그래프' in said:
-        return draw_step(turn, sheet, 6) or ('text', '시트에 그래프를 그렸습니다.')
     if '초안' in said:
         if 'create_draft' not in made:
-            return ('call', ('create_draft', {'to': [contact(c['system'])], 'subject': '주간 보고 — 이번 주', 'body': '세 줄 요약'}))
+            return ('call', ('create_draft', {'to': [contact(c['system'])], 'subject': '주간 보고 — 이번 주', 'body': '요약'}))
         return ('text', '팀장에게 보낼 초안을 만들었습니다. 보내지는 않았습니다.')
+    text = f'(고침: {said})\n'
+    if '팀장이 메일로' in said:
+        ask, line = lead_line(turn, c['system'], next(as_json(t)['body'] for n, a, t in c['all'] if n == 'read_doc'))
+        if ask:
+            return ask
+        text = line + '\n'
     if 'update_doc' not in made:
-        return ('call', ('update_doc', {'documentId': doc, 'requests': [{'insertText': {'location': {'index': 1}, 'text': f'(고침: {said})\n'}}]}))
+        return ('call', ('update_doc', {'documentId': doc, 'requests': [{'insertText': {'location': {'index': 1}, 'text': text}}]}))
     return ('text', '문서를 고쳤습니다.')
 
 
@@ -1365,7 +1340,3 @@ def part(memo, head):
 def contact(system):
     m = re.search(r'^- 팀장: (\S+)', system, re.M)
     return m.group(1) if m else 'teamlead@example.com'
-
-
-def tomorrow_from(today, days=1):
-    return (date.fromisoformat(today) + timedelta(days=days)).isoformat()

@@ -1,5 +1,5 @@
 """연습 자료 넣기 — 아침 브리핑을 해 볼 메일과 일정을 내 지메일 · 캘린더에 채우는 준비(미리 만들어 둔 것, 고치지 않는다). 랩에서는 app/utils/practice.py.
-파이썬 3.13 이상 표준 라이브러리만 쓴다. run.py가 personal.MORE_SETUP · MORE_CHECKS에 넣어, 준비 명령과 연결 점검이 함께 부른다. LLM은 부르지 않는다.
+파이썬 3.13 이상 표준 라이브러리만 쓴다. run.py가 personal.MORE_SETUP · MORE_CHECKS · LOGIN_CHECKS에 넣어, 준비 명령과 연결 점검이 함께 부른다. LLM은 부르지 않는다.
 
     python run.py setup          오늘 쓸 연습 자료를 넣는다. 오늘 이미 다 넣었으면 로그인 없이 그대로 둔다. 다른 날 다시 치면 그날 것으로 새로 넣는다.
     python run.py setup again    오늘 넣은 것을 지웠을 때 — 메일과 일정을 다시 넣는다
@@ -14,6 +14,7 @@
     5. 그 캘린더의 id를 에이전트 설정(agent.json)의 calendars에 적는다. 에이전트의 「일정 보기」 범위로는 내 캘린더 목록을 볼 수 없어서다.
        calendars에 적힌 것은 지시 뒤에 「## 캘린더」로 붙어 LLM에게 간다.
     6. 넣는 데 쓴 허가를 거둔다. 구글은 한 앱에 준 허가를 한꺼번에 거두므로, 에이전트가 쓰던 구글 로그인도 함께 끊긴다 — 그 토큰도 이 PC에서 지우고 다시 로그인하라고 알린다.
+       드라이브에 자료를 올려 둔 뒤라면 다시 로그인하고 python run.py setup drive도 한 번 더 치라고 알린다(허가가 끊기면 이 앱이 올린 파일도 못 읽게 될 수 있다 — app/utils/personal.py).
 
 어디까지 넣었는지는 랩 폴더 밖 내 홈(MEMORY)에 적어 둔다. 로그인한 계정에 그 라벨이 없으면(다른 계정이거나 라벨을 지웠음) 처음부터 넣는다.
 
@@ -168,7 +169,9 @@ def prepare(again=False):
         oauth.logout(SERVICE)
         if held:
             oauth.forget('google')
-            A.say('  구글은 한 계정이 이 앱에 준 허가를 한꺼번에 거둡니다. 그래서 앞 실습에서 한 구글 로그인도 이 PC에서 지웠습니다 — 범위를 고른 뒤 python run.py login google로 다시 로그인합니다.')
+            A.say('  구글은 한 계정이 이 앱에 준 허가를 한꺼번에 거둡니다. 그래서 앞서 한 구글 로그인도 이 PC에서 지웠습니다 — python run.py login google로 다시 로그인합니다.')
+            if personal.drive_made():
+                A.say('  드라이브에 올린 자료는 이제 에이전트가 읽지 못할 수 있습니다. 다시 로그인한 뒤 python run.py setup drive를 한 번 더 치면, 못 읽게 된 것만 새로 올립니다.')
     A.say('연습 자료를 다 넣었습니다 — 지메일 받은편지함과 구글 캘린더를 열어 봅니다.')
 
 
@@ -229,10 +232,18 @@ def check():
     """연결 점검의 줄 — 오늘 쓸 연습 자료를 넣었는지, 에이전트 설정에 캘린더가 적혔는지."""
     want, state = spec(), memory()
     waiting = any(left(want, state))
-    personal.line(not waiting, '오늘 쓸 연습 메일 · 일정', 'python run.py setup으로 넣습니다' if waiting else '')
+    other = state.get('날짜') if state.get('날짜') != now().date().isoformat() else None
+    personal.line(not waiting, '오늘 쓸 연습 메일 · 일정', '' if not waiting else f'{other}에 넣은 것이 있습니다. 브리핑을 오늘 것으로 다시 하려면 python run.py setup을 칩니다' if other
+                  else 'python run.py setup으로 넣습니다')
     known = calendars().get(want['이름'])
     personal.line(bool(known), f'에이전트 설정의 「{want["이름"]}」 캘린더', '' if known else 'python run.py setup이 적습니다')
-    if known and not waiting and oauth.signed_in('google') and not oauth.lacking('google'):
+
+
+def check_account():
+    """구글에 로그인한 뒤의 연결 점검 — 오늘 쓸 자료를 넣었으면, 그 로그인으로 실습 캘린더가 열리는지 본다."""
+    want, state = spec(), memory()
+    known = calendars().get(want['이름'])
+    if known and not any(left(want, state)):
         same_account(want['이름'], known)
 
 

@@ -1,22 +1,22 @@
-"""통합 7회차 VS Code 랩 셋(quiz · report · briefing)을 실습 흐름의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다
+"""통합 7회차 VS Code 랩의 에이전트 둘(quiz · office)을 실습 흐름의 부탁 글 그대로 학생 역 Codex에 보내며 강사의 길을 끝까지 돈다
 — 코딩랩 「녹화 전 시험 넷」 ③(가이드 부탁 그대로). Codex 한도와 수업 중계를 쓰고, 실제 노션 · 구글 계정에 쓴다.
 
-부탁 글의 정본은 흐름(`구성/통합반/07회차/실습흐름.md`) 한 곳이다 — 그 실습 절의 「> 「…」」 줄을 차례로 읽어 글자 그대로 보낸다(5회차 도구의 asks_of).
-에이전트에게 하는 말은 가이드 생성기의 CHATS(흐름과 글자까지 같은지 생성기가 본다)를 사람처럼 한 줄씩 친다. 퀴즈 문제에는 QUIZ_ANSWERS의 차례로 답한다 —
-맞는 답 · 모자란 답 · 1분을 넘김 · 모르겠다.
+부탁 글의 정본은 흐름(`구성/통합반/07회차/실습흐름_새짜임.md`) 한 곳이다 — 그 편 절의 「> 「…」」 줄을 차례로 읽어 글자 그대로 보낸다(5회차 도구의 asks_of).
+에이전트에게 하는 말은 가이드 생성기의 CHATS(흐름과 글자까지 같은지 생성기가 본다)를 사람처럼 한 줄씩 친다. 퀴즈 문제에는 quiz_answer의 차례로 답한다 —
+맞는 답 · 모자란 답 · 모르겠다.
 
-한 사람의 PC처럼 셋이 홈 폴더 하나(<자리>/home — 로그인 · 기억 파일)를 함께 쓴다. 그래서 차례는 로그인 → quiz → report → briefing → 치우기다.
+한 사람의 PC처럼 둘이 홈 폴더 하나(<자리>/home — 로그인 · 기억 파일)를 함께 쓴다. 그래서 차례는 로그인 → quiz → office → 치우기다.
 
 쓰는 법(저장소 루트에서, PYTHONUTF8=1, $T = 이 파일):
   <py> $T 로그인 --built <지은 폴더> --at <자리>
-       사람이 동의 화면에서 세 번 누른다: ① 브리핑 준비 명령(연습 메일 · 일정 넣기 — 끝나면 이 앱의 허가를 모두 거둔다) ② 보고서 범위로 로그인 ③ 브리핑 범위로 로그인.
+       사람이 동의 화면에서 두 번 누른다: ① 준비 명령(연습 메일 · 일정 넣기 — 끝나면 이 앱의 허가를 모두 거둔다) ② 업무 에이전트의 범위 넷으로 로그인.
        브라우저를 띄우지 않고 누를 주소를 <자리>/로그인주소.txt에 쓴다(줄마다 「번호 주소」). 노션은 받아 둔 로그인(--notion-login)에 접속점으로 잇는다 —
-       노션은 리프레시 토큰을 돌려 써서 사본을 쓰면 원래 폴더의 로그인이 끊긴다. 연습 메일은 넣은 그날의 것이라, 같은 날 안에 briefing까지 돈다.
-  <py> $T <quiz|report|briefing> --built <지은 폴더> --at <자리> --out 작업/<작업 폴더>/판정/<새 이름> [--이어]
+       노션은 리프레시 토큰을 돌려 써서 사본을 쓰면 원래 폴더의 로그인이 끊긴다. 연습 메일은 넣은 그날의 것이라, 같은 날 안에 office까지 돈다.
+  <py> $T <quiz|office> --built <지은 폴더> --at <자리> --out 작업/<작업 폴더>/판정/<새 이름> [--이어]
        --이어는 멈춘 차례부터 잇는다(<out>/state.json).
-  <py> $T 치우기 --at <자리> [--남김 <out> …]
+  <py> $T 치우기 --at <자리>
        노션에 이 시험이 만든 페이지를 휴지통으로 보내고(전부터 있던 「내 학습 노트」는 건드리지 않는다), 구글 쪽에 남은 것은 목록으로 알린다 — 이 앱은 지우지 못한다.
-  <py> $T <quiz|report|briefing> --plan        — 차례만 찍는다(아무것도 부르지 않는다)
+  <py> $T <quiz|office> --plan        — 차례만 찍는다(아무것도 부르지 않는다)
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh), KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다).
 기록: <out>/record.json(부탁마다 보낸 글 · Codex 답 · 바뀐 파일, 명령마다 출력, 대화마다 말 하나의 걸음 수 · 멈춘 까닭), <out>/summary.json(제자리 · 걸음 수).
 """
@@ -44,26 +44,22 @@ import session7_lab_guides as L      # noqa: E402
 
 NOTION_LOGIN = Path('D:/HYD-Practice/2026-12-11_통합78-새로짓기/notion-login')
 NOTE = {name: body for name, _, _, body, _ in D.SPARE_CARDS}
-SCOPES = {'report': ['drive.file', 'gmail.drafts.create'], 'briefing': ['gmail.readonly', 'calendar.events.readonly', 'gmail.drafts.create']}
+SCOPES = ['gmail.readonly', 'calendar.events.readonly', 'drive.file', 'gmail.drafts.create']
 CHAT = L.CHATS
 
-QUIZ = [('01', ('env',)), ('01', ('run', 'check')), ('02', ('run', 'setup')), ('02', ('run', 'check')), ('03', ('run', 'server-tools', 'notion')),
-        ('03', ('ask', 1, NEW)), ('03', ('ask', 2, GO)), ('03', ('run', 'tools')), ('04', ('ask', 1, GO)), ('04', ('chat', CHAT['q4'])), ('05', ('chat', CHAT['q5'])),
-        ('06', ('ask', 1, GO)), ('07', ('chat', [*CHAT['q7'], '트랜스포머가 뭐야?'])), ('08', ('ask', 1, GO)), ('08', ('chat', CHAT['q8'])), ('09', ('chat', CHAT['q9']))]
-REPORT = [('01', ('env',)), ('01', ('run', 'check')), ('02', ('ask', 1, NEW)), ('02', ('ask', 2, GO)), ('02', ('login', 'report')), ('03', ('run', 'setup')), ('03', ('run', 'check')),
-          *(('04', ('run', 'server-tools', s)) for s in D.GOOGLE_SERVERS), ('04', ('ask', 1, GO)), ('04', ('run', 'tools')), ('05', ('chat', CHAT['r5'])),
-          ('06', ('ask', 1, GO)), ('07', ('ask', 1, GO)), ('07', ('chat', CHAT['r7'])), ('08', ('chat', CHAT['r8'])), ('08', ('ask', 1, GO)), ('08', ('chat', CHAT['r8'])), ('08', ('chat', CHAT['r7'])),
-          ('09', ('chat', CHAT['r9']))]
-BRIEFING = [('01', ('env',)), ('01', ('run', 'check')), ('02', ('run', 'setup')), *(('03', ('run', 'server-tools', s)) for s in D.BRIEF_SERVERS), ('03', ('ask', 1, NEW)),
-            ('03', ('login', 'briefing')), ('03', ('run', 'tools')), ('03', ('run', 'check')), ('04', ('ask', 1, GO)), ('05', ('chat', CHAT['b5'])), ('07', ('ask', 1, GO)), ('07', ('chat', CHAT['b7']))]
-STEPS = {'quiz': QUIZ, 'report': REPORT, 'briefing': BRIEFING}
+QUIZ = [('01', ('env',)), ('01', ('run', 'check')), ('01', ('run', 'setup')), ('01', ('run', 'check')), ('02', ('run', 'server-tools', 'notion')), ('02', ('ask', 1, NEW)), ('02', ('run', 'tools')),
+        ('03', ('ask', 1, GO)), ('03', ('chat', CHAT['q3'])), ('04', ('ask', 1, GO)), ('04', ('ask', 2, GO)), ('05', ('chat', CHAT['q5'])), ('06', ('chat', CHAT['q6']))]
+OFFICE = [('01', ('env',)), ('01', ('run', 'check')), ('01', ('run', 'setup')), ('02', ('ask', 1, NEW)), *(('03', ('run', 'server-tools', s)) for s in D.OFFICE_SERVERS), ('03', ('ask', 1, GO)),
+          ('03', ('login',)), ('03', ('run', 'tools')), ('03', ('run', 'check')), ('04', ('ask', 1, GO)), ('05', ('chat', CHAT['o5'])), ('06', ('ask', 1, GO)), ('06', ('chat', CHAT['o6'])),
+          ('07', ('run', 'setup', 'drive')), ('07', ('chat', CHAT['o7'])), ('08', ('ask', 1, GO)), ('08', ('chat', CHAT['o8'])), ('09', ('chat', CHAT['o9'])), ('09', ('ask', 1, GO)),
+          ('09', ('chat', CHAT['o9'])), ('09', ('chat', CHAT['o8']))]
+STEPS = {'quiz': QUIZ, 'office': OFFICE}
 
 
 # ───────────── 차례 ─────────────
 def plan(key):
     """흐름의 부탁 글을 차례에 끼운다 — 흐름에 있는데 차례에 없는 부탁이 있으면 멈춘다."""
-    T5.FLOW = L.FLOW
-    flow, used, items = T5.asks_of(L.SECTIONS[key][0]), set(), []
+    (_, flow), used, items = L.flow(key), set(), []
     for step, item in STEPS[key]:
         if item[0] == 'ask':
             used.add((step, item[1]))
@@ -93,9 +89,9 @@ def unpack(built, key, where):
     return Path(where) / name
 
 
-def scopes_into(lab, key):
+def scopes_into(lab):
     p = lab / D.GOOGLE_LOGIN_FILE
-    v = json.loads(p.read_text(encoding='utf-8')) | {'scopes': [D.SCOPE + x for x in SCOPES[key]]}
+    v = json.loads(p.read_text(encoding='utf-8')) | {'scopes': [D.SCOPE + x for x in SCOPES]}
     p.write_text(json.dumps(v, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
 
 
@@ -123,35 +119,34 @@ def login(built, at, notion_login):
     if not (course / 'login' / 'notion').exists():
         (course / 'login').mkdir(parents=True, exist_ok=True)
         subprocess.run(['cmd', '/c', 'mklink', '/J', str(course / 'login' / 'notion'), str(notion_login / 'notion')], check=True, capture_output=True)
-    lab = at / 'login-lab' / B.LABS['briefing']['name']
+    lab = at / 'login-lab' / B.LABS['office']['name']
     if not lab.exists():
-        unpack(built, 'briefing', at / 'login-lab')
+        unpack(built, 'office', at / 'login-lab')
         p = lab / 'app/utils/oauth.py'                 # 이 시험 사본만 — 사람이 다른 일을 하다 와도 되게 기다리는 시간을 늘린다
         s = p.read_text(encoding='utf-8')
         assert s.count('WAIT_S = 300') == 1
         p.write_text(s.replace('WAIT_S = 300', 'WAIT_S = 7200'), encoding='utf-8', newline='\n')
     (at / '로그인주소.txt').unlink(missing_ok=True)
     human(lab, home, at, 1, 'setup')
-    for number, key in ((2, 'report'), (3, 'briefing')):
-        scopes_into(lab, key)
-        human(lab, home, at, number, 'login', 'google')
-        shutil.rmtree(kept / key, ignore_errors=True)
-        shutil.copytree(course / 'login' / 'google', kept / key)
-    print('로그인 셋을 마쳤습니다.')
+    scopes_into(lab)
+    human(lab, home, at, 2, 'login', 'google')
+    shutil.rmtree(kept, ignore_errors=True)
+    shutil.copytree(course / 'login' / 'google', kept)
+    print('로그인 둘을 마쳤습니다.')
 
 
 # ───────────── 대화 ─────────────
 def quiz_answer(question, number):
-    """퀴즈 문제 하나의 답 — 차례대로 맞는 답 · 모자란 답 · 시간 넘김(None) · 모르겠다. 문제의 주제가 연습용 노트에 있으면 그 글로 답한다."""
+    """퀴즈 문제 하나의 답 — 차례대로 맞는 답 · 모자란 답 · 모르겠다(흐름 5단계). 문제의 주제가 연습용 노트에 있으면 그 글로 답한다."""
     body = next((b for n, b in NOTE.items() if n in question), '')
     first = re.split(r'(?<=\.)\s+', body)[0] if body else '대강은 알겠는데 정확히는 기억이 안 나요'
-    return [body or '노트에 적은 대로 이해하고 있어요', first, None, '잘 모르겠어요'][(number - 1) % 4]
+    return [body or '노트에 적은 대로 이해하고 있어요', first, '모르겠어요'][(number - 1) % 3]
 
 
 def chat(lab, home, lines, wait=3600):
-    """사람처럼 주고받는다 — 「나 >」에는 할 말을 차례로(다 하면 빈 줄), 「답 >」에는 퀴즈 답을. 시간을 넘기는 문제는 「시간 초과」가 뜬 뒤에 Enter를 친다."""
+    """사람처럼 주고받는다 — 「나 >」에는 할 말을 차례로(다 하면 빈 줄), 「답 >」에는 퀴즈 답을."""
     run = subprocess.Popen([STUDENT_PYTHON, 'run.py', 'chat', '--no-open'], cwd=lab, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env_for(home))
-    buf, left, pos, asked, late = bytearray(), list(lines), 0, 0, False
+    buf, left, pos, asked = bytearray(), list(lines), 0, 0
     threading.Thread(target=lambda: [buf.extend(x) for x in iter(lambda: os.read(run.stdout.fileno(), 4096), b'')], daemon=True).start()
 
     def put(line):
@@ -161,16 +156,11 @@ def chat(lab, home, lines, wait=3600):
     while run.poll() is None and time.monotonic() < end:
         text = buf.decode('utf-8', 'replace')
         tail = text[pos:]
-        if late and '시간 초과 — ' in tail:
-            put('')
-            pos, late = len(text), False
-        elif not late and tail.endswith(L.ANSWER):
+        if tail.endswith(L.ANSWER):
             asked += 1
-            line = quiz_answer(tail[tail.rfind('[문제'):], asked)
-            pos, late = len(text), line is None
-            if line is not None:
-                time.sleep(2)
-                put(line)
+            pos = len(text)
+            time.sleep(2)
+            put(quiz_answer(tail[tail.rfind('[문제'):], asked))
         elif tail.endswith(L.PROMPT):
             put(left.pop(0) if left else '')
             pos = len(text)
@@ -221,15 +211,15 @@ def go(key, items, lab, home, at, out, record, state):
             record.append(got)
         elif item[0] == 'login':
             written = sorted(json.loads((lab / D.GOOGLE_LOGIN_FILE).read_text(encoding='utf-8')).get('scopes') or [])
-            want = sorted(D.SCOPE + x for x in SCOPES[item[1]])
+            want = sorted(D.SCOPE + x for x in SCOPES)
             if written != want:
                 record.append({'단계': step, '멈춤': f'Codex가 적은 범위가 흐름과 다릅니다 — {written}'})
                 save(out, record, state)
                 raise SystemExit(f'{step}: 로그인 설정의 범위 {written} ≠ {want}')
             google = home / '.hyd-course' / 'login' / 'google'
             shutil.rmtree(google, ignore_errors=True)
-            shutil.copytree(at / 'google' / item[1], google)
-            record.append({'단계': step, '대신한 것': f'python run.py login google — 앞에서 사람이 그 범위({SCOPES[item[1]]})로 한 로그인을 씀'})
+            shutil.copytree(at / 'google', google)
+            record.append({'단계': step, '대신한 것': f'python run.py login google — 앞에서 사람이 그 범위({SCOPES})로 한 로그인을 씀'})
         elif item[0] == 'chat':
             code, text = chat(lab, home, item[1])
             keep_chat(lab, out, record, step, agent, item[1], code, text)
@@ -246,7 +236,7 @@ def go(key, items, lab, home, at, out, record, state):
     save(out, record, state)
 
 
-L_AGENT = {'quiz': D.QUIZ_AGENT, 'report': D.REPORT_AGENT, 'briefing': D.BRIEF_AGENT}
+L_AGENT = {'quiz': D.QUIZ_AGENT, 'office': D.OFFICE_AGENT}
 
 
 def summary(out, record):
@@ -272,7 +262,7 @@ def tidy(at):
         values.write_text(json.dumps({'page_ids': ids, 'user_confirmed': True}), encoding='utf-8')
         shutil.copy(values, lab / 'data' / 'trash.json')
         print(command(lab, home, 'call', 'notion', 'notion-delete-pages', '@data/trash.json')[1][-600:])
-    print(f'노션 휴지통으로 {len(ids)}쪽. 구글 쪽에 남은 것(사람이 지운다 — 가이드 7-3의 8단계): 「{D.SETUP_PAGE}」 라벨의 메일 · 캘린더, 드라이브 「{D.SETUP_PAGE}」 · 「주간 보고」 폴더, 지메일 초안')
+    print(f'노션 휴지통으로 {len(ids)}쪽. 구글 쪽에 남은 것(사람이 지운다 — 가이드 7-2 · 7-3의 11단계): 「{D.SETUP_PAGE}」 라벨의 메일 · 캘린더, 드라이브 「{D.SETUP_PAGE}」 폴더 · 「주간 보고」 문서, 지메일 초안')
     link = home / '.hyd-course' / 'login' / 'notion'
     if link.exists():
         os.rmdir(link)                                # 접속점만 끊는다 — 받아 둔 노션 로그인 폴더는 그대로
