@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # docker 가 대답하는가 — 시작 · 끄기 · 점검이 `. scripts/docker_answers.sh` 로 불러 쓴다(macOS 기본 Bash 3.2 호환).
-# Docker Desktop 은 엔진이 뜨지 못해도(가상화 없음 · WSL 고장) 연결은 받아 둔 채 대답하지 않아, 그냥 부른 `docker info` 는 끝나지 않는다
+# Docker Desktop 은 엔진이 뜨지 못해도(가상화 없음 · WSL 고장) 연결은 받아 둔 채 대답하지 않아, 그냥 부른 docker 는 끝나지 않는다
 # (2026-12-18 빈 Windows 가상 PC: 시작 창이 「1/8 Docker 확인」에서 14분 넘게 아무 말 없이 멈춤). 그래서 한 번 묻기에 시간 한도를 두고, 한도가
 # 지나면 기다리던 docker 를 끝낸 뒤 「대답 없음」으로 본다. Windows(Git Bash)의 docker 는 껍데기 스크립트 밑에서 docker.exe 가 돌아, bash 의
 # kill 은 껍데기만 끝내고 docker.exe 를 남긴다(실측) — 그래서 taskkill 로 그 아래까지 끝낸다.
+# 묻는 말은 `docker version` 이다. `docker info` 는 딸린 프로그램(cli-plugins 열다섯)을 하나씩 켜 본 뒤에야 답해, 엔진이 멀쩡히 떠 있어도 바쁜 PC 에서 한도를 넘긴다
+# (2026-12-24 같은 때에 잰 값: info 32 · 37초, version 2 · 13초).
 HYD_DOCKER_ANSWER_S=${HYD_DOCKER_ANSWER_S:-20}      # 한 번 묻기를 기다리는 초 — 엔진이 떠 있으면 바쁜 PC 에서도 몇 초면 대답한다
 
 # docker_answers → 0: 한도 안에 대답함(HYD_DOCKER_OS = linux · windows — 컨테이너 모드), 1: 연결되지 않음(꺼져 있거나 켜지는 중), 2: 한도 안에 대답 없음.
@@ -14,7 +16,7 @@ docker_answers() {
   local pid waited=0 out
   HYD_DOCKER_OS=''; HYD_DOCKER_RC=1
   out=$(mktemp) || return 1
-  docker info --format '{{.OSType}}' >"$out" 2>/dev/null &
+  docker version --format '{{.Server.Os}}' >"$out" 2>/dev/null &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$waited" -ge "$HYD_DOCKER_ANSWER_S" ]; then
