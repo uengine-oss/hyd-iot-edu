@@ -74,6 +74,6 @@ def test_전달_때_현재_조건이_승인을_받지_않으면_실패로_남고
     assert approval['status'] == 'FAILED' and approval['history'][-1]['kind'] == 'review_required', approval['history'][-1]
     world.poll(2)
     assert world.rt.repo.get_approval(approve['id'], 'hyd')['status'] == 'FAILED', '실패한 동의를 폴링이 다시 보내지 않는다'
-    with pytest.raises(ValueError, match='새 판단과 승인'):
+    with pytest.raises(ValueError, match='같은 승인을 다시 쓸 수 없습니다. 판단 단계부터 다시 수행해 새 판단으로 승인하세요'):
         world.rt.retry_approval(approve['id'], OPERATOR['by'], OPERATOR['role'])
     assert world.kafka.of('action.cmd') == []

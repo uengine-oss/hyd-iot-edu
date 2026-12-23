@@ -64,7 +64,7 @@ def test_되돌리기는_진행_중인_처리_건이_있으면_아무것도_지�
     with pytest.raises(FlowBusy) as caught:
         store.reset(FLOW)
     message = str(caught.value)
-    assert '진행 중인 처리 건 1건' in message and f'(판본 {version}' in message
+    assert '진행 중인 처리 건이 1건 있습니다' in message and f'(판본 {version}' in message
     assert inst['proc_inst_id'] not in message                                    # 내부 처리 건 id 가 아니라 이름 · 판본 · 시작 시각
     assert [v['version'] for v in store.versions(FLOW)] == [version]
     assert caught.value.running[0]['proc_inst_id'] == inst['proc_inst_id']        # 화면이 그 처리 건으로 갈 수 있게 목록에는 id

@@ -131,7 +131,7 @@ def test_사건_갱신을_넘길_루프가_없으면_조용히_버리지_않고_
     loop = world.main.loop
     world.main.loop = None
     try:
-        with pytest.raises(RuntimeError, match='이벤트 루프'):
+        with pytest.raises(RuntimeError, match='사건 갱신을 처리 건에 넘기지 못했습니다'):
             instance_mode.on_incident_update(machine.Incident('INC-x', 'HYD-01', 'ALT-x', {}))
     finally:
         world.main.loop = loop

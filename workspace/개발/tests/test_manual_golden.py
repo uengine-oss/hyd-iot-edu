@@ -97,7 +97,7 @@ def test_지금_판이_아닌_배치는_골든_질문을_묻지_않는다(seeded
     seeded_graph.query("CREATE (:ManualIngestionBatch {id:'b-old', tenant:'hyd', status:'ACTIVE', document:'d1', receipt:'{}'}) "
                        "CREATE (:ManualIngestionDocument {id:'d1', tenant:'hyd', head:'b-new', snapshot:'{}'})")
     with seeded_graph.driver.session() as session:
-        with pytest.raises(ValueError, match='현재 판본'):
+        with pytest.raises(ValueError, match='지금 적재된 판본에만 질문할 수 있습니다'):
             mg.batch_knowledge(session, 'hyd', 'b-old')
         with pytest.raises(KeyError):
             mg.batch_knowledge(session, 'hyd', 'b-none')
