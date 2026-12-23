@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 511" width="1200" height="511">
+<path d="M 26,0 L 354,0 A 26 26 0 0 1 380,26 L 380,485 A 26 26 0 0 1 354,511 L 26,511 A 26 26 0 0 1 0,485 L 0,26 A 26 26 0 0 1 26,0 Z" stroke="none" stroke-width="0" fill="#F3F6F9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 442,0 L 1174,0 A 26 26 0 0 1 1200,26 L 1200,485 A 26 26 0 0 1 1174,511 L 442,511 A 26 26 0 0 1 416,485 L 416,26 A 26 26 0 0 1 442,0 Z" stroke="none" stroke-width="0" fill="#E7F3FD" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="190" cy="214" r="84" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(133.30,157.30) scale(4.7250)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+<path d="M 577.000,156.000 L 576.991,157.000 L 576.964,158.000 L 576.918,158.999 L 576.855,159.996 L 576.773,160.993 L 576.673,161.988 L 576.555,162.981 L 576.419,163.972 L 576.265,164.960 L 576.093,165.945 L 575.904,166.927 M 573.404,175.562 L 573.039,176.493 L 572.658,177.418 L 572.261,178.335 L 571.846,179.246 L 571.415,180.148 L 570.968,181.042 L 570.505,181.929 L 570.025,182.806 L 569.530,183.675 L 569.019,184.534 L 568.492,185.384 M 563.084,192.566 L 562.413,193.307 L 561.728,194.035 L 561.030,194.751 L 560.319,195.455 L 559.595,196.145 L 558.859,196.822 L 558.111,197.485 L 557.351,198.135 L 556.579,198.770 L 555.795,199.392 L 555.001,199.999 M 547.392,204.788 L 546.501,205.241 L 545.602,205.678 L 544.695,206.099 L 543.780,206.504 L 542.858,206.891 L 541.930,207.262 L 540.994,207.616 L 540.053,207.953 L 539.105,208.272 L 538.152,208.575 L 537.194,208.860 M 528.379,210.629 L 527.385,210.736 L 526.389,210.825 L 525.392,210.895 L 524.393,210.948 L 523.394,210.982 L 522.394,210.999 L 521.394,210.997 L 520.394,210.977 L 519.395,210.938 L 518.396,210.882 L 517.399,210.807 M 508.532,209.326 L 507.565,209.072 L 506.602,208.801 L 505.645,208.512 L 504.693,208.206 L 503.747,207.883 L 502.806,207.542 L 501.873,207.185 L 500.945,206.810 L 500.025,206.419 L 499.112,206.011 L 498.206,205.587 M 490.446,201.048 L 489.632,200.467 L 488.829,199.871 L 488.037,199.261 L 487.256,198.637 L 486.487,197.998 L 485.729,197.345 L 484.983,196.679 L 484.250,195.999 L 483.529,195.306 L 482.821,194.600 L 482.125,193.882 M 476.487,186.880 L 475.933,186.047 L 475.394,185.205 L 474.871,184.353 L 474.363,183.491 L 473.871,182.620 L 473.395,181.741 L 472.936,180.853 L 472.492,179.957 L 472.064,179.053 L 471.654,178.141 L 471.259,177.222 M 468.480,168.673 L 468.258,167.698 L 468.055,166.719 L 467.869,165.736 L 467.701,164.750 L 467.550,163.762 L 467.418,162.770 L 467.304,161.777 L 467.208,160.782 L 467.130,159.785 L 467.071,158.786 L 467.029,157.787 M 467.472,148.808 L 467.612,147.818 L 467.770,146.831 L 467.945,145.846 L 468.139,144.865 L 468.350,143.888 L 468.579,142.914 L 468.826,141.945 L 469.090,140.981 L 469.372,140.021 L 469.671,139.067 L 469.988,138.119 M 473.596,129.884 L 474.079,129.009 L 474.577,128.142 L 475.092,127.284 L 475.621,126.436 L 476.167,125.598 L 476.727,124.770 L 477.302,123.952 L 477.892,123.144 L 478.497,122.348 L 479.116,121.562 L 479.749,120.788 M 486.050,114.376 L 486.812,113.729 L 487.587,113.096 L 488.372,112.478 L 489.169,111.874 L 489.977,111.284 L 490.795,110.709 L 491.624,110.149 L 492.462,109.605 L 493.311,109.075 L 494.169,108.561 L 495.036,108.063 M 503.205,104.311 L 504.148,103.978 L 505.097,103.662 L 506.051,103.363 L 507.011,103.082 L 507.975,102.818 L 508.944,102.572 L 509.918,102.343 L 510.895,102.133 L 511.877,101.940 L 512.861,101.765 L 513.849,101.607 M 522.819,101.006 L 523.818,101.030 L 524.817,101.072 L 525.816,101.133 L 526.812,101.211 L 527.808,101.307 L 528.801,101.422 L 529.792,101.555 L 530.781,101.705 L 531.767,101.874 L 532.749,102.061 L 533.728,102.265 M 542.325,104.893 L 543.251,105.271 L 544.170,105.666 L 545.081,106.077 L 545.985,106.505 L 546.881,106.950 L 547.768,107.410 L 548.648,107.887 L 549.518,108.379 L 550.379,108.887 L 551.231,109.411 L 552.073,109.950 M 559.173,115.464 L 559.904,116.147 L 560.622,116.843 L 561.328,117.551 L 562.021,118.273 L 562.700,119.006 L 563.366,119.752 L 564.018,120.511 L 564.656,121.280 L 565.280,122.062 L 565.890,122.854 L 566.486,123.658 M 571.160,131.337 L 571.600,132.234 L 572.024,133.140 L 572.432,134.053 L 572.822,134.974 L 573.196,135.901 L 573.553,136.835 L 573.893,137.776 L 574.216,138.722 L 574.521,139.675 L 574.809,140.632 L 575.080,141.595 M 576.718,150.434 L 576.804,151.360 L 576.874,152.286 L 576.929,153.214 L 576.969,154.142 L 576.992,155.071 L 577.000,156.000" fill="none" stroke="#13294B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="522" cy="156" r="44" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(492.30,126.30) scale(2.4750)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+<circle cx="664" cy="156" r="44" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(634.30,126.30) scale(2.4750)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+<circle cx="806" cy="156" r="44" fill="#556175" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(776.30,126.30) scale(2.4750)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M18 6l-12 12" />
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12" /></g>
+<circle cx="948" cy="156" r="44" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(918.30,126.30) scale(2.4750)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+<circle cx="1090" cy="156" r="44" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(1060.30,126.30) scale(2.4750)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+<circle cx="522" cy="278" r="44" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(492.30,248.30) scale(2.4750)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+<circle cx="664" cy="278" r="44" fill="#556175" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(634.30,248.30) scale(2.4750)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M18 6l-12 12" />
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12" /></g>
+<circle cx="806" cy="278" r="44" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(776.30,248.30) scale(2.4750)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+<circle cx="948" cy="278" r="44" fill="#556175" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(918.30,248.30) scale(2.4750)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M18 6l-12 12" />
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12" /></g>
+<circle cx="1090" cy="278" r="44" fill="#1A6FC4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(1060.30,248.30) scale(2.4750)">
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12l5 5l10 -10" /></g>
+</svg>
