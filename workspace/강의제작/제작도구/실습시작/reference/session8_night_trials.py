@@ -23,12 +23,12 @@ EXPECT = {
 }
 # 경보 시각의 매뉴얼 증거(HM-8.4 · PU-12.3 · HX-45.3) — (태그, 구간 초, 견줌, 기준)
 CHECKS = {'핀 오염: 냉각 효율': ('CE', 30, 'lt', 70), '팬 진동 정상': ('VS1', 120, 'lt', 0.9), '주변 온도 높음': ('TS4', 120, 'gte', 35), '팬 구동 불량': ('VS1', 120, 'gte', 0.9),
-          '누설: 토출 압력': ('PS1', 300, 'lt', 165), '누설: 유량': ('FS1', 300, 'lt', 8.0), '냉각수 유량 부족': ('FS2', 120, 'lt', 12)}
+          '누설: 토출 압력': ('PS1', 300, 'lt', 165), '누설: 유량': ('FS1', 300, 'lt', 8.0), '냉각수 유량 부족': ('FS2', 120, 'lt', 12), '흡입 막힘: 모터 출력': ('EPS1', 300, 'lt', 2.3), '릴리프: 유량 정상': ('FS1', 300, 'gte', 8.8)}
 WANT = {('지난밤', 'HYD-02', COOL): {'핀 오염: 냉각 효율': True, '팬 진동 정상': True, '주변 온도 높음': False},
         **{('지난밤', f'HYD-{n:02d}', COOL): {'핀 오염: 냉각 효율': True, '팬 진동 정상': True, '주변 온도 높음': True} for n in (9, 10, 11, 12)},
         ('지난밤', 'HYD-16', FAN): {'팬 구동 불량': True, '핀 오염: 냉각 효율': False}, ('지난밤', 'HYD-16', COOL): {'팬 구동 불량': True, '핀 오염: 냉각 효율': True, '주변 온도 높음': False},
-        ('지난밤', 'HYD-18', PUMP): {'누설: 토출 압력': True, '누설: 유량': True}, ('지난밤', 'HYD-03', FAN): {'팬 구동 불량': True, '핀 오염: 냉각 효율': False},
-        ('어젯밤', 'HYD-01', COOL): {'핀 오염: 냉각 효율': True, '팬 진동 정상': True}, ('어젯밤', 'HYD-11', PUMP): {'누설: 토출 압력': True, '누설: 유량': True},
+        ('지난밤', 'HYD-18', PUMP): {'누설: 토출 압력': True, '누설: 유량': True, '흡입 막힘: 모터 출력': False, '릴리프: 유량 정상': False}, ('지난밤', 'HYD-03', FAN): {'팬 구동 불량': True, '핀 오염: 냉각 효율': False},
+        ('어젯밤', 'HYD-01', COOL): {'핀 오염: 냉각 효율': True, '팬 진동 정상': True}, ('어젯밤', 'HYD-11', PUMP): {'누설: 토출 압력': True, '누설: 유량': True, '흡입 막힘: 모터 출력': False, '릴리프: 유량 정상': False},
         ('어젯밤', 'HYD-13', COOL): {'냉각수 유량 부족': True}, ('어젯밤', 'HYD-14', FAN): {'팬 구동 불량': True}, ('어젯밤', 'HYD-14', COOL): {'팬 구동 불량': True, '핀 오염: 냉각 효율': True}}
 bad = []
 
@@ -67,7 +67,7 @@ def trial(root, name):
     for a in alarms:
         print('  ', a['alarm_id'], a['asset'], a['line'], a['time'][11:19], a['pattern'], '풀림', a['cleared_at'][11:19] or '—')
     lines = detect.count_values(folder)
-    check(570_000 <= lines <= 610_000, f'{name}: 값 기록 {lines:,}줄')
+    check(650_000 <= lines <= 690_000, f'{name}: 값 기록 {lines:,}줄')
     got = [(a['asset'], a['pattern']) for a in alarms]
     check(got == [(u, p) for u, p, _, _ in expect], f'{name}: 경보 {len(alarms)}건이 설계한 차례 그대로')
     if got == [(u, p) for u, p, _, _ in expect]:

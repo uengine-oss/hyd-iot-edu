@@ -32,9 +32,9 @@ LINES = {'2번 라인': ('HYD-01', 'HYD-02', 'HYD-03', 'HYD-04', 'HYD-08'),
 WATER = ('HYD-04', 'HYD-08', 'HYD-13', 'HYD-17', 'HYD-23')        # HPP-45B — 수냉 열교환기
 UNITS = [u for us in LINES.values() for u in us]
 LINE_OF = {u: line for line, us in LINES.items() for u in us}
-AIR_TAGS = ('TS1', 'CE', 'VS1', 'TS4', 'PS1', 'FS1')              # 공랭 HPP-45A가 남기는 값
+AIR_TAGS = ('TS1', 'CE', 'VS1', 'TS4', 'PS1', 'FS1', 'EPS1')              # 공랭 HPP-45A가 남기는 값
 WATER_TAGS = ('TS1', 'TS2', 'FS2', 'TS4', 'PS1', 'FS1')           # 수냉 HPP-45B — 팬이 없어 VS1 · CE 대신 출구 유온과 냉각수 유량
-DIGITS = {'TS1': 2, 'TS2': 2, 'TS4': 2, 'CE': 1, 'VS1': 3, 'PS1': 1, 'FS1': 2, 'FS2': 2}
+DIGITS = {'TS1': 2, 'TS2': 2, 'TS4': 2, 'CE': 1, 'VS1': 3, 'PS1': 1, 'FS1': 2, 'FS2': 2, 'EPS1': 2}
 SENSOR_NOISE = {'TS1': 0.03, 'TS2': 0.03, 'CE': 0.12, 'VS1': 0.004}      # 5초 평균에 얹는 계기 흔들림(설비 식의 흔들림은 thermal.step이 갖는다)
 
 # ───────────── 밤마다 설비에 일어난 일 — 이름 → [(23:00부터 지난 분, 값) …] 사이는 직선으로 잇는다 ─────────────
@@ -152,7 +152,7 @@ def simulate(night, asset):
             if why:
                 running, reason = False, why
                 state.append((when, 'TRIP', why, s.fan_pct, s.load_pct))
-        now = water_values(s, spec, minute, rnd) if water else {'TS1': s.ts1, 'CE': s.ce, 'VS1': s.vs1, 'TS4': s.ts4, 'PS1': s.ps1, 'FS1': s.fs1}
+        now = water_values(s, spec, minute, rnd) if water else {'TS1': s.ts1, 'CE': s.ce, 'VS1': s.vs1, 'TS4': s.ts4, 'PS1': s.ps1, 'FS1': s.fs1, 'EPS1': s.eps1}
         for t in tags:
             total[t] += now[t]
         if sec % STEP_S == STEP_S - 1:

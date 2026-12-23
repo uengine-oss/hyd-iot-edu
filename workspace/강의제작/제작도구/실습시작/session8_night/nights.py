@@ -1,0 +1,100 @@
+"""밤마다의 자료를 읽는 곳 — 제공 파일, 고치지 않는다. 도구 · 묶는 코드 · 검사 코드가 모두 여기를 거쳐 읽는다.
+
+지금 보는 밤은 환경 변수 LAB_NIGHT(run.py의 --night)가 정하고, 없으면 data/nights/의 가장 이른 밤이다.
+    folder()                         그 밤의 자료 폴더 data/nights/<밤>/
+    out(name)                        그 밤의 결과를 쓰는 자리 output/nights/<밤>/<name>
+    alarms()                         그 밤의 경보 목록(python run.py detect가 낸 것)
+    values(asset, tag, start, end)   그 설비의 센서 하나가 그 구간에 잰 값 [(시각, 값, 품질)]
+    summary(asset, tag, start, end, parts)   구간을 parts개로 나눠 평균 · 가장 낮은 값 · 가장 높은 값
+"""
+import csv
+import os
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+NIGHTS = ROOT / 'data/nights'
+
+
+class NightError(Exception):
+    """그 밤의 자료나 앞 단계의 결과가 없을 때 — 무엇을 먼저 하면 되는지까지 적는다."""
+
+
+def rows(path):
+    with open(path, encoding='utf-8-sig', newline='') as f:
+        return list(csv.DictReader(line for line in f if not line.startswith('#')))
+
+
+def name():
+    have = sorted(p.name for p in NIGHTS.iterdir() if p.is_dir()) if NIGHTS.is_dir() else []
+    want = os.environ.get('LAB_NIGHT') or (have[0] if have else '')
+    if want not in have:
+        raise NightError(f'밤 「{want}」의 자료가 없습니다. 있는 밤: {" · ".join(have) or "없음"}')
+    return want
+
+
+def folder():
+    return NIGHTS / name()
+
+
+def out(file_name):
+    p = ROOT / 'output/nights' / name() / file_name
+    p.parent.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def alarms():
+    p = out('alarms.csv')
+    if not p.is_file():
+        raise NightError('이 밤의 경보 목록이 아직 없습니다 — 먼저 python run.py detect 를 실행합니다.')
+    return rows(p)
+
+
+def units():
+    return {r['asset']: r for r in rows(ROOT / 'data/plant/units.csv')}
+
+
+@lru_cache(maxsize=8)
+def _values(path):
+    by_tag = {}
+    with open(path, encoding='utf-8-sig') as f:
+        f.readline()
+        for line in f:
+            _, tag, stamp, value, quality = line.rstrip('\n').split(',')
+            by_tag.setdefault(tag, []).append((stamp, float(value), quality))
+    return by_tag
+
+
+def tags(asset):
+    p = folder() / 'values' / f'{asset}.csv'
+    if not p.is_file():
+        raise NightError(f'이 밤의 값 기록에 설비 {asset}이 없습니다. 있는 설비: {" · ".join(sorted(x.stem for x in p.parent.glob("*.csv")))}')
+    return _values(p)
+
+
+def iso(text):
+    """받은 시각 글 → 값 기록과 같은 꼴(+09:00)."""
+    try:
+        t = datetime.fromisoformat(str(text))
+    except ValueError:
+        raise NightError(f'시각 「{text}」을 읽지 못했습니다. 2026-12-04T02:19:25+09:00 꼴로 넣습니다.') from None
+    return (t if t.tzinfo else t.replace(tzinfo=datetime.fromisoformat('2026-01-01T00:00:00+09:00').tzinfo)).isoformat()
+
+
+def values(asset, tag, start=None, end=None):
+    got, lo, hi = tags(asset).get(tag, []), iso(start) if start else '', iso(end) if end else '9'
+    return [r for r in got if lo <= r[0] <= hi]
+
+
+def summary(asset, tag, start, end, parts=8):
+    got = [r for r in values(asset, tag, start, end) if r[2] == 'good']
+    if not got:
+        return []
+    size = max(1, -(-len(got) // parts))
+    out_rows = []
+    for k in range(0, len(got), size):
+        some = got[k:k + size]
+        v = [x[1] for x in some]
+        out_rows.append({'from': some[0][0], 'to': some[-1][0], 'average': round(sum(v) / len(v), 2), 'lowest': min(v), 'highest': max(v)})
+    return out_rows
