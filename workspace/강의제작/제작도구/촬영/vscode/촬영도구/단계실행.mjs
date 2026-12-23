@@ -26,7 +26,7 @@
 //   「### 글상자 <이름>」 아래 「- 제목: …」 · 「- 자리: x, y」(프레임 px) · 번호 줄 「1. …」, 또는 「- 정의: <모듈>#<경로>」(segs/ 기준 모듈이 내는 {lines, title?, at?} — 예 wo-common.mjs#NOTE.cq).
 //   「### 그림 <이름>」 아래 「- 정의: <모듈>#<경로>」 — 펜 그림 정의 {id, board, items}(꼴은 draw.mjs). 정의는 모듈 한 곳에 두고 단계표 · 넘김그림.mjs · 그림검사.mjs가 같은 이름으로 부른다.
 //   「### 구간 <접두>-<두 자리>[글자]」 — 큐 파일의 segment(<구간>.mjs)와 같은 이름. 그 아래 머리 줄 「- 페이지: 0 | 1」(기본 0 웹 VS Code · 1 결과 화면) ·
-//     「- 결과 화면: 「제목 앞머리」」(결과 화면을 처음 여는 페이지 1 구간 — 녹화 전에 연다) · 「- 그림 화면: <1920×1080 그림의 절대 경로>」(웹 VS Code 밖의 화면 위에
+//     「- 결과 화면: 「제목 앞머리」 [output/<파일>.html]」(결과 화면을 처음 여는 페이지 1 구간 — 녹화 전에 연다. 파일을 적지 않으면 output/result.html, 랩이 쓰는 다른 화면이면 그 파일 — 6회차 모은 표 output/fleet.html) · 「- 그림 화면: <1920×1080 그림의 절대 경로>」(웹 VS Code 밖의 화면 위에
 //     펜 그림 · 글상자를 그리는 페이지 1 구간 — 녹화 전에 둘째 페이지에 그 그림을 가득 띄운다, lab-common imageView. 16:9가 아니면 멈춘다) · 「- 결과 화면: 옛 「제목 앞머리」」(Browser로 바꿔 쓰던 둘째 페이지에 결과 화면을 다시 띄우는 구간 — Browser로 바꾸기 앞의 옛 결과를 띄워, 그 구간의 F5가 새 결과를 읽는다) · 「- Browser 화면: 이어서」(결과 화면을 보고 Browser로 돌아온 구간 — 연결 · 지난 결과 카드가 남은 채 연다) · 「- Browser 화면: 열기」(Neo4j Browser를
 //     처음 여는 페이지 1 구간 — 녹화 전에 둘째 페이지를 그 랩 폴더 연결 파일의 Browser 주소로 새로 열어 연결 창에서 시작한다. 결과 화면 · 그림 화면과 함께 쓰지 않는다) · 「- 시작: 탭 없음 | 탭 a, b · 터미널 닫힘 | 열림 · 탐색기 a, b · output 없음 | 있음」
 //     (녹화 전에 화면을 재고 다르면 멈춘다) · 「- 화살표: x, y」(앞 구간을 주지 않을 때 화살표 자리, CSS px) · 「- 다음: …」 ·
@@ -492,8 +492,8 @@ export function 계획(t, name) {
  if (![0, 1].includes(page)) bad(s.meta['페이지'].no, '페이지는 0(웹 VS Code) · 1(결과 화면)');
  let ptr = null;
  if (s.meta['화살표']) { ptr = s.meta['화살표'].v.split(/[,\s]+/).filter(Boolean).map(Number); if (ptr.length !== 2 || ptr.some(x => !Number.isFinite(x))) bad(s.meta['화살표'].no, '화살표는 「x, y」(CSS px)'); }
- let first = null, old = false;
- if (s.meta['결과 화면']) try { old = s.meta['결과 화면'].v.startsWith('옛 '); first = one(s.meta['결과 화면'].v.replace(/^옛 /, ''), '결과 화면 제목의 앞머리'); } catch (e) { bad(s.meta['결과 화면'].no, e); }
+ let first = null, old = false, file = 'output/result.html';
+ if (s.meta['결과 화면']) try { old = s.meta['결과 화면'].v.startsWith('옛 '); const m = /^(「[^」]*」)(?: (output\/[\w-]+\.html))?$/.exec(s.meta['결과 화면'].v.replace(/^옛 /, '')); if (!m || (old && m[2])) throw '「제목 앞머리」 하나 [output/<파일>.html](옛 결과 화면에는 파일을 적지 않는다)'; first = one(m[1], '결과 화면 제목의 앞머리'); file = m[2] ?? file; } catch (e) { bad(s.meta['결과 화면'].no, e); }
  let image = null;
  if (s.meta['그림 화면']) {
   const m = s.meta['그림 화면']; image = m.v.replace(/\\/g, '/');
@@ -539,7 +539,7 @@ export function 계획(t, name) {
  stop();
  const 자리 = new Map();
  for (const g of groups.filter(g => g.kind === 'say')) for (const r of [...g.before, ...g.rows]) 자리.set(r, g.placeholder ? g.cue : null);
- return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, old, image, browser, again, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk,
+ return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, old, file, image, browser, again, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk,
   rows: s.rows.map(r => ({...표줄(r), 자리: 자리.get(r) ?? null}))};
 }
 // 표 한 줄을 take에 적는 꼴(result.단계.줄 — 자리 칸은 계획이 붙인다). 점검은 계획이 서지 않는 표에서도 이 꼴로 찍은 줄과 견준다.
@@ -756,7 +756,7 @@ export function 구간(file, name) {
   // 녹화 전에 페이지를 새로 여는 구간(결과 화면 · 그림 화면 · Browser 열기)은 녹화 제어가 앞 구간 끝 자리에 그려 둔 화살표가 페이지와 함께 사라진다 — 열기 전 자리를 읽어 두었다가 연 뒤 다시 그린다
   const 새로염 = P.page === 1 && (P.first || P.image || P.browser);
   const 연앞화살표 = 새로염 ? await c.serial(() => ctx.p.evaluate(() => { const e = document.getElementById('recording-pointer'); if (!e) return null; const m = new DOMMatrix(getComputedStyle(e).transform); return {x: m.m41, y: m.m42}; })) : null;
-  if (P.page === 1 && P.first) await (P.old ? 옛결과화면(ctx, P.labDir, () => resultView(c, ctx, P.labDir, P.first)) : resultView(c, ctx, P.labDir, P.first));
+  if (P.page === 1 && P.first) await (P.old ? 옛결과화면(ctx, P.labDir, () => resultView(c, ctx, P.labDir, P.first)) : resultView(c, ctx, P.labDir, P.first, P.file));
   if (P.page === 1 && P.image) await imageView(c, ctx, P.image);
   if (P.page === 1 && P.browser) { if (P.again) await 옛결과두기(ctx, P.labDir); await Browser열기(c, ctx, P.labDir, P.again); }
   if (P.page === 1 && !P.browser && P.s.rows.some(r => r.kind.startsWith('Browser ') || (r.kind === '짚기' && r.arg.where === 'Browser')) && !Browser페이지(await c.serial(() => ctx.p.url()))) throw Error(name + ': Browser 단계가 있는데 둘째 페이지가 Neo4j Browser가 아님 — 앞 Browser 구간에서 이어 찍거나 「- Browser 화면: 열기」 (촬영도구/단계실행.mjs)');

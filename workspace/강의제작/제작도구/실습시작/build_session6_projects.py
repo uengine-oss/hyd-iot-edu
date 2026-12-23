@@ -375,7 +375,9 @@ def mcp_final(course):
     for p in sorted((REF6 / 'skills_final').rglob('*')):
         if p.is_file():
             out[f'{SKILLS}/{p.relative_to(REF6 / "skills_final").as_posix()}'] = p.read_text(encoding='utf-8')
-    team = {**json.loads(out[TEAM_DIR + '/agent.json'])['mcp_servers'], 'maintenance-requests': SERVERS_MINE['maintenance-requests']}
+    team = json.loads(out[TEAM_DIR + '/agent.json'])['mcp_servers']
+    graph = {k: team.pop(k) for k in GRAPH_SERVER if k in team}
+    team = {**team, 'maintenance-requests': SERVERS_MINE['maintenance-requests'], **graph}      # 학생이 연결하는 차례 — 지식 그래프 서버는 추가 단계에서 맨 나중에 더한다
     out[TEAM_DIR + '/agent.json'] = settings_with(out[TEAM_DIR + '/agent.json'], team)      # 여섯 대를 맡는 정비팀 에이전트도 정비 요청을 읽기만 한다
     return out
 

@@ -185,6 +185,7 @@ def guide_mcp(c, built, out, port):
             B.write(lab / rel, text)
         run('n3', 'ask', GD.TASK_YEAR, '--no-open')
         run('n4', 'fleet', GD.TASK_FLEET, *B.TEAM, '--no-open')
+        run('n6', 'fleet', GD.TASK_FLEET, '1', '5', *B.TEAM, '--no-open')      # 스킬에 한 줄 더한 뒤 두 대만 다시(가이드 차례로는 회의 자료 n5 앞)
         run('n5', 'ask', GD.TASK_MEETING, *B.TEAM, '--with-table', '--no-open')
         server.__exit__(None, None, None)
         server, first = serve(system)                 # 추가 단계 첫머리 — 앞 단계 끝에서 끈 서버를 다시 띄운다
