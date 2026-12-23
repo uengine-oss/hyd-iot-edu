@@ -221,7 +221,9 @@ def verify_outside_guide(item,z,names,base):
     for link in parser.targets:
         parts=urlsplit(link)
         assert parts.scheme or not parts.path,(item['id'],'폴더 밖 가이드의 상대 링크(폴더 이름이 바뀌어 풀리지 않음)',link)
-    assert not parser.images,(item['id'],'폴더 밖 가이드에 사진 — 싣는 길이 아직 없음')
+    # 사진은 HTML 안에 든 것(가이드틀 shot — data: 주소)만 된다. 옆 파일을 가리키면 가이드만 따로 내거나 폴더 이름이 바뀔 때 깨진다(1회차에 사진이 깨진 까닭 — 「가이드」 「학생이 받는 파일」)
+    outside=[src for _,src in parser.images if not (src or '').startswith('data:')]
+    assert not outside,(item['id'],'폴더 밖 가이드의 사진이 HTML 안에 들어 있지 않음',outside[:5])
 
 def verify_lab(item):
     archive=ROOT/item['path']

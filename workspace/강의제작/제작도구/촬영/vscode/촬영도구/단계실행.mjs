@@ -905,20 +905,22 @@ export function 가이드읽기(html) {
  }
  // 새 틀(제작도구/가이드/가이드틀.py — 학생 가이드 새 모양, 3회차 코딩 랩부터 실습시작/lab_guide.py가 그린다): 절은 <section class="step" id="sN">, 제목은 <h2>의 번호 뒤 글,
  // 명령은 오른쪽 명령 창(<div class="term">의 복사 칸), Codex 글은 정답 보기(<details class="answer">) 안의 복사 칸이다. 「뭐부터 해야 할까?」 목록과 글 묶음 앞 안내 문단은 없다.
- for (const m of html.matchAll(/<section class="step" id="s(\d+)">([\s\S]*?)<\/section>/g)) {
-  const body = m[2], no = String(m[1]).padStart(2, '0'), h2 = /<h2>([\s\S]*?)<\/h2>/.exec(body);
+ // data-take="08"이 있으면 그 단계의 번호는 그것이다 — 녹화한 뒤 가이드 단계를 나눠 학생이 보는 번호가 달라져도 단계표와 찍은 take가 부르는 번호는 그대로다(lab_guide take). 같은 번호의 글은 단계를 넘어 이어 센다.
+ const 셈 = {};
+ for (const m of html.matchAll(/<section class="step" id="s(\d+)"(?: data-take="(\d+)")?>([\s\S]*?)<\/section>/g)) {
+  const body = m[3], no = String(m[2] ?? m[1]).padStart(2, '0'), h2 = /<h2>([\s\S]*?)<\/h2>/.exec(body);
   const name = h2 && /<span class="num">[^<]*<\/span><span>([\s\S]*?)<\/span>/.exec(h2[1]);   // 새 틀 제목은 번호 칸 · 이름 칸 — 이름 칸만(번호를 잘라 내면 「1호기 …」의 1까지 잘렸다)
   if (!name) throw Error('가이드 ' + no + '절: 새 틀 제목에 이름 칸이 없음 (촬영도구/단계실행.mjs 가이드읽기)');
   const sec = {no, title: 글만(name[1]), todo: [], blocks: []};
   const pre = h => [...h.matchAll(/<div class="copy[^"]*">(?:<span class="nm">[^<]*<\/span>)?<pre>([\s\S]*?)<\/pre>/g)].map(x => unesc(x[1]).trim());
-  const nth = {'명령': 0, 'Browser': 0};   // 명령 창은 터미널 명령, data-kind="Browser"인 창은 Neo4j Browser 쿼리(가이드틀.term kind) — 번호는 종류마다 센다(옛 틀과 같다)
+  const nth = 셈[no] ??= {'명령': 0, 'Browser': 0, '부탁': 0};   // 명령 창은 터미널 명령, data-kind="Browser"인 창은 Neo4j Browser 쿼리(가이드틀.term kind) — 번호는 종류마다 센다(옛 틀과 같다)
   for (const x of body.matchAll(/<div class="term"(?: data-kind="([^"]*)")?><div class="copy[^"]*"><pre>([\s\S]*?)<\/pre>/g)) {
    const kind = !x[1] ? '명령' : x[1] === 'Browser' ? 'Browser' : null;
    if (!kind) throw Error('가이드 ' + no + '절: 모르는 명령 창 종류 「' + x[1] + '」 (촬영도구/단계실행.mjs 가이드읽기)');
    sec.blocks.push({kind, key: no + '-' + (++nth[kind]), text: unesc(x[2]).trim(), before: ''});
   }
   const answer = /<details class="answer">([\s\S]*?)<\/details>/.exec(body);
-  if (answer) pre(answer[1]).forEach((text, i) => sec.blocks.push({kind: '부탁', key: no + '-' + (i + 1), text, before: ''}));
+  if (answer) pre(answer[1]).forEach(text => sec.blocks.push({kind: '부탁', key: no + '-' + (++nth['부탁']), text, before: ''}));
   out.push(sec);
  }
  if (!out.length) throw Error('가이드에 절(<section id="sN"> · 새 틀 <section class="step" id="sN">)이 없음 (촬영도구/단계실행.mjs 가이드읽기)');
