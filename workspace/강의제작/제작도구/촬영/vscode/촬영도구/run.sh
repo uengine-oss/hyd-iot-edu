@@ -72,7 +72,7 @@ case "$cmd" in
     elif [ -n "$prev" ]; then ptr=$("$PY" -c "import json,sys;n,_,c=r'$prev'.partition(':');t=json.load(open(r'$work/'+n+'/timing.json',encoding='utf8'));ms=[m for m in t['motions'] if not c or m['start']<float(c)];q=(None if c else t.get('pointerEnd')) or (ms[-1] if ms else None);q or sys.exit('앞 구간 '+n+'에 화살표 끝 자리(pointerEnd)도 이동 기록도 없다 — 화살표를 움직인 그 앞 take를 주거나 자리를 {x:..,y:..}로 준다 (run.sh)');print('{x:%.1f,y:%.1f}'%(q['x'],q['y']))") || exit 2; fi
     rurl=null; [ -n "$prev" ] && [ "${prev:0:1}" != "{" ] && [ "$page" = 0 ] && rurl=$("$PY" -c "import json;print(json.dumps(json.load(open(r'$work/${prev%%:*}/end-state.json',encoding='utf8'))['url']))")
     # 첫 페이지 구간에 둘째 페이지(결과 화면) take를 앞 구간으로 주면 첫 페이지를 결과 화면 파일로 옮기려다 끊겨 웹 VS Code가 반쯤 닫힌 채 남았다(06-2 wo03l-r1) — 첫 페이지 구간의 앞 구간은 첫 페이지 take를 준다
-    case "$rurl" in null|\"http*) ;; *) echo "첫 페이지 구간인데 앞 구간 ${prev%%:*}의 주소가 웹 VS Code가 아니다($rurl) — 앞 첫 페이지 take를 준다"; exit 2;; esac
+    case "$rurl" in \"http*/browser/*) echo "첫 페이지 구간인데 앞 구간 ${prev%%:*}는 둘째 페이지의 Neo4j Browser다($rurl) — 그대로 두면 웹 VS Code 창이 그 주소로 옮겨 간다. 앞 첫 페이지 take를 준다"; exit 2;; null|\"http*) ;; *) echo "첫 페이지 구간인데 앞 구간 ${prev%%:*}의 주소가 웹 VS Code가 아니다($rurl) — 앞 첫 페이지 take를 준다"; exit 2;; esac
     pv=null; [ -n "$prev" ] && [ "${prev:0:1}" != "{" ] && pv="'${prev%%:*}'"
     js="const {run}=await import('$pre$here/ctrl.mjs');console.log(JSON.stringify(await run({name:'$n',module:'$seg',pointer:$ptr,resumeUrl:$rurl,pageIndex:$page,viewport:${VP:-null},audio:'$audio',prev:$pv})));"
     log="$work/$n.log";;

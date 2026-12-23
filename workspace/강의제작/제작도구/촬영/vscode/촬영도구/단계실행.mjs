@@ -40,7 +40,7 @@
 //   단계 · 대상(「」는 글을 그대로 감싼다 — 그 글 안에 「」가 있으면 『』로 적는다):
 //     짚기 <짚을 대상> + 모양 칸 · 짚기 지움 · 글상자 <이름> [앞 N줄] · 글상자 걷기 · 새 터미널 [더하기 단추](위쪽 메뉴로, 「더하기 단추」면 터미널 칸 오른쪽 위 +로 열고 프롬프트를 기다린 뒤 결과 뒤 쉼) · 폴더 펴기 | 폴더 접기 | 파일 열기 <랩 폴더 기준 경로>(깊이는 경로 마디 수) ·
 //     탐색기 복사 붙여 넣기 <경로>(행을 골라 Ctrl+C · Ctrl+V — 붙인 새 행의 이름을 기억한다) · 이름 바꾸기 「새 이름」(같은 구간에서 방금 붙인 행을 F2로 — 4회차 「.env.example을 복사해 붙여 넣고 이름을 .env로」) ·
-//     편집기 고치기 「그 줄에만 있는 글」 「옛 낱말」 「새 낱말」(학생이 손으로 고치는 값 하나 — 보이는 줄에서 옛 낱말을 두 번 눌러 고르고 새로 친다. 뒤에 저장을 둔다) · 저장(Ctrl+S — 앞 탭이 저장될 때까지) · 줄 꺾기(Alt+Z — 앞 편집기의 칸보다 긴 줄을 꺾는다. 탭이 열린 동안만이라 다시 연 파일은 다시 꺾고, 이미 꺾였거나 꺾을 줄이 없으면 멈춘다. 꺾인 줄을 「편집기 줄」로 짚으면 이어진 화면 줄까지 한 줄) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) | 「줄의 첫 글」 <랩 폴더 기준 경로>(그 글로 시작하는 줄을 편집기 위쪽에 세운다 — 줄 꺾기 뒤 편집기보다 긴 줄을 지나갈 때, 줄 번호는 녹화 때 그 파일에서 찾는다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기.
+//     편집기 고치기 「그 줄에만 있는 글」 「옛 낱말」 「새 낱말」(학생이 손으로 고치는 값 하나 — 보이는 줄에서 옛 낱말을 두 번 눌러 고르고 새로 친다. 뒤에 저장을 둔다) · 저장(Ctrl+S — 앞 탭이 저장될 때까지) · 줄 꺾기(Alt+Z — 앞 편집기의 칸보다 긴 줄을 꺾는다. 탭이 열린 동안만이라 다시 연 파일은 다시 꺾고, 이미 꺾였거나 꺾을 줄이 없으면 멈춘다. 꺾인 줄을 「편집기 줄」로 짚으면 이어진 화면 줄까지 한 줄) · 줄 꺾기 풀기(Alt+Z를 한 번 더 — 꺾은 채 끝내면 뒤 구간 첫 화면과 튈 때) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) | 「줄의 첫 글」 <랩 폴더 기준 경로>(그 글로 시작하는 줄을 편집기 위쪽에 세운다 — 줄 꺾기 뒤 편집기보다 긴 줄을 지나갈 때, 줄 번호는 녹화 때 그 파일에서 찾는다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기.
 //     줄 번호로 가기 N(Ctrl+G 칸에 번호를 넣고 Enter — Codex가 줄 번호를 글자로만 알려 줘 누를 링크가 없을 때. 먼 줄도 바로 간다) ·
 //     찾기를 나눠 말하는 장면은 그 앞에 찾기 칸 열기 · 찾기 칸에 넣기 「조각」(여러 줄)을 저마다의 구절에 둔다 — 편집기 찾기가 남은 글을 마저 넣고 칸을 닫는다. 「0개」는 그 파일에 없는 것을 보이는 장면 — 「No results」를 확인하고 닫는다) ·
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(세 분까지 — 메모리가 모자라면 랩 DB를 새로 띄우는 데 60초를 넘는다. 그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
@@ -238,7 +238,7 @@ export const 단계 = {
  '탐색기 복사 붙여 넣기': pathArg,
  '이름 바꾸기': s => ({name: one(s, '새 이름(같은 구간에서 앞서 「탐색기 복사 붙여 넣기」로 붙인 행의 새 이름)')}),
  '저장': none,
- '줄 꺾기': none,
+ '줄 꺾기': none, '줄 꺾기 풀기': none,
  '편집기 고치기': s => { const q = quoted(s); if (q.length !== 3 || bare(s) || !q[0].includes(q[1])) throw '「그 줄에만 있는 글」 「그 글 안의 옛 낱말」 「새 낱말」(예 「"max_turns": 10」 「10」 「3」 — 옛 낱말을 두 번 눌러 골라 새로 친다)'; return {line: q[0], old: q[1], neu: q[2]}; },
  '탭 닫기': s => { if (!s) throw '탭 이름'; return {name: quoted(s)[0] ?? s}; },
  '줄로 가기': s => { const t = /^「([^」]+)」\s+(\S+)$/.exec(s); if (t) return {text: t[1], path: t[2]}; const m = /^(\d+)(?:~(\d+))?$/.exec(s); if (!m) throw '「N」 또는 「N~M」(파일의 줄 번호), 또는 「줄의 첫 글」 <랩 폴더 기준 경로>'; return {n: Number(m[1]), m: Number(m[2] ?? m[1])}; },
@@ -642,6 +642,13 @@ async function 한단계(c, ctx, r, st, P) {
    if (!(await wrappedRows(c, ctx))) throw Error(ctx.cueId + ': 줄 꺾기 — Alt+Z 뒤에도 꺾인 줄이 없음(칸보다 긴 줄이 화면에 없다) (촬영도구/단계실행.mjs)');
    return rep(ctx, {op: 'key', target: '줄 꺾기(Alt+Z)'});
   }
+  case '줄 꺾기 풀기': {
+   if (!(await wrappedRows(c, ctx))) throw Error(ctx.cueId + ': 줄 꺾기 풀기 — 앞 편집기에 꺾인 줄이 없음 (촬영도구/단계실행.mjs)');
+   await c.key('Alt+z');
+   for (let i = 0; i < 40 && await wrappedRows(c, ctx); i++) await ctx.sleep(50);
+   if (await wrappedRows(c, ctx)) throw Error(ctx.cueId + ': 줄 꺾기 풀기 — Alt+Z 뒤에도 꺾여 있음 (촬영도구/단계실행.mjs)');
+   return rep(ctx, {op: 'key', target: '줄 꺾기 풀기(Alt+Z)'});
+  }
   case '편집기 고치기': await 편집기고치기(c, ctx, a.line, a.old, a.neu); return rep(ctx, {op: 'type', target: '편집기 「' + a.line + '」의 ' + a.old + ' → ' + a.neu});
   case '저장': await c.key('Control+s'); await ctx.waitFor('!document.querySelector(".tabs-container .tab.active.dirty")', 5000); return rep(ctx, {op: 'key', target: '저장(Ctrl+S)'});
   case '줄로 가기': if (a.text) { await 줄세우기(c, ctx, P.labDir + '/' + a.path, a.text); return rep(ctx, {op: 'scroll', target: '편집기 줄 「' + a.text + '」'}); } await editorShow(c, ctx, a.n, a.m); return rep(ctx, {op: 'scroll', target: '편집기 줄 ' + a.n + '~' + a.m});
@@ -825,8 +832,11 @@ function 랩DB(t) {
  return w;
 }
 // 그 구간이 끝난 때의 랩 DB 단계: 표에서 그 구간까지(표 차례) 친 「명령 「python run.py <할 일>」」 가운데 가장 뒤 단계, 구간 머리 「- 랩 DB 끝: <할 일> | 없음」이 있으면 그 값(Codex가 친 명령처럼 표에 없는 것).
+//   앞 편이 올려 둔 랩 DB를 이어 쓰는 편(덧붙임 — 첫 단계 명령이 이 표에 없다)은 이 표가 처음 치는 단계의 바로 앞(하나도 치지 않으면 마지막 단계)에서 시작한다 — 「없음」으로 세면 되살리기가 쓰고 있는 랩 DB를 지운다(5회차 06덧, 2026-12-23).
 export function db단계(P, name) {
- let k = 0;
+ const 칠 = new Set([...P.t.segs.values()].flatMap(s => s.rows).map(r => r.kind === '명령' && /^「python run\.py (\S+)」$/.exec(r.target)?.[1]).filter(x => P.db.includes(x)));
+ const 처음 = P.db.findIndex(x => 칠.has(x));
+ let k = 처음 < 0 ? P.db.length : 처음;
  for (const [n, s] of P.t.segs) {
   const o = s.meta['랩 DB 끝']?.v;
   if (o) k = o === '없음' ? 0 : P.db.indexOf(o) + 1;

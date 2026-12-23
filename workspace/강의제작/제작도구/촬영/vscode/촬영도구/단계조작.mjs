@@ -119,6 +119,22 @@ export async function 편집기글(c, ctx, from, to = null, o = {}) {
   for (let i = 0, last = null; i < 200 && last !== v.px; i++) { last = v.px; for (let j = 0; j < 10; j++) { await c.serial(() => ctx.p.mouse.wheel(0, -2400)); await ctx.sleep(30); } await ctx.sleep(600); v = await see(); }
  }
 }
+// ── 줄 번호로 가기 N: 앞 편집기에서 Ctrl+G 칸에 줄 번호를 넣고 Enter — Codex가 「940–963행」처럼 글자로만 답해 누를 링크가 없을 때 학생이 가는 길(5회차 04, 2026-12-23).
+// 휠로 굴리는 「줄로 가기」는 먼 줄까지 30초씩 걸린다(1,500줄 파일의 947째 줄). VS Code가 그 줄을 편집기 가운데 세우고 커서를 둔다 — 그 줄 번호가 지금 줄로 켜지는지 본다.
+export async function 줄번호로(c, ctx, n) {
+ if (await c.serial(() => ctx.p.evaluate(zoneInPage)) !== 'editor') {
+  const e = await c.serial(() => ctx.p.evaluate(() => { const v = [...document.querySelectorAll('.part.editor .editor-instance .editor-scrollable')].find(x => x.getBoundingClientRect().height > 0); if (!v) return null; const b = v.getBoundingClientRect(); return {x: b.x + Math.min(b.width - 40, 520), y: b.y + 30}; }));
+  if (!e) stop(ctx, '줄 번호로 가기 ' + n + ': 열린 편집기가 없음 — 먼저 그 파일을 연다');
+  await c.clickAt(e.x, e.y);
+ }
+ await c.key('Control+g');
+ await ctx.waitFor('!!document.activeElement?.closest(".quick-input-widget")', 5000);
+ for (const d of String(n)) { await c.key(d); await ctx.sleep(120); }      // c.type은 편집기에만 쓴다 — 줄 번호 칸은 숫자 키로 넣는다
+ await ctx.sleep(600); await c.key('Enter');
+ await ctx.waitFor('![...document.querySelectorAll(".quick-input-widget")].some(x => x.getBoundingClientRect().height > 0) && [...document.querySelectorAll(".part.editor .editor-instance .line-numbers.active-line-number")].some(x => x.textContent.trim() === "' + n + '")', 5000);
+ rep(ctx, {op: 'key', target: '줄 번호로 가기(Ctrl+G) ' + n});
+ return after(ctx);
+}
 export async function 찾기칸넣기(c, ctx, text) {
  if (ctx.__find == null) stop(ctx, '찾기 칸에 넣기 「' + text + '」: 앞에 「찾기 칸 열기」가 없음');
  await ctx.waitFor(찾기초점, 2000); await c.type(text); ctx.__find += text;
@@ -638,6 +654,8 @@ export async function 되살리기(ctx, plan, o) {
   const rows = () => p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean));
   const idle = r => r.length > 0 && r.at(-1).endsWith(o.prompt);
   const cmds = (st.termRows ?? []).map(l => { const i = l.indexOf(o.prompt); return i >= 0 ? l.slice(i + o.prompt.length).trim() : ''; }).filter(Boolean);
+  if (!cmds.length && st.cmd) cmds.push(st.cmd);   // 출력이 길어 친 명령이 화면 밖으로 밀린 끝 화면 — 끝화면.json의 cmd에 적힌 명령을 친다(5회차 ha-08d, 2026-12-23)
+  if (!cmds.length && (st.termRows ?? []).length > 1) throw Error('되살리기: 끝 화면의 터미널에 출력은 있는데 친 명령이 보이지 않음 — ' + '_단계/끝화면/<구간>.json의 「cmd」에 그 명령을 적고 다시 부른다 (촬영도구/단계조작.mjs)');
   await palette(p, 'Terminal: Kill All Terminals'); await wait(1200); await palette(p, 'Terminal: Create New Terminal');
   for (let k = 0; !idle(await rows()); k++) { if (k >= 40) throw Error('되살리기: 새 터미널의 프롬프트가 뜨지 않음 (촬영도구/단계조작.mjs)'); await wait(500); }
   if ((st.termRows ?? []).some(l => l.trimEnd() === '결과: output/result.html')) await fs.rm(o.labDir + '/output', {recursive: true, force: true});
