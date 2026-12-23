@@ -452,7 +452,8 @@ def chat_steps(trace):
 def chat_facts(traces):
     """맨 위 띠의 둘째 줄: 연결한 서버에서 몇 번 읽고 몇 번 썼는지. 실제 계정에서 일을 맡긴 뒤 가장 먼저 볼 것이다."""
     reads = server_tools()
-    done = [reads[r['tool']] for t in traces for s in t['steps'] for r in s.get('tool_runs', []) if r['status'] == 'ok' and reads.get(r['tool']) is not None]
+    done = [reads[r['tool']] for t in traces for s in t['steps'] for r in s.get('tool_runs', []) if r['status'] == 'ok' and reads.get(r['tool']) is not None
+            and not (isinstance(r['result'], dict) and r['result'].get('error'))]      # 오류를 돌려받은 부름은 읽은 것도 쓴 것도 아니다
     if not done:
         return ''
     read, wrote = done.count(True), done.count(False)

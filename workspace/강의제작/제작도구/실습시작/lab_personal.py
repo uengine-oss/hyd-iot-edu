@@ -126,7 +126,7 @@ _NAMES, _COLUMNS, _LEARNED = {}, set(), set()
 
 def start(args, agent):
     SHOW.clear()
-    SHOW.update(dict.fromkeys(reads(), show_call))
+    SHOW.update(dict.fromkeys(reads(), show_call), run_skill_script=show_run)
 
 
 def _marks():
@@ -230,16 +230,25 @@ def made(trace):
 
 
 def show_call(record):
-    """서버 도구의 걸음 두 줄 — 무엇을 가지고 불렀는지(번호는 이름으로), 그 아래 읽었는지 썼는지. 뜻 모를 수 · 설정 값과 돌려받은 자세한 칸은 결과 화면과 실행 기록에서 본다."""
+    """서버 도구의 걸음 두 줄 — 무엇을 가지고 불렀는지(번호는 이름으로), 그 아래 읽었는지 썼는지, 오류를 돌려받았으면 그 글. 뜻 모를 수 · 설정 값과 돌려받은 자세한 칸은 결과 화면과 실행 기록에서 본다."""
     run, value = A.RUNNING, record['result']
     said = ' / '.join(x for line in in_words(record, run) if (x := ' · '.join(text or name for name, text in line if not SETTING.fullmatch(text))))
-    if reads().get(record['tool']) is False:
+    if isinstance(value, dict) and value.get('error'):      # 도구는 돌았지만 서버가 오류를 돌려줬다 — 에이전트가 읽고 고쳐 다시 부르곤 한다
+        got = f'오류를 돌려받음 — {A.short(value["error"], 90)}'
+    elif reads().get(record['tool']) is False:
         got = '썼습니다'
     else:                     # 여럿을 찾은 결과면 몇 개인지 — 하나를 연 결과(제 번호가 있다)에 딸린 목록은 세지 않는다
         rows = next((v for v in value.values() if isinstance(v, list)), None) if isinstance(value, dict) and not any(code_of(value.get(k)) for k in CODED) else None
         got = '받았습니다' if rows is None else f'{len(rows)}개를 받았습니다'
     A.say(f'  걸음 {run["steps"][-1]["step"]} · {record["tool"]}' + (f' — {A.short(said, 90)}' if said else ''))
     A.say('      → ' + ('영상 속 도구 결과 · ' if record.get('replayed') else '') + got)
+
+
+def show_run(record):
+    """스킬의 프로그램을 돌린 걸음 두 줄 — 넘긴 시트의 번호는 이름으로. 돌려받은 것(끝 코드와 찍은 글)은 다른 랩과 같은 꼴로."""
+    said = ' · '.join(text for line in in_words(record, A.RUNNING) for _, text in line)
+    A.say(f'  걸음 {A.RUNNING["steps"][-1]["step"]} · {record["tool"]}' + (f' — {A.short(said, 90)}' if said else ''))
+    A.say('      → ' + ('영상 속 도구 결과 · ' if record.get('replayed') else '') + A.brief(record['result']))
 
 
 # ───────────── 연결 점검 ─────────────

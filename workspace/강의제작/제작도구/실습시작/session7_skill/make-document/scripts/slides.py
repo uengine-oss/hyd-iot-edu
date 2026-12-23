@@ -281,7 +281,7 @@ class Page:
 
     def head(self, c):
         d = self.d
-        self.text(MX, 0.5, CW, 0.62, c['제목'], d.size['장 제목'], d.dark, bold=True, what='제목')
+        self.text(MX, 0.5 if self.deck.lead else 0.78, CW, 0.62, c['제목'], d.size['장 제목'], d.dark, bold=True, what='제목')
         if c.get('덧붙임'):
             self.text(MX, 1.14, CW, 0.36, c['덧붙임'], d.size['본문'] - 1, d.muted, what='덧붙임')
         self.rule(MX, 1.62, W - MX, 1.62, d.grey)
@@ -650,6 +650,7 @@ class Deck:
         self.prs = Presentation()
         self.prs.slide_width, self.prs.slide_height = Inches(W), Inches(H)
         self.d, self.icons, self.errors = Design(), icons, []
+        self.lead = any(page.get('덧붙임') for page in content['장'])      # 덧붙임이 한 장이라도 있으면 모든 장의 제목을 그 위에, 하나도 없으면 줄에 가깝게 — 한 자료 안에서 제목 높이는 늘 같다
         for i, page in enumerate(content['장'], 1):
             DRAW[page['모양']](self, i, page)
             if page.get('말할 것'):

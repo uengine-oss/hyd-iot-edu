@@ -1,6 +1,7 @@
 """여러 문서가 함께 쓰는 것: 파일 읽기, 색 맞추기, 글 폭 재기, 칸 검사."""
 import colorsys
 import json
+import re
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
@@ -112,13 +113,19 @@ def wrap(text, size, w, bold=False):
 
 
 # ───────────── 칸 검사 ─────────────
-def stray_breaks(x, where=''):
-    """줄바꿈이 글자로 남은 곳. 셸로 파일을 쓰다 `n이나 \\n이 그대로 들어가면 문서에 찍힌다."""
+MIXED = re.compile(r'\S*[가-힣][\u0400-\u052F\u0590-\u06FF\u0900-\u0E7F\u3040-\u30FF\u4E00-\u9FFF]+\S*')      # 한국어 낱말에 바로 붙은 다른 나라 글자
+
+
+def stray(x, where=''):
+    """잘못 섞인 글자가 있는 곳. 셸로 파일을 쓰다 `n이나 \\n이 그대로 들어가면 문서에 찍히고, LLM은 가끔 조사 하나를 다른 나라 글자로 적는다(「네 요일で」 — 2026-12-24 시험)."""
     if isinstance(x, dict):
-        return [e for k, v in x.items() for e in stray_breaks(v, f'{where} {k}'.strip())]
+        return [e for k, v in x.items() for e in stray(v, f'{where} {k}'.strip())]
     if isinstance(x, list):
-        return [e for v in x for e in stray_breaks(v, where)]
-    return [f'{where} — 줄바꿈이 {m} 글자로 적혀 있습니다. 진짜 줄바꿈으로 고칩니다.' for m in ('`n', '\\n') if isinstance(x, str) and m in x][:1]
+        return [e for i, v in enumerate(x, 1) for e in stray(v, f'{where} {i}번째')]
+    if not isinstance(x, str):
+        return []
+    return [f'{where} — 줄바꿈이 {m} 글자로 적혀 있습니다. 진짜 줄바꿈으로 고칩니다.' for m in ('`n', '\\n') if m in x][:1] + [
+        f'{where} — 「{m[0]}」에 다른 나라 글자가 섞였습니다. 한국어로 고쳐 적습니다.' for m in MIXED.finditer(x)]
 
 
 def check_value(where, name, rule, val, icons, out):

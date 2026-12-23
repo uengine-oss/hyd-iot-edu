@@ -28,10 +28,10 @@ def report():
     one = lambda name: f'{name}: 합계 {t[name]["합계"]:,} · 하루 평균 {t[name]["평균"]:g} (지난주보다 하루 평균 {abs(more[name])}% {"늘었습니다" if more[name] > 0 else "줄었습니다"})'
     parts, key = {}, None
     for line in D.MEMOS['this_week'][3]:
-        if line.startswith('## '):
-            key = line[3:]
-        else:
+        if line.startswith('- '):
             parts.setdefault(key, []).append(line[2:])
+        elif line:
+            key = line
     days = '월화수목금'
     return [('제목', '주간 보고 — 12/7~12/11'), ('작은 글', '생산팀 1라인'),
             ('절', '이번 주 실적'), ('목록', [one('생산량'), one('점검 건수')]),

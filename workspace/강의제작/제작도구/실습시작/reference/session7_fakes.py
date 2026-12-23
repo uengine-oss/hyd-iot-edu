@@ -6,6 +6,7 @@
 - 노션: 401 + WWW-Authenticate의 보호 자원 안내 → 인증 서버 안내 → 동적 등록 → PKCE 허가 → 토큰. 도구 이름 · 읽기 표시(readOnlyHint)는 실물 그대로(일부만).
   찾기 · 가져오기 · 페이지 만들기 · 페이지 고치기 · 데이터 소스 묻기를 실제로 한다(나머지 도구는 목록에만 있다).
 - 구글: 인증 서버는 accounts.google.com(안내는 openid-configuration에만, 이름 끝 「/」 차이), 토큰은 oauth2.googleapis.com, 미리 받은 클라이언트(client_secret_post).
+  독스는 문단마다 모양(제목 · 목록)을 갖고, 읽으면 실물처럼 자리 번호가 든 꼴로, 고치기는 실제 LLM이 부르던 다섯(글 넣기 · 지우기 · 문단 모양 · 목록 · 바꾸기)을 한다(2026-12-24, 실제 계정의 실행 기록에서).
   토큰 하나가 시트 · 드라이브 · 독스 · 지메일에 통하고, 범위로 막는다(drive.file — 이 앱이 만든 파일만, 지메일은 초안 범위가 있어야 — 없으면 403).
   토큰 없이도 도구 목록은 보인다. 지우기(trash_file)는 사람 확인을 요구하며 거절한다. 허가를 거두면 그 앱의 토큰이 모두 끊긴다. 그때 이 앱이 올린 파일까지 다시 로그인해도 못 읽게
   되는지는 실제 계정으로 재지 않았다 — GoogleData.cut으로 두 쪽을 다 흉내 낸다.
@@ -76,20 +77,21 @@ def new_id(n=32):
     return secrets.token_hex(n // 2)
 
 
-def tool(name, title, ro, destructive=False, props=None, required=()):
-    return {'name': name, 'title': title, 'description': title, 'annotations': {'title': title, 'readOnlyHint': ro, 'destructiveHint': destructive},
+def tool(name, title, ro, destructive=False, props=None, required=(), about=''):
+    return {'name': name, 'title': title, 'description': f'{title}. {about}' if about else title, 'annotations': {'title': title, 'readOnlyHint': ro, 'destructiveHint': destructive},
             'inputSchema': {'type': 'object', 'properties': props or {}, 'required': list(required)}}
 
 
 S, O, A_, I_, B_ = {'type': 'string'}, {'type': 'object'}, {'type': 'array'}, {'type': 'integer'}, {'type': 'boolean'}
+DATES = 'In a database page a date property is written with the keys date:<property>:start, date:<property>:end and date:<property>:is_datetime (0 or 1), not with the bare name'
 NOTION_TOOLS = [
     tool('notion-search', 'Search Notion', True, props={'query': S, 'query_type': S, 'data_source_url': S, 'page_url': S, 'filters': O, 'page_size': I_}),
     tool('notion-fetch', 'Fetch Notion content', True, props={'id': S, 'include_discussions': B_}, required=['id']),
-    tool('notion-create-pages', 'Create Notion pages', False, props={'pages': A_, 'parent': O, 'creation_mode': S, 'allow_async': B_}, required=['pages']),
-    tool('notion-update-page', 'Update Notion page', False, True, props={'page_id': S, 'command': S, 'properties': O, 'new_str': S}, required=['page_id', 'command']),
+    tool('notion-create-pages', 'Create Notion pages', False, props={'pages': A_, 'parent': O, 'creation_mode': S, 'allow_async': B_}, required=['pages'], about=DATES),
+    tool('notion-update-page', 'Update Notion page', False, True, props={'page_id': S, 'command': S, 'properties': O, 'new_str': S}, required=['page_id', 'command'], about='command update_properties changes the properties of a database page. ' + DATES),
     tool('notion-delete-pages', 'Delete pages', False, True, props={'page_ids': A_, 'user_confirmed': B_}, required=['page_ids']),
     tool('notion-delete-databases', 'Delete databases', False, True, props={'database_ids': A_, 'user_confirmed': B_}, required=['database_ids']),
-    tool('notion-query-data-sources', 'Query Notion data sources', True, props={'data': O}, required=['data']),
+    tool('notion-query-data-sources', 'Query Notion data sources', True, props={'data': O}, required=['data'], about='Lists the rows of a data source: {"data": {"mode": "rows", "data_source_url": "collection://<id>"}}'),
     tool('notion-move-pages', 'Move Notion pages', False, True), tool('notion-duplicate-page', 'Duplicate Notion page', False),
     tool('notion-create-database', 'Create Notion database', False, props={'parent': O, 'title': S, 'description': S, 'is_inline': B_, 'schema': S}), tool('notion-update-data-source', 'Update Notion data source', False, True),
     tool('notion-create-comment', 'Create a page comment', False), tool('notion-get-comments', 'Get page comments', True),
@@ -108,9 +110,10 @@ GOOGLE_TOOLS = {
                tool('update_values', 'Update values in a range.', False, props={'spreadsheetId': S, 'range': S, 'values': A_}, required=['spreadsheetId', 'range', 'values']),
                tool('append_values', 'Append values', False, props={'spreadsheetId': S, 'range': S, 'values': A_}, required=['spreadsheetId', 'range', 'values']),
                tool('batch_clear_values', 'Clear values', False, props={'spreadsheetId': S, 'ranges': A_}, required=['spreadsheetId', 'ranges'])],
-    'drive': [tool('search_files', 'Search files', True, props={'query': S, 'pageSize': I_, 'excludeContentSnippets': B_}),
+    'drive': [tool('search_files', 'Search files', True, props={'query': S, 'pageSize': I_, 'excludeContentSnippets': B_}, about="The query joins clauses with and / or: title contains 'x', fullText contains 'x', parentId = '<folder id>', mimeType = '<type>'"),
               tool('create_file', 'Create file', False, props={'title': S, 'textContent': S, 'base64Content': S, 'contentMimeType': S, 'parentId': S,
-                                                              'disableConversionToGoogleType': B_}, required=['title']),
+                                                              'disableConversionToGoogleType': B_}, required=['title'],
+                   about='text/plain content becomes a Google Doc, text/csv a Google Sheet. A folder or an empty document can be made without content'),
               tool('get_file_metadata', 'Get file metadata', True, props={'fileId': S}, required=['fileId']),
               tool('read_file_content', 'Read file content', True, props={'fileId': S}, required=['fileId']),
               tool('copy_file', 'Copy file', False, props={'fileId': S}, required=['fileId']),
@@ -119,14 +122,15 @@ GOOGLE_TOOLS = {
               tool('update_file', 'Update file', False, True, props={'fileId': S, 'title': S}, required=['fileId']),
               tool('trash_file', 'Trash file', False, True, props={'fileId': S}, required=['fileId'])],
     'docs': [tool('read_doc', 'Read document', True, props={'documentId': S}, required=['documentId']),
-             tool('update_doc', 'Update document', False, props={'documentId': S, 'requests': A_, 'writeControl': O}, required=['documentId'])],
+             tool('update_doc', 'Update document', False, props={'documentId': S, 'requests': A_, 'writeControl': O}, required=['documentId'],
+                  about='Takes documents.batchUpdate requests: insertText, deleteContentRange, replaceAllText, updateParagraphStyle, createParagraphBullets, deleteParagraphBullets, updateTextStyle. Indexes start at 1; read_doc shows them')],
     'gmail': [tool('create_draft', 'Create draft email', False, props={'to': A_, 'cc': A_, 'bcc': A_, 'subject': S, 'body': S, 'htmlBody': S, 'replyToMessageId': S}),
               tool('update_draft', 'Update draft email', False, props={'draftId': S, 'to': A_, 'subject': S, 'body': S}, required=['draftId']),
               tool('send_message', 'Send email', False, props={'to': A_, 'cc': A_, 'subject': S, 'body': S, 'draftId': S}),
               tool('reply', 'Reply to email', False, props={'messageId': S, 'body': S}, required=['messageId']),
               tool('forward', 'Forward email', False, props={'messageId': S, 'to': A_}, required=['messageId']),
               tool('list_drafts', 'List drafts', True), tool('get_draft', 'Get draft', True, props={'draftId': S}, required=['draftId']),
-              tool('search_threads', 'Search threads', True, props={'query': S, 'pageSize': I_, 'view': S}),
+              tool('search_threads', 'Search threads', True, props={'query': S, 'pageSize': I_, 'view': S}, about='The query uses Gmail search operators: from:, after:YYYY/MM/DD, newer_than:2d, and words'),
               tool('get_thread', 'Get thread', True, props={'threadId': S, 'messageFormat': S}, required=['threadId']), tool('get_message', 'Get message', True, props={'messageId': S}, required=['messageId']),
               tool('trash_message', 'Trash message', False, True, props={'messageId': S}, required=['messageId']),
               tool('label_thread', 'Label thread', False, props={'threadId': S, 'labelIds': A_}), tool('create_label', 'Create label', False, props={'name': S})],
@@ -477,21 +481,26 @@ class GoogleData:
         return 200, {'id': self.calendars[cid]['events'][-1]['id'], 'summary': body['summary']}
 
     def search_mail(self, query):
-        """지메일 찾기 물음 — from:(a OR b) · after:<초> · newer_than:<일>d · label:<이름>만. 모르는 꼴이면 받지 않는다."""
-        found, rest = list(self.mails), query
-        for m in re.finditer(r'from:\(([^)]*)\)|from:(\S+)|after:(\d{9,})|newer_than:(\d+)d|label:(\S+)', query):
+        """지메일 찾기 물음 — from:(a OR b) · after:<초>나 <YYYY/MM/DD> · newer_than:<일>d · label:<이름>과, 그 밖의 낱말(제목 · 본문에 다 든 것)만. 모르는 연산자면 받지 않는다."""
+        found, rest, people = list(self.mails), query, []
+        for m in re.finditer(r'from:\(([^)]*)\)|from:(\S+)|after:(\d{9,}|\d{4}/\d{1,2}/\d{1,2})|newer_than:(\d+)d|label:(\S+)', query):
             rest = rest.replace(m.group(0), '', 1)
             if m.group(1) or m.group(2):
-                who = [x.strip() for x in re.split(r'\s+OR\s+', m.group(1) or m.group(2))]
-                found = [x for x in found if x['from'] in who]
+                people.append([x.strip() for x in re.split(r'\s+OR\s+', m.group(1) or m.group(2).rstrip(')}'))])
             elif m.group(3):
-                found = [x for x in found if x['at'].timestamp() >= int(m.group(3))]
+                since = datetime(*map(int, m.group(3).split('/')), tzinfo=KST).timestamp() if '/' in m.group(3) else int(m.group(3))
+                found = [x for x in found if x['at'].timestamp() >= since]
             elif m.group(4):
                 found = [x for x in found if x['at'] >= datetime.now(KST) - timedelta(days=int(m.group(4)))]
             else:
                 found = [x for x in found if any(self.labels.get(k, '').replace(' ', '-') == m.group(5) for k in x['labels'])]
-        if rest.strip():
+        if people:                       # (from:가 OR from:나)와 {from:가 from:나}는 하나라도, 그냥 늘어놓으면 모두
+            some = any if re.search(r'\bOR\b|\{', query) else all
+            found = [x for x in found if some(x['from'] in who for who in people)]
+        words = [w for w in (w.strip('"(){}') for w in rest.split() if w not in ('OR', 'AND')) if w]
+        if any(re.match(r'-?[a-z_]+:', w) for w in words):
             raise ValueError(f'가짜 지메일이 모르는 찾기 물음: {rest.strip()}')
+        found = [x for x in found if all(w in x['subject'] + ' ' + x['text'] for w in words)]
         return sorted(found, key=lambda x: x['at'], reverse=True)
 
     def mail_head(self, m):
@@ -517,6 +526,55 @@ class GoogleData:
         place = {FOLDER_MIME: f'https://drive.google.com/drive/folders/{f["id"]}', DOC_MIME: f'https://docs.google.com/document/d/{f["id"]}/edit?usp=drivesdk&ouid=116007987727'}
         return {'id': f['id'], 'title': f['title'], 'mimeType': f['mimeType'], 'parentId': f['parentId'], 'owner': 'student@example.com',
                 'viewUrl': place.get(f['mimeType'], f'https://drive.google.com/file/d/{f["id"]}/view?usp=drivesdk&ouid=116007987727')}
+
+    # 구글 문서 — 문단마다 글 한 줄과 모양 하나. 자리 번호는 실물처럼 1부터 세고(0은 구역 나눔), 문단마다 끝의 줄바꿈까지 센다
+    def marks(self, f):
+        """문서의 문단 모양들 — 글의 줄 수와 늘 같게."""
+        have, n = f.setdefault('marks', []), (f['text'] or '').count('\n') + 1
+        del have[n:]
+        have += [{'style': 'NORMAL_TEXT', 'bullet': False} for _ in range(n - len(have))]
+        return have
+
+    def edit_doc(self, f, i, req):
+        (what, a), = req.items()
+        marks, size = self.marks(f), len(f['text'])
+        line = lambda k: f['text'].count('\n', 0, k)
+
+        def at(index):
+            if not isinstance(index, int) or not 1 <= index <= size + 1:
+                raise ValueError(f'Invalid requests[{i}].{what}: Index {index} must be less than the end index of the referenced segment, {size + 2}.')
+            return index - 1
+        if what == 'insertText':
+            k = size if 'endOfSegmentLocation' in a else at((a.get('location') or {}).get('index'))
+            p = line(k)
+            marks[p:p + 1] = [dict(marks[p]) for _ in range(a['text'].count('\n') + 1)]
+            f['text'] = f['text'][:k] + a['text'] + f['text'][k:]
+        elif what == 'deleteContentRange':
+            k, e = at(a['range'].get('startIndex')), at(a['range'].get('endIndex'))
+            if e <= k:
+                raise ValueError(f'Invalid requests[{i}].{what}: The range should not be empty.')
+            del marks[line(k) + 1:line(e) + 1]
+            f['text'] = f['text'][:k] + f['text'][e:]
+        elif what in ('updateParagraphStyle', 'createParagraphBullets', 'deleteParagraphBullets'):
+            k, e = at(a['range'].get('startIndex')), min(int(a['range'].get('endIndex')) - 1, size)
+            for m in marks[line(k):line(max(k, e - 1)) + 1]:
+                if what == 'updateParagraphStyle':
+                    m['style'] = (a.get('paragraphStyle') or {}).get('namedStyleType') or m['style']
+                else:
+                    m['bullet'] = what == 'createParagraphBullets'
+        elif what == 'replaceAllText':
+            f['text'] = f['text'].replace(a['containsText']['text'], a['replaceText'])
+        elif what != 'updateTextStyle':                 # 굵게 같은 글자 모양은 받아 두기만 한다
+            raise ValueError(f'가짜 독스 서버는 {what}을 하지 않는다')
+
+    def doc_content(self, f):
+        rows, k = [{'endIndex': 1, 'sectionBreak': {'sectionStyle': {'sectionType': 'CONTINUOUS'}}}], 1
+        for text, m in zip((f['text'] or '').split('\n'), self.marks(f)):
+            end = k + len(text) + 1
+            rows.append({'startIndex': k, 'endIndex': end, 'paragraph': {'elements': [{'startIndex': k, 'endIndex': end, 'textRun': {'content': text + '\n', 'textStyle': {}}}],
+                                                                         'paragraphStyle': {'namedStyleType': m['style'], 'direction': 'LEFT_TO_RIGHT'}} | ({'bullet': {'listId': 'kix.list1'}} if m['bullet'] else {})})
+            k = end
+        return {'content': {'documentId': f['id'], 'title': f['title'], 'tabs': [{'documentTab': {'body': {'content': rows}}, 'tabProperties': {'tabId': 't.0'}}]}}
 
     def visible(self, fid, scopes):
         f = self.files.get(fid)
@@ -569,18 +627,12 @@ class GoogleData:
             if server == 'docs':
                 f = self.visible(a.get('documentId', ''), scopes)
                 if name == 'update_doc':
-                    for req in a.get('requests') or []:
-                        if 'insertText' in req:
-                            index = int((req['insertText'].get('location') or {}).get('index', 1))
-                            f['text'] = f['text'][:index - 1] + req['insertText']['text'] + f['text'][index - 1:]
-                        elif 'replaceAllText' in req:
-                            r = req['replaceAllText']
-                            f['text'] = f['text'].replace(r['containsText']['text'], r['replaceText'])
-                        else:
-                            raise ValueError(f'unsupported request {list(req)}')
+                    f['text'] = f['text'] or ''
+                    for i, req in enumerate(a.get('requests') or []):
+                        self.edit_doc(f, i, req)
                     return {'replies': [{'errors': [], 'warnings': []}]}
                 if name == 'read_doc':
-                    return {'title': f['title'], 'body': f['text']}
+                    return self.doc_content(f)
             if server == 'gmail':
                 if name in ('search_threads', 'get_thread', 'get_message'):
                     if not scopes & READ_SCOPES:
@@ -1141,7 +1193,9 @@ def brief_step(c, mode):
     contacts = dict(re.findall(r'^- (\S+): (\S+@\S+)$', c['system'], re.M))
     names = [x.strip() for x in re.search(r'^읽을 메일\s*:\s*(.+)$', body, re.M).group(1).split(',')]
     people = {contacts[n]: n for n in names if n in contacts}
-    found = last_of(turn, 'search_threads')[1]
+    if mode == 'slip' and last_of(turn, 'search_threads')[1] is None:      # 처음에 서버가 모르는 꼴로 물어 오류를 돌려받고, 읽고 고쳐 다시 묻는 LLM
+        return ('call', ('search_threads', {'query': 'since:yesterday'}))
+    found = last_of([x for x in turn if 'since:' not in str(x[1])], 'search_threads')[1]
     if not found:
         return ('call', ('search_threads', {'query': f'from:({" OR ".join(people)}) {day["메일 찾기"]}'}))
     threads = [x['id'] for x in as_json(found).get('threads', [])]
@@ -1248,7 +1302,7 @@ def report_step(c):
     memo_doc = next((f for f in memos if memo_key in f['title']), None)
     if not memo_doc:
         return ('text', f'드라이브에서 「{memo_key}」 문서를 찾지 못했습니다.')
-    memo = next((as_json(t)['body'] for n, a, t in turn if n == 'read_doc' and a.get('documentId') == memo_doc['id']), None)
+    memo = next((doc_text(t) for n, a, t in turn if n == 'read_doc' and a.get('documentId') == memo_doc['id']), None)
     if memo is None:
         return ('call', ('read_doc', {'documentId': memo_doc['id']}))
     line = ''
@@ -1315,7 +1369,7 @@ def lead_line(turn, system, memo, searches):
             if memos is None:
                 return ('call', ('search_files', {'query': want})), ''
             before = next(f for f in memos if '11/30' in f['title'])
-            old = next((as_json(t)['body'] for n, a, t in turn if n == 'read_doc' and a.get('documentId') == before['id']), None)
+            old = next((doc_text(t) for n, a, t in turn if n == 'read_doc' and a.get('documentId') == before['id']), None)
             if old is None:
                 return ('call', ('read_doc', {'documentId': before['id']})), ''
             find = lambda text, head: next((y[2:] for y in part(text, head).splitlines() if about.group(0) in y), '업무 메모에 없음')
@@ -1336,7 +1390,7 @@ def report_fix(c):
         return ('text', '팀장에게 보낼 초안을 만들었습니다. 보내지는 않았습니다.')
     text = f'(고침: {said})\n'
     if '팀장이 메일로' in said:
-        ask, line = lead_line(turn, c['system'], next(as_json(t)['body'] for n, a, t in c['all'] if n == 'read_doc'), [(a, (as_json(t) or {}).get('files', [])) for n, a, t in turn if n == 'search_files'])
+        ask, line = lead_line(turn, c['system'], next(doc_text(t) for n, a, t in c['all'] if n == 'read_doc'), [(a, (as_json(t) or {}).get('files', [])) for n, a, t in turn if n == 'search_files'])
         if ask:
             return ask
         text = line + '\n'
@@ -1345,8 +1399,14 @@ def report_fix(c):
     return ('text', '문서를 고쳤습니다.')
 
 
+def doc_text(text):
+    """read_doc의 결과 → 문서의 글."""
+    rows = as_json(text)['content']['tabs'][0]['documentTab']['body']['content']
+    return ''.join(e['textRun']['content'] for r in rows if 'paragraph' in r for e in r['paragraph']['elements'])[:-1]
+
+
 def part(memo, head):
-    m = re.search(rf'## {head}\n(.*?)(?=\n## |\Z)', memo, re.S)
+    m = re.search(rf'(?:\A|\n){head}\n(.*?)(?=\n\n|\Z)', memo, re.S)
     return (m.group(1).strip() if m else memo.split('\n', 1)[-1].strip())
 
 

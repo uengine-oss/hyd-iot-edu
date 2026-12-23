@@ -130,6 +130,17 @@ def look(path):
     print(f'\n빈칸 {blank}개. 채울 것은 {{{sample}}} 꼴로 적습니다.')
 
 
+def crowded(values):
+    """여러 가지를 한 줄에 이어 적은 칸 — 결재하는 사람이 한 덩어리로 읽게 된다. 「~다 · ~요」로 끝나는 글(자기소개서 같은 것)은 문단이라 그대로 둔다."""
+    out = []
+    for spot, text in values.items():
+        for line in str(text).split('\n'):
+            parts = [x for x in re.split(r'[.;]\s+', line.strip(' .')) if x]
+            if len(line) > 90 and len(parts) > 2 and sum(x[-1] in '다요죠까' for x in parts) < len(parts) / 2:
+                out.append(f'「{spot}」 — 여러 가지를 한 줄에 이어 적었습니다({len(line)}글자). 한 가지를 한 줄에 적고 사이에 줄바꿈(\\n)을 넣습니다. 「{line[:30]}…」')
+    return out
+
+
 def fill(path, values, target):
     """걸린 곳과, 아직 빈 곳을 돌려준다. 이미 글이 있는 칸은 덮어쓰지 않는다."""
     if Path(path).resolve() == Path(target).resolve():

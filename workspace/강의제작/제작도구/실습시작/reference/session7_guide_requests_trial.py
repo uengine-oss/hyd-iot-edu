@@ -94,7 +94,7 @@ def fake_accounts(at):
 def left_in(web):
     """가짜 계정에 남은 것 — 노션 페이지와 줄, 드라이브의 문서 · 시트, 메일 초안, 보낸 메일(없어야 한다), 서버가 짚은 문제."""
     n, g = web.notion, web.google
-    return {'노션': [{k: v.get(k) for k in ('title', 'kind', 'props', 'content')} for v in n.pages.values()], '드라이브': [{k: v.get(k) for k in ('title', 'mimeType', 'text', 'rows', 'charts')} for v in g.files.values()],
+    return {'노션': [{k: v.get(k) for k in ('title', 'kind', 'props', 'content')} for v in n.pages.values()], '드라이브': [{k: v.get(k) for k in ('title', 'mimeType', 'text', 'marks', 'rows', 'charts')} for v in g.files.values()],
             '초안': g.drafts, '보낸 메일': g.sent, '공유': g.shared, '문제': web.problems}
 
 
@@ -170,7 +170,7 @@ def quiz_answer(question, number):
 
 
 def chat(lab, home, lines, wait=3600):
-    """사람처럼 주고받는다 — 「나 >」에는 할 말을 차례로(다 하면 빈 줄), 「답 >」에는 퀴즈 답을."""
+    """사람처럼 주고받는다 — 「나 >」에는 할 말을 차례로(다 하면 빈 줄), 「답 >」에는 퀴즈 답을, 채점을 다 읽었으면 Enter를."""
     run = subprocess.Popen([STUDENT_PYTHON, 'run.py', 'chat', '--no-open'], cwd=lab, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env_for(home))
     buf, left, pos, asked = bytearray(), list(lines), 0, 0
     threading.Thread(target=lambda: [buf.extend(x) for x in iter(lambda: os.read(run.stdout.fileno(), 4096), b'')], daemon=True).start()
@@ -187,6 +187,9 @@ def chat(lab, home, lines, wait=3600):
             pos = len(text)
             time.sleep(2)
             put(quiz_answer(tail[tail.rfind('[문제'):], asked))
+        elif tail.endswith(L.READ_ON):
+            put('')
+            pos = len(text)
         elif tail.endswith(L.PROMPT):
             put(left.pop(0) if left else '')
             pos = len(text)

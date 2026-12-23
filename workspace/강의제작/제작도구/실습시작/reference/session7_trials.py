@@ -59,8 +59,8 @@ TIDY_ASK, QUIZ_ASK, OTHER_ASK = (GL.CHATS[k][0] for k in ('q3', 'q5', 'q6'))    
 BRIEF_ASK, REPORT_ASK, MISSING_ASK = (GL.CHATS[k][0] for k in ('o5', 'o8', 'o9'))      # 흐름 2편의 말
 NEW_WEEK = ('data/weekly/2026-12-14_week.csv', '실적 — 12/14~12/18',
             [('2026-12-14', 430, 2), ('2026-12-15', 415, 3), ('2026-12-16', 409, 2), ('2026-12-17', 0, 5), ('2026-12-18', 422, 1)])
-NEW_MEMO = ('업무 메모 — 12/14~12/18', '12/14~12/18', ['## 한 일', '- 연말 재고 조사', '## 문제와 조치', '- 12/17 정전으로 생산 멈춤 — 비상 발전기 점검',
-                                                     '## 다음 주', '- 정전 보고서 제출'])
+NEW_MEMO = ('업무 메모 — 12/14~12/18', '12/14~12/18', ['한 일', '- 연말 재고 조사', '', '문제와 조치', '- 12/17 정전으로 생산 멈춤 — 비상 발전기 점검', '',
+                                                     '다음 주', '- 정전 보고서 제출'])
 OTHER_NOTES = [('PID 제어', 'AI 실습', '설명 못함', '목표 값과 지금 값의 차이로 출력을 정한다. 비례 · 적분 · 미분 세 몫을 더한다.', '적분 몫이 왜 쌓이는지'),
                ('OPC UA', '도구', '대충 앎', '설비 데이터를 주고받는 산업 표준이다. 서버가 주소 공간에 값을 내놓는다.', '')]
 
@@ -145,7 +145,7 @@ def new_links(folder):
 def counted(folder, t):
     """실행 기록의 도구를 서버가 붙인 표시로 센 것 — (읽은 횟수, 쓴 횟수)."""
     marks = {x['name']: x['annotations']['readOnlyHint'] for p in (Path(folder) / 'output/server_tools').glob('*.json') for x in json.loads(p.read_text(encoding='utf-8'))['tools']}
-    seen = [marks[r['tool']] for r in runs(t) if r['tool'] in marks and r['status'] == 'ok']
+    seen = [marks[r['tool']] for r in runs(t) if r['tool'] in marks and r['status'] == 'ok' and not (isinstance(r['result'], dict) and r['result'].get('error'))]
     return seen.count(True), seen.count(False)
 
 
@@ -376,7 +376,7 @@ def _quiz_play(c, built, out, lab, notion, web, relay):
     order = [r['tool'] for r in runs(t)]
     c(f'[Q8] 「{QUIZ_ASK}」 — 스킬을 펼치고, 스킬의 「복습 대상」에 맞는 주제만 골라 한 문제씩 세 번 물음', code == 0 and len(turns) == 2
       and order[0] == 'open_skill' and [q for q, _, _ in quiz] == [question_of(x) for x in PICKED[:3]], (code, quiz, text[-900:]))
-    c('[Q8] 문제 · 답 · 채점이 한 번씩만 보임 — 걸음 줄로 되풀이하지 않음(다른 도구의 걸음 줄은 그대로)', 'ask_quiz —' not in text and sum(question_of(PICKED[1]) in x for x in text.splitlines() if not x.startswith('  걸음 ')) == 1 and 'notion-search —' in text, text[:1500])
+    c('[Q8] 문제 · 답 · 채점이 한 번씩만 보임 — 걸음 줄로 되풀이하지 않음(다른 도구의 걸음 줄은 그대로), 채점 뒤마다 다 읽었는지 기다림(마지막 문제는 빼고)', 'ask_quiz —' not in text and text.count(GL.READ_ON) == 2 and sum(question_of(PICKED[1]) in x for x in text.splitlines() if not x.startswith('  걸음 ')) == 1 and 'notion-search —' in text, text[:1500])
     c('[Q8] 답마다 노트와 비교한 채점 · 바른 답 · 노트 자리를 다음 문제보다 먼저 보임(맞음 · 모호함, 마지막 문제의 틀림은 끝 답에), 빈 줄은 넘기지 않고 답을 다시 받음',
       [f.split('.')[0] for _, f, _ in quiz[1:]] == ['맞음', '모호함'] and quiz[0][1] == '' and turns[0]['answer'].startswith('틀림.') and text.count('빈 줄입니다') == 1
       and text.count('채점하고 있습니다') == 3 and all(NOTE[x] in f and '노트 자리' in f for x, (_, f, _) in zip(PICKED, quiz[1:])) and -1 < text.find('  │ 모호함.') < text.find('[문제 3/3 · 60초]'), (quiz, text[-900:]))
@@ -995,6 +995,19 @@ def _office_morning(c, built, out, lab, google, web, relay):
     t, again = office_trace(keyless)
     c('[O14] 키 · 로그인 없이 같은 대화 — 메일 · 일정 · 노션 · 날짜 프로그램은 녹화 때의 결과로(서버 · LLM에 닿지 않음), 같은 걸음 · 같은 답', code == 0 and t['request']['answers'] == 'kept'
       and again == seq and all(r.get('replayed') for r in runs(t) if r['tool'] != 'open_skill') and web.mcp_calls() == calls and relay.count == relayed and t['final_answer'] == final, (code, text[-600:]))
+
+    # 서버가 모르는 꼴로 물었다가 오류를 돌려받고, 읽고 고쳐 다시 묻는 LLM(실제 LLM이 한 일 — 2026-12-24)
+    relay.mode = 'slip'
+    try:
+        code, text = lab.run(ref, *chat_line(BRIEF_ASK))
+    finally:
+        relay.mode = 'good'
+    t, seq = office_trace(ref)
+    top, _, steps = screen(ref)
+    read = counted(ref, t)[0]
+    c('[O14] 서버가 오류를 돌려주면 — 터미널과 결과 화면의 그 걸음에 「오류를 돌려받음」이 보이고 맨 위의 읽은 횟수에는 세지 않음, 에이전트는 고쳐 물어 끝까지 감', code == 0 and seq.count('search_threads') == 2 and seq[-1] == 'create_draft'
+      and text.count('→ 오류를 돌려받음 — ') == 1 and sum('오류를 돌려받음' in x for x in steps) == 1 and f'서버에서 {read}번 읽고' in top
+      and read == sum(x in ('search_threads', 'get_thread', 'list_events', 'notion-search', 'notion-fetch', 'notion-query-data-sources') for x in seq) - 1, (code, seq, top, text[-500:]))
 
 
 # 오후 — 7 → 8 → 9 → 10단계: 오전에 일한 에이전트가 드라이브 · 시트 · 독스로 일한다

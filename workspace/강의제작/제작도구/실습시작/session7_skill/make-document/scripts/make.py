@@ -15,7 +15,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from common import HOME, Stop, beats, form_of, free, load, stray_breaks
+from common import HOME, Stop, beats, form_of, free, load, stray
 
 ENDS = {'발표': ('.pptx',), '문서': ('.hwpx', '.docx'), '표': ('.xlsx',)}
 SAMPLES = ('.pptx', '.docx', '.hwpx', '.xlsx')
@@ -228,7 +228,7 @@ def make(source, target):
         import paper as maker
     else:
         import sheet as maker
-    errors = stray_breaks(content)
+    errors = stray(content)
     if errors:
         return errors, ''
     try:
@@ -290,7 +290,7 @@ def main(args):
         else:
             import fill
             values = load(args[2])
-            errors, left, target = stray_breaks(values), [], free(args[3])
+            errors, left, target = stray(values) + fill.crowded(values), [], free(args[3])
             if not errors:
                 errors, left = fill.fill(args[1], values, target)
             if errors:
