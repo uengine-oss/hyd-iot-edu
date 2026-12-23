@@ -30,7 +30,7 @@ def main(argv):
             r = subprocess.run([sys.executable, '문장바꾸기.py', str(T), str(D), str(f), str(T / '보관'), os.environ['FFMPEG'], str(T / '일감.json')], cwd=HERE, capture_output=True, text=True, encoding='utf-8')
             if r.returncode: print(q, v, '끼우지 못함', (r.stdout + r.stderr)[-200:]); continue
             t = al(T / f'{q}.json'); s0 = t.index(할일['old']); s = t.index(낱말, s0); st = json.loads((T / f'{q}.json').read_text(encoding='utf-8'))['alignment']['character_start_times_seconds'][s]
-            _, o = 큐듣기.둘레(T, 낱말, (q, 0, t, s, st)); 점.append((sum(낱말 in 큐듣기.고르기(y) for y in o), -v, 할일)); print(f'{q} 벌{v} 바로 들은 모델 {점[-1][0]}/2 —', ' / '.join(o))
+            _, o = 큐듣기.둘레(T, 낱말, (q, 0, t, s, st)); 점.append((sum(큐듣기.고르기(낱말) in 큐듣기.고르기(y) for y in o), -v, 할일)); print(f'{q} 벌{v} 바로 들은 모델 {점[-1][0]}/2 —', ' / '.join(o))
         if 점: 일.append(max(점, key=lambda p: p[:2])[2])
     (D / '일감.json').write_text(json.dumps(일, ensure_ascii=False, indent=1), encoding='utf-8'); 관 = D / '보관'; 관.mkdir(exist_ok=True)
     print('끼우기:', f'<py> 문장바꾸기.py ../음성 "{D}" "{f}" "{관}" <ffmpeg> "{D / "일감.json"}"', [x['new'] for x in 일])
