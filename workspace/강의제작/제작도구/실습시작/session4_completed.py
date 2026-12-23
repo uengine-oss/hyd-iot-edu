@@ -4,8 +4,8 @@
 python session4_completed.py <extract|load|update> --from <다 돈 랩 폴더> --dest 작업/<작업 폴더>/검사/<새 이름> [--course 실전반] [--fill]
 python session4_completed.py <extract|load|update> --from <다 돈 랩 폴더> --apply [--course 실전반] [--fill]
 
-- 바탕은 그 랩의 실습 ZIP(두 반 같은 한 벌 — 산출물 자리, --dest면 --zip으로 줄 수 있다). 실전반이면 추가 단계에서 학생이 하는 것과 같게 랩 맨 위 extra/의
-  파일을 data/의 같은 자리에 넣는다(실전반 = 통합반 + 추가 단계 한 단계 — 그 자료는 실습 ZIP의 extra/에 처음부터 든다, build_session4_labs v3).
+- 바탕은 그 과정의 실습 ZIP(산출물 자리, --dest면 --zip으로 줄 수 있다). 실전반이면 추가 단계에서 학생이 하는 것과 같게 랩 맨 위 extra/의 파일을 data/의 같은 자리에
+  넣는다(실전반 = 통합반 + 추가 단계 한 단계 — 그 자료는 실전반 실습 ZIP의 extra/에만 든다).
 - --from 폴더에서 가져오는 것: app/features/ 전부(Codex와 만든 기능 · 기준 · 표), output/model_responses/와 output/.folder_mark(LLM 답 기록 — 폴더 표지가 같아야
   다시 쓰인다, lab_llm.mine). 키는 가져오지 않는다 — .env는 .env.example을 그대로 옮겨 키 칸이 빈 채로 둔다(모델 이름이 있어야 같은 부탁으로 알아본다).
 - --fill: 마지막 기능으로 명령 차례를 처음부터 돌릴 때 기록에 없는 부탁이 있으면 KEY_FILE의 키로 한 번 돌려 채운다(유료 — LLM 호출 수를 찍는다). 채운 기록도 강사 실행에서
@@ -194,7 +194,7 @@ def main():
     parser.add_argument('--fill', action='store_true', help='기록에 없는 부탁을 KEY_FILE의 키로 한 번 채운다(유료)')
     args = parser.parse_args()
     name = L4.LABS[args.lab][0]
-    base_zip = args.zip or OUT['통합반'] / '랩' / (name + '.zip')
+    base_zip = args.zip or OUT[args.course] / '랩' / (name + '.zip')
     if not base_zip.is_file():
         parser.error(f'{base_zip}: 바탕 실습 ZIP이 없습니다.')
     source = args.source.resolve()

@@ -1,0 +1,7 @@
+문서_번호,제목,판,시행일,상태,적용_모델,파일
+HM-8,유압 파워유닛 쿨러 팬 정비 매뉴얼,1,2025-03-03,지난 판,HPP-45A,manuals/hm8_cooler_fan_manual_r1.md
+HM-8,유압 파워유닛 쿨러 팬 정비 매뉴얼,2,2026-03-02,사용 중,HPP-45A,manuals/hm8_cooler_fan_manual_r2.md
+PM-02,유압 파워팩 정기 점검표와 시행 기준,1,2025-09-01,사용 중,HPP-45A,manuals/pm02_powerpack_pm_checklist.md
+PR-07,예비품 관리 · 구매 기준서,1,2026-01-05,사용 중,HPP-45A,manuals/pr07_spare_parts_standard.md
+HI-01,설비 점검·이상 확인 보충 매뉴얼,1,2026-10-27,사용 중,HPP-45A,manuals/hi01_shift_inspection_supplement.md
+HX-45,HPP-45B 수냉 열교환기 정비 매뉴얼,1,2026-11-16,사용 중,HPP-45B,manuals/hx45_heat_exchanger_manual.md
