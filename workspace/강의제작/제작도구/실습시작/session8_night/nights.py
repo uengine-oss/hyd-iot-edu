@@ -1,6 +1,7 @@
 """밤마다의 자료를 읽는 곳 — 제공 파일, 고치지 않는다. 도구 · 묶는 코드 · 검사 코드가 모두 여기를 거쳐 읽는다.
 
-지금 보는 밤은 환경 변수 LAB_NIGHT(run.py의 --night)가 정하고, 없으면 data/nights/의 가장 이른 밤이다.
+지금 보는 밤은 환경 변수 LAB_NIGHT(run.py의 --night)가 정하고, 없으면 morning이 마지막에 본 밤(output/now_night.txt), 그것도 없으면 data/nights/의 가장 이른 밤이다.
+    latest()                         가장 최근 밤 — 아직 받지 않았으면 랩 폴더 옆 plant-data/에서 받아 오고, 그 밤을 지금 보는 밤으로 둔다
     folder()                         그 밤의 자료 폴더 data/nights/<밤>/
     out(name)                        그 밤의 결과를 쓰는 자리 output/nights/<밤>/<name>
     workdays()                       그 밤이 끝난 날과 그다음 근무일을 적은 글 — 「오늘은 2026-12-04(금)이고, 다음 근무일은 2026-12-07(월)입니다」
@@ -10,12 +11,14 @@
 """
 import csv
 import os
+import shutil
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NIGHTS = ROOT / 'data/nights'
+PLANT, NOW = ROOT.parent / 'plant-data', ROOT / 'output/now_night.txt'      # 설비의 값이 모이는 곳 · morning이 마지막에 본 밤
 
 
 class NightError(Exception):
@@ -28,11 +31,25 @@ def rows(path):
 
 
 def name():
-    have = sorted(p.name for p in NIGHTS.iterdir() if p.is_dir()) if NIGHTS.is_dir() else []
-    want = os.environ.get('LAB_NIGHT') or (have[0] if have else '')
+    have = sorted(p.name for p in NIGHTS.iterdir() if p.is_dir() and not p.name.endswith('받는중')) if NIGHTS.is_dir() else []
+    want = os.environ.get('LAB_NIGHT') or (NOW.read_text(encoding='utf-8').strip() if NOW.is_file() else '') or (have[0] if have else '')
     if want not in have:
         raise NightError(f'밤 「{want}」의 자료가 없습니다. 있는 밤: {" · ".join(have) or "없음"}')
     return want
+
+
+def latest():
+    there = sorted(p.name for p in PLANT.iterdir() if p.is_dir()) if PLANT.is_dir() else []
+    have = sorted(p.name for p in NIGHTS.iterdir() if p.is_dir() and not p.name.endswith('받는중'))
+    night = max(there + have)
+    if night not in have:
+        part = NIGHTS / f'{night}.받는중'                              # 받다가 끊긴 폴더를 다 받은 것으로 여기지 않는다
+        shutil.rmtree(part, ignore_errors=True)
+        shutil.copytree(PLANT / night, part)
+        part.rename(NIGHTS / night)
+    NOW.parent.mkdir(parents=True, exist_ok=True)
+    NOW.write_text(night + '\n', encoding='utf-8', newline='\n')
+    return night
 
 
 def folder():

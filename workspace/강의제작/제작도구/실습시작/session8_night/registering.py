@@ -1,0 +1,220 @@
+"""확인이 끝난 보고서의 정비를 정비팀 시스템에 올리는 코드 — 제공 파일, 고치지 않는다. 종합 에이전트가 정비마다 등록 도구를 부르고, 무엇을 사람에게 물을지는 app/features/lead/agent.json이 정한다.
+
+    python run.py request                          보고서의 정비마다 정비 요청을 올리고, 사건마다 사건 기록을 남긴다
+    python run.py pending                          승인을 기다리는 정비 요청을 본다(output/approvals.html)
+    python run.py approve <번호> --by <이름>        그대로 승인한다 → 그때 등록된다
+    python run.py edit <번호> due=2026-12-11 --by <이름>      칸을 고쳐서 승인한다
+    python run.py reject <번호> --reason "<까닭>" --by <이름>   반려한다 → 등록하지 않는다
+
+app/features/lead/agent.json에서 정하는 것(자세한 꼴은 app/utils/mcp_client.py와 app/utils/approval.py 맨 위 설명)
+    mcp_servers      정비 요청 서버의 주소와, 에이전트에게 열어 줄 도구(enabled_tools). 서버의 도구: list_requests(읽기) · create_request(등록) · write_incident_record(사건 기록)
+    needs_approval   부르면 바로 실행하지 않고 사람 승인 대기에 올릴 도구
+    approval_view    승인할 때 초안 옆에 붙여 보일 것. 서버의 읽는 도구 말고도 아래 셋을 "tool"에 쓸 수 있다 — 에이전트가 쓴 글이 아니라 기록에서 그대로 옮긴다
+        night_values(source)      그 사건의 경보를 울린 센서가 잰 값 — 첫 경보 한 시간 앞 · 경보 때 · 밤의 끝      {"source": "{source}"}
+        inspection_lines(asset)   그 설비의 마지막 정기 점검 기록 줄(maintenance-system/inspections/)            {"asset": "{asset}"}
+        production_orders(asset)  그 설비가 지금 만들고 있는 것과 납기                                            {"asset": "{asset}"}
+    approval_roles   (있으면) 초안마다 누가 정하는지를 돌려주는 코드 파일 — who_approves(tool, arguments). arguments의 stop_hours가 그 정비로 설비를 세우는 시간이다
+
+정비 시간 · 설비 정지 시간 · 부품은 에이전트가 적지 않고 이 코드가 순서표에서 옮긴다. 보고서에 없는 정비는 올리지 못한다.
+같은 밤 · 같은 설비 · 같은 정비를 이미 올렸거나 정했으면 다시 올리지 않는다 — 처음부터 다시 돌려도 회의에서 정한 것을 또 묻지 않는다.
+"""
+import json
+import re
+from datetime import date, datetime, timedelta
+
+from app.utils import approval, detect, mcp_client, meeting, nights, team
+from app.utils import lab_agent as A
+
+AGENT, CREATE, ROLE = 'lead', 'create_request', '아침 담당자'
+FILLED = {'hours': '정비 시간', 'stop_hours': '설비 정지 시간', 'parts': '부품'}      # 초안의 칸 ← 순서표의 칸
+INSPECTIONS = A.ROOT.parent / 'maintenance-system/inspections'
+START_SERVER = 'python ../maintenance-system/request_server.py'
+
+
+# ───────────── 승인할 때 붙여 보일 것 — 기록에서 그대로 옮긴다 ─────────────
+NOTES = {'night_values': '센서가 잰 값을 기록에서 그대로 옮긴 것', 'inspection_lines': '마지막 정기 점검 기록에 적힌 줄 그대로', 'production_orders': '생산 오더 표의 줄 그대로', 'list_requests': '정비 요청 서버에 지금 있는 요청'}
+
+
+def night_values(source):
+    got = re.search(r'\d+', str(source))
+    incident = next((i for i in team.load_incidents() if got and i['incident'] == int(got[0])), None)
+    if incident is None:
+        raise ValueError(f'근거 「{source}」에서 사건 번호를 읽지 못했습니다')
+    _, end = detect.night_span(nights.folder())
+    models = {a: u['model'] for a, u in nights.units().items()}
+    from app.ui.night_page import NAMES
+    out, done = [], set()
+    for r in incident['rows']:
+        rule = next((x for x in detect.load_rules() if x['pattern'] == r['pattern'] and x['model'] in ('', models[r['asset']])), None)
+        have, at = nights.tags(r['asset']), datetime.fromisoformat(r['time'])
+        named = [t for t in have if rule and re.search(rf'\b{t}\b', rule['condition'])]
+        for tag in named:
+            if (r['asset'], tag) in done:
+                continue
+            done.add((r['asset'], tag))
+            before = lambda t: ([x for x in have[tag] if x[0] <= t.isoformat()] or [None])[-1]
+            name, unit = NAMES.get(tag, (tag, ''))
+            cell = lambda x: f'{x[1]:g} {unit} ({x[0][11:16]})' if x else '값 없음'
+            out.append({'설비': r['asset'], '센서': f'{name} {tag}', '한 시간 앞': cell(before(at - timedelta(hours=1))), '경보 때': cell(before(at)), '밤의 끝': cell(before(end))})
+        if not named and (r['asset'], '') not in done:                # 센서 값이 아니라 상태나 값이 끊긴 것으로 울린 경보
+            done.add((r['asset'], ''))
+            last = max(v[-1] for v in have.values())
+            state = [s for s in nights.rows(nights.folder() / 'state.csv') if s['asset'] == r['asset']][-1]
+            out.append({'설비': r['asset'], '마지막 값이 들어온 때': last[0][:19].replace('T', ' '), '마지막 가동 상태': state['run_state'], '멈춘 까닭': state['trip_reason']})
+    return out
+
+
+def whole(v):
+    v = float(v)
+    return int(v) if v.is_integer() else v
+
+
+def each_asset(asset):
+    return [x for x in re.split(r'\s*[·,]\s*', str(asset)) if x]
+
+
+def inspection_lines(asset):
+    out = []
+    for a in each_asset(asset):
+        found = sorted(INSPECTIONS.glob(f'{a}_*.md'))
+        if not found:
+            out.append({'자리': a, '적힌 글': '점검 기록이 없습니다'})
+            continue
+        part = ''
+        for n, line in enumerate(found[-1].read_text(encoding='utf-8').splitlines(), 1):
+            part = line[3:] if line.startswith('## ') else part
+            if line.startswith('- ') and not line.startswith(('- 점검자', '- 점검 종류')):
+                out.append({'자리': f'{found[-1].name}:{n}', '적은 곳': part, '적힌 글': line[2:]})
+    return out
+
+
+def production_orders(asset):
+    _, end = detect.night_span(nights.folder())
+    return [{'설비': r['asset'], '만드는 것': r['item'], '고객': r['customer'], '납기': r['due_at'][:16].replace('T', ' ')} for a in each_asset(asset) for r in nights.rows(A.ROOT / 'data/business/orders.csv')
+            if r['asset'] == a and datetime.fromisoformat(r['planned_start']) <= end < datetime.fromisoformat(r['due_at'])]
+
+
+VIEWS = {f.__name__: f for f in (night_values, inspection_lines, production_orders)}
+
+
+# ───────────── 등록 앞에 서는 문 ─────────────
+class Gate(approval.Gate):
+    """승인 코드(app/utils/approval.py)를 이 랩에 맞춘 것 — 정비를 올릴 때만 서버의 도구를 주고, 순서표에 있는 정비만 받는다."""
+
+    def __init__(self):
+        super().__init__([mcp_client], ROLE, 'requested_by')
+        self.filled = {}                                              # 에이전트에게는 보이지 않고 이 코드가 채우는 칸의 설명
+        self.todo = None                                              # 올릴 정비 {(설비, 정비): 순서표의 줄} — 정비를 올리는 동안에만 있다
+
+    def start(self, args, agent):
+        pass                                                          # 다른 명령에서는 서버에 잇지 않는다. 정비를 올릴 때 request()가 open으로 잇는다
+
+    def open(self, args, todo):
+        self.todo = todo
+        super().start(args, A.AGENT)
+
+    def tools(self):
+        if self.todo is None:
+            return []
+        out = super().tools()
+        for _, spec, _ in out:
+            if spec['function']['name'] == CREATE:
+                props = spec['function']['parameters']['properties']
+                self.filled = {k: props.pop(k) for k in FILLED if k in props}
+        return out
+
+    def check_settings(self):
+        self.fns |= VIEWS
+        super().check_settings()
+
+    def receive(self, name, arguments):
+        if name == CREATE:
+            key = (str(arguments.get('asset', '')).strip(), str(arguments.get('task', '')).strip())
+            if key not in self.todo:
+                return {'error': f'올릴 정비에 「{key[0]} {key[1]}」이 없습니다. 올릴 정비: ' + ' / '.join(f'{a} {t}' for a, t in self.todo)}
+            if key in already():
+                return {'error': f'「{key[0]} {key[1]}」은 이미 올렸습니다. 다시 올리지 않습니다.'}
+            arguments = dict(arguments) | {k: (self.todo[key][c] or None if k == 'parts' else whole(self.todo[key][c])) for k, c in FILLED.items()}
+        return super().receive(name, arguments)
+
+    def tool_view(self, name, item, args):
+        return super().tool_view(name, item, args) | ({'note': NOTES[item['tool']]} if item['tool'] in NOTES else {})
+
+    def save(self, draft, extra=None):
+        draft['context'] = (draft.get('context') or {}) | {'night': nights.name(), 'task': f'{nights.name()} 밤 {draft["arguments"].get("source", "")}의 정비'}
+        if draft['tool'] == CREATE:
+            draft['title'] = f'{draft["arguments"]["asset"]} {draft["arguments"]["task"]}'
+            # 승인하는 사람에게는 코드가 채운 칸도 보이고, 고칠 수도 있다
+            draft['parameters'] = draft['parameters'] | {'properties': draft['parameters']['properties'] | self.filled}
+        return super().save(draft, extra)
+
+
+GATE = Gate()
+
+
+def already():
+    """이 밤에 이미 올린 정비 요청 {(설비, 정비): 승인 대기의 줄}."""
+    return {(e['arguments'].get('asset'), e['arguments'].get('task')): e for e in approval.entries() if e['tool'] == CREATE and (e.get('context') or {}).get('night') == nights.name()}
+
+
+def opened():
+    """종합 에이전트에게 등록 도구가 열려 있나 — 열려 있으면 그 서버들의 설정."""
+    A.choose_agent(AGENT)
+    servers = mcp_client.configured()
+    return {n: s for n, s in servers.items() if CREATE in (s.get('enabled_tools') or [CREATE]) and CREATE not in (s.get('disabled_tools') or [])}
+
+
+def reach(servers):
+    for name, spec in servers.items():
+        server = mcp_client.Server(name, spec)
+        try:
+            server.connect()
+        except mcp_client.McpError:
+            raise A.Stop(f'정비 요청 서버({spec.get("url") or name})가 켜져 있지 않습니다. 새 터미널을 열어 {START_SERVER} 를 실행해 켜 두고, 같은 명령을 다시 실행합니다.') from None
+        finally:
+            server.close()
+
+
+def request_message(report, todo):
+    from app.utils import review
+    answers = {a['incident']: a for a in meeting.read_json('answers.json', 'investigate')['answers']}
+    cards = [f'- 사건 {i["incident"]} · {" · ".join(dict.fromkeys(r["asset"] for r in i["rows"]))} · 첫 경보 {i["rows"][0]["time"][11:16]} · 경보 {", ".join(dict.fromkeys(r["message"].split(" — ")[0] for r in i["rows"]))}\n'
+             f'  원인: {review.plain(answers[i["incident"]]["answer"].get("원인", "적혀 있지 않음"))}\n  근거: {review.plain(answers[i["incident"]]["answer"].get("근거", "적혀 있지 않음"))}' for i in team.load_incidents()]
+    today = date.fromisoformat(nights.name()) + timedelta(days=1)
+    first = {w['key'] for w in report['오늘']}
+    lines = [f'- 설비 {w["설비"]} / 할 일 {w["정비"]} / 근거 사건 {w["사건"]} / ' + (f'오늘 할 정비 → 언제까지 {today.isoformat()}' if w['key'] in first else '미룬 정비 → 언제까지는 회의에서 정하므로 빈 글') for w in todo.values()]
+    return (f'회의에 낼 보고서를 확인까지 마쳤습니다. {nights.workdays()}. 정비팀 시스템에 두 가지를 남겨 주세요.\n\n'
+            f'1. 사건마다 사건 기록을 남깁니다. 밤은 {nights.name()}입니다. 사건 기록 도구가 없으면 건너뜁니다.\n' + '\n'.join(cards)
+            + '\n\n2. 아래 정비마다 정비 요청을 하나씩 올립니다. 설비와 할 일은 적힌 그대로 옮깁니다.\n' + '\n'.join(lines)
+            + '\n\n모두 올린 뒤 무엇을 남겼는지 두세 문장으로 알려 주세요.')
+
+
+def request(args):
+    report, plan = meeting.read_json('report.json', 'report'), meeting.read_json('order.json', 'order')
+    servers = opened()
+    if not servers:
+        raise A.Stop(f'정비 요청 등록이 아직 막혀 있습니다 — app/features/{AGENT}/agent.json의 enabled_tools에 {CREATE}가 없습니다.')
+    works, before = {(w['설비'], w['정비']): w for w in plan['오늘'] + plan['미룸']}, already()
+    todo = {k: w for k, w in works.items() if k not in before}
+    if before:
+        said = [e['status'] for e in before.values()]
+        A.say(f'이 밤에 이미 올린 정비 요청 {len(said)}건은 다시 올리지 않습니다(' + ' · '.join(f'{s} {said.count(s)}건' for s in dict.fromkeys(said)) + ').')
+    if not todo:
+        A.say('새로 올릴 정비 요청이 없습니다.')
+        return 0
+    reach(servers)
+    GATE.open(args, todo)
+    meeting.ASKING = False
+    A.FILES['result_fields'] = f'app/features/{AGENT}/올릴-때는-쓰지-않음.json'
+    j = team.job(0, request_message(report, todo), f'정비 요청 {len(todo)}건 올리기', 'request')
+    j['run_name'] = f'{nights.name()}--request'
+    code = A.run_jobs([j], args)
+    trace = json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8'))
+    called = [(r.get('arguments') or {}) for s in trace['steps'] for r in s.get('tool_runs', []) if r.get('tool') == CREATE and r.get('status') == 'ok']
+    waiting = {k: e for k, e in already().items() if k in todo}
+    left = [k for k in todo if k not in waiting and k not in {(c.get('asset'), c.get('task')) for c in called}]
+    if len(waiting) < len(todo) - len(left):
+        A.say(f'사람 승인 없이 바로 등록된 정비 요청이 {len(todo) - len(left) - len(waiting)}건 있습니다 — app/features/{AGENT}/agent.json의 needs_approval에 {CREATE}가 없습니다.')
+    if left:
+        A.say('올리지 못한 정비가 있습니다 — ' + ' / '.join(f'{a} {t}' for a, t in left) + '. python run.py request 를 다시 실행하면 남은 것만 올립니다.')
+    return 1 if left else code

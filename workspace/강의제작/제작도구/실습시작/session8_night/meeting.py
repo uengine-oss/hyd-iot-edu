@@ -113,7 +113,7 @@ def order(args=None):
 
 
 # ───────────── 되묻기 — 종합 에이전트의 도구 하나 ─────────────
-ASKED, LIMIT = [], 1
+ASKED, LIMIT, ASKING = [], 1, True                  # ASKING — 정비 요청을 올리는 동안(registering.py)에는 되묻는 도구를 주지 않는다
 
 
 def ask_investigator(incident: int, question: str) -> dict:
@@ -144,7 +144,7 @@ def ask_investigator(incident: int, question: str) -> dict:
 
 def tools():
     """lab_agent 확장 — 종합 에이전트에게만 되묻는 도구를 준다."""
-    return [(ask_investigator, A.describe(ask_investigator), '되묻기')] if A.AGENT == AGENT else []
+    return [(ask_investigator, A.describe(ask_investigator), '되묻기')] if A.AGENT == AGENT and ASKING else []
 
 
 def again(args):

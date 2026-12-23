@@ -25,6 +25,7 @@ run.py가 MCP 서버 잇기(app/utils/mcp_client.py)를 이 코드로 감싸 lab
             "tool": "<읽는 도구>", "arguments": {"<넣을 값 이름>": "{<초안의 칸 이름>}" 또는 정한 값, …}
                 이은 서버의 읽는 도구 하나를 그 값으로 불러 돌려준 것을 붙인다. 승인이 필요한 도구는 쓸 수 없다.
         승인 대기에 오르는 그때 한 번 만들어 함께 저장한다 — 사람이 본 것이 그때의 것으로 남는다.
+    (이 코드를 감싼 랩이 초안에 "title"을, 함께 보일 것에 "note"를 붙이면 화면은 도구 이름 대신 그 글을 보인다)
     "approval_roles": "<랩 폴더 기준 .py 파일>"
         (있으면) 초안마다 승인할 사람(역할)을 정하는 코드. 그 파일의 who_approves(tool, arguments)가 역할 이름(글)을 돌려준다 — 승인 대기에 오를 때 부른다.
         역할이 정해진 초안은 그 역할 자리(--as <역할>)에서만 결정할 수 있다. 없으면 모든 초안을 누구든 결정할 수 있다.
@@ -127,6 +128,12 @@ def finding_text(f):
 def as_role(role):
     """결정 명령의 「 --as <역할>」 — 띄어 쓴 역할(아침 담당)은 따옴표로 감싼다. 따옴표 없이 권하면 그대로 친 학생이 「unrecognized arguments」로 멈춘다."""
     return f' --as "{role}"' if any(c.isspace() for c in role) else f' --as {role}'
+
+
+def field_label(name, prop):
+    """칸을 사람이 읽는 이름 — 칸의 설명이 「할 일 — …」처럼 이름으로 시작하면 그 이름, 아니면 칸 이름 그대로."""
+    head = str((prop or {}).get('description', '')).split(' — ')[0]
+    return head if ' — ' in str((prop or {}).get('description', '')) and len(head) <= 14 else name
 
 
 def draft_text(arguments):
@@ -735,7 +742,7 @@ def show_pending():
     A.say(f'승인 대기 {len(waiting)}건 — 화면: {PAGE}')
     for e in waiting:
         A.say('')
-        A.say(f'■ {e["number"]}번 · {e["tool"]}({e["origin"].replace(" · 사람 승인 뒤에만", "")}) · {e["status"]}'
+        A.say(f'■ {e["number"]}번 · {e["title"] + " · " if e.get("title") else ""}{e["tool"]}({e["origin"].replace(" · 사람 승인 뒤에만", "")}) · {e["status"]}'
               + (f' · 승인할 사람: {e["approver"]}' if e.get('approver') else ''))
         A.say('  초안: ' + draft_text(e['arguments']))
         for v in e.get('view', []):
@@ -795,20 +802,22 @@ def view_html(v):
     if v['kind'] == 'file_lines':
         return head + ''.join(f'<p class="src"><span class="ref">{e_(x["ref"])}</span> {e_(x["line"])}</p>' if 'line' in x
                               else f'<p class="problem">{e_(x["ref"])} — {e_(x["problem"])}</p>' for x in value)
-    return head + f'<p class="meta">{e_(v["tool"])}({e_(", ".join(f"{k}={x}" for k, x in v["arguments"].items()))})가 돌려준 것</p>' + value_html(value)
+    return head + f'<p class="meta">{e_(v["note"])}</p>' + value_html(value) if v.get('note') else head + f'<p class="meta">{e_(v["tool"])}({e_(", ".join(f"{k}={x}" for k, x in v["arguments"].items()))})가 돌려준 것</p>' + value_html(value)
 
 
 def draft_html(e):
     props = e['parameters'].get('properties', {})
     need = e['parameters'].get('required', [])
     rows = ''
+    shown = {k: field_label(k, props.get(k)) for k in list(props) + list(e['arguments'])}
     for k in list(props) + [k for k in e['arguments'] if k not in props]:
         v = e['arguments'].get(k)
         empty = blank(v)
         if empty and k not in need and k not in e['arguments']:
             continue
-        rows += (f'<tr><td class="slot">{e_(k)}</td><td class="{"miss" if empty and k in need else ""}">{"(빈 칸)" if empty else e_(v)}</td>'
-                 f'<td class="note">{e_((props.get(k) or {}).get("description", ""))}</td></tr>')
+        text = (props.get(k) or {}).get('description', '')
+        rows += (f'<tr><td class="slot">{e_(shown[k])}' + (f'<br><span class="ref">{e_(k)}</span>' if shown[k] != k else '') + f'</td><td class="{"miss" if empty and k in need else ""}">{"(빈 칸)" if empty else e_(v)}</td>'
+                 f'<td class="note">{e_(text.split(" — ", 1)[1] if shown[k] != k else text)}</td></tr>')
     return f'<div class="grid"><table><thead><tr><th>칸</th><th>초안의 값</th><th>칸의 뜻</th></tr></thead><tbody>{rows}</tbody></table></div>'
 
 
@@ -837,7 +846,7 @@ def chain_html(chain):
 def entry_html(e):
     tone = {'대기': 'info', '실행 실패': 'bad', '승인': 'ok', '고쳐서 승인': 'ok', '반려': 'warn'}[e['status']]
     ctx = e.get('context') or {}
-    head = (f'<h3>{e["number"]}번 — {e_(e["tool"])} <span class="tag info">{e_(e["origin"])}</span> <span class="tag {tone}">{e_(e["status"])}</span>'
+    head = (f'<h3>{e["number"]}번 — {e_(e.get("title") or e["tool"])} <span class="tag info">{e_(e["origin"])}</span> <span class="tag {tone}">{e_(e["status"])}</span>'
             + (f' <span class="tag warn">승인할 사람: {e_(e["approver"])}</span>' if e.get('approver') else '') + '</h3>')
     meta = (f'<p class="meta">맡긴 일: {e_(short(ctx.get("task", ""), 160))}'
             + (f' · 실행 기록 output/trace/{e_(ctx["run"])}.json 걸음 {e_(ctx.get("step"))}' if ctx.get('run') else '')
@@ -870,7 +879,7 @@ CSS_MORE = '''
 .src{background:#f8f9fb;border:1px solid var(--line);border-radius:var(--radius-s);padding:8px 12px;margin:4px 0;font-size:15px}
 .src .ref{font:13.5px/1.5 var(--mono);color:var(--ink2);margin-right:8px;white-space:nowrap}
 .cmd{font:14px/1.7 var(--mono);color:var(--ink2);background:#f1f3f6;border-radius:var(--radius-s);padding:8px 12px;margin:14px 0 0}
-td.slot{font-weight:650;white-space:nowrap;width:1%} td.miss{background:var(--warn-soft);color:var(--warn);font-weight:650}
+td.slot{font-weight:650;white-space:nowrap;width:1%} td.slot .ref{font:13px/1.4 var(--mono);color:var(--muted)} td.miss{background:var(--warn-soft);color:var(--warn);font-weight:650}
 ul.vals{margin:0;padding-left:20px;font-size:15px;line-height:1.6} td.when{white-space:nowrap}
 .grid{overflow:auto} table.md{font-size:14.5px}
 '''

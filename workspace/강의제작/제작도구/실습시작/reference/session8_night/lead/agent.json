@@ -1,1 +1,14 @@
-{"max_turns": 8, "asks_per_incident": 1}
+{
+ "max_turns": 8,
+ "asks_per_incident": 1,
+ "mcp_servers": {
+  "maintenance-requests": {"url": "http://127.0.0.1:8765/mcp", "enabled_tools": ["list_requests", "create_request", "write_incident_record"]}
+ },
+ "needs_approval": ["create_request"],
+ "approval_view": [
+  {"name": "센서가 잰 값", "tool": "night_values", "arguments": {"source": "{source}"}},
+  {"name": "점검 기록", "tool": "inspection_lines", "arguments": {"asset": "{asset}"}},
+  {"name": "이미 등록된 요청", "tool": "list_requests", "arguments": {"asset": "{asset}"}},
+  {"name": "생산 일정", "tool": "production_orders", "arguments": {"asset": "{asset}"}}
+ ]
+}

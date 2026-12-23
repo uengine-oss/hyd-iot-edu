@@ -4,6 +4,7 @@
     python run.py each              경보를 한 건씩 차례로 앞 회차까지의 에이전트에게 맡긴다(추천안이 경보마다 한 장)
     python run.py alone             사건 모두를 조사 에이전트 하나에게 한꺼번에 맡긴다 → output/nights/<밤>/alone.json
     python run.py investigate       사건마다 조사 에이전트를 하나씩 켜 동시에 맡긴다 → output/nights/<밤>/answers.json
+    python run.py investigate --changed   경보가 그대로인 사건은 앞에서 조사한 답을 쓰고, 달라진 사건만 맡긴다(morning이 쓴다)
     python run.py investigate 2     사건 2만 맡긴다(다시 맡길 때도 같다 — 그 사건의 답만 바뀐다)
 
 읽는 것
@@ -136,6 +137,24 @@ def save(name, value):
     A.say(f'모은 답: {p.relative_to(A.ROOT).as_posix()}')
 
 
+def sign(incident):
+    """사건을 알아보는 표 — 경보 번호는 새 경보가 끼면 밀리므로 설비 · 시각 · 이름으로 견준다."""
+    return [f'{r["asset"]} {r["time"]} {r["pattern"]}' for r in incident['rows']]
+
+
+def carried(incidents, answers):
+    """경보가 그대로인 사건의 앞 답을 새 사건 번호로 옮긴다 — 되물을 때 이을 실행 기록도 함께 옮긴다."""
+    old = {tuple(a.get('경보') or ()): a for a in answers if a['status'] == '답함' and a.get('trace') and (A.ROOT / a['trace']).is_file()}
+    pairs = [(i, old[tuple(sign(i))]) for i in incidents if tuple(sign(i)) in old]
+    texts = [(A.ROOT / a['trace']).read_text(encoding='utf-8') for _, a in pairs]          # 번호가 서로 밀릴 수 있어 다 읽은 뒤에 쓴다
+    out = []
+    for (i, a), text in zip(pairs, texts):
+        trace = f'output/trace/{nights.name()}--incident-{i["incident"]}.json'
+        (A.ROOT / trace).write_text(text, encoding='utf-8', newline='\n')
+        out.append(a | {'incident': i['incident'], 'trace': trace})
+    return out
+
+
 def investigate(args):
     """사건마다 조사 에이전트를 하나씩 켜 동시에 맡기고, 나온 답을 모은다."""
     incidents = load_incidents()
@@ -145,17 +164,23 @@ def investigate(args):
     lost = sorted(set(picked) - {i['incident'] for i in incidents})
     if lost:
         raise A.Stop(f'사건 목록에 없는 번호입니다: {lost}')
-    A.say(f'사건 {len(picked)}개를 조사 에이전트 {len(picked)}개에게 동시에 맡깁니다.')
+    p, kept = nights.out('answers.json'), []
+    if getattr(args, 'changed', False) and p.is_file():
+        kept = carried(incidents, json.loads(p.read_text(encoding='utf-8'))['answers'])
+        picked = [n for n in picked if n not in {a['incident'] for a in kept}]
+        A.say(f'경보가 그대로인 사건 {len(kept)}개는 앞에서 조사한 답을 그대로 씁니다.')
+    A.say(f'사건 {len(picked)}개를 조사 에이전트 {len(picked)}개에게 동시에 맡깁니다.' if picked else '새로 조사할 사건이 없습니다.')
     begin = time.perf_counter()
     with ThreadPoolExecutor(max_workers=8) as pool:
         got = list(pool.map(start_one, picked))
-    p = nights.out('answers.json')
-    before = json.loads(p.read_text(encoding='utf-8'))['answers'] if p.is_file() and args.targets else []
+    signs = {i['incident']: sign(i) for i in incidents}
+    got = [a | {'경보': signs[a['incident']]} for a in got]
+    before = kept or (json.loads(p.read_text(encoding='utf-8'))['answers'] if p.is_file() and args.targets else [])
     answers = sorted([a for a in before if a['incident'] not in picked] + got, key=lambda a: a['incident'])
     A.say(f'모두 {round(time.perf_counter() - begin, 1)}초(하나씩 차례로 했으면 {round(sum(a["seconds"] for a in got), 1)}초)')
     save('answers.json', {'night': nights.name(), 'how': '사건마다 하나씩', 'wall_seconds': round(time.perf_counter() - begin, 1), 'answers': answers})
     show()
-    return 0 if all(a['status'] == '답함' for a in got) else 1
+    return 0 if all(a['status'] == '답함' for a in answers if a['incident'] in {*picked, *(k['incident'] for k in kept)}) else 1
 
 
 def show():
