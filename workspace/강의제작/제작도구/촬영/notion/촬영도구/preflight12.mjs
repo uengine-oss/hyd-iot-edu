@@ -63,7 +63,7 @@ export async function preflight({audio=false}={}){
  if(v.guide&&!(await fs.stat(abs(v.guide)).then(()=>true).catch(()=>false)))errs.push('config.json v12.guide 파일 없음: '+abs(v.guide));
  if(audio){const AUDIO=abs(CFG.audio_play),bad=[];
   for(const c of cues){const j=await fs.readFile(AUDIO+'/'+c.id+'.json','utf8').then(JSON.parse).catch(()=>null);if(!j)bad.push(c.id+'(없음)');else if(j.text!==c.text)bad.push(c.id+'(글 다름)');}
-  if(bad.length)errs.push(`음성 캐시가 큐 파일과 다른 큐 ${bad.length}개: ${bad.slice(0,12).join(' ')}${bad.length>12?' …':''} — PYTHONUTF8=1 python voice.py source-cues-v12.json(유료, 견적 · 승인 뒤) → PYTHONUTF8=1 python 음성쉼.py`);}
+  if(bad.length)errs.push(`음성 캐시가 큐 파일과 다른 큐 ${bad.length}개: ${bad.slice(0,12).join(' ')}${bad.length>12?' …':''} — PYTHONUTF8=1 python voice.py source-cues-v12.json(유료) → PYTHONUTF8=1 python 음성쉼.py`);}
  if(errs.length)throw Error('preflight12 — '+errs.length+'건\n'+errs.join('\n'));
  return {cues,segments,text:new Map(cues.map(c=>[c.id,c.text]))};
 }

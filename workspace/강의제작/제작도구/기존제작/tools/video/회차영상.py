@@ -1,5 +1,5 @@
 """이론 영상 한 회차(대본 파일 하나가 영상 하나)를 한 명령으로 만든다 — 있는 도구를 정해진 차례로 부르기만 한다(같은 일을 다시 짜지 않는다).
-언제: 덱 · 대본이 검사와 검토를 마친 뒤(영상.md 길 5 ~ 10 · 19). 음성 사기만 유료라 단계를 따로 둔다(공통 C-5 — 견적을 알리고 승인받은 뒤).
+언제: 덱 · 대본이 검사와 검토를 마친 뒤(영상.md 길 5 ~ 10 · 19). 음성 사기만 유료라 단계를 따로 둔다(언제 사는지는 일하는방식 6).
 명령: <py> workspace/강의제작/제작도구/기존제작/tools/video/회차영상.py <덱키> 준비 --voice <ID> --출력 <절대 폴더> [--편 01,02]
       <py> …/회차영상.py <덱키> 사기 --voice <ID> --출력 <폴더> --상한 <음성 기록의 누계 크레딧> [--편 …]   # 유료
       <py> …/회차영상.py <덱키> 굽기 --voice <ID> --출력 <폴더> [--편 …] [--동시 3] [--일꾼 4]
@@ -84,11 +84,11 @@ def prepare(a, deck, scripts, cfg, out):
             n = re.search(must_zero, text)
             if not n or int(n[1]): bad.append(f"{name}({n[1] if n else '?'}곳)")
     if bad: stop("준비에서 걸린 것 — " + " · ".join(bad) + f" (로그 {out / '로그'})")
-    print("준비 통과: 견적을 알리고 승인받은 뒤 「사기」, 그다음 「굽기」", flush=True)
+    print("준비 통과: 이어서 「사기」(묻지 않고 산 뒤 쓴 값을 알린다 — 일하는방식 6), 그다음 「굽기」", flush=True)
 
 
 def buy(a, scripts, out):
-    if not a.cap: stop("사기에는 --상한(음성 기록 누계 크레딧)을 준다 — 견적을 알리고 승인받은 값(공통 C-5)")
+    if not a.cap: stop("사기에는 --상한(음성 기록 누계 크레딧)을 준다 — 지금 누계에 준비가 낸 견적을 더한 값")
     cmd = [PY, HERE / "음성키.py", "실행", PY, HERE / "음성사기.py"] if os.environ.get("ELEVENLABS_KEY_FILE") else [PY, HERE / "음성사기.py"]
     t0 = time.time()
     r = subprocess.run([str(c) for c in cmd + [out / "음성기록.json", *scripts, "--voice", a.voice, "--동시", "3", "--상한", str(a.cap)]],
@@ -182,7 +182,7 @@ def fix(a, nn, scripts, cfg, out):
     step("강조 다시 붙이기", [PY, HERE / "강조좌표.py", "--다시붙이기", s, cfg / f"강조_{name}.json"])
     step("강조 대조", [PY, HERE / "강조좌표.py", "--검사", s, cfg / f"강조_{name}.json"])
     if new:
-        if not a.cap: stop("새로 살 구획이 있다 — 위 견적을 알리고 승인받은 뒤 --상한(음성 기록 누계 크레딧)을 주어 다시 돌린다(공통 C-5)")
+        if not a.cap: stop("새로 살 구획이 있다 — 지금 누계에 위 견적을 더한 값을 --상한(음성 기록 누계 크레딧)으로 주어 다시 돌린다")
         ledger = out / "음성기록.json"
         cmd = ([PY, HERE / "음성키.py", "실행", PY] if os.environ.get("ELEVENLABS_KEY_FILE") else [PY]) + [HERE / "음성사기.py", ledger, s, "--voice", voice,
                "--장", ",".join(str(f) for f, _, _, _ in new), "--동시", "3", "--상한", a.cap]

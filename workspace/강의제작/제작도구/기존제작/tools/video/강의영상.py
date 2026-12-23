@@ -277,7 +277,7 @@ def prepare(S, name, study_waits=None):
         if not (mp3.exists() and js.exists()): missing.append(f"SLIDE {f if f == l else f'{f}~{l}'}({len(t)}자, 캐시 {h})"); continue
         rows.append({"first": f, "last": l, "text": t, "mp3": mp3, "al": json.loads(js.read_text()), "d": dur(mp3)})
     if missing:
-        sys.exit(f"{name}: 음성_저장에 없는 구획 {len(missing)}개 — 견적(음성견적.py)과 승인 뒤 음성사기.py로 사고 다시 굽는다: " + " · ".join(missing))
+        sys.exit(f"{name}: 음성_저장에 없는 구획 {len(missing)}개 — 음성견적.py로 재고 음성사기.py로 산 뒤 다시 굽는다: " + " · ".join(missing))
     if a.audio_ledger:
         ledger = json.loads(Path(a.audio_ledger).read_text(encoding="utf-8"))
         if spent or ledger["voice"] != a.voice:

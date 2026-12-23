@@ -46,7 +46,7 @@
   (lab_agent 머리 「키가 없을 때」). 기능 파일 · 답 기록 · 돌릴 실행은 --from <랩 폴더>(녹화나 시험 한 바퀴를 끝낸 학생 폴더 — 「키 없이 도는 완성본도 녹화 답으로」)의
   app/features/ · output/model_responses/ · output/trace/에서 받고(한 폴더를 두 과정이 같이 쓴다), --from이 없으면 강사 참조와 COMPLETED_RUNS를 쓴다. 실행마다 먼저 키 없이 돌려 보고,
   답 기록에 없는 실행만 --key-file(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않고 reference/fill_lab_env.sh가 .env에 채운다, 끝에 지운다)로 수업 모델을 불러
-  채운다(유료 — 견적 승인 뒤). --key-file 없이 채울 실행이 남으면 그 실행을 대며 멈춘다. 실행 기록이 쓴 답 기록만 남기고, 새 폴더에 ZIP을 풀어 키 없이 같은 실행을
+  채운다(유료 — 쓴 값을 알린다). --key-file 없이 채울 실행이 남으면 그 실행을 대며 멈춘다. 실행 기록이 쓴 답 기록만 남기고, 새 폴더에 ZIP을 풀어 키 없이 같은 실행을
   다시 돌려 걸음마다 요청 열쇠 · 받은 답 · 도구 상태와 결과 · 마지막 답 · 멈춘 까닭이 같고 답 기록 수가 그대로인지 본다(fresh_check). 띄운 랩 DB 컨테이너는
   docker rm -f -v로 지운다. 실행마다의 출력과 견준 결과는 <완성본 ZIP 이름>-execution.json에 남는다.
 """
@@ -682,7 +682,7 @@ def completed(starter, destination, key, course, source=None, key_file=None):
                 stopped = json.loads(trace.read_text(encoding='utf-8'))['stopped']['reason'] if trace.is_file() else None
                 if code == 2 or stopped == 'no_record':
                     if not key_file:
-                        raise RuntimeError(f'완성본 {course} {name}: 답 기록에 없어 수업 모델을 불러야 합니다 — 견적 승인 뒤 --key-file로 다시 짓습니다.\n{text[-1500:]}')
+                        raise RuntimeError(f'완성본 {course} {name}: 답 기록에 없어 수업 모델을 불러야 합니다(유료) — --key-file로 다시 짓습니다.\n{text[-1500:]}')
                     shutil.copyfile(folder / '.env.example', folder / '.env')
                     subprocess.run([git_bash(), str(HERE / 'reference/fill_lab_env.sh'), str(folder)], check=True, env=dict(os.environ, KEY_FILE=str(key_file)),
                                    capture_output=True)

@@ -661,7 +661,7 @@ def completed(starter, destination, key, course, source=None, key_file=None):
                 stopped = {json.loads(p.read_text(encoding='utf-8'))['stopped']['reason'] for p in files_of if p.is_file()}
                 if code == 2 or 'no_record' in stopped:
                     if not key_file:
-                        raise RuntimeError(f'완성본 {course} {name}: 답 기록에 없어 수업 모델을 불러야 합니다 — 견적 승인 뒤 --key-file로 다시 짓습니다.\n{text[-1500:]}')
+                        raise RuntimeError(f'완성본 {course} {name}: 답 기록에 없어 수업 모델을 불러야 합니다(유료) — --key-file로 다시 짓습니다.\n{text[-1500:]}')
                     shutil.copyfile(folder / '.env.example', folder / '.env')
                     subprocess.run([git_bash(), str(HERE / 'reference/fill_lab_env.sh'), str(folder)], check=True,
                                    env=dict(os.environ, KEY_FILE=str(key_file)), capture_output=True)

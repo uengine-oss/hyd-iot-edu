@@ -4,7 +4,7 @@ Codex 답 · 터미널 출력 · 결과 화면으로 대본을 쓴다. --practic
 extra/가 받은 그대로인지를 남긴다(공통 단계에 새어 드는지 — 코딩랩 물음 5). 그래프 랩 판은 session2_graph_guide_requests_trial.py.
 
 강사처럼: 부탁을 보내고(rehearsal_turn.sh — 학생 역 Codex 계정 · 녹화와 같은 모델), 그 사이에 자기 터미널에서 python run.py …를 돌린다(학생 조건).
-05단계(키 넣기)는 가이드대로 .env.example을 .env로 복사하고 fill_lab_env.sh로 키 한 줄만 채운다 — 그 뒤의 draft가 수업 모델을 실제로 부른다(유료, 승인 뒤).
+05단계(키 넣기)는 가이드대로 .env.example을 .env로 복사하고 fill_lab_env.sh로 키 한 줄만 채운다 — 그 뒤의 draft가 수업 모델을 실제로 부른다(유료).
 판정은 하지 않는다. 턴마다 Codex의 답과 그 턴에 바뀐 랩 파일(부탁 글에 파일 자리를 적지 않으므로 Codex가 규칙 파일의 폴더 짜임대로 제자리에 썼는지 본다),
 명령마다 출력과 결과 화면 사본을 남기고, 끝에 기대 답이 원자료에서 따로 센 참값과 뜻이 같은지와 draft마다 첫 줄(질문마다 답할 길이 있나)을 적는다.
 사람이 그 기록을 읽고 정한다. 기록 꼴(record.json · turnNN.prompt.txt · turnNN.answer.txt)은 촬영/vscode/흐름html.py가 읽는 꼴이다.
