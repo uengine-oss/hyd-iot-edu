@@ -22,9 +22,10 @@ OFF = St(GREY, WHITE, LIGHT, WHITE)
 
 
 def el(tag, **kw):
+    kw = {k.replace("_", "-"): v for k, v in kw.items()}      # 이름을 먼저 맞춘다 — 뒤에 맞추면 stroke_linecap을 준 선에 같은 속성이 두 번 적혀 XML로 읽지 못한다
     kw.setdefault("stroke-linecap", "round")
     kw.setdefault("stroke-linejoin", "round")
-    a = " ".join(f'{k.replace("_", "-")}="{v}"' for k, v in kw.items() if v is not None)
+    a = " ".join(f'{k}="{v}"' for k, v in kw.items() if v is not None)
     return f"<{tag} {a}/>"
 
 

@@ -16,7 +16,7 @@
   옮기지 못한 표시는 목록으로 내고 종료 1 — 사람이 그 표시만 고른다. 좌표 · 모양 · 낱말은 건드리지 않는다.
 - 문장 나누기는 강의영상.py cuts 그대로라 자막 문장과 같다. --위: 제목 띠로 보고 뺄 PDF 위 여백(점). 못 찾은 것은 전부 좌표와 함께 찍고 결과를 쓰지 않는다.
 """
-import argparse, json, re, sys, warnings
+import argparse, functools, json, re, sys, warnings
 from pathlib import Path
 
 warnings.filterwarnings("ignore")
@@ -97,6 +97,16 @@ CARD_PAD = 3   # 칸 테두리 바깥 여유(px) — 테두리 선 위가 아니
 NO_FILL = {"", "none", "#fff", "#ffffff", "white", "transparent"}
 
 
+def _칸(el):
+    """그림 조각 하나가 사각형이면 (x, y, 폭, 높이). 4회차부터의 덱은 둥근 칸을 rect가 아니라 path(직선 넷 · 모서리 호 넷 — 새꼴.py)로 그린다."""
+    if el.tag.endswith("rect"):
+        return tuple(float(el.get(a, "0")) for a in ("x", "y", "width", "height"))
+    d = el.get("d", "") if el.tag.endswith("path") else ""
+    if re.sub(r"[^A-Za-z]", "", d) != "MLALALALAZ": return None
+    xs, ys = zip(*([float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", part)][-2:] for part in re.findall(r"[MLA][^MLAZ]*", d)))
+    return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+
+
 def svg_cards(svg, place):
     """덱 그림 SVG의 사각형(카드 · 칸)을 (영상 좌표 상자, 테두리 있음) 목록으로 낸다. place = 그 그림이 장에 놓인 자리(영상 좌표 x0, y0, x1, y1).
     테두리 있는 사각형과 테두리 없이 색만 칠한 사각형을 낸다. 돌린 사각형(아이콘 조각)과 작은 사각형은 뺀다. 같은 무리의 칸은 생성기가 같은 크기로 그리므로, 여기에 붙인 네모도 같은 크기가 된다."""
@@ -113,10 +123,10 @@ def svg_cards(svg, place):
         if m: tx, ty = tx + s * float(m[1]), ty + s * float(m[2] or 0)
         m = re.search(r"scale\(\s*([-\d.]+)", t)
         if m: s *= float(m[1])
-        if el.tag.endswith("rect"):
+        if 칸 := _칸(el):
             stroked = el.get("stroke", "none") != "none" and float(el.get("stroke-width", "1") or 0) > 0
             filled = el.get("fill", "").strip().lower() not in NO_FILL
-            x, y, w, h = (float(el.get(a, "0")) for a in ("x", "y", "width", "height"))
+            x, y, w, h = 칸
             if (stroked or filled) and w * s >= 40 and h * s >= 24:
                 x0, y0 = place[0] + (tx + s * (x - vb[0])) * sx, place[1] + (ty + s * (y - vb[1])) * sy
                 out.append(((x0, y0, x0 + w * s * sx, y0 + h * s * sy), stroked))
@@ -159,12 +169,19 @@ def snap_card(cards, box, slack=4):
     return [round(c[0]) - CARD_PAD, round(c[1]) - CARD_PAD, round(c[2]) + CARD_PAD, round(c[3]) + CARD_PAD]
 
 
-def figure(page, x, y, rx, ry, k, where):
+@functools.lru_cache(maxsize=None)
+def _큰그림(doc, n):
+    """n째 장의 큰 그림 자리(없으면 None) — 표시마다 다시 찾으면 한 편에 몇 분이 걸린다."""
     rect = None
-    for im in page.get_images(full=True):
-        rs = page.get_image_rects(im[0])
+    for im in doc[n].get_images(full=True):
+        rs = doc[n].get_image_rects(im[0])
         if rs and rs[0].width > 400:
             rect = rs[0]
+    return rect
+
+
+def figure(page, x, y, rx, ry, k, where):
+    rect = _큰그림(page.parent, page.number)
     if rect is None:
         raise ValueError(f"{where}: 장에 폭 400점 넘는 그림이 없다")
     s = rect.width / 1200
