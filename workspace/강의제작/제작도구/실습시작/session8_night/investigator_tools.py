@@ -114,6 +114,8 @@ def judge_actions(asset: str, alarm_time: str) -> dict:
     from data.judge import decide
     try:
         now = nights.iso(alarm_time)
+        if not any(a['asset'] == asset and a['pattern'] == 'COOLER_DEGRADATION' and a['time'] <= now for a in nights.alarms()):
+            return {'error': f'{asset}에는 그때까지 울린 쿨러 경보가 없어 판단하지 않습니다. 이 기능은 쿨러 경보의 조치만 판단합니다. 다른 경보의 조치는 그래프의 조치 방법에서 고르세요.'}
         ambient = [r for r in nights.values(asset, 'TS4', end=now) if r[2] == 'good']
     except nights.NightError as e:
         return {'error': str(e)}

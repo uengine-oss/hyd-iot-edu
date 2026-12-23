@@ -20,7 +20,7 @@ import time
 from datetime import datetime
 
 from app.utils import lab_agent as A
-from app.utils import nights, team
+from app.utils import detect, nights, team
 
 AGENT, CODE, RULES, CREW = 'lead', 'app/features/order.py', 'app/features/order_rules.csv', 'data/business/crew.csv'
 SETTINGS_KEYS = ('asks_per_incident',)             # lab_agent 확장 — agent.json에서 더 읽을 이름
@@ -152,8 +152,10 @@ def again(args):
     p = nights.out(f'ask-{int(args.targets[0])}.json')
     asked = json.loads(p.read_text(encoding='utf-8'))
     first = json.loads((A.ROOT / 'output/trace' / f'{nights.name()}--incident-{asked["incident"]}.json').read_text(encoding='utf-8'))
+    span = detect.night_span(nights.folder())
     messages = [m for s in first['steps'] for m in s['sent']['new_messages']] + [{'role': 'assistant', 'content': first['final_answer']}]
-    message = (f'회의에 낼 보고서를 쓰던 종합 에이전트가 물었습니다. 앞에서 조사한 기록은 위에 그대로 있습니다. 모자란 것만 더 찾아보고, 본 값과 때를 넣어 두세 문장으로 답해 주세요. JSON으로 쓰지 않습니다.\n\n{asked["question"]}')
+    message = (f'회의에 낼 보고서를 쓰던 종합 에이전트가 물었습니다. 앞에서 조사한 기록은 위에 그대로 있습니다. 모자란 것만 더 찾아보고, 본 값과 때를 넣어 두세 문장으로 답해 주세요. JSON으로 쓰지 않습니다. '
+               f'{nights.workdays()}. 이 밤의 값 기록은 {span[0].isoformat()}부터 {span[1].isoformat()}까지 있습니다.\n\n{asked["question"]}')
     j = team.job(asked['incident'], message, f'사건 {asked["incident"]}에게 다시 물음', 'report')
     j['run_name'] = f'{nights.name()}--ask-{int(args.targets[0])}'
     setup, _, conf, _ = A.begin(args)
@@ -171,23 +173,46 @@ def again(args):
 
 
 def lead_message(answers, plan):
-    cards = [f'사건 {a["incident"]} ({a["status"]})\n' + ('\n'.join(f'- {k}: {json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v}' for k, v in a['answer'].items()) or f'- {a.get("why", "")}') for a in answers]
+    rows = {i['incident']: i['rows'] for i in team.load_incidents()}
+    head = lambda n: ' · '.join(dict.fromkeys(f'{r["asset"]}({r["line"]})' for r in rows[n])) + '\n- 울린 경보: ' + ', '.join(f'{r["time"][11:16]} {r["asset"]} {r["message"].split(" — ")[0]}' for r in rows[n])
+    cards = [f'사건 {a["incident"]} ({a["status"]}) — {head(a["incident"])}\n' + ('\n'.join(f'- {k}: {json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v}' for k, v in a['answer'].items()) or f'- {a.get("why", "")}') for a in answers]
     line = lambda w: f'- {w["key"]} · 사건 {w["사건"]} · {w["설비"]} · {w["정비"]} · {w["정비 시간"]:g}시간 — {w["까닭"]}'
-    return ('밤사이 사건마다 조사한 답과, 정비 순서를 계산한 결과입니다. 다 읽고 회의에 낼 보고서의 글을 써 주세요. 시간과 순서는 코드가 옮기니 다시 계산하거나 바꾸지 않습니다.\n\n'
+    return ('밤사이 사건마다 조사한 답과, 정비 순서를 계산한 결과입니다. 다 읽고 회의에 낼 보고서의 글을 써 주세요. 시간과 순서는 코드가 옮기니 다시 계산하거나 바꾸지 않습니다. '
+            + f'{nights.workdays()}.\n\n'
             + '\n\n'.join(cards) + f'\n\n오늘 할 정비({plan["오늘 쓴 시간"]:g}시간 / 쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간)\n' + '\n'.join(map(line, plan['오늘']))
             + '\n\n다음 근무일로 미룬 정비\n' + ('\n'.join(map(line, plan['미룸'])) or '- 없음')
             + '\n\n이미 오늘 잡혀 있는 정비\n' + ('\n'.join(f'- {w["설비"]} {w["정비"]}' for w in plan['이미 잡힘']) or '- 없음'))
 
 
-def write(args, extra='', suffix='', keep=None):
-    """종합 에이전트에게 보고서의 글을 받는다 → report.json의 내용. extra = 앞 보고서와 짚인 곳(고쳐 쓸 때), keep = 앞에서 되물은 것."""
+def ask_lead(extra, suffix, title, keep, args):
+    """종합 에이전트에게 보고서를 쓸 때의 글에 덧붙여 한 가지를 더 시키고, 답의 JSON 객체를 받는다(짚인 줄을 고칠 때 review.py가 부른다). keep = 앞에서 되물은 것."""
     global LIMIT
-    answers, plan = read_json('answers.json', 'investigate')['answers'], read_json('order.json', 'order')
-    ASKED[:] = keep or []
+    ASKED[:] = keep
     A.choose_agent(AGENT)
     LIMIT = int(A.read_settings().get('asks_per_incident', 1))
-    j = team.job(0, lead_message(answers, plan) + extra, '회의에 낼 보고서' + (' 고쳐 쓰기' if extra else ''), 'report')
+    A.FILES['result_fields'] = f'app/features/{AGENT}/고칠-때는-쓰지-않음.json'      # 답의 꼴은 덧붙인 글이 정한다
+    j = team.job(0, lead_message(read_json('answers.json', 'investigate')['answers'], read_json('order.json', 'order')) + extra, title, 'review')
     j['run_name'] = f'{nights.name()}--report{suffix}'
+    if A.run_jobs([j], args):
+        raise A.Stop('종합 에이전트가 끝까지 가지 못해 보고서를 고치지 않았습니다.')
+    try:
+        got = json.loads(A.unfence(json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('final_answer') or ''))
+    except json.JSONDecodeError:
+        got = None
+    if not isinstance(got, dict):
+        raise A.Stop('종합 에이전트가 고친 줄을 읽지 못해 보고서를 고치지 않았습니다 — output/result.html에서 답을 봅니다.')
+    return got
+
+
+def write(args):
+    """종합 에이전트에게 보고서의 글을 받는다 → report.json의 내용."""
+    global LIMIT
+    answers, plan = read_json('answers.json', 'investigate')['answers'], read_json('order.json', 'order')
+    ASKED.clear()
+    A.choose_agent(AGENT)
+    LIMIT = int(A.read_settings().get('asks_per_incident', 1))
+    j = team.job(0, lead_message(answers, plan), '회의에 낼 보고서', 'report')
+    j['run_name'] = f'{nights.name()}--report'
     if A.run_jobs([j], args):
         raise A.Stop('종합 에이전트가 끝까지 가지 못해 보고서를 쓰지 않았습니다.')
     result = (json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('result') or {}).get('values')

@@ -38,7 +38,7 @@ def run(query, params=None, read_only=False):
         return {'columns': [], 'rows': sorted([N[r['b']]['id'], N[r['b']]['name'], N[r['b']]['actionType']] for r in G['rels'] if r['type'] == 'MITIGATED_BY' and f'SOP-{water}-' in r['b'])}
     return {'columns': ['x'], 'rows': [['가짜']]}
 '''
-bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': '', 'fix': ''}
+bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': '', 'fix': '', 'silent': False}
 lock = threading.Lock()
 
 
@@ -59,7 +59,7 @@ class Relay(BaseHTTPRequestHandler):
         numbers = [int(n) for n in re.findall(r'사건 (\d+)을 조사해', user)]
         last = body['messages'][-1]
         kind = ('다시' if '종합 에이전트가 물었습니다' in str([m['content'] for m in body['messages'] if m['role'] == 'user'][-1]) else '한건' if user.startswith('경보 한 건') else '묶음' if user.startswith('같은 사건일') else
-                '종합' if user.startswith('밤사이 사건마다') else '검토' if user.startswith('회의에 낼 보고서입니다') else '조사')
+                '종합' if user.startswith('밤사이 사건마다') else '검토' if user.startswith('회의에 낼 보고서의 한 줄입니다') else '조사')
         with lock:
             state['busy'] += 1
             state['most'] = max(state['most'], state['busy'])
@@ -92,25 +92,27 @@ class Relay(BaseHTTPRequestHandler):
             return say('3호기 냉각 효율은 04:10에 79 %였고 05:55에는 74 %까지 내려왔습니다. 월요일까지 두면 안 됩니다.')
         if kind == '한건':
             asset, when, pattern = (re.search(rf'- {k}: (\S+)', user)[1] for k in ('asset', 'time', 'pattern'))
-            if turn == 0 and pattern == 'COOLER_DEGRADATION':
+            if turn == 0 and pattern in ('COOLER_DEGRADATION', 'FAN_VIBRATION'):
                 return ask(call(1, 'judge_actions', {'asset': asset, 'alarm_time': when}))
             return say({'원인': f'{asset} {pattern}', '근거': '값', '추천 조치': '팬 최대 운전', '정비': '없음'})
         if kind == '묶음':
             groups = [int(n) for n in re.findall(r'(?m)^묶음 (\d+):', user)]
             if turn == 0:
                 return ask(call(1, 'read_values', {'asset': re.search(r'HYD-\d\d', user)[0], 'tag': 'TS4', 'start': '2026-12-04T00:40:00+09:00', 'end': '2026-12-04T01:50:00+09:00'}))
-            return say({'함께 묶을 것': [groups] if 'HYD-09' in user else [], '까닭': '캐비닛 온도가 함께 뛰었다' if 'HYD-09' in user else '달라진 값이 서로 다르다'})
+            return say({'함께 묶을 것': [groups] if 'HYD-09' in user else '없음', '까닭': '캐비닛 온도가 함께 뛰었다' if 'HYD-09' in user else '달라진 값이 서로 다르다'})
         if kind == '검토':
             if turn == 0:
                 return ask(call(1, 'read_values', {'asset': 'HYD-03', 'tag': 'CE', 'start': '2026-12-04T04:00:00+09:00', 'end': '2026-12-04T06:00:00+09:00'}))
-            wrong = re.search(r'미룸 5-1: .*미뤄도 된다', user)
-            return say({'본 것': '미룬 줄을 3호기 값과 비교했다', '짚은 것': [{'줄': '미룸 5-1', '무엇이': '냉각 효율이 떨어지는 중이다', '본 자료': 'HYD-03 CE'}] if wrong else '없음'})
+            if '「이어지는 것 1」 줄' in user and state['silent']:
+                return say({'짚은 것': '판정 칸을 빠뜨렸다'})
+            wrong = re.search(r'「미룸 5-1」 줄\n.*미뤄도 된다', user)
+            return say({'판정': '다르다' if wrong else '맞다', '짚은 것': '냉각 효율이 떨어지는 중이다' if wrong else '없음', '본 자료': 'HYD-03 CE 74.44 %'})
         keys = re.findall(r'(?m)^- (\d+-\d+) ·', user.split('다음 근무일로 미룬 정비')[1])
         final = lambda bad: say({'정할 것': ['3호기를 오늘 볼지'], '미룬 정비': {k: {'판단': '미뤄도 된다' if bad or k != '5-1' else '미루면 안 된다', '까닭': f'{k}의 까닭'} for k in keys},
                                  '이어지는 것': [{'사건': [3, 5], '알게 된 것': '16호기도 팬 진동부터 시작했다'}], '확인하지 못한 것': ['18호기 펌프 케이스 온도']})
         if '확인하다 짚인 곳' in user:
             state['fix'] = user
-            return final(False)
+            return say({'미룸 5-1': {'판단': '미루면 안 된다', '까닭': '냉각 효율이 74.44 %까지 떨어졌다'}, '오늘 3-1': '코드가 옮긴 줄을 바꾸려 한다', '이어지는 것 1': '짚지 않은 줄을 바꾸려 한다', '정할 것 1': '3호기를 오늘 넣고 무엇을 뺄지'})
         if turn == 0:
             state['lead'] = user
             return ask(call(1, 'ask_investigator', {'incident': 5, 'question': '3호기를 월요일까지 두어도 되나?'}))
@@ -219,7 +221,9 @@ def main():
     check({w['key']: w['판단'] for w in made['미룸']} == {w['key']: '미뤄도 된다' for w in plan['미룸']}, 'report — 미룬 정비마다 정해진 말로 판단을 받는다')
     code, said = run('review')
     made, log = (json.loads((night / n).read_text(encoding='utf-8')) for n in ('report.json', 'review.json'))
-    check(code == 0 and len(log) == 2 and log[0]['검토자'][0]['줄'] == '미룸 5-1' and log[1]['검토자'] == [] and log[0]['검사 코드'] == [], 'review — 검토자가 짚고, 고쳐 쓴 뒤 두 바퀴째는 이상 없음')
+    check(code == 0 and len(log) == 2 and [x['줄'] for x in log[0]['검토자']] == ['미룸 5-1'] and log[1]['검토자'] == [] and log[0]['검사 코드'] == [] == log[1]['검사 코드'], 'review — 줄마다 켠 검토자가 하나를 짚고, 고쳐 쓴 뒤 두 바퀴째는 이상 없음')
+    check(f'줄 {len(made["미룸"]) + 1}개를 검토자' in said and '2바퀴 — 줄 1개를 검토자 1개에게' in said, 'review — 판단한 줄마다 하나씩, 두 바퀴째는 고친 줄만 본다')
+    check([w['정비'] for w in made['오늘']] == [w['정비'] for w in plan['오늘']] and made['이어지는 것'][0]['알게 된 것'].startswith('16호기도') and made['정할 것'] == ['3호기를 오늘 넣고 무엇을 뺄지'], 'review — 짚지 않은 줄과 코드가 옮긴 줄은 그대로, 정할 것만 함께 바뀐다')
     check(next(w for w in made['미룸'] if w['key'] == '5-1')['판단'] == '미루면 안 된다' and '앞서 쓴 보고서' in state['fix'] and '미룸 5-1: 냉각 효율이' in state['fix'], 'review — 종합 에이전트가 짚인 줄을 받아 고친다')
     broken = json.loads(json.dumps(made))
     broken['오늘'][0]['정비 시간'] = 3.0
@@ -230,6 +234,12 @@ def main():
     log = json.loads((night / 'review.json').read_text(encoding='utf-8'))
     check(code == 0 and len(log) == 1 and {x['줄'] for x in log[0]['검사 코드']} == {f'오늘 {broken["오늘"][0]["key"]}', '이어지는 것 1'} and len(log[0]['검토자']) == 1, f'review --no-fix — 일부러 틀린 세 줄을 코드 둘 · 검토자 하나로 나눠 잡는다')
     check(json.loads((night / 'report.json').read_text(encoding='utf-8')) == broken, 'review --no-fix — 보고서는 그대로 둔다')
+    state['silent'] = True
+    code, said = run('review', '--no-fix')
+    check('확인을 끝내지 못한 줄 1개' in said, 'review — 판정이 없는 답은 이상 없음으로 넘기지 않는다')
+    code, said = run('each', '12')
+    traces = [json.loads(x.read_text(encoding='utf-8')) for x in (lab / 'output/trace').glob('*--alarm-12.json')]
+    check(len(traces) == 1 and '쿨러 경보가 없어 판단하지 않습니다' in json.dumps(traces[0], ensure_ascii=False), 'judge_actions — 팬 진동 경보에는 쿨러 판단을 내지 않는다')
     p = lab / 'app/features/investigator/brief.md'
     keep = p.read_text(encoding='utf-8')
     p.write_text(keep + '{{원인}}', encoding='utf-8')

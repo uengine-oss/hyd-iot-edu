@@ -3,13 +3,14 @@
 지금 보는 밤은 환경 변수 LAB_NIGHT(run.py의 --night)가 정하고, 없으면 data/nights/의 가장 이른 밤이다.
     folder()                         그 밤의 자료 폴더 data/nights/<밤>/
     out(name)                        그 밤의 결과를 쓰는 자리 output/nights/<밤>/<name>
+    workdays()                       그 밤이 끝난 날과 그다음 근무일을 적은 글 — 「오늘은 2026-12-04(금)이고, 다음 근무일은 2026-12-07(월)입니다」
     alarms()                         그 밤의 경보 목록(python run.py detect가 낸 것)
     values(asset, tag, start, end)   그 설비의 센서 하나가 그 구간에 잰 값 [(시각, 값, 품질)]
     summary(asset, tag, start, end, parts)   구간을 parts개로 나눠 평균 · 가장 낮은 값 · 가장 높은 값
 """
 import csv
 import os
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -42,6 +43,15 @@ def out(file_name):
     p = ROOT / 'output/nights' / name() / file_name
     p.parent.mkdir(parents=True, exist_ok=True)
     return p
+
+
+def workdays():
+    today = date.fromisoformat(name()) + timedelta(days=1)
+    after = today + timedelta(days=1)
+    while after.weekday() >= 5:
+        after += timedelta(days=1)
+    said = lambda d: f'{d.isoformat()}({"월화수목금토일"[d.weekday()]})'
+    return f'오늘은 {said(today)}이고, 다음 근무일은 {said(after)}입니다'
 
 
 def alarms():

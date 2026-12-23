@@ -189,13 +189,14 @@ def alone(args):
     message = (f'사건 {len(incidents)}개를 한꺼번에 맡깁니다. 사건마다 아래 글대로 조사해 주세요.\n\n' + '\n\n---\n\n'.join(brief(i) for i in incidents) + '\n\n---\n\n'
                + '마지막 답은 사건 번호를 이름으로 둔 JSON 객체 하나로 냅니다(' + ' · '.join(f'"{n}"' for n in numbers) + '). 사건마다 아래 칸을 모두 채웁니다. JSON 앞뒤에 다른 글을 쓰지 않습니다.\n'
                + '\n'.join(f'- {k}: {v}' for k, v in form[0]))
-    load = A.load_settings
-    A.load_settings = lambda: min(A.MAX_TURNS_LIMIT, load() * len(incidents))      # 걸음 한도는 사건 수만큼 넉넉히 준다
+    load, length = A.load_settings, A.MAX_TOKENS
+    A.load_settings = lambda: min(A.MAX_TURNS_LIMIT, load() * len(incidents))      # 걸음과 답 길이의 한도는 사건 수만큼 넉넉히 준다 — 한도가 아니라 맡기는 방법을 견준다
+    A.MAX_TOKENS = min(64000, length * len(incidents))
     begin = time.perf_counter()
     try:
         code = A.run_jobs([job(0, message, f'사건 {len(incidents)}개 한꺼번에', 'alone')], args)
     finally:
-        A.load_settings = load
+        A.load_settings, A.MAX_TOKENS = load, length
     trace = json.loads((A.ROOT / 'output/trace' / f'{nights.name()}--alone.json').read_text(encoding='utf-8'))
     seconds = round(time.perf_counter() - begin, 1)
     try:

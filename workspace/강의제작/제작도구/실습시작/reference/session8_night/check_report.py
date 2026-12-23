@@ -16,10 +16,10 @@ def check(report, facts):
                 found.append({'줄': line, '무엇이': '계산한 순서표와 설비 · 정비 · 시간이 다르다'})
             if any(r['설비'] in w['설비'] and r['정비'] == w['정비'] for r in facts['이미 등록된 요청']):
                 found.append({'줄': line, '무엇이': '이미 등록된 정비 요청과 겹친다'})
-    known = ' '.join(str(a['answer']) for a in facts['답']) + ' '.join(str(a['answer']) for a in report['물은 것'])
-    numbers = lambda text: set(re.findall(r'\d+\.\d+', text))
+    known = ' '.join([str(a['answer']) for a in facts['답']] + [a['answer'] for a in report['물은 것']] + facts['검토자가 본 자료'])
+    numbers = lambda text: set(re.findall(r'\d+\.\d+(?!\d|\s*시간)', text))      # 시간은 순서표에서 코드가 옮긴 값이라 위에서 이미 봤다
     for line, text in facts['줄'].items():
-        lost = sorted(numbers(text) - numbers(known) - {str(w['납기까지 시간']) for n in ('오늘', '미룸') for w in report[n]})
+        lost = sorted(numbers(text) - numbers(known))
         if lost:
-            found.append({'줄': line, '무엇이': f'조사한 답 어디에도 없는 숫자다 — {", ".join(lost)}'})
+            found.append({'줄': line, '무엇이': f'조사한 답에도 검토자가 본 자료에도 없는 숫자다 — {", ".join(lost)}'})
     return found

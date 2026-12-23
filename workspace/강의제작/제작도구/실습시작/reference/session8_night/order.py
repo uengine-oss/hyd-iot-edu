@@ -16,5 +16,5 @@ def plan(works, hours, rules):
             left -= w['정비 시간']
             today.append({'key': w['key'], 'why': why})
         else:
-            later.append({'key': w['key'], 'why': why + f' · 오늘 남은 {left:g}시간으로는 모자란다'})
+            later.append({'key': w['key'], 'why': why + f' · 차례가 왔을 때 남은 시간이 {left:g}시간이라 들어가지 않는다'})
     return {'today': today, 'later': later}

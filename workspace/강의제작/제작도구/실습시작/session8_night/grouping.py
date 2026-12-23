@@ -7,7 +7,7 @@ app/features/group.py에는 make_groups(alarms, settings)가 있어야 한다.
     settings  app/features/group_settings.json에 적은 것 그대로(숫자를 코드에 박지 않고 여기에 둔다)
     돌려주는 값 {"groups": [{"alarms": [1, 2], "why": "바로 묶은 까닭"}, …], "maybe": [{"groups": [0, 1], "why": "같은 사건일 수도 있는 까닭"}, …]}
         groups — 모든 경보가 꼭 한 번씩 들어간다.  maybe — groups의 차례 번호(0부터)로, 에이전트가 확인할 묶음을 가리킨다(없으면 [])
-maybe 하나마다 묶음 확인 에이전트를 한 번 켠다. 에이전트는 「함께 묶을 것」에 묶음 번호의 목록을 적는다 — [[0, 1, 2]]면 셋을 한 사건으로, []면 모두 떼어 둔다.
+maybe 하나마다 묶음 확인 에이전트를 한 번 켠다. 묻는 글에서는 확인할 묶음을 1번부터 세어 보이고, 에이전트는 「함께 묶을 것」에 그 번호의 목록을 적는다 — [[1, 2, 3]]이면 셋을 한 사건으로, 「없음」이면 모두 떼어 둔다.
 답안지 app/features/incident_expected.csv — 한 줄이 사건 하나, 「경보」 열에 경보 번호를 띄어 적는다(예: 1 2 11).
 """
 import importlib.util
@@ -54,9 +54,9 @@ def call_student(alarms):
 
 def question(maybe, groups, by_no):
     lines = []
-    for g in sorted(set(maybe['groups'])):
+    for k, g in enumerate(sorted(set(maybe['groups'])), 1):          # 묻는 글마다 1번부터 — 전체 목록의 번호를 그대로 보이면 모델이 앞에서부터 다시 세어 적는다
         rows = [by_no[n] for n in groups[g]['alarms']]
-        lines.append(f'묶음 {g}: ' + ', '.join(f'{r["time"].isoformat()} {r["asset"]} {r["name"]}({r["pattern"]})' for r in rows))
+        lines.append(f'묶음 {k}: ' + ', '.join(f'{r["time"].isoformat()} {r["asset"]} {r["name"]}({r["pattern"]})' for r in rows))
     times = [by_no[n]['time'] for g in maybe['groups'] for n in groups[g]['alarms']]
     return ('같은 사건일 수도 있는 경보 묶음입니다. 서로 같은 원인으로 울렸는지 확인해 주세요.\n' + '\n'.join(lines)
             + f'\n코드가 함께 표시한 까닭: {maybe.get("why", "")}\n첫 경보 {min(times).isoformat()}, 마지막 경보 {max(times).isoformat()}')
@@ -71,12 +71,13 @@ def checked(k, maybe, groups, by_no, args):
     if A.run_jobs([j], args):
         raise A.Stop(f'묶음 확인 {k + 1}을 끝내지 못했습니다 — 사건 목록을 쓰지 않았습니다.')
     result = (json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('result') or {}).get('values') or {}
-    sets, inside = result.get(TOGETHER), set(maybe['groups'])
-    if sets and all(isinstance(x, int) for x in sets):
+    sets, shown = result.get(TOGETHER), dict(enumerate(sorted(set(maybe['groups'])), 1))
+    sets = [] if sets in ('없음', None) and TOGETHER in result else sets
+    if isinstance(sets, list) and sets and all(isinstance(x, int) for x in sets):
         sets = [sets]
-    if not isinstance(sets, list) or any(not isinstance(x, list) or not set(x) <= inside for x in sets):
-        raise A.Stop(f'묶음 확인 {k + 1}의 「{TOGETHER}」를 읽지 못했습니다: {json.dumps(sets, ensure_ascii=False)} — [[0, 1]]처럼 묶음 번호의 목록이어야 합니다.')
-    return sets, str(result.get(WHY, ''))
+    if not isinstance(sets, list) or any(not isinstance(x, list) or not set(x) <= set(shown) for x in sets):
+        raise A.Stop(f'묶음 확인 {k + 1}의 「{TOGETHER}」를 읽지 못했습니다: {json.dumps(sets, ensure_ascii=False)} — [[1, 2]]처럼 묻는 글에 보인 묶음 번호(1 ~ {len(shown)})의 목록이어야 합니다.')
+    return [[shown[n] for n in x] for x in sets], str(result.get(WHY, ''))
 
 
 def group(args):
