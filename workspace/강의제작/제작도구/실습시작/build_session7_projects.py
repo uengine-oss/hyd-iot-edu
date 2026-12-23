@@ -1,5 +1,5 @@
 """7회차 VS Code 랩을 짓는다 — 나를 대신해 내 노션 · 구글에서 일하는 에이전트 둘과, 가져가는 문서 스킬. 앞 회차와 같은 에이전트 틀(배관)에 새 에이전트를 짓는다(6회차의 공장 에이전트는 받지 않는다).
-실습 흐름은 구성/통합반/07회차/실습흐름_새짜임.md(2026-12-23 새 짜임 — 단계와 부탁 글의 정본).
+실습 흐름은 구성/통합반/07회차/실습흐름.md(2026-12-23 새 짜임 — 단계와 부탁 글의 정본).
 
     python build_session7_projects.py <quiz|office|skill> --dest 작업/<작업 폴더>/<새 폴더> [--google-env 작업/_로컬/google.env]
     python build_session7_projects.py <quiz|office|skill> --apply [--google-env …]      (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
