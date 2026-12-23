@@ -81,6 +81,8 @@ def hour_marks(begin, end, x):
 def text_of(value):
     if isinstance(value, dict):
         return '<br>'.join(f'<b>{e(k)}</b> {text_of(v)}' for k, v in value.items())
+    if isinstance(value, list) and value and not any(isinstance(v, (dict, list)) or len(str(v)) > 12 for v in value):
+        return ' · '.join(e(v) for v in value)                          # 사건 번호처럼 짧은 것들은 한 줄에 잇는다
     if isinstance(value, list):
         return '<br>'.join(text_of(v) for v in value) or '없음'
     return e(value).replace('\n', '<br>')
