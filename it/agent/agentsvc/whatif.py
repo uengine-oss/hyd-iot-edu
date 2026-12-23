@@ -57,8 +57,10 @@ ENT_FIELDS = {'mes': ('due_in_h', 'remaining_qty', 'rate_per_h', 'hour_value'), 
               'cmms': ('mtbf_h',), 'qms': ('auto_qty', 'auto_claim', 'auto_defect_p'), 'ems': ('fan_boost_kw', 'energy_rate')}
 FIELD_LABELS = {'mes.due_in_h': '납기까지 남은 시간', 'mes.remaining_qty': '오더 잔량', 'mes.rate_per_h': '시간당 생산 수량',
                 'mes.hour_value': '시간당 생산 가치', 'erp.penalty_per_h': '납기 지연 위약금', 'erp.failure_cost': '계획 외 고장 1회 비용',
-                'cmms.mtbf_h': '평균 고장 간격(MTBF)', 'qms.auto_qty': '고온 구간 OEM 로트 수량', 'qms.auto_claim': '고온 로트 클레임 금액',
+                'cmms.mtbf_h': '평균 고장 간격(MTBF)', 'qms.auto_qty': '고온 구간 로트 수량(지난 근무 때 기록)', 'qms.auto_claim': '고온 로트 클레임 금액',
                 'qms.auto_defect_p': '고온 로트 불량 확률', 'ems.fan_boost_kw': '팬 최대 추가 전력', 'ems.energy_rate': '전력 단가'}
+#: 업무 DB 값이 어떻게 나온 값인지 — 그대로 적으면 오해할 값에만
+FIELD_NOTES = {'mes.remaining_qty': '기준 시각에 센 잔량에서 그 뒤 계획 속도로 만든 수량을 뺀 값'}
 UNITS = {'mes.due_in_h': 'h', 'mes.remaining_qty': 'ea', 'mes.rate_per_h': 'ea/h', 'mes.hour_value': '만원/h', 'erp.penalty_per_h': '만원/h',
          'erp.failure_cost': '만원', 'cmms.mtbf_h': 'h', 'qms.auto_qty': 'ea', 'qms.auto_claim': '만원', 'qms.auto_defect_p': '확률',
          'ems.fan_boost_kw': 'kW', 'ems.energy_rate': '만원/kWh'}
@@ -191,6 +193,8 @@ def work_start_h(shape: dict, mf: dict) -> tuple[float | None, str]:
         return None, '정지 없음'
     if shape['stop_cmd'] or cards.stops_now(w):
         return 0.0, '지금 정지하고 시행'
+    if cards.undecided(w):
+        return None, '원문에 설비를 세우는지, 언제 정비하는지가 없어 계산하지 않음'
     if not isinstance(w, dict) or not w.get('starts_at'):
         return None, '정비 요청을 언제 시행하는지(예정된 정비 시간) 판단에 없음'
     try:
@@ -209,7 +213,8 @@ def _src_field(mf, key, trial_vid=None, trial=None):
         return {'kind': '시험값', 'where': f"{v['label']} {trial[trial_vid]:g} {v['unit']} (업무 DB 값 {v['value']:g})",
                 'ref': f"{v['system']} {v['field']} · {v['path']}"}
     shown = '없음' if v['value'] is None else f"{v['value']:g} {v['unit']}"
-    return {'kind': '데이터', 'where': f"업무 DB {v['system']} · {v['label']} {shown}", 'ref': f"{v['system']} {v['field']} = {v['value']} · {v['path']}"}
+    note = f" ({FIELD_NOTES[key]})" if key in FIELD_NOTES else ''
+    return {'kind': '데이터', 'where': f"업무 DB {v['system']} · {v['label']} {shown}{note}", 'ref': f"{v['system']} {v['field']} = {v['value']} · {v['path']}"}
 
 
 class _Inputs:
@@ -252,13 +257,22 @@ def _task_src(t):
             'ref': f"{t['table']} {t['sop']} · {t['path']}"}
 
 
+def due_passed(mf: dict, trial: dict | None = None) -> str | None:
+    """납기가 이미 지났으면 그 말(몇 시간 지났는가), 아니면 None. 지난 납기로는 「납기까지」의 손익을 계산하지 않는다 — 전에는 남은 시간을 0으로 보고
+    계산해, 지금 세우는 조치도 생산 손실이 0원이고 모든 조치에 지연 위약금이 붙었다."""
+    due = _Inputs(mf, trial or {}).get('mes.due_in_h')[0]
+    return None if due is None or due >= 0 else f"생산 오더의 납기가 {cards.hours_text(-due)} 지났습니다"
+
+
 def card_money(o: dict, mf: dict, trial: dict | None = None, hours: float | None = None) -> dict:
     """한 카드의 예상 손익(원) — 비용은 음수. hours: 계산 기간(기본 = 납기까지 남은 시간)."""
     trial = trial or {}
     ins, s = _Inputs(mf, trial), card_shape(o)
     items = []
     due, due_src = ins.get('mes.due_in_h')
-    H = hours if hours is not None else (None if due is None else max(0.0, due))
+    late_now = due_passed(mf, trial) if hours is None else None
+    H = hours if hours is not None else (None if due is None or late_now else due)
+    no_period = late_now or '납기까지 남은 시간이 업무 DB에 없음'
     hv, hv_src = ins.get('mes.hour_value')
     rate, rate_src = ins.get('mes.rate_per_h')
     tasks, tmiss = _tasks_of(s, mf)
@@ -273,9 +287,10 @@ def card_money(o: dict, mf: dict, trial: dict | None = None, hours: float | None
     t0, when = work_start_h(s, mf)
     timing_src = {'kind': '데이터' if t0 is not None else '문서', 'where': f"작업 시점: {when}" + (f" — 지금부터 {t0:g} h 뒤" if t0 else ''),
                   'ref': '조치의 정비 시점(window) · CMMS 예정된 정비 시간'}
-    timing_unknown = (bool(s['wos']) or s['stop_cmd']) and t0 is None
     # 근본 조치(원인을 없앤 작업)가 끝나면 정상 부하로 돌아간다(ASSUME_RESTORE). 완화 카드의 설정은 그 전까지 유지된다.
     r_after = 1.0 if s['remedy'] and s['wos'] else r
+    # 언제 하는지 몰라도, 표준 작업이 설비를 세우지 않고(정지 0 h) 앞뒤 부하가 같으면 생산 · 납기는 때와 상관없다
+    timing_unknown = (bool(s['wos']) or s['stop_cmd']) and t0 is None and not (not stop_unknown and stop_h == 0 and r == r_after)
 
     def segments(period):
         """[0, period] 를 (카드 설정으로 운전, 작업 정지, 작업 뒤 운전) 시간으로 나눈다 — 작업이 기간 뒤면 정지 0."""
@@ -285,8 +300,10 @@ def card_money(o: dict, mf: dict, trial: dict | None = None, hours: float | None
         down = max(0.0, min(t0 + stop_h, period) - pre)
         return pre, down, max(0.0, period - pre - down)
     # 1. 생산 감소
-    if H is None or hv is None:
-        items.append(_missing('production', '생산 감소', '납기 · 시간당 생산 가치 값이 업무 DB에 없음', [due_src, hv_src]))
+    if H is None:
+        items.append(_missing('production', '생산 감소', no_period, [due_src]))
+    elif hv is None:
+        items.append(_missing('production', '생산 감소', '시간당 생산 가치가 업무 DB에 없음', [hv_src]))
     elif timing_unknown:
         items.append(_missing('production', '생산 감소', when, [hv_src]))
     elif stop_unknown and t0 < H:              # 정지 시간을 모르는 작업이 기간 안에서 시작한다(기간 뒤 작업이면 정지 시간이 상관없다)
@@ -301,7 +318,9 @@ def card_money(o: dict, mf: dict, trial: dict | None = None, hours: float | None
     # 2. 납기 지연 위약금
     rem, rem_src = ins.get('mes.remaining_qty')
     pen, pen_src = ins.get('erp.penalty_per_h')
-    if None in (due, rem, rate, pen) or rate * r <= 0:
+    if late_now:
+        items.append(_missing('delay', '납기 지연 위약금', late_now, [due_src]))
+    elif None in (due, rem, rate, pen) or rate * r <= 0:
         items.append(_missing('delay', '납기 지연 위약금', '오더 잔량 · 생산 속도 · 위약금 · 납기 중 업무 DB에 없는 값이 있음', [rem_src, rate_src, pen_src, due_src]))
     elif timing_unknown:
         items.append(_missing('delay', '납기 지연 위약금', when, [pen_src]))
@@ -311,7 +330,8 @@ def card_money(o: dict, mf: dict, trial: dict | None = None, hours: float | None
         before = rem / (rate * r)                          # 작업 정지 없이 잔량을 끝내는 시간
         if t0 is None or before <= t0:
             finish = before
-            how = f"잔량 {rem:g} ÷ ({rate:g} × {s['load']:g}/90) ea/h = {before:.2f} h" + (" — 작업 시작 전에 끝남" if t0 is not None else '')
+            how = '오더 수량을 이미 다 만듦' if rem <= 0 else (
+                f"잔량 {rem:g} ÷ ({rate:g} × {s['load']:g}/90) ea/h = {before:.2f} h" + (" — 작업 시작 전에 끝남" if t0 is not None else ''))
         else:
             left = rem - rate * r * t0
             finish = t0 + stop_h + left / (rate * r_after)
@@ -344,7 +364,8 @@ def card_money(o: dict, mf: dict, trial: dict | None = None, hours: float | None
     else:
         exposure = None if H is None else (min(t0, H) if s['remedy'] and t0 is not None else (None if s['remedy'] else H))
         if None in (fc, mtbf, exposure) or mtbf <= 0:
-            items.append(_missing('failure', '고장 위험', 'ERP 고장 비용 · CMMS MTBF · 납기 · 작업 시점 중 없는 값이 있음', [fc_src, mtbf_src, timing_src]))
+            why = 'ERP 고장 비용이나 CMMS MTBF가 업무 DB에 없음' if None in (fc, mtbf) or mtbf <= 0 else no_period if H is None else when
+            items.append(_missing('failure', '고장 위험', why, [fc_src, mtbf_src, timing_src]))
         else:
             prob = min(1.0, exposure / mtbf)
             items.append(_item('failure', '고장 위험', fc * prob,
@@ -369,7 +390,7 @@ def card_money(o: dict, mf: dict, trial: dict | None = None, hours: float | None
             part_missing.append(t['part_no'])
             continue
         part_total += price * t['part_qty'] * k
-        how = '구매요청 공급사 견적' if quote_price is not None else '표준단가'
+        how = '구매 요청 공급사 견적' if quote_price is not None else '표준단가'
         part_src.append({'kind': '데이터', 'where': f"업무 DB SCM · {t['name']} 부품 {how} {price:g}만원 × {t['part_qty']:g}개",
                          'ref': f"{t['part_no']} · {part.get('path')}"})
         part_formula.append(f"{t['name']} 부품 {price:g}만원 × {t['part_qty']:g}")
@@ -387,14 +408,16 @@ def card_money(o: dict, mf: dict, trial: dict | None = None, hours: float | None
     er, er_src = ins.get('ems.energy_rate')
     if not s['fan_delta']:
         items.append(_item('energy', '에너지비(팬)', 0.0, '팬 명령 없음 → 0', [DOC_FAN]))
-    elif None in (kw, er, H):
+    elif None in (kw, er):
         items.append(_missing('energy', '에너지비(팬)', 'EMS 팬 전력 · 전력 단가 중 없는 값이 있음', [kw_src, er_src]))
+    elif H is None:
+        items.append(_missing('energy', '에너지비(팬)', no_period, [due_src]))
     else:
         items.append(_item('energy', '에너지비(팬)', s['fan_delta'] * kw / (FAN_MAX - FAN_NORMAL) * H * er,
                            f"팬 {s['fan_delta']:+g} %p × {kw:g} kW ÷ 40 %p × {H:g} h × {er:g}만원/kWh", [kw_src, er_src, due_src, DOC_FAN]))
     missing = [i['label'] for i in items if i['value_won'] is None]
     total = None if missing else sum(i['value_won'] for i in items)
-    return {'items': items, 'total_won': total, 'complete': not missing, 'missing': missing,
+    return {'items': items, 'total_won': total, 'complete': not missing, 'missing': missing, 'notice': late_now,
             'hours': H, 'basis': '납기까지 남은 시간 동안의 예상 손익 (비용은 음수, 단위 원)'}
 
 
@@ -477,7 +500,7 @@ def load_perspectives(rows: list[dict]) -> dict:
         for m in r.get('measures') or []:
             out['measures'][m] = r['id']
     if not out['perspectives']:
-        return {'error': '지식 그래프에 BSC 관점(Perspective)이 없습니다 — 온톨로지 적재를 확인하세요'}
+        return {'error': '지식 그래프에 BSC 관점(Perspective)이 없습니다 — 시작 파일을 다시 실행하면 기본 지식을 다시 넣습니다'}
     return out
 
 
@@ -555,8 +578,20 @@ def evaluate(bundle: dict, mf: dict, trial: dict | None = None, policy: dict | N
                           'money': money[o['id']], 'paths': [p.get('nodes') for p in o.get('tradeoffEvaluation') or [] if p.get('nodes')],
                           'bscByPerspective': bsc_by_perspective(o, bundle)})
     return {'cards': cards_out, 'top': {'decision': res['recommended'], 'money': order[0] if order else None},
+            'notice': period_notice(mf, trial),
             **{key:res[key] for key in ('evaluation_mode','execution_checked','execution_notice')},
             'explanation': res['explanation']}
+
+
+#: 납기가 지났을 때 할 일 — 업무 시각 기준점은 [쿨러 열화 주입]과 업무 사건의 시작 · 되돌리기가 지금으로 옮긴다(procsvc/main._reanchor_if_idle)
+DUE_PASSED_NEXT = ('그래서 「납기까지」의 손익은 계산하지 않았습니다. 진행 중인 처리 건을 끝낸 뒤 「유압 설비 › 결함 시뮬레이션」에서 고장을 다시 내거나 '
+                   '[업무 데이터 초기화]를 누르면 납기가 새로 잡힙니다')
+
+
+def period_notice(mf: dict, trial: dict | None = None) -> str | None:
+    """손익 결과 맨 위에 보일 한마디(납기가 지났으면). 없으면 None."""
+    passed = due_passed(mf, trial)
+    return f"{passed}. {DUE_PASSED_NEXT}" if passed else None
 
 
 def _top(bundle, mf, kind, trial, policy):
@@ -718,13 +753,33 @@ def weeks(bundle: dict, mf: dict, card_id: str, weeks_n: int = 4, change: dict |
     changed = _week_series(bundle, mf, o, int(weeks_n), trial) if trial else None
     out = {'card': card_id, 'cardName': o.get('name'), 'weeks': int(weeks_n), 'coefficients': base['coefficients'], 'paths': base['paths'],
            'base': base['rows'], 'changed': changed and changed['rows'], 'missing': base['missing'],
-           'change': None}
+           'beyond': beyond_manual(bundle['dmn'], o, int(weeks_n), trial), 'change': None}
     if trial:
         vid, x = next(iter(trial.items()))
         b = load_base if vid == 'load_pct' else _base(mf, vid)[0]
         out['change'] = {'variable': vid, 'label': VARIABLES[vid]['label'], 'unit': VARIABLES[vid]['unit'], 'base': b, 'value': x}
         out['delta'] = [{k: (None if r1[k] is None or r0[k] is None else round(r1[k] - r0[k], 4)) for k in r0 if k != 'week'} | {'week': r0['week']}
                         for r0, r1 in zip(base['rows'], changed['rows'])]
+    return out
+
+
+def beyond_manual(dmn: list[dict], o: dict, weeks_n: int, trial: dict) -> list[dict]:
+    """이 계산이 매뉴얼의 한계를 넘는 가정인가 — 완화 조치의 팬 100 %는 기간 내내 유지된다고 보는데(ASSUME_RESTORE), 문서 규칙은 연속 운전 시간을
+    잰다(fan100_hours). 넘으면 [{text, rule, annotation}] — 값은 그대로 두고 화면이 결과 옆에 적는다."""
+    s = card_shape(o)
+    if s['remedy'] or s['fan_delta'] < FAN_MAX - FAN_NORMAL:
+        return []
+    hours = weeks_n * trial.get('week_hours', WEEK_HOURS)
+    out = []
+    for r in dmn:
+        if r.get('decision') != 'dec:compliance' or (r.get('applies') and o['id'] not in r['applies']):
+            continue
+        for t in r.get('tests') or []:
+            limit = _finite(t.get('value'))
+            if t.get('variable') == 'fan100_hours' and t.get('operator') in ('>', '>=') and limit is not None and hours > limit:
+                out.append({'rule': r['rule'], 'annotation': r.get('annotation'),
+                            'text': f"매뉴얼 한계를 넘는 가정입니다. 팬 100 %를 {weeks_n}주 내내({hours:g}시간) 돌린다고 계산했는데, 문서의 규칙은 연속 "
+                                    f"{limit:g}시간까지를 기준으로 봅니다"})
     return out
 
 
@@ -783,6 +838,7 @@ def _week_series(bundle, mf, o, n, trial):
         _coef('week_hours', '주 운전 시간', W, 'h', week_src),
     ]
     missing = [c['label'] for c in coefficients if c['value'] is None and c['id'] not in ('repair_rule', 'restore')]
+    missing += [f"{by[k]['label']} — {by[k]['missing']}" for k in ('work', 'parts', 'quality', 'delay') if by[k].get('missing')]
     rows, cum = [], 0.0
     for w in range(1, n + 1):
         active = (not s['remedy']) or w == 1

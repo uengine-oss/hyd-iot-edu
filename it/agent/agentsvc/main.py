@@ -44,7 +44,7 @@ def pipeline(run) -> None:
         policy=decidelib._get_json(f"{PROCESS_URL}/api/alerts/policy?pattern={quote(str(alert.get('pattern') or ''),safe='')}")
         run.step('alert_policy',policy,note='프로세스 정의의 경보 지원 범위/사람 검토 경로')
         if policy.get('route')!='response':
-            run.finish('WITHHELD','이 경보는 명시된 사람 검토 경로에서 확인합니다')
+            run.finish('WITHHELD','이 경보는 자동 판단 대상이 아니라 사람이 검토합니다')
             return
         if alert.get("pattern") in cardlib.BUSINESS_PATTERNS:
             # 업무 표 감시가 낸 경보(정기 정비 도래 · 재고 기준 이탈)는 센서 원인 진단 대상이 아니다 — 진단 길로 돌리면 늘 빈 원인 후보로 보류되고
@@ -56,7 +56,7 @@ def pipeline(run) -> None:
         run.step("freshness", fresh, note="mcp-prom: 데이터 신선도·수집 상태")
         if not fresh["ok"]:
             run.card = {"incident": None, "alert": alert, "freshness": fresh, "causes": [], "citations": [],
-                        "summary": f"데이터 신뢰 불가: {fresh['reason']}. 추론을 보류합니다."}
+                        "summary": f"설비 값을 확인하지 못해 원인 진단을 보류합니다 — {fresh['reason']}"}
             run.finish("WITHHELD")
             return
         # 2. T1 cause candidates (mcp-kg)
@@ -101,7 +101,7 @@ def pipeline(run) -> None:
                                     'cause':causes[0]['id'],'failureMode':causes[0].get('failureModeId')})
         if d.get('status') != 'EVALUATED' or not (d.get('result') or {}).get('options'):
             run.step('cards',d,status='FAILED')
-            run.finish('WITHHELD',d.get('error') or d.get('explanation') or '검증된 조치 대안을 만들지 못했습니다')
+            run.finish('WITHHELD',d.get('error') or d.get('explanation') or '조치 후보를 계산하지 못했습니다')
             return
         run.evaluation = {k:d.get(k) for k in ('id','schema','scenario','asset','origin','recommended','explanation',
                                                 'rankRule','roles','facts','provenance','applicable')}
@@ -137,7 +137,7 @@ class EvaluationReq(BaseModel):
 def evaluate_without_submission(req: EvaluationReq):
     if (req.alert.get('state')!='RAISE' or any(not isinstance(req.alert.get(k),str) or not req.alert[k]
                                              for k in ('alertId','asset','pattern'))):
-        raise HTTPException(400,'원천 RAISE 경보의 ID/설비/패턴이 필요합니다')
+        raise HTTPException(400,'발생(RAISE) 경보의 번호 · 설비 · 이상 패턴이 있어야 합니다')
     run = Run.new(req.alert)
     state['runs'] += 1
     pipeline(run)
@@ -181,19 +181,29 @@ class DecideReq(BaseModel):
 
 def _kg():
     if kg is None:
-        raise HTTPException(503, "agent가 아직 켜지는 중이라 지식 그래프에 연결하지 않았습니다 — 잠시 뒤 다시 시도하세요")
+        raise HTTPException(503, "판단 서비스가 아직 켜지는 중이라 지식 지도에 연결하지 않았습니다 — 잠시 뒤 다시 하세요")
     return kg
 
 
 _NS_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 
 
+def _ns(ns: str) -> str:
+    if ns and not _NS_RE.match(ns):
+        raise HTTPException(422, "ns: 소문자로 시작하는 소문자 · 숫자 · 하이픈 32자 이내")
+    return ns
+
+
 @app.get("/api/ontology/graph")
 def ontology_graph(asset: str, ns: str = ""):
     """ns (G4 전체 과정 랩업): 학생 이름 공간. 비면 수업 기준 — 학생 노드는 섞이지 않는다."""
-    if ns and not _NS_RE.match(ns):
-        raise HTTPException(422, "ns: 소문자로 시작하는 소문자 · 숫자 · 하이픈 32자 이내")
-    return _kg().graph(asset, ns)
+    return _kg().graph(asset, _ns(ns))
+
+
+@app.get("/api/ontology/graph/size")
+def ontology_graph_size(asset: str, ns: str = ""):
+    """지식 지도의 항목 수 · 연결 수만(홈). 표 정의를 많이 적재하면 지도 전체는 수 MB 가 된다."""
+    return _kg().graph_size(asset, _ns(ns))
 
 
 @app.get("/api/ontology/namespaces")
@@ -262,6 +272,7 @@ def _with_money(d: dict) -> dict:
             mf = whatif.load_money_facts(mcp_ent.fetch, d["asset"])
             for o in options:
                 o["money"] = whatif.card_money(o, mf)
+            d["moneyNotice"] = whatif.period_notice(mf)
         except ValueError as e:
             d["moneyError"] = str(e)
     return d
@@ -294,7 +305,7 @@ class WhatifWeeksReq(BaseModel):
 def _whatif_session(sid: str) -> dict:
     s = whatifs.get(sid)
     if not s:
-        raise HTTPException(404, "시험 기준 판단이 없습니다(에이전트가 다시 시작됐거나 오래됨). 다시 불러오세요")
+        raise HTTPException(404, "기준 계산이 없습니다(판단 서비스가 다시 시작됐거나 오래됐습니다). 「기준 계산」을 다시 누르세요")
     return s
 
 
@@ -302,7 +313,7 @@ def _whatif_view(s: dict, sid: str, trial=None, policy=None) -> dict:
     ev = whatif.evaluate(s["bundle"], s["mf"], trial, policy)
     unchanged = whatif.original_fingerprint(s["bundle"], s["mf"]) == s["fingerprint"]
     if not unchanged:
-        raise HTTPException(500, "시험 실행 중 기준 판단 묶음이 바뀌었습니다 — 결과를 쓰지 않습니다")
+        raise HTTPException(500, "계산하는 동안 기준 판단이 바뀌어 결과를 내지 않았습니다. 「기준 계산」을 다시 누르세요")
     return {"id": sid, "asset": s["asset"], "pattern": s["pattern"], "cause": s["cause"], "created": s["created"],
             "decisionId": s["decisionId"], "variables": whatif.variable_list(s["mf"], trial), "policy": whatif.policy_view(s["bundle"]["dmn"]),
             "perspectives": whatif.perspective_view(s["bundle"]),

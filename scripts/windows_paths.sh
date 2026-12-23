@@ -3,7 +3,7 @@
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
     local_apps=$(cygpath -u "${LOCALAPPDATA:-C:/Users/Default/AppData/Local}")
-    program_files=$(cygpath -u "${ProgramFiles:-C:/Program Files}")
+    program_files=$(cygpath -u "${PROGRAMFILES:-C:/Program Files}")      # Git Bash 는 Windows 의 ProgramFiles 를 대문자 이름으로 준다
     for desktop in "$program_files/Docker/Docker/Docker Desktop.exe" \
                    "$local_apps/Programs/DockerDesktop/Docker Desktop.exe" \
                    "$local_apps/Docker/Docker Desktop.exe"; do

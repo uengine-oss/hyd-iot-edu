@@ -14,6 +14,7 @@ import threading
 import time
 from types import SimpleNamespace
 import uuid
+from .case_projection_store import stored_case, stored_decisions_of
 from .projection_receipt import digest
 
 
@@ -37,9 +38,7 @@ def graph_state(query,kind,sid):
 
 
 def case_source(store,kind,sid):
-    row=store.db.execute('select body from snapshot where id=1').fetchone()
-    body=json.loads(row[0]) if row else {}
-    source=next((i for i in body.get('incidents',[]) if i['id']==sid),None) if kind=='Incident' else body.get('book',{}).get(sid)
+    source=stored_case(store.db,kind,sid)
     if source is None and not store.db.execute('select 1 from case_projection_source where kind=? and source_id=?',(kind,sid)).fetchone():
         raise KeyError('no known source or deletion tombstone')
     return source
@@ -47,9 +46,7 @@ def case_source(store,kind,sid):
 
 def dependent_cases(store,kind,sid):
     if kind!='Incident':return {}
-    row=store.db.execute('select body from snapshot where id=1').fetchone()
-    book=json.loads(row[0]).get('book',{}) if row else {}
-    return {key:value for key,value in book.items() if (value.get('origin') or {}).get('incident')==sid}
+    return stored_decisions_of(store.db,sid)
 
 
 def inspect_case(store,query,kind,sid):

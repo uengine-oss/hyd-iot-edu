@@ -38,6 +38,22 @@ class Conflict(ValueError):
     pass
 
 
+CHUNK = 500          # 한 쿼리에 싣는 노드 · 관계 수. 한 건씩 쓰면 300쪽 문서에 쿼리가 만 번을 넘는다
+
+
+def _chunks(rows, size=CHUNK):
+    rows = list(rows)
+    return (rows[i:i + size] for i in range(0, len(rows), size))
+
+
+def _by_kind(edges):
+    """관계를 (양 끝 종류, 관계 이름)마다 묶는다 — 쿼리는 종류와 이름을 글로 적어야 해서 묶음마다 한 쿼리다."""
+    out = {}
+    for e in edges:
+        out.setdefault((':'.join(e['from_labels']), e['type'], ':'.join(e['to_labels'])), []).append(e)
+    return out.items()
+
+
 TAGGED_LABELS = ('KnowledgeSource', 'ManualSection', 'Skill', 'Step')          # carry _manual_document (schema-declared)
 KNOWLEDGE_LABELS = ('FailureMode', 'Cause', 'Evidence', 'Rule',                # C1: owned through the journal
                     'Component', 'Symptom', 'Sensor')                          # 새 항목 제안(manual_knowledge.NEW_KINDS) — 사람이 넣기를 고른 것
@@ -155,7 +171,7 @@ def _snapshot(tx, document, owned=(), foreign=None, journal=None):
     rows = {}
     for label, ids in by_label.items():
         if label not in LABELS:
-            raise Conflict('보관된 노드 유형이 지원 계약과 다릅니다')
+            raise Conflict(UNREADABLE)
         for r in tx.run(f'MATCH (n:{label}) WHERE n.id IN $ids SET n.id=n.id '
                         'RETURN elementId(n) AS eid, labels(n) AS labels, properties(n) AS props', ids=ids).data():
             rows[r['eid']] = r
@@ -232,8 +248,9 @@ def _node_props(tx, labels, nid):
     return row['p'] if row else None
 
 
-def _edge_text(edge):
-    return f"({_node_text(edge['from_labels'], edge['from_id'])})-[:{edge['type']}]->({_node_text(edge['to_labels'], edge['to_id'])})"
+def _spoken(labels, nid):
+    """거절 문장의 항목 하나: 종류 이름과 id(이름이 바뀌었을 수 있어 id 로 짚는다)."""
+    return f"{' · '.join(LABEL_KO.get(label, label) for label in labels)} {nid}"
 
 
 DRIFT_SHOWN = 5          # items named per kind in a drift refusal; the rest are counted
@@ -249,11 +266,11 @@ def _drift(expected, current):
     extra = [e for e in current['edges'] if have_edges.count(canonical(e)) > want_edges.count(canonical(e))]
     missing = [e for e in expected['edges'] if want_edges.count(canonical(e)) > have_edges.count(canonical(e))]
     parts = []
-    for title, items in (('기록에 없는 노드', [_node_text(*k) for k in have if k not in want]),
-                         ('사라진 노드', [_node_text(*k) for k in want if k not in have]),
-                         ('속성이 바뀐 노드', [_node_text(*k) for k in want if k in have and want[k] != have[k]]),
-                         ('기록에 없는 관계(사람이 고쳤거나 이력으로 허용되지 않은 바깥 관계)', sorted({_edge_text(e) for e in extra})),
-                         ('사라지거나 바뀐 관계', sorted({_edge_text(e) for e in missing}))):
+    for title, items in (('기록에 없는 항목', [_spoken(*k) for k in have if k not in want]),
+                         ('사라진 항목', [_spoken(*k) for k in want if k not in have]),
+                         ('내용이 바뀐 항목', [_spoken(*k) for k in want if k in have and want[k] != have[k]]),
+                         ('기록에 없는 연결', sorted({f"{_spoken(e['from_labels'], e['from_id'])} → {_spoken(e['to_labels'], e['to_id'])}" for e in extra})),
+                         ('사라지거나 바뀐 연결', sorted({f"{_spoken(e['from_labels'], e['from_id'])} → {_spoken(e['to_labels'], e['to_id'])}" for e in missing}))):
         if items:
             more = f' 외 {len(items) - DRIFT_SHOWN}건' if len(items) > DRIFT_SHOWN else ''
             parts.append(f"{title} {len(items)}건: {', '.join(items[:DRIFT_SHOWN])}{more}")
@@ -401,40 +418,54 @@ def _validate_targets(tx, snapshot, owned, before=None):
     owned = set(owned)
     mine = {(n['labels'][0], n['props']['id']) for n in snapshot['nodes']}
     props = {(n['labels'][0], n['props']['id']): n['props'] for n in (*((before or {}).get('nodes') or []), *snapshot['nodes'])}
+    def there(label, ids, key='id'):
+        """지금 그래프에 있는 {값: [(id, 종류들), …]} — 읽은 노드는 이 적재가 끝날 때까지 다른 쓰기가 바꾸지 못하게 잡는다(SET)."""
+        found = {}
+        for part in _chunks(sorted(ids)):
+            for r in tx.run(f'UNWIND $ids AS value MATCH (n:{label} {{{key}:value}}) SET n.id=n.id RETURN value, n.id AS id, labels(n) AS labels', ids=part).data():
+                found.setdefault(r['value'], []).append((r['id'], sorted(r['labels'])))
+        return found
     # 절차 번호의 겹침을 먼저 본다 — 겹친 조치 방법의 단계(id 가 그 조치 방법 id 로 시작한다)가 먼저 걸려 「절차 단계 …」로 말하지 않게
-    for node in snapshot['nodes']:
-        if node['labels'][0] != 'Skill':
-            continue
-        nid, number = node['props']['id'], node['props']['sopId']
-        sop = tx.run('MATCH (n:Skill {sopId:$sop}) SET n.id=n.id RETURN n.id AS id', sop=number).single()
-        taken = tx.run('MATCH (n:Skill {id:$id}) SET n.id=n.id RETURN n.id AS id', id=nid).single()
-        held = sop['id'] if sop and (sop['id'] != nid or ('Skill', sop['id']) not in owned) else nid if taken and ('Skill', nid) not in owned else None
+    skills = [n['props'] for n in snapshot['nodes'] if n['labels'][0] == 'Skill']
+    numbers = there('Skill', {k['sopId'] for k in skills}, 'sopId')
+    by_label = {}
+    for label, nid in mine:
+        by_label.setdefault(label, set()).add(nid)
+    existing = {label: there(label, ids) for label, ids in by_label.items()}
+    for skill in skills:
+        nid, number = skill['id'], skill['sopId']
+        user = next((found for found, _ in numbers.get(number, [])), None)
+        held = user if user and (user != nid or ('Skill', user) not in owned) else nid if nid in existing['Skill'] and ('Skill', nid) not in owned else None
         if held:
-            raise Conflict(f"절차 번호 {number}{particle(number, '은')} {_holder(tx, 'Skill', held)} 조치 방법이 이미 씁니다 — 덮어쓰지 않았습니다. "
-                           "그 문서를 다시 올린 것이면 그 문서의 개정으로 올리고, 다른 문서면 검토 화면의 절차 번호 칸에서 번호를 바꾸세요")
+            raise Conflict(f"절차 번호 {number}{particle(number, '은')} {_holder(tx, 'Skill', held)} 조치 방법이 이미 씁니다. {NUMBER_TAKEN}")
     for node in snapshot['nodes']:
         label, nid = node['labels'][0], node['props']['id']
-        old = tx.run(f'MATCH (n:{label} {{id:$id}}) SET n.id=n.id RETURN n.id AS id', id=nid).single()
-        if old and (label, nid) not in owned:
+        if nid in existing[label] and (label, nid) not in owned:
             what = _named([label], nid, node['props'])
             # 지식 후보 · 새 항목은 검토 화면에서 뺄 수 있다. 그 밖(절 · 단계 · 출처)은 이 문서의 원문 판본에서만 생기는 id 라 겹치면 바깥에서 고친 것이다
             how = ('검토 화면에서 이 항목을 적재에서 제외하세요. 이 문서의 다른 항목은 이미 있는 그 항목을 가리킵니다' if label in KNOWLEDGE_LABELS
                    else '지식 지도를 바깥에서 고쳤는지 확인하세요')
             raise Conflict(f"{what}{particle(what, '은')} {_holder(tx, label, nid)} 같은 항목이 이미 지식에 있어 덮어쓰지 않았습니다 — {how}")
-    dangling = {}
+    outside, dangling = {}, {}
+    for edge in snapshot['edges']:
+        for side in ('from', 'to'):
+            labels, nid = edge[side + '_labels'], edge[side + '_id']
+            if (labels[0], nid) not in mine and (labels[0], nid) not in owned:
+                outside.setdefault(':'.join(labels), set()).add(nid)
+    targets = {pattern: there(pattern, ids) for pattern, ids in outside.items()}
     for edge in snapshot['edges']:
         for side, other in (('from', 'to'), ('to', 'from')):
             labels, nid = edge[side + '_labels'], edge[side + '_id']
             if (labels[0], nid) in mine:
                 continue
+            gone = '이 판에서 빠지는데'
+            if (labels[0], nid) not in owned:
+                rows = targets[':'.join(labels)].get(nid, [])
+                if len(rows) == 1 and rows[0][1] == labels:
+                    continue
+                gone = '이 검토본에도 지금 지식 지도에도 없는데'
             pointer = _named(edge[other + '_labels'], edge[other + '_id'], props.get((edge[other + '_labels'][0], edge[other + '_id'])))
-            if (labels[0], nid) in owned:
-                dangling.setdefault((tuple(labels), nid, '이 판에서 빠지는데'), []).append(pointer)
-                continue
-            pattern = ':'.join(labels)
-            rows = tx.run(f'MATCH (n:{pattern} {{id:$id}}) SET n.id=n.id RETURN labels(n) AS labels', id=nid).data()
-            if len(rows) != 1 or sorted(rows[0]['labels']) != labels:
-                dangling.setdefault((tuple(labels), nid, '이 검토본에도 지금 지식 지도에도 없는데'), []).append(pointer)
+            dangling.setdefault((tuple(labels), nid, gone), []).append(pointer)
     if dangling:
         def says(labels, nid, why, pointers):
             node, who = _named(list(labels), nid, props.get((labels[0], nid))), ' · '.join(dict.fromkeys(pointers))
@@ -445,11 +476,20 @@ def _validate_targets(tx, snapshot, owned, before=None):
 def _node_key(node):
     label = node['labels'][0]
     if label not in LABELS or len(node['labels']) != 1:
-        raise Conflict('보관된 노드 유형이 지원 계약과 다릅니다')
+        raise Conflict(UNREADABLE)
     return label, node['props']['id']
 
 
-def _replace(tx, current, target, history, foreign=(), screen=()):
+#: 쓰는 도중에 어긋난 것 — 이 거래(transaction)는 통째로 되돌아가므로 지식 지도는 적재 전 그대로다
+NEWER_VERSION = '문서를 연 뒤에 이 문서의 다른 판본이 적재됐습니다. 문서를 다시 열어 검토하세요.'
+CHANGED_MEANWHILE = '적재하는 동안 지식 지도가 바뀌어 아무것도 넣지 않았습니다. 다시 적재하세요.'
+UNREADABLE = '이 문서의 적재 기록을 읽을 수 없어 바꾸지 않았습니다(기록에 모르는 항목이나 관계가 있습니다).'
+#: 절차 번호가 다른 문서와 겹칠 때 할 일 — 적재 전 검사(manual_preflight)와 적재가 같은 말을 한다
+NUMBER_TAKEN = ('덮어쓰지 않습니다. 같은 문서를 다시 올린 것이면 그 문서의 개정으로 올리고, 다른 문서면 검토 화면의 「절차 번호」 칸에서 '
+                '겹치지 않는 번호로 바꾸세요.')
+
+
+def _replace(tx, current, target, history, foreign=(), screen=(), tell=lambda done, total: None):
     """Turn the document graph `current` into `target` in place → (provenance kept, history detached, history reattached).
 
     Caller verified `current` equals the journal, so every relationship in it is the document's own; each is removed by its
@@ -482,7 +522,7 @@ def _replace(tx, current, target, history, foreign=(), screen=()):
     for item in dependencies:
         dependency = item['verified']
         if not dependency:
-            raise Conflict('기존 Skill에 검증되지 않은 문서 참조가 있어 변경하지 않았습니다')
+            raise Conflict('이 문서의 조치 방법을 가리키는 다른 문서의 기록을 확인하지 못해 바꾸지 않았습니다. 그 문서를 먼저 되돌리거나 다시 적재하세요.')
         sid = dependency['skill']
         if ('Skill', sid) in dropped:
             node, other = _named(['Skill'], sid, names.get(('Skill', sid))), _document_name(tx, dependency['document'])
@@ -498,37 +538,57 @@ def _replace(tx, current, target, history, foreign=(), screen=()):
             node, other = _named(['Skill'], sid, names.get(('Skill', sid))), _document_name(tx, dependency['document'])
             raise Conflict(f"{node}{particle(node, '은')} 다른 문서 {other}{particle(other, '이')} 검토한 실행 내용(절차 · 연결)을 가리키고 있어 바꿀 수 없습니다 — "
                            "그 문서를 먼저 되돌린 뒤 다시 하세요")
-    for edge in current['edges']:
-        a, b = ':'.join(edge['from_labels']), ':'.join(edge['to_labels'])
-        if edge['type'] not in RELATIONS:
-            raise Conflict('보관된 관계 유형이 지원 계약과 다릅니다')
-        row = tx.run(f"MATCH (a:{a} {{id:$a}})-[r:{edge['type']}]->(b:{b} {{id:$b}}) WHERE properties(r) = $props "
-                     'WITH r LIMIT 1 DELETE r RETURN count(*) AS n', a=edge['from_id'], b=edge['to_id'], props=edge['props']).single()
-        if row['n'] != 1:
-            raise Conflict('지울 관계가 기록과 달라 전체 적재를 취소했습니다')
+    if any(e['type'] not in RELATIONS for e in [*current['edges'], *target['edges']]) or \
+            any(label not in TARGET_LABELS for e in target['edges'] for label in e['from_labels'] + e['to_labels']):
+        raise Conflict(UNREADABLE)
+    total, written = len(current['edges']) + len(target['nodes']) + len(target['edges']), 0
+
+    def wrote(count):
+        nonlocal written
+        written += count
+        tell(written, total)
+    for (a, kind, b), edges in _by_kind(current['edges']):
+        # 똑같은 관계가 둘이면 둘 다 지운다 — 같은 것끼리 세어 그 수만큼
+        same = {}
+        for e in edges:
+            same.setdefault(canonical([e['from_id'], e['to_id'], e['props']]), dict(a=e['from_id'], b=e['to_id'], props=e['props'], n=0))['n'] += 1
+        for part in _chunks(same.values()):
+            row = tx.run(f'UNWIND $rows AS row MATCH (a:{a} {{id:row.a}})-[r:{kind}]->(b:{b} {{id:row.b}}) WHERE properties(r) = row.props '
+                         'WITH row, collect(r) AS found UNWIND found[0..row.n] AS r DELETE r RETURN count(*) AS n', rows=part).single()
+            if row['n'] != sum(r['n'] for r in part):
+                raise Conflict(CHANGED_MEANWHILE)
+            wrote(row['n'])
     detached, reattached = [], []
+    dropped_ids = {}
     for label, nid in sorted(dropped):
         detached += detach_history(tx, label, nid)
-        tx.run(f'MATCH (n:{label} {{id:$id}}) DELETE n', id=nid).consume()
+        dropped_ids.setdefault(label, []).append(nid)
+    for label, ids in dropped_ids.items():
+        for part in _chunks(ids):
+            tx.run(f'UNWIND $ids AS id MATCH (n:{label} {{id:id}}) DELETE n', ids=part).consume()
+    fresh, kept = {}, {}
     for node in target['nodes']:
         label, nid = _node_key(node)
-        if (label, nid) in have:
-            row = tx.run(f'MATCH (n:{label} {{id:$id}}) SET n=$props RETURN count(n) AS n', id=nid, props=node['props']).single()
-            if row['n'] != 1:
-                raise Conflict(f'{label} {nid}: 제자리에서 바꿀 노드가 기록과 달라 전체 적재를 취소했습니다')
-        else:
-            tx.run(f'CREATE (n:{label}) SET n=$props', props=node['props']).consume()
-            reattached += reattach_history(tx, label, nid)
-    for edge in target['edges']:
-        if edge['type'] not in RELATIONS:
-            raise Conflict('보관된 관계 유형이 지원 계약과 다릅니다')
-        a, b = ':'.join(edge['from_labels']), ':'.join(edge['to_labels'])
-        if any(label not in TARGET_LABELS for label in edge['from_labels'] + edge['to_labels']):
-            raise Conflict('보관된 관계의 대상 유형이 다릅니다')
-        row = tx.run(f"MATCH (a:{a} {{id:$a}}), (b:{b} {{id:$b}}) CREATE (a)-[r:{edge['type']}]->(b) "
-                     'SET r=$props RETURN count(r) AS n', a=edge['from_id'], b=edge['to_id'], props=edge['props']).single()
-        if row['n'] != 1:
-            raise Conflict('관계의 대상이 없어 전체 적재를 취소했습니다')
+        (kept if (label, nid) in have else fresh).setdefault(label, []).append(node['props'])
+    for label, rows in kept.items():
+        for part in _chunks(rows):
+            row = tx.run(f'UNWIND $rows AS props MATCH (n:{label} {{id:props.id}}) SET n=props RETURN count(n) AS n', rows=part).single()
+            if row['n'] != len(part):
+                raise Conflict(CHANGED_MEANWHILE)
+            wrote(len(part))
+    for label, rows in fresh.items():
+        for part in _chunks(rows):
+            tx.run(f'UNWIND $rows AS props CREATE (n:{label}) SET n=props', rows=part).consume()
+            wrote(len(part))
+        for props in rows:
+            reattached += reattach_history(tx, label, props['id'])
+    for (a, kind, b), edges in _by_kind(target['edges']):
+        for part in _chunks(edges):
+            row = tx.run(f'UNWIND $rows AS row MATCH (a:{a} {{id:row.a}}), (b:{b} {{id:row.b}}) CREATE (a)-[r:{kind}]->(b) SET r=row.props RETURN count(r) AS n',
+                         rows=[dict(a=e['from_id'], b=e['to_id'], props=e['props']) for e in part]).single()
+            if row['n'] != len(part):
+                raise Conflict(CHANGED_MEANWHILE)
+            wrote(len(part))
     return [item['verified'] for item in dependencies], detached, reattached
 
 
@@ -571,12 +631,13 @@ def revision_preview(session, plan):
     row = session.run('MATCH (d:ManualIngestionDocument {id:$id, tenant:$tenant}) '
                       'RETURN d.head AS head, d.snapshot AS snapshot', id=plan['document'], tenant=plan['tenant']).single()
     if (row['head'] if row else None) != plan['previous_batch']:
-        raise Conflict('현재 문서 판본이 문서 등록 이후 변경됐습니다. 문서를 다시 등록해 검토하세요')
+        raise Conflict(NEWER_VERSION)
     before = json.loads(row['snapshot']) if row else {'nodes': [], 'edges': []}
     return dict(previous_batch=plan['previous_batch'], removed=removed_nodes(before, desired(plan)))
 
 
-def commit(session, plan):
+def commit(session, plan, tell=lambda done, total: None):
+    """검토한 계획을 한 거래로 쓴다(도중에 실패하면 아무것도 들어가지 않는다). tell(쓴 수, 쓸 수)은 묶음 하나를 쓸 때마다 부른다."""
     ensure_schema(session)
     fingerprint = hashlib.sha256(canonical(plan).encode()).hexdigest()
     after = desired(plan)
@@ -589,12 +650,12 @@ def commit(session, plan):
         except ValueError as exc:
             raise Conflict(str(exc)) from exc
         if references != (plan.get('references') or {}):
-            raise Conflict('검토한 기존 Skill 참조 대상/소유권이 변경됐습니다. 다시 검토하세요')
+            raise Conflict('검토한 뒤에 연결한 등록 절차가 바뀌었습니다. 문서를 다시 열어 검토하세요.')
         old = tx.run('MATCH (b:ManualIngestionBatch {id:$id}) RETURN properties(b) AS b', id=plan['batch']).single()
         if old:
             old = old['b']
             if old['tenant'] != plan['tenant'] or old['fingerprint'] != fingerprint or old['status'] != 'ACTIVE':
-                raise Conflict('배치 ID가 이미 다른 내용/상태로 사용됐습니다')
+                raise Conflict('이 검토본은 이미 적재했거나 되돌린 것입니다. 문서를 다시 열어 새로 검토하세요.')
             current = tx.run('MATCH (d:ManualIngestionDocument {id:$id}) RETURN d.head AS head',
                              id=plan['document']).single()
             is_current = bool(current and current['head'] == plan['batch'])
@@ -610,17 +671,17 @@ def commit(session, plan):
             if issues:
                 raise ValueError(' / '.join(i['message'] for i in issues))
             if checked != plan:
-                raise Conflict('검토 뒤 구매 규칙 입력의 현재 정의가 바뀌었습니다. 다시 조회·검토하세요')
+                raise Conflict('검토한 뒤에 구매 규칙이 읽는 값의 정의가 바뀌었습니다. 문서를 다시 열어 검토하세요.')
         head = tx.run('MATCH (d:ManualIngestionDocument {id:$id}) RETURN d.head AS head, d.snapshot AS snapshot',
                       id=plan['document']).single()
         if (head['head'] if head else None) != plan['previous_batch']:
-            raise Conflict('현재 문서 판본이 문서 등록 이후 변경됐습니다. 문서를 다시 등록해 검토하세요')
+            raise Conflict(NEWER_VERSION)
         expected = json.loads(head['snapshot']) if head else {'nodes': [], 'edges': []}
         foreign = _foreign_references(tx, plan['document'], owned_keys(expected))
         before, history, screen = _snapshot(tx, plan['document'], owned_keys(expected), foreign, expected)
-        _check_unchanged(expected, before, '적재 뒤 문서 그래프(속성/규칙/관계)가 바뀌었습니다. 변경 내용을 먼저 조정하세요')
+        _check_unchanged(expected, before, '적재한 뒤에 이 문서의 지식이 지식 지도에서 따로 바뀌어 덮어쓰지 않았습니다. 바뀐 것을 원래대로 돌린 뒤 다시 하세요')
         _validate_targets(tx, after, owned_keys(before), before)
-        provenance_kept, detached, reattached = _replace(tx, before, after, history, foreign, screen)
+        provenance_kept, detached, reattached = _replace(tx, before, after, history, foreign, screen, tell)
         receipt = dict(_receipt(plan, at), removed=removed_nodes(before, after), provenance_kept=provenance_kept,
                        **_history_receipt(history, detached, reattached))
         tx.run('CREATE (b:ManualIngestionBatch) SET b=$props', props=dict(id=plan['batch'], tenant=plan['tenant'],
@@ -634,7 +695,7 @@ def commit(session, plan):
 
 def rollback(session, tenant, batch, by):
     if not isinstance(by, str) or not by.strip():
-        raise ValueError('되돌리는 담당자가 필요합니다')
+        raise ValueError('담당자 정보가 없어 되돌리지 않았습니다. 화면을 새로 고친 뒤 다시 하세요.')
     ensure_schema(session)
 
     def run(tx):
@@ -649,7 +710,7 @@ def rollback(session, tenant, batch, by):
         document = record['document']
         head = tx.run('MATCH (d:ManualIngestionDocument {id:$id}) RETURN d.head AS head', id=document).single()
         if not head or head['head'] != batch:
-            raise Conflict('최신 판본부터 순서대로 되돌려야 합니다')
+            raise Conflict('가장 최근에 적재한 판본부터 차례로 되돌리세요.')
         after = json.loads(record['after'])
         try:
             manual_references.check_plan(tx, json.loads(record['plan']))
@@ -657,13 +718,13 @@ def rollback(session, tenant, batch, by):
             raise Conflict(str(exc)) from exc
         foreign = _foreign_references(tx, document, owned_keys(after))
         current, history, screen = _snapshot(tx, document, owned_keys(after), foreign, after)
-        _check_unchanged(after, current, '적재 뒤 문서 그래프(속성/규칙/관계)가 바뀌어 되돌릴 수 없습니다. 먼저 변경을 검토하세요')
+        _check_unchanged(after, current, '적재한 뒤에 이 문서의 지식이 지식 지도에서 따로 바뀌어 되돌리지 않았습니다. 바뀐 것을 원래대로 돌린 뒤 다시 하세요')
         before = json.loads(record['before'])
         if record.get('previous'):
             prior = tx.run('MATCH (b:ManualIngestionBatch {id:$id,tenant:$tenant}) RETURN b.plan AS plan',
                            id=record['previous'], tenant=tenant).single()
             if not prior:
-                raise Conflict('복원할 이전 원문 판본의 검토 기록이 없습니다')
+                raise Conflict('되돌아갈 이전 판본의 기록이 없어 되돌리지 않았습니다.')
             try:
                 manual_references.check_plan(tx, json.loads(prior['plan']))
             except ValueError as exc:

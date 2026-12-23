@@ -19,12 +19,13 @@
         1) 검증(아무것도 바꾸지 않음): 형식 · 판수 · 칸 · 이름 겹침 · 참조(스킬 · 도구 서버 · 에이전트 · 흐름 · 판본) ·
            흐름은 B3 사전 검사를 그대로 돌리고 다시 만든 정의가 파일의 해시와 같은지 · 비밀값 필요 → 422 사유
         2) 진행 중 처리 건 확인(아래 reset 과 같은 조건) → 409, 아무것도 바꾸지 않음
-        3) 지금 학생 구성을 안에서만 보관(비밀값 포함, 응답에 싣지 않음) — MCP 는 저장소 행 그대로(mcp_registry.snapshot) →
+        3) 지금 학생 구성을 안에서만 보관(비밀값 포함, 응답에 싣지 않음) — 저장소 행 그대로(snapshot_rows · mcp_registry.snapshot) →
            되돌리기(B4 · B3 · B1 · B2 — 비밀 값 표 · 질문 기록 · 채점 · 시험 기록은 구성이 아니라 그대로)
         4) 순서대로 적용: MCP → 스킬 → 에이전트 → 역할 → 흐름 등록(B3 경로, 사전 검사 통과해야) → 단계 배정 → 배포
         5) 다시 내보내 파일 내용과 같은지 대조(빈 성공 금지)
         실패하면 어디서 왜 실패했는지 + 적용된 것 · 안 된 것, 그리고 3)의 보관본으로 적용 전 상태를 다시 세운다(rolled_back).
-        MCP 보관본은 행 그대로 다시 쓴다 — 실시간 연결 검사를 다시 하지 않아 그 순간 외부 서버가 꺼져 있어도 학생 구성이 사라지지 않는다.
+        보관본은 저장소의 행 그대로다(snapshot_rows · mcp_registry.snapshot) — 다시 만들거나 다시 검사하지 않고 같은 행을 도로 쓴다. 전에는 보관본을
+        파일과 같은 검사로 다시 세워, 기준 흐름이 바뀌었거나 옛 판본의 에이전트를 지운 PC 에서는 되살리지 못하고 학생이 만든 것이 사라졌다.
         같은 파일을 두 번 가져와도 되돌리기 → 적용이라 같은 결과다.
   POST /api/config/reset    하나의 "기준으로 되돌리기" — 학생이 만든 것을 한 번에 처음 상태로: 지식(포털에서 적재한 문서 판본 · 업무 DB 표 정의 묶음 ·
         화면에서 만든 조치 방법 — 이미 있는 묶음별 되돌리기를 그대로 부른다, knowledge_reset) → B4 deploy-reset → B3 flows reset →
@@ -58,6 +59,7 @@ from . import bpmn_import, mcp_check, mcp_registry, mcp_secrets, student_cases
 from . import progress as progress_log
 from .agents_store import SKILL_NAME_RE, csv_list
 from .bpmn_store import FlowStore, next_version
+from .definition_registry import content_of
 
 log = logging.getLogger("process.config_bundle")
 
@@ -65,18 +67,21 @@ FORMAT = "hyd-config-bundle"
 # 2: 흐름 판본 번호는 파일 안 꼬리표 · 정의 해시는 판본 번호를 뺀 내용(P3-01 — 되돌린 PC 는 같은 번호를 다시 쓰지 않는다)
 # 3: 학생이 만든 역할(roles)을 담고 「역할 ← 사람」(role_members)은 담지 않는다. 판수 2 파일은 역할 없이 그 역할의 구성원 줄만 있어
 #    불러오면 흐름의 레인이 가리킬 역할이 없다 — 읽지 않고 다시 내보내라고 거절한다(옛 칸을 읽어 주는 길을 두지 않는다).
-FORMAT_VERSION = 3
+# 4: 정의 해시가 기준 흐름의 판본 번호를 넣지 않는다(definition_registry.content_of). 판수 3 은 그 해시 하나만 다르다 — 해시를 버리고 읽는다. 흐름은 어차피 그림과
+#    단계 설정으로 다시 검사해 만들고, 포털을 새 판으로 올리기 전에 받아 둔 파일은 다시 받을 곳이 없다.
+FORMAT_VERSION = 4
+HASH_CHANGED = 3
 ROLE_ID_PREFIX = "role:"
 SECRET_RE = re.compile(r"\$\{HYD_SECRET:([^}]+)\}")
 AGENT_ID_RE = re.compile(r"^agent:u-[0-9a-f]{4,32}$")
 CONTENT_KEYS = ("mcp_servers", "skills", "agents", "roles", "flows", "assignments", "deployments")
 STEPS = (("mcp", "도구 서버"), ("skills", "스킬"), ("agents", "에이전트"), ("roles", "역할"),
          ("flows", "흐름 등록"), ("assignments", "단계 배정"), ("deployments", "배포"))
-STEP_LABEL = dict(STEPS) | {"reset": "적용 전 되돌리기", "verify": "적용 뒤 대조"}
+STEP_LABEL = dict(STEPS) | {"reset": "지금 구성 지우기", "verify": "파일과 같은지 확인"}
 CHECK_STEP = ("check", "진행 중인 처리 건 확인")
-RESET_STEPS = (("knowledge_reset", "적재한 문서 · 업무 DB 표 정의 · 화면에서 만든 조치 방법 되돌리기"),
-               ("deploy_reset", "배포 되돌리기(경보 → 기준 흐름)"), ("flows_reset", "가져온 흐름 지우기"),
-               ("agents_reset", "내가 만든 에이전트 · 스킬 · 역할 · 배정 지우기"),
+RESET_STEPS = (("knowledge_reset", "등록한 문서 · 업무 DB 표 정의 · 화면에서 만든 조치 방법 되돌리기"),
+               ("deploy_reset", "경보를 기본 제공 흐름으로 되돌리기"), ("flows_reset", "가져온 흐름 지우기"),
+               ("agents_reset", "내가 만든 에이전트 · 스킬 · 역할 · 단계 배정 지우기"),
                ("mcp_reset", "내가 등록한 도구 서버 · 비밀 값 지우기"),
                ("ask_reset", "끝난 질문 기록 지우기"), ("eval_reset", "판단 채점 정답표 · 실행 기록 지우기"),
                ("trials_reset", "시험 비교 기록 지우기"))
@@ -99,9 +104,8 @@ def _now() -> str:
 
 
 def definition_hash(raw: dict) -> str:
-    """정의 내용의 해시 — 판본 번호(version)는 뺀다. 번호는 등록하는 PC 가 정한다(bpmn_store: 한 번 쓴 번호는 되돌린 뒤에도 다시 쓰지 않음)."""
-    body = {k: v for k, v in raw.items() if k != "version"}
-    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+    """정의 내용의 해시 — 무엇을 빼는지는 definition_registry.content_of(판본 번호 · 기준 흐름 판본 기록)."""
+    return hashlib.sha256(json.dumps(content_of(raw), sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
 def _token(slot: str) -> str:
@@ -188,7 +192,7 @@ def export_bundle(rt, base_loader, *, include_secrets: bool = False) -> dict:
         try:
             servers.append(server_item(name, entry, include_secrets=include_secrets))
         except ValueError as e:
-            not_included.append({"what": f"도구 서버 '{name}'", "reason": f"설정을 읽을 수 없어 담지 않았습니다 — {e}"})
+            not_included.append({"what": f"도구 서버 「{name}」", "reason": f"설정이 잘못돼 담지 않았습니다. {e}"})
     skills = [{"skill_name": s["skill_name"], "description": s.get("description") or "", "content": s.get("content") or ""}
               for s in repo.list_skills(tenant) if A.origin_of(s) == A.USER]
     agents = []
@@ -225,8 +229,8 @@ def export_bundle(rt, base_loader, *, include_secrets: bool = False) -> dict:
             deployed.append({"definition_id": f["definition"], "version": f["version"], "patterns": f["patterns"],
                              **({"class_flow": True} if f.get("class_flow") else {})})   # 불러오기가 수업 흐름으로 다시 배포한다
         else:
-            not_included.append({"what": f"배포된 흐름 '{f['definition']}' 판본 {f['version']}",
-                                 "reason": "포털 흐름 가져오기(B3)로 등록한 판본이 아니라(관리 화면 JSON 등록 등) 구성 파일에 담지 않았습니다"})
+            not_included.append({"what": f"배포된 흐름 「{f['definition']}」 판본 {f['version']}",
+                                 "reason": "[흐름 가져오기]로 넣은 그림이 아니라 담지 않았습니다"})
     ref = routes["reference"]
     reference = {"definition_id": ref["definition"], "version": ref["deployed_version"]} if ref.get("changed") else None
     base = base_loader(rt) or {}
@@ -241,8 +245,8 @@ def export_bundle(rt, base_loader, *, include_secrets: bool = False) -> dict:
             "base": {"definition": rt.defn.id, "version": getattr(rt, "base_version", None) or rt.defn.raw.get("version"),
                      "parts_from": {"id": base.get("processDefinitionId"), "version": base.get("version")}},
             "note": "내가 만든 것을 담은 구성 파일입니다. 기본 제공 에이전트 · 스킬 · 역할 · 도구 서버는 담지 않습니다. 기본 제공 흐름은 지금 배포된 "
-                    "판본을 함께 담습니다(불러오기가 흐름을 모두 내리고 이 파일대로 다시 세웁니다). "
-                    "도구 서버의 비밀값은 담지 않고 ${HYD_SECRET:칸} 자리표시로 남깁니다 — 불러올 때 입력합니다.",
+                    "판본을 함께 담습니다. 불러오면 지금 흐름을 모두 지우고 이 파일의 흐름으로 바꿉니다. "
+                    "도구 서버의 비밀 값은 담지 않습니다. 불러올 때 다시 적습니다.",
             "summary": {"mcp_servers": len(servers), "skills": len(skills), "agents": len(agents), "roles": len(roles),
                         "flows": len(mine), "flow_versions": sum(len(f["versions"]) for f in mine),
                         "assignments": len(assignments),
@@ -266,13 +270,13 @@ def blocking(rt, *, keep_class: bool) -> list[dict]:
     out = []
     running = FlowStore(rt.repo, rt.tenant_id).running(keep=class_flow_ids(rt) if keep_class else frozenset())
     if running:
-        whose = "내가 가져온 흐름" if keep_class else "내가 가져온 흐름이나 기본 제공 흐름(불러오기는 기본 제공 흐름도 파일 내용으로 다시 세웁니다)"
-        out.append({"step": "flows_reset", "reason": f"{whose}으로 진행 중인 처리 건 {len(running)}건 — 끝내거나 닫은 뒤 다시 하세요",
+        whose = "내가 가져온 흐름" if keep_class else "내가 가져온 흐름이나 기본 제공 흐름(불러오면 기본 제공 흐름도 파일의 것으로 바뀝니다)"
+        out.append({"step": "flows_reset", "reason": f"{whose}으로 진행 중인 처리 건이 {len(running)}건 있습니다. 끝내거나 닫은 뒤 다시 하세요",
                     "items": running})
     mine = [u["id"] for u in rt.repo.list_users(None, rt.tenant_id) if u.get("is_agent") and A.origin_of(u) == A.USER]
     busy = A.running_rows(rt.repo, rt.tenant_id, mine)
     if busy:
-        out.append({"step": "agents_reset", "reason": f"내가 만든 에이전트가 지금 실행 중인 작업 {len(busy)}건 — 끝난 뒤 되돌리세요",
+        out.append({"step": "agents_reset", "reason": f"내가 만든 에이전트가 지금 하고 있는 작업이 {len(busy)}건 있습니다. 끝난 뒤 다시 하세요",
                     "items": [{"proc_inst_id": w.get("proc_inst_id"), "activity_id": w.get("activity_id"), "agent_id": w.get("user_id")} for w in busy]})
     return out
 
@@ -280,7 +284,7 @@ def blocking(rt, *, keep_class: bool) -> list[dict]:
 def _refuse_if_busy(rt, verb: str, *, keep_class: bool) -> None:
     found = blocking(rt, keep_class=keep_class)
     if found:
-        raise BundleError(409, f"진행 중인 처리 건이 있어 {verb} 않았습니다(아무것도 바꾸지 않았습니다) — " + " / ".join(b["reason"] for b in found),
+        raise BundleError(409, f"진행 중인 처리 건이 있어 {verb} 않았습니다. 아무것도 바꾸지 않았습니다. " + " ".join(b["reason"] + "." for b in found),
                           blocking=found)
 
 
@@ -324,7 +328,7 @@ def knowledge_reset(graph, tenant: str, by: str) -> dict:
     out = {"documents": [], "skills": [], "ddl_batches": [], "base_missing": []}
 
     def stop(what: str, reason: str):
-        raise KnowledgeResetStopped(f"{josa(what, '을')} 되돌리지 못했습니다 — {reason}", out)
+        raise KnowledgeResetStopped(f"{josa(what, '을')} 되돌리지 못했습니다. 까닭: {reason}", out)
 
     def one_pass(session) -> tuple[bool, list[tuple[str, str]]]:
         progressed, blocked = False, []
@@ -334,7 +338,7 @@ def knowledge_reset(graph, tenant: str, by: str) -> dict:
             try:
                 done = manual_graph.rollback(session, tenant, r["batch"], by)
             except manual_graph.Conflict as e:
-                blocked.append((f"적재한 문서 「{r.get('filename') or r['batch']}」", f"{e} (「지식 › 문서 등록」의 등록 이력에서 그 문서를 확인하세요)"))
+                blocked.append((f"등록한 문서 「{r.get('filename') or r['batch']}」", f"{e} (「지식 › 문서 등록」의 등록 이력에서 그 문서를 확인하세요)"))
                 continue
             out["documents"].append({"filename": r.get("filename"), "batch": r["batch"], "restored_batch": done.get("restored_batch")})
             progressed = True
@@ -392,7 +396,7 @@ def _reset_steps(rt, by: str, *, records: bool, keep_class: bool, progress=progr
     kept: set[str] = set()
 
     def deploy_reset():
-        out = flow_deploy.deploy_reset(rt, by, "기준으로 되돌리기(구성 전체)", include_class=not keep_class)
+        out = flow_deploy.deploy_reset(rt, by, "구성 전체를 기준으로 되돌리기", include_class=not keep_class)
         kept.update(k["definition"] for k in out.get("kept") or [])
         return out
 
@@ -424,7 +428,7 @@ def _reset_steps(rt, by: str, *, records: bool, keep_class: bool, progress=progr
             progress.fail(step, reason)
             conflict = getattr(e, "status", None) == 409 or type(e).__name__ in ("FlowBusy", "KnowledgeResetStopped")
             raise BundleError(409 if conflict else 500,
-                              f"되돌리기가 '{labels[step]}' 단계에서 멈췄습니다 — {reason}", done=done, failed_step=step,
+                              f"「{labels[step]}」에서 멈췄습니다. 까닭: {reason}", done=done, failed_step=step,
                               partial=getattr(e, "partial", None),          # 멈춘 단계가 그때까지 한 일(지식: 이미 되돌린 문서 · 조치 방법 · 묶음)
                               not_done=[s for s, _ in work if s not in {d['step'] for d in done} and s != step]) from e
         if step == "deploy_reset":
@@ -443,7 +447,7 @@ def _reset_text(step: str, r: dict) -> str:
     if step == "knowledge_reset":
         docs = r.get("documents") or []
         back = sum(1 for d in docs if d.get("restored_batch"))
-        return (f"적재한 문서 판본 {len(docs)}개" + (f"(그 가운데 {back}개는 앞 판본으로 돌아감)" if back else "")
+        return (f"등록한 문서 판본 {len(docs)}개" + (f"(그 가운데 {back}개는 앞 판본으로 돌아감)" if back else "")
                 + f" · 화면에서 만든 조치 방법 {len(r.get('skills') or [])}개 · 업무 DB 표 정의 묶음 {len(r.get('ddl_batches') or [])}개")
     if step == "deploy_reset":
         return r.get("message") or ""
@@ -452,18 +456,19 @@ def _reset_text(step: str, r: dict) -> str:
     if step == "agents_reset":
         return (f"에이전트 {r.get('agents', 0)} · 스킬 {r.get('skills', 0)} · 스킬 붙이기 {r.get('attachments', 0)} · 단계 배정 {r.get('assignments', 0)} · "
                 f"역할 {r.get('roles', 0)}" + (f"(흐름이 쓰는 역할 {len(r['kept_roles'])}개는 남김)" if r.get('kept_roles') else '')
+                + (f" · 흐름이 쓰는 에이전트 {len(r['kept_agents'])}개는 남김" if r.get('kept_agents') else '')
                 + f" · 기본 담당으로 돌린 열린 단계 {len(r.get('returned_tasks') or [])}")
     if step == "mcp_reset":
         if r.get("locked"):
             kept = r.get("kept_servers") or []
             return ((f"내 도구 서버 {len(kept)}개({', '.join(kept)})와 비밀 값 {r.get('kept_secrets', 0)}개는 지우지 않고 남겼습니다" if kept or r.get("kept_secrets")
-                     else "지울 내 도구 서버 · 비밀 값이 없습니다") + f" — {r['locked']}")
+                     else "지울 내 도구 서버 · 비밀 값이 없습니다") + f". {r['locked']}")
         return (f"서버 {len(r.get('removed_servers') or [])}({', '.join(r.get('removed_servers') or []) or '없음'}) · 검사 기록 {r.get('removed_checks', 0)} · "
                 f"비밀 값 {r.get('removed_secrets', 0)}")
     if step == "eval_reset":
         return f"정답표 항목 {r.get('golden_items', 0)} · 채점 실행 {r.get('runs', 0)}"
     if step == "trials_reset":
-        return f"시험 실행 {r.get('trials', 0)} · 입력 스냅숏 {r.get('snapshots', 0)}"
+        return f"시험 {r.get('trials', 0)} · 저장된 입력 {r.get('snapshots', 0)}"
     return r.get("note") or ""
 
 
@@ -471,7 +476,7 @@ def _reset_text(step: str, r: dict) -> str:
 RESET_KEPT = (
     "기본 제공 에이전트 · 스킬 · 역할 · 도구 서버 · 흐름과 기본 제공 문서에서 넣은 지식",
     "처리 건과 처리 건 기록(지운 흐름으로 끝난 처리 건은 목록에서 숨깁니다)",
-    "모의 업무 시스템에 생긴 발주 · 정비 요청과 가상 설비의 상태 — 「유압 설비 › 결함 시뮬레이션」의 [설비 초기화] · [업무 데이터 초기화]로 되돌립니다",
+    "모의 업무 시스템에 생긴 발주 · 정비 요청과 가상 설비의 상태(「유압 설비 › 결함 시뮬레이션」의 [설비 초기화] · [업무 데이터 초기화]로 되돌립니다)",
 )
 
 
@@ -481,7 +486,7 @@ def reset_summary(steps: list[dict]) -> dict:
     k, a, m = by_step.get("knowledge_reset") or {}, by_step.get("agents_reset") or {}, by_step.get("mcp_reset") or {}
     f = by_step.get("flows_reset") or {}
     removed = [text for n, text in (
-        (len(k.get("documents") or []), f"적재한 문서 판본 {len(k.get('documents') or [])}개"),
+        (len(k.get("documents") or []), f"등록한 문서 판본 {len(k.get('documents') or [])}개"),
         (len(k.get("skills") or []), f"화면에서 만든 조치 방법 {len(k.get('skills') or [])}개"),
         (len(k.get("ddl_batches") or []), f"업무 DB 표 정의 묶음 {len(k.get('ddl_batches') or [])}개"),
         (f.get("definitions", 0), f"내가 가져온 흐름 {f.get('definitions', 0)}개(판본 {f.get('versions', 0)}개)"),
@@ -495,8 +500,10 @@ def reset_summary(steps: list[dict]) -> dict:
     kept = list(RESET_KEPT)
     if a.get("kept_roles"):
         kept.append(f"흐름이나 조치 방법이 쓰는 내 역할 {len(a['kept_roles'])}개")
+    if a.get("kept_agents"):
+        kept.append(f"흐름이 단계를 맡긴 내 AI 에이전트 {len(a['kept_agents'])}개({' · '.join(x['name'] for x in a['kept_agents'])})와 그 스킬")
     if m.get("locked") and (m.get("kept_servers") or m.get("kept_secrets")):
-        kept.append(f"내 도구 서버 {len(m.get('kept_servers') or [])}개와 비밀 값 {m.get('kept_secrets', 0)}개 — {m['locked']}")
+        kept.append(f"내 도구 서버 {len(m.get('kept_servers') or [])}개와 비밀 값 {m.get('kept_secrets', 0)}개. {m['locked']}")
     return {"removed": removed, "kept": kept, "base_missing": list(k.get("base_missing") or [])}
 
 
@@ -504,12 +511,12 @@ def reset_all(rt, *, by: str, audit=None, progress=progress_log.SILENT, graph=No
     """하나의 '기준으로 되돌리기'. 먼저 409 조건을 모두 점검하고, 하나라도 있으면 아무것도 지우지 않는다.
     graph · servers_locked 는 _reset_steps 의 것(지식 그래프 세션 · 도구 서버를 지울 수 없는 단계의 까닭)."""
     if not _LOCK.acquire(blocking=False):
-        raise BundleError(409, "다른 되돌리기 · 불러오기가 진행 중입니다 — 끝난 뒤 다시 누르세요")
+        raise BundleError(409, "다른 되돌리기나 불러오기가 진행 중입니다. 끝난 뒤 다시 하세요")
     try:
         progress.plan([CHECK_STEP, *reset_plan(True)])
         progress.start("check")
         _refuse_if_busy(rt, "되돌리지", keep_class=True)
-        progress.done("check", "막는 처리 건 없음")
+        progress.done("check", "진행 중인 처리 건 없음")
         steps = _reset_steps(rt, by, records=True, keep_class=True, progress=progress, graph=graph, servers_locked=servers_locked)
     finally:
         _LOCK.release()
@@ -518,9 +525,9 @@ def reset_all(rt, *, by: str, audit=None, progress=progress_log.SILENT, graph=No
     from hydcommon.words import josa
     summary = reset_summary(steps)
     return {"steps": steps, **summary,
-            "message": ("기준으로 되돌렸습니다 — " + (josa(", ".join(summary["removed"]), "을") + " 지웠습니다" if summary["removed"] else "지울 것이 없었습니다")
-                        + ". 끝난 질문 기록, 판단 채점의 정답표와 실행 기록, 에이전트 시험 비교 기록도 비웠습니다. 기본 제공 것과 처리 건 기록은 그대로입니다"
-                        + (f". 기본 제공 문서 {', '.join(summary['base_missing'])}의 지식은 문서 등록 이력에서 비운 채라 지금 없습니다 — "
+            "message": ("기준으로 되돌렸습니다. " + (josa(", ".join(summary["removed"]), "을") + " 지웠습니다" if summary["removed"] else "지울 것이 없었습니다")
+                        + ". 끝난 질문 기록, 판단 채점의 정답표와 실행 기록, 에이전트 시험 비교 기록도 비웠습니다. 기본으로 제공한 것과 처리 건 기록은 그대로입니다"
+                        + (f". 기본 제공 문서 {', '.join(summary['base_missing'])}의 지식은 문서 등록 이력에서 지운 채라 지금 없습니다. "
                            "「지식 › 문서 등록」의 제공 문서에서 골라 다시 넣으세요"
                            if summary["base_missing"] else ""))}
 
@@ -538,26 +545,26 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
     """파일을 검사해 적용 계획을 돌려준다. 문제가 있으면 BundleError(422, problems | needs_secrets)."""
     problems: list[dict] = []
     if not isinstance(bundle, dict):
-        raise BundleError(422, "구성 파일이 JSON 객체가 아닙니다", problems=[_problem("파일", "JSON 객체({…})여야 합니다")])
+        raise BundleError(422, "구성 파일을 읽을 수 없습니다. [구성 파일 받기]로 받은 파일을 고르세요", problems=[_problem("파일", "구성 파일의 모양이 아닙니다")])
     if bundle.get("format") != FORMAT:
-        raise BundleError(422, f"구성 파일 형식이 아닙니다 — 형식 이름 '{_text(bundle.get('format'))[:40]}' (기대: {FORMAT})",
-                          problems=[_problem("형식 이름", f"'{FORMAT}' 이어야 합니다")])
+        raise BundleError(422, "이 파일은 포털의 구성 파일이 아닙니다. [구성 파일 받기]로 받은 파일을 고르세요",
+                          problems=[_problem("파일", "구성 파일의 모양이 아닙니다")])
     version = bundle.get("format_version")
-    if isinstance(version, int) and not isinstance(version, bool) and version < FORMAT_VERSION:
-        raise BundleError(422, f"이 구성 파일은 옛 형식입니다(판수 {version}) — 만든 PC의 포털에서 다시 받으세요. 이 포털은 판수 {FORMAT_VERSION} 만 읽습니다",
-                          problems=[_problem("판수", f"옛 형식({version})입니다 — 다시 받은 파일(판수 {FORMAT_VERSION})을 쓰세요")])
-    if version != FORMAT_VERSION:
-        raise BundleError(422, f"구성 파일 판수 {_text(version)[:20]}{particle(_text(version)[:20], '은')} 읽을 수 없습니다 — 이 포털은 판수 {FORMAT_VERSION} 만 읽습니다",
-                          problems=[_problem("판수", f"{FORMAT_VERSION} 이어야 합니다")])
+    if isinstance(version, int) and not isinstance(version, bool) and version < HASH_CHANGED:
+        raise BundleError(422, f"이 구성 파일은 옛 형식({version})입니다. 이 포털이 읽는 형식은 {FORMAT_VERSION}입니다. 파일을 만든 PC의 포털을 최신으로 올린 뒤 다시 받으세요",
+                          problems=[_problem("파일 형식", f"{version}입니다. 이 포털은 {FORMAT_VERSION}만 읽습니다")])
+    if version not in (HASH_CHANGED, FORMAT_VERSION) or isinstance(version, bool):
+        raise BundleError(422, f"이 포털이 읽는 형식은 {FORMAT_VERSION}입니다. 이 PC의 포털을 최신으로 올리거나, 파일을 만든 PC에서 다시 받으세요",
+                          problems=[_problem("파일 형식", f"이 포털은 {FORMAT_VERSION}만 읽습니다")])
     content = bundle.get("content")
     if not isinstance(content, dict):
-        raise BundleError(422, "구성 파일에 내용(content)이 없습니다", problems=[_problem("내용", "content 객체가 없습니다")])
+        raise BundleError(422, "구성 파일에 내용이 없습니다. 다시 받은 파일을 고르세요", problems=[_problem("파일", "내용이 없습니다")])
     for key in CONTENT_KEYS:
         want = dict if key == "deployments" else list
         if not isinstance(content.get(key, want()), want):
-            problems.append(_problem(f"내용의 {CONTENT_WORDS[key]}", "목록이어야 합니다" if want is list else "객체여야 합니다"))
+            problems.append(_problem(f"내용의 {CONTENT_WORDS[key]}", "읽을 수 없습니다"))
     if problems:
-        raise BundleError(422, f"구성 파일을 받을 수 없습니다 ({len(problems)}건) — {problems[0]['where']}: {problems[0]['reason']}", problems=problems)
+        raise BundleError(422, f"구성 파일에 맞지 않는 곳이 {len(problems)}개 있어 불러오지 않았습니다. {problems[0]['where']}: {problems[0]['reason']}", problems=problems)
     repo, tenant = rt.repo, rt.tenant_id
     secrets = secrets if isinstance(secrets, dict) else {}
     users = repo.list_users(None, tenant)
@@ -567,17 +574,21 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
 
     # -- MCP
     plan_servers, skipped, needs = [], [], []
+    if version == HASH_CHANGED:
+        old = [v for f in content.get("flows") or [] if isinstance(f, dict) for v in f.get("versions") or [] if isinstance(v, dict) and v.pop("definition_sha256", None)]
+        if old:
+            skipped.append({"what": "흐름이 내보낼 때와 똑같은지 대조", "reason": "포털을 새 판으로 올리기 전에 받은 파일이라 대조할 값의 계산이 다릅니다. 그림과 단계 설정은 지금 포털의 검사로 다시 확인했습니다"})
     seen = set()
     for i, item in enumerate(content.get("mcp_servers") or []):
         where = f"도구 서버 {i + 1}번째"
         if not isinstance(item, dict):
-            problems.append(_problem(where, "객체여야 합니다")); continue
+            problems.append(_problem(where, "읽을 수 없습니다")); continue
         name = _text(item.get("name")).strip()
-        where = f"도구 서버 '{name or i + 1}'"
+        where = f"도구 서버 「{name or i + 1}」"
         if not mcp_registry.NAME_RE.match(name):
-            problems.append(_problem(where, "이름은 소문자 · 숫자 · 하이픈 1~40자여야 합니다")); continue
+            problems.append(_problem(where, "이름은 영문 소문자나 숫자로 시작해 소문자 · 숫자 · 하이픈(-)으로 40자까지 적습니다")); continue
         if name in mcp_registry.BASE_SERVERS:
-            problems.append(_problem(where, "기준(기본 제공) 서버 이름입니다 — 구성 파일에는 내가 등록한 서버만 담습니다")); continue
+            problems.append(_problem(where, "기본 제공 서버의 이름입니다. 구성 파일에는 내가 등록한 서버만 담습니다")); continue
         if name in seen:
             problems.append(_problem(where, "같은 이름의 서버가 파일에 두 번 있습니다")); continue
         seen.add(name)
@@ -587,8 +598,8 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
         labels = {s.get("slot"): s.get("label") for s in item.get("secrets") or [] if isinstance(s, dict)}
         if missing:
             if skip_missing_secrets:
-                skipped.append({"what": f"도구 서버 '{name}'", "server": name,
-                                "reason": "비밀값(" + ", ".join(labels.get(s) or s for s in missing) + ")을 넣지 않아 이 서버만 건너뛰었습니다"})
+                skipped.append({"what": f"도구 서버 「{name}」", "server": name,
+                                "reason": "비밀 값(" + ", ".join(labels.get(s) or s for s in missing) + ")을 넣지 않아 이 서버만 건너뛰었습니다"})
                 continue
             needs.append({"server": name, "slots": [{"slot": s, "label": labels.get(s) or s} for s in missing]})
             continue
@@ -596,7 +607,7 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
             body = register_body(item, {s: _text(given.get(s)) for s in slots})
             entry = mcp_registry.entry_from_body(body)
         except KeyError as e:
-            problems.append(_problem(where, f"자리표시 {e} 에 넣을 값이 없습니다")); continue
+            problems.append(_problem(where, f"비밀 값 「{labels.get(e.args[0]) or e.args[0]}」을 적고 다시 불러오세요")); continue
         except mcp_registry.RegistryError as e:
             problems.append(_problem(where, e.reason)); continue
         refs = mcp_secrets.references(entry)
@@ -607,24 +618,24 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
             if absent:
                 problems.append(_problem(where, mcp_secrets.missing_reason(name, absent))); continue
         plan_servers.append({"name": name, "body": dict(body, name=name)})
-    skipped_servers = {s["server"] for s in skipped}
+    skipped_servers = {s["server"] for s in skipped if "server" in s}      # 건너뛴 것에는 서버가 아닌 것도 있다(옛 파일의 흐름 대조)
     file_servers = {s["name"] for s in plan_servers} | {n["server"] for n in needs}     # 비밀값을 기다리는 서버도 파일에 있는 서버
 
     # -- 스킬
     plan_skills, seen = [], set()
     for i, s in enumerate(content.get("skills") or []):
         if not isinstance(s, dict):
-            problems.append(_problem(f"스킬 {i + 1}번째", "객체여야 합니다")); continue
+            problems.append(_problem(f"스킬 {i + 1}번째", "읽을 수 없습니다")); continue
         name = _text(s.get("skill_name")).strip()
-        where = f"스킬 '{name or i + 1}'"
+        where = f"스킬 「{name or i + 1}」"
         if not SKILL_NAME_RE.match(name):
-            problems.append(_problem(where, "스킬 폴더 이름은 영문 소문자 · 숫자 · 하이픈만 씁니다(최대 64자)")); continue
+            problems.append(_problem(where, "스킬 이름은 영문 소문자 · 숫자 · 하이픈(-)으로 64자까지 적습니다")); continue
         if name in seen:
             problems.append(_problem(where, "같은 이름의 스킬이 파일에 두 번 있습니다")); continue
         seen.add(name)
         old = repo.get_skill(tenant, name)
         if old is not None and A.origin_of(old) != A.USER:
-            problems.append(_problem(where, "기본 스킬과 이름이 같습니다 — 기준은 덮어쓰지 않습니다")); continue
+            problems.append(_problem(where, "기본 제공 스킬과 이름이 같습니다. 기본 제공 스킬은 덮어쓰지 않습니다")); continue
         try:
             A.skill_fields(name, {"description": s.get("description"), "content": s.get("content")})
         except A.AuthoringError as e:
@@ -638,18 +649,18 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
     seed_names = {(u.get("username") or "").strip().lower() for u in seed_users.values() if u.get("is_agent")}
     for i, a in enumerate(content.get("agents") or []):
         if not isinstance(a, dict):
-            problems.append(_problem(f"에이전트 {i + 1}번째", "객체여야 합니다")); continue
+            problems.append(_problem(f"에이전트 {i + 1}번째", "읽을 수 없습니다")); continue
         aid, name = _text(a.get("id")).strip(), _text(a.get("name")).strip()
-        where = f"에이전트 '{name or aid or i + 1}'"
+        where = f"에이전트 「{name or aid or i + 1}」"
         if not AGENT_ID_RE.match(aid):
-            problems.append(_problem(where, f"에이전트 id '{aid[:40]}' 모양이 아닙니다(agent:u-…)")); continue
+            problems.append(_problem(where, f"에이전트 id 「{aid[:40]}」의 형식이 맞지 않습니다")); continue
         if aid in seed_users:
-            problems.append(_problem(where, f"id '{aid}'가 기본 사용자와 겹칩니다")); continue
+            problems.append(_problem(where, f"id 「{aid}」{particle(aid, '이')} 기본 제공 사용자와 겹칩니다")); continue
         if aid in ids or name.lower() in names:
-            problems.append(_problem(where, "같은 id 나 이름의 에이전트가 파일에 두 번 있습니다")); continue
+            problems.append(_problem(where, "id나 이름이 같은 에이전트가 파일에 두 번 있습니다")); continue
         ids.add(aid); names.add(name.lower())
         if name.lower() in seed_names:
-            problems.append(_problem(where, "기본 에이전트와 이름이 같습니다 — 다른 이름을 쓰세요")); continue
+            problems.append(_problem(where, "기본 제공 에이전트와 이름이 같습니다. 다른 이름을 쓰세요")); continue
         model = _text(a.get("model")).strip()
         rules_key = _text(a.get("work_rules")).strip()
         try:                      # 저장과 같은 칸 규칙(이름 · 목표 필수, 길이, 수업 모델, 업무 규칙) — 적용 단계에서 칸 규칙으로 실패하지 않게
@@ -664,13 +675,13 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
             elif t in file_servers or (t in mcp_registry.BASE_SERVERS and t in tenant_servers):
                 tools.append(t)
             else:
-                problems.append(_problem(where, f"도구 서버 '{t}'가 파일에도 기준 서버에도 없습니다(참조 없는 도구 서버)"))
+                problems.append(_problem(where, f"이 에이전트가 쓰는 도구 서버 「{t}」{particle(t, '이')} 파일에 없습니다"))
         if dropped:
-            skipped.append({"what": f"에이전트 '{name}'의 도구 서버 {', '.join(dropped)}", "agent": aid,
-                            "reason": "그 서버를 건너뛰어 이 에이전트 도구에서 뺐습니다"})
+            skipped.append({"what": f"에이전트 「{name}」의 도구 서버 {', '.join(dropped)}", "agent": aid,
+                            "reason": "건너뛴 서버라 이 에이전트의 도구에서 뺐습니다"})
         for sk in csv_list(a.get("skills")):
             if sk not in file_skills and sk not in seed_skills:
-                problems.append(_problem(where, f"스킬 '{sk}'가 파일에도 기본 스킬에도 없습니다(참조 없는 스킬)"))
+                problems.append(_problem(where, f"이 에이전트에 붙은 스킬 「{sk}」{particle(sk, '이')} 파일에 없습니다"))
         plan_agents.append({"id": aid, "body": {"name": name, "goal": _text(a.get("goal")), "role": _text(a.get("role")),
                                                 "persona": _text(a.get("persona")), "model": model, "tools": tools, "work_rules": rules_key},
                             "skills": list(dict.fromkeys(csv_list(a.get("skills"))))})
@@ -682,24 +693,24 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
     plan_roles, ids, names = [], set(), set()
     for i, r in enumerate(content.get("roles") or []):
         if not isinstance(r, dict):
-            problems.append(_problem(f"역할 {i + 1}번째", "객체여야 합니다")); continue
+            problems.append(_problem(f"역할 {i + 1}번째", "읽을 수 없습니다")); continue
         rid, name = _text(r.get("id")).strip(), _text(r.get("name")).strip()
-        where = f"역할 '{name or rid or i + 1}'"
+        where = f"역할 「{name or rid or i + 1}」"
         if not rid.startswith(ROLE_ID_PREFIX) or not rid[len(ROLE_ID_PREFIX):]:
-            problems.append(_problem(where, f"역할 id '{rid[:40]}' 모양이 아닙니다(role:…)")); continue
+            problems.append(_problem(where, f"역할 id 「{rid[:40]}」의 형식이 맞지 않습니다")); continue
         try:                      # 만들기와 같은 칸 규칙(이름 필수 · 길이, 키 모양, 종류) — 적용 단계에서 칸 규칙으로 실패하지 않게
             name, key, kind = A.role_fields({"name": name, "key": rid[len(ROLE_ID_PREFIX):], "kind": r.get("kind")})
         except A.AuthoringError as e:
             problems.append(_problem(where, e.message)); continue
         if ROLE_ID_PREFIX + key != rid:
-            problems.append(_problem(where, f"역할 id '{rid[:40]}'는 소문자로 적어야 합니다")); continue
+            problems.append(_problem(where, f"역할 id 「{rid[:40]}」{particle(rid[:40], '은')} 소문자로 적어야 합니다")); continue
         if rid in seed_users:
-            problems.append(_problem(where, f"id '{rid}'가 기본 역할과 겹칩니다 — 기준은 덮어쓰지 않습니다")); continue
+            problems.append(_problem(where, f"id 「{rid}」{particle(rid, '이')} 기본 제공 역할과 겹칩니다. 기본 제공 역할은 덮어쓰지 않습니다")); continue
         if rid in ids or name.casefold() in names:
-            problems.append(_problem(where, "같은 id 나 이름의 역할이 파일에 두 번 있습니다")); continue
+            problems.append(_problem(where, "id나 이름이 같은 역할이 파일에 두 번 있습니다")); continue
         ids.add(rid); names.add(name.casefold())
         if name.casefold() in seed_role_names:
-            problems.append(_problem(where, "기본 역할과 이름이 같습니다 — 흐름 가져오기가 레인 이름으로 역할을 잇기 때문에 다른 이름을 써야 합니다")); continue
+            problems.append(_problem(where, "기본 제공 역할과 이름이 같습니다. 흐름 그림의 레인은 이름으로 역할을 찾으므로 다른 이름을 써야 합니다")); continue
         plan_roles.append({"id": rid, "name": name, "kind": kind})
 
     # -- 흐름: B3 사전 검사를 적용 뒤의 에이전트 · 역할 목록으로 미리 돌리고, 다시 만든 정의가 파일의 해시와 같은지
@@ -715,31 +726,31 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
     except Exception as e:  # noqa: BLE001
         cat = None
         if content.get("flows"):
-            problems.append(_problem("흐름", f"부품 목록(기준 정의 파일)을 읽지 못했습니다 — {e}"))
+            problems.append(_problem("흐름", f"단계 종류 목록을 읽지 못했습니다. 까닭: {e}"))
     seen = set()
     fstore = FlowStore(repo, tenant)
     for i, f in enumerate(content.get("flows") or []):
         if not isinstance(f, dict):
-            problems.append(_problem(f"흐름 {i + 1}번째", "객체여야 합니다")); continue
+            problems.append(_problem(f"흐름 {i + 1}번째", "읽을 수 없습니다")); continue
         did = _text(f.get("definition_id")).strip()
-        where = f"흐름 '{did or i + 1}'"
+        where = f"흐름 「{did or i + 1}」"
         if not bpmn_import.valid_definition_id(did):
-            problems.append(_problem(where, "흐름 id는 영문자로 시작하고 영문 · 숫자 · _ . - 만 씁니다")); continue
+            problems.append(_problem(where, "흐름 구분 이름은 영문자로 시작하고 영문 · 숫자 · _ . - 만 씁니다")); continue
         if did in refs or (did not in seen and fstore.is_protected(did)):
-            problems.append(_problem(where, "기준 흐름 id 입니다 — 기준은 바꾸지 않습니다")); continue
+            problems.append(_problem(where, "기본 제공 흐름이 쓰는 이름이라 불러올 수 없습니다")); continue
         if did in seen:
             problems.append(_problem(where, "같은 흐름이 파일에 두 번 있습니다")); continue
         seen.add(did)
         versions = f.get("versions") if isinstance(f.get("versions"), list) else []
         draft = f.get("draft") if isinstance(f.get("draft"), dict) else None
         if not versions and not draft:
-            problems.append(_problem(where, "판본도 초안도 없습니다")); continue
+            problems.append(_problem(where, "등록한 판본도, 단계를 정하던 그림도 없습니다")); continue
         plan_v, existing, ok = [], [], True
         first = int(fstore.next_version(did))               # 이 PC 가 매길 번호(미리 보기) — 파일의 번호는 그 파일 안의 꼬리표다
         for v in versions:
             vwhere = f"{where} 판본 {_text(v.get('version')) if isinstance(v, dict) else '?'}"
             if not isinstance(v, dict) or not _text(v.get("bpmn")).strip() or not isinstance(v.get("mapping"), dict):
-                problems.append(_problem(vwhere, "그림(.bpmn)과 매핑이 있어야 합니다")); ok = False; break
+                problems.append(_problem(vwhere, "그림과 단계 설정이 모두 있어야 합니다")); ok = False; break
             label = _text(v.get("version")).strip()
             if not label or label in existing:
                 problems.append(_problem(vwhere, "판본 번호가 비었거나 같은 흐름에 두 번 있습니다")); ok = False; break
@@ -748,21 +759,21 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
             try:
                 parsed = bpmn_import.parse_bpmn(v["bpmn"])
             except bpmn_import.BpmnError as e:
-                problems.append(_problem(vwhere, f"그림을 읽을 수 없습니다 — {e}")); ok = False; break
+                problems.append(_problem(vwhere, f"그림을 읽을 수 없습니다. {e}")); ok = False; break
             if cat is None:
                 ok = False; break
             result = bpmn_import.check(parsed, v["mapping"], {"catalog": cat, "definition_id": did, "version": want,
                                                                "file_name": v.get("file_name"), "xml_sha256": bpmn_import.xml_sha256(v["bpmn"]), "name": None})
             if not result["ok"]:
-                first = result["problems"][0]
-                at = (first.get("where") or {})
-                at_text = f"{at.get('kind_label', '')} {at.get('name') or at.get('id') or ''}".strip()
-                problems.append(_problem(vwhere, f"사전 검사를 통과하지 못합니다 ({len(result['problems'])}건) — {at_text + ': ' if at_text else ''}{first['reason']}"))
+                wrong = result["problems"][0]
+                at = (wrong.get("where") or {})
+                at_text = f"{at.get('kind_label', '')} 「{at['name']}」" if at.get("name") else at.get("kind_label", "")
+                problems.append(_problem(vwhere, f"고칠 곳이 {len(result['problems'])}개 있습니다. {at_text + ': ' if at_text else ''}{wrong['reason']}"))
                 ok = False; break
             sha = _text(v.get("definition_sha256"))
             if sha and definition_hash(result["definition"]) != sha:
-                problems.append(_problem(vwhere, "이 포털에서 다시 만든 정의가 내보낼 때와 다릅니다 — 기준 정의 파일(부품)이나 에이전트 목록이 "
-                                                  "구성 파일을 만든 환경과 다릅니다")); ok = False; break
+                problems.append(_problem(vwhere, "이 포털에서 다시 만든 흐름이 내보낼 때와 다릅니다. 파일을 만든 PC와 이 PC의 포털을 같은 "
+                                                  "판으로 맞춘 뒤 다시 하세요")); ok = False; break
             flow_steps[did] = A.agent_steps_of(did, result["definition"])
             plan_v.append({"label": label, "version": want, "bpmn": v["bpmn"], "file_name": v.get("file_name"), "mapping": v["mapping"], "sha": sha})
         if not ok:
@@ -771,15 +782,15 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
             try:
                 bpmn_import.parse_bpmn(_text(draft.get("bpmn")))
             except bpmn_import.BpmnError as e:
-                problems.append(_problem(f"{where} 초안", f"그림을 읽을 수 없습니다 — {e}")); continue
+                problems.append(_problem(f"{where} 등록 전 그림", f"그림을 읽을 수 없습니다. {e}")); continue
             if not isinstance(draft.get("mapping"), dict):
-                problems.append(_problem(f"{where} 초안", "매핑이 객체여야 합니다")); continue
+                problems.append(_problem(f"{where} 등록 전 그림", "단계 설정을 읽을 수 없습니다")); continue
         flow_versions[did] = set(existing)
         plan_flows.append({"definition_id": did, "versions": plan_v,
                            "draft": {"bpmn": _text(draft.get("bpmn")), "file_name": draft.get("file_name"), "mapping": draft["mapping"]} if draft else None})
 
     # -- 단계 배정
-    for d in A.latest_definitions(rt):
+    for d in A.current_definitions(rt):
         if d["id"] not in flow_steps and (d["id"] in refs or not fstore.versions(d["id"])):
             flow_steps.setdefault(d["id"], A.agent_steps_of(d["id"], d.get("definition") or {}))
     plan_maps, seen = [], set()
@@ -788,13 +799,13 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
         where = f"단계 배정 {did} · {act}"
         steps = {s["activity_id"]: s for s in flow_steps.get(did, [])}
         if did not in flow_steps:
-            problems.append(_problem(where, f"흐름 '{did}'{particle(did, '이')} 파일에도 기준에도 없습니다")); continue
+            problems.append(_problem(where, f"흐름 「{did}」{particle(did, '이')} 파일에 없습니다")); continue
         if act not in steps:
-            problems.append(_problem(where, "에이전트가 맡는 단계가 아닙니다(사람 · 시스템 단계이거나 없는 단계)")); continue
+            problems.append(_problem(where, "AI가 맡는 단계가 아니거나 없는 단계입니다")); continue
         if aid not in agent_ids:
-            problems.append(_problem(where, f"에이전트 '{aid}'가 파일에도 기본 에이전트에도 없습니다(참조 없는 에이전트)")); continue
+            problems.append(_problem(where, f"이 단계를 맡을 에이전트가 파일에 없습니다({aid})")); continue
         if aid in steps[act]["default_agents"]:
-            problems.append(_problem(where, "그 단계의 기본 담당입니다 — 배정할 필요가 없습니다")); continue
+            problems.append(_problem(where, "이 단계의 기본 담당이라 배정하지 않아도 됩니다")); continue
         if (did, act) in seen:
             problems.append(_problem(where, "같은 단계 배정이 파일에 두 번 있습니다")); continue
         seen.add((did, act))
@@ -813,18 +824,18 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
     if isinstance(ref, dict) and ref.get("version"):
         did, ver = _text(ref.get("definition_id")), _text(ref.get("version"))
         if did != rt.defn.id:
-            problems.append(_problem(f"배포 기준 흐름 {did}", f"기준 흐름은 '{rt.defn.id}' 입니다"))
+            problems.append(_problem(f"배포 기준 흐름 {did}", f"이 포털의 기준 흐름은 「{rt.defn.id}」입니다"))
         elif not repo.get_proc_def(did, tenant, version=ver):
-            problems.append(_problem(f"배포 기준 흐름 판본 {ver}", "이 환경에 등록되지 않은 기준 흐름 판본입니다"))
+            problems.append(_problem(f"배포 기준 흐름 판본 {ver}", "이 PC에 등록되지 않은 판본입니다"))
         else:
             plan_ref = {"definition_id": did, "version": ver}
 
     if problems:
-        raise BundleError(422, f"구성 파일을 받을 수 없습니다 ({len(problems)}건) — {problems[0]['where']}: {problems[0]['reason']}",
+        raise BundleError(422, f"구성 파일에 맞지 않는 곳이 {len(problems)}개 있어 불러오지 않았습니다. {problems[0]['where']}: {problems[0]['reason']}",
                           problems=problems, needs_secrets=needs or None)
     if needs:
-        raise BundleError(422, "비밀값이 필요한 도구 서버가 있습니다 — " + ", ".join(f"{n['server']}({', '.join(s['label'] for s in n['slots'])})" for n in needs)
-                          + ". 값을 넣어 다시 불러오거나 '그 서버만 건너뛰기'를 고르세요(아무것도 바꾸지 않았습니다)", needs_secrets=needs)
+        raise BundleError(422, "비밀 값을 적어야 하는 도구 서버가 있습니다: " + ", ".join(f"{n['server']}({', '.join(s['label'] for s in n['slots'])})" for n in needs)
+                          + ". 값을 적어 다시 불러오거나 그 서버만 건너뛰세요. 아무것도 바꾸지 않았습니다", needs_secrets=needs)
     case_tags = student_cases.validate_tags(bundle.get('case_tags', []), content)
     return {"mcp": plan_servers, "skills": plan_skills, "agents": plan_agents, "roles": plan_roles, "flows": plan_flows,
             "assignments": plan_maps, "deployments": plan_deploys, "reference": plan_ref, "skipped": skipped,
@@ -832,9 +843,8 @@ def validate(rt, base_loader, bundle, secrets: dict | None = None, skip_missing_
 
 
 # ---------------------------------------------------------------- 적용
-def _apply(rt, base_loader, plan: dict, by: str, *, mcp_rows: dict | None = None, progress=progress_log.SILENT) -> list[dict]:
+def _apply(rt, base_loader, plan: dict, by: str, *, progress=progress_log.SILENT) -> list[dict]:
     """계획을 순서대로 적용한다. 실패하면 _StepFailed(어느 단계 · 무엇이 적용됐는지).
-    mcp_rows(실패 복원): MCP 는 등록(실시간 연결 검사) 대신 보관한 저장소 행을 그대로 다시 쓴다(mcp_registry.restore).
     progress: 진행 기록(STEPS 의 단계가 적혀 있어야 한다) — 단계가 시작 · 끝날 때 적는다(실패는 부른 쪽이 적는다)."""
     repo, tenant = rt.repo, rt.tenant_id
     applied: list[dict] = []
@@ -852,26 +862,22 @@ def _apply(rt, base_loader, plan: dict, by: str, *, mcp_rows: dict | None = None
     try:
         begin("mcp")
         store = mcp_registry.store_for(repo)
-        if mcp_rows is not None:
-            current["items"].extend(mcp_registry.restore(store, tenant, mcp_rows, by))
-        else:
-            for n, s in enumerate(plan["mcp"], 1):
-                progress.note("mcp", f"{s['name']} 서버에 연결해 검사하는 중 ({n}/{len(plan['mcp'])})")
-                out = mcp_registry.register(store, tenant, s["body"], by)
-                current["items"].append(f"{s['name']} (읽기 도구 {len(out['gate']['read_tools'])}개)")
+        for n, s in enumerate(plan["mcp"], 1):
+            progress.note("mcp", f"{s['name']} 서버에 연결해 검사하는 중 ({n}/{len(plan['mcp'])})")
+            out = mcp_registry.register(store, tenant, s["body"], by)
+            current["items"].append(f"{s['name']} (읽기 도구 {len(out['gate']['read_tools'])}개)")
         done()
         begin("skills")
-        for s in plan["skills"]:
-            A.create_skill(repo, tenant, s, by=by)
+        for s in plan["skills"]:                     # 되돌리기가 남긴 스킬(흐름이 쓰는 에이전트의 것)은 파일의 내용으로 고친다
+            (A.create_skill(repo, tenant, s, by=by) if repo.get_skill(tenant, s["skill_name"]) is None else A.update_skill(repo, tenant, s["skill_name"], s, by=by))
             current["items"].append(s["skill_name"])
         done()
         begin("agents")
         for a in plan["agents"]:
-            if repo.list_users([a["id"]], tenant):
-                raise A.AuthoringError(f"에이전트 id '{a['id']}'가 이미 있습니다", 409)
-            f = A.agent_fields(repo, tenant, {**a["body"], "skills": a["skills"]})
+            left = bool(repo.list_users([a["id"]], tenant))       # 되돌리기가 남긴 에이전트(흐름이 단계를 맡긴 것)는 파일의 내용으로 고친다
+            f = A.agent_fields(repo, tenant, {**a["body"], "skills": a["skills"]}, self_id=a["id"])
             f.pop("skills")
-            repo.write_agent({"id": a["id"], **f, "is_agent": True, "agent_type": "agent", "tenant_id": tenant, "origin": A.USER}, [], create=True)
+            repo.write_agent({"id": a["id"], **f, "is_agent": True, "agent_type": "agent", "tenant_id": tenant, "origin": A.USER}, [], create=not left)
             for sk in a["skills"]:                   # 붙인 순서를 지킨다(실행 지시문의 스킬 순서)
                 repo.link_skill(tenant, a["id"], sk, True)
             current["items"].append(a["body"]["name"])
@@ -880,7 +886,7 @@ def _apply(rt, base_loader, plan: dict, by: str, *, mcp_rows: dict | None = None
         left = {u["id"] for u in A.user_roles(repo, tenant)}       # 되돌리기가 남긴 역할(포털 흐름 가져오기 밖에서 등록한 정의가 쓰는 역할)
         for r in plan["roles"]:
             if r["id"] in left:
-                current["items"].append(f"{r['name']} (되돌리기가 남긴 역할 그대로)")
+                current["items"].append(f"{r['name']}(지우지 않고 남아 있던 역할)")
                 continue
             A.create_role(repo, tenant, {"name": r["name"], "key": r["id"][len(ROLE_ID_PREFIX):], "kind": r["kind"]}, by=by)
             current["items"].append(r["name"])
@@ -893,7 +899,7 @@ def _apply(rt, base_loader, plan: dict, by: str, *, mcp_rows: dict | None = None
         for f in plan["flows"]:
             did = f["definition_id"]
             if fstore.is_protected(did):
-                raise ValueError(f"'{did}'{particle(did, '은')} 기준 흐름 id 입니다")
+                raise ValueError(f"「{did}」{particle(did, '은')} 기본 제공 흐름이 쓰는 이름입니다")
             for v in f["versions"]:
                 fstore.save_draft(did, v["bpmn"], v["file_name"], v["mapping"])
                 existing = [x["version"] for x in fstore.versions(did)]
@@ -901,12 +907,11 @@ def _apply(rt, base_loader, plan: dict, by: str, *, mcp_rows: dict | None = None
                        "xml_sha256": bpmn_import.xml_sha256(v["bpmn"]), "name": None}
                 result = bpmn_import.check(bpmn_import.parse_bpmn(v["bpmn"]), v["mapping"], ctx)
                 if not result["ok"]:
-                    first = result["problems"][0]
-                    raise ValueError(f"흐름 '{did}' 판본 {v['version']}: 사전 검사를 통과하지 못했습니다 — {first['reason']}")
+                    raise ValueError(f"흐름 「{did}」 판본 {v['version']}: {result['problems'][0]['reason']}")
                 raw = fstore.register(result["definition"], v["bpmn"], v["file_name"])
                 plan["version_map"][(did, v["label"])] = raw["version"]       # 파일 꼬리표 → 이 PC 가 매긴 번호(배포 · 대조가 쓴다)
                 if v["sha"] and definition_hash(raw) != v["sha"]:
-                    raise ValueError(f"흐름 '{did}' 판본 {v['label']}: 등록된 정의가 파일과 다릅니다")
+                    raise ValueError(f"흐름 「{did}」 판본 {v['label']}: 등록한 흐름이 파일과 다릅니다")
                 current["items"].append(f"{raw.get('processDefinitionName') or did} 판본 {raw['version']}")
             if f["draft"]:
                 fstore.save_draft(did, f["draft"]["bpmn"], f["draft"]["file_name"], f["draft"]["mapping"])
@@ -923,10 +928,10 @@ def _apply(rt, base_loader, plan: dict, by: str, *, mcp_rows: dict | None = None
             version = plan["version_map"][(d["definition_id"], d["label"])]
             rt.deploy_definition(d["definition_id"], version, by, "내 구성 파일 불러오기", class_flow=d["class_flow"])
             row = repo.get_proc_def(d["definition_id"], tenant, version=version) or {}
-            current["items"].append(f"{row.get('name') or d['definition_id']} 판본 {version} — 다음 경보부터")
+            current["items"].append(f"{row.get('name') or d['definition_id']} 판본 {version}, 다음 경보부터")
         if plan.get("reference"):
             r = plan["reference"]
-            rt.deploy_definition(r["definition_id"], r["version"], by, "내 구성 파일 불러오기(기준 흐름 운영 판본)")
+            rt.deploy_definition(r["definition_id"], r["version"], by, "내 구성 파일 불러오기")
             current["items"].append(f"{r['definition_id']} 판본 {r['version']}")
         done()
         student_cases.Store(repo, tenant).replace(plan.get('case_tags', []))
@@ -1006,7 +1011,7 @@ def _diff_paths(a, b, path="") -> list[str]:
         return out
     if isinstance(a, list):
         if len(a) != len(b):
-            return [f"{path} (개수 {len(a)} ≠ {len(b)})".lstrip(".")]
+            return [f"{path} (개수 {len(a)} → {len(b)})".lstrip(".")]
         out = []
         for i, (x, y) in enumerate(zip(a, b)):
             out += _diff_paths(x, y, f"{path}[{i}]")
@@ -1033,11 +1038,11 @@ def _verify(rt, base_loader, bundle_content: dict, plan: dict) -> list[str]:
             if v.get("definition_sha256") is None and mine and i < len(mine["versions"]):
                 v["definition_sha256"] = mine["versions"][i]["definition_sha256"]
     labels = student_cases.Store(rt.repo, rt.tenant_id).rows()
-    return [_say(p) for p in _diff_paths(want, got)] + ([] if labels == plan.get('case_tags', []) else ['사례 꼬리표'])
+    return [_say(p) for p in _diff_paths(want, got)] + ([] if labels == plan.get('case_tags', []) else ['사례 이름'])
 
 
-IMPORT_HEAD = (("validate", "파일 검사"), CHECK_STEP, ("backup", "지금 구성 보관(실패하면 이 상태로 되돌린다)"))
-VERIFY_STEP = ("verify", "적용 뒤 다시 읽어 파일과 대조")
+IMPORT_HEAD = (("validate", "파일 검사"), CHECK_STEP, ("backup", "지금 구성 보관"))
+VERIFY_STEP = ("verify", "파일과 같은지 확인")
 RESTORE_STEP = ("restore", "불러오기 전 상태로 되돌리기")
 
 
@@ -1047,7 +1052,7 @@ def import_bundle(rt, base_loader, body: dict, *, audit=None, progress=progress_
     from .inbox import actor_or_400
     by = actor_or_400(body.get("by"))[:60]
     if not _LOCK.acquire(blocking=False):
-        raise BundleError(409, "다른 되돌리기 · 불러오기가 진행 중입니다 — 끝난 뒤 다시 누르세요")
+        raise BundleError(409, "다른 되돌리기나 불러오기가 진행 중입니다. 끝난 뒤 다시 하세요")
     try:
         progress.plan([*IMPORT_HEAD, *reset_plan(False), *STEPS, VERIFY_STEP])
         progress.start("validate")
@@ -1055,10 +1060,11 @@ def import_bundle(rt, base_loader, body: dict, *, audit=None, progress=progress_
         progress.done("validate")
         progress.start("check")
         _refuse_if_busy(rt, "불러오지", keep_class=False)
-        progress.done("check", "막는 처리 건 없음")
+        progress.done("check", "진행 중인 처리 건 없음")
         progress.start("backup")
         before = export_bundle(rt, base_loader, include_secrets=True)          # 실패하면 이 상태로 다시 세운다(응답에 싣지 않음)
-        before_mcp = mcp_registry.snapshot(mcp_registry.store_for(rt.repo), rt.tenant_id)   # MCP 는 저장소 행 그대로(검사 없이 다시 쓴다)
+        before_mcp = mcp_registry.snapshot(mcp_registry.store_for(rt.repo), rt.tenant_id)   # 저장소 행 그대로(검사 없이 다시 쓴다)
+        before_rows = snapshot_rows(rt)
         progress.done("backup")
         try:
             try:
@@ -1069,25 +1075,25 @@ def import_bundle(rt, base_loader, body: dict, *, audit=None, progress=progress_
             progress.start("verify")
             diff = _verify(rt, base_loader, bundle["content"], plan)
             if diff:
-                raise _StepFailed("verify", "적용한 뒤 다시 읽은 구성이 파일과 다릅니다 — " + ", ".join(diff[:8]) + (" …" if len(diff) > 8 else ""),
+                raise _StepFailed("verify", "불러온 구성이 파일과 다릅니다: " + ", ".join(diff[:8]) + (" …" if len(diff) > 8 else ""),
                                   applied, [])
             progress.done("verify", "파일과 같음")
         except _StepFailed as e:
             progress.fail_running(e.reason)                       # 멈춘 단계(되돌리기 단계는 _reset_steps 가 이미 적었다)
             progress.plan([RESTORE_STEP])
             progress.start("restore")
-            rolled_back, rollback_error = _restore(rt, base_loader, before, before_mcp, by)
+            rolled_back, rollback_error = _restore(rt, base_loader, before, before_mcp, before_rows, by)
             if rolled_back:
-                progress.done("restore", "불러오기 전 상태 그대로입니다")
+                progress.done("restore", "불러오기 전과 같습니다")
             else:
                 progress.fail("restore", rollback_error)
-            failed_label = STEP_LABEL.get(e.step, "적용 뒤 대조")
+            failed_label = STEP_LABEL[e.step]
             applied_steps = {a["step"] for a in e.applied}
             not_applied = [{"step": s, "label": l} for s, l in STEPS if s not in applied_steps and s != e.step]
             if audit:
                 audit("-", by, "CONFIG_IMPORT_FAILED", {"step": e.step, "reason": e.reason, "rolled_back": rolled_back})
-            raise BundleError(422, f"내 구성 파일 불러오기가 '{failed_label}' 단계에서 실패했습니다 — {e.reason}. "
-                                   + ("불러오기 전 상태로 되돌려 놓았습니다." if rolled_back else f"불러오기 전 상태로 되돌리지 못했습니다 — {rollback_error}"),
+            raise BundleError(422, f"구성 파일을 불러오다가 「{failed_label}」에서 멈췄습니다. 까닭: {e.reason}. "
+                                   + ("불러오기 전 상태로 되돌려 놓았습니다." if rolled_back else f"불러오기 전 상태로 되돌리지 못했습니다. 까닭: {rollback_error}"),
                               failed_step=e.step, failed_label=failed_label, applied=e.applied,
                               partially_applied=e.partial, not_applied=not_applied,
                               rolled_back=rolled_back, rollback_error=rollback_error) from None
@@ -1096,33 +1102,60 @@ def import_bundle(rt, base_loader, body: dict, *, audit=None, progress=progress_
     if audit:
         audit("-", by, "CONFIG_IMPORTED", {"applied": {a["step"]: a["count"] for a in applied}, "skipped": len(plan["skipped"])})
     total = sum(a["count"] for a in applied)
-    return {"ok": True, "message": f"구성 파일을 불러왔습니다 — {total}건 적용" + (f", {len(plan['skipped'])}건 건너뜀" if plan["skipped"] else ""),
+    return {"ok": True, "message": f"구성 파일을 불러왔습니다. {total}건을 넣었습니다" + (f"({len(plan['skipped'])}건 건너뜀)" if plan["skipped"] else ""),
             "reset": reset_done, "applied": applied, "skipped": plan["skipped"], "verified": True}
 
 
-def _restore(rt, base_loader, before: dict, before_mcp: dict, by: str) -> tuple[bool, str | None]:
-    """불러오기 실패 → 지금 것을 되돌리고 보관본을 다시 적용한다. MCP 는 보관한 저장소 행을 그대로 다시 쓰고(실시간 검사 없음),
-    나머지는 보관본을 같은 검증 · 적용 경로로 다시 세운 뒤 대조한다."""
+#: 되살릴 때 도로 쓰는 표와 그 표에서 학생이 만든 행 — 서로 가리키는 차례(가리켜지는 쪽 먼저)
+_STUDENT_ROWS = (
+    ("users", "t.origin = 'user'"), ("tenant_skills", "t.origin = 'user'"),
+    ("agent_skills", "exists (select 1 from public.users u where u.id = t.user_id and u.origin = 'user') or exists (select 1 from public.tenant_skills s "
+                     "where s.tenant_id = t.tenant_id and s.skill_name = t.skill_name and s.origin = 'user')"),
+    ("role_members", "t.origin = 'user'"), ("proc_def_version", "t.origin = 'user'"), ("proc_def", "t.origin = 'user'"),
+    ("proc_bpmn_draft", "true"), ("activity_agent_map", "true"), ("hyd_student_case_tags", "true"))
+
+
+def snapshot_rows(rt) -> dict:
+    """되돌리기 전 학생 구성의 저장소 행 그대로 {표: [행]}, 배포(오래된 것 먼저), 흐름을 지우면 숨는 처리 건."""
+    with rt.repo._conn() as c:
+        rows = {table: [r["row"] for r in c.execute(f"select to_jsonb(t) as row from public.{table} t where t.tenant_id = %s and ({mine})", (rt.tenant_id,)).fetchall()]
+                for table, mine in _STUDENT_ROWS}
+        cases = [r["proc_inst_id"] for r in c.execute("select proc_inst_id from bpm_proc_inst where tenant_id = %s and not is_deleted", (rt.tenant_id,)).fetchall()]
+    heads = [h for h in reversed(rt.repo.deployed_heads(rt.tenant_id))]
+    return {"rows": rows, "heads": heads, "cases": cases}
+
+
+def put_back_rows(rt, saved: dict, by: str) -> None:
+    """snapshot_rows 의 행을 도로 쓴다(되돌리기 뒤에 부른다). 배포는 기록까지 함께 남도록 배포 함수로 다시 올린다 — 경보는 마지막 기록이 배포인 흐름이 받는다."""
+    repo, tenant = rt.repo, rt.tenant_id
+    with repo._conn() as c, c.transaction():
+        for table, _ in _STUDENT_ROWS:
+            rows = [dict(r, prod_version=None, owner=None) for r in saved["rows"][table]] if table == "proc_def" else saved["rows"][table]
+            c.execute(f"insert into public.{table} select * from jsonb_populate_recordset(null::public.{table}, %s) on conflict do nothing", (repo._Jsonb(rows),))
+        c.execute("update bpm_proc_inst set is_deleted = false where tenant_id = %s and is_deleted and proc_inst_id = any(%s)", (tenant, saved["cases"]))
+    for head in saved["heads"]:
+        if repo.deployed_version(head["id"], tenant) != head["prod_version"]:
+            repo.record_deployment(head["id"], head["prod_version"], tenant, action=head.get("last_action") or "deploy", actor=by,
+                                   reason="구성 파일을 불러오지 못해 앞 상태로 되돌림", class_flow=bool(head.get("class_flow")))
+
+
+def _restore(rt, base_loader, before: dict, before_mcp: dict, before_rows: dict, by: str) -> tuple[bool, str | None]:
+    """불러오기 실패 → 지금 것을 되돌리고 보관한 행을 그대로 도로 쓴 뒤, 다시 읽은 구성이 불러오기 전과 같은지 본다."""
     try:
         _reset_steps(rt, by, records=False, keep_class=False)
-        content = before["content"]
-        if not any((content.get(k) if k != "deployments" else (content[k].get("flows") or content[k].get("reference"))) for k in CONTENT_KEYS) \
-                and not before_mcp.get("checks"):
-            return True, None
-        secrets = {s["name"]: {} for s in content.get("mcp_servers") or []}
-        plan = validate(rt, base_loader, before, secrets, False)
-        _apply(rt, base_loader, plan, by, mcp_rows=before_mcp)
-        diff = _verify(rt, base_loader, content, plan)
+        put_back_rows(rt, before_rows, by)
+        mcp_registry.restore(mcp_registry.store_for(rt.repo), rt.tenant_id, before_mcp, by)
+        A.sync_roles(rt)
+        after = export_bundle(rt, base_loader, include_secrets=True)
+        diff = _diff_paths(_comparable(before["content"]), _comparable(after["content"]))
         if diff:
-            return False, "다시 세운 구성이 불러오기 전과 다릅니다 — " + ", ".join(diff[:5])
+            return False, "되살린 구성이 불러오기 전과 다릅니다: " + ", ".join(_say(p) for p in diff[:5])
         return True, None
     except BundleError as e:
         return False, e.reason
-    except _StepFailed as e:
-        return False, f"'{STEP_LABEL.get(e.step, e.step)}' 단계 — {e.reason}"
     except Exception as e:  # noqa: BLE001
         log.exception("config restore failed")
-        return False, str(e)
+        return False, getattr(e, "reason", None) or str(e)
 
 
 # ---------------------------------------------------------------- HTTP

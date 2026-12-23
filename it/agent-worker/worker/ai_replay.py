@@ -89,7 +89,7 @@ WRITE_CALL_TIMEOUT_S = 60.0
 #: process 가 「이 작업의 판단이 이미 있다」로 거절해 엉뚱한 까닭이 남는다. 수집이 잠깐 밀린 한 번이 그 단계의 실패로 굳던 것(2026-11-14
 #: 01:01 처리 건)을 막는 값이다: 가장 길게 8 + 5 + 8 + 10 + 8 = 39초 동안 세 번 본다.
 WRITE_RETRY_WAITS_S = (5.0, 10.0)
-UNREACHED_KINDS = ("refused", "unreachable", "busy")      # mcp_check 의 연결 오류 종류 가운데 요청이 서버에 가지 않은 것
+UNREACHED_KINDS = ("down", "unreachable", "busy")      # mcp_check 의 연결 오류 종류 가운데 요청이 서버에 가지 않은 것
 
 
 class NotRecorded(Stop):
@@ -389,8 +389,8 @@ def _flat(text) -> str:
     return flat.rstrip(" ?？.!。") or flat
 
 
-def typed_gap(old, new) -> list[tuple[str, str]]:
-    """저장된 실행의 입력(old)과 이 처리 건의 입력(new)에서 사람이 넣은 글이 다른 것 → [(저장된 글, 지금 글)]. 준비된 설명 · 결과 글은 저장된
+def typed_gap(old, new) -> list[tuple[str, str, str]]:
+    """저장된 실행의 입력(old)과 이 처리 건의 입력(new)에서 사람이 넣은 글이 다른 것 → [(칸, 저장된 글, 지금 글)]. 준비된 설명 · 결과 글은 저장된
     글을 두고 쓰였다(교대 인계안의 「정비 완료 메모와 달리 …」) — 지금 넣은 글이 다르면 그 글은 내 입력에 대한 답이 아니다. 사람이 넣은 글 =
     입력 맨 위의 글 값 가운데 데이터를 고르는 값(FIELD_NAMES — 다르면 멈춘다)도, 처리 건마다 새로 생기는 값(id 모양 — 경보 · 사건 id · 시각,
     바꿔 끼운다)도 아닌 것. 경보 안에 든 값(alert.…)은 시스템이 만든 것이라 보지 않는다."""
@@ -402,7 +402,7 @@ def typed_gap(old, new) -> list[tuple[str, str]]:
         if key in FIELD_NAMES or not all(v is None or isinstance(v, str) for v in (a, b)) or _id_like(a or "") or _id_like(b or ""):
             continue
         if _flat(a) != _flat(b):
-            out.append((" ".join((a or "").split()), " ".join((b or "").split())))
+            out.append((key, " ".join((a or "").split()), " ".join((b or "").split())))
     return out
 
 
@@ -410,7 +410,7 @@ class _Swaps:
     def __init__(self):
         self.exact: dict[str, str] = {}
         self.objects: list[tuple[dict, dict]] = []
-        self.typed: list[tuple[str, str]] = []      # 사람이 넣은 글이 저장된 실행과 다른 것(typed_gap) — 알림 재료
+        self.typed: list[tuple[str, str, str]] = []      # 사람이 넣은 글이 저장된 실행과 다른 것(typed_gap) — 알림 재료
 
     def _leaves(self, old, new) -> None:
         if isinstance(old, dict) and isinstance(new, dict):
@@ -502,16 +502,58 @@ def evaluation(doc) -> dict | None:
 
 
 RULE_KINDS = ("violations", "penalties", "warnings")       # 카드의 규정 판정: 제외 · 감점 · 경고(dmn-mcp agent_view)
-RULE_SHOWN = 60       # 알림에 옮겨 적는 규칙 설명의 길이
+RULE_SHOWN = 100      # 알림에 옮겨 적는 규칙 설명의 길이
+#: 규칙 설명이 말하는 것 → 판단에 쓴 값(facts 의 칸 · 화면 이름 · 단위 — 이름은 화면 사전 plainWords.js 와 같다). 규정 판정이 달라졌을 때 그 규칙이 말하는 값이 그사이
+#: 달라졌으면 함께 알린다. 규칙의 조건식은 판단 결과에 실려 오지 않아, 설명에 그 말이 있는 것만 말한다(까닭이라고 단정하지 않는다)
+RULE_FACTS = (("씰 키트", "spare_available", "씰 키트 가용 재고", "개"), ("정비 인원", "pm_crew_available", "정비 가능 인원", "명"),
+              ("미룰 때의 운전시간", "hours_at_following_window", "미뤄서 정비할 때의 운전시간", "시간"), ("납기", "order_due_h", "납기까지", "시간"))
 
 
-def _rules(doc: dict) -> dict[str, dict[str, str]]:
-    """카드마다 걸린 규정 판정 → {카드 id: {규칙 id: 규칙 설명}}."""
-    return {i: {r["rule"]: str(r.get("annotation") or r["rule"]) for k in RULE_KINDS for r in c.get(k) or []
+def _rules(doc: dict) -> dict[str, dict[str, tuple[str, str]]]:
+    """카드마다 걸린 규정 판정 → {카드 id: {규칙 id: (판정 종류, 규칙 설명)}}."""
+    return {i: {r["rule"]: (k, str(r.get("annotation") or r["rule"])) for k in RULE_KINDS for r in c.get(k) or []
                 if isinstance(r, dict) and isinstance(r.get("rule"), str)} for i, c in _cards(doc).items()}
 
 
+def _rule_changes(was: dict, now: dict, cards: list[str], name) -> list[str]:
+    """규정 판정이 달라진 것을 규칙마다 한 줄로(was · now = _rules, cards = 두 판단에 모두 있는 안의 차례). 전에는 안마다 걸린 규칙을 늘어놓아, 재고 하나가 달라진
+    것이 네 안 × 다섯 줄의 덩어리가 됐고 무엇이 달라졌는지 읽을 수 없었다(2026-12-23 화면 검토 1-23)."""
+    def who(ids):
+        return f"조치 후보 {len(ids)}개 모두" if len(ids) == len(cards) > 1 else " · ".join(map(name, ids)) if len(ids) < 3 else f"{name(ids[0])} 등 {len(ids)}개"
+    said = {"violations": (lambda w: f"AI가 판단할 때 {josa(w, '을')} 제외한 규칙이 지금은 걸리지 않습니다", lambda w: f"지금은 {josa(w, '을')} 제외하는 규칙이 새로 걸립니다"),
+            "penalties": (lambda w: f"AI가 판단할 때 {w}의 점수를 깎은 규칙이 지금은 걸리지 않습니다", lambda w: f"지금은 {w}의 점수를 깎는 규칙이 새로 걸립니다"),
+            "warnings": (lambda w: f"AI가 판단할 때 {w}에 붙었던 경고가 지금은 없습니다", lambda w: f"지금은 {w}에 경고가 새로 붙습니다")}
+    out = []
+    for before, after, n in ((was, now, 0), (now, was, 1)):
+        found: dict[tuple, list] = {}
+        for i in cards:
+            for rule in before[i].keys() - after[i].keys():
+                kind, text = before[i][rule]
+                found.setdefault((RULE_KINDS.index(kind), rule), [text]).append(i)
+        out += [f"{said[RULE_KINDS[k]][n](who(ids))}: {_rule_text(text)}" for (k, _), (text, *ids) in sorted(found.items())]
+    return out
+
+
+def _fact_changes(rules: list[str], before: dict, after: dict) -> list[str]:
+    """달라진 규칙의 설명이 말하는 값 가운데 두 판단 사이에 달라진 것 — 「씰 키트 가용 재고: AI가 판단할 때 1개, 지금 7개」."""
+    out = []
+    for word, key, label, unit in RULE_FACTS:
+        a, b = (before.get("facts") or {}).get(key), (after.get("facts") or {}).get(key)
+        if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (a, b)) and a != b and any(word in r for r in rules):
+            out.append(f"{label}: AI가 판단할 때 {_amount(a, unit)}, 지금 {_amount(b, unit)}")
+    return out
+
+
+def _amount(value: float, unit: str) -> str:
+    """값과 단위 「7개」. 시간 길이는 화면처럼 「5시간 59분」으로(ui.js hoursText)."""
+    if unit != "시간":
+        return f"{value:g}{unit}"
+    minutes = round(value * 60)
+    return " ".join(x for x in (f"{minutes // 60:,}시간" if minutes >= 60 else "", f"{minutes % 60}분" if minutes % 60 or minutes < 60 else "") if x)
+
+
 def _rule_text(text: str) -> str:
+    text = text.rstrip(" .")
     return f"「{text if len(text) <= RULE_SHOWN else text[:RULE_SHOWN] + '…'}」"
 
 
@@ -520,7 +562,8 @@ def decision_gap(old, new, seen=None) -> dict:
     읽은 카드 비교(seen — 가정 사실 없이 부른 마지막 평가)를 말하고 승인 카드는 new 다.
       changed  판단이 달라진 것(권장 카드 · 실행할 수 있는 카드) — 그 설명은 이 처리 건의 것이 아니다
       numbers  수치만 달라진 것: 업무 값으로 정해지는 구매 수량 · 비교 총비용(점수 · 예측은 설비 측정값을 따라 실행마다 조금씩 달라 견주지 않는다)
-      rules    카드마다 규정 판정(제외 · 감점 · 경고 규칙)이 달라진 것 — AI 설명이 「이 규칙 때문에 졌다」고 쓴 규칙이 지금 판단에 없을 수 있다
+      rules    규정 판정(제외 · 감점 · 경고 규칙)이 달라진 것, 규칙마다 한 줄 — AI 설명이 「이 규칙 때문에 졌다」고 쓴 규칙이 지금 판단에 없을 수 있다
+      facts    그 규칙들의 설명이 말하는 값 가운데 달라진 것(_fact_changes)
       gone     판단 때 쓰인 조치 후보 · 규칙 가운데 지금 지식에 없는 것(학생이 문서를 바꿔 적재했다는 확실한 근거). new 가 지금 지식의 목록
                (knowledge — dmn-mcp agent_view)을 싣지 않았으면 None(지식 때문인지 설비 · 업무 상태 때문인지 가를 근거가 없다).
       judged   두 결과가 모두 판단 문서(권장 조치가 있는 것)라 위의 견주기를 했는가. 아니면(판단이 아닌 쓰기 도구) 나머지 칸은 비어 있다.
@@ -528,7 +571,7 @@ def decision_gap(old, new, seen=None) -> dict:
                다르면 False, 한쪽이라도 싣지 않았거나(옛 판의 저장분) 판단 문서가 아니면 None(견줄 수 없음). 수업 녹화는 같을 때만 설비 · 업무 상태로
                가르고(changed_because — 다른 PC 의 판단이다), 같은 요청 저장은 True 가 아니면 버린다(check_decision — 같은 PC 의 판단이다)."""
     a, b = _created(old), _created(new)
-    out = {"changed": [], "numbers": [], "rules": [], "gone": None, "judged": False, "same_knowledge": None}
+    out = {"changed": [], "numbers": [], "rules": [], "facts": [], "gone": None, "judged": False, "same_knowledge": None}
     if not (isinstance(a, dict) and isinstance(b, dict) and "recommended" in a and "recommended" in b):
         return out
     out["judged"] = True
@@ -552,12 +595,8 @@ def decision_gap(old, new, seen=None) -> dict:
     was = _rules(view) if view else {}
     if view and evaluation(b):
         now = _rules(b)
-        for i in sorted(was.keys() & now.keys(), key=lambda i: cs[i].get("rank") or 0):
-            lost = [_rule_text(was[i][r]) for r in sorted(set(was[i]) - set(now[i]))]
-            more = [_rule_text(now[i][r]) for r in sorted(set(now[i]) - set(was[i]))]
-            if lost or more:
-                out["rules"].append(f"{name(i)} — " + " · ".join(([f"판단 때 걸린 {josa(', '.join(lost), '이')} 지금 계산에는 없음"] if lost else [])
-                                                                 + ([f"지금 계산에는 {josa(', '.join(more), '이')} 걸림"] if more else [])))
+        out["rules"] = _rule_changes(was, now, sorted(was.keys() & now.keys(), key=lambda i: cs[i].get("rank") or 0), name)
+        out["facts"] = _fact_changes(out["rules"], view, b)
     known = b.get("knowledge") if isinstance(b.get("knowledge"), dict) else None
     before = a.get("knowledge") if isinstance(a.get("knowledge"), dict) else {}
     digests = [d.get("digest") for d in (before, known or {})]
@@ -565,7 +604,7 @@ def decision_gap(old, new, seen=None) -> dict:
         out["same_knowledge"] = digests[0] == digests[1]
     if known is not None and isinstance(known.get("candidates"), list) and isinstance(known.get("rules"), list):
         out["gone"] = ([f"조치 후보 {name(i)}" for i in sorted((ca.keys() | cs.keys()) - set(known["candidates"]))]
-                       + [f"규칙 {_rule_text(text)}" for rid, text in sorted({r: t for c in was.values() for r, t in c.items()}.items())
+                       + [f"규칙 {_rule_text(text)}" for rid, (_, text) in sorted({r: t for c in was.values() for r, t in c.items()}.items())
                           if rid.startswith("rule:") and rid not in known["rules"]])
     return out
 
@@ -626,7 +665,7 @@ def check_read(library: "Library", key: str, step: str, subject: str, gap, graph
     if gap is False:
         said = f"을 이 PC에서 다시 조회하지 못해 지금 지식과 같은지 견주지 못했습니다: {subject}."
     else:
-        said = f"이 지금과 다릅니다: {read_change(subject, gap, '앞선 실행 때')}."
+        said = f"이 지금과 다릅니다. {read_change(subject, gap, '앞선 실행 때')}."
     drop_reuse(library, key, f"{josa(f'「{step}」', '을')} 같은 설정 · 같은 입력으로 앞서 실행할 때 읽은 지식{said}", made, "실행")
 
 
@@ -981,7 +1020,7 @@ def play(library: Library, key: str, doc: dict, i: int, request, check_stop, las
     tools = _Tools(request.workdir, step, check_stop)
     session = library.session(key, i)
     seen = None                              # 그 실행이 읽은 마지막 카드 비교(decision_gap)
-    last.update(step=step, recorded_at=doc.get("recorded_at"), rerun=[], kept_errors=0, differs=[], rules=[], gone=[], reads=[], typed=swaps.typed,
+    last.update(step=step, recorded_at=doc.get("recorded_at"), rerun=[], kept_errors=0, differs=[], rules=[], facts=[], gone=[], reads=[], typed=swaps.typed,
                 attempt=_attempt_label(_attempt(saved)),
                 library=library.prefix, skills=sorted({name for d in saved["events"] if d["kind"] == ExecEventKind.TOOL_START.value
                                                        for name, _ in skill_files(d.get("tool"), d.get("tool_input"))}))
@@ -1023,6 +1062,7 @@ def play(library: Library, key: str, doc: dict, i: int, request, check_stop, las
             check_decision(library, key, step, gap, (_created(new) or {}).get("id"))
             last["differs"] += gap["numbers"]
             last["rules"] += gap["rules"]
+            last["facts"] += gap["facts"]
             last["gone"] += gap["gone"] or []
             done[d["tool_use_id"]] = result["text"]
             # 바로 남긴다 — Runner 는 결과를 받으면 이 생성기를 끝까지 돌리지 않고 닫을 수 있고, 워커가 그 사이 죽을 수도 있다
@@ -1081,37 +1121,28 @@ def _counted(lines: list[str]) -> list[str]:
 
 
 def read_change(subject: str, gap: tuple[int, int], when: str) -> str:
-    """다른 조회 하나의 말(gap — read_gap 의 (저장된 행 수, 지금 행 수), when: 「판단 때」 · 「앞선 실행 때」)."""
-    return f"{subject} — " + (f"{when} {gap[0]}건 · 지금 {gap[1]}건" if gap[0] != gap[1] else f"{gap[0]}건으로 같고 값이 다름")
+    """다른 조회 하나의 말(gap — read_gap 의 (저장된 행 수, 지금 행 수), when: 「AI가 글을 쓸 때」 · 「앞선 실행 때」)."""
+    return f"{subject}: " + (f"{when} {gap[0]}건, 지금 {gap[1]}건" if gap[0] != gap[1] else f"{gap[0]}건으로 같지만, 적힌 값이 {josa(when, '과')} 다릅니다")
 
 
-def reads_said(last: dict, when: str) -> str:
-    """다시 부른 읽기 조회가 저장된 결과와 다르거나 견주지 못했을 때의 말(when: 「판단 때」 · 「앞선 실행 때」). 모두 같으면 빈 글."""
+def reads_said(last: dict, when: str) -> list[tuple[str, str]]:
+    """다시 부른 읽기 조회가 저장된 결과와 다르거나 견주지 못했을 때의 말, 조회마다 한 줄 [(종류, 문장)](when: 「AI가 글을 쓸 때」 · 「앞선 실행 때」). 모두 같으면
+    빈 목록 — 화면이 줄 수로 「다른 곳 n건」을 세므로 다른 것 하나가 한 줄이다."""
     reads = last.get("reads") or []      # (가리키는 말, 차이): 차이 = None 같음 · False 견주지 못함 · (저장된 행 수, 지금 행 수) 다름
-    gaps = _counted([read_change(subject, gap, when) for subject, gap in reads if gap])
     unseen = sum(1 for _, gap in reads if gap is False)
-    if not gaps and not unseen:
-        return ""
-    said = f"결과 글 안의 조회 결과는 {when} 값입니다."
-    if gaps:
-        differing = sum(1 for _, gap in reads if gap)
-        said += (f" 같은 조회 {len(reads)}개를 이 PC에서 다시 해 보니 {differing}개가 지금 값과 다릅니다: " + "; ".join(gaps) + ".")
-    if unseen:
-        said += f" 조회 {unseen}개는 이 PC에서 다시 조회하지 못해 지금 값과 견주지 못했습니다."
-    return said + " 결과 글의 값을 쓰기 전에 지금 값을 확인해 주세요."
+    return ([("reads_differ", line + ".") for line in _counted([read_change(subject, gap, when) for subject, gap in reads if gap])]
+            + ([("reads_unchecked", f"조회 {unseen}개는 이 PC에서 다시 조회하지 못해, AI가 쓴 값이 지금과 같은지 확인하지 못했습니다.")] if unseen else []))
 
 
 TYPED_SHOWN = 80      # 알림에 옮겨 적는 입력 글의 길이 — 넘으면 줄인다(전문은 처리 건의 입력에 있다)
 
 
-def typed_said(last: dict) -> str:
-    """사람이 넣은 글이 저장된 실행과 다를 때의 말. 같으면 빈 글."""
-    cut = lambda text: f"「{text if len(text) <= TYPED_SHOWN else text[:TYPED_SHOWN] + '…'}」" if text else "(빈 값)"   # noqa: E731
-    pairs = last.get("typed") or []
-    if not pairs:
-        return ""
-    return ("AI 설명은 지금 넣은 입력과 다른 입력을 두고 쓴 글입니다: "
-            + "; ".join(f"글이 쓰인 때 {cut(old)} · 지금 {cut(new)}" for old, new in pairs) + ".")
+def typed_said(last: dict) -> list[str]:
+    """사람이 넣은 글이 저장된 실행과 다를 때의 말, 칸마다 한 줄. 칸의 이름은 흐름 화면이 쓰는 사전(flow_words.VALUES)이고, 사전에 없는 칸(학생이 지은 이름)은
+    「넣은 글」이라고 한다 — 값의 원래 이름을 문장에 넣지 않는다."""
+    from procsvc.flow_words import VALUES
+    cut = lambda text: f"「{text if len(text) <= TYPED_SHOWN else text[:TYPED_SHOWN] + '…'}」" if text else "비어 있음"   # noqa: E731
+    return [f"{VALUES[key][0] if key in VALUES else '넣은 글'}: AI가 글을 쓸 때 {cut(old)}, 지금 {cut(new)}." for key, old, new in last.get("typed") or []]
 
 
 # 알림 문장의 종류 — 화면이 문장을 읽어 가르지 않게 처리 과정 이벤트(task_working · notice)의 parts[].kind 로 싣는다
@@ -1124,10 +1155,6 @@ NOTICE_KINDS = {
     "reused": "같은 설정 · 같은 입력이라 앞선 실행 결과와 같음",
     "reuse_dropped": "돌려보내진 같은 요청 저장을 버리고 새로 실행함",
 }
-
-
-def _reads_kind(last: dict) -> str:
-    return "reads_differ" if any(gap for _, gap in last.get("reads") or []) else "reads_unchecked"
 
 
 def notice_parts(last: dict | None, skills: list[str] | None = None) -> list[tuple[str, str]]:
@@ -1148,21 +1175,15 @@ def notice_parts(last: dict | None, skills: list[str] | None = None) -> list[tup
         # check_read) 여기까지 오는 차이는 업무 · 설비 상태에서 온 것(업무 값으로 정해지는 수치, 업무 · 시계열 조회)뿐이다 — 숨기지 않는다
         if last.get("differs"):
             said.append(("values_differ", f"AI 설명 속 값 일부는 앞선 실행 때 값입니다 — 그때 → 지금 값: {'; '.join(last['differs'])}."))
-        reads = reads_said(last, "앞선 실행 때")
-        return (said + ([(_reads_kind(last), reads)] if reads else [])
-                + [("reused", "새로 추론하게 하려면 입력이나 에이전트 설정을 바꿔 실행하세요.")])
-    said, reads, typed = [], reads_said(last, "판단 때"), typed_said(last)
-    if typed:
-        said.append(("typed_differs", typed))
-    if last.get("differs"):      # differs 의 한 줄 = 「조치 이름」 수량 3 → 5개(decision_gap — 왼쪽이 글 속 값, 오른쪽이 이 PC가 지금 계산한 값)
-        said.append(("values_differ", f"AI 설명 속 값 일부는 판단 때 값입니다 — 판단 때 → 지금 값: {'; '.join(last['differs'])}."))
-    if last.get("rules"):        # rules 의 한 줄 = 「조치 이름」 — 판단 때 걸린 「규칙 설명」이 지금 계산에는 없음(decision_gap)
-        gone = last.get("gone") or []
-        said.append(("values_differ", "AI 설명이 든 규정 판정(제외 · 감점 · 경고)은 판단 때 것이고 승인 카드의 규정 판정이 지금 계산입니다 — "
-                     + "; ".join(last["rules"]) + "."
-                     + (f" 판단 때 쓰인 {josa(', '.join(gone), '이')} 지금 지식에 없습니다(「지식 › 문서 등록」에서 문서를 바꿔 적재함)." if gone else "")))
-    if reads:
-        said.append((_reads_kind(last), reads))
+        return said + reads_said(last, "앞선 실행 때") + [("reused", "새로 추론하게 하려면 입력이나 에이전트 설정을 바꿔 실행하세요.")]
+    # 다른 것 하나가 한 줄이다: 무엇이 · AI가 글을 쓸 때 어땠고 · 지금 어떤지. 까닭(값)이 먼저, 그래서 달라진 판정이 다음이다
+    said = [("typed_differs", line) for line in typed_said(last)]
+    # differs 의 한 줄 = 「조치 이름」 수량 3 → 5개(decision_gap — 왼쪽이 글 속 값, 오른쪽이 이 PC가 지금 계산한 값)
+    said += [("values_differ", f"{line} (AI가 판단할 때 → 지금).") for line in last.get("differs") or []]
+    said += [("values_differ", line + ".") for line in [*(last.get("facts") or []), *(last.get("rules") or [])]]
+    if last.get("rules") and last.get("gone"):
+        said.append(("values_differ", f"AI가 판단할 때 쓴 {josa(', '.join(last['gone']), '이')} 지금 지식에 없습니다. 「지식 › 문서 등록」에서 문서를 바꿔 적재했습니다."))
+    said += reads_said(last, "AI가 글을 쓸 때")
     if skills is not None and set(skills) != set(last.get("skills") or ()):
         said.append(("skills", f"{REPLAY} 스킬을 붙이거나 떼어도 같은 답을 냅니다(이번 실행의 스킬: {', '.join(skills) or '없음'}). "
                                "스킬을 붙이고 뗀 차이는 실제 AI로 실행할 때 확인할 수 있습니다."))
@@ -1307,11 +1328,12 @@ class Claim:
             return f"{REPLAY} PBL 기간의 AI 단계를 진행하지 않습니다 — {josa(f'「{step}」', '을')} 실행하려면 AI 키를 넣고 실제 AI로 실행해 주세요."
         if not self.slot:
             return (f"{REPLAY} {josa(f'「{step}」', '을')} 지원하지 않습니다. 재생 모드에서 진행되는 AI 단계는 기본 제공 흐름과 교대 인수인계의 "
-                    f"{steps or '(없음)'}, 그리고 질문하기의 준비된 질문입니다.")
+                    f"{steps or '(없음)'}, 그리고 질문하기에서 저장된 답이 있는 질문입니다.")
         if self.slot == "question":
             asked = library.questions()
-            return (f"{REPLAY} 준비된 질문에만 답합니다. 준비된 질문: " + (" / ".join(f"「{q}」" for q in asked) if asked else "없음")
-                    + ". 질문 칸 아래의 질문 단추를 눌러 넣고 보내 주세요.")
+            # 이 글은 질문하기 화면과 그 질문의 처리 건 화면 두 곳에 보인다 — 단추의 자리(「아래의 단추」)로 말하지 않고 화면 이름으로 말한다
+            return (f"{REPLAY} 저장된 답이 있는 질문에만 답합니다. 답할 수 있는 질문: " + (" / ".join(f"「{q}」" for q in asked) if asked else "없음")
+                    + ("입니다. 질문하기 화면에서 이 가운데 하나를 골라 보내 주세요." if asked else "."))
         g, n = self.attempt
         if doc is not None and n:
             return (f"{REPLAY} {josa(f'「{step}」', '을')} 보류 뒤 다시 평가하는 것을 지원하지 않습니다(첫 평가까지 지원합니다). "

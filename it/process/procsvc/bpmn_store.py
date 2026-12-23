@@ -128,7 +128,7 @@ class FlowBusy(ValueError):
         self.running = running
         names = ", ".join(f"「{r.get('proc_inst_name') or r['proc_def_id']}」(판본 {r['proc_def_version']}"
                           f"{', ' + str(r['start_date'])[:16].replace('T', ' ') + ' 시작' if r.get('start_date') else ''})" for r in running[:5])
-        super().__init__(f"진행 중인 처리 건 {len(running)}건이 내가 가져온 흐름을 씁니다: {names} — [처리 건]에서 끝내거나 닫은 뒤 되돌리세요")
+        super().__init__(f"내가 가져온 흐름으로 진행 중인 처리 건이 {len(running)}건 있습니다: {names}. [처리 건] 화면에서 끝내거나 닫은 뒤 다시 하세요")
 
 
 def next_version(existing: list[str]) -> str:
@@ -141,6 +141,9 @@ def next_version(existing: list[str]) -> str:
 USED_VERSIONS_SQL = """select version from proc_def_version where tenant_id=%(t)s and proc_def_id=%(d)s
                        union select proc_def_version from bpm_proc_inst where tenant_id=%(t)s and proc_def_id=%(d)s
                        union select version from proc_def_deployment where tenant_id=%(t)s and proc_def_id=%(d)s and version is not null"""
+
+
+NO_DRAFT = "가져온 그림이 없습니다. [흐름 가져오기]로 .bpmn 파일을 먼저 가져오세요"
 
 
 class FlowStore:
@@ -163,20 +166,23 @@ class FlowStore:
             return self.repo._row(c.execute("select proc_def_id, bpmn, file_name, mapping, updated_at from proc_bpmn_draft "
                                             "where tenant_id=%s and proc_def_id=%s", (self.tenant_id, def_id)).fetchone())
 
-    def save_draft(self, def_id: str, bpmn: str, file_name: str | None, mapping: dict) -> None:
+    def save_draft(self, def_id: str, bpmn: str, file_name: str | None, mapping: dict) -> str:
+        """초안을 저장한다. 돌려줌 = 저장한 시각(화면의 「저장됨 21:52」)."""
         with self.repo._conn() as c:
-            c.execute("""insert into proc_bpmn_draft (tenant_id, proc_def_id, bpmn, file_name, mapping, updated_at)
+            row = c.execute("""insert into proc_bpmn_draft (tenant_id, proc_def_id, bpmn, file_name, mapping, updated_at)
                          values (%s,%s,%s,%s,%s,now())
                          on conflict (tenant_id, proc_def_id) do update set bpmn=excluded.bpmn, file_name=excluded.file_name,
-                             mapping=excluded.mapping, updated_at=now()""",
-                      (self.tenant_id, def_id, bpmn, file_name, self.repo._Jsonb(mapping)))
+                             mapping=excluded.mapping, updated_at=now() returning updated_at""",
+                            (self.tenant_id, def_id, bpmn, file_name, self.repo._Jsonb(mapping))).fetchone()
+            return self.repo._row(row)["updated_at"]
 
-    def save_mapping(self, def_id: str, mapping: dict) -> None:
+    def save_mapping(self, def_id: str, mapping: dict) -> str:
         with self.repo._conn() as c:
-            n = c.execute("update proc_bpmn_draft set mapping=%s, updated_at=now() where tenant_id=%s and proc_def_id=%s",
-                          (self.repo._Jsonb(mapping), self.tenant_id, def_id)).rowcount
-            if not n:
-                raise KeyError(f"가져온 그림이 없습니다: {def_id}")
+            row = c.execute("update proc_bpmn_draft set mapping=%s, updated_at=now() where tenant_id=%s and proc_def_id=%s returning updated_at",
+                            (self.repo._Jsonb(mapping), self.tenant_id, def_id)).fetchone()
+            if not row:
+                raise KeyError(NO_DRAFT)
+            return self.repo._row(row)["updated_at"]
 
     # ------------------------------------------------------------ 판본
     def versions(self, def_id: str | None = None) -> list[dict]:
@@ -188,6 +194,15 @@ class FlowStore:
                                 order by proc_def_id, "timeStamp", version""", (self.tenant_id, def_id, def_id)).fetchall()
             return [self.repo._row(r) for r in rows]
 
+    def last_imports(self) -> dict[str, dict]:
+        """흐름 id → 마지막으로 등록한 학생 판본의 {version, sha256, mapping} — 지금 초안이 그 판본과 같은지 견주는 재료(그림 원문의 해시와 단계 설정)."""
+        with self.repo._conn() as c:
+            rows = c.execute("""select distinct on (proc_def_id) proc_def_id, version, definition->'bpmnImport'->>'sha256' as sha256,
+                                       definition->'bpmnImport'->'mapping' as mapping
+                                from proc_def_version where tenant_id=%s and origin='user'
+                                order by proc_def_id, "timeStamp" desc, version desc""", (self.tenant_id,)).fetchall()
+            return {r["proc_def_id"]: {k: r[k] for k in ("version", "sha256", "mapping")} for r in rows}
+
     def next_version(self, def_id: str) -> str:
         """다음에 등록할 판본 번호(미리 보기) — 등록(register)이 자문 잠금 안에서 같은 규칙으로 다시 정한다."""
         with self.repo._conn() as c:
@@ -195,7 +210,7 @@ class FlowStore:
 
     def drafts(self) -> list[dict]:
         with self.repo._conn() as c:
-            return [self.repo._row(r) for r in c.execute("select proc_def_id, file_name, mapping, updated_at from proc_bpmn_draft "
+            return [self.repo._row(r) for r in c.execute("select proc_def_id, bpmn, file_name, mapping, updated_at from proc_bpmn_draft "
                                                          "where tenant_id=%s order by proc_def_id", (self.tenant_id,)).fetchall()]
 
     def register(self, raw: dict, bpmn: str, file_name: str | None) -> dict:
@@ -278,6 +293,9 @@ class FlowStore:
             versions = c.execute("delete from proc_def_version where tenant_id=%s and origin='user' and (%s::text is null or proc_def_id=%s) and not (proc_def_id = any(%s::text[]))", (self.tenant_id, def_id, def_id, keep)).rowcount
             definitions = c.execute("delete from proc_def where tenant_id=%s and origin='user' and (%s::text is null or id=%s) and not (id = any(%s::text[]))", (self.tenant_id, def_id, def_id, keep)).rowcount
             drafts = c.execute("delete from proc_bpmn_draft where tenant_id=%s and (%s::text is null or proc_def_id=%s) and not (proc_def_id = any(%s::text[]))", (self.tenant_id, def_id, def_id, keep)).rowcount
+            # 단계별 담당도 흐름과 함께 지운다 — 남겨 두면 같은 그림을 다시 넣었을 때 예전 담당이 말없이 되살아났다
+            c.execute("delete from activity_agent_map m where m.tenant_id=%s and (%s::text is null or m.proc_def_id=%s) and not (m.proc_def_id = any(%s::text[])) "
+                      "and not exists (select 1 from proc_def d where d.tenant_id=m.tenant_id and d.id=m.proc_def_id and not d.isdeleted)", (self.tenant_id, def_id, def_id, keep))
             c.execute("delete from hyd_student_case_tags where tenant_id=%s and kind='flows' and (%s::text is null or asset_id=%s) and not (asset_id = any(%s::text[]))", (self.tenant_id, def_id, def_id, keep))
         return {"versions": versions, "definitions": definitions, "drafts": drafts, "hidden_instances": len(hidden), "kept": keep,
                 "projection_instances": [i["proc_inst_id"] for i in hidden]}

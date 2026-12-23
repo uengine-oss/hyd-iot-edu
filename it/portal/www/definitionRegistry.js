@@ -32,11 +32,11 @@
   // 붙여 넣은 JSON 글 → 객체. 틀리면 어디(줄 · 글자)가 틀렸는지 한국어로 — 브라우저의 영문 SyntaxError 를 그대로 보이지 않는다(W3-17)
   function readObject(text, label) {
     const src = String(text ?? '');
-    if (!src.trim()) throw Error(`${label} 칸이 비어 있습니다 — { } 로 묶은 JSON 객체를 적으세요`);
+    if (!src.trim()) throw Error(`${label} 칸이 비어 있습니다. { }로 묶은 JSON을 적으세요`);
     let value;
     try { value = JSON.parse(src); }
-    catch (e) { throw Error(`${label} JSON을 읽지 못했습니다${spot(src, e)} — 쉼표 · 따옴표 · 괄호가 짝이 맞는지 확인하세요`); }
-    if (!value || Array.isArray(value) || typeof value !== 'object') throw Error(`${label}는 { } 로 묶은 JSON 객체여야 합니다`);
+    catch (e) { throw Error(`${label}: JSON을 읽지 못했습니다${spot(src, e)}. 쉼표, 따옴표, 괄호의 짝을 확인하세요`); }
+    if (!value || Array.isArray(value) || typeof value !== 'object') throw Error(`${label}: { }로 묶은 JSON이어야 합니다`);
     return value;
   }
   // 틀린 자리: 브라우저마다 오류 문장이 달라(크롬 「… (line L column C)」 · 「position N」, 파이어폭스 「line L column C」) 수만 읽어 줄 · 글자로 쓴다.
@@ -57,7 +57,7 @@
 
   let definitions = [];
   const panel = task($r('definitionEditor'), $r('definitionMessage'), syncStart), action = panel.run, message = panel.say;
-  // 수업 경계(서버 GET /api/course-access 의 startable_definitions): 수업 단계에서 시작할 수 없는 정의를 고르면 [실행]을 끄고 까닭을 보인다
+  // 수업 경계(서버 GET /api/course-access 의 closed.start): 수업 단계에서 시작할 수 없는 정의를 고르면 [실행]을 끄고 까닭을 보인다
   function syncStart() {
     const button=$r('definitionStart'), value=$r('definitionChoice').value;
     const why=value ? hydCourseAccess.startBlocked(JSON.parse(value)[0]) : '';
@@ -101,7 +101,7 @@
     const [id,version]=choice();
     const d=await getJ(API.process+'/api/process/definitions/'+encodeURIComponent(id)+'?version='+encodeURIComponent(version));
     $r('definitionJson').value=JSON.stringify(d,null,2);
-    message('고른 판본을 불러왔습니다. 고쳐서 등록하려면 "version" 칸을 새 판본 번호로 바꾸세요 — 같은 판본 번호는 다시 쓸 수 없습니다.');
+    message('고른 판본을 불러왔습니다. 고쳐서 등록하려면 "version" 칸을 새 판본 번호로 바꾸세요. 같은 판본 번호는 다시 쓸 수 없습니다.');
   }));
   $r('definitionFile').addEventListener('change', () => action(async () => {
     const file=$r('definitionFile').files[0];if (!file) return;
@@ -113,19 +113,19 @@
     await postJ(API.process+'/api/process/definitions',{definition:d});
     const key=JSON.stringify([d.processDefinitionId,d.version]);
     await refresh(key);
-    if ($r('definitionChoice').value!==key) throw Error('등록은 됐지만 목록에 그 판본이 보이지 않습니다 — [목록 새로 읽기]를 누르세요');
+    if ($r('definitionChoice').value!==key) throw Error('등록했지만 목록에 그 판본이 보이지 않습니다. [목록 새로 읽기]를 누르세요');
     const row=definitions.find(x => x.id===d.processDefinitionId && x.version===d.version);
     message(`「${name(row.id,row.name)}」의 새 판본(${row.version})을 등록하고 골라 두었습니다. 아래 [실행]으로 시작할 수 있습니다. 경보에 쓰려면 메뉴 「흐름」에서 이 흐름을 골라 이 판본을 배포합니다.`);
   }));
   $r('definitionStart').addEventListener('click', () => action(async () => {
     const [id,version]=choice(),event=$r('definitionEvent').value.trim();
-    if (!event) throw Error('시작 요청 번호를 적으세요 — 같은 번호로 다시 실행하면 서버가 중복으로 보고 시작하지 않습니다');
+    if (!event) throw Error('시작 요청 번호를 적으세요. 같은 번호로는 두 번 시작되지 않습니다');
     const alertText=$r('definitionAlert').value.trim();
     const data={definition_id:id,version,event_id:event,variables:readObject($r('definitionValues').value,'시작 변수'),name:$r('definitionRunName').value.trim() || null};
     if (alertText) data.alert=readObject(alertText,'경보');
     const inst=await postJ(API.process+'/api/instances/start',data);
     newEvent(true);
-    message('처리 건을 시작했습니다 — 처리 건 화면에서 이어 봅니다');
+    message('처리 건을 시작했습니다');
     selectTab('instances'); window.hydInstancesSelect(inst.proc_inst_id);
   }));
 })();

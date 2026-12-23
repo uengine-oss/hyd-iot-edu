@@ -1,4 +1,4 @@
-"""수업 흐름 A(냉각) · B(정기 정비) · C(예비품 구매)가 지금 판으로 배포돼 있는지 확인하고 없거나 옛 판이면 배포한다 — 시작 6단계가 부른다.
+"""기본 제공 흐름 셋(냉각 긴급 대응 · 정기 정비 · 예비품 구매)이 지금 판으로 배포돼 있는지 확인하고 없거나 옛 판이면 배포한다 — 시작 6단계가 부른다.
 
     python scripts/c3_flows.py ensure      # 이 PC의 process(포털의 같은 출처 길 /svc/process — prepare_ports.service_url)에 POST /api/course-bootstrap
 
@@ -60,7 +60,7 @@ def ensure(api: str) -> int:
 
 def main(argv: list[str]) -> int:
     if argv[1:] != ['ensure']:
-        print('사용: c3_flows.py ensure   (수업 흐름 A · B · C가 없거나 옛 판이면 배포)', file=sys.stderr)
+        print('사용: c3_flows.py ensure   (기본 제공 흐름이 없거나 옛 판이면 배포)', file=sys.stderr)
         return 2
     try:
         api = process_url()

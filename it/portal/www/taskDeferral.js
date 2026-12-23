@@ -1,4 +1,4 @@
-/* A reassessment requests fresh evidence; it never approves an action. A122: same form frame as the other panels. */
+/* 다시 평가 — AI 에이전트가 판단을 보류한 단계에서, 값을 새로 읽어 다시 판단하게 한다. 승인이 아니다: 조치가 제안되면 승인 단계가 따로 열린다. */
 (function () {
   const states = new Map();
   // 사람이 접은 판은 접힌 채로 둔다 — 이 판은 처리 건을 다시 읽을 때마다 새로 그려지므로 열림 상태를 판마다 기억한다(처음은 펴서 보인다)
@@ -20,7 +20,7 @@
         try { request = JSON.parse(sessionStorage.getItem(key)); } catch (_) { continue; }
         if (!request?.request_id) continue;
         const panel = document.createElement('div');
-        panel.innerHTML = UI.fold(`${esc(UI.t('inst.reassess'))} 요청 확인 — ${esc(UI.flowName(w.activity_name))}`, `<p>앞서 보낸 다시 평가 요청의 응답을 받지 못했습니다. 눌러서 처리됐는지 확인하세요.</p><p class="muted">요청 사유: ${esc(request.reason)}</p>${UI.actions('<button class="btn" data-reassess-receipt>요청 결과 확인</button>')}<p role="status"></p>`, { open: !folded.has(key) });
+        panel.innerHTML = UI.fold(`${esc(UI.t('inst.reassess'))} 요청 확인 — ${esc(UI.flowName(w.activity_name))}`, `<p>앞서 보낸 다시 평가 요청의 답을 받지 못했습니다. [요청 결과 확인]을 누르면 같은 요청의 결과만 확인합니다.</p><p class="muted">요청 사유: ${esc(request.reason)}</p>${UI.actions('<button class="btn" data-reassess-receipt>요청 결과 확인</button>')}<p role="status"></p>`, { open: !folded.has(key) });
         keepFold(panel, key);
         panel.querySelector('button').addEventListener('click', async e => {
           e.target.disabled = true;
@@ -30,7 +30,7 @@
             states.delete(key); await changed(); panel.remove();
           } catch (error) {
             // 서버가 거절한 요청(4xx)은 다시 보내도 같은 거절이다 — 붙잡아 둔 요청을 버리고 이유만 남긴다(다시 수행 · 승인 폐기와 같은 규칙)
-            if (error.status >= 400 && error.status < 500) { try { sessionStorage.removeItem(key); } catch (_) {} states.delete(key); panel.querySelector('[role=status]').textContent = error.message + ' 지난 요청을 정리했습니다.'; return; }
+            if (error.status >= 400 && error.status < 500) { try { sessionStorage.removeItem(key); } catch (_) {} states.delete(key); panel.querySelector('[role=status]').textContent = error.message + ' 이 요청은 지웠습니다.'; return; }
             panel.querySelector('[role=status]').textContent = error.message; e.target.disabled = false;
           }
         });
@@ -50,12 +50,12 @@
         const locked = s.busy || s.pending ? 'disabled' : '';
         // 보류 사유와 근거는 다른 화면(처리 기록 · 처리 과정)과 같은 그리기 하나(hydWords.deferralEvidenceHtml) — 원문은 그 안의 접기에 있다
         panel.innerHTML = UI.fold(`${esc(UI.t('inst.reassess'))} — ${esc(UI.flowName(w.activity_name))} ${UI.chipText('보류', 'warning')}`, `
-          <p class="muted">${esc(UI.dateTime(d.at))}에 보류했습니다. ${d.assessment.status === 'UNKNOWN' ? '근거를 확인하지 못했습니다.' : '지금 근거가 조건에 맞지 않습니다.'}</p>
+          <p class="muted">${esc(UI.dateTime(d.at))}에 보류했습니다. ${d.assessment.status === 'UNKNOWN' ? '판단에 쓸 값을 확인하지 못했기 때문입니다.' : '그때의 값이 조건에 맞지 않았기 때문입니다.'}</p>
           ${hydWords.deferralEvidenceHtml(d)}
           <div><fieldset class="fieldset"><div role="group">
             ${UI.actorInput('data-reassess-by', s.by, locked)}
-            ${UI.field({ label: UI.t('form.reason'), required: true, cls: 'wide', hint: '원천을 다시 조회해 평가합니다. 조치가 제안되면 별도 선택 단계에서 확인합니다.', input: `<textarea data-reassess-reason rows="2" ${locked}>${esc(s.reason)}</textarea>` })}
-          </div></fieldset>${s.pending ? '<p>앞 요청의 응답을 받지 못했습니다. 눌러서 처리됐는지 확인하세요.</p>' : ''}${UI.actions(`<button class="btn" data-reassess ${s.busy ? 'disabled' : ''}>${s.pending ? '요청 결과 확인' : esc(UI.t('btn.reassess'))}</button>`, s.error)}</div>`, { open: !folded.has(key) });
+            ${UI.field({ label: UI.t('form.reason'), required: true, cls: 'wide', hint: '값을 새로 읽어 다시 판단합니다. 조치가 제안되면 승인 단계가 따로 열립니다.', input: `<textarea data-reassess-reason rows="2" ${locked}>${esc(s.reason)}</textarea>` })}
+          </div></fieldset>${s.pending ? '<p>앞 요청의 답을 받지 못했습니다. [요청 결과 확인]을 누르면 같은 요청의 결과만 확인합니다.</p>' : ''}${UI.actions(`<button class="btn" data-reassess ${s.busy ? 'disabled' : ''}>${s.pending ? '요청 결과 확인' : esc(UI.t('btn.reassess'))}</button>`, s.error)}</div>`, { open: !folded.has(key) });
         keepFold(panel, key);
         panel.querySelector('[data-reassess-by]').addEventListener('input', e => s.by = e.target.value);
         panel.querySelector('[data-reassess-reason]').addEventListener('input', e => s.reason = e.target.value);

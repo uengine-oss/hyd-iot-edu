@@ -16,7 +16,7 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException
 
 from . import instance_mode, mcp_registry, work_rules
-from .agent_authoring import default_performers, is_agent_activity, latest_definitions, origin_of
+from .agent_authoring import default_performers, is_agent_activity, current_definitions, origin_of
 from .agents_store import activity_capabilities, agent_settings, csv_list, role_text, run_servers, skill_title
 
 
@@ -47,7 +47,7 @@ def agent_steps(definitions: list[dict], maps: dict) -> list[dict]:
 
 def _context(rt):
     maps = {(m["proc_def_id"], m["activity_id"]): m["agent_id"] for m in rt.repo.list_agent_map(rt.tenant_id)}
-    steps = agent_steps(latest_definitions(rt), maps)
+    steps = agent_steps(current_definitions(rt), maps)
     attached: dict[str, list[str]] = {}
     for r in rt.repo.list_agent_skills(rt.tenant_id):
         attached.setdefault(r["user_id"], []).append(r["skill_name"])
@@ -97,7 +97,7 @@ def mount(app: FastAPI) -> None:
         steps, attached = _context(rt)
         rows = [u for u in rt.repo.list_users([agent_id], rt.tenant_id) if u.get("is_agent")]
         if not rows:
-            raise HTTPException(404, "그런 에이전트가 없습니다")
+            raise HTTPException(404, "이 에이전트가 없습니다. 지워졌을 수 있으니 목록을 새로 고치세요")
         user = rows[0]
         card = _card(user, attached.get(agent_id, []), steps)
         servers = mcp_registry.store_for(rt.repo).servers(rt.tenant_id)
@@ -144,7 +144,7 @@ def mount(app: FastAPI) -> None:
         steps, attached = _context(rt)
         row = rt.repo.get_skill(rt.tenant_id, name)
         if row is None:
-            raise HTTPException(404, "그런 스킬이 없습니다")
+            raise HTTPException(404, "이 스킬이 없습니다. 지워졌을 수 있으니 목록을 새로 고치세요")
         names = {u["id"]: u.get("username") or u["id"] for u in rt.repo.list_users(None, rt.tenant_id)}
         return {**row, "title": skill_title(row), "origin": origin_of(row),
                 "agents": [{"id": uid, "name": names.get(uid, uid)} for uid, ss in attached.items() if name in ss],

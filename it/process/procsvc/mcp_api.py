@@ -32,9 +32,9 @@ def _timeout(raw, bounds) -> float:
     try:
         value = float(raw)
     except (TypeError, ValueError):
-        raise HTTPException(400, "timeout: 초 단위 숫자여야 합니다")
+        raise HTTPException(400, "기다릴 시간은 초 단위 숫자로 적으세요")
     if not low <= value <= high:
-        raise HTTPException(400, f"timeout: {low:g}~{high:g}초 사이여야 합니다")
+        raise HTTPException(400, f"기다릴 시간은 {low:g}~{high:g}초로 적으세요")
     return value
 
 
@@ -68,7 +68,7 @@ def server_view(name: str, raw) -> dict:
     try:
         spec = mcp_check.normalize(raw)
     except ValueError as e:
-        return {"name": name, "transport": None, "url": None, "headers": {}, "config_error": f"설정 오류 — {e}"}
+        return {"name": name, "transport": None, "url": None, "headers": {}, "config_error": str(e)}
     shown = mcp_check.masked(spec)
     return {"name": name, "transport": spec["transport"], "url": shown.get("url"), "headers": shown.get("headers") or {}, "config_error": None}
 
@@ -98,11 +98,11 @@ def register(app, *, runtime_factory, audit):
         """(부를 설정, 채운 비밀 값) — 비밀 값은 결과 · 오류 · 감사에서 지우는 데만 쓴다(mcp_secrets.redact)."""
         raw = servers_of(rt).get(name)
         if raw is None:
-            raise KeyError(f"MCP 서버 '{name}'가 설정(tenants.mcp)에 없습니다")
+            raise KeyError(f"「{name}」 서버가 없습니다. 목록을 새로 고치세요")
         try:
             mcp_check.normalize(raw)
         except ValueError as e:
-            raise HTTPException(422, f"MCP 서버 '{name}' 설정 오류 — {e}")
+            raise HTTPException(422, f"「{name}」 서버의 설정이 잘못됐습니다. {e}")
         resolved, used = mcp_secrets.runtime_spec(rt.repo, rt.tenant_id, name, raw)   # G2: 부르기 직전에만 채운다(응답에는 싣지 않는다)
         return mcp_check.normalize(resolved), used
 
@@ -146,7 +146,7 @@ def register(app, *, runtime_factory, audit):
         by = actor_or_400(body.get("by"))      # 도구를 부르기 전에 확인한다(부른 뒤 거절하지 않는다)
         arguments = body.get("arguments", {})
         if not isinstance(arguments, dict):
-            raise HTTPException(400, "arguments: 이름→값 객체여야 합니다")
+            raise HTTPException(400, "도구에 보낼 값을 읽을 수 없습니다. 칸마다 값을 다시 적으세요")
         limit = _timeout(body.get("timeout"), CALL_TIMEOUT)
 
         def work():
@@ -170,7 +170,7 @@ def register(app, *, runtime_factory, audit):
     async def tool_calls(server: str | None = None, tool: str | None = None, limit: int = 50):
         rt = runtime()
         if not 1 <= limit <= 200:
-            raise HTTPException(400, "limit: 1~200 사이여야 합니다")
+            raise HTTPException(400, "한 번에 200개까지 읽습니다")
 
         def work():
             rows = mcp_calls.recent_tool_events(rt.repo)

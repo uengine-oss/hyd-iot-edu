@@ -61,9 +61,9 @@ def _text(body: dict, key: str, label: str, *, required: bool = False) -> str:
     value = body.get(key)
     value = "" if value is None else str(value).strip()
     if required and not value:
-        raise AuthoringError(f"{label} 칸을 채워야 합니다")
+        raise AuthoringError(f"{josa(label, '을')} 적으세요")
     if len(value) > LIMITS[key]:
-        raise AuthoringError(f"{label} 칸이 너무 깁니다({len(value)}자, 최대 {LIMITS[key]}자)")
+        raise AuthoringError(f"{josa(label, '은')} {LIMITS[key]:,}자까지 적습니다(지금 {len(value):,}자)")
     return value
 
 
@@ -85,7 +85,7 @@ def agents_of(repo, tenant_id: str) -> list[dict]:
 def get_agent(repo, tenant_id: str, agent_id: str) -> dict:
     row = next((u for u in repo.list_users([agent_id], tenant_id) if u.get("is_agent")), None)
     if row is None:
-        raise AuthoringError(f"그런 에이전트가 없습니다: {agent_id}", 404)
+        raise AuthoringError("이 에이전트가 없습니다. 지워졌을 수 있으니 목록을 새로 고치세요", 404)
     return row
 
 
@@ -95,9 +95,9 @@ def _name(row: dict) -> str:
 
 def _protect(row: dict, what: str) -> None:
     if origin_of(row) != USER:
-        kind = "시스템 수행자" if (row.get("agent_type") or "agent") == "system" else "기본 에이전트"
-        tail = " '복제해서 고치기'로 사본을 만들어 고치세요." if kind == "기본 에이전트" else ""
-        raise AuthoringError(f"{kind} '{_name(row)}'{particle(_name(row), '은')} {what} 수 없습니다 — 기본 제공 구성이라 보호합니다.{tail}", 403)
+        system = (row.get("agent_type") or "agent") == "system"
+        raise AuthoringError(f"「{_name(row)}」{particle(_name(row), '은')} " + (f"정해진 일만 하는 시스템이라 {what} 수 없습니다" if system else
+                             f"기본 제공 에이전트라 {what} 수 없습니다. [복제해서 고치기]로 사본을 만들어 쓰세요"), 403)
 
 
 # ---------------------------------------------------------------- 에이전트
@@ -132,23 +132,23 @@ def agent_fields(repo, tenant_id: str, body: dict, *, self_id: str | None = None
     same = [u for u in repo.list_users(None, tenant_id)
             if u.get("is_agent") and u.get("id") != self_id and _name(u).strip().lower() == name.lower()]
     if same:
-        raise AuthoringError(f"같은 이름의 에이전트가 이미 있습니다: {name}", 409)
+        raise AuthoringError(f"이름이 「{name}」인 에이전트가 이미 있습니다. 다른 이름을 적으세요", 409)
     from . import mcp_registry   # B2 게이트: 연결 검사를 통과한(또는 기준) 서버만 에이전트 도구로 붙인다
     store = mcp_registry.store_for(repo)
     servers = store.servers(tenant_id)
     tools = list(dict.fromkeys(csv_list(body.get("tools"))))
     unknown = [t for t in tools if t not in servers]
     if unknown:
-        raise AuthoringError(f"등록되지 않은 도구 서버입니다: {', '.join(unknown)} (등록된 서버: {', '.join(sorted(servers)) or '없음'})")
+        raise AuthoringError(f"등록하지 않은 도구 서버입니다: {', '.join(unknown)}. [도구 연결]에 먼저 등록하거나 목록에서 고르세요")
     refused = mcp_registry.refuse_reasons(store, tenant_id, tools)
     if refused:
-        raise AuthoringError("붙일 수 없는 도구 서버가 있습니다 — " + " / ".join(refused))
+        raise AuthoringError("붙일 수 없는 도구 서버가 있습니다. " + " / ".join(refused))
     skills = list(dict.fromkeys(csv_list(body.get("skills"))))
     if skills:
         stored = {s["skill_name"] for s in repo.list_skills(tenant_id, skills)}
         missing = [s for s in skills if s not in stored]
         if missing:
-            raise AuthoringError(f"없는 스킬은 붙일 수 없습니다: {', '.join(missing)}")
+            raise AuthoringError(f"이 스킬이 없습니다: {', '.join(missing)}. 지워졌을 수 있으니 목록에서 다시 고르세요")
     out.update(tools=",".join(tools) if tools else None, skills=skills)
     return out
 
@@ -158,7 +158,7 @@ def _new_agent_id(repo, tenant_id: str) -> str:
         candidate = f"agent:u-{secrets.token_hex(4)}"
         if not repo.list_users([candidate], tenant_id):
             return candidate
-    raise AuthoringError("에이전트 id를 만들지 못했습니다 — 다시 시도하세요", 500)
+    raise AuthoringError("에이전트를 만들지 못했습니다. 다시 하세요", 500)
 
 
 def create_agent(repo, tenant_id: str, body: dict, *, by: str | None = None) -> dict:
@@ -174,7 +174,7 @@ def update_agent(repo, tenant_id: str, agent_id: str, body: dict, *, by: str | N
     """고치기는 전 칸을 받는다(AGENT_FIELDS) — 빠진 칸은 사유와 함께 거절한다(빈 값으로 지우지 않는다)."""
     missing = [k for k in AGENT_FIELDS if k not in body]
     if missing:
-        raise AuthoringError(f"고치기에는 모든 칸이 필요합니다 — 빠진 칸: {', '.join(missing)} (지우려면 빈 값으로 보내세요)")
+        raise AuthoringError(f"빠진 칸이 있어 고치지 않았습니다: {', '.join(missing)}. 비우려면 빈 값으로 보내세요")
     row = get_agent(repo, tenant_id, agent_id)
     _protect(row, "고칠")
     f = agent_fields(repo, tenant_id, body, self_id=agent_id)
@@ -188,7 +188,7 @@ def clone_agent(repo, tenant_id: str, agent_id: str, body: dict | None = None, *
     """기본이든 내가 만든 것이든 사본(origin=user)을 만든다. 시스템 수행자(SCADA · CMMS …)는 에이전트 설정이 없어 복제하지 않는다."""
     src = get_agent(repo, tenant_id, agent_id)
     if (src.get("agent_type") or "agent") != "agent":
-        raise AuthoringError(f"시스템 수행자 '{_name(src)}'{particle(_name(src), '은')} 정해진 업무를 하는 시스템이라 복제할 수 없습니다", 403)
+        raise AuthoringError(f"「{_name(src)}」{particle(_name(src), '은')} 정해진 일만 하는 시스템이라 복제할 수 없습니다", 403)
     taken = {_name(u).strip().lower() for u in repo.list_users(None, tenant_id) if u.get("is_agent")}
     name = str((body or {}).get("name") or "").strip()
     if not name:
@@ -233,8 +233,8 @@ def return_open_rows(rt, agent_ids: list[str], reason: str, by: str) -> list[dic
                if w.get("draft_status") != "STARTED" and not _default_endpoint(rt, w)[0]]
     if orphans:
         names = ", ".join(sorted({str(w.get("activity_name") or w.get("activity_id")) for w in orphans}))
-        raise AuthoringError(f"기본 담당을 찾을 수 없는 열린 단계가 {len(orphans)}건 있습니다({names}) — 그 처리 건을 끝내거나 닫은 뒤 다시 하세요"
-                             "(아무것도 바꾸지 않았습니다)", 409)
+        raise AuthoringError(f"넘겨받을 기본 담당이 없는 단계가 {len(orphans)}건 열려 있습니다({names}). 그 처리 건을 끝내거나 닫은 뒤 다시 하세요. "
+                             "아무것도 바꾸지 않았습니다", 409)
     moved = []
     for aid in agent_ids:
         for w in rt.repo.list_workitems(status="IN_PROGRESS", user_id=aid, tenant_id=rt.tenant_id, limit=None):
@@ -246,7 +246,7 @@ def return_open_rows(rt, agent_ids: list[str], reason: str, by: str) -> list[dic
                     continue
                 endpoint, label = _default_endpoint(rt, row)
                 if not endpoint:                 # 앞에서 모두 확인했다 — 그 사이 정의가 바뀌었으면 여기서 멈춘다(반만 옮긴 채 지우지 않게)
-                    raise AuthoringError(f"단계 {row.get('activity_name') or row['activity_id']} 의 기본 담당을 찾을 수 없어 멈췄습니다", 409)
+                    raise AuthoringError(f"「{row.get('activity_name') or row['activity_id']}」 단계를 넘겨받을 기본 담당이 없어 멈췄습니다", 409)
                 row["user_id"], row["username"] = endpoint, label or row.get("username")
                 row["assignees"] = list(row.get("assignees") or []) + [{"endpoint": endpoint, "kind": "agent", "via": aid, "resolution": "agent-map-removed"}]
                 rt.repo.update_workitem(row)
@@ -256,15 +256,61 @@ def return_open_rows(rt, agent_ids: list[str], reason: str, by: str) -> list[dic
     return moved
 
 
+def flow_steps_of_agents(rt, agent_ids) -> dict[str, list[dict]]:
+    """에이전트 id → 그 에이전트가 맡는 흐름 단계 [{definition_name, version, activity_name, running}]. 보는 판본은 앞으로 실제로 도는 것이다: 다음 처리 건이
+    쓰는 판본(flow_deploy.next_versions)과 진행 중인 처리 건이 붙들고 있는 판본(running = 그 처리 건 수). 단계별 담당으로 배정한 것은 세지 않는다 —
+    에이전트를 지우면 배정도 지워지고 그 단계는 기본 담당으로 돌아간다."""
+    from .flow_deploy import next_versions
+    ids = set(agent_ids)
+    running: dict[tuple, int] = {}
+    for inst in rt.repo.list_instances(status="RUNNING", limit=None, tenant_id=rt.tenant_id) if ids else []:
+        key = (inst.get("proc_def_id"), str(inst.get("proc_def_version")))
+        running[key] = running.get(key, 0) + 1
+    following = {(d, str(r["prod_version"])) for d, r in next_versions(rt.repo, rt.tenant_id).items()} if ids else set()
+    out: dict[str, list[dict]] = {}
+    for r in rt.repo.list_definitions(rt.tenant_id) if ids else []:
+        key = (r["id"], str(r["prod_version"]))
+        if key not in following and key not in running:
+            continue
+        raw = r.get("definition") or {}
+        for step in agent_steps_of(r["id"], raw):
+            for aid in ids.intersection(step["default_agents"]):
+                out.setdefault(aid, []).append({"definition_name": r.get("name") or raw.get("processDefinitionName") or r["id"], "version": key[1],
+                                                "activity_name": step["name"], "running": running.get(key, 0)})
+    return out
+
+
+def _steps_said(steps: list[dict]) -> str:
+    """「내 교대 인수인계」 판본 2의 「인계안 작성」 — 같은 흐름 · 판본은 묶어서."""
+    grouped: dict[tuple, list[str]] = {}
+    for s in steps:
+        names = grouped.setdefault((s["definition_name"], s["version"], s["running"]), [])
+        if s["activity_name"] not in names:
+            names.append(s["activity_name"])
+    return ", ".join(f"「{flow}」 판본 {version}의 " + " · ".join(f"「{n}」" for n in names) + (f"(진행 중인 처리 건 {live}건)" if live else "")
+                     for (flow, version, live), names in grouped.items())
+
+
+def missing_agents(rt, raw: dict) -> list[str]:
+    """이 정의의 AI 단계를 맡기로 한 에이전트 가운데 이제 없는 것이 있는 단계의 이름 — 배포하기 전에 본다(등록한 뒤 지운 에이전트)."""
+    known = {u["id"] for u in rt.repo.list_users(None, rt.tenant_id)}
+    return [s["name"] for s in agent_steps_of(str(raw.get("processDefinitionId")), raw) if not set(s["default_agents"]) & known]
+
+
 def delete_agent(rt, agent_id: str, *, by: str) -> dict:
-    """by: 지운 사람 — 열린 단계를 기본 담당으로 돌린 기록(task_assignments.by_user)에 남는다. HTTP 는 inbox.actor_or_400 으로 받는다."""
+    """by: 지운 사람 — 열린 단계를 기본 담당으로 돌린 기록(task_assignments.by_user)에 남는다. HTTP 는 inbox.actor_or_400 으로 받는다.
+    흐름이 이 에이전트에게 맡긴 단계가 있으면 지우지 않는다 — 전에는 그대로 지워져, 다음에 그 흐름을 돌리면 목표도 스킬도 없는 AI 가 말없이 일했다."""
     repo, tenant_id = rt.repo, rt.tenant_id
     row = get_agent(repo, tenant_id, agent_id)
     _protect(row, "지울")
     busy = running_rows(repo, tenant_id, [agent_id])
     if busy:
-        raise AuthoringError(f"'{_name(row)}'{particle(_name(row), '이')} 지금 실행 중인 작업이 {len(busy)}건 있습니다 — 끝난 뒤 다시 지우세요", 409)
-    moved = return_open_rows(rt, [agent_id], f"에이전트 '{_name(row)}' 삭제 — 기본 담당으로", by)
+        raise AuthoringError(f"「{_name(row)}」{particle(_name(row), '이')} 지금 하고 있는 작업이 {len(busy)}건 있습니다. 끝난 뒤 다시 지우세요", 409)
+    used = flow_steps_of_agents(rt, [agent_id]).get(agent_id)
+    if used:
+        raise AuthoringError(f"「{_name(row)}」{particle(_name(row), '을')} 쓰는 흐름이 있어 지우지 않았습니다: {_steps_said(used)}. 그 단계의 AI 에이전트를 바꿔 새 판본을 "
+                             "등록 · 배포하거나 흐름을 지운 뒤 다시 하세요", 409)
+    moved = return_open_rows(rt, [agent_id], f"「{_name(row)}」 에이전트를 지워 기본 담당으로 돌림", by)
     maps = [m for m in repo.list_agent_map(tenant_id) if m["agent_id"] == agent_id]
     repo.remove_agent(tenant_id, agent_id)
     from .student_cases import Store
@@ -278,29 +324,29 @@ def delete_agent(rt, agent_id: str, *, by: str) -> dict:
 def skill_fields(name: str, body: dict) -> dict:
     content = str(body.get("content") or "")
     if len(content) > LIMITS["content"]:
-        raise AuthoringError(f"스킬 문서가 너무 깁니다({len(content)}자, 최대 {LIMITS['content']}자)")
+        raise AuthoringError(f"스킬 본문은 {LIMITS['content']:,}자까지 적습니다(지금 {len(content):,}자)")
     meta, text = split_frontmatter(content)
     if not text.strip():
-        raise AuthoringError("빈 스킬은 저장할 수 없습니다 — SKILL.md 본문(절차)을 적으세요")
+        raise AuthoringError("스킬 본문이 비어 있습니다. 에이전트가 따를 절차를 적으세요")
     if meta.get("name") and meta["name"] != name:
-        raise AuthoringError(f"문서 머리의 name({meta['name']})이 스킬 폴더 이름({name})과 다릅니다 — 같게 맞추세요")
+        raise AuthoringError(f"본문 맨 위의 name({meta['name']})이 스킬 이름({name})과 다릅니다. 같게 맞추세요")
     description = _text(body, "description", "설명") or meta.get("description") or ""
     if not description:
         heading = next((ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("#")), "")
         description = heading
     if not description.strip():
-        raise AuthoringError("설명 한 줄을 적으세요 — 에이전트가 언제 이 스킬을 쓸지 고르는 기준입니다")
+        raise AuthoringError("설명을 적으세요. 에이전트는 이 설명을 보고 언제 이 스킬을 쓸지 정합니다")
     return {"description": description[:LIMITS["description"]], "content": content}
 
 
 def create_skill(repo, tenant_id: str, body: dict, *, by: str | None = None) -> dict:
     name = str(body.get("skill_name") or "").strip()
     if not name:
-        raise AuthoringError("스킬 폴더 이름을 적어야 합니다 (예: fan-vibration-check)")
+        raise AuthoringError("스킬 이름을 적으세요(예: fan-vibration-check)")
     if not SKILL_NAME_RE.match(name):
-        raise AuthoringError(f"스킬 폴더 이름은 영문 소문자 · 숫자 · 하이픈만 씁니다(최대 64자): {name[:70]}")
+        raise AuthoringError(f"스킬 이름 「{name[:70]}」{particle(name[:70], '은')} 쓸 수 없습니다. 영문 소문자 · 숫자 · 하이픈(-)으로 64자까지 적으세요")
     if repo.get_skill(tenant_id, name) is not None:
-        raise AuthoringError(f"같은 이름의 스킬이 이미 있습니다: {name}", 409)
+        raise AuthoringError(f"「{name}」 스킬이 이미 있습니다. 다른 이름을 적으세요", 409)
     f = skill_fields(name, body)
     repo.write_skill({"tenant_id": tenant_id, "skill_name": name, **f, "owner_id": by, "origin": USER}, create=True)
     return repo.get_skill(tenant_id, name)
@@ -309,9 +355,9 @@ def create_skill(repo, tenant_id: str, body: dict, *, by: str | None = None) -> 
 def update_skill(repo, tenant_id: str, name: str, body: dict, *, by: str | None = None) -> dict:
     row = repo.get_skill(tenant_id, name)
     if row is None:
-        raise AuthoringError(f"그런 스킬이 없습니다: {name}", 404)
+        raise AuthoringError(f"「{name}」 스킬이 없습니다. 지워졌을 수 있으니 목록을 새로 고치세요", 404)
     if origin_of(row) != USER:
-        raise AuthoringError(f"기본 스킬 '{name}'{particle(name, '은')} 고칠 수 없습니다 — 기본 제공 스킬이라 보호합니다. 새 이름으로 스킬을 만들어 쓰세요.", 403)
+        raise AuthoringError(f"「{name}」{particle(name, '은')} 기본 제공 스킬이라 고칠 수 없습니다. 새 이름으로 스킬을 만들어 쓰세요", 403)
     f = skill_fields(name, body)
     repo.write_skill({**row, **f}, create=False)
     return repo.get_skill(tenant_id, name)
@@ -320,9 +366,9 @@ def update_skill(repo, tenant_id: str, name: str, body: dict, *, by: str | None 
 def delete_skill(repo, tenant_id: str, name: str, *, by: str | None = None) -> dict:
     row = repo.get_skill(tenant_id, name)
     if row is None:
-        raise AuthoringError(f"그런 스킬이 없습니다: {name}", 404)
+        raise AuthoringError(f"「{name}」 스킬이 없습니다. 지워졌을 수 있으니 목록을 새로 고치세요", 404)
     if origin_of(row) != USER:
-        raise AuthoringError(f"기본 스킬 '{name}'{particle(name, '은')} 지울 수 없습니다 — 기본 제공 스킬이라 보호합니다.", 403)
+        raise AuthoringError(f"「{name}」{particle(name, '은')} 기본 제공 스킬이라 지울 수 없습니다", 403)
     attached = [r["user_id"] for r in repo.list_agent_skills(tenant_id) if r["skill_name"] == name]
     repo.remove_skill(tenant_id, name)
     from .student_cases import Store
@@ -334,9 +380,9 @@ def attach_skill(repo, tenant_id: str, agent_id: str, skill_name: str) -> dict:
     row = get_agent(repo, tenant_id, agent_id)
     _protect(row, "스킬을 붙일")
     if repo.get_skill(tenant_id, skill_name) is None:
-        raise AuthoringError(f"그런 스킬이 없습니다: {skill_name}", 404)
+        raise AuthoringError(f"「{skill_name}」 스킬이 없습니다. 지워졌을 수 있으니 목록을 새로 고치세요", 404)
     if any(r["skill_name"] == skill_name for r in repo.list_agent_skills(tenant_id, agent_id)):
-        raise AuthoringError(f"'{_name(row)}'에 이미 붙어 있는 스킬입니다: {skill_name}", 409)
+        raise AuthoringError(f"「{skill_name}」 스킬은 이미 「{_name(row)}」에 붙어 있습니다", 409)
     repo.link_skill(tenant_id, agent_id, skill_name, True)
     return {"agent_id": agent_id, "skills": [r["skill_name"] for r in repo.list_agent_skills(tenant_id, agent_id)]}
 
@@ -345,23 +391,19 @@ def detach_skill(repo, tenant_id: str, agent_id: str, skill_name: str) -> dict:
     row = get_agent(repo, tenant_id, agent_id)
     _protect(row, "스킬을 뗄")
     if not any(r["skill_name"] == skill_name for r in repo.list_agent_skills(tenant_id, agent_id)):
-        raise AuthoringError(f"'{_name(row)}'에 붙어 있지 않은 스킬입니다: {skill_name}", 404)
+        raise AuthoringError(f"「{skill_name}」 스킬은 「{_name(row)}」에 붙어 있지 않습니다", 404)
     repo.link_skill(tenant_id, agent_id, skill_name, False)
     return {"agent_id": agent_id, "skills": [r["skill_name"] for r in repo.list_agent_skills(tenant_id, agent_id)]}
 
 
 # ---------------------------------------------------------------- 단계 → 에이전트
-def latest_definitions(rt) -> list[dict]:
-    """등록된 흐름마다 가장 새 판본(숫자 순) 하나, 등록된 것이 없으면 실행 중인 기준 정의. 배정 · 에이전트 단계 · 도구 지도 · 출발본이 같이 쓴다."""
-    from .procdb import version_key      # 판본 순서는 그 함수 하나가 정한다(전에는 이 모듈에 규칙이 다른 사본이 있었다 — 전수검사 12-11)
-    latest: dict[str, dict] = {}
-    for r in rt.repo.list_definitions(rt.tenant_id):
-        cur = latest.get(r["id"])
-        if cur is None or version_key(r.get("prod_version")) > version_key(cur.get("prod_version")):
-            latest[r["id"]] = r
-    if rt.defn.id not in latest:
-        latest[rt.defn.id] = {"id": rt.defn.id, "name": rt.defn.name, "prod_version": rt.defn.raw.get("version"), "definition": rt.defn.raw}
-    return list(latest.values())
+def current_definitions(rt) -> list[dict]:
+    """등록된 흐름마다 다음 처리 건이 쓰는 판본 하나(flow_deploy.next_versions), 등록된 것이 없으면 실행 중인 기준 정의. 에이전트 카드 · 단계별 담당 · 도구
+    지도 · 구성 파일이 같이 쓴다."""
+    from .flow_deploy import next_versions
+    rows = next_versions(rt.repo, rt.tenant_id)
+    rows.setdefault(rt.defn.id, {"id": rt.defn.id, "name": rt.defn.name, "prod_version": rt.defn.raw.get("version"), "definition": rt.defn.raw})
+    return list(rows.values())
 
 
 def is_agent_activity(a: dict) -> bool:
@@ -386,9 +428,9 @@ def agent_steps_of(def_id: str, raw: dict) -> list[dict]:
 
 
 def agent_activities(rt) -> list[dict]:
-    """배정할 수 있는 단계 = 코딩 에이전트 워커가 실행하는 단계 — 정의의 최신 판본 기준."""
+    """배정할 수 있는 단계 = 코딩 에이전트 워커가 실행하는 단계 — 다음 처리 건이 쓰는 판본 기준."""
     out = []
-    for d in latest_definitions(rt):
+    for d in current_definitions(rt):
         raw = d.get("definition") or {}
         for s in agent_steps_of(d["id"], raw):
             out.append({**s, "definition_name": d.get("name") or raw.get("processDefinitionName"), "version": d.get("prod_version")})
@@ -415,16 +457,28 @@ def assignment_board(rt) -> dict:
             "agents": [{"id": u["id"], "name": _name(u), "origin": origin_of(u)} for u in sorted(agents_of(repo, tenant_id), key=_name)]}
 
 
-def set_assignment(rt, definition_id: str, activity_id: str, agent_id: str, *, by: str) -> dict:
+def set_assignment(rt, definition_id: str, activity_id: str, agent_id: str, *, by: str, course=None) -> dict:
+    """course = 수업 경계 판정(course_policy.Policy) — 학생 흐름의 단계는 저장된 답이 있는 에이전트에게만 맡긴다. 실행 때 거절될 배정을 여기서 먼저 말한다."""
     repo, tenant_id = rt.repo, rt.tenant_id
     step = next((s for s in agent_activities(rt) if s["definition_id"] == definition_id and s["activity_id"] == activity_id), None)
     if step is None:
-        raise AuthoringError(f"에이전트가 맡는 단계가 아닙니다: {definition_id} · {activity_id} (사람 · 시스템 단계는 에이전트로 배정하지 않습니다)", 404)
+        raise AuthoringError("AI가 맡는 단계가 아닙니다. 목록을 새로 고친 뒤 다시 고르세요", 404)
     row = get_agent(repo, tenant_id, agent_id)
     if (row.get("agent_type") or "agent") != "agent":
-        raise AuthoringError(f"시스템 수행자 '{_name(row)}'에게는 에이전트 단계를 배정할 수 없습니다")
+        raise AuthoringError(f"「{_name(row)}」{particle(_name(row), '은')} 정해진 일만 하는 시스템이라 AI 단계를 맡을 수 없습니다")
     if agent_id in step["default_agents"]:
-        raise AuthoringError(f"'{_name(row)}'{particle(_name(row), '은')} 이 단계의 기본 담당입니다 — 기본으로 돌리려면 배정을 지우세요")
+        raise AuthoringError(f"「{_name(row)}」{particle(_name(row), '은')} 이 단계의 기본 담당입니다. 기본으로 돌리려면 배정을 지우세요")
+    from .course_policy import AccessDenied, student_flow
+    if course is not None and student_flow(definition_id):
+        from .flow_deploy import alert_patterns
+        raw = next(d.get("definition") or {} for d in current_definitions(rt) if d["id"] == definition_id)
+        tool = next((a.get("tool") for a in raw.get("activities") or [] if a.get("id") == activity_id), None)
+        names = {u["id"]: _name(u) for u in repo.list_users(None, tenant_id)}
+        try:
+            for pattern in alert_patterns(raw) or [None]:
+                course.student_slot(definition_id, tool, agent_id, pattern, names=names)
+        except AccessDenied as e:
+            raise AuthoringError(str(e), 409) from None
     repo.put_agent_map({"tenant_id": tenant_id, "proc_def_id": definition_id, "activity_id": activity_id, "agent_id": agent_id,
                         "origin": USER, "by_user": by})
     return {"definition_id": definition_id, "activity_id": activity_id, "agent_id": agent_id, "name": _name(row)}
@@ -432,7 +486,7 @@ def set_assignment(rt, definition_id: str, activity_id: str, agent_id: str, *, b
 
 def clear_assignment(rt, definition_id: str, activity_id: str) -> dict:
     if not rt.repo.drop_agent_map(rt.tenant_id, definition_id, activity_id):
-        raise AuthoringError(f"배정이 없습니다: {definition_id} · {activity_id}", 404)
+        raise AuthoringError("이 단계에는 배정한 에이전트가 없습니다. 목록을 새로 고치세요", 404)
     return {"definition_id": definition_id, "activity_id": activity_id, "agent_id": None}
 
 
@@ -456,7 +510,7 @@ def apply_agent_map(rt, inst: dict, adv) -> None:
         row["assignees"] = list(row.get("assignees") or []) + [{"endpoint": agent["id"], "kind": "agent", "via": before, "resolution": "agent-map"}]
         rt.repo.insert_assignment({"tenant_id": rt.tenant_id, "proc_inst_id": row["proc_inst_id"], "todo_id": row["id"], "from_user_id": before,
                                    "to_user_id": agent["id"], "kind": KIND_MAP, "by_user": m.get("by_user"),      # 배정한 사람(set_assignment 가 받는다)
-                                   "reason": f"단계 배정: {row.get('activity_name') or row['activity_id']} → {_name(agent)}"})
+                                   "reason": f"단계별 담당 배정에 따라 「{_name(agent)}」{particle(_name(agent), '이')} 맡음"})
         participants = inst.setdefault("participants", [])
         if agent["id"] not in participants:
             participants.append(agent["id"])
@@ -503,10 +557,10 @@ def role_fields(body: dict) -> tuple[str, str, str]:
     name = _text(body, "name", "역할 이름", required=True)
     key = str(body.get("key") or "").strip().lower()
     if key and not ROLE_KEY_RE.match(key):
-        raise AuthoringError("키는 소문자 · 숫자 · 하이픈(-) 1~40자, 첫 글자는 소문자나 숫자여야 합니다 (예: s01-organizer)")
+        raise AuthoringError("역할 구분 이름은 영문 소문자나 숫자로 시작해 소문자 · 숫자 · 하이픈(-)으로 40자까지 적으세요(예: s01-organizer)")
     kind = str(body.get("kind") or "manager").strip()
     if kind not in ROLE_KINDS:
-        raise AuthoringError(f"역할 종류는 {' · '.join(ROLE_KINDS)} 가운데 하나여야 합니다")
+        raise AuthoringError(f"역할 종류를 {' · '.join(ROLE_KINDS)} 가운데서 고르세요")
     return name, key, kind
 
 
@@ -523,10 +577,10 @@ def create_role(repo, tenant_id: str, body: dict, *, by: str | None = None) -> d
             key = "u-" + secrets.token_hex(3)
     rid = "role:" + key
     if rid in taken:
-        raise AuthoringError(f"이미 있는 id 입니다: {rid}", 409)
+        raise AuthoringError(f"구분 이름 「{rid}」{particle(rid, '을')} 쓰는 역할이 이미 있습니다. 다르게 적으세요", 409)
     same = next((u for u in existing if _name(u).strip().casefold() == name.casefold()), None)
     if same is not None:
-        raise AuthoringError(f"같은 이름의 역할이 이미 있습니다: {_name(same)} ({same['id']}) — 흐름 가져오기는 레인 이름으로 역할을 잇습니다", 409)
+        raise AuthoringError(f"「{_name(same)}」 역할이 이미 있습니다. 흐름 그림의 레인은 이름으로 역할을 찾으므로 이름이 겹치면 안 됩니다. 다른 이름을 적으세요", 409)
     row = {"id": rid, "username": name, "role": kind, "is_agent": False, "agent_type": None, "tenant_id": tenant_id, "origin": USER}
     repo.write_role(row)
     # 사람은 담당자 한 명이고 모든 역할의 구성원이다(migration 000072) — 새 역할에도 넣어야 그 역할의 사람 단계가 작업함에 뜨고 승인된다
@@ -542,23 +596,23 @@ def delete_role(rt, role_id: str, *, by: str | None = None) -> dict:
     repo, tenant_id = rt.repo, rt.tenant_id
     row = next((u for u in _role_rows(repo, tenant_id) if u["id"] == role_id), None)
     if row is None:
-        raise AuthoringError(f"그런 역할이 없습니다: {role_id}", 404)
+        raise AuthoringError("이 역할이 없습니다. 지워졌을 수 있으니 목록을 새로 고치세요", 404)
     if origin_of(row) != USER:
-        raise AuthoringError(f"기본 역할({_name(row)})은 지울 수 없습니다 — 기본 제공 역할이라 보호합니다", 403)
+        raise AuthoringError(f"「{_name(row)}」{particle(_name(row), '은')} 기본 제공 역할이라 지울 수 없습니다", 403)
     used = roles_in_definitions(rt).get(role_id)
     if used:
-        raise AuthoringError(f"흐름 정의 {', '.join(used)} 가 이 역할을 담당자로 씁니다 — 흐름을 먼저 지우거나 바꾸세요", 409)
+        raise AuthoringError(f"{' · '.join(f'「{n}」' for n in used)} 흐름의 단계를 이 역할이 맡고 있어 지우지 않았습니다. 그 흐름을 지운 뒤 다시 하세요", 409)
     try:
         skills = roles_in_knowledge(rt.hooks.query_cypher, [role_id]).get(role_id)
     except Exception as e:  # noqa: BLE001 — 지식이 이 역할을 쓰는지 모르는 채로 지우지 않는다
-        raise AuthoringError(f"지식 그래프를 읽지 못해 이 역할을 쓰는 조치 방법이 있는지 확인하지 못했습니다({str(e)[:160]}) — 지우지 않았습니다", 503) from e
+        raise AuthoringError(f"지식 그래프를 읽지 못해, 이 역할이 승인하는 조치 방법이 있는지 확인하지 못했습니다. 지우지 않았습니다. 까닭: {str(e)[:160]}", 503) from e
     if skills:
         from hydcommon.words import josa
-        raise AuthoringError(f"조치 방법 {josa(', '.join(skills), '가')} 이 역할을 승인 역할로 씁니다 — 그 조치 방법의 승인 역할을 바꾸거나 "
-                             "그 문서의 적재를 되돌린 뒤 지우세요", 409)
+        raise AuthoringError(f"이 역할이 승인하는 조치 방법이 있어 지우지 않았습니다: {', '.join(skills)}. 그 조치 방법의 승인 역할을 바꾸거나 "
+                             "그 문서의 등록을 되돌린 뒤 지우세요", 409)
     open_rows = role_open_rows(repo, tenant_id, role_id)
     if open_rows:
-        raise AuthoringError(f"이 역할에 끝나지 않은 작업이 {len(open_rows)}건 있습니다 — 끝난 뒤 지우세요", 409)
+        raise AuthoringError(f"이 역할이 끝내지 않은 작업이 {len(open_rows)}건 있습니다. 끝난 뒤 지우세요", 409)
     repo.remove_role(tenant_id, role_id)
     log.info("role %s deleted by %s", role_id, by)
     return {"id": role_id, "deleted": True, "knowledge": sync_roles(rt)}
@@ -614,34 +668,40 @@ def sync_roles(rt) -> dict:
         return dict(project_roles(rt.repo, rt.tenant_id, rt.hooks.record_cypher), synced=True)
     except Exception as e:  # noqa: BLE001 — 그래프가 꺼져 있어도 DB 의 역할 변경은 유효하다(정본은 DB)
         log.warning("role projection to the knowledge graph failed: %s", e)
-        return {"synced": False, "reason": f"지식 그래프에 이 역할 변경을 아직 반영하지 못했습니다({str(e)[:160]}) — 1분 안에 다시 반영합니다. "
-                                           "그동안 문서 · 조치 방법의 승인 역할 목록에는 옛 목록이 보입니다"}
+        return {"synced": False, "reason": "지식 그래프에는 아직 반영하지 못했습니다. 1분 안에 다시 반영합니다. 그동안 조치 방법의 승인 역할 목록에는 바뀌기 전 역할이 "
+                                           f"보입니다. 까닭: {str(e)[:160]}"}
 
 
 # ---------------------------------------------------------------- 되돌리기
 def reset(rt, *, by: str) -> dict:
-    """포털에서 만든 것만 지운다: origin=user 에이전트 · 스킬 · 역할(과 그 구성원 행), 단계 배정 전부(배정은 모두 포털에서 만든다).
+    """포털에서 만든 것만 지운다: origin=user 에이전트 · 스킬 · 역할(과 그 구성원 행), 단계 배정 전부(배정은 모두 포털에서 만든다). 흐름이 쓰는 역할과
+    에이전트(그 에이전트에 붙은 스킬까지)는 남기고 kept_roles · kept_agents 로 말한다 — 흐름을 지우면 다음 되돌리기에서 지워진다.
     기본(seed) 행은 건드리지 않는다. 실행 중인 작업이 학생 에이전트에 있으면 아무것도 지우지 않고 거절한다.
     by: 되돌린 사람 — 열린 단계를 기본 담당으로 돌린 기록에 남는다. HTTP 는 inbox.actor_or_400 으로 받는다."""
     repo, tenant_id = rt.repo, rt.tenant_id
     agents = [u for u in repo.list_users(None, tenant_id) if u.get("is_agent") and origin_of(u) == USER]
-    ids = [u["id"] for u in agents]
-    busy = running_rows(repo, tenant_id, ids)
+    busy = running_rows(repo, tenant_id, [u["id"] for u in agents])
     if busy:
-        raise AuthoringError(f"내가 만든 에이전트가 지금 실행 중인 작업이 {len(busy)}건 있습니다 — 끝난 뒤 다시 되돌리세요(아무것도 지우지 않았습니다)", 409)
-    moved = return_open_rows(rt, ids, "기준으로 되돌리기 — 기본 담당으로", by)
+        raise AuthoringError(f"내가 만든 에이전트가 지금 하고 있는 작업이 {len(busy)}건 있습니다. 끝난 뒤 다시 하세요. 아무것도 지우지 않았습니다", 409)
+    kept_agents = sorted(flow_steps_of_agents(rt, [u["id"] for u in agents]))      # 흐름이 단계를 맡긴 에이전트는 스킬과 함께 남긴다(역할과 같은 규칙)
+    ids = [u["id"] for u in agents if u["id"] not in kept_agents]
+    moved = return_open_rows(rt, ids, "기준으로 되돌려 기본 담당으로 돌림", by)
     used = set(roles_in_definitions(rt))                  # G10: 흐름 정의가 쓰는 역할은 남긴다(흐름을 지우면 다음 되돌리기에서 지워진다)
     try:                                                  # 조치 방법(지식)이 승인 역할로 쓰는 역할도 남긴다 — 지우면 그 조치의 승인 역할이 사라진다
         used |= set(roles_in_knowledge(rt.hooks.query_cypher))
     except Exception as e:  # noqa: BLE001 — 지식이 쓰는 역할을 모르는 채로 역할을 지우지 않는다
-        raise AuthoringError(f"지식 그래프를 읽지 못해 조치 방법이 쓰는 역할을 확인하지 못했습니다({str(e)[:160]}) — 아무것도 지우지 않았습니다", 503) from e
+        raise AuthoringError(f"지식 그래프를 읽지 못해, 조치 방법을 승인하는 역할을 확인하지 못했습니다. 아무것도 지우지 않았습니다. 까닭: {str(e)[:160]}", 503) from e
     kept_roles = [u["id"] for u in _role_rows(repo, tenant_id) if origin_of(u) == USER and u["id"] in used]
-    counts = repo.reset_user_authoring(tenant_id, keep_roles=kept_roles)
+    kept_skills = sorted({r["skill_name"] for aid in kept_agents for r in repo.list_agent_skills(tenant_id, aid)})
+    counts = repo.reset_user_authoring(tenant_id, keep_roles=kept_roles, keep_agents=kept_agents, keep_skills=kept_skills)
     from .student_cases import Store
-    Store(repo, tenant_id).remove('agents')
-    Store(repo, tenant_id).remove('skills')
+    tags = Store(repo, tenant_id)
+    for kind, kept in (('agents', kept_agents), ('skills', kept_skills)):
+        for t in tags.rows():
+            if t['kind'] == kind and t['asset_id'] not in kept:
+                tags.remove(kind, t['asset_id'])
     log.info("agents reset by %s: %s", by, counts)
-    return {**counts, "kept_roles": kept_roles, "returned_tasks": moved, "knowledge": sync_roles(rt)}
+    return {**counts, "kept_roles": kept_roles, "kept_agents": [{"id": u["id"], "name": _name(u)} for u in agents if u["id"] in kept_agents], "returned_tasks": moved, "knowledge": sync_roles(rt)}
 
 
 # ---------------------------------------------------------------- 저장소 (PostgreSQL)
@@ -661,7 +721,7 @@ class PgAuthoring:
                               (row["username"], row.get("role"), row.get("goal"), row.get("persona"), row.get("model"), row.get("tools"),
                                row.get("work_rules"), row["id"], row.get("tenant_id") or "hyd")).rowcount
                 if n != 1:
-                    raise AuthoringError("기본 에이전트이거나 이미 지워진 에이전트라 고치지 않았습니다", 409)
+                    raise AuthoringError("그사이 지워졌거나 기본 제공 에이전트라 고치지 않았습니다", 409)
             c.execute("delete from agent_skills where user_id=%s and tenant_id=%s", (row["id"], row.get("tenant_id") or "hyd"))
             for s in skills:
                 c.execute("insert into agent_skills (user_id, tenant_id, skill_name) values (%s, %s, %s)", (row["id"], row.get("tenant_id") or "hyd", s))
@@ -669,7 +729,7 @@ class PgAuthoring:
     def remove_agent(self, tenant_id: str, agent_id: str) -> None:
         with self._conn() as c:      # agent_skills · activity_agent_map 은 FK on delete cascade
             if c.execute("delete from users where id=%s and tenant_id=%s and is_agent and origin='user'", (agent_id, tenant_id)).rowcount != 1:
-                raise AuthoringError("기본 에이전트이거나 이미 지워진 에이전트라 지우지 않았습니다", 409)
+                raise AuthoringError("그사이 지워졌거나 기본 제공 에이전트라 지우지 않았습니다", 409)
 
     def write_skill(self, row: dict, *, create: bool) -> None:
         with self._conn() as c:
@@ -678,12 +738,12 @@ class PgAuthoring:
                           (row["tenant_id"], row["skill_name"], row["description"], row["content"], row.get("owner_id"), row.get("origin") or USER))
             elif c.execute("update tenant_skills set description=%s, content=%s, updated_at=now() where tenant_id=%s and skill_name=%s and origin='user'",
                            (row["description"], row["content"], row["tenant_id"], row["skill_name"])).rowcount != 1:
-                raise AuthoringError("기본 스킬이거나 이미 지워진 스킬이라 고치지 않았습니다", 409)
+                raise AuthoringError("그사이 지워졌거나 기본 제공 스킬이라 고치지 않았습니다", 409)
 
     def remove_skill(self, tenant_id: str, name: str) -> None:
         with self._conn() as c:      # agent_skills 는 FK on delete cascade
             if c.execute("delete from tenant_skills where tenant_id=%s and skill_name=%s and origin='user'", (tenant_id, name)).rowcount != 1:
-                raise AuthoringError("기본 스킬이거나 이미 지워진 스킬이라 지우지 않았습니다", 409)
+                raise AuthoringError("그사이 지워졌거나 기본 제공 스킬이라 지우지 않았습니다", 409)
 
     def link_skill(self, tenant_id: str, agent_id: str, name: str, on: bool) -> None:
         with self._conn() as c:
@@ -725,23 +785,25 @@ class PgAuthoring:
                           "values (%s, %s, %s, false, null, %s, 'user', now()) on conflict (id) do nothing",
                           (row["id"], row["username"], row.get("role"), row.get("tenant_id") or "hyd")).rowcount
         if n != 1:
-            raise AuthoringError(f"이미 있는 id 입니다: {row['id']}", 409)
+            raise AuthoringError(f"구분 이름 「{row['id']}」{particle(row['id'], '을')} 쓰는 역할이 이미 있습니다. 다르게 적으세요", 409)
 
     def remove_role(self, tenant_id: str, role_id: str) -> None:
         with self._conn() as c:      # role_members 는 FK on delete cascade
             if c.execute("delete from users where id=%s and tenant_id=%s and not is_agent and id like 'role:%%' and origin='user'",
                          (role_id, tenant_id)).rowcount != 1:
-                raise AuthoringError("기본 역할이거나 이미 지워진 역할이라 지우지 않았습니다", 409)
+                raise AuthoringError("그사이 지워졌거나 기본 제공 역할이라 지우지 않았습니다", 409)
 
-    def reset_user_authoring(self, tenant_id: str, keep_roles: list[str] | tuple = ()) -> dict:
+    def reset_user_authoring(self, tenant_id: str, keep_roles: list[str] | tuple = (), keep_agents: list[str] | tuple = (),
+                             keep_skills: list[str] | tuple = ()) -> dict:
+        agents_kept, skills_kept = list(keep_agents), list(keep_skills)
         with self._conn() as c, c.transaction():
             maps = c.execute("delete from activity_agent_map where tenant_id=%s", (tenant_id,)).rowcount
-            attachments = c.execute("""delete from agent_skills a where a.tenant_id=%s and (
+            attachments = c.execute("""delete from agent_skills a where a.tenant_id=%s and not (a.user_id = any(%s::text[])) and (
                     exists (select 1 from users u where u.id=a.user_id and u.origin='user')
-                    or exists (select 1 from tenant_skills s where s.tenant_id=a.tenant_id and s.skill_name=a.skill_name and s.origin='user'))""",
-                                    (tenant_id,)).rowcount
-            agents = c.execute("delete from users where tenant_id=%s and is_agent and origin='user'", (tenant_id,)).rowcount
-            skills = c.execute("delete from tenant_skills where tenant_id=%s and origin='user'", (tenant_id,)).rowcount
+                    or exists (select 1 from tenant_skills s where s.tenant_id=a.tenant_id and s.skill_name=a.skill_name and s.origin='user'
+                               and not (s.skill_name = any(%s::text[]))))""", (tenant_id, agents_kept, skills_kept)).rowcount
+            agents = c.execute("delete from users where tenant_id=%s and is_agent and origin='user' and not (id = any(%s::text[]))", (tenant_id, agents_kept)).rowcount
+            skills = c.execute("delete from tenant_skills where tenant_id=%s and origin='user' and not (skill_name = any(%s::text[]))", (tenant_id, skills_kept)).rowcount
             # 남기는 역할의 구성원(담당자)은 남긴다 — 역할만 남고 맡을 사람이 없어지지 않게. 지운 구성원 수는 돌려주지 않는다: 구성원은 늘 담당자
             # 한 명이라 지운 역할 수와 같고, 화면 · 되돌리기 요약 어디도 읽지 않았다
             c.execute("delete from role_members where tenant_id=%s and origin='user' and not (role_id = any(%s))", (tenant_id, list(keep_roles)))

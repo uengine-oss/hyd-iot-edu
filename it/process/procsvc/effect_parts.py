@@ -6,8 +6,8 @@
   svc:mcp-call             mcp:call                  등록된 MCP 서버의 도구 하나를 부른다(메일 · 일정 · 기록) — 인자 틀에 처리 건 값 치환   예 (effect: false 면 읽기 확인)
   svc:erp-po               enterprise:PR_CREATE      ERP 발주 — 승인 경로가 확정한 공급사 · 수량 · 금액(approved_*)으로             예
   svc:wait                 process:wait              시간 대기 — 기간(ISO) 또는 처리 건 값의 시각까지. 배속 × 수업 압축 배율        아니오
-  svc:maintenance          plant:restore             정비 수행 모사 — 작업지시 완료(부품 소모) + 승인한 조치가 다루는 것만 시뮬레이터 복구 + 완료 공지   예
-  svc:goods-receipt        enterprise:GR_CONFIRM     입고 확인 — 발주의 입고 예정까지 기다렸다가 입고 · 검수 기록, 전량 합격이면 사건 종결   예
+  svc:maintenance          plant:restore             정비 수행 모사 — 승인한 안의 정비 시간까지 기다렸다가 작업지시 완료(부품 소모) + 승인한 조치가 다루는 것만 시뮬레이터 복구 + 완료 공지   예
+  svc:goods-receipt        enterprise:GR_CONFIRM     입고 확인 — 발주의 입고 예정까지 기다렸다가 입고 · 검수 기록   예
   svc:test-run             plant:test-run            시운전 확인 — 정비 뒤 안정 시간이 지나면 흐름이 적은 기준 태그를 비교해 판정      예(승인 뒤 단계)
   svc:report               process:report            결과 보고 — 결과(정상 · 미달 · 지연 · 알림)를 담당자에게 알리고 사건을 닫는다    아니오
 
@@ -66,7 +66,7 @@ PARTS = {
     "svc:mcp-call": {
         "tool": MCP_TOOL, "name": "승인 뒤 MCP 호출 (메일 등)", "outputs": ["mcp_receipt"],
         "help": "등록된 도구 서버의 도구 하나를 사람 승인 뒤에 부릅니다(쓰기 도구도 됨, 에이전트에게는 보이지 않음). 내 시스템에 값을 쓰는 "
-                "자리는 이 단계 하나입니다 — [도구 연결]에 등록해 연결 검사를 통과한 내 서버의 이름을 적습니다. "
+                "자리는 이 단계 하나입니다. [도구 연결]에 등록해 연결 검사를 통과한 내 서버의 이름을 적습니다. "
                 "인자 값의 {값 이름}은 처리 건 값으로 바뀝니다. 기본 제공 서버 hyd-effects: send_mail(메일 → 모의 메일함 Inbucket, 실제 발송 없음).",
         "config": {"server": "도구 서버 이름 — [도구 연결]에 등록한 이름 (예: my-stock, 기본 제공은 hyd-effects)", "tool": "도구 이름 (예: send_mail)",
                    "arguments": "인자 틀 {이름: 값} — 문자열 안 {asset} · {approved_amount} · {work_order.ref} 처럼 처리 건 값을 넣는다",
@@ -78,9 +78,9 @@ PARTS = {
     },
     "svc:erp-po": {
         "tool": PR_TOOL, "name": "ERP 발주", "outputs": ["purchase_order"], "inputs": ["approved_amount"],
-        "help": "사람이 승인한 카드의 공급사 · 수량 · 금액(approved_supplier · approved_qty · approved_amount)으로 ERP 발주를 냅니다. "
+        "help": "사람이 승인한 안의 공급사 · 수량 · 금액(approved_supplier · approved_qty · approved_amount)으로 ERP 발주를 냅니다. "
                 "ERP가 견적 · 승인 공급사(AVL) · 금액을 다시 확인하고 입고 예정을 올립니다. mail을 정하면 발주 뒤 공급사 · 입고 부서에 메일을 보냅니다.",
-        "config": {"mail": "발주 뒤 보낼 메일 {to, subject, body} (선택, 이 PC의 시험 메일함으로만 간다 — 실제 발송 없음). {purchase_order.ref} 같은 값을 넣는다"},
+        "config": {"mail": "발주 뒤 보낼 메일 {to, subject, body} (선택, 이 PC의 시험 메일함으로만 갑니다). {purchase_order.ref} 같은 값을 넣는다"},
     },
     "svc:wait": {
         "tool": WAIT_TOOL, "name": "시간 대기", "outputs": ["waited"],
@@ -92,18 +92,16 @@ PARTS = {
     },
     "svc:maintenance": {
         "tool": RESTORE_TOOL, "name": "정비 수행 (모사)", "outputs": ["maintenance"], "inputs": ["asset"],
-        "help": f"{engine.plant_only_words(RESTORE_TOOL)} — {engine.PLANT_ONLY_INSTEAD}. "
-                "현장 정비를 모사합니다: (until을 정하면 예정된 정비 시간까지 기다린 뒤) 정비 요청이 있으면 CMMS에서 완료 처리(승인한 조치 방법의 "
-                "표준 부품 소모), 가상 설비에서 승인한 조치 방법(SOP)이 지식 지도에서 줄인다고 한(영향) 결함 상태만 정상으로 되돌리고, 완료 공지를 처리 건 "
-                "참여자에게 남깁니다. 고칠 대상과 조치 방법은 승인한 조치 후보 하나가 정합니다. 승인한 조치가 설비의 실제 결함을 줄이지 않으면(점검 · 측정만 하는 절차 포함) 결함은 "
-                "그대로 남습니다 — 뒤에 효과 확인이나 그 결함을 재는 기준의 시운전을 두면 미달로 드러납니다. 설비 명령 경로(PLC)가 아닌 가상 설비 조작입니다.",
-        "config": {"work_order_var": "정비 요청 영수증 값 이름 (기본 work_order)",
-                   "until": "먼저 기다릴 시각이 든 처리 건 값 (예: work_order.after.window_starts_at — 예정된 정비 시간, 대기 압축 적용)"},
+        "help": f"{engine.plant_only_words(RESTORE_TOOL)}. {engine.PLANT_ONLY_INSTEAD}. "
+                "승인한 조치 후보의 정비 시간까지 기다렸다가 정비한 것으로 처리합니다. 앞에서 등록한 정비 요청이 있으면 완료로 바꾸고 표준 부품을 재고에서 뺍니다. "
+                "가상 설비에서는 승인한 조치가 고친다고 지식 지도에 적힌 결함만 정상으로 되돌립니다. 점검만 하는 조치를 승인했으면 결함은 그대로 남고, 뒤에 "
+                "둔 효과 확인이나 시운전에서 미달로 드러납니다.",
+        "config": {"work_order_var": "정비 요청 영수증 값 이름 (기본 work_order)"},
     },
     "svc:goods-receipt": {
         "tool": GR_TOOL, "name": "입고 확인", "outputs": ["goods_receipt", "received"], "inputs": ["purchase_order"],
         "help": "발주의 입고 예정(공급사 리드타임, 공급사가 납기 지연을 알렸으면 그만큼 더)까지 기다린 뒤 입고 · 검수를 ERP에 기록하고 합격분을 "
-                "재고에 올립니다. 검수 결과는 업무 시스템이 그 공급사 견적의 불량률로 정합니다 — 발주 수량이 모두 합격이면 received = true(사건 종결), "
+                "재고에 올립니다. 검수 결과는 업무 시스템이 그 공급사 견적의 불량률로 정합니다. 발주 수량이 모두 합격이면 received = true, "
                 "불합격 · 반품이 있으면 false 입니다(분기로 미달 결과 보고를 그립니다). 납기 초과를 보이려면 경계 타이머(예: P6D)를 붙입니다"
                 "(같은 배속 × 대기 압축).",
         "config": {"purchase_order_var": "발주 영수증 값 이름 (기본 purchase_order)"},
@@ -112,7 +110,7 @@ PARTS = {
         "tool": TEST_RUN_TOOL, "name": "시운전 확인", "outputs": ["test_run", "passed"], "inputs": ["asset"],
         "help": f"{engine.plant_only_words(TEST_RUN_TOOL)} — {engine.PLANT_ONLY_INSTEAD}. "
                 "정비 뒤 설비를 안정시킨 다음(배속만 적용) 기준에 적은 태그의 최신값을 기준과 비교합니다. 기준은 고친 결함이 드러나는 값으로 "
-                "적습니다(예: 쿨러 정비 뒤 유온 {\"TS1\": [\"<\", 55]}, 펌프 정비 뒤 토출 압력 {\"PS1\": [\">=\", 165]}) — 기본값은 없습니다. 안정 "
+                "적습니다(예: 쿨러 정비 뒤 유온 {\"TS1\": [\"<\", 55]}, 펌프 정비 뒤 토출 압력 {\"PS1\": [\">=\", 165]}). 기본값은 없습니다. 안정 "
                 "시간 동안 설비가 승인한 조치 밖에서 바뀌면(설비 초기화 · 수동 조작 등) 미달입니다. 값을 읽어 판정만 하고 설비 · 업무 시스템은 바꾸지 "
                 "않습니다. 결과 passed로 정상/미달 분기를 그립니다.",
         "config": {"criteria": "기준 {태그: [연산, 값]} — 꼭 적습니다 (예: {\"TS1\": [\"<\", 55]})", "settle": "안정 시간 ISO-8601 (기본 PT10M, 배속만 적용)"},
@@ -120,7 +118,7 @@ PARTS = {
     "svc:report": {
         "tool": REPORT_TOOL, "name": "결과 보고", "outputs": ["result_report"],
         "help": "처리 결과(정상 · 미달 · 지연 · 알림)를 담당자 화면에 알리고 기록합니다. 정상 · 미달은 사건을 닫고, 알림은 사건을 그대로 둡니다. "
-                "사람 task가 아닙니다 — 담당자는 보기만 합니다.",
+                "담당자가 할 일은 없습니다. 보기만 합니다.",
         "config": {"outcome": "결과: 정상 · 입고 완료 · 정비 요청 등록 · 미달 · 지연 · 실행하지 않음 · 알림 · 승인 지연 · 반려", "title": "제목 틀 (예: {asset} 정기 정비 결과)",
                    "summary": "요약 틀 — 처리 건 값 {이름} 을 넣는다. 없는 값은 '(없음)'",
                    "notify": "추가 보고 대상 목록: role(역할 ID), when(처리 건 값 조건). 승인을 추가하지 않습니다."},
@@ -177,6 +175,8 @@ def validate(activity: dict) -> None:
     if not isinstance(cfg, dict):
         raise ValueError(f"활동 {aid}: service 설정은 객체여야 합니다")
     known = PARTS[BY_TOOL[tool]]["config"]
+    if tool == RESTORE_TOOL and "until" in cfg:
+        raise ValueError(f"활동 {aid}: 「먼저 기다릴 시각(until)」 칸은 없어졌습니다. 승인한 조치 후보의 정비 시간까지 기다립니다. 단계 설정에서 이 칸을 지우세요")
     unknown = sorted(str(k) for k in cfg if k not in known)
     if unknown:                     # 오타(extarct 등)가 조용히 무시되어 설정한 줄 알게 하지 않는다
         raise ValueError(f"활동 {aid}: 모르는 설정 칸 {', '.join(unknown)} — {PARTS[BY_TOOL[tool]]['name']}{particle(PARTS[BY_TOOL[tool]]['name'], '이')} 받는 칸: {', '.join(known)}")
@@ -221,12 +221,10 @@ def validate(activity: dict) -> None:
                 raise ValueError(f"활동 {aid}: 대기 기간 '{cfg['duration']}'{particle(cfg['duration'], '을')} 읽을 수 없습니다 (예: PT9H, P5D)")
         elif not isinstance(cfg["until"], str) or not PATH_RE.match(cfg["until"]):
             raise ValueError(f"활동 {aid}: until은 처리 건 값 이름(점으로 안쪽 칸, 예: work_order.window_starts_at)이어야 합니다")
-    if tool == RESTORE_TOOL and cfg.get("until") not in (None, "") and (not isinstance(cfg["until"], str) or not PATH_RE.match(cfg["until"])):
-        raise ValueError(f"활동 {aid}: until은 처리 건 값 이름(예: work_order.after.window_starts_at)이어야 합니다")
     if tool == TEST_RUN_TOOL:
         crit = cfg.get("criteria")
         if crit in (None, {}, ""):
-            raise ValueError(f"활동 {aid}: 시운전 기준을 적으세요 — 고친 결함이 드러나는 태그 {{태그: [연산, 값]}} (예: 쿨러 정비 뒤 "
+            raise ValueError(f"활동 {aid}: 시운전 기준을 적으세요. 고친 결함이 드러나는 태그 {{태그: [연산, 값]}} (예: 쿨러 정비 뒤 "
                              '{"TS1": ["<", 55]}). 기본값은 없습니다')
         if not isinstance(crit, dict) or any(not isinstance(t, str) or not re.match(r"^[A-Za-z][A-Za-z0-9_]{0,31}$", t)
                                                           or not isinstance(c, (list, tuple)) or len(c) != 2 or c[0] not in TEST_RUN_OPS
@@ -281,7 +279,7 @@ def activity_for(key: str, task: dict, config: dict | None, inputs: list[str], r
     act = {"id": task["id"], "name": task.get("name") or part["name"], "type": "serviceTask", "tool": part["tool"], "service": cfg,
            "inputData": ins, "outputData": outs, "checkpoints": [], "duration": 1, "description": task.get("name") or part["name"]}
     if part["tool"] in EFFECTS:
-        act["checkpoints"] = [READ_CHECKPOINT] if is_read_check(act) else ["사람 승인 뒤 process가 실행한다"]
+        act["checkpoints"] = [READ_CHECKPOINT] if is_read_check(act) else ["사람이 승인한 뒤 흐름 엔진이 실행합니다"]
     if role:
         act["role"] = role
     return act
@@ -294,7 +292,7 @@ EXTRACT_TYPES = {"Boolean": lambda x: isinstance(x, bool),
                  "Text": lambda x: isinstance(x, str)}
 JSON_PATH_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$")          # 점으로 안쪽 칸 · 숫자는 목록 순번 (예: attendees.0.responseStatus)
 RESULT_HEAD_CHARS = 200                                                  # 실패 사유에 싣는 결과 앞부분 글자 수
-READ_CHECKPOINT = "읽기 도구만 부른다 — 쓰기 도구면 부르지 않고 실패한다"
+READ_CHECKPOINT = "읽기 도구만 부릅니다. 쓰기 도구면 부르지 않고 멈춥니다"
 
 
 def _extract_types(aid, extract, output: str) -> dict:
@@ -339,7 +337,7 @@ def extract_values(extract: dict, result: dict | None) -> dict:
     text = str((result or {}).get("text") or "")
     head = text[:RESULT_HEAD_CHARS] or "(빈 결과)"
     if (result or {}).get("truncated"):
-        raise ValueError(f"결과가 {result.get('size_chars')}자로 커서 잘렸습니다 — 잘린 JSON 에서는 값을 꺼내지 않습니다. 결과 앞부분: {head}")
+        raise ValueError(f"결과가 {result.get('size_chars')}자로 커서 일부만 받았습니다. 결과 앞부분: {head}")
     try:
         doc = json.loads(text)
     except ValueError:
@@ -380,9 +378,9 @@ def condition_type_problems(text: str, types: dict) -> list[str]:
                 if not isinstance(op, _COMPARE_OK[kind]):
                     problems.append(f"{named.id}({kind})에는 '{_OP_TEXT_AST[type(op)]}' 비교를 쓸 수 없습니다")
                 elif isinstance(other, ast.Constant) and not (other.value is None or EXTRACT_TYPES[kind](other.value)):
-                    problems.append(f"{named.id}({kind}){particle(kind, '을')} {other.value!r} 와 비교합니다 — 자료형이 다릅니다")
+                    problems.append(f"{named.id}({kind}){particle(kind, '을')} {other.value!r} 와 비교합니다. 자료형이 다릅니다")
                 elif isinstance(other, ast.Name) and other.id in types and types[other.id] != kind:
-                    problems.append(f"{named.id}({kind}){particle(kind, '을')} {other.id}({types[other.id]})와 비교합니다 — 자료형이 다릅니다")
+                    problems.append(f"{named.id}({kind}){particle(kind, '을')} {other.id}({types[other.id]})와 비교합니다. 자료형이 다릅니다")
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and id(node) not in compared and types.get(node.id) not in (None, "Boolean"):
             problems.append(f"{node.id}({types[node.id]}){particle(types[node.id], '은')} 참/거짓 값이 아니라 그대로 조건으로 쓸 수 없습니다")
@@ -422,6 +420,19 @@ def placeholders(value) -> list[str]:
     return out
 
 
+# 글 틀의 값 자리와 바로 뒤의 마침표(문장 끝일 때만)
+_IN_TEXT = re.compile(PLACEHOLDER.pattern + r"(\.(?=\s|$))?")
+
+
+def _fill(template: str, said) -> str:
+    """글 속의 {이름}마다 said(이름)의 글을 넣는다. 사람이 적은 글은 흔히 마침표로 끝나고 틀도 그 뒤에 마침표를 찍는다 — 문장부호가 겹치지 않게
+    값이 이미 문장부호로 끝나면 틀의 마침표를 뺀다(「지금은 어렵습니다.. 설비 명령을 …」이 되지 않게)."""
+    def put(m):
+        text, dot = said(m.group(1)), m.group(2) or ""
+        return text.rstrip() if dot and text.rstrip().endswith((".", "!", "?", "…")) else text + dot
+    return _IN_TEXT.sub(put, template)
+
+
 def render(value, values: dict):
     """인자 틀 → 실제 인자. 문자열 전체가 {이름} 하나면 그 값을 그대로(숫자 · 객체), 섞여 있으면 글자로 바꿔 넣는다.
     없는 값은 KeyError — 빈 메일을 보내지 않는다. 글 안에 넣을 값이 비어 있어도(null) 같다(「발주 {purchase_order.ref}」가 「발주 」가 되지 않게)."""
@@ -429,12 +440,12 @@ def render(value, values: dict):
         whole = PLACEHOLDER.fullmatch(value)
         if whole:
             return deepcopy(lookup(values, whole.group(1)))
-        def text(m):
-            v = lookup(values, m.group(1))
+        def text(name):
+            v = lookup(values, name)
             if v is None:
-                raise KeyError(m.group(1))
+                raise KeyError(name)
             return v if isinstance(v, str) else _text(v)
-        return PLACEHOLDER.sub(text, value)
+        return _fill(value, text)
     if isinstance(value, dict):
         return {k: render(v, values) for k, v in value.items()}
     if isinstance(value, list):
@@ -444,13 +455,13 @@ def render(value, values: dict):
 
 def render_report(template: str | None, values: dict) -> str:
     """결과 보고 글: 없는 값은 '(없음)' — 보고는 값이 모자라도 나가야 한다(실패로 막지 않는다)."""
-    def text(m):
+    def text(name):
         try:
-            v = lookup(values, m.group(1))
+            v = lookup(values, name)
         except KeyError:
             return "(없음)"
         return v if isinstance(v, str) else ("(없음)" if v is None else _text(v))
-    return PLACEHOLDER.sub(text, template or "")
+    return _fill(template or "", text)
 
 
 def test_run_verdict(criteria: dict, readings: dict) -> tuple[bool, list[dict]]:
@@ -468,6 +479,12 @@ def test_run_verdict(criteria: dict, readings: dict) -> tuple[bool, list[dict]]:
 # (it/neo4j/v2/instances.cypher Sensor · StateVariable — 유온 · 토출 압력 · 유량 · 팬 진동)와 설비 모형(ot/plant-sim thermal: 모터 전력 kW)의 값
 TAG_LABELS = {"TS1": ("유온", "℃"), "PS1": ("토출 압력", "bar"), "FS1": ("유량", "l/min"), "VS1": ("팬 진동", "mm/s"),
               "CE": ("냉각 효율", "%"), "CP": ("냉각 동력", "kW"), "EPS1": ("모터 전력", "kW")}
+
+
+def tag_name(tag: str | None) -> str:
+    return f"{TAG_LABELS[tag][0]}({tag})" if tag in TAG_LABELS else str(tag or "회복 기준")
+
+
 _OP_TEXT = {"<": "<", "<=": "≤", ">": ">", ">=": "≥"}
 
 
@@ -506,18 +523,20 @@ def report_values(v: dict) -> list[dict]:
         after = gr.get("after") if isinstance(gr.get("after"), dict) else {}
         stock = gr.get("stock_after") if isinstance(gr.get("stock_after"), dict) else {}
         ordered = after.get("ordered_qty")
-        for key, name in (("qty", "입고 수량"), ("rejected_qty", "검수 불합격 · 반품"), ("on_hand", "현재고"), ("available", "가용 재고")):
+        for key, name in (("qty", "입고 수량"), ("rejected_qty", "검수 불합격 · 반품"), ("available", "가용 재고")):
             val = gr.get(key, after.get(key, stock.get(key)))
             if key == "rejected_qty" and not val:
                 continue                                   # 반품이 없으면 줄을 두지 않는다
             if isinstance(val, (int, float)) and not isinstance(val, bool):
-                row = {"name": name, "value": val, "unit": " 개"}
+                row = {"name": name, "value": val, "unit": "개"}
                 if key == "qty" and isinstance(ordered, (int, float)):
-                    row.update(limit=f"발주 {_text(ordered)} 개", ok=val == ordered)       # 입고 완료 기준: 입고 수량 = 발주 수량
+                    row.update(limit=f"발주한 {_text(ordered)}개", ok=val == ordered)       # 입고 완료 기준: 입고 수량 = 발주 수량
                 if key == "rejected_qty":
                     row.update(ok=False)
                 if key == "available" and isinstance(stock.get("reorder_point"), (int, float)):
-                    row.update(limit=f"≥ {_text(stock['reorder_point'])} 개 (재주문점)", ok=val >= stock["reorder_point"])
+                    row.update(limit=f"재주문점 {_text(stock['reorder_point'])}개 이상", ok=val >= stock["reorder_point"])
+                if key == "available" and available_words(stock):
+                    row["note"] = available_words(stock)
                 rows.append(row)
     # C3 B · C 단순화: 정기 정비는 정비 오더 등록 · 공지로 끝난다 — 오더 번호 · 정비 시점 · 공지 메일을 결과 값으로
     wo = v.get("work_order")
@@ -526,13 +545,90 @@ def report_values(v: dict) -> list[dict]:
         rows.append({"name": "정비 요청", "value": wo["ref"]})
         when = after.get("window_label") or after.get("window")
         if when:
-            rows.append({"name": "정비 시점", "value": when})
+            rows.append({"name": "정비 시점", "value": "요청한 때 바로" if when == "즉시" else when})      # 「즉시」는 보고를 읽는 지금으로 읽힌다(화면은 어디서나 이 말)
         notice = wo.get("notice") if isinstance(wo.get("notice"), dict) else None
         if notice is not None:
             rows.append({"name": "공지 메일", "value": "보냄", "ok": True})
     po = v.get("purchase_order")
     if isinstance(po, dict) and isinstance(po.get("notice"), dict):
         rows.append({"name": "공급사 메일", "value": "보냄", "ok": True})
+    return rows
+
+
+def available_words(stock: dict) -> str:
+    """가용 재고가 현재고와 다른 까닭 「현재고 8개 − 예약 2개 + 입고 예정 1개」 — 여섯 개가 들어왔는데 현재고가 왜 여덟인지, 그런데 쓸 수 있는 것은 왜 여섯인지.
+    칸이 없으면 빈 글."""
+    held, reserved, coming = (stock.get(k) for k in ("on_hand", "reserved", "on_order"))
+    if held is None or reserved is None:
+        return ""
+    return f"현재고 {_text(held)}개 − 예약 {_text(reserved)}개" + (f" + 입고 예정 {_text(coming)}개" if coming else "")
+
+
+def work_order_said(receipt: dict, asset: str | None) -> dict:
+    """정비 요청 영수증 → 메일 · 결과 보고가 읽는 말. assets 「HYD-02 · HYD-03」(승인한 정비 계획의 설비 전부), refs 「WO-… · WO-…」, plan 언제부터 무엇을
+    세우고 정비하도록 요청했는지 한 문장(이 단계가 한 일은 요청이다 — 전에는 「지금 세우고 정비합니다」라고 해, 멀쩡히 돌고 있는 설비를 세운 것처럼 읽혔다),
+    task 할 일 「오일 쿨러 점검」. 설비 · 번호 · 때는 업무 시스템의 영수증(after)에서만 읽는다 — 여러 대를 묶은 계획은 orders 에 설비마다 하나씩 있다."""
+    from hydcommon.timeutil import korea_text
+    after = receipt.get("after") if isinstance(receipt.get("after"), dict) else {}
+    orders = [o for o in after.get("orders") or [] if isinstance(o, dict)] or [dict(after, ref=receipt.get("ref"))]
+    assets = " · ".join(dict.fromkeys(str(o.get("asset") or asset) for o in orders))
+    first = orders[0]
+    if first.get("window_starts_at"):
+        plan = f"{assets}{particle(assets, '을')} {korea_text(first['window_starts_at'])}부터 세우고 정비하도록 요청했습니다"
+    elif first.get("window_label") == "즉시":
+        plan = f"{assets}{particle(assets, '을')} 바로 세우고 정비하도록 요청했습니다"
+    else:
+        plan = f"{assets} 정비 시기: {first.get('window_label') or '정해지지 않음'}"
+    return {"assets": assets, "refs": " · ".join(str(o.get("ref") or o.get("id")) for o in orders), "plan": plan,
+            "task": str(first.get("task") or "정비").split("(")[0].strip()}      # 괄호는 절차 번호 · 어느 조치 뒤인지다
+
+
+def receipt_said(receipt: dict, part: str | None) -> str:
+    """입고 영수증 → 결과 보고 · 알림이 읽는 말: 몇 개가 들어왔고 몇 개를 돌려보냈는지, 가용 재고가 얼마인지. 모자라게 들어왔으면 지금 다시 발주할 일이
+    있는지를 재주문점으로 가려 말한다 — 전에는 늘 「모자란 수량은 다시 발주해야 합니다」라고 했는데, 가용이 재주문점을 넘으면 발주를 시작할 수 없다."""
+    after, stock = receipt.get("after") or {}, receipt.get("stock_after") or {}
+    name, qty, ordered, rejected = stock.get("name") or part or "부품", after.get("qty"), after.get("ordered_qty"), after.get("rejected_qty")
+    said = (f"{name} {_text(qty)}개가 모두 검수를 통과해 입고됐습니다" if not rejected else
+            f"{name} {_text(ordered)}개를 발주했지만 {_text(qty)}개만 입고됐습니다. {_text(rejected)}개는 검수에서 불합격해 반품했습니다")
+    left, floor = stock.get("available"), stock.get("reorder_point")
+    if left is None or floor is None:
+        return said
+    if not rejected:
+        return f"{said}. 가용 재고 {_text(left)}개, 재주문점 {_text(floor)}개"
+    if stock.get("below_reorder_point", left < floor):
+        return f"{said}. 가용 재고 {_text(left)}개가 재주문점 {_text(floor)}개보다 적어 다시 발주해야 합니다"
+    return f"{said}. 가용 재고 {_text(left)}개가 재주문점 {_text(floor)}개{'보다 많아' if left > floor else '와 같아'} 지금 다시 발주할 것은 없습니다"
+
+
+def _hours_words(hours) -> str:
+    """시간 수 → 「5시간 59분」."""
+    minutes = round(float(hours) * 60)
+    return " ".join(x for x in (f"{minutes // 60}시간" if minutes >= 60 else "", f"{minutes % 60}분" if minutes % 60 or minutes < 60 else "") if x)
+
+
+def choice_price(option: dict | None, decision: dict | None, *, plant: bool) -> list[dict]:
+    """승인한 안이 치르는 것 [{name, value}] — 결과가 좋게 끝난 안이 공짜로 좋아 보이지 않게, 판단이 그 안에 실어 둔 것만 말한다(생산을 멈추거나 줄이는가 · 판단할
+    때의 납기와 위약금 · 추천안과의 점수나 비교 총비용). 가상 설비(plant)는 정비하는 동안 서지 않으므로 멈춤의 손실이 잰 값에 나타나지 않는다는 것도 말한다.
+    예정된 정비 시간에 세우는 안은 언제 세우는지를 정비 요청이 말하므로 넣지 않는다. 말할 것이 없으면 빈 목록."""
+    option, decision = option or {}, decision or {}
+    facts, rows = decision.get("facts") or {}, []
+    window = option.get("window") if isinstance(option.get("window"), dict) else {}
+    production = option.get("production")
+    if production == "reduce" or (production == "stop" and window.get("immediate") is True):
+        rows.append({"name": "생산", "value": "부하를 낮춰 생산이 줄어드는 안입니다" if production == "reduce" else "설비를 바로 세워야 하는 안입니다"
+                     + (". 가상 설비는 정비하는 동안 서지 않아, 멈춘 만큼의 손실은 이 결과에 나타나지 않습니다" if plant else "")})
+        due, penalty = facts.get("order_due_h"), facts.get("order_penalty_per_h")
+        if isinstance(due, (int, float)) and due > 0:
+            rows.append({"name": "납기", "value": f"판단할 때 {_hours_words(due)} 남음"
+                         + (f" · 늦으면 납기 지연 위약금 시간당 {_text(penalty)}만 원" if isinstance(penalty, (int, float)) and penalty > 0 else "")})
+    best = next((o for o in decision.get("options") or [] if o.get("id") == decision.get("recommended")), None)
+    if best and option.get("id") and best["id"] != option["id"]:
+        costs = [(o.get("economicComparison") or {}).get("total_cost") for o in (option, best)]
+        name, scores = best.get("name") or "이름 없음", [option.get("score"), best.get("score")]
+        if all(isinstance(c, (int, float)) for c in costs):
+            rows.append({"name": "추천안과 견주면", "value": f"비교 총비용 {costs[0]:,g}만 원 · 추천안 「{name}」 {costs[1]:,g}만 원"})
+        elif all(isinstance(s, (int, float)) for s in scores):
+            rows.append({"name": "추천안과 견주면", "value": f"점수 {scores[0]:g}점 · 추천안 「{name}」 {scores[1]:g}점"})
     return rows
 
 
@@ -545,6 +641,13 @@ def _text(v) -> str:
     if isinstance(v, float) and v.is_integer():
         return str(int(v))
     return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else str(v)
+
+
+def final_report(values: dict) -> dict | None:
+    """이 처리 건의 결과로 읽을 결과 보고. 처리 건이 이어지는 도중에 나간 알림(승인 지연 알림 — notice)은 결과가 아니다: 전에는 그 알림이 결과 자리에 남아,
+    승인하고 나서 사람이 닫은 건의 결과가 「승인 지연」이 됐다."""
+    report = (values or {}).get("result_report")
+    return report if isinstance(report, dict) and not report.get("notice") else None
 
 
 # ---------------------------------------------------------------- 시간
@@ -588,7 +691,7 @@ def due(plan: dict, now: datetime) -> bool:
 def purchase_action(option: dict) -> dict | None:
     """카드의 발주 동작(PR_CREATE, 값 = 공급사 id). 없으면 None."""
     if option.get('kind') == 'reference' or option.get('executable') is False:
-        raise ValueError('원문 참고 절차는 구매 실행 대상이 아닙니다')
+        raise ValueError('문서에서 참고로 가져온 절차라 발주할 수 없습니다')
     return next((a for a in option.get("actions") or [] if a.get("code") == "PR_CREATE"), None)
 
 
@@ -615,34 +718,31 @@ def purchase_quote(option: dict, values: dict, quotes: list[dict]) -> dict | Non
     part, qty = purchase_inputs(values)
     if not supplier or not part or qty is None:
         missing = " · ".join(w for w, v in (("공급사", supplier), ("부품", part), ("수량", qty)) if not v)
-        raise ValueError(f"이 안의 발주는 공급사 · 부품 · 수량이 정해져야 금액을 계산해 승인할 수 있는데, 이 처리 건에는 발주할 {missing}{particle(missing, '이')} "
-                         "없습니다(재고 기준 이탈 경보나 흐름의 시작 입력이 부품과 수량을 싣습니다) — 금액을 모르는 발주는 승인하지 않습니다. 발주가 없는 "
-                         "다른 안을 고르거나 반려하세요")
+        raise ValueError(f"이 처리 건에 발주할 {missing}{particle(missing, '이')} 없어 발주 금액을 계산할 수 없습니다. 발주가 없는 다른 안을 고르거나 반려하세요")
     if option.get('supplier_policy'):
         evidence = option.get('resolvedSupplier')
         if not isinstance(evidence, dict) or evidence.get('policy') != option['supplier_policy'] or \
                 evidence.get('id') != supplier or evidence.get('partNo') != part:
-            raise ValueError('동적 구매 후보의 정책·부품·확정 공급사 증거가 일치하지 않습니다')
+            raise ValueError('이 안의 공급사가 판단할 때 정한 공급사와 다릅니다. 판단을 다시 받으세요')
         current = {q.get('supplier'): {k: q.get(k) for k in ('price', 'lead_d', 'fail_rate', 'avl', 'name')}
                    for q in quotes or []}
         if len(current) != len(quotes or []) or current != evidence.get('quoteSet'):
-            raise ValueError('공급사 선택 이후 실제 부품별 견적이 변경되었습니다. 다시 평가한 조치 후보로 승인하세요')
+            raise ValueError('판단한 뒤 공급사 견적이 바뀌었습니다. 판단을 다시 받아 승인하세요')
         if current.get(supplier) != evidence.get('quote'):
-            raise ValueError('확정 공급사 견적과 승인 대상 증거가 일치하지 않습니다')
+            raise ValueError('이 안에 적힌 견적이 지금 공급사 견적과 다릅니다. 판단을 다시 받아 승인하세요')
     quote = next((q for q in quotes or [] if q.get("supplier") == supplier), None)
     if quote is None:
-        raise ValueError(f"ERP에 {part} 의 {supplier} 견적이 없어 발주 금액을 확정할 수 없습니다")
+        raise ValueError(f"구매 · 재고 관리에 {part}의 {supplier} 견적이 없어 발주 금액을 정할 수 없습니다")
     price = quote["price"]
     amount = price * qty
     if not quote.get("name"):
-        raise ValueError(f"ERP 견적 {part} · {supplier} 에 공급사 이름이 없어 발주 값을 확정할 수 없습니다(견적 읽기 ent.part_quotes_read의 name)")
+        raise ValueError(f"구매 · 재고 관리의 {part} · {supplier} 견적에 공급사 이름이 없어 발주할 수 없습니다")
     # 사람이 승인 화면에서 본 금액 = 판단이 계산해 안에 실은 발주 금액(판단 때의 ERP 필요 수량 × 견적). 발주는 이 처리 건의 수량(경보 근거 · 시작 입력)으로
     # 나간다 — 경보 뒤 재고가 바뀌어 둘이 다르면 본 금액과 다른 금액이 발주된다. 다르면 승인을 받지 않는다
     shown = (option.get("facts") or {}).get("po_amount") if isinstance(option.get("facts"), dict) else None
     if isinstance(shown, (int, float)) and not isinstance(shown, bool) and abs(shown - amount) > 0.01:
-        raise ValueError(f"이 안의 판단은 발주 금액을 {shown:g}만 원으로 계산했는데, 이 처리 건이 발주할 수량 {qty}개 × 단가 {price:g}만 원은 {amount:g}만 원입니다 — "
-                         "이 처리 건이 열린 뒤 재고(필요 수량)가 달라졌습니다. 화면에서 본 금액과 다른 금액을 발주하지 않습니다. 이 처리 건은 반려하고 "
-                         "지금 재고로 새 처리 건을 시작하세요")
+        raise ValueError(f"화면에 보인 발주 금액은 {shown:g}만 원인데, 지금 발주하면 {qty}개 × {price:g}만 원으로 {amount:g}만 원입니다. 그 사이 필요한 수량이 "
+                         "달라졌습니다. 이 처리 건은 반려하고 새 처리 건을 시작하세요")
     return {"approved_supplier": supplier, "approved_supplier_name": quote["name"], "approved_part_no": part, "approved_qty": qty, "approved_unit_price": price,
             "approved_amount": int(amount) if float(amount).is_integer() else amount,
             "quote": {"supplier": supplier, "name": quote.get("name"), "price": price, "lead_d": quote.get("lead_d"),

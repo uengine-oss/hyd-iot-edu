@@ -39,7 +39,7 @@ from typing import Callable
 from hydcommon.maintenance_policy import PM_PATTERN
 from hydcommon.skill_scope import PURCHASE_PATTERN
 
-from . import business_monitor, engine
+from . import business_monitor, effect_parts, engine
 
 SCENARIOS: dict[str, dict] = {
     "B": {"pattern": PM_PATTERN, "asset": "HYD-02", "read": "pm_status", "params": {"asset": "HYD-02"}, "flag": "pm_alert",
@@ -58,8 +58,8 @@ RESET_BUTTON = "업무 데이터 초기화"
 PLANT_RESET_BUTTON = "설비 초기화"
 
 #: 업무 사건 카드의 바깥 사건 단추(시나리오 → 동작 → 설정). 설비 결함 주입과 같은 성격이다 — 실습에서는 누군가 바깥세상의 일을 일으켜야 한다.
-#:   C delay: 공급사가 열린 발주의 납기를 days 일 늦춘다고 알린다(업무 거래 skill:delay-delivery — SCM). 처리 엔진의 입고 단계는 입고 예정 때
-#:   그 통보를 읽어 더 기다리고, 그 사이 흐름의 납기 초과 타이머(발주 뒤 6일)가 울리면 「지연」 결과 보고로 끝난다. days 는 어느 승인 공급사
+#:   C delay: 공급사가 열린 발주의 납기를 days 일 늦춘다고 알린다(업무 거래 skill:delay-delivery — SCM). 처리 엔진의 입고 단계는 그 통보를
+#:   바로 읽어(service_parts.supplier_notice) 더 기다리고, 그 사이 흐름의 납기 초과 타이머(발주 뒤 6일)가 울리면 「지연」 결과 보고로 끝난다. days 는 어느 승인 공급사
 #:   (리드타임 2일 · 5일)를 골랐어도 6일을 넘기는 값이다 — 늦춘 발주가 타이머보다 먼저 들어오면 지연 통보만 남고 보고가 빠지기 때문이다.
 EVENTS: dict[str, dict] = {"C": {"delay": {"button": "공급사 납기 지연", "days": 5, "skill": "skill:delay-delivery"}}}
 
@@ -123,7 +123,7 @@ def _row(read: Callable[[str, dict], dict], spec: dict) -> dict:
     key, want = ("asset", spec["asset"]) if spec["read"] == "pm_status" else ("part_no", spec["subject"])
     row = next((r for r in rows if r.get(key) == want), None)
     if row is None:
-        raise Refused(f"{spec['title']}: 업무 데이터({spec['read']})에 {want} 행이 없습니다")
+        raise Refused(f"업무 시스템에 {want}의 {'정비 상태' if spec['read'] == 'pm_status' else '재고'} 기록이 없어 {spec['title']}를 시작할 수 없습니다")
     return row
 
 
@@ -202,16 +202,16 @@ def may_reanchor(rt) -> bool:
 def reanchor_event(proc_inst_id: str, at: str, button: str | None) -> dict:
     """승인 지연 중인 처리 건 기록: 기준점이 옮겨졌다 — 지금 승인하면 바뀐 업무 값으로 다시 확인한다."""
     return {"job_id": "SCENARIO_REANCHOR", "todo_id": None, "proc_inst_id": proc_inst_id, "crew_type": "result", "event_type": "task_working",
-            "data": {"name": "업무 시각 기준점 옮김(승인 지연 중)", "at": at, "button": button,
-                     "goal": "승인 지연 중에 결함 시뮬레이션의 조작이 업무 시각 기준점(납기 · 예정된 정비 시간)을 지금으로 옮겼습니다 — 지금 승인하면 "
-                             "바뀐 업무 값으로 다시 확인해 새 판단이 필요할 수 있습니다"}}
+            "data": {"name": "납기 · 예정된 정비 시간을 지금 기준으로 다시 맞춤(승인 지연 중)", "at": at, "button": button,
+                     "goal": "승인을 기다리는 동안 「결함 시뮬레이션」의 단추를 눌러 납기와 예정된 정비 시간이 지금 기준으로 다시 맞춰졌습니다. 지금 승인하면 "
+                             "바뀐 값으로 다시 확인하므로 새 판단이 필요할 수 있습니다"}}
 
 
 def _brief(rt, row: dict | None) -> dict | None:
     if not row:
         return None
     inst = rt.repo.get_instance(row["proc_inst_id"])
-    report = (engine.variables(inst).get("result_report") or {})
+    report = effect_parts.final_report(engine.variables(inst)) or {}
     return {"instance": inst["proc_inst_id"], "status": inst.get("status"), "started_at": inst.get("start_date"), "ended_at": inst.get("end_date"),
             "outcome": report.get("outcome")}
 
@@ -386,11 +386,11 @@ def _went_to(rt, alert_id: str) -> str:
 def started(rt, key: str, alert: dict, definition: str | None, person: dict | None = None) -> dict:
     spec = SCENARIOS[key]
     if not definition:
-        raise NotStarted(f"{spec['title']}: 경보 {alert['alertId']} 를 접수하는 사이 '{spec['label']}' 경보를 여는 흐름의 배포가 내려갔습니다"
+        raise NotStarted(f"{spec['title']}: 경보 {alert['alertId']}{particle(alert['alertId'], '을')} 접수하는 사이 '{spec['label']}' 경보를 여는 흐름의 배포가 내려갔습니다"
                          f"{_went_to(rt, alert['alertId'])}. 메뉴 「흐름」에서 이 흐름을 골라 「판본 · 배포」에서 다시 배포한 뒤 누르세요")
     inst = rt.repo.find_event_instance(rt.tenant_id, definition, alert["alertId"])
     if inst is None:
-        raise NotStarted(f"{spec['title']}: 경보 {alert['alertId']} 를 접수했지만 흐름 {definition} 의 처리 건이 열리지 않았습니다"
+        raise NotStarted(f"{spec['title']}: 경보 {alert['alertId']}{particle(alert['alertId'], '을')} 접수했지만 흐름 {definition}의 처리 건이 열리지 않았습니다"
                          f"{_went_to(rt, alert['alertId'])}. 접수하는 사이 배포가 바뀌었을 수 있습니다 — 흐름 배포 화면을 확인한 뒤 다시 누르세요")
     if person:
         ev = alert["evidence"]

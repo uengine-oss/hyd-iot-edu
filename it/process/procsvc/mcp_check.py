@@ -37,6 +37,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+from hydcommon.words import josa, particle
 from jsonschema import exceptions as schema_errors
 from jsonschema.validators import validator_for
 from referencing import Registry
@@ -53,8 +54,7 @@ MAX_TIMEOUT = 60.0
 TRANSPORTS = ("streamable_http", "sse")
 _TRANSPORT_ALIASES = {"http": "streamable_http", "streamable-http": "streamable_http", "streamablehttp": "streamable_http",
                       "url": "streamable_http", "sse": "sse", "streamable_http": "streamable_http"}
-STDIO_REFUSED = ("명령형(stdio) 서버는 포털에 등록하지 않습니다 — 서버를 HTTP(Streamable HTTP)로 띄워 그 주소를 등록하세요 "
-                 "(내 PC의 도구에서 명령으로 띄워 쓰는 서버는 그 PC의 설정에 둡니다)")
+STDIO_REFUSED = ("명령으로 띄우는(stdio) 서버는 포털에 등록하지 않습니다. 서버를 HTTP(Streamable HTTP)로 켠 뒤 그 주소를 적으세요")
 MASK = "********"
 # 설정(env · headers) 이름: OPENAI_API_KEY · NEO4J_PASSWORD · Authorization … — 환경변수 이름의 *KEY 는 거의 비밀이다.
 SECRET_KEY_RE = re.compile(r"(pass|pwd|secret|token|key|auth|dsn|credential|cookie|signature)", re.I)
@@ -66,9 +66,9 @@ _BEARER_RE = re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}")
 MAX_WIRE_BYTES = 2_000_000                       # 서버 응답 한 개의 상한 — 넘으면 too_large 로 끊는다(메모리 A131)
 MAX_RESULT_CHARS = 20_000                        # 화면에 돌려주는 결과 글자 수 상한 — 넘으면 잘라 truncated 로 알린다
 PORTAL_SLOTS = 3                                 # 포털이 여는 연결(목록 · 써 보기 · 연결 검사 · 등록)은 동시에 이만큼 — 스레드 · 메모리(A131)
-ADDRESS_REFUSED = "링크로컬 · 미지정 · 멀티캐스트 주소라 도구 서버 주소가 될 수 없습니다"
-LOOPBACK_REFUSED = ("포털 서버 안에서는 포털 서버 자신을 가리키는 주소(루프백)라 내 PC의 서버에 닿지 않습니다 — 내 PC에서 띄운 서버는 "
-                    "localhost · 127.0.0.1 대신 host.docker.internal로 적으세요")
+ADDRESS_REFUSED = "도구 서버가 쓸 수 없는 주소입니다(링크로컬 · 미지정 · 멀티캐스트)"
+LOOPBACK_REFUSED = ("포털 자신을 가리키는 주소라 내 PC의 서버에 닿지 않습니다. 내 PC에서 켠 서버는 localhost나 127.0.0.1 대신 "
+                    "host.docker.internal로 적으세요")
 _SLOTS = threading.BoundedSemaphore(PORTAL_SLOTS)
 
 
@@ -97,7 +97,7 @@ def address_problem(hostname: str, *, student: bool) -> str | None:
     for address in found:
         problem = _ip_problem(ipaddress.ip_address(address.split("%")[0]), student=student)
         if problem:
-            return f"url: '{hostname}'는 {problem}"
+            return f"「{hostname}」{particle(hostname, '은')} {problem}"
     return None
 
 
@@ -107,7 +107,7 @@ def _guarded_connection(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_
     problem = _ip_problem(ipaddress.ip_address(sock.getpeername()[0].split("%")[0]), student=False)
     if problem:
         sock.close()
-        raise CheckError("config", f"'{address[0]}'는 {problem}")
+        raise CheckError("config", f"「{address[0]}」{particle(address[0], '은')} {problem}")
     return sock
 
 
@@ -145,23 +145,23 @@ def normalize(spec, *, student: bool = False) -> dict:
     """tenants.mcp 의 서버 한 칸을 검사 가능한 형태로 만든다. 잘못된 입력은 ValueError('칸: 사유').
     student: 학생 서버(기준 다섯 밖 — 포털 · 출발본 · SQL 로 넣은 것)면 루프백도 거절한다(address_problem)."""
     if not isinstance(spec, dict):
-        raise ValueError("설정은 객체({command…} 또는 {url…})여야 합니다")
+        raise ValueError("도구 서버의 설정을 읽을 수 없습니다")
     transport = spec.get("transport") or spec.get("type")
     if spec.get("command") or str(transport or "").strip().lower() == "stdio":
         raise ValueError(STDIO_REFUSED)
     if transport is None and not spec.get("url"):
-        raise ValueError("url: 도구 서버의 HTTP 주소가 필요합니다 (예: http://host.docker.internal:8301/mcp)")
+        raise ValueError("도구 서버의 주소를 적으세요(예: http://host.docker.internal:8301/mcp)")
     key = str(transport or "streamable_http").strip().lower()
     if key not in _TRANSPORT_ALIASES:
-        raise ValueError(f"transport: '{transport}'는 지원하지 않습니다 (가능: streamable_http · sse)")
+        raise ValueError(f"연결 방식은 streamable_http와 sse 가운데 고르세요(지금 {transport})")
     out: dict = {"transport": _TRANSPORT_ALIASES[key]}
     url = spec.get("url") or spec.get("serverUrl")
     if not isinstance(url, str) or not url.strip():
-        raise ValueError("url: HTTP 서버는 주소가 필요합니다")
+        raise ValueError("도구 서버의 주소를 적으세요")
     url = url.strip()
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise ValueError("url: http:// 또는 https:// 로 시작하는 주소여야 합니다 (예: http://dmn-mcp:8198/mcp)")
+        raise ValueError("주소는 http:// 또는 https:// 로 시작해야 합니다(예: http://host.docker.internal:8301/mcp)")
     problem = address_problem(parsed.hostname, student=student)
     if problem:
         raise ValueError(problem)
@@ -175,7 +175,7 @@ def _str_map(value, field: str) -> dict:
     if value in (None, ""):
         return {}
     if not isinstance(value, dict) or any(not isinstance(k, str) for k in value):
-        raise ValueError(f"{field}: 이름→값 객체여야 합니다")
+        raise ValueError(f"{'접속 헤더' if field == 'headers' else field}를 읽을 수 없습니다. 한 줄에 「이름: 값」으로 적으세요")
     return {k: ("" if v is None else str(v)) for k, v in value.items()}
 
 
@@ -240,19 +240,19 @@ def _parse_message(raw, *, where: str) -> dict:
     try:
         msg = json.loads(raw) if not isinstance(raw, (dict, list)) else raw
     except (TypeError, ValueError):
-        raise CheckError("protocol", f"프로토콜 오류 — {where} 내용이 MCP(JSON-RPC 2.0) 형식이 아닙니다. 주소가 도구 서버의 MCP 끝점인지 확인하세요")
+        raise CheckError("protocol", f"{where}이 MCP(JSON-RPC 2.0) 형식이 아닙니다. 주소가 도구 서버의 MCP 주소(보통 /mcp로 끝남)인지 확인하세요")
     if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
-        raise CheckError("protocol", f"프로토콜 오류 — {where}에 jsonrpc 2.0 봉투가 없습니다. 주소가 도구 서버의 MCP 끝점인지 확인하세요")
+        raise CheckError("protocol", f"{where}에 MCP(JSON-RPC 2.0) 표시가 없습니다. 주소가 도구 서버의 MCP 주소(보통 /mcp로 끝남)인지 확인하세요")
     return msg
 
 
 def _result_of(msg: dict, method: str) -> dict:
     if "error" in msg:
         err = msg["error"] if isinstance(msg["error"], dict) else {"message": str(msg["error"])}
-        raise CheckError("server", f"서버가 {method} 요청에 오류를 돌려줬습니다 (코드 {err.get('code', '?')}): {err.get('message', '')}".strip())
+        raise CheckError("server", f"서버가 {method} 요청에 오류로 답했습니다(코드 {err.get('code', '?')}). {err.get('message', '')}".strip())
     result = msg.get("result")
     if not isinstance(result, dict):
-        raise CheckError("protocol", f"프로토콜 오류 — {method} 응답에 result 객체가 없습니다")
+        raise CheckError("protocol", f"서버의 {method} 응답에 결과(result)가 없습니다")
     return result
 
 
@@ -308,7 +308,7 @@ class _Session:
     def remaining(self) -> float:
         left = self.deadline - time.monotonic()
         if left <= 0:
-            raise CheckError("timeout", f"{self.timeout:g}초 안에 응답하지 않았습니다 (시간 초과). 서버가 느리거나 방화벽이 막고 있을 수 있습니다")
+            raise CheckError("timeout", f"서버가 {self.timeout:g}초 안에 답하지 않았습니다. 서버가 느리거나 방화벽이 막고 있을 수 있습니다")
         return left
 
     def request(self, method: str, params: dict) -> dict:
@@ -339,10 +339,10 @@ def _list_tools(session: _Session) -> list[dict]:
         res = session.request("tools/list", {"cursor": cursor} if cursor else {})
         page = res.get("tools")
         if not isinstance(page, list):
-            raise CheckError("protocol", "프로토콜 오류 — tools/list 응답에 tools 목록이 없습니다")
+            raise CheckError("protocol", "서버가 보낸 응답에 도구 목록(tools)이 없습니다")
         for tool in page:
             if not isinstance(tool, dict) or not tool.get("name"):
-                raise CheckError("protocol", "프로토콜 오류 — 이름 없는 도구가 있습니다")
+                raise CheckError("protocol", "서버가 보낸 도구 목록에 이름 없는 도구가 있습니다")
             schema = tool.get("inputSchema") if isinstance(tool.get("inputSchema"), dict) else None
             notes = tool.get("annotations") if isinstance(tool.get("annotations"), dict) else {}
             entry = {"name": str(tool["name"]), "title": str(tool.get("title") or notes.get("title") or "").strip() or None,
@@ -355,7 +355,7 @@ def _list_tools(session: _Session) -> list[dict]:
         if not cursor:
             break
     else:
-        raise CheckError("protocol", "프로토콜 오류 — tools/list의 nextCursor가 끝나지 않습니다")
+        raise CheckError("protocol", "서버의 도구 목록이 끝나지 않습니다(nextCursor가 되풀이됨)")
     return tools
 
 
@@ -391,15 +391,15 @@ def read_only_verdict(tool: dict) -> tuple[bool, str | None]:
     notes = tool.get("annotations") or {}
     hit = _write_word(name)
     if notes.get("destructiveHint") is True and notes.get("readOnlyHint") is not True:
-        return False, "서버가 이 도구를 되돌릴 수 없는 쓰기 도구로 표시했습니다 — 포털에서는 읽기 전용 도구만 써 볼 수 있습니다"
+        return False, "서버가 이 도구를 되돌릴 수 없는 쓰기 도구로 표시했습니다. 포털의 써 보기에서는 쓰기 도구를 부르지 않습니다"
     if notes.get("readOnlyHint") is False:
-        return False, "서버가 이 도구를 쓰기 도구로 표시했습니다 — 포털 써 보기에서는 쓰기 도구를 부르지 않습니다"
+        return False, "서버가 이 도구를 쓰기 도구로 표시했습니다. 포털의 써 보기에서는 쓰기 도구를 부르지 않습니다"
     if hit:
-        return False, (f"이름의 '{hit}'가 쓰기·실행을 뜻합니다 — 서버가 읽기 전용으로 표시했더라도 포털에서는 부르지 않습니다"
-                       if notes.get("readOnlyHint") is True else f"이름의 '{hit}'가 쓰기·실행을 뜻합니다 — 포털에서는 읽기 전용 도구만 써 볼 수 있습니다")
+        return False, (f"이름에 「{hit}」 같은 말이 있으면 쓰기 도구로 봅니다. 서버가 읽기 전용으로 표시했어도 포털의 써 보기에서는 부르지 않습니다"
+                       if notes.get("readOnlyHint") is True else f"이름에 「{hit}」 같은 말이 있으면 쓰기 도구로 봅니다. 포털의 써 보기에서는 쓰기 도구를 부르지 않습니다")
     if notes.get("readOnlyHint") is not True:
-        return False, ("서버가 이 도구를 읽기 전용(readOnlyHint)으로 표시하지 않았습니다 — 서버 코드에서 도구에 "
-                       "readOnlyHint=true 표시를 붙이면 써 볼 수 있습니다")
+        return False, ("서버가 읽기 전용(readOnlyHint)으로 표시하지 않은 도구입니다. 서버 코드에서 이 도구에 readOnlyHint=true를 "
+                       "붙이면 써 볼 수 있습니다")
     return True, None
 
 
@@ -425,7 +425,7 @@ def shape_result(result: dict, max_chars: int = MAX_RESULT_CHARS) -> dict:
         if kind == "text":
             parts.append(str(block.get("text") or ""))
         elif kind in ("image", "audio"):
-            parts.append(f"[{'그림' if kind == 'image' else '소리'} {block.get('mimeType') or ''} — 화면에 싣지 않음]")
+            parts.append(f"[{'그림' if kind == 'image' else '소리'} {block.get('mimeType') or ''}, 화면에는 싣지 않음]")
         elif kind == "resource":
             res = block.get("resource") or {}
             parts.append(str(res.get("text") or f"[자료 {res.get('uri') or ''}]"))
@@ -451,7 +451,7 @@ def shape_result(result: dict, max_chars: int = MAX_RESULT_CHARS) -> dict:
 
 
 def _too_large() -> CheckError:
-    return CheckError("too_large", f"서버 응답 하나가 {MAX_WIRE_BYTES // 1_000_000} MB를 넘어 읽기를 멈췄습니다 — 입력을 좁혀(기간 · 행 수) 다시 부르세요")
+    return CheckError("too_large", f"서버의 응답 하나가 {MAX_WIRE_BYTES // 1_000_000} MB를 넘어 읽기를 멈췄습니다. 기간이나 행 수를 줄여 다시 부르세요")
 
 
 # ---------------------------------------------------------------- HTTP 공통
@@ -463,21 +463,22 @@ def _http_error(exc: Exception, url: str, timeout: float) -> CheckError:
         code = exc.code
         if code in (401, 403):
             # G2 ③: 토큰이 필요한 서버는 만료가 흔하다 — 일반 연결 실패와 갈라 무엇을 할지 말한다(토큰을 다시 받는 일은 사람 몫)
-            return CheckError("auth", f"인증 실패 (HTTP {code}) — 인증이 만료되었거나 없습니다. 토큰을 새로 받아 "
-                                      "도구 연결 화면의 '비밀 값'(${SECRET:이름})에 넣고 연결 검사를 다시 누르세요")
+            return CheckError("auth", f"서버가 로그인 정보를 받지 않았습니다(HTTP {code}). 토큰이 없거나 만료됐습니다. 새로 받은 토큰을 "
+                                      "[비밀 값]에 넣고 연결 검사를 다시 하세요")
         if code in (404, 405, 406, 415):
-            return CheckError("not_mcp", f"MCP 끝점이 아닙니다 (HTTP {code}) — 주소 경로(보통 /mcp 또는 /sse)를 확인하세요")
-        return CheckError("server", f"서버 오류 (HTTP {code}) — 서버 로그를 확인하세요")
+            return CheckError("not_mcp", f"이 주소에는 MCP 서버가 없습니다(HTTP {code}). 주소의 끝(보통 /mcp나 /sse)을 확인하세요")
+        return CheckError("server", f"서버 안에서 오류가 났습니다(HTTP {code}). 그 서버의 기록을 확인하세요")
     if isinstance(reason, (socket.timeout, TimeoutError)) or isinstance(exc, (socket.timeout, TimeoutError)):
-        return CheckError("timeout", f"{timeout:g}초 안에 {host} 가 응답하지 않았습니다 (시간 초과). 서버가 느리거나 방화벽이 막고 있을 수 있습니다")
+        return CheckError("timeout", f"{josa(host, '이')} {timeout:g}초 안에 답하지 않았습니다. 서버가 느리거나 방화벽이 막고 있을 수 있습니다")
     if isinstance(reason, ConnectionRefusedError) or "refused" in str(reason).lower():
-        return CheckError("refused", f"연결 거부 — {host} 에서 응답하는 서버가 없습니다. 서버가 켜져 있는지, 주소·포트가 맞는지 확인하세요")
+        # 이름은 down 이다 — 호출 결과의 status "refused"(요청을 받지 않음)와 같은 낱말이면, 잠깐 꺼진 서버를 다시 불러 보지 않고 포기한다
+        return CheckError("down", f"{host}에서 답하는 서버가 없습니다. 서버가 켜져 있는지, 주소와 포트가 맞는지 확인하세요")
     if isinstance(reason, socket.gaierror) or "name or service not known" in str(reason).lower() or "nodename" in str(reason).lower() \
             or "getaddrinfo" in str(reason).lower() or "temporary failure in name resolution" in str(reason).lower():
-        return CheckError("unreachable", f"주소를 찾을 수 없습니다 — '{p.hostname}'. 컨테이너 서비스 이름(예: dmn-mcp)이나 호스트 이름을 확인하세요")
+        return CheckError("unreachable", f"「{p.hostname}」{particle(p.hostname, '이라')}는 주소를 찾을 수 없습니다. 주소를 바르게 적었는지 확인하세요")
     if isinstance(reason, (ConnectionResetError, http.client.RemoteDisconnected, http.client.BadStatusLine)):
-        return CheckError("closed", f"{host} 가 연결을 끊었습니다 — MCP 서버가 아니거나 TLS(https) 설정이 다를 수 있습니다")
-    return CheckError("unreachable", f"{host} 에 연결하지 못했습니다 — 서버가 켜져 있는지, 주소·포트와 방화벽·네트워크 연결을 확인한 뒤 연결 검사를 다시 누르세요")
+        return CheckError("closed", f"{josa(host, '이')} 연결을 끊었습니다. MCP 서버가 아니거나, http와 https가 바뀌었을 수 있습니다")
+    return CheckError("unreachable", f"{host}에 연결하지 못했습니다. 서버가 켜져 있는지, 주소와 포트가 맞는지, 방화벽이 막지 않는지 확인하세요")
 
 
 def _open(req: urllib.request.Request, timeout: float):
@@ -514,18 +515,18 @@ class _StreamableHttp:
                     body = resp.read(MAX_WIRE_BYTES + 1)
                     if len(body) > MAX_WIRE_BYTES:
                         raise _too_large()
-                    self.pending.append(_parse_message(body, where="HTTP 응답"))
+                    self.pending.append(_parse_message(body, where="서버의 응답"))
                 elif ctype == "text/event-stream":
                     for event, data in _sse_events(resp, before_read):
                         if event != "message":
                             continue
-                        msg = _parse_message(data, where="SSE 이벤트")
+                        msg = _parse_message(data, where="서버의 응답")
                         self.pending.append(msg)
                         if msg.get("id") == payload["id"] and ("result" in msg or "error" in msg):
                             break
                 else:
-                    raise CheckError("not_mcp", f"MCP 끝점이 아닙니다 — 응답이 JSON도 SSE도 아닙니다 (Content-Type {ctype or '없음'}, HTTP {resp.status}). "
-                                                "주소 경로(보통 /mcp)를 확인하세요")
+                    raise CheckError("not_mcp", f"이 주소에는 MCP 서버가 없습니다. 응답이 JSON도 SSE도 아닙니다(Content-Type {ctype or '없음'}, HTTP {resp.status}). "
+                                                "주소의 끝(보통 /mcp)을 확인하세요")
         except CheckError:
             raise
         except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
@@ -533,7 +534,7 @@ class _StreamableHttp:
 
     def recv(self, session: _Session) -> dict:
         if not self.pending:
-            raise CheckError("protocol", "프로토콜 오류 — 서버가 요청에 응답 메시지를 보내지 않았습니다")
+            raise CheckError("protocol", "서버가 요청에 답을 보내지 않았습니다")
         return self.pending.pop(0)
 
     def on_initialized(self, init: dict):
@@ -564,7 +565,7 @@ class _Sse:
             raise _http_error(e, self.url, timeout)
         ctype = (self.resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if ctype != "text/event-stream":
-            raise CheckError("not_mcp", f"MCP(SSE) 끝점이 아닙니다 — GET 응답이 text/event-stream이 아닙니다 (Content-Type {ctype or '없음'})")
+            raise CheckError("not_mcp", f"이 주소에는 SSE 방식의 MCP 서버가 없습니다. 응답이 text/event-stream이 아닙니다(Content-Type {ctype or '없음'})")
         threading.Thread(target=self._reader, daemon=True).start()
 
     def _reader(self):
@@ -574,16 +575,16 @@ class _Sse:
         except CheckError as e:
             self.q.put(("__error__", e))
         except Exception as e:  # noqa: BLE001 — 끊긴 사유는 받는 쪽이 closed 로 알린다(예외 글 · 본문은 싣지 않는다)
-            self.q.put(("__error__", CheckError("closed", f"SSE 스트림 읽기가 끊겼습니다 ({type(e).__name__})")))
+            self.q.put(("__error__", CheckError("closed", f"서버와의 연결이 끊겼습니다({type(e).__name__})")))
         self.q.put(None)
 
     def _next(self, session: _Session):
         try:
             item = self.q.get(timeout=session.remaining())
         except queue.Empty:
-            raise CheckError("timeout", f"{session.timeout:g}초 안에 SSE 스트림으로 응답이 오지 않았습니다 (시간 초과)")
+            raise CheckError("timeout", f"서버가 {session.timeout:g}초 안에 답하지 않았습니다")
         if item is None:
-            raise CheckError("closed", "서버가 SSE 스트림을 닫았습니다 — MCP 서버가 아니거나 세션을 거부했습니다")
+            raise CheckError("closed", "서버가 연결을 닫았습니다. MCP 서버가 아니거나 연결을 받지 않는 서버입니다")
         if item[0] == "__error__":
             raise item[1]
         return item
@@ -605,7 +606,7 @@ class _Sse:
         while True:
             event, data = self._next(session)
             if event == "message":
-                return _parse_message(data, where="SSE 이벤트")
+                return _parse_message(data, where="서버의 응답")
 
     def on_initialized(self, init: dict):
         pass
@@ -632,7 +633,7 @@ def portal_slot(wait: float):
     도구 지도 · 써 보기(mcp_api)와 연결 검사 · 등록(mcp_registry.run_check)이 함께 쓴다. 처리 흐름 안의 호출(승인 뒤 시스템 task ·
     읽기 확인)은 쓰지 않는다 — 포털에서 누른 검사 때문에 처리 건이 기다리지 않게."""
     if not _SLOTS.acquire(timeout=max(0.0, wait)):
-        raise CheckError("busy", f"다른 도구 연결 {PORTAL_SLOTS}개가 진행 중입니다 — 잠시 뒤 다시 누르세요")
+        raise CheckError("busy", f"다른 도구 서버 연결 {PORTAL_SLOTS}개가 진행 중입니다. 잠시 뒤 다시 하세요")
     try:
         yield
     finally:
@@ -643,8 +644,8 @@ def check_steps(spec: dict) -> list[tuple[str, str]]:
     """연결 검사의 실제 경계(진행 기록 progress 에 적는 단계). SSE 는 이벤트 스트림을 먼저 연다 — 그것이 「연결」이다.
     streamable_http 는 따로 여는 연결이 없다: 첫 요청(initialize)이 연결이자 인사라 한 단계다."""
     if spec.get("transport") == "sse":
-        return [("connect", "서버에 연결(이벤트 스트림 열기)"), ("initialize", "인사 주고받기(initialize)"), ("tools", "도구 목록 받기")]
-    return [("initialize", "서버에 연결해 인사 주고받기(initialize)"), ("tools", "도구 목록 받기")]
+        return [("connect", "서버에 연결하기"), ("initialize", "MCP로 대화 시작하기"), ("tools", "도구 목록 받기")]
+    return [("initialize", "서버에 연결해 MCP로 대화 시작하기"), ("tools", "도구 목록 받기")]
 
 
 def _with_session(spec: dict, timeout: float, work, progress=SILENT, clean=None) -> dict:
@@ -665,7 +666,7 @@ def _with_session(spec: dict, timeout: float, work, progress=SILENT, clean=None)
             transport = _Sse(spec, timeout)
             progress.done("connect")
         else:
-            raise CheckError("config", f"transport '{kind}'는 연결할 수 없습니다 (가능: streamable_http · sse)")
+            raise CheckError("config", f"연결 방식은 streamable_http와 sse 가운데 고르세요(지금 {kind})")
         session = _Session(transport, timeout)
         progress.start("initialize")
         init = _initialize(session)
@@ -681,7 +682,7 @@ def _with_session(spec: dict, timeout: float, work, progress=SILENT, clean=None)
         progress.fail_running(clean(e.message))
     except Exception as e:  # noqa: BLE001 — 분류 못 한 실패도 사유는 남긴다. 예외 글은 싣지 않는다(머리글 값 같은 비밀이 섞일 수 있다 — P3-17)
         log.warning("MCP connection to %s failed unexpectedly: %s", spec.get("url"), type(e).__name__)
-        out.update(status="failed", error=f"연결 중 예상하지 못한 오류가 났습니다({type(e).__name__}) — 주소와 접속 헤더 값을 확인하고 다시 검사하세요",
+        out.update(status="failed", error=f"연결하다가 오류가 났습니다({type(e).__name__}). 주소와 접속 헤더의 값을 확인하고 다시 검사하세요",
                    error_kind="protocol")
         progress.fail_running(out["error"])
     finally:
@@ -713,13 +714,13 @@ def call(spec: dict, tool: str, arguments: dict, timeout: float = DEFAULT_TIMEOU
     confirmed(G2 ②): 강사가 읽기로 확인한 도구 이름 — 그 자리에서 다시 받은 도구가 여전히 confirmable(표시 없음뿐)일 때만 부른다.
     status: ok(결과 있음 — 도구가 오류를 돌려줘도 result.is_error 로 보인다) · refused(쓰기·표시 없음 · 없는 도구) · failed(연결·프로토콜)."""
     if not isinstance(arguments, dict):
-        return {"status": "refused", "error": "입력은 이름→값 객체여야 합니다", "error_kind": "input", "result": None, "tool": tool}
+        return {"status": "refused", "error": "도구에 보낼 값을 읽을 수 없습니다. 칸마다 값을 다시 적으세요", "error_kind": "input", "result": None, "tool": tool}
 
     def work(session):
         tools = {t["name"]: t for t in _list_tools(session)}
         meta = tools.get(tool)
         if meta is None:
-            return {"status": "refused", "error": f"서버에 '{tool}' 도구가 없습니다 (도구 목록을 다시 읽으세요)", "error_kind": "no_tool", "result": None}
+            return {"status": "refused", "error": f"서버에 「{tool}」 도구가 없습니다. 연결 검사를 다시 해 도구 목록을 새로 받으세요", "error_kind": "no_tool", "result": None}
         if not meta["callable"] and not (confirmed and tool in confirmed and meta.get("confirmable")):
             return {"status": "refused", "error": meta["refuse_reason"], "error_kind": "not_read_only", "result": None}
         invalid = _argument_problem(meta, arguments)
@@ -740,7 +741,7 @@ _SCHEMA_WORDS = {"required": "꼭 넣어야 할 칸이 빠졌습니다", "type":
                  "enum": "고를 수 있는 값이 아닙니다", "additionalProperties": "받지 않는 칸이 있습니다",
                  "minimum": "값이 너무 작습니다", "maximum": "값이 너무 큽니다", "exclusiveMinimum": "값이 너무 작습니다",
                  "exclusiveMaximum": "값이 너무 큽니다", "minLength": "글이 너무 짧습니다", "maxLength": "글이 너무 깁니다",
-                 "pattern": "글의 모양이 정해진 규칙과 다릅니다", "format": "값의 형식이 다릅니다", "minItems": "목록 항목이 너무 적습니다",
+                 "pattern": "글의 형식이 정해진 규칙과 다릅니다", "format": "값의 형식이 다릅니다", "minItems": "목록 항목이 너무 적습니다",
                  "maxItems": "목록 항목이 너무 많습니다", "const": "정해진 값과 다릅니다"}
 
 
@@ -767,12 +768,12 @@ def _argument_problem(meta: dict, arguments: dict) -> dict | None:
         validator.check_schema(schema)
         error = next(validator(schema, registry=Registry(retrieve=_no_schema_retrieval)).iter_errors(arguments), None)
     except (schema_errors.SchemaError, Unresolvable, ValueError, TypeError, RecursionError):
-        return {"status": "refused", "error": "도구의 입력 형식을 검증할 수 없습니다 — 서버의 inputSchema를 확인하세요",
+        return {"status": "refused", "error": "이 도구가 받는 값의 형식을 읽을 수 없습니다. 서버의 inputSchema를 확인하세요",
                 "error_kind": "input_schema", "result": None}
     if error is None:
         return None
-    where = ".".join(str(p) for p in error.absolute_path) or "입력 전체"
-    return {"status": "refused", "error": f"도구 입력이 서버가 정한 입력 형식과 맞지 않습니다 — {where}: {_SCHEMA_WORDS.get(error.validator, '형식 규칙')}",
+    where = ".".join(str(p) for p in error.absolute_path) or "보낼 값"
+    return {"status": "refused", "error": f"보낼 값이 이 도구가 받는 형식과 다릅니다. {where}: {_SCHEMA_WORDS.get(error.validator, '형식이 다릅니다')}",
             "error_kind": "input", "result": None}
 
 
@@ -785,14 +786,14 @@ def call_effect(spec: dict, tool: str, arguments: dict, *, idempotency_key: str 
     sent: 쓰기 요청(tools/call)을 서버에 보냈는가. False 면 서버에 아무것도 쓰지 않은 것이 확실하다(연결 · 인사 · 도구 목록에서 실패했거나
     없는 도구 · 맞지 않는 입력) — 부르는 쪽(service_parts)이 「외부 쓰기가 됐는지 모른다」와 갈라 다시 시도할 수 있게 한다."""
     if not isinstance(arguments, dict):
-        return {"status": "refused", "error": "입력은 이름→값 객체여야 합니다", "error_kind": "input", "result": None, "tool": tool, "sent": False}
+        return {"status": "refused", "error": "도구에 보낼 값을 읽을 수 없습니다. 칸마다 값을 다시 적으세요", "error_kind": "input", "result": None, "tool": tool, "sent": False}
     sent = []
 
     def work(session):
         tools = {t["name"]: t for t in _list_tools(session)}
         meta = tools.get(tool)
         if meta is None:
-            return {"status": "refused", "error": f"서버에 '{tool}' 도구가 없습니다", "error_kind": "no_tool", "result": None}
+            return {"status": "refused", "error": f"서버에 「{tool}」 도구가 없습니다", "error_kind": "no_tool", "result": None}
         args = dict(arguments)
         props = (meta.get("input_schema") or {}).get("properties") or {}
         if idempotency_key and IDEMPOTENCY_ARG in props and IDEMPOTENCY_ARG not in args:

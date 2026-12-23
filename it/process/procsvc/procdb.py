@@ -110,12 +110,18 @@ class PgRepo(PgApprovals, PgReworks, PgEffects, PgProjection, PgAgents, PgAuthor
                 del self._local.connection
 
     def find_event_instance(self, tenant_id: str, def_id: str, event_id: str) -> dict | None:
-        with self._conn() as connection:
-            return self._row(connection.execute(
-                """select * from bpm_proc_inst where tenant_id=%s and proc_def_id=%s
-                and (start_event_id=%s or exists (select 1 from jsonb_array_elements(variables_data) v
-                    where v->>'key'='_runtime_coalescing' and (v->'value'->'events') ? %s))""",
-                (tenant_id, def_id, event_id, event_id)).fetchone())
+        """이 요청 id 로 연 처리 건. 먼저 시작 id 로 찾고(유일 색인), 없으면 같은 질문에 묶인 요청들에서 찾는다(부분 색인 ix_proc_inst_coalesced) —
+        경보 하나마다 그 흐름의 처리 건을 모두 펼쳐 보던 것을 갈랐다."""
+        with self._conn() as c:
+            row = c.execute("select * from bpm_proc_inst where tenant_id=%s and proc_def_id=%s and start_event_id=%s",
+                            (tenant_id, def_id, event_id)).fetchone()
+            if row is None:
+                row = c.execute("""select * from bpm_proc_inst where tenant_id=%s and proc_def_id=%s
+                    and variables_data @> '[{"key":"_runtime_coalescing"}]'::jsonb
+                    and exists (select 1 from jsonb_array_elements(variables_data) v
+                        where v->>'key'='_runtime_coalescing' and (v->'value'->'events') ? %s)""",
+                    (tenant_id, def_id, event_id)).fetchone()
+            return self._row(row)
 
     def add_coalesced_event(self, proc_inst_id: str, key: str, event_id: str, limit: int = 100) -> dict | None:
         """같은 질문 다시 보내기(P1-02): 진행 중 처리 건의 행을 잠그고 다시 읽어 `_runtime_coalescing.events` 에 요청 id 하나만 더한다 —
@@ -129,7 +135,7 @@ class PgRepo(PgApprovals, PgReworks, PgEffects, PgProjection, PgAgents, PgAuthor
             if not isinstance(binding, dict) or binding.get('key') != key:
                 return None
             if len(binding.get('events') or []) >= limit:
-                raise ValueError(f'같은 질문을 {limit}번 넘게 다시 보냈습니다 — 앞 질문의 답을 기다리거나 새 질문으로 보내세요')
+                raise ValueError(f'같은 질문을 {limit}번 넘게 다시 보냈습니다. 앞 질문의 답을 기다리거나 새 질문으로 보내세요')
             binding['events'] = list(binding.get('events') or []) + [event_id]
             c.execute("update bpm_proc_inst set variables_data=%s where proc_inst_id=%s", (self._Jsonb(variables), proc_inst_id))
             return self._row(dict(row, variables_data=variables))
@@ -304,6 +310,12 @@ class PgRepo(PgApprovals, PgReworks, PgEffects, PgProjection, PgAgents, PgAuthor
                 where d.tenant_id=%s and not d.isdeleted and d.prod_version is not null
                 order by x.created_at desc nulls last, d.id desc""", (CLASS_OWNER, tenant_id)).fetchall()]
 
+    def withdrawn_flows(self, tenant_id: str = "hyd") -> list[str]:
+        """배포했다가 경보에서 내린 흐름(마지막 배포 기록이 withdraw) — 한 번도 배포하지 않은 흐름과 가른다."""
+        with self._conn() as c:
+            return [r["proc_def_id"] for r in c.execute("""select proc_def_id from (select distinct on (proc_def_id) proc_def_id, action
+                from proc_def_deployment where tenant_id=%s order by proc_def_id, created_at desc, id desc) x where action='withdraw'""", (tenant_id,)).fetchall()]
+
     def clear_deployment(self, def_id: str, tenant_id: str, *, actor: str, reason: str) -> dict:
         with self._conn() as c, c.transaction():
             head = c.execute("select prod_version from proc_def where id=%s and tenant_id=%s and isdeleted=false for update",
@@ -367,6 +379,68 @@ class PgRepo(PgApprovals, PgReworks, PgEffects, PgProjection, PgAgents, PgAuthor
                         self._Jsonb([{'key':'incident','value':incident_id}]),asset,self._Jsonb([{'key':'asset','value':asset}]),limit)).fetchall()
             return [self._row(r) for r in rows]
 
+    #: 목록의 줄이 읽는 처리 건 값 — 판단 원문 · 문서 원문 같은 큰 값을 목록마다 읽어 오지 않는다
+    LIST_VALUES = ("asset", "incident", "recovered", "received", "result_report", "test_run", "goods_receipt")
+
+    def page_instances(self, tenant_id: str, *, limit: int, before: str | None = None, status: str | None = None, kind: str | None = None,
+                       q: str | None = None, since: datetime | None = None, until: datetime | None = None, asset: str | None = None) -> dict:
+        """처리 건 목록 한 쪽(새것부터) → {'rows', 'has_more', 'counts': {'case': {상태: 수}, 'job': {상태: 수}}}. before = 앞 쪽 마지막 줄의 처리 건 id —
+        시작한 때 + id 로 이어 읽어 그 사이 새 처리 건이 생겨도 줄이 빠지거나 두 번 나오지 않는다. kind = case(사건 처리 건) · job(질문하기 · 문서 등록이
+        여는 것 — public.is_system_job). status = RUNNING · ENDED(완료와 취소) · 그 밖의 상태 이름. q = 처리 건 번호 · 이름 · 설비 · 사건 번호 · 경보 번호의
+        일부. counts 는 kind · status 를 뺀 나머지 조건에 맞는 수다."""
+        where, args = ["i.tenant_id=%s", "not i.is_deleted"], [tenant_id]
+        if q:
+            text = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            where.append("""(i.proc_inst_id ilike %s or i.proc_inst_name ilike %s or exists (select 1 from jsonb_array_elements(i.variables_data) v
+                where (v->>'key' in ('asset','incident') and v->>'value' ilike %s) or (v->>'key'='alert' and v->'value'->>'alertId' ilike %s)))""")
+            args += [text] * 4
+        for clause, value in (("i.start_date >= %s", since), ("i.start_date < %s", until),
+                              ("i.variables_data @> %s::jsonb", self._Jsonb([{'key': 'asset', 'value': asset}]) if asset else None)):
+            if value is not None:
+                where.append(clause)
+                args.append(value)
+        page, page_args = list(where), list(args)
+        if kind is not None:
+            page.append(("" if kind == "job" else "not ") + "public.is_system_job(i.proc_def_id)")
+        if status == "ENDED":
+            page.append("i.status in ('COMPLETED','CANCELLED')")
+        elif status is not None:
+            page.append("i.status::text=%s")
+            page_args.append(status)
+        with self._conn() as c:
+            if before is not None:
+                if c.execute("select 1 from bpm_proc_inst where proc_inst_id=%s and tenant_id=%s", (before, tenant_id)).fetchone() is None:
+                    raise LookupError("이어 읽을 자리의 처리 건을 찾지 못했습니다. 목록을 처음부터 다시 읽으세요")
+                page.append("(i.start_date, i.proc_inst_id) < (select b.start_date, b.proc_inst_id from bpm_proc_inst b where b.proc_inst_id=%s)")
+                page_args.append(before)
+            cols = ", ".join(f"i.{k}" for k in INSTANCE_COLS if k not in ("variables_data", "initial_variables", "variable_sources"))
+            rows = [self._row(r) for r in c.execute(f"""select {cols}, public.is_system_job(i.proc_def_id) as is_job,
+                    (select coalesce(jsonb_agg(v), '[]'::jsonb) from jsonb_array_elements(i.variables_data) v where v->>'key' = any(%s)) as variables_data
+                from bpm_proc_inst i where {' and '.join(page)} order by i.start_date desc, i.proc_inst_id desc limit %s""",
+                [list(self.LIST_VALUES), *page_args, limit + 1]).fetchall()]
+            counts = {"case": {}, "job": {}}
+            for r in c.execute(f"""select public.is_system_job(i.proc_def_id) as is_job, i.status::text as status, count(*) as n
+                    from bpm_proc_inst i where {' and '.join(where)} group by 1, 2""", args).fetchall():
+                counts["job" if r["is_job"] else "case"][r["status"]] = r["n"]
+        for row in rows:
+            row["kind"] = "job" if row.pop("is_job") else "case"
+        return {"rows": rows[:limit], "has_more": len(rows) > limit, "counts": counts}
+
+    def running_incident_cases(self, tenant_id: str) -> list[dict]:
+        """사건이 있는 진행 중 처리 건 [{proc_inst_id, incident}] — 2초마다 도는 정리가 처리 건 전부를 값째 읽지 않게 번호 둘만."""
+        with self._conn() as c:
+            return [self._row(r) for r in c.execute("""select i.proc_inst_id, v->>'value' as incident from bpm_proc_inst i
+                cross join lateral jsonb_array_elements(i.variables_data) v
+                where i.tenant_id=%s and i.status='RUNNING' and not i.is_deleted and v->>'key'='incident' and v->>'value' is not null
+                order by i.start_date""", (tenant_id,)).fetchall()]
+
+    def open_alert_cases(self, tenant_id: str, asset: str, pattern: str) -> list[dict]:
+        """이 설비의 이 경보 종류로 연, 아직 진행 중인 처리 건 [{proc_inst_id}](먼저 연 것부터) — 같은 경보가 또 울렸을 때 붙일 곳."""
+        with self._conn() as c:
+            return [self._row(r) for r in c.execute("""select i.proc_inst_id from bpm_proc_inst i where i.tenant_id=%s and i.status='RUNNING'
+                and not i.is_deleted and i.variables_data @> %s::jsonb order by i.start_date, i.proc_inst_id""",
+                (tenant_id, self._Jsonb([{'key': 'alert', 'value': {'asset': asset, 'pattern': pattern}}]))).fetchall()]
+
     def list_source_runs(self, tenant_id, def_id, event_prefix, limit=51, offset=0, cache_prefix=None, cache_values=None, status=None, exclude_def=None):
         """시작 요청 id(start_event_id)의 앞부분으로 고른 처리 건(최신부터, 변수 없이 요약 칸만). def_id=None 이면 모든 정의,
         status 를 주면 그 상태만, exclude_def 를 주면 그 정의는 빼고(시나리오 버튼 상태가 「이 버튼 경보로 연 처리 건」을 처리 건 전부를
@@ -405,15 +479,24 @@ class PgRepo(PgApprovals, PgReworks, PgEffects, PgProjection, PgAgents, PgAuthor
         with self._workitem_connection(item['id']) as c:
             c.execute(f"update todolist set {', '.join(f'{k} = %s' for k in cols)} where id = %s", [self._val(k, item[k]) for k in cols] + [item["id"]])
 
-    def stuck_workitems(self, tenant_id: str, proc_inst_ids: list[str]) -> list[dict]:
-        """처리 건들의 멈춘 단계 후보(PENDING, 또는 진행 중인데 실행이 실패 · 취소됨) — 처리 건 목록이 한 질의로 읽는다."""
-        if not proc_inst_ids:
+    #: 사람이 손을 대야 이어지는 단계의 행(w)인가 — 멈춤(PENDING), 진행 중인데 실행이 실패 · 취소됨, 승인을 처리하지 못함. 종류는 instances.stuck_kind 가 정한다
+    STUCK = """(w.status='PENDING' or (w.status='IN_PROGRESS' and w.draft_status in ('FAILED','CANCELLED'))
+                or (w.status='SUBMITTED' and exists(select 1 from process_approval_outbox a where a.todo_id=w.id and a.status='FAILED')))"""
+    #: 멈춘 행에 싣는 표시: 승인을 처리하지 못했는가
+    APPROVAL_FAILED = "(w.status='SUBMITTED' and exists(select 1 from process_approval_outbox a where a.todo_id=w.id and a.status='FAILED')) as approval_failed"
+
+    def stuck_workitems(self, tenant_id: str, proc_inst_ids: list[str] | None = None) -> list[dict]:
+        """처리 건들의 멈춘 단계 — 처리 건 목록이 한 질의로 읽는다. 번호를 주지 않으면 진행 중인 사건 처리 건 모두(시스템 작업은 뺀다 — 질문 · 문서 추출의
+        실패는 그 화면이 말한다)."""
+        if proc_inst_ids is not None and not proc_inst_ids:
             return []
         with self._conn() as c:
-            return [self._row(r) for r in c.execute("""select id, proc_inst_id, activity_id, activity_name, status, draft_status, draft, tool,
-                agent_orch from todolist where tenant_id=%s and proc_inst_id = any(%s)
-                and (status='PENDING' or (status='IN_PROGRESS' and draft_status in ('FAILED','CANCELLED')))
-                order by start_date""", (tenant_id, list(proc_inst_ids))).fetchall()]
+            return [self._row(r) for r in c.execute(f"""select w.id, w.proc_inst_id, w.activity_id, w.activity_name, w.status, w.draft_status, w.draft, w.tool,
+                w.agent_orch, w.rework_count, {self.APPROVAL_FAILED} from todolist w join bpm_proc_inst i using(proc_inst_id)
+                where w.tenant_id=%s and w.tool is not null and {self.STUCK}
+                and case when %s::text[] is null then i.status='RUNNING' and not i.is_deleted and not public.is_system_job(i.proc_def_id)
+                         else w.proc_inst_id = any(%s::text[]) end
+                order by w.start_date""", (tenant_id, proc_inst_ids, proc_inst_ids)).fetchall()]
 
     def get_workitem(self, wid: str) -> dict | None:
         with self._conn() as c:
@@ -430,6 +513,19 @@ class PgRepo(PgApprovals, PgReworks, PgEffects, PgProjection, PgAgents, PgAuthor
                else sql + " order by start_date limit %s")
         with self._conn() as c:
             return [self._row(r) for r in c.execute(sql, args + [limit]).fetchall()]
+
+    def people_workitems(self, tenant_id: str, status: str | None, limit: int) -> list[dict]:
+        """사람이 할 일의 행(오래된 것부터, 진행 중인 처리 건만): 사람 단계, 에이전트가 사람에게 물은 단계, 사람 조치를 기다리며 멈춘 사건 처리 건의 단계(어느
+        상태든 — 멈춘 것은 늘 지금 할 일이다), 그 처리 건에 걸린 타이머. 돌고 있는 에이전트 · 시스템 단계는 뺀다 — 긴 문서를 추출할 때 구간마다 생기는 행이
+        200건 한도를 채워 승인할 일이 목록에서 밀려났다. 한도를 넘으면 가장 오래된 것을 뺀다."""
+        with self._conn() as c:
+            return [self._row(r) for r in c.execute(f"""select * from (
+                select w.*, {self.APPROVAL_FAILED} from todolist w join bpm_proc_inst i using(proc_inst_id)
+                where w.tenant_id=%s and i.status='RUNNING' and not i.is_deleted
+                and ((w.tool is not null and {self.STUCK} and not public.is_system_job(i.proc_def_id))
+                     or ((%s::text is null or w.status::text=%s) and (w.draft_status='HUMAN_ASKED' or w.tool is null
+                     or (coalesce(w.agent_orch::text,'')='' and coalesce(w.agent_mode::text,'')='' and coalesce(w.user_id,'') not like 'sys:%%'))))
+                order by w.start_date desc limit %s) newest order by start_date""", (tenant_id, status, status, limit)).fetchall()]
 
     # ---- worker RPCs (names and arguments of the product's function.sql)
     def fetch_pending_task(self, agent_orch: str | None, consumer: str, limit: int = 1, tenant_id: str | None = None, proc_inst_id: str | None = None) -> list[dict]:
@@ -618,6 +714,17 @@ class PgRepo(PgApprovals, PgReworks, PgEffects, PgProjection, PgAgents, PgAuthor
         with self._conn() as c:
             return c.execute("update notifications set is_read=true where tenant_id=%s and user_id = any(%s) and not is_read "
                              "and (%s::uuid[] is null or id = any(%s::uuid[]))", (tenant_id, list(user_ids), ids, ids)).rowcount
+
+    def settle_task_notifications(self, tenant_id: str, proc_inst_id: str | None = None) -> int:
+        """이미 끝난 일의 알림을 읽음으로 — 단계를 처리했거나(승인 · 제출), 멈춘 단계를 다시 했거나 닫았거나, 질문에 답했거나, 처리 건이 끝났다. 전에는 승인한 건도
+        「승인을 기다립니다 · 안 읽음」으로 남아 안 읽은 수가 계속 늘었다. 번호를 주지 않으면 모든 처리 건. 돌려줌 = 바꾼 알림 수."""
+        with self._conn() as c:
+            return c.execute(f"""update notifications n set is_read=true from todolist w join bpm_proc_inst i using(proc_inst_id)
+                where n.tenant_id=%s and not n.is_read and w.tenant_id=n.tenant_id and (%s::text is null or w.proc_inst_id=%s)
+                and n.type in ('task_assigned','task_late','step_stuck','workitem_bpm')
+                and w.id::text = split_part(n.url, '/', case n.type when 'workitem_bpm' then 3 else 5 end)      -- /todolist/<단계> · /instances/<처리 건>/task/<단계>
+                and not (i.status='RUNNING' and case n.type when 'task_assigned' then w.status='IN_PROGRESS' when 'task_late' then w.status='IN_PROGRESS' when 'step_stuck' then {self.STUCK}
+                         else w.draft_status='HUMAN_ASKED' end)""", (tenant_id, proc_inst_id, proc_inst_id)).rowcount
 
     def list_notifications_since(self, since=None, limit=300, tenant_id=None, user_ids=None) -> list[dict]:
         scope = "(%s::text is null or tenant_id=%s) and (%s::text[] is null or user_id = any(%s::text[]))"

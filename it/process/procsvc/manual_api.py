@@ -2,32 +2,49 @@
 import asyncio
 import base64
 import hashlib
+import logging
 from urllib.parse import quote
 
 from fastapi import HTTPException
 from fastapi.responses import Response
+from neo4j.exceptions import ServiceUnavailable, SessionExpired
 
 from uuid import uuid4
 
-from . import manual_graph, manual_review, manual_extraction, manual_golden, manual_knowledge, manual_preflight, manual_cache
+from . import manual_graph, manual_review, manual_extraction, manual_golden, manual_knowledge, manual_preflight, manual_cache, progress
 from .course_policy import AccessDenied
-from .manual_sources import MAX_BYTES
+from .manual_sources import MAX_BYTES, size_refusal
+
+log = logging.getLogger('process.manuals')
 
 
 def register(app, *, archive_factory, driver_factory, tenant, audit, runtime_factory, approved_cache):
     """approved_cache = 강사 서명 추출 묶음(제공 문서는 늘 여기서 — AI 0회). 그 밖의 문서는 수업 경계(app.state.course)가 PBL 단계에서만
     받고 실제 AI 추출로 간다."""
+    def refusal(exc):
+        """예외 → 학생이 읽을 거절. 뒤에서 도는 일(progress.entrust)과 바로 답하는 요청이 같은 문장을 쓴다."""
+        if isinstance(exc, HTTPException):
+            return exc
+        if isinstance(exc, manual_graph.Conflict):
+            return HTTPException(409, str(exc))
+        if isinstance(exc, KeyError):
+            return HTTPException(404, '그 문서를 찾지 못했습니다. 문서 목록을 다시 여세요.')
+        if isinstance(exc, AccessDenied):
+            return HTTPException(403, str(exc))
+        if isinstance(exc, ValueError):
+            return HTTPException(400, str(exc))
+        if isinstance(exc, (ServiceUnavailable, SessionExpired)):
+            return HTTPException(503, '지식 그래프에 연결하지 못했습니다. 잠시 뒤 다시 시도하고, 계속되면 「시스템 구성」에서 지식 그래프의 상태를 확인하세요.')
+        return HTTPException(500, f'서버에서 처리하다 멈췄습니다({type(exc).__name__}). 다시 시도하고, 계속되면 포털을 껐다 켠 뒤 다시 하세요.')
+
     async def run(fn):
         try:
             return await asyncio.get_running_loop().run_in_executor(None, fn)
-        except manual_graph.Conflict as exc:
-            raise HTTPException(409, str(exc)) from exc
-        except KeyError as exc:
-            raise HTTPException(404, '문서 판본 또는 배치를 찾을 수 없습니다') from exc
-        except AccessDenied as exc:
-            raise HTTPException(403, str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:  # noqa: BLE001 — 무엇으로 실패했든 학생이 읽을 까닭으로 바꿔 올린다
+            told = refusal(exc)
+            if told.status_code == 500:
+                log.exception('manual request failed')
+            raise told from exc
 
     def graph(fn):
         with driver_factory() as driver, driver.session() as session:
@@ -45,7 +62,7 @@ def register(app, *, archive_factory, driver_factory, tenant, audit, runtime_fac
             return manual_knowledge.catalog(session)
         except Exception as exc:
             # Do not turn a graph outage into an empty catalog or checked success.
-            raise HTTPException(503, '적재 전 검사용 현재 지식을 읽지 못했습니다. 다시 조회하세요') from exc
+            raise HTTPException(503, '지금 지식을 읽지 못해 검사하지 못했습니다. 잠시 뒤 다시 시도하세요.') from exc
 
     def preflight(session, proposal):
         return manual_preflight.validate(proposal, current_catalog(session))
@@ -54,7 +71,7 @@ def register(app, *, archive_factory, driver_factory, tenant, audit, runtime_fac
     async def extract(source_id: str, body: dict):
         def work():
             request_id = body.get('request_id')
-            if not isinstance(request_id,str):raise ValueError('재전송에 사용할 request_id UUID가 필요합니다')
+            if not isinstance(request_id,str):raise ValueError('추출 요청에 번호가 없습니다. 화면을 새로 고친 뒤 다시 하세요')
             source = archive_factory().get(tenant,source_id)
             if approved_cache.covers(source):
                 return approved_cache.start(runtime(), source, request_id, graph(manual_knowledge.catalog))
@@ -94,7 +111,7 @@ def register(app, *, archive_factory, driver_factory, tenant, audit, runtime_fac
     async def extraction_history(source_id: str, limit: int = 50, offset: int = 0):
         def work():
             source = archive_factory().get(tenant,source_id)
-            if not 1 <= limit <= 100 or offset < 0:raise ValueError('목록 범위가 올바르지 않습니다')
+            if not 1 <= limit <= 100 or offset < 0:raise ValueError('목록은 한 번에 1개에서 100개까지 읽습니다')
             provided = approved_cache.covers(source)
             if provided:
                 approved_cache.authorize(source)
@@ -125,31 +142,44 @@ def register(app, *, archive_factory, driver_factory, tenant, audit, runtime_fac
 
     @app.post('/api/kg/manuals/preview')
     async def upload(body: dict):
-        def work():
-            data = body.get('data')
-            if not isinstance(data, str) or len(data) > ((MAX_BYTES + 2) // 3) * 4:
-                raise ValueError('30 MiB 이하 파일의 base64 데이터가 필요합니다')
+        """문서 올리기: {filename, data(base64), document_id?, request_id?}. 읽기는 쪽수만큼 걸리므로 맡긴다(progress.entrust) — 끝난 기록의 result 는
+        {source_id}이고, 화면은 GET …/sources/{source_id}/preview 로 읽은 문서를 연다. request_id 가 없으면 읽은 문서를 바로 준다."""
+        filename, data = body.get('filename'), body.get('data')
+
+        def received():
+            if not isinstance(data, str):
+                raise ValueError('올린 파일의 내용이 오지 않았습니다. 파일을 다시 골라 올리세요.')
+            if len(data) > ((MAX_BYTES + 2) // 3) * 4:
+                raise ValueError(size_refusal(len(data) * 3 // 4))
             try:
                 raw = base64.b64decode(data, validate=True)
             except Exception as exc:
-                raise ValueError('base64 파일 데이터가 올바르지 않습니다') from exc
+                raise ValueError('파일이 온전히 오지 않았습니다(base64 형식이 아님). 다시 올리세요.') from exc
             if not raw:
-                raise ValueError('빈 파일입니다 — 내용이 있는 문서를 고르세요')
-            sha256 = hashlib.sha256(raw).hexdigest()
-            app.state.course.document(sha256)     # 저장 전에: 수업 단계는 제공 문서만 받는다
+                raise ValueError('빈 파일입니다. 내용이 있는 문서를 고르세요.')
+            app.state.course.document(hashlib.sha256(raw).hexdigest())     # 저장 전에: 수업 단계는 제공 문서만 받는다
+            return raw
+
+        raw = await run(received)
+        sha256 = hashlib.sha256(raw).hexdigest()
+
+        def work(p):
             archive, document_id = archive_factory(), body.get('document_id')
-            if not document_id and isinstance(body.get('filename'), str):
+            if not document_id and isinstance(filename, str):
                 # 새 문서로 올린 파일이 같은 이름 · 같은 바이트로 이미 보관돼 있고 그 문서에 적재된 판이 없으면(올리기만 했거나 되돌린 문서) 그 문서를 다시 쓴다.
                 # 전에는 올릴 때마다 새 문서가 생겨, 적재하지 않은 제공 문서의 줄을 누를 때마다 「보관한 원문」에 같은 원문이 한 건씩 늘었다(같은 파일 9건).
                 # 다시 쓰면 그 원문의 이전 추출 결과도 이어 보인다. 적재된 판이 있는 문서는 다시 쓰지 않는다 — 개정은 문서를 골라(document_id) 올리는 길이고,
                 # 고르지 않고 올리면 지금처럼 새 문서가 되어 응답의 same_original 이 그 문서의 개정으로 가는 길을 알린다.
-                held = archive.documents_of(tenant, sha256, body['filename'])
+                held = archive.documents_of(tenant, sha256, filename)
                 if held:
                     loaded = graph(lambda session: manual_graph.loaded_documents(session, tenant))
                     document_id = next((d for d in held if manual_review.document_key(tenant, d) not in loaded), None)
-            source = archive.save(tenant, body.get('filename'), raw, document_id=document_id)
-            return preview(source)
-        return await run(work)
+            p.start('read')
+            source = archive.save(tenant, filename, raw, document_id=document_id, tell=lambda done, total: p.count('read', done, total, '쪽'))
+            p.done('read', f"{len(source['pages']):,}쪽" if source['media_type'] == 'application/pdf' else '')
+            return {'source_id': source['source_id']} if body.get('request_id') else preview(source)
+        return await progress.entrust(body.get('request_id'), 'manual_read', work, steps=[('read', '글자 읽기')], explain=refusal,
+                                      name=str(filename or ''), subject=(sha256, filename, body.get('document_id') or None))
 
     @app.get('/api/kg/manuals/sources/{source_id}')
     async def source(source_id: str):
@@ -183,7 +213,9 @@ def register(app, *, archive_factory, driver_factory, tenant, audit, runtime_fac
 
     @app.post('/api/kg/manuals/commit')
     async def commit(body: dict):
-        def work():
+        """검토한 내용 적재. 쓰는 양이 많으면 몇 분이 걸리므로 맡긴다(progress.entrust — 끝난 기록의 result 가 적재 기록이다)."""
+        def work(p):
+            p.start('check')
             # All source/shape checks run before even opening the graph connection.
             plan = manual_review.validate(archive_factory(), tenant, body)
             app.state.course.document(archive_factory().get(tenant, plan['source_id'])['sha256'])
@@ -194,12 +226,12 @@ def register(app, *, archive_factory, driver_factory, tenant, audit, runtime_fac
             if body.get('method') == manual_extraction.CONTRACT or body.get('extraction') is not None:
                 binding = body.get('extraction')
                 if not isinstance(binding,dict) or not isinstance(binding.get('instance'),str):
-                    raise ValueError('추출 제안의 실제 작업 연결이 필요합니다')
+                    raise ValueError('이 검토본이 어느 AI 추출에서 왔는지 알 수 없습니다. 문서를 다시 열어 추출 결과부터 검토하세요.')
                 source = archive_factory().get(tenant,plan['source_id'])
                 if approved_cache.covers(source):approved_cache.authorize(source)
                 current = manual_cache.result(runtime(),archive_factory(),source,binding['instance'],plan['previous_batch'])['preview']
                 if current is None or current['extraction'] != binding:
-                    raise ValueError('추출 작업이 완료되지 않았거나 검토한 작업 세대가 다릅니다')
+                    raise ValueError('검토한 뒤 이 문서의 AI 추출 결과가 바뀌었습니다. 새 추출 결과를 열어 다시 검토하세요.')
                 plan['extraction'] = current['extraction']
                 plan['page_reviews'] = current['page_reviews']
             def commit_with_rules(session):
@@ -207,8 +239,11 @@ def register(app, *, archive_factory, driver_factory, tenant, audit, runtime_fac
                 manual_knowledge.check_graph(session, plan, manual_graph.skill_id)   # C1: action values · rule inputs, before any write
                 fms = sorted({p['failureMode'] for p in plan['procedures'] if p.get('failureMode')})
                 plan['candidate_rules'] = {fm: session.execute_read(lambda tx, fm=fm: skill_graph.candidate_rules(tx, fm)) for fm in fms}
-                return manual_graph.commit(session, plan)
+                p.done('check')
+                p.start('write')
+                return manual_graph.commit(session, plan, tell=lambda done, total: p.count('write', done, total, '개'))
             result = graph(commit_with_rules)
+            p.done('write', f"절 {result['sections']:,} · 조치 방법 {result['procedures']:,} · 단계 {result['steps']:,}")
             audit('-', plan['by'], 'MANUAL_INGESTED', {key: result[key] for key in
                   ('batch', 'source_id', 'filename', 'sections', 'procedures', 'steps')})
             if body.get('golden_questions'):           # A118: ask right after the commit what this document made answerable
@@ -218,7 +253,8 @@ def register(app, *, archive_factory, driver_factory, tenant, audit, runtime_fac
                     # 적재는 이미 끝났다 — 실패로 답하지 않고, 질문 확인을 시작하지 못한 까닭을 결과에 싣는다(그 문서의 질문 칸에서 다시 묻는다)
                     result['golden_error'] = str(getattr(exc, 'detail', None) or exc)
             return result
-        return await run(work)
+        return await progress.entrust(body.get('request_id'), 'manual_commit', work, explain=refusal, name=str(body.get('filename') or ''),
+                                      steps=[('check', '원문 인용과 지금 지식 대조'), ('write', '지식 지도에 쓰기')], subject=body.get('batch'))
 
     def start_golden(batch, questions, by, request_id=None):
         record = graph(lambda session: manual_golden.batch_knowledge(session, tenant, batch))
@@ -263,4 +299,7 @@ def register(app, *, archive_factory, driver_factory, tenant, audit, runtime_fac
 
     @app.get('/api/kg/manuals')
     async def history():
-        return await run(lambda: graph(lambda session: manual_graph.history(session, tenant)))
+        def work():
+            titles = archive_factory().titles(tenant)
+            return [dict(row, title=titles.get(row.get('source_id'), '')) for row in graph(lambda session: manual_graph.history(session, tenant))]
+        return await run(work)

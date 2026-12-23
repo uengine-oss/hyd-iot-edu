@@ -37,7 +37,8 @@ APPROVE, REJECT = "승인", "반려"
 OUTPUTS = ("approval", "approval_reason")
 #: 승인 경로가 넣는 값 — 흐름의 어떤 task 도 낼 수 없다(PROTECTED_OUTPUTS)
 #: approved_by 는 사람 id(권한 · 감사 계약), approved_by_name 은 사람이 읽는 글(메일 · 보고 틀)에 쓰는 이름 — 틀에 id 를 쓰지 않는다
-SERVER_VALUES = ("approved_by", "approved_by_name", "approved_role", "approved_option")
+#: approved_role 은 역할 id, approved_role_name 은 그 역할의 이름(「설비보전팀장이 승인했습니다」)이다
+SERVER_VALUES = ("approved_by", "approved_by_name", "approved_role", "approved_role_name", "approved_option")
 DEFAULT_OPTION_KEY = "slot"
 FORM = {"fields_json": [{"key": "approval", "text": "승인 / 반려", "type": "select", "items": [APPROVE, REJECT]},
                         {"key": "approval_reason", "text": "사유", "type": "textarea", "required": False}]}
@@ -45,13 +46,13 @@ PATH_FIELDS = ("options", "recommended", "losers", "docs")
 CONFIG = {"options": "고를 안 목록이 든 처리 건 값 (필수, 예: proposal.options)",
           "key": f"안을 구분하는 칸 이름 (기본 {DEFAULT_OPTION_KEY})",
           "recommended": "추천 안의 구분 값이 든 처리 건 값 (선택, 예: proposal.recommended)",
-          "losers": "지는 안 목록이 든 처리 건 값 (선택, 예: proposal.losers)",
+          "losers": "추천하지 않은 안 목록이 든 처리 건 값 (선택, 예: proposal.losers)",
           "docs": "근거 자료 목록이 든 처리 건 값 (선택, 예: proposal.docs)"}
 PART = {"key": KEY, "group": "general", "name": "사람 승인 (안 고르기)", "kind": "human", "tool": TOOL, "form_id": FORM_ID,
         "form": FORM, "approval": True, "effect": None, "outputs": list(OUTPUTS), "server_values": list(SERVER_VALUES),
         "config": CONFIG,
         "help": "에이전트가 낸 안 목록(예: proposal.options) 중 하나를 담당자가 고르고 승인하거나 반려합니다. 승인하면 서버가 승인자 · 역할 · "
-                "고른 안(approved_option)을 처리 건 값으로 넣고, 그 뒤 시스템 task(승인 뒤 MCP 호출 등)가 실행됩니다. "
+                "고른 안(approved_option)을 처리 건 값으로 넣고, 그 뒤 시스템 단계(승인 뒤 MCP 호출 등)가 실행됩니다. "
                 "반려하면 approval 값이 '반려'가 되므로 분기에서 결과 보고(반려)로 보내세요."}
 
 
@@ -73,15 +74,15 @@ def validate(activity: dict) -> None:
     """등록 · 가져오기 검사. 틀리면 ValueError(활동 id 와 사유)."""
     aid = activity.get("id")
     if activity.get("type") != "userTask" or engine.is_agent(activity) or activity.get("orchestration") not in engine.NO_MODE:
-        raise ValueError(f"활동 {aid}: 사람 승인(안 고르기)은 사람이 하는 userTask 입니다")
+        raise ValueError(f"활동 {aid}: 사람 승인(안 고르기)은 사람이 하는 단계입니다")
     cfg = activity.get("approval")
     if not isinstance(cfg, dict):
-        raise ValueError(f"활동 {aid}: 사람 승인 설정(approval)이 없습니다 — 고를 안이 든 처리 건 값(options)을 정하세요")
+        raise ValueError(f"활동 {aid}: 고를 안이 어느 값에 들어 있는지(options, 예: proposal.options) 정하세요")
     unknown = sorted(set(cfg) - set(CONFIG))
     if unknown:
         raise ValueError(f"활동 {aid}: 사람 승인 설정에 모르는 칸이 있습니다 ({', '.join(unknown)}) — {', '.join(CONFIG)} 만 받습니다")
     if not cfg.get("options"):
-        raise ValueError(f"활동 {aid}: 고를 안이 든 처리 건 값(options, 예: proposal.options)을 정하세요")
+        raise ValueError(f"활동 {aid}: 고를 안이 어느 값에 들어 있는지(options, 예: proposal.options) 정하세요")
     for field in PATH_FIELDS:
         if cfg.get(field) is not None and (not isinstance(cfg[field], str) or not PATH_RE.match(cfg[field])):
             raise ValueError(f"활동 {aid}: {field} 는 처리 건 값 이름(점으로 안쪽 칸, 예: proposal.options)이어야 합니다")
@@ -105,7 +106,7 @@ def activity_for(task: dict, config: dict | None, inputs: list[str], role: str) 
     cfg = deepcopy(config) if isinstance(config, dict) else {}
     return {"id": task["id"], "name": task.get("name") or PART["name"], "type": "userTask", "role": role, "tool": TOOL,
             "agent": None, "approval": cfg, "inputData": list(dict.fromkeys([*roots(cfg), *inputs])), "outputData": list(OUTPUTS),
-            "checkpoints": ["사람 승인 1회 — 승인 경로(역할 검사)로만 제출한다"], "duration": 1,
+            "checkpoints": ["이 단계를 맡은 역할의 사람만 승인하거나 반려합니다"], "duration": 1,
             "description": task.get("name") or PART["name"]}
 
 
@@ -115,16 +116,16 @@ def options_of(values: dict, cfg: dict) -> list[dict]:
     try:
         options = lookup(values, path)
     except KeyError:
-        raise ValueError(f"고를 안 '{path}'{particle(path, '이')} 처리 건에 없습니다 — 앞 단계(에이전트)가 이 값을 내지 않아 승인할 수 없습니다") from None
+        raise ValueError(f"앞 단계의 AI 에이전트가 고를 안({path})을 내지 않아 승인할 수 없습니다. 앞 단계를 다시 수행하세요") from None
     if not isinstance(options, list) or not options:
-        raise ValueError(f"고를 안 '{path}'{particle(path, '이')} 비어 있거나 목록이 아닙니다 — 고를 안이 없어 승인할 수 없습니다")
+        raise ValueError(f"앞 단계의 AI 에이전트가 낸 결과({path})에 고를 안이 하나도 없어 승인할 수 없습니다. 앞 단계를 다시 수행하세요")
     seen: set[str] = set()
     for i, opt in enumerate(options, 1):
         if not isinstance(opt, dict) or opt.get(key) in (None, ""):
-            raise ValueError(f"고를 안 '{path}'의 {i}번째 안에 구분 칸 '{key}'{particle(key, '이')} 없습니다")
+            raise ValueError(f"AI 에이전트가 낸 결과의 형식이 맞지 않습니다. {i}번째 안에 안을 구분하는 값({key})이 없습니다")
         mark = str(opt[key])
         if mark in seen:
-            raise ValueError(f"고를 안 '{path}'에 '{key}' 값 {mark}{particle(mark, '이')} 두 번 있습니다 — 어느 안인지 정할 수 없습니다")
+            raise ValueError(f"AI 에이전트가 낸 결과의 형식이 맞지 않습니다. 구분하는 값({key})이 「{mark}」인 안이 둘이라 어느 안인지 정할 수 없습니다")
         seen.add(mark)
     return options
 
@@ -136,5 +137,5 @@ def choose(values: dict, cfg: dict, option) -> dict:
         raise ValueError("승인할 안을 고르세요")
     found = next((o for o in options if str(o[key]) == str(option)), None)
     if found is None:
-        raise ValueError(f"고른 안 '{option}'{particle(option, '이')} '{cfg['options']}'에 없습니다 (있는 안: {', '.join(str(o[key]) for o in options)})")
+        raise ValueError(f"고른 안 「{option}」{particle(option, '이')} 목록에 없습니다(있는 안: {', '.join(str(o[key]) for o in options)})")
     return deepcopy(found)

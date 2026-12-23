@@ -3,15 +3,17 @@
 Completing this process produces a cited proposal, never a graph commit or human
 approval. The immutable archived source is pinned into its starting variables.
 """
+import json
 import re
 from copy import deepcopy
 from uuid import UUID, uuid4
 
-from . import engine, kgadmin, manual_segments, manual_locate, manual_knowledge
+from . import engine, kgadmin, manual_segments, manual_locate, manual_knowledge, manual_sources
 
 CONTRACT = 'manual-source-proposal-v1'
 DEFINITION_ID = 'manual_source_extraction'
-VERSION = '2.22'
+VERSION = '2.23'
+# 2.23 (2026-12-23 포털 점검): 흐름 · 단계 이름을 화면이 쓰는 말로(「문서 원천의 에이전트 추출 제안」 → 「문서 추출」). AI에게 주는 지시문은 그대로다.
 # 2.22 (2026-12-11 포털 전수 점검): 지시 · 폼 글의 「영문 · 숫자 + 띄어 쓴 조사」를 붙임(「JSON 이」 → 「JSON이」). 내용이 바뀌었으니 판을 올린다 — 올리지 않으면
 #   2.21을 이미 등록한 PC(이 PC · 새 판을 받은 학생 PC)가 「이미 등록한 정의 버전은 변경할 수 없습니다」로 AI 추출을 시작하지 못했다(4회차 g0419 실측).
 # 2.21 (2026-11-23 학생 대역 실측 — 다른 설비 APU 매뉴얼을 실제 AI로 추출): 지시문 2.20의 「목록에 없는 … 지어내지 말고」 · 「이미 있는 … 구성 요소 ·
@@ -146,13 +148,13 @@ evidence를 만듭니다(이 문서의 새 구성 요소 · 새 증상을 가리
 
 
 def definition():
-    return dict(processDefinitionId=DEFINITION_ID, processDefinitionName='문서 원천의 에이전트 추출 제안',
+    return dict(processDefinitionId=DEFINITION_ID, processDefinitionName='문서 추출',
                 version=VERSION, roles=[dict(name='AI 에이전트', endpoint='sys:agent')],
                 data=[dict(name='manual_source', type='Object'), dict(name='segment', type='Object'),
                       dict(name='ontology_catalog', type='Object'), dict(name='proposal', type='Object')],
                 events=[dict(id='start', type='startEvent', name='원문 추출 요청'),
-                        dict(id='end', type='endEvent', name='추출 제안 생성 완료')],
-                activities=[dict(id=ACTIVITY, name='원문 근거로 SOP 제안', type='userTask',   # A116: product shape (userTask + agentMode)
+                        dict(id='end', type='endEvent', name='추출 끝')],
+                activities=[dict(id=ACTIVITY, name='문서에서 절차와 지식 추출', type='userTask',   # A116: product shape (userTask + agentMode)
                                  role='AI 에이전트', agentMode='COMPLETE', orchestration='cliagents',
                                  tool='formHandler:manual_proposal',
                                  inputData=['manual_source','segment','ontology_catalog'], outputData=['proposal'], instruction=INSTRUCTION)],
@@ -469,24 +471,51 @@ def segment_view(source, seg):
     return view
 
 
-#: 제공 문서 원문의 첫 제목 끝에 붙은 출처 괄호(「(HM-8, 교육용 예시)」 꼴 — 문서 번호와 「교육용 예시」)는 문서 제목이 아니다. 원문은 서명 묶음 ·
-#: 정답표가 그 바이트에 걸려 고치지 않으므로 이름을 지을 때 이 꼴 하나만 뗀다 — 학생 문서 제목의 다른 괄호는 그대로 둔다. 올리기 전에 그리는
-#: 제공 문서 목록은 서버를 거치지 않아 화면(it/portal/www/hitl.js PROVIDED_NOTE)이 같은 꼴을 뗀다.
-PROVIDED_NOTE = re.compile(r'\s*\([A-Z]+-\d+, 교육용 예시\)$')
 
 
 def display_name(source):
     """Instance list label (A155): a Markdown document's own first `# ` heading when it declares one — that is the
     document's title, not a guess — otherwise the uploaded filename (PDF/plain text carry no declared title here).
-    A provided document's trailing provenance note (PROVIDED_NOTE) is not part of its title."""
+    A provided document's trailing provenance note (manual_sources.PROVIDED_NOTE) is not part of its title."""
     if source.get('media_type')=='text/markdown' and source.get('pages'):
-        for line in source['pages'][0]['text'].splitlines():
-            title = PROVIDED_NOTE.sub('', line[2:].strip()) if line.startswith('# ') else ''
-            if title:return title[:120]
+        return manual_sources.heading(source['pages'][0]['text']) or source['filename']
     return source['filename']
 
 
-NOT_READY='이 PDF는 모든 페이지에 텍스트가 없어 추출할 글이 없습니다 — 글자 인식(OCR)한 PDF로 다시 올리세요'
+NOT_READY=manual_sources.SCANNED
+
+
+#: 지식 목록에서 문서가 늘리는 묶음 — 문서를 적재할 때마다 자란다. 나머지(부품 · 상태 변수 · 세부 동작 · 결정표 …)는 기본 지식이 정한 만큼이다
+GROWING = ('skills', 'causes', 'failure_modes', 'symptoms', 'sensors', 'components')
+
+
+def _size(value):
+    return len(json.dumps(value, ensure_ascii=False, default=str))
+
+
+def catalog_for(source, catalog, room):
+    """AI에게 줄 지식 목록. 목록이 room 글자 안이면 그대로, 넘으면 이 글과 닿는 항목(이름 · 별칭 · 번호 · 태그가 글에 나오는 것)과 그 항목이 가리키는 것만
+    남긴다. 전에는 매뉴얼을 십여 권 적재하면 목록이 시작 값의 한도를 채워, 작은 문서도 추출을 시작하지 못했다. 뺀 수는 omitted 에 적는다."""
+    if not catalog or _size(catalog) <= room:
+        return catalog
+    flat = lambda text: re.sub(r'\s+', '', str(text)).lower()      # noqa: E731
+    body = flat(' '.join(p['text'] for p in source['pages']))
+    def touches(row):
+        words = [row.get('name'), row.get('sopId'), row.get('tag'), *(row.get('aliases') or [])]
+        return any(w and len(flat(w)) > 1 and flat(w) in body for w in words)
+    kept = {key: [r for r in catalog.get(key) or [] if touches(r) or r.get('assets') or r.get('patterns')] for key in GROWING}
+    # 남긴 원인의 고장 유형 · 남긴 고장 유형의 구성 요소도 함께 — 가리키는 것이 목록에 없으면 AI가 새로 만든다
+    modes = {m for c in kept['causes'] for m in c.get('failureModes') or []} | set(catalog.get('candidate_failure_modes') and
+                                                                               [r['id'] for r in catalog['candidate_failure_modes']] or [])
+    kept['failure_modes'] = [r for r in catalog.get('failure_modes') or [] if r in kept['failure_modes'] or r['id'] in modes]
+    parts = {r.get('component') for r in kept['failure_modes']}
+    kept['components'] = [r for r in catalog.get('components') or [] if r in kept['components'] or r['id'] in parts]
+    out = {**catalog, **kept}
+    out['omitted'] = {key: len(catalog.get(key) or []) - len(kept[key]) for key in GROWING if len(catalog.get(key) or []) > len(kept[key])}
+    if _size(out) > room:
+        raise ValueError(f'이 문서와 닿는 지식만 추려도 AI에게 한 번에 주는 양을 넘습니다(목록 {_size(out):,}자, 남은 자리 {max(room, 0):,}자). '
+                         '문서를 장마다 나눠 올리세요.')
+    return out
 
 
 def start(rt, source, request_id, catalog=None, *, cache_identity=None,
@@ -506,13 +535,15 @@ def start(rt, source, request_id, catalog=None, *, cache_identity=None,
         raise ValueError('서버 추출 캐시 식별자가 올바르지 않습니다')
     event_id=('manual-extraction:cache:'+cache_identity if cache_identity else
               'manual-extraction:'+source['source_id']+':'+request_id)
+    from .instances import MAX_START_VALUES_CHARS
     def launch(event, values, name):
         if cache_identity:
             values['extraction_cache'] = {'key': cache_identity, 'source_id': source['source_id']}
             if _cache_origin:
                 values['extraction_cache']['approved_origin'] = deepcopy(_cache_origin)
         if catalog:
-            values['ontology_catalog']=catalog          # C1: the ids a document may point at (pinned with the run)
+            # C1: the ids a document may point at (pinned with the run). 시작 값의 한도에서 이 글의 몫을 뺀 만큼(1,000자는 묶는 글자의 몫)
+            values['ontology_catalog']=catalog_for(values['manual_source'],catalog,MAX_START_VALUES_CHARS-_size(values)-1000)
         initial = {ACTIVITY: {'proposal': _approved_proposal}} if _approved_proposal is not None else None
         inst=rt.start_definition(DEFINITION_ID,VERSION,event,values=values,name=name,
                                  _initial_agent_results=initial)
@@ -580,7 +611,7 @@ def _task_state(rt, inst):
     return wi,state
 
 
-TEXT_MISSING_NOTE='[검토 필요 · 글자 없음(OCR 필요할 수 있음) — 원문 PDF에서 확인] '
+TEXT_MISSING_NOTE='[글자가 없는 쪽 — 원본 PDF에서 확인하세요] '
 
 
 def _preview(source, proposal, previous_batch, extraction):
@@ -589,10 +620,11 @@ def _preview(source, proposal, previous_batch, extraction):
     preview={k:proposal[k] for k in ('sections','procedures','page_reviews','warnings')}
     preview['warnings'] = list(dict.fromkeys([*preview['warnings'], *manual_knowledge.source_value_warnings(proposal)]))
     if proposal.get('knowledge') is not None:preview['knowledge']=proposal['knowledge']     # C1: reviewed on the same screen
+    preview['source_warnings']=list(source.get('warnings') or [])      # 글을 읽으며 알게 된 것(글자 없는 쪽 · 표가 있는 쪽) — AI가 남긴 메모(warnings)와 달리 검토 화면이 접지 않고 보인다
+    preview['paged']=source['media_type']=='application/pdf'
     missing=source.get('text_missing_pages') or []
-    if missing:      # P13: the reviewer sees which pages had no text — first among the warnings and on those pages' notes
+    if missing:      # P13: the reviewer sees which pages had no text — also on those pages' notes
         preview['text_missing_pages']=list(missing)
-        preview['warnings']=[w for w in source.get('warnings') or [] if w.startswith('텍스트가 없는 페이지')]+list(preview['warnings'])
         preview['page_reviews']=[dict(r,note=TEXT_MISSING_NOTE+r['note']) if r['page'] in missing else r for r in preview['page_reviews']]
     preview.update(source_id=source['source_id'],document_id=source['document_id'],filename=source['filename'],
                    batch=str(uuid4()),previous_batch=previous_batch,method=CONTRACT,status='READY',
@@ -617,10 +649,10 @@ def _translate(proposal, seg):
 def result(rt, source, pid, previous_batch):
     inst=rt.repo.get_instance(pid)
     if not inst or inst['tenant_id'] != rt.tenant_id or inst['proc_def_id'] != DEFINITION_ID:   # any version of this definition (1.0 runs stay readable)
-        raise KeyError('해당 문서 추출 작업이 없습니다')
+        raise KeyError('그 추출 작업을 찾지 못했습니다')
     variables=engine.variables(inst)
     if variables.get('segment'):return _group_result(rt,source,inst,previous_batch)
-    if variables.get('manual_source') != source:raise ValueError('추출 작업과 보관 원문이 다릅니다')
+    if not same_source(variables.get('manual_source'),source):raise ValueError(SOURCE_CHANGED)
     wi,value=_task_state(rt,inst)
     value['preview']=None
     if wi['status'] != 'DONE':return value
@@ -629,6 +661,15 @@ def result(rt, source, pid, previous_batch):
     value['preview']=_preview(source,proposal,previous_batch,dict(instance=pid,workitem=wi['id'],session_id=output.get('cliagents_session_id'),
                                                                  generation=wi.get('generation',0)))
     return value
+
+
+SOURCE_CHANGED='이 추출 결과는 지금 보관한 원문의 것이 아닙니다. AI 추출을 다시 시작하세요.'
+
+
+def same_source(pinned, source) -> bool:
+    """추출에 고정한 원문이 보관한 원문과 같은가. 읽으며 남긴 안내 문장(warnings)은 우리가 고쳐 쓰는 글이라 견주지 않는다."""
+    strip = lambda s: {k: v for k, v in (s or {}).items() if k != 'warnings'}      # noqa: E731
+    return strip(pinned) == strip(source)
 
 
 STATUS_RANK={'FAILED':0,'CANCELLED':1,'PENDING':2,'IN_PROGRESS':3,'SUBMITTED':4,'DONE':9}
@@ -641,11 +682,11 @@ def _group_result(rt, source, inst, previous_batch):
     base=(f"manual-extraction:cache:{seg['cache_identity']}:" if seg.get('cache_identity') else
           f"manual-extraction:{source['source_id']}:{seg['request_id']}:")
     siblings=[rt.repo.find_event_instance(rt.tenant_id,DEFINITION_ID,base+str(i)) for i in range(1,seg['total']+1)]
-    if any(s is None for s in siblings):raise ValueError('구간 추출 작업 일부가 없습니다 — 추출 요청을 같은 request_id로 다시 보내세요')
+    if any(s is None for s in siblings):raise ValueError('나눠 읽는 구간 가운데 시작하지 못한 것이 있습니다. AI 추출을 다시 시작하세요.')
     segments,states,workitems=[],[],[]
     for sib in siblings:
         v=engine.variables(sib);s=v['segment']
-        if v.get('manual_source') != segment_view(source,s):raise ValueError('추출 작업과 보관 원문이 다릅니다')
+        if not same_source(v.get('manual_source'),segment_view(source,s)):raise ValueError(SOURCE_CHANGED)
         wi,state=_task_state(rt,sib)
         state.update(index=s['index'],total=s['total'],ranges=manual_segments.ranges_of(s),chars=s.get('chars'))
         segments.append(s);states.append(state);workitems.append(wi)

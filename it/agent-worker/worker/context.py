@@ -15,11 +15,17 @@ from procsvc import mcp_secrets
 from procsvc.agents_store import activity_capabilities as _activity_capabilities
 
 from . import bridge
+from .course_access import Stop
 from .outcome import FREEFORM_KEY
 
 log = logging.getLogger("worker.context")
 
 FREEFORM_FIELDS = [{"key": FREEFORM_KEY, "type": "textarea", "text": "자유형식 입력"}]
+
+
+class AgentGone(Stop):
+    """이 단계를 맡기로 한 에이전트가 사용자 표에 없다. 프로필 없이 돌리면 목표도 스킬도 없이, 고른 도구 서버도 무시한 채 끝나 아무도 모른다."""
+    title = '맡은 AI 에이전트 없음'
 
 
 @dataclass
@@ -82,6 +88,10 @@ def prepare(repo, row: dict, tenant_id: str) -> Context:
     people = repo.list_users(user_ids, tenant_id) if user_ids else []
     agents = [u for u in people if u.get("is_agent")]
     users = [u for u in people if not u.get("is_agent")]
+    gone = [i for i in user_ids if i.startswith("agent:") and i not in {u.get("id") for u in people}]
+    if gone:
+        raise AgentGone("이 단계를 맡은 AI 에이전트가 지워졌습니다. 이 처리 건을 닫고, 흐름의 단계 설정에서 AI 에이전트를 다시 골라 새 판본을 등록 · 배포한 뒤 "
+                        "새로 시작하세요", raw=", ".join(gone))
     tenant = repo.get_tenant(tenant_id) or {}
     tenant_mcp = with_secrets(repo, tenant_id, tenant.get("mcp"))
     feedback = row.get("feedback") or {}

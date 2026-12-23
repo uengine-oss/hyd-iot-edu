@@ -1,591 +1,133 @@
-/* U1 — 단계 상세 (처리 건 한 건). 단계 한 줄을 누르면 열리는 옆 판(caseRecord.js)의 「받은 값 · 넘긴 값」 보기를 이 파일이 채운다 — 그 단계가 한 일을 네 구획으로 보여 준다
-   (아직 시작하지 않은 단계의 옆 판에는 정의에 적힌 담당 · 읽을 값 · 만들 값 — planned):
-     ① 받은 입력(값과 어느 단계에서 왔는지) ② 처리 과정 타임라인(시작 · 에이전트 판단 메시지 · 도구 호출 · 판단 근거 · 사람 질문 · 완료/실패)
-     ③ 판단 · 출력(판단 근거 요지 + 읽기 쉬운 표, 원문은 접기) ④ 다음 단계로 넘긴 값 ⑤ 진행 중이면 그 단계만의 실시간 흐름.
-   단계 종류별: 에이전트(원인 점수 · 조건 / 카드 점수 구성 / 판단 메시지), 사람(받은 추천안 · 추천 · 고른 것 · 사유 · 승인자 · 대기 경과),
-   시스템(보낸 명령 · 설비 응답 · 효과 확인 판정까지 남은 시간 · 회복 근거), 매뉴얼 추출(원문 · 구간 · 제안 요약)이 같은 패널에 나온다.
-   주소 #/instances/<처리 건>/task/<단계> 로 바로 열기(처리 건 화면이 그 단계의 옆 판을 연다).
-   process-gpt-vue3 대응: apps/todolist/WorkItem.vue(업무 상세 탭: 진행 · 기록 · 산출물), apps/todolist/InstanceTimeline.vue
-   (events 를 todo_id 로 묶어 업무 하나 = 메시지 하나, isAgentFinished), ui/WorkItemChat.vue(도구 입력 · 결과 접기),
-   apps/todolist/InstanceProgress.vue(흐름도 단계 → 그 단계 산출물).
-   읽는 것: GET /api/todolist/{id} (inputs · 그 단계의 events · form), 처리 건 view(정의 · 변수 출처 · 승인),
-   GET /api/decisions/{id}(카드 · 점수 구성 — 순위 · 선택 단계), GET /api/incidents/{id}(명령 · 응답 · 효과 확인 — 시스템 단계),
-   GET /api/events/stream(liveStream.js 가 push 때 onEvent 로 넘겨 준다 — todo_id 로 거른다). 엔진을 부르지 않는다(읽기만). */
+/* 단계가 주고받은 값 — 처리 건 단계의 옆 판 「받은 값 · 넘긴 값」 보기(ioHtml), 아직 시작하지 않은 단계의 옆 판(planned), 사람이 입력하기 전에 읽을 글(reading).
+   모두 화면이 이미 읽은 처리 건(GET /api/instances/{id})과 판단 기록만으로 그린다 — 따로 부르는 것이 없다.
+   값은 한 칸에 한 줄로 요약하고(묶음 값은 무엇이 몇 개인지), 받은 그대로의 값은 맨 아래 원문 접기 하나에 있다. 판단 · 실행 기록 · 승인 내용은 옆 판의 다른 보기가 갖는다. */
 (function () {
-  const LIVE = { has: s => hydSteps.stepStateOf(s) === 'current' };   // 살아 있는 단계 상태 규칙은 instanceSteps.js 하나(W1-11)
-  const HIDDEN_OUTPUT = new Set(['text', 'cliagents_session_id']);
-  const REFRESH_ON = new Set(['task_started', 'task_completed', 'task_cancelled', 'human_asked', 'human_response', 'error']);
-  const NOTE_SHOW = 600;
-  const T = { wid: null, act: null, item: null, error: null, host: null, loading: false, rendered: null,
-              dec: null, decId: null, decErr: null, inc: null, incId: null, incErr: null, incAt: 0 };
-  Object.assign(UI.terms, {
-    'td.inputs': '받은 입력', 'td.trace': '처리 과정', 'td.output': '판단 · 출력', 'td.next': '다음 단계로 넘긴 값', 'td.close': '닫기',
-    'td.noInputs': '이 단계는 입력 값을 읽지 않습니다', 'td.noOutput': '아직 출력이 없습니다', 'td.noNext': '넘긴 값 없음', 'td.noTrace': '아직 기록이 없습니다',
-    'td.current': '처리 건의 현재 값 (단계가 끝난 뒤 바뀌었을 수 있음)',
-    'td.from': '에서 받음', 'td.start': '시작', 'td.assigned': '배정', 'td.result': '결과', 
-    
-    
-    'td.delivered': '전달 완료', 'td.superseded': '다른 차수의 값으로 대체됨', 'td.notYet': '아직 넘기지 않음', 'td.consumers': '받는 단계', 
-    'td.cards': '받은 추천안', 'td.chosen': '고른 조치', 'td.reason': '사유', 'td.approver': '승인자', 'td.delivery': '승인 전달', 'td.sent': '보낸 명령', 'td.response': '설비 응답',
-    'td.prose': '서술 결과',
-    'td.planned': '아직 시작하지 않은 단계', 'td.plannedSub': '정의에 적힌 입력과 출력입니다', 'td.expects': '읽을 값', 'td.produces': '만들 값', 'td.who': '담당',
-    'td.otherRound': '다음 회차 값', 'td.otherRoundSub': '이 단계는 다시 수행됐습니다. 아래는 이 회차가 받은 값이 아니라 처리 건의 지금 값입니다.',
-    'td.loadFail': '단계 상세를 읽지 못했습니다', 'td.liveOn': '실시간', 
-    // U1 추가: 판단 근거 · 사람 · 시스템 · 매뉴얼 · 지금
-    'td.note': 'AI 에이전트 판단', 'td.noteMore': '판단 전문', 'td.basis': '판단 근거', 
-    'td.cause': '원인', 'td.prior': '사전확률', 'td.causeScore': '점수', 'td.conditions': '근거 조건', 'td.passedOf': '통과 근거',
-    'td.causeFormula': '원인 점수 = 사전확률 × (통과한 근거 가중치 ÷ 전체 근거 가중치). 확인되지 않은 근거가 있으면 점수를 매기지 않습니다.',
-    'td.rank': '순위', 'td.card': '안', 'td.parts': '점수 구성', 'td.verdict': '판정', 'td.formula': '점수 식', 'td.rankRule': '순위 규칙', 'td.selectedBy': '선정 규칙',
-    'td.recommended': '추천', 'td.differs': '추천과 다름', 'td.decState': '판단 결과 상태', 'td.wait': '대기 시간', 'td.waitFor': '경과', 'td.dueLeft': '기한까지', 'td.overdue': '기한 지남',
-    'td.timeout': '선택 기한이 지나 책임자 확인 단계로 넘어갔습니다', 'td.decFail': '추천안을 읽지 못했습니다',
-    'td.cmdId': '명령 번호', 'td.ackWait': '설비 응답을 기다리는 중', 'td.ackDone': '설비가 실행함', 'td.ackRejected': '설비가 거부함', 'td.interlock': '안전 연동',
-    'td.criterion': '회복 기준', 'td.remeasure': '효과 확인', 'td.remeasureIn': '판정까지', 'td.remeasureDue': '판정 시각 지남 · 판정 대기', 'td.extensions': '연장',
-    'td.cleared': '경보 해제', 'td.recoveryBasis': '회복 근거', 'td.incFail': '사건 상태를 읽지 못했습니다', 'td.scaleNote': '설비 시간으로 {sim} 동안 지켜봄',
-    'td.pages': '쪽', 'td.chars': '자', 'td.sections': '절', 'td.procedures': '절차', 'td.warnings': '주의',
-    'td.steps': '단계', 'td.pageReviews': '페이지 검토',
-    'td.now': '현재 단계', 'td.ended': '처리 완료', 'td.nowTool': '도구 {tool} 호출 중', 'td.nowNote': '판단을 정리하는 중', 'td.nowBasis': '판단 근거를 기록함', 'td.nowStarted': '작업을 시작함',
-    'td.nowClaimed': 'AI 에이전트가 수행 중', 'td.nowQueued': 'AI 에이전트 차례를 기다리는 중', 'td.nowAsk': '사람의 답변을 기다리는 중', 'td.nowSubmitted': '결과 제출 · 다음 단계로 넘기는 중',
-    'td.nowHuman': '선택을 기다리는 중', 'td.nowCmd': '설비 응답을 기다리는 중', 'td.nowReobs': '효과를 확인하는 중', 'td.nowWo': '정비 시스템에 요청하는 중', 'td.nowPending': '보류 · 사람 확인 필요',
-    'td.nowSystem': '처리하는 중', 'td.nothing': '지금 진행 중인 단계가 없습니다', 'td.seeOutput': '위 판단 · 출력의 값 그대로',
-  });
-
-  const view = () => (window.hydInstances && window.hydInstances.I && window.hydInstances.I.view) || null;
-  const vars = inst => UI.valuesOf(inst);
-  const workitemOf = wid => { const v = view(); return (v && v.workitems.find(w => w.id === wid)) || null; };
+  Object.assign(UI.terms, { 'var.command': '설비 명령 결과' });
+  const HIDDEN = new Set(['text', 'cliagents_session_id']);      // 끝맺는 글 · 실행 번호는 업무 값이 아니다
+  const W = () => window.hydWords;
+  const muted = t => `<span class="muted">${esc(t)}</span>`;
   const activityOf = (v, id) => ((v.definition || {}).activities || []).find(a => a.id === id) || null;
-  const isEventNode = (v, id) => ((v.definition || {}).events || []).some(e => e.id === id);
-  function latestFor(v, activityId) {
-    return v.workitems.filter(w => w.activity_id === activityId).sort((a, b) => (b.generation || 0) - (a.generation || 0) || (b.start_date || '').localeCompare(a.start_date || ''))[0] || null;
-  }
-  const kindOf = w => UI.doerOf(w);
+  // 값의 이름: 화면 이름 사전 → 이 흐름의 양식에 적힌 칸 이름 → 정의의 설명 → 값 이름 사전(plainWords)
   function varName(key, v) {
-    const row = ((v.definition || {}).data || []).find(d => d.name === key);
+    const bare = t => UI.idText(String(t).replace(/\s*\([^)]*\)\s*$/, ''));      // 양식의 이름 뒤 괄호는 적을 때의 도움말(「예: 2026-…」)이라 이름이 아니다
     if (UI.terms['var.' + key]) return UI.terms['var.' + key];
-    if (row && row.description) return UI.idText(row.description.replace(/\s*[\(—(].*$/, ''));
-    // A161-U1 (A160 결함 6): a flow made in the portal names its values in its forms (fields_json text) — use that label, not the key
-    const forms = (v.definition || {}).forms || {};
-    for (const f of Object.values(forms)) { const x = ((f && f.fields_json) || []).find(y => y && y.key === key && y.text && y.text !== key); if (x) return x.text; }
-    for (const a of (v.definition || {}).activities || []) { const x = (((a.form || {}).fields_json) || []).find(y => y && y.key === key && y.text && y.text !== key); if (x) return x.text; }
-    return row && row.name && row.name !== key ? row.name : key;
+    const forms = Object.values((v.definition || {}).forms || {}).concat(((v.definition || {}).activities || []).map(a => a.form), v.definition?.startForm);
+    for (const f of forms) { const x = ((f && f.fields_json) || []).find(y => y && y.key === key && y.text && y.text !== key); if (x) return bare(x.text); }
+    const row = ((v.definition || {}).data || []).find(d => d.name === key);
+    return row && row.description && row.description !== key ? UI.idText(row.description.replace(/\s*[\(—(].*$/, '')) : W().fieldName(key);
   }
-  const fmtMs = ms => hydTrace.fmtMs(ms);   // 시간 표시는 trace.js 하나
-  const num = x => typeof x === 'number' && Number.isFinite(x) ? hydWords.num(x) : (x == null ? '–' : String(x));   // 숫자 형식은 포털 하나(W.num)
-  const signed = x => typeof x === 'number' && Number.isFinite(x) ? (x > 0 ? '+' : '') + num(x) : '미확인';
-  function brief(x, n = 160) {
-    if (x == null) return '';
-    if (typeof x === 'string') {
-      if (/^select:/.test(x)) return x.slice(7).split(',').map(t => UI.toolName(t.trim())).join(', ').slice(0, n);   // 도구 검색(ToolSearch) "select:mcp__…" → 도구 이름
-      return UI.idText(x.replace(/\s+/g, ' ').slice(0, n));
+  // 고르는 칸의 값은 그 흐름의 양식에 적힌 말로 — 인계자가 「인수자에게 전달」을 골랐는데 인수자에게는 approve 가 보였다. 그런 칸이 없으면 빈 글
+  function choiceText(key, value, v) {
+    if (!v || value === null || typeof value === 'object') return '';
+    const def = v.definition || {}, forms = Object.values(def.forms || {}).concat((def.activities || []).map(a => a.form), def.startForm);
+    for (const f of forms) for (const x of (f && f.fields_json) || []) if (x && x.key === key && Array.isArray(x.items)) {
+      const hit = x.items.flatMap(i => i && typeof i === 'object' ? Object.entries(i) : [[i, i]]).find(([k]) => String(k) === String(value)); if (hit) return String(hit[1]);
     }
-    if (Array.isArray(x) && x.length && x.every(y => y && typeof y === 'object' && typeof y.tool_name === 'string'))     // 도구 검색 결과: 찾은 도구 목록
-      return `${x.length}건 · ` + x.map(y => UI.toolName(y.tool_name)).join(', ').slice(0, n);
-    if (Array.isArray(x)) return `${x.length}건` + (x.length && typeof x[0] !== 'object' ? ' · ' + x.slice(0, 5).map(y => UI.idText(String(y))).join(', ') : x.length ? ' · ' + Object.keys(x[0]).slice(0, 4).map(k => hydWords.fieldName(k)).join(', ') : '');
-    if (typeof x === 'object') {
-      if (typeof x.query === 'string') return brief(x.query, n);
-      if (typeof x.sql === 'string') return brief(x.sql, n);
-      return Object.keys(x).slice(0, 4).map(k => `${hydWords.fieldName(k)}: ${typeof x[k] === 'object' && x[k] !== null ? (Array.isArray(x[k]) ? x[k].length + '건' : '…') : UI.idText(String(x[k])).slice(0, 40)}`).join(' · ').slice(0, n);
-    }
-    return String(x).slice(0, n);
+    return '';
   }
-  // a JSON answer is pretty-printed (escaped \uXXXX become letters); prose stays as written
-  function readable(text) {
-    const s = String(text || '');
-    try { return JSON.stringify(JSON.parse(s), null, 2); }
-    catch (_) { return s.replace(/\\u([0-9a-fA-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))); }   // the stored answer is cut at 2,000 chars
-  }
-  const rawFold = (v, k) => v == null ? '' : UI.raw(v, { attrs: `data-k="${esc(k)}"` });
-  const table = (head, rows) => `<div class="table-container"><table class="table td-table"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
-  const scoreLabel = k => UI.terms['score.' + k] || k;
-
-  /* ---------- 값 → 읽기 쉬운 HTML (키별 특수 렌더 → 일반 규칙) ---------- */
-  function valueHtml(key, value, v, depth = 0) {
-    if (['cause','failure_mode'].includes(key) && !value && boundDecision(v)?.origin?.cause_route === 'purchase-part') return '<span class="muted">구매 부품을 기준으로 판단 · 고장 원인 판정 없음</span>';
-    const special = SPECIAL[key];
-    if (special && value && typeof value === 'object') { const html = special(value, v); if (html) return html + rawFold(value, 'raw:' + key); }
-    if (value == null) return `<span class="muted">${esc(UI.t('inst.noValue'))}</span>`;
-    if (typeof value === 'boolean') return esc(value ? UI.t('yes') : UI.t('no'));
-    if (typeof value === 'number') return esc(hydWords.num(value));
-    if (key === 'chosen_skill_kind' && (value === 'control' || value === 'work_order')) return esc(value === 'control' ? UI.t('chip.control') : UI.t('chip.workOrder'));
-    if (typeof value==='string' && ['incident','alert_id','alertId'].includes(key)) return esc(hydWords.startValue(key,value))+rawFold(value,'raw:'+key);   // 문장은 plainWords 한 곳
-    if (typeof value==='string' && key==='pattern') {
-      const label=window.hydWords ? hydWords.startValue(key,value) : UI.patternName(value);
-      return esc(label)+rawFold(value,'raw:'+key);
-    }
-    if (typeof value === 'string' && UI.terms['val.' + value]) return esc(UI.terms['val.' + value]);   // A161-U1 (결함 4): answered → 답함 …
-    if (typeof value === 'string') return value.length > 240 ? `<span class="prose">${esc(UI.idText(value.slice(0, 240)))}…</span>${rawFold(value, 'raw:' + key)}` : esc(UI.idText(value));
-    if (Array.isArray(value)) {
-      if (!value.length) return `<span class="muted">${esc(UI.t('empty.noData'))}</span>`;
-      if (value.every(x => typeof x !== 'object' || x === null)) return `<span class="chips">${value.slice(0, 12).map(x => `<span class="badge" data-variant="secondary">${esc(UI.name(String(x)) || UI.idText(String(x)))}</span>`).join('')}${value.length > 12 ? `<span class="muted">+${value.length - 12}</span>` : ''}</span>`;
-      const cols = [...new Set(value.slice(0, 20).flatMap(x => Object.keys(x || {})))].slice(0, 6);
-      const headers=cols.map(c=>c==='package' && value.every(x=>x?.package_semantics==='base_interval_configuration') ? '등록된 기본 정비 내용' : ['package_semantics','configured_base_package'].includes(c) ? UI.terms['var.'+c] : hydWords.fieldName(c));
-      return `${table(headers, value.slice(0, 20).map(x => `<tr>${cols.map(c => `<td>${esc(c==='package_semantics' && UI.terms['val.'+x[c]] ? UI.terms['val.'+x[c]] : brief(x[c], 60))}</td>`).join('')}</tr>`))}${value.length > 20 ? `<p class="muted">… ${value.length - 20}건 더</p>` : ''}${rawFold(value, 'raw:' + key)}`;
-    }
-    const entries = Object.entries(value);
-    if (!entries.length) return `<span class="muted">${esc(UI.t('empty.noData'))}</span>`;
-    const dl = `<dl class="kv">${entries.slice(0, 16).map(([k, x]) => `<dt title="${esc(k)}">${esc(k==='package' && value.package_semantics==='base_interval_configuration' ? '등록된 기본 정비 내용' : UI.terms['var.' + k] || hydWords.fieldName(k))}</dt><dd>${x !== null && typeof x === 'object' ? (depth < 1 ? valueHtml(k, x, v, depth + 1) : esc(brief(x, 100))) : esc(k==='package_semantics' && UI.terms['val.'+x] ? UI.terms['val.'+x] : brief(x, 120) || UI.t('inst.noValue'))}</dd>`).join('')}</dl>`;
-    return dl + (depth === 0 ? rawFold(value, 'raw:' + key) : '');
-  }
-  const optionName = o => (o && UI.idText(o.name || (window.hydWords ? hydWords.idName(o.id) : UI.name(o.id)) || '대안 표시 이름 기록 없음')) || '';
-  function condText(e) {
-    const status = e.status || (e.passed === true ? 'PASS' : e.passed === false ? 'FAIL' : 'UNKNOWN');
-    const tone = status === 'PASS' ? 'success' : status === 'FAIL' ? 'neutral' : 'warning';
-    const label = status === 'PASS' ? UI.t('inc.pass') : status === 'FAIL' ? UI.t('inc.fail') : UI.t('inc.unknown');
-    const unit = hydWords.unit(e.tag) ? ' ' + hydWords.unit(e.tag) : '';     // 값 단위 사전 한 곳(plainWords.js) — 사건 상세(app.js)와 같다
-    const rule = e.expect && e.threshold != null ? ` ${hydWords.sym(e.expect)} ${num(e.threshold)}${unit}` : '';
-    return `<div class="td-cond">${UI.chipText(label, tone)} ${esc(UI.idText(e.name || e.id || ''))}${esc(rule)} <span class="muted">· ${esc(UI.t('inc.observed'))} ${esc(num(e.value))}${esc(unit)}${e.weight != null ? ` · 가중치 ${esc(num(e.weight))}` : ''}</span>${status === 'UNKNOWN' && (e.error || e.reason) ? ` <span class="muted">${esc(UI.idText(e.error || e.reason))}</span>` : ''}</div>`;
-  }
-  // 원인 점수 · 조건 표 (판단 기록 origin.diagnosis.causes — 판단 엔진이 판단을 등록할 때 다시 한 진단, agentsvc card.rank_causes 의 prior · score · evidence)
-  function causesTable(causes, top) {
-    if (!causes.length) return '';
-    const scored = causes.some(c => c.prior != null || (c.evidence || []).length);
-    return table([UI.t('td.cause'), UI.t('td.prior'), UI.t('td.causeScore'), UI.t('td.conditions')], causes.map(c => `<tr${c.id === top ? ' data-pick' : ''}><td>${esc(UI.idText(c.name || UI.name(c.id)))}${c.id === top ? ' ' + UI.chipText(UI.t('dec.causeTop'), 'success') : ''}</td>
-      <td>${esc(num(c.prior))}</td><td>${c.score == null && c.probability == null ? `<span class="muted">미확인</span>` : esc(num(c.score != null ? c.score : c.probability))}</td>
-      <td>${(c.evidence || []).map(condText).join('') || `<span class="muted">${esc(UI.t('inc.noEvidence'))}</span>`}</td></tr>`)) + (scored ? `<p class="muted">${esc(UI.t('td.causeFormula'))}</p>` : '');
-  }
-  // decision.order: 판단 요약의 꼴은 {id, rank, score, …} 객체 목록이다(정본 common/hydcommon/process_contracts.DECISION_SUMMARY — 워커 · 엔진이 다른 꼴을 거절).
-  // 그 검사가 생기기 전(2026-12-11)에 받은 결과에는 카드 id 글자 목록이 있을 수 있어, 객체가 아닌 칸은 적힌 글 그대로 한 줄로 보인다
-  function orderItem(x) {
-    if (x && typeof x === 'object') {
-      const approver = x.approver && typeof x.approver === 'object' ? x.approver.name || UI.who(x.approver.id) : x.approver ? (String(x.approver).match(/\(([^)]+)\)\s*$/) || [])[1] || UI.idText(String(x.approver)) : '';
-      return `<li>${esc(optionName(x))}${x.sopId ? ` <span class="muted">${esc(x.sopId)}</span>` : ''}${x.score != null ? `<span class="muted"> · ${esc(UI.t('card.score'))} ${esc(num(x.score))}</span>` : ''}${approver ? `<span class="muted"> · ${esc(approver)}</span>` : ''}</li>`;
-    }
-    return `<li>${esc(UI.idText(String(x).replace(/^\d+\.\s*/, '')))}</li>`;
-  }
-  const SPECIAL = {
-    _deferral(record) { return window.hydWords?.deferralEvidenceHtml(record) || ''; },
-    decision(d, v) {
-      const opts = d.options || [];
-      if (!opts.length && !d.recommended && !(d.order || []).length) return '';
-      const list = opts.length ? `<ol class="td-list">${opts.map(o => `<li>${esc(optionName(o))} ${o.id === d.recommended ? UI.chipText(UI.t('chip.recommended'), 'accent') : ''}${o.id === d.chosen ? UI.chipText(UI.t('chip.chosen'), 'success') : ''}${o.feasible === false ? UI.chipText(UI.t('chip.excluded'), 'danger') : ''}${window.hydWords?.purchaseEconomics(o) ? `<span class="muted"> · ${esc(hydWords.purchaseCostLabel(o))}</span>` : o.score != null ? `<span class="muted"> · ${esc(UI.t('card.score'))} ${esc(num(o.score))}</span>` : ''}</li>`).join('')}</ol>`
-        : (d.order || []).length ? `<ol class="td-list">${d.order.map(o=>orderItem(o && typeof o === 'object' ? {...o,name:o.name || boundDecision(v)?.options?.find(x=>x.id===o.id)?.name} : o)).join('')}</ol>` : '';
-      return `<p class="muted">이 단계가 그때 낸 추천입니다. 나중에 승인에서 고른 안과는 다를 수 있습니다.</p>${d.explanation ? `<p>${esc(UI.idText(d.explanation))}</p>` : ''}${list}`;
-    },
-    // 원인 진단 결과 칸은 AI 에이전트가 진단 도구의 결과를 옮겨 적은 글이다 — 서버가 대조하지 않으므로 원인 후보 · 잰 값 표로 그리지 않는다. 표는 이 단계가
-    // 등록한 판단의 서버 진단(판단 기록 origin.diagnosis — 판단 엔진이 등록할 때 다시 한 진단, 처리 건의 원인 진단과 같은 것)으로 그리고, 그 판단이 없는
-    // 단계(판단을 등록하기 전 단계)는 그 사실만 말한다. AI 가 적은 글은 아래 원문 접기에 그대로 있다
-    guide_card(g, v) {
-      const d = boundDecision(v), dx = d?.origin?.diagnosis;
-      if (!dx || !Array.isArray(dx.causes)) return `<p class="muted">${esc(noDiagnosis(v, d))} AI 에이전트가 적은 결과는 아래 원문에 있습니다.</p>`;
-      const fm = dx.failure_mode ? UI.name(dx.failure_mode) : '';
-      return `${fm ? `<p><b>${esc(UI.t('var.failure_mode'))}</b> ${esc(UI.idText(fm))}</p>` : ''}<p><b>${esc(UI.t('inc.causes'))}</b></p>${causesTable(dx.causes, dx.top_cause)}`;
-    },
-    compliance(c) {
-      const rows = Object.entries(c).filter(([id]) => !id.startsWith('_'));    // 워커가 붙인 _basis(판정 근거 · 쓴 사실 · 출처)는 후보가 아니다
-      if (!rows.length || rows.some(([, x]) => !x || typeof x !== 'object')) return '';
-      const basis = c._basis && typeof c._basis === 'object' ? c._basis : null;
-      const why = basis && (basis.note || basis.engine) ? `<p><b>판정 근거</b> ${esc(UI.idText([basis.note, basis.engine].filter(Boolean).join(' · ')))}</p>` : '';
-      return why + table([UI.t('candidate'), UI.t('dec.col.result'), UI.t('fold.violations'), UI.t('fold.penalty')], rows.map(([id, x]) => `<tr><td>${esc(UI.name(id))}</td><td>${x.feasible === false ? UI.chipText(UI.t('chip.excluded'), 'danger') : UI.chipText(UI.t('inc.pass'), 'success')}</td><td>${esc((x.excluded || []).map(y => UI.idText(String(y))).join('; '))}</td><td>${esc([...(x.penalties || []), ...(x.warnings || [])].map(y => UI.idText(String(y))).join('; '))}</td></tr>`));
-    },
-    chosen_option(o) { return o.name ? `<b>${esc(UI.idText(o.name))}</b>${o.kind ? ' ' + UI.chipText(o.kind === 'control' ? UI.t('chip.control') : UI.t('chip.workOrder')) : ''}` : ''; },
-    work_order(w) { const scoped=window.hydWords?.maintenanceReceiptHtml(w); return scoped || ((w.ref || w.id) ? `<b class="mono">${esc(w.ref || w.id)}</b>${w.detail ? `<p>${esc(UI.idText(w.detail))}</p>` : ''}` : ''); },
-    alert(a) { return a.alertId ? `<p>경보 기록 · ${esc(UI.status(a.state))}${a.pattern ? ' · ' + esc(window.hydWords ? hydWords.value('pattern',a.pattern) : '패턴 표시 이름 기록 없음') : ''}</p>` : ''; },
-    // 매뉴얼 추출 처리 건: 원문 전문(pages)은 쏟지 않고 문서 · 쪽 수 · 글자 수만, 원문은 접기
-    manual_source(s) {
-      if (!Array.isArray(s.pages)) return '';
-      const chars = s.pages.reduce((n, p) => n + String(p.text || '').length, 0);
-      return `<p><b>${esc(s.title || s.name || s.filename || s.source_id || '')}</b> · ${esc(s.pages.length)}${esc(UI.t('td.pages'))} · ${esc(chars.toLocaleString('ko-KR'))}${esc(UI.t('td.chars'))}</p>`;
-    },
-    // C1: 추출이 가리킬 수 있는 기존 온톨로지 id 목록 — 전부 쏟지 않고 종류별 개수만
-    ontology_catalog(c) {
-      const kinds = { components: '구성 요소', symptoms: '증상', parts: '부품', actions: '세부 동작', roles: '역할', decision_tables: '결정표', failure_modes: '고장 유형', skills: '조치 방법' };
-      const rows = Object.entries(kinds).filter(([k]) => Array.isArray(c[k]));
-      return rows.length ? `<span class="chips">${rows.map(([k, n]) => `<span class="badge" data-variant="secondary">${esc(n)} ${esc(c[k].length)}</span>`).join('')}</span>` : '';
-    },
-    segment(s) { return s.index != null ? `<b>${esc(s.index)} / ${esc(s.total)}</b>${s.title ? ` <span class="muted">${esc(s.title)}</span>` : ''}` : ''; },
-    proposal(p) {
-      if (!Array.isArray(p.procedures) && !Array.isArray(p.sections)) return '';
-      const procs = p.procedures || [];
-      return `<p>${esc(UI.t('td.sections'))} ${esc((p.sections || []).length)} · ${esc(UI.t('td.procedures'))} ${esc(procs.length)} · ${esc(UI.t('td.pageReviews'))} ${esc((p.page_reviews || []).length)} · ${esc(UI.t('td.warnings'))} ${esc((p.warnings || []).length)}${p.knowledge ? ` · 고장 유형 ${esc((p.knowledge.failure_modes || []).length)} · 원인 ${esc((p.knowledge.causes || []).length)} · 증거 ${esc((p.knowledge.evidence || []).length)} · 규칙 ${esc((p.knowledge.rules || []).length)}` : ''}</p>
-        ${procs.length ? table([UI.t('td.procedures'), UI.t('td.sections'), UI.t('td.steps')], procs.slice(0, 30).map(x => `<tr><td>${esc(x.id || '')} ${esc(x.name || '')}</td><td>${esc(x.section || '')}</td><td>${esc((x.steps || []).length)}</td></tr>`)) : ''}
-        ${(p.warnings || []).length ? `<ul class="td-list">${p.warnings.slice(0, 8).map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}`;
-    },
+  const optionName = o => (o && UI.idText(o.name || W().idName(o.id))) || '';
+  const refLine = (x, more) => [x.ref || x.id, more].filter(Boolean).join(' · ');
+  /* 묶음 값의 한 줄 요약(이름 → 글). d = 이 처리 건의 판단 기록 */
+  const SUMMARY = {
+    alert: a => a.alertId || a.pattern ? [`${W().pattern(a.pattern)} 경보`, ...Object.entries(a.evidence?.values || {}).slice(0, 3).map(([k, x]) => `${W().fieldName(k.toLowerCase())} ${UI.valueText(k.toLowerCase(), x)}`)].join(' · ') : '',
+    decision: x => { const n = (x.options || x.order || []).length, name = optionName((x.options || x.order || []).find(o => o && o.id === x.recommended) || (x.recommended ? { id: x.recommended } : null)); return [name ? `「${name}」 추천` : '', n ? `조치 후보 ${n}개` : ''].filter(Boolean).join(' · '); },
+    // 원인 진단 결과 칸은 AI 에이전트가 진단 도구의 결과를 옮겨 적은 글이다(서버가 대조하지 않는다) — 원인은 판단 서비스가 판단을 등록할 때 다시 한 진단으로만 말한다
+    guide_card: (g, d) => { const dx = d?.origin?.diagnosis, top = (dx?.causes || []).find(c => c.id === dx.top_cause); return top ? `원인 ${UI.idText(top.name)}` : 'AI 에이전트가 적은 진단 결과입니다. 내용은 아래 원문에 있습니다'; },
+    compliance: c => { const xs = Object.entries(c).filter(([id, x]) => !id.startsWith('_') && x && typeof x === 'object'), out = xs.filter(([, x]) => x.feasible === false); return xs.length ? `실행할 수 있는 안 ${xs.length - out.length}개${out.length ? ` · 제외 ${out.length}개(${out.map(([id]) => W().idName(id)).join(', ')})` : ''}` : ''; },
+    candidates: xs => Array.isArray(xs) ? xs.map(c => typeof c === 'string' ? W().idName(c) : optionName(c)).join(' · ') : '',
+    chosen_option: o => o.name ? `${UI.idText(o.name)}${window.hydApprove.kindText(o) ? ` (${window.hydApprove.kindText(o)})` : ''}` : '',
+    command: x => `${hydSteps.commandText(x.result)}${x.cmdId ? ` (${x.cmdId})` : ''}${x.text ? ` — ${W().text(x.text)}` : ''}`,
+    commands: xs => Array.isArray(xs) ? xs.map(c => W().action(c)).join(' · ') : '',
+    work_order: x => refLine(x, UI.words(x.after?.window_label || x.after?.window || '')), purchase_order: x => refLine(x), goods_receipt: x => refLine(x, x.detail ? W().text(x.detail) : ''),
+    maintenance: x => W().text(x.notice || ''), result_report: x => [x.outcome, W().text(x.summary || '')].filter(Boolean).join(' — '),
+    manual_source: s => Array.isArray(s.pages) ? `${s.title || s.name || s.filename || ''} · ${s.pages.length}쪽 · ${s.pages.reduce((n, p) => n + String(p.text || '').length, 0).toLocaleString('ko-KR')}자` : '',
+    ontology_catalog: c => Object.entries({ components: '구성 요소', symptoms: '증상', parts: '부품', actions: '세부 동작', roles: '역할', decision_tables: '결정표', failure_modes: '고장 유형', skills: '조치 방법' }).filter(([k]) => Array.isArray(c[k])).map(([k, n]) => `${n} ${c[k].length}개`).join(' · '),
+    segment: s => s.index != null ? `${s.index}/${s.total}번째 구간${s.title ? ` · ${s.title}` : ''}` : '',
+    proposal: p => Array.isArray(p.procedures) || Array.isArray(p.sections) ? `절 ${(p.sections || []).length}개 · 절차 ${(p.procedures || []).length}개${p.knowledge ? ` · 고장 유형 ${(p.knowledge.failure_modes || []).length}개 · 원인 ${(p.knowledge.causes || []).length}개 · 규칙 ${(p.knowledge.rules || []).length}개` : ''}${(p.warnings || []).length ? ` · 주의 ${p.warnings.length}건` : ''}` : '',
   };
-  // a command is {code, <param>: value} (machine.on_approve) — the label shows the value the plant received
-  const cmdLabel = c => { const value = c.value != null ? c.value : Object.entries(c).filter(([k, x]) => k !== 'code' && (typeof x === 'number' || typeof x === 'string')).map(([, x]) => x)[0];
-    return window.hydCards ? hydCards.actionLabel({ ...c, value }) : `${c.code}${value != null ? ' ' + value : ''}`; };
-  SPECIAL.commands = list => Array.isArray(list) && list.length ? `<span class="chips">${list.map(c => `<span class="badge" data-variant="secondary">${esc(cmdLabel(c))}</span>`).join('')}</span>` : '';
-  SPECIAL.candidates = list => Array.isArray(list) && list.length ? `<span class="chips">${list.map(c => `<span class="badge" data-variant="secondary">${esc(typeof c === 'string' ? (UI.name(c) || c) : optionName(c))}</span>`).join('')}</span>` : '';
-
-  /* ---------- 판단 근거 (내장 판단 경로의 evidence 이벤트 · 조치 카드 점수 구성) ---------- */
-  function evidenceHtml(d) {
-    let h = `${d.content ? `<p>${esc(UI.idText(d.content))}</p>` : ''}${d.method ? `<p class="muted">${esc(UI.idText(d.method))}</p>` : ''}`;
-    if (Array.isArray(d.causes) && d.causes.length) h += table([UI.t('td.cause'), UI.t('td.prior'), UI.t('td.causeScore'), UI.t('td.passedOf')], d.causes.map(c => `<tr><td>${esc(UI.idText(c.name || UI.name(c.id)))}</td><td>${esc(num(c.prior))}</td><td>${c.score == null ? '<span class="muted">미확인</span>' : esc(num(c.score))}</td><td>${esc(c.passed)} / ${esc(c.evidence)}</td></tr>`));
-    if (Array.isArray(d.cards) && d.cards.length && d.cards.some(c => c.parts)) h += cardsTable(d.cards.map(c => ({ ...c, scoreParts: c.parts })), {});
-    else if (Array.isArray(d.cards) && d.cards.length) h += table([UI.t('td.card'), UI.t('td.selectedBy')], d.cards.map(c => `<tr><td>${esc(optionName(c))}</td><td>${(c.rules || []).map(r => esc(UI.idText(r))).join('<br>') || '<span class="muted">–</span>'}</td></tr>`));
-    if (d.formula && Object.keys(d.formula).length) h += UI.fold(esc(UI.t('td.formula')), Object.entries(d.formula).map(([k, expr]) => `<div>${esc(scoreLabel(k))}: <code>${esc(expr)}</code></div>`).join(''));
-    return h;
-  }
-  // 추천안 점수 구성: 순위 · 안 · 점수 · 구성(성과 지표 · 예측 유온 여유 · 감점 …) · 판정(추천 · 결정 · 제외 사유)
-  function cardsTable(opts, { rec, chosen }) {
-    return table([UI.t('td.rank'), UI.t('td.card'), UI.t('td.causeScore'), UI.t('td.parts'), UI.t('td.verdict')], opts.map(o => {
-      const parts = Object.entries(o.scoreParts || {}).map(([k, x]) => `<span class="td-part">${esc(scoreLabel(k))} <b>${esc(signed(x))}</b></span>`).join('');
-      const verdict = [o.id === rec ? UI.chipText(UI.t('chip.recommended'), 'accent') : '', o.id === chosen ? UI.chipText(UI.t('chip.chosen'), 'success') : '',
-        o.feasible === false ? UI.chipText(UI.t('chip.excluded'), 'danger') + (o.violations && o.violations[0] ? ` <span class="muted">${esc(UI.ruleText(o.violations[0]))}</span>` : '') : ''].join(' ');
-      return `<tr${o.id === rec ? ' data-pick' : ''}><td>${o.feasible === false ? '–' : esc(o.rank ?? '–')}</td><td>${esc(optionName(o))}${window.hydWords?.maintenanceHtml(o) || ''}</td><td>${esc(num(o.score))}</td><td>${parts || '<span class="muted">–</span>'}</td><td>${verdict}</td></tr>`;
-    }));
-  }
-  function decisionHtml(d) {
-    if (!d) return T.decErr ? `<p class="muted" data-tone="danger">${esc(UI.t('td.decFail'))}: ${esc(T.decErr)}</p>` : '';
-    const rr = d.rankRule || {};
-    const scope = d.origin?.cause_route === 'purchase-part' ? `<p><b>구매 대상 부품</b> ${esc(d.origin.part?.name || '부품 이름 기록 없음')}${d.origin.part?.partNo ? ` · ${esc(d.origin.part.partNo)}` : ''}</p>` : '';
-    return `${scope}${cardsTable(d.options || [], { rec: d.recommended, chosen: d.chosen })}${rr.annotation || rr.rule ? `<p class="muted">${esc(UI.t('td.rankRule'))}: ${esc(UI.ruleText(rr))}</p>` : ''}
-      ${rr.rankingPolicy && rr.rankingPolicy.components ? UI.fold(esc(UI.t('td.formula')), Object.entries(rr.rankingPolicy.components).map(([k, expr]) => `<div>${esc(scoreLabel(k))}: <code>${esc(expr)}</code></div>`).join('')) : ''}${rawFold(d,'raw:bound-decision')}`;
-  }
-  const lastOf = (evs, pred) => { for (let i = evs.length - 1; i >= 0; i--) if (pred(evs[i])) return evs[i]; return null; };
-  const isNote = e => e.event_type === 'task_working' && (e.data || {}).type === 'text';
-  const isEvidence = e => e.event_type === 'task_working' && (e.data || {}).type === 'evidence';
-  function noteHtml(text, k) {
-    const s = String(text || '');
-    return `<blockquote class="td-note">${esc(UI.idText(s.slice(0, NOTE_SHOW)))}${s.length > NOTE_SHOW ? '…' : ''}</blockquote>${s.length > NOTE_SHOW ? `<details class="fold" data-k="${esc(k)}"><summary>${esc(UI.t('td.noteMore'))}</summary><pre class="td-prose">${esc(s)}</pre></details>` : ''}`;
-  }
-
-  /* ---------- ① 받은 입력 ---------- */
-  function originText(src, v) {
-    if (!src) return UI.t('inst.source.none');
-    if (src.kind === 'input') return UI.t('inst.source.input');
-    if (src.kind === 'runtime') return UI.t('inst.source.runtime');
-    if (src.kind === 'workitem') { const p = v.workitems.find(w => w.id === src.id); const name = UI.flowName((p && p.activity_name) || src.activity || ''); return `${name}${src.generation ? ` (${src.generation + 1}${UI.t('inst.gen')})` : ''} ${UI.t('td.from')}`; }
-    return UI.t('inst.source.none');
-  }
-  function inputsHtml(w, item, v) {
-    const act = activityOf(v, w.activity_id) || {};
-    const keys = act.inputData || [];
-    if (!keys.length) return `<p class="muted">${esc(UI.t('td.noInputs'))}</p>`;
-    const current = vars(v.instance);
-    const values = item ? item.inputs || {} : current;
-    const sources = v.instance.variable_sources || {};   // 입력은 늘 지금 처리 건 값 — 출처는 처리 건 view 의 variable_sources(입력 출처 묶기는 서버에서 지웠다)
-    const rows = keys.map(k => UI.readonly(varName(k, v), valueHtml(k, values[k], v), originText(sources[k], v))).join('');
-    // A161-U1 (A160 결함 16): an earlier round of a step that ran again shows the case's current values — say so plainly
-    const newer = v.workitems.some(x => x.activity_id === w.activity_id && (x.generation || 0) > (w.generation || 0));
-    const hint = newer ? `<p class="muted">${UI.chipText(UI.t('td.otherRound'), 'warning')} ${esc(UI.t('td.otherRoundSub'))}</p>`
-      : `<p class="muted">${esc(UI.t('td.current'))}</p>`;
-    if (newer) return `<p class="muted" data-tone="danger">이 회차가 받은 값은 저장되어 있지 않습니다.</p>${UI.fold('처리 건의 현재 값 (이 회차 입력 아님)', `${hint}<div class="td-rows">${rows}</div>`)}`;
-    return `${hint}<div class="td-rows">${rows}</div>`;
-  }
-
-  /* ---------- ② 처리 과정 타임라인 ---------- */
-  // A161-U1: 처리 건 상세의 실시간 처리 과정(trace.js)과 같은 행 — 도구 한 줄(소요 시간, 누르면 요청 · 응답), 에이전트 말, 사람 질문 상자.
-  // 판단 근거(evidence)는 이 패널만의 표(원인 점수 · 카드 점수 구성)를 그대로 쓴다. 이벤트 → 행 변환은 trace.js(hydTrace) 하나다.
-  function timelineHtml(w, evs, v, live) {
-    {
-      const m = hydTrace.build({ view: { ...v, workitems: [w], events: evs }, onlyWorkitem: w.id });
-      const s = m.steps[0] || { rows: [], live: false };
-      const rows = s.rows.slice();
-      const human = kindOf(w) === 'human';
-      if (!evs.some(e => e.event_type === 'task_started') && w.start_date) rows.unshift({ key: 'assigned', kind: 'start', status: 'ok', t0: w.start_date, title: human ? UI.t('td.assigned') : UI.t('td.start'), text: UI.who(w.user_id) });
-      if (!evs.some(e => ['task_completed', 'task_cancelled'].includes(e.event_type)) && w.end_date) rows.push({ key: 'end', kind: w.status === 'CANCELLED' ? 'stop' : 'done', status: w.status === 'CANCELLED' ? 'fail' : 'ok', t0: w.end_date, title: UI.status(w.status), text: '' });
-      const byId = Object.fromEntries(evs.map(e => [e.id, e]));
-      const html = rows.map(r => {
-        const ev = r.key.startsWith('ev:') ? byId[r.key.slice(3)] : null;
-        if (ev) return `<div class="tr-row tr-k-note ok">${r.t0 ? `<time title="${esc(UI.dateTime(r.t0))}">${esc(hydTrace.hhmmss(r.t0))}</time>` : '<time></time>'}<span class="tr-mark">${hydTrace.icon('note', 'k-note')}</span><div class="tr-main"><div class="tr-line"><b>${esc(r.title)}</b></div>${evidenceHtml(ev.data || {})}</div></div>`;
-        return hydTrace.rowHtml(r, live);
-      }).join('') + (live && s.waitText ? hydTrace.waitRowHtml(s) : '');
-      if (!html) return `<p class="muted">${esc(UI.t('td.noTrace'))}</p>`;
-      return `<div class="tr td-trace" data-td-timeline><div class="tr-rows">${html}</div></div>`;
+  const plain = (k, x) => x === null || x === '' ? '–' : UI.terms['val.' + x] || UI.valueText(k, x);
+  // 값 한 칸(글). d = 이 처리 건의 판단 기록, v = 이 처리 건(고르는 칸의 말을 그 흐름의 양식에서 읽는다)
+  function brief(key, value, d, v = null) {
+    if (value === undefined || value === null || value === '') return '';
+    const chosen = choiceText(key, value, v); if (chosen) return chosen;
+    if (typeof value === 'object' && SUMMARY[key]) { const t = SUMMARY[key](value, d); if (t) return t; }
+    if (key === 'chosen_skill_kind') return window.hydApprove.kindText({ kind: value }) || String(value);
+    if (key === 'approved_role' || key === 'approved_by') return W().who(value);
+    if (key === 'pattern') return W().pattern(value);
+    if (Array.isArray(value)) return !value.length ? '없음' : value.every(x => x === null || typeof x !== 'object') ? value.slice(0, 6).map(x => plain(key, x)).join(' · ') + (value.length > 6 ? ` 외 ${value.length - 6}개` : '') : `${value.length}건`;
+    if (typeof value === 'object') {
+      const xs = Object.entries(value).filter(([, x]) => x !== null && x !== '' && typeof x !== 'object');
+      return xs.length ? xs.slice(0, 3).map(([k, x]) => `${W().fieldName(k)} ${plain(k, x)}`).join(' · ') + (Object.keys(value).length > 3 ? ` 외 ${Object.keys(value).length - Math.min(3, xs.length)}가지` : '') : `${Object.keys(value).length}가지 값`;
     }
+    const t = plain(key, value); return typeof t === 'string' && t.length > 160 ? t.slice(0, 160) + '…' : String(t);
+  }
+  const ioTable = (head, rows) => `<div class="table-container"><table class="table cr-table io-table"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${i === 0 ? ' class="io-name"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const section = (title, body) => `<section class="cr-sec"><h4 class="cr-h">${esc(title)}</h4><div class="cr-sec-body">${body}</div></section>`;
+
+  /* 옆 판의 「받은 값 · 넘긴 값」 보기. 주고받는 값이 없는 단계면 빈 글(보기 자체를 두지 않는다).
+     받은 값은 처리 건의 지금 값이다 — 그 값을 만든 단계가 이 단계보다 늦게 끝났으면(다시 수행 등) 이 단계가 받은 뒤 바뀐 값이므로 그 줄에 그렇게 적는다 */
+  function ioHtml(v, w, d) {
+    const act = activityOf(v, w.activity_id) || {}, ins = act.inputData || [], out = w.output && Object.keys(w.output).length ? w.output : w.draft && typeof w.draft === 'object' && !w.draft._human_request && !w.draft._deferral ? w.draft : {};
+    const outs = [...new Set([...(act.outputData || []), ...Object.keys(out)])].filter(k => !HIDDEN.has(k)); if (!ins.length && !outs.length) return '';
+    const now = UI.valuesOf(v.instance), src = v.instance.variable_sources || {}, stepOf = s => s && s.kind === 'workitem' ? v.workitems.find(x => x.id === s.id) || null : null, nameOf = s => UI.flowName(stepOf(s)?.activity_name || s.activity || '');
+    const from = (s, has) => !s ? muted(has ? '기록 없음' : '–') : s.kind === 'input' ? UI.givenFrom(v.instance) : s.kind === 'runtime' ? '흐름 엔진' : esc(nameOf(s));
+    const later = s => { const p = stepOf(s); return !!(p && w.end_date && p.id !== w.id && p.end_date && p.end_date > w.end_date); };
+    const got = ins.map(k => { const t = brief(k, now[k], d, v); return [esc(varName(k, v)), `${t ? esc(t) : muted('값 없음')}${later(src[k]) ? `<br>${muted('이 단계가 끝난 뒤 바뀐 값입니다')}` : ''}`, from(src[k], !!t)]; });
+    const takers = k => ((v.definition || {}).activities || []).filter(a => a.id !== w.activity_id && (a.inputData || []).includes(k) && v.workitems.some(x => x.activity_id === a.id && !UI.neverReached(x) && x.status !== 'TODO')).map(a => UI.flowName(a.name));
+    const gave = outs.map(k => { const own = src[k]?.kind === 'workitem' && src[k].id === w.id, val = out[k] !== undefined ? out[k] : own ? now[k] : undefined, t = brief(k, val, d, v), to = takers(k);
+      return [esc(varName(k, v)), t ? esc(t) : muted(w.status === 'DONE' ? '내지 않음' : '아직 없음'), to.length ? esc([...new Set(to)].join(', ')) : muted('–')]; });
+    const raw = UI.raw({ 받은_값: Object.fromEntries(ins.map(k => [k, now[k] ?? null])), 넘긴_값: out }, { title: '주고받은 값 원문', attrs: `data-k="io:${esc(w.id)}"` });
+    return `${got.length ? section('받은 값', ioTable(['이름', '값', '준 단계'], got)) : ''}${gave.length ? section('넘긴 값', ioTable(['이름', '값', '읽은 단계'], gave)) : ''}${raw}`;
   }
 
-  /* ---------- ③ 판단 · 출력 ---------- */
-  function waitRow(w) {
-    if (!w.start_date) return '';
-    const end = w.end_date ? new Date(w.end_date) : new Date();
-    const spent = fmtMs(Math.max(0, end - new Date(w.start_date)));
-    const due = w.due_date && !w.end_date ? new Date(w.due_date) - new Date() : null;
-    const dueText = due == null ? '' : due >= 0 ? ` · ${UI.t('td.dueLeft')} ${fmtMs(due)}` : ` · ${UI.t('td.overdue')}`;
-    return UI.readonly(UI.t('td.wait'), `${esc(UI.t('td.waitFor'))} <b>${esc(spent)}</b>${esc(dueText)}`, w.due_date ? `${UI.t('inst.due')} ${UI.dateTime(w.due_date)}` : '');
-  }
-  function selectHtml(w, item, v) {
-    const current = vars(v.instance);
-    const approval = (v.approvals || []).find(a => a.todo_id === w.id);
-    const d = T.dec && T.dec.id === current.decision_id ? T.dec : null;
-    const decision = d || (item && item.inputs && item.inputs.decision) || current.decision || {};
-    const opts = decision.options || [];
-    const chosenId = (w.output || {}).chosen_skill || (d && d.chosen) || (w.status === 'DONE' ? current.chosen_skill : null);
-    const chosen = opts.find(o => o.id === chosenId) || (w.status === 'DONE' ? current.chosen_option : null) || (chosenId ? { id: chosenId } : null);
-    const recId = decision.recommended;
-    const rec = opts.find(o => o.id === recId) || (recId ? { id: recId } : null);
-    const p = (approval && approval.payload) || {};
-    const cards = d ? decisionHtml(d) : opts.length ? cardsTable(opts, { rec: recId, chosen: chosenId }) : (T.decErr ? `<p class="muted" data-tone="danger">${esc(UI.t('td.decFail'))}: ${esc(T.decErr)}</p>` : `<span class="muted">${esc(UI.t('empty.noData'))}</span>`);
-    const timeout = w.status === 'CANCELLED' && /select-timeout/.test(w.log || '');
-    const kindChip = k => k ? ' ' + UI.chipText(k === 'control' ? UI.t('chip.control') : UI.t('chip.workOrder')) : '';
-    const rows = [
-      UI.readonly(UI.t('td.recommended'), rec ? `<b>${esc(optionName(rec))}</b>` : `<span class="muted">${esc(UI.t('inst.noValue'))}</span>`),
-      UI.readonly(UI.t('td.chosen'), chosen ? `<b>${esc(optionName(chosen))}</b>${kindChip((w.output || {}).chosen_skill_kind || (w.status === 'DONE' ? current.chosen_skill_kind : ''))}${recId && chosen.id !== recId ? ' ' + UI.chipText(UI.t('td.differs'), 'warning') : ''}` : timeout ? `<span class="muted" data-tone="danger">${esc(UI.t('td.timeout'))}</span>` : `<span class="muted">${esc(UI.t('inst.noValue'))}</span>`),
-      UI.readonly(UI.t('td.reason'), esc(p.reason || (d && d.reason) || (w.status === 'DONE' ? current.note : '') || '') || `<span class="muted">${esc(UI.t('inst.noValue'))}</span>`),
-      UI.readonly(UI.t('td.approver'), esc(UI.who(p.by || (d && d.approvedBy) || (w.status === 'DONE' ? current.approved_by : '') || '–')) + ((p.role || (d && d.approvedRole)) ? ` (${esc(UI.who(p.role || d.approvedRole))})` : '')),
-      waitRow(w),
-      d ? UI.readonly(UI.t('td.decState'), UI.chip(d.state)) : '',
-      approval ? UI.readonly(UI.t('td.delivery'), `${UI.deliveryChip(approval.status)} <span class="muted">· ${esc(approval.attempts)}회 시도</span>${approval.error ? `<p class="muted" data-tone="danger">${esc(approval.error)}</p>` : ''}`) : '',
-    ];
-    return `<div class="td-rows">${rows.join('')}</div><p class="td-h"><b>${esc(UI.t('td.cards'))}</b></p>${cards}${rawFold(w.output, 'raw:output')}`;
-  }
-  // 캡스톤 G1 · G7 사람 승인(안 고르기): 받은 제안 카드(추천 1 + 지는 안) · 결정 · 고른 안 · 사유 · 승인자. 승인자 · 고른 안은 이 단계의 접수 기록에서 읽는다
-  function approveHtml(w, item, v, evs) {
-    const act = activityOf(v, w.activity_id) || {};
-    const got = [...evs].reverse().find(x => x.job_id === 'APPROVAL_ACCEPTED' || x.job_id === 'APPROVAL_REJECTED');
-    const d = (got && got.data) || {}, out = w.output || {};
-    const m = window.hydApprove.proposal((item && item.inputs) || {}, act.approval);
-    const chosen = d.option ? d.option[m.key] : null;
-    const none = `<span class="muted">${esc(UI.t('inst.noValue'))}</span>`;
-    const rows = [
-      UI.readonly('결정', out.approval ? UI.chipText(out.approval, out.approval === '승인' ? 'success' : 'danger') : none),
-      UI.readonly(UI.t('td.chosen'), chosen != null ? `<b>${esc(chosen)}</b>${m.rec && String(m.rec[m.key]) !== String(chosen) ? ' ' + UI.chipText(UI.t('td.differs'), 'warning') : ''}` : none),
-      UI.readonly(UI.t('td.reason'), out.approval_reason ? esc(out.approval_reason) : none),
-      UI.readonly(UI.t('td.approver'), d.by ? `${esc(UI.who(d.by))}${d.role ? ` (${esc(UI.roleName(d.role, v.definition))})` : ''}` : none),
-      waitRow(w),
-    ];
-    return `<div class="td-rows">${rows.join('')}</div><p class="td-h"><b>받은 제안</b></p>${window.hydApprove.proposalHtml(m, chosen, { pending: false })}${rawFold(w.output, 'raw:output')}`;
-  }
-  function incidentHtml(w, v) {
-    const current = vars(v.instance);
-    if (!current.incident) return '';
-    if (T.incErr && T.incId === current.incident) return `<p class="muted" data-tone="danger">${esc(UI.t('td.incFail'))}: ${esc(T.incErr)}</p>`;
-    const inc = T.inc && T.inc.id === current.incident ? T.inc : null;
-    if (!inc) return `<p class="muted">${esc(UI.t('loading'))}</p>`;
-    const tool = w.tool || ((activityOf(v, w.activity_id) || {}).tool) || '';
-    const rows = [];
-    if (tool === 'incident:command') {
-      rows.push(UI.readonly(UI.t('td.sent'), SPECIAL.commands(current.commands) || SPECIAL.commands(inc.actions) || `<span class="muted">${esc(UI.t('inst.noValue'))}</span>`, inc.approvedBy ? `${UI.t('td.approver')} ${UI.who(inc.approvedBy)}` : ''));
-      if (inc.cmdId) rows.push(UI.readonly(UI.t('td.cmdId'), `<span class="mono">${esc(inc.cmdId)}</span>`));
-      const ack = inc.ack;
-      rows.push(UI.readonly(UI.t('td.response'), ack ? `${ack.result === 'DONE' ? UI.chipText(UI.t('td.ackDone'), 'success') : UI.chipText(UI.t('td.ackRejected'), 'danger')}${ack.reason ? ` <span class="muted">${esc(UI.logText(ack.reason))}</span>` : ''}${ack.interlock ? ` · ${esc(UI.t('td.interlock'))} ${esc(UI.status(ack.interlock))}` : ''}`
-        : inc.state === 'AWAITING_ACK' ? `<span class="muted">${esc(UI.t('td.ackWait'))}</span>` : esc(UI.status(inc.state)), ack && ack.t ? UI.dateTime(ack.t) : ''));
-    }
-    if (tool === 'incident:reobserve') rows.push(...reobserveRows(inc, w));
-    return rows.length ? `<div class="td-rows">${rows.join('')}</div>` : '';
-  }
-  // 판정까지 남은 시간: 효과 확인 단계 행이 저장한 마감(due_date — 서버 service_parts._reobserve, 연장하면 늘어남)과
-  // 사건 이력 RE_OBSERVING 칸의 설비 시간 창(sim_s)
-  function reobsWindow(inc, w) {
-    const h = (inc.history || []).filter(x => x.state === 'RE_OBSERVING').pop();
-    if (!h || !h.reobservation || !w || !w.due_date) return null;
-    return { at: new Date(h.t), sim: h.reobservation.sim_s, due: new Date(w.due_date) };
-  }
-  function reobserveRows(inc, w) {
-    const rows = [];
-    const crit = (inc.recoveryPolicy || {}).criterion;
-    if (Array.isArray(crit)) rows.push(UI.readonly(UI.t('td.criterion'), `<b>${esc(hydWords.criterion(crit))}</b> + ${esc(UI.t('td.cleared'))}`));
-    const win = reobsWindow(inc, w);
-    if (win) {
-      const left = win.due - new Date();
-      const scaleText = UI.t('td.scaleNote').replace('{sim}', fmtMs(win.sim * 1000));
-      const value = inc.state === 'RE_OBSERVING' ? (left > 0 ? `${esc(UI.t('td.remeasureIn'))} <b class="td-count">${esc(fmtMs(left))}</b>` : esc(UI.t('td.remeasureDue'))) : `${esc(UI.dateTime(win.due.toISOString()))}`;
-      rows.push(UI.readonly(UI.t('td.remeasure'), value + (inc.reobsExtensions ? ` · ${esc(UI.t('td.extensions'))} ${esc(inc.reobsExtensions)}회` : ''), scaleText));
-    }
-    rows.push(UI.readonly(UI.t('td.cleared'), esc(inc.cleared ? UI.t('yes') : UI.t('no'))));
-    const verdict = (inc.history || []).filter(x => ['RESOLVED', 'ESCALATED'].includes(x.state)).pop();
-    if (verdict) {
-      const r = verdict.reobservation;            // 서버가 남긴 판정 칸(machine._go) — 없으면 그 줄의 글을 보인다
-      const text = r && r.tag ? `${hydWords.fieldName(String(r.tag).toLowerCase())} ${r.value == null ? '값 없음' : num(r.value)} ${hydWords.sym(r.op)} ${num(r.limit)}${r.cleared === false ? ' · 경보 해제 안 됨' : ''}` : UI.logText(verdict.note || inc.reason || '');
-      rows.push(UI.readonly(UI.t('td.recoveryBasis'), `${UI.chip(verdict.state)} ${esc(text)}`, UI.dateTime(verdict.t)));
-    }
-    return rows;
-  }
-  function basisHtml(w, evs) {
-    if (window.hydTrace) evs=hydTrace.publicNotes(evs);
-    const ev = lastOf(evs, isEvidence), note = lastOf(evs, isNote);
-    const parts = [];
-    if (ev && evidenceHtml(ev.data)) parts.push(evidenceHtml(ev.data));
-    if (note?.data?.content?.trim()) parts.push(noteHtml(note.data.content, 'basis-note'));
-    return parts.length ? `<div class="td-basis"><p class="td-basis-title">${esc(UI.t('td.basis'))}</p>${parts.join('')}</div>` : '';
-  }
-  function outputHtml(w, item, v, evs) {
-    const k = kindOf(w), tool = (item && item.tool) || w.tool || ((activityOf(v, w.activity_id) || {}).tool) || '';
-    if (tool === 'formHandler:select_card') return selectHtml(w, item, v);
-    if (tool === 'formHandler:approve') return approveHtml(w, item, v, evs);
-    if (k === 'system') {
-      const rows = [];
-      Object.entries(w.output || {}).filter(([key]) => !HIDDEN_OUTPUT.has(key)).forEach(([key, val]) => rows.push(UI.readonly(varName(key, v), valueHtml(key, val, v))));
-      if (!rows.length && w.log) rows.push(UI.readonly(UI.t('td.result'), esc(UI.logText(w.log))));
-      const inc = tool.startsWith('incident:') ? incidentHtml(w, v) : '';
-      return inc || rows.length ? `${inc}${rows.length ? `<div class="td-rows">${rows.join('')}</div>` : ''}${rawFold(w.output, 'raw:output')}` : `<p class="muted">${esc(UI.t('td.noOutput'))}</p>`;
-    }
-    const basis = k === 'agent' ? basisHtml(w, evs) : '';
-    const cards = k === 'agent' && (boundDecision(v) || (T.decErr && T.decId===recordedDecisionId(v,w,item))) ? `<p><b>${esc(UI.t('td.parts'))}</b></p>${decisionHtml(boundDecision(v))}` : '';
-    const wait = k === 'human' ? `<div class="td-rows">${waitRow(w)}</div>` : '';
-    const out = w.output && Object.keys(w.output).length ? w.output : (w.draft && typeof w.draft === 'object' && !w.draft._human_request ? w.draft : null);
-    if (!out) return `${basis}${cards}${wait}<p class="muted">${esc(UI.t('td.noOutput'))}</p>`;
-    const fields = Object.fromEntries((((item && item.form) || {}).fields_json || []).map(f => [f.key, f.text]));
-    const keys = Object.keys(out).filter(key => !HIDDEN_OUTPUT.has(key));
-    const rows = keys.map(key => UI.readonly(UI.terms['var.' + key] || fields[key] || varName(key, v), valueHtml(key, out[key], v))).join('');
-    const prose = !keys.length && typeof out.text === 'string' ? UI.readonly(UI.t('td.prose'), `<pre class="td-prose">${esc(out.text.slice(0, 4000))}</pre>`) : '';
-    return `${basis}${wait}${w.draft && !w.output ? `<p class="muted">${esc(UI.status('FB_REQUESTED'))} · ${esc(UI.t('inst.structured'))}</p>` : ''}<div class="td-rows">${rows}${prose}</div>${cards}${rawFold(out, 'raw:output')}`;
-  }
-
-  /* ---------- ④ 다음 단계로 넘긴 값 ---------- */
-  function nextHtml(w, v) {
-    const act = activityOf(v, w.activity_id) || {};
-    const keys = act.outputData || [];
-    if (!keys.length) return `<p class="muted">${esc(UI.t('td.noNext'))}</p>`;
-    const current = vars(v.instance), sources = v.instance.variable_sources || {};
-    const acts = (v.definition || {}).activities || [];
-    return `<div class="td-rows">${keys.map(key => {
-      const src = sources[key];
-      const mine = src && src.kind === 'workitem' && src.id === w.id;
-      const value = (w.output || {})[key] !== undefined ? w.output[key] : (mine ? current[key] : undefined);
-      const state = mine ? UI.chipText(UI.t('td.delivered'), 'success') : src && src.kind === 'workitem' ? UI.chipText(UI.t('td.superseded'), 'warning') : UI.chipText(UI.t('td.notYet'));
-      // A161-U1 (A160 결함 7): only steps that really took the value — a branch the engine cancelled is not "받는 단계"
-      const consumers = acts.filter(a => a.id !== w.activity_id && (a.inputData || []).includes(key))
-        .map(a => ({ a, c: latestFor(v, a.id) })).filter(x => !x.c || x.c.status !== 'CANCELLED')
-        .map(({ a, c }) => `${UI.flowName(a.name)}${c ? ` (${UI.status(c.status)})` : ` (${UI.status('TODO')})`}`);
-      const shown = value === undefined ? `<span class="muted">${esc(UI.t('inst.noValue'))}</span>`
-        : value !== null && typeof value === 'object' && (w.output || {})[key] !== undefined ? `<span class="muted">${esc(UI.t('td.seeOutput'))}</span>` : valueHtml(key, value, v);
-      return UI.readonly(varName(key, v), `${state} ${shown}`, consumers.length ? `${UI.t('td.consumers')}: ${consumers.join(', ')}` : '');
-    }).join('')}</div>`;
-  }
-
-  /* ---------- 아직 시작하지 않은 단계 (정의만) ---------- */
-  // 돌려주는 값: { title, sub, html } — 옆 판의 머리(이름 · 보조 줄)와 몸. 정의에 그 단계가 없으면 null
+  /* 아직 시작하지 않은 단계(흐름 정의에 적힌 것만) → 옆 판의 { title, sub, html }. 정의에 그 단계가 없으면 null */
   function planned(v, actId) {
     const act = activityOf(v, actId); if (!act) return null;
-    const roleEp = ((v.definition || {}).roles || []).find(r => r.name === act.role);
-    const badges = keys => (keys || []).map(k => `<span class="badge" data-variant="secondary">${esc(varName(k, v))}</span>`).join(' ') || esc(UI.t('empty.noData'));
-    return { title: UI.flowName(act.name), sub: `${UI.t('td.planned')} · ${UI.t('td.plannedSub')}`,
-      html: `<div class="task-detail" data-task-detail><div class="td-rows">${UI.readonly(UI.t('td.who'), esc(UI.who(act.agent || (roleEp && roleEp.endpoint) || act.role || '')))}${UI.readonly(UI.t('td.expects'), badges(act.inputData))}${UI.readonly(UI.t('td.produces'), badges(act.outputData))}</div>${act.description ? `<p>${esc(act.description)}</p>` : ''}</div>` };
+    const role = ((v.definition || {}).roles || []).find(r => r.name === act.role), names = keys => (keys || []).filter(k => !HIDDEN.has(k)).map(k => varName(k, v)).join(' · ') || '없음';
+    const rows = [['담당', UI.who(act.agent || (role && role.endpoint) || act.role || '')], act.description && act.description !== act.name ? ['하는 일', act.description] : null, ['읽을 값', names(act.inputData)], ['낼 값', names(act.outputData)]].filter(Boolean);
+    return { title: UI.flowName(act.name), sub: '아직 시작하지 않은 단계입니다', html: section('흐름에 적힌 내용', `<dl class="kv">${rows.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join('')}</dl>`) };
   }
 
-  /* ---------- render ---------- */
-  const section = (k, title, body, count, open) => `<details class="fold td-section" data-k="${k}" ${open ? 'open' : ''}><summary>${esc(title)}${count != null ? ` <span class="badge" data-variant="secondary">${esc(count)}</span>` : ''}</summary><div class="fold-body">${body}</div></details>`;
-  function eventsOf(w, v, item) {
-    const seen = new Set();
-    return [...v.events.filter(e => e.todo_id === w.id), ...((item && item.events) || [])].filter(e => e && e.id && !seen.has(e.id) && seen.add(e.id)).sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')));
+  /* 사람이 입력 · 검토하기 전에 읽을 것. 앞 단계가 낸 글을 먼저(문단 → 항목별 확인), 처리 건이 열릴 때 받은 값은 그다음, 조회 근거는 접어 둔다.
+     항목별 확인(finding · next_action 이 든 목록)과 조회 근거(tool · result 가 든 목록)는 그 모양으로 알아본다 — 어느 흐름의 양식인지 묻지 않는다 */
+  const AREA = { equipment: '설비 상태', work_orders: '정비 요청', parts: '부품 · 재고', work_notes: '작업 메모' }, STATE = { observed: ['확인함', 'success'], needs_check: ['확인 필요', 'warning'], conflict: ['기록이 서로 다름', 'warning'] };
+  const said = t => UI.saidText(UI.timeText(String(t ?? '')));
+  function listHtml(k, xs) {
+    if (xs.every(x => x && (x.finding || x.next_action))) return `<ol class="rd-checks">${xs.map(x => `<li><h5>${esc(AREA[x.area] || x.area || varNameless(k))} ${x.state ? UI.chipText(...(STATE[x.state] || [String(x.state), 'neutral'])) : ''}</h5><p>${esc(said(x.finding))}</p>${x.next_action ? `<p><b>확인할 일</b> ${esc(said(x.next_action))}</p>` : ''}</li>`).join('')}</ol>`;
+    return `<ol class="cr-list">${xs.map(x => `<li>${esc(brief(k, x, null))}</li>`).join('')}</ol>`;
   }
-  function render() {
-    const host = T.host; if (!host) return;
-    const v = view();
-    if (!v || !T.wid) { host.innerHTML = ''; return; }
-    const w = workitemOf(T.wid);
-    if (!w) { host.innerHTML = ''; return; }
-    const item = T.item && T.item.id === w.id ? T.item : null;
-    const first = T.rendered !== w.id;
-    const wasOpen = new Set([...host.querySelectorAll('details[data-k][open]')].map(d => d.dataset.k));
-    const evs = eventsOf(w, v, item);
-    const live = UI.taskExecution(w, evs, v.instance).live;
-    const k = kindOf(w);
-    const span = w.start_date && w.end_date ? new Date(w.end_date) - new Date(w.start_date) : NaN;
-    const dur = span >= 0 ? fmtMs(span) : '';
-    const act = activityOf(v, w.activity_id) || {};
-    const inputCount = (act.inputData || []).length, outCount = (act.outputData || []).length;
-    const toolCount = evs.filter(e => e.event_type === 'tool_usage_started').length;
-    host.innerHTML = `<div class="task-detail" data-task-detail data-doer="${esc(k)}"${live ? ' data-live' : ''}>
-      <p class="td-meta">${UI.chip(w.status)}${w.draft_status && w.status !== 'DONE' ? UI.chip(w.draft_status) : ''}${w.generation ? `<span class="muted">${esc(w.generation + 1)}${esc(UI.t('inst.gen'))}</span>` : ''}${w.due_date && !w.end_date ? `<span class="muted">${esc(UI.t('inst.due'))} ${esc(UI.dateTime(w.due_date))}</span>` : ''}</p>
-      ${T.error ? `<p class="muted" data-tone="danger">${esc(UI.t('td.loadFail'))}: ${esc(T.error)}</p>` : ''}
-      <div class="td-sections">
-        ${section('inputs', UI.t('td.inputs'), inputsHtml(w, item, v), inputCount, first ? inputCount > 0 : wasOpen.has('inputs'))}
-        ${section('trace', UI.t('td.trace'), timelineHtml(w, evs, v, live), toolCount || null, first ? true : wasOpen.has('trace'))}
-        ${section('output', UI.t('td.output'), outputHtml(w, item, v, evs), null, first ? true : wasOpen.has('output'))}
-        ${section('next', UI.t('td.next'), nextHtml(w, v), outCount, first ? outCount > 0 : wasOpen.has('next'))}
-      </div></div>`;
-    if (!first) host.querySelectorAll('details[data-k]:not(.td-section)').forEach(d => { if (wasOpen.has(d.dataset.k)) d.open = true; });
-    T.rendered = w.id;
-    const tl = host.querySelector('[data-td-timeline]'); if (tl && live) tl.scrollTop = tl.scrollHeight;
-  }
-  /* ---------- state ---------- */
-  function recordedDecisionId(v, w, item) {
-    if (!v || !w) return null;
-    for (const record of [w.output,w.draft]) {
-      if (record?.decision_id) return record.decision_id;
-      if (record?.decision?.id) return record.decision.id;
+  const varNameless = k => W().fieldName(k);
+  /* 받는 사람이 판단하려면 봐야 하는 경보의 속: 무엇이 얼마였고 어떤 조건에 걸렸나. 카드에 「…경보」라는 이름만 두 번 있고 값은 아래 진행 상황에만 있었다.
+     사람이 넣은 경보는 측정값을 기준과 견준 적이 없으므로(human_alert.py) 넣은 사람이 고른 것이라고 말한다 */
+  function alertRows(a) {
+    const ev = (a && a.evidence) || {}, rows = [], put = (k, x) => { if (x !== undefined && x !== null && x !== '') rows.push([k, String(x)]); };
+    if (a.source === 'human_input') {
+      put('측정값', [ev.item_name || ev.item, ev.value == null ? '적지 않음' : typeof ev.value === 'number' ? `${W().num(ev.value)}${ev.unit ? ' ' + ev.unit : ''}` : ev.value].filter(Boolean).join(' '));
+      put('기준', typeof ev.criterion === 'string' ? ev.criterion : ev.criterion?.text);      // 경보가 기준을 싣고 왔을 때만(human_alert.py 항목의 criterion)
+      put('기준 이탈 여부', `${a.enteredBy?.name || '담당자'}${W().josa(a.enteredBy?.name || '담당자', '이/가')} 「${ev.out_of_spec ? '기준 이탈' : '기준 안'}」${ev.out_of_spec ? '로' : '으로'} 골랐습니다`);
+      put('메모', ev.memo);
+      return rows;
     }
-    const sources = v.instance.variable_sources || {};
-    if (['decision_id','decision'].some(k=>sources[k]?.kind==='workitem' && sources[k].id===w.id)) return vars(v.instance).decision_id || null;
-    // 2026-10-23 점검: 승인(카드 선택) 단계는 판단을 앞 에이전트 단계에서 받는다. 위 셋에 걸리지 않아 판단 기록을 불러오지 않았고,
-    // 승인 단계 상세가 「받은 추천안 없음」으로 추천 · 지는 대안 표를 보이지 않았다. 자기 승인 기록의 판단, 없으면 같은 세대에서
-    // 만든 지금 판단을 쓴다(에이전트 단계가 뒤 세대 판단을 끌어오지 않는 규칙은 그대로).
-    const tool = (item && item.tool) || w.tool || ((activityOf(v, w.activity_id) || {}).tool) || '';
-    if (tool === 'formHandler:select_card') {
-      const approval = (v.approvals || []).find(a => a.todo_id === w.id);
-      if (approval?.decision_id) return approval.decision_id;
-      const src = sources.decision_id;
-      if (src?.kind === 'workitem' && Number(src.generation || 0) === Number(w.generation || 0)) return vars(v.instance).decision_id || null;
-    }
-    return null;
+    const values = Object.entries(ev.values || {}).map(([k, x]) => [k.toLowerCase(), x]);
+    const biz = values.length ? [] : Object.entries(ev).filter(([k, x]) => W().known(k) && x != null && typeof x !== 'object' && typeof x !== 'boolean').slice(0, 6);
+    put('그때 값', values.concat(biz).map(([k, x]) => `${W().fieldName(k)} ${UI.valueText(k, x)}`).join(' · '));
+    put('경보 조건', W().rule(ev.definition?.rule || ev.definition?.condition || ''));
+    return rows;
   }
-  function boundDecision(v) {
-    const w = v?.workitems?.find(x=>x.id===T.wid);
-    const id = recordedDecisionId(v,w,T.item);
-    const recorded = w?.output?.decision || w?.draft?.decision;
-    return UI.recordedDecision(T.dec,recorded,id);
+  function reading(values, v) {
+    const src = v?.instance?.variable_sources || {}, xs = Object.entries(values || {}).filter(([, x]) => x !== null && x !== undefined && x !== '' && !(Array.isArray(x) && !x.length)), made = [], given = [], proof = [];
+    const told = values && values.alert && typeof values.alert === 'object';      // 경보를 풀어 보이면 같은 말인 경보 종류 · 안쪽 번호는 되풀이하지 않는다
+    xs.forEach(([k, x]) => {
+      if (told && ['pattern', 'alert_id', 'incident'].includes(k)) return;
+      const name = varName(k, v || {}), box = src[k]?.kind === 'input' ? given : made;
+      if (told && k === 'alert') { [['경보', W().pattern(x.pattern) || '이름 없는 경보'], ...alertRows(x)].forEach(([n, t]) => box.push(['row', n, esc(t)])); return; }
+      if (Array.isArray(x) && x.every(y => y && typeof y === 'object' && y.tool)) proof.push([`AI 에이전트가 조회한 기록 ${x.length}건`, `<ol class="cr-list">${x.map(y => `<li><b>${esc(UI.toolName(y.tool))}</b> ${esc(said(typeof y.result === 'string' ? y.result : ''))}</li>`).join('')}</ol>`]);
+      else if (Array.isArray(x) && x.some(y => y && typeof y === 'object')) box.push(['block', x.every(y => y && (y.finding || y.next_action)) ? '항목별 확인' : name, listHtml(k, x)]);
+      else if (typeof x === 'string' && x.length > 60) box.push(['block', name, `<p class="rd-text">${esc(said(x))}</p>`]);
+      else box.push(['row', name, esc(typeof x === 'string' ? said(brief(k, x, null, v)) : brief(k, x, null, v))]);
+    });
+    const put = box => { const rows = box.filter(b => b[0] === 'row'); return box.filter(b => b[0] === 'block').map(([, n, h]) => `<section class="rd-sec"><h4>${esc(n)}</h4>${h}</section>`).join('') + (rows.length ? `<dl class="kv">${rows.map(([, n, h]) => `<dt>${esc(n)}</dt><dd>${h}</dd>`).join('')}</dl>` : ''); };
+    return `${put(made)}${given.length ? `<section class="rd-sec"><h4>${UI.givenFrom(v?.instance)}</h4>${put(given)}</section>` : ''}${proof.map(([t, h]) => UI.fold(esc(t), h)).join('')}`;
   }
-  // 원인 진단 표를 그리지 못한 까닭 한 문장(guide_card). 전에는 까닭이 무엇이든 「이 단계는 판단을 등록하지 않아」라고 했다 — 판단을 등록했지만 결과에 적은
-  // 요약이 꼴이 달라 맞춰 보지 못한 단계(2026-12-10 5회차 촬영 건)와, 센서로 진단하지 않는 판단(정기 정비 · 구매)을 낸 단계에도 그 말이 나왔다
-  function noDiagnosis(v, d) {
-    if (d) {
-      const route = d.origin?.cause_route, W = window.hydWords;
-      if (route && route !== 'diagnosis' && W) { const what = W.causeWords(route).cause; return `이 판단은 센서 값으로 원인을 진단한 것이 아니라 ${what}${W.josa(what, '을/를')} 지식 지도에서 찾은 것이라, 원인 후보와 잰 값 표가 없습니다.`; }
-      return '이 판단 기록에는 판단 엔진이 등록할 때 다시 한 원인 진단이 남아 있지 않습니다.';
-    }
-    const w = v?.workitems?.find(x=>x.id===T.wid), id = recordedDecisionId(v,w,T.item);
-    if (!id) return '원인 후보와 잰 값은 판단 엔진이 판단을 등록할 때 다시 한 진단으로 보입니다 — 이 단계는 판단을 등록하지 않았습니다.';
-    if (T.decId !== id || (!T.dec && !T.decErr)) return '이 단계가 등록한 판단 기록을 읽는 중입니다.';
-    if (T.decErr) return `이 단계가 등록한 판단 기록을 읽지 못했습니다 — ${T.decErr}`;
-    return '이 단계가 결과에 적은 판단 요약(추천 · 후보 순위)이 이 단계가 등록한 판단 기록과 맞지 않아, 그 판단의 원인 진단을 이 단계의 것으로 보이지 않습니다.';
-  }
-  async function ensureDecision(v, w, tool) {
-    if (T.wid!==w.id) return;
-    const item = T.item?.id===w.id ? T.item : null;
-    const id = recordedDecisionId(v,w,item);
-    if (!id) { T.dec=null; T.decId=null; T.decErr=null; return; }
-    if (T.decId === id && T.dec && !LIVE.has(w.status)) return;
-    const wid = w.id, pid=v.instance.proc_inst_id;
-    try {
-      const d = await getJ(API.process + '/api/decisions/' + encodeURIComponent(id));
-      const current=view();
-      if (T.wid!==wid || current?.instance.proc_inst_id!==pid || recordedDecisionId(current,workitemOf(wid),T.item)!==id) return;
-      if (d?.id!==id) throw new Error('요청한 판단 기록과 응답 식별자가 다릅니다');
-      T.dec = d; T.decId = id; T.decErr = null;
-    }
-    catch (e) { if(T.wid===wid && view()?.instance.proc_inst_id===pid) {T.dec = null; T.decId = id; T.decErr = e.message;} }
-  }
-  async function ensureIncident(v, force) {
-    const id = vars(v.instance).incident;
-    const needs = v.workitems.some(w => /^incident:/.test((activityOf(v, w.activity_id) || {}).tool || '') && (LIVE.has(w.status) || (T.wid === w.id)));
-    if (!id || !needs || T.incLoading) return;
-    if (!force && T.incId === id && Date.now() - T.incAt < 3000) return;
-    T.incLoading = true;
-    try { T.inc = await getJ(API.process + '/api/incidents/' + encodeURIComponent(id)); T.incErr = null; }
-    catch (e) { T.inc = null; T.incErr = e.message; }
-    finally { T.incId = id; T.incAt = Date.now(); T.incLoading = false; }
-  }
-  async function refresh() {
-    if (!T.wid || T.loading) return; T.loading = true;
-    const wid = T.wid;
-    try {
-      const item = await getJ(API.process + '/api/todolist/' + encodeURIComponent(wid)); if (T.wid === wid) { T.item = item; T.error = null; }
-      if (T.wid!==wid) return;
-      const v = view(), w = workitemOf(wid);
-      if (v && w) { await ensureDecision(v, w, item.tool || ''); if (/^incident:/.test(item.tool || '')) await ensureIncident(v, true); }
-    }
-    catch (e) { if (T.wid === wid) T.error = e.message; }
-    finally { T.loading = false; }
-  }
-  /* 옆 판(caseRecord.js)이 「받은 값 · 넘긴 값」 보기를 열 때 부른다: host = 그 보기의 자리, wid = 그 단계의 작업 id. 판이 닫히거나 다른 보기로 가면 close */
-  async function mount(host, wid) {
-    T.host = host || null;
-    if (!host || !wid || !workitemOf(wid)) { T.wid = null; T.item = null; T.rendered = null; return; }
-    if (T.wid !== wid) { T.wid = wid; T.item = null; T.error = null; T.rendered = null; }
-    render();
-    await refresh();
-    if (T.host === host && T.wid === wid) render();
-  }
-  function close() { T.wid = null; T.item = null; T.rendered = null; T.host = null; }
-  // 다른 화면 · 줄에서 한 단계를 연다(「지금」 줄의 단계 이름, 실행 중인 AI 에이전트 목록): 처리 건 화면이 그 단계의 옆 판을 이 보기로 연다
-  function open(wid) { const I = window.hydInstances && window.hydInstances.I; if (wid && I && I.record) I.record.openSheet(wid, 'io'); }
-  // ⑤ liveStream.js hands every pushed SSE event here; the open task takes its own events, the 지금 line takes every task's latest
-  function onEvent(e) {
-    if (!e || !e.todo_id) return;
-    if (e.todo_id !== T.wid) return;
-    if (T.item && !T.item.events.some(x => x.id === e.id)) T.item.events.push(e);
-    render();
-    if (REFRESH_ON.has(e.event_type)) refresh().then(render);
-  }
-  function isLive() { const w = T.wid && workitemOf(T.wid); const v = view(); return !!(w && v && UI.taskExecution(w, eventsOf(w,v,T.item), v.instance).live); }
-  const onInstances = () => typeof state !== 'undefined' && state.tab === 'instances';
-  if (typeof document !== 'undefined' && document.addEventListener) {
-    setInterval(() => { if (T.wid && onInstances() && isLive()) refresh().then(render); }, 2500);
-    document.addEventListener('click', e => { const now = e.target.closest('[data-td-open]'); if (now) open(now.dataset.tdOpen); });
-  }
-
-  window.hydTaskDetail = { open, close, mount, planned, onEvent, render, valueHtml, refresh, T };
-  window.addEventListener('hyd-tool-payload',()=>{if(T.host?.isConnected)render();});
+  window.hydTaskDetail = { ioHtml, planned, reading, brief, varName };
 })();

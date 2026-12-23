@@ -60,27 +60,27 @@ class ReworkRuntime:
         try:
             request_id = str(uuid.UUID(request_id))
         except (ValueError, TypeError, AttributeError):
-            raise ValueError('재작업 요청 ID는 UUID여야 합니다')
+            raise ValueError('다시 수행 요청 번호가 올바르지 않습니다. 화면을 새로 고친 뒤 다시 하세요')
         if not all(isinstance(v, str) and v.strip() for v in (snapshot_token, by, role, reason)):
-            raise ValueError('관측 token, 요청자, 역할, 사유가 필요합니다')
+            raise ValueError('담당 역할과 다시 수행하는 까닭을 적으세요')
         request = dict(workitem_id=workitem_id, snapshot_token=snapshot_token, by=by, role=role, reason=reason)
         with self._transition(proc_inst_id):
             inst = self.repo.get_instance(proc_inst_id)
             defn = self.definition_for(inst)
             human_roles = {defn.role_endpoint(a.get('role')) for a in defn.activities.values() if engine.is_human(a)}
             if role not in human_roles:
-                raise PermissionError('고정 정의의 사람 업무 담당 역할로 요청하세요')
+                raise PermissionError('이 흐름의 사람 단계를 맡은 역할만 다시 수행을 요청할 수 있습니다')
             from . import inbox
             inbox.check_actor(self.repo, self.tenant_id, by, role)     # 등록된 사람 사용자이고 그 역할의 구성원(영수증의 「누가」)
             prior = self.repo.get_rework(self.tenant_id, proc_inst_id, request_id)
             if prior:
                 if prior['request'] != request:
-                    raise ValueError('같은 요청 ID에 다른 재작업 내용을 사용할 수 없습니다')
+                    raise ValueError('이미 보낸 다시 수행 요청과 내용이 다릅니다. 화면을 새로 고친 뒤 다시 요청하세요')
                 return deepcopy(prior['result'])
             work = self.repo.list_workitems(proc_inst_id=proc_inst_id, limit=None)
             proposal = self._rework_proposal(inst, workitem_id)
             if proposal['snapshot_token'] != snapshot_token:
-                raise ValueError('미리보기 이후 실행 상태가 바뀌었습니다. 영향 범위를 다시 확인하세요')
+                raise ValueError('미리 본 뒤 처리 건이 바뀌었습니다. [영향 보기]를 다시 누르세요')
             if not proposal['execution_available']:
                 raise ValueError(rework.blocked_message(proposal['blockers']))
             for wid in proposal.get('retire_approvals', []):
@@ -94,7 +94,7 @@ class ReworkRuntime:
                 self.repo.update_approval(approval)
             if proposal.get('reopen_incident'):
                 if self.hooks.reopen_incident is None:
-                    raise ValueError('사건 재개 연결이 없어 재작업을 시작할 수 없습니다')
+                    raise ValueError('사건을 다시 여는 기능이 연결되지 않아 다시 수행할 수 없습니다')
                 self.hooks.reopen_incident(engine.variables(inst)['incident'], request_id, by, role, reason,
                                            deepcopy(proposal.get('effects_resolution') or {}))
             adv = rework.new_generation(defn, inst, work, proposal, request_id, now, self.time_scale)
@@ -111,7 +111,7 @@ class ReworkRuntime:
                                     'generation': inst['rework_generation'], 'request': request, 'result': result})
             self.repo.record_events([{'job_id': 'PROCESS_REWORK', 'todo_id': result['start_workitem'],
                 'proc_inst_id': proc_inst_id, 'crew_type': 'human', 'event_type': 'task_working',
-                'data': {'name': '새 작업 세대 시작', 'request_id': request_id, 'generation': inst['rework_generation'],
+                'data': {'name': '다시 수행 시작', 'request_id': request_id, 'generation': inst['rework_generation'],
                          'by': by, 'role': role, 'reason': reason, 'previous': workitem_id}}])
             self._after_commit(self._project, inst)
             for row in adv.reached:

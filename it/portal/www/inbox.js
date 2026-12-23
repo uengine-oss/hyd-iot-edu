@@ -11,7 +11,8 @@
          me() — 담당자 행({id, name, roles}), byField(prefix, form) — 제출 폼에 담당자 id 를 싣는다.
          담당자를 읽고 나면 window 에 'hyd:me' 이벤트를 낸다(담당자 id 가 필요한 폼이 다시 그린다). */
 (function () {
-  const X = { people: null, notes: null, unread: 0, es: null, live: 'off', err: '', loading: false, timer: null };
+  const X = { people: null, notes: null, unread: 0, es: null, live: 'off', err: '', readErr: '', loading: false, timer: null, hideTimer: null };
+  const HIDE_MS = 30000;      // 화면이 가려진 채 이만큼 지나면 실시간 연결을 놓는다(liveStream.js 와 같은 규칙 — 브라우저는 한 주소에 연결 여섯까지다)
 
   const me = () => (X.people || []).find(p => p.id === 'user:me') || null;      // 담당자 행이 없으면 다른 사람으로 대신하지 않는다(loadPeople 이 까닭을 보인다)
   const url = (path, params) => API.process + path + (params ? '?' + new URLSearchParams(params) : '');
@@ -58,27 +59,37 @@
       if (es.readyState !== EventSource.CLOSED) { X.live = 'connecting'; render(); return; }
       es.close(); if (X.es === es) X.es = null;
       X.live = 'off'; render();
-      setTimeout(() => { if (!X.es && me()) connect(); }, 15000);
+      setTimeout(() => { if (!X.es && me() && !document.hidden) connect(); }, 15000);
     };
   }
+  // 가려진 탭은 연결을 놓고, 돌아오면 다시 잇고 그 사이 온 알림을 읽는다
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(X.hideTimer);
+    if (document.hidden) { X.hideTimer = setTimeout(() => { if (X.es) { X.es.close(); X.es = null; X.live = 'paused'; } }, HIDE_MS); return; }
+    if (!X.es && me()) { connect(); refresh(); }
+  });
 
   async function markRead(ids) {
     const m = me(); if (!m) return;
-    try { await postJ(url('/api/inbox/notifications/read'), ids ? { user_id: m.id, ids } : { user_id: m.id }); }
-    catch (e) { X.err = `읽음 처리를 하지 못했습니다: ${e.message}`; }
+    // 실패한 까닭은 읽기(refresh)의 까닭과 따로 둔다 — 바로 뒤의 읽기가 성공하면서 지워져, 눌러도 아무 일이 없는 단추로 보였다
+    try { await postJ(url('/api/inbox/notifications/read'), ids ? { user_id: m.id, ids } : { user_id: m.id }); X.readErr = ''; }
+    catch (e) { X.readErr = `읽음으로 바꾸지 못했습니다: ${e.message}`; UI.toast(X.readErr, { tone: 'neg' }); }
     await refresh();
   }
 
   /* ------------------------------------------------ render: 처리 건 화면의 「알림」 접기 */
   function notesHtml() {
     if (!X.notes) return X.err ? '' : '<div class="sk-row"><div class="skeleton sk-line" style="width:55%"></div><div class="skeleton sk-line" style="width:80%"></div></div>';
-    if (!X.notes.length) return UI.empty('알림이 없습니다', '승인이나 입력이 필요한 단계가 열리거나 AI가 질문하거나 처리 건이 끝나면 여기에 쌓입니다.', 'compact');
-    const KIND = { task_assigned: '처리할 단계', workitem_bpm: 'AI 질문', instance_completed: '처리 건 종료' };
+    if (!X.notes.length) return UI.empty('알림이 없습니다', '승인하거나 입력할 단계가 생기거나, 단계가 멈추거나, AI가 묻거나, 처리 건이 끝나면 여기에 보입니다.', 'compact');
+    // 알림은 그때 있었던 일이다(승인을 요청함 · 단계가 멈춤) — 지금 할 일인지는 위 목록의 「내가 할 일」이 말하고, 처리하면 그 알림은 읽음이 된다(서버 settle_task_notifications)
+    const KIND = { task_assigned: '요청', task_late: '늦음', step_stuck: '멈춤', workitem_bpm: 'AI의 질문', instance_completed: '처리 완료', process_notice: '진행 상황' };      // process_notice 는 끝난 결과만이 아니라 도중의 승인 지연 · 납기 지연도 온다
     // 한 줄 = 알림 하나: 제목(안 읽은 것은 굵게 + 「안 읽음」 칩 하나) · 둘째 줄에 종류 · 시각 · 설명. 종류는 칩이 아니라 글로 쓴다
-    const ICON = { task_assigned: 'user-check', workitem_bpm: 'message-circle-question', instance_completed: 'circle-check' };
+    const ICON = { task_assigned: 'user-check', task_late: 'clock', step_stuck: 'triangle-alert', workitem_bpm: 'message-circle-question', instance_completed: 'circle-check', process_notice: 'file-text' };
+    // 설명이 제목의 말을 그대로 되풀이하면(「승인 지연: 승인 지연 — …」, 「[정상] … 결과」의 「정상 — …」) 되풀이하는 앞머리를 뺀다
+    const said = n => { const t = String(n.description || ''), m = /^([^—:]{1,20}?)\s*[—:]\s*(.+)$/s.exec(t); return m && String(n.title || '').includes(m[1].trim()) ? m[2] : t; };
     const rows = X.notes.map(n => `<a class="row"${n.is_read ? ' data-read' : ''} href="${esc(n.link || '#/instances')}" data-inbox-note="${esc(n.id)}" data-inbox-link="${esc(n.link || '')}">
       <span class="row-ic">${UI.icon(ICON[n.type] || 'bell')}</span><span class="row-title">${esc(n.type === 'task_assigned' ? UI.flowName(n.title) : n.title || '')}</span>${n.is_read ? '<span></span>' : UI.chipText('안 읽음', 'accent')}
-      <span class="row-meta">${esc(KIND[n.type] || '알림')} · ${esc(UI.dateTime(n.created_at))}${n.type === 'workitem_bpm' ? '' : n.description ? ' · ' + esc(n.description) : ''}${n.link_error ? ' · ' + esc(n.link_error) : ''}</span></a>`).join('');
+      <span class="row-meta">${esc(KIND[n.type] || '알림')} · ${esc(UI.dateTime(n.created_at))}${n.type === 'workitem_bpm' || !n.description ? '' : ' · ' + esc(UI.idText(said(n)))}${n.link_error ? ' · ' + esc(n.link_error) : ''}</span></a>`).join('');
     return `<div class="rows">${rows}</div><footer class="form-foot"><button type="button" class="btn" data-variant="outline" data-size="sm" data-inbox-readall ${X.unread ? '' : 'disabled'}>모두 읽음</button></footer>`;
   }
 
@@ -93,10 +104,11 @@
       root.querySelector('[data-retry]')?.addEventListener('click', () => refresh());
       return;
     }
-    const live = { on: '새 알림을 실시간으로 받고 있습니다.', connecting: '실시간 연결을 맺는 중입니다.', off: '실시간 연결이 끊겼습니다. 15초 뒤 다시 연결합니다.' }[X.live];
+    const live = { on: '새 알림을 실시간으로 받고 있습니다.', connecting: '실시간 연결을 맺는 중입니다.', off: '실시간 연결이 끊겼습니다. 15초 뒤 다시 연결합니다.', paused: '' }[X.live];
     root.innerHTML =
       (X.err ? UI.errorBlock('알림을 읽지 못했습니다', X.err.replace(/^알림을 읽지 못했습니다: /, '') + (X.notes ? ' 아래는 마지막으로 읽은 목록입니다.' : ''), { retry: true, cls: 'compact' }) : '') +
-      `<div class="notice-body">${notesHtml()}</div><p class="muted" aria-live="polite">알림 줄을 누르면 그 처리 건의 그 단계가 열리고 읽음으로 바뀝니다. ${esc(live)}</p>`;
+      (X.readErr ? `<p class="muted" data-tone="danger" role="alert">${esc(X.readErr)}</p>` : '') +
+      `<div class="notice-body">${notesHtml()}</div><p class="muted" aria-live="polite">알림을 누르면 그 처리 건이 열리고 읽음으로 바뀝니다. ${esc(live)}</p>`;
     root.querySelectorAll('[data-inbox-link]').forEach(a => a.addEventListener('click', e => {
       e.preventDefault();
       const note = a.dataset.inboxNote, link = a.dataset.inboxLink;

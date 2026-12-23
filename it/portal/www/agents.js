@@ -7,13 +7,23 @@
    화면은 목록 + 상세다(디자인기준 5-1 — 본: process-gpt-lite 인스턴스 화면). 거르기(에이전트 · 스킬 · 담당 배정) → 목록(시스템 수행자는 에이전트 목록 아래 묶음) │
    상세 머리(이름 · 구분 알약 · 한 문장 · 「질문하기에서 시험 →」, 오른쪽 끝에 주 단추 하나와 「…」) → 스킬 · 도구 서버 → 스킬 문서(긴 글 접기 4-9) → 맡은 단계 → 접기.
    내용의 차례는 process-gpt-vue3 AgentChatInfo.vue(목표 → 성격 → 도구 → 스킬 → 모델) · AgentField.vue:64-170(편집 폼) · SkillDetail.vue(사용 중 에이전트)를 따른다.
+   쓰던 폼은 남는다(아래 「쓰던 폼」): 다른 줄을 누르거나 다른 화면에 다녀오거나 새로 고쳐도 이어 쓴다. 복제는 [저장]할 때 처음 만든다 — 그만두면 사본이 남지 않는다.
    셸(U7)은 window.hydAgents.mount(el) 로 아무 컨테이너에나 그릴 수 있다. */
 (function () {
   const MODEL_FROM = { activity: '단계 설정', agent: '에이전트 설정' };
   const TOOLS_FROM = { agent: '에이전트 설정', activity: '단계 설정', 'agent+activity': '에이전트 도구 중 단계가 허용한 것' };
   const SHORT = 240;
   const st = { host: null, tab: 'agents', agents: null, skills: null, pick: { agents: null, skills: null }, doc: {}, detail: null, error: '', open: {}, seq: 0,
-    form: null, options: null, board: null, boardError: '', busy: false, acting: new Set() };
+    form: null, forms: {}, options: null, board: null, boardError: '', busy: false, acting: new Set() };
+
+  /* ---------- 쓰던 폼: 열쇠 하나에 폼 하나(agent:new · agent:<id> · clone:<원본 id> · skill:new · skill:<이름>). 한 글자라도 고친 폼은 st.forms 와 이 창의 저장 칸(sessionStorage)에 남고,
+     저장하거나 [취소]에서 버릴 때만 지운다. 목록에는 「저장 안 함」이 붙고, 새로 만들던 것은 목록 맨 위 「쓰던 것」에 있다 ---------- */
+  const KEEP = 'hyd.agents.forms';
+  try { st.forms = JSON.parse(sessionStorage.getItem(KEEP) || '{}'); } catch (e) { st.forms = {}; console.error('쓰던 폼을 이 창에서 읽지 못했습니다:', e.message); }
+  const keepForms = () => { try { sessionStorage.setItem(KEEP, JSON.stringify(st.forms)); } catch (e) { console.error('쓰던 폼을 이 창에 적어 두지 못했습니다:', e.message); } };
+  const dropForm = key => { delete st.forms[key]; keepForms(); };
+  const leaveForm = () => { st.form = null; };      // 고친 것은 st.forms 에 이미 있다
+  const newForms = tab => Object.values(st.forms).filter(f => f.kind === (tab === 'skills' ? 'skill' : 'agent') && !f.id);
 
   const serverName = (name, description) => hydWords.serverName(name, description);   // 도구 서버 이름표는 plainWords.js 하나
   const course = () => window.hydCourseAccess;
@@ -26,10 +36,12 @@
   // inbox.actor_or_400, 비면 400). 담당자를 못 읽었으면 다른 값으로 대신하지 않고 까닭과 함께 멈춘다(act 가 그 까닭을 띄운다)
   function me() { const id = window.hydInbox?.me?.()?.id; if (!id) throw new Error('담당자 정보를 읽지 못해 보낼 수 없습니다. 화면을 새로 고친 뒤 다시 해 주세요.'); return id; }
   const icon = (name, cls) => UI.icon(name, cls);
+  const josa = (w, p) => window.hydWords.josa(w, p);
   const tag = (label, tone) => `<span class="tag"${tone ? ` data-tone="${tone}"` : ''}>${esc(label)}</span>`;
   // 구분 알약: 기본 제공 / 내가 만든 것(상태가 아니라 종류라 보통 색)
   const originTag = o => tag(o === 'user' ? '내가 만든 것' : '기본 제공');
   // 오류 · 읽는 중은 ui.js 의 부품을 쓴다. 이름–값은 값이 없는 줄을 그리지 않는다
+  const unsaved = () => tag('저장 안 함', 'warn');
   const errBox = (what, why) => UI.errorBlock(what, why, { retry: true });      // [다시 시도]는 onClick 의 data-retry 가 받는다
   const loading = () => UI.loading('');
   const kv = rows => { const r = rows.filter(([, v]) => v != null && v !== ''); return r.length ? `<dl class="kv">${r.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>` : ''; };
@@ -81,6 +93,7 @@
       st.error = reason(e); st.agents = st.agents || []; st.skills = st.skills || [];
     }
     if (st.tab === 'assign') await loadBoard();
+    if (st.form && st.host.querySelector('[data-ag-form]')) { drawList(); return; }      // 쓰는 중인 폼은 다시 그리지 않는다(글자 · 커서가 빠지지 않게) — 목록만 새로
     render();
     await loadDetail();
   }
@@ -118,7 +131,10 @@
   // 읽어 둔 상세(st.detail)를 그 자리에 그린다 — 스킬 문서 · 작업 규칙의 마크다운은 그린 뒤에 채운다
   function drawDetail() {
     const box = st.host.querySelector('[data-ag-detail]'); if (!box || !st.detail || st.form) return;
-    box.innerHTML = st.tab === 'skills' ? skillDetail(st.detail) : agentDetail(st.detail);
+    const key = st.tab === 'skills' ? 'skill:' + st.detail.skill_name : 'agent:' + st.detail.id;
+    box.innerHTML = (st.forms[key] ? `<div class="alert ag-left" role="status">${icon('pencil')}<h2>고치던 것이 저장되지 않았습니다</h2><section>아래는 저장된 내용입니다.</section><footer>` +
+      `<button type="button" class="btn" data-variant="outline" data-size="sm" data-resume="${esc(key)}">이어서 고치기</button><button type="button" class="btn" data-variant="ghost" data-size="sm" data-drop="${esc(key)}">고친 것 버리기</button></footer></div>` : '')
+      + (st.tab === 'skills' ? skillDetail(st.detail) : agentDetail(st.detail));
     renderMarkdown(box);
     if (st.tab !== 'skills') drawSkillDoc();
   }
@@ -131,26 +147,32 @@
 
   /* ---------- 목록(디자인기준 4-13): 거르기(에이전트 · 스킬 · 담당 배정) 아래 한 줄에 이름 · 구분 알약 · 쓰는 것 한 줄. 시스템 수행자는 에이전트 목록 아래의 묶음이다 ---------- */
   const ROW_SKELETON = Array.from({ length: 4 }, () => `<div class="sk-row"><div class="skeleton sk-line" style="width:55%"></div><div class="skeleton sk-line" style="width:35%"></div></div>`).join('');
-  // 쓰는 것 한 줄(스킬 · 도구 서버 · 맡은 단계 · 붙은 에이전트)도 목록 줄 부품 하나다: 아이콘 · 이름 · 오른쪽 끝 알약이나 보조 글 · 둘째 줄
-  const row = (attrs, ic, title, right, meta) => `<button type="button" class="row" ${attrs}><span class="row-ic">${icon(ic)}</span><span class="row-title">${title}</span>${right || ''}${meta ? `<span class="row-meta">${meta}</span>` : ''}</button>`;
+  // 쓰는 것 한 줄(스킬 · 도구 서버 · 맡은 단계 · 붙은 에이전트)도 목록 줄 부품 하나다: 아이콘(줄마다 종류가 다른 목록만) · 이름 · 오른쪽 끝 알약이나 보조 글 · 둘째 줄
+  const row = (attrs, ic, title, right, meta) => `<button type="button" class="row" ${attrs}>${ic ? `<span class="row-ic">${icon(ic)}</span>` : ''}<span class="row-title">${title}</span>${right || ''}${meta ? `<span class="row-meta">${meta}</span>` : ''}</button>`;
   function agentRow(a) {
     const system = a.kind !== 'agent';
     const meta = system ? say(a.goal || a.role || '정해진 업무를 하는 시스템') : `스킬 ${a.skills.length} · 도구 서버 ${a.tools.length ? a.tools.length : '전체'} · ${a.steps.length ? `맡은 단계 ${a.steps.length}` : '맡은 단계 없음'}`;
-    return row(`data-pick-agent="${esc(a.id)}"${a.id === st.pick.agents && !st.form ? ' aria-current="true"' : ''}`, system ? 'cog' : 'bot', esc(sysName(a)), system || a.origin !== 'user' ? '' : originTag(a.origin), esc(meta));
+    return row(`data-pick-agent="${esc(a.id)}"${(st.form ? st.form.id === a.id : a.id === st.pick.agents) ? ' aria-current="true"' : ''}`, '', esc(sysName(a)), st.forms['agent:' + a.id] ? unsaved() : system || a.origin !== 'user' ? '' : originTag(a.origin), esc(meta));
   }
   function skillRow(s) {
     // 알약은 그 줄이 남과 다를 때만: 어느 에이전트에도 붙지 않은 스킬(주의) · 내가 만든 것. 기본 제공은 보통이라 줄마다 적지 않는다
-    return row(`data-pick-skill="${esc(s.skill_name)}"${s.skill_name === st.pick.skills && !st.form ? ' aria-current="true"' : ''}`, 'file-text', esc(s.title),
-      !s.agents.length ? tag('붙은 에이전트 없음', 'warn') : s.origin === 'user' ? originTag(s.origin) : '', esc(s.description || '설명 없음'));
+    return row(`data-pick-skill="${esc(s.skill_name)}"${(st.form ? st.form.id === s.skill_name : s.skill_name === st.pick.skills) ? ' aria-current="true"' : ''}`, '', esc(s.title),
+      st.forms['skill:' + s.skill_name] ? unsaved() : !s.agents.length ? tag('붙은 에이전트 없음', 'warn') : s.origin === 'user' ? originTag(s.origin) : '', esc(s.description || '설명 없음'));
+  }
+  // 새로 만들던 것(새 에이전트 · 복제하던 것 · 새 스킬): 목록 맨 위 묶음. 누르면 이어 쓴다
+  function writingHtml() {
+    const list = newForms(st.tab); if (!list.length) return '';
+    return `<div class="rows-group">쓰던 것<span class="count">${list.length}</span></div>` + list.map(f => row(`data-resume="${esc(f.key)}"${st.form === f ? ' aria-current="true"' : ''}`, '', esc((f.kind === 'agent' ? f.draft.name : f.draft.skill_name) || (f.kind === 'agent' ? '새 에이전트' : '새 스킬')), unsaved(), esc(f.from ? `${f.from.name}에서 복제` : '새로 만드는 중'))).join('')
+      + `<div class="rows-group">${st.tab === 'skills' ? '스킬' : '에이전트'}</div>`;
   }
   function listHtml() {
     if (!st.agents) return ROW_SKELETON;
     if (st.error && !st.loaded) return '';      // 목록을 한 번도 못 읽었다 — 위의 오류 판만 보인다(「없습니다」가 아니다)
     const note = html => `<div class="pane-list-note">${html}</div>`;
-    if (st.tab === 'skills') return (st.skills || []).length ? st.skills.map(skillRow).join('')
-      : note(UI.empty('아직 스킬이 없습니다', '화면 위의 [스킬 만들기]로 작업 요령 문서(SKILL.md)를 쓰면 여기에 나타납니다.'));
+    if (st.tab === 'skills') return writingHtml() + ((st.skills || []).length ? st.skills.map(skillRow).join('')
+      : note(UI.empty('아직 스킬이 없습니다', '화면 위의 [스킬 만들기]로 작업 요령 문서(SKILL.md)를 쓰면 여기에 나타납니다.')));
     const ai = st.agents.filter(a => a.kind === 'agent'), sys = st.agents.filter(a => a.kind !== 'agent');
-    return (ai.length ? ai.map(agentRow).join('') : note(UI.empty('AI 에이전트가 없습니다', '화면 위의 [새 에이전트]로 만들면 여기에 나타납니다.'))) +
+    return writingHtml() + (ai.length ? ai.map(agentRow).join('') : note(UI.empty('AI 에이전트가 없습니다', '화면 위의 [새 에이전트]로 만들면 여기에 나타납니다.'))) +
       (sys.length ? `<div class="rows-group">시스템 수행자<span class="count">${sys.length}</span></div>` + sys.map(agentRow).join('') : '');
   }
 
@@ -182,7 +204,7 @@
         (docSkill(d) ? `<div class="panel-sec" data-skill-doc-box></div>` : '');
     }
     html += `<div class="panel-sec"><h3>맡은 단계<span class="muted num">${d.steps.length || ''}</span></h3>` +
-      (d.steps.length ? `<div class="rows">${d.steps.map(stepUse).join('')}</div>` : UI.empty({ title: '맡은 단계가 없습니다', sub: isAgent ? '[담당 배정]에서 단계를 맡기거나, 흐름 화면의 단계 설정에서 이 에이전트를 고르면 여기에 보입니다.' : '이 수행자를 쓰는 흐름 단계가 없습니다.', cls: 'compact',
+      (d.steps.length ? `<div class="rows">${d.steps.map(stepUse).join('')}</div>` : UI.empty({ title: '맡은 단계가 없습니다', sub: isAgent ? '[담당 배정]에서 단계를 맡기거나, 흐름 화면에서 AI 단계를 맡을 에이전트로 고르면 여기에 보입니다.' : '이 수행자를 쓰는 흐름 단계가 없습니다.', cls: 'compact',
           action: isAgent ? { label: '담당 배정 열기', attrs: 'data-goto-assign', icon: 'arrow-right' } : null })) + '</div>';
     if (isAgent) {
       const rules = d.work_rules_detail?.error ? d.work_rules_detail.error : d.work_rules_detail ? d.work_rules_detail.label : d.work_rules ? '작업 규칙 내용을 읽지 못했습니다' : '공통 안전 규칙만 적용';
@@ -218,7 +240,7 @@
     try {
       await UI.need('markdown');
       nodes.forEach(n => { n.innerHTML = DOMPurify.sanitize(marked.parse(String(n.dataset.md).replace(/^---\n[\s\S]*?\n---\n?/, ''))); n.removeAttribute('data-md'); });
-    } catch (e) { nodes.forEach(n => { n.classList.remove('prose'); n.innerHTML = `<pre class="code">${esc(n.dataset.md)}</pre>`; n.removeAttribute('data-md'); }); console.error('마크다운 부품을 싣지 못해 원문으로 보입니다:', e.message); }
+    } catch (e) { nodes.forEach(n => { n.classList.remove('prose'); n.innerHTML = `<pre class="code">${esc(n.dataset.md)}</pre>`; n.removeAttribute('data-md'); }); nodes[0]?.insertAdjacentHTML('beforebegin', '<p class="muted">문서 서식을 표시하지 못해 원문 그대로 보입니다. 화면을 새로 고치세요.</p>'); console.error('마크다운을 그리지 못했습니다:', e.message); }
   }
   // 스킬 문서 한 장(디자인기준 4-9 긴 글 접기 — 본: process-gpt-lite 의 산출물 문서): 파일 이름 줄 아래 140px 까지 보이고 흐려지며, 가운데 둥근 꺾쇠로 펼친다
   const docHtml = (name, content) => `<div class="doc fade-in"><div class="doc-bar">${icon('file-text', 'ic-sm')}<span class="mono">${esc(name)}/SKILL.md</span><span class="num">${(content || '').length.toLocaleString('ko-KR')}자</span></div>` +
@@ -254,26 +276,33 @@
       `<p>${esc(s.description || (mine ? '설명이 적혀 있지 않습니다.' : ''))}</p></div>${acts ? `<div class="pane-acts">${acts}</div>` : ''}</div>` +
       `<div class="panel-sec"><h3>스킬 문서<span class="muted">${mine ? '붙은 에이전트가 실행될 때 작업 폴더에 SKILL.md로 들어갑니다' : '기본 제공 스킬은 고칠 수 없습니다. 새 스킬을 만들어 씁니다'}</span></h3>${docHtml(s.skill_name, s.content)}</div>` +
       `<div class="panel-sec"><h3>붙은 에이전트<span class="muted num">${s.agents.length || ''}</span></h3>${agents}${attach}</div>` +
-      (s.steps.length ? `<div class="panel-sec"><h3>선언한 단계<span class="muted num">${s.steps.length}</span></h3><div class="rows">${s.steps.map(stepUse).join('')}</div></div>` : '') +
+      (s.steps.length ? `<div class="panel-sec"><h3>이 스킬을 쓰도록 정한 단계<span class="muted num">${s.steps.length}</span></h3><div class="rows">${s.steps.map(stepUse).join('')}</div></div>` : '') +
       `<div class="panel-sec pane-fold">${UI.fold('폴더 이름 · 고친 시각', kv([['폴더 이름', `<span class="mono">${esc(s.skill_name)}</span>`], ['고친 시각', s.updated_at ? esc(UI.dateTime(s.updated_at)) : '']]))}</div>`;
   }
 
   /* ---------- 만들기 · 고치기 폼: 같은 판 안에서 fieldset 으로 열고, 아래에 취소 · 저장(주 단추) ---------- */
-  function openForm(kind, d) {
-    if (kind === 'agent') {
-      st.form = { kind, id: d ? d.id : null, error: '', draft: d ? { name: d.name, role: d.role || '', goal: d.goal || '', persona: d.persona || '', model: '', work_rules: d.work_rules || '',
-        tools: d.tools.filter(t => t.registered !== false).map(t => t.name || t), skills: d.skills.map(s => s.skill_name || s) }
-        : { name: '', role: '', goal: '', persona: '', model: '', work_rules: '', tools: [], skills: [] } };
-    } else {
-      st.form = { kind, id: d ? d.skill_name : null, error: '', draft: d ? { skill_name: d.skill_name, description: d.description || '', content: d.content || '' }
+  // d: 고칠 것(없으면 새로 만든다) · from: 복제할 원본. 도구 서버를 정하지 않은 에이전트(빈 목록)는 「모두 쓰기」이고, 지워진 서버도 목록에 남긴다 — 말없이 빼면 하나만 쓰던 에이전트가 모두를 쓰게 된다
+  function agentDraft(d) {
+    if (!d) return { name: '', role: '', goal: '', persona: '', model: '', work_rules: '', allTools: true, tools: [], skills: [] };
+    const tools = d.tools.map(t => t.name || t);
+    return { name: d.name, role: d.role || '', goal: d.goal || '', persona: d.persona || '', model: '', work_rules: d.work_rules || '', allTools: !tools.length, tools, skills: d.skills.map(s => s.skill_name || s) };
+  }
+  function copyName(name) { const used = new Set((st.agents || []).map(a => a.name.trim().toLowerCase())), base = `${name} 사본`; let out = base, n = 2; while (used.has(out.toLowerCase())) out = `${base} ${n++}`; return out; }
+  function openForm(kind, d, from) {
+    const key = from ? 'clone:' + from.id : `${kind}:${d ? (kind === 'agent' ? d.id : d.skill_name) : 'new'}`;
+    st.form = st.forms[key] || { key, kind, id: d ? (kind === 'agent' ? d.id : d.skill_name) : null, from: from ? { id: from.id, name: from.name } : null, error: '',
+      draft: kind === 'agent' ? (from ? { ...agentDraft(from), name: copyName(from.name) } : agentDraft(d)) : d ? { skill_name: d.skill_name, description: d.description || '', content: d.content || '' }
         : { skill_name: '', description: '', content: '---\nname: \ndescription: \n---\n\n# 제목\n\n1. 먼저 조회할 값과 도구\n2. 판정 기준\n3. 모를 때 적는 법\n' } };
-    }
-    if (kind === 'agent') st.tab = 'agents';
-    if (kind === 'skill') st.tab = 'skills';
+    showForm();
+  }
+  async function resumeForm(key) { const f = st.forms[key]; if (!f) return; if (f.kind === 'agent') await loadOptions(); st.form = f; showForm(); }
+  function showForm() {
+    st.tab = st.form.kind === 'agent' ? 'agents' : 'skills'; if (st.form.id) st.pick[st.tab] = st.form.id;
     render(); loadDetail();
     const box = st.host.querySelector('[data-ag-detail]'); if (box) UI.revealDetail(box);
   }
   const check = (attr, value, on, off, label) => `<label class="pane-opt"><input type="checkbox" class="input" ${attr} value="${esc(value)}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}><span>${label}</span></label>`;
+  const radio = (value, on, title, sub) => `<label class="flow-opt"${on ? ' data-on' : ''}><input type="radio" name="agTools" value="${value}"${on ? ' checked' : ''}><span><b>${title}</b><span>${sub}</span></span></label>`;
   function formHtml() {
     const f = st.form, d = f.draft, o = st.options || { servers: [], skills: [], models: [] };
     const head = (title, sub) => `<div class="panel-head"><div><h2>${title}</h2><p>${sub}</p></div></div>`;
@@ -282,16 +311,18 @@
       const tools = o.servers.length ? o.servers.map(s => { const on = d.tools.includes(s.name);
         return check('data-f-tool', s.name, on, !s.selectable && !on, esc(serverName(s.name, s.description)) + (s.selectable ? '' : ` <span class="muted">붙일 수 없음${s.reason ? ' — ' + esc(s.reason) : ''}</span>`)); }).join('')
         : '<p class="muted">등록된 도구 서버가 없습니다.</p>';
+      const lost = (o.error ? [] : d.tools).filter(n => !o.servers.some(s => s.name === n)).map(n => check('data-f-tool', n, true, false, `${esc(serverName(n))} <span class="muted">등록 안 됨. 지워진 서버이니 빼거나 [도구 연결]에서 다시 등록하세요</span>`)).join('');
       const skills = o.skills.length ? o.skills.map(s => check('data-f-skill', s.skill_name, d.skills.includes(s.skill_name), false, esc(UI.skillLabel(s).label) + (s.origin === 'user' ? ' <span class="muted">내가 만든 것</span>' : ''))).join('')
         : '<p class="muted">아직 스킬이 없습니다. 먼저 [스킬 만들기]로 만든 뒤 이 에이전트를 고쳐 붙입니다.</p>';
-      return head(f.id ? '에이전트 고치기' : '새 에이전트', (f.cloned ? '기본 제공 에이전트를 복제한 사본입니다. 저장하지 않고 취소하면 사본은 지워집니다. ' : '') + '저장하면 다음 실행부터 이 설정으로 실행됩니다. 단계를 맡기려면 저장한 뒤 [담당 배정]에서 고릅니다.') +
+      return head(f.id ? '에이전트 고치기' : f.from ? `「${esc(f.from.name)}」${josa(f.from.name, '을/를')} 복제해 만들기` : '새 에이전트', f.id ? '저장하면 다음 실행부터 이 설정으로 실행됩니다.' : '저장하면 내 에이전트로 만들어집니다. 단계를 맡기려면 저장한 뒤 흐름 화면이나 [담당 배정]에서 고릅니다.') +
         `<form data-ag-form class="panel-sec ag-form">${o.error ? UI.errorBlock('도구 서버 · 스킬 목록을 읽지 못했습니다', o.error) : ''}` +
         UI.section('기본', UI.field({ label: '이름', required: true, input: `<input data-f="name" maxlength="60" value="${esc(d.name)}">` }) +
           UI.field({ label: '역할', input: `<input data-f="role" maxlength="200" value="${esc(d.role)}" placeholder="예: 쿨러 열화를 먼저 본다">` }) +
           UI.field({ label: '목표', required: true, cls: 'ag-wide', input: `<textarea data-f="goal" maxlength="500" rows="2">${esc(d.goal)}</textarea>`, hint: '이 에이전트가 무엇을 해내야 하는지 한 문장' }) +
           UI.field({ label: '성격 · 말투', cls: 'ag-wide', input: `<textarea data-f="persona" maxlength="2000" rows="2">${esc(d.persona)}</textarea>` }) +
           UI.readonly('모델', esc(modelText('')), '모델은 이 시스템이 정한 하나를 씁니다. 바꿀 수 없습니다.')) +
-        `<fieldset class="fieldset"><legend>도구 서버 (등록된 MCP 서버)</legend><div class="ag-checks">${tools}</div><p class="muted">하나도 고르지 않으면 등록된 서버를 모두 씁니다.</p></fieldset>` +
+        `<fieldset class="fieldset"><legend>도구 서버(MCP)</legend><div class="ag-tools" role="radiogroup" aria-label="도구 서버">${radio('all', d.allTools, '모두 쓰기', '등록된 도구 서버를 모두 씁니다. 나중에 등록한 서버도 함께 씁니다.')}${radio('some', !d.allTools, '고른 것만 쓰기', '아래에서 고른 도구 서버만 씁니다.')}</div>` +
+        `<div class="ag-checks" data-ag-servers${d.allTools ? ' hidden' : ''}>${lost}${tools}</div></fieldset>` +
         `<fieldset class="fieldset"><legend>스킬</legend><div class="ag-checks">${skills}</div></fieldset>` +
         UI.section('작업 규칙', UI.field({ label: '적용할 작업 규칙', input: `<select data-f="work_rules"><option value="">공통 안전 규칙만 적용</option>${d.work_rules && !(o.work_rules || []).some(r => r.key === d.work_rules) ? `<option value="${esc(d.work_rules)}" selected>등록되지 않은 작업 규칙 — 다시 고르세요</option>` : ''}${(o.work_rules || []).map(r => `<option value="${esc(r.key)}" ${d.work_rules === r.key ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select>` })) +
           (o.work_rules || []).map(r => `<details class="fold"><summary>${esc(r.label)} 내용</summary><div class="fold-body"><div class="doc prose" data-md="${esc(r.content)}"></div></div></details>`).join('') +
@@ -301,45 +332,53 @@
       `<form data-ag-form class="panel-sec ag-form">` +
       UI.section('스킬', UI.field({ label: '폴더 이름', required: true, input: `<input data-f="skill_name" class="input mono" maxlength="64" value="${esc(d.skill_name)}" ${f.id ? 'disabled' : ''} placeholder="예: cooler-check">`,
         hint: '영문 소문자 · 숫자 · 하이픈. 문서 머리의 name과 같아야 합니다' }) +
-        UI.field({ label: '설명 한 줄', input: `<input data-f="description" maxlength="300" value="${esc(d.description)}">`, hint: '비우면 문서 머리의 description 이나 첫 제목을 씁니다' }) +
+        UI.field({ label: '설명 한 줄', input: `<input data-f="description" maxlength="300" value="${esc(d.description)}">`, hint: '비우면 문서 머리의 description이나 첫 제목을 씁니다' }) +
         UI.field({ label: 'SKILL.md', required: true, cls: 'ag-wide', input: `<textarea data-f="content" class="textarea mono" rows="14" spellcheck="false">${esc(d.content)}</textarea>` })) +
       formActions(f) + `</form>`;
   }
   // 폼의 단추 줄: 저장이 안 된 까닭(무엇이 왜)은 단추 줄 바로 위의 오류 판에
   function formActions(f) {
     return (f.error ? UI.errorBlock(f.kind === 'agent' ? '에이전트를 저장하지 못했습니다' : '스킬을 저장하지 못했습니다', f.error) : '') +
-      UI.formFoot(UI.btn('save', { submit: true, attrs: st.busy ? 'disabled' : '' }), { cancelAttrs: 'data-f-cancel' });
+      UI.formFoot(UI.btn('save', { submit: true, attrs: st.busy ? 'disabled' : '' }), { cancelAttrs: 'data-f-cancel', msg: '쓰던 것은 저장하거나 취소할 때까지 이 창에 남습니다.' });
   }
   function readForm(form) {
     const d = st.form.draft;
     form.querySelectorAll('[data-f]').forEach(n => { if (!n.disabled) d[n.dataset.f] = n.value; });
     if (st.form.kind === 'agent') {
+      d.allTools = form.querySelector('[name="agTools"]:checked').value === 'all';
       d.tools = [...form.querySelectorAll('[data-f-tool]:checked')].map(n => n.value);
       d.skills = [...form.querySelectorAll('[data-f-skill]:checked')].map(n => n.value);
     }
     return d;
   }
+  function formEdited(form) { readForm(form); st.form.error = ''; const was = st.forms[st.form.key]; st.forms[st.form.key] = st.form; keepForms(); if (!was) drawList(); }
+  function drawList() { const list = st.host.querySelector('.pane-side > .rows'); if (list) list.innerHTML = listHtml(); }
   async function submitForm(form) {
     if (st.busy) return;
-    const f = st.form, d = readForm(form);
-    if (f.kind === 'skill' && !f.id && d.content.includes('\nname: \n')) d.content = d.content.replace('\nname: \n', `\nname: ${d.skill_name}\n`);
+    const f = st.form, d = readForm(form), body = { ...d };
+    if (f.kind === 'agent') { delete body.allTools; if (d.allTools) body.tools = [];
+      const gone = st.options.error ? [] : body.tools.filter(n => !st.options.servers.some(s => s.name === n));
+      const why = !d.allTools && !body.tools.length ? '쓸 도구 서버를 하나 이상 고르거나 「모두 쓰기」를 고르세요.' : gone.length ? `등록되지 않은 도구 서버가 남아 있습니다: ${gone.map(n => serverName(n)).join(', ')}. 빼거나 [도구 연결]에서 다시 등록하세요.` : '';
+      if (why) { f.error = why; return redrawForm(); } }
+    if (f.kind === 'skill' && !f.id && d.content.includes('\nname: \n')) body.content = d.content = d.content.replace('\nname: \n', `\nname: ${d.skill_name}\n`);
     st.busy = true;
     hydLive.busy(form.querySelector('button[type="submit"]'), '저장하는 중');      // 실패하면 폼을 다시 그리므로 따로 되돌리지 않는다. 성공하면 폼이 닫힌다
     try {
       let saved;
-      if (f.kind === 'agent') saved = f.id ? await postJ(api('/api/agents/' + encodeURIComponent(f.id)), d, 'PUT') : await postJ(api('/api/agents'), d);
-      else saved = f.id ? await postJ(api('/api/skills/' + encodeURIComponent(f.id)), d, 'PUT') : await postJ(api('/api/skills'), d);
-      UI.toast(f.kind === 'agent' ? `에이전트 '${saved.username}'${window.hydWords.josa(saved.username, '을/를')} 저장했습니다` : `스킬 '${saved.skill_name}'${window.hydWords.josa(saved.skill_name, '을/를')} 저장했습니다`, { tone: 'ok' });
-      st.form = null;
+      if (f.kind === 'agent') saved = f.id ? await postJ(api('/api/agents/' + encodeURIComponent(f.id)), body, 'PUT') : await postJ(api('/api/agents'), body);
+      else saved = f.id ? await postJ(api('/api/skills/' + encodeURIComponent(f.id)), body, 'PUT') : await postJ(api('/api/skills'), body);
+      UI.toast(f.kind === 'agent' ? `에이전트 '${saved.username}'${josa(saved.username, '을/를')} 저장했습니다` : `스킬 '${saved.skill_name}'${josa(saved.skill_name, '을/를')} 저장했습니다`, { tone: 'ok' });
+      dropForm(f.key); if (st.form === f) st.form = null;
       if (f.kind === 'agent') st.pick.agents = saved.id; else st.pick.skills = saved.skill_name;
       st.busy = false;                              // 저장은 끝났다 — 다시 읽는 동안 연 새 폼의 저장 단추가 꺼진 채 남지 않게
       await load();
     } catch (e) {
       st.busy = false;                              // 다시 그리기 전에 풀어야 저장 단추가 살아 있다
-      f.error = reason(e);
-      const box = st.host.querySelector('[data-ag-detail]'); if (box) box.innerHTML = formHtml();
+      f.error = reason(e); st.forms[f.key] = f; keepForms();
+      if (st.form === f) redrawForm(); else UI.toast(f.error, { tone: 'neg', timeout: 8000 });
     } finally { st.busy = false; }
   }
+  function redrawForm() { const box = st.host.querySelector('[data-ag-detail]'); if (!box) return; box.innerHTML = formHtml(); renderMarkdown(box); box.querySelector('.form-foot')?.previousElementSibling?.scrollIntoView({ block: 'nearest' }); }
 
   /* ---------- 담당 배정 (단계별 담당 에이전트, 역할 목록) ---------- */
   function assignHtml() {
@@ -354,7 +393,7 @@
       const closed = course().assignBlocked(s.definition_id);
       return `<tr${s.assigned ? ' data-pick' : ''}><td>${esc(stepLabel(s))}</td><td>${esc(s.default_names.join(', '))}</td>` +
         `<td><span class="ag-map"><select class="select" data-map="${esc(s.definition_id)}|${esc(s.activity_id)}" aria-label="${esc(s.name)} 담당"${closed ? ' disabled' : ''}>${opts}</select>` +
-        `${st.savedMap === s.definition_id + '|' + s.activity_id ? tag(st.savedNote, st.savedTone) : ''}</span></td></tr>`;
+        `${st.savedMap === s.definition_id + '|' + s.activity_id ? tag(st.savedNote, st.savedTone) + (st.savedWhy ? `<p class="field-error" role="alert">${esc(st.savedWhy)}</p>` : '') : ''}</span></td></tr>`;
     }).join('');
     const steps = `<div class="panel-head"><div><h2>단계별 담당 AI 에이전트</h2><p>흐름 정의는 그대로 두고, 이 단계가 열릴 때 고른 에이전트가 맡습니다. 기본 담당으로 되돌리면 다음에 열리는 단계부터 기본으로 실행됩니다. <b>고르면 바로 저장됩니다.</b></p></div></div>` +
       `<div class="panel-sec">${closedWhy.map(w => `<details class="fold lock-note" role="status"><summary>${icon('lock', 'ic-sm')}지금은 일부 단계의 담당을 바꿀 수 없습니다</summary><div class="fold-body">${esc(w)}</div></details>`).join('')}` +
@@ -365,7 +404,7 @@
     const roles = (b.roles || []).map(r => {
       // G10: 포털에서 만든 역할은 표시하고 지울 수 있다(흐름 정의가 쓰면 서버가 사유와 함께 거절)
       const mine = r.origin === 'user';
-      const none = r.members.length ? '' : `<div class="alert" data-variant="destructive" role="alert">${icon('circle-alert')}<h2>이 역할에 담당자가 연결되어 있지 않습니다</h2><section>이 역할의 사람 단계가 내가 할 일에 뜨지 않습니다. 시작 파일을 다시 실행해 업무 DB를 최신 판으로 맞추세요.</section></div>`;
+      const none = r.members.length ? '' : `<div class="alert" data-variant="destructive" role="alert">${icon('circle-alert')}<h2>이 역할에 담당자가 연결되어 있지 않습니다</h2><section>이 역할의 사람 단계가 내가 할 일에 뜨지 않습니다. 시작 파일을 다시 실행해 업무 DB를 최신 판본으로 맞추세요.</section></div>`;
       return `<li><div class="flow-ver"><b>${esc(UI.performers[r.id] || r.name)}</b>${mine ? originTag('user') : ''}` +
         (mine ? `<span class="flow-ver-acts"><button type="button" class="btn" data-variant="ghost" data-size="sm" data-role-del="${esc(r.id)}">${icon('trash-2')}지우기</button></span>` : '') + `</div>${none}</li>`;
     }).join('');
@@ -374,7 +413,7 @@
       (roles ? `<ul class="flow-vers">${roles}</ul>` : UI.empty('역할이 없습니다', '아래에서 역할을 만듭니다.')) +
       `<fieldset class="fieldset ag-role-new"><legend>역할 만들기</legend><div role="group">` +
       UI.field({ label: '역할 이름', input: '<input data-role-name placeholder="내 흐름의 레인 이름과 같게">', hint: '흐름 화면에서 가져온 그림은 레인 이름이 역할 이름과 같으면 그 역할로 이어집니다.' }) +
-      UI.field({ label: '키 (선택)', input: '<input data-role-key placeholder="예: s01-organizer">', hint: '흐름 정의가 이 역할을 가리킬 때 쓰는 영문 이름입니다. 비우면 자동으로 정해집니다.' }) +
+      UI.field({ label: '영문 이름(선택)', input: '<input data-role-key placeholder="예: s01-organizer">', hint: '흐름이 이 역할을 가리킬 때 쓰는 이름입니다. 비우면 저절로 정해집니다.' }) +
       `</div><footer class="form-foot"><button type="button" class="btn" data-variant="outline" data-role-add>${icon('plus')}역할 만들기</button></footer></fieldset></div>`;
     return steps + people;
   }
@@ -384,8 +423,8 @@
       if (sel.value) await postJ(api('/api/agent-assignments'), { definition_id, activity_id, agent_id: sel.value, by: me() }, 'PUT');
       else await del(api(`/api/agent-assignments/${encodeURIComponent(definition_id)}/${encodeURIComponent(activity_id)}`));
       UI.toast(sel.value ? '담당을 바꿨습니다. 다음에 열리는 단계부터 적용됩니다.' : '기본 담당으로 되돌렸습니다.', { tone: 'ok' });
-      st.savedMap = sel.dataset.map; st.savedNote = `저장됨 ${UI.time(new Date().toISOString())}`; st.savedTone = 'ok';      // 그 줄에 「저장됨」을 남긴다 — 고르는 순간 값이 조용히 바뀌지 않게
-    } catch (e) { UI.toast(reason(e), { tone: 'neg', timeout: 8000 }); st.savedMap = sel.dataset.map; st.savedNote = '저장 안 됨'; st.savedTone = 'danger'; }
+      st.savedMap = sel.dataset.map; st.savedNote = `저장됨 ${UI.time(new Date().toISOString()).slice(0, 5)}`; st.savedTone = 'ok'; st.savedWhy = '';      // 그 줄에 「저장됨」을 남긴다 — 고르는 순간 값이 조용히 바뀌지 않게
+    } catch (e) { st.savedMap = sel.dataset.map; st.savedNote = '바꾸지 못함'; st.savedTone = 'danger'; st.savedWhy = reason(e); }      // 까닭은 그 줄에 남는다
     await loadBoard(); await refreshAgents(); render();
   }
   async function refreshAgents() {
@@ -399,26 +438,20 @@
     try { const out = await fn(); if (ok) UI.toast(typeof ok === 'function' ? ok(out) : ok, { tone: 'ok' }); return out; }
     catch (e) { UI.toast(reason(e), { tone: 'neg', timeout: 8000 }); return null; }
   }
+  // 복제: 원본의 내용을 채운 새 폼을 연다. 에이전트는 [저장]할 때 처음 만들어진다
   async function cloneAgent(id, button) {
-    const copy = await once('clone:' + id, button, () => act(() => postJ(api('/api/agents/' + encodeURIComponent(id) + '/clone'), {}), c => `'${c.username}'${window.hydWords.josa(c.username, '을/를')} 만들었습니다. 고친 뒤 저장하세요.`));
-    if (!copy) return;
-    st.pick.agents = copy.id;
-    await load();
-    await loadOptions();
-    const d = await getJ(api('/api/agents/' + encodeURIComponent(copy.id)));
-    openForm('agent', d);
-    st.form.cloned = copy.id;      // 복제는 누르는 순간 사본이 저장된다 — 이 폼을 저장하지 않고 취소하면 그 사본을 지운다(목록에 「…사본」이 남지 않게)
-    loadDetail();
+    const d = await once('clone:' + id, button, () => act(async () => { await loadOptions(); return getJ(api('/api/agents/' + encodeURIComponent(id))); }));
+    if (d) openForm('agent', null, d);
   }
   async function deleteAgent(d) {
-    if (!await UI.confirm({ title: `'${d.name}'${window.hydWords.josa(d.name, '을/를')} 지울까요?`, body: '단계 배정도 함께 지워지고, 열려 있는 그 에이전트의 단계는 기본 담당으로 돌아갑니다.', ok: '지우기', danger: true })) return;
+    if (!await UI.confirm({ title: `'${d.name}'${josa(d.name, '을/를')} 지울까요?`, body: '단계 배정도 함께 지워지고, 열려 있는 그 에이전트의 단계는 기본 담당으로 돌아갑니다.', ok: '지우기', danger: true })) return;
     const out = await act(() => del(api('/api/agents/' + encodeURIComponent(d.id) + '?by=' + encodeURIComponent(me()))), o => `지웠습니다.${o.returned_tasks.length ? ` 열려 있던 단계 ${o.returned_tasks.length}건은 기본 담당으로 돌아갔습니다.` : ''}`);
-    if (out) { st.pick.agents = null; await load(); }
+    if (out) { dropForm('agent:' + d.id); st.pick.agents = null; await load(); }
   }
   async function deleteSkill(s) {
-    if (!await UI.confirm({ title: `스킬 '${s.title}'${window.hydWords.josa(s.title, '을/를')} 지울까요?`, body: s.agents.length ? `붙은 에이전트 ${s.agents.length}개에서도 떨어집니다.` : '', ok: '지우기', danger: true })) return;
+    if (!await UI.confirm({ title: `스킬 '${s.title}'${josa(s.title, '을/를')} 지울까요?`, body: s.agents.length ? `이 스킬을 쓰는 에이전트 ${s.agents.length}개에서도 빠집니다.` : '', ok: '지우기', danger: true })) return;
     const out = await act(() => del(api('/api/skills/' + encodeURIComponent(s.skill_name))), '지웠습니다');
-    if (out) { st.pick.skills = null; await load(); }
+    if (out) { dropForm('skill:' + s.skill_name); st.pick.skills = null; await load(); }
   }
 
   /* ---------- 화면 ---------- */
@@ -438,7 +471,7 @@
       UI.resetLink('agents', '내가 만든 에이전트 · 스킬 · 역할 · 담당 배정을');
   }
   function pick(tab, key) {
-    st.tab = tab; st.pick[tab] = key; st.form = null;
+    st.tab = tab; st.pick[tab] = key; leaveForm();
     render(); loadDetail();
     const box = st.host.querySelector('[data-ag-detail]'); if (box) UI.revealDetail(box);
   }
@@ -449,10 +482,12 @@
     if (!t || !st.host.contains(t)) return;
     // 「질문하기에서 시험 →」: 그 에이전트를 고른 채 질문하기가 열리게 먼저 알린다(화면을 옮기는 것은 링크의 data-go-tab 을 받는 셸)
     if (t.matches('a[data-try-agent]')) { window.hydAsk.prefer(t.dataset.tryAgent); return; }
-    if (t.hasAttribute('data-ag-reload')) { st.form = null; return load(); }
+    if (t.hasAttribute('data-ag-reload')) return load();
+    if (t.dataset.resume) return resumeForm(t.dataset.resume);
+    if (t.dataset.drop) { if (await dropAsk()) { dropForm(t.dataset.drop); render(); loadDetail(); } return; }
     if (t.hasAttribute('data-retry')) return t.closest('[data-ag-detail]') ? loadDetail() : load();      // 오류 판의 [다시 시도]: 상세만 못 읽었으면 상세만 다시 읽는다
-    if (t.hasAttribute('data-goto-assign')) { st.tab = 'assign'; st.form = null; render(); await loadBoard(); return render(); }
-    if (t.dataset.agTab) { st.tab = t.dataset.agTab; st.form = null; if (st.tab === 'assign') { render(); await loadBoard(); } render(); return loadDetail(); }
+    if (t.hasAttribute('data-goto-assign')) { st.tab = 'assign'; leaveForm(); render(); await loadBoard(); return render(); }
+    if (t.dataset.agTab) { st.tab = t.dataset.agTab; leaveForm(); if (st.tab === 'assign') { render(); await loadBoard(); } render(); return loadDetail(); }
     if (t.dataset.pickAgent) return pick('agents', t.dataset.pickAgent);
     if (t.dataset.pickSkill) return pick('skills', t.dataset.pickSkill);
     if (t.dataset.gotoAgent) return pick('agents', t.dataset.gotoAgent);
@@ -471,9 +506,8 @@
     if (t.hasAttribute('data-del-agent') && st.detail) return deleteAgent(st.detail);
     if (t.hasAttribute('data-del-skill') && st.detail) return deleteSkill(st.detail);
     if (t.hasAttribute('data-f-cancel')) {
-      const cloned = st.form && st.form.cloned;
-      st.form = null;
-      if (cloned) { await act(() => del(api('/api/agents/' + encodeURIComponent(cloned) + '?by=' + encodeURIComponent(me()))), '저장하지 않아 사본을 지웠습니다'); st.pick.agents = null; return load(); }
+      const f = st.form; if (st.forms[f.key] && !await dropAsk()) return;
+      dropForm(f.key); st.form = null;
       render(); return loadDetail();
     }
     if (t.hasAttribute('data-attach') && st.detail) {
@@ -489,20 +523,23 @@
     }
     if (t.hasAttribute('data-role-add')) {
       const name = (st.host.querySelector('[data-role-name]') || {}).value || '', key = (st.host.querySelector('[data-role-key]') || {}).value || '';
-      if (await once('role-add', t, () => act(() => postJ(api('/api/roles'), { name: name.trim(), key: key.trim() || null }), r => `역할 '${r.name}'${window.hydWords.josa(r.name, '을/를')} 만들었습니다. 이 역할도 이 PC의 담당자가 맡습니다. ${roleKnowledge(r.knowledge)}`))) { await loadBoard(); render(); }
+      if (await once('role-add', t, () => act(() => postJ(api('/api/roles'), { name: name.trim(), key: key.trim() || null }), r => `역할 '${r.name}'${josa(r.name, '을/를')} 만들었습니다. 이 역할도 이 PC의 담당자가 맡습니다. ${roleKnowledge(r.knowledge)}`))) { await loadBoard(); render(); }
       return;
     }
     if (t.dataset.roleDel) {
       const role = ((st.board && st.board.roles) || []).find(r => r.id === t.dataset.roleDel) || {};
       const roleName = role.name || UI.performers[t.dataset.roleDel] || '이름 없는 역할';
-      if (!await UI.confirm({ title: `역할 '${roleName}'${window.hydWords.josa(roleName, '을/를')} 지울까요?`,
+      if (!await UI.confirm({ title: `역할 '${roleName}'${josa(roleName, '을/를')} 지울까요?`,
         body: '흐름 정의가 이 역할을 쓰거나 이 역할에 끝나지 않은 작업이 있으면 지울 수 없고, 그 까닭을 알려 줍니다. 지운 역할은 되살릴 수 없습니다.', ok: '지우기', danger: true })) return;
       if (await act(() => del(api('/api/roles/' + encodeURIComponent(t.dataset.roleDel))), r => `역할을 지웠습니다. ${roleKnowledge(r.knowledge, true)}`)) { await loadBoard(); render(); }
       return;
     }
     if (t.dataset.foldText) { st.open[t.dataset.foldText] = !st.open[t.dataset.foldText]; drawDetail(); }
   }
+  const dropAsk = () => UI.confirm({ title: '저장하지 않은 것을 버릴까요?', body: '쓰던 내용이 사라지고 되살릴 수 없습니다.', ok: '버리기', danger: true });
+  function onInput(e) { const form = e.target.closest('[data-ag-form]'); if (form && st.form) formEdited(form); }
   function onChange(e) {
+    if (e.target.name === 'agTools') { const box = e.target.closest('fieldset'); box.querySelector('[data-ag-servers]').hidden = e.target.value === 'all'; box.querySelectorAll('.flow-opt').forEach(n => n.toggleAttribute('data-on', n.contains(e.target))); }
     if (e.target.matches('select[data-map]')) setMap(e.target);
     if (e.target.matches('select[data-attach-to]')) {      // 붙일 에이전트를 골라야 [내 에이전트에 붙이기]가 켜진다
       const b = st.host.querySelector('[data-attach]');
@@ -523,17 +560,17 @@
       st.host = el;
       el.addEventListener('click', onClick);
       el.addEventListener('change', onChange);
+      el.addEventListener('input', onInput);
       el.addEventListener('submit', onSubmit);
     }
-    if (st.form) return;                 // 쓰는 중인 폼은 화면 전환으로 지우지 않는다
-    render();
+    if (!st.form) render();
     load();
   }
-  // 메뉴를 다시 열 때마다 다시 읽는다(셸 show) — 쓰는 중인 폼은 mount 가 그대로 둔다
+  // 메뉴를 다시 열 때마다 다시 읽는다(셸 show) — 쓰는 중인 폼은 그대로 다시 그린다(st.form)
   // pick(탭, 키): 다른 화면(도구 연결 · 질문하기)이 이 화면의 에이전트 · 스킬 하나를 고른 채 열 때 부른다
   // 관리 › 내 설정에서 되돌렸으면(이 화면이 그려져 있을 때) 고른 것 · 폼을 비우고 목록을 새로 읽는다
-  window.addEventListener('hyd-config-reset', e => { if (!st.host || !['all', 'agents'].includes(e.detail.scope)) return; st.form = null; st.pick = { agents: null, skills: null }; st.board = null; load(); });
-  window.hydAgents = { mount, show: mount, pick: (tab, key) => { st.tab = tab === 'skills' ? 'skills' : 'agents'; st.pick[st.tab] = key; st.form = null; } };
+  window.addEventListener('hyd-config-reset', e => { if (!st.host || !['all', 'agents'].includes(e.detail.scope)) return; st.form = null; st.forms = {}; keepForms(); st.pick = { agents: null, skills: null }; st.board = null; load(); });
+  window.hydAgents = { mount, show: mount, pick: (tab, key) => { st.tab = tab === 'skills' ? 'skills' : 'agents'; st.pick[st.tab] = key; leaveForm(); } };
   // 학생이 만든 에이전트의 이름을 처리 건 · 작업함 화면에도 (화면을 열지 않아도). 실패하면 그 화면들은 이름 대신 식별자를 보인다 —
   // 이 화면(에이전트)을 열면 같은 목록을 다시 읽어 실패 사유가 화면에 보인다. 여기서는 콘솔에 남긴다(삼키지 않는다)
   if (typeof API !== 'undefined') getJ(api('/api/agents')).then(registerNames).catch(e => console.error('에이전트 이름 목록을 읽지 못했습니다:', e.message));

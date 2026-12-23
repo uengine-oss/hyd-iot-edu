@@ -44,13 +44,15 @@ CHECK_TEXT = {"SCHEMA": "명령 형식이 맞지 않아 설비로 보내지 않�
               "WHITELIST": "이 설비가 받지 않는 조치라 보내지 않았습니다",
               "EXPIRED": "명령 시한이 지나 보내지 않았습니다",
               "DUPLICATE": "이미 보낸 명령이라 다시 보내지 않았습니다",
-              "APPROVAL": "승인 기록과 맞지 않는 명령이라 보내지 않았습니다",
-              "MODE": "설비가 원격 자동 모드가 아니어서 보내지 않았습니다 — 운전 모드를 원격 자동으로 돌린 뒤 다시 승인합니다",
+              "APPROVAL": "승인 기록과 내용이 다른 명령이라 설비로 보내지 않았습니다",
+              # 검사 ⑤ 의 다른 까닭: 기록이 다른 것이 아니라 아직 오지 않음(PC 가 바쁘면 늦는다) — 위조된 명령처럼 읽히지 않게 나눈다. 보내지 않는 것은 같다
+              "APPROVAL_LATE": "승인 기록이 제때 도착하지 않아 명령을 설비로 보내지 않았습니다. PC가 바쁘면 늦을 수 있습니다 — 잠시 뒤 다시 승인하세요",
+              "MODE": "설비가 원격 자동 모드가 아니어서 보내지 않았습니다 — 운전 모드를 원격 자동으로 돌린 뒤 다시 승인하세요",
               # 검사 ⑥ 의 다른 까닭: 운전 모드를 알 수 없음(상태를 받은 적 없음 · 마지막 상태가 낡음) — 「원격 자동이 아니어서」와 할 일이 다르다
-              "MODE_UNKNOWN": "설비 상태가 들어오지 않아 지금 운전 모드를 알 수 없어 보내지 않았습니다 — 설비 연결이 돌아온 뒤 다시 승인합니다",
+              "MODE_UNKNOWN": "설비 상태가 들어오지 않아 지금 운전 모드를 알 수 없어 보내지 않았습니다 — 설비 연결이 돌아온 뒤 다시 승인하세요",
               "RATE_LIMIT": "1초에 너무 많은 명령이 와서 보내지 않았습니다",
               # 검사는 통과했지만 설비로 넘길 길이 끊김(DMZ 브로커 연결 또는 공장 쪽 브리지) — 보내지 못한 명령을 「보냄」으로 적지 않는다(G3b-14)
-              PUBLISH_CHECK: "설비 통신(MQTT)이 끊겨 명령을 설비로 보내지 못했습니다 — 설비 연결이 돌아온 뒤 다시 승인합니다"}
+              PUBLISH_CHECK: "설비 통신(MQTT)이 끊겨 명령을 설비로 보내지 못했습니다 — 설비 연결이 돌아온 뒤 다시 승인하세요"}
 
 
 @dataclass
@@ -128,7 +130,8 @@ def validate(cmd: dict, st: GatewayState, now: datetime) -> Decision:
     # ⑤ approval ledger (A148): process recorded this exact command before publishing it
     problem = _approval_problem(cmd, st)
     if problem:
-        return Decision(False, "APPROVAL", problem, None)
+        late = cmd.get("approvalId") and cmd["cmdId"] not in st.approvals      # no record at all (gw/main waited for it) vs one that differs
+        return Decision(False, "APPROVAL", problem, None, "APPROVAL_LATE" if late else None)
     # ⑥ PLC mode (from the latest retained status)
     status = st.last_status.get(cmd["asset"])
     if not status:

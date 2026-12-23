@@ -70,7 +70,7 @@ def source_record(topic, partition, offset, payload, *, source='kafka', wire=_DE
             if asset and isinstance(cmd_id, str) and cmd_id:
                 kind, identity, semantic = 'REJECT', ['command-reject', cmd_id], stored
             else:
-                kind, error = 'INVALID', 'gateway rejection requires asset and detail.cmdId'
+                kind, error = 'INVALID', '명령 관문의 거절 기록에 설비(asset)나 명령 번호(cmdId)가 없습니다'
     elif topic == topics.K_ALERTS:
         aid, state = value.get('alertId'), value.get('state')
         if asset and isinstance(aid, str) and aid.strip() and state in ('RAISE', 'CLEAR'):
@@ -79,9 +79,9 @@ def source_record(topic, partition, offset, payload, *, source='kafka', wire=_DE
             # 정본으로 남으므로 「언제 났는가」는 처음 것 그대로다
             semantic = semantic_of(kind, value)
         else:
-            kind, error = 'INVALID', 'alert requires asset, alertId and RAISE/CLEAR'
+            kind, error = 'INVALID', '경보에는 설비(asset) · 경보 번호(alertId) · 상태(state — 발생 RAISE 또는 해제 CLEAR)가 있어야 합니다'
     elif not asset or '_raw' in value:
-        kind, error = 'INVALID', 'plant status requires an asset and an object payload'
+        kind, error = 'INVALID', '설비 상태에 설비(asset)가 없거나 JSON 객체가 아닙니다'
     elif isinstance(value.get('cmdId'), str) and value['cmdId'] and value.get('result') in ('DONE', 'REJECTED'):
         kind, identity = 'ACK', ['command-ack', value['cmdId']]
         # The PLC repeats its retained ACK in later heartbeats. Changing sensor
@@ -209,7 +209,7 @@ class does not execute a process, issue a command or declare business completion
                             'receipt_id': seen['id'], 'source_time': observed_at.isoformat() if observed_at else None}
             status, parent, error = ('INVALID' if record['kind'] == 'INVALID' else 'PENDING'), None, record['error']
             if record['kind']=='STATUS':          # 시각 없는 상태만 여기 온다 — 무엇이 잘못 들어왔는지 접수 기록으로 남긴다
-                status,error='INVALID','status requires an explicit source timestamp with timezone'
+                status,error='INVALID','설비 상태에 시간대가 있는 관측 시각(t)이 없습니다'
             if first:
                 parent = first['id']
                 status = 'DUPLICATE' if same_event(first, record) else 'CONFLICT'
@@ -249,15 +249,18 @@ class does not execute a process, issue a command or declare business completion
             return self.repo._row(c.execute('select * from process_source_inbox where tenant_id=%s and id=%s',
                                            (self.tenant_id, receipt_id)).fetchone())
 
-    def list(self, *, after_id=0, limit=100, status=None):
+    def list(self, *, before_id=None, limit=100, status=None):
+        """최근 접수부터. before_id 를 주면 그보다 앞선 것부터 이어서 — 전에는 처음 접수부터 줘, 방금 온 경보를 보려면 끝까지 넘겨야 했다."""
         if type(limit) is not int or not 1 <= limit <= 500:
-            raise ValueError('limit must be between 1 and 500')
+            raise ValueError('limit은 1~500 사이여야 합니다')
+        if before_id is not None and (type(before_id) is not int or before_id < 1):
+            raise ValueError('before_id는 1 이상의 접수 번호여야 합니다')
         if status is not None and status not in {'PENDING','CLAIMED','HANDLED','WAITING','FAILED','DUPLICATE','CONFLICT','INVALID'}:
-            raise ValueError('unknown source status')
+            raise ValueError(f'접수 상태에 없는 값입니다: {status}')
         with self.repo._conn() as c:
             return [self.repo._row(r) for r in c.execute('''select * from process_source_inbox
-                where tenant_id=%s and id>%s and (%s::text is null or status=%s) order by id limit %s''',
-                (self.tenant_id,after_id,status,status,limit)).fetchall()]
+                where tenant_id=%s and (%s::bigint is null or id<%s) and (%s::text is null or status=%s) order by id desc limit %s''',
+                (self.tenant_id,before_id,before_id,status,status,limit)).fetchall()]
 
     def _standalone(self):
         if getattr(self.repo._local, 'connection', None) is not None:
@@ -288,7 +291,7 @@ class does not execute a process, issue a command or declare business completion
             c.execute('''update process_source_inbox set
                 status=case when failures+1 >= %s then 'FAILED' else 'PENDING' end,
                 failures=failures+1,owner=null,claim_token=null,lease_until=null,
-                error='source handler lease expired',next_attempt_at=now(),
+                error='처리하던 중에 끊겨 다시 처리합니다',next_attempt_at=now(),
                 history=history || jsonb_build_array(jsonb_build_object(
                     'event','lease_expired','at',now(),'owner',owner,'token',claim_token,'attempt',attempts))
                 where tenant_id=%s and status='CLAIMED' and lease_until<=now()''',

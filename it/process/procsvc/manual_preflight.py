@@ -10,14 +10,14 @@ from . import kgadmin, manual_knowledge, manual_references
 # 검사 문장의 칸 이름(학생 화면 말) — 검토 화면의 칸 이름과 같다
 FIELD_LABELS = {'link.failureMode': '고장 유형', 'link.approver': '승인 역할', 'link.parts': '구매 부품', 'link.addresses': '대상 원인',
                 'link.affects': '영향 대상', 'component': '구성 요소', 'symptoms': '증상', 'leads_to': '이어지는 고장 유형',
-                'failure_mode': '고장 유형', 'parts': '부품', 'disturbs': '흔드는 상태 변수', 'cause': '원인', 'outputs': '규칙 결과',
+                'failure_mode': '고장 유형', 'parts': '부품', 'disturbs': '영향을 받는 상태 변수', 'cause': '원인', 'outputs': '규칙 결과',
                 'applies_to': '규칙 적용 대상', 'penalizes': '감점 지표', 'sensors': '관측 센서', 'tag': '태그'}
 
 #: 없는 것을 가리켰을 때 할 일 — 문서가 새로 만들 수 있는 것(고장 유형 · 원인 · 절차), 문서가 새 항목으로 제안하고 사람이 넣기를 고르는 것(그 설비의
 #: 구성 요소 · 증상 · 센서 — manual_knowledge.NEW_KINDS), 지금 지식에 있는 것에서만 고를 수 있는 것(경보 패턴 · 부품 · 공급사 · 상태 변수 · 성과 지표 —
 #: 문서 적재는 이것들을 새로 만들지 않는다), 포털에서 만들 수 있는 것(승인 역할)을 갈라 말한다. 다른 분야의 문서가 여기서 막히면 「지금 지식에 없습니다」만으로는
 #: 문서를 고칠지 지식을 고칠지 알 수 없다(전수검사 10-G7).
-#: 검토 화면에서 고칠 수 있는 칸은 절차의 영향 · 구매 부품 · 승인 역할뿐이고, 지식 후보(고장 유형 · 원인 · 증거 · 규칙)는 [적재에서 제외]만 할 수 있다 — 「고르세요」라고 하면
+#: 검토 화면에서 고칠 수 있는 칸은 절차의 번호 · 이름 · 고장 유형 · 영향 · 구매 부품 · 승인 역할이고, 지식 후보(고장 유형 · 원인 · 증거 · 규칙)는 [적재에서 제외]만 할 수 있다 — 「고르세요」라고 하면
 #: 고를 칸이 없는 학생이 길을 잃는다(C13). 그래서 고칠 칸이 있는 곳과 없는 곳의 길을 함께 말한다.
 _PICK = ('문서 적재는 {what_을} 새로 만들지 않아, 지금 지식에 없는 {what_을} 가리킨 이 항목은 이대로 적재할 수 없습니다 — 절차의 영향 · 구매 부품 칸이면 '
          '지금 지식에 있는 {what_으로} 고치고, 지식 후보(고장 유형 · 원인 · 증거 · 규칙)면 그 항목을 적재에서 제외하세요')
@@ -41,6 +41,7 @@ REFERENCE_HELP = {
 def validate(proposal, catalog):
     """Use a successfully read current catalog; never invent reviewed/by or modify proposals."""
     original = deepcopy(proposal)
+    from .manual_graph import LABEL_KO, NUMBER_TAKEN
     issues = []
     notices = []      # 고칠 곳이 아니라 사람이 알고 넘어갈 것(검토 필요 수에 세지 않는다)
 
@@ -57,7 +58,7 @@ def validate(proposal, catalog):
     if overrides is None:
         overrides = {}
     elif not isinstance(overrides, dict):
-        issue('LINKS_INVALID', None, 'links', '검토 연결은 SOP별 객체여야 합니다')
+        issue('LINKS_INVALID', None, 'links', '검토한 연결을 읽지 못했습니다. 문서를 다시 열어 검토하세요')
         overrides = {}
     for p in procedures:
         sop = p['id']
@@ -162,7 +163,7 @@ def validate(proposal, catalog):
             for v in r[field]:
                 if v.startswith('SOP-'):
                     if v not in existing_sops:
-                        issue('SOP_NOT_FOUND', r['id'], field, f"{r['id']}: {v} SOP 참조가 현재 지식에 없습니다")
+                        issue('SOP_NOT_FOUND', r['id'], field, f"{r['id']}: 이 규칙이 가리키는 절차 {v}{particle(v, '이')} 이 문서에도 지금 지식에도 없습니다. 규칙을 적재에서 제외하세요")
                 else:
                     ref(r['id'], field, v, 'causes' if v.startswith('cause:') else 'skills')
         ref(r['id'], 'penalizes', r['penalizes'], 'measures')
@@ -172,12 +173,8 @@ def validate(proposal, catalog):
         if referenced and not any(i.get('sop') == referenced['id'] for i in issues):
             continue
         issue('SOP_OWNERSHIP_CONFLICT', conflict.get('sop'), 'conflicts',
-              f"{conflict.get('sop')}: " + ('이미 적재된 다른 문서가 가진 SOP 번호라 새 문서로는 적재하지 않습니다(덮어쓰지 않습니다). '
-                                            '그 문서를 다시 올린 것이면 문서 올리기의 「등록할 문서」 칸에서 「새 문서 등록」 대신 그 문서(… · 문서 개정)를 고르고 '
-                                            '다시 올리세요 — 개정으로 올라갑니다. 다른 문서라면 원문의 SOP 번호가 겹치지 않아야 합니다'
-                                            if conflict.get('kind') == 'other_document' else
-                                            '기본 제공 지식 · 조치 방법 화면에서 만든 조치 방법이 가진 SOP 번호라 문서로는 적재하지 않습니다(덮어쓰지 '
-                                            '않습니다). 원문의 SOP 번호가 겹치지 않아야 합니다'))
+              f"{conflict.get('sop')}: 이 절차 번호는 " + ('이미 적재된 다른 문서의' if conflict.get('kind') == 'other_document' else
+                                                      '기본 제공 지식이나 「지식 › 조치 방법」 화면의') + f" 조치 방법이 이미 씁니다. {NUMBER_TAKEN}")
     for conflict in original.get('knowledge_conflicts') or []:
         # Extraction metadata describes the original definitions. An explicit
         # reviewed knowledge body may remove a definition and retain its ID as
@@ -189,7 +186,6 @@ def validate(proposal, catalog):
                 continue
         # 무엇이 이미 있고 누가 가졌는지, 그래서 무엇을 하면 되는지를 말한다(전에는 「기존 지식의 소유권 충돌입니다. 원문과 기존 지식을 대조하세요」뿐이었다).
         # 적재가 같은 것을 거절하는 문장(manual_graph._validate_targets)과 같은 길이다: 이 항목을 빼면 남은 항목은 이미 있는 그 항목을 가리킨다
-        from .manual_graph import LABEL_KO
         kind = LABEL_KO.get(conflict.get('label'), '항목')
         holder = (f"다른 문서 「{conflict['owner_name']}」가 넣은 것" if conflict.get('owner_name') else
                   '다른 문서가 넣은 것' if conflict.get('kind') == 'other_document' else '기본 제공 지식이나 「지식 › 조치 방법」 화면에서 만든 것')
@@ -225,8 +221,8 @@ def validate(proposal, catalog):
             continue
         if p.get('failureMode') in outside:
             notices.append(dict(code='CANDIDATE_OUTSIDE_PLANT', sop=p['id'], field='knowledge.rules',
-                                message=f"{p['id']}: 이 절차가 고치는 고장은 판단 엔진이 다루는 설비({' · '.join(sorted(a['code'] for a in catalog['assets'] if a.get('code')))})의 구성 요소가 아닌 곳에서 생겨, 판단 엔진의 "
-                                        "조치 후보 규칙이 이 절차에 닿지 않습니다 — 그 설비를 맡은 에이전트가 지식 지도에서 이 절차를 읽어 씁니다"))
+                                message=f"{p['id']}: 이 절차는 이 시스템이 운영하는 설비({' · '.join(sorted(a['code'] for a in catalog['assets'] if a.get('code')))})의 것이 아니어서, 경보가 날 때 "
+                                        "조치 후보로 나오지 않습니다. 그 설비를 맡은 에이전트가 지식 지도에서 이 절차를 읽어 씁니다"))
             continue
         siblings = sorted({s for cause in p.get('addresses') or [] for s in covering.get(cause, []) if s != p['id']})
         if not is_candidate(p) and siblings and all(cause in covering for cause in p['addresses']):
@@ -234,7 +230,7 @@ def validate(proposal, catalog):
             if not (relation in kgadmin.CORRECTIVE_RELATIONS and p.get('failureMode') in joinable):
                 notices.append(dict(code='CANDIDATE_NOT_DIRECT', sop=p['id'], field='knowledge.rules', siblings=siblings,
                                     message=f"{p['id']}: 판단의 조치 후보에 직접 나오지 않는 절차입니다. 같은 원인의 {' · '.join(siblings)}{particle(' · '.join(siblings), '이')} 후보로 나옵니다. "
-                                            f"그 절차의 결과에 따라 이어지는 절차라면 그대로 두세요. 경보에서 바로 고를 조치라면 조치 후보 규칙을 더하세요"))
+                                            f"그 절차의 결과에 따라 이어지는 절차라면 그대로 두세요. 경보에서 바로 고를 조치라면 AI 추출을 다시 하세요"))
             continue
         if p['id'] in own_outputs or kgadmin.skill_id(p['id']) in own_outputs:
             continue
@@ -242,8 +238,8 @@ def validate(proposal, catalog):
         if relation in kgadmin.CORRECTIVE_RELATIONS and p.get('failureMode') in joinable:
             continue
         issue('CANDIDATE_RULE_MISSING', p['id'], 'knowledge.rules',
-              f"{p['id']}: 이 절차를 조치 후보로 내는 규칙이 없어 판단이 이 절차를 후보로 내지 못합니다. 원문이 후보 조건을 말하면 "
-              f"조치 후보 규칙(결과에 {p['id']}을 둔 선택 규칙)을 더하세요")
+              f"{p['id']}: 이 절차를 조치 후보로 올리는 규칙이 없어, 경보가 나도 AI가 이 절차를 후보로 내지 않습니다. 원문에 이 절차를 언제 쓰는지 "
+              "적혀 있으면 AI 추출을 다시 하세요")
     execution = []
     pm_outputs = {ref for r in k.get('rules') or []
                   if r.get('effect') == 'SELECT' and r.get('table') == 'dt:action-candidates'
@@ -255,9 +251,9 @@ def validate(proposal, catalog):
             own_issues = [i for i in issues if i.get('sop') == p['id']]
             if not isinstance(raw_link, dict) or not raw_link.get('maintenance_policy'):
                 own_issues.append(dict(code='PM_SCOPE_POLICY_REQUIRED',sop=p['id'],field='link.maintenance_policy',
-                    message='실제 정기 정비 실행에는 원문의 정비 묶음 · 적용 설비 · 주기 · 필수 부품 정책이 필요합니다'))
+                    message='원문에서 정비 주기 · 적용 설비 · 정비 묶음 · 부품을 뽑지 못했습니다. 이것이 없으면 정기 정비 때 이 절차를 쓰지 못합니다'))
             own_issues.append(dict(code='PM_ACTUAL_CONTEXT_REQUIRED',sop=p['id'],field='pm_context',
-                                  message='적재 전 구조 검사는 실제 운전 시간 · 정비 요청 · 정비 시간대 · 재고 · 인력을 보지 않습니다. 실행할 때 다시 확인합니다'))
+                                  message='문서의 내용만 검사했습니다. 운전 시간 · 정비 요청 · 정비 시간 · 재고 · 인력은 실행할 때 확인합니다'))
             execution.append(dict(sop=p['id'],executable=True,ready=False,issues=own_issues,
                                   execution_checked=False,evaluation_mode='structural'))
         if isinstance(raw_link, dict) and raw_link.get('scope') == 'purchase':
@@ -266,14 +262,14 @@ def validate(proposal, catalog):
             if explicit is True and not raw_link.get('purchase_comparison_policy'):
                 # 2026-10-25 수업 한 바퀴: 정책 없는 PR-07 개정을 적재하자 C 판단이 「검토된 원문 정책이 없습니다」로 보류됐다(agentsvc cards → compare)
                 own_issues.append(dict(code='PURCHASE_COMPARISON_POLICY_REQUIRED', sop=p['id'], field='link.purchase_comparison_policy',
-                                       message='실제 구매 판단에는 원문의 총비용 비교 기준(불량 1건 손실 · 전수 검사 기준 · 비용) 정책이 필요합니다'))
+                                       message='원문에서 총비용을 비교하는 기준(불량 1건 손실 · 전수 검사 기준 · 검사 비용)을 뽑지 못했습니다. 이것이 없으면 구매를 판단할 때 이 절차를 비교하지 못합니다'))
             if issues and not own_issues:
                 own_issues = [dict(code='BATCH_NOT_READY',sop=p['id'],field='validation',
-                                   message='같은 제안의 지식·규칙 또는 다른 절차 검사 오류가 남아 있습니다')]
+                                   message='이 문서의 다른 절차나 규칙에 아직 확인할 것이 남아 있습니다')]
             execution.append(dict(sop=p['id'], executable=explicit,
                                   ready=explicit is True and not issues and not own_issues, issues=own_issues,
                                   evaluation_mode='structural', execution_checked=False,
-                                  source_notice='구매 지식의 구조 검사 결과입니다. 실제 견적·재고·공급사 조건과 실행 시점의 업무 사실은 확인하지 않았습니다. 승인 전에 실제 조건을 다시 검사해야 합니다.'))
+                                  source_notice='문서의 내용만 검사했습니다. 견적 · 재고 · 공급사는 구매를 승인할 때 다시 확인합니다.'))
     result = dict(checked=True, technical_ready=not issues, needs_human_review=True, can_commit=False, issues=issues)
     result['source_value_warnings'] = manual_knowledge.source_value_warnings(original)
     result['notices'] = notices

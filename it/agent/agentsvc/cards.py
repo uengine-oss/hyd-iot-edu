@@ -12,8 +12,9 @@ LLM 없이 결정론적이다. 같은 그래프 · 같은 사실이면 같은 �
 from __future__ import annotations
 import hashlib
 import json
+import re
 from hydcommon import ranking, bsc
-from hydcommon.maintenance_policy import PM_PATTERN
+from hydcommon.maintenance_policy import PM_PATTERN, UNSCHEDULED
 from hydcommon.skill_scope import PURCHASE_PATTERN, purchase_rule_problem
 from hydcommon.words import josa, particle
 
@@ -25,7 +26,7 @@ LOAD_DESIGN = 90.0                                                      # 정상
 #: tradeoff = 성과 지표 경로의 조건(bsc.evaluate_paths 의 TRUE · FALSE · UNKNOWN — 화면 말은 적용 · 미적용 · 미확인: enterprise.js CHECK_STATUS)을 점수에 어떻게 넣었는가, cost = 구매 비교(견적 총비용), unresolved = 공급사 미정
 CONDITION_MODES = {
     'tradeoff': '성과 지표 경로의 조건이 「적용」인 영향만 점수에 넣고 「미적용」은 뺍니다. 「미확인」인 영향은 순위 규칙이 정한 대로 어림해 넣습니다.',
-    'cost': '실제 부품 견적의 총비용이 낮은 순서입니다. 승인 공급사 목록(AVL) · 납기 규정은 따로 검사합니다.',
+    'cost': '부품 견적으로 계산한 총비용이 낮은 순서입니다. 승인 공급사 목록(AVL) · 납기 규정은 따로 검사합니다.',
     'unresolved': '공급사가 정해지지 않아 순위를 계산하지 않았습니다.',
 }
 
@@ -121,12 +122,42 @@ def candidate_facts(base: dict, skill: dict, forecasts: dict, suppliers: dict) -
     return f
 
 
-MAINTENANCE_ORDER = "WO_CREATE"      # 정비 작업지시 — 이 동작이 있는 카드만 정비 시점(창 · 즉시)을 가진다
-#: 다음 예정된 정비 시간(CMMS 정비 계획 · 운전시간 계수기 한 행의 이번 야간 창) — 완화 조치 카드의 작업지시가 가는 창
+MAINTENANCE_ORDER = "WO_CREATE"      # 정비 작업지시 — 이 동작이 있는 카드만 정비 시점(창 · 즉시 · 미정)을 가진다
+#: 다음 예정된 정비 시간(CMMS 정비 계획 · 운전시간 계수기 한 행의 이번 야간 창) — 원문이 예정된 정비 시간에 한다고 적은 카드의 작업지시가 가는 창
 NEXT_WINDOW = "hours_at_next_window"
+FOLLOWING_WINDOW = "hours_at_following_window"      # 원문이 「그다음 예정된 정비 시간에」라고 적은 때
 IMMEDIATE = {"immediate": True, "name": "즉시 (지금 정지하고 시행)", "label": "즉시"}
-NO_MAINTENANCE_WINDOW = ("이 조치의 정비 요청를 시행할 다음 예정된 정비 시간을 정비 시스템(CMMS)에서 찾지 못했습니다 — 정비 시점을 정할 수 없어 "
+#: 원문에 설비를 세우는지도 언제 하는지도 없는 정비 — 정한 듯 채우지 않는다. label 은 정비 요청의 시기로 그대로 등록된다(work_orders 도 이 말을 쓴다)
+UNDECIDED = {"undecided": True, "name": "정지 여부 미확인 · 시기 미정", "label": UNSCHEDULED}
+NO_MAINTENANCE_WINDOW = ("원문은 예정된 정비 시간에 한다고 적었는데 정비 시스템(CMMS)에서 다음 예정된 정비 시간을 찾지 못했습니다. 언제 정비할지 정할 수 없어 "
                          "실행 후보에서 뺍니다")
+
+# 조치가 설비를 세우는지 · 언제 하는지는 지식에 칸이 없다. 있는 사실은 원문 절차의 단계 글뿐이라, 거기에 적힌 것만 읽고 적혀 있지 않으면 미정으로 둔다.
+#: 「설비를 정지하고 …」 · 「생산 중인 오더를 멈추고 …」 · 「잠금(LOTO)을 건다」 — 세우고 하는 작업이라고 적은 말(부정 · 「정지 시간」 같은 이름은 아니다)
+_STOP_SAID = re.compile(
+    r"(?:설비|장비|기계|라인|펌프|모터|생산|가동|운전|오더)(?:을|를|은|는)?\s*(?:완전히\s*|먼저\s*)?"
+    r"(?:정지(?:하고|하여|해서|한다|합니다|한\s|시키|시킨|시켜|\s*(?:후|뒤))|멈추고|멈추어|멈춰|멈춘|세우고|세워|세운|끄고|끈\s)"
+    r"|LOTO\)?(?:을|를)?\s*(?:건|걸|확인|실시|하고|한다|합니다)")
+#: 「야간 예정된 정비 시간에 … 세척한다」 — 정비하는 일 자체를 예정된 때에 한다고 적은 말. 때만 나오는 문장(「다음 정비까지 유온을 기록한다」 · 「다음 점검 때 시료를
+#: 다시 채취한다」 · 「야간 점검 때 발견한 누설」 · 「계획 정비 일정에 교체 이력을 적는다」)은 그 정비를 언제 하는지가 아니다
+_SCHEDULE_SAID = re.compile(
+    r"(?:예정된|다음|야간|주말|월간|계획)\s*(?:예정된\s*)?(?:정기\s*)?(?:정비|정지|점검)\s*(?:시간|창|기간|일정)?\s*(?:에|으로|때)\s"
+    r"[^.。]*?(?:정비|교체|교환|세척|청소|수리|보수|분해|조정|보강|작업|시행|실시|수행)(?:을|를)?\s*(?:한|하|합|해|마)"
+    r"|(?:예정된|다음|야간|주말|월간|계획)\s*(?:예정된\s*)?(?:정기\s*)?(?:정비|정지|점검)\s*(?:시간|창|기간|일정)?\s*(?:에|으로|때)\s[^.。]*?(?:작업\s*지시|정비\s*요청|오더)(?:을|를)?\s*(?:건|걸|낸|내|발행|등록|잡)")
+#: 「정지하고 하는 작업이 아니다」 · 「LOTO 확인 없이 할 수 있다」 — 같은 문장이 뒤에서 부정하면 세운다고 적은 것이 아니다
+_DENIED = re.compile(r"아니(?:다|며|고|라)|아닌|않(?:아도|고|는|습|다)|없이|(?:할|될)\s*수\s*없")
+#: 「진동이 크면 설비를 정지하고 …」처럼 조건이 붙은 문장은 늘 세운다는 뜻이 아니다
+_CONDITIONAL = re.compile(r"(?:으면|하면|되면|이면|크면|높으면|낮으면|경우|필요\s*시|필요할\s*때)(?=[\s,])")
+
+
+def _said(skill: dict, pattern: re.Pattern) -> str | None:
+    """원문 절차의 단계 가운데 그 말을 적은 문장 하나(앞 단계부터). 조건이 붙었거나 뒤에서 부정한 문장은 세지 않는다. 없으면 None."""
+    for step in sorted(skill.get("steps") or [], key=lambda s: s.get("order") or 0):
+        for sentence in re.split(r"(?<=[.。])\s+", str(step.get("text") or "")):
+            hit = pattern.search(sentence)
+            if hit and not _CONDITIONAL.search(sentence[:hit.start()]) and not _DENIED.search(sentence[hit.start():]):
+                return sentence.strip()
+    return None
 
 
 def _commands(skill: dict) -> list[dict]:
@@ -138,11 +169,13 @@ def option_window(compliance: list[dict], sid: str, skill: dict, windows: dict |
     (process 가 승인한 카드의 window 를 CMMS 요청에 싣는다, procsvc/instances._run_work_order)가 모두 이 값을 읽는다(검진 G1-05 · 06).
 
       ① 이 카드에만 걸린 규정이 시험하는 창 변수(windows_by_variable)가 있으면 그 예정된 정비 시간(C3 정기 정비: 이번 창 · 미룬 창).
-      ② 정지 명령(STOP)과 작업지시를 함께 내는 카드는 「명시 정지 명령 뒤 즉시 정비」.
-      ③ 지금 설비 설정을 바꾸는 완화 조치(명령)와 작업지시를 함께 내는 카드(예: SOP-COOL-13 「부하 70 %와 야간 핀 세척」)는 완화한 채
-         운전하다 다음 예정된 정비 시간(NEXT_WINDOW)에 작업한다 — 그 창을 모르면 시점을 지어내지 않고 None.
-      ④ 작업지시만 내는 카드(예: SOP-COOL-14 쿨러 핀 세척 「설비를 정지하고 … LOTO」, SOP-PM-12 「지금 바로 정지하고 시행」)는 지금
-         설비를 세우고 시행한다(즉시).
+      ② 정지 명령(STOP)과 작업지시를 함께 내는 카드는 「설비 정지 명령 뒤 즉시 정비」.
+      ③ 원문 단계가 예정된 정비 시간에 한다고 적은 카드(예: SOP-COOL-13 「야간 예정된 정비 시간에 … 핀 세척」)는 그때까지 운전하다
+         다음 예정된 정비 시간(NEXT_WINDOW)에 작업한다 — 그 창을 모르면 시점을 지어내지 않고 None(실행 후보에서 빠진다).
+      ④ 작업지시만 내고 원문 단계가 설비를 세우고 한다고 적은 카드(SOP-COOL-14 쿨러 핀 세척 「설비를 정지하고 … 잠금(LOTO)을 건다」,
+         SOP-PM-12 「… 설비를 정지한다」)는 지금 설비를 세우고 시행한다(즉시). 근거가 된 문장을 said 에 싣는다.
+      ⑤ 그 밖(예: SOP-COOL-15 캐비닛 환기 보강 — 필터 청소 · 배기 팬 점검뿐)은 세우는지도 언제인지도 원문에 없다: UNDECIDED. 예측 · 생산 ·
+         순위는 정비하기 전 상태로 계산하고, 정비 요청은 「일정 미정」으로 등록된다. 전에는 이런 카드를 모두 「지금 정지」로 채웠다.
     작업지시가 없는 카드(명령만 · 발주만)에는 정비 시점이 없다(None)."""
     windows = windows if isinstance(windows, dict) else {}
     for r in compliance:
@@ -156,11 +189,14 @@ def option_window(compliance: list[dict], sid: str, skill: dict, windows: dict |
         return None
     commands = _commands(skill)
     if any(a["code"] == "STOP" for a in commands):
-        return dict(immediate=True, label="즉시", name="명시 정지 명령 뒤 즉시 정비")
-    if commands:
-        w = windows.get(NEXT_WINDOW)
-        return dict(w, basis=NEXT_WINDOW) if isinstance(w, dict) and w.get("id") else None
-    return dict(IMMEDIATE)
+        return dict(immediate=True, label="즉시", name="설비 정지 명령 뒤 즉시 정비")
+    when = _said(skill, _SCHEDULE_SAID)
+    if when:
+        basis = FOLLOWING_WINDOW if re.search(r"그\s*다음\s*(?:예정된|정비|정기)", when) else NEXT_WINDOW
+        w = windows.get(basis)
+        return dict(w, basis=basis) if isinstance(w, dict) and w.get("id") else None
+    stop = None if commands else _said(skill, _STOP_SAID)
+    return dict(IMMEDIATE, said=stop) if stop else dict(UNDECIDED)
 
 
 def stops_now(window: dict | None) -> bool:
@@ -168,10 +204,28 @@ def stops_now(window: dict | None) -> bool:
     return bool(isinstance(window, dict) and window.get("immediate"))
 
 
+def option_windows(compliance: list[dict], skills: dict[str, dict], windows: dict | None) -> dict[str, dict | None]:
+    """후보마다의 정비 시점(카드 id → option_window) — 예측 · 승인 검사 · 시험 실행이 같은 값을 본다."""
+    return {sid: option_window(compliance, sid, k, windows) for sid, k in skills.items()}
+
+
+def undecided(window: dict | None) -> bool:
+    """정비를 언제 하는지 · 설비를 세우는지 원문에 없는 카드인가(option_window ⑤)."""
+    return bool(isinstance(window, dict) and window.get("undecided"))
+
+
+#: 카드의 종류(화면 · 처리 건이 읽는다). 지식의 Skill.kind 는 구매 절차도 work_order 라(purchase_shape) 그대로 내면 구매안이 「정비 요청」으로
+#: 보인다 — 발주만 내는 카드는 구매다(procsvc/instances.action_kind 와 같은 말). 규칙이 시험하는 사실 skill_kind 는 지식의 값 그대로 둔다.
+def card_kind(skill: dict) -> str | None:
+    codes = {a.get("code") for a in skill.get("actions") or [] if a.get("code")}
+    return "purchase" if skill.get("scope") == "purchase" or codes == {"PR_CREATE"} else skill.get("kind")
+
+
 def production_effect(o: dict) -> str:
     """What the card does to production: a card that stops the plant now (a STOP command, or a work order done now —
     option_window) = stop, a load set-point under the design load = reduce, any other command = keep. A card without
     commands or work order (a purchase) falls back to its BSC losses (availability loss = stop, throughput loss = reduce).
+    A work order whose source does not say whether the plant stops is 'unknown' — neither stop nor keep is claimed.
     Live check 2026-10-04: judging every card by BSC losses marked all three cooler cards 'stop' because each lists
     생산량·가동률 ↓ in its trade-offs. 2026-10-30 검진 G1-05: 「지금 정지하고 세척」 카드가 명령이 없다고 'keep' 이 되어 납기 가점을 받았다."""
     if stops_now(o.get("window")):
@@ -184,6 +238,8 @@ def production_effect(o: dict) -> str:
         if load is not None and load < LOAD_DESIGN:
             return "reduce"
         return "keep"
+    if undecided(o.get("window")):
+        return "unknown"
     measures = {l.get("measure") for l in o.get("losses") or []}
     if measures & STOP_MEASURES:
         return "stop"
@@ -203,7 +259,8 @@ def score_option(o: dict, facts: dict, policy: dict) -> dict:
         'penalty_total':sum(ranking.number(p.get('penalty') or 0) for p in o['penalties']),
         'precedent_share':o['precedent']['share'] if o['precedent'] else 0,
         'production':o.get('production') or production_effect(o)}
-    return ranking.score(policy, features, facts)
+    # 생산을 멈추는지 모르는 카드: 생산 영향을 보는 항목(납기)은 멈춘다고도 안 멈춘다고도 치지 않고 0점으로 두고, 어느 항목인지 uncounted 로 남긴다
+    return ranking.score(policy, features, facts, unknown={'production'} if features['production'] == 'unknown' else ())
 
 
 def rank_policy(rules, facts):
@@ -234,7 +291,7 @@ def compliance_applies(rule, skill):
     physical = {'forecast_ts1', 'forecast_ps1'}
     if skill.get('scope') == 'purchase' and any(t.get('variable') in physical for t in rule.get('tests') or []):
         if rule.get('applies'):
-            raise ValueError('구매 SOP 규정에 물리 예측 조건을 연결할 수 없습니다')
+            raise ValueError('구매 절차에 걸린 규정이 예측 유온 · 압력을 봅니다. 구매안에는 설비 예측이 없어 그 규정을 검사할 수 없습니다 — 지식의 규정을 확인하세요')
         return False
     return True
 
@@ -341,7 +398,7 @@ def evaluate(dmn: list[dict], skills: dict[str, dict], base_facts: dict, forecas
     precedents: t3_precedents rows. suppliers: id -> {avl}. Returns options ranked + recommendation + rule trace.
     measure_weights (B5 What-if 시험 실행만): 성과 지표별 중요도 배수 — BSC 득실의 무게에 곱한다. 없으면 지금과 같다."""
     if evaluation_mode not in ('rule_analysis', 'execution'):
-        raise ValueError('카드 평가 모드는 규칙 비교 또는 실제 실행 검사여야 합니다')
+        raise ValueError('조치 후보를 계산하는 방식은 규칙 비교(rule_analysis)나 실행 검사(execution)여야 합니다')
     tables = _by_decision(dmn)
     trace = []
     skills = scoped_skills(base_facts.get('pattern'), skills, base_facts.get('purchase_part'))
@@ -392,11 +449,11 @@ def evaluate(dmn: list[dict], skills: dict[str, dict], base_facts: dict, forecas
         if forecast_contexts is not None and economic is None and unresolved is None:
             if not forecast_context or forecast_context.get('error'):
                 violations.append({'rule':'forecast:model-unavailable', 'effect':'EXCLUDE',
-                    'annotation':'현재 조치 예측을 확인할 수 없습니다: ' + str((forecast_context or {}).get('error', 'missing forecast')),
+                    'annotation':'현재 조치 예측을 확인할 수 없습니다: ' + str((forecast_context or {}).get('error', '예측값이 없습니다')),
                     'sources':['forecast:model-binding']})
             elif forecast_context.get('predicted_interlocks'):
                 violations.append({'rule':'forecast:predicted-interlock', 'effect':'EXCLUDE',
-                    'annotation':'예측 구간의 PLC 인터록: ' + ', '.join(forecast_context['predicted_interlocks']),
+                    'annotation':'이 조치대로 운전하면 보호 정지(인터록)에 걸린다고 예측했습니다: ' + ', '.join(forecast_context['predicted_interlocks']),
                     'sources':[forecast_context['model_id']]})
         for r in ([] if unresolved else tables.get("dec:compliance", [])):     # no supplier: every supplier rule would be unknown
             if not compliance_applies(r, k):
@@ -422,8 +479,10 @@ def evaluate(dmn: list[dict], skills: dict[str, dict], base_facts: dict, forecas
         if measure_weights:
             effects = [dict(t, baseWeight=t["weight"], weight=round(t["weight"] * measure_weights.get(t["measure"], 1.0), 6)) for t in effects]
         p = prec_by.get(sid)
-        o = {"id": sid, "sopId": k.get("sopId"), "name": k.get("name"), "kind": k.get("kind"), "description": k.get("description"),
+        o = {"id": sid, "sopId": k.get("sopId"), "name": k.get("name"), "kind": card_kind(k), "description": k.get("description"),
              "source_id": k.get('source_id'), "pattern": base_facts.get('pattern'),
+             # 고장이 난 구성 요소(지식 FailureMode -OCCURS_IN-> Component) — 냉각 조치 뒤에 남기는 정비 요청이 「무엇을 손볼지」로 쓴다(procsvc/work_orders)
+             "component": base_facts.get('failure_component'),
              "evaluation_mode": evaluation_mode, "execution_checked": evaluation_mode == 'execution',
              "resolvedSupplier": k.get("resolvedSupplier"), "supplier_policy": k.get("supplier_policy"),
              "relation": k.get("relation"), "approver": k.get("approver"), "actions": k.get("actions") or [], "steps": k.get("steps") or [],
@@ -440,8 +499,8 @@ def evaluate(dmn: list[dict], skills: dict[str, dict], base_facts: dict, forecas
         if window:
             o["window"] = window
         elif any(a.get("code") == MAINTENANCE_ORDER for a in k.get("actions") or []):
-            # 작업지시를 내는 카드인데 언제 시행할지 모른다(완화 조치 뒤 다음 예정된 정비 시간에 작업하는 카드 — 그 시간을 업무 시스템에서 찾지
-            # 못함). 승인하면 작업지시가 「즉시」로 등록되거나 정비 단계가 멈춘다 — 사람이 승인 전에 알고 다른 카드를 고르게 실행 후보에서 뺀다.
+            # 원문은 예정된 정비 시간에 한다는데 그 시간을 업무 시스템에서 찾지 못했다. 승인하면 정비 단계가 멈춘다 — 사람이 승인 전에 알고
+            # 다른 카드를 고르게 실행 후보에서 뺀다(원문에 때가 아예 없는 카드는 UNDECIDED 라 여기 오지 않는다).
             o["violations"].append({"rule": "execution:maintenance-window", "effect": "EXCLUDE", "annotation": NO_MAINTENANCE_WINDOW,
                                     "sources": [k["source_id"]] if k.get("source_id") else []})
             o["feasible"] = False
@@ -485,7 +544,7 @@ def evaluate(dmn: list[dict], skills: dict[str, dict], base_facts: dict, forecas
     compared = [o['economicComparison']['policy'] for o in options if o.get('economicComparison')]
     priced = [o for o in options if not o.get('supplierUnresolved')]
     if compared and (len(compared) != len(priced) or any(x != compared[0] for x in compared[1:])):
-        raise ValueError('구매 후보 전체에 동일한 검토 원문 총비용 비교 정책이 필요합니다')
+        raise ValueError('구매 후보마다 총비용을 비교하는 규정이 다르거나 없어 순위를 정할 수 없습니다 — 지식의 구매 절차가 같은 문서 규정을 쓰는지 확인하세요')
     lvl = lambda o: (o.get("approver") or {}).get("level") or 9
     options.sort(key=lambda o: (not o["feasible"], o["score"] is None, -(o["score"] or 0), lvl(o)))
     for i, o in enumerate(options):
@@ -497,8 +556,8 @@ def evaluate(dmn: list[dict], skills: dict[str, dict], base_facts: dict, forecas
         rank_rule = next((r for r in tables.get('dec:rank-actions', []) if r['rule']==options[0]['rankingEvidence']['rule']), None)
     return {"options": options, "recommended": rec["id"] if rec else None, "trace": trace,
             "evaluation_mode": evaluation_mode, "execution_checked": evaluation_mode == 'execution',
-            "execution_notice": ('규칙 비교·모의 순위입니다. 실제 승인·실행 준비를 검사한 결과가 아닙니다.' if evaluation_mode == 'rule_analysis'
-                                 else '실제 실행 조건 검사 결과입니다. 별도 승인과 실행이 필요합니다.'),
+            "execution_notice": ('규칙으로 비교한 모의 순위입니다. 승인 · 실행할 수 있는 상태인지는 검사하지 않았습니다.' if evaluation_mode == 'rule_analysis'
+                                 else '승인하면 실행할 수 있는지까지 검사한 결과입니다. 승인과 실행은 따로 합니다.'),
             "rankRule": dict(_cite(rank_rule), rankingPolicy=ranking.validate(rank_rule['rankingPolicy'])) if rank_rule else None,
             "explanation": explain(options, rec, base_facts,
                                    [t["rule"] for t in trace if t["decision"] == "dec:action-candidates" and t["fired"]])}
@@ -537,7 +596,14 @@ def _excluded(options: list[dict]) -> str:
     return "; ".join(f"{' · '.join(names)} — {reason}" for reason, names in by_reason.items())
 
 
-_PRODUCTION = {'keep': '유지', 'reduce': '감산'}
+_PRODUCTION = {'keep': '그대로 두는', 'reduce': '줄이는'}
+
+
+def due_text(hours) -> str:
+    """납기 한 마디: 남았으면 「납기까지 5시간 59분」, 지났으면 「납기가 2시간 5분 지났습니다」의 앞말. 남은 시간을 모르면 「납기까지 미확인」."""
+    if isinstance(hours, (int, float)) and not isinstance(hours, bool) and hours < 0:
+        return f"납기가 {hours_text(-hours)} 지남"
+    return f"납기까지 {hours_text(hours)}" if hours is not None else "납기까지 남은 시간 미확인"
 
 
 def hours_text(hours) -> str:
@@ -570,10 +636,10 @@ def explain(options: list[dict], rec: dict | None, facts: dict, fired: list[str]
     basis = (f"비교 총비용 {rec['economicComparison']['total_cost']:g}만 원" if rec.get('economicComparison')
              else f"점수 {rec['score']:g}")       # 구매 후보의 점수는 총비용의 음수다 — 「점수 -420.0」 대신 그 뜻으로
     quoted = f"'{label}'"
-    parts = [f"{head} 가운데 {josa(quoted, '을')} 권장합니다({basis})."]
+    parts = [f"{head} 가운데 {josa(quoted, '을')} 추천합니다({basis})."]
     if rec.get('economicComparison'):
         e=rec['economicComparison']
-        parts.append(f"구매금액 {e['purchase_amount']:g} + 기대 불량비용 {e['expected_failure_cost']:g} + 전수 검사비용 {e['inspection_cost']:g} = 비교 총비용 {e['total_cost']:g}만 원입니다. 실제 부품별 총비용이 낮은 순서로 비교했습니다.")
+        parts.append(f"구매금액 {e['purchase_amount']:g} + 기대 불량비용 {e['expected_failure_cost']:g} + 전수 검사비용 {e['inspection_cost']:g} = 비교 총비용 {e['total_cost']:g}만 원입니다. 총비용이 낮은 안부터 순위를 매겼습니다.")
         told = set()
         for o in options:
             if o.get('sameOrderAs') and o['id'] not in told:
@@ -583,7 +649,10 @@ def explain(options: list[dict], rec: dict | None, facts: dict, fired: list[str]
                 parts.append(f"{josa(names, '은')} 같은 공급사({o['economicComparison']['supplier']}) · 같은 수량 · 같은 총비용의 같은 발주입니다"
                              "(절차 단계만 다릅니다). 이 후보들의 순서는 총비용 차이가 아니라 승인 수준과 후보 규칙에 적힌 순서입니다.")
     if fc:
-        parts.append(f"예측 유온은 {fc['value']:.1f} {fc['unit']}입니다" + ("(지금 정지한 설비)." if stops_now(rec.get('window')) else "."))
+        parts.append(f"예측 유온은 {fc['value']:.1f} {fc['unit']}입니다" + ("(지금 정지한 설비)." if stops_now(rec.get('window')) else
+                                                                     "(정비하기 전)." if undecided(rec.get('window')) else "."))
+    if undecided(rec.get('window')):
+        parts.append("원문에 설비를 세우는지, 언제 하는지가 없어 정비 시기는 정하지 않았습니다. 정비 담당자가 정합니다.")
     if rec["gains"]:
         parts.append("좋아지는 지표: " + _names(sorted(rec["gains"], key=lambda g: -g["weight"])) + ".")
     if rec["losses"]:
@@ -596,10 +665,12 @@ def explain(options: list[dict], rec: dict | None, facts: dict, fired: list[str]
     delivery = rec['scoreParts'].get('delivery', 0)
     if delivery:
         tier = f"{facts['order_customer_tier']} " if facts.get("order_customer_tier") else ""
-        parts.append(f"납기: {tier}오더 납기까지 {hours_text(facts.get('order_due_h'))}, 늦으면 시간당 {facts.get('order_penalty_per_h')}만 원 — "
-                     f"생산을 {_PRODUCTION.get(rec.get('production'), '정지')}하는 조치라 순위 점수에 {delivery:+g}점이 반영됐습니다.")
+        parts.append(f"납기: {tier}오더 {due_text(facts.get('order_due_h'))}, 늦으면 시간당 {facts.get('order_penalty_per_h')}만 원 — "
+                     f"생산을 {_PRODUCTION.get(rec.get('production'), '멈추는')} 조치라 순위 점수에 {delivery:+g}점이 반영됐습니다.")
+    if rec.get('uncounted'):
+        parts.append("생산을 멈추는지 원문에 없는 조치라 납기는 점수에 넣지 않았습니다.")
     risky = [o for o in options if (o["scoreParts"].get("quality") or 0) < 0]
     if risky:
-        parts.append(f"품질: 출하 대기 로트 {facts.get('hot_lot_qty')}개(클레임 {facts.get('hot_lot_claim')}만 원)가 있어 "
-                     + ", ".join(f"'{o['name']}'" for o in risky) + "의 순위 점수가 깎였습니다.")
+        parts.append(f"품질: 지난 근무 때 고온으로 기록된 출하 대기 로트 {facts.get('hot_lot_qty')}개(클레임 {facts.get('hot_lot_claim')}만 원)가 있어 "
+                     + ", ".join(f"'{o['name']}'" for o in risky) + "의 순위 점수가 낮아졌습니다.")
     return " ".join(parts)

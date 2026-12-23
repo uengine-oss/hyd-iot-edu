@@ -4,6 +4,7 @@ from datetime import datetime
 import json
 
 from hydcommon import topics
+from hydcommon.words import josa, particle
 
 from . import ask
 
@@ -12,7 +13,11 @@ DRAFT = 'shift-handover-draft-v1'
 SENDER = 'shift-handover-sender-v1'
 RECEIVER = 'shift-handover-receiver-v1'
 AREAS = {'equipment', 'work_orders', 'parts', 'work_notes'}
-START_INPUTS = frozenset({'asset', 'shift_label', 'as_of', 'work_notes'})
+
+
+#: 시작 칸 → (화면 이름, 글자 한도)
+START_LIMITS = {'asset': ('설비', 80), 'shift_label': ('인계할 교대', 120), 'as_of': ('기준 시각', 80), 'work_notes': ('작업 메모', 4000)}
+START_INPUTS = frozenset(START_LIMITS)
 
 
 def optional_inputs(form):
@@ -21,19 +26,23 @@ def optional_inputs(form):
 
 
 def validate_start(values):
-    if not isinstance(values, dict) or set(values) != START_INPUTS:
-        raise ValueError('인수인계 시작에는 설비·교대·기준시각·작업 메모만 입력하세요')
-    for key, maximum in [('asset', 80), ('shift_label', 120), ('work_notes', 4000), ('as_of', 80)]:
-        value = values[key]
-        if not isinstance(value, str) or not value.strip() or len(value)>maximum:
-            raise ValueError('인수인계 시작 입력이 비어 있거나 한도를 넘었습니다: '+key)
+    """교대 인계안이 읽는 시작 값 넷을 본다. 학생이 시작 칸을 더 만든 것(점검자 …)은 그 흐름의 시작 폼이 본다(instances.start_definition) — 전에는 넷과
+    똑같아야 받아서, 칸을 하나 더 만든 흐름은 등록은 되는데 시작이 되지 않았다."""
+    if not isinstance(values, dict):
+        raise ValueError('시작 값을 읽을 수 없습니다')
+    for key, (name, maximum) in START_LIMITS.items():
+        value = values.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{josa(name, '을')} 적으세요")
+        if len(value) > maximum:
+            raise ValueError(f"{josa(name, '은')} {maximum:,}자까지 적습니다(지금 {len(value):,}자)")
     if values['asset'].strip() not in topics.ASSETS:
-        raise ValueError(f"없는 설비입니다: {values['asset']} — 설비는 {', '.join(topics.ASSETS)} 중 하나입니다")
+        raise ValueError(f"「{values['asset']}」{particle(values['asset'], '은')} 없는 설비입니다. {' · '.join(topics.ASSETS)} 가운데 하나를 고르세요")
     try:
         moment = datetime.fromisoformat(values['as_of'].replace('Z', '+00:00'))
         if moment.utcoffset() is None: raise ValueError()
     except ValueError:
-        raise ValueError('기준시각에는 시간대가 포함된 ISO 시각을 입력하세요') from None
+        raise ValueError('기준 시각을 읽을 수 없습니다. 날짜와 시각을 다시 고르세요(예: 2026-10-27T18:00:00+09:00)') from None
 
 
 def validate_result(form, inst, output):
@@ -68,12 +77,12 @@ def validate_result(form, inst, output):
         decision = output.get(prefix+'_decision')
         choices = ('approve', 'revise', 'reject') if contract == SENDER else ('confirm', 'revise')
         if decision not in choices:
-            raise ValueError('인수인계 검토 선택이 올바르지 않습니다')
+            raise ValueError('검토 결과를 다시 고르세요')
         note = output.get(prefix+'_notes')
         if not isinstance(note, str) or not note.strip() or len(note)>2000:
-            raise ValueError('확인 사항 또는 보완·반려 사유를 적으세요')
+            raise ValueError('확인한 내용이나, 보완 · 반려하는 까닭을 적으세요')
         if contract == RECEIVER and decision == 'confirm' and output.get('communication_only') is not True:
-            raise ValueError('인계 확인은 설비 조치·발주·정비 완료가 아님을 확인하세요')
+            raise ValueError('인계를 확인했다는 뜻일 뿐, 설비 조치 · 발주 · 정비를 끝냈다는 뜻이 아님을 확인란에 표시하세요')
 
 
 UNMATCHED_SHOWN = 5     # 돌려보내는 글에 싣는 맞지 않는 근거 수

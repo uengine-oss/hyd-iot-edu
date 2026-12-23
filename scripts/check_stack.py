@@ -7,10 +7,10 @@
 판정 대상은 손으로 적은 목록이 아니라 compose 가 아는 서비스 전부다(`docker compose config --services`). 계속 도는 서비스는
 running + healthy(건강 확인이 없는 선택 도구는 running), 한 번 도는 준비 작업(재시작 정책 no)은 종료 코드 0 이어야 하고, 확인하는 동안
 다시 시작한 서비스가 있으면 「재시작 반복」으로 실패다.
-쿨러 사건 한 바퀴는 쿨러 경보의 원인 지식이 있고 그 경보를 기본 제공 흐름이 맡을 때만 돈다(학생이 비운 지식 · 학생이 배포한 자기 흐름이면
+쿨러 사건 한 바퀴는 진행 중인 처리 건이 없고(cases_running), 쿨러 경보의 원인 지식이 있고 그 경보를 기본 제공 흐름이 맡을 때만 돈다(학생이 비운 지식 · 학생이 배포한 자기 흐름이면
 해당 없음 — cooler_knowledge · cooler_route). 포털 버튼이 부르는 것과 같은 API 로: 설비 초기화 → (키 있는 PC: AI가 판단에 쓰는 기간만큼 설비 기록이 쌓이기를 기다림)
-→ 쿨러 열화 → 경보 → 처리 건(수업 흐름 c3_cooling) → AI 판단 · 제안 → 추천 카드를 그 승인 역할의 사람으로 승인 → 냉각 명령 → 재관측 →
-작업지시 → 결과 보고(정상). AI 판단 단계가 멈추면(보류 · 실패) 서버가 판정한 멈춤과 그 까닭(포털 처리 건 맨 위 알림과 같은 것)을 그대로
+→ 쿨러 열화 → 경보 → 처리 건(기본 제공 흐름 c3_cooling) → AI 판단 · 제안 → 추천안을 그 승인 역할의 사람으로 승인 → 냉각 명령 → 효과 확인 →
+정비 요청 → 결과 보고(정상). AI 판단 단계가 멈추면(보류 · 실패) 서버가 판정한 멈춤과 그 까닭(포털 처리 건 맨 위 알림과 같은 것)을 그대로
 말한다. 끝에 쿨러를 되돌리고, 점검이 연 처리 건이 열린 채 남으면 거절 · 닫기로 정리한다(데이터는 지우지 않는다).
 결과는 통과 · 실패 · 해당 없음(키 없는 PC의 강의 중계처럼 그 PC에서 하지 않는 확인)으로만 쓴다.
 """
@@ -163,15 +163,20 @@ PORTAL_PATHS = ('/', '/svc/process/healthz')   # 화면 · 포털을 거쳐 서�
 DOCKER_LISTENERS = ('com.docker.', 'wslrelay', 'vpnkit', 'docker')     # Docker Desktop 이 PC 에 연 포트를 듣는 제 프로그램(이름 앞부분)
 
 
-def _portal_answer(url: str) -> tuple[str | None, bool]:
-    """(문제 — 없으면 None, PC 에서 연결 단계에서 실패했는가)."""
+CUT, SLOW = 'cut', 'slow'                               # 포털이 답하지 않은 까닭: 연결이 끊김 · 시간 안에 답이 없음
+
+
+def _portal_answer(url: str, timeout: float = 5) -> tuple[str | None, str | None]:
+    """(문제 — 없으면 None, 답하지 않은 까닭 — CUT · SLOW, 답은 왔으면 None)."""
     try:
-        with prepare_ports.open_local(url, timeout=5) as response:
-            return (None if response.status == 200 else f'{response.status} 로 응답함'), False
+        with prepare_ports.open_local(url, timeout=timeout) as response:
+            return (None if response.status == 200 else f'{response.status} 로 응답함'), None
     except urllib.error.HTTPError as exc:
-        return f'{exc.code} 로 응답함', False
+        return f'{exc.code} 로 응답함', None
     except (urllib.error.URLError, OSError) as exc:
-        return f'응답하지 않음({exc})', True
+        if isinstance(exc, TimeoutError) or isinstance(getattr(exc, 'reason', None), TimeoutError):
+            return f'{timeout:g}초 안에 답하지 않음', SLOW
+        return f'응답하지 않음({exc})', CUT
 
 
 def portal_inside() -> bool:
@@ -205,11 +210,16 @@ def port_listeners(port_no: int) -> list[str]:
     return [f'{name}(PID {pid})' for pid, name in sorted(found.items()) if not name.lower().startswith(DOCKER_LISTENERS)]
 
 
+SLOW_WAIT = 60      # 늦는 포털에 마지막으로 한 번 더 묻는 초 — 컨테이너 안을 두드리는 한도와 같다
+
+
 def portal_problems(root: Path, wait: float = 30, *, inside=portal_inside, listeners=port_listeners, sleep=time.sleep,
-                    clock=time.monotonic) -> list[str]:
+                    clock=time.monotonic, slow_wait: float = SLOW_WAIT) -> list[str]:
     """포털 화면과, 포털을 거쳐 process 에 닿는 같은 출처 길 — 응답하지 않은 주소와 까닭. 막 다시 만든 포털이 PC 쪽 포트를 받기까지 wait 초 동안
     다시 두드린다. PC 에서 연결이 끊기면(2026-11-25 학생 PC: 컨테이너는 모두 정상인데 「Remote end closed connection without response」) 포털
-    컨테이너 안에서 같은 길을 두드려, 포털 · process 의 탓인지 이 PC 에서 그 포트로 들어가는 연결(Docker Desktop)의 탓인지 가르고 할 일을 말한다."""
+    컨테이너 안에서 같은 길을 두드려, 포털 · process 의 탓인지 이 PC 에서 그 포트로 들어가는 연결(Docker Desktop)의 탓인지 가르고 할 일을 말한다.
+    늦는 것은 끊긴 것이 아니다: 5초 안에 답하지 않은 길에는 slow_wait 초를 주고 한 번 더 묻는다. 답하면 정상이고, 그래도 없으면 PC 가 바쁜 것부터 말한다
+    (전에는 6초 만에 답하는 포털도 끊긴 것으로 보고 Docker Desktop 을 다시 켜라고 했다 — 따르면 돌고 있던 것이 모두 꺼진다)."""
     port_no = port(root, 8088)
     deadline = clock() + wait
     while True:
@@ -217,8 +227,16 @@ def portal_problems(root: Path, wait: float = 30, *, inside=portal_inside, liste
         if not bad or clock() >= deadline:
             break
         sleep(3)
+    for path in [p for p, (_, cause) in bad.items() if cause == SLOW]:
+        again = _portal_answer(f'{H}:{port_no}{path}', slow_wait)
+        if again[0]:
+            bad[path] = again
+        else:
+            del bad[path]
     problems = [f'포털({H}:{port_no}{path})이 {why}' for path, (why, _) in bad.items()]
-    if any(cut for _, cut in bad.values()):
+    if any(cause == SLOW for _, cause in bad.values()):
+        problems.append('이 PC가 바쁘면 늦을 수 있습니다 — 영상 편집 · 압축처럼 무거운 프로그램을 닫고 다시 실행하세요. 그래도 같으면 「docker compose logs portal」의 마지막 줄을 보세요.')
+    if any(cause == CUT for _, cause in bad.values()):
         if inside():
             others = listeners(port_no)
             problems.append(f'포털 컨테이너 안에서는 화면과 서비스 길이 답합니다 — 이 PC에서 포트 {port_no}번으로 들어가는 연결만 끊깁니다. '
@@ -359,14 +377,14 @@ def wait_for_record(agent: str, say=print, sleep=time.sleep, clock=time.monotoni
 
 
 def pick_approval(decision: dict, people: list[dict]) -> tuple[str, str, str]:
-    """추천 카드(option) · 그 승인 역할 · 그 역할을 가진 사람(이 PC의 담당자) — 포털에서 [승인]을 누르는 것과 같다."""
+    """추천안(option) · 그 승인 역할 · 그 역할을 가진 사람(이 PC의 담당자) — 포털에서 [승인]을 누르는 것과 같다."""
     option = next((o for o in decision.get('options') or [] if o.get('id') == decision.get('recommended')), None)
     if option is None:
-        raise CheckError('AI 판단에 권장 조치 후보가 없습니다 — 포털 「처리 건」에서 판단 · 제안 단계의 기록을 확인하세요.')
+        raise CheckError('AI 판단에 추천안이 없습니다 — 포털 「처리 건」에서 판단 · 제안 단계의 기록을 확인하세요.')
     role = (option.get('approver') or {}).get('id')
     person = next((p['id'] for p in people if role in (p.get('roles') or [])), None)
     if not role or not person:
-        raise CheckError(f'권장 조치 후보의 승인 역할({role or "없음"})을 가진 사람이 업무 DB에 없습니다 — 시작 파일을 다시 실행하세요.')
+        raise CheckError(f'추천안의 승인 역할({role or "없음"})을 가진 사람이 업무 DB에 없습니다 — 시작 파일을 다시 실행하세요.')
     return option['id'], role, person
 
 
@@ -417,7 +435,7 @@ def approve(process: str, task_id: str, body: dict) -> None:
         http('POST', f'{process}/api/todolist/{task_id}/select', body, timeout=60)
     except ApiError as exc:
         if exc.reason_code != REVIEW_REQUIRED:
-            raise CheckError(f'권장 조치 후보의 승인을 서버가 받지 않았습니다: {exc.detail}') from None
+            raise CheckError(f'추천안의 승인을 서버가 받지 않았습니다: {exc.detail}') from None
         review = http('POST', f'{process}/api/todolist/{task_id}/decision-preview',
                       {'decision': body['decision'], 'option': body['option'], 'parameters': {}}, timeout=60)
         http('POST', f'{process}/api/todolist/{task_id}/select', dict(body, review_id=review['id']), timeout=60)
@@ -441,6 +459,22 @@ def cooler_knowledge(agent: str) -> tuple[str, str] | None:
     if not meta.get('judgeable'):
         return NA, f"한 바퀴를 돌리지 않았습니다 — {meta.get('reason')}"
     return None
+
+
+def cases_running(process: str) -> tuple[str, str] | None:
+    """진행 중인 처리 건이 있으면 한 바퀴를 돌리지 않는다 — 점검은 시작과 끝에 설비 세 대의 고장 · 팬 · 부하를 처음 값으로 되돌려, 실습하던 처리 건의
+    결과가 달라진다. → 없으면 None, 있으면 (해당 없음, 까닭), 못 읽으면 실패."""
+    try:
+        # kind=case: 질문하기 · 문서 추출처럼 다른 화면이 여는 시스템 작업은 서버가 뺀다(설비를 건드려도 달라지지 않는다). 무엇이 시스템 작업인지는 업무 DB 한 곳이 안다
+        page = http('GET', f'{process}/api/instances?page=true&kind=case&status=RUNNING&limit=3')
+        rows, running = page['instances'], int((page['counts'].get('case') or {}).get('RUNNING') or 0)
+    except (CheckError, urllib.error.URLError, OSError) as exc:
+        return FAIL, f'진행 중인 처리 건을 읽지 못했습니다 — {exc}'
+    names = [str(r.get('proc_inst_name') or r.get('proc_inst_id')) for r in rows]
+    if not running:
+        return None
+    return NA, (f"한 바퀴를 돌리지 않았습니다 — 진행 중인 처리 건이 {running}건 있습니다({', '.join(names)}{' 등' if running > len(names) else ''}). 한 바퀴는 설비 세 대를 "
+                '처음 상태로 되돌리므로, 실습하던 결과가 달라지지 않게 서비스 응답만 확인했습니다. 처리 건을 끝낸 뒤 다시 점검하세요')
 
 
 COURSE_FLOW = 'c3_cooling'                          # 점검 한 바퀴가 아는 흐름: 기본 제공 흐름 「냉각 긴급 대응」(단계 이름 T_approve · T_cmd … — flow_result)
@@ -477,7 +511,7 @@ def cooler_round(root: Path, record) -> None:
     view = lambda pid: http('GET', f'{process}/api/instances/{pid}')
     pid = None
     approval = None
-    blocked = cooler_knowledge(agent) or cooler_route(process)
+    blocked = cases_running(process) or cooler_knowledge(agent) or cooler_route(process)
     if blocked:
         record('쿨러 사건', *blocked)
         return
@@ -507,8 +541,8 @@ def cooler_round(root: Path, record) -> None:
         option, role, person = pick_approval(decision, http('GET', f'{process}/api/inbox/users'))
         approval = (task['id'], decision_id, role, person)
         chosen = next((o.get('name') for o in decision.get('options') or [] if o.get('id') == option), None)
-        record('AI 판단 · 제안', PASS, f'권장 조치 후보 「{chosen or option}」 — 승인 대기')
-        approve(process, task['id'], {'decision': decision_id, 'option': option, 'by': person, 'role': role, 'reason': f'{BY} — 권장 조치 후보 승인'})
+        record('AI 판단 · 제안', PASS, f'추천안 「{chosen or option}」 — 승인 대기')
+        approve(process, task['id'], {'decision': decision_id, 'option': option, 'by': person, 'role': role, 'reason': f'{BY} — 추천안 승인'})
         approval = None
         try:
             end = wait_for(300, lambda: (lambda v: v if v['instance']['status'] != 'RUNNING' else None)(view(pid)), '승인 뒤 5분 안에 끝나지 않음', every=3)
@@ -591,7 +625,7 @@ def main(argv: list[str], root: Path = ROOT) -> int:
             outcome, note = check_services(root, 60)
             record('서비스 · 포털', outcome, note)
             if outcome == PASS:
-                print(f'[2/3] 쿨러 사건 한 바퀴 (기다리는 한도: 키 있는 PC의 설비 기록 — AI가 판단에 쓰는 기간 + {RECORD_SPARE}초 · 경보 4분 · '
+                print(f'[2/3] 쿨러 사건 한 바퀴 — 가상 설비 세 대를 처음 상태로 되돌린 뒤 확인합니다(진행 중인 처리 건이 있으면 하지 않습니다)\n      (기다리는 한도: 키 있는 PC의 설비 기록 — AI가 판단에 쓰는 기간 + {RECORD_SPARE}초 · 경보 4분 · '
                       '처리 건 1분 · AI 판단 7분 · 승인 뒤 실행 5분)')
                 cooler_round(root, record)
             print('[3/3] 강의 중계')

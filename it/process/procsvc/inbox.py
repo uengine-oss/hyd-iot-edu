@@ -13,7 +13,8 @@ HYD 에는 로그인이 없다. 이 PC 를 쓰는 사람은 늘 담당자(user:m
              require_person 이 사람인지, check_actor 가 그 사람이 내세운 역할의 구성원인지 본다(아니면 PermissionError → 403). 요청에
              「누가」가 비어 있으면 actor_or_400 이 400(NOT_A_PERSON)으로 거절한다. 조치 카드의 역할 등급 검사(Skill -APPROVED_BY-> Role,
              hooks.approve_decision)는 따로 그대로다.
-    알림      notifications. 사람 단계가 열리면 그 역할의 구성원 모두(정의가 사람을 가리키면 그 사람)에게, 처리 건이 끝나면 참여자에게 쓴다.
+    알림      notifications. 사람 단계가 열리면 그 역할의 구성원 모두(정의가 사람을 가리키면 그 사람)에게, 단계가 멈추면 · 처리 건이 끝나면 참여자에게 쓴다.
+             알림은 그때 있었던 일을 적고, 그 일이 끝나면(승인 · 제출 · 다시 하기 · 닫기) 읽음이 된다(instances._transition).
              에이전트의 질문 알림은 워커가 쓴다(agent-worker runner._asker_of → role:operator). 역할 id 로 온 알림은 그 역할 사람이 모두 본다.
 
 엔진 훅: 흐름이 단계에 닿는 다섯 자리(process_workitem · _fire_timeout · _abort_before_action · start_definition · rework)에서
@@ -36,6 +37,8 @@ ROLE = "role:"
 TYPE_TASK = "task_assigned"          # 사람 단계가 나에게 옴
 TYPE_END = "instance_completed"      # 내 처리 건이 끝남
 TYPE_QUESTION = "workitem_bpm"       # 에이전트의 질문 (agent-worker 가 쓰는 type)
+TYPE_STUCK = "step_stuck"            # 단계가 멈춰 사람이 조치해야 함
+TYPE_LATE = "task_late"              # 사람 단계가 늦다(흐름의 「승인 지연」 보고) — 그 단계로 가고, 그 단계를 처리하면 읽음이 된다
 
 
 # ---------------------------------------------------------------- 업무분장 조회
@@ -108,56 +111,71 @@ def task_url(proc_inst_id: str, todo_id: str) -> str:
 def _notify_task(repo, tenant, inst, row, endpoint):
     name = inst.get("proc_inst_name") or inst.get("proc_inst_id")
     targets = notification_targets(repo, tenant, endpoint)
+    asks = "승인을" if row.get("tool") in (approval_part.CARD_TOOL, approval_part.TOOL) else "입력을"
     for user_id in targets:
         repo.insert_notification({"title": row.get("activity_name") or row.get("activity_id"), "type": TYPE_TASK,   # 제목 = 단계 이름(포털이 화면 이름으로 바꾼다)
-                                  "description": f"{name} · 승인 · 입력을 기다립니다",
+                                  "description": f"{name} · {asks} 요청했습니다",
                                   "user_id": user_id, "tenant_id": tenant, "url": task_url(row["proc_inst_id"], row["id"]), "from_user_id": "sys:process"})
 
 
 TYPE_NOTICE = "process_notice"         # C2: 시스템 task 의 공지(정비 완료 · 입고 확인) — 처리 건 참여자에게
 
 
-def notify_participants(repo, tenant, inst, title, description, url=None) -> int:
-    """C2: 처리 건 참여자(사람)에게 포털 알림 한 줄씩. 보낸 수를 돌려준다."""
+def notify_participants(repo, tenant, inst, title, description, url=None, kind=None) -> int:
+    """C2: 처리 건 참여자(사람)에게 포털 알림 한 줄씩. 알림을 받은 사람 수를 돌려준다 — 구성원이 없는 역할로 남긴 알림은 받은 사람이 없으므로 세지 않는다."""
+    seen = _people(repo, tenant, inst)
+    for user_id in seen:
+        repo.insert_notification({"title": title, "type": kind or TYPE_NOTICE, "description": description, "user_id": user_id, "tenant_id": tenant,
+                                  "url": url or f"/instances/{inst['proc_inst_id']}", "from_user_id": "sys:process"})
+    return sum(str(u).startswith(PERSON) for u in seen)
+
+
+def notify_stuck(repo, tenant, inst, row, why) -> None:
+    """단계가 멈췄다 — 다른 화면에 있어도 알게. 받을 사람은 참여자이고, 사람이 하나도 묶이지 않은 처리 건이면 등록된 사람 모두다(question_people 과 같은 까닭)."""
+    name = inst.get("proc_inst_name") or inst.get("proc_inst_id")
+    for user_id in _people(repo, tenant, inst) or [u["id"] for u in person_users(repo, tenant)]:
+        repo.insert_notification({"title": f"「{row.get('activity_name') or row['activity_id']}」 단계가 멈췄습니다", "type": TYPE_STUCK,
+                                  "description": f"{name} · {why}" if why else str(name), "user_id": user_id, "tenant_id": tenant,
+                                  "url": task_url(row["proc_inst_id"], row["id"]), "from_user_id": "sys:process"})
+
+
+def _people(repo, tenant, inst) -> list[str]:
+    """이 처리 건의 참여자가 알림을 받을 id 들(겹침 없이, 시스템 · 에이전트 제외)."""
     seen: list[str] = []
     for p in inst.get("participants") or []:
-        if str(p).startswith("sys:"):
+        if not str(p).startswith((PERSON, ROLE)):
             continue
         for user_id in notification_targets(repo, tenant, p):
             if user_id not in seen:
                 seen.append(user_id)
-    for user_id in seen:
-        repo.insert_notification({"title": title, "type": TYPE_NOTICE, "description": description, "user_id": user_id, "tenant_id": tenant,
-                                  "url": url or f"/instances/{inst['proc_inst_id']}", "from_user_id": "sys:process"})
-    return len(seen)
+    return seen
 
 
 def _notify_end(repo, tenant, inst, end_name):
+    """처리 건이 끝났다는 알림 — 결과 보고가 이미 결과를 알렸으면 보내지 않는다. 전에는 「[미달] 긴급 대응 결과」 바로 뒤에 「처리 완료」가 또 와, 미달인 건이
+    잘 끝난 것처럼 읽혔다."""
+    from . import engine
+    report = engine.variables(inst).get("result_report")
+    if isinstance(report, dict) and report.get("level") != "info":
+        return
     name = inst.get("proc_inst_name") or inst.get("proc_inst_id")
-    seen: list[str] = []
-    for p in inst.get("participants") or []:
-        if str(p).startswith("sys:"):
-            continue
-        for user_id in notification_targets(repo, tenant, p):
-            if user_id not in seen:
-                seen.append(user_id)
-    for user_id in seen:
-        repo.insert_notification({"title": f"{name} 처리 완료", "type": TYPE_END, "description": _end_words(end_name),
+    for user_id in _people(repo, tenant, inst):
+        repo.insert_notification({"title": f"{name} 처리 건이 끝났습니다", "type": TYPE_END, "description": _end_words(end_name),
                                   "user_id": user_id, "tenant_id": tenant, "url": f"/instances/{inst['proc_inst_id']}", "from_user_id": "sys:process"})
 
 
 #: 끝 이벤트의 이름이 이런 말이면 결과로 따로 말할 것이 없다(「끝난 곳: 끝」이 알림에 나갔다 — 화면 resultReport.js 의 PLAIN_END 와 같은 뜻)
-PLAIN_END = frozenset({"", "끝", "종료", "완료", "end"})
+PLAIN_END = frozenset({"", "끝", "종료", "완료", "처리 완료", "end"})
 
 
 def _end_words(end_name) -> str:
-    """처리 완료 알림의 설명 한 줄: 끝 이벤트의 이름이 결과를 말하면 그 결과, 아니면 끝났다는 사실만."""
+    """끝 알림의 설명 한 줄: 끝 이벤트의 이름이 결과를 말하면 그 이름, 아니면 결과를 어디서 보는지."""
     name = str(end_name or "").strip()
-    return "처리 건이 끝났습니다" if name.lower() in PLAIN_END else f"결과: {name}"
+    return "처리 건에서 한 일을 확인하세요" if name.lower() in PLAIN_END else f"끝난 곳: {name}"
 
 
 # ---------------------------------------------------------------- 승인자 = "나"
-NOT_A_PERSON = "담당자 정보 없이 온 요청이라 처리하지 않았습니다 — 포털 화면을 새로 고친 뒤 다시 해 주세요"
+NOT_A_PERSON = "담당자 정보 없이 온 요청이라 처리하지 않았습니다. 포털 화면을 새로 고친 뒤 다시 하세요"
 
 
 def actor_or_400(by) -> str:
@@ -178,7 +196,7 @@ def require_person(repo, tenant_id: str, by: str | None) -> dict:
         raise PermissionError(NOT_A_PERSON)
     user = next(iter(repo.list_users([by], tenant_id)), None)
     if user is None or user.get("is_agent"):
-        raise PermissionError(f"없는 사람 사용자입니다: {by}")
+        raise PermissionError(f"등록되지 않은 사용자입니다: {by}")
     return user
 
 
@@ -190,7 +208,7 @@ def check_actor(repo, tenant_id: str, by: str | None, role: str | None) -> str:
     if role not in mine:
         names = {r["id"]: r.get("username") or r["id"] for r in role_users(repo, tenant_id)}
         held = ", ".join(names.get(r, r) for r in mine) or "없음"
-        raise PermissionError(f"{user.get('username') or by} 님은 {names.get(role, role)} 역할이 아니어서 그 역할로 승인할 수 없습니다(내 역할: {held})")
+        raise PermissionError(f"{user.get('username') or by} 님은 {names.get(role, role) or '고른'} 역할이 아니어서 그 역할로 할 수 없습니다(내 역할: {held})")
     return by
 
 
@@ -214,7 +232,7 @@ def require_task_actor(repo, tenant_id, inst, wi, by, *, question=False):
     mine = set(roles_of(repo, tenant_id, by)) | {by}
     allowed = question_people(inst) if question else {wi.get('user_id')}
     if allowed is not None and not mine & allowed:
-        raise PermissionError('이 작업 또는 질문에 배정된 담당자만 제출할 수 있습니다')
+        raise PermissionError('이 단계나 질문을 맡은 사람만 제출할 수 있습니다')
 
 
 def person_name(repo, tenant_id: str, by: str | None) -> str:
@@ -222,7 +240,7 @@ def person_name(repo, tenant_id: str, by: str | None) -> str:
     (check_actor 와 같은 규칙), 사용자 표에 이름이 없으면 LookupError(좌표: id)."""
     user = require_person(repo, tenant_id, by)
     if not user.get("username"):
-        raise LookupError(f"승인자 {by} 의 이름이 사용자 표(tenant {tenant_id})에 없습니다")
+        raise LookupError(f"승인한 사람({by})의 이름이 사용자 목록에 없습니다")
     return user["username"]
 
 
@@ -232,7 +250,7 @@ def inbox_view(rt, user_id: str, now=None) -> dict:
     repo, tenant = rt.repo, rt.tenant_id
     user = next((u for u in repo.list_users([user_id], tenant)), None)
     if user is None or not str(user_id).startswith(PERSON):
-        raise LookupError(f"없는 사람 사용자입니다: {user_id}")
+        raise LookupError(f"등록되지 않은 사용자입니다: {user_id}")
     my_roles = roles_of(repo, tenant, user_id)
     mine = set(my_roles) | {user_id}
     # 진행 중인 처리 건 · 열린 작업 전부(자르지 않는다 — 자르면 오래된 「내가 할 일」 작업이 말없이 사라진다). 열린 것만 읽으므로 크기는 지금 열린 일의 수다

@@ -15,11 +15,12 @@ insert into ent.assets (code, name, line) values
 on conflict (code) do update set name = excluded.name, line = excluded.line;
 
 -- 시각 열(due_at 등)은 아래 ent.reanchor_scenario_times()가 '지금' 기준 시나리오 값(납기 6 h 등)으로 맞춘다 (A086).
-insert into ent.production_orders (order_id, asset, item, customer, due_at, remaining_qty, rate_per_h, hour_value, alt_asset, alt_free_at, alt_rate_per_h, changeover_h) values
+-- 잔량은 기준 시각에 센 값(counted_qty)만 넣는다 — 지금 잔량은 뷰 ent.production_orders 가 그 뒤 만든 만큼 빼서 낸다.
+insert into ent.production_order_base (order_id, asset, item, customer, due_at, counted_qty, rate_per_h, hour_value, alt_asset, alt_free_at, alt_rate_per_h, changeover_h) values
   ('MO-0930-0412', 'HYD-01', 'FG-AUTO-7 (유압 브래킷)', '가나자동차 (OEM, 교육용 가상)', now(), 1500, 300, 50, 'HYD-02', now(), 270, 1),
   ('MO-0930-0415', 'HYD-02', 'FG-IND-3 (산업용 매니폴드)', '다라산업 (일반, 교육용 가상)', now(), 800, 250, 40, 'HYD-03', now(), 240, 1),
   ('MO-0930-0419', 'HYD-03', 'FG-AUTO-9 (실린더 블록)', '가나자동차 (OEM, 교육용 가상)', now(), 600, 300, 50, 'HYD-01', now(), 280, 1)
-on conflict (order_id) do update set asset = excluded.asset, remaining_qty = excluded.remaining_qty, moved_from = null;
+on conflict (order_id) do update set asset = excluded.asset, counted_qty = excluded.counted_qty, moved_from = null;
 
 insert into ent.sales_contracts (sales_order, asset, order_id, customer, customer_tier, penalty_per_h, failure_cost, claim_cost) values
   ('SO-2609-118', 'HYD-01', 'MO-0930-0412', '가나자동차 (OEM, 교육용 가상)', 'OEM', 120, 900, 300),

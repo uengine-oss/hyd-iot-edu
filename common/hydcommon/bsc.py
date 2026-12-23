@@ -16,7 +16,7 @@ def check_condition(edge, facts, forecasts):
     text=edge.get('condition') or ''
     result={'edge':edge['key'],'description':text,'status':'TRUE','inputs':{}}
     if text:
-        result.update(status='UNKNOWN',error='조건 문장만 있고 판정할 수 있는 해석이 없습니다')
+        result.update(status='UNKNOWN',error='조건이 글로만 적혀 있어 맞는지 계산하지 못했습니다')
     return result
 
 

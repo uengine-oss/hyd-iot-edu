@@ -69,7 +69,7 @@ def ensure_candidate_rule(tx, failure_mode):
         "CREATE (t)-[:HAS_RULE]->(r) CREATE (r)-[:TESTS {operator:'==', value:$fm}]->(i) RETURN r.id AS id",
         id=failure_mode_rule_id(failure_mode), fm=failure_mode).data()
     if len(made) != 1:
-        raise ValueError('조치 후보 결정표(dt:action-candidates)나 고장 유형 입력(in:failure-mode)이 지식에 없어 후보 규칙을 만들지 못했습니다 — 저장하지 않았습니다')
+        raise ValueError('조치 후보를 정하는 결정표가 지금 지식에 없어 저장하지 않았습니다. 시작 파일을 다시 실행해 기본 지식을 넣은 뒤 다시 하세요')
 
 
 def link_candidate_rules(tx, sid, failure_mode):
@@ -78,7 +78,7 @@ def link_candidate_rules(tx, sid, failure_mode):
     ensure_candidate_rule) 하나에만 잇는다: 문서가 적재한 규칙에 잇지 않는다(그 문서를 묶었다 — 탐사 C4). Idempotent; returns the rule ids."""
     rule = failure_mode_rule_id(failure_mode)
     if len(tx.run('MATCH (r:Rule {id:$rule}),(k:Skill {id:$id}) MERGE (r)-[:OUTPUTS]->(k) RETURN r.id AS id', rule=rule, id=sid).data()) != 1:
-        raise ValueError(f'이 고장 유형의 후보 규칙({rule})이 없어 조치 방법을 판단 후보에 잇지 못했습니다 — 저장하지 않았습니다')
+        raise ValueError('이 조치 방법을 그 고장의 조치 후보로 올리지 못해 저장하지 않았습니다. 화면을 새로 고친 뒤 다시 하세요')
     return [rule]
 
 
@@ -113,7 +113,7 @@ def write(session, query, sid, values, *, create=False, expected_revision=None, 
     provenance and rollback ownership. Creating an existing SOP never replaces it.
     """
     if values.get('scope') == 'purchase':
-        raise ValueError('원문 구매 SOP는 원문·인용·업무 범위를 검증하는 매뉴얼 검토/개정 경로에서만 변경합니다')
+        raise ValueError('문서에서 온 구매 절차는 「지식 › 문서 등록」에서 그 문서를 개정해 고칩니다')
     if request_id is not None and not isinstance(request_id,str):raise ValueError('request_id는 UUID 문자열이어야 합니다')
     rid=str(uuid.UUID(request_id)) if request_id is not None else str(uuid.uuid4())
     intent={'skill':sid,'values':deepcopy(values),'create':create,'revision':expected_revision,'by':by}
@@ -124,27 +124,27 @@ def write(session, query, sid, values, *, create=False, expected_revision=None, 
         manual_graph._lock(tx)
         receipt=tx.run('MATCH (r:KnowledgeEdit {id:$id}) RETURN r.fingerprint AS fingerprint,r.result AS result',id=rid).single()
         if receipt:
-            if receipt['fingerprint']!=digest:raise Conflict('같은 요청 ID에 다른 지식 변경을 사용할 수 없습니다')
+            if receipt['fingerprint']!=digest:raise Conflict('앞서 보낸 저장 요청과 내용이 다릅니다. 화면을 새로 고친 뒤 다시 저장하세요')
             return json.loads(receipt['result'])
         tx.run('MATCH (k:Skill {id:$id}) SET k.id=k.id',id=sid).consume()
         current=stamp(tx.run(query,id=sid).data())
         if create:
             if current or tx.run('MATCH (k:Skill {sopId:$sop}) RETURN k.id AS id',sop=values['sopId']).single():
-                raise Conflict('이 SOP 또는 스킬이 이미 존재합니다. 기존 원문을 덮어쓰지 않았습니다')
+                raise Conflict(f"절차 번호 {values['sopId']}{particle(values['sopId'], '은')} 다른 조치 방법이 이미 씁니다. 겹치지 않는 번호로 바꾸세요")
         else:
             if not current:raise KeyError(sid)
-            if len(current)!=1:raise Conflict('스킬의 승인 관계가 중복되어 먼저 정합성 검토가 필요합니다')
+            if len(current)!=1:raise Conflict('이 조치 방법에 승인 역할이 둘 이상 이어져 있어 고치지 않았습니다. 지식 지도에서 확인하세요')
             if current[0].get('source_document'):
-                raise Conflict('원문에서 적재한 스킬입니다. 해당 문서의 개정·검토 경로에서 수정하세요')
-            if not expected_revision:raise ValueError('조회한 스킬의 revision이 필요합니다. 현재 지식을 다시 확인하세요')
-            if expected_revision!=current[0]['revision']:raise Conflict('조회 후 지식이 변경됐습니다. 현재 내용을 다시 검토하세요')
+                raise Conflict('문서에서 온 조치 방법입니다. 「지식 › 문서 등록」에서 그 문서를 개정해 고치세요')
+            if not expected_revision:raise ValueError('고치던 조치 방법의 저장본을 확인할 수 없습니다. 화면을 새로 고친 뒤 다시 하세요')
+            if expected_revision!=current[0]['revision']:raise Conflict('고치는 동안 이 조치 방법이 바뀌었습니다. 저장본을 다시 읽은 뒤 고치세요')
         role=values.get('approver')
         if create and not role:
             # 승인 역할을 서버가 지어 넣지 않는다(전에는 비면 설비보전팀장) — 사람이 고르지 않은 역할이 그 조치의 승인 카드에 나왔다
             raise ValueError('승인 역할을 고르세요 — 새 조치 방법은 누가 승인하는지 정해야 합니다')
         if role:
             target=tx.run('MATCH (r:Role {id:$id}) SET r.id=r.id RETURN r.id AS id',id=role).data()
-            if len(target)!=1:raise ValueError('승인 역할이 없거나 중복되어 변경하지 않았습니다')
+            if len(target)!=1:raise ValueError('고른 승인 역할이 지금 지식에 없습니다. 역할을 다시 고르세요')
         if create:
             if values['kind']=='control':
                 # 설비 명령 조치는 어떤 명령을 어떤 값으로 내는지(원자 조치)가 있어야 실행된다. 이 화면은 그 칸이 없어, 만들어도 승인 뒤 「실행할 조치
@@ -157,7 +157,7 @@ def write(session, query, sid, values, *, create=False, expected_revision=None, 
             _plant_failure_mode(tx,values['failureMode'],'만들')
             step_ids=[sid+'/step/'+str(i) for i in range(1,len(values['steps'])+1)]
             if tx.run('MATCH (n:Step) WHERE n.id IN $ids RETURN n.id AS id LIMIT 1',ids=step_ids).single():
-                raise Conflict('기존 단계 ID와 충돌합니다. 다른 지식의 단계를 교체하지 않았습니다')
+                raise Conflict('이 번호로 만든 단계가 이미 지식에 있어 저장하지 않았습니다. 절차 번호를 바꾸세요')
             tx.run('CREATE (k:Skill {id:$id,sopId:$sop,kind:$kind})',id=sid,sop=values['sopId'],kind=values['kind']).consume()
             manual_graph.reattach_history(tx,'Skill',sid)      # 같은 id 의 조치 방법을 지웠다 다시 만들면 그것을 고른 판단 기록이 다시 이어진다
             for i,text in enumerate(values['steps'],1):
@@ -188,7 +188,7 @@ def write(session, query, sid, values, *, create=False, expected_revision=None, 
             # _manual_document) stay with their batch. Every target must exist as a StateVariable or Measure.
             for a in values['affects']:
                 if not tx.run('MATCH (t {id:$t}) WHERE t:StateVariable OR t:Measure RETURN t.id AS id',t=a['target']).data():
-                    raise ValueError(f"영향 대상이 온톨로지에 없습니다: {a['target']}")
+                    raise ValueError(f"영향 대상 {a['target']}{particle(a['target'], '이')} 지금 지식에 없습니다")
             tx.run('MATCH (k:Skill {id:$id})-[old:AFFECTS]->() WHERE old._manual_document IS NULL DELETE old',id=sid).consume()
             for a in values['affects']:
                 tx.run('MATCH (k:Skill {id:$id}),(t {id:$t}) WHERE t:StateVariable OR t:Measure CREATE (k)-[:AFFECTS {sign:$sign,note:$note}]->(t)',
@@ -229,7 +229,7 @@ def remove(session, sid, *, by, request_id=None):
       * 이 조치 방법만 내던 화면 후보 규칙(rule:cand-<고장 유형>)은 함께 지운다(결과 없는 규칙을 남기지 않는다).
     돌려줌 = {id, sopId, name, deleted: True, decision_cases, removed_rules}. 없으면 KeyError."""
     if not isinstance(by, str) or not by.strip():
-        raise ValueError('지우는 담당자가 필요합니다')
+        raise ValueError('담당자 정보가 없어 지우지 않았습니다. 화면을 새로 고친 뒤 다시 하세요')
     if request_id is not None and not isinstance(request_id, str):
         raise ValueError('request_id는 UUID 문자열이어야 합니다')
     rid = str(uuid.UUID(request_id)) if request_id is not None else str(uuid.uuid4())
@@ -241,7 +241,7 @@ def remove(session, sid, *, by, request_id=None):
         receipt = tx.run('MATCH (r:KnowledgeEdit {id:$id}) RETURN r.fingerprint AS fingerprint,r.result AS result', id=rid).single()
         if receipt:
             if receipt['fingerprint'] != digest:
-                raise Conflict('같은 요청 ID에 다른 지식 변경을 사용할 수 없습니다')
+                raise Conflict('앞서 보낸 저장 요청과 내용이 다릅니다. 화면을 새로 고친 뒤 다시 저장하세요')
             return json.loads(receipt['result'])
         found = tx.run(USES_Q, id=sid).single()
         if not found:

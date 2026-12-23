@@ -13,7 +13,7 @@ from . import effect_parts, engine, rework
 from . import effect_compensation as effects_mod
 
 #: 승인 경로(instances._commit_select)가 처리 건에 넣는 값 — 그쪽의 approved 와 같은 목록이어야 한다
-RUNTIME_CONSENT = {'commands', 'chosen_option', 'approved_by', 'approved_by_name', 'approved_role', *effect_parts.PURCHASE_VALUES}
+RUNTIME_CONSENT = {'commands', 'chosen_option', 'approved_by', 'approved_by_name', 'approved_role', 'approved_role_name', *effect_parts.PURCHASE_VALUES}
 
 
 def no_effects(evidence, approvals):
@@ -42,10 +42,12 @@ def unissued_commands(defn, inst, work, approvals, evidence):
         return set()
     decisions = {d['id']: d for d in evidence['decisions']}
     rows = {w['id']: w for w in work}
-    current = [a for a in approvals if a['status'] != 'DISCARDED']
-    if len(current) != 1:
+    # 한 판단에 두 사람이 차례로 승인했으면 마지막 승인이 명령을 낸 승인이다(처리 건의 승인 값도 그 승인의 것)
+    # 흐름이 다시 판단으로 돌아온 처리 건이면 앞 판단의 승인은 이미 이력이라 보지 않는다
+    current = [a for a in approvals if a['status'] != 'DISCARDED' and a['decision_id'] == v.get('decision_id')]
+    if not current or any(a['status'] != 'DELIVERED' for a in current):
         return set()
-    a = current[0]; p = a['payload']; selection = rows.get(a['todo_id'])
+    a = current[-1]; p = a['payload']; selection = rows.get(a['todo_id'])
     d = decisions.get(a['decision_id'])
     generation = int(inst.get('rework_generation') or 0)
     if (a['status'] != 'DELIVERED' or not selection or not d
@@ -75,18 +77,18 @@ def collect(ctx, inst):
     values = engine.variables(inst)
     inc = ctx.incidents.get(values.get('incident'))
     if inc is None or inc.asset != values.get('asset'):
-        raise ValueError('재작업 사건 원문/설비를 확인할 수 없습니다')
+        raise ValueError('이 처리 건의 사건 기록을 찾을 수 없습니다')
     if ctx.approval_receipts is None:
-        raise ValueError('재작업 기업 실행 원장 조회가 연결되지 않았습니다')
+        raise ValueError('업무 시스템 기록을 읽는 기능이 연결되지 않았습니다')
     decisions = sorted((deepcopy(d) for d in list(ctx.book.values())
                         if (d.get('origin') or {}).get('incident') == inc.id), key=lambda d: d['id'])
     ledgers = {}
     for decision in decisions:
         if decision.get('asset') != inc.asset:
-            raise ValueError('사건 판단의 설비가 일치하지 않습니다')
+            raise ValueError('사건과 판단의 설비가 다릅니다')
         receipts = ctx.approval_receipts(decision['id'])
         if not isinstance(receipts, list) or any(not isinstance(r, dict) or r.get('decision') != decision['id'] for r in receipts):
-            raise ValueError('재작업 기업 실행 원장의 응답 계약이 다릅니다')
+            raise ValueError('업무 시스템 기록의 응답을 읽을 수 없습니다')
         ledgers[decision['id']] = deepcopy(receipts)
     # Full snapshots include commands, acknowledgements, recovery, guide and
     # source identity. Do not reduce absence of effects to cmdId alone.
@@ -108,7 +110,7 @@ def admit(proposal, defn, inst, work, approvals, evidence, receipts=()):
     incident = evidence['incident']
     decisions = {d['id']: d for d in evidence['decisions']}
     if incident.get('id') != values.get('incident') or incident.get('asset') != values.get('asset'):
-        raise ValueError('효과 조회와 재작업 사건이 다릅니다')
+        raise ValueError('확인한 조치가 이 처리 건의 사건 것이 아닙니다')
     effects = effects_mod.inventory(evidence)
     outcome = effects_mod.resolution(effects, list(receipts))
     settled = not outcome['pending']
@@ -157,7 +159,8 @@ def admit(proposal, defn, inst, work, approvals, evidence, receipts=()):
         p = approval['payload']; option = deepcopy(p['plan']['option'])
         from .instances import action_kind      # 지연 읽기 — instances 가 이 모듈을 읽는다. 조치 종류의 정본은 그 함수 하나다
         option['kind'] = action_kind(option)
-        owned.update(commands=p['commands'], chosen_option=option, approved_by=p['by'], approved_by_name=p['by_name'], approved_role=p['role'])
+        owned.update(commands=p['commands'], chosen_option=option, approved_by=p['by'], approved_by_name=p['by_name'], approved_role=p['role'],
+                     approved_role_name=p.get('role_name'))
         if p.get('purchase'):
             owned.update({k: p['purchase'][k] for k in effect_parts.PURCHASE_VALUES})
     clear = {k for k in RUNTIME_CONSENT if k in owned and values.get(k) == owned[k]
@@ -182,6 +185,6 @@ def admit(proposal, defn, inst, work, approvals, evidence, receipts=()):
     proposal['effects'] = deepcopy(evidence)
     proposal['snapshot_token'] = rework.fingerprint({'local': proposal['snapshot_token'], 'effects': evidence})
     proposal['execution_available'] = not blockers and bool(proposal['request_roles'])
-    proposal['scope'] = ('현재 사건과 전체 판단 원장을 재조회합니다. 되돌릴 수 있는 거래는 기업 시스템의 역거래 영수증으로, 되돌릴 수 없는 효과와 '
-                         '설비 명령은 사람의 확인 영수증으로 해결된 뒤에만 새 작업/판단/승인을 시작합니다. 설비에 역명령을 보내지 않습니다.')
+    proposal['scope'] = ('되돌릴 수 있는 업무 거래는 되돌리고, 되돌릴 수 없는 거래와 설비 명령은 사람이 확인한 뒤에만 새 판단을 시작합니다. '
+                         '설비에 반대 명령을 보내지는 않습니다.')
     return proposal

@@ -12,7 +12,7 @@
   // [이 사례 파일 받기]는 사례를 골랐을 때만 켜진다 — 꺼져 있으면 까닭이 단추의 도움말과, 사례가 하나라도 있을 때 그 아래 한 줄에 있다
   const exportState = () => { const b = $('caseExport'); b.disabled = !filter || busy; b.title = filter ? '' : '사례를 고르면 받을 수 있습니다.'; $('caseExportWhy').hidden = !!filter || !rows.some(r => r.label); };
   // 구분: 이 목록의 응답(/api/config/cases)에는 기본 제공 표시가 없어, 흐름 목록(/api/flows 의 class_flow)에서 읽는다. 흐름이 아닌 줄은 내가 만든 것만 온다(서버가 그렇게 고른다)
-  const origin = row => row.kind !== 'flows' ? '내가 만든 것' : baseFlows == null ? '구분을 읽지 못함' : baseFlows.has(row.asset_id) ? '기본 제공' : '내가 만든 것';
+  const origin = row => row.kind !== 'flows' ? '내가 만든 것' : baseFlows == null ? '확인하지 못함' : baseFlows.has(row.asset_id) ? '기본 제공' : '내가 만든 것';
 
   function build() {
     dlg = document.createElement('dialog');
@@ -61,7 +61,7 @@
   }
   async function load() {
     if (busy) return; busy = true; readError = ''; message('구성을 읽는 중…');
-    try { const data = await request('/api/config/cases'); if (!Array.isArray(data.assets)) throw new Error('구성 목록 응답 형식이 올바르지 않습니다.'); rows = data.assets;
+    try { const data = await request('/api/config/cases'); if (!Array.isArray(data.assets)) throw new Error('서버가 구성 목록을 돌려주지 않았습니다.'); rows = data.assets;
       try { const f = await request('/api/flows'); baseFlows = new Set([...(f.versions || []).filter(v => v.class_flow).map(v => v.id), ...(f.drafts || []).filter(d => d.class_flow).map(d => d.proc_def_id)]); } catch (e) { baseFlows = null; }
     } catch (e) { rows = []; readError = e.message; }
     busy = false; message(''); draw();

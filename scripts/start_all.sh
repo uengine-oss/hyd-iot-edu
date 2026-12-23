@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 실습 스택을 한 번에 켠다(학생 PC · 강사 PC 공통). setup 폴더의 시작.bat(Windows, Git Bash) · 시작.command(Mac)가 부른다.
 # 하는 일: Docker 확인 → .env · 이 PC 값 준비(키 확인 → AI 단계 방식, 프로젝트 이름 · 포트) → 업무 DB(Supabase, 새 마이그레이션 적용)
-#          → 시스템 · AI 워커 빌드 · 기동 → 서비스 확인 → 수업 흐름(A · B · C) 배포 → 수업용 기본 지식 → AI 단계 확인.
+#          → 시스템 · AI 워커 빌드 · 기동 → 서비스 확인 → 기본 제공 흐름 배포 → 수업용 기본 지식 → AI 단계 확인.
 # 학생이 .env에 채우는 것은 LLM_API_KEY 한 줄(강의 중계 키)뿐이다. 키가 있으면 AI 단계는 실제 AI(live), 없으면 강사가 미리 진행해
 # 저장소에 올린 응답(it/agent-worker/replay/)을 재생한다(replay). 이 PC 값은 git 밖(.env · .hyd-runtime/ · it/supabase/.env)에만 쓴다.
 # 강사 AI 응답 저장: bash scripts/start_all.sh --record (키 필요, AI_MODE=record) — 보통은 강사용 저장 도구가 부른다.
@@ -69,10 +69,11 @@ if [ -z "$docker_ok" ] && [ -n "${DD_EXE:-}" ] && [ -f "$DD_EXE" ]; then   # Win
   if docker_wait "$ENGINE_WAIT_S"; then docker_ok=1; fi
 fi
 command -v docker >/dev/null 2>&1 || die "docker 명령이 없습니다. $INSTALL_ENTRY 으로 Docker Desktop 설치를 확인하세요."
+[ -n "$docker_ok" ] || [ "$HYD_DOCKER_RC" -ne 2 ] || die "Docker가 제때 답하지 않았습니다(PC가 바쁘거나 Docker가 켜지는 중일 때 그렇습니다). 다른 프로그램을 닫고 $START_ENTRY 을 다시 실행하세요. 여러 번 해도 같으면 Docker Desktop 창에 「Engine running」이 보이는지 확인하세요. 안 보이면 $INSTALL_ENTRY 을 다시 실행해 결과 표의 WSL · 가상화(BIOS) 줄을 보세요."
 [ -n "$docker_ok" ] || die "Docker가 응답하지 않습니다. Docker Desktop을 열어 약관 동의 창이 있으면 동의하고, 'Engine running'이 된 뒤 다시 실행하세요. Windows에서 Docker Desktop이 켜지지 않으면 $INSTALL_ENTRY 을 다시 실행해 결과 표의 WSL · 가상화(BIOS) 줄을 확인하고, 설치 뒤 PC를 다시 켜지 않았다면 다시 켭니다."
 docker compose version >/dev/null 2>&1 || die "docker compose가 없습니다. Docker Desktop을 최신으로 설치하세요."
 # 이 시스템의 이미지는 모두 Linux 컨테이너다. Windows 컨테이너 모드에서는 이미지 받기가 뜻 모를 오류(no matching manifest)로 멈춘다
-[ "$(docker info --format '{{.OSType}}' 2>/dev/null)" = linux ] || die "Docker Desktop이 Windows 컨테이너 모드입니다. 작업 표시줄의 Docker 아이콘을 오른쪽 클릭해 'Switch to Linux containers...'를 누르고, 바뀐 뒤 다시 실행하세요."
+[ "$HYD_DOCKER_OS" = linux ] || die "Docker Desktop이 Windows 컨테이너 모드입니다. 작업 표시줄의 Docker 아이콘을 오른쪽 클릭해 'Switch to Linux containers...'를 누르고, 바뀐 뒤 다시 실행하세요."
 echo "ok"
 
 say "2/8 .env · 이 PC 값 준비"
@@ -150,8 +151,8 @@ docker compose restart ot-broker dmz-broker ot-bridge || die "MQTT 브로커(ot-
 say "5/8 서비스 확인 (최대 3분 기다립니다)"
 "${PYTHON[@]}" scripts/check_stack.py services --wait 180 || die "응답하지 않거나 멈춘 서비스가 있습니다(바로 위 줄). 고친 뒤 $START_ENTRY 을 다시 실행하세요."
 
-say "6/8 기본 제공 흐름(A 냉각 · B 정기 정비 · C 예비품 구매) 배포"
-# 이미 수업 흐름으로 배포돼 있으면 건너뛴다(두 번째 실행은 아무것도 바꾸지 않는다)
+say "6/8 기본 제공 흐름(냉각 긴급 대응 · 정기 정비 · 예비품 구매) 배포"
+# 이미 배포돼 있으면 건너뛴다(두 번째 실행은 아무것도 바꾸지 않는다)
 "${PYTHON[@]}" scripts/c3_flows.py ensure || die "기본 제공 흐름을 배포하지 못했습니다. 도움을 요청할 때 위 메시지를 그대로 전해 주세요."
 
 say "7/8 기본 지식(쿨러 · 정기 정비 · 구매 매뉴얼) 넣기"

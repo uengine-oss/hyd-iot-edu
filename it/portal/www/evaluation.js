@@ -1,4 +1,4 @@
-/* A4 (U6) 판단 채점 — 사람이 적은 정답표에 AI 판단을 대어 점수를 내고, 실행을 남겨 지식 고치기 전·후를 비교한다.
+/* A4 (U6) 판단 채점 — 판단을 사람이 적은 정답표와 비교해 점수를 내고, 실행을 남겨 지식 고치기 전·후를 비교한다.
    API: process /api/eval/* (procsvc/eval_api.py). 정답표는 화면에서 적는 데이터이고 처음엔 비어 있다 — 이 파일에도 정답은 없다.
    화면: window.hydEval.mount(el). 포털 셸이 컨테이너(#evalView)를 주면 그 안에 전부 그린다. 채점은 처리 건 · 설비 명령 · 기준 데이터를 바꾸지 않는다.
    짜임(디자인기준 5-2 「조건 + 결과」, 본: shadcn/ui playground): 보기 셋(채점 · 정답표 · 전 · 후 비교). 채점은 왼쪽 조건 칸(판단 경로 → [채점 실행] → 그 아래 「지난 실행」 목록),
@@ -6,18 +6,25 @@
    부품은 키트의 것(panel · fieldset · field · turn-facts · evid · rows · table · fold · stream · progress)이고 격자는 portal-kit.css(.io), 이 무리의 배치는 trial.css 다. 맞음 · 틀림은 상태 알약으로 보인다. */
 (function () {
   const E = { el: null, golden: [], storage: '', paths: {}, maxRepeats: 10, assets: [], facts: {}, runs: [], sel: null, run: null, editing: null,
-    knowledge: null, choices: null, cands: null, patterns: null, cmp: null, busy: false, picked: new Set(), view: 'run' };
+    knowledge: null, choices: null, cands: null, patterns: null, cmp: null, busy: false, picked: new Set(), view: 'run', repeats: 1, runNote: '' };
   const PATH = { decide: '규칙 판단', evaluate: '규칙 읽기 평가', worker: '지난 처리 건 (실제 AI 에이전트)' };
-  const CHECK = { cause: '원인 적중', top: '1순위 허용', forbidden: '빠질 조치 미추천', evidence: '근거 포함' };
+  const CHECK = { cause: '원인 적중', top: '1순위 허용', forbidden: '빠져야 할 조치', evidence: '근거 포함' };
   const EXPECT = { excluded: '제외돼야 함', not_recommended: '1순위면 안 됨' };
+  // 판단이 나오지 않은 까닭의 이름(judgment_eval.NOT_JUDGED). 여기 없는 상태는 판단이 나온 것이다
+  const NOT_JUDGED = { WITHHELD: '판단 보류', ERROR: '오류', EMPTY: '판단 없음', FAILED: '판단 실패', REJECTED_BY_GUARDRAIL: '안전 규칙으로 중단' };
+  const n = v => v == null ? '–' : Number(v).toLocaleString('ko-KR');
+  const signed = v => v == null ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${n(Math.abs(v))}`;
   // 설비 목록 · 가정 사실(이름 · 선택지 · 숫자 · 글 칸)은 서버가 준다(GET /api/eval/golden 의 assets · facts — judgment_eval.fact_choices: 기본 제공 현장의 넷 + 지식의 표 · 열에 이은 판단 입력)
   const factLabel = k => (E.facts[k] || {}).label || k;
   const q = (sel) => E.el.querySelector(sel);
   // 표의 이름: 화면 사전 → 지금 지식 그래프의 이름(학생이 적재한 항목) → 종류. 원래 id 는 올리면 보인다
   const nm = (id) => `<span title="${esc(id || '')}">${esc(!id ? '–' : UI.names[id] || graphName(id) || hydWords.idName(id))}</span>`;
-  const outcomeText = (o) => String(o || '').split(' → ').map(x => x === '-' ? '없음' : UI.name(x)).join(' → ');
+  // 판단 하나 「원인 → 1순위 조치」. 둘 다 없으면(보류 · 오류) 「판단 없음」
+  const outcomeText = (o) => { const xs = String(o || '').split(' → '); return xs.every(x => !x || x === '-') ? '판단 없음' : xs.map(x => x === '-' ? '없음' : UI.name(x)).join(' → '); };
   const factVal = (k, v) => { const hit = ((E.facts[k] || {}).choices || []).find(([value]) => value === v); return hit ? hit[1] : typeof v === 'string' ? UI.status(v) : String(v); };
-  const factsText = (f) => Object.entries(f || {}).map(([k, v]) => `${factLabel(k)} ${factVal(k, v)}`).join(' · ') || '가정 사실 없음 (지금 값 사용)';
+  // 이름 끝에 단위가 붙은 사실(「팬 100 % 연속 운전 (시간)」)은 단위를 값 뒤로 옮겨 읽는다: 「팬 100 % 연속 운전 30시간」
+  const factText = (k, v) => { const m = typeof v === 'number' && /^(.*\S)\s*\(([^()]+)\)$/.exec(factLabel(k)); return m ? `${m[1]} ${n(v)}${/^[가-힣]/.test(m[2]) ? '' : ' '}${m[2]}` : `${factLabel(k)} ${factVal(k, v)}`; };
+  const factsText = (f) => Object.entries(f || {}).map(([k, v]) => factText(k, v)).join(' · ') || '가정 사실 없음(지금 값 사용)';
   const pct = (x) => Math.round((x || 0) * 100) + ' %';
   const sec = (title, side, body) => body ? `<div class="panel-sec"><h3>${title}${side ? `<span class="muted">${side}</span>` : ''}</h3>${body}</div>` : '';
   const fact = (label, value) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
@@ -40,7 +47,7 @@
   /* ---------------------------------------------------------------- 뼈대 */
   function skeleton() {
     E.el.innerHTML = `
-      ${UI.pageHead('eval', { sub: '사람이 적은 정답표에 판단을 대어 점수를 내고, 지식을 고치기 전과 후를 비교합니다.', more: [{ act: 'reload', attrs: 'data-act="reload"' }] })}
+      ${UI.pageHead('eval', { sub: '판단을 사람이 적은 정답표와 비교해 점수를 내고, 지식을 고치기 전과 후를 비교합니다.', more: [{ act: 'reload', attrs: 'data-act="reload"' }] })}
       <div class="tabs view-tabs"><nav role="tablist" aria-orientation="horizontal" aria-label="보기" data-r="seg"></nav></div>
       <div data-view="run">
         <div class="io"><div class="io-in"><form class="panel" data-r="runform" aria-label="채점 조건"></form>
@@ -56,6 +63,9 @@
       <div data-view="cmp" hidden>
         <div class="io"><form class="panel io-in" data-r="cmpform" aria-label="비교할 두 실행"></form><div class="io-out" data-r="cmp" aria-live="polite"></div></div>
       </div>`;
+    // 처음 읽는 동안: 자리마다 무엇을 읽는지 보인다(정답표 · 지난 채점 · 지식을 다 읽을 때까지 몇 초 동안 빈 화면이었다)
+    q('[data-r="runform"]').innerHTML = `<div class="panel-head"><div><h2>채점 조건</h2></div></div><div class="panel-sec">${UI.loading('정답표를 읽는 중')}</div>`;
+    q('[data-r="runs"]').innerHTML = UI.loading('지난 채점을 읽는 중'); q('[data-r="golden"]').innerHTML = UI.loading('정답표를 읽는 중');
     E.el.addEventListener('click', onClick);
     E.el.addEventListener('change', onChange);
     E.el.addEventListener('submit', e => e.preventDefault());      // 칸에서 Enter 를 눌러도 화면이 새로 열리지 않게
@@ -74,7 +84,7 @@
       `<button type="button" role="tab" data-act="view" data-to="${k}" aria-selected="${k === E.view}" tabindex="${k === E.view ? 0 : -1}">${esc(l)}${n != null ? `<span class="num">${esc(n)}</span>` : ''}</button>`).join('');
   }
   // 지금 지식 한 줄(가상 설비 3기 전체 — 지식 지도는 고른 설비 하나로 세므로 수가 다르다): 채점 결과 맨 아래에 「채점 때 지식」과 나란히 둔다 — 그 사이 지식이 바뀌었는지가 거기서 읽힌다
-  const knowledgeNow = () => { const k = E.knowledge; return k ? `<span${k.scope ? ` title="${esc(k.scope)}"` : ''}>지금 지식: 항목 ${esc(k.nodes)}개 · 연결 ${esc(k.relationships)}개${k.last_change ? ' · 마지막 변경 ' + esc(UI.dateTime(k.last_change)) : k.last_change_note ? ' · ' + esc(k.last_change_note) : ''}</span>` : E.knowledgeError ? `<span data-tone="danger">${esc(E.knowledgeError)}</span>` : ''; };
+  const knowledgeNow = () => { const k = E.knowledge; return k ? `<span${k.scope ? ` title="${esc(k.scope)}"` : ''}>지금 지식: 항목 ${n(k.nodes)}개 · 연결 ${n(k.relationships)}개${k.last_change ? ' · 마지막 변경 ' + esc(UI.dateTime(k.last_change)) : k.last_change_note ? ' · ' + esc(k.last_change_note) : ''}</span>` : E.knowledgeError ? `<span data-tone="danger">${esc(E.knowledgeError)}</span>` : ''; };
 
   /* ---------------------------------------------------------------- 1. 정답표 */
   function renderGolden() {
@@ -83,7 +93,7 @@
       host.innerHTML = UI.empty('정답표가 비어 있습니다', '[새 항목 적기]로 경보 상황 하나와 기대하는 판단을 적습니다. 미리 들어 있는 정답은 없습니다.');
       return;
     }
-    host.innerHTML = table('<th>채점</th><th>경보 상황</th><th>기대 원인</th><th>1순위 허용</th><th>빠질 조치</th><th>있어야 할 근거</th>',
+    host.innerHTML = table('<th>채점</th><th>경보 상황</th><th>기대 원인</th><th>1순위 허용</th><th>빠져야 할 조치</th><th>있어야 할 근거</th>',
       E.golden.map(it => `<tr>
         <td><input type="checkbox" class="input" data-pick="${esc(it.id)}" ${E.picked.has(it.id) ? 'checked' : ''} aria-label="${esc(it.title)} 채점에 포함"></td>
         <td><button type="button" class="btn" data-variant="link" data-edit="${esc(it.id)}">${esc(it.title)}</button><p class="muted">${esc(it.asset)} · ${esc(patternName(it.pattern))} · ${esc(factsText(it.facts))}</p></td>
@@ -101,13 +111,14 @@
   const KINDS = ['cause', 'fm', 'skill', 'evidence', 'rule'];
   const KIND_WORD = { 'evd:': '증거', 'rule:': '규칙', 'ks:': '매뉴얼 절' };
   const choiceName = c => UI.names[c.id] || (c.name ? UI.words(c.name) : '') || hydWords.idName(c.id);
-  function nameMap(kind) {
-    const all = ((E.choices || {})[kind] || []).map(c => [c.id, choiceName(c)]);
+  // every: 고르는 목록에서 뺀 참고 절차 · 업무 거래까지(이미 적힌 항목의 이름을 보일 때) — 서버가 reference 로 표시한다
+  function nameMap(kind, every = false) {
+    const all = ((E.choices || {})[kind] || []).filter(c => every || !c.reference).map(c => [c.id, choiceName(c)]);
     const count = {}; all.forEach(([, name]) => { count[name] = (count[name] || 0) + 1; });
     return new Map(all.map(([id, name]) => [count[name] > 1 ? `${name} (${id.split(':').pop()})` : name, id]));
   }
   const graphName = id => { for (const list of Object.values(E.choices || {})) { const c = list.find(x => x.id === id); if (c && c.name) return UI.words(c.name); } return ''; };
-  const labelOf = (kind, id) => { for (const [label, i] of nameMap(kind)) if (i === id) return label; return ''; };
+  const labelOf = (kind, id) => { for (const [label, i] of nameMap(kind, true)) if (i === id) return label; return ''; };
   const shown = (kind, id) => labelOf(kind, id) ? esc(labelOf(kind, id)) : `<span class="muted" data-tone="danger">지식에서 이름을 찾지 못한 항목 (${esc(id)})</span>`;
   const datalists = () => KINDS.map(kind => `<datalist id="evalDl-${kind}">${[...nameMap(kind)].map(([label, id]) =>
     `<option value="${esc(label)}">${kind === 'evidence' ? esc(KIND_WORD[Object.keys(KIND_WORD).find(p => id.startsWith(p))] || '') : ''}</option>`).join('')}</datalist>`).join('');
@@ -118,10 +129,10 @@
     const d = E.editing.draft, xs = d[field], kind = field === 'required_evidence' ? 'evidence' : 'skill';
     const drop = i => `<button type="button" class="btn" data-variant="ghost" data-size="sm" data-unpick="${field}" data-i="${i}">${UI.icon('x')}빼기</button>`;
     if (!xs.length) return note('아직 고른 것이 없습니다.');
-    if (field !== 'forbidden') return `<ul class="evid">${xs.map((id, i) => `<li>${UI.icon('check')}<span><b>${shown(kind, id)}</b> ${drop(i)}</span></li>`).join('')}</ul>`;
-    return `<ul class="evid">${xs.map((x, i) => `<li>${UI.icon('x')}<span><b>${shown('skill', x.skill)}</b> ` +
-      `<select class="select" data-size="sm" data-forbid="${i}" aria-label="기대">${Object.entries(EXPECT).map(([v, l]) => `<option value="${v}" ${x.expect === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select> ` +
-      `<input class="input" data-size="sm" data-forbid-rule="${i}" list="evalDl-rule" value="${esc(labelOf('rule', x.rule) || '')}" placeholder="근거 규칙(선택)" aria-label="근거 규칙" autocomplete="off"> ${drop(i)}</span></li>`).join('')}</ul>`;
+    if (field !== 'forbidden') return `<ul class="ev-picks">${xs.map((id, i) => `<li><b>${shown(kind, id)}</b>${drop(i)}</li>`).join('')}</ul>`;
+    return `<ul class="ev-picks" data-wide>${xs.map((x, i) => `<li><b>${shown('skill', x.skill)}</b>` +
+      `<select class="select" data-size="sm" data-forbid="${i}" aria-label="기대">${Object.entries(EXPECT).map(([v, l]) => `<option value="${v}" ${x.expect === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` +
+      `<input class="input" data-size="sm" data-forbid-rule="${i}" list="evalDl-rule" value="${esc(labelOf('rule', x.rule) || '')}" placeholder="근거 규칙(선택)" aria-label="근거 규칙" autocomplete="off">${drop(i)}</li>`).join('')}</ul>`;
   }
   const paintPicks = field => { const host = q(`[data-picks="${field}"]`); if (host) host.innerHTML = picksHtml(field); };
   // 항목의 열쇠(서버 계약: 영문 소문자 · 숫자 · 하이픈 2~64자, 저장 뒤 바뀌지 않음 — judgment_eval.ITEM_ID). 화면에 보이지 않는 안쪽 이름이라 학생이 짓지 않고 화면이 만든다
@@ -154,7 +165,7 @@
         UI.field({ label: '기대 원인', required: true, input: `<input data-f="cause" list="evalDl-cause" value="${esc(labelOf('cause', d.cause) || '')}" placeholder="원인 이름으로 찾기" autocomplete="off">`, hint: '지식의 원인 이름 가운데 고릅니다.' }) +
         UI.field({ label: '고장 유형', required: true, input: `<input data-f="failure_mode" list="evalDl-fm" value="${esc(labelOf('fm', d.failure_mode) || '')}" placeholder="고장 유형 이름으로 찾기" autocomplete="off">` }) +
         UI.field({ label: '1순위로 허용되는 조치', required: true, cls: 'wide', hint: '조치 방법 이름을 찾아 고르면 아래에 더해집니다. 여러 개를 고를 수 있습니다.', input: `${picker('allowed_top', 'skill', '1순위로 허용되는 조치')}<div data-picks="allowed_top">${picksHtml('allowed_top')}</div>` }) +
-        UI.field({ label: '빠져야 할 조치', cls: 'wide', hint: '판단에서 제외돼야 하거나 1순위가 되면 안 되는 조치 방법을 고릅니다. 줄마다 어느 쪽인지 고르고, 그 근거가 되는 규칙이 있으면 함께 고릅니다.', input: `${picker('forbidden', 'skill', '빠져야 할 조치')}<div data-picks="forbidden">${picksHtml('forbidden')}</div>` }) +
+        UI.field({ label: '빠져야 할 조치', cls: 'wide', hint: '판단에서 제외돼야 하거나 1순위가 되면 안 되는 조치 방법입니다. 줄마다 어느 쪽인지 고르고, 근거가 되는 규칙이 있으면 함께 고릅니다.', input: `${picker('forbidden', 'skill', '빠져야 할 조치')}<div data-picks="forbidden">${picksHtml('forbidden')}</div>` }) +
         UI.field({ label: '근거에 있어야 할 지식', required: true, cls: 'wide', hint: '판단의 근거에 들어 있어야 할 증거, 규칙, 매뉴얼 절을 이름으로 찾아 고릅니다.', input: `${picker('required_evidence', 'evidence', '근거에 있어야 할 지식')}<div data-picks="required_evidence">${picksHtml('required_evidence')}</div>` })) +
       UI.section('', UI.field({ label: UI.t('form.note'), cls: 'wide', input: `<input data-f="note" value="${esc(it.note || '')}" placeholder="이 항목을 왜 적었는지(선택)">` })) +
       (pats.length ? '' : UI.errorBlock('이상 패턴 목록을 읽지 못해 지금은 저장할 수 없습니다', '화면 위의 [다시 읽기]를 눌러 주세요.')) +
@@ -196,9 +207,9 @@
     q('[data-r="runform"]').innerHTML = `<div class="panel-head"><div><h2>채점 조건</h2></div></div><div class="panel-sec">` +
       // 고를 것(판단 경로)만 위에 둔다. 어느 경로가 AI 인지는 한 줄로 말하고, 고른 경로의 자세한 안내(서버 문장 judgment_eval.PATH_NOTES)는 그 줄의 도움말(올리면 나온다)에 둔다. 반복 횟수 · 메모는 기본값으로 접는다
       `<div class="io-fields">${UI.field({ label: '판단 경로', input: `<select data-f="path">${Object.entries(PATH).map(([k, l]) => `<option value="${k}" ${k === path ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`, hint: 'AI가 판단하는 것은 「지난 처리 건」 하나입니다. 나머지 둘은 AI 모델 없이 계산합니다.' }).replace('<p class="field-hint">', `<p class="field-hint" data-eval-ai-note title="${esc(String(E.paths[path] || ''))}">`)}</div>` +
-      `<details class="fold io-more"${E.moreOpen ? ' open' : ''} data-eval-more><summary>더 정하기<span class="muted">반복 ${esc(E.repeats || 1)}회</span></summary><div class="fold-body io-fields">` +
-        (path === 'worker' ? '' : UI.field({ label: '반복 횟수', input: `<input data-f="repeats" type="number" min="1" max="${E.maxRepeats}" value="${esc(E.repeats || 1)}">`, hint: '여러 번 판단해 결과가 흔들리는지 봅니다.' })) +
-        UI.field({ label: UI.t('form.note'), input: `<input data-f="runNote" placeholder="예: 관계 하나 끊기 전">` }) + '</div></details>' +
+      `<details class="fold io-more"${E.moreOpen ? ' open' : ''} data-eval-more><summary>${path === 'worker' ? '메모' : '반복 횟수 · 메모'}<span class="muted" data-eval-repeats>${path === 'worker' ? '' : `반복 ${esc(E.repeats || 1)}회`}</span></summary><div class="fold-body io-fields">` +
+        (path === 'worker' ? '' : UI.field({ label: '반복 횟수', input: `<input data-f="repeats" type="number" min="1" max="${E.maxRepeats}" value="${esc(E.repeats || 1)}">`, hint: '여러 번 판단해 결과가 매번 같은지 봅니다.' })) +
+        UI.field({ label: UI.t('form.note'), input: `<input data-f="runNote" value="${esc(E.runNote || '')}" placeholder="예: 관계 하나 끊기 전">` }) + '</div></details>' +
       (E.golden.length ? note(`${esc(target)}${path === 'worker' ? '' : ' ' + toGolden('정답표에서 고르기')}`)
         : E.goldenError ? '' : note(`정답표가 비어 있어 채점할 수 없습니다. ${toGolden('정답표 적기')}`, ' role="status"')) +
       `<footer class="form-foot"><button type="button" class="btn" data-act="run" ${E.golden.length && !E.busy ? '' : 'disabled'}>${UI.icon('play')}채점 실행</button></footer>` + msgLine('run') +
@@ -210,17 +221,17 @@
   // 서버 문장 속의 처리 건 안쪽 번호와 경보 코드는 화면 말로 바꾼다(「처리 건 c3_cooling.6655…(HYD-01 · COOLER_DEGRADATION)에 …」 → 「이 처리 건(HYD-01 · 쿨러 성능 저하)에 …」)
   const matchNote = text => String(text || '맞는 항목 없음').replace(/처리 건 \S+?\(([^)]*)\)/, (m, inner) => `이 처리 건(${inner.split(' · ').map(x => patternName(x)).join(' · ')})`);
   function renderCands() {
-    const panel = body => `<section class="panel"><div class="panel-head"><div><h2>채점할 지난 처리 건</h2><p>AI 에이전트가 판단 서비스에 원인을 정한 조치 판단을 등록한 처리 건입니다. 판단 서비스를 쓰지 않는 흐름의 처리 건과 부품으로 정한 구매 판단은 여기에 나오지 않습니다. 정답표에 맞는 항목이 있는 건만 고를 수 있습니다.</p></div></div><div class="panel-sec">${body}</div></section>`;
+    const panel = body => `<section class="panel"><div class="panel-head"><div><h2>채점할 지난 처리 건</h2><p>AI 에이전트가 원인과 조치를 판단해 등록한 처리 건입니다. 원인을 정하지 않는 판단(예비품 구매 등)은 나오지 않습니다. 정답표에 맞는 항목이 있는 건만 고를 수 있습니다.</p></div></div><div class="panel-sec">${body}</div></section>`;
     if (E.cands == null) return panel(UI.loading());
     if (E.cands.error) return UI.errorBlock('지난 처리 건을 읽지 못했습니다', E.cands.error, { retry: true });
-    if (!E.cands.length) return panel(UI.emptyGo('채점할 지난 처리 건이 없습니다', 'AI 에이전트가 판단 서비스에 원인을 정한 조치 판단을 등록한 처리 건이 여기에 나타납니다.', 'scenario', '결함 시뮬레이션에서 사건 만들기', 'compact'));
-    return panel(table('<th>채점</th><th>처리 건</th><th>AI 에이전트의 판단</th><th>맞는 정답표 항목</th>', E.cands.map(c => {
+    if (!E.cands.length) return panel(UI.emptyGo('채점할 지난 처리 건이 없습니다', '설비에 이상을 일으켜 AI 에이전트의 판단이 끝나면 그 처리 건이 여기에 나옵니다.', 'scenario', '결함 시뮬레이션 열기', 'compact'));
+    return panel(`<div class="ev-cands">${table('<th>채점</th><th>처리 건</th><th>AI 에이전트의 판단</th><th>정답표 항목</th>', E.cands.map(c => {
       const item = E.golden.find(it => it.id === c.item);
       return `<tr><td><input type="checkbox" class="input" data-cand="${esc(c.instance)}" ${item ? '' : 'disabled'} aria-label="${esc(c.name || '처리 건')} 채점에 포함"></td>
         <td>${esc(c.name || '이름 없는 처리 건')}<p class="muted">${esc(UI.dateTime(c.started))} · ${esc(UI.status(c.status))}</p></td>
         <td>${nm(c.cause)} → ${nm(c.recommended)}<p class="muted">${esc(factsText(c.facts))}${c.chosen_skill && c.chosen_skill !== c.recommended ? ` · 사람이 고른 안 ${nm(c.chosen_skill)}` : ''}</p></td>
         <td>${item ? esc(item.title) : `<span class="muted">${esc(matchNote(c.match_note))}</span>`}</td></tr>`;
-    }).join('')));
+    }).join(''))}</div>`);
   }
   async function loadCands() {
     E.cands = null; const host = q('[data-r="cands"]'); if (host) host.innerHTML = renderCands();
@@ -263,11 +274,11 @@
       if (E.picked.size) body.items = [...E.picked];
     }
     E.busy = true; E.busyWhy = '채점 중에는 할 수 없습니다. 채점이 끝난 뒤 다시 눌러 주세요.';
-    const n = path === 'worker' ? body.instances.length : (body.items || E.golden).length * body.repeats;
+    const times = path === 'worker' ? body.instances.length : (body.items || E.golden).length * body.repeats;
     // 서버는 항목(또는 처리 건) 하나를 끝낼 때마다 진행 기록에 그 결과를 적는다 — 화면은 그것을 읽어 아래에 하나씩 채운다. 채점 결과 전체는 끝난 뒤 한 번에 온다
     const since = new Date().toISOString();
-    E.runWait = { since, unit: path === 'worker' ? '처리 건' : '항목', track: hydLive.track({ since, text: `판단 ${n}회를 정답표와 견주는 중`, hint: path === 'worker' ? '고른 지난 처리 건의 AI 판단을 정답표 항목과 차례로 견줍니다.'
-      : `판단 서비스에 ${n}번 묻습니다(항목 ${n / body.repeats}개 × ${body.repeats}회). 항목이 끝날 때마다 아래에 결과가 채워집니다.` }) };
+    E.runWait = { since, unit: path === 'worker' ? '처리 건' : '항목', track: hydLive.track({ since, text: `판단 ${times}개를 정답표와 비교하는 중`, hint: path === 'worker' ? '고른 처리 건의 AI 판단을 정답표 항목과 차례로 비교합니다.'
+      : `판단을 ${times}번 계산합니다(항목 ${times / body.repeats}개 × ${body.repeats}회). 항목이 끝날 때마다 아래에 결과가 나옵니다.` }) };
     body.request_id = E.runWait.track.id;
     msg('run', ''); showRunWait();
     if (!E.run) q('[data-r="detail"]').innerHTML = '';      // 도는 동안에는 「아직 고른 채점 실행이 없습니다」를 실시간 상자 아래에 두지 않는다
@@ -296,58 +307,62 @@
       `<button type="button" class="row" data-run="${esc(r.id)}"${r.id === E.sel ? ' aria-current="true"' : ''}><span class="row-title">${esc(UI.dateTime(r.created))}</span><span class="num">${esc(r.summary.score)}점</span>` +
       `<span class="row-meta">${esc(PATH[r.path] || r.path)} · 항목 ${esc(r.summary.items)}개${r.note ? ' · ' + esc(r.note) : ''}</span></button>`).join('')}</div>`;
   }
-  // 검사 한 줄: 맞음 · 틀림은 상태 뱃지(점 + 글)로, 그 뒤에 판단과 정답
-  function checkLine(key, c) {
-    let detail = '';
-    if (key === 'cause') detail = `판단 ${nm(c.got)} · 정답 ${nm(c.want)}` + (c.got_failure_mode !== c.want_failure_mode ? ` <span class="muted">(고장 유형 ${nm(c.got_failure_mode)} / ${nm(c.want_failure_mode)})</span>` : '');
-    if (key === 'top') detail = `1순위 ${nm(c.got)} · 허용 ${c.allowed.map(nm).join(', ')}`;
-    if (key === 'forbidden') detail = c.detail.length ? c.detail.map(d => `${nm(d.skill)} ${esc(EXPECT[d.expect])} → ${esc(UI.idText(d.got))}${d.ok ? '' : ' (틀림)'}`).join(' · ') : '정답표에 빠질 조치 없음 — 점수에 넣지 않음';
-    if (key === 'evidence') detail = `${pct(c.ratio)}` + (c.missing.length ? ` · 빠진 근거 ${c.missing.map(nm).join(', ')}` : '');
-    return `<li>${UI.icon(c.ok ? 'check' : 'x')}<span><b>${esc(CHECK[key])}</b> ${UI.chipText(c.ok ? '맞음' : '틀림', c.ok ? 'success' : 'danger')} ${detail}</span></li>`;
+  // 검사 네 가지를 표 하나로: 무엇을 보았나 · 맞았나 · 판단은 무엇이었나 · 정답표는 무엇인가. 반복 채점이면 몇 번 맞았는지 칸을 더한다(표의 판단은 마지막 반복의 것 — 서버 aggregate)
+  const lastOf = r => (r.instances || []).length ? '마지막 처리 건' : '마지막 반복';
+  const unitOf = r => (r.instances || []).length ? '건' : '회';      // 지난 처리 건 경로의 반복은 처리 건의 수다
+  function checkRow(key, r) {
+    const c = r.checks[key], none = !!NOT_JUDGED[r.status], list = xs => xs.map(nm).join('<br>');
+    const chip = UI.chipText(c.ok ? '맞음' : '틀림', c.ok ? 'success' : 'danger');
+    let got = '판단 없음', want = '';
+    if (key === 'cause') { if (!none) got = `${nm(c.got)}<p class="muted">${nm(c.got_failure_mode)}</p>`; want = `${nm(c.want)}<p class="muted">${nm(c.want_failure_mode)}</p>`; }
+    if (key === 'top') { if (!none) got = nm(c.got); want = `${list(c.allowed)}${c.allowed.length > 1 ? '<p class="muted">이 가운데 하나</p>' : ''}`; }
+    if (key === 'forbidden') {
+      if (!c.detail.length) return `<tr><td>${esc(CHECK[key])}</td><td class="muted" colspan="3">정답표에 빠져야 할 조치가 없어 점수에 넣지 않았습니다.</td></tr>`;
+      if (!none) got = c.detail.map(d => `${nm(d.skill)} <span class="muted">${esc(UI.idText(d.got))}</span>`).join('<br>');
+      want = c.detail.map(d => `${nm(d.skill)} <span class="muted">${esc(EXPECT[d.expect])}</span>`).join('<br>');
+    }
+    if (key === 'evidence') { const all = c.found.length + c.missing.length;
+      if (!none) got = `${all}개 가운데 ${c.found.length}개 있음${c.missing.length ? `<p class="muted">빠진 근거: ${c.missing.map(nm).join(', ')}</p>` : ''}`; want = list([...c.found, ...c.missing]); }
+    return `<tr><td>${esc(CHECK[key])}</td>${r.repeats > 1 ? `<td class="num">${esc((r.check_hits || {})[key] ?? '–')}${unitOf(r)}</td><td>${chip}<div>${got}</div></td>` : `<td>${chip}</td><td>${got}</td>`}<td>${want}</td></tr>`;
   }
-  // 반복이면 검사마다 N회 중 맞은 수(서버 aggregate 의 check_hits), 아래 상세 줄은 마지막 회차 — 점수(평균)와 섞어 읽지 않게 밝힌다
-  function checkLines(r) {
-    const list = `<ul class="evid">${Object.keys(CHECK).map(k => checkLine(k, r.checks[k])).join('')}</ul>`;
-    if (!(r.repeats > 1) || !r.check_hits) return list;
-    const hits = Object.keys(CHECK).map(k => `${esc(CHECK[k])} ${esc(r.check_hits[k])}/${esc(r.repeats)}`).join(' · ');
-    return note(`<b>${esc(r.repeats)}회 중 맞은 수</b> ${hits} — 아래는 마지막 회차의 검사입니다.`) + list;
-  }
-  // 항목 하나: 제목 · 점수 → 판단 한 줄 → 검사 네 가지 → 접기(조치 순위 원문 · 회차별 결과 · 채점한 처리 건)
+  const checkTable = r => `<div class="ev-checks">${table(r.repeats > 1 ? `<th>검사</th><th class="num">${esc(r.repeats)}${unitOf(r)} 중 맞음</th><th>${lastOf(r)}</th><th>정답표</th>` : '<th>검사</th><th>결과</th><th>판단</th><th>정답표</th>', Object.keys(CHECK).map(k => checkRow(k, r)).join(''))}</div>`;
+  // 항목 하나: 제목 · 점수 → 판단 한 줄 → 검사 네 가지 → 접기(조치 순위 · 반복별 결과 · 채점한 처리 건)
   function itemResult(r) {
-    const title = (E.golden.find(it => it.id === r.item) || {}).title || r.title;
-    const repeat = r.repeats > 1 ? (r.identical ? note(`${esc(r.repeats)}회 모두 같은 결과${r.deterministic ? ' — 같은 지식과 같은 사실이면 늘 같은 결과가 나오는 경로라 1회와 같습니다' : ''}`)
-      : warn(`흔들림: ${esc(r.repeats)}회 중 가장 많은 결과 ${pct(r.stability)} · 점수 ${esc(r.min)}~${esc(r.max)}`)) : '';
-    const mismatch = (r.facts_mismatch || []).length ? warn(`정답표의 가정과 판단 때 사실이 다릅니다: ${r.facts_mismatch.map(m => `${esc(factLabel(m.key))} 정답표 ${esc(factVal(m.key, m.want))} / 판단 때 ${esc(factVal(m.key, m.got))}`).join(' · ')}`) : '';
-    const more =
-      `<p><b>조치 순위 (판단 원문)</b></p><ol>${(r.checks.top.order || []).map(o => `<li>${esc(UI.idText(o.replace(/^\d+\.\s*/, '')))}</li>`).join('') || '<li>후보 없음</li>'}</ol>` +
-      (r.repeats > 1 && !r.identical ? `<p><b>회차별 결과</b></p><ul>${Object.entries(r.outcomes).map(([o, n]) => `<li>${esc(outcomeText(o))} <span class="muted">${esc(n)}회</span></li>`).join('')}</ul>` : '') +
+    const title = (E.golden.find(it => it.id === r.item) || {}).title || r.title, many = r.repeats > 1, none = NOT_JUDGED[r.status];
+    const repeat = !many ? '' : r.identical ? note(`${esc(r.repeats)}${unitOf(r)} 모두 같은 결과입니다.${r.deterministic ? ' 같은 지식과 같은 값이면 늘 같은 결과가 나오는 경로라 한 번만 채점해도 됩니다.' : ''}`)
+      : warn(`${unitOf(r) === '건' ? '처리 건' : '반복'}마다 결과가 달랐습니다. ${esc(r.repeats)}${unitOf(r)} 가운데 ${esc(Math.round(r.stability * r.repeats))}${unitOf(r)}${window.hydWords.josa(unitOf(r), '이/가')} 같은 결과이고, 점수는 ${esc(r.min)}점에서 ${esc(r.max)}점 사이입니다.`);
+    const mismatch = (r.facts_mismatch || []).length ? warn(`정답표에 적은 조건과 판단 때의 값이 다릅니다. ${r.facts_mismatch.map(m => `${esc(factLabel(m.key))}: 정답표 ${esc(factVal(m.key, m.want))}, 판단 때 ${esc(factVal(m.key, m.got))}`).join(' · ')}`) : '';
+    const order = r.checks.top.order || [];
+    const more = (order.length ? `<ol>${order.map(o => `<li>${esc(UI.idText(o.replace(/^\d+\.\s*|^None\.\s*/, '')))}</li>`).join('')}</ol>` : note('조치 후보가 없습니다.')) +
+      (many && !r.identical ? `<p><b>${unitOf(r) === '건' ? '처리 건마다의 결과' : '반복별 결과'}</b></p><ul>${Object.entries(r.outcomes).map(([o, k]) => `<li>${esc(outcomeText(o))} <span class="muted">${esc(k)}${unitOf(r)}</span></li>`).join('')}</ul>` : '') +
       ((r.instances || []).length ? `<p><b>채점한 처리 건 ${r.instances.length}건</b></p><ul>${r.instances.map(i => `<li>${esc(i.name || '이름 없는 처리 건')} · 고른 조치 ${nm(i.chosen_skill)} <span class="muted">${esc(UI.dateTime(i.started))}</span></li>`).join('')}</ul>` : '');
-    return `<div class="panel-sec" data-item="${esc(r.item)}"><h3>${esc(title)}${r.status && r.status !== 'EVALUATED' ? ' ' + UI.chip(r.status) : ''}<span class="muted"><b class="num">${esc(r.score)}점</b></span></h3>` +
+    const why = none && r.reason ? `<div class="result-sub">${many ? `${lastOf(r)}: ${esc(none)}. ` : ''}${esc(UI.idText(r.reason).replace(none + ': ', ''))}</div>` : '';
+    return `<div class="panel-sec" data-item="${esc(r.item)}"><h3>${esc(title)}${none && !many ? ' ' + UI.chipText(none, r.status === 'WITHHELD' ? 'warning' : 'danger') : ''}<span class="muted"><b class="num">${esc(r.score)}점</b></span></h3>` +
       note(`${esc(r.asset)} · ${esc(patternName(r.pattern))} · ${esc(factsText(r.facts))}`) +
-      `<div class="result"><div class="result-label">판단</div><div class="result-main">${esc(outcomeText(r.modal_outcome))}</div>${r.reason ? `<div class="result-sub">${esc(UI.idText(r.reason))}</div>` : ''}</div>` +
-      checkLines(r) + mismatch + repeat + UI.fold('조치 순위 원문', more) + `</div>`;
+      `<div class="result"><div class="result-label">${many && !r.identical ? '가장 많이 나온 판단' : '판단(원인 → 1순위 조치)'}</div><div class="result-main">${esc(outcomeText(r.modal_outcome))}</div>${why}</div>` +
+      repeat + mismatch + checkTable(r) + UI.fold(many && !r.identical ? `조치 순위 · ${unitOf(r) === '건' ? '처리 건마다의 결과' : '반복별 결과'}` : '조치 순위', more) + `</div>`;
   }
   function knowledgeLine(k) {
     if (!k) return '';
-    // 그래프 지문(해시)은 화면 글로 보이지 않는다 — 마우스를 올리면 뜨는 설명에만 둔다
-    return `<span${k.fingerprint ? ` title="지식 그래프 지문 ${esc(k.fingerprint)}"` : ''}>지식 항목 ${esc(k.nodes)}개 · 연결 ${esc(k.relationships)}개 · 조치 방법 ${esc(k.skills ?? '–')}개 · 규칙 ${esc(k.rules ?? '–')}개 · ` +
+    // 그래프의 확인값(해시)은 화면 글로 보이지 않는다 — 마우스를 올리면 뜨는 설명에만 둔다
+    return `<span${k.fingerprint ? ` title="지식 그래프 확인값(해시) ${esc(k.fingerprint)}"` : ''}>항목 ${n(k.nodes)}개 · 연결 ${n(k.relationships)}개 · 조치 방법 ${n(k.skills)}개 · 규칙 ${n(k.rules)}개 · ` +
       esc(k.last_change ? '마지막 변경 ' + UI.dateTime(k.last_change) : k.last_change_note || '') + '</span>';
   }
   // 결과의 차례: 평균 점수(결론) → 검사 네 가지의 맞은 수 → 항목별
   function renderDetail() {
     const host = q('[data-r="detail"]'), r = E.run;
-    if (!r) { host.innerHTML = UI.empty('아직 고른 채점 실행이 없습니다', '왼쪽에서 [채점 실행]을 누르거나 「지난 실행」에서 한 줄을 고르면 항목별 점수와 검사 네 가지가 보입니다.'); return; }
+    if (!r) { host.innerHTML = UI.empty('아직 고른 채점 실행이 없습니다', '왼쪽에서 [채점 실행]을 누르거나 「지난 실행」에서 하나를 고르면 항목마다의 점수와 검사 결과가 여기에 나옵니다.'); return; }
     const s = r.summary, of = k => `<span class="num">${esc(s[k])}</span><small>/ ${esc(s.items)}</small>`;
-    const extra = [s.withheld ? `판단 없음(보류 · 오류) ${esc(s.withheld)}개` : '', s.unstable ? `흔들림 ${esc(s.unstable)}개` : ''].filter(Boolean).join(' · ');
-    host.innerHTML = `<section class="panel"><div class="panel-head"><div><div class="result-label">${UI.icon('sparkles')}결론</div><h2>평균 ${esc(s.score)}점 — 항목 ${esc(s.items)}개 · ${esc(PATH[r.path] || r.path)}</h2>` +
-      `<p>${esc(UI.dateTime(r.created))} · ${esc(UI.who(r.by))}${r.note ? ' · ' + esc(r.note) : ''}</p></div></div>` +
-      `<dl class="turn-facts">${fact('원인 적중', of('cause_hits'))}${fact('1순위 허용', of('top_ok'))}${fact('빠질 조치 미추천', of('forbidden_ok'))}${fact('근거 모두 포함', of('evidence_ok'))}</dl>` +
+    const extra = [s.withheld ? `판단이 나오지 않은 항목 ${esc(s.withheld)}개` : '', s.unstable ? `반복마다 결과가 달랐던 항목 ${esc(s.unstable)}개` : ''].filter(Boolean).join(' · ');
+    host.innerHTML = `<section class="panel"><div class="panel-head"><div><div class="result-label">${UI.icon('sparkles')}결론</div><h2>항목 ${esc(s.items)}개를 채점해 평균 ${esc(s.score)}점입니다.</h2>` +
+      `<p>${esc([PATH[r.path] || r.path, UI.dateTime(r.created), UI.who(r.by), r.note].filter(Boolean).join(' · '))}</p></div></div>` +
+      `<dl class="turn-facts">${fact(CHECK.cause, of('cause_hits'))}${fact(CHECK.top, of('top_ok'))}${fact(CHECK.forbidden, of('forbidden_ok'))}${fact('근거 모두 포함', of('evidence_ok'))}</dl>` +
       (extra ? `<div class="panel-sec">${warn(extra)}</div>` : '') +
       (r.items || []).map(itemResult).join('') +
-      `<div class="trial-foot">${note('채점 때 지식: ' + knowledgeLine(r.knowledge))}${note(knowledgeNow())}</div></section>`;
+      `<div class="trial-foot">${note('채점 때의 지식: ' + knowledgeLine(r.knowledge))}${note(knowledgeNow())}</div></section>`;
   }
   async function selectRun(id) {
-    E.sel = id; renderRuns();
+    E.sel = id; if (E.runsRead) renderRuns();
     q('[data-r="detail"]').innerHTML = `<section class="panel"><div class="panel-head">${UI.loading()}</div></section>`;
     try { E.run = await getJ(API.process + '/api/eval/runs/' + encodeURIComponent(id)); } catch (e) { E.run = null; q('[data-r="detail"]').innerHTML = UI.errorBlock('채점 실행을 읽지 못했습니다', e.message); return; }
     renderDetail(); UI.revealDetail(q('[data-r="detail"]'));
@@ -360,7 +375,7 @@
     const head = `<div class="panel-head"><div><h2>비교할 두 실행</h2></div></div>`;
     if (E.runsError) { host.innerHTML = head + `<div class="panel-sec">${UI.errorBlock('실행 기록을 읽지 못해 비교할 수 없습니다', E.runsError, { retry: true })}</div>`; return; }
     if (E.runs.length < 2) {
-      host.innerHTML = head + `<div class="panel-sec">${note('비교하려면 채점 실행이 두 개 필요합니다. 지식을 고치기 전에 한 번, 고친 뒤에 한 번 채점합니다(예: Neo4j Browser에서 관계 하나 끊기, 매뉴얼 하나 더 넣기).')}` +
+      host.innerHTML = head + `<div class="panel-sec">${note('비교하려면 채점 실행이 두 개 필요합니다. 지식을 고치기 전에 한 번, 고친 뒤에 한 번 채점하세요. 예를 들어 매뉴얼을 하나 더 적재하거나 Neo4j Browser에서 관계 하나를 끊습니다.')}` +
         `<footer class="form-foot"><button type="button" class="btn" data-variant="outline" data-act="view" data-to="run">채점하러 가기${UI.icon('arrow-right')}</button></footer></div>`;
       return;
     }
@@ -388,31 +403,33 @@
     const shownN = remR.length + addR.length + addN.length + remN.length + chgN.length, restN = remRx.length + addRx.length + addNx.length + remNx.length + chgNx.length;
     const rawRel = x => `${x.from} -[${x.type}]-> ${x.to}`;
     const rest = restN ? UI.raw([
-      ...addNx.map(x => '새 항목  ' + x), ...remNx.map(x => '없어진 항목  ' + x), ...chgNx.map(x => '속성 바뀜  ' + x), ...addRx.map(x => '연결 추가  ' + rawRel(x)), ...remRx.map(x => '연결 삭제  ' + rawRel(x))].join('\n'), { title: `이름이 없는 항목의 변화 ${restN}개` }) : '';
+      ...addNx.map(x => '새 항목  ' + x), ...remNx.map(x => '없어진 항목  ' + x), ...chgNx.map(x => '속성 바뀜  ' + x), ...addRx.map(x => '연결 추가  ' + rawRel(x)), ...remRx.map(x => '연결 삭제  ' + rawRel(x))].join('\n'), { title: `이름 없는 항목의 변화 ${restN}개` }) : '';
     const know = !kd.comparable ? note(esc(kd.note || '')) : !kd.changed ? note('두 실행 사이에 지식 그래프가 바뀌지 않았습니다.') :
       (kd.counts ? `<p>${shownN ? `지식 항목과 연결 ${shownN}곳이 바뀌었습니다.` : '이름이 있는 지식 항목과 연결(원인 · 증거 · 규칙 · 조치 방법 · 매뉴얼)은 바뀌지 않았습니다.'}` +
           `${restN ? ` 그 밖에 이름이 없는 항목 ${restN}개가 달라졌습니다.` : ''}</p>` +
         (shownN ? `<ul class="evid">${remR.map(x => line('unlink', '연결 삭제', rel(x))).join('')}${addR.map(x => line('link', '연결 추가', rel(x))).join('')}` +
           `${addN.length ? line('plus', '새 항목', addN.map(nk).join(', ')) : ''}${remN.length ? line('minus', '없어진 항목', remN.map(nk).join(', ')) : ''}` +
           `${chgN.length ? line('pencil', '속성 바뀜', chgN.map(nk).join(', ')) : ''}</ul>` : '') + rest : note(esc(kd.note || ''))) +
-      note(`지식 항목 ${esc(kd.nodes[0])}개 → ${esc(kd.nodes[1])}개 · 연결 ${esc(kd.relationships[0])}개 → ${esc(kd.relationships[1])}개 (가상 설비 3기 전체)`);
+      note(`항목 ${n(kd.nodes[0])}개 → ${n(kd.nodes[1])}개 · 연결 ${n(kd.relationships[0])}개 → ${n(kd.relationships[1])}개 (가상 설비 3기 전체)`);
     const verdict = { improved: ['좋아짐', 'success'], regressed: ['나빠짐', 'danger'], same: ['같음', 'neutral'] };
-    const delta = c.delta == null ? '–' : (c.delta > 0 ? '+' : '') + c.delta;
+    // 항목마다 달라진 것만: 판단 → 검사 → 근거. 같으면 「없음」 한 마디
+    const changes = r => [r.outcome_before === r.outcome_after ? '' : `<span class="muted">전 판단</span> ${esc(outcomeText(r.outcome_before))}<br><span class="muted">후 판단</span> ${esc(outcomeText(r.outcome_after))}`,
+      ...r.changed.map(x => `${esc(CHECK[x.check])}: ${x.before ? '맞음' : '틀림'} → ${x.after ? '맞음' : '틀림'}`), r.evidence_lost.length ? `빠진 근거: ${r.evidence_lost.map(nm).join(', ')}` : '', r.evidence_gained.length ? `더해진 근거: ${r.evidence_gained.map(nm).join(', ')}` : '']
+      .filter(Boolean).join('<br>') || '<span class="muted">없음</span>';
     const title = i => esc((E.golden.find(it => it.id === i) || {}).title || i);
     // 한쪽 실행에서만 채점한 항목: 지금 정답표에 있으면 제목으로, 지워진 항목은 수로 말한다(항목의 안쪽 이름을 보이지 않는다)
     // 제목은 서버가 그 실행에 적힌 것으로 준다(item_titles — 정답표에서 지워진 항목도 채점 당시 제목이 있다). 제목이 없는 것만 수로 말한다
     const onlyOne = [...c.only_before, ...c.only_after], onlyNames = onlyOne.map(i => (c.item_titles || {})[i] || (E.golden.find(it => it.id === i) || {}).title).filter(Boolean), onlyGone = onlyOne.length - onlyNames.length;
-    const says = c.delta == null ? '두 실행에 함께 채점한 항목이 없어 평균 점수를 견줄 수 없습니다.' : c.delta === 0 ? '평균 점수가 그대로입니다.' : `평균 점수가 ${Math.abs(c.delta)}점 ${c.delta > 0 ? '올랐습니다' : '내렸습니다'}.`;
+    const says = c.delta == null ? '두 실행에 함께 채점한 항목이 없어 평균 점수를 비교할 수 없습니다.' : c.delta === 0 ? '평균 점수가 그대로입니다.' : `평균 점수가 ${Math.abs(c.delta)}점 ${c.delta > 0 ? '올랐습니다' : '내렸습니다'}.`;
     host.innerHTML = `<section class="panel"><div class="panel-head"><div><div class="result-label">${UI.icon('sparkles')}결론</div><h2>${esc(says)}</h2>` +
-      `<p>전 ${esc(UI.dateTime(c.before.created))} ${esc(c.before.note || '')} → 후 ${esc(UI.dateTime(c.after.created))} ${esc(c.after.note || '')}</p></div></div>` +
-      `<dl class="turn-facts">${fact('평균 변화', `<span class="num">${esc(delta)}</span><small>점</small>`)}${fact('좋아짐', `<span class="num">${esc(c.improved)}</span><small>개</small>`)}${fact('나빠짐', `<span class="num">${esc(c.regressed)}</span><small>개</small>`)}${fact('같음', `<span class="num">${esc(c.same)}</span><small>개</small>`)}</dl>` +
+      `<p>고치기 전: ${esc([UI.dateTime(c.before.created), c.before.note].filter(Boolean).join(' · '))}</p><p>고친 뒤: ${esc([UI.dateTime(c.after.created), c.after.note].filter(Boolean).join(' · '))}</p></div></div>` +
+      `<dl class="turn-facts">${fact('평균 변화', `<span class="num">${esc(signed(c.delta))}</span>${c.delta == null ? '' : '<small>점</small>'}`)}${fact('좋아짐', `<span class="num">${esc(c.improved)}</span><small>개</small>`)}${fact('나빠짐', `<span class="num">${esc(c.regressed)}</span><small>개</small>`)}${fact('같음', `<span class="num">${esc(c.same)}</span><small>개</small>`)}</dl>` +
       sec('두 실행 사이 지식 변화', '', know) +
-      (c.golden_changed.length ? `<div class="panel-sec">${warn(`정답표가 두 실행 사이에 바뀐 항목: ${c.golden_changed.map(title).join(', ')} — 이 항목의 점수 변화는 지식이 아니라 정답 때문일 수 있습니다.`)}</div>` : '') +
-      sec('항목별 변화', `${c.rows.length}개`, table('<th>항목</th><th class="num">전</th><th class="num">후</th><th>변화</th><th>바뀐 검사</th><th>판단 전 → 후</th>', c.rows.map(r => `<tr>
-          <td>${esc(r.title)}</td><td class="num">${esc(r.before)}</td><td class="num">${esc(r.after)}</td><td><span class="num">${(r.delta > 0 ? '+' : '') + esc(r.delta)}</span> ${UI.chipText(verdict[r.verdict][0], verdict[r.verdict][1])}</td>
-          <td>${r.changed.map(x => `${esc(CHECK[x.check])} ${x.before ? '맞음' : '틀림'} → ${x.after ? '맞음' : '틀림'}`).join('<br>') || '–'}${r.evidence_lost.length ? `<p class="muted">잃은 근거 ${r.evidence_lost.map(nm).join(', ')}</p>` : ''}${r.evidence_gained.length ? `<p class="muted">얻은 근거 ${r.evidence_gained.map(nm).join(', ')}</p>` : ''}</td>
-          <td>${esc(outcomeText(r.outcome_before))}<p class="muted">→ ${esc(outcomeText(r.outcome_after))}</p></td></tr>`).join('')) +
-        (c.only_before.length || c.only_after.length ? note(`한쪽 실행에서만 채점해 견주지 않은 항목 ${onlyOne.length}개${onlyNames.length ? ': ' + esc(onlyNames.join(', ')) : ''}${onlyGone ? ` (제목이 남지 않은 항목 ${onlyGone}개${onlyNames.length ? ' 포함' : ''})` : ''}`) : '')) + `</section>`;
+      (c.golden_changed.length ? `<div class="panel-sec">${warn(`두 실행 사이에 정답표를 고친 항목이 있습니다: ${c.golden_changed.map(title).join(', ')}. 이 항목의 점수는 지식이 아니라 정답이 바뀌어 달라졌을 수 있습니다.`)}</div>` : '') +
+      sec('항목별 변화', `${c.rows.length}개`, table('<th>항목</th><th class="num">전</th><th class="num">후</th><th class="num">변화</th><th></th><th>달라진 것</th>', c.rows.map(r => `<tr>
+          <td>${esc(r.title)}</td><td class="num">${esc(r.before)}</td><td class="num">${esc(r.after)}</td><td class="num">${esc(signed(r.delta))}</td><td>${UI.chipText(verdict[r.verdict][0], verdict[r.verdict][1])}</td>
+          <td>${changes(r)}</td></tr>`).join('')) +
+        (c.only_before.length || c.only_after.length ? note(`한쪽 실행에서만 채점해 비교하지 않은 항목 ${onlyOne.length}개${onlyNames.length ? ': ' + esc(onlyNames.join(', ')) : ''}${onlyGone ? ` (제목이 남지 않은 항목 ${onlyGone}개${onlyNames.length ? ' 포함' : ''})` : ''}`) : '')) + `</section>`;
   }
   async function compare() {
     E.cmpBefore = q('[data-f="before"]').value; E.cmpAfter = q('[data-f="after"]').value;
@@ -483,6 +500,9 @@
       if (id) row.rule = id; else delete row.rule; msg('form', '');
       return;
     }
+    // 반복 횟수 · 메모는 판단 경로를 바꿔 조건 칸을 다시 그려도 남는다
+    if (t.dataset.f === 'runNote') { E.runNote = t.value; return; }
+    if (t.dataset.f === 'repeats') { E.repeats = Math.max(1, Math.min(E.maxRepeats, Number(t.value) || 1)); const s = q('[data-eval-repeats]'); if (s) s.textContent = `반복 ${E.repeats}회`; return; }
     if (t.dataset.f === 'path') { E.path = t.value; renderRunForm(); if (t.value === 'worker') loadCands(); }
   }
   async function loadGolden() {
@@ -502,13 +522,19 @@
     renderCmpForm(); renderStats();
   }
   async function load() {
-    try { E.patterns = await getJ(API.agent + '/api/ontology/patterns'); E.patternError = ''; } catch (e) { E.patterns = null; E.patternError = '이상 패턴 목록을 읽지 못했습니다: ' + e.message; }
-    try { E.knowledge = await getJ(API.process + '/api/eval/knowledge'); E.knowledgeError = ''; } catch (e) { E.knowledge = null; E.knowledgeError = '지식 상태를 읽지 못했습니다: ' + e.message; }
-    try { E.choices = await getJ(API.process + '/api/eval/choices'); E.choicesError = ''; } catch (e) { E.choices = null; E.choicesError = e.message; }
-    await Promise.all([loadGolden(), loadRuns()]);
-    if (E.sel) selectRun(E.sel); else renderDetail();
+    // 넷을 함께 읽고 먼저 온 것부터 그린다. 지식의 상태와 이름은 그래프를 다 읽어 몇 초 걸리므로 정답표 · 지난 채점이 그것을 기다리지 않는다
+    const wasBlocked = E.editing && !(E.choices && E.patterns);
+    const patterns = getJ(API.agent + '/api/ontology/patterns').then(p => { E.patterns = p; E.patternError = ''; }, e => { E.patterns = null; E.patternError = '이상 패턴 목록을 읽지 못했습니다: ' + e.message; });
+    const knowledge = getJ(API.process + '/api/eval/knowledge', { timeout: 30000 }).then(k => { E.knowledge = k; E.knowledgeError = ''; }, e => { E.knowledge = null; E.knowledgeError = '지식 상태를 읽지 못했습니다: ' + e.message; });
+    const choices = getJ(API.process + '/api/eval/choices', { timeout: 30000 }).then(c => { E.choices = c; E.choicesError = ''; }, e => { E.choices = null; E.choicesError = e.message; });
+    if (!E.sel) renderDetail();
     renderCmp();
-    if (E.path === 'worker') loadCands();
+    await Promise.all([loadGolden(), loadRuns().then(() => { if (E.sel) selectRun(E.sel); }), E.path === 'worker' ? loadCands() : null]);
+    await Promise.all([patterns, knowledge, choices]);
+    // 이름과 지식 상태가 온 뒤: 이름으로 다시 그린다. 고치던 폼은 읽지 못해 막혀 있던 때만 다시 그린다(적던 글을 지우지 않게)
+    if (E.goldenRead) renderGolden();
+    if (E.run) renderDetail();
+    if (wasBlocked && E.editing) renderForm();
   }
   function mount(el) {
     if (!el) throw new Error('판단 채점 화면을 그릴 자리가 없습니다');

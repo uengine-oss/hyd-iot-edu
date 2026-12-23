@@ -19,7 +19,7 @@ def check(card: dict) -> list[str]:
         v.append("원인 후보가 없습니다")
     fresh = card.get("freshness") or {}
     if not fresh.get("ok", False):
-        v.append(f"설비 데이터가 신선하지 않아(나이 {fresh.get('age_s')}초) 추론을 보류합니다")
+        v.append("설비 값을 확인하지 못해 판단을 보류합니다 — " + (fresh.get('reason') or f"설비 값이 {fresh.get('age_s')}초 전 것입니다"))
 
     # command authority: the agent must never emit command-shaped fields
     for k in sorted(FORBIDDEN_KEYS & set(card.keys())):

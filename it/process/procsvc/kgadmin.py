@@ -32,7 +32,7 @@ def validate_affects(value, owner: str = "") -> list:
     out, seen = [], set()
     for item in value:
         if not isinstance(item, dict):
-            raise ValueError(f"{where}영향 연결 항목은 대상 · 방향이 있는 객체여야 합니다")
+            raise ValueError(f"{where}영향은 「대상:+」 또는 「대상:-」 꼴로 적습니다")
         target = str(item.get("target") or "").strip()
         if not AFFECTS_TARGET.fullmatch(target):
             raise ValueError(f"{where}영향 대상은 상태 변수(sv:…) 또는 성과 지표(msr:…) id입니다(소문자 · 숫자 · '-'): {target!r}")
@@ -49,10 +49,10 @@ def validate_affects(value, owner: str = "") -> list:
     return out
 
 
-# 고장 유형 ↔ 스킬(SOP) 관계: 즉시 완화 · 근본 조치 · 예방 조치(정기 정비, 2026-10-09 확정 추가 — schema.json PREVENTED_BY).
+# 고장 유형 ↔ 스킬(SOP) 관계: 완화 조치 · 근본 조치 · 예방 조치(정기 정비, 2026-10-09 확정 추가 — schema.json PREVENTED_BY).
 # 관계 이름은 이 한 곳에서만 정한다(manual_knowledge · skill_graph가 가져다 쓴다).
 FAILURE_RELATIONS = ("MITIGATED_BY", "REMEDIED_BY", "PREVENTED_BY")
-FAILURE_RELATION_HELP = "고장 유형과의 관계는 MITIGATED_BY(완화 조치) · REMEDIED_BY(근본 조치) · PREVENTED_BY(예방 조치 = 정기 정비)"
+FAILURE_RELATION_HELP = "고장 유형과의 관계는 MITIGATED_BY(완화 조치) · REMEDIED_BY(근본 조치) · PREVENTED_BY(예방 조치 = 정기 정비) 가운데 하나입니다"
 CORRECTIVE_RELATIONS = ("MITIGATED_BY", "REMEDIED_BY")      # 경보(고장) 대응 후보 규칙에 자동으로 합류하는 관계
 
 def validate_skill(body: dict, create: bool = False, *, source_backed: bool = False) -> dict:
@@ -76,12 +76,12 @@ def validate_skill(body: dict, create: bool = False, *, source_backed: bool = Fa
     out = {"name": name, "description": description}
     if body.get('purchase_comparison_policy') is not None:
         if not source_backed or not create or body.get('scope') != 'purchase' or body.get('executable') is not True:
-            raise ValueError('구매 비용 정책은 원문 검토의 실행 구매 생성 경로에서만 연결합니다')
+            raise ValueError('구매 비교 기준은 문서에서 온 구매 절차에만 붙입니다')
         from hydcommon.purchase_comparison import policy
         out['purchase_comparison_policy']=policy(body['purchase_comparison_policy'])
     if body.get('maintenance_policy') is not None:
         if not source_backed or body.get('scope') == 'purchase' or not create:
-            raise ValueError('원문 PM 적용 정책은 매뉴얼 검토 생성 경로에서만 연결합니다')
+            raise ValueError('정기 정비 기준은 문서에서 온 정비 절차에만 붙입니다')
         from hydcommon.maintenance_policy import policy
         out['maintenance_policy']=policy(body['maintenance_policy'])
     if body.get("approver"):
@@ -90,7 +90,7 @@ def validate_skill(body: dict, create: bool = False, *, source_backed: bool = Fa
         out["affects"] = validate_affects(body["affects"])
     if not create:
         if body.get('scope') == 'purchase':
-            raise ValueError('원문 구매 SOP는 매뉴얼 개정·검토 경로에서 변경하세요')
+            raise ValueError('문서에서 온 구매 절차는 「지식 › 문서 등록」에서 그 문서를 개정해 고칩니다')
         # A075: a reviewer may (re)link an existing skill to a failure mode; the candidate rules of that failure mode then
         # offer the skill (meeting L253~302: ingested knowledge must reach the runtime judgment).
         # 관계는 사람이 고른다 — 비면 「근본 조치」로 채우지 않는다(만드는 길 · 문서 검토와 같은 규칙, C15). 채우면 경보 대응 후보 규칙에 저절로 합류했다
@@ -98,7 +98,7 @@ def validate_skill(body: dict, create: bool = False, *, source_backed: bool = Fa
             fm = str(body["failureMode"]).strip()
             relation = body.get("relation")
             if not relation:
-                raise ValueError(f"고장 유형 {fm}에 이을 관계 칸이 비었습니다 — 즉시 완화 · 근본 조치 · 예방 조치(정기 정비) 가운데 이 조치 방법이 하는 일을 고르세요")
+                raise ValueError(f"고장 유형 {fm}에 이을 관계 칸이 비었습니다 — 완화 조치 · 근본 조치 · 예방 조치(정기 정비) 가운데 이 조치 방법이 하는 일을 고르세요")
             if relation not in FAILURE_RELATIONS:
                 raise ValueError(FAILURE_RELATION_HELP)
             out.update(failureMode=fm, relation=relation)
@@ -118,7 +118,7 @@ def validate_skill(body: dict, create: bool = False, *, source_backed: bool = Fa
         out.update(sopId=sop, steps=steps, **scope_fields)
         return out
     if not str(body.get("failureMode") or "").strip():
-        raise ValueError("조치 방법을 고장 유형에 연결하세요 — 검토 화면의 고장 유형 칸에서 고릅니다(구매 · 참고 절차는 업무 범위를 바꿉니다)")
+        raise ValueError("대상 고장 유형을 고르세요. 고장 조치가 아니면 업무 범위를 구매 절차로 바꾸거나 종류를 참고 절차로 바꾸세요")
     kind = body.get("kind") or "work_order"
     if kind not in ("control", "work_order"):
         raise ValueError("조치 방법 종류는 설비 명령(control) 또는 정비 요청(work_order)입니다")
@@ -126,7 +126,7 @@ def validate_skill(body: dict, create: bool = False, *, source_backed: bool = Fa
     # 그 고장 유형의 모든 원인에 대한 절차 목록에 올랐다(C15)
     relation = body.get("relation")
     if not relation:
-        raise ValueError("고장 유형과의 관계를 고르세요 — 즉시 완화 · 근본 조치 · 예방 조치(정기 정비) 가운데 원문 절차가 하는 일입니다")
+        raise ValueError("고장 유형과의 관계를 고르세요 — 완화 조치 · 근본 조치 · 예방 조치(정기 정비) 가운데 원문 절차가 하는 일입니다")
     if relation not in FAILURE_RELATIONS:
         raise ValueError(FAILURE_RELATION_HELP)
     out.update(sopId=sop, steps=steps, failureMode=str(body["failureMode"]).strip(), kind=kind, relation=relation)

@@ -87,7 +87,6 @@
     S.subs.forEach(fn => { try { fn(e, fresh); } catch (err) { console.error('[hydStream] 구독 화면 오류', fn.name || '(이름 없는 구독)', e.event_type, e.id, err); } });
     if (fresh && RELOAD_ON.has(e.event_type)) scheduleReload(e);
     if (fresh && !noise(e)) ticker(e);
-    if (fresh && window.hydTaskDetail) window.hydTaskDetail.onEvent(e);   // U1: the open task panel takes its own task's events at once
     return true;
   }
   // 고른 처리 건의 이벤트만 상세를 강제로 다시 그린다. 다른 처리 건의 이벤트는 바뀐 것만(목록) 다시 그리는 보통 읽기 — 지금 쓰는 폼을 지우지 않는다
@@ -107,7 +106,7 @@
     const dot = ok ? ' data-tone="ok" data-live' : state === 'off' ? ' data-tone="danger"' : '';
     t.innerHTML = `<summary><i class="dot"${dot}></i><span>${esc(ok ? UI.t('header.waiting') : text)}</span></summary><div class="ticker-detail">${
       last ? `<p class="ticker-head">방금 받은 활동 · <span class="num">${esc(UI.time(last.at))}</span></p><p class="ticker-what"><b>${esc(last.label)}</b>${last.name ? ` · ${esc(last.name)}` : ''}</p>${last.body}`
-        : `<p class="ticker-head">${esc(ok ? '아직 받은 활동이 없습니다. AI 에이전트나 시스템이 일하면 여기에 가장 최근 것이 보입니다.' : '연결되면 AI 에이전트와 시스템의 활동이 실시간으로 들어옵니다.')}</p>`}</div>`;
+        : `<p class="ticker-head">${esc(ok ? '아직 받은 활동이 없습니다. AI 에이전트나 시스템이 일하면 가장 최근 것이 여기에 보입니다.' : '연결되면 AI 에이전트와 시스템의 활동이 실시간으로 들어옵니다.')}</p>`}</div>`;
   }
   function ticker(e) {
     S.lastKey = e.id;
@@ -405,7 +404,7 @@
       const traceHost = document.createElement('div');
       node.querySelector('[data-lv-log]').append(traceHost);
       node.querySelector('summary').addEventListener('click', () => { seg.byHand = true; });
-      seg = { node, item: null, err: '', byHand: false, trace: hydTrace.mount(traceHost, { flat: true, workitem: () => it.id, detachedOk: true, shown: 200 }) };
+      seg = { node, item: null, err: '', byHand: false, trace: hydTrace.mount(traceHost, { workitem: () => it.id, shown: 200 }) };
       W.segs.set(it.id, seg);
       /* 작업 행을 처음 읽어 오는 동안에도 실시간 줄을 받는다: 읽기가 끝나기 전에 지나간 도구 호출이 버려져, 재생처럼 빨리 도는 일은 「아직 기록이 없습니다」가 남은 채
          끝날 때에야 한꺼번에 보였다. 읽어 온 작업 행이 오기 전까지는 아는 것(작업 id · 이름 · 도는 중)만으로 자리를 잡아 두고, 온 줄은 그 위에 붙는다 */
@@ -414,7 +413,7 @@
         workitems: [{ id: it.id, proc_inst_id: it.instance || '', activity_id: '', activity_name: it.label || '', status: live(it) ? 'IN_PROGRESS' : 'DONE', user_id: 'sys:agent', agent_orch: 'cliagents', agent_mode: 'COMPLETE', start_date: W.since || null, end_date: null }] });
       return seg;
     }
-    const SEG_STATE = { wait: '차례를 기다리는 중', run: '하는 중', done: '끝남', fail: '실패', stop: '멈춤' };
+    const SEG_STATE = { wait: '차례를 기다리는 중', run: '하는 중', done: '완료', fail: '실패', stop: '멈춤' };
     function drawSegs() {
       const body = q('[data-lv-body]');
       W.items.forEach((it, i) => {

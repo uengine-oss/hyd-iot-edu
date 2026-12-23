@@ -1,9 +1,9 @@
 {
   "processDefinitionId": "alert_triage",
-  "processDefinitionName": "미지원 경보 현장 검토",
-  "version": "1.0",
+  "processDefinitionName": "받는 흐름이 없는 경보 검토",
+  "version": "1.1",
   "ontologyRef": "proc:alert-triage",
-  "description": "명시 진단/회복 계약이 없는 경보의 원문과 PLC 사유를 사람이 검토한다. 검토 완료는 설비 회복이나 제어 승인이 아니다.",
+  "description": "받는 흐름이 없는 경보를 사람이 확인하고 무엇을 했는지 적는다. 적었다고 설비가 회복된 것으로 보거나 명령을 승인한 것으로 보지 않는다.",
   "roles": [
     {
       "name": "생산관리자",
@@ -42,18 +42,18 @@
       "id": "ev:unhandled-alert",
       "type": "startEvent",
       "eventDefinition": "message",
-      "name": "미지원 경보 접수"
+      "name": "받는 흐름이 없는 경보"
     },
     {
       "id": "ev:review-recorded",
       "type": "endEvent",
-      "name": "현장 검토 기록 완료"
+      "name": "검토 기록 끝"
     }
   ],
   "activities": [
     {
       "id": "task:triage",
-      "name": "미지원 경보 현장 검토",
+      "name": "경보 검토",
       "type": "userTask",
       "role": "생산관리자",
       "tool": "formHandler:alert_triage",
@@ -66,8 +66,8 @@
       "outputData": [
         "note"
       ],
-      "instruction": "경보 원문과 PLC TRIP 사유를 확인하고 현장 대응/후속 조사 내용을 기록하세요. 이 제출은 설비 명령이나 정상 회복 판정이 아닙니다.",
-      "description": "정의에 없는 경보/회복 기준을 추측하지 않고 사람이 확인한다."
+      "instruction": "어떤 경보가 왜 났는지 확인하고, 현장에서 한 일이나 더 알아볼 것을 적으세요. 여기에 적어도 설비에 명령이 나가지 않습니다.",
+      "description": "이 경보를 받는 흐름이 없어 사람이 확인합니다. 어떤 경보가 왜 났는지 보고, 현장에서 한 일이나 더 알아볼 것을 적으세요. 여기에 적어도 설비에 명령이 나가지 않습니다."
     }
   ],
   "gateways": [],
@@ -88,7 +88,7 @@
       "fields_json": [
         {
           "key": "note",
-          "text": "경보 확인 및 현장 대응 기록",
+          "text": "확인한 것과 한 일",
           "type": "textarea",
           "required": true
         }

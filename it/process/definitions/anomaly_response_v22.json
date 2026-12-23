@@ -1,7 +1,7 @@
 {
   "processDefinitionId": "anomaly_response",
   "processDefinitionName": "설비 이상 조치",
-  "version": "2.9",
+  "version": "2.11",
   "description": "경보가 처리 건을 열고, AI 에이전트가 네 단계(원인 진단 · 조치 후보 조회 · 규정 검토 · 조치 후보 정리)로 조치 후보를 올리면, 담당자가 후보 하나를 승인하거나 반려한다(폼 select_card 제출). 승인하면 고른 후보의 조치 종류대로 실행한다: 설비 명령이 있으면 설비에 명령 → 효과 확인 → 회복하면 정비 요청 등록으로 처리 완료, 정비 요청만 있으면 정비 요청 등록 → 정비 수행 → 정비 뒤 효과 확인 → 회복하면 처리 완료 · 회복하지 않으면 미달 결과 보고 뒤 책임자 확인, 발주만 있으면 발주 등록 뒤 설비에 한 일이 없다는 결과 보고로 끝낸다. 설비 명령도 정비 요청도 발주도 없는 후보는 실행한 것이 없다는 결과 보고로 끝낸다. 승인을 전달하는 것만으로는 업무 거래 · 설비 명령을 내지 않는다 — 모두 이 흐름의 단계가 낸다. 효과 확인에서 회복되지 않았거나 담당자가 제때 고르지 않으면 책임자 확인으로 넘긴다. 반려하면 설비 · 업무에 아무것도 하지 않고 결과 보고(반려)로 끝낸다. AI 에이전트 단계는 ProcessGPT와 같은 모양(userTask + agentMode COMPLETE + orchestration cliagents)으로 적는다. 온톨로지 v2 proc:anomaly-response 가 이 흐름의 객체(역할 · 시스템 · 판단)를 갖고, 단계 순서의 정본은 이 정의다.",
   "ontologyRef": "proc:anomaly-response",
   "megaProcessId": "설비 운영",
@@ -308,9 +308,9 @@
         "approval_reason"
       ],
       "checkpoints": [
-        "규정상 제외된 카드는 고를 수 없음",
-        "승인 역할 ≥ 카드의 APPROVED_BY",
-        "반려에는 사유를 적는다"
+        "규정상 제외된 조치 후보는 고를 수 없습니다",
+        "조치 후보에 적힌 승인 역할이거나 더 높은 역할이 승인합니다",
+        "반려할 때는 사유를 적습니다"
       ],
       "duration": 1,
       "attachedEvents": [
@@ -418,9 +418,7 @@
       "agent": null,
       "orchestration": "hyd-process",
       "tool": "plant:restore",
-      "service": {
-        "until": "work_order.after.window_starts_at"
-      },
+      "service": {},
       "instruction": "승인한 카드의 예정된 정비 시간까지 기다린 뒤(즉시 시행 카드는 바로) CMMS 에서 정비 요청을 완료 처리하고, 가상 설비에서 승인한 조치 방법이 지식 지도에서 바꾼다고 한 결함 상태만 정상으로 되돌린 뒤 완료 공지를 남긴다. 승인한 조치가 설비의 실제 결함을 다루지 않으면 결함은 그대로 남는다.",
       "inputData": [
         "asset",
@@ -431,7 +429,7 @@
         "maintenance"
       ],
       "checkpoints": [
-        "사람 승인 뒤 process 가 실행한다"
+        "사람이 승인한 뒤 흐름 엔진이 실행합니다"
       ],
       "duration": 1,
       "description": "정비 수행"
@@ -465,7 +463,7 @@
       "service": {
         "outcome": "미달",
         "title": "{asset} 설비 이상 조치 결과",
-        "summary": "정비 요청 {work_order.ref}의 정비 뒤 효과 확인(15분) 기준 미달 — 승인한 조치가 설비 이상을 고치지 못해 책임자가 다음 조치를 정합니다 — 승인자 {approved_by_name}"
+        "summary": "정비를 마쳤지만(정비 요청 {work_order.ref}) 설비 시간 15분을 지켜본 결과 회복하지 않았습니다"
       },
       "inputData": [],
       "outputData": [
@@ -486,7 +484,7 @@
       "service": {
         "outcome": "반려",
         "title": "{asset} 설비 이상 조치 결과",
-        "summary": "담당자가 반려했습니다. 설비 명령 · 업무 거래는 내지 않았습니다 — 사유: {approval_reason}"
+        "summary": "반려 사유: {approval_reason}. 설비 명령도 업무 거래도 내지 않았습니다"
       },
       "inputData": [],
       "outputData": [
@@ -513,7 +511,7 @@
         "purchase_order"
       ],
       "checkpoints": [
-        "사람 승인 뒤 process 가 실행한다"
+        "사람이 승인한 뒤 흐름 엔진이 실행합니다"
       ],
       "duration": 1,
       "description": "발주 등록"
@@ -529,7 +527,7 @@
       "service": {
         "outcome": "실행하지 않음",
         "title": "{asset} 설비 이상 조치 결과",
-        "summary": "승인한 카드는 발주만 있는 카드입니다. 발주 {purchase_order.ref}를 구매 · 재고 관리에 등록했고, 설비에는 명령도 정비 요청도 내지 않았습니다. 설비 이상은 그대로이므로 책임자가 설비 조치를 따로 정해야 합니다 — 승인자 {approved_by_name}"
+        "summary": "승인한 안에는 발주만 있어 발주 {purchase_order.ref}만 등록했습니다. 설비 이상은 그대로입니다"
       },
       "inputData": [],
       "outputData": [
@@ -550,7 +548,7 @@
       "service": {
         "outcome": "실행하지 않음",
         "title": "{asset} 설비 이상 조치 결과",
-        "summary": "승인한 조치 후보에는 설비 명령도 정비 요청도 발주도 없어 이 흐름이 실행한 것이 없습니다. 이 처리 건은 여기서 끝나고, 설비 이상은 그대로라 사건은 책임자 확인으로 넘어갑니다 — 승인자 {approved_by_name}"
+        "summary": "승인한 안에 설비 명령도 정비 요청도 발주도 없어 실행한 것이 없습니다. 설비 이상은 그대로입니다"
       },
       "inputData": [],
       "outputData": [
@@ -897,7 +895,7 @@
     },
     "unsupported": {
       "definition": "alert_triage",
-      "version": "1.0"
+      "version": "1.1"
     }
   }
 }

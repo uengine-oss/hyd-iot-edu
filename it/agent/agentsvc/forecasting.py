@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from copy import deepcopy
 from hydcommon.forecast import predict, number, MODEL_ID, MODEL_REVISION, MODEL_SCOPE
-from . import decide
+from . import cards, decide
 
 
 # A129: `max_adverse_change` is the budget at the reviewed instant. The plant keeps evolving between the human's review
@@ -55,10 +55,10 @@ def stack_time_scale():
     try:
         published = decide._get_json(f'{decide.PROCESS_URL}/api/time-scale').get('time_scale')
     except Exception as exc:  # noqa: BLE001 — 닿지 못한 까닭을 그대로
-        raise ValueError(f'설비 시간 배속을 process에서 읽지 못했습니다({type(exc).__name__}: {str(exc)[:160]}) — process가 켜져 있는지 확인하세요') from exc
+        raise ValueError(f'설비 시간 배속을 흐름 엔진(process)에서 읽지 못했습니다({type(exc).__name__}: {str(exc)[:160]}) — 흐름 엔진이 켜져 있는지 확인하세요') from exc
     scale = _scale(published)
     if scale is None:
-        raise ValueError(f'process가 알려 준 설비 시간 배속(time_scale={published!r})이 올바르지 않습니다')
+        raise ValueError(f'흐름 엔진(process)이 알려 준 설비 시간 배속(time_scale={published!r})이 올바르지 않습니다')
     return scale
 
 
@@ -86,13 +86,14 @@ def binding(kg, asset):
 #: 한도는 승인 검사를 부르는 process 의 기다림(current_approval 20초)과 재생 워커의 쓰기 도구 기다림(60초) 안에 든다.
 SOURCE_REREAD_EVERY_S = 1.0
 SOURCE_REREAD_FOR_S = 8.0
+SETTLING = '설비 값이 아직 바뀌는 중입니다(고장 진행 · 복구)'
 SOURCE_NAME = '설비 상태'
 SOURCE_SYSTEM = '설비 상태 수집'
 
 
 def _read_source(asset):
     """process 가 들고 있는 설비 최신 상태 한 번 읽기 → (상태, 나이 초). 아직 쓸 수 없는 까닭(곧 풀릴 수 있는 것: 닿지 못함 · 아직 없음 ·
-    낡음)은 (None, 까닭 문장). 응답 자체가 틀린 것(다른 설비 · 시각 없음 · 앞선 시각)은 다시 읽어도 같으므로 바로 FactUnavailable."""
+    낡음 · 값이 아직 바뀌는 중)은 (None, 까닭 문장). 응답 자체가 틀린 것(다른 설비 · 시각 없음 · 앞선 시각)은 다시 읽어도 같으므로 바로 FactUnavailable."""
     from urllib.error import HTTPError
 
     def broken(reason):
@@ -119,13 +120,26 @@ def _read_source(asset):
     if age > decide.MAX_APPROVAL_FACT_AGE_S:
         return None, (f'설비 상태가 {age:.0f}초 전 값에서 새로 들어오지 않았습니다'
                       f'(예측에는 {decide.MAX_APPROVAL_FACT_AGE_S:g}초 이내 값만 씁니다)')
+    if snapshot.get('disturbance_ramps'):
+        # 고장이 퍼지거나 복구되는 십몇 초 — 입력을 고정한 예측이 맞지 않는다. 곧 가라앉으므로 낡은 값처럼 다시 읽는다
+        return None, SETTLING
     return snapshot, age
 
 
+class PlantSettling(decide.FactUnavailable):
+    """설비 값을 읽기는 했지만 아직 바뀌는 중이라 예측하지 않았다 — 「읽지 못했다」가 아니다. 곧 풀린다(transient)."""
+
+    def __init__(self, asset: str):
+        super().__init__('plant_status', SOURCE_NAME, SOURCE_SYSTEM, SETTLING, transient=True)
+        self.args = (f'{asset}의 {SETTLING}. {SOURCE_REREAD_FOR_S:g}초 동안 기다려도 가라앉지 않아 판단하지 않았습니다 — 값이 가라앉은 뒤(20초쯤) '
+                     '다시 판단하세요',)
+
+
 def source(asset):
-    """예측에 쓸 설비 상태(지금 값)와 그 출처. 낡았거나 아직 없으면 SOURCE_REREAD_FOR_S 동안 다시 읽고, 그래도 없으면 FactUnavailable 로
+    """예측에 쓸 설비 상태(지금 값)와 그 출처. 낡았거나 아직 없거나 바뀌는 중이면 SOURCE_REREAD_FOR_S 동안 다시 읽고, 그래도 안 되면 FactUnavailable 로
     멈춘다 — 낡은 값으로 예측하지 않고, 「예측을 확인할 수 없음」을 조치 안의 제외 사유로 굳히지도 않는다. 수집이 잠깐 밀린 한 번이 그 판단의
-    모든 안을 제외로 저장해 값이 돌아온 뒤에도 승인할 수 없게 됐다(2026-11-14 01:01 처리 건). 문턱(MAX_APPROVAL_FACT_AGE_S)은 그대로다."""
+    모든 안을 제외로 저장해 값이 돌아온 뒤에도 승인할 수 없게 됐다(2026-11-14 01:01 처리 건). AI 가 판단하는 몇 초 사이에 [쿨러 복구]를 눌러도
+    같은 일이 났다(2026-12-22 찾음 — 바뀌는 중인 값만 이 길에서 빠져 있었다). 문턱(MAX_APPROVAL_FACT_AGE_S)은 그대로다."""
     deadline = time.monotonic() + SOURCE_REREAD_FOR_S
     while True:
         snapshot, found = _read_source(asset)
@@ -133,6 +147,8 @@ def source(asset):
             return snapshot, {'source':'process plant.status', 'kind':'explicit simulator model state',
                               'asset':asset, 'observed_at':snapshot['t'], 'age_seconds':found}
         if time.monotonic() + SOURCE_REREAD_EVERY_S > deadline:
+            if found == SETTLING:
+                raise PlantSettling(asset)
             raise decide.FactUnavailable('plant_status', SOURCE_NAME, SOURCE_SYSTEM,
                                          f'{found}. {SOURCE_REREAD_FOR_S:g}초 동안 다시 읽어도 같았습니다 — 잠시 뒤 다시 시도하세요',
                                          transient=True)
@@ -145,6 +161,7 @@ WORK_ORDER_STOP = {'code': 'STOP', 'kind': 'command', 'name': '설비 정지(정
 
 
 STOPPED_STEADY_NAME = '평형 유온(정비하는 동안 설비 정지)'
+UNDECIDED_STEADY_NAME = '평형 유온(정비하기 전)'        # 정비를 언제 · 세우고 하는지 원문에 없는 카드 — 정비한 뒤의 값으로 읽히지 않게
 
 
 def plant_actions(skill, snapshot, stops_now=False):
@@ -170,9 +187,10 @@ def current(kg, asset, actions, horizon_s):
     return _predict(bound, snapshot, provenance, actions, horizon_s)
 
 
-def candidates(kg, asset, skills, stopping=frozenset()):
+def candidates(kg, asset, skills, windows=None):
     """One bound model and one fresh snapshot for all candidates. Never use design constants.
-    stopping: 지금 설비를 세우고 작업지시를 시행하는 카드 id(cards.option_window 가 즉시라고 정한 것) — 정지한 설비로 예측한다.
+    windows: 카드 id → 정비 시점(cards.option_window). 지금 설비를 세우고 시행하는 카드(즉시)는 정지한 설비로 예측하고, 때도 정지 여부도 원문에 없는
+    카드(미정)는 정비하기 전 상태로 예측해 이름이 그 조건을 말한다.
     설비 예측 모델 연결이 지식에 없는 것은 그 지식을 고칠 때까지 그대로인 사실이라 안마다 「예측을 확인할 수 없음」으로 싣는다. 설비 상태를
     받지 못한 것(source 의 FactUnavailable)은 곧 풀릴 수 있는 일이라 싣지 않고 그대로 올린다 — 부른 쪽(판단 · 승인 검사)이 그 까닭으로 멈춘다."""
     forecasts, contexts = {}, {}
@@ -182,16 +200,19 @@ def candidates(kg, asset, skills, stopping=frozenset()):
         return {}, {sid: {'error': str(exc)[:300], 'execution_authorized': False} for sid in skills}
     snapshot, provenance = source(asset)
     for sid, skill in skills.items():
+        window = (windows or {}).get(sid)
+        stopping = cards.stops_now(window)
         try:
-            result = _predict(bound, snapshot, provenance, plant_actions(skill, snapshot, sid in stopping), bound['horizon_s'])
+            result = _predict(bound, snapshot, provenance, plant_actions(skill, snapshot, stopping), bound['horizon_s'])
             contexts[sid] = result
             # Stable equilibrium is used for existing DMN thresholds/ranking. The
             # finite-horizon trajectory and its interlocks remain mandatory below.
             # 지금 설비를 세우고 정비하는 안의 평형 유온은 서 있는 설비의 값(주변 온도)이다 — 정비를 마치고 다시 돌린 뒤의 유온이 아니다. 이름이
             # 그 조건을 말한다: 화면이 「조치 뒤 예측 평형 유온 25 ℃」로만 보여 운전 중 유온(48 ℃ 안팎)과 견주게 됐다(2026-11-14 한 바퀴).
-            specs = [('sv:ts1', 'ts1_steady', STOPPED_STEADY_NAME if sid in stopping else '평형 유온', '℃'),
+            specs = [('sv:ts1', 'ts1_steady', STOPPED_STEADY_NAME if stopping else UNDECIDED_STEADY_NAME if cards.undecided(window)
+                      else '평형 유온', '℃'),
                      ('sv:ps1', 'ps1', '토출 압력', 'bar'),
-                     ('sv:fs1', 'fs1', '유량', 'l/min')]
+                     ('sv:fs1', 'fs1', '유량', 'L/min')]
             forecasts[sid] = {variable: {'variableName': name, 'value': round(result['values'][key], 3),
                 'unit': unit, 'method': f'{MODEL_ID}@{MODEL_REVISION}; constant inputs',
                 'id': f'{MODEL_ID}@{MODEL_REVISION}:{sid}:{variable}'} for variable, key, name, unit in specs}

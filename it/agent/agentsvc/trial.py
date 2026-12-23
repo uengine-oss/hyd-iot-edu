@@ -139,7 +139,7 @@ class LiveWorld:
         from . import decide as decidelib
         fresh = observe(key_of("freshness", asset), lambda: mcp_prom.freshness(self.tsdb, asset))
         if not fresh["ok"]:
-            return {"withheld": True, "freshness": fresh, "causes": [], "reason": f"데이터 신뢰 불가: {fresh['reason']}"}
+            return {"withheld": True, "freshness": fresh, "causes": [], "reason": f"설비 값을 확인하지 못해 원인 진단을 보류합니다 — {fresh['reason']}"}
         t1 = self.kg.t1_causes(pattern)
         results = {}
         for e in (e for r in t1 for e in (r.get("evidence") or [])):
@@ -186,11 +186,11 @@ class LiveWorld:
         cand_ids = sorted({sid for r in dmn if r["decision"] == "dec:action-candidates" for sid in r.get("outputs") or []})
         skills = cards.with_relation({r["skillId"]: r for r in self.kg.skills(cand_ids)}, failure_mode)
         compliance = [r for r in dmn if r["decision"] == "dec:compliance"]
-        stopping = {sid for sid, k in skills.items()
-                    if cards.stops_now(cards.option_window(compliance, sid, k, facts.get("windows_by_variable")))}
+        timing = cards.option_windows(compliance, skills, facts.get("windows_by_variable"))
+        assumed = sorted([sid, "stop" if cards.stops_now(w) else "undecided"] for sid, w in timing.items() if cards.stops_now(w) or cards.undecided(w))
         actions = {sid: [[a.get("code"), a.get("value")] for a in k.get("actions") or []] for sid, k in sorted(skills.items())}
-        forecasts, contexts = observe(key_of("forecast", asset, actions, sorted(stopping)),
-                                      lambda: list(forecasting.candidates(self.kg, asset, skills, stopping)))
+        forecasts, contexts = observe(key_of("forecast", asset, actions, assumed),
+                                      lambda: list(forecasting.candidates(self.kg, asset, skills, timing)))
         return {"dmn": dmn, "skills": skills, "forecasts": forecasts, "forecast_contexts": contexts,
                 "tradeoffs": self.kg.tradeoffs(cand_ids), "precedents": self.kg.precedents(failure_mode or ""),
                 "suppliers": self.kg.suppliers()}
@@ -332,7 +332,7 @@ def _usable_tools(profile: dict, tenant_servers) -> tuple[list[str], list[dict]]
     usable, notes = [], []
     for t in profile.get("tools") or []:
         if tenant_servers is not None and t not in tenant_servers:
-            notes.append({"tool": t, "reason": "테넌트 MCP에 등록되지 않은 서버라 쓸 수 없습니다"})
+            notes.append({"tool": t, "reason": "도구 서버 목록에 등록되지 않은 서버라 쓸 수 없습니다"})
         elif t not in usable:
             usable.append(t)
     return usable, notes

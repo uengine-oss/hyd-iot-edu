@@ -260,7 +260,7 @@ def _approval(kind, nid, item, reviewed):
     approved = item.get('approved')
     what = f"새 {NEW_KIND_KO[kind]} 「{item.get('name') or nid}」"
     if reviewed and approved is not True:
-        raise ValueError(f"{nid}: {what}{particle(what, '은')} 사람이 검토 화면에서 「넣기」를 골라야 적재됩니다 — 넣지 않으려면 「제외」를 고르세요")
+        raise ValueError(f"{nid}: {what}{particle(what, '은')} 검토 화면에서 「넣기」를 골라야 적재됩니다. 넣지 않으려면 「제외」를 고르세요")
     if not reviewed and approved is not None:
         raise ValueError(f"{nid}: 추출 제안은 {what}{particle(what, '을')} 승인하지 않습니다(approved 칸을 쓰지 마세요) — 넣을지는 사람이 검토 화면에서 고릅니다")
 
@@ -274,7 +274,7 @@ def source_value_warnings(proposal):
             return
         found = {Decimal(n.replace(',', '')) for n in re.findall(r'(?<![\d.])-?\d[\d,]*(?:\.\d+)?(?![\d.])', '\n'.join(quotes))}
         if Decimal(str(value)) not in found:
-            warnings.append(f'{owner} · {field}={value}: 해당 인용에서 같은 수치를 찾지 못했습니다. 원문의 값·단위 환산·계산 근거를 확인하세요')
+            warnings.append(f'{owner} · {field} {value}: 인용한 원문에 같은 숫자가 없습니다. 원문의 값과 단위를 확인하세요.')
     def quote(anchor):
         return (anchor or {}).get('quote') or ''
     overrides = proposal.get('links') or {}
@@ -282,16 +282,16 @@ def source_value_warnings(proposal):
         link = overrides.get(p['id'], p.get('link', p)) or {}
         quotes = [quote(p.get('anchor')), *[quote(s.get('anchor')) for s in p.get('steps') or []]]
         for a in link.get('actions') or []:
-            check(p['id'], a.get('action', 'action') + '.value', a.get('value'), quotes)
+            check(p['id'], '세부 동작 값', a.get('value'), quotes)
         policy = link.get('maintenance_policy') or {}
-        for key in ('interval_h', 'tolerance_pct'):
-            check(p['id'], 'maintenance_policy.' + key, policy.get(key), [quote(policy.get('anchor'))])
+        for key, name in (('interval_h', '정비 주기(시간)'), ('tolerance_pct', '정비 주기의 허용 오차(%)')):
+            check(p['id'], name, policy.get(key), [quote(policy.get('anchor'))])
     knowledge = proposal.get('knowledge') or {}
     for evidence in knowledge.get('evidence') or []:
-        check(evidence['id'], 'threshold', evidence.get('threshold'), [quote(evidence.get('anchor'))])
+        check(f"증거 「{evidence.get('name') or evidence['id']}」", '기준값', evidence.get('threshold'), [quote(evidence.get('anchor'))])
     for rule in knowledge.get('rules') or []:
         for test in rule.get('tests') or []:
-            check(rule['id'], (test.get('input') or test.get('variable') or 'test') + '.value', test.get('value'), [quote(rule.get('anchor'))])
+            check(f"규칙 「{rule.get('annotation') or rule['id']}」", '비교하는 값', test.get('value'), [quote(rule.get('anchor'))])
     return list(dict.fromkeys(warnings))
 
 
@@ -344,7 +344,7 @@ def _evidence(item, base, sops):
 def unevaluated_note(tag, sensor_name=None):
     """수집하지 않는 값을 읽는 증거의 한 문장 — 지식(Evidence.note)과 적재 전 검사의 참고(notices)가 이 한 곳의 글을 쓴다."""
     what = f"「{sensor_name}」(태그 {tag})" if sensor_name else f"태그 {tag}"
-    return (f"이 증거가 읽는 {what}{particle(what, '은')} 이 시스템이 수집하는 설비 값이 아니어서 판단 엔진이 이 증거를 평가하지 않습니다 — "
+    return (f"이 증거가 읽는 {what}{particle(what, '은')} 이 시스템이 수집하는 설비 값이 아니어서 판단 서비스가 이 증거를 평가하지 않습니다 — "
             "이 설비를 맡은 에이전트가 그 설비 시스템을 연결한 도구 서버로 값을 읽어 확인합니다")
 
 
@@ -565,45 +565,45 @@ def graph_semantics(plan, catalog):
             parts = {r['id']: r for r in catalog['parts']}
             purchase_action = actions.get('action:purchase-request')
             if p.get('executable') and (not purchase_action or purchase_action.get('code') != 'PR_CREATE' or purchase_action.get('kind') != 'transaction'):
-                issue('PURCHASE_ACTION_CONTRACT_INVALID', p['id'], 'link.actions', f"{p['id']}: 구매요청 Action의 실제 계약이 PR_CREATE transaction이 아닙니다")
+                issue('PURCHASE_ACTION_CONTRACT_INVALID', p['id'], 'link.actions', f"{p['id']}: 지금 지식에 구매 요청을 만드는 동작이 없어 이 절차를 실행할 수 없습니다. 「원문 절차의 사용 방식」을 「원문만 보관」으로 바꾸세요")
             if not any(r['id'] == 'sys:erp' for r in catalog['systems']):
-                issue('PURCHASE_SYSTEM_NOT_FOUND', p['id'], 'link.scope', f"{p['id']}: 구매 실행 시스템 sys:erp가 현재 지식에 없습니다")
+                issue('PURCHASE_SYSTEM_NOT_FOUND', p['id'], 'link.scope', f"{p['id']}: 지금 지식에 구매를 처리하는 ERP가 없어 이 절차를 실행할 수 없습니다")
             for part in p.get('parts') or []:
                 if part not in parts:
-                    issue('PURCHASE_PART_NOT_FOUND', p['id'], 'link.parts', f"{p['id']}: 구매 범위 부품 {part}가 없습니다")
+                    issue('PURCHASE_PART_NOT_FOUND', p['id'], 'link.parts', f"{p['id']}: 구매 대상 부품 {part}{particle(part, '이')} 지금 지식에 없습니다. 「구매 대상 부품」 칸에서 있는 부품을 고르세요")
                 elif p.get('executable') and p.get('supplier_policy'):
                     available = parts[part].get('suppliers') or []
                     if not available:
-                        issue('PURCHASE_SUPPLIER_PART_MISMATCH', p['id'], 'link.parts', f"{p['id']}: {part}의 실제 공급 관계가 없습니다")
+                        issue('PURCHASE_SUPPLIER_PART_MISMATCH', p['id'], 'link.parts', f"{p['id']}: {part}{particle(part, '을')} 공급하는 공급사가 지금 지식에 없습니다")
                     elif p['supplier_policy'] == 'oem' and not any(s.get('oem') is True for s in available):
                         # 순정 여부는 공급사 노드의 oem 속성 하나로 본다(표시 이름 글자가 아니다 — 이름을 바꿔도 판정이 같다)
                         issue('PURCHASE_OEM_SOURCE_MISSING', p['id'], 'link.supplier_policy',
-                              f"{p['id']}: {part}{particle(part, '을')} 공급하는 순정(제조사) 공급사가 지식에 없습니다(공급사의 순정 표시 oem)")
+                              f"{p['id']}: {part}{particle(part, '을')} 공급하는 순정품 공급사가 지금 지식에 없습니다. 「원문 공급사 선정 기준」을 원문과 비교하세요")
                 elif p.get('executable') and not p.get('supplier_policy'):
                     supplier = (p.get('actions') or [{}])[0].get('value')
                     if not any(s.get('supplier') == supplier for s in parts[part].get('suppliers') or []):
-                        issue('PURCHASE_SUPPLIER_PART_MISMATCH', p['id'], 'link.actions', f"{p['id']}: {supplier} 공급사와 {part}의 실제 SUPPLIED_BY 관계가 없습니다")
+                        issue('PURCHASE_SUPPLIER_PART_MISMATCH', p['id'], 'link.actions', f"{p['id']}: 원문에 적힌 공급사 {supplier}{particle(str(supplier), '은')} 지금 지식에서 {part}{particle(part, '을')} 공급하지 않습니다")
             if p.get('executable') and not any(r['id'] == p.get('approver') for r in catalog['roles']):
-                issue('PURCHASE_ROLE_NOT_FOUND', p['id'], 'link.approver', f"{p['id']}: 명시한 구매 승인 역할이 역할 목록에 없습니다 — 있는 역할을 고르거나 "
+                issue('PURCHASE_ROLE_NOT_FOUND', p['id'], 'link.approver', f"{p['id']}: 구매를 승인할 역할이 역할 목록에 없습니다 — 있는 역할을 고르거나 "
                                                                         "「AI 에이전트」 화면의 담당 배정에서 [역할 만들기]로 먼저 만드세요")
         for seq, a in enumerate(p.get('actions') or [], 1):
             act = actions.get(a['action'])
-            where = f"{p['id']} 원자 조치 {seq}"
+            where = f"{p['id']} 세부 동작 {seq}"
             if not act:
-                issue('ACTION_NOT_FOUND', p['id'], 'link.actions', f"{where}: Action {a['action']}이 온톨로지에 없습니다(문서는 새 원자 조치를 만들지 않습니다)")
+                issue('ACTION_NOT_FOUND', p['id'], 'link.actions', f"{where}: {a['action']}{particle(a['action'], '이')} 지금 지식에 없습니다(문서는 새 세부 동작을 만들지 않습니다)")
                 continue
             v = a['value']
             if act['kind'] == 'command':
                 if act['min'] is not None or act['max'] is not None:
                     if type(v) not in (int, float) or isinstance(v, bool) or \
                             (act['min'] is not None and v < act['min']) or (act['max'] is not None and v > act['max']):
-                        issue('ACTION_VALUE_RANGE', p['id'], 'link.actions', f"{where}: {act['code']} 값 {v!r}은 {act['min']}~{act['max']} 범위여야 합니다")
+                        issue('ACTION_VALUE_RANGE', p['id'], 'link.actions', f"{where}: 「{act.get('name') or act['code']}」의 값은 {act['min']}~{act['max']} 사이여야 합니다(지금 {v!r})")
             elif act['code'] == 'PR_CREATE' and v not in suppliers and not (p.get('scope') == 'purchase' and p.get('supplier_policy') and v is None):
-                issue('SUPPLIER_NOT_FOUND', p['id'], 'link.actions', f"{where}: 구매요청 값은 공급사 id여야 합니다({v!r})")
+                issue('SUPPLIER_NOT_FOUND', p['id'], 'link.actions', f"{where}: 구매 요청에는 지금 지식에 있는 공급사가 있어야 합니다(지금 {v!r})")
             elif act['code'] in ('WO_CREATE','WO_RESCHEDULE') and v not in own_sops and v not in sops:
-                issue('SOP_NOT_FOUND', p['id'], 'link.actions', f"{where}: 정비 요청 값은 SOP 번호여야 합니다({v!r})")
+                issue('SOP_NOT_FOUND', p['id'], 'link.actions', f"{where}: 정비 요청의 값은 SOP 번호여야 합니다({v!r})")
             if act['kind'] == 'command' and p['kind'] != 'control':
-                issue('COMMAND_IN_WORK_ORDER', p['id'], 'link.actions', f"{where}: 설비 명령({act['code']})은 control 스킬에만 둡니다")
+                issue('COMMAND_IN_WORK_ORDER', p['id'], 'link.actions', f"{where}: 설비에 명령을 보내는 동작이 있으면 절차의 종류가 「설비 제어」여야 합니다")
     for r in knowledge.get('rules') or []:
         table = tables.get(r['table'])
         if not table:
@@ -613,7 +613,7 @@ def graph_semantics(plan, catalog):
         for t in r['tests']:
             if t['input'] not in inputs:
                 issue('RULE_INPUT_NOT_DECLARED', r['id'], 'knowledge.rules.tests',
-                      f"{r['id']}: 규칙이 견주는 입력 {t['input']}은 판단 「{table.get('name') or table['decision']}」이 읽는 입력이 아니라서 "
+                      f"{r['id']}: 규칙이 비교하는 입력 {t['input']}은 판단 「{table.get('name') or table['decision']}」이 읽는 입력이 아니라서 "
                       "이 규칙을 적재할 수 없습니다. 판단이 읽는 입력은 기본 제공 지식이 정해 둔 것뿐입니다 — 「지식 › 문서 등록 › 업무 DB 표 정의」로 만든 "
                       "입력은 판단 규칙에 쓸 수 없습니다. 이 판단이 읽는 입력 가운데 하나로 바꾸세요: "
                       + ', '.join(f"{i}({inputs[i].get('name') or inputs[i].get('variable')})" for i in sorted(inputs)))
@@ -627,18 +627,18 @@ def graph_semantics(plan, catalog):
                 if output and (output.get('kind') == 'reference' or output.get('executable') is False):
                     what = f"「{output.get('name')}」({output.get('sopId') or output.get('id')})" if output.get('name') else str(output.get('sopId') or output.get('id'))
                     issue('RULE_OUTPUT_NOT_EXECUTABLE', r['id'], 'knowledge.rules.outputs',
-                          f"{r['id']}: 이 규칙이 조치 후보로 내는 절차 {what}{particle(what, '은')} 원문만 보관하는 참고 절차라 후보가 될 수 없습니다 — "
+                          f"{r['id']}: 이 규칙이 조치 후보로 올리는 절차 {what}{particle(what, '은')} 원문만 보관하는 참고 절차라 후보가 될 수 없습니다 — "
                           "이 규칙을 함께 빼거나 그 절차의 종류를 되돌리세요")
                 if output and output.get('id') in own and any(t.get('variable') == 'pattern' and t.get('value') == PM_PATTERN for t in r['tests']):
                     effect_codes = [actions.get(a['action'],{}).get('code') for a in output.get('actions') or []]
                     if sum(code in ('WO_CREATE','WO_RESCHEDULE') for code in effect_codes) != 1:
-                        issue('PM_ORDER_EFFECT_REQUIRED',output['id'],'link.actions',f"{output['id']}: PM 실행 후보에는 원문 기반 오더 발행 또는 기존 오더 일정 변경 Action 하나가 필요합니다")
+                        issue('PM_ORDER_EFFECT_REQUIRED',output['id'],'link.actions',f"{output['id']}: 정기 정비의 조치 후보에는 정비 요청을 등록하거나 일정을 바꾸는 동작이 하나 있어야 합니다")
             purchase = [p for p in outputs if p and p.get('scope') == 'purchase']
             if purchase:
                 if any(p.get('executable') is not True for p in purchase):
-                    issue('RULE_OUTPUT_NOT_EXECUTABLE', r['id'], 'knowledge.rules.outputs', f"{r['id']}: 참고 보관 구매 절차는 실행 후보 Rule의 출력이 될 수 없습니다")
+                    issue('RULE_OUTPUT_NOT_EXECUTABLE', r['id'], 'knowledge.rules.outputs', f"{r['id']}: 원문만 보관하는 구매 절차는 조치 후보가 될 수 없습니다. 이 규칙을 적재에서 제외하세요")
                 if any(p and p.get('scope') != 'purchase' for p in outputs):
-                    issue('RULE_OUTPUT_SCOPE_MIXED', r['id'], 'knowledge.rules.outputs', f"{r['id']}: 구매 후보와 고장 조치 후보를 같은 Rule에 섞지 않습니다")
+                    issue('RULE_OUTPUT_SCOPE_MIXED', r['id'], 'knowledge.rules.outputs', f"{r['id']}: 한 규칙에 구매 절차와 고장 조치를 함께 둘 수 없습니다. 이 규칙을 적재에서 제외하세요")
                 problem = purchase_rule_problem(r['tests'])       # 구매 판단이 도는 경보 조건 — 그래프 검사기와 같은 한 벌(hydcommon.skill_scope)
                 if problem:
                     issue('PURCHASE_RULE_PATTERN_REQUIRED', r['id'], 'knowledge.rules.tests', f"{r['id']}: {problem}")

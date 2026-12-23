@@ -13,12 +13,10 @@ import logging
 import os
 import threading
 import time
-import urllib.error
-import urllib.request
 from contextlib import contextmanager, nullcontext
 
 import psycopg
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from pydantic import BaseModel
 
 from hydcommon import graphdb, schemas, topics
@@ -26,7 +24,7 @@ from hydcommon.kafka import consumer as make_consumer, producer as make_producer
 from hydcommon.metrics import Registry
 from hydcommon.service import make_app
 from hydcommon.timeutil import now, now_iso
-from . import decisions as declib, definition, ingest, graph_ingest, instance_mode, kgadmin, machine, current_approval, engine, reobs_series
+from . import decisions as declib, definition, instance_mode, kgadmin, machine, current_approval, engine, reobs_series
 from .store import Store
 from hydcommon.pg import answer_unreachable, connect as pg_connect
 from . import skill_graph
@@ -34,7 +32,9 @@ from .inbox import actor_or_400
 from .knowledge_projection import KnowledgeReconciler
 from .case_projection import CaseProjector
 from .source_inbox import PgSourceInbox, kafka_record, source_record, source_time
+from .service_call import ServiceRefused, call as _service_json
 from .source_delivery import SourceDelivery, SourcePending
+from .step_errors import CommandNotSent
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("process")
@@ -365,13 +365,13 @@ def outside_at_clear(inc: machine.Incident, until: datetime | None) -> tuple[dic
     held = plant_status.get(inc.asset) or {}
     seen = source_time(held)
     if seen is None or status_since is None or seen < status_since:
-        raise SourcePending('process가 다시 켜진 뒤 이 설비의 상태를 아직 받지 못해, 해제 전에 설비가 승인한 조치 밖에서 바뀌었는지 모릅니다 — '
+        raise SourcePending('흐름 엔진이 다시 켜진 뒤 이 설비의 상태를 아직 받지 못해, 해제 전에 설비가 승인한 조치 밖에서 바뀌었는지 모릅니다 — '
                             '다음 설비 상태를 기다립니다')
     now_record = held.get('outside')
     if isinstance(now_record, dict) and machine.outside_change(opened, now_record) is None:
         return None, None
     return None, ("지금 받은 설비 상태에 바깥 변화 기록이 없음" if not isinstance(now_record, dict) else
-                  f"지금 받은 설비 상태의 기록({machine.outside_words(now_record)})이 처리 건이 열릴 때의 기록보다 앞선 것이라 견줄 수 없음")
+                  f"지금 받은 설비 상태의 기록({machine.outside_words(now_record)})이 처리 건이 열릴 때의 기록보다 앞선 것이라 비교할 수 없음")
 
 
 async def watch_status():
@@ -472,25 +472,31 @@ async def consume():
             await receive_records(recs, commit)
 
 
+def _incident_of_alert(alert):
+    """경보(해제)가 붙을 사건: 그 경보로 열렸거나 또 울림으로 적힌 사건, 아니면 오래 울려 그 번호를 잘라 낸 사건(Incident.outlived). 없으면 None."""
+    rows=list(incidents.values())
+    return next((i for i in rows if i.owns_alert(alert['alertId'])),None) or next((i for i in rows if i.outlived(alert)),None)
+
+
 def _apply_source_event(receipt):
     value=receipt['payload'];rt=instance_mode.current()
     if receipt['kind']=='CLEAR':
-        inc=next((i for i in list(incidents.values()) if i.alert_id==value['alertId']),None)
+        inc=_incident_of_alert(value)
     else:
         inc=next((i for i in list(incidents.values()) if i.cmd_id==value['cmdId']),None)
         if inc is None:
             # process 는 사건에 명령 id 를 먼저 저장한 뒤에 명령을 보낸다(_approve_incident) — 어느 사건에도 없는 명령 id 의 응답은 process 가
             # 낸 명령이 아니다(FUXA 수동 조작 · 다음 명령에 밀린 옛 응답). 기다릴 짝이 없으므로 대기로 두지 않고 끝낸다(P2-01: 5초마다 영원히 다시 처리)
-            return {'cmdId':value['cmdId'],'asset':value.get('asset'),'disposition':'process가 낸 명령의 응답이 아님 — 할 일 없음'}
-    if inc is None:raise SourcePending('연결할 원천 사건이 아직 없습니다')
+            return {'cmdId':value['cmdId'],'asset':value.get('asset'),'disposition':'흐름 엔진이 낸 명령의 응답이 아님 — 할 일 없음'}
+    if inc is None:raise SourcePending('이 해제 · 응답을 붙일 사건이 아직 없습니다')
     if value['asset']!=inc.asset or (receipt['kind']=='CLEAR' and 'pattern' in value and value['pattern']!=inc.pattern):
-        raise ValueError('원천 해제 · 명령 응답의 설비 또는 경보 패턴이 사건과 다릅니다')
+        raise ValueError('해제 · 명령 응답의 설비나 경보 종류가 사건과 다릅니다')
     inst=rt.instance_of_incident(inc.id)
     # Use the same instance lock as approval/task transitions. Source receipt
     # fencing alone cannot prevent a previously running handler from finishing.
     with rt._transition(inst['proc_inst_id']) if inst else nullcontext():
         if receipt['kind']=='CLEAR' and not inc.cleared:
-            trip=machine.active_trip(inc.asset,list(incidents.values()),since=inc.created)
+            trip=machine.active_trip(inc.asset,list(incidents.values()),since=inc.since)
             # 바깥 변화는 그 해제가 회복인지 가를 때(승인 대기의 「조치 전 자연 회복」 · 결과 보고 뒤 해제 기다림의 종결, 받는 흐름 · 보호 정지 아님 —
             # machine.on_alert)만 본다. 해제가 난 때(해제의 t)까지만 본다 — 해제 처리가 늦게 돌면(접수 처리 대기 · 다시 켬) 그 뒤에 누른 [설비 초기화]가
             # 자연 회복을 「바깥 변화」로 바꿨다. 해제에 시각이 없으면 지금까지의 바깥 변화를 모두 본다. 그때까지의 기록이 끊겼으면 모른다고 남긴다(outside_at_clear — 다시 켠 뒤 늦게 처리한 해제)
@@ -571,7 +577,7 @@ def _approve_incident(inc: machine.Incident, by: str, commands: list[dict], at: 
                and (not inst or d.get('id') == current_id)
                and d.get('chosen') and d.get('state') in ('APPROVED', 'PARTIAL', 'EXECUTED')]
     if len(choices) != 1:
-        raise ValueError('명령 발행에 필요한 단일 승인 판단을 확인할 수 없습니다')
+        raise ValueError('이 명령을 승인한 판단을 하나로 확인할 수 없어 설비 명령을 보내지 않았습니다 — 처리 건 화면에서 지금 판단을 확인하세요')
     d = choices[0]
     _check_current_approval(d, d['chosen'], d['approvedRole'])
     from .approval_hooks import require_reviewed_commands
@@ -591,7 +597,7 @@ def _approve_incident(inc: machine.Incident, by: str, commands: list[dict], at: 
         error = f"{type(exc).__name__}: {str(exc)[:300]}"
         machine.on_command_send_failed(inc, cmd["cmdId"], error, fx)
         _after(inc, advance=False)
-        raise ValueError(f"설비 명령을 명령 통로에 싣지 못했습니다({error}) — 명령은 다시 보내지 않고 이 처리 건을 사람 검토(미달)로 넘깁니다") from exc
+        raise CommandNotSent(error) from exc
     machine.on_command_sent(inc, cmd["cmdId"], at, fx)
     _after(inc)
     return cmd
@@ -613,37 +619,6 @@ def instance_context() -> instance_mode.ProcessContext:
                                         window_series=window_series, plant_outside=outside_record)
 
 
-class ServiceRefused(ValueError):
-    """바깥 서비스(업무 시스템 · 설비 시뮬레이터)가 요청을 거절했거나 닿지 않았다. 메시지 = 사람이 읽는 사유(그 서비스가 준 detail 그대로 포함),
-    status = 그 서비스의 HTTP 상태(닿지 않았으면 None)."""
-    def __init__(self, message: str, status: int | None = None):
-        super().__init__(message)
-        self.status = status
-
-
-def _service_json(base: str, label: str, path: str, body: dict | None = None, *, headers: dict | None = None, timeout: float = 10) -> dict:
-    """바깥 서비스 HTTP 한 번(body 가 있으면 POST, 없으면 GET) → JSON. 거절 · 닿지 않음은 ServiceRefused — FastAPI 의 detail(거절 까닭)을
-    버리지 않는다(P5-04: 「HTTP Error 400: Bad Request」만 남아 학생 · 강사가 정비 창 · 공급사 거절 까닭을 못 봤다). 업무 시스템 · 설비
-    시뮬레이터를 부르는 길은 모두 이것 하나다."""
-    data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
-    req = urllib.request.Request(base.rstrip("/") + path, data=data, method="GET" if body is None else "POST",
-                                 headers={"Content-Type": "application/json", **(headers or {})})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        raw = e.read().decode(errors="replace")
-        try:
-            detail = json.loads(raw).get("detail", raw)
-        except (ValueError, AttributeError):
-            detail = raw
-        if not isinstance(detail, str):
-            detail = json.dumps(detail, ensure_ascii=False)
-        raise ServiceRefused(f"{label}{particle(label, '이')} 요청을 거절했습니다(HTTP {e.code}, {path.split('?')[0]}): {detail[:300]}", e.code) from None
-    except OSError as e:
-        raise ServiceRefused(f"{label}에 닿지 못했습니다({path.split('?')[0]}): {type(e).__name__}: {str(e)[:200]}") from None
-
-
 def _enterprise(path: str, body: dict | None = None) -> dict:
     """업무 시스템(enterprise-sim) — 쓰기는 process 만 아는 실행 호출 값을 싣는다(하-05)."""
     return _service_json(ENTERPRISE_URL, "업무 시스템(enterprise-sim)", path, body,
@@ -659,7 +634,7 @@ def _exec_compensation(body: dict) -> dict:
         return _enterprise("/api/exec", body)
     except ServiceRefused as e:
         if e.status is not None and 400 <= e.status < 500:
-            raise CompensationRefused(str(e)) from None
+            raise CompensationRefused(e.detail or str(e)) from None      # 화면이 그대로 보인다 — 어느 주소가 몇 번으로 거절했는지는 까닭이 아니다
         raise
 
 
@@ -671,7 +646,7 @@ def _approval_receipts(decision_id):
 def _review_service():
     from .decision_reviews import DecisionReviews
     if store is None:
-        raise ValueError('검토본 저장소가 준비되지 않았습니다')
+        raise ValueError('검토 기록을 아직 읽고 쓸 수 없습니다 — 흐름 엔진이 켜지는 중입니다. 잠시 뒤 다시 하세요')
     return DecisionReviews(store,book,incidents,current_approval.preview)
 
 
@@ -785,7 +760,7 @@ async def graph_projection_status():
     """그래프 반영 대기 현황 한 곳(P5-07, RUNBOOK §6 이 가리킨다): 사건 · 판단(pending · items — 이 PC 의 사건 저장 파일),
     처리 건 실행(execution — 업무 DB 대기열, 충돌 수 · 가장 오래된 대기 포함), 반영 반복이 도는지, 지식 변경 확인."""
     if store is None:
-        raise HTTPException(503, '사건 저장소가 준비되지 않았습니다')
+        raise HTTPException(503, '사건 기록을 아직 읽을 수 없습니다 — 흐름 엔진이 켜지는 중입니다. 잠시 뒤 다시 하세요')
     rt = _runtime_or_503()
     result = await asyncio.to_thread(store.case_projection_status)
     execution = await asyncio.to_thread(rt.repo.projection_backlog, rt.tenant_id)
@@ -800,15 +775,16 @@ class SourceRetryReq(BaseModel):
 
 
 @app.get('/api/source-events')
-async def source_events(after_id: int=0,limit: int=100,status: str|None=None):
-    if source_inbox is None:raise HTTPException(409,'원천 접수는 instance 모드에서 사용할 수 있습니다')
-    try:return await asyncio.to_thread(source_inbox.list,after_id=after_id,limit=limit,status=status)
+async def source_events(before_id: int|None=None,limit: int=100,status: str|None=None):
+    """접수 기록 — 최근 것부터. 이어 읽기는 마지막 줄의 번호를 before_id 로(그보다 앞선 접수)."""
+    if source_inbox is None:raise HTTPException(409,'접수 기록을 아직 읽을 수 없습니다 — 흐름 엔진이 켜지는 중입니다. 잠시 뒤 다시 하세요')
+    try:return await asyncio.to_thread(source_inbox.list,before_id=before_id,limit=limit,status=status)
     except ValueError as exc:raise HTTPException(400,str(exc))
 
 
 @app.get('/api/source-events/{receipt_id}')
 async def source_event(receipt_id: int):
-    if source_inbox is None:raise HTTPException(409,'원천 접수 저장소가 준비되지 않았습니다')
+    if source_inbox is None:raise HTTPException(409,'접수 기록을 아직 읽을 수 없습니다 — 흐름 엔진이 켜지는 중입니다. 잠시 뒤 다시 하세요')
     row=await asyncio.to_thread(source_inbox.get,receipt_id)
     if row is None:raise HTTPException(404,'접수 기록이 없습니다')
     return row
@@ -816,10 +792,10 @@ async def source_event(receipt_id: int):
 
 @app.post('/api/source-events/{receipt_id}/retry')
 async def retry_source_event(receipt_id: int,req: SourceRetryReq):
-    if source_inbox is None:raise HTTPException(409,'원천 접수 저장소가 준비되지 않았습니다')
+    if source_inbox is None:raise HTTPException(409,'접수 기록을 아직 읽을 수 없습니다 — 흐름 엔진이 켜지는 중입니다. 잠시 뒤 다시 하세요')
     try:row=await asyncio.to_thread(source_inbox.retry_failed,receipt_id,by=req.by,reason=req.reason)
     except ValueError as exc:raise HTTPException(400,str(exc))
-    if row is None:raise HTTPException(409,'재시도할 FAILED 원천 접수가 아닙니다')
+    if row is None:raise HTTPException(409,'「처리 실패」인 접수만 다시 처리할 수 있습니다 — 이 접수의 지금 상태를 확인하세요')
     return row
 
 
@@ -837,9 +813,23 @@ async def alert_execution_policy(pattern: str = ''):
     return await asyncio.get_running_loop().run_in_executor(None, rt.alert_policy, pattern)
 
 
+INCIDENT_PAGE = 50            # 한 번에 주는 끝난 사건 수. 열린 사건은 수와 상관없이 모두 준다
+INCIDENT_PAGE_MAX = 200
+
+
 @app.get("/api/incidents")
-def list_incidents():
-    return [i.to_dict() | {"card": None} for i in sorted(incidents.values(), key=lambda i: i.created, reverse=True)]
+def list_incidents(response: Response, before: str | None = None, limit: int = INCIDENT_PAGE):
+    """사건 목록(새것 먼저): 열린 사건 전부 + 끝난 사건 최근 limit 건. 화면이 2초마다 읽으므로 끝난 것까지 모두 주지 않는다(사건 3,000건에 3.2 MB 였다).
+    더 있으면 머리글 X-Incidents-Next 에 이어 읽을 자리가 있다 — 그 값을 before 로 주면 그 앞의 끝난 사건만 limit 건 준다."""
+    if not 1 <= limit <= INCIDENT_PAGE_MAX:
+        raise HTTPException(400, f"limit은 1~{INCIDENT_PAGE_MAX} 사이여야 합니다")
+    place = lambda i: f"{i.created}|{i.id}"   # noqa: E731 — 만든 때가 같은 사건은 번호로 가른다
+    rows = sorted(list(incidents.values()), key=lambda i: (i.created, i.id), reverse=True)
+    ended = [i for i in rows if i.state in definition.TERMINAL and (before is None or (i.created, i.id) < tuple(before.split("|", 1)))]
+    if len(ended) > limit:
+        response.headers["X-Incidents-Next"] = place(ended[limit - 1])
+    shown = {i.id for i in ended[:limit]} | (set() if before is not None else {i.id for i in rows if i.state not in definition.TERMINAL})
+    return [i.to_dict() | {"card": None} for i in rows if i.id in shown]
 
 
 @app.get("/api/incidents/{inc_id}")
@@ -869,7 +859,7 @@ def get_plant_status(asset: str):
     """Latest plant.status (PLC mode · state · last ACK) — the agent's source for the DMN facts plc_mode / plc_state."""
     st = plant_status.get(asset)
     if not st:
-        raise HTTPException(404, f"{asset} 의 설비 상태(plant.status)를 아직 받지 못했습니다")
+        raise HTTPException(404, f"{asset}의 설비 상태를 아직 받지 못했습니다")
     return st
 
 
@@ -898,8 +888,10 @@ TX_JOBS = {"WO_CREATE": "skill:schedule-maintenance", "PR_CREATE": "skill:procur
            "GR_CONFIRM": "skill:receive-goods", "WO_COMPLETE": "skill:complete-maintenance"}
 
 
-def _window_params(window, opt: dict) -> dict:
-    """C2: 승인된 정비 시점 → CMMS window 인자. 예정된 정비 시간 id('MW-…') · {id|window_id, label, starts_at} · 글 라벨을 받는다."""
+def _window_params(window) -> dict:
+    """C2: 승인된 정비 시점 → CMMS window 인자. 예정된 정비 시간 id('MW-…') · {id|window_id, label, starts_at} · 글 라벨을 받는다. 때가 없으면
+    그럴듯한 말로 채우지 않고 ValueError — 아무도 정하지 않은 때는 부르는 쪽이 「일정 미정」이라고 말해 보낸다(work_orders.request_for_option ·
+    agentsvc cards.UNDECIDED). 전에는 여기서 「즉시」로 채워, 팬만 돌리고 남긴 쿨러 점검 요청이 「즉시」가 됐다."""
     if isinstance(window, dict):
         out = {}
         if window.get("id") or window.get("window_id"):
@@ -908,13 +900,21 @@ def _window_params(window, opt: dict) -> dict:
             out["window"] = str(window["label"])
         if window.get("starts_at") and "window_id" not in out:
             out["window_starts_at"] = window["starts_at"]
-        return out or {"window": "즉시"}
+        if out:
+            return out
     if isinstance(window, str) and window.strip():
         return {"window_id": window.strip()} if window.strip().startswith("MW-") else {"window": window.strip()}
-    # 흐름이 조치 뒤에 내는 점검 작업지시(카드의 동작이 아닌 것 — work_orders.request_for_option 의 process-definition-followup)는 정비 시점이
-    # 없고 즉시다 — 카드 id 글자로 시점을 짐작하지 않는다(G2-09). 카드가 스스로 내는 작업지시는 정비 시점 없이 여기까지 오지 않는다
-    # (instances._run_work_order 가 까닭으로 멈춘다).
-    return {"window": "즉시"}
+    raise ValueError("정비를 언제 할지가 정해져 있지 않아 정비 요청을 등록하지 않았습니다. 판단을 다시 받으세요")
+
+
+def _work_task(d: dict, opt: dict, item: dict) -> dict:
+    """정비 요청의 할 일(사람이 읽는 이름)과 그 절차 번호(sop). 번호는 따로 칸에 싣는다 — 성과 지표의 정비비 · 정비 이력이 그 칸으로 표준 작업을 찾는다
+    (전에는 할 일 글 첫머리의 번호를 정규식으로 읽었다). 조치 뒤에 남기는 점검 요청에는 아직 정한 절차가 없어 번호도 없다."""
+    if item.get("source") != "approved-action":
+        return {"task": item["value"]}
+    sop = item.get("value") if isinstance(item.get("value"), str) and item["value"].strip() else opt.get("sopId")      # WO_CREATE 의 값 = 할 작업의 SOP
+    work = next((o for o in d["options"] if o.get("sopId") == sop), opt)      # 「부하 70 %와 야간 핀 세척」이 거는 작업은 「쿨러 핀 세척」이다
+    return {"task": f"{work.get('name')} ({sop})", "sop": sop}
 
 
 def exec_skill(d: dict, item: dict) -> dict:
@@ -925,26 +925,29 @@ def exec_skill(d: dict, item: dict) -> dict:
     job = TX_JOBS.get(item.get("code"))
     out = {"skill": item["skill"], "code": item.get("code"), "system": item.get("system")}
     if not job:
-        return out | {"ok": False, "error": f"실행할 수 없는 트랜잭션 {item.get('code')}"}
+        return out | {"ok": False, "error": f"업무 시스템에 이 동작을 하는 거래가 없습니다: {item.get('name') or item.get('code')}"}
     if item["code"] == "WO_CREATE":
-        params = {"task": f"{item.get('sop') or opt.get('sopId')} {opt.get('name')} → 정비 요청 {item.get('value')}",
-                  **_window_params(item.get("window"), opt)}
-        if opt.get('maintenancePlan'):
+        if opt.get('maintenancePlan'):       # 정기 정비: 할 일 · 때는 승인한 정비 계획(설비마다의 정비 패키지 · 정비 시간)이 정한다
             if item.get('schedule_plan') != opt['maintenancePlan']:
-                return out | {'ok':False,'error':'승인한 원문 정비 범위 계획과 실행 인자가 다릅니다'}
+                return out | {'ok':False,'error':'보내려는 정비 계획이 승인한 계획과 달라 정비 요청을 내지 않았습니다 — 판단을 다시 받으세요'}
             job='skill:schedule-maintenance-scoped'
-            params={'task':params['task'],'plan':copy.deepcopy(opt['maintenancePlan'])}
+            params={'plan':copy.deepcopy(opt['maintenancePlan'])}
+        else:
+            try:
+                params = _work_task(d, opt, item) | _window_params(item.get("window"))
+            except ValueError as e:
+                return out | {'ok': False, 'error': str(e)}
     elif item['code'] == 'WO_RESCHEDULE':
         plan = opt.get('maintenancePlan') or {}
         if plan.get('code') != 'WO_RESCHEDULE' or item.get('ref') != plan.get('ref') or item.get('expected_order') != plan.get('expected_order'):
-            return out | {'ok':False,'error':'승인한 PM 기존 오더의 일정 변경 계획과 실행 인자가 다릅니다'}
+            return out | {'ok':False,'error':'보내려는 일정 변경이 승인한 계획과 달라 정비 일정을 바꾸지 않았습니다 — 판단을 다시 받으세요'}
         params = {'ref':plan['ref'],'expected_order':plan['expected_order'],'cycle':plan.get('cycle'),'plan':copy.deepcopy(plan),
                   'window_id':(plan.get('window') or {}).get('id')}
         if not params['window_id']:
-            return out | {'ok':False,'error':'실제 목표 정비 창이 없습니다'}
+            return out | {'ok':False,'error':'승인한 계획에 새 정비 시간이 없어 정비 일정을 바꾸지 않았습니다 — 판단을 다시 받으세요'}
     elif item["code"] == "PR_CREATE":
         if not isinstance(item.get('value'), str) or not item['value'].strip():
-            return out | {'ok': False, 'error': '승인한 실제 공급사가 없습니다 — 기본 공급사로 대신 발주하지 않습니다'}
+            return out | {'ok': False, 'error': '승인한 조치 후보에 공급사가 없어 발주하지 않았습니다 — 판단을 다시 받으세요'}
         params = {"supplier": item['value'], "part": opt.get("name")}
         if item.get("part_no"):          # C2: 승인 경로가 확정한 부품 · 수량 · 금액 (ERP 가 견적 · AVL · 금액을 다시 확인)
             params.update(part_no=item["part_no"], qty=item["qty"], amount=item["amount"])
@@ -959,9 +962,12 @@ def exec_skill(d: dict, item: dict) -> dict:
     try:
         tx = _enterprise("/api/exec", body)
     except ServiceRefused as e:
-        return out | {"ok": False, "error": str(e)}
+        if e.raw:
+            log.warning("업무 거래 %s: %s", item["code"], e.raw)
+        # 닿지 않음은 잠시 뒤 다시 하면 풀리고, 거절은 다시 보내도 같다 — 엔진이 그 차이로 다시 할지 정한다
+        return out | {"ok": False, "error": str(e), "unreachable": e.unreachable}
     if not isinstance(tx, dict) or not isinstance(tx.get('ref'), str) or not tx['ref'].strip():
-        return out | {"ok": False, "error": f"업무 시스템 응답에 실제 거래 번호(ref)가 없습니다: {json.dumps(tx, ensure_ascii=False)[:200]}"}
+        return out | {"ok": False, "error": f"업무 시스템의 답에 기록 번호(ref)가 없어 등록됐는지 알 수 없습니다: {json.dumps(tx, ensure_ascii=False)[:200]}"}
     return out | {"ok": True, "ref": tx.get("ref"), "detail": tx.get("detail"), "after": tx.get("after")}
 
 
@@ -1000,7 +1006,7 @@ def _decision_problems(payload) -> list[dict]:
             out.append({"field": "options", "reason": f"조치 후보 id {', '.join(twice)} 가 두 번 이상 있습니다"})
         rec = payload.get("recommended")
         if rec is not None and rec not in ids:
-            out.append({"field": "recommended", "reason": "권장 조치 후보 id가 조치 후보 목록에 없습니다"})
+            out.append({"field": "recommended", "reason": "추천한 조치 후보 id가 조치 후보 목록에 없습니다"})
     origin = payload.get("origin")
     if not isinstance(origin, dict):
         out.append({"field": "origin", "reason": "판단의 출처(사건 · 처리 건 작업)가 객체로 없습니다"})
@@ -1019,7 +1025,7 @@ def _create_decision(payload: dict):
     origin = payload['origin']
     if not isinstance(origin.get('incident'), str) or not origin['incident'].strip() or not isinstance(origin.get('process_scope'), dict):
         raise HTTPException(409, '판단은 경보로 열린 처리 건의 에이전트 단계 안에서만 접수합니다 — 처리 건의 사건(incident)과 '
-                                 '생산 작업(process_scope)이 없는 판단은 승인할 길이 없습니다')
+                                 '판단을 낸 단계(process_scope)가 없는 판단은 승인할 길이 없습니다')
     rt = _runtime_or_503()
     inst = rt.instance_of_incident(origin['incident'])
     if inst is None:
@@ -1032,7 +1038,7 @@ def _create_decision(payload: dict):
             import uuid
             workitem = rt.repo.get_workitem(str(uuid.UUID(str(scope.get('workitem') or ''))))
         except ValueError:
-            raise HTTPException(409, '판단의 생산 작업(process_scope.workitem)이 작업 id 꼴이 아닙니다') from None
+            raise HTTPException(409, '판단을 낸 단계(process_scope.workitem)가 단계 번호 꼴이 아닙니다') from None
         try:
             validate_submission(inst, rt.definition_for(inst), workitem, scope)
         except ValueError as error:
@@ -1045,7 +1051,7 @@ def _store_decision(payload):
     if payload["id"] in book:
         d = book[payload["id"]]
         if (payload.get('origin') or {}).get('process_scope') != (d.get('origin') or {}).get('process_scope'):
-            raise HTTPException(409, '같은 판단 ID를 다른 작업/세대에서 재사용할 수 없습니다')
+            raise HTTPException(409, '같은 판단 번호가 다른 단계나 다른 차수에서 이미 쓰였습니다 — 판단을 다시 등록하세요')
         return {"id": d["id"], "state": d["state"], "duplicate": True}
     origin=payload.get('origin') or {}
     scope = declib.submission_scope(payload)
@@ -1054,12 +1060,12 @@ def _store_decision(payload):
         if existing:
             keys = ('asset', 'scenario', 'recommended', 'options', 'facts', 'evaluation_mode', 'execution_checked')
             if any(payload.get(k) != existing.get(k) for k in keys):
-                raise HTTPException(409, f"이 작업은 이미 판단 {existing['id']}을 제출했습니다. 기존 판단을 확인하세요. 변경은 새 판단 단계에서 제출해야 합니다")
+                raise HTTPException(409, f"이 단계는 이미 판단을 등록했습니다({existing['id']}). 다른 판단을 내려면 처리 건 화면에서 이 단계를 「다시 수행」하세요")
             return {'id': existing['id'], 'state': existing['state'], 'duplicate': True}
     if origin.get('incident'):
         inc=incidents.get(origin['incident'])
         if not inc or inc.asset!=payload.get('asset') or (origin.get('pattern') is not None and origin['pattern']!=inc.pattern):
-            raise HTTPException(409,'결정의 원천 사건/설비/패턴이 일치하지 않습니다')
+            raise HTTPException(409,'판단의 사건 · 설비 · 경보 종류가 이 처리 건과 다릅니다')
         if inc.state!='AWAITING_APPROVAL' or not inc.supported:
             raise HTTPException(409,f'이 사건은 조치 후보 접수 대상이 아닙니다(지금 사건: {definition.state_label(inc.state)}) — 조치 후보는 승인 대기 중인 '
                                     '사건에만 냅니다')
@@ -1223,11 +1229,10 @@ manual_api.register(app,
     archive_factory=lambda: ManualSources(Path(os.getenv("PROCESS_STATE_PATH", "/data/process.sqlite3")).with_name("manuals.sqlite3")),
     driver_factory=_kg, tenant=os.getenv("TENANT_ID", "hyd"), audit=_audit,
     runtime_factory=instance_mode.current, approved_cache=ApprovedExtractions())
-# A9 옛 DB 뜻 복원: AI candidates (agent task) → a person's review → only approved meanings reach the DDL plan
-from . import legacy_meaning, legacy_meaning_api
+# 업무 DB 표 정의: 올리기 · 적재 · 되돌리기(ddl_api) + 옛 DB 뜻 복원(A9 — AI 후보 → 사람 검토 → 승인한 뜻만 계획에)
+from . import legacy_meaning_api
 from .legacy_meaning_store import LegacyMeaningStore
 _legacy_store = lambda: LegacyMeaningStore(Path(os.getenv("PROCESS_STATE_PATH", "/data/process.sqlite3")).with_name("legacy_meanings.sqlite3"))
-_legacy = legacy_meaning_api.Bridge(_legacy_store, os.getenv("TENANT_ID", "hyd"))
 legacy_meaning_api.register(app, driver_factory=_kg, tenant=os.getenv("TENANT_ID", "hyd"), audit=_audit,
     runtime_factory=instance_mode.current, store_factory=_legacy_store, worker_probe=lambda: instance_mode.worker_status())
 
@@ -1283,14 +1288,14 @@ async def _admit_alert(alert: dict) -> dict:
     (Kafka 는 차례가 섞여 해제가 먼저 올 수 있어 기다리지만, HTTP 는 보낸 쪽이 차례를 안다)."""
     rt = _runtime_or_503()
     if source_delivery is None or source_inbox is None:
-        raise TimeoutError('원천 접수가 아직 준비되지 않았습니다 — 잠시 뒤 다시 시도하세요')
+        raise TimeoutError('경보 접수가 아직 준비되지 않았습니다 — 잠시 뒤 다시 하세요')
     record = source_record(topics.K_ALERTS, None, None, alert, source='http')
     if record['kind'] not in ('RAISE', 'CLEAR'):
-        raise ValueError(record.get('error') or '경보는 asset · alertId · state(RAISE 발생 · CLEAR 해제)를 가진 원천 형식이어야 합니다')
+        raise ValueError(record.get('error') or '경보에는 설비(asset) · 경보 번호(alertId) · 상태(state — 발생 RAISE 또는 해제 CLEAR)가 있어야 합니다')
     policy = None
     if record['kind'] == 'CLEAR':
         aid = record['payload']['alertId']
-        if not any(i.alert_id == aid for i in list(incidents.values())):
+        if _incident_of_alert(record['payload']) is None:
             raise LookupError(f"경보 {aid}의 발생(RAISE)을 받은 적이 없어 해제를 붙일 사건이 없습니다 — 해제는 같은 alertId의 발생을 보낸 뒤에 보냅니다")
     else:
         policy = await asyncio.to_thread(rt.alert_policy, record['payload'].get('pattern'))
@@ -1391,7 +1396,7 @@ async def scenario_start(key: str, body: dict | None = None):
     rt = _scenario_rt()
     key = key.upper()
     if key not in scenario_buttons.SCENARIOS:
-        raise HTTPException(404, f"모르는 시나리오 {key}")
+        raise HTTPException(404, f"없는 시나리오입니다: {key}")
     person = scenario_buttons.who(body)
     button = scenario_buttons.SCENARIOS[key]["button"]
     spec = scenario_buttons.SCENARIOS[key]
@@ -1419,8 +1424,8 @@ async def scenario_start(key: str, body: dict | None = None):
             raise HTTPException(409, f"경보를 접수하지 못했습니다: {e}") from e
         except TimeoutError as e:
             _press_audit(alert["asset"], person, button, key, alert["evidence"]["requested_at"], instance=None, alertId=alert["alertId"],
-                         error=f"경보 접수 확인 시간이 지났습니다: {e}")
-            raise HTTPException(503, f"경보 접수 확인 시간이 지났습니다: {e}") from e
+                         error=str(e))
+            raise HTTPException(503, str(e)) from e
         try:
             out = await asyncio.to_thread(scenario_buttons.started, rt, key, alert, _scenario_route(alert["pattern"]), person)
         except scenario_buttons.NotStarted as e:       # 접수와 확인 사이에 배포가 바뀐 상태 충돌 — 서버 고장(500)이 아니다
@@ -1439,7 +1444,7 @@ async def scenario_reset(key: str, body: dict | None = None):
     rt = _scenario_rt()
     key = key.upper()
     if key not in scenario_buttons.SCENARIOS:
-        raise HTTPException(404, f"모르는 시나리오 {key}")
+        raise HTTPException(404, f"없는 시나리오입니다: {key}")
     spec = scenario_buttons.SCENARIOS[key]
     person = scenario_buttons.who(body)
     async with _scenario_lock(key):          # [정기 정비 시작] · [예비품 구매 시작]의 검사~접수 도중에 업무 값을 바꾸지 않게
@@ -1449,7 +1454,8 @@ async def scenario_reset(key: str, body: dict | None = None):
             _press_audit(spec["asset"], person, scenario_buttons.RESET_BUTTON, key, datetime.now(timezone.utc).isoformat(timespec="seconds"),
                          instance=None, error=str(e), refused=True, reanchored=False)
             return _scenario_refused(e)
-        await asyncio.to_thread(_entsim_post, *spec["reset"])
+        path, target = spec["reset"]
+        await asyncio.to_thread(_entsim_post, path, dict(target, by=person["by"]))
         reanchor = await _reanchor_if_idle(rt, scenario_buttons.RESET_BUTTON)
         at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         last = await asyncio.to_thread(scenario_buttons.last_instance, rt, key)
@@ -1545,7 +1551,7 @@ def _record_plant_reset(person: dict, button: str, at: str) -> list[str]:
 @app.post("/api/scenario/{key}/delay")
 async def scenario_delay(key: str, body: dict | None = None):
     """[공급사 납기 지연](C): 바깥 사건 — 진행 중인 예비품 구매 처리 건이 낸 열린 발주의 납기를 공급사가 늦춘다(업무 거래 skill:delay-delivery).
-    입고 단계가 입고 예정 때 그 통보를 읽어 더 기다리고, 그 사이 흐름의 납기 초과 타이머가 울리면 「지연」 결과 보고로 끝난다.
+    입고 단계가 그 통보를 바로 읽어 입고 예정을 뒤로 미루고, 그 사이 흐름의 납기 초과 타이머가 울리면 「지연」 결과 보고로 끝난다.
     열린 발주가 없으면(처리 건 없음 · 발주 전 · 이미 입고 · 이미 지연 통보) 409 와 까닭. 누름은 감사 기록과 그 처리 건 기록에 남는다."""
     rt = _scenario_rt()
     key = key.upper()
@@ -1566,6 +1572,7 @@ async def scenario_delay(key: str, body: dict | None = None):
         await asyncio.to_thread(rt.repo.record_events, [scenario_buttons.press_event(
             target["instance"], event["button"], spec["asset"], person, at,
             {"purchase_order": target["ref"], "days": event["days"], "effect": tx.get("detail")})])
+        await asyncio.to_thread(rt.supplier_notice, target["instance"])      # 처리 건의 입고 예정을 바로 고친다(실패는 그 단계의 기록에 남고 다시 한다)
     _press_audit(spec["asset"], person, event["button"], key, at, instance=target["instance"], purchase_order=target["ref"], days=event["days"])
     return {"ok": True, "scenario": key, "button": event["button"], "instance": target["instance"], "purchase_order": target["ref"],
             "days": event["days"], "detail": tx.get("detail"), "at": at}
@@ -1608,88 +1615,7 @@ human_alert.register(app, runtime_factory=instance_mode.current, admit=_admit_al
                                           if i.state not in definition.TERMINAL])
 
 
-# ---------------------------------------------------------------- 인제스천 (회의 2번 · 6번): 회사 DB 의 DDL → System · InputData, 되돌리기, 규칙 → SQL
-from hydcommon.fabric import DDL_SOURCES as _fabric_ddl_sources, SOURCES as _fabric_sources
-
-
-def _ddl_preview(body: dict) -> dict:
-    """미리보기 한 번(쓰지 않음): CREATE TABLE 해석 → 출처 시스템 · 입력 데이터 계획 + 옛 DB 뜻 요약 + 지금 그래프의 시스템 목록.
-    해석은 큰 DDL 에서 몇 초가 걸리므로 이벤트 루프가 아니라 이 함수(작업 스레드)에서 돈다(P5-03)."""
-    name = str(body.get("filename") or "schema.sql")
-    text = body.get("text")
-    if not isinstance(text, str) or not text.strip():
-        raise HTTPException(400, "DDL 파일 내용이 비어 있습니다 — CREATE TABLE 문이 든 .sql 파일을 다시 고르세요")
-    try:
-        course_policy.within_text_max(text, 'DDL 파일')
-    except course_policy.AccessDenied as e:
-        raise HTTPException(400, f"{e} 가져올 표의 CREATE TABLE 문만 남긴 .sql 파일로 다시 고르세요") from None
-    try:
-        from . import ddl_sync
-        from .procdb import SUPABASE_DSN
-        tables, datasource, where = ddl_sync.place(text, body.get("datasource"),
-                                                   lambda: pg_connect(SUPABASE_DSN))
-        legacy = legacy_meaning.summary(tables, text)          # A9: columns without a meaning and the dump's sample rows
-        review = _legacy.review_for(body.get("meaning_review"), text)
-        refl = legacy_meaning.apply_comments(tables, review["review"]) if review else None
-        plan = ingest.plan(tables, filename=name, batch=ingest.new_batch_id("ddl"),
-                           selection=body.get("selection"), systems=body.get("systems"),
-                           datasource=datasource, catalog=body.get("catalog", "postgres"))
-        plan["legacy"] = legacy
-        plan["sourceNotes"] = where
-        plan["sourceOptions"] = [{"id": d, "label": _fabric_sources[d]["label"], "schema": _fabric_sources[d]["schema"]}
-                                 for d in _fabric_ddl_sources]
-        if review:
-            plan["meaningReview"] = _legacy.applied(plan, review, refl)
-    except (ValueError, TypeError) as e:
-        raise HTTPException(400, str(e)) from None
-    if not tables:
-        raise HTTPException(400, "CREATE TABLE 문을 찾지 못했습니다 — 표 정의(CREATE TABLE)가 든 .sql 파일인지 확인하세요")
-    plan["existingSystems"] = _q("MATCH (s:System) RETURN s.id AS id, s.name AS name, s.zone AS zone ORDER BY s.id")
-    plan["chars"] = len(text)
-    return plan
-
-
-@app.post("/api/kg/ddl/preview")
-async def kg_ddl_preview(body: dict):
-    """body = {filename, text}. Parses CREATE TABLE statements and proposes the ontology plan
-    (System per source system, InputData per selected column with provenance). Nothing is written.
-    포털은 파일 내용을 글(text)로 읽어 보낸다 — 예전 base64(data) 갈래는 읽는 함수가 없어 부르면 내부 오류가 났다(지움)."""
-    return await asyncio.get_running_loop().run_in_executor(None, _ddl_preview, body)
-
-
-@app.post("/api/kg/ddl/commit")
-async def kg_ddl_commit(body: dict):
-    """body = the preview plan (possibly edited: selection/systems) + {by}. Applies the ownership journal and nodes in one transaction."""
-    if not body.get("inputs") and not body.get("systems"):
-        raise HTTPException(400, "적재할 시스템 · 입력 데이터가 없습니다 — 미리보기에서 표 · 열을 하나 이상 고르세요")
-    by = actor_or_400(body.get("by"))
-    plan = {"batch": body.get("batch") or ingest.new_batch_id("ddl"), "filename": body.get("filename", "schema.sql"),
-            "systems": body.get("systems") or [], "inputs": body.get("inputs") or []}
-
-    try:
-        ingest.validate_plan(plan)
-        _legacy.check_commit(plan)             # A9: no meaning/REPRESENTS a person did not approve
-    except (ValueError, KeyError, TypeError) as e:
-        raise HTTPException(400, str(e))
-
-    def run():
-        with _shared_graph().session() as session:
-            return graph_ingest.commit(session, plan)
-    try:
-        out = await asyncio.get_running_loop().run_in_executor(None, run)
-    except graph_ingest.Conflict as e:
-        raise HTTPException(409, str(e))
-    except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, f"온톨로지 적재 실패: {str(e)[:200]}")
-    out.update(by=by, t=now_iso(), kind="ddl")
-    try:   # A087: a re-ingested binding reports its live state at once, not after the next poll
-        out["sourceSync"] = await asyncio.get_running_loop().run_in_executor(None, _ddl_sync_once)
-    except Exception as e:  # noqa: BLE001
-        out["sourceSync"] = {"error": str(e)[:200]}
-    # Ingestion history is the durable graph journal read by /api/kg/ingests.
-    # The old manual-upload list no longer exists; do not fail after commit.
-    _audit("-", by, "DDL_INGESTED", {k: out[k] for k in ("batch", "filename", "systems", "inputs")})
-    return out
+# ---------------------------------------------------------------- 공급사 · 견적을 지식 그래프로 (표 정의의 올리기 · 적재 · 되돌리기는 ddl_api.py)
 
 
 @app.post("/api/kg/scm-sync")
@@ -1704,26 +1630,3 @@ async def scm_sync_now():
         raise HTTPException(503, f"공급사 · 견적을 그래프로 옮기지 못했습니다({type(e).__name__}): {str(e)[:300]}") from None
 
 
-@app.get("/api/kg/ingests")
-async def kg_ingests():
-    """Active batch claims by label; shared nodes may be retained or restored on clear."""
-    return await asyncio.get_running_loop().run_in_executor(None, lambda: _q(graph_ingest.BATCHES_Q))
-
-
-@app.delete("/api/kg/ingests/{batch}")
-async def kg_ingest_clear(batch: str, by: str = ""):
-    """Release one batch's claims and restore the latest remaining revision atomically."""
-    by = actor_or_400(by)
-    def run():
-        with _shared_graph().session() as session:
-            return graph_ingest.clear(session, batch)
-    try:
-        out = await asyncio.get_running_loop().run_in_executor(None, run)
-    except graph_ingest.Conflict as e:
-        raise HTTPException(409, str(e))
-    except KeyError:
-        raise HTTPException(404, "배치를 찾을 수 없습니다")
-    except Exception as e:
-        raise HTTPException(502, f"되돌리기 실패: {str(e)[:200]}")
-    _audit("-", by, "INGEST_CLEARED", out)
-    return out

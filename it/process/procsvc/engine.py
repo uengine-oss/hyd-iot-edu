@@ -130,7 +130,7 @@ def plant_only_refusal(tool: str | None, inst: dict) -> str | None:
     asset = variables(inst).get("asset")
     where = (f"이 처리 건의 설비 {asset}{particle(str(asset), '은')} 가상 설비가 아닙니다" if asset not in (None, "")
              else "이 처리 건에는 설비 값(asset)이 없습니다")
-    return f"{plant_only_words(tool)} — {where}"
+    return f"{plant_only_words(tool)}. {where}"
 
 
 def timer_scale(activity: dict | None, time_scale: float, *, plant: bool) -> float:
@@ -195,7 +195,7 @@ class Definition:
             # A143 (remaining-sweep 17, R13 C03): subProcess/callActivity 등 실행 갈래가 없는 종류는 파일을 바로 읽을 때(Definition.load)도
             # 등록 경로와 같이 거절한다.
             if a.get("type") not in USER_TYPES | SERVICE_TYPES:
-                raise ValueError(f"단계 {a['id']}의 종류 {a.get('type')!r}{particle(a.get('type'), '은')} 실행하지 않습니다 — 사람 · 에이전트 단계는 userTask "
+                raise ValueError(f"단계 {a['id']}의 종류 {a.get('type')!r}{particle(a.get('type'), '은')} 실행하지 않습니다. 사람 · 에이전트 단계는 userTask "
                                  "(에이전트는 agentMode DRAFT/COMPLETE), 시스템 단계는 serviceTask로 쓰세요")
             for ev_id in a.get("attachedEvents") or []:
                 if ev_id not in self.events:
@@ -271,7 +271,7 @@ def compile_condition(expr: str) -> ast.Expression:
     try:
         tree = ast.parse(expr, mode="eval")
     except SyntaxError as e:
-        raise ValueError(f"분기 조건 {expr!r}{particle(expr, '을')} 읽을 수 없습니다({e.msg}, {e.offset}번째 글자) — 「값 비교 연산 값」 꼴로 쓰세요") from e
+        raise ValueError(f"분기 조건 {expr!r}{particle(expr, '을')} 읽을 수 없습니다({e.msg}, {e.offset}번째 글자). 「값 비교 연산 값」 꼴로 쓰세요") from e
     for node in ast.walk(tree):
         if not isinstance(node, _ALLOWED):
             raise ValueError(f"분기 조건 {expr!r}에는 값 · 비교(== != < <= > >= in) · and · or · not만 쓸 수 있습니다 "
@@ -340,7 +340,7 @@ _ISO_DURATION = re.compile(r"^P(?:(?P<d>\d+)D)?(?:T(?:(?P<h>\d+)H)?(?:(?P<m>\d+)
 def iso_duration_seconds(text: str) -> float:
     m = _ISO_DURATION.match(text or "")
     if not m:
-        raise ValueError(f"시간 길이 {text!r}{particle(text, '을')} 읽을 수 없습니다 — ISO-8601 꼴(예: PT10M = 10분, P1DT2H = 1일 2시간)로 쓰세요")
+        raise ValueError(f"시간 길이 {text!r}{particle(text, '을')} 읽을 수 없습니다. ISO-8601 꼴(예: PT10M = 10분, P1DT2H = 1일 2시간)로 쓰세요")
     g = {k: int(v or 0) for k, v in m.groupdict().items()}
     return g["d"] * 86400 + g["h"] * 3600 + g["m"] * 60 + g["s"]
 
@@ -379,6 +379,15 @@ def set_variables(defn: Definition, inst: dict, values: dict, *, source: dict | 
                 break
         else:
             rows.append({"key": key, "name": name, "value": value})
+
+
+def clear_variables(inst: dict, keys) -> None:
+    """처리 건 값을 지운다 — 반려했거나 흐름이 다시 판단으로 돌아가 앞 승인 · 앞 결과가 지금 사실이 아닐 때. 빈 값으로 덮지 않는다: 빈 값은 「누가 비웠는지
+    모르는 값」으로 남아 그 처리 건의 다시 수행을 막았다."""
+    gone = set(keys)
+    inst['variables_data'] = [v for v in inst.get('variables_data') or [] if v.get('key') not in gone]
+    for key in gone:
+        (inst.get('variable_sources') or {}).pop(key, None)
 
 
 # ---------------------------------------------------------------- instances and work items
@@ -602,18 +611,18 @@ def submit(defn: Definition, inst: dict, workitem: dict, output: dict | None, no
     Only the activity's declared outputData keys are accepted — the engine refuses outputs the definition did not name."""
     name = workitem.get("activity_name") or workitem["activity_id"]
     if workitem["status"] in TERMINAL_STATUSES:
-        raise ValueError(f"'{name}' 단계는 이미 {STATUS_WORDS[workitem['status']]} — 다시 제출하지 않습니다. 화면을 새로 고쳐 지금 단계를 보세요")
+        raise ValueError(f"「{name}」{particle(name, '은')} 이미 {STATUS_WORDS[workitem['status']]}. 화면을 새로 고쳐 지금 단계를 보세요")
     if workitem['status'] == 'TODO':
-        raise ValueError(f"'{name}' 단계는 아직 흐름이 닿지 않았습니다 — 앞 단계가 끝난 뒤 제출하세요")
+        raise ValueError(f"「{name}」{particle(name, '은')} 아직 차례가 아닙니다. 앞 단계가 끝난 뒤 제출하세요")
     if workitem["proc_inst_id"] != inst["proc_inst_id"]:
-        raise ValueError(f"'{name}' 단계는 이 처리 건의 단계가 아닙니다")
+        raise ValueError(f"「{name}」{particle(name, '은')} 이 처리 건의 단계가 아닙니다")
     activity = defn.activities.get(workitem["activity_id"])
     output = dict(output or {})
     if activity is not None:
         declared = set(activity.get("outputData") or [])
         unknown = set(output) - declared
         if unknown and declared:
-            raise ValueError(f"'{name}' 단계가 낼 수 있는 값은 {', '.join(sorted(declared))} 뿐입니다 — 정의에 없는 값: {', '.join(sorted(unknown))}")
+            raise ValueError(f"「{name}」 단계가 낼 수 있는 값은 {', '.join(sorted(declared))}뿐입니다(흐름에 없는 값: {', '.join(sorted(unknown))})")
     workitem.update(status="SUBMITTED", output=output, consumer=None)
     return workitem
 
@@ -625,7 +634,7 @@ def process_submitted(defn: Definition, inst: dict, workitem: dict, workitems: l
     if workitem["status"] != "SUBMITTED":
         raise ValueError(f"'{workitem.get('activity_name') or workitem['activity_id']}' 단계는 제출된 상태가 아니라 처리하지 않습니다(지금 {workitem['status']})")
     if workitem["proc_inst_id"] != inst["proc_inst_id"]:
-        raise ValueError(f"'{workitem.get('activity_name') or workitem['activity_id']}' 단계는 이 처리 건의 단계가 아닙니다")
+        raise ValueError(f"「{workitem.get('activity_name') or workitem['activity_id']}」 단계는 이 처리 건의 단계가 아닙니다")
     adv = Advance()
     node_id = workitem["activity_id"]
     activity = defn.activities.get(node_id)
@@ -637,7 +646,7 @@ def process_submitted(defn: Definition, inst: dict, workitem: dict, workitems: l
     from . import dependency_schedule
     missing=dependency_schedule.completion_missing(defn,inst,workitem,workitems)
     if missing:
-        decisions, ok, reasons = {}, False, [f"분기를 판정할 새 값({', '.join(missing)})이 아직 없습니다"]
+        decisions, ok, reasons = {}, False, [f"갈림에 쓰는 새 값({_value_names(missing)})이 아직 없습니다. 그 값을 내는 앞 단계가 끝나야 합니다"]
     else:
         decisions, ok, reasons = _judge(defn, node_id, variables(inst), workitems)
     if decisions:
@@ -910,7 +919,7 @@ def _state(seq: dict, values: dict) -> bool | None:
     try:
         return eval_condition(cond, values)
     except ConditionTypeError as e:
-        raise ConditionTypeError(f"흐름 선 {seq.get('id') or '(id 없음)'}: {e} — 앞 단계가 낸 값의 자료형을 분기 조건에 맞추세요") from None
+        raise ConditionTypeError(f"흐름 선 {seq.get('id') or '(id 없음)'}: {e}. 앞 단계가 낸 값의 자료형을 분기 조건에 맞추세요") from None
 
 
 def condition_names(expr: str) -> list[str]:
@@ -918,10 +927,17 @@ def condition_names(expr: str) -> list[str]:
     return list(dict.fromkeys(n.id for n in ast.walk(compile_condition(expr)) if isinstance(n, ast.Name)))
 
 
-def reachable_activities(defn: Definition, from_node: str, known: dict) -> list[str]:
+def _value_names(names) -> str:
+    """값 이름들 → 사람이 읽는 이름(흐름 화면이 갈림의 칸에 쓰는 이름과 같다 — flow_words). 학생이 지은 이름은 그대로."""
+    from .flow_words import value_label
+    return ", ".join(dict.fromkeys(value_label(n) for n in names))
+
+
+def reachable_activities(defn: Definition, from_node: str, known: dict, stop: set[str] | frozenset = frozenset()) -> list[str]:
     """from_node 가 끝난 뒤 처리 건이 닿을 수 있는 단계(차례대로). 분기 조건이 읽는 값을 known 이 모두 가지면 엔진과 같은 판정(_allowed_targets 의
     규칙: 배타 분기는 참인 선, 없으면 기본 선)으로 길을 고르고, 하나라도 모르면(효과 확인의 회복처럼 아직 나오지 않은 값) 그 선도 갈 수 있는 길로
-    본다. 지나는 단계에 붙은 경계 타이머 뒤의 길도 닿을 수 있는 길이다 — from_node 자신의 타이머는 그 단계가 끝나면 취소되므로 빼다."""
+    본다. 지나는 단계에 붙은 경계 타이머 뒤의 길도 닿을 수 있는 길이다 — from_node 자신의 타이머는 그 단계가 끝나면 취소되므로 뺀다.
+    stop 에 든 단계는 목록에 넣되 그 뒤로는 가지 않는다(「다음 승인까지」 · 「첫 실행 단계까지」)."""
     def state(seq):
         cond = seq.get("condition")
         if not cond:
@@ -944,6 +960,8 @@ def reachable_activities(defn: Definition, from_node: str, known: dict) -> list[
             nxt = [s for s in outs if state(s) is not False]
         if n in defn.activities:
             out.append(n)
+            if n in stop:
+                continue
             queue += [e["id"] for e in defn.attached_events(n)]
         if n in defn.events and defn.events[n].get("type") == "endEvent":
             continue
@@ -996,11 +1014,11 @@ def _judge(defn: Definition, node_id: str, values: dict, workitems: list[dict] |
         return ", ".join((defn.gateways.get(n) or {}).get("name") or n for n in nodes)
     if absent:
         missing = list(dict.fromkeys(n for ns in absent.values() for n in ns))
-        return decisions, False, [f"분기({names(absent)})를 판정할 값이 처리 건에 없어 판정하지 않았습니다(없는 값: {', '.join(missing)}) — 그 값을 내는 "
-                                  "앞 단계가 값을 냈는지 확인하고(선택 칸을 비웠으면 채우도록 지시를 고친 뒤) 그 단계를 다시 수행하세요"]
+        return decisions, False, [f"갈림 「{names(absent)}」에 쓰는 값({_value_names(missing)})을 앞 단계가 내지 않아 어느 길로 갈지 정하지 못했습니다. 그 값을 내는 앞 단계부터 "
+                                  "다시 수행하세요"]
     if stuck or not leaves:
-        return decisions, False, [f"나가는 흐름의 조건이 모두 맞지 않아 다음 단계로 가지 못했습니다(분기: {names(stuck or list(decisions) or [node_id])}) — "
-                                  "흐름에 「그 밖의 경우」 선을 두거나 앞 단계 값을 고친 뒤 다시 수행하세요"]
+        return decisions, False, [f"갈림 「{names(stuck or list(decisions) or [node_id])}」에서 나가는 선의 조건이 하나도 맞지 않아 다음으로 가지 못했습니다. 흐름에 "
+                                  "「그 밖의 경우」 선이 있어야 합니다"]
     return decisions, True, []
 
 

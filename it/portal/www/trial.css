@@ -7,6 +7,7 @@
 .trial .io-out .panel > .panel-sec:last-child { padding-bottom: 0; }
 .trial .io-out .panel > .turn-facts > div { padding-inline: 16px; }
 .trial .io-out .panel > .turn-facts > div:first-child { padding-left: 0; }
+@container pane (max-width: 620px) { .trial .io-out .panel > .turn-facts > div:nth-child(odd) { padding-left: 0; } }      /* 두 칸으로 접히면 줄마다 첫 칸이 왼쪽 선에 선다 */
 .trial .io-out .panel > .panel-sec > .muted + .muted { margin-top: 4px; }
 /* 결과 맨 아래의 한 줄(평가 범위 · 채점 때 지식): 구역 선 없이 옅은 글 */
 .trial .io-out .trial-foot { padding-top: var(--gap-block); border-top: 1px solid var(--border); font-size: var(--fs-sm); color: var(--muted-foreground); }
@@ -16,3 +17,80 @@
 .trial .io-past .rows > .row > .num { font-size: var(--fs-sm); color: var(--muted-foreground); }
 /* 조치 후보 하나의 근거에 붙는 손익 표의 머리(whatif.js moneyHtml) */
 .opt-money { display: flex; align-items: baseline; gap: 8px; margin: 16px 0 8px; font-size: var(--fs-body); font-weight: 600; }
+/* 결과의 표: 값이 여러 줄인 칸이 있어 본문은 위에 맞추되(portal-kit.css), 한 줄뿐인 머리 글은 머리 줄의 가운데에 둔다 */
+.trial .io-out .table th { vertical-align: middle; }
+.trial .io-out .table td > p.muted { font-size: var(--fs-xs); }
+.trial .io-out .fold + .fold { margin-top: 4px; }
+/* 값을 바꾸고 계산하지 않았을 때의 알림(whatif.js pendingText): 결과 맨 위의 제 줄. 글은 왼쪽, 계산 단추는 오른쪽 */
+[data-wi-pending][hidden] { display: none; }
+[data-wi-pending] { position: sticky; top: 68px; z-index: 3; grid-template-columns: 16px minmax(0, 1fr) auto; box-shadow: 0 4px 16px rgb(0 0 0 / .06); }      /* 왼쪽의 긴 칸을 내려가며 적는 동안에도 보이게 위에 붙어 따라온다 */
+[data-wi-pending] > footer { grid-column: 3; grid-row: 1 / span 2; align-self: center; margin: 0; }
+.trial .io-out > [data-wi-pending]:not([hidden]) ~ .panel:not([hidden]):not(:empty) { margin-top: var(--gap-block); padding-top: 0; border-top: 0; }
+/* 원인 하나와 그 증거 표(enterprise.js decCause) — 판단 근거와 판단 보류 판이 함께 쓴다 */
+.dec-cause + .dec-cause, .dec-cause + .fold { margin-top: var(--gap-block); }
+.dec-cause > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.dec-cause > p > .muted { font-size: var(--fs-sm); }
+.dec-cause > .table-container { margin-top: 6px; }
+.dec-ok { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dec-ok .ic { width: 14px; height: 14px; color: var(--muted-foreground); }
+.dec-ok[data-ok="true"] .ic { color: var(--st-ok); }      /* 맞지 않은 증거는 실패가 아니라서 빨강을 쓰지 않는다 */
+.dec-cause .table th:last-child, .dec-cause .table td:last-child { width: 128px; }
+.dec-go { margin-top: 8px; }
+.trial .io-in .form-foot + .fieldset { margin-top: var(--gap-sec); }
+/* 후보 비교 표: 이름이 길면 막대가 먼저 자리를 내준다(「팬 최대 운전과 부하 / 80 %」로 꺾이던 것) */
+.trial .opts .opts-bar { width: 72px; }
+.trial .opts :is(th, td) { padding-inline: 10px; }
+.trial .opts .opts-name { min-width: 200px; }
+.trial .io-out .table.io-even th + th { padding-left: 16px; }
+/* 1순위가 바뀌는 값: 순위의 종류와 숫자는 줄을 바꾸지 않는다 */
+.wi-bounds td:first-child, .wi-bounds td.num { white-space: nowrap; }
+/* 조건별 손익의 후보 표: 기준 값 아래에 시험값. 금액은 원 단위까지 온전히 보여야 하므로 한 줄에 두 금액을 늘어놓지 않는다 */
+.wi-cards td.num > .muted, .wi-cards td.num > b { display: block; }
+/* 결과 칸이 좁을 때(창 1024 안팎): 표가 옆으로 밀려 점수나 마지막 칸이 가려지지 않게 여백과 글을 줄이고, 나란한 두 카드는 위아래로 쌓는다 */
+@container pane (max-width: 620px) {
+  .trial .io-out .table-container > :is(.opts, .wi-weeks) { min-width: 0; }
+  .trial .opts :is(th, td) { padding-inline: 6px; }
+  .trial .opts .opts-rank { width: 34px; }
+  .trial .opts .opts-name { min-width: 0; }
+  .trial .opts .badge { height: auto; white-space: normal; }
+  .trial .io-out .wi-weeks { font-size: var(--fs-sm); }
+  .trial .io-out .wi-weeks :is(th, td) { padding-inline: 4px; }
+  .trial .io-out .io-two { grid-template-columns: minmax(0, 1fr); }
+  /* 증거 표(증거 · 잰 값 · 기준 · 판정): 판정 칸의 넓은 폭이 증거 이름을 두 글자씩 꺾었다 */
+  .trial .dec-cause .table { font-size: var(--fs-sm); }
+  .trial .dec-cause .table :is(th, td) + :is(th, td) { padding-left: 6px; padding-right: 6px; }
+  .trial .dec-cause .table :is(th, td):last-child { width: 84px; padding-right: 0; }
+  .trial .dec-cause .table td:nth-child(3) { white-space: normal; }
+  /* 여섯 칸이 들어가지 않는 폭: 한 줄을 「바꾸는 값 · 지금 · 바뀌는 값 · 바뀐 1순위」로 쌓고 [이 값으로 계산]은 오른쪽 끝에 둔다 — 표가 옆으로 밀려 단추가 판 밖에 숨었다 */
+  .trial .io-out .table-container > .table.wi-bounds { min-width: 0; }
+  .wi-bounds, .wi-bounds tbody { display: block; }
+  .wi-bounds thead { display: none; }
+  .wi-bounds tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 0; }
+  .trial .io-out .wi-bounds td { display: block; height: auto; padding: 0; border: 0; text-align: left; line-height: 24px; grid-column: 1; }
+  .wi-bounds td:first-child { font-size: var(--fs-sm); color: var(--muted-foreground); }
+  .wi-bounds td[data-l]::before { content: attr(data-l) ' '; font-size: var(--fs-sm); font-weight: 400; color: var(--muted-foreground); }
+  .trial .io-out .wi-bounds td:last-child { grid-column: 2; grid-row: 1 / span 5; align-self: center; }
+}
+/* 주별 표: 기준 값 아래에 바꾼 값. 줄마다 두 값이 같은 오른쪽 선에 선다 */
+.wi-weeks td > .muted, .wi-weeks td > b { display: block; }
+/* 채점: 검사 네 가지 표 · 처리 건 고르기 표의 칸 폭 */
+.ev-checks { margin-top: 12px; }
+.ev-checks .table { table-layout: fixed; }
+.ev-checks .table th:first-child { width: 18%; } .ev-checks .table th:nth-child(2) { width: 72px; }
+.ev-checks .table th.num { width: 96px; }
+.ev-checks td > .badge + div { margin-top: 4px; }
+.ev-checks .table td { white-space: normal; overflow-wrap: anywhere; }
+.ev-cands .table td { white-space: normal; }
+.ev-cands .table { table-layout: fixed; }
+.ev-cands .table th:first-child { width: 48px; } .ev-cands .table th:nth-child(2) { width: 26%; } .ev-cands .table th:nth-child(3) { width: 38%; }
+/* 제목이 단추인 칸: 단추의 안 여백 때문에 아래 보조 줄보다 들어가 보이지 않게 */
+#evalView .btn[data-variant="link"] { height: auto; min-height: 24px; padding: 0; white-space: normal; text-align: left; }
+#evalView [data-r="golden"] td:first-child .input { margin-top: 3px; }
+.trial .io-out ul.evid { margin: 0; padding: 0; list-style: none; }
+/* 정답표 폼에서 고른 것: 이름 · (기대 · 근거 규칙) · 빼기. 줄마다 칸이 같은 선에 선다 */
+.ev-picks { display: grid; margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.ev-picks > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+.ev-picks[data-wide] > li { grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr) auto; }
+.ev-picks b { font-weight: 500; }
+.ev-picks :is(.select, .input) { width: 100%; min-width: 0; margin: 0; }
+@container pane (max-width: 620px) { .ev-picks[data-wide] > li { grid-template-columns: minmax(0, 1fr) auto; } .ev-picks[data-wide] > li > :is(.select, .input) { grid-column: 1 / -1; } .ev-picks[data-wide] > li > .btn { grid-row: 1; grid-column: 2; } }

@@ -11,7 +11,7 @@
     ['asset', 'HYD-01', 'asset', 700, 318], ['ts1', '센서 TS1', 'asset', 690, 226], ['ce', '센서 CE', 'asset', 706, 410],
     ['sym', '증상 · 유온 상승', 'obs', 790, 168], ['fm', '고장 유형 · 냉각 상실', 'failure', 822, 280], ['cause', '원인 · 쿨러 핀 오염', 'failure', 930, 208],
     ['act', '조치 · 팬 속도 상향', 'action', 990, 112], ['sop', '절차 SOP-COOL-11', 'action', 1100, 154],
-    ['agent', '인공지능 에이전트', 'agent', 960, 326], ['scn', '판단 · 납기 vs 보전', 'decision', 1090, 262],
+    ['agent', 'AI 에이전트', 'agent', 960, 326], ['scn', '판단 · 납기와 보전', 'decision', 1090, 262],
     ['kpi1', '성과 지표 · 납기 준수율', 'org', 1092, 356], ['kpi2', '성과 지표 · 부품 단가', 'org', 1012, 428], ['dept', '영업팀 · 구매팀', 'org', 1112, 476],
     ['pol', '규정 · 유온 65 ℃', 'org', 830, 448], ['erp', '구매 · 재고', 'sys', 764, 494], ['mes', '생산 관리', 'sys', 860, 534], ['cmms', '정비 관리', 'sys', 968, 534],
     ['skill', '조치 · 정비 요청', 'sys', 1106, 534],
@@ -74,7 +74,7 @@
   <!-- 유압 파워유닛 -->
   <g class="m-hpu">
     <rect x="70" y="360" width="330" height="140" rx="6" class="m-steel"/>
-    <rect x="72" y="398" width="326" height="100" rx="4" fill="url(#mOil)" id="mOilBody"/>
+    <rect x="72" y="398" width="326" height="100" rx="4" fill="url(#mOil)"/>
     <path class="m-wave" d="M72 398 q20 -6 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0"/>
     <text x="84" y="386" class="m-lbl">오일 탱크</text>
     <rect x="96" y="262" width="118" height="64" rx="8" class="m-steel"/>
@@ -91,7 +91,7 @@
     <path d="M416 194 H452 V132" class="m-pipe m-flow"/>
     <rect x="428" y="72" width="48" height="60" rx="3" class="m-steel"/><rect x="436" y="40" width="8" height="40" fill="#cfd8e3"/>
     <text x="382" y="64" class="m-lbl">실린더</text>
-    <path d="M416 218 H470 V300" class="m-pipe m-flow m-flow-ret"/>
+    <path d="M416 218 H470 V300" class="m-pipe m-flow m-flow-ret" id="mHotPipe"/>
     <rect x="430" y="300" width="80" height="120" rx="4" class="m-steel"/>
     <path d="M440 312v96M452 312v96M464 312v96M476 312v96M488 312v96M500 312v96" class="m-fin"/>
     <g class="m-fan" style="transform-origin:470px 452px"><circle cx="470" cy="452" r="22" class="m-steel"/><path d="M470 452 l0 -18 M470 452 l16 9 M470 452 l-16 9" stroke="#cfd8e3" stroke-width="3" stroke-linecap="round"/></g>
@@ -101,20 +101,20 @@
     <path d="M230 128 H404 V180" class="hm-ctl"/>
     <rect x="116" y="104" width="114" height="48" rx="8" class="hm-plc"/>
     <text x="173" y="124" text-anchor="middle" class="m-bus-t">PLC</text><text x="173" y="142" text-anchor="middle" class="m-bus-s">제어 · 보호 정지</text>
-    <!-- 센서 -->
-    <g class="m-sensor"><circle cx="118" cy="430" r="17"/><text x="118" y="430" text-anchor="middle" dominant-baseline="central">TS1</text></g>
+    <!-- 센서. TS1 은 쿨러로 들어가는 작동유의 온도다(ot/plant-sim thermal.py ts1 「cooler inlet」) — 설비 회로 화면(app.js unitSvg)과 같은 자리. 전에는 탱크 안에 그려 두 그림의 유온이 서로 다른 곳의 값으로 보였다 -->
+    <g class="m-sensor" id="mTs1"><circle cx="470" cy="260" r="17"/><text x="470" y="260" text-anchor="middle" dominant-baseline="central">TS1</text></g>
     <g class="m-sensor"><circle cx="300" cy="242" r="17"/><text x="300" y="242" text-anchor="middle" dominant-baseline="central">PS1</text></g>
-    <g class="m-sensor"><circle cx="496" cy="300" r="17"/><text x="496" y="300" text-anchor="middle" dominant-baseline="central">CE</text></g>
+    <g class="m-sensor"><circle cx="496" cy="322" r="17"/><text x="496" y="322" text-anchor="middle" dominant-baseline="central">CE</text></g>
     <g class="m-sensor"><circle cx="306" cy="330" r="17"/><text x="306" y="330" text-anchor="middle" dominant-baseline="central">VS1</text></g>
-    <text x="70" y="532" class="m-cap">유압 파워유닛 HYD-01 · 02 · 03  —  보호 정지 65 ℃</text>
+    <text x="70" y="532" class="m-cap">유압 파워유닛 HYD-01 · 02 · 03 (보호 정지 65 ℃)</text>
     <text x="70" y="552" class="m-live" id="mLive">실시간 값 불러오는 중…</text>
   </g>
 
   <!-- 값이 지나는 길: 센서 → MQTT(관제가 지금 값을 받는다) → DMZ 수집 중계 → Kafka → 탐지 → 경보 -->
-  <path d="M135 430 C 230 506, 500 440, 540 232" class="m-data"/>
+  <path d="M487 256 C 508 250, 524 238, 540 224" class="m-data"/>
   <path d="M317 242 C 380 238, 480 228, 540 220" class="m-data"/>
-  <path d="M513 296 C 524 280, 530 252, 540 226" class="m-data"/>
-  <a class="hm-arch" href="#/home" data-go-tab="home" aria-label="시스템 구성 보기 — 값이 올라오고 승인된 명령이 내려가는 구조"><title>시스템 구성에서 이 구조를 자세히 봅니다</title>
+  <path d="M511 313 C 524 292, 531 256, 540 228" class="m-data"/>
+  <a class="hm-arch" href="#/home" data-go-tab="home" aria-label="시스템 구성 보기. 값이 올라오고 승인된 명령이 내려가는 구조"><title>시스템 구성에서 이 구조를 자세히 봅니다</title>
   <g class="m-bus">
     <rect x="540" y="110" width="80" height="420" rx="10"/>
     <line x1="540" y1="262" x2="620" y2="262" class="m-sep"/><line x1="540" y1="340" x2="620" y2="340" class="m-sep"/>
@@ -148,7 +148,7 @@
   // 사유를 두고 30초 뒤 다시 읽는다(시작 직후 Neo4j 가 늦게 떠도 새로 고침 없이 채워진다). 세는 범위는 지식 지도에서 HYD-01 을 고른 것과 같다
   let graphCount = null, graphError = '';
   async function loadCounts() {
-    try { const g = await getJ(API.agent + '/api/ontology/graph?asset=HYD-01'); graphCount = { n: g.nodes.length, e: g.edges.length }; graphError = ''; }
+    try { const g = await getJ(API.agent + '/api/ontology/graph/size?asset=HYD-01'); graphCount = { n: g.nodes, e: g.edges }; graphError = ''; }
     catch (e) { graphCount = null; graphError = e.message; if (!loadCounts.retry) loadCounts.retry = setTimeout(() => { loadCounts.retry = null; loadCounts().then(renderLive); }, 30000); }
   }
 
@@ -156,17 +156,17 @@
      (넘친 채 두면 가운데 줄의 「시스템 구성 →」 위에 겹친다). 가려진 동안에는 글 폭을 잴 수 없어(0) 한 줄로 두고, 보이는 동안 1초마다 다시 맞춘다 */
   const LIVE_W = 440;
   function setLive(live, head, parts) {
-    live.textContent = head + parts.join('   ');
+    live.textContent = head + parts.join(' · ');
     if (live.getComputedTextLength() <= LIVE_W) return;
     live.textContent = '';
     const line = dy => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); t.setAttribute('x', live.getAttribute('x')); if (dy) t.setAttribute('dy', dy); live.append(t); return t; };
     const first = line(0); first.textContent = head + parts[0];
     let i = 1;
     for (; i < parts.length; i++) {
-      const before = first.textContent; first.textContent = before + '   ' + parts[i];
+      const before = first.textContent; first.textContent = before + ' · ' + parts[i];
       if (first.getComputedTextLength() > LIVE_W) { first.textContent = before; break; }
     }
-    if (i < parts.length) line(18).textContent = parts.slice(i).join('   ');
+    if (i < parts.length) line(18).textContent = parts.slice(i).join(' · ');
   }
 
   function renderLive() {
@@ -175,27 +175,32 @@
     const u = state.plant && state.plant.units;
     const n = v => Number(v).toLocaleString('ko-KR');
     let alarms = null;
-    if (!u) live.textContent = UI.t('main.noConn');
+    // 아직 한 번도 읽지 못한 것(읽는 중)과 읽기 실패를 가른다 — 처음 여는 순간을 「연결 끊김」으로 보이지 않는다
+    if (!u) live.textContent = state.plantError ? UI.t('main.noConn') : '실시간 값을 읽는 중';
     else {
       const parts = Object.entries(u).map(([a, x]) => `${a} ${Number(x.tags.TS1).toFixed(1)} ℃ ${x.status.state === 'TRIP' ? UI.status('TRIP') : x.status.mode === 'REMOTE_AUTO' ? '' : '(' + UI.status(x.status.mode) + ')'}`.trim());
-      setLive(live, UI.t('main.liveTs1') + '  ·  ', parts);
-      alarms = Object.values(u).filter(x => x.tags.TS1 >= TS_HOT || x.status.state === 'TRIP').length;      // 기준은 app.js TS_HOT 한 곳
-      document.getElementById('mOilBody')?.classList.toggle('hot', alarms > 0);
+      setLive(live, UI.t('main.liveTs1') + ' ', parts);
+      if (tsHot() != null) alarms = Object.values(u).filter(x => tsColor(x.tags.TS1) || x.status.state === 'TRIP').length;      // 기준은 감지기에서 읽는다(app.js tsHot). 모르면 세지 않는다
+      for (const id of ['mTs1', 'mHotPipe']) document.getElementById(id)?.classList.toggle('hot', alarms > 0);      // 뜨거운 곳은 쿨러로 들어가는 자리다(탱크의 기름은 그보다 식어 있다)
     }
-    const failed = (why, what) => ({ value: '읽기 실패', tone: 'danger', note: what, title: why });
+    const failed = (why, what) => ({ value: '읽기 실패', tone: 'danger', note: what, title: why }), reading = { value: '–', note: UI.t('loading') };
     /* 단계 카드 넷 — 이야기 차례. 카드 하나 = 그 단계의 지금 값 하나 + 그 화면으로 가는 길. 읽지 못한 값은 0 이나 「없음」이 아니라 「읽기 실패」다(까닭은 title).
-       설비 수(늘 3기)는 값이 아니라서 두지 않는다. 내가 할 일이 있으면 「판단과 승인」 카드가 주황 알약을 단다.
-       「진행 중」 · 「처리 완료」 · 「내가 할 일」의 수는 카드를 누르면 가는 처리 건 화면의 그 묶음 수와 같다 — 같은 목록을 같은 함수(ui.js hydCases.groups)로 센다 */
-    const c = state.cases, caseCard = (value, unit, note) => state.caseError ? failed(state.caseError, '처리 건 목록을 읽지 못했습니다.') : { value: c ? value(c) : '–', unit: c ? unit : '', note };
+       설비 수(늘 3기)는 값이 아니라서 두지 않는다. 「판단과 승인」 카드는 내가 할 일이 있으면 그 수를, 없으면 진행 중인 수를 보인다 — 나를 기다리는 건을 「진행 중」에 넣지 않으므로
+       (처리 건 목록의 묶음과 같다) 전에는 「내가 할 일 1」 알약 아래에 큰 글씨로 「0건 진행 중」이 나와 하나도 없는 것으로 읽혔다.
+       「진행 중」 · 「처리 완료」 · 「내가 할 일」의 수는 카드를 누르면 가는 처리 건 화면의 그 묶음 수와 같다 — 서버가 센 수를 같은 함수(ui.js hydCases.tally)로 낸다 */
+    const c = state.cases, caseCard = (value, unit, note) => state.caseError ? failed(state.caseError, '처리 건 목록을 읽지 못했습니다.') : c ? { value: value(c), unit, note } : reading;
     const cards = [
       { label: '1  지식 넣기', tab: 'knowledge', ...(graphCount ? { value: n(graphCount.n), unit: '개 지식 항목', note: `HYD-01의 지식 지도 기준 · 연결 ${n(graphCount.e)}개. 매뉴얼을 올리면 AI가 판단에 쓰는 지식이 늘어납니다.` }
-        : graphError ? failed(graphError, '지식 수를 읽지 못했습니다. 30초 뒤 다시 읽습니다.') : { value: '–', note: UI.t('loading') }) },
-      { label: '2  고장 내기', tab: 'scenario', ...(alarms == null ? failed(state.plantError || '', `${UI.t('main.noConn')} — ${UI.t('plant.noConnSub')}`)
-        : { value: String(alarms), unit: '기 유온 주의', tone: alarms ? 'warn' : '', note: '설비에 결함을 넣으면 경보가 나고 처리 건이 열립니다.' }) },
-      { label: '3  판단과 승인', tab: 'instances', pill: c && !state.caseError && c.mine.length ? UI.chipText(`내가 할 일 ${c.mine.length}`, 'mine') : '',
-        ...caseCard(g => String(g.open.length), '건 진행 중', 'AI 판단을 읽고 승인하거나 반려합니다.') },
+        : graphError ? failed(graphError, '지식 수를 읽지 못했습니다. 30초 뒤 다시 읽습니다.') : reading) },
+      { label: '2  고장 내기', tab: 'scenario', ...(alarms != null ? { value: String(alarms), unit: '기 유온 기준 초과', tone: alarms ? 'warn' : '', note: `유온이 경보 기준 ${tsHotText()}를 넘은 설비 수입니다. 결함을 넣으면 유온이 오르고 경보가 납니다.` }
+        : !u ? (state.plantError ? failed(state.plantError, `${UI.t('main.noConn')}. ${UI.t('plant.noConnSub')}`) : reading)
+        : state.limitsError ? failed(state.limitsError, '감지기의 경보 기준을 읽지 못했습니다. 감지기가 응답하면 저절로 다시 보입니다.')
+        : state.limits ? { value: '–', note: '지금 지식에는 유온을 보는 이상 패턴이 없습니다.' } : reading) },
+      { label: '3  판단과 승인', tab: 'instances', ...(c && !state.caseError && c.mine.length
+        ? { value: n(c.mine.length), unit: '건 내가 할 일', tone: 'warn', note: `AI 판단을 읽고 승인하거나 반려합니다.${c.open ? ` 그 밖에 ${n(c.open)}건이 진행 중입니다.` : ''}` }
+        : caseCard(g => n(g.open), '건 진행 중', 'AI 판단을 읽고 승인하거나 반려합니다.')) },
       { label: '4  결과 보기', tab: 'instances', go: '처리 완료한 건',
-        ...caseCard(g => g.doneText, '건 처리 완료', '실행 결과와 업무 시스템에 남은 기록을 확인합니다.') },
+        ...caseCard(g => n(g.done), '건 처리 완료', '실행 결과와 업무 시스템에 남은 기록을 확인합니다.') },
     ];
     const sig = JSON.stringify(cards);
     if (box.dataset.sig === sig) return;      // 1초마다 불리지만 값이 같으면 다시 그리지 않는다
@@ -215,6 +220,7 @@
       dot.setAttribute('cx', cx - w / 2 + 13); t.setAttribute('x', cx - w / 2 + 24);
     });
     fitNodes(); document.fonts.ready.then(fitNodes);
+    panRow(box, document.getElementById('heroPan'), [['ot', 0, 520], ['it', 640, 560]]);      // 좁은 폭: 그림이 화면보다 넓다는 것과 두 자리로 가는 단추(app.js)
     // 다른 화면 주소로 들어왔으면 홈이 가려진 채라 글자 폭을 잴 수 없다 — 홈이 보일 때 다시 맞춘다
     window.hydTabs.onShow(name => { if (name === 'main') { fitNodes(); refreshSlow(); loadCounts().then(renderLive); } });      // 홈으로 돌아오면 처리 건 수를 곧바로 다시 읽는다(다른 화면에 있는 동안에는 읽지 않는다)
     document.getElementById('brandHome').addEventListener('click', () => { selectTab('main'); $('#content').focus({ preventScroll: true }); });

@@ -23,6 +23,8 @@ from __future__ import annotations
 import re
 from copy import deepcopy
 
+from hydcommon.words import josa, particle
+
 PLACEHOLDER_RE = re.compile(r"\$\{SECRET:([^}]*)\}")
 KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 FIELDS = ("headers",)                            # 자리표시자를 채우는 칸
@@ -73,10 +75,10 @@ def misplaced(entry) -> list[str]:
     if not isinstance(entry, dict):
         return out
     if isinstance(entry.get("url"), str) and "${SECRET:" in entry["url"]:
-        out.append("url: 비밀 자리표시자는 접속 헤더 값에만 쓸 수 있습니다")
+        out.append("${SECRET:이름}은 접속 헤더의 값에만 씁니다. 주소에서는 빼세요")
     for key in references(entry):
         if not valid_key(key):
-            out.append(f"${{SECRET:{key}}}: 비밀 이름은 대문자 · 숫자 · 밑줄(_) 64자 이내, 첫 글자는 대문자여야 합니다 (예: GOOGLE_TOKEN)")
+            out.append(f"비밀 값의 이름 「{key}」{particle(key, '은')} 쓸 수 없습니다. 영문 대문자로 시작해 대문자 · 숫자 · 밑줄(_)로 64자까지 적으세요(예: GOOGLE_TOKEN)")
     return out
 
 
@@ -122,17 +124,16 @@ def resolve(entry: dict, values: dict[str, str] | None) -> tuple[dict, list[str]
 
 
 def missing_reason(name: str | None, missing: list[str]) -> str:
-    from hydcommon.words import josa
     keys = " · ".join(missing)
-    who = f"도구 서버 '{name}'에 필요한" if name else "이 서버에 필요한"
-    return f"{who} 비밀 값 {josa(keys, '이')} 없습니다 — [도구 연결] 화면의 '비밀 값'에 넣은 뒤 다시 하세요"
+    who = f"도구 서버 「{name}」에 필요한" if name else "이 서버에 필요한"
+    return f"{who} 비밀 값 {josa(keys, '이')} 없습니다. [도구 연결]의 [비밀 값]에 넣은 뒤 다시 하세요"
 
 
 # ---------------------------------------------------------------- 저장소 (public.mcp_secrets)
 class PgSecretStore:
     """public.mcp_secrets (migration 20261009000050). 표가 없으면 모든 동작이 503 사유로 멈춘다 — 표가 없는 것을
     '값이 없음'(빈 dict · 0건)으로 보이면 강사는 값을 넣으라는 엉뚱한 안내만 받는다."""
-    MISSING = "비밀 값 표(public.mcp_secrets)가 없습니다 — it/supabase/migrations/20261009000050_mcp_secrets.sql을 적용하세요"
+    MISSING = "비밀 값을 담을 표(mcp_secrets)가 없습니다. 시작.bat을 다시 실행하면 만들어집니다"
 
     def __init__(self, repo):
         self.repo = repo
@@ -226,8 +227,8 @@ def overview(repo, tenant_id: str, servers: dict) -> dict:
         for key in references(entry):
             used.setdefault(key, []).append(name)
     keys = sorted(set(stored) | set(used))
-    return {"tenant": tenant_id, "rule": "비밀 값은 저장만 하고 다시 보여 주지 않습니다. 서버 설정의 접속 헤더에 ${SECRET:이름} 으로 적으면 "
-                                         "연결 검사 · 시스템 task · 에이전트 실행 직전에 채웁니다.",
+    return {"tenant": tenant_id, "rule": "비밀 값은 저장한 뒤 다시 보이지 않습니다. 서버 설정의 접속 헤더에 ${SECRET:이름}으로 적으면 "
+                                         "서버를 부를 때 그 값을 넣습니다.",
             "secrets": [{"key": k, "stored": k in stored, "updated_at": (stored.get(k) or {}).get("updated_at"),
                          "updated_by": (stored.get(k) or {}).get("updated_by"), "used_by": used.get(k, []), "missing": k not in stored}
                         for k in keys]}
@@ -237,29 +238,29 @@ def check_value(value) -> str:
     """넣을 비밀 값 하나의 검사 → 저장할 값. 줄바꿈 · 탭 같은 제어 문자는 받지 않는다 — 머리글 값이 되면 요청이 깨지고,
     그 실패 문구에 값이 그대로 실릴 수 있다(앞뒤 공백 · 줄바꿈은 지운다)."""
     if not isinstance(value, str) or not value.strip():
-        raise SecretError(422, "value: 비밀 값이 비었습니다")
+        raise SecretError(422, "비밀 값을 적으세요")
     value = value.strip()
     if len(value) > MAX_VALUE:
-        raise SecretError(422, f"value: {MAX_VALUE}자 이하여야 합니다")
+        raise SecretError(422, f"비밀 값은 {MAX_VALUE:,}자까지 적습니다")
     if "${SECRET:" in value:
-        raise SecretError(422, "value: 비밀 값 안에 다른 자리표시자를 쓸 수 없습니다")
+        raise SecretError(422, "비밀 값 안에는 ${SECRET:이름}을 쓸 수 없습니다. 값을 그대로 적으세요")
     if _CONTROL_RE.search(value):
-        raise SecretError(422, "value: 값 가운데에 줄바꿈 · 탭 같은 보이지 않는 글자가 섞여 있습니다 — 토큰을 한 줄로 다시 복사해 넣으세요")
+        raise SecretError(422, "값에 줄바꿈이나 탭 같은 보이지 않는 글자가 섞여 있습니다. 토큰을 한 줄로 다시 복사해 넣으세요")
     return value
 
 
 def put(repo, tenant_id: str, key: str, value, by: str, now: str) -> dict:
     if not valid_key(key):
-        raise SecretError(422, "key: 대문자 · 숫자 · 밑줄(_) 64자 이내, 첫 글자는 대문자여야 합니다 (예: GOOGLE_TOKEN)")
+        raise SecretError(422, "비밀 값의 이름은 영문 대문자로 시작해 대문자 · 숫자 · 밑줄(_)로 64자까지 적으세요(예: GOOGLE_TOKEN)")
     store_for(repo).put(tenant_id, key, check_value(value), by)
     return {"key": key, "stored": True, "updated_by": by, "updated_at": now}
 
 
 def remove(repo, tenant_id: str, key: str) -> dict:
     if not valid_key(key):
-        raise SecretError(422, "key: 대문자 · 숫자 · 밑줄(_) 64자 이내, 첫 글자는 대문자여야 합니다 (예: GOOGLE_TOKEN)")
+        raise SecretError(422, "비밀 값의 이름은 영문 대문자로 시작해 대문자 · 숫자 · 밑줄(_)로 64자까지 적으세요(예: GOOGLE_TOKEN)")
     if not store_for(repo).delete(tenant_id, key):
-        raise SecretError(404, f"비밀 값 '{key}'가 없습니다")
+        raise SecretError(404, f"비밀 값 「{key}」{particle(key, '이')} 없습니다. 목록을 새로 고치세요")
     return {"key": key, "deleted": True}
 
 

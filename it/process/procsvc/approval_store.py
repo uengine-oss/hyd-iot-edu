@@ -1,4 +1,5 @@
-"""Durable approval intents. Call mutations under the owning instance lock.
+"""Durable approval intents — 승인 단계(todo_id)마다 한 줄. 한 판단에 두 사람이 차례로 승인하면 두 줄이다(마이그레이션 20261223000101 이 판단마다
+하나라는 제약을 지웠다). Call mutations under the owning instance lock.
 
 The payload is immutable; only delivery status/results/history may change.
 These mixins share the same connection/rollback scope as the process rows.
@@ -19,7 +20,7 @@ class PgApprovals:
                 on conflict do nothing returning todo_id''',
                 (*values, row['todo_id'], row['proc_inst_id'], row['tenant_id'], row['tenant_id'])).fetchone()
             if inserted is None:
-                raise ValueError('decision already has an approval intent or ownership mismatch')
+                raise ValueError('이 승인 단계에는 이미 승인 기록이 있거나, 이 처리 건의 단계가 아닙니다. 화면을 새로 고쳐 지금 상태를 보세요')
 
     def get_approval(self, todo_id, tenant_id):
         with self._conn() as c:

@@ -106,15 +106,15 @@ def submit(payload: dict) -> dict:
             detail = json.loads(body).get("detail", body)
         except ValueError:
             detail = body
-        refused = SubmitRefused(f"process가 판단 등록을 거절했습니다 (HTTP {e.code}): {detail}"[:600])
+        refused = SubmitRefused(f"흐름 엔진(process)이 판단 등록을 거절했습니다 (HTTP {e.code}): {detail}"[:600])
         refused.status = e.code
         raise refused from e
     # 2026-10-23 검수: process 는 같은 작업 · 세대(process_scope)의 판단이 이미 장부에 있으면 새 카드를 저장하지 않고 그 판단을
     # `duplicate: true` 로 돌려준다(procsvc/main · decisions). 이 판단 id 는 방금 새로 만든 것이라, 그 응답은 이 작업 · 세대에 앞선 판단이
     # 있다는 뜻이다 — id 가 겹친 것이 아니다(검진 G1-11).
     if not isinstance(res, dict) or res.get('id') != payload['id'] or res.get('duplicate'):
-        refused = SubmitRefused('process가 이 판단을 새로 저장하지 않았습니다: 이 작업 · 세대에는 이미 등록한 판단이 있습니다 '
-                                f"({res.get('id') if isinstance(res, dict) else '-'}) — 새 판단은 재작업이나 새 처리 건에서 냅니다"[:600])
+        refused = SubmitRefused('흐름 엔진(process)이 이 판단을 새로 저장하지 않았습니다: 이 단계의 이번 차수에는 이미 등록한 판단이 있습니다 '
+                                f"({res.get('id') if isinstance(res, dict) else '-'}) — 새 판단은 「다시 수행」이나 새 처리 건에서 냅니다"[:600])
         refused.status = 409
         raise refused
     return res
@@ -126,7 +126,7 @@ def source_time(response: dict, asset: str) -> dict:
     stamps = sorted(str(r['updated_at']) for r in response.get('records') or []
                     if isinstance(r, dict) and r.get('asset') in (asset, None) and r.get('updated_at'))
     return {'observed_at': _now(), 'source_as_of': stamps[-1] if stamps else None,
-            'source_time': 'record updated_at' if stamps else '원천이 행 시점을 주지 않음'}
+            'source_time': 'record updated_at' if stamps else '이 원천은 기록마다의 시각을 주지 않습니다'}
 
 
 def gather_facts(inputs: list[dict], asset: str, known: dict, tsdb, *, variables=None, strict: bool = False) -> tuple[dict, list[dict]]:
@@ -153,11 +153,11 @@ def gather_facts(inputs: list[dict], asset: str, known: dict, tsdb, *, variables
                 raise ValueError(f'지식 그래프에 판단 변수 {var}의 출처 정의(InputData)가 여러 개라 어느 것을 읽을지 정할 수 없습니다 — 지식 작성자가 하나로 정리해야 합니다')
             if physical:
                 if not src:
-                    raise ValueError('업무 DB 물리 출처가 선언됐는데 출처 시스템(SOURCED_FROM)이 없습니다')
+                    raise ValueError('지식에 이 값이 업무 DB의 어느 열인지는 적혀 있는데 어느 시스템의 것인지(SOURCED_FROM)가 없습니다')
                 if i.get('sourceState') not in (None, 'OK'):
                     # A087: the business DDL changed under this binding (column gone or meaning changed) — never read it
-                    raise ValueError(f"원천 열이 DDL 동기화에서 {i['sourceState']}로 확인돼 판단에 쓰지 않습니다"
-                                     f" (선언 {i.get('sqlType')}, 현재 {i.get('sourceLiveType') or '없음'}). 지식 작성자가 DDL을 다시 적재·검토해야 합니다")
+                    raise ValueError(f"업무 DB의 열이 지식에 적힌 것과 달라({i['sourceState']}) 판단에 쓰지 않습니다"
+                                     f" (지식 {i.get('sqlType')}, 지금 {i.get('sourceLiveType') or '없음'}). 「지식 › 데이터 원천」에서 표 정의(DDL)를 다시 적재하세요")
                 facts[var], anchor = read_physical_fact(i, asset) if i.get('derive') else (read_physical(i, asset), None)
                 row.update(value=facts[var], how='업무 DB에서 이 설비의 한 행' + (' (시각 칸을 지금부터 남은 시간으로 바꿈)' if i.get('derive') else ''),
                            observed_at=_now(), **({'anchor': anchor} if i.get('derive') else {}))
@@ -206,7 +206,7 @@ def gather_facts(inputs: list[dict], asset: str, known: dict, tsdb, *, variables
                 mes = mcp_ent.fetch('/mes/orders?asset={asset}', asset)
                 rows = mes.get('records')
                 if not isinstance(rows, list) or any(not isinstance(r, dict) or not isinstance(r.get('status'), str) for r in rows):
-                    raise ValueError('MES 생산 오더의 실제 상태 목록이 응답에 없습니다')
+                    raise ValueError('MES 응답에 생산 오더의 상태가 없습니다')
                 facts[var] = any(r.get('asset') == asset and r['status'] == 'RUNNING' for r in rows)
                 row.update(value=facts[var], how='MES 현재 설비 생산 오더가 생산 중(RUNNING)인가', **source_time(mes, asset))
             elif src == "sys:erp" and var in ("order_penalty_per_h", "order_customer_tier"):
@@ -224,7 +224,7 @@ def gather_facts(inputs: list[dict], asset: str, known: dict, tsdb, *, variables
                     facts[var] = None
                 else:
                     facts[var] = qty if var == "hot_lot_qty" else (lots.get("auto_claim") if qty > 0 else 0)
-                row.update(value=facts[var], how="QMS 고온 구간 출하 대기 로트 (OEM 클레임 위험)", **source_time(qms, asset))
+                row.update(value=facts[var], how="QMS에 지난 근무 때 고온으로 기록된 출하 대기 로트 (OEM 클레임 위험)", **source_time(qms, asset))
             elif src == "sys:cmms" and var == "standby_ready":
                 cmms = mcp_ent.fetch('/cmms/history?asset={asset}', asset)
                 value = (cmms.get('facts') or {}).get('standby_ready')
@@ -253,11 +253,11 @@ def gather_facts(inputs: list[dict], asset: str, known: dict, tsdb, *, variables
                 row.update(value=facts[var], how=f"ERP 예비품 재고 {spare.get('spare_part_no')} (가용 = 실물 − 예약 + 입고 예정, 재주문점 · 목표 · 필요일)",
                            observed_at=_now())
             elif src in ("sys:agent", "sys:scm", "sys:process", "sys:cep"):
-                row.update(value=facts.get(var), how="후보마다 계산하거나 경보 · 결정 시점에 정해진다")
+                row.update(value=facts.get(var), how="조치 후보마다 따로 계산합니다" if facts.get(var) is None else "경보나 판단에서 정해진 값")
             else:
                 # 여기까지 온 입력: 물리 출처(업무 DB 의 표 · 열)가 없고, 위의 기본 제공 갈래(센서 · PLC · 기본 업무 시스템 값)에도 없다
                 raise ValueError(f"판단 입력 「{i.get('name') or var}」({var}, 출처 {i.get('sourceName') or src or '없음'})을 읽을 길이 없습니다 — "
-                                 '판단 엔진은 업무 DB의 어느 표 · 열에서 읽는지가 정해진 입력만 읽습니다. 지식 › 데이터 원천에서 그 값이 든 표 정의(DDL)를 '
+                                 '판단 서비스는 업무 DB의 어느 표 · 열에서 읽는지가 정해진 입력만 읽습니다. 지식 › 데이터 원천에서 그 값이 든 표 정의(DDL)를 '
                                  '적재하면 표 · 열이 이어진 입력이 만들어집니다. 그렇게 만든 입력이 아니면 이 판단에서 이 입력을 빼야 합니다')
         except FactUnavailable:
             raise
@@ -291,7 +291,7 @@ def pm_context(asset):
     stock=mcp_ent.fetch('/erp/spare_stock',asset)
     rows=response.get('records');parts=stock.get('records')
     if not isinstance(rows,list) or not isinstance(parts,list):
-        raise ValueError('실제 CMMS 전체 설비 상태와 ERP 전체 재고 응답이 없습니다')
+        raise ValueError('정비 시스템(CMMS)의 설비별 정비 상태나 ERP의 재고 목록을 받지 못했습니다')
     return dict(asset=asset,records=rows,parts=parts,source='CMMS/ERP',
                 observed_at=_now(),source_as_of=response.get('as_of'))
 
@@ -301,7 +301,7 @@ def spare_facts(asset: str, part_no: str) -> dict:
     (spare_quotes: 공급사 → 단가 · 리드타임 · 불량률 · AVL — 카드마다 발주 금액 · 납기 여유를 계산하는 데 쓴다, cards.candidate_facts).
     부품을 고르지 않는다 — 예전의 「재주문점 아래 첫 부품, 없으면 P-PMP-SEAL」은 판단과 무관한 부품을 근거에 실었다(검진 G1-24)."""
     if not isinstance(part_no, str) or not part_no:
-        raise ValueError('ERP 예비품 재고는 구매할 부품 번호를 명시해 읽습니다')
+        raise ValueError('ERP 예비품 재고는 구매할 부품 번호가 있어야 읽습니다')
     stock = mcp_ent.fetch('/erp/spare_stock', asset)
     rows = [r for r in stock.get('records') or [] if isinstance(r, dict)]
     matches = [r for r in rows if r.get('part_no') == part_no and r.get('below_reorder_point')]
@@ -381,6 +381,8 @@ def knowledge_of(dmn, skills, cand_ids, tradeoffs) -> dict:
         return {'kind': k.get('kind'), 'scope': k.get('scope'), 'executable': k.get('executable'), 'relation': k.get('relation'),
                 'approver': (k.get('approver') or {}).get('id'), 'addresses': sorted(k.get('addresses') or []), 'parts': sorted(k.get('parts') or []),
                 'actions': [[a.get('code'), a.get('kind'), a.get('param'), a.get('value'), a.get('target')] for a in k.get('actions') or []],
+                # 정비를 세우고 하는지 · 언제 하는지는 단계 글에서 읽는다(cards.option_window) — 그 문장이 바뀌면 판단이 달라진다
+                'timing': cards.option_window([], None, k, None),
                 **{p: policy(k.get(p)) for p in ('supplier_policy', 'maintenance_policy', 'purchase_comparison_policy')}}
     def tradeoff(t):
         # 성과 지표 경로의 관계마다 판단을 정하는 칸만 — 관계의 DB 내부 번호(key = elementId, DB · 적재마다 다르다)와 설명 글(note)은 넣지 않는다.
@@ -458,9 +460,11 @@ def decide(kg, registry: DecisionRegistry, tsdb, asset: str, pattern: str, cause
     try:
         known = {"pattern": pattern, "cause": cause["id"], "failure_mode": cause.get("failureModeId"),
                  "failure_mode_name": cause.get("failureMode")}
+        if cause.get("component"):
+            known["failure_component"] = cause["component"]      # 고장이 난 구성 요소 이름 — 냉각 조치 뒤 정비 요청의 할 일(cards 의 component)
         if purchase_part is not None:
             if pattern != PURCHASE_PATTERN:
-                raise ValueError('명시 구매 Part 경로는 SPARE_BELOW_MIN에서만 사용합니다')
+                raise ValueError('부품을 정해 구매를 판단하는 길은 재고 기준 이탈 경보에서만 씁니다')
             known.update(purchase_part=purchase_part['id'], purchase_part_no=purchase_part['partNo'],
                          purchase_part_name=purchase_part.get('name'))
         ctx = judgment_context(kg, known)
@@ -488,32 +492,33 @@ def decide(kg, registry: DecisionRegistry, tsdb, asset: str, pattern: str, cause
                 facts['pm_context'] = pm_context(asset)
         except (FactUnavailable, mcp_ent.SourceUnavailable) as exc:
             rec['error_code'], rec['retryable'] = 'SOURCE_UNAVAILABLE', bool(exc.transient)
-            step("facts", {"error": str(exc)}, "판단 사실을 원천에서 읽지 못해 판단을 멈췄다", status="FAILED")
+            step("facts", {"error": str(exc)}, "판단에 쓰는 값을 원천에서 읽지 못해 판단을 멈췄습니다", status="FAILED")
             raise
         if overrides:
             facts.update(overrides)
             for p in prov:
                 if p["variable"] in overrides:
                     p.update(value=overrides[p["variable"]], how="사람이 바꿔 넣은 값 (가정 실험)")
-        step("facts", prov, "T3-h: InputData -SOURCED_FROM-> 시스템 · 센서 — 이 판단의 규칙 · 정책이 검사할 사실만 온톨로지가 정한 출처에서 가져온다")
+        step("facts", prov, "T3-h: InputData -SOURCED_FROM-> 시스템 · 센서 — 이 판단의 규칙 · 정책이 보는 값만 온톨로지가 정한 출처에서 가져옵니다")
         if pattern == PURCHASE_PATTERN:
             missing = [key for key in ERP_SPARE_FACTS if type(facts.get(key)) not in (int, float)
                        or not math.isfinite(facts[key])]
             if missing or facts['need_qty'] <= 0:
                 rec['error_code'] = 'BUSINESS_FACTS_MISSING'
-                raise ValueError('SPARE_BELOW_MIN 구매 판단의 실제 업무 사실을 확인할 수 없습니다: ' + ', '.join(missing or ['need_qty']))
+                named = {i['variable']: i.get('name') or i['variable'] for i in inputs}
+                raise ValueError('예비품 구매 판단에 쓰는 업무 값을 확인할 수 없습니다: ' + ', '.join(named.get(k, k) for k in missing or ['need_qty']))
         compliance = [r for r in dmn if r['decision'] == 'dec:compliance']
-        stopping = {sid for sid, k in skills.items()
-                    if cards.stops_now(cards.option_window(compliance, sid, k, facts.get('windows_by_variable')))}
+        timing = cards.option_windows(compliance, skills, facts.get('windows_by_variable'))
         try:
-            forecasts, forecast_contexts = ({}, None) if purchase_part is not None else forecasting.candidates(kg, asset, skills, stopping)
+            forecasts, forecast_contexts = ({}, None) if purchase_part is not None else forecasting.candidates(kg, asset, skills, timing)
         except FactUnavailable as exc:
-            # 예측에 쓸 설비 상태를 받지 못했다 — 판단 사실을 못 읽은 것과 같은 길로 멈춘다(모든 안을 「예측 미확인」 제외로 채운 판단을 내지 않는다)
+            # 예측에 쓸 설비 상태를 받지 못했거나 값이 아직 바뀌는 중이다 — 판단 사실을 못 읽은 것과 같은 길로 멈춘다(모든 안을 「예측 미확인」
+            # 제외로 채운 판단을 내지 않는다)
             rec['error_code'], rec['retryable'] = 'SOURCE_UNAVAILABLE', bool(exc.transient)
-            step('forecast', {"error": str(exc)}, "예측에 쓸 설비 상태를 받지 못해 판단을 멈췄다", status="FAILED")
+            step('forecast', {"error": str(exc)}, "예측에 쓸 설비 상태를 확인하지 못해 판단을 멈췄습니다", status="FAILED")
             raise
-        step('forecast', forecast_contexts, '구매는 물리 예측을 사용하지 않고 검토된 원문 총비용과 실제 부품 견적을 비교한다' if purchase_part is not None
-             else '설비별 명시 모델과 동일 시점 원천으로 조치별 예측(지금 정비 요청을 시행하는 카드는 정지한 설비로); 고정 설계점으로 대체하지 않음')
+        step('forecast', forecast_contexts, '구매안은 설비 예측을 하지 않고, 문서의 총비용 식에 부품 견적을 넣어 비교합니다' if purchase_part is not None
+             else '설비 모델에 지금 설비 상태를 넣어 조치마다 예측합니다(지금 세우고 정비하는 조치는 정지한 설비로)')
         precedents = kg.precedents(cause.get("failureModeId") or "")
         suppliers = kg.suppliers()
         if purchase_part is not None:
@@ -531,15 +536,15 @@ def decide(kg, registry: DecisionRegistry, tsdb, asset: str, pattern: str, cause
                         type(quote.get(key)) not in (int, float) or not math.isfinite(quote[key])
                         for key in ('price', 'lead_d', 'fail_rate')):
                     rec['error_code'] = 'BUSINESS_FACTS_MISSING'
-                    raise ValueError(f'구매 범위 부품의 실제 공급사 견적·AVL을 확인할 수 없습니다: {supplier}')
+                    raise ValueError(f'이 부품의 공급사 견적(단가 · 리드타임 · 불량률)이나 승인 공급사 목록(AVL) 등록 여부를 확인할 수 없습니다: {supplier}')
                 if quote['price'] < 0 or quote['lead_d'] < 0 or not 0 <= quote['fail_rate'] <= 1:
                     rec['error_code'] = 'BUSINESS_FACTS_MISSING'
-                    raise ValueError(f'실제 공급사 견적의 수치 범위를 확인하세요: {supplier}')
+                    raise ValueError(f'공급사 견적의 값이 있을 수 없는 범위입니다(단가 · 리드타임은 0 이상, 불량률은 0~1): {supplier}')
         result = cards.evaluate(dmn, skills, facts, forecasts, tradeoffs, precedents, suppliers, forecast_contexts, evaluation_mode='execution')
         if pattern == PURCHASE_PATTERN and not result['options']:
             rec['error_code'] = 'BUSINESS_CANDIDATES_MISSING'
-            step('candidates', result['trace'], '현재 업무 사실·원인으로 선택된 구매 후보 없음', status='FAILED')
-            raise ValueError('SPARE_BELOW_MIN의 현재 업무 사실·원인에 맞게 발화한 구매 후보가 없습니다. 후보 규칙과 구매 지식을 확인하세요')
+            step('candidates', result['trace'], '지금 재고 값에 맞는 구매 후보가 없습니다', status='FAILED')
+            raise ValueError('지금 재고 값에 맞는 구매 후보가 없습니다. 「지식 › 조치 방법」에서 구매 절차와 그 후보 규칙을 확인하세요')
         if capture is not None:
             capture.update(dmn=dmn, skills=skills, facts=dict(facts), forecasts=forecasts, tradeoffs=tradeoffs, precedents=precedents,
                            suppliers=suppliers, forecast_contexts=forecast_contexts)
@@ -549,7 +554,7 @@ def decide(kg, registry: DecisionRegistry, tsdb, asset: str, pattern: str, cause
         step("compliance", [{"skill": o["sopId"] + " " + o["name"], "excluded": [v["annotation"] for v in o["violations"]],
                              "penalty": [p["annotation"] for p in o["penalties"]], "warn": [w["annotation"] for w in o["warnings"]]}
                             for o in result["options"]],
-             "dec:compliance: 후보마다 예측 유온 · 스킬 종류 · 명령 코드 · 공급사 승인을 규칙 임계값에 대어 제외 · 감점 · 경고")
+             "dec:compliance: 후보마다 예측 유온 · 스킬 종류 · 명령 코드 · 공급사 승인을 규칙 임계값과 비교해 제외 · 감점 · 경고")
         step("tradeoffs", [{"skill": o["sopId"], "forecast": [f"{f['name']} {f['value']}{f['unit']}" for f in o["forecast"]],
                             "gains": [g["name"] for g in o["gains"]], "losses": [l["name"] for l in o["losses"]],
                             "precedent": o["precedent"]} for o in result["options"]],
@@ -588,7 +593,7 @@ def decide(kg, registry: DecisionRegistry, tsdb, asset: str, pattern: str, cause
                 rec['error_code'] = 'SUBMIT_FAILED'      # unreachable process, timeout, unreadable reply
                 raise
             rec["id"] = res['id']     # only a confirmed process submission earns a persisted-decision id (submit checked it is decision_id)
-            step("submit", res, "process API에 조치 카드 제출 (에이전트의 유일한 쓰기) — 실행은 사람이 고른 뒤 L9가 한다")
+            step("submit", res, "흐름 엔진(process)에 판단을 등록합니다(에이전트가 하는 유일한 쓰기) — 실행은 사람이 고른 뒤 흐름 엔진이 합니다")
             rec["status"] = "SUBMITTED"
         elif rec["status"] == "RUNNING":
             rec["status"] = "EVALUATED"

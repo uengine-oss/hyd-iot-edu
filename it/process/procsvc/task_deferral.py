@@ -72,7 +72,7 @@ def _live(repo, row, tenant_id):
     if (not inst or inst.get('tenant_id')!=tenant_id or inst.get('is_deleted')
             or inst.get('status')!='RUNNING'
             or int(row.get('generation') or 0)!=int(inst.get('rework_generation') or 0)):
-        raise ValueError('이 단계는 지금 처리 건의 세대가 아닙니다(처리 건이 끝났거나 다시 수행됨) — 화면을 새로 고치세요')
+        raise ValueError('처리 건이 끝났거나 이 단계를 다시 수행해, 이 차수는 이제 쓰지 않습니다. 화면을 새로 고치세요')
     if row.get('agent_mode') not in ('DRAFT','COMPLETE') or not row.get('agent_orch'):
         raise ValueError('판단 보류는 AI 단계만 합니다')
 
@@ -81,7 +81,7 @@ def _receipt(repo, row, job, kind, body):
     prior=repo.find_task_event(row['id'],job,kind)
     if prior:
         if prior['data'].get('request_sha')!=hashlib.sha256(_json(body).encode()).hexdigest():
-            raise ValueError('같은 요청 id로 다른 내용을 보냈습니다 — 새 요청 id로 다시 보내세요')
+            raise ValueError('이미 보낸 요청과 내용이 다릅니다. 화면을 새로 고친 뒤 다시 보내세요')
         return deepcopy(prior['data']['receipt'])
 
 
@@ -129,7 +129,7 @@ def reassess(repo,tenant_id,workitem_id,*,deferral_id,request_id,by,reason,_lock
         previous=(row.get('draft') or {}).get('_deferral')
         if (row['status']!='PENDING' or row.get('consumer') is not None or not isinstance(previous,dict)
                 or previous.get('id')!=body['deferral_id']):
-            raise ValueError('이 단계는 그 보류에 대한 다시 평가를 기다리고 있지 않습니다 — 화면을 새로 고쳐 지금 보류를 보세요')
+            raise ValueError('이 단계는 지금 다시 평가를 기다리고 있지 않습니다. 화면을 새로 고치세요')
         receipt=dict(body,workitem_id=workitem_id,at=now_iso(),status='QUEUED')
         feedback={'reassessment':receipt,'text':f"새 근거로 다시 평가하세요. 이전 보류: {previous['reason']}\n"
                                                 f"요청자 {body['by']}: {body['reason']}\n이전 결과를 재사용하지 말고 원천을 다시 조회하세요."}

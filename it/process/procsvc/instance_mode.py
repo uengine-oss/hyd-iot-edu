@@ -26,12 +26,13 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from hydcommon.timeutil import now_iso
+from hydcommon.timeutil import now_iso, parse_iso
 from . import course_policy, engine, instances, machine, procdb, reobs_series, work_orders
 from .definition_registry import validate_definition
 from .approval_hooks import DecisionDelivery, record_execution as _record_execution
-from . import approval_part, execution_graph
+from . import approval_part, business_monitor, execution_graph
 from .current_approval import ApprovalReviewRequired
+from .service_call import ServiceRefused, call as service_call
 
 log = logging.getLogger("process.instance_mode")
 
@@ -68,7 +69,7 @@ REVIEW_REQUIRED = "review_required"
 def caller_headers() -> dict:
     token = os.environ.get("PROCESS_CALLER_TOKEN", "")
     if not token:
-        raise RuntimeError("PROCESS_CALLER_TOKEN이 설정되지 않아 업무 시스템 쓰기 · 승인 뒤 메일 도구를 부를 수 없습니다 — 시작.bat을 다시 실행하세요")
+        raise RuntimeError("PROCESS_CALLER_TOKEN이 설정되지 않아 업무 시스템 쓰기 · 승인 뒤 메일 도구를 부를 수 없습니다. 시작.bat을 다시 실행하세요")
     return {CALLER_HEADER: token}
 
 
@@ -224,7 +225,7 @@ def _register_reference(repo, seed: engine.Definition, booted: engine.Definition
         repo.upsert_proc_def(deepcopy(seed.raw), tenant_id)
     except ValueError as e:
         problem = (f'기준 파일 {DEFINITION_FILE}의 판본 {seed.id}@{seed.raw.get("version")}{particle(seed.raw.get("version"), "을")} 등록하지 못해 기준으로 되돌리거나 비교할 수 '
-                   f'없습니다 — 같은 판본 번호로 다른 원문이 이미 등록돼 있습니다({e}). 기준 파일의 판본 번호를 올리세요')
+                   f'없습니다. 같은 판본 번호로 다른 원문이 이미 등록돼 있습니다({e}). 기준 파일의 판본 번호를 올리세요')
         log.error("instance mode: %s", problem)
         return problem
     log.info("instance mode: reference version %s@%s registered (deployed version %s kept)", seed.id, seed.raw.get('version'),
@@ -254,15 +255,8 @@ def _bootstrap_definition(repo, tenant_id: str) -> engine.Definition:
     return seed
 
 
-def start(ctx: ProcessContext) -> instances.InstanceRuntime:
-    """build() plus the polling loop. Call from the FastAPI startup event (needs a running loop)."""
-    rt = build(ctx)
-    start_loops(rt, ctx)
-    return rt
-
-
 def start_loops(rt: instances.InstanceRuntime, ctx: ProcessContext) -> None:
-    """The background loops of start(), split off so main.py can retry build() alone without starting a loop twice."""
+    """The background polling loop — build() 와 갈라 두어 main.py 가 기동에서 build() 만 다시 해 볼 수 있다. 도는 이벤트 루프 안에서 부른다."""
     global _poll_task
     if _poll_task is not None and not _poll_task.done():
         raise RuntimeError("instance polling already running")
@@ -345,6 +339,8 @@ def poll_round(rt: instances.InstanceRuntime, tick: int) -> list[str]:
     steps = [("engine", rt.poll_once), ("timers", rt.fire_timeouts), ("clear wait", lambda: rt.hooks.clear_wait_timeouts(rt._now()))]
     if tick % LEASE_SWEEP_EVERY == 0:
         steps.append(("worker leases", lambda: sweep_worker_leases(rt)))
+        # 워커가 끝낸 일(질문에 답한 뒤 이어진 실행 …)과, 이 규칙이 생기기 전에 쌓인 지난 일의 알림도 읽음으로
+        steps.append(("task notices", lambda: rt.repo.settle_task_notifications(rt.tenant_id)))
     failed = []
     for name, step in steps:
         try:
@@ -388,7 +384,7 @@ def _schedule(fn, *args) -> None:
     (instances.on_incident_update 의 _isolated), 그래도 새어 나온 예외는 로그에 남긴다(P1-17 — 버린 future 의 예외가 묻히지 않게)."""
     loop = _ctx.get_loop() if _ctx else None
     if loop is None:
-        raise RuntimeError('process 이벤트 루프가 아직 없어 사건 갱신을 처리 건에 넘기지 못했습니다(기동 전)')
+        raise RuntimeError('흐름 엔진이 아직 켜지는 중이라 사건 갱신을 처리 건에 넘기지 못했습니다')
 
     def done(future):
         if not future.cancelled() and future.exception() is not None:
@@ -411,17 +407,17 @@ def _hooks(ctx: ProcessContext) -> instances.Hooks:
         existing = _open_incident_for(ctx, alert.get("alertId"))
         if existing:
             if existing.asset != alert.get('asset') or existing.pattern != alert.get('pattern'):
-                raise ValueError('경보 ID의 원천 설비/패턴이 기존 사건과 다릅니다')
+                raise ValueError('같은 경보 번호로 연 사건이 있는데 설비나 경보 종류가 다릅니다. 새 경보면 새 경보 번호로 보내세요')
             if existing.state in definition.TERMINAL and existing.reason != 'UNSUPPORTED_ALERT_PATTERN':
                 # 끝난 사건(처리 건 없이 남아 닫힌 사건 — P1-30 정리 포함)의 경보 id 로 새 처리 건을 열지 않는다. 받는 배포 흐름이 없는 경보의
                 # 사건은 처음부터 끝난 상태(현장 검토)라 그 처리 건을 다시 열 때 같은 사건을 쓴다
-                raise ValueError(f'경보 {alert.get("alertId")}의 사건 {existing.id}{particle(existing.id, "은")} 이미 끝났습니다({existing.state}) — 같은 경보로 다시 열지 않습니다')
+                raise ValueError(f'경보 {alert.get("alertId")}의 사건은 이미 끝났습니다({definition.state_label(existing.state)}). 같은 경보로 다시 열지 않습니다')
             return {"id": existing.id}
         # 현장 검토(triage)로 연 사건: 이 경보 종류를 받는 배포 흐름이 없다(Incident.supported — 경보 발생 응답 _route_reply 와 같은 까닭)
         triage = recovery_policy is not None and recovery_policy.get('route') == 'triage'
         card = {"alert": alert, "causes": [], "citations": [],
-                "summary": (f"경보 {alert.get('pattern')}{particle(str(alert.get('pattern')), '을')} 받는 배포 흐름이 없어 현장 검토가 필요합니다"
-                            if triage else "에이전트 판단 대기 (프로세스 인스턴스가 열었다)")}
+                "summary": (f"경보 {alert.get('pattern')}{particle(str(alert.get('pattern')), '을')} 받는 배포된 흐름이 없어 현장 검토가 필요합니다"
+                            if triage else "AI 에이전트의 판단을 기다리는 중입니다")}
         inc = machine.Incident.from_card(machine.new_incident_id(), card,recovery_policy=recovery_policy)
         inc.outside_at_open = ctx.plant_outside(inc.asset) if ctx.plant_outside is not None else None
         machine.on_card(inc)
@@ -434,29 +430,41 @@ def _hooks(ctx: ProcessContext) -> instances.Hooks:
         """사건 카드 = 이 처리 건이 등록한 판단의 원인 진단(instances.incident_card — 서버가 만든 카드). 원천 경보는 사건이 연 그대로 둔다."""
         inc = ctx.incidents.get(inc_id)
         if inc is None:
-            raise ValueError(f'판단의 원인 진단을 저장할 사건 {inc_id}{particle(inc_id, "이")} 사건 기록에 없습니다')
+            raise ValueError(f'판단의 원인 진단을 저장할 사건({inc_id}) 기록을 찾지 못했습니다')
         if not inc.supported:
-            raise ValueError(f'사건 {inc.id}{particle(inc.id, "은")} 이 흐름이 받는 경보의 사건이 아니라(현장 검토로 간 경보) 원인 진단을 저장하지 않습니다')
+            raise ValueError('받는 흐름이 없어 현장 검토로 간 경보라 원인 진단을 저장하지 않습니다')
         if inc.state != 'AWAITING_APPROVAL':
             from .definition import state_label
-            raise ValueError(f'사건 {inc.id}{particle(inc.id, "은")} 승인 대기가 아니라(지금 사건: {state_label(inc.state)}) 원인 진단을 바꾸지 않습니다')
+            raise ValueError(f'승인을 기다리는 사건이 아니라(지금 사건: {state_label(inc.state)}) 원인 진단을 바꾸지 않습니다')
         inc.card = dict(card, incident=inc.id, alert=inc.card.get('alert'))
         ctx.persist()
 
     def approve_commands(inc_id: str, commands: list[dict], by: str, at=None) -> dict:
         inc = ctx.incidents.get(inc_id)
         if inc is None:
-            raise ValueError(f"사건 {inc_id}{particle(inc_id, '이')} 사건 기록에 없습니다")
+            raise ValueError(NO_INCIDENT.format(inc_id))
         return ctx.approve_incident(inc, by, commands, at)
+
+    def command_unsent(inc_id: str, cmd_id: str) -> bool:
+        return _incident_change(inc_id, lambda inc, fx: machine.on_command_send_failed(inc, cmd_id, "보내던 도중에 끊김", fx))
 
     def flow_approved(inc_id: str, by: str) -> bool:
         return _incident_change(inc_id, lambda inc, fx: machine.on_flow_approved(inc, by, fx))
+
+    def repeat_alert(inc_id: str, alert: dict) -> bool:
+        return _incident_change(inc_id, lambda inc, fx: machine.on_repeat(inc, alert, fx))
+
+    def alert_taken_over(inc_id: str, by: dict) -> bool:
+        return _incident_change(inc_id, lambda inc, fx: machine.on_taken_over(inc, by, fx))
+
+    def incident_yielded(inc_id: str) -> bool:
+        return _incident_change(inc_id, lambda inc, fx: machine.on_yielded(inc, fx))
 
     def _incident_change(inc_id: str, change) -> bool:
         """사건 전이 하나(machine.on_*) → 저장 · 감사 · 처리 건 갱신. change(inc, fx) 가 False 면 아무것도 하지 않는다."""
         inc = ctx.incidents.get(inc_id)
         if inc is None:
-            raise ValueError(f"사건 {inc_id}{particle(inc_id, '이')} 사건 기록에 없습니다")
+            raise ValueError(NO_INCIDENT.format(inc_id))
         fx = work_orders._Audit()
         changed = change(inc, fx)
         if changed:
@@ -470,10 +478,13 @@ def _hooks(ctx: ProcessContext) -> instances.Hooks:
     def ack_timeout(inc_id: str, cmd_id: str) -> bool:
         return _incident_change(inc_id, lambda inc, fx: machine.on_ack_timeout(inc, cmd_id, fx))
 
-    def reobservation_extended(inc_id: str, cmd_id: str, reading: dict, extension: int, seconds: float) -> bool:
+    def reobserve_started(inc_id: str, cmd_id: str | None, repaired: bool = False) -> bool:
+        return _incident_change(inc_id, lambda inc, fx: machine.on_reobserve_started(inc, cmd_id, fx, repaired))
+
+    def reobservation_extended(inc_id: str, cmd_id: str | None, reading: dict, extension: int, seconds: float) -> bool:
         return _incident_change(inc_id, lambda inc, fx: machine.on_reobservation_extended(inc, cmd_id, reading, extension, seconds, fx))
 
-    def reobservation_verdict(inc_id: str, cmd_id: str, passed: bool, reading: dict, extensions: int) -> bool:
+    def reobservation_verdict(inc_id: str, cmd_id: str | None, passed: bool, reading: dict, extensions: int) -> bool:
         return _incident_change(inc_id, lambda inc, fx: machine.on_reobservation(inc, cmd_id, passed, reading, extensions, fx))
 
     def incident_state(inc_id: str) -> str | None:
@@ -484,20 +495,31 @@ def _hooks(ctx: ProcessContext) -> instances.Hooks:
         from . import definition
         return [(inc.id, inc.created) for inc in list(ctx.incidents.values()) if inc.state not in definition.TERMINAL]
 
-    def process_ended(inc_id: str, end_label: str) -> bool:
-        return _incident_change(inc_id, lambda inc, fx: machine.on_process_ended(inc, end_label, fx))
+    def alert_end(inc_id: str) -> dict | None:
+        """해제를 보내는 곳이 없는 경보(재고 · 정기 정비 · 오일 분석)의 끝 — 업무 시스템의 지금 값이나 사람이 할 일(business_monitor.alert_end). 네트워크
+        읽기라 사건을 옮기는 잠금(machine.STATE_LOCK) 밖에서 먼저 읽는다. 해제를 보내는 원천의 경보면 None."""
+        inc = ctx.incidents.get(inc_id)
+        if inc is None:
+            raise ValueError(NO_INCIDENT.format(inc_id))
+        return business_monitor.alert_end((inc.card or {}).get('alert') or {}, enterprise_read)
+
+    def process_ended(inc_id: str, end_label: str, *, reached_end: bool, approved: bool) -> bool:
+        end = alert_end(inc_id) if reached_end else None          # 끝까지 못 간 처리 건은 값과 상관없이 책임자 확인이다(machine.closing)
+        return _incident_change(inc_id, lambda inc, fx: machine.on_process_ended(inc, end_label, fx, reached_end=reached_end, approved=approved, alert_end=end))
 
     def reopen_incident(inc_id: str, request_id: str, by: str, role: str, reason: str, effects: dict) -> bool:
-        return _incident_change(inc_id, lambda inc, fx: machine.on_rework_reopen(inc, request_id, by, role, reason, effects, fx))
+        return _incident_change(inc_id, lambda inc, fx: machine.on_rework_reopen(inc, request_id, by, role, reason, effects, fx, outside=plant_outside(inc.asset)))
 
     def reopen_for_recheck(inc_id: str, request_id: str, by: str, reason: str) -> bool:
-        # B7: 작업지시로만 닫힌 사건 — 흐름이 재분석 뒤 새 판단 · 승인으로 되돌아가면 다음 승인을 받도록 다시 연다(machine.on_recheck_reopen)
-        return _incident_change(inc_id, lambda inc, fx: machine.on_recheck_reopen(inc, request_id, by, reason, fx))
+        return _incident_change(inc_id, lambda inc, fx: machine.on_recheck_reopen(inc, request_id, by, reason, fx, outside=plant_outside(inc.asset)))
 
     def incident_snapshot(inc_id: str) -> dict | None:
         inc=ctx.incidents.get(inc_id)
-        return {'state':inc.state,'cleared':inc.cleared,'cmdId':inc.cmd_id,'superseded':bool(inc.superseded),
-                'workOrder':bool(inc.work_order),'reason':inc.reason,'ackDueAt':inc.ack_due_at} if inc is not None else None
+        return {'state':inc.state,'cleared':inc.cleared,'cmdId':inc.cmd_id,'reason':inc.reason,'ackDueAt':inc.ack_due_at,
+                'criterion':inc.recovery,'closing':inc.closing,'takenOver':inc.taken_over,
+                'repeats':machine.repeats_view(inc.repeat_count,inc.repeats),
+                # 지금 판단이 시작된 단계 행 — 흐름이 다시 판단으로 돌아온 적이 없으면 None(instances._round_rows)
+                'round':next((s['request_id'] for s in reversed(inc.superseded) if s.get('kind')=='recheck'),None)} if inc is not None else None
 
     def decision_option(decision_id: str, option_id: str) -> dict | None:
         d = ctx.book.get(decision_id) or {}
@@ -506,38 +528,41 @@ def _hooks(ctx: ProcessContext) -> instances.Hooks:
     def exec_enterprise(decision_id: str, item: dict) -> dict:
         d = ctx.book.get(decision_id)
         if d is None or not d.get("chosen"):
-            return {"ok": False, "error": f"판단 {decision_id}{particle(decision_id, '이')} 승인되지 않아 업무 거래를 내지 않았습니다", "code": item.get("code"),
+            return {"ok": False, "unreachable": False, "error": "승인한 조치 후보의 기록을 찾지 못해 업무 시스템에 보내지 않았습니다", "code": item.get("code"),
                     "system": item.get("system")}
         inc = work_orders.prepare(ctx, d, item) if item.get('code') == 'WO_CREATE' else None
         result = ctx.exec_skill(d, item)
         if item.get('code') == 'WO_CREATE' and result.get('ok') is True:
             if not isinstance(result.get('ref'), str) or not result['ref'].strip():
-                result = dict(result, ok=False, error='CMMS success requires an actual nonempty reference')
+                result = dict(result, ok=False, error='정비 시스템(CMMS)이 정비 요청 번호를 돌려주지 않아 등록됐는지 알 수 없습니다')
         _record_execution(d, result)
         ctx.persist()
         if item.get('code') == 'WO_CREATE' and result.get('ok') is True:
             work_orders.confirm(ctx, inc, item, result)
         return result
 
-    def outside_after_work_order(inc_id: str, change: dict) -> bool:
-        return _incident_change(inc_id, lambda inc, fx: machine.on_outside_after_work_order(inc, change, fx))
-
     def plant_outside(asset: str) -> dict | None:
         return ctx.plant_outside(asset) if ctx.plant_outside is not None else None
 
-    def outside_since(inc_id: str | None, asset: str, window_outside: dict | None) -> dict | None:
-        """사건이 열린 뒤(사건이 없거나 그때 설비 상태를 아직 못 받았으면 window_outside — 그 단계가 시작될 때의 기록 — 뒤) 설비가 승인한 길
-        밖에서 바뀐 기록(machine.outside_change). 없으면 None."""
+    def disturbed(inc_id: str | None, asset: str, window_outside: dict | None, since: str | None = None) -> dict | None:
+        """설비에서 잰 값을 조치의 효과로 볼 수 없는 까닭 — 지금 판단이 시작된 뒤(사건이 없으면 그 단계가 시작된 since 뒤) 보호 정지가 있었거나
+        ({'trip': 이름} — 펌프가 서서 식은 값이다), 승인한 길 밖에서 설비가 바뀌었다({'outside': 기록}). 없으면 None. 사건이 열릴 때 설비 상태를 아직 못
+        받았으면 window_outside(그 단계가 시작될 때의 기록)와 견준다. 같은 경보로 연 다른 처리 건이 그 뒤에 낸 설비 명령도 이 조치 밖의 변화다
+        (machine.other_command)."""
         inc = ctx.incidents.get(inc_id) if inc_id else None
-        return machine.outside_change((inc.outside_at_open if inc is not None else None) or window_outside, plant_outside(asset))
+        trip = machine.active_trip(asset, list(ctx.incidents.values()), since=inc.since if inc is not None else since)
+        if trip:
+            return {'trip': trip}
+        change = (machine.outside_change((inc.outside_at_open if inc is not None else None) or window_outside, plant_outside(asset))
+                  or (machine.other_command(inc, list(ctx.incidents.values())) if inc is not None else None))
+        return {'outside': change} if change else None
 
-    def close_incident_effect(inc_id: str, receipt: dict) -> bool:
-        return _incident_change(inc_id, lambda inc, fx: machine.on_business_effect(inc, receipt, fx))
-
-    def close_incident_result(inc_id: str, level: str, summary: str, at) -> bool:
+    def close_incident_result(inc_id: str, level: str, summary: str, at, *, registered: bool, approved: bool, alert_end: dict | None,
+                              measured_later: bool) -> bool:
         from . import definition
         return _incident_change(inc_id, lambda inc, fx: machine.on_result_report(
-            inc, level, summary, fx, clear_wait_s=definition.clear_wait_s(inc.asset, ctx.time_scale), now=at))
+            inc, level, summary, fx, clear_wait_s=definition.clear_wait_s(inc.asset, ctx.time_scale), now=at,
+            registered=registered, approved=approved, alert_end=alert_end, measured_later=measured_later))
 
     def clear_wait_timeouts(at) -> int:
         """결과 보고(정상) 뒤 원천 경보 해제를 기다리는 사건 가운데 마감이 지난 것을 책임자 확인으로(machine.on_clear_timeout). 돌려줌 = 넘긴 사건 수.
@@ -545,10 +570,9 @@ def _hooks(ctx: ProcessContext) -> instances.Hooks:
         due = [inc.id for inc in list(ctx.incidents.values()) if inc.state == 'AWAITING_CLEAR']
         return sum(_incident_change(inc_id, lambda inc, fx: machine.on_clear_timeout(inc, at, fx)) for inc_id in due)
 
-    def recovery_reading(inc_id: str, since: str | None = None, after: str = "work_order", window_outside: dict | None = None) -> dict | None:
-        """사건의 회복 기준 태그 최신값 · 경보 해제 · (since 가 있으면) 재관측 창의 값 흐름. after = 'command' | 'work_order'(창의 종류).
-        outside = 사건이 열린 뒤(그때 설비 상태를 아직 못 받았으면 창이 시작된 뒤 — window_outside) 설비가 승인한 조치 밖에서 바뀐 기록
-        (machine.outside_change) — 있으면 창의 값은 조치의 효과가 아니다."""
+    def recovery_reading(inc_id: str, since: str | None = None, after: str = "action", window_outside: dict | None = None) -> dict | None:
+        """사건의 회복 기준 태그 최신값 · 경보 해제 · (since 가 있으면) 재관측 창의 값 흐름. after = 'command' | 'action'(창의 종류 — 설비 명령을 낸 뒤인가).
+        trip · outside 가 있으면 창의 값은 조치의 효과가 아니다(disturbed)."""
         inc = ctx.incidents.get(inc_id)
         if inc is None or inc.recovery is None:
             return None
@@ -561,9 +585,9 @@ def _hooks(ctx: ProcessContext) -> instances.Hooks:
         except (ctx.tag_read_error or ()) as e:     # P5-05: 값 없음(None)과 읽기 실패를 가른다 — 실패 까닭을 판정 기록에 싣는다
             value, reason = None, str(e)
         inside = value is not None and (value < limit if op == "<" else value >= limit)
-        outside = outside_since(inc_id, inc.asset, window_outside)
         reading = {"tag": tag, "op": op, "limit": limit, "value": value, "inside": inside, "cleared": bool(inc.cleared),
-                   "criterion": f"{tag} {op} {limit}", **({"reason": reason} if reason else {}), **({"outside": outside} if outside else {})}
+                   "criterion": f"{tag} {op} {limit}", **({"reason": reason} if reason else {}),
+                   **(disturbed(inc_id, inc.asset, window_outside) or {})}
         if since and ctx.window_series is not None:
             # A161-G3: the re-observation window (since = its start) — the trend goes on the reading (the step's
             # REOBSERVATION event) and on the Incident (reobsSeries)
@@ -621,15 +645,17 @@ def _hooks(ctx: ProcessContext) -> instances.Hooks:
         if entry is None:
             # 흐름 단계가 가리키는 서버가 지워졌거나 이름이 틀렸다 — 무엇을 하면 풀리는지 말한다(이 문장이 처리 건의 단계 실패 문장으로 그대로 간다)
             from hydcommon.words import josa
-            raise LookupError(josa(f"도구 서버 '{name}'", '이') + " 등록되어 있지 않습니다 — [도구 연결]에서 같은 이름으로 먼저 등록하세요")
+            raise LookupError(josa(f"도구 서버 '{name}'", '이') + " 등록되어 있지 않습니다. [도구 연결]에서 같은 이름으로 등록하세요")
         gate = ((entry.get(mcp_registry.META_KEY) or {}).get("gate") or {}) if isinstance(entry, dict) else {}
         if name not in mcp_registry.BASE_SERVERS and gate.get("fingerprint") != mcp_registry.fingerprint(entry):
             from hydcommon.words import josa
-            raise LookupError(josa(f"도구 서버 '{name}'", '은') + " 지금 설정으로 연결 검사를 통과하지 않았습니다 — [도구 연결]에서 [연결 검사]를 한 뒤 "
-                              "이 단계를 다시 수행하세요")
+            raise LookupError(josa(f"도구 서버 '{name}'", '은') + " 지금 설정으로 연결 검사를 통과하지 않았습니다. [도구 연결]에서 [연결 검사]를 하세요")
         return entry
 
-    return instances.Hooks(new_incident=open_incident, update_incident_card=update_incident_card, approve_commands=approve_commands, flow_approved=flow_approved,
+    return instances.Hooks(new_incident=open_incident, update_incident_card=update_incident_card, approve_commands=approve_commands, command_unsent=command_unsent,
+                           flow_approved=flow_approved,
+                           repeat_alert=repeat_alert, alert_taken_over=alert_taken_over, incident_yielded=incident_yielded, reobserve_started=reobserve_started, alert_end=alert_end,
+                           next_approval=delivery.await_next, ask_again=delivery.ask_again, finalize_decision=delivery.finalize,
                            incident_state=incident_state, incident_snapshot=incident_snapshot,
                            open_incidents=open_incidents, process_ended=process_ended,
                            decision_option=decision_option, get_decision=lambda did: ctx.book.get(did), approve_decision=delivery.prepare,
@@ -643,23 +669,29 @@ def _hooks(ctx: ProcessContext) -> instances.Hooks:
                            exec_enterprise=exec_enterprise, record_cypher=ctx.cypher, query_cypher=ctx.cypher,
                            ensure_actor_schema=lambda: ctx.cypher(execution_graph.ACTOR_CONSTRAINT_Q), audit=ctx.audit,
                            enterprise_read=enterprise_read, mcp_call=mcp_call, mcp_read=mcp_read, plant_restore=plant_restore,
-                           close_incident_effect=close_incident_effect, recovery_reading=recovery_reading,
+                           recovery_reading=recovery_reading,
                            read_tag=ctx.latest_tag, close_incident_result=close_incident_result, clear_wait_timeouts=clear_wait_timeouts,
                            ack_timeout=ack_timeout,
                            reobservation_extended=reobservation_extended, reobservation_verdict=reobservation_verdict,
-                           outside_after_work_order=outside_after_work_order, plant_outside=plant_outside, outside_since=outside_since)
+                           plant_outside=plant_outside, disturbed=disturbed)
 
 
 def enterprise_read(name: str, params: dict) -> dict:
-    """C2: enterprise-sim 읽기(견적 · 발주 · 재고 · 예정된 정비 시간). 실패는 예외 — 값 없이 진행하지 않는다."""
+    """C2: enterprise-sim 읽기(견적 · 발주 · 재고 · 예정된 정비 시간). 실패는 ServiceRefused — 값 없이 진행하지 않는다."""
     from urllib.parse import quote, urlencode
     path, key = ENTERPRISE_READS[name]
     params = dict(params or {})
     if "{ref}" in path:
         path = path.replace("{ref}", quote(str(params.pop("ref")), safe=""))
-    url = ENTERPRISE_URL + path + (("?" + urlencode({k: v for k, v in params.items() if v is not None})) if params else "")
-    with urllib.request.urlopen(url, timeout=10) as r:
-        return json.loads(r.read())
+    return service_call(ENTERPRISE_URL, "업무 시스템", path + (("?" + urlencode({k: v for k, v in params.items() if v is not None})) if params else ""))
+
+
+def _earlier_text(earlier: list[dict]) -> str:
+    """새로 연 처리 건이 이어받은 앞 처리 건이 어떻게 됐는지(instances._take_over) — 없으면 빈 글."""
+    ended, left = ([e['name'] for e in earlier if e['ended'] is done] for done in (True, False))
+    names = lambda rows: ' · '.join(f'「{n}」' for n in dict.fromkeys(rows))      # noqa: E731
+    return ((f". 승인을 기다리던 앞 처리 건({names(ended)})은 이 처리 건에 넘기고 끝냈습니다" if ended else "")
+            + (f". 앞 처리 건({names(left)})은 아직 열려 있습니다. 처리 건 화면에서 마무리하세요" if left else ""))
 
 
 def _route_reply(rt, policy: dict, admitted: dict) -> dict:
@@ -667,10 +699,13 @@ def _route_reply(rt, policy: dict, admitted: dict) -> dict:
     target = admitted.get('definition') or policy['target']
     name = rt.definition_for({'proc_def_id': target['definition'], 'proc_def_version': target['version'], 'tenant_id': rt.tenant_id}).name
     response = policy['route'] == 'response'
+    again = admitted.get('repeat')
+    text = (f"같은 설비에서 같은 경보로 연 처리 건이 아직 진행 중이라 새로 열지 않고 그 처리 건에 적었습니다(또 울림 {again}번째). "
+            "새 처리 건은 그 처리 건이 끝난 뒤에 울린 경보부터 열립니다" if again else
+            f"「{name}」 흐름으로 처리 건을 열었습니다{_earlier_text(admitted.get('earlier') or [])}" if response else
+            f"이 경보({policy['pattern']})를 받는 배포된 흐름이 없어 현장 검토로 보냈습니다. 현장 검토에서 처리하거나, 이 경보를 받는 흐름을 배포하세요")
     return {'route': policy['route'], 'definition': dict(target, name=name), 'instance': admitted.get('instance'), 'incident': admitted.get('incident'),
-            'text': (f"배포된 흐름 「{name}」{particle(name, '이')} 이 경보를 열었습니다" if response else
-                     f"경보 {policy['pattern']}{particle(str(policy['pattern']), '을')} 받는 배포 흐름이 없어 「{name}」(현장 검토)으로 갔습니다 — 이 경보를 받는 "
-                     "흐름을 배포하거나(흐름 가져오기의 「내 경보 종류」), 현장 검토에서 처리하세요")}
+            **({'repeat': again} if again else {}), 'text': text}
 
 
 def _duplicate_alert_text(rt, alert: dict, pid: str | None) -> str:
@@ -678,11 +713,11 @@ def _duplicate_alert_text(rt, alert: dict, pid: str | None) -> str:
     「이미 열린 처리 건」이라고 했다). 바깥 감지 프로그램은 이 문장에서 「이미 열린 처리 건」 · 「이미 받았습니다」를 찾아 이어 간다."""
     inst = rt.repo.get_instance(pid) if pid else None
     if inst is None:
-        return f"이 경보({alert.get('alertId')})는 이미 받았습니다 — 그 경보가 연 처리 건 기록은 지금 없습니다. 새 사건이면 새 경보 id(alertId)로 보내세요"
+        return f"이 경보({alert.get('alertId')})는 이미 받았습니다. 그 경보로 연 처리 건 기록은 지금 없습니다. 새로 난 경보면 새 경보 번호(alertId)로 보내세요"
     if inst.get('status') == 'RUNNING':
         return f"이 경보로 이미 열린 처리 건이 있습니다: {pid}"
-    return (f"이 경보({alert.get('alertId')})는 이미 받았습니다 — 처리 건 {pid}(끝 「{rt._end_label(inst)}」)로 처리했습니다. "
-            "새 사건이면 새 경보 id(alertId)로 보내세요")
+    return (f"이 경보({alert.get('alertId')})는 이미 받았습니다. 처리 건 {pid}에서 처리했습니다(끝난 곳: {rt._end_label(inst)}). "
+            "새로 난 경보면 새 경보 번호(alertId)로 보내세요")
 
 
 def _cleared_reply(rt, alert: dict, admitted: dict) -> dict:
@@ -693,7 +728,7 @@ def _cleared_reply(rt, alert: dict, admitted: dict) -> dict:
     label = definition.state_label(state) if state else '알 수 없음'
     return {'alertId': alert.get('alertId'), 'state': 'CLEAR', 'incident': inc, 'incident_state': state,
             'instance': rows[0]['proc_inst_id'] if rows else None,
-            'text': f"해제를 사건 {inc}에 붙였습니다 — 사건: {label}"}
+            'text': f"경보가 풀린 것을 사건 {inc}에 적었습니다(지금 사건: {label})"}
 
 
 def plant_restore(asset: str, targets: list[str], approved: dict) -> dict:
@@ -701,18 +736,17 @@ def plant_restore(asset: str, targets: list[str], approved: dict) -> dict:
     targets = 승인한 조치 방법이 지식에서 줄인다고 한 외란 변수 id(service_parts.maintenance_scope) — 가상 설비는 그것만 되돌린다.
     approved = 이 복구를 낸 승인 뒤 단계 {instance, step, approved_by} — 가상 설비는 승인한 길의 변화로 보고 바깥 변화로 세지 않는다."""
     body = {"asset": asset, "type": "restore", "targets": list(targets), "approved": dict(approved)}
-    req = urllib.request.Request(PLANT_SIM_URL + "/api/fault", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"},
-                                 method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return dict(json.loads(r.read()), ok=True, url=PLANT_SIM_URL)
-    except Exception as e:  # noqa: BLE001 — 사유를 남기고 실패로(부품이 이 결과로 단계를 실패시킨다)
-        return {"ok": False, "error": "설비 시뮬레이터에 정비 복구를 요청하지 못했습니다 — 시작.bat으로 시스템을 다시 켠 뒤 다시 수행하세요",
-                "detail": f"{PLANT_SIM_URL}: {type(e).__name__}: {str(e)[:200]}"}
+        return dict(service_call(PLANT_SIM_URL, "설비 시뮬레이터", "/api/fault", body), ok=True)
+    except ServiceRefused as e:          # 사유를 남기고 실패로(부품이 이 결과로 단계를 실패시킨다)
+        return {"ok": False, "error": str(e), "unreachable": e.unreachable, "detail": e.raw}
+
+
+NO_INCIDENT = "사건 기록({})을 찾지 못했습니다"
 
 
 def _open_incident_for(ctx: ProcessContext, alert_id: str | None) -> machine.Incident | None:
-    return next((i for i in list(ctx.incidents.values()) if i.alert_id == alert_id), None)
+    return next((i for i in list(ctx.incidents.values()) if i.owns_alert(alert_id)), None)
 
 
 # ---------------------------------------------------------------- agent worker monitoring
@@ -729,18 +763,21 @@ def worker_status(url: str = WORKER_URL) -> dict:
         out["health"] = _get_json(f"{url}/health")
         out["reachable"] = True
     except Exception as e:  # noqa: BLE001
-        out["error"] = "AI 워커에 닿지 않습니다 — 시작.bat으로 시스템을 다시 켜거나 점검.bat 결과를 확인하세요"
+        out["error"] = "AI 에이전트를 실행하는 서비스에 닿지 않습니다. 시작.bat으로 시스템을 다시 켜거나 점검.bat 결과를 확인하세요"
         out["error_detail"] = f"{type(e).__name__}: {str(e)[:120]}"
         return out
     try:
         out["agents"] = (_get_json(f"{url}/agents") or {}).get("agents") or []
     except Exception as e:  # noqa: BLE001
-        out["error"] = "AI 워커는 켜져 있지만 쓸 수 있는 AI 도구 목록을 읽지 못했습니다"
+        out["error"] = "AI 에이전트를 실행하는 서비스는 켜져 있지만 쓸 수 있는 AI 도구 목록을 읽지 못했습니다"
         out["error_detail"] = f"agents: {type(e).__name__}: {str(e)[:120]}"
     return out
 
 
 # ---------------------------------------------------------------- HTTP routes (런타임이 없으면 503 instances.NOT_READY)
+UNREAD = '이미 나간 조치를 확인하지 못했습니다. 잠시 뒤 다시 하세요. '
+
+
 class StartReq(BaseModel):
     alert: dict | None = None
     definition_id: str | None = None
@@ -930,7 +967,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         rt = _rt()
         row = await _in_executor(lambda: rt.repo.get_proc_def(definition_id, rt.tenant_id, version=version))
         if row is None:
-            raise HTTPException(404, '그 정의 판본이 없습니다 — 판본 목록을 새로 고치세요')
+            raise HTTPException(404, '그 흐름 판본이 없습니다. 판본 목록을 새로 고치세요')
         return row['definition']
 
     @app.post('/api/process/definitions', status_code=201)
@@ -955,12 +992,35 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @app.get("/api/instances")
-    async def list_instances(status: str | None = None, limit: int = 100, incident: str | None = None):
+    async def list_instances(status: str | None = None, limit: int = 100, incident: str | None = None, page: bool = False, before: str | None = None,
+                             kind: str | None = None, q: str | None = None, since: str | None = None, until: str | None = None, asset: str | None = None):
+        """처리 건 목록(새것부터). page=true 면 이어 읽는 꼴 {instances, has_more, before, counts} — 다음 쪽은 before=<그 값>. kind = case(사건 처리 건) ·
+        job(질문하기 · 문서 등록이 여는 것), status = RUNNING · ENDED, q = 번호 · 이름 · 설비 · 경보 번호의 일부, since · until = 시작한 때(ISO)."""
         rt = _rt()
-        rows = await _in_executor(rt.repo.list_instances, status, min(max(limit,1),500), rt.tenant_id, incident)
-        await _in_executor(rt.annotate_list, rows)
+        cap = min(max(limit, 1), 500)
+        if not page:
+            if before or kind or q or since or until or asset:
+                raise HTTPException(400, 'before · kind · q · since · until · asset은 page=true와 함께 씁니다')
+            rows = await _in_executor(rt.repo.list_instances, status, cap, rt.tenant_id, incident)
+            return await _in_executor(_list_rows, rt, rows)
+        if kind not in (None, 'case', 'job'):
+            raise HTTPException(400, "kind는 case 또는 job입니다")
+        try:
+            start, end = (parse_iso(x) if x else None for x in (since, until))
+        except ValueError:
+            raise HTTPException(400, 'since · until은 2026-12-23T00:00:00+09:00 같은 시각이어야 합니다')
+        try:
+            got = await _in_executor(partial(rt.repo.page_instances, rt.tenant_id, limit=cap, before=before, status=status, kind=kind,
+                                             q=(q or '').strip() or None, since=start, until=end, asset=asset))
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        rows = await _in_executor(_list_rows, rt, got['rows'])
+        return {'instances': rows, 'has_more': got['has_more'], 'before': rows[-1]['proc_inst_id'] if got['has_more'] else None, 'counts': got['counts']}
+
+    def _list_rows(rt, rows: list[dict]) -> list[dict]:
+        rt.annotate_list(rows)
         # List cards need the outcome badge, never complete proposals/source documents.
-        fields = {'result_report': ('level', 'verdict', 'ok', 'status', 'outcome'),
+        fields = {'result_report': ('level', 'verdict', 'ok', 'status', 'outcome', 'notice'),
                   'test_run': ('ok', 'verdict'), 'goods_receipt': ('ok',)}
         for row in rows:
             values = engine.variables(row)
@@ -972,7 +1032,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
                 if isinstance(value, (str, bool, int, float, dict)):
                     summary.append({'key': key, 'value': value})
             row['variables_data'] = summary
-            for detail_field in ('variables', 'initial_variables', 'variable_sources', 'flow_state'):
+            for detail_field in ('initial_variables', 'variable_sources', 'flow_state'):
                 row.pop(detail_field, None)
         return rows
 
@@ -983,7 +1043,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         except instances.InstanceRemoved as e:
             raise HTTPException(404, str(e))
         if view is None:
-            raise HTTPException(404, '그 처리 건이 없습니다 — 처리 건 목록을 새로 고치세요')
+            raise HTTPException(404, '그 처리 건이 없습니다. 처리 건 목록을 새로 고치세요')
         return view
 
     @app.get("/api/instances/{proc_inst_id}/graph")
@@ -994,7 +1054,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         except instances.InstanceRemoved as e:
             raise HTTPException(404, str(e))
         if view is None:
-            raise HTTPException(404, '그 처리 건이 없습니다 — 처리 건 목록을 새로 고치세요')
+            raise HTTPException(404, '그 처리 건이 없습니다. 처리 건 목록을 새로 고치세요')
         return view
 
     @app.get('/api/instances/{proc_inst_id}/rework-preview')
@@ -1006,7 +1066,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         except (ValueError, LookupError) as e:
             raise HTTPException(409, str(e))
         except OSError as e:
-            raise HTTPException(503, '재작업 효과 조회가 실패했습니다: ' + str(e)[:200])
+            raise HTTPException(503, UNREAD + str(e)[:200])
 
     @app.get('/api/instances/{proc_inst_id}/effects')
     async def instance_effects(proc_inst_id: str):
@@ -1018,7 +1078,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         except (ValueError, LookupError) as e:
             raise HTTPException(409, str(e))
         except OSError as e:
-            raise HTTPException(503, '효과 조회가 실패했습니다: ' + str(e)[:200])
+            raise HTTPException(503, UNREAD + str(e)[:200])
 
     @app.post('/api/instances/{proc_inst_id}/effects/compensate')
     async def compensate_effects(proc_inst_id: str, req: EffectReq):
@@ -1031,7 +1091,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         except (ValueError, LookupError) as e:
             raise HTTPException(409, str(e))
         except OSError as e:
-            raise HTTPException(503, '보상 접수 또는 효과 조회가 실패했습니다: ' + str(e)[:200])
+            raise HTTPException(503, UNREAD + str(e)[:200])
 
     @app.post('/api/instances/{proc_inst_id}/effects/review')
     async def review_effects(proc_inst_id: str, req: EffectReq):
@@ -1044,7 +1104,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         except (ValueError, LookupError) as e:
             raise HTTPException(409, str(e))
         except OSError as e:
-            raise HTTPException(503, '확인 접수 또는 효과 조회가 실패했습니다: ' + str(e)[:200])
+            raise HTTPException(503, UNREAD + str(e)[:200])
 
     @app.post('/api/instances/{proc_inst_id}/rework')
     async def request_rework(proc_inst_id: str, req: ReworkReq):
@@ -1058,7 +1118,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         except (ValueError, LookupError) as e:
             raise HTTPException(409, str(e))
         except OSError as e:
-            raise HTTPException(503, '재작업 접수 또는 효과 조회가 실패했습니다: ' + str(e)[:200])
+            raise HTTPException(503, UNREAD + str(e)[:200])
 
     @app.get("/api/agents/status")
     async def agents_status():
@@ -1075,14 +1135,14 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
             if req.alert is not None and req.alert.get('state') == 'CLEAR':
                 admitted = await admit_alert(req.alert)
                 if admitted.get('duplicate'):
-                    raise HTTPException(409, f"경보 {req.alert.get('alertId')}의 해제는 이미 받았습니다")
+                    raise HTTPException(409, f"경보 {req.alert.get('alertId')}{particle(str(req.alert.get('alertId')), '이')} 풀린 것은 이미 받았습니다")
                 return await _in_executor(_cleared_reply, rt, req.alert, admitted)
             if req.alert is not None:
                 policy = await _in_executor(rt.alert_policy, req.alert.get('pattern'))
                 target = policy['target']
                 if req.definition_id and (req.definition_id, req.version or target['version']) != (target['definition'], target['version']):
-                    raise HTTPException(409, f"이 경보({req.alert.get('pattern')})는 배포된 흐름 {target['definition']} {target['version']}{particle(target['version'], '이')} 엽니다 — "
-                                             "흐름을 바꾸려면 그 흐름을 배포하세요")
+                    raise HTTPException(409, f"이 경보({req.alert.get('pattern')})는 지금 배포된 흐름({target['definition']} 판본 {target['version']})이 받습니다. "
+                                             "다른 흐름으로 받으려면 그 흐름을 배포하세요")
                 admitted = await admit_alert(req.alert)
                 if admitted.get('duplicate'):
                     raise HTTPException(409, await _in_executor(_duplicate_alert_text, rt, req.alert, admitted.get('instance')))
@@ -1093,35 +1153,37 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
                 # 따라 고치지 않아도 된다. 배포한 판본이 없으면 짐작하지 않고 그 까닭으로 거절한다
                 version = req.version or await _in_executor(rt.repo.deployed_version, req.definition_id, rt.tenant_id)
                 if not version:
-                    raise ValueError(f"흐름 {req.definition_id}에 배포한 판본이 없습니다 — 시작할 판본(version)을 적거나 「판본 · 배포」에서 배포하세요")
+                    raise ValueError(f"흐름 {req.definition_id}에 배포한 판본이 없습니다. 시작할 판본(version)을 적거나 그 흐름을 배포하세요")
                 inst = await _in_executor(rt.start_definition, req.definition_id, version, req.event_id, req.variables, None, req.name)
                 if inst is None:
-                    raise HTTPException(409, f"같은 요청 id({req.event_id})로 이미 시작한 처리 건이 있습니다")
+                    raise HTTPException(409, f"같은 요청 번호({req.event_id})로 이미 시작한 처리 건이 있습니다")
             else:
-                raise ValueError('시작할 정의(definition_id · version · event_id) 또는 경보(alert)가 필요합니다')
+                raise ValueError('시작할 흐름(definition_id · event_id)이나 경보(alert)를 보내세요')
         except LookupError as e:
             raise HTTPException(404, str(e))
         except ValueError as e:
             raise HTTPException(400, str(e))
-        except TimeoutError as e:
+        except (TimeoutError, instances.SourceUnavailable) as e:
             raise HTTPException(503, str(e))
         return inst
 
     @app.get("/api/todolist")
     async def list_todolist(response: Response, status: str | None = None, user_id: str | None = None, agent_orch: str | None = None,
-                            proc_inst_id: str | None = None, limit: int = 200):
-        """작업 행 목록(오래된 것부터). P4 (audit2): proc_inst_id 를 주면 그 처리 건의 행을 자르지 않고 모두 돌려준다(처리 건 화면 계약:
+                            proc_inst_id: str | None = None, limit: int = 200, people: bool = False):
+        """people=true 면 사람이 할 단계 · 사람에게 온 질문 · 사람 조치를 기다리며 멈춘 단계(칸 stuck 이 그 종류)와 그 처리 건의 타이머만(procdb.people_workitems).
+        작업 행 목록(오래된 것부터). P4 (audit2): proc_inst_id 를 주면 그 처리 건의 행을 자르지 않고 모두 돌려준다(처리 건 화면 계약:
         ?proc_inst_id=<id>&status=IN_PROGRESS). 처리 건 없이 읽으면 limit(최대 500)을 넘는 만큼 **가장 오래된** 행을 뺀다(전에는 가장 새 행이
         빠졌다) — 잘렸으면 머리 X-Todolist-Truncated: 1."""
         rt = _rt()
         if proc_inst_id:
             return await _in_executor(lambda: rt.repo.list_workitems(proc_inst_id, status, user_id, agent_orch, None, rt.tenant_id))
         cap = min(max(limit, 1), 500)
-        rows = await _in_executor(lambda: rt.repo.list_workitems(None, status, user_id, agent_orch, cap + 1, rt.tenant_id, newest=True))
+        rows = await _in_executor(lambda: rt.repo.people_workitems(rt.tenant_id, status, cap + 1) if people else
+                                  rt.repo.list_workitems(None, status, user_id, agent_orch, cap + 1, rt.tenant_id, newest=True))
         if len(rows) > cap:
             response.headers["X-Todolist-Truncated"] = "1"
             rows = rows[1:]
-        return rows
+        return [dict(r, stuck=instances.stuck_kind(r) if r.get("tool") is not None else None) for r in rows] if people else rows
 
     @app.get("/api/todolist/{wid}")
     async def get_todolist_item(wid: str):
@@ -1129,7 +1191,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         try:
             return await _in_executor(rt.workitem_view,wid)
         except KeyError:
-            raise HTTPException(404, '그 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except instances.InstanceRemoved as e:
             raise HTTPException(404, str(e))
         except (ValueError,LookupError) as e:
@@ -1142,14 +1204,14 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
             rt = _rt()
             item = await _in_executor(rt.workitem_view,wid)
             if item['tool'] == approval_part.CARD_TOOL:
-                raise HTTPException(403,'조치 후보 승인은 /select의 역할 검사를 거쳐야 합니다')
+                raise HTTPException(403,'조치 후보를 승인하는 단계입니다. 처리 건 화면의 [승인]으로 승인하세요')
             if item['tool'] == approval_part.TOOL:
-                raise HTTPException(403,'사람 승인(안 고르기)은 /approve의 역할 검사를 거쳐야 합니다')
+                raise HTTPException(403,'안을 골라 승인하는 단계입니다. 처리 건 화면의 [승인]으로 승인하세요')
             if item.get('agent_mode') or item.get('agent_orch'):
-                raise HTTPException(403,'사람 작업만 이 경로로 제출할 수 있습니다')
+                raise HTTPException(403,'사람이 하는 단계만 제출할 수 있습니다')
             return await _in_executor(rt.submit_human, wid, req.output, req.by)
         except KeyError:
-            raise HTTPException(404, '그 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as e:
             raise HTTPException(403, str(e))
         except ValueError as e:
@@ -1161,7 +1223,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         try:
             return await _in_executor(_rt().close_agent_task, wid, req.by, req.reason)
         except KeyError:
-            raise HTTPException(404, '그 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as e:
             raise HTTPException(403, str(e))
         except ValueError as e:
@@ -1173,7 +1235,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         try:
             return await _in_executor(_rt().cancel_agent_task, wid, req.by, req.reason)
         except KeyError:
-            raise HTTPException(404, '그 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as e:
             raise HTTPException(403, str(e))
         except ValueError as e:
@@ -1184,7 +1246,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         try:
             return await _in_executor(_rt().preview_choice,wid,req.decision,req.option,req.parameters)
         except KeyError:
-            raise HTTPException(404, '그 승인(조치 선택) 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 승인 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except ValueError as exc:
             raise HTTPException(409,str(exc))
 
@@ -1194,13 +1256,11 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         rt = _rt()
         try:
             out = await _in_executor(lambda: rt.select(wid, req.decision, req.option, req.by, req.role, req.reason,
-                                    req.fan_pct, req.load_pct, review_id=req.review_id))
-            approval = await _in_executor(rt.repo.get_approval, wid, rt.tenant_id)
-            out['approval_status'] = approval['status']
-            out['enterprise_results'] = approval['results']
+                                    req.fan_pct, req.load_pct, review_id=req.review_id, deliver=False))
+            _schedule(rt.deliver_approval, wid)          # 승인은 저장됐다 — 조건 재확인과 뒤의 시스템 단계는 응답을 붙잡지 않고 이어서 한다
             return out
         except KeyError:
-            raise HTTPException(404, '그 승인(조치 선택) 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 승인 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as e:
             _ctx.audit("-", req.by, "DECISION_DENIED", {"decision": req.decision, "option": req.option, "role": req.role, "reason": str(e)})
             raise HTTPException(403, str(e))
@@ -1218,7 +1278,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         try:
             return await _in_executor(_rt().reject_card, wid, req.decision, req.by, req.role, req.reason)
         except KeyError:
-            raise HTTPException(404, '그 승인(조치 선택) 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 승인 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as e:
             _ctx.audit("-", req.by, "DECISION_DENIED", {"decision": req.decision, "option": None, "role": req.role, "reason": str(e)})
             raise HTTPException(403, str(e))
@@ -1231,7 +1291,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         try:
             return await _in_executor(_rt().approve, wid, req.decision, req.option, req.by, req.role, req.reason)
         except KeyError:
-            raise HTTPException(404, '그 승인 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 승인 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as e:
             _ctx.audit("-", req.by, "APPROVAL_DENIED", {"workitem": wid, "role": req.role, "reason": str(e)})
             raise HTTPException(403, str(e))
@@ -1243,7 +1303,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         try:
             return await _in_executor(_rt().retry_approval, wid, req.by, req.role)
         except KeyError:
-            raise HTTPException(404, '그 승인 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 승인 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as e:
             raise HTTPException(403, str(e))
         except ValueError as e:
@@ -1251,13 +1311,13 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
 
     @app.post('/api/todolist/{wid}/effect-retry')
     async def retry_effect_step(wid: str, req: ApprovalRetryReq):
-        """재시도를 다 쓰고 멈춘 승인 뒤 단계(정비 요청 등록 · 승인 뒤 MCP 호출)를 승인한 내용 그대로 다시 보낸다(instances.retry_effect_step)."""
+        """멈춘 시스템 단계 하나를 다시 한다 — 승인한 내용을 다시 보내거나(effect_retry), 보낼 승인이 없는 단계를 다시 한다(step_retry)."""
         rt=_rt()
         try:
             await _in_executor(rt.retry_effect_step, wid, req.by, req.role)
             return await _in_executor(rt.repo.get_workitem,wid)
         except KeyError:
-            raise HTTPException(404, '그 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as e:
             raise HTTPException(403,str(e))
         except ValueError as e:
@@ -1268,26 +1328,26 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         try:
             return await _in_executor(_rt().preview_approval_discard, wid, req.by, req.role)
         except KeyError:
-            raise HTTPException(404, '그 승인 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 승인 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as exc:
             raise HTTPException(403, str(exc))
         except ValueError as exc:
             raise HTTPException(409, str(exc))
         except Exception as exc:
-            raise HTTPException(503, '실행 효과 조회 실패: ' + str(exc)[:200])
+            raise HTTPException(503, UNREAD + str(exc)[:200])
 
     @app.post('/api/todolist/{wid}/approval-discard')
     async def discard_approval(wid: str, req: ApprovalDiscardReq):
         try:
             return await _in_executor(_rt().discard_approval, wid, req.by, req.role, req.reason, req.request_id)
         except KeyError:
-            raise HTTPException(404, '그 승인 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 승인 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as exc:
             raise HTTPException(403, str(exc))
         except ValueError as exc:
             raise HTTPException(409, str(exc))
         except Exception as exc:
-            raise HTTPException(503, '폐기 처리 실패: ' + str(exc)[:200])
+            raise HTTPException(503, '승인을 폐기하지 못했습니다. 잠시 뒤 다시 하세요. ' + str(exc)[:200])
 
     @app.post('/api/todolist/{wid}/reassess')
     async def reassess_task(wid: str, req: ReassessmentReq):
@@ -1297,7 +1357,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         except PermissionError as exc:
             raise HTTPException(403,str(exc))
         except KeyError:
-            raise HTTPException(404, '그 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except ValueError as exc:
             raise HTTPException(409,str(exc))
 
@@ -1309,7 +1369,7 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
         try:
             return await _in_executor(_rt().answer_human, wid, req.job_id, req.answer, by)
         except KeyError:
-            raise HTTPException(404, '그 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+            raise HTTPException(404, '그 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         except PermissionError as e:
             raise HTTPException(403, str(e))
         except ValueError as e:
@@ -1327,14 +1387,14 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
             raise HTTPException(400,'proc_inst_id 또는 todo_id를 지정하세요')
         try:
             if proc_inst_id and await _in_executor(rt.instance_view,proc_inst_id) is None:
-                raise HTTPException(404, '그 처리 건이 없습니다 — 처리 건 목록을 새로 고치세요')
+                raise HTTPException(404, '그 처리 건이 없습니다. 처리 건 목록을 새로 고치세요')
         except instances.InstanceRemoved as e:
             raise HTTPException(404,str(e))
         if todo_id:
             try:
                 await _in_executor(rt.workitem_view,todo_id)
             except KeyError:
-                raise HTTPException(404, '그 단계가 없습니다 — 처리 건 화면을 새로 고치세요')
+                raise HTTPException(404, '그 단계가 없습니다. 처리 건 화면을 새로 고치세요')
         limit = max(1, min(int(limit), EVENTS_PAGE_MAX))
         try:
             rows = await _in_executor(rt.repo.list_events, proc_inst_id, todo_id, limit + 1, before)

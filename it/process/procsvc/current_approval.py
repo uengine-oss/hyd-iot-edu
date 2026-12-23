@@ -6,11 +6,16 @@ import urllib.request
 from copy import deepcopy
 
 
+def refused(reasons):
+    """승인을 받지 않는 까닭들을 한 문단으로. 까닭마다 한 문장이다."""
+    return '지금 조건에서는 이 승인을 받을 수 없습니다. ' + '. '.join(str(r).rstrip('. ') for r in reasons)
+
+
 class ApprovalReviewRequired(ValueError):
     """A completed source assessment explicitly refuses the saved consent."""
     def __init__(self, report):
         self.report = deepcopy(report)
-        super().__init__('현재 조건에서 승인을 보류합니다: ' + '; '.join(report.get('reasons') or ['새 판단과 승인이 필요합니다']))
+        super().__init__(refused(report.get('reasons') or ['새 판단과 승인이 필요합니다']))
 
 
 def _detail(exc):
@@ -39,13 +44,13 @@ def check(decision, option, role, consented_at=None):
         if exc.code == 409 and detail:
             raise ApprovalReviewRequired({'allowed': False, 'decision': (decision or {}).get('id'), 'option': option,
                                           'reasons': [detail], 'source': 'agent approval-check 409'}) from exc
-        raise ValueError(f'지금 조건에서 승인해도 되는지 판단 서비스가 확인하지 못했습니다(응답 {exc.code}{" — " + detail if detail else ""}). '
+        raise ValueError(f'지금 조건에서 승인해도 되는지 판단 서비스가 확인하지 못했습니다(응답 {exc.code}{": " + detail if detail else ""}). '
                          '잠시 뒤 다시 승인하고, 계속되면 점검.bat 결과를 확인하세요') from exc
     except (OSError, ValueError) as e:
-        raise ValueError('지금 조건에서 승인해도 되는지 판단 서비스에 닿지 못했습니다 — 잠시 뒤 다시 승인하고, 계속되면 점검.bat 결과를 '
+        raise ValueError('지금 조건에서 승인해도 되는지 확인하는 판단 서비스에 닿지 못했습니다. 잠시 뒤 다시 승인하고, 계속되면 점검.bat 결과를 '
                          '확인하세요') from e
     if not isinstance(report, dict) or report.get('decision') != decision['id'] or report.get('option') != option:
-        raise ValueError('현재 조건 검사 응답이 승인 대상과 일치하지 않습니다')
+        raise ValueError('지금 조건을 확인한 결과가 승인하려는 안의 것이 아닙니다. 다시 승인하세요')
     return report
 
 
@@ -55,7 +60,7 @@ def require(checker, decision, option, role, consented_at=None):
         raise ApprovalReviewRequired(report)
     if not isinstance(report, dict) or report.get('allowed') is not True:
         reasons = report.get('reasons') if isinstance(report, dict) else None
-        raise ValueError('현재 조건에서 승인을 보류합니다: ' + '; '.join(reasons or ['검사 결과를 확인할 수 없습니다']))
+        raise ValueError(refused(reasons or ['확인한 결과를 읽을 수 없습니다']))
     return report
 
 
@@ -69,4 +74,4 @@ def preview(decision, option, parameters):
     except urllib.error.HTTPError as exc:
         raise ValueError(_detail(exc) or f'지금 조건으로 새 예측을 만들 수 없습니다(판단 서비스 응답 {exc.code})') from exc
     except (OSError,ValueError) as exc:
-        raise ValueError('새 예측을 만들 판단 서비스에 닿지 못했습니다 — 잠시 뒤 다시 [새 예측 검토]를 누르세요') from exc
+        raise ValueError('새 예측을 만드는 판단 서비스에 닿지 못했습니다. 잠시 뒤 다시 [예측 다시 보기]를 누르세요') from exc

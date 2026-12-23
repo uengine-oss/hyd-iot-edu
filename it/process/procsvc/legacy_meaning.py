@@ -32,11 +32,13 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 from sqlglot.tokens import TokenType
 
+from hydcommon.words import particle
+
 from . import engine
 from .ddl import display_identifier, identifier, quoted, statement_groups
 
 DEFINITION_ID = 'legacy_column_meaning'
-VERSION = '1.0'
+VERSION = '1.1'      # 1.1 (2026-12-23): 흐름 · 단계 이름을 화면이 쓰는 말로. AI에게 주는 지시문은 그대로다
 ACTIVITY = 'task:legacy-meaning'
 CONTRACT = 'legacy-meaning-candidates-v1'
 EVENT_PREFIX = 'legacy-meaning:'
@@ -67,12 +69,12 @@ columns의 열마다 뜻 후보를 하나씩 내세요. 근거는 columns[].name
 
 
 def definition():
-    return dict(processDefinitionId=DEFINITION_ID, processDefinitionName='옛 DB 열 뜻 후보 제안', version=VERSION,
+    return dict(processDefinitionId=DEFINITION_ID, processDefinitionName='옛 DB 뜻 복원', version=VERSION,
                 roles=[dict(name='AI 에이전트', endpoint='sys:agent')],
                 data=[dict(name='legacy_request', type='Object'), dict(name='meanings', type='Object')],
                 events=[dict(id='start', type='startEvent', name='뜻 후보 요청'),
-                        dict(id='end', type='endEvent', name='후보 제안 완료')],
-                activities=[dict(id=ACTIVITY, name='코드 이름 열의 뜻 후보 제안', type='userTask',   # A116 product shape
+                        dict(id='end', type='endEvent', name='뜻 후보 받음')],
+                activities=[dict(id=ACTIVITY, name='열 이름의 뜻 찾기', type='userTask',   # A116 product shape
                                  role='AI 에이전트', agentMode='COMPLETE', orchestration='cliagents',
                                  tool='formHandler:legacy_meanings', inputData=['legacy_request'], outputData=['meanings'],
                                  instruction=INSTRUCTION)],
@@ -113,15 +115,15 @@ def sample_rows(text: str, tables) -> dict:
     for group in statement_groups(text):
         if group[0].token_type != TokenType.INSERT:
             if group[0].text.upper() == 'COPY':
-                notes.append('COPY 블록의 행은 읽지 않습니다 (INSERT … VALUES만)')
+                notes.append('COPY 문은 읽지 않습니다(표본 행은 INSERT … VALUES에서만 읽습니다)')
             continue
         source = text[group[0].start:group[-1].end + 1]
         try:
             tree = sqlglot.parse_one(source, read='postgres')
         except SqlglotError as error:
-            raise ValueError(f'INSERT 구문 오류: {error}') from error
+            raise ValueError(f'{group[0].line}번째 줄의 INSERT 문을 읽지 못했습니다') from error
         if not isinstance(tree, exp.Insert) or not isinstance(tree.expression, exp.Values):
-            notes.append('INSERT … SELECT는 읽지 않습니다')
+            notes.append('INSERT … SELECT 문은 읽지 않습니다(표본 행은 INSERT … VALUES에서만 읽습니다)')
             continue
         target = tree.this
         table = target.this if isinstance(target, exp.Schema) else target
@@ -131,20 +133,20 @@ def sample_rows(text: str, tables) -> dict:
         else:   # 같은 덤프의 이름 없는 INSERT 는 이름 없는 CREATE 와 같은 스키마(연결의 search_path — ingest.parse_ddl default_schema)
             same = [s for s, n in known if n == name]
             if len(same) > 1:
-                raise ValueError(f'스키마 없는 INSERT 대상이 여러 스키마에 있습니다: {display_identifier(name)} ({", ".join(sorted(same))})')
+                raise ValueError(f'INSERT 문의 표 {display_identifier(name)}{particle(name, "이")} 여러 스키마에 있어 어느 표인지 알 수 없습니다({", ".join(sorted(same))})')
             schema = same[0] if same else 'public'
         key = (schema, name)
         if key not in known:
-            notes.append(f'정의가 없는 테이블의 INSERT는 건너뜀: {display_identifier(key[1])}')
+            notes.append(f'표 정의가 없는 표의 INSERT는 읽지 않았습니다: {display_identifier(key[1])}')
             continue
         columns = [identifier(c) for c in target.expressions] if isinstance(target, exp.Schema) else known[key]
         if set(columns) - set(known[key]):
-            raise ValueError(f'INSERT 열이 DDL에 없습니다: {schema}.{key[1]}')
+            raise ValueError(f'INSERT 문에 표 정의에 없는 열이 있습니다: {schema}.{key[1]}')
         slot = out.setdefault(key, {'columns': known[key], 'rows': [], 'total': 0})
         for tup in tree.expression.expressions:
             values = tup.expressions if isinstance(tup, exp.Tuple) else [tup]
             if len(values) != len(columns):
-                raise ValueError(f'INSERT 값 개수가 열 개수와 다릅니다: {schema}.{key[1]}')
+                raise ValueError(f'INSERT 문의 값 개수가 열 개수와 다릅니다: {schema}.{key[1]}')
             slot['total'] += 1
             if len(slot['rows']) < MAX_SAMPLE_ROWS:
                 row = dict(zip(columns, (_literal(v) for v in values)))
@@ -254,7 +256,7 @@ def request(*, filename, text, tables, ontology, datasource, catalog, by) -> dic
     tags = [a.get('tag') for a in ontology.get('assets') or []]
     p = profile(tables, text, tags)
     if not p['columns']:
-        raise ValueError('뜻을 복원할 열이 없습니다 — 모든 열에 주석(업무 뜻)이 있습니다')
+        raise ValueError('뜻을 찾을 열이 없습니다. 모든 열에 뜻이 적혀 있습니다.')
     return {'source': {'filename': filename, 'sha256': text_sha256(text), 'datasource': datasource, 'catalog': catalog},
             'tables': [{'table': t.qualified, 'schema': t.schema, 'name': t.name, 'comment': t.comment,
                         'columns': [c.name for c in t.columns]} for t in tables],
@@ -412,7 +414,7 @@ def candidates_of(rt, pid):
     """The validated candidates of a finished run, or ValueError — a review needs something to decide on."""
     inst, req, wi, state = load(rt, pid)
     if wi['status'] != 'DONE':
-        raise ValueError('AI 후보가 아직 없습니다 — 작업이 끝난 뒤 검토하세요')
+        raise ValueError('AI가 아직 뜻 후보를 내지 않았습니다. 후보가 나온 뒤 검토하세요.')
     return req, wi, validate_candidates(req, (wi.get('output') or {}).get('meanings'))['items']
 
 
@@ -421,19 +423,19 @@ def validate_review(req, candidates, body) -> dict:
     """APPROVE takes the candidate as is · EDIT takes the person's meaning/unit/link · REJECT takes nothing. Columns the person did
     not decide stay undecided (not reflected)."""
     if not isinstance(body, dict):
-        raise ValueError('검토 내용이 필요합니다')
+        raise ValueError('검토한 내용이 오지 않았습니다. 화면을 새로 고친 뒤 다시 하세요.')
     by = str(body.get('by') or '').strip()[:120]
     if not by:
-        raise ValueError('검토자 이름이 필요합니다')
+        raise ValueError('담당자 정보가 없어 검토를 저장하지 않았습니다. 화면을 새로 고친 뒤 다시 하세요.')
     decisions = body.get('decisions')
     if not isinstance(decisions, list) or not decisions:
-        raise ValueError('결정(승인 · 고치기 · 거부)이 하나 이상 필요합니다')
+        raise ValueError('승인 · 고치기 · 제외 가운데 하나를 열 하나 이상에서 고른 뒤 저장하세요.')
     by_col = {c['column']: c for c in candidates}
     cols = {c['key']: c for c in req['columns']}
     seen, out = set(), []
     for d in decisions:
         if not isinstance(d, dict) or d.get('column') not in by_col:
-            raise ValueError('후보에 없는 열의 결정입니다')
+            raise ValueError('뜻 후보에 없는 열입니다. 후보를 다시 여세요.')
         key = d['column']
         if key in seen:
             raise ValueError(f'같은 열을 두 번 결정했습니다: {key}')
@@ -446,7 +448,7 @@ def validate_review(req, candidates, body) -> dict:
         note = str(d.get('note') or '').strip()[:300]
         if verdict == 'APPROVE':
             if cand['status'] != 'proposed':
-                raise ValueError(f'근거 없음 후보는 승인할 수 없습니다 — 고치기 또는 거부: {key}')
+                raise ValueError(f'AI가 뜻을 찾지 못한 열은 승인할 수 없습니다. 고치기나 제외를 고르세요: {key}')
             after = {k: deepcopy(cand[k]) for k in ('meaning', 'unit', 'link')}
         elif verdict == 'EDIT':
             after = {'meaning': _text(d.get('meaning'), f'{key} 뜻', 80), 'unit': _unit(d.get('unit') or None, key),
@@ -518,9 +520,10 @@ def apply_links(plan, refl, review_id):
         if touched:
             item['meaningReview'] = review_id
             applied.append(key)
-    from .ingest import display_identifier, no_asset_key
-    gone = {no_asset_key(f'{display_identifier(schema)}.{display_identifier(table)}') for schema, table in asset_cols}      # 설비 식별 열을 정한 표의 「설비 식별 열 없음」 경고는 이제 사실이 아니다
-    plan['warnings'] = [w for w in plan.get('warnings') or [] if w not in gone]
+    from .ingest import SOURCES, warnings_of
+    keyed = {f'{display_identifier(schema)}.{display_identifier(table)}' for schema, table in asset_cols}      # 설비 식별 열을 정한 표의 「설비를 가리키는 열이 없는 표」는 이제 사실이 아니다
+    plan['unkeyed'] = [t for t in plan['unkeyed'] if t not in keyed]
+    plan['warnings'] = warnings_of(plan['unsure'], plan['unkeyed'], (SOURCES.get(plan['datasource']) or {}).get('label') or plan['datasource'])
     return applied
 
 

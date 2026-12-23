@@ -25,8 +25,10 @@ def fingerprint(value):
 
 
 def number(value):
-    if value is None or isinstance(value, bool):
-        raise ValueError('ranking requires a known numeric value')
+    if value is None:
+        raise ValueError('순위 점수를 계산하는 데 쓰는 값이 확인되지 않았습니다')
+    if isinstance(value, bool):
+        raise ValueError('순위 점수를 계산하는 식이 참 · 거짓 값을 숫자로 쓰고 있습니다 — 지식의 순위 규칙을 확인하세요')
     try:
         result = float(value)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -146,7 +148,7 @@ def evaluate_expression(text, context):
                     if a is not None and b is not None: raise ValueError('ranking is/is not only supports None')
                     hit=(a is b) if isinstance(op,ast.Is) else (a is not b)
                 else:
-                    if a is None or b is None: raise ValueError('ranking comparison input is unknown')
+                    if a is None or b is None: raise ValueError('순위 점수를 계산하는 데 쓰는 값이 확인되지 않았습니다')
                     if isinstance(a,bool) or isinstance(b,bool):
                         if type(a) is not bool or type(b) is not bool or not isinstance(op,(ast.Eq,ast.NotEq)):
                             raise ValueError('ranking boolean types must match')
@@ -174,8 +176,15 @@ def calculate(text, context):
     return number(evaluate_expression(text, context))
 
 
-def score(policy, features, facts):
+def _names(text):
+    return {node.id for node in ast.walk(ast.parse(text,mode='eval')) if isinstance(node,ast.Name)}
+
+
+def score(policy, features, facts, unknown=()):
+    """unknown: 값을 모르는 특성. 그 특성을 읽는 항목은 어느 쪽으로도 치지 않고 0점으로 두고, 그 항목의 이름을 uncounted 에 남긴다."""
     policy=validate(policy)
     context=dict(features, **{alias:facts.get(var) for alias,var in policy['inputs'].items()})
-    parts={key:round(calculate(expr,context),2) for key,expr in policy['components'].items()}
-    return {'score':round(number(sum(parts.values())),2),'scoreParts':parts}
+    uncounted=[key for key,expr in policy['components'].items() if _names(expr) & set(unknown)]
+    parts={key:0 if key in uncounted else round(calculate(expr,context),2) for key,expr in policy['components'].items()}
+    out={'score':round(number(sum(parts.values())),2),'scoreParts':parts}
+    return dict(out,uncounted=uncounted) if uncounted else out

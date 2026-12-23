@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 from . import engine
 
 DEFINITION_ID = 'manual_golden_check'
-VERSION = '1.1'
+VERSION = '1.2'      # 1.2 (2026-12-23): 흐름 · 시작 이름을 화면이 쓰는 말로(「골든 퀘스천」 → 「확인 질문」). AI에게 주는 지시문은 그대로다
 ACTIVITY = 'task:golden'
 CONTRACT = 'manual-golden-report-v1'
 STATUSES = ('answerable', 'partially_answerable', 'not_yet_answerable')
@@ -34,10 +34,10 @@ confidence: high | medium | low. 답할 수 없는 질문을 답할 수 있다�
 
 
 def definition():
-    return dict(processDefinitionId=DEFINITION_ID, processDefinitionName='문서별 골든 퀘스천 확인', version=VERSION,
+    return dict(processDefinitionId=DEFINITION_ID, processDefinitionName='매뉴얼 확인 질문', version=VERSION,
                 roles=[dict(name='AI 에이전트', endpoint='sys:agent')],
                 data=[dict(name='golden_request', type='Object'), dict(name='golden_report', type='Object')],
-                events=[dict(id='start', type='startEvent', name='골든 퀘스천 확인 요청'),
+                events=[dict(id='start', type='startEvent', name='질문 확인 요청'),
                         dict(id='end', type='endEvent', name='보고 완료')],
                 activities=[dict(id=ACTIVITY, name='이 문서로 답할 수 있는 질문 확인', type='userTask',   # A116 product shape
                                  role='AI 에이전트', agentMode='COMPLETE', orchestration='cliagents',
@@ -50,11 +50,11 @@ def definition():
 
 def validate_questions(questions):
     if not isinstance(questions, list) or not 1 <= len(questions) <= MAX_QUESTIONS:
-        raise ValueError(f'골든 퀘스천은 1~{MAX_QUESTIONS}개의 목록이어야 합니다')
+        raise ValueError(f'질문은 한 번에 1개에서 {MAX_QUESTIONS}개까지 적습니다')
     out = []
     for q in questions:
         if not isinstance(q, str) or not q.strip() or len(q) > MAX_QUESTION_CHARS:
-            raise ValueError(f'질문은 비어 있지 않은 {MAX_QUESTION_CHARS}자 이하 문자열이어야 합니다')
+            raise ValueError(f'질문 하나는 {MAX_QUESTION_CHARS}자까지 적습니다')
         if q.strip() in out:
             raise ValueError('같은 질문이 두 번 있습니다')
         out.append(q.strip())
@@ -72,7 +72,7 @@ def batch_knowledge(session, tenant, batch):
             raise KeyError(batch)
         record = row['b']
         if record['status'] != 'ACTIVE' or row['head'] != batch:
-            raise ValueError('현재 판본(head)인 배치만 골든 퀘스천을 확인할 수 있습니다')
+            raise ValueError('지금 적재된 판본에만 질문할 수 있습니다. 문서 목록을 다시 여세요')
         # C1: what the document owns is its journal (head snapshot) — knowledge labels carry no _manual_document property
         snap = tx.run('MATCH (d:ManualIngestionDocument {id:$id}) RETURN d.snapshot AS s', id=record['document']).single()
         nodes = sorted(({'labels': n['labels'], 'p': n['props']} for n in json.loads(snap['s'] if snap and snap['s'] else '{}').get('nodes', [])),
@@ -89,7 +89,7 @@ def batch_knowledge(session, tenant, batch):
 def request(record, questions, by):
     # 누가 = 문서 적재 · 되돌리기와 같은 담당자 이름(빈 값이면 감사 기록이 「-」로 남았다 — 전수 대조 03-17)
     if not isinstance(by, str) or not by.strip():
-        raise ValueError('질문을 확인하는 담당자가 필요합니다')
+        raise ValueError('담당자 정보가 없어 질문을 보내지 않았습니다. 화면을 새로 고친 뒤 다시 하세요')
     return dict(batch=record['batch'], document=record['document'], source_id=record['source_id'], filename=record['filename'],
                 questions=validate_questions(questions), knowledge=record['knowledge'], by=str(by or '').strip()[:120])
 
@@ -99,7 +99,7 @@ def start(rt, req, request_id):
     rt.register_definition(definition())
     event_id = EVENT_PREFIX + req['batch'] + ':' + request_id
     inst = rt.start_definition(DEFINITION_ID, VERSION, event_id, values={'golden_request': req},
-                               name=f"{req['filename']} 골든 퀘스천 {len(req['questions'])}개")
+                               name=f"{req['filename']} 확인 질문 {len(req['questions'])}개")
     return inst or rt.repo.find_event_instance(rt.tenant_id, DEFINITION_ID, event_id)
 
 
@@ -107,7 +107,7 @@ def validate_report(req, report):
     """Structure, the questions verbatim, enum values, and grounding: an answerable/partial item cites ids of this
     document; an id outside the document is a defect. Raises ValueError (→ correction feedback for the agent)."""
     if not isinstance(req, dict) or not isinstance(report, dict):
-        raise ValueError('골든 퀘스천 보고가 필요합니다')
+        raise ValueError('확인 질문 보고가 필요합니다')
     items = report.get('items')
     questions = req.get('questions') or []
     if not isinstance(items, list) or len(items) != len(questions):

@@ -3,7 +3,7 @@
     GET    /api/agent-authoring/options                  폼 선택지: 등록된 도구 서버와 붙일 수 있는지(mcp_registry.selectable) · 스킬 · 수업 모델
     POST   /api/agents                                   새 에이전트 {name, role, goal, persona, model, tools[], skills[]} → origin=user
     PUT    /api/agents/{id}                              고치기(내가 만든 것만 — 기본은 403 + 사유). 모든 칸을 보낸다(빠진 칸은 422)
-    DELETE /api/agents/{id}?by=                          지우기(내가 만든 것만; 실행 중이면 409, 열린 단계는 기본 담당으로 되돌림)
+    DELETE /api/agents/{id}?by=                          지우기(내가 만든 것만; 실행 중이거나 흐름이 단계를 맡겼으면 409, 열린 단계는 기본 담당으로 되돌림)
     POST   /api/agents/{id}/clone                        복제해서 고치기 {name?} — 기본 에이전트도 됨(사본은 origin=user)
     POST   /api/agents/{id}/skills                       {skill_name} 붙이기  ·  DELETE /api/agents/{id}/skills/{name} 떼기
     POST   /api/skills                                   새 스킬 {skill_name, description, content(SKILL.md)} — 빈 본문 · 이름 중복은 거절
@@ -159,7 +159,8 @@ def mount(app: FastAPI) -> None:
     @app.put("/api/agent-assignments")
     async def set_assignment(req: MapReq):
         rt = _rt()
-        return await _call(A.set_assignment, rt, req.definition_id, req.activity_id, req.agent_id, by=actor_or_400(req.by))
+        return await _call(A.set_assignment, rt, req.definition_id, req.activity_id, req.agent_id, by=actor_or_400(req.by),
+                           course=getattr(app.state, "course", None))
 
     @app.delete("/api/agent-assignments/{definition_id}/{activity_id}")
     async def clear_assignment(definition_id: str, activity_id: str):

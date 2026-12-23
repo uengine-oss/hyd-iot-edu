@@ -75,7 +75,7 @@ class KnowledgeGraph:
     def purchase_part(self, part_no: str) -> dict:
         rows = self._run('t3_purchase_part', partNo=part_no)
         if len(rows) != 1:
-            raise ValueError('ERP 부품 번호에 대응하는 실제 Part가 없거나 중복되었습니다')
+            raise ValueError('ERP의 부품 번호에 맞는 부품이 지식 지도에 없거나 둘 이상입니다')
         return rows[0]
 
     def dmn(self) -> list[dict]:
@@ -118,6 +118,20 @@ class KnowledgeGraph:
     def graph(self, asset: str, ns: str = "") -> dict:
         """ns (G4): 학생 이름 공간 — 비면 수업 기준(ns 없는 노드)만, 학생 ID 면 그 학생 노드와 바로 닿는 기준 노드."""
         return {"nodes": self._run("t0_graph_nodes", asset=asset, ns=ns or ""), "edges": self._run("t0_graph_edges", asset=asset, ns=ns or "")}
+
+    def graph_size(self, asset: str, ns: str = "") -> dict:
+        """지식 지도의 항목 수 · 연결 수(홈 — 지도를 통째로 받지 않고 센다). 무엇을 세는지는 지도의 두 질의가 정본이라, 그 조건을 그대로 쓰고
+        돌려주는 줄만 개수로 바꾼다."""
+        def count(name: str) -> int:
+            found = self.template(name).rpartition("\nRETURN ")[0]
+            if not found:
+                raise RuntimeError(f"{name}.cypher 에서 돌려주는 줄(RETURN)을 찾지 못했습니다")
+            @unit_of_work(timeout=5.0)
+            def read(tx):
+                return tx.run(found + "\nRETURN count(*) AS n", asset=asset, ns=ns or "").single()["n"]
+            with self.driver.session() as s:
+                return s.execute_read(read)
+        return {"nodes": count("t0_graph_nodes"), "edges": count("t0_graph_edges")}
 
     def namespaces(self) -> list[dict]:
         return self._run("t0_namespaces")

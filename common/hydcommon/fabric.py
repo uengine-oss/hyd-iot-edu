@@ -30,11 +30,13 @@ from .enterprise import ReaderRoleRefused, reader_connection
 from .pg import DbUnreachable
 from .sql_read import MAX_ROWS, TIMESERIES_FUNCTIONS, SqlRejected, guard
 
-from .data_sources import ENT, LEGACY, SOURCES, TS, TS_TABLES      # 원천 표의 정본(가져올 것이 없는 모듈 — 워커도 읽는다)
+from .data_sources import ENT, LEGACY, SOURCES, TS, TS_MEANINGS, TS_TABLES      # 원천 표의 정본(가져올 것이 없는 모듈 — 워커도 읽는다)
 
 #: DDL 적재(업무 데이터 연결)가 입력을 이을 수 있는 원천 = 업무 DB(Supabase) 안의 스키마. 미리보기의 원천 고르기 · DDL 동기화가 이것을 본다.
 DDL_SOURCES = (ENT, LEGACY)
 SAMPLE_MAX = 20
+#: 이 포털의 원천에 없는 표를 만났을 때 할 일(표 정의 올리기 · 지식 지도 ↔ 표 · 열) — 학생 시스템의 값은 원천을 더하지 않고 도구 서버로 읽는다
+OWN_SYSTEM = '내 시스템의 값은 「AI 에이전트 › 도구 연결」에서 내 도구 서버를 등록해 읽습니다.'
 RECENT = "time > now() - interval '10 minutes'"
 
 # 온톨로지 클래스의 식별 키 ↔ 원천 열. 값(정답)이 아니라 구조(어느 열이 같은 것을 가리키나)다.
@@ -53,8 +55,8 @@ RETURN [l IN labels(n) WHERE l IN ['Asset','Sensor','Actuator','Part','Supplier'
        n.code AS code, n.tag AS tag, n.unit AS unit, n.resource AS resource, n.partNo AS partNo,
        n:Sensor AND NOT EXISTS { MATCH (:Asset)-[:HAS_COMPONENT]->(:Component)-[:MONITORED_BY]->(n) } AS other
 ORDER BY klass, id"""
-OTHER_EQUIPMENT = ('다른 설비의 센서입니다 — 이 시스템이 운영하는 설비의 구성 요소를 재지 않아 이 시스템이 수집하는 값이 아니므로 시계열 DB에서 찾지 않습니다. '
-                   '그 값은 그 설비의 시스템을 연결한 도구 서버가 냅니다')
+OTHER_EQUIPMENT = ('다른 설비의 센서라 시계열 DB에 없습니다. 이 시스템은 자기가 운영하는 설비의 값만 모읍니다. '
+                   '그 값은 그 설비의 시스템을 연결한 도구 서버로 읽습니다')
 def inputs_query() -> str:
     """판단 입력 데이터와 출처 질의 — 정본은 템플릿 it/neo4j/templates/t3_inputs.cypher 하나(agent · dmn-mcp 의 판단 입력 도구와 같은 파일).
     이미지는 /srv/templates(KG_TEMPLATES — process · dmn-mcp · agent Dockerfile 이 같은 폴더를 넣는다). 없으면 그 자리와 함께 실패한다."""
@@ -86,8 +88,8 @@ CROSS_QUERIES = {
                         "and " + RECENT + " order by time desc limit 20")],
         answer=[('가장 이른 납기 오더', 'orders', ('first', 'order_id'), None),
                 ('납기까지', 'orders', ('first', 'due_in_h'), 'h'),
-                ('시간당 생산 가치', 'orders', ('first', 'hour_value'), '만원'),
-                ('지연 시 시간당 보상', 'contract', ('first', 'penalty_per_h'), '만원'),
+                ('시간당 생산 가치', 'orders', ('first', 'hour_value'), '만 원'),
+                ('지연 시 시간당 보상', 'contract', ('first', 'penalty_per_h'), '만 원'),
                 ('지금 유온', 'now', ('latest', 'TS1'), '℃'),
                 ('펌프 부하 설정', 'now', ('latest', 'LoadSP'), '%')]),
     'hot-lots-vs-ts1': dict(
@@ -103,7 +105,7 @@ CROSS_QUERIES = {
         answer=[('QMS 기록 고온 시간', 'lots', ('first', 'hot_min'), '분'),
                 ('출하 대기 로트', 'lots', ('first', 'auto_lot'), None),
                 ('출하 대기 수량', 'lots', ('first', 'auto_qty'), '개'),
-                ('클레임 위험', 'lots', ('first', 'auto_claim'), '만원'),
+                ('클레임 위험', 'lots', ('first', 'auto_claim'), '만 원'),
                 ('시계열: 기준 초과 시간 (최근 60분)', 'ts1', ('first', 'minutes_over'), '분'),
                 ('시계열: 최고 유온 (최근 60분)', 'ts1', ('first', 'peak'), '℃')]),
     'maintenance-vs-vibration': dict(
@@ -230,12 +232,23 @@ def env_connectors(env=None) -> dict:
     return {s: make(s) for s in SOURCES}
 
 
+# 외래 키는 표에만 걸린다. 읽을 수 없는 표를 대신하는 뷰(ent.production_orders — 센 수량이 든 표는 감추고 지금 잔량을 낸다)는 그 표의 외래 키를 이어받은 것으로
+# 본다. 읽을 수 있는 표 위의 뷰(pm_status)는 원래 표가 이미 있으니 이어받지 않는다(같은 값이 두 번 나오지 않게).
+# 다른 표가 그 감춘 표를 가리키면 뷰의 이름으로 말한다 — 읽는 사람 · 에이전트가 볼 수 없는 이름을 찾지 않게.
 CATALOG_SQL = """select c.relname, obj_description(c.oid, 'pg_class'), c.relkind, a.attname, format_type(a.atttypid, a.atttypmod),
   not a.attnotnull, col_description(c.oid, a.attnum),
   exists(select 1 from pg_constraint k where k.conrelid=c.oid and k.contype='p' and a.attnum = any(k.conkey)),
-  (select fc.relname || '.' || fa.attname from pg_constraint k join pg_class fc on fc.oid=k.confrelid
+  (select case when has_table_privilege(fc.oid, 'SELECT') then fc.relname else coalesce((select v.relname from pg_class v
+       join pg_rewrite w on w.ev_class=v.oid join pg_depend d on d.classid='pg_rewrite'::regclass and d.objid=w.oid
+      where v.relkind='v' and v.relnamespace=fc.relnamespace and d.refclassid='pg_class'::regclass and d.refobjid=fc.oid
+        and has_table_privilege(v.oid, 'SELECT') limit 1), fc.relname) end || '.' || fa.attname
+     from pg_constraint k join pg_class fc on fc.oid=k.confrelid
      join pg_attribute fa on fa.attrelid=k.confrelid and fa.attnum=k.confkey[1]
-   where k.conrelid=c.oid and k.contype='f' and array_length(k.conkey, 1)=1 and k.conkey[1]=a.attnum limit 1)
+     join pg_attribute ka on ka.attrelid=k.conrelid and ka.attnum=k.conkey[1]
+   where k.contype='f' and array_length(k.conkey, 1)=1 and ka.attname=a.attname
+     and (k.conrelid=c.oid or (c.relkind='v' and not has_table_privilege(k.conrelid, 'SELECT') and exists (
+       select 1 from pg_rewrite w join pg_depend d on d.classid='pg_rewrite'::regclass and d.objid=w.oid
+        where w.ev_class=c.oid and d.refclassid='pg_class'::regclass and d.refobjid=k.conrelid and d.refobjsubid=ka.attnum))) limit 1)
 from pg_class c join pg_namespace n on n.oid=c.relnamespace
   join pg_attribute a on a.attrelid=c.oid and a.attnum>0 and not a.attisdropped
 where n.nspname = %(schema)s and c.relkind in ('r','p','v','m') and has_table_privilege(c.oid, 'SELECT')
@@ -275,6 +288,9 @@ class Fabric:
         cur.execute(CATALOG_SQL, {'schema': s['schema'], 'tables': list(s['tables']) if s.get('tables') else None})
         tables: dict[str, dict] = {}
         for rel, comment, kind, col, typ, nullable, ccomment, pk, fk in cur.fetchall():
+            if source == TS:
+                comment, columns = TS_MEANINGS[rel]
+                ccomment = columns.get(col)
             t = tables.setdefault(rel, {'name': rel, 'comment': comment, 'kind': {'r': '표', 'p': '표', 'v': '뷰', 'm': '집계 뷰'}.get(kind, kind),
                                         'columns': []})
             t['columns'].append({'name': col, 'type': typ, 'nullable': nullable, 'comment': ccomment, 'pk': pk, 'fk': fk})
@@ -360,7 +376,7 @@ class Fabric:
             if not src['ok']:
                 row.update(state='SOURCE_DOWN', reason=src['reason'])
             elif b['table'] not in src['tables'] or b['column'] not in src['tables'][b['table']]:
-                row.update(state='MISSING', reason='원천에 이 표 · 열이 없습니다')
+                row.update(state='MISSING', reason='원천에 이 표나 열이 없습니다')
             else:
                 found = keys_found.get((b['klass'], b['source'], b['table'], b['column']), set())
                 row.update(state='OK', matched=[{'id': n['id'], 'name': n.get('name'), 'key': n[b['key']]} for n in wanted if n[b['key']] in found],
@@ -375,14 +391,16 @@ class Fabric:
         if i.get('table') and i.get('column'):
             sid = i.get('datasource')
             row.update(binding='physical', datasource=sid, source_label=SOURCES[sid]['label'] if sid in SOURCES else sid,
-                       table=i['table'], column=i['column'], key=i.get('assetColumn'), derive=i.get('derive'), how='업무 DB 표 정의를 적재해 연결된 열')
+                       table=i['table'], column=i['column'], key=i.get('assetColumn'), derive=i.get('derive'), how='업무 DB 표 정의로 연결한 열')
             src = live.get(sid)
             if sid not in DDL_SOURCES or i.get('schema') != SOURCES[sid]['schema']:
                 row.update(state='UNREGISTERED', reason=f"등록된 원천({' · '.join(f"{SOURCES[d]['label']} {SOURCES[d]['schema']}" for d in DDL_SOURCES)} 스키마)이 아닌 연결입니다")
             elif not src['ok']:
                 row.update(state='SOURCE_DOWN', reason=src['reason'])
-            elif i['column'] not in src['tables'].get(i['table'], {}):
-                row.update(state='MISSING', reason='원천에 이 열이 없습니다 (표 정의가 바뀌었으면 「업무 DB 표 정의」를 다시 적재)')
+            elif i['table'] not in src['tables']:
+                row.update(state='MISSING', reason='이 포털이 읽는 DB에 없는 표입니다. ' + OWN_SYSTEM)
+            elif i['column'] not in src['tables'][i['table']]:
+                row.update(state='MISSING', reason='그 표에서 이 열이 없어졌습니다. 바뀐 표 정의를 「지식 › 문서 등록」에서 다시 적재하세요.')
             else:
                 row.update(state='OK' if i.get('sourceState') in (None, 'OK') else i['sourceState'])
         elif i.get('sourceKind') == 'Sensor' and i.get('tag'):
@@ -394,12 +412,12 @@ class Fabric:
             owner = next((sid for sid, s in SOURCES.items() if i.get('source') in s['systems']), None)
             if owner == ENT:
                 row.update(binding='system', datasource=ENT, state='UNBOUND',
-                           reason='출처 시스템만 연결돼 있습니다 — 표 · 열은 지식 › 문서 등록의 「업무 DB 표 정의」를 적재해 정합니다')
+                           reason='출처 시스템만 정해져 있습니다. 표와 열은 「지식 › 문서 등록」의 「업무 DB 표 정의」에서 정합니다.')
             elif owner == TS:
-                row.update(binding='system', datasource=TS, state='DERIVED', reason='시계열에서 계산하는 값입니다 (표 · 열 하나로 정하지 않음)')
+                row.update(binding='system', datasource=TS, state='DERIVED', reason='시계열 DB의 여러 값으로 계산합니다. 표 · 열 하나에서 오지 않습니다.')
             else:
                 row.update(binding='outside', datasource=None, state='OUTSIDE',
-                           reason='DB에 저장된 값이 아니라 실행 중에 만들어지는 값입니다 (탐지기 · PLC · AI 에이전트 · 프로세스)')
+                           reason='DB에 저장해 두지 않고 처리하면서 생기는 값입니다(감지기 · PLC · AI 에이전트 · 흐름).')
         return row
 
     # ------------------------------------------------------------------ 3 묶어 보기
@@ -494,7 +512,8 @@ class Fabric:
                     rcols, rows = [d.name for d in cur.description], cur.fetchall()
                     if rows:
                         parts.append({'id': 'ent:' + t['name'], 'source': ENT, 'source_label': '업무 DB', 'ok': True,
-                                      'purpose': (t['comment'] or t['name']) + f" — {', '.join(keys)} → 설비 코드(외래키)",
+                                      # 표의 원래 이름으로 적는다 — 에이전트도 읽는 글이라(fabric_query) 표 설명을 고칠 때마다 바뀌지 않게. 화면은 이 이름 옆에 우리말 이름을 붙인다
+                                      'purpose': t['name'] + f" — {', '.join(keys)} → 설비 코드(외래키)",
                                       'statement': statement, 'params': {'asset': asset}, 'columns': rcols,
                                       'rows': [[jsonable(v) for v in r] for r in rows[:min(n, 5)]], 'row_count': min(len(rows), min(n, 5)),
                                       'row_limit': min(n, 5), 'at_row_limit': len(rows) > min(n, 5)})
@@ -524,7 +543,7 @@ class Fabric:
                     if i.get('sourceState') not in (None, 'OK'):
                         values.append(_value('InputData', i['name'], i['variable'], None, None, ENT, i['table'], i['column'],
                                              f"{i['assetColumn']} = '{asset}'", None, state=i['sourceState'],
-                                             reason='DDL 동기화가 이 열의 변경을 확인해 값을 읽지 않습니다'))
+                                             reason='업무 DB에서 이 열이 바뀌어 값을 읽지 않습니다. 바뀐 표 정의를 「지식 › 문서 등록」에서 다시 적재하세요.'))
                         continue
                     col = ident(i['column'])
                     hours = f'round((extract(epoch from ({col} - now())) / 3600)::numeric, 2)' if i.get('derive') == 'hours_from_now' else 'null'

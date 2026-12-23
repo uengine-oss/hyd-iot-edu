@@ -76,10 +76,16 @@
   stroke-width: 1.5;
   opacity: 0.7;
 }
-#mOilBody.hot {
-  fill: #d7263d;
-  opacity: 0.7;
-  transition: fill 0.6s;
+/* 유온이 경보 기준을 넘은 설비가 있을 때: 쿨러로 들어가는 배관과 그 자리의 유온 센서 */
+#mHotPipe,
+#mTs1 circle {
+  transition: stroke 0.6s, fill 0.6s;
+}
+#mHotPipe.hot {
+  stroke: #ff5a4f;
+}
+#mTs1.hot circle {
+  fill: #a3222f;
 }
 .m-fan {
   animation: mSpin 1.6s linear infinite;
@@ -199,6 +205,8 @@
 .unit-head { display: flex; align-items: center; gap: 8px; }
 .unit-head b { font-size: var(--fs-body); line-height: 22px; font-weight: 600; }
 .unit-head .muted { margin-left: auto; font-size: var(--fs-sm); }
+.unit-head b, .unit-head .muted { white-space: nowrap; }
+@container (max-width: 240px) { .unit-head { gap: 5px; } .unit-head .muted { font-size: var(--fs-xs); } }
 .unit-main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: end; padding: 16px 0 4px; }
 .unit-cap { font-size: var(--fs-xs); color: var(--muted-foreground); }
 .unit-big { font-size: var(--fs-num); line-height: 40px; font-weight: 600; letter-spacing: -0.03em; }
@@ -211,13 +219,18 @@
 .gauge-scale span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .gauge-scale span:nth-child(1) { left: 0; transform: none; }
 .gauge-scale span:nth-child(2) { left: var(--hot); color: var(--st-warn-ink); }
+.gauge-scale[data-near] span:nth-child(2) { transform: translateX(-100%); }
 .gauge-scale span:nth-child(3) { left: var(--trip); color: var(--st-fail-ink); }
 .gauge-scale span:nth-child(4) { left: auto; right: 0; transform: none; }
+/* 카드가 좁아지면(영상과 나란히 놓은 창): 눈금 끝값은 정지 값과 붙으므로 빼고, 작은 값 여섯은 두 칸으로 */
+@container (max-width: 340px) { .gauge-scale span:nth-child(4) { display: none; } }
 .unit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; padding: 14px 16px; border-radius: var(--r-in); background: var(--muted); }
 .unit-grid > div { min-width: 0; }
 .unit-grid dt { font-size: var(--fs-xs); color: var(--muted-foreground); }
 .unit-grid dd { margin-top: 2px; font-size: var(--fs-body); font-weight: 600; white-space: nowrap; }
+.unit-grid dd[data-off] { color: var(--st-warn-ink); }      /* 감지기의 경보 기준을 벗어난 값 — 눈금 막대의 경보 구간과 같은 주의 색 */
 .unit-grid dd small { margin-left: 2px; font-size: var(--fs-xs); font-weight: 400; color: var(--muted-foreground); }
+@container (max-width: 250px) { .unit-main { grid-template-columns: minmax(0, 1fr); gap: 4px; } .unit-main > .unit-spark { display: none; } .unit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; } }
 
 /* ---------------- 실시간 모니터링: 추이 판(uPlot) ---------------- */
 #trendsNotice[hidden] { display: none; }
@@ -247,6 +260,8 @@
 .lab-what > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lab-what .biz-alert, .lab-what .biz-alert > span { display: inline-flex; flex: none; }
 .lab-fact { margin-top: 2px; min-height: 20px; font-size: var(--fs-sm); line-height: 20px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }      /* 그 사건이 보는 값 한 줄 */
+@container (max-width: 400px) { .lab-fact, .lab-fact[data-tone="danger"] { height: 40px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } }      /* 한 줄에 다 들어가지 않는 폭: 두 줄 자리를 세 카드가 함께 지킨다 — 카드마다 줄 수가 달라 단추가 어긋나지 않게 */
+.lab-fact > span { white-space: nowrap; }      /* 줄을 바꿔도 「기한까지 / 50시간」처럼 이름과 값이 갈라지지 않게 */
 .lab-fact[data-tone="warn"] { color: var(--st-warn-ink); }
 .lab-fact[data-tone="danger"] { color: var(--st-fail-ink); white-space: normal; }
 /* 단추 줄 둘: 첫 줄 = 일으키기 · 바깥 사건(없으면 빈 자리 .lab-slot), 둘째 줄 = 되돌리기(.lab-undo). 칸이 둘인 격자라 같은 종류의 단추가 카드마다 같은 줄 · 같은 차례에 선다.
@@ -260,7 +275,10 @@
 .lab-slot { visibility: hidden; }
 @container (max-width: 300px) {
   .lab-buttons { grid-template-columns: minmax(0, 1fr); }
+  .lab-buttons > :is(.lab-slot, [data-act="biz-event"]) { order: 1; }      /* 쌓일 때는 일으키기 → 되돌리기 → 바깥 사건: 바깥 사건이 없는 카드의 빈 자리가 단추 사이에 구멍을 내지 않고, 같은 단추는 세 카드에서 같은 줄에 선다 */
   .lab-buttons > .lab-undo { min-width: 100%; }
+  .lab-kind { display: none; }      /* 좁으면 「업무 사건 · 정기 …」로 잘리지 않게 종류를 빼고 사건 이름만 */
+  .lab-fact, .lab-fact[data-tone="danger"] { height: 80px; -webkit-line-clamp: 4; }      /* 예비품 줄이 가장 길 때(발주 중 수량이 붙을 때) 네 줄이다 — 셋으로 자르면 「(발주 중 7개 …」에서 끊긴다 */
 }
 .lab-buttons .btn[aria-disabled="true"] { opacity: .55; }
 /* 카드의 단추 도움말(사건 절 · 현장 패널 안)은 뜨는 조각 대신 카드 본문 맨 아래의 제자리 줄 하나에 나온다(두 줄 높이를 늘 지킨다 — 글이 나와도 카드 높이가 바뀌지 않고, 아무것도 덮지 않는다).
@@ -317,15 +335,17 @@
 #scada svg .hc-pipe.ret { stroke: color-mix(in srgb, var(--cv-amber) 78%, var(--cv-bg)); }
 #scada .ucard.stopped svg .hc-pipe.flow { animation-play-state: paused; }
 #scada svg .hc-blade { fill: var(--cv-steel); }
-#scada svg .hc-fan { transform-box: view-box; transform-origin: 592px 110px; animation: hcSpin var(--spin, 2s) linear infinite; }
+#scada svg .hc-fan { transform-box: view-box; animation: hcSpin var(--spin, 2s) linear infinite; }
 #scada svg .hc-fan.stop { animation-play-state: paused; }
 #scada svg .hc-sensor circle { fill: var(--cv-node); stroke: var(--cv-red); stroke-width: 2; }
 #scada svg .hc-sensor text { font-size: var(--hc-sen, 9px); font-weight: 600; fill: var(--cv-ink); }
 #scada svg .hc-cap { font-size: var(--hc-cap, 10px); fill: var(--cv-ink-2); }
 #scada svg .hc-val { font-size: var(--hc-val, 10.5px); font-weight: 600; fill: var(--cv-value); font-variant-numeric: tabular-nums; }
 #scada svg .hc-val.main { font-size: var(--hc-main, 12px); }
-#scada .ucard[data-nosen] .hc-sensor text, #scada .ucard[data-tight] svg :is(.hc-cap, .hc-sensor text) { display: none; }
+#scada .ucard[data-tight] svg :is(.hc-cap, .hc-sensor text) { display: none; }
 #scada :is(svg .hc-val, .hc-vals dd).hot { fill: var(--st-fail-ink); color: var(--st-fail-ink); }      /* 흰 카드 위의 빨간 글은 대비 4.5 이상인 글 색으로(--cv-red 는 3.9) */
+#scada svg g.hot > .hc-steel { stroke: var(--cv-red); }      /* 고장 난 부품(쿨러)의 윤곽 */
+#scada svg g.hot > .hc-fin { stroke: color-mix(in srgb, var(--cv-red) 55%, var(--cv-edge)); }
 #scada svg .hc-glow { display: none; }
 #scada svg .hc-glow.on { display: block; }
 #scada svg .hc-hot-0 { stop-color: var(--cv-red); stop-opacity: .36; }
@@ -355,6 +375,8 @@
 .oil-form .form-foot > .btn { flex: 1; }
 .oil-choice { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px 24px; min-height: 36px; align-items: center; }
 .oil-choice label { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-body); font-weight: 400; cursor: pointer; }
+.oil-form .oil-odd { color: var(--st-warn-ink); }      /* 측정값과 고른 것이 어긋나 보일 때만 나오는 한 줄 */
+.oil-odd:empty { display: none; }
 .oil-why { margin-top: var(--gap-block); }
 .oil-by { margin-top: var(--gap-item); font-size: var(--fs-xs); }
 .oil-result { margin-top: var(--gap-sec); }
@@ -363,13 +385,15 @@
 /* ---------------- 업무 시스템 기록(5-4 현황): 보기 탭(거래 기록 · 지금 기록 — 건수는 탭 이름 뒤 한 곳) → 표(4-18) ----------------
    거래 기록 표: 머리 줄과 줄마다 같은 칸(--tx-cols). 줄(details.tx > summary)을 누르면 그 아래에 변경 전 · 후와 원문, 줄의 오른쪽 끝에 그 처리 건으로 가는 링크.
    지금 기록: 업무 시스템마다 구역 머리(4-8) + 표 한 장 */
-.bz-tx { --tx-cols: 112px 132px 72px minmax(120px, 1fr) minmax(160px, 1.6fr) minmax(150px, 1fr) 112px 16px; }
-.tx-head, .tx > summary { display: grid; grid-template-columns: var(--tx-cols); gap: 16px; align-items: center; }
+.bz-tx { container: tx / inline-size; --tx-cols: 104px minmax(104px, 1fr) 64px minmax(120px, 1.3fr) minmax(150px, 2.2fr) 162px 100px 14px; }      /* 가장 좁을 때 902px — 그보다 좁으면 아래에서 두 칸으로 접는다. 창이 아니라 표의 폭으로 가른다. 번호 칸은 WO-1222-61C15744CB3C 가 다 들어가는 폭이다 */
+#decOrphans .split > :last-child { min-height: 0; }
+.tx-head, .tx > summary { display: grid; grid-template-columns: var(--tx-cols); gap: 12px; align-items: center; }
 .tx-head { height: 40px; border-bottom: 1px solid var(--border); font-size: var(--fs-xs); font-weight: 500; color: var(--muted-foreground); }
 .tx > summary { min-height: var(--row-h); list-style: none; cursor: pointer; font-size: var(--fs-body); }
 .tx > summary::-webkit-details-marker { display: none; }
 .tx > summary:hover { background: var(--accent); }
-.tx > summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx > summary > span { min-width: 0; padding-block: 6px; overflow-wrap: anywhere; }      /* 무엇을 · 어느 조치로 · 어느 번호로 남겼는지는 말줄임으로 자르지 않는다 — 넘치면 두 줄이 된다 */
+.tx > summary > span:is([data-col="시각"], [data-col="설비"]) { white-space: nowrap; }
 .tx > summary b { font-weight: 500; }
 .tx > summary .mono { font-size: var(--fs-xs); }
 .tx > summary > .tx-go { display: flex; justify-content: flex-end; overflow: visible; }
@@ -381,9 +405,10 @@
 .bz-tx .event-record { padding: 0; border-bottom: 1px solid var(--border); }
 .bz-tx .event-record + .event-record, .tx-head + .event-record { border-top: 0; }
 .bz-tx > .more-link { margin-top: var(--gap-item); padding-inline: 0; }
-@media (max-width: 900px) {
+@container tx (max-width: 902px) {
   .tx-head { display: none; }
   .tx > summary { grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 10px 28px 10px 0; position: relative; }
+  .tx > summary > span { padding-block: 0; }
   .tx > summary > span::before { content: attr(data-col) " "; color: var(--muted-foreground); font-size: var(--fs-xs); }
   .tx > summary > .tx-go { justify-content: flex-start; }
   .tx > summary > .tx-go::before { content: none; }
@@ -392,11 +417,14 @@
 .bz-boards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }      /* 표 한 장이 본문 폭을 다 쓴다 — 칸이 옆으로 밀려 가려지지 않게 */
 .bz-board:first-child > .sec-head { margin-top: 0; }
 .bz-board td { white-space: normal; overflow-wrap: anywhere; }
+.bz-board td:nth-child(2), .bz-board td:last-child { white-space: nowrap; }      /* 「HYD- / 03」 · 「접수 / 됨」으로 꺾이지 않게 — 폭은 가운데의 긴 이름이 내준다 */
 .bz-board td:first-child { font-family: var(--font-mono); font-size: var(--fs-xs); white-space: nowrap; }
 .bz-boards > .alert, .bz-boards > .empty, .bz-boards > .skeleton { grid-column: 1 / -1; }
 .bz-boards > .skeleton + .skeleton { margin-top: var(--gap-block); }
 .bz-none, .bz-note { font-size: var(--fs-sm); color: var(--muted-foreground); }
 .bz-note { margin-top: var(--gap-item); }
+.tx-new td:first-child, .tx-new th:first-child { width: 30%; }
+.bz-board > .more-link { margin-top: var(--gap-item); padding-inline: 0; }
 .bz-orphan { padding: 0; min-width: 0; }
 
 /* ================================================================= 홈 (5-7): 이야기 한 줄 → 그림 한 장 → 단계 카드 넷 */
@@ -404,6 +432,7 @@
 /* 그림(1200 × 580 단위)은 그림 아래 단계 카드가 첫 화면에 걸리게 높이를 창에 맞추되(비율을 지켜 가운데에 놓인다) 0.8배(960 × 464px) 아래로는 줄지 않는다 — 글자(--hm-fs 14 단위 이상)가
    화면에서 11px 아래로 줄지 않게(1366 × 768 에서 0.62배로 줄어 센서 이름이 6px 이던 것을 고침). 그보다 낮은 창에서는 카드가 아래로 밀리고, 좁은 창에서는 그림을 끌어서 본다 */
 #mainHero .m-hero-svg { min-width: 960px; max-height: max(464px, calc(100dvh - 420px)); }
+.sys-pan.hm-pan { padding: 8px 0 0; }      /* 그림 아래 한 줄(모양은 system.css .sys-pan) */
 /* 홈 그림에 더한 것: 영역 표시 · PLC · 제어선 · 고리 위의 이름표. 색은 캔버스 토큰 */
 .hm-zone-tag { font-size: var(--hm-fs); font-weight: 600; }
 .hm-plc { fill: var(--cv-node-now); stroke: var(--cv-amber); stroke-width: 1.6; }

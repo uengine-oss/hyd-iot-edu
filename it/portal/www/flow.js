@@ -7,7 +7,9 @@
      ② 그림 원본 없이 정의(JSON)로만 등록된 흐름 — 정의의 단계 · 갈림 · 선으로 BPMN XML 을 만들고(defToXml) 자동 배치한다. 그 사실도 그림 위에 알린다.
    처리 건 화면(instances.js)이 쓰는 것:
      pathModel(def, workitems, instance)   지나온 단계와 남은 길(「몇 단계 가운데 몇 번째」 · 「남은 단계」 줄)
-     show(host, { key, title, load })       흐름 화면(flows.js)의 흐름 그림: 상태 표시 없이 그림만, 축소 · 확대 · 화면에 맞춤 · 전체 흐름 보기
+     show(host, { key, title, load, marks, onPick })  흐름 화면(flows.js)의 흐름 그림: 그림이 차례표다 — 정한 단계는 초록, 지금 정할 단계는 주황(marks), 상자를 누르면 그 단계의 옆 판이 열린다(onPick).
+                                            축소 · 확대 · 화면에 맞춤 · 전체 흐름 보기
+     forget(흐름 id)                        지우거나 되돌린 흐름의 그림을 잊는다(같은 이름 · 같은 판본 번호를 다시 쓰면 지운 그림이 보였다)
      mount(host, view, { mine, onPick })    처리 건의 흐름 그림 캔버스: 지금 단계가 왼쪽 40 % 자리에 오게 열고, 축소 · 확대 · 지금 단계로 · 전체 흐름(큰 대화상자)
    2초마다 다시 읽어도 같은 처리 건이면 그림을 다시 싣지 않는다 — 상태 표시만 바꾸고, 끌어 옮긴 자리와 배율은 그대로 둔다. 지금 단계가 바뀐 때에만 그 단계로 옮긴다. */
 (function () {
@@ -148,6 +150,18 @@
       parts.push(`<bpmn:sequenceFlow id="${xa_id(q.id || `Flow_${i}`)}"${q.name ? ` name="${xa(UI.flowSeq(q.name) || q.name)}"` : ''} sourceRef="${xa_id(q.source)}" targetRef="${xa_id(q.target)}"/>`));
     return `<?xml version="1.0" encoding="UTF-8"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D_${pid}" targetNamespace="http://bpmn.io/schema/bpmn"><bpmn:process id="${pid}"${name(def.processDefinitionName)} isExecutable="false">${parts.join('')}</bpmn:process></bpmn:definitions>`;
   }
+  // 기본 제공 흐름의 그림은 AI가 맡은 단계도 사람 단계와 같은 상자(userTask)로 그려져 있어 「AI 에이전트」 칸의 「인계안 작성」에 사람 그림이 붙었다. 누가 하는지는 정의가 안다 —
+  // 그 상자만 표시 없는 상자(task)로 바꿔 그린다. 내가 bpmn.io 에서 그린 그림(bpmnImport)은 그린 그대로다. 내려받는 그림 파일은 바뀌지 않는다
+  function agentBoxes(xml, def) {
+    const ids = def.bpmnImport ? [] : (def.activities || []).filter(a => a.agentMode || a.orchestration === 'cliagents').map(a => xid(a.id));
+    if (!ids.length) return xml;
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    [...doc.getElementsByTagNameNS('*', 'userTask')].filter(n => ids.includes(n.getAttribute('id'))).forEach(n => {
+      const box = doc.createElementNS(n.namespaceURI, (n.prefix ? n.prefix + ':' : '') + 'task');
+      [...n.attributes].forEach(a => box.setAttributeNS(a.namespaceURI, a.name, a.value)); box.append(...n.childNodes); n.replaceWith(box);
+    });
+    return new XMLSerializer().serializeToString(doc);
+  }
   // 그림 원문 하나({ xml, source, note? }) → 배치 정보가 없으면 자동으로 놓은 것({ …, laidOut: true }). 이미 놓인 것은 그대로 돌려준다
   async function laidOutSrc(src) {
     if (/<(\w+:)?BPMNDiagram[\s>]/.test(src.xml)) return { laidOut: false, ...src };
@@ -173,16 +187,40 @@
       }
       else if (r.status !== 204 && r.status !== 404) throw new Error(`흐름 그림 원본을 읽지 못했습니다(${r.status})`);
       if (!xml) xml = defToXml(def);
-      return laidOutSrc({ xml, source });
+      return laidOutSrc({ xml: agentBoxes(xml, def), source });
     })();
     XML.set(key, job);
     job.catch(() => XML.delete(key));
     return job;
   }
 
+  const forget = id => { [...XML.keys()].forEach(k => { if (!id || k.startsWith(id + '@')) XML.delete(k); }); };
+  window.addEventListener('hyd-config-reset', () => forget());
+
   /* ---------------------------------------------------------------- 그리기 */
-  const viewerOptions = container => ({ container, bpmnRenderer: { defaultFillColor: cv('--cv-node'), defaultStrokeColor: cv('--cv-edge'), defaultLabelColor: cv('--cv-ink') },
-    textRenderer: { defaultStyle: { fontFamily: 'Pretendard Variable, sans-serif', fontSize: 13 }, externalStyle: { fontSize: 12 } } });
+  const viewerOptions = (container, font = 13) => ({ container, bpmnRenderer: { defaultFillColor: cv('--cv-node'), defaultStrokeColor: cv('--cv-edge'), defaultLabelColor: cv('--cv-ink') },
+    textRenderer: { defaultStyle: { fontFamily: 'Pretendard Variable, sans-serif', fontSize: font }, externalStyle: { fontSize: font - 1 } } });
+  // 그림 원문(배치 정보)에서 그림이 차지하는 폭과 높이 — 글자 크기와 그림 칸의 높이를 그리기 전에 정한다
+  function sizeOf(xml) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const num = (s, k) => Number((new RegExp(`\\b${k}="(-?[\\d.]+)"`).exec(s) || [])[1]);
+    for (const [s] of xml.matchAll(/<(?:\w+:)?Bounds\b[^>]*>/g)) { const x = num(s, 'x'), y = num(s, 'y'), w = num(s, 'width'), h = num(s, 'height'); if ([x, y, w, h].some(Number.isNaN)) continue;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h); }
+    return x1 > x0 ? { width: x1 - x0, height: y1 - y0 } : null;
+  }
+  // 이름표의 자리(BPMNLabel)는 bpmn.io 가 제 글자 크기(11px)에 딱 맞게 적어 둔 폭이다. 여기서는 글자를 더 크게 그리므로 그대로 두면 「승인」이 「승 / 인」으로 한 글자씩 꺾인다 —
+  // 글자가 커진 만큼 자리도 넓힌다. 이름표가 붙은 요소 쪽의 변은 그대로 두고 바깥쪽으로 넓혀, 넓힌 자리가 그 요소를 덮지 않게 한다
+  function roomyLabels(xml, font) {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml'), k = font / 11 * 1.12, bounds = n => [...n.children].find(c => c.localName === 'Bounds');
+    const read = b => ['x', 'y', 'width', 'height'].map(a => Number(b.getAttribute(a)));
+    [...doc.getElementsByTagNameNS('*', 'BPMNLabel')].forEach(label => {
+      const b = bounds(label), on = bounds(label.parentNode); if (!b) return;
+      const [x, y, w, h] = read(b), dw = w * (k - 1), dh = h * (k - 1), [ox, oy, ow, oh] = on ? read(on) : [];
+      const from = (at, size, host, room, grow) => (on && at >= host + room - 4 ? at : on && at + size <= host + 4 ? at - grow : at - grow / 2);
+      b.setAttribute('x', from(x, w, ox, ow, dw)); b.setAttribute('y', from(y, h, oy, oh, dh)); b.setAttribute('width', w + dw); b.setAttribute('height', h + dh);
+    });
+    return new XMLSerializer().serializeToString(doc);
+  }
   const MARKERS = ['is-done', 'is-now', 'is-todo', 'is-fail', 'is-hold'];
   const skip = el => !el || el.type === 'label' || el.type === 'bpmn:Lane' || el.type === 'bpmn:Participant' || el.type === 'bpmn:Process' || el.type === 'bpmn:Collaboration' || !el.parent;
   const isBox = el => /Task$|SubProcess$|CallActivity$/.test(el.type || '');
@@ -237,32 +275,47 @@
   }
   // 전체를 맞춰 보이되 가장자리에 붙지 않게 조금 물린다(위 도구 줄 자리도 비운다)
   function fit(D) { const canvas = D.viewer.get('canvas'); canvas.zoom('fit-viewport', 'auto'); canvas.zoom(canvas.zoom() * 0.94); }
-  // 흐름 화면의 그림: 전체가 글자를 읽을 만한 크기로 들어가면 전체를 맞추고, 너무 길어 작아지면 시작 쪽을 읽을 만한 크기로 연다(나머지는 끌어서 · 전체 흐름 보기로)
-  function fitReadable(D) {
-    fit(D);
+  /* 흐름 화면의 그림: 차례표라 전체가 한눈에 들어오게 폭에 맞춘다. 줄어든 만큼 상자 글자를 키워 그려(PLAN_FONT — show) 화면에서 11px 밑으로 내려가지 않는다.
+     아주 긴 흐름(폭에 맞추면 PLAN_ZOOM 아래)은 전체를 맞추지 않고 지금 정할 단계(없으면 시작) 둘레를 연다 — 나머지는 끌어서 · [전체 흐름]으로 본다. 어차피 한쪽만 보이므로
+     PLAN_ZOOM 에 붙이지 않고 PLAN_PART 까지 크게 연다(높이가 칸에 들어가는 만큼): 0.5 배에서는 글자를 20px 로 키워 그려, 12px 자리에 놓은 이름표가 서로 · 끝 원과 겹쳤다(교대 인수인계) */
+  const PLAN_ZOOM = 0.5, PLAN_PART = 0.8, PLAN_ROOM = 400, PLAN_FONT = 11.5;
+  const partZoom = height => Math.max(PLAN_ZOOM, Math.min(PLAN_PART, PLAN_ROOM / height));
+  function fitPlan(D, at) {
     const canvas = D.viewer.get('canvas'), vb = canvas.viewbox(), o = vb.outer, inner = vb.inner;
-    D.partial = false;
-    if (canvas.zoom() >= 0.85 || !o.width || !inner.width) return;      // 0.85 아래로 줄면 상자 글자(13px)가 11px 밑으로 내려가 읽기 어렵다
-    D.partial = true;                                                  // 시작 쪽만 보인다 — 그림 위 알림이 그 사실과 나머지를 보는 길을 말한다
-    const z = Math.min(1, Math.max(0.92, (o.height - 32) / inner.height)), w = o.width / z, h = o.height / z;      // 처리 건의 흐름 그림과 같은 배율(상자 글자 약 12px)
-    // 도구 막대는 그림 칸 밖(위)에 따로 선다 — 그림이 칸보다 높으면 맨 윗줄을 위 여백 16px 아래에서 시작하고, 낮으면 가운데에 둔다(막대가 그림에 겹치던 때의 56px를 비우면 위에 빈 띠가 남는다)
-    const top = inner.y - 16 / z, mid = inner.y + inner.height / 2 - h / 2;
-    canvas.viewbox({ x: inner.x - 24, y: Math.min(mid, top), width: w, height: h });
+    if (!o.width || !inner.width) return;
+    const pad = 16, whole = Math.min(1, (o.width - 2 * pad) / inner.width, (o.height - 2 * pad) / inner.height);
+    D.partial = whole < PLAN_ZOOM;
+    const z = D.partial ? partZoom(D.height || inner.height) : whole, w = o.width / z, h = o.height / z;
+    D.cut = D.partial && (inner.width > w || inner.height > h);      // 여백만 잘린 것은 「한쪽만 보인다」고 말하지 않는다
+    const el = D.partial && at ? D.viewer.get('elementRegistry').get(xid(at)) : null;
+    const clamp = (v, from, size, room) => (size + 2 * pad / z <= room ? from - (room - size) / 2 : Math.min(Math.max(from - pad / z, v), from + size + pad / z - room));
+    canvas.viewbox({ x: clamp(el ? el.x + el.width / 2 - w * 0.4 : inner.x, inner.x, inner.width, w), y: clamp(el ? el.y + el.height / 2 - h / 2 : inner.y, inner.y, inner.height, h), width: w, height: h });
   }
+  // 칸이 보일 때까지 기다린다(가려진 화면에서는 폭이 0이다)
+  const shown = el => new Promise(ok => { if (el.clientWidth) return ok(); const seen = new ResizeObserver(() => { if (el.clientWidth) { seen.disconnect(); ok(); } }); seen.observe(el); });
   async function draw(container, view, opts = {}) {
     await UI.need('bpmn');
+    if (opts.plan) await shown(container);      // 흐름 화면의 그림은 글자 크기와 칸 높이를 폭에 맞춰 정한다 — 가려진 채로 그리면 작은 글자로 굳는다
     // opts.src: 그림 원문을 주는 함수(흐름 화면 — 가져온 그림 · 등록 전 초안). 없으면 처리 건의 흐름 판본에서 읽는다
     const src = opts.src ? await laidOutSrc(await opts.src()) : await xmlOf(view.definition);
-    const viewer = new BpmnJS(viewerOptions(container));
-    try { await viewer.importXML(src.xml); } catch (err) { viewer.destroy(); throw new Error('BPMN 그림을 열지 못했습니다 — ' + (err.message || err)); }
-    const D = { viewer, src, marks: null };
+    // 흐름 화면의 그림과 그 [전체 흐름]: 줄어들 만큼 글자를 키워 그린다. 흐름 화면에서는 칸의 높이도 그림에 맞춘다(위아래에 빈 띠가 생기지 않게)
+    const size = opts.plain ? sizeOf(src.xml) : null, room = container.clientWidth;
+    let font = 13;
+    if (size && room) {
+      const whole = Math.min(1, (room - 32) / size.width, opts.plan ? 1 : container.clientHeight / size.height), z = whole >= PLAN_ZOOM ? whole : opts.plan ? partZoom(size.height) : PLAN_ZOOM;
+      font = Math.min(20, Math.max(13, Math.round(PLAN_FONT / z)));
+      if (opts.plan) container.parentElement.style.height = Math.round(Math.min(440, Math.max(220, size.height * z + 40)) + (container.parentElement.querySelector('.canvas-bar')?.offsetHeight || 0)) + 'px';
+    }
+    const viewer = new BpmnJS(viewerOptions(container, font));
+    try { await viewer.importXML(/<(?:\w+:)?BPMNLabel[\s>]/.test(src.xml) ? roomyLabels(src.xml, font) : src.xml); } catch (err) { viewer.destroy(); throw new Error('BPMN 그림을 열지 못했습니다 — ' + (err.message || err)); }
+    const D = { viewer, src, marks: null, height: size && size.height };
     // 차선 · 참여자 틀은 옅은 선에 면 없이 그린다(상자와 선이 주인공이다) — 모양은 portal-kit.css .is-lane
     viewer.get('elementRegistry').forEach(el => { if (el.type === 'bpmn:Lane' || el.type === 'bpmn:Participant') viewer.get('canvas').addMarker(el.id, 'is-lane'); });
     if (!opts.plain) paint(D, view, opts.mine);      // plain: 상태 표시 없이 그림만(흐름 화면)
-    // 그림을 놓는 일(맞춤 · 지금 단계로)은 캔버스에 크기가 있어야 한다. 가려진 화면에서 그리면 — 다른 화면에 있는 동안 흐름 목록이 다시 읽힐 때(관리 화면의
-    // 기준으로 되돌리기 등) — 크기가 0 이라 bpmn-js 의 배율이 0 이 되고 다음 배율 계산이 0 으로 나눠 「흐름 그림을 그리지 못했습니다」로 끝났다.
+    // 그림을 놓는 일(맞춤 · 지금 단계로)은 캔버스에 크기가 있어야 한다. 가려진 화면에서 그리면 — 다른 화면에 있는 동안 처리 건이 다시 읽힐 때 —
+    // 크기가 0 이라 bpmn-js 의 배율이 0 이 되고 다음 배율 계산이 0 으로 나눠 「흐름 그림을 그리지 못했습니다」로 끝났다.
     // 그림은 실어 두고, 캔버스가 보이는 순간 한 번 놓는다(opts.onPlace: 놓은 뒤에 정해지는 알림 — 긴 흐름이라 시작 쪽만 열었는지 — 을 화면이 다시 적는다)
-    const place = () => { if (opts.fit) openAt(D, opts.plain); else if (opts.plain) fitReadable(D); else { focus(D); if (opts.crop) opts.crop(D); } if (opts.onPlace) opts.onPlace(D); };
+    const place = () => { if (opts.fit) openAt(D, opts.plain); else if (opts.plan) fitPlan(D, opts.at && opts.at()); else { focus(D); if (opts.crop) opts.crop(D); } if (opts.onPlace) opts.onPlace(D); };
     const sized = () => { const r = container.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
     if (sized()) place();
     else {
@@ -271,18 +324,20 @@
       viewer.get('eventBus').on('diagram.destroy', () => seen.disconnect());
     }
     if (opts.onPick) {
-      viewer.get('eventBus').on('element.click', ev => { const el = ev.element; if (!skip(el) && isBox(el)) opts.onPick(defIdOf(el.id)); });
+      // canPick: 어느 요소를 누를 수 있는지(없으면 상자만 — 처리 건). 바깥 이름표를 눌러도 그 요소를 누른 것이다
+      const can = opts.canPick || (el => isBox(el)), hint = opts.pickHint || '눌러서 이 단계의 자세한 내용 보기';
+      viewer.get('eventBus').on('element.click', ev => { const el = ev.element && ev.element.labelTarget || ev.element; if (!skip(el) && can(el, defIdOf(el.id))) opts.onPick(defIdOf(el.id)); });
       // 누르면 열리는 상자는 누를 수 있게 보인다(디자인기준 1-6): 손가락 모양 · 올리면 그림자(.can-pick — portal-kit.css) · 올려 두면 뜨는 한 줄
       const reg = viewer.get('elementRegistry'), canvas = viewer.get('canvas');
-      reg.forEach(el => { if (skip(el) || !isBox(el)) return; canvas.addMarker(el.id, 'can-pick');
-        const g = reg.getGraphics(el), t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = '눌러서 이 단계의 자세한 내용 보기'; g.prepend(t); });
+      reg.forEach(el => { if (skip(el) || el.waypoints || !can(el, defIdOf(el.id))) return; canvas.addMarker(el.id, 'can-pick');
+        const g = reg.getGraphics(el), t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = hint; g.prepend(t); });
     }
     return D;
   }
   const LEGEND = '<span><i style="background:var(--cv-green)"></i>끝남</span><span><i style="background:var(--cv-now)"></i>지금</span><span><i></i>남음</span>';
   // 자동 배치 알림은 학생이 가져온 흐름에만, 흐름 화면에서만 띄운다(mine) — 기본 제공 흐름과 처리 건 화면에서는 학생이 할 일이 없는 말이라 띄우지 않는다
-  const noticeText = (src, mine) => !mine ? '' : src.note || (!src.laidOut ? '' : src.source === 'file' ? '배치 정보가 없어 자동으로 놓았습니다 — bpmn.io에서 열어 배치를 고치면 그대로 보입니다'
-    : '그림 원본 없이 등록된 흐름이라 단계 정의에서 자동으로 그렸습니다');
+  const noticeText = (src, mine) => !mine || !src.laidOut ? '' : src.source === 'file' ? '그림 파일에 상자의 자리가 없어 자동으로 놓았습니다. bpmn.io에서 열어 저장하면 그 자리 그대로 보입니다.'
+    : '그림 없이 등록된 흐름이라 단계 정의에서 자동으로 그렸습니다.';
   const zoomBy = (D, dir) => { const canvas = D.viewer.get('canvas'); canvas.zoom(Math.min(2.5, Math.max(0.2, canvas.zoom() * (dir > 0 ? 1.2 : 1 / 1.2)))); };
   // 캔버스 도구의 누름(처리 건의 흐름 그림 · 흐름 화면의 그림이 함께 쓴다): 축소 · 확대 · 지금 단계로 · 화면에 맞춤 · 전체 흐름
   function wireHost(host) {
@@ -294,7 +349,7 @@
       if (zb) zoomBy(D, zb.dataset.flowZoom === '1' ? 1 : -1);
       else if (ev.target.closest('[data-flow-now]')) { focus(D); if (F.crop) F.crop(D); }
       else if (ev.target.closest('[data-flow-fit]')) fit(D);
-      else if (ev.target.closest('[data-flow-all]')) openFull(F.view, F.plain ? { plain: true, title: F.plain.title, mine: F.plain.mine, src: () => D.src } : F.opts);
+      else if (ev.target.closest('[data-flow-all]')) openFull(F.view, F.plain ? { plain: true, title: F.plain.title, mine: F.plain.mine, src: () => D.src, marks: F.marks } : F.opts);
     });
   }
   const zoomTools = `<button type="button" data-flow-zoom="-1" aria-label="축소" data-tooltip="축소" data-side="bottom">${UI.icon('minus')}</button><button type="button" data-flow-zoom="1" aria-label="확대" data-tooltip="확대" data-side="bottom">${UI.icon('plus')}</button>`;
@@ -353,32 +408,44 @@
     wireHost(host);
   }
 
-  /* 흐름 그림 한 장(상태 표시 없이) — 흐름 화면이 쓴다. o = { key, title, cap, mine, load() → { xml, source?, note? } }.
-     같은 key 로 다시 부르면 다시 그리지 않는다(끌어 옮긴 자리 · 배율이 남는다). 캔버스 위에는 도구 막대 하나만 둔다 — 어느 그림인지(cap: 판본 · 초안)와
-     알림(내가 가져온 흐름을 자동으로 놓았다는 것 · 긴 흐름의 시작 쪽만 열었다는 것)은 캔버스 바깥의 한 줄이다 */
+  /* 흐름 화면의 그림 한 장 — 차례표. o = { key, title, cap, mine, load() → { xml, source? }, marks { 요소 id: 'done' | 'now' | 'bad' }, at(지금 정할 단계 id), canPick(요소 id), onPick(요소 id), pickHint }.
+     같은 key 로 다시 부르면 그림은 그대로 두고 색(marks)만 바꾼다(끌어 옮긴 자리 · 배율이 남는다). 캔버스 위에는 막대 하나: 왼쪽에 무엇을 할 수 있는지(cap)와 색의 뜻, 오른쪽에 도구.
+     자동으로 놓은 그림 · 긴 흐름의 한쪽만 연 그림이면 그 사실이 캔버스 바깥 한 줄에 나온다 */
+  const PLAN = ['plan-done', 'plan-now', 'plan-bad'];
+  function paintPlan(D, marks) {
+    const canvas = D.viewer.get('canvas');
+    D.viewer.get('elementRegistry').forEach(el => { if (skip(el)) return; PLAN.forEach(k => canvas.removeMarker(el.id, k)); const m = marks && marks[defIdOf(el.id)]; if (m) canvas.addMarker(el.id, 'plan-' + m); });
+  }
+  const PLAN_LEGEND = '<span class="cv-legend" data-flow-legend><span><i style="background:var(--st-ok)"></i>정함</span><span><i style="background:var(--st-mine)"></i>지금 정할 것</span></span>';
   function show(host, o) {
     let F = host._flow;
-    if (F && F.key === o.key) return;
+    if (F && F.key === o.key) {
+      const was = F.plain.at; F.plain = o; F.marks = o.marks || null;
+      host.querySelector('[data-flow-legend]')?.toggleAttribute('hidden', !o.marks);
+      if (F.D) { paintPlan(F.D, F.marks); if (F.D.partial && o.at && o.at !== was) fitPlan(F.D, o.at); }      // 한쪽만 연 긴 흐름은 지금 정할 단계를 따라간다
+      return;
+    }
     if (F && F.D) F.D.viewer.destroy();
-    F = host._flow = { key: o.key, plain: o, view: null, D: null };
-    host.innerHTML = `<div class="canvas flow-canvas"><div class="canvas-bar"><span class="grow"></span>
+    F = host._flow = { key: o.key, plain: o, marks: o.marks || null, view: null, D: null };
+    host.innerHTML = `<div class="canvas flow-canvas"><div class="canvas-bar">${o.cap ? `<span class="flow-bar-cap" data-flow-cap>${e(o.cap)}</span>` : ''}<span class="grow"></span>${PLAN_LEGEND}
       <span class="cv-tools" role="group" aria-label="그림 도구">${zoomTools}<button type="button" data-flow-fit aria-label="화면에 맞춤" data-tooltip="화면에 맞춤" data-side="bottom">${UI.icon('scan')}</button><button type="button" class="wide" data-flow-all>${UI.icon('maximize-2')}전체 흐름</button></span></div>
       <div class="bpmn" data-flow-stage role="img" aria-label="${e(o.title || '흐름 그림')}"></div><div class="flow-wait" data-flow-wait>${UI.loading('', 'compact')}</div></div>
-      <p class="flow-cap muted"><span data-flow-cap>${e(o.cap || '')}</span><span data-flow-note hidden></span></p>`;
+      <p class="flow-cap muted" data-flow-note hidden></p>`;
+    host.querySelector('[data-flow-legend]').toggleAttribute('hidden', !o.marks);
     const wait = host.querySelector('[data-flow-wait]');
-    // 그림 위 알림: 어떻게 놓은 그림인지 + (길어서 시작 쪽만 열었으면) 나머지를 보는 길 — 그림을 놓은 뒤에 정해진다
     const sayNote = D => { if (host._flow !== F) return;
-      const note = host.querySelector('[data-flow-note]'), text = [noticeText(D.src, o.mine), D.partial ? '긴 흐름이라 시작 쪽을 읽을 크기로 열었습니다. 끌어서 옮기거나 [전체 흐름]으로 한 번에 봅니다' : ''].filter(Boolean).join(' · ');
+      const note = host.querySelector('[data-flow-note]'), text = [noticeText(D.src, o.mine), D.cut ? '긴 흐름이라 한쪽만 보입니다. 끌어서 옮기거나 [전체 흐름]에서 한 번에 봅니다.' : ''].filter(Boolean).join(' ');
       note.hidden = !text; note.textContent = text; };
-    draw(host.querySelector('[data-flow-stage]'), null, { plain: true, src: o.load, onPlace: sayNote }).then(D => {
+    draw(host.querySelector('[data-flow-stage]'), null, { plain: true, plan: true, src: o.load, onPlace: sayNote, at: () => F.plain.at, pickHint: o.pickHint,
+      canPick: o.canPick ? (el, id) => F.plain.canPick(id) : () => false, onPick: o.onPick ? id => F.plain.onPick(id) : null }).then(D => {
       if (host._flow !== F) { D.viewer.destroy(); return; }
-      F.D = D; wait.remove();
+      F.D = D; wait.remove(); paintPlan(D, F.marks);
       sayNote(D);
     }).catch(err => {
       if (host._flow !== F) return;
       console.error('[hydFlow] 흐름 그림을 그리지 못했습니다', o.key, err);
       wait.innerHTML = UI.errorBlock('흐름 그림을 그리지 못했습니다', err.message, { retry: true });
-      wait.querySelector('[data-retry]')?.addEventListener('click', () => { host._flow = null; show(host, o); });
+      wait.querySelector('[data-retry]')?.addEventListener('click', () => { host._flow = null; show(host, F.plain); });
     });
     wireHost(host);
   }
@@ -416,13 +483,13 @@
     dlg.showModal();
     draw(dlg.querySelector('[data-fd-stage]'), view, { mine: opts.mine, fit: true, plain: opts.plain, src: opts.src }).then(d => {
       if (!dlg.isConnected) { d.viewer.destroy(); return; }
-      D = d; dlg.querySelector('[data-flow-wait]').remove();
-      const note = dlg.querySelector('[data-flow-note]'), text = [opts.plain ? noticeText(d.src, opts.mine) : '', d.small ? '전체를 한 화면에 맞췄습니다 — 글자가 작으면 [+]로 키우고 끌어서 봅니다' : ''].filter(Boolean).join(' · ');
+      D = d; dlg.querySelector('[data-flow-wait]').remove(); if (opts.marks) paintPlan(d, opts.marks);
+      const note = dlg.querySelector('[data-flow-note]'), text = [opts.plain ? noticeText(d.src, opts.mine) : '', d.small ? '전체를 한 화면에 맞췄습니다. 글자가 작으면 [+]로 키우고 끌어서 봅니다.' : ''].filter(Boolean).join(' ');
       note.hidden = !text; note.textContent = text;
     }).catch(err => { console.error('[hydFlow] 전체 흐름을 그리지 못했습니다', err); const w = dlg.querySelector('[data-flow-wait]'); if (w) w.innerHTML = UI.errorBlock('흐름 그림을 그리지 못했습니다', err.message); });
     dlg.querySelector('[data-fd-close]').focus();
     return dlg;
   }
 
-  window.hydFlow = { pathModel, marksOf, defToXml, xmlOf, xid, defIdOf, mount, show, openFull };
+  window.hydFlow = { pathModel, marksOf, defToXml, xmlOf, forget, xid, defIdOf, mount, show, openFull };
 })();

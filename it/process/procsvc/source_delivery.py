@@ -41,7 +41,7 @@ class SourceDelivery:
             settled=await asyncio.to_thread(self.inbox.defer,receipt,str(exc),delay_s=5,result=exc.result)
         except Exception as exc:
             log.exception('source handling failed: %s',receipt['id'])
-            settled=await asyncio.to_thread(self.inbox.fail,receipt,f'{type(exc).__name__}: {exc}')
+            settled=await asyncio.to_thread(self.inbox.fail,receipt,str(exc).strip() or type(exc).__name__)      # 예외 이름은 위 로그에 — 이 글은 접수 기록 화면의 「오류」에 그대로 보인다
         finally:
             heartbeat.cancel()
             try:await heartbeat
@@ -58,5 +58,5 @@ class SourceDelivery:
             if row['status']=='HANDLED':return row
             if row['status'] in ('FAILED','INVALID','CONFLICT'):raise ValueError(row['error'])
             if asyncio.get_running_loop().time()>=deadline:
-                raise TimeoutError(f'원천 접수 {receipt_id} 처리 대기 중: {row["status"]}')
+                raise TimeoutError(f'접수 {receipt_id}번이 {timeout}초 안에 처리되지 않았습니다(지금 {row["status"]}). 접수는 남아 있어 이어서 처리됩니다 — 관리 › 접수 기록에서 확인하세요')
             await asyncio.sleep(.2)

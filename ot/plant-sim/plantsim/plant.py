@@ -5,8 +5,10 @@ thermal model stays stable).
 
 바깥 변화 기록(plant.status 의 outside): 승인한 길(명령 관문을 지난 HITL 명령 · 처리 엔진이 승인 뒤 내는 정비 복구) 밖에서 설비가 바뀔 때마다
 설비별 번호(seq)가 하나 오르고 마지막 변화(무엇 · 누가 · 언제)가 남는다 — 결함 주입 · 결함 되돌림 · 설비 초기화 · 현장 패널 · 운전 화면의 수동
-쓰기 · 운전 모드 변경. 가상 설비가 다시 켜지면 boot 가 바뀐다. 처리 엔진은 처리 건이 열린 뒤 이 기록이 바뀌었으면 그 뒤의 회복을 승인한 조치의
+쓰기. 가상 설비가 다시 켜지면 boot 가 바뀐다. 처리 엔진은 처리 건이 열린 뒤 이 기록이 바뀌었으면 그 뒤의 회복을 승인한 조치의
 효과로도 자연 회복으로도 치지 않는다(procsvc machine.outside_change).
+운전 모드만 바꾼 것은 세지 않는다: 누가 명령할 수 있는지만 바뀌고 팬 · 부하 · 결함 · 유온은 그대로라 뒤에 잰 값을 흐리지 않는다. 전에는 이것도 세어, 현장
+제어라 막힌 승인을 풀려고 「원격 자동」으로 되돌리고 승인하면 식었는데도 「다른 조작으로 설비가 바뀌었다」며 미달로 끝났다(2026-12-23 화면 검토).
 """
 from dataclasses import dataclass, field
 import math
@@ -48,6 +50,8 @@ DEFAULT_RAMP_S = {"cooler_degradation": 300.0, "pump_leakage": 300.0, "fan_vibra
 # 바깥 변화 기록의 사람 말(plant.status outside.what — 처리 건의 사유 문장이 그대로 싣는다)
 FAULT_WORDS = {"cooler_degradation": "쿨러 열화", "pump_leakage": "펌프 누설", "fan_vibration": "팬 베어링 마모"}
 SOURCE_WORDS = {"LOCAL": "현장 패널", "FUXA": "운전 화면(FUXA)"}
+WRITE_WORDS = {"FanSpeedSP": lambda v: f"쿨러 팬 속도 {v:g} %", "LoadSP": lambda v: f"펌프 부하 {v:g} %", "Reset": lambda v: "보호 정지 해제",
+               "PumpSelect": lambda v: f"펌프 {plc.PUMP_OF[int(round(v))]} 선택", "Stop": lambda v: "계획 정지"}
 
 
 @dataclass
@@ -67,7 +71,7 @@ class Unit:
     # C3: who asked for the last fault injection/restore on this unit ({id, kind, by, user_id, roles, at}) — published in
     # plant.status so the process links the case this injection causes to the button press by id (no time-window guess)
     injection: dict | None = None
-    # 마지막 바깥 변화(이 모듈 머리말) {seq, kind, what, by, at} — kind: boot · fault · restore · reset · manual · mode
+    # 마지막 바깥 변화(이 모듈 머리말) {seq, kind, what, by, at} — kind: boot · fault · restore · reset · manual
     outside: dict = field(default_factory=dict)
 
     @property
@@ -220,19 +224,14 @@ class Plant:
             u = self.units[asset]
             r = plc.apply_command(u.ctrl, u.state, cmd, source=source, now=now())
             if r.result == "DONE" and source != "HITL":
-                writes = " · ".join(f"{res} {v:g}" for res, v in r.writes_applied.items())
+                writes = " · ".join(WRITE_WORDS[res](v) for res, v in r.writes_applied.items())
                 _outside(u, "manual", f"{SOURCE_WORDS.get(source, source)} 수동 조작 — {writes}", source)
             return r
 
     def set_mode(self, asset: str, mode: str, requester: str) -> bool:
+        """Who may command the unit changes, nothing the plant measures does — not an outside change (module docstring)."""
         with self.lock:
-            u = self.units[asset]
-            before = u.ctrl.mode
-            ok = plc.set_mode(u.ctrl, mode, requester)
-            if ok and mode != before:
-                _outside(u, "mode", f"{SOURCE_WORDS.get(requester, requester)}에서 운전 모드 변경 — {plc.TEXT[before]} → {plc.TEXT[mode]}",
-                         requester)
-            return ok
+            return plc.set_mode(self.units[asset].ctrl, mode, requester)
 
     # ---- snapshots ----
     def tags(self, asset: str) -> dict[str, float]:

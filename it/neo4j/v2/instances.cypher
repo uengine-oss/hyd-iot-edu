@@ -351,7 +351,7 @@ SET r.rankingPolicy = '{"version":1,"inputs":{"due":"order_due_h","penalty":"ord
 // 처리 순서 · 담당 · 분기 조건은 실행 정의가 정본이다. 배포된 정의의 판본은 처리 엔진이 ProcessVersion으로 투영한다(execution_graph).
 UNWIND [['proc:anomaly-response','설비 이상 조치',true,['obj:availability','obj:safety','obj:delivery']],
         ['proc:maintenance-wo','정비 작업지시',false,['obj:availability','obj:cost']],
-        ['proc:alert-triage','미지원 경보 현장 검토',true,['obj:safety']]] AS r
+        ['proc:alert-triage','받는 흐름이 없는 경보 검토',true,['obj:safety']]] AS r
 MERGE (p:Process {id: r[0]}) SET p.name = r[1], p.isExecutable = r[2]
 WITH p, r CALL (p, r) { UNWIND r[3] AS oid MATCH (o:Objective {id: oid}) MERGE (p)-[:ACHIEVES]->(o) }
 WITH p UNWIND ['asset:hyd-01','asset:hyd-02','asset:hyd-03'] AS aid

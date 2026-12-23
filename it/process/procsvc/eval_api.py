@@ -26,6 +26,8 @@ from uuid import uuid4
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from hydcommon.words import particle
+
 from . import judgment_eval as je
 from . import progress as progress_log
 
@@ -63,7 +65,7 @@ def _post(url: str, body: dict, timeout: float) -> dict:
         e.reason_text = detail.get('reason') if isinstance(detail, dict) else str(detail)
         raise
     except urllib.error.URLError as e:
-        raise ConnectionError(f'에이전트 서비스에 연결할 수 없습니다: {e.reason}') from e
+        raise ConnectionError(f'판단 서비스에 연결하지 못했습니다({e.reason}). 메뉴 아래 「서비스」가 모두 응답하는지 확인한 뒤 다시 채점하세요') from e
 
 
 def http_decide(agent_url: str, timeout: float = 60.0):
@@ -75,7 +77,7 @@ def http_decide(agent_url: str, timeout: float = 60.0):
         except urllib.error.HTTPError as e:
             reason = getattr(e, 'reason_text', '')
             if e.code in (404, 409):      # 화면에 보이는 문장 — HTTP 응답 코드는 싣지 않는다(학생이 읽을 말이 아니다, 2026-11-25 화면 탐사)
-                return je.withheld(f'판단 보류: {reason}' if e.code == 409 else f'판단 후보 없음: {reason}')
+                return je.withheld(f'판단 보류: {reason}' if e.code == 409 else f'판단할 수 없음: {reason}')
             if e.code == 503:
                 raise ConnectionError(f'에이전트가 판단할 수 없는 상태입니다: {reason}') from e
             return je.withheld(f'에이전트 오류 ({e.code}): {reason}', status='ERROR')
@@ -111,9 +113,9 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
         try:
             return await asyncio.get_running_loop().run_in_executor(None, fn)
         except FileExistsError as exc:
-            raise HTTPException(409, f'같은 id의 정답표 항목이 이미 있습니다: {exc.args[0] if exc.args else exc} — 고치려면 수정하세요') from exc
+            raise HTTPException(409, '같은 정답표 항목이 이미 저장돼 있습니다. 목록에서 그 항목을 눌러 고치세요') from exc
         except je.NotFound as exc:      # 찾는 것이 없을 때만 404 — 코드의 KeyError 는 서버 오류(500)로 둔다
-            raise HTTPException(404, f'없는 항목 · 실행 · 처리 건: {exc.args[0] if exc.args else exc}') from exc
+            raise HTTPException(404, f'찾는 정답표 항목이나 채점 기록 · 처리 건이 없습니다({exc.args[0] if exc.args else exc}). 화면을 다시 읽은 뒤 고르세요') from exc
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         except ConnectionError as exc:
@@ -147,7 +149,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
 
     def by_of(by: str) -> str:
         if not isinstance(by, str) or not by.strip():
-            raise ValueError('누가 적었는지(by)가 필요합니다')
+            raise ValueError('담당자 정보가 없어 저장하지 않았습니다. 화면을 새로 고친 뒤 다시 하세요')
         return by.strip()[:120]
 
     def fact_choices() -> dict:
@@ -161,16 +163,16 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
         from hydcommon.topics import ASSETS
         return {'items': items, 'storage': store().kind, 'paths': je.PATH_NOTES, 'weights': je.DEFAULT_WEIGHTS, 'max_repeats': je.MAX_REPEATS,
                 'assets': list(ASSETS), 'facts': await run(fact_choices),
-                'empty_note': None if items else '정답표가 비어 있습니다. 경보 상황마다 기대 원인 · 허용 1순위 조치 · 빠질 조치 · 있어야 할 근거를 적어 저장하세요.'}
+                'empty_note': None if items else '정답표가 비어 있습니다. 경보 상황마다 기대하는 원인, 1순위로 허용되는 조치, 빠져야 할 조치, 있어야 할 근거를 적어 저장하세요.'}
 
     def save(req: GoldenReq, create: bool, iid: str | None = None) -> dict:
         by = by_of(req.by)
         item = je.validate_item(req.item)
         if iid is not None and item['id'] != iid:
-            raise ValueError(f"주소의 항목 id({iid})와 내용의 id({item['id']})가 다릅니다 — id는 바꿀 수 없습니다")
+            raise ValueError(f"주소의 항목 id({iid})와 내용의 id({item['id']})가 다릅니다. 항목의 id는 바꿀 수 없습니다")
         missing = unknown_ids(je.referenced_ids(item))
         if missing:      # 화면은 지금 그래프에 있는 것만 고르게 한다(GET /api/eval/choices) — 여기에 걸리는 것은 그 사이 지식에서 지워진 항목이다
-            raise ValueError('지금 지식 그래프에 없는 항목이 있습니다: ' + ', '.join(missing) + ' — 지식에서 지워졌거나 이름이 바뀐 항목입니다. 그 줄을 빼고 목록에서 다시 고르세요')
+            raise ValueError('지금 지식 그래프에 없는 항목이 있습니다: ' + ', '.join(missing) + '. 지식에서 지워졌거나 이름이 바뀐 항목입니다. 그 줄을 빼고 목록에서 다시 고르세요')
         rec = store().golden_put(item, by, create=create)
         audit('-', by, 'JUDGMENT_GOLDEN_SAVED', {'item': item['id'], 'created': create, 'item_hash': rec['item_hash']})
         return rec
@@ -240,7 +242,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
     def said(r: dict) -> str:
         """항목 하나의 채점 결과 한 줄(진행 기록에 적는다)."""
         if r['status'] in je.NOT_JUDGED:
-            return f"{r['score']}점 · 판단이 나오지 않음 — {r['reason'] or r['status']}"
+            return f"{r['score']}점 · 판단이 나오지 않음 — {r['reason'] or '까닭 기록 없음'}"
         mark = lambda key: '맞음' if r['checks'][key]['ok'] else '틀림'   # noqa: E731
         return f"{r['score']}점 · 원인 {mark('cause')} · 1순위 조치 {mark('top')}"
 
@@ -248,7 +250,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
         by_id = {it['id']: it for it in golden}
         wanted = req.items or list(by_id)
         if not wanted:
-            raise ValueError('정답표가 비어 있습니다 — 채점할 항목을 먼저 적으세요')
+            raise ValueError('정답표가 비어 있습니다. 채점할 항목을 먼저 적으세요')
         items = []
         for i in wanted:
             if i not in by_id:
@@ -276,7 +278,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
         rt = runtime()
         by_id = {it['id']: it for it in golden}
         groups: dict[str, list] = {}
-        p.plan([(f'inst:{n}', f"처리 건 {spec.get('instance') if isinstance(spec, dict) else ''}".strip()) for n, spec in enumerate(req.instances)]
+        p.plan([(f'inst:{n}', f'처리 건 {n + 1}') for n in range(len(req.instances))]      # 이름은 그 건을 읽은 뒤 채워진다(안쪽 번호를 보이지 않는다)
                + [SAVE_STEP])
         for n, spec in enumerate(req.instances):
             p.start(f'inst:{n}')
@@ -288,7 +290,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
                 raise je.NotFound(pid)
             cand = je.instance_candidate(inst, book.get)
             if not cand:
-                raise ValueError(f'처리 건 {pid} 에는 채점할 에이전트 판단(원인 · 판단 id)이 없습니다')
+                raise ValueError(f"처리 건 「{inst.get('proc_inst_name') or pid}」에는 채점할 AI 에이전트의 판단이 없습니다")
             if spec.get('item'):
                 if spec['item'] not in by_id:
                     raise je.NotFound(spec['item'])
@@ -299,7 +301,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
             groups.setdefault(item['id'], [item, [], []])
             groups[item['id']][1].append(judged)
             groups[item['id']][2].append({k: cand[k] for k in ('instance', 'name', 'status', 'started', 'decision_id', 'chosen_skill')})
-            p.done(f'inst:{n}', f"처리 건 {n + 1}/{len(req.instances)} 끝 · 정답표 「{item['title']}」와 견줄 판단을 읽음"
+            p.done(f'inst:{n}', f"처리 건 {n + 1}/{len(req.instances)} 끝 · 정답표 「{item['title']}」{particle(item['title'], '과')} 비교할 판단을 읽음"
                    + (f" — {judged['reason']}" if judged.get('reason') else ''), label=cand.get('name') or None)
         results = []
         for item, judged, cands in groups.values():
@@ -313,7 +315,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
         if req.path not in je.PATHS:
             raise HTTPException(400, f"path는 {' | '.join(je.PATHS)} 중 하나입니다")
         if not req.by.strip():
-            raise HTTPException(400, '누가 실행했는지(by)가 필요합니다')
+            raise HTTPException(400, '담당자 정보가 없어 채점하지 않았습니다. 화면을 새로 고친 뒤 다시 하세요')
 
         def work(p):
             p.start('golden')
@@ -340,7 +342,7 @@ def register(app, *, driver_factory, store_factory, agent_url: str, book: dict, 
     async def get_run(rid: str):
         rec = await run(lambda: store().get(rid))
         if not rec:
-            raise HTTPException(404, '없는 실행입니다')
+            raise HTTPException(404, '이 채점 실행의 기록이 없습니다. 지워졌을 수 있습니다')
         return {**rec, 'knowledge': je.public_knowledge(rec['knowledge'])}
 
     @app.get('/api/eval/compare')

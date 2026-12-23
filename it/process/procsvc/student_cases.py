@@ -56,13 +56,13 @@ def clean_label(value, *, allow_empty=False):
 
 def validate_tags(rows, content):
     from .config_bundle import BundleError
-    if not isinstance(rows, list): raise BundleError(422, '사례 꼬리표는 목록이어야 합니다')
+    if not isinstance(rows, list): raise BundleError(422, '사례 이름표를 읽을 수 없습니다')
     known, seen, out = assets(content), set(), []
     for row in rows:
-        if not isinstance(row, dict): raise BundleError(422, '사례 꼬리표 항목이 올바르지 않습니다')
+        if not isinstance(row, dict): raise BundleError(422, '사례 이름표를 읽을 수 없습니다')
         key = (row.get('kind'), row.get('asset_id'))
         if not all(isinstance(v, str) for v in key) or key not in known or key in seen:
-            raise BundleError(422, '사례 꼬리표의 자산이 없거나 중복되었습니다')
+            raise BundleError(422, '사례 이름표가 가리키는 구성이 파일에 없거나 두 번 있습니다')
         seen.add(key)
         out.append(dict(kind=key[0], asset_id=key[1], label=clean_label(row.get('label'))))
     return sorted(out, key=lambda r: (r['kind'], r['asset_id']))
@@ -84,7 +84,7 @@ def catalog(bundle):
     for (kind, aid), row in assets(bundle['content']).items():
         if kind == 'flows':
             mapping = (row.get('draft') or {}).get('mapping') or next((v.get('mapping') for v in reversed(row.get('versions', [])) if v.get('mapping')), {})
-            name = mapping.get('name') or '이름 없는 가져온 흐름'
+            name = mapping.get('name') or '이름 없는 흐름'
         else: name = row.get('description') if kind in ('skills','mcp_servers') else row.get('name')
         rows.append({'kind':kind,'asset_id':aid,'kind_name':KINDS[kind], 'name':name or ('이름 없는 '+KINDS[kind]), 'label':tags.get((kind,aid),''),
                      'builtin': kind == 'flows' and aid in builtin})
@@ -174,7 +174,7 @@ def register(app, runtime, base_loader, run):
         def save():
             rt = runtime()
             kind, aid = body.get('kind'), body.get('asset_id')
-            if not isinstance(kind,str) or not isinstance(aid,str): raise B.BundleError(422, '꼬리표를 붙일 구성을 고르세요')
+            if not isinstance(kind,str) or not isinstance(aid,str): raise B.BundleError(422, '사례 이름을 붙일 구성을 고르세요')
             label = clean_label(body.get('label'), allow_empty=True)
             if not B._LOCK.acquire(blocking=False): raise B.BundleError(409, '다른 구성 작업이 진행 중입니다. 끝난 뒤 다시 저장하세요')
             try:

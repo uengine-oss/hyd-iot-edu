@@ -14,7 +14,7 @@ Every decision is written to Kafka audit: CMD_FORWARDED (with the command, for t
 reason · reason_text — process reads its own cmdId's rejection and ends the case with that reason instead of waiting for an
 ACK that cannot come). A command whose ledger record has not arrived yet waits up to APPROVAL_GRACE_S in its own task (the
 record is published first, but two topics give no cross-topic order) — other commands and alerts are not held up; after
-that it is rejected as APPROVAL like any forged command.
+that it is rejected as APPROVAL like any forged command (reason_text says the record did not arrive in time, not that it differs).
 """
 import asyncio
 import json
@@ -34,7 +34,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 log = logging.getLogger("cmd-gateway")
 
 schemas.fingerprint_key()          # no key, no gateway: it could not verify a single approval
-APPROVAL_GRACE_S = 3.0
+#: 승인 기록을 기다리는 한도. 명령은 저마다 따로 기다리므로 다른 명령 · 경보를 막지 않는다. process 는 설비 응답을 30초 기다린다(ACK_TIMEOUT_S) — 그 절반
+APPROVAL_GRACE_S = 15.0
 reg = Registry()
 c_dec = reg.counter("gateway_decisions_total", "command decisions by result/check")
 c_alerts = reg.counter("gateway_alerts_relayed_total", "alerts relayed to OT")
@@ -153,7 +154,7 @@ async def run_ledger():
                     log.warning("approval record for %s differs from the one already kept; the first stays",
                                 (rec.value.get("detail") or {}).get("cmdId"))
         except Exception as e:  # noqa: BLE001 — 명령 루프(run)와 같은 처리: 읽을 수 없는 기록 하나가 장부 루프를 끝내면 그 뒤 모든 승인 명령이
-            # 「승인 기록과 맞지 않음」으로 거절된다. 그 기록을 건너뛰고 건강 상태에 센 뒤 이어서 읽는다(그 기록의 명령은 승인 기록 없음으로 거절된다 — 조용히 통과시키지 않는다).
+            # 「승인 기록이 오지 않음」으로 거절된다. 그 기록을 건너뛰고 건강 상태에 센 뒤 이어서 읽는다(그 기록의 명령은 승인 기록 없음으로 거절된다 — 조용히 통과시키지 않는다).
             state["ledger_errors"] = state.get("ledger_errors", 0) + 1
             state["ledger_last_error"] = repr(e)[:200]
             log.error("approval ledger loop failed (%s); dropping the record and resuming", e)

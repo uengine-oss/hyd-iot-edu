@@ -54,7 +54,7 @@
     if (f.type === 'number') { const n = Number(text); if (!isFinite(n)) throw new Error(`${name}: 숫자여야 합니다 (입력 "${text}")`); return n; }
     if (f.type === 'boolean') { if (text === 'true') return true; if (text === 'false') return false; throw new Error(`${name}: 예/아니요 가운데 고르세요`); }
     if (f.type === 'enum') { const hit = f.options.find(o => String(o) === text); if (hit === undefined) throw new Error(`${name}: 목록에 없는 값입니다`); return hit; }
-    if (f.type === 'json') { try { return JSON.parse(text); } catch (e) { throw new Error(`${name}: JSON 형식이 아닙니다 — ${e.message}`); } }
+    if (f.type === 'json') { try { return JSON.parse(text); } catch (e) { throw new Error(`${name}: 묶음 { }이나 목록 [ ]의 꼴이 맞지 않습니다. 쉼표, 따옴표, 괄호의 짝을 확인하세요`); } }
     return text;
   }
   function argsFrom(fields, raws) {
@@ -91,19 +91,28 @@
 
   // ---------------------------------------------------------------- 화면
   const T = { streamable_http: 'HTTP', sse: 'SSE(구형)' };      // 목록 · 상세와 등록 폼이 같은 이름을 쓴다
-  const KIND = { refused: '연결 거부', unreachable: '주소 없음', timeout: '시간 초과', auth: '인증 실패', not_mcp: '도구 연결 형식 아님',
+  const KIND = { down: '서버 꺼짐', unreachable: '주소 없음', timeout: '시간 초과', auth: '인증 실패', not_mcp: '도구 연결 형식 아님',
     protocol: '프로토콜 오류', server: '서버 오류', closed: '연결 끊김', too_large: '응답 너무 큼', config: '설정 오류', secret: '비밀 값 없음' };
-  const S = { el: null, servers: [], tools: {}, sel: null, tab: 'tools', trying: null, openCall: null, results: {}, callTool: '', form: null,
+  const S = { el: null, servers: [], tools: {}, sel: null, tab: 'tools', trying: null, openCall: null, results: {}, callTool: '', form: null, forms: {},
     confirming: null, secrets: null, listTimeout: null, acting: new Set() };
   const api = p => API.process + p;
+  /* 쓰던 등록 폼: 'new'(새 서버) 또는 고치는 서버 이름마다 하나. 다른 줄 · 다른 화면에 다녀와도, 새로 고쳐도 이어 쓴다. 저장하거나 [취소]에서 버릴 때만 지운다.
+     접속 헤더에는 토큰이 적힐 수 있어 이 창의 저장 칸(sessionStorage)에는 적지 않는다 — 새로 고치면 헤더만 다시 적는다 */
+  const KEEP = 'hyd.mcp.forms';
+  try { S.forms = Object.fromEntries(Object.entries(JSON.parse(sessionStorage.getItem(KEEP) || '{}')).map(([k, f]) => [k, { ...f, result: null, busy: false, error: '' }])); } catch (e) { console.error('쓰던 폼을 이 창에서 읽지 못했습니다:', e.message); }
+  const keepForms = () => { try { sessionStorage.setItem(KEEP, JSON.stringify(Object.fromEntries(Object.entries(S.forms).map(([k, f]) => [k, { key: f.key, editing: f.editing, v: { ...f.v, headers: '' }, lostHeaders: !!f.v.headers || !!f.lostHeaders }])))); } catch (e) { console.error('쓰던 폼을 이 창에 적어 두지 못했습니다:', e.message); } };
+  const dropForm = key => { delete S.forms[key]; keepForms(); };
   const REGISTER = 'tool_servers.register';                 // 수업 경계 행동 키(서버 course_policy.ACTIONS) — 등록 · 고치기 · 지우기 · 되돌리기 · 비밀 값이 같은 키다
   const reg = () => window.hydCourseAccess.attrs(REGISTER);
   const serverLabel = n => hydWords.serverName(n, S.servers.find(s => s.name === n)?.description);
   // 도구 이름은 이름 사전 하나 — 서버가 준 설명(에이전트가 읽는 지시문)을 이름 자리에 쓰지 않는다(H-9: 설명 속 낱말이 이름처럼 보였다)
   const toolLabel = (srv, name) => hydWords.toolName(`mcp__${srv}__${name}`);
-  const fieldLabel = f => {
-    return [f.label,f.description,window.hydWords?.fieldName(f.key),UI.terms['var.'+f.key]].find(label=>label && /[가-힣]/.test(label)) || ({ query: '쿼리', params: '쿼리에 넣을 값', limit: '가져올 수', name: '이름', id: '식별자' }[f.key] || `입력 칸(원래 이름 ${f.key})`);
-  };
+  // 입력 칸의 이름: 서버가 준 우리말 제목 → 짧은 우리말 설명(「설비 코드 (HYD-01 …)」) → 기본 제공 도구의 칸 이름 → 화면 사전. 어디에도 없으면 원래 이름 그대로 보이고, 서버가 이름을 주지 않았다고 도움말이 말한다
+  const FIELD = { query: '쿼리', params: '쿼리에 넣을 값', limit: '가져올 수', offset: '몇 번째부터', name: '찾을 이름', section: '볼 부분', id: '식별자', sql: '조회할 SQL', table: '표 이름', field: '볼 항목', option: '조치 안', detail_option: '자세히 볼 안',
+    evidence_ref: '평가 근거 번호', actions: '예측할 조치', horizon_s: '예측할 시간(초)', overrides: '바꿔 볼 값', incident: '사건 번호', process_scope: '처리 건 범위', skill_ids: '조치 방법 번호', part: '부품 번호', part_no: '부품 번호', decision: '판단 번호',
+    to: '받는 사람', cc: '참조', subject: '제목', body: '내용', idempotency_key: '같은 요청을 알아보는 번호' };
+  const korean = t => /[가-힣]/.test(t || '');
+  const fieldLabel = f => [f.label, (f.description || '').length <= 40 ? f.description : '', FIELD[f.key], window.hydWords?.fieldName(f.key), UI.terms['var.' + f.key], f.description].find(korean) || f.key;
   // 두 번 눌림 막기: 같은 일이 끝날 때까지 그 단추를 끈다
   async function once(key, button, work) {
     if (S.acting.has(key)) return;
@@ -153,20 +162,22 @@
   function renderServers() {
     const box = S.el.querySelector('#mcpServers');
     if (!S.servers.length) { box.innerHTML = `<div class="pane-list-note">${UI.empty('등록된 도구 서버가 없습니다', '기본 제공 도구 서버가 없으면 시작 파일을 다시 실행하세요. 내 서버는 화면 위의 [서버 등록]으로 붙입니다.')}</div>`; return; }
-    box.innerHTML = S.servers.map(s => {
+    const fresh = S.forms.new;      // 새로 등록하던 서버: 맨 위 한 줄. 누르면 이어 쓴다
+    box.innerHTML = (fresh ? `<button type="button" class="row" data-resume="new"${S.form === fresh ? ' aria-current="true"' : ''}><span class="row-title">${esc(fresh.v.name || '새 도구 서버')}</span>${tag('저장 안 함', 'warn')}<span class="row-meta">등록하던 것</span></button>` : '') + S.servers.map(s => {
       const r = S.tools[s.name] || {};
       // 줄의 보조 글: 도구 수만. 에이전트 도구로 고를 수 있는 것은 보통이라 줄마다 되풀이하지 않고, 고를 수 없을 때만 그 까닭을 적는다
       const count = r.status === 'ok' ? `도구 ${r.tools.length}개` : '';
-      const sub = s.config_error ? '연결 설정 오류' : stampGap(s, r) || (s.selectable ? count || '도구 목록을 읽는 중' : [count, s.reason || '에이전트 도구로 고를 수 없음'].filter(Boolean).join(' · '));
-      return `<button type="button" class="row" data-name="${esc(s.name)}"${s.name === S.sel && !S.form ? ' aria-current="true"' : ''}><span class="row-ic">${icon('plug')}</span>` +
-        `<span class="row-title">${esc(serverLabel(s.name))}</span>${statusTag(s.name)}<span class="row-meta">${esc(sub)}</span></button>`;
+      const sub = s.config_error ? '연결 설정 오류' : r.status === 'failed' ? '지금 연결되지 않습니다' : (s.selectable ? count || '도구 목록을 읽는 중' : [count, s.reason || '에이전트 도구로 고를 수 없음'].filter(Boolean).join(' · '));
+      return `<button type="button" class="row" data-name="${esc(s.name)}"${(S.form ? S.form.key === s.name : s.name === S.sel) ? ' aria-current="true"' : ''}>` +
+        `<span class="row-title">${esc(serverLabel(s.name))}</span>${S.forms[s.name] ? tag('저장 안 함', 'warn') : statusTag(s.name)}<span class="row-meta">${esc(sub)}</span></button>`;
     }).join('');
     box.querySelectorAll('[data-name]').forEach(item => item.addEventListener('click', () => select(item.dataset.name)));
+    box.querySelector('[data-resume]')?.addEventListener('click', () => openForm(null));
   }
 
   function select(name) {
     S.sel = name; S.tab = 'tools'; S.trying = null; S.openCall = null; S.callTool = ''; S.removed = null;
-    if (S.form) { S.form = null; renderForm(); }      // 다른 서버를 고르면 쓰던 등록 폼을 닫는다(상세 자리는 하나다)
+    if (S.form) { S.form = null; renderForm(); }      // 상세 자리는 하나다 — 쓰던 폼은 S.forms 에 남아 다시 열면 이어 쓴다
     renderServers(); renderDetail(); UI.revealDetail(S.el.querySelector('#mcpPanel'));
   }
 
@@ -177,16 +188,16 @@
     const box = S.el.querySelector('#mcpDetail');
     if (S.form) { box.innerHTML = ''; return; }      // 등록 · 고치기 폼을 쓰는 동안 상세 자리는 폼이 쓴다
     const s = S.servers.find(x => x.name === S.sel);
+    const left = s && S.forms[s.name] ? `<div class="alert ag-left" role="status">${icon('pencil')}<h2>고치던 것이 저장되지 않았습니다</h2><section>아래는 저장된 내용입니다.</section><footer><button type="button" class="btn" data-variant="outline" data-size="sm" id="mcpResume">이어서 고치기</button></footer></div>` : '';
     if (!s) { box.innerHTML = removedNote() + (S.servers.length ? `<div class="pane-none">${UI.empty({ title: '도구 서버를 고르세요', sub: '왼쪽 목록에서 고르면 그 서버의 도구와 호출 기록이 보입니다.' })}</div>` : ''); return; }
     const r = S.tools[s.name] || { loading: true };
     const tools = r.status === 'ok' ? r.tools : [];
-    const limit = r.timeout_s || S.listTimeout;
     // 그 상황일 때만 뜨는 줄: 설정 오류 · 확인하는 동안의 과정 · 연결 실패의 까닭. 연결돼 있으면 머리의 알약과 보조 줄이 이미 말한다
     const status = s.config_error ? failAlert('연결 설정에 오류가 있습니다', esc(s.config_error))
       : r.loading && r.track ? '<div data-mcp-track></div>'
       : r.loading ? hydLive.waitHtml('연결 확인 중', { since: r.since, hint: `도구 서버가 도구 목록을 돌려주기를 기다립니다${S.listTimeout ? ` (최대 ${S.listTimeout}초)` : ''}.` })
       : r.status === 'ok' ? ''
-      : failAlert('지금 이 서버에 연결되지 않습니다', esc(r.error || '연결 실패') + (r.checked_at ? `<p class="muted">${esc(UI.dateTime(r.checked_at) + ' 확인' + (limit ? ' · 제한 ' + limit + '초' : ''))}</p>` : ''));
+      : `<div class="alert" data-variant="destructive" role="alert">${icon('circle-alert')}<h2>지금 이 서버에 연결되지 않습니다</h2><section>${esc(r.error || '연결 실패')}${s.selectable && s.check?.checked_at ? `<p class="muted">지난 연결 검사(${esc(UI.dateTime(s.check.checked_at))})는 통과했습니다.</p>` : ''}</section><footer><button type="button" class="btn" data-variant="outline" data-size="sm" id="mcpAgain">다시 시도</button></footer></div>`;      // 까닭은 여기 한 번만 말한다 — 도구 자리는 비어 있는 까닭만
     const settings = [['서버 식별자', s.name], ['등록한 설명 원문', s.description], ['연결 오류 원문', s.config_error || r.error], ['서버가 보고한 이름', r.server_info?.name],
       ['종류', T[s.transport]], ['주소', s.url], ...Object.entries(s.headers || {}).map(([k, v]) => ['접속 헤더 ' + k, v])];
     const sub = [ORIGIN[s.origin] || '기본 제공', s.description && /[가-힣]/.test(s.description) ? s.description : '', T[s.transport] ? T[s.transport] + ' 연결' : '',
@@ -210,7 +221,7 @@
     const checked = rec && (rec.steps || []).length ? `<div data-mcp-checked><h3>방금 한 연결 검사<span class="muted">${esc(UI.dateTime(rec.ended_at || rec.updated_at))}</span></h3>${UI.timeline(rec.steps.map(x => ({ state: x.state === 'ok' ? 'done' : x.state === 'fail' ? 'fail' : 'todo', name: x.label, sub: x.note || '',
       time: x.started_at && x.ended_at ? hydTrace.fmtMs(Date.parse(x.ended_at) - Date.parse(x.started_at)) : '' })))}</div>` : '';
     const canEdit = s.editable && !window.hydCourseAccess.blocked(REGISTER);      // 등록이 막혀 있으면 고치기 · 지우기를 그리지 않는다 — 까닭은 머리의 [서버 등록]을 누를 때 나온다
-    box.innerHTML = `<div class="panel-head pane-head"><div class="pane-title"><h2>${esc(serverLabel(s.name))}${statusTag(s.name)}</h2><p>${esc(sub)}</p></div>` +
+    box.innerHTML = left + `<div class="panel-head pane-head"><div class="pane-title"><h2>${esc(serverLabel(s.name))}${statusTag(s.name)}</h2><p>${esc(sub)}</p></div>` +
       `<div class="pane-acts"><button type="button" class="btn" data-variant="outline" id="mcpProbe" ${r.loading || s.config_error ? 'disabled' : ''}>${icon('activity')}연결 검사</button>` +
       (canEdit ? UI.moreMenu('mcpMore', [{ icon: 'pencil', label: '고치기', attrs: 'id="mcpEdit"' }, { act: 'remove', attrs: 'id="mcpDelete"' }]) : '') + `</div></div>` +
       (gate || status || checked ? `<div class="panel-sec mcp-state">${gate}${status}${checked}</div>` : '') +
@@ -220,7 +231,9 @@
         `<p class="muted">비밀 값은 ******** 로 가려 보입니다. ${s.editable ? '고치기는 연결 검사를 통과해야 저장됩니다.' : '기본 제공 서버는 고치거나 지울 수 없습니다. 내 서버는 새 이름으로 등록해 씁니다.'}</p>`) + `</div>`;
     if (r.loading && r.track) r.track.mount(box.querySelector('[data-mcp-track]'));      // [연결 검사]가 도는 동안: 서버가 적는 단계(hydLive.track)
     box.querySelector('#mcpProbe')?.addEventListener('click', ev => checkSaved(s.name, ev.currentTarget));
+    box.querySelector('#mcpAgain')?.addEventListener('click', () => probe(s.name));
     box.querySelector('#mcpEdit')?.addEventListener('click', () => openForm(s));
+    box.querySelector('#mcpResume')?.addEventListener('click', () => openForm(s));
     box.querySelector('#mcpDelete')?.addEventListener('click', () => removeServer(s, null));
     box.querySelectorAll('[data-mcp-tab]').forEach(b => b.addEventListener('click', () => { S.tab = b.dataset.mcpTab; renderDetail(); }));
     box.querySelectorAll('[data-goto-agent]').forEach(b => b.addEventListener('click', () => { window.hydAgents.pick('agents', b.dataset.gotoAgent); window.hydShell.navigate({ tab: 'agents' }); }));
@@ -236,9 +249,7 @@
     const pane = S.el.querySelector('#mcpPane');
     if (r.loading) { pane.innerHTML = UI.loading(''); return; }
     if (r.status !== 'ok') {
-      pane.innerHTML = UI.errorBlock('도구 목록을 받지 못했습니다', s.config_error || r.error || '', { retry: !s.config_error });
-      pane.querySelector('[data-retry]')?.addEventListener('click', () => probe(s.name));
-      return;
+      pane.innerHTML = `<p class="muted">${s.config_error ? '연결 설정을 고치면' : '연결되면'} 이 서버의 도구가 여기에 나옵니다.</p>`; return;
     }
     if (!r.tools.length) { pane.innerHTML = UI.empty('이 서버는 도구를 내놓지 않습니다', '서버가 도구 목록을 비워 돌려줬습니다. 서버 쪽 설정을 확인하세요.'); return; }
     const confirmed = new Set(s.read_confirmed || []);
@@ -285,23 +296,23 @@
     });
   }
 
-  const typeName = f => ({ string: '글', number: '숫자', integer: '정수', boolean: '예/아니요', enum: '목록', json: 'JSON' })[f.type] + (f.required ? '' : ' · 선택');
+  const typeName = f => ({ string: '글', number: '숫자', integer: '정수', boolean: '예 / 아니요', enum: '고르기', json: '묶음(JSON)' })[f.type] + (f.required ? '' : ' · 선택');
 
   function inputFor(f) {
     const id = `mcpIn-${f.key}`;
     const ph = f.default != null ? `기본값 ${typeof f.default === 'string' ? f.default : JSON.stringify(f.default)}` : '';
-    if (f.type === 'enum') return `<select id="${esc(id)}" data-key="${esc(f.key)}"><option value="">${f.required ? '고르세요' : '(비움)'}</option>${f.options.map(o => `<option value="${esc(o)}">${esc(hydWords.value(f.key, o))}</option>`).join('')}</select>`;
-    if (f.type === 'boolean') return `<select id="${esc(id)}" data-key="${esc(f.key)}"><option value="">${f.required ? '고르세요' : '(비움)'}</option><option value="true">예</option><option value="false">아니요</option></select>`;
-    if (f.type === 'json') return `<textarea id="${esc(id)}" data-key="${esc(f.key)}" rows="3" placeholder="${esc(ph || 'JSON 예: {} 또는 []')}"></textarea>`;
+    if (f.type === 'enum') return `<select id="${esc(id)}" data-key="${esc(f.key)}"><option value="">${f.required ? '고르세요' : '고르지 않음'}</option>${f.options.map(o => `<option value="${esc(o)}">${esc(hydWords.value(f.key, o))}</option>`).join('')}</select>`;
+    if (f.type === 'boolean') return `<select id="${esc(id)}" data-key="${esc(f.key)}"><option value="">${f.required ? '고르세요' : '고르지 않음'}</option><option value="true">예</option><option value="false">아니요</option></select>`;
+    if (f.type === 'json') return `<textarea id="${esc(id)}" data-key="${esc(f.key)}" rows="3" placeholder="${esc(ph || '{ } 또는 [ ]로 묶어 적습니다')}"></textarea>`;
     return `<input id="${esc(id)}" data-key="${esc(f.key)}" ${f.type === 'number' || f.type === 'integer' ? 'inputmode="decimal"' : ''} placeholder="${esc(ph)}">`;
   }
 
   function tryForm(s, t, fields, more = '') {
     const res = S.results[s.name + '/' + t.name];
     // 칸 도움말: 데이터 형식 · 원래 이름, 그리고 이름표로 쓰지 않은 설명 원문(이름표가 이미 설명이면 되풀이하지 않는다)
-    const hint = f => [typeName(f), '원래 이름 ' + f.key, f.description && f.description !== fieldLabel(f) ? f.description : ''].filter(Boolean).join(' · ');
+    const hint = f => [typeName(f), fieldLabel(f) === f.key ? '서버가 이 칸의 이름을 주지 않았습니다' : '원래 이름 ' + f.key, f.description && f.description !== fieldLabel(f) ? f.description : ''].filter(Boolean).join(' · ');
     const body = fields.length ? UI.section('', fields.map(f => UI.field({ label: fieldLabel(f), required: f.required, input: inputFor(f), hint: hint(f) })).join('')) : '<p class="muted">입력 없이 부릅니다.</p>';
-    return `<div class="mcp-sub mcp-try">${body}<p class="muted">실제 서버를 부릅니다. 읽기 전용 도구만 허용되며 처리 건 · 설비 · 업무 DB를 바꾸지 않습니다. 결과가 아주 길면 앞부분만 보이고 잘린 크기를 함께 알려 줍니다.</p>` +
+    return `<div class="mcp-sub mcp-try">${body}<p class="muted">실제 서버를 부릅니다. 읽기 전용 도구라 처리 건 · 설비 · 업무 DB는 바뀌지 않습니다.</p>` +
       `<footer class="form-foot"><button type="button" class="btn" id="mcpCall">${icon('play')}실행해 보기</button></footer>` +
       `<div id="mcpResult" class="pane-msg" aria-live="polite">${res ? resultHtml(res) : ''}</div>${more}</div>`;
   }
@@ -332,7 +343,7 @@
         const all = [...new Set(v.flatMap(r => Object.keys(r)))], cols = all.filter(c => v.some(r => !blank(r[c])));
         return `<div class="table-container mcp-rows"><table class="table"><thead><tr>${cols.map(c => `<th>${esc(colName(c))}</th>`).join('')}</tr></thead>`
           + `<tbody>${v.slice(0, 100).map(r => `<tr>${cols.map(c => `<td>${esc(oneLine(r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
-          + `<p class="muted mcp-shape-note">${[`${v.length}줄`, v.length > 100 ? '100줄만 표로 보입니다' : '', all.length > cols.length ? `값이 없는 열 ${all.length - cols.length}개는 뺐습니다` : ''].filter(Boolean).join(' · ')}${v.length > 100 || all.length > cols.length ? ' — 전부는 원문에 있습니다.' : ''}</p>`;
+          + (v.length > 100 || all.length > cols.length ? `<p class="muted mcp-shape-note">${[v.length > 100 ? `${v.length.toLocaleString('ko-KR')}줄 가운데 100줄만 표로 보입니다` : '', all.length > cols.length ? `값이 없는 열 ${all.length - cols.length}개는 뺐습니다` : ''].filter(Boolean).join(' · ')}. 전부는 원문에 있습니다.</p>` : '');
       }
       return `<ul class="mcp-shape-list">${v.slice(0, 100).map(x => `<li>${esc(oneLine(x))}</li>`).join('')}</ul>` + (v.length > 100 ? `<p class="muted mcp-shape-note">${v.length}개 중 100개만 보입니다. 나머지는 원문에 있습니다.</p>` : '');
     }
@@ -345,10 +356,14 @@
     const text = oneLine(v);
     return text.length > 400 ? UI.longText(`<p class="mcp-shape-text">${esc(text)}</p>`) : `<p class="mcp-shape-text">${esc(text)}</p>`;
   }
-  function readable(text, sent) {
+  // 받은 글을 그 모양대로(표 · 목록 · 이름–값 줄). 질문하기의 「실제 조회 결과」도 이것으로 그린다(window.hydMcp.shape)
+  function shape(text) {
     let v = text;
     try { v = JSON.parse(text); if (v && typeof v.result === 'string' && /^\s*[\[{]/.test(v.result)) v = JSON.parse(v.result); } catch (_) { v = text; }
-    return `<div class="mcp-shape" data-mcp-shape>${shapeHtml(v)}</div>` + UI.raw(sent ?? {}, { title: '보낸 입력 원문' }) + UI.raw(text, { title: '받은 결과 원문' });
+    return shapeHtml(v);
+  }
+  function readable(text, sent) {
+    return `<div class="mcp-shape" data-mcp-shape>${shape(text)}</div>` + UI.raw(sent ?? {}, { title: '보낸 입력 원문' }) + UI.raw(text, { title: '받은 결과 원문' });
   }
 
   function wireTry(s, t) {
@@ -380,14 +395,14 @@
     try { r = await getJ(api(`/api/mcp/calls?server=${encodeURIComponent(s.name)}${S.callTool ? '&tool=' + encodeURIComponent(S.callTool) : ''}&limit=50`)); }
     catch (err) { list.innerHTML = UI.errorBlock('호출 기록을 불러오지 못했습니다', err.message, { retry: true }); list.querySelector('[data-retry]').addEventListener('click', () => renderCalls(s)); return; }
     if (S.sel !== s.name || S.tab !== 'calls') return;
-    if (!r.calls.length) { list.innerHTML = UI.emptyGo('아직 이 도구를 부른 처리 건이 없습니다', `최근 도구 이벤트 ${r.scanned}개에서 찾았습니다. 경보로 처리 건이 돌거나 에이전트에게 질문하면 여기에 쌓입니다.`, 'ask', '질문하기'); return; }
+    if (!r.calls.length) { list.innerHTML = UI.emptyGo('아직 이 도구를 부른 처리 건이 없습니다', `최근 도구 호출 기록 ${r.scanned}개에서 찾았습니다. 경보로 처리 건이 돌거나 에이전트에게 질문하면 여기에 쌓입니다.`, 'ask', '질문하기'); return; }
     drawCalls(s, r);
   }
   // 호출 한 줄(실시간 줄과 같은 모양): 도구 · 어느 처리 건의 어느 단계 · 시각. 상태 뱃지는 끝나지 않았거나 오류일 때만. 입력 · 결과는 그 줄을 열었을 때
   function drawCalls(s, r) {
     const list = S.el.querySelector('#mcpCallList');
     if (!list) return;
-    const STATE = { error: ['오류', 'danger'], running: ['진행 중', 'run'], unfinished: ['끝 기록 없음', 'warning'] };
+    const STATE = { error: ['오류', 'danger'], running: ['진행 중', 'run'], unfinished: ['끝 기록 없음', 'warn'] };
     list.innerHTML = `<ul class="mcp-calls">${r.calls.map((c, i) => {
       const state = STATE[c.state], open = S.openCall === i;
       return `<li><div class="line" data-kind="${c.state === 'error' ? 'fail' : 'tool'}">${icon('plug')}<span class="line-text"><b>${esc(toolLabel(c.server, c.tool))}</b>${state ? ' ' + tag(state[0], state[1]) : ''}` +
@@ -397,23 +412,15 @@
         `<div class="mcp-call-acts"><button type="button" class="btn" data-variant="link" data-call-open="${i}" aria-expanded="${open}">${open ? '전체 닫기' : '입력 · 결과 전체 보기'}</button>` +
         `${c.link ? `<a class="btn" data-variant="link" href="${esc(c.link)}">처리 건에서 보기${icon('arrow-right')}</a>` : ''}</div>` +
         (open ? UI.raw(c.input, { title: '입력 원문', open: true }) + UI.raw(c.output, { title: '결과 원문', open: true }) : '') + '</div></li>';
-    }).join('')}</ul>` + (r.scanned >= r.scan_limit ? `<p class="muted">최근 도구 이벤트 ${r.scan_limit}개까지만 훑었습니다. 그보다 오래된 호출은 처리 건 화면에서 보세요.</p>` : '');
+    }).join('')}</ul>` + (r.scanned >= r.scan_limit ? `<p class="muted">최근 기록 ${r.scan_limit}개에서 찾은 것입니다. 더 오래된 호출은 처리 건 화면에서 보세요.</p>` : '');
     list.querySelectorAll('[data-call-open]').forEach(b => b.addEventListener('click', () => { const i = Number(b.dataset.callOpen); S.openCall = S.openCall === i ? null : i; drawCalls(s, r); }));
   }
 
   // ---------------------------------------------------------------- 등록 · 고치기 · 지우기 · 연결 검사 · 되돌리기
-  // 고를 수 있음 = 마지막 연결 검사 통과 기록(서버 게이트), 지금 상태 = 화면을 열 때 다시 잰 것 — 둘이 갈리면 지금 붙여도 된다고 읽히지 않게
-  // 그 사실을 말한다(목록 · 상세가 이 한 문장을 쓴다, 2026-11-01 메뉴 눈 확인 · 11-02 독립 검증)
-  function stampGap(s, r) {
-    return s.selectable && r && r.status === 'failed'
-      ? `지난 연결 검사는 통과했지만 지금은 연결되지 않습니다(${KIND[r.error_kind] || '연결 검사 실패'}) — 서버를 켠 뒤 다시 읽으세요` : '';
-  }
-
   // 에이전트 도구로 고를 수 있는지 한 문장(상태는 앞의 점 색으로 — 초록 = 고를 수 있음, 주황 = 지금은 안 됨)
   function gateLine(s, r) {
     const line = (tone, text) => `<p class="mcp-gate"><i class="dot" data-tone="${tone}"></i><span>${text}</span></p>`;
-    const gap = stampGap(s, r);
-    if (gap) return line('warn', esc(gap));
+    if (s.selectable && r && r.status === 'failed') return '';      // 마지막 연결 검사는 통과했어도 지금 연결되지 않으면 「고를 수 있음」이라 하지 않는다 — 지금 상태는 연결 실패 칸이 말한다
     const c = s.check || {};
     const when = c.checked_at ? ` · ${esc(UI.dateTime(c.checked_at))}` : '';
     if (s.selectable && s.origin === 'seed') return '';      // 기본 제공 서버가 연결돼 있다는 것은 머리의 뱃지가 이미 말한다 — 같은 상태를 한 판에 두 번 적지 않는다
@@ -424,7 +431,7 @@
   function checkSaved(name, button) {
     const by = actor(); if (!by) return;
     return once('check:' + name, button, async () => {
-      const track = hydLive.track({ text: '연결 검사 중', hint: `도구 서버에 연결해 인사를 주고받고 도구 목록을 받습니다${S.listTimeout ? ` (최대 ${S.listTimeout}초)` : ''}.` });
+      const track = hydLive.track({ text: '연결 검사 중', hint: `도구 서버에 연결해 응답을 확인하고 도구 목록을 받습니다${S.listTimeout ? ` (최대 ${S.listTimeout}초)` : ''}.` });
       S.tools[name] = { loading: true, track }; renderServers(); if (S.sel === name) renderDetail();
       try {
         const r = await postJ(api(`/api/mcp/servers/${encodeURIComponent(name)}/check`), { by, request_id: track.id });
@@ -443,7 +450,8 @@
     const v = editing ? { name: s.name, transport: s.transport || 'streamable_http', url: s.url || '',
       headers: Object.entries(s.headers || {}).map(([k, x]) => `${k}=${x}`).join('\n'), description: s.description || '' }
       : { name: '', transport: 'streamable_http', url: '', headers: '', description: '' };
-    S.form = { editing, v, result: null, busy: false, error: '' };
+    const key = editing ? s.name : 'new';
+    S.form = S.forms[key] || { key, editing, v, result: null, busy: false, error: '' };
     renderForm(); renderDetail(); renderServers(); UI.revealDetail(S.el.querySelector('#mcpPanel'));
   }
 
@@ -467,7 +475,7 @@
       UI.field({ label: '주소', required: true, cls: 'mcp-wide', input: `<input data-f="url" value="${esc(v.url)}" placeholder="http://host.docker.internal:8301/mcp">`,
         hint: '내 PC에서 띄운 서버면 localhost 대신 host.docker.internal을 씁니다' }),
       UI.field({ label: '접속 헤더', cls: 'mcp-wide', input: `<textarea data-f="headers" rows="2" placeholder="Authorization=Bearer \${SECRET:MY_TOKEN}">${esc(v.headers)}</textarea>`,
-        hint: '토큰은 값 대신 \${SECRET:이름} 으로 적고, 값은 화면 아래 「비밀 값」 줄에서 넣으세요. 값을 그대로 적으면 저장하되 화면에서는 ******** 로 가립니다' }),
+        hint: '토큰은 값 대신 \${SECRET:이름} 으로 적고, 값은 화면 아래 「비밀 값」 줄에서 넣으세요. 값을 그대로 적으면 저장하되 화면에서는 ******** 로 가립니다', error: F.lostHeaders ? '화면을 새로 고치면서 적어 둔 헤더가 지워졌습니다. 토큰이 들어 있을 수 있어 남기지 않습니다. 다시 적으세요.' : '' }),
       UI.field({ label: '설명', cls: 'mcp-wide', input: `<input data-f="description" maxlength="200" value="${esc(v.description)}" placeholder="이 서버가 하는 일 한 줄">` }),
     ].join('');
     // 폼은 상세 자리에(디자인기준 5-1): 제목 → 칸 → 못 한 까닭 → 취소 · 연결 검사만 · 검사 후 등록(주 단추) → 검사 과정과 결과
@@ -475,10 +483,14 @@
       `<p>연결 검사를 통과해야 저장됩니다. 저장한 서버의 읽기 전용 도구만 에이전트 도구로 고를 수 있습니다.</p></div></div>` +
       `<div class="panel-sec mcp-form">${UI.section('연결', fields)}${F.error ? failAlert(F.editing ? '서버를 고치지 못했습니다' : '서버를 등록하지 못했습니다', esc(F.error)) : ''}` +
       UI.formFoot(`<button type="button" class="btn" data-variant="outline" id="mcpDry" ${F.busy ? 'disabled' : ''}${reg()}>연결 검사만</button>` +
-        `<button type="button" class="btn" id="mcpSave" ${F.busy ? 'disabled' : ''}${reg()}>${F.editing ? '검사 후 저장' : '검사 후 등록'}</button>`, { cancelAttrs: 'id="mcpFormClose"' }) +
+        `<button type="button" class="btn" id="mcpSave" ${F.busy ? 'disabled' : ''}${reg()}>${F.editing ? '검사 후 저장' : '검사 후 등록'}</button>`, { cancelAttrs: 'id="mcpFormClose"', msg: '쓰던 것은 저장하거나 취소할 때까지 이 창에 남습니다.' }) +
       `<div id="mcpFormResult" class="pane-msg" aria-live="polite">${F.busy ? '<div data-mcp-track></div>' : checkHtml(F.result)}</div></div>`;
+    box.querySelectorAll('[data-f]').forEach(i => i.addEventListener('input', () => { readForm(); const was = S.forms[F.key]; F.lostHeaders = F.lostHeaders && !F.v.headers; S.forms[F.key] = F; keepForms(); if (!was) renderServers(); }));
     if (F.busy && F.track) F.track.mount(box.querySelector('[data-mcp-track]'));      // 다시 그려도 같은 진행 목록이 새 자리로 옮겨 간다
-    box.querySelector('#mcpFormClose').addEventListener('click', () => { S.form = null; renderForm(); renderServers(); renderDetail(); });
+    box.querySelector('#mcpFormClose').addEventListener('click', async () => {
+      if (S.forms[F.key] && !await UI.confirm({ title: '저장하지 않은 것을 버릴까요?', body: '쓰던 내용이 사라지고 되살릴 수 없습니다.', ok: '버리기', danger: true })) return;
+      dropForm(F.key); S.form = null; renderForm(); renderServers(); renderDetail();
+    });
     box.querySelector('#mcpDry').addEventListener('click', () => submitForm(true));
     box.querySelector('#mcpSave').addEventListener('click', () => submitForm(false));
   }
@@ -503,8 +515,8 @@
     let body;
     try { body = bodyFrom(readForm()); } catch (e) { F.error = e.message; renderForm(); return; }
     body.by = actor(); if (!body.by) return;
-    // 서버가 「연결 → 인사(initialize) → 도구 목록 → 저장」을 그 일이 시작 · 끝날 때 진행 기록에 적는다(hydLive.track 이 읽어 채운다)
-    F.track = hydLive.track({ text: '연결 검사 중', hint: `적은 주소의 서버에 연결해 인사를 주고받고 도구 목록을 받습니다${S.listTimeout ? ` (최대 ${S.listTimeout}초)` : ''}. 통과해야 저장합니다.` });
+    // 서버가 「연결 → 응답 확인(initialize) → 도구 목록 → 저장」을 그 일이 시작 · 끝날 때 진행 기록에 적는다(hydLive.track 이 읽어 채운다)
+    F.track = hydLive.track({ text: '연결 검사 중', hint: `적은 주소의 서버에 연결해 응답을 확인하고 도구 목록을 받습니다${S.listTimeout ? ` (최대 ${S.listTimeout}초)` : ''}. 통과해야 저장합니다.` });
     body.request_id = F.track.id;
     F.busy = true; F.error = ''; F.result = null; renderForm();
     try {
@@ -515,12 +527,12 @@
       if (!dry) {
         UI.toast(`${body.name}: ${F.editing ? '고쳤습니다' : '등록했습니다'} · 에이전트에 붙일 수 있는 도구 ${r.gate.read_tools.length}개`, { tone: 'ok' });
         (r.warnings || []).forEach(w => UI.toast(`${body.name}: ${w}`, { tone: 'neg' }));
-        S.form = null; renderForm(); S.sel = body.name; S.trying = null; await load(); return;
+        dropForm(F.key); if (S.form === F) S.form = null; renderForm(); S.sel = body.name; S.trying = null; await load(); return;
       }
     } catch (e) {
       F.track.stop(); F.busy = false; F.error = e.message;
     }
-    renderForm();
+    if (S.form === F) renderForm();
   }
 
   // 지우기 확인: 이 서버를 쓰는 에이전트와 이 서버를 부르는 흐름 단계(서버 flow_steps)를 함께 보이고, 지운 뒤에 무엇이 달라지는지 말한다.
@@ -539,7 +551,7 @@
       try {
         const r = await requestJ(api(`/api/mcp/servers/${encodeURIComponent(s.name)}?force=${using.length || calls.length ? 'true' : 'false'}&by=${encodeURIComponent(by)}`), { method: 'DELETE' });
         const left = r.flow_steps_still_calling_it || [], naming = r.agents_still_naming_it || [];
-        UI.toast(`${serverLabel(s.name)}: 지웠습니다`, { tone: 'ok' }); S.sel = null;
+        UI.toast(`${serverLabel(s.name)}: 지웠습니다`, { tone: 'ok' }); dropForm(s.name); S.sel = null;
         S.removed = left.length || naming.length ? { name: serverLabel(s.name), steps: left, agents: naming } : null;
       } catch (e) { UI.toast(`${serverLabel(s.name)}: ${e.message}`, { tone: 'neg', timeout: 8000 }); }
       await load();
@@ -575,7 +587,7 @@
     if (S.secretsError) rows.push(`<div class="setting" data-mcp-secrets-error>${UI.errorBlock('비밀 값 목록을 불러오지 못했습니다', S.secretsError, { retry: true })}</div>`);
     else if (!why || list.length) {
       list.forEach(x => rows.push(UI.settingRow({ title: x.key, attrs: `data-secret="${esc(x.key)}"`,
-        desc: [x.stored ? '저장됨' : '값 없음 — 이 이름을 쓰는 서버는 값을 넣을 때까지 연결되지 않습니다', x.used_by.length ? '쓰는 서버: ' + x.used_by.map(n => serverLabel(n)).join(', ') : '쓰는 서버 없음',
+        desc: [x.stored ? '저장됨' : '값 없음. 이 이름을 쓰는 서버는 값을 넣을 때까지 연결되지 않습니다', x.used_by.length ? '쓰는 서버: ' + x.used_by.map(n => serverLabel(n)).join(', ') : '쓰는 서버 없음',
           x.updated_at ? UI.dateTime(x.updated_at) + (x.updated_by ? ' ' + UI.who(x.updated_by) : '') : ''].filter(Boolean).join(' · '),
         action: (x.stored ? '' : tag('값 없음', 'danger')) + (x.stored ? `<button type="button" class="btn" data-variant="ghost" data-size="sm" data-secret-del="${esc(x.key)}"${reg()}>${icon('trash-2')}지우기</button>` : '') })));
       rows.push(UI.settingRow({ title: '비밀 값 넣기', desc: (S.secrets && S.secrets.rule) || '접속 헤더에 ${SECRET:이름}으로 적은 토큰의 값을 넣습니다. 저장하면 다시 보이지 않습니다.',
@@ -629,9 +641,16 @@
   // 수업 범위가 늦게 오거나 바뀌면 이 화면의 행동 단추를 다시 맞춘다
   window.hydCourseAccess.onChange(() => { if (!S.el) return; renderOperator(); renderDetail(); renderForm(); });
 
+  // 다시 열 때: 목록만 새로 읽는다(방금 만든 에이전트 · 배포한 흐름이 「쓰는 곳」에 나온다). 연결은 다시 재지 않고, 새로 생긴 서버만 잰다
+  async function refresh() {
+    let r; try { r = await getJ(api('/api/mcp/servers')); } catch (e) { return load(); }      // 못 읽었으면 처음처럼 읽어 까닭을 보인다
+    S.servers = r.servers || []; if (S.sel && !S.servers.some(s => s.name === S.sel)) S.sel = S.servers[0] ? S.servers[0].name : null;
+    renderServers(); if (!S.trying) renderDetail();      // 써 보기 칸에 적던 것은 다시 그리지 않는다
+    S.servers.filter(s => !s.config_error && !S.tools[s.name]).forEach(s => probe(s.name));
+  }
   // pick(서버 이름): 다른 화면(에이전트의 도구 서버)이 이 화면을 그 서버를 고른 채 열 때 부른다. show: 다시 열 때 그 서버를 고른다
-  function show() { if (S.el && S.want) { const name = S.want; S.want = null; if (S.servers.some(s => s.name === name)) select(name); } }
+  async function show() { if (!S.el) return; await refresh(); if (S.want) { const name = S.want; S.want = null; if (S.servers.some(s => s.name === name)) select(name); } }
   // 관리 › 내 설정에서 되돌렸으면(이 화면이 그려져 있을 때) 고른 것 · 폼을 비우고 다시 읽는다
-  window.addEventListener('hyd-config-reset', e => { if (!S.el || !['all', 'mcp'].includes(e.detail.scope)) return; S.sel = null; S.form = null; S.secretOpen = false; renderForm(); load(); loadSecrets(); });
-  window.hydMcp = { mount, show, pick: name => { S.want = name; S.sel = name; } };
+  window.addEventListener('hyd-config-reset', e => { if (!S.el || !['all', 'mcp'].includes(e.detail.scope)) return; S.sel = null; S.form = null; S.forms = {}; keepForms(); S.secretOpen = false; renderForm(); load(); loadSecrets(); });
+  window.hydMcp = { mount, show, shape, pick: name => { S.want = name; S.sel = name; } };
 })();

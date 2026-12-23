@@ -5,7 +5,14 @@
 조회문 검사 라이브러리(sqlglot)가 없어, 표를 fabric 에 두면 워커가 켜지자마자 가져오기 오류로 죽는다(2026-11-14 실측: test_process_control).
 """
 ENT, TS, LEGACY = 'hyd-enterprise', 'hyd-timeseries', 'hyd-legacy'
-TS_TABLES = ('tag_1s', 'feat_1s', 'tag_1m')
+#: 시계열 DB 표의 이름과 열의 뜻. 업무 DB는 표 · 열 설명(comment)이 이것을 갖지만, 시계열 DB의 초기화 SQL은 이미 만든 저장소에 다시 돌지 않는다
+TS_MEANINGS = {
+    'tag_1s': ('1초 기록 — 센서와 설정값을 1초마다 하나씩', {'time': '측정 시각', 'asset': '설비', 'name': '태그', 'value': '값'}),
+    'feat_1s': ('파형 특징 — 빠르게 재는 센서의 1초 치를 요약한 값', {'time': '측정 시각', 'asset': '설비', 'sensor': '센서', 'mean': '평균', 'rms': '실효값(RMS)',
+                                                       'slope': '기울기', 'score': '이상 점수'}),
+    'tag_1m': ('1분 집계 — 1초 기록의 1분 평균 · 최소 · 최대', {'bucket': '1분의 시작 시각', 'asset': '설비', 'name': '태그', 'avg': '평균', 'min': '최소', 'max': '최대'}),
+}
+TS_TABLES = tuple(TS_MEANINGS)
 SOURCES = {
     ENT: dict(id=ENT, label='업무 DB', engine='Supabase PostgreSQL', schema='ent', role='hyd_enterprise_reader',
               env=('ENTERPRISE_READ_DSN',), systems=('sys:mes', 'sys:erp', 'sys:cmms', 'sys:qms', 'sys:scm'),

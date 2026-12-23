@@ -107,9 +107,12 @@ def classify_relay(status: int, body: bytes) -> str:
     # or the model name is invalid」)로 거절한다 — 인증보다 먼저 본다
     if 'model' in text and any(w in text for w in ('not allowed', 'not available', 'invalid model', 'not found', 'does not exist', 'no access')):
         return 'relay_model'
+    # 잠깐 쉬거나 붐비는 것은 응답 번호가 먼저 말한다 — 그 응답의 글에 「authentication」이 들어 있어도 키 문제가 아니다(2026-12-22 503 을 「키가 틀렸거나 만료」로 알렸다)
+    if status in (429, 503, 529):
+        return 'relay_busy'
     if status in (401, 403) or 'authentication' in text or 'invalid api key' in text or 'invalid_api_key' in text:
         return 'relay_auth'
-    if status in (429, 503, 529) or 'rate limit' in text or 'overloaded' in text:
+    if 'rate limit' in text or 'overloaded' in text:
         return 'relay_busy'
     if status == 404:        # 모델 거절(위)이 아닌 404 — 그 주소에 부르는 길이 없다(LLM_RELAY_URL 이 중계가 아닌 곳을 가리킨다)
         return 'relay_address'

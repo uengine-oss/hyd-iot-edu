@@ -9,7 +9,10 @@
 계산할 수 없으면 계산 불가다.
 
 미달 지표의 역추적: 그래프의 INFLUENCES(지표 ← 상태 변수 · 지표) · AFFECTS(조치 → 대상) · SUPPORTS(목표 → 목표)로 영향 경로를
-찾고, 같은 기간 처리 기록에서 그 경로에 걸린 처리 건(경보 일치 · 이상 패턴 · 원인 · 고른 조치)과 설비를 고른다.
+찾고, 같은 기간 처리 기록에서 그 경로에 걸린 처리 건(경보 일치 · 이상 패턴 · 원인 · 나간 조치)과 설비를 고른다.
+  무엇을 원인으로 세나: 설비마다 판정하는 지표(Calc.each)면 미달인 설비의 처리 건만이다. 달성한 설비의 건은 같은 때 열려 있었어도 원인이 아니다.
+  무엇을 조치로 세나: 승인한 안 가운데 설비 명령이나 업무 시스템 거래로 실제로 나간 것이다(_actions). 처리 건 값 chosen_skill 은 「지금 고른 안」이라
+  나가지 않은 안도 남고, 다시 판단하면 앞서 나간 안이 지워진다.
 
 시간: 시계열 시각은 벽시계다. 설비 시간(시간 단위 지표 MTBF)은 벽시계 × 배속(TIME_SCALE, 기본 20)으로 바꾼다.
 """
@@ -22,6 +25,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from hydcommon.timeutil import korea_text
+from hydcommon.words import particle
 
 PERIODS = {'1h': ('최근 1시간', 1), '24h': ('최근 24시간', 24), '7d': ('최근 7일', 168), '30d': ('최근 30일', 720),
            'all': ('전체 기록', None)}
@@ -71,7 +75,7 @@ def window(period: str = '24h', now: datetime | None = None, start: str | None =
             raise ValueError(f'기간 시각을 읽을 수 없습니다 (ISO 8601 형식): {exc}') from exc
         if t1 <= t0:
             raise ValueError('기간의 끝이 시작보다 늦어야 합니다')
-        return Window('custom', f'{t0:%m-%d %H:%M} ~ {t1:%m-%d %H:%M} (UTC)', t0, t1)
+        return Window('custom', f"{korea_text(t0) if start else '처음'} ~ {korea_text(t1)}", t0, t1)
     if period not in PERIODS:
         raise ValueError('기간은 ' + ' · '.join(f'{k}({v[0]})' for k, v in PERIODS.items()) + ' 중 하나입니다')
     label, hours = PERIODS[period]
@@ -125,6 +129,7 @@ class Calc:
     status: str | None = None                           # None = 목표로 판정 · 'partial' · 'no_data'
     reason: str | None = None
     detail: list = field(default_factory=list)          # 화면 표: 계산에 쓴 행 요약
+    each: bool = False                                  # 설비 하나의 값도 지표의 목표로 판정할 수 있는가(합의 몫이면 아니다 — 설비 한 대의 전력을 공장 목표와 비교하지 않는다)
 
 
 # ============================================================== 질의 (원천 표 · 열이 계산 정의의 근거다)
@@ -139,13 +144,12 @@ SQL_TAG_AVG = """SELECT asset, avg(avg) AS mean, count(*)::int AS n FROM tag_1m
  WHERE name = %(tag)s AND bucket >= %(t0)s AND bucket < %(t1)s GROUP BY asset ORDER BY asset"""
 SQL_ENERGY_RATE = "SELECT site, energy_rate FROM ent.energy_demand ORDER BY site"
 # 정비비 원천은 조건별 손익(entsim → ent.cmms_tasks)과 같은 한 곳: 설비별 정비 표준 작업의 SOP별 작업비(세척은 그 설비 정비 기준표의
-# clean_cost). 작업지시의 SOP 는 정기 정비 범위 오더면 package.package_sop(실제 정비 패키지), 아니면 task 글 머리(process 가
-# '<SOP> <조치 이름> → 작업지시 <값>'으로 남긴다 — main.exec_skill). 표준 작업표에 없는 SOP 는 비용 원천 없음.
-SQL_WORK_ORDERS = """SELECT w.id, w.asset, w.task, w.option_id, w.decision_id, w.created_at, x.sop,
+# clean_cost). 정비 요청이 어느 절차의 작업인지는 그 요청의 sop 칸이 말한다(정기 정비는 이번 차례 정비 패키지의 SOP — 업무 DB exec_skill 이 적는다).
+# sop 가 비었거나(아직 절차를 정하지 않은 점검 요청) 표준 작업표에 없는 SOP 는 비용 원천 없음.
+SQL_WORK_ORDERS = """SELECT w.id, w.asset, w.task, w.option_id, w.decision_id, w.created_at, w.sop,
        t.rec->>'name' AS std_name, (t.rec->>'labor_cost')::numeric AS labor_cost
  FROM ent.work_orders w
- CROSS JOIN LATERAL (SELECT coalesce(w.package->>'package_sop', substring(w.task from '^(SOP-[A-Za-z0-9-]+)')) AS sop) x
- LEFT JOIN LATERAL (SELECT r AS rec FROM jsonb_array_elements(ent.cmms_tasks(w.asset)->'records') r WHERE r->>'sop' = x.sop) t ON true
+ LEFT JOIN LATERAL (SELECT r AS rec FROM jsonb_array_elements(ent.cmms_tasks(w.asset)->'records') r WHERE r->>'sop' = w.sop) t ON true
  WHERE w.cancelled_at IS NULL AND w.created_at >= %(t0)s AND w.created_at < %(t1)s ORDER BY w.created_at"""
 # 발주 금액 · 단가는 발주 행 그대로(amount = 수량 × 단가, 승인 경로에서 ERP 가 견적으로 확정 — c2_execution). 공급사 표는 품질 점수만 읽는다.
 SQL_PURCHASES = """SELECT r.id, r.part, r.part_no, r.qty, r.unit_price, r.amount, r.supplier, r.supplier_name, r.asset, r.decision_id, r.created_at,
@@ -156,6 +160,22 @@ SQL_INVENTORY = "SELECT asset, fg_item, fg_stock FROM ent.fg_inventory ORDER BY 
 SQL_INSTANCES = """SELECT proc_inst_id, proc_def_id, status::text AS status, start_date, end_date, end_event, variables_data
  FROM public.bpm_proc_inst WHERE tenant_id = %(tenant)s AND NOT is_deleted
    AND start_date >= %(t0)s AND start_date < %(t1)s ORDER BY start_date DESC LIMIT %(limit)s"""
+# 승인한 안과 그 뒤에 나간 것(역추적). 승인마다 한 행(process_approval_outbox) — at = 승인 단계가 끝난 때이고, 그 뒤 단계는 그 시각이나 그 뒤에 시작한다
+SQL_APPROVED = """SELECT a.proc_inst_id, a.decision_id, a.payload->>'option' AS skill, a.payload->'plan'->'option'->>'name' AS name,
+       a.payload->'plan'->'option'->'actions' AS actions, coalesce(t.end_date, a.created_at AT TIME ZONE 'utc') AS at
+ FROM public.process_approval_outbox a JOIN public.bpm_proc_inst i ON i.proc_inst_id = a.proc_inst_id
+ LEFT JOIN public.todolist t ON t.id = a.todo_id
+ WHERE i.tenant_id = %(tenant)s AND NOT i.is_deleted AND i.start_date >= %(t0)s AND i.start_date < %(t1)s ORDER BY 6, a.todo_id"""
+# 끝난 실행 단계. 설비 명령은 끝났어도 설비가 거절했거나 관문이 막은 것일 수 있어 결과(output.command.result)를 함께 읽는다. 읽기 확인으로 그린 MCP 호출
+# (정의의 service.effect = false)은 바깥에 낸 것이 없다
+SQL_ACTED = """SELECT t.proc_inst_id, t.tool, t.start_date AS at, t.output->'command'->>'result' AS command
+ FROM public.todolist t JOIN public.bpm_proc_inst i ON i.proc_inst_id = t.proc_inst_id
+ WHERE i.tenant_id = %(tenant)s AND NOT i.is_deleted AND i.start_date >= %(t0)s AND i.start_date < %(t1)s
+   AND t.status = 'DONE' AND t.tool = ANY(%(tools)s)
+   AND NOT EXISTS (SELECT 1 FROM public.proc_def_version d, jsonb_array_elements(d.definition->'activities') x
+                    WHERE t.tool = 'mcp:call' AND d.tenant_id = i.tenant_id AND d.proc_def_id = i.proc_def_id AND d.version = i.proc_def_version
+                      AND x->>'id' = t.activity_id AND x->'service'->>'effect' = 'false')
+ ORDER BY t.start_date, t.id"""
 #: 한 번에 읽는 처리 건 수의 한도. 넘으면 잘라 세지 않는다 — 전에는 2,000건에서 조용히 잘라 지표 값이 실제보다 작게 나왔다(전수검사 12-13)
 INSTANCE_LIMIT = 2000
 
@@ -216,7 +236,7 @@ def calc_availability(f: Fetch, w: Window, ctx: dict) -> Calc:
     per = {a: round(100 * up[a] / m, 2) for a, m in obs.items() if m}
     value = round(100 * sum(up.values()) / sum(obs.values()), 2)
     detail = [{'설비': a, '관측 분': obs[a], '보호 정지 분': round(down.get(a, 0.0), 1), '가동률 %': per.get(a)} for a in sorted(obs)]
-    return Calc(value, per, rows, _trip_events(trips), detail=detail)
+    return Calc(value, per, rows, _trip_events(trips), detail=detail, each=True)
 
 
 def calc_mtbf(f: Fetch, w: Window, ctx: dict) -> Calc:
@@ -231,10 +251,10 @@ def calc_mtbf(f: Fetch, w: Window, ctx: dict) -> Calc:
     detail = [{'설비': a, '운전 시간 h(설비 시간)': round(run_h[a], 1), '고장(보호 정지) 건': fails[a], 'MTBF h': per[a]} for a in sorted(obs)]
     total_f = sum(fails.values())
     if not total_f:
-        return Calc(None, per, rows, [], status='no_data', detail=detail,
+        return Calc(None, per, rows, [], status='no_data', detail=detail, each=True,
                     reason=f'기간 안 고장(보호 정지) 0건 — 운전 {sum(run_h.values()):.0f} h(설비 시간) 동안 고장이 없어 평균 간격을 나눌 수 없습니다')
-    return Calc(round(sum(run_h.values()) / total_f, 1), per, rows, _trip_events([t for t in trips if t['in_window']]), detail=detail,
-                note=f'운전 시간(설비 시간) = (관측 분 − 보호 정지 분) ÷ 60 × {scale:g} — 가상 설비는 실제 시간보다 {scale:g}배 빨리 돈다')
+    return Calc(round(sum(run_h.values()) / total_f, 1), per, rows, _trip_events([t for t in trips if t['in_window']]), detail=detail, each=True,
+                note=f'운전 시간(설비 시간) = (관측 분 − 보호 정지 분) ÷ 60 × {scale:g} — 가상 설비는 실제 시간보다 {scale:g}배 빨리 돕니다')
 
 
 def calc_safety_margin(f: Fetch, w: Window, ctx: dict) -> Calc:
@@ -249,12 +269,12 @@ def calc_safety_margin(f: Fetch, w: Window, ctx: dict) -> Calc:
         return Calc(None, rows=rows, status='no_data', reason=f"기간 안 {lim['name']} 센서의 1분 기록이 없습니다")
     per = {r['asset']: round(float(lim['limit']) - float(r['peak']), 2) for r in rows_ if r['peak'] is not None}
     events = [{'asset': r['asset'], 'at': _utc(r['at']), 'end': _utc(r['at']) + timedelta(minutes=1), 'alert_id': None, 'weight': float(r['peak']),
-               'label': f"{r['asset']} 최고 {lim['name']} {float(r['peak']):.1f} {lim['unit'] or ''} ({korea_text(r['at'])})"}      # 센서 태그(TS1)가 아니라 그래프의 이름(유온) — 옆 문장들과 같이(2026-12-11)
+               'label': f"{r['asset']} 최고 {lim['name']} {float(r['peak']):.1f} {lim['unit'] or ''} ({_utc(r['at']).isoformat(timespec='seconds')})"}      # 시각은 화면이 제 꼴로 읽는다(ui.js timeText — 같은 판의 시작 시각과 같게). 센서 태그(TS1)가 아니라 그래프의 이름(유온) — 옆 문장들과 같이(2026-12-11)
               for r in rows_ if r['peak'] is not None]
     if not per:
         return Calc(None, rows=rows, status='no_data', reason=f"기간 안 {lim['name']} 최고값이 모두 비어 있습니다")
     detail = [{'설비': r['asset'], f"최고 {lim['name']}": round(float(r['peak']), 2), '한계': lim['limit'], '여유': per.get(r['asset'])} for r in rows_]
-    return Calc(min(per.values()), per, rows, events, detail=detail,
+    return Calc(min(per.values()), per, rows, events, detail=detail, each=True,
                 note=f"{lim['name']} 한계 {lim['limit']} {lim['unit'] or ''} − 기간 최고값, 설비 중 가장 작은 여유")
 
 
@@ -289,7 +309,7 @@ def calc_maint_cost(f: Fetch, w: Window, ctx: dict) -> Calc:
     per, unknown, detail = {}, [], []
     for r in rows_:
         cost = None if r['labor_cost'] is None else float(r['labor_cost'])
-        detail.append({'정비 요청': r['id'], '설비': r['asset'], '작업 SOP': r['sop'] or '–', '표준 작업': r['std_name'] or '–', '작업비 만원': cost})
+        detail.append({'정비 요청': r['id'], '설비': r['asset'], '할 일': r['task'], '절차(SOP)': r['sop'] or '정하지 않음', '작업비 (만 원)': cost})
         if cost is None:
             unknown.append(r)
         else:
@@ -297,8 +317,8 @@ def calc_maint_cost(f: Fetch, w: Window, ctx: dict) -> Calc:
     value = round(sum(per.values()), 2)
     if unknown:
         return Calc(value, per, rows, status='partial', detail=detail,
-                    reason=f'정비 요청 {len(rows_)}건 중 {len(unknown)}건은 업무 DB 정비 표준 작업에 그 작업의 작업비가 없어 셀 수 없습니다: '
-                           + ', '.join(sorted({u['sop'] or '작업 SOP 기록 없음' for u in unknown}))[:200])
+                    reason=f'정비 요청 {len(rows_)}건 중 {len(unknown)}건은 작업비를 셀 수 없습니다(업무 DB의 표준 작업에 작업비가 없거나, 어느 절차로 '
+                           '할지 아직 정하지 않은 요청): ' + ', '.join(sorted({u['task'] for u in unknown}))[:200])
     return Calc(value, per, rows, detail=detail, note=f'기간 합계 · 정비 요청 {len(rows_)}건')
 
 
@@ -308,7 +328,7 @@ def _num(x):
 
 def _purchase_detail(rows_):
     return [{'발주': r['id'], '부품': r['part'], '공급사': r['supplier_name'] or r['supplier'], '수량': r['qty'],
-             '단가 만원': _num(r['unit_price']), '금액 만원': _num(r['amount']), '공급사 품질': _num(r['quality_score'])} for r in rows_]
+             '단가 (만 원)': _num(r['unit_price']), '금액 (만 원)': _num(r['amount']), '공급사 품질': _num(r['quality_score'])} for r in rows_]
 
 
 def _missing(rows_, missing, what) -> str:
@@ -316,11 +336,11 @@ def _missing(rows_, missing, what) -> str:
     return f'발주 {len(rows_)}건 중 {len(missing)}건은 {what}: ' + ', '.join(pairs)[:200]
 
 
-NO_AMOUNT = '수량 · 금액 없이 기록된 구매요청이라 금액을 셀 수 없습니다'
+NO_AMOUNT = '수량 · 금액 없이 기록된 구매 요청이라 금액을 셀 수 없습니다'
 
 
 def calc_part_cost(f: Fetch, w: Window, ctx: dict) -> Calc:
-    """부품 구매비 = Σ 기간 발주 금액(amount). 금액이 없는 행(수량 없이 남은 옛 구매요청)은 지어내지 않고 부분 실적."""
+    """부품 구매비 = Σ 기간 발주 금액(amount). 금액이 없는 행(수량 없이 남은 옛 구매 요청)은 지어내지 않고 부분 실적."""
     rows_ = f('biz', 'purchases', SQL_PURCHASES, w.params)
     rows = [('biz', 'ent.purchase_requests', len(rows_))]
     per, missing = {}, []
@@ -352,7 +372,7 @@ def _purchase_avg(f, w, column, label, missing_text, rows_tables):
 
 
 def calc_part_price(f, w, ctx):
-    return _purchase_avg(f, w, 'unit_price', '발주 단가', '단가 없이 기록된 구매요청입니다', ['ent.purchase_requests'])
+    return _purchase_avg(f, w, 'unit_price', '발주 단가', '단가 없이 기록된 구매 요청입니다', ['ent.purchase_requests'])
 
 
 def calc_part_quality(f, w, ctx):
@@ -383,7 +403,49 @@ def instances(f: Fetch, w: Window, tenant: str) -> list[dict]:
                     'start': _utc(r['start_date']), 'end': _utc(r['end_date']), 'endEvent': r['end_event'],
                     'asset': v.get('asset'), 'pattern': v.get('pattern') or alert.get('pattern'),
                     'alertId': v.get('alert_id') or alert.get('alertId'), 'cause': v.get('cause'),
-                    'failureMode': v.get('failure_mode'), 'chosenSkill': v.get('chosen_skill'), 'recovered': v.get('recovered')})
+                    'failureMode': v.get('failure_mode'), 'chosenSkill': v.get('chosen_skill'), 'recovered': v.get('recovered'),
+                    'rejected': v.get('approval') == '반려',
+                    'approvedOption': v.get('approved_option') if v.get('approval') == '승인' else None, 'incidentReason': v.get('incident_reason')})
+    return out
+
+
+def _went_out(actions, steps: list[dict], incident_reason) -> bool:
+    """승인한 안(actions = 그 안의 동작, 일반 승인이면 None)이 이 단계들로 실제로 나갔는가. 설비 명령은 실행된 것만 센다(거절 · 관문이 막음 · 답 없음은
+    아니다). 안에 없는 동작을 낸 단계는 그 안이 아니다 — 팬 명령이 거절된 뒤 흐름이 등록한 점검 요청을 「팬 최대 운전」이 나간 것으로 세지 않는다."""
+    from .definition import command_result
+    from .instances import ACTION_STEPS, COMMAND_STEP
+    own = None if actions is None else {COMMAND_STEP if a.get('kind') == 'command' else ACTION_STEPS.get(a.get('code')) for a in actions}
+    for s in steps:
+        if s['tool'] == COMMAND_STEP and (s.get('command') or command_result(incident_reason) or 'DONE') != 'DONE':      # 결과 칸이 없는 옛 기록은 사건의 까닭으로 본다
+            continue
+        if own is None or s['tool'] in own or s['tool'] not in (COMMAND_STEP, *ACTION_STEPS.values()):      # 정비 수행 · 승인 뒤 MCP 호출은 승인한 안의 실행이다
+            return True
+    return False
+
+
+def _actions(f: Fetch, w: Window, tenant: str, insts: list[dict]) -> dict[str, list[dict]]:
+    """처리 건 → 승인한 안 [{skill, name, out(실제로 나갔는가)}], 승인한 차례대로. 다시 판단해 두 번 승인했으면 둘 다 있다. 한 판단에 사람 둘이 차례로
+    승인한 것은 하나다. 단계는 그 앞의 마지막 승인이 낸 것이다."""
+    from .effect_parts import MCP_TOOL, RESTORE_TOOL
+    from .instances import ACTION_STEPS, COMMAND_STEP
+    scope = {**w.naive, 'tenant': tenant}
+    approved, acted = {}, {}
+    for r in f('biz', 'approved', SQL_APPROVED, scope):
+        of = approved.setdefault(r['proc_inst_id'], {})
+        of.pop(r['decision_id'], None)
+        of[r['decision_id']] = r                  # 같은 판단의 다음 승인이 앞 승인을 갈음한다(차례도 뒤로)
+    for r in f('biz', 'acted', SQL_ACTED, {**scope, 'tools': sorted({COMMAND_STEP, *ACTION_STEPS.values(), RESTORE_TOOL, MCP_TOOL})}):
+        acted.setdefault(r['proc_inst_id'], []).append(r)
+    out = {}
+    for i in insts:
+        rows, steps = list(approved.get(i['id'], {}).values()), acted.get(i['id'], [])
+        if not rows and isinstance(i['approvedOption'], dict):      # 조치 후보가 아니라 일반 사람 승인으로 고른 안 — 승인 표에 행이 없다
+            o = i['approvedOption']
+            out[i['id']] = [{'skill': None, 'name': o.get('title') or o.get('name') or o.get('id') or '승인한 안', 'out': _went_out(None, steps, i['incidentReason'])}]
+            continue
+        out[i['id']] = [{'skill': r['skill'], 'name': r['name'] or r['skill'],
+                         'out': _went_out(r['actions'] or [], [s for s in steps if s['at'] >= r['at'] and (k + 1 == len(rows) or s['at'] < rows[k + 1]['at'])],
+                                          i['incidentReason'] if k + 1 == len(rows) else None)} for k, r in enumerate(rows)]
     return out
 
 
@@ -417,11 +479,11 @@ DEFINITIONS: dict[str, dict] = {
                            formula='Σ 설비별 평균 전력(kW) × 24'),
     'msr:energy-cost': dict(fn=calc_energy_cost, sources=[('ts', 'tag_1m', 'avg · name=EPS1'), ('biz', 'ent.energy_demand', 'energy_rate (만원/kWh)')],
                             formula='전력 사용량(kWh/일) × 30 × energy_rate'),
-    'msr:maint-cost': dict(fn=calc_maint_cost, unit='만원 (기간 합계)', sources=[('biz', 'ent.work_orders', 'created_at · 작업 SOP(task 머리 · package_sop) · asset (취소 제외)'),
+    'msr:maint-cost': dict(fn=calc_maint_cost, unit='만원 (기간 합계)', sources=[('biz', 'ent.work_orders', 'created_at · sop(할 작업의 절차 번호) · asset (취소 제외)'),
                                                         ('biz', 'ent.cmms_tasks(설비)', 'SOP별 작업비 labor_cost (세척은 정비 기준표 clean_cost) — 조건별 손익과 같은 원천')],
-                           formula='Σ 기간 정비 요청의 표준 작업비 (표준 작업표에 없는 SOP는 비용 원천 없음 → 부분 실적)'),
+                           formula='Σ 기간 정비 요청의 표준 작업비 (절차를 정하지 않았거나 표준 작업표에 없는 요청은 세지 못함 → 부분 실적)'),
     'msr:part-cost': dict(fn=calc_part_cost, unit='만원 (기간 합계)', sources=[('biz', 'ent.purchase_requests', 'created_at · amount (= 수량 × 단가, 취소 제외)')],
-                          formula='Σ 기간 발주 금액 (금액 없이 남은 옛 구매요청은 부분 실적)'),
+                          formula='Σ 기간 발주 금액 (금액 없이 남은 옛 구매 요청은 부분 실적)'),
     'msr:part-price': dict(fn=calc_part_price, sources=[('biz', 'ent.purchase_requests', 'unit_price (발주 단가)')],
                            formula='기간 발주 단가의 평균 (발주 한 건 = 한 번)'),
     'msr:part-quality': dict(fn=calc_part_quality, sources=[('biz', 'ent.purchase_requests', 'supplier'), ('biz', 'ent.suppliers', 'quality_score')],
@@ -432,7 +494,7 @@ DEFINITIONS: dict[str, dict] = {
     'msr:revenue': dict(reason='업무 DB에 판매 · 매출 기록이 없습니다 — 생산 오더에는 계획상 시간당 생산 가치만 있고 판매 단가 · 판매 기록이 없습니다'),
     'msr:inventory-cost': dict(reason='업무 DB에 보관 단가(개당 · 일당 보관비)가 없습니다 — 완제품 재고에는 수량만 있습니다'),
     'msr:penalty': dict(reason='오더 완료 · 출하 시각 기록이 없어 늦어진 시간을 셀 수 없습니다 — 생산 오더에는 납기만, '
-                               '판매 계약에는 시간당 지체상금 단가만 있습니다'),
+                               '판매 계약에는 시간당 위약금 단가만 있습니다'),
     'msr:otd': dict(reason='납기 대비 실제 완료 · 출하 시각 기록이 없습니다 — 생산 오더에는 납기만 있고 완료 시각이 없습니다'),
     'msr:quality-claim': dict(reason='클레임 접수 기록이 없습니다 — 품질 기준에는 고온 로트의 클레임 위험 금액만 있습니다'),
     'msr:brand': dict(reason='브랜드 신뢰 지수(고객 설문 · 평가) 원천이 없습니다'),
@@ -540,12 +602,11 @@ def evaluate(m: dict, f: Fetch, w: Window, ctx: dict, done: dict) -> dict:
             out['status'] = calc.status
             return out
     if m.get('target') is not None and out['displayUnit'] != m.get('unit'):
-        out.update(status='incomparable', reason=f"실적은 {out['displayUnit']}이고 목표는 {m.get('unit')}이라 견주지 않습니다 — "
-                                                 "같은 단위의 목표가 있어야 달성 · 미달을 판정합니다")
+        out.update(status='incomparable', reason=f"실적의 단위는 {out['displayUnit']}, 목표의 단위는 {m.get('unit')}입니다. 단위가 달라 달성 여부를 판정하지 않습니다")
         return out
     met, rate = achievement(out['value'], m.get('target'), m.get('direction') or 'UP')
     out.update(met=met, rate=rate, status='no_target' if met is None else 'met' if met else 'missed')
-    if met is not None and out['perAsset']:
+    if met is not None and out['perAsset'] and definition['kind'] == 'calc' and calc.each:
         out['perAssetMet'] = {a: (None if v is None else achievement(v, m['target'], m.get('direction') or 'UP')[0])
                               for a, v in out['perAsset'].items()}
     return out
@@ -557,7 +618,7 @@ def _measures(f: Fetch) -> dict[str, dict]:
     except SourceError as exc:
         raise SourceError('지표 목록 · 목표값은 지식 그래프에 있습니다. ' + str(exc)) from exc
     if not rows:
-        raise SourceError('지식 그래프에 성과 지표(Measure)가 없습니다 — 온톨로지 적재(kg-seed)를 확인하세요')
+        raise SourceError('지식 지도에 성과 지표가 없습니다 — 시작 파일을 다시 실행하면 기본 지식을 다시 넣습니다')
     return {r['id']: r for r in rows}
 
 
@@ -682,7 +743,8 @@ RETURN [n IN nodes(path) | {id: n.id, name: n.name, kind: CASE WHEN n:Measure TH
 ORDER BY size(relationships(path)) LIMIT 300"""
 Q_PATTERNS = """MATCH (ap:AnomalyPattern)-[:TESTS]->(:InputData)-[:REPRESENTS]->(v:StateVariable) WHERE v.id IN $ids
 RETURN ap.id AS id, ap.code AS code, ap.name AS name, collect(DISTINCT v.id) AS via ORDER BY ap.id"""
-Q_PATTERN_NAMES = "MATCH (ap:AnomalyPattern) WHERE ap.code IS NOT NULL RETURN ap.code AS code, ap.name AS name"
+# mode: 설비 센서 · PLC 가 내는 경보면 held · plc-trip, 업무 표 감시(정기 정비 · 재고)와 사람이 넣은 경보면 null
+Q_PATTERN_NAMES = "MATCH (ap:AnomalyPattern) WHERE ap.code IS NOT NULL RETURN ap.code AS code, ap.name AS name, ap.detectionMode AS mode"
 Q_CAUSES = """MATCH (c:Cause)-[:DISTURBS]->(v:StateVariable) WHERE v.id IN $ids
 RETURN c.id AS id, c.name AS name, collect(DISTINCT v.id) AS via ORDER BY c.id"""
 Q_SKILLS = """MATCH (k:Skill)-[a:AFFECTS]->(t) WHERE t.id IN $ids
@@ -712,6 +774,19 @@ def _drivers(f: Fetch, mid: str) -> dict[str, dict]:
     return nodes
 
 
+def _chains(ids, drivers: dict) -> str:
+    """그 상태 변수들에서 지표까지의 길 — 다른 길의 뒷부분인 것은 뺀다(「유온 → 인터록 여유」는 「냉각 효율 → 유온 → 인터록 여유」 안에 있다)."""
+    kept: list[str] = []
+    for path in sorted({drivers[v]['path'] for v in ids if v in drivers}, key=lambda p: (-len(p), p)):
+        if not any(k.endswith(path) for k in kept):
+            kept.append(path)
+    return ' / '.join(kept)
+
+
+#: 원인 처리 건을 한 번에 싣는 수. 넘으면 모두 몇 건인지는 instanceTotal 이 말한다
+TRACE_LIMIT = 200
+
+
 def trace(sources, measure_id: str, period='24h', *, now=None, start=None, end=None, time_scale=20.0, tenant='hyd', targets=None) -> dict:
     """미달 지표 → 영향 경로(그래프) + 같은 기간 처리 기록의 원인 업무 · 조치 · 설비. targets: B5 시험 목표(원본 불변)."""
     w = window(period, now, start, end)
@@ -731,9 +806,9 @@ def trace(sources, measure_id: str, period='24h', *, now=None, start=None, end=N
     patterns = {p['code']: p for p in f('graph', 'patterns:' + measure_id, Q_PATTERNS, {'ids': ids}) if p.get('code')}
     source_errors = []
     try:
-        pattern_names = {r['code']: r['name'] for r in f('graph', 'pattern_names', Q_PATTERN_NAMES)}
+        named = {r['code']: r for r in f('graph', 'pattern_names', Q_PATTERN_NAMES)}
     except SourceError as exc:       # 처리 건은 그대로 보이고 경보 이름만 빠진 것을 알린다
-        pattern_names = {}
+        named = {}
         source_errors.append(f'경보 패턴 이름을 읽지 못했습니다 — {exc}')
     causes = {c['id']: c for c in f('graph', 'causes:' + measure_id, Q_CAUSES, {'ids': ids})}
     skills: dict[str, dict] = {}
@@ -748,51 +823,54 @@ def trace(sources, measure_id: str, period='24h', *, now=None, start=None, end=N
     objectives = f('graph', 'objectives:' + measure_id, Q_OBJECTIVES, {'id': measure_id})
     events = result.get('events') or []
     insts = instances(f, w, tenant)
+    # 미달인 설비: 설비마다 판정하는 지표면 그 설비의 처리 건만 원인이다. 설비별 판정이 없는 지표(공장 하나의 합)는 모든 설비의 건을 본다
+    missed = {a for a, ok in (result.get('perAssetMet') or {}).items() if ok is False}
+    scoped = [i for i in insts if i['asset'] and (not missed or i['asset'] in missed)]
+    acts = _actions(f, w, tenant, scoped) if scoped else {}
     found = []
-    for i in insts:
-        why, score, tier = [], 0, 0
+    for i in scoped:
+        why, score, tier, event = [], 0, 0, None
         ev = next((e for e in events if e.get('alert_id') and e['alert_id'] == i['alertId']), None)
         if ev:
-            why.append('이 처리 건의 경보가 지표를 깎은 기록: ' + ev['label']); score, tier = 4, 2
-        else:
+            event = '이 처리 건의 경보가 지표를 낮췄습니다: ' + ev['label']; score, tier = 4, 2
+        elif i['pattern'] in patterns or (named.get(i['pattern']) or {'mode': '?'}).get('mode'):      # 같은 때 열려 있던 정기 정비 · 구매 건은 설비 값을 움직인 일이 아니다
             ev = next((e for e in events if i['alertId'] and e['asset'] == i['asset'] and i['start'] and e['at']
                        and i['start'] <= (e.get('end') or e['at']) and (i['end'] or w.end) >= e['at']), None)
             if ev:
-                why.append('지표를 깎은 시각에 열려 있던 처리 건: ' + ev['label']); score, tier = 3, 1
+                event = '지표가 낮아진 때 진행 중이던 처리 건입니다: ' + ev['label']; score, tier = 3, 1
         p = patterns.get(i['pattern'])
         if p:
-            via = ', '.join(sorted({(drivers.get(v) or {}).get('name', v) for v in p['via']}))
-            why.append(f"이상 패턴 「{p['name']}」 — 영향 경로의 {via} 값을 보고 울린 경보"); score += 2
+            via = ' · '.join(sorted({(drivers.get(v) or {}).get('name', v) for v in p['via']}))
+            why.append(f"경보를 낸 값({via})의 영향 경로: {_chains(p['via'], drivers)}"); score += 2
         c = causes.get(i['cause'])
         if c:
-            why.append(f"판정 원인 「{c['name']}」 — 영향 경로의 상태 변수를 흔드는 원인"); score += 1
-        k = skills.get(i['chosenSkill'])
-        if k and k['harm']:
-            text = f"고른 조치 「{k['name']}」 — 이 지표를 나쁜 쪽으로 움직일 수 있음 (나쁜 경로: {' / '.join(k['harm'])}"
-            why.append(text + (f"; 좋은 경로: {' / '.join(k['help'])})" if k['help'] else ')')); score += 1 if k['help'] else 2
-        if why:
-            found.append(dict(i, start=i['start'].isoformat() if i['start'] else None, end=i['end'].isoformat() if i['end'] else None,
-                              reasons=why, score=score, tier=tier, weight=(ev or {}).get('weight', 0), link=f"#/instances/{i['id']}",
-                              chosenSkillName=(skills.get(i['chosenSkill']) or {}).get('name'),
-                              patternName=pattern_names.get(i['pattern']),
-                              causeName=(causes.get(i['cause']) or {}).get('name')))
-    # 지표를 많이 깎은 기록에 걸린 처리 건 먼저 → 그 기록의 경보 당사자 → 영향 경로 근거가 많은 것 → 최근 것
+            why.append(f"판정 원인 「{c['name']}」의 영향 경로: {_chains(c['via'], drivers)}"); score += 1
+        for a in acts.get(i['id'], []):
+            k = skills.get(a['skill'])
+            if a['out'] and k and k['harm']:
+                text = f"나간 조치 「{a['name']}」{particle(a['name'], '은')} 이 지표를 나쁘게 하는 길이 있습니다: {' / '.join(k['harm'])}"
+                why.append(text + (f" (좋게 하는 길: {' / '.join(k['help'])})" if k['help'] else '')); score += 1 if k['help'] else 2
+        if why or event:
+            found.append({**{k: v for k, v in i.items() if k not in ('chosenSkill', 'approvedOption', 'incidentReason')},
+                          'start': i['start'].isoformat() if i['start'] else None, 'end': i['end'].isoformat() if i['end'] else None,
+                          'event': event, 'reasons': why, 'score': score, 'tier': tier, 'weight': (ev or {}).get('weight', 0), 'link': f"#/instances/{i['id']}",
+                          'actions': acts.get(i['id'], []), 'patternName': (named.get(i['pattern']) or {}).get('name'),
+                          'causeName': (causes.get(i['cause']) or {}).get('name')})
+    # 지표를 많이 낮춘 기록에 걸린 처리 건 먼저 → 그 기록의 경보 당사자 → 영향 경로 근거가 많은 것 → 최근 것
     found.sort(key=lambda x: x['start'] or '', reverse=True)
     found.sort(key=lambda x: (-x['weight'], -x['tier'], -x['score']))
     per = result.get('perAsset') or {}
-    target = m.get('target')
     assets = []
-    for a in sorted({*per, *(i['asset'] for i in found if i['asset'])}):
-        v = per.get(a)
-        assets.append({'asset': a, 'value': v, 'met': None if v is None or target is None else achievement(v, target, m.get('direction') or 'UP')[0],
+    for a in sorted({*per, *(i['asset'] for i in found)}):
+        assets.append({'asset': a, 'value': per.get(a), 'met': (result.get('perAssetMet') or {}).get(a),
                        'instances': sum(1 for i in found if i['asset'] == a),
                        'events': [e['label'] for e in events if e['asset'] == a][:5]})
     assets.sort(key=lambda a: (a['met'] is not False, -a['instances'], a['asset']))
-    actions: dict[str, dict] = {}
+    actions: dict[tuple, dict] = {}       # 이름마다 한 줄 — 팬 속도를 바꿔 승인한 안은 이름이 다르다(「팬 속도 설정 85 %로 바꾼 팬 최대 운전」)
     for i in found:
-        if i['chosenSkill']:
-            x = actions.setdefault(i['chosenSkill'], {'id': i['chosenSkill'], 'name': i['chosenSkillName'] or i['chosenSkill'],
-                                                      'count': 0, 'effect': (skills.get(i['chosenSkill']) or {}).get('effect')})
+        for a in i['actions']:
+            x = actions.setdefault((a['out'], a['name']), {'id': a['skill'], 'name': a['name'], 'out': a['out'], 'count': 0,
+                                                           'effect': (skills.get(a['skill']) or {}).get('effect')})
             x['count'] += 1
     if measure_id in trial:
         _trial_view({measure_id: result}, original, trial)
@@ -804,8 +882,8 @@ def trace(sources, measure_id: str, period='24h', *, now=None, start=None, end=N
                            for k, d in drivers.items()), key=lambda d: (d['depth'], d['name'])),
         'objectives': [{'id': o['id'], 'name': o['name'], 'supports': [s for s in o['supports'] if s.get('id')]} for o in objectives],
         'skills': sorted(skills.values(), key=lambda s: (s['effect'], s['name'])),
-        'instances': found[:30], 'instanceTotal': len(found), 'instancesRead': len(insts),
-        'assets': assets, 'actions': sorted(actions.values(), key=lambda a: -a['count']), 'sourceErrors': source_errors,
+        'instances': found[:TRACE_LIMIT], 'instanceTotal': len(found), 'instancesRead': len(scoped), 'missedAssets': sorted(missed),
+        'assets': assets, 'actions': sorted(actions.values(), key=lambda a: (not a['out'], -a['count'], a['name'])), 'sourceErrors': source_errors,
     }
 
 

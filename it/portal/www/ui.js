@@ -39,7 +39,7 @@ const UI = {
     return {label:raw || '이름 없는 스킬', note:'', raw};   // 한국어 이름 · 설명이 없으면 등록된 스킬 이름 그대로
   },
   // 문서 등록 검토 화면용: 이번에 뽑은 규칙 글(annotation)이 먼저다 — 사람이 원문과 견주는 것은 그 글이다. 이미 넣은 규칙을 보이는 화면은 ruleText(사전 먼저)
-  ruleLabel(r) { return this.idText(r.annotation || this.names[r.rule || r.id] || '규칙 표시 이름 미등록'); },
+  ruleLabel(r) { return this.idText(r.annotation || this.names[r.rule || r.id] || '규칙 이름 없음'); },
   toolKey(t) {
     const raw=String(t || ''); if(raw==='shell')return 'Bash';
     const alias=/^([^/\s]+)\/([^/\s]+)$/.exec(raw);
@@ -48,7 +48,7 @@ const UI = {
   // _provided_skills omits written on a verified file; Codex adds prompt
   // delivery after checking registered bytes/hash. Missing metadata is unknown.
   skillDelivery(k) {
-    if (k.written === false) return {kind:'failed', label:'작업 폴더에 못 넣음', tone:'danger'};
+    if (k.written === false) return {kind:'failed', label:'스킬을 전달하지 못함', tone:'danger'};
     if (k.delivery === 'prompt') return {kind:'prompt', label:'프롬프트로 본문 전달', tone:'neutral'};
     if ((k.delivery == null || k.delivery === 'file') && (k.written === true || (k.path && k.sha256))) return {kind:'file', label:'파일 전달', tone:'neutral'};
     return {kind:'unknown', label:'전달 상태 기록 없음', tone:'warning'};
@@ -57,7 +57,7 @@ const UI = {
     const counts = {file:0,prompt:0,failed:0,unknown:0};
     entries.forEach(k => counts[this.skillDelivery(k).kind]++);
     return [['file','파일 전달'],['prompt','프롬프트로 본문 전달'],['failed','전달 실패'],['unknown','전달 상태 기록 없음']]
-      .filter(([k])=>counts[k]).map(([k,n])=>`${n} ${counts[k]}개`).join(' · ') || '넘긴 스킬 없음';
+      .filter(([k])=>counts[k]).map(([k,n])=>`${n} ${counts[k]}개`).join(' · ') || '전달한 스킬 없음';
   },
   /* ---------- 명칭표 (UIUX_PLAN §4) — 화면 문구만. 코드·API·DB 이름은 그대로다. ---------- */
   terms: {
@@ -74,63 +74,46 @@ const UI = {
     'alert': '설비 경보', 'closed': '종결', 'done': '완료', 'knowledge': '지식', 'kpi': '성과 지표',
     // 버튼
     'btn.approve': '승인', 'btn.reject': '반려', 'btn.submit': '제출', 'btn.answer': '답변', 'btn.askClose': '답하지 않고 닫기', 'btn.rework': '다시 수행', 'btn.confirm': '확인',
-    'btn.preview': '예측 다시 보기', 'btn.effects': '영향 보기', 'btn.reassess': '다시 평가', 'btn.reload': '다시 읽기', 'btn.save': '저장', 'btn.cancel': '취소',
-    'btn.run': '모의 판단', 'btn.running': '판단 중…', 'btn.fit': '전체 흐름 보기', 'btn.more': '더 보기',
+    'btn.preview': '예측 다시 보기', 'btn.effects': '영향 보기', 'btn.reassess': '다시 평가', 'btn.save': '저장', 'btn.cancel': '취소', 'btn.more': '더 보기',
     'btn.retry': '같은 내용 다시 전달', 'btn.closeTask': '단계 닫기', 'btn.cancelTask': '실행 취소',
     // 폼 라벨
     'form.reason': '사유', 'form.note': '메모', 'form.answer': '답변', 'form.fan': '팬 속도', 'form.load': '펌프 부하', 'form.pump': '운전 펌프',
-    'form.section.who': '사유',
     'form.hint.preview': '조치값을 바꿨으면 예측을 다시 본 뒤 결정합니다',
-    'form.hint.answer': '답변은 같은 단계에서 이어서 반영됩니다', 'form.pickRole': '역할 선택',
     'form.deadline': '기한',
-    'form.err.required': '필수 항목을 입력하세요', 'form.err.reason': '사유를 입력하세요', 'form.err.byRole': '담당자 정보나 승인 기록의 역할을 읽지 못해 보낼 수 없습니다. 화면을 새로 고친 뒤 다시 해 주세요.', 'form.err.byRoleReason': '사유를 입력하세요. 사유를 적었는데도 이 안내가 보이면 화면을 새로 고친 뒤 다시 해 주세요.',
+    'form.err.required': '필수 항목을 입력하세요', 'form.err.reason': '사유를 입력하세요', 'form.err.byRole': '담당자 정보나 승인 기록의 역할을 읽지 못해 보낼 수 없습니다. 화면을 새로 고친 뒤 다시 해 주세요.',
     // 카드 칩
     'chip.recommended': '추천', 'chip.chosen': '결정', 'chip.excluded': '제외', 'chip.control': '설비 제어', 'chip.workOrder': '정비 요청',
-    'card.score': '점수', 'card.approver': '승인 역할', 'card.precedent': '과거 같은 선택', 'card.precedentFixed': '지금 지식에 있는 선례만 셉니다 — 승인해도 늘지 않습니다', 'card.forecastTs1': '예상 유온', 'card.evidence': '근거 보기', 'card.expected': '예상 영향',
-    'card.scoreHow': '점수 계산 방법', 'card.reviewed': '검토한 조치값', 'card.baseSop': '기준 절차', 'card.forecastLimits': '예측 조건과 한계', 'card.steps': '절차',
+    'card.score': '점수', 'card.approver': '승인 역할', 'card.precedent': '과거 같은 선택', 'card.precedentFixed': '지금 지식에 있는 선례만 셉니다 — 승인해도 늘지 않습니다', 'card.expected': '조건에 따라 달라지는 것',
+    'card.scoreHow': '점수 계산 방법', 'card.baseSop': '기준 절차', 'card.steps': '절차',
     'card.penalty': '감점', 'card.warn': '경고', 'card.noAction': '세부 동작 없음',
     'score.bsc': '성과 지표', 'score.forecast': '예측 유온 여유', 'score.warn': '경고', 'score.penalty': '감점', 'score.precedent': '과거 선택', 'score.delivery': '납기', 'score.quality': '품질',
     // 조치 판단 규칙
     'dec.asset': '설비', 'dec.mode': '운전 모드', 'dec.state': '설비 상태', 'dec.fan': '팬 100 % 연속 운전 (시간)', 'dec.standby': '예비 펌프',
-    'dec.empty': '설비와 이상 패턴을 고르고 판단을 실행하세요', 'dec.loading': '규칙을 사실에 대어 보는 중…',
-    'dec.cause': '원인', 'dec.causeTop': '판정', 'dec.causeMore': '다른 원인 후보', 'dec.candidates': '조치 후보', 'dec.rules': '적용한 규칙', 'dec.inputs': '판단에 쓴 값', 'dec.trace': '처리 과정',
-    'dec.summaryMore': '자세히', 'dec.fired': '발동', 'dec.notApplicable': '해당 없음', 'dec.noFact': '사실 없음', 'dec.ruleSelect': '후보 선택', 'dec.ruleCompliance': '규정 적합성',
+    'dec.cause': '원인', 'dec.causeTop': '판정', 'dec.causeMore': '다른 원인 후보', 'dec.candidates': '조치 후보', 'dec.rules': '적용한 규칙', 'dec.inputs': '판단에 쓴 값', 'dec.trace': '처리 과정', 'dec.fired': '발동', 'dec.notApplicable': '해당 없음', 'dec.noFact': '사실 없음', 'dec.ruleSelect': '후보 선택', 'dec.ruleCompliance': '규정 적합성',
     'dec.col.rule': '규칙', 'dec.col.target': '대상', 'dec.col.result': '결과', 'dec.col.input': '입력 데이터', 'dec.col.source': '출처', 'dec.col.value': '값', 'dec.col.how': '가져온 방법',
     'dec.failed': '판단 실패', 'dec.noPatterns': '이상 패턴을 불러오지 못했습니다',
     // 이상 확인 · 조치
-    'inc.list': '사건',
-    'inc.noCandidates': '고를 조치 후보가 없습니다', 'inc.alertAt': '경보 시각', 'inc.approvedBy': '승인자',
-    'inc.causes': '가능한 원인', 'inc.recommended': '권장 조치', 'inc.noEvidence': '증거 규칙 없음', 'inc.unknown': '판정 미확인', 'inc.pass': '조건 충족', 'inc.fail': '조건 미충족',
-    'inc.observed': '관측',
+    'inc.noCandidates': '고를 조치 후보가 없습니다', 'inc.approvedBy': '승인자', 'inc.noEvidence': '증거 규칙 없음', 'inc.unknown': '판정 기록 없음', 'inc.pass': '조건 충족', 'inc.fail': '조건 미충족',
     // 처리 건
     'inst.running': '진행 중',
-    'inst.empty': '아직 처리 건이 없습니다', 'inst.emptySub': '설비에 경보가 나면 처리 건이 생깁니다. 결함 시뮬레이션에서 결함을 주입해 보세요', 'inst.select': '처리 건을 선택하세요',
-    'inst.noTodo': '지금 할 일이 없습니다', 'inst.noTodoSub': '승인이나 입력이 필요한 단계가 열리면 여기에 나타나고 알림이 옵니다', 'inst.noConn': '흐름 엔진에 연결할 수 없습니다',
-    'inst.started': '시작', 'inst.ended': '종료',
-    'inst.initial': '시작 값', 'inst.steps': '단계', 'inst.events': '에이전트 활동',
-    'inst.waitingResult': '새 결과를 기다리는 단계', 'inst.endWaiting': '일부 경로가 종료 지점에 닿았습니다. 남은 단계가 끝나면 처리 건이 종료됩니다.',
-    'inst.approval': '승인 전달', 'inst.effects': '이전 조치의 영향', 'inst.rework': '다시 수행', 'inst.reworkHistory': '다시 수행 이력', 'inst.reassess': '다시 평가', 'inst.stepFailed': '전달 실패',
+    'inst.empty': '아직 처리 건이 없습니다', 'inst.emptySub': '설비에 경보가 나면 처리 건이 생깁니다. 결함 시뮬레이션에서 결함을 주입해 보세요', 'inst.select': '처리 건을 선택하세요', 'inst.noConn': '흐름 엔진에 연결할 수 없습니다',
+    'inst.started': '시작', 'inst.ended': '종료', 'inst.steps': '단계',
+    'inst.waitingResult': '새 결과를 기다리는 단계', 'inst.endWaiting': '한쪽 길은 끝까지 갔고, 아직 남은 단계가 있습니다. 남은 단계가 끝나면 처리 건이 완료됩니다.', 'inst.effects': '이전 조치의 영향', 'inst.rework': '다시 수행', 'inst.reworkHistory': '다시 수행 이력', 'inst.reassess': '다시 평가',
     'inst.gen': '차', 'inst.askTitle': '에이전트의 질문', 'inst.askCloseNote': '답하지 않고 이 단계를 닫습니다. 에이전트에게 답이 가지 않고, 이 단계는 취소로 끝납니다(AI를 다시 부르지 않습니다). 닫은 사람과 사유는 처리 기록에 남습니다.', 'inst.askCloseReason': '답하지 않고 닫는 사유', 'inst.askWait': '질문을 읽는 중…', 'inst.loadingCards': '조치 후보를 불러오는 중…', 'inst.noForm': '이 단계의 입력 양식을 찾을 수 없습니다',
-    'inst.followWo': '함께 발행될 정비 요청', 'inst.source.input': '시작 값', 'inst.source.runtime': '시스템', 'inst.source.none': '출처 없음', 'inst.structured': '구조화된 값', 'inst.noValue': '값 없음',
-    'var.asset': '설비', 'var.pattern': '이상 패턴', 'var.cause': '원인', 'var.failure_mode': '고장 유형', 'var.chosen_skill': '고른 조치', 'var.chosen_skill_kind': '조치 종류', 'var.recovered': '회복', 'var.work_order': '정비 요청', 'var.note': '메모', 'var.approved_by': '승인자', 'var.approved_by_name': '승인자 이름', 'var.approved_role': '승인 역할', 'var.alert_id': '경보', 'var.incident':'사건', 'var._deferral':'보류 평가 기록',
+    'var.asset': '설비', 'var.pattern': '이상 패턴', 'var.cause': '원인', 'var.failure_mode': '고장 유형', 'var.chosen_skill': '고른 조치', 'var.chosen_skill_kind': '조치 종류', 'var.recovered': '회복', 'var.work_order': '정비 요청', 'var.note': '메모', 'var.approved_by': '승인자', 'var.approved_by_name': '승인자 이름', 'var.approved_role': '승인 역할', 'var.approved_role_name': '승인 역할 이름', 'var.alert_id': '경보', 'var.incident':'사건', 'var._deferral':'보류 평가 기록',
     // 처리 건 변수의 화면 이름(정의 설명문에는 규칙 id · 클래스 이름이 섞여 화면 이름으로 쓰지 않는다)
     'var.alert': '경보 메시지', 'var.guide_card': '원인 진단 결과', 'var.candidates': '조치 후보', 'var.compliance': '규정 판정', 'var.decision': '추천안(판단 기록)', 'var.decision_id': '판단 기록 번호', 'var.commands': '설비 명령', 'var.chosen_option': '고른 안', 'var.incident_outcome': '사건 결과', 'var.manual_source': '원문 문서', 'var.segment': '담당 구간', 'var.proposal': '추출 제안', 'var.ontology_catalog': '지식 목록', 'ontology.field.AnomalyPattern.code':'이상 패턴 코드', 'ontology.class.AnomalyPattern':'이상 패턴', 'val.SPARE_BELOW_MIN':'예비품 재고 기준 이탈', 'val.PM_DUE':'정기 정비 도래',
-    'var.package_semantics':'정비 내용의 기록 의미','var.configured_base_package':'등록된 기본 정비 내용','val.base_interval_configuration':'등록된 기본 정비 설정 · 이번 차례 패키지 선택 아님',
-    'inst.output': '출력', 'inst.due': '기한', 'inst.prevTask': '이전 단계',
+    'var.package_semantics':'정비 내용의 구분','var.configured_base_package':'등록된 기본 정비 내용','val.base_interval_configuration':'등록된 기본 정비 설정(이번 차례에 고른 정비 묶음은 아님)',
+    'inst.output': '출력', 'inst.due': '기한',
     'inst.projectionPending': '반영 대기', 'inst.projectionAll': '사건 · 판단 반영 대기 (전체)', 'inst.projectionNone': '조회하지 못함', 'inst.query': '쿼리 보기',
-    'inst.stepTable.step': '단계', 'inst.stepTable.status': '상태', 'inst.stepTable.who': '누가', 'inst.stepTable.when': '시각', 'inst.stepTable.result': '결과',
+    'inst.stepTable.step': '단계', 'inst.stepTable.status': '상태', 'inst.stepTable.who': '누가', 'inst.stepTable.when': '시각',
     'inst.closeReason': '이 단계를 닫는 사유', 'inst.cancelReason': '실행을 취소하는 사유',
-    // 승인과 실행
-    'proc.flow': '업무 흐름', 'proc.select': '판단을 선택하세요',
-    'proc.manual': '수동 실행', 'proc.override': '추천과 다른 선택', 'proc.submitted': '제출', 'proc.executions': '실행 결과', 'proc.history': '이력',
-    'proc.noChange': '변경 없음', 'proc.noTx': '아직 실행 이력이 없습니다', 'tx.beforeAfter': '변경 전·후', 'tx.col.field': '항목', 'tx.col.before': '변경 전', 'tx.col.after': '변경 후', 'tx.noDiff': '바뀐 값 없음', 'tx.created': '새로 만듦', 'proc.noEnt': '기업 시스템에 연결할 수 없습니다', 'proc.listError': '판단 목록을 갱신할 수 없습니다. 마지막으로 받은 목록입니다.',
-    'proc.legend.done': '완료', 'proc.legend.now': '진행 중', 'proc.legend.stop': '중단', 'proc.legend.skipped': '건너뜀',
+    // 승인과 실행 'proc.select': '판단을 선택하세요',
+    'proc.manual': '수동 실행', 'proc.override': '추천과 다른 선택', 'proc.submitted': '제출', 'proc.executions': '실행 결과', 'proc.history': '이력', 'tx.col.field': '항목', 'tx.col.before': '변경 전', 'tx.col.after': '변경 후', 'tx.noDiff': '바뀐 값 없음', 'proc.noEnt': '업무 시스템에 연결할 수 없습니다', 'proc.listError': '판단 목록을 갱신할 수 없습니다. 마지막으로 받은 목록입니다.',
     // 설비
-    'plant.ts1': '유온', 'plant.ce': '냉각 효율', 'plant.cp': '냉각 능력', 'plant.fan': '팬 속도', 'plant.load': '펌프 부하', 'plant.ps1': '토출 압력', 'plant.fs1': '유량', 'plant.vs1': '팬 진동', 'plant.pump': '운전 펌프',
-    'plant.health': '쿨러 성능 비율', 'plant.phase': '경보', 'plant.state': '설비 상태', 'plant.lastCmd': '최근 명령 결과',
+    'plant.ts1': '유온', 'plant.ce': '냉각 효율', 'plant.fan': '팬 속도', 'plant.load': '펌프 부하', 'plant.ps1': '토출 압력', 'plant.fs1': '유량', 'plant.vs1': '팬 진동', 'plant.state': '설비 상태', 'plant.lastCmd': '최근 명령 결과',
     'plant.modes': '운전 모드', 'plant.noCmd': '아직 누른 단추와 검증된 명령이 없습니다',
-    'plant.noConn': '설비 값을 읽지 못했습니다', 'plant.noConnSub': '가상 설비가 응답하면 저절로 다시 보입니다.',
-    'plant.standby': '예비', 'plant.none': '아직 없음', 'plant.faultOn': '결함 진행 중', 'plant.current': '현재 상태',
+    'plant.noConn': '설비 값을 읽지 못했습니다', 'plant.noConnSub': '가상 설비가 응답하면 저절로 다시 보입니다.', 'plant.none': '아직 없음', 'plant.faultOn': '결함 진행 중',
     // 홈
     'main.noConn': '설비 연결 끊김',
     'main.liveTs1': '실시간 유온',
@@ -142,27 +125,26 @@ const UI = {
     // 이 문서로 답할 수 있는 질문 (A118 골든 퀘스천 — 화면 문구만)
     'golden.title': '이 문서로 답할 수 있는 질문', 'golden.questions': '질문', 'golden.questionsHint': '한 줄에 하나 · 최대 20개 · 이 문서를 읽은 뒤 답할 수 있어야 하는 질문을 적습니다',
     'golden.ask': '확인 요청', 'golden.asking': '요청 중…', 'golden.askMore': '다른 질문 확인하기', 'golden.pending': '진행 중', 'golden.correcting': '교정 중', 'golden.done': '완료', 'golden.failed': '실패',
-    'golden.checking': '질문 {n}개를 지식에 대어 보는 중…', 'golden.checkingSub': 'AI 에이전트가 이 문서가 넣은 지식만으로 답하는지 확인합니다',
-    'golden.answerable': '답할 수 있음', 'golden.partial': '일부', 'golden.notYet': '아직 못 함', 'golden.grounded': '근거 있음', 'golden.confidence': '확신도',
+    'golden.checking': '등록한 지식으로 질문 {n}개에 답해 보는 중…', 'golden.checkingSub': 'AI 에이전트가 이 문서가 넣은 지식만으로 답하는지 확인합니다',
+    'golden.answerable': '답할 수 있음', 'golden.partial': '일부만 답함', 'golden.notYet': '답할 수 없음', 'golden.grounded': '근거 있음', 'golden.confidence': '확신도',
     'golden.conf.high': '높음', 'golden.conf.medium': '보통', 'golden.conf.low': '낮음', 'golden.evidence': '근거 보기', 'golden.cited': '인용한 지식 항목', 'golden.noCited': '인용한 항목 없음', 'golden.query': '쿼리 보기',
     'golden.err.empty': '질문을 한 줄 이상 적으세요', 'golden.err.many': '질문은 최대 20개입니다', 'golden.err.load': '확인 결과를 읽지 못했습니다', 'golden.corrections': '형식 교정 {n}회',
     'inst.resultFile': '결과 파일로 제출',
     // A141 다이어트: 보조 정보 접기 · 에이전트 도구 이름 · 정의 이름
-    'fold.meta': '상세 정보', 'fold.case': '사건 정보', 'fold.kpi': '성과 지표 영향', 'fold.penalty': '감점 · 경고', 'fold.violations': '제외 사유',
-    'card.sop': '절차 번호', 'log.raw': '원문',
-    'def.anomaly_response': '설비 이상 조치', 'def.alert_triage': '미지원 경보 현장 검토', 'def.ask_agent': '에이전트에게 질문하기',
+    'fold.meta': '상세 정보', 'fold.case': '사건 정보', 'fold.penalty': '감점 · 경고', 'fold.violations': '제외 사유',
+    'card.sop': '절차 번호',
+    'def.anomaly_response': '설비 이상 조치', 'def.alert_triage': '받는 흐름이 없는 경보 검토', 'def.ask_agent': '에이전트에게 질문하기',
     'def.c3_cooling': '냉각 긴급 대응', 'def.c3_pm': '정기 정비', 'def.c3_spare': '예비품 구매',
-    'def.manual_extraction': '매뉴얼 추출', 'def.manual_source_extraction': '문서 원천 추출', 'def.golden_questions': '매뉴얼 확인 질문', 'def.timeseries_question': '시계열 질문', 'def.business_question': '업무 질문', 'def.rule_question': '규칙 질문',
+    'def.manual_extraction': '매뉴얼 추출', 'def.manual_source_extraction': '문서 추출', 'def.golden_questions': '매뉴얼 확인 질문', 'def.timeseries_question': '시계열 질문', 'def.business_question': '업무 질문', 'def.rule_question': '규칙 질문',
     'skill.new': '새 조치 방법', 'skill.select': '조치 방법을 선택하세요', 'skill.name': '이름', 'skill.desc': '설명', 'skill.approver': '승인 역할', 'skill.kind': '종류',
     'skill.kind.control': '설비 제어', 'skill.kind.workOrder': '정비 요청', 'skill.rel.remedy': '근본 조치', 'skill.rel.mitigate': '완화 조치', 'skill.rel.prevent': '예방 조치', 'skill.sop': '절차 번호', 'skill.fm': '대상 고장 유형', 'skill.relation': '관계',
     'skill.steps': '절차 — 한 줄에 한 단계', 'skill.stepsTitle': '절차', 'skill.linked': '연결된 지식', 'skill.causes': '해당 원인', 'skill.actions': '세부 동작', 'skill.rules': '적용 규칙', 'skill.affects': '영향 지표',
     'skill.allCauses': '고장 유형의 모든 원인', 'skill.noSteps': '절차 없음', 'skill.none': '없음', 'skill.noFm': '대상 고장 유형 없음', 'skill.add': '추가', 'skill.unsaved': '저장하지 않은 변경 사항',
-    'skill.saved': '저장했습니다', 'skill.nameRequired': '이름을 입력하세요', 'skill.fromDoc': '등록한 매뉴얼에서 만든 조치 방법입니다. 매뉴얼 개정 화면에서 수정합니다.', 'skill.openDoc': '매뉴얼 개정 열기',
+    'skill.saved': '저장했습니다', 'skill.nameRequired': '이름을 입력하세요',
     // 스트림
     'stream.tool': '도구', 'stream.start': '단계 시작', 'stream.done': '단계 완료', 'stream.working': '진행', 'stream.cancel': '단계 취소', 'stream.deferred': '보류', 'stream.reassess': '다시 평가 요청',
     'stream.asked': '사람에게 질문', 'stream.answered': '사람의 답변', 'stream.error': '오류', 'stream.cancelReq': '실행 취소 요청 (사람)', 'stream.closed': '단계 닫음 (사람)', 'stream.stopped': '실행 멈춤',
     // 흐름도 (정의 이름 → 화면 이름, UIUX_PLAN §4)
-    'flow.lane.agent': '에이전트', 'flow.lane.human': '담당자', 'flow.lane.system': '시스템',
     'flow.name.경보 수신': '설비 경보', 'flow.name.원인 진단': '원인 진단', 'flow.name.조치 후보 조회': '조치 후보 조회', 'flow.name.규정 검토': '규정 검토', 'flow.name.우선순위 · 카드 작성': '조치 후보 정리',
     // 옛 판본으로 돈 처리 건은 옛 단계 이름을 갖는다 — 지금 이름으로 보인다
     'flow.name.재관측': '효과 확인', 'flow.name.작업지시 등록': '정비 요청 등록', 'flow.name.결과 보고: 거절': '결과 보고: 반려', 'flow.name.거절 종결': '반려 종결',
@@ -170,7 +152,7 @@ const UI = {
     'flow.name.선택 시간 초과': '선택 시간 초과', 'flow.name.종결': '종결', 'flow.name.에스컬레이션 종료': '책임자 확인으로 종료',
     'flow.name.즉시 제어 포함?': '설비 제어가 있나?', 'flow.name.회복?': '회복됐나?',
     // A6: 끝 이벤트 id가 이름 없이 오는 자리(처리 건 목록 end_event · 로그 "instance ended (ev:…)") — 정의 events[].name과 같은 말
-    'flow.name.start': '시작', 'flow.name.alert': '설비 경보', 'flow.name.select-timeout': '선택 시간 초과', 'flow.name.unhandled-alert': '미지원 경보 접수', 'flow.name.review-recorded': '현장 검토 기록 완료',
+    'flow.name.start': '시작', 'flow.name.alert': '설비 경보', 'flow.name.select-timeout': '선택 시간 초과', 'flow.name.unhandled-alert': '받는 흐름이 없는 경보 접수', 'flow.name.review-recorded': '현장 검토 기록 완료',
     'flow.name.escalate': '책임자 확인', 'flow.name.triage': '현장 검토', 'flow.name.end': '종료', 'flow.name.끝': '처리 완료', 'flow.name.closed': '종결', 'flow.name.escalated': '책임자 확인으로 종료', 'flow.name.rejected': '반려', 'flow.name.accepted': '승인',
     'flow.seq.선택 스킬 kind == control': '설비 제어', 'flow.seq.선택 스킬 kind == work_order': '정비 요청만', 'flow.seq.TS1 < 55 and 경보 해제': '회복', 'flow.seq.미회복': '미회복',
     // 일반
@@ -179,7 +161,7 @@ const UI = {
     'val.recovered': '회복', 'val.not_recovered': '미회복', 'val.approved': '승인', 'val.rejected': '반려', 'val.pending': '대기',
     'inst.cannotOpen': '이 처리 건은 열 수 없습니다',
     // 실행 조건을 검사하지 않은 결과의 한 문장(UI.evaluationHtml · 처리 건의 AI 단계 · 승인 판이 같은 말을 쓴다)
-    'eval.calcOnly': '계산만 한 결과입니다 — 승인 · 실행하지 않습니다.', 'eval.noRecord': '실행 조건을 검사한 기록이 없습니다.',
+    'eval.calcOnly': '계산만 한 결과입니다. 승인하거나 실행하지 않았습니다.', 'eval.noRecord': '실행 조건을 검사한 기록이 없습니다.',
     'empty.noData': '없음', 'loading': '불러오는 중…', 'error.load': '불러오지 못했습니다', 'more': '자세히', 'raw': '원문', 'yes': '예', 'no': '아니요',
   },
   t(key, vars) {
@@ -197,10 +179,10 @@ const UI = {
   flowSeq(name) {
     if (this.terms['flow.seq.' + name]) return this.terms['flow.seq.' + name];
     const m = /^\s*(\w+)\s*==\s*'(\w+)'\s*$/.exec(name || '');
-    const who = { sender_decision: '인계자', receiver_decision: '인수자' }, what = { approve: '승인', revise: '보완 요청', reject: '거절', confirm: '확인' };
+    const who = { sender_decision: '인계자', receiver_decision: '인수자' }, what = { approve: '승인', revise: '보완 요청', reject: '반려', confirm: '확인' };
     return m && who[m[1]] && what[m[2]] ? `${who[m[1]]} ${what[m[2]]}` : name || '';
   },
-  defName(id) { const base=String(id || '').split('.')[0]; return this.terms['def.'+base] || this.names[id] || '흐름 표시 이름 미등록'; },
+  defName(id) { const base=String(id || '').split('.')[0]; return this.terms['def.'+base] || this.names[id] || '흐름 이름 없음'; },
   // 도구 표시 이름은 plainWords(hydWords) 사전 하나가 정한다(W3-09) — 이 함수는 그 문을 연다
   toolName(t) { return window.hydWords.toolName(t); },
   toolIdentityFold(raw) {
@@ -233,8 +215,9 @@ const UI = {
     const key = r && [r.rule, r.id].find(x => typeof x === 'string' && this.names[x] && /^rule:/.test(x));
     return this.idText(key ? this.names[key] : r ? r.annotation || r.message || r.name || r.rule || '' : '');      // 사전 글도 같은 화면 말 바꾸기를 거친다 — 「정기 정비 도래(PM_DUE)」의 코드 괄호
   },
-  // 값 칸(키트 .turn-facts — 승인 판의 「지금 유온 55.6 ℃」 줄과 같은 부품): facts = [[이름, 값, 단위]]. 이름은 작은 글, 값은 굵은 글, 단위는 값 뒤 작은 글
-  factCells(facts, attrs = '') { return (facts || []).length ? `<dl class="turn-facts"${attrs ? ' ' + attrs : ''}>${facts.map(([k, x, u]) => `<div><dt>${esc(k)}</dt><dd class="num">${esc(x)}${u ? `<small>${esc(u)}</small>` : ''}</dd></div>`).join('')}</dl>` : ''; },
+  // 값 칸(키트 .turn-facts — 승인 판의 「경보 때 유온 55.6 ℃」 줄과 같은 부품): facts = [[이름, 값, 단위]]. 이름은 작은 글, 값은 굵은 글, 단위는 값 뒤 작은 글
+  // 넷째 칸 note = 그 값을 읽는 데 드는 짧은 말(「보호 정지 65 ℃까지 2.6 ℃」) — 값 아래 제 줄에. 다섯째 = 그 칸의 속성(1초마다 고칠 자리 표시)
+  factCells(facts, attrs = '') { return (facts || []).length ? `<dl class="turn-facts"${attrs ? ' ' + attrs : ''}>${facts.map(([k, x, u, note, cell]) => `<div${cell ? ' ' + cell : ''}><dt>${esc(k)}</dt><dd class="num">${esc(x)}${u ? `<small>${esc(u)}</small>` : ''}${note ? `<small class="fact-note">${esc(note)}</small>` : ''}</dd></div>`).join('')}</dl>` : ''; },
   // 시간 길이(소수 시간 — 납기까지 5.99 등)를 사람이 읽는 「5시간 59분」으로. 1시간 미만은 분만(「45분」), 분이 0이면 시간만(「6시간」). 분에서 반올림한다
   hoursText(h) {
     const v = Number(h); if (h == null || h === '' || !Number.isFinite(v)) return '';
@@ -250,16 +233,19 @@ const UI = {
   // 서버가 준 글(흐름 정의의 역할 설명 · 에이전트의 역할 · 목표)에 남은 「PLC 명령 발행」 · 「작업지시」도 정본 말(UIUX_PLAN 4절 — 설비에 명령 · 정비 요청)로 — 화면마다 따로 바꾸지 않는다.
   // 「타이머」는 여기서 바꾸지 않는다: 「경계 타이머」처럼 그대로 쓰는 말이 있어 문장을 가리지 않고 바꾸면 틀린 말이 된다(에이전트 화면의 역할 설명에서만 agents.js 가 바꾼다)
   // 옛 판본으로 돈 처리 건의 저장된 기록에만 남아 있는 말(「수업 버튼 [쿨러 열화 주입]」 · 「재관측」)도 여기서 지금 화면 말로 읽는다 — 진행 상황 · 실시간 기록 · 단계 표가 모두 이 한 곳을 거친다(새 서버는 이 말을 내지 않는다)
-  words(text) { return this.swapWord(this.swapWord(this.timeText(String(text ?? '')).replace(/수업 버튼\s*(?=\[)/g, '결함 시뮬레이션 '), /수업 버튼/g, '결함 시뮬레이션 단추'), /(?:정비\s*)?작업지시/g, '정비 요청').replace(/효과 재관측/g, '효과 확인').replace(/재관측/g, '효과 확인').replace(/에스컬레이션 검토/g, '책임자 확인').replace(/에스컬레이션/g, '책임자 확인')
-    .replace(/야간\s*정비창/g, '야간 정비 시간').replace(/정비창/g, '예정된 정비 시간').replace(/PLC 명령\s*발행(\s*\(Incident 경로\))?/g, '설비에 명령').replace(/\(([A-Z][A-Z_]{3,}[A-Z])\)/g, (m, code, at, all) => this.patterns[code] && all.slice(0, at).endsWith(this.patterns[code]) ? '' : m)      // 「정기 정비 도래(PM_DUE)」 — 이름 뒤 괄호 속 코드는 지운다(바꾸면 「정기 정비 도래(정기 정비 도래)」로 겹쳤다, 2026-12-11)
+  // 정비 시간은 시작한 때에서 9시간 뒤라 낮일 수 있어 「야간」이라 부르지 않는다. 납기를 넘기면 물어 주는 돈은 교재의 이름 「납기 지연 위약금」 하나로 읽는다(지식의 이름은 지체상금 · 시간당 보상)
+  words(text) { return this.swapWord(this.swapWord(this.timeText(String(text ?? '')).replace(/수업 버튼\s*(?=\[)/g, '결함 시뮬레이션 '), /수업 버튼/g, '결함 시뮬레이션 단추'), /(?:정비\s*)?작업지시/g, '정비 요청').replace(/효과 재관측/g, '효과 확인').replace(/재관측/g, '효과 확인').replace(/추천 카드 한 장과 지는 대안/g, '추천안과 뽑히지 않은 안').replace(/지는 대안/g, '뽑히지 않은 안').replace(/에스컬레이션 검토/g, '책임자 확인').replace(/에스컬레이션/g, '책임자 확인')
+    .replace(/야간\s*정비창|야간 정비 시간/g, '예정된 정비 시간').replace(/정비창/g, '예정된 정비 시간').replace(/(?:납기 )?지연 시 시간당 보상|지체상금/g, '납기 지연 위약금').replace(/인터록 트립/g, '보호 정지').replace(/PLC 명령\s*발행(\s*\(Incident 경로\))?/g, '설비에 명령').replace(/\(([A-Z][A-Z_]{3,}[A-Z])\)/g, (m, code, at, all) => this.patterns[code] && all.slice(0, at).endsWith(this.patterns[code]) ? '' : m)      // 「정기 정비 도래(PM_DUE)」 — 이름 뒤 괄호 속 코드는 지운다(바꾸면 「정기 정비 도래(정기 정비 도래)」로 겹쳤다, 2026-12-11)
     .replace(/\b[A-Z][A-Z_]{3,}[A-Z]\b/g, code => this.patterns[code] || code); },
   // 사람이 읽는 글 속의 기계 시각(시간대가 붙은 ISO 8601 — 「2026-12-11T20:42:03.739549+00:00」 · 「…Z」)을 화면의 시각 꼴(dateTime — 이 PC의
   // 한국 시각 「12. 12. 05:42」)로. AI 설명 · 교대 인계안 · 기록 글이 도구가 준 값을 UTC 원문 그대로 옮겨 적어, 학생이 한국 시각과 9시간 다른
   // 기계 글자를 읽었다(2026-12-11 전수 점검 — 실제 AI 냉각 건 · 강사 녹화의 정기 정비 설명 · 교대 인계안). 화면의 다른 시각과 같은 한 꼴이다.
   // 시간대가 없는 시각은 어느 시계인지 모르므로 그대로 둔다(지어내지 않음).
   ISO_TIME_RE: /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})(?![\d:])/g,
+  // 서버가 문장에 넣는 한국 시각(hydcommon korea_text 「12-23 14:36」)도 같은 꼴로 — 한 카드에 「12-23 14:36」과 「12. 23. 05:36」이 함께 보였다
   timeText(text) {
-    return String(text ?? '').replace(this.ISO_TIME_RE, m => { const t = this.dateTime(m); return t && t !== m && t !== '–' ? t : m; });
+    return String(text ?? '').replace(this.ISO_TIME_RE, m => { const t = this.dateTime(m); return t && t !== m && t !== '–' ? t : m; })
+      .replace(/(?<![\d-])(\d{2})-(\d{2}) (\d{2}:\d{2})(?![\d:])/g, (m, mo, d, t) => `${+mo}. ${+d}. ${t}`);
   },
   // 낱말을 바꾸면 받침이 달라질 수 있어 바로 뒤 조사도 새 낱말에 맞춘다(2026-12-11 전수 점검: 기록 글의 「작업지시와」가 「정비 요청와」로 보였다).
   // 조사 뒤에 한글이 이어지면(「작업지시서」 · 「…이력」) 조사가 아니라 낱말의 일부라 그대로 둔다. 받침이 같은 낱말끼리 바꾸는 줄은 이 문을 쓰지 않아도 된다.
@@ -272,7 +258,7 @@ const UI = {
       return to + (PAIRS[p] === 4 ? (fin && fin !== 8 ? withFinal : without) : fin ? withFinal : without);
     });
   },
-  // 이름 사전 읽기: 실패를 삼키지 않는다 — 머리에 한 번 알리고 10초 뒤 다시 읽는다(그동안 원래 id · 「표시 이름 미등록」이 보일 수 있다, W1-28)
+  // 이름 사전 읽기: 실패를 삼키지 않는다 — 머리에 한 번 알리고 10초 뒤 다시 읽는다(그동안 원래 id · 「이름 없음」이 보일 수 있다, W1-28)
   async loadNames() {
     try {
       const r = await fetch('names.json', { cache: 'no-store' });
@@ -292,14 +278,14 @@ const UI = {
   logPatterns: [
     [/^cancelled: (?:ev:|task:)?([\w-]+) completed first;?$/, m => m[1] === 'select-timeout' ? '선택 시간 초과가 먼저 와서 취소' : '다른 갈래가 먼저 끝나 취소'],   // A147: 경계 타이머 경쟁
     [/^human approval accepted$/, () => '담당자 승인 접수'],
-    [/^delivery tracked separately$/, () => '전달은 별도로 추적'],
+    [/^delivery tracked separately$/, () => '실행 결과는 따로 남김'],
     [/^approval accepted by (.+)$/, (m, U) => `${U.who(m[1])} 승인 접수`],
     [/^delivery pending$/, () => '전달 대기'],
     [/^approval discarded: (.+)$/, () => '승인 폐기'],
     [/^cancelled: instance closed by a person$/, () => '담당자가 처리 건을 닫아 취소'],
     [/^fired at (\S+)$/, m => `발생 ${m[1].replace('T', ' ').replace(/\.\d+Z?$|Z$/, '')}`],
     [/^\[Rejected (\d+)\/(\d+)\] ?(.*)$/, m => `[형식 검사에서 되돌려 보냄 ${m[1]}/${m[2]}] ${m[3]}`.trim()],
-    [/^\[Error\] ?(.*)$/, m => `[오류] ${m[1]}`.trim()],
+    [/^\[Error\] ?(?:[A-Z]\w*: )?(.*)$/, m => `[오류] ${m[1]}`.trim()],      // 엔진 내부 오류 이름(StepNeedsPerson: …)은 원문 접기에만
     [/^\[DELIVERY RETRY\] ?(.*)$/, m => `[전달 재시도] ${m[1]}`.trim()],
     [/^CMMS retry requested by (.+?) \((.+)\)$/, (m, U) => `${U.who(m[1])} 정비 요청 재시도`],
     [/^\[Lease expired after (\d+) claims: run marked FAILED\]$/, m => `실행이 ${m[1]}번 끊겨 실패로 처리`],
@@ -318,7 +304,7 @@ const UI = {
     [/^\[Closed by (.+?)\] ?(.*)$/, (m, U) => `[${U.who(m[1])} 단계 닫음] ${m[2]}`.trim()],
     [/^\[DEFERRED\] ?(.*)$/, m => `[보류] ${m[1]}`.trim()],
     [/^cleared before any action$/, () => '조치 전에 경보 해제'],
-    [/^cleared=(True|False) (\w+)=(-?[\d.]+|None) \(criterion (.+)\)$/, m => `경보 해제 ${m[1] === 'True' ? '예' : '아니요'} · ${m[2]} ${m[3] === 'None' ? '값 없음' : m[3]} (기준 ${m[4]})`],
+    [/^cleared=(True|False) (\w+)=(-?[\d.]+|None) \(criterion (.+)\)$/, m => `${m[1] === 'True' ? '경보 해제됨' : '경보가 아직 남음'} · ${m[2]} ${m[3] === 'None' ? '값 없음' : m[3]} (기준 ${m[4]})`],
     [/^alert (ALT-[\w-]+)$/, m => `경보 ${m[1]}`],
     [/^source handler lease expired$/, () => '접수 처리가 끊김'],
     [/^[A-Z_]{4,}$/, (m, U) => U.status(m[0])],
@@ -374,7 +360,7 @@ const UI = {
   /* ---------- 상태 이름 (UIUX_PLAN §5 + 사건 상태) ---------- */
   states: {
     PENDING_APPROVAL: "승인 대기", AWAITING_APPROVAL: "조치 선택 대기", APPROVED_EXECUTING: "승인 — 실행 중", GUIDE_RECEIVED: "분석 완료", CMD_ISSUED: "명령 전송", AWAITING_ACK: "설비 응답 대기",
-    ACKED: "설비 응답", RE_OBSERVING: "효과 확인 중", RESOLVED: "이상 완화", WORK_ORDER_CREATED: "정비 요청 완료", AWAITING_CLEAR: "경보 해제 기다림", CLOSED: "종결",
+    ACKED: "설비가 명령을 실행함", RE_OBSERVING: "효과 확인 중", RESOLVED: "이상 완화", WORK_ORDER_CREATED: "정비 요청 등록됨", AWAITING_CLEAR: "경보 해제 기다림", CLOSED: "종결",
     ESCALATED: "책임자 확인", REJECTED_BY_OPERATOR: "반려", RESOLVED_WITHOUT_ACTION: "자연 회복", APPROVED: "승인됨", EXECUTED: "실행 완료",
     PARTIAL: "일부 실행", REJECTED: "반려", CLOSED_UNAPPROVED: "승인 전 종료", FAILED: "실패", SUBMITTED: "제출됨", DONE: "완료", RUNNING: "진행 중",
     RUN: "운전 중", TRIP: "보호 정지", STOP: "계획 정지", RAISED: "경보 발생", RAISE: "경보 발생", CLEAR: "경보 해제", CLEARING: "회복 확인 중",
@@ -383,19 +369,25 @@ const UI = {
     NEW: "생성", TODO: "예정", IN_PROGRESS: "진행 중", PENDING: "보류", HUMAN_ASKED: '답변 기다림', FB_REQUESTED: '반영 중', STARTED: '진행 중', CANCELLED: "취소",
     COMPLETED: "완료", SKIPPED: "건너뜀", DELIVERED: "전달 완료", DISCARDED: "폐기", OK: "완료",
     UNSUPPORTED_ALERT_PATTERN: "받는 흐름이 없는 경보", SELECT_TIMEOUT: "선택 시간 초과", NOT_RECOVERED: "미회복",
-    RECORDED: "기록됨", HANDLED: "처리 완료", QUEUED: "대기열", CLAIMED: "처리 중", WAITING: "대기", SUPERSEDED: "대체됨", ACTIVE: "현재 판본", ROLLED_BACK: "되돌림",   // A6
+    RECORDED: "기록됨", HANDLED: "처리 완료", QUEUED: "차례 기다림", CLAIMED: "처리 중", WAITING: "대기", SUPERSEDED: "대체됨", ACTIVE: "현재 판본", ROLLED_BACK: "되돌림",   // A6
     UNKNOWN: "판정 불가", UNSUPPORTED: "지원하지 않음", READY: "준비됨", OCR_REQUIRED: "글자 인식 필요", AWAITING_AGENT: "에이전트 대기", BLOCKED_FOR_REVIEW: "사람 확인 필요", CORRECTED: "교정됨",
-    PROCESS_RESTART_REVIEW: "서비스 재시작 후 재검토", MITIGATION_FAILED: "완화 실패", ACK_TIMEOUT: "설비 응답 시간 초과", PASS: "통과", INTERLOCK: "안전 연동",
+    PROCESS_RESTART_REVIEW: "서비스가 다시 켜져 다시 확인", MITIGATION_FAILED: "완화 실패", ACK_TIMEOUT: "설비 응답 시간 초과", PASS: "통과", INTERLOCK: "안전 연동(인터록)",
+    // 업무 시스템이 글자로 적는 상태(DB 함수가 이 글자로 견주어 값은 두고 화면 이름만 바꾼다)
+    '승인됨 → 발주': "발주함 · 입고 대기", '배정됨': "접수됨",
   },
   tones: {
     neutral: ['EVALUATED', 'TODO', 'NEW', 'SKIPPED', 'IDLE', 'STOP', 'NOT_APPLICABLE', 'GUIDE_RECEIVED', 'LOCAL', 'DISCARDED', 'CLOSED_UNAPPROVED', 'CANCELLED'],
-    accent: ['IN_PROGRESS', 'SUBMITTED', 'RUNNING', 'STARTED', 'FB_REQUESTED', 'APPROVED', 'APPROVED_EXECUTING', 'CMD_ISSUED', 'AWAITING_ACK', 'REMOTE_AUTO', 'RE_OBSERVING', 'DELIVERED'],
-    success: ['DONE', 'COMPLETED', 'CLOSED', 'EXECUTED', 'RESOLVED', 'RESOLVED_WITHOUT_ACTION', 'RUN', 'ACKED', 'WORK_ORDER_CREATED', 'CLEAR', 'OK'],      // 초록은 정상 · 끝남 · 연결됨에만 — 계산이 끝났다는 것(EVALUATED)은 상태색을 쓰지 않는다
+    accent: ['IN_PROGRESS', 'SUBMITTED', 'RUNNING', 'STARTED', 'FB_REQUESTED', 'APPROVED', 'APPROVED_EXECUTING', 'CMD_ISSUED', 'AWAITING_ACK', 'ACKED', 'WORK_ORDER_CREATED', 'REMOTE_AUTO', 'RE_OBSERVING', 'DELIVERED'],
+    success: ['DONE', 'COMPLETED', 'CLOSED', 'EXECUTED', 'RESOLVED', 'RESOLVED_WITHOUT_ACTION', 'RUN', 'CLEAR', 'OK'],      // 초록은 정상 · 끝남 · 연결됨에만 — 계산이 끝났다는 것(EVALUATED)은 상태색을 쓰지 않는다
     warning: ['PENDING', 'HUMAN_ASKED', 'PENDING_APPROVAL', 'AWAITING_APPROVAL', 'AWAITING_CLEAR', 'PARTIAL', 'VIA_HITL', 'WITHHELD', 'REMOTE_MANUAL', 'CLEARING', 'CANDIDATE', 'ESCALATED'],
     danger: ['FAILED', 'REJECTED', 'REJECTED_BY_OPERATOR', 'REJECTED_BY_GUARDRAIL', 'NO_FEASIBLE_OPTION', 'TRIP', 'RAISED', 'RAISE'],
   },
   // 처리 건 값(variables_data 행 목록) → {키: 값} — 화면 모듈이 같은 펼치기를 따로 두지 않는다(W1-11)
   valuesOf(inst) { return Object.fromEntries(((inst && inst.variables_data) || []).map(r => [r.key, r.value])); },
+  // 처리 건이 열릴 때 받은 값의 출처 이름: 경보로 열렸으면 사람이 넣은 것이 아니다
+  givenFrom(inst) { return this.valuesOf(inst).alert ? '경보와 함께 온 값' : '시작할 때 넣은 값'; },
+  // 수 뒤에 붙는 단위: 우리말 단위(개 · 건 · 시간)는 붙여 쓰고(「6개」), 기호 단위(℃ · bar)는 띄운다(「49.8 ℃」)
+  unitText(u) { const t = String(u || '').trim(); return !t ? '' : /^[가-힣]/.test(t) ? t : ' ' + t; },
   // 작업 행의 주체: AI 에이전트(워커 단계) · 사람(사람 단계) · 시스템(그 밖 — 서비스 · 설비 · 타이머)
   doerOf(w) { return w.agent_orch === 'cliagents' || w.agent_mode ? 'agent' : !w.agent_orch && !w.agent_mode ? 'human' : 'system'; },
   // 처리 건 작업 행을 일어난 차례로: 시작 시각 → 끝 시각 → 같은 순간이면 흐름 순서(서버 view.flow_order = 정의의 흐름 차례 — 단계 id → 순번).
@@ -435,12 +427,12 @@ const UI = {
   async loadPatterns() {
     try {
       const list = await getJ(API.agent + '/api/ontology/patterns');
-      this.patterns = Object.fromEntries(requireList(list, '경보 패턴 목록').filter(p => p.code && p.name).map(p => [p.code, p.name]));
+      this.patterns = Object.fromEntries(requireList(list, '이상 패턴 목록').filter(p => p.code && p.name).map(p => [p.code, this.words(p.name)]));
       this.patternsError = ''; this.namesVersion += 1;   // 이름이 바뀌었으니 서명에 namesVersion을 쓰는 화면이 다시 그린다
     } catch (e) {
       this.patternsError = e.message;
-      console.error('경보 패턴 이름을 읽지 못했습니다', e);
-      if (this.toast) this.toast(`경보 패턴 이름을 읽지 못해 영문 코드가 보일 수 있습니다(${e.message}) — 10초 뒤 다시 읽습니다`, { tone: 'neg', timeout: 8000 });
+      console.error('이상 패턴 이름을 읽지 못했습니다', e);
+      if (this.toast) this.toast(`이상 패턴 이름을 읽지 못해 영문 코드가 보일 수 있습니다(${e.message}) — 10초 뒤 다시 읽습니다`, { tone: 'neg', timeout: 8000 });
       setTimeout(() => this.loadPatterns(), 10000);
     }
   },
@@ -449,7 +441,7 @@ const UI = {
   // 이상 패턴 고르기 칸의 선택지(규칙 판단 · 조건별 손익 · 정답표가 함께 쓴다). 서버가 줄마다 판단할 수 있는지(judgeable)와 못 하는 까닭(reason)을 준다 —
   // 화면이 짐작하지 않고 그 칸으로 가른다: 판단할 수 있는 패턴이 먼저, 판단할 수 없는 패턴은 묶음 아래에(고르면 patternWhy의 까닭이 칸 아래에 보인다)
   patternOptions(list, selected) {
-    const opt = p => `<option value="${esc(p.code)}"${p.code === selected ? ' selected' : ''}>${esc(p.name)}${p.failureModes && p.failureModes.length ? ' → ' + esc(p.failureModes.join(', ')) : ''}</option>`;
+    const opt = p => `<option value="${esc(p.code)}"${p.code === selected ? ' selected' : ''}>${esc(this.words(p.name))}${p.failureModes && p.failureModes.length ? ' → ' + esc(p.failureModes.join(', ')) : ''}</option>`;
     const ok = (list || []).filter(p => p.judgeable !== false), no = (list || []).filter(p => p.judgeable === false);
     return ok.map(opt).join('') + (no.length ? `<optgroup label="원인 진단 대상이 아님">${no.map(opt).join('')}</optgroup>` : '');
   },
@@ -521,7 +513,7 @@ const UI = {
     STATE_CHANGED: '상태 변경', REOBSERVE_DONE: '효과 확인 완료', ACK_DONE: '설비 응답 완료', ALERT_CLEARED: '경보 해제', CMD_PUBLISHED: '설비에 명령',
     MANUAL_INGESTED: '매뉴얼 등록', REOBSERVATION: '효과 확인', REOBSERVATION_EXTENDED: '효과 확인 연장', APPROVAL_CURRENT_CHECK: '승인 조건 재확인',
     SKILL_EDITED: '조치 방법 수정', SKILL_EXECUTED: '조치 실행', WORK_ORDER_CREATED: '정비 요청', EFFECT_ACKNOWLEDGED: '영향 확인 기록',
-    INCIDENT_ENDED_BEFORE_ACTION: '조치 전 사건 종료', INCIDENT_REOPENED: '사건 다시 열림', INCIDENT_AWAITING_CLEAR: '경보 해제 기다림', INCIDENT_ESCALATED: '책임자 확인으로 넘김', CLEAR_TIMEOUT: '경보 해제 시간 초과', TIMER_IGNORED: '지난 타이머 무시', MANUAL_GOLDEN_REQUESTED: '매뉴얼 확인 질문 요청',
+    INCIDENT_ENDED_BEFORE_ACTION: '조치 전 사건 종료', INCIDENT_REOPENED: '사건 다시 열림', ALERT_REPEATED: '같은 경보가 또 울림', ALERT_TAKEN_OVER: '새 처리 건이 경보를 이어받음', INCIDENT_AWAITING_CLEAR: '경보 해제 기다림', INCIDENT_ESCALATED: '책임자 확인으로 넘김', CLEAR_TIMEOUT: '경보 해제 시간 초과', TIMER_IGNORED: '이미 끝난 일의 타이머라 넘김', MANUAL_GOLDEN_REQUESTED: '매뉴얼 확인 질문 요청',
     INSTANCE_STARTED: '처리 건 시작', TASK_COMPLETED: '단계 완료', TASK_PENDING: '조건 미충족', TASK_REVIEW_REQUIRED: '새 판단 · 승인 필요', SELECT_TIMEOUT: '선택 시간 초과',
     task_started: '단계 시작', task_completed: '단계 완료', task_working: '진행', tool_usage_started: '도구 호출', tool_usage_finished: '도구 결과',
     human_asked: '사람에게 질문', human_response: '사람의 답변', task_cancelled: '단계 취소', error: '오류',
@@ -629,7 +621,7 @@ const UI = {
       : `<button type="button" class="btn" data-variant="outline" data-size="sm" ${a.tab ? `data-go-tab="${esc(a.tab)}"` : a.attrs || ''}>${a.icon ? this.icon(a.icon) : ''}${esc(a.label)}${a.tab ? this.icon('arrow-right') : ''}</button>`;
     const head = String(o.title ?? '').trim(), rest = String(o.sub ?? '').trim();
     const text = head && rest ? head + (/[.?!…]$/.test(head) ? ' ' : '. ') + rest : head || rest;
-    return `<section class="empty${o.cls ? ' ' + o.cls : ''}"${o.attrs ? ' ' + o.attrs : ''}><p>${esc(text)}</p>${button ? `<footer>${button}</footer>` : ''}</section>`;
+    return `<section class="empty${o.cls ? ' ' + o.cls : ''}"${o.attrs ? ' ' + o.attrs : ''}><p>${esc(text).replace(/\[[^\]]{1,20}\][가-힣]*/g, m => `<span class="nowrap">${m}</span>`)}</p>${button ? `<footer>${button}</footer>` : ''}</section>`;
   },
   // emptyGo: 빈 화면 + 다음 할 일로 가는 단추 하나(tab = 화면 이름, index.html의 view-<이름>). 「없음」에서 끝나지 않고 무엇을 하면 채워지는지로 잇는다
   emptyGo(title, sub, tab, label, cls = '') { return this.empty({ title, sub, cls, action: { label, tab } }); },
@@ -835,14 +827,14 @@ const UI = {
     evidence: ['관측값으로 근거 확인', '센서 이력에서 각 원인을 뒷받침하는 조건을 확인합니다.'],
     rank: ['원인 후보 비교', '사전확률과 관측 근거로 원인 후보의 순위를 정합니다.'],
     t2_actions: ['조치 방법 조회', '원인에 연결된 조치, 허용 범위, 절차와 매뉴얼을 찾습니다.'],
-    card: ['분석 결과 작성', '원인과 권장 조치를 근거와 함께 정리합니다.'],
+    card: ['분석 결과 작성', '원인과 추천안을 근거와 함께 정리합니다.'],
     guardrail: ['제약과 근거 검증', '추천안이 정해진 제약을 지키고 근거를 갖추었는지 검사합니다.'],
     submit: ['승인 절차로 전달', '판단 결과를 담당자가 검토할 수 있도록 전달합니다.'],
-    enterprise: ['관련 업무 판단 연결', '설비 문제와 연결된 생산·정비·품질 판단을 실행합니다.'],
+    enterprise: ['관련 업무 판단 연결', '설비 문제와 이어진 생산 · 정비 · 품질 판단을 합니다.'],
     ontology_context: ['판단에 필요한 지식 조회', '상황에 연결된 조치 방법, 성과 지표와 규정을 찾습니다.'],
     precedents: ['이전 판단 사례 확인', '같은 상황에서 사람이 승인한 선택을 살펴봅니다.'],
-    info_routing: ['정보를 가진 시스템 찾기', '필요한 정보를 어느 기업 시스템에서 조회할지 확인합니다.'],
-    fetch: ['기업 시스템 정보 조회', '생산·정비·품질 시스템에서 현재 정보를 읽습니다.'],
+    info_routing: ['정보를 가진 시스템 찾기', '필요한 정보가 어느 업무 시스템에 있는지 확인합니다.'],
+    fetch: ['업무 시스템 조회', '생산 · 정비 · 품질 시스템에서 지금 값을 읽습니다.'],
     impacts: ['대안별 영향 계산', '각 대안이 성과 지표에 미치는 금액 영향을 계산합니다.'],
     policies: ['규정 위반 확인', '제외할 대안과 불이익을 반영할 대안을 구분합니다.'],
     perspectives: ['부서와 전사 관점 비교', '부서별 목표와 회사 전체 목표에서 유리한 대안을 비교합니다.'],
@@ -884,14 +876,14 @@ const UI = {
     if (this.needing[name]) return this.needing[name];
     const css = href => new Promise((ok, fail) => {
       const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
-      link.onload = ok; link.onerror = () => { link.remove(); fail(new Error(`부품 ${name} 의 모양 파일을 싣지 못했습니다: ${href}`)); };
+      link.onload = ok; link.onerror = () => { link.remove(); fail(new Error(`화면 파일을 받지 못했습니다(${href}). 화면을 새로 고치세요.`)); };
       // 화면별 CSS 보다 앞(키트 바로 뒤)에 둔다 — 포털의 값(portal-kit.css)이 부품의 기본 모양을 이기게
       document.head.insertBefore(link, document.head.querySelector('link[href="portal-kit.css"]'));
     });
     const js = src => new Promise((ok, fail) => {
       const script = Object.assign(document.createElement('script'), { src, async: false });
       Object.entries(part.attrs || {}).forEach(([k, v]) => script.setAttribute(k, v));
-      script.onload = ok; script.onerror = () => { script.remove(); fail(new Error(`부품 ${name} 의 파일을 싣지 못했습니다: ${src}`)); };
+      script.onload = ok; script.onerror = () => { script.remove(); fail(new Error(`화면 파일을 받지 못했습니다(${src}). 화면을 새로 고치세요.`)); };
       document.head.append(script);
     });
     // 스크립트는 적힌 차례대로 하나씩(뒤 파일이 앞 파일의 전역을 쓴다 — fcose는 layout-base → cose-base 차례)
@@ -991,7 +983,7 @@ Object.assign(UI.terms, {
   // terminal receipt to that run so late text cannot reopen it; a new start can.
   // One envelope boundary for inline MCP results and verified stored originals.
   UI.normalizeToolOutput = (raw,contentType) => {
-    if(contentType==='text') return typeof raw==='string' && raw.trim() ? {state:'text',raw,value:raw,isError:false} : {state:'invalid',raw,value:null,error:'보관된 텍스트 응답이 비어 있거나 읽을 수 없습니다',isError:false};
+    if(contentType==='text') return typeof raw==='string' && raw.trim() ? {state:'text',raw,value:raw,isError:false} : {state:'invalid',raw,value:null,error:'보관된 응답이 비어 있거나 읽을 수 없습니다',isError:false};
     let value=raw, isError=false;
     const seen=new Set();
     while (true) {
@@ -1000,19 +992,19 @@ Object.assign(UI.terms, {
         const text=value.trim();
         if (/^[\[{]/.test(text)) {
           try { value=JSON.parse(text); continue; }
-          catch (_) { return {state:'invalid',raw,value:null,error:'구조화 응답을 JSON으로 읽을 수 없습니다',isError}; }
+          catch (_) { return {state:'invalid',raw,value:null,error:'도구 응답이 JSON 형식이 아닙니다',isError}; }
         }
         return {state:'text',raw,value,isError};
       }
       if (typeof value!=='object') return {state:'inline',raw,value,isError};
-      if (seen.has(value)) return {state:'invalid',raw,value:null,error:'응답 봉투가 순환합니다',isError};
+      if (seen.has(value)) return {state:'invalid',raw,value:null,error:'도구 응답의 구조가 잘못됐습니다',isError};
       seen.add(value);
       isError ||= value.is_error===true || value.isError===true || value.result==='error' || value.result==='failed';
-      if (value.kind==='tool_output_preview' && value.truncated===true) return {state:'needs_full',raw,value:null,error:'미리보기는 축약됐습니다. 보관된 전체 결과를 확인하세요',isError};
+      if (value.kind==='tool_output_preview' && value.truncated===true) return {state:'needs_full',raw,value:null,error:'앞부분만 보입니다. 전체 결과를 열어 확인하세요',isError};
       if (value.structured_content!=null || value.structuredContent!=null) { value=value.structured_content ?? value.structuredContent; continue; }
       const content=Array.isArray(value) ? value : value.content;
       if (Array.isArray(content) && content.length && content.every(x=>x?.type==='text' && typeof x.text==='string')) { value=content.map(x=>x.text).join(''); continue; }
-      if (!Array.isArray(value) && Array.isArray(value.content)) return {state:'invalid',raw,value:null,error:'지원하지 않거나 비어 있는 도구 응답 블록입니다',isError};
+      if (!Array.isArray(value) && Array.isArray(value.content)) return {state:'invalid',raw,value:null,error:'도구 응답이 비어 있거나 이 화면이 보일 수 없는 형식입니다',isError};
       if (!Array.isArray(value) && Object.keys(value).length===1 && 'result' in value) { value=value.result; continue; }
       return {state:'inline',raw,value,isError};
     }
@@ -1028,22 +1020,22 @@ Object.assign(UI.terms, {
   UI.fullToolIO = (ev,direction='output',hydrate=false) => {
     const fo=payloadReference(ev,direction), raw=ev.data?.[direction];
     if (!fo) {
-      if (direction==='output' && ev.data?.output_truncated) return {state:'needs_full',raw,value:null,error:'미리보기는 축약됐지만 원문 참조가 없습니다'};
+      if (direction==='output' && ev.data?.output_truncated) return {state:'needs_full',raw,value:null,error:'앞부분만 남아 있고, 전체 원문은 기록에 없습니다'};
       return UI.normalizeToolOutput(raw);
     }
-    if (!fo.stored || !fo.ref) return {state:'unavailable',raw,value:null,error:`원문을 보관하지 못했습니다: ${fo.error || '보관 참조 없음'}`,reference:fo};
-    if (!/^[0-9a-f]{64}$/.test(fo.ref) || !ev.proc_inst_id || !ev.todo_id || !ev.job_id || !fo.sha256) return {state:'invalid',raw,value:null,error:'원문 참조 · 작업 소유권 기록이 완전하지 않습니다',reference:fo};
+    if (!fo.stored || !fo.ref) return {state:'unavailable',raw,value:null,error:`원문을 보관하지 못했습니다${fo.error ? `: ${fo.error}` : ''}`,reference:fo};
+    if (!/^[0-9a-f]{64}$/.test(fo.ref) || !ev.proc_inst_id || !ev.todo_id || !ev.job_id || !fo.sha256) return {state:'invalid',raw,value:null,error:'이 도구 호출의 보관 기록이 온전하지 않아 원문을 열 수 없습니다',reference:fo};
     const key=payloadKey(ev,direction), cached=toolPayloads.get(key);
-    if (cached && cached.event.proc_inst_id!==ev.proc_inst_id) return {state:'invalid',raw,value:null,error:'원문 처리 건과 선택한 처리 건이 다릅니다',reference:fo};
-    if (cached && ['ref','sha256','chars','original_chars','cut','content_type','source'].some(k=>cached.reference[k]!==fo[k])) return {state:'invalid',raw,value:null,error:'원문 보관 메타데이터가 기존 확인 기록과 다릅니다',reference:fo};
+    if (cached && cached.event.proc_inst_id!==ev.proc_inst_id) return {state:'invalid',raw,value:null,error:'이 원문은 다른 처리 건의 것입니다',reference:fo};
+    if (cached && ['ref','sha256','chars','original_chars','cut','content_type','source'].some(k=>cached.reference[k]!==fo[k])) return {state:'invalid',raw,value:null,error:'보관된 원문이 앞서 확인한 것과 다릅니다',reference:fo};
     if (!cached && hydrate) queueMicrotask(()=>UI.loadFullToolIO(ev,direction));
-    return cached ? {...cached.result,reference:fo,text:cached.text} : {state:'needs_full',raw,value:null,error:'미리보기는 축약됐고 전체 결과가 보관돼 있습니다',reference:fo};
+    return cached ? {...cached.result,reference:fo,text:cached.text} : {state:'needs_full',raw,value:null,error:'앞부분만 보입니다. 전체 결과는 보관돼 있습니다',reference:fo};
   };
   UI.loadFullToolIO = (ev,direction='output',retry=false) => {
     const fo=payloadReference(ev,direction), key=payloadKey(ev,direction);
     const prior=toolPayloads.get(key);
     if (prior && !retry) return prior.promise ? prior.promise.then(()=>UI.fullToolIO(ev,direction)) : Promise.resolve(UI.fullToolIO(ev,direction));
-    if (!fo?.stored || !/^[0-9a-f]{64}$/.test(fo.ref || '') || !ev.proc_inst_id || !ev.todo_id || !ev.job_id || !fo.sha256) return Promise.resolve({state:'invalid',value:null,error:'원문 참조 · 작업 소유권 기록이 완전하지 않습니다'});
+    if (!fo?.stored || !/^[0-9a-f]{64}$/.test(fo.ref || '') || !ev.proc_inst_id || !ev.todo_id || !ev.job_id || !fo.sha256) return Promise.resolve({state:'invalid',value:null,error:'이 도구 호출의 보관 기록이 온전하지 않아 원문을 열 수 없습니다'});
     const entry={event:ev,reference:{...fo},text:'',result:{state:'loading',raw:ev.data?.[direction],value:null,error:'보관된 원문을 읽는 중입니다'}};
     toolPayloads.set(key,entry); payloadChanged();
     entry.promise=(async()=>{
@@ -1051,30 +1043,30 @@ Object.assign(UI.terms, {
         let offset=0, total=null;
         do {
           const chunk=await getJ(`${API.process}/api/event-payloads/${encodeURIComponent(fo.ref)}?offset=${offset}&limit=200000`);
-          if (chunk.id!==fo.ref || chunk.proc_inst_id!==ev.proc_inst_id) throw new Error('원문 식별자 · 처리 건 소유권이 일치하지 않습니다');
-          if (chunk.source!==fo.source || chunk.meta?.original_chars!==fo.original_chars || (!fo.cut && fo.original_chars!==fo.chars)) throw new Error('원문 출처 · 원래 길이가 일치하지 않습니다');
-          if (chunk.meta?.content_sha256!==fo.sha256 || chunk.content_type!==fo.content_type || chunk.meta?.cut!==!!fo.cut) throw new Error('원문 SHA · 형식 · 잘림 기록이 일치하지 않습니다');
-          if (chunk.offset!==offset || typeof chunk.content!=='string' || !Number.isSafeInteger(chunk.chars) || chunk.chars!==fo.chars || (total!=null && total!==chunk.chars)) throw new Error('원문 부분 순서 · 전체 길이가 일치하지 않습니다');
+          if (chunk.id!==fo.ref || chunk.proc_inst_id!==ev.proc_inst_id) throw new Error('받은 원문이 이 도구 호출의 것이 아닙니다');
+          if (chunk.source!==fo.source || chunk.meta?.original_chars!==fo.original_chars || (!fo.cut && fo.original_chars!==fo.chars)) throw new Error('받은 원문의 출처나 길이가 기록과 다릅니다');
+          if (chunk.meta?.content_sha256!==fo.sha256 || chunk.content_type!==fo.content_type || chunk.meta?.cut!==!!fo.cut) throw new Error('받은 원문의 확인값(해시)이나 형식이 기록과 다릅니다');
+          if (chunk.offset!==offset || typeof chunk.content!=='string' || !Number.isSafeInteger(chunk.chars) || chunk.chars!==fo.chars || (total!=null && total!==chunk.chars)) throw new Error('받은 원문의 순서나 길이가 기록과 다릅니다');
           total=chunk.chars;
           const end=offset+charCount(chunk.content);
-          if (end>total || (chunk.next_offset==null ? end!==total : chunk.next_offset!==end || end<=offset)) throw new Error('원문 페이지 경계가 일치하지 않습니다');
+          if (end>total || (chunk.next_offset==null ? end!==total : chunk.next_offset!==end || end<=offset)) throw new Error('원문을 나눠 받다가 빠지거나 겹친 부분이 있습니다');
           entry.text+=chunk.content; offset=chunk.next_offset;
         } while (offset!=null);
-        if (charCount(entry.text)!==fo.chars) throw new Error('원문 전체 길이가 일치하지 않습니다');
-        if (!window.crypto?.subtle) throw new Error('이 주소에서는 원문 SHA 검증을 사용할 수 없습니다');
+        if (charCount(entry.text)!==fo.chars) throw new Error('받은 원문의 길이가 기록과 다릅니다');
+        if (!window.crypto?.subtle) throw new Error('이 주소에서는 원문이 바뀌지 않았는지 확인할 수 없습니다');
         const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(entry.text));
         const sha=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
-        if (sha!==fo.sha256) throw new Error('읽은 원문의 SHA가 보관 기록과 다릅니다');
-        if (fo.cut) entry.result={state:'truncated',raw:entry.text,value:null,error:'보관 한도에서 원문이 잘렸습니다. 전체 결과를 판정할 수 없습니다'};
+        if (sha!==fo.sha256) throw new Error('받은 원문의 확인값(해시)이 기록과 다릅니다');
+        if (fo.cut) entry.result={state:'truncated',raw:entry.text,value:null,error:'원문이 길어 앞부분만 보관했습니다. 전체 결과는 알 수 없습니다'};
         else if (fo.content_type==='json') {
-          let parsed; try { parsed=JSON.parse(entry.text); } catch (_) { throw new Error('보관된 원문이 유효한 JSON이 아닙니다'); }
+          let parsed; try { parsed=JSON.parse(entry.text); } catch (_) { throw new Error('보관된 원문이 JSON 형식이 아닙니다'); }
           entry.result={...UI.normalizeToolOutput(parsed),state:'complete'};
           if (entry.result.error) entry.result.state='invalid';
         } else if(fo.content_type==='text') {
           entry.result=UI.normalizeToolOutput(entry.text,'text');
           if(!entry.result.error) entry.result.state='complete';
-        } else throw new Error('보관된 원문의 형식을 지원하지 않습니다');
-      } catch (err) { entry.result={state:'unavailable',raw:entry.text,value:null,error:err.status===404 ? '보관된 원문이 없습니다 (삭제되었거나 접근 권한 없음)' : err.message}; }
+        } else throw new Error('이 화면이 보일 수 없는 형식의 원문입니다');
+      } catch (err) { entry.result={state:'unavailable',raw:entry.text,value:null,error:err.status===404 ? '보관된 원문이 없습니다. 지워졌거나 볼 권한이 없습니다' : err.message}; }
       finally { entry.promise=null; payloadChanged(); }
       return entry.result;
     })();
@@ -1082,15 +1074,15 @@ Object.assign(UI.terms, {
   };
   UI.toolAsk = (ev,hydrate=false) => {
     const io=UI.fullToolIO(ev,'input',hydrate);
-    return {...io,summary:['inline','text','complete'].includes(io.state) ? window.hydWords ? hydWords.ask(ev.data?.tool,io.value) : '도구 요청 목적 기록 없음 · 원문 확인' : io.error};
+    return {...io,summary:['inline','text','complete'].includes(io.state) ? window.hydWords ? hydWords.ask(ev.data?.tool,io.value) : '요청 내용은 원문에서 확인하세요' : io.error};
   };
   UI.toolResult = (ev,hydrate=false) => {
     const io=UI.fullToolIO(ev,'output',hydrate), data=ev.data || {};
     if (data.attempt_failed) return {...io,status:'fail',badge:'실패한 시도',summary:'도구 실행이 실패했습니다'};
     if (!['inline','text','complete'].includes(io.state)) return {...io,status:data.is_error ? 'fail' : 'warn',badge:io.state==='loading' ? '원문 읽는 중' : '원문 확인 필요',summary:io.error};
     const outcome=UI.outcome(io.value,data.is_error || io.isError);
-    if (UI.toolKey(data.tool)==='mcp__hyd-effects__send_mail' && outcome.tone==='ok' && !window.hydWords?.mailReceipt(io.value)) return {...io,status:'warn',badge:'발송 영수증 확인 필요',summary:'메일 발송 영수증을 확인할 수 없습니다'};
-    if(io.reference?.content_type==='text' && outcome.tone==='ok') return {...io,status:'ok',badge:'텍스트 응답 확인',summary:`도구 텍스트 응답 · ${UI.clean(io.value.split('\n')[0]).slice(0,160)}`};
+    if (UI.toolKey(data.tool)==='mcp__hyd-effects__send_mail' && outcome.tone==='ok' && !window.hydWords?.mailReceipt(io.value)) return {...io,status:'warn',badge:'발송 기록 없음',summary:'메일을 보냈다는 기록이 없습니다'};
+    if(io.reference?.content_type==='text' && outcome.tone==='ok') return {...io,status:'ok',badge:'받음',summary:`받은 글: ${UI.clean(io.value.split('\n')[0]).slice(0,160)}`};
     const failed=window.hydWords?.purchaseTool(data.tool) && hydWords.purchaseFailed(io.value);
     return {...io,status:failed ? 'fail' : outcome.tone==='ok' ? 'ok' : outcome.tone,badge:failed ? '구매 요청 처리 실패' : outcome.label,
       summary:outcome.tone==='blocked' ? outcome.text : outcome.tone==='fail' ? typeof io.value?.message==='string' ? UI.clean(io.value.message) : '도구가 오류를 반환했습니다' : window.hydWords ? hydWords.got(data.tool,io.value) : ''};
@@ -1166,7 +1158,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
       if (ok && value !== null && typeof value === 'object') { pre.hidden = true; pre.after(UI.jsonTree(value)); return; }
     }
     UI.need('code').then(Prism => { const g = Prism.languages[pre.dataset.lang]; if (g && code.isConnected) code.innerHTML = Prism.highlight(text, g, pre.dataset.lang); })
-      .catch(err => console.error('구문 강조 부품을 싣지 못해 원문을 강조 없이 보입니다', err));
+      .catch(err => console.error('구문 강조 파일을 받지 못해 원문을 강조 없이 보입니다', err));
   }, true);
   if (document.querySelectorAll) UI.fillPageHeads();                    // index.html의 화면 머리 자리 — 화면 모듈이 실리기 전에 그려 둔다(머리의 단추를 id로 찾는다)
 }
@@ -1174,29 +1166,26 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 // [data-go-tab="화면 이름"] 단추: 다음 할 일이 있는 화면으로 옮긴다(빈 화면 · 완료 안내 · 사본을 지운 자리의 「이제 어디서 하는가」 링크가 함께 쓴다 — UI.emptyGo)
 if (typeof document !== 'undefined') document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-go-tab]'); if (b && typeof selectTab === 'function') selectTab(b.dataset.goTab); });
 
-/* 처리 건 목록의 묶음 셋(내가 할 일 · 진행 중 · 처리 완료)을 세는 곳 — 정본은 여기 하나다. 처리 건 화면의 목록(instances.js renderList), 홈의 단계 카드(main.js · app.js refreshCases),
-   메뉴 「처리 건」 곁의 건수 점(app.js refreshTodoCount)이 모두 이 함수로 센다. 같은 이름(「내가 할 일」 · 「진행 중」 · 「처리 완료」)이 화면마다 다른 수를 내지 않게, 세는 식의 사본을 다른 파일에 두지 않는다.
-     all · running: GET /api/instances?limit=50과 그 status=RUNNING(서버가 거른 것), done: 「더 보기」로 편 뒤 서버가 상태로 거른 끝난 건(없으면 null), todo: GET /api/todolist?status=IN_PROGRESS의 행.
-   돌려주는 값: mine(내가 할 일 — 사람이 처리할 단계 하나가 한 줄, 에이전트의 질문 먼저) · open(진행 중 — 내가 할 일 묶음에 있는 건은 또 세지 않는다) · done(끝난 건)
-   · doneText(묶음 머리의 수 — 한 번에 읽는 건수를 채웠으면 「50+」) · jobs(시스템 작업 — 진행 중이든 끝났든 한 묶음, 최근 것부터).
-   진행 중 · 처리 완료와 그 수는 사건 처리 건만 센다. 사건이 아닌 시스템 작업(질문하기 · 문서 추출처럼 다른 화면이 여는 흐름의 처리 건)은 jobs 한 묶음으로 따로 낸다 —
-   문서 한 건을 추출하고 사건 한 건을 처리한 사람에게 홈이 「2건 처리 완료」라고 말하지 않게(사용자 2026-11-20). 「내가 할 일」은 사람이 할 일이라 시스템 작업 안의 차례(에이전트가
-   사람에게 되묻는 질문 등)도 세고 그 건은 내가 할 일 묶음에만 둔다 — 할 일이 수에서 숨지 않게. 가르는 기준은 서버가 준 흐름 정의 id 하나다(isSystemJob). */
-const CASE_WINDOW = 50;      // 목록 한 번에 읽는 건수
+/* 처리 건의 수(내가 할 일 · 진행 중 · 처리 완료)를 세는 곳 — 정본은 여기 하나다. 처리 건 화면의 목록(instances.js), 홈의 단계 카드(app.js refreshCases · main.js), 메뉴 「처리 건」 곁의
+   건수 점(app.js refreshTodoCount)이 함께 쓴다. 같은 이름이 화면마다 다른 수를 내지 않게, 세는 식의 사본을 다른 파일에 두지 않는다.
+     mine(todo)          내가 할 일 — 사람이 처리할 단계 하나가 한 줄. 에이전트의 질문 → 승인 · 입력 → 멈춘 단계(사람이 조치해야 이어진다 — 서버가 칸 stuck 으로 준다) 차례.
+                         todo = GET /api/todolist?status=IN_PROGRESS&people=true 의 행
+     tally(counts, todo) 진행 중 · 처리 완료 · 시스템 작업의 수. counts = GET /api/instances?page=true 가 센 것({ case: { RUNNING, COMPLETED, CANCELLED }, job: { … } })
+   진행 중 · 처리 완료는 사건 처리 건만 센다 — 문서 한 건을 추출하고 사건 한 건을 처리한 사람에게 홈이 「2건 처리 완료」라고 말하지 않게(사용자 2026-11-20). 「내가 할 일」에 든 건은 진행 중 · 시스템 작업에 또 세지
+   않는다. 「내가 할 일」은 사람이 할 일이라 시스템 작업 안의 차례(에이전트가 사람에게 되묻는 질문)도 센다. */
 // 사람이 처리할 단계인가. 맡은 쪽이 AI 에이전트(agent:…)나 시스템(sys:…)인 작업 행은 워커가 아직 가져가기 전(agent_orch가 비어 있는 순간)에도 사람 단계가 아니다
 const isHumanTask = t => UI.doerOf(t) === 'human' && !/^(agent:|sys:)/.test(String(t.user_id || ''));
-// 사건이 아닌 시스템 작업: 다른 화면(질문하기 · 문서 등록 · 옛 DB 뜻 복원)이 여는 흐름의 처리 건. 처리 건 행과 담당 작업 행 모두 흐름 정의 id(proc_def_id)를 싣는다
-const SYSTEM_DEFS = new Set(['ask_agent', 'manual_extraction', 'manual_source_extraction', 'manual_golden_check', 'golden_questions', 'legacy_column_meaning', 'timeseries_question', 'business_question', 'rule_question']);
-const isSystemJob = x => SYSTEM_DEFS.has(String((x && x.proc_def_id) || '').split('.')[0]);
-function caseGroups({ all = [], running = [], done = null, todo = [] }) {
-  const asked = todo.filter(t => t.draft_status === 'HUMAN_ASKED');
-  const mine = asked.concat(todo.filter(t => isHumanTask(t) && !asked.some(a => a.id === t.id)));
-  const turn = new Set(mine.map(t => t.proc_inst_id)), seen = new Set();
-  const rows = running.concat(all, done || []).filter(x => !seen.has(x.proc_inst_id) && seen.add(x.proc_inst_id));
-  const ended = (done || all).filter(x => x.status !== 'RUNNING' && !isSystemJob(x));
-  // 한 번에 읽는 건수를 채웠는지는 읽은 줄 수로 본다(시스템 작업을 빼기 전) — 채웠으면 뒤에 사건이 더 있을 수 있다
-  const full = (done || all).length >= CASE_WINDOW;
-  return { mine, rows, open: rows.filter(x => x.status === 'RUNNING' && !turn.has(x.proc_inst_id) && !isSystemJob(x)), done: ended,
-           jobs: rows.filter(x => isSystemJob(x) && !turn.has(x.proc_inst_id)), doneText: `${ended.length}${full ? '+' : ''}`, more: all.length >= CASE_WINDOW };
+// 사건이 아닌 시스템 작업: 다른 화면(질문하기 · 문서 등록 · 옛 DB 뜻 복원)이 여는 흐름의 처리 건. 목록의 줄에는 서버가 준 kind 가 있고, 처리 건 한 건과 담당 작업 행은 흐름 정의 id 로 가른다
+// (서버의 정본은 업무 DB 의 public.is_system_job — 같은 넷이다)
+const SYSTEM_DEFS = new Set(['ask_agent', 'manual_source_extraction', 'manual_golden_check', 'legacy_column_meaning']);
+const isSystemJob = x => x && x.kind ? x.kind === 'job' : SYSTEM_DEFS.has(String((x && x.proc_def_id) || '').split('.')[0]);
+// 멈춘 단계인가(서버 instances.stuck_kind). 질문 · 문서 추출의 실패는 그 화면이 말하므로 할 일로 세지 않는다
+const isStuckTask = t => !!t.stuck && !isSystemJob(t);
+const caseMine = todo => { const asked = todo.filter(t => t.draft_status === 'HUMAN_ASKED'), rest = todo.filter(t => t.draft_status !== 'HUMAN_ASKED'); return asked.concat(rest.filter(t => !t.stuck && isHumanTask(t)), rest.filter(isStuckTask)); };
+function caseTally(counts, todo) {
+  const n = counts && counts.case, mine = caseMine(todo), ids = job => new Set(mine.filter(t => isSystemJob(t) === job).map(t => t.proc_inst_id)).size;
+  if (!n) throw new Error('처리 건의 수를 읽지 못했습니다. 흐름 엔진과 포털의 버전이 서로 다를 수 있습니다.');
+  const all = Object.values(counts.job || {}).reduce((sum, x) => sum + Number(x || 0), 0);
+  return { mine, open: Math.max(0, Number(n.RUNNING || 0) - ids(false)), done: Number(n.COMPLETED || 0) + Number(n.CANCELLED || 0), jobs: Math.max(0, all - ids(true)) };
 }
-window.hydCases = { groups: caseGroups, isHumanTask, isSystemJob, WINDOW: CASE_WINDOW };
+window.hydCases = { mine: caseMine, tally: caseTally, isHumanTask, isStuckTask, isSystemJob };

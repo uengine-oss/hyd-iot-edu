@@ -4,8 +4,8 @@
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const fmt = (v, d = 1) => (v == null || isNaN(v)) ? '–' : Number(v).toFixed(d);
-const HTTP_DEFAULT_DETAIL = { 'Not Found': '서버에 이 기능의 주소가 없습니다 — 서비스가 이 화면보다 이전 판일 수 있습니다', 'Method Not Allowed': '서버가 이 요청 방식을 받지 않습니다',
-  'Internal Server Error': '서버 내부 오류', 'Bad Gateway': '중계 서버 오류', 'Service Unavailable': '서비스를 쓸 수 없는 상태입니다' };
+const HTTP_DEFAULT_DETAIL = { 'Not Found': '서버에 이 기능이 없습니다. 포털과 서비스의 판본이 다를 수 있습니다', 'Method Not Allowed': '서버가 이 요청 방식을 받지 않습니다',
+  'Internal Server Error': '서버 내부 오류', 'Bad Gateway': '포털이 그 서비스에 닿지 못했습니다', 'Service Unavailable': '서비스를 쓸 수 없는 상태입니다' };
 const NETWORK_DOWN = '서비스에 연결하지 못했습니다(서비스가 꺼져 있거나 주소가 다릅니다). 서비스 상태를 확인한 뒤 다시 시도하세요.';
 // 포털의 요청 함수 하나. options.timeout(ms): 기본은 읽기 8초 · 쓰기 30초, 0 이면 제한 없음(오래 걸리는 계산 · 채점처럼 화면이 따로 진행을 보일 때만).
 // options.withHeaders: 응답 머리글도 필요할 때(파일 이름) — {body, headers} 를 돌려준다.
@@ -18,7 +18,7 @@ async function requestJ(url, options = {}) {
     const r = await fetch(url, { cache: 'no-store', ...init, signal: controller.signal });
     let j;
     try { j = await r.json(); }
-    catch (_) { throw new Error(`서버 응답을 읽을 수 없습니다 (${r.status}). 다시 조회하세요.`); }
+    catch (_) { throw new Error(`서버가 읽을 수 없는 응답을 보냈습니다(${r.status}). 서비스가 켜지는 중이거나 멈췄을 수 있습니다. 잠시 뒤 다시 시도하세요.`); }
     if (!r.ok) {
       // 서버 프레임워크 기본 문구(영문)는 한국어 + 상태 번호로. 404 "Not Found" 는 그 주소가 없는 것 — 실행 중인 서비스가 이 화면보다 이전 판일 때 흔하다
       // 서버가 준 까닭은 글 한 줄이든(detail) 까닭 칸이 있는 묶음이든(detail.reason — 판단 보류 409 등) 같은 한 곳(UI.serverText)을 거쳐 화면 말이 된다
@@ -169,7 +169,7 @@ const SYS = {
      그림의 글자는 모두 14 단위 이상이다 — 그 창에서 13px 아래로 줄지 않는다(디자인기준 6-1). 상자 160 × 48, 줄 사이 76(상자 사이 28 — 길과 이름표가 그 사이를 지난다), 영역 띠 사이 12.
      범례는 그림 안 오른쪽 아래(영역 띠 밖의 빈 줄)에 있다 — 캔버스 위에 따로 줄을 차지하지 않는다 */
   W: 1240, NW: 160, NH: 48, y0: 110, dy: 76,
-  band: { ot: [116, 192, 'OT', '현장 · 실시간 제어', 'cv-red'], dmz: [320, 368, 'DMZ', '값은 중계하고 명령은 검증한다', 'cv-amber'], it: [700, 528, 'IT', '업무 · 분석 · 지식 · AI', 'cv-blue'] },
+  band: { ot: [116, 192, 'OT', '현장 · 실시간 제어', 'cv-red'], dmz: [320, 368, 'DMZ', '값 중계 · 명령 검증', 'cv-amber'], it: [700, 528, 'IT', '업무 · 분석 · 지식 · AI', 'cv-blue'] },
   col: { ot: 212, d1: 414, d2: 594, a: 792, b: 964, c: 1136 },
   // 부품(layers.js 이름의 첫 낱말) → [화면 이름, 아이콘, 칸, 폭]. 상자의 아랫줄은 그 이름(제품이 따로 있는 부품은 layers.js 의 product)
   node: {
@@ -252,7 +252,7 @@ function renderStack() {
     ['plain', [Lp('portal'), Rp('process')]],      // 사람은 포털에서 승인한다
     ['plain', [Tp('process', 34), [at.process.x + 34, at.process.y - NH / 2 - 14], [at['enterprise-sim'].x, at.process.y - NH / 2 - 14], Tp('enterprise-sim')], '정비 요청 · 구매', [at.portal.x, at.process.y - NH / 2 - 22], 'middle'],
     // 명령 길 밖: 흐름 엔진 · 포털 → 가상 설비 API(sim-net). 영역 띠 바깥(아래)으로 돌아 설비에 직접 닿는다 — 브로커와 명령 관문을 지나지 않는다
-    ['sim', [Lp('process'), [SYS.band.it[0] - 6, at.process.y], [SYS.band.it[0] - 6, SIM], [at['plant-sim'].x, SIM], Bp('plant-sim')], '결함 주입 · 현장 패널 · 정비 수행 — 가상 설비에 직접, 브로커와 명령 관문을 거치지 않음', [SYS.band.it[0] - 18, SIM + 22], 'end'],
+    ['sim', [Lp('process'), [SYS.band.it[0] - 6, at.process.y], [SYS.band.it[0] - 6, SIM], [at['plant-sim'].x, SIM], Bp('plant-sim')], '결함 주입 · 현장 패널 · 정비 수행: 브로커와 명령 관문을 거치지 않고 가상 설비에 바로 적용', [SYS.band.it[0] - 18, SIM + 22], 'end'],
   ];
   const COLOR = { data: 'var(--cv-blue)', cmd: 'var(--cv-amber)', ai: 'var(--cv-violet)', plain: 'var(--cv-edge)', sim: 'var(--cv-red)' };
   const netsOf = zone => NETS.filter(n => n.zone === zone).map(n => n.name).join(' · ');      // 화면에는 망 이름(영문 id 는 정보 카드의 말풍선)
@@ -280,7 +280,7 @@ function renderStack() {
     <defs>${Object.entries(COLOR).map(([k, c]) => `<marker id="sysAh-${k}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1,1.5 L9,5 L1,8.5" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>`).join('')}</defs>
     ${Object.entries(SYS.band).map(([zone, [x, w, name, what, color]]) => `<rect class="sys-band" x="${x}" y="12" width="${w}" height="${HB - 12}" rx="14" style="fill:color-mix(in srgb, var(--${color}) 4%, transparent);stroke:color-mix(in srgb, var(--${color}) 40%, transparent)"/>` +
       `<text class="sys-band-t" x="${x + 16}" y="38" style="fill:var(--${color})">${name}</text><text class="sys-band-s" x="${x + 16 + name.length * 13 + 10}" y="38">${esc(what)}</text>` +
-      `<text class="sys-band-n" x="${x + 16}" y="59">망 ${esc(netsOf(zone))}</text>`).join('')}
+      `<text class="sys-band-n" x="${x + 16}" y="59">${esc(netsOf(zone))}</text>`).join('')}
     <text class="sys-row-t" x="16" y="38">계층</text><text class="sys-row-cap" x="16" y="57">위가 업무</text><text class="sys-row-cap" x="16" y="74">아래가 현장</text>
     ${LAYERS.map((L, i) => `${i % 2 ? '' : `<rect class="sys-row-bg" x="8" y="${rowY(i) - dy / 2 + 3}" width="${W - 16}" height="${dy - 6}" rx="10"/>`}${layerLines(L, i)}`).join('')}
     ${P.map(([k, pts], i) => `<path class="sys-p" data-k="${k}" data-i="${i}" d="${path(pts)}" marker-end="url(#sysAh-${k})"/>`).join('')}
@@ -288,8 +288,8 @@ function renderStack() {
     ${comps.map(node).join('')}
     <g class="sys-legend" aria-label="길의 종류">${legend}</g>
     <rect id="sysSlot" x="${SYS.band.it[0] + 12}" y="${bus.y + NH / 2 + 10}" width="${SYS.band.it[1] - 24}" height="${HB - 10 - (bus.y + NH / 2 + 10)}" fill="none" pointer-events="none"/></svg>`;
-  // 그림 아래: 이 구성이 현업 공장과 다른 곳(layers.js SYS_DIFFS) — 이름 + 한 문장씩
-  $('#sysDiffs').innerHTML = SYS_DIFFS.map(d => `<div class="sys-diff">${UI.icon(d.icon)}<dt>${esc(d.name)}</dt><dd>${esc(d.text)}</dd></div>`).join('');
+  // 그림 아래: 이 구성이 현업 공장과 다른 곳(layers.js SYS_DIFFS) — 줄마다 이름 · 이 실습 환경 · 현업
+  $('#sysDiffs').innerHTML = SYS_DIFFS.map(d => `<div class="sys-diff">${UI.icon(d.icon)}<dt>${esc(d.name)}</dt><dd>${d.here.map(t => `<p>${esc(t)}</p>`).join('')}<p class="sys-real"><b>현업</b> ${esc(d.real)}</p></dd></div>`).join('');
   sysShow(null); sysPlace();
 }
 // 정보 카드의 자리: 그림에서 늘 비어 있는 칸(IT 영역의 이벤트 저장 상자 아래 — 아래 두 계층, #sysSlot)에 맞춰 캔버스 위에 띄운다. 그림이 창에 맞춰 커지고 줄어도 부품 상자를 가리지 않는다.
@@ -308,28 +308,28 @@ function sysShow(key) {
   sysPicked = c ? key : null;
   document.querySelectorAll('#stack .sys-nd').forEach(n => n.toggleAttribute('data-on', n.dataset.key === sysPicked));
   // 아무것도 고르지 않았을 때: 쓰는 법 한 줄(명령 길 밖의 조작은 그림의 빨간 길과 그림 아래 목록이 말한다)
-  if (!c) { info.innerHTML = `<p class="sys-hint">${UI.icon('info')}부품에 올리면 하는 일과 상태가 보이고, 누르면 그 도구가 새 탭으로 열립니다. 점선 상자는 꺼 두어도 되는 선택 도구입니다.</p>`; return; }
+  if (!c) { info.innerHTML = `<p class="sys-hint">${UI.icon('info')}부품에 마우스를 올리면 하는 일과 상태가 보이고, 누르면 그 도구가 새 탭으로 열립니다. 점선 상자는 선택 도구라 꺼져 있어도 됩니다.</p>`; return; }
   const [title, icon] = SYS.node[c.key], st = sysStatus(c);
   const nets = c.nets.map(id => { const n = NETS.find(x => x.id === id) || {}; return `<span title="${esc(id + (n.what ? ' — ' + n.what : ''))}">${esc(n.name || id)}</span>`; }).join(', ');
   info.innerHTML = `<h3>${UI.icon(icon)}${esc(title)} <code class="mono">${esc(c.key)}</code><small>${c.product ? `${esc(c.product)} · ` : ''}Layer ${LAYERS.length - c.row} · ${esc(c.zone.toUpperCase())}</small></h3>` +
     `<span class="state"><i class="dot"${st === 'ok' ? ' data-tone="ok"' : st === 'down' ? ' data-tone="danger"' : ''}></i>${esc(sysNote || sysStatusText(c))}</span>` +
     (c.url ? `<a class="btn-cv open" href="${esc(c.url)}" target="_blank" rel="noopener" data-sys-open="${esc(c.key)}">열기${UI.icon('external-link')}</a>` : '') +      // 여는 화면이 없는 부품은 [열기]를 두지 않는다
-    `<p>${esc(c.role)}${c.real ? ` <b>· 현업에서는 ${esc(c.real)}</b>` : ''} <span class="sys-nets">· 망 ${nets}</span></p>${c.url ? '' : `<p>${esc(c.how || '여는 화면이 없습니다.')}</p>`}` +
-    (c.key === 'detector' && (state.leftOut || []).length ? `<p class="sys-warn"><b>감지에서 빠진 이상 패턴 ${state.leftOut.length}</b> — ${state.leftOut.map(r => esc(leftOutLine(r))).join(' / ')}</p>` : '');
+    `<p>${esc(c.role)}${c.real ? ` <b>· 현업에서는 ${esc(c.real)}</b>` : ''} <span class="sys-nets">· 연결된 망: ${nets}</span></p>${c.url ? '' : `<p>${esc(c.how || '여는 화면이 없습니다.')}</p>`}` +
+    (c.key === 'detector' && (state.leftOut || []).length ? `<p class="sys-warn"><b>감지에서 빠진 이상 패턴 ${state.leftOut.length}개</b> ${state.leftOut.map(r => esc(leftOutLine(r))).join(' / ')}</p>` : '');
 }
 // 감지에서 빠진 이상 패턴 한 줄: 이름(코드) — 까닭. 까닭이 영문 예외 글이면 한국어 틀을 씌우고 원문을 그대로 붙인다(지어 옮기지 않는다)
 const requireListOr = x => Array.isArray(x) ? x : [];
 function leftOutLine(r) {
   const name = r.code ? `${UI.patternName(r.code)}${UI.patternName(r.code) !== r.code ? ` (${r.code})` : ''}` : (r.id || '이름 없는 패턴');
   const reason = String(r.reason || '까닭 기록 없음');
-  return `${name} — ${/[가-힣]/.test(reason) ? reason : `조건식을 읽지 못했습니다 (원문: ${reason})`}`;
+  return `${name}: ${/[가-힣]/.test(reason) ? reason : `조건식을 읽지 못했습니다(원문: ${reason})`}`;
 }
 // 결함 시뮬레이션 머리 아래: 빠진 패턴이 있을 때만 한 판(없으면 자리도 없다)
 function paintLeftOut() {
   const box = $('#labLeftOut'), out = state.leftOut || [];
   const sig = JSON.stringify(out); if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   box.hidden = !out.length;
-  box.innerHTML = out.length ? `<div class="alert" role="status">${UI.icon('triangle-alert')}<h2>이상 패턴 ${out.length}개가 감지에서 빠져 있습니다</h2><section>이 패턴의 결함은 넣어도 경보가 나지 않습니다. 지식 지도에서 그 패턴의 조건식을 고치면 다시 감지합니다.<ul>${out.map(r => `<li>${esc(leftOutLine(r))}</li>`).join('')}</ul></section></div>` : '';
+  box.innerHTML = out.length ? `<div class="alert" role="status">${UI.icon('triangle-alert')}<h2>이상 패턴 ${out.length}개가 감지에서 빠져 있습니다</h2><section>이 패턴의 결함은 넣어도 경보가 나지 않습니다. 지식에 있는 조건식을 고치면(문서를 고쳐 다시 적재하거나 Neo4j Browser에서 수정) 다시 감지합니다.<ul>${out.map(r => `<li>${esc(leftOutLine(r))}</li>`).join('')}</ul></section></div>` : '';
 }
 function paintHealth() {
   const comps = sysComps();
@@ -340,8 +340,8 @@ function paintHealth() {
   // 머리에는 응답 없는 서비스가 있을 때만 적는다 — 정상일 때의 「서비스 14/14」는 메뉴 줄 아래 한 곳에 있다
   const out = state.leftOut || [];
   sum.hidden = !bad.length && !out.length;
-  if (bad.length) { sum.dataset.tone = 'danger'; sum.textContent = sum.title = `응답 없음 ${bad.length} — ${bad.map(c => c.key).join(', ')}`; }
-  else if (out.length) { sum.dataset.tone = 'warn'; sum.textContent = `감지에서 빠진 이상 패턴 ${out.length}`; sum.title = out.map(leftOutLine).join('\n'); }
+  if (bad.length) { sum.dataset.tone = 'danger'; sum.textContent = `응답 없음 ${bad.length}개: ${bad.map(c => SYS.node[c.key][0]).join(', ')}`; sum.title = bad.map(c => `${SYS.node[c.key][0]} (${c.key})`).join('\n'); }
+  else if (out.length) { sum.dataset.tone = 'warn'; sum.textContent = `감지에서 빠진 이상 패턴 ${out.length}개`; sum.title = out.map(leftOutLine).join('\n'); }
   if (sysPicked) sysShow(sysPicked);
 }
 // 선택 도구(Prometheus · Redpanda Console)는 5초 상태 확인에서 뺀다 — 꺼진 포트에 보내는 요청은 어느 방식이든 브라우저가 콘솔에 연결 거부 오류를 남긴다.
@@ -357,9 +357,30 @@ async function openOptional(c) {
   const up = await reachable(c.entryHealth || c.health || c.url);
   if (c.optional && c.health) healthState[c.health] = up ? 'up' : 'off';
   // 선택 도구는 기본으로 꺼져 있다(compose profiles) — 「켜면 열립니다」만으로는 학생이 켜는 길을 찾았다(2026-11-25 화면 탐사). 수업에 쓰지 않는 도구라는 것을 말한다
-  sysNote = up ? '' : c.optional ? '선택 도구라 기본으로 꺼져 있습니다 — 켜 두었을 때만 열립니다' : '이 부품은 돌고 있고, 내용을 보는 화면(선택 도구)은 기본으로 꺼져 있습니다 — 켜 두었을 때만 열립니다';
+  sysNote = up ? '' : c.optional ? '선택 도구라 기본으로 꺼져 있습니다. 켜 두었을 때만 열립니다' : '이 부품은 돌고 있습니다. 내용을 보는 화면은 선택 도구라 기본으로 꺼져 있습니다';
   paintHealth(); sysShow(c.key);
   if (up) window.open(c.url, '_blank', 'noopener');
+}
+/* 그림이 담긴 칸보다 넓으면(그림은 글자가 읽히는 폭 아래로 줄지 않는다) 그 사실과 자리 단추를 한 줄로 보인다 — 단추를 누르면 그 자리가 가운데에 온다. 지금 가운데에 보이는 자리의 단추가 눌린 모양이다.
+   넓은 폭에서는 이 줄이 없다. 시스템 구성(#sysPan)과 홈 그림(#heroPan, main.js)이 함께 쓴다. bands = [[단추의 data-band, 그림 단위 x, 폭], …]. 돌려준 함수는 다시 맞춘다 */
+function panRow(box, row, bands) {
+  const mid = ([, x, w]) => x + w / 2;
+  const paint = () => {
+    const on = box.scrollWidth > box.clientWidth + 2, m = on && box.querySelector('svg')?.getScreenCTM();
+    row.toggleAttribute('data-on', on); box.toggleAttribute('data-pan', on);
+    if (!m || !m.a) return;
+    const b = box.getBoundingClientRect(), at = ((b.left + b.right) / 2 - m.e) / m.a;
+    const now = (bands.find(([, x, w]) => at >= x && at <= x + w) || bands.reduce((p, q) => Math.abs(mid(q) - at) < Math.abs(mid(p) - at) ? q : p))[0];
+    row.querySelectorAll('button[data-band]').forEach(n => n.setAttribute('aria-pressed', String(n.dataset.band === now)));
+  };
+  row.addEventListener('click', e => {
+    const n = e.target.closest('button[data-band]'); if (!n) return;
+    const m = box.querySelector('svg').getScreenCTM(), b = box.getBoundingClientRect();
+    box.scrollBy({ left: mid(bands.find(([k]) => k === n.dataset.band)) * m.a + m.e - (b.left + b.right) / 2, behavior: 'smooth' });
+  });
+  box.addEventListener('scroll', paint, { passive: true });
+  new ResizeObserver(paint).observe(box);
+  return paint;
 }
 {
   const stack = $('#stack'), touch = matchMedia('(hover: none)');
@@ -374,25 +395,9 @@ async function openOptional(c) {
   let dragged = false;
   stack.addEventListener('click', e => { if (dragged) { e.preventDefault(); dragged = false; return; } const a = e.target.closest('.sys-nd'); if (a) open(e, a.dataset.key, false); });
   $('#sysInfo').addEventListener('click', e => { const a = e.target.closest('[data-sys-open]'); if (a) open(e, a.dataset.sysOpen, true); });
-  /* 좁은 폭: 그림이 캔버스보다 넓으면(최소 980px) 끌어서 옮긴다. 그 사실을 범례 아래 한 줄(#sysPan)로 알리고, 영역 단추 셋으로 그 영역을 바로 가운데에 놓는다.
-     지금 가운데에 보이는 영역의 단추가 눌린 모양이다. 넓은 폭에서는 이 줄이 없다 */
-  const pan = $('#sysPan'), bands = Object.entries(SYS.band);
-  const scale = () => stack.scrollWidth / SYS.W;
-  const paintPan = () => {
-    const on = stack.scrollWidth > stack.clientWidth + 2;
-    pan.toggleAttribute('data-on', on); stack.toggleAttribute('data-pan', on);
-    if (!on) return;
-    const mid = (stack.scrollLeft + stack.clientWidth / 2) / scale();
-    const now = (bands.find(([, [x, w]]) => mid >= x && mid <= x + w) || bands.reduce((a, b) => Math.abs(b[1][0] + b[1][1] / 2 - mid) < Math.abs(a[1][0] + a[1][1] / 2 - mid) ? b : a))[0];
-    pan.querySelectorAll('button[data-band]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.band === now)));
-  };
-  pan.addEventListener('click', e => {
-    const b = e.target.closest('button[data-band]'); if (!b) return;
-    const [x, w] = SYS.band[b.dataset.band];
-    stack.scrollTo({ left: Math.max(0, (x + w / 2) * scale() - stack.clientWidth / 2), behavior: 'smooth' });
-  });
-  stack.addEventListener('scroll', paintPan, { passive: true });
-  new ResizeObserver(() => { paintPan(); sysPlace(); }).observe(stack);
+  // 좁은 폭: 그림이 캔버스보다 넓으면(최소 980px) 끌어서 옮기거나 영역 단추 셋으로 그 영역을 바로 가운데에 놓는다
+  panRow(stack, $('#sysPan'), Object.entries(SYS.band).map(([zone, [x, w]]) => [zone, x, w]));
+  new ResizeObserver(sysPlace).observe(stack);
   let from = null;
   stack.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0 && stack.hasAttribute('data-pan')) from = { x: e.clientX, left: stack.scrollLeft }; });
   window.addEventListener('pointermove', e => { if (!from) return; const dx = e.clientX - from.x; if (Math.abs(dx) > 4) { dragged = true; stack.classList.add('dragging'); } stack.scrollLeft = from.left - dx; });
@@ -434,13 +439,13 @@ async function pollHealth() {
     const up = all.length - down.length, status = $('#railStatus'), dot = $('#healthDot');
     const out = (state.leftOut || []).length;
     // 조각(.rail-bit — 서비스 수 · 응답 없음 또는 빠진 패턴 · 배속)은 저마다 한 덩어리이고, 한 줄에 다 들어가지 않으면 조각 단위로 다음 줄로 넘어간다(portal-kit.css — 글을 말줄임으로 자르지 않는다)
-    const more = down.length ? `${down.length}개 ${esc(UI.t('header.noResponse'))}` : out ? `감지에서 빠진 패턴 ${out}` : '';
+    const more = down.length ? `${down.length}개 ${esc(UI.t('header.noResponse'))}` : out ? `감지에서 빠진 패턴 ${out}개` : '';
     dots.innerHTML = `<span class="rail-bit">${esc(UI.t('header.services'))} <b class="num">${up}/${all.length}</b></span>${more ? `<span class="rail-bit"><span class="sep"> · </span>${more}</span>` : ''}`;
     dot.dataset.tone = !down.length ? (out ? 'warn' : 'ok') : up ? 'warn' : 'danger';
     dot.toggleAttribute('data-live', !down.length && !out);
     status.toggleAttribute('data-down', down.length > 0);
     status.dataset.tooltip = dots.textContent;
-    status.title = (down.length ? `${UI.t('header.noResponse')}: ${down.map(c => c.name.split(' ')[0]).join(', ')}. ` : '') + '서비스 응답 확인입니다. 전체 파이프라인의 성공을 뜻하지 않습니다. 누르면 시스템 구성을 엽니다.';
+    status.title = (down.length ? `${UI.t('header.noResponse')}: ${down.map(c => c.name.split(' ')[0]).join(', ')}. ` : '') + '서비스가 응답하는지만 확인한 결과입니다. 누르면 시스템 구성이 열립니다.';
   } finally { pollHealth.busy = false; }
 }
 
@@ -462,14 +467,29 @@ const PHASE_ORDER = ['RAISED', 'CLEARING', 'CANDIDATE', 'IDLE'];
 function worstPhase(d) { const all = Object.values(d.patterns || {}).map(p => p.phase).filter(Boolean); return PHASE_ORDER.find(x => all.includes(x)) || 'IDLE'; }
 // 「경보」 한 줄: 조용하면 「감시 중」, 아니면 조용하지 않은 감지기 패턴마다 단계 · 이름. 감지기를 못 읽었으면 「감시 중」(정상)으로 보이지 않는다
 function phaseText(d) {
-  if (!state.det) return state.detError ? `감지기 응답 없음 — ${state.detError}` : '감지기 확인 중';
+  if (!state.det) return state.detError ? `감지기 응답 없음(${state.detError})` : '감지기 확인 중';
   const busy = Object.entries(d.patterns || {}).filter(([, p]) => p.phase && p.phase !== 'IDLE');
   return busy.length ? busy.map(([code, p]) => `${UI.status(p.phase)} · ${UI.patternName(code)}`).join(' / ') : UI.status('IDLE');
 }
-// 유온 기준 한 곳: 경보 조건 55 ℃(감지기) · 보호 정지 65 ℃ — 눈금 막대 · 회로 그림 · 추이의 기준선 · 홈(main.js)이 같이 쓴다. 눈금 막대는 30~70 ℃
-const TS_HOT = 55, TS_TRIP = 65, TS_MIN = 30, TS_MAX = 70;
+// 유온 기준 한 곳 — 눈금 막대 · 회로 그림 · 추이의 기준선 · 과정 판 · 홈(main.js)이 같이 쓴다. 눈금 막대는 30~70 ℃.
+// 보호 정지 65 ℃는 PLC 에 박힌 값이다(plant-sim plc.py TRIP_TS1). 경보 기준은 감지기가 지금 쓰는 이상 패턴의 조건(지식에서 온 값)이라 화면에 적어 두지 않고 감지기에서 읽는다(state.limits — loadLimits):
+// 「유온이 이보다 높으면」인 항 가운데 가장 낮은 값. 아직 읽지 못했거나 그런 패턴이 없으면 null 이고, 그때는 기준을 넘었다고도 넘지 않았다고도 말하지 않는다
+const TS_TRIP = 65, TS_MIN = 30, TS_MAX = 70;
+function tsHot() { const xs = ((state.limits || {}).TS1 || []).filter(l => !l.below).map(l => l.value); return xs.length ? Math.min(...xs) : null; }
+const tsHotText = () => tsHot() != null ? `${tsHot()} ℃` : state.limits ? '없음' : state.limitsError ? '읽지 못함' : '확인 중';
 const tsPct = t => Math.max(0, Math.min(100, (t - TS_MIN) / (TS_MAX - TS_MIN) * 100));
-function tsColor(t) { return t >= TS_TRIP ? 'trip' : t >= TS_HOT ? 'hot' : ''; }
+function tsColor(t) { const hot = tsHot(); return t > TS_TRIP ? 'trip' : hot != null && t > hot ? 'hot' : ''; }
+// 유온 말고 다른 값이 감지기의 경보 기준을 벗어났는가 — 회로 그림과 모니터링 카드의 작은 값이 같이 쓴다. 쿨러가 고장 나도 유온만 붉어, 고장 난 곳(냉각 효율 46 %)이 정상 설비의 84 %와
+// 같은 검은 글씨였다(2026-12-23 화면 검토). 서 있는 설비의 값은 재지 않는다(압력 · 유량이 낮은 것이 당연하다). 유량은 부하를 낮추면 저절로 줄어, 부하까지 보는 감지기 없이 값 하나로는 말할 수 없어 뺀다
+const OFF_TAGS = ['CE', 'PS1', 'VS1'];
+const offLimit = (u, tag) => u.status.state === 'RUN' && OFF_TAGS.includes(tag) ? ((state.limits || {})[tag] || []).find(l => l.below ? u.tags[tag] < l.value : u.tags[tag] > l.value) || null : null;
+/* 이 팬 속도 · 부하 · 누설에서 쿨러 성능이 health 일 때 유온이 머무는 값(℃). 식과 상수는 설비 모형의 것이다(common/hydcommon/plant_model.py steady_ts1, 결함의 세기는 ot/plant-sim plant.py SEVERITY) —
+   시험(test_www_plant_screens.py)이 그 코드의 답과 맞대어, 한쪽만 바뀌면 실패한다 */
+const PLANT_MODEL = { heat: 1, leakHeat: .08, cool: .05036, base: .005, amb: 25, health: { moderate: .55, high: .43 } };
+function settleTs1(u, health) {
+  const t = u.tags, dz = u.disturbances || {}, M = PLANT_MODEL, load = t.LoadSP / 100, leak = dz.pump === 'B' ? 0 : dz.leak || 0;
+  return (u.status.t_amb ?? M.amb) + (M.heat + M.leakHeat * leak) * load * load / (M.base + M.cool * t.FanSpeedSP / 100 * health);
+}
 // 설비 한 기의 상태 낱말 하나: 보호 정지 → 경보(감지기의 가장 급한 단계) → 운전 상태 차례로 급한 것을 보인다. 감지기를 못 읽었으면 그 사실을 보인다.
 // tone 은 상태 알약(UI.chipText)의 색 이름이다. 경보 쪽 단계(이상 징후 · 경보 발생 · 해제 확인)는 주의(주황), 실패색(빨강)은 보호 정지와 감지기 응답 없음뿐이다
 function unitState(s, d) {
@@ -478,6 +498,13 @@ function unitState(s, d) {
   if (worstPhase(d) !== 'IDLE') return { label: UI.status(worstPhase(d)), tone: 'warning' };
   return { label: UI.status(s.state), tone: UI.toneOf(s.state) };
 }
+// 설비가 명령에 답한 결과. 「반려」는 사람의 결정에만 쓰는 말이라, 설비가 받지 않은 명령은 「거절」이다
+const cmdResult = r => r === 'REJECTED' ? '거절' : UI.status(r);
+// 최근 명령의 결과 한 줄: 결과 · 거절한 까닭 · 누가 낸 명령인지. 「최근 명령 결과 완료」만으로는 무슨 명령인지 알 수 없었다
+const CMD_FROM = { HITL: '승인한 명령', LOCAL: '현장 패널 조작', FUXA: '운전 화면 조작' };
+const lastCommand = s => s.cmdId ? cmdResult(s.result) + (s.reason ? `: ${s.reason_text && s.reason_text !== '–' ? s.reason_text : s.reason}` : '') + (CMD_FROM[s.source] ? ` (${CMD_FROM[s.source]})` : '') : UI.t('plant.none');
+// 서버가 준 까닭 뒤에 화면의 안내를 이어 쓸 때: 끝에 마침표가 없으면 붙인다(두 문장이 한 문장처럼 붙어 읽히지 않게)
+const withStop = t => String(t || '').trim().replace(/([^.!?])$/, '$1.');
 const KIT_TONE = { accent: 'run', success: 'ok', warning: 'warn', danger: 'danger' };      // 알약의 색 이름 → 점 · 회로 카드 · 카드 테의 data-tone
 const detOf = asset => (state.det && state.det.assets && state.det.assets[asset]) || {};
 // 카드 머리 줄의 상태 알약(이름 바로 뒤 — 디자인기준 4-5)과 카드 테(경보 · 보호 정지일 때만 색). 같은 알약이면 다시 그리지 않는다
@@ -495,8 +522,8 @@ function monCardHtml(asset) {
   return `<article class="card unit" data-asset="${esc(asset)}"><button type="button" class="unit-pick" aria-pressed="false">
     <div class="unit-head"><b>${esc(asset)}</b><span data-f="state"></span><span class="muted" data-f="mode"></span></div>
     <div class="unit-main"><div><div class="unit-cap">${esc(UI.t('plant.ts1'))}</div><div class="unit-big num"><span data-f="TS1">–</span><small>℃</small></div></div><div class="unit-spark" data-f="spark"></div></div>
-    <div class="gauge" role="img" data-f="gauge" style="--hot:${tsPct(TS_HOT)}%;--trip:${tsPct(TS_TRIP)}%"><i data-f="pin"></i></div>
-    <div class="gauge-scale" aria-hidden="true" style="--hot:${tsPct(TS_HOT)}%;--trip:${tsPct(TS_TRIP)}%"><span>${TS_MIN}</span><span>경보 ${TS_HOT}</span><span>정지 ${TS_TRIP}</span><span>${TS_MAX}</span></div>
+    <div class="gauge" role="img" data-f="gauge" style="--trip:${tsPct(TS_TRIP)}%"><i data-f="pin"></i></div>
+    <div class="gauge-scale" aria-hidden="true" style="--trip:${tsPct(TS_TRIP)}%"><span>${TS_MIN}</span><span data-f="hot"></span><span>정지 ${TS_TRIP}</span><span>${TS_MAX}</span></div>
     <dl class="unit-grid">${Object.entries(VALUE_CELLS).map(([k, [term, unit]]) => `<div><dt>${esc(UI.t(term))}</dt><dd class="num"><span data-f="${k}">–</span><small>${unit}</small></dd></div>`).join('')}</dl>
   </button><footer hidden>${UI.goLink('instances', '처리 건에서 보기')}</footer></article>`;
 }
@@ -505,11 +532,25 @@ function paintMonCard(card, asset, u) {
   const set = (f, text) => { const n = card.querySelector(`[data-f="${f}"]`); if (n && n.textContent !== text) n.textContent = text; };
   paintState(card, unitState(s, detOf(asset)));
   set('mode', UI.status(s.mode)); set('TS1', fmt(t.TS1, 1));
-  Object.entries(VALUE_CELLS).forEach(([k, [, , digits]]) => set(k, fmt(t[k], digits)));
+  Object.entries(VALUE_CELLS).forEach(([k, [, unit, digits]]) => {
+    set(k, fmt(t[k], digits));
+    const cell = card.querySelector(`[data-f="${k}"]`).closest('dd'), l = offLimit(u, k), why = l ? `「${l.pattern}」 경보 조건: ${l.value} ${unit} ${l.below ? '미만' : '초과'}` : '';
+    cell.toggleAttribute('data-off', !!l); if (cell.title !== why) cell.title = why;
+  });
+  // 경보 기준을 모르면 주황 구간과 「경보 n」을 그리지 않는다(까닭은 화면 위의 알림이 말한다 — renderTrends)
+  const hot = tsHot(), at = `${tsPct(hot ?? TS_TRIP)}%`;
+  set('hot', hot == null ? '' : `경보 ${hot}`);
+  card.querySelectorAll('.gauge, .gauge-scale').forEach(n => { if (n.style.getPropertyValue('--hot') !== at) n.style.setProperty('--hot', at); });
+  card.querySelector('.gauge-scale').toggleAttribute('data-near', hot != null && TS_TRIP - hot < 9);      // 두 기준이 가까우면 「경보 n」을 왼쪽으로 물려 「정지 65」와 겹치지 않게
   card.querySelector('[data-f="pin"]').style.left = tsPct(t.TS1) + '%';
-  card.querySelector('[data-f="gauge"]').setAttribute('aria-label', `유온 ${fmt(t.TS1, 1)} ℃ — 경보 조건 ${TS_HOT} ℃, 보호 정지 ${TS_TRIP} ℃`);
+  card.querySelector('[data-f="gauge"]').setAttribute('aria-label', `유온 ${fmt(t.TS1, 1)} ℃, 경보 조건 ${tsHotText()}, 보호 정지 ${TS_TRIP} ℃`);
 }
 function incidentsFor(asset) { return state.incidents.filter(i => i.asset === asset); }
+// 이 경보를 맡은 사건: 이 경보로 열린 것, 아니면 앞 건이 열려 있는 동안 또 울려 그 건에 적힌 것(서버의 repeats.alerts — 최근 스무 번의 경보 번호).
+// 목록(GET /api/incidents)은 열린 사건 전부와 끝난 것 최근 50건, 새것 먼저다 — 지금 켜져 있는 경보의 사건을 찾는 데에는 그것으로 충분하다
+function incidentOfAlert(asset, alertId) {
+  return incidentsFor(asset).find(i => i.alertId === alertId || (i.repeats && i.repeats.alerts.includes(alertId))) || null;
+}
 function openIncidentFor(asset) { return incidentsFor(asset).find(i => !i.terminal) || null; }
 // 사건의 처리 건을 연다 — 사건의 경과 · 판단 · 승인 · 결과는 처리 건 화면 한 곳에 있다. 못 찾거나 실패하면 까닭을 알린다
 async function openIncidentCase(id) {
@@ -560,13 +601,13 @@ function pressLines() {
 }
 // 업무 사건이 보는 값 한 줄: 그 사건이 왜 생기는지의 사실이다(처리 건의 시작 근거와 같은 값)
 function bizFactLine(b) {
-  const f = b.facts || {};
-  if (b.pattern === 'PM_DUE') return `운전 시간 ${fmt(f.pm_since_h, 0)} h / 정비 주기 ${fmt(f.pm_interval_h, 0)} h — 기한까지 ${fmt(f.pm_due_in_h, 0)} h`;
+  const f = b.facts || {}, h = v => v == null ? '–' : `${Math.round(v).toLocaleString('ko-KR')}시간`;
+  if (b.pattern === 'PM_DUE') return `운전 ${h(f.pm_since_h)} · 정비 주기 ${h(f.pm_interval_h)} · ${f.pm_due_in_h < 0 ? `기한 ${h(-f.pm_due_in_h)} 지남` : `기한까지 ${h(f.pm_due_in_h)}`}`;
   // 재고: 가용(보유 − 예약 + 발주 중)이 재주문점 아래일 때만 「<」와 필요 수량을 말한다. 기준 이상이면(발주가 열린 뒤 · 입고 뒤) 그 사실과 발주 중 수량을 말한다
   const part = f.name || f.part_no || '', n = x => fmt(x, 0);
   if (f.available == null || f.reorder_point == null) return `${part} 재고 값을 읽지 못했습니다`;
-  if (f.available < f.reorder_point) return `${part} 가용 ${n(f.available)}개 < 재주문점 ${n(f.reorder_point)}개 — 필요 수량 ${n(f.need_qty)}개`;
-  return `${part} 가용 ${n(f.available)}개 ≥ 재주문점 ${n(f.reorder_point)}개 — 보충할 수량 없음${f.on_order > 0 ? ` (발주 중 ${n(f.on_order)}개 포함)` : ''}`;
+  if (f.available < f.reorder_point) return `${part} · 가용 ${n(f.available)}개 < 재주문점 ${n(f.reorder_point)}개 · 필요 수량 ${n(f.need_qty)}개`;
+  return `${part} · 가용 ${n(f.available)}개 ≥ 재주문점 ${n(f.reorder_point)}개 · 보충할 수량 없음${f.on_order > 0 ? ` (발주 중 ${n(f.on_order)}개 포함)` : ''}`;
 }
 /* 카드의 단추. 무엇을 하는 단추인지는 도움말이, 누른 뒤의 일은 과정 판이 말한다. 카드의 단추 도움말(사건 절 · 현장 패널 안 모두)은 뜨는 조각이 아니라 카드 본문 맨 아래의 제자리 줄(.lab-hint — 카드마다 하나)에 나온다 —
    뜨는 조각은 위에 뜨면 사건 이름 · 값 줄을, 아래에 뜨면 「현장 패널」 줄을, 현장 패널 안에서는 옆 단추를 덮는다(사용자가 곧 누를 자리다). 올리거나 초점을 주면 그 줄에 글이 나오고 떠나면 비운다(labHint).
@@ -582,6 +623,32 @@ function bizStartOff(b) {
   if (b.alert === false) return `「${b.label}」 표시가 꺼져 있습니다(이번 사건은 이미 처리됐습니다). 다시 하려면 [${state.biz.reset_button}]를 누르세요.`;      // 카드의 도움말 줄(두 줄)에 들어가는 길이다
   return '';
 }
+/* [쿨러 열화 주입]을 지금 눌러도 되는가 — off: 누를 수 없는 까닭(단추를 흐리게 하고, 누르면 이 글을 말한다. 없으면 빈 글), guide: 단추 아래에 늘 보이는 한 줄(그 상황일 때만).
+   눌러도 아무 일이 없는 때에는 끈다: 설비가 서 있음 · 결함이 이미 들어가 있음 · 되돌리는 중 · 앞의 경보가 아직 꺼지지 않음. 전에는 늘 켜져 있어, 한 번 정상으로 끝낸 학생이 다시 누르면 성능이
+   이미 떨어져 있는 쿨러를 두고 「유온이 오르는 중」이 끝없이 돌았다(2026-12-23 화면 검토 — 정상으로 끝난 건은 팬을 올려 식혔을 뿐 쿨러는 고장 난 채다).
+   팬 · 부하가 바뀌어 있어 넣어도 경보가 나지 않을 때는 끄지 않고 미리 말한다 — 결함은 실제로 들어가고, 미리 식혀 둔 설비에서 경보가 나지 않는 것도 볼 수 있는 일이다 */
+const spText = u => `팬 속도 ${fmt(u.tags.FanSpeedSP, 0)} %, 펌프 부하 ${fmt(u.tags.LoadSP, 0)} %`;
+const stoppedText = s => s.state === 'RUN' ? '' : `${s.state === 'TRIP' ? '보호 정지로 설비가 서 있습니다' : '설비가 서 있습니다'}. 화면 위 「…」의 [설비 초기화]를 누르면 다시 돕니다.`;      // [쿨러 복구]로는 풀리지 않는다 — 푸는 길을 그 카드에서 말한다
+function faultGate(asset, u, f) {
+  const s = u.status, kinds = u.faults || [], pat = detOf(asset).patterns?.[f.pattern], phase = pat?.phase, hot = tsHot(), broken = s.cooler_health < 0.999;
+  const both = text => ({ off: text, guide: text }), health = `쿨러 성능 ${fmt(s.cooler_health * 100, 0)} %`, again = `다시 하려면 [${f.buttons.restore}]를 먼저 누르세요.`;
+  if (s.state !== 'RUN') return both(stoppedText(s));
+  if (kinds.includes(f.fault)) return { off: '쿨러 성능이 이미 떨어지는 중입니다. 유온이 오르면 경보가 납니다.', guide: '' };
+  if (broken && kinds.includes('restore')) return both('쿨러를 되돌리는 중입니다. 쿨러 성능이 100 %가 되면 다시 넣을 수 있습니다.');
+  if (broken) {
+    if (openIncidentFor(asset)) return { off: `이 설비의 처리 건이 진행 중입니다. 그 건을 끝낸 뒤 [${f.buttons.restore}]를 누르면 다시 넣을 수 있습니다.`, guide: '' };
+    if (!phase) return { off: `쿨러가 이미 고장 난 채입니다(${health}). ${again}`, guide: '감지기 상태를 읽지 못했습니다.' };
+    // 결함이 걸린 채 새 경보가 나지 않는 때(경보의 처리 건이 이미 끝났거나, 결함은 남았는데 감지기가 조용할 때)에만 카드에 늘 보인다. 경보가 막 나서 처리 건이 열리는 동안에는 말하지 않는다
+    const handled = !!pat.alert_id && !!incidentOfAlert(asset, pat.alert_id);
+    if (phase === 'IDLE' && tsRising(asset) && !(hot != null && settleTs1(u, s.cooler_health) <= hot)) return { off: '쿨러 성능이 이미 떨어져 있고 유온이 오르는 중입니다.', guide: '유온이 오르는 중입니다. 경보 조건을 넘은 채 이어지면 경보가 납니다.' };
+    const text = `${phase === 'IDLE' && hot != null && u.tags.TS1 <= hot ? '유온은 경보 조건 아래지만 쿨러는' : '쿨러가'} 고장 난 채입니다(${health}). ${again}`;
+    return state.incidentsRead && (phase === 'IDLE' || (phase === 'RAISED' && handled)) ? both(text) : { off: text, guide: '' };
+  }
+  if (!phase) return { off: '', guide: '감지기 상태를 읽지 못했습니다.' };
+  if (phase !== 'IDLE') return both('앞의 경보가 아직 꺼지지 않았습니다. 위 상태가 「운전 중」으로 돌아오면 다시 넣을 수 있습니다.');
+  const stop = settleTs1(u, PLANT_MODEL.health[f.severity]);
+  return { off: '', guide: hot != null && stop <= hot ? `결함을 넣어도 유온이 ${fmt(stop, 1)} ℃쯤에서 멈춰 경보 조건 ${hot} ℃를 넘지 않습니다(${spText(u)}). [${f.buttons.restore}]를 누르면 팬과 부하가 처음 값으로 돌아갑니다.` : '' };
+}
 const labBtn = (act, label, { primary = false, icon = '', tip = '', off = false, attrs = '', cls = '' } = {}) =>
   `<button type="button" class="btn${cls ? ' ' + cls : ''}"${primary ? '' : ' data-variant="outline"'} data-size="sm" data-act="${act}"${attrs ? ' ' + attrs : ''}${off ? ' aria-disabled="true"' : ''}${tip ? ` data-tooltip="${esc(tip)}" data-side="bottom" data-align="start"` : ''}>${icon ? UI.icon(icon) : ''}<span>${esc(label)}</span></button>`;
 const LAB_SLOT = '<span class="btn lab-slot" data-variant="outline" data-size="sm" aria-hidden="true">&nbsp;</span>';      // 그 카드에 없는 단추의 빈 자리(단추와 같은 상자 — 보이지 않는다)
@@ -592,17 +659,17 @@ const eventBtn = ev => labBtn('biz-event', ev.button, { icon: 'clock', off: !ev.
   units.addEventListener('mouseover', labHint(true)); units.addEventListener('focusin', labHint(true));
   units.addEventListener('mouseout', labHint(false)); units.addEventListener('focusout', labHint(false));
 }
-function expHtml(asset) {
-  const what = (text, pill = false) => `<p class="lab-what"><span>${esc(text)}</span>${pill ? '<span class="biz-alert"></span>' : ''}</p>`;
+function expHtml(asset, gate) {
+  const what = (text, pill = false) => { const [, kind, name] = /^(.*?) · (.*)$/.exec(text) || []; return `<p class="lab-what"><span>${name ? `<span class="lab-kind">${esc(kind)} · </span>${esc(name)}` : esc(text)}</span>${pill ? '<span class="biz-alert"></span>' : ''}</p>`; };
   const f = faultUnit();
   if (f && asset === f.asset) return what(`설비 결함 · ${UI.patternName(f.pattern)}`) + `<p class="lab-fact" data-f="fact"></p>
-    <div class="lab-buttons">${labBtn('degrade', f.buttons.degrade, { primary: true, icon: 'zap', tip: '쿨러 성능을 서서히 떨어뜨립니다. 유온이 오르면 경보가 납니다' })}${LAB_SLOT}${labBtn('restore', f.buttons.restore, { icon: UI.acts.repair[1], tip: '쿨러 성능을 처음 값으로 되돌립니다', cls: 'lab-undo' })}</div>`;
+    <div class="lab-buttons">${labBtn('degrade', f.buttons.degrade, { primary: true, icon: 'zap', off: !!gate.off, attrs: `aria-describedby="labGuide-${esc(asset)}"`, tip: !gate.off ? '쿨러 성능을 서서히 떨어뜨립니다. 유온이 오르면 경보가 납니다' : gate.guide ? '' : gate.off })}${LAB_SLOT}${labBtn('restore', f.buttons.restore, { icon: UI.acts.repair[1], tip: '쿨러 성능과 팬 속도 · 펌프 부하를 처음 값으로 되돌립니다', cls: 'lab-undo' })}</div>`;
   if (state.biz === undefined) return what('사건') + '<div class="skeleton" style="height:96px"></div>';
-  if (state.biz && state.biz.failed) return what('사건', true) + `<p class="lab-fact" data-tone="danger">결함 시뮬레이션의 사건 상태를 읽지 못했습니다: ${esc(state.biz.failed)} — 잠시 뒤 다시 읽습니다.</p>`;
+  if (state.biz && state.biz.failed) return what('사건', true) + `<p class="lab-fact" data-tone="danger">업무 사건의 상태를 읽지 못해 잠시 뒤 다시 읽습니다. ${esc(state.biz.failed)}</p>`;
   const b = bizOf(asset);
-  if (!b) return what('업무 사건') + '<p class="lab-fact">이 설비에 걸린 업무 사건이 없습니다.</p>';
+  if (!b) return what('업무 사건') + '<p class="lab-fact">이 설비에는 업무 사건이 없습니다.</p>';
   const events = b.events || [];
-  return what(`업무 사건 · ${b.title}`, true) + `<p class="lab-fact" title="${esc(bizFactLine(b))}">${esc(bizFactLine(b))}</p>
+  return what(`업무 사건 · ${b.title}`, true) + `<p class="lab-fact" title="${esc(bizFactLine(b))}">${bizFactLine(b).split(' · ').map(x => x.split(/ (?=\()/).map(part => `<span>${esc(part)}</span>`).join(' ')).join(' · ')}</p>
     <div class="lab-buttons">${labBtn('biz-start', b.button, { primary: true, icon: 'play', off: !!bizStartOff(b), tip: bizStartOff(b) || '설비를 거치지 않고 처리 건이 바로 열립니다' })}${events.length ? events.map(eventBtn).join('') : LAB_SLOT}${labBtn('biz-reset', state.biz.reset_button, { icon: 'rotate-ccw', tip: '업무 데이터를 처음 값으로 되돌립니다', cls: 'lab-undo' })}</div>`;
 }
 function labCardHtml(asset) {
@@ -610,7 +677,7 @@ function labCardHtml(asset) {
   return UI.card({ cls: 'unit', attrs: `data-asset="${esc(asset)}" role="group" aria-label="${esc(asset)} 설비"`, title: esc(asset), chips: '<span data-f="state"></span>',
     body: `<div class="lab-exp"></div>
       <details class="fold lab-field"><summary>현장 패널<span class="muted" data-f="mode"></span></summary><div class="fold-body lab-panel">
-        <div role="group" class="field"><label for="mode-${esc(asset)}">${esc(UI.t('plant.modes'))}</label><select class="select" id="mode-${esc(asset)}" data-mode-pick><option value="REMOTE_AUTO">원격 자동 — 승인된 원격 명령을 받음</option><option value="REMOTE_MANUAL">원격 수동</option><option value="LOCAL">현장 제어</option></select></div>
+        <div role="group" class="field"><label for="mode-${esc(asset)}">${esc(UI.t('plant.modes'))}</label><select class="select" id="mode-${esc(asset)}" data-mode-pick><option value="REMOTE_AUTO">원격 자동</option><option value="REMOTE_MANUAL">원격 수동</option><option value="LOCAL">현장 제어</option></select><p>사람이 승인한 명령은 「원격 자동」일 때만 설비가 받습니다.</p></div>
         <div class="lab-manual" role="group" aria-label="수동 조작">${manual('fan', '팬 80 %', '적용하면 원격 수동으로 바뀝니다')}${manual('load', '부하 70 %', '적용하면 원격 수동으로 바뀝니다')}${manual('reset', '보호 정지 해제')}</div>
         <dl class="kv"><dt>${esc(UI.t('plant.state'))}</dt><dd class="plc"></dd><dt>${esc(UI.t('plant.lastCmd'))}</dt><dd class="ack"></dd></dl>
       </div></details><p class="lab-hint" aria-hidden="true"></p>`,
@@ -620,7 +687,7 @@ function renderUnits() {
   const box = $('#units');
   // 아직 한 번도 읽지 못한 것(읽는 중)과 읽기 실패를 가른다 — 처음 여는 순간을 「읽지 못했습니다」로 보이지 않는다
   if (!state.plant && !state.plantError) { box.innerHTML = '<div class="skeleton" style="height:280px"></div>'.repeat(3); return; }
-  if (!state.plant) { box.innerHTML = UI.errorBlock(UI.t('plant.noConn'), `${state.plantError || ''} ${UI.t('plant.noConnSub')}`.trim()); return; }
+  if (!state.plant) { box.innerHTML = UI.errorBlock(UI.t('plant.noConn'), `${withStop(state.plantError)} ${UI.t('plant.noConnSub')}`); return; }
   if (!box.querySelector('.unit')) box.innerHTML = '';
   for (const [asset, u] of Object.entries(state.plant.units)) {
     let card = box.querySelector(`[data-asset="${asset}"]`);
@@ -634,21 +701,28 @@ function renderUnits() {
     paintState(card, unitState(s, d));
     const mode = card.querySelector('[data-f="mode"]'), modeText = UI.status(s.mode);
     if (mode.textContent !== modeText) mode.textContent = modeText;
-    mode.title = s.mode === 'REMOTE_AUTO' ? '원격 자동 — 승인된 원격 명령을 설비가 받는 운전 모드입니다. 저절로 조치하지 않으며, 명령은 사람이 승인한 뒤에만 나갑니다.' : '';
+    mode.title = s.mode === 'REMOTE_AUTO' ? '승인된 원격 명령을 설비가 받는 운전 모드입니다. 설비가 저절로 조치하지 않고, 명령은 사람이 승인한 뒤에만 나갑니다.' : '';
     // 사건 절(이름 · 값 한 줄 · 단추)은 내용이 바뀔 때만 다시 그린다(누르는 동안 단추가 바뀌지 않게). 알약 · 값 · 안내 줄은 그 아래에서 따로 맞춘다
     const exp = card.querySelector('.lab-exp');
-    const expSig = own ? JSON.stringify([f.pattern, f.buttons]) : JSON.stringify([state.biz === undefined, state.biz && state.biz.failed, b && [b.title, b.button, bizFactLine(b), bizStartOff(b), (b.events || []).map(ev => [ev.act, ev.button, ev.enabled, ev.why])]]);
+    if (own && labFollow && labFollow.title) $('#labFollowTitle').textContent = labFollow.title();
+    const gate = own ? faultGate(asset, u, f) : null;
+    const expSig = own ? JSON.stringify([f.pattern, f.buttons, UI.namesVersion, gate.off, !!gate.guide]) : JSON.stringify([state.biz === undefined, state.biz && state.biz.failed, b && [b.title, b.button, bizFactLine(b), bizStartOff(b), (b.events || []).map(ev => [ev.act, ev.button, ev.enabled, ev.why])]]);
     if (exp._sig !== expSig) {
+      const focused = exp.contains(document.activeElement) ? document.activeElement.dataset.act : '';      // 누른 단추가 다시 그려져도 키보드 자리를 잃지 않는다
       exp._sig = expSig;
-      exp.innerHTML = expHtml(asset) + '<p class="lab-note fault"></p><p class="lab-note repeat-guide" role="status"></p>';
+      exp.innerHTML = expHtml(asset, gate) + `<p class="lab-note fault"></p><p class="lab-note repeat-guide" id="labGuide-${esc(asset)}" role="status"></p>`;
+      if (focused) exp.querySelector(`button[data-act="${focused}"]`)?.focus({ preventScroll: true });
+      const at = card.querySelector('[data-tooltip]:is(:hover, :focus)');      // 도움말 줄도 지금 단추의 것으로 — 바뀐 단추의 옛 도움말이 남지 않게
+      card.querySelector('.lab-hint').textContent = at ? at.dataset.tooltip : '';
     }
     const bizAlert = card.querySelector('.biz-alert'), bizMarkup = bizAlertHtml(asset);
     if (bizAlert && bizAlert._markup !== bizMarkup) { bizAlert.innerHTML = bizMarkup; bizAlert._markup = bizMarkup; }
     const dz = u.disturbances || {};
     // 지금 걸려 있는 그 밖의 결함 한 줄(없으면 줄도 없다). 쿨러 성능은 결함 설비 카드의 값 한 줄이 이미 말하므로 거기서는 되풀이하지 않는다
     const active = [!own && dz.cooler_health != null && dz.cooler_health < 0.999 ? `쿨러 성능 ${fmt(dz.cooler_health * 100, 0)} %` : '', dz.leak > 0 ? `펌프 A 누설 ${fmt(dz.leak * 100, 0)} %` : '', dz.bearing_wear > 0 ? `팬 베어링 마모 ${fmt(dz.bearing_wear * 100, 0)} %` : ''].filter(Boolean);
-    const ramps = (u.faults || []).filter(k => !(own && k === f.fault)).map(k => FAULT_LABEL[k] || k);
-    card.querySelector('.fault').textContent = (ramps.length ? `${UI.t('plant.faultOn')}: ${ramps.join(', ')}` : '') + (active.length ? `${ramps.length ? ' · ' : ''}${active.join(' · ')}` : '');
+    const kinds = u.faults || [], ramps = kinds.filter(k => k !== 'restore' && !(own && k === f.fault)).map(k => FAULT_LABEL[k] || k);
+    const faultText = [ramps.length ? `${UI.t('plant.faultOn')}: ${ramps.join(', ')}` : '', !own && kinds.includes('restore') ? '결함을 되돌리는 중' : '', ...active].filter(Boolean).join(' · ');      // 되돌리는 것은 결함이 아니다 — 「결함 진행 중: 복구」라고 하지 않는다
+    if (card.querySelector('.fault').textContent !== faultText) card.querySelector('.fault').textContent = faultText;
     // 아래 고정 줄: 그 설비에 진행 중인 처리 건이 있을 때만 나타난다(경과 · 승인 · 결과는 처리 건에서 — 이 카드는 끝난 건의 결과를 따로 보이지 않는다).
     // 설비 결함 카드는 열린 사건의 처리 건으로, 업무 사건 카드는 진행 중인 처리 건으로
     const openInc = openIncidentFor(asset), foot = card.querySelector(':scope > footer'), go = foot.querySelector('.go');
@@ -656,21 +730,20 @@ function renderUnits() {
     foot.hidden = own ? !openInc : !bizCase;
     if (own && openInc) go.dataset.openIncident = openInc.id; else delete go.dataset.openIncident;
     if (bizCase) go.dataset.openInst = bizCase.instance; else delete go.dataset.openInst;
+    const guide = card.querySelector('.repeat-guide'), guideText = own ? gate.guide : stoppedText(s);
+    if (guide.textContent !== guideText) guide.textContent = guideText;
     if (own) {
-      const pat = d.patterns?.[f.pattern], phase = pat?.phase, ramping = (u.faults || []).includes(f.fault);
+      const pat = d.patterns?.[f.pattern], phase = pat?.phase, ramping = kinds.includes(f.fault), broken = s.cooler_health < 0.999;
       // 값 한 줄: 이 결함이 바꾸는 값(쿨러 성능)과 그 값이 올리는 유온의 지금 값 — 업무 사건 카드의 근거 한 줄과 같은 자리. 감지기의 단계는 머리 줄의 상태 알약이 말한다
-      const fact = card.querySelector('[data-f="fact"]'), text = `유온 ${fmt(u.tags.TS1, 1)} ℃ · 쿨러 성능 ${fmt(s.cooler_health * 100, 0)} %${ramping ? ' · 떨어지는 중' : ''}`;
+      const fact = card.querySelector('[data-f="fact"]'), text = `유온 ${fmt(u.tags.TS1, 1)} ℃ · 쿨러 성능 ${fmt(s.cooler_health * 100, 0)} %${ramping ? ' · 떨어지는 중' : broken && kinds.includes('restore') ? ' · 되돌리는 중' : ''}`;
       if (fact.textContent !== text) fact.textContent = text;
-      if (s.cooler_health < 0.999) fact.dataset.tone = 'warn'; else delete fact.dataset.tone;
-      const handled = !!pat?.alert_id && state.incidents.some(i => i.alertId === pat.alert_id);      // 이 경보의 사건이 이미 있으면(끝난 것 포함) 이어 보일 과정이 없다
-      // 안내는 그 상황일 때만 한 줄: 감지기를 못 읽었을 때, 그리고 결함이 걸린 채 새 경보가 나지 않는 때(경보의 처리 건이 이미 끝났거나, 결함은 남았는데 감지기가 조용할 때)
-      const stuck = s.cooler_health < 0.999 && !openInc && state.incidentsRead && (phase === 'IDLE' || (phase === 'RAISED' && handled)) && !ramping;
-      card.querySelector('.repeat-guide').textContent = !phase ? '감지기 상태를 읽지 못했습니다.' : stuck ? `다시 하려면 [${f.buttons.restore}]를 누르고, 위 상태가 「운전 중」으로 돌아온 뒤 주입하세요.` : '';
+      if (broken) fact.dataset.tone = 'warn'; else delete fact.dataset.tone;
+      const handled = !!pat?.alert_id && !!incidentOfAlert(asset, pat.alert_id);      // 이 경보의 사건이 이미 있으면(끝난 것 포함) 이어 보일 과정이 없다
       // 화면을 다시 열었는데 결함이 진행 중이면 그 과정을 이어서 보인다(한 번만 — 닫았으면 다시 열지 않는다)
       if (!labFollow && !renderUnits.resumed && state.incidentsRead && !handled && (ramping || ['CANDIDATE', 'RAISED'].includes(phase))) { renderUnits.resumed = true; followFault(true); }
     }
     card.querySelector('.plc').textContent = UI.status(s.state) + (s.trip_text && s.trip_text !== '–' ? ' · ' + s.trip_text : '');
-    card.querySelector('.ack').textContent = s.cmdId ? UI.status(s.result) + (s.reason ? ' · ' + s.reason : '') : UI.t('plant.none');
+    card.querySelector('.ack').textContent = lastCommand(s);
     card.querySelector('.ack').title = s.cmdId ? `${s.cmdId}${s.reason ? ' · ' + s.reason : ''}` : '';
     const pickMode = card.querySelector('[data-mode-pick]'); if (document.activeElement !== pickMode && pickMode.value !== s.mode) pickMode.value = s.mode;
   }
@@ -680,13 +753,16 @@ function renderUnits() {
 let labFollow = null;
 // resumed: 화면을 다시 열어 이미 진행 중인 과정을 이어 보이는 것. 이미 지난 줄은 언제 일어났는지 이 화면이 모른다 —
 // 그 줄들에는 걸린 시간을 적지 않는다(첫 확인에서 곧바로 채워진 줄 수만큼 시간 칸을 감춘다). 그 뒤 지켜본 줄에는 실제로 걸린 시간이 남는다
+// 단계의 next: 아직 차례가 오지 않은 줄에 보이는 그 단계의 이름(「경보 발생」). 그 줄에 「~하는 중」(label)을 미리 적으면 이미 시작한 일로 읽힌다 — label 은 그 줄의 차례가 온 때부터 보인다
 function showFollow(title, stages, resumed = false) {
   if (labFollow) labFollow.stop();
   $('#labFollowPanel').hidden = false; $('#labFollowTitle').textContent = title;
   const note = $('#labFollowNote'); note.hidden = !resumed;      // 이어 보일 때만 한 줄 — 처음부터 지켜보는 과정에는 설명이 필요 없다
   note.textContent = resumed ? '이 화면을 열기 전에 시작된 과정을 이어서 보입니다.' : '';
   const host = el('div'), past = el('style'); $('#labFollow').replaceChildren(past, host);
-  labFollow = hydLive.follow(host, stages, { label: title });
+  labFollow = hydLive.follow(host, stages.map((s, i) => i && s.next ? { ...s, label: s.next } : s), { label: title });
+  const list = labFollow.list, start = list.start;
+  list.start = (key, more) => start(key, { label: stages.find(s => s.key === key).label, ...more });
   if (resumed) setTimeout(() => {
     const n = host.querySelectorAll('.lv-step.ok').length;
     if (n) past.textContent = `#labFollow .lv-step:nth-child(-n+${n}) .lv-time { display: none; }`;
@@ -699,31 +775,57 @@ function followFault(resumed = false) {
   if (!scope) return;                     // 결함 범위를 아직 못 읽었다 — 따라갈 결함을 모른다(카드도 그 단추를 그리지 않는다)
   const { asset, pattern, fault } = scope;
   const unit = () => state.plant && state.plant.units[asset], pat = () => detOf(asset).patterns?.[pattern];
-  showFollow(`${asset} ${UI.patternName(pattern)} — 주입에서 처리 건까지`, [
+  const title = () => `${asset} ${UI.patternName(pattern)}: 결함 주입부터 처리 건까지`;
+  /* 경보까지 갈 수 없게 된 까닭(갈 수 있으면 null): 결함이 되돌려짐 · 설비가 섬 · 쿨러 성능은 다 떨어졌는데 유온이 경보 조건 아래에서 멈춤. 설비의 지금 값으로만 보고, 여섯 번(6초) 이어질 때만
+     그 줄을 실패로 닫고 기다리기를 멈춘다. 전에는 유온이 내려가고 있어도 「유온이 오르는 중」으로 끝없이 기다렸다 */
+  const halt = () => {
+    const u = unit(), p = pat(), hot = tsHot(); if (!u || (p && ['CANDIDATE', 'RAISED'].includes(p.phase))) return null;      // 설비를 못 읽었으면 멈췄다고도 하지 않는다
+    const s = u.status, kinds = u.faults || [], ts1 = u.tags.TS1, stop = settleTs1(u, s.cooler_health), low = hot != null && stop <= hot, over = hot != null && ts1 > hot;
+    if (s.state !== 'RUN') return { label: '설비가 서 있어 이 경보는 나지 않습니다', note: stoppedText(s) };
+    if (s.cooler_health >= 0.999 || kinds.includes('restore')) return { label: '쿨러를 되돌려 경보가 나지 않습니다', note: `다시 하려면 쿨러 성능이 100 %가 된 뒤 [${scope.buttons.degrade}]을 누르세요.` };
+    if (kinds.includes(fault) || (tsRising(asset) && !low)) return null;
+    return { label: over ? '유온이 더 오르지 않아 경보가 나지 않습니다' : '유온이 경보 조건까지 오르지 않습니다',
+      note: `${low ? over ? `유온이 ${fmt(ts1, 1)} ℃에서 ${fmt(stop, 1)} ℃쯤까지 내려갑니다` : `유온이 ${fmt(stop, 1)} ℃쯤에서 멈춰 경보 조건 ${hot} ℃를 넘지 않습니다` : `유온이 ${fmt(ts1, 1)} ℃에서 더 오르지 않습니다`}(${spText(u)}). ` +
+        `[${scope.buttons.restore}]를 누르면 쿨러와 팬 · 부하가 처음 값으로 돌아가고, 그 뒤 다시 넣을 수 있습니다.` };
+  };
+  // 「유온이 오르는 중」은 유온이 실제로 오르고 있을 때만 말한다(넣은 직후 몇 초와 더 오르지 않을 때는 지켜보는 중이다)
+  const RISE = ['유온이 오르는지 지켜보는 중', '유온이 오르는 중'];
+  let said = 0, halted = 0;
+  const sayRise = () => { const now = Number(tsRising(asset)); if (now !== said) { said = now; labFollow.list.start('rise', { label: RISE[now], t0: labFollow.list.since('rise') }); } };
+  const orHalt = (key, check) => async f => {
+    const got = await check(f); if (got) { halted = 0; return got; }
+    const why = halt(); halted = why ? halted + 1 : 0;
+    if (halted >= 6) { labFollow.list.fail(key, why); labFollow.stop(); }
+    return null;
+  };
+  showFollow(title(), [
     { key: 'inject', label: '결함을 넣는 중', hint: '설비 시뮬레이터가 결함을 받았는지 확인합니다.',
       check: () => { const u = unit(); return u && ((u.faults || []).includes(fault) || u.status.cooler_health < 0.999) ? { health: u.status.cooler_health } : null; },
-      done: () => '결함이 들어갔습니다 — 쿨러 성능이 떨어지기 시작했습니다', note: f => `쿨러 성능 ${fmt(f.health * 100, 0)} %` },
-    { key: 'rise', label: '유온이 오르는 중', hint: `유온이 경보 조건 ${TS_HOT} ℃를 넘을 때까지 기다립니다. 쿨러 성능이 떨어질수록 빨리 오릅니다.`,
-      check: () => { const u = unit(); return u && u.tags.TS1 >= TS_HOT ? { ts1: u.tags.TS1, ce: u.tags.CE } : null; },
-      now: () => { const u = unit(); return u ? `지금 유온 ${fmt(u.tags.TS1, 1)} ℃ → 경보 조건 ${TS_HOT} ℃ · 쿨러 성능 ${fmt(u.status.cooler_health * 100, 0)} % · 냉각 효율 ${fmt(u.tags.CE, 0)} %` : '설비 값을 읽지 못했습니다'; },
-      done: () => `유온이 경보 조건 ${TS_HOT} ℃를 넘었습니다`, note: f => `유온 ${fmt(f.ts1, 1)} ℃ · 냉각 효율 ${fmt(f.ce, 0)} %` },
-    { key: 'detect', label: '감지기가 이상 패턴의 조건을 맞춰 보는 중', hint: '유온 · 냉각 효율 · 오르는 기울기가 모두 조건에 들어야 합니다.',
-      check: () => { const p = pat(); return p && ['CANDIDATE', 'RAISED'].includes(p.phase) ? { phase: p.phase } : null; },
+      done: () => (unit()?.faults || []).includes(fault) ? '결함이 들어갔습니다. 쿨러 성능이 떨어지기 시작했습니다' : '결함이 들어가 있습니다', note: f => `쿨러 성능 ${fmt(f.health * 100, 0)} %` },
+    { key: 'rise', next: '유온 상승', label: RISE[0], hint: '유온은 천천히 오르고, 쿨러 성능이 떨어질수록 빨라집니다.',
+      // 경보 기준을 읽지 못했으면 화면이 넘었다고 정하지 않는다 — 감지기가 조건을 잡은 것(다음 줄)을 보고 넘어간다
+      check: orHalt('rise', () => { sayRise(); const u = unit(), hot = tsHot(), p = pat(); return u && (hot != null ? u.tags.TS1 > hot : p && ['CANDIDATE', 'RAISED'].includes(p.phase)) ? { ts1: u.tags.TS1, ce: u.tags.CE, hot } : null; }),
+      now: () => { const u = unit(); return u ? `지금 유온 ${fmt(u.tags.TS1, 1)} ℃ → 경보 조건 ${tsHotText()} · 쿨러 성능 ${fmt(u.status.cooler_health * 100, 0)} % · 냉각 효율 ${fmt(u.tags.CE, 0)} %` : '설비 값을 읽지 못했습니다'; },
+      done: f => f.hot != null ? `유온이 경보 조건 ${f.hot} ℃를 넘었습니다` : '유온이 올라 감지기의 조건에 들었습니다', note: f => `유온 ${fmt(f.ts1, 1)} ℃ · 냉각 효율 ${fmt(f.ce, 0)} %` },
+    { key: 'detect', next: '이상 패턴 감지', label: '감지기가 이상 패턴의 조건과 비교하는 중', hint: '유온 · 냉각 효율 · 유온이 오르는 속도가 모두 조건에 맞아야 합니다.',
+      check: orHalt('detect', () => { const p = pat(); return p && ['CANDIDATE', 'RAISED'].includes(p.phase) ? { phase: p.phase } : null; }),
       now: () => { const u = unit(), p = pat(); return !p ? '감지기 상태를 읽지 못했습니다' : u ? `감지기 ${UI.status(p.phase)} · 지금 유온 ${fmt(u.tags.TS1, 1)} ℃ · 냉각 효율 ${fmt(u.tags.CE, 0)} %` : ''; },
-      done: () => '감지기가 이상 패턴을 잡았습니다', note: () => `${UI.patternName(pattern)} · 조건이 이어지는지 지켜봅니다` },
-    { key: 'alert', label: '조건이 이어지는지 지켜보는 중', hint: '조건이 정해진 시간 동안 이어져야 경보가 됩니다. 잠깐 스친 값으로는 경보를 내지 않습니다.',
-      check: () => { const p = pat(); return p && p.phase === 'RAISED' ? { alert: p.alert_id } : null; },
+      done: () => '감지기가 이상 패턴을 잡았습니다', note: () => `${UI.patternName(pattern)} · 조건이 이어지는지 봅니다` },
+    { key: 'alert', next: '경보 발생', label: '조건이 이어지는지 지켜보는 중', hint: '조건이 정해진 시간 동안 이어져야 경보가 납니다. 잠깐 넘은 값으로는 나지 않습니다.',
+      check: orHalt('alert', () => { const p = pat(); return p && p.phase === 'RAISED' ? { alert: p.alert_id } : null; }),
       now: () => { const u = unit(); return u ? `조건이 이어지는 중 · 지금 유온 ${fmt(u.tags.TS1, 1)} ℃` : ''; },
       done: () => '경보가 났습니다', note: () => UI.patternName(pattern) },
-    { key: 'case', label: '처리 건이 열리기를 기다리는 중', hint: '경보가 흐름 엔진에 닿으면 처리 건이 열립니다.',
-      check: f => { const inc = incidentsFor(asset).find(i => f && f.alert ? i.alertId === f.alert : i.pattern === pattern && !i.terminal); return inc ? { inc: inc.id, ended: inc.terminal } : null; },      // 이 경보로 열린 사건(이미 끝난 것이면 그렇다고 말한다). 경보 번호를 모르면 이 경보 종류(사건의 pattern)의 열린 사건 — 같은 설비의 다른 경보(정기 정비 · 재고) 사건을 잡지 않는다
-      done: f => f.ended ? '이 경보로 열린 처리 건은 이미 끝났습니다' : '처리 건이 열렸습니다',
-      note: f => f.ended ? `경보가 아직 꺼지지 않아 새 처리 건이 열리지 않습니다. 새로 해 보려면 [${scope.buttons.restore}]를 누르고, 이 설비의 상태가 「운전 중」으로 돌아온 뒤 다시 주입하세요.` : 'AI 에이전트가 원인과 조치 후보를 판단합니다',
+    { key: 'case', next: '처리 건 열림', label: '처리 건이 열리기를 기다리는 중', hint: '흐름 엔진이 경보를 받으면 처리 건이 열립니다.',
+      check: f => { const got = f && f.alert ? incidentOfAlert(asset, f.alert) : incidentsFor(asset).find(i => i.pattern === pattern && !i.terminal), again = !!got && !!f && !!f.alert && got.alertId !== f.alert;
+        return got && !(again && got.terminal) ? { inc: got.id, ended: got.terminal, again } : null; },      // 이 경보로 열린 사건(이미 끝난 것이면 그렇다고 말한다). 경보 번호를 모르면 이 경보 종류(사건의 pattern)의 열린 사건 — 같은 설비의 다른 경보(정기 정비 · 재고) 사건을 잡지 않는다
+      done: f => f.again ? '이미 열려 있는 처리 건에 「또 울림」으로 적었습니다' : f.ended ? '이 경보로 열린 처리 건은 이미 끝났습니다' : '처리 건이 열렸습니다',
+      note: f => f.again ? '같은 경보의 처리 건이 아직 끝나지 않아 새로 열지 않았습니다' : f.ended ? `경보가 아직 꺼지지 않아 새 처리 건이 열리지 않습니다. 새로 해 보려면 [${scope.buttons.restore}]를 누르고, [${scope.buttons.degrade}]이 다시 켜지면 누르세요.` : 'AI 에이전트가 원인과 조치 후보를 판단합니다',
       link: f => ({ text: '처리 건에서 보기', go: () => openIncidentCase(f.inc) }) },
   ], resumed);
+  labFollow.title = title;      // 이름 사전이 온 뒤 renderUnits 가 다시 쓴다 — 화면을 열자마자 이어 보이면 이름보다 먼저 그려져 영문 코드가 남았다
 }
 function followBiz(asset, title) {
-  showFollow(`${asset} ${title} — 처리 건이 열릴 때까지`, [
+  showFollow(`${asset} ${title}: 처리 건이 열릴 때까지`, [
     { key: 'case', label: '처리 건을 여는 중', hint: '흐름 엔진이 업무 데이터를 근거로 처리 건을 엽니다.',
       check: () => { const b = bizOf(asset); return b && b.running ? { inst: b.running.instance } : null; },
       done: () => '처리 건이 열렸습니다', note: () => 'AI 에이전트가 판단을 시작합니다',
@@ -738,7 +840,7 @@ function pressedBy() {
 async function refreshBiz() {
   try { state.biz = await getJ(API.process + '/api/scenario/status'); } catch (e) { state.biz = { failed: e.message }; }
 }
-const anchorNote = r => r && r.reanchored === false ? ' · 업무 데이터의 기준 시각은 그대로 둡니다(진행 중인 처리 건이 있습니다)' : '';
+const anchorNote = r => r && r.reanchored === false ? ' · 진행 중인 처리 건이 있어 업무 데이터의 납기 · 정비 시간은 옮기지 않았습니다' : '';
 async function unitAction(asset, act, mode, button) {
   const b = bizOf(asset);
   // [초기화]는 그 업무 사건의 업무 데이터를 처음 값으로 되돌린다 — 되돌릴 수 없으므로 먼저 묻는다
@@ -746,21 +848,25 @@ async function unitAction(asset, act, mode, button) {
   if (button) button.disabled = true;
   scenarioMessage(`${asset} 요청을 보내는 중`);
   try {
-    if (act === 'degrade') { const r = await postJ(API.process + '/api/scenario/A/degrade', pressedBy()); logLine(`${asset} ${r.button} · ${pressedBy().by} · ${UI.time(r.at)}${anchorNote(r)}`, false, null, !!anchorNote(r)); followFault(); await refreshBiz(); }
-    else if (act === 'restore') { const r = await postJ(API.process + '/api/scenario/A/restore', pressedBy()); logLine(`${asset} ${r.button}${r.instance ? ' · 열화로 열린 처리 건에 기록했습니다' : ' · 이어진 처리 건이 없어 감사 기록에만 남겼습니다'}`); await refreshBiz(); }
+    if (act === 'degrade') {
+      const f = faultUnit(), u = state.plant && state.plant.units[asset], off = u ? faultGate(asset, u, f).off : '';
+      if (off) { logLine(`[${f.buttons.degrade}]을 지금 누를 수 없습니다. ${off}`, true); return; }
+      const r = await postJ(API.process + '/api/scenario/A/degrade', pressedBy()); logLine(`${asset} ${r.button} · ${pressedBy().by} · ${UI.time(r.at)}${anchorNote(r)}`, false, null, !!anchorNote(r)); followFault(); await refreshBiz();
+    }
+    else if (act === 'restore') { const r = await postJ(API.process + '/api/scenario/A/restore', pressedBy()); logLine(`${asset} ${r.button}${r.instance ? ' · 이 결함으로 열린 처리 건에도 기록했습니다' : ' · 이 결함으로 열린 처리 건은 없습니다'}`); await refreshBiz(); }
     else if (act === 'biz-start') {
       const off = bizStartOff(b);
-      if (off) { logLine(`[${b.button}]을 지금 누를 수 없습니다 — ${off}`, true); return; }
+      if (off) { logLine(`[${b.button}]을 지금 누를 수 없습니다. ${off}`, true); return; }
       const r = await postJ(API.process + `/api/scenario/${b.key}/start`, pressedBy());
       followBiz(asset, b.title);
       await refreshBiz();
       if (state.tab === 'scenario') renderUnits();
-      logLine(`${asset} ${b.title} 처리 건 시작 · 근거 ${b.pattern === 'PM_DUE' ? `운전 시간 ${r.evidence.hours_since_pm} h` : `가용 ${r.evidence.available} 개`}${anchorNote(r)}`);
+      logLine(`${asset} ${b.title} 처리 건 시작 · ${b.pattern === 'PM_DUE' ? `운전 ${Math.round(r.evidence.hours_since_pm).toLocaleString('ko-KR')}시간` : `가용 ${r.evidence.available}개`}${anchorNote(r)}`);
     }
     else if (act === 'biz-event') {
       const ev = (b.events || []).find(x => x.act === button.dataset.event);
       if (!ev) throw new Error('이 단추의 상태를 다시 읽는 중입니다. 잠시 뒤 다시 누르세요');
-      if (!ev.enabled) { logLine(`[${ev.button}]을 지금 누를 수 없습니다 — ${ev.why || '까닭을 읽지 못했습니다'}`, true); return; }
+      if (!ev.enabled) { logLine(`[${ev.button}]을 지금 누를 수 없습니다. ${ev.why || '까닭을 읽지 못했습니다'}`, true); return; }
       const r = await postJ(API.process + ev.path, pressedBy());
       logLine(`${asset} ${r.button} · 발주 ${r.purchase_order}의 납기를 ${r.days}일 늦췄습니다`);
       await refreshBiz();
@@ -768,12 +874,12 @@ async function unitAction(asset, act, mode, button) {
     }
     else if (act === 'biz-reset') {
       state.biz = await postJ(API.process + `/api/scenario/${b.key}/reset`, pressedBy());
-      logLine(`${asset} ${b.title} 초기화 — 업무 데이터를 처음 값으로 되돌렸습니다${anchorNote(state.biz)}`);
+      logLine(`${asset} ${b.title}의 업무 데이터를 처음 값으로 되돌렸습니다${anchorNote(state.biz)}`);
     }
     else if (act === 'mode') { await postJ(API.plant + '/api/mode', { asset, mode }); logLine(`${asset} 운전 모드 → ${UI.status(mode)}`); }
-    else if (act === 'fan') { const r = await postJ(API.plant + '/api/manual', { asset, writes: { FanSpeedSP: 80 } }); logLine(`${asset} 수동 팬 80 % → ${UI.status(r.result)} ${r.reason_text || ''}`, r.result === 'REJECTED'); }
-    else if (act === 'load') { const r = await postJ(API.plant + '/api/manual', { asset, writes: { LoadSP: 70 } }); logLine(`${asset} 수동 부하 70 % → ${UI.status(r.result)} ${r.reason_text || ''}`, r.result === 'REJECTED'); }
-    else if (act === 'reset') { const r = await postJ(API.plant + '/api/manual', { asset, writes: { Reset: 1 } }); logLine(`${asset} 보호 정지 해제 → ${UI.status(r.result)} ${r.reason_text || ''}`, r.result === 'REJECTED'); }
+    else if (act === 'fan') { const r = await postJ(API.plant + '/api/manual', { asset, writes: { FanSpeedSP: 80 } }); logLine(`${asset} 수동 팬 80 % → ${cmdResult(r.result)} ${r.reason_text || ''}`, r.result === 'REJECTED'); }
+    else if (act === 'load') { const r = await postJ(API.plant + '/api/manual', { asset, writes: { LoadSP: 70 } }); logLine(`${asset} 수동 부하 70 % → ${cmdResult(r.result)} ${r.reason_text || ''}`, r.result === 'REJECTED'); }
+    else if (act === 'reset') { const r = await postJ(API.plant + '/api/manual', { asset, writes: { Reset: 1 } }); logLine(`${asset} 보호 정지 해제 → ${cmdResult(r.result)} ${r.reason_text || ''}`, r.result === 'REJECTED'); }
   } catch (e) {
     // 이미 도는 처리 건 때문에 거절됐으면(409 — 서버가 그 건을 instance · started_at 칸으로 싣는다) 까닭 옆에 그 처리 건으로 가는 길을 둔다
     const running = e.status === 409 && e.body && e.body.instance;
@@ -791,7 +897,7 @@ function scenarioMessage(text, failed = false, go = null) {
   if (go) box.insertAdjacentHTML('beforeend', ` <a class="go" href="${esc(go.href)}">${esc(go.label)}</a>`);
 }
 // [설비 초기화]는 화면 머리의 더 보기(「…」) 안에 있다(index.html data-head-more — 이름과 아이콘은 동작 사전의 것).
-// 처리 엔진을 거친다(POST /api/scenario/plant-reset): 누름이 진행 중인 처리 건 기록에 남고, 가상 설비는 이것을 바깥 변화로 실어 그 처리 건은 뒤의 값을 조치의 효과로 치지 않는다.
+// 흐름 엔진을 거친다(POST /api/scenario/plant-reset): 누름이 진행 중인 처리 건 기록에 남고, 가상 설비는 이것을 바깥 변화로 실어 그 처리 건은 뒤의 값을 조치의 효과로 치지 않는다.
 // 서버는 설비를 먼저 되돌린다 — 요청이 실패하면 되돌리지 못한 것이고, 되돌린 뒤 누름을 기록하지 못했으면 그 까닭(record_error)을 「되돌렸다」와 따로 말한다
 $('#btnReset').addEventListener('click', async () => {
   if (!await UI.confirm({ title: '설비 3기를 정상 운전점으로 되돌릴까요?', body: '진행 중인 결함과 보호 정지가 모두 풀립니다. 진행 중인 처리 건은 그대로 남고, 되돌린 뒤의 설비 값은 그 처리 건 조치의 효과로 치지 않습니다.', ok: UI.acts.plantReset[0], danger: true })) return;
@@ -821,39 +927,45 @@ function renderGwLog() {
    줄 하나 = 설비 하나: 머리 줄(이름 · 상태 알약 · 운전 모드와 감지기가 보는 것 · 진행 중인 처리 건이 있을 때만 오른쪽 끝에 「처리 건에서 보기 →」) → 그 설비의 회로.
    고르는 것이 없다 — 카드는 누르는 것이 아니라서 손가락 모양 · 올림 표시를 두지 않는다(디자인기준 1-6). 누르는 것은 머리 줄의 링크 하나다.
    사건의 경과 · 판단 · 승인 · 결과는 처리 건 화면 한 곳에 있다 — 이 화면은 그 링크로 그리로 잇는다(사본 없음).
-   회로 그림(가로로 긴 한 줄 — 탱크 → 펌프 → 유온 센서 → 압력 센서 → 쿨러와 팬 → 탱크로 돌아오는 배관): 윤곽은 짙은 선 2px, 배관은 주황 5px(운전 중이면 흐른다),
-   센서는 빨간 원 안에 이름(TS1 · PS1), 값은 그 부품 위의 숫자. 유온이 경보 조건을 넘으면 값이 빨강이 되고 센서 뒤에 빛이 켜진다. 모양은 plant.css(.hc-*) */
+   회로 그림(가로로 긴 한 줄 — 탱크 → 펌프 → 토출 압력 센서 → 유온 센서 → 쿨러와 팬 → 탱크로 돌아오는 배관): 윤곽은 짙은 선 2px, 배관은 주황 5px(운전 중이면 흐른다),
+   센서는 빨간 원 안에 이름(TS1 · PS1), 값은 그 부품 위의 숫자. TS1 은 쿨러로 들어가는 작동유의 온도다(ot/plant-sim thermal.py ts1 「cooler inlet」 · 지식 지도의 센서 TS1 도 오일 쿨러에 붙어 있다) —
+   홈 그림(main.js)도 같은 자리에 둔다. 탱크의 온도(TS3)는 그보다 낮은 다른 값이라 「탱크 온도」로 따로 부른다.
+   값이 감지기의 경보 기준을 벗어나면(유온 · 냉각 효율 · 압력) 그 값이 빨강이 되고 그 부품 뒤에 빛이 켜진다 — 유온만 붉으면 고장 난 쿨러가 멀쩡해 보인다. 모양은 plant.css(.hc-*) */
+// 넓은 화면(1240px 이상)에서는 카드가 가로로 길다 — 부품의 크기는 그대로 두고 사이의 배관만 늘려(HC_SPREAD) 카드의 폭을 채운다. 좁은 폭은 처음 간격 그대로다
+const HC_WIDE = window.matchMedia('(min-width: 1240px)'), HC_SPREAD = 330;
 function unitSvg(asset) {
+  const D = HC_WIDE.matches ? HC_SPREAD : 0, pump = 190 + D * .2, ps = 280 + D * .5, ts = 412 + D * .8, cool = 548 + D, fan = 606 + D, r = 18, id = esc(asset);
   const fins = (x0, x1, y0, y1, step) => { let d = ''; for (let x = x0; x <= x1; x += step) d += `M${x} ${y0}V${y1}`; return `<path class="hc-fin" d="${d}"/>`; };
-  const blade = 'M592 110 L592 99 A11 11 0 0 1 601.5 104.5 Z';
-  return `<svg viewBox="0 26 650 126" role="img" aria-label="${esc(asset)} 유압 회로">
-    <defs><radialGradient id="hcHot-${esc(asset)}"><stop offset="0" class="hc-hot-0"/><stop offset="1" class="hc-hot-1"/></radialGradient></defs>
-    <circle class="hc-glow" cx="300" cy="110" r="40" fill="url(#hcHot-${esc(asset)})"/>
-    <path class="hc-pipe" d="M110 110 H200"/>
-    <path class="hc-pipe flow" d="M228 110 H500"/>
-    <path class="hc-pipe flow ret" d="M532 132 V144 H60 V138"/>
+  const blade = `M${fan} 110 L${fan} 99 A11 11 0 0 1 ${fan + 9.5} 104.5 Z`;
+  const glow = (part, x) => `<circle class="hc-glow" data-part="${part}" cx="${x}" cy="110" r="40" fill="url(#hcHot-${id})"/>`;
+  return `<svg viewBox="0 26 ${664 + D} 126" role="img" aria-label="${id} 유압 회로">
+    <defs><radialGradient id="hcHot-${id}"><stop offset="0" class="hc-hot-0"/><stop offset="1" class="hc-hot-1"/></radialGradient></defs>
+    ${glow('ps1', ps)}${glow('ts1', ts)}${glow('ce', cool)}
+    <path class="hc-pipe" d="M110 110 H${pump - 14}"/>
+    <path class="hc-pipe flow" d="M${pump + 14} 110 H${cool - 32}"/>
+    <path class="hc-pipe flow ret" d="M${cool} 132 V144 H60 V138"/>
     <rect class="hc-steel" x="10" y="78" width="100" height="60" rx="5"/><rect class="hc-oil" x="12" y="98" width="96" height="38" rx="3"/>
-    <text class="hc-cap" x="60" y="68" text-anchor="middle">탱크 <tspan class="hc-val v-ts3">–</tspan></text>
-    <rect class="hc-steel" x="194" y="58" width="40" height="26" rx="5"/>${fins(202, 226, 63, 79, 8)}
-    <line class="hc-shaft" x1="214" y1="84" x2="214" y2="96"/>
-    <circle class="hc-steel" cx="214" cy="110" r="14"/><path class="hc-sym" d="M207 103 L224 110 L207 117 Z"/>
-    <text class="hc-cap" x="214" y="48" text-anchor="middle">부하 <tspan class="hc-val v-load">–</tspan></text>
-    <rect class="hc-steel" x="500" y="88" width="64" height="44" rx="4"/>${fins(510, 554, 95, 125, 9)}
-    <text class="hc-cap" x="532" y="80" text-anchor="middle">냉각 효율 <tspan class="hc-val v-ce">–</tspan></text>
-    <g class="hc-fan"><circle class="hc-steel" cx="592" cy="110" r="13"/>
-      <path class="hc-blade" d="${blade}"/><path class="hc-blade" d="${blade}" transform="rotate(120 592 110)"/><path class="hc-blade" d="${blade}" transform="rotate(240 592 110)"/></g>
-    <text class="hc-cap" x="602" y="142" text-anchor="middle">팬 <tspan class="hc-val v-fan">–</tspan></text>
-    <g class="hc-sensor s-ts1"><circle cx="300" cy="110" r="14"/><text x="300" y="110" text-anchor="middle" dominant-baseline="central">TS1</text></g>
-    <text class="hc-cap" x="300" y="86" text-anchor="middle">유온 <tspan class="hc-val main v-ts1">–</tspan></text>
-    <g class="hc-sensor"><circle cx="410" cy="110" r="14"/><text x="410" y="110" text-anchor="middle" dominant-baseline="central">PS1</text></g>
-    <text class="hc-cap" x="410" y="86" text-anchor="middle">압력 <tspan class="hc-val v-ps1">–</tspan></text>
+    <text class="hc-cap" x="60" y="68" text-anchor="middle">탱크 온도 <tspan class="hc-val v-ts3">–</tspan></text>
+    <rect class="hc-steel" x="${pump - 20}" y="58" width="40" height="26" rx="5"/>${fins(pump - 12, pump + 12, 63, 79, 8)}
+    <line class="hc-shaft" x1="${pump}" y1="84" x2="${pump}" y2="96"/>
+    <circle class="hc-steel" cx="${pump}" cy="110" r="14"/><path class="hc-sym" d="M${pump - 7} 103 L${pump + 10} 110 L${pump - 7} 117 Z"/>
+    <text class="hc-cap" x="${pump}" y="48" text-anchor="middle">부하 <tspan class="hc-val v-load">–</tspan></text>
+    <g data-part="ce"><rect class="hc-steel" x="${cool - 32}" y="88" width="64" height="44" rx="4"/>${fins(cool - 22, cool + 22, 95, 125, 9)}</g>
+    <text class="hc-cap" x="${cool}" y="80" text-anchor="middle">냉각 효율 <tspan class="hc-val v-ce">–</tspan></text>
+    <g class="hc-fan" style="transform-origin: ${fan}px 110px"><circle class="hc-steel" cx="${fan}" cy="110" r="13"/>
+      <path class="hc-blade" d="${blade}"/><path class="hc-blade" d="${blade}" transform="rotate(120 ${fan} 110)"/><path class="hc-blade" d="${blade}" transform="rotate(240 ${fan} 110)"/></g>
+    <text class="hc-cap" x="${fan + 10}" y="142" text-anchor="middle">팬 <tspan class="hc-val v-fan">–</tspan></text>
+    <g class="hc-sensor"><circle cx="${ps}" cy="110" r="${r}"/><text x="${ps}" y="110" text-anchor="middle" dominant-baseline="central">PS1</text></g>
+    <text class="hc-cap" x="${ps}" y="82" text-anchor="middle">압력 <tspan class="hc-val v-ps1">–</tspan></text>
+    <g class="hc-sensor"><circle cx="${ts}" cy="110" r="${r}"/><text x="${ts}" y="110" text-anchor="middle" dominant-baseline="central">TS1</text></g>
+    <text class="hc-cap" x="${ts}" y="82" text-anchor="middle">쿨러 입구 유온 <tspan class="hc-val main v-ts1">–</tspan></text>
   </svg>`;
 }
 /* 그림 안에 13px 글자를 넣을 수 없는 좁은 폭에서 그림 아래에 보이는 값 줄(같은 여섯 값 — plant.css 가 [data-tight] 일 때만 보인다) */
-const HC_VALS = [['v-ts1', '유온'], ['v-ts3', '탱크'], ['v-ps1', '압력'], ['v-load', '부하'], ['v-ce', '냉각 효율'], ['v-fan', '팬']];
+const HC_VALS = [['v-ts1', '유온(쿨러 입구)'], ['v-ts3', '탱크 온도'], ['v-ps1', '압력'], ['v-load', '부하'], ['v-ce', '냉각 효율'], ['v-fan', '팬']];
 function renderScada() {
   const box = $('#scada');
-  if (!state.plant) { box.innerHTML = state.plantError ? UI.errorBlock(UI.t('plant.noConn'), `${state.plantError} ${UI.t('plant.noConnSub')}`) : '<div class="skeleton hc-wait"></div>'; renderIncList(); return; }
+  if (!state.plant) { box.innerHTML = state.plantError ? UI.errorBlock(UI.t('plant.noConn'), `${withStop(state.plantError)} ${UI.t('plant.noConnSub')}`) : '<div class="skeleton hc-wait"></div>'; renderIncList(); return; }
   if (!box.querySelector('.ucard')) box.innerHTML = '';
   for (const [asset, u] of Object.entries(state.plant.units)) {
     let card = box.querySelector(`[data-asset="${asset}"]`);
@@ -867,13 +979,15 @@ function renderScada() {
     card.classList.toggle('stopped', !running);
     paintState(card, st);
     const set = (cls, v) => card.querySelectorAll('.' + cls).forEach(n => { if (n.textContent !== v) n.textContent = v; });
-    set('hc-mode', `${UI.status(s.mode)} · 감지기 ${phaseText(d).replace(/^감지기 /, '')}${s.cmdId ? ` · ${UI.t('plant.lastCmd')} ${UI.status(s.result)}` : ''}`);
+    set('hc-mode', `${UI.status(s.mode)} · 감지기 ${phaseText(d).replace(/^감지기 /, '')}${!state.limits && state.limitsError ? ' · 경보 기준을 읽지 못함' : ''}`);
     set('v-ts1', fmt(t.TS1, 1) + ' ℃'); set('v-ts3', fmt(t.TS3, 0) + ' ℃'); set('v-ce', fmt(t.CE, 0) + ' %'); set('v-fan', fmt(t.FanSpeedSP, 0) + ' %');
     set('v-load', `${fmt(t.LoadSP, 0)} % · ${fmt(t.EPS1, 1)} kW`); set('v-ps1', fmt(t.PS1, 0) + ' bar');
-    const heat = tsColor(t.TS1);                                   // '' | hot(경보 조건 이상) | trip(보호 정지 기준 이상)
-    card.querySelectorAll('.v-ts1').forEach(n => n.classList.toggle('hot', !!heat));
-    card.querySelector('.s-ts1').classList.toggle('hot', !!heat);
-    card.querySelector('.hc-glow').classList.toggle('on', !!heat);
+    // 경보 기준을 벗어난 부품: 유온은 경보 조건 · 보호 정지 기준을 넘었을 때, 냉각 효율과 압력은 감지기의 기준을 벗어났을 때(offLimit)
+    for (const [part, off] of [['ts1', !!tsColor(t.TS1)], ['ce', !!offLimit(u, 'CE')], ['ps1', !!offLimit(u, 'PS1')]]) {
+      card.querySelectorAll('.v-' + part).forEach(n => n.classList.toggle('hot', off));
+      card.querySelector(`.hc-glow[data-part="${part}"]`).classList.toggle('on', off);
+      card.querySelector(`g[data-part="${part}"]`)?.classList.toggle('hot', off);
+    }
     const fan = card.querySelector('.hc-fan'), spinning = running && t.FanSpeedSP > 0;
     fan.classList.toggle('stop', !spinning);
     fan.style.setProperty('--spin', (spinning ? (2.4 * 60 / Math.max(10, t.FanSpeedSP)).toFixed(2) : 2) + 's');
@@ -884,19 +998,20 @@ function renderScada() {
   scadaFit(); renderIncList();
 }
 /* 회로의 글자는 화면에서 13px 아래로 줄지 않는다(디자인기준 6-1): 그림은 카드에 맞춰 줄어들므로, 줄어든 만큼 글자의 그림 단위 크기를 키운다(넓은 카드에서는 바탕 크기 그대로).
-   그림은 글자가 16.5 단위까지 커져도 서로 겹치지 않게 그렸다. 그보다 더 키워야 13px 이 되는 좁은 폭(data-tight)에서는 그림에 글자를 그리지 않고 같은 값을 그림 아래 줄(.hc-vals)에 보인다.
-   센서 원 안의 이름(TS1 · PS1)은 원보다 커질 수 없어, 13px 로 읽히지 않는 폭(data-nosen)에서는 그리지 않는다(그 위의 「유온」 · 「압력」 글이 같은 것을 말한다) */
+   그림은 글자가 16.5 단위까지 커져도 서로 겹치지 않고 센서 이름(TS1 · PS1)이 원 안에 들어가게 그렸다. 그보다 더 키워야 13px 이 되는 좁은 폭(data-tight)에서는 그림에 글자를 그리지 않고
+   같은 값을 그림 아래 줄(.hc-vals)에 보인다 */
 function scadaFit() {
   document.querySelectorAll('#scada .ucard').forEach(card => {
     const m = card.querySelector('svg').getScreenCTM();
     if (!m || !m.a) return;
     const k = m.a, need = 13.2 / k, px = (base, min) => `${Math.max(base, min / k).toFixed(2)}px`;
-    card.style.setProperty('--hc-cap', px(10, 13.2)); card.style.setProperty('--hc-val', px(10.5, 13.4)); card.style.setProperty('--hc-main', px(12, 14)); card.style.setProperty('--hc-sen', px(9, 13.2));
+    const big = HC_WIDE.matches;      // 넓은 화면은 부품 사이가 넓어 글자를 더 크게 쓴다
+    card.style.setProperty('--hc-cap', px(10, big ? 14.5 : 13.2)); card.style.setProperty('--hc-val', px(10.5, big ? 15.5 : 13.4)); card.style.setProperty('--hc-main', px(12, big ? 17 : 14)); card.style.setProperty('--hc-sen', px(9, 13.2));
     card.toggleAttribute('data-tight', need > 16.5);
-    card.toggleAttribute('data-nosen', need > 11.5);
   });
 }
 new ResizeObserver(() => { if (state.tab === 'incidents') scadaFit(); }).observe($('#scada'));
+HC_WIDE.addEventListener('change', () => { $('#scada').innerHTML = ''; renderScada(); });
 /* 캔버스 발치(#incList): 진행 중인 처리 건이 어느 설비에도 없을 때만, 이 화면에서 다음에 할 일로 가는 길 하나(결함 시뮬레이션)를 둔다.
    진행 중인 건이 있으면 그 설비의 머리 줄에 「처리 건에서 보기 →」가 있다. 처리 건의 목록 · 건수 · 상태 이름은 처리 건 화면이 정본이다 — 이 화면에 사본을 두지 않는다.
    처리 건 목록을 읽지 못했으면 「없음」으로 보이지 않고 읽지 못했다고 말한다 */
@@ -913,7 +1028,9 @@ function renderIncList() {
    값은 포털이 1초마다 읽는 설비 상태(refreshFast)를 이 창을 연 뒤부터 모은 것이다(설비마다 최근 30분). 더 긴 기간과 다른 패널은 Grafana 에서 본다.
    한 차트에 값 하나. 기준선: 감지기의 이상 패턴 조건(GET /api/detector/patterns 의 조건식에서 그 태그의 문턱)을 주황 점선으로, 유온의 보호 정지 기준을 빨강 점선으로 긋는다. */
 const TREND_TAGS = { TS1: ['plant.ts1', '℃', 1, [40, 70]], CE: ['plant.ce', '%', 0, [0, 100]], PS1: ['plant.ps1', 'bar', 1, [120, 200]], FS1: ['plant.fs1', 'L/min', 2, [0, 12]], VS1: ['plant.vs1', 'mm/s', 2, [0, 2.5]] };
-const TREND = { asset: null, tag: 'TS1', chart: null, sparks: {}, opened: Date.now(), hist: {}, limits: null, limitsError: '', ready: null, KEEP: 1800 };
+const TREND = { asset: null, tag: 'TS1', chart: null, sparks: {}, opened: Date.now(), hist: {}, ready: null, KEEP: 1800 };
+// 유온이 지금 오르는 중인가: 최근 3초 사이의 값으로 본다(설비 값은 1초에 하나씩 쌓인다). 결함은 다 들어갔어도 기름은 천천히 데워진다. 배속이 느리면 같은 3초에 오르는 폭도 그만큼 작다(20배속에서 0.05 ℃)
+function tsRising(asset) { const h = (TREND.hist[asset] || {}).TS1 || []; return h.length > 3 && h[h.length - 1] - h[h.length - 4] > 0.0025 * ((state.plant && state.plant.time_scale) || 20); }
 function trendPush(plant) {
   const now = Date.now() / 1000;
   for (const [a, u] of Object.entries(plant.units)) {
@@ -922,7 +1039,7 @@ function trendPush(plant) {
     if (h.t.length > TREND.KEEP) Object.values(h).forEach(arr => arr.shift());
   }
 }
-// 감지기 조건식("CE < 70.0 and TS1 > 55.0 and slope(TS1) > 0.0")에서 태그마다의 문턱을 읽는다 — 태그와 숫자를 바로 견주는 항만(기울기 · 상태 항은 기준선이 아니다)
+// 감지기 조건식("CE < 70.0 and TS1 > 55.0 and slope(TS1) > 0.0")에서 태그마다의 문턱을 읽는다 — 태그와 숫자를 바로 비교하는 항만(기울기 · 상태 항은 기준선이 아니다)
 function limitsFromCatalog(body) {
   const out = {}, catalog = (body.applied || {}).catalog || {}, names = (body.applied || {}).names || {};
   for (const [code, p] of Object.entries(catalog)) for (const term of String(p.condition || '').split(/\s+and\s+/)) {
@@ -931,13 +1048,22 @@ function limitsFromCatalog(body) {
   }
   return out;
 }
+// 감지기는 15초마다 지식의 조건을 새로 읽는다 — 화면도 같은 간격으로 읽어, 지식에서 기준을 바꾸면 눈금 막대 · 회로 · 기준선이 따라간다. 못 읽었으면 다음 차례에 곧바로 다시 읽는다
 async function loadLimits() {
-  try { TREND.limits = limitsFromCatalog(await getJ(API.detector + '/api/detector/patterns')); TREND.limitsError = ''; }
-  catch (e) { TREND.limits = null; TREND.limitsError = e.message; }
+  if (loadLimits.busy || Date.now() - (loadLimits.at || 0) < (state.limits ? 15000 : 3000)) return;
+  loadLimits.busy = true;
+  const was = JSON.stringify([state.limits, state.limitsError]);
+  try {
+    const body = await getJ(API.detector + '/api/detector/patterns'), catalog = (body.applied || {}).catalog || {};
+    if (!Object.keys(catalog).length && body.source && !body.source.ready) throw new Error('감지기가 지식에서 이상 패턴을 아직 읽지 못했습니다');
+    state.limits = limitsFromCatalog(body); state.limitsError = '';
+  } catch (e) { state.limits = null; state.limitsError = e.message; }
+  finally { loadLimits.busy = false; loadLimits.at = Date.now(); }
+  if (JSON.stringify([state.limits, state.limitsError]) !== was && TREND.chart) trendBuild();
 }
 function trendLines(tag) {
   const cs = getComputedStyle(document.documentElement), unit = TREND_TAGS[tag][1];
-  const lines = ((TREND.limits || {})[tag] || []).map(l => ({ value: l.value, color: cs.getPropertyValue('--st-warn').trim(), text: `${l.pattern} 조건 ${l.value} ${unit} ${l.below ? '미만' : '초과'}` }));
+  const lines = ((state.limits || {})[tag] || []).map(l => ({ value: l.value, color: cs.getPropertyValue('--st-warn').trim(), text: `${l.pattern} 조건 ${l.value} ${unit} ${l.below ? '미만' : '초과'}` }));
   if (tag === 'TS1') lines.push({ value: TS_TRIP, color: cs.getPropertyValue('--st-fail').trim(), text: `보호 정지 ${TS_TRIP} ℃` });
   return lines;
 }
@@ -965,7 +1091,7 @@ function trendLegend() {
   const h = TREND.hist[TREND.asset], [term, unit, digits] = TREND_TAGS[TREND.tag], last = h && h[TREND.tag].length ? h[TREND.tag][h[TREND.tag].length - 1] : null;
   $('#trendLegend').innerHTML = `<span><i></i>${esc(UI.t(term))} <b class="num">${last == null ? '–' : fmt(last, digits)}</b> ${unit}</span>` +
     trendLines(TREND.tag).map(l => `<span class="th"><i style="--c:${l.color}"></i>${esc(l.text)}</span>`).join('') +
-    (TREND.limitsError ? `<span class="th" title="${esc(TREND.limitsError)}">감지기의 경보 조건을 읽지 못해 기준선 일부가 빠져 있습니다</span>` : '');
+    (state.limitsError ? '<span class="th">감지기의 경보 조건을 읽지 못해 경보 기준선이 없습니다</span>' : '');
   const sec = Math.round((Date.now() - TREND.opened) / 1000);
   $('#trendRange').textContent = `이 창을 연 뒤 ${sec >= 60 ? Math.floor(sec / 60) + '분 ' : ''}${sec % 60}초`;
 }
@@ -994,11 +1120,13 @@ trendResize.observe($('#trendChart'));
 function renderTrends() {
   const box = $('#monUnits'), notice = $('#trendsNotice');
   if (!state.plant) {
-    notice.hidden = !state.plantError; notice.innerHTML = state.plantError ? UI.errorBlock(UI.t('plant.noConn'), `${state.plantError} ${UI.t('plant.noConnSub')}`) : '';
+    notice.hidden = !state.plantError; notice._html = null; notice.innerHTML = state.plantError ? UI.errorBlock(UI.t('plant.noConn'), `${withStop(state.plantError)} ${UI.t('plant.noConnSub')}`) : '';
     if (!box.children.length) box.innerHTML = '<div class="skeleton" style="height:228px"></div>'.repeat(3);
     return;
   }
-  notice.hidden = true;
+  const lost = !state.limits && state.limitsError ? `<div class="alert" role="status">${UI.icon('triangle-alert')}<h2>감지기의 경보 기준을 읽지 못했습니다</h2><section>유온이 경보 기준을 넘었는지 이 화면에 표시하지 못합니다. 감지기가 응답하면 저절로 다시 보입니다.<details class="fold"><summary>받은 오류</summary><div class="fold-body">${esc(state.limitsError)}</div></details></section></div>` : '';
+  if (notice._html !== lost) { notice.innerHTML = lost; notice._html = lost; }
+  notice.hidden = !lost;
   const units = state.plant.units;
   if (!box.querySelector('.unit')) {
     box.innerHTML = Object.keys(units).map(monCardHtml).join('');
@@ -1012,11 +1140,10 @@ function renderTrends() {
     foot.hidden = !inc; if (inc) go.dataset.openIncident = inc.id; else delete go.dataset.openIncident;
   }
   if (!TREND.asset || !units[TREND.asset]) trendPick(Object.keys(units)[0]);
-  // 차트 부품(uPlot)과 감지기의 경보 조건은 이 화면을 처음 열 때 한 번 싣는다. 실패하면 까닭을 차트 자리에 적고 다음에 열 때 다시 싣는다
-  if (!TREND.ready) TREND.ready = Promise.all([UI.need('chart'), loadLimits()]).then(() => { trendSparks(); trendBuild(); },
-    e => { TREND.ready = null; $('#trendChart').innerHTML = UI.errorBlock('추이 그림 부품을 싣지 못했습니다', e.message); });
+  // 차트 부품(uPlot)은 이 화면을 처음 열 때 한 번 싣는다. 실패하면 까닭을 차트 자리에 적고 다음에 열 때 다시 싣는다
+  if (!TREND.ready) TREND.ready = UI.need('chart').then(() => { trendSparks(); trendBuild(); },
+    e => { TREND.ready = null; $('#trendChart').innerHTML = UI.errorBlock('추이 그래프를 그리지 못했습니다', e.message); });
   if (!window.uPlot) return;
-  if (!TREND.limits && TREND.limitsError && !loadLimits.again) { loadLimits.again = setTimeout(async () => { await loadLimits(); loadLimits.again = 0; if (TREND.limits) trendBuild(); }, 10000); }
   trendSparks();
   const h = TREND.hist[TREND.asset];
   if (TREND.chart && h) { TREND.chart.setData([h.t, h[TREND.tag]]); trendLegend(); } else if (!TREND.chart) trendBuild();
@@ -1049,7 +1176,7 @@ async function refreshFast() {
       $('#scale').textContent = state.plant.time_scale; $('#railScale').hidden = false;      // 메뉴 줄 맨 아래 「· 20배속」
       // 설비와 감지기는 같은 배율로 돌아야 한다. 다르면 감지 · 처리와 시간이 어긋난다 — 그 사실과 고칠 곳을 글로 보인다
       const det = state.det && Number(state.det.time_scale), off = !!det && det !== Number(state.plant.time_scale), why = $('#scaleWhy');
-      const html = off ? `<div class="alert" role="alert">${UI.icon('triangle-alert')}<h2>설비와 감지기의 시간 배율이 다릅니다 (설비 ${esc(String(state.plant.time_scale))}배 · 감지기 ${esc(String(det))}배)</h2><section>경보가 나는 때와 처리 시간이 어긋납니다. compose.yaml의 TIME_SCALE 값이 서비스마다 같은지 확인한 뒤 스택을 다시 시작하세요.</section></div>` : '';
+      const html = off ? `<div class="alert" role="alert">${UI.icon('triangle-alert')}<h2>설비와 감지기의 시간 배율이 다릅니다 (설비 ${esc(String(state.plant.time_scale))}배 · 감지기 ${esc(String(det))}배)</h2><section>경보가 나는 때와 처리 시간이 어긋납니다. compose.yaml의 TIME_SCALE 값이 서비스마다 같은지 확인하고 시스템을 껐다 다시 켜세요.</section></div>` : '';
       if (why._html !== html) { why.innerHTML = html; why._html = html; why.hidden = !off; }
     } else { $('#scale').textContent = '–'; $('#railScale').hidden = true; }      // 배속을 모르면 그 조각을 그리지 않는다
     if (state.tab === 'scenario') {
@@ -1061,27 +1188,26 @@ async function refreshFast() {
     if (state.tab === 'trends') renderTrends();
   } finally { refreshFast.busy = false; }
 }
-// 메뉴 「처리 건」 곁의 건수 점: 「내가 할 일」의 수 — 처리 건 화면의 「내가 할 일」 묶음과 같은 셈(ui.js hydCases.groups).
+// 메뉴 「처리 건」 곁의 건수 점: 「내가 할 일」의 수 — 처리 건 화면의 「내가 할 일」 묶음과 같은 셈(ui.js hydCases.mine).
 // 0 이면 그리지 않는다. 못 읽었으면 지난 수를 지우고 까닭을 메뉴 줄의 title 에 둔다(0 건으로 읽히지 않게 「?」를 보인다)
 async function refreshTodoCount() {
   const dot = $('#navTodo'), button = dot.closest('a');
   try {
-    const rows = requireList(await getJ(API.process + '/api/todolist?status=IN_PROGRESS'), '담당 작업 목록');
-    const n = hydCases.groups({ todo: rows }).mine.length;
+    const rows = requireList(await getJ(API.process + '/api/todolist?status=IN_PROGRESS&people=true'), '담당 작업 목록');
+    const n = hydCases.mine(rows).length;
     state.todo = n; state.todoRows = rows; state.todoError = '';
     dot.textContent = n ? (n > 99 ? '99+' : String(n)) : ''; dot.classList.remove('unknown');
     if (n) dot.setAttribute('aria-label', `내가 할 일 ${n}건`); else dot.removeAttribute('aria-label');
     button.title = n ? `내가 할 일 ${n}건` : '';
   } catch (e) { state.todo = null; state.todoRows = null; state.todoError = e.message; dot.textContent = '?'; dot.classList.add('unknown'); button.title = '내가 할 일 수를 읽지 못했습니다: ' + e.message; }
 }
-// 홈의 단계 카드가 보이는 처리 건 수: 처리 건 화면이 읽는 것과 같은 목록(최근 50건 · 진행 중인 건 · 담당 작업)을 같은 함수로 센다. 홈이 열려 있을 때만 읽는다
+// 홈의 단계 카드가 보이는 처리 건 수: 처리 건 화면의 묶음 머리와 같은 수(서버가 센 것)를 같은 함수로 낸다. 홈이 열려 있을 때만 읽는다
 async function refreshCases() {
   if (state.tab !== 'main') return;
   try {
     if (state.todoRows == null) throw new Error(state.todoError || '담당 작업 목록을 읽지 못했습니다.');
-    const list = status => getJ(API.process + `/api/instances?limit=${hydCases.WINDOW}` + (status ? '&status=' + status : '')).then(rows => requireList(rows, '처리 건 목록'));
-    const [all, running] = await Promise.all([list(''), list('RUNNING')]);
-    state.cases = hydCases.groups({ all, running, todo: state.todoRows }); state.caseError = '';
+    const page = await getJ(API.process + '/api/instances?page=true&kind=case&limit=1');
+    state.cases = hydCases.tally(page.counts, state.todoRows); state.caseError = '';
   } catch (e) { state.caseError = e.message; }
 }
 async function refreshSlow() {
@@ -1089,6 +1215,7 @@ async function refreshSlow() {
   try {
     try { state.incidents = requireList(await getJ(API.process + '/api/incidents'), '사건 목록'); state.incidentError = ''; state.incidentsRead = true; } catch (e) { state.incidentError = e.message; }
     if (state.tab === 'scenario' || state.tab === 'incidents' || !state.biz || state.biz.failed || labFollow) await refreshBiz();
+    await loadLimits();
     await refreshTodoCount();
     await refreshCases();
     if (state.tab === 'incidents') renderScada();

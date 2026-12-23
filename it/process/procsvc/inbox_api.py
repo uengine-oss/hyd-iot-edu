@@ -30,7 +30,7 @@ class ReadReq(BaseModel):
 def _person(rt, user_id: str) -> dict:
     user = next((u for u in rt.repo.list_users([user_id], rt.tenant_id)), None)
     if user is None or not user_id.startswith(inbox.PERSON) or user.get("is_agent"):
-        raise HTTPException(404, f"없는 사람 사용자입니다: {user_id}")
+        raise HTTPException(404, f"등록되지 않은 사용자입니다: {user_id}")
     return user
 
 

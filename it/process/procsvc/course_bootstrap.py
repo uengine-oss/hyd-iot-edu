@@ -15,20 +15,18 @@ import httpx
 from fastapi import HTTPException, Request
 
 from .course_policy import COURSE_FLOWS as FLOWS
+from .definition_registry import content_of
+
 PATHS = {'/api/flows/import'} | {
     path for did in FLOWS for path in (f'/api/flows/{did}/check', f'/api/flows/{did}/register',
                                        f'/api/process/definitions/{did}/deploy')}
 
 
 def same_definition(deployed: dict | None, built: dict | None) -> bool:
-    """배포된 등록 정의가 지금 코드가 같은 그림 · 연결로 만든 정의와 같은가(그림 지문 · 연결은 정의의 bpmnImport 칸에 있다). 견주지 않는 것은 둘뿐이다:
-    판본 번호, 그리고 「어느 기준 흐름 판본에서 부품을 가져왔나」 기록(bpmnImport.base) — 기준 흐름 판본만 오르고 가져온 부품이 그대로면 정의의 내용은
-    같으므로 새 판본을 배포하지 않는다(가져온 부품이 바뀌었으면 그 내용이 달라 걸린다)."""
+    """배포된 등록 정의가 지금 코드가 같은 그림 · 연결로 만든 정의와 같은가(그림 지문 · 연결은 정의의 bpmnImport 칸에 있다). 무엇을 빼고 견주는지는
+    definition_registry.content_of 한 곳이 정한다."""
     def body(d):
-        d = {k: v for k, v in d.items() if k != 'version'}
-        if isinstance(d.get('bpmnImport'), dict):
-            d['bpmnImport'] = {k: v for k, v in d['bpmnImport'].items() if k != 'base'}
-        return json.loads(json.dumps(d, sort_keys=True, ensure_ascii=False))
+        return json.loads(json.dumps(content_of(d), sort_keys=True, ensure_ascii=False))
     return bool(deployed) and bool(built) and body(deployed) == body(built)
 
 
@@ -58,10 +56,10 @@ async def _call(client, method, path, body=None, step=''):
 async def build(client, did, filename, xml, mapping) -> dict:
     """흐름 하나를 수업 흐름으로 가져오기 → 사전 검사. 돌려줌 = 지금 코드가 이 그림 · 연결로 만든 정의(등록 전, 판본은 다음 번호)."""
     await _call(client, 'POST', '/api/flows/import', {'xml': xml, 'file_name': filename, 'definition_id': did, 'class_flow': True}, '가져오기')
-    checked = await _call(client, 'POST', f'/api/flows/{did}/check', {'mapping': mapping, 'class_flow': True}, '사전 검사')
+    checked = await _call(client, 'POST', f'/api/flows/{did}/check', {'mapping': mapping, 'class_flow': True}, '단계 설정 검사')
     check = checked.get('check') or checked
     if check.get('problems'):
-        raise HTTPException(503, f'기본 제공 흐름 {did} 가 사전 검사를 통과하지 못해 등록하지 않았습니다: '
+        raise HTTPException(503, f'기본 제공 흐름 「{did}」의 단계 설정에 맞지 않는 곳이 있어 등록하지 않았습니다: '
                                  + ' / '.join(str(p.get('reason')) for p in check['problems'])[:400])
     return check['definition']
 
@@ -89,7 +87,7 @@ async def ensure_flows(client) -> list[dict]:
         head = heads.get(did)
         built = await build(client, did, filename, xml, mapping)
         if head:
-            current = await _call(client, 'GET', f"/api/process/definitions/{quote(did)}?version={quote(str(head['version']))}", step='배포된 판 읽기')
+            current = await _call(client, 'GET', f"/api/process/definitions/{quote(did)}?version={quote(str(head['version']))}", step='배포된 판본 읽기')
             if same_definition(current, built):
                 result.append({'definition': did, 'reused': True, 'version': head['version']})
                 continue

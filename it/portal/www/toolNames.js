@@ -16,7 +16,7 @@
       try{
         const base=typeof API!=='undefined'?API.process:'';
         const [options,catalog]=await Promise.all([getJ(base+'/api/agent-authoring/options'),getJ(base+'/api/mcp/selectable')]);
-        if(!Array.isArray(options.servers)||!Array.isArray(catalog.servers))throw new Error('이름 목록 응답 형식이 올바르지 않습니다.');
+        if(!Array.isArray(options.servers)||!Array.isArray(catalog.servers))throw new Error('서버가 도구 이름 목록을 돌려주지 않았습니다.');
         const servers=new Map(options.servers.map(s=>[s.name,korean(s.description)])), names=new Map();
         for(const server of catalog.servers){
           for(const tool of server.tools||[]){
@@ -26,7 +26,7 @@
           }
         }
         M.names=names;M.reason='';M.state='loaded';
-      }catch(e){M.names=new Map();M.state='error';M.reason='도구 표시 이름을 확인하지 못했습니다: '+e.message+' 실제 도구 실행 결과와는 별개입니다.';}
+      }catch(e){M.names=new Map();M.state='error';M.reason='도구 이름을 읽지 못했습니다: '+e.message+' 도구를 부른 결과에는 영향이 없습니다.';}
       finally{M.readAt=Date.now();M.pending=null;}
     })();
     return M.pending;

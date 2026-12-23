@@ -71,11 +71,15 @@
 .kpi-name:focus-visible { outline: none; }
 .kpi-card .stat-foot { position: relative; z-index: 1; }      /* 「원인 찾기」는 카드를 덮는 이름 단추 위에 놓인다 */
 .kpi-card .stat-foot > .go { font: inherit; font-size: var(--fs-sm); }
+/* 다시 계산하는 동안의 앞 숫자: 흐리게 두고 누를 수 없게 한다(위의 줄이 무엇을 계산하는 중인지 말한다) */
+[data-kpi-result] { transition: opacity .12s; }
+[data-kpi-result][data-old] { opacity: .4; margin-top: var(--gap-block); }
 .kpi-folds { margin-top: var(--gap-sec); }
 .kpi-dead td:last-child { white-space: normal; min-width: 280px; }
 .kpi-dead .btn[data-variant="link"] { height: auto; padding: 0; }
 .kpi-trial input { width: 120px; }
 .kpi-why { display: grid; gap: 2px; margin: 4px 0 0; padding-left: 16px; font-size: var(--fs-sm); color: var(--foreground); }
+.kpi-why small { display: block; color: var(--muted-foreground); font-size: var(--fs-xs); line-height: 18px; }      /* 경로 · 조치 이름 아래 줄: 붙여 쓰면 「인터록 여유맨 앞 값이 …」로 읽힌다 */
 /* 옆 판(지표 자세히): 결론 한 줄 → 구역(머리 13px 보조) → 접기 */
 [data-kpi-sheet] .sheet-head h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .kpi-sheet-status { font-size: var(--fs-sm); font-weight: 400; letter-spacing: 0; }
@@ -94,6 +98,18 @@
 .kpi-lines > li > div { min-width: 0; }
 .kpi-lines small { display: block; color: var(--muted-foreground); font-size: var(--fs-xs); line-height: 18px; }
 .kpi-lines > li > .go { flex: none; }
+/* 원인 처리 건: 같은 설비 · 같은 경보 · 같은 까닭끼리 한 묶음(까닭은 묶음에 한 번), 그 아래 처리 건마다 한 줄 */
+.kpi-groups > li { display: block; padding: 16px 0; }
+.kpi-group { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.kpi-cases { display: grid; margin: 8px 0 0; padding: 0; list-style: none; }
+.kpi-cases > li { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 6px 0; }
+.kpi-cases > li > div { min-width: 0; }
+.kpi-cases > li > .go { flex: none; }
+.kpi-groups .more-link { margin-top: 4px; padding-inline: 0; }
+.kpi-sheet-sec > .kv + .muted { margin-top: 8px; font-size: var(--fs-xs); line-height: 18px; }
+[data-kpi-sheet] .fold-body li > small { display: block; color: var(--muted-foreground); font-size: var(--fs-xs); line-height: 18px; }
+[data-kpi-sheet] .fold-body li + li { margin-top: 6px; }
+.kpi-folds .fold-body > .muted:first-child { margin: 8px 0; }
 @media (max-width: 900px) {
   .kpi-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -126,7 +142,7 @@
 .sys-band-s { font-size: 14px; fill: var(--cv-ink-2); }
 .sys-band-n { font-size: 14px; fill: var(--cv-ink-2); }
 .sys-info .sys-warn { color: color-mix(in srgb, var(--cv-amber) 70%, var(--cv-ink)); } .sys-info .sys-warn b { color: inherit; }
-#sysInfo { padding: 12px 16px; gap: 2px 16px; } #sysInfo p { line-height: 19px; }      /* 그림의 빈 칸 높이에 맞춘다 */
+#sysInfo { padding: 10px 16px; gap: 0 16px; font-size: 13.5px; } #sysInfo p { line-height: 19px; font-size: 13.5px; }      /* 그림의 빈 칸 높이에 맞춘다 — 글자는 그림의 글(13px 이상)과 같은 치수 */
 .sys-info .sys-nets { color: var(--cv-ink-3); white-space: nowrap; }
 .sys-row-bg { fill: rgb(15 23 42 / .028); }      /* 계층 하나 걸러 옅은 띠 — 아홉 계층이 세 영역을 가로지르는 줄로 읽힌다 */
 .sys-row-t { font-size: 14px; font-weight: 600; fill: var(--cv-ink); }
@@ -172,7 +188,9 @@
 .sys-diff { display: grid; grid-template-columns: 20px 132px minmax(0, 1fr); gap: 0 12px; align-items: baseline; padding: 16px 0; border-top: 1px solid var(--border); font-size: var(--fs-sm); line-height: 22px; }
 .sys-diff .ic { width: 16px; height: 16px; align-self: start; margin-top: 3px; color: var(--muted-foreground); }
 .sys-diff dt { font-weight: 600; color: var(--foreground); }
-.sys-diff dd { margin: 0; color: var(--muted-foreground); }
+.sys-diff dd { display: grid; gap: 4px; margin: 0; color: var(--foreground); }
+.sys-diff .sys-real { color: var(--muted-foreground); }
+.sys-diff .sys-real > b { margin-right: 6px; font-weight: 600; }
 @media (max-width: 1100px) {
   .sys-diffs { grid-template-columns: minmax(0, 1fr); }
 }

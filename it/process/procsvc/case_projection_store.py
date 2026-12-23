@@ -1,9 +1,35 @@
-"""SQLite source snapshot and graph intent share one commit; no network under lock."""
+"""SQLite source rows (cases) and graph intent share one commit; no network under lock."""
 import hashlib
 import json
 import time
 
 RETRY_MAX_S = 300        # 그래프가 받지 못한 행을 다시 보내는 가장 긴 간격(초)
+
+
+def canonical(value) -> str:
+    """같은 내용이면 같은 글 — 저장 · 그래프 반영이 바뀌었는지 가르는 해시의 바탕."""
+    try:
+        return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))
+    except TypeError:        # 글 열쇠와 글 아닌 열쇠가 섞인 묶음 — 저장하면 모두 글이 된다
+        return json.dumps(json.loads(json.dumps(value,ensure_ascii=False)),ensure_ascii=False,sort_keys=True,separators=(',',':'))
+
+
+def put_case(db,kind,sid,value):
+    """사건 · 판단 하나를 저장한다. 이미 있는 줄은 내용만 바꿔 처음 자리(rowid)를 지킨다 — 다시 켤 때 차례가 같다."""
+    incident=(value.get('origin') or {}).get('incident') if kind=='DecisionCase' else None
+    db.execute('insert into cases(kind,id,incident,body) values(?,?,?,?) on conflict(kind,id) do update set incident=excluded.incident,body=excluded.body',
+               (kind,sid,incident,json.dumps(value,ensure_ascii=False)))
+
+
+def stored_case(db,kind,sid):
+    """저장한 사건 · 판단 하나의 원문(없으면 None)."""
+    row=db.execute('select body from cases where kind=? and id=?',(kind,sid)).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def stored_decisions_of(db,incident):
+    """그 사건에서 난 판단 {id: 원문}."""
+    return {sid:json.loads(body) for sid,body in db.execute("select id,body from cases where kind='DecisionCase' and incident=?",(incident,))}
 
 
 class CaseProjectionStore:
@@ -24,24 +50,34 @@ class CaseProjectionStore:
                 request_id text primary key,fingerprint text not null,result text not null)''')
             # 옛 판은 그래프가 받은 행을 처리 표시만 하고 남겼다 — 다시 켤 때 지운다(finish_case_projection 참고)
             self.db.execute('delete from case_projection_outbox where processed_at is not null')
-            row=self.db.execute('select body from snapshot where id=1').fetchone()
-            if row:self._enqueue_case_snapshot(json.loads(row[0]))
+            # 저장은 됐는데 반영 대기열에는 없는 것(그 사이 꺼짐 · 옛 판의 파일)을 채운다
+            self._enqueue_cases(self._stored_cases())
 
-    def _enqueue_case_snapshot(self,data,force=False):
-        # Caller holds both Store lock and SQLite transaction. Serialize from the
-        # exact saved snapshot, never from mutable live objects a second time.
-        values={('Incident',i['id']):i for i in data.get('incidents',[])}
-        values.update({('DecisionCase',key):value for key,value in data.get('book',{}).items()})
-        known={(kind,sid):digest for kind,sid,digest in self.db.execute('select kind,source_id,digest from case_projection_source')}
-        encoded={key:json.dumps(values.get(key),ensure_ascii=False,sort_keys=True,separators=(',',':')) for key in values.keys() | known.keys()}
-        digests={key:hashlib.sha256(body.encode()).hexdigest() for key,body in encoded.items()}
-        changed_incidents={sid for (kind,sid),digest in digests.items() if kind=='Incident' and known.get((kind,sid))!=digest}
-        for key in values.keys() | known.keys():
-            body,digest=encoded[key],digests[key]
-            dependency_changed=(key[0]=='DecisionCase' and ((values.get(key) or {}).get('origin') or {}).get('incident') in changed_incidents)
-            if not force and known.get(key)==digest and not dependency_changed:continue
-            self.db.execute('insert into case_projection_outbox(kind,source_id,body,created_at) values(?,?,?,?)',(*key,body,time.time()))
-            self.db.execute('insert or replace into case_projection_source values(?,?,?)',(*key,digest))
+    def _stored_cases(self):
+        """저장한 사건 · 판단 전부 {(종류, id): 원문} + 전에 반영했지만 지금 없는 것(None — 지운 것)."""
+        stored={(kind,sid):json.loads(body) for kind,sid,body in self.db.execute('select kind,id,body from cases')}
+        gone={(kind,sid):None for kind,sid in self.db.execute('select kind,source_id from case_projection_source')}
+        return {**gone,**stored}
+
+    def _enqueue_cases(self,changed,force=False):
+        """바뀐 것(changed — {(종류, id): 원문 · 지운 것은 None})을 그래프 반영 대기열에 넣는다. 사건이 바뀌면 그 사건의 판단도 함께(판단 노드가 사건을 잇는다).
+        부르는 쪽이 저장과 같은 SQLite 트랜잭션 안에서 부른다 — 대기열의 원문은 방금 저장한 바로 그 내용이다."""
+        incidents=[]
+        for (kind,sid),value in changed.items():
+            body=canonical(value);digest=hashlib.sha256(body.encode()).hexdigest()
+            row=self.db.execute('select digest from case_projection_source where kind=? and source_id=?',(kind,sid)).fetchone()
+            if not force and row and row[0]==digest:continue
+            if kind=='Incident':incidents.append(sid)
+            self._enqueue_case(kind,sid,body,digest)
+        for incident in [] if force else incidents:
+            for sid,value in stored_decisions_of(self.db,incident).items():
+                if ('DecisionCase',sid) in changed:continue
+                body=canonical(value)
+                self._enqueue_case('DecisionCase',sid,body,hashlib.sha256(body.encode()).hexdigest())
+
+    def _enqueue_case(self,kind,sid,body,digest):
+        self.db.execute('insert into case_projection_outbox(kind,source_id,body,created_at) values(?,?,?,?)',(kind,sid,body,time.time()))
+        self.db.execute('insert or replace into case_projection_source values(?,?,?)',(kind,sid,digest))
 
     def knowledge_projection_checkpoint(self,consumer):
         with self._lock:
@@ -50,10 +86,9 @@ class CaseProjectionStore:
 
     def enqueue_knowledge_cases(self,consumer,digest):
         with self._lock,self.db:
-            row=self.db.execute('select body from snapshot where id=1').fetchone()
             # Includes known deletions; never restore a tombstoned judgment from
             # an old payload merely because the knowledge graph changed.
-            self._enqueue_case_snapshot(json.loads(row[0]) if row else {},force=True)
+            self._enqueue_cases(self._stored_cases(),force=True)
             self.db.execute('insert or replace into knowledge_projection_checkpoint values(?,?,?)',(consumer,digest,time.time()))
 
     def case_projection_batch(self,limit=20):

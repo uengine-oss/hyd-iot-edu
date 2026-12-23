@@ -19,7 +19,7 @@ def validate(raw):
         raise ValueError('alertPolicy.patterns에 이 흐름이 받는 경보 종류가 필요합니다')
     for pattern,c in policy['patterns'].items():
         if not isinstance(pattern,str) or not PATTERN_RE.match(pattern) or not isinstance(c,dict):
-            raise ValueError(f'경보 종류 {pattern!r}의 꼴이 올바르지 않습니다 — 대문자로 시작하는 영문 대문자 · 숫자 · 밑줄(2~64자), 회복 계약은 객체')
+            raise ValueError(f'경보 종류 {pattern!r}의 꼴이 올바르지 않습니다. 대문자로 시작하는 영문 대문자 · 숫자 · 밑줄(2~64자), 회복 계약은 객체')
         if c.get('requireClear') is not True:
             raise ValueError(f'경보 {pattern}의 회복 계약에는 requireClear=true(원천의 해제)가 필요합니다')
         if any(k in c for k in ('tag','op','limit')):
@@ -35,7 +35,7 @@ def validate(raw):
             raise ValueError(f'경보 {pattern}의 이름(name)은 80자 이내 글입니다')
     fallback=policy.get('unsupported')
     if not isinstance(fallback,dict) or any(not isinstance(fallback.get(k),str) or not fallback[k].strip() for k in ('definition','version')):
-        raise ValueError('미지원 경보의 사람 검토 정의/버전을 지정하세요')
+        raise ValueError('받는 흐름이 없는 경보를 사람이 검토할 흐름과 판본을 지정하세요')
 
 
 def for_definition(raw,pattern):
@@ -43,7 +43,7 @@ def for_definition(raw,pattern):
     대신하지 않는다)."""
     policy=raw.get('alertPolicy')
     if policy is None:
-        raise ValueError(f"흐름 {raw.get('processDefinitionId')} {raw.get('version')}에는 경보 정책(alertPolicy)이 없어 경보를 받을 수 없습니다 — "
+        raise ValueError(f"흐름 {raw.get('processDefinitionId')} {raw.get('version')}에는 경보 정책(alertPolicy)이 없어 경보를 받을 수 없습니다. "
                          "경보 정책이 있는 판본을 배포하세요")
     c=policy['patterns'].get(pattern) if isinstance(pattern,str) else None
     criterion=(c['tag'],c['op'],c['limit']) if c and c.get('tag') else None      # 없으면 회복은 원천의 해제뿐(모듈 머리말)
@@ -60,4 +60,4 @@ def require_triage(defn):
     if not defn.activities or any(not engine.is_human(a) or a.get('tool')==CARD_TOOL
                                   or a.get('orchestration') not in engine.NO_MODE
                                   for a in defn.activities.values()):
-        raise ValueError('미지원 경보 경로는 조치 선택/에이전트/서비스 없는 사람 검토여야 합니다')
+        raise ValueError('받는 흐름이 없는 경보의 흐름은 사람이 검토하는 단계만 있어야 합니다(조치 선택 · AI · 시스템 단계 없음)')

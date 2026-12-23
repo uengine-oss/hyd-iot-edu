@@ -47,9 +47,9 @@ def call_patterns() -> list[dict]:
         with urllib.request.urlopen(agent_url() + "/api/ontology/patterns", timeout=15) as r:
             rows = json.loads(r.read())
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-        raise RuntimeError(f"판단 서비스(agent)에서 이상 패턴 목록을 읽지 못해 시험 시나리오를 정하지 못했습니다: {e}") from e
+        raise RuntimeError(f"판단 서비스에서 경보 목록을 읽지 못해 시험할 경보를 보일 수 없습니다. 잠시 뒤 다시 하세요. 까닭: {e}") from e
     if not isinstance(rows, list) or not all(isinstance(r, dict) and isinstance(r.get("code"), str) for r in rows):
-        raise RuntimeError("판단 서비스의 이상 패턴 목록 응답 형식이 올바르지 않습니다")
+        raise RuntimeError("판단 서비스가 보낸 경보 목록을 읽을 수 없습니다")
     return rows
 
 
@@ -99,13 +99,13 @@ def agent_profiles(rt, scenario_list: list[dict]) -> dict:
         for n in dict.fromkeys(assigned.get(u["id"], [])):
             row = store.get(n)
             skills.append({"name": n, "description": (row or {}).get("description") or "", "content": (row or {}).get("content") or "",
-                           **({} if row else {"missing": "스킬 저장소에 이 이름의 스킬 본문이 없습니다"})})
+                           **({} if row else {"missing": "이 스킬이 지워졌습니다"})})
         mine = steps.get(u["id"], [])
         note = None
         if mine and not any(s["definition_id"] in scenario_flows for s in mine):
             flows = " · ".join(dict.fromkeys(s["definition_name"] or s["definition_id"] for s in mine))
-            note = (f"이 에이전트가 맡는 흐름({flows})은 시험 시나리오(설비 이상 — {kinds})가 여는 흐름이 아니라 그 일을 여기서 재지 못합니다 "
-                    "— 시험하면 같은 설정으로 설비 이상 판단만 합니다")
+            note = (f"이 에이전트가 흐름에서 하는 일({flows})은 여기서 시험하지 못합니다. 여기서는 같은 도구와 스킬로 설비 경보({kinds})를 "
+                    "판단해 봅니다")
         out.append({"id": u["id"], "name": u.get("username") or u["id"], "goal": u.get("goal"), "model": u.get("model"),
                     "tools": list(run_servers(agent_settings(repo, tenant, u).tools, servers)), "skills": skills, "trial_note": note})
     return {"agents": out, "tenant_servers": servers}
@@ -117,7 +117,7 @@ def apply_variant(profile: dict, variant: dict | None) -> tuple[dict, dict]:
     drop_t, drop_s = csv_list(variant.get("without_tools")), csv_list(variant.get("without_skills"))
     unknown = [t for t in drop_t if t not in profile["tools"]] + [s for s in drop_s if s not in [k["name"] for k in profile["skills"]]]
     if unknown:
-        raise ValueError(f"에이전트 설정에 없는 도구·스킬은 뺄 수 없습니다: {', '.join(unknown)}")
+        raise ValueError(f"이 에이전트에 없는 도구나 스킬이라 뺄 수 없습니다: {', '.join(unknown)}")
     used = dict(profile, tools=[t for t in profile["tools"] if t not in drop_t],
                 skills=[k for k in profile["skills"] if k["name"] not in drop_s])
     return used, {"without_tools": drop_t, "without_skills": drop_s}
@@ -206,7 +206,7 @@ def said(t: dict) -> str:
     r = t.get("result") or {}
     dx = (r.get("diagnosis") or {}).get("top") or {}
     rec = r.get("recommended") or {}
-    return (f"{(t.get('setting') or {}).get('name') or t.get('agent_id')} — 원인 {dx.get('name') or dx.get('id') or '없음'} · "
+    return (f"{(t.get('setting') or {}).get('name') or t.get('agent_id')}: 원인 {dx.get('name') or dx.get('id') or '없음'} · "
             f"1순위 조치 {rec.get('name') or rec.get('sopId') or '없음'} · 도구 호출 {len(r.get('calls') or [])}회")
 
 
@@ -301,9 +301,9 @@ def call_agent(scenario: dict, agent: dict, entries: dict, tenant_servers: list[
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "replace")[:300]
-        raise RuntimeError(f"판단 서비스가 시험 실행을 거절했습니다 ({e.code}): {detail}") from e
+        raise RuntimeError(f"판단 서비스가 시험을 하지 못했습니다. 까닭({e.code}): {detail}") from e
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise RuntimeError(f"판단 서비스(agent)에 연결하지 못했습니다: {e}") from e
+        raise RuntimeError(f"판단 서비스에 연결하지 못했습니다. 잠시 뒤 다시 하세요. 까닭: {e}") from e
 
 
 class TrialService:
@@ -319,16 +319,16 @@ class TrialService:
     def _scenario(key, listed: list[dict]) -> dict:
         s = next((x for x in listed if x["key"] == key), None)
         if s is None:
-            raise ValueError(f"지식 지도의 설비 이상 경보와 설비로 만든 시나리오가 아닙니다: {key} — 시나리오 목록에서 고르세요")
+            raise ValueError(f"시험할 수 없는 경보입니다: {key}. 목록에서 다시 고르세요")
         return s
 
     def _snapshot(self, scenario: dict, snapshot_id: str | None, reuse_latest: bool) -> tuple[dict, bool]:
         if snapshot_id:
             s = self.store.get_snapshot(self.tenant, snapshot_id)
             if s is None:
-                raise LookupError("저장된 입력 스냅숏을 찾을 수 없습니다")
+                raise LookupError("다시 쓸 입력이 없습니다. 새 입력으로 시험하세요")
             if (s["asset"], s["pattern"]) != (scenario["asset"], scenario["pattern"]):
-                raise ValueError("입력 스냅숏의 시나리오가 고른 시나리오와 다릅니다")
+                raise ValueError("저장된 입력은 다른 경보나 설비의 것입니다. 새 입력으로 시험하세요")
             return s, True
         if reuse_latest:
             s = self.store.latest_snapshot(self.tenant, scenario)
@@ -340,7 +340,7 @@ class TrialService:
         agent_id = (side or {}).get("agent")
         profile = next((p for p in profiles if p["id"] == agent_id), None)
         if profile is None:
-            raise LookupError(f"에이전트를 찾을 수 없습니다: {agent_id}")
+            raise LookupError("고른 에이전트가 없습니다. 목록에서 다시 고르세요")
         used, variant = apply_variant(profile, side.get("variant"))
         out = self.evaluate(scenario, used, snap["entries"], servers)
         trial, added = out["trial"], out.get("added") or {}
@@ -360,19 +360,19 @@ class TrialService:
         sides = [s for s in (body.get("a"), body.get("b")) if s]
         if not sides:
             raise ValueError("시험할 에이전트를 하나 이상 고르세요")
-        progress.plan([("input", "입력 스냅숏 준비")] + [(f"side:{i}", f"에이전트 {'AB'[i]} 시험") for i in range(len(sides))]
+        progress.plan([("input", "입력 준비")] + [(f"side:{i}", f"에이전트 {'AB'[i]} 시험") for i in range(len(sides))]
                       + ([("compare", "두 결과 비교")] if len(sides) > 1 else []))
         progress.start("input")
         p = agent_profiles(self.rt, listed)
         snap, reused = self._snapshot(scenario, body.get("snapshot"), bool(body.get("reuse_latest")))
-        progress.done("input", f"지난 시험의 입력을 다시 씀 · 고정된 값 {len(snap['entries'])}개" if reused
-                      else "새 입력 스냅숏을 만듦 — 시험이 원천에서 처음 읽는 값이 여기에 고정됩니다")
+        progress.done("input", f"지난 시험에서 읽은 값 {len(snap['entries'])}개를 그대로 씁니다" if reused
+                      else "새 입력으로 시작합니다. A가 읽은 값을 B도 그대로 씁니다" if len(sides) > 1 else "새 입력으로 시작합니다")
         trials = []
         for i, side in enumerate(sides):
             progress.start(f"side:{i}")
             held = len(snap["entries"])
             trials.append(self._run_one(scenario, snap, p["agents"], p["tenant_servers"], side))
-            progress.done(f"side:{i}", f"{said(trials[-1])} · 이번에 고정한 입력 값 {len(snap['entries']) - held}개")
+            progress.done(f"side:{i}", f"{said(trials[-1])} · 새로 읽은 값 {len(snap['entries']) - held}개")
         out = {"scenario": scenario, "snapshot": {"id": snap["id"], "created_at": snap["created_at"], "reused": reused,
                                                   "entries": len(snap["entries"])},
                "a": trials[0], "b": trials[1] if len(trials) > 1 else None}
@@ -385,7 +385,7 @@ class TrialService:
     def diff(self, a_id: str, b_id: str) -> dict:
         ta, tb = self.store.get_trial(self.tenant, a_id), self.store.get_trial(self.tenant, b_id)
         if ta is None or tb is None:
-            raise LookupError("저장된 시험 실행을 찾을 수 없습니다")
+            raise LookupError("이 시험 기록이 없습니다. 지워졌을 수 있습니다")
         return {"a": ta, "b": tb, "diff": compare(ta, tb)}
 
 
@@ -434,6 +434,6 @@ def register(app, *, runtime_factory, evaluate=None):
             svc = service()
             t = svc.store.get_trial(svc.tenant, trial_id)
             if t is None:
-                raise LookupError("저장된 시험 실행을 찾을 수 없습니다")
+                raise LookupError("이 시험 기록이 없습니다. 지워졌을 수 있습니다")
             return t
         return await run(work)

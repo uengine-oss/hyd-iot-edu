@@ -122,11 +122,11 @@ def agents(repo, tenant_id) -> list[dict]:
 
 
 NOT_READY = 'AI 에이전트가 아직 켜지는 중이거나 꺼져 있어 질문을 보내지 않았습니다. 1분 뒤 다시 보내고, 계속되면 시작.bat을 다시 실행하세요.'
-NOT_PICKED = ('{age}초째 답할 AI 에이전트가 질문을 맡지 않았습니다 — AI 에이전트에 연결할 수 없습니다. 시작.bat을 다시 실행하면 이어서 답합니다'
-              '(처리 과정 보기에서 닫을 수도 있습니다).')
-BUSY = '{age}초째 대기 중 — AI 에이전트는 켜져 있습니다(앞 작업을 처리하는 중일 수 있습니다).'
+NOT_PICKED = ('{age}초를 기다렸지만 AI 에이전트가 꺼져 있어 질문을 받지 못했습니다. 시작.bat을 다시 실행하면 이어서 답합니다. '
+              '답을 기다리지 않으려면 [처리 건에서 보기]로 열어 이 질문을 닫으세요.')
+BUSY = '{age}초째 기다리는 중입니다. AI 에이전트는 켜져 있고, 앞 작업을 먼저 하고 있을 수 있습니다.'
 RUNTIME_NOT_READY = '질문을 받을 처리 흐름 서비스가 아직 켜지는 중입니다. 1분 뒤 다시 보내세요.'
-BAD_REQUEST_ID = '요청 번호의 형식이 올바르지 않습니다 — 화면을 새로 고친 뒤 다시 보내세요.'
+BAD_REQUEST_ID = '질문을 보내지 못했습니다. 화면을 새로 고친 뒤 다시 보내세요.'
 
 
 def request_uuid(value) -> str:
@@ -154,7 +154,7 @@ def check_question(question) -> str:
         raise ValueError('질문을 입력하세요')
     q = question.strip()
     if len(q) > MAX_QUESTION_CHARS:
-        raise ValueError(f'질문은 {MAX_QUESTION_CHARS}자 이하로 적어 주세요 (지금 {len(q)}자)')
+        raise ValueError(f'질문은 {MAX_QUESTION_CHARS}자까지 적습니다(지금 {len(q)}자)')
     return q
 
 
@@ -162,7 +162,7 @@ def check_agent(repo, tenant_id, agent_id) -> dict:
     agent_id = (agent_id or DEFAULT_AGENT).strip()
     found = next((a for a in agents(repo, tenant_id) if a['id'] == agent_id), None)
     if found is None:
-        raise LookupError(f'질문에 답할 수 있는 에이전트가 아닙니다: {agent_id} (에이전트 목록에서 고르세요)')
+        raise LookupError('이 에이전트에게는 질문할 수 없습니다. 목록에서 다시 고르세요')
     return found
 
 
@@ -199,10 +199,10 @@ def start(rt, question, agent_id=None, by=None, request_id=None, *, definitions_
     if previous:
         endpoint = next((b.get('endpoint') for b in previous.get('role_bindings',[]) if b.get('name')==ROLE),None)
         if engine.variables(previous).get('question') != q or endpoint != agent['id']:
-            raise ValueError('이 요청 ID는 다른 질문·에이전트에 이미 사용됐습니다')
+            raise ValueError('질문을 보내는 사이에 질문이나 에이전트가 바뀌었습니다. 화면을 새로 고친 뒤 다시 보내세요')
         previous_binding = (engine.variables(previous).get('_runtime_coalescing') or {}).get('key')
         if previous_binding != binding:
-            raise ValueError('이 요청 ID는 다른 에이전트 조건에 사용됐거나 기존 조건을 확인할 수 없습니다. 기존 질문을 확인하거나 새 질문을 보내세요')
+            raise ValueError('질문을 보내는 사이에 에이전트의 설정이 바뀌었습니다. 지난 질문에서 앞 질문을 보거나, 새 질문으로 보내세요')
         return view(rt,previous['proc_inst_id'])
     from .inbox import actor_or_400
     asked_by = actor_or_400(by)[:120]
@@ -261,7 +261,7 @@ def _failed(output, is_error, tool=None) -> str | None:
                 rows = json.loads(env['result'])
                 if isinstance(rows,dict) and isinstance(rows.get('rows'),list) and not any(rows.get(k) for k in ('error','isError','is_error')):
                     if not rows['rows'] and rows.get('truncated'):
-                        return '응답 한도로 결과가 생략됐습니다. 필요한 이름·속성을 좁혀 추가 조회하세요'
+                        return '결과가 너무 커서 받지 못했습니다'
                     rows=rows['rows']
                 if isinstance(rows, list) and all(isinstance(row, dict) for row in rows):
                     return None
@@ -276,6 +276,31 @@ def _preview(value, n=600) -> str:
     text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
     text = ' '.join(str(text).split())
     return text if len(text) <= n else text[:n] + '…'
+
+
+RESULT_MAX = 200_000      # 근거의 「실제 조회 결과」로 보내는 글의 한도. 넘으면 남은 글자 수를 말한다
+
+
+def result_text(value) -> str:
+    """근거의 「실제 조회 결과」 — 도구가 돌려준 데이터를 끝까지. 도구 서버와 실행기가 두른 껍데기({"result": "[…]"} · TextContent 목록)만 벗기고 값은 고치지 않는다.
+    전에는 진행 줄의 짧은 글(_preview 600자, 줄바꿈 없앰)을 그대로 보내, 에이전트의 요약과 견줄 값이 잘린 뒤에 있었다(5회차 03편)."""
+    while True:
+        if isinstance(value, str):
+            try:
+                inner = json.loads(value)
+            except ValueError:
+                break
+            if not isinstance(inner, (dict, list)):
+                break
+            value = inner
+        elif isinstance(value, dict) and set(value) == {'result'} and isinstance(value['result'], (str, dict, list)):
+            value = value['result']
+        elif isinstance(value, list) and value and all(isinstance(x, dict) and x.get('type') == 'text' and isinstance(x.get('text'), str) for x in value):
+            value = '\n'.join(x['text'] for x in value)
+        else:
+            break
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=2, default=str)
+    return text if len(text) <= RESULT_MAX else f'{text[:RESULT_MAX]}\n… (뒤 {len(text) - RESULT_MAX:,}자는 싣지 않았습니다)'
 
 
 def _event_value(event, direction, payload_loader):
@@ -510,13 +535,13 @@ def result_comparison(claimed, calls):
     """A warning about literal numbers/ids, never a semantic truth certificate (units/calculations may differ)."""
     originals = [c.get('_output') for c in calls if c.get('output_complete')]
     if not originals or len(originals) != len(calls):
-        return {'status': 'unavailable', 'note': '조회 결과 원문 전체가 없어 답의 수치·ID를 대조하지 못했습니다'}
+        return {'status': 'unavailable', 'note': '조회 결과 원문이 다 남아 있지 않아 답의 수치·ID를 대조하지 못했습니다'}
     present, numbers, times, dates = _present(originals)
     stated = literal_facts(claimed)
     missing = [stated[k] for k in sorted(stated) if k not in present and not _same_value(stated[k], numbers, times, dates)]
     return {'status': 'review' if missing else 'literal_match', 'missing': missing,
-            'note': ('조회 결과에서 찾지 못한 수치·ID가 있습니다. 계산·단위 환산 또는 잘못 옮긴 값인지 확인하세요' if missing else
-                     '수치·ID를 조회 결과와 대조했습니다. 답의 의미와 계산이 맞다는 보증은 아닙니다')}
+            'note': ('조회 결과에서 찾지 못한 수치·ID가 있습니다. 에이전트가 계산하거나 단위를 바꾼 값인지, 잘못 옮긴 값인지 확인하세요' if missing else
+                     '수치·ID를 조회 결과와 대조했습니다. 답의 뜻과 계산이 맞는지까지는 보지 않았습니다')}
 
 
 def verdict(output, calls) -> dict:
@@ -529,7 +554,7 @@ def verdict(output, calls) -> dict:
     claimed = output.get('answer')
     if not data_ok:
         return {'kind': 'unanswerable', 'by': 'server', 'claimed': claimed,
-                'reason': '에이전트가 답을 냈지만 이 질문을 처리하며 성공한 도구 조회가 하나도 없습니다 — 근거 없는 답이라 답으로 보이지 않습니다'}
+                'reason': '에이전트가 답을 냈지만, 성공한 조회가 하나도 없어 근거가 없습니다. 그래서 답으로 보이지 않습니다'}
     evidence = []
     for item in output.get('evidence') or []:
         matches = [c for c in data_ok if _matches(item, c)]
@@ -539,11 +564,11 @@ def verdict(output, calls) -> dict:
         hit = matches[0] if len(identities) == 1 else None
         evidence.append({'tool': item.get('tool'), 'query': item.get('query'), 'result': item.get('result'),
                          'verified': hit is not None, 'call': hit and hit['id'],
-                         'actual_result': hit and hit.get('output_text'),
+                         'actual_result': result_text(hit['_output']) if hit and hit.get('_output') is not None else None,
                          'result_check': result_comparison(item.get('result'), matches) if hit else None})
     if not any(e['verified'] for e in evidence):
         return {'kind': 'unanswerable', 'by': 'server', 'claimed': claimed, 'evidence': evidence,
-                'reason': (f'에이전트가 근거로 적은 질의 {len(evidence)}개를 이 작업의 실제 도구 호출 기록(성공 {len(data_ok)}건)에서 찾지 못했습니다 — '
+                'reason': (f'에이전트가 근거로 적은 조회 {len(evidence)}개가 실제로 한 조회(성공 {len(data_ok)}건)에 없습니다. '
                            '근거를 확인할 수 없어 답으로 보이지 않습니다')}
     return {'kind': 'answered', 'answer': claimed, 'evidence': evidence, 'note': output.get('note'),
             'answer_check': result_comparison(claimed, [c for c in data_ok if any(e['call'] == c['id'] for e in evidence)]),
@@ -579,25 +604,25 @@ def retry(rt, proc_inst_id, request_id, by, reason):
     """Explicit recovery of the same failed question; never reset its budget."""
     request_id = request_uuid(request_id)
     if not isinstance(reason,str) or not reason.strip() or len(reason)>1000:
-        raise ValueError('재개 사유를 1000자 이내로 적으세요')
+        raise ValueError('다시 하는 까닭을 1,000자 이내로 적으세요')
     with rt._transition(proc_inst_id):
         inst = _instance(rt,proc_inst_id)
         if not by or engine.variables(inst).get('asked_by') != by:
-            raise PermissionError('질문한 사람과 재개 요청자가 다릅니다')
+            raise PermissionError('질문한 사람만 다시 하게 할 수 있습니다')
         wi = _task(rt,inst)
-        if not wi:raise ValueError('질문의 작업을 찾을 수 없습니다')
+        if not wi:raise ValueError('이 질문의 기록을 찾을 수 없습니다. 새 질문으로 보내세요')
         history = [e for e in rt.repo.list_events(todo_id=wi['id'])
                    if isinstance(e.get('data'),dict) and e['data'].get('ask_retry_id')]
         previous = next((e for e in history if e['data']['ask_retry_id']==request_id),None)
         if previous:
             if previous['data'].get('reason') != reason or previous['data'].get('by') != by:
-                raise ValueError('같은 재개 요청 ID의 내용이 다릅니다')
+                raise ValueError('다시 하는 까닭이 앞에 보낸 것과 다릅니다. 화면을 새로 고친 뒤 다시 하세요')
             return view(rt,proc_inst_id)
         if inst['status']!='RUNNING' or wi['status']!='IN_PROGRESS' or wi.get('draft_status')!='FAILED':
-            raise ValueError('실패해 멈춘 질문만 같은 작업으로 재개할 수 있습니다')
-        if len(history)>=2:raise ValueError('같은 질문의 재개는 2회까지입니다. 처리 과정의 원문을 시스템 관리자에게 보여 주세요')
+            raise ValueError('실패해 멈춘 질문만 다시 하게 할 수 있습니다')
+        if len(history)>=2:raise ValueError('같은 질문은 두 번까지만 다시 합니다. 질문을 바꿔 새로 보내거나, 처리 과정의 원문을 시스템 관리자에게 보여 주세요')
         rt.repo.record_events([dict(job_id='ask-retry:'+request_id,todo_id=wi['id'],proc_inst_id=proc_inst_id,
-            crew_type='human',event_type='task_working',data=dict(type='notice',name='실패한 질문 재개',
+            crew_type='human',event_type='task_working',data=dict(type='notice',name='실패한 질문 다시 하기',
             ask_retry_id=request_id,by=by,reason=reason,retry_number=len(history)+1))])
         wi['feedback'] = dict(wi.get('feedback') or {},text=reason.strip(),by=by,kind='human_retry')
         wi.update(draft_status='FB_REQUESTED',consumer=None,lease_until=None)
@@ -617,7 +642,7 @@ def _error_reason(events) -> str | None:
 
 def _state(inst, wi, events, now=None) -> tuple[str, str]:
     if wi is None:
-        return 'broken', '이 질문의 처리 단계를 찾지 못했습니다 — 처리 과정 보기를 시스템 관리자에게 보여 주세요'
+        return 'broken', '이 질문의 처리 단계를 찾지 못했습니다. [처리 건에서 보기]로 연 화면을 시스템 관리자에게 보여 주세요'
     # P2 (audit2 2026-10-23): 사람이 [닫기]로 닫은 질문은 처리 건이 COMPLETED(기술 끝 closed-by-human)이고 작업이 CANCELLED 다 — 처리 건
     # 상태만 보고 '답이 나왔습니다'로 읽으면 답 없는 질문에 서버 판정까지 붙었다. 닫힘을 먼저 본다.
     if (wi['status'] == 'CANCELLED' or inst.get('status') in ('CANCELLED', 'TERMINATED')
@@ -626,24 +651,24 @@ def _state(inst, wi, events, now=None) -> tuple[str, str]:
         # 사람 id 가 학생 화면에 보였다(2026-11-24 적대 검토)
         closed = next((e for e in reversed(events or []) if e.get('job_id') == 'TASK_CLOSED' and e.get('todo_id') == wi['id']), None)
         reason = str(((closed or {}).get('data') or {}).get('reason') or '').strip()
-        return 'closed', '사람이 닫은 질문입니다' + (f' — 사유: {reason}' if reason else '')
+        return 'closed', '사람이 닫은 질문입니다' + (f'. 사유: {reason}' if reason else '')
     if wi['status'] == 'DONE' or inst.get('status') == 'COMPLETED':
         return 'done', '답이 나왔습니다'
     if wi['status'] == 'PENDING':
-        return 'failed', '답을 받지 못했습니다: ' + (wi.get('log') or _error_reason(events) or '처리 흐름이 에이전트의 답을 받지 못해 멈췄습니다')
+        return 'failed', '답을 받지 못했습니다: ' + (wi.get('log') or _error_reason(events) or '에이전트의 답이 오지 않아 멈췄습니다')
     ds = wi.get('draft_status')
     fb = wi.get('feedback') if isinstance(wi.get('feedback'), dict) else {}
     if ds == 'FAILED':
-        return 'failed', _error_reason(events) or '에이전트 실행이 실패했습니다(사유 기록 없음). 처리 과정을 시스템 관리자에게 보여 주세요.'
+        return 'failed', _error_reason(events) or '에이전트가 일하다가 멈췄고 까닭이 기록되지 않았습니다. 처리 과정을 시스템 관리자에게 보여 주세요.'
     if ds == 'HUMAN_ASKED':
-        return 'asking', '에이전트가 사람에게 묻고 기다립니다 — 「처리 건에서 보기」에서 답하거나, 답하지 않으려면 사유를 적고 닫을 수 있습니다'
+        return 'asking', '에이전트가 사람에게 물어보고 답을 기다립니다. 「처리 건에서 보기」에서 답하거나, 사유를 적고 닫으세요'
     if ds == 'FB_REQUESTED' and fb.get('kind') == 'validation':
-        return 'correcting', '에이전트의 답이 정해진 답 형식과 달라 다시 고쳐 쓰라고 돌려보냈습니다: ' + str((fb.get('history') or [''])[-1])[:300]
+        return 'correcting', '에이전트의 답이 정해진 형식과 달라 다시 쓰게 했습니다: ' + str((fb.get('history') or [''])[-1])[:300]
     if wi['status'] == 'SUBMITTED':
-        return 'submitted', '에이전트가 답을 냈습니다 — 처리 흐름이 받는 중입니다'
+        return 'submitted', '에이전트가 답을 냈습니다. 확인하는 중입니다'
     if ds == 'STARTED':
         return 'running', '에이전트가 조회하는 중'
-    return 'waiting', '답할 AI 에이전트가 아직 질문을 맡지 않았습니다'
+    return 'waiting', 'AI 에이전트가 질문을 받기를 기다리는 중입니다'
 
 
 def view(rt, proc_inst_id, *, worker_probe=None, now=None) -> dict:
@@ -683,7 +708,7 @@ def _view(rt, proc_inst_id, now=None) -> dict:
         out['result'] = verdict((wi or {}).get('output'), calls)
         if out['result'].get('kind') == 'unanswerable':
             # 2026-10-25 수업 한 바퀴: 답하지 못한 질문의 머리말이 「답이 나왔습니다」였다(아래 카드는 「답할 수 없음」)
-            out['message'] = '답할 수 없음 — 아래 이유를 확인하세요'
+            out['message'] = '답할 수 없음. 아래 이유를 확인하세요'
     out['_waited_s'] = _age_s((wi or {}).get('start_date') or inst.get('start_date'), now) if state == 'waiting' else None
     return out
 
@@ -712,12 +737,12 @@ def reset(rt, by=None) -> dict:
     hidden = rt.repo.hide_instances(rt.tenant_id, DEFINITION_ID, done + closed) if done or closed else 0
     kept = len(runs) - len(done) - len(closed)
     return {'hidden': hidden, 'closed_stopped': len(closed), 'kept_running': kept,
-            'note': '끝난 질문 기록을 목록에서 지웠습니다. 질문 정의 · 에이전트 · 업무 DB · 지식은 질문으로 바뀌지 않아 그대로입니다'
-                    + (f' · 실패해 멈춰 있던 질문 {len(closed)}건은 닫고 지웠습니다' if closed else '')
-                    + (f' · 진행 중인 질문 {kept}건은 끝난 뒤 지울 수 있습니다' if kept else '')}
+            'note': '끝난 질문 기록을 목록에서 지웠습니다. 에이전트 · 업무 DB · 지식은 그대로입니다'
+                    + (f'. 실패해 멈춰 있던 질문 {len(closed)}건은 닫고 지웠습니다' if closed else '')
+                    + (f'. 진행 중인 질문 {kept}건은 끝난 뒤 지울 수 있습니다' if kept else '')}
 
 
-STOPPED_CLOSE_REASON = '끝난 질문 기록 지우기 — 실패해 멈춘 질문을 닫음'
+STOPPED_CLOSE_REASON = '끝난 질문 기록을 지우면서 멈춘 질문을 닫음'
 
 
 def _the_person(rt) -> str | None:
@@ -783,7 +808,7 @@ def register(app, *, runtime_factory, definitions_dir, worker_probe):
         except WorkerUnavailable as e:
             raise HTTPException(503, str(e)) from e
         except KeyError as e:
-            raise HTTPException(404, f'그런 질문이 없습니다: {e.args[0] if e.args else ""}') from e
+            raise HTTPException(404, '이 질문의 기록이 없습니다. 목록에서 지웠을 수 있습니다') from e
         except LookupError as e:
             raise HTTPException(404, str(e)) from e
         except ValueError as e:

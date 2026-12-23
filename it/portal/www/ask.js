@@ -1,7 +1,7 @@
 /* B5 에이전트에게 질문하기 — window.hydAsk.mount(el). 주소 #/ask
    질문 하나 = 처리 건 하나(정식 정의 ask_agent). 답할 에이전트를 고르고 보내면, 입력창 위에 지금 하는 일 한 줄(부르는 도구 · 걸린 시간)이 흐르고
    에이전트가 무엇을 읽고 불렀는지가 실시간 상자에 한 줄씩 붙는다(디자인기준 7절 — hydLive.agentWork: 도구 호출이 생기는 대로, 연결이 끊긴 동안만 다시 묻는다).
-   끝나면 그 자리에 답이 온다: 답(결론) → 근거(접기 — 실행한 쿼리 · 조회 결과 · 실행 기록에서 확인됐는지) → 처리 과정(접기) 또는 「답할 수 없음 + 이유」, 그리고 「처리 건에서 보기 →」.
+   끝나면 그 자리에 답이 온다: 답(결론) → 근거(접기 — 근거마다 도구 이름 · 실행 기록에서 확인됐는지 → 에이전트 요약 → 실제 조회 결과(표) → 쿼리) → 처리 과정(접기) 또는 「답할 수 없음 + 이유」, 그리고 「처리 건에서 보기 →」.
    한 질문 → 한 답(이전 질문을 기억하지 않음). 서버: process GET/POST /api/ask* (it/process/procsvc/ask.py).
    짜임(디자인기준 5-5 — 본: process-gpt-lite ChatColumn · Composer): 왼쪽 좁은 칸에 지난 질문 목록, 가운데 한 칸(최대 720px)에 질문과 답, 바닥에 입력창
    (둥근 상자 — 왼쪽 아래 답할 에이전트 고르기, 오른쪽 아래 보내기 원 단추). 빈 대화에는 질문 예 알약 둘.
@@ -10,16 +10,22 @@
   const LIVE = new Set(['waiting', 'running', 'submitted', 'correcting', 'asking']);
   const STATE = { waiting: ['대기 중', ''], running: ['조회 중', 'run'], submitted: ['정리 중', 'run'], correcting: ['답 형식 확인 중', 'warn'],
     asking: ['사람에게 질문', 'warn'], done: ['답변 완료', 'ok'], failed: ['실패', 'danger'], closed: ['사람이 닫음', ''], broken: ['오류', 'danger'] };
-  const A = { el: null, status: null, statusErr: '', agents: [], agent: '', wanted: '', wantedMiss: '', draft: '', sending: false, err: '', cur: null, history: null, timer: null, histErr: '',
+  const A = { el: null, status: null, statusErr: '', agents: [], agent: '', wanted: '', wantedMiss: '', draft: sessionStorage.getItem('hyd.ask.draft') || '', readErr: '', sending: false, err: '', cur: null, history: null, timer: null, histErr: '',
     work: null, workHost: null, workFor: null, processOpen: false, evidenceOpen: false, retryNote: '', retryId: null };
   const api = path => API.process + '/api/ask' + path;
+  const setDraft = q => { A.draft = q; if (q) sessionStorage.setItem('hyd.ask.draft', q); else sessionStorage.removeItem('hyd.ask.draft'); };      // 적던 질문은 다른 화면에 다녀오거나 새로 고쳐도 남는다
   const uuid = () => UI.uuid();   // 비보안 문맥(IP 주소로 연 포털)에서도 같은 공용 생성기
   const icon = (name, cls) => UI.icon(name, cls);
   const tag = (label, tone) => `<span class="tag"${tone ? ` data-tone="${tone}"` : ''}>${esc(label)}</span>`;
   const alertBox = (name, title, body, variant) => `<div class="alert"${variant ? ` data-variant="${variant}" role="alert"` : ' role="status"'}>${icon(name)}<h2>${esc(title)}</h2>${body ? `<section>${body}</section>` : ''}</div>`;
-  // AI 키 없이 도는 재생 모드: 저장된 답이 있는 질문에만 답한다 — 그 질문을 예시 단추로 보이고, 다시 진행은 같은 거절이라 숨긴다
+  // AI 키 없이 도는 재생 모드: 저장된 답이 있는 질문에만 답한다 — 그 질문을 늘 고를 수 있게 단추로 보이고, 다시 진행은 같은 거절이라 숨긴다
   const replay = () => A.status?.worker?.ai_mode === 'replay';
   const recorded = () => A.status?.worker?.replay_questions || [];
+  // 같은 질문인가: 띄어쓰기와 끝의 물음표 · 마침표 차이는 같은 질문이다(답을 찾는 쪽과 같은 기준 — worker ai_replay.question_case). 글자째 비교하면 물음표 하나를 더 적은 질문에 「답을 받지 못합니다」라고 했다
+  const flat = q => { const t = String(q || '').trim().split(/\s+/).join(' '); return t.replace(/[ ?？.!。]+$/, '') || t; };
+  const answerable = q => recorded().some(x => flat(x) === flat(q));
+  // 저장된 답이 없는 질문을 보내 답을 받지 못했다 — 그 자리에서 답할 수 있는 질문을 다시 고르게 한다
+  const noSavedAnswer = v => !!v && v.state === 'failed' && replay() && recorded().length > 0 && !answerable(v.question);
 
   async function loadStatus() {
     try {
@@ -48,16 +54,17 @@
     A.sending = true; A.err = ''; render();
     try {
       A.cur = await postJ(api(''), { question: q, agent: A.agent || null, by: ((window.hydInbox && window.hydInbox.me && window.hydInbox.me()) || {}).name || '', request_id: uuid() });
-      A.draft = ''; A.processOpen = false; A.evidenceOpen = false; const t = A.el.querySelector('#askText'); if (t) t.value = '';
+      setDraft(''); A.processOpen = false; A.evidenceOpen = false; const t = A.el.querySelector('#askText'); if (t) t.value = '';
       poll();
       loadHistory().then(render);
     } catch (e) { A.err = e.message; }
     finally { A.sending = false; A.pending = null; render(); }
   }
   async function open(id) {
+    A.readErr = '';
     if (A.cur?.id !== id) { A.retryNote = ''; A.retryId = null; A.processOpen = false; A.evidenceOpen = false; }
     try { A.cur = await getJ(api('/' + encodeURIComponent(id))); A.err = ''; poll(); }
-    catch (e) { A.err = '질문을 읽지 못했습니다: ' + e.message; }
+    catch (e) { A.err = e.message; A.errTitle = '질문을 읽지 못했습니다'; }
     render();
     const thread = A.el.querySelector('[data-ask-thread]'); if (thread && A.cur) thread.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
@@ -80,9 +87,9 @@
       const was = A.cur.state, id = A.cur.id;
       const next = await getJ(api('/' + encodeURIComponent(id)));
       if (!A.cur || A.cur.id !== id) return;
-      A.cur = next;
+      A.cur = next; A.readErr = '';
       if (was !== A.cur.state && !LIVE.has(A.cur.state)) loadHistory().then(render);
-    } catch (e) { A.err = '진행 상황을 읽지 못했습니다: ' + e.message; }
+    } catch (e) { A.readErr = e.message; }      // 질문이 실패한 것이 아니라 읽기가 한 번 끊긴 것이다 — 이어서 다시 읽고, 읽히면 이 말은 사라진다
     render();
   }
   function poll() {
@@ -98,11 +105,11 @@
     const ok = await UI.confirm({ title: '끝난 질문 기록을 지울까요?', body: '끝난 질문 기록을 목록에서 지웁니다. 질문 정의 · 에이전트 · 업무 DB · 지식은 그대로입니다.', ok: '지우기', danger: true });
     if (!ok) return;
     try { const r = await postJ(api('/reset'), {}); UI.toast(r.note, { tone: 'ok' }); if (A.cur && !LIVE.has(A.cur.state)) A.cur = null; }
-    catch (e) { A.err = '지우지 못했습니다: ' + e.message; }
+    catch (e) { A.err = e.message; A.errTitle = '질문 기록을 지우지 못했습니다'; }
     await loadHistory();
     // 서버는 처리 건이 끝난 질문만 지운다. 화면에는 「실패」인데 처리 건이 아직 끝나지 않은 질문은 남는다 — 지워진 것처럼 보이지 않게 그 사실을 말한다
     const left = (A.history || []).filter(h => !LIVE.has(h.state)).length;
-    A.keptNote = left ? `질문 ${left}건은 지워지지 않았습니다. 처리 건이 아직 끝나지 않은 질문입니다 — 그 질문을 열어 [처리 건에서 보기]로 확인하세요.` : '';
+    A.keptNote = left ? `질문 ${left}건은 지워지지 않았습니다. 처리 건이 아직 끝나지 않은 질문입니다. 그 질문을 열어 [처리 건에서 보기]로 확인하세요.` : '';
     render();
   }
 
@@ -132,22 +139,32 @@
     return [a.goal || a.role ? `하는 일: ${a.goal || a.role}` : '', a.servers.length ? `질문에 쓰는 도구 서버: ${names(a.servers)}` : '', a.skills.length ? `스킬: ${a.skills.join(', ')}` : '',
       a.left_out.length ? `질문에는 쓰지 않는 도구 서버: ${names(a.left_out)} (질문에 쓸 조회 도구가 정해지지 않았거나, 내가 등록한 서버면 연결 검사에서 읽기로 확인한 도구가 없습니다)` : ''].filter(Boolean).join('\n');
   }
+  // 실제 조회 결과: 도구가 돌려준 그대로를 그 모양대로 — 줄이 여럿이면 표, 하나면 이름–값(도구 연결의 써 보기와 같은 그림). 접힌 머리에 줄 수가 보인다
+  function resultFold(text) {
+    let v = null; try { v = JSON.parse(text); } catch (_) { /* 묶음이 아닌 글 — 글 그대로 보인다 */ }
+    const size = Array.isArray(v) ? `${v.length}줄` : `${Array.from(text).length.toLocaleString('ko-KR')}자`;
+    return `<details class="fold raw ask-ev-result"><summary>실제 조회 결과<span class="muted num">${size}</span></summary><div class="fold-body"><div class="mcp-shape" data-ask-shape>${window.hydMcp.shape(text)}</div></div></details>`;
+  }
   // 답(결론) → 근거(접기). 답할 수 없으면 그 이유가 답 자리에 온다
   function resultHtml(v) {
     const r = v.result;
     if (!r) return '';
     if (r.kind === 'answered') {
-      const check = c => c ? `<p class="muted">${esc(c.note)}${c.missing?.length ? `: ${esc(c.missing.join(', '))}` : ''}</p>` : '';
-      const ev = (r.evidence || []).map(x => `<li>${icon(x.verified ? 'circle-check' : 'triangle-alert')}<div><p><b>${esc(UI.toolName(x.tool))}</b> — ${x.verified ? '실행 기록에서 확인됨' : '실행 기록에 없음'}</p>
-          ${x.result != null ? `<p class="muted">에이전트 요약: ${esc(window.hydTrace ? hydTrace.outBrief(x.result, 200) : String(x.result))}</p>` : ''}
-          ${check(x.result_check)}${UI.raw(UI.mask(typeof x.query === 'string' ? x.query : JSON.stringify(x.query, null, 2)), { title: '쿼리', lang: /\bMATCH\b/i.test(x.query || '') ? 'cypher' : /\bSELECT\b/i.test(x.query || '') ? 'sql' : '' })}${x.actual_result ? UI.raw(x.actual_result, { title: '실제 조회 결과' }) : '<p class="muted">실제 조회 결과 원문이 남아 있지 않습니다.</p>'}</div></li>`).join('');
+      // 값 대조(서버 result_comparison): 찾지 못한 값이 있으면 주의로, 다 있으면 조용히 한 줄로
+      const check = c => c ? `<p class="muted ask-check"${c.missing?.length ? ' data-tone="warn"' : ''}>${icon(c.missing?.length ? 'triangle-alert' : c.status === 'unavailable' ? 'info' : 'check', 'ic-sm')}<span>${esc(c.note)}${c.missing?.length ? `: ${c.missing.map(x => `「${esc(x)}」`).join(' ')}` : ''}</span></p>` : '';
+      const said = v => (typeof v === 'string' ? v : hydTrace.outBrief(v, 400));
+      // 근거 하나: 도구 이름과 확인 여부 → 에이전트 요약 → 바로 아래 실제 조회 결과(표) → 쿼리 → 값 대조. 줄마다 자리가 같아 요약과 결과를 맞대 볼 수 있다
+      const ev = (r.evidence || []).map((x, i) => `<li><span class="rank num">${i + 1}</span><div><p class="ask-ev-head"><b>${esc(UI.toolName(x.tool))}</b>${x.verified ? tag('실행 기록에서 확인됨', 'ok') : tag('실행 기록에 없음', 'warn')}</p>
+          ${x.result != null ? `<p class="muted ask-ev-sum"><span>에이전트 요약</span><span>${esc(said(x.result))}</span></p>` : ''}
+          ${x.actual_result ? resultFold(x.actual_result) : '<p class="muted">실제 조회 결과가 남아 있지 않습니다.</p>'}
+          ${UI.raw(UI.mask(typeof x.query === 'string' ? x.query : JSON.stringify(x.query, null, 2)), { title: '쿼리', lang: /\bMATCH\b/i.test(x.query || '') ? 'cypher' : /\bSELECT\b/i.test(x.query || '') ? 'sql' : '' })}${check(x.result_check)}</div></li>`).join('');
       return `<div class="prose ask-answer" data-md="${esc(UI.saidText(r.answer))}"></div>${check(r.answer_check)}`
-        + `<details class="fold ask-evidence" ${A.evidenceOpen ? 'open' : ''}><summary>근거<span class="muted">실행 기록과 맞은 근거 ${esc(r.verified)}건 · 성공한 조회 ${esc(r.queried)}건</span></summary><div class="fold-body">`
-        + (ev ? `<ul class="evid ask-evid">${ev}</ul>` : '<p class="muted">근거로 적은 쿼리가 없습니다.</p>') + (r.note ? `<p class="muted">고른 근거: ${esc(UI.saidText(r.note))}</p>` : '') + '</div></details>';
+        + `<details class="fold ask-evidence" ${A.evidenceOpen ? 'open' : ''}><summary>근거<span class="muted">확인된 근거 ${esc(r.verified)}건 · 성공한 조회 ${esc(r.queried)}건</span></summary><div class="fold-body">`
+        + (r.note ? `<p class="muted ask-note">${esc(UI.saidText(r.note))}</p>` : '') + (ev ? `<ul class="evid ask-evid">${ev}</ul>` : '<p class="muted">에이전트가 근거로 적은 조회가 없습니다.</p>') + '</div></details>';
     }
     return alertBox('triangle-alert', '답할 수 없음', esc(UI.saidText(r.reason || '이유가 기록되지 않았습니다')) +
-      `<p class="muted">${r.by === 'server' ? '에이전트가 낸 답을 실제 도구 호출 기록과 대조했지만 근거를 찾지 못했습니다.' : '에이전트가 조회해 보고 답할 수 없다고 했습니다.'}</p>`)
-      + (r.claimed ? UI.fold('에이전트가 낸 답<span class="muted">근거 확인 안 됨</span>', `<div class="prose" data-md="${esc(UI.saidText(r.claimed))}"></div>`) : '');
+      `<p class="muted">${r.by === 'server' ? '에이전트가 낸 답을 도구 호출 기록과 대조했지만 근거를 찾지 못해 답으로 보이지 않습니다.' : '에이전트가 조회해 보고 답할 수 없다고 했습니다.'}</p>`)
+      + (r.claimed ? UI.fold('에이전트가 낸 답<span class="muted">확인되지 않음</span>', `<div class="prose" data-md="${esc(UI.saidText(r.claimed))}"></div>`) : '');
   }
   // 에이전트가 하는 일의 실시간 상자(hydLive.agentWork) — 질문마다 하나. 도는 동안은 답 자리에 그대로 보이고, 끝나면 「처리 과정」 접기 안으로 들어간다
   function workOf(v) {
@@ -183,14 +200,16 @@
   // 내 도구 서버만 붙인 에이전트에게 답할 수 없는 질문을 권하지 않는다
   const EXAMPLES = [['완제품 재고가 가장 적은 설비와 그 수량은?', 'enterprise'], ['HYD-01 팬 진동 최근 최대값은?', 'hyd-dmn']];
   const examples = () => {
-    if (replay()) return recorded().slice(0, 2);
+    if (replay()) return recorded();
     const servers = (A.agents.find(x => x.id === A.agent) || {}).servers || [];
     return EXAMPLES.filter(([, server]) => servers.includes(server)).map(([text]) => text);
   };
+  const chips = list => (list.length ? `<div class="chips">${list.map(q => `<button type="button" class="chip" data-ask-pick="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : '');
+  // 알약이 서는 때: 빈 대화. 재생 모드에서는 답이 온 뒤에도 서 있다 — 답할 수 있는 질문이 정해져 있는데 첫 질문 뒤 알약이 사라져, 다음에 무엇을 물을 수 있는지 알 길이 없었다(방금 답한 질문은 뺀다).
+  // 답을 쓰는 동안과, 답을 받지 못한 자리의 알림 안에 같은 알약이 있을 때는 없다
   function picksHtml() {
-    if (A.cur) return '';
-    const list = examples();
-    return list.length ? `<div class="chips">${list.map(q => `<button type="button" class="chip" data-ask-pick="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : '';
+    const v = A.cur; if (A.pending || (v && (!replay() || LIVE.has(v.state) || noSavedAnswer(v)))) return '';
+    return chips(examples().filter(q => !v || v.state !== 'done' || flat(q) !== flat(v.question)));
   }
   function threadHtml() {
     const v = A.cur, P = A.pending;
@@ -199,18 +218,18 @@
         <div data-ask-sending>${hydLive.waitHtml('질문을 보내는 중 — 이 질문의 처리 건을 여는 중', { since: P.since, hint: '서버가 질문을 받아 처리 건을 열고 답할 에이전트에게 넘기는 중입니다. 열리면 에이전트가 부르는 도구가 여기에 한 줄씩 붙습니다.' })}</div></section>`;
     if (!v) return UI.empty({ title: '아직 보낸 질문이 없습니다', sub: '아래에 질문을 적어 보내면 에이전트가 도구로 조회하는 과정과 답이 여기에 나옵니다.' });
     const [label, tone] = STATE[v.state] || [v.state, ''];
-    const live = LIVE.has(v.state), calls = (v.tool_calls || []).length;
+    const live = LIVE.has(v.state), calls = (v.tool_calls || []).length, none = noSavedAnswer(v);
     // 차례: 내 질문(오른쪽 말풍선) → 누가 · 상태 → (도는 동안) 실시간 상자 / (끝난 뒤) 답 → 근거(접기) → 처리 과정(접기) → 「처리 건에서 보기 →」
     // 서버의 상태 글(v.message)은 늘 그대로 보인다 — 아무도 맡지 않은 채 오래 기다리면 서버가 그 까닭(워커가 바쁨 · 닿지 않음)을 이 글에 싣는다
     return `<div class="ask-q"><div class="ask-bubble">${esc(v.question)}</div><span class="muted">${esc(UI.dateTime(v.started))}</span></div>
       <section class="ask-a" aria-label="답">
         <div class="ask-who"><b>${esc(v.agent ? v.agent.name : 'AI 에이전트')}</b>${tag(label, tone)}</div>
         ${live ? `<div data-ask-work>${v.workitem ? '' : hydLive.waitHtml('에이전트가 질문을 받는 중', { since: v.started, hint: '처리 건이 열리고 에이전트가 일을 시작하면 조회 과정이 여기에 한 줄씩 붙습니다.' })}</div>${v.message ? `<p class="typing">${esc(UI.clean(v.message))}</p>` : ''}` : ''}
-        ${!live && v.state === 'failed' ? alertBox('circle-alert', '답을 받지 못했습니다', esc(UI.clean(v.message || '에이전트 실행이 실패했습니다.')), 'destructive') : ''}
+        ${none ? alertBox('info', '이 질문에는 저장된 답이 없습니다', `<p>AI 키가 없을 때 쓰는 재생 모드에서는 저장된 답이 있는 질문에만 답합니다. 아래 질문에는 답할 수 있으니 골라서 보내 보세요.</p>${chips(examples())}`) : ''}
+        ${!live && v.state === 'failed' && !none ? alertBox('circle-alert', '답을 받지 못했습니다', esc(UI.clean(v.message || '에이전트 실행이 실패했습니다.')), 'destructive') : ''}
         ${!live && v.state !== 'failed' && !v.result && v.message ? `<p class="muted">${esc(UI.clean(v.message))}</p>` : ''}
         ${resultHtml(v)}
-        ${!live && v.workitem ? `<details class="fold ask-process" ${A.processOpen ? 'open' : ''}><summary>처리 과정<span class="muted">도구 호출 ${calls}건</span></summary><div class="fold-body"><div data-ask-work></div></div></details>` : ''}
-        ${v.state === 'failed' && replay() ? alertBox('info', '같은 질문을 다시 진행할 수 없습니다', 'AI 키가 없을 때 쓰는 재생 모드에서는 저장된 답이 있는 질문에만 답합니다.') : ''}
+        ${!live && v.workitem && !none ? `<details class="fold ask-process" ${A.processOpen ? 'open' : ''}><summary>처리 과정<span class="muted">도구 호출 ${calls}건</span></summary><div class="fold-body"><div data-ask-work></div></div></details>` : ''}
         ${v.state === 'failed' && !replay() ? UI.field({ label: '다시 진행할 때 반영할 내용(선택)', input: `<textarea id="askRetryNote" rows="2">${esc(A.retryNote || '')}</textarea>` }) +
           `<footer class="form-foot"><button type="button" class="btn" data-variant="outline" id="askRetry" ${A.sending ? 'disabled' : ''}>${icon('rotate-ccw')}같은 질문 다시 진행</button></footer>` : ''}
         <p class="ask-next"><a class="go" href="${esc(v.link)}">처리 건에서 보기</a></p>
@@ -221,7 +240,7 @@
     if (A.history == null) return `<div class="pane-list-note"><p class="muted">${esc(UI.t('loading'))}</p></div>`;      // 읽기 전에는 「없음」이라 하지 않는다
     if (!A.history.length) return `<div class="pane-list-note">${UI.empty('아직 지난 질문이 없습니다', '질문을 보내면 여기에 쌓이고, 누르면 그 답을 다시 봅니다.')}</div>`;
     const kind = h => h.verdict === 'answered' ? tag('답함', 'ok') : h.verdict === 'unanswerable' ? tag('답할 수 없음', 'warn') : tag((STATE[h.state] || [h.state])[0], (STATE[h.state] || [0, ''])[1]);
-    return A.history.map(h => `<button type="button" class="row" data-ask-open="${esc(h.id)}"${A.cur && A.cur.id === h.id ? ' aria-current="true"' : ''}><span class="row-ic">${icon('message-square')}</span><span class="row-title">${esc(h.question)}</span>${kind(h)}
+    return A.history.map(h => `<button type="button" class="row" data-ask-open="${esc(h.id)}"${A.cur && A.cur.id === h.id ? ' aria-current="true"' : ''}><span class="row-title">${esc(h.question)}</span>${kind(h)}
       <span class="row-meta">${esc(h.agent ? h.agent.name : '')} · ${esc(UI.dateTime(h.started))}</span></button>`).join('');
   }
   // 입력창(lite Composer): 둥근 상자 안에 질문 칸, 그 아래 줄의 왼쪽에 답할 에이전트 고르기 · 오른쪽 끝에 보내기 원 단추
@@ -243,13 +262,13 @@
   async function renderMarkdown(root) {
     const nodes = [...root.querySelectorAll('[data-md]')]; if (!nodes.length) return;
     try { await UI.need('markdown'); nodes.forEach(n => { n.innerHTML = DOMPurify.sanitize(marked.parse(n.dataset.md)); n.removeAttribute('data-md'); }); }
-    catch (e) { nodes.forEach(n => { n.textContent = n.dataset.md; n.removeAttribute('data-md'); }); console.error('마크다운 부품을 싣지 못해 글 그대로 보입니다:', e.message); }
+    catch (e) { nodes.forEach(n => { n.textContent = n.dataset.md; n.removeAttribute('data-md'); }); console.error('마크다운을 그리지 못해 글 그대로 보입니다:', e.message); }
   }
   const syncSend = () => {
     const b = A.el.querySelector('#askSend'), why = A.el.querySelector('[data-ask-why]');
     if (b) b.disabled = A.sending || !A.draft.trim();
     const q = A.draft.trim();
-    const text = !q ? '' : replay() && recorded().length && !recorded().includes(q) ? 'AI 키가 없을 때 쓰는 재생 모드에서는 저장된 답이 있는 질문에만 답합니다. 이 질문은 보내도 답을 받지 못합니다.' : '';
+    const text = !q ? '' : replay() && recorded().length && !answerable(q) ? 'AI 키가 없을 때 쓰는 재생 모드에서는 저장된 답이 있는 질문에만 답합니다. 이 질문은 보내도 답을 받지 못합니다. 위의 질문에서 고르세요.' : '';
     if (why) { why.textContent = text; why.hidden = !text; }
   };
   function render() {
@@ -263,8 +282,9 @@
         if (row) open(row.dataset.askOpen); else if (e.target.closest('[data-retry]')) loadHistory().then(render);
       });
       q('[data-ask-ready]').addEventListener('click', e => { if (e.target.closest('[data-retry]')) loadStatus().then(render); });
-      q('[data-ask-picks]').addEventListener('click', e => { const b = e.target.closest('[data-ask-pick]'); if (!b) return;
-        const t = q('#askText'); A.draft = b.dataset.askPick; t.value = A.draft; t.focus(); syncSend(); });
+      // 질문 알약: 입력창 위의 것과, 답을 받지 못한 자리의 것이 같은 일을 한다(입력창에 넣고 초점을 준다)
+      ['[data-ask-picks]', '[data-ask-thread]'].forEach(s => q(s).addEventListener('click', e => { const b = e.target.closest('[data-ask-pick]'); if (!b) return;
+        const t = q('#askText'); setDraft(b.dataset.askPick); t.value = A.draft; t.focus(); syncSend(); }));
     }
     const form = q('[data-ask-form]');
     const formSig = JSON.stringify([A.agents.map(a => [a.id, a.name]), A.agent, agentTip()]);
@@ -273,18 +293,19 @@
       form.innerHTML = composerHtml();
       const t = form.querySelector('#askText'); t.value = A.draft;
       form.querySelector('#askAgent').addEventListener('change', e => { A.agent = e.target.value; A.wantedMiss = ''; render(); });
-      t.addEventListener('input', e => { A.draft = e.target.value; syncSend(); });
+      t.addEventListener('input', e => { setDraft(e.target.value); syncSend(); });
       t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
       form.querySelector('#askSend').addEventListener('click', send);
     }
     syncSend();
     const ready = readyHtml(); if (q('[data-ask-ready]')._html !== ready) { q('[data-ask-ready]')._html = ready; q('[data-ask-ready]').innerHTML = ready; }
-    q('[data-ask-err]').innerHTML = A.err ? UI.errorBlock('질문을 처리하지 못했습니다', A.err) : '';
+    q('[data-ask-err]').innerHTML = A.err ? UI.errorBlock(A.errTitle || '질문을 보내지 못했습니다', A.err) : A.readErr ? alertBox('refresh-cw', '연결이 끊겨 다시 읽는 중입니다', `질문은 서버에서 계속 처리합니다. (${esc(A.readErr)})`) : '';
+    if (!A.err) A.errTitle = '';
     const thread = q('[data-ask-thread]');
     const v = A.cur, host = v ? workOf(v) : null;
     const proc = thread.querySelector('.ask-process'); if (proc) A.processOpen = proc.open;
     const evid = thread.querySelector('.ask-evidence'); if (evid) A.evidenceOpen = evid.open;
-    const tSig = JSON.stringify([replay(), A.pending, v && [v.id, v.state, v.message, (v.tool_calls || []).length, v.result, (v.agent || {}).name, v.workitem, A.sending]]);
+    const tSig = JSON.stringify([replay(), recorded(), A.pending, v && [v.id, v.state, v.message, (v.tool_calls || []).length, v.result, (v.agent || {}).name, v.workitem, A.sending]]);
     if (thread._sig !== tSig) {
       thread._sig = tSig;
       // 실시간 상자(host)는 떼었다 다시 붙이면 안의 굴림 자리가 0이 된다 — 앞 줄을 읽던 사람이 도구 호출이 늘 때마다 맨 위로 끌려갔다(2026-12-18, 5회차 포털 녹화 준비에서 잼).
@@ -302,8 +323,8 @@
     const now = q('[data-ask-now]'), nowSig = A.pending ? 'pending|' + A.pending.since : v && LIVE.has(v.state) ? v.id + '|' + nowText(v) : '';
     if (now._sig !== nowSig) { now._sig = nowSig; now.hidden = !nowSig;
       now.innerHTML = A.pending ? `<i class="dot" data-tone="run" data-live></i><span data-ask-now-text>질문을 보내는 중 — 처리 건을 여는 중</span>${hydLive.timeHtml(A.pending.since)}` : nowHtml(); }
-    const picks = q('[data-ask-picks]'), pSig = JSON.stringify([!!v, examples()]);
-    if (picks._sig !== pSig) { picks._sig = pSig; picks.innerHTML = picksHtml(); }
+    const picks = q('[data-ask-picks]'), pHtml = picksHtml();
+    if (picks._html !== pHtml) { picks._html = pHtml; picks.innerHTML = pHtml; }
     const hist = q('[data-ask-history]');
     const hSig = JSON.stringify([A.history, A.histErr, A.cur && A.cur.id]);
     if (hist._sig !== hSig) { hist._sig = hSig; hist.innerHTML = historyHtml(); }

@@ -41,8 +41,10 @@ def predict(snapshot, actions, horizon_s):
     """
     if snapshot.get('forecast_model') != MODEL_ID:
         raise ValueError('예측할 수 없습니다: 설비 보고의 예측 모델 이름이 없거나 이 시뮬레이터 모델이 아닙니다')
-    if snapshot.get('disturbance_ramps') != []:
-        raise ValueError('예측할 수 없습니다: 지금 바뀌는 중인 외란(주입 · 열화 진행)이 있어 입력을 고정한 예측이 맞지 않습니다')
+    if not isinstance(snapshot.get('disturbance_ramps'), list):
+        raise ValueError('예측할 수 없습니다: 설비 보고에 값이 바뀌는 중인지를 알리는 칸(disturbance_ramps)이 없습니다')
+    if snapshot['disturbance_ramps']:
+        raise ValueError('예측할 수 없습니다: 설비 값이 아직 바뀌는 중이라(고장 진행 · 복구) 지금 값으로 한 예측은 맞지 않습니다')
     if not isinstance(snapshot.get('asset'), str) or not snapshot['asset']:
         raise ValueError('예측할 수 없습니다: 어느 설비의 보고인지(설비 이름)가 없습니다')
     observed = datetime.fromisoformat(str(snapshot.get('t') or '').replace('Z', '+00:00'))

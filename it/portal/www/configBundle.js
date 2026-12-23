@@ -27,13 +27,18 @@
     } catch (e) { if (!e.detail || typeof e.detail !== 'object') e.detail = {}; throw e; }
   }
 
-  const counts = s => Object.entries(COUNT_WORDS).filter(([k]) => s && s[k]).map(([k, [w, unit]]) => `${w} ${s[k]}${unit}`).join(' · ') || '내가 만든 것 없음(기준 그대로)';
+  const counts = s => Object.entries(COUNT_WORDS).filter(([k]) => s && s[k]).map(([k, [w, unit]]) => `${w} ${s[k]}${unit}`).join(' · ') || '내가 만든 것 없음';
   // 구성 파일에는 기본 제공 흐름(시작할 때 설치되는 흐름)의 지금 판본도 담긴다(불러오기가 흐름을 모두 내리고 파일대로 다시 세우기 때문이다).
   // 서버 요약(summary)이 내가 만든 것(flows · flow_versions · deployments)과 기본 제공 흐름(provided_flows)을 갈라 센다 — 화면은 그 수를 그대로 말한다
-  const bundleCounts = bundle => { const s = bundle.summary || {}; return counts(s) + (s.provided_flows ? ` · 함께 담긴 기본 제공 흐름 ${s.provided_flows}개(지금 배포된 판본)` : ''); };
+  const bundleCounts = bundle => { const s = bundle.summary || {}; return counts(s) + (s.provided_flows ? ` · 함께 담긴 기본 제공 흐름 ${s.provided_flows}개` : ''); };
   // [기준으로 되돌리기]가 지우는 것과 남기는 것 — 확인 창이 이 한 곳을 쓴다. 서버 config_bundle.py 가 하는 일 그대로다: 단계는 RESET_STEPS(지식 → 배포 → 흐름 →
   // 에이전트 → 도구 서버 → 질문 · 채점 · 시험 기록), 남기는 것은 RESET_KEPT. 서버가 범위를 바꾸면 여기만 고친다. 실제로 지운 것 · 남긴 것은 응답(removed · kept · base_missing)을 그대로 보인다
-  const RESET_REMOVES = '내가 적재한 문서의 지식(기본 제공 문서는 기본 제공 판본으로 돌아가고, 내가 올린 문서는 지식에서 빠집니다) · 업무 DB 표 정의 · 화면에서 만든 조치 방법, 내가 만든 AI 에이전트 · 스킬 · 역할 · 단계 배정 · 도구 서버 · 비밀 값, 내가 가져온 흐름과 그 배포, 끝난 질문 기록, 판단 채점의 정답표와 실행 기록, 에이전트 시험 비교 기록';
+  const RESET_REMOVES = [
+    ['내가 등록한 문서의 지식 · 업무 DB 표 정의 · 화면에서 만든 조치 방법', '기본 제공 문서는 처음 판본으로 돌아가고, 내가 올린 문서는 지식에서 빠집니다'],
+    ['내가 가져온 흐름과 그 배포', '이 흐름이 받던 경보는 기본 제공 흐름이 받습니다'],
+    ['내가 만든 AI 에이전트 · 스킬 · 역할 · 단계 배정 · 도구 서버 · 비밀 값', ''],
+    ['기록', '끝난 질문, 판단 채점의 정답표와 실행 기록, 에이전트 시험 비교'],
+  ];
   const RESET_KEEPS = [
     ['기본 제공 에이전트 · 스킬 · 역할 · 도구 서버 · 흐름과 기본 제공 문서의 지식', '그대로 둡니다'],
     ['처리 건과 처리 건 기록', '그대로 둡니다. 지운 흐름으로 끝난 처리 건만 목록에서 숨깁니다'],
@@ -46,18 +51,18 @@
   const josa = (word, pair) => window.hydWords.josa(word, pair);
   const SCOPES = [
     ['all', '전체', RESET_REMOVES],
-    ['agents', 'AI 에이전트 · 스킬 · 역할 · 단계 배정', '내가 만든 에이전트와 스킬, 스킬 붙이기, 역할, 단계 배정을 지웁니다. 흐름이 쓰는 역할과 기본 제공 에이전트 · 역할은 남습니다.',
+    ['agents', 'AI 에이전트 · 스킬 · 역할 · 단계 배정', '내가 만든 에이전트와 스킬, 역할, 단계 배정을 지웁니다. 흐름이 쓰는 에이전트 · 스킬 · 역할과 기본 제공 구성은 남습니다.',
       by => postJ(API.process + '/api/agents/reset', { by }),
       o => { const removed = [['에이전트', o.agents, '개'], ['스킬', o.skills, '개'], ['스킬 붙이기', o.attachments, '건'], ['역할', o.roles, '개'], ['단계 배정', o.assignments, '건']].filter(([, n]) => n > 0).map(([name, n, unit]) => `${name} ${n}${unit}`);
         return (removed.length ? `되돌렸습니다. 내가 만든 ${removed.join(', ')}${josa(removed[removed.length - 1], '을/를')} 지웠습니다.` : '되돌렸습니다. 지울 것이 없었습니다.')
-          + ((o.kept_roles || []).length ? ` 흐름이 쓰는 역할 ${o.kept_roles.length}개는 남겼습니다.` : '') + ((o.returned_tasks || []).length ? ` 열려 있던 단계 ${o.returned_tasks.length}건은 기본 담당으로 돌아갔습니다.` : ''); }],
-    ['mcp', '도구 서버 · 비밀 값', '내가 등록한 서버와 포털 밖에서 추가한 서버, 모든 연결 검사 기록(기본 제공 서버의 것 포함), 비밀 값을 지웁니다. 기본 제공 서버는 남고, 지운 서버를 도구로 붙였던 에이전트는 그 서버 없이 실행됩니다.',
+          + ((o.kept_agents || []).length ? ` 흐름이 쓰는 에이전트 ${o.kept_agents.length}개(${o.kept_agents.map(a => a.name).join(' · ')})는 남겼습니다.` : '') + ((o.kept_roles || []).length ? ` 흐름이 쓰는 역할 ${o.kept_roles.length}개는 남겼습니다.` : '') + ((o.returned_tasks || []).length ? ` 열려 있던 단계 ${o.returned_tasks.length}건은 기본 담당으로 돌아갔습니다.` : ''); }],
+    ['mcp', '도구 서버 · 비밀 값', '내가 등록한 도구 서버와 비밀 값, 연결 검사 기록을 지웁니다. 기본 제공 서버는 남습니다. 지운 서버를 쓰던 에이전트는 그 서버 없이 실행됩니다.',
       by => postJ(API.process + '/api/mcp/reset', { by }),
       r => `되돌렸습니다. 서버 ${r.removed_servers.length}개, 검사 기록 ${r.removed_checks}개, 비밀 값 ${r.removed_secrets}개를 지웠습니다.`, 'tool_servers.register'],
-    ['flows', '가져온 흐름 · 판본', '내가 가져온 흐름과 판본, 단계 설정 초안을 지웁니다. 기준 흐름과, 지금 경보에 배포된 흐름(기본 제공 포함)은 남습니다.',
+    ['flows', '가져온 흐름 · 판본', '내가 가져온 흐름과 판본, 단계 설정을 지웁니다. 지금 경보에 배포한 내 흐름은 남습니다. 그 흐름까지 지우려면 「경보에 배포한 흐름」을 먼저 되돌리거나 「전체」를 고르세요.',
       by => postJ(API.process + '/api/flows/reset', { by }),
-      r => `되돌렸습니다. 판본 ${r.versions}개와 초안 ${r.drafts}개를 지웠습니다.` + ((r.kept || []).length ? ` 배포 중인 흐름 ${r.kept.length}개(${r.kept.join(', ')})는 남겼습니다.` : '')],
-    ['deploy', '경보에 배포한 흐름', '내가 배포한 흐름만 경보 경로에서 내립니다. 기본 제공 흐름은 남고 그 운영 판본은 기준 판본으로 돌아갑니다. 등록한 판본과 열린 처리 건은 그대로입니다.',
+      r => (r.versions || r.drafts ? `되돌렸습니다. 등록한 판본 ${r.versions}개와 단계 설정 ${r.drafts}개를 지웠습니다.` : '지울 흐름이 없었습니다.') + ((r.kept || []).length ? ` 지금 경보에 배포한 흐름 ${r.kept.length}개는 남겼습니다.` : '')],
+    ['deploy', '경보에 배포한 흐름', '내 흐름이 받던 경보를 기본 제공 흐름이 다시 받습니다. 가져온 그림과 등록한 판본, 열린 처리 건은 그대로입니다.',
       by => postJ(API.process + '/api/flows/deploy-reset', { by, reason: null }),
       r => r.message],
   ];
@@ -78,10 +83,10 @@
       const paint = () => {
         const [key, , what, , , action] = SCOPES.find(x => x[0] === q('#cfgResetScope').value) || SCOPES[0], why = action ? hydCourseAccess.blocked(action) : '';
         const locked = key === 'all' ? hydCourseAccess.blocked(SERVERS) : '';
-        const keeps = key === 'all' ? RESET_KEEPS.map(([w, where]) => `<li><b>${H(w)}</b> — ${H(where)}</li>`).join('')
-          + (locked ? `<li data-reset-locked title="${H(locked)}"><b>내 도구 서버와 비밀 값</b> — 지금은 도구 서버를 등록할 수 없어 지우지 않습니다</li>` : '') : '';
+        const rows = list => list.map(([w, more]) => `<li><b>${H(w)}</b>${more ? `<br>${H(more)}` : ''}</li>`).join('');
+        const keeps = key === 'all' ? rows(RESET_KEEPS) + (locked ? `<li data-reset-locked title="${H(locked)}"><b>내 도구 서버와 비밀 값</b><br>지금은 도구 서버를 등록할 수 없어 지우지 않습니다</li>` : '') : '';
         q('#cfgResetWhat').innerHTML = key === 'all'
-          ? `<h3>지우는 것</h3><p data-reset-removes>${H(what)}.</p><h3>남는 것</h3><ul data-reset-keeps>${keeps}</ul><p class="muted">먼저 내 구성 파일로 받아 두면 구성은 다시 불러올 수 있습니다(지식 · 비밀 값 · 기록은 파일에 없습니다).</p>`
+          ? `<h3>지우는 것</h3><ul data-reset-removes>${rows(what)}</ul><h3>남는 것</h3><ul data-reset-keeps>${keeps}</ul><p class="muted">「내 구성 파일 받기」로 먼저 받아 두면 흐름 · 에이전트 · 스킬 · 도구 서버는 다시 불러올 수 있습니다. 지식 · 비밀 값 · 기록은 파일에 담기지 않습니다.</p>`
           : `<p data-reset-removes>${H(what)}</p>` + (why ? `<p class="muted" data-tone="danger" role="status">${H(why)}</p>` : '');
         q('#cfgResetGo').disabled = !!why;
       };
@@ -102,7 +107,7 @@
         action: `<button type="button" class="btn" data-variant="outline" id="caseOpen" aria-haspopup="dialog">사례 보기</button>` }) +
       UI.settingRow({ title: '내 구성 파일 받기', desc: '내가 만든 구성을 파일 하나로 받습니다. 기본 제공 구성과 비밀 값은 담기지 않습니다.',
         action: UI.btn('export', { variant: 'outline', attrs: 'id="cfgExport"' }) }) + more(say('cfgExportMsg')) +
-      UI.settingRow({ title: '내 구성 파일 불러오기', desc: '구성 파일을 고르면 지금 구성을 기준으로 되돌린 뒤 파일대로 다시 세웁니다.',
+      UI.settingRow({ title: '내 구성 파일 불러오기', desc: '지금 내가 만든 구성을 지우고, 고른 파일의 구성으로 바꿉니다.',
         action: `<input type="file" id="cfgFile" accept=".json,application/json" aria-label="구성 파일(.json)" data-enhanced="1" hidden><button type="button" class="btn" data-variant="outline" id="cfgImport"${hydCourseAccess.attrs(IMPORT)}>${UI.icon('upload')}파일 골라 불러오기</button>` }) +
         more(`${say('cfgImportMsg')}<div id="cfgSecrets"></div><div id="cfgImportResult" aria-live="polite"></div>`) +
       UI.settingRow({ title: UI.acts.reset[0], desc: '내가 만든 것을 지우고 기본 제공 상태로 돌아갑니다.', attrs: 'id="cfgResetSec"',
@@ -124,7 +129,7 @@
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([JSON.stringify(body, null, 2)], { type: 'application/json' }));
         a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        msg('cfgExportMsg', `${name} 파일로 받았습니다 — ${bundleCounts(body)}` + (body.not_included.length ? ` · 담지 않은 것 ${body.not_included.length}건: ${body.not_included.map(x => x.what + ' — ' + x.reason).join(' / ')}` : ''));
+        msg('cfgExportMsg', `${name} 파일로 받았습니다. ${bundleCounts(body)}.` + (body.not_included.length ? ` 담지 않은 것 ${body.not_included.length}건: ${body.not_included.map(x => `${x.what}(${x.reason})`).join(', ')}` : ''));
       } catch (e) { msg('cfgExportMsg', e.message, true); }
       finally { end(false); }
     });
@@ -132,7 +137,7 @@
     function secretForm(needs) {
       $('cfgSecrets').innerHTML = UI.section('비밀 값 입력', needs.map(n => n.slots.map(s =>
         UI.field({ label: `${hydWords.serverName(n.server)} — ${s.label}`, input: `<input type="password" autocomplete="off" data-server="${H(n.server)}" data-slot="${H(s.slot)}">`,
-          hint: '파일에는 담지 않은 값입니다' })).join('')).join('')) +
+          hint: '비밀 값은 파일에 담기지 않아 여기서 다시 적습니다' })).join('')).join('')) +
         `<footer class="form-foot"><button type="button" class="btn" data-variant="outline" id="cfgSkip"${hydCourseAccess.attrs(IMPORT)}>비밀 값이 없는 서버만 건너뛰고 불러오기</button><button type="button" class="btn" id="cfgRetry"${hydCourseAccess.attrs(IMPORT)}>입력한 값으로 불러오기</button></footer>`;
       $('cfgSkip').addEventListener('click', () => run(true));
       $('cfgRetry').addEventListener('click', () => run(false));
@@ -145,13 +150,13 @@
     }
     function showResult(r) {
       $('cfgImportResult').innerHTML = block(`적용한 것 ${r.applied.reduce((n, a) => n + a.count, 0)}건 · 건너뛴 것 ${r.skipped.length}건`,
-        lines('check', r.applied.map(a => [`${a.label} ${a.count}건`, (a.items || []).join(' · ')])) + lines('minus', r.skipped.map(s => [s.what, '건너뜀 — ' + s.reason])));
+        lines('check', r.applied.filter(a => a.count).map(a => [`${a.label} ${a.count}건`, (a.items || []).join(' · ')])) + lines('minus', r.skipped.map(s => [s.what, '건너뜀: ' + s.reason])));
     }
     // 실패: 어디서 왜 멈췄는지와, 불러오기 전 상태로 되돌렸는지를 진행 목록이 있던 자리에 남긴다
     function showFailure(d) {
       const parts = [];
       if (d.problems) parts.push(block('파일에서 고칠 곳', lines('x', d.problems.map(p => [p.where, p.reason]))));
-      if (d.blocking) parts.push(block('막은 것', lines('x', d.blocking.map(b => [b.reason, '']))));
+      if (d.blocking) parts.push(block('먼저 끝낼 것', lines('x', d.blocking.map(b => [b.reason, '']))));
       if (d.failed_label) {
         parts.push(block('멈춘 단계', lines('x', [[d.failed_label, '']])));
         if (d.applied && d.applied.length) parts.push(block('그 전에 적용된 단계', lines('check', d.applied.map(a => [a.label, `${a.count}건`]))));
@@ -166,7 +171,7 @@
       const removed = r.removed || [], kept = r.kept || [], missing = r.base_missing || [], steps = r.steps || [];
       return block('지운 것', removed.length ? lines('check', removed.map(x => [x, ''])) : '<p class="muted">지울 것이 없었습니다. 기록(끝난 질문 · 판단 채점 · 시험 비교)만 비웠습니다.</p>')
         + block('남긴 것', lines('circle-dashed', kept.map(x => [x, ''])))
-        + (missing.length ? `<div class="alert" data-reset-missing>${UI.icon('triangle-alert')}<h2>기본 제공 문서 ${missing.length}개의 지식이 지금 없습니다</h2><section>${H(missing.join(', '))} — 문서 등록 이력에서 비운 채입니다. 「지식 › 문서 등록」의 제공 문서에서 골라 다시 넣으세요.</section></div>` : '')
+        + (missing.length ? `<div class="alert" data-reset-missing>${UI.icon('triangle-alert')}<h2>기본 제공 문서 ${missing.length}개의 지식이 지금 없습니다</h2><section>${H(missing.join(', '))}. 「지식 › 문서 등록」의 제공 문서에서 골라 다시 넣으세요.</section></div>` : '')
         + (steps.length ? UI.fold(`단계별 결과<span class="muted num">${steps.length}</span>`, lines('check', steps.map(s => [s.label, s.text]))) : '');
     }
     let importing = false;                                // 불러오기 · 건너뛰고 불러오기는 한 번에 하나(두 번 누름)
@@ -177,7 +182,7 @@
       // 서버는 「파일 검사 → 지금 구성 보관 → 되돌리기 → 파일 내용을 순서대로 적용 → 다시 읽어 대조」의 단계가 시작 · 끝날 때마다 진행 기록에 적는다
       const end = hydLive.busy($('cfgImport'), '불러오는 중'); for (const id of ['cfgSkip', 'cfgRetry']) if ($(id)) $(id).disabled = true;
       msg('cfgImportMsg', '');
-      const track = hydLive.track({ text: '구성 파일을 불러오는 중', hint: '지금 구성을 기준으로 되돌리고, 파일 내용을 순서대로 적용하고, 도구 서버 연결을 검사한 뒤 다시 읽어 대조합니다(길면 3분).' });
+      const track = hydLive.track({ text: '구성 파일을 불러오는 중', hint: '지금 구성을 지우고 파일 내용을 차례로 넣은 뒤, 도구 서버 연결과 넣은 내용을 확인합니다. 길면 3분쯤 걸립니다.' });
       track.mount($('cfgImportResult'));
       try {
         const { body } = await call('/api/config/import', { bundle: pending, secrets: secretsFromForm(), skip_missing_secrets: !!skip, by: actor(), request_id: track.id });
@@ -195,12 +200,12 @@
       pending = null; $('cfgSecrets').innerHTML = ''; $('cfgImportResult').innerHTML = '';
       try {
         pending = hydDefinitions.readObject(await f.text(), '구성 파일');   // 틀린 자리를 한국어로(줄 · 글자) — 브라우저의 영문 오류 문장을 붙이지 않는다
-      } catch (e) { msg('cfgImportMsg', `${e.message} — [파일 받기]로 받은 구성 파일 그대로인지 확인하세요.`, true); $('cfgFile').value = ''; return; }
-      const what = `${f.name} — ${bundleCounts(pending)}`;
+      } catch (e) { msg('cfgImportMsg', `${e.message}. 「내 구성 파일 받기」로 받은 파일인지 확인하세요.`, true); $('cfgFile').value = ''; return; }
+      const what = `${f.name}: ${bundleCounts(pending)}`;
       msg('cfgImportMsg', what);
       $('cfgFile').value = '';                             // 같은 파일을 다시 골라도 change 가 온다
       if (hydCourseAccess.blocked(IMPORT)) return;         // 불러오기가 막혀 있다(파일 고르기 창이 열린 사이 표가 바뀐 때) — 묻지 않는다. 단추를 누르면 까닭이 나온다
-      const yes = await UI.confirm({ title: '내 구성 파일을 불러올까요?', ok: '불러오기', body: `${what}\n\n지금 내가 만든 구성(AI 에이전트 · 스킬 · 역할 · 단계 배정 · 도구 서버 · 흐름 · 배포)을 지우고 파일 내용으로 다시 세웁니다. 기본 제공 흐름(시작할 때 설치되는 흐름)도 지우고 파일 내용대로 다시 세웁니다. 지운 흐름으로 끝난 처리 건은 [처리 건] 목록에서 숨겨집니다. 진행 중인 처리 건이 있으면 아무것도 바꾸지 않고 멈춥니다. 기준 구성, 비밀 값, 질문 · 판단 채점 · 에이전트 시험 비교 기록은 그대로입니다.` });
+      const yes = await UI.confirm({ title: '내 구성 파일을 불러올까요?', ok: '불러오기', body: `${what}\n\n지금 내가 만든 구성(AI 에이전트 · 스킬 · 역할 · 단계 배정 · 도구 서버 · 흐름 · 배포)을 지우고 파일의 구성으로 바꿉니다. 기본 제공 흐름도 파일에 담긴 판본으로 바뀝니다.\n\n지운 흐름으로 끝난 처리 건은 [처리 건] 목록에서 숨깁니다. 진행 중인 처리 건이 있으면 아무것도 바꾸지 않고 멈춥니다. 비밀 값과 질문 · 판단 채점 · 에이전트 시험 비교 기록은 그대로입니다.` });
       if (yes) run(false); else msg('cfgImportMsg', `${what} · 불러오지 않았습니다.`);
     });
     // [기준으로 되돌리기] → 확인 창에서 범위를 고르고 지우는 것 · 남는 것을 읽는다 → 되돌리기. 다른 화면의 「관리에서 되돌리기」 링크는 그 범위를 골라 둔 채 이 창을 연다
@@ -230,8 +235,8 @@
         msg('cfgResetMsg', e.message, true);
         const d = e.detail || {};
         // 지식 되돌리기가 도중에 멈췄으면 그때까지 되돌린 것(partial)도 말한다 — 「아무것도 바뀌지 않았다」로 읽히지 않게
-        const p = d.partial || {}, part = [[(p.documents || []).length, '적재한 문서 판본', '개'], [(p.skills || []).length, '화면에서 만든 조치 방법', '개'], [(p.ddl_batches || []).length, '업무 DB 표 정의 묶음', '개']].filter(([n]) => n).map(([n, w, u]) => [`${w} ${n}${u}`, '']);
-        $('cfgResetResult').innerHTML = d.blocking ? block('막은 것', lines('x', d.blocking.map(b => [b.reason, ''])))
+        const p = d.partial || {}, part = [[(p.documents || []).length, '등록한 문서 판본', '개'], [(p.skills || []).length, '화면에서 만든 조치 방법', '개'], [(p.ddl_batches || []).length, '업무 DB 표 정의 묶음', '개']].filter(([n]) => n).map(([n, w, u]) => [`${w} ${n}${u}`, '']);
+        $('cfgResetResult').innerHTML = d.blocking ? block('먼저 끝낼 것', lines('x', d.blocking.map(b => [b.reason, ''])))
           : (d.done ? block('멈추기 전에 지운 단계', lines('check', d.done.map(x => [x.label, x.text || ''])) || '<p class="muted">없음</p>') : '')
             + block('멈춘 단계에서 이미 되돌린 것', lines('circle-dot', part));
       } finally { track.stop(); end(false); }

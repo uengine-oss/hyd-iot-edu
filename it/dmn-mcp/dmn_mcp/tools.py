@@ -344,7 +344,7 @@ class DmnTools:
         fresh = mcp_prom.freshness(self.tsdb, asset)
         alert = {"asset": asset, "pattern": pattern}
         if not fresh["ok"]:
-            return {"withheld": True, "freshness": fresh, "card": None, "reason": f"데이터 신뢰 불가: {fresh['reason']}"}
+            return {"withheld": True, "freshness": fresh, "card": None, "reason": f"설비 값을 확인하지 못해 원인 진단을 보류합니다 — {fresh['reason']}"}
         t1 = self.kg.t1_causes(pattern)
         human = {}
         if any(not r.get("evidence") for r in t1):
@@ -535,11 +535,6 @@ class DmnTools:
             self._require_knowledge('Skill', sorted(missing))
         return rows
 
-    @staticmethod
-    def _cause(cause: str, failure_mode: str) -> dict:
-        """The shape decide.decide() expects for the top cause. Names are only used in explanation text, so ids suffice here."""
-        return {"id": cause, "name": cause, "failureModeId": failure_mode, "failureMode": failure_mode}
-
     def _diagnosed_cause(self, asset: str, pattern: str, cause: str, failure_mode: str) -> tuple[dict, dict]:
         """A144 (A053 open end): evaluate_cards/submit_decision take the cause as an argument, so nothing used to tie it to a
         diagnosis. The same T1 query diagnose() ranks (pattern → symptom → failure mode ← cause) is the diagnosis basis: the
@@ -576,8 +571,8 @@ class DmnTools:
             known = sorted({r.get("failureModeId") for r in listed if r.get("failureModeId")})
             raise ValueError(f"{cause}는 고장 유형 {failure_mode}의 원인이 아닙니다 (진단 지식: {', '.join(known) or '없음'})")
         r = match[0]
-        return ({"id": cause, "name": r.get("cause") or cause, "failureModeId": failure_mode, "failureMode": r.get("failureMode") or failure_mode},
-                basis)
+        return ({"id": cause, "name": r.get("cause") or cause, "failureModeId": failure_mode, "failureMode": r.get("failureMode") or failure_mode,
+                 "component": r.get("component")}, basis)
 
     def health(self) -> dict:
         return {"neo4j": self.kg.ping()}

@@ -11,6 +11,10 @@
 뜨지 않는다(코드를 고쳐 다시 빌드하면 바뀐다 — 비용 방어는 중계 키 한도). 선언이 없으면 수업 단계, PBL 기한은 판정할 때마다 지금
 시각과 견준다(켜 둔 PC도 기한이 지나면 그때부터 수업 단계).
 
+흐름은 연다(사용자 2026-12-23): 학생 이름의 흐름(student_flow)은 넣기 · 단계 설정 · 등록 · 배포 · 시작이 모두 되고, 기본 제공 흐름은 읽기만 한다.
+학생 흐름의 AI 단계는 고른 에이전트에 저장된 답이 있을 때 그 답의 자리로 돈다(Policy.student_slot). 없으면 실행 때가 아니라 흐름 검사가 먼저
+말한다 — 검사(bpmn_import.check)와 실행(ai_slot)이 같은 함수를 부른다.
+
 허용 목록은 손으로 적지 않는다 — 수업 AI 자리는 제공 흐름(course_flows.json · definitions/shift_handover.bpmn · .mapping.json ·
 definitions/shift_handover_v1.json · ask_agent)에서, 제공 문서는 강사 서명 추출 묶음(course_extractions.json)에서 읽는다.
 """
@@ -22,6 +26,7 @@ import re
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 from hydcommon.words import josa
@@ -149,20 +154,19 @@ HANDOVER = {'xml': (DEFINITIONS / 'shift_handover.bpmn').read_text(encoding='utf
 EXTRACTIONS = _json(HERE / 'course_extractions.json')     # 강사 서명 추출 묶음(문서 sha256 → 검토한 추출본)
 
 
+SHIPPED_HANDOVER = _json(DEFINITIONS / 'shift_handover_v1.json')                          # 제공 정의 shift_handover
+
+
 def _ai_slots():
-    """수업 AI 자리 {(정의 id, 단계 id): 자리 이름}. 같은 자리는 키 없는 PC에서 같은 강사 녹화로 재생된다."""
+    """기본 제공 흐름의 AI 단계 {(정의 id, 단계 id): 자리 이름}. 같은 자리는 키 없는 PC에서 같은 강사 녹화로 재생된다."""
     slots = {}
     for did, (_, _, mapping) in COURSE_FLOWS.items():
         for task, item in (mapping.get('tasks') or {}).items():
             if isinstance(item, dict) and item.get('agent'):
                 slots[(did, task)] = f'{did}/{task}'
-    # 교대 초안은 두 판(학생이 가져오는 ShiftHandover · 제공 정의 shift_handover)이 같은 순서의 세 자리(보완 0 · 1 · 2번)다
-    imported = sorted(t for t, item in HANDOVER['mapping']['tasks'].items() if isinstance(item, dict) and item.get('agent'))
-    shipped = _json(DEFINITIONS / 'shift_handover_v1.json')
-    provided = sorted(a['id'] for a in shipped['activities'] if a.get('agentMode'))
-    for did, tasks in ((HANDOVER_IMPORT_ID, imported), (shipped['processDefinitionId'], provided)):
-        for n, task in enumerate(tasks, 1):
-            slots[(did, task)] = f'handover/draft-{n}'
+    # 제공 정의의 교대 초안 셋은 보완 요청 0 · 1 · 2번 뒤의 초안이다
+    for n, task in enumerate(sorted(a['id'] for a in SHIPPED_HANDOVER['activities'] if a.get('agentMode')), 1):
+        slots[(SHIPPED_HANDOVER['processDefinitionId'], task)] = f'handover/draft-{n}'
     question = _json(DEFINITIONS / 'ask_agent_v1.json')
     for a in question['activities']:
         if a.get('agentMode'):
@@ -174,9 +178,33 @@ AI_SLOTS = _ai_slots()
 if not UNRECORDED_SLOTS <= set(AI_SLOTS.values()):          # 녹화 없이 멈추는 자리는 지금 수업 AI 자리여야 한다(흐름을 고쳐 자리가 사라지면 가져올 때 멈춤)
     raise RuntimeError(f'course_policy.UNRECORDED_SLOTS에 수업 AI 자리가 아닌 이름이 있습니다: {sorted(UNRECORDED_SLOTS - set(AI_SLOTS.values()))}')
 QUESTION_DEFINITION = next(d for (d, _), s in AI_SLOTS.items() if s == 'question')
-HANDOVER_DEFINITIONS = frozenset(d for (d, _), s in AI_SLOTS.items() if s.startswith('handover/'))
-HANDOVER_AGENT_TASKS = tuple(sorted(t for (d, t), s in AI_SLOTS.items() if d == HANDOVER_IMPORT_ID))
-COURSE_DEFINITIONS = frozenset(COURSE_FLOWS) | HANDOVER_DEFINITIONS     # 수업 단계에서 시작 · 배포할 수 있는 흐름
+HANDOVER_SLOTS = sorted(s for s in AI_SLOTS.values() if s.startswith('handover/'))
+COURSE_DEFINITIONS = frozenset(COURSE_FLOWS) | {SHIPPED_HANDOVER['processDefinitionId']}     # 수업 단계에서 시작할 수 있는 기본 제공 흐름
+ASSIGNABLE = frozenset({SHIPPED_HANDOVER['processDefinitionId']})                            # 내 에이전트를 배정해 볼 수 있는 기본 제공 흐름
+
+# 저장된 답이 있는 AI 단계의 종류(작업 행 · 정의의 tool)와 그 답을 낸 에이전트
+DECIDE_TOOL = 'formHandler:decide'                                                      # 판단 · 제안(bpmn_import 의 task:decide)
+HANDOVER_TOOL = next(a['tool'] for a in SHIPPED_HANDOVER['activities'] if a.get('agentMode'))   # 교대 인계안 작성
+DECIDE_ANSWERS = {item['agent']: {'slot': f'{did}/{task}', 'flow': mapping['name'], 'patterns': tuple(mapping['start'].get('patterns') or ())}
+                  for did, (_, _, mapping) in COURSE_FLOWS.items() for task, item in mapping['tasks'].items()
+                  if isinstance(item, dict) and item.get('agent')}
+HANDOVER_AGENT = next(item['agent'] for item in HANDOVER['mapping']['tasks'].values() if item.get('agent'))
+
+
+@lru_cache(maxsize=1)
+def provided_ids() -> frozenset:
+    """기본 제공 흐름의 id 전부 — 정의 폴더의 정의, 수업 흐름 셋, 화면이 안에서 여는 흐름(문서 추출 · 질문 검사 · 옛 DB 뜻 복원). 학생 흐름은 이 이름을
+    쓰지 못한다. 안에서 여는 흐름의 id 는 그 모듈이 갖고 있어 판정할 때 읽는다(이 모듈을 가져올 때 처리 엔진 전체를 끌어오지 않게)."""
+    from . import legacy_meaning, manual_extraction, manual_golden
+    return (frozenset(_json(path)['processDefinitionId'] for path in DEFINITIONS.glob('*_v*.json')) | frozenset(COURSE_FLOWS)
+            | {manual_extraction.DEFINITION_ID, manual_golden.DEFINITION_ID, legacy_meaning.DEFINITION_ID})
+
+
+def student_flow(definition_id) -> bool:
+    """학생 이름의 흐름인가 — 기본 제공 흐름의 id 가 아닌 모든 흐름(제공 교대 그림을 가져온 ShiftHandover 도 학생 흐름이다)."""
+    return isinstance(definition_id, str) and bool(definition_id.strip()) and definition_id not in provided_ids()
+
+
 DOCUMENTS = frozenset(EXTRACTIONS['payload']['documents'])
 # 제공 문서 파일 이름(서명 묶음의 차례 — 적재 순서 A · B · C, 교대 실습 D). 포털은 이 목록으로 samples/<파일> 링크를 그린다(W2-21)
 DOCUMENT_FILES = [d['filename'] for d in EXTRACTIONS['payload']['documents'].values()]
@@ -184,7 +212,6 @@ DOCUMENT_FILES = [d['filename'] for d in EXTRACTIONS['payload']['documents'].val
 # 이름(제공 흐름 자료에서 읽는다 — 흐름 이름을 바꾸면 문장이 따라간다). 까닭은 학생이 막힌 행동을 하려 할 때만 그 자리에 보이므로 한 문장으로
 # 무엇이 되고 무엇이 언제 열리는지만 말하고, 이 제품을 연습용이라 부르는 말(「수업」 · 「실습」 · 「강사」 · 「녹화」)을 쓰지 않는다.
 OPEN_PHASE = 'PBL 기간'
-PROVIDED_FLOWS = '기본 제공 흐름(' + ' · '.join([m['name'] for _, _, m in COURSE_FLOWS.values()] + [HANDOVER['mapping']['name']]) + ')'
 HANDOVER_NAME = HANDOVER['mapping']['name']
 
 
@@ -206,14 +233,11 @@ class Policy:
 
     # 값마다 갈리는 판정의 까닭(수업 단계) — 거절 응답과 화면(view 의 reasons)이 같은 문장을 쓴다
     REASONS = {
-        'ai_slot': f'AI가 실행하는 것은 {PROVIDED_FLOWS}의 AI 단계와 질문하기이고, 그 밖의 흐름의 AI 단계는 {OPEN_PHASE}에 실행됩니다.',
-        'assign': f'내 에이전트는 「{HANDOVER_NAME}」 흐름의 단계에만 배정하고, 다른 흐름의 단계는 {OPEN_PHASE}에 배정합니다.',
-        'start': f'시작할 수 있는 흐름은 {PROVIDED_FLOWS}이고, 그 밖의 흐름은 {OPEN_PHASE}에 시작합니다.',
-        'import_flow': (f'가져올 수 있는 흐름은 「{HANDOVER_NAME}」 BPMN 하나이고(파일 안의 흐름 식별 이름 {HANDOVER_IMPORT_ID}는 그대로 두고 '
-                        f'화면에 보이는 이름과 배치만 바꿉니다), 다른 흐름은 {OPEN_PHASE}에 가져옵니다.'),
-        'edit_flow': f'단계 설정을 고치고 검사 · 등록할 수 있는 흐름은 「{HANDOVER_NAME}」 하나이고, 다른 흐름은 {OPEN_PHASE}에 고칩니다.',
-        'deploy_flow': f'배포하거나 이전 판본으로 되돌릴 수 있는 흐름은 「{HANDOVER_NAME}」 하나이고, 다른 흐름은 {OPEN_PHASE}에 배포합니다.',
-        'define_flow': f'흐름 정의(JSON) 직접 등록은 {OPEN_PHASE}에 열고, 「{HANDOVER_NAME}」 흐름은 [흐름 가져오기]로 등록합니다.',
+        'ai_slot': f'이 AI 단계는 {OPEN_PHASE}에 실행합니다.',
+        'assign': f'이 기본 제공 흐름의 단계에 내 에이전트를 배정하는 것은 {OPEN_PHASE}에 엽니다.',
+        'start': f'이 기본 제공 흐름을 직접 시작하는 것은 {OPEN_PHASE}에 엽니다.',
+        'edit_flow': '기본 제공 흐름은 읽기만 하므로, 고쳐 쓰려면 그림을 받아 「흐름 구분 이름」을 다르게 적고 [흐름 가져오기]로 넣으세요.',
+        'define_flow': f'흐름 정의(JSON)를 직접 등록하는 것은 {OPEN_PHASE}에 엽니다.',
         'document': f'제공 문서(내용을 고치지 않은 원문)가 아닌 문서는 {OPEN_PHASE}에 등록합니다.',
     }
 
@@ -227,11 +251,11 @@ class Policy:
         return self._declared.at(self._clock())
 
     # -- AI가 답을 만드는 자리
-    def ai_slot(self, definition_id, activity_id, inputs=None):
+    def ai_slot(self, definition_id, activity_id, inputs=None, *, tool=None, agent=None, drafts=0):
         """이 AI 단계를 실행해도 되는가 → 수업 AI 자리 이름. 수업 단계의 수업 밖 단계는 거절한다. PBL 단계에서는 어느 단계든 None 이다 — 자리 이름은
         워커가 저장된 응답(키 없는 PC의 재생 · 키 있는 PC의 같은 요청 저장 — 뿌리가 같은 한 장치)을 찾는 열쇠라, PBL 의 AI 단계(학생 지식 · 학생 도구
         서버로 판단하는 단계)에 수업 때의 응답이 끼어들지 않고 늘 실제 AI 로 돈다(사용자 2026-11-22 「재생모드는 수업한정인거고, 캐시랑 재생모드랑 …
-        뿌리는 같다」)."""
+        뿌리는 같다」). 학생 흐름의 단계는 tool(작업 행의 tool) · agent(그 행의 담당) · 경보 · drafts(이 처리 건이 앞서 낸 교대 초안 수)로 자리를 찾는다."""
         slot = AI_SLOTS.get((definition_id, activity_id))
         if slot == 'question':
             question, limit = (inputs or {}).get('question'), question_max_chars()
@@ -239,9 +263,39 @@ class Policy:
                 raise AccessDenied(f'질문은 1~{limit}자로 적습니다.')
         if self.phase.pbl:
             return None
+        if slot is None and student_flow(definition_id):
+            return self.student_slot(definition_id, tool, agent, (inputs or {}).get('pattern'), drafts)
         if slot is None:
             raise AccessDenied(self.REASONS['ai_slot'])
         return slot
+
+    def student_slot(self, definition_id, tool, agent, pattern, drafts=0, names=None) -> str | None:
+        """학생 흐름의 AI 단계 하나 → 저장된 답의 자리. 저장된 답이 없으면 AccessDenied — 흐름 검사(등록 전)와 실행이 같은 문장으로 말한다.
+          판단 · 제안       답을 낸 에이전트이고 그 에이전트가 맡는 경보여야 한다(냉각 에이전트의 답은 쿨러 경보의 것이다).
+          교대 · 인계안 작성 제공 교대 그림(ShiftHandover)은 어느 에이전트든 되고(내 에이전트를 붙여 보는 수업), 내가 그린 그림은 교대 에이전트여야 한다.
+                            몇 번째 초안인지(drafts)로 자리를 고른다 — 되돌아가는 화살표로 다시 쓰는 그림도 보완 요청 뒤의 초안을 낸다.
+          그 밖             저장된 답이 없다.
+        names = {에이전트 id · 내 경보 코드: 이름}(문장에 쓴다). PBL 기간이면 None(늘 실제 AI)."""
+        if self.phase.pbl:
+            return None
+        known = dict(pattern_names(), **(names or {}))
+        named = lambda x: f"「{known.get(x) or x}」"
+        if tool == DECIDE_TOOL:
+            answer = DECIDE_ANSWERS.get(agent)
+            if answer and pattern in answer['patterns']:
+                return answer['slot']
+            fit = next((aid for aid, x in DECIDE_ANSWERS.items() if pattern in x['patterns']), None)
+            if fit:
+                raise AccessDenied(f'{named(pattern)} 경보의 판단은 {named(fit)}에게 맡기세요. 다른 에이전트의 판단은 {OPEN_PHASE}에 실행합니다.')
+            judged = ' · '.join(named(p) for x in DECIDE_ANSWERS.values() for p in x['patterns'])
+            raise AccessDenied((f'{named(pattern)} 경보를 AI가 판단하는 단계는' if pattern else '경보 없이 시작한 흐름에서 AI가 판단하는 단계는')
+                               + f' {OPEN_PHASE}에 실행합니다. 시작 조건을 {judged} 가운데서 고르세요.')
+        if tool == HANDOVER_TOOL:
+            if definition_id != HANDOVER_IMPORT_ID and agent != HANDOVER_AGENT:
+                raise AccessDenied(f'내가 그린 그림의 인계안은 {named(HANDOVER_AGENT)}에게 맡기세요. 내 에이전트는 제공한 「{HANDOVER_NAME}」 그림에서 쓰고, 내 그림에서는 '
+                                   f'{OPEN_PHASE}에 씁니다.')
+            return HANDOVER_SLOTS[min(int(drafts), len(HANDOVER_SLOTS) - 1)]
+        raise AccessDenied(f"이 종류의 AI 단계는 {OPEN_PHASE}에 실행합니다. 「판단 · 제안」이나 「교대 · 인계안 작성」을 고르세요.")
 
     # -- 에이전트 설정(두 단계 공통: 모델은 수업 모델 하나)
     @staticmethod
@@ -251,64 +305,31 @@ class Policy:
         return None
 
     def assign(self, definition_id):
-        if not self.phase.pbl and definition_id not in HANDOVER_DEFINITIONS:
+        """단계별 담당 바꾸기 — 제공 교대 흐름과 학생 흐름의 AI 단계. 학생 흐름에서 고른 에이전트에 저장된 답이 있는지는 배정하는 길(agents_api)이
+        student_slot 으로 본다."""
+        if not self.phase.pbl and definition_id not in ASSIGNABLE and not student_flow(definition_id):
             raise AccessDenied(self.REASONS['assign'])
 
     # -- 흐름
     def start(self, definition_id):
-        if not self.phase.pbl and definition_id not in COURSE_DEFINITIONS:
+        if not self.phase.pbl and definition_id not in COURSE_DEFINITIONS and not student_flow(definition_id):
             raise AccessDenied(self.REASONS['start'])
 
-    def edit_flow(self, definition_id, action='edit_flow'):
-        """흐름 편집의 대상: action = import_flow(가져오기) · edit_flow(매핑 저장 · 검사 · 등록) · deploy_flow(정의 배포 · 되돌리기) ·
-        define_flow(정의 JSON 등록). 수업 단계에서 고칠 수 있는 흐름은 제공 교대 하나다."""
-        if not self.phase.pbl and definition_id != HANDOVER_IMPORT_ID:
-            raise AccessDenied(self.REASONS[action])
+    def edit_flow(self, definition_id):
+        """흐름 편집(가져오기 · 단계 설정 저장 · 검사 · 등록 · 배포 · 되돌리기 · 경보에서 내리기)의 대상 — 학생 흐름만."""
+        if not self.phase.pbl and not student_flow(definition_id):
+            raise AccessDenied(self.REASONS['edit_flow'])
+
+    def define_flow(self):
+        """정의 JSON 직접 등록 — 그림 검사(bpmn_import.check)를 거치지 않는 길이라 PBL 에서만 연다."""
+        if not self.phase.pbl:
+            raise AccessDenied(self.REASONS['define_flow'])
 
     def import_flow(self, xml, definition_id):
         if not isinstance(xml, str):
             raise AccessDenied('흐름 그림(.bpmn)의 글이 필요합니다.')
         within_text_max(xml, '흐름 그림(.bpmn)')
-        if self.phase.pbl:
-            return
-        self.edit_flow(definition_id or HANDOVER_IMPORT_ID, 'import_flow')
-        changed = handover_structure_changes(xml)
-        if changed:
-            raise AccessDenied(f'「{HANDOVER_NAME}」 BPMN은 이름과 배치만 바꿔 가져옵니다 — 이 그림은 '
-                               + ' · '.join(changed) + f'. 원본 파일을 다시 열어 이름 · 배치만 고치세요(구조를 바꾼 그림은 {OPEN_PHASE}에 가져옵니다).')
-
-    def imported_mapping(self, mapping, previous=None, picture_name=None):
-        """가져온 그림의 연결(매핑). 수업 단계의 제공 교대는 화면이 흐름 이름 · 세 초안 단계 에이전트만 연다(W3-08) — 나머지 칸은 제공한
-        연결로 채워 둬야 학생이 등록까지 갈 수 있다(한바퀴3: 자동 연결의 빈 실행 기능 칸이 잠겨 등록할 길이 없었다). 다시 가져오면 앞 초안의
-        흐름 이름 · 고른 에이전트를 잇는다. 처음 가져올 때의 흐름 이름은 그림에 적은 흐름 이름(picture_name)이다 — PBL 의 가져오기와 같고,
-        가져오기 안내가 bpmn.io 에서 이름을 바꾸라고 하므로(2026-12-11 전수 점검: 「내 교대 인수인계」로 바꾼 그림이 「교대 인수인계」로 들어왔다).
-        PBL 은 자동 연결 그대로."""
-        if self.phase.pbl:
-            return mapping
-        out = deepcopy(HANDOVER['mapping'])
-        prev = previous if isinstance(previous, dict) else {}
-        named = lambda v: isinstance(v, str) and 1 <= len(v.strip()) <= 160
-        if named(prev.get('name')):
-            out['name'] = prev['name']
-        elif named(picture_name):
-            out['name'] = picture_name.strip()
-        for task in HANDOVER_AGENT_TASKS:
-            agent = ((prev.get('tasks') or {}).get(task) or {}).get('agent') if isinstance((prev.get('tasks') or {}).get(task), dict) else None
-            if isinstance(agent, str) and re.fullmatch(r'agent:[A-Za-z0-9_.-]{1,80}', agent):
-                out['tasks'][task]['agent'] = agent
-        return out
-
-    def register_flow(self, definition_id, xml, mapping):
-        """등록 · 사전 검사가 같이 쓰는 판정(검사에서 먼저 알리고 등록에서 같은 문장으로 거절)."""
-        within_text_max(mapping if mapping is not None else {}, '흐름의 단계 설정')
-        if self.phase.pbl:
-            return
         self.edit_flow(definition_id)
-        changed = handover_structure_changes(xml) + handover_mapping_changes(mapping)
-        if changed:
-            raise AccessDenied(f'「{HANDOVER_NAME}」 흐름은 그림과 단계 설정에서 흐름 이름과 초안을 쓰는 단계의 AI 에이전트만 바꿔 '
-                               '등록합니다 — 바뀐 곳: ' + ' · '.join(changed) + '. 그 칸을 원본대로 되돌리세요'
-                               f'(제공된 파일을 [흐름 가져오기]로 다시 가져오면 원본 단계 설정으로 돌아갑니다. 다른 칸은 {OPEN_PHASE}에 고칩니다).')
 
     # -- 문서
     def document(self, sha256):
@@ -340,29 +361,25 @@ class Policy:
             'question_max_chars': question_max_chars(),
             'text_max': TEXT_MAX,
             'actions': {key: {'allowed': not course, 'reason': reason if course else None} for key, reason in self.ACTIONS.items()},
-            'assignable_definitions': sorted(HANDOVER_DEFINITIONS) if course else None,
-            'startable_definitions': sorted(COURSE_DEFINITIONS) if course else None,
-            'importable_flow': HANDOVER_IMPORT_ID if course else None,
-            # 수업 단계 교대 등록에서 바꿀 수 있는 칸: 흐름 이름 · 이 단계들의 에이전트(나머지 칸은 원본 그대로여야 등록된다)
-            'handover_editable': {'flow_name': True, 'agent_tasks': list(HANDOVER_AGENT_TASKS)} if course else None,
+            # 수업 단계에서 막힌 기본 제공 흐름의 id(여기에 없으면 열린 것 — 학생 흐름은 늘 열린다). PBL 이면 None
+            'closed': {'start': sorted(provided_ids() - COURSE_DEFINITIONS), 'assign': sorted(provided_ids() - ASSIGNABLE)} if course else None,
             'documents': 'provided' if course else None,
             'provided_documents': DOCUMENT_FILES,
             # 목록 판정의 까닭(값이 목록 밖일 때 화면이 그대로 보인다) — 거절 응답과 같은 문장
-            'reasons': {key: self.REASONS[key] for key in ('assign', 'start', 'import_flow', 'edit_flow', 'document')} if course else None,
+            'reasons': {key: self.REASONS[key] for key in ('assign', 'start', 'document')} if course else None,
             # 수업 AI 자리(키 없는 PC에서 강사 녹화로 재생) — recorded=False 는 녹화 없이 학생 문장으로 멈추는 자리
             'ai_slots': [{'slot': s, 'recorded': s not in UNRECORDED_SLOTS} for s in sorted(set(AI_SLOTS.values()))],
         }
 
 
-# ---------------------------------------------------------------- 제공 교대 BPMN과 같은 흐름인가(이름 · 배치만 바꾼 것만 같다)
+# ---------------------------------------------------------------- 제공 교대 그림을 그대로 가져왔는가(이름 · 배치만 바꾼 것도 같다)
 def flow_structure(xml) -> dict:
     """그림의 실행 구조 — 흐름 가져오기와 같은 파서(bpmn_import.parse_bpmn: 크기 · DOCTYPE · ENTITY 검사 포함)로 읽은 노드 종류 · id ·
-    선 연결 · 분기 조건 · 기본 선 · 경계 타이머 · 읽지 않는 요소. 이름 · 좌표 · 레인 · 도구가 붙이는 꼬리표(incoming/outgoing ·
+    선 연결 · 분기 조건 · 기본 선 · 경계 타이머 · 읽지 않는 요소. 이름 · 좌표 · 레인 · 흐름 구분 이름 · 도구가 붙이는 꼬리표(incoming/outgoing ·
     exporter 등)는 실행을 바꾸지 않아 넣지 않는다 — 선에서 다시 만들 수 있는 incoming/outgoing 은 sequenceFlow 의 source · target 이 정본이다."""
     from . import bpmn_import
     parsed = bpmn_import.parse_bpmn(xml)
     return {
-        'process': parsed['process']['id'],
         'tasks': sorted((t['id'], t['bpmn_type']) for t in parsed['tasks']),
         'starts': sorted((s['id'], s['definition']) for s in parsed['starts']),
         'ends': sorted((e['id'], e['definition']) for e in parsed['ends']),
@@ -373,59 +390,23 @@ def flow_structure(xml) -> dict:
     }
 
 
-_STRUCTURE_LABELS = {'process': '흐름 식별 이름', 'tasks': '단계', 'starts': '시작', 'ends': '끝', 'gateways': '분기',
-                     'boundaries': '시한(경계 타이머)', 'flows': '연결선 · 분기 조건', 'problems': '실행하지 않는 요소'}
+def provided_handover(xml) -> bool:
+    """제공한 교대 그림을 이름 · 배치만 바꿔 가져왔는가 — 그러면 단계 설정을 제공한 것으로 채워 준다(imported_mapping)."""
+    return flow_structure(xml) == flow_structure(HANDOVER['xml'])
 
 
-
-def handover_structure_changes(xml) -> list[str]:
-    """제공 교대 그림과 실행 구조가 다른 곳(학생이 읽을 말). 빈 목록 = 같은 흐름(이름 · 배치만 다름)."""
-    try:
-        got = flow_structure(xml)
-    except ValueError as exc:       # 읽을 수 없는 그림(BpmnError 포함) — 그 까닭 그대로
-        return [f'읽을 수 없는 그림입니다({exc})']
-    want = flow_structure(HANDOVER['xml'])
-    return [f"{josa(_STRUCTURE_LABELS[key], '이')} 원본과 다릅니다" for key in want if got[key] != want[key]]      # 전에는 「단계이(가) …」
+def imported_mapping(xml, mapping, had_draft: bool) -> dict:
+    """처음 가져온 그림이 제공한 교대 그림이면 그 그림과 함께 제공한 단계 설정으로 시작한다(흐름 이름은 그림에 적은 것). 그 밖의 그림과 다시 가져온
+    그림은 그대로 — 학생이 고를 것을 대신 고르지 않는다."""
+    if had_draft or not provided_handover(xml):
+        return mapping
+    return dict(deepcopy(HANDOVER['mapping']), name=mapping.get('name') or HANDOVER_NAME)
 
 
-def handover_structure_same(xml) -> bool:
-    return not handover_structure_changes(xml)
-
-
-def handover_mapping_changes(mapping) -> list[str]:
-    """제공 교대 연결(매핑)과 다른 곳 — 흐름 이름(1~160자)과 세 초안 단계의 에이전트(agent:… id)만 바꿀 수 있다."""
-    if not isinstance(mapping, dict) or not isinstance(mapping.get('tasks'), dict):
-        return ['단계 설정이 제공된 모양이 아닙니다']
-    original = HANDOVER['mapping']
-    changes = []
-    name = mapping.get('name')
-    if not isinstance(name, str) or not 1 <= len(name) <= 160:
-        changes.append('흐름 이름(1~160자)')
-    from . import bpmn_import
-    task_names = {t['id']: t['name'] for t in bpmn_import.parse_bpmn(HANDOVER['xml'])['tasks']}
-    labels = {'start': '시작 입력 항목', 'lanes': '레인 담당', 'timers': '시한', 'flows': '분기 조건'}
-    for key in sorted(set(original) | set(mapping)):
-        if key in ('name', 'tasks'):
-            continue
-        if mapping.get(key) != original.get(key):
-            changes.append(labels.get(key, f'단계 설정의 {key} 칸'))
-    for task in sorted(set(original['tasks']) | set(mapping['tasks'])):
-        want, got = original['tasks'].get(task), mapping['tasks'].get(task)
-        label = f"단계 「{task_names.get(task, task)}」"
-        if not isinstance(got, dict) or want is None:
-            changes.append(label)
-            continue
-        if want.get('agent'):
-            if not re.fullmatch(r'agent:[A-Za-z0-9_.-]{1,80}', str(got.get('agent', ''))):
-                changes.append(label + '의 AI 에이전트(목록에서 에이전트를 고르세요)')
-            got, want = {k: v for k, v in got.items() if k != 'agent'}, {k: v for k, v in want.items() if k != 'agent'}
-        if got != want:
-            changes.append(label + '의 단계 종류 · 담당')
-    return changes
-
-
-def handover_mapping_same(mapping) -> bool:
-    return not handover_mapping_changes(mapping)
+def pattern_names() -> dict:
+    """경보 코드 → 화면 이름. 판정할 때 읽는다(이 모듈을 가져올 때 처리 엔진 전체를 끌어오지 않게)."""
+    from .bpmn_import import PATTERN_NAMES
+    return PATTERN_NAMES
 
 
 def document_sha256(data_b64: str) -> str:
@@ -459,7 +440,18 @@ def judged_claim(policy: Policy, runtime, body: dict, authorization):
     if not inst or inst.get('tenant_id') != runtime.tenant_id:
         raise HTTPException(409, '이 작업의 처리 건이 없습니다')
     values = engine.variables(inst)
-    return row, values, policy.ai_slot(inst['proc_def_id'], row['activity_id'], values)
+    return row, values, policy.ai_slot(inst['proc_def_id'], row['activity_id'], values, tool=row.get('tool'), agent=row.get('user_id'),
+                                       drafts=earlier_drafts(runtime.repo, row))
+
+
+def earlier_drafts(repo, row) -> int:
+    """이 처리 건이 같은 세대에서 앞서 끝낸 교대 초안의 수 — 보완 요청으로 되돌아온 그림은 같은 단계가 새 행으로 다시 열린다(engine._advance).
+    다시 수행(세대가 오른 새 행)은 같은 초안을 새로 하는 것이라 앞 세대의 행을 세지 않는다."""
+    if row.get('tool') != HANDOVER_TOOL:
+        return 0
+    generation = int(row.get('generation') or 0)
+    return sum(w['id'] != row['id'] and w.get('tool') == HANDOVER_TOOL and w.get('status') == 'DONE' and int(w.get('generation') or 0) == generation
+               for w in repo.list_workitems(proc_inst_id=row['proc_inst_id'], limit=None))
 
 
 # ---------------------------------------------------------------- process API에 붙이기
@@ -477,8 +469,8 @@ _PATH_ACTIONS = (
     ('POST', re.compile(r'/api/kg/ddl/meanings'), 'ddl.meanings'),
     ('POST', re.compile(r'/api/config/import'), 'config.import'),
 )
-# 흐름 id 가 주소에 있는 흐름 편집(가져오기 뒤의 매핑 저장 · 검사 · 등록 · 정의 배포 · 되돌리기)
-_FLOW_EDIT = re.compile(r'/api/(?:flows/(?P<a>[^/]+)/(?:mapping|check|register)|process/definitions/(?P<b>[^/]+)/(?:deploy|rollback))')
+# 흐름 id 가 주소에 있는 흐름 편집(가져오기 뒤의 단계 설정 저장 · 검사 · 등록 · 경보에서 내리기 · 정의 배포 · 되돌리기)
+_FLOW_EDIT = re.compile(r'/api/(?:flows/(?P<a>[^/]+)/(?:mapping|check|register|withdraw)|process/definitions/(?P<b>[^/]+)/(?:deploy|rollback))')
 # 제공 흐름을 서버 안에서 설치하는 길(course_bootstrap) 말고는 「수업 흐름」 표시를 보낼 수 없다
 _CLASS_FLOW_PATHS = re.compile(r'/api/(?:flows/import|flows/[^/]+/(?:check|register)|process/definitions/[^/]+/deploy)')
 
@@ -495,10 +487,9 @@ def gate_reason(policy: Policy, method: str, path: str, body: dict, internal: bo
             return None
         edit = _FLOW_EDIT.fullmatch(path)
         if edit and method in ('POST', 'PUT'):
-            policy.edit_flow(edit.group('a') or edit.group('b'), 'edit_flow' if edit.group('a') else 'deploy_flow')
+            policy.edit_flow(edit.group('a') or edit.group('b'))
         elif method == 'POST' and path == '/api/process/definitions':
-            policy.edit_flow((body.get('definition') or {}).get('processDefinitionId') if isinstance(body.get('definition'), dict)
-                             else body.get('processDefinitionId'), 'define_flow')
+            policy.define_flow()
         elif method == 'POST' and path == '/api/instances/start' and body.get('definition_id') is not None:
             policy.start(body.get('definition_id'))
         elif method == 'PUT' and path == '/api/agent-assignments':

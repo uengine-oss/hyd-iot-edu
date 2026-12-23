@@ -80,7 +80,7 @@ async def _process_only(request: Request, call_next):
     """하-05: 업무 쓰기(실행 · 초기화 · 기준점)는 process 만 — 값이 없거나 다르면 실행하지 않고 403."""
     if request.method == "POST" and request.url.path in WRITE_PATHS and not hmac.compare_digest(
             request.headers.get(CALLER_HEADER, "").encode(), CALLER_TOKEN.encode()):
-        return JSONResponse(status_code=403, content={"detail": "업무 시스템 쓰기는 사람 승인을 거친 process만 부를 수 있습니다"})
+        return JSONResponse(status_code=403, content={"detail": "업무 시스템에 쓰는 일은 사람 승인을 거친 흐름 엔진(process)만 할 수 있습니다"})
     return await call_next(request)
 
 
@@ -89,7 +89,7 @@ def _read(system: str, name: str, **params):
         out = ent.read(name, **params)
     except KeyError:
         given = ", ".join(f"{k}={v}" for k, v in params.items() if v is not None)
-        raise HTTPException(404, f"{system} 에 그 대상의 자료가 없습니다({given or name}) — 설비 코드 · 부품 번호 · 기록 번호를 확인하세요")
+        raise HTTPException(404, f"{system}에 그 대상의 자료가 없습니다({given or name}) — 설비 코드 · 부품 번호 · 기록 번호를 확인하세요")
     c_reads.inc(system=system)
     return out
 
@@ -160,11 +160,14 @@ def purchase_order(ref: str):
     return _read("ERP", "purchase_order", ref=ref)
 
 
-def _scenario_reset(fn, arg):
-    """B · C [초기화]가 다른 시나리오가 잡은 수량 때문에 되돌릴 수 없으면(예: B 오더가 시작값보다 많이 출고) 이유를 그대로 409 로 낸다 —
-    업무 DB 는 SQLSTATE 22023 으로 까닭을 붙여 거절한다(2026-10-23 점검 E1 · E2 · E3)."""
+def _scenario_reset(fn, arg, body):
+    """B · C [초기화]가 다른 시나리오가 잡은 수량 때문에 되돌릴 수 없으면(예: 정기 정비 요청이 시작값보다 많이 출고) 이유를 그대로 409 로 낸다 —
+    업무 DB 는 SQLSTATE 22023 으로 까닭을 붙여 거절한다(2026-10-23 점검 E1 · E2 · E3). body.by = 단추를 누른 담당자."""
+    by = (body or {}).get("by")
+    if not isinstance(by, str) or not by.strip():
+        raise HTTPException(400, "업무 데이터를 누가 초기화하는지(by)를 함께 보내야 합니다")
     try:
-        return fn(arg)
+        return fn(arg, by.strip())
     except KeyError as e:                       # 모르는 부품 · 설비: 404(업무 DB 는 빈 200 이었다, 점검 E11)
         raise HTTPException(404, f"관리하지 않는 대상입니다: {e.args[0] if e.args else arg}")
     except psycopg.Error as e:
@@ -176,8 +179,8 @@ def _scenario_reset(fn, arg):
 @app.post("/erp/spare/reset")
 def reset_spare(body: dict | None = None):
     """수업 초기화(포털 [초기화] → process /api/scenario/C/reset): 그 부품의 열린 발주를 닫고 재고를 기준값으로 — 진행 중 정기 정비
-    오더가 잡은 수량은 남긴다. body = {part_no} (없으면 전부)."""
-    return _scenario_reset(ent.reset_spare_stock, (body or {}).get("part_no"))
+    요청이 잡은 수량은 남긴다. body = {by, part_no} (part_no 가 없으면 전부)."""
+    return _scenario_reset(ent.reset_spare_stock, (body or {}).get("part_no"), body)
 
 
 @app.get("/cmms/pm_status")
@@ -188,8 +191,8 @@ def pm_status(asset: str | None = Query(default=None)):
 
 @app.post("/cmms/pm/reset")
 def pm_reset(body: dict | None = None):
-    """수업 초기화(포털 [초기화] → process /api/scenario/B/reset): 운전시간 계수기 · 이번 회차 오더 표시를 수업 시작값으로. body = {asset} (없으면 전부)."""
-    return _scenario_reset(ent.reset_pm_counters, (body or {}).get("asset"))
+    """수업 초기화(포털 [초기화] → process /api/scenario/B/reset): 운전시간 계수기 · 이번 차례 요청 표시를 수업 시작값으로. body = {by, asset} (asset 이 없으면 전부)."""
+    return _scenario_reset(ent.reset_pm_counters, (body or {}).get("asset"), body)
 
 
 def _first_line(e: Exception) -> str:

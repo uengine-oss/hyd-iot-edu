@@ -25,7 +25,7 @@
       }
     ]
   },
-  "lanes": {},
+  "lanes": {"lane_sender": "인계자", "lane_receiver": "인수자"},
   "tasks": {
     "task_draft": {
       "part": "handover:task:draft",

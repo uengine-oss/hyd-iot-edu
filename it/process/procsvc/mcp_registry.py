@@ -35,6 +35,7 @@ import json
 import re
 
 from hydcommon import handover_tools
+from hydcommon.words import josa, particle
 
 from . import mcp_check, mcp_secrets, progress as progress_log
 
@@ -69,7 +70,7 @@ def origin_of(name: str, entry) -> str:
     return "user" if isinstance(meta, dict) and meta.get("origin") == "user" else "external"
 
 
-ORIGIN_WORDS = {"seed": "기준(기본 제공)", "user": "내가 등록", "external": "포털 밖에서 추가(랩업 SQL 등)"}
+ORIGIN_WORDS = {"seed": "기본 제공", "user": "내가 등록", "external": "포털 밖에서 추가"}
 
 
 def _unmask(new: dict, old: dict, field: str) -> dict:
@@ -79,7 +80,7 @@ def _unmask(new: dict, old: dict, field: str) -> dict:
     for k, v in new.items():
         if v == mcp_check.MASK:
             if k not in old:
-                raise RegistryError(422, f"{field}.{k}: 가린 값(********)을 받았지만 이전 설정에 같은 이름의 값이 없습니다 — 값을 다시 적으세요")
+                raise RegistryError(422, f"접속 헤더 「{k}」의 값이 가려진 채(********) 왔습니다. 값을 다시 적으세요")
             v = old[k]
         out[k] = v
     return out
@@ -94,7 +95,7 @@ def _unmask_url(url: str, old_url: str | None) -> str:
 def entry_from_body(body: dict, old: dict | None = None) -> dict:
     """폼 입력 → tenants.mcp 한 칸(제품 형태). 형식이 틀리면 RegistryError(422, '칸: 사유')."""
     if not isinstance(body, dict):
-        raise RegistryError(400, "요청 본문은 객체여야 합니다")
+        raise RegistryError(400, "보낸 내용을 읽을 수 없습니다")
     old = old or {}
     raw: dict = {"url": body.get("url")}
     if body.get("transport") not in (None, ""):
@@ -106,17 +107,17 @@ def entry_from_body(body: dict, old: dict | None = None) -> dict:
     try:
         spec = mcp_check.normalize(raw, student=True)                # 포털 · 출발본으로 들어오는 서버는 모두 학생 것이다
     except ValueError as e:
-        raise RegistryError(422, f"설정 오류 — {e}") from e
+        raise RegistryError(422, str(e)) from e
     wrong = mcp_secrets.misplaced(spec)
     if wrong:
-        raise RegistryError(422, "설정 오류 — " + " / ".join(wrong))
+        raise RegistryError(422, " / ".join(wrong))
     entry = {"type": "url", "url": _unmask_url(spec["url"], old.get("url")), "transport": spec["transport"]}
     headers = _unmask(spec.get("headers") or {}, old.get("headers") or {}, "headers")
     if headers:
         entry["headers"] = headers
     note = str(body.get("description") or "").strip()
     if len(note) > DESCRIPTION_MAX:
-        raise RegistryError(422, f"description: 설명은 {DESCRIPTION_MAX}자 이하로 적으세요 (지금 {len(note)}자)")
+        raise RegistryError(422, f"설명은 {DESCRIPTION_MAX}자까지 적습니다(지금 {len(note)}자)")
     if note:
         entry["description"] = note
     return entry
@@ -129,9 +130,9 @@ def _check_limit(raw) -> float:
     try:
         value = float(raw)
     except (TypeError, ValueError):
-        raise RegistryError(400, "timeout: 초 단위 숫자여야 합니다")
+        raise RegistryError(400, "기다릴 시간은 초 단위 숫자로 적으세요")
     if not low <= value <= high:
-        raise RegistryError(400, f"timeout: {low:g}~{high:g}초 사이여야 합니다")
+        raise RegistryError(400, f"기다릴 시간은 {low:g}~{high:g}초로 적으세요")
     return value
 
 
@@ -201,7 +202,7 @@ class PgMcpStore:
     def servers(self, tenant_id) -> dict:
         t = self.repo.get_tenant(tenant_id)
         if t is None:
-            raise RegistryError(404, f"테넌트 {tenant_id} 가 없습니다")
+            raise RegistryError(404, "도구 서버를 저장할 자리를 찾지 못했습니다. 시스템을 다시 시작하세요")
         mcp = t.get("mcp") or {}
         config = mcp.get("mcpServers") if isinstance(mcp, dict) else None
         return dict(config) if isinstance(config, dict) else {}
@@ -250,7 +251,7 @@ class PgMcpStore:
     def checks(self, tenant_id) -> dict:
         with self._c() as c:
             if not c.execute("select to_regclass('public.mcp_server_checks') is not null as ok").fetchone()["ok"]:
-                raise RegistryError(503, "검사 기록 표(mcp_server_checks)가 없습니다 — 마이그레이션 20261008000042를 적용하세요")
+                raise RegistryError(503, "연결 검사 기록을 담을 표(mcp_server_checks)가 없습니다. 시작.bat을 다시 실행하면 만들어집니다")
             rows = c.execute("select * from mcp_server_checks where tenant_id = %s", (tenant_id,)).fetchall()
         return {r["server_name"]: self.repo._row(dict(r)) for r in rows}
 
@@ -278,7 +279,7 @@ def check_state(name: str, entry, record: dict | None) -> dict:
            "error_kind": record.get("error_kind"), "elapsed_ms": record.get("elapsed_ms"), "server_info": record.get("server_info"),
            "tool_count": len(record.get("tools") or [])}
     if stale:
-        out["error"] = "검사한 뒤 설정이 바뀌었습니다 — 다시 연결 검사를 하세요"
+        out["error"] = "검사한 뒤 설정이 바뀌었습니다. 연결 검사를 다시 하세요"
     return out
 
 
@@ -288,10 +289,10 @@ def _not_selectable_reason(state: dict, entry_error: str | None) -> str | None:
     if state["status"] == "ok":
         return None
     if state["status"] == "never":
-        return "연결 검사를 통과하지 않은 서버입니다 — '연결 검사'를 먼저 하세요"
+        return "아직 연결 검사를 하지 않았습니다. [연결 검사]를 먼저 하세요"
     if state["status"] == "stale":
         return state["error"]
-    return f"마지막 연결 검사가 실패했습니다 — {state.get('error') or '사유 없음'}"
+    return f"마지막 연결 검사가 실패했습니다. 까닭: {state.get('error') or '기록 없음'}"
 
 
 def selectable(store, tenant_id: str) -> dict:
@@ -306,7 +307,7 @@ def selectable(store, tenant_id: str) -> dict:
             spec = mcp_check.normalize(entry)
             entry_error = None
         except ValueError as e:
-            spec, entry_error = {}, f"설정 오류 — {e}"
+            spec, entry_error = {}, str(e)
         state = check_state(name, entry, records.get(name))
         origin = origin_of(name, entry)
         # 기준 서버(seed)는 기본 에이전트가 이미 쓰는 구성 — 워커가 기본 허용 목록으로 실행하므로 포털 연결 검사 없이 고를 수 있다
@@ -320,7 +321,7 @@ def selectable(store, tenant_id: str) -> dict:
                 ok, why = False, reason
             else:
                 ok, why = readable, (None if readable else
-                                     "에이전트에는 읽기 전용 도구만 붙입니다 — " + (t.get("reason") or "읽기 전용 표시가 없습니다"))
+                                     "에이전트에는 읽기 전용 도구만 붙입니다. " + (t.get("reason") or "이 도구에는 읽기 전용 표시가 없습니다"))
             tools.append({"name": t["name"], "title": t.get("title"), "description": t.get("description") or "", "read_only": bool(t.get("read_only")),
                           "confirmable": bool(t.get("confirmable")) and not t.get("read_only"),
                           "confirmed": (confirmed.get(t["name"]) if readable and not t.get("read_only") else None),
@@ -328,16 +329,16 @@ def selectable(store, tenant_id: str) -> dict:
             if ok:
                 picks.append({"server": name, "tool": t["name"], "tool_id": f"mcp__{name}__{t['name']}"})
         if not reason and origin != "seed" and not any(t["selectable"] for t in tools):
-            reason = ("읽기 전용(readOnlyHint=true)으로 표시한 도구가 없습니다 — 에이전트에 붙일 도구가 없습니다"
-                      + (" (표시만 없는 도구는 '읽기로 확인'하면 붙일 수 있습니다)" if any(t["confirmable"] for t in tools) else ""))
+            reason = ("읽기 전용으로 표시한 도구가 없어 에이전트에 붙일 수 없습니다"
+                      + (". 값을 읽기만 하는 도구면 [읽기로 확인]한 뒤 붙이세요" if any(t["confirmable"] for t in tools) else ""))
         out.append({"name": name, "origin": origin, "origin_text": ORIGIN_WORDS[origin], "mine": origin != "seed", "editable": origin != "seed",
                     "transport": spec.get("transport"), "check": state, "selectable": reason is None, "reason": reason, "agent_value": name,
                     "description": entry.get("description") if isinstance(entry, dict) else None,
                     "read_confirmed": sorted(confirmed),                       # G2 ②: 사람이 읽기로 확인한 도구(이름만)
                     "secrets": mcp_secrets.references(entry), "tools": tools})  # G2 ①: 이 서버가 쓰는 비밀 이름(값 아님)
     return {"tenant": tenant_id, "servers": out, "selectable_tools": picks,
-            "rule": "연결 검사를 통과했고 그 뒤 설정이 바뀌지 않은 서버의, 서버가 읽기 전용(readOnlyHint=true)으로 표시한 도구(또는 표시가 없어 "
-                    "읽기로 확인한 도구)만 고를 수 있습니다. 에이전트에는 서버 이름을 적고, 실행 때 워커가 읽기 전용 도구만 허용합니다."}
+            "rule": "연결 검사를 통과한 서버만 고를 수 있습니다. 에이전트는 그 서버의 도구 가운데 읽기 전용으로 표시했거나 읽기로 확인한 것만 "
+                    "부릅니다."}
 
 
 def refuse_reasons(store, tenant_id: str, server_names) -> list[str]:
@@ -347,7 +348,7 @@ def refuse_reasons(store, tenant_id: str, server_names) -> list[str]:
     for n in server_names or []:
         s = view.get(n)
         if s is None:
-            out.append(f"{n}: 등록되지 않은 도구 서버입니다")
+            out.append(f"{n}: 등록하지 않은 도구 서버입니다")
         elif not s["selectable"]:
             out.append(f"{n}: {s['reason']}")
     return out
@@ -362,7 +363,7 @@ def agents_using(repo, tenant_id: str, name: str) -> list[str]:
 def _validate_name(name) -> str:
     name = str(name or "").strip()
     if not NAME_RE.match(name):
-        raise RegistryError(422, "name: 소문자 · 숫자 · 하이픈(-)으로 1~40자, 첫 글자는 소문자나 숫자여야 합니다 (예: my-folder)")
+        raise RegistryError(422, "서버 이름은 영문 소문자나 숫자로 시작해 소문자 · 숫자 · 하이픈(-)으로 40자까지 적으세요(예: my-folder)")
     return name
 
 
@@ -381,8 +382,8 @@ def secrets_of(store, tenant_id: str, entry: dict) -> dict:
 def warnings_of(entry: dict) -> list[str]:
     """비밀처럼 보이는 칸에 값을 그대로 넣었으면 ${SECRET:KEY} 로 바꾸라는 경고(거절하지 않는다 — 기존 랩업 서버와 호환)."""
     found = mcp_secrets.literal_secrets(entry)
-    return [f"{' · '.join(found)}: 비밀 값을 설정에 그대로 넣었습니다 — 값은 '비밀 값'에 넣고 설정에는 ${{SECRET:이름}} 을 쓰세요 "
-            "(설정은 내보내기 · 도구 지도에 실립니다)"] if found else []
+    return [f"{' · '.join(found)}에 비밀 값을 그대로 적었습니다. 구성 파일을 내보내면 함께 나갑니다. 값은 [비밀 값]에 넣고 여기에는 "
+            "${SECRET:이름}으로 적으세요"] if found else []
 
 
 SAVE_STEP = ("save", "검사 결과 저장")
@@ -408,15 +409,15 @@ def dry_check(store, tenant_id: str, body: dict, *, progress=progress_log.SILENT
 
 def _require_pass(record: dict, verb: str) -> None:
     if record["status"] != "ok":
-        raise RegistryError(422, f"연결 검사 실패로 {verb} 않았습니다 — {record.get('error') or '사유 없음'}", check=record)
+        raise RegistryError(422, f"연결 검사에 실패해 {verb} 않았습니다. 까닭: {record.get('error') or '기록 없음'}", check=record)
 
 
 def register(store, tenant_id: str, body: dict, by: str, *, progress=progress_log.SILENT) -> dict:
     name = _validate_name((body or {}).get("name"))
     if name in BASE_SERVERS:
-        raise RegistryError(409, f"'{name}'는 기준(기본 제공) 서버 이름입니다 — 다른 이름을 쓰세요")
+        raise RegistryError(409, f"「{name}」{particle(name, '은')} 기본 제공 서버의 이름입니다. 다른 이름을 적으세요")
     if name in store.servers(tenant_id):
-        raise RegistryError(409, f"'{name}' 서버가 이미 있습니다 — 고치기를 쓰거나 다른 이름을 쓰세요")
+        raise RegistryError(409, f"「{name}」 서버가 이미 있습니다. 그 서버를 고치거나 다른 이름을 적으세요")
     entry = entry_from_body(body)
     record = run_check(entry, _check_limit(body.get("timeout")), secrets_of(store, tenant_id, entry), progress=progress, then=(SAVE_STEP,))
     _require_pass(record, "등록하지")
@@ -425,7 +426,7 @@ def register(store, tenant_id: str, body: dict, by: str, *, progress=progress_lo
 
     def write():
         if not store.insert_server(tenant_id, name, entry):
-            raise RegistryError(409, f"'{name}' 서버가 이미 있습니다")
+            raise RegistryError(409, f"「{name}」 서버가 이미 있습니다. 목록을 새로 고치세요")
         store.save_check(tenant_id, name, record, by)
     _saved(progress, record, write)
     return {"name": name, "check": record, "gate": entry[META_KEY]["gate"], "warnings": warnings_of(entry)}
@@ -433,16 +434,17 @@ def register(store, tenant_id: str, body: dict, by: str, *, progress=progress_lo
 
 def update(store, tenant_id: str, name: str, body: dict, by: str, *, progress=progress_log.SILENT) -> dict:
     if name in BASE_SERVERS:
-        raise RegistryError(403, f"'{name}'는 기준(기본 제공) 서버라 고칠 수 없습니다 — 새 이름으로 등록해 쓰세요")
+        raise RegistryError(403, f"「{name}」{particle(name, '은')} 기본 제공 서버라 고칠 수 없습니다. 새 이름으로 등록해 쓰세요")
     servers = store.servers(tenant_id)
     old = servers.get(name)
     if old is None:
-        raise RegistryError(404, f"MCP 서버 '{name}'가 없습니다")
+        raise RegistryError(404, f"「{name}」 서버가 없습니다. 목록을 새로 고치세요")
     entry = entry_from_body(body, old if isinstance(old, dict) else {})
     record = run_check(entry, _check_limit(body.get("timeout")), secrets_of(store, tenant_id, entry), progress=progress, then=(SAVE_STEP,))
     _require_pass(record, "고치지")
     old_meta = old.get(META_KEY) if isinstance(old, dict) and isinstance(old.get(META_KEY), dict) else {}
-    confirmed = confirmed_of(old)                                      # 사람 확인은 도구 이름에 붙는다 — 고쳐도 남고, 도장은 새 검사로 다시 계산
+    # 사람 확인은 그 주소의 도구에 붙는다 — 설명 · 머리글을 고쳐도 남고, 주소를 다른 서버로 바꾸면 지운다(새 서버에 같은 이름의 도구가 있으면 확인 없이 붙었다)
+    confirmed = confirmed_of(old) if isinstance(old, dict) and old.get("url") == entry.get("url") else {}
     now = _now()
     entry[META_KEY] = {"origin": old_meta.get("origin") or "external", "created_at": old_meta.get("created_at") or now, "updated_at": now,
                        "by": by, "gate": gate_of(record, confirmed)}
@@ -451,7 +453,7 @@ def update(store, tenant_id: str, name: str, body: dict, by: str, *, progress=pr
 
     def write():
         if not store.replace_server(tenant_id, name, entry):
-            raise RegistryError(404, f"MCP 서버 '{name}'가 없습니다")
+            raise RegistryError(404, f"「{name}」 서버가 없습니다. 목록을 새로 고치세요")
         store.save_check(tenant_id, name, record, by)
     _saved(progress, record, write)
     return {"name": name, "check": record, "gate": entry[META_KEY]["gate"], "warnings": warnings_of(entry)}
@@ -459,7 +461,7 @@ def update(store, tenant_id: str, name: str, body: dict, by: str, *, progress=pr
 
 def flow_step_text(step: dict) -> str:
     """흐름 단계 한 줄(지우기 거절 문장 · 감사): 「흐름 이름」 판본 n 의 「단계 이름」(도구 x) + 진행 중인 처리 건 수."""
-    live = f" · 진행 중인 처리 건 {step['running']}건" if step.get("running") else ""
+    live = f", 진행 중인 처리 건 {step['running']}건" if step.get("running") else ""
     return f"「{step['definition_name']}」 판본 {step['version']}의 「{step['activity_name']}」(도구 {step['tool'] or '미정'}{live})"
 
 
@@ -468,18 +470,16 @@ def remove(store, repo, tenant_id: str, name: str, *, force: bool = False) -> di
     에이전트의 도구 목록, 그리고 흐름의 「승인 뒤 MCP 호출」 단계(mcp_dependencies.steps_using — 도구 지도의 쓰임과 같은 판정).
     전에는 에이전트만 봐서, 흐름 단계가 부르는 서버를 지우면 그 흐름이 실행 때에야 멈췄다."""
     if name in BASE_SERVERS:
-        raise RegistryError(403, f"'{name}'는 기준(기본 제공) 서버라 지울 수 없습니다")
+        raise RegistryError(403, f"「{name}」{particle(name, '은')} 기본 제공 서버라 지울 수 없습니다")
     if name not in store.servers(tenant_id):
-        raise RegistryError(404, f"MCP 서버 '{name}'가 없습니다")
+        raise RegistryError(404, f"「{name}」 서버가 없습니다. 목록을 새로 고치세요")
     from . import mcp_dependencies
     users = agents_using(repo, tenant_id, name)
     steps = mcp_dependencies.steps_using(repo, tenant_id, [name])[name]
     if (users or steps) and not force:
-        from hydcommon.words import josa
-        uses = ([f"에이전트 {josa(', '.join(users), '가')} 이 서버를 도구로 쓰고"] if users else []) + \
-               ([f"흐름 단계 {josa(' · '.join(flow_step_text(s) for s in steps), '가')} 이 서버의 도구를 부르고"] if steps else [])
-        raise RegistryError(409, f"{', '.join(uses)} 있습니다 — 에이전트 · 흐름에서 먼저 빼거나 강제로 지우세요"
-                                 "(강제로 지우면 그 흐름 단계는 실행될 때 서버가 없다는 까닭으로 멈춥니다)")
+        uses = ([f"에이전트: {', '.join(users)}"] if users else []) + ([f"흐름 단계: {' · '.join(flow_step_text(s) for s in steps)}"] if steps else [])
+        raise RegistryError(409, f"「{name}」{particle(name, '을')} 쓰는 곳이 있습니다. {'. '.join(uses)}. 그곳에서 먼저 빼고 지우세요. 그대로 지우면 "
+                                 "에이전트는 이 서버 없이 일하고, 흐름 단계는 이 서버를 부를 때 멈춥니다")
     store.delete_server(tenant_id, name)
     store.delete_checks(tenant_id, [name])
     from .student_cases import Store
@@ -491,12 +491,12 @@ def check_saved(store, tenant_id: str, name: str, *, timeout=None, by: str, prog
     """등록된 서버 검사: 기록을 남기고, 학생 서버면 워커 도장(hyd.gate)을 고친다. 기준 서버 설정(tenants.mcp)은 바꾸지 않는다."""
     entry = store.servers(tenant_id).get(name)
     if entry is None:
-        raise RegistryError(404, f"MCP 서버 '{name}'가 없습니다")
+        raise RegistryError(404, f"「{name}」 서버가 없습니다. 목록을 새로 고치세요")
     try:
         record = run_check(entry, _check_limit(timeout), secrets_of(store, tenant_id, entry), student=origin_of(name, entry) != "seed",
                            progress=progress, then=(SAVE_STEP,))
     except ValueError as e:
-        raise RegistryError(422, f"MCP 서버 '{name}' 설정 오류 — {e}")
+        raise RegistryError(422, f"「{name}」 서버의 설정이 잘못됐습니다. {e}")
 
     def write():
         store.save_check(tenant_id, name, record, by)
@@ -519,30 +519,30 @@ def confirm_read(store, tenant_id: str, name: str, tool: str, *, on: bool = True
     취소(off)는 믿음을 거두는 쪽이라 검사가 낡았어도 받는다: 지금 설정으로 통과한 검사가 없으면 도장을 내려(워커가 이 서버를
     띄우지 않는다) 다음 연결 검사가 확인 목록으로 도장을 다시 계산하게 한다."""
     if name in BASE_SERVERS:
-        raise RegistryError(403, f"'{name}'는 기준(기본 제공) 서버라 도구 판정을 바꿀 수 없습니다")
+        raise RegistryError(403, f"「{name}」{particle(name, '은')} 기본 제공 서버라 도구를 읽기로 바꿔 확인할 수 없습니다")
     entry = store.servers(tenant_id).get(name)
     if not isinstance(entry, dict):
-        raise RegistryError(404, f"MCP 서버 '{name}'가 없습니다")
+        raise RegistryError(404, f"「{name}」 서버가 없습니다. 목록을 새로 고치세요")
     by, reason = str(by or "").strip()[:60], str(reason or "").strip()[:300]
     if on and (not by or not reason):
-        raise RegistryError(422, "확인한 사람(by)과 읽기라고 본 이유(reason)를 적어야 합니다 — 도구 설명 · 서버 문서에서 쓰기가 없는지 본 근거")
+        raise RegistryError(422, "값을 읽기만 한다고 본 까닭을 적으세요. 도구 설명이나 서버 문서에서 본 것을 적습니다")
     record = store.checks(tenant_id).get(name)
     passed = record is not None and record.get("status") == "ok" and record.get("fingerprint") == fingerprint(entry)
     confirmed = confirmed_of(entry)
     if on:
         if not passed:
-            raise RegistryError(409, "지금 설정으로 통과한 연결 검사가 없습니다 — '연결 검사'를 먼저 하세요")
+            raise RegistryError(409, "지금 설정으로 통과한 연결 검사가 없습니다. [연결 검사]를 먼저 하세요")
         found = next((t for t in record.get("tools") or [] if t.get("name") == tool), None)
         if found is None:
-            raise RegistryError(404, f"마지막 검사의 도구 목록에 '{tool}'가 없습니다")
+            raise RegistryError(404, f"마지막 연결 검사에서 받은 목록에 「{tool}」 도구가 없습니다. 연결 검사를 다시 하세요")
         if found.get("read_only"):
-            raise RegistryError(409, f"'{tool}'는 서버가 이미 읽기 전용으로 표시했습니다 — 확인할 필요가 없습니다")
+            raise RegistryError(409, f"「{tool}」{particle(tool, '은')} 서버가 이미 읽기 전용으로 표시해, 따로 확인하지 않아도 됩니다")
         if not found.get("confirmable"):
-            raise RegistryError(422, f"'{tool}'는 읽기로 확인할 수 없습니다 — {found.get('reason') or '쓰기 도구'} "
-                                     "(서버가 쓰기로 표시했거나 이름이 쓰기 · 실행을 뜻하는 도구는 승인 뒤 시스템 task 로만 씁니다)")
+            raise RegistryError(422, f"「{tool}」{particle(tool, '은')} 읽기로 확인할 수 없습니다. {found.get('reason') or '쓰기 도구입니다'}. "
+                                     "쓰기 도구는 흐름의 「승인 뒤 MCP 호출」 단계에서 씁니다")
         confirmed[tool] = {"by": by, "reason": reason, "at": _now()}
     elif confirmed.pop(tool, None) is None:
-        raise RegistryError(404, f"'{tool}'는 읽기로 확인한 도구가 아닙니다")
+        raise RegistryError(404, f"「{tool}」{particle(tool, '은')} 읽기로 확인한 도구가 아닙니다")
     meta = dict(entry.get(META_KEY) or {})
     meta.setdefault("origin", "external")
     meta["read_confirmed"] = confirmed
@@ -584,10 +584,10 @@ def restore(store, tenant_id: str, snap: dict, by: str) -> list[str]:
     """snapshot 의 행을 그대로 다시 쓴다(지금 학생 서버가 없어야 한다 — 되돌리기 뒤에 부른다). 다시 쓴 서버 이름 목록."""
     left = [n for n in store.servers(tenant_id) if n not in BASE_SERVERS]
     if left:
-        raise RegistryError(409, f"되돌리기 뒤에도 학생 서버가 남아 있어 보관본을 다시 쓰지 않았습니다: {', '.join(left)}")
+        raise RegistryError(409, f"내 도구 서버가 아직 남아 있어 앞 상태로 되돌리지 않았습니다: {', '.join(left)}")
     for name, entry in (snap.get("servers") or {}).items():
         if not store.insert_server(tenant_id, name, entry):
-            raise RegistryError(409, f"보관본의 '{name}' 서버를 다시 쓰지 못했습니다 — 같은 이름이 이미 있습니다")
+            raise RegistryError(409, f"「{name}」 서버를 되살리지 못했습니다. 같은 이름의 서버가 이미 있습니다")
     for name, record in (snap.get("checks") or {}).items():
         store.save_check(tenant_id, name, record, record.get("checked_by") or by)
     return sorted(snap.get("servers") or {})
@@ -698,7 +698,7 @@ def mount(app, *, runtime_factory, audit):
         body = body or {}
         on = body.get("on", True)
         if not isinstance(on, bool):                          # "false" 같은 글자를 확인(on)으로 읽지 않는다
-            raise HTTPException(422, "on: true(확인) 또는 false(취소)여야 합니다")
+            raise HTTPException(422, "확인할지 취소할지 고르세요")
         by = by_of(body)
 
         def work():
@@ -713,8 +713,14 @@ def mount(app, *, runtime_factory, audit):
     async def reset_route(body: dict | None = None):
         rt = runtime()
 
+        by = by_of(body)                                      # 지우기 전에 — 전에는 다 지운 뒤에야 담당자가 없다고 거절했다
+
         def work():
-            out = reset(store_for(rt.repo), rt.tenant_id)
-            note("MCP_RESET", "*", by_of(body), out)
+            store = store_for(rt.repo)
+            from . import mcp_dependencies
+            mine = [n for n in store.servers(rt.tenant_id) if n not in BASE_SERVERS]
+            using = mcp_dependencies.steps_using(rt.repo, rt.tenant_id, mine)
+            out = dict(reset(store, rt.tenant_id), flow_steps_still_calling=[flow_step_text(s) for n in mine for s in using[n]])
+            note("MCP_RESET", "*", by, out)
             return out
         return await run(work)

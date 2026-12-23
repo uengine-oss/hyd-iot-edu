@@ -50,7 +50,7 @@ def result(rt, archive, source, pid, previous_batch):
     # A content hash alone is not enough if the parser or extracted text changed.
     for field in ('sha256', 'extractor', 'media_type', 'pages'):
         if original.get(field) != source.get(field):
-            raise ValueError('캐시 원문·파서 판본이 요청 문서와 다릅니다')
+            raise ValueError('이 추출 결과는 지금 연 문서의 것이 아닙니다. AI 추출을 다시 시작하세요')
     value = manual_extraction.result(rt, original, pid, previous_batch)
     value['cache'] = dict(key=cache['key'], stored=True, validated=False)
     preview = value.get('preview')

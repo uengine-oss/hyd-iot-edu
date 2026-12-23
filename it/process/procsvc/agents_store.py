@@ -203,7 +203,7 @@ def agent_settings(repo, tenant_id: str, agent, *, activity: dict | None = None)
     if isinstance(agent, str):
         rows = [u for u in repo.list_users([agent], tenant_id) if u.get("is_agent")]
         if not rows:
-            raise LookupError(f"그런 에이전트가 없습니다: {agent}")
+            raise LookupError(f"이 에이전트가 없습니다: {agent}")
         profile = rows[0]
     else:
         profile = agent or None

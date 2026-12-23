@@ -3,6 +3,7 @@
 DDL is a query/ingestion snapshot, not a backup (indexes, policies, partition
 bounds, view definitions and source data are not exported).
 """
+# 읽기 계정이 볼 수 없는 표(ent.production_order_base — 센 수량)를 가리키는 외래 키는 그 표를 대신하는 뷰(ent.production_orders)의 이름으로 낸다
 CATALOG_SQL = """
 select jsonb_build_object('catalog', current_database(), 'schema', 'ent',
   'relations', coalesce(jsonb_agg(relation order by name), '[]'::jsonb))
@@ -17,7 +18,12 @@ from (
      from pg_attribute a left join pg_attrdef d on d.adrelid=a.attrelid and d.adnum=a.attnum
      where a.attrelid=c.oid and a.attnum>0 and not a.attisdropped), '[]'::jsonb),
    'constraints', coalesce((select jsonb_agg(jsonb_build_object(
-     'name', k.conname, 'type', k.contype, 'definition', pg_get_constraintdef(k.oid)) order by k.conname)
+     'name', k.conname, 'type', k.contype, 'definition', case when k.contype<>'f' or has_table_privilege(k.confrelid, 'SELECT')
+       then pg_get_constraintdef(k.oid) else replace(pg_get_constraintdef(k.oid), k.confrelid::regclass::text, coalesce(
+         (select v.oid::regclass::text from pg_class v join pg_rewrite w on w.ev_class=v.oid
+            join pg_depend d on d.classid='pg_rewrite'::regclass and d.objid=w.oid
+           where v.relkind='v' and v.relnamespace=c.relnamespace and d.refclassid='pg_class'::regclass and d.refobjid=k.confrelid
+             and has_table_privilege(v.oid, 'SELECT') limit 1), k.confrelid::regclass::text)) end) order by k.conname)
      from pg_constraint k where k.conrelid=c.oid and k.contype in ('p','u','f','c','x')), '[]'::jsonb)
  ) as relation
  from pg_class c join pg_namespace n on n.oid=c.relnamespace

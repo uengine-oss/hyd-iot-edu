@@ -46,7 +46,7 @@ class SupabaseEnterprise:
     # ---- writes (process service only)
     def execute(self, req: dict) -> dict:
         """승인된 거래 하나. 되돌리기는 원거래 id(compensates)를 싣고 온다 — 그 모양 하나로 업무 DB 의 되돌리기 함수를 고른다(스킬 이름 표를
-        여기 두지 않는다: 2026-10-30 검진 G2-01, 손 표에 원문 정비 범위 취소가 빠져 늘 「없는 거래」로 거절됐다). 어느 거래가 되돌릴 수 있는지는
+        여기 두지 않는다: 2026-10-30 검진 G2-01, 손 표에 정기 정비 요청 취소가 빠져 늘 「없는 거래」로 거절됐다). 어느 거래가 되돌릴 수 있는지는
         업무 DB 함수가 정한다."""
         fn = "ent.exec_compensation" if req.get("compensates") else "ent.exec_skill"
         with self._connect() as conn, conn.cursor() as cur:
@@ -56,7 +56,7 @@ class SupabaseEnterprise:
         return tx
 
     #: 지금 업무 시스템이 다루지 않는 옛 거래(마이그레이션 069 가 지운 표본 거래가 옛 DB 에 남긴 행)의 되돌리기 까닭
-    LEGACY_REASON = "지금 업무 시스템이 다루지 않는 옛 거래라 되돌리지 않는다"
+    LEGACY_REASON = "지금 업무 시스템이 다루지 않는 옛 거래라 되돌리지 않습니다"
 
     def transactions(self, decision: str | None = None) -> list[dict]:
         """거래 원장. 원거래 행마다 되돌리기 계약(ent.skill_contracts)을 싣는다: inverse = 되돌리기 스킬(없으면 null),
@@ -83,8 +83,8 @@ class SupabaseEnterprise:
     def snapshot(self) -> dict:
         tables: dict = {}
         with self._connect() as conn, conn.cursor() as cur:
-            # A086: hours are computed from the stored due/free times; the frozen legacy columns are not shown
-            cur.execute("select to_jsonb(o) - 'due_in_h' - 'alt_free_h' || jsonb_build_object('due_in_h', ent.hours_from_now(o.due_at), "
+            # A086: hours are computed from the stored due/free times; remaining_qty is computed by the view the same way
+            cur.execute("select to_jsonb(o) || jsonb_build_object('due_in_h', ent.hours_from_now(o.due_at), "
                         "'alt_free_h', ent.hours_from_now(o.alt_free_at)) from ent.production_orders o order by o.order_id")
             orders = [_json(r[0]) for r in cur.fetchall()]
             for table in WRITE_TABLES:
@@ -92,16 +92,16 @@ class SupabaseEnterprise:
                 tables[table] = [_json(r[0]) for r in cur.fetchall()]
         return snapshot_view(orders, tables)        # 메모리 백엔드와 같은 한 모양(점검 E9)
 
-    def reset_spare_stock(self, part: str | None = None) -> dict:
-        return self._scenario_reset("ent.reset_spare_stock", part)
+    def reset_spare_stock(self, part: str | None, by: str) -> dict:
+        return self._scenario_reset("ent.reset_spare_stock", part, by)
 
-    def reset_pm_counters(self, asset: str | None = None) -> dict:
-        return self._scenario_reset("ent.reset_pm_counters", asset)
+    def reset_pm_counters(self, asset: str | None, by: str) -> dict:
+        return self._scenario_reset("ent.reset_pm_counters", asset, by)
 
-    def _scenario_reset(self, fn: str, key: str | None) -> dict:
-        """모르는 부품 · 설비면 아무것도 바꾸지 않고 KeyError(메모리 백엔드와 같이 404) — 예전에는 facts 가 빈 200 이었다(점검 E11)."""
+    def _scenario_reset(self, fn: str, key: str | None, by: str) -> dict:
+        """by = 단추를 누른 담당자 — 재고 이동 · 계수기 기록의 적은 사람이 된다(전에는 늘 instructor 였다). 모르는 부품 · 설비면 아무것도 바꾸지 않고 KeyError(메모리 백엔드와 같이 404) — 예전에는 facts 가 빈 200 이었다(점검 E11)."""
         with self._connect() as conn, conn.cursor() as cur:
-            cur.execute(f"select {fn}(%s)", (key,))
+            cur.execute(f"select {fn}(%s, %s)", (key, by))
             out = _json(cur.fetchone()[0])
             if key is not None and (not out or out.get("facts") is None):
                 conn.rollback()

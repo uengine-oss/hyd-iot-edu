@@ -10,7 +10,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 
-from .ingest import validate_plan
+from .ingest import names, validate_plan
 
 INPUT_FIELDS = ('name', 'typeRef', 'variable', 'datasource', 'catalog', 'schema',
                 'table', 'column', 'sqlType', 'assetColumn', 'derive', 'source_id', 'ingested_at')
@@ -44,95 +44,115 @@ def ensure_schema(session):
                     f'FOR (n:{label}) REQUIRE n.id IS UNIQUE').consume()
 
 
-def _read(tx, label, nid):
-    # Hold the node write lock through validation/restoration. A concurrent
-    # property writer cannot slip between our comparison and DELETE/SET.
-    row = tx.run(f'MATCH (n:{label} {{id:$id}}) SET n.id=n.id RETURN properties(n) AS p', id=nid).single()
-    if row is None:
-        return None
-    props = dict(row['p'])
-    sources = []
-    if label == 'InputData':
-        sources = []
-        for r in tx.run('MATCH (:InputData {id:$id})-[r:SOURCED_FROM|REPRESENTS]->(s) '
-                        'RETURN s.id AS id, labels(s) AS labels, properties(r) AS props, type(r) AS rel '
-                        'ORDER BY rel DESC, id', id=nid):
-            entry = dict(r)
-            if entry.pop('rel') == 'REPRESENTS':
-                entry['rel'] = 'REPRESENTS'
-            sources.append(entry)
-    fields = INPUT_FIELDS if label == 'InputData' else SYSTEM_FIELDS
-    return props, {'props': {k: props.get(k) for k in fields}, 'sources': sources}
+CHUNK = 500          # 한 쿼리에 싣는 항목 수. 한 건씩 쓰면 항목마다 쿼리가 아홉 번이라 표 30개(열 420개)에 23초가 걸렸다
 
 
-def _apply(tx, label, nid, state):
-    tx.run(f'MATCH (n:{label} {{id:$id}}) SET n += $props', id=nid, props=state['props']).consume()
-    if label == 'InputData':
-        tx.run('MATCH (:InputData {id:$id})-[r:SOURCED_FROM|REPRESENTS]->() DELETE r', id=nid).consume()
+def _chunks(rows, size=CHUNK):
+    rows = list(rows)
+    return (rows[i:i + size] for i in range(0, len(rows), size))
+
+
+def _fields(label):
+    return INPUT_FIELDS if label == 'InputData' else SYSTEM_FIELDS
+
+
+def _read(tx, label, ids) -> dict:
+    """{id: (속성, 이 일지가 갖는 상태)} — 없는 항목은 빠진다.
+    Hold the node write locks through validation/restoration. A concurrent property writer cannot slip between our comparison and DELETE/SET."""
+    out = {}
+    for part in _chunks(ids):
+        for row in tx.run(f'UNWIND $ids AS id MATCH (n:{label} {{id:id}}) SET n.id=n.id RETURN id, properties(n) AS p', ids=part).data():
+            out[row['id']] = (dict(row['p']), {'props': {k: row['p'].get(k) for k in _fields(label)}, 'sources': []})
+        if label == 'InputData':
+            for r in tx.run('UNWIND $ids AS id MATCH (:InputData {id:id})-[r:SOURCED_FROM|REPRESENTS]->(s) '
+                            'RETURN id, s.id AS source, labels(s) AS labels, properties(r) AS props, type(r) AS rel '
+                            'ORDER BY id, rel DESC, source', ids=part).data():
+                entry = {'id': r['source'], 'labels': r['labels'], 'props': r['props']}
+                if r['rel'] == 'REPRESENTS':
+                    entry['rel'] = 'REPRESENTS'
+                out[r['id']][1]['sources'].append(entry)
+    return out
+
+
+def _apply(tx, label, states, extra=None):
+    """states = {id: 상태} — 항목의 속성과 나가는 출처 관계를 그 상태로. extra = {id: 함께 적을 속성(일지)}."""
+    for part in _chunks(states):
+        tx.run(f'UNWIND $rows AS row MATCH (n:{label} {{id:row.id}}) SET n += row.props',
+               rows=[{'id': nid, 'props': {**states[nid]['props'], **(extra or {}).get(nid, {})}} for nid in part]).consume()
+        if label == 'InputData':
+            tx.run('UNWIND $ids AS id MATCH (:InputData {id:id})-[r:SOURCED_FROM|REPRESENTS]->() DELETE r', ids=part).consume()
+    if label != 'InputData':
+        return
+    by_kind = {}
+    for nid, state in states.items():
         for source in state['sources']:
-            rel = source.get('rel', 'SOURCED_FROM')
-            if rel not in OWNED_RELS:
-                raise Conflict('복원할 수 없는 관계 종류입니다')
+            rel, labels = source.get('rel', 'SOURCED_FROM'), source['labels']
             # Source identity includes its label; unrelated nodes can share an id.
-            labels = source['labels']
-            if not labels or any(not l.replace('_', '').isalnum() for l in labels):
-                raise Conflict('출처 레이블을 복원할 수 없습니다')
-            pattern = ':'.join(labels)
-            row = tx.run(f'MATCH (n:InputData {{id:$id}}), (s:{pattern} {{id:$source}}) '
-                         f'MERGE (n)-[r:{rel}]->(s) SET r = $props RETURN count(r) AS n',
-                         id=nid, source=source['id'], props=source['props']).single()
-            if row['n'] != 1:
-                raise Conflict('원래 출처가 삭제되거나 중복되어 복원할 수 없습니다')
+            if rel not in OWNED_RELS or not labels or any(not l.replace('_', '').isalnum() for l in labels):
+                raise Conflict('적재 기록을 읽을 수 없어 바꾸지 않았습니다(기록에 모르는 연결이 있습니다).')
+            by_kind.setdefault((rel, ':'.join(labels)), []).append({'id': nid, 'source': source['id'], 'props': source['props']})
+    for (rel, pattern), rows in by_kind.items():
+        for part in _chunks(rows):
+            made = tx.run(f'UNWIND $rows AS row MATCH (n:InputData {{id:row.id}}), (s:{pattern} {{id:row.source}}) '
+                          f'MERGE (n)-[r:{rel}]->(s) SET r = row.props RETURN count(r) AS n', rows=part).single()['n']
+            if made != len(part):
+                raise Conflict('입력 데이터의 출처(시스템 · 상태 변수 · 성과 지표)가 지식에서 지워졌거나 둘 이상이라 넣지 않았습니다. 지식 지도에서 확인하세요.')
 
 
-def _represent_labels(tx, target):
+def _represent_labels(tx, targets) -> dict:
     """A9: the REPRESENTS target must be exactly one StateVariable or Measure of the graph."""
-    rows = list(tx.run('MATCH (x {id:$id}) WHERE x:StateVariable OR x:Measure RETURN labels(x) AS labels', id=target))
-    if len(rows) != 1:
-        raise Conflict(f'연결할 상태 변수·성과 지표가 그래프에 없거나 여러 개입니다: {target}')
-    return list(rows[0]['labels'])
+    rows = {}
+    for r in tx.run('UNWIND $ids AS id MATCH (x {id:id}) WHERE x:StateVariable OR x:Measure RETURN id, labels(x) AS labels', ids=sorted(targets)).data() if targets else ():
+        rows.setdefault(r['id'], []).append(list(r['labels']))
+    lost = [t for t in sorted(targets) if len(rows.get(t, [])) != 1]
+    if lost:
+        raise Conflict(f"연결할 상태 변수 · 성과 지표가 지식에 없거나 둘 이상입니다: {' · '.join(lost)}")
+    return {t: r[0] for t, r in rows.items()}
 
 
 def _history(props, current):
     history = json.loads(props.get('_ingest_history', '[]'))
     if history and current != history[-1]['state']:
-        raise Conflict('적재 이후 다른 작업이 원천 속성/출처를 변경했습니다. 먼저 차이를 검토하세요')
+        raise Conflict(f"적재한 뒤에 「{props.get('name') or props.get('id')}」의 내용이나 출처가 지식 지도에서 따로 바뀌어 덮어쓰지 않았습니다. "
+                       '바뀐 것을 원래대로 돌린 뒤 다시 하세요.')
     return history
 
 
-def _claim(tx, label, item, batch, at):
-    nid = item['id']
-    read = _read(tx, label, nid)
-    created = read is None
-    if created:
-        tx.run(f'CREATE (n:{label} {{id:$id}})', id=nid).consume()
-        read = _read(tx, label, nid)
-    props, current = read
-    history = _history(props, current)
-    base = props.get('_ingest_base', _json(current))
-    # Existing semantic Systems retain their properties; DDL only claims usage.
-    if label == 'System' and not created:
-        state = current
-    else:
-        fields = INPUT_FIELDS if label == 'InputData' else SYSTEM_FIELDS
-        values = dict(item, ingested_at=at)
-        state = {'props': {k: values.get(k) for k in fields}, 'sources': []}
+def _claim(tx, label, items, batch, at):
+    """항목들을 이 배치의 것으로 적는다 — 없으면 만들고, 있으면 앞 상태를 일지에 남기고 새 상태로 바꾼다."""
+    items = {i['id']: i for i in items}
+    held = _read(tx, label, items)
+    fresh = [nid for nid in items if nid not in held]
+    for part in _chunks(fresh):
+        tx.run(f'UNWIND $ids AS id CREATE (n:{label} {{id:id}})', ids=part).consume()
+    held.update(_read(tx, label, fresh))
+    represents = _represent_labels(tx, {i['represents'] for i in items.values() if i.get('represents')})
+    states, journals = {}, {}
+    for nid, item in items.items():
+        props, current = held[nid]
+        created, history = nid in fresh, _history(props, current)
+        base = props.get('_ingest_base', _json(current))
+        # Existing semantic Systems retain their properties; DDL only claims usage.
+        if label == 'System' and not created:
+            state = current
+        else:
+            state = {'props': {k: dict(item, ingested_at=at).get(k) for k in _fields(label)}, 'sources': []}
+            if label == 'InputData':
+                state['sources'] = [{'id': item['system'], 'labels': ['System'], 'props': {}}]
+                if item.get('represents'):
+                    state['sources'].append({'id': item['represents'], 'labels': represents[item['represents']], 'props': {}, 'rel': 'REPRESENTS'})
+        history.append({'batch': batch, 'state': state})
+        states[nid] = state
+        journals[nid] = {'_ingest_base': base, '_ingest_created': props.get('_ingest_created', created),
+                         '_ingest_history': _json(history), '_ingest_batches': [h['batch'] for h in history]}
         if label == 'InputData':
-            state['sources'] = [{'id': item['system'], 'labels': ['System'], 'props': {}}]
-            if item.get('represents'):
-                state['sources'].append({'id': item['represents'], 'labels': _represent_labels(tx, item['represents']),
-                                         'props': {}, 'rel': 'REPRESENTS'})
-    history.append({'batch': batch, 'state': state})
-    _apply(tx, label, nid, state)
-    if label == 'InputData':
-        # A115: a reviewed (re-)ingestion is the new meaning; the next DDL sync records a fresh live-comment baseline
-        tx.run('MATCH (n:InputData {id:$id}) REMOVE n.sourceBaseComment', id=nid).consume()
-    tx.run(f'MATCH (n:{label} {{id:$id}}) SET n += $journal', id=nid, journal={
-        '_ingest_base': base, '_ingest_created': props.get('_ingest_created', created),
-        '_ingest_history': _json(history), '_ingest_batches': [h['batch'] for h in history]}).consume()
+            # A115: a reviewed (re-)ingestion is the new meaning; the next DDL sync records a fresh live-comment baseline
+            journals[nid]['sourceBaseComment'] = None
+    _apply(tx, label, states, journals)
 
 
-def commit(session, plan):
+def commit(session, plan, tell=lambda done, total: None):
+    """검토한 계획을 한 거래로 쓴다(도중에 실패하면 아무것도 들어가지 않는다). tell(쓴 표, 쓸 표)은 표 몇 개를 쓸 때마다 부른다."""
     validate_plan(plan)
     payload = {k: plan[k] for k in ('batch', 'filename', 'systems', 'inputs')}
     # Order in the preview is not part of the content identity.
@@ -150,11 +170,20 @@ def commit(session, plan):
                'systems': len(plan['systems']), 'inputs': len(plan['inputs']), 'replayed': bool(old)}
         if old:
             if old['fingerprint'] != fingerprint or old['status'] != 'ACTIVE':
-                raise Conflict('배치 ID가 이미 사용됐습니다. 변경 또는 되돌리기 후에는 새 미리보기를 만드세요')
+                raise Conflict('이 표 정의는 이미 적재했거나 되돌린 것입니다. 파일을 다시 올려 적재하세요.')
             return out
-        for label, items in (('System', payload['systems']), ('InputData', payload['inputs'])):
-            for item in items:
-                _claim(tx, label, item, plan['batch'], at)
+        _claim(tx, 'System', payload['systems'], plan['batch'], at)
+        tables = {}
+        for item in payload['inputs']:
+            tables.setdefault((item['schema'], item['table']), []).append(item)
+        tell(0, len(tables))
+        waiting = []
+        for number, columns in enumerate(tables.values(), 1):      # 표 하나의 열은 함께 — 묶음이 차거나 마지막이면 쓴다
+            waiting += columns
+            if len(waiting) >= CHUNK or number == len(tables):
+                _claim(tx, 'InputData', waiting, plan['batch'], at)
+                waiting = []
+                tell(number, len(tables))
         tx.run('CREATE (b:IngestionBatch {id:$id, name:$filename, filename:$filename, '
                'fingerprint:$fingerprint, status:"ACTIVE", createdAt:$at})',
                id=plan['batch'], filename=plan['filename'], fingerprint=fingerprint, at=at).consume()
@@ -176,43 +205,36 @@ def clear(session, batch):
         for label in ('InputData', 'System'):
             ids = [r['id'] for r in tx.run(f'MATCH (n:{label}) WHERE $batch IN n._ingest_batches '
                                           'RETURN n.id AS id ORDER BY id', batch=batch)]
-            for nid in ids:
-                props, current = _read(tx, label, nid)
-                history = _history(props, current)
-                remaining = [h for h in history if h['batch'] != batch]
-                if remaining:
-                    _apply(tx, label, nid, remaining[-1]['state'])
-                    tx.run(f'MATCH (n:{label} {{id:$id}}) SET n._ingest_history=$history, n._ingest_batches=$batches',
-                           id=nid, history=_json(remaining), batches=[h['batch'] for h in remaining]).consume()
-                    out['retained'] += 1
-                    continue
-                if props['_ingest_created']:
-                    fields = INPUT_FIELDS if label == 'InputData' else SYSTEM_FIELDS
-                    foreign_props = set(props) - set(fields) - set(JOURNAL_FIELDS) - set(SYNC_FIELDS) - {'id'}
-                    labels = tx.run(f'MATCH (n:{label} {{id:$id}}) RETURN labels(n) AS labels', id=nid).single()['labels']
-                    externally_extended = bool(foreign_props or set(labels) - {label})
-                    if label == 'InputData':
-                        refs = tx.run('MATCH (n:InputData {id:$id})-[r]-() '
-                                      'WHERE NOT (type(r) IN ["SOURCED_FROM","REPRESENTS"] AND startNode(r)=n) '
-                                      'RETURN count(r) AS n', id=nid).single()['n']
-                        if refs:
-                            raise Conflict('규칙/작업 등이 이 입력을 사용 중입니다. 참조를 먼저 해제하세요')
-                        if externally_extended:
-                            raise Conflict('다른 작업이 이 입력의 속성/유형을 추가했습니다. 해당 변경을 먼저 검토하세요')
-                        tx.run('MATCH (:InputData {id:$id})-[r:SOURCED_FROM|REPRESENTS]->() DELETE r', id=nid).consume()
-                    degree = tx.run(f'MATCH (n:{label} {{id:$id}}) OPTIONAL MATCH (n)-[r]-() '
-                                    'RETURN count(r) AS n', id=nid).single()['n']
-                    if not degree and not externally_extended:
-                        tx.run(f'MATCH (n:{label} {{id:$id}}) DELETE n', id=nid).consume()
-                        out['deleted'] += 1
-                        continue
-                    # A generated System adopted by other data is preserved.
-                    out['retained'] += 1
-                else:
-                    _apply(tx, label, nid, json.loads(props['_ingest_base']))
-                    out['restored'] += 1
-                tx.run(f'MATCH (n:{label} {{id:$id}}) SET n += $props', id=nid,
-                       props={k: None for k in JOURNAL_FIELDS}).consume()
+            held = _read(tx, label, ids)
+            rest = {nid: [h for h in _history(*held[nid]) if h['batch'] != batch] for nid in ids}
+            older = [nid for nid in ids if rest[nid]]                                  # 다른 배치도 쓰는 항목 — 남은 배치의 마지막 상태로
+            _apply(tx, label, {nid: rest[nid][-1]['state'] for nid in older},
+                   {nid: {'_ingest_history': _json(rest[nid]), '_ingest_batches': [h['batch'] for h in rest[nid]]} for nid in older})
+            out['retained'] += len(older)
+            mine = [nid for nid in ids if not rest[nid] and held[nid][0]['_ingest_created']]
+            before = [nid for nid in ids if not rest[nid] and not held[nid][0]['_ingest_created']]      # 적재 전부터 있던 항목 — 적재 전 상태로
+            _apply(tx, label, {nid: json.loads(held[nid][0]['_ingest_base']) for nid in before})
+            out['restored'] += len(before)
+            known = set(_fields(label)) | set(JOURNAL_FIELDS) | set(SYNC_FIELDS) | {'id'}
+            extended = {nid for nid in mine if set(held[nid][0]) - known}
+            linked = set()
+            for part in _chunks(mine):
+                extended |= {r['id'] for r in tx.run(f'UNWIND $ids AS id MATCH (n:{label} {{id:id}}) WHERE size(labels(n)) > 1 RETURN id', ids=part).data()}
+                own = 'AND NOT (type(r) IN ["SOURCED_FROM","REPRESENTS"] AND startNode(r)=n) ' if label == 'InputData' else ''
+                linked |= {r['id'] for r in tx.run(f'UNWIND $ids AS id MATCH (n:{label} {{id:id}})-[r]-() WHERE true {own}RETURN DISTINCT id', ids=part).data()}
+            if label == 'InputData' and (linked or extended):
+                stuck = [held[nid][0].get('name') or nid for nid in mine if nid in linked or nid in extended]
+                raise Conflict(f"규칙이나 다른 지식이 쓰고 있는 입력 데이터가 있어 되돌리지 않았습니다: {names(stuck)}. 지식 지도에서 그 항목을 쓰는 곳을 먼저 정리하세요.")
+            gone = [nid for nid in mine if nid not in linked and nid not in extended]
+            for part in _chunks(gone):
+                if label == 'InputData':
+                    tx.run('UNWIND $ids AS id MATCH (:InputData {id:id})-[r:SOURCED_FROM|REPRESENTS]->() DELETE r', ids=part).consume()
+                tx.run(f'UNWIND $ids AS id MATCH (n:{label} {{id:id}}) DELETE n', ids=part).consume()
+            out['deleted'] += len(gone)
+            stay = [nid for nid in mine if nid in linked or nid in extended]            # A generated System adopted by other data is preserved.
+            out['retained'] += len(stay)
+            for part in _chunks([*stay, *before]):
+                tx.run(f'UNWIND $ids AS id MATCH (n:{label} {{id:id}}) SET n += $props', ids=part, props={k: None for k in JOURNAL_FIELDS}).consume()
         tx.run('MATCH (b:IngestionBatch {id:$id}) SET b.status="CLEARED", b.clearedAt=$at',
                id=batch, at=datetime.now(timezone.utc).isoformat()).consume()
         return out

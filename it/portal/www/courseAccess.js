@@ -4,8 +4,8 @@
    ② 막힌 행동: 행동 키를 단 단추(data-course-action="tool_servers.register" 등)는 aria-disabled 로 둔다(키보드 · 터치로 닿는다). 까닭은 늘 붙이지 않고,
       학생이 그 단추를 누르거나 Enter · Space 를 칠 때만 동작을 막고(요청을 보내지 않는다) 단추 바로 뒤 한 줄(data-course-why)에 서버가 준 까닭을 보인다.
       메뉴는 잠그지 않는다. 화면 모듈은 그릴 때 attrs(키)로 속성을 달고, 표가 늦게 오거나 바뀌면 apply()가 그 요소들만 다시 맞춘다(문서 전체 관찰자 없음).
-   ③ 값마다 갈리는 판정: 배정할 수 있는 정의 · 시작할 수 있는 정의 · 가져올 수 있는 흐름 · 모델 · 제공 문서만 받는지. 막힌 까닭은
-      서버가 준 문장(표의 reasons — 거절 응답과 같은 문장)만 보인다. 화면에 규칙 문장 사본이 없다.
+   ③ 값마다 갈리는 판정: 수업에서 직접 시작하지 않는 기본 제공 흐름 · 담당을 바꾸지 않는 기본 제공 흐름(표의 closed) · 모델 · 제공 문서만 받는지. 막힌 까닭은
+      서버가 준 문장(표의 reasons — 거절 응답과 같은 문장)만 보인다. 화면에 규칙 문장 사본이 없다. 학생이 만든 흐름은 이 목록에 없다 — 넣기 · 설정 · 등록 · 배포 · 시작이 모두 열려 있다.
    ④ PBL 기한: 서버는 판정할 때마다 기한을 지금 시각과 견준다. 화면은 기한 시각에 표를 한 번 다시 읽는다.
    조회 실패는 잠금이 아니다 — 「단계 정보 읽기 실패 · 다시 시도」를 띄우고 정해진 횟수만 다시 읽는다. 그동안 단추는 그대로 두고
    서버가 판정한다(거절이면 서버의 학생용 까닭이 그대로 보인다). */
@@ -23,18 +23,10 @@
   }
   // 목록 판정의 까닭: 서버 문장(PBL 기간이 아닐 때만 있다)
   const reason = key => (C.access && C.access.reasons && C.access.reasons[key]) || '';
-  // 목록 판정: 서버 값이 null 이면 PBL(제한 없음), 목록이면 그 안의 것만
-  const outside = (list, id) => Array.isArray(list) && !list.includes(id);
-  function assignBlocked(definitionId) {
-    return C.access && outside(C.access.assignable_definitions, definitionId) ? reason('assign') : '';
-  }
-  function startBlocked(definitionId) {
-    return C.access && outside(C.access.startable_definitions, definitionId) ? reason('start') : '';
-  }
-  function importBlocked(flowId) {
-    const only = C.access && C.access.importable_flow;
-    return only && flowId !== only ? reason('import_flow') : '';
-  }
+  // 목록 판정: 막힌 기본 제공 흐름의 목록(closed — PBL 기간이면 null)에 있으면 막힌 것이고, 없으면 열린 것이다
+  const closed = (key, id) => { const c = C.access && C.access.closed; return !!c && c[key].includes(id); };
+  const assignBlocked = definitionId => (closed('assign', definitionId) ? reason('assign') : '');
+  const startBlocked = definitionId => (closed('start', definitionId) ? reason('start') : '');
 
   // 그릴 때 다는 속성: 행동 키 + (지금 막혔으면) aria-disabled · 막힘 표시. 까닭 문장은 속성에 싣지 않는다 — 누를 때 표에서 읽는다(press)
   function attrs(key) {
@@ -92,7 +84,8 @@
   function wellFormed(a) {
     if (!a || !['course', 'pbl'].includes(a.phase) || typeof a.actions !== 'object' || !a.actions) return false;
     if (Object.values(a.actions).some(x => !x || (x.allowed === false && !x.reason))) return false;
-    return a.phase === 'pbl' || ['assign', 'start', 'import_flow', 'document'].every(k => a.reasons && a.reasons[k]);
+    if (a.phase === 'pbl') return true;
+    return ['assign', 'start'].every(k => a.closed && Array.isArray(a.closed[k])) && ['assign', 'start', 'document'].every(k => a.reasons && a.reasons[k]);
   }
   // PBL 기한 시각에 한 번 다시 읽는다(서버가 그때부터 PBL 선언이 없던 때처럼 판정한다)
   function watchExpiry() {
@@ -108,7 +101,7 @@
     C.loading = true; clearTimeout(C.timer); C.timer = 0;
     try {
       const next = await getJ(API.process + '/api/course-access');
-      if (!wellFormed(next)) throw new Error('단계 정보 응답 형식이 올바르지 않습니다 — 서비스가 이 화면과 다른 판본일 수 있습니다.');
+      if (!wellFormed(next)) throw new Error('서버가 준 단계 정보를 읽을 수 없습니다. 시작 파일을 다시 실행해 서비스를 최신 판본으로 맞추세요.');
       C.access = next; C.error = ''; C.tries = 0;
     } catch (e) {
       C.access = null; C.error = e.message || String(e);
@@ -119,7 +112,7 @@
   }
 
   window.hydCourseAccess = {
-    refresh, apply, attrs, blocked, assignBlocked, startBlocked, importBlocked, reason,
+    refresh, apply, attrs, blocked, assignBlocked, startBlocked, reason,
     onChange(fn) { listeners.push(fn); },
     get access() { return C.access; },
     get error() { return C.error; },
@@ -127,8 +120,6 @@
     get model() { return C.access ? C.access.model : null; },
     // 질문 길이 한도(서버 값 — 질문 계약 한 곳). 아직 모르면 null
     get questionMaxChars() { return C.access ? C.access.question_max_chars : null; },
-    // 교대 흐름 등록에서 바꿀 수 있는 칸 {flow_name, agent_tasks} — PBL 기간이면 null(모든 칸)
-    get handoverEditable() { return C.access ? C.access.handover_editable : null; },
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refresh); else refresh();
 })();

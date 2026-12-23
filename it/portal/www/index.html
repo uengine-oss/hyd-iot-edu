@@ -68,6 +68,8 @@
          그림 가운데의 「값이 지나는 길」을 누르면 시스템 구성이 열린다. 그리는 코드는 main.js, 모양은 plant.css 의 홈 구획 -->
     <div data-page-head="main" data-sub="지식을 넣으면 AI가 그 지식으로 판단하고, 사람이 승인한 조치만 실행됩니다."></div>
     <div class="canvas hm-hero" id="mainHero" tabindex="0" role="region" aria-label="설비 · 데이터 · AI 연결 그림"></div>
+    <!-- 좁은 폭에서만 보이는 줄: 그림이 화면보다 넓다는 것과 그 자리로 바로 가는 단추 둘(app.js panRow) -->
+    <div class="sys-pan hm-pan" id="heroPan"><span>그림이 화면보다 넓습니다. 옆으로 밀거나 볼 곳을 고르세요.</span><span role="group" aria-label="볼 곳"><button type="button" data-band="ot">현장 설비</button> <button type="button" data-band="it">지식 지도 · AI 에이전트</button></span></div>
     <div class="stats hm-stages" id="mainStages" role="list" aria-label="이야기 네 단계와 지금 값"></div>
   </section>
 
@@ -91,13 +93,13 @@
   <!-- ───────── 지식 지도 ───────── -->
   <section class="view" id="view-ontology" data-kit>
     <!-- 큰 캔버스(Cytoscape — enterprise.js). 오른쪽 판(340px)은 항목이나 묶음을 골랐을 때만 열린다(.kg[data-side]). 찾기 · 이상 패턴 경로 · 확대 도구 · 묶음 켜고 끄기는 캔버스 안에 있다(디자인기준 6-3). 모양은 knowledge.css -->
-    <div data-page-head="ontology" data-sub="AI가 판단할 때 읽는 지식 그래프입니다. 고른 설비와, 어느 설비에도 딸리지 않은 지식(문서로 넣은 것 포함)이 함께 보이고 사건은 고른 설비의 것만 보입니다. 항목을 누르면 이어진 것이 보입니다." data-head-more="reload:ontoReload"><select class="select" id="ontoAsset" aria-label="설비"></select><select class="select" id="ontoNs" aria-label="지식 묶음" hidden><option value="">기본 지식</option></select></div>
+    <div data-page-head="ontology" data-sub="AI가 판단할 때 읽는 지식 그래프입니다. 항목을 누르면 이어진 것이 보입니다." data-head-more="reload:ontoReload"><span class="onto-asset" data-tooltip="고른 설비와, 어느 설비에도 딸리지 않은 지식(문서로 넣은 것 포함)이 함께 보입니다. 사건은 고른 설비의 것만 보입니다." data-side="bottom" data-align="end"><select class="select" id="ontoAsset" aria-label="설비"></select></span><select class="select" id="ontoNs" aria-label="지식 묶음" hidden><option value="">기본 지식</option></select></div>
     <p class="muted" data-tone="danger" id="ontoNote" role="alert" hidden></p>
     <div class="kg">
       <div class="canvas kg-canvas">
         <div class="canvas-bar">
-          <label class="cv-search"><span data-icon="search"></span><input type="search" id="ontoSearch" placeholder="이름이나 ID로 찾기" aria-label="항목 이름이나 ID로 찾기. Enter 를 누르면 걸린 항목을 차례로 고릅니다">
-            <button type="button" class="kg-next" id="ontoNext" aria-label="다음에 걸린 항목 고르기" hidden><span class="num"></span><span data-icon="chevron-down"></span></button></label>
+          <label class="cv-search"><span data-icon="search"></span><input type="search" id="ontoSearch" placeholder="이름이나 ID로 찾기" aria-label="항목 이름이나 ID로 찾기. Enter를 누르면 찾은 항목을 차례로 고릅니다">
+            <button type="button" class="kg-next" id="ontoNext" aria-label="다음 찾은 항목" hidden><span class="num"></span><span data-icon="chevron-down"></span></button></label>
           <select class="kg-select" id="ontoFocus" aria-label="이상 패턴 경로"><option value="">이상 패턴 경로 · 전체</option></select>
           <span class="kg-stat num" id="ontoStats" role="status"></span>
           <span class="grow"></span>
@@ -219,7 +221,7 @@
     <div id="labLeftOut" hidden></div>
     <div class="units" id="units"></div>
     <!-- 범위는 화면에 한 번만 말한다(카드마다 · 단추마다 되풀이하지 않는다) -->
-    <p class="scope" data-icon="info"><span>이 화면의 조작(결함 주입 · 현장 패널)은 설비에 직접 적용되며 명령 관문을 거치지 않습니다.</span></p>
+    <p class="scope" data-icon="info"><span>이 화면의 조작(결함 주입 · 현장 패널)은 승인과 명령 관문을 거치지 않고 가상 설비에 바로 적용됩니다.</span></p>
     <p id="scenarioMsg" class="lab-msg" role="status" aria-live="polite"></p>
     <section class="panel lab-follow" id="labFollowPanel" aria-label="결함 주입 뒤의 과정" hidden>
       <div class="panel-head"><div><h2 id="labFollowTitle"></h2><p id="labFollowNote" hidden></p></div><button type="button" class="btn" data-variant="ghost" data-size="icon-sm" id="labFollowClose" aria-label="과정 닫기" data-tooltip="닫기" data-side="left"><span data-icon="x"></span></button></div>
@@ -235,7 +237,7 @@
          그리는 코드는 app.js renderScada · renderIncList, 모양은 plant.css(.hc-*) -->
     <div data-page-head="incidents" data-sub="설비 3기의 유압 회로에서 값이 어디서 벗어났는지 봅니다."></div>
     <div class="canvas hc-canvas">
-      <div class="canvas-bar"><span class="cv-legend"><span><i class="hc-lg pipe"></i>작동유가 흐르는 배관</span><span><i class="hc-lg sensor"></i>센서</span><span><i class="hc-lg hot"></i>경보 기준을 넘은 값</span></span></div>
+      <div class="canvas-bar"><span class="cv-legend"><span><i class="hc-lg pipe"></i>작동유가 흐르는 배관</span><span><i class="hc-lg sensor"></i>센서</span><span><i class="hc-lg hot"></i>경보 기준을 벗어난 값</span></span></div>
       <div class="hc-grid" id="scada" role="group" aria-label="설비 3기의 유압 회로"></div>
       <div id="incList" aria-live="polite"></div>
     </div>
@@ -270,7 +272,8 @@
           <div data-pick="provided"><div id="providedDocs"></div><div id="manualBatch"></div></div>
           <div data-pick="file" hidden>
             <fieldset class="fieldset"><legend>올릴 문서</legend><div role="group">
-              <div role="group" class="field"><label for="manualFile">매뉴얼 파일</label><label class="file-picker"><span class="btn" data-variant="outline" data-size="sm">파일 선택</span><input type="file" id="manualFile" accept=".md,.txt,.pdf" aria-label="매뉴얼 파일 선택"><span class="file-name" id="manualFilename">선택한 파일 없음</span></label></div>
+              <div role="group" class="field"><label for="manualFile">매뉴얼 파일</label><label class="file-picker"><span class="btn" data-variant="outline" data-size="sm">파일 선택</span><input type="file" id="manualFile" accept=".md,.txt,.pdf" aria-label="매뉴얼 파일 선택"><span class="file-name" id="manualFilename">선택한 파일 없음</span></label>
+                <p>PDF · Markdown · 텍스트 파일을 500쪽 · 30 MB까지 올립니다. 한글 · 워드 · 엑셀 문서는 PDF로 저장해 올리세요.</p></div>
               <div role="group" class="field"><label for="manualDocumentId">등록할 문서</label><select class="select" id="manualDocumentId" aria-describedby="manualDocumentHelp"><option value="">새 문서 등록</option></select><p id="manualDocumentHelp">이미 등록한 문서의 새 판본이면 그 문서를 선택하세요. 처음 올리는 문서는 그대로 둡니다.</p></div>
             </div></fieldset>
             <footer class="form-foot"><span id="manualStatus" class="muted" role="status"></span><button type="button" class="btn" id="manualPreview" data-icon="upload">문서 올리기</button></footer>
@@ -290,9 +293,9 @@
             <a class="doc-view" href="samples/legacy-plant-db.sql" target="_blank" rel="noopener" data-provided-view="legacy-plant-db.sql">원문 보기</a></div></div></div>
           <div data-pick="file" hidden>
             <fieldset class="fieldset"><legend>올릴 표 정의</legend><div role="group">
-              <div role="group" class="field"><label for="ddlFile">스키마 파일</label><label class="file-picker"><span class="btn" data-variant="outline" data-size="sm">파일 선택</span><input type="file" id="ddlFile" accept=".sql,.txt,.ddl" aria-label="스키마 파일 선택"><span class="file-name" id="ddlFilename">선택한 파일 없음</span></label>
-                <p>업무 DB의 표 정의(CREATE TABLE)입니다.</p></div>
-              <div role="group" class="field"><label for="ddlCatalog">데이터베이스</label><input class="input" id="ddlCatalog" value="postgres"><p>그 연결 안의 데이터베이스 이름입니다.</p></div>
+              <div role="group" class="field"><label for="ddlFile">표 정의 파일</label><label class="file-picker"><span class="btn" data-variant="outline" data-size="sm">파일 선택</span><input type="file" id="ddlFile" accept=".sql,.txt,.ddl" aria-label="표 정의 파일 선택"><span class="file-name" id="ddlFilename">선택한 파일 없음</span></label>
+                <p>PostgreSQL의 표 정의(CREATE TABLE)가 든 .sql 파일을 20만 자까지 읽습니다. MySQL · Oracle · SQL Server의 표 정의는 읽지 않습니다.</p></div>
+              <div role="group" class="field"><label for="ddlCatalog">데이터베이스</label><input class="input" id="ddlCatalog" value="postgres"><p>표가 들어 있는 데이터베이스의 이름입니다. 이 포털의 업무 DB는 postgres입니다.</p></div>
             </div></fieldset>
             <footer class="form-foot"><span id="ddlStatus" class="muted" role="status"></span><button type="button" class="btn" id="ddlPreview" data-icon="upload">표 정의 올리기</button></footer>
           </div>
@@ -377,7 +380,7 @@
   </section>
   <!-- 판단 실험의 나머지 셋도 「조건 + 결과」(디자인기준 5-2): 왼쪽 조건 판, 오른쪽 결과. 격자는 portal-kit.css(.io), 그리는 코드는 compare.js · evaluation.js · whatif.js -->
   <section class="view trial" id="view-compare" data-kit>
-    <div data-page-head="compare" data-sub="에이전트 구성 둘을 같은 입력에 대어 판단과 도구 호출의 차이를 봅니다. AI 모델은 돌리지 않습니다."></div>
+    <div data-page-head="compare" data-sub="같은 입력으로 에이전트 구성 둘을 돌려 판단과 도구 호출의 차이를 봅니다. AI 모델은 돌리지 않습니다."></div>
     <div class="shell-mount" id="compareView"></div>
   </section>
   <section class="view trial" id="view-eval" data-kit>
@@ -396,25 +399,13 @@
   </section>
   <!-- 흐름(#/flows): 목록과 고른 흐름의 머리 · 그림 · 단계 설정은 flows.js 가 #flowsView 에, 판본 · 배포는 definitionDeploy.js 가 #definitionDeployPanel 에 그린다 -->
   <section class="view" id="view-flows">
-    <div data-page-head="flows" data-sub="bpmn.io에서 그린 흐름을 가져와 단계의 수행자를 정하고, 배포해 처리 건으로 시작합니다." data-head-more="reload:flowReload"><button type="button" class="btn" id="flowImportOpen" data-icon="file-up">흐름 가져오기</button></div>
-    <!-- 목록 + 상세(디자인기준 5-1): 왼쪽 = 거르기와 흐름 목록, 오른쪽 = 고른 흐름(머리 · 주 단추 하나 → 그림 → 단계 설정 → 판본 · 배포 접기). 「경보별 운영 흐름」은 머리의 더 보기 메뉴가 여는 옆 판이다 -->
+    <div data-page-head="flows" data-sub="bpmn.io에서 그린 그림을 가져와 단계마다 누가 무엇을 하는지 정하고, 배포해 씁니다." data-head-more="reload:flowReload"><button type="button" class="btn" id="flowImportOpen" data-icon="file-up">흐름 가져오기</button></div>
+    <!-- 목록 + 상세(디자인기준 5-1): 왼쪽 = 거르기와 흐름 목록, 오른쪽 = 고른 흐름(머리 · 주 단추 하나 → 차례 → 그림 → 정할 것 → 판본 · 배포 접기). 「경보별 운영 흐름」은 머리의 더 보기 메뉴가 여는 옆 판이다 -->
     <div class="split">
       <div class="pane-side"><div class="seg" role="group" aria-label="흐름 구분" id="flowKind"></div><div class="rows" id="flowList" aria-label="흐름 목록"></div></div>
       <section class="panel flow-panel" id="flowPanel" aria-label="고른 흐름">
         <div class="shell-mount" id="flowsView"></div>
-        <div class="panel-sec pane-fold" id="definitionDeployPanel" hidden>
-          <details class="fold" id="deployFold"><summary>판본 · 배포<span class="muted" id="deploySummary"></span></summary><div class="fold-body">
-            <input type="hidden" id="deployBy"><!-- 배포 이력에 남는 이름 = 이 PC의 담당자(definitionDeploy.js showMe) — 고칠 수 없는 칸을 화면에 두지 않는다 -->
-            <div id="deployStatus"></div>
-            <div id="deployVersions"></div>
-            <div role="group" class="field" id="deployReasonField"><label for="deployReason">사유 <span aria-hidden="true">*</span></label><textarea class="textarea" id="deployReason" rows="2" placeholder="왜 이 판본을 운영에 올리는지(되돌릴 때도 같은 칸)"></textarea><p>배포 이력에 남습니다. 검사를 통과한 판본만 배포됩니다.</p></div>
-            <footer class="form-foot"><button type="button" class="btn" data-variant="outline" id="deployRollback" data-icon="rotate-ccw" hidden disabled><span id="deployRollbackText">이전 배포 판본으로 되돌리기</span></button></footer>
-            <div class="alert" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="vendor/lucide/icons.svg#info"/></svg><h2 id="deployMessage"></h2></div>
-            <div id="deployRefDiff"></div>
-            <div id="deployCompare"></div>
-            <div id="deployHistory"></div>
-          </div></details>
-        </div>
+        <div class="panel-sec pane-fold" id="definitionDeployPanel" hidden></div>
       </section>
     </div>
     <!-- 처리 건 시작(키트의 대화상자): 상세 머리의 [처리 건 시작]이 연다 — 시작할 판본 · 시작할 때 넣을 값 · [시작](flows.js openStart) -->
@@ -428,9 +419,9 @@
       <header class="sheet-head"><div><h2 id="deployRoutesTitle">경보별 운영 흐름</h2><p class="muted" id="deployRoutesNote"></p></div><button type="button" class="btn" data-variant="ghost" data-size="icon" data-routes-close aria-label="닫기" data-tooltip="닫기" data-side="left"><span data-icon="x" aria-hidden="true"></span></button></header>
       <div class="sheet-body"><div id="deployRoutes"></div></div>
     </dialog>
-    <p class="muted pane-foot reset-link">내가 가져온 흐름과 배포를 지우려면 <a href="#/admin" data-go-reset="flows">관리 › 내 설정에서 기준으로 되돌리기</a></p>
+    <p class="muted pane-foot reset-link">내가 가져온 흐름을 한꺼번에 지우려면 <a href="#/admin" data-go-reset="flows">관리 › 내 설정에서 기준으로 되돌리기</a></p>
   </section>
-  <section class="view" id="view-oil" data-kit><div data-page-head="oil" data-sub="센서가 없는 작동유는 분석 결과를 사람이 넣습니다. 기준을 벗어나면 처리 건이 열립니다."></div><div class="shell-mount" id="oilView"></div></section>
+  <section class="view" id="view-oil" data-kit><div data-page-head="oil" data-sub="센서가 없는 작동유는 분석 결과를 사람이 넣습니다. 「기준 이탈」로 보내면 경보를 만들고 처리 건이 열립니다."></div><div class="shell-mount" id="oilView"></div></section>
   </div>
 </main>
 

@@ -1,18 +1,21 @@
 """A9 옛 DB 뜻 복원 — HTTP: request candidates (agent task) → read them → a person's review → the DDL preview applies only that.
+업무 DB 표 정의의 나머지 길(올리기 · 적재 · 되돌리기 — ddl_api)도 여기서 함께 붙인다: 뜻 검토는 읽어 둔 표 정의(DdlPlans)에 대한 것이다.
 
-POST /api/kg/ddl/meanings                     DDL text → observation + ontology catalog pinned into one agent task
+POST /api/kg/ddl/meanings {plan, by}          읽어 둔 표 정의 → observation + ontology catalog pinned into one agent task
 GET  /api/kg/ddl/meanings/{instance}          task state, observation, validated candidates, earlier reviews
 POST /api/kg/ddl/meanings/{instance}/reviews  APPROVE · EDIT · REJECT per candidate → immutable review + audit per decision
-The DDL preview takes `meaning_review` (main.py) and the commit refuses a REPRESENTS/meaning no review approved (`check_commit`).
+The DDL preview takes `meaning_review` (ddl_api) and the commit refuses a REPRESENTS/meaning no review approved (`check_commit`).
 """
 from __future__ import annotations
 
 import asyncio
+import os
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import HTTPException
 
-from . import ingest, legacy_meaning as lm
+from . import ddl, ddl_api, ddl_sync, legacy_meaning as lm, procdb
 
 ONTOLOGY_Q = ("MATCH (v) WHERE v:StateVariable OR v:Measure "
               "RETURN CASE WHEN v:StateVariable THEN 'StateVariable' ELSE 'Measure' END AS label, v.id AS id, v.name AS name, "
@@ -29,12 +32,12 @@ def read_ontology(session) -> dict:
         out['stateVariables' if r['label'] == 'StateVariable' else 'measures'].append(
             {'id': r['id'], 'name': r['name'], 'unit': r['unit'], 'aliases': list(r['aliases'] or [])})
     if not out['stateVariables'] and not out['measures']:
-        raise ValueError('온톨로지에 상태 변수·성과 지표가 없어 연결 후보를 만들 수 없습니다 (온톨로지 적재 확인)')
+        raise ValueError('지금 지식에 상태 변수와 성과 지표가 없어 뜻 후보를 요청하지 않았습니다. 시작 파일을 다시 실행해 기본 지식을 넣은 뒤 다시 하세요.')
     return out
 
 
 class Bridge:
-    """What main.py needs from A9 without knowing its storage: the review a preview applies, and the commit check."""
+    """What the DDL routes (ddl_api) need from A9 without knowing its storage: the review a preview applies, and the commit check."""
 
     def __init__(self, store_factory, tenant):
         self.store_factory, self.tenant = store_factory, tenant
@@ -45,9 +48,9 @@ class Bridge:
         try:
             row = self.store_factory().get(self.tenant, str(review_id))
         except KeyError:
-            raise ValueError('뜻 검토 기록이 없습니다 — 검토를 다시 저장하세요') from None
+            raise ValueError('저장한 뜻 검토가 없습니다. 검토를 다시 저장하세요.') from None
         if row['sha256'] != lm.text_sha256(text):
-            raise ValueError('이 뜻 검토는 다른 DDL 파일의 것입니다 — 같은 파일로 미리보기 하세요')
+            raise ValueError('이 뜻 검토는 다른 표 정의 파일의 것입니다. 검토한 파일을 다시 올리세요.')
         return row
 
     @staticmethod
@@ -64,26 +67,31 @@ class Bridge:
             rid = item.get('meaningReview')
             if rid is None:
                 if item.get('represents') is not None:
-                    raise ValueError('온톨로지 연결(REPRESENTS)은 사람이 승인한 뜻 검토에서만 올 수 있습니다')
+                    raise ValueError('상태 변수 · 성과 지표와의 연결은 승인한 뜻 검토에서만 들어갑니다. 파일을 다시 올리세요.')
                 continue
             if rid not in reviews:
                 try:
                     reviews[rid] = self.store_factory().get(self.tenant, rid)['review']
                 except KeyError:
-                    raise ValueError(f'뜻 검토 기록이 없습니다: {rid}') from None
+                    raise ValueError('저장한 뜻 검토가 없습니다. 검토를 다시 저장하세요.') from None
             want = lm.expected_input(reviews[rid], item)
             where = f"{item['schema']}.{item['table']}.{item['column']}"
             if want == {'represents': None, 'name': None, 'assetColumn': None}:
-                raise ValueError(f'이 검토가 승인하지 않은 열입니다: {where}')
+                raise ValueError(f'뜻 검토에서 승인하지 않은 열입니다: {where}. 파일을 다시 올리세요.')
             if want['name'] is not None and item['name'] != want['name']:
-                raise ValueError(f'승인한 뜻과 입력 이름이 다릅니다: {where}')
+                raise ValueError(f'승인한 뜻과 적재할 이름이 다릅니다: {where}. 파일을 다시 올리세요.')
             if item.get('represents') != want['represents']:
-                raise ValueError(f'승인한 온톨로지 연결과 다릅니다: {where}')
+                raise ValueError(f'승인한 연결과 적재할 연결이 다릅니다: {where}. 파일을 다시 올리세요.')
             if want['assetColumn'] is not None and item.get('assetColumn') != want['assetColumn']:
-                raise ValueError(f'승인한 설비 식별 열과 다릅니다: {where}')
+                raise ValueError(f'승인한 설비 식별 열과 다릅니다: {where}. 파일을 다시 올리세요.')
 
 
 def register(app, *, driver_factory, tenant, audit, runtime_factory, store_factory, worker_probe):
+    plans_factory = lambda: ddl_api.DdlPlans(Path(os.getenv('PROCESS_STATE_PATH', '/data/process.sqlite3')).with_name('ddl_plans.sqlite3'))      # noqa: E731
+    connect = lambda: procdb.connect(procdb.SUPABASE_DSN)      # noqa: E731
+    ddl_api.register(app, driver_factory=driver_factory, tenant=tenant, audit=audit, connect=connect, plans_factory=plans_factory,
+                     reviews=Bridge(store_factory, tenant))
+
     async def run(fn):
         try:
             return await asyncio.get_running_loop().run_in_executor(None, fn)
@@ -106,31 +114,26 @@ def register(app, *, driver_factory, tenant, audit, runtime_factory, store_facto
     @app.post('/api/kg/ddl/meanings')
     async def request_meanings(body: dict):
         def work():
-            text = body.get('text')
-            if not isinstance(text, str) or not text.strip():
-                raise ValueError('DDL 본문(text)이 필요합니다')
+            try:
+                text, plan = plans_factory().get(tenant, body.get('plan'))
+            except KeyError:
+                raise HTTPException(404, '읽어 둔 표 정의가 없습니다(오래되어 지워졌을 수 있습니다). 파일을 다시 올리세요.') from None
             request_id = body.get('request_id') or str(uuid4())
             rt = runtime()
-            from . import ddl_sync, procdb
-            from .procdb import SUPABASE_DSN
             # 미리보기와 같은 원천 · 스키마로 해석한다(뜻 검토의 열 키 = 스키마.표.열 이 적재 계획과 같아야 검토가 반영된다)
-            tables, datasource, _ = ddl_sync.place(text, body.get('datasource'), lambda: procdb.connect(SUPABASE_DSN))
-            if not tables:
-                raise ValueError('CREATE TABLE 문을 찾지 못했습니다 — 표 정의(CREATE TABLE)가 든 .sql 파일인지 확인하세요')
+            tables, datasource, _ = ddl_sync.place(ddl.read(text), plan['datasource'], connect)
             try:
                 with driver_factory() as drv, drv.session() as session:
                     ontology = read_ontology(session)
             except ValueError as e:
                 raise HTTPException(409, str(e)) from e
             except Exception as e:  # noqa: BLE001
-                raise HTTPException(502, f'온톨로지(그래프)를 읽지 못해 연결 후보를 만들 수 없습니다: {str(e)[:160]}') from e
-            req = lm.request(filename=str(body.get('filename') or 'schema.sql'), text=text, tables=tables, ontology=ontology,
-                             datasource=datasource, catalog=str(body.get('catalog') or 'postgres'),
+                raise HTTPException(502, f'지식 그래프를 읽지 못해 뜻 후보를 요청하지 않았습니다({type(e).__name__}). 잠시 뒤 다시 하세요.') from e
+            req = lm.request(filename=plan['filename'], text=text, tables=tables, ontology=ontology, datasource=datasource, catalog=plan['catalog'],
                              by=body.get('by'))
             worker = worker_probe()
             if not worker.get('reachable'):
-                raise HTTPException(503, f"AI 에이전트 실행 서비스에 연결할 수 없어 후보를 요청하지 않았습니다: {worker.get('url')} — "
-                                         f"{worker.get('error') or '응답 없음'}. 워커를 켠 뒤 다시 요청하세요")
+                raise HTTPException(503, 'AI 에이전트 실행 서비스가 응답하지 않아 뜻 후보를 요청하지 않았습니다. 「시스템 구성」에서 상태를 확인한 뒤 다시 하세요.')
             inst = lm.start(rt, req, request_id)
             audit('-', req['by'] or '-', 'DDL_MEANING_REQUESTED', dict(instance=inst['proc_inst_id'], filename=req['source']['filename'],
                                                                       columns=len(req['columns'])))
