@@ -149,16 +149,18 @@ SHOWN_OF = {page: [k for k in SHOWN if k[0] == page[0]] for page in SECTIONS}   
 
 
 # ───────────── 창 이름 — 단계 맨 앞에 지금 어느 창인지가 보인다(「가이드」 「못 따라온 자리」) ─────────────
-FILES, CODE, TREE, EDIT = '파일 탐색기', 'VS Code', 'VS Code · 왼쪽 탐색기', 'VS Code · 가운데 편집기'
-TERM, CODEX = 'VS Code · 아래쪽 터미널', 'VS Code · 오른쪽 Codex'
+FILES, CODE, TREE, EDIT = 'Windows 파일 탐색기', 'VS Code', 'VS Code · 왼쪽 탐색기', 'VS Code · 가운데 편집기'
+TERM, CODEX = 'VS Code · 아래쪽 터미널', 'VS Code · 오른쪽 Codex 채팅'      # 4회차 랩 가이드(session4_labs)와 같은 이름 — 학생은 두 가이드를 다 본다
 NOTION, GOOGLE, MAIL, CAL, DRIVE = '브라우저 · 노션', '브라우저 · 구글 로그인', '브라우저 · 지메일', '브라우저 · 구글 캘린더', '브라우저 · 구글 드라이브'
 WINDOWS = {FILES, CODE, TREE, EDIT, TERM, CODEX, NOTION, GOOGLE, MAIL, CAL, DRIVE, '브라우저', '파워포인트', '한글', '엑셀'}
 
 
 # ───────────── 여러 쪽에서 같은 말 ─────────────
-TRUST = '맨 위에 「제한 모드(Restricted Mode)」라고 나오면 **관리(Manage) → 신뢰(Trust)**를 누르세요. 그래야 Codex를 쓸 수 있습니다.'
 APPROVE = '승인 창이 뜨면 `app/features` 안의 파일일 때만 **Allow once**를 누르세요.'
-NEW = '오른쪽 위 연필 모양 단추(New chat)로 새 대화를 열고,'      # 여는 법을 할 일 안에 적는다 — 뒤의 확인 줄에 두면 학생은 이미 막힌 뒤에 읽는다
+NEW = '[Codex] 탭의 오른쪽 위 맨 끝 연필 모양 단추로 새 대화를 열고,'      # 여는 법을 할 일 안에 적는다 — 뒤의 확인 줄에 두면 학생은 이미 막힌 뒤에 읽는다
+DONE = 'Codex가 일하는 동안에는 입력칸 오른쪽 단추가 네모이고, 다 끝나면 화살표로 돌아옵니다. '      # 첫 부탁 단계에 한 번 — 끝났는지 몰라 멈춰 있지 않게
+HELP = ' 무엇을 적을지 막히면 정답 보기를 펼쳐 글을 복사해 보냅니다.'
+NEW_TERM = '위쪽 메뉴의 [터미널(Terminal)] → [새 터미널(New Terminal)]을 누르세요. 메뉴에 터미널이 안 보이면 맨 위의 [···]를 먼저 누릅니다. 아래쪽에 터미널이 열리면 '
 RUN = '오른쪽 명령을 복사해 붙여 넣고 [Enter]를 누르세요.'
 SAY = '오른쪽 명령으로 대화를 열고, `나 >` 뒤에 아래 말을 붙여 넣은 뒤 [Enter]를 누르세요.'
 END = (TERM, '답이 나오고 `나 >`가 다시 보이면 다 한 것입니다. 아무것도 적지 말고 [Enter]를 눌러 대화를 끝내세요.')      # 대화하는 단계마다 둔다 — 끝내지 않으면 다음 명령을 에이전트에게 말로 보낸다
@@ -181,11 +183,13 @@ def sign_in(which, lines):
 
 
 def open_step(lab, group, files, part=''):
-    return L.step('실습 폴더를 연다', f'압축을 풀면 `{lab}` 폴더와 이 가이드가 나옵니다. VS Code에서는 `{lab}` 폴더를 엽니다.',
-                  [(FILES, '받은 실습 파일을 마우스 오른쪽 버튼으로 누르고 압축을 푸세요.'),
-                   (CODE, f'[파일(File)] → [폴더 열기(Open Folder)]에서 `{lab}` 폴더를 고르세요. 신뢰하겠느냐고 물으면 [예, 작성자를 신뢰합니다(Yes, I trust the authors)]를 누르세요.')],
-                  side=[L.later(f'압축을 푼 폴더에서 {lab} 폴더에 테두리'), L.later('신뢰하겠느냐고 묻는 창에서 「예」 단추에 테두리'), files],
-                  care=TRUST, tip='왼쪽 탐색기에 오른쪽 표의 이름들이 보이면 됩니다.', group=group, part=part)
+    """첫 단계 — ZIP을 풀면 같은 이름 폴더가 두 겹이다. 바깥 폴더를 열면 명령이 모두 실패하고, 학생의 AI가 옆에 있는 이 가이드의 정답 보기까지 읽는다(4회차 가이드에서 찾음)."""
+    return L.step('실습 폴더를 연다', f'압축을 풀면 같은 이름의 폴더가 두 겹으로 나옵니다. VS Code로 열 것은 **안쪽** `{lab}` 폴더입니다. 바깥 폴더를 열면 뒤의 명령이 모두 실패합니다.',
+                  [(FILES, f'받은 `{lab}.zip`을 마우스 오른쪽 버튼으로 누르고 [압축 풀기]를 누르세요. 풀린 폴더 안에 `{lab}` 폴더와 이 가이드가 나란히 있습니다.'),
+                   (CODE, f'[파일(File)] → [폴더 열기(Open Folder)]를 누르고, 안쪽 `{lab}` 폴더를 고르세요.'),
+                   (CODE, '맨 위에 제한 모드(Restricted Mode) 줄이 나오면 [관리(Manage)]를 누르고, 이어서 나온 화면에서 [신뢰(Trust)]를 누르세요. 신뢰해야 Codex를 쓸 수 있습니다.')],
+                  side=[L.later(f'압축을 푼 폴더 안에 {lab} 폴더와 가이드가 나란히 있는 모습 — 안쪽 폴더에 테두리'), L.screen('폴더 열기'), L.screen('제한 모드'), L.screen('신뢰'), files],
+                  tip='왼쪽 탐색기에 오른쪽 표의 이름들이 바로 보이면 맞게 연 것입니다. 폴더 하나만 보이면 바깥 폴더를 연 것이니, 안쪽 폴더를 다시 엽니다.', group=group, part=part)
 
 
 def key_step(skip, more='', again=''):
@@ -222,7 +226,7 @@ def quiz_steps():
                                          AGENTS_ROW, RUN_ROW, ('`app/ui` · `app/utils`', '미리 만들어 둔 코드. 열어 볼 일은 없습니다'))),
         key_step(('「정리해 줘」를 맡겨 본다', '세 문제를 푼다', '오답 노트를 연다', '내일 할 복습을 미리 해 본다', '에이전트가 어디까지 보는지 본다')),
         S('연결을 점검한다', '무엇이 준비됐고 무엇이 아직인지 봅니다.',
-          [(TERM, '[터미널(Terminal)] → [새 터미널(New Terminal)]을 열고, ' + RUN)], side=[cmd(CHECK, 'q1')],
+          [(TERM, NEW_TERM + RUN)], side=[L.screen('새 터미널'), cmd(CHECK, 'q1')],
           tip='파이썬과 LLM 키가 「있다」면 됩니다. 노션 로그인은 다음 단계에서 하니, 지금은 「없다」가 맞습니다.'),
         S('노션에 로그인한다', '에이전트가 내 노션을 읽고 쓰려면 내가 허용해야 합니다. 명령을 치면 브라우저에 노션 화면이 뜹니다.',
           [(TERM, RUN), (NOTION, '내 계정으로 로그인하고, 「내 학습 노트」가 있는 워크스페이스를 고른 뒤 허용을 누르세요. 「로그인 응답을 받았습니다」가 나오면 그 창을 닫습니다.')],
@@ -239,8 +243,8 @@ def quiz_steps():
           [(TERM, RUN)], side=[cmd('python run.py server-tools notion', 'q2-list')], group=N['02'], tip='맨 끝에 「도구 …개를 다 띄웠습니다」가 나오면 됩니다.'),
         S('쓸 도구만 넣어 달라고 한다', ['「틀리면 내가 바로 되돌릴 수 있나?」를 물어 고릅니다. 오답 카드를 만들고 고치는 일은 틀려도 바로 고치면 되니 맡깁니다. **지우는 도구는 빼 달라고** 합니다.',
                              '퀴즈에 쓰지 않는 도구도 뺍니다. 넣으면 LLM을 부를 때마다 그 설명까지 함께 보냅니다.'],
-          [(CODEX, NEW + ' 어떤 일에 쓸 도구를 넣고 무엇을 뺄지 적어 부탁하세요.')],
-          side=[L.file('app/features/quiz_agent/agent.json', '"enabled_tools": [\n' + ',\n'.join(f'  "{x}"' for x in QUIZ_TOOLS) + '\n]')], asks=asks(A['02']), ai=1, care=APPROVE,
+          [(CODEX, NEW + ' 어떤 일에 쓸 도구를 넣고 무엇을 뺄지 적어 부탁하세요.' + HELP)],
+          side=[L.screen('새 대화'), L.file('app/features/quiz_agent/agent.json', '"enabled_tools": [\n' + ',\n'.join(f'  "{x}"' for x in QUIZ_TOOLS) + '\n]')], asks=asks(A['02']), ai=1, care=DONE + APPROVE,
           tip='`agent.json`에 오른쪽 다섯 개가 들어가면 됩니다. 이 목록이 허용 목록입니다.'),
         S('지우는 도구가 없는지 본다', '에이전트에게 실제로 건네는 도구만 다시 띄웁니다.',
           [(TERM, RUN)], side=[cmd(TOOLS, 'q2-tools'), L.table(('`notion-search`', '노트 찾기'), ('`notion-fetch`', '페이지 열어 읽기'), ('`notion-query-data-sources`', '카드 목록 읽기'),
@@ -315,7 +319,7 @@ def office_steps():
         key_step((f'「{brief}」라고 맡긴다', '브리핑과 답장 초안을 연다', '다시 맡기고 초안을 본다', '보고서를 맡기고 고쳐 달라고 한다', '한마디로 다시 맡긴다', '숫자가 빠진 주를 맡긴다', '같은 주를 다시 맡긴다', '답장 초안을 읽고 고친다'),
                  ' ⟦보고서 명세와 스킬을 만든다⟧번 부탁에는 대화 기록 대신 ⟦보고서를 맡기고 고쳐 달라고 한다⟧번의 여섯 마디를 함께 붙입니다.', ' 7-1에서 쓴 키가 있으면 같은 키를 이 폴더에도 넣습니다.'),
         S('연결을 점검한다', '무엇이 준비됐고 무엇이 아직인지 봅니다.',
-          [(TERM, '[터미널(Terminal)] → [새 터미널(New Terminal)]을 열고, ' + RUN)], side=[cmd(CHECK, 'o1')],
+          [(TERM, NEW_TERM + RUN)], side=[L.screen('새 터미널'), cmd(CHECK, 'o1')],
           tip='파이썬, LLM 키, 구글 앱 신분증이 「있다」면 됩니다. 나머지는 앞으로 하나씩 채우니, 지금은 「없다」가 맞습니다.'),
         S('노션에 로그인한다', '7-1에서 로그인한 PC라면 앞 단계에서 노션 로그인이 「있다」로 나옵니다. 그때는 다음 단계로 갑니다.',
           [(TERM, RUN), (NOTION, '내 계정으로 로그인하고, 워크스페이스를 고른 뒤 허용을 누르세요. 「로그인 응답을 받았습니다」가 나오면 그 창을 닫습니다.')],
@@ -334,9 +338,9 @@ def office_steps():
 
         S('허용할 권한 넷을 고른다', ['구글에 로그인할 때는 무엇을 허용할지 고를 수 있습니다. 이것을 범위라고 합니다. 메일은 한 번 보내면 되돌릴 수 없으니, 초안은 만들지만 보내지는 못하는 범위를 찾습니다.',
                           f'구글 설명서의 [초안 만들기 도구]({GMAIL_DRAFT_DOC})와 [보내기 도구]({GMAIL_SEND_DOC})에는 저마다 쓸 수 있는 범위가 적혀 있습니다. 두 목록을 비교해 초안 쪽에만 있는 것을 찾아 달라고 합니다.'],
-          [(CODEX, NEW + ' 범위마다 무엇까지 할 수 있는지 물어보세요.')],
-          side=[L.table(('`gmail.readonly`', '받은 메일을 읽기만 합니다'), ('`calendar.events.readonly`', '일정을 보기만 합니다'), ('`drive.file`', '이 앱이 만든 파일만 읽고 고칩니다. 내 드라이브의 다른 파일에는 닿지 않습니다'),
-                        ('`gmail.drafts.create`', '새 초안만 만듭니다. 메일을 보내지 못합니다'))], asks=asks(A['02']), ai=1, group=N['02'],
+          [(CODEX, NEW + ' 범위마다 무엇까지 할 수 있는지 물어보세요.' + HELP)],
+          side=[L.screen('새 대화'), L.table(('`gmail.readonly`', '받은 메일을 읽기만 합니다'), ('`calendar.events.readonly`', '일정을 보기만 합니다'), ('`drive.file`', '이 앱이 만든 파일만 읽고 고칩니다. 내 드라이브의 다른 파일에는 닿지 않습니다'),
+                        ('`gmail.drafts.create`', '새 초안만 만듭니다. 메일을 보내지 못합니다'))], asks=asks(A['02']), ai=1, group=N['02'], care=DONE.strip(),
           tip='여기서는 누를 것이 없습니다. Codex의 답이 조금 달라도 오른쪽 네 가지를 씁니다. 적는 일은 ⟦고른 권한과 쓸 도구를 적어 달라고 한다⟧번에서 합니다. `gmail.drafts`도 초안 쪽에만 있지만, 이미 있는 초안을 보낼 수 있어서 고르지 않습니다.'),
 
         S('여섯 곳의 도구를 모두 본다', '지메일 · 캘린더 · 드라이브 · 시트 · 독스 · 노션이 내놓는 도구를 한 번에 띄웁니다. 메일을 보내는 도구도 들어 있습니다.',
@@ -457,14 +461,14 @@ def skill_steps():
           tip='틀, 디자인, 본보기, 코드가 어느 것인지 짚을 수 있으면 됩니다.'),
 
         S('내 Codex에 넣는다', '넣기 명령은 `make-document` 폴더를 내 홈 폴더의 `.agents/skills`에 복사합니다. Codex는 어느 폴더를 열어도 이 자리의 스킬을 봅니다.',
-          [(TERM, '[터미널(Terminal)] → [새 터미널(New Terminal)]을 열고, ' + RUN)], side=[cmd(PUT, 's2')], group=N['02'],
+          [(TERM, NEW_TERM + RUN)], side=[L.screen('새 터미널'), cmd(PUT, 's2')], group=N['02'],
           tip=['「넣었습니다」가 나오면 됩니다. 처음에는 파이썬 묶음을 함께 깔아 1~2분 걸릴 수 있습니다.', '맥에서는 `python` 대신 `python3`을 칩니다.', '「묶음을 깔지 못했습니다」가 나오면 인터넷 연결을 확인하고 다시 칩니다.']),
         S('들어갔는지 물어본다', 'Codex가 방금 넣은 스킬을 알아보는지 확인합니다.', [(CODEX, NEW + ' 아래 말을 보내세요.')], paste='내가 쓸 수 있는 문서 스킬이 뭐가 있어?',
-          side=[L.later('Codex 오른쪽 위 새 대화 단추와, 답에 나온 make-document에 테두리')], tip=['답에 `make-document`가 있으면 됩니다.', SKILL_NEW]),
+          side=[L.screen('새 대화'), L.later('Codex의 답에 나온 make-document에 테두리')], tip=['답에 `make-document`가 있으면 됩니다.', SKILL_NEW]),
 
         S('주간 보고서를 발표 자료로 만든다', '회의에서 보여 줄 발표 자료를 만들어 달라고 합니다. 색도 차례도 말하지 않습니다. 그건 스킬에 적혀 있습니다.',
-          [(CODEX, NEW + ' 한마디로 부탁하세요.'), (TREE, REVEAL)], side=[L.later('만든 발표 자료 — 표지와 그래프가 있는 장'), L.table(('숫자', '보고서와 같은가'), ('그래프 · 그림', '내용에 맞는가'), ('발표 메모', '장마다 말할 거리가 적혀 있나'))],
-          asks=asks(A['03'][:1]), ai=1, group=N['03'], care=RUN_OK, tip=['「만들었습니다」가 나오고 파일이 열리면 됩니다. 몇 분 걸립니다.', '파워포인트가 없으면 [구글 드라이브](https://drive.google.com)에서 **새로 만들기 → 파일 업로드**로 올린 뒤, 올린 파일을 두 번 눌러 엽니다.']),
+          [(CODEX, NEW + ' 한마디로 부탁하세요.' + HELP), (TREE, REVEAL)], side=[L.later('만든 발표 자료 — 표지와 그래프가 있는 장'), L.table(('숫자', '보고서와 같은가'), ('그래프 · 그림', '내용에 맞는가'), ('발표 메모', '장마다 말할 거리가 적혀 있나'))],
+          asks=asks(A['03'][:1]), ai=1, group=N['03'], care=DONE + RUN_OK, tip=['「만들었습니다」가 나오고 파일이 열리면 됩니다. 몇 분 걸립니다.', '파워포인트가 없으면 [구글 드라이브](https://drive.google.com)에서 **새로 만들기 → 파일 업로드**로 올린 뒤, 올린 파일을 두 번 눌러 엽니다.']),
         S('전혀 다른 주제로 한 번 더 만든다', '이번에는 공부하다 궁금했던 것을 주제로 던집니다. 내용이 완전히 달라도 같은 모양으로 나오는지 봅니다.',
           [(CODEX, NEW + ' 내 주제로 부탁하세요.'), ('파워포인트', '앞에서 만든 파일과 나란히 놓고 보세요.')],
           side=[L.later('두 발표 자료를 나란히 놓은 모습'), L.table(('같아야 하는 것', '색, 글자 크기, 제목 자리, 발표 메모'), ('달라야 하는 것', '내용과, 내용에 맞춰 고른 그림'))], asks=asks(A['03'][1:]), ai=1,
