@@ -28,6 +28,9 @@ def plain(shape):
         shape._element.remove(style)
 
 
+TIE = re.compile(r'(?<![가-힣])(못|안|더|잘|꼭|또|이|그|저|한|두|세|네|첫|새|각|몇|수) (?=\S)')      # 뒷말과 떨어지면 어색한 한 글자 낱말 — 「말을 못 / 해」로 줄이 바뀌지 않게 붙임 빈칸으로 묶는다
+
+
 EVERY = re.compile('매일|매주|매달|날마다|모든 |모두|내내|전부|항상|계속')
 EXCEPT = re.compile('나머지|빼고|빼면|제외|[가-힣]만 ')      # 「목요일만 적고 나머지는 모두」처럼 예외를 밝힌 말은 맞는 말이다
 
@@ -98,8 +101,12 @@ class Page:
         size, lines, fits = self.fit(text, w, h, size, bold, least)
         if not fits:
             self.deck.errors.append(f'{self.no}번째 장({self.name}) — {what} 「{str(text)[:24]}」이 칸보다 깁니다. 말을 줄이거나 장을 나눕니다.')
+        tied = TIE.sub(lambda m: m[1] + '\u00a0', rich)
+        bound = wrap(tied.replace('**', ''), size, w - 0.06, bold)
+        if len(bound) == len(lines) and max(width(x, size, bold) for x in bound) <= w:
+            rich, text, lines = tied, tied.replace('**', ''), bound
         if even and len(lines) > 1:             # 줄 수가 그대로인 데까지 폭을 좁혀, 줄마다 길이가 비슷하게 나뉘게 한다. 가장 긴 낱말보다 좁히면 그 낱말이 가운데서 잘린다
-            full, word = w, max(width(x, size, bold) for x in text.split()) + 0.16
+            full, word = w, max(width(x, size, bold) for x in re.split('[ \n]', text)) + 0.16
             while w - 0.1 > max(1, word) and len(wrap(text, size, w - 0.16, bold)) == len(lines):
                 w -= 0.1
             x += (full - w) / 2 if align == 'center' else 0
