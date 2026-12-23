@@ -279,7 +279,10 @@ def rows_table(rows, columns=None):
     head = ''.join(f'<th>{e(c)}</th>' for c in columns)
     # 띄어 쓰지 않은 짧은 값(설비 · 파일:줄 · 요청 번호)은 하이픈에서 쪼개지지 않게 한 줄로 둔다
     whole = lambda v: ' class="nw"' if isinstance(v, str) and v and ' ' not in v and len(v) <= 32 else ''
-    body = ''.join('<tr>' + ''.join(f'<td{whole(r.get(c, ""))}>{inline_html(r.get(c, ""))}</td>' for c in columns) + '</tr>' for r in rows)
+    # 칸에 다시 {이름: 값} 목록이 들면(묶음 하나에 든 일들) 하나에 한 줄씩, 값만 잇는다
+    lines = lambda v: '<br>'.join(' · '.join(inline_html(x) for x in d.values() if x not in ('', None)) for d in v)
+    cell = lambda v: lines(v) if isinstance(v, list) and v and all(isinstance(d, dict) for d in v) else inline_html(v)
+    body = ''.join('<tr>' + ''.join(f'<td{whole(r.get(c, ""))}>{cell(r.get(c, ""))}</td>' for c in columns) + '</tr>' for r in rows)
     return f'<div class="grid"><table class="md"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
 

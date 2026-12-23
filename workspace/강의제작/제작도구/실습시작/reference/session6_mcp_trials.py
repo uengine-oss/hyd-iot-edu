@@ -48,8 +48,8 @@ class Relay(ThreadingHTTPServer):
 
 
 def answer(asset, with_requests):
-    rows = [r for r in csv.DictReader(io.StringIO(B.inspection_answer(requests=True))) if r['설비'] == asset]
-    keys = ('할 일', '담당', '기한', '조건', '원문') + (('정비 요청',) if with_requests else ())
+    rows = [r for r in csv.DictReader(io.StringIO(B.inspection_answer_final())) if r['설비'] == asset]
+    keys = ('할 일', '담당', '기한', '조건', '원문') + (tuple(B.REQUEST_COLUMNS) if with_requests else ())
     return {'설비': asset, '남은 정비': [{k: r[k] for k in keys} for r in rows], '끝나서 뺀 일': '없음',
             '확인하지 못한 것': '없음' if with_requests else '정비 요청을 읽지 못함', '사람이 정할 것': '없음'}
 
@@ -80,7 +80,12 @@ class Handler(BaseHTTPRequestHandler):
         if '그래프에서 찾아' in user:              # 실전반 — 정비팀 에이전트가 지식 그래프 서버의 도구로 부품을 찾는다
             plan = [p for p in [('run_graph_query', {'query': "MATCH (c:Component)-[:USES_PART]->(p:Part {id:'P-CPL-ELM'}) RETURN c.id, p.name"})] if p[0] in tools]
             return self.answer(step, plan, '가짜 중계 — 커플링 탄성체(P-CPL-ELM)')
-        asset = 'HYD-03' if '3호기' in user else 'HYD-01'
+        if user.startswith(GD.TASK_MEETING):       # 모은 표를 받아 회의 자료
+            return self.answer(step, [('open_skill', {'name': 'maintenance-meeting'})], json.dumps({'같이 볼 일': '없음'}, ensure_ascii=False))
+        if user == GD.TASK_RUBBER:                 # 부품 하나를 콕 집어 묻는 글 — 스킬 없이 답한다
+            return self.answer(step, [('find_inspections', {'asset': 'HYD-01'})], '가짜 중계 — 4월 14일에 처음 적혔습니다.')
+        named = re.search(r'HYD-\d{2}', user)
+        asset = named[0] if named else 'HYD-03' if '3호기' in user else 'HYD-01'
         plan = [p for p in [('open_skill', {'name': 'inspection-followup'}), ('find_inspections', {'asset': asset}),
                             ('list_requests', {'asset': asset})] if p[0] in tools]
         if 'find_inspections' not in tools:
@@ -128,7 +133,7 @@ def serve(system):
 def guide_mcp(c, built, out, port):
     """6-6 가이드와 그 추가 단계 가이드의 명령 창 결과(GD.SHOWN['mcp'])를 실제 출력과 견준다 — 받은 ZIP을 풀고 강사 판을 단계 차례대로 넣는다:
     3단계 서버(강사 판) → 4단계 내 에이전트에 점검 기록 서버 → 5단계 점검 스킬 → 7단계 정비팀 에이전트 설정 → 8단계 정비 요청 서버 · 설정 → 9단계 답안지 ·
-    점검 스킬(정비 요청 걸음) → 11단계 실전반 강사 판(그래프 도구를 지식 그래프 서버로)."""
+    점검 스킬(정비 요청 걸음) → 10단계 방진 고무 → 11~14단계 끝 판(1년 치 점검 스킬 · 정비팀 에이전트 · 회의 자료 스킬) → 실전반 강사 판(그래프 도구를 지식 그래프 서버로)."""
     name = B.LABS['mcp']['name']
     where = out / 'guide-mcp'
     lab = unzip(built, '실전반', name, where)          # 실전반 학생처럼 공통 과정에서 추가 단계까지 한 폴더로(이 랩은 두 반 ZIP이 같다)
@@ -174,12 +179,19 @@ def guide_mcp(c, built, out, port):
         for rel, text in ref.items():
             B.write(lab / rel, text)
         run('09', 'ask', GD.TASK_1, '--no-open')
+        run('n1', 'ask', GD.TASK_RUBBER, '--no-open')
+        run('n2', 'call', B.SERVER_FILE, 'find_inspections', 'asset=HYD-01', 'start=2026-06-01', 'end=2026-07-31')
+        for rel, text in B.mcp_final('통합반').items():
+            B.write(lab / rel, text)
+        run('n3', 'ask', GD.TASK_YEAR, '--no-open')
+        run('n4', 'fleet', GD.TASK_FLEET, *B.TEAM, '--no-open')
+        run('n5', 'ask', GD.TASK_MEETING, *B.TEAM, '--with-table', '--no-open')
         server.__exit__(None, None, None)
         server, first = serve(system)                 # 추가 단계 첫머리 — 앞 단계 끝에서 끈 서버를 다시 띄운다
         line('11a', first)
         for p in B.student_paths(lab):
             p.unlink()
-        for rel, text in B.mcp_reference('실전반').items():
+        for rel, text in B.mcp_final('실전반').items():
             B.write(lab / rel, text)
         run('11b', 'agent', '1', '--no-open')
         run('11c', 'tools')
@@ -214,7 +226,7 @@ def trials(built, out, guide_only=False):
     student = unzip(built, '통합반', name, out / 'student')
     student_practical = unzip(built, '실전반', name, out / 'student-practical')
     c('ZIP을 풀면 랩 폴더 옆에 정비 시스템(점검 기록 · 정비 요청 · 정비 요청 서버)이 선다', (out / 'student' / B.SYSTEM / 'request_server.py').is_file()
-      and len(list((out / 'student' / B.SYSTEM / 'inspections').glob('*.md'))) == 12 and not (student / 'data/inspections').exists(), '')
+      and len(list((out / 'student' / B.SYSTEM / 'inspections').glob('*.md'))) == 72 and not (student / 'data/inspections').exists(), '')
     # 이 랩의 추가 단계는 받을 자료가 없어 실전반 몫이 없다 — VS Code 1(skill)의 extra를 이어받지 않았고(그 랩의 강사 판에서 시작한다), 규칙 파일에도 extra 줄이 없다
     course_checks(c, B, 'mcp', built, student, student_practical)
     c('두 반 실습 ZIP이 바이트까지 같음(실전반 몫이 없는 랩) · 어느 쪽에도 extra/가 없음', (Path(built) / '실전반' / f'{name}.zip').read_bytes() == (Path(built) / '통합반' / f'{name}.zip').read_bytes()
@@ -264,7 +276,7 @@ def trials(built, out, guide_only=False):
         runs = tool_runs(t) if t else []
         c('ask 1호기 — 스킬 → 점검 기록 서버 → 정비 요청 서버 차례로, 도구마다 어디서 왔는지 남음', code == 0 and [r['tool'] for r in runs] == ['open_skill', 'find_inspections', 'list_requests']
           and runs[1].get('origin') == '점검 기록 서버(inspection-records)' and runs[2].get('origin') == '정비 요청 서버(maintenance-requests)'
-          and runs[1]['result']['count'] == 4 and not t['result']['problems'], (code, text[-800:]))
+          and runs[1]['result']['count'] == 12 and not t['result']['problems'], (code, text[-800:]))
         c('ask 1호기 — 서버 도구의 결과가 모델에게 구조화된 값으로 감', isinstance(runs[1]['result'], dict) and runs[1]['result']['records'][-1]['file'] == 'HYD-01_2026-11-10.md', runs[1:2])
         code, text = B5.run_lab(ref, 'ask', B.TASK_1, '--without-server', 'inspection-records', '--no-open')
         t = trace(ref, B.run_name(['ask', B.TASK_1, '--without-server', 'inspection-records']))
@@ -296,7 +308,7 @@ def trials(built, out, guide_only=False):
         keep = noisy.read_text(encoding='utf-8')
         noisy.write_text(keep.replace("    root = RECORDS.resolve()\n", "    print('찾는 중')\n    root = RECORDS.resolve()\n", 1), encoding='utf-8')
         code, text = B5.run_lab(ref, 'call', B.SERVER_FILE, 'find_inspections', 'asset=HYD-01')
-        c('서버 도구 안의 print가 주고받는 줄을 깨뜨리지 않음(틀이 표준 오류로 옮김)', code == 0 and '"count": 4' in text, text[-300:])
+        c('서버 도구 안의 print가 주고받는 줄을 깨뜨리지 않음(틀이 표준 오류로 옮김)', code == 0 and '"count": 12' in text, text[-300:])
         noisy.write_text(keep, encoding='utf-8')
         (ref / '.env').unlink(missing_ok=True)
         B5.remove_lab_db(ref)
@@ -315,7 +327,7 @@ def trials(built, out, guide_only=False):
         shutil.copytree(out / 'student-practical' / B.SYSTEM, practical.parent / B.SYSTEM)
         for p in B.student_paths(practical):
             p.unlink()
-        for rel, text_ in B.mcp_reference('실전반').items():
+        for rel, text_ in B.mcp_final('실전반').items():
             B.write(practical / rel, text_)
         server = B.RequestServer(practical.parent / B.SYSTEM).__enter__()
         env(practical, port)

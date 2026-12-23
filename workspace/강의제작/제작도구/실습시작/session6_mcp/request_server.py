@@ -24,7 +24,7 @@ HOST, PORT, PATH = '127.0.0.1', 8765, '/mcp'
 HERE = Path(__file__).resolve().parent
 TABLE = HERE / 'requests.csv'
 COLUMNS = ['request_id', 'asset', 'task', 'requested_at', 'requested_by', 'status', 'due']
-ASSETS = ('HYD-01', 'HYD-02', 'HYD-03')
+ASSETS = ('HYD-01', 'HYD-02', 'HYD-03', 'HYD-04', 'HYD-05', 'HYD-06')
 PROTOCOLS = ('2025-11-25', '2025-06-18', '2025-03-26')
 INFO = {'name': 'maintenance-requests', 'title': '정비 요청 서버', 'version': '1.0'}
 LOCK = threading.Lock()
@@ -34,14 +34,14 @@ TOOLS = [
      'description': '정비팀의 정비 요청 가운데 설비 하나에 걸린 정비 요청을 돌려준다. 요청마다 요청 번호 · 할 일 · 요청한 날 · 요청한 사람 · 상태(대기 · 진행 중 · 완료) · 기한이 있다. '
                     '상태를 넣으면 그 상태의 요청만 돌려준다.',
      'inputSchema': {'type': 'object', 'properties': {
-         'asset': {'type': 'string', 'description': '설비 코드(HYD-01 | HYD-02 | HYD-03)'},
+         'asset': {'type': 'string', 'description': '설비 코드(예: HYD-01)'},
          'status': {'type': ['string', 'null'], 'description': '이 상태의 요청만 볼 때(대기 · 진행 중 · 완료). 비우면 모두'}},
          'required': ['asset'], 'additionalProperties': False},
      'annotations': {'title': '정비 요청 읽기', 'readOnlyHint': True}},
     {'name': 'create_request',
      'description': '정비 요청 하나를 새로 등록한다. 등록한 요청은 정비팀의 대기 목록에 올라가 정비팀이 일정을 잡는다. 돌려주는 것은 새 요청 번호와 등록한 내용이다.',
      'inputSchema': {'type': 'object', 'properties': {
-         'asset': {'type': 'string', 'description': '설비 코드(HYD-01 | HYD-02 | HYD-03)'},
+         'asset': {'type': 'string', 'description': '설비 코드(예: HYD-01)'},
          'task': {'type': 'string', 'description': '할 일 — 무엇을 해 달라는 요청인지 한 줄'},
          'requested_by': {'type': 'string', 'description': '요청한 사람'},
          'due': {'type': ['string', 'null'], 'description': '기한(예: 2026-11-30). 없으면 비운다'}},

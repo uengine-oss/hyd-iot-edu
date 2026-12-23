@@ -607,8 +607,21 @@ def command_call(args):
     finally:
         server.close()
     A.say('돌려준 것:')
-    A.say(result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2))
+    A.say(result if isinstance(result, str) else readable(result))
     return 0
+
+
+def readable(result):
+    """call이 터미널에 띄울 글 — JSON 꼴 그대로 두되, 값이 두셋뿐인 작은 객체(줄 번호와 글 같은)는 한 줄에, 여러 줄인 글(기록 원문 같은)은 \\n 대신 실제로
+    줄을 바꿔 보인다(에이전트가 받는 값은 그대로다)."""
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    text = re.sub(r'\{\n\s+("[^"\n]+": [^\[{\n]+?)(?:,\n\s+("[^"\n]+": [^\[{\n]+?))?(?:,\n\s+("[^"\n]+": [^\[{\n]+?))?\n\s+\}',
+                  lambda m: '{' + ', '.join(g for g in m.groups() if g) + '}', text)
+    out = []
+    for line in text.split('\n'):
+        pad = ' ' * (len(line) - len(line.lstrip()) + 4)
+        out.append(re.sub(r'(?<!\\)\\n', '\n' + pad, line))
+    return '\n'.join(out)
 
 
 COMMANDS = {'server-tools': ('그 서버가 내놓는 도구 목록을 그대로 띄운다', command_server_tools, 'args'),

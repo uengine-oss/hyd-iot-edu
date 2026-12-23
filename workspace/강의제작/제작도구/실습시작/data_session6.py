@@ -312,11 +312,94 @@ REQUESTS = [
 ]
 
 
-def requests_csv():
+def requests_csv(rows=None):
     import csv
     import io
     out = io.StringIO()
     w = csv.writer(out, lineterminator='\n')
     w.writerow(REQUEST_COLUMNS)
-    w.writerows(REQUESTS)
+    w.writerows(rows or REQUESTS)
+    return out.getvalue()
+
+
+# ───────────── 공장 전체 맡기기 — 설비 여섯 대의 1년 치(VS Code 2 끝) ─────────────
+# 정비 시스템에는 설비 여섯 대 × 열두 달 = 72장이 있다. 위 RECORDS 열두 장(1~3호기 8~11월)과, session6_mcp/inspections/의 60장을 합친 것이다.
+# 8회차 랩은 RECORDS만 받는다(data_session8) — 그래서 60장은 여기 섞지 않는다.
+def system_inspections():
+    from pathlib import Path
+    more = {p.name: p.read_text(encoding='utf-8') for p in sorted((Path(__file__).resolve().parent / 'session6_mcp/inspections').glob('*.md'))}
+    both = set(more) & set(inspections())
+    if both:
+        raise ValueError(f'같은 점검 기록이 두 곳에 있습니다: {sorted(both)}')
+    return dict(sorted((inspections() | more).items()))
+
+
+SYSTEM_REQUESTS = sorted(REQUESTS + [
+    ['MR-2606-009', 'HYD-04', '리턴 필터 엘리먼트 교체', '2026-06-19', '박정훈', '완료', '2026-07-20'],
+    ['MR-2611-011', 'HYD-05', '쿨러 핀 세척', '2026-11-16', '김민수', '대기', '2026-11-20'],
+    ['MR-2611-013', 'HYD-06', '제어반 환기 필터 교체', '2026-11-17', '최현우', '대기', ''],
+])
+
+TEAM_MEMO_FILE = 'notes/monday_meeting_memo.md'
+TEAM_MEMO = '''# 설비보전팀장 메모 — 남은 정비 목록을 보고
+
+보내 주신 1호기 목록을 잘 봤습니다. 그런데 하나가 없네요. 봄에 구동 모터 방진 고무를 갈기로 했던 것 같은데, 목록에 안 보입니다. 갈았다는 말은 못 들었습니다. 한번 확인해 주세요.
+
+그리고 월요일 정비 회의에서 볼 자료도 부탁드립니다. 이번부터는 설비 여섯 대를 한꺼번에 보려고 합니다.
+
+1. 아직 안 끝난 정비는 다 넣고, 이미 끝난 일은 빼 주세요. 끝난 일이 섞여 있으면 그걸 확인하느라 회의 시간이 다 갑니다.
+2. 정말 끝났는지 확인해 봐야 하는 일은 맨 위에 따로 모아 주세요. 언제 처음 적었고 언제 마지막으로 적었는지도 같이 보고 싶습니다.
+3. 같은 부품에 걸린 일은 묶어 주세요. 따로따로 하면 설비를 두 번 세우게 됩니다.
+
+무엇부터 할지는 회의에서 정합니다. 정비 요청도 회의가 끝난 뒤 제가 올리겠습니다.
+'''
+
+# 답안지 — 72장을 사람이 먼저 읽고 정해 둔 것(남은 정비 23건). 원문 자리는 그 일을 적은 줄 모두(발견한 줄 · 할 일로 적은 줄 · 그 뒤 형편을 적은 줄).
+FLEET_EXPECTED_FILE = 'fleet_expected.csv'
+FLEET_COLUMNS = ['설비', '할 일', '끝났는지', '처음 적힌 날', '마지막으로 적힌 날', '원문']
+FLEET_ANSWER = [
+    ('HYD-01', '예비 펌프(B) 축 씰 보기', {'2026-01-13': (9, 19)}),
+    ('HYD-01', '구동 모터 방진 고무 교체', {'2026-04-14': (16, 19), '2026-05-12': (8, 17)}),
+    ('HYD-01', '주 펌프(A) 축 씰 누유 지켜보기', {'2026-10-13': (16, 21), '2026-11-10': (9,)}),
+    ('HYD-01', '어큐뮬레이터 봉입 압력 측정', {'2026-10-13': (17, 22), '2026-11-10': (10,)}),
+    ('HYD-01', '리턴 필터 엘리먼트 교체', {'2026-11-10': (14, 20)}),
+    ('HYD-01', '구동 모터 베어링 진동 측정', {'2026-11-10': (16, 21)}),
+    ('HYD-02', '커플링 탄성체 교체', {'2026-03-11': (13, 17), '2026-04-15': (9, 19)}),
+    ('HYD-02', '리턴 필터 엘리먼트 교체', {'2026-11-11': (13, 17)}),
+    ('HYD-03', '어큐뮬레이터 안전밸브 검사 맡기기', {'2026-02-12': (14, 19), '2026-03-12': (9, 19)}),
+    ('HYD-03', '구동 모터 절연 저항 다시 재기', {'2026-06-18': (14, 19)}),
+    ('HYD-03', '커플링 탄성체 교체', {'2026-10-15': (12, 19), '2026-11-12': (9,)}),
+    ('HYD-03', '전환 밸브 솔레노이드 코일 교체', {'2026-11-12': (10, 19)}),
+    ('HYD-03', '어큐뮬레이터 질소 보충', {'2026-11-12': (16, 20)}),
+    ('HYD-04', '냉각수 배관 보온재 다시 감기', {'2026-01-16': (14, 20)}),
+    ('HYD-04', '냉각수 차단 밸브 교체', {'2026-05-15': (13, 18), '2026-06-19': (8,)}),
+    ('HYD-04', '리턴 필터 엘리먼트 교체', {'2026-11-13': (12, 17)}),
+    ('HYD-04', '예비 펌프(B) 시운전', {'2026-11-13': (18,)}),
+    ('HYD-05', '작동유 분석 결과 확인', {'2026-03-16': (12, 19)}),
+    ('HYD-05', '쿨러 핀 세척', {'2026-11-16': (14, 17)}),
+    ('HYD-06', '프레스 쪽 고압 호스 교체', {'2026-03-17': (13, 19), '2026-04-21': (9,)}),
+    ('HYD-06', '쿨러 팬 보호망 용접', {'2026-08-19': (15, 19), '2026-09-22': (9,)}),
+    ('HYD-06', '메인 펌프 축 씰 누유 지켜보기', {'2026-10-20': (18,), '2026-11-17': (8,)}),
+    ('HYD-06', '제어반 환기 필터 교체', {'2026-11-17': (14, 17)}),
+]
+
+
+def fleet_expected_csv():
+    """답안지 CSV — 원문 줄이 기록에 실제로 있는 할 일 · 본 것 줄인지 본다(기록을 고쳐 줄이 밀리면 여기서 멈춘다)."""
+    import csv
+    import io
+    texts = {name: text.split('\n') for name, text in system_inspections().items()}
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator='\n')
+    w.writerow(FLEET_COLUMNS)
+    days = {}
+    for name in texts:
+        days.setdefault(name.split('_')[0], []).append(name.split('_')[1].removesuffix('.md'))
+    for asset, task, where in FLEET_ANSWER:
+        for day, lines in where.items():
+            for no in lines:
+                line = texts[record_name(asset, day)][no - 1]
+                if not (line.startswith('- ') or line[:1].isdigit()):
+                    raise ValueError(f'{record_name(asset, day)}:{no} — 답안지가 가리키는 줄이 할 일이나 본 것이 아닙니다: {line!r}')
+        w.writerow([asset, task, '안 끝남' if set(where) & set(sorted(days[asset])[-2:]) else '끝났는지 모름', min(where), max(where), ' · '.join(f'{record_name(asset, day)}:{", ".join(map(str, lines))}' for day, lines in where.items())])
     return out.getvalue()

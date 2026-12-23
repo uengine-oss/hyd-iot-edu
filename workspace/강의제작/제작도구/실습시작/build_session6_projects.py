@@ -108,6 +108,10 @@ REQUEST_ANSWER = {'리턴 필터 엘리먼트 교체': 'MR-2611-004(대기)', '�
                   '어큐뮬레이터 봉입 압력 측정': '아직 요청 없음(측정의 조건인 압력 게이지 수리는 MR-2610-013 진행 중)'}
 
 
+REQUEST_COLUMNS = ['같은 일의 정비 요청', '필요한 다른 일의 정비 요청']      # 끝 판 답안지의 두 칸 — 확정 대본 10절이 부르는 이름
+REQUEST_NEEDED = {'어큐뮬레이터 봉입 압력 측정': ('아직 요청 없음', '어큐뮬레이터 압력 게이지 수리 MR-2610-013(진행 중)')}
+
+
 def write(path, text):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -131,6 +135,17 @@ def inspection_answer(requests=False):
         where = ' · '.join(f'{D.record_name(asset, day)}:{line_of(D.record_text(asset, day), needle, D.record_name(asset, day))}' for day, needle in sources)
         row = [asset, task, who, due, cond, where]
         w.writerow(row + ([REQUEST_ANSWER[task] if asset == 'HYD-01' else ''] if requests else []))
+    return out.getvalue()
+
+
+def inspection_answer_final():
+    """끝 판 답안지 — 정비 요청을 같은 일의 요청과 필요한 다른 일의 요청 두 칸으로 나눈다(1호기만 채운다)."""
+    head, *rows = csv.reader(io.StringIO(inspection_answer(requests=True)))
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator='\n')
+    w.writerow(head[:-1] + REQUEST_COLUMNS)
+    for r in rows:
+        w.writerow(r[:-1] + list(REQUEST_NEEDED.get(r[1], (r[-1], '')) if r[0] == 'HYD-01' else ('', '')))
     return out.getvalue()
 
 
@@ -261,13 +276,14 @@ def without_functions(text, names):
 REF6 = HERE / 'reference/session6_mcp'
 SYSTEM = D.SYSTEM_FOLDER
 SERVER_FILE = 'app/features/inspection_server.py'
-MCP_LLM_RULE = ('- LLM을 부르는 명령(`python run.py agent` · `python run.py ask`)은 사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 '
+MCP_LLM_RULE = ('- LLM을 부르는 명령(`python run.py agent` · `python run.py ask` · `python run.py fleet`)은 사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 '
                 '`output/`의 결과로 확인한다. AI의 실행 환경에서는 그 LLM에 닿지 못한다.')
 MCP_RULES = DB_RULE + '\n' + MCP_LLM_RULE
 SERVERS_MINE = {'inspection-records': {'command': 'python', 'args': [SERVER_FILE]},
                 'maintenance-requests': {'url': 'http://127.0.0.1:8765/mcp', 'enabled_tools': ['list_requests']}}
 SERVERS_TEAM = {'inspection-records': {'command': 'python', 'args': [SERVER_FILE]}}
-TASK_1, TASK_TEAM, TASK_GRAPH = GD.TASK_1, GD.TASK_TEAM, GD.TASK_GRAPH      # 맡길 일 글은 가이드 원고 한 곳이 갖는다(가이드 명령 · 완성본 실행 · 시험 ③이 같은 글)
+TASK_1, TASK_TEAM, TASK_GRAPH = GD.TASK_1, GD.TASK_TEAM, GD.TASK_GRAPH
+TEAM = ['--agent', 'maintenance_team']      # 맡길 일 글은 가이드 원고 한 곳이 갖는다(가이드 명령 · 완성본 실행 · 시험 ③이 같은 글)
 GRAPH_SERVER = {'knowledge-graph': {'command': 'python', 'args': ['app/features/graph_server.py']}}
 
 
@@ -291,13 +307,37 @@ def build_mcp(folder, base_graph=D5.BASE_GRAPH):
     return folder
 
 
-def write_system(system):
-    """정비 시스템 폴더 — 설비 셋의 넉 달치 점검 기록, 정비 요청 표, 정비팀이 운영하는 정비 요청 서버."""
+def build_mcp_lab(folder, base_graph=D5.BASE_GRAPH):
+    """VS Code 2 랩 — build_mcp(8회차 랩도 여기서 시작한다)에 공장 전체를 맡기는 몫을 더한다: 정비 시스템에 설비 여섯 대의 1년 치 기록,
+    설비보전팀장의 메모. 여섯 대의 강사 답(data_session6.FLEET_ANSWER)은 시험에만 쓰고 학생 폴더에도 완성본에도 넣지 않는다."""
+    folder = build_mcp(folder, base_graph)
+    write(folder / 'app/utils/fleet.py', (HERE / 'session6_mcp/fleet.py').read_text(encoding='utf-8'))
+    D.fleet_expected_csv()                                # 강사 답안지의 원문 줄이 기록에 있는지(없으면 여기서 멈춘다)
+    write(folder / 'data' / D.TEAM_MEMO_FILE, D.TEAM_MEMO)
+    short_dropped(folder / SKILLS / 'inspection-followup/result_fields.json')
+    write_system(folder.parent / SYSTEM, whole=True)
+    return folder
+
+
+DROPPED_OLD = '앞 기록에서 하기로 한 일 가운데 뒤 기록에서 끝났거나 다른 일로 이어져 목록에서 뺀 것 — 일마다 한 항목, 뺀 까닭과 원문(파일:줄). 없으면 「없음」'
+DROPPED_NEW = '앞 기록에서 하기로 한 일 가운데 끝났거나 다른 일로 이어져 목록에서 뺀 일의 이름만 쉼표로 이어 적는다. 없으면 「없음」'
+
+
+def short_dropped(path):
+    """받은 점검 스킬의 「끝나서 뺀 일」을 이름만 적게 — 1년 치를 이어 읽으면 뺀 일이 열 건을 넘어 까닭까지 적으면 답이 길어진다."""
+    text = path.read_text(encoding='utf-8')
+    if text.count(DROPPED_OLD) != 1:
+        raise ValueError(f'{path}: 「끝나서 뺀 일」 설명을 찾지 못했습니다.')
+    write(path, text.replace(DROPPED_OLD, DROPPED_NEW))
+
+
+def write_system(system, whole=False):
+    """정비 시스템 폴더 — 점검 기록, 정비 요청 표, 정비팀이 운영하는 정비 요청 서버. whole이면 설비 여섯 대의 1년 치(72장), 아니면 설비 셋의 넉 달 치(8회차 랩)."""
     if system.exists():
         shutil.rmtree(system)
-    for name, text in D.inspections().items():
+    for name, text in (D.system_inspections() if whole else D.inspections()).items():
         write(system / 'inspections' / name, text)
-    write(system / 'requests.csv', D.requests_csv())
+    write(system / 'requests.csv', D.requests_csv(D.SYSTEM_REQUESTS if whole else None))
     write(system / 'request_server.py', (HERE / 'session6_mcp/request_server.py').read_text(encoding='utf-8'))
 
 
@@ -326,6 +366,20 @@ def mcp_reference(course):
     return out
 
 
+def mcp_final(course):
+    """VS Code 2 랩을 끝까지 마친 강사 판 — mcp_reference(정비 요청까지 확인하는 판, 8회차 랩이 시작하는 판) 위에, 그 설비의 기록을 처음부터 이어 보는 점검 스킬,
+    월요일 회의 자료 스킬, 정비 요청을 두 칸으로 나눈 답안지, 정비팀 에이전트의 정비 요청 서버 연결을 얹는다."""
+    out = mcp_reference(course)
+    [answer] = [rel for rel in out if rel.endswith('/inspection_expected.csv')]
+    out[answer] = inspection_answer_final()
+    for p in sorted((REF6 / 'skills_final').rglob('*')):
+        if p.is_file():
+            out[f'{SKILLS}/{p.relative_to(REF6 / "skills_final").as_posix()}'] = p.read_text(encoding='utf-8')
+    team = {**json.loads(out[TEAM_DIR + '/agent.json'])['mcp_servers'], 'maintenance-requests': SERVERS_MINE['maintenance-requests']}
+    out[TEAM_DIR + '/agent.json'] = settings_with(out[TEAM_DIR + '/agent.json'], team)      # 여섯 대를 맡는 정비팀 에이전트도 정비 요청을 읽기만 한다
+    return out
+
+
 TEAM_DIR = 'app/features/' + D.TEAM_FOLDER
 LABS = {
     'skill': dict(name='skill-agent-lab', id='integrated-06-skill-agent', title='앞에서 만든 에이전트의 일하는 방법을 스킬로 나누고 점검 스킬 더하기',
@@ -333,15 +387,16 @@ LABS = {
                   tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill'],
                   tools_practical=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'run_skill_script']),
     'mcp': dict(name='mcp-agent-lab', id='integrated-06-mcp-agent', title='점검 기록을 찾는 도구를 MCP 서버로 짓고, 정비팀의 서버와 함께 여러 에이전트에 연결하기',
-                build=build_mcp, reference=mcp_reference, rules=MCP_RULES, siblings=(SYSTEM,), request_server=True,
-                commands={'load', 'tools', 'agent', 'ask', 'server-tools', 'call'},
+                build=build_mcp_lab, reference=mcp_final, rules=MCP_RULES, siblings=(SYSTEM,), request_server=True,
+                commands={'load', 'tools', 'agent', 'ask', 'fleet', 'server-tools', 'call'},
                 tools=['run_graph_query', 'compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'find_inspections', 'list_requests'],
                 tools_practical=['compare_evidence', 'judge_actions', 'read_deadlines', 'open_skill', 'find_inspections', 'list_requests', 'run_graph_query']),
 }
 # 완성본에서 돌릴 실행(흐름의 실행 단계대로) — VS Code 1 ④ 경보 다섯 · ⑦ 1호기 · ⑨ 3호기 · ⑩ 정비팀 에이전트 3호기,
-# VS Code 2 ⑩ 1호기(두 서버) · ⑦ 점검 기록 서버를 띄우지 않고 · ⑧ 정비팀 에이전트 3호기
+# VS Code 2 ⑩ 1호기(두 서버) · ⑦ 점검 기록 서버를 띄우지 않고 · ⑧ 정비팀 에이전트 3호기 · 방진 고무 · 1년 치 1호기 · 여섯 대 · 회의 자료
 COMPLETED_RUNS = {'skill': [['agent', 'all'], ['inspect', 'HYD-01'], ['inspect', 'HYD-03'], ['inspect', 'HYD-03', '--agent', 'maintenance_team']],
-                  'mcp': [['ask', TASK_1], ['ask', TASK_1, '--without-server', 'inspection-records'], ['ask', TASK_TEAM, '--agent', 'maintenance_team']]}
+                  'mcp': [['ask', TASK_1], ['ask', TASK_1, '--without-server', 'inspection-records'], ['ask', TASK_TEAM, *TEAM], ['ask', GD.TASK_RUBBER], ['ask', GD.TASK_YEAR],
+                          ['fleet', GD.TASK_FLEET, *TEAM], ['ask', GD.TASK_MEETING, *TEAM, '--with-table']]}
 PRACTICAL_RUNS = {'skill': [], 'mcp': [['agent', '1'], ['ask', TASK_GRAPH, '--agent', 'maintenance_team']]}       # 실전반 추가 단계의 실행(VS Code 1은 1호기 점검을 다시 — 위 inspect HYD-01이 그 실행이다)
 
 
@@ -508,8 +563,15 @@ def run_name(args):
     if rest[0] == 'ask':
         import hashlib
         return ('ask-' + hashlib.sha256(rest[1].strip().encode('utf-8')).hexdigest()[:8] + (f'--{agent}' if agent else '')
-                + ''.join(f'--without-server-{safe(x)}' for x in off) + tail)
+                + ''.join(f'--without-server-{safe(x)}' for x in off) + tail + ('--with-table' if '--with-table' in args else ''))
     return B5.run_name(rest[1:] + sum((['--without', w] for w in without), []))
+
+
+def run_names(args):
+    """실행 명령 한 줄이 남기는 실행 기록 이름들 — fleet은 설비마다 하나씩(run.py fleet_command와 같은 글), 나머지는 하나."""
+    if args[0] != 'fleet':
+        return [run_name(args)]
+    return [run_name(['ask', f'{int(a.split("-")[1])}호기({a})의 {args[1]}', *args[2:]]) for a in sorted({n.split('_')[0] for n in D.system_inspections()})]
 
 
 def expand(runs, folder):
@@ -528,6 +590,8 @@ def runs_from(source):
         a, req = t['alarm'], t['request']
         if a.get('kind') == 'inspect':
             args = ['inspect', a['fields']['asset']]
+        elif a.get('kind') == 'ask' and a['fields'].get('fleet'):
+            args = ['fleet', a['fields']['fleet']]
         elif a.get('kind') == 'ask':
             args = ['ask', a['fields']['task']] + sum((['--without-server', x] for x in a['fields'].get('without_server', [])), [])
         elif a['source'].startswith('data/alarms.csv'):
@@ -538,8 +602,11 @@ def runs_from(source):
             args += ['--without', tool]
         if req.get('agent'):
             args += ['--agent', req['agent']]
-        out.append(args)
-    return out or None
+        if a['fields'].get('with_table'):
+            args += ['--with-table']
+        if args not in out:                          # fleet은 설비마다 기록이 있지만 명령은 하나다
+            out.append(args)
+    return sorted(out, key=lambda x: '--with-table' in x) or None      # 모은 표를 받는 일은 표를 모은 뒤에
 
 
 def student_paths(folder):
@@ -584,13 +651,13 @@ def completed(starter, destination, key, course, source=None, key_file=None):
         if code:
             raise RuntimeError(f'완성본 load 실패\n{text[-3000:]}')
         for args in runs:
-            name = run_name(args)
+            names, name = run_names(args), ' '.join(args)
+            files_of = [folder / 'output/trace' / f'{n}.json' for n in names]
             code, text = B5.run_lab(folder, *args, '--no-open')
             asked = False
             if code:
-                trace = folder / 'output/trace' / f'{name}.json'
-                stopped = json.loads(trace.read_text(encoding='utf-8'))['stopped']['reason'] if trace.is_file() else None
-                if code == 2 or stopped == 'no_record':
+                stopped = {json.loads(p.read_text(encoding='utf-8'))['stopped']['reason'] for p in files_of if p.is_file()}
+                if code == 2 or 'no_record' in stopped:
                     if not key_file:
                         raise RuntimeError(f'완성본 {course} {name}: 답 기록에 없어 수업 모델을 불러야 합니다 — 견적 승인 뒤 --key-file로 다시 짓습니다.\n{text[-1500:]}')
                     shutil.copyfile(folder / '.env.example', folder / '.env')
@@ -603,13 +670,14 @@ def completed(starter, destination, key, course, source=None, key_file=None):
                     asked = True
             if code:
                 raise RuntimeError(f'완성본 {course} {name} 실행 실패(끝 코드 {code})\n{text[-3000:]}')
-            trace = json.loads((folder / 'output/trace' / f'{name}.json').read_text(encoding='utf-8'))
-            broken = [f'걸음 {s["step"]} {r["tool"]} — {str(r["result"])[:200]}' for s in trace['steps'] for r in s.get('tool_runs', []) if r['status'] == 'error']
-            if broken:
-                raise RuntimeError(f'완성본 {course} {name}: 도구가 오류를 낸 실행은 완성본에 싣지 않습니다 — ' + ' / '.join(broken))
-            log['runs'][name] = {'args': args, 'asked_model': asked, 'stopped': trace['stopped'], 'model_calls': trace['totals']['model_calls'],
-                                 'fingerprint': B5.fingerprint(trace)}
-            log['model_calls'] += trace['totals']['model_calls'] if asked else 0
+            for n, p in zip(names, files_of):
+                trace = json.loads(p.read_text(encoding='utf-8'))
+                broken = [f'걸음 {s["step"]} {r["tool"]} — {str(r["result"])[:200]}' for s in trace['steps'] for r in s.get('tool_runs', []) if r['status'] == 'error']
+                if broken:
+                    raise RuntimeError(f'완성본 {course} {name}: 도구가 오류를 낸 실행은 완성본에 싣지 않습니다 — ' + ' / '.join(broken))
+                log['runs'][n] = {'args': args, 'asked_model': asked, 'stopped': trace['stopped'], 'model_calls': trace['totals']['model_calls'],
+                                  'fingerprint': B5.fingerprint(trace)}
+                log['model_calls'] += trace['totals']['model_calls'] if asked else 0
         code, text = B5.run_lab(folder, 'tools')
         if code:
             raise RuntimeError(f'완성본 tools 실패\n{text[-2000:]}')
@@ -621,7 +689,7 @@ def completed(starter, destination, key, course, source=None, key_file=None):
         (folder / '.env').unlink(missing_ok=True)
         log['지운 랩 DB'] = B5.remove_lab_db(folder)
         if lab['siblings']:
-            write_system(folder.parent / SYSTEM)          # 정비 요청 서버가 표를 바꿨더라도 완성본에는 처음 판을 담는다(등록 도구는 허용 목록 밖이라 바뀌지 않아야 한다)
+            write_system(folder.parent / SYSTEM, whole=True)          # 정비 요청 서버가 표를 바꿨더라도 완성본에는 처음 판을 담는다(등록 도구는 허용 목록 밖이라 바뀌지 않아야 한다)
     used = {s['key'] for r in log['runs'].values() for s in r['fingerprint']['steps']}
     for p in sorted((folder / 'output/model_responses').glob('*.json')):
         if p.stem not in used:
@@ -630,7 +698,7 @@ def completed(starter, destination, key, course, source=None, key_file=None):
     if sorted(used) != left:
         raise RuntimeError(f'완성본 {course}: 실행 기록이 쓴 답 기록 {len(used)}개와 남은 답 기록 {len(left)}개가 다릅니다.')
     shutil.rmtree(folder / 'output/trace', ignore_errors=True)
-    for name in ('result.html', 'tools.json'):
+    for name in ('result.html', 'tools.json', 'fleet.html', 'fleet.json', 'meeting.html'):
         (folder / 'output' / name).unlink(missing_ok=True)
     if course == '통합반':
         left_over = integrated_errors(folder, share(key), EXTRA_MARKS[key])
@@ -664,8 +732,11 @@ def fresh_check(archive, work, name, runs, request_server=False):
         code, text = B5.run_lab(folder, 'load')
         if code:
             raise RuntimeError(f'완성본 새 폴더 load 실패\n{text[-2000:]}')
+        ran = {}
         for run, info in runs.items():
-            code, text = B5.run_lab(folder, *info['args'], '--no-open')
+            if tuple(info['args']) not in ran:       # fleet은 명령 하나가 설비마다 기록을 남긴다
+                ran[tuple(info['args'])] = B5.run_lab(folder, *info['args'], '--no-open')
+            code, text = ran[tuple(info['args'])]
             trace = folder / 'output/trace' / f'{run}.json'
             got = json.loads(trace.read_text(encoding='utf-8')) if trace.is_file() else None
             same = got is not None and B5.fingerprint(got) == info['fingerprint'] and got['request']['answers'] == 'kept'
