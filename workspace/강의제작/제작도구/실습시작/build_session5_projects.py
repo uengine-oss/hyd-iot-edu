@@ -111,7 +111,7 @@ COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='i
 ADDON = '_실전반덧붙임'
 ADDON_DIR = '덧붙임'
 COMPLETED_DIR = '완성본'      # 완성본 ZIP 자리 — 랩/ 옆(<과정>/실습/05회차/완성본/)
-# 규칙 파일의 모델 줄 — 공용 model_rule의 「수업 모델」은 장부가 쓰지 않을 말이라(5회차 이론이 LLM으로 세운다) 이 랩은 같은 뜻을 LLM으로 쓴다
+# 규칙 파일의 모델 줄 — 공용 project_layout.model_rule과 같은 뜻이고 「그 LLM에」 한 낱말만 다르다. 이 판으로 시험 · 녹화를 마쳐 학생 ZIP의 바이트를 바꾸지 않으려고 그대로 둔다
 # 두 반 공통 랩별 줄(통합반 판 · 6회차가 부르는 build_handover는 이것만)
 RULES = DB_RULE + '\n' + ('- LLM을 부르는 명령(`python run.py agent`)은 사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 '
                            '`output/`의 결과로 확인한다. AI의 실행 환경에서는 그 LLM에 닿지 못한다.')

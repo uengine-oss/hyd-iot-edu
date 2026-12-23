@@ -6,6 +6,8 @@
 나눔.json: {"<새 take>": {"원래": "<묶은 take — 묶지 않아도 되면 찍은 take>",
     "나눔": [[큐, 녹화 ms, 구절], …]     그 녹화 때부터를 그 구절에서 시작한다. 때는 화면이 바뀌기 바로 앞이다.
     "걷기": [[큐, 그 큐의 몇 번째 강조(1부터), 구절], …]     그 강조를 그 구절에서 걷는다(원래 끝나던 때보다 앞이어야 한다).
+    "칸": [[큐, 그 큐의 몇 번째 강조(1부터), [x, y, 폭, 높이]], …]     그 강조의 자리를 바꾼다(take timing.json highlights의 rects와 같은 화면 px, 자리가 여럿인 강조에는 쓰지 않는다). 녹화 때
+                                       짚은 글이 낱말 중간에서 끊겼을 때 쓴다 — 5회차는 「"average": 65.」로 찍어 노란 표시가 65.6의 6을 빠뜨렸다.
     "빠르게": [[녹화 ms, 녹화 ms, 배], …]     그 사이(터미널 · 편집기를 굴리는 동안)를 그 배로 빨리 지나가게 한다. 굴리기가 말보다 길어 「여기 HYD-01」이라고 할 때 화면이 아직
                                        올라가는 중인 자리에 쓴다(2회차 07 wn-06b — 줄 예순을 올리는 데 7초). 도구가 굴린 시간만 줄인다 — Codex 답 · 실행을 기다린 시간에는 쓰지 않는다(「영상」 「기다림」 — 말 없이 오래 멈춘 로딩은 합성에서 자른다).
     "건너뛰기": [[녹화 ms, 녹화 ms], …]      앞 때의 화면에서 뒤 때로 바로 잇는다. 두 때의 화면이 같아야 한다(커서 말고) — 도구의 「터미널 맨 아래로 → 터미널 굴리기」가 볼 자리를 지나 맨 아래까지
@@ -106,6 +108,10 @@ def 만들기(new, job, 글):
         add.append({'kind': 'phrase', 'cue': cue, 'rec': rec, 'phrase': phrase, **글자(글[cue], cue, phrase)})
         k, lim = max(i for i, f in enumerate(fr) if 그린때(t, f) < rec), rec - STILL
         while k >= 0 and 그린때(t, fr[k]) > lim: 그린때(t, fr[k], lim); lim -= 12; k -= 1
+    for cue, n, rect in job.get('칸', []):
+        H = sorted((h for h in t['highlights'] if h.get('cue') == cue), key=lambda h: h['start'])
+        if not 1 <= n <= len(H) or len(H[n - 1].get('rects') or []) != 1 or len(rect) != 4 or not H[n - 1].get('hidden'): fail(f'{new}: 칸 [{cue}, {n}] — 그 큐의 숨긴 강조 {len(H)}개 가운데 자리가 하나인 {n}번째가 없음')
+        H[n - 1]['rects'] = [rect]
     for cue, n, phrase in job.get('걷기', []):
         H = sorted((h for h in t['highlights'] if h.get('cue') == cue), key=lambda h: h['start'])
         if not 0 < n <= len(H): fail(f'{new}: {cue} 강조가 {len(H)}개 — {n}번째가 없음')
