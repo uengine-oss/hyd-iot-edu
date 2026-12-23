@@ -29,6 +29,7 @@ def check(content):
             continue
         if any(v is not None and not isinstance(v, (str, int, float)) for r in rows for v in r):
             out.append(f'{where} 「줄」 — 칸에는 글이나 숫자 하나씩 넣습니다.')
+        out += [f'{where} 「{h}」 — 칸이 모두 비었습니다. 합계와 평균은 빈칸을 만들어 두지 말고 「합계」 · 「평균」에 숫자 칸의 이름을 적으면 코드가 수식을 넣습니다. 한 줄의 값끼리 셈하려면 「계산」에 식을 적습니다.' for i, h in enumerate(head) if all(r[i] in (None, '') for r in rows)]
         units = p.get('단위')
         if units and (not isinstance(units, dict) or any(not isinstance(u, str) for u in units.values())):
             out.append(f'{where} 「단위」 — {{"칸 이름": "단위"}} 꼴로 적습니다.')
