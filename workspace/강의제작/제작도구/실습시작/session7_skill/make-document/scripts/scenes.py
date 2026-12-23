@@ -123,8 +123,9 @@ def draw_solve(p, c):
         p.text(rx, y0 + 0.1, rw, 0.36, c.get('오른쪽 이름') or '', 15, d.text, bold=True, align='center', anchor='middle', what='오른쪽 이름')
     gap = 0.16
     h = (y1 - y0 - top - 0.18 - gap * (n - 1)) / n
-    h, y = min(h, 1.2), y0 + top + max(0, (y1 - y0 - top - 0.18 - gap * (n - 1) - min(h, 1.2) * n) / 2)
-    big = 18 if n <= 3 else 17
+    tall = {1: 2.2, 2: 1.75, 3: 1.35}.get(n, 1.2)                 # 짝이 적으면 상자를 키워 판을 채운다
+    h, y = min(h, tall), y0 + top + max(0, (y1 - y0 - top - 0.18 - gap * (n - 1) - min(h, tall) * n) / 2)
+    big = {1: 22, 2: 20, 3: 18}.get(n, 17)
     a = p.same([r['문제'] for r in rows], lw - 0.4, h - 0.06, big, True, 14)
     b = p.same([r['해결'] for r in rows], rw - 0.4, 0.42, big, True, 15)
     for i, r in enumerate(rows):
@@ -139,14 +140,16 @@ def draw_time(p, c):
     y0, y1 = p.room(c)
     n, gap = len(items), 0.22
     w = (CW - gap * (n - 1)) / n
-    ly, cy = y0 + 0.92, y0 + 1.42
     xs = [MX + (w + gap) * i + w / 2 for i in range(n)]
-    p.path([(MX + 0.1, ly), (W - MX - 0.05, ly)], thick=4)
-    note = p.same([it.get('설명') or '' for it in items], w - 0.4, 2.0, d.size['본문'] + (1 if n <= 4 else 0), least=13)
-    size = p.same([it['이름'] for it in items], w - 0.3, 0.75, 20 if n <= 4 else 17, True, 14)
+    note = p.same([it.get('설명') or '' for it in items], w - 0.4, 2.0, d.size['본문'] + {1: 4, 2: 4, 3: 3, 4: 1}.get(n, 0), least=13)
+    size = p.same([it['이름'] for it in items], w - 0.3, 0.75, {1: 24, 2: 24, 3: 22, 4: 20}.get(n, 17), True, 14)
     lines = max([len(wrap(it['설명'], note, w - 0.46)) for it in items if it.get('설명')] or [0])
     two = max(len(wrap(it['이름'], size, w - 0.36, True)) for it in items)
-    h = min(y1 - cy, 0.5 + two * size * LINE / 72 + lines * note * LINE / 72 + 0.3)
+    need = two * size * LINE / 72 + lines * note * LINE / 72
+    h = min(y1 - y0 - 1.42, max(0.8 + need, 1.9))
+    ly = y0 + 0.92 + (y1 - y0 - 1.42 - h) * 0.4                    # 글이 짧으면 줄과 상자를 함께 가운데 쪽으로 내린다
+    cy, inner = ly + 0.5, max(0.24, (h - need - 0.1) / 2)
+    p.path([(MX + 0.1, ly), (W - MX - 0.05, ly)], thick=4)
     for i, it in enumerate(items):
         x, strong = MX + (w + gap) * i, pick == i + 1
         p.text(x, ly - 0.78, w, 0.38, it['때'], 18, d.text if strong else d.dark, bold=True, align='center', anchor='middle', least=13, what='때')
@@ -156,9 +159,9 @@ def draw_time(p, c):
             p.shape('원', xs[i] - 0.34, ly - 0.34, 0.68, 0.68, line=d.light, thick=1.75)
         p.shape('면', x, cy, w, h, fill=d.main if strong else d.pale, round_=0.18)
         ink = d.on(d.main) if strong else d.dark
-        used = p.text(x + 0.18, cy + 0.24, w - 0.36, 0.8, it['이름'], size, ink, bold=True, align='center', least=size, what='이름', even=True)
+        used = p.text(x + 0.18, cy + inner, w - 0.36, 0.8, it['이름'], size, ink, bold=True, align='center', least=size, what='이름', even=True)
         if it.get('설명'):
-            p.text(x + 0.2, cy + 0.34 + used, w - 0.4, h - used - 0.4, it['설명'], note, ink if strong else INK, align='center', least=note, what='설명', even=True)
+            p.text(x + 0.2, cy + inner + 0.1 + used, w - 0.4, h - inner - used - 0.1, it['설명'], note, ink if strong else INK, align='center', least=note, what='설명', even=True)
 
 
 def draw_lanes(p, c):

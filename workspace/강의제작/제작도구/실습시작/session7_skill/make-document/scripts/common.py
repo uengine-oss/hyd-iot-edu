@@ -181,16 +181,64 @@ def check_cells(where, rules, val, icons, out):
 
 
 FORM = {                                      # 틀에 쓸 수 있는 이름. 여기 없는 이름은 코드가 모르니 조용히 넘기지 않고 알린다
-    '틀': {'이름', '종류', '언제', '먼저 정할 것', '규칙', '긴 글', '장 수', '시간에 맞는 장 수', '차례', '꼭 들어갈 모양', '쓰지 않을 모양', '맨 위 칸', '절', '절 수', '절 규칙'},
+    '틀': {'이름', '종류', '언제', '먼저 정할 것', '규칙', '긴 글', '장 수', '시간에 맞는 장 수', '차례', '차례 규칙', '꼭 들어갈 모양', '쓰지 않을 모양', '맨 위 칸', '절', '절 수', '절 규칙'},
     '맨 위 칸': {'글자', '없어도 됨', '쓰는 법', '기본값'},
     '절 규칙': {'꼭', '머리'},
+    '차례 규칙': {'몇 장까지'},
 }
+STAGE = ('표지', '목차', '나눔', '정리')         # 이야기의 대목이 아니라 자료를 여닫는 장 — 「차례」에 적지 않아도 넣을 수 있다
 
 
 def form_errors(form):
-    found = [('틀', '', form)] + [(k, f' 「{n}」', v) for k in ('맨 위 칸', '절 규칙') for n, v in form.get(k, {}).items()]
+    found = [('틀', '', form)] + [(k, f' 「{n}」', v) for k in ('맨 위 칸', '절 규칙', '차례 규칙') for n, v in form.get(k, {}).items()]
     return [f'{part}{where} — 「{k}」는 쓸 수 없는 이름입니다. 쓸 수 있는 이름: {" · ".join(sorted(FORM[part]))}' for part, where, one in found for k in one if k not in FORM[part]] + [
-        f'절 규칙 「{n}」 — 「절」에 그 제목이 없습니다.' for n in form.get('절 규칙', {}) if n not in form.get('절', [])]
+        f'절 규칙 「{n}」 — 「절」에 그 제목이 없습니다.' for n in form.get('절 규칙', {}) if n not in form.get('절', [])] + (talk_errors(form) if form.get('종류') == '발표' else [])
+
+
+def beats(form):
+    """발표 틀의 「차례」에서 이야기 대목의 이름만(여닫는 장과 ...는 뺀다)."""
+    return [x for x in form['차례'] if x != '...' and x not in STAGE]
+
+
+def talk_errors(form):
+    """발표 틀이 지킬 수 있는 틀인지 — 문서를 만들 때가 아니라 틀을 고친 바로 그때(guide) 걸리게 한다."""
+    lack = [k for k in ('차례', '장 수') if not isinstance(form.get(k), list) or not form[k]]
+    if lack:
+        return [f'발표 틀에는 「{k}」가 있어야 합니다.' for k in lack]
+    kinds, names = load(HOME / 'shapes.json')['모양'], beats(form)
+    out = [f'{k} 「{x}」 — 그런 장 모양이 없습니다. 있는 모양: {" · ".join(kinds)}' for k in ('꼭 들어갈 모양', '쓰지 않을 모양') for x in form.get(k, []) if x not in kinds]
+    out += [f'맨 위 칸 「{x}」 — 표지에 그런 칸이 없습니다. 있는 칸: {" · ".join(kinds["표지"]["칸"])}' for x in form.get('맨 위 칸', {}) if x not in kinds['표지']['칸']]
+    out += [f'차례 규칙 「{x}」 — 「차례」에 그 대목이 없습니다. 있는 대목: {" · ".join(names)}' for x in form.get('차례 규칙', {}) if x not in names]
+    out += [f'차례 「{x}」 — 두 번 나옵니다. 대목마다 이름을 다르게 짓습니다.' for x in dict.fromkeys(names) if names.count(x) > 1]
+    if len(names) > form['장 수'][-1]:
+        out.append(f'「장 수」는 {form["장 수"][-1]}장까지인데 「차례」의 대목이 {len(names)}개입니다.')
+    return out
+
+
+def beat_errors(form, pages):
+    """장마다 적은 「대목」이 틀의 차례대로인지, 빠진 대목은 없는지, 정한 장 수를 넘지 않는지."""
+    names, order, out, now = beats(form), form['차례'], [], []
+    for i, page in enumerate(pages, 1):
+        mine, kind = page.get('대목'), page.get('모양')
+        if mine and mine not in names:
+            out.append(f'{i}번째 장 「대목」 — 「{mine}」은 틀의 차례에 없습니다.' + (f' 있는 대목: {" · ".join(names)}' if names else ' 이 틀에서는 「대목」을 적지 않습니다.'))
+        elif names and '...' not in order and not mine and kind not in STAGE:
+            out.append(f'{i}번째 장 — 「대목」에 이 장이 어느 대목인지 적습니다: {" · ".join(names)}')
+        here = mine or kind
+        if (here in names or here in order or here not in STAGE) and (not now or now[-1] != here):
+            now.append(here)
+    if out:
+        return out
+    count = {x: sum(p.get('대목') == x for p in pages) for x in names}
+    return order_errors('이야기', order, now) + [f'대목 「{x}」 — {count[x]}장입니다. 틀에서 {r["몇 장까지"]}장까지로 정했습니다. 한 장으로 합칩니다.' for x, r in form.get('차례 규칙', {}).items() if count[x] > r['몇 장까지']]
+
+
+def free(target):
+    """같은 이름의 파일이 있으면 덮지 않고 이름 뒤에 번호를 붙인다 — 사용자가 고쳐 두었거나 열어 둔 파일일 수 있다."""
+    path, n = Path(target), 2
+    while path.exists():
+        path, n = Path(target).with_name(f'{Path(target).stem} ({n}){Path(target).suffix}'), n + 1
+    return str(path)
 
 
 def form_of(name):

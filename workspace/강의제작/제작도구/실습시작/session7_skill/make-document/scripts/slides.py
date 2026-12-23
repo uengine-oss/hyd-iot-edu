@@ -3,7 +3,7 @@ import io
 import math
 import re
 
-from common import HOME, INK, LINE, WHITE, Design, check_cells, contrast, form_of, load, order_errors, shade, width, wrap
+from common import HOME, INK, LINE, WHITE, Design, beat_errors, check_cells, contrast, form_of, load, shade, width, wrap
 from scenes import SCENES
 
 W, H = 13.333, 7.5            # 슬라이드 크기(인치)
@@ -45,8 +45,10 @@ def claim_errors(where, page, g):
     return [f'{where} {x} — 숫자와 다릅니다. 더 큰 것: {", ".join(up)}. 크지 않은 것: {", ".join(down)}.' for x in said]
 
 
-def asking(text):
-    return str(text).strip().endswith('?')
+def manner(title):
+    """장 제목을 지은 꼴 — 물음 · 문장 · 이름."""
+    text = str(title).strip().rstrip('.!"”’」')
+    return '물음' if text.endswith('?') else '문장' if text.endswith(('다', '요', '죠')) else '이름'
 
 
 def sample_titles(path):
@@ -65,13 +67,16 @@ def sample_titles(path):
 
 
 def sample_errors(pages):
-    """본보기의 장 제목이 대부분 물음이면 새 자료의 제목도 물음이어야 한다 — 글로만 부탁하면 놓친다."""
+    """본보기의 장 제목이 거의 한 꼴(물음 · 문장 · 이름)이면 새 자료의 제목도 그 꼴이어야 한다 — 글로만 부탁하면 놓친다."""
+    how = {'물음': '듣는 사람이 궁금해할 물음으로 바꾸고, 답은 「덧붙임」에 적습니다', '문장': '문장으로 끝맺습니다', '이름': '문장이 아니라 짧은 이름으로 짓고, 하고 싶은 말은 「덧붙임」에 적습니다'}
     folder, out = HOME / 'samples', []
     for f in sorted(folder.glob('*.pptx')) if folder.is_dir() else []:
         titles = sample_titles(f)
         mine = [(i, p.get('제목')) for i, p in enumerate(pages, 1) if p.get('모양') not in ('표지', '목차', '나눔', '정리') and p.get('제목')]
-        if titles and mine and sum(map(asking, titles)) >= len(titles) * 0.6 and sum(asking(t) for _, t in mine) < len(mine) * 0.6:
-            out.append(f'본보기({f.name})는 장 제목이 대부분 물음입니다(「{titles[0]}」). 이 장들의 제목도 듣는 사람이 궁금해할 물음으로 바꾸고, 답은 「덧붙임」에 적습니다: ' + ', '.join(f'{i}번째 「{t}」' for i, t in mine if not asking(t)))
+        for kind in how:
+            other = [(i, t) for i, t in mine if manner(t) != kind]
+            if len(titles) > 1 and sum(manner(t) == kind for t in titles) >= len(titles) * 0.8 and other:
+                out.append(f'본보기({f.name})는 장 제목이 {kind} 꼴입니다(「{titles[0]}」). 이 장들의 제목도 {how[kind]}: ' + ', '.join(f'{i}번째 「{t}」' for i, t in other))
     return out
 
 
@@ -566,11 +571,14 @@ def check(content):
     icons = load(HOME / 'icons/names.json')
     icons |= {v: v for v in icons.values()}          # 영어 이름으로 적어도 받는다
     out, form, pages = [], form_of(content.get('틀', 'presentation')), content.get('장') or []
+    for page in pages:                               # 틀에 정해 둔 늘 같은 값(발표하는 사람 같은 것)은 코드가 표지에 채운다
+        if page.get('모양') == '표지':
+            page.update({k: r['기본값'] for k, r in form.get('맨 위 칸', {}).items() if r.get('기본값') and page.get(k) in (None, '', '확인 필요')})
     kinds = [p.get('모양') for p in pages]
     low, high = form['장 수']
     if not low <= len(pages) <= high:
         out.append(f'장이 {len(pages)}개입니다. 이 틀은 {low}개에서 {high}개까지입니다.')
-    out += order_errors('장', form['차례'], kinds)
+    out += beat_errors(form, pages)
     out += [f'「{k}」 모양이 꼭 한 장 들어가야 합니다.' for k in form.get('꼭 들어갈 모양', []) if k not in kinds]
     out += [f'{i}번째 장 — 이 틀에서는 「{k}」 모양을 쓰지 않습니다.' for i, k in enumerate(kinds, 1) if k in form.get('쓰지 않을 모양', [])]
     for i, page in enumerate(pages, 1):
@@ -580,7 +588,7 @@ def check(content):
             continue
         where = f'{i}번째 장({kind})'
         shape = book['모양'][kind]
-        rules = {k: v for k, v in (book['모든 장'] | shape['칸']).items() if k not in shape.get('쓰지 않는 칸', [])}
+        rules = {k: v for k, v in (book['모든 장'] | shape['칸']).items() if k not in shape.get('쓰지 않는 칸', [])} | {'대목': {'글자': 40, '없어도 됨': True}}
         check_cells(where, rules, page, icons, out)
         if i > 1 and kind == kinds[i - 2]:
             out.append(f'{where} — 바로 앞 장과 모양이 같습니다. 다른 모양으로 바꾸거나 한 장으로 합칩니다.')

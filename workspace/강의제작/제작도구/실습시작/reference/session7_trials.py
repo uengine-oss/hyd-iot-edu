@@ -961,8 +961,8 @@ def _office_afternoon(c, built, out, lab, google, web, relay):
     c('[O16] 처음 맡긴 말에 구글 문서가 생기고, 고쳐 달라는 말 다섯이 같은 대화에서 이어짐 — 맞지 않는 브리핑 스킬은 펼치지 않음, 팀장에게 갈 초안 하나, 보낸 메일 0', code == 0 and len(t['turns']) == 1 + len(GL.REPORT_FIXES)
       and 'open_skill' not in seq and len(docs) == 1 and google.files[docs[0]['parentId']]['title'] == D.SETUP_PAGE and [d['to'] for d in google.drafts] == [[D.TEAM_LEAD]] and not google.sent, (code, seq, text[-600:]))
     lead = [r for r in runs(t) if r['tool'] == 'get_thread']
-    c('[O16] 「팀장이 메일로 부탁한 3호기 조치 결과도 한 줄」 — 오전에 온 팀장 메일에서 부탁을, 드라이브의 업무 메모에서 그 결과를 찾아 문서에(지메일과 드라이브가 한 대화에서 이어짐)', len(lead) == 1
-      and D.TEAM_LEAD in lead[0]['result']['messages'][0]['sender'] and '3호기 조치 결과: 압력 스위치 배선을 다시 조였다' in docs[0]['text'], docs[0]['text'][:400])
+    c('[O16] 「팀장이 메일로 부탁한 것도 찾아서 한 줄」 — 오전에 온 팀장 메일에서 부탁을, 드라이브의 지난주 · 이번 주 업무 메모에서 그 일과 결과를 찾아 이어 문서에(지메일과 드라이브가 한 대화에서 이어짐)', len(lead) == 1
+      and D.TEAM_LEAD in lead[0]['result']['messages'][0]['sender'] and '연결부에서 기름이 샘 → 2호기 유압 호스 교체(12/8)' in docs[0]['text'], docs[0]['text'][:400])
     trace = ref / 'output/trace'
     c('[O16] 8단계의 Codex가 읽을 대화 기록 — 지금 자리(output/trace)에는 방금 보고서 대화만, 오전 대화는 earlier로', [p.name for p in trace.glob('chat--*.json')] == ['chat--office_agent.json']
       and [x['said'] for x in t['turns']] == [GL.REPORT_FIRST, *GL.REPORT_FIXES] and [p.name for p in (trace / 'earlier').glob('*.json')] == ['chat--office_agent--01.json'], sorted(p.name for p in trace.rglob('*.json')))
@@ -978,7 +978,7 @@ def _office_afternoon(c, built, out, lab, google, web, relay):
     keyless = copy_lab(ref, out / 'o-keyless' / name, keep_output=True)      # 녹화한 판 그대로 — 같은 말을 또 돌리면 그 걸음의 결과 기록이 바뀐다
     shutil.rmtree(keyless / 'output/trace')
     c(f'[O17] 새 대화에서 「{REPORT_ASK}」 한마디 — 보고서 스킬 → 두 주의 시트 → 메모 → 팀장 메일 → 계산 프로그램 → 문서 → 메일 초안(스킬 둘 가운데 맞는 것만 펼침)', code == 0
-      and seq == ['open_skill', 'search_files', 'get_values', 'get_values', 'search_files', 'read_doc', 'search_threads', 'get_thread', 'run_skill_script', 'run_skill_script',
+      and seq == ['open_skill', 'search_files', 'get_values', 'get_values', 'search_files', 'read_doc', 'search_threads', 'get_thread', 'read_doc', 'run_skill_script', 'run_skill_script',
                   'search_files', 'create_file', 'update_doc', 'create_draft'] and runs(t)[0]['arguments']['name'] == 'weekly-report', (seq, text[-500:]))
     scripts = [r for r in runs(t) if r['tool'] == 'run_skill_script']
     c('[O17] 시트 둘을 읽고 도구 이름만 넣어 계산을 부르면 고르지 않고 되묻고, 두 시트의 id를 적으면 받은 값 그대로 함께 넘어감(LLM이 숫자를 옮겨 적지 않음)', len(scripts) == 2
@@ -990,7 +990,7 @@ def _office_afternoon(c, built, out, lab, google, web, relay):
     doc = reports_of(google)[-1]
     heads = [doc['text'].find(x + '\n') for x in ('이번 주 실적', '한 일', '문제와 조치', '다음 주 할 일')]
     c('[O17] 문서에 양식의 네 칸이 그 차례로 · 참값 숫자 · 지난주 대비 · 메모의 일 · 팀장이 부탁한 한 줄', len(reports_of(google)) == before + 1 and doc['title'] == '주간 보고 — 2026-12-07 ~ 2026-12-11' and google.files[doc['parentId']]['title'] == D.SETUP_PAGE and -1 not in heads and heads == sorted(heads)
-      and f'합계 {truth["생산량"]["합계"]}' in doc['text'] and f'{against["생산량"]:+}%' in doc['text'] and '유압 호스 교체(12/8)' in doc['text'] and '팀장 부탁 — 3호기 조치 결과' in doc['text'], doc['text'][:600])
+      and f'합계 {truth["생산량"]["합계"]}' in doc['text'] and f'{against["생산량"]:+}%' in doc['text'] and '유압 호스 교체(12/8)' in doc['text'] and '팀장 부탁 — 12/3 2호기' in doc['text'], doc['text'][:600])
     c('[O17] 지메일 초안 하나 — 받는 사람은 연락처의 팀장, 제목은 보고서 제목, 보낸 메일 0 · 공유 0', [(d['to'], d['subject'], d.get('cc')) for d in google.drafts] == [([D.TEAM_LEAD], doc['title'], None)]
       and not google.sent and not google.shared, google.drafts)
     kept = ' '.join(p.read_text(encoding='utf-8') for p in (ref / 'output').rglob('*.json'))
@@ -1031,7 +1031,7 @@ def _office_afternoon(c, built, out, lab, google, web, relay):
     code, text = lab.run(keyless, 'chat', *said_of(command_8), home=out / 'home-empty3')
     t, seq = office_trace(keyless)
     c('[O20] 키 · 로그인 없이 같은 대화 — 구글 도구와 계산 프로그램은 녹화 때의 결과로(서버 · LLM에 닿지 않음), 같은 답', code == 0 and t and t['request']['answers'] == 'kept'
-      and {r['tool'] for r in runs(t) if r.get('replayed')} == {'search_files', 'get_values', 'read_doc', 'search_threads', 'get_thread', 'run_skill_script', 'create_file', 'update_doc', 'create_draft'}
+      and {r['tool'] for r in runs(t) if r.get('replayed')} == {'search_files', 'get_values', 'read_doc', 'search_threads', 'get_thread', 'read_doc', 'run_skill_script', 'create_file', 'update_doc', 'create_draft'}
       and web.mcp_calls() == calls and relay.count == relayed and t['final_answer'] == final_8, (code, text[-800:]))
     c('[O20] 오후의 일은 노션을 건드리지 않음', len(notion.writes) == notes['쓴 것'], notion.writes[notes['쓴 것']:])
 

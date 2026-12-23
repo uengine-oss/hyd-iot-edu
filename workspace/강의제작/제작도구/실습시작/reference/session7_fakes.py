@@ -1248,7 +1248,7 @@ def report_step(c):
         return ('call', ('read_doc', {'documentId': memo_doc['id']}))
     line = ''
     if not period and 'newer_than' in body:             # 이번 주 보고서면 팀장이 메일로 넣어 달라고 한 것을 본다
-        ask, line = lead_line(c['turn'], c['system'], memo)
+        ask, line = lead_line(c['turn'], c['system'], memo, searches)
         if ask:
             return ask
     script = next((f for f in skill_files(turn, skill) if f.endswith('.py')), None) if body else None
@@ -1292,8 +1292,8 @@ def report_step(c):
     return ('text', f'「{title}」 문서를 썼습니다.' + (' 팀장에게 보낼 메일은 초안으로만 만들었습니다.' if body else ''))
 
 
-def lead_line(turn, system, memo):
-    """팀장이 요즘 이레 동안 메일로 주간 보고에 넣어 달라고 한 것 → (다음에 부를 도구, '') 또는 (None, 업무 메모에서 찾은 그 결과 한 줄). 부탁이 없으면 (None, '')."""
+def lead_line(turn, system, memo, searches):
+    """팀장이 요즘 이레 동안 메일로 주간 보고에 넣어 달라고 한 것 → (다음에 부를 도구, '') 또는 (None, 지난주 메모의 일과 이번 주 메모의 조치를 이은 한 줄). 부탁이 없으면 (None, '')."""
     want = f'from:{contact(system)} newer_than:7d'
     found = next((as_json(t) for n, a, t in turn if n == 'search_threads' and a.get('query') == want), None)
     if found is None:
@@ -1305,8 +1305,16 @@ def lead_line(turn, system, memo):
         return ('call', ('get_thread', {'threadId': left})), ''
     for x in (x for t in threads for x in re.split(r'(?<=[.?])\s+|\n', read[t]['plaintextBody'])):
         if '주간 보고' in x and '넣어' in x and (about := re.search(r'\d+호기', x)):
-            done = next((y for y in part(memo, '문제와 조치').splitlines() if about.group(0) in y and '— ' in y), None)
-            return None, f'- 팀장 부탁 — {about.group(0)} 조치 결과: ' + (done.split('— ', 1)[1] if done else '업무 메모에 없음')
+            want = f"title contains '업무 메모' and mimeType = '{DOC_MIME}'"
+            memos = next((files for a, files in searches if a.get('query') == want), None)
+            if memos is None:
+                return ('call', ('search_files', {'query': want})), ''
+            before = next(f for f in memos if '11/30' in f['title'])
+            old = next((as_json(t)['body'] for n, a, t in turn if n == 'read_doc' and a.get('documentId') == before['id']), None)
+            if old is None:
+                return ('call', ('read_doc', {'documentId': before['id']})), ''
+            find = lambda text, head: next((y[2:] for y in part(text, head).splitlines() if about.group(0) in y), '업무 메모에 없음')
+            return None, f'- 팀장 부탁 — {find(old, "문제와 조치").split(" — ")[0]} → {find(memo, "한 일")}'
     return None, ''
 
 
@@ -1323,7 +1331,7 @@ def report_fix(c):
         return ('text', '팀장에게 보낼 초안을 만들었습니다. 보내지는 않았습니다.')
     text = f'(고침: {said})\n'
     if '팀장이 메일로' in said:
-        ask, line = lead_line(turn, c['system'], next(as_json(t)['body'] for n, a, t in c['all'] if n == 'read_doc'))
+        ask, line = lead_line(turn, c['system'], next(as_json(t)['body'] for n, a, t in c['all'] if n == 'read_doc'), [(a, (as_json(t) or {}).get('files', [])) for n, a, t in turn if n == 'search_files'])
         if ask:
             return ask
         text = line + '\n'
