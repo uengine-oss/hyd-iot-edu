@@ -28,7 +28,7 @@ from conftest import ROOT, git
 
 DOCKER = r'''#!/bin/bash
 case "$*" in
-  info*) if [ -n "${FAKE_HANG:-}" ]; then         # FAKE_HANG: 엔진이 못 떠 연결만 받아 둔 Docker Desktop — 진짜 docker 처럼 껍데기 밑의 Windows 프로그램이 대답 없이 돈다
+  version*) if [ -n "${FAKE_HANG:-}" ]; then         # FAKE_HANG: 엔진이 못 떠 연결만 받아 둔 Docker Desktop — 진짜 docker 처럼 껍데기 밑의 Windows 프로그램이 대답 없이 돈다
            "$(cygpath -u "$SYSTEMROOT")/System32/PING.EXE" -n "$FAKE_HANG" 127.0.0.1 >/dev/null
          fi
          # FAKE_ENGINE: 이 파일이 생겨야 엔진이 응답한다. 연결이 안 되면 진짜 docker 는 빈 줄을 내고 오류로 끝난다
@@ -162,7 +162,7 @@ def pings(token, stop=False):
     ('check_all.sh', 'Docker가 제때 답하지 않았습니다'),
 ], ids=['시작', '끄기', '점검'])
 def test_엔진이_못_떠_Docker가_대답하지_않으면_정한_시간_안에_까닭을_말하며_멈추고_docker를_남기지_않는다(pc, tmp_path, script, said):
-    """2026-12-18 빈 Windows 가상 PC(가상화 없음): Docker Desktop 은 엔진이 못 떠도 연결을 받아 둔 채 대답하지 않아 docker info 가 끝나지 않았고,
+    """2026-12-18 빈 Windows 가상 PC(가상화 없음): Docker Desktop 은 엔진이 못 떠도 연결을 받아 둔 채 대답하지 않아 엔진을 묻는 docker 가 끝나지 않았고,
     시작 창은 「1/8 Docker 확인」에서 14분 넘게 아무 말 없이 멈췄다(엔진 3분 기다림도 [멈춤] 안내도 닿지 못함). 한도는 줄여 준다(한 번 묻기 2초 ·
     엔진 기다림 8초) — 실제 값(20초 · 3분)으로 재면 시험이 몇 분이 된다. bash 의 kill 만으로는 껍데기 밑의 Windows 프로그램이 남는다(실측)."""
     token = random.randint(30000, 60000)
