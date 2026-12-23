@@ -5,7 +5,8 @@
 - 구간(segment)은 녹화 모듈 파일 이름 `<접두>-<장 2자리>.mjs`이다. 장은 그 표가 놓인 절 제목 `## <장 번호>. …`의 번호다 — 음성을 다시 쓰려고 앞 판 id를 지닌 채
   다른 장으로 옮긴 큐가 있어 큐 id의 장 자리로 가르지 않는다(예: 06-2 4장의 wo0395). 한 장을 둘 이상의 구간으로 찍으면, 새 구간을 여는 큐 id를 대본의 `# 촬영 본문 끝` 아래
   한 줄 `구간 나눔: <큐 id> <큐 id> …`에 적는다(대본이 이 값의 한 곳이다 — 명령에 손으로 옮겨 치지 않는다). 그 장의 구간은 차례로 `<접두>-<장>a.mjs` · `b` · `c`가 된다
-  (예: Codex 요청과 그 답 보기를 나눠 찍는 장 — 촬영준비 길 9).
+  (예: Codex 요청과 그 답 보기를 나눠 찍는 장 — 촬영준비 길 9). 녹화하다 중간에 끼워 찍어 글자가 차례와 다른 구간은 `ib0916=g`처럼 글자를 함께 적는다 —
+  그 구간은 `<접두>-<장>g`가 되고, 나머지는 그 구간이 없는 것처럼 a · b · c로 이어진다(찍은 take와 단계표의 이름이 그대로 맞는다).
 - 목소리는 영상 V-4가 정한다. 큐 파일이 이미 있으면 그 파일의 목소리를 그대로 쓴다(한 편 안에서는 목소리가 하나여야 한다). 새 편은 지금 계정의 목소리이고,
   그 계정의 키가 없어 옛 계정 목소리로 사는 새 편만 --목소리로 준다. 이미 있는 큐 파일과 다른 --목소리를 주면 멈춘다 — 편의 목소리를 바꾸면 음성을 전부 다시 사야 하기 때문이다.
 - read_as: 「DB」는 음성에 「디비」로 보낸다(포털 voice.py 머리말 — 끊어 읽는 목소리).
@@ -46,7 +47,10 @@ def 큐목록(src, old=None, name=''):
     split_lines = [l for l in tail.splitlines() if l.startswith('구간 나눔:')]
     if len(split_lines) > 1:
         sys.exit(f'{src}: `구간 나눔:` 줄이 둘 이상이다')
-    splits = set(split_lines[0].split(':', 1)[1].split()) if split_lines else set()
+    named = dict(x.split('=', 1) if '=' in x else (x, '') for x in (split_lines[0].split(':', 1)[1].split() if split_lines else []))      # 나눔 큐 id → 정해 둔 구간 글자(없으면 차례대로)
+    splits = set(named)
+    if wrong := [f'{k}={v}' for k, v in named.items() if v and not re.fullmatch('[a-z]', v)]:
+        sys.exit(f'{src}: 구간 나눔의 글자는 영어 소문자 하나다 — {", ".join(wrong)}')
     if not split_lines and old and any(c['segment'][:-4][-1].isalpha() for c in old['cues']):
         sys.exit(f'{src}: 대본에 `구간 나눔:` 줄이 없는데 지금 {name}은 장을 구간으로 나눠 두었다 — 나눔을 대본에 적는다')
     rows, seen, ch, head, bad = [], set(), None, '', []      # rows = (접두, 장, 큐 id, 발화, 조작, 장 제목)
@@ -75,16 +79,22 @@ def 큐목록(src, old=None, name=''):
     split_ch = {r[1] for r in rows if r[2] in splits}
     for pre, ch, cid, text, op, head in rows:
         if ch in split_ch:
-            if ch not in part:
-                part[ch] = 'a'
-            elif cid in splits:
-                part[ch] = chr(ord(part[ch]) + 1)
-            seg = f'{pre}-{ch}{part[ch]}.mjs'
+            last, now = part.get(ch, (None, None))      # (차례대로 센 마지막 글자, 지금 구간 글자)
+            if named.get(cid):
+                now = named[cid]
+            elif last is None or cid in splits:
+                last = now = chr(ord(last) + 1) if last else 'a'
+            part[ch] = last, now
+            seg = f'{pre}-{ch}{now}.mjs'
         else:
             seg = f'{pre}-{ch}.mjs'
         cues.append({'id': cid, 'segment': seg, 'text': text, 'op': op, 'chapter': head})
     if not cues:
         sys.exit(f'{src}: 큐 표 줄이 없다')
+    given = {f'{pre}-{ch}{named[cid]}.mjs' for pre, ch, cid, *_ in rows if named.get(cid)}
+    opened = [c['segment'] for i, c in enumerate(cues) if i == 0 or cues[i - 1]['segment'] != c['segment'] or c['id'] in splits]
+    if twice := sorted(x for x in given if opened.count(x) > 1):
+        sys.exit(f'{src}: 구간 나눔에 적은 글자가 차례대로 센 글자와 겹친다 — {", ".join(twice)}')
     missing = sorted(splits - seen)
     if missing:
         sys.exit(f'{src}: 구간 나눔의 큐가 대본에 없다 — {", ".join(missing)}')
