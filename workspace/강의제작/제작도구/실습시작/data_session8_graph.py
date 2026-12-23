@@ -149,6 +149,29 @@ STANDARD_WORK = '''# 정비 표준 작업 표 — 설비보전팀. 정비 하나
 통신 점검,,0,0.5,
 '''
 
+# ───────────── 정비팀 시간 — 하루에 쓸 수 있는 시간과 이미 잡힌 정비 ─────────────
+CREW = '''# 정비팀 시간 — 밤마다 그다음 날. 하루 시간에서 이미 잡힌 정비를 빼면 새로 쓸 수 있는 시간이다
+밤,구분,설비,정비,시간
+2026-12-03,하루 시간,,,8
+2026-12-03,이미 잡힌 정비,HYD-02,쿨러 핀 세척,3
+2026-12-09,하루 시간,,,8
+2026-12-09,이미 잡힌 정비,HYD-03,쿨러 팬 벨트 교체,1
+'''
+
+
+def judge_files():
+    """3회차 판단 기능(5회차 랩과 같은 것) — 센서 한계 표에 새 설비의 줄을 같은 모델에서 옮겨 더한다."""
+    import build_session5_projects as B5
+    out = dict(B5.judge_files())
+    lines = out['judge/sensors.csv'].rstrip('\n').split('\n')
+    have = {x.split(',')[0] for x in lines[1:]}
+    for asset in N.UNITS:
+        if asset not in have:
+            lines += [asset + x[len(LIKE[model_of(asset)]):] for x in lines if x.startswith(LIKE[model_of(asset)] + ',')]
+    out['judge/sensors.csv'] = '\n'.join(lines) + '\n'
+    return out
+
+
 # ───────────── 납기 기록 — 설비마다 그 밤에 돌고 있던 생산 오더 ─────────────
 ORDER_COLUMNS = ['order_id', 'asset', 'item', 'customer', 'quantity', 'rate_per_h', 'released_at', 'planned_start', 'due_at']
 ITEMS = [('FG-AUTO-7 (유압 브래킷)', '가나자동차', 300), ('FG-AUTO-9 (실린더 블록)', '가나자동차', 300), ('FG-IND-3 (산업용 매니폴드)', '다라산업', 250)]
@@ -202,5 +225,5 @@ def files(hm8_text):
     return {'model/graph.json': json.dumps(graph(hm8_text), ensure_ascii=False, indent=1) + '\n',
             'manuals/hm8_manual.md': hm8_text, f'manuals/{D4.HX_FILE}': D4.HX45,
             **{f'manuals/{name}': p.read_text(encoding='utf-8') for name, p in MANUALS.items()},
-            'business/standard_work.csv': STANDARD_WORK, 'business/orders.csv': orders_csv(),
-            'notes/repair_notes_2026-12-04.md': REPAIR_NOTES, 'plant/units.csv': N.units_csv()}
+            'business/standard_work.csv': STANDARD_WORK, 'business/crew.csv': CREW, 'business/orders.csv': orders_csv(),
+            'notes/repair_notes_2026-12-04.md': REPAIR_NOTES, 'plant/units.csv': N.units_csv(), **judge_files()}

@@ -2,8 +2,13 @@
 
     python run.py load                     랩 DB를 켜고 지식 그래프를 올린다(처음 한 번)
     python run.py detect                   감지 프로그램을 돌려 그 밤의 경보 목록을 낸다(LLM은 부르지 않는다)
+    python run.py chart <설비 번호 …>        그 설비가 밤새 잰 값을 그림으로 본다(예: chart 16, 센서를 고르면 chart 9 13 --tags CE TS4)
+    python run.py each                     경보를 한 건씩 앞 회차까지의 에이전트에게 맡긴다
+    python run.py group                    경보를 사건으로 묶고 답안지와 맞댄다(묶는 코드 app/features/group.py)
     python run.py alone                    사건 모두를 조사 에이전트 하나에게 한꺼번에 맡긴다
     python run.py investigate [사건 번호 …]  사건마다 조사 에이전트를 하나씩 켜 동시에 맡긴다
+    python run.py order                    정비 순서를 계산해 오늘 할 것과 미룰 것으로 나눈다(LLM은 부르지 않는다, app/features/order.py)
+    python run.py report                   종합 에이전트가 답을 다 읽고 회의에 낼 보고서를 쓴다
     --night <밤>                           다른 밤으로 돌린다(data/nights/의 폴더 이름)
     --no-open                              결과 화면을 브라우저로 열지 않는다
 """
@@ -11,9 +16,10 @@ import sys
 # @UTF8_OUT@
 import json
 import os
+import webbrowser
 from pathlib import Path
 
-from app.utils import db, detect, graph, lab_agent, nights, team
+from app.utils import db, detect, graph, grouping, lab_agent, meeting, nights, team
 
 ROOT = Path(__file__).resolve().parent
 GRAPH_FILE = 'data/model/graph.json'
@@ -42,6 +48,22 @@ def detect_command():
     return 0
 
 
+def chart(args):
+    from app.ui import night_page
+    assets = [f'HYD-{int(t):02d}' if t.isdigit() else t for t in args.targets]
+    if not assets:
+        raise lab_agent.Stop('어느 설비를 볼지 번호로 적습니다(예: python run.py chart 16).')
+    p = night_page.chart(assets, args.tags)
+    lab_agent.say(f'그림: {p.relative_to(ROOT).as_posix()}')
+    if not args.no_open:
+        webbrowser.open(p.as_uri())
+    return 0
+
+
+def add_arguments(parser):
+    parser.add_argument('--tags', nargs='+', help='chart: 볼 센서 이름(적지 않으면 그 설비의 센서 모두)')
+
+
 def guarded(fn):
     """앞 단계의 결과나 그 밤의 자료가 없으면 까닭 한 줄로 멈춘다."""
     def run(*args):
@@ -58,8 +80,13 @@ if __name__ == '__main__':
         at = argv.index('--night')
         os.environ['LAB_NIGHT'] = argv[at + 1] if at + 1 < len(argv) else ''
         del argv[at:at + 2]
-    sys.exit(lab_agent.main(argv, alarms=False, agents={'investigator': ('app/features/investigator', '조사 에이전트')},
+    sys.exit(lab_agent.main(argv, alarms=False, extensions=[meeting, sys.modules[__name__]],
+                            agents={'alarm_agent': ('app/features/alarm_agent', '앞 회차까지의 에이전트'), 'grouper': ('app/features/grouper', '묶음 확인 에이전트'),
+                                    'investigator': ('app/features/investigator', '조사 에이전트'), 'lead': ('app/features/lead', '종합 에이전트')},
                             more={'load': ('랩 DB를 켜고 지식 그래프를 올린다', load), 'detect': ('감지 프로그램으로 경보 목록을 낸다', guarded(detect_command)),
+                                  'chart': ('밤새 잰 값을 그림으로 본다', guarded(chart), 'args'), 'each': ('경보를 한 건씩 맡긴다', guarded(team.each), 'args'),
+                                  'group': ('경보를 사건으로 묶는다', guarded(grouping.group), 'args'), 'order': ('정비 순서를 계산한다', guarded(meeting.order), 'args'),
+                                  'report': ('회의에 낼 보고서를 쓴다', guarded(meeting.report), 'args'), 'again': ('다시 묻기(report가 켠다)', guarded(meeting.again), 'args'),
                                   'alone': ('사건 모두를 한 에이전트에게 맡긴다', guarded(team.alone), 'args'),
                                   'investigate': ('사건마다 하나씩 동시에 맡긴다', guarded(team.investigate), 'args'),
                                   'one': ('사건 하나(investigate가 켠다)', guarded(team.one), 'args')}))

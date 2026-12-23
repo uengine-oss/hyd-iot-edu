@@ -101,3 +101,34 @@ def read_deadlines(asset: str, alarm_time: str) -> dict:
         return {'error': str(e)}
     got = [r for r in nights.rows(nights.ROOT / 'data/business/orders.csv') if r['asset'] == asset and datetime.fromisoformat(r['planned_start']) <= now < datetime.fromisoformat(r['due_at'])]
     return {'asset': asset, 'orders': [{k: r[k] for k in ('order_id', 'item', 'customer', 'quantity', 'due_at')} | {'hours_to_due': round((datetime.fromisoformat(r['due_at']) - now).total_seconds() / 3600, 1)} for r in got]}
+
+
+def judge_actions(asset: str, alarm_time: str) -> dict:
+    """쿨러 경보에서 설비를 세우지 않고 당장 할 수 있는 조치(팬 최대 운전 · 부하 낮추기)마다 지금 해도 되는지와 순위를 앞 회차에 만든 판단 기능에 맡겨 받아 온다. 판정과 순위는 그대로 쓴다.
+    쿨러 경보가 아니면 쓰지 않는다. 이 도구는 설비를 움직이지 않는다.
+
+    Args:
+        asset: 설비 코드(예: HYD-02).
+        alarm_time: 경보 시각(예: 2026-12-04T01:04:55+09:00).
+    """
+    from data.judge import decide
+    try:
+        now = nights.iso(alarm_time)
+        ambient = [r for r in nights.values(asset, 'TS4', end=now) if r[2] == 'good']
+    except nights.NightError as e:
+        return {'error': str(e)}
+    status = [r for r in nights.rows(nights.folder() / 'status.csv') if r['asset'] == asset and r['recorded_at'] <= now]
+    found = graph.run('MATCH (:AnomalyPattern {code: "COOLER_DEGRADATION"})-[:DETECTS]->(:Symptom)-[:INDICATES]->(f:FailureMode)-[:MITIGATED_BY]->(s:Skill), (f)-[:OCCURS_IN]->(:Component)<-[:HAS_COMPONENT]-(:Asset {id: $asset}) '
+                      'RETURN DISTINCT s.id, s.name, s.actionType ORDER BY s.id', {'asset': asset}, read_only=True)['rows']
+    running = read_deadlines(asset, now).get('orders')
+    if not (found and status and ambient and running):
+        return {'error': '판단에 넣을 자료(조치 후보 · 설비 상태 · 캐비닛 온도 · 돌고 있는 생산 오더)를 다 모으지 못했습니다.'}
+    s, order = status[-1], next(r for r in nights.rows(nights.ROOT / 'data/business/orders.csv') if r['order_id'] == running[0]['order_id'])
+    facts = {'설비코드': asset, '후보': [{'조치': i, '조치_종류': kind} for i, _, kind in found], '운전_모드': s['operating_mode'], '팬100_연속_시간': float(s['fan_full_speed_hours']),
+             '지금_설정': {'팬_속도': float(s['fan_speed_pct']), '펌프_부하': float(s['pump_load_pct'])}, '쿨러_상태': float(s['cooler_health']), '주변_온도': ambient[-1][1],
+             '시간당_생산량': float(order['rate_per_h']), '납기까지_시간': running[0]['hours_to_due']}
+    try:
+        answer = decide.decide(facts)
+    except decide.CannotDecide as why:
+        return {'error': f'판단 기능이 판단하지 않았습니다 — {why}'}
+    return {'조치_이름': {i: name for i, name, _ in found}, '판단_기능이_낸_것': answer, '넣은_입력_데이터': facts}

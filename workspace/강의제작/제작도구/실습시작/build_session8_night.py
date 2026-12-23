@@ -25,8 +25,8 @@ from project_layout import model_rule, write_metadata  # noqa: E402
 
 NAME, TITLE = 'night-alarm-lab', '하룻밤에 쏟아진 경보를 에이전트 여럿과 함께 처리하기'
 SOURCE, REFERENCE = HERE / 'session8_night', HERE / 'reference/session8_night'
-UTILS = {'detect.py': 'detect.py', 'nights.py': 'nights.py', 'team.py': 'team.py'}
-RULES = B5.DB_RULE + '\n' + model_rule('`python run.py alone` · `python run.py investigate`')
+UTILS = ('detect.py', 'nights.py', 'grouping.py', 'team.py', 'meeting.py')
+RULES = B5.DB_RULE + '\n' + model_rule('`python run.py each` · `group` · `alone` · `investigate` · `report`')
 BLANKS = {'investigator/brief.md': '<!-- 사건 하나를 조사 에이전트에게 맡기는 글 — {{사건}} {{경보}} {{설비}} {{시간}} 자리는 사건마다 코드가 채운다(app/utils/team.py 맨 위 설명) -->\n'}
 NIGHTS = {n['date']: n for n in (N.LAST_NIGHT, N.TONIGHT)}
 
@@ -39,15 +39,18 @@ def build(folder, nights=None, reference=False, values=True):
     for date in nights or [N.LAST_NIGHT['date']]:
         if values:
             data |= {f'nights/{date}/{name}': text for name, text in N.night_files(NIGHTS[date]).items()}
-    given = {'detection_rules.csv': N.RULES, 'investigator/tools.py': (SOURCE / 'investigator_tools.py').read_text(encoding='utf-8')}
+    tools = (SOURCE / 'investigator_tools.py').read_text(encoding='utf-8')
+    given = {'detection_rules.csv': N.RULES, 'investigator/tools.py': tools, 'grouper/tools.py': tools, 'alarm_agent/tools.py': tools}
+    given |= {f'alarm_agent/{p.name}': p.read_text(encoding='utf-8') for p in (SOURCE / 'alarm_agent').iterdir() if p.is_file()}
     if reference:
-        given |= {f'investigator/{p.name}': p.read_text(encoding='utf-8') for p in (REFERENCE / 'investigator').iterdir() if p.is_file()}
+        given |= {p.relative_to(REFERENCE).as_posix(): p.read_text(encoding='utf-8') for p in REFERENCE.rglob('*') if p.is_file() and '__pycache__' not in p.parts and not p.name.startswith('incidents_')}
     else:
         given |= BLANKS | {f'investigator/{n}': (REFERENCE / 'investigator' / n).read_text(encoding='utf-8') for n in ('instructions.md', 'agent.json')}
     run_text = B5.renamed((SOURCE / 'run.py').read_text(encoding='utf-8'), [('# @UTF8_OUT@\n', F.UTF8_OUT, 1)], 'session8_night/run.py')
     B5.common(folder, data, given, run_text)
-    for name, source in UTILS.items():
-        B5.write(folder / 'app/utils' / name, (SOURCE / source).read_text(encoding='utf-8'))
+    for name in UTILS:
+        B5.write(folder / 'app/utils' / name, (SOURCE / name).read_text(encoding='utf-8'))
+    B5.write(folder / 'app/ui/night_page.py', (SOURCE / 'night_page.py').read_text(encoding='utf-8'))
     write_metadata(folder, TITLE, '', extra_rules=RULES, readme_file=False)
     return folder
 

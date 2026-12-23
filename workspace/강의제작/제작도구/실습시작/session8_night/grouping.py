@@ -1,0 +1,140 @@
+"""경보를 사건으로 묶는 코드의 틀 — 제공 파일, 고치지 않는다. 무엇을 보고 묶을지는 app/features/group.py(코드로 바로 묶는 몫)와 app/features/grouper/(읽고 따져 보는 에이전트)가 정한다.
+
+    python run.py group      묶어서 output/nights/<밤>/incidents.json을 쓰고, 답안지가 있으면 맞대어 보인다
+
+app/features/group.py에는 make_groups(alarms, settings)가 있어야 한다.
+    alarms    [{"no": 1, "asset": "HYD-02", "line": "2번 라인", "time": datetime, "pattern": "COOLER_DEGRADATION"}, …] 시각 차례
+    settings  app/features/group_settings.json에 적은 것 그대로(숫자를 코드에 박지 않고 여기에 둔다)
+    돌려주는 값 {"groups": [{"alarms": [1, 2], "why": "바로 묶은 까닭"}, …], "maybe": [{"groups": [0, 1], "why": "같은 사건일 수도 있는 까닭"}, …]}
+        groups — 모든 경보가 꼭 한 번씩 들어간다.  maybe — groups의 차례 번호(0부터)로, 에이전트가 확인할 묶음을 가리킨다(없으면 [])
+maybe 하나마다 묶음 확인 에이전트를 한 번 켠다. 에이전트는 「함께 묶을 것」에 묶음 번호의 목록을 적는다 — [[0, 1, 2]]면 셋을 한 사건으로, []면 모두 떼어 둔다.
+답안지 app/features/incident_expected.csv — 한 줄이 사건 하나, 「경보」 열에 경보 번호를 띄어 적는다(예: 1 2 11).
+"""
+import importlib.util
+import json
+from datetime import datetime
+
+from app.utils import lab_agent as A
+from app.utils import nights
+
+CODE, SETTINGS, EXPECTED, AGENT = 'app/features/group.py', 'app/features/group_settings.json', 'app/features/incident_expected.csv', 'grouper'
+TOGETHER, WHY = '함께 묶을 것', '까닭'
+
+
+def alarms_in():
+    return [{'no': int(a['alarm_id']), 'asset': a['asset'], 'line': a['line'], 'time': datetime.fromisoformat(a['time']), 'pattern': a['pattern'], 'name': a['message'].split(' — ')[0]} for a in nights.alarms()]
+
+
+def call_student(alarms):
+    p, s = A.ROOT / CODE, A.ROOT / SETTINGS
+    if not p.is_file():
+        raise A.Stop(f'{CODE}가 아직 없습니다.')
+    settings = json.loads(s.read_text(encoding='utf-8-sig')) if s.is_file() else {}
+    spec = importlib.util.spec_from_file_location('student_group', p)
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+        if not callable(getattr(module, 'make_groups', None)):
+            raise A.Stop(f'{CODE}에 make_groups(alarms, settings)가 아직 없습니다 — 꼴은 app/utils/grouping.py 맨 위 설명에 있습니다.')
+        got = module.make_groups([dict(a) for a in alarms], settings)
+    except A.Stop:
+        raise
+    except Exception as e:
+        raise A.Stop(f'{CODE}가 멈췄습니다 — {type(e).__name__}: {e} ({A.where(e)})') from None
+    groups, maybe = (got.get('groups'), got.get('maybe', [])) if isinstance(got, dict) else (None, None)
+    if not isinstance(groups, list) or not all(isinstance(g, dict) and isinstance(g.get('alarms'), list) for g in groups) or not isinstance(maybe, list):
+        raise A.Stop(f'{CODE}의 make_groups가 돌려준 것이 {{"groups": [{{"alarms": [번호], "why": "…"}}], "maybe": […]}} 꼴이 아닙니다.')
+    used, known = sorted(n for g in groups for n in g['alarms']), sorted(a['no'] for a in alarms)
+    if used != known:
+        raise A.Stop(f'{CODE}: 경보가 꼭 한 번씩 들어가야 합니다 — 빠진 경보 {sorted(set(known) - set(used))}, 두 번 든 경보 {sorted({n for n in used if used.count(n) > 1})}')
+    if any(not isinstance(m, dict) or len(set(m.get('groups', []))) < 2 or not set(m['groups']) <= set(range(len(groups))) for m in maybe):
+        raise A.Stop(f'{CODE}: maybe의 groups에는 서로 다른 묶음 번호(0 ~ {len(groups) - 1})가 둘 이상 있어야 합니다.')
+    return groups, maybe
+
+
+def question(maybe, groups, by_no):
+    lines = []
+    for g in sorted(set(maybe['groups'])):
+        rows = [by_no[n] for n in groups[g]['alarms']]
+        lines.append(f'묶음 {g}: ' + ', '.join(f'{r["time"].isoformat()} {r["asset"]} {r["name"]}({r["pattern"]})' for r in rows))
+    times = [by_no[n]['time'] for g in maybe['groups'] for n in groups[g]['alarms']]
+    return ('같은 사건일 수도 있는 경보 묶음입니다. 서로 같은 원인으로 울렸는지 확인해 주세요.\n' + '\n'.join(lines)
+            + f'\n코드가 함께 표시한 까닭: {maybe.get("why", "")}\n첫 경보 {min(times).isoformat()}, 마지막 경보 {max(times).isoformat()}')
+
+
+def checked(k, maybe, groups, by_no, args):
+    """표시된 묶음 하나를 에이전트에게 확인시킨다 → ([[함께 묶을 묶음 번호]], 까닭)."""
+    from app.utils import team
+    A.choose_agent(AGENT)
+    j = team.job(k + 1, question(maybe, groups, by_no), f'묶음 확인 {k + 1} — ' + ' · '.join(map(str, sorted(set(maybe['groups'])))), 'group')
+    j['run_name'] = f'{nights.name()}--group-{k + 1}'
+    if A.run_jobs([j], args):
+        raise A.Stop(f'묶음 확인 {k + 1}을 끝내지 못했습니다 — 사건 목록을 쓰지 않았습니다.')
+    result = (json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('result') or {}).get('values') or {}
+    sets, inside = result.get(TOGETHER), set(maybe['groups'])
+    if sets and all(isinstance(x, int) for x in sets):
+        sets = [sets]
+    if not isinstance(sets, list) or any(not isinstance(x, list) or not set(x) <= inside for x in sets):
+        raise A.Stop(f'묶음 확인 {k + 1}의 「{TOGETHER}」를 읽지 못했습니다: {json.dumps(sets, ensure_ascii=False)} — [[0, 1]]처럼 묶음 번호의 목록이어야 합니다.')
+    return sets, str(result.get(WHY, ''))
+
+
+def group(args):
+    alarms = alarms_in()
+    groups, maybe = call_student(alarms)
+    by_no = {a['no']: a for a in alarms}
+    A.say(f'코드가 경보 {len(alarms)}건을 묶음 {len(groups)}개로 묶었습니다. 같은 사건일 수도 있다고 표시한 것은 {len(maybe)}곳입니다.')
+    home, notes = {g: g for g in range(len(groups))}, []
+
+    def top(g):
+        while home[g] != g:
+            g = home[g]
+        return g
+    for k, m in enumerate(maybe):
+        sets, why = checked(k, m, groups, by_no, args)
+        for s in sets:
+            for g in s[1:]:
+                home[top(g)] = top(s[0])
+        notes.append({'groups': sorted(set(m['groups'])), 'together': sets, 'why': why})
+    merged = {}
+    for g in range(len(groups)):
+        merged.setdefault(top(g), []).append(g)
+    out = []
+    for members in merged.values():
+        whys = [groups[g].get('why', '') for g in members if len(groups[g]['alarms']) > 1] + [n['why'] for n in notes if len(members) > 1 and set(members) & set(n['groups'])]
+        out.append({'alarms': sorted(n for g in members for n in groups[g]['alarms']), 'by': '에이전트' if len(members) > 1 else '코드', 'why': ' / '.join(w for w in whys if w)})
+    out.sort(key=lambda i: i['alarms'][0])
+    out = [{'incident': k} | i for k, i in enumerate(out, 1)]
+    p = nights.out('incidents.json')
+    p.write_text(json.dumps(out, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
+    (nights.out('group_checks.json')).write_text(json.dumps(notes, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
+    for i in out:
+        A.say(f'  사건 {i["incident"]} — 경보 {" ".join(map(str, i["alarms"]))} · {" · ".join(dict.fromkeys(by_no[n]["asset"] for n in i["alarms"]))} ({i["by"]}가 묶음)')
+    A.say(f'경보 {len(alarms)}건 → 사건 {len(out)}개 — {p.relative_to(A.ROOT).as_posix()}')
+    compare(out)
+    return 0
+
+
+def expected():
+    """답안지 → [frozenset(경보 번호)] | None(그 밤의 답안지가 없음)."""
+    columns, rows = A.rows_of(EXPECTED)
+    if not rows:
+        return None
+    if '경보' not in columns:
+        raise A.Stop(f'{EXPECTED}에 「경보」 열이 없습니다(경보 번호를 띄어 적는 열).')
+    mine = [r for _, r in rows if r.get('밤', nights.name()) == nights.name()]
+    return [frozenset(int(x) for x in r['경보'].replace(',', ' ').split()) for r in mine] or None
+
+
+def compare(out):
+    want = expected()
+    if want is None:
+        A.say(f'이 밤의 답안지({EXPECTED})가 없어 맞대지 않았습니다.')
+        return
+    got = [frozenset(i['alarms']) for i in out]
+    A.say(f'답안지의 사건 {len(want)}개 가운데 똑같이 묶은 것 {sum(w in got for w in want)}개')
+    for w in want:
+        if w not in got:
+            split = [g for g in got if g & w]
+            say = ' / '.join(' '.join(map(str, sorted(g))) for g in split)
+            A.say(f'  어긋남 — 답안지는 경보 {" ".join(map(str, sorted(w)))}이 한 사건인데, 지금은 {say}')

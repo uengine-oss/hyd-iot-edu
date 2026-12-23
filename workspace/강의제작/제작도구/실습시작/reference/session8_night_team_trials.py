@@ -1,4 +1,4 @@
-"""8회차 실습 2편 배관의 시험 — 가짜 LLM과 가짜 그래프로 「하나에게 한꺼번에」와 「사건마다 하나씩 동시에」를 끝까지 돌린다. 돈 · Docker를 쓰지 않는다.
+"""8회차 실습 1 ~ 3편 배관의 시험 — 가짜 LLM과 가짜 그래프로 한 건씩 맡기기 → 묶기 → 하나에게 한꺼번에 · 사건마다 하나씩 → 순서 → 보고서와 되묻기를 끝까지 돌린다. 돈 · Docker를 쓰지 않는다.
 
     python reference/session8_night_team_trials.py <빈 폴더>      # 1분 안쪽. 종료 0 = 모두 통과
 가짜 LLM은 받은 글에서 사건 번호를 읽어, 그 사건의 도구를 한 번 부른 뒤 정해 둔 답을 낸다(FAIL이면 그 사건만 연결을 끊는다). 실제 모델이 무엇을 답하는지는 이 시험이 재지 않는다.
@@ -33,9 +33,12 @@ def run(query, params=None, read_only=False):
     if 'EVIDENCED_BY' in query:
         got = [N[r['b']] for r in G['rels'] if r['type'] == 'EVIDENCED_BY' and r['a'] == params['id']]
         return {'columns': [], 'rows': [[N[params['id']]['name'], e['name'], e['tag'], e['windowSeconds'], e['expect'], e['threshold'], e['rule']] for e in sorted(got, key=lambda e: e['id'])]}
+    if 'MITIGATED_BY' in query:
+        water = 'HX' if params['asset'] in ('HYD-04', 'HYD-08', 'HYD-13', 'HYD-17', 'HYD-23') else 'COOL'
+        return {'columns': [], 'rows': sorted([N[r['b']]['id'], N[r['b']]['name'], N[r['b']]['actionType']] for r in G['rels'] if r['type'] == 'MITIGATED_BY' and f'SOP-{water}-' in r['b'])}
     return {'columns': ['x'], 'rows': [['가짜']]}
 '''
-bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': []}
+bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': ''}
 lock = threading.Lock()
 
 
@@ -54,6 +57,9 @@ class Relay(BaseHTTPRequestHandler):
         user = next(m['content'] for m in body['messages'] if m['role'] == 'user')
         turn = sum(m['role'] == 'assistant' for m in body['messages'])
         numbers = [int(n) for n in re.findall(r'사건 (\d+)을 조사해', user)]
+        last = body['messages'][-1]
+        kind = ('다시' if '종합 에이전트가 물었습니다' in str([m['content'] for m in body['messages'] if m['role'] == 'user'][-1]) else '한건' if user.startswith('경보 한 건') else '묶음' if user.startswith('같은 사건일') else
+                '종합' if user.startswith('밤사이 사건마다') else '조사')
         with lock:
             state['busy'] += 1
             state['most'] = max(state['most'], state['busy'])
@@ -61,6 +67,8 @@ class Relay(BaseHTTPRequestHandler):
         time.sleep(0.6)
         with lock:
             state['busy'] -= 1
+        if kind != '조사':
+            return self.reply(*self.other(kind, user, turn, body['messages']))
         if numbers == [state['fail']]:
             self.close_connection = True
             return
@@ -73,6 +81,35 @@ class Relay(BaseHTTPRequestHandler):
         else:
             value = ANSWER(numbers[0]) if len(numbers) == 1 else {str(n): ANSWER(n) for n in numbers if n != state['fail']}
             message, why = {'role': 'assistant', 'content': json.dumps(value, ensure_ascii=False)}, 'stop'
+        self.reply(message, why)
+
+    def other(self, kind, user, turn, messages):
+        call = lambda i, name, args: {'id': f'd{i}', 'type': 'function', 'function': {'name': name, 'arguments': json.dumps(args, ensure_ascii=False)}}
+        say = lambda v: ({'role': 'assistant', 'content': v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}, 'stop')
+        ask = lambda *calls: ({'role': 'assistant', 'content': None, 'tool_calls': list(calls)}, 'tool_calls')
+        if kind == '다시':
+            state['again'].append(messages)
+            return say('3호기 냉각 효율은 04:10에 79 %였고 05:55에는 74 %까지 내려왔습니다. 월요일까지 두면 안 됩니다.')
+        if kind == '한건':
+            asset, when, pattern = (re.search(rf'- {k}: (\S+)', user)[1] for k in ('asset', 'time', 'pattern'))
+            if turn == 0 and pattern == 'COOLER_DEGRADATION':
+                return ask(call(1, 'judge_actions', {'asset': asset, 'alarm_time': when}))
+            return say({'원인': f'{asset} {pattern}', '근거': '값', '추천 조치': '팬 최대 운전', '정비': '없음'})
+        if kind == '묶음':
+            groups = [int(n) for n in re.findall(r'(?m)^묶음 (\d+):', user)]
+            if turn == 0:
+                return ask(call(1, 'read_values', {'asset': re.search(r'HYD-\d\d', user)[0], 'tag': 'TS4', 'start': '2026-12-04T00:40:00+09:00', 'end': '2026-12-04T01:50:00+09:00'}))
+            return say({'함께 묶을 것': [groups] if 'HYD-09' in user else [], '까닭': '캐비닛 온도가 함께 뛰었다' if 'HYD-09' in user else '달라진 값이 서로 다르다'})
+        if turn == 0:
+            state['lead'] = user
+            return ask(call(1, 'ask_investigator', {'incident': 5, 'question': '3호기를 월요일까지 두어도 되나?'}))
+        if turn == 1:
+            return ask(call(2, 'ask_investigator', {'incident': 5, 'question': '한 번 더 묻는다'}))
+        state['refused'] = messages[-1]['content']
+        keys = re.findall(r'(?m)^- (\d+-\d+) ·', user.split('다음 근무일로 미룬 정비')[1])
+        return say({'정할 것': ['3호기를 오늘 볼지'], '미뤄도 되는 까닭': {k: f'{k}의 까닭' for k in keys}, '이어지는 것': ['16호기도 팬 진동부터 시작했다'], '확인하지 못한 것': ['18호기 펌프 케이스 온도']})
+
+    def reply(self, message, why):
         data = json.dumps({'id': 'f', 'model': 'fake', 'choices': [{'index': 0, 'finish_reason': why, 'message': message}], 'usage': {'prompt_tokens': 1000, 'completion_tokens': 100}}, ensure_ascii=False).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
@@ -101,7 +138,30 @@ def main():
     check(code != 0 and '사건 목록이 아직 없습니다' in said, '사건 목록이 없으면 무엇을 먼저 할지 알리고 멈춘다')
     code, said = run('detect')
     check(code == 0 and '경보 12건' in said, 'detect — ' + said.strip().splitlines()[-1])
-    shutil.copy(B.REFERENCE / 'incidents_2026-12-03.json', night / 'incidents.json')
+    code, said = run('chart', '16', '9', '--tags', 'VS1', 'CE', 'TS1')
+    drawn = (lab / 'output/chart.html').read_text(encoding='utf-8')
+    check(code == 0 and drawn.count('<polyline') == 6 and drawn.count('stroke-dasharray') == 3 * 3 + 3, 'chart — 두 설비 센서 셋씩, 경보마다 세로선')
+    code, said = run('chart', '9', '13', '--tags', 'CE', 'TS4')
+    drawn = (lab / 'output/chart.html').read_text(encoding='utf-8')
+    check(code == 0 and drawn.count('<polyline') == 3 and '이 설비에는 이 센서가 없습니다' in drawn, 'chart — 견주는 설비 하나에만 없는 센서는 없다고 적고 나머지를 그린다')
+    code, said = run('chart', '4', '--tags', 'VS1')
+    check(code != 0 and '값 기록에 VS1가 없습니다' in said, 'chart — 없는 센서는 있는 센서를 알려 준다')
+    code, said = run('each', '1', '3', '7')
+    judged = json.loads((lab / 'output/trace/2026-12-03--alarm-3.json').read_text(encoding='utf-8'))['steps'][0]['tool_runs'][0]
+    judged = judged['result'] if isinstance(judged['result'], dict) else json.loads(judged['result'])
+    check(code == 0 and '판단_기능이_낸_것' in judged and len(judged['판단_기능이_낸_것']['후보마다_판정']) == 3, f'each — 새 설비 9호기도 판단 기능이 돈다(1순위 {judged.get("판단_기능이_낸_것", {}).get("1순위_조치")})')
+    code, said = run('group')
+    made = json.loads((night / 'incidents.json').read_text(encoding='utf-8'))
+    want = json.loads((B.REFERENCE / 'incidents_2026-12-03.json').read_text(encoding='utf-8'))
+    check(code == 0 and [i['alarms'] for i in made] == [i['alarms'] for i in want], f'group — 경보 12건이 사건 {len(made)}개, 네 대는 묶고 16 · 18호기는 떼었다')
+    check('답안지의 사건 5개 가운데 똑같이 묶은 것 5개' in said, 'group — 답안지와 맞댄다')
+    p = lab / 'app/features/group.py'
+    keep = p.read_text(encoding='utf-8')
+    for text, word in (("def make_groups(a, s):\n    return {'groups': [{'alarms': [1, 2]}], 'maybe': []}\n", '빠진 경보'), ("def make_groups(a, s):\n    return 1 / 0\n", 'group.py:2'), ("def other():\n    pass\n", 'make_groups(alarms, settings)가 아직 없습니다')):
+        p.write_text(text, encoding='utf-8')
+        code, said = run('group')
+        check(code != 0 and word in said, f'group — 학생 코드가 틀리면 알린다: {said.strip().splitlines()[-1][:90]}')
+    p.write_text(keep, encoding='utf-8')
     code, said = run('investigate')
     got = json.loads((night / 'answers.json').read_text(encoding='utf-8'))
     check(code == 0 and [a['incident'] for a in got['answers']] == [1, 2, 3, 4, 5] and all(a['status'] == '답함' for a in got['answers']), 'investigate — 사건 다섯에 모두 답')
@@ -131,6 +191,21 @@ def main():
     code, said = run('investigate', '3')
     got = json.loads((night / 'answers.json').read_text(encoding='utf-8'))
     check(code == 0 and [a['incident'] for a in got['answers']] == [1, 2, 3, 4, 5] and got['answers'][2]['status'] == '답함', '사건 하나만 다시 맡기면 그 답만 바뀐다')
+    five = json.loads((night / 'answers.json').read_text(encoding='utf-8'))
+    code, said = run('order')
+    check(code != 0 and '표에 없는 일' in said, 'order — 표준 작업 표에 없는 정비가 있으면 순서를 정하지 않고 알린다')
+    five['answers'][4]['work'] = five['answers'][4]['work'][:1]
+    (night / 'answers.json').write_text(json.dumps(five, ensure_ascii=False), encoding='utf-8')
+    code, said = run('order')
+    plan = json.loads((night / 'order.json').read_text(encoding='utf-8'))
+    check(code == 0 and plan['할 일을 모두 더하면'] == 8 and plan['오늘 쓸 수 있는 시간'] == 5 and plan['이미 잡힘'][0]['정비'] == '쿨러 핀 세척', f'order — 할 일 8시간, 쓸 수 있는 5시간. 오늘 {[w["정비"] for w in plan["오늘"]]} · 미룸 {[w["정비"] for w in plan["미룸"]]}')
+    code, said = run('report')
+    made = json.loads((night / 'report.json').read_text(encoding='utf-8'))
+    check(code == 0 and len(made['물은 것']) == 1 and '74 %' in made['물은 것'][0]['answer'], 'report — 되묻고 받은 답이 보고서에 남는다')
+    check('1번까지만 묻습니다' in state['refused'], 'report — 한 사건에 두 번째 물음은 막는다')
+    before = [m['role'] for m in state['again'][0]]
+    check(before[0] == 'system' and before.count('tool') >= 1 and before[-1] == 'user' and before[-2] == 'assistant', f'되묻기 — 처음 조사한 대화가 그대로 함께 간다({len(before)}개의 글)')
+    check([w['정비'] for w in made['오늘']] == [w['정비'] for w in plan['오늘']] and all(w['까닭'].endswith('의 까닭') for w in made['미룸']) and (night / 'report.html').is_file(), 'report — 순서와 시간은 코드가 옮기고 까닭은 에이전트가 쓴다')
     p = lab / 'app/features/investigator/brief.md'
     keep = p.read_text(encoding='utf-8')
     p.write_text(keep + '{{원인}}', encoding='utf-8')

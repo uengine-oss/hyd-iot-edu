@@ -1,6 +1,7 @@
 """여러 에이전트에게 사건을 나눠 맡기는 코드 — 제공 파일, 고치지 않는다. 무엇을 어떻게 맡길지는 app/features/investigator/의 글이 정하고, 이 파일은 그 글을 사건마다 채워
 에이전트를 켜고, 동시에 돌리고, 나온 답을 모은다. 에이전트 하나의 루프는 app/utils/lab_agent.py가 돌린다.
 
+    python run.py each              경보를 한 건씩 차례로 앞 회차까지의 에이전트에게 맡긴다(추천안이 경보마다 한 장)
     python run.py alone             사건 모두를 조사 에이전트 하나에게 한꺼번에 맡긴다 → output/nights/<밤>/alone.json
     python run.py investigate       사건마다 조사 에이전트를 하나씩 켜 동시에 맡긴다 → output/nights/<밤>/answers.json
     python run.py investigate 2     사건 2만 맡긴다(다시 맡길 때도 같다 — 그 사건의 답만 바뀐다)
@@ -153,7 +154,27 @@ def investigate(args):
     answers = sorted([a for a in before if a['incident'] not in picked] + got, key=lambda a: a['incident'])
     A.say(f'모두 {round(time.perf_counter() - begin, 1)}초(하나씩 차례로 했으면 {round(sum(a["seconds"] for a in got), 1)}초)')
     save('answers.json', {'night': nights.name(), 'how': '사건마다 하나씩', 'wall_seconds': round(time.perf_counter() - begin, 1), 'answers': answers})
+    show()
     return 0 if all(a['status'] == '답함' for a in got) else 1
+
+
+def show():
+    """나온 답을 화면으로 — 한꺼번에 맡긴 답이 있으면 나란히 둔다."""
+    from app.ui import night_page
+    sets = [json.loads(nights.out(n).read_text(encoding='utf-8')) for n in ('alone.json', 'answers.json') if nights.out(n).is_file()]
+    A.say(f'나란히 보기: {night_page.answers(sets, load_incidents()).relative_to(A.ROOT).as_posix()}')
+
+
+def each(args):
+    """경보를 한 건씩 차례로 앞 회차까지의 에이전트에게 맡긴다 — 추천안이 경보마다 한 장씩 나온다."""
+    rows = nights.alarms()
+    picked = [r for r in rows if not args.targets or r['alarm_id'] in args.targets]
+    if not picked:
+        raise A.Stop('그 번호의 경보가 없습니다.')
+    A.choose_agent('alarm_agent')
+    jobs = [{'id': r['alarm_id'], 'kind': 'alarm', 'title': f'경보 {r["alarm_id"]} — {r["time"][11:16]} {r["asset"]}', 'source': '경보 목록', 'fields': {'alarm': r['alarm_id']}, 'command': 'each',
+             'message': '경보 한 건입니다.\n' + '\n'.join(f'- {k}: {r[k]}' for k in ('asset', 'time', 'pattern', 'message')), 'run_name': f'{nights.name()}--alarm-{r["alarm_id"]}'} for r in picked]
+    return A.run_jobs(jobs, args)
 
 
 def alone(args):
@@ -188,5 +209,6 @@ def alone(args):
         a = outcome(int(n), trace, seconds, value if isinstance(value, dict) else {})
         answers.append(a if value else a | {'status': '끝내지 못함', 'why': a.get('why') or '마지막 답에 이 사건이 없음'})
     save('alone.json', {'night': nights.name(), 'how': '하나에게 한꺼번에', 'wall_seconds': seconds, 'model_calls': (trace.get('totals') or {}).get('model_calls'), 'answers': answers})
+    show()
     A.say(f'{seconds}초 · 사건 {sum(a["status"] == "답함" for a in answers)}개에 답함')
     return code
