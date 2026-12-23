@@ -268,7 +268,6 @@ def guide_skill(c, built, out, port):
         run('09c', 'inspect', 'HYD-01', '--no-open')
         run('09d', 'agent', '1', '--no-open')
         run('10', 'inspect', 'HYD-02', '--agent', 'maintenance_team', '--no-open')
-        run('11', 'inspect', 'HYD-01', '--no-open')
         put(B.skill_reference('실전반'))
         run('12', 'inspect', 'HYD-01', '--no-open')
     finally:

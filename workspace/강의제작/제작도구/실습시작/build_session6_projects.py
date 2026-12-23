@@ -824,6 +824,9 @@ def generate(key, dest=None, apply=False, with_completed=False, source=None, key
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix='publish-') as temp:
         folders, extra_guide, _ = build_all(key, Path(temp) / 'out')
+        left = [x for text in [*(F.guide_path(f).read_text(encoding='utf-8') for f in folders.values()), extra_guide] for x in re.findall(r'<div class="later">(.*?)</div>', text)]
+        if left:      # 말로만 시킨 자리에서 학생이 따라오지 못한다(「가이드」 「못 따라온 자리」) — 화면을 다 찍어 넣은 뒤에 낸다
+            raise SystemExit(f'가이드에 아직 못 찍은 화면이 {len(left)}곳 있어 정본 자리에 넣지 않습니다:\n- ' + '\n- '.join(dict.fromkeys(left)))
         done = {c: completed(folders[c], Path(temp) / 'done', key, c, source, key_file)[0] for c in courses} if with_completed else {}
         items = []
         for c, info in COURSES.items():
