@@ -265,7 +265,7 @@
     {
       "id": "ag1402",
       "segment": "ag-11a.mjs",
-      "text": "features 폴더에 있는 agent.json에서 10을 3으로 바꿔서 저장해 주세요. 제 화면에서는 첫 번째 경보가 여섯 걸음 만에 끝났으니까 세 걸음으로는 일을 다 못 끝내겠죠. 터미널에 python run.py agent 1을 입력해 주세요."
+      "text": "features 폴더에 있는 agent.json에서 10을 3으로 바꿔서 저장해 주세요. 제 화면에서는 첫 번째 경보가 여섯 걸음 만에 끝났으니까 세 걸음으로는 일을 다 못 끝내겠죠. 터미널에 python run.py agent 1 입력해 주세요."
     },
     {
       "id": "ag1403",
@@ -290,7 +290,7 @@
     {
       "id": "ag1503",
       "segment": "ag-12c.mjs",
-      "text": "VS Code로 돌아와서 터미널에 python run.py agent 1을 입력해 주세요. 코드는 하나도 안 고치고 그대로 맡기는 거예요."
+      "text": "VS Code로 돌아와서 터미널에 python run.py agent 1 입력해 주세요. 코드는 하나도 안 고치고 그대로 맡기는 거예요."
     },
     {
       "id": "ag1504",
@@ -300,7 +300,7 @@
     {
       "id": "ag1506",
       "segment": "ag-12e.mjs",
-      "text": "이제 기준을 되돌릴게요. 터미널에 python run.py load를 입력해 주세요. 처음에 그래프를 올릴 때 썼던 명령이죠. 그래프 파일에 있는 그대로 다시 올리니까 기준도 70으로 돌아옵니다. 다 올라갔으면 python run.py agent 1을 한 번 더 입력해 주세요."
+      "text": "이제 기준을 되돌릴게요. 터미널에 python run.py load를 입력해 주세요. 처음에 그래프를 올릴 때 썼던 명령이죠. 그래프 파일에 있는 그대로 다시 올리니까 기준도 70으로 돌아옵니다. 다 올라갔으면 python run.py agent 1, 한 번 더 입력해 주세요."
     },
     {
       "id": "ag1507",
