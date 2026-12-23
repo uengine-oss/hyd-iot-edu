@@ -1,8 +1,8 @@
 """7회차 퀴즈 랩 — 진짜 콘솔(Windows ConPTY)에 사람처럼 글쇠를 넣어 보는 시험. 시험 ①(session7_trials)은 답을 파이프로 넣어, 기다리는 동안 친 글쇠가 어디로 가는지 보지 못한다.
 
 보는 것:
-  1. 채점을 기다리며 Enter를 한 번 더 눌러도 다음 문제가 넘어가지 않고, 마지막 문제 뒤에도 대화가 끝나지 않아 이어서 물을 수 있다.
-  2. 시간이 지난 뒤 Enter를 두 번 눌러도 다음 문제가 넘어가지 않는다.
+  1. 채점을 기다리며 Enter를 한 번 더 눌러도 채점 글을 지나치지 않고(다 읽고 누르기를 기다린다), 마지막 문제 뒤에도 대화가 끝나지 않아 이어서 물을 수 있다.
+  2. 시간이 지난 뒤 Enter를 두 번 눌러도 채점 글을 지나치지 않는다.
   3. 문제를 보고 빈 Enter를 누르면 넘기지 않고 답을 다시 받는다.
   4. LLM이 답하는 중에 Ctrl+C를 누르면 파이썬 오류 없이 끝나고, 앞에서 주고받은 말은 실행 기록과 결과 화면에 남는다.
 돈 · 계정 · 노션이 들지 않는다(느린 가짜 LLM, 노션 서버는 이번 실행에서 빼고 돈다).
@@ -31,6 +31,7 @@ from session6_skill_trials import Checks  # noqa: E402
 
 THINK = 2.5          # 가짜 LLM이 한 번 답하는 데 걸리는 초 — 그 사이에 글쇠를 넣는다
 LIMIT = 6            # 문제마다의 초(사람에게는 60초)
+PAUSE = '다 읽었으면 Enter'      # 채점 글 뒤에서 기다리는 줄(app/utils/quiz_clock.py)
 ANSI = re.compile(r'\x1b\][^\x07]*\x07|\x1b\[[0-9;?]*[ -/]*[@-~]')
 
 
@@ -178,12 +179,18 @@ def main():
     s.keys('답 하나\r')
     time.sleep(THINK / 2)
     s.keys('\r')
-    s.until('[문제 2/3')
+    s.until(PAUSE)
     time.sleep(1.5)
-    waiting = '[문제 3/3' not in s.text and s.text.count('빈 줄입니다') == 0
+    waiting = '[문제 2/3' not in s.text
+    s.keys('\r')
+    s.until('[문제 2/3')
+    time.sleep(0.5)
+    waiting = waiting and '[문제 3/3' not in s.text and s.text.count('빈 줄입니다') == 0
     s.keys('\r')
     again = s.until('빈 줄입니다')
     s.keys('답 둘\r')
+    s.until(PAUSE, 2)
+    s.keys('\r')
     s.until('[문제 3/3')
     s.keys('답 셋\r')
     time.sleep(THINK / 2)
@@ -196,7 +203,7 @@ def main():
     s.keys('\r')
     code = s.close()
     keep(s, '1_한번더누른Enter', code)
-    c('채점을 기다리며 Enter를 한 번 더 눌러도 — 다음 문제가 넘어가지 않고 내 답을 기다림', waiting and "['답 하나', '답 둘', '답 셋']" in s.text, s.text[-1500:])
+    c('채점을 기다리며 Enter를 한 번 더 눌러도 — 채점 글을 지나치지 않고 다 읽고 누르기를 기다림', waiting and "['답 하나', '답 둘', '답 셋']" in s.text, s.text[-1500:])
     c('문제를 보고 빈 Enter를 누르면 — 넘기지 않고 답을 다시 받음', again, s.text[-1500:])
     c('마지막 채점을 기다리며 Enter를 한 번 더 눌러도 — 대화가 끝나지 않아 이어서 물을 수 있음', alive and code == 0, (code, s.text[-900:]))
 
@@ -209,10 +216,16 @@ def main():
     s.keys('\r')
     time.sleep(0.3)
     s.keys('\r')
-    s.until('[문제 2/3')
+    s.until(PAUSE)
     time.sleep(1.5)
-    waiting = '[문제 3/3' not in s.text and '빈 줄입니다' not in s.text
+    waiting = '[문제 2/3' not in s.text
+    s.keys('\r')
+    s.until('[문제 2/3')
+    time.sleep(0.5)
+    waiting = waiting and '[문제 3/3' not in s.text and '빈 줄입니다' not in s.text
     s.keys('답 둘\r')
+    s.until(PAUSE, 2)
+    s.keys('\r')
     s.until('[문제 3/3')
     s.keys('답 셋\r')
     s.until("'답 셋'")
@@ -220,7 +233,7 @@ def main():
     s.keys('\r')
     code = s.close()
     keep(s, '2_시간초과뒤두번', code)
-    c('시간이 지난 뒤 Enter를 두 번 눌러도 — 다음 문제가 넘어가지 않음', waiting and "['시간 초과', '답 둘', '답 셋']" in s.text and code == 0, (code, s.text[-1500:]))
+    c('시간이 지난 뒤 Enter를 두 번 눌러도 — 채점 글을 지나치지 않음', waiting and "['시간 초과', '답 둘', '답 셋']" in s.text and code == 0, (code, s.text[-1500:]))
 
     # 4 — 답을 받는 중에 Ctrl+C
     s = Console(command, lab, env)

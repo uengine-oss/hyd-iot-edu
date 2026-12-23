@@ -37,7 +37,7 @@ td.end{color:var(--ok);font-weight:650}
 pre{margin:4px 0 10px;padding:12px 14px;background:#f8f9fb;border:1px solid var(--line);border-radius:var(--radius-s);white-space:pre-wrap;overflow-wrap:anywhere;
   font:13px/1.55 var(--mono);color:var(--ink2);max-height:420px;overflow:auto}
 td.nw{white-space:nowrap}
-.talk{display:flex;flex-direction:column;gap:12px}.say{max-width:82%;border-radius:14px;padding:10px 16px}.say.me{align-self:flex-end;background:var(--accent-soft)}.say.bot{align-self:flex-start;background:#f4f5f8}
+.lead a,.say a{color:inherit;text-underline-offset:3px}.talk{display:flex;flex-direction:column;gap:12px}.say{max-width:82%;border-radius:14px;padding:10px 16px}.say.me{align-self:flex-end;background:var(--accent-soft)}.say.bot{align-self:flex-start;background:#f4f5f8}
 .say .who{font-size:13.5px;color:var(--muted);margin-bottom:2px}.say .prose>:last-child{margin-bottom:0}
 .steps td.tool{white-space:nowrap;width:1%;padding-right:22px}.steps .tag{margin-left:8px;font-size:13px;padding:1px 9px}.tag.read{background:#f1f3f6;color:var(--ink2)}
 .steps .v{display:inline-block;max-width:100%;margin-right:16px;overflow-wrap:anywhere}.steps .k{color:var(--muted);font-size:14px;margin-right:6px}.steps .line+.line{margin-top:6px}.steps tr.turn>td{background:#f8f9fb;font-weight:700}
@@ -352,6 +352,7 @@ def job_block(trace):
 # ───────────── 대화로 맡긴 실행(chat) — 주고받은 말과 걸음 줄 ─────────────
 # 대화로 부리는 에이전트는 내 노션 · 내 메일 같은 데서 실제로 읽고 쓴다. 그래서 경보 화면과 달리 걸음 하나를 한 줄로 두어 한 일의 차례가 한눈에 보이고, 서버가 도구에 붙인 표시로
 # 읽기와 쓰기를 가른다. 넣은 값은 확장이 읽을 말로 풀어 주고(in_words — 번호는 이름으로), 써 넣은 긴 글은 접어 두되 펼치면 줄이 살아 있다. 넣은 값 그대로는 「실행 기록」에 있다.
+MINE = re.compile(r'https://(?:[a-z0-9-]+\.)*(?:notion\.com|notion\.so|google\.com)/[^\s<]*[^\s<.,)\]」]')      # 눌러 여는 주소 — 내 노션 · 내 구글만. 남이 쓴 글에서 온 다른 주소는 글자로 둔다
 LONG = 80                    # 줄이 여럿이거나 이보다 긴 글은 접는다. 읽기만 하는 도구에 넣은 값(메일을 찾는 조건 같은)은 길어도 접지 않는다 — 무엇을 찾았는지가 볼 것이다
 
 
@@ -365,6 +366,11 @@ def server_tools():
     return {k: v for got in _agent.ext_call('reads') for k, v in got.items()}
 
 
+def linked(fragment):
+    """이미 이스케이프한 글 속의 내 노션 · 구글 주소를 눌러 열 수 있게."""
+    return MINE.sub(lambda m: f'<a href="{m[0]}" target="_blank" rel="noopener">{m[0]}</a>', fragment)
+
+
 def chat_block(trace):
     """사람의 말과 에이전트의 답을 오간 차례대로. 사람과 말을 주고받는 도구(확장의 TALK — 퀴즈 문제를 내는 도구)의 말도 그 자리에 잇는다."""
     agent = trace['request'].get('agent_label') or '에이전트'
@@ -374,7 +380,7 @@ def chat_block(trace):
     def say(me, text):
         nonlocal out, before
         who = '' if me == before else f'<div class="who">{"나" if me else e(agent)}</div>'      # 같은 쪽이 이어 말하면 이름을 되풀이하지 않는다
-        out, before = out + f'<div class="say {"me" if me else "bot"}">{who}{prose(text) if text else "<p class=note>(빈 답)</p>"}</div>', me
+        out, before = out + f'<div class="say {"me" if me else "bot"}">{who}{linked(prose(text)) if text else "<p class=note>(빈 답)</p>"}</div>', me
 
     for s in trace['steps']:
         for text in said_at(s):
@@ -428,6 +434,9 @@ def chat_steps(trace):
         for i, r in enumerate(runs):
             tag = STATUS_TAG.get(r['status'])
             kind = {True: '<span class="tag read">읽기</span>', False: '<span class="tag warn">쓰기</span>'}.get(reads.get(r['tool']), '')
+            back = r['result'] if isinstance(r.get('result'), dict) else {}
+            if not tag and (back.get('error') or back.get('exit_code') not in (None, 0)):      # 도구는 돌았지만 돌려준 것이 오류 — 에이전트가 읽고 고쳐 다시 부르곤 한다
+                tag = '오류를 돌려받음'
             body += (f'<tr>{number if not i else ""}<td class="tool"><b>{e(r["tool"])}</b>' + (f'<span class="tag info">{e(r["origin"])}</span>' if r.get('origin') else '') + kind
                      + (REPLAYED if r.get('replayed') else '') + (f'<span class="tag bad">{e(tag)}</span>' if tag else '') + f'</td><td>{call_values(r, trace, reads.get(r["tool"]))}</td></tr>')
         if not runs:
@@ -447,7 +456,11 @@ def chat_facts(traces):
     if not done:
         return ''
     read, wrote = done.count(True), done.count(False)
-    return (f'<p>연결한 서버에서 {f"{read}번 읽고 " if read else ""}{wrote}번 썼어요. 무엇을 썼는지는 아래 걸음 줄에서 「쓰기」가 붙은 줄을 보세요.</p>' if wrote
+    new = [x for t in traces for got in _agent.ext_call('made', t) for x in got]
+    cut = lambda name: name if len(name) <= 40 else name[:39].rstrip() + '…'      # 오답 카드의 이름은 문제 글 전체라 길다
+    links = ''.join(f'<p>{e(where)}에 새로 생긴 것 — ' + ' · '.join(f'<a href="{e(url)}" target="_blank" rel="noopener">{e(cut(name))}</a>' if MINE.fullmatch(url) else e(cut(name)) for w, name, url in new if w == where) + '</p>'
+                    for where in dict.fromkeys(w for w, _, _ in new))
+    return (f'<p>연결한 서버에서 {f"{read}번 읽고 " if read else ""}{wrote}번 썼어요. 무엇을 썼는지는 아래 걸음 줄에서 「쓰기」가 붙은 줄을 보세요.</p>{links}' if wrote
             else f'<p>연결한 서버에서 {read}번 읽기만 했어요. 새로 쓰거나 바꾼 것은 없어요.</p>')
 
 

@@ -513,8 +513,10 @@ class GoogleData:
                                 'columns': [(r['startColumnIndex'], r['startRowIndex'], r['endRowIndex']) for r in places]})
 
     def meta(self, f):
+        # 여는 주소의 꼴은 실물대로 — 폴더 · 문서 · 그 밖의 파일이 저마다 다르고, 계정을 가리키는 칸(ouid)이 붙는다
+        place = {FOLDER_MIME: f'https://drive.google.com/drive/folders/{f["id"]}', DOC_MIME: f'https://docs.google.com/document/d/{f["id"]}/edit?usp=drivesdk&ouid=116007987727'}
         return {'id': f['id'], 'title': f['title'], 'mimeType': f['mimeType'], 'parentId': f['parentId'], 'owner': 'student@example.com',
-                'viewUrl': f'https://drive.google.com/file/d/{f["id"]}/view?usp=drivesdk&ouid=116007987727'}
+                'viewUrl': place.get(f['mimeType'], f'https://drive.google.com/file/d/{f["id"]}/view?usp=drivesdk&ouid=116007987727')}
 
     def visible(self, fid, scopes):
         f = self.files.get(fid)
@@ -594,7 +596,8 @@ class GoogleData:
                 if name == 'create_draft':
                     d = {k: a.get(k) for k in ('to', 'cc', 'bcc', 'subject', 'body', 'replyToMessageId')}
                     self.drafts.append(d)
-                    return {'id': f'r-{len(self.drafts)}', 'viewUrl': 'https://mail.google.com/mail/#drafts'}
+                    n = 1885000000000000000 + len(self.drafts)
+                    return {'id': f'r-{len(self.drafts)}', 'viewUrl': f'https://mail.google.com/mail/?authuser=student@example.com#all?compose=thread-f:{n}%2Bmsg-a:r{n}'}      # 실물의 꼴 — 계정 주소가 들어 있다
                 if name in ('send_message', 'reply', 'forward'):
                     if not scopes & SEND_SCOPES:
                         raise PermissionError('Request had insufficient authentication scopes.')
@@ -1163,7 +1166,9 @@ def brief_step(c, mode):
     if ask:
         return ask
     todo_ds, todos = got
-    friday = date.fromisoformat(day['앞으로 이레']['금'])      # 날짜는 LLM이 세지 않고 스킬의 프로그램이 준 것을 쓴다
+    def due_day(line):                               # 날짜는 LLM이 세지 않고 스킬의 프로그램이 준 것을 쓴다
+        next_week, name = re.search(r'(다음 주 )?([월화수목금토일])요일까지', line).groups()
+        return day['요일']['다음 주'][name] if next_week else day['요일']['이번 주'].get(name) or day['요일']['다음 주'][name]
     wanted, asks, reply = [], [], []
     for m in mails:                                  # 메일에서 「…까지 … 주」가 든 문장은 새 할 일, 물음 · 회신 부탁이 든 메일은 답해야 할 메일
         who = people[parseaddr(m['sender'])[1]]
@@ -1171,7 +1176,7 @@ def brief_step(c, mode):
         asks += [(who, x) for x in lines if '주세요' in x or '주실 수' in x or '주시면' in x]
         due = [x for x in lines if '까지' in x and 'AI 비서에게' not in x]
         if due:
-            wanted.append((f'{who}에게 ' + ('수량과 받을 날짜 회신' if '수량' in due[0] else '안전 교육 자료 보내기'), friday.isoformat(), f'{who} 메일'))
+            wanted.append((f'{who}에게 ' + ('수량과 받을 날짜 회신' if '수량' in due[0] else '안전 교육 자료 보내기'), due_day(due[0]), f'{who} 메일'))
             reply.append((who, m))
     new = [w for w in wanted if w[0] not in [t for t, _, _ in todos]]
     creates = [a for n, a, _ in turn if n == 'notion-create-pages']
@@ -1181,7 +1186,7 @@ def brief_step(c, mode):
     open_ = [(t, p.get('기한')) for t, _, p in todos if p.get('상태') != '끝']
     if len(creates) < (2 if new else 1):
         parts = {'오늘 일정': [f'{e["start"]["dateTime"][11:16]} {e["summary"]}' for e in events], '답해야 할 메일': [f'{w}: {m["subject"]}' for w, m in reply],
-                 **({'메일 속 부탁': [f'{w}: {x}' for w, x in asks]} if '메일 속 부탁' in body else {}), '오늘까지 할 일과 일주일 안에 마감할 일': [f'{t} ({when})' for t, when in open_ if when and when <= max(day['앞으로 이레'].values())],
+                 **({'메일 속 부탁': [f'{w}: {x}' for w, x in asks]} if '메일 속 부탁' in body else {}), '오늘까지 할 일과 일주일 안에 마감할 일': [f'{t} ({when})' for t, when in open_ if when and when <= (date.fromisoformat(day['오늘']) + timedelta(days=6)).isoformat()],
                  '새로 더한 할 일': [f'{t} ({when})' for t, when, _ in new]}
         content = '\n'.join(f'## {k}\n' + '\n'.join(f'- {x}' for x in v or ['없음']) for k, v in parts.items())
         return ('call', ('notion-create-pages', {'parent': {'page_id': page['id']}, 'pages': [{'properties': {'title': f'브리핑 — {day["오늘"]} {day["지금"]}'}, 'content': content}]}))

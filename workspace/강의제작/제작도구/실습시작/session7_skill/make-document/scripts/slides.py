@@ -281,7 +281,7 @@ class Page:
 
     def head(self, c):
         d = self.d
-        self.text(MX, 0.5 if c.get('덧붙임') else 0.78, CW, 0.62, c['제목'], d.size['장 제목'], d.dark, bold=True, what='제목')
+        self.text(MX, 0.5, CW, 0.62, c['제목'], d.size['장 제목'], d.dark, bold=True, what='제목')
         if c.get('덧붙임'):
             self.text(MX, 1.14, CW, 0.36, c['덧붙임'], d.size['본문'] - 1, d.muted, what='덧붙임')
         self.rule(MX, 1.62, W - MX, 1.62, d.grey)
@@ -541,12 +541,24 @@ def plot(p, c, x, y, w, h):
                     tag.position = XL_LABEL_POSITION.ABOVE if (a >= b) == new else XL_LABEL_POSITION.BELOW
 
 
+def legend(p, g, x, y):
+    """비교 값이 있는 그래프 위에 어느 색이 무엇인지 — 차지한 높이를 돌려준다."""
+    if not g.get('비교 값들'):
+        return 0
+    for name, color in ((g.get('비교 이름') or '전', shade(p.d.main, 0.82, 0.35)), (g.get('값 이름') or '이번', p.d.main)):
+        p.shape('원', x, y + 0.08, 0.15, 0.15, fill=color)
+        p.text(x + 0.22, y, 1.6, 0.3, name, 13, p.d.muted, least=11, what='이름', anchor='middle')
+        x += 0.5 + p.wide(name, 13)
+    return 0.3
+
+
 def draw_chart(deck, no, c):
     d = deck.d
     p = Page(deck, no, '그래프')
     p.head(c)
     y0, y1 = p.room(c)
-    plot(p, c, MX, y0, 7.9, y1 - y0)
+    down = legend(p, c, MX + 0.1, y0)
+    plot(p, c, MX, y0 + down, 7.9, y1 - y0 - down)
     p.shape('면', 9.0, y0 + 0.2, W - MX - 9.0, y1 - y0 - 0.45, fill=d.pale, round_=0.22)
     p.ring(9.85, y0 + 1.05, 0.5, '돋보기')
     p.text(9.35, y0 + 1.75, W - MX - 9.7, y1 - y0 - 2.15, c['읽는 법'], d.size['소제목'] - 1, d.dark, bold=True, least=14, what='읽는 법', even=True)

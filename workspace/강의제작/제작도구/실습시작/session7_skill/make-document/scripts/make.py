@@ -59,7 +59,7 @@ def hints(where, cells):
 
 def samples(ends):
     folder = HOME / 'samples'
-    return [f.name for f in sorted(folder.iterdir()) if f.suffix.lower() in ends] if folder.is_dir() else []
+    return [f.name for f in sorted(folder.iterdir()) if f.suffix.lower() in ends and not f.name.startswith('~$')] if folder.is_dir() else []      # ~$…는 파워포인트로 열어 둔 동안만 있는 파일
 
 
 def guide(name=None):

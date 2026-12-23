@@ -216,9 +216,10 @@ class Book:
         s.marker.symbol, s.marker.size = 'circle', 6
         s.marker.graphicalProperties = GraphicalProperties(solidFill='FFFFFF', ln=LineProperties(solidFill=color, w=19050))
 
-    def label(self, s, form, at):
-        from openpyxl.chart.label import DataLabelList
-        s.dLbls = DataLabelList()
+    def label(self, s, form, at, below=()):
+        """그래프에 값을 적는다. below = 값을 점 아래에 적을 자리들."""
+        from openpyxl.chart.label import DataLabel, DataLabelList
+        s.dLbls = DataLabelList(dLbl=[DataLabel(idx=i, dLblPos='b', numFmt=form, showVal=True, showSerName=False, showCatName=False, showLegendKey=False, showPercent=False) for i in below])
         s.dLbls.showVal, s.dLbls.position = True, at
         s.dLbls.showSerName = s.dLbls.showCatName = s.dLbls.showLegendKey = s.dLbls.showPercent = False
         s.dLbls.numFmt = form
@@ -290,7 +291,9 @@ class Book:
         for s, p, color, wide_ in zip(c.series, (a, b), ('C3CCD8', self.hexa(self.d.main)), (22000, 28000)):
             s.tx = SeriesLabel(v=p['이름'])
             self.stroke(s, color, wide_)
-        self.label(c.series[1], self.form(None, [r[b['머리'].index(n)] for r in b['줄']]), 't')
+        before, after = ([r[p['머리'].index(n)] for r in p['줄']] for p in (a, b))
+        under = [i for i, (x, y) in enumerate(zip(before, after)) if isinstance(x, (int, float)) and isinstance(y, (int, float)) and y < x]      # 앞의 선이 위에 있는 날은 값을 아래에 — 두 선에 가려지지 않게
+        self.label(c.series[1], self.form(None, after), 't', under)
         ws.add_chart(c, f'B{row}')
 
 

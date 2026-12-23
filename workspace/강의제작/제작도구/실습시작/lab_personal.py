@@ -40,7 +40,7 @@
                                        (app/utils/practice.py), 그 앞에 올린 파일은 다시 로그인해도 읽히지 않을 수 있다. 그래서 에이전트가 쓸 로그인으로 올리고, 허가를 거둔 뒤
                                        다시 치면 못 읽게 된 것만 새로 올린다. 실습이 끝나면 그 폴더 하나만 지우면 된다.
     python run.py tools                에이전트가 받는 도구 목록 — 이름과 온 자리만 띄우고, 설명 전체는 output/tools.json에 쓴다(서버에 연결한다).
-    python run.py setup notes          (「없으면 만들 것」에 「연습용」 이름이 있는 랩) 내 노트에 적어 둔 것이 몇 장뿐일 때 — 연습용 노트를 다른 이름으로 하나 더 만든다.
+    python run.py setup notes          (「없으면 만들 것」에 「연습용」 이름이 있는 랩) 내 노트에 1회차에 만든 카드 세 장뿐일 때 — 연습용 노트를 다른 이름으로 하나 더 만든다.
                                        내 노트는 그대로 둔다.
     python run.py upload <파일> [제목]  내 파일을 드라이브 서버의 파일 만들기 도구(create_file)로 내 드라이브에 올린다 — .csv · .xlsx는 구글 시트로,
                                        .md · .txt는 구글 문서로 바뀐다. 이 앱으로 올린 파일이라 「이 앱이 만든 파일만」 범위(drive.file)로도 읽힌다.
@@ -118,6 +118,7 @@ NAMED = ('title', 'subject', 'summary', 'displayName')                          
 CODED = ('id', 'threadId', 'messageId', 'documentId', 'spreadsheetId', 'url', 'email')     # 번호 · 주소가 든 칸
 INNER = re.compile(r'(<(page|database)\b[^>]*>)\s*([^<]+?)\s*</\2>')                        # 노션 페이지 글 속의 아래 페이지 · 데이터베이스
 TITLE_COLUMN = re.compile(r'"name":"([^"]+)","type":"title"')                              # 노션 데이터베이스에서 카드 이름이 든 칸
+TITLE_MADE = re.compile(r'\\"([^"\\]+)\\" TITLE')                                             # 준비 파일(SETUP)이 만드는 데이터베이스에서 카드 이름이 든 칸 — CREATE TABLE (\"문제\" TITLE, …
 SETTING = re.compile(r'[\d.]+|true|false|[A-Z]+(?:_[A-Z]+)*')                            # 개수 · 켜고 끔 · PLAIN_TEXT 같은 설정 값
 MANY = 10                    # 넣은 값이 이보다 많으면 앞의 넷만 보인다(표에 그래프를 넣는 요청 같은 것)
 _NAMES, _COLUMNS, _LEARNED = {}, set(), set()
@@ -128,10 +129,15 @@ def start(args, agent):
     SHOW.update(dict.fromkeys(reads(), show_call))
 
 
-def reads():
-    """연결한 서버의 도구마다 읽기만 하는지 — 서버가 도구에 붙인 표시(readOnlyHint) 그대로, 표시가 없으면 None."""
+def _marks():
+    """연결한 서버의 도구마다 서버가 붙인 표시(annotations)."""
     from app.utils import mcp_client as M
-    return {t['name']: (t.get('annotations') or {}).get('readOnlyHint') for name, server in M._SERVERS.items() for t in M.kept_tools(name, server)}
+    return {t['name']: t.get('annotations') or {} for name, server in M._SERVERS.items() for t in M.kept_tools(name, server)}
+
+
+def reads():
+    """연결한 서버의 도구마다 읽기만 하는지 — 서버의 표시(readOnlyHint) 그대로, 표시가 없으면 None."""
+    return {name: marks.get('readOnlyHint') for name, marks in _marks().items()}
 
 
 def code_of(text):
@@ -153,7 +159,8 @@ def _learn(value):
         _learn(x)
     if not isinstance(value, dict):
         return
-    title = next((value[k] for k in (*NAMED, *_COLUMNS) if isinstance(value.get(k), str) and value[k].strip()), '')
+    inside = value.get('properties') if isinstance(value.get('properties'), dict) else {}       # 노션이 새로 만든 페이지는 이름이 한 겹 안에 있다
+    title = next((x[k] for x in (value, inside) for k in (*NAMED, *_COLUMNS) if isinstance(x.get(k), str) and x[k].strip()), '')
     mails, text = value.get('messages'), value.get('text')
     if not title and isinstance(mails, list) and mails and isinstance(mails[0], dict):      # 메일 묶음(thread)의 제목은 첫 메일에 있다
         title = mails[0].get('subject') or ''
@@ -184,6 +191,9 @@ def _flat(value, key=''):
 
 def in_words(record, trace):
     """도구에 넣은 값 → [[(이름, 글), …], …]. 첫 줄은 바로 넣은 값, 그 아래는 목록에 든 것 하나에 한 줄(만든 페이지 하나 · 고친 곳 하나). 값이 하나뿐이면 이름은 뺀다."""
+    setup = A.ROOT / SETUP
+    if not _LEARNED and setup.is_file():                                                    # 에이전트가 오답 노트를 열어 보지 않고 카드부터 넣어도 어느 칸이 이름인지 안다
+        _COLUMNS.update(TITLE_MADE.findall(setup.read_text(encoding='utf-8')))
     for s in trace['steps']:
         for r in s.get('tool_runs', []):
             if id(r) not in _LEARNED:
@@ -199,6 +209,24 @@ def in_words(record, trace):
             top += _flat(v, k)
     lines = [x if len(x) <= MANY else x[:4] + [('', f'외 {len(x) - 4}개')] for x in (top, *below) if x]
     return [[('', lines[0][0][1])]] if len(lines) == 1 and len(lines[0]) == 1 else lines
+
+
+def made(trace):
+    """이 실행에서 새로 만든 것 — [(어느 서버, 이름, 여는 주소)]. 결과 화면 맨 위에서 바로 열어 본다. 있던 것을 바꾸는 도구(서버의 표시 destructiveHint)는 빼고,
+    서버가 주소를 돌려준 것만 싣는다. 이름은 돌려준 결과나 넣은 값(메일 제목)에서 온다."""
+    out, adds = [], {name for name, marks in _marks().items() if marks.get('readOnlyHint') is False and marks.get('destructiveHint') is False}
+    for s in trace['steps']:
+        for r in s.get('tool_runs', []):
+            if r['tool'] not in adds or r['status'] != 'ok' or not isinstance(r['result'], dict):
+                continue
+            in_words(r, trace)
+            for x in r['result'].get('pages') or [r['result']]:
+                url = x.get('viewUrl') or x.get('url') if isinstance(x, dict) else None
+                name = _NAMES.get(code_of(x.get('id')) or '') or _NAMES.get(code_of(url)) or r['arguments'].get('subject') if url else None
+                if name:
+                    url = re.sub(r'(?<=[?&])(?:authuser|ouid)=[^#&]*&?', '', url)              # 가려 둔 내 계정이 든 칸은 뺀다
+                    out.append((r.get('origin', ''), name, re.sub(r'[?&](?=#|$)', '', url)))
+    return list(dict.fromkeys(out))
 
 
 def show_call(record):
@@ -298,7 +326,7 @@ def check_notion(logged):
             hit = top_page(server, item['페이지'], remember=False)
             line(bool(hit) and not half_made(item['페이지'], hit), f'노션 「{item["페이지"]}」',
                   '' if hit and not half_made(item['페이지'], hit) else '만들다 멈췄습니다 — python run.py setup을 다시 칩니다' if hit
-                  else 'python run.py setup이 연습용으로 만들어 줍니다')
+                  else 'python run.py setup이 만들어 줍니다')
         make = spec['만들 것']
         parent = top_page(server, make['페이지'], remember=False)
         line(bool(parent), f'노션 「{make["페이지"]}」 페이지', '' if parent else 'python run.py setup으로 만듭니다')
@@ -583,7 +611,7 @@ def make_if_missing(server, item, spare=False):
     if page and not half_made(title, page):
         A.say(f'  그대로  「{title}」 — 이미 있습니다(' + ('다시 만들지 않습니다)' if spare else '내 노트라 한 글자도 바꾸지 않습니다)'))
         if item.get('연습용') and not spare:
-            A.say('          적어 둔 주제가 몇 장뿐이면 python run.py setup notes로 연습용 노트를 하나 더 받습니다')
+            A.say('          1회차에 만든 카드 세 장뿐이면 python run.py setup notes로 연습용 노트를 하나 더 받습니다')
         return
     if not page:
         made = _call(server, 'notion-create-pages', {'pages': [{'properties': {'title': title}, 'content': item.get('설명', '')}]})
@@ -593,7 +621,7 @@ def make_if_missing(server, item, spare=False):
         _remember(title, page | {'만드는 중': True})
     make_database(server, page['id'], db, cards)
     _remember(title, page)
-    A.say(f'  만듦    「{title}」 — ' + ('' if spare else '내 노션에 없어 ') + f'연습용으로 만들었습니다(「{db["제목"]}」 카드 {len(cards)}장)')
+    A.say(f'  만듦    「{title}」 — ' + ('연습용으로' if spare else '내 노션에 없어서') + f' 만들었습니다(「{db["제목"]}」 카드 {len(cards)}장)')
 
 
 # ───────────── 드라이브 준비 · 올리기 ─────────────

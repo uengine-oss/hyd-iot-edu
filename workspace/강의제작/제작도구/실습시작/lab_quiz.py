@@ -1,10 +1,11 @@
 """퀴즈 시계 — 에이전트가 문제를 하나 내고, 정한 시간 안에 학생의 답을 기다리는 도구(미리 만들어 둔 것, 고치지 않는다). 랩에서는 app/utils/quiz_clock.py.
 파이썬 3.13 이상 표준 라이브러리만 쓴다. run.py가 lab_agent.main(extensions=[…, quiz_clock])로 넘긴다.
 
-도구 ask_quiz — 앞 문제의 채점 · 해설(feedback)을 먼저 보이고, 문제를 보인 뒤 학생이 친 한 줄을 그 문제와 짝지어 돌려준다. 에이전트는 이 도구를 부르고 답이 올 때까지 멈춰 있다.
+도구 ask_quiz — 앞 문제의 채점 · 해설(feedback)을 먼저 보이고, 학생이 다 읽고 Enter를 누르면 문제를 보인 뒤 친 한 줄을 그 문제와 짝지어 돌려준다. 에이전트는 이 도구를 부르고 답이 올 때까지 멈춰 있다.
     답만 돌려주면 LLM이 오답 카드에 다른 문제를 적는 일이 있었다(_told). 넣는 값은 feedback이 question보다 앞이고 둘 다 꼭 넣는 값이다 —
     feedback이 비워도 되는 값이던 때 LLM은 다음 문제를 먼저 쓰고 채점을 맨 끝에 써, 앞 문제의 바른 답 자리에 방금 지은 문제의 답을 적곤 했다(2026-12-19 잰 것: 채점 48개
     가운데 2개, 바꾼 뒤 49개 가운데 0개).
+    - 시간은 문제가 나온 때부터 잰다 — 채점과 다음 문제를 한꺼번에 보이면, 방금 틀린 문제의 바른 답을 읽는 동안 다음 문제의 시간이 간다.
     - 정한 초(기본 60초)가 지나면 학생 답을 「시간 초과」로 돌려준다. 그 뒤에 친 줄은 답으로 받지 않는다 — Enter를 누르면 다음으로 간다.
     - 아무것도 치지 않고 Enter만 누르면 넘기지 않고 답을 다시 받는다(시간은 문제가 나온 때부터 그대로 흐른다). 채점을 기다리는 동안 친 글쇠는 다음 문제 앞에서 버린다.
     - 입력이 끝났거나(Ctrl+Z) Ctrl+C를 누르면 「학생이 퀴즈를 그만둠」을 돌려준다.
@@ -40,12 +41,26 @@ def _read_line(box):
     box['at'] = time.monotonic()
 
 
-def _show_question(question, feedback='', number=0, total=0, seconds=SECONDS):
-    """앞 문제의 채점 · 해설, 그 아래 문제 — 여러 줄이어도 같은 칸에 맞춘다."""
-    if feedback.strip():
-        A.say('')
-        for line in feedback.strip().splitlines():
-            A.say('  │ ' + line)
+def _show_feedback(feedback):
+    """앞 문제의 채점 · 해설 — 여러 줄이어도 같은 칸에 맞춘다."""
+    A.say('')
+    for line in feedback.strip().splitlines():
+        A.say('  │ ' + line)
+    A.say('')
+
+
+def _read_on():
+    """채점을 다 읽고 Enter를 누를 때까지 기다린다. 퀴즈를 그만두면(Ctrl+C · 입력 끝) False."""
+    A.drop_typed()
+    try:
+        input('  다 읽었으면 Enter를 누르세요 — 다음 문제가 나오고, 그때부터 시간을 잽니다. ')
+    except (EOFError, KeyboardInterrupt):
+        return False
+    return True
+
+
+def _show_question(question, number=0, total=0, seconds=SECONDS):
+    """문제 하나 — 여러 줄이어도 같은 칸에 맞춘다."""
     count = f'문제 {number}/{total}' if number > 0 and total > 0 else f'문제 {number}' if number > 0 else '문제'
     first, *rest = [line.strip() for line in question.strip().splitlines() if line.strip()]
     A.say('')
@@ -57,7 +72,10 @@ def _show_question(question, feedback='', number=0, total=0, seconds=SECONDS):
 def show_run(record):
     """문제 하나를 마친 뒤의 걸음 줄 자리 — 방금 주고받은 문제와 답은 이미 화면에 있으니 되풀이하지 않는다. 키 없이 다시 보일 때는 묻지 않으므로 문제와 녹화 때의 답을 보인다."""
     if record.get('replayed'):
-        _show_question(**record['arguments'])
+        shown = dict(record['arguments'])
+        if feedback := shown.pop('feedback', '').strip():
+            _show_feedback(feedback)
+        _show_question(**shown)
         A.say('  답 > ' + record['result'].rpartition(ANSWER)[2])
 
 
@@ -76,7 +94,11 @@ def ask_quiz(feedback: str, question: str, number: int = 0, total: int = 0, seco
         raise ValueError('문제(question)가 비어 있습니다')
     if not SHORTEST <= seconds <= LONGEST:
         raise ValueError(f'seconds는 {SHORTEST}~{LONGEST} 사이의 초입니다(넣은 값 {seconds})')
-    _show_question(question, feedback, number, total, seconds)
+    if feedback.strip():
+        _show_feedback(feedback)
+        if not _read_on():
+            return QUIT
+    _show_question(question, number, total, seconds)
     A.drop_typed()
     started = time.monotonic()
     while True:

@@ -14,6 +14,10 @@
        노션은 리프레시 토큰을 돌려 써서 사본을 쓰면 원래 폴더의 로그인이 끊긴다. 연습 메일은 넣은 그날의 것이라, 같은 날 안에 office까지 돈다.
   <py> $T <quiz|office> --built <지은 폴더> --at <자리> --out 작업/<작업 폴더>/판정/<새 이름> [--이어]
        --이어는 멈춘 차례부터 잇는다(<out>/state.json).
+  <py> $T <quiz|office> --built <지은 폴더> --at <새 자리> --out <새 폴더> --가짜계정
+       계정만 가짜다 — Codex와 LLM은 진짜고, 노션 · 구글로 가는 요청은 이 프로세스가 띄운 가짜 서버(session7_fakes)로 간다. 로그인할 것도 치울 것도 없다.
+       부탁 글 · 스킬 · LLM이 하는 일을 볼 때 쓴다(로그인 화면, 노션 · 구글 독스에 그려진 모양은 실제 계정으로만 본다). 끝나면 가짜 계정에 남은 것을 <out>/가짜계정.json에
+       적는다. 서버가 이 프로세스 안에 있어 --이어는 되지 않는다.
   <py> $T 치우기 --at <자리>
        노션에 이 시험이 만든 페이지를 휴지통으로 보내고(전부터 있던 「내 학습 노트」는 건드리지 않는다), 구글 쪽에 남은 것은 목록으로 알린다 — 이 앱은 지우지 못한다.
   <py> $T <quiz|office> --plan        — 차례만 찍는다(아무것도 부르지 않는다)
@@ -41,6 +45,7 @@ from rehearsal_order import STUDENT_PYTHON, student_env      # noqa: E402
 import build_session7_projects as B      # noqa: E402
 import data_session7 as D      # noqa: E402
 import session7_lab_guides as L      # noqa: E402
+from session7_trials import FAKE_CLIENT      # noqa: E402
 
 NOTION_LOGIN = Path('D:/HYD-Practice/2026-12-11_통합78-새로짓기/notion-login')
 NOTE = {name: body for name, _, _, body, _ in D.SPARE_CARDS}
@@ -72,8 +77,29 @@ def plan(key):
 
 
 # ───────────── 학생의 PC ─────────────
+WORLD = {}      # --가짜계정일 때 학생 명령과 Codex가 돌리는 명령에 얹는 환경 — 노션 · 구글로 가는 요청만 가짜 서버로 돌린다(session7_fakes SITE)
+
+
+def fake_accounts(at):
+    """1회차부터 노트를 적어 온 학생의 가짜 노션과 빈 가짜 구글을 띄운다."""
+    import session7_fakes as FK
+    (at / 'site').mkdir(parents=True)
+    (at / 'site/sitecustomize.py').write_text(FK.SITE, encoding='utf-8', newline='\n')
+    web = FK.Web(FK.NotionData(D.SPARE_CARDS), FK.GoogleData(), FAKE_CLIENT)
+    WORLD.update({'PYTHONPATH': str(at / 'site'), 'TRIAL_HOSTS': json.dumps(web.hosts()), 'PYTHONDONTWRITEBYTECODE': '1'})
+    os.environ.update(WORLD)
+    return web
+
+
+def left_in(web):
+    """가짜 계정에 남은 것 — 노션 페이지와 줄, 드라이브의 문서 · 시트, 메일 초안, 보낸 메일(없어야 한다), 서버가 짚은 문제."""
+    n, g = web.notion, web.google
+    return {'노션': [{k: v.get(k) for k in ('title', 'kind', 'props', 'content')} for v in n.pages.values()], '드라이브': [{k: v.get(k) for k in ('title', 'mimeType', 'text', 'rows', 'charts')} for v in g.files.values()],
+            '초안': g.drafts, '보낸 메일': g.sent, '공유': g.shared, '문제': web.problems}
+
+
 def env_for(home):
-    return student_env() | {'USERPROFILE': str(home), 'HOME': str(home), 'PYTHONIOENCODING': 'utf-8', 'PYTHONUNBUFFERED': '1'}      # 파이프로 주고받는 글자표만 맞춘다
+    return student_env() | {'USERPROFILE': str(home), 'HOME': str(home), 'PYTHONIOENCODING': 'utf-8', 'PYTHONUNBUFFERED': '1'} | WORLD      # 파이프로 주고받는 글자표만 맞춘다
 
 
 def command(lab, home, *args, stdin=''):
@@ -216,6 +242,12 @@ def go(key, items, lab, home, at, out, record, state):
                 record.append({'단계': step, '멈춤': f'Codex가 적은 범위가 흐름과 다릅니다 — {written}'})
                 save(out, record, state)
                 raise SystemExit(f'{step}: 로그인 설정의 범위 {written} ≠ {want}')
+            if WORLD:
+                code, text = command(lab, home, 'login', 'google')
+                record.append({'단계': step, '명령': 'python run.py login google', '끝 코드': code, '출력': text.splitlines()[:40]})
+                if code:
+                    raise SystemExit(f'{step}단계 로그인이 끝 코드 {code}로 멈췄습니다.\n{text[-800:]}')
+                continue
             google = home / '.hyd-course' / 'login' / 'google'
             shutil.rmtree(google, ignore_errors=True)
             shutil.copytree(at / 'google', google)
@@ -277,6 +309,7 @@ def main():
     p.add_argument('--out', type=Path)
     p.add_argument('--notion-login', type=Path, default=NOTION_LOGIN)
     p.add_argument('--이어', dest='resume', action='store_true')
+    p.add_argument('--가짜계정', dest='fake', action='store_true')
     a = p.parse_args()
     if a.plan:
         for step, item in plan(a.what):
@@ -290,8 +323,10 @@ def main():
     if a.what == '치우기':
         tidy(at)
         return 0
-    items, home, out = plan(a.what), at / 'home', a.out.resolve()
+    items, home, out, web = plan(a.what), at / 'home', a.out.resolve(), None
     if a.resume:
+        if a.fake:
+            raise SystemExit('--가짜계정은 이어 돌리지 못합니다 — 가짜 서버가 앞 프로세스와 함께 끝났습니다.')
         record, state = (json.loads((out / x).read_text(encoding='utf-8')) for x in ('record.json', 'state.json'))
         lab = at / a.what / B.LABS[a.what]['name']
         if not (lab / '.env').exists() and state['다음'] > 0:
@@ -302,11 +337,20 @@ def main():
         out.mkdir(parents=True)
         lab = unpack(a.built, a.what, at / a.what)
         record, state = [], {'다음': 0}
+        if a.fake:
+            web = fake_accounts(at)
+            if a.what in B.GOOGLE_LABS:
+                (lab / B.CLIENT_FILE).write_text(json.dumps({'installed': {'client_id': FAKE_CLIENT['id'], 'client_secret': FAKE_CLIENT['secret']}}), encoding='utf-8')
+            code, text = command(lab, home, 'login', 'notion')
+            if code:
+                raise SystemExit(f'가짜 노션 로그인이 끝 코드 {code}로 멈췄습니다.\n{text[-800:]}')
     try:
         go(a.what, items, lab, home, at, out, record, state)
     finally:
         save(out, record, state)
         (lab / '.env').unlink(missing_ok=True)
+        if web:
+            (out / '가짜계정.json').write_text(json.dumps(left_in(web), ensure_ascii=False, indent=1, default=str) + '\n', encoding='utf-8', newline='')
         with (at / '만든것.txt').open('a', encoding='utf-8', newline='\n') as f:
             for r in record:
                 for line in r.get('출력', []) if r.get('명령', '').endswith('setup') else []:

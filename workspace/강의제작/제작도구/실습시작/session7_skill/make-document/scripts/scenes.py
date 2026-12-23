@@ -221,7 +221,7 @@ def draw_scenes(p, c):
 
 
 def draw_board(p, c):
-    from slides import plot
+    from slides import legend, plot
     d, cards, g = p.d, c['숫자들'], c['그래프']
     y0, y1 = p.room(c)
     n, gap, w = len(cards), 0.18, 3.55
@@ -240,13 +240,8 @@ def draw_board(p, c):
     pw = W - MX - x
     p.shape('면', x, y0, pw, y1 - y0, fill=WHITE, line=d.grey, thick=1, round_=0.2)
     p.text(x + 0.35, y0 + 0.2, pw - 0.7, 0.4, g['이름'], 18, d.dark, bold=True, least=14, what='그래프 이름')
-    if g.get('비교 값들'):                                       # 무엇이 무엇인지
-        at = x + 0.37
-        for name, color in ((g.get('비교 이름') or '전', shade(d.main, 0.82, 0.35)), (g.get('값 이름') or '이번', d.main)):
-            p.shape('원', at, y0 + 0.73, 0.15, 0.15, fill=color)
-            p.text(at + 0.22, y0 + 0.65, 1.6, 0.3, name, 13, d.muted, least=11, what='이름', anchor='middle')
-            at += 0.5 + p.wide(name, 13)
-    top = y0 + (0.95 if g.get('비교 값들') else 0.65)
+    down = legend(p, g, x + 0.37, y0 + 0.65)
+    top = y0 + 0.65 + down
     plot(p, g, x + 0.2, top, pw - 0.4, y1 - top - 0.75)
     p.text(x + 0.35, y1 - 0.68, pw - 0.7, 0.5, c['읽는 법'], 16, d.dark, bold=True, anchor='middle', least=13, what='읽는 법')
 
