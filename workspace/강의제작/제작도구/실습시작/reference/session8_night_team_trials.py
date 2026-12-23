@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+from importlib import util
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -21,15 +22,24 @@ import build_session8_night as B  # noqa: E402
 KEY = 'sk-fake-session8-night'
 WORK = {1: ['쿨러 핀 세척'], 2: ['라인 환기 점검'], 3: ['쿨러 팬 벨트 교체'], 4: ['주 펌프(A) 축 씰 교체'], 5: ['쿨러 팬 점검', '표에 없는 일']}
 ASSET = {1: 'HYD-02', 2: 'HYD-09', 3: 'HYD-16', 4: 'HYD-18', 5: 'HYD-03'}
+DECIDE = lambda head: {'정할 것': head, '왜 지금': '팬 진동이 오르는 중이다', '고를 수 있는 것': [{'고르면': '3호기를 오늘 넣는다', '그러면': '환기 점검이 밀린다'}, {'고르면': '그대로 둔다', '그러면': '3호기가 멈출 수 있다'}]}
 ANSWER = lambda n: {'원인': f'사건 {n}의 원인', '근거': '값', '지금 할 조치': '없음', '정비': WORK[n], '확인하지 못한 것': '없음'}
-STUB = '''"""시험용 가짜 그래프 — data/model/graph.json을 메모리에서 읽어 도구가 쓰는 쿼리 하나에만 답한다."""
+STUB = '''"""시험용 가짜 그래프 — data/model/graph.json을 메모리에서 읽어 도구가 쓰는 쿼리에만 답한다."""
 import json
 from pathlib import Path
 G = json.loads((Path(__file__).resolve().parents[2] / 'data/model/graph.json').read_text(encoding='utf-8'))
 N = {n['props']['id']: n['props'] for n in G['nodes']}
 class GraphError(Exception): pass
 class LabDbOff(Exception): pass
+TO = lambda kind, a: {r['b'] for r in G['rels'] if r['type'] == kind and r['a'] == a}
 def run(query, params=None, read_only=False):
+    if 'HAS_COMPONENT' in query and 'CAUSES' in query:
+        parts = TO('HAS_COMPONENT', params['asset'])
+        can = sorted({r['a'] for r in G['rels'] if r['type'] == 'CAUSES' and TO('OCCURS_IN', r['b']) & parts})
+        return {'columns': [], 'rows': [[i, N[i]['name']] for i in can if params.get('id', i) == i]}
+    if 's.limit' in query:
+        s = N.get(params['id'], {})
+        return {'columns': [], 'rows': [[s.get('limit'), s.get('limit_direction')]] if s else []}
     if 'EVIDENCED_BY' in query:
         got = [N[r['b']] for r in G['rels'] if r['type'] == 'EVIDENCED_BY' and r['a'] == params['id']]
         return {'columns': [], 'rows': [[N[params['id']]['name'], e['name'], e['tag'], e['windowSeconds'], e['expect'], e['threshold'], e['rule']] for e in sorted(got, key=lambda e: e['id'])]}
@@ -105,14 +115,14 @@ class Relay(BaseHTTPRequestHandler):
                 return ask(call(1, 'read_values', {'asset': 'HYD-03', 'tag': 'CE', 'start': '2026-12-04T04:00:00+09:00', 'end': '2026-12-04T06:00:00+09:00'}))
             if '「이어지는 것 1」 줄' in user and state['silent']:
                 return say({'짚은 것': '판정 칸을 빠뜨렸다'})
-            wrong = re.search(r'「미룸 5-1」 줄\n.*미뤄도 된다', user)
+            wrong = re.search(r'「미룸 5-1」 줄\n.*미뤄도 된다', user) or ('조사한 답에 없는 숫자다 — 9.99' in user)
             return say({'판정': '다르다' if wrong else '맞다', '짚은 것': '냉각 효율이 떨어지는 중이다' if wrong else '없음', '본 자료': 'HYD-03 CE 74.44 %'})
-        keys = re.findall(r'(?m)^- (\d+-\d+) ·', user.split('다음 근무일로 미룬 정비')[1])
-        final = lambda bad: say({'정할 것': ['3호기를 오늘 볼지'], '미룬 정비': {k: {'판단': '미뤄도 된다' if bad or k != '5-1' else '미루면 안 된다', '까닭': f'{k}의 까닭'} for k in keys},
-                                 '이어지는 것': [{'사건': [3, 5], '알게 된 것': '16호기도 팬 진동부터 시작했다'}], '확인하지 못한 것': ['18호기 펌프 케이스 온도']})
+        keys = re.findall(r'답에 쓸 번호 (\d+-\d+)', user)
+        final = lambda bad: say({'정할 것': [DECIDE('3호기를 오늘 볼까요?')], '미룬 정비': {k: {'판단': '미뤄도 된다' if bad or k != '5-1' else '미루면 안 된다', '까닭': f'{k}의 까닭'} for k in keys},
+                                 '이어지는 것': [{'사건': [3, 5], '알게 된 것': '16호기 HYD-16도 팬 진동부터 시작했고 HYD-03이 뒤를 따른다'}], '확인하지 못한 것': ['18호기 펌프 케이스 온도']})
         if '확인하다 짚인 곳' in user:
             state['fix'] = user
-            return say({'미룸 5-1': {'판단': '미루면 안 된다', '까닭': '냉각 효율이 74.44 %까지 떨어졌다'}, '오늘 3-1': '코드가 옮긴 줄을 바꾸려 한다', '이어지는 것 1': '짚지 않은 줄을 바꾸려 한다', '정할 것 1': '3호기를 오늘 넣고 무엇을 뺄지'})
+            return say({'미룸 5-1': {'판단': '미루면 안 된다', '까닭': '냉각 효율이 74.44 %까지 떨어졌다'}, '오늘 3-1': '코드가 옮긴 줄을 바꾸려 한다', '이어지는 것 1': '짚지 않은 줄을 바꾸려 한다', '정할 것 1': DECIDE('3호기를 오늘 넣고 무엇을 뺄까요?')})
         if turn == 0:
             state['lead'] = user
             return ask(call(1, 'ask_investigator', {'incident': 5, 'question': '3호기를 월요일까지 두어도 되나?'}))
@@ -146,13 +156,14 @@ def main():
         return r.returncode, (r.stdout + r.stderr).decode('utf-8')
 
     night = lab / 'output/nights/2026-12-03'
+    page = lambda name: (night / name).read_text(encoding='utf-8')
     code, said = run('investigate')
     check(code != 0 and '사건 목록이 아직 없습니다' in said, '사건 목록이 없으면 무엇을 먼저 할지 알리고 멈춘다')
     code, said = run('detect')
     check(code == 0 and '경보 12건' in said, 'detect — ' + said.strip().splitlines()[-1])
     code, said = run('chart', '16', '9', '--tags', 'VS1', 'CE', 'TS1')
     drawn = (lab / 'output/chart.html').read_text(encoding='utf-8')
-    check(code == 0 and drawn.count('<polyline') == 6 and drawn.count('stroke-dasharray') == 3 * 3 + 3, 'chart — 두 설비 센서 셋씩, 경보마다 세로선')
+    check(code == 0 and drawn.count('<polyline') == 6 and drawn.count('stroke-dasharray="3 4"') == 3 * 3 + 3 and all(x in drawn for x in ('멈추는 값 65', '경보 기준 1.2', '경보 기준 70')), 'chart — 두 설비 센서 셋씩, 경보마다 세로선, 경보 기준과 멈추는 값에 가로선')
     code, said = run('chart', '9', '13', '--tags', 'CE', 'TS4')
     drawn = (lab / 'output/chart.html').read_text(encoding='utf-8')
     check(code == 0 and drawn.count('<polyline') == 3 and '이 설비에는 이 센서가 없습니다' in drawn, 'chart — 견주는 설비 하나에만 없는 센서는 없다고 적고 나머지를 그린다')
@@ -161,12 +172,20 @@ def main():
     code, said = run('each', '1', '3', '7')
     judged = json.loads((lab / 'output/trace/2026-12-03--alarm-3.json').read_text(encoding='utf-8'))['steps'][0]['tool_runs'][0]
     judged = judged['result'] if isinstance(judged['result'], dict) else json.loads(judged['result'])
-    check(code == 0 and '판단_기능이_낸_것' in judged and len(judged['판단_기능이_낸_것']['후보마다_판정']) == 3, f'each — 새 설비 9호기도 판단 기능이 돈다(1순위 {judged.get("판단_기능이_낸_것", {}).get("1순위_조치")})')
+    check(code == 0 and '판단_기능이_낸_것' in judged and len(judged['판단_기능이_낸_것']['후보마다_판정']) == 3 and '추천안 3장을 받았습니다' in page('each.html') and 'data-now="1"' in page('each.html'), f'each — 추천안이 한 화면에 모이고, 새 설비 9호기도 판단 기능이 돈다(1순위 {judged.get("판단_기능이_낸_것", {}).get("1순위_조치")})')
     code, said = run('group')
     made = json.loads((night / 'incidents.json').read_text(encoding='utf-8'))
     want = json.loads((B.REFERENCE / 'incidents_2026-12-03.json').read_text(encoding='utf-8'))
     check(code == 0 and [i['alarms'] for i in made] == [i['alarms'] for i in want], f'group — 경보 12건이 사건 {len(made)}개, 네 대는 묶고 16 · 18호기는 떼었다')
-    check('답안지의 사건 5개 가운데 똑같이 묶은 것 5개' in said, 'group — 답안지와 맞댄다')
+    check('답안지의 사건 5개 가운데 똑같이 묶은 것 5개' in said and all(x in page('groups.html') for x in ('경보 12건이 사건 5개가 됐습니다', '모두 똑같이 묶였습니다', '한 사건으로 묶음', '따로 둠', '도구로 찾아본 것')), 'group — 답안지와 맞대고, 에이전트가 묶고 뗀 까닭까지 한 화면에 보인다')
+    check('href="groups.html"' in page('each.html'), '앞 단계의 화면에서 새 화면으로 건너간다')
+    p = lab / 'app/features/incident_expected.csv'
+    keep = p.read_text(encoding='utf-8')
+    p.write_text(keep.replace(',8,', ',7 8 9 10,').replace(',7 9 10,', ',99,'), encoding='utf-8')
+    code, said = run('group')
+    check(code == 0 and '답안지에는 경보 7 · 8 · 9 · 10이 한 사건인데, 지금 묶음은 7 · 9 · 10 / 8입니다' in said and '답안지와 다르게 묶인 곳' in page('groups.html'), 'group — 답안지와 다르게 묶이면 어느 경보인지 알린다')
+    p.write_text(keep, encoding='utf-8')
+    run('group')
     p = lab / 'app/features/group.py'
     keep = p.read_text(encoding='utf-8')
     for text, word in (("def make_groups(a, s):\n    return {'groups': [{'alarms': [1, 2]}], 'maybe': []}\n", '빠진 경보'), ("def make_groups(a, s):\n    return 1 / 0\n", 'group.py:2'), ("def other():\n    pass\n", 'make_groups(alarms, settings)가 아직 없습니다')):
@@ -177,9 +196,12 @@ def main():
     code, said = run('investigate')
     got = json.loads((night / 'answers.json').read_text(encoding='utf-8'))
     check(code == 0 and [a['incident'] for a in got['answers']] == [1, 2, 3, 4, 5] and all(a['status'] == '답함' for a in got['answers']), 'investigate — 사건 다섯에 모두 답')
-    check(state['most'] >= 4, f'동시에 돈다(한때 {state["most"]}개가 함께 물었다 · 벽시계 {got["wall_seconds"]}초 · 따로 더하면 {sum(a["seconds"] for a in got["answers"]):.1f}초)')
+    alone_s = sum(a['seconds'] for a in got['answers'])
+    check(got['wall_seconds'] < alone_s * .6, f'동시에 돈다 — 벽시계 {got["wall_seconds"]}초, 하나씩 더하면 {alone_s:.1f}초(한때 {state["most"]}개가 함께 물었다)')
     by = {a['incident']: a for a in got['answers']}
     check(by[4]['work'] == [{'정비': '주 펌프(A) 축 씰 교체', '설비 정지 시간': '4', '정비 시간': '4', '부품': 'P-PMP-SEAL'}], '정비 시간은 표준 작업 표에서 코드가 옮긴다')
+    check(by[2]['work'] == [{'정비': '라인 환기 점검', '설비 정지 시간': '0', '정비 시간': '2', '부품': ''}], '라인에 한 번 하는 정비는 대수를 곱하지 않는다')
+    sys.path.insert(0, str(lab))
     check(by[5]['work'][1] == {'정비': '표에 없는 일', '표에 없음': True}, '표에 없는 정비 이름은 그렇다고 남긴다')
     ones = [s for s in state['seen'] if len(s[0]) == 1 and s[1] == 0]
     text = next(s[2] for s in ones if s[0] == [2])
@@ -188,9 +210,20 @@ def main():
     ran = trace['steps'][0]['tool_runs']
     leak = ran[0]['result'] if isinstance(ran[0]['result'], dict) else json.loads(ran[0]['result'])
     check(all(r['status'] == 'ok' for r in ran) and leak['result'] == '확인하지 못했다' and any('재지 않는 값' in e.get('why', '') for e in leak['evidence']), '18호기 누설 — 케이스 온도는 재지 않아 확인하지 못했다로 온다')
+    spec = util.spec_from_file_location('tools', lab / 'app/features/investigator/tools.py')
+    tools = util.module_from_spec(spec)
+    spec.loader.exec_module(tools)
+    said = tools.compare_evidence('HYD-13', '2026-12-04T01:41:35+09:00', 'cause:fan-drive-fault').get('error', '')
+    check('부품이 달려 있지 않습니다' in said and '냉각수 유량 부족(cause:hx-coolant-flow-low)' in said and '팬' not in said.split('이 설비에서 생길 수 있는 원인')[1], f'물로 식히는 설비에 팬 원인을 대지 못한다 — {said[:80]}')
+    said = tools.compare_evidence('HYD-16', '2026-12-04T03:58:00+09:00', 'cause:fan-drive-fault').get('error', '')
+    check('경보가 울린 시각이 아닙니다' in said, '설비가 멈춘 뒤의 값으로 원인을 찾지 못한다')
+    left = tools.read_margin('HYD-18', 'PS1')
+    check(left['stops_at'] == 130 and left['reaches_at'].startswith('2026-12-09T08'), f'2편에서 만드는 계산 도구 — 18호기 압력 {left["now"]}, 멈추는 값에 {left["reaches_at"]}')
+    given = B.build(root / '받는판', reference=False, values=False)
+    check('def read_margin' not in (Path(given) / 'app/features/investigator/tools.py').read_text(encoding='utf-8'), '계산 도구는 학생이 받는 폴더에 없다')
     code, said = run('alone')
     al = json.loads((night / 'alone.json').read_text(encoding='utf-8'))
-    check(code == 0 and all(a['status'] == '답함' for a in al['answers']) and len(al['answers']) == 5, f'alone — 하나에게 한꺼번에 다섯({al["wall_seconds"]}초)')
+    check(code == 0 and all(a['status'] == '답함' for a in al['answers']) and len(al['answers']) == 5 and page('answers.html').count('class="two"') == 10 and '답을 다 받기까지' in page('answers.html'), f'alone — 하나에게 한꺼번에 다섯({al["wall_seconds"]}초), 두 방법의 답이 사건마다 나란히 보인다')
     state['fail'] = 3
     code, said = run('investigate')
     got = json.loads((night / 'answers.json').read_text(encoding='utf-8'))
@@ -207,24 +240,32 @@ def main():
     code, said = run('order')
     check(code != 0 and '표에 없는 일' in said, 'order — 표준 작업 표에 없는 정비가 있으면 순서를 정하지 않고 알린다')
     five['answers'][4]['work'] = five['answers'][4]['work'][:1]
+    moved = json.loads(json.dumps(five))
+    moved['answers'][3]['경보'] = moved['answers'][2]['경보']
+    (night / 'answers.json').write_text(json.dumps(moved, ensure_ascii=False), encoding='utf-8')
+    code, said = run('order')
+    check(code != 0 and '사건 4의 답은 지금과 다르게 묶였을 때' in said, 'order — 다시 묶어 사건이 달라졌으면 옛 답을 다른 설비에 붙이지 않고 멈춘다')
     (night / 'answers.json').write_text(json.dumps(five, ensure_ascii=False), encoding='utf-8')
     code, said = run('order')
     plan = json.loads((night / 'order.json').read_text(encoding='utf-8'))
-    check(code == 0 and plan['할 일을 모두 더하면'] == 8 and plan['오늘 쓸 수 있는 시간'] == 5 and plan['이미 잡힘'][0]['정비'] == '쿨러 핀 세척', f'order — 할 일 8시간, 쓸 수 있는 5시간. 오늘 {[w["정비"] for w in plan["오늘"]]} · 미룸 {[w["정비"] for w in plan["미룸"]]}')
+    check(code == 0 and plan['할 일을 모두 더하면'] == 8 and plan['오늘 쓸 수 있는 시간'] == 5 and plan['이미 잡힘'][0]['정비'] == '쿨러 핀 세척' and '새로 할 정비는 8시간인데, 오늘 쓸 수 있는 시간은 5시간입니다' in page('order.html'), f'order — 할 일 8시간, 쓸 수 있는 5시간. 오늘 {[w["정비"] for w in plan["오늘"]]} · 미룸 {[w["정비"] for w in plan["미룸"]]}')
     code, said = run('report')
     made = json.loads((night / 'report.json').read_text(encoding='utf-8'))
     check(code == 0 and len(made['물은 것']) == 1 and '74 %' in made['물은 것'][0]['answer'], 'report — 되묻고 받은 답이 보고서에 남는다')
     check('1번까지만 묻습니다' in state['refused'], 'report — 한 사건에 두 번째 물음은 막는다')
     before = [m['role'] for m in state['again'][0]]
     check(before[0] == 'system' and before.count('tool') >= 1 and before[-1] == 'user' and before[-2] == 'assistant', f'되묻기 — 처음 조사한 대화가 그대로 함께 간다({len(before)}개의 글)')
-    check([w['정비'] for w in made['오늘']] == [w['정비'] for w in plan['오늘']] and all(w['까닭'].endswith('의 까닭') for w in made['미룸']) and (night / 'report.html').is_file(), 'report — 순서와 시간은 코드가 옮기고 까닭은 에이전트가 쓴다')
+    check([w['정비'] for w in made['오늘']] == [w['정비'] for w in plan['오늘']] and all(w['까닭'].endswith('의 까닭') for w in made['미룸']) and page('report.html').count('class="way"') == 2 and 'data-now="5"' in page('report.html'), 'report — 고를 수 있는 것이 나란히 보이고, 순서와 시간은 코드가 옮기고 까닭은 에이전트가 쓴다')
     check({w['key']: w['판단'] for w in made['미룸']} == {w['key']: '미뤄도 된다' for w in plan['미룸']}, 'report — 미룬 정비마다 정해진 말로 판단을 받는다')
+    late = next(w for w in made['미룸'] if w['key'] == '5-1')
+    check(late['까닭'] == '3호기 쿨러 팬 점검의 까닭' and list(late).index('까닭') == list(late).index('판단') + 1, f'report — 정비 앞에 붙은 번호를 부르는 이름으로 바꾸고, 판단 바로 아래에 까닭을 둔다 — {late["까닭"]}')
     code, said = run('review')
     made, log = (json.loads((night / n).read_text(encoding='utf-8')) for n in ('report.json', 'review.json'))
-    check(code == 0 and len(log) == 2 and [x['줄'] for x in log[0]['검토자']] == ['미룸 5-1'] and log[1]['검토자'] == [] and log[0]['검사 코드'] == [] == log[1]['검사 코드'], 'review — 줄마다 켠 검토자가 하나를 짚고, 고쳐 쓴 뒤 두 바퀴째는 이상 없음')
-    check(f'줄 {len(made["미룸"]) + 1}개를 검토자' in said and '2바퀴 — 줄 1개를 검토자 1개에게' in said, 'review — 판단한 줄마다 하나씩, 두 바퀴째는 고친 줄만 본다')
-    check([w['정비'] for w in made['오늘']] == [w['정비'] for w in plan['오늘']] and made['이어지는 것'][0]['알게 된 것'].startswith('16호기도') and made['정할 것'] == ['3호기를 오늘 넣고 무엇을 뺄지'], 'review — 짚지 않은 줄과 코드가 옮긴 줄은 그대로, 정할 것만 함께 바뀐다')
-    check(next(w for w in made['미룸'] if w['key'] == '5-1')['판단'] == '미루면 안 된다' and '앞서 쓴 보고서' in state['fix'] and '미룸 5-1: 냉각 효율이' in state['fix'], 'review — 종합 에이전트가 짚인 줄을 받아 고친다')
+    check(code == 0 and len(log) == 2 and [x['줄'] for x in log[0]['검토자']] == ['미룸 5-1'] and log[1]['검토자'] == [] and log[0]['검사 코드'] == [] == log[1]['검사 코드'], 'review — 줄마다 켠 검토자가 하나를 짚고, 고쳐 쓴 뒤 두 번째 확인은 이상 없음')
+    check(f'첫 번째 확인 — 보고서에서 확인할 줄 {len(made["미룸"]) + 2}개를' in said and '두 번째 확인 — 보고서에서 확인할 줄 2개를 검토자 에이전트 2개에게' in said and '미룸 5-1 3호기 쿨러 팬 점검: 냉각 효율이' in said, 'review — 정할 것 · 미룸 · 이어지는 것의 줄마다 하나씩, 두 번째는 고친 줄과 따라 바뀐 정할 것만 보고, 짚은 줄이 어느 설비의 무슨 정비인지 보인다')
+    check('앞에서 되물어서 받은 답' in state['fix'] and '74 %까지 내려왔습니다' in state['fix'] and '앞에서 되물어서 받은 답' not in state['lead'], 'review — 고쳐 쓰는 종합 에이전트도 되물어 받은 답을 읽는다(없으면 되물어 알아낸 것을 근거 없다며 지운다)')
+    check([w['정비'] for w in made['오늘']] == [w['정비'] for w in plan['오늘']] and made['이어지는 것'][0]['알게 된 것'] == '16호기도 팬 진동부터 시작했고 3호기가 뒤를 따른다' and made['정할 것'] == [DECIDE('3호기를 오늘 넣고 무엇을 뺄까요?')], 'review — 짚지 않은 줄과 코드가 옮긴 줄은 그대로, 정할 것만 함께 바뀐다')
+    check(next(w for w in made['미룸'] if w['key'] == '5-1')['판단'] == '미루면 안 된다' and '앞서 쓴 보고서' in state['fix'] and '미룸 5-1: 냉각 효율이' in state['fix'] and '"왜 지금": ' in state['fix'] and 'data-now="6"' in page('report.html') and 'report.html#checked' in page('groups.html'), 'review — 종합 에이전트가 짚인 줄을 받아 고친다')
     broken = json.loads(json.dumps(made))
     broken['오늘'][0]['정비 시간'] = 3.0
     broken['이어지는 것'][0]['알게 된 것'] = '16호기 팬 진동은 9.99였다'
@@ -232,8 +273,10 @@ def main():
     (night / 'report.json').write_text(json.dumps(broken, ensure_ascii=False), encoding='utf-8')
     code, said = run('review', '--no-fix')
     log = json.loads((night / 'review.json').read_text(encoding='utf-8'))
-    check(code == 0 and len(log) == 1 and {x['줄'] for x in log[0]['검사 코드']} == {f'오늘 {broken["오늘"][0]["key"]}', '이어지는 것 1'} and len(log[0]['검토자']) == 1, f'review --no-fix — 일부러 틀린 세 줄을 코드 둘 · 검토자 하나로 나눠 잡는다')
+    check(code == 0 and len(log) == 1 and {x['줄'] for x in log[0]['검사 코드']} == {f'오늘 {broken["오늘"][0]["key"]}'} and {x['줄'] for x in log[0]['검토자']} == {'미룸 5-1', '이어지는 것 1'} and '순서표 ' in log[0]['검사 코드'][0]['무엇이'], f'review --no-fix — 일부러 틀린 세 줄을 나눠 잡는다. 없는 숫자는 코드가 찾아 검토자에게 넘긴다 — {log[0]["검사 코드"]}')
     check(json.loads((night / 'report.json').read_text(encoding='utf-8')) == broken, 'review --no-fix — 보고서는 그대로 둔다')
+    code, said = run('show')
+    check(code == 0 and '화면: output/nights/2026-12-03/report.html' in said, 'show — 가장 뒤 단계의 화면을 다시 연다')
     state['silent'] = True
     code, said = run('review', '--no-fix')
     check('확인을 끝내지 못한 줄 1개' in said, 'review — 판정이 없는 답은 이상 없음으로 넘기지 않는다')
@@ -245,7 +288,17 @@ def main():
     p.write_text(keep + '{{원인}}', encoding='utf-8')
     code, said = run('investigate')
     check(code != 0 and '{{원인}}' in said and '채울 수 없는 자리' in said, '채울 수 없는 자리가 있으면 켜기 전에 멈춘다')
+    p.write_text(keep.replace('{{경보}}', '아래 경보'), encoding='utf-8')
+    code, said = run('investigate')
+    check(code != 0 and '{{경보}}' in said and '자리가 없습니다' in said, '사건마다 달라지는 것이 들어갈 자리가 빠지면 켜기 전에 멈춘다')
     p.write_text(keep, encoding='utf-8')
+    spec = util.spec_from_file_location('checking', lab / 'app/features/check_report.py')
+    m = util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    empty = {'오늘': [], '미룸': [{'key': '1-1', '사건': 1, '설비': 'HYD-22', '정비': '어큐뮬레이터 질소 보충', '정비 시간': 1.0}], '물은 것': []}
+    facts = {'경보': [{'asset': 'HYD-22'}], '사건': [], '순서': {'오늘': [], '미룸': empty['미룸'], '이미 잡힘': []}, '답': [], '이미 등록된 요청': [{'설비': 'HYD-22', '정비': '어큐뮬레이터 질소 보충', '상태': '대기', '번호': 'MR-2611-021'}], '줄': {'정할 것 1': '5호기를 세울지'}, '검토자가 본 자료': []}
+    found = [x['무엇이'] for x in m.check(empty, facts)]
+    check(any('MR-2611-021' in x for x in found) and any('5호기' in x and '울리지 않은' in x for x in found), f'검사 코드 — 이미 등록된 요청과 그 밤에 없던 설비를 짚는다 — {found}')
     leaked = [x.name for x in (lab / 'output').rglob('*') if x.is_file() and KEY in x.read_text(encoding='utf-8', errors='ignore')]
     check(not leaked, '키가 결과에 남지 않는다')
     (lab / '.env').unlink()

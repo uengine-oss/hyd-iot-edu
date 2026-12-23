@@ -26,6 +26,7 @@ import csv
 import re
 from collections import deque
 from datetime import datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -188,6 +189,7 @@ def watch(rule, moments):
     return out
 
 
+@lru_cache(maxsize=4)
 def night_span(night):
     """밤의 처음과 끝 — 맡은 설비가 남긴 값 가운데 가장 이른 시각과 가장 늦은 시각."""
     first, last = [], []

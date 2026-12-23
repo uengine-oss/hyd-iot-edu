@@ -45,7 +45,8 @@ class Relay(BaseHTTPRequestHandler):
         if user.startswith('같은 사건일'):
             answer = {'함께 묶을 것': '없음', '까닭': '달라진 값이 서로 다르다'}
         elif user.startswith('밤사이 사건마다'):
-            keys = re.findall(r'(?m)^- (\d+-\d+) ·', user.split('다음 근무일로 미룬 정비')[1])
+            state['lead'] = user
+            keys = re.findall(r'답에 쓸 번호 (\d+-\d+)', user)
             answer = {'정할 것': ['11호기 축 씰을 언제 바꿀지'], '미룬 정비': {k: {'판단': '미뤄도 된다', '까닭': '밤새 더 나빠지지 않았다'} for k in keys}, '이어지는 것': [], '확인하지 못한 것': []}
         elif user.startswith('회의에 낼 보고서의 한 줄'):
             answer = {'판정': '맞다', '짚은 것': '없음', '본 자료': 'PS1'}
@@ -53,11 +54,11 @@ class Relay(BaseHTTPRequestHandler):
             if turn == 0:
                 state['specs'] = body['tools']
                 cards = re.findall(r'(?m)^- 사건 (\d+) · (.+?) · 첫 경보 (\S+) ·', user)
-                works = re.findall(r'(?m)^- 설비 (.+?) / 할 일 (.+?) / 근거 (사건 \d+) / (.+)$', user)
-                state['asked'].append([(a, t) for a, t, _, _ in works])
+                works = re.findall(r'(?m)^- 설비 (.+?) / 할 일 (.+?) / (.+)$', user)
+                state['asked'].append([(a, t) for a, t, _ in works])
                 calls = [('write_incident_record', {'night': '2026-12-09', 'asset': a, 'first_alarm': t, 'cause': f'{a}의 원인'}) for _, a, t in cards]
-                calls += [('create_request', {'asset': a, 'task': t, 'source': s, 'due': (re.findall(r'\d{4}-\d\d-\d\d', d) or [''])[0]}) for a, t, s, d in works]
-                calls += [calls[-1], ('create_request', {'asset': 'HYD-05', 'task': '펌프 통째로 교체', 'source': '사건 1', 'due': '2026-12-10'})]
+                calls += [('create_request', {'asset': a, 'task': t, 'due': (re.findall(r'\d{4}-\d\d-\d\d', d) or [''])[0]}) for a, t, d in works]
+                calls += [calls[-1], ('create_request', {'asset': 'HYD-05', 'task': '펌프 통째로 교체', 'due': '2026-12-10'})]
             else:
                 state['back'] = [m['content'] for m in body['messages'] if m['role'] == 'tool']
         else:
@@ -121,7 +122,7 @@ def main():
         check(table(system / 'requests.csv') == before, '승인하기 전에는 정비 요청 서버에 아무것도 등록되지 않는다')
         check(len(table(system / 'incident_records.csv')) == 4, '사건 기록 네 건은 묻지 않고 바로 남는다')
         props = {t['function']['name']: t['function']['parameters']['properties'] for t in state['specs']}
-        check(set(props) == {'list_requests', 'create_request', 'write_incident_record'} and set(props['create_request']) == {'asset', 'task', 'due', 'source'}, '정비를 올릴 때 에이전트에게는 서버의 도구만, 시간 · 부품 · 요청한 사람 칸은 보이지 않는다')
+        check(set(props) == {'list_requests', 'create_request', 'write_incident_record'} and set(props['create_request']) == {'asset', 'task', 'due'}, '정비를 올릴 때 에이전트에게는 서버의 도구만, 시간 · 부품 · 근거 · 요청한 사람 칸은 보이지 않는다')
         check(sum('이미 올렸습니다' in x for x in state['back']) == 1 and sum('올릴 정비에 「HYD-05' in x for x in state['back']) == 1, '같은 정비 두 번과 보고서에 없는 정비는 받지 않는다')
         seal, fan = made['HYD-11', '주 펌프(A) 축 씰 교체'], made['HYD-14', '쿨러 팬 벨트 교체']
         check(seal['arguments']['due'] == '' and seal['arguments']['hours'] == 4 and seal['arguments']['parts'] == 'P-PMP-SEAL' and fan['arguments']['due'] == '2026-12-10', '미룬 정비는 언제까지가 비어 있고, 시간과 부품은 코드가 채운다')
@@ -131,7 +132,7 @@ def main():
         check(any('처짐 15 mm' in r['적힌 글'] for r in view['점검 기록']) and view['이미 등록된 요청']['requests'] == [] and view['생산 일정'][0]['설비'] == 'HYD-14' and all(vs1[k] in raw for k in ('한 시간 앞', '경보 때', '밤의 끝')),
               f'초안 옆에 기록이 그대로 붙는다 — 진동 {vs1["한 시간 앞"]} → {vs1["경보 때"]} → {vs1["밤의 끝"]}')
         page = (lab / 'output/approvals.html').read_text(encoding='utf-8')
-        check('번 — HYD-11 주 펌프(A) 축 씰 교체' in page and '<td class="">P-PMP-SEAL</td>' in page and '<td class="miss">(빈 칸)</td>' in page and '할 일<br>' in page and ' if empty' not in page, '승인 화면에 초안의 값과 빈 칸이 우리말 이름으로 보인다')
+        check(all(x in page for x in ('<b>11호기 주 펌프(A) 축 씰 교체</b>', '<dt>부품</dt><dd>P-PMP-SEAL</dd>', '<dt>언제까지</dt><dd class=empty>(빈 칸)</dd>', '처짐 15 mm', 'data-now="7"', 'nights/2026-12-09/report.html', '에이전트의 설명</h4><p>14호기의 원인</p>')), '승인 화면에 초안의 값과 빈 칸이 우리말 이름으로, 그 아래 에이전트의 설명이, 옆에 원래 기록이 보이고 앞 단계의 화면으로 건너간다')
         number = lambda key: str(pending()[key]['number'])
         code, said = run('approve', number(('HYD-01', '쿨러 핀 세척')), '--by', '홍길동')
         now = table(system / 'requests.csv')
@@ -160,6 +161,13 @@ def main():
         check([a['answer']['원인'][:6] for a in answers] == ['HYD-01', 'HYD-11', 'HYD-20', 'HYD-13', 'HYD-14'] and all(a['answer']['원인'][:6] in (lab / a['trace']).read_text(encoding='utf-8') for a in answers), '사건 번호가 밀려도 답과 실행 기록이 제 사건을 따라간다')
         check(state['asked'] == [[('HYD-20', '통신 점검'), ('HYD-14', '쿨러 팬 점검')]] or state['asked'] == [[('HYD-14', '쿨러 팬 점검'), ('HYD-20', '통신 점검')]], f'회의에서 정한 것과 기다리는 것은 다시 올리지 않는다 — 새로 올린 것 {state["asked"]}')
         silent = pending()['HYD-20', '통신 점검']
+        check(silent['arguments']['source'] == '20호기 01:17 경보' and pending()['HYD-13', '냉각수 스트레이너 청소']['arguments']['source'] == '13호기 02:01 경보', '정비 요청의 근거 — 사건 번호가 밀려도 어느 경보인지 그대로다')
+        page = json.loads((night / 'report.json').read_text(encoding='utf-8'))
+        told = {(w['설비'], w['정비']): w['결정'] for w in page['오늘'] + page['미룸']}
+        check(told['HYD-01', '쿨러 핀 세척'] == '승인 · MR-2612-007' and told['HYD-14', '쿨러 팬 벨트 교체'] == '반려 · 점검해 보고 정한다' and told['HYD-20', '통신 점검'] == '' and '회의에서 이미 정한 정비' in state['lead'] and '「지금 할 조치」)도 회의에서 함께 정했으니' in state['lead'], f'다시 돌린 보고서는 회의에서 정한 것을 안다 — {told["HYD-01", "쿨러 핀 세척"]}')
+        check(silent['received_at'].startswith('2026-12-10T'), f'승인 대기에 찍히는 날짜는 이야기 속 오늘이다 — {silent["received_at"]}')
+        code, said = run('registered')
+        check(code == 0 and 'MR-2612-007  1호기 쿨러 핀 세척' in said, 'registered — 정비팀에 등록된 요청을 우리말로 보인다')
         view = {v['name']: v.get('value') or v.get('problem') for v in silent['view']}
         check(view['센서가 잰 값'][0].get('마지막 값이 들어온 때', '').startswith('2026-12-10 01:1') and any('통신 모듈' in r['적힌 글'] for r in view['점검 기록']), f'값이 끊긴 설비는 마지막 값이 들어온 때를 보인다 — {view["센서가 잰 값"][0].get("마지막 값이 들어온 때")}')
         fan = pending()['HYD-14', '쿨러 팬 점검']

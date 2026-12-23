@@ -1,4 +1,5 @@
 """조사 에이전트가 쓸 도구 — 함수 하나가 도구 하나다. 앞 회차까지 만든 도구가 밤마다의 자료를 읽게 넓힌 판이고, 밤새 잰 값을 구간으로 읽는 도구와 설정이 바뀐 기록을 읽는 도구를 더했다."""
+import json
 from datetime import datetime, timedelta
 
 from app.utils import graph, nights
@@ -33,17 +34,25 @@ def compare_evidence(asset: str, alarm_time: str, cause_id: str) -> dict:
 
     Args:
         asset: 설비 코드(예: HYD-16).
-        alarm_time: 경보 시각(예: 2026-12-04T02:19:25+09:00). 구간은 이 시각에서 끝난다.
+        alarm_time: 그 설비의 경보가 울린 시각(예: 2026-12-04T02:19:25+09:00). 구간은 이 시각에서 끝난다. 경보가 울린 시각이 아니면 받지 않는다.
         cause_id: 볼 원인 후보의 id(그래프의 Cause 노드 id).
     """
     found = graph.run('MATCH (c:Cause {id: $id})-[:EVIDENCED_BY]->(e:Evidence) RETURN c.name, e.name, e.tag, e.windowSeconds, e.expect, e.threshold, e.rule ORDER BY e.id',
                       {'id': cause_id}, read_only=True)['rows']
     if not found:
         return {'error': f'그래프에 id가 {cause_id}인 원인이 없거나 이어진 증거가 없습니다. 고장 유형에서 CAUSES로 이어진 원인의 id를 찾아 넣으세요.'}
+    where = 'MATCH (c:Cause)-[:CAUSES]->(:FailureMode)-[:OCCURS_IN]->(:Component)<-[:HAS_COMPONENT]-(:Asset {id: $asset}) '
+    if not graph.run(where + 'WHERE c.id = $id RETURN c.id LIMIT 1', {'asset': asset, 'id': cause_id}, read_only=True)['rows']:      # 같은 경보라도 공랭 설비와 수랭 설비는 달린 부품이 다르다
+        can = graph.run(where + 'RETURN DISTINCT c.id, c.name ORDER BY c.id', {'asset': asset}, read_only=True)['rows']
+        return {'error': f'{asset}에는 「{found[0][0]}」이 생길 부품이 달려 있지 않습니다. 이 설비에서 생길 수 있는 원인: ' + (' · '.join(f'{n}({i})' for i, n in can) or '그래프에 없음')}
     try:
         end, have = datetime.fromisoformat(nights.iso(alarm_time)), nights.tags(asset)
+        rang = [datetime.fromisoformat(r['time']) for r in nights.alarms() if r['asset'] == asset]
     except nights.NightError as e:
         return {'error': str(e)}
+    if all(abs(end - r) > timedelta(minutes=1) for r in rang):
+        return {'error': f'{alarm_time}은 {asset}의 경보가 울린 시각이 아닙니다. 원인의 흔적은 경보가 울린 때의 값으로 봅니다 — 설비가 멈춘 뒤에는 값이 제자리로 돌아와 흔적이 사라집니다. '
+                         + (f'이 설비의 경보 시각: {" · ".join(r.isoformat() for r in rang)}' if rang else '이 설비에는 이 밤에 울린 경보가 없습니다. 값의 움직임은 read_values로 봅니다.')}
     checks = []
     for _, name, tag, window, expect, limit, rule in found:
         start = end - timedelta(seconds=window)
@@ -61,11 +70,11 @@ def compare_evidence(asset: str, alarm_time: str, cause_id: str) -> dict:
 
 
 def read_values(asset: str, tag: str, start: str, end: str) -> dict:
-    """설비 하나의 센서 하나가 밤새 어떻게 움직였는지 읽는다. 구간을 여덟으로 나눠 평균과 가장 낮은 값 · 가장 높은 값을 돌려준다. 값이 오르내린 모양이나 다른 설비와의 차이를 볼 때 쓴다.
+    """설비 하나의 센서 하나가 밤새 어떻게 움직였는지 읽는다. 구간을 여덟으로 나눠 평균과 가장 낮은 값 · 가장 높은 값을, 그리고 그 구간의 마지막에 잰 값을 돌려준다. 긴 구간의 평균은 그 끝에 잰 값과 다르니, 어느 때의 값을 알고 싶으면 그 때의 둘레를 짧게 읽는다. 값이 오르내린 모양이나 다른 설비와의 차이를 볼 때 쓴다.
 
     Args:
         asset: 설비 코드(예: HYD-09).
-        tag: 센서 이름(예: TS1 유온 · CE 냉각 효율 · VS1 팬 진동 · TS4 캐비닛 온도 · PS1 토출 압력 · FS1 유량 · FS2 냉각수 유량).
+        tag: 센서 이름 하나(예: TS1). TS1은 유온, CE는 냉각 효율, VS1은 팬 진동, TS4는 캐비닛 온도, PS1은 토출 압력, FS1은 유량, FS2는 냉각수 유량이다.
         start: 구간의 처음 시각(예: 2026-12-04T01:00:00+09:00).
         end: 구간의 끝 시각.
     """
@@ -75,7 +84,7 @@ def read_values(asset: str, tag: str, start: str, end: str) -> dict:
         return {'error': str(e)}
     if tag not in have:
         return {'error': f'{asset}의 값 기록에 {tag}가 없습니다.', 'tags': sorted(have)}
-    return {'asset': asset, 'tag': tag, 'parts': got} if got else {'asset': asset, 'tag': tag, 'parts': [], 'note': f'그 구간에 들어온 값이 없습니다. 마지막 값은 {have[tag][-1][0]}입니다.'}
+    return {'asset': asset, 'tag': tag, 'parts': got, 'last': dict(zip(('measured_at', 'value'), [r for r in nights.values(asset, tag, start, end) if r[2] == 'good'][-1][:2]))} if got else {'asset': asset, 'tag': tag, 'parts': [], 'note': f'그 구간에 들어온 값이 없습니다. 마지막 값은 {have[tag][-1][0]}입니다.'}
 
 
 def read_settings_log(asset: str) -> dict:
@@ -104,12 +113,12 @@ def read_deadlines(asset: str, alarm_time: str) -> dict:
 
 
 def judge_actions(asset: str, alarm_time: str) -> dict:
-    """쿨러 경보에서 설비를 세우지 않고 당장 할 수 있는 조치(팬 최대 운전 · 부하 낮추기)마다 지금 해도 되는지와 순위를 앞 회차에 만든 판단 기능에 맡겨 받아 온다. 판정과 순위는 그대로 쓴다.
-    쿨러 경보가 아니면 쓰지 않는다. 이 도구는 설비를 움직이지 않는다.
+    """쿨러 경보에서 설비를 세우지 않고 당장 할 수 있는 조치(팬 최대 운전 · 부하 낮추기)마다 해도 되는지와 순위를 앞 회차에 만든 판단 기능에 맡겨 받아 온다. 판정과 순위는 그대로 쓴다.
+    넣은 시각의 설비 상태(설정 · 쿨러 상태 · 주변 온도)로 판단한다. 쿨러 경보가 아니면 쓰지 않는다. 이 도구는 설비를 움직이지 않는다.
 
     Args:
         asset: 설비 코드(예: HYD-02).
-        alarm_time: 경보 시각(예: 2026-12-04T01:04:55+09:00).
+        alarm_time: 판단할 때의 시각 — 경보 시각이나 그 뒤의 시각(예: 2026-12-04T01:04:55+09:00).
     """
     from data.judge import decide
     try:
@@ -133,4 +142,6 @@ def judge_actions(asset: str, alarm_time: str) -> dict:
         answer = decide.decide(facts)
     except decide.CannotDecide as why:
         return {'error': f'판단 기능이 판단하지 않았습니다 — {why}'}
-    return {'조치_이름': {i: name for i, name, _ in found}, '판단_기능이_낸_것': answer, '넣은_입력_데이터': facts}
+    answer = json.loads(json.dumps(answer, ensure_ascii=False).replace('안전(인터록 여유)', '이 조치를 했을 때 저절로 멈추는 온도까지 남을 여유')
+                        .replace('지금_설정_그대로면', '지금_설정을_그대로_두면_예상_유온_℃'))      # 무엇의 값인지, 지금인지 예상인지 헷갈리지 않게 이름에 적는다
+    return {'조치_이름': {i: name for i, name, _ in found}, '판단에_쓴_때': now, '판단_기능이_낸_것': answer, '넣은_입력_데이터': facts, '알림': f'{now[11:16]}의 상태로 셈한 예상이다. 그 뒤에 값이나 설정이 달라졌으면 지금의 예상이 아니다. 지금 유온과 지금 여유는 값 기록에서 읽어 적는다.'}

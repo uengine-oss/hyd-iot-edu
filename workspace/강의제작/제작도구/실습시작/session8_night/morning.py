@@ -46,7 +46,9 @@ def morning(args):
         ends = [n for n, x in enumerate(said) if x.startswith('실행 기록:')]
         for line in (said[ends[-1] + 1:] if ends else said)[-14:] if code == 0 else said[-14:]:
             A.say('      ' + line.strip())
-        if code:
+        if code and command == 'investigate' and any(a['status'] == '답함' for a in json.loads(nights.out('answers.json').read_text(encoding='utf-8'))['answers']):
+            A.say('      끝내지 못한 사건은 보고서에 그대로 남기고 이어 갑니다.')
+        elif code:
             raise A.Stop(f'여기서 멈췄습니다 — 고친 뒤 python run.py morning 을 다시 칩니다. 나온 글 전체: {log.relative_to(A.ROOT).as_posix()}')
         A.say(f'      {round(time.perf_counter() - at)}초')
     page = nights.out('report.html')

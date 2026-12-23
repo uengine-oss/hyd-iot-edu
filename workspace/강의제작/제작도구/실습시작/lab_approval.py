@@ -903,7 +903,7 @@ def write_page():
                                             for c in cols) + '</tr>' for r in log)
                  + '</tbody></table></div><p class="note">실행 결과는 아래 「결정을 마친 초안」에 있어요.</p>')
     page = ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD + f'<title>승인 대기와 결정 기록</title><style>{CSS}{CSS_MORE}</style></head>'
-            f'<body><main><h1>승인 대기와 결정 기록</h1><p class="sub">{e_(datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"))} · {PENDING}/ · {LOG}</p>{lead}'
+            f'<body><main><h1>승인 대기와 결정 기록</h1><p class="sub">{e_(now()[:16].replace("T", " "))} · {PENDING}/ · {LOG}</p>{lead}'
             + '<h2>승인 대기</h2>' + (''.join(entry_html(e) for e in waiting) or '<p class="note">지금 정할 초안이 없어요.</p>')
             + '<h2>결정 기록</h2>' + (table or '<p class="note">아직 결정한 것이 없어요.</p>')
             + ('<h2>결정을 마친 초안</h2>' + ''.join(entry_html(e) for e in reversed(done)) if done else '')

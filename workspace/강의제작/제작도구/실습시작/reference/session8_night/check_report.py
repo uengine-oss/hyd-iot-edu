@@ -12,14 +12,23 @@ def check(report, facts):
         want = {w['key']: w for w in facts['순서'][name]}
         for w in report[name]:
             line = f'{name} {w["key"]}'
-            if w['key'] not in want or any(w[k] != want[w['key']][k] for k in ('설비', '정비', '정비 시간')):
-                found.append({'줄': line, '무엇이': '계산한 순서표와 설비 · 정비 · 시간이 다르다'})
-            if any(r['설비'] in w['설비'] and r['정비'] == w['정비'] for r in facts['이미 등록된 요청']):
-                found.append({'줄': line, '무엇이': '이미 등록된 정비 요청과 겹친다'})
+            told = want.get(w['key'])
+            if told is None:
+                found.append({'줄': line, '무엇이': f'{w["설비"]} {w["정비"]} — 계산한 순서표의 「{name}」에 없는 줄이다'})
+            for k in ('설비', '정비', '정비 시간') if told else ():
+                if w[k] != told[k]:
+                    found.append({'줄': line, '무엇이': f'{told["설비"]} {told["정비"]} — {k}: 순서표 {told[k]} · 보고서 {w[k]}'})
+            for r in facts['이미 등록된 요청']:
+                if r['설비'] in w['설비'] and r['정비'] == w['정비']:
+                    found.append({'줄': line, '무엇이': f'{w["설비"]} {w["정비"]} — 이미 등록된 정비 요청 {r["번호"]}과 겹친다'})
+    ours = {f'{int(a["asset"][4:])}호기' for a in facts['경보']}
     known = ' '.join([str(a['answer']) for a in facts['답']] + [a['answer'] for a in report['물은 것']] + facts['검토자가 본 자료'])
     numbers = lambda text: set(re.findall(r'\d+\.\d+(?!\d|\s*시간)', text))      # 시간은 순서표에서 코드가 옮긴 값이라 위에서 이미 봤다
     for line, text in facts['줄'].items():
+        strange = sorted(set(re.findall(r'\d+호기', text)) - ours)
+        if strange:
+            found.append({'줄': line, '무엇이': f'그 밤에 경보가 울리지 않은 설비다 — {", ".join(strange)}'})
         lost = sorted(numbers(text) - numbers(known))
-        if lost:
-            found.append({'줄': line, '무엇이': f'조사한 답에도 검토자가 본 자료에도 없는 숫자다 — {", ".join(lost)}'})
+        if lost:                                                      # 여러 값으로 계산해 낸 숫자일 수 있어, 틀렸다고 하지 않고 검토자에게 넘긴다
+            found.append({'줄': line, '무엇이': f'조사한 답에 없는 숫자다 — {", ".join(lost)}', '따져 볼 것': True})
     return found

@@ -1,0 +1,4 @@
+alarm_id,asset,line,time,pattern,message,cleared_at
+1,HYD-22,6번 라인,2026-12-01T00:25:35+09:00,FAN_VIBRATION,팬 진동 상승 — VS1 > 1.2 and slope(VS1) > 0,
+2,HYD-01,2번 라인,2026-12-01T02:33:30+09:00,PUMP_LEAKAGE,펌프 내부 누설 — RUN_STATE == 'RUN' and LOAD >= 80 and PS1 < 165 and FS1 < 8.0,
+3,HYD-17,5번 라인,2026-12-01T04:08:40+09:00,COOLER_DEGRADATION,쿨러 성능 저하 — TS1 > 55 and TS2 > 52 and slope(TS1) > 0,

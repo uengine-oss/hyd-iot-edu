@@ -4,13 +4,13 @@
     python run.py review --no-fix   확인만 하고 고치지 않는다 — 일부러 틀리게 쓴 보고서를 넣어 볼 때 쓴다
 
 읽는 것은 output/nights/<밤>/report.json이다. 보고서의 줄은 「미룸 5-1」 · 「오늘 3-1」 · 「정할 것 1」 · 「이어지는 것 1」 · 「확인하지 못한 것 1」처럼 부른다(lines()).
-app/features/check_report.py에는 check(report, facts)가 있어야 한다. 짚인 곳의 목록 [{"줄": "오늘 3-1", "무엇이": "…"}, …]을 돌려준다(없으면 []).
+app/features/check_report.py에는 check(report, facts)가 있어야 한다. 짚인 곳의 목록 [{"줄": "오늘 3-1", "무엇이": "…"}, …]을 돌려준다(없으면 []). 틀렸다고 잘라 말할 수 없어 따져 봐야 하는 것에는 "따져 볼 것": True를 함께 넣는다 — 그 줄을 맡은 검토자에게 넘기고, 검토자가 맞다고 하면 짚은 것에서 뺀다.
     report   report.json 그대로
-    facts    {"경보": 그 밤 경보 목록, "사건": 사건 목록, "순서": order.json, "답": answers.json의 답 목록, "이미 등록된 요청": [{"설비", "정비", …}], "줄": {줄 이름: 그 줄의 글}, "검토자가 본 자료": [글, …]}
+    facts    {"경보": 그 밤 경보 목록, "사건": 사건 목록, "순서": order.json, "답": answers.json의 답 목록, "이미 등록된 요청": 그 밤이 오기 전에 정비팀에 등록되어 아직 끝나지 않은 요청 [{"설비", "정비", "상태", "번호"}], "줄": {줄 이름: 그 줄의 글}, "검토자가 본 자료": [글, …]}
 검토자 에이전트는 자료를 읽기만 한다. 보고서의 줄마다 하나씩 동시에 켜서 그 줄만 맡긴다 — 하나에게 보고서를 통째로 맡기면 읽을 것이 쌓여 느리고, 답이 길이 한도에 닿아 잘리기도 한다.
-    맡기는 줄은 에이전트가 판단한 「미룸」과 「이어지는 것」이다. 결과에는 「판정」(맞다 · 다르다)과 「짚은 것」(다르면 무엇이 다른지) 칸이 있어야 하고, 「본 자료」 칸이 있으면 함께 남긴다.
+    맡기는 줄은 에이전트가 쓴 「정할 것」 · 「미룸」 · 「이어지는 것」이다. 「확인하지 못한 것」은 맡기지 않는다. 결과에는 「판정」(맞다 · 다르다)과 「짚은 것」(다르면 무엇이 다른지) 칸이 있어야 하고, 「본 자료」 칸이 있으면 함께 남긴다.
 고치는 것은 종합 에이전트다. 짚인 줄과, 그 줄이 바뀌면 달라지는 「정할 것」만 다시 쓰고, 나머지 줄은 이 코드가 그대로 둔다.
-쓰는 것  output/nights/<밤>/review.json — 바퀴마다 코드가 짚은 것과 검토자가 짚은 것
+쓰는 것  output/nights/<밤>/review.json — 확인할 때마다 코드가 짚은 것과 검토자가 짚은 것
 """
 import importlib.util
 import json
@@ -27,6 +27,9 @@ VERDICT, FOUND, SEEN = '판정', '짚은 것', '본 자료'
 SAME, DIFFERENT = '맞다', '다르다'
 SETTINGS_KEYS = ('rounds',)
 ROUNDS_LIMIT = 3
+TURNS = ('', '첫 번째', '두 번째', '세 번째')
+READ, DOUBT = ('정할 것', '미룸', '이어지는 것'), '따져 볼 것'      # 검토자가 읽는 줄 · 코드가 검토자에게 넘기는 표시
+REQUESTS = A.ROOT.parent / 'maintenance-system/requests.csv'
 
 
 def add_arguments(parser):
@@ -49,10 +52,27 @@ def lines(report):
     return out
 
 
+def called(report, name):
+    """터미널에 보일 줄의 이름 — 번호만으로는 어느 줄인지 알 수 없어 설비와 정비를, 「정할 것」이면 묻는 말을 붙인다."""
+    kind, _, key = name.rpartition(' ')
+    if kind in ('오늘', '미룸'):
+        w = next((w for w in report[kind] if w['key'] == key), None)
+        return f'{name} {meeting.together(w["설비"])} {w["정비"]}' if w else name
+    v = report[kind][int(key) - 1] if kind == '정할 것' and key.isdigit() and int(key) <= len(report[kind]) else None
+    head = next(iter(v.values()), '') if isinstance(v, dict) else v
+    return f'{name} 「{head}」' if isinstance(head, str) and 0 < len(head) <= 60 else name
+
+
+def registered():
+    """그 밤까지 정비팀에 등록되어 아직 끝나지 않은 정비 요청 — 랩 폴더 옆 정비 시스템의 표에서 읽는다."""
+    if not REQUESTS.is_file():
+        return []
+    return [{'설비': r['asset'], '정비': r['task'], '상태': r['status'], '번호': r['request_id']} for r in nights.rows(REQUESTS) if r['requested_at'] <= nights.name() and (r['status'] != '완료' or r['due'] > nights.name())]
+
+
 def facts_of(report, seen=()):
-    _, taken = meeting.crew_hours()
     return {'경보': nights.alarms(), '사건': [{'incident': i['incident'], 'alarms': i['alarms']} for i in team.load_incidents()], '순서': meeting.read_json('order.json', 'order'),
-            '답': meeting.read_json('answers.json', 'investigate')['answers'], '이미 등록된 요청': taken, '줄': lines(report), '검토자가 본 자료': list(seen)}
+            '답': meeting.read_json('answers.json', 'investigate')['answers'], '이미 등록된 요청': registered(), '줄': lines(report), '검토자가 본 자료': list(seen)}
 
 
 def by_code(report, seen=()):
@@ -79,14 +99,14 @@ def tidy(got, who):
     return [{'줄': str(x.get('줄', '보고서')), **{k: v for k, v in x.items() if k != '줄'}} for x in got]
 
 
-def job_of(number, name, text, report):
+def job_of(number, name, text, report, hints=()):
     """줄 하나를 검토자에게 맡기는 글."""
     cards = '\n'.join(f'- 사건 {i["incident"]}: ' + ', '.join(f'{r["time"]} {r["asset"]} {r["message"].split(" — ")[0]}' for r in i['rows']) for i in team.load_incidents())
     asked = '\n'.join(f'- 사건 {a["incident"]}에게 「{a["question"]}」 → {a["answer"]}' for a in report['물은 것']) or '- 없음'
     span = detect.night_span(nights.folder())
-    j = team.job(number, f'회의에 낼 보고서의 한 줄입니다. 이 줄이 원래 기록과 맞는지 확인해 주세요. 다른 줄은 다른 검토자가 봅니다.\n\n「{name}」 줄\n{text}\n\n{nights.workdays()}. '
+    j = team.job(number, f'회의에 낼 보고서의 한 줄입니다. 이 줄이 원래 기록과 맞는지 확인해 주세요. 다른 줄은 다른 검토자가 봅니다.\n\n「{name}」 줄\n{text}\n\n' + ('검사 코드가 이 줄에서 찾은 것 — 값에서 계산해 낸 것이면 맞게 계산했는지, 아니면 어디서 나온 것인지 따져 주세요\n' + '\n'.join(f'- {h}' for h in hints) + '\n\n' if hints else '') + f'{nights.workdays()}. '
                  f'이 밤의 값 기록은 {span[0].isoformat()}부터 {span[1].isoformat()}까지 있습니다.\n\n사건과 경보\n{cards}\n\n종합 에이전트가 되물어서 받은 답\n{asked}', f'검토 — {name}', 'review')
-    j['run_name'] = f'{nights.name()}--review-{number}'
+    j['run_name'] = f'{nights.tag()}--review-{number}'
     return j
 
 
@@ -94,25 +114,25 @@ def look(args):
     """run.py가 줄마다 켜는 프로세스 하나 — 보고서의 줄 하나를 검토자에게 맡긴다(review가 부른다)."""
     number, item = int(args.targets[0]), json.loads(nights.out('review_lines.json').read_text(encoding='utf-8'))
     name, text = item['줄'][number % 100 - 1]
-    return A.run_jobs([job_of(number, name, text, item['보고서'])], args)
+    return A.run_jobs([job_of(number, name, text, item['보고서'], item['따져 볼 것'].get(name, []))], args)
 
 
-def by_reviewer(report, turn, only=None):
-    """보고서의 줄마다 검토자를 하나씩 켜 동시에 맡긴다 → 짚은 것의 목록. only = 이 줄들만(고쳐 쓴 뒤에는 고친 줄만 다시 본다)."""
+def by_reviewer(report, turn, only=None, hints=None):
+    """보고서의 줄마다 검토자를 하나씩 켜 동시에 맡긴다 → 짚은 것의 목록. only = 이 줄들만(고쳐 쓴 뒤에는 고친 줄만 다시 본다). hints = 검사 코드가 넘긴 것 {줄: [글]}."""
     if not (A.ROOT / 'app/features' / AGENT / 'instructions.md').is_file():
         return None
-    rows = [(k, v) for k, v in lines(report).items() if k.startswith(('미룸', '이어지는 것'))]
+    rows = [(k, v) for k, v in lines(report).items() if k.startswith(READ)]
     rows = [r for r in rows if only is None or r[0] in only]
-    nights.out('review_lines.json').write_text(json.dumps({'줄': rows, '보고서': report}, ensure_ascii=False), encoding='utf-8')
+    nights.out('review_lines.json').write_text(json.dumps({'줄': rows, '보고서': report, '따져 볼 것': hints or {}}, ensure_ascii=False), encoding='utf-8')
     if rows:
-        A.say(f'{turn}바퀴 — 줄 {len(rows)}개를 검토자 {len(rows)}개에게 동시에 맡깁니다.')
-    with ThreadPoolExecutor(max_workers=10) as pool:
+        A.say(f'{TURNS[turn]} 확인 — 보고서에서 확인할 줄 {len(rows)}개를 검토자 에이전트 {len(rows)}개에게 하나씩, 동시에 맡깁니다.')
+    with ThreadPoolExecutor(max_workers=6) as pool:
         got = list(pool.map(lambda k: one_line(turn * 100 + k, rows[k - 1][0]), range(1, len(rows) + 1)))
     return [x for x in got if x]
 
 
 def one_line(number, name):
-    trace, log = A.ROOT / 'output/trace' / f'{nights.name()}--review-{number}.json', nights.out(f'log-review-{number}.txt')
+    trace, log = A.ROOT / 'output/trace' / f'{nights.tag()}--review-{number}.json', nights.out(f'log-review-{number}.txt')
     trace.unlink(missing_ok=True)
     with open(log, 'w', encoding='utf-8', newline='\n') as f:
         try:
@@ -130,10 +150,11 @@ def one_line(number, name):
 def fixed(report, found, turn, args):
     """짚인 줄만 종합 에이전트에게 다시 쓰게 한다 → (고친 보고서, 글이 달라진 줄의 이름)."""
     now, names = lines(report), {x['줄'] for x in found}
-    message = ('\n\n앞서 쓴 보고서\n' + '\n'.join(f'- {k}: {v}' for k, v in now.items()) + '\n\n확인하다 짚인 곳\n'
+    parts = {f'정할 것 {k}': json.dumps(v, ensure_ascii=False) for k, v in enumerate(report['정할 것'], 1) if isinstance(v, dict)}      # 칸을 나눠 적은 줄은 그 칸이 보이게 준다
+    message = ('\n\n앞서 쓴 보고서\n' + '\n'.join(f'- {k}: {v}' for k, v in (now | parts).items()) + '\n\n확인하다 짚인 곳\n'
                + '\n'.join(f'- {x["줄"]}: {x["무엇이"]}' + (f' (본 자료: {x["본 자료"]})' if x.get('본 자료') else '') for x in found)
-               + '\n\n짚인 줄만 고쳐 주세요. 짚은 것이 맞는지 답과 비교해 보고, 맞으면 그 줄을 다시 쓰고, 짚은 것이 틀렸으면 그 줄은 빼고 냅니다. 고친 것 때문에 「정할 것」의 줄이 달라져야 하면 그 줄도 함께 냅니다. 마지막 답은 줄 이름을 이름으로 둔 JSON 객체 하나로 냅니다. '
-               '「미룸」 줄은 {"판단": "' + ' · '.join(meeting.VERDICTS) + ' 가운데 하나", "까닭": "한두 문장"}, 「이어지는 것」 줄은 {"사건": [번호], "알게 된 것": "한두 문장"}, 다른 줄은 글로 적습니다. '
+               + '\n\n짚인 줄만 고쳐 주세요. 「본 자료」는 검토자가 그 설비의 기록에서 직접 읽은 값이라 조사한 답에 없더라도 그대로 쓸 수 있습니다. 짚은 것이 맞는지 답과 비교해 보고, 맞으면 다른 곳만 그 값으로 바로잡아 그 줄을 다시 쓰고(맞는 이야기까지 지우지 않습니다), 짚은 것이 틀렸으면 그 줄은 빼고 냅니다. 고친 것 때문에 「정할 것」의 줄이 달라져야 하면 그 줄도 함께 냅니다. 마지막 답은 줄 이름을 이름으로 둔 JSON 객체 하나로 냅니다. '
+               '「미룸」 줄은 {"판단": "' + ' · '.join(meeting.VERDICTS) + ' 가운데 하나", "까닭": "한두 문장"}, 「이어지는 것」 줄은 {"사건": [번호], "알게 된 것": "한두 문장"}, 「정할 것」 줄은 앞서 쓴 것과 같은 칸으로 나눠 적습니다. 다른 줄은 글로 적습니다. '
                '지워야 할 줄은 null로 적습니다. JSON 앞뒤에 다른 글을 쓰지 않습니다.')
     got = meeting.ask_lead(message, f'-fix-{turn}', '짚인 줄 고쳐 쓰기', report['물은 것'], args)
     out = json.loads(json.dumps(report))
@@ -164,15 +185,21 @@ def review(args):
     rounds = min(ROUNDS_LIMIT, int(A.read_settings().get('rounds', 2))) if A.AGENT == AGENT else 1
     log, only, seen = [], None, list(report.get(SEEN, []))      # 앞 검토가 찾은 값으로 고쳐 쓴 줄을 「없는 숫자」로 잡지 않게 이어 준다
     for turn in range(1, rounds + 1):
-        code, agent = by_code(report, seen), by_reviewer(report, turn, only)
+        code, hints = by_code(report, seen), {}
+        for x in code or []:
+            if x.get(DOUBT) and x['줄'].startswith(READ):
+                hints.setdefault(x['줄'], []).append(x['무엇이'])
+        agent = by_reviewer(report, turn, only if only is None else only | set(hints), hints)
+        if agent is not None and code is not None:                    # 따져 볼 것은 검토자가 읽고 판정한다 — 확인을 끝내지 못한 줄이면 검토자의 목록에 남아 있다
+            code = [x for x in code if x['줄'] not in hints or not x.get(DOUBT)]
         seen += [x[SEEN] for x in agent or [] if x.get(SEEN)]
         if code is None and agent is None:
             raise A.Stop(f'확인할 것이 아직 없습니다 — {CODE}나 app/features/{AGENT}/를 먼저 채웁니다.')
-        log.append({'바퀴': turn, '검사 코드': code, '검토자': agent})
+        log.append({'차례': turn, '검사 코드': code, '검토자': agent})
         for who, got in (('검사 코드', code), ('검토자 에이전트', agent)):
-            A.say(f'{turn}바퀴 {who} — ' + ('아직 없음' if got is None else said(got)))
+            A.say(f'{TURNS[turn]} 확인 · {who} — ' + ('아직 없음' if got is None else said(got)))
             for x in got or []:
-                A.say(f'  {x["줄"]}: {x["무엇이"]}')
+                A.say(f'  {called(report, x["줄"])}: {x["무엇이"]}')
         found = [x for x in (code or []) + (agent or []) if not x.get('끝내지 못함')]
         if not found or args.no_fix or turn == rounds:
             break
@@ -180,10 +207,10 @@ def review(args):
         report, only = fixed(report, found, turn, args)
     report[SEEN] = list(dict.fromkeys(seen))
     left = (log[-1]['검사 코드'] or []) + (log[-1]['검토자'] or [])
-    report['검토'] = [f'{len(log)}번 확인했고 이상이 없습니다'] if not left else [f'고치지 못하고 남은 것 — {x["줄"]}: {x["무엇이"]}' for x in left]
+    report['검토'] = [f'「{" · ".join(READ)}」을 {len(log)}번 확인했고 이상이 없습니다. 「확인하지 못한 것」은 확인하지 않았습니다'] if not left else [f'고치지 못하고 남은 것 — {x["줄"]}: {x["무엇이"]}' for x in left]
     nights.out('review.json').write_text(A.hide(json.dumps(log, ensure_ascii=False, indent=1)) + '\n', encoding='utf-8', newline='\n')
     if args.no_fix:
         A.say('확인만 했습니다 — 보고서는 바꾸지 않았습니다.')
     else:
-        A.say(f'보고서: {meeting.keep_report(report)}')
+        team.open_page('보고서', False, meeting.keep_report(report), args)
     return 0

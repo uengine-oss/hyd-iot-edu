@@ -1,6 +1,6 @@
 """나온 답을 회의에 낼 보고서 한 장으로 모으는 코드 — 제공 파일, 고치지 않는다.
 
-    python run.py order       정비마다 순서를 계산해 오늘 할 것과 미룰 것으로 나눈다(LLM은 부르지 않는다) → output/nights/<밤>/order.json
+    python run.py order       정비마다 순서를 계산해 오늘 할 것과 미룰 것으로 나눈다(LLM은 부르지 않는다) → output/nights/<밤>/order.json · order.html
     python run.py report      종합 에이전트에게 답과 순서를 주고 보고서를 쓰게 한다 → output/nights/<밤>/report.json · report.html
 
 순서 — app/features/order.py의 plan(works, hours, rules)가 정한다. rules는 기준 표 app/features/order_rules.csv의 줄 그대로다.
@@ -10,14 +10,20 @@
     돌려주는 값 {"today": [{"key": "3-1", "why": "…"}, …], "later": [{"key": …, "why": …}, …]} — 정비마다 꼭 한 번, today의 시간 합은 hours를 넘지 않는다
 종합 에이전트(app/features/lead/)는 자료를 직접 뒤지지 않는다. 도구는 이 파일이 주는 ask_investigator 하나다 — 그 사건을 조사한 에이전트를 그때의 기록과 함께 다시 켜서 묻는다.
 한 사건에 몇 번까지 묻는지는 app/features/lead/agent.json의 asks_per_incident가 정한다.
+종합 에이전트의 결과 칸(app/features/lead/result_fields.json) — 이 코드가 읽는 칸이라 이름은 그대로 두고, 무엇을 어떻게 적을지는 칸의 설명으로 정한다.
+    정할 것           회의에서 사람이 정할 것의 목록. 하나를 글로 적어도 되고, 칸을 나눈 묶음으로 적어도 된다(첫 칸은 제목으로, 목록인 칸은 고를 수 있는 것으로 보인다)
+    미룬 정비         {"5-1": {"판단": "미뤄도 된다 · 미루면 안 된다 · 알 수 없다 가운데 하나", "까닭": "…"}, …} — 이름은 미룬 정비마다 적어 보내는 「답에 쓸 번호」다
+    이어지는 것       [{"사건": [3, 5], "알게 된 것": "…"}, …]
+    확인하지 못한 것   글의 목록
 """
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from app.utils import lab_agent as A
 from app.utils import detect, nights, team
@@ -25,6 +31,10 @@ from app.utils import detect, nights, team
 AGENT, CODE, RULES, CREW = 'lead', 'app/features/order.py', 'app/features/order_rules.csv', 'data/business/crew.csv'
 SETTINGS_KEYS = ('asks_per_incident',)             # lab_agent 확장 — agent.json에서 더 읽을 이름
 DECIDE, LINKED, LATER, UNSEEN = '정할 것', '이어지는 것', '미룬 정비', '확인하지 못한 것'
+JOSA = {'과': '와', '이': '가', '은': '는', '을': '를', '으로': '로'}
+PAIRS = {x: pair for pair in ('과와', '이가', '은는', '을를') for x in pair}
+PARTS = ((6, '새벽'), (12, '오전'), (13, '낮'), (18, '오후'), (24, '밤'))
+LATER_ROWS = '미룸'                                 # 보고서(report.json)에서 미룬 정비가 든 칸
 VERDICTS = ('미뤄도 된다', '미루면 안 된다', '알 수 없다')      # 미룬 정비마다 종합 에이전트가 고르는 말 — 글로만 받으면 맞았는지 셀 수 없다
 
 
@@ -47,11 +57,15 @@ def crew_hours():
 def works():
     """답에 적힌 정비를 순서를 정할 줄로 — 표준 작업 표에 없는 이름은 순서를 정할 수 없어 멈춘다."""
     answers, incidents = read_json('answers.json', 'investigate')['answers'], {i['incident']: i for i in team.load_incidents()}
-    state = nights.rows(nights.folder() / 'state.csv')
+    if any(a['incident'] not in incidents for a in answers):
+        raise A.Stop('조사한 답과 지금 묶음의 사건 수가 다릅니다 — python run.py investigate 를 다시 실행해 지금 묶음대로 조사합니다.')
+    state, morning = nights.rows(nights.folder() / 'state.csv'), detect.night_span(nights.folder())[1]      # 납기까지 남은 시간은 모든 설비를 같은 때(그 밤의 끝)부터 센다
     _, taken = crew_hours()
     out, skipped = [], []
     for a in answers:
         rows = incidents[a['incident']]['rows']
+        if a.get('경보') and a['경보'] != team.sign(incidents[a['incident']]):      # 다시 묶으면 사건 번호가 밀린다 — 옛 답을 다른 설비에 붙이지 않는다
+            raise A.Stop(f'사건 {a["incident"]}의 답은 지금과 다르게 묶였을 때 조사한 것입니다 — python run.py investigate 를 다시 실행해 지금 묶음대로 조사합니다.')
         assets = list(dict.fromkeys(r['asset'] for r in rows))
         for k, w in enumerate(a['work'], 1):
             if '정비 시간' not in w:
@@ -60,19 +74,18 @@ def works():
                 skipped.append({'사건': a['incident'], '설비': ' · '.join(assets), '정비': w['정비'], '까닭': '이미 오늘 잡혀 있는 정비'})
                 continue
             last = {u: [s for s in state if s['asset'] == u][-1]['run_state'] for u in assets}
-            due = [o['hours_to_due'] for u in assets for o in deadlines(u, rows[-1]['time'])]
+            due = [o['hours_to_due'] for u in assets for o in deadlines(u, morning)]
             out.append({'key': f'{a["incident"]}-{k}', '사건': a['incident'], '설비': ' · '.join(assets), '정비': w['정비'], '정비 시간': float(w['정비 시간']), '설비 정지 시간': float(w['설비 정지 시간']),
                         '부품': w['부품'], '멈춰 있나': any(v != 'RUN' for v in last.values()), '납기까지 시간': min(due) if due else None, '울린 경보 수': len(rows), '경보가 남아 있나': any(not r['cleared_at'] for r in rows)})
     return out, skipped
 
 
-def deadlines(asset, at):
-    now = datetime.fromisoformat(at)
+def deadlines(asset, now):
     return [{'hours_to_due': round((datetime.fromisoformat(r['due_at']) - now).total_seconds() / 3600, 1)} for r in nights.rows(A.ROOT / 'data/business/orders.csv')
             if r['asset'] == asset and datetime.fromisoformat(r['planned_start']) <= now < datetime.fromisoformat(r['due_at'])]
 
 
-def order(args=None):
+def order(args):
     todo, skipped = works()
     hours, _ = crew_hours()
     p = A.ROOT / CODE
@@ -109,6 +122,9 @@ def order(args=None):
             A.say(f'  {name} {k}. {w["설비"]} {w["정비"]} {w["정비 시간"]:g}시간 — {w["까닭"]}')
     for w in skipped:
         A.say(f'  이미 잡힘 — {w["설비"]} {w["정비"]}')
+    from app.ui import night_page
+    first = not nights.out('order.html').is_file()
+    team.open_page('정비 순서 화면', first, night_page.order(out), args)
     return 0
 
 
@@ -127,7 +143,7 @@ def ask_investigator(incident: int, question: str) -> dict:
     before = sum(a['incident'] == incident for a in ASKED)
     if before >= LIMIT:
         return {'error': f'사건 {incident}에는 이미 {before}번 물었습니다. 한 사건에 {LIMIT}번까지만 묻습니다. 모르는 채로 남은 것은 「{UNSEEN}」에 적으세요.'}
-    trace = A.ROOT / 'output/trace' / f'{nights.name()}--incident-{incident}.json'
+    trace = A.ROOT / 'output/trace' / f'{nights.tag()}--incident-{incident}.json'
     if not trace.is_file():
         return {'error': f'사건 {incident}을 조사한 기록이 없습니다.'}
     k = len(ASKED) + 1
@@ -151,13 +167,13 @@ def again(args):
     """run.py가 켜는 프로세스 — 처음 조사한 대화를 그대로 이어, 질문 하나에 더 답하게 한다(ask_investigator가 부른다)."""
     p = nights.out(f'ask-{int(args.targets[0])}.json')
     asked = json.loads(p.read_text(encoding='utf-8'))
-    first = json.loads((A.ROOT / 'output/trace' / f'{nights.name()}--incident-{asked["incident"]}.json').read_text(encoding='utf-8'))
+    first = json.loads((A.ROOT / 'output/trace' / f'{nights.tag()}--incident-{asked["incident"]}.json').read_text(encoding='utf-8'))
     span = detect.night_span(nights.folder())
     messages = [m for s in first['steps'] for m in s['sent']['new_messages']] + [{'role': 'assistant', 'content': first['final_answer']}]
     message = (f'회의에 낼 보고서를 쓰던 종합 에이전트가 물었습니다. 앞에서 조사한 기록은 위에 그대로 있습니다. 모자란 것만 더 찾아보고, 본 값과 때를 넣어 두세 문장으로 답해 주세요. JSON으로 쓰지 않습니다. '
                f'{nights.workdays()}. 이 밤의 값 기록은 {span[0].isoformat()}부터 {span[1].isoformat()}까지 있습니다.\n\n{asked["question"]}')
     j = team.job(asked['incident'], message, f'사건 {asked["incident"]}에게 다시 물음', 'report')
-    j['run_name'] = f'{nights.name()}--ask-{int(args.targets[0])}'
+    j['run_name'] = f'{nights.tag()}--ask-{int(args.targets[0])}'
     setup, _, conf, _ = A.begin(args)
     conf['command'] = 'report'
     trace = A.new_trace(j, setup, conf)
@@ -172,16 +188,32 @@ def again(args):
     return 0
 
 
+def decided():
+    """이 밤의 정비 가운데 회의에서 이미 정한 것 {(설비, 정비): 결정한 글} — 처음부터 다시 돌려도 정한 것을 또 묻지 않게 한다."""
+    from app.utils import approval, registering
+    out = {}
+    for key, e in registering.already().items():
+        d = (e.get('decisions') or [{}])[-1]
+        if e['status'] in approval.DECIDED and d:
+            number = re.search(r'MR-\d+-\d+', json.dumps(d.get('result'), ensure_ascii=False) or '')
+            out[key] = f'{d.get("decision", e["status"])}' + (f' · {number[0]}' if number else '') + (f' · {d["reason"]}' if d.get('reason') else '')
+    return out
+
+
 def lead_message(answers, plan):
     rows = {i['incident']: i['rows'] for i in team.load_incidents()}
-    head = lambda n: ' · '.join(dict.fromkeys(f'{r["asset"]}({r["line"]})' for r in rows[n])) + '\n- 울린 경보: ' + ', '.join(f'{r["time"][11:16]} {r["asset"]} {r["message"].split(" — ")[0]}' for r in rows[n])
+    head = lambda n: ' · '.join(dict.fromkeys(f'{nights.called(r["asset"])}({r["asset"]}, {r["line"]})' for r in rows[n])) + '\n- 울린 경보: ' + ', '.join(f'{r["time"][11:16]} {r["asset"]} {r["message"].split(" — ")[0]}' for r in rows[n])
     cards = [f'사건 {a["incident"]} ({a["status"]}) — {head(a["incident"])}\n' + ('\n'.join(f'- {k}: {json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v}' for k, v in a['answer'].items()) or f'- {a.get("why", "")}') for a in answers]
-    line = lambda w: f'- {w["key"]} · 사건 {w["사건"]} · {w["설비"]} · {w["정비"]} · {w["정비 시간"]:g}시간 — {w["까닭"]}'
+    names = lambda w: ' · '.join(map(nights.called, w["설비"].split(' · ')))
+    line = lambda w: f'- {names(w)} · {w["정비"]} · {w["정비 시간"]:g}시간 — {w["까닭"]}'
+    later = lambda w: f'{line(w)} (답에 쓸 번호 {w["key"]})'
     return ('밤사이 사건마다 조사한 답과, 정비 순서를 계산한 결과입니다. 다 읽고 회의에 낼 보고서의 글을 써 주세요. 시간과 순서는 코드가 옮기니 다시 계산하거나 바꾸지 않습니다. '
             + f'{nights.workdays()}.\n\n'
             + '\n\n'.join(cards) + f'\n\n오늘 할 정비({plan["오늘 쓴 시간"]:g}시간 / 쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간)\n' + '\n'.join(map(line, plan['오늘']))
-            + '\n\n다음 근무일로 미룬 정비\n' + ('\n'.join(map(line, plan['미룸'])) or '- 없음')
-            + '\n\n이미 오늘 잡혀 있는 정비\n' + ('\n'.join(f'- {w["설비"]} {w["정비"]}' for w in plan['이미 잡힘']) or '- 없음'))
+            + '\n\n다음 근무일로 미룬 정비\n' + ('\n'.join(map(later, plan['미룸'])) or '- 없음')
+            + (('\n\n회의에서 이미 정한 정비 — 다시 정해 달라고 하지 않습니다. 이 설비를 지금 어떻게 할지(답의 「지금 할 조치」)도 회의에서 함께 정했으니 「정할 것」에 넣지 않습니다\n' + '\n'.join(f'- {" · ".join(map(nights.called, a.split(" · ")))} {t}: {said}' for (a, t), said in done.items())) if (done := decided()) else '')
+            + '\n\n이미 오늘 잡혀 있는 정비\n' + ('\n'.join(f'- {names(w)} {w["정비"]}' for w in plan['이미 잡힘']) or '- 없음')
+            + ('\n\n앞에서 되물어서 받은 답\n' + '\n'.join(f'- 사건 {a["incident"]}에게 「{a["question"]}」 → {a["answer"]}' for a in ASKED) if ASKED else ''))      # 고쳐 쓸 때도 이 답을 읽어야 되물어 알아낸 것을 지우지 않는다
 
 
 def ask_lead(extra, suffix, title, keep, args):
@@ -192,7 +224,7 @@ def ask_lead(extra, suffix, title, keep, args):
     LIMIT = int(A.read_settings().get('asks_per_incident', 1))
     A.FILES['result_fields'] = f'app/features/{AGENT}/고칠-때는-쓰지-않음.json'      # 답의 꼴은 덧붙인 글이 정한다
     j = team.job(0, lead_message(read_json('answers.json', 'investigate')['answers'], read_json('order.json', 'order')) + extra, title, 'review')
-    j['run_name'] = f'{nights.name()}--report{suffix}'
+    j['run_name'] = f'{nights.tag()}--report{suffix}'
     if A.run_jobs([j], args):
         raise A.Stop('종합 에이전트가 끝까지 가지 못해 보고서를 고치지 않았습니다.')
     try:
@@ -212,7 +244,7 @@ def write(args):
     A.choose_agent(AGENT)
     LIMIT = int(A.read_settings().get('asks_per_incident', 1))
     j = team.job(0, lead_message(answers, plan), '회의에 낼 보고서', 'report')
-    j['run_name'] = f'{nights.name()}--report'
+    j['run_name'] = f'{nights.tag()}--report'
     if A.run_jobs([j], args):
         raise A.Stop('종합 에이전트가 끝까지 가지 못해 보고서를 쓰지 않았습니다.')
     result = (json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('result') or {}).get('values')
@@ -225,19 +257,76 @@ def write(args):
         got = said.get(w['key'])
         got = got if isinstance(got, dict) else {}
         word = got.get('판단')
-        return w | {'판단': word if word in VERDICTS else '판단이 적혀 있지 않음', '까닭': str(got.get('까닭') or '까닭이 적혀 있지 않음')}
+        return {k: v for k, v in w.items() if k != '까닭'} | {'판단': word if word in VERDICTS else '판단이 적혀 있지 않음', '까닭': str(got.get('까닭') or '까닭이 적혀 있지 않음')}      # 읽는 차례대로 — 판단, 그 까닭
     return {'밤': nights.name(), '경보': len(nights.alarms()), '사건': len(answers), '정할 것': listed(result.get(DECIDE)), '오늘 쓴 시간': plan['오늘 쓴 시간'], '오늘 쓸 수 있는 시간': plan['오늘 쓸 수 있는 시간'],
            '오늘': plan['오늘'], '미룸': [verdict(w) for w in plan['미룸']], '이어지는 것': listed(result.get(LINKED)),
            '확인하지 못한 것': listed(result.get(UNSEEN)), '물은 것': list(ASKED)}
 
 
+def together(assets):
+    """HYD-09 · HYD-10 · HYD-11 · HYD-12 → 9~12호기."""
+    units = assets.split(' · ')
+    n = [int(a[4:]) for a in units if re.fullmatch(r'HYD-\d+', a)]
+    if len(n) < len(units):
+        return ' · '.join(map(nights.called, units))
+    return (f'{n[0]}~{n[-1]}' if len(n) > 2 and n == list(range(n[0], n[0] + len(n))) else ' · '.join(map(str, n))) + '호기'
+
+
+def clock(day, hour, minute):
+    """2026-12-04 08:29 → 오늘 오전 8시 29분. 오늘은 이 밤이 끝난 아침이다."""
+    night, h = date.fromisoformat(nights.name()), int(hour)
+    part = next(name for end, name in PARTS if h < end)
+    said = f'{h if h <= 12 else h - 12}시' + (f' {int(minute)}분' if int(minute) else '')
+    if day == night:
+        return f'어젯밤 {said}' if h >= 18 else f'어제 {part} {said}'
+    if day == night + timedelta(days=1):
+        return f'{part} {said}' if h < 6 else f'오늘 {part} {said}'
+    return f'{on(day)} {part} {said}'
+
+
+def on(day):
+    return f'{day.month}월 {day.day}일({"월화수목금토일"[day.weekday()]})'
+
+
+def spoken(v, names=None):
+    """보고서의 글에 남은 코드와 번호를 사람이 부르는 말로 — HYD-16 → 16호기, 5-1 → 3호기 쿨러 팬 점검, 2026-12-04 08:29 → 오늘 오전 8시 29분. 늘 같은 답이 나와야 하는 일이라 에이전트에게 맡기지 않고 코드가 한다.
+    names = {정비마다 붙인 번호: (설비, 정비)}. 없으면 설비 코드만 바꾼다."""
+    if isinstance(v, (list, dict)):
+        return [spoken(x, names) for x in v] if isinstance(v, list) else {k: spoken(x, names) for k, x in v.items()}
+    if not isinstance(v, str):
+        return v
+    v = re.sub(r'(\d+)호기\s*\(?HYD-0?\1(?!\d)\)?', r'\1호기', v)
+    v = re.sub(r'HYD-(\d+)', lambda m: f'{int(m[1])}호기', v)
+    v = re.sub(r'(\d호기)(과|이|은|을|으로)(?=[\s,.)」]|$)', lambda m: m[1] + JOSA[m[2]], v)      # HYD-16과 → 16호기와
+    if names is None:
+        return v
+    for key, (unit, task) in names.items():
+        v = re.sub(rf'\s*\(\s*{key}번?\s*\)', '', v)                # 쿨러 팬 점검(5-1) → 쿨러 팬 점검
+        v = re.sub(rf'(?:{re.escape(unit)}\s*)?(?<![\d.~:-]){key}(?![\d~:-])번?(?:\s*(?:{re.escape(task)}|{re.escape(task.split()[-1])}))?', f'{unit} {task}', v)      # 5-1 점검 결과 → 3호기 쿨러 팬 점검 결과
+        v = re.sub(rf'({re.escape(unit)} {re.escape(task)})([과와이가은는을를])(?=[\s,.)」]|$)', lambda m: m[1] + A.josa(m[1], PAIRS[m[2]]), v)
+    night = date.fromisoformat(nights.name())
+
+    def short(m):
+        try:
+            day = date(night.year + (int(m[1]) < night.month - 6), int(m[1]), int(m[2]))
+        except ValueError:
+            return m[0]
+        return on(day) if -3 <= (day - night).days <= 31 else m[0]
+    v = re.sub(r'(20\d\d-\d\d-\d\d)[T ](\d\d):(\d\d)(?::\d\d)?(?:\+09:00)?', lambda m: clock(date.fromisoformat(m[1]), m[2], m[3]), v)
+    return re.sub(r'(?<![\d.~:-])(?:20\d\d-)?(\d\d)-(\d\d)(?![\d~:-])(?!\s*(?:mm|cm|%|℃|bar|kW|L/|시간|분|초|번))(?:\([월화수목금토일]\))?', short, v)      # 10-15 mm처럼 단위가 붙은 것은 날짜가 아니다
+
+
 def keep_report(out):
     from app.ui import night_page
+    done, names = decided(), {w['key']: (together(w['설비']), w['정비']) for w in out['오늘'] + out[LATER_ROWS]}
+    out |= {k: spoken(out[k], names) for k in (DECIDE, LINKED, UNSEEN)} | {'오늘': [w | {'결정': done.get((w['설비'], w['정비']), '')} for w in out['오늘']],
+                                                                   LATER_ROWS: [w | {'까닭': spoken(w['까닭'], names), '결정': done.get((w['설비'], w['정비']), '')} for w in out[LATER_ROWS]]}
     nights.out('report.json').write_text(A.hide(json.dumps(out, ensure_ascii=False, indent=1)) + '\n', encoding='utf-8', newline='\n')
-    return night_page.report(out).relative_to(A.ROOT).as_posix()
+    return night_page.report(out)
 
 
 def report(args):
-    out = write(args)
-    A.say(f'되물은 것 {len(ASKED)}번 · 보고서: {keep_report(out)}')
+    out, first = write(args), not nights.out('report.html').is_file()
+    A.say(f'조사한 에이전트에게 되물은 것 {len(ASKED)}번')
+    team.open_page('보고서', first, keep_report(out), args)
     return 0

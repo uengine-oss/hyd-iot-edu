@@ -49,7 +49,7 @@ TOOLS = [
          'asset': ASSET,
          'task': {'type': 'string', 'description': '할 일 — 정비 표준 작업 표에 있는 이름 그대로'},
          'due': {'type': 'string', 'description': '언제까지 — 2026-12-10 꼴의 날짜. 아직 정해지지 않았으면 빈 글'},
-         'source': {'type': 'string', 'description': '근거 — 그 일이 나온 사건의 번호(예: 사건 3)'},
+         'source': {'type': 'string', 'description': '근거 — 그 일이 나온 사건의 첫 경보(예: 16호기 02:19 경보)'},
          'hours': {'type': ['number', 'null'], 'description': '정비 시간 — 시간 단위'},
          'stop_hours': {'type': ['number', 'null'], 'description': '설비 정지 시간 — 그 정비를 하느라 설비를 세우는 시간(시간 단위). 세우지 않으면 0'},
          'parts': {'type': ['string', 'null'], 'description': '부품 — 쓸 부품의 번호. 없으면 비운다'},
