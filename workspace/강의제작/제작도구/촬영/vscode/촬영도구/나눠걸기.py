@@ -10,7 +10,9 @@
                                        올라가는 중인 자리에 쓴다(2회차 07 wn-06b — 줄 예순을 올리는 데 7초). 도구가 굴린 시간만 줄인다 — Codex 답 · 실행을 기다린 시간에는 쓰지 않는다(「영상」 「기다림」 — 말 없이 오래 멈춘 로딩은 합성에서 자른다).
     "건너뛰기": [[녹화 ms, 녹화 ms], …]      앞 때의 화면에서 뒤 때로 바로 잇는다. 두 때의 화면이 같아야 한다(커서 말고) — 도구의 「터미널 맨 아래로 → 터미널 굴리기」가 볼 자리를 지나 맨 아래까지
                                        내려갔다가 다시 올라온 자리에 쓴다(2회차 07 · 07덧 — 말이 나올 때 엉뚱한 질문의 결과가 보였다). 그 사이에 있던 구절 · 실행 · 화면 섬 닻은 없애고, 그 사이에 시작하던 큐는 이은 자리에서 시작한다.
-                                       위 세 칸의 때는 줄이기 전 녹화 시각으로 적는다.
+    "기다림": [[녹화 ms, 녹화 ms], …]      말 없이 Codex 답이나 명령을 기다리는 동안의 가운데를 덜어 낸다(「영상」 「기다림」). 두 때의 화면은 달라도 된다 — 진행 줄이 앞으로 건너뛴 것처럼 보인다.
+                                       보냄 · 엔터 · 기다림 시작 뒤, 답 끝 · 화면 섬 앞이어야 하고 그 사이에 다른 닻 · 화살표 이동 · 강조가 없어야 한다. 때는 기다림줄이기.py가 정한다.
+                                       위 네 칸의 때는 줄이기 전 녹화 시각으로 적는다.
   }}
 하는 일: 구절마다 phrase 닻(ctrl.mjs 머리말 「말 없는 take의 꼴」)을 그 녹화 때에 더한다. 맞추기가 멈춰 늘리려면 그 앞 화면이 서 있어야 하므로, 그 앞 STILL 안의 프레임은 시각을 조금(0.1초 안) 당긴다.
   프레임 그림은 원래 take를 가리킨다. 한 일은 timing.json 「나눠걸기」에 남는다. 다시 묶을 때는 원래 take를 묶은 뒤 이 도구를 다시 돌린다.
@@ -50,6 +52,11 @@ def 줄이기(t, spans, new):      # [처음, 끝, 배] — 배가 무한대면 
         w = [x for x in t['anchors'] if a < x['rec'] < b and x['kind'] in ('wait_start', 'answer_done', 'submit')]
         if w: fail(f'{new}: 빠르게 {a} ~ {b} 안에 {w[0]["kind"]}({w[0]["rec"]})가 있음 — 기다림은 줄이지 않는다')
     for a, b, k in spans:
+        if k == 2e12:
+            앞 = [x for x in t['anchors'] if x['rec'] <= a and x['kind'] not in ('settled', 'cue_start')]; 뒤 = [x for x in t['anchors'] if x['rec'] >= b]
+            w = [x for x in t['anchors'] if a < x['rec'] < b] + [m for m in t['motions'] if a < m['end'] and m['start'] < b] + [h for h in t['highlights'] if a < h['start'] < b]
+            if w or not 앞 or 앞[-1]['kind'] not in ('submit', 'commit', 'wait_start') or not 뒤 or 뒤[0]['kind'] not in ('answer_done', 'settled'): fail(f'{new}: 기다림 {a} ~ {b}가 말 없는 기다림 안이 아니다({앞[-1]["kind"] if 앞 else None} · {w[:1]} · {뒤[0]["kind"] if 뒤 else None})')
+            t['frames'] = [f for f in t['frames'] if not a + .5 < 그린때(t, f) < b - .5]; t['textmap'] = [m for m in t['textmap'] if not a < m['rec'] < b]
         if k != 1e12: continue
         fr = sorted(t['frames'], key=lambda f: f['sourceTimestamp']); 앞, 뒤 = ([f for f in fr if 그린때(t, f) <= x + .5][-1] for x in (a, b))
         if not 같은화면(앞, 뒤): fail(f'{new}: 건너뛰기 {a} ~ {b}의 두 화면이 다르다({앞["file"]} · {뒤["file"]})')
@@ -110,7 +117,7 @@ def 만들기(new, job, 글):
     t['anchors'] = sorted(A + add, key=lambda a: a['rec'])
     for f in fr:
         if not f['file'].startswith('..'): f['file'] = f'../{src.name}/{f["file"]}'
-    spans = [tuple(x) for x in job.get('빠르게', [])] + [(a, b, 1e12) for a, b in job.get('건너뛰기', [])]
+    spans = [tuple(x) for x in job.get('빠르게', [])] + [(a, b, 1e12) for a, b in job.get('건너뛰기', [])] + [(a, b, 2e12) for a, b in job.get('기다림', [])]
     if spans: 줄이기(t, spans, new)
     last = {}
     for a in t['anchors']:

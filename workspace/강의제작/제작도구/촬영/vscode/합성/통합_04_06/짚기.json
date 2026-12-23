@@ -1,0 +1,58 @@
+[
+ {
+  "cue": "ib0603",
+  "phrase": "여섯 줄은 수정",
+  "text": "여섯 줄은 원문 뜻에 맞게",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ib0707",
+  "phrase": "고장 유형은 이름으로",
+  "text": "고장 유형은 이름, 단계는 SOP 번호와",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ib0707",
+  "phrase": "아직 그래프에 넣지는",
+  "text": "실행 검증이나 그래프 적재는",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ib0805",
+  "phrase": "183줄은",
+  "text": "판정이 없던 183줄을",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ib0904",
+  "phrase": "SOP 번호를 미리 정해",
+  "text": "SOP 번호를 조건에 넣지 않고",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ib0917",
+  "phrase": "따옴표로 감쌌고",
+  "text": "답안 문구는 바꾸지 않았습니다",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ib0910",
+  "phrase": "다섯 번째 쿼리는 작업",
+  "text": "작업 전제 조건만 조회하고",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ib0910",
+  "phrase": "이제 세 번째 쿼리도",
+  "text": "두 쿼리에 안전 조건 조회를",
+  "where": "codex",
+  "tag": "p"
+ }
+]

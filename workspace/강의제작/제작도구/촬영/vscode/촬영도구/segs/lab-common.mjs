@@ -87,7 +87,7 @@ export const LABS = {
  // ag · ha = 새 5회차 VS Code 1 · 2(원인 후보를 좁히는 에이전트 만들기 · 할 일까지 추천해 넘기게 키우기, 편 폴더 합성/통합_05_04 · 통합_05_06).
  // 실전반 덧붙임 편(실전_05_04덧 · 실전_05_06덧, 구간 · 큐 머리 xn · xh)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다. 두 반은 반마다 실습 ZIP을 받아(2026-12-16 「반으로 나누셈」) 촬영 폴더는 통합반 ZIP이고, 덧붙임 자료(extra/)와 그것을 가리키는 규칙 파일 끝 줄은 실전반 ZIP(plus)에만 있다 — 덧붙임 편 되돌리기가 그 몫을 얹은 뒤 잇는다(3회차 ca와 같은 꼴, extra: false).
  // 두 반 ZIP은 녹화 전 시험을 마친 시험 사본(build_session5_projects --dest, 5회차 작업 폴더 랩_w17 — 2026-12-22 확정 대본의 새 장면(걸음 한도 · 기준 바꾸기 · 찾은 문제 고치기)이 든 가이드, 조치 방법마다 매뉴얼 절 · 첫머리 글이 든 그래프)을 녹화ZIP_5회차/에 옮긴 것이다. 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
- ag: {dir: 'D:/HYD-Practice/agp-64b43843/cause-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_5회차/통합반-cause-agent-lab-w22.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_5회차/실전반-cause-agent-lab-w22.zip', features: 4, cues: '통합_05_04_원인후보좁히는에이전트_큐.json', readme: false, extra: false},
+ ag: {dir: 'D:/HYD-Practice/agp-f653dd5e/cause-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_5회차/통합반-cause-agent-lab-w26.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_5회차/실전반-cause-agent-lab-w26.zip', features: 4, cues: '통합_05_04_원인후보좁히는에이전트_큐.json', readme: false, extra: false},
  ha: {dir: 'D:/HYD-Practice/hap-de1a1896/handover-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_5회차/통합반-handover-agent-lab-w25.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_5회차/실전반-handover-agent-lab-w25.zip', features: 6, cues: '통합_05_06_할일까지추천하게키우기_큐.json', readme: false, extra: false},
  // sv · mv = 새 6회차 VS Code 1 · 2(경보 방법을 스킬로 나누고 점검 스킬 더하기 · 점검 기록 도구를 MCP 서버로 짓고 여러 에이전트에 연결하기, 편 폴더 합성/통합_06_04 · 통합_06_06).
  // 실전반 덧붙임 편(실전_06_04덧 · 실전_06_06덧, 구간 · 큐 머리 sd · md)도 같은 접두를 써서 통합반 편 녹화가 끝난 촬영 폴더에서 이어 찍는다.
@@ -641,7 +641,7 @@ export function cutPairs(id, ask, cuts) {
  });
  return out;
 }
-// 글이 말 안에 다 들어가는지 미리 셈한다(askAlong과 같은 셈 — 녹화 없이 도는 검사 ../구간검사.mjs도 쓴다). q = {text, dur(ms), marks?, from?}. 돌려주는 값 = {end(글이 끝나는 때), late(글이 말보다 가장 늦는 조각), spare(말 끝 250ms 전까지 남는 때)} 또는 {error}
+// 글이 말 안에 다 들어가는지 미리 셈한다(askAlong과 같은 셈 — 녹화 없이 도는 검사 ../구간검사.mjs도 쓴다). q = {text, dur(ms), marks?, from?, typeMs?(글자당 ms — 빨리 돌린 녹화를 묶을 때, 단계표 구간 머리 「쓰는 빠르기」)}. 돌려주는 값 = {end(글이 끝나는 때), late(글이 말보다 가장 늦는 조각), spare(말 끝 250ms 전까지 남는 때)} 또는 {error}
 export function alongFit(q, pairs) {
  let from = q.from ?? 0, end = 0, late = 0;
  for (const [phrase, piece] of pairs) {
@@ -649,7 +649,7 @@ export function alongFit(q, pairs) {
   if (i < 0) return {error: (q.text.includes(phrase) ? '앞 구절보다 앞에 있는 구절' : '큐 글에 없는 구절') + ' — ' + phrase};
   from = i + phrase.length;
   if (!piece) continue;   // 쓰는 사이의 조작 짝 — 글을 넣지 않으므로 시간 셈에 들지 않는다(구절 차례만 본다)
-  const at = msAt(q, i, q.dur) + 250 + (end ? 0 : 700); late = Math.max(late, end - at); end = Math.max(end, at) + [...piece].length * TYPE_MS;
+  const at = msAt(q, i, q.dur) + 250 + (end ? 0 : 700); late = Math.max(late, end - at); end = Math.max(end, at) + [...piece].length * (q.typeMs ?? TYPE_MS);
  }
  return {end, late, spare: q.dur - 250 - end};
 }
@@ -715,7 +715,7 @@ export async function codexDone(since) {
  return {done: false, seen: seen ?? (head ? ['(보낸 부탁 「' + head + '」이 든 대화 기록을 아직 못 찾음)'] : [])};
 }
 // 녹화는 답이 끝나면 닻 answer_done(rec = 기록의 task_complete 때, seen = 녹화가 알아챈 때, ms = 보낸 뒤 걸린 때)을 남기고 답을 위에서 아래로 한 번 굴려 글 지도를 남긴다(answerPass).
-export async function codexWait(ctx, since, timeout = 420000) {   // 넣을 쿼리를 만들어 보라는 부탁(4회차 08-1)은 답이 90~210초 걸린다(2026-12-23)
+export async function codexWait(ctx, since, timeout = 900000) {   // 답은 대개 1~4분이고, 한 대화로 길게 이은 랩의 큰 부탁(5회차 06 ⑨)은 7분 28초 걸렸다(2026-12-23) — 420초에서 멈춰 답을 이어 받아야 했다
  for (;;) {
   const r = await codexDone(since);
   if (r.done) { if (ctx.silent) { answerDone(ctx, since, r); await answerPass(ctx); } return r; }

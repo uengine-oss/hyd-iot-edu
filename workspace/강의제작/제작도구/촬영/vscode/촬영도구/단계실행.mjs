@@ -32,6 +32,7 @@
 //     (녹화 전에 화면을 재고 다르면 멈춘다) · 「- 화살표: x, y」(앞 구간을 주지 않을 때 화살표 자리, CSS px) · 「- 다음: …」 ·
 //     「- 녹화 전 그림: <그림> <칸 …>[ · 고리 <칸>][ · 덧긋기 <획>]」 · 「- 녹화 전 글상자: <이름>」(앞 구간 끝에 떠 있던 것을 긋는 움직임 없이 다시 띄운다 — 조작 기록 밖) ·
 //     「- 앞 부탁: <큐>」(앞 구간에서 그 큐가 보낸 부탁의 답을 이 구간의 답 기다림이 잇는다 — 기다리는 동안 명령 · 결과 화면을 다녀온 뒤) ·
+//     「- 쓰는 빠르기: 1.3」(부탁 글이 말보다 길어 다 들어가지 않는 구간을 다시 찍지 않고 묶을 때 — 글을 쓰는 동안만 그 배로 빨리 돌린 take를 나눔.json 「빠르게」로 먼저 만들고 그 take를 묶는다) ·
 //     「- 랩 DB 끝: <할 일> | 없음」(그 구간이 끝난 때의 랩 DB 단계를 표의 명령 줄로 셀 수 없을 때만 — Codex가 친 명령 등), 그리고 표 하나.
 //   표 머리는 「| # | 가이드 | 큐 | 구절 | 단계 | 대상 | 모양 |」이고 한 줄이 한 단계(조작 하나)다. 칸 글 속 「|」는 「\|」로 적는다.
 //     # = 1부터 차례 · 가이드 = 맞대어 볼 가이드 자리(<절>-<할 일 번호> 등 — 사람이 보는 칸) · 큐 = 큐 id(앞 줄과 같은 큐면 〃) ·
@@ -40,6 +41,7 @@
 //     짚기 <짚을 대상> + 모양 칸 · 짚기 지움 · 글상자 <이름> [앞 N줄] · 글상자 걷기 · 새 터미널 [더하기 단추](위쪽 메뉴로, 「더하기 단추」면 터미널 칸 오른쪽 위 +로 열고 프롬프트를 기다린 뒤 결과 뒤 쉼) · 폴더 펴기 | 폴더 접기 | 파일 열기 <랩 폴더 기준 경로>(깊이는 경로 마디 수) ·
 //     탐색기 복사 붙여 넣기 <경로>(행을 골라 Ctrl+C · Ctrl+V — 붙인 새 행의 이름을 기억한다) · 이름 바꾸기 「새 이름」(같은 구간에서 방금 붙인 행을 F2로 — 4회차 「.env.example을 복사해 붙여 넣고 이름을 .env로」) ·
 //     편집기 고치기 「그 줄에만 있는 글」 「옛 낱말」 「새 낱말」(학생이 손으로 고치는 값 하나 — 보이는 줄에서 옛 낱말을 두 번 눌러 고르고 새로 친다. 뒤에 저장을 둔다) · 저장(Ctrl+S — 앞 탭이 저장될 때까지) · 줄 꺾기(Alt+Z — 앞 편집기의 칸보다 긴 줄을 꺾는다. 탭이 열린 동안만이라 다시 연 파일은 다시 꺾고, 이미 꺾였거나 꺾을 줄이 없으면 멈춘다. 꺾인 줄을 「편집기 줄」로 짚으면 이어진 화면 줄까지 한 줄) · 탭 닫기 <이름> · 줄로 가기 N[~M](편집기를 굴려 그 줄들을 들인다) | 「줄의 첫 글」 <랩 폴더 기준 경로>(그 글로 시작하는 줄을 편집기 위쪽에 세운다 — 줄 꺾기 뒤 편집기보다 긴 줄을 지나갈 때, 줄 번호는 녹화 때 그 파일에서 찾는다) · 맨 위로 「그 파일 첫 줄의 앞 글」 · 편집기 찾기 「값」 [N개](앞 편집기에서 Ctrl+F로 한 줄만 걸리는 값을 찾아 그 줄로, N개를 적으면 그 수만큼 걸리는 값의 첫 줄로 — 단계조작.mjs 편집기찾기.
+//     줄 번호로 가기 N(Ctrl+G 칸에 번호를 넣고 Enter — Codex가 줄 번호를 글자로만 알려 줘 누를 링크가 없을 때. 먼 줄도 바로 간다) ·
 //     찾기를 나눠 말하는 장면은 그 앞에 찾기 칸 열기 · 찾기 칸에 넣기 「조각」(여러 줄)을 저마다의 구절에 둔다 — 편집기 찾기가 남은 글을 마저 넣고 칸을 닫는다. 「0개」는 그 파일에 없는 것을 보이는 장면 — 「No results」를 확인하고 닫는다) ·
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(세 분까지 — 메모리가 모자라면 랩 DB를 새로 띄우는 데 60초를 넘는다. 그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
 //     대화 「칠 글」(랩의 python run.py chat이 띄운 빈 「나 >」 줄을 누르고 친다) · 대화 답 「칠 글」 | <답 표.json> <꼴>(에이전트가 물어 선 「답 >」 줄에 — 7회차 퀴즈. 문제가 녹화할 때마다 달라 편 폴더의 답 표에서 문제에 든 주제 낱말의 그 꼴 답을 고른다. 표의 답이 「(시간 초과)」면 치지 않고 문제 시계가 다 갈 때까지 기다린다 — 단계조작.mjs 문제답). 둘 다 다음 줄에 엔터를 둔다. 빈 줄로 대화를 끝낼 때는 엔터만 두고
@@ -96,7 +98,7 @@ import {fileURLToPath} from 'node:url';
 import {labUi, atPhrase, em, LABS, PAUSE, rest, speechEnd, newTerminal, termWait, termLine, termScrollTo, termScrollDown, afterResult, codexEl, composerText, zoneInPage,
  askAlong, cutPairs, asksIn, alongFit, SAY_MS, codexSubmit, codexWait, waitLines, resultView, imageView, exists, codexFocus, lastSent, noteSent,
  pre, fold, openFile, copyPaste, renameRow, closeTab, twistie, label, labelBox, tabName, lineNo, lines, wrappedAfter, wrappedRows, area, codexInput, gutter, faint, editorShow, editorTop, blankChat, palette, 말시각읽기} from './segs/lab-common.mjs';
-import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 대화기다림, 답넘김, 시간초과확인, 문제답, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 편집기글, 찾기칸열기, 찾기칸넣기, 편집기고치기, 옛결과두기, 옛결과화면, 줄세우기, 실행끝기다림} from './단계조작.mjs';
+import {크기표시기다림, 친글확인, 답끝으로, 답짚기, 답링크누르기, 옆굴리기, 옆되돌리기, 결과짚기, 결과누르기, 터미널기다림, 대화기다림, 답넘김, 시간초과확인, 문제답, 끝맺기, 보냄적기, 보냄읽기, 화면읽기, 화면다름, 끝화면적기, 끝기록읽기, 끝기록폴더, 되살리기, 편집기찾기, 편집기글, 찾기칸열기, 찾기칸넣기, 편집기고치기, 옛결과두기, 옛결과화면, 줄세우기, 줄번호로, 실행끝기다림} from './단계조작.mjs';
 import {TYPE_MS} from './ui.mjs';
 import {Browser열기, Browser연결, Browser넣기, Browser되부르기, Browser고치기, Browser실행, Browser짚기, Browser페이지} from './브라우저조작.mjs';
 import {pathToFileURL} from 'node:url';
@@ -241,6 +243,7 @@ export const 단계 = {
  '탭 닫기': s => { if (!s) throw '탭 이름'; return {name: quoted(s)[0] ?? s}; },
  '줄로 가기': s => { const t = /^「([^」]+)」\s+(\S+)$/.exec(s); if (t) return {text: t[1], path: t[2]}; const m = /^(\d+)(?:~(\d+))?$/.exec(s); if (!m) throw '「N」 또는 「N~M」(파일의 줄 번호), 또는 「줄의 첫 글」 <랩 폴더 기준 경로>'; return {n: Number(m[1]), m: Number(m[2] ?? m[1])}; },
  '편집기 찾기': s => { const m = /^(「[^」]*」) (\d+)개$/.exec(s); return {text: one(m ? m[1] : s, '찾을 값(그 파일에서 한 줄만 걸리는 글 — Codex가 짚은 설비 코드 · 태그 같은 값, 여럿이 걸리면 뒤에 N개)'), n: m ? Number(m[2]) : 1}; },
+ '줄 번호로 가기': s => { if (!/^\d+$/.test(s)) throw '줄 번호 하나(그 파일의 줄 — Ctrl+G 칸에 넣는다)'; return {n: Number(s)}; },
  '찾기 칸 열기': none,
  '찾기 칸에 넣기': s => ({text: one(s, '찾기 칸에 이어 넣을 글 조각')}),
  '맨 위로': s => ({first: one(s, '그 파일 첫 줄의 앞 글')}),
@@ -419,7 +422,8 @@ export function 계획(t, name) {
  if (before.length) bad(before[0], BEFORE + ' 줄 뒤에 말 덩이가 없음');
  stop();
  // 덩이마다: 큐 글 · at · 조작 차례(부탁은 같은 번호의 이어진 줄 묶음) · 구절 차례 · 부탁 조각
- const asks = s.rows.some(r => r.kind === '부탁') ? 부탁글(t) : null;
+ const asks = s.rows.some(r => r.kind === '부탁') ? 부탁글(t) : null, 빠르기 = Number(s.meta['쓰는 빠르기']?.v ?? 1);
+ if (!(빠르기 >= 1 && 빠르기 <= 2)) bad(s.meta['쓰는 빠르기'].no, '쓰는 빠르기는 1 ~ 2 사이의 배(1.3처럼)');
  let aiRequests = 0;
  const mk = r => '⟦' + r.n + '⟧';
  for (const g of groups.filter(g => g.kind === 'say')) {
@@ -471,7 +475,7 @@ export function 계획(t, name) {
    const 짝 = p.rows.map(x => { const ph = x.ph ?? lastPh; lastPh = ph; return x.kind !== '부탁' ? {at: ph, do: Object.assign(() => { throw Error('쓰는 사이 조작 자리표 — 부탁()이 바꿔 넣는다'); }, {row: x})} : x.arg.upto == null ? [ph] : [ph, x.arg.upto]; });
    try { p.pairs = cutPairs(g.cue, p.text, 짝); }
    catch (e) { bad(p.rows[0], String(e.message ?? e)); continue; }
-   if (!g.placeholder) { const v = 음성(g.cue, g.text); p.dur = v?.dur ?? g.text.length * SAY_MS; p.est = !v; p.fit = alongFit({text: g.text, dur: p.dur, marks: v?.marks ?? null, from: g.text.indexOf(g.at)}, p.pairs); if (p.fit.error) bad(p.rows[0], p.fit.error); else if (p.fit.spare < 0) bad(p.rows[0], '부탁 ' + p.ask + ' 글이 말 끝까지 다 들어가지 못함 — 말 ' + (p.dur / 1000).toFixed(1) + '초' + (p.est ? '(글자 수 어림)' : '') + ', 글이 끝나는 때 ' + (p.fit.end / 1000).toFixed(1) + '초'); }
+   if (!g.placeholder) { const v = 음성(g.cue, g.text); p.dur = v?.dur ?? g.text.length * SAY_MS; p.est = !v; p.fit = alongFit({text: g.text, dur: p.dur, marks: v?.marks ?? null, from: g.text.indexOf(g.at), typeMs: TYPE_MS / 빠르기}, p.pairs); if (p.fit.error) bad(p.rows[0], p.fit.error); else if (p.fit.spare < 0) bad(p.rows[0], '부탁 ' + p.ask + ' 글이 말 끝까지 다 들어가지 못함 — 말 ' + (p.dur / 1000).toFixed(1) + '초' + (p.est ? '(글자 수 어림)' : '') + ', 글이 끝나는 때 ' + (p.fit.end / 1000).toFixed(1) + '초'); }
   }
  }
  stop();
@@ -642,6 +646,7 @@ async function 한단계(c, ctx, r, st, P) {
   case '저장': await c.key('Control+s'); await ctx.waitFor('!document.querySelector(".tabs-container .tab.active.dirty")', 5000); return rep(ctx, {op: 'key', target: '저장(Ctrl+S)'});
   case '줄로 가기': if (a.text) { await 줄세우기(c, ctx, P.labDir + '/' + a.path, a.text); return rep(ctx, {op: 'scroll', target: '편집기 줄 「' + a.text + '」'}); } await editorShow(c, ctx, a.n, a.m); return rep(ctx, {op: 'scroll', target: '편집기 줄 ' + a.n + '~' + a.m});
   case '맨 위로': await editorTop(c, ctx, a.first); return rep(ctx, {op: 'scroll', target: '편집기 맨 위'});
+  case '줄 번호로 가기': return 줄번호로(c, ctx, a.n);
   case '찾기 칸 열기': await 찾기칸열기(c, ctx); return rep(ctx, {op: 'key', target: '찾기 칸(Ctrl+F)'});
   case '찾기 칸에 넣기': await 찾기칸넣기(c, ctx, a.text); return rep(ctx, {op: 'type', target: '찾기 칸 ← ' + a.text});
   case '편집기 찾기': return 편집기찾기(c, ctx, a.text, a.n);
@@ -1032,11 +1037,12 @@ export function 묶기(timing, P, take) {
  // 말만 하는 큐가 부탁을 보낸 뒤 · 답 기다림 앞이면 늘 말이다 — 녹화(구간 함수)와 같은 쉼(gap 0 · after_speech)을 적는다. 조작이 붙은 늘 말은 녹화가 적은 큐 시작 닻을 그대로 옮긴다.
  const 늘말 = new Set(); { let sent = !!P.prevAsk; for (const g of all) { if (g.kind === 'wait' && !g.term) sent = false; else if (g.kind === 'say' && g.parts?.some(p => p.kind === 'ask')) sent = true; else if (g.kind === 'talk' && sent) 늘말.add(g.cue); } }
  const putTalks = (key, r) => { for (const cue of talksAt.get(key) ?? []) { out.push({kind: 'cue_start', cue, rec: r, ...(늘말.has(cue) ? {gap: 0, after_speech: PAUSE.cue} : {gap: PAUSE.cue})}); acts.set(cue, {id: cue, text: T[cue], time: r}); } talksAt.delete(key); };
+ const 끝말 = timing.anchors.findLast(a => a.kind === 'speech_end');
  for (const a of timing.anchors) {
   const pl = place.get(a.cue);
   if (a.kind === 'cue_start' && pl) { putTalks(a.cue, a.rec); if (pl.first) { const {lead, ...b} = a; out.push({...b, cue: pl.cue}); } continue; }
   if (a.kind === 'wait_start') { putTalks('wait' + nWait, a.rec); out.push({...a, cue: map(a.cue), lines: [...(waits[nWait++]?.lines ?? [])]}); continue; }
-  if ((a.kind === 'speech_end' || a.kind === 'seg_end') && talksAt.has('end')) putTalks('end', a.rec);
+  if ((a.kind === 'seg_end' || a === 끝말) && talksAt.has('end')) putTalks('end', a.rec);   // 끝말 = 구간의 마지막 말 끝 닻 — 「(말 끝)」 줄이 구간 가운데에 남긴 말 끝에 끼우면 끝에 하는 말이 앞으로 온다(4회차 ie-05a)
   if (!pl) { out.push({...a, cue: map(a.cue)}); continue; }
   if (a.kind === 'first_op') {
    const ph = phOf.get(a.at) ?? no('첫 조작 닻의 자리 구절 ' + a.at + '을 표에서 찾지 못함');

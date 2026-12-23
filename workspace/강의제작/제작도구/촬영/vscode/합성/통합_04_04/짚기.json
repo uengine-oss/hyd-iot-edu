@@ -1,0 +1,69 @@
+[
+ {
+  "cue": "ie0204",
+  "phrase": "문서마다 뭘",
+  "text": "문서별 내용",
+  "where": "codex",
+  "tag": "h2"
+ },
+ {
+  "cue": "ie0204",
+  "phrase": "쿨러 매뉴얼 2판과",
+  "text": "HM-8 2판과 PM-02를 우선 넣는 것이 좋습니다",
+  "where": "codex",
+  "tag": "strong"
+ },
+ {
+  "cue": "ie0204",
+  "phrase": "방금 생각해 본",
+  "text": "PR-07은 부품 정보까지 그래프에서",
+  "where": "codex",
+  "tag": "strong"
+ },
+ {
+  "cue": "ie0304",
+  "phrase": "두 편은 넣고",
+  "text": "HM-8·PM-02는 넣고",
+  "where": "codex",
+  "tag": "li"
+ },
+ {
+  "cue": "ie0403",
+  "phrase": "우물 정 자가 두 개",
+  "text": "각 ## 절을 청크 하나로",
+  "where": "codex",
+  "tag": "p",
+  "to": {
+   "cue": "ie0403",
+   "phrase": "지금 열어 둔"
+  }
+ },
+ {
+  "cue": "ie0507",
+  "phrase": "청크는 통째로 보내면서",
+  "text": "SOP마다 청크 전체를 한 번씩 따로",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ie0807",
+  "phrase": "두 번 물어보게",
+  "text": "먼저 문서의 목차와 원래 청크를",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ie0814",
+  "phrase": "지시를 두 군데",
+  "text": "관련 절을 고를 때 고장 유형 설명 절을",
+  "where": "codex",
+  "tag": "p"
+ },
+ {
+  "cue": "ie0903",
+  "phrase": "공통으로 쓰는",
+  "text": "공통 추출 지시에",
+  "where": "codex",
+  "tag": "p"
+ }
+]

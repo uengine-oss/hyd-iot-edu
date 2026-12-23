@@ -417,10 +417,12 @@ def 셈(timing, 큐들, 음성들, 바뀜=None, 서있음=None, 움직임=None, 
             if cid not in has_ops:
                 of = max(of, out)
         if kind == 'wait_start':
-            ad = next((b for b in seq[n + 1:] if b['kind'] == 'answer_done'), None)
+            ad = next((b for b in seq[:n] if b['kind'] == 'answer_done' and a.get('since') is not None and b.get('since') == a['since']), None)   # 구간을 시작하기 전에 이미 온 답(앞 구간이 보낸 부탁 — 4회차 ib-02j)
+            이미 = ad is not None
+            ad = ad or next((b for b in seq[n + 1:] if b['kind'] == 'answer_done'), None)
             if ad is None:
                 raise 셈오류(f'{where}: 기다림 시작 뒤에 answer_done 닻이 없다')
-            if any(b['kind'] in HARD for b in seq[n + 1:] if b['rec'] < ad['rec']):
+            if not 이미 and any(b['kind'] in HARD for b in seq[n + 1:] if b['rec'] < ad['rec']):
                 raise 셈오류(f'{where}: 기다림 말을 고르는 동안(답 끝 전) 조작 닻이 있다 — 답 시각에 따라 빠질 수 있는 말에 조작을 붙이면 맞출 수 없다')
             key = str(a['rec'])
             if key not in dec:      # 녹화된 답 시각으로 고른다
@@ -444,7 +446,7 @@ def 셈(timing, 큐들, 음성들, 바뀜=None, 서있음=None, 움직임=None, 
             out = max(out, L)
             why = f"기다림 말 {dec[key] or '없음'}(답이 늦을 때만)"
         hold = 0.0
-        if kind in ('submit', 'wait_start'):
+        if kind == 'submit' or (kind == 'wait_start' and not 이미):
             busy = True
         elif kind == 'answer_done':
             busy = False
