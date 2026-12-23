@@ -90,10 +90,11 @@ def run(folder, command, out, label):
 
 
 def shown_in(shown, text):
-    """가이드 명령 창의 결과(「…」는 줄인 자리)가 실제 출력에 그 차례로 있는가 → 없는 줄(없으면 None). 「…」 밖의 줄을 실제 출력 줄에서 차례대로 찾는다."""
+    """가이드 명령 창의 결과(「…」는 줄인 자리)가 실제 출력에 그 차례로 있는가 → 없는 줄(없으면 None). 「…」 밖의 줄을 실제 출력 줄에서 차례대로 찾는다.
+    줄 끝의 「…」는 PC마다 다른 뒤를 줄인 것이다(Browser: http://127.0.0.1:…) — 그 앞까지가 같은지 본다."""
     lines, i = text.splitlines(), 0
     for want in (l for l in shown.split('\n') if l != '…'):
-        while i < len(lines) and lines[i] != want:
+        while i < len(lines) and not (lines[i].startswith(want[:-1]) if want.endswith('…') else lines[i] == want):
             i += 1
         if i == len(lines):
             return want
@@ -104,7 +105,7 @@ def shown_in(shown, text):
 def answers_by_step(page_html):
     """지은 가이드 → {단계 번호: [정답 보기의 글 …]}."""
     out = {}
-    for no, body in re.findall(r'<section class="step" id="s(\d+)">(.*?)</section>', page_html, re.S):
+    for no, body in re.findall(r'<section class="step" id="s(\d+)"[^>]*>(.*?)</section>', page_html, re.S):
         m = re.search(r'<details class="answer">(.*?)</details>', body, re.S)
         if m:
             out[int(no)] = [html.unescape(x) for x in re.findall(r'<pre>(.*?)</pre>', m[1], re.S)]
@@ -113,7 +114,7 @@ def answers_by_step(page_html):
 
 def commands_by_step(page_html):
     return {int(no): [html.unescape(x) for x in re.findall(r'<div class="term"><div class="copy[^"]*"><pre>(.*?)</pre>', body, re.S)]
-            for no, body in re.findall(r'<section class="step" id="s(\d+)">(.*?)</section>', page_html, re.S)}
+            for no, body in re.findall(r'<section class="step" id="s(\d+)"[^>]*>(.*?)</section>', page_html, re.S)}
 
 
 def check_page(c, course, key, page_html, steps, start):
@@ -152,7 +153,7 @@ def lab_trial(c, key, course, built, out, relay):
                 G.T5.edit_record(folder, [], shown_name, hand)
             if 'extra' in before:
                 phase = '추가'
-            command, shown = G.shown(key, shown_name)
+            command, shown = (x.replace(G.VALUE_TOOL, 'compare_evidence') for x in G.shown(key, shown_name))      # 가이드는 영상의 도구 이름, 여기서 도는 강사 참조 판은 제 이름
             seen = len(relay.bodies)
             code, text = run(folder, command, out, f'{course}_{key}_{shown_name}')
             got = relay.bodies[seen:]

@@ -5,19 +5,9 @@
   <py> session4_guide_shots.py 뽑기 <촬영 폴더(작업/촬영/vscode)>      목록의 프레임을 webp로 옮긴다 — 다시 찍었을 때
   <py> session4_guide_shots.py 보기 <그림.jpg> [이름 앞글자 …]          자른 자리를 눈금 · 테두리와 함께 늘어놓는다 — 좌표를 고를 때
 """
-from pathlib import Path
-import sys
-
-SCENES = Path(__file__).resolve().parents[1] / '가이드/장면'
-CODEX = (1345, 0, 1908, 0)      # 오른쪽 Codex 칸의 왼쪽 · 오른쪽 끝 — 자르기의 위아래만 바꿔 쓴다
-
-
-def codex(top, bottom):
-    return CODEX[0], top, CODEX[2], bottom
-
+from guide_shots import PC, Shots, codex
 
 # 이름: (번호, 구간, 프레임, 자르기, [테두리 …], 무슨 화면). 구간이 PC면 이 PC의 탐색기 창에서 목록만 잘라 찍은 것이다(왼쪽의 개인 폴더와 경로가 사진 파일에도 남지 않게) — 뽑기가 건드리지 않는다
-PC = 'PC'
 TREE, KEY_ROW, UNZIPPED = (0, 30, 440, 226), (492, 131, 640, 152), (0, 0, 428, 118)
 SHOTS = {
     # ───────────── 4-4 매뉴얼에서 지식 뽑기 ─────────────
@@ -120,69 +110,8 @@ SHOTS = {
 }
 
 
-def path(name):
-    return SCENES / SHOTS[name][0] / f'{name}.webp'
-
-
-def photo(name):
-    """가이드 오른쪽 칸에 넣는 사진 한 장(lab_guide.shot)."""
-    import lab_guide as L
-    _, _, _, crop, boxes, alt = SHOTS[name]
-    return L.shot(path(name), crop, boxes, alt)
-
-
-def extract(takes):
-    """목록의 프레임을 webp로 옮긴다. 프레임 = 몇째(정수, -1은 맨 끝) 또는 비율(소수)."""
-    from PIL import Image
-    for name, (_, take, at, *_) in SHOTS.items():
-        if take == PC:
-            continue
-        frames = sorted((Path(takes) / f't4_{take}' / 'frames').glob('*.jpg'))
-        if not frames:
-            raise SystemExit(f'{name}: t4_{take}에 프레임이 없습니다')
-        source = frames[int(at * (len(frames) - 1)) if isinstance(at, float) else at]
-        path(name).parent.mkdir(parents=True, exist_ok=True)
-        Image.open(source).convert('RGB').save(path(name), quality=88)
-    print(f'사진 {sum(s[1] != PC for s in SHOTS.values())}장 → {SCENES}')
-
-
-def preview(out, starts, wide=760, cols=4):
-    """자른 자리마다 원본 좌표 눈금과 테두리를 얹어 한 장에 늘어놓는다."""
-    from PIL import Image, ImageDraw
-    cells = []
-    for name, (_, _, _, crop, boxes, _) in SHOTS.items():
-        if starts and not name.startswith(tuple(starts)):
-            continue
-        x1, y1, x2, y2 = crop
-        k = wide / (x2 - x1)
-        im = Image.open(path(name)).convert('RGB').crop(crop).resize((wide, round((y2 - y1) * k)))
-        d = ImageDraw.Draw(im)
-        for x in range(-(-x1 // 100) * 100, x2, 100):
-            d.line([((x - x1) * k, 0), ((x - x1) * k, im.height)], fill=(90, 140, 220))
-            d.text(((x - x1) * k + 2, 0), str(x), fill=(220, 0, 180))
-        for y in range(-(-y1 // 50) * 50, y2, 50):
-            d.line([(0, (y - y1) * k), (wide, (y - y1) * k)], fill=(90, 140, 220))
-            d.text((1, (y - y1) * k), str(y), fill=(220, 0, 180))
-        for a, b, c, e in boxes:
-            d.rectangle([(a - x1) * k, (b - y1) * k, (c - x1) * k, (e - y1) * k], outline=(230, 0, 0), width=3)
-        cells.append((name, im))
-    rows = [cells[i:i + cols] for i in range(0, len(cells), cols)]
-    sheet = Image.new('RGB', (cols * (wide + 10), sum(max(im.height for _, im in r) + 24 for r in rows)), 'white')
-    from PIL import ImageFont
-    font, y = ImageFont.truetype('malgun.ttf', 15), 0
-    for r in rows:
-        for i, (name, im) in enumerate(r):
-            ImageDraw.Draw(sheet).text((i * (wide + 10) + 4, y + 2), name, fill='red', font=font)
-            sheet.paste(im, (i * (wide + 10), y + 22))
-        y += max(im.height for _, im in r) + 24
-    sheet.save(out, quality=88)
-    print(out, sheet.size)
-
+BOOK = Shots(SHOTS, 't4_')
+path, photo = BOOK.path, BOOK.photo
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['뽑기'] and len(sys.argv) == 3:
-        extract(sys.argv[2])
-    elif sys.argv[1:2] == ['보기'] and len(sys.argv) >= 3:
-        preview(sys.argv[2], sys.argv[3:])
-    else:
-        raise SystemExit(__doc__)
+    BOOK.main(__doc__)

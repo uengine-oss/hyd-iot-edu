@@ -730,7 +730,7 @@
    "id": "pb0501",
    "segment": 4,
    "section": "5. 기준과 잰 값 비교하기",
-   "text": "조금 아래로 내려가면 원인을 진단할 때 쓴 값이 나와요. ‘원인 후보와 증거’ 표에서 ‘쿨러 핀 오염’ 옆에 있는 냉각 효율 줄을 왼쪽부터 따라가 보세요. ‘잰 값’ 칸에 숫자가 있고 바로 옆 ‘기준’ 칸에는 70이 있죠. 표 제목에도 나와 있듯이 잰 값은 센서 기록에서 읽어 왔어요. 기준인 70은 지난 실습 때 우리도 Neo4j Browser에서 봤던 숫자죠. 포털도 이 기준을 지식 그래프에서 읽어 옵니다.",
+   "text": "조금 아래로 내려가면 원인을 진단할 때 쓴 값이 나와요. ‘원인 후보와 증거’ 표에서 ‘쿨러 핀 오염’ 옆에 있는 냉각 효율 줄을 왼쪽부터 따라가 보세요. ‘잰 값’ 칸에 숫자가 있고 바로 옆 ‘기준’ 칸에는 70퍼센트 미만이라고 돼 있죠. 표 제목에도 나와 있듯이 잰 값은 센서 기록에서 읽어 왔어요. 기준인 70은 지난 실습 때 우리도 Neo4j Browser에서 봤던 숫자죠. 포털도 이 기준을 지식 그래프에서 읽어 옵니다.",
    "gap": 2.3,
    "ops": [
     [
@@ -757,16 +757,29 @@
     [
      "wait",
      {
-      "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
-      "contains": "최근 30초 냉각 효율 평균 저하"
+      "css": "td:nth-last-child(1)",
+      "within": {
+       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "at": "td",
+       "all": [
+        "최근 30초 냉각 효율 평균"
+       ]
+      }
      },
      5
     ],
     [
      "wait",
      {
-      "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
-      "contains": "팬 진동 평균 정상 범위"
+      "css": "td:nth-last-child(1)",
+      "within": {
+       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "at": "td",
+       "all": [
+        "최근 2분 팬 진동 평균",
+        "미만"
+       ]
+      }
      },
      5
     ],
@@ -778,7 +791,7 @@
        "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
        "at": "td",
        "all": [
-        "최근 30초 냉각 효율 평균 저하"
+        "최근 30초 냉각 효율 평균"
        ]
       },
       "hl": "band"
@@ -795,7 +808,7 @@
        "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
        "at": "td",
        "all": [
-        "최근 30초 냉각 효율 평균 저하"
+        "최근 30초 냉각 효율 평균"
        ]
       },
       "hl": "underline",
@@ -813,7 +826,7 @@
        "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
        "at": "td",
        "all": [
-        "최근 30초 냉각 효율 평균 저하"
+        "최근 30초 냉각 효율 평균"
        ]
       },
       "hl": "underline",
@@ -854,7 +867,7 @@
        "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
        "at": "td",
        "all": [
-        "최근 30초 냉각 효율 평균 저하"
+        "최근 30초 냉각 효율 평균"
        ]
       },
       "hl": "box"
@@ -871,7 +884,8 @@
        "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
        "at": "td",
        "all": [
-        "팬 진동 평균 정상 범위"
+        "최근 2분 팬 진동 평균",
+        "미만"
        ]
       }
      },
@@ -888,7 +902,8 @@
        "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
        "at": "td",
        "all": [
-        "팬 진동 평균 정상 범위"
+        "최근 2분 팬 진동 평균",
+        "미만"
        ]
       },
       "hl": "box"
@@ -906,7 +921,7 @@
        "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
        "at": "td",
        "all": [
-        "최근 30초 냉각 효율 평균 저하"
+        "최근 30초 냉각 효율 평균"
        ]
       },
       "hl": "box",
@@ -1117,7 +1132,7 @@
      "point",
      {
       "css": "#todoPanel .turn-head p",
-      "contains": "승인하면 시스템이",
+      "contains": "승인하면 쿨러 팬 속도를",
       "nth": 0,
       "hl": "band"
      },

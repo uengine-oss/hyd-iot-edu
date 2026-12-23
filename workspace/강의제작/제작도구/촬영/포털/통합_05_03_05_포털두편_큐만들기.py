@@ -127,10 +127,9 @@ CR = 'dialog[open]:has([data-cr-sheet-close])'                  # 단계 옆 판
 PROVC = lambda k, s, **o: T(f'{CR} table.cr-table tbody tr td:nth-child({k})', contains=s, nth=0, **o)      # 가져온 데이터 표의 k째 칸(1 값 · 2 읽은 값 · 3 어느 시스템 · 4 어떻게 — 4는 옆 판 폭을 넘어 오른쪽이 잘려 줄 전체에는 긋지 않는다)
 EVH = T(f'{CR} h4.cr-h', contains='원인 후보와 증거')
 EV = f'{CR} h4.cr-h + .table-container table.cr-table'          # 원인 후보와 증거 표(knowledgeHtml — 원인 · 점수 · 증거 · 잰 값 · 기준 · 판정)
-CE, VS = '최근 30초 냉각 효율 평균 저하', '팬 진동 평균 정상 범위'      # 쿨러 핀 오염의 증거 두 줄 — 줄 차례는 포털 쿼리가 정하지 않아 그래프를 다시 넣으면 바뀐다(12-19는 CE가 위, 12-22는 팬 진동이 위). 그래서 줄의 글로 고른다
-EVROW = lambda s: T(f'{EV} tbody tr', contains=s)
-EVC = lambda s, k: T(f'td:nth-last-child({k})', within=dict(css=f'{EV} tbody tr', at='td', all=[s]))      # 그 줄의 끝에서 k째 칸: 4 증거 · 3 잰 값 · 2 기준 · 1 판정
-OK = lambda s: T('td:last-child .tag', exact='맞음', within=dict(css=f'{EV} tbody tr', at='td', all=[s]))
+CE, VS = ['최근 30초 냉각 효율 평균'], ['최근 2분 팬 진동 평균', '미만']      # 쿨러 핀 오염의 증거 두 줄(글은 포털 고침 12-23 — 팬 구동 불량의 줄도 「최근 2분 팬 진동 평균」이라 기준 「미만」으로 가른다) — 줄 차례는 포털 쿼리가 정하지 않아 그래프를 다시 넣으면 바뀐다(12-19는 CE가 위, 12-22는 팬 진동이 위). 그래서 줄의 글로 고른다
+EVC = lambda s, k: T(f'td:nth-last-child({k})', within=dict(css=f'{EV} tbody tr', at='td', all=s))      # 그 줄의 끝에서 k째 칸: 4 증거 · 3 잰 값 · 2 기준 · 1 판정
+OK = lambda s: T('td:last-child .tag', exact='맞음', within=dict(css=f'{EV} tbody tr', at='td', all=s))
 
 OPS = {
  # ── 03. 1절 이번 시간에 할 일 — 포털 홈(학생 첫 화면)
@@ -162,7 +161,7 @@ OPS = {
             H(EVHEAD0(phrase='실행 기록에서 확인됨'), 'underline', '‘실행 기록에서 확인됨’이라고'),
             SCROLL(IN3('p:first-child', nth=0), '조금 내려가서', top=150), P(IN3('p:first-child', nth=0), '‘지식 그래프 조회’를'),
             H(IN3('p.muted', contains='팬 구동 불량', nth=0), 'band', '‘에이전트 요약’에'),
-            C(IN3('details.raw > summary', contains='실제 조회 결과', phrase='실제 조회 결과', anchor='after'), '‘실제 조회 결과’를 펼쳐서'), H(IN3('details.raw[open] pre', nth=0), 'box', '지식 그래프가 돌려준 결과에도')],
+            C(IN3('details.raw > summary', contains='실제 조회 결과', phrase='실제 조회 결과', anchor='after'), '‘실제 조회 결과’를 펼쳐서'), H(IN3('details.raw[open] [data-ask-shape]', nth=0), 'box', '지식 그래프가 돌려준 결과에도')],
  # 이 줄은 답에 조회 결과에 없는 숫자가 있을 때만 뜬다 — 말을 따로 사 두고, 안 뜬 날은 이 큐를 빼고 찍는다(대본 ※)
  'pa0306': [SCROLL(EVSUM('조회 결과에서 찾지 못한'), '어떤 근거 아래에는', top=200),
             H(EVSUM('조회 결과에서 찾지 못한'), 'underline', '‘조회 결과에서 찾지 못한 수치·ID’라는')],
@@ -246,7 +245,7 @@ OPS = {
             P(T(f'{CR} table.cr-table tbody tr', contains='PLC 운전 모드', nth=0, phrase='원격 자동'), '값이 ‘원격 자동’이죠')],
  # 5절 원인 후보와 증거 — 냉각 효율 줄을 왼쪽부터(띠는 남기고 칸마다 밑줄을 바꾼다)
  'pb0501': [SCROLL(EVH, '조금 아래로 내려가면', top=140), P(EVH, '‘원인 후보와 증거’ 표에서'),
-            W(EVROW(CE), 5), W(EVROW(VS), 5),
+            W(EVC(CE, 1), 5), W(EVC(VS, 1), 5),
             H(EVC(CE, 4), 'band', '냉각 효율 줄을 왼쪽부터'),
             H(EVC(CE, 3), 'underline', '‘잰 값’ 칸에 숫자가', keep=1), H(EVC(CE, 2), 'underline', '바로 옆 ‘기준’ 칸에는', keep=1),
             H({**EVH, 'phrase': '센서 기록에서 잰 값'}, 'underline', '표 제목에도', keep=1)],
@@ -261,7 +260,7 @@ OPS = {
  # 7절 사람이 정할 일 — 승인 카드 다시 보기 · 냉각 긴급 대응 에이전트
  'pb0701': [C(TAB('instances'), '‘처리 건’을 눌러서'), C(T('#instList .row', contains='냉각 긴급 대응', nth=0, phrase='냉각 긴급 대응', anchor='after'), '‘냉각 긴급 대응’으로'),
             W(T('#todoPanel .turn h3', contains='승인할까요?'), 15), P(T('#todoPanel .turn h3'), '카드를 보세요'), H(FACTCELL('예측'), 'box', '제 화면에선 유온이')],
- 'pb0703': [H(T('#todoPanel .turn-head p', contains='승인하면 시스템이', nth=0), 'band', '승인을 누르면 되고')],
+ 'pb0703': [H(T('#todoPanel .turn-head p', contains='승인하면 쿨러 팬 속도를', nth=0), 'band', '승인을 누르면 되고')],
  'pb0702': [C(MENU('agents'), '‘AI 에이전트’ 아래에'), C(TAB('agents'), '‘에이전트 · 스킬’을 누르고'), W(T(f'{AGL} > .row'), 15),
             C(AGROW('냉각 긴급 대응 에이전트'), '‘냉각 긴급 대응 에이전트’를 눌러'), W(T(f'{AGD} .pane-title h2', contains='냉각 긴급 대응 에이전트'), 15),
             H(T(f'{AGD} .pane-grid > .panel-sec:nth-child(2) .rows'), 'box', '‘연결됨’이라고 적힌')],

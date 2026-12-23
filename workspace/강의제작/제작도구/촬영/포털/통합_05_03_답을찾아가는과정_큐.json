@@ -523,7 +523,7 @@
     [
      "point",
      {
-      "css": "details.raw[open] pre",
+      "css": "details.raw[open] [data-ask-shape]",
       "within": {
        "css": "[data-ask-thread] .ask-evid > li",
        "has": "pre[data-lang=\"cypher\"]",
