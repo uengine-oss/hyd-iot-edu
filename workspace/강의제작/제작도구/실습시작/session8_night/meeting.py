@@ -11,7 +11,7 @@
 종합 에이전트(app/features/lead/)는 자료를 직접 뒤지지 않는다. 도구는 이 파일이 주는 ask_investigator 하나다 — 그 사건을 조사한 에이전트를 그때의 기록과 함께 다시 켜서 묻는다.
 한 사건에 몇 번까지 묻는지는 app/features/lead/agent.json의 asks_per_incident가 정한다.
 종합 에이전트의 결과 칸(app/features/lead/result_fields.json) — 이 코드가 읽는 칸이라 이름은 그대로 두고, 무엇을 어떻게 적을지는 칸의 설명으로 정한다.
-    정할 것           회의에서 사람이 정할 것의 목록. 하나를 글로 적어도 되고, 칸을 나눈 묶음으로 적어도 된다(첫 칸은 제목으로, 목록인 칸은 고를 수 있는 것으로 보인다)
+    정할 것           회의에서 사람이 정할 것의 목록 [하나, 하나, …]. 하나는 글이거나, {묻는 말, 까닭, 고를 수 있는 것의 목록}처럼 칸을 나눈 묶음이다. 묶음이면 화면은 그 첫 칸을 제목으로, 목록인 칸을 고를 수 있는 것으로 보인다(칸 이름은 무엇이든 된다)
     미룬 정비         {"5-1": {"판단": "미뤄도 된다 · 미루면 안 된다 · 알 수 없다 가운데 하나", "까닭": "…"}, …} — 이름은 미룬 정비마다 적어 보내는 「답에 쓸 번호」다
     이어지는 것       [{"사건": [3, 5], "알게 된 것": "…"}, …]
     확인하지 못한 것   글의 목록
@@ -251,7 +251,8 @@ def write(args):
     result = (json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('result') or {}).get('values')
     if not isinstance(result, dict):
         raise A.Stop('종합 에이전트의 답을 읽지 못해 보고서를 쓰지 않았습니다 — output/result.html에서 답을 봅니다.')
-    listed = lambda v: [v] if isinstance(v, str) and v.strip() not in ('', '없음') else [x for x in v or [] if x] if isinstance(v, list) else [f'{k}: {x}' for k, x in v.items()] if isinstance(v, dict) else []
+    named = lambda v: isinstance(v, dict) and all(isinstance(x, str) for x in v.values())                      # {"3 · 5": "…"}처럼 이름마다 글 하나
+    listed = lambda v: [v] if isinstance(v, str) and v.strip() not in ('', '없음') else [x for x in v if x] if isinstance(v, list) else [f'{k}: {x}' for k, x in v.items()] if named(v) else [v] if isinstance(v, dict) and v else []
     said = result.get(LATER) if isinstance(result.get(LATER), dict) else {}
 
     def verdict(w):
@@ -259,7 +260,7 @@ def write(args):
         got = got if isinstance(got, dict) else {}
         word = got.get('판단')
         return {k: v for k, v in w.items() if k != '까닭'} | {'판단': word if word in VERDICTS else '판단이 적혀 있지 않음', '까닭': str(got.get('까닭') or '까닭이 적혀 있지 않음')}      # 읽는 차례대로 — 판단, 그 까닭
-    return {'밤': nights.name(), '경보': len(nights.alarms()), '사건': len(answers), '정할 것': listed(result.get(DECIDE)), '오늘 쓴 시간': plan['오늘 쓴 시간'], '오늘 쓸 수 있는 시간': plan['오늘 쓸 수 있는 시간'],
+    return {'밤': nights.name(), '경보': len(nights.alarms()), '사건': len(answers), '정할 것': [result[DECIDE]] if isinstance(result.get(DECIDE), dict) and result[DECIDE] else listed(result.get(DECIDE)), '오늘 쓴 시간': plan['오늘 쓴 시간'], '오늘 쓸 수 있는 시간': plan['오늘 쓸 수 있는 시간'],
            '오늘': plan['오늘'], '미룸': [verdict(w) for w in plan['미룸']], '이어지는 것': listed(result.get(LINKED)),
            '확인하지 못한 것': listed(result.get(UNSEEN)), '물은 것': list(ASKED)}
 
