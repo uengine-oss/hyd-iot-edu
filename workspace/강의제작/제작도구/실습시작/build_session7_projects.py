@@ -24,6 +24,7 @@
 from pathlib import Path
 import argparse
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -314,6 +315,9 @@ def generate(key, dest=None, apply=False, google_env=GOOGLE_ENV):
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix='publish-') as temp:
         built = build_all(key, Path(temp) / 'out', google_env)
+        left = [x for g in built['guides'] for x in re.findall(r'<div class="later">(.*?)</div>', g.read_text(encoding='utf-8'))]
+        if left:      # 말로만 시킨 자리에서 학생이 따라오지 못한다(「가이드」 「못 따라온 자리」) — 화면을 다 찍어 넣은 뒤에 낸다
+            raise SystemExit(f'가이드에 아직 못 찍은 화면이 {len(left)}곳 있어 정본 자리에 넣지 않습니다:\n- ' + '\n- '.join(left))
         folder, items = built['folder'], []
         for course, info in COURSES.items():
             home = info['home'] / '랩'

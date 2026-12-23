@@ -336,8 +336,8 @@ def _quiz_play(c, built, out, lab, notion, web, relay):
     env(few, relay)
     edit_json(few / B.QUIZ_DIR / 'agent.json', lambda v: v['mcp_servers']['notion']['enabled_tools'].remove('notion-query-data-sources'))
     code, text = lab.run(few, *chat_line(TIDY_ASK))
-    c('[Q7] 카드 목록을 읽는 도구가 허용 목록에서 빠지면 — 노트를 열어도 칸의 짜임만 보여 카드를 읽지 못함(가이드 2단계 확인 줄이 이 이름을 짚는다)', code == 0
-      and '카드를 볼 수 없습니다' in text and 'notion-query-data-sources' in json.dumps(GL.steps_of('quiz')[1]['tip'], ensure_ascii=False), text[-400:])
+    c('[Q7] 카드 목록을 읽는 도구가 허용 목록에서 빠지면 — 노트를 열어도 칸의 짜임만 보여 카드를 읽지 못함(가이드 「지우는 도구가 없는지 본다」의 표에 이 이름이 있다)', code == 0
+      and '카드를 볼 수 없습니다' in text and 'notion-query-data-sources' in ''.join(next(s['side'] for s in GL.steps_of('quiz') if s['name'] == '지우는 도구가 없는지 본다')), text[-400:])
 
     # ── 5단계 — 스킬과 오답 노트까지 만든 뒤 세 문제를 한 번에 푼다(아는 답 · 아는 데까지만 · 모르겠어요) ──
     apply(ref, reference)
@@ -1320,7 +1320,7 @@ def quiz_guide(c, built, out, site, relay):
         shot('q1-login', *lab.run(q, 'login', 'notion'))
         shot('q1-setup', *lab.run(q, 'setup'))
         shot('q1-notes', *lab.run(q, 'setup', 'notes'))
-        lab.run(q, 'server-tools', 'notion')
+        shot('q2-list', *lab.run(q, 'server-tools', 'notion'))
         apply(q, {k: v for k, v in ref.items() if not k.startswith(B.SKILLS)})
         shot('q2-tools', *lab.run(q, 'tools'))
         shot('q3', *typed(lab, q, GL.CHATS['q3']), page=page)
@@ -1351,8 +1351,7 @@ def office_guide(c, built, out, site, relay):
         shot('o1', *lab.run(r, 'check'))
         shot('o1-login', *lab.run(r, 'login', 'notion'))
         shot('o1-setup', *lab.run(r, 'setup'))
-        for server in D.OFFICE_SERVERS:
-            lab.run(r, 'server-tools', server)
+        shot('o3-list', *lab.run(r, 'server-tools', *D.OFFICE_SERVERS))
         connect(r)
         shot('o3-login', *lab.run(r, 'login', 'google'))
         shot('o3-tools', *lab.run(r, 'tools'))

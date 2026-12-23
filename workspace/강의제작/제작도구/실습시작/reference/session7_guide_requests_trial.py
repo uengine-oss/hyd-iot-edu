@@ -49,7 +49,7 @@ CHAT = L.CHATS
 
 QUIZ = [('01', ('env',)), ('01', ('run', 'check')), ('01', ('run', 'setup')), ('01', ('run', 'check')), ('02', ('run', 'server-tools', 'notion')), ('02', ('ask', 1, NEW)), ('02', ('run', 'tools')),
         ('03', ('ask', 1, GO)), ('03', ('chat', CHAT['q3'])), ('04', ('ask', 1, GO)), ('04', ('ask', 2, GO)), ('05', ('chat', CHAT['q5'])), ('06', ('chat', CHAT['q6']))]
-OFFICE = [('01', ('env',)), ('01', ('run', 'check')), ('01', ('run', 'setup')), ('02', ('ask', 1, NEW)), *(('03', ('run', 'server-tools', s)) for s in D.OFFICE_SERVERS), ('03', ('ask', 1, GO)),
+OFFICE = [('01', ('env',)), ('01', ('run', 'check')), ('01', ('run', 'setup')), ('02', ('ask', 1, NEW)), ('03', ('run', 'server-tools', *D.OFFICE_SERVERS)), ('03', ('ask', 1, GO)),
           ('03', ('login',)), ('03', ('run', 'tools')), ('03', ('run', 'check')), ('04', ('ask', 1, GO)), ('05', ('chat', CHAT['o5'])), ('06', ('ask', 1, GO)), ('06', ('chat', CHAT['o6'])),
           ('07', ('run', 'setup', 'drive')), ('07', ('chat', CHAT['o7'])), ('08', ('ask', 1, GO)), ('08', ('chat', CHAT['o8'])), ('09', ('chat', CHAT['o9'])), ('09', ('ask', 1, GO)),
           ('09', ('chat', CHAT['o9'])), ('09', ('chat', CHAT['o8']))]

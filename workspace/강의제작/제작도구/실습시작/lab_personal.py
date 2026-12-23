@@ -694,15 +694,22 @@ def command_server_tools(args):
     """그 서버가 내놓는 도구 목록 — 이름과 설명의 첫 문장만 띄우고, 설명 전체와 넣을 값은 파일에 쓴다. 공용 명령(mcp_client.command_server_tools)은 다 화면에 찍는데,
     노션 · 지메일은 그 글이 1,400줄을 넘어 VS Code 터미널이 남기는 1,000줄에서 맨 위 도구부터 사라진다 — 지메일은 첫째인 초안 만들기를 볼 수 없었다(2026-12-19 녹화 리허설)."""
     from app.utils import mcp_client as M
-    if len(args.targets) != 1:
-        raise A.Stop('server-tools에는 서버 하나를 줍니다(예: python run.py server-tools notion).')
-    server = M.target(args.targets[0])
+    if not args.targets:
+        raise A.Stop('server-tools에는 서버 이름을 줍니다(예: python run.py server-tools notion). 여럿이면 띄어 씁니다.')
+    for name in args.targets:
+        server_tools(M, name)
+    return 0
+
+
+def server_tools(M, name):
+    """서버 하나의 도구 목록."""
+    server = M.target(name)
     if M.service_conf(server.spec.get('auth')).get('open_tools'):      # 로그인 없이도 목록을 내주는 서버 — 목록을 보고 범위와 도구를 고른 다음 로그인한다
         server.spec = {k: v for k, v in server.spec.items() if k != 'auth'}
     try:
         server.connect()
     except M.McpError as exc:
-        raise A.Stop(f'{args.targets[0]}에 연결하지 못했습니다 — {exc}')
+        raise A.Stop(f'{name}에 연결하지 못했습니다 — {exc}')
     finally:
         server.close()
     A.say(f'{server.name} 서버가 내놓는 도구 {len(server.tools)}개입니다(설명은 첫 문장만).')      # 서버가 적어 보낸 제 이름은 구글이 「StatelessServer」라 쓰지 않는다
@@ -711,8 +718,7 @@ def command_server_tools(args):
         A.say(f'■ {t["name"]}')
         A.say('  ' + ' '.join(re.split(r'(?<=[.!?])\s|\n', about, maxsplit=1)[0].split()))
     A.say(f'\n도구 {len(server.tools)}개를 다 띄웠습니다.')
-    A.say(f'설명 전체와 넣을 값: {A.rel(M.keep_server_tools(server))}')
-    return 0
+    A.say(f'설명 전체와 넣을 값: {A.rel(M.keep_server_tools(server))}\n')
 
 
 ALL = {'server-tools': ('그 서버가 내놓는 도구 목록을 띄운다(이름과 설명 첫 문장)', command_server_tools, 'args'),

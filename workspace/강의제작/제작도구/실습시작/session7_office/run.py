@@ -8,7 +8,7 @@
     python run.py setup again                    오늘 넣은 연습 메일 · 일정을 지웠을 때 다시 넣는다
     python run.py setup drive                    오후 준비 — 내 드라이브의 「7회차 실습」 폴더에 주마다의 실적 표 · 업무 메모와 보고 양식을 올린다(이미 있으면 그대로).
                                                  구글에 로그인한 뒤에 친다(이 앱이 올린 파일만 읽는 범위라, 에이전트가 쓸 로그인으로 올린다)
-    python run.py server-tools <서버>             그 MCP 서버가 내놓는 도구 목록을 띄운다(이름과 설명 첫 문장 — 설명 전체는 output/server_tools/<서버>.json)
+    python run.py server-tools <서버 …>           그 MCP 서버가 내놓는 도구 목록을 띄운다(여럿이면 띄어 쓴다. 이름과 설명 첫 문장 — 설명 전체는 output/server_tools/<서버>.json)
     python run.py call <서버> <도구> [이름=값 …]   그 서버의 도구 하나를 내가 직접 부른다(LLM은 부르지 않는다 — 허용 목록을 거치지 않는다).
                                                  넣을 값 전체는 파일에서: @<파일>(예: python run.py call gmail create_draft @app/features/keyless/draft.json — 키 없이 초안 하나 만들기)
     python run.py upload <파일> [제목]            내 파일을 드라이브 서버의 파일 만들기 도구로 내 드라이브에 올린다(.csv · .xlsx → 구글 시트, .md · .txt → 구글 문서)

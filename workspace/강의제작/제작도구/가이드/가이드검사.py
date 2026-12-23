@@ -1,5 +1,6 @@
 """다 만든 가이드 HTML을 크롬으로 열어 본다 — 폭 1440(큰 화면) · 900(반쪽 창) · 500(휴대폰)에서 복사 단추 · 그림 확대 · 가로 넘침 · 오른쪽 칸의 너비를 재고, 1440에서 한 화면(900)보다 긴 단계를 대며,
-실제 크기로 찍은 그림을 남긴다. 사용: <py> 가이드검사.py <가이드.html> [--그림 <폴더>]  — 걸린 것이 있으면 종료 1. 글이 쉬운지 · 테두리가 맞는 자리인지는 재지 못하니 남긴 그림을 한 장씩 본다."""
+실제 크기로 찍은 그림을 남긴다. 사용: <py> 가이드검사.py <가이드.html> [--그림 <폴더>]  — 걸린 것이 있으면 종료 1. 글이 쉬운지 · 테두리가 맞는 자리인지는 재지 못하니 남긴 그림을 한 장씩 본다.
+「사진 자리」(가이드틀 later)가 남았으면 그 자리를 다 대고 종료 1 — 못 찍은 화면이 남은 가이드는 학생에게 내지 않는다. 견본을 볼 때는 --견본을 붙인다."""
 import argparse, json, re, subprocess, tempfile
 from pathlib import Path
 from PIL import Image
@@ -12,7 +13,9 @@ r.칸=[...new Set([...document.querySelectorAll('.side>*')].map(e=>Math.round(e.
 r.넘침=[...document.querySelectorAll('.step *')].filter(e=>!e.closest('.shot')&&e.getBoundingClientRect().right>e.closest('.step').getBoundingClientRect().right+1).map(N).filter((x,i,a)=>a.indexOf(x)===i);
 document.title='R'+JSON.stringify(r)})()</script></body>'''
 def chrome(prof, w, h, url, *a): return subprocess.run([CH, '--headless=new', '--disable-gpu', f'--user-data-dir={prof}', '--hide-scrollbars', f'--window-size={w},{h}', '--virtual-time-budget=20000', *a, url], capture_output=True, timeout=180).stdout
-a = argparse.ArgumentParser(); a.add_argument('html', type=Path); a.add_argument('--그림', type=Path); o = a.parse_args(); bad = 0
+a = argparse.ArgumentParser(); a.add_argument('html', type=Path); a.add_argument('--그림', type=Path); a.add_argument('--견본', action='store_true'); o = a.parse_args(); bad = 0
+left = re.findall(r'<div class="later">(.*?)</div>', o.html.read_text(encoding='utf-8'))
+if left: print(f'아직 못 찍은 화면 {len(left)}곳' + ''.join('\n- ' + x for x in left)); bad += not o.견본
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     q = Path(d) / 't.html'; q.write_text(o.html.read_text(encoding='utf-8').replace('</body>', T), encoding='utf-8'); H = {}
     for w in (1440, 900, 500):

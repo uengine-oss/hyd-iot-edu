@@ -4,8 +4,13 @@
 왼쪽 = 번호와 제목 → 설명(say) → 할 일(do, 색 줄 하나) → 복사 칸(paste) → 정답 보기(answer) → 조심(care) · 참고(tip), 오른쪽(side) = 같은 너비의 그림이나 명령 창.
 단계에서 눈에 띄는 것은 할 일 하나다. 색은 저마다 맡은 일이 있다 — 파랑은 머리 · 할 일 · 단추 · 목차, 노란빛 주황은 번호, 빨강은 그림의 누르거나 볼 곳, 옅은 노랑은 조심할 것.
 시간 · 진행 단추 · 끝맺는 말 · 스크롤에 따라오는 글은 두지 않는다. 글은 강사가 옆에서 해 주는 말이다.
+창을 오가는 가이드는 할 일에 창 이름을 함께 적는다(2026-12-23 특강에서 학생이 지금 어느 창인지 몰라 따라오지 못했다 — 「가이드」 「못 따라온 자리」). 첫 창 이름은 단계 맨 위에 보이고, 한 단계 안에서 창이 바뀌면 바뀐 줄 앞에만 다시 보인다. 복사 칸과 정답 보기는 그것을 쓰는 줄 바로 아래에 선다.
 
 쓰는 법: g = Guide('2-2', '지식 지도 탐색', 머리 한두 문장, 준비) → g.group('목차 묶음') → g.step(제목, 설명, 할 일, [오른쪽 …], paste=…, answer=…, care=…, tip=…) → g.main()
+- 창 이름: do를 [('VS Code · 아래쪽 터미널', '할 일'), ('브라우저 · 노션', '할 일') …]로 적는다(글 하나로 적으면 창 이름 없이 전과 같은 모양이다). 복사 칸 · 정답 보기를 첫 줄이 아닌 줄에서 쓰면 그 줄에 셋째 값 True를 적는다.
+- 첫머리: Guide(…, done=['셀 수 있는 완성 기준' …], goal=shot(…))이면 준비 칸에 「다 하면」과 완성된 화면이 함께 선다.
+- 아직 못 찍은 화면: later('무슨 화면 — 어디에 테두리')를 shot 자리에 둔다. 견본에만 보이는 빈 자리이고, 가이드검사가 남은 자리를 센다. 하나라도 남은 가이드는 학생에게 내지 않는다.
+- 영상 두 편이 한 쪽을 나눠 쓰면 g.part('7-3 오후')로 본문과 목차에 가르는 줄을 둔다.
 - 글 안 표시: **굵게** · `코드` · [누를 이름](할 일 줄에서 단추처럼 보인다) · [글](https://주소)(새 창으로 열린다).
 - paste: 글 하나, 또는 여럿이면 (('제목', '글'), …)처럼 이름을 붙인 튜플. answer: 정답 보기에 넣을 글들(코딩 랩의 부탁 글 — 사람 눈에만 접어 둔다). say · tip은 글 하나나 여럿.
 - 오른쪽: shot(사진, (x1, y1, x2, y2) 자르기, [(x1, y1, x2, y2) 빨간 테두리 …], '무슨 화면') · term(명령이나 쿼리, 나온 결과, kind — 터미널이 아니면 'Browser') · table((왼쪽, 오른쪽), …) · file(파일 이름, 글).
@@ -55,6 +60,15 @@ dialog{border:0;padding:0;background:none;max-width:none;max-height:none;width:1
 @media(max-width:680px){body{font-size:16.5px}header svg{display:none}h1{font-size:26px}.page{padding:12px 12px 48px}.step{display:block;padding:20px 18px}.side{margin-top:16px}.ready{padding:14px 18px}.ready b{display:block}}
 @media print{nav,.cp{display:none!important}.page{display:block}.step{break-inside:avoid}}
 '''
+# 창 이름 · 완성 기준 · 가르는 줄 · 못 찍은 자리를 쓰는 가이드에만 붙인다 — 쓰지 않는 가이드는 글자 하나 바뀌지 않는다
+CSS_MORE = '''
+.at{display:inline-block;background:var(--s);color:var(--d);border-radius:6px;padding:3px 10px;font-size:14.5px;line-height:1.5;font-weight:700}.txt>.at{margin:0 0 10px}
+ol.do{list-style:none;display:grid;gap:12px}.copy+ol.do,.copies+ol.do,details+ol.do{margin-top:12px}ol.do .at{display:table;background:#fff;border:1px solid var(--l);margin:0 0 5px}
+.ready.goal{padding:22px 28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:36px;align-items:start}.ready.goal:not(:has(.pic)){grid-template-columns:minmax(0,1fr)}.ready.goal b{display:block;margin:0 0 6px}.ready.goal p{margin:0 0 16px}.ready.goal ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}.ready.goal li{padding-left:26px;position:relative}.ready.goal li::before{content:'';position:absolute;left:2px;top:.42em;width:13px;height:13px;border:2px solid var(--c);border-radius:4px}
+h2.part{display:block;margin:36px 0 14px;font-size:23px;color:var(--d)}main>h2.part:first-of-type{margin-top:28px}nav b.part{color:var(--c);font-size:14.5px;margin-top:26px}nav b.part+b{margin-top:8px}
+.later{border:2px dashed #b9c4d2;border-radius:9px;padding:26px 20px;background:#f7f9fc;color:#66707f;font-size:15px;text-align:center}
+@media(max-width:1080px){.ready.goal{grid-template-columns:minmax(0,1fr);gap:18px;padding:20px 22px}}
+'''
 JS = r'''
 (()=>{const S=[...document.querySelectorAll('.step')],R=[...document.querySelectorAll('nav a')],N=document.querySelector('nav');
 const O=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const i=S.indexOf(e.target);R.forEach((a,j)=>a.classList.toggle('now',i===j));const a=R[i],y=a.offsetTop;if(y<N.scrollTop+40||y+a.offsetHeight>N.scrollTop+N.clientHeight-40)N.scrollTop=y-N.clientHeight/2}}),{rootMargin:'-20% 0px -70% 0px'});S.forEach(s=>O.observe(s));R[0].classList.add('now');
@@ -80,6 +94,9 @@ def table(*xs): return '<table>' + ''.join(f'<tr><th>{inl(a)}</th><td>{inl(b)}</
 def file(name, text):
     """편집기에서 여는 파일의 몇 줄 — 이름과 글(복사 단추는 없다: 학생이 옮겨 칠 글이 아니라 열어서 볼 자리다)."""
     return f'<div class="file"><b>{html.escape(name)}</b><pre>{html.escape(text, quote=False)}</pre></div>'
+def later(what):
+    """아직 찍지 못한 화면의 자리 — 무슨 화면이고 어디에 테두리를 두는지. 견본에만 보이고, 남아 있으면 가이드검사가 센다(학생에게 내는 길은 생성기가 막는다)."""
+    return f'<div class="later">사진 자리 — {html.escape(what)}</div>'
 def shot(path, crop, boxes, alt):
     """원본 사진 전체를 담고 crop만 보인다(누르면 전체 화면). boxes = 누르거나 볼 곳(원본 좌표). 가장자리 선을 border로 두면 자르는 자리가 밀려 ::after로 얹는다."""
     im = Image.open(path).convert('RGB'); x1, y1, x2, y2 = crop = crop or (0, 0, im.width, im.height)
@@ -92,21 +109,28 @@ def shot(path, crop, boxes, alt):
 
 
 class Guide:
-    def __init__(self, no, title, lead, ready, start=1): self.no, self.title, self.lead, self.ready, self.body, self.nav, self.n = no, title, lead, ready, [], [], start - 1
+    def __init__(self, no, title, lead, ready, start=1, done=(), goal=''): self.no, self.title, self.lead, self.ready, self.done, self.goal, self.body, self.nav, self.n = no, title, lead, ready, done, goal, [], [], start - 1
     def group(self, name): self.nav.append(f'<b>{inl(name)}</b>')
+    def part(self, name): self.nav.append(f'<b class="part">{inl(name)}</b>'); self.body.append(f'<h2 class="part">{inl(name)}</h2>')
     def step(self, title, say, do='', side=(), paste='', answer=(), tip='', care=''):
         """왼쪽은 늘 설명(say) → 할 일(do) → 복사 칸(paste) → 정답 보기(answer) → 조심(care) · 참고(tip) 차례다."""
         self.n += 1; n = self.n; self.nav.append(f'<a href="#s{n}"><span class="num">{n}</span><span>{inl(title)}</span></a>')
+        where = '' if isinstance(do, str) else f'<span class="at">{inl(do[0][0])}</span>'      # 지금 어느 창인지가 단계에서 맨 먼저 보인다
         left = ''.join(f'<p>{inl(t)}</p>' for t in ([say] if isinstance(say, str) else say))
-        left += (f'<p class="do">{inl(do)}</p>' if do else '') + copies(paste)
-        left += ('<details class="answer"><summary>정답 보기</summary><div>' + ''.join(map(copy, answer)) + '</div></details>') if answer else ''
+        given = copies(paste) + (('<details class="answer"><summary>정답 보기</summary><div>' + ''.join(map(copy, answer)) + '</div></details>') if answer else '')
+        if where and len(do) > 1:      # 복사 칸 · 정답 보기는 그것을 쓰는 줄 바로 아래에 선다(그 줄에 셋째 값 True, 없으면 첫 줄) — 학생은 위에서 아래로 한다
+            here = next((i for i, x in enumerate(do) if len(x) > 2 and x[2]), 0) + 1
+            rows = ['<li>' + (f'<span class="at">{inl(x[0])}</span>' if i and x[0] != do[i - 1][0] else '') + f'{inl(x[1])}</li>' for i, x in enumerate(do)]
+            left += ''.join('<ol class="do">' + ''.join(r) + '</ol>' + (given if k == 0 else '') for k, r in enumerate([rows[:here], rows[here:]] if given else [rows]) if r)
+        else: do = do[0][1] if where else do; left += (f'<p class="do">{inl(do)}</p>' if do else '') + given
         left += (f'<p class="care">{inl(care)}</p>' if care else '') + ''.join(f'<p class="tip">{inl(x)}</p>' for x in ([tip] if isinstance(tip, str) else tip) if x)
-        self.body.append(f'<section class="step" id="s{n}"><div class="txt"><h2><span class="num">{n}</span><span>{inl(title)}</span></h2>{left}</div><div class="side">{"".join(side)}</div></section>')
+        self.body.append(f'<section class="step" id="s{n}"><div class="txt">{where}<h2><span class="num">{n}</span><span>{inl(title)}</span></h2>{left}</div><div class="side">{"".join(side)}</div></section>')
     def html(self):
-        art = MOTIF['art'](int(self.no.split('-')[0]), COLOR['c'], '#ffffff')
-        return (f'<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.no} 가이드 · {html.escape(self.title)}</title><style>:root{{{"".join(f"--{k}:{v};" for k, v in COLOR.items())}}}{CSS}</style></head>'
+        art = MOTIF['art'](int(self.no.split('-')[0]), COLOR['c'], '#ffffff'); body = ''.join(self.body); more = CSS_MORE if self.done or any(x in body for x in ('class="at"', 'class="part"', 'class="later"')) else ''
+        ready = f'<div class="ready"><b>준비</b>{inl(self.ready)}</div>' if not self.done else (f'<div class="ready goal"><div><b>준비</b><p>{inl(self.ready)}</p><b>다 하면</b><ul>' + ''.join(f'<li>{inl(x)}</li>' for x in self.done) + '</ul></div>' + (f'<div class="pic">{self.goal}</div>' if self.goal else '') + '</div>')
+        return (f'<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.no} 가이드 · {html.escape(self.title)}</title><style>:root{{{"".join(f"--{k}:{v};" for k, v in COLOR.items())}}}{CSS}{more}</style></head>'
                 f'<body><header><div><div class="h"><em>{self.no}</em><h1>{inl(self.title)}</h1><p>{inl(self.lead)}</p></div><svg viewBox="770 150 680 300" aria-hidden="true">{art}</svg></div></header>'
-                f'<div class="page"><nav aria-label="목차">{"".join(self.nav)}</nav><main><div class="ready"><b>준비</b>{inl(self.ready)}</div>{"".join(self.body)}</main></div><dialog></dialog><script>{JS}</script></body></html>')
+                f'<div class="page"><nav aria-label="목차">{"".join(self.nav)}</nav><main>{ready}{body}</main></div><dialog></dialog><script>{JS}</script></body></html>')
     def write(self, path):
         f = Path(path); f.write_text(self.html(), encoding='utf-8', newline='')
         print(f.name, f.stat().st_size // 1024, 'KB', self.n, '단계')
