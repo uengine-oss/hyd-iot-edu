@@ -13,6 +13,6 @@ k4_06p-xl-09a
 k4_06p-xl-09b
 k4_06p-xl-09c
 k4_06p-xl-09d
-k4_06p-xl-09e
+k4_06p-xl-09e-줄임
 # 10장
 k4_06p-xl-10a
