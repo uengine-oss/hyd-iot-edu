@@ -6,6 +6,7 @@ info면 알아 둘 곳) · table(표 — narrow면 칸 수만큼만 넓게) · f
 표의 칸은 글 그대로이거나 {'verdict': 판정 글}(판정마다 색 꼬리표) · {'same': 참 거짓}(지난 것과 같은지 — 다를 때만 눈에 띄게) · {'quiet': 글}(흐리게) ·
 {'lines': [글 …]}(한 칸에 여러 줄) · {'delta': 수}(늘거나 준 수) · {'diff': (지난 글, 새 글), 'side': 'old' · 'new'}(바뀐 말만 표시 — 나란히 견줄 때는 'left' · 'right', 두 쪽을 같은 색으로) ·
 {'evidence': [(근거 문장, 원문에 있나 참 · 거짓)]}(근거 문장 — 원문에 없는 문장에만 빨간 꼬리표, 있는 문장은 꼬리표 없이)이다.
+질문 묶음(question) 안의 표는 긴 글을 읽기 좋게 나눈다: 「 / 」로 여럿을 이은 칸(조치 일곱 개를 한 칸에 적은 답안지)은 하나씩 줄을 나누고 이름을 굵게, 이음 표시 없이 아주 긴 글은 첫 문장만 보이고 접는다.
 """
 import difflib
 import html
@@ -20,6 +21,7 @@ QUIET = 'color:var(--muted)'
 DEL = 'background:var(--bad-soft);color:var(--bad);text-decoration:line-through;border-radius:4px;padding:0 2px'
 BOTH = 'background:var(--warn-soft);color:inherit;font-weight:650;border-radius:4px;padding:0 2px'      # 나란히 견줄 때 — 어느 쪽이 맞는지 정하지 않고 다른 말만 칠한다
 INS = 'background:var(--ok-soft);color:var(--ok);text-decoration:none;font-weight:650;border-radius:4px;padding:0 2px'
+LISTED, FOLDED = 60, 300      # 「 / 」로 여럿을 이은 글이 LISTED자를 넘으면 줄을 나누고, 이음 표시 없는 글이 FOLDED자를 넘으면 접는다
 TERMINAL = 118      # 터미널 표 한 줄의 너비(한글 한 글자는 2) — 넘으면 넓은 칸부터 줄이고 줄인 칸 끝에 「…」
 
 
@@ -110,11 +112,43 @@ def short(text):
     return len(text) <= 16 or (len(text) <= 40 and not re.search(r'\s', text))
 
 
-def td(cell):
+def listed(text):
+    """「 / 」로 여럿을 이어 적은 긴 글 → [(이름, 글)], 나눌 글이 아니면 []. 「이름 — 글」이면 이름을 떼고, 이름이 맨 앞 하나뿐이면(조치 하나의 단계들) 그 아래에 단계를 줄마다 둔다."""
+    items = [p.strip() for p in str(text).split(' / ') if p.strip()]
+    if len(str(text)) <= LISTED or len(items) < 2:
+        return []
+    out = []
+    for item in items:
+        name, _, rest = item.partition(' — ')
+        out.append((name, rest) if rest and len(name) <= 40 else ('', item))
+    if out[0][0] and not any(name for name, _ in out[1:]):
+        out[:1] = [(out[0][0], ''), ('', out[0][1])]
+    return out
+
+
+def long_text(cell):
+    return not isinstance(cell, dict) and (bool(listed(cell)) or (len(str(cell)) > FOLDED and '. ' in str(cell)))
+
+
+def td_long(text):
+    """긴 글 칸 — 여럿을 이은 글은 하나씩, 이음 표시가 없으면 첫 문장만 보이고 나머지는 접는다."""
+    if listed(text):
+        return '<td>' + ''.join('<div style="margin:0 0 6px;min-width:11em">' + (f'<b>{esc(name)}</b>' if name else '') + ('<br>' if name and rest else '') + f'{esc(rest)}</div>'
+                                for name, rest in listed(text)) + '</td>'
+    first, _, rest = str(text).partition('. ')
+    return (f'<td><details style="border:0;padding:0;margin:0;background:none"><summary style="padding:0;font:inherit;color:inherit">{esc(first)}. <span style="{QUIET}">… 이어 보기</span></summary>'
+            f'{esc(rest)}</details></td>')
+
+
+def td(cell, roomy=False):
     if not isinstance(cell, dict):
         text = str(cell)
+        if roomy and long_text(text):
+            return td_long(text)
         if short(text):
             return f'<td style="white-space:nowrap">{esc(text)}</td>'
+        if roomy and len(text) <= 30:      # 긴 칸 옆에서 출처 같은 짧은 글이 한 낱말씩 세로로 접히지 않게
+            return f'<td><div style="min-width:9em">{esc(text)}</div></td>'
         return f'<td><div style="min-width:11em">{esc(text)}</div></td>' if len(text) > 30 else f'<td>{esc(text)}</td>'
     if 'verdict' in cell:
         word = str(cell['verdict'])
@@ -139,7 +173,7 @@ def td(cell):
     raise ValueError(f'모르는 칸 꼴: {sorted(cell)}')
 
 
-def draw(b):
+def draw(b, answers=False):
     kind = b['kind']
     if kind == 'lead':
         fg, bg = TONE[b.get('tone', 'info')]
@@ -149,7 +183,8 @@ def draw(b):
         return f'<div class="card {"stop" if b.get("tone", "stop") == "stop" else "info"}"><h3>{esc(b["title"])}</h3><ul>{items}</ul></div>'
     if kind == 'table':
         head = ''.join(f'<th>{esc(c)}</th>' for c in b['columns'])
-        rows = ''.join('<tr>' + ''.join(td(v) for v in row) + '</tr>' for row in b['rows'])
+        roomy = answers and any(long_text(v) for row in b['rows'] for v in row)
+        rows = ''.join('<tr>' + ''.join(td(v, roomy) for v in row) + '</tr>' for row in b['rows'])
         title = f'<h3>{esc(b["title"])}</h3>' if b.get('title') else ''
         note = f'<p class="note">{esc(b["note"])}</p>' if b.get('note') else ''
         size = ' style="width:auto;min-width:min(100%,520px)"' if b.get('narrow') else ''
@@ -158,7 +193,7 @@ def draw(b):
         return f'<details class="card"><summary><b>{esc(b["title"])}</b></summary><pre style="white-space:pre-wrap;font:inherit">{esc(b["text"])}</pre></details>'
     if kind == 'question':
         return (f'<section class="card q"><h3><span class="no">{esc(b["label"])}</span><span>{esc(b["text"])}</span></h3>'
-                + ''.join(draw(x) for x in b['blocks']) + '</section>')
+                + ''.join(draw(x, answers=True) for x in b['blocks']) + '</section>')
     raise ValueError(f'모르는 블록 종류: {kind}')
 
 

@@ -18,10 +18,10 @@ def codex(top, bottom):
 
 
 class Shots:
-    """prefix = take 폴더 이름 앞머리(4회차 「t4_」)."""
+    """prefix = take 폴더 이름 앞머리(5회차 「t5_」). 여럿이면 앞엣것부터 찾는다 — 다시 찍은 구간을 먼저 쓴다(4회차 「t4b_」 · 「t4_」)."""
 
     def __init__(self, shots, prefix):
-        self.shots, self.prefix = shots, prefix
+        self.shots, self.prefixes = shots, (prefix,) if isinstance(prefix, str) else prefix
 
     def path(self, name):
         return SCENES / self.shots[name][0] / f'{name}.webp'
@@ -38,9 +38,9 @@ class Shots:
         for name, (_, take, at, *_) in self.shots.items():
             if take == PC or (starts and not name.startswith(tuple(starts))):
                 continue
-            frames = sorted((Path(takes) / f'{self.prefix}{take}' / 'frames').glob('*.jpg'))
+            frames = next(filter(None, (sorted((Path(takes) / f'{p}{take}' / 'frames').glob('*.jpg')) for p in self.prefixes)), None)
             if not frames:
-                raise SystemExit(f'{name}: {self.prefix}{take}에 프레임이 없습니다')
+                raise SystemExit(f'{name}: {" · ".join(p + take for p in self.prefixes)}에 프레임이 없습니다')
             source = frames[int(at * (len(frames) - 1)) if isinstance(at, float) else at]
             self.path(name).parent.mkdir(parents=True, exist_ok=True)
             Image.open(source).convert('RGB').save(self.path(name), quality=88)

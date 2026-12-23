@@ -19,6 +19,8 @@
 //   아직 「다 그림」이 아닌 op마다 (op 차례, 시각 − op 시각)]. 시각 자체는 들지 않으므로, 말 길이가 바뀌어 op · 찍는 때가 같은 만큼 밀리면 지문이 그대로다. 같은 지문의 그림이
 //   <store>/<key 앞 2자>/<key>.png에 있으면 찍지 않고 그것을 쓴다(입력이 같으면 같은 그림 — 같은 페이지 상태를 같은 브라우저로 찍는다). 없으면 찍어 임시 파일에 쓴 뒤 그 이름으로 옮긴다
 //   (다른 프로세스와 함께 써도 반쯤 쓴 그림이 보이지 않는다). 보관함 그림의 바이트 검사(sha256)는 읽는 쪽(얹기.py Render)이 한다.
+//   움직이는 op가 하나도 없는 때의 지문은 「다 그림」뿐이어야 한다. 찍는 때를 0.1ms로 반올림하다 op보다 앞서면(빠르게를 건 take는 op 시각이 5493.941처럼 잘다) 그리기 앞의 그림이
+//   그 지문으로 먼저 들어가, 다 칠한 강조가 말하는 동안 사라졌다(4회차 세 편 스무 곳). 그래서 찍는 때는 op보다 앞서지 않고, 그때 잘못 들어간 그림을 다시 쓰지 않게 「다 그림」 지문에 「2」를 단다.
 // - 함께 찍기: par개의 브라우저가 한 갈래의 op 차례를 똑같이 밟고(op를 부르고 시각을 옮기는 것은 모두 하고), 그림 상태 지문을 par로 나눈 나머지 번째 브라우저만 찍는다(같은 상태는 한 브라우저가 한 번만). 갈래마다 모든 브라우저의
 //   찍는 때 · 지문 · marks · cores · boxes · durs가 같아야 한다(다르면 멈춘다). pointer 갈래는 하나만 찍는다.
 // - 나오는 것: <out>/<name>.json {samples: [{t, key, file}], durs, inner, dpr, marks, cores, boxes, shot: {새로 찍음, 보관함}} — file은 보관함 그림의 절대 경로(실제 픽셀 — config.json viewport ×
@@ -162,13 +164,14 @@ async function drawTrack(tr, browser, part, parts) {
   const groups = [];  // op마다 그 op가 만든 움직임 묶음 {t, done} — 「다 그림」을 찍을 때까지는 시각만 옮기고(끝을 넘어도 멈춘 채), 그때 끝낸다(앞 판과 같은 그림)
   const queue = [];   // 찍을 시각 [{t, g, done}] — done = 그 op를 「다 그림」(다음 op가 같은 시각이면 그 op 앞에 찍는다)
   const moving = t => groups.map((g, i) => [i, g]).filter(([, g]) => !g.done && g.t <= t).map(([i, g]) => [i, us(t - g.t)]);   // 아직 움직이는 op와 그 시각(그림 상태의 지문에 든다)
+  const 상태 = m => H(prefix + JSON.stringify(m) + (m.length ? '' : '다 그림 2'));
   const setAll = t => p.evaluate(gs => gs.forEach(([i, u]) => window.__groups[i].forEach(a => { a.currentTime = Math.max(0, u); })), moving(t));
   const flush = async limit => {   // limit 앞의 찍을 시각을 차례로 찍는다
    queue.sort((a, b) => a.t - b.t || b.done - a.done);
    while (queue.length && (queue[0].t < limit || (queue[0].done && queue[0].t === limit))) {
     const q = queue.shift();
     if (q.done && !groups[q.g].done) { await p.evaluate(i => window.__groups[i].forEach(a => a.finish()), q.g); groups[q.g].done = true; }
-    await setAll(q.t); await take(q.t, H(prefix + JSON.stringify(moving(q.t))));
+    await setAll(q.t); await take(q.t, 상태(moving(q.t)));
    }
   };
   const box = kd => p.evaluate(({kd}) => { const e = kd === 'note' ? document.querySelector('[data-note]') : kd === 'image' ? document.querySelector('[data-image]') : document.querySelector('[data-fig] > div');
@@ -198,7 +201,7 @@ async function drawTrack(tr, browser, part, parts) {
    }
    if (fresh.length && dur) {
     const ts = new Set();
-    for (let u = 0; u < dur; u += step) ts.add(Math.round((o.t + u) * 10) / 10);
+    for (let u = 0; u < dur; u += step) ts.add(Math.max(o.t, Math.round((o.t + u) * 10) / 10));
     for (const x of frames) if (x >= o.t && x < o.t + dur) ts.add(x);
     for (const t of ts) queue.push({t, g, done: false});
    }

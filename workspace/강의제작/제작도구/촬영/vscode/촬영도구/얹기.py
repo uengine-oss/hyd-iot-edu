@@ -518,12 +518,13 @@ class Overlay:
         for r in self.pin_rows:
             bx, by, bw, bh = r['box']
             box = clip((bx, by, bx + bw, by + bh))
-            ref = src.img(src.last_le(r['rec'])[2])
+            본 = src.last_le(r['rec'] + 1)                       # 답 끝으로 건너뛰어 맞춘 자리는 글 지도 때가 그 화면이 서는 때보다 1ms 안쪽으로 앞선다
+            ref = src.img(본[2])
             for fr in src.frames:
                 if not (r['start'] <= fr[1] < r['end']):
                     continue
                 d = np.abs(src.img(fr[2])[box[1]:box[3], box[0]:box[2]] - ref[box[1]:box[3], box[0]:box[2]]).max(axis=2) > PIN_DIFF
-                for f2 in (fr, src.last_le(r['rec'])):      # 두 프레임에 있는 화살표 자리는 뺀다
+                for f2 in (fr, 본):                             # 두 프레임에 있는 화살표 자리는 뺀다
                     a = self.arrow(f2, box, f"{r['who']} 짚는 칸 견주기")
                     if a:
                         d[max(0, a[1] - 2 - box[1]):max(0, a[3] + 2 - box[1]), max(0, a[0] - 2 - box[0]):max(0, a[2] + 2 - box[0])] = False
@@ -586,6 +587,27 @@ class Overlay:
             shutil.rmtree(tmp, ignore_errors=True)
             raise
 
+    def 그려졌나(self, R):
+        """강조마다 다 칠해진 때의 그림에 그 강조가 실제로 있는가 — 없으면 말하는 동안 강조가 통째로 빠진 영상이 되므로 그 자리를 대며 멈춘다(덧그림.mjs 머리말 「다 그림」 지문)."""
+        t = self.src.t; end = {}; skip = set()
+        for r in self.pin_rows:
+            skip.update(r['replaced'])
+            for i in r['cleared']:
+                end[i] = r['start']
+        marks = [(rec_t(t, h['start']), min(end.get(i, 9e12), 9e12 if h.get('end') is None else rec_t(t, h['end'])), [[v * S for v in b] for b in h['rects']], f"큐 {h.get('cue')} {h.get('shape')}")
+                 for i, h in enumerate(t.get('highlights', [])) if h.get('hidden') and i not in skip and h.get('start') is not None]
+        marks += [(r['start'], r['end'], [r['box']], r['who']) for r in self.pin_rows]
+        for s, e, rects, who in marks:
+            if e - s < 450:                                     # 칠하는 움직임(0.24초)이 끝나자마자 걷히는 강조는 재지 않는다
+                continue
+            box, reg = R.region(R.at(min(e - 1, s + 400)) or R.samples[0]['file'])
+            for x, y, w, h in rects:
+                a = clip((x, y, x + w, y + h), 10)
+                if a[2] - a[0] < 4 or a[3] - a[1] < 4:          # 화면 밖
+                    continue
+                if box is None or not hit(a, box) or not reg[max(0, a[1] - box[1]):max(0, a[3] - box[1]), max(0, a[0] - box[0]):max(0, a[2] - box[0]), 3].any():
+                    fail(f'take {self.src.name} {s:.0f}ms {who}: 다 칠해진 때의 그림에 그 강조가 없다 — 칸 {[round(v) for v in (x, y, w, h)]}(프레임 px)')
+
     def make(self, tmp, fp):
         work = tmp / '_그림'; work.mkdir()
         renders = draw(work, self.tracks, f'얹기 멈춤: {self.src.name}')
@@ -595,6 +617,8 @@ class Overlay:
         self.still_first = {}                               # 이동이 없는 take: near → 그 near로 처음 화살표를 찾은 프레임(arrow_spec)
         self.check_pins()
         R = renders.get('layer')
+        if R:
+            self.그려졌나(R)
         t = json.loads(self.src.raw)
         rel = lambda p: Path(os.path.relpath(p, self.out)).as_posix()
         x0 = self.src.xs[0]                                 # 첫 프레임 앞의 그림(녹화 전에 띄운 것)은 첫 프레임에 얹힌 모습으로만 보인다
@@ -1013,6 +1037,21 @@ def 자가시험():
             ok = bool(got['심음']) and not got['깨끗']
             bad += not ok
             print(f"{'✓' if ok else '✗'} [{kind}] 심음 {len(got['심음'])} · 깨끗 {len(got['깨끗'])}" + (f" — {got['심음'][0]['말']}" if got['심음'] else ''), flush=True)
+        # 그리는 쪽 — op 시각이 0.1ms보다 잘아도(빠르게를 건 take) 다 칠해진 그림에 강조가 있고, 그림이 비면 그려졌나()가 멈춘다
+        d = root / '소수시각'; (d / 'frames').mkdir(parents=True); Image.new('RGB', (1920, 1080), '#fff').save(d / 'frames/0.jpg')
+        t = base(); t['frames'] = [{'time': 0, 'sourceTimestamp': 0, 'file': 'frames/0.jpg'}]
+        t['highlights'] = [{**hl(2000.441, 4000.941, [500, 500 + 60 * k, 200, 30]), 'hidden': True} for k in range(2)]; t['highlights'][1]['start'] = 2600.941
+        (d / 'timing.json').write_text(json.dumps(t, ensure_ascii=False), encoding='utf-8'); (root / '_그림').mkdir()
+        o = Overlay(f'{root.name}/소수시각', f'{root.name}/없음', []); R = draw(root / '_그림', [x for x in o.tracks if x['name'] == 'layer'], '자가시험')['layer']; 결 = []
+        for 비움 in (False, True):
+            if 비움:
+                R.cache.clear(); R.bbox = dict.fromkeys(R.bbox)
+            try:
+                o.그려졌나(R); 결.append('지나감')
+            except SystemExit:
+                결.append('멈춤')
+        ok = 결 == ['지나감', '멈춤']; bad += not ok
+        print(f"{'✓' if ok else '✗'} [다 칠해진 강조가 그림에 없음] 그대로 {결[0]} · 비운 그림 {결[1]}", flush=True)
     finally:
         shutil.rmtree(root, ignore_errors=True)
     print('자가시험 통과 — 심은 결함을 갈래마다 잡고, 깨끗한 짝에는 없다' if not bad else f'놓침 · 헛잡음 {bad}', flush=True)
