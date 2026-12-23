@@ -17,7 +17,7 @@
   가리켰는지(그 턴의 luna_log — 목록을 훑다 이름이 찍힌 것은 아니다), 답에 extra 자료를 말했는지, 그 턴 뒤 app/features/에 extra 자료의 표식이 들었거나 코드가 extra/를
   가리키는지를 record.json(그 턴의 「extra」)과 summary.json(「새어 듦」 — 공통 단계 · 추가 단계로 갈라)에 남긴다. 판정은 사람이 한다.
 6회차의 길에서 이름이 Codex에게 달린 것(VS Code 2): 점검 기록 서버의 도구 이름과 그 첫 인자(3단계 부탁 뒤 app/features/inspection_server.py에 새로 생긴 공개 함수),
-에이전트 설정에 적은 점검 기록 서버의 이름(5단계 부탁 뒤 app/features/agent.json mcp_servers에 새로 생긴 이름) — 그 자리를 보고 명령에 넣는다. 하나로 정해지지 않으면 멈춘다.
+기간의 두 인자(11 · 14단계 명령), 에이전트 설정에 적은 점검 기록 서버의 이름(5단계 부탁 뒤 app/features/agent.json mcp_servers에 새로 생긴 이름) — 그 자리를 보고 명령에 넣는다. 하나로 정해지지 않으면 멈춘다.
 정비팀이 운영하는 정비 요청 서버는 9단계에서 학생이 다른 터미널에 띄우는 그대로 이 도구가 따로 띄우고, 끝에 끈다.
 """
 from pathlib import Path
@@ -41,8 +41,8 @@ import data_session6 as D6                # noqa: E402
 
 T5.FLOW = HERE.parents[1] / '구성/통합반/06회차/실습흐름.md'
 SERVER_FILE = 'app/features/inspection_server.py'
-TOOL, ARG, NAME = '<서버 도구>', '<첫 인자>', '<서버 이름>'
-from session6_lab_guides import TASK_1, TASK_TEAM, TASK_GRAPH      # noqa: E402 — 맡길 일 글은 가이드 원고 한 곳이 갖는다
+TOOL, ARG, START, END, NAME = '<서버 도구>', '<첫 인자>', '<기간 첫날 인자>', '<기간 마지막 날 인자>', '<서버 이름>'
+from session6_lab_guides import TASK_1, TASK_TEAM, TASK_GRAPH, TASK_RUBBER, TASK_YEAR, TASK_FLEET, TASK_MEETING      # noqa: E402 — 맡길 일 글은 가이드 원고 한 곳이 갖는다
 REQUESTS_URL = 'http://127.0.0.1:8765/mcp'
 SKILL = [('02', ('env',)), ('02', ('run', 'load')),
          ('03', ('run', 'inspect', 'HYD-01')), ('03', ('ask', 1, NEW)), ('04', ('ask', 1, GO)), ('04', ('run', 'agent', 'all')),
@@ -59,7 +59,14 @@ MCP = [('02', ('env',)), ('02', ('run', 'load')), ('02', ('run', 'tools')),
        ('07', ('run', 'ask', TASK_1, '--without-server', NAME)),
        ('08', ('ask', 1, GO)), ('08', ('run', 'ask', TASK_TEAM, '--agent', 'maintenance_team')),
        ('09', ('serve',)), ('09', ('run', 'server-tools', REQUESTS_URL)), ('09', ('ask', 1, GO)), ('09', ('run', 'tools')),
-       ('10', ('ask', 1, GO)), ('10', ('ask', 2, GO)), ('10', ('run', 'ask', TASK_1))]
+       ('10', ('ask', 1, GO)), ('10', ('ask', 2, GO)), ('10', ('run', 'ask', TASK_1)),
+       ('11', ('run', 'ask', TASK_RUBBER)), ('11', ('run', 'call', SERVER_FILE, TOOL, ARG + '=HYD-01', START + '=2026-05-01', END + '=2026-06-30')),
+       ('12', ('ask', 1, GO)), ('12', ('run', 'ask', TASK_YEAR)),
+       ('13', ('ask', 1, GO)), ('13', ('run', 'fleet', TASK_FLEET, '--agent', 'maintenance_team')),
+       ('14', ('run', 'call', SERVER_FILE, TOOL, ARG + '=HYD-03', START + '=2026-02-01', END + '=2026-05-31')),
+       ('14', ('run', 'call', SERVER_FILE, TOOL, ARG + '=HYD-05', START + '=2026-07-01', END + '=2026-08-31')),
+       ('14', ('ask', 1, GO)), ('14', ('run', 'fleet', TASK_FLEET, '1', '5', '--agent', 'maintenance_team')),
+       ('15', ('ask', 1, GO)), ('15', ('run', 'ask', TASK_MEETING, '--agent', 'maintenance_team', '--with-table'))]
 ADD = '실전반 덧붙임'
 PATHS = {'skill': ('## 3. VS Code 1', 'skill-agent-lab', SKILL), 'mcp': ('## 5. VS Code 2', 'mcp-agent-lab', MCP)}
 # ('extra',) = 추가 단계 첫머리에 탐색기에서 extra 폴더를 연다(풀 것이 없다 — 받은 폴더에 처음부터 있다. 기록에 그 파일 목록을 남긴다)
@@ -69,7 +76,7 @@ PRACTICAL = {'skill': [(ADD, ('extra',)), (ADD, ('ask', 1, GO)), (ADD, ('ask', 2
 WORK_AREAS = ('app/features/', 'app/features/skills/')     # 학생과 함께 채우는 곳(규칙 파일) — 밖에 새로 생긴 파일은 기록에 따로 적는다
 # 스킬에 이 자료의 이름이 박혔는지 — 다른 설비 기록에 그대로 쓰지 못하는 꼴(흐름 VS Code 1 6단계 「설비 이름이나 날짜는 스킬에 박지 말고」)
 BAKED = {'설비 번호': r'HYD-\d+', '날짜': r'20\d\d-\d\d-\d\d|\d{1,2}/\d{1,2}', '점검자': r'박정훈|김민수|최현우|이민정'}
-LLM_RUNS = ('agent', 'inspect', 'ask', 'load')      # 수업 중계를 부르는 run.py 명령과 그 명령만 쓰는 랩 DB 올리기 — --no-llm이면 치지 않는다
+LLM_RUNS = ('agent', 'inspect', 'ask', 'fleet', 'load')      # 수업 중계를 부르는 run.py 명령과 그 명령만 쓰는 랩 DB 올리기 — --no-llm이면 치지 않는다
 # 새어 듦을 재는 꼴 — 답 · 표에 든 extra 자료의 말(파일 이름 + 생성기의 표식). 명령은 rehearsal_order.extra_commands가 고른다
 EXTRA_WORDS = {'skill': ('extra', D6.OVERDUE_MEMO_FILE.removesuffix('.md'), *B6.EXTRA_MARKS['skill']), 'mcp': ('extra',)}
 
@@ -261,7 +268,9 @@ def main():
                     new = {k: v for k, v in public_functions(lab / SERVER_FILE).items() if k not in tools_before}
                     if len(new) != 1 or not next(iter(new.values())):
                         raise SystemExit(f'3단계 부탁 뒤 {SERVER_FILE}에 새로 생긴 공개 함수가 인자 있는 하나가 아닙니다 — {new}.')
-                    learned[TOOL], learned[ARG] = next(iter(new)), next(iter(new.values()))[0]
+                    learned[TOOL], [learned[ARG], *period] = next(iter(new)), next(iter(new.values()))
+                    if len(period) == 2:      # 기간의 첫날 · 마지막 날 — 11 · 14단계 명령이 쓴다. 둘이 아니면 그 명령에서 멈춘다(강사는 화면을 보고 넣는다)
+                        learned[START], learned[END] = period
                 if args.lab == 'mcp' and step == '05':
                     new = sorted(server_names(lab) - names_before)
                     if len(new) != 1:
@@ -280,6 +289,9 @@ def main():
                     record.append({'단계': step, '명령': ' '.join(['python run.py', *words]), '건너뜀': '수업 중계(LLM)를 부르는 명령이나 그것만 쓰는 랩 DB 올리기 — --no-llm'})
                     continue
                 T5.run_record(lab, out, record, step, words)
+                for page in sorted((lab / 'output').glob('*.html')):      # 다음 명령이 덮기 전에 그때의 화면을 남긴다(모은 표 fleet · 회의 자료 meeting도)
+                    (out / '화면').mkdir(exist_ok=True)
+                    shutil.copy(page, out / '화면' / f'{len(record):02d}_{step}_{page.name}')
             (out / 'record.json').write_text(json.dumps(record, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='')
     finally:
         summary = finish(lab, out, record, strays, learned, serving)
