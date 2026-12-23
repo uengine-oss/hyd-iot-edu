@@ -28,6 +28,53 @@ def plain(shape):
         shape._element.remove(style)
 
 
+EVERY = re.compile('매일|매주|매달|날마다|모든 |모두|내내|전부|항상|계속')
+EXCEPT = re.compile('나머지|빼고|빼면|제외|[가-힣]만 ')      # 「목요일만 적고 나머지는 모두」처럼 예외를 밝힌 말은 맞는 말이다
+
+
+def claim_errors(where, page, g):
+    """「매일 지난주보다 많았다」처럼 모두를 묶어 말한 글이 그래프의 숫자와 맞는지. 하나라도 거꾸로면 그 값을 보여 준다."""
+    now, before, names = g.get('값들') or [], g.get('비교 값들') or [], g.get('이름들') or []
+    if not before or not len(now) == len(before) == len(names):
+        return []
+    up, down = ([f'{n}({a:g} · {g.get("비교 이름") or "비교"} {b:g})' for n, a, b in zip(names, now, before) if test(a, b)] for test in (lambda a, b: a > b, lambda a, b: a <= b))
+    if not up or not down:
+        return []
+    texts = {k: str(page[k]) for k in ('제목', '덧붙임', '읽는 법', '맺음', '말할 것') if page.get(k)}
+    said = [f'「{k}」 {s.strip()}' for k, t in texts.items() for s in re.split(r'(?<=[.?!])\s+', t) if EVERY.search(s) and '보다' in s and not EXCEPT.search(s)]
+    return [f'{where} {x} — 숫자와 다릅니다. 더 큰 것: {", ".join(up)}. 크지 않은 것: {", ".join(down)}.' for x in said]
+
+
+def asking(text):
+    return str(text).strip().endswith('?')
+
+
+def sample_titles(path):
+    """본보기 발표 자료의 장 제목들(첫 장은 뺀다) — 제목 칸이 있으면 그 글, 없으면 그 장에서 가장 큰 글."""
+    from pptx import Presentation
+    out = []
+    for s in list(Presentation(path).slides)[1:]:
+        title = s.shapes.title
+        if title is None or not title.text_frame.text.strip():
+            texts = [(max((r.font.size or 0 for p in x.text_frame.paragraphs for r in p.runs), default=0), -(x.top or 0), x.text_frame.text.strip()) for x in s.shapes if x.has_text_frame and x.text_frame.text.strip()]
+            text = max(texts)[2] if texts else ''
+        else:
+            text = title.text_frame.text.strip()
+        out += [text] if text else []
+    return out
+
+
+def sample_errors(pages):
+    """본보기의 장 제목이 대부분 물음이면 새 자료의 제목도 물음이어야 한다 — 글로만 부탁하면 놓친다."""
+    folder, out = HOME / 'samples', []
+    for f in sorted(folder.glob('*.pptx')) if folder.is_dir() else []:
+        titles = sample_titles(f)
+        mine = [(i, p.get('제목')) for i, p in enumerate(pages, 1) if p.get('모양') not in ('표지', '목차', '나눔', '정리') and p.get('제목')]
+        if titles and mine and sum(map(asking, titles)) >= len(titles) * 0.6 and sum(asking(t) for _, t in mine) < len(mine) * 0.6:
+            out.append(f'본보기({f.name})는 장 제목이 대부분 물음입니다(「{titles[0]}」). 이 장들의 제목도 듣는 사람이 궁금해할 물음으로 바꾸고, 답은 「덧붙임」에 적습니다: ' + ', '.join(f'{i}번째 「{t}」' for i, t in mine if not asking(t)))
+    return out
+
+
 class Page:
     """장 하나. 글을 놓을 때마다 칸에 들어가는지 재고, 안 들어가면 까닭을 모은다."""
     def __init__(self, deck, number, name, back=None):
@@ -46,9 +93,9 @@ class Page:
         size, lines, fits = self.fit(text, w, h, size, bold, least)
         if not fits:
             self.deck.errors.append(f'{self.no}번째 장({self.name}) — {what} 「{str(text)[:24]}」이 칸보다 깁니다. 말을 줄이거나 장을 나눕니다.')
-        if even and len(lines) > 1:             # 줄 수가 그대로인 데까지 폭을 좁혀, 줄마다 길이가 비슷하게 나뉘게 한다
-            full = w
-            while w > 1 and len(wrap(text, size, w - 0.16, bold)) == len(lines):
+        if even and len(lines) > 1:             # 줄 수가 그대로인 데까지 폭을 좁혀, 줄마다 길이가 비슷하게 나뉘게 한다. 가장 긴 낱말보다 좁히면 그 낱말이 가운데서 잘린다
+            full, word = w, max(width(x, size, bold) for x in text.split()) + 0.16
+            while w - 0.1 > max(1, word) and len(wrap(text, size, w - 0.16, bold)) == len(lines):
                 w -= 0.1
             x += (full - w) / 2 if align == 'center' else 0
         box = self.s.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
@@ -544,12 +591,16 @@ def check(content):
             out.append(f'{where} — 그래프의 이름과 값의 개수가 다릅니다.')
         if isinstance(g, dict) and len(g.get('이름들') or []) > 7 and any(len(str(x)) > 5 for x in g['이름들']):
             out.append(f'{where} 「이름들」 — 일곱 개가 넘으면 이름을 다섯 글자 안으로 줄입니다(1월, 12/7).')
+        if isinstance(g, dict):
+            out += claim_errors(where, page, g)
+        if kind == '시간 흐름' and not page.get('맺음') and not any(isinstance(x, dict) and x.get('설명') for x in page.get('때') or []):
+            out.append(f'{where} — 이름만 있어 장이 비어 보입니다. 설명을 적습니다. 자료에 더 쓸 것이 없으면 다른 장의 내용(그사이에 생긴 문제와 조치 같은 것)과 한 장으로 합칩니다.')
         if kind == '역할 나누기' and any(isinstance(j, dict) and isinstance(j.get('누가'), int) and j['누가'] > len(page.get('맡는 이') or []) for j in page.get('일') or []):
             out.append(f'{where} 「누가」 — 맡는 이의 번호를 적습니다. {len(page.get("맡는 이") or [])}번까지 있습니다.')
         size = len(page.get({'나란히': '묶음', '그래프': '값들', '갈래': '길', '시간 흐름': '때', '역할 나누기': '일'}.get(kind, ''), []) or [])
         if size and isinstance(page.get('강조'), int) and page['강조'] > size:
             out.append(f'{where} 「강조」 — {size}번까지 있습니다.')
-    return out, icons
+    return out + sample_errors(pages), icons
 
 
 class Deck:

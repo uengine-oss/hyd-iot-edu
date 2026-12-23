@@ -1,9 +1,9 @@
 """문서를 만드는 명령. 내용은 content.json에 쓰고, 모양과 검사는 이 폴더의 코드가 맡는다.
 
     python make.py guide                         만들 수 있는 문서(틀)의 목록
-    python make.py guide <틀>                    그 틀의 차례 · 규칙 · 칸
+    python make.py guide <틀>                    그 틀의 차례 · 규칙 · 칸, 넣어 둔 본보기의 차례와 말투
     python make.py make content.json <결과>      검사하고, 걸린 곳이 없으면 만든다. 끝 이름이 종류를 정한다(.pptx .hwpx .docx .xlsx)
-    python make.py read <파일>                   본보기나 양식에 무엇이 있는지 본다
+    python make.py read <파일>                   양식이나 자료 파일에 무엇이 있는지 본다
     python make.py fill <양식> values.json <결과>  이미 있는 양식(.hwpx .docx)의 빈칸을 채운다
     python make.py pdf <파일>                    만든 문서를 PDF로도 저장한다(윈도우의 오피스 · 한글이 없는 형식은 안내만)
 
@@ -122,12 +122,18 @@ def guide(name=None):
         shape = '{"틀": "%s", "제목": "…", "시트": [{"이름": "…", "머리": ["날짜", "…"], "줄": [["2026-12-07", 412], …], "단위": {"…": "개"}, "합계": ["…"], "평균": ["…"]}, …], "비교": {"앞": "…", "뒤": "…", "항목": ["…"], "무엇으로": "합계"}}' % name
     print('\n# content.json의 꼴\n' + shape)
     have = samples(ENDS[x['종류']])
-    print('\n# 본보기\n' + ('\n'.join(f'samples/{f}' for f in have) if have else '없음 — 틀만 보고 만든다'))
+    if not have:
+        print('\n# 본보기\n없음 — 틀만 보고 만든다')
+    else:
+        print('\n# 본보기 — 이 자료의 차례와 말투를 따른다. 장 제목이 물음이면 물음으로 짓고, 끝맺는 말도 맞춘다. 위 규칙과 다르면 본보기가 앞선다. 내용과 문장은 옮기지 않는다')
+        for f in have:
+            print(f'\n## samples/{f}')
+            read(HOME / 'samples' / f, voice=True)
 
 
 # ───────────── 읽기 ─────────────
-def read_slides(path):
-    """본보기 발표 자료의 차례와 말투, 많이 쓴 색과 글꼴."""
+def read_slides(path, voice=False):
+    """본보기 발표 자료의 차례와 말투, 많이 쓴 색과 글꼴. voice면 차례와 말투만."""
     from pptx import Presentation
     prs = Presentation(path)
     colors, fonts = Counter(), Counter()
@@ -145,16 +151,19 @@ def read_slides(path):
         print(f'[{i}] ' + ' | '.join(t for _, t in sorted(lines)[:12]))
         if s.has_notes_slide and s.notes_slide.notes_text_frame.text.strip():
             print('    메모:', s.notes_slide.notes_text_frame.text.strip().replace('\n', ' ')[:200])
+    if voice:
+        return
     print('많이 쓴 색:', ' '.join(c for c, _ in colors.most_common(6)) or '(테마 색만 씀)')
     print('글꼴:', ' · '.join(f for f, _ in fonts.most_common(3)) or '(테마 글꼴)')
 
 
-def read(path):
+def read(path, voice=False):
+    """파일에 든 것을 글로 보인다. voice면 본보기로 — 차례와 말투만 보이고 양식의 빈칸은 보이지 않는다."""
     kind = Path(path).suffix.lower()
     if not Path(path).is_file():
         raise Stop(f'{path} 파일이 없습니다.')
     if kind == '.pptx':
-        return read_slides(path)
+        return read_slides(path, voice)
     if kind == '.xlsx':
         from openpyxl import load_workbook
         for ws in load_workbook(path):
@@ -167,7 +176,8 @@ def read(path):
     form = fill.open_form(path)
     lines = [p.text.strip() for p in form.doc.paragraphs if (p.text or '').strip()]
     print('[글]\n  ' + '\n  '.join(x[:120] for x in lines[:60]))
-    fill.look(path)
+    if not voice:
+        fill.look(path)
 
 
 # ───────────── 만들기 ─────────────

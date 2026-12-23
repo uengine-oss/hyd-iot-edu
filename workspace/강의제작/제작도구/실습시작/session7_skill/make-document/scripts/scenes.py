@@ -60,7 +60,7 @@ def draw_loop(p, c):
     at = [(cx + r * 1.12 * math.cos(a), cy + r * math.sin(a), a) for a in (-math.pi / 2 + 2 * math.pi * i / n for i in range(n))]
     for i, (x, y, a) in enumerate(at):                          # 마디 사이의 휜 화살표
         b = a + 2 * math.pi / n
-        gap = 0.42 if n == 3 else 0.5
+        gap = 0.44 if n == 3 else 0.52
         p.path([(cx + r * 1.12 * math.cos(t), cy + r * math.sin(t)) for t in (a + gap + (b - a - 2 * gap) * j / 18 for j in range(19))])
     for i, (x, y, a) in enumerate(at):
         p.ring(x, y, k, items[i]['아이콘'], strong=False)
@@ -69,7 +69,7 @@ def draw_loop(p, c):
             top = y - k - 0.4 if math.sin(a) < 0 else y + k + 0.08
             p.text(x - 1.3, top, 2.6, 0.34, items[i]['이름'], 17, d.dark, bold=True, align='center', what='이름')
         else:
-            p.text(x - 1.0, y + k + 0.08, 2.0, 0.34, items[i]['이름'], 17 if n == 3 else 15, d.dark, bold=True, align='center', least=12, what='이름')
+            p.text(x - 1.0 + side * 0.34, y + k + 0.08, 2.0, 0.34, items[i]['이름'], 17 if n == 3 else 15, d.dark, bold=True, align='center', least=12, what='이름')
     half = 0.95 if n == 3 else 0.72
     p.text(cx - half, cy - 0.5 + (0.1 if n == 3 else 0), 2 * half, 1.0, c['가운데'], 21 if n == 3 else 19, d.text, bold=True, align='center', anchor='middle', least=14, what='가운데', even=True)
     x = MX + 5.95
