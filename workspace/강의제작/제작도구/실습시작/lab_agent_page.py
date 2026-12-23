@@ -198,9 +198,10 @@ def lead(traces, notes):
     else:
         tone, text = 'ok', (f'{n}건 모두 에이전트가 도구 요청 없이 답을 내고 끝냈어요' if n > 1 else '에이전트가 도구 요청 없이 답을 내고 끝냈어요')
     ink, bg = TONE[tone]
-    sheet = any(from_file(t) or t['alarm'].get('expected') for t in traces)      # 답안지가 없는 일(그래프에서 부품 찾기 같은)만 돌렸으면 답안지 말을 하지 않는다
+    sheet = any(has_sheet(t) for t in traces)      # 답안지가 없는 일(그래프에서 부품 찾기 · 답안지를 안 만든 설비)만 돌렸으면 답안지 말을 하지 않는다
+    where = '결론 옆에' if any(from_file(t) for t in traces) else '결과 아래에'      # 경보는 칸 표라 옆, 그 밖의 일은 표라 아래(job_block)
     return (f'<div class="lead" style="color:{ink};background:{bg}">{e(text)}'
-            + ('<p>결론 옆에 미리 적어 둔 답안지를 두었어요. 글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p>' if sheet else '') + '</div>')
+            + (f'<p>{where} 미리 적어 둔 답안지를 두었어요. 글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p>' if sheet else '') + '</div>')
 
 
 def answer_object(text):
@@ -302,6 +303,11 @@ def opened_skills(trace):
             if r.get('origin', '').startswith('스킬') and r['status'] == 'ok' and args.get('name') and not args.get('file') and 'script' not in args:
                 out += [args['name']] if args['name'] not in out else []
     return out
+
+
+def has_sheet(trace):
+    """화면에 답안지가 실제로 놓이나 — 경보이거나, 맡긴 일의 답안지에 줄이 하나라도 있을 때."""
+    return from_file(trace) or bool((trace['alarm'].get('expected') or {}).get('rows'))
 
 
 def job_block(trace):
@@ -475,7 +481,7 @@ def page(traces, setup, conf, expected, notes):
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD
             + f'<title>에이전트 실행 결과</title><style>{CSS}</style></head><body><main><h1>에이전트 실행 결과</h1><p class="sub">{sub}</p>'
             + stops + lead(traces, notes)
-            + f'<h2>{"결론과 답안지" if any(from_file(t) or t["alarm"].get("expected") for t in traces) else "결론"}</h2>{finals}'
+            + f'<h2>{"결론과 답안지" if any(has_sheet(t) for t in traces) else "결론"}</h2>{finals}'
             + '<h2>걸음 줄 — 걸음마다 요청한 도구 호출</h2><p class="note">에이전트 루프의 한 걸음은 LLM을 한 번 부르고, LLM이 요청한 도구를 실행한 것입니다. '
               f'걸음마다 부른 도구와 그 도구에 넣은 값이 보입니다.</p>{steps_grid(traces)}'
             + '<h2>실행 기록<button class="all" type="button">모두 펼치기</button></h2><p class="note">걸음마다 LLM에게 보낸 것과 받은 것, 도구가 돌려준 결과입니다.</p>'
