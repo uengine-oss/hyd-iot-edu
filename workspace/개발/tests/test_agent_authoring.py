@@ -60,17 +60,17 @@ def test_고치기에_빠진_칸이_있으면_빈_값으로_지우지_않고_거
     del body['tools'], body['persona']
     with pytest.raises(AuthoringError) as refused:
         A.update_agent(repo, TENANT, copy['id'], body)
-    assert refused.value.status == 422 and '빠진 칸: persona, tools' in refused.value.message
+    assert refused.value.status == 422 and '빠진 칸이 있어 고치지 않았습니다: persona, tools' in refused.value.message
     after = A.get_agent(repo, TENANT, copy['id'])
     assert (after['goal'], tools_of(after)) == (copy['goal'], tools_of(copy))
 
 
 @pytest.mark.parametrize('body, says', [
-    (dict(name='내 에이전트', goal='점검', tools=['neo4j', 'no-such-server']), '등록되지 않은 도구 서버'),
+    (dict(name='내 에이전트', goal='점검', tools=['neo4j', 'no-such-server']), '등록하지 않은 도구 서버'),
     (dict(name='내 에이전트', goal='점검', model='gpt-9-ultra'), '연결된 모델(coding) 하나만'),
-    (dict(name='냉각 긴급 대응 에이전트', goal='기본과 같은 이름'), '같은 이름'),
+    (dict(name='냉각 긴급 대응 에이전트', goal='기본과 같은 이름'), '이름이 「냉각 긴급 대응 에이전트」인 에이전트가 이미 있습니다'),
     (dict(name='', goal='이름 없음'), '이름'),
-    (dict(name='가' * 61, goal='점검'), '이름 칸이 너무 깁니다'),
+    (dict(name='가' * 61, goal='점검'), '이름은 60자까지 적습니다'),
     (dict(name='내 에이전트', goal='점검', work_rules='no-such-rules'), 'no-such-rules'),
 ], ids=['등록 안 된 서버', '수업 밖 모델', '같은 이름', '빈 이름', '이름 61자', '없는 업무 규칙'])
 def test_받을_수_없는_에이전트는_까닭과_함께_거절되고_만들어지지_않는다(authoring, body, says):
@@ -88,7 +88,7 @@ def test_연결_검사를_통과하지_않은_학생_서버는_폼에서_까닭�
     store.insert_server(TENANT, 'my-rows', {'type': 'url', 'url': 'http://127.0.0.1:9/mcp', 'transport': 'streamable_http',
                                             'hyd': {'origin': 'user'}})
     option = next(o for o in A.server_options(repo, TENANT) if o['name'] == 'my-rows')
-    assert (option['selectable'], option['reason']) == (False, "연결 검사를 통과하지 않은 서버입니다 — '연결 검사'를 먼저 하세요")
+    assert (option['selectable'], option['reason']) == (False, '아직 연결 검사를 하지 않았습니다. [연결 검사]를 먼저 하세요')
     assert all(o['selectable'] for o in A.server_options(repo, TENANT) if o['name'] in mcp_registry.BASE_SERVERS)
     with pytest.raises(AuthoringError) as refused:
         A.create_agent(repo, TENANT, dict(name='내 에이전트', goal='점검', tools=['my-rows']))
@@ -107,12 +107,44 @@ def test_에이전트가_맡는_단계는_에이전트_모드와_워커_실행�
 
 
 # ---------------------------------------------------------------- 실제 process(학생 PC 구성)
-def test_등록된_흐름의_최신_판본으로_배정_단계를_정한다(world):
-    latest = {d['id']: d['prod_version'] for d in A.latest_definitions(world.rt)}
+def test_다음_처리_건이_쓰는_판본으로_배정_단계를_정한다(world):
+    """배포한 판본이 있으면 그 판본, 없으면 가장 새 판본. 전에는 늘 가장 새 판본을 보아, 새 판본을 등록만 해 두면 지금 도는 흐름의 단계가 목록에서 사라졌다."""
+    current = {d['id']: d['prod_version'] for d in A.current_definitions(world.rt)}
     rows = world.rt.repo.list_definitions(TENANT)
-    for def_id, version in latest.items():
+    heads = {h['id']: h['prod_version'] for h in world.rt.repo.deployed_heads(TENANT)}
+    assert heads, '기본 제공 흐름은 배포되어 있다'
+    for def_id, version in current.items():
         mine = [r['prod_version'] for r in rows if r['id'] == def_id]
-        assert not mine or version == max(mine, key=procdb.version_key)
+        assert not mine or version == (heads.get(def_id) or max(mine, key=procdb.version_key)), def_id
+
+
+def test_흐름이_단계를_맡긴_에이전트는_지우지_않고_되돌리기에서도_스킬과_함께_남긴다(world):
+    """전에는 말없이 지워져, 다음에 그 흐름을 돌리면 목표도 스킬도 없는 AI 가 일했다(11회차: 내 에이전트를 교대 그림에 붙인 뒤 지움)."""
+    import copy
+    from procsvc.course_policy import HANDOVER
+    repo, flow = world.rt.repo, 'ShiftHandover'
+    A.reset(world.rt, by='user:me')
+    agent = A.create_agent(repo, TENANT, dict(name='흐름이 쓰는 시험 에이전트', goal='인계안'))
+    A.create_skill(repo, TENANT, {'skill_name': 'kept-check', 'description': '점검', 'content': '# 점검\n1. 본다'})
+    A.attach_skill(repo, TENANT, agent['id'], 'kept-check')
+    world.api('DELETE', f'/api/flows/{flow}?by=user:me')
+    mapping = copy.deepcopy(HANDOVER['mapping'])
+    mapping['tasks']['task_draft']['agent'] = agent['id']
+    try:
+        assert world.api('POST', '/api/flows/import', {'xml': HANDOVER['xml'], 'file_name': 'shift-handover.bpmn'})[0] == 200
+        status, out = world.api('POST', f'/api/flows/{flow}/register', {'mapping': mapping, 'by': 'user:me'})
+        assert status == 201, out
+        with pytest.raises(AuthoringError) as refused:
+            A.delete_agent(world.rt, agent['id'], by='user:me')
+        assert refused.value.status == 409 and '「교대 인수인계」' in refused.value.message and '「인계안 작성」' in refused.value.message
+        kept = A.reset(world.rt, by='user:me')
+        assert [a['id'] for a in kept['kept_agents']] == [agent['id']] and (kept['agents'], kept['skills'], kept['attachments']) == (0, 0, 0)
+        assert repo.list_users([agent['id']], TENANT) and repo.get_skill(TENANT, 'kept-check')
+        assert [r['skill_name'] for r in repo.list_agent_skills(TENANT, agent['id'])] == ['kept-check']
+    finally:
+        world.api('DELETE', f'/api/flows/{flow}?by=user:me')
+        A.reset(world.rt, by='user:me')
+    assert not repo.list_users([agent['id']], TENANT) and repo.get_skill(TENANT, 'kept-check') is None      # 흐름을 지운 뒤에는 지워진다
 
 
 def test_기준으로_되돌리기는_만든_에이전트_스킬_역할을_지우고_센_수를_돌려준다(world):
@@ -158,11 +190,11 @@ def test_기본_담당을_찾을_수_없는_열린_단계가_있으면_에이전
         assert row['user_id'] == agent['id']
         with pytest.raises(AuthoringError) as refused:
             A.delete_agent(rt, agent['id'], by='user:me')
-        assert refused.value.status == 409 and '기본 담당을 찾을 수 없는 열린 단계' in refused.value.message
+        assert refused.value.status == 409 and '넘겨받을 기본 담당이 없는 단계가 1건 열려 있습니다' in refused.value.message
         assert A.get_agent(rt.repo, TENANT, agent['id'])                       # 지우지 않았다
     finally:
         # 이 시험이 만든 것은 이 시험이 치운다 — 열린 「인계안 작성」을 남기면 뒤 시험(test_config_bundle)의 되돌리기 · 불러오기가
-        # 「기본 담당을 찾을 수 없는 열린 단계」로 거절됐다(FC 검증 P3-01, 순서 의존). 집히지 않은 AI 단계를 닫는 제품 길은 없다(실행 취소는
+        # 「넘겨받을 기본 담당이 없는 단계」로 거절됐다(FC 검증 P3-01, 순서 의존). 집히지 않은 AI 단계를 닫는 제품 길은 없다(실행 취소는
         # 실행 중일 때만, 닫기는 멈춘 단계만) — 그래서 world 준비(EngineWorld)와 같은 시험 정리로 이 처리 건과 그 단계를 취소 표시한다
         rt.repo.drop_agent_map(TENANT, 'orphan_test', 'task:draft')
         if inst is not None:

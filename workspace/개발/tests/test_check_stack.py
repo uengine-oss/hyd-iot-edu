@@ -6,7 +6,9 @@
     다 뜬 것처럼 보여도 확인하는 동안 다시 시작한 서비스가 있으면 「재시작 반복」으로 실패(옛 시작은 찍기만 하고 「완료」).
   · AI 단계: 워커가 .env 의 AI_MODE 로 켜져야 한다. 키 없음(replay)은 저장된 응답이 있으면 「해당 없음」(강의 중계를 부르지 않는다 —
     옛 점검은 「건너뜀」을 「통과」로 표시), 없으면 실패. 키 있음은 process 안의 중계 확인 결과 그대로.
-  · 쿨러 한 바퀴의 승인은 추천 카드의 승인 역할을 가진 사람으로 한다(포털에서 「나」를 그 사람으로 고르고 [승인]).
+  · 쿨러 한 바퀴의 승인은 추천안의 승인 역할을 가진 사람으로 한다(포털에서 「나」를 그 사람으로 고르고 [승인]).
+  · 쿨러 한 바퀴는 설비 세 대를 처음 상태로 되돌리므로, 진행 중인 처리 건이 있으면 돌리지 않고 「해당 없음」이다(질문하기 · 문서 추출의 처리 건은 세지 않는다).
+  · 포털이 늦는 것과 연결이 끊긴 것은 다르다 — 늦으면 더 기다려 보고, Docker Desktop 을 다시 켜라고 하지 않는다.
   · 쿨러 한 바퀴는 쿨러 경보를 기본 제공 흐름이 맡을 때만 돈다(경보 경로표). 학생이 배포한 자기 흐름이 맡으면 그 흐름의 승인을 점검이 대신하지
     않아 「해당 없음」, 기본 제공 흐름이 배포되지 않았으면 실패와 시작 안내.
   · AI 판단 단계가 멈추면(보류 · 실패) 서버가 판정한 멈춤(처리 건 보기의 attention — 포털 「사람 조치 필요」 알림과 같은 것)과 그 까닭을
@@ -396,15 +398,19 @@ def test_쿨러_경보를_학생이_배포한_자기_흐름이_맡으면_결함�
         assert got[0] == outcome and said in got[1] and (not_said is None or not_said not in got[1]), got
 
 
+RUNNING = '/svc/process/api/instances?page=true&kind=case&status=RUNNING&limit=3'      # 시스템 작업(질문하기 · 문서 추출)은 서버가 kind 로 뺀다
+
+
 @pytest.mark.parametrize('patterns, rows, asked, said', [
     ([{'code': 'COOLER_DEGRADATION', 'judgeable': True, 'reason': None}],
      [_route('COOLER_DEGRADATION', 'my_cooling', '우리 공장 냉각 대응', '내가 배포한 흐름', False)],
-     ['/svc/agent/api/ontology/patterns', '/svc/process/api/flows/deployments'], '쿨러 경보를 여는 흐름이 지금 내가 배포한 흐름 「우리 공장 냉각 대응」입니다'),
+     [RUNNING, '/svc/agent/api/ontology/patterns', '/svc/process/api/flows/deployments'], '쿨러 경보를 여는 흐름이 지금 내가 배포한 흐름 「우리 공장 냉각 대응」입니다'),
     ([{'code': 'COOLER_DEGRADATION', 'judgeable': False, 'reason': "'쿨러 성능 저하'의 원인 지식이 아직 없습니다 — 지식 › 문서 등록에서 …"}],
      [_route('COOLER_DEGRADATION', 'c3_cooling', '냉각 긴급 대응', '기본 제공 흐름', True)],
-     ['/svc/agent/api/ontology/patterns'], "'쿨러 성능 저하'의 원인 지식이 아직 없습니다"),
-], ids=['경로표가 학생 흐름', '원인 지식이 없음'])
-def test_점검_한_바퀴는_경로표나_원인_지식이_막으면_설비와_처리_건을_건드리지_않는다(tmp_path, patterns, rows, asked, said):
+     [RUNNING, '/svc/agent/api/ontology/patterns'], "'쿨러 성능 저하'의 원인 지식이 아직 없습니다"),
+    ([], [], [RUNNING], '진행 중인 처리 건이 1건 있습니다(HYD-02 쿨러 성능 저하)'),
+], ids=['경로표가 학생 흐름', '원인 지식이 없음', '진행 중인 처리 건'])
+def test_점검_한_바퀴는_진행_중인_처리_건이나_경로표나_원인_지식이_막으면_설비와_처리_건을_건드리지_않는다(tmp_path, patterns, rows, asked, said):
     """막히면 설비 초기화 · 결함 주입 · 정리를 하나도 하지 않고 그 한 줄만 남긴다(학생 처리 건 · 설비를 바꾸지 않는다). 처리 엔진 · 에이전트 ·
     설비 · 감지기는 바깥이라 그 API 의 실제 모양으로 답하는 실제 HTTP 서버 하나가 포털 자리에서 맡고(점검은 서비스를 포털의 같은 출처 길
     /svc/<서비스>/ 로 부른다 — 서비스 포트는 PC 에 열지 않는다), 받은 요청을 모두 남긴다. 그 서버의 포트를 이 PC 의 포트 표(.hyd-runtime/ports.json
@@ -413,11 +419,14 @@ def test_점검_한_바퀴는_경로표나_원인_지식이_막으면_설비와_
     import json as _json
     import threading
     seen = []
+    running = []          # 질문하기 · 문서 추출이 여는 시스템 작업은 kind=case 로 물으면 서버가 답에 넣지 않는다(procsvc page_instances 의 시험이 잰다)
+    if '진행 중인' in said:
+        running.append({'proc_inst_id': 'b', 'proc_def_id': 'c3_cooling', 'proc_inst_name': 'HYD-02 쿨러 성능 저하'})
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def _answer(self):
             seen.append((self.command, self.path))
-            data = {'/svc/agent/api/ontology/patterns': patterns, '/svc/process/api/flows/deployments': {'routes': rows, 'flows': []}}.get(self.path, {})
+            data = {'/svc/agent/api/ontology/patterns': patterns, '/svc/process/api/flows/deployments': {'routes': rows, 'flows': []}, RUNNING: {'instances': running, 'counts': {'case': {'RUNNING': len(running)} if running else {}, 'job': {}}}}.get(self.path, {})
             body = _json.dumps(data, ensure_ascii=False).encode()
             self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers(); self.wfile.write(body)
         do_GET = do_POST = _answer
@@ -568,7 +577,7 @@ APPROVAL = {'decision': 'd1', 'option': 'fan-up', 'by': 'user:me', 'role': 'role
 
 def test_예측이_낡았다는_거절_코드면_미리_보기로_다시_검토해_그_검토로_승인한다(process_api):
     url, plan, seen = process_api
-    plan['select'] = [(409, {'detail': {'code': 'review_required', 'reason': '현재 조건에서 승인을 보류합니다: 검토한 카드가 12분 전 예측입니다'}}),
+    plan['select'] = [(409, {'detail': {'code': 'review_required', 'reason': '지금 조건에서는 이 승인을 받을 수 없습니다: 검토한 카드가 12분 전 예측입니다'}}),
                       (200, {'approval_status': 'APPROVED'})]
     cs.approve(url, 't1', APPROVAL)
     assert [p for p, _ in seen] == ['/api/todolist/t1/select', '/api/todolist/t1/decision-preview', '/api/todolist/t1/select']
@@ -641,3 +650,35 @@ def test_PC에서_포털_연결이_끊기면_컨테이너_안을_두드려_어�
     assert len(found) == 3 and all('응답하지 않음' in f for f in found[:2]), found
     assert all(w.format(port=port_no) in found[2] for w in said) and not any(w in found[2] for w in not_said), found[2]
 
+
+@pytest.mark.parametrize('delay, slow_wait, found', [(0.6, 5, 0), (3, 0.6, 3)], ids=['늦게라도_답함', '끝까지_답하지_않음'])
+def test_늦는_포털은_끊긴_것으로_보지_않고_더_기다린다(tmp_path, monkeypatch, delay, slow_wait, found):
+    """2026-12-22: 6초 만에 답하는 포털을 연결이 끊긴 것으로 보고 Docker Desktop 을 다시 켜라고 했다 — 따르면 돌던 것이 모두 꺼진다. 한도만 줄여 잰다."""
+    import http.server
+    import json as _json
+    import threading
+    import time
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            time.sleep(delay)
+            try:
+                self.send_response(200); self.end_headers(); self.wfile.write(b'ok')
+            except OSError:
+                pass                                                 # 묻는 쪽이 먼저 끊었다
+
+        def log_message(self, *args):
+            pass
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    (tmp_path / '.hyd-runtime').mkdir()
+    (tmp_path / '.hyd-runtime' / 'ports.json').write_text(_json.dumps({'8088': server.server_address[1]}), encoding='utf-8')
+    first = cs._portal_answer
+    monkeypatch.setattr(cs, '_portal_answer', lambda url, timeout=0.3: first(url, timeout))
+    try:
+        said = cs.portal_problems(tmp_path, 0, slow_wait=slow_wait, inside=lambda: pytest.fail('늦는 것은 끊긴 것이 아니다'))
+    finally:
+        server.shutdown()
+    assert len(said) == found and 'Docker Desktop' not in ' '.join(said), said
+    if found:
+        assert '0.6초 안에 답하지 않음' in said[0] and '바쁘면' in said[-1], said

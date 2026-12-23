@@ -64,12 +64,13 @@ def test_실행기_인증_파일이_다르면_토큰을_주지_않는다(course)
 
 
 @pytest.fixture
-def my_handover(course):
-    """학생이 따로 등록한 교대 흐름(수업 밖) — 이 테스트가 등록하고 끝나면 지운다(다음 테스트의 정의 목록에 남지 않게)."""
+def my_handover(course, request):
+    """학생이 따로 등록한 교대 흐름(인계안은 request.param 에이전트가 맡는다) — 이 테스트가 등록하고 끝나면 지운다(다음 테스트의 정의 목록에 남지 않게)."""
     from conftest import DEFINITIONS
     did = 'my_handover_' + uuid.uuid4().hex[:8]
     raw = json.loads((DEFINITIONS / 'shift_handover_v1.json').read_text(encoding='utf8'))
     raw.update(processDefinitionId=did, processDefinitionName='내가 만든 인계', version='1')
+    next(r for r in raw['roles'] if r['endpoint'] == course_policy.HANDOVER_AGENT)['endpoint'] = request.param
     course.rt.register_definition(raw)
     yield did
     with psycopg.connect(course.dsn, autocommit=True) as db:
@@ -78,10 +79,16 @@ def my_handover(course):
         db.execute('DELETE FROM proc_def WHERE id=%s', (did,))
 
 
-def test_수업_밖_흐름의_AI_단계는_까닭과_함께_토큰을_주지_않는다(course, my_handover):
+@pytest.mark.parametrize('my_handover, refused', [('agent:u-mine', '내가 그린 그림의 인계안은 '), (course_policy.HANDOVER_AGENT, None)],
+                         indirect=['my_handover'], ids=['내 에이전트', '교대 에이전트'])
+def test_학생_흐름의_AI_단계는_저장된_답이_있는_에이전트만_토큰을_받고_아니면_까닭을_말한다(course, my_handover, refused):
+    """학생이 그린 흐름은 열려 있지만(2026-12-23), 수업 답이 없는 AI 단계는 비용이 드는 실행이라 관문이 막는다."""
     row = claimed(course, definition=my_handover, version='1')
     response = permit(gateway(course), row)
-    assert (response.status_code, response.json()['detail']) == (403, course_policy.Policy.REASONS['ai_slot'])
+    if refused is None:
+        assert response.status_code == 200 and response.json()['token'], response.text
+        return
+    assert response.status_code == 403 and response.json()['detail'].startswith(refused) and 'PBL 기간' in response.json()['detail'], response.text
 
 
 def test_문서_넣기_구간처럼_큰_작업_변수도_토큰을_받는다(course, tmp_path):
@@ -316,3 +323,12 @@ def test_스트리밍_중_첫_내용_전에_온_오류_사건은_종류별로_�
 def test_스트리밍이_판정_전에_끊기면_끝나지_않은_답으로_거절한다(course, relay):
     response = streamed(course, relay, STARTED)
     assert (response.status_code, code_of(response)) == (502, 'relay_failed')
+
+
+@pytest.mark.parametrize('status, body, kind', [
+    (503, {'error': {'message': 'Authentication service temporarily unavailable'}}, 'relay_busy'), (429, {'error': {'message': 'authentication throttled'}}, 'relay_busy'),
+    (401, {'error': {'message': 'Authentication Error, Invalid proxy server token passed'}}, 'relay_auth'), (400, {'error': {'message': 'invalid api key'}}, 'relay_auth'),
+    (429, {'error': {'message': 'insufficient_quota'}}, 'relay_budget'), (500, {'error': {'message': 'overloaded'}}, 'relay_busy'),
+])
+def test_중계가_잠깐_쉬는_것은_글에_인증이_있어도_키_문제로_말하지_않는다(status, body, kind):
+    assert course_model.classify_relay(status, json.dumps(body).encode()) == kind

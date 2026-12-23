@@ -53,6 +53,15 @@ def test_어긋난_명령은_그_검사_이름으로_거절하고_본_명령으�
     assert (d.ok, d.check) == (False, check) and list(st.seen_cmd_ids) == []
 
 
+def test_승인_기록이_아직_없는_명령과_기록과_다른_명령은_둘_다_막지만_까닭을_다르게_말한다():
+    """2026-12-22 찾음: 바쁜 PC에서 승인 기록이 관문에 늦게 닿으면 「승인 기록과 맞지 않는 명령이라 보내지 않았습니다」로 적혀, 정상 승인이 위조된 명령처럼
+    읽혔다. 막는 것은 그대로다(기록 없는 명령을 보내지 않는다)."""
+    late = gw.validate(_cmd(cmdId='CMD-2'), _state(_cmd()), NOW)
+    assert (late.ok, late.check) == (False, 'APPROVAL') and '제때 도착하지 않아' in late.text and '다른 명령' not in late.text
+    forged = gw.validate(_cmd(actions=[{'code': 'FAN_SET', 'fan_pct': 99}]), _state(_cmd()), NOW)
+    assert (forged.ok, forged.check) == (False, 'APPROVAL') and '내용이 다른 명령' in forged.text and '제때' not in forged.text
+
+
 def test_넘긴_명령이_그대로_다시_오면_다시_배달된_것이고_같은_번호의_다른_명령이면_중복_거절이다():
     """06-8: 이미 넘겨 설비가 실행한 명령이 이벤트 저장의 다시 배달(위치 커밋 전 리밸런스)로 한 번 더 오면 「중복 거절」을 적었다 — 처리 건이 실행된
     명령을 거절로 닫을 수 있었다. 같은 명령의 다시 배달은 거절이 아니고(넘기지 않을 뿐), 같은 번호로 내용이 다른 명령만 중복 거절이다."""
@@ -101,7 +110,7 @@ def test_승인_장부는_처음_기록을_지키고_다른_기록은_충돌이�
 
 def test_거절_검사마다_사람이_읽는_문장이_있다():
     """검사 거절(CHECKS)과 모든 검사를 통과한 뒤 설비 브로커가 받지 않은 거절(PUBLISH_CHECK — G3b-14)마다 학생 문장이 있다."""
-    assert set(gw.CHECK_TEXT) == set(gw.CHECKS) | {gw.PUBLISH_CHECK, 'MODE_UNKNOWN'} and all(not t.isascii() for t in gw.CHECK_TEXT.values())
+    assert set(gw.CHECK_TEXT) == set(gw.CHECKS) | {gw.PUBLISH_CHECK, 'MODE_UNKNOWN', 'APPROVAL_LATE'} and all(not t.isascii() for t in gw.CHECK_TEXT.values())
 
 
 def _alert(aid, pattern, state, t, name):

@@ -36,7 +36,7 @@ def test_판단_채점_화면은_AI가_판단하는_경로가_지난_처리_건_
             b.close()
     finally:
         served.close()
-    assert 'AI가 판단하는 것은 「지난 처리 건」 하나' in sub and 'AI 판단을 대어' not in sub + lead, (sub, lead)
+    assert 'AI가 판단하는 것은 「지난 처리 건」 하나' in sub and 'AI 판단' not in lead, (sub, lead)
 
 
 def test_정답표의_고르기_후보는_서버가_준_지금_지식뿐이고_고른_것의_id가_저장_요청에_간다():

@@ -41,8 +41,12 @@ def _approved():
 WAIT_S = 90.0     # 결과 보고 뒤 해제를 기다리는 벽시계 초(가상 설비 사건 30분 ÷ 배속 20 — definition.clear_wait_s)
 
 
-def _report(inc, level, summary, fx, now=NOW):
-    return machine.on_result_report(inc, level, summary, fx, clear_wait_s=WAIT_S, now=now)
+def _report(inc, level, summary, fx, now=NOW, **how):
+    return machine.on_result_report(inc, level, summary, fx, clear_wait_s=WAIT_S, now=now, **how)
+
+
+def _ended(inc, label, fx, reached_end=False, approved=True, alert_end=None):
+    return machine.on_process_ended(inc, label, fx, reached_end=reached_end, approved=approved, alert_end=alert_end)
 
 
 def _clear(inc, fx=None, **why):
@@ -59,6 +63,8 @@ def _awaiting_ack():
 def _re_observing():
     inc, cmd, fx = _awaiting_ack()
     machine.on_status(inc, {'cmdId': cmd['cmdId'], 'result': 'DONE'}, NOW, fx)
+    assert inc.state == 'ACKED', '설비가 답했다 — 효과를 재는 일은 흐름의 효과 확인 단계가 시작할 때 적는다'
+    assert machine.on_reobserve_started(inc, cmd['cmdId'], fx) and not machine.on_reobserve_started(inc, cmd['cmdId'], fx)
     return inc, cmd, fx
 
 
@@ -156,7 +162,7 @@ def test_명령_관문이_거절하면_30초를_기다리지_않고_관문의_�
     assert machine.on_gateway_rejected(inc, cmd['cmdId'], 'MODE', text, fx)
     assert (inc.state, inc.reason) == ('ESCALATED', f'GATEWAY_REJECTED: {text}')
     cause, reobserved = definition.escalation_cause(inc.reason)
-    assert '명령 관문' in cause and text in cause and reobserved is False
+    assert '명령 관문' in cause and text in cause and '실행되지 않아' in cause and reobserved is False
 
 
 @pytest.mark.parametrize('cmd_id, text, outcome', [
@@ -179,7 +185,7 @@ def test_PLC_거절은_PLC_사유로_닫는다():
     machine.on_status(inc, {'cmdId': cmd['cmdId'], 'result': 'REJECTED', 'reason': 'MODE_MISMATCH', 'reason_text': '운전 모드 확인 필요'}, NOW, fx)
     assert (inc.state, inc.reason, inc.ack['reason']) == ('ESCALATED', 'PLC REJECTED: 운전 모드 확인 필요', 'MODE_MISMATCH')
     text = definition.escalation_cause(inc.reason)[0]
-    assert 'PLC에서 거절됐습니다(사유 운전 모드 확인 필요)' in text and 'MODE_MISMATCH' not in text, text
+    assert '설비가 명령을 거절했습니다(운전 모드 확인 필요)' in text and 'MODE_MISMATCH' not in text, text
 
 
 @pytest.mark.parametrize('status', [{'reason': 'MODE_MISMATCH', 'reason_text': '–'}, {'reason': 'MODE_MISMATCH'}, {'reason': 'MODE_MISMATCH', 'reason_text': '  '}],
@@ -189,9 +195,9 @@ def test_사유_문장이_없는_PLC_거절도_거절로_닫고_문장이_없다
     inc, cmd, fx = _awaiting_ack()
     machine.on_status(inc, {'cmdId': cmd['cmdId'], 'result': 'REJECTED', **status}, NOW, fx)
     assert (inc.state, inc.ack['result'], inc.ack['reason']) == ('ESCALATED', 'REJECTED', 'MODE_MISMATCH')
-    assert inc.reason == 'PLC REJECTED: 설비가 거절 사유 문장을 보내지 않음 — 사유 코드 MODE_MISMATCH'
+    assert inc.reason == 'PLC REJECTED: 설비가 까닭 문장을 보내지 않음, 코드 MODE_MISMATCH'
     assert not machine.on_ack_timeout(inc, cmd['cmdId'], fx) and inc.reason.startswith('PLC REJECTED'), '응답 없음으로 다시 닫지 않는다'
-    assert '거절됐습니다(사유 설비가 거절 사유 문장을 보내지 않음 — 사유 코드 MODE_MISMATCH)' in definition.escalation_cause(inc.reason)[0]
+    assert '거절했습니다(설비가 까닭 문장을 보내지 않음, 코드 MODE_MISMATCH)' in definition.escalation_cause(inc.reason)[0]
 
 
 # ---------------------------------------------------------------- P1-31 결과 보고 · P1-01 처리 건이 끝나면 사건도 닫는다
@@ -214,7 +220,7 @@ def test_결과_보고가_사건을_닫으면_미달에도_사유를_남긴다(l
 def test_사건을_맡은_처리_건이_끝나면_열린_사건을_책임자_확인으로_닫는다(prepare, changed):
     inc, _ = prepare()
     before = inc.state
-    assert machine.on_process_ended(inc, '에스컬레이션 종료', Recorder()) is changed
+    assert _ended(inc, '에스컬레이션 종료', Recorder()) is changed
     if changed:
         assert (inc.state, inc.reason) == ('ESCALATED', 'PROCESS_ENDED: 에스컬레이션 종료')
         assert '에스컬레이션 종료' in definition.escalation_cause(inc.reason)[0]
@@ -241,7 +247,7 @@ def test_재작업은_끝나지_않은_사건만_다시_열고_같은_요청은_
     assert not machine.on_rework_reopen(inc, 'REQ-1', 'user:me', 'role:operator', '다시 판단', {}, fx), '같은 요청 id 는 한 번만'
     escalated = _incident()
     _report(escalated, 'fail', '미달', fx)
-    with pytest.raises(ValueError, match='ESCALATED'):
+    with pytest.raises(ValueError, match='책임자 확인'):
         machine.on_rework_reopen(escalated, 'REQ-2', 'user:me', 'role:operator', '다시', {}, fx)
 
 
@@ -271,7 +277,7 @@ def test_승인_전_해제는_같은_설비가_보호_정지_중이면_자연_�
     assert inc.state == state and inc.cleared
     if state == 'ESCALATED':
         text = definition.escalation_cause(inc.reason)[0]
-        assert '보호 정지(사유 과열 인터록 트립)' in text and 'OVERTEMP' not in text, text      # 감지기가 실은 경보 이름 — PLC 사유 코드가 아니다
+        assert '보호 정지(과열 인터록 트립)' in text and 'OVERTEMP' not in text, text      # 감지기가 실은 경보 이름 — PLC 사유 코드가 아니다
 
 
 OUTSIDE = {'boot': 'b1', 'seq': 3, 'kind': 'fault', 'what': '[쿨러 열화 주입] — 쿨러 열화 주입', 'by': '담당자', 'at': '2026-11-22T01:00:00.000Z'}
@@ -295,7 +301,7 @@ def test_승인_전_해제라도_그_사이_설비가_바깥에서_바뀌었으�
     machine.on_alert(inc, dict(ALERT, state='CLEAR'), fx, outside=machine.outside_change(OUTSIDE, RESET))
     assert inc.state == 'ESCALATED' and inc.reason.startswith(definition.OUTSIDE_CHANGE + ':'), inc.reason
     text, reobserved = definition.escalation_cause(inc.reason)
-    assert '[설비 초기화]' in text and '자연 회복인지도' in text and 'OUTSIDE' not in text and reobserved is False, text
+    assert '[설비 초기화]' in text and '저절로 나아졌는지도' in text and 'OUTSIDE' not in text and reobserved is False, text
     natural, fx = _incident(), Recorder()
     machine.on_alert(natural, dict(ALERT, state='CLEAR'), fx, outside=machine.outside_change(OUTSIDE, dict(OUTSIDE)))
     assert natural.state == 'RESOLVED_WITHOUT_ACTION', '바깥 변화가 없으면 진짜 자연 회복이다'
@@ -309,15 +315,18 @@ def test_효과_확인_창에서_바깥_변화를_봤으면_회복_값이어도_
     assert inc.history[-1]['reobservation']['recovered'] is False
 
 
-def test_정비형_사건의_효과_확인에서_바깥_변화를_봤으면_종결을_책임자_확인으로_바꾼다():
+@pytest.mark.parametrize('why, code', [({'outside': RESET}, definition.OUTSIDE_CHANGE), ({'trip': '과열 인터록 트립'}, definition.TRIPPED_AFTER_ACTION)],
+                         ids=['바깥 변화', '보호 정지'])
+def test_정비만_한_사건의_효과_확인도_같은_판정으로_적는다(why, code):
+    """정비 요청 등록은 사건을 닫지 않고, 효과 확인은 명령이 없어도 잰다. 그 사이 설비가 바깥에서 바뀌었거나 보호 정지했으면 회복이 아니다."""
     inc, fx = _approved(), Recorder()
-    machine.on_work_order(inc, {'ok': True, 'ref': 'WO-1'}, fx, work_order_only=True)
-    assert inc.state == 'CLOSED'
-    assert machine.on_outside_after_work_order(inc, RESET, fx) and inc.state == 'ESCALATED'
-    assert inc.reason.startswith(definition.OUTSIDE_CHANGE)
+    machine.on_work_order(inc, {'ok': True, 'ref': 'WO-1'}, fx)
+    assert inc.state == 'WORK_ORDER_CREATED' and not inc.closed
+    assert machine.on_reobserve_started(inc, None, fx)
+    reading = {'tag': 'TS1', 'op': '<', 'limit': 55.0, 'value': 48.0, 'cleared': True, 'criterion': 'TS1 < 55.0', **why}
+    assert machine.on_reobservation(inc, None, False, reading, 0, fx) and inc.state == 'ESCALATED'
+    assert inc.reason.startswith(code)
     assert _report(inc, 'fail', '효과 확인(15분) 기준 미달', fx) is False, '결과 보고가 그 까닭을 덮어쓰지 않는다'
-    other, fx = _re_observing()[0], Recorder()
-    assert machine.on_outside_after_work_order(other, RESET, fx) is False, '명령을 낸 사건은 효과 확인 판정이 적는다'
 
 
 SITE_ALERT = {'alertId': 'APU-01-APU_AIR_LEAK-2020-07-15T14:00:00', 'asset': 'APU-01', 'pattern': 'APU_AIR_LEAK'}
@@ -353,39 +362,124 @@ def test_설비_명령_없는_승인은_사건을_승인_뒤_실행_중으로_�
     assert fx.events[-1]['event'] == 'GUIDE_APPROVED' and fx.events[-1]['detail'] == {'approvedBy': 'user:me', 'actions': []}
     assert definition.state_label(inc.state) == '승인 — 흐름이 실행 중' and inc.state not in definition.TERMINAL
     assert machine.on_flow_approved(inc, 'user:someone-else', fx) is False and inc.approved_by == 'user:me', '같은 승인을 다시 적지 않는다'
-    with pytest.raises(ValueError, match='cannot approve'):
-        machine.on_approve(inc, 'user:me', OPTION, [{'code': 'FAN_SET', 'fan_pct': 100}], NOW, fx)
-    with pytest.raises(ValueError, match='cannot reject'):
+    with pytest.raises(ValueError, match='반려를 적지 않았습니다'):
         machine.on_reject(inc, 'user:me', '늦은 반려', fx)
-    with pytest.raises(ValueError, match='승인 대기 중인 사건만'):
-        _report(inc, 'rejected', '늦은 반려', fx)
     assert inc.state == 'APPROVED_EXECUTING'
     with pytest.raises(ValueError, match='승인한 사람 기록이 없는'):
         machine.on_flow_approved(_incident(), '', fx)
 
 
 @pytest.mark.parametrize('close, state', [
-    (lambda inc, fx: machine.on_work_order(inc, {'ok': True, 'ref': 'WO-7'}, fx, work_order_only=True), 'CLOSED'),
-    (lambda inc, fx: machine.on_business_effect(inc, {'ok': True, 'ref': 'GR-7', 'kind': 'goods_receipt'}, fx), 'CLOSED'),
+    (lambda inc, fx: (machine.on_work_order(inc, {'ok': True, 'ref': 'WO-7'}, fx), _report(inc, 'ok', '등록', fx, registered=True)), 'CLOSED'),
+    (lambda inc, fx: _report(inc, 'ok', '입고 완료', fx, alert_end={'kind': 'business', 'cleared': True, 'text': '가용 재고 24개'}), 'CLOSED'),
     (lambda inc, fx: (_clear(inc, fx), _report(inc, 'ok', '정상', fx)), 'CLOSED'),
     (lambda inc, fx: _report(inc, 'fail', '미달', fx), 'ESCALATED'),
-    (lambda inc, fx: machine.on_process_ended(inc, '사람이 닫음', fx), 'ESCALATED'),
-], ids=['정비 요청 영수증', '입고 확인', '결과 보고 정상', '결과 보고 미달', '처리 건이 끝남'])
-def test_승인_뒤_실행_중인_사건은_업무_효과와_결과_보고와_처리_건_끝으로_닫힌다(close, state):
+    (lambda inc, fx: _ended(inc, '사람이 닫음', fx), 'ESCALATED'),
+    (lambda inc, fx: _ended(inc, '처리 완료', fx, reached_end=True), 'CLOSED'),
+], ids=['정비 요청 등록 보고', '입고 확인', '결과 보고 정상', '결과 보고 미달', '사람이 닫음', '업무 끝에 닿음'])
+def test_승인_뒤_실행_중인_사건은_결과_보고와_처리_건_끝으로_닫힌다(close, state):
     inc, fx = _approved(), Recorder()
     close(inc, fx)
     assert inc.state == state and inc.closed
 
 
-@pytest.mark.parametrize('close, error', [
-    (lambda inc, fx: machine.on_work_order(inc, {'ok': True, 'ref': 'WO-7'}, fx, work_order_only=True), 'cannot record work order'),
-    (lambda inc, fx: machine.on_business_effect(inc, {'ok': True, 'ref': 'GR-7', 'kind': 'goods_receipt'}, fx), '담당자 승인 대기'),
-], ids=['정비 요청 영수증', '입고 확인'])
-def test_사람이_승인하지_않은_사건은_업무_효과로_닫지_않는다(close, error):
+def test_사람이_승인하지_않은_사건에는_정비_요청_영수증을_적지_않는다():
     inc, fx = _incident(), Recorder()
-    with pytest.raises(ValueError, match=error):
-        close(inc, fx)
+    with pytest.raises(ValueError, match='담당자 승인 대기.*정비 요청을 적지 않습니다'):
+        machine.on_work_order(inc, {'ok': True, 'ref': 'WO-7'}, fx)
     assert inc.state == 'AWAITING_APPROVAL' and not inc.closed
+
+
+OPEN, OFF, DOUBT = {'kind': 'business', 'cleared': False, 'text': '가용 재고 4개'}, {'kind': 'business', 'cleared': True, 'text': '가용 재고 24개'}, '설비가 보호 정지(x) 중이었습니다'
+ACKED = lambda: _acked()[0]
+
+
+def _acked():
+    inc, cmd, fx = _awaiting_ack()
+    machine.on_status(inc, {'cmdId': cmd['cmdId'], 'result': 'DONE'}, NOW, fx)
+    return inc, cmd
+
+
+def _recovered():
+    inc, cmd, fx = _re_observing()
+    _clear(inc, fx)
+    machine.on_reobservation(inc, cmd['cmdId'], True, {'tag': 'TS1', 'value': 50.0, 'cleared': True, 'criterion': 'TS1 < 55.0'}, 0, fx)
+    return inc
+
+
+@pytest.mark.parametrize('make, how, alert_end, want', [
+    (_recovered, 'ok', None, ('CLOSED', 'recovered')), (_recovered, 'end', None, ('CLOSED', 'recovered')), (_recovered, 'stopped', None, ('CLOSED', 'recovered')),
+    (_recovered, 'fail', None, ('ESCALATED', definition.RESULT_REPORT)), (_recovered, 'rejected', None, ('REJECTED_BY_OPERATOR', None)),
+    (ACKED, 'ok', None, ('CLOSED', 'effect_unchecked')), (ACKED, 'registered', None, ('CLOSED', 'effect_unchecked')), (ACKED, 'end', None, ('CLOSED', 'effect_unchecked')),
+    (ACKED, 'stopped', None, ('ESCALATED', definition.PROCESS_ENDED)),
+    (_approved, 'ok', None, ('AWAITING_CLEAR', None)), (_approved, 'registered', None, ('CLOSED', 'result_unchecked')), (_approved, 'end', None, ('CLOSED', 'result_unchecked')),
+    (_approved, 'stopped', None, ('ESCALATED', definition.PROCESS_ENDED)),
+    (_approved, 'ok', OFF, ('CLOSED', 'settled')), (_approved, 'end', OFF, ('CLOSED', 'settled')), (_approved, 'ok', OPEN, ('ESCALATED', definition.BUSINESS_OPEN)),
+    (_approved, 'ok', {'kind': 'person', 'text': '다시 분석'}, ('CLOSED', 'recheck')),
+    (_incident, 'end', None, ('ESCALATED', definition.PROCESS_ENDED)), (_incident, 'rejected', None, ('REJECTED_BY_OPERATOR', None)),
+    (lambda: _awaiting_ack()[0], 'end', None, None), (lambda: _closed(), 'fail', None, None),
+])
+def test_사건을_닫는_표(make, how, alert_end, want):
+    """결과 보고와 처리 건의 끝이 사건을 닫는 모든 길은 machine.closing 표 하나를 지난다."""
+    inc = make()
+    got = machine.closing(inc, how, approved=inc.approved_by is not None, alert_end=alert_end)
+    assert (got and got[:2]) == want
+
+
+def test_보호_정지로_풀린_경보는_정상_보고로도_종결하지_않는다():
+    inc, fx = _approved(), Recorder()
+    _clear(inc, fx, trip='과열 인터록 트립')
+    _report(inc, 'ok', '정상', fx)
+    assert inc.state == 'ESCALATED' and '보호 정지(과열 인터록 트립)' in definition.escalation_cause(inc.reason)[0]
+
+
+def test_또_울린_경보까지_모두_풀려야_풀린_것이고_다른_종류는_적지_않는다():
+    inc, fx = _incident(), Recorder()
+    assert machine.on_repeat(inc, dict(ALERT, alertId='ALT-2', t='2026-10-30T09:05:00Z'), fx)
+    assert not machine.on_repeat(inc, dict(ALERT, alertId='ALT-2'), fx), '같은 경보 번호는 한 번만'
+    with pytest.raises(ValueError, match='다른 종류의 경보'):
+        machine.on_repeat(inc, dict(ALERT, alertId='ALT-3', pattern='PUMP_LEAKAGE'), fx)
+    assert inc.to_dict()['repeats'] == {'count': 1, 'last_at': '2026-10-30T09:05:00Z', 'times': ['2026-10-30T09:05:00Z'], 'alerts': ['ALT-2']}
+    _clear(inc, fx)
+    assert not inc.cleared and inc.state == 'AWAITING_APPROVAL'
+    machine.on_alert(inc, dict(ALERT, alertId='ALT-2', state='CLEAR'), fx)
+    assert inc.cleared and inc.state == 'RESOLVED_WITHOUT_ACTION'
+
+
+def test_조치_뒤_책임자_확인이_된_사건만_다음_승인을_받는다():
+    done, fx = _approved(), Recorder()
+    _report(done, 'fail', '미달', fx)
+    before, fx = _incident(), Recorder()
+    _clear(before, fx, trip='과열 인터록 트립')
+    assert done.state == before.state == 'ESCALATED'
+    assert machine.approvable(done) and not machine.approvable(before), '조치 전에 끝난 사건을 다시 승인받아 움직이지 않는다'
+
+
+def test_이어받은_사건은_승인을_기다릴_때만_그_까닭으로_닫힌다():
+    by, fx = {'instance': 'P-2', 'incident': 'INC-2', 'name': '새 흐름'}, Recorder()
+    waiting, doing = _incident(), _approved()
+    assert not machine.on_yielded(waiting, fx), '이어받은 처리 건이 없으면 그대로'
+    assert all(machine.on_taken_over(i, by, fx) for i in (waiting, doing)) and not machine.on_taken_over(waiting, by, fx)
+    assert machine.on_yielded(waiting, fx) and waiting.state == 'CLOSED' and '「새 흐름」' in waiting.to_dict()['closeNote']
+    assert not machine.on_yielded(doing, fx) and doing.state == 'APPROVED_EXECUTING'
+
+
+def test_옛_저장본의_사건도_그대로_되살아난다():
+    """새 칸은 모두 기본값이 있다 — 저장된 칸만으로 되살린다(store)."""
+    from dataclasses import asdict
+    kept = {k: v for k, v in asdict(_approved()).items() if k not in ('since_at', 'repeats', 'repeat_count', 'clear_doubt', 'closing', 'taken_over')}
+    inc = machine.Incident(**kept)
+    assert inc.to_dict()['repeats'] is None and inc.since == inc.created
+
+
+def test_효과_확인이_미달이면_다시_판단으로_돌아가고_앞_명령은_이력으로_남는다():
+    inc, cmd, fx = _re_observing()
+    machine.on_reobservation(inc, cmd['cmdId'], False, {'tag': 'TS1', 'value': 60.0, 'cleared': False, 'criterion': 'TS1 < 55.0'}, 0, fx)
+    assert machine.on_recheck_reopen(inc, 'row-9', 'process', '미달', fx, outside=RESET)
+    assert (inc.state, inc.cmd_id, inc.outside_at_open) == ('AWAITING_APPROVAL', None, RESET) and inc.since == inc.since_at
+    assert (inc.superseded[-1]['cmdId'], inc.superseded[-1]['reason_before']) == (cmd['cmdId'], 'MITIGATION_FAILED')
+    again = machine.on_approve(inc, 'user:me', OPTION, [{'code': 'FAN_SET', 'fan_pct': 80}], NOW, fx)
+    assert again['cmdId'] != cmd['cmdId']
 
 
 def test_승인_뒤_흐름이_새_승인으로_되돌아가면_사건도_승인_대기로_돌아가고_다시_수행도_연다():
@@ -410,14 +504,14 @@ def test_정상_결과_보고인데_원천_경보가_켜져_있으면_닫지_않
     assert _report(inc, 'ok', '도구 호출을 마쳤습니다', fx)
     assert (inc.state, inc.closed, inc.clear_due_at) == ('AWAITING_CLEAR', None, '2026-10-30T09:01:30.000Z')
     assert inc.state not in definition.TERMINAL and inc.to_dict()['clearDueAt'] == inc.clear_due_at
-    assert '해제를 기다림(10-30 18:01까지)' in inc.history[-1]['note'], '시한은 화면과 같은 한국 시각으로'
+    assert '풀리기를 기다림(10-30 18:01까지)' in inc.history[-1]['note'], '시한은 화면과 같은 한국 시각으로'
     assert fx.events[-1]['event'] == 'INCIDENT_AWAITING_CLEAR'
     assert _report(inc, 'ok', '같은 보고를 다시', fx) is False, '이미 해제를 기다리는 사건은 보고가 다시 바꾸지 않는다'
-    assert machine.on_process_ended(inc, '처리 완료', fx) is False, '처리 건이 끝나도 해제 기다림은 이어진다'
+    assert _ended(inc, '처리 완료', fx, reached_end=True) is False, '처리 건이 끝나도 해제 기다림은 이어진다'
     assert machine.on_clear_timeout(inc, NOW, fx) is False and inc.state == 'AWAITING_CLEAR', '마감 전'
     _clear(inc, fx)
     assert (inc.state, inc.reason) == ('CLOSED', None) and inc.closed
-    assert inc.history[-1]['note'] == '결과 보고 뒤 원천 경보가 풀려 종결'
+    assert inc.history[-1]['note'] == '결과 보고 뒤 경보가 풀려 종결'
     assert [e['event'] for e in fx.events[-2:]] == ['ALERT_CLEARED', 'INCIDENT_CLOSED']
     assert machine.on_clear_timeout(inc, datetime(2026, 10, 30, 10, 0, tzinfo=timezone.utc), fx) is False, '종결한 사건은 마감이 바꾸지 않는다'
 
@@ -432,9 +526,9 @@ def test_해제_시한이_지나도_원천_경보가_풀리지_않으면_책임�
     after = datetime(2026, 10, 30, 9, 1, 31, tzinfo=timezone.utc)
     assert machine.on_clear_timeout(inc, after, fx)
     assert (inc.state, inc.reason) == ('ESCALATED', f'{definition.CLEAR_TIMEOUT}: {words}') and inc.closed
-    assert inc.history[-1]['note'] == f'결과 보고 뒤 원천 경보가 {words} 안에 풀리지 않음'
+    assert inc.history[-1]['note'] == f'결과 보고 뒤 경보가 {words} 안에 풀리지 않음'
     text, reobserved = definition.escalation_cause(inc.reason)
-    assert f'원천 경보가 {words} 안에 해제되지 않았습니다' in text and reobserved is False
+    assert f'경보가 {words} 안에 풀리지 않았습니다' in text and reobserved is False
     assert machine.on_clear_timeout(inc, after, fx) is False, '한 번만 넘긴다'
     _clear(inc, fx)
     assert inc.state == 'ESCALATED', '책임자 확인으로 넘긴 뒤의 해제는 사건을 다시 닫지 않는다'
@@ -446,9 +540,9 @@ def test_해제_시한은_경보를_내는_쪽의_시계다():
 
 
 @pytest.mark.parametrize('why, words', [
-    ({'trip': 'OVERTEMP'}, '설비가 보호 정지(사유 OVERTEMP) 중이었습니다'),
-    ({'outside': RESET}, '그 전에 설비가 승인한 조치 밖에서 바뀌었습니다'),
-    ({'outside_unknown': '다시 켠 뒤 기록이 끊김'}, '그 전에 설비가 승인한 조치 밖에서 바뀌었는지 알 수 없습니다(다시 켠 뒤 기록이 끊김)'),
+    ({'trip': 'OVERTEMP'}, '설비가 보호 정지(OVERTEMP) 중이었습니다'),
+    ({'outside': RESET}, '그 전에 다른 조작으로 설비가 바뀌었습니다'),
+    ({'outside_unknown': '다시 켠 뒤 기록이 끊김'}, '그 전에 다른 조작으로 설비가 바뀌었는지 알 수 없습니다(다시 켠 뒤 기록이 끊김)'),
 ], ids=['보호 정지', '바깥 변화', '바깥 변화 모름'])
 def test_결과_보고_뒤의_해제가_조치의_효과인지_알_수_없으면_종결하지_않고_책임자_확인으로(why, words):
     inc, fx = _approved(), Recorder()

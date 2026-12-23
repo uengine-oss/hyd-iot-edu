@@ -87,10 +87,10 @@ def test_판단_장부의_판단과_카드는_실행_검사_표시가_없으면_
     ({'evaluation_mode': 'rule_analysis'}, '규칙 비교 결과'),
     ({'execution_checked': False}, '규칙 비교 결과'),
     ({'evaluation_mode': 'rule_analysis', 'execution_checked': True}, '규칙 비교 결과'),
-    ({'evaluation_mode': 'execution'}, '명시한 실행 검사'),
-    ({'execution_checked': True}, '명시한 실행 검사'),
-    ({'evaluation_mode': 'preview', 'execution_checked': True}, '명시한 실행 검사'),
-    ({'evaluation_mode': 'execution', 'execution_checked': 'true'}, '명시한 실행 검사'),      # 글 'true' 는 확인이 아니다
+    ({'evaluation_mode': 'execution'}, '실행 준비를 검사했다는 표시가 올바르지 않아'),
+    ({'execution_checked': True}, '실행 준비를 검사했다는 표시가 올바르지 않아'),
+    ({'evaluation_mode': 'preview', 'execution_checked': True}, '실행 준비를 검사했다는 표시가 올바르지 않아'),
+    ({'evaluation_mode': 'execution', 'execution_checked': 'true'}, '실행 준비를 검사했다는 표시가 올바르지 않아'),      # 글 'true' 는 확인이 아니다
     ({'kind': 'reference'}, '참고 보관 절차'),
     ({'executable': False}, '참고 보관 절차'),
 ], ids=['규칙 비교 모드', '확인 안 함', '규칙 비교 + 확인 표시', '확인 표시 없음', '모드 없음', '다른 모드', '확인이 글', '참고 절차',
@@ -112,12 +112,12 @@ def _broken_policy(plan):
 
 
 @pytest.mark.parametrize('change, word', [
-    (dict(evaluation_mode=None, execution_checked=None), 'PM 실행에는'),
-    (dict(maintenancePlan=None), 'PM 실행에는'),
-    (dict(maintenancePlan='WO_CREATE'), 'PM 실행에는'),
-    (lambda o: o['maintenancePlan'].__setitem__('code', 'PR_CREATE'), '오더 효과'),
-    (lambda o: o['maintenancePlan'].__setitem__('assets', []), '오더 효과'),
-    (lambda o: o['maintenancePlan'].__setitem__('policy', None), '원문 PM 적용 정책'),
+    (dict(evaluation_mode=None, execution_checked=None), '정기 정비 요청을 내려면'),
+    (dict(maintenancePlan=None), '정기 정비 요청을 내려면'),
+    (dict(maintenancePlan='WO_CREATE'), '정기 정비 요청을 내려면'),
+    (lambda o: o['maintenancePlan'].__setitem__('code', 'PR_CREATE'), '무엇을 할지'),
+    (lambda o: o['maintenancePlan'].__setitem__('assets', []), '무엇을 할지'),
+    (lambda o: o['maintenancePlan'].__setitem__('policy', None), '정기 정비 규정과 그 범위'),
     (lambda o: _broken_policy(o['maintenancePlan']), '정수배'),
 ], ids=['실행 검사 표시 없음', '계획 없음', '계획이 글', '오더 효과 아님', '설비 없음', '정책 없음', '정책 간격 어긋남'])
 def test_정기_정비_카드에_검증된_정책_범위_오더_효과가_없으면_거절한다(change, word):
@@ -136,7 +136,7 @@ def test_업무_감시_계약의_정기_정비_경보면_실행_관문이_정비
     """경보를 내는 쪽(procsvc.business_monitor 의 CMMS 경보)과 실행 관문이 같은 패턴 값을 본다 — 한쪽 이름만 바뀌면 계획 없는 정비 카드가 통과한다."""
     (pattern,) = [p for p, spec in business_monitor.PATTERNS.items() if spec['source'] == business_monitor.CMMS_SOURCE]
     assert pattern == PM_PATTERN
-    with pytest.raises(ValueError, match='PM 실행에는'):
+    with pytest.raises(ValueError, match='정기 정비 요청을 내려면'):
         require_executable({'pattern': pattern, 'evaluation_mode': 'execution', 'execution_checked': True})
 
 
@@ -149,7 +149,7 @@ def test_업무_감시_계약의_정기_정비_경보면_실행_관문이_정비
 def test_판단의_패턴이_정기_정비면_카드에_패턴이_없어도_정비_계획을_요구한다(decision):
     option = {'evaluation_mode': 'execution', 'execution_checked': True, 'pattern': 'COOLER_DEGRADATION'}
     decision = dict(decision, **CHECKED)
-    with pytest.raises(ValueError, match='PM 실행에는'):
+    with pytest.raises(ValueError, match='정기 정비 요청을 내려면'):
         require_decision_option(decision, option)
     plan = {'evaluation_mode': 'execution', 'execution_checked': True, 'maintenancePlan': _real_plan()}
     assert require_decision_option(decision, plan) is None
@@ -163,7 +163,7 @@ def test_판단_자체가_규칙_비교_결과면_카드가_실행_검사_표시
 
 def test_판단에_패턴이_없으면_카드의_패턴으로_판정한다():
     option = {'pattern': PM_PATTERN, 'evaluation_mode': 'execution', 'execution_checked': True}
-    with pytest.raises(ValueError, match='PM 실행에는'):
+    with pytest.raises(ValueError, match='정기 정비 요청을 내려면'):
         require_decision_option(CHECKED, option)
     assert require_decision_option(CHECKED, dict(option, pattern='COOLER_DEGRADATION')) is None
 

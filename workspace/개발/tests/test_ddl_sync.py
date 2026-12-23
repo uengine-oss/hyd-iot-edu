@@ -2,7 +2,7 @@
 import psycopg
 import pytest
 
-from procsvc import ddl_sync
+from procsvc import ddl, ddl_sync
 
 
 @pytest.mark.parametrize('declared, live, state', [
@@ -58,18 +58,18 @@ LEGACY_SQL = (Path(__file__).resolve().parents[3] / 'it' / 'portal' / 'www' / 's
 
 
 def test_원천을_고르지_않으면_파일의_표가_있는_원천의_스키마로_해석한다(pg_dsn):
-    tables, source, notes = ddl_sync.place(LEGACY_SQL, None, lambda: psycopg.connect(pg_dsn))
+    tables, source, notes = ddl_sync.place(ddl.read(LEGACY_SQL), None, lambda: psycopg.connect(pg_dsn))
     assert source == 'hyd-legacy' and {t.schema for t in tables} == {'legacy'}, (source, notes)
-    assert notes == ['이 파일의 표가 있는 원천: 옛 설비 DB (legacy 스키마)'], notes
+    assert notes == [], notes
 
 
 @pytest.mark.parametrize('text, picked, source, schema, note', [
-    (LEGACY_SQL, 'hyd-enterprise', 'hyd-enterprise', 'ent', None),
-    ('CREATE TABLE assets (code text primary key, name text);', None, 'hyd-enterprise', 'ent', '이 파일의 표가 있는 원천: 업무 DB'),
-    ('CREATE TABLE nowhere_t (a int);', None, 'hyd-enterprise', 'ent', '이 파일의 표가 없어'),
+    (LEGACY_SQL, 'hyd-enterprise', 'hyd-enterprise', 'ent', '「업무 DB」에 이 파일의 표가 없습니다'),      # 사람이 고른 원천에 없는 표도 말한다
+    ('CREATE TABLE assets (code text primary key, name text);', None, 'hyd-enterprise', 'ent', None),
+    ('CREATE TABLE nowhere_t (a int);', None, 'hyd-enterprise', 'ent', '이 파일의 표가 없습니다'),
 ], ids=['사람이 고른 원천', '업무 DB 표', '어디에도 없는 표'])
 def test_고른_원천이나_표가_있는_원천을_쓰고_없으면_그렇게_말한다(pg_dsn, text, picked, source, schema, note):
-    tables, got, notes = ddl_sync.place(text, picked, lambda: psycopg.connect(pg_dsn))
+    tables, got, notes = ddl_sync.place(ddl.read(text), picked, lambda: psycopg.connect(pg_dsn))
     assert got == source and {t.schema for t in tables} == {schema}
     assert (not notes) if note is None else note in notes[0], notes
 

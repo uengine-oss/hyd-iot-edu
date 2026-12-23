@@ -26,8 +26,14 @@ SKILL = {'sopId': 'SOP-COOL-12', 'name': '팬 증속', 'actions': [{'kind': 'com
 
 def test_조치값_변경안은_명시_범위_안의_팬_부하만이고_원문과_구분된_이름을_단다():
     effective, normalized = approval._parameterized(SKILL, {'fan_pct': 100})
-    assert normalized == {'fan_pct': 100} and effective['actions'][0]['value'] == 100 and effective['name'] == 'SOP-COOL-12 변경안: 팬 속도 설정 100%'
+    assert normalized == {'fan_pct': 100} and effective['actions'][0]['value'] == 100 and effective['name'] == f"팬 속도 설정 100 %로 바꾼 {SKILL['name']}"
     assert SKILL['actions'][0]['value'] == 80                       # 원문 스킬은 그대로
+
+
+def test_값을_그대로_두고_예측만_다시_본_안은_바꾼_안이라고_하지_않는다():
+    """2026-12-23 진짜 서버: [예측 다시 보기]만 눌러 승인한 추천안이 「팬 속도 설정 100 %로 바꾼 팬 최대 운전」으로 기록됐다."""
+    effective, normalized = approval._parameterized(SKILL, {'fan_pct': 80})
+    assert (effective['name'], normalized, effective.get('description')) == (SKILL['name'], {'fan_pct': 80}, SKILL.get('description'))
 
 
 @pytest.mark.parametrize('parameters, needle', [
@@ -48,7 +54,7 @@ def test_팬_부하가_아닌_설정도_SOP_가_범위와_함께_밝혔으면_�
              'actions': [{'kind': 'command', 'name': '밸브 개도 설정', 'param': 'valve_pct', 'value': 40, 'min': 20, 'max': 60}]}
     effective, normalized = approval._parameterized(skill, {'valve_pct': 55})
     # 바꾼 값은 지식의 조치 이름으로 부른다 — 설정 이름(valve_pct)이나 수업 냉각 SOP 의 이름 사전(팬 · 부하)이 아니다(탐사 N11)
-    assert normalized == {'valve_pct': 55} and effective['actions'][0]['value'] == 55 and effective['name'] == 'SOP-VLV-01 변경안: 밸브 개도 설정 55%'
+    assert normalized == {'valve_pct': 55} and effective['actions'][0]['value'] == 55 and effective['name'] == f"밸브 개도 설정 55 %로 바꾼 {skill['name']}"
     with pytest.raises(ValueError) as e:
         approval._parameterized(skill, {'valve_pct': 61})
     assert 'valve_pct' in str(e.value)
@@ -63,7 +69,7 @@ def test_판단_근거가_빠진_판단으로는_현재_조건을_다시_계산�
 def test_원래_카드에_없는_선택은_검사하지_않는다():
     with pytest.raises(ValueError) as e:
         approval.assess(None, None, {'id': 'DEC-1', 'options': []}, 'SOP-COOL-12', 'role:operator')
-    assert '원래 조치 후보가 없습니다' in str(e.value)
+    assert '이 판단의 후보에 없습니다' in str(e.value)
 
 
 # ---------------------------------------------------------------- 실제 처리 건의 판단으로
@@ -98,7 +104,7 @@ def test_승인_역할이_모자라면_까닭과_함께_거절한다(decided):
     world, decision, option = decided
     status, report = post(world.stack.services['agent'].url + '/api/agent/approval-check',
                           {'decision': decision, 'option': option['id'], 'role': 'role:nobody'})
-    assert status == 200 and report['allowed'] is False and '현재 역할 정보에서 승인 권한이 없습니다' in report['reasons']
+    assert status == 200 and report['allowed'] is False and '이 역할로는 이 조치를 승인할 수 없습니다' in report['reasons']
 
 
 @pytest.fixture
@@ -160,3 +166,74 @@ def test_조치값을_바꾼_안의_설명은_화면_말로_어디서_실제_값
     assert '세부 동작' in text and '원자 조치' not in text and 'SOP' not in text and text.endswith('확인하세요.'), text
     same, changed = approval._parameterized(dict(SKILL, description='원문 설명'), {})
     assert changed == {} and same['description'] == '원문 설명'
+
+
+# ---------------------------------------------------------------- 2026-12-23 화면 검토: 값을 바꾼 안의 득실 · 막힌 까닭
+def _edge(kind, source, target, sign, strength=None, note=None):
+    return {'key': f'{source}>{target}', 'type': kind, 'source': source, 'target': target, 'sign': sign, 'strength': strength, 'note': note, 'condition': None, 'delta': None, 'unit': None}
+
+
+def _route(measure, name, direction, *edges):
+    way = 1
+    for e in edges:
+        way *= e['sign']
+    return {'skill': 'skill:fan', 'measure': measure, 'name': name, 'direction': direction, 'owners': ['생산팀'], 'dir': way, 'good': (way == 1) == (direction == 'UP'), 'conditional': False, 'conds': [],
+            'nodes': [edges[0]['source'], *[e['target'] for e in edges]], 'edges': list(edges)}
+
+
+FAN = {'skillId': 'skill:fan', 'name': '팬 최대 운전', 'actions': [{'kind': 'command', 'code': 'FAN_SET', 'name': '팬 속도 설정', 'param': 'fan_pct', 'value': 100, 'min': 0, 'max': 100}]}
+UP = _edge('AFFECTS', 'skill:fan', 'sv:fan-speed', 1, note='팬 속도를 100 %로 올린다.')
+ROUTES = [_route('msr:safety-margin', '인터록 여유', 'UP', UP, _edge('INFLUENCES', 'sv:fan-speed', 'sv:ts1', -1, 'high'), _edge('INFLUENCES', 'sv:ts1', 'msr:safety-margin', -1, 'high')),
+          _route('msr:energy-use', '전력 사용량', 'DOWN', UP, _edge('INFLUENCES', 'sv:fan-speed', 'msr:energy-use', 1, 'low'))]
+
+
+@pytest.mark.parametrize('fan, better, worse', [
+    (85, ['인터록 여유 ↑'], ['전력 사용량 ↑']),       # 지금 60 %보다 올린다 — 문서의 방향 그대로
+    (30, ['전력 사용량 ↓'], ['인터록 여유 ↓']),       # 지금보다 낮춘다 — 거꾸로
+    (60, [], []),                                       # 지금 값 그대로 — 아무 지표도 움직이지 않는다
+])
+def test_값을_바꾼_안의_득과_실은_지금_값에서_올리는지_낮추는지로_정한다(fan, better, worse):
+    """팬을 30 %로 낮추는 안(86 ℃까지 오른다)의 「좋아지는 것」에 「인터록 여유 ↑」가 그대로 남고, 점수에도 성과 지표 +0.52가 더해져 있었다."""
+    from hydcommon import bsc
+    changed, _ = approval._parameterized(FAN, {'fan_pct': fan})
+    effects, _ = bsc.evaluate_paths(approval.redirected(ROUTES, changed, {'fan_pct': 60.0, 'load_pct': 90.0}), {}, {})
+    said = lambda good: [f"{x['name']} {'↑' if x['dir'] == 1 else '↓'}" for x in effects if x['good'] is good]      # noqa: E731
+    assert (said(True), said(False)) == (better, worse)
+    assert ROUTES[0]['edges'][0]['sign'] == 1 and ROUTES[0]['dir'] == 1      # 지식의 줄은 그대로다
+
+
+def test_지금_값을_모르거나_다른_조치_방법의_영향이면_지식_그대로_둔다():
+    changed, _ = approval._parameterized(FAN, {'fan_pct': 30})
+    assert approval.redirected(ROUTES, changed, None) == ROUTES
+    assert approval.redirected([dict(r, skill='skill:other') for r in ROUTES], changed, {'fan_pct': 60.0}) == [dict(r, skill='skill:other') for r in ROUTES]
+
+
+MODE_RULE = {'rule': 'rule:remote-auto-only', 'decision': 'dec:compliance', 'effect': 'EXCLUDE', 'when': 'plc_mode != REMOTE_AUTO', 'applies': ['skill:fan'], 'ord': 1,
+             'annotation': 'PLC 운전 모드가 REMOTE_AUTO가 아니면 원격 조치 SOP-COOL-11~13을 쓰지 않는다.', 'tests': [{'variable': 'plc_mode', 'operator': '!=', 'value': 'REMOTE_AUTO', 'name': 'PLC 운전 모드'}]}
+
+
+def _assess(monkeypatch, facts, violations):
+    """승인 검사 한 번: 원천을 다시 읽어 계산하는 자리(current_options)만 대역이고 까닭을 짓는 코드는 실제 것이다."""
+    now = {'id': 'skill:fan', 'name': '팬 최대 운전', 'kind': 'control', 'actions': FAN['actions'], 'approver': {'id': 'role:operator', 'level': 1}, 'steps': [{'id': 's'}], 'selectedBy': [{'rule': 'r'}],
+           'forecast': [], 'forecastContext': {}, 'violations': violations, 'feasible': not violations, 'economicComparison': {'total_cost': 1}}
+    monkeypatch.setattr(approval, 'current_options', lambda *a, **k: {'rules': [MODE_RULE], 'skills': {'skill:fan': FAN}, 'facts': facts, 'provenance': [], 'forecasts': {}, 'suppliers': {},
+                                                                      'result': {}, 'current': now, 'roles': {'role:operator': {'id': 'role:operator', 'level': 1}}})
+    monkeypatch.setattr(approval.forecasting, 'consent_changes', lambda *a, **k: [])
+    seen = dict(now, violations=[], feasible=True, evaluation_mode='execution', execution_checked=True)
+    return approval.assess(None, None, {'id': 'DEC-1', 'asset': 'HYD-01', 'options': [seen], 'evaluation_mode': 'execution', 'execution_checked': True, 'facts': {'plc_mode': 'REMOTE_AUTO'}}, 'skill:fan', 'role:operator')
+
+
+def test_현장_제어라_막힌_승인은_화면의_이름으로_까닭을_한_번_말하고_푸는_자리를_가리킨다(monkeypatch):
+    """「지금 규칙으로는 고른 조치를 실행할 수 없습니다. 조치 후보에 제외 규칙이 걸려 …」 — 같은 말이 세 번이고 까닭도, 현장 패널을 원격 자동으로 돌리라는 말도 없었다."""
+    from procsvc import current_approval
+    report = _assess(monkeypatch, {'plc_mode': 'LOCAL'}, [{**{k: MODE_RULE[k] for k in ('rule', 'effect', 'when', 'annotation')}}])
+    assert report['allowed'] is False and len(report['reasons']) == 1, report['reasons']
+    said = current_approval.refused(report['reasons'])
+    assert '운전 모드가 지금 「현장 제어」라' in said and '현장 패널에서 「원격 자동」으로 바꾼 뒤 승인하세요' in said and '결함 시뮬레이션' in said, said
+    assert 'REMOTE_AUTO' not in said and '제외 규칙' not in said and said.count('승인하세요') == 1, said
+
+
+def test_다른_규칙에_걸려_막힌_승인은_그_규칙을_말하고_설비_코드를_내지_않는다(monkeypatch):
+    why = '이 조치대로 운전하면 보호 정지(인터록)에 걸린다고 예측했습니다: OVERTEMP'
+    [said] = _assess(monkeypatch, {'plc_mode': 'REMOTE_AUTO'}, [{'rule': 'forecast:predicted-interlock', 'effect': 'EXCLUDE', 'annotation': why}])['reasons']
+    assert '유온 높음' in said and 'OVERTEMP' not in said, said

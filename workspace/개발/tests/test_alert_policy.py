@@ -10,7 +10,7 @@ from procsvc import alert_policy, engine
 ANOMALY = json.loads((DEFINITIONS / 'anomaly_response_v22.json').read_text(encoding='utf-8'))
 TRIAGE = json.loads((DEFINITIONS / 'alert_triage_v1.json').read_text(encoding='utf-8'))
 POLICY = {'patterns': {'PUMP_LEAKAGE': {'tag': 'PS1', 'op': '>=', 'limit': 165.0, 'requireClear': True}},
-          'unsupported': {'definition': 'alert_triage', 'version': '1.0'}}
+          'unsupported': {'definition': 'alert_triage', 'version': '1.1'}}
 
 
 def _with(**changes):
@@ -32,7 +32,7 @@ def _with(**changes):
     (_with(limit=float('nan')), '유한 임계치'),
     (_with(limit=True), '유한 임계치'),
     (_with(requireClear=False), 'requireClear'),
-    (_with(unsupported={'definition': 'alert_triage'}), '사람 검토 정의/버전'),
+    (_with(unsupported={'definition': 'alert_triage'}), '사람이 검토할 흐름과 판본'),
 ], ids=['정책 없음', '정상', '패턴 없음', '모르는 연산', '태그 없음', '한계 NaN', '한계가 참거짓', '해제 필요 아님', '사람 검토 판본 없음'])
 def test_경보_정책은_회복_기준과_사람_검토_경로를_빠짐없이_적어야_등록된다(raw, error):
     if error is None:
@@ -67,5 +67,5 @@ def test_미지원_경보_경로는_사람_단계만_있는_정의여야_한다(
     if ok:
         alert_policy.require_triage(defn)
     else:
-        with pytest.raises(ValueError, match='사람 검토여야 합니다'):
+        with pytest.raises(ValueError, match='사람이 검토하는 단계만'):
             alert_policy.require_triage(defn)

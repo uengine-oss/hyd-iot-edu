@@ -46,7 +46,9 @@ class Extraction:
 
     def answer(self, route):
         url, method = route.request.url.split('?')[0], route.request.method
-        if url.endswith('/api/kg/manuals/preview'):
+        if url.endswith('/api/kg/manuals/preview'):      # 문서 읽기는 맡긴 일이다 — 바로 끝난 기록(procsvc/progress.entrust)
+            return route.fulfill(json=dict(request_id=route.request.post_data_json['request_id'], state='done', steps=[], result=dict(source_id=SRC)))
+        if url.endswith(f'/sources/{SRC}/preview'):
             return route.fulfill(json=dict(source_id=SRC, document_id='doc-1', filename='내문서.md', batch='b', previous_batch=None, status='READY', chars=1200, pages=1, warnings=[]))
         if url.endswith(f'/sources/{SRC}/extractions') and method == 'POST':
             return route.fulfill(json=dict(instance=INST, status='RUNNING', source_id=SRC, segments=1))
@@ -56,7 +58,7 @@ class Extraction:
             self.reads += 1
             return route.fulfill(json=dict(instance=INST, workitem=WID, status=self.status, log=None, preview=self.preview))
         if url.endswith('/api/todolist/' + WID):
-            return route.fulfill(json=dict(id=WID, proc_inst_id=INST, activity_id='T', activity_name='원문 근거로 SOP 제안', status=self.status, draft_status=None,
+            return route.fulfill(json=dict(id=WID, proc_inst_id=INST, activity_id='T', activity_name='문서에서 절차와 지식 추출', status=self.status, draft_status=None,
                                            start_date=datetime.now(timezone.utc).isoformat(), end_date=None, user_id='sys:agent', agent_mode='COMPLETE',
                                            agent_orch='cliagents', consumer='w', log=None, output=None, generation=0, tool='formHandler:manual_proposal', events=list(self.events)))
         if url.endswith('/api/kg/manuals/sources'):
@@ -104,7 +106,7 @@ def test_문서_AI_추출은_이벤트가_오는_대로_줄이_붙고_연결된_
             _start(page, served, world)
             assert 'AI가 문서를 읽고 있습니다' in page.inner_text('#manualLive [data-lv-now]')
             assert page.inner_text('#manualLive .lv-work-head [data-live-conn]') == '연결됨'
-            page.evaluate('e => __sse.push(e)', world.event('task_started', dict(goal='원문 근거로 SOP 제안', name='claude-code', role='CLI 코딩 에이전트')))
+            page.evaluate('e => __sse.push(e)', world.event('task_started', dict(goal='문서에서 절차와 지식 추출', name='claude-code', role='CLI 코딩 에이전트')))
             page.wait_for_timeout(800)                                                         # 단계 시작 이벤트가 부른 다시 읽기가 끝나기를
             reads = world.reads
             page.evaluate('e => __sse.push(e)', world.event('tool_usage_started', dict(tool='Write', tool_use_id='tu-1', input=dict(file_path='output/result.json', content='{}')), stored=False))
@@ -143,7 +145,7 @@ def test_실시간_연결이_끊기면_그_사실을_말하고_5초마다_묻고
             assert '실시간 연결이 끊겨 5초마다 확인합니다' in page.inner_text('#manualLive [data-lv-conn]')
             assert page.inner_text('#manualLive .lv-work-head [data-live-conn]') in ('다시 연결 중', '끊김 · 다시 연결을 시도하는 중')
             # 끊긴 동안 서버에서 생긴 줄(화면에 밀려오지 않는다)이 5초 묻기로 보인다
-            world.event('task_started', dict(goal='원문 근거로 SOP 제안', name='claude-code', role='CLI 코딩 에이전트'))
+            world.event('task_started', dict(goal='문서에서 절차와 지식 추출', name='claude-code', role='CLI 코딩 에이전트'))
             world.event('tool_usage_started', dict(tool='Write', tool_use_id='tu-1', input=dict(file_path='output/result.json', content='{}')))
             page.wait_for_selector('#manualLive .tr-row.tr-k-tool', timeout=9000)
             # 다른 화면으로 가면 묻기를 멈춘다
@@ -235,7 +237,7 @@ def test_작업_행을_처음_읽어_오는_동안_지나간_도구_호출도_�
             page.wait_for_function("() => document.querySelector('#workProbe .lv-seg')")
             page.wait_for_timeout(300)
             assert len(held) == 1                                       # 작업 행은 아직 오지 않았다
-            page.evaluate("es => es.forEach(e => __sse.push(e))", [world.event('task_started', {'goal': '원문 근거로 SOP 제안'}, stored=False),
+            page.evaluate("es => es.forEach(e => __sse.push(e))", [world.event('task_started', {'goal': '문서에서 절차와 지식 추출'}, stored=False),
                                                                     world.event('tool_usage_started', {'tool': 'mcp__neo4j-readonly__get_neo4j_schema', 'tool_use_id': 'u1', 'input': {}}, stored=False),
                                                                     world.event('tool_usage_finished', {'tool': 'mcp__neo4j-readonly__get_neo4j_schema', 'tool_use_id': 'u1', 'output': '{}'}, stored=False)])
             page.wait_for_selector('#workProbe [data-lv-body] .tr-row.tr-k-tool', timeout=5000)      # 작업 행이 오기 전에 도구 호출 줄이 보인다
@@ -244,7 +246,7 @@ def test_작업_행을_처음_읽어_오는_동안_지나간_도구_호출도_�
             dots = page.evaluate("""() => { const head = document.querySelector('#workProbe .stream-head'); const shown = (el, pseudo) => { const cs = getComputedStyle(el, pseudo); return cs.display !== 'none' && cs.content !== 'none' && parseFloat(cs.width) > 0; };
               return head.querySelectorAll('.dot').length + [...head.querySelectorAll('*')].filter(el => shown(el, '::before') && getComputedStyle(el, '::before').borderRadius === '50%').length; }""")
             assert dots == 1, dots
-            held[0].fulfill(json=dict(id=WID, proc_inst_id=INST, activity_id='T', activity_name='원문 근거로 SOP 제안', status='IN_PROGRESS', draft_status=None, start_date=datetime.now(timezone.utc).isoformat(),
+            held[0].fulfill(json=dict(id=WID, proc_inst_id=INST, activity_id='T', activity_name='문서에서 절차와 지식 추출', status='IN_PROGRESS', draft_status=None, start_date=datetime.now(timezone.utc).isoformat(),
                                       end_date=None, user_id='sys:agent', agent_mode='COMPLETE', agent_orch='cliagents', consumer='w', log=None, output=None, generation=0, tool='x', events=[]))
             page.wait_for_timeout(600)
             assert page.locator('#workProbe [data-lv-body] .tr-row.tr-k-tool').count() == 1          # 늦게 온 작업 행(그 줄이 아직 없는 판)이 이미 붙은 줄을 지우지 않는다
@@ -285,7 +287,7 @@ class CachedExtraction(Extraction):
                                                                 cache=dict(key='k' * 64, stored=True, validated=True, origin=self.origin)))
             return None
         if url.endswith('/api/todolist/' + WID):
-            return route.fulfill(json=dict(id=WID, proc_inst_id=INST, activity_id='T', activity_name='원문 근거로 SOP 제안', status='DONE', draft_status=None,
+            return route.fulfill(json=dict(id=WID, proc_inst_id=INST, activity_id='T', activity_name='문서에서 절차와 지식 추출', status='DONE', draft_status=None,
                                            start_date=datetime.now(timezone.utc).isoformat(), end_date=datetime.now(timezone.utc).isoformat(), user_id='sys:agent',
                                            agent_mode='COMPLETE', agent_orch='cliagents', consumer='w', log=None, output=None, generation=0, tool='formHandler:manual_proposal', events=[]))
         return super().answer(route)
@@ -337,7 +339,7 @@ def test_저장된_추출_결과를_쓰는_문서도_누른_순간부터_서버�
             steps = page.locator('#manualResult [data-live-trail] .lv-step')
             assert all(steps.nth(i).locator('.lv-time').inner_text().strip() for i in range(3)), '끝난 단계에 걸린 시간이 없다'
             verify = steps.nth(1).inner_text()
-            assert '인용 7곳' in verify and '확인할 곳 0건' in verify, verify      # 절 3 · 절차 1 · 단계 1 · 규칙 1 · 원인 1
+            assert '인용 7곳' in verify and '걸린 곳' not in verify, verify      # 절 3 · 절차 1 · 단계 1 · 규칙 1 · 원인 1
             assert '%' not in verify and '원문 글자' not in verify, verify      # 기준 없는 비율(「원문 글자의 50 %가 인용에 쓰였습니다」)은 말하지 않는다(사용자 2026-11-20)
             # 「추출 과정 보기」(접힘 — 결과가 먼저)를 펴면 절마다 뽑힌 것: 절의 원문 범위 안에 인용이 놓인 조치 방법 · 지식 후보
             assert not page.evaluate("() => document.querySelector('#manualProcess').open")
@@ -345,10 +347,10 @@ def test_저장된_추출_결과를_쓰는_문서도_누른_순간부터_서버�
             page.locator('#manualProcess [data-cached-yield] .step').first.wait_for(state='visible', timeout=3000)
             rows = page.locator('#manualProcess [data-cached-yield] .step')
             got = [(rows.nth(i).locator('.step-title').inner_text(), rows.nth(i).locator('.step-sub').inner_text()) for i in range(rows.count())]
-            assert got == [('X-1 점검', '조치 방법 1개(SOP-X-11)'), ('X-2 판정 기준', '원인 1개 · 규칙 1개'), ('X-3 적용 범위', '뽑힌 항목 없음 — 절 본문만 보관합니다')], got
+            assert got == [('X-1 점검', '조치 방법 1개(벨트 점검)'), ('X-2 판정 기준', '원인 1개 · 규칙 1개'), ('X-3 적용 범위', '뽑힌 항목 없음. 절 본문만 보관합니다.')], got
             assert page.inner_text('#manualProcess [data-live-fail]').strip() == '', '검토 화면을 그리다 오류가 났다: ' + page.inner_text('#manualProcess [data-live-fail]')
             assert page.inner_text('#manualProcess [data-cached-note]').strip() == 'AI가 이 문서에서 절마다 뽑은 것입니다.'
-            assert page.inner_text('#manualAgentStatus').strip() == 'AI 추출 결과입니다. 원문과 견주어 검토한 뒤 적재하세요.'
+            assert page.inner_text('#manualAgentStatus').strip() == '원문과 비교해 검토한 뒤 적재하세요.'
             # 추출 과정 접기 안에도 그 사정(미리 · 저장된 · 이 PC에 없다)과 그 결과를 만들며 남긴 메모(「검토하며 고친 곳」 — origin.review_notes)가 없다(사용자 2026-11-20)
             whole = page.evaluate("() => document.querySelector('#manualResult').textContent")      # 접힌 것 안까지 화면에 실린 글 전부
             assert not [w for w in ('저장된', '다시 읽지', '미리', '이 PC에 없', 'reviewed', '검토 판', '검토하며 고친', '단계 4의 인용') if w in whole], whole

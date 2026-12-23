@@ -12,28 +12,105 @@ COOL = {
     'skill:sop-cool-11': {'skillId': 'skill:sop-cool-11', 'sopId': 'SOP-COOL-11', 'name': '팬 최대 운전', 'kind': 'control', 'relation': 'MITIGATED_BY',
                           'actions': [{'code': 'FAN_SET', 'kind': CMD, 'value': 100}]},
     'skill:sop-cool-13': {'skillId': 'skill:sop-cool-13', 'sopId': 'SOP-COOL-13', 'name': '부하 70 %와 야간 핀 세척', 'kind': 'control',
-                          'relation': 'MITIGATED_BY', 'actions': [{'code': 'LOAD_SET', 'kind': CMD, 'value': 70},
+                          'relation': 'MITIGATED_BY',
+                          'steps': [{'order': 1, 'text': '부하를 70 %로 내리고 야간 예정된 정비 시간에 쿨러 핀을 세척한다.'}], 'actions': [{'code': 'LOAD_SET', 'kind': CMD, 'value': 70},
                                                                    {'code': 'WO_CREATE', 'kind': 'transaction', 'value': 'SOP-COOL-14'}]},
     'skill:sop-cool-14': {'skillId': 'skill:sop-cool-14', 'sopId': 'SOP-COOL-14', 'name': '쿨러 핀 세척', 'kind': 'work_order', 'relation': 'REMEDIED_BY',
-                          'addresses': ['cause:cooler-fin-fouling'], 'actions': [{'code': 'WO_CREATE', 'kind': 'transaction', 'value': 'SOP-COOL-14'}]},
+                          'addresses': ['cause:cooler-fin-fouling'],
+                          'steps': [{'order': 1, 'text': '설비를 정지하고 전원을 차단한 뒤 잠금(LOTO)을 건다.'}, {'order': 2, 'text': '핀을 세척한다.'}],
+                          'actions': [{'code': 'WO_CREATE', 'kind': 'transaction', 'value': 'SOP-COOL-14'}]},
+    'skill:sop-cool-15': {'skillId': 'skill:sop-cool-15', 'sopId': 'SOP-COOL-15', 'name': '캐비닛 환기 보강', 'kind': 'work_order', 'relation': 'REMEDIED_BY',
+                          'steps': [{'order': 1, 'text': '캐비닛 흡기 필터를 청소한다.'}, {'order': 2, 'text': '배기 팬이 도는지 확인한다.'}],
+                          'actions': [{'code': 'WO_CREATE', 'kind': 'transaction', 'value': 'SOP-COOL-15'}]},
     'skill:pm-stop': {'skillId': 'skill:pm-stop', 'sopId': 'SOP-PM-X', 'name': '정지 명령 뒤 정비', 'kind': 'work_order',
                       'actions': [{'code': 'STOP', 'kind': CMD}, {'code': 'WO_CREATE', 'kind': 'transaction', 'value': 'SOP-PM-X'}]},
 }
 NIGHT = {'id': 'MW-HYD-01-N-202610301510', 'starts_at': '2026-10-30T15:10:00+00:00', 'name': '이번 예정된 정비 시간'}
 WINDOWS = {'hours_at_next_window': NIGHT}
+UNDECIDED = {'undecided': True, 'name': '정지 여부 미확인 · 시기 미정', 'label': '일정 미정 — 정비 담당자가 정함'}
 
 
 @pytest.mark.parametrize('sid, windows, expect', [
     ('skill:sop-cool-11', WINDOWS, None),
     ('skill:sop-cool-13', WINDOWS, dict(NIGHT, basis='hours_at_next_window')),
     ('skill:sop-cool-13', {}, None),
-    ('skill:sop-cool-14', WINDOWS, cards.IMMEDIATE),
-    ('skill:sop-cool-14', None, cards.IMMEDIATE),
-    ('skill:pm-stop', WINDOWS, {'immediate': True, 'label': '즉시', 'name': '명시 정지 명령 뒤 즉시 정비'}),
+    ('skill:sop-cool-14', WINDOWS, dict(cards.IMMEDIATE, said='설비를 정지하고 전원을 차단한 뒤 잠금(LOTO)을 건다.')),
+    ('skill:sop-cool-14', None, dict(cards.IMMEDIATE, said='설비를 정지하고 전원을 차단한 뒤 잠금(LOTO)을 건다.')),
+    ('skill:sop-cool-15', WINDOWS, UNDECIDED),
+    ('skill:pm-stop', WINDOWS, {'immediate': True, 'label': '즉시', 'name': '설비 정지 명령 뒤 즉시 정비'}),
 ], ids=['명령만(팬) — 정비 없음', '완화 + 작업지시 → 다음 예정된 정비 시간', '완화 + 작업지시인데 창을 모름 → 지어내지 않음',
-        '작업지시만 → 지금 정지하고 시행', '창이 없어도 작업지시만이면 즉시', '정지 명령 + 작업지시 → 즉시'])
+        '원문이 정지하고 한다는 작업 → 지금 정지하고 시행', '창이 없어도 즉시', '원문에 정지도 때도 없음 → 미정', '정지 명령 + 작업지시 → 즉시'])
 def test_카드의_정비_시점은_조치의_모양과_예정된_정비_시간에서_한_곳이_정한다(sid, windows, expect):
     assert cards.option_window([], sid, COOL[sid], windows) == expect
+
+
+@pytest.mark.parametrize('text, kind', [
+    ('설비를 정지하고 잠금(LOTO)을 건다.', 'immediate'),
+    ('생산 중인 오더를 멈추고 설비를 정지한다.', 'immediate'),
+    ('펌프를 끈 뒤 필터를 교체한다.', 'immediate'),
+    ('다음 정기 점검 때 필터를 교체한다.', 'window'),
+    ('야간 예정된 정비 시간에 핀을 세척한다.', 'window'),
+    ('진동이 크면 설비를 정지하고 점검한다.', 'undecided'),
+    ('설비를 정지하지 않고 시료를 채취한다.', 'undecided'),
+    ('정지 시간은 3시간으로 본다.', 'undecided'),
+    ('작동유 시료를 채취해 분석을 맡긴다.', 'undecided'),
+    ('오일 온도를 확인하고 기록한다.', 'undecided'),
+], ids=['정지하고', '오더를 멈추고', '끈 뒤', '다음 정기 점검 때', '야간 정비 시간에', '조건이 붙은 정지', '정지하지 않고', '정지 시간이라는 이름', '시료 채취', '확인'])
+def test_정비를_세우고_하는지_언제_하는지는_원문_단계_글에_적힌_것만_읽는다(text, kind):
+    """2026-12-22 찾음: 정비 요청만 내는 조치는 모두 「즉시 (지금 정지하고 시행)」이 됐다 — 원문에 정지도 때도 없는 「시료 채취」까지 설비를 세운 것으로 예측 ·
+    생산 · 순위를 계산하고 업무 시스템에 「즉시」로 등록했다."""
+    skill = dict(COOL['skill:sop-cool-15'], steps=[{'order': 1, 'text': text}])
+    got = cards.option_window([], 'skill:x', skill, WINDOWS)
+    assert (cards.stops_now(got), cards.undecided(got), bool(got.get('id'))) == (kind == 'immediate', kind == 'undecided', kind == 'window')
+    assert 'said' not in got or got['said'] == text
+
+
+@pytest.mark.parametrize('steps, kind', [
+    (['설비를 정지하고 잠금(LOTO)을 건다.', '핀을 세척한다.', '세척 뒤 다음 정비까지 유온을 매일 기록한다.'], 'immediate'),
+    (['설비를 정지하고 오일을 교환한다.', '다음 점검 때 오일 시료를 다시 채취한다.'], 'immediate'),
+    (['라인을 정지하고 베어링을 교체한다. 계획 정비 일정에 교체 이력을 적는다.'], 'immediate'),
+    (['야간 점검 때 발견한 누설 부위를 확인한다.', '펌프를 정지하고 씰을 교체한다.'], 'immediate'),
+    (['다음 정비 때 교체할 부품을 적는다.', '펌프를 정지하고 씰을 교체한다.'], 'immediate'),
+    (['설비를 정지하고 하는 작업이 아니다. 운전 중에 필터를 청소한다.'], 'undecided'),
+    (['이 절차는 LOTO 확인 없이 할 수 있다.'], 'undecided'),
+    (['설비를 정지한 상태에서는 할 수 없으므로 운전 중에 진동을 잰다.'], 'undecided'),
+    (['주말 정지 기간에 벨트를 교환합니다.', '설비를 정지하고 잠금(LOTO)을 건다.'], 'window'),
+    (['야간 예정된 정비 시간에 핀 세척 작업지시를 건다.'], 'window'),
+], ids=['다음 정비까지 기록', '다음 점검 때 시료', '일정에 이력', '야간 점검 때 발견', '다음 때 교체할 부품', '정지하는 작업이 아님', 'LOTO 없이', '정지 상태에서는 못 함', '주말 정지 기간에', '작업지시를 건다'])
+def test_때를_적었어도_그_정비를_하는_때가_아니면_정비_시점으로_읽지_않는다(steps, kind):
+    """2026-12-23 새 눈 검토: 다른 회사 문서에 「다음 정비까지 유온을 매일 기록한다」 한 줄이 있으면, 지금 세우고 하는 세척이 다음 야간 창으로 밀려 예측 · 손익 · 정비 요청이 모두 조용히 틀렸다."""
+    skill = dict(COOL['skill:sop-cool-15'], steps=[{'order': n, 'text': t} for n, t in enumerate(steps, 1)])
+    got = cards.option_window([], 'skill:x', skill, WINDOWS)
+    assert (cards.stops_now(got), cards.undecided(got), bool(got.get('id'))) == (kind == 'immediate', kind == 'undecided', kind == 'window'), got
+
+
+def test_정지_여부를_모르는_조치는_생산도_납기_점수도_정한_것처럼_계산하지_않는다():
+    policy = {'inputs': {'due': 'order_due_h', 'pen': 'order_penalty_per_h'},
+              'components': {'delivery': "clamp((24 - due) / 24, 0, 1) * (pen / 60) * (1 if production == 'keep' else (0.4 if production == 'reduce' else -1))",
+                             'base': '1.5'}}
+    facts = {'pattern': 'CABINET_HOT', 'cause': 'cause:ambient', 'order_due_h': 6.0, 'order_penalty_per_h': 120, 'windows_by_variable': WINDOWS}
+    dmn = [{'decision': 'dec:action-candidates', 'rule': 'rule:cab', 'effect': 'SELECT', 'tests': [{'variable': 'pattern', 'operator': '==', 'value': 'CABINET_HOT'}],
+            'outputs': ['skill:sop-cool-15']},
+           {'decision': 'dec:rank-actions', 'rule': 'rule:rank', 'effect': 'RANK', 'tests': [], 'rankingPolicy': dict(policy, version=1, tieBreak='lower_approver')}]
+    card, = cards.evaluate(dmn, {'skill:sop-cool-15': COOL['skill:sop-cool-15']}, facts, {}, [], [], {})['options']
+    assert (card['window'], card['production'], card['feasible']) == (UNDECIDED, 'unknown', True)
+    assert card['scoreParts'] == {'delivery': 0, 'base': 1.5} and card['uncounted'] == ['delivery']
+    said = cards.explain([card], card, dict(facts, failure_mode_name='캐비닛 과열'))
+    assert '정비 시기는 정하지 않았습니다' in said and '납기는 점수에 넣지 않았습니다' in said and '정지한 설비' not in said, said
+
+
+@pytest.mark.parametrize('actions, scope, kind', [
+    ([{'code': 'PR_CREATE', 'kind': 'transaction', 'value': 'sup:a'}], 'purchase', 'purchase'),
+    ([{'code': 'WO_CREATE', 'kind': 'transaction', 'value': 'SOP-X'}], None, 'work_order'),
+    ([{'code': 'PR_CREATE', 'kind': 'transaction'}, {'code': 'WO_CREATE', 'kind': 'transaction'}], None, 'work_order'),
+], ids=['발주만', '정비 요청', '발주와 정비 요청'])
+def test_발주만_내는_조치의_종류는_정비_요청이_아니라_구매다(actions, scope, kind):
+    assert cards.card_kind({'kind': 'work_order', 'actions': actions, 'scope': scope}) == kind
+
+
+@pytest.mark.parametrize('due, said', [(5.99, '납기까지 5시간 59분'), (-2.1, '납기가 2시간 6분 지남'), (None, '납기까지 남은 시간 미확인')])
+def test_지난_납기는_음수_시간이_아니라_지났다고_말한다(due, said):
+    assert cards.due_text(due) == said
 
 
 def test_카드에만_걸린_규정이_시험하는_창_변수가_있으면_그_창이_먼저다():
@@ -46,8 +123,9 @@ def test_카드에만_걸린_규정이_시험하는_창_변수가_있으면_그_
     (dict(COOL['skill:sop-cool-14'], window=cards.IMMEDIATE), 'stop'),
     (dict(COOL['skill:sop-cool-13'], window=dict(NIGHT)), 'reduce'),
     (dict(COOL['skill:sop-cool-11']), 'keep'),
+    (dict(COOL['skill:sop-cool-15'], window=UNDECIDED), 'unknown'),
     ({'actions': [{'code': 'PR_CREATE', 'kind': 'transaction'}], 'losses': [{'measure': 'msr:availability'}]}, 'stop'),
-], ids=['지금 정지하고 세척 → 정지(납기 가점 없음)', '부하 70 + 야간 세척 → 감산', '팬만 → 유지', '명령 · 작업지시 없는 카드 → 성과 지표 손실'])
+], ids=['지금 정지하고 세척 → 정지(납기 가점 없음)', '부하 70 + 야간 세척 → 감산', '팬만 → 유지', '정지 여부를 모름 → 모름', '명령 · 작업지시 없는 카드 → 성과 지표 손실'])
 def test_생산_영향은_지금_설비를_세우는지에서_읽는다(option, expect):
     """G1-05: 「지금 정지하고 세척」 카드가 명령이 없다고 생산 유지로 계산돼 납기 가점을 받았다."""
     assert cards.production_effect(option) == expect
@@ -122,7 +200,7 @@ def test_설명_문장은_같은_제외_까닭을_한_번만_적고_권장하는
            'precedent': None, 'scoreParts': {}, 'production': 'stop'}
     out = [dict(rec, id=i, name=name, feasible=False, violations=[{'annotation': why}]) for i, name in (('a', '팬 최대 운전'), ('b', '부하 70 %'), ('c', '부하 70 %와 야간 핀 세척'))]
     text = cards.explain([rec, *out], rec, {'failure_mode_name': '쿨러 냉각 성능 상실'})
-    assert text.startswith("쿨러 냉각 성능 상실 — 조치 후보 4개 가운데 'SOP-COOL-14 쿨러 핀 세척'을 권장합니다(점수 2.16)."), text
+    assert text.startswith("쿨러 냉각 성능 상실 — 조치 후보 4개 가운데 'SOP-COOL-14 쿨러 핀 세척'을 추천합니다(점수 2.16)."), text
     assert text.count(why.rstrip('.')) == 1 and all(name in text for _, name in (('a', '팬 최대 운전'), ('b', '부하 70 %'), ('c', '부하 70 %와 야간 핀 세척'))), text
     none = cards.explain(out, None, {'failure_mode_name': '쿨러 냉각 성능 상실'})
     assert none.startswith('쿨러 냉각 성능 상실 — 조치 후보 3개 모두 규정상 제외됐습니다:') and none.count(why.rstrip('.')) == 1, none
@@ -148,7 +226,7 @@ def test_작업지시를_언제_할지_모르는_카드는_승인_전에_그_까
     assert card['feasible'] is feasible and ('window' in card) is feasible
     said = [v['annotation'] for v in card['violations'] if v['rule'] == 'execution:maintenance-window']
     assert said == ([] if feasible else [cards.NO_MAINTENANCE_WINDOW]) and '예정된 정비 시간' in cards.NO_MAINTENANCE_WINDOW
-    assert out['skill:sop-cool-14']['feasible'] and out['skill:sop-cool-14']['window'] == cards.IMMEDIATE
+    assert out['skill:sop-cool-14']['feasible'] and cards.stops_now(out['skill:sop-cool-14']['window'])
     assert out['skill:sop-cool-11']['feasible'] and 'window' not in out['skill:sop-cool-11']
 
 

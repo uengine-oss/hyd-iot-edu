@@ -144,7 +144,7 @@ def test_업무_시스템에_닿지_못하면_서비스를_다시_켜라는_까�
     with pytest.raises(ent.SourceUnavailable) as failed:
         ent.fetch('/mes/orders?asset={asset}', 'HYD-01')
     message = str(failed.value)
-    assert message.startswith('업무 시스템 /mes/orders에 닿지 못했습니다(') and message.endswith('— 시작.bat으로 서비스를 다시 켠 뒤 다시 시도하세요.')
+    assert message.startswith('업무 시스템 /mes/orders에 닿지 못했습니다(') and message.endswith('— 시작 파일을 다시 실행한 뒤 다시 하세요.')
     assert failed.value.status is None
 
 

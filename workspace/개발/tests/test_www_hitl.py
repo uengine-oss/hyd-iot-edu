@@ -13,6 +13,11 @@ from conftest import WWW, Served, open_screen
 BATCH = 'ddl-legacy-plant-db-1'
 
 
+def _done(body, result):
+    """서버에 맡긴 일이 바로 끝난 답(procsvc/progress.entrust 의 기록) — 화면은 이 기록의 result 로 이어 간다."""
+    return {'request_id': body['request_id'], 'state': 'done', 'steps': [], 'result': result, 'error': None, 'status': None}
+
+
 def row_menu(page, row, item):
     """목록 줄의 더 보기 메뉴(ui.js moreMenu)를 학생처럼 연다: 줄에 마우스를 올려 「…」을 누르고 메뉴의 줄을 누른다. row = 그 줄(.row-act)을 가리키는 선택자."""
     act = page.locator(row)
@@ -49,12 +54,12 @@ def test_연결_배치를_되돌리면_이력을_다시_그린_뒤에도_되돌�
             page.wait_for_selector(f"#ddlHistory [data-batch='{BATCH}']", timeout=15000)
             # 적재한 표 정의의 줄: 스키마 파일 이름과 넣은 항목. 연결 번호 같은 식별자는 첫 화면에 없고, 되돌리기는 줄의 더 보기 안에 있다
             line = page.inner_text(f"#ddlHistory [data-batch='{BATCH}']")
-            assert 'legacy-plant-db.sql' in line and '입력 데이터 20' in line and BATCH not in page.inner_text('#ddlHistory')
+            assert 'legacy-plant-db.sql' in line and '입력 데이터 20개' in line and BATCH not in page.inner_text('#ddlHistory')
             row_menu(page, f"#ddlHistory .row-act:has([data-batch='{BATCH}'])", f"[data-clear='{BATCH}']")
             page.locator("dialog.confirm-dialog button[value='ok']").click()      # 포털 확인 대화상자(UI.confirm)
             # 되돌린 뒤 이력을 다시 읽어 그린 때(되돌린 줄이 사라진 그 그리기 — 전에는 그 그리기가 문장을 지웠다)를 기다린 뒤에 문장을 본다
             page.wait_for_function("document.querySelectorAll('#ddlHistory [data-clear]').length === 0", timeout=15000)
-            assert page.inner_text('#ddlHistoryMsg') == '되돌렸습니다. 지운 항목 20개 · 되살린 항목 0개 · 남긴 항목 1개'
+            assert page.inner_text('#ddlHistoryMsg') == '되돌렸습니다. 지식 지도에서 20개를 지웠습니다. 다른 표 정의도 쓰는 1개는 남겼습니다.'
             b.close()
     finally:
         served.close()
@@ -135,7 +140,7 @@ def test_화면에서_만든_조치_방법만_지우기_단추가_있고_거절�
             page.wait_for_function("!document.querySelector(\"#skillList [data-skill='skill:sop-mine-1']\")", timeout=8000)
             toast = page.locator('#toaster').inner_text()
             assert ('「내가 만든 조치」 조치 방법을 지웠습니다. 이 조치 방법을 고른 판단 기록 3건은 남습니다. '
-                    '이 조치 방법만 내던 후보 규칙 1개도 함께 지웠습니다.') in toast      # 문장 사이를 띄운다(붙여 이어 「…지웠습니다.이 …」로 보였다)
+                    '이 조치 방법만 후보로 올리던 규칙 1개도 함께 지웠습니다.') in toast      # 문장 사이를 띄운다(붙여 이어 「…지웠습니다.이 …」로 보였다)
             assert deletes == [('skill:sop-mine-2', True), ('skill:sop-mine-1', True)]
             b.close()
     finally:
@@ -154,18 +159,21 @@ def test_적재한_파일을_새_문서로_다시_올리면_적재_사실과_이
     fact = {'batch': 'b1', 'at': '2026-11-14T02:00:00+00:00', 'by': '담당자', 'source_id': f'manual:{loaded_doc}:abc', 'filename': name, 'sections': 5,
             'procedures': 3, 'steps': 12, 'provided': False, 'extraction': None}
     base = {'filename': name, 'batch': 'b2', 'previous_batch': None, 'status': 'READY', 'chars': 1800, 'pages': 1, 'warnings': []}
-    posted = []
+    posted, opened = [], {}
 
     def answer(route):
         path, method = route.request.url.split('?')[0], route.request.method
+        if '/api/kg/manuals/sources/' in path and path.endswith('/preview'):
+            return route.fulfill(json=opened[path.split('/sources/')[1].split('/')[0].replace('%3A', ':')])
         if path.endswith('/api/kg/manuals/preview') and method == 'POST':
             body = route.request.post_data_json
             posted.append(body.get('document_id'))
             if body.get('document_id') == loaded_doc:            # 그 문서의 개정으로 올림: 적재된 판이 이 원문에서 나왔다
-                return route.fulfill(json={**base, 'source_id': f'manual:{loaded_doc}:abc', 'document_id': loaded_doc, 'previous_batch': 'b1',
-                                           'loaded': {**fact, 'same_source': True}, 'same_original': None})
-            return route.fulfill(json={**base, 'source_id': 'manual:doc-new:abc', 'document_id': 'doc-new', 'loaded': None,
-                                       'same_original': {**fact, 'document_id': loaded_doc}})
+                got = {**base, 'source_id': f'manual:{loaded_doc}:abc', 'document_id': loaded_doc, 'previous_batch': 'b1', 'loaded': {**fact, 'same_source': True}, 'same_original': None}
+            else:
+                got = {**base, 'source_id': 'manual:doc-new:abc', 'document_id': 'doc-new', 'loaded': None, 'same_original': {**fact, 'document_id': loaded_doc}}
+            opened[got['source_id']] = got
+            return route.fulfill(json=_done(body, {'source_id': got['source_id']}))
         if path.endswith('/api/kg/manuals/sources'):
             return route.fulfill(json={'items': [], 'offset': 0, 'limit': 50, 'total': 0, 'next_offset': None})
         if path.endswith('/api/kg/manuals') or path.endswith('/api/kg/skills') or path.endswith('/api/kg/ingests'):
@@ -218,17 +226,20 @@ def test_제공_문서를_목록에서_고르면_내려받지_않고_그_원문_
     served = Served(app)
     new, loaded, also = 'HI-01_shift-inspection-supplement.md', 'HM-8_cooler-fan-manual.md', 'PM-02_powerpack-pm-checklist.md'
     posted = []
+    phase = {'now': {'phase': 'course', 'actions': {}, 'documents': 'provided', 'closed': {'start': [], 'assign': []}, 'provided_documents': [loaded, also, new],
+                     'reasons': {k: '지금 단계에서는 하지 않습니다.' for k in ('assign', 'start', 'import_flow', 'document')}}}
 
     def answer(route):
         path, method = route.request.url.split('?')[0], route.request.method
         if path.endswith('/api/course-access'):
-            return route.fulfill(json={'phase': 'course', 'actions': {}, 'documents': 'provided', 'provided_documents': [loaded, also, new],
-                                       'reasons': {k: '지금 단계에서는 하지 않습니다.' for k in ('assign', 'start', 'import_flow', 'document')}})
+            return route.fulfill(json=phase['now'])
         if path.endswith('/api/kg/manuals/preview') and method == 'POST':
             body = route.request.post_data_json
             posted.append(body)
-            doc = body.get('document_id') or 'doc-new'
-            return route.fulfill(json={'filename': body['filename'], 'batch': 'b9', 'previous_batch': None, 'status': 'READY', 'chars': 1800, 'pages': 1, 'warnings': [],
+            return route.fulfill(json=_done(body, {'source_id': f"manual:{body.get('document_id') or 'doc-new'}:abc"}))
+        if '/api/kg/manuals/sources/' in path and path.endswith('/preview'):
+            doc = path.split('/sources/')[1].split('%3A')[1]
+            return route.fulfill(json={'filename': posted[-1]['filename'], 'batch': 'b9', 'previous_batch': None, 'status': 'READY', 'chars': 1800, 'pages': 1, 'warnings': [],
                                        'source_id': f'manual:{doc}:abc', 'document_id': doc, 'loaded': None, 'same_original': None})
         if path.endswith('/api/kg/manuals/sources'):
             return route.fulfill(json={'items': [], 'offset': 0, 'limit': 50, 'total': 0, 'next_offset': None})
@@ -275,14 +286,14 @@ def test_제공_문서를_목록에서_고르면_내려받지_않고_그_원문_
                     assert x['title']['l'] < x['tag']['l'] and (x['tag']['r'] - rw['l']) / rw['w'] < 0.6 and x['view']['l'] - x['tag']['r'] >= 3 * x['tag']['w'] and x['tagPill'], x      # 상태: 제목 쪽, 동작과 멀리
             assert '누르면 올라가' in page.inner_text('#manualPick .doc-review-bar')
             # 고르기 칸은 줄 위에 놓여 그것만 눌린다 — 눌러도 문서가 올라가지 않고 「한 번에 적재」 줄이 나온다
-            # 늘 보이는 안내는 줄을 누르라는 한 문장뿐이다 — 「사람 검토 대신 …한 번에 적재」는 체크 칸을 하나라도 고른 뒤에만 단추와 함께 나온다(사용자 2026-11-20:
+            # 늘 보이는 안내는 줄을 누르라는 한 문장뿐이다 — 「사람 검토 없이 …」는 체크 칸을 하나라도 고른 뒤에만 단추와 함께 나온다(사용자 2026-11-20:
             # 사람 검토를 배우는 화면에 그 길이 늘 떠 있어 체크 칸을 눌러야 하는 것으로 읽혔다)
             hint = "#manualPick .doc-review-bar [data-pick='provided']"
             assert page.inner_text(hint).strip() == '문서를 누르면 올라가 AI 추출로 넘어갑니다.' and page.inner_text('#manualBatch').strip() == ''
-            assert '한 번에 적재' not in page.inner_text('#manualPick') and '사람 검토 대신' not in page.inner_text('#manualPick')
+            assert '한 번에 적재' not in page.inner_text('#manualPick') and '사람 검토 없이' not in page.inner_text('#manualPick')
             page.locator(f"#providedDocs [data-batch-pick='{new}']").check(timeout=5000)
             assert posted == [] and '고른 1개 한 번에 적재' in page.inner_text('#manualBatchRun')
-            assert '한 번에 적재 — 사람 검토 대신 자동 검증을 통과한 문서만 적재합니다.' in page.inner_text('#manualBatch') and page.inner_text(hint).strip() == '문서를 누르면 올라가 AI 추출로 넘어갑니다.'
+            assert '사람 검토 없이, 자동 검증을 통과한 문서만 적재합니다.' in page.inner_text('#manualBatch') and page.inner_text(hint).strip() == '문서를 누르면 올라가 AI 추출로 넘어갑니다.'
             page.locator(f"#providedDocs [data-batch-pick='{new}']").uncheck(timeout=5000)
             assert page.locator('#manualBatchRun').count() == 0 and page.inner_text('#manualBatch').strip() == ''
             # [원문 보기]는 내려받기가 아니라 새 탭에서 글로 열린다
@@ -302,7 +313,13 @@ def test_제공_문서를_목록에서_고르면_내려받지_않고_그_원문_
             row_menu(page, "#manualHistory .row-act:has([data-doc-open='b1'])", "[data-manual-revise='doc-hm8']")
             assert page.locator('#manualPreview').is_visible() and not row(new).is_visible()
             assert page.locator('#manualDocumentId').input_value() == 'doc-hm8'
+            # 제공 문서만 받는 동안에는 고친 파일을 고른 그 자리에서 막힌다. 새 판본을 올리는 것은 PBL 기간이다
             page.set_input_files('#manualFile', {'name': loaded, 'mimeType': 'text/markdown', 'buffer': '# 새 판본\n'.encode()})
+            page.wait_for_selector('#manualFileWhy', timeout=8000)
+            assert page.locator('#manualPreview').is_disabled() and len(posted) == 2
+            phase['now'] = {'phase': 'pbl', 'actions': {}, 'documents': None, 'provided_documents': [loaded, also, new], 'expires': None}
+            page.evaluate('hydCourseAccess.refresh()')
+            page.wait_for_selector('#manualFileWhy', state='detached', timeout=8000)      # 기간이 바뀌면 고른 파일을 다시 본다
             page.click('#manualPreview')
             page.wait_for_selector('#manualResult .mprev', timeout=15000)
             assert posted[-1]['document_id'] == 'doc-hm8' and base64.b64decode(posted[-1]['data']) == '# 새 판본\n'.encode()
@@ -313,7 +330,7 @@ def test_제공_문서를_목록에서_고르면_내려받지_않고_그_원문_
 
 def test_업무_DB_표_정의의_제공_예시를_고르면_그_파일_글_그대로_읽기_요청을_보내고_표와_열_고르기로_간다():
     """「업무 DB 표 정의」 보기도 같은 원칙이다: 제공 예시 줄을 누르면 화면이 samples/legacy-plant-db.sql 을 읽어 「내 파일 올리기」와 같은 요청
-    (POST /api/kg/ddl/preview { filename, text, catalog })을 보내고 2단계(표와 열 고르기)로 간다. 적재한 표 정의에 그 파일의 연결이 남아 있으면 줄에 「적재됨」이 붙는다."""
+    (POST /api/kg/ddl/preview { filename, data(base64), catalog, request_id })을 보내고 2단계(표와 열 고르기)로 간다. 적재한 표 정의에 그 파일의 연결이 남아 있으면 줄에 「적재됨」이 붙는다."""
     from playwright.sync_api import sync_playwright
     app = FastAPI()
     app.mount('/', StaticFiles(directory=WWW, html=True))
@@ -327,9 +344,11 @@ def test_업무_DB_표_정의의_제공_예시를_고르면_그_파일_글_그�
             body = route.request.post_data_json
             posted.append(body)
             ingests.append({'batch': 'ddl-1', 'label': 'InputData', 'nodes': 3, 'source': name})      # 시험 편의: 읽은 뒤 이력에 그 파일의 연결이 있다고 답한다
-            return route.fulfill(json={'filename': body['filename'], 'chars': len(body['text']), 'catalog': body['catalog'], 'datasource': 'ds', 'warnings': [], 'systems': [],
+            return route.fulfill(json=_done(body, {'batch': 'b1'}))
+        if '/api/kg/ddl/plans/' in path:
+            return route.fulfill(json={'batch': 'b1', 'filename': posted[-1]['filename'], 'chars': 10, 'catalog': 'postgres', 'datasource': 'ds', 'warnings': [], 'systems': [], 'sha256': 'x', 'sourceWarnings': [], 'skipped': [], 'notes': [], 
                                        'existingSystems': [], 'sourceOptions': [{'id': 'ds', 'label': '업무 DB', 'schema': 'public'}], 'inputs': [],
-                                       'tables': [{'table': 'T_EQP00', 'comment': '', 'system': '', 'columns': ['EQP_CD'], 'selected': []}]})
+                                       'tables': [{'table': 'T_EQP00', 'name': 'T_EQP00', 'comment': '', 'system': '', 'columns': [{'name': 'EQP_CD', 'comment': '', 'type': 'text'}], 'selected': ['EQP_CD']}]})
         if path.endswith('/api/kg/ingests'):
             return route.fulfill(json=list(ingests))
         if path.endswith('/api/kg/manuals/sources'):
@@ -350,7 +369,7 @@ def test_업무_DB_표_정의의_제공_예시를_고르면_그_파일_글_그�
             row.click()
             page.wait_for_selector('#ddlResult .mprev', timeout=15000)
             assert len(posted) == 1 and posted[0]['filename'] == name and posted[0]['catalog'] == 'postgres'
-            assert posted[0]['text'] == (WWW / 'samples' / name).read_text(encoding='utf-8')
+            assert base64.b64decode(posted[0]['data']) == (WWW / 'samples' / name).read_bytes()      # 바이트 그대로 — 글자는 서버가 푼다
             assert '표 1개를 읽었습니다' in page.inner_text('#ddlResult .result') and page.locator('#ddlPick').is_hidden()
             page.click('#ddlAnother')
             page.wait_for_selector('#ddlPick', state='visible')
@@ -361,7 +380,7 @@ def test_업무_DB_표_정의의_제공_예시를_고르면_그_파일_글_그�
             page.set_input_files('#ddlFile', {'name': 'mine.sql', 'mimeType': 'text/plain', 'buffer': 'CREATE TABLE a (b int);'.encode()})
             page.click('#ddlPreview')
             page.wait_for_function("document.querySelector('#ddlResult .result-main')?.textContent.includes('mine.sql')", timeout=15000)
-            assert posted[-1]['filename'] == 'mine.sql' and posted[-1]['text'] == 'CREATE TABLE a (b int);'
+            assert posted[-1]['filename'] == 'mine.sql' and base64.b64decode(posted[-1]['data']) == b'CREATE TABLE a (b int);'
             b.close()
     finally:
         served.close()
@@ -401,12 +420,14 @@ class _Docs:
         path, method = route.request.url.split('?')[0], route.request.method
         body = route.request.post_data_json if method == 'POST' else None
         if path.endswith('/api/course-access'):
-            return route.fulfill(json={'phase': 'course', 'actions': {}, 'documents': 'provided', 'provided_documents': self.provided,
+            return route.fulfill(json={'phase': 'course', 'actions': {}, 'documents': 'provided', 'closed': {'start': [], 'assign': []}, 'provided_documents': self.provided,
                                        'reasons': {k: '지금 단계에서는 하지 않습니다.' for k in ('assign', 'start', 'import_flow', 'document')}})
         if path.endswith('/api/kg/manuals/preview') and method == 'POST':
             self.previews.append(body)
-            doc = body.get('document_id') or self.doc_of(body['filename'])
-            full = _proposal(doc, body['filename'], previous='b0' if body.get('document_id') else None)
+            return route.fulfill(json=_done(body, {'source_id': f"manual:{body.get('document_id') or self.doc_of(body['filename'])}:abc"}))
+        if '/api/kg/manuals/sources/' in path and path.endswith('/preview'):      # 다 읽은 뒤 화면이 그 문서를 연다
+            sent = self.previews[-1]
+            full = _proposal(path.split('/sources/')[1].split('%3A')[1], sent['filename'], previous='b0' if sent.get('document_id') else None)
             return route.fulfill(json={k: v for k, v in full.items() if k not in ('extraction', 'sections', 'procedures', 'knowledge', 'validation')})
         if path.endswith('/extractions') and method == 'POST':
             return route.fulfill(json={'instance': 'inst-' + path.split('/sources/')[1].split('/')[0].split('%3A')[1]})
@@ -423,9 +444,9 @@ class _Docs:
         if path.endswith('/api/kg/manuals/changes'):
             return route.fulfill(json={'removed': []})
         if path.endswith('/api/kg/manuals/commit'):
-            self.commits.append(body)
+            self.commits.append({k: v for k, v in body.items() if k != 'request_id'})
             self.uploads[:] = [u for u in self.uploads if u['document_id'] != body['document_id']] + [_upload(body['document_id'], body['filename'], body['batch'])]
-            return route.fulfill(json={'sections': 1, 'procedures': 3, 'steps': 3, 'candidate_activation': {}})
+            return route.fulfill(json=_done(body, {'filename': body['filename'], 'sections': 1, 'procedures': 3, 'steps': 3, 'candidate_activation': {}}))
         if path.endswith('/rollback'):
             batch = path.split('/batches/')[1].split('/')[0]
             self.rollbacks.append((batch, body))
@@ -485,7 +506,7 @@ class _CitedDocs(_Docs):
             return route.fulfill(json={'status': 'DONE', 'instance': 'inst-' + doc, 'segments': [], 'preview': r})
         if path.endswith('/api/kg/manuals/commit'):
             self.commits.append(route.request.post_data_json)
-            return route.fulfill(json={'sections': 1, 'procedures': 3, 'steps': 3, 'candidate_activation': {'SOP-A-01': ['rule:cand-x']}})
+            return route.fulfill(json=_done(self.commits[-1], {'filename': self.commits[-1]['filename'], 'sections': 1, 'procedures': 3, 'steps': 3, 'candidate_activation': {'SOP-A-01': ['rule:cand-x']}}))
         return super().__call__(route)
 
 
@@ -508,12 +529,13 @@ def test_검토_화면의_원문_인용과_지식_후보_제목과_적재_완료
             page.click('#manualAgentExtract')
             page.wait_for_selector('#manualReview #manualCommit', timeout=30000)
             page.click("[data-item='proc:SOP-A-01']")
-            assert page.inner_text("[data-pane='proc:SOP-A-01'] .doc-quote blockquote").strip() == 'SOP-A-01 벨트 교체\n벨트가 느슨하면 교체한다.'
+            assert page.inner_text("[data-pane='proc:SOP-A-01'] .doc-quote blockquote").strip() == '본문\n\nSOP-A-01 벨트 교체\n벨트가 느슨하면 교체한다.'      # 그 절의 본문(언제 쓰는 절차인지)이 앞에 선다
+            assert page.inner_text("[data-pane='proc:SOP-A-01'] .doc-quote figcaption").strip() == 'X-1 절 하나'                       # 어느 절에서 왔는지
             assert page.evaluate("() => document.querySelector(\"[data-item='know:rules:rule:x-fouling'] .row-title\").textContent") == '쿨러 성능 저하 경보에서 냉각 효율이 70 % 미만이면 핀 오염을 1순위 원인으로 둔다.'
             page.check('#manualReviewed')
             page.click('#manualCommit')
             page.wait_for_function("document.querySelector('#manualCommitTitle')?.textContent === '지식 지도에 적재했습니다'", timeout=15000)
-            assert page.inner_text('#manualMsg').strip() == '이미 있던 판단 규칙이 이 문서의 조치 방법 벨트 교체도 후보로 냅니다.'
+            assert page.inner_text('#manualMsg').strip() == '이미 있던 판단 규칙이 이 문서의 조치 방법도 후보로 올립니다: 벨트 교체'
             steps = page.locator('#manualCommitSteps .lv-step').all_inner_texts()
             assert len(steps) == 1 and steps[0].startswith('검토한 내용을 지식 지도에 적재 — 매뉴얼 절 1개 · 조치 방법 3개 · 단계 3개') and '다시 읽기' not in steps[0] and '\n절 1' not in steps[0], steps
         finally:
@@ -565,20 +587,21 @@ def test_제공_문서의_검토_화면에는_작업_메모와_인용_비율이_
             page.click('#manualProcess > summary')
             page.locator('#manualProcess [data-cached-yield] .step').first.wait_for(state='visible', timeout=3000)
             shown = page.evaluate("() => document.querySelector('#manualReview').textContent")      # 접힌 것 안까지(원문 판 포함) 화면에 실린 글 전부
-            for hidden in ('추출 경고', docs.MEMO, 'REMEDIED_BY', '검토하며 고친', docs.NOTE, '미리', '원문 글자의', '76', '저장된', '이 PC에 없습니다', '쪽별 추출 검토 기록', docs.PAGE):
+            for hidden in ('AI가 남긴 메모', docs.MEMO, 'REMEDIED_BY', '검토하며 고친', docs.NOTE, '미리', '원문 글자의', '76', '저장된', '이 PC에 없습니다', '쪽마다 AI가 남긴 메모', docs.PAGE):
                 assert hidden not in shown, hidden
             assert page.evaluate("document.querySelector('#manualExtractionRuns').closest('details').hidden")      # 지금 연 결과 말고 열 결과가 없다
             assert page.inner_text('#manualProcess [data-cached-note]').strip() == 'AI가 이 문서에서 절마다 뽑은 것입니다.'
             trail = page.inner_text('#manualReview [data-live-trail]')
-            assert '인용 1곳이 원문의 그 자리에 있습니다 · 사람이 확인할 곳 0건' in trail, trail
+            # 「사람이 확인할 곳 0건」 바로 아래에서 「직접 검토하세요」라고 했다(2026-12-23 화면 검토 1-25) — 자동 검증에서 걸린 곳이 있을 때만 그 수를 말한다
+            assert '인용 1곳이 원문의 그 자리에 있습니다' in trail and '확인할 곳' not in trail and '걸린 곳' not in trail, trail
             assert '원문 수치 확인 필요' in shown and docs.VALUE in page.inner_text('#manualReview .doc-valid'), shown      # 서버가 찾은 수치 경고는 남는다
             # AI가 방금 읽은 문서: 추출 경고 접기가 그대로 있고 그 안에 AI가 낸 경고가 있다(수치 경고는 그 접기에 이미 있어 되풀이하지 않는다)
             page.click('#manualAnother')
             _open_review(page, docs, mine)
             folds = page.locator('#manualReview .doc-folds > details > summary').all_inner_texts()
-            assert any(t.replace('\n', ' ').startswith('추출 경고') and '2건' in t for t in folds), folds
-            assert '쪽별 추출 검토 기록' in folds and docs.PAGE in page.text_content('#manualReview .doc-folds'), folds      # AI가 방금 읽은 문서의 쪽별 기록은 그대로
-            assert docs.MEMO in page.evaluate("() => [...document.querySelectorAll('#manualReview .doc-folds > details')].find(d => d.querySelector('summary').textContent.startsWith('추출 경고')).textContent")
+            assert any(t.replace('\n', ' ').startswith('AI가 남긴 메모') and '2건' in t for t in folds), folds
+            assert any(t.startswith('쪽마다 AI가 남긴 메모') for t in folds) and docs.PAGE in page.text_content('#manualReview .doc-folds'), folds      # AI가 방금 읽은 문서의 쪽별 기록은 그대로
+            assert docs.MEMO in page.evaluate("() => [...document.querySelectorAll('#manualReview .doc-folds > details')].find(d => d.querySelector('summary').textContent.startsWith('AI가 남긴 메모')).textContent")
             assert '원문 수치 확인 필요' not in page.inner_text('#manualReview .doc-valid')
         finally:
             b.close()
@@ -632,7 +655,7 @@ def test_절차의_선택지는_이름만이고_구매_참고_절차는_무엇�
             box = "[data-reference-comparison='SOP-A-03']"
             assert page.inner_text(box).strip() == '이미 등록된 절차와 연결하지 않고, 이 문서의 원문 단계만 보관합니다.'
             page.select_option("[data-reference-target='SOP-A-03']", 'skill:sop-a-03')
-            assert page.inner_text(box + ' > p').strip() == '이미 등록된 「교대 상태 확인」 절차와 같은 절차로 잇습니다.'
+            assert page.inner_text(box + ' > p').strip() == '이미 등록된 「교대 상태 확인」 절차와 연결합니다.'
             assert page.locator(box + ' [data-reference-detail]').evaluate('d => d.open') is False
             page.fill("textarea[data-manual-step='SOP-A-03']", '상태를 두 번 확인한다.')
             assert page.inner_text(box + ' > p').strip() == '원문의 단계가 등록된 절차의 단계와 달라 연결할 수 없습니다.'
@@ -662,7 +685,7 @@ def test_여럿을_골라_한_번에_적재하면_문서마다_진행이_흐르�
         try:
             for f in (good, bad):
                 page.locator(f"#providedDocs [data-batch-pick='{f}']").check(timeout=5000)
-            assert page.inner_text('#manualBatchRun') == '고른 2개 한 번에 적재' and '사람 검토 대신 자동 검증을 통과한 문서만 적재합니다' in page.inner_text('#manualBatch')
+            assert page.inner_text('#manualBatchRun') == '고른 2개 한 번에 적재' and '사람 검토 없이, 자동 검증을 통과한 문서만 적재합니다' in page.inner_text('#manualBatch')
             page.evaluate("""() => { window.seenBatch = []; new MutationObserver(() => { const t = document.querySelector('#manualBatch').innerText.replace(/\\s+/g, ' '); if (seenBatch.at(-1) !== t) seenBatch.push(t); })
               .observe(document.querySelector('#manualBatch'), { childList: true, subtree: true, characterData: true }); }""")
             page.click('#manualBatchRun')
@@ -674,7 +697,7 @@ def test_여럿을_골라_한_번에_적재하면_문서마다_진행이_흐르�
             assert any(t.startswith('1 / 2 처리') for t in seen), seen                       # 「n / 전체 처리」가 문서 하나가 끝날 때마다 오른다
             done = page.inner_text('#manualBatch')
             assert '2 / 2 처리' in done and '적재 1 · 검토 필요 1' in done and '적재 완료 — 절 1 · 조치 방법 3 · 단계 3' in done
-            assert '검토 필요 — 자동 검증이 「검토 필요 1건」을 냈습니다.' in done
+            assert '검토 필요 — 사람이 확인할 곳이 1건 있습니다.' in done
             states = page.evaluate("() => [...document.querySelectorAll('#manualBatch .step')].map(s => s.dataset.state)")
             assert states == ['done', 'mine'], states                                         # 끝남은 초록 체크, 사람이 볼 문서는 「내가 할 일」 모양(실패가 아니다)
             # 적재된 것은 통과한 문서 하나뿐이다. 멈춘 문서는 적재 요청이 나가지 않았다
@@ -768,12 +791,14 @@ def test_단계_줄_아래_첫_내용은_매뉴얼과_표_정의에서_같은_�
     from playwright.sync_api import sync_playwright
     name = 'HI-01_shift-inspection-supplement.md'
     docs = _Docs([name], uploads=[_upload('doc-pm2', 'PM-02_powerpack-pm-checklist.md', 'b2')])
-    ddl = {'filename': 'legacy-plant-db.sql', 'chars': 10, 'catalog': 'postgres', 'datasource': 'ds', 'warnings': [], 'systems': [], 'existingSystems': [],
-           'sourceOptions': [{'id': 'ds', 'label': '업무 DB', 'schema': 'public'}], 'inputs': [], 'tables': [{'table': 'T_EQP00', 'comment': '', 'system': '', 'columns': ['EQP_CD'], 'selected': []}]}
+    ddl = {'batch': 'b1', 'sha256': 'x', 'sourceWarnings': [], 'skipped': [], 'notes': [], 'filename': 'legacy-plant-db.sql', 'chars': 10, 'catalog': 'postgres', 'datasource': 'ds', 'warnings': [], 'systems': [], 'existingSystems': [],
+           'sourceOptions': [{'id': 'ds', 'label': '업무 DB', 'schema': 'public'}], 'inputs': [], 'tables': [{'table': 'T_EQP00', 'name': 'T_EQP00', 'comment': '', 'system': '', 'columns': [{'name': 'EQP_CD', 'comment': '', 'type': 'text'}], 'selected': ['EQP_CD']}]}
 
     def answer(route):
         path = route.request.url.split('?')[0]
         if path.endswith('/api/kg/ddl/preview'):
+            return route.fulfill(json=_done(route.request.post_data_json, {'batch': 'b1'}))
+        if '/api/kg/ddl/plans/' in path:
             return route.fulfill(json=ddl)
         if path.endswith('/api/kg/ingests'):
             return route.fulfill(json=[{'batch': BATCH, 'label': 'InputData', 'nodes': 3, 'source': 'legacy-plant-db.sql'}])
@@ -873,31 +898,35 @@ def test_새_조치_방법의_종류_칸에서_고를_수_있는_것은_정비_�
         assert posted[0]['relation'] == 'MITIGATED_BY', posted                                                # 고른 관계 그대로
 
 
-def test_표_정의에서_열이나_출처_시스템을_바꾸면_다시_읽기_전에는_적재가_꺼지고_그_자리에_까닭이_있다():
-    """눌러 보기(2026-11-16): 열 체크를 풀고 [고른 열로 다시 읽기]를 누르지 않은 채 [적재]를 누르면, 아래 표(적재할 입력)가 아직 옛 고르기라 뺀 열이 그대로 적재됐다
-    (화면의 체크는 빠져 있는데 지식 지도에는 들어간다). 고르기를 바꾸면 [적재]가 꺼지고 까닭과 할 일이 그 줄에 나오며, 다시 읽으면 서버가 준 새 표로 켜지고,
-    그때 [적재]가 보내는 입력에 뺀 열이 없어야 한다."""
-    previews, commits = [], []
-    cols = ['WO_NO', 'CST_AMT', 'RMK']
+def test_표_정의에서_뺀_열과_바꾼_시스템은_다시_읽기_단추_없이_적재하는_순간_그대로_나간다():
+    """전에는 고른 것을 바꾸면 [고른 열로 다시 읽기]를 눌러야 [적재]가 켜졌다 — 한 번 더 누를 까닭이 없다. 이제 [적재]가 고른 것으로 계획을 다시 받아(서버가 읽어 둔 글에서) 그 번호로 적재한다.
+    고른 것이 하나도 없으면 [적재]가 꺼지고 그 줄에 할 일이 나온다. 원천을 바꿔도 고른 것은 그대로다."""
+    previews, commits, cols = [], [], ['WO_NO', 'CST_AMT', 'RMK']
+
+    def plan(body):
+        sel = (body.get('selection') or {}).get('T_MNT10', cols)
+        return {'batch': f'b{len(previews)}', 'filename': 'legacy-plant-db.sql', 'chars': 10, 'sha256': 'x', 'catalog': 'postgres', 'datasource': body.get('datasource') or 'ds', 'warnings': [], 'sourceWarnings': [], 'skipped': [], 'notes': [],
+                'systems': [{'id': 'sys:legacy', 'name': 'DB-LEGACY'}], 'existingSystems': [{'id': 'sys:cmms', 'name': '정비 관리'}],
+                'sourceOptions': [{'id': 'ds', 'label': '옛 설비 DB', 'schema': 'legacy'}, {'id': 'ds2', 'label': '업무 DB', 'schema': 'ent'}],
+                'inputs': [{'id': f'in:{c}', 'name': c, 'table': 'T_MNT10', 'column': c, 'system': 'sys:legacy'} for c in sel],
+                'tables': [{'table': 'legacy."T_MNT10"', 'name': 'T_MNT10', 'comment': '', 'system': 'sys:legacy', 'columns': [{'name': c, 'comment': '', 'type': 'text'} for c in cols], 'selected': sel}]}
+    plans = {}
 
     def answer(route):
         path, method = route.request.url.split('?')[0], route.request.method
         if path.endswith('/api/kg/ddl/preview') and method == 'POST':
             body = route.request.post_data_json
             previews.append(body)
-            picked = (body.get('selection') or {}).get('T_MNT10', cols)
-            return route.fulfill(json={'filename': body['filename'], 'chars': len(body['text']), 'catalog': body['catalog'], 'datasource': 'ds', 'warnings': [], 'systems': [{'id': 'sys:legacy', 'name': 'DB-LEGACY'}],
-                                       'existingSystems': [], 'sourceOptions': [{'id': 'ds', 'label': '옛 설비 DB', 'schema': 'legacy'}],
-                                       'inputs': [{'id': f'in:{c}', 'name': c, 'typeRef': 'string', 'schema': 'legacy', 'table': 'T_MNT10', 'column': c, 'system': 'sys:legacy', 'variable': f'db_{c}'} for c in picked],
-                                       'tables': [{'table': 'T_MNT10', 'comment': '', 'system': 'sys:legacy', 'columns': cols, 'selected': picked}]})
+            made = plan(body); plans[made['batch']] = made
+            return route.fulfill(json=_done(body, {'batch': made['batch']}) if body.get('request_id') else made)
+        if '/api/kg/ddl/plans/' in path:
+            return route.fulfill(json=plans[path.rsplit('/', 1)[1]])
         if path.endswith('/api/kg/ddl/commit') and method == 'POST':
             commits.append(route.request.post_data_json)
-            return route.fulfill(json={'systems': 1, 'inputs': len(commits[-1]['inputs'])})
-        if path.endswith('/api/kg/ingests'):
-            return route.fulfill(json=[])
+            return route.fulfill(json=_done(commits[-1], {'filename': 'legacy-plant-db.sql', 'systems': 1, 'inputs': len(plans[commits[-1]['batch']]['inputs'])}))
         if path.endswith('/api/kg/manuals/sources'):
             return route.fulfill(json={'items': [], 'offset': 0, 'limit': 50, 'total': 0, 'next_offset': None})
-        if path.endswith('/api/kg/manuals') or path.endswith('/api/kg/skills'):
+        if path.endswith('/api/kg/ingests') or path.endswith('/api/kg/manuals') or path.endswith('/api/kg/skills'):
             return route.fulfill(json=[])
         if path.endswith('/api/inbox/users'):
             return route.fulfill(json=[{'id': 'user:me', 'name': '담당자', 'roles': []}])
@@ -907,22 +936,21 @@ def test_표_정의에서_열이나_출처_시스템을_바꾸면_다시_읽기_
         page.click("#docKinds [data-doc-kind='ddl']")
         page.locator("#providedDdl [data-provided='legacy-plant-db.sql']").click()
         page.wait_for_selector('#ddlCommit', timeout=15000)
-        assert page.locator('#ddlCommit').is_enabled() and page.inner_text('#ddlMsg').strip() == ''
+        assert page.locator('#ddlCommit').is_enabled() and page.inner_text('#ddlMsg').strip() == '' and '고른 열 3' in page.inner_text('#ddlTotal')
+        assert '"' not in page.inner_text('#ddlResult .ddl-name')                                    # 대문자 이름을 감싸는 따옴표는 보이지 않는다
+        page.locator('#ddlResult [data-col-all]').uncheck()                                          # 하나도 고르지 않으면: 꺼지고 할 일이 그 줄에
+        assert page.locator('#ddlCommit').is_disabled() and '하나 이상 고르세요' in page.inner_text('#ddlMsg')
+        page.locator('#ddlResult [data-col-all]').check()
         page.locator("#ddlResult input[data-col][value='RMK']").uncheck()
-        assert page.locator('#ddlCommit').is_disabled()                                              # 다시 읽기 전에는 적재할 수 없다
-        said = page.inner_text('#ddlMsg')
-        assert page.inner_text('#ddlReplan').strip() in said, said                                       # 까닭 줄이 실제 단추 이름으로 할 일을 말한다
-        msg, go = page.locator('#ddlMsg').bounding_box(), page.locator('#ddlCommit').bounding_box()
-        assert abs((msg['y'] + msg['height'] / 2) - (go['y'] + go['height'] / 2)) < go['height'], (msg, go)   # 까닭은 꺼진 단추와 같은 줄에
-        page.click('#ddlReplan')
-        page.wait_for_function("document.querySelector('#ddlCommit') && !document.querySelector('#ddlCommit').disabled && !document.querySelector(\"#ddlResult input[data-col][value='RMK']\").checked", timeout=8000)
-        assert previews[-1]['selection'] == {'T_MNT10': ['WO_NO', 'CST_AMT']}
+        page.select_option('#ddlResult [data-sys]', 'sys:cmms')
+        page.select_option('#ddlSource', 'ds2')                                                      # 원천을 바꿔도
+        page.wait_for_function("document.querySelector('#ddlSource').value === 'ds2' && !document.querySelector('#ddlCommit').disabled", timeout=8000)
+        assert not page.locator("#ddlResult input[data-col][value='RMK']").is_checked() and page.input_value('#ddlResult [data-sys]') == 'sys:cmms'
+        assert previews[-1]['plan'] == 'b1' and previews[-1]['datasource'] == 'ds2' and 'text' not in previews[-1]      # 글을 다시 보내지 않는다 — 서버가 갖고 있다
         page.click('#ddlCommit')
-        for _ in range(60):
-            if commits:
-                break
-            page.wait_for_timeout(50)
-        assert len(commits) == 1 and [i['column'] for i in commits[0]['inputs']] == ['WO_NO', 'CST_AMT'], commits      # 뺀 열은 가지 않는다
+        page.wait_for_function("document.querySelector('#ddlMsg')?.textContent.startsWith('적재했습니다')", timeout=8000)
+        assert previews[-1]['selection'] == {'T_MNT10': ['WO_NO', 'CST_AMT']} and previews[-1]['systems'] == {'T_MNT10': 'sys:cmms'}
+        assert len(commits) == 1 and set(commits[0]) == {'batch', 'by', 'request_id'} and [i['column'] for i in plans[commits[0]['batch']]['inputs']] == ['WO_NO', 'CST_AMT'], commits
 
 
 def test_AI가_이미_읽은_문서를_다시_열면_아직_읽기_전이라고_말하지_않고_있는_결과와_여는_길을_말한다():
@@ -1078,7 +1106,7 @@ def test_검토_체크_없이_적재를_누르면_까닭이_누른_단추의_줄
               return { n: why.length, text: why[0].textContent.trim(), sameRow: w.top < c.bottom && w.bottom > c.top, left: w.right <= c.left, inView: w.top >= 0 && w.bottom <= innerHeight,
                        tone: why[0].dataset.tone, foot: !!why[0].closest('footer') && why[0].closest('footer') === document.querySelector('#manualCommit').closest('footer') };
             }""")
-            assert got == {'n': 1, 'text': '원문과 견준 뒤 검토 완료를 표시하세요.', 'sameRow': True, 'left': True, 'inView': True, 'tone': 'danger', 'foot': True}, got
+            assert got == {'n': 1, 'text': '원문과 비교한 뒤 위의 「원문 · 단계 · 고장 유형 · 관계를 검토했습니다」에 체크하세요.', 'sameRow': True, 'left': True, 'inView': True, 'tone': 'danger', 'foot': True}, got
             assert docs.commits == []
             page.check('#manualReviewed')
             page.click('#manualCommit')
@@ -1141,7 +1169,7 @@ def test_검토본_안의_참조를_한_번에_대조하고_번호를_고치면_
             page.check("[data-know-drop='causes'][value='cause:c1']")
             commit()
             said = why()
-            assert '적재에서 제외한 원인 「원인 하나」를 남은 항목이 가리킵니다' in said and '증거 「증거 하나」' in said and '절차 「벨트 교체」(SOP-A-01)의 대상 원인' in said, said
+            assert '적재에서 제외한 원인 「원인 하나」를 쓰는 항목이 남아 있습니다' in said and '증거 「증거 하나」' in said and '절차 「벨트 교체」(SOP-A-01)의 대상 원인' in said, said
             assert docs.commits == [] and page.get_attribute('#manualUpload', 'data-stage') == '3'
             page.uncheck("[data-know-drop='causes'][value='cause:c1']")
             # ② 후보로 나오는 절차를 참고 절차로
@@ -1151,7 +1179,7 @@ def test_검토본_안의_참조를_한_번에_대조하고_번호를_고치면_
             page.select_option("[data-reference-executable='SOP-A-01']", 'false')
             commit()
             said = why()
-            assert '「벨트 교체」(SOP-A-01): 원문만 보관하는 참고 절차로 바꾸면' in said and '규칙 「벨트가 느슨하면 벨트 교체를 후보로 낸다」' in said, said
+            assert '「벨트 교체」(SOP-A-01): 참고 절차는 실행하지 않으므로 조치 후보가 될 수 없습니다' in said and '규칙 「벨트가 느슨하면 벨트 교체를 후보로 낸다」' in said, said
             assert docs.commits == []
             # ③ 종류를 되돌리면 관계가 비어 있다 — 「근본 조치」로 미리 골라 보내지 않는다
             page.select_option("select[data-kind='SOP-A-01']", 'work_order')
@@ -1178,7 +1206,7 @@ def test_검토본_안의_참조를_한_번에_대조하고_번호를_고치면_
 
 def test_이미_지식에_있는_항목을_다시_정의한_제안은_그_정의를_빼면_남은_항목이_있는_항목을_가리킨_채_적재된다():
     """학생 문서의 추출이 이미 지식에 있는 원인(다른 문서가 넣은 같은 id)을 다시 정의하면 그 정의는 덮어쓰기라 적재되지 않는다 — 할 일은 [적재에서 제외]다.
-    그런데 화면이 「제외한 원인을 남은 항목이 가리킵니다」로 막아, 그 원인은 둘 수도 뺄 수도 없었다(2026-11-23). 서버가 이미 있다고 알린 항목(knowledge_conflicts)은
+    그런데 화면이 「제외한 원인을 쓰는 항목이 남아 있습니다」로 막아, 그 원인은 둘 수도 뺄 수도 없었다(2026-11-23). 서버가 이미 있다고 알린 항목(knowledge_conflicts)은
     빼도 남은 증거 · 절차가 이미 있는 그 원인을 가리킨다: 요청이 나가고, 요청의 지식에 그 원인 정의는 없으며 증거 · 절차의 대상 원인은 그대로다.
     이 문서만의 항목(같은 문서의 규칙)은 전처럼 이름으로 막는다."""
     from playwright.sync_api import sync_playwright
@@ -1334,7 +1362,7 @@ def test_새_항목_제안은_사람이_항목마다_넣기_제외를_골라야_
             assert page.inner_text("#manualItems [data-item='new:components:comp:apu-motor'] [data-item-tag]") == '제외'
             commit()
             said = why()
-            assert said.startswith('적재에서 제외한 새 구성 요소 「흡기 밸브」를 남은 항목이 가리킵니다 — 고장 유형 「흡기 밸브 고착」의 구성 요소 · 센서 「압축기 압력」의 구성 요소.') \
+            assert said.startswith('적재에서 제외한 새 구성 요소 「흡기 밸브」를 쓰는 항목이 남아 있습니다: 고장 유형 「흡기 밸브 고착」의 구성 요소 · 센서 「압축기 압력」의 구성 요소.') \
                 and '이 새 항목의 「넣기」를 고르세요.' in said, said
             assert docs.commits == []
             # ④ 넣기를 고른 것만 실린다

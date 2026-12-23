@@ -39,8 +39,8 @@ def test_공급사_이름을_바꿔도_순정_판정은_그대로다():
 
 @pytest.mark.parametrize('links, error', [
     ([dict(l, oem=None) for l in LINKS], '순정 공급사 여부'),                 # 그래프가 oem 을 주지 않으면 「순정 아님」으로 읽지 않는다
-    ([dict(l, oem=False) for l in LINKS], '충족하는 실제 견적이 없습니다'),
-    ([l for l in LINKS if l['supplier'] != 'sup:b'], '충족하는 실제 견적이 없습니다'),
+    ([dict(l, oem=False) for l in LINKS], '기준에 맞는 견적이 없습니다'),
+    ([l for l in LINKS if l['supplier'] != 'sup:b'], '기준에 맞는 견적이 없습니다'),
 ])
 def test_순정_여부가_없거나_순정_공급사가_없으면_고르지_않는다(links, error):
     with pytest.raises(ValueError, match=error):
@@ -50,7 +50,7 @@ def test_순정_여부가_없거나_순정_공급사가_없으면_고르지_않�
 def test_최저가_정책은_AVL_밖과_순정을_빼고_동률이면_고르지_않는다():
     tie = dict(QUOTES, **{'sup:d': dict(QUOTES['sup:a'], name='D상사')})
     links = LINKS + [{'part': 'part:pmp-seal', 'supplier': 'sup:d', 'name': 'D상사', 'oem': False}]
-    with pytest.raises(ss.SupplierUnresolved, match='동률'):
+    with pytest.raises(ss.SupplierUnresolved, match='조건이 같은 공급사가 둘 이상'):
         ss.resolve_supplier(_skill('lowest_approved', links), dict(FACTS, spare_quotes=tie))
 
 
@@ -76,5 +76,5 @@ def test_실행_구매_절차의_승인_역할은_원문이_정한_역할이면_
 
 @pytest.mark.parametrize('approver', [None, '', '구매 팀장'], ids=['없음', '빈 값', '역할 id 가 아닌 글'])
 def test_승인_역할이_없는_실행_구매_절차는_무엇이_필요한지_말하고_거절한다(approver):
-    with pytest.raises(ValueError, match='원문에 명시된 승인 역할'):
+    with pytest.raises(ValueError, match='문서에 적힌 승인 역할'):
         ss.purchase_shape(dict(PURCHASE_SOP, approver=approver), source_backed=True)

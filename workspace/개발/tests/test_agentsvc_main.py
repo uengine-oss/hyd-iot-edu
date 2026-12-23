@@ -139,6 +139,15 @@ def test_온톨로지_읽기는_정한_템플릿과_이름_공간_형식만_받�
     assert call(stack.services['agent'].url + path)[0] == status
 
 
+def test_지식_수만_세는_답은_지도가_그리는_항목과_연결의_수와_같다(stack):
+    """홈이 개수 둘을 보이려고 지도 전체를 받아, 표 정의를 많이 적재하면 홈까지 느려졌다. 세는 질의가 지도와 다른 조건을 쓰면 두 화면의 수가 갈린다."""
+    url = stack.services['agent'].url + '/api/ontology/graph'
+    status, graph = call(url + '?asset=HYD-01')
+    size = call(url + '/size?asset=HYD-01')
+    assert status == 200 and size == (200, {'nodes': len(graph['nodes']), 'edges': len(graph['edges'])}) and size[1]['nodes'] > 0
+    assert call(url + '/size?asset=HYD-01&ns=Bad_NS')[0] == 422
+
+
 def test_수동_판단에서_진단_지식에_없는_원인을_가정하면_1순위로_대신_판단하지_않고_원인_후보를_말하며_거절한다(world):
     """탐사 N10: 없는 원인을 가정해도 조용히 1순위 원인으로 판단을 냈다 — 학생이 가정한 원인의 결과라고 믿게 된다. 원인 후보에 있는 원인을
     가정하면 그 원인으로 판단한다."""

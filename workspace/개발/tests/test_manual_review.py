@@ -50,15 +50,15 @@ def _missing_section(b):
 
 
 @pytest.mark.parametrize('change, says', [
-    (lambda b: b.update(reviewed=False), 'reviewed=true'),
+    (lambda b: b.update(reviewed=False), '검토한 뒤 적재하세요'),
     (lambda b: b.update(by='  '), '담당자'),
-    (lambda b: b.update(review_method='guess'), '검토 수행 방식'),
-    (lambda b: b.update(batch='not-a-uuid'), '배치 UUID'),
+    (lambda b: b.update(review_method='guess'), '모르는 검토 방식'),
+    (lambda b: b.update(batch='not-a-uuid'), '문서를 연 기록이 없습니다'),
     (lambda b: b.update(procedures=[]), '하나 이상'),
-    (_wrong_quote, '일치하지 않습니다'),
+    (_wrong_quote, '원문과 다릅니다'),
     (_missing_section, '실제 문서 절'),
-    (lambda b: b['procedures'][0]['steps'][0].update(order=2), '연속'),
-    (lambda b: b['procedures'][0].update(id='sop.cool'), 'SOP ID'),
+    (lambda b: b['procedures'][0]['steps'][0].update(order=2), '차례로 이어져야'),
+    (lambda b: b['procedures'][0].update(id='sop.cool'), '절차 번호'),
     (lambda b: b['links'][b['procedures'][0]['id']].update(affects=[{'target': 'sv:TS1', 'sign': '+'}]), '소문자'),
 ], ids=['검토 안 함', '담당자 없음', '검토 방식 틀림', '배치 id 틀림', '절차 없음', '인용이 원문과 다름', '없는 절', '단계 순서', 'SOP 번호 꼴', '영향 대상 꼴'])
 def test_검토본의_빈틈은_그래프에_쓰기_전에_까닭과_함께_거절한다(archive, change, says):

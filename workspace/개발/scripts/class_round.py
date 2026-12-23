@@ -641,7 +641,7 @@ def txt(r: Round, sel: str, timeout: int = 3000, required: bool = False) -> str:
         if required:
             raise ScreenMissing(f"화면에 {sel} 이 없음") from e
         return ""
-    return (loc.inner_text(timeout=timeout) or "").strip()
+    return (loc.inner_text(timeout=timeout) or "").replace("\u00a0", " ").strip()      # 화면은 숫자와 단위를 줄바꿈 없는 칸으로 붙인다(「70 %」)
 
 
 def all_txt(r: Round, sel: str) -> str:
@@ -1243,9 +1243,8 @@ def run_extraction(r: Round, key: str, sid: str) -> dict:
         return {"seconds": seconds, "instance": inst, "error": f"추출이 끝나지 않음: 상태 {body.get('status')} · {str(body.get('log') or '')[:200]}{r.waited()}",
                 "accepted": accepted}
     page.wait_for_timeout(4000)                                           # 화면의 다음 확인(3초 주기)이 새 결과로 다시 그릴 시간 — 앞 결과 화면을 새 결과로 읽지 않는다
-    # 검토 단계(③ — #manualReview[data-doc-stage=3]): 그 판의 상태 줄은 「AI 추출 결과입니다 …」, 저장된 추출 결과를 쓰는 제공 문서는
-    # 「저장된 추출 결과입니다 — 이 문서는 AI가 다시 읽지 않습니다 …」다(hitl.js renderPreview · 실시간 상자)
-    if not r.wait(60, lambda: page.locator("#manualReview[data-doc-stage='3'] #manualCommit").count() > 0 and "추출 결과입니다" in status(), every=1):
+    # 검토 단계(③ — #manualReview[data-doc-stage=3]): 그 판의 상태 줄은 「원문과 비교해 검토한 뒤 적재하세요」다(hitl.js renderPreview)
+    if not r.wait(60, lambda: page.locator("#manualReview[data-doc-stage='3'] #manualCommit").count() > 0 and "검토한 뒤 적재하세요" in status(), every=1):
         return {"seconds": seconds, "instance": inst, "error": f"추출은 끝났는데 화면이 검토 단계로 넘어가지 않음: {status()}", "accepted": accepted}
     return {"seconds": seconds, "instance": inst, "accepted": accepted, "cache": body.get("cache") or {},
             "corrections": (body.get("corrections") or {}).get("attempts") or 0, **preview_summary(body["preview"]),
@@ -1386,6 +1385,7 @@ def agent_form(r: Round, *, name=None, role=None, goal=None, persona=None, tools
         if val is not None:
             form.locator(f"[data-f='{key}']").fill(val)
     if tools is not None:
+        form.locator("input[name='agTools'][value='some']").check()       # 「고른 것만 쓰기」를 골라야 서버 목록이 나온다(처음에는 「모두 쓰기」)
         for box in form.locator("input[data-f-tool]").all():
             if box.is_checked() != (box.get_attribute("value") in tools):
                 box.click()
@@ -1409,6 +1409,13 @@ MY_PROFILE = dict(name=MY_AGENT, role="쿨러 열화 경보를 먼저 보는 점
 
 def my_agent(r: Round) -> dict | None:
     return next((a for a in agents(r) if a.get("name") == MY_AGENT and a.get("origin") == "user"), None)
+
+
+def form_cancel(r: Round):
+    """에이전트 · 스킬 폼의 [취소]. 쓰던 것이 있으면 화면이 「저장하지 않은 것을 버릴까요?」를 묻는다(agents.js dropAsk) — 버린다."""
+    r.page.locator("[data-f-cancel]").first.click()
+    confirm_ok(r, 2)
+    r.wait(10, lambda: r.page.locator("[data-ag-form]").count() == 0, every=0.3)
 
 
 def ensure_my_agent(r: Round) -> dict | None:
@@ -1480,7 +1487,7 @@ def lab_01_runtime(r: Round):
     # 홈의 단계 카드 넷(#mainStages — main.js): 「1 지식 넣기」 카드가 지식 항목 수와 연결 수를 보인다
     r.wait(15, lambda: re.search(r"[\d,]+\s*개 지식 항목", txt(r, "#mainStages").replace("\n", " ")), every=1)
     stats = txt(r, "#mainStages", required=True)
-    m = re.search(r"([\d,]+)\s*개 지식 항목\s*연결\s*([\d,]+)개", stats.replace("\n", " "))
+    m = re.search(r"([\d,]+)\s*개 지식 항목\s.*?연결\s*([\d,]+)개", stats.replace("\n", " "))
     g = graph(r)
     # 시간 배율은 홈 카드에 없다(메뉴 줄 아래 한 줄에 있다 — 바로 아래 판정이 본다)
     r.check("홈 「지식 넣기」 카드: 지식 항목 · 연결 = 지식 지도 API", bool(m)
@@ -1514,7 +1521,7 @@ def lab_01_runtime(r: Round):
     r.check("시스템 구성의 선택 도구는 빨간 점(down)이 아니라 선택 도구(점선 상자)로 표시", bool(opt) and "선택 도구" in txt(r, "#sysInfo"),
             "; ".join(opt), kind="quality")
     status = r.get(r.process + "/api/agents/status")
-    shown_worker = "AI 에이전트 실행 서비스" in all_txt(r, "#view-main") + all_txt(r, "#view-home") + text          # layers.js agent-worker 칸의 설명
+    shown_worker = "AI 에이전트를 실행해" in all_txt(r, "#view-main") + all_txt(r, "#view-home") + text          # layers.js agent-worker 칸의 설명
     r.check("홈 · 시스템 구성 화면에 「AI 에이전트 실행 서비스」 칸이 있다", shown_worker, f"워커 연결 {status.get('reachable')}", kind="quality")
     # 예외(실제로 끄지 않는다): 브라우저 안에서만 설비 시뮬레이터 응답을 막아 「서비스 하나가 꺼진 홈」을 본다(이 탭 요청만)
     code, r.lab = r.lab, f"{r.lab}~모의"
@@ -1548,7 +1555,7 @@ def lab_01_runtime(r: Round):
     r.human("(모의) 홈 요약이 한국어로 「설비 연결 끊김」과 다시 보이는 조건 안내", seen.get("stats", ""), "끊김" in seen.get("stats", "") and "응답하면 저절로 다시 보입니다" in seen.get("stats", ""))
     r.human("(모의) 결함 시뮬레이션 화면도 설비 값을 못 읽은 것을 한국어로 안내", seen.get("scenario", ""), "설비 값을 읽지 못했습니다" in seen.get("scenario", "")
             and "응답하면 저절로 다시 보입니다" in seen.get("scenario", ""))
-    r.check("(모의) 응답이 돌아오면 새로 고침 없이 상단 n/n · 「고장 내기」 카드에 다시 설비 값", bool(back) and re.search(r"\d+\s*기 유온 주의", seen.get("stats_back", "").replace("\n", " ")) is not None
+    r.check("(모의) 응답이 돌아오면 새로 고침 없이 상단 n/n · 「고장 내기」 카드에 다시 설비 값", bool(back) and re.search(r"\d+\s*기 유온 기준 초과", seen.get("stats_back", "").replace("\n", " ")) is not None
             and "끊김" not in seen.get("stats_back", ""), seen.get("stats_back", "")[:120],
             kind="exception", axis=AXES[3])
     r.keyless("키 없는 PC: AI 에이전트 실행 서비스 상태 API가 「닿음 · 오류 없음」(키가 없어도 꺼진 것으로 나오지 않음)", bool(status.get("reachable")) and not status.get("error"), json.dumps(status, ensure_ascii=False)[:200])
@@ -1900,9 +1907,9 @@ def lab_04_judged(r: Round):
         r.check("성과 지표 화면에 시험 목표 칸이 있다", False, txt(r, "#kpiView")[:300])
     kpi_after = r.get(r.process + "/api/kpi?period=7d")
 
-    def still(v):          # 업무 DB 의 납기까지 남은 시간은 시계와 함께 줄어든다 — 시험값이 바꾼 것만 본다
+    def still(v):          # 업무 DB 의 납기까지 남은 시간과 남은 수량은 생산이 도는 동안 줄어든다 — 시험값이 바꾼 것만 본다
         if isinstance(v, dict):
-            return {k: still(x) for k, x in v.items() if not k.endswith("_in_h") and not k.endswith("_free_h")}
+            return {k: still(x) for k, x in v.items() if not k.endswith(("_in_h", "_free_h")) and k != "remaining_qty"}
         return [still(x) for x in v] if isinstance(v, list) else v
     def targets(k):         # 시험 목표가 바꿀 수 있는 것 = 지표마다 목표 · 경고 · 위험선 · 방향. 실적 · 기간 창(최근 7일)은 시계와 함께 움직인다(한바퀴3)
         return sorted((m["id"], m.get("target"), m.get("warn"), m.get("crit"), m.get("direction"))
@@ -1930,16 +1937,16 @@ def lab_05_manual_to_knowledge(r: Round):
     page.click("#manualPreview")
     said = txt(r, "#manualStatus")                    # 올리기 단추 옆의 안내 줄(hitl.js #manualPreview)
     r.human("파일 없이 [문서 올리기] → 「올릴 파일을 먼저 선택하세요」", said, "파일을 먼저 선택" in said)
-    for label, f in [("빈 파일", {"name": "empty.md", "mimeType": "text/markdown", "buffer": b""}),
-                     ("제공하지 않은 문서", {"name": "my-notes.md", "mimeType": "text/markdown", "buffer": "# 내 메모\n\n1. 팬을 끈다".encode()}),
-                     ("PDF 이름의 텍스트", {"name": "fake.pdf", "mimeType": "application/pdf", "buffer": "가짜 PDF".encode()})]:
+    # 올릴 수 없는 파일은 고른 그 자리(파일 칸 바로 아래)에서 까닭을 말하고 [문서 올리기]를 끈다(hitl.js checkPicked). 제공 문서만 받는 때라 형식이 맞아도 제공 원문이 아니면 막힌다
+    for label, f, says in [("빈 파일", {"name": "empty.md", "mimeType": "text/markdown", "buffer": b""}, "빈 파일"),
+                           ("읽지 않는 형식", {"name": "photo.png", "mimeType": "image/png", "buffer": b"x"}, "읽지 않는 형식"),
+                           ("제공하지 않은 문서", {"name": "my-notes.md", "mimeType": "text/markdown", "buffer": "# 내 메모\n\n1. 팬을 끈다".encode()}, "제공 문서"),
+                           ("PDF 이름의 텍스트", {"name": "fake.pdf", "mimeType": "application/pdf", "buffer": "가짜 PDF".encode()}, "제공 문서")]:
         page.set_input_files("#manualFile", f)
-        page.click("#manualPreview")
-        page.wait_for_selector("#manualResult .alert[data-variant='destructive'], #manualResult .mprev", timeout=30_000)
-        text = page.locator("#manualResult").inner_text()
-        # 거절은 오류 판(제목 「문서를 올리지 못했습니다」 + 서버가 준 까닭)으로 보인다(hitl.js #manualPreview)
-        r.human(f"잘못된 파일 거절 — {label}", text.replace("문서를 올리지 못했습니다", "").strip(), "문서를 올리지 못했습니다" in text
-                and page.locator("#manualResult .mprev").count() == 0)
+        r.wait(10, lambda says=says: page.locator("#manualFileWhy").count() and says in page.locator("#manualFileWhy").inner_text(), every=0.2)
+        text = page.locator("#manualFileWhy").inner_text() if page.locator("#manualFileWhy").count() else ""
+        r.human(f"잘못된 파일 거절 — {label}", text, says in text and page.locator("#manualPreview").is_disabled())
+    page.set_input_files("#manualFile", [])
     r.check("거절된 파일은 보관 원문에 남지 않는다", r.get(f"{r.process}/api/kg/manuals/sources?limit=1")["total"] == total0, kind="exception", axis=AXES[1])
     got = ingest_manual(r, "HM-8", "HM-8")
     if not got:
@@ -2013,10 +2020,9 @@ def lab_06_legacy_db(r: Round):
                 opts = [v for v in sel.locator("option").evaluate_all("ns => ns.map(n => n.value)") if v]
                 if opts:
                     sel.select_option(opts[0])
-        page.click("#ddlReplan")
         r.wait(30, lambda: not page.locator("#ddlCommit").is_disabled(), every=1)
         page.click("#ddlCommit")
-        r.wait(60, lambda: txt(r, "#ddlMsg").startswith(("적재했습니다", "적재하지 못했습니다")), every=1)      # hitl.js ddlCommit(ddlSay)
+        r.wait(60, lambda: txt(r, "#ddlMsg").startswith(("적재했습니다", "적재하지 못했습니다")), every=1)      # hitl.js ddlCommitted(끝나면 결과 판의 제목) · ddlCommit(못 하면 단추 줄)
         msg = txt(r, "#ddlMsg")
         r.check(f"표 · 열을 골라 적재({n}번째)", msg.startswith("적재했습니다"), msg, axis=AXES[0] if n == 1 else AXES[3])
         new = {x.get("batch") for x in r.get(f"{r.process}/api/kg/ingests")} - batches0
@@ -2035,7 +2041,7 @@ def lab_06_legacy_db(r: Round):
     for fold in page.locator(".fab-body details").all():   # 상태별 묶음(8개 넘으면 접힘)을 학생처럼 펴서 읽는다 — 접힌 글은 보이는 글이 아니다
         open_fold(fold)
     screen = txt(r, ".fab-body", 5000)
-    r.check("데이터 연결: 적재한 표 · 열이 「판단 입력의 원천」에 이어짐(화면 = API)", bool(legacy) and all(f"{i['table']}.{i['column']}" in screen for i in legacy),
+    r.check("데이터 연결: 적재한 표 · 열이 「입력 데이터의 원천」에 이어짐(화면 = API)", bool(legacy) and all(f"{i['table']}.{i['column']}" in screen for i in legacy),
             f"{[(i['table'], i['column'], i['state']) for i in legacy][:6]}")
     missing = [i for i in legacy if i.get("state") != "OK"]
     if missing:
@@ -2078,6 +2084,10 @@ def lab_06_legacy_db(r: Round):
     batch_now = load_once(2)
     if batch_now:
         revert(2)
+    if page.locator("#ddlPick").is_hidden():
+        page.locator("#ddlAnother").click()
+    page.locator("#providedDdl [data-provided='legacy-plant-db.sql']").click()
+    page.wait_for_selector("#ddlResult .mprev", timeout=60_000)
     meaning = page.locator("#legacyMeaning button").first
     if meaning.count() and meaning.get_attribute("data-course-off") is not None:
         # 막힌 단추의 까닭은 늘 붙어 있지 않고(도움말 title 도 없다) 학생이 누를 때 그 뒤 한 줄에 나온다 — 접기 「옛 DB 뜻 복원」을 펴고 눌러서 읽고,
@@ -2108,25 +2118,25 @@ def lab_07_first_agent(r: Round):
             f"화면 도구 서버 {shown_tools} · API {api_tools} · {d[:200]}")
     page.click("[data-new-agent]")
     err = agent_form(r)
-    r.human("빈 폼 저장 → 서버가 거절하고 「이름 칸을 채워야 합니다」", err, "이름" in err and "채워야" in err)
+    r.human("빈 폼 저장 → 거절하고 「이름을 적으세요」", err, "이름을 적으세요" in err)
     form_text = page.locator("[data-ag-form]").inner_text()
     r.check("모델은 고르는 칸 없이 「기본 모델 — 이 시스템이 정한 하나를 씁니다. 바꿀 수 없습니다」로 보인다", page.locator("[data-ag-form] [data-f='model']").count() == 0
             and "기본 모델" in form_text and "바꿀 수 없습니다" in form_text, form_text[:200], kind="exception", axis=AXES[1])
     err = agent_form(r, name="냉각 긴급 대응 에이전트", goal="기본 에이전트와 같은 이름")
-    r.human("기본 에이전트와 같은 이름 → 거절", err, "같은 이름" in err)
+    r.human("기본 에이전트와 같은 이름 → 거절", err, "이미 있습니다" in err)
     mine = my_agent(r)
     if mine:
         err = agent_form(r, **MY_PROFILE)
         r.human("같은 이름 중복 → 거절(두 번째 실행 PC)", err, "같은 이름" in err, axis=AXES[3])
-        page.locator("[data-f-cancel]").first.click()
+        form_cancel(r)
     else:
         err = agent_form(r, **MY_PROFILE)
         r.check("나의 에이전트 저장(이름 · 역할 · 목표 · 성격 · 도구)", not err, err)
         mine = my_agent(r)
         page.click("[data-new-agent]")
         err = agent_form(r, **MY_PROFILE)
-        r.human("같은 이름으로 한 번 더 → 거절", err, "같은 이름" in err, axis=AXES[3])
-        page.locator("[data-f-cancel]").first.click()
+        r.human("같은 이름으로 한 번 더 → 거절", err, "이미 있습니다" in err, axis=AXES[3])
+        form_cancel(r)
     if not mine:
         r.check("나의 에이전트가 목록에 있다", False)
         return
@@ -2257,7 +2267,8 @@ def lab_08_trends(r: Round):
             page.wait_for_selector("[data-cr-sheet-box][open]", timeout=10_000)
             record = page.locator("[data-cr-sheet-box]").inner_text()
             page.locator("[data-cr-sheet-box] [data-cr-sheet-close]").click()
-        shown = [e for e in evs[:2] if e.get("name") and e["name"] in record]
+        # 지식의 이름은 조건의 이름(「… 평균 저하」)이라, 화면은 무엇을 쟀는지와 잰 값을 갈라 말한다(plainWords.js hydWords.evidence) — 같은 함수로 옮겨 찾는다
+        shown = [e for e in evs[:2] if e.get("name") and page.evaluate("e => hydWords.evidence(e).what", e) in record]
         r.check("설비 회로의 「처리 건에서 보기」로 연 처리 건(사건 " + str(inc) + ")의 AI 단계 옆 판(판단)에 에이전트가 든 근거 이름이 보인다", bool(opened) and bool(evs)
                 and len(shown) == len(evs[:2]), f"{[(e.get('name'), e.get('value')) for e in evs[:2]]}")
         r.check("경보 근거 값(유온 · 냉각 효율)이 패턴 문장의 기준을 넘었다(함께 움직인 값 ≠ 원인 단정)", float(ev.get("ts1") or 0) > 55 and float(ev.get("ce") or 100) < 70,
@@ -2321,7 +2332,7 @@ def lab_09_skill(r: Round):
         err = refused.first.locator("section").inner_text().strip() if refused.count() else ""
         r.human("같은 이름의 스킬을 또 만들면 거절 · 사람 글", err, axis=AXES[3])
         if page.locator("[data-f-cancel]").count():
-            page.locator("[data-f-cancel]").first.click()
+            form_cancel(r)
 
     def attach(n: int):
         r.tab("agents"); page.locator('[data-ag-tab="skills"]').click()
@@ -2777,7 +2788,7 @@ def lab_12_judged(r: Round, mine: dict):
             f"채점 {fb.get('ok')} · 엔진 제외 {truly} · {json.dumps(fb.get('detail'), ensure_ascii=False)[:200]}", kind="quality")
     ev(f"[data-run='{runs[0]['id']}']").click(); page.wait_for_timeout(1500)
     detail = txt(r, "#view-eval [data-r='detail']", 5000)
-    r.check("실행 기록 화면에 검사 네 칸(원인 · 1순위 · 빠질 조치 · 근거)이 보인다", all(w in detail for w in ("원인 적중", "1순위 허용", "빠질 조치 미추천", "근거 모두 포함")), detail[:300])
+    r.check("실행 기록 화면에 검사 네 칸(원인 · 1순위 · 빠질 조치 · 근거)이 보인다", all(w in detail for w in ("원인 적중", "1순위 허용", "빠져야 할 조치", "근거 모두 포함")), detail[:300])
     r.check("채점은 처리 건 · 설비 명령을 만들지 않는다", instance_ids(r) == before and cmds() == gw0, "", kind="exception", axis=AXES[1])
     r.keyless("키 없는 PC: 이 실행의 시험 비교 세 번 · 판단 채점 두 번이 끝까지 됐다", len(trials) == 3 and all(trials) and len(runs) - runs0 == 2,
               f"시험 {trials} · 채점 기록 {len(runs) - runs0}")
@@ -2790,36 +2801,215 @@ def lab_12_judged(r: Round, mine: dict):
             and len(r.get(f"{r.process}/api/eval/runs?limit=50")) == len(runs), "", axis=AXES[1])
 
 
+# ====================================================================== 흐름 화면(flows.js · definitionDeploy.js) — 13 · 14b · 17 이 함께 쓴다
+# 화면의 짜임: 왼쪽 흐름 목록(#flowList) │ 고른 흐름의 머리(#flowHead — 주 단추는 다음 할 일 하나) → 그림 → 「정할 것」 줄(#flowPlan .row[data-step]).
+# 줄을 누르면 옆 판(#flowStep)이 그 단계 하나만 묻는다. 고친 것은 저절로 저장되고 머리에 「저장됨 21:52」가 남는다. 단계 설정(want)은 서버가 저장하는 모양
+# 그대로 적는다: {start, tasks: {단계 id: {part, role, agent, config}}, timers: {시계 id: 분}, flows: {화살표 id: {default} | {var, value}}}
+FLOW_BPMN = Path(__file__).resolve().parent / "class_round_bpmn"      # 9회차 학생 그림 둘(bpmn.io 가 저장하는 모양): 처음 그린 것 · 고친 것
+
+
+def flow_open(r: Round, did: str):
+    r.tab("flows")
+    row = r.page.locator(f"#flowList [data-open='{did}']")
+    if not r.wait(15, lambda: row.count(), every=0.5):
+        raise ScreenMissing(f"흐름 목록에 {did} 이(가) 없음: {txt(r, '#flowList')[:200]}")
+    row.first.click()
+    if not r.wait(15, lambda: row.first.get_attribute("aria-current") == "true" and r.page.locator("#flowPlan .row").count(), every=0.3):
+        raise ScreenMissing(f"흐름 {did} 의 「정할 것」 줄이 나오지 않음: {txt(r, '#flowPanel')[:200]}")
+
+
+def import_flow(r: Round, xml: str, file_name: str, redraw: bool = False) -> tuple[str, bool]:
+    """그림 파일을 가져온다: 화면 머리의 [흐름 가져오기], 또는(redraw) 고른 흐름의 「…」 › 「고친 그림 가져오기」 → 파일 고르기 → [가져오기](flows.js openImport · doImport).
+    되면 그 흐름이 열리고 머리 아래에 「그림을 가져왔습니다」(이미 있던 흐름이면 「고친 그림을 가져왔습니다」, #flowNote), 안 되면 폼에 까닭(#flowImportMsg)이 나온다. (메시지, 성공?)"""
+    page = r.page
+    if redraw:
+        more_menu(r, "flowMore", "[data-flow-redraw]")
+    else:
+        r.tab("flows"); page.locator("#flowImportOpen").click()
+    page.wait_for_selector("#flowFile", state="attached")
+    page.set_input_files("#flowFile", files=[{"name": file_name, "mimeType": "application/xml", "buffer": xml.encode("utf-8")}])
+    page.click("#flowImport")
+    msg, note = page.locator("#flowImportMsg .alert"), page.locator("#flowNote .flow-note-box")
+    r.wait(30, lambda: msg.count() > 0 or (page.locator("#flowImport").count() == 0 and note.count() > 0), every=0.3)
+    if msg.count() or not note.count():
+        return (msg.first.inner_text().strip() if msg.count() else txt(r, "#flowPanel")[:300]), False
+    page.wait_for_selector("#flowPlan .row")
+    text = note.first.inner_text().strip()
+    return text, text.startswith(("그림을 가져왔습니다", "고친 그림을 가져왔습니다"))
+
+
+def flow_rows(r: Round) -> list[dict]:
+    """「정할 것」 줄: [{id, state(done 정함 · todo 정할 것 · fix 고칠 것 · base 읽기만), title, sub}] 그림의 차례대로."""
+    return r.page.locator("#flowPlan .row[data-step]").evaluate_all(
+        "ns => ns.map(n => ({ id: n.dataset.step, state: n.dataset.state, title: n.querySelector('.row-title').textContent.trim(), sub: (n.querySelector('.row-meta') || {}).textContent || '' }))")
+
+
+def flow_step(r: Round, sid: str):
+    r.page.locator(f"#flowPlan .row[data-step='{sid}']").click()
+    r.page.wait_for_selector("#flowStep[open] #flowStepBody > *", state="attached")
+
+
+def flow_step_close(r: Round):
+    r.page.locator("#flowStep header [data-step-close]").click()
+    r.page.wait_for_selector("#flowStep", state="hidden")
+
+
+def flow_choose_kind(r: Round, part: str, kind: str):
+    """옆 판에서 이 단계의 종류(part)를 고른다. 그림의 모양에 맞는 종류가 먼저 보이고, 나머지는 「다른 종류 보기」 안에 있다. 누가 하는지 표시하지 않은 단계는 먼저
+    사람 · AI · 시스템을 묻는다. 꺼져 있는 종류(앞 단계가 모자람)는 화면의 까닭과 함께 실패한다."""
+    body = r.page.locator("#flowStepBody")
+    card, who = body.locator(f"[data-f='part.{part}']"), body.locator(f"[data-f='who.{kind}']")
+    if card.count() and card.is_checked():
+        return
+    if body.locator("[data-kinds-open]").count():
+        body.locator("[data-kinds-open]").click()
+    if not card.count() and not who.count():                              # 그림의 모양과 다른 쪽이 하는 단계: 「다른 종류 보기」 › [누가 하는지 바꾸기]
+        open_fold(body.locator("details.flow-more")); body.locator("[data-who-open]").click()
+    if not card.count():
+        who.click()
+    card.wait_for(state="attached", timeout=10_000)
+    if not card.is_visible():
+        open_fold(body.locator("details.flow-more"))
+    if not r.wait(15, card.is_enabled, every=0.3):                        # 앞 단계를 방금 정했으면 서버의 답이 온 뒤에 켜진다
+        raise ScreenMissing(f"종류 {part} 를 고를 수 없음: {body.locator(f'.flow-opt:has([data-f=\'part.{part}\'])').inner_text()}")
+    card.check()
+
+
+def flow_answer(r: Round, sid: str, want: dict, kinds: dict[str, str]):
+    """열린 옆 판의 물음에 답한다. 이미 그렇게 정해져 있으면 건드리지 않는다. kinds = 종류 → 사람 · AI · 시스템(human · agent · service, 단계 종류 목록)."""
+    body = r.page.locator("#flowStepBody")
+    f = lambda key: body.locator(f"[data-f='{key}']")                     # noqa: E731
+
+    def pick(key: str, value: str):
+        f(key).wait_for(timeout=15_000)
+        if f(key).input_value() != value:
+            f(key).select_option(value)
+    if sid in want["tasks"]:
+        m = want["tasks"][sid]
+        flow_choose_kind(r, m["part"], kinds[m["part"]])
+        for key in ("role", "agent"):
+            if m.get(key):
+                pick(key, m[key])
+        cfg = m.get("config") or {}
+        if cfg.get("outcome"):
+            pick("cfg.outcome", cfg["outcome"])
+        for i, row in enumerate(cfg.get("notify") or []):                 # 더 알릴 사람(늘 알림)
+            if not f(f"cfg.notify.{i}.role").count():
+                body.locator("[data-cfg-add='notify']").click()
+            pick(f"cfg.notify.{i}.role", row["role"])
+    elif sid in want.get("timers", {}):
+        if f("timer.n").input_value() != str(want["timers"][sid]):
+            f("timer.n").fill(str(want["timers"][sid]))
+        pick("timer.u", "m")
+    elif body.locator("[data-road]").count():
+        roads = {n: want["flows"][n] for n in body.locator("[data-road]").evaluate_all("ns => ns.map(n => n.dataset.road)")}
+        pick("fork.var", next(x["var"] for x in roads.values() if x.get("var")))
+        for fid, x in roads.items():
+            pick(f"flow.{fid}.when", "else" if x.get("default") else json.dumps(x["value"], ensure_ascii=False))
+    else:
+        start = want["start"]
+        f(f"start.kind.{start['kind']}").check()
+        for p in start.get("patterns") or []:
+            f(f"pattern.{p}").check()
+
+
+def flow_kinds(r: Round) -> dict[str, str]:
+    return {p["key"]: p["kind"] for p in r.get(f"{r.process}/api/flows/catalog")["parts"]}
+
+
+def flow_fill(r: Round, want: dict):
+    """학생이 따라가는 길 그대로: 머리의 주 단추 [다음: …]이 여는 단계에서 답하고, 옆 판의 [다음: …]으로 끝까지 간다."""
+    kinds, go, more = flow_kinds(r), r.page.locator("#flowHead #flowNext"), r.page.locator("#flowStepFoot button[data-step-go]:not([data-variant])")
+    if not go.count():
+        raise ScreenMissing(f"머리에 [다음: …]이 없음: {txt(r, '#flowHead')}")
+    sid = go.get_attribute("data-step"); go.click()
+    r.page.wait_for_selector("#flowStep[open] #flowStepBody > *", state="attached")
+    while True:
+        flow_answer(r, sid, want, kinds)
+        if not more.count():
+            break
+        sid = more.get_attribute("data-step-go"); more.click()
+    flow_step_close(r)
+
+
+def flow_state(r: Round) -> tuple[bool, list[str]]:
+    """저절로 저장된 뒤(머리의 「저장됨 …」)의 상태: (모두 정해졌는가, 고칠 곳의 글). 고칠 곳은 정하지 않은 줄(까닭이 그 줄에 있다)과 「그림에서 고칠 곳」(#flowFix)이다."""
+    saved = r.page.locator("#flowHead [data-flow-saved]")
+    if not r.wait(30, lambda: saved.count() and saved.inner_text().startswith("저장됨"), every=0.3):
+        return False, [f"저장되지 않음: {txt(r, '#flowHead')} {txt(r, '#flowSaveError')}"]
+    left = [f"{x['title']}: {x['sub'].strip()}" for x in flow_rows(r) if x["state"] != "done"]
+    if r.page.locator("#flowFix .alert[data-variant='destructive']").count():
+        left += [x.strip() for x in r.page.locator("#flowFix .alert[data-variant='destructive'] li").all_inner_texts()]
+    return not left, left
+
+
+def flow_register(r: Round) -> tuple[bool, str, str | None]:
+    """머리의 주 단추 [판본 n 등록](다 정했을 때만 나온다). 되면 「판본 n을 등록했습니다」, 안 되면 「판본을 등록하지 못했습니다」와 까닭(#flowNote — flows.js doRegister). (됨?, 글, 판본)"""
+    go, note = r.page.locator("#flowHead #flowRegister:enabled"), r.page.locator("#flowNote")
+    if not r.wait(10, lambda: go.count(), every=0.3):
+        return False, f"[판본 등록]이 없음: {txt(r, '#flowHead')}", None
+    go.click()
+    r.wait(30, lambda: "등록했습니다" in note.inner_text() or "등록하지 못했습니다" in note.inner_text(), every=0.3)
+    text = note.inner_text().strip()
+    m = re.search(r"판본 (\S+?)(?:을|를) 등록했습니다", text)
+    return bool(m), text, (m.group(1) if m else None)
+
+
+def flow_deploy_window(r: Round, reason: str) -> dict:
+    """열린 배포 창(#flowDeploy — 배포 · 되돌리기 · 경보에서 내리기): 무엇이 달라지는지 읽고, 사유 없이 눌러 막히는지 보고, 사유를 적어 끝낸다.
+    {effects 창이 말한 것, refused 사유 없이 눌렀을 때의 글, ok, text 끝난 뒤 흐름 화면의 글 또는 못 한 까닭}"""
+    page, go = r.page, r.page.locator("#flowDeployDo")
+    page.wait_for_selector("#flowDeploy[open] #flowDeployDo")
+    r.wait(20, lambda: go.is_enabled(), every=0.3)
+    effects, was = txt(r, "#deployEffects"), page.locator("#deployReason").input_value()
+    go.click(); page.wait_for_timeout(400)
+    refused = txt(r, "#flowDeploy .field-error", 1000) if page.locator("#flowDeploy[open]").count() else ""
+    page.fill("#deployReason", reason); go.click()
+    r.wait(30, lambda: not page.locator("#flowDeploy[open]").count() or page.locator("#deployError .alert").count(), every=0.3)
+    ok = not page.locator("#flowDeploy[open]").count()
+    if ok:
+        r.wait(15, lambda: page.locator("#flowNote .flow-note-box").count(), every=0.3)
+    return {"effects": effects, "refused": refused, "reason_was": was, "ok": ok, "text": txt(r, "#flowNote" if ok else "#deployError")}
+
+
+def flow_deploy(r: Round, reason: str) -> dict:
+    """머리의 주 단추 [판본 n 배포] → 배포 창."""
+    go = r.page.locator("#flowHead #flowDeployGo")
+    if not r.wait(15, lambda: go.count(), every=0.3):
+        raise ScreenMissing(f"머리에 [판본 배포]가 없음: {txt(r, '#flowHead')}")
+    go.click()
+    return flow_deploy_window(r, reason)
+
+
+def flow_withdraw(r: Round, reason: str) -> dict:
+    """「…」 › 「경보에서 내리기」 → 창."""
+    more_menu(r, "flowMore", "[data-flow-withdraw]")
+    return flow_deploy_window(r, reason)
+
+
 # ====================================================================== 13 통합 98 · 실전 75
 CLASS_STEPS = {"c3_cooling": ("T_agent", "T_approve", "T_cmd", "T_reobs"), "c3_pm": ("T_agent", "T_approve", "T_wo"), "c3_spare": ("T_agent", "T_approve", "T_po", "T_gr")}
 
 
-def import_flow(r: Round, xml: str, file_name: str) -> tuple[str, bool]:
-    """화면 머리의 [흐름 가져오기] → 파일 고르기 → [가져오기](flows.js openImport · doImport). 수업 단계에서는 흐름 구분 이름 칸이 잠겨 그림의 프로세스 id 를 쓴다.
-    되면 그 흐름의 판이 열리고 판 위에 「그림을 가져왔습니다 …」 알림(#flowNote)이, 안 되면 가져오기 판에 「그림을 가져오지 못했습니다」와 까닭(#flowImportMsg)이 나온다.
-    (메시지, 성공?)"""
-    r.tab("flows")
-    r.page.locator("#flowImportOpen").click()
-    r.page.wait_for_selector("#flowFile", state="attached")
-    r.page.set_input_files("#flowFile", files=[{"name": file_name, "mimeType": "application/xml", "buffer": xml.encode("utf-8")}])
-    r.page.click("#flowImport")
-    msg, note = r.page.locator("#flowImportMsg .alert"), r.page.locator("#flowNote .flow-note-box")
-    r.wait(30, lambda: msg.count() > 0 or note.count() > 0, every=0.5)
-    ok = note.count() > 0 and msg.count() == 0
-    text = (note if ok else msg).first.inner_text().strip() if (note.count() or msg.count()) else txt(r, "#flowPanel")[:300]
-    if ok:
-        r.page.wait_for_selector("#flowEditor section.flow-editor"); r.page.wait_for_timeout(900)
-    return text, ok and text.startswith(("그림을 가져왔습니다", "그림을 다시 가져왔습니다"))
-
-
-def structurally_changed(xml: str) -> str:
-    """제공 교대 그림에서 연결선 하나를 지운 그림 — 형식은 맞는 BPMN 2.0 이지만 「이름 · 배치만 바꾼 그림」이 아니다."""
+def unfinished_drawing(xml: str, did: str) -> tuple[str, str]:
+    """제공 교대 그림을 학생이 고치다 만 것: 흐름 이름(프로세스 id)을 did 로 바꾸고, 한 단계에서 나가는 화살표 하나를 지운다. (그림, 길이 끊긴 단계의 이름)"""
     ns = "{http://www.omg.org/spec/BPMN/20100524/MODEL}"
     root = ET.fromstring(xml)
     proc = root.find(f"{ns}process")
-    flow = proc.findall(f"{ns}sequenceFlow")[-1]
+    for p in root.iter(f"{ns}participant"):
+        if p.get("processRef") == proc.get("id"):
+            p.set("processRef", did)
+    proc.set("id", did)
+    tasks = {x.get("id"): x.get("name") for x in proc.findall(f"{ns}userTask")}
+    flow = next(x for x in proc.findall(f"{ns}sequenceFlow") if x.get("sourceRef") in tasks)
     proc.remove(flow)
-    return ET.tostring(root, encoding="unicode")
+    return ET.tostring(root, encoding="unicode"), tasks[flow.get("sourceRef")]
+
+
+def said_by(body: Any) -> Any:
+    """서버가 거절한 까닭의 글(detail 이 글이거나 {reason: 글})."""
+    detail = body.get("detail") if isinstance(body, dict) else body
+    return detail.get("reason") if isinstance(detail, dict) else detail
 
 
 @lab("13", [("통합", "작성한 BPMN과 등록된 실행 흐름의 연결 비교하기"), ("실전", "작성한 BPMN과 등록된 실행 흐름의 연결 비교하기")])
@@ -2834,71 +3024,71 @@ def lab_13_flow_mapping(r: Round):
         acts = {x.get("id"): x for x in class_definition(r, did).get("activities") or []}
         r.check(f"{did}: 등록 흐름에 비교할 작업 · 승인 역할이 있다", all(s in acts for s in steps) and bool((acts.get("T_approve") or {}).get("role")),
                 ", ".join(f"{s}={(acts.get(s) or {}).get('name')}" for s in steps))
-    # 등록된 냉각 대응 흐름의 「단계 설정」 — 기본 제공 흐름은 읽기 전용 표다(flows.js readOnlyEditor): 이름–값(흐름 이름 · 시작) → 단계 표(단계 · 종류 · 누가 · 기한)
-    # → 갈림 표(갈림 · 조건 · 가는 곳). 화면의 표 = 배포된 정의 · 저장된 단계 설정(매핑)인가
-    defn = class_definition(r, "c3_cooling")
-    acts = {a["id"]: a for a in defn["activities"]}
+    # 등록된 냉각 대응 흐름을 단계마다 열어 본다 — 「단계」 줄을 누르면 옆 판에 무엇이 이어져 있는지(시작 경보 · 맡는 쪽 · 하는 일 · 갈림의 길)가 읽기만으로 나온다
+    # (flows.js readOnly). 화면의 글 = 배포된 정의 · 저장된 단계 설정(매핑)인가
+    acts = {a["id"]: a for a in class_definition(r, "c3_cooling")["activities"]}
     flow_view = r.get(f"{r.process}/api/flows/c3_cooling")
     mapping, parsed = flow_view["mapping"], flow_view["parsed"]
     catalog = r.get(f"{r.process}/api/flows/catalog")
-    parts = {x["key"]: x for x in catalog["parts"]}
+    titles = {x["key"]: x["title"] for x in catalog["parts"]}
+    cooler = next(x["name"] for x in catalog["patterns_info"] if x["pattern"] == "COOLER_DEGRADATION")
     agent_names = {a["id"]: a.get("name") for a in agents(r)}
+    outs: dict = {}
+    for f in parsed["flows"]:
+        outs.setdefault(f["source"], []).append(f["id"])
+    forks = {g["id"]: outs[g["id"]] for g in parsed["gateways"] if g.get("gateway_type") == "exclusiveGateway" and len(outs.get(g["id"], [])) >= 2}
     opened: list[bool] = []
     for n in (1, 2):
-        r.tab("flows")
-        btn = page.locator("#flowList [data-open='c3_cooling']").first
-        if not r.wait(15, lambda: btn.count(), every=1):
-            r.check("흐름 목록에 등록된 냉각 대응 흐름이 있다", False, txt(r, "#flowList")[:200]); return
-        btn.click()
-        r.wait(15, lambda: page.locator("#flowEditorFold").get_attribute("data-for") == "c3_cooling", every=0.5)
-        open_fold(page.locator("#flowEditorFold"))                          # 기본 제공 흐름의 단계 설정은 접힌 채 열린다
-        page.wait_for_selector("#flowEditor section.flow-readonly", timeout=15_000); page.wait_for_timeout(600)
-        seen = page.evaluate("""() => { const box = document.querySelector('#flowEditor section.flow-readonly'), tables = box.querySelectorAll('table');
-            const cells = t => [...t.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim()));
-            return { kv: Object.fromEntries([...box.querySelectorAll('dl.kv dt')].map(dt => [dt.textContent.trim(), dt.nextElementSibling.textContent.trim()])),
-                     steps: cells(tables[0]), branches: tables[1] ? cells(tables[1]) : [], note: box.querySelector(':scope > p.muted')?.textContent.trim() || '' }; }""")
-        words = page.evaluate("""a => ({ pattern: UI.patternName('COOLER_DEGRADATION'), steps: a.steps.map(n => UI.flowName(n || '(이름 없음)')),
-            parts: Object.fromEntries(a.parts.map(([k, name]) => [k, ({ human: '담당자 입력', agent: 'AI 에이전트 작업' })[k] || UI.flowName(name)])) })""",
-                              {"steps": [t.get("name") for t in parsed["tasks"]], "parts": [[k, x.get("name")] for k, x in parts.items()]})
-        by_step = {row[0]: row for row in seen["steps"]}
-        want_kind = {words["steps"][i]: words["parts"].get((mapping["tasks"].get(t["id"]) or {}).get("part"), "정해지지 않음") for i, t in enumerate(parsed["tasks"])}
-        step_of = {t["id"]: words["steps"][i] for i, t in enumerate(parsed["tasks"])}
-        outs: dict = {}
-        for f in parsed["flows"]:
-            outs.setdefault(f["source"], []).append(f)
-        forks = [f for g in parsed["gateways"] if g.get("gateway_type") == "exclusiveGateway" and len(outs.get(g["id"], [])) >= 2 for f in outs[g["id"]]]
-        start_ok = seen["kv"].get("시작", "").startswith("경보로 시작") and words["pattern"] in seen["kv"].get("시작", "") and seen["kv"].get("흐름 이름") == mapping.get("name")
-        kinds_ok = len(seen["steps"]) == len(parsed["tasks"]) and all((by_step.get(k) or ["", ""])[1] == v for k, v in want_kind.items())
-        who_agent, who_role = (by_step.get(step_of["T_agent"]) or ["", "", ""])[2], (by_step.get(step_of["T_approve"]) or ["", "", ""])[2]
-        defaults = sum(1 for row in seen["branches"] if "그 밖의 경우" in " ".join(row))
-        branch_ok = len(seen["branches"]) == len(forks) and defaults == sum(1 for f in forks if (mapping["flows"].get(f["id"]) or {}).get("default"))
-        r.check(f"「단계 설정」({n}번째): 쿨러 경보 시작 · 진단 에이전트 · 운전원 승인 역할(= 배포된 정의) · 단계마다의 종류 · 갈림 수와 「그 밖의 경우」 수(= 저장된 단계 설정)",
-                start_ok and kinds_ok and who_agent == agent_names.get(acts["T_agent"].get("agent")) and who_role == acts["T_approve"]["role"] and branch_ok,
-                f"시작 {seen['kv'].get('시작')} · 에이전트 {who_agent} · 역할 {who_role} · 단계 {len(seen['steps'])}/{len(parsed['tasks'])} · 종류 일치 {kinds_ok} · 갈림 {len(seen['branches'])}/{len(forks)}",
+        flow_open(r, "c3_cooling")
+        head, seen = page.locator("#flowHead").inner_text(), {}
+        for row in flow_rows(r):
+            flow_step(r, row["id"])
+            seen[row["id"]] = page.evaluate("""() => { const b = document.querySelector('#flowStepBody'); return { edit: b.querySelectorAll('input, select, textarea').length,
+                kv: Object.fromEntries([...b.querySelectorAll('dl.kv dt')].map(x => [x.textContent.trim(), x.nextElementSibling.textContent.trim()])),
+                roads: [...b.querySelectorAll('tbody tr')].map(x => [...x.children].map(c => c.textContent.trim())) }; }""")
+            flow_step_close(r)
+        kv = lambda sid, key: (seen.get(sid) or {"kv": {}})["kv"].get(key, "")        # noqa: E731
+        start = next((v["kv"] for v in seen.values() if "경보" in v["kv"] and "시작" in v["kv"]), {})
+        start_ok = start.get("시작") == "경보가 나면" and cooler in start.get("경보", "") and head.startswith(mapping["name"])
+        wrong = [t["name"] for t in parsed["tasks"] if not kv(t["id"], "하는 일").startswith(titles.get((mapping["tasks"].get(t["id"]) or {}).get("part"), "?"))]
+        who_agent, who_role = kv("T_agent", "맡는 쪽"), kv("T_approve", "맡는 쪽")
+        bad_forks = [g for g, roads in forks.items() if len((seen.get(g) or {"roads": []})["roads"]) != len(roads) or not all(all(x) for x in seen[g]["roads"])
+                     or sum(x[0] == "그 밖의 경우" for x in seen[g]["roads"]) != sum(bool((mapping["flows"].get(f) or {}).get("default")) for f in roads)]
+        r.check(f"단계마다 열어 보기({n}번째): 쿨러 경보 시작 · 진단 에이전트 · 운전원 승인 역할(= 배포된 정의) · 단계마다 하는 일 · 갈림의 길과 「그 밖의 경우」(= 저장된 단계 설정)",
+                start_ok and not wrong and bool(who_agent) and who_agent == agent_names.get(acts["T_agent"].get("agent")) and who_role == acts["T_approve"]["role"] and bool(forks) and not bad_forks,
+                f"시작 {start} · 에이전트 {who_agent} · 역할 {who_role} · 단계 {len(parsed['tasks'])}(다른 것 {wrong}) · 갈림 {len(forks)}(다른 것 {bad_forks})",
                 axis=AXES[0] if n == 1 else AXES[3])
-        opened.append(bool(start_ok) and bool(kinds_ok))
+        opened.append(start_ok and not wrong)
+    # 기본 제공 흐름은 읽기만 한다: 어느 단계에도 고칠 칸이 없고, 머리에 정하기 · 등록 · 배포 단추가, 「…」에 그림 바꾸기 · 내리기 · 지우기가 없다. 직접 보내도 서버가 막는다
+    page.click("#flowMore-trigger")
+    acts_shown = page.locator("#flowHead :is(#flowNext, #flowRegister, #flowDeployGo, #flowRedraw), #flowMore-menu :is([data-flow-redraw], [data-flow-withdraw], [data-flow-delete])").count()
+    page.keyboard.press("Escape")
+    r.check("기본 제공 흐름은 읽기만 한다(어느 단계에도 고칠 칸이 없고 정하기 · 등록 · 배포 · 지우기 단추도 없음)", bool(seen) and not any(v["edit"] for v in seen.values()) and acts_shown == 0,
+            f"고칠 칸이 있는 단계 {[k for k, v in seen.items() if v['edit']]} · 단추 {acts_shown}", kind="exception", axis=AXES[1])
     if course_phase(r) == "course":
-        # 기본 제공 흐름은 단계 설정을 읽기만 한다 — [저장 · 검사] · [판본 등록]이 든 「검사 · 판본 등록」 절이 없고 표 아래에 그 까닭 한 줄이 있다(flows.js readOnlyEditor · drawRegister)
-        hint = seen["note"]
-        r.human("기본 제공 흐름의 단계 설정은 저장 단추 없이 읽기만 하고 까닭이 사람 글", hint, page.locator("#flowRegisterSec").is_hidden()
-                and page.locator("#flowEditor select, #flowEditor input").count() == 0 and "읽기만" in hint)
-        r.check("단계 설정을 열어 봐도 배포된 흐름 · 저장된 단계 설정이 그대로", routes(r) == rt and r.get(f"{r.process}/api/flows/c3_cooling")["mapping"] == mapping, "",
-                kind="exception", axis=AXES[1])
-    # 준비되지 않은 흐름 가져오기: 형식은 맞지만 구조를 바꾼 제공 교대 그림 → 403(수업 경계), 깨진 그림 → 400(형식) — 둘 다 사람 글
-    shipped = (ROOT / "it/process/definitions/shift_handover.bpmn").read_text(encoding="utf-8")
-    code, body = r.api("POST", f"{r.process}/api/flows/import", {"xml": structurally_changed(shipped), "file_name": "changed.bpmn"})
-    detail = (body or {}).get("detail") if isinstance(body, dict) else body
-    reason = detail.get("reason") if isinstance(detail, dict) else detail
-    if course_phase(r) == "course":
-        r.human("수업 단계: 구조를 바꾼 교대 그림은 서버가 거절(403)", reason, code == 403)
-    else:                                                                 # PBL 단계는 학생 흐름을 받는다(course_policy — phase.pbl 이면 구조 검사 없음)
-        r.check("PBL 단계: 구조를 바꾼 교대 그림을 서버가 받는다(2xx)", 200 <= code < 300, f"{code} {str(body)[:200]}")
+        code, body = r.api("PUT", f"{r.process}/api/flows/c3_cooling/mapping", {"mapping": mapping})
+        r.human("기본 제공 흐름의 단계 설정을 서버에 직접 보내면 거절(403)하고 까닭이 사람 글", said_by(body), code == 403)
+    r.check("열어 봐도 배포된 흐름 · 저장된 단계 설정이 그대로", routes(r) == rt and r.get(f"{r.process}/api/flows/c3_cooling")["mapping"] == mapping, "",
+            kind="exception", axis=AXES[1])
+    # 학생이 그리다 만 그림: 가져올 수는 있고(학생 이름의 흐름은 모두 열려 있다), 어디를 고칠지 말하며, 고치기 전에는 등록되지 않는다. 다 본 뒤 화면에서 지운다
+    did, shipped = "MyHandover", (ROOT / "it/process/definitions/shift_handover.bpmn").read_text(encoding="utf-8")
+    xml, broken = unfinished_drawing(shipped, did)
+    text, ok = import_flow(r, xml, "my_handover.bpmn")
+    r.check("그리다 만 그림도 내 흐름으로 가져온다", ok, text)
+    if ok:
+        flow_state(r)
+        fix = " ".join(page.locator("#flowFix .alert[data-variant='destructive'] li").all_inner_texts())
+        r.human("그리다 만 그림: 「그림에서 고칠 곳」이 길이 끊긴 단계를 이름으로 짚는다", fix, broken in fix)
+        code, body = r.api("POST", f"{r.process}/api/flows/{did}/register", {"by": ME})
+        r.human("고치지 않은 그림은 등록되지 않는다(머리에 [판본 등록]이 없고 서버도 거절)", said_by(body), 400 <= code < 500 and page.locator("#flowHead #flowRegister").count() == 0)
+        more_menu(r, "flowMore", "[data-flow-delete]")
+        gone = confirm_ok(r) and r.wait(20, lambda: page.locator(f"#flowList [data-open='{did}']").count() == 0 and r.api("GET", f"{r.process}/api/flows/{did}")[0] == 404, every=0.5)
+        r.check("내 흐름을 화면에서 지운다(목록 · 서버 모두)", bool(gone), txt(r, "#flowNote")[:200], axis=AXES[3])
+    text, ok = import_flow(r, "<definitions/>", "diagram.bpmn")
     code, body = r.api("POST", f"{r.process}/api/flows/import", {"xml": "<definitions/>", "file_name": "diagram.bpmn"})
-    detail = (body or {}).get("detail") if isinstance(body, dict) else body
-    reason = detail.get("reason") if isinstance(detail, dict) else detail
-    r.human("BPMN 이 아닌 파일은 형식 검사가 거절(400)", reason, code == 400)
+    r.human("BPMN 이 아닌 파일은 가져오지 않고 화면이 까닭을 사람 글로 말한다(서버 400)", text.replace("그림을 가져오지 못했습니다", "").strip(), not ok and code == 400)
     r.check("거절 뒤 경보 경로는 그대로", routes(r) == rt, kind="exception", axis=AXES[1])
-    r.keyless("키 없는 PC: 이 실행의 「단계 설정」이 매번 시작 · 단계의 종류를 그렸다", bool(opened) and all(opened), f"열기 {opened}")
+    r.keyless("키 없는 PC: 이 실행의 「단계」 열어 보기가 매번 시작 · 단계가 하는 일을 그렸다", bool(opened) and all(opened), f"열기 {opened}")
 
 
 # ====================================================================== 14 통합 99 · 실전 77
@@ -2927,13 +3117,19 @@ def lab_14_history(r: Round):
             r.page.wait_for_selector("#rwStart", timeout=15_000)
             page.select_option("#rwStart", wid)
             page.click("#rwPreview")
-            r.wait(30, lambda: "영향받는 단계" in txt(r, "#reworkPanel") or page.locator("#reworkPanel [data-tone='danger']").count(), every=1)
+            r.wait(30, lambda: "다시 하는 단계" in txt(r, "#reworkPanel") or page.locator("#reworkPanel [data-tone='danger']").count(), every=1)
             pv = r.get(f"{r.process}/api/instances/{urllib.parse.quote(pid, safe='')}/rework-preview?workitem_id={wid}")
             shown = txt(r, "#reworkPanel", 5000)
-            r.check(f"다시 수행 [영향 확인]({start}부터): 영향받는 · 취소될 단계 수가 화면 = 서버", f"영향받는 단계 {len(pv['affected_workitems'])}건" in shown
-                    and f"취소될 단계 {len(pv['cancel_workitems'])}건" in shown, shown[shown.find("영향 범위"):][:200], axis=AXES[0] if n == 1 else AXES[3])
+            seen = view_of(r, pid)
+            acts, named = {a["id"] for a in seen["definition"]["activities"]}, {w["id"]: w["activity_name"] for w in seen["workitems"]}
+            begun = [w for w in pv["affected_workitems"] if w["activity"] in acts and w["status"] not in ("TODO", "CANCELLED")]      # 이미 했거나 하고 있는 단계
+            again, now = {named[w["id"]] for w in begun}, {named[w["id"]] for w in begun if w["id"] in pv["cancel_workitems"]}
+            line = lambda head: set((re.search(head + r"\s+(.+)", shown) or [None, ""])[1].replace(" 취소하고 새로 엽니다", "").split(" · "))
+            both = lambda names: {x for n in names for x in n.split(" · ")}                               # 단계 이름에도 가운뎃점이 있다(「원인 진단 · 냉각 조치 제안」)
+            r.check(f"다시 수행 [영향 보기]({start}부터): 다시 하는 단계 · 지금 하던 단계가 화면 = 서버", bool(again) and line("다시 하는 단계") == both(again)
+                    and (line("지금 하던 단계") == both(now) if now else "지금 하던 단계" not in shown), shown[shown.find("다시 수행하면 바뀌는 것"):][:300], axis=AXES[0] if n == 1 else AXES[3])
         v_after = view_of(r, pid)
-        r.check("[영향 확인]은 미리 보기만 — 처리 건 · 단계가 그대로", [(w["id"], w["status"]) for w in v_after["workitems"]] == [(w["id"], w["status"]) for w in view_of(r, pid)["workitems"]]
+        r.check("[영향 보기]는 미리 보기만 — 처리 건 · 단계가 그대로", [(w["id"], w["status"]) for w in v_after["workitems"]] == [(w["id"], w["status"]) for w in view_of(r, pid)["workitems"]]
                 and v_after["instance"]["status"] == "RUNNING" and not v_after.get("reworks"), "", kind="exception", axis=AXES[1])
         card_decide(r, pid, rows_of(view).get("T_approve") or {}, approve=True)
         end = wait_end(r, pid, 600)
@@ -2993,6 +3189,135 @@ def lab_14_history(r: Round):
         restore_and_close(r, pid)
 
 
+# ====================================================================== 14b 내가 그린 쿨러 흐름을 포털에서 돌리기(9회차)
+MY_COOLER = {      # 처음 그린 그림(cooler_first.bpmn)의 단계 설정 — 승인이 1분 늦으면 생산관리자에게 알린다
+    "start": {"kind": "alert", "patterns": ["COOLER_DEGRADATION"]}, "timers": {"Event_4b": 1},
+    "tasks": {"Activity_0ai": {"part": "task:decide", "agent": "agent:cooling"}, "Activity_1ok": {"part": "task:select-or-reject", "role": "운전원"},
+              "Activity_2cm": {"part": "task:command"}, "Activity_3rp": {"part": "svc:report", "config": {"outcome": "정상"}},
+              "Activity_4rj": {"part": "svc:report", "config": {"outcome": "반려"}},
+              "Activity_5nt": {"part": "svc:report", "config": {"outcome": "승인 지연", "notify": [{"role": "role:prod-mgr"}]}}},
+    "flows": {"Flow_4": {"var": "approval", "value": "승인"}, "Flow_7": {"default": True}}}
+MY_COOLER_2 = {**MY_COOLER,      # 고친 그림(cooler_revised.bpmn) — 명령 뒤 효과를 확인해, 회복했으면 정비 요청을 등록하고 아니면 미달로 보고한다
+    "tasks": {**MY_COOLER["tasks"], "Activity_6ob": {"part": "task:reobserve"}, "Activity_7wo": {"part": "task:work-order"},
+              "Activity_8bd": {"part": "svc:report", "config": {"outcome": "미달"}}},
+    "flows": {**MY_COOLER["flows"], "Flow_13": {"var": "recovered", "value": True}, "Flow_14": {"default": True}}}
+COOLER_DID = "Process_1"      # bpmn.io 에서 새로 그리면 붙는 이름 그대로
+
+
+def cooler_flow(r: Round, file: str, want: dict, version_before: str | None) -> str | None:
+    """그림 하나를 가져와 [다음: …]을 따라 정하고, 등록하고, 배포한다(9회차 학생이 하는 일). version_before = 지금 이 흐름의 운영 판본(처음이면 None). 배포한 판본을 돌려준다."""
+    page, again = r.page, version_before is not None
+    label = "고친 그림" if again else "처음 그린 그림"
+    before = routes(r)["COOLER_DEGRADATION"]
+    if again:
+        flow_open(r, COOLER_DID)
+    known = {x["id"] for x in flow_rows(r)} if again else set()
+    text, ok = import_flow(r, (FLOW_BPMN / file).read_text(encoding="utf-8"), file, redraw=again)
+    if not r.check(f"{label}을 가져온다", ok, text):
+        return None
+    rows = flow_rows(r)
+    if again:
+        kept = [x for x in rows if x["id"] in known]
+        r.check("고친 그림을 가져와도 앞서 정한 단계는 그대로이고 새로 그린 단계만 정할 것으로 남는다", bool(kept) and all(x["state"] == "done" for x in kept)
+                and any(x["state"] != "done" for x in rows if x["id"] not in known), json.dumps([(x["title"], x["state"]) for x in rows], ensure_ascii=False), axis=AXES[3])
+    if page.locator("#flowHead #flowNext").count():
+        first = next(x for x in rows if x["state"] != "done")
+        r.check(f"{label}: 머리의 주 단추가 정할 것 가운데 첫 단계를 가리킨다", page.locator("#flowHead #flowNext").get_attribute("data-step") == first["id"], txt(r, "#flowHead #flowNext"))
+        flow_fill(r, want)
+    ready, left = flow_state(r)
+    if not r.check(f"{label}: [다음: …]을 따라 모든 단계를 정하면 고칠 곳이 남지 않는다", ready, "; ".join(left)):
+        return None
+    saved = r.get(f"{r.process}/api/flows/{COOLER_DID}")["mapping"]
+    r.check(f"{label}: 화면에서 고른 것이 그대로 저장된다(종류 · 에이전트 · 승인 역할 · 기한 · 갈림)", all(saved["tasks"].get(k, {}).get("part") == m["part"] for k, m in want["tasks"].items())
+            and saved["tasks"]["Activity_0ai"].get("agent") == "agent:cooling" and saved["tasks"]["Activity_1ok"].get("role") == "운전원" and saved["timers"] == {"Event_4b": "PT1M"}
+            and all((saved["flows"].get(k) or {}).get("value") == x.get("value") and bool((saved["flows"].get(k) or {}).get("default")) == bool(x.get("default")) for k, x in want["flows"].items()),
+            json.dumps({k: saved[k] for k in ("timers", "flows")}, ensure_ascii=False))
+    if page.locator("#flowHead #flowRegister").count():                   # 앞 실행이 남긴 흐름과 똑같으면 새 판본을 만들지 않는다
+        ok, text, version = flow_register(r)
+        if not r.check(f"{label}을 판본으로 등록한다", ok, text):
+            return None
+    else:
+        version = str(r.get(f"{r.process}/api/flows/{COOLER_DID}")["state"]["latest_version"])
+    r.check(f"{label}: 등록만 하면 경보 경로는 그대로다(배포해야 경보를 받는다)", routes(r)["COOLER_DEGRADATION"] == before, json.dumps(before, ensure_ascii=False), kind="exception", axis=AXES[1])
+    got = flow_deploy(r, "승인이 늦어지면 알리려고" if not again else "명령 뒤 회복했는지 확인하려고")
+    who = f"지금 판본 {version_before}" if again else f"「{before['name']}」"
+    r.check(f"{label}: 배포 창이 지금 이 경보를 누가 받는지 이름으로 말한다", who in got["effects"], got["effects"])
+    r.human(f"{label}: 배포는 사유를 적어야 한다(앞 사유가 따라오지 않는다)", got["refused"], got["reason_was"] == "")
+    now = routes(r)["COOLER_DEGRADATION"]
+    r.check(f"{label}: 배포하면 쿨러 경보를 내 흐름의 판본 {version}이 받는다", got["ok"] and now["definition"] == COOLER_DID and str(now["version"]) == version, f"{got['text']} · {json.dumps(now, ensure_ascii=False)}")
+    return version if got["ok"] else None
+
+
+def cooler_run(r: Round, version: str, revised: bool):
+    """[쿨러 열화] → 내 흐름의 처리 건 → AI 판단 → 1분 늦은 승인 알림 → 승인 → 끝. 끝난 처리 건 화면 자료(못 갔으면 None)와 처리 건 id."""
+    label = f"내 흐름 판본 {version}"
+    if not ensure_idle(r):
+        r.check(f"{label}: 설비가 대기 상태로 돌아왔다", False); return None, None
+    pid, msg = degrade(r)
+    if not r.check(f"{label}: [쿨러 열화] → 처리 건이 열린다", bool(pid), msg):
+        return None, None
+    inst = view_of(r, pid)["instance"]
+    r.check(f"{label}: 처리 건이 내가 그린 흐름의 그 판본으로 열렸다", inst["proc_def_id"] == COOLER_DID and str(inst.get("proc_def_version")) == version, f"{inst['proc_def_id']} v{inst.get('proc_def_version')}")
+    state, why, view = wait_step(r, pid, "운전원 승인", SECONDS["agent"])
+    judged = item_named(view, "원인 진단 · 조치 제안")
+    if not r.check(f"{label}: 내가 그린 AI 단계가 조치 후보를 내고 운전원 승인을 기다린다", state == "ready", f"{state} {why}"):
+        return None, pid
+    r.keyless(f"키 없는 PC: {label}의 AI 단계가 저장된 답으로 끝까지", ai_source(session_of(judged)) == "강사 녹화 재생", ai_source(session_of(judged)))
+    late = r.wait(180, lambda: item_named(view_of(r, pid), "승인 지연 알림").get("status") == "DONE", every=3)      # 사람 단계의 기한은 벽시계 1분
+    view = view_of(r, pid)
+    r.check(f"{label}: 승인이 1분 늦으면 알리고, 승인은 계속 기다린다", bool(late) and item_named(view, "운전원 승인").get("status") == "IN_PROGRESS",
+            f"알림 {item_named(view, '승인 지연 알림').get('status')} · 승인 {item_named(view, '운전원 승인').get('status')}")
+    r.check(f"{label}: 승인하기 전에는 설비 명령이 나가지 않는다", item_named(view, "냉각 명령").get("status") not in ("DONE", "IN_PROGRESS", "SUBMITTED"), str(item_named(view, "냉각 명령").get("status")),
+            kind="exception", axis=AXES[1])
+    done, said = card_decide(r, pid, item_named(view, "운전원 승인"), approve=True)
+    if not r.check(f"{label}: 추천안을 승인한다", done, said):
+        return None, pid
+    end = wait_end(r, pid, 600)
+    names = ["냉각 명령", *(["효과 확인", "정비 요청 등록"] if revised else []), "결과 보고"]
+    report = vars_of(end["instance"]).get("result_report") or {}
+    r.check(f"{label}: 승인한 길의 단계({' → '.join(names)})가 모두 끝나고 처리 건이 정상으로 끝난다", end["instance"]["status"] == "COMPLETED" and report.get("outcome") == "정상"
+            and all(item_named(end, n).get("status") == "DONE" for n in names) and item_named(end, "결과 보고: 반려").get("status") != "DONE",
+            f"{end['instance']['status']} · {report.get('outcome')} · { {n: item_named(end, n).get('status') for n in names} }")
+    return end, pid
+
+
+@lab("14b", [("통합", "설비 이상 대응의 역할과 승인 조건을 갖춘 업무 흐름 만들기"), ("실전", "설비 이상 대응의 역할과 승인 조건을 갖춘 업무 흐름 만들기")],
+     title="내가 그린 쿨러 흐름을 포털에서 돌리기 — 가져와 정하고 배포 → 고친 그림을 판본 2로 → 경보에서 내리기")
+def lab_14b_my_cooler_flow(r: Round):
+    resolve_rows(r, "14b")
+    base = routes(r).get("COOLER_DEGRADATION") or {}
+    if not r.check("시작할 때 쿨러 경보는 기본 제공 흐름이 받는다", base.get("class_flow") is True, json.dumps(base, ensure_ascii=False)):
+        return
+    pid = None
+    try:
+        first = cooler_flow(r, "cooler_first.bpmn", MY_COOLER, None)
+        if not first:
+            return
+        end, pid = cooler_run(r, first, revised=False)
+        if not end:
+            return
+        restore_and_close(r, pid)
+        second = cooler_flow(r, "cooler_revised.bpmn", MY_COOLER_2, first)
+        if not second:
+            return
+        r.check("고친 그림이 새 판본이 되고, 앞서 끝난 처리 건은 열릴 때의 판본으로 남는다", second != first and str(view_of(r, pid)["instance"].get("proc_def_version")) == first, f"{first} → {second}")
+        end, pid = cooler_run(r, second, revised=True)
+        if end:
+            r.check("고친 흐름은 효과 확인의 결과(회복)를 읽어 정비 요청 쪽 길로 갔다", vars_of(end["instance"]).get("recovered") is True and bool((vars_of(end["instance"]).get("work_order") or {}).get("ref")),
+                    f"회복 {vars_of(end['instance']).get('recovered')} · 정비 요청 {vars_of(end['instance']).get('work_order')}")
+        flow_open(r, COOLER_DID)
+        got = flow_withdraw(r, "실습을 마쳐 원래 흐름으로 돌려놓음")
+        now = routes(r).get("COOLER_DEGRADATION") or {}
+        r.check("[경보에서 내리기] → 쿨러 경보를 원래 흐름이 다시 받고 화면이 그 이름을 말한다", got["ok"] and now.get("definition") == base["definition"] and str(now.get("version")) == str(base["version"])
+                and base["name"] in got["text"], f"{got['text']} · {json.dumps(now, ensure_ascii=False)}", axis=AXES[1])
+        r.check("내려도 그린 그림과 등록한 판본은 남는다", {str(v["version"]) for v in r.get(f"{r.process}/api/flows/{COOLER_DID}")["versions"]} >= {first, second}, "", axis=AXES[3])
+    finally:
+        restore_and_close(r, pid)
+        if (routes(r).get("COOLER_DEGRADATION") or {}).get("definition") == COOLER_DID:      # 중간에 멈췄어도 뒤 실습의 쿨러 경보는 원래 흐름이 받아야 한다
+            code, body = r.api("POST", f"{r.process}/api/flows/{COOLER_DID}/withdraw", {"by": ME, "reason": "실습이 멈춰 도구가 내림"})
+            r.check("실습이 화면에서 끝까지 갔다(멈춰서 도구가 내 흐름을 경보에서 내렸다)", False, f"{code} {str(body)[:200]}")
+
+
 # ====================================================================== 15 · 16 정비(B) · 구매(C)
 def tx_after(r: Round, decision_id: str) -> list[dict]:
     return r.get(f"{r.enterprise}/api/transactions?decision={urllib.parse.quote(decision_id)}") or []
@@ -3048,7 +3373,7 @@ def biz_round(r: Round, kind: str, asset: str, check_effects) -> list[dict]:
             r.human(f"{label}: 처리된 뒤에는 시작 단추가 꺼져 있고 까닭이 「이미 처리됐습니다 · [초기화]」", f"{why} / {msg}",
                     bool(off) and "이미 처리됐습니다" in why and "초기화" in why and "이미 처리됐습니다" in msg, axis=AXES[3])
             msg = unit_button(r, asset, "biz-reset")
-            r.check(f"{label}: [초기화] → 업무 데이터를 수업 시작값으로", "초기화" in msg and not msg.startswith("실패:"), msg, kind="exception", axis=AXES[3])
+            r.check(f"{label}: [초기화] → 업무 데이터를 수업 시작값으로", "처음 값으로 되돌렸습니다" in msg and not msg.startswith("실패:"), msg, kind="exception", axis=AXES[3])
             chip = biz_chip(r, asset)
             r.check(f"{label}: [초기화] 뒤 표시가 다시 켜진다", chip in ("정기 점검 도래", "재고 보충 필요"), chip, kind="exception", axis=AXES[3])
         before = instance_ids(r)
@@ -3128,7 +3453,7 @@ def lab_15_pm(r: Round):
                     and pm.get("pm_alert") is True and biz_chip(r, "HYD-02") == "정기 점검 도래", f"{wo0}→{wo1} · pm_alert {pm.get('pm_alert')}", kind="exception", axis=AXES[1])
         else:
             ref = (v.get("work_order") or {}).get("ref")
-            subj = [m.get("Subject") for m in mails if ref and ref in (m.get("Subject") or "")]
+            subj = [f"{m.get('Subject')} — {m.get('Snippet')}" for m in mails if ref and ref in (m.get("Snippet") or "")]      # 정비 요청 번호는 메일 본문에 있다
             r.check("B 승인 → CMMS 정비 오더 1건 · 생산팀 공지 메일 · 도래 표시 꺼짐 · 카드의 도래 알약도 꺼짐", wo1 == wo0 + 1 and bool(ref) and bool(subj) and pm.get("pm_alert") is False
                     and biz_chip(r, "HYD-02") == "", f"{wo0}→{wo1} ref={ref} · {subj[:1]}")
             refs = [ref] + [t.get("ref") or t.get("id") for t in tx_after(r, dec.get("id", "")) if t.get("ref") or t.get("id")][:3]
@@ -3230,7 +3555,9 @@ def h_submit(r: Round, pid, task, values, *, expect_done=True):
             continue
         value = values[f['key']]
         control = r.page.locator(f'#tdField{index}')
-        if f['type'] in ('select', 'boolean'):
+        if control.get_attribute('type') == 'checkbox':          # 묻는 말이 아니라 확인하는 말(「… 인계 확인입니다」)인 칸은 표시하는 칸이다
+            control.set_checked(bool(value))
+        elif f['type'] in ('select', 'boolean'):
             control.select_option(str(value).lower() if isinstance(value, bool) else str(value))
         else:
             control.fill(str(value))
@@ -3241,163 +3568,35 @@ def h_submit(r: Round, pid, task, values, *, expect_done=True):
     return bool(r.wait(45, lambda: item_named(view_of(r, pid), task['activity_name']).get('status') == 'DONE', every=2))
 
 
-def limited_editor(r: Round):
-    """제공 흐름만 가져오는 단계에서 가져온 교대 흐름의 단계 설정은 읽기 전용 표다(flows.js readOnlyEditor — 열린 칸은 흐름 이름과 초안 단계의 AI 에이전트뿐).
-    표의 줄마다 저장된 값이 data-* 로 함께 적혀 있다(data-start-kind · data-start-keys · tr[data-row][data-part] · tr[data-row][data-var])."""
-    box = r.page.locator("#flowEditor section.flow-readonly[data-limited]")
-    return box if box.count() else None
-
-
-def set_fields(r: Round, editor, fields: list[dict]):
-    for f in fields:
-        editor.locator("[data-add]").click()
-        row = editor.locator(".flow-row-line:not(.flow-row-head)").last
-        row.locator("[data-k=key]").fill(f["key"])
-        row.locator("[data-k=text]").fill(f.get("text") or f["key"])
-        if (f.get("type") or "text") != "text":
-            row.locator("select[data-k=type]").select_option(f["type"])
-            row = editor.locator(".flow-row-line:not(.flow-row-head)").last
-        if f.get("items"):
-            row.locator("[data-k=items]").fill(", ".join(f["items"]))
-    r.page.wait_for_timeout(500)
-
-
-def map_row(r: Round, step_name: str) -> str:
-    """단계 설정의 단계 한 칸(.flow-task[data-row] — 머리에 그림의 단계 이름, flows.js taskRow)의 단계 id."""
-    rows = r.page.locator("#flowEditor .flow-task[data-row]")
-    for i in range(rows.count()):
-        row = rows.nth(i)
-        if row.locator(".flow-task-head b").inner_text().strip() == step_name:
-            return row.get_attribute("data-row")
-    raise ScreenMissing(f"단계 설정에 단계 '{step_name}' 이(가) 없습니다")
-
-
-def apply_task(r: Round, step_name: str, m: dict):
-    q = lambda css: r.page.locator(f"#flowEditor {css}")                 # noqa: E731
-    limited = limited_editor(r)
-    if limited is not None:
-        # 읽기 전용 표: 그 단계의 줄(첫 칸이 단계 이름)에 적힌 종류가 제공한 값과 같아야 하고, 열린 AI 에이전트 칸만 고른다
-        shown = r.page.evaluate("n => UI.flowName(n)", step_name)
-        row = limited.locator("table").first.locator("tbody tr").filter(has=r.page.locator("td:first-child", has_text=re.compile(f"^{re.escape(shown)}$")))
-        if row.count() != 1:
-            raise ScreenMissing(f"단계 설정 표에 단계 '{step_name}' 줄이 {row.count()}개")
-        if row.get_attribute("data-part") != m["part"]:
-            raise ScreenMissing(f"단계 '{step_name}' 의 종류가 {row.get_attribute('data-part')!r} (바라는 값 {m['part']!r})")
-        if m.get("agent") and row.locator("select[data-agent]").count():
-            row.locator("select[data-agent]").select_option(m["agent"]); r.page.wait_for_timeout(600)
-        return
-    tid = map_row(r, step_name)
-    part = q(f"select[data-part='{tid}']")
-    part.select_option(m["part"]); r.page.wait_for_timeout(900)
-    if m.get("role"):
-        q(f"select[data-role='{tid}']").select_option(label=m["role"])
-    if m.get("agent"):
-        q(f"select[data-agent='{tid}']").select_option(m["agent"])
-    if m.get("instruction") is not None and q(f"textarea[data-instruction='{tid}']").count():
-        q(f"textarea[data-instruction='{tid}']").fill(m["instruction"])
-    if m.get("inputs") and q(f"input[data-inputs='{tid}']").count():
-        q(f"input[data-inputs='{tid}']").fill(", ".join(m["inputs"]))
-    if m.get("outputs"):
-        set_fields(r, q(f".flow-task[data-row='{tid}'] [data-outputs='{tid}'][data-rows-of]").first, m["outputs"])
-    if m.get("fields"):
-        set_fields(r, q(f".flow-task[data-row='{tid}'] [data-fields='{tid}'][data-rows-of]").first, m["fields"])
-    for key, val in (m.get("config") or {}).items():
-        if key == "mail" and isinstance(val, dict):
-            for mk, mv in val.items():
-                q(f"[data-mail='{tid}'][data-mail-key='{mk}']").fill(str(mv))
-            continue
-        box = q(f"[data-service='{tid}'][data-cfg='{key}']")
-        if box.count() == 0 and q(f"[data-approval='{tid}'][data-cfg='{key}']").count():
-            q(f"[data-approval='{tid}'][data-cfg='{key}']").fill(str(val)); continue
-        if box.evaluate("e => e.tagName") == "SELECT":
-            box.select_option(str(val).lower() if isinstance(val, bool) else str(val))
-        else:
-            box.fill(json.dumps(val, ensure_ascii=False) if isinstance(val, (dict, list)) else str(val))
-    r.page.wait_for_timeout(600)
-
-
-def apply_start(r: Round, start: dict):
-    q = lambda css: r.page.locator(f"#flowEditor {css}")                 # noqa: E731
-    limited = limited_editor(r)
-    if limited is not None:
-        if limited.get_attribute("data-start-kind") != start.get("kind"):
-            raise ScreenMissing(f"시작 방식이 {limited.get_attribute('data-start-kind')!r} (바라는 값 {start.get('kind')!r})")
-        return
-    if start.get("kind") == "human":
-        q("input[name=flowStart][value=human]").check(); r.page.wait_for_timeout(900)
-        if start.get("fields"):
-            set_fields(r, q("#flowStartFields[data-rows-of]").first, start["fields"])
-
-
-def apply_branch(r: Round, fid: str, spec: dict):
-    q = lambda css: r.page.locator(f"#flowEditor {css}")                 # noqa: E731
-    limited = limited_editor(r)
-    if limited is not None:
-        # 읽기 전용 표: 갈림 줄에 적힌 조건의 값 이름이 제공한 연결과 같아야 한다(「그 밖의 경우」 줄은 data-default)
-        row = limited.locator(f"tr[data-row='{fid}']")
-        if row.count() != 1:
-            raise ScreenMissing(f"단계 설정 표에 갈림 줄 '{fid}' 이(가) 없음")
-        if spec.get("default"):
-            if row.get_attribute("data-default") is None:
-                raise ScreenMissing(f"갈림 '{fid}' 이 「그 밖의 경우」가 아님")
-        elif row.get_attribute("data-var") != spec["var"]:
-            raise ScreenMissing(f"갈림 '{fid}' 의 값이 {row.get_attribute('data-var')!r} (바라는 값 {spec['var']!r})")
-        return
-    if spec.get("default"):
-        q(f"input[data-default='{fid}']").check(); r.page.wait_for_timeout(900); return
-    var = q(f"select[data-var='{fid}']")
-    var.select_option(spec["var"]); r.page.wait_for_timeout(900)
-    q(f"select[data-op='{fid}']").select_option(spec.get("op") or "==")
-    box = q(f"[data-value='{fid}']")
-    val = spec.get("value")
-    if box.evaluate("e => e.tagName") == "SELECT":
-        box.select_option(label=str(val))
-    else:
-        box.fill("예" if val is True else "아니요" if val is False else str(val))
-    r.page.wait_for_timeout(500)
-
-
-def flow_check(r: Round) -> tuple[bool, list[str]]:
-    """고른 흐름의 [저장 · 검사](flows.js recheck — 지금 할 일이면 머리의 주 단추 #flowCheck, 아니면 머리의 더 보기 메뉴 안): 끝나면 「검사 결과」 절의
-    알림 줄(#flowMsg)에 「단계 설정을 저장했습니다 …」(또는 못 한 까닭)이, 검사 결과(#flowProblems)에 「구조 검사를 통과했습니다」 또는 고칠 곳 목록(ul.flow-issues)이 나온다. (통과?, 고칠 곳)"""
-    flow_head_act(r, "check")
-    said = r.page.locator("#flowMsg .alert")
-    r.wait(30, lambda: said.count() > 0 and r.page.locator("#flowMsg .lv-wait").count() == 0, every=0.5)
-    r.page.wait_for_timeout(600)
-    saved = "단계 설정을 저장했습니다" in txt(r, "#flowMsg")
-    problems = [x.inner_text().strip() for x in r.page.locator("#flowProblems ul.flow-issues li").all()]
-    passed = saved and r.page.locator("#flowProblems .alert").filter(has_text="구조 검사를 통과했습니다").count() > 0 and not problems
-    return passed, problems or ([] if saved else [txt(r, "#flowMsg")])
-
-
-def flow_head_act(r: Round, what: str):
-    """고른 흐름의 머리(#flowHead)에서 저장 · 검사(check) 또는 판본 등록(register)을 누른다. 머리의 주 단추는 그 흐름이 지금 할 일 하나뿐이라(flows.js primaryOf),
-    지금 차례가 아닌 쪽은 더 보기 메뉴(#flowMore) 안에 있다."""
-    main = r.page.locator(f"#flowHead #flow{what.capitalize()}")
-    if main.count():
-        main.click(); return
-    r.page.wait_for_timeout(800)                                         # 흐름을 막 골랐으면 배포 상태가 와서 머리가 한 번 다시 그려진다 — 그 뒤에 메뉴를 연다
-    r.page.click("#flowMore-trigger")
-    r.page.locator(f"#flowMore-menu [data-flow-{what}]").click()
-
-
-def flow_register(r: Round) -> tuple[bool, str, str | None]:
-    r.wait(10, lambda: r.page.locator("#flowHead #flowRegister, #flowMore-menu [data-flow-register]").count(), every=0.5)
-    flow_head_act(r, "register")
-    msg = r.page.locator("#flowMsg")
-    # 되면 「<이름> 판본 n을 등록했습니다」와 다음 할 일, 안 되면 「판본을 등록하지 못했습니다」와 까닭(flows.js doRegister)
-    r.wait(30, lambda: "등록했습니다" in msg.inner_text() or "등록하지 못했습니다" in msg.inner_text(), every=0.5)
-    text = msg.inner_text().strip()
-    m = re.search(r"판본 (\S+?)(?:을|를) 등록했습니다", text)
-    return bool(m), text, (m.group(1) if m else None)
-
-
 def handover_facts(r: Round, asset: str) -> tuple[list[str], bool]:
     """업무 DB 원천: 그 설비의 열린 작업지시 번호, 도착 예정 부품(발주 중 · 입고 전 구매요청)이 있는가."""
     state = ent(r)
     open_orders = [o["id"] for o in state["cmms"]["work_orders"] if o.get("asset") == asset and o.get("status") not in ("완료", "취소")]
     arriving = any(p.get("asset") == asset and p.get("status") not in ("입고 완료", "취소", "반려") for p in state["erp"]["purchase_requests"])
     return open_orders, arriving
+
+
+def handover_start(r: Round, version: str, notes: str):
+    """[처리 건 시작] → 대화상자: 설비는 목록에서 고르고, 기준 시각은 지금 시각이 채워져 있으며, 비운 칸이 있으면 그 칸이 말하고 시작하지 않는다 → 다 적고 [시작]."""
+    page = r.page
+    r.wait(15, lambda: page.locator("#flowHead #flowStartOpen").count() > 0, every=0.5)
+    page.click("#flowHead #flowStartOpen")
+    box = page.locator("#flowsStart")
+    f, go = (lambda key: box.locator(f"[data-sv='{key}']")), box.locator("[data-go]")      # 창이 열렸는지는 [시작] 단추로 본다(dialog 요소 자신은 크기가 0이다)
+    r.wait(15, lambda: go.is_visible() and f("asset").count() > 0, every=0.5)
+    if box.locator("[data-start-version]").count():
+        box.locator("[data-start-version]").select_option(str(version)); page.wait_for_timeout(800)
+        r.wait(15, lambda: f("asset").count() > 0, every=0.5)
+    sub = box.locator("#flowsStartSub").inner_text()
+    r.check("교대 시작 대화상자가 방금 등록한 판본으로 열렸다", f"판본 {version}" in sub, sub)
+    f("asset").select_option("HYD-01"); f("work_notes").fill(notes)
+    now, shown = datetime.now(), f("as_of").input_value()
+    r.check("교대 시작 대화상자의 기준 시각에 지금 시각이 채워져 있다", bool(shown) and abs((datetime.fromisoformat(shown) - now).total_seconds()) < 180, f"화면 {shown} · 지금 {now:%Y-%m-%dT%H:%M}")
+    go.click(); page.wait_for_timeout(500)
+    r.check("인계할 교대를 비우고 시작하면 그 칸이 말하고 시작하지 않는다", go.is_visible() and bool(txt(r, "#flowsStart [data-err='sv.shift_label']", 1000)), txt(r, "#flowsStart [data-err='sv.shift_label']", 1000),
+            kind="exception", axis=AXES[1])
+    f("shift_label").fill("다음 교대")
+    go.click()
 
 
 @lab("17", [("통합", "교대 인수인계의 입력과 완료 조건 정의하기"), ("통합", "보충 매뉴얼을 추출 · 검토하여 기존 지식에 추가하기"),
@@ -3409,7 +3608,7 @@ def lab_17_shift_handover(r: Round):
     resolve_rows(r, "17")
     page = r.page
     # 116(입력 · 완료 조건 정의)은 119(BPMN 등록 · 실행)보다 앞이다. 흐름 화면의 차례는 가져오기 → 시작 입력 정의(116) → 등록(119)이라 가져오기는
-    # 116의 준비이지 119가 아니다 — 아래 「116행: 시작 입력 항목 = 교대 계약」(flow_register 로 등록하기 전에 잰다)으로 판정한다(2026-11-01: 가져오기 전에
+    # 116의 준비이지 119가 아니다 — 아래 「116행: 시작 입력 항목 = 교대 계약」(등록하기 전에 잰다)으로 판정한다(2026-11-01: 가져오기 전에
     # 목록에 있어야 한다고 본 옛 판정은 가져오기를 119로 잘못 읽었다).
     r.tab("flows")
     before = {x['filename']: x['batch'] for x in r.get(f'{r.process}/api/kg/manuals') if x.get('current')}
@@ -3457,46 +3656,41 @@ def lab_17_shift_handover(r: Round):
     folder = ROOT / 'it/process/definitions'
     xml = (folder / 'shift_handover.bpmn').read_text(encoding='utf8')
     mapping = json.loads((folder / 'shift_handover.mapping.json').read_text(encoding='utf8'))
-    elements = {e.get('id'): e for e in ET.fromstring(xml).iter() if e.get('id')}
-    message, ok = import_flow(r, xml, 'handover.bpmn')
+    message, ok = import_flow(r, xml, 'handover.bpmn')      # 학생 이름의 흐름(ShiftHandover)으로 들어온다 — 이미 있으면 정해 둔 것을 두고 그림만 바꾼다
     r.check('교대 BPMN 가져오기', ok, message)
     if not ok:
         return
-    apply_start(r, mapping['start'])
-    limited = limited_editor(r)
-    keys = ([k for k in (limited.get_attribute("data-start-keys") or "").split(",") if k] if limited is not None
-            else [x.input_value() for x in page.locator("#flowEditor #flowStartFields[data-rows-of] .flow-row-line:not(.flow-row-head) [data-k=key]").all()])
+    did = 'ShiftHandover'
+    # 제공 교대 그림은 제공한 단계 설정이 채워진 채로 들어온다(course_policy). 학생은 단계를 열어 보고, 인계안을 쓰는 세 단계에 내 에이전트를 고른다
+    ready, left = flow_state(r)
+    r.check('제공 교대 그림: 단계마다 할 일이 채워져 있어 고칠 곳이 없다', ready, '; '.join(left))
+    kinds, want = flow_kinds(r), json.loads(json.dumps(mapping))
+    for item in want['tasks'].values():
+        if item.get('agent'):
+            item['agent'] = mine['id']
+    start_row = flow_rows(r)[0]['id']
+    flow_step(r, start_row)
+    page.locator("#flowStepBody [data-f='start.kind.human']").check()
+    keys = [x.input_value() for x in page.locator("#flowStepBody [data-f^='start.'][data-f$='.key']").all()]
+    flow_step_close(r)
     r.check('116행: 시작 입력 항목(설비 · 교대 · 기준 시각 · 작업 메모) = 교대 계약', set(keys) == set(HANDOVER_START), f"화면 {keys} · 계약 {sorted(HANDOVER_START)}")
-    for key, item in mapping['tasks'].items():
-        value = dict(item)
-        if 'agent' in value:
-            value['agent'] = mine['id']
-        apply_task(r, elements[key].get('name'), value)
-    for key, value in mapping['flows'].items():
-        apply_branch(r, key, value)
-    passed, problems = flow_check(r)
-    r.check('교대 시작 폼·역할·작업·분기 검사', passed, '; '.join(problems))
-    if not passed:
+    for row in flow_rows(r):
+        if row['id'] != start_row:
+            flow_step(r, row['id']); flow_answer(r, row['id'], want, kinds); flow_step_close(r)
+    ready, left = flow_state(r)
+    saved = r.get(f'{r.process}/api/flows/{did}')['mapping']
+    r.check('교대 시작 폼·역할·작업·분기를 화면에서 정하면 고칠 곳이 없고, 고른 그대로 저장된다', ready and all((saved['tasks'].get(k) or {}).get('part') == x['part']
+            and (saved['tasks'][k].get('agent') == mine['id'] if x.get('agent') else True) for k, x in want['tasks'].items())
+            and all((saved['flows'].get(k) or {}).get('value') == x.get('value') for k, x in want['flows'].items()), '; '.join(left))
+    if not ready:
         return
     registered, message, version = flow_register(r)
     r.check('교대 별도 정의·판본 등록', registered, message)
     if not registered:
         return
-    did = 'ShiftHandover'
-    # 직접 시작하는 흐름은 머리의 주 단추 [처리 건 시작](#flowStartOpen)이 여는 대화상자(#flowsStart — flows.js openStart)에서 연다. 판본이 여럿이면 시작할 판본을 고른다
-    r.wait(15, lambda: page.locator("#flowHead #flowStartOpen").count() > 0, every=0.5)
-    page.click("#flowHead #flowStartOpen")
-    box = page.locator("#flowsStart")
-    r.wait(15, lambda: box.is_visible() and box.locator("[data-sv='asset']").count() > 0, every=0.5)
-    if box.locator("[data-start-version]").count():
-        box.locator("[data-start-version]").select_option(str(version)); page.wait_for_timeout(800)
-        r.wait(15, lambda: box.locator("[data-sv='asset']").count() > 0, every=0.5)
-    r.check("교대 시작 대화상자가 방금 등록한 판본으로 열렸다", f"판본 {version}" in box.locator("#flowsStartSub").inner_text(), box.locator("#flowsStartSub").inner_text())
-    values = dict(asset='HYD-01', shift_label='다음 교대', as_of=datetime.now(timezone.utc).isoformat(),
-                  work_notes='작업 메모: 정비 완료라고 전달받음. 부품 도착 예정이라고 전달받음. 실제 열린 작업지시와 현재 재고를 대조해야 함.')
-    for key, value in values.items():
-        box.locator(f"[data-sv='{key}']").fill(value)
-    known = instance_ids(r); box.locator('[data-go]').click()
+    # 직접 시작하는 흐름은 배포 없이 머리의 주 단추 [처리 건 시작](#flowStartOpen)이 여는 대화상자(#flowsStart — flows.js openStart)에서 연다. 판본이 여럿이면 시작할 판본을 고른다
+    known = instance_ids(r)
+    handover_start(r, version, '작업 메모: 정비 완료라고 전달받음. 부품 도착 예정이라고 전달받음. 실제 열린 작업지시와 현재 재고를 대조해야 함.')
     inst = new_instance(r, known, did, 30)
     r.check('교대 시작 폼으로 한 처리 건 시작', bool(inst))
     if inst:
@@ -3523,8 +3717,8 @@ def lab_17_shift_handover(r: Round):
             # 이 PC에서 다시 해 견준 결과다(ai_replay.reads_said — 설비 측정값 조회가 있어 교대 인계안에는 늘 붙는다)
             notices = [str((e.get('data') or {}).get('content') or '') for e in r.get(f'{r.process}/api/events?proc_inst_id={pid}&limit=500')
                        if e.get('event_type') == 'task_working' and (e.get('data') or {}).get('type') == 'notice']
-            told = any('결과 글 안의 조회 결과는 판단 때 값입니다' in n for n in notices)      # 서버 문장(ai_replay.reads_said) — 2026-11-20 39e93119a 가 「준비 당시」를 걷었다
-            r.check('키 없는 PC: 재생한 인계안의 조회 결과가 판단 때 값이고 이 PC 와 무엇이 다른지 알린다' + suffix, told, (notices[-1] if notices else '재생 안내 없음')[-200:])
+            told = any('AI가 글을 쓸 때' in n for n in notices)      # 서버 문장(ai_replay.reads_said) — 다른 조회 하나가 한 줄
+            r.check('키 없는 PC: 재생한 인계안의 조회 결과가 AI가 글을 쓸 때 값이고 이 PC 와 무엇이 다른지 알린다' + suffix, told, (notices[-1] if notices else '재생 안내 없음')[-200:])
             # 안내대로 붙인 스킬(my-shift-handover-review)이 저장된 실행이 연 스킬과 같으면 「스킬을 붙이거나 떼어도 같은 답」 안내가 없어야 한다.
             # 2026-11-23 재생 한 바퀴: 저장분이 연 스킬 이름이 달라(`hyd-course-skills:` 머리 · 다른 이름) 이 안내가 붙었는데 위 판정만 보아 통과였다
             said = [n for n in notices if '같은 답을 냅니다' in n]
@@ -3631,8 +3825,8 @@ def lab_91_config_bundle(r: Round):
     bad.write_text("{ 이건 JSON 이 아님", encoding="utf-8")
     r.page.set_input_files("#cfgFile", str(bad))
     r.page.wait_for_timeout(800)
-    broken = txt(r, "#cfgImportMsg")                                      # configBundle.js — 틀린 자리(한국어) + 「[파일 받기]로 받은 출발본 파일 그대로인지 확인하세요」
-    r.human("깨진 파일을 고르면 출발본 파일인지 확인하라는 사람 글로 막는다", broken, "받은 출발본 파일 그대로인지 확인하세요" in broken)
+    broken = txt(r, "#cfgImportMsg")                                      # configBundle.js — 틀린 자리(한국어) + 「「내 구성 파일 받기」로 받은 파일인지 확인하세요」
+    r.human("깨진 파일을 고르면 받은 구성 파일인지 확인하라는 사람 글로 막는다", broken, "받은 파일인지 확인하세요" in broken)
     r.page.set_input_files("#cfgFile", str(path))
     r.page.wait_for_timeout(800)
     # [파일 골라 불러오기]가 여는 파일 고르기 창을 위의 set_input_files 가 대신했다 — 고른 파일의 확인 창이 떠 있다
@@ -3666,7 +3860,7 @@ def lab_92_biz_reset(r: Round):
         for i in left:                                                    # 남은 건은 학생처럼 닫고 잇는다(닫지 않으면 [초기화]가 거절된다)
             close_instance(r, i["proc_inst_id"], "앞서 열어 둔 처리 건을 닫습니다")
         msg = unit_button(r, asset, "biz-reset")
-        r.check(f"{key} [초기화](대기 중) → 수업 시작값", "초기화" in msg and not msg.startswith("실패:"), msg, axis=AXES[3])
+        r.check(f"{key} [초기화](대기 중) → 수업 시작값", "처음 값으로 되돌렸습니다" in msg, msg, axis=AXES[3])
         chip = biz_chip(r, asset)
         r.check(f"{key} [초기화] 뒤 표시 「{label}」", label in chip, chip, axis=AXES[3])
         press = r.page.locator(f"#gwLog .biz-press[data-asset='{asset}']").text_content() or ""      # 화면 아래 「조작 기록」 접기 안(접혀 있어도 글은 있다)

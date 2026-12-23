@@ -1,5 +1,6 @@
 """승인 카드(it/portal/www/approvalCard.js) — 일반 승인 제안 검사 · 진 안의 이유 줄."""
 import pytest
+import json
 
 from www_node import run
 
@@ -27,9 +28,9 @@ def test_진_안의_이유는_승인_카드와_처리_기록이_같은_함수로
     """W1-11 · W1-14: 진 이유 계산이 두 벌이라 승인 카드는 「납기에서 뒤짐」, 처리 기록은 「… +0.26는 앞섬」(조사 고정)으로 달랐다."""
     o = {'id': 'b', 'scoreParts': {'delivery': -0.67, 'forecast': 0.26}}
     rec = {'id': 'a', 'scoreParts': {'delivery': 0, 'forecast': 0}}
-    got = run(FILES, "out([hydApprove.partDiff(DATA.o, DATA.rec, []), hydApprove.partDiff(DATA.o, DATA.rec, [], { numbers: true })])", {'o': o, 'rec': rec})
+    got = run(FILES, "out(hydApprove.partDiff(DATA.o, DATA.rec, []))", {'o': o, 'rec': rec})
     # 점수 항목의 이름은 무엇을 견준 축인지 말한다 — 「예측에서 앞섬」은 무엇의 예측인지 화면에 없었다(06 화면 훑기 2026-11-20). 순위 식의 그 항목은 예측 유온이 한계(55 ℃)에서 떨어진 여유다
-    assert got == ['납기에서 뒤짐 · 예측 유온 여유에서 앞섬', '납기 -0.67에서 뒤짐 · 예측 유온 여유 +0.26에서 앞섬']
+    assert got == '납기에서 뒤짐 · 예측 유온 여유에서 앞섬'
 
 
 def test_판단_서비스가_고른_1순위는_AI_추천이_아니라_추천안_1순위와_규칙_문장으로_말한다():
@@ -41,8 +42,8 @@ def test_판단_서비스가_고른_1순위는_AI_추천이_아니라_추천안_
            'precedent': {'n': 2, 'share': 0.5, 'reasons': []}}
     d = {'id': 'D-1', 'recommended': 'skill:sop-cool-11', 'options': [opt], 'evaluation_mode': 'execution', 'execution_checked': True,
          'explanation': '1순위 팬 최대 운전.'}
-    got = run(FILES, r"out(hydApprove.html(DATA, null).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))", d)
-    assert '추천안 (1순위)' in got and '판단 서비스 설명 전문 (규칙 문장)' in got, got
+    got = run(FILES, r"out(hydApprove.choicesHtml(DATA, null, { pending: true }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))", d)
+    assert '추천안' in got and '판단 서비스의 설명 전문' in got, got
     assert 'AI 에이전트 추천' not in got and '에이전트 설명 전문' not in got and '판단 엔진' not in got, got
     assert '과거 같은 선택 2건(지금 지식에 있는 선례만 셉니다 — 승인해도 늘지 않습니다)' in got, got
 
@@ -55,7 +56,7 @@ FOLLOW = {'rule': 'rule:ts1-hard', 'effect': 'EXCLUDE', 'annotation': '확인되
 def test_모든_안이_같은_까닭으로_제외되면_그_까닭을_한_번만_화면_말로_낸다():
     """독립 검토 가-3: 네 안이 같은 사유로 제외됐는데 같은 긴 문장이 네 번 되풀이되고 내부 이름(forecast_ts1)과 학생이 할 수 없는 지시가 나왔다."""
     d = {'recommended': None, 'options': [{'id': f's{i}', 'name': n, 'feasible': False, 'violations': [STALE, FOLLOW]} for i, n in enumerate(['팬 최대 운전', '쿨러 핀 세척'])]}
-    got = run(FILES, "const s = hydApprove.noneSummary(DATA); out([s.same, s.reasons, hydApprove.html(DATA, null, { pending: true })])", d)
+    got = run(FILES, "const s = hydApprove.noneSummary(DATA); out([s.same, s.reasons, hydApprove.noneHtml(DATA)])", d)
     assert got[0] is True
     assert got[1] == ['현재 조치 예측을 확인할 수 없습니다: 설비 상태가 15초 전 값이라 지금 예측에 쓸 수 없습니다(15초 이내만)']      # 운영자에게 하는 말 · 다른 값을 몰라 따라 걸린 규칙은 뺀다
     visible = got[2].split('<details')[0]      # 접기 밖(첫 화면)
@@ -69,3 +70,42 @@ def test_안마다_제외된_까닭이_다르면_한_문장으로_뭉뚱그리�
     d = {'recommended': None, 'options': [{'id': 'a', 'name': '팬 최대 운전', 'feasible': False, 'violations': [STALE]}, {'id': 'b', 'name': '쿨러 핀 세척', 'feasible': False, 'violations': [other]}]}
     got = run(FILES, "const s = hydApprove.noneSummary(DATA); out([s.same, s.reasons, s.per.map(r => r.reasons)])", d)
     assert got[0] is False and got[1] == [] and got[2][1] == ['정비 인력이 없습니다']
+
+
+def test_한_안이_같은_지표를_좋게도_나쁘게도_움직이면_두_칸에_모순되게_적지_않고_따로_말한다():
+    """2026-12-23 포털 점검: 「팬 최대 운전과 부하 80 %」의 전력 사용량이 「좋아지는 것」과 「감수할 것」에 모두 나왔다(팬은 더 쓰고, 부하를 낮추면 덜 쓴다)."""
+    gain = lambda n, c=False: {'name': n, 'conditional': c}
+    both = {'id': 'b', 'name': '팬 최대 운전과 부하 80 %', 'feasible': True, 'kind': 'control', 'actions': [], 'gains': [gain('전력 사용량'), gain('인터록 여유'), gain('품질', True)],
+            'losses': [gain('전력 사용량'), gain('생산량')]}
+    d = {'id': 'D-1', 'recommended': 'b', 'options': [both]}
+    want = [['좋아지는 것', '인터록 여유', ''], ['감수할 것', '생산량', ''], ['좋아지기도 나빠지기도 하는 것', '전력 사용량', '']]      # 값 칸에는 조건 없이 걸리는 것만, 까닭 줄에는 조건이 붙은 것도 따로
+    facts, text = run(FILES, r"out([hydApprove.reasonFacts(DATA.options[0], DATA), hydApprove.whyLines(DATA.options[0], DATA).replace(/<\/span><span class=.opts-line.>/g, ' | ').replace(/<[^>]+>/g, '')])", d)
+    assert facts == want, facts
+    assert text == ' | '.join([f'{k} {v}' for k, v, _ in want] + ['조건에 따라 달라지는 것 — 품질']), text
+
+
+def test_두_사람이_승인하고_미달이면_다시_판단하는_흐름도_저마다_자기_차례의_일을_말한다(monkeypatch):
+    """2026-12-23 새 눈 검토: 승인(운전원) → 승인(팀장) → 냉각 명령 → 효과 확인 → 미달이면 다시 판단. 첫 승인의 문장이 다음 승인의 문장을 부르고, 그것이 되돌아온 길의 첫 승인을
+    「다음 승인」으로 보고 다시 불러 끝나지 않았다(RangeError — 「내가 할 일」 판이 비었다). 팀장 판에는 「승인하면 운전원 승인으로」라고 나올 뻔했다."""
+    from memory_world import COURSE, World, fan
+    from procsvc import main
+    from student_drawing import L, MSG, OK, make, report
+    CO = COURSE["c3_cooling"][2]["tasks"]
+    AGENT, APPROVE, COMMAND, OBSERVE = CO["T_agent"], CO["T_approve"], CO["T_cmd"], CO["T_reobs"]
+    world = World(monkeypatch)
+    n = [("startEvent", "S", "경보", 0, 0, MSG), ("task", "A1", "판단", 0, 1), ("userTask", "A2", "운전원 승인", 1, 2), ("exclusiveGateway", "G", "승인?", 1, 3), ("userTask", "A3", "팀장 승인", 1, 4), ("exclusiveGateway", "G2", "팀장도?", 1, 5),
+         ("serviceTask", "C", "냉각 명령", 2, 6), ("serviceTask", "O", "효과 확인", 2, 7), ("exclusiveGateway", "H", "회복?", 2, 8), ("serviceTask", "R", "결과 보고", 2, 9), ("endEvent", "E", "끝", 2, 10),
+         ("serviceTask", "X", "반려 보고", 0, 6), ("endEvent", "E2", "반려", 0, 7)]
+    f = [("F1", "S", "A1"), ("F2", "A1", "A2"), ("F3", "A2", "G"), ("F4", "G", "A3", "승인"), ("FX", "G", "X", "반려"), ("F5", "A3", "G2"), ("F6", "G2", "C", "승인"), ("FZ", "G2", "X", "반려"),
+         ("F7", "C", "O"), ("F8", "O", "H"), ("F9", "H", "R", "회복"), ("F10", "H", "A1", "미달"), ("F11", "R", "E"), ("FY", "X", "E2")]
+    m = {"name": "두 승인 · 다시 판단", "start": {"kind": "alert", "patterns": ["COOLER_DEGRADATION"]}, "lanes": {}, "timers": {},
+         "flows": {"F4": OK, "FX": {"default": True}, "F6": OK, "FZ": {"default": True}, "F9": {"op": "==", "value": True, "var": "recovered"}, "F10": {"default": True}},
+         "tasks": {"A1": AGENT, "A2": APPROVE, "A3": dict(APPROVE, role="설비보전팀장"), "C": COMMAND, "O": OBSERVE, "R": report("정상", "회복"), "X": report("반려", "{approval_reason}")}}
+    world.deploy(make("Process_d", "흐름", L, n, f, (), {"G": "FX", "G2": "FZ", "H": "F10"}), m, "Process_d")
+    c = world.alert(); c.judge([fan()])
+    view, d = (json.loads(json.dumps(x, ensure_ascii=False, default=str)) for x in (c.view, main.book[c.values["decision_id"]]))
+    say = lambda step: run(FILES, "const r = hydApprove.outlook(DATA.def, DATA.step, DATA.d.options[0], DATA.d, {}); out([r.lines.join(' '), r.toast])", {"def": view["definition"], "step": step, "d": d})      # noqa: E731
+    ids = {a["name"]: a["id"] for a in view["definition"]["activities"]}
+    first, second = say(ids["운전원 승인"])[0], say(ids["팀장 승인"])[0]
+    assert first.startswith("승인하면 팀장 승인으로 넘어갑니다. 그 승인까지 끝나면 쿨러 팬 속도를"), first
+    assert second.startswith("승인하면 쿨러 팬 속도를") and "운전원 승인" not in second and "효과" in second, second

@@ -39,13 +39,13 @@ def test_보류는_작업을_멈춤으로_두고_근거와_함께_기록하며_�
     row = repo.get_workitem(wid)
     assert (row['status'], row['consumer'], row['draft']['_deferral']['reason']) == ('PENDING', None, ASSESSMENT['reason'])
     assert _defer(repo, wid) == receipt, '같은 요청 id · 같은 내용이면 같은 영수증'
-    with pytest.raises(ValueError, match='같은 요청 id로 다른 내용'):
+    with pytest.raises(ValueError, match='이미 보낸 요청과 내용이 다릅니다'):
         _defer(repo, wid, assessment=dict(ASSESSMENT, reason='다른 사유'))
 
 
 @pytest.mark.parametrize('prepare, words', [
-    (lambda repo: _task(repo, status='COMPLETED'), '세대가 아닙니다'),
-    (lambda repo: _task(repo, generation=1), '세대가 아닙니다'),                   # 다시 수행된 처리 건의 옛 세대 작업
+    (lambda repo: _task(repo, status='COMPLETED'), '이 차수는 이제 쓰지 않습니다'),
+    (lambda repo: _task(repo, generation=1), '이 차수는 이제 쓰지 않습니다'),                   # 다시 수행된 처리 건의 옛 세대 작업
     (lambda repo: _task(repo, agent=False), 'AI 단계만'),
 ])
 def test_끝났거나_옛_세대이거나_사람_단계면_보류를_받지_않는다(repo, prepare, words):
@@ -90,7 +90,7 @@ def test_보류와_업무_결과를_섞으면_거절한다():
 def test_다시_평가는_그_보류를_기다리는_작업만_새_실행으로_되돌리고_같은_요청은_한_번만_한다(repo):
     wid = _task(repo)
     receipt = _defer(repo, wid)
-    with pytest.raises(ValueError, match='그 보류에 대한 다시 평가'):
+    with pytest.raises(ValueError, match='지금 다시 평가를 기다리고 있지 않습니다'):
         task_deferral.reassess(repo, TENANT, wid, deferral_id='other', request_id='R-1', by='user:me', reason='새 근거')
     done = task_deferral.reassess(repo, TENANT, wid, deferral_id=receipt['id'], request_id='R-1', by='user:me', reason='재고 다시 확인')
     row = repo.get_workitem(wid)

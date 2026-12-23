@@ -1,4 +1,6 @@
 """조치 카드 판단(procsvc/decisions.py) — 승인 대기 → 승인 · 거절, 역할 등급, 한 작업 · 세대 한 판단."""
+import copy
+
 import pytest
 
 from procsvc import decisions
@@ -56,8 +58,94 @@ def test_승인_없이_처리_건이_끝나면_판단도_끝나고_그_뒤_승�
     d = _decision()
     decisions.close_unapproved(d, '조치 전 해소')
     assert (d['state'], d['history'][-1]['state'], d['history'][-1]['reason']) == ('CLOSED_UNAPPROVED', 'CLOSED_UNAPPROVED', '조치 전 해소')
-    with pytest.raises(ValueError, match='승인 없이 처리 건이 끝났습니다'):
+    with pytest.raises(ValueError, match='승인이 끝나기 전에 처리 건이 끝났습니다'):
         decisions.approve(d, 'a', 'user:x', 'role:operator')
+
+
+def _two_people():
+    """구매 담당이 승인할 안 둘과, 그 뒤에 구매팀장 승인 단계가 하나 더 있는 판단."""
+    roles = {'role:buyer': {'name': '구매 담당', 'level': 2}, 'role:boss': {'name': '구매팀장', 'level': 3}, 'role:op': {'name': '운전원', 'level': 1}}
+    options = [{'id': i, 'name': i, 'feasible': True, 'approver': {'id': 'role:buyer', 'name': '구매 담당', 'level': 2}, 'actions': [],
+                'evaluation_mode': 'execution', 'execution_checked': True} for i in ('a', 'b')]
+    return decisions.new({'id': 'D-2', 'recommended': 'a', 'roles': roles, 'options': options, 'evaluation_mode': 'execution', 'execution_checked': True})
+
+
+BOSS = {'todo': 'w-2', 'name': '구매팀장 승인', 'role': 'role:boss', 'role_name': '구매팀장'}
+
+
+def test_승인은_단계마다_하나씩_남고_다음_승인이_있는_동안_판단은_승인_대기다():
+    d = _two_people()
+    decisions.approve(d, 'b', 'user:x', 'role:buyer', '납기', step={'todo': 'w-1', 'name': '구매 담당 승인', 'role': 'role:buyer'})
+    assert d['state'] == 'APPROVED'
+    decisions.await_next(d, BOSS)
+    assert d['state'] == 'PENDING_APPROVAL' and [decisions.approver_roles(d, o) for o in d['options']] == [[], ['role:boss']]
+    with pytest.raises(ValueError, match='앞에서 승인한 안은 「b」입니다'):
+        decisions.approve(d, 'a', 'user:x', 'role:boss', step=BOSS)
+    with pytest.raises(PermissionError, match='이 승인은 구매팀장 이상의 역할이 합니다'):
+        decisions.approve(d, 'b', 'user:x', 'role:buyer', step=BOSS)
+    decisions.approve(d, 'b', 'user:y', 'role:boss', '예산 확인', step=BOSS)
+    assert d['state'] == 'APPROVED' and [(a['todo'], a['role'], a['reason']) for a in d['approvals']] == [
+        ('w-1', 'role:buyer', '납기'), ('w-2', 'role:boss', '예산 확인')]
+    assert (d['approvedBy'], d['approvedRole']) == ('user:x', 'role:buyer'), '안을 고른 사람은 첫 승인자다'
+
+
+def test_다음_승인자가_반려하면_앞_승인은_이력으로_남고_판단은_반려다():
+    d = _two_people()
+    decisions.approve(d, 'a', 'user:x', 'role:buyer', step={'todo': 'w-1', 'role': 'role:buyer'})
+    decisions.await_next(d, BOSS)
+    assert decisions.may_reject(d, 'role:boss', BOSS) and not decisions.may_reject(d, 'role:buyer', BOSS)
+    decisions.reject(d, 'user:y', '예산 없음', role='role:boss', step=BOSS)
+    assert d['state'] == 'REJECTED' and d['rejected']['role'] == 'role:boss' and len(d['approvals']) == 1
+    with pytest.raises(ValueError, match='이미 반려됐습니다'):
+        decisions.approve(d, 'a', 'user:y', 'role:boss', step=BOSS)
+
+
+def test_흐름이_더_높은_역할에게_맡긴_첫_승인은_그_역할이_한다():
+    with pytest.raises(PermissionError, match='구매팀장 이상'):
+        decisions.approve(_two_people(), 'a', 'user:x', 'role:buyer', step=BOSS)
+
+
+def test_같은_판단의_승인으로_돌아오면_앞_승인을_이력으로_옮기고_다시_고르게_한다():
+    d = _two_people()
+    decisions.approve(d, 'a', 'user:x', 'role:buyer')
+    assert decisions.reissue(d, {d['id']: d}) is None and decisions.ask_again(d)
+    assert (d['state'], d['chosen'], d['approvals'], len(d['past_approvals'])) == ('PENDING_APPROVAL', None, [], 1)
+    decisions.approve(d, 'b', 'user:x', 'role:buyer')
+    assert d['chosen'] == 'b'
+
+
+def test_거래를_이미_낸_판단은_열지_않고_같은_안을_새_번호로_다시_묻는다():
+    """업무 시스템은 한 판단의 같은 거래를 한 번만 받는다 — 같은 번호로 다시 물으면 둘째 발주 · 정비 요청이 거절된다."""
+    d = _two_people()
+    decisions.approve(d, 'a', 'user:x', 'role:buyer')
+    d['executions'] = [{'ref': 'PR-1'}]
+    before = {k: d[k] for k in ('state', 'chosen', 'executions')}
+    assert not decisions.ask_again(d)
+    book = {d['id']: d}
+    again = decisions.reissue(d, book)
+    assert (again['id'], again['state'], again['chosen'], again['approvals'], again['executions']) == (d['id'] + '-2', 'PENDING_APPROVAL', None, [], [])
+    assert again['options'] == d['options'] and {k: d[k] for k in before} == before and len(d['approvals']) == 1
+    book[again['id']] = again
+    assert decisions.reissue(d, book) is again                      # 도중에 끊겨 다시 불려도 하나
+    decisions.approve(again, 'b', 'user:x', 'role:buyer')
+    again['executions'] = [{'ref': 'PR-2'}]
+    assert decisions.reissue(again, book)['id'] == d['id'] + '-3'
+
+
+@pytest.mark.parametrize('sent', [False, True], ids=['낸 거래 없음', '정비 요청을 냄'])
+def test_값을_바꿔_승인한_판단으로_돌아오면_바꾼_안_하나가_아니라_처음의_안을_모두_다시_고른다(sent):
+    """2026-12-23 진짜 서버: 팬 80 %로 바꿔 승인한 뒤 미달로 되돌아온 승인 화면이 고를 안 없이 「을(를) 승인할까요?」로 비어 있었다."""
+    first = _two_people()
+    changed = dict(copy.deepcopy(first), options=[dict(first['options'][0], name='바꾼 안')], original_decision=copy.deepcopy(first), review_id='REV-1')
+    decisions.approve(changed, 'a', 'user:x', 'role:buyer')
+    if sent:
+        changed['executions'] = [{'ref': 'WO-1'}]
+        again = decisions.reissue(changed, {changed['id']: changed})
+    else:
+        again = changed
+        assert decisions.ask_again(again) and len(again['past_approvals']) == 1 and again['id'] == first['id'] and len(again['history']) > 1
+    assert (again['options'], again['state'], again['approvals'], again['chosen']) == (first['options'], 'PENDING_APPROVAL', [], None)
+    assert 'original_decision' not in again and 'review_id' not in again
 
 
 def test_없는_카드를_고르면_판단과_카드_id_를_말한다():

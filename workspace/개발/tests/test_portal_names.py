@@ -58,7 +58,7 @@ def test_시드가_지우는_옛_노드의_id는_이름_재료에_넣지_않는�
 def test_화면_이름은_id_로_정해_시드_이름이_바뀌어도_전문어가_돌아오지_않는다(course_graph):
     """넘김 FW → FT: 쉬운 말 표가 옛 시드 이름을 열쇠로 써 「이상 감지기 (CEP)」 · 영문 high · medium · low 가 화면에 돌아왔다."""
     names = build(course_graph)
-    assert (names['sys:cep'], names['sys:scada'], names['sys:historian'], names['sys:process']) == ('센서 경보 감지기', '설비 제어', '센서 기록', '업무 처리')
+    assert (names['sys:cep'], names['sys:scada'], names['sys:historian'], names['sys:process']) == ('센서 경보 감지기', '설비 제어', '센서 기록', '흐름 엔진')
     assert 'high 1' not in names['rule:rank-value'] and '높음 1 · 중간 0.6 · 낮음 0.3' in names['rule:rank-value']
 
 
@@ -72,7 +72,8 @@ def test_쉬운_말_표가_재료와_어긋나면_조용히_넘기지_않고_멈
 
 
 def test_쉬운_말_표가_맞으면_표의_id_는_그_이름_나머지는_낱말만_바꾼다():
-    names = {**{i: 'x' for i in portal_names.PLAIN}, 'r': '정비 작업지시 · high 1 · medium 0.6 · low 0.3', 'w': '정비 작업지시 발행'}
+    names = {**{i: 'x' for i in portal_names.PLAIN}, 'r': '정비 작업지시 · high 1 · medium 0.6 · low 0.3', 'w': '정비 작업지시 발행',
+             **{f'word:{n}': word for n, (word, _) in enumerate(portal_names.WORDS)}}      # 표의 낱말은 모두 어느 이름엔가 있어야 한다(없으면 시드가 바뀐 것이라 실패한다)
     out = portal_names.display_names(names)
     assert out['sys:cep'] == '센서 경보 감지기'
     assert out['r'] == '정비 요청 · 높음 1 · 중간 0.6 · 낮음 0.3' and out['w'] == '정비 요청 발행'

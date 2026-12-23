@@ -214,9 +214,9 @@ def test_키_없는_PC의_교대_초안은_녹화를_재생해_제출하고_이_
     task = task_of(course.rt, inst['proc_inst_id'], DRAFT)
     assert task['status'] == 'SUBMITTED', friendly(course.rt, task['id'])
     notes = [str(e['data'].get('content')) for e in events_of(course.rt, task['id'], 'task_working')]
-    # 그 한 줄도 재생 모드 · 준비된 글이라는 사정을 말하지 않는다 — 사실만(조회 결과는 판단 때 값이고 지금 값과 다르다, 2026-11-20)
+    # 그 한 줄도 재생 모드 · 준비된 글이라는 사정을 말하지 않는다 — 사실만(무엇이 AI가 글을 쓸 때 어땠고 지금 어떤지, 2026-11-20)
     assert not [n for n in notes if '재생' in n or '강사' in n or '녹화' in n or '준비된' in n], notes
-    said = [n for n in notes if '조회 결과는 판단 때 값' in n]
+    said = [n for n in notes if 'AI가 글을 쓸 때' in n]
     assert len(said) == 1 and '같은 답을 냅니다' not in said[0], notes
     assert relay.requests == [] and ledger_runs(course.dsn) == []        # 재생은 관문 · 중계를 부르지 않는다
 
@@ -283,7 +283,7 @@ def test_키_없는_PC의_질문은_강의에서_다룬_질문에만_답한다(c
         assert after['state'] in ('submitted', 'done'), after['message']
     else:
         assert after['state'] == 'failed'
-        assert '준비된 질문에만 답합니다' in after['message'] and 'RuntimeError' not in after['message']
+        assert '저장된 답이 있는 질문에만 답합니다' in after['message'] and 'RuntimeError' not in after['message']
 
 
 @pytest.mark.parametrize('own', [False, True], ids=['기본 제공 에이전트', '스킬을 붙인 내 에이전트'])
@@ -504,7 +504,7 @@ def test_사람에게_되물은_질문은_답하지_않고_사유와_함께_닫�
     view = ask_question(course.rt, question)
     task = _asked_back(course, worker, view['id'], doc['runs'][0])
     said = ask.view(course.rt, view['id'])
-    assert said['state'] == 'asking' and '답하지 않으려면 사유를 적고 닫을 수 있습니다' in said['message'], said
+    assert said['state'] == 'asking' and '사유를 적고 닫으세요' in said['message'], said
     # 질문한 사람의 내 작업함에 그 되물음이 보인다(전에는 질문하기 처리 건의 담당 · 참여자가 답변 에이전트뿐이라 아무에게도 보이지 않았다 — inbox.question_people)
     assert [a['id'] for a in inbox.inbox_view(course.rt, OPERATOR['by'])['asked']] == [task['id']]
     status, out = _close(course, task, '고객센터 번호는 이 시스템에서 다룰 질문이 아님')
@@ -523,7 +523,7 @@ def test_사람에게_되물은_질문은_답하지_않고_사유와_함께_닫�
             course.world.restart()
         said = ask.view(course.rt, view['id'])
         assert said['state'] == 'closed' and task_of(course.rt, view['id'])['status'] == 'CANCELLED', (when, said)
-        assert said['message'] == '사람이 닫은 질문입니다 — 사유: 고객센터 번호는 이 시스템에서 다룰 질문이 아님', said   # 내부 기록 꼬리표 없이
+        assert said['message'] == '사람이 닫은 질문입니다. 사유: 고객센터 번호는 이 시스템에서 다룰 질문이 아님', said   # 내부 기록 꼬리표 없이
         assert course.rt.repo.get_instance(view['id'])['status'] == 'COMPLETED', when
     assert worker('live', RecordedCli(doc['runs'][0])).poll_once() == 0 and len(relay.requests) == calls
 

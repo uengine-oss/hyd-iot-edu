@@ -28,9 +28,9 @@ CONTENT = {'flows': [{'definition_id': 'my_flow'}], 'agents': [{'id': 'agent:min
 
 @pytest.mark.parametrize('rows, error', [
     ([{'kind': 'flows', 'asset_id': 'my_flow', 'label': '사례 1'}], None),
-    ([{'kind': 'flows', 'asset_id': 'other', 'label': '사례 1'}], '자산이 없거나 중복'),
-    ([{'kind': 'agents', 'asset_id': 'agent:mine', 'label': 'a'}] * 2, '자산이 없거나 중복'),
-    ('목록 아님', '목록이어야'),
+    ([{'kind': 'flows', 'asset_id': 'other', 'label': '사례 1'}], '없거나 두 번 있습니다'),
+    ([{'kind': 'agents', 'asset_id': 'agent:mine', 'label': 'a'}] * 2, '없거나 두 번 있습니다'),
+    ('목록 아님', '읽을 수 없습니다'),
 ], ids=['있는 자산', '없는 자산', '같은 자산 두 번', '목록 아님'])
 def test_가져오는_꼬리표는_묶음에_있는_자산에_한_번씩만_붙는다(rows, error):
     if error is None:

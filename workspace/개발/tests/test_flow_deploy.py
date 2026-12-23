@@ -5,6 +5,7 @@ import uuid
 
 import pytest
 
+from hydcommon.words import josa
 from procsvc import flow_deploy
 
 CLASS_FLOWS = {'c3_cooling', 'c3_pm', 'c3_spare'}
@@ -61,7 +62,7 @@ def _heads(world):
     ({'by': ' '}, 400, '담당자 정보 없이 온 요청'),                    # 사람 칸은 있으나 비었다
     ({}, 400, '담당자 정보 없이 온 요청'),                             # 사람 칸이 없다
     ({'by': '수강생 김'}, 403, '담당자 정보 없이 온 요청'),         # 이름만 적은 자유 입력 — 배포 이력에 지어낸 이름이 남던 것(FW2)
-    ({'by': 'user:nobody'}, 403, '없는 사람 사용자입니다: user:nobody'),
+    ({'by': 'user:nobody'}, 403, '등록되지 않은 사용자입니다: user:nobody'),
 ], ids=['빈 칸', '칸 없음', '자유 입력', '없는 사람'])
 def test_되돌린_사람이_등록된_사람이_아니면_되돌리지_않는다(world, student_deployed, body, status, words):
     got, out = world.api('POST', '/api/flows/deploy-reset', body)
@@ -92,9 +93,9 @@ def test_기준과_비교의_기준은_흐름마다_그_경보를_원래_여는_
     rt = world.rt
     base = flow_deploy.compare_base(rt, student_cooling)
     assert base['definition'] == 'c3_cooling' and base['pattern'] == 'COOLER_DEGRADATION'   # 이 흐름이 없을 때 냉각 경보를 여는 흐름
-    assert base['why'] == '이 흐름이 없을 때 같은 경보를 여는 흐름'                        # 까닭 문장에 경보 코드가 없다 — 이름표는 화면이 pattern 으로(FW2)
+    assert base['why'] == '이 흐름이 없으면 같은 경보를 받는 흐름'                        # 까닭 문장에 경보 코드가 없다 — 이름표는 화면이 pattern 으로(FW2)
     assert flow_deploy.compare_base(rt, rt.defn.id) == {'definition': rt.defn.id, 'version': rt.base_version, 'name': rt.defn.name,
-                                                        'pattern': None, 'why': '기준 흐름의 기준 판본'}
+                                                        'pattern': None, 'why': '이 흐름의 처음 판본'}
     assert flow_deploy.compare_base(rt, 'c3_cooling') is None                                # 강사가 설치한 수업 흐름 — 그 자체가 기준
     assert flow_deploy.compare_base(rt, 'shift_handover') is None                            # 경보로 시작하지 않는 흐름
 
@@ -102,9 +103,29 @@ def test_기준과_비교의_기준은_흐름마다_그_경보를_원래_여는_
 def test_기준과_비교는_같은_흐름이면_같다고_하고_기준이_없으면_까닭과_함께_거절한다(world, student_cooling):
     status, same = world.api('GET', f'/api/flows/deploy-compare?definition={student_cooling}&version=1')
     assert status == 200 and same['reference']['definition'] == 'c3_cooling' and same['same'] is True, same
-    assert same['summary'] == f"「{same['reference']['name']}」와 같습니다"
+    assert same['summary'] == josa(f"「{same['reference']['name']}」", '과') + ' 같습니다'
     status, out = world.api('GET', '/api/flows/deploy-compare?definition=c3_cooling')
-    assert status == 409 and '견줄 기준 흐름이 없습니다' in out['detail'], out
+    assert status == 409 and '비교할 기준 흐름이 없습니다' in out['detail'], out
+
+
+def test_내_흐름_하나만_경보에서_내리면_그_경보는_앞_흐름이_받고_판본은_남는다(world, student_cooling):
+    """전에는 내 흐름을 내리는 길이 [기준 흐름으로 되돌리기](모두 내림) 하나였다 — 9회차에서 흐름 넷 가운데 하나만 내린다."""
+    rt = world.rt
+    before = next(f for f in flow_deploy.routes(rt)['flows'] if f['definition'] == 'c3_cooling')
+    assert before['state'] == 'none' and before['taken'][0]['by']['definition'] == student_cooling        # 내 흐름이 대신 받는 동안 기본 흐름은 「운영 중」이 아니다
+    status, out = world.api('POST', f'/api/flows/{student_cooling}/withdraw', {'by': 'user:me', 'reason': ' '})
+    assert status == 409 and '까닭을 적으세요' in out['detail']['reason'] and student_cooling in _heads(world), out                                          # 까닭을 적어야 한다
+    status, out = world.api('POST', f'/api/flows/{student_cooling}/withdraw', {'by': 'user:me', 'reason': '실습 끝'})
+    try:
+        assert status == 200 and out['alerts'][0]['by']['definition'] == 'c3_cooling' and '경보에서 내렸습니다' in out['message'], out
+        assert student_cooling not in _heads(world) and flow_deploy.route_definition(rt, 'COOLER_DEGRADATION').id == 'c3_cooling'
+        assert student_cooling in rt.repo.withdrawn_flows('hyd') and 'c3_cooling' not in rt.repo.withdrawn_flows('hyd')        # 목록이 「배포 전」이 아니라 「경보에서 내림」이라 말한다
+        assert rt.repo.get_proc_def(student_cooling, 'hyd', version='1')
+        assert world.api('POST', f'/api/flows/{student_cooling}/withdraw', {'by': 'user:me', 'reason': '또'})[0] == 409
+        assert world.api('POST', '/api/flows/c3_cooling/withdraw', {'by': 'user:me', 'reason': '기본'})[0] in (403, 409)
+    finally:
+        rt.deploy_definition(student_cooling, '1', 'user:me', '고정물이 내릴 수 있게')
+    assert student_cooling not in rt.repo.withdrawn_flows('hyd')        # 다시 배포하면 내린 흐름이 아니다
 
 
 def test_수업_흐름의_새_판본이_배포돼도_학생_흐름이_맡은_경보를_가져가지_않는다(world, student_cooling):

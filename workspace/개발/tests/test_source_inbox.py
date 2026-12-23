@@ -45,7 +45,7 @@ def test_늦게_온_옛_상태는_최신_상태를_덮지_않는다(world):
 
 def test_시각이_없는_상태는_무엇이_잘못_들어왔는지_접수_기록으로_남긴다(world):
     row = world.receive(topics.K_STATUS, {'asset': 'HYD-02', 'state': 'RUN'})
-    assert row['status'] == 'INVALID' and 'timestamp' in row['error']
+    assert row['status'] == 'INVALID' and '관측 시각(t)이 없습니다' in row['error']
 
 
 def test_명령_응답은_접수_기록으로_남고_최신_상태가_그_접수를_가리킨다(world):

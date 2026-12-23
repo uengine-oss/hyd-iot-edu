@@ -1,6 +1,7 @@
 """흐름 가져오기 API(procsvc/flows_api.py) — 학생이 포털에서 누르는 길 그대로(가져오기 · 검사 · 매핑 저장 · 등록 · 지우기 · 되돌리기), 수업 단계.
 
-거절은 모두 같은 모양 {reason, problems?}이고, 누른 사람(by)이 감사 기록에 남는다. 강사가 설치한 수업 흐름은 읽기만 한다.
+거절은 모두 같은 모양 {reason, problems?}이고, 누른 사람(by)이 감사 기록에 남는다. 기본 제공 흐름은 읽기만 하고, 내 흐름은 수업 단계에서도 등록까지 연다.
+학생이 그린 그림(쿨러 경보 · 정기 정비 · 예비품 구매 · 교대)이 검사에서 어떻게 되는지는 test_학생그림_검사 가 본다.
 """
 import copy
 import json
@@ -8,7 +9,6 @@ import json
 import pytest
 
 from procsvc.course_policy import HANDOVER, TEXT_MAX
-from test_student_system_link import pbl          # noqa: F401 — pbl 은 고정물(PBL 단계를 연다)
 
 FLOW = 'ShiftHandover'
 ME = 'user:me'                     # 이 PC의 담당자(시드 사용자 표의 사람 한 명) — 누른 사람 칸은 이 user id 만 받는다
@@ -16,8 +16,8 @@ ME = 'user:me'                     # 이 PC의 담당자(시드 사용자 표의
 
 @pytest.fixture
 def handover(world):
-    """제공 교대 그림을 가져온 상태 — 실습 순서 그대로. 수업 단계의 가져오기는 제공 연결(매핑)을 채워 돌려준다(화면은 흐름 이름 · 초안
-    에이전트만 연다). 앞 테스트가 등록한 ShiftHandover 판본 · 초안은 먼저 지운다."""
+    """제공 교대 그림을 가져온 상태 — 실습 순서 그대로. 제공 그림이면 가져오기가 제공한 단계 설정을 채워 돌려준다. 앞 테스트가 등록한 ShiftHandover
+    판본 · 초안은 먼저 지운다."""
     status, out = world.api('DELETE', f'/api/flows/{FLOW}?by={ME}')
     assert status in (200, 404), out                 # 앞 테스트가 남긴 것이 있으면 지움 · 없으면 404(지울 것 없음)
     status, view = world.api('POST', '/api/flows/import', {'xml': HANDOVER['xml'], 'file_name': 'shift-handover.bpmn'})
@@ -26,9 +26,7 @@ def handover(world):
     return view
 
 
-def test_수업_단계에서_제공_교대_그림을_가져오면_잠긴_칸까지_제공_연결로_채워_바로_등록할_수_있다(world, handover):
-    """한바퀴3 고침: 화면이 흐름 이름 · 초안 에이전트 말고는 잠그는데(flows.js W3-08) 가져오기는 자동 연결(빈 실행 기능 칸)을 돌려줘, 학생은
-    잠긴 칸을 채울 길이 없어 등록할 수 없었다. 시험은 매핑을 API 로 직접 넣어(학생에게 없는 길) 이 틈을 못 봤다."""
+def test_제공_교대_그림을_가져오면_제공한_단계_설정으로_채워_바로_등록할_수_있다(world, handover):
     assert handover['mapping'] == HANDOVER['mapping']
     assert handover['register'] == {'allowed': True, 'reason': None}
     # 새6: 기본 제공 흐름(수업 흐름 · 기준 흐름)과 같은 흐름 이름은 막지만, 경보로 열리지 않는 제공 교대의 이름(「교대 인수인계」)은 실습 그대로 받는다
@@ -39,7 +37,7 @@ def test_수업_단계에서_제공_교대_그림을_가져오면_잠긴_칸까�
     ('c3_cooling', 'my_cooling_copy', '냉각 긴급 대응'),
     ('anomaly_response', 'my_base_copy', '설비 이상 조치'),
 ], ids=['수업 흐름 그림', '기준 흐름 그림'])
-def test_PBL에서_제공_그림을_그대로_가져오면_기본_제공_흐름과_같은_이름을_칸_좌표와_함께_막고_다른_이름은_받는다(world, pbl, picture, definition, name):
+def test_제공_그림을_그대로_가져오면_기본_제공_흐름과_같은_이름을_칸_좌표와_함께_막고_다른_이름은_받는다(world, picture, definition, name):
     """새6: 학생 흐름이 배포되지 않아도 경보는 기본 제공 흐름으로 열린다 — 이름이 같으면 처리 건 머리(흐름 이름)만으로는 내 흐름이 돈 줄 안다.
     포털의 가져오기 · 검사 길(flows_api — 기본 제공 흐름의 이름은 서버가 배포된 수업 흐름과 기준 흐름에서 읽는다)이 흐름 이름 칸에서 막는다."""
     from conftest import DEFINITIONS
@@ -50,8 +48,8 @@ def test_PBL에서_제공_그림을_그대로_가져오면_기본_제공_흐름�
         status, view = world.api('POST', '/api/flows/import', {'xml': xml, 'file_name': f'{picture}.bpmn', 'definition_id': definition})
         assert status == 200, view
         said = [p for p in view['check']['problems'] if p.get('field') == 'name']
-        assert [p['reason'] for p in said] == [f'흐름 이름 「{name}」{particle(name, "은")} 기본 제공 흐름의 이름입니다 — 처리 건 화면에서 어느 흐름이 돌았는지 가를 수 있게 '
-                                              f'다른 이름을 적으세요(예: 「내 {name}」)'], said
+        assert [p['reason'] for p in said] == [f'「{name}」{particle(name, "은")} 기본 제공 흐름의 이름입니다. 처리 건 화면에서 어느 흐름이 돌았는지 구별할 수 있게 '
+                                              f'다른 이름을 적으세요(예: 내 {name})'], said
         assert said[0]['where']['kind'] == 'process', said
         mapping = dict(view['mapping'], name=f'내 {name}')
         status, view = world.api('POST', f'/api/flows/{definition}/check', {'mapping': mapping})
@@ -60,8 +58,8 @@ def test_PBL에서_제공_그림을_그대로_가져오면_기본_제공_흐름�
         world.api('DELETE', f'/api/flows/{definition}?by={ME}')
 
 
-def test_PBL에서_받는_흐름이_없는_경보가_가는_현장_검토_흐름의_이름도_내_흐름에_쓰지_못한다(world, pbl):
-    """새6 의 남은 이름: 받는 배포 흐름이 없는 경보는 기본 제공 「미지원 경보 현장 검토」로 열린다 — 내 흐름이 그 이름이면 배포가 빠져 현장 검토로 간
+def test_받는_흐름이_없는_경보가_가는_현장_검토_흐름의_이름도_내_흐름에_쓰지_못한다(world):
+    """새6 의 남은 이름: 받는 배포 흐름이 없는 경보는 기본 제공 「받는 흐름이 없는 경보 검토」로 열린다 — 내 흐름이 그 이름이면 배포가 빠져 현장 검토로 간
     처리 건을 내 흐름이 돈 것으로 읽는다. 그 이름은 서버가 기준 흐름 id(rt.reference_ids)의 등록 정의에서 읽는다."""
     from conftest import DEFINITIONS
     import json
@@ -74,7 +72,7 @@ def test_PBL에서_받는_흐름이_없는_경보가_가는_현장_검토_흐름
         assert status == 200, view
         status, view = world.api('POST', f'/api/flows/{definition}/check', {'mapping': dict(view['mapping'], name=triage)})
         said = [p for p in view['check']['problems'] if p.get('field') == 'name']
-        assert status == 200 and len(said) == 1 and said[0]['reason'].startswith(f'흐름 이름 「{triage}」')             and '기본 제공 흐름의 이름입니다' in said[0]['reason'], view['check']['problems']
+        assert status == 200 and len(said) == 1 and said[0]['reason'].startswith(f'「{triage}」')             and '기본 제공 흐름의 이름입니다' in said[0]['reason'], view['check']['problems']
         status, view = world.api('POST', f'/api/flows/{definition}/check', {'mapping': dict(view['mapping'], name=f'내 {triage}')})
         assert status == 200 and not [p for p in view['check']['problems'] if p.get('field') == 'name'], view['check']['problems']
     finally:
@@ -112,24 +110,32 @@ def test_제공_교대_그림과_매핑을_넣으면_내_흐름이고_지금_등
     assert handover['class_flow'] is False and handover['register'] == {'allowed': True, 'reason': None}
 
 
-def test_수업에서_바꿀_수_없는_칸을_바꾸면_검사에서_등록_불가와_까닭을_먼저_보인다(world, handover):
-    """W3-08: 「검사 통과」를 보인 뒤 등록에서야 403 이 나던 것 — 같은 화면에서 등록 판정을 미리 싣는다."""
+def test_기본_제공_흐름은_읽을_때부터_등록할_수_없다고_말하고_설정도_등록도_받지_않는다(world):
+    """W3-08: 「검사 통과」를 보인 뒤 등록에서야 거절하던 것 — 읽을 때 등록 판정을 미리 싣는다. 화면은 이것으로 읽기만 연다."""
+    status, view = world.api('GET', '/api/flows/c3_cooling')
+    assert status == 200 and view['class_flow'] is True and view['register']['allowed'] is False and '기본 제공 흐름이라 읽기만 합니다' in view['register']['reason'], view['register']
+    for method, path, body in (('PUT', '/api/flows/c3_cooling/mapping', {'mapping': view['mapping']}), ('POST', '/api/flows/c3_cooling/register', {'by': ME}),
+                               ('POST', '/api/flows/import', {'xml': HANDOVER['xml'], 'file_name': 'a.bpmn', 'definition_id': 'c3_cooling'})):
+        status, out = world.api(method, path, body)
+        assert status in (403, 409), (path, out)
+    assert world.api('GET', '/api/flows/c3_cooling')[1]['mapping'] == view['mapping']
+
+
+def test_단계_설정을_바꾼_교대_그림도_수업_단계에서_검사하고_등록한다(world, handover):
+    """전에는 제공 교대에서 흐름 이름과 초안 에이전트만 바꿀 수 있었다 — 9 ~ 11회차는 학생이 그린 그림을 넣고 단계를 정해 등록한다."""
     mapping = copy.deepcopy(HANDOVER['mapping'])
-    mapping['timers'] = {'b_extra': 'PT1M'}
+    mapping['tasks']['task_sender']['role'] = '생산관리자'
     status, view = world.api('POST', f'/api/flows/{FLOW}/check', {'mapping': mapping})
-    assert status == 200 and view['register']['allowed'] is False
-    assert '바뀐 곳' in view['register']['reason'] and '시한' in view['register']['reason'], view['register']
-    assert view['check']['ok'] is False                                           # 사전 검사도 같은 까닭 한 줄로 멈춘다
-    assert [p['reason'] for p in view['check']['problems'] if p['field'] == 'course'] == [view['register']['reason']]
+    assert status == 200 and view['register'] == {'allowed': True, 'reason': None} and view['check']['ok'], view['check']['problems']
     status, out = world.api('POST', f'/api/flows/{FLOW}/register', {'mapping': mapping, 'by': ME})
-    assert status == 403 and out['detail']['reason'] == view['register']['reason']
+    assert status == 201, out
 
 
 @pytest.mark.parametrize('body, status, words', [
     ({'mapping': HANDOVER['mapping']}, 400, '담당자 정보 없이 온 요청'),            # 누른 사람이 없다
     ({'mapping': HANDOVER['mapping'], 'by': '  '}, 400, '담당자 정보 없이 온 요청'),
     ({'mapping': HANDOVER['mapping'], 'by': '수강생 김'}, 403, '담당자 정보 없이 온 요청'),   # 이름만 적은 자유 입력
-    ({'mapping': HANDOVER['mapping'], 'by': 'user:nobody'}, 403, '없는 사람 사용자입니다: user:nobody'),
+    ({'mapping': HANDOVER['mapping'], 'by': 'user:nobody'}, 403, '등록되지 않은 사용자입니다: user:nobody'),
 ], ids=['없음', '빈 칸', '자유 입력', '없는 사람'])
 def test_판본_등록은_누른_사람이_없으면_등록하지_않는다(world, handover, body, status, words):
     got, out = world.api('POST', f'/api/flows/{FLOW}/register', body)
@@ -160,7 +166,7 @@ def test_수업_흐름은_지우지_않고_까닭을_말한다(world):
 
 @pytest.mark.parametrize('path, code, words', [
     (f'/api/flows/{FLOW}', 400, '담당자 정보 없이 온 요청'), (f'/api/flows/{FLOW}?by=', 400, '담당자 정보 없이 온 요청'),
-    (f'/api/flows/{FLOW}?by=%20', 400, '담당자 정보 없이 온 요청'), (f'/api/flows/{FLOW}?by=user:nobody', 403, '없는 사람 사용자입니다'),
+    (f'/api/flows/{FLOW}?by=%20', 400, '담당자 정보 없이 온 요청'), (f'/api/flows/{FLOW}?by=user:nobody', 403, '등록되지 않은 사용자입니다'),
 ], ids=['없음', '빈 칸', '공백', '없는 사람'])
 def test_흐름_지우기는_등록된_사람이_아니면_지우지_않는다(world, handover, path, code, words):
     status, out = world.api('DELETE', path)
@@ -187,7 +193,7 @@ def test_매핑이_한도와_같은_길이면_저장한다(world, handover):
 
 @pytest.mark.parametrize('body, code, words', [
     (None, 400, '담당자 정보 없이 온 요청'), ({}, 400, '담당자 정보 없이 온 요청'), ({'by': ''}, 400, '담당자 정보 없이 온 요청'),
-    ({'by': '수강생 김'}, 403, '담당자 정보 없이 온 요청'), ({'by': 'user:nobody'}, 403, '없는 사람 사용자입니다'),
+    ({'by': '수강생 김'}, 403, '담당자 정보 없이 온 요청'), ({'by': 'user:nobody'}, 403, '등록되지 않은 사용자입니다'),
 ], ids=['본문 없음', '칸 없음', '빈 칸', '자유 입력', '없는 사람'])
 def test_기준으로_되돌리기는_등록된_사람이_아니면_아무것도_지우지_않는다(world, handover, body, code, words):
     status, out = world.api('POST', '/api/flows/reset', body)

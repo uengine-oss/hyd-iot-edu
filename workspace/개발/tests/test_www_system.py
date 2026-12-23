@@ -60,10 +60,18 @@ def _kpi():
                              {'id': 'p:i', 'name': '내부 프로세스', 'objectives': [{'id': 'o:2', 'name': '무재해 운전', 'supports': [{'name': '설비 가용성 확보'}], 'measures': inner}]}]}
 
 
-TRACE = {'measure': {'id': 'msr:miss', 'name': '인터록 여유', 'value': 8.09, 'target': 10, 'unit': '℃', 'displayUnit': '℃'}, 'window': {'label': '최근 24시간'}, 'instancesRead': 3, 'instanceTotal': 1,
-         'sourceErrors': [], 'actions': [], 'assets': [], 'drivers': [], 'objectives': [], 'skills': [],
-         'instances': [{'asset': 'PRESS-07', 'patternName': '쿨러 성능 저하', 'pattern': 'COOLER_DEGRADATION', 'start': '2026-11-15T05:00:00Z', 'chosenSkill': None, 'causeName': '쿨러 핀 오염',
-                        'reasons': ['지표를 깎은 시각에 열려 있던 처리 건'], 'link': '#/instances/c3_cooling.x1'}]}
+def _case(n, actions=(), *, event=None, status='COMPLETED', rejected=False):
+    return {'id': f'c3_cooling.x{n}', 'asset': 'PRESS-07', 'patternName': '쿨러 성능 저하', 'pattern': 'COOLER_DEGRADATION', 'start': f'2026-11-15T{4 + n:02d}:00:00Z', 'status': status, 'rejected': rejected,
+            'causeName': '쿨러 핀 오염', 'event': event, 'reasons': ['판정 원인 「쿨러 핀 오염」의 영향 경로: 유온 → 인터록 여유'], 'actions': list(actions), 'link': f'#/instances/c3_cooling.x{n}'}
+
+
+FAN, WASH = {'skill': 'skill:fan', 'name': '팬 최대 운전', 'out': True}, {'skill': 'skill:wash', 'name': '쿨러 핀 세척', 'out': False}
+TRACE = {'measure': {'id': 'msr:miss', 'name': '인터록 여유', 'value': 8.09, 'target': 10, 'unit': '℃', 'displayUnit': '℃'}, 'window': {'label': '최근 24시간'}, 'instancesRead': 9, 'instanceTotal': 8,
+         'missedAssets': ['PRESS-07'], 'sourceErrors': [], 'drivers': [], 'objectives': [], 'skills': [],
+         'actions': [dict(FAN, id='skill:fan', count=5, effect=1), dict(WASH, id='skill:wash', count=1, effect=1)],
+         'assets': [{'asset': 'PRESS-07', 'value': 8.09, 'met': False, 'instances': 8, 'events': []}, {'asset': 'PRESS-08', 'value': 17, 'met': True, 'instances': 0, 'events': ['PRESS-08 최고 유온 48.0 ℃ (2026-11-15T06:00:00+00:00)']}],
+         'instances': [_case(1, [FAN], event='지표가 낮아진 때 진행 중이던 처리 건입니다: PRESS-07 최고 유온 56.9 ℃ (2026-11-15T05:10:00+00:00)'), _case(2, [WASH]), _case(3, rejected=True),
+                       _case(4, [WASH], status='RUNNING'), *(_case(n, [FAN]) for n in range(5, 9))]}
 
 
 def test_성과_지표는_숫자_카드를_누르면_그_판정의_지표만_보이고_지표_카드는_줄이_달라도_높이가_같다():
@@ -134,8 +142,18 @@ def test_성과_지표_카드를_누르면_옆_판에_계산_근거가_열리고
         sheet.locator("[data-kpi-trace='msr:miss']").click()
         page.wait_for_function("document.querySelector('dialog[data-kpi-sheet]').innerText.includes('처리 건에서 보기')", timeout=8000)
         said = sheet.inner_text()
-        assert '같은 기간의 처리 건 3건 가운데 1건이 이 지표에 영향을 주는 경로에 걸려 있습니다.' in said and 'PRESS-07 · 쿨러 성능 저하' in said
-        sheet.locator('a[data-kpi-go]').click()
+        assert '미달인 설비는 PRESS-07입니다. 같은 기간 이 설비의 처리 건 9건 가운데 8건이 이 지표와 관련 있습니다.' in said
+        # 같은 꼴의 건은 한 묶음이고 까닭은 묶음에 한 번이다(같은 두 줄이 열다섯 번 되풀이됐다). 처리 건마다 언제 · 무엇이 실제로 나갔는지 한 줄
+        assert said.count('판정 원인 「쿨러 핀 오염」의 영향 경로') == 1 and sheet.locator('.kpi-group').all_inner_texts() == ['PRESS-07 · 쿨러 성능 저하\n8건']
+        lines = [x.split('시작 · ')[1] for x in sheet.locator('[data-kpi-case] > div').all_inner_texts()]
+        assert lines == ['나간 조치 팬 최대 운전\n지표가 낮아진 때 진행 중이던 처리 건입니다: PRESS-07 최고 유온 56.9 ℃ (11. 15. 14:10)', '승인했지만 나가지 않은 조치 쿨러 핀 세척', '승인 요청 반려 · 나간 조치 없음',
+                         '승인했지만 아직 나가지 않은 조치 쿨러 핀 세척', '나간 조치 팬 최대 운전'], lines
+        sheet.locator('[data-kpi-more]').click()
+        assert sheet.locator('[data-kpi-case]').count() == 8 and sheet.locator('[data-kpi-more]').count() == 0
+        # 조치의 방향은 지식 지도의 경로가 말하는 것이지 잰 값이 아니다 — 「지표가 좋아짐」이라고 하지 않는다. 나가지 않은 안은 따로
+        assert '팬 최대 운전 5회' in said and '좋게 하는 쪽' in said and '좋아짐' not in said and '나가지 않음' in said and 'skill:' not in said
+        assert 'PRESS-08 17 ℃ 달성' in said.replace('\n', ' ') and '원인 처리 건 0건' not in said
+        sheet.locator('a[data-kpi-go]').first.click()
         page.wait_for_function("state.tab === 'instances'", timeout=8000)
         assert not sheet.evaluate('d => d.open') and page.evaluate('location.hash') == '#/instances/c3_cooling.x1'
     finally:
@@ -147,7 +165,7 @@ CASES = {'assets': [{'kind': 'flows', 'asset_id': 'c3_cooling', 'name': '냉각 
 FLOWS = {'versions': [{'id': 'c3_cooling', 'class_flow': True}], 'drafts': []}
 WHY = '내 구성 파일 불러오기는 PBL 기간에 엽니다.'
 ACCESS = {'phase': 'course', 'actions': {'config.import': {'allowed': False, 'reason': WHY}, 'tool_servers.register': {'allowed': True}},
-          'reasons': {'assign': '-', 'start': '-', 'import_flow': '-', 'document': '-'}}      # 불러오기가 막혀 있다 — 단추를 누를 때만 까닭 한 줄이 나온다
+          'reasons': {'assign': '-', 'start': '-', 'document': '-'}, 'closed': {'assign': [], 'start': []}}      # 불러오기가 막혀 있다 — 단추를 누를 때만 까닭 한 줄이 나온다
 
 
 def test_관리의_내_설정은_설정_줄_넷이고_줄마다_동작이_하나이며_사례_이름_표는_옆_판에_있다():

@@ -1,6 +1,9 @@
 """포털 이름 사전(it/portal/www/plainWords.js) — 값 이름 · 비교 기호 · 도구 이름이 한 곳에서 정해지는지. node 로 실제 사전을 부른다."""
+import json
+
 import pytest
 
+from conftest import WWW
 from www_node import run
 
 FILES = ['ui.js', 'plainWords.js', 'toolNames.js']
@@ -47,7 +50,7 @@ def test_비교_기호는_식_기호와_규칙_낱말_연산자를_한_표로_�
     ('mcp__neo4j__write_neo4j_cypher', '지식 그래프 쓰기', True),
     ('hyd-dmn/evaluate_cards', '대안 평가 (후보 · 규정 · 득실 · 순위)', True),   # 워커 기록의 「서버/도구」 꼴
     ('shell', '명령 실행', True),
-    ('mcp__student__foo', '도구 표시 이름 확인 중', False),                  # 사전 · 등록 목록에 없으면 지어내지 않고 그 상태를 말한다
+    ('mcp__student__foo', '도구 이름 읽는 중', False),                  # 사전 · 등록 목록에 없으면 지어내지 않고 그 상태를 말한다
 ])
 def test_도구_이름은_사전_하나에서_나오고_UI_toolName도_같은_이름이다(tool, name, known):
     got = run(FILES, "out([hydWords.toolName(DATA), UI.toolName(DATA), hydWords.knownTool(DATA)])", tool)
@@ -84,13 +87,57 @@ def _recorded_tool_output(slot, tool):
     raise AssertionError(f'재생 기록에 {slot}이 없다')
 
 
-def test_대안_평가_줄은_판단_시스템이_실제로_돌려준_꼴에서_대안_수와_추천을_읽는다():
+def test_대안_평가_줄은_판단_시스템이_실제로_돌려준_꼴에서_조치_후보_수와_추천을_읽는다():
     """06 촬영 검토(2026-11-03): 응답은 맨 위에 options · recommended 인데 화면은 result.options 를 찾아 늘 「형식을 확인할 수 없습니다」였다."""
     got = run(FILES, "out(hydWords.got('mcp__hyd-dmn__evaluate_cards', DATA))", _recorded_tool_output('c3_cooling/T_agent', 'mcp__hyd-dmn__evaluate_cards'))
-    assert got.startswith('대안 비교 완료 · 대안 4개'), got
-    assert '당시 추천 ‘' in got and '형식을 확인할 수 없습니다' not in got
+    assert got.startswith('비교 완료 · 조치 후보 4개'), got
+    assert '당시 추천 ‘' in got and '읽지 못했습니다' not in got
+
+
+@pytest.mark.parametrize('said, shown', [
+    ('업무 DB 조회(ent.work_orders): AI가 글을 쓸 때 2건, 지금 5건.', '정비 요청 기록: AI가 글을 쓸 때 2건, 지금 5건.'),
+    ('업무 DB 조회(ent.spare_stock · ent.parts): 4건으로 같지만', '예비품 재고 · 부품 기록: 4건으로 같지만'),
+    ('시계열 DB 조회(public.tag_1s): 19건으로 같지만', '센서 기록: 19건으로 같지만'),
+    ('지식 지도 조회(KnowledgeSource · ManualSection): AI가 글을 쓸 때 8건', '지식 출처 · 매뉴얼 절 지식: AI가 글을 쓸 때 8건'),
+    ('업무 DB 조회(ent.work_orders · ent.my_table): 1건', '업무 DB 조회(정비 요청 표 ent.work_orders · ent.my_table): 1건'),      # 모르는 표는 지어내지 않고 원래 이름
+    ('my_schema.logs 조회: 1건', 'my_schema.logs 조회: 1건'),
+])
+def test_알림이_가리키는_조회는_표_이름이_아니라_무슨_기록인지로_읽힌다(said, shown):
+    """2026-12-23 화면 검토 1-23(교대 인수인계): 「업무 DB 조회(정비 요청 표 ent.work_orders) — 판단 때 2건 · 지금 5건; …」이 한 덩어리였다."""
+    assert run(FILES, "out(hydWords.tableWords(DATA))", said) == shown
 
 
 def test_파일_읽기_결과는_읽은_글자_수만_말한다():
     got = run(FILES, "out(hydWords.got('Read', DATA))", _recorded_tool_output('c3_cooling/T_agent', 'Read'))
-    assert got.startswith('반환 본문 ') and got.endswith('자'), got
+    assert got.startswith('받은 글 ') and got.endswith('자'), got
+
+
+EVIDENCE = {'name': '최근 30초 냉각 효율 평균 저하', 'tag': 'CE', 'expect': 'lt', 'threshold': 70, 'value': 46.2, 'passed': True, 'status': 'PASS'}
+
+
+@pytest.mark.parametrize('change, say, limit, verdict', [
+    ({}, '최근 30초 냉각 효율 평균 46.2 %', '70 % 미만', '맞음'),
+    ({'value': 84.0, 'passed': False, 'status': 'FAIL'}, '최근 30초 냉각 효율 평균 84 %', '70 % 미만', '맞지 않음'),      # 멀쩡한 설비가 「저하 84 %」로 읽혔다
+    ({'value': 69.96}, '최근 30초 냉각 효율 평균 69.96 %', '70 % 미만', '맞음'),                                           # 「70 %, 기준 70 % 미만, 맞음」으로 어긋나 보이지 않게
+    ({'value': None, 'passed': None, 'status': 'UNKNOWN'}, '최근 30초 냉각 효율 평균', '70 % 미만', '확인하지 못함'),
+    ({'name': '최근 2분 팬 진동 평균 상승', 'tag': 'VS1', 'expect': 'gte', 'threshold': 0.9, 'value': 0.566, 'passed': False, 'status': 'FAIL'}, '최근 2분 팬 진동 평균 0.566 mm/s', '0.9 mm/s 이상', '맞지 않음'),
+    ({'name': '냉각 효율 저하', 'aggregate': 'min', 'window_seconds': 120}, '최근 2분 냉각 효율 최솟값 46.2 %', '70 % 미만', '맞음'),      # 문서 검토의 제안은 기간과 셈을 칸으로 준다
+    ({'name': '베어링 온도 과다', 'tag': 'BT9', 'expect': 'gt', 'threshold': 80, 'value': 91.2}, '베어링 온도 과다 · 잰 값 91.2', '80 초과', '맞음'),      # 화면 사전이 모르는 학생 설비의 태그: 이름은 그대로, 값은 갈라서
+    ({'name': '사람 입력 분석 결과: 산가 기준 이탈 (담당자)', 'source': 'human_input', 'tag': None, 'expect': 'eq', 'threshold': 1.0, 'value': 1.0, 'measured': 2.4, 'unit': 'mgKOH/g'},
+     '사람 입력 분석 결과: 산가 기준 이탈 (담당자) · 잰 값 2.4 mgKOH/g', '', '맞음'),                                       # 사람이 넣은 값은 판정용 1.0 이 아니라 넣은 값
+])
+def test_증거는_조건의_이름에_잰_값을_잇지_않고_무엇을_쟀나와_기준을_갈라_말한다(change, say, limit, verdict):
+    """2026-12-23 화면 검토 1-8: 「최근 30초 냉각 효율 평균 저하 46.2 %」가 46.2 % 떨어졌다는 말로 읽혔다. 원인을 가르치는 핵심 줄이라, 이름(조건)과 값을 가르는 말을 한 함수가 갖는다."""
+    names = json.loads((WWW / 'names.json').read_text(encoding='utf-8'))
+    got = run(FILES, "UI.names = DATA.names; out(hydWords.evidence(DATA.x))", {'names': names, 'x': {**EVIDENCE, **change}})
+    assert (got['say'], got['limit'], got['verdict']) == (say, limit, verdict)
+
+
+@pytest.mark.parametrize('rule, tag, want', [
+    ('TS1 < 52 and slope(TS1) <= 0', 'TS1', ['경보는 유온이 52 ℃ 아래로 내려가야 꺼집니다', False, True]),
+    ('PS1 >= 170', 'PS1', ['경보는 토출 압력이 170 bar 이상으로 올라가야 꺼집니다', False, False]),
+    ('slope(TS1) <= 0', 'TS1', None),          # 오르내림만 보는 규칙에는 값의 문턱이 없다
+    (None, 'TS1', None)], ids=['유온', '압력', '문턱 없음', '규칙 없음'])
+def test_경보가_꺼지는_문턱을_해제_규칙에서_읽는다(rule, tag, want):
+    got = run(FILES, "const n = hydWords.clearNeed(DATA[0], DATA[1]); out(n && [n.text, n.met(53.4), n.met(49.8)])", [{'evidence': {'definition': {'clearRule': rule}}}, tag])
+    assert got == want

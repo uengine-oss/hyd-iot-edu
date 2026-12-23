@@ -164,7 +164,7 @@ def test_냉각_흐름A에서_PLC가_명령을_거절하면_효과_확인_없이
     assert (inc.state, inc.reason) == ('ESCALATED', f"PLC REJECTED: {plc.TEXT['MODE_MISMATCH']}"), (inc.state, inc.reason)   # 사유는 PLC 의 학생 문장(코드는 응답 기록에)
     assert inc.ack['reason'] == 'MODE_MISMATCH', inc.ack
     report = _report(world, pid)
-    assert report['outcome'] == '미달' and '설비 명령이 PLC에서 거절됐습니다' in report['summary'] and plc.TEXT['MODE_MISMATCH'] in report['summary'], report
+    assert report['outcome'] == '미달' and '설비가 명령을 거절했습니다' in report['summary'] and plc.TEXT['MODE_MISMATCH'] in report['summary'], report
     assert 'MODE_MISMATCH' not in report['summary'], report['summary']
     assert not any(e['job_id'] == 'REOBSERVE_STARTED' for e in world.events(pid)), '거절된 명령의 효과 확인 창을 열었다'
 
@@ -255,7 +255,7 @@ def test_ACK가_마감까지_안_오면_ACK_시간_초과로_사람_검토에_�
     inc = world.incident(pid)
     assert (inc.state, inc.reason) == ('ESCALATED', 'ACK_TIMEOUT')
     report = _report(world, pid)
-    assert report['outcome'] == '미달' and 'ACK' in report['summary']
+    assert report['outcome'] == '미달' and '안에 답하지 않아 명령이 실행됐는지 알 수 없습니다' in report['summary'], report
 
 
 def test_명령_송신이_실패하면_다시_보내지_않고_사람_검토로_넘기며_실패를_기록한다(world):
@@ -266,11 +266,14 @@ def test_명령_송신이_실패하면_다시_보내지_않고_사람_검토로_
     inc = world.incident(pid)
     assert (inc.state, inc.reason) == ('ESCALATED', 'CMD_SEND_FAILED')
     errors = [e for e in world.events(pid) if e['event_type'] == 'error' and e['job_id'] == 'TASK_ERROR']
-    assert errors and '명령 통로' in errors[-1]['data']['friendly'], 'A-06: 실패 기록에 학생이 읽을 문장이 있다'
+    said = errors[-1]['data']['friendly']
+    assert '연결이 끊겨 설비에 닿았는지 알 수 없습니다' in said and '책임자 확인으로 넘깁니다' in said, 'A-06: 실패 기록에 학생이 읽을 문장이 있다'
+    assert '다시 합니다' not in said and 'Error' not in said and 'action.cmd' in errors[-1]['data']['raw_error'], said      # 다시 보내지 않으면서 「2초 뒤 다시 합니다」라 하지 않는다
     world.kafka.fail.clear()
+    world.clock.advance(3)                                          # 그 결과를 적는 다음 처리는 2초 뒤다
     world.poll(2)
     report = _report(world, pid)
-    assert report['outcome'] == '미달' and '명령 통로' in report['summary']
+    assert report['outcome'] == '미달' and '명령을 보내는 중에 연결이 끊겨 설비에 닿았는지 알 수 없습니다' in report['summary'], report
     assert len([v for t, _, v in world.kafka.sent if t == topics.K_CMD]) == 0, '실패한 명령을 다시 보내지 않는다'
 
 
@@ -280,6 +283,7 @@ def test_재관측_중_process가_다시_켜져도_저장한_마감으로_회복
     alert, pid, decision = world.start_cooling()
     world.approve(pid, decision, 'skill:sop-cool-11', OPERATOR)
     world.forward()
+    world.poll()                                                    # 설비가 명령을 실행했다고 답한 뒤 효과 확인 단계가 재기 시작한다
     world.restart()
     assert world.incident(pid).state == 'RE_OBSERVING', '재관측은 읽기라 재시작이 결과를 바꾸지 않는다'
     _effect(world, pid)
@@ -298,7 +302,7 @@ def test_ACK_대기_중_process가_다시_켜지면_사람_검토로_넘긴다(w
     world.clock.advance(31)
     world.poll(2)
     report = _report(world, pid)
-    assert report['outcome'] == '미달' and 'process가 다시 시작돼' in report['summary']
+    assert report['outcome'] == '미달' and '흐름 엔진이 다시 켜져 명령이 실행됐는지 알 수 없습니다' in report['summary'], report
 
 
 def test_AI_단계_중_process가_다시_켜져도_워커의_결과로_이어_간다(world):
@@ -386,7 +390,7 @@ def test_승인_검사를_기다리는_사이_다른_사람이_먼저_승인하�
     results = [r for _, r in runs]
     assert sum('ok' in r for r in results) == 1, results
     refused = next(r['error'] for r in results if 'error' in r)
-    assert isinstance(refused, ValueError) and '이미 처리된 승인' in str(refused), results
+    assert isinstance(refused, ValueError) and '이미 처리됐습니다' in str(refused), results
     assert len(world.events(pid, job='APPROVAL_ACCEPTED')) == 1, '승인 접수는 한 번'
 
 
@@ -394,7 +398,8 @@ def test_승인_검사를_기다리는_사이_다른_사람이_먼저_승인하�
 def _button(world, key, person):
     """포털 결함 실험 [정기 점검] · [재고 보충]과 같은 함수로 지금 업무 값의 경보를 만든다(초기화 뒤)."""
     from procsvc import scenario_buttons
-    world.main._entsim_post(*scenario_buttons.SCENARIOS[key]['reset'])
+    path, body = scenario_buttons.SCENARIOS[key]['reset']
+    world.main._entsim_post(path, {**body, 'by': '담당자'})
     prep = scenario_buttons.prepare(key, world.instance_mode.enterprise_read, world.rt, world.main._scenario_route,
                                     scenario_buttons.who(person))
     receipt = world.receive(topics.K_ALERTS, prep['alert'])
@@ -484,8 +489,8 @@ def test_예비품_구매_흐름C는_승인하면_발주하고_리드타임을_�
         values = world.values(pid)
         assert report['outcome'] == '입고 완료' and report['refs']['purchase_order'].startswith('PR-') and values['received'] is True
         assert values['approved_amount'] > 300
-        assert any('재고 보충 결과' in n['title'] for n in notes()), '금액이 전결 기준(300만원)을 넘으면 구매팀장에게도 알린다'
-        assert any('재고 보충 결과' in n['title'] for n in world.rt.repo.list_notifications('hyd', [ME])), '구매 담당(처리 건 참여자)에게도 간다'
+        assert any('예비품 구매 결과' in n['title'] for n in notes()), '금액이 전결 기준(300만원)을 넘으면 구매팀장에게도 알린다'
+        assert any('예비품 구매 결과' in n['title'] for n in world.rt.repo.list_notifications('hyd', [ME])), '구매 담당(처리 건 참여자)에게도 간다'
 
 
 def test_예비품_구매_흐름C는_승인_뒤_입고를_기다리는_동안_사건이_승인_뒤_실행_중이고_승인_전에만_여는_문이_닫힌다(world):
@@ -494,7 +499,7 @@ def test_예비품_구매_흐름C는_승인_뒤_입고를_기다리는_동안_�
     from copy import deepcopy
     from fastapi import HTTPException
     from procsvc import engine
-    world.main._entsim_post('/erp/spare/reset', {'part_no': 'P-PMP-SEAL'})
+    world.main._entsim_post('/erp/spare/reset', {'part_no': 'P-PMP-SEAL', 'by': '담당자'})
     alert, pid = _button(world, 'C', dict(by='담당자', user_id=ME, roles=['role:purchasing']))
     decision = world.agent(pid, 'T_agent')
     inc = world.incident(pid)
@@ -513,12 +518,12 @@ def test_예비품_구매_흐름C는_승인_뒤_입고를_기다리는_동안_�
         world.main._store_decision(late)
     assert refused.value.status_code == 409 and '지금 사건: 승인 — 흐름이 실행 중' in refused.value.detail, refused.value.detail
     assert late['id'] not in world.main.book
-    with pytest.raises(ValueError, match=r'승인 대기가 아니라\(지금 사건: 승인 — 흐름이 실행 중\) 원인 진단을 바꾸지 않습니다'):   # 문 2: 원인 진단 바꾸기(상태는 이름으로)
+    with pytest.raises(ValueError, match=r'승인을 기다리는 사건이 아니라\(지금 사건: 승인 — 흐름이 실행 중\) 원인 진단을 바꾸지 않습니다'):   # 문 2: 원인 진단 바꾸기(상태는 이름으로)
         world.rt.hooks.update_incident_card(inc.id, {'causes': []})
     sent = len(world.kafka.of(topics.K_CMD))                                                       # 문 3: 설비 명령
     forged = deepcopy(world.inst(pid))
     engine.set_variables(world.rt.definition_for(forged), forged, {'commands': [{'code': 'FAN_SET', 'fan_pct': 100}]})
-    with pytest.raises(ValueError, match='설비 명령이 없는 승인으로 흐름이 실행 중'):
+    with pytest.raises(ValueError, match='회복 기준이 정해져 있지 않습니다. 그래서 설비 명령을 내지 않습니다'):
         world.rt._run_command(forged, {'id': str(uuid.uuid4())}, None)
     assert len(world.kafka.of(topics.K_CMD)) == sent and inc.cmd_id is None
 
@@ -540,7 +545,7 @@ def test_예비품_구매_흐름C는_승인_뒤_입고를_기다리는_동안_�
 def test_예비품_구매_흐름C는_고른_공급사의_불량률이_입고_검수_결과로_돌아온다(world, card, outcome, received, accepted, rejected, order_state, incident):
     """전에는 어느 공급사를 골라도 입고 검수가 늘 「합격」이고 로트 번호는 난수였다 — AI 가 불량률로 비교하고 사람이 고른 것이 결과와 이어지지 않았다.
     업무 시스템(모의 공급사)은 발주 수량 × 견적 불량률을 반올림한 개수를 검수에서 걸러 반품하고 합격분만 재고에 올린다(migration 074)."""
-    world.main._entsim_post('/erp/spare/reset', {'part_no': 'P-PMP-SEAL'})       # 수업 시작값(실물 3 · 예약 2 · 입고 예정 0)에서
+    world.main._entsim_post('/erp/spare/reset', {'part_no': 'P-PMP-SEAL', 'by': '담당자'})       # 수업 시작값(실물 3 · 예약 2 · 입고 예정 0)에서
     on_hand, reserved, _ = _stock(world)
     pid, plan = _order(world, card)
     world.clock.advance(plan['real_s'] + 1)
@@ -560,8 +565,9 @@ def test_예비품_구매_흐름C는_고른_공급사의_불량률이_입고_검
     assert shown.get('검수 불합격 · 반품') == (rejected or None), '반품이 있을 때만 그 수량을 측정값에 싣는다'
     assert next(r for r in report['values'] if r['name'] == '입고 수량')['ok'] is received, '입고 수량이 발주 수량과 같은지'
     if rejected:
-        assert f'6개 중 {accepted}개 입고 · {rejected}개 검수 불합격 반품' in report['summary'] and '입고 완료가 아닙니다' in report['summary'], report['summary']
-        assert '불량률 12 % × 6개 = 기대 불량 0.72개' in report['summary'], '결과 보고가 검수 규칙을 말해야 한다'
+        assert f'6개를 발주했지만 {accepted}개만 입고됐습니다. {rejected}개는 검수에서 불합격해 반품했습니다' in report['summary'], report['summary']
+        assert report['summary'].endswith('가용 재고 6개가 재주문점 2개보다 많아 지금 다시 발주할 것은 없습니다'), report['summary']      # 할 수 없는 일(「다시 발주」)을 시키지 않는다
+        assert '불량률 12 % × 6개 = 기대 불량 0.72개' in receipt['detail'], '입고 기록(처리 건 옆 판의 「검수 결과」)이 검수 규칙을 말해야 한다'
 
 
 def test_예비품_구매_흐름C는_입고를_기다리는_동안_공급사가_납기를_늦추면_지연으로_끝나고_구매팀장에게_보고한다(world):
@@ -569,7 +575,7 @@ def test_예비품_구매_흐름C는_입고를_기다리는_동안_공급사가_
     발주가 열려 있으면 입고 단계가 입고 예정 때 그 통보를 읽어 더 기다리며, 그 사이 납기 초과 타이머(발주 뒤 6일)가 울려 「지연」으로 끝난다."""
     from procsvc import engine
     person = {'by': '담당자', 'user_id': ME, 'roles': ['role:purchasing']}
-    world.main._entsim_post('/erp/spare/reset', {'part_no': 'P-PMP-SEAL'})
+    world.main._entsim_post('/erp/spare/reset', {'part_no': 'P-PMP-SEAL', 'by': '담당자'})
     status, body = world.api('POST', '/api/scenario/C/delay', person)
     assert status == 409 and '진행 중인 예비품 구매 처리 건이 없어 늦출 발주가 없습니다' in body['detail'], (status, body)
     with _purchasing_manager_notes(world) as notes:
@@ -591,7 +597,7 @@ def test_예비품_구매_흐름C는_입고를_기다리는_동안_공급사가_
         world.clock.advance(day)                                       # 발주 뒤 6일: 납기 초과
         world.poll(3)
         report = _report(world, pid)
-        assert report['outcome'] == '지연' and ref in report['summary'] and '구매팀장에게 보고' in report['summary'], report
+        assert report['outcome'] == '지연' and f'이 발주({ref})는 그대로 열려 있고' in report['summary'] and '6일이 지나도록 입고되지 않았습니다' in report['summary'], report
         assert world.values(pid).get('goods_receipt') is None and world.row(pid, 'T_gr')['status'] == 'CANCELLED'
         assert any('[지연]' in n['title'] for n in notes()), '납기 초과는 금액과 상관없이 구매팀장에게 보고한다'
     with psycopg.connect(world.dsn) as db:
@@ -700,9 +706,9 @@ def test_사람_검토_대기열_처리_건은_끝난_사건_정리가_매번_�
     assert world.inst(pid)['proc_def_id'] == 'alert_triage' and inc.state == 'ESCALATED'
     assert world.rt.reconcile_terminal_incidents() == 0
     assert world.row(pid, 'task:triage')['status'] == 'IN_PROGRESS'
-    assert inc.card['summary'] == '경보 UNKNOWN_PATTERN_TEST를 받는 배포 흐름이 없어 현장 검토가 필요합니다', inc.card['summary']
+    assert inc.card['summary'] == '경보 UNKNOWN_PATTERN_TEST를 받는 배포된 흐름이 없어 현장 검토가 필요합니다', inc.card['summary']
     cause, reobserved = definition.escalation_cause(inc.reason)
-    assert cause.startswith('이 경보를 받는 배포 흐름이 없어 처리 흐름 대신 현장 검토로 넘겼습니다') and not reobserved, cause
+    assert cause.startswith('이 경보를 받는 배포된 흐름이 없어 현장 검토로 넘겼습니다') and not reobserved, cause
     assert '회복 기준' not in cause + inc.card['summary']
 
 
@@ -717,19 +723,24 @@ def test_커밋_뒤_효과가_실패하면_처리_건_기록에_쉬운_말로_�
 
 def test_처리_건_하나의_대기_행이_실패해도_같은_바퀴의_다른_처리_건은_진행한다(world):
     """B-11: 전에는 대기 행 처리(reconcile_services)의 소유 전이에 처리 건 단위 try 가 없어, 한 처리 건의 예외가 폴링 한 바퀴를 멈췄다."""
-    alert, pid, decision = world.start_cooling()
-    tags = world.plant.tags('HYD-01')                               # 둘째 경보는 같은 설비 상태에서(결함을 다시 넣지 않는다 — 넣으면 첫 처리 건 뒤의 바깥 변화다)
-    cases = [(alert, pid, decision), (*world.raise_alert(*COOLING, ts1=tags['TS1'], ce=tags['CE']), None)]
-    cases[1] = (cases[1][0], cases[1][1], world.agent(cases[1][1], 'T_agent'))
-    for alert, pid, decision in cases:                              # 둘 다 같은 설비 값으로 승인한다(앞 명령이 설비를 바꾸기 전 — 바꾼 뒤면 승인 검사가 새 검토를 요구한다)
+    pattern, assets, cases = COOLING[0], ('HYD-01', 'HYD-02'), []     # 설비 두 대 — 한 설비에서 같은 경보가 또 울리면 새 처리 건이 아니라 열린 건에 적힌다
+    for asset in assets:
+        world.plant.inject(asset, 'cooler_degradation', severity='moderate')
+    world.settle(1800)
+    for asset in assets:
+        world.report(asset)
+        tags = world.plant.tags(asset)
+        alert, pid = world.raise_alert(pattern, asset, ts1=tags['TS1'], ce=tags['CE'])
+        cases.append((alert, pid, _decided_by_engine(world, pid, alert)))      # 재생 녹화는 HYD-01 것뿐이라 판단 엔진 도구로 낸다
+    for alert, pid, decision in cases:
         world.approve(pid, decision, 'skill:sop-cool-11', OPERATOR)
     world.forward()                                                 # 두 명령을 관문 · PLC 로
     runs = []
     for alert, pid, decision in cases:
-        world.clear_alert(alert)                                    # 감지기 자리: 한 설비 · 한 패턴의 경보 둘은 감지기가 따로 풀지 않는다 — 이 시험은 회복이 아니라 폴링의 격리를 잰다
+        world.clear_alert(alert)                                    # 이 시험은 회복이 아니라 폴링의 격리를 잰다 — 해제를 곧바로 넣는다
         runs.append((pid, world.row(pid, 'T_reobs')['id']))
     world.settle(15 * 60)                                           # 팬 최대가 된 설비가 창 동안 식는다(값은 설비 모형)
-    world.report('HYD-01')
+    world.report(*assets)
     first, second = sorted(runs, key=lambda r: r[1])                # 폴링은 행 id 순서로 돈다 — 앞 처리 건을 실패시킨다
     world.clock.advance(WINDOW_S + 1)
     with world.storage_fails('todolist', f"NEW.id = '{first[1]}' AND NEW.consumer IS DISTINCT FROM OLD.consumer"):
@@ -737,7 +748,7 @@ def test_처리_건_하나의_대기_행이_실패해도_같은_바퀴의_다른
         assert world.inst(second[0])['status'] == 'COMPLETED'
         world.poll()                                                # 같은 실패가 한 번 더
     failures = world.events(first[0], job='ENGINE_STEP_FAILED')
-    assert len(failures) == 1 and '다시 시도합니다' in failures[-1]['data']['friendly'], \
+    assert len(failures) == 1 and '2초 뒤 다시 합니다' in failures[-1]['data']['friendly'], \
         'P1-28: 같은 실패가 그 처리 건의 마지막 기록이면 2초마다 다시 쌓지 않는다(기록은 처리 건 기록에서 판정)'
     world.poll()
     assert world.inst(first[0])['status'] == 'COMPLETED', '저장소가 돌아오면 다음 바퀴에 이어 간다'
@@ -1061,7 +1072,7 @@ def test_기준_흐름은_발주할_부품_수량이_없는_처리_건에서_발
     「실행하지 않음」으로 보고하는 동안 발주는 이미 나가 있었다. 2.8 은 승인 전달이 거래를 내지 않고 「발주 등록」 단계가 승인 경로가 확정한
     공급사 · 부품 · 수량 · 금액으로 낸다. 센서 경보의 처리 건에는 발주할 부품 · 수량이 없어 금액을 정할 수 없으므로 승인 자체를 받지 않는다."""
     pid, select, decision = _base_flow_at_approval(world, actions=[{'kind': 'transaction', 'code': 'PR_CREATE', 'value': 'sup:a', 'name': '부품 구매요청'}])
-    with pytest.raises(ValueError, match='발주할 부품 · 수량이 없습니다'):
+    with pytest.raises(ValueError, match='이 처리 건에 발주할 부품 · 수량이 없어 발주 금액을 계산할 수 없습니다'):
         world.rt.select(select['id'], decision, 'skill:base-test-a', **OPERATOR)
     world.poll()
     assert world.row(pid, 'task:select')['status'] == 'IN_PROGRESS' and world.rt.repo.list_approvals(pid, 'hyd') == []
@@ -1140,7 +1151,7 @@ def test_기준_흐름의_정비_뒤_효과_확인_중에_결함이_다시_생�
     report = world.values(pid)['result_report']
     inc = world.incident(pid)
     assert world.values(pid)['recovered'] is False and report['outcome'] == '미달', report
-    assert '승인한 조치 밖에서' in report['summary'] and report['refs'].get('work_order'), report
+    assert '승인한 조치가 아닌 다른 조작으로 설비가 바뀌었습니다(쿨러 열화 주입' in report['summary'] and report['refs'].get('work_order'), report
     assert inc.state == 'ESCALATED' and inc.reason.startswith('OUTSIDE_CHANGE'), (inc.state, inc.reason)
     assert world.inst(pid)['status'] == 'RUNNING' and world.row(pid, 'task:escalate')['status'] == 'IN_PROGRESS'
 
@@ -1210,7 +1221,7 @@ def test_정비_요청_단계가_없는_흐름에서_정비_요청이_든_안을
         shown = {o['id']: o for o in _ok(world.api('GET', f'/api/decisions/{decision}'))['options']}
         said = skipped_sentence('냉각 명령만', [{'code': 'WO_CREATE', 'words': '정비 요청'}], done=False)
         assert (shown['skill:sop-cool-13']['flow_skips'], shown['skill:sop-cool-13']['flow_skip_text']) == ([{'code': 'WO_CREATE', 'words': '정비 요청'}], said)
-        assert '이 안의 정비 요청을 실행하지 않습니다' in said
+        assert said == '「냉각 명령만」 흐름에는 정비 요청 단계가 없습니다. 승인해도 정비 요청은 나가지 않습니다'
         assert (shown['skill:sop-cool-11']['flow_skips'], shown['skill:sop-cool-11']['flow_skip_text']) == ([], None), '명령만인 안은 이 흐름이 모두 낸다'
         card = world.main.book[decision]['options']
         card = next(o for o in card if o['id'] == 'skill:sop-cool-13')
@@ -1223,7 +1234,7 @@ def test_정비_요청_단계가_없는_흐름에서_정비_요청이_든_안을
         _effect(world, pid)
         report = _report(world, pid)
         assert report['outcome'] == '정상' and report['not_run']['actions'] == [{'code': 'WO_CREATE', 'words': '정비 요청'}], report
-        assert report['summary'].endswith('이 흐름 「냉각 명령만」은 승인한 안의 정비 요청을 실행하지 않았습니다 — 그 조치는 나가지 않았습니다'), report['summary']
+        assert report['summary'].endswith('「냉각 명령만」 흐름에는 정비 요청 단계가 없어 정비 요청을 내지 않았습니다'), report['summary']
         with psycopg.connect(world.dsn) as db:
             assert db.execute('SELECT count(*) FROM ent.work_orders WHERE decision_id = %s', (decision,)).fetchone()[0] == 0
     finally:
@@ -1293,7 +1304,7 @@ def test_흐름A의_즉시_시행_카드는_정비를_기다리지_않는다(wor
     world.approve(pid, decision, 'skill:sop-cool-14', MAINT)
     world.poll(3)
     fix = world.row(pid, 'T_fix')
-    assert fix['status'] == 'DONE' and any(e['job_id'] == 'WAIT_SKIPPED' for e in world.events(todo=fix['id']))
+    assert fix['status'] == 'DONE' and not any(e['job_id'] == 'WAIT_STARTED' for e in world.events(todo=fix['id']))
 
 
 @pytest.mark.parametrize('standard', [True, False], ids=['표준 작업이 있는 SOP', '표준 작업이 없는 SOP'])
@@ -1317,9 +1328,9 @@ def test_정비_수행은_표준_작업이_없는_SOP면_부품_소모를_기록
                 db.execute('INSERT INTO ent.task_standards (sop, name, from_profile, stop_h, labor_cost, part_no, part_qty) VALUES (%s,%s,%s,%s,%s,%s,%s)', kept)
     assert done['completed']['ref'] == world.values(pid)['work_order']['ref']
     if standard:
-        assert 'parts_note' not in done and '표준 작업' not in done['notice'] and '표준 작업' not in said[0]
+        assert 'parts_note' not in done and '표준 부품' not in done['notice'] and '표준 부품' not in said[0]
     else:
-        assert 'SOP-COOL-14의 표준 작업(부품 · 수량)이 없어 부품 소모를 기록하지 않았습니다' in done['parts_note']
+        assert '표준 부품 · 수량이 없어 부품 소모를 기록하지 않았습니다' in done['parts_note']
         assert done['parts_note'] in done['notice'] and done['parts_note'] in said[0]
 
 
@@ -1339,14 +1350,15 @@ def test_흐름A는_즉시_시행도_아니고_정비_시각도_없는_카드의
     assert world.values(pid).get('work_order') is None and after == before, '정비 시점이 없는데 작업지시를 등록했다'
     order = world.row(pid, 'T_wo_only')
     said = json.dumps([e['data'] for e in world.events(pid) if e['event_type'] == 'error'], ensure_ascii=False) + (order.get('log') or '')
-    assert order['status'] != 'DONE' and '즉시 시행이 아닌데 정비를 언제 할지 정한 시각이 없습니다' in said and '「쿨러 핀 세척」' in said, said
+    assert order['status'] != 'DONE' and '「쿨러 핀 세척」에 정비를 언제 할지가 정해져 있지 않아 정비 요청을 등록하지 않았습니다' in said, said
     assert all(w['status'] == 'TODO' for w in world.rows(pid) if w['activity_id'] in ('T_fix', 'T_reobs_wo')), '작업지시 없이 정비 · 재관측이 돌았다'
     assert world.values(pid).get('maintenance') is None
 
 
-def test_정비_수행은_작업지시에_예정된_정비_시각이_없으면_바로_정비하지_않고_작업지시_단계와_같은_까닭으로_멈춘다(world):
+def test_정비_수행은_업무_시스템의_답에_정비_시각이_없어도_바로_정비하지_않고_승인한_안의_정비_시간까지_기다린다(world):
     """작업지시는 창과 함께 등록됐는데 그 영수증에 시작 시각이 없는 경우(정비 시스템이 창의 시각을 돌려주지 않음) — 「정비 수행」이 그것을 「지금」으로
-    읽어 설비 결함을 지우면 하지 않은 정비가 한 것으로 남는다."""
+    읽어 설비 결함을 지우면 하지 않은 정비가 한 것으로 남는다. 언제 하는지는 승인한 안의 정비 시간이 정한다(전에는 영수증의 시각을 읽어, 없으면 멈췄다)."""
+    from hydcommon.timeutil import parse_iso
     alert, pid, decision = world.start_cooling()
     window = _next_window(world, 'HYD-01')
     card = next(o for o in world.main.book[decision]['options'] if o['id'] == 'skill:sop-cool-14')
@@ -1366,10 +1378,11 @@ def test_정비_수행은_작업지시에_예정된_정비_시각이_없으면_�
         world.rt.hooks.exec_enterprise = real
     assert world.values(pid)['work_order']['ref']
     fix = world.row(pid, 'T_fix')
-    said = json.dumps([e['data'] for e in world.events(pid) if e['event_type'] == 'error'], ensure_ascii=False) + (fix.get('log') or '')
-    assert fix['status'] != 'DONE' and world.values(pid).get('maintenance') is None, '정비 시각을 모르는데 정비를 끝냈다'
-    assert '예정된 정비 시간 값 work_order.after.window_starts_at' in said and '즉시 시행이 아닌데 정비를 언제 할지 정한 시각이 없습니다' in said, said
-    assert not any(e['job_id'] in ('WAIT_STARTED', 'WAIT_SKIPPED') for e in world.events(todo=fix['id'])), '기다림을 지어내지 않는다'
+    assert fix['status'] == 'SUBMITTED' and world.values(pid).get('maintenance') is None, '정비 시간이 되기 전에 정비를 끝냈다'
+    plan = next(e['data']['plan'] for e in world.events(todo=fix['id']) if e['job_id'] == 'WAIT_STARTED')
+    from procsvc import engine
+    left = (parse_iso(window['starts_at']) - parse_iso(plan['started_at'])).total_seconds() / (20 * engine.wait_compression())
+    assert plan['real_s'] == pytest.approx(left, abs=0.2), plan
     assert all(w['status'] == 'TODO' for w in world.rows(pid) if w['activity_id'] == 'T_reobs_wo'), '정비 전에 재관측이 돌았다'
 
 
@@ -1469,7 +1482,7 @@ def test_흐름A의_정비는_승인한_조치가_지식에서_줄인다고_한_
     done = world.values(pid)['maintenance']
     assert world.row(pid, 'T_fix')['status'] == 'DONE' and world.row(pid, 'T_reobs_wo')['status'] != 'DONE'
     assert [t['id'] for t in done['scope']['targets']] == ['sv:fouling'] and done['restored']['targets'] == {'cooler_health': 1.0}, done
-    assert '승인한 조치 방법 SOP-COOL-14가 지식에서 줄인다고 한 쿨러 핀 오염도를 가상 설비에서 정상으로 되돌렸습니다' in done['notice']
+    assert '「쿨러 핀 세척」으로 쿨러 핀 오염도가 정상으로 돌아왔습니다' in done['notice']
     _effect(world, pid)
     report = _report(world, pid)
     assert (report['outcome'], world.incident(pid).state) == ('정상', 'CLOSED'), (report, world.plant.tags('HYD-01'))
@@ -1478,10 +1491,10 @@ def test_흐름A의_정비는_승인한_조치가_지식에서_줄인다고_한_
 
 @pytest.mark.parametrize('sop, targets, why', [
     ('SOP-COOL-14', ['sv:fouling'], None),                                  # 핀 세척 — 영향: 쿨러 핀 오염도를 줄인다
-    ('SOP-FAN-11', [], '줄인다는 영향이 없습니다'),   # 쿨러 팬 점검 — 벨트 처짐을 재고 베어링을 확인할 뿐(HM-8.1). 전에는 근본 조치라 베어링 마모를 지웠다(새11)
-    ('SOP-COOL-15', [], '줄인다는 영향이 없습니다'),  # 캐비닛 환기 보강 — 수업 지식이 바꾸는 설비 상태를 말하지 않는다
-    ('SOP-PM-21', [], '줄인다는 영향이 없습니다'),    # 2,000 h 정기 점검 — 수업 지식에 영향이 없다(구성 요소 전체로 넓히던 짐작을 지움)
-    ('SOP-COOL-11', [], '운전값 · 결과값이라 정비가 고치는 상태가 아닙니다'),  # 팬 최대 운전 — 영향은 팬 속도(조작 변수), 설비 명령의 몫
+    ('SOP-FAN-11', [], '고치는 결함이 적혀 있지 않습니다'),   # 쿨러 팬 점검 — 벨트 처짐을 재고 베어링을 확인할 뿐(HM-8.1). 전에는 근본 조치라 베어링 마모를 지웠다(새11)
+    ('SOP-COOL-15', [], '고치는 결함이 적혀 있지 않습니다'),  # 캐비닛 환기 보강 — 수업 지식이 바꾸는 설비 상태를 말하지 않는다
+    ('SOP-PM-21', [], '고치는 결함이 적혀 있지 않습니다'),    # 2,000 h 정기 점검 — 수업 지식에 영향이 없다(구성 요소 전체로 넓히던 짐작을 지움)
+    ('SOP-COOL-11', [], '뿐이고, 고치는 결함은 적혀 있지 않습니다'),  # 팬 최대 운전 — 영향은 팬 속도(조작 변수), 설비 명령의 몫
     ('SOP-없는-절차', [], '지식 지도에 조치 방법 SOP-없는-절차가 없어'),
 ], ids=['결함을 줄이는 조치', '점검 절차', '영향 없는 조치', '영향 없는 정기 점검', '운전값만 움직이는 조치', '지식에 없는 절차'])
 def test_정비_수행이_고칠_대상은_승인한_조치_방법이_지식에서_줄인다고_한_결함_상태다(world, sop, targets, why):
@@ -1492,7 +1505,7 @@ def test_정비_수행이_고칠_대상은_승인한_조치_방법이_지식에�
     assert [(t['id'], t['via']) for t in scope['targets']] == [(t, 'affects') for t in targets], scope
     assert (scope['why'] is None) if why is None else (why in scope['why']), scope
     if not targets:
-        assert maintenance_sentence(scope, {'targets': {}}).endswith('가상 설비의 상태는 바꾸지 않았습니다'), scope
+        assert maintenance_sentence(scope, {'targets': {}}).endswith('설비 상태는 그대로입니다'), scope
 
 
 # ---------------------------------------------------------------- HYD-01 이 아닌 설비의 경보 → 판단 → 승인 → 명령 → 효과 확인 (T-2)
@@ -1658,7 +1671,7 @@ def test_정상_보고_뒤_해제를_기다리는_중_바깥에서_설비를_되
     from procsvc import definition
     alert, pid, decision = world.start_cooling()
     inc = world.incident(pid)
-    assert world.rt.hooks.close_incident_result(inc.id, 'ok', '정상 — 도구 호출을 마쳤습니다', world.rt._now())
+    assert world.rt.hooks.close_incident_result(inc.id, 'ok', '정상 — 도구 호출을 마쳤습니다', world.rt._now(), registered=False, approved=False, alert_end=None, measured_later=False)
     assert inc.state == 'AWAITING_CLEAR' and not inc.cleared
     _outside(world, how)
     for _ in range(10):
@@ -1806,7 +1819,7 @@ def test_판단을_등록한_단계의_원인이_앞_단계가_정한_원인과_
     [error] = [e['data'] for e in world.events(pid) if e['event_type'] == 'error' and e['todo_id'] == row['id']]
     said = error['friendly']
     assert error['recovery'] == 'person', error
-    assert said.startswith("'조치 후보 정리' 단계를 진행하지 않고 멈췄습니다") and f"원인 — 처리 건은 {WRONG_CAUSE}, 판단은 {diag['top_cause']}" in said \
+    assert said.startswith('「조치 후보 정리」 단계가 멈췄습니다. ') and f"원인: 앞 단계는 {WRONG_CAUSE}, 이 판단은 {diag['top_cause']}" in said \
         and '「원인 진단」 단계부터 [다시 수행]해 지금 값으로 원인을 다시 정하세요' in said, said
     assert world.row(pid, 'task:select')['status'] != 'IN_PROGRESS' and world.inst(pid)['status'] == 'RUNNING'
     [step] = [s for s in world.rt.instance_view(pid)['attention']['steps'] if s['workitem'] == row['id']]
@@ -1870,7 +1883,7 @@ def test_가상_설비_전용_단계는_가상_설비가_아닌_처리_건에서
     [error] = [e['data'] for e in world.events(pid) if e['event_type'] == 'error' and e['todo_id'] == row['id']]
     said = error['friendly']
     assert error['recovery'] == 'person', error
-    assert said.startswith(f"'설비 정비 · 확인' 단계를 진행하지 않고 멈췄습니다 — {name}") and '이 처리 건의 설비 APU-01은 가상 설비가 아닙니다' in said \
+    assert said.startswith(f'「설비 정비 · 확인」 단계가 멈췄습니다. {name}') and '이 처리 건의 설비 APU-01은 가상 설비가 아닙니다' in said \
         and '「승인 뒤 MCP 호출」' in said and '시작.bat' not in said, said
     assert not [e for e in world.events(pid) if e['job_id'] in ('TEST_RUN_STARTED', 'TEST_RUN', 'MAINTENANCE_DONE')]
     assert world.inst(pid)['status'] == 'RUNNING' and world.values(pid).get('test_run') is None and world.values(pid).get('maintenance') is None
@@ -1958,13 +1971,14 @@ def test_승인한_조치가_결함을_줄이지_않으면_정비는_설비를_�
         assert card.get('feasible') and any(a.get('kind') == 'command' for a in card.get('actions') or []), card
         shown = {o['id']: o for o in _ok(world.api('GET', f'/api/decisions/{decision}'))['options']}
         assert [s['words'] for s in shown['skill:sop-cool-11']['flow_skips']] == ['설비 명령'], shown['skill:sop-cool-11']['flow_skips']
+        card['window'] = {'immediate': True, 'label': '즉시', 'name': '즉시 (지금 정지하고 시행)'}      # 정비 수행까지 가게 정비 시점만 준다(시점이 없는 안은 정비하지 않고 멈춘다 — test_engine_scenes)
         world.approve(pid, decision, card['id'], PEOPLE[card['approver']['id']])
         assert world.incident(pid).state == 'APPROVED_EXECUTING', world.incident(pid).state
         world.poll(3)
         assert world.kafka.of(topics.K_CMD) == [], '이 갈래에는 설비 명령이 없다'
         done = world.values(pid)['maintenance']
         assert world.row(pid, 'T_fix')['status'] == 'DONE' and done['scope']['targets'] == [] and done['restored']['targets'] == {}, done
-        assert '운전값 · 결과값이라 정비가 고치는 상태가 아닙니다' in done['scope']['why'] and done['notice'].endswith('가상 설비의 상태는 바꾸지 않았습니다'), done
+        assert '고치는 결함은 적혀 있지 않습니다' in done['scope']['why'] and done['notice'].endswith('설비 상태는 그대로입니다'), done
         world.pass_time(30 * 60 / world.plant.time_scale + 2)                   # 시운전 안정 시간(배속만 적용)
         world.poll(3)
         run = world.values(pid)['test_run']
@@ -1999,11 +2013,11 @@ def _check_then_order(did):
 </bpmn:process></bpmn:definitions>'''
 
 
-def test_승인_앞_읽기_확인이_멈추면_다시_수행을_말하고_승인한_내용을_다시_보내지_않으며_승인_뒤_쓰기가_멈추면_승인한_내용_그대로_다시_보낸다(world, linked, system):
+def test_승인_앞_읽기_확인이_멈추면_이_단계_다시_하기를_말하고_승인한_내용을_다시_보내지_않으며_승인_뒤_쓰기가_멈추면_승인한_내용_그대로_다시_보낸다(world, linked, system):
     """감독관 재검토: 「승인한 내용 그대로 다시 보내기」를 도구 이름(정비 요청 등록 · MCP 호출)으로 가렸다. 승인 앞에 둘 수 있는 읽기 확인(MCP 호출,
-    effect: false)도 같은 도구 이름이라, 읽기 확인이 세 번 실패해 멈추면 까닭 문장 · 멈춘 단계의 행동 · 화면이 「승인한 내용 그대로 [같은 내용
+    effect: false)도 같은 도구 이름이라, 읽기 확인이 멈추면 까닭 문장 · 멈춘 단계의 행동 · 화면이 「승인한 내용 그대로 [같은 내용
     다시 전달]」을 안내했고, 그 요청은 「승인 기록이 없어」로 거절됐다 — 학생은 없는 승인이 있다고 믿게 됐다. 지금은 단계의 성격(바깥에 효과를 내는
-    승인 뒤 단계)으로 한 곳에서 가린다(instances.approved_resend). 같은 처리 건에서 두 갈래를 모두 밟는다: 승인 앞 읽기 확인은 [다시 수행]을 말하고
+    승인 뒤 단계)으로 한 곳에서 가린다(instances.approved_resend). 같은 처리 건에서 두 갈래를 모두 밟는다: 승인 앞 읽기 확인은 [이 단계 다시 하기]를 말하고
     그 길로 실제로 이어지며, 승인 뒤 쓰기는 [같은 내용 다시 전달]을 말하고 그 승인의 역할로 승인한 수량 그대로 한 번 나간다. 서버는 이 시험만의 이름으로
     등록한다 — 도구 호출 기록(/api/mcp/calls)은 서버 · 도구 이름으로 모이므로, linked 의 서버 이름을 쓰면 다른 시험이 보는 기록에 이 시험의 호출이 섞인다."""
     from test_student_system_link import ITEM, PROPOSAL, READ, ROLE_ID, ROLE_NAME, WRITE, _approve
@@ -2025,44 +2039,37 @@ def test_승인_앞_읽기_확인이_멈추면_다시_수행을_말하고_승인
     version = _ok(world.api('POST', f'/api/flows/{did}/register', {'mapping': mapping, 'by': ME}), 201)['version']
 
     def stopped_at(pid, activity):
-        row = world.row(pid, activity)
-        assert row['status'] == 'PENDING' and int(row['retry']) == 3, (row['status'], row.get('retry'), row.get('log'))
+        row = world.until_stopped(pid, activity)
+        assert int(row['retry']) == 1, (row['status'], row.get('retry'), row.get('log'))
         error = world._failure(row)
         [step] = [s for s in _ok(world.api('GET', f'/api/instances/{pid}'))['attention']['steps'] if s['workitem'] == row['id']]
         return row, error, step
 
-    # ① 승인 앞 읽기 확인: 부를 서버가 없어 세 번 실패해 멈춘다(아무것도 보내지 않음)
+    # ① 승인 앞 읽기 확인: 부를 서버가 등록에 없어 바로 멈춘다(고치기 전에는 다시 해도 같다 — 아무것도 보내지 않음)
     _ok(world.api('DELETE', f'/api/mcp/servers/{mine}?by={ME}&force=true'))
     pid = _ok(world.api('POST', '/api/instances/start', {'definition_id': did, 'version': version, 'event_id': 'office:' + uuid.uuid4().hex,
                                                         'variables': {'item': ITEM, 'proposal': PROPOSAL}}))['proc_inst_id']
-    world.poll(5)
     row, error, step = stopped_at(pid, 'T_check')
     said = error['friendly']
     assert world.values(pid).get('approved_by') is None and system.called(READ) == []
-    assert f"도구 서버 '{mine}'가 등록되어 있지 않습니다" in said and '[다시 수행]' in said, said
+    assert f"도구 서버 '{mine}'가 등록되어 있지 않습니다" in said and '[이 단계 다시 하기]' in said and '[다시 수행]' not in said, said
     assert '[같은 내용 다시 전달]' not in said and '승인한 내용' not in said, said                 # 없는 승인을 말하지 않는다
-    assert error['recovery'] == 'bounded_retry' and step['actions'] == ['rework', 'close'] and 'retry_role' not in step, (error['recovery'], step)
-    status, refused = world.api('POST', f"/api/todolist/{row['id']}/effect-retry", {'by': ME, 'role': ROLE_ID})
-    assert status == 409 and '다시 보낼 수 있는 단계가 아닙니다' in str(refused), refused
-    # 말한 길([다시 수행])이 실제로 열려 있다: 서버를 다시 등록하고 그 단계부터 다시 수행하면 읽고 승인 앞까지 간다
+    assert error['recovery'] == instances.STEP_RETRY and step['actions'] == ['step_retry', 'close'] and step.get('retry_role') is None, (error['recovery'], step)
+    # 말한 길([이 단계 다시 하기])이 실제로 열려 있다: 서버를 다시 등록하고 그 단계를 다시 하면 읽고 승인 앞까지 간다
     _ok(world.api('POST', '/api/mcp/servers', server), 201)
-    preview = _ok(world.api('GET', f"/api/instances/{pid}/rework-preview?workitem_id={row['id']}"))
-    assert preview['blockers'] == [], preview['blockers']
-    _ok(world.api('POST', f'/api/instances/{pid}/rework', {'workitem_id': row['id'], 'snapshot_token': preview['snapshot_token'],
-                                                          'request_id': str(uuid.uuid4()), 'by': ME, 'role': ROLE_ID, 'reason': '도구 서버를 다시 등록함'}))
+    _ok(world.api('POST', f"/api/todolist/{row['id']}/effect-retry", {'by': ME, 'role': ROLE_ID}))
     world.poll(3)
     assert system.called(READ) == [{'item': ITEM}] and world.row(pid, 'T_check')['status'] == 'DONE'
     world.row(pid, 'T_ok', 'IN_PROGRESS')
 
-    # ② 승인 뒤 쓰기: 승인 직전에 서버 등록이 사라져 세 번 실패해 멈춘다(아무것도 보내지 않음)
+    # ② 승인 뒤 쓰기: 승인 직전에 서버 등록이 사라져 바로 멈춘다(아무것도 보내지 않음)
     _ok(world.api('DELETE', f'/api/mcp/servers/{mine}?by={ME}&force=true'))
     _ok(_approve(world, pid, approval_part.APPROVE, option='A'))
-    world.poll(5)
     row, error, step = stopped_at(pid, 'T_order')
     said = error['friendly']
     assert system.called(WRITE) == [] and world.values(pid)['approved_by'] == ME
     assert '[같은 내용 다시 전달]' in said and '[다시 수행]' not in said, said
-    assert error['recovery'] == instances.RESEND and step['actions'] == ['effect_retry', 'rework', 'close'], (error['recovery'], step)
+    assert error['recovery'] == instances.RESEND and step['actions'] == ['effect_retry', 'close'], (error['recovery'], step)
     assert step['retry_role'] == ROLE_ID, step                                           # 화면이 보낼 역할은 서버가 그 승인에서 읽어 준다
     _ok(world.api('POST', '/api/mcp/servers', server), 201)
     _ok(world.api('POST', f"/api/todolist/{row['id']}/effect-retry", {'by': ME, 'role': step['retry_role']}))

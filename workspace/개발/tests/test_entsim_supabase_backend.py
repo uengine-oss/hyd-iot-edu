@@ -77,8 +77,8 @@ def _refusals():
         (dict(work_order(), skill='skill:issue-spare'), '업무 시스템에 없는 거래'),              # 부르는 곳이 없어 지운 거래
         (dict(work_order(), asset=None), '설비(asset)가 없습니다'),
         (dict(work_order(), asset='HYD-09'), '등록되지 않은 설비'),
-        (dict(work_order(), params={'window': '즉시'}), '작업 내용(task)이 없습니다'),
-        (dict(work_order(), params={'task': 'SOP-COOL-14'}), '정비 시점'),                      # 옛 판은 카드 id 글자로 「즉시 / 야간」을 짐작했다
+        (dict(work_order(), params={'window': '즉시'}), '할 일(task)이 없습니다'),
+        (dict(work_order(), params={'task': 'SOP-COOL-14'}), '언제 할지(window)가 없습니다'),                      # 옛 판은 카드 id 글자로 「즉시 / 야간」을 짐작했다
         (dict(purchase(), params={'part_no': 'P-PMP-SEAL', 'qty': 6}), '공급사(supplier)가 없습니다'),   # 옛 판은 sup:b 로 대신 발주
         (purchase(supplier='sup:c'), '승인 공급사 목록(AVL)'),
         (purchase(qty=0), '발주 수량'),
@@ -231,7 +231,7 @@ def test_거래_원장은_원거래마다_되돌리기_계약을_싣는다(ent, 
     contract = {k: (rows[k]['inverse'], rows[k]['irreversible_reason']) for k in (wo['id'], undo['id'], gr['id'], 'TX-' + legacy)}
     assert contract[wo['id']] == ('skill:cancel-work-order', None)
     assert contract[undo['id']] == (None, None)
-    assert contract[gr['id']][0] is None and '실물이 창고에 들어와' in contract[gr['id']][1]
+    assert contract[gr['id']][0] is None and '이미 창고에 들어와' in contract[gr['id']][1]
     assert contract['TX-' + legacy] == (None, SupabaseEnterprise.LEGACY_REASON)
 
 

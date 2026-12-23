@@ -6,7 +6,13 @@
 포털(HYD_TEST_PORTAL_URL)을 쓴다. 서비스 · 컨테이너는 그것을 요청한 테스트가 있을 때만 뜬다.
 테스트 파일 이름: 모듈 하나당 `test_<모듈>.py`. 모듈 이름이 겹치면(main · server · tools · state …) `test_<패키지>_<모듈>.py`(process 의
 main 만 `test_main.py`), 포털 화면 JS 는 `test_www_<파일>.py`, 코드 모듈이 아닌 대상(마이그레이션 · nginx · 브로커 설정 · 시드 · 설치 파일)은
-그 대상 이름.
+그 대상 이름. 여러 모듈을 지나는 길을 재는 것은 그 길의 이름(`test_flows_student_path` · `test_www_case_screen` · `test_engine_scenes` …).
+
+DB · 컨테이너 없이 도는 대역(실제 코드에 바깥 자리만 메모리로 — 몇 초 안에 잰다. 저장소 질의 · Cypher 문법은 재지 못하니 그것은 아래 학생 PC 구성으로 잰다)
+  memory_world      처리 건 엔진: 경보 → 판단 → 승인 → 명령 · 업무 거래 → 끝          memory_flows   흐름 포털: 그림 넣기 → 정하기 → 등록 → 배포
+  knowledge_server  문서 등록 · 표 정의의 올리기 · 진행 · 검토                          memory_graph   지식 적재가 보내는 묶음 질의
+  flow_screen       위 흐름 포털에 붙인 브라우저(흐름 · 에이전트 · 도구 연결 · 질문)     case_world     처리 건 화면의 예시(실제 흐름 정의 + 저장된 AI 판단)
+  student_drawing   학생이 bpmn.io 에서 그린 꼴의 그림과 단계 설정(여러 시험이 함께 쓴다)
 
 학생 PC 구성                       → 테스트에서(우리 코드 그대로)                                           픽스처
   업무 DB(Supabase PostgreSQL)     → HYD_TEST_DSN 의 버릴 DB — 묶음 시작에 지우고 마이그레이션 전부 + seed.sql       pg_dsn
@@ -2060,6 +2066,20 @@ class EngineWorld:
             self.tick += 1
             failed += self.instance_mode.poll_round(self.rt, self.tick)
         return failed
+
+    def until_stopped(self, pid, activity):
+        """실패한 시스템 단계가 다시 하기를 모두 쓰고 멈출 때까지 — 엔진이 그 행에 적은 「다음에 다시 하는 때」(due_date)로 시계를 옮기며 폴링한다(쉬는 시간의 정본은
+        instances.RETRY_WAITS_S). 돌려줌 = 멈춘(PENDING) 행."""
+        from hydcommon.timeutil import parse_iso
+        from procsvc.instances import RETRY_WAITS_S
+        for _ in range(len(RETRY_WAITS_S) + 2):
+            self.poll()
+            row = self.row(pid, activity)
+            if row['status'] == 'PENDING':
+                return row
+            if row.get('due_date'):
+                self.clock.at = max(self.clock.at, parse_iso(row['due_date']) + timedelta(milliseconds=1))
+        raise AssertionError(f"{activity} 단계가 멈추지 않았다: {row['status']} · 다시 한 횟수 {row.get('retry')} · {row.get('log')}")
 
     def inst(self, pid):
         return self.rt.repo.get_instance(pid)

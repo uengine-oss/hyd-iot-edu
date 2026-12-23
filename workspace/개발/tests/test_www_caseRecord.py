@@ -4,7 +4,7 @@ import pytest
 
 from www_node import run
 
-FILES = ['ui.js', 'plainWords.js', 'trace.js', 'approvalCard.js', 'resultReport.js', 'caseRecord.js']
+FILES = ['ui.js', 'plainWords.js', 'trace.js', 'instanceSteps.js', 'approvalCard.js', 'resultReport.js', 'caseRecord.js', 'taskDetail.js']
 T = '2026-10-30T05:44:45.305Z'
 
 
@@ -39,9 +39,9 @@ def test_처리_기록을_그려도_다른_화면의_값_이름이_정의_설명
 
 @pytest.mark.parametrize('sim_s, wall, series, expected', [
     # 값은 기준 안인데 경보 해제가 늦어 한 번 늘린 판정 줄(설비 시간 20분) — 도는 동안 본 기본 창 15분과 늘린 만큼을 따로 적는다
-    (1200.0, ('05:43:42.085', '05:44:45.557'), True, '유온의 마지막 값(51.2 ℃)이 기준(55 ℃ 아래) 안이고 경보도 꺼져 회복으로 판정했습니다 (설비 시간 15분 + 연장 5분 (실제 1분 3초) 동안 60.8→51.2 ℃ · 기준 안에 있던 시간 64 %).'),
-    (900.0, ('05:43:42.000', '05:44:27.000'), True, '유온의 마지막 값(51.2 ℃)이 기준(55 ℃ 아래) 안이고 경보도 꺼져 회복으로 판정했습니다 (설비 시간 15분 (실제 45초) 동안 60.8→51.2 ℃ · 기준 안에 있던 시간 64 %).'),
-    (1800.0, ('05:43:42.000', '05:45:12.000'), False, '설비 시간 15분 + 연장 15분 동안 지켜본 뒤 유온 51.2 ℃ — 기준 ‘유온 < 55 ℃’ 안이라 회복으로 판정했습니다.'),   # 값 흐름 없는 판정 줄 · 세 번 늘림
+    (1200.0, ('05:43:42.085', '05:44:45.557'), True, '유온의 마지막 값(51.2 ℃)이 기준(55 ℃ 아래) 안이고 경보도 꺼져 회복된 것으로 판정했습니다. 설비 시간 15분 + 연장 5분 (실제 1분 3초) 동안 60.8 ℃에서 51.2 ℃로 바뀌었고, 기준 안에 있던 시간은 64 %입니다.'),
+    (900.0, ('05:43:42.000', '05:44:27.000'), True, '유온의 마지막 값(51.2 ℃)이 기준(55 ℃ 아래) 안이고 경보도 꺼져 회복된 것으로 판정했습니다. 설비 시간 15분 (실제 45초) 동안 60.8 ℃에서 51.2 ℃로 바뀌었고, 기준 안에 있던 시간은 64 %입니다.'),
+    (1800.0, ('05:43:42.000', '05:45:12.000'), False, '설비 시간 15분 + 연장 15분 동안 지켜본 뒤 유온 51.2 ℃ — 기준 ‘유온 < 55 ℃’ 안이라 회복된 것으로 판정했습니다.'),   # 값 흐름 없는 판정 줄 · 세 번 늘림
 ])
 def test_효과_확인_문장은_설비_시간과_실제_시간을_한_형식으로_적고_늘린_창은_기본_창과_따로_적는다(sim_s, wall, series, expected):
     """W1-03: 효과 확인 단계가 「1분 3초 동안」(실제)만 말해 같은 카드의 「설비 시간 15분」과 어긋났다. 2026-11-17 06 촬영 전: 도는 동안
@@ -67,12 +67,12 @@ def test_효과_확인_문장은_설비_시간과_실제_시간을_한_형식으
 
 
 @pytest.mark.parametrize('value, last, inside, cleared, expected', [
-    (53.0, 53.0, True, False, '유온의 마지막 값(53 ℃)이 기준(55 ℃ 아래) 안이지만 경보가 꺼지지 않아 미회복으로 판정했습니다 (설비 시간 15분 (실제 45초) 동안 60.8→53 ℃ · 기준 안에 있던 시간 20 %).'),
-    (57.3, 57.3, False, False, '유온의 마지막 값(57.3 ℃)이 기준(55 ℃ 아래) 밖이라 미회복으로 판정했습니다 (설비 시간 15분 (실제 45초) 동안 60.8→57.3 ℃ · 기준 안에 있던 시간 20 %).'),
+    (53.0, 53.0, True, False, '유온의 마지막 값(53 ℃)이 기준(55 ℃ 아래) 안이지만 경보가 꺼지지 않아 회복되지 않은 것으로 판정했습니다. 설비 시간 15분 (실제 45초) 동안 60.8 ℃에서 53 ℃로 바뀌었고, 기준 안에 있던 시간은 20 %입니다.'),
+    (57.3, 57.3, False, False, '유온의 마지막 값(57.3 ℃)이 기준(55 ℃ 아래) 밖이라 회복되지 않은 것으로 판정했습니다. 설비 시간 15분 (실제 45초) 동안 60.8 ℃에서 57.3 ℃로 바뀌었고, 기준 안에 있던 시간은 20 %입니다.'),
 ], ids=['값은 기준 안인데 경보가 꺼지지 않음', '마지막 값이 기준 밖'])
 def test_미회복_판정_문장도_판정_때_읽은_마지막_값과_경보_해제로_까닭을_말한다(value, last, inside, cleared, expected):
     """서버의 판정(service_parts._reobserve)은 판정 때 읽은 마지막 값이 기준 안이고 경보가 꺼졌는가다. 미회복의 까닭이 둘(값이 기준 밖 · 값은 기준 안인데 경보가
-    꺼지지 않음)이라 문장이 그 둘을 가른다 — 기준 안에 있던 시간의 몫은 판정에 쓰이지 않으므로 어느 쪽에서도 괄호 안 덧붙임이다."""
+    꺼지지 않음)이라 문장이 그 둘을 가른다 — 기준 안에 있던 시간의 몫은 판정에 쓰이지 않으므로 어느 쪽에서도 판정 다음 문장이다."""
     a, b = '2026-10-30T05:43:42.000Z', '2026-10-30T05:44:27.000Z'
     inc = {'id': 'INC-1', 'asset': 'HYD-01', 'state': 'ESCALATED', 'recoveryPolicy': {'criterion': ['TS1', '<', 55]},
            'history': [{'state': 'RE_OBSERVING', 't': a, 'reobservation': {'sim_s': 900}},
@@ -119,7 +119,7 @@ def test_결과_카드는_끝_이벤트_이름이_끝이면_끝난_곳을_따로
     assert '<div class="result-sub" data-rest>(발주 PR-1, 로트 LOT-PR-1, A정밀 불량률 12 % × 7개 = 기대 불량 0.84개) — 업무 시간' in short and '입고했습니다</div>' in short
     assert 'data-rest' not in ok
     rejected = card({'outcome': '반려', 'verdict': 'rejected', 'title': 'HYD-01 냉각 조치 결과', 'summary': '담당자가 거절했습니다'}, '거절 종결')
-    assert '처리 건은 「거절 종결」에서 끝났습니다.' in rejected
+    assert '에서 끝났습니다' not in rejected      # 결과는 보고가 말한다 — 끝 이벤트의 이름은 보고가 없는 건에서만
     assert 'data-tone="danger"' not in rejected and '<span class="tag">반려</span>' in rejected
 
 
@@ -140,10 +140,10 @@ def test_정비_수행_문장은_서버가_적은_정비_완료_공지를_그대
             'output': {'maintenance': {'asset': 'HYD-01', 'component': None, 'work_order': 'WO-1', 'notice': notice, 'scope': {'sop': 'SOP-X', 'targets': [], 'why': '다루는 구성 요소 없음'}}}}]
     got = run(FILES, "const s = hydRecord.build(DATA, { agents: [], people: [] }, []).steps.find(s => s.title === '정비 수행'); out([s.sentence, s.sections.filter(Boolean).map(x => x.title)])", view(wis, ['T_m']))
     assert got[0] == notice and '복구를 기록' not in got[0]
-    assert '승인한 조치가 고친 것' in got[1] and '정비 완료 알림' not in got[1]
+    assert '정비 결과' in got[1] and '정비 완료 알림' not in got[1]
 
 
-@pytest.mark.parametrize('received, rejected, state, word', [(False, 2, 'bad', '일부만 입고됐습니다 — 불합격 2개 반품'), (True, 0, 'ok', '입고 · 검수')])
+@pytest.mark.parametrize('received, rejected, state, word', [(False, 2, 'bad', '일부만 입고됐습니다. 2개는 검수에서 불합격해 반품했습니다'), (True, 0, 'ok', '물건을 받아 검수했고, 입고로 기록했습니다 (GR-1)')])
 def test_검수에서_일부가_불합격인_입고는_정상이_아니라_기준_밖으로_보인다(received, rejected, state, word):
     """화면 정돈 2단계: 서버는 부분 입고를 received=false 로 넘겨 「미달」 가지로 보낸다. 전에는 입고 기록이 있기만 하면 화면이 초록 체크와 「기록했습니다」로 그렸다."""
     wis = [{'id': 'w1', 'activity_id': 'T_gr', 'activity_name': '입고 확인', 'tool': 'enterprise:GR_CONFIRM', 'start_date': T, 'end_date': T,
@@ -152,9 +152,28 @@ def test_검수에서_일부가_불합격인_입고는_정상이_아니라_기�
     assert got[0] == 'check' and got[1] == state and word in got[2], got
 
 
+def test_바로_하라고_낸_정비_요청의_시기는_어디서나_요청한_때_바로라고_한다():
+    """업무 시스템이 적는 「즉시」를 그대로 보이면 이 화면을 보는 지금으로 읽힌다. 한 대만 낸 요청과 여러 대를 묶은 요청의 표가 같은 말을 한다."""
+    def said(after):
+        wis = [{'id': 'w1', 'activity_id': 'T_wo', 'activity_name': '정비 요청 등록', 'tool': 'enterprise:WO_CREATE', 'start_date': T, 'end_date': T, 'output': {'work_order': {'ref': 'WO-1', 'ok': True, 'after': after}}}]
+        return run(FILES, "const s = hydRecord.build(DATA, { agents: [], people: [] }, []).steps.find(s => s.title === '정비 요청 등록'); out(s.sections.find(x => x && x.title === '등록한 정비 요청').body.replace(/<[^>]+>/g, '|').replace(/[|]+/g, '|'))", view(wis, ['T_wo']))
+    one = said({'id': 'WO-1', 'asset': 'HYD-01', 'task': '쿨러 핀 세척', 'window_label': '즉시'})
+    many = said({'orders': [{'ref': f'WO-{i}', 'asset': f'HYD-0{i}', 'window_label': '즉시', 'status': '배정됨'} for i in (1, 2)]})
+    assert '|시기|요청한 때 바로|' in one and many.count('|요청한 때 바로|') == 2 and '즉시' not in one + many, (one, many)
+
+
+def test_한_알림에_문장이_여럿이면_한_문단으로_잇지_않고_한_줄씩_낸다():
+    """저장된 답을 쓴 단계의 안내가 무엇이 다른지 여러 가지를 한 문단에 이어, 어디서 다음 이야기가 시작되는지 알 수 없었다. 할 일 카드가 고르는 종류만 받는 길은 그대로다."""
+    parts = [{'kind': 'reuse', 'text': '저장된 답을 씁니다'}, {'kind': 'differs', 'text': '씰 키트가 그때 2개, 지금 7개입니다'}]
+    ev = [{'id': 'n1', 'event_type': 'task_working', 'crew_type': 'cliagents:claude-code', 'job_id': 'r1', 'todo_id': 'w1', 'timestamp': T,
+           'data': {'type': 'notice', 'kind': 'replay', 'content': '저장된 답을 씁니다 씰 키트가 그때 2개, 지금 7개입니다', 'parts': parts}}]
+    got = run(FILES, "const rows = hydRecord.rowsOf(DATA); out([hydRecord.noticeTexts(rows), hydRecord.noticeTexts(rows, ['differs'])])", ev)
+    assert got == [[p['text'] for p in parts], [parts[1]['text']]], got
+
+
 def test_잘려_온_도구_결과는_JSON_오류로_읽지_않고_보관된_전체_결과를_기다리며_정말_못_읽는_결과만_그_까닭을_적는다():
     """워커는 4,000자를 넘는 도구 결과를 잘라 보내고(output_truncated) 전체는 따로 보관한다(full_output). 실행 기록의 한 줄이 잘린 미리보기를 JSON 으로
-    읽어, 성공한 줄에 「구조화 응답을 JSON으로 읽을 수 없습니다」가 붙었다(화면 정돈 2단계는 그 말을 끝난 줄에서 숨기기만 했다)."""
+    읽어, 성공한 줄에 「도구 응답이 JSON 형식이 아닙니다」가 붙었다(화면 정돈 2단계는 그 말을 끝난 줄에서 숨기기만 했다)."""
     def ev(kind, tid, **data):
         return {'id': f'{kind}-{tid}', 'event_type': kind, 'timestamp': T, 'proc_inst_id': 'c.1', 'todo_id': 'w1', 'job_id': 'j1', 'data': {'tool': 'mcp__hyd-dmn__diagnose', 'tool_use_id': tid, **data}}
     cut = '{"result":"ok","document":{"withheld":false,"causes":[{"name":"쿨러 핀 오염"'      # 4,000자에서 잘린 JSON(닫히지 않았다)
@@ -165,9 +184,9 @@ def test_잘려_온_도구_결과는_JSON_오류로_읽지_않고_보관된_전�
     got = run(FILES, "const rows = hydRecord.rowsOf(DATA).filter(r => r.kind === 'tool'); out(rows.map(r => hydRecord.lineOf(r, false, false)))", events,
               prelude='globalThis.queueMicrotask = () => {};')      # 브라우저의 것: 보관된 전체 결과를 읽으러 가는 예약(시험 문맥에는 서버가 없다)
     assert len(got) == 3
-    assert 'JSON으로 읽을 수 없습니다' not in got[0] and '마쳤습니다' in got[0]            # 잘린 미리보기: 전체 결과를 읽어 오는 동안 받은 것을 비워 둔다(오류로 적지 않는다)
-    assert 'JSON으로 읽을 수 없습니다' not in got[1] and '마쳤습니다' in got[1]
-    assert 'JSON으로 읽을 수 없습니다' in got[2]                                          # 잘리지 않았는데 정말 읽을 수 없는 결과는 숨기지 않는다
+    assert 'JSON 형식이 아닙니다' not in got[0] and '마쳤습니다' in got[0]            # 잘린 미리보기: 전체 결과를 읽어 오는 동안 받은 것을 비워 둔다(오류로 적지 않는다)
+    assert 'JSON 형식이 아닙니다' not in got[1] and '마쳤습니다' in got[1]
+    assert 'JSON 형식이 아닙니다' in got[2]                                          # 잘리지 않았는데 정말 읽을 수 없는 결과는 숨기지 않는다
 
 
 def test_가지_않은_길의_단계는_단계_기록에_서지_않고_한_일의_문장을_만들지_않는다():
@@ -186,7 +205,7 @@ def test_가지_않은_길의_단계는_단계_기록에_서지_않고_한_일�
     # 흐름이 닿았다가 취소된 줄: 가지 않은 길이 아니다 — 본줄에 서고, 한 일의 문장 대신 닿았지만 시작 전에 취소됐다고 말한다
     wis[1]['reached_at'] = T0
     got = run(FILES, "const m = hydRecord.build(DATA, { agents: [], people: [] }, []); out({ steps: m.steps.map(s => [s.title, s.sentence || '']) })", view(wis, ['T_cmd', 'T_obs', 'R_rej']))
-    assert ['냉각 명령', '흐름이 이 단계에 닿았지만, 일을 시작하기 전에 닫혔습니다 — 처리 건이 끝남 — 반려 종결.'] in got['steps']      # 한 일의 문장이 아니라 닫혔다는 것과 까닭 한 번
+    assert ['냉각 명령', '이 단계에 이르렀지만, 일을 시작하기 전에 닫혔습니다 — 처리 건이 끝남 — 반려 종결.'] in got['steps']      # 한 일의 문장이 아니라 닫혔다는 것과 까닭 한 번
 
 
 def test_효과_확인이_늘어나면_연장됐다는_것과_까닭을_말하고_판정_전을_판정_중했습니다로_적지_않는다():
@@ -215,12 +234,16 @@ def test_사람이_넣은_값으로_연_건의_시작은_센서_경보가_아니
     센서가 낸 경보가 아니다: 넣은 사람 · 항목 · 값 · 기준 이탈 여부를 말한다. 센서 경보로 연 건은 그대로 센서 경보다."""
     def start(alert):
         v = view([{'id': 'w1', 'activity_id': 'T', 'activity_name': '현장 검토', 'start_date': T, 'end_date': T}], ['T'], variables=[('alert', alert)])
-        return run(FILES, "const s = hydRecord.build(DATA, { agents: [], people: [] }, []).steps[0]; out([s.title, s.actor, s.sentence, s.lane])", v)
+        return run(FILES, "const s = hydRecord.build(DATA, { agents: [], people: [] }, []).steps[0]; out([s.title, s.actor, s.sentence, s.lane, s.sections.find(x => x).body.replace(/<[^>]+>/g, '|').replace(/[|]+/g, '|')])", v)
     typed = {'t': T, 'asset': 'HYD-01', 'state': 'RAISE', 'source': 'human_input', 'alertId': 'A1', 'pattern': 'OIL_ANALYSIS', 'enteredBy': {'id': 'user:me', 'name': '담당자'},
              'evidence': {'item': 'tan', 'item_name': '산가 TAN', 'value': 21, 'unit': 'mgKOH/g', 'out_of_spec': True, 'memo': '시료'}}
-    title, actor, sentence, lane = start(typed)
-    assert (title, actor, lane) == ('사람이 넣은 값으로 시작', '담당자', 'person')
+    title, actor, sentence, lane, _ = start(typed)
+    assert (title, actor, lane) == ('담당자가 넣은 값으로 시작', '담당자', 'person')
     assert '담당자가 HYD-01의 산가 TAN 21 mgKOH/g를 기준 이탈로 넣어' in sentence and '센서' not in sentence
+    clean = dict(typed, evidence={'item': 'iso4406', 'item_name': '청정도 ISO 4406', 'value': '18/16/13', 'unit': '등급', 'out_of_spec': True, 'criterion': 'ISO 4406 등급이 2단계 나빠졌으면 기준 이탈'})
+    assert '청정도 ISO 4406 18/16/13을 기준 이탈로 넣어' in start(clean)[2], start(clean)      # 수가 아닌 값은 받은 글 그대로(전에는 「NaN 등급」)
+    assert start(clean)[4].count('ISO 4406 등급이 2단계 나빠졌으면 기준 이탈') == 1             # 무엇을 기준으로 이탈이라 했는지 넣은 값 옆에
+    assert '|기준|' not in start(typed)[4], '기준이 실리기 전의 경보에는 빈 줄을 두지 않는다'
     sensor = {'t': T, 'asset': 'HYD-01', 'state': 'RAISE', 'source': 'detector', 'alertId': 'A2', 'pattern': 'COOLER_DEGRADATION', 'evidence': {'values': {'TS1': 55.6}}}
     assert start(sensor)[0] == '센서 경보로 시작'
 
@@ -233,12 +256,9 @@ def test_AI_결론의_근거_줄은_조사를_바로_앞_낱말에_맞추고_주
     data = {'s': {'w': {'id': 'w1', 'output': {}}, 'type': 'agent'},
             'm': {'v': {}, 'inst': {'variable_sources': {}}, 'steps': [{'type': 'agent'}], 'decision': {'id': 'D1', 'recommended': 'skill:a', 'options': opts, 'facts': {}}}}
     got = run(FILES, "const f = hydRecord.agentFront(DATA.s, DATA.m); out({ facts: f.facts, evid: f.evid.map(x => x[1].replace(/<[^>]+>/g, '')) })", data)
-    line = next(x for x in got['evid'] if '순위 식' in x)
-    assert 'SOP-PUR-11이 −420점으로 가장 높았습니다' in line and 'SOP-PUR-11가' not in line
+    line = next(x for x in got['evid'] if '비교한 결과' in x)
+    assert 'SOP-PUR-11의 점수가 −420점으로 가장 높습니다' in line
     assert '주의 발주안에 전결 기준 초과를 표시한다.' in got['evid'] and '주의' not in str(got['facts'])
-    opts[0]['sopId'] = 'SOP-PUR-12'                                  # 번호가 「이」로 끝나면 「가」
-    got = run(FILES, "out(hydRecord.agentFront(DATA.s, DATA.m).evid.map(x => x[1].replace(/<[^>]+>/g, '')).join(' '))", data)
-    assert 'SOP-PUR-12가 −420점으로' in got
 
 
 def _agent_front(decision, recorded, cause='cause:pump-shaft-seal-wear'):
@@ -257,7 +277,7 @@ PM_OPTS = [{'id': 'skill:sop-pm-11', 'name': '이번 예정된 정비 시간에 
 #: 판단 엔진이 판단을 등록할 때 다시 한 원인 진단(판단 기록 origin.diagnosis — dmn-mcp _submitted_diagnosis 의 꼴)
 SEAL_DX = {'top_cause': 'cause:pump-shaft-seal-wear', 'failure_mode': 'fm:pump-volumetric-efficiency-loss', 'evidence_status': {'status': 'PASS'},
            'causes': [{'id': 'cause:pump-shaft-seal-wear', 'name': '펌프 축 씰 마모', 'score': 0.8, 'prior': 0.5, 'rules': [],
-                       'evidence': [{'id': 'evd:flow', 'name': '유량 저하', 'status': 'PASS', 'passed': True, 'value': 5.1, 'expect': 'lt', 'threshold': 6}]}],
+                       'evidence': [{'id': 'evd:flow', 'name': '최근 30초 유량 평균 저하', 'tag': 'FS1', 'status': 'PASS', 'passed': True, 'value': 5.1, 'expect': 'lt', 'threshold': 6}]}],
            'citations': [], 'summary': '펌프 축 씰 마모'}
 
 
@@ -303,7 +323,8 @@ def test_정기_정비처럼_센서로_진단하지_않은_판단의_결론은_�
     assert '센서 값으로 진단한 것이 아닙니다' in line
     sensed = _agent_front(_pm_decision('diagnosis', diagnosis=SEAL_DX), made)
     assert sensed['verdict'].startswith('원인은 펌프 축 씰 마모로 보고, ') and '관측값과 맞습니다' in sensed['evid'][0]
-    assert '유량 저하 5.1 — 기준 &lt; 6, 맞음' in sensed['evid'], sensed['evid']                 # 잰 값은 판단 기록의 서버 진단에서
+    # 잰 값은 판단 기록의 서버 진단에서. 조건의 이름(「평균 저하」)에 값을 붙이지 않는다 — 「저하 5.1」은 5.1만큼 떨어졌다는 말로 읽힌다(2026-12-23 화면 검토 1-8)
+    assert '최근 30초 유량 평균 5.1 L/min — 기준 6 L/min 미만, 맞음' in sensed['evid'], sensed['evid']
     assert _agent_front(_pm_decision(None), made)['verdict'].startswith('원인은 펌프 축 씰 마모로 보고, ')      # 이 칸이 생기기 전의 판단 기록은 진단으로 읽는다
     # 서버 진단 기록이 없는 판단(그 칸이 생기기 전의 기록)에는 「관측값과 맞습니다」를 말하지 않는다 — 말할 근거가 화면에 없다(2026-11-22 탐사 N1)
     unrecorded = _agent_front(_pm_decision('diagnosis'), made)
@@ -385,7 +406,7 @@ def test_끝난_AI_단계의_줄은_결론_한_문장이고_옆_판의_첫_보�
          'origin': {'cause_route': 'diagnosis', 'cause': 'cause:fin', 'failureMode': 'fm:cool', 'diagnosis': dx},
          'explanation': '1순위 팬 최대 운전.', 'scenario': {'cause': '쿨러 핀 오염', 'failureMode': '쿨러 냉각 성능 상실'}}
     guide = {'topCause': 'cause:fin', 'causes': [{'id': 'cause:fin', 'name': '쿨러 핀 오염', 'failureMode': '쿨러 냉각 성능 상실', 'evidence': [{'name': '꾸며 적은 증거', 'tag': 'CE', 'expect': 'lt', 'threshold': 70, 'value': 1.0, 'passed': True, 'status': 'PASS'}]}]}
-    wis = [{'id': 'wa', 'activity_id': 'T_agent', 'activity_name': '원인 진단', 'start_date': T, 'end_date': T, 'agent_orch': 'cliagents', 'agent_mode': 'COMPLETE', 'user_id': 'agent:cooling', 'reached_at': T}]
+    wis = [{'id': 'wa', 'activity_id': 'T_agent', 'activity_name': '원인 진단', 'start_date': T, 'end_date': T, 'agent_orch': 'cliagents', 'agent_mode': 'COMPLETE', 'user_id': 'agent:cooling', 'reached_at': T, 'output': {'cause': 'cause:fin'}}]
     v = view(wis, ['T_agent'], variables=[('decision_id', 'D-1'), ('cause', 'cause:fin'), ('guide_card', guide)])
     got = run(FILES, """const m = hydRecord.build(DATA.v, { agents: [], people: [], decision: DATA.d }, []); const s = m.steps.find(x => x.type === 'agent');
       const strip = h => h.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim(); const g = hydRecord.detailGroups(s, [], m);
@@ -422,14 +443,14 @@ def test_승인_전에_닫혀_취소된_단계는_멈춤이_아니라_보통_색
             'start_date': T, 'end_date': T, 'reached_at': T, 'log': log}]
     v = view(wis, ['T_ok'])
     v['definition']['activities'][0]['type'] = 'userTask'
-    got = run(FILES + ['instanceSteps.js', 'flow.js'], """const m = hydRecord.build(DATA, { agents: [], people: [] }, []); const s = m.steps.find(x => x.w); const p = hydRecord.rowParts(s, m, new Set(), new Set());
+    got = run(FILES + ['flow.js'], """const m = hydRecord.build(DATA, { agents: [], people: [] }, []); const s = m.steps.find(x => x.w); const p = hydRecord.rowParts(s, m, new Set(), new Set());
       const strip = h => h.replace(/<[^>]+>/g, '|').replace(/\\|+/g, '|');
       out({ state: s.state, dot: p.state, busy: p.busy, pill: (p.row.match(/<span class="tag"[^>]*>[^<]*<\\/span>/) || [''])[0], row: strip(p.row),
             sheet: strip(hydRecord.detailGroups(s, [], m).filter(g => g.key !== 'raw').map(g => g.html).join('')), memo: UI.logText(DATA.workitems[0].log),
             mark: hydFlow.marksOf(DATA).st.T_ok, node: hydFlow.pathModel(DATA.definition, DATA.workitems, DATA.instance).nodes.map(n => n.state) })""", v)
     assert got['state'] == 'cancel' and got['dot'] == 'todo' and got['busy'] is False, got            # 실패(fail)의 빨간 점이 아니다
     assert got['pill'] == '<span class="tag">취소</span>', got['pill']                                 # 색 없는 보통 알약
-    why = '조치 전 해소 — 사건 조치 전 자연 회복(경보 해제), 조치 전 종료'
+    why = '조치 전 해소'      # 서버 메모의 뒷말(「사건 …, 조치 전 종료」)은 같은 말이라 줄에 적지 않는다
     for text in (got['row'], got['sheet'], got['memo']):
         assert 'cancelled' not in text.lower() and text.count(why) <= 1, text
     assert got['row'].count(why) == 1 and '닫혔습니다' in got['row'] and '멈춤' not in got['row'], got['row']
@@ -446,7 +467,7 @@ def test_일이_끝난_단계의_결과를_처리_흐름이_받는_사이에는_
     v = view(wis, ['T_wo', 'R_ok'], events=[done('w1'), done('w2')])
     v['instance'].update(status='RUNNING', end_date=None)
     got = run(FILES, "out(hydRecord.build(DATA, { agents: [], people: [] }, []).steps.filter(s => s.key !== 'start' && s.sentence).map(s => s.sentence))", v)
-    assert len(got) == 2 and all(s == '이 단계의 일은 끝났습니다 — 처리 흐름이 결과를 받아 다음 단계로 넘기는 중입니다.' for s in got), got
+    assert len(got) == 2 and all(s == '이 단계의 일은 끝났습니다. 결과를 받아 다음 단계로 넘기는 중입니다.' for s in got), got
     # 실행이 실패로 끝나 멈춘 단계(끝 이벤트는 있지만 실패)는 받는 중이 아니다
     v['workitems'][1]['draft_status'] = 'FAILED'
     got = run(FILES, "out(hydRecord.build(DATA, { agents: [], people: [] }, []).steps.filter(s => s.key !== 'start' && s.sentence).map(s => s.sentence))", v)
@@ -454,9 +475,9 @@ def test_일이_끝난_단계의_결과를_처리_흐름이_받는_사이에는_
 
 
 @pytest.mark.parametrize('state, expected', [
-    ('AWAITING_CLEAR', '원천 경보가 아직 켜져 있어 사건을 닫지 않고 해제를 기다립니다 (11. 25. 18:30까지) — 해제되면 종결하고, 그때까지 풀리지 않으면 책임자 확인으로 넘어갑니다'),
-    ('CLOSED', '원천 경보가 아직 켜져 있어 해제를 기다렸고, 뒤에 경보가 풀려 사건을 종결했습니다'),
-    ('ESCALATED', '원천 경보가 아직 켜져 있어 해제를 기다렸습니다 — 지금 사건: 책임자 확인'),
+    ('AWAITING_CLEAR', '경보가 아직 켜져 있어 사건을 닫지 않고 해제를 기다립니다 (11. 25. 18:30까지). 해제되면 종결하고, 그때까지 풀리지 않으면 책임자 확인으로 넘어갑니다'),
+    ('CLOSED', '보고할 때 경보가 켜져 있어 해제를 기다렸고, 그 뒤 경보가 풀려 사건을 종결했습니다'),
+    ('ESCALATED', '보고할 때 경보가 켜져 있어 해제를 기다렸습니다 — 지금 사건: 책임자 확인'),
 ], ids=['기다리는 중', '해제로 종결', '시한 지나 책임자 확인'])
 def test_정상_보고가_해제를_기다리게_한_사건은_보고가_닫았다고_하지_않고_그_뒤에_어떻게_됐는지를_지금_사건으로_말한다(state, expected):
     """2026-11-25: 정상 결과 보고인데 원천 경보가 켜져 있으면 사건은 해제를 기다린다(machine.on_result_report). 화면이 「이 보고가 사건을 닫았습니다」라고 하면
@@ -465,7 +486,7 @@ def test_정상_보고가_해제를_기다리게_한_사건은_보고가_닫았�
     incident = {'state': state, 'clearDueAt': '2026-11-25T09:30:00.000Z', 'cleared': state == 'CLOSED'}
     said = run(FILES, "out(hydResultReport.incidentMeaning(DATA.report, DATA.incident, {state: 'ok'}))", {'report': report, 'incident': incident})
     assert said == expected, said
-    assert '이 보고가 사건을 닫았습니다' not in said
+    assert '이 보고로 사건을 종결했습니다' not in said
 
 
 def test_진행_상황의_줄은_줄_옆에_보이는_시각_차례로_서서_시각이_거꾸로_읽히지_않는다():
@@ -477,3 +498,34 @@ def test_진행_상황의_줄은_줄_옆에_보이는_시각_차례로_서서_�
            {'id': 'w3', 'activity_id': 'R_rejected', 'activity_name': '결과 보고', 'start_date': t('07:55:38'), 'end_date': t('07:55:38')}]
     got = titles(view(wis, ['T_approve', 'T_notice', 'R_rejected']))
     assert got[1:4] == ['승인 지연 알림', '반려 처리', '결과 보고'], got
+
+
+def test_다시_판단한_처리_건의_앞_바퀴는_새_판단의_값이_아니라_그때의_판단과_명령을_말한다():
+    """2026-12-23 진짜 서버(효과 미달 → 판단으로 되돌아가는 학생 그림): 앞 바퀴의 판단 줄은 「도구를 8번 써서 결과를 작성했습니다」, 명령 줄은 「‘승인한 조치’ 명령」이 됐다.
+    둘째 승인 뒤에는 첫 명령까지 100 %로 보였을 것이다 — 처리 건의 값은 마지막 바퀴의 것이다."""
+    at = lambda s: f'2026-12-22T19:10:{s:02d}.000Z'      # noqa: E731
+    order = [{'id': 'skill:sop-cool-11', 'name': '팬 최대 운전', 'rank': 1}, {'id': 'skill:sop-cool-13', 'name': '부하 70 %와 야간 핀 세척', 'rank': 2}]
+    judged = lambda i, a, b, d: {'id': i, 'activity_id': 'A', 'activity_name': '원인 진단', 'agent_orch': 'cliagents', 'agent_mode': 'COMPLETE', 'status': 'DONE', 'start_date': at(a), 'end_date': at(b), 'reached_at': at(a),      # noqa: E731
+                                 'output': {'cause': 'cause:cooler-fin-fouling', 'decision_id': d, 'decision': {'order': order}}}
+    sent = lambda i, a, b, c: {'id': i, 'activity_id': 'C', 'activity_name': '냉각 명령', 'tool': 'incident:command', 'agent_orch': 'system', 'status': 'DONE', 'start_date': at(a), 'end_date': at(b), 'reached_at': at(a),      # noqa: E731
+                               'output': {'command': {'cmdId': c, 'result': 'DONE'}}}
+    wis = [judged('a1', 1, 5, 'DEC-1'), sent('c1', 11, 13, 'CMD-1'), judged('a2', 20, 25, 'DEC-2'), sent('c2', 31, 33, 'CMD-2')]
+    v = view(wis, ['A', 'C'], variables=[('decision_id', 'DEC-2'), ('cause', 'cause:cooler-fin-fouling'), ('commands', [{'code': 'FAN_SET', 'fan_pct': 100}]), ('asset', 'HYD-01'), ('incident', 'INC-1')])
+    v['instance']['variable_sources'] = {k: {'kind': 'workitem', 'id': 'a2'} for k in ('decision_id', 'decision', 'cause')}
+    v['approvals'] = [{'todo_id': f't{n}', 'created_at': at(s), 'payload': {'consented_at': at(s), 'commands': [{'code': 'FAN_SET', 'fan_pct': pct}]}} for n, s, pct in ((1, 10, 70), (2, 30, 100))]
+    inc = {'id': 'INC-1', 'asset': 'HYD-01', 'state': 'RE_OBSERVING', 'cmdId': 'CMD-2', 'ack': {'result': 'DONE', 'interlock': 'PASS', 't': at(33)},
+           'history': [{'state': 'CMD_ISSUED', 't': at(11), 'note': 'CMD-1'}, {'state': 'CMD_ISSUED', 't': at(31), 'note': 'CMD-2'}]}
+    first, one, two = run(FILES, """const m = hydRecord.build(DATA.v, { agents: [], people: [], incident: DATA.inc }, []), of = id => m.steps.find(s => s.w && s.w.id === id);
+      out([hydRecord.agentFront(of('a1'), m).verdict, of('c1').sentence, of('c2').sentence])""", {'v': v, 'inc': inc})
+    assert '「팬 최대 운전」을 추천했습니다' in first and first.startswith('원인은 '), first
+    assert '70 %' in one and 'CMD-1' in one and '안전 연동' not in one, one      # 마지막 명령의 설비 응답을 앞 명령에 붙이지 않는다
+    assert '100 %' in two and 'CMD-2' in two and '(안전 연동(인터록) 통과)' in two, two
+
+
+def test_누가_눌렀는지_기록이_없으면_사람을_지어내지_않고_어색한_이름도_넣지_않는다():
+    """2026-12-23 포털 점검: 「담당자 기록 없음이 결함 시뮬레이션의 [정기 정비 시작]을 눌러 …」."""
+    alert = {'alertId': 'A-1', 'asset': 'HYD-02', 'pattern': 'PM_DUE', 'source': 'cmms', 't': T, 'evidence': {'trigger': '결함 시뮬레이션의 [정기 정비 시작]', 'requested_at': T}}
+    say = lambda ev: run(FILES, "out(hydRecord.build(DATA, { agents: [], people: [] }, []).steps[0].sentence)", view([], [], variables=[('alert', {**alert, 'evidence': {**alert['evidence'], **ev}})]))      # noqa: E731
+    got = say({})
+    assert '누가 눌렀는지는 기록에 없습니다' in got and '기록 없음' not in got and got.startswith('결함 시뮬레이션의 [정기 정비 시작]'), got
+    assert say({'requested_user': 'user:me', 'requested_by': '담당자'}).startswith('담당자가 결함 시뮬레이션의 [정기 정비 시작]을 눌러')

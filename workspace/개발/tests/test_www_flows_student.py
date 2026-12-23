@@ -1,0 +1,315 @@
+"""새 흐름 화면(flows.js · definitionDeploy.js · flow.js): 그림이 차례표이고 옆 판이 한 단계만 묻는다. 고친 것은 저절로 저장되고 남는다.
+진짜 화면 파일을 진짜 브라우저로 열고, 흐름의 답은 진짜 서버 코드(flows_api · flow_deploy · bpmn_import · instances 의 배포)가 준다. DB 자리만 메모리다(memory_flows)."""
+import copy, json, re
+import pytest
+from playwright.sync_api import sync_playwright, expect
+from conftest import open_screen
+from flow_screen import World, opened
+import student_drawing as d
+
+
+@pytest.fixture(scope='module')
+def browser():
+    with sync_playwright() as p:
+        b = p.chromium.launch(); yield b; b.close()
+
+
+@pytest.fixture
+def W(monkeypatch): return World(monkeypatch)
+
+
+@pytest.fixture
+def view(browser, W):
+    pages = []
+    def go(w=1366, tab='flows'): pages.append(opened(browser, W, w, tab=tab)); return pages[-1]
+    yield go
+    for p in pages: p.context.close()
+
+
+def pick(p, did):
+    p.locator(f"#flowList [data-open='{did}']").click(); p.wait_for_function(f"document.querySelector('#flowList [aria-current]')?.dataset.open === '{did}' && document.querySelector('#flowPlan .row')")
+def step(p, sid): p.locator(f"#flowPlan [data-step='{sid}']").click(); p.wait_for_selector('#flowStep[open]')
+def close(p): p.locator('#flowStep header [data-step-close]').click(); expect(p.locator('#flowStep')).not_to_be_visible()
+def saved(p): p.wait_for_function("(() => { const n = document.querySelector('#flowHead [data-flow-saved]'); return n && /^저장됨 \\d\\d:\\d\\d$/.test(n.textContent); })()", timeout=9000)
+def mapping(W, did='Process_1'): return W.api('GET', f'/api/flows/{did}')[1]['mapping']
+def part(m, n): m = copy.deepcopy(m); m['tasks'] = dict(list(m['tasks'].items())[:n]); return m
+def primary(p): return p.locator('#flowHead .pane-acts > button.btn:not([data-variant])')
+
+
+def test_그림을_넣고_하나씩_정하고_등록하고_배포하고_고친_뒤_다시_배포한다(W, view):
+    p = view(); p.locator('#flowImportOpen').click()
+    p.set_input_files('#flowFile', {'name': '쿨러.bpmn', 'mimeType': 'application/xml', 'buffer': d.COOL1.encode()}); p.locator('#flowImport').click()
+    p.wait_for_selector('#flowPlan .row')
+    assert p.locator('#flowPlan .row').count() == 9 and '0 / 9' in p.locator('#flowPlan h3').inner_text()
+    assert p.locator('#flowHead h2').inner_text().startswith('쿨러 경보 처리')      # 이름은 그림에 적은 이름
+    expect(primary(p)).to_have_text('다음: 언제 시작할지 정하기')
+    primary(p).click(); box = p.locator('#flowStep')
+    box.get_by_label('쿨러 성능 저하').check(); box.get_by_role('button', name='다음: 원인 진단 · 조치 제안').click()
+    box.get_by_role('radio', name='AI').click(); box.locator("[data-f='part.task:decide']").click(); box.locator("[data-f='agent']").select_option('agent:cooling')
+    box.get_by_role('button', name='다음: 운전원 승인').click(); box.locator("[data-f='part.task:select-or-reject']").click(); box.locator("[data-f='role']").select_option('운전원')
+    box.get_by_role('button', name=re.compile('^다음')).click(); box.locator("[data-f='timer.n']").fill('10')
+    box.get_by_role('button', name='다음: 승인?').click(); box.locator("[data-f='fork.var']").select_option('approval')
+    box.locator("[data-road='Flow_4'] select").select_option('"승인"')
+    assert box.locator("[data-road='Flow_7'] select").input_value() == 'else'      # 그림에서 빗금 그은 길은 켜진 채로 나온다
+    for sid, outcome in (('Activity_2cm', None), ('Activity_3rp', '정상'), ('Activity_4rj', '반려'), ('Activity_5nt', '승인 지연')):
+        box.get_by_role('button', name=re.compile('^다음')).click(); p.wait_for_function(f"document.querySelector('#flowStepBody [data-f]')")
+        box.locator(f"[data-f='part.{'task:command' if outcome is None else 'svc:report'}']").click()
+        if outcome: box.locator("[data-f='cfg.outcome']").select_option(outcome)
+    box.locator("[data-cfg-add='notify']").click(); box.locator("[data-f='cfg.notify.0.role']").select_option(label='생산관리자')
+    close(p); saved(p)
+    got = mapping(W); want = copy.deepcopy(d.S6); want['name'] = got['name']; assert got == want
+    expect(primary(p)).to_have_text('판본 1 등록'); primary(p).click()
+    expect(primary(p)).to_have_text('판본 1 배포', timeout=9000); primary(p).click()
+    said = p.locator('#deployEffects'); expect(said).to_contain_text('지금 「냉각 긴급 대응」이 받는 쿨러 성능 저하 경보를 이 흐름이 받습니다.')
+    p.locator('#flowDeployDo').click(); expect(p.locator('#flowDeploy .field-error')).to_have_text('사유를 적으세요.')      # 사유 없이는 보내지 않는다
+    assert not [x for x in W.log if x[1].endswith('/deploy')]
+    p.fill('#deployReason', '승인이 늦으면 알리려고'); p.locator('#flowDeployDo').click()
+    expect(p.locator('#flowNote')).to_contain_text('판본 1을 배포했습니다'); expect(primary(p)).to_have_text(re.compile('결함 시뮬레이션에서 경보 내기'))
+    assert p.locator("#flowList [data-open='c3_cooling'] .tag").inner_text() == '내 흐름이 대신 받는 중' and p.locator("#flowList [data-open='Process_1'] .tag").inner_text() == '운영 중'
+    # 배포한 뒤 고치면 그 자리에 다음 할 일이 나온다
+    step(p, 'Event_4b'); p.fill("[data-f='timer.n']", '1'); close(p); saved(p)
+    expect(primary(p)).to_have_text('판본 2 등록'); expect(p.locator('#flowHead')).to_contain_text('고친 것은 아직 등록하지 않았습니다'); primary(p).click()
+    expect(primary(p)).to_have_text('판본 2 배포', timeout=9000); primary(p).click()
+    expect(p.locator('#deployEffects')).to_contain_text('지금 판본 1이 받는 쿨러 성능 저하 경보를 판본 2가 받습니다.'); assert p.input_value('#deployReason') == ''      # 앞 배포의 사유가 따라오지 않는다
+    p.fill('#deployReason', '1분으로 줄임'); p.locator('#flowDeployDo').click(); expect(p.locator('#flowHead')).to_contain_text('운영 판본 2')
+    assert W.repo.deployed_version('Process_1') == '2' and [x['reason'] for x in W.repo.deploys if x['proc_def_id'] == 'Process_1'] == ['승인이 늦으면 알리려고', '1분으로 줄임']
+    assert not p.errors, p.errors
+
+
+@pytest.mark.parametrize('xml, m, rows, takes', [(d.COOL2, d.S9, 13, '지금 「냉각 긴급 대응」이 받는 쿨러 성능 저하 경보'), (d.FLOW14, d.S14, 22, '지금 「예비품 구매」가 받는 예비품 재고 기준 이탈 경보')], ids=['단계 아홉', '단계 열넷'])
+def test_긴_그림도_다_정하면_등록하고_배포한다(W, view, xml, m, rows, takes):
+    W.add('Process_long', xml, mapping=m); p = view(); pick(p, 'Process_long'); assert p.locator('#flowPlan .row').count() == rows and f'{rows} / {rows}' in p.locator('#flowPlan h3').inner_text(), p.locator('#flowPlan').inner_text()
+    primary(p).click(); expect(primary(p)).to_have_text('판본 1 배포', timeout=9000); primary(p).click(); expect(p.locator('#deployEffects')).to_contain_text(takes); p.fill('#deployReason', '바꿔 봄'); p.locator('#flowDeployDo').click(); expect(p.locator('#flowHead')).to_contain_text('운영 판본 1'); assert not p.errors, p.errors
+
+
+def test_다른_줄을_눌러도_새로_고쳐도_다른_화면에_다녀와도_고친_것이_남는다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6); p = view(); pick(p, 'Process_1'); step(p, 'Event_4b'); p.fill("[data-f='timer.n']", '7'); close(p)
+    pick(p, 'c3_cooling'); pick(p, 'Process_1'); expect(p.locator("#flowPlan [data-step='Event_4b']")).to_contain_text('7분이 지나면')
+    # 저장이 되지 않는 동안 새로 고쳐도 남는다
+    W.fail[('PUT', '/mapping')] = (503, '흐름 엔진이 켜지는 중입니다'); step(p, 'Event_4b'); p.fill("[data-f='timer.n']", '3'); close(p)
+    expect(p.locator('#flowSaveError')).to_contain_text('고친 것은 이 창에 남아 있습니다'); expect(p.locator('#flowHead [data-flow-saved]')).to_have_text('저장하지 못했습니다'); assert primary(p).is_disabled()
+    p.reload(); W.fail.clear(); p.wait_for_function('() => window.hydMenu'); open_screen(p, 'flows'); pick(p, 'Process_1')
+    expect(p.locator("#flowPlan [data-step='Event_4b']")).to_contain_text('3분이 지나면'); saved(p); assert mapping(W)['timers'] == {'Event_4b': 'PT3M'}
+    open_screen(p, 'agents'); open_screen(p, 'flows'); expect(p.locator("#flowPlan [data-step='Event_4b']")).to_contain_text('3분이 지나면')
+
+
+def test_저장하지_못하면_저절로_다시_보낸다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6); p = view(); pick(p, 'Process_1'); W.fail[('PUT', '/mapping')] = (503, '잠깐 끊겼습니다'); step(p, 'Event_4b'); p.fill("[data-f='timer.n']", '4'); close(p)
+    expect(p.locator('#flowSaveError')).to_contain_text('잠깐 끊겼습니다'); W.fail.clear(); saved(p); assert mapping(W)['timers']['Event_4b'] == 'PT4M' and p.locator('#flowSaveError').inner_text() == ''
+
+
+def test_칸_하나를_덜_채워도_다른_단계는_저장되고_까닭은_그_줄과_그_칸에_붙는다(W, view):
+    m = part(d.S6, 3); W.add('Process_1', d.COOL1, mapping=m); p = view(); pick(p, 'Process_1'); step(p, 'Activity_3rp'); p.locator("[data-f='part.svc:report']").click()
+    p.wait_for_selector("[data-f='cfg.outcome']"); p.wait_for_timeout(500); assert p.locator("#flowStep .field-error:visible").count() == 0      # 막 고른 단계의 빈 칸을 바로 붉게 하지 않는다
+    close(p); row = p.locator("#flowPlan [data-step='Activity_3rp']"); expect(row).to_have_attribute('data-state', 'todo'); expect(row).to_contain_text('처리 결과')
+    step(p, 'Activity_3rp'); expect(p.locator("[data-err='cfg.outcome']")).to_be_visible()      # 나갔다 온 단계는 그 칸 아래에서 말한다
+    close(p); step(p, 'Activity_4rj'); p.locator("[data-f='part.svc:report']").click(); p.locator("[data-f='cfg.outcome']").select_option('반려'); close(p); saved(p)
+    assert mapping(W)['tasks']['Activity_4rj'] == {'part': 'svc:report', 'config': {'outcome': '반려'}} and mapping(W)['tasks']['Activity_3rp'] == {'part': 'svc:report'}
+
+
+def test_쓰는_동안_저장이_돌아와도_글자와_커서가_그대로다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6); p = view(); pick(p, 'Process_1'); step(p, 'Activity_3rp'); area = p.locator("[data-f='cfg.summary']"); area.click()
+    for ch in '유온이 내려가 정상입니다': p.keyboard.type(ch); p.wait_for_timeout(120)
+    p.wait_for_timeout(1200); p.keyboard.type('.'); assert area.input_value() == '유온이 내려가 정상입니다.' and p.evaluate("document.activeElement.dataset.f") == 'cfg.summary'
+    close(p); saved(p); assert mapping(W)['tasks']['Activity_3rp']['config']['summary'] == '유온이 내려가 정상입니다.'
+
+
+def test_종류나_시작_조건을_바꿨다_돌아오면_앞서_정한_것이_되살아난다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6); p = view(); pick(p, 'Process_1'); step(p, 'Activity_5nt'); p.locator('[data-kinds-open]').click(); p.locator("[data-f='part.task:reobserve']").click()
+    p.locator('[data-kinds-open]').click(); p.locator("[data-f='part.svc:report']").click(); assert p.locator("[data-f='cfg.outcome']").input_value() == '승인 지연'; close(p)
+    step(p, 'Event_0s1'); p.locator("[data-f='start.kind.human']").check(); p.locator("[data-f='start.kind.alert']").check(); assert p.locator("[data-f='pattern.COOLER_DEGRADATION']").is_checked(); close(p); saved(p)
+    assert mapping(W) == d.S6
+
+
+def test_내가_만든_고르기_칸으로_갈리고_고른_값은_글_그대로_저장된다(W, view):
+    W.add('Process_check', d.ASK); p = view(); pick(p, 'Process_check'); step(p, 'T_1'); p.locator("[data-f='part.human']").click(); p.locator("[data-f='role']").select_option('운전원'); p.locator("[data-list-add='fields']").click()
+    p.locator("[data-f='fields.0.text']").click(); p.keyboard.type('다시 써야 하나요?'); p.locator("[data-f='fields.0.type']").select_option('select'); p.locator("[data-f='fields.0.items']").fill('예, 아니요'); p.keyboard.press('Tab'); close(p); saved(p)
+    key = mapping(W, 'Process_check')['tasks']['T_1']['fields'][0]; assert key['items'] == ['예', '아니요'] and re.fullmatch('[a-z_0-9]+', key['key'])      # 값 이름은 비워 두면 저절로 붙는다
+    step(p, 'G_1'); p.locator("[data-f='fork.var']").select_option(key['key']); road = p.locator("[data-road='F4'] select")
+    assert '「예」일 때' in road.inner_text(); road.select_option('"예"'); close(p); saved(p); assert mapping(W, 'Process_check')['flows'] == {'F4': {'var': key['key'], 'op': '==', 'value': '예'}, 'F6': {'default': True}}
+
+
+def test_숫자로_갈리는_길은_숫자와_비교로_정한다(W, view):
+    m = {'name': '', 'start': {'kind': 'alert', 'patterns': ['SPARE_BELOW_MIN']}, 'lanes': {}, 'timers': {}, 'tasks': {'T_ai': {'part': 'task:decide', 'agent': 'agent:spare-buy'}, 'T_ok1': {'part': 'task:select-or-reject', 'role': '구매 담당'}}, 'flows': {'F8': {'default': True}}}
+    W.add('Process_14', d.FLOW14, mapping=m); p = view(); pick(p, 'Process_14'); step(p, 'G_2'); p.locator("[data-f='fork.var']").select_option('approved_amount')
+    road = p.locator("[data-road='F7']"); road.locator('input').fill('300'); road.locator('select').select_option('>'); close(p); saved(p)
+    assert mapping(W, 'Process_14')['flows']['F7'] == {'var': 'approved_amount', 'op': '>', 'value': 300}; expect(p.locator("#flowPlan [data-step='G_2']")).to_contain_text('300만 원보다 클 때 → 구매팀장 승인')
+
+
+def test_앞_단계가_내지_않는_값이_필요한_종류는_까닭과_함께_고를_수_없다(W, view):
+    m = part(d.S6, 1); m['tasks'].update({k: {'part': 'svc:report', 'config': {'outcome': '알림'}} for k in ('Activity_1ok', 'Activity_2cm', 'Activity_3rp', 'Activity_4rj', 'Activity_5nt')}); W.add('Process_1', d.COOL1, mapping=m)
+    p = view(); pick(p, 'Process_1'); step(p, 'Activity_2cm'); p.locator('[data-kinds-open]').click(); c = p.locator(".flow-opt:has([data-f='part.task:command'])"); assert c.locator('input').is_disabled(); expect(c).to_contain_text('단계가 있어야 합니다')
+
+
+def test_그림에서_고칠_곳은_줄이_아니라_위에_모이고_다음_할_일은_고친_그림이다(W, view):
+    m = {'name': '', 'start': {'kind': 'human', 'fields': []}, 'lanes': {}, 'timers': {}, 'flows': {}, 'tasks': {t: {'part': 'svc:report', 'config': {'outcome': '알림'}} for t in ('T_1', 'T_2', 'T_3')}}
+    W.add('Process_bad', d.BAD, mapping=m); p = view(); pick(p, 'Process_bad'); expect(p.locator('#flowFix')).to_contain_text('그림에서 고칠 곳 2건'); expect(primary(p)).to_have_text('고친 그림 가져오기'); primary(p).click()
+    p.set_input_files('#flowFile', {'name': '고침.bpmn', 'mimeType': 'application/xml', 'buffer': d.BAD.replace('sourceRef="T_1" targetRef="T_3"', 'sourceRef="T_2" targetRef="T_3"').encode()}); p.locator('#flowImport').click()
+    expect(p.locator('#flowNote')).to_contain_text('고친 그림을 가져왔습니다'); expect(p.locator('#flowNote')).to_contain_text('단계 3개는 앞서 정한 그대로입니다'); assert p.locator('#flowFix').inner_text() == ''; expect(primary(p)).to_have_text('판본 1 등록')
+
+
+def test_이름이_같은_다른_그림이면_덮기_전에_묻는다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6); p = view(); p.locator('#flowImportOpen').click(); other = d.FLOW14.replace('Process_spare14', 'Process_1')
+    p.set_input_files('#flowFile', {'name': 'spare.bpmn', 'mimeType': 'application/xml', 'buffer': other.encode()}); p.locator('#flowImport').click(); p.wait_for_selector('#flowAsNew'); assert mapping(W) == d.S6
+    p.locator("#flowList [data-open='c3_pm']").click(); p.locator('#flowImportOpen').click(); assert p.evaluate("document.querySelector('#flowFile').files[0].name") == 'spare.bpmn'      # 다른 줄을 보고 와도 고른 파일이 남는다
+    p.locator('#flowImport').click(); p.locator('#flowAsNew').click(); p.wait_for_selector('#flowPlan .row'); assert p.locator('#flowPlan .row').count() == 22 and mapping(W) == d.S6 and len(W.api('GET', '/api/flows')[1]['drafts']) == 5
+
+
+def test_그림은_늘_학생이_그린_배치_그대로이고_지우고_다시_만들면_새_그림이다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6, register=True); p = view(); pick(p, 'Process_1'); p.wait_for_selector('#flowPicture .djs-shape'); at = "() => { const F = document.querySelector('#flowPicture')._flow; const e = F.D.viewer.get('elementRegistry').get('Activity_1ok'); return e && [e.x, e.y]; }"
+    want = [int(float(x)) for x in re.search(r'Activity_1ok_di".*?x="([\d.]+)" y="([\d.]+)"', d.COOL1).groups()]; p.wait_for_function("document.querySelector('#flowPicture')._flow?.D"); assert p.evaluate(at) == want
+    open_screen(p, 'agents'); open_screen(p, 'flows'); p.wait_for_function("document.querySelector('#flowPicture')._flow?.D"); assert p.evaluate(at) == want
+    p.locator('#flowMore-trigger').click(); p.locator('[data-flow-delete]').click(); p.locator('.confirm-dialog button[value=ok]').click(); p.wait_for_function("!document.querySelector(\"#flowList [data-open='Process_1']\")")
+    p.locator('#flowImportOpen').click(); p.set_input_files('#flowFile', {'name': 'x.bpmn', 'mimeType': 'application/xml', 'buffer': d.COOL2.encode()}); p.locator('#flowImport').click(); p.wait_for_selector('#flowPlan .row'); p.wait_for_function("document.querySelector('#flowPicture')._flow?.D?.viewer.get('elementRegistry').get('Activity_6ob')", timeout=9000)
+
+
+def test_경보에서_내리고_지울_수_있고_배포된_흐름을_지우려_하면_그_길을_보인다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6, register=True, deploy='1'); p = view(); pick(p, 'Process_1'); p.locator('#flowMore-trigger').click(); p.locator('[data-flow-delete]').click(); p.locator('.confirm-dialog button[value=ok]').click()
+    expect(p.locator('#flowNote')).to_contain_text('지우지 못했습니다'); p.locator('#flowNote [data-flow-withdraw]').click(); p.wait_for_function("!document.querySelector('#flowDeployDo').disabled"); p.fill('#deployReason', '실습 끝'); p.locator('#flowDeployDo').click()
+    expect(p.locator('#flowNote')).to_contain_text('이제 「냉각 긴급 대응」이 받습니다'); assert p.locator("#flowList [data-open='c3_cooling'] .tag").inner_text() == '운영 중' and W.repo.deployed_version('Process_1') is None
+    assert p.locator("#flowList [data-open='Process_1'] .tag").inner_text() == '경보에서 내림'      # 배포했다가 내린 것이다 — 「배포 전」이 아니다
+    # 목록만이 아니라 머리와 판본 · 배포 접기도 같은 사실을 말한다(2026-12-23 화면 검토 1-12: 「판본 1은 아직 배포하지 않았습니다」)
+    head = p.locator('#flowHead'); expect(head).to_contain_text(re.compile(r'판본 1을 \d\d?\. \d\d?\. \d\d:\d\d에 경보에서 내렸습니다')); expect(head).not_to_contain_text('아직 배포하지 않았습니다')
+    expect(p.locator('#deploySummary')).to_have_text('판본 1개 · 경보에서 내림')
+    assert p.locator('#deployVersions .flow-ver-acts button').all_text_contents() == ['기본 제공 흐름과 비교', '배포']      # 되돌아갈 앞 판본이 없으니 「되돌리기」가 아니라 다시 배포한다
+    # 내린 뒤 고쳐서 새 판본을 등록하면 그 판본만 「아직 배포하지 않았습니다」다. 다시 배포하면 내렸다는 말은 사라진다
+    step(p, 'Event_4b'); p.fill("[data-f='timer.n']", '3'); close(p); saved(p); expect(head).to_contain_text('고친 것은 아직 등록하지 않았습니다'); primary(p).click()
+    expect(primary(p)).to_have_text('판본 2 배포', timeout=9000); expect(head).to_contain_text('경보에서 내렸습니다'); expect(head).to_contain_text('판본 2는 아직 배포하지 않았습니다')
+    primary(p).click(); p.wait_for_function("!document.querySelector('#flowDeployDo').disabled"); p.fill('#deployReason', '다시'); p.locator('#flowDeployDo').click()
+    expect(head).to_contain_text('운영 판본 2'); expect(head).not_to_contain_text('내렸습니다'); expect(p.locator('#deploySummary')).to_have_text('판본 2개 · 운영 2'); assert not p.errors, p.errors
+
+
+def test_고르지_않은_에이전트를_고른_것처럼_보이지_않는다(W, view):
+    """1-22: 「누가 맡나요?」에 「인공지능 에이전트」가 골라져 있는데 그 아래 빨간 글씨는 「어느 AI 에이전트가 맡을지 고르세요」였다."""
+    m = copy.deepcopy(d.S6); m['tasks']['Activity_0ai'] = {'part': 'task:decide'}
+    W.add('Process_1', d.COOL1, mapping=m); p = view(); pick(p, 'Process_1'); step(p, 'Activity_0ai')
+    who = p.locator("#flowStep [data-f='agent']"); assert who.input_value() == '' and who.locator('option:checked').inner_text() == '고르세요'
+    expect(p.locator("#flowPlan [data-step='Activity_0ai'] .tag")).to_have_text('고를 것')
+    who.select_option('agent:cooling')
+    expect(p.locator('#flowStepBody')).to_contain_text('추천안과 뽑히지 않은 안을 올린다')      # 에이전트의 목표 글(업무 DB)은 AI 가 읽는 글이라 그대로 두고, 화면에서만 「지는 대안」을 쉬운 말로 읽는다
+    close(p); saved(p); assert mapping(W)['tasks']['Activity_0ai']['agent'] == 'agent:cooling'
+
+
+def test_늦었다는_보고는_비워_두면_실제로_갈_글을_칸_밑에서_말한다(W, view):
+    m = copy.deepcopy(d.S6); m['timers'] = {'Event_4b': 'PT2M'}
+    W.add('Process_1', d.COOL1, mapping=m); p = view(); pick(p, 'Process_1')
+    expect(p.locator("#flowPlan [data-step='Event_4b'] .flow-row-note")).to_have_text('그림의 시계에는 「10분」이라고 적혀 있지만, 여기서 정한 2분이 지나면 울립니다')
+    step(p, 'Activity_5nt'); f = lambda k: p.locator('#flowStepBody .field', has=p.locator(f"[data-f='cfg.{k}']"))
+    expect(f('title')).to_contain_text('비워 두면 「HYD-01 운전원 승인」으로 보냅니다.'); expect(f('summary')).to_contain_text('비워 두면 「운전원 승인을 2분째 기다리고 있습니다. 처리 건에서 승인하거나 반려하세요」로 보냅니다.')
+    # 다른 보고는 그 글이 아니다
+    p.get_by_role('button', name='이전', exact=True).click(); expect(p.locator('#flowStepTitle')).to_have_text('결과 보고: 반려'); expect(f('title')).to_contain_text('비워 두면 설비 이름으로 제목을 만듭니다.'); assert not p.errors, p.errors
+
+
+def test_갈림에서_고르는_값에_내부_ID가_없고_이미_고른_것은_남는다(W, view):
+    m = copy.deepcopy(d.S6); W.add('Process_1', d.COOL1, mapping=m); p = view(); pick(p, 'Process_1'); step(p, 'Gateway_1a')
+    names = lambda: [x.split(' — ')[0] for x in p.locator("#flowStep [data-f='fork.var'] option").all_inner_texts()]
+    assert {'승인 결과', '승인한 사람'} <= set(names()) and not [x for x in names() if ' ID' in x or '원래 이름' in x], names()
+    m['flows'] = {'Flow_4': {'var': 'approved_by', 'op': '==', 'value': 'user:me'}, 'Flow_7': {'default': True}}
+    W.api('PUT', '/api/flows/Process_1/mapping', {'mapping': m}); p = view(); pick(p, 'Process_1'); step(p, 'Gateway_1a')
+    assert p.locator("#flowStep [data-f='fork.var']").input_value() == 'approved_by' and '승인한 사람 ID' in names()
+
+
+def test_기본_제공_흐름의_이름은_가장_최근_판본의_이름이다(W, view):
+    """2026-12-23 옛 자료 위에 새 판을 얹은 포털: 판본은 1.1인데 이름은 1.0의 것(「미지원 경보 현장 검토」)이었다 — 목록이 가장 오래된 판본의 이름을 썼다."""
+    did, version = next(k for k in W.repo.versions if k[0] == 'alert_triage'); new = W.repo.versions[(did, version)]['definition']['processDefinitionName']
+    old = json.loads(json.dumps(W.repo.versions[(did, version)], default=str)); old['definition'].update(version='0.9', processDefinitionName='옛 이름'); W.repo.versions[(did, '0.9')] = old
+    p = view(); assert p.locator("#flowList [data-open='alert_triage'] .row-title").inner_text() == new
+
+
+def test_키보드만으로_단계를_정한다(W, view):
+    W.add('Process_1', d.COOL1, mapping=dict(part(d.S6, 1), flows={'Flow_7': {'default': True}})); p = view(); pick(p, 'Process_1'); primary(p).focus(); p.keyboard.press('Enter'); p.wait_for_selector('#flowStep[open]')
+    assert p.evaluate("document.activeElement.id") == 'flowStepTitle'; p.keyboard.press('Tab')
+    for _ in range(6):
+        if p.evaluate("document.activeElement.name") == 'flowPart': break
+        p.keyboard.press('Tab')
+    p.keyboard.press('Space'); p.wait_for_selector("[data-f='role']"); assert p.evaluate("document.activeElement.dataset.f") == 'part.task:select-or-reject'
+    p.keyboard.press('Escape'); expect(p.locator('#flowStep')).not_to_be_visible(); saved(p); assert mapping(W)['tasks']['Activity_1ok'] == {'part': 'task:select-or-reject'}
+    assert p.evaluate("document.activeElement.dataset.step") == 'Activity_1ok'      # 닫으면 초점이 그 줄로 돌아온다
+
+
+def test_기본_제공_흐름은_읽기만_하고_아무것도_보내지_않는다(W, view):
+    p = view(); pick(p, 'c3_cooling'); assert p.locator('#flowPlan .tag').count() == 0 and p.locator('#flowSteps').is_hidden(); step(p, 'T_approve'); assert p.locator('#flowStepBody :is(input, select, textarea)').count() == 0
+    expect(p.locator('#flowStepBody')).to_contain_text('운전원'); n = p.locator('#flowPlan .row').count()
+    for _ in range(n): 
+        b = p.locator('#flowStepFoot [data-step-go]').last
+        if '다음' not in b.inner_text(): break
+        b.click()
+    close(p); assert not W.log and not p.errors, (W.log, p.errors)
+
+
+def test_시작_창은_설비를_고르고_지금_시각이_채워지며_닫아도_적던_것이_남는다(W, view):
+    p = view(); p.locator("#flowList [data-open='shift_handover']").click(); primary(p).click(); box = p.locator('#flowsStart'); box.locator("[data-sv='asset']").select_option('HYD-01'); assert re.match(r'\d{4}-\d\d-\d\dT\d\d:\d\d$', box.locator("[data-sv='as_of']").input_value())
+    box.locator("[data-sv='work_notes']").fill('팬 소리가 큼'); box.locator('[data-go]').click(); expect(box.locator("[data-err='sv.shift_label']")).to_have_text('적으세요.'); assert not hasattr(W.repo, 'started')
+    box.locator('[data-start-close]').click(); primary(p).click(); expect(box.locator("[data-sv='work_notes']")).to_have_value('팬 소리가 큼'); box.locator("[data-sv='shift_label']").fill('야간 → 주간'); box.locator('[data-go]').click(); expect(p.locator('#flowNote a.go')).to_have_text('처리 건에서 보기')
+    v = W.repo.started['variables']; assert v['asset'] == 'HYD-01' and re.search(r'T\d\d:\d\d:00[+-]\d\d:\d\d$', v['as_of'])
+
+
+def test_좁은_창에서도_넘치지_않고_고른_글이_보인다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6); p = view(1024); pick(p, 'Process_1'); assert p.evaluate('document.documentElement.scrollWidth <= innerWidth'); step(p, 'Gateway_1a')
+    cut = p.evaluate("""() => [...document.querySelectorAll('#flowStep select')].filter(s => { const c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(s).font; return c.measureText(s.selectedOptions[0].text).width > s.clientWidth - 36; }).map(s => s.selectedOptions[0].text)""")
+    assert not cut, cut
+
+
+def test_담당자를_읽지_못했으면_배포를_보내지_않고_창_안에서_까닭을_말한다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6, register=True); p = view(); pick(p, 'Process_1'); p.evaluate('window.hydInbox.me = () => null'); n = len(W.log); primary(p).click(); p.wait_for_function("!document.querySelector('#flowDeployDo').disabled"); p.fill('#deployReason', '처음'); p.locator('#flowDeployDo').click()
+    expect(p.locator('#deployError')).to_contain_text('담당자 정보를 읽지 못했습니다'); assert p.input_value('#deployReason') == '처음' and len(W.log) == n
+
+
+def test_다른_화면에서_만든_에이전트가_열어_둔_흐름의_고르기에_나온다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6); p = view(); pick(p, 'Process_1'); open_screen(p, 'agents'); W.repo.users.append({'id': 'agent:u-new', 'username': '새 에이전트', 'is_agent': True, 'agent_type': 'agent', 'goal': '본다', 'tools': ''}); open_screen(p, 'flows'); step(p, 'Activity_0ai'); expect(p.locator("[data-f='agent'] option[value='agent:u-new']")).to_have_count(1)
+
+
+def test_질문하기가_여는_흐름은_시작_단추_대신_그_화면으로_가는_길을_둔다(W, view):
+    p = view(); p.locator("#flowList [data-open='ask_agent']").click(); go = p.locator('#flowHead').get_by_text('질문하기에서 시작'); expect(go).to_be_visible(); assert primary(p).count() == 0; go.click(); p.wait_for_function("state.tab === 'ask'"); assert not W.log
+
+
+def test_더_알릴_사람의_조건은_식을_적지_않고_고른다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6); p = view(); pick(p, 'Process_1'); step(p, 'Activity_3rp'); f = lambda k: p.locator(f"#flowStep [data-f='cfg.notify.0.{k}']")
+    p.locator("[data-cfg-add='notify']").click(); f('role').select_option('role:plant-mgr'); f('mode').select_option('when'); f('var').select_option('approved_amount'); f('val').fill('300'); f('op').select_option('>'); expect(p.locator('.flow-notice-val')).to_contain_text('만 원'); close(p); saved(p)
+    notify = lambda: mapping(W)['tasks']['Activity_3rp']['config']['notify']; assert notify() == [{'role': 'role:plant-mgr', 'when': 'approved_amount > 300'}]; expect(primary(p)).to_have_text('판본 1 등록')
+    step(p, 'Activity_3rp'); assert f('val').input_value() == '300' and f('op').input_value() == '>'; f('var').select_option('approval'); f('pick').select_option('"반려"'); close(p); saved(p); assert notify()[0]['when'] == "approval == '반려'"
+
+
+def test_기본_제공_흐름의_알리는_조건도_식이_아니라_말로_보인다(W, view):
+    p = view()
+    for did in ('c3_cooling', 'c3_pm', 'c3_spare'):
+        pick(p, did)
+        for sid in p.locator('#flowPlan .row').evaluate_all('ns => ns.map(n => n.dataset.step)'):
+            step(p, sid); said = p.locator('#flowStepBody').evaluate('n => [...n.children].filter(x => !x.matches("details")).map(x => x.innerText).join("\\n")'); assert not re.search(r'[a-z_]+ (==|>|<|>=|<=) ', said), (did, sid, said); close(p)
+
+
+@pytest.mark.parametrize('w', [1366, 1024])
+def test_긴_기본_제공_그림은_이름표가_서로와_끝_원에_겹치지_않고_AI_단계에_사람_그림이_없다(W, view, w):
+    """2026-12-23 화면 검토 3절 · 1-25: 교대 인수인계 그림을 0.5 배로 줄이고 글자만 키워 「후속 확인 필요 · 인수 미확정」이 끝 원 위에, 「보완 요청」과 「인수자 결정」이 서로 겹쳤고,
+    AI 에이전트 칸의 「인계안 작성」 상자에 사람 그림이 붙어 있었다."""
+    p = view(w); p.locator("#flowList [data-open='shift_handover']").click(); p.wait_for_function("document.querySelector('#flowPicture')._flow?.D")
+    p.wait_for_timeout(300)
+    hit = p.evaluate("""() => { const D = document.querySelector('#flowPicture')._flow.D, reg = D.viewer.get('elementRegistry'), box = [];
+        reg.forEach(el => { const g = reg.getGraphics(el); if (el.type === 'label') { const t = g.querySelector('text'); if (t && t.textContent.trim()) box.push([t.textContent.trim(), t.getBoundingClientRect()]); }
+          else if (el.type === 'bpmn:EndEvent') box.push(['끝 원 ' + el.id, g.querySelector('circle').getBoundingClientRect()]); });
+        const out = []; for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) { const [a, r] = box[i], [b, s] = box[j];
+          if (Math.min(r.right, s.right) - Math.max(r.left, s.left) > 2 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 2) out.push(a + ' × ' + b); } return { n: box.length, out }; }""")
+    assert hit['n'] > 20 and hit['out'] == [], hit
+    kinds = p.evaluate("() => { const reg = document.querySelector('#flowPicture')._flow.D.viewer.get('elementRegistry'); return ['task_x3a_draft', 'task_draft', 'task_x3a_sender', 'task_sender'].map(i => reg.get(i)?.type).filter(Boolean); }")
+    assert kinds == ['bpmn:Task', 'bpmn:UserTask'], kinds
+    assert p.locator('#flowPicture .bpmn').bounding_box()['height'] <= 460 and not p.errors, p.errors
+
+
+def test_bpmn_io_가_적어_둔_좁은_이름표_자리에서도_글자가_한_글자씩_꺾이지_않고_상자를_덮지_않는다(W, view):
+    """bpmn.io 가 저장한 파일의 이름표 자리는 제 글자 크기(11px)에 딱 맞는 폭이다. 흐름 화면은 글자를 키워 그려 「10분」이 「1 / 0 / 분」으로 세로로 섰다(2026-12-23, 4절의 cooler_first 그림을 고치며 찾음)."""
+    label = lambda x, y, w: f'<bpmndi:BPMNLabel><dc:Bounds x="{x}" y="{y}" width="{w}" height="14" /></bpmndi:BPMNLabel>'
+    xml = d.COOL1.replace('bpmnElement="Event_4b"><dc:Bounds x="590" y="342" width="36" height="36" />', 'bpmnElement="Event_4b"><dc:Bounds x="590" y="342" width="36" height="36" />' + label(630, 366, 24))
+    xml = xml.replace('bpmnElement="Gateway_1a"><dc:Bounds x="695" y="295" width="50" height="50" />', 'bpmnElement="Gateway_1a"><dc:Bounds x="695" y="295" width="50" height="50" />' + label(706, 272, 29))
+    assert xml.count('BPMNLabel>') == 4
+    W.add('Process_1', xml, mapping=d.S6); p = view(); pick(p, 'Process_1'); p.wait_for_function("document.querySelector('#flowPicture')._flow?.D")
+    got = p.evaluate("""() => { const reg = document.querySelector('#flowPicture')._flow.D.viewer.get('elementRegistry');
+        return ['Event_4b', 'Gateway_1a'].map(i => { const l = reg.get(i + '_label'), t = reg.getGraphics(l).querySelector('text'), b = t.getBoundingClientRect(), s = reg.getGraphics(reg.get(i)).querySelector('.djs-visual').firstElementChild.getBoundingClientRect();
+          return [t.querySelectorAll('tspan').length, Math.min(b.right, s.right) - Math.max(b.left, s.left) > 1 && Math.min(b.bottom, s.bottom) - Math.max(b.top, s.top) > 1]; }); }""")
+    assert got == [[1, False], [1, False]], got
+
+
+def test_좁은_창에서도_흐름_목록의_판본이_잘리지_않는다(W, view):
+    """폭 1024에서 긴 알약(「질문하기 화면이 씀」) 옆의 「기본 제공 · 판본 1.2」가 「기본 제공…」으로 잘려 판본이 보이지 않았다(2026-12-23)."""
+    p = view(1024); p.locator('#flowList .row-meta').first.wait_for()
+    cut = p.evaluate("[...document.querySelectorAll('#flowList .row-meta')].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent)")
+    assert not cut, cut

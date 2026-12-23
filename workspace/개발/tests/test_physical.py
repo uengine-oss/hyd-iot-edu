@@ -150,7 +150,7 @@ def test_지식의_출처_선언이_모자라거나_등록_밖이면_업무_DB_�
 
 def test_업무_DB_읽기_주소가_없으면_시작_파일로_다시_켜라는_까닭과_함께_실패한다(db, monkeypatch):
     monkeypatch.delenv('ENTERPRISE_READ_DSN')
-    with pytest.raises(ValueError, match=r'업무 DB 읽기 연결\(ENTERPRISE_READ_DSN\)이 설정되지 않았습니다 — 시작.bat'):
+    with pytest.raises(ValueError, match=r'업무 DB 읽기 연결\(ENTERPRISE_READ_DSN\)이 설정되지 않았습니다 — 시작 파일'):
         physical.read_physical(item(db, 'pm_counters', 'since_pm_h', 'number'), 'HYD-01')
 
 

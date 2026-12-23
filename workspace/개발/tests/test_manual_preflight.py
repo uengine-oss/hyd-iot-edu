@@ -71,7 +71,7 @@ def test_후보로_낼_규칙이_없는_절차는_조치_후보_규칙을_더하
     p = proposal('HM-8')
     p['knowledge']['rules'] = [r for r in p['knowledge']['rules'] if r.get('table') != 'dt:action-candidates']
     found = [i for i in manual_preflight.validate(p, catalog)['issues'] if i['code'] == 'CANDIDATE_RULE_MISSING']
-    assert found and all('조치 후보 규칙' in i['message'] and 'dt:' not in i['message'] for i in found)
+    assert found and all('이 절차를 조치 후보로 올리는 규칙이 없어' in i['message'] and 'dt:' not in i['message'] for i in found), found
 
 
 def test_고장_유형을_고르지_않은_고장_조치는_고르라고_알린다(catalog):
@@ -94,7 +94,8 @@ def test_정비_시행_절차는_구조_검사만_했다고_실행_때_다시_�
     result = manual_preflight.validate(proposal('PM-02'), catalog)
     pm = [e for e in result.get('execution') or [] if any(i['code'] == 'PM_ACTUAL_CONTEXT_REQUIRED' for i in e['issues'])]
     assert pm and all(e['ready'] is False and e['evaluation_mode'] == 'structural' for e in pm)
-    assert all('정기 정비' in i['message'] or '실제 운전 시간' in i['message'] for e in pm for i in e['issues'] if i['code'].startswith('PM_'))
+    assert all('정기 정비' in i['message'] or ('문서의 내용만 검사했습니다' in i['message'] and '실행할 때 확인합니다' in i['message'])
+               for e in pm for i in e['issues'] if i['code'].startswith('PM_')), pm
 
 
 def test_실행_구매_절차에_총비용_정책이_없으면_구매_판단_준비가_안_됐다고_알린다(catalog):

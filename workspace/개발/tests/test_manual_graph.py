@@ -177,7 +177,7 @@ def test_같은_배치를_다시_보내면_한_번만_적용되고_다른_내용
     assert commit(seeded_graph, deepcopy(plan))['replayed'] is True
     changed = deepcopy(plan)
     changed['procedures'][0]['name'] += ' (다름)'
-    with pytest.raises(manual_graph.Conflict, match='배치 ID'):
+    with pytest.raises(manual_graph.Conflict, match='이미 적재했거나 되돌린'):
         commit(seeded_graph, changed)
 
 
@@ -193,7 +193,7 @@ def test_미리보기_뒤_다른_판이_적재되면_개정을_멈춘다(seeded_
     first = plan_of(archive, 'HM-8')
     commit(seeded_graph, first)
     stale = plan_of(archive, 'HM-8', previous=None, document_id=first['document_id'])
-    with pytest.raises(manual_graph.Conflict, match='문서 등록 이후'):
+    with pytest.raises(manual_graph.Conflict, match='다른 판본이 적재됐습니다'):
         commit(seeded_graph, stale)
 
 
@@ -283,7 +283,7 @@ def test_최신_판이_아니면_되돌리지_않는다(seeded_graph, archive):
     commit(seeded_graph, first)
     second = plan_of(archive, 'HM-8', previous=first['batch'], document_id=first['document_id'])
     commit(seeded_graph, second)
-    with pytest.raises(manual_graph.Conflict, match='최신 판본부터'):
+    with pytest.raises(manual_graph.Conflict, match='가장 최근에 적재한 판본부터'):
         session_call(seeded_graph, manual_graph.rollback, 'hyd', first['batch'], 'user:me')
 
 
@@ -291,7 +291,7 @@ def test_적재_뒤_누가_그래프를_고쳤으면_되돌리지_않고_멈춘�
     plan = plan_of(archive, 'HM-8')
     commit(seeded_graph, plan)
     seeded_graph.query('MATCH (r:Rule {id:$id}) SET r.annotation = $text', id=RULE, text='누가 고친 설명')
-    with pytest.raises(manual_graph.Conflict, match='바뀌어 되돌릴 수 없습니다'):
+    with pytest.raises(manual_graph.Conflict, match='바뀌어 되돌리지 않았습니다'):
         session_call(seeded_graph, manual_graph.rollback, 'hyd', plan['batch'], 'user:me')
 
 
@@ -398,10 +398,10 @@ def test_다른_문서가_참고_절차를_다시_가리키면_대조한_계약_
     bound = _read(seeded_graph, manual_references.check_plan, second)
     assert set(bound) == {sop} and bound[sop]['skill'] == skill and (bound[sop]['contract_sha256'], bound[sop]['owner']) == (pin, first['document'])
     stale = plan_of(archive, handover_doc, rebind={sop: (skill, 'f' * 64)})
-    with pytest.raises(ValueError, match='실행 계약이 바뀌었습니다'):
+    with pytest.raises(ValueError, match='그 조치 방법이 바뀌었습니다'):
         _read(seeded_graph, manual_references.check_plan, stale)
     other = plan_of(archive, handover_doc, rebind={sop: (manual_graph.skill_id('SOP-HI-03'), pin)})
-    with pytest.raises(ValueError, match='SOP 번호와 다릅니다'):
+    with pytest.raises(ValueError, match='절차 번호가 다릅니다'):
         _read(seeded_graph, manual_references.check_plan, other)
 
 
@@ -607,7 +607,7 @@ def test_다른_설비_문서의_새_항목을_골라_넣으면_그_설비의_�
     notes = {}
     for n in checked['notices']:
         notes.setdefault(n['code'], []).append(n)
-    assert len(notes['EVIDENCE_NOT_EVALUATED']) == 6 and all('판단 엔진이 이 증거를 평가하지 않습니다' in n['message'] for n in notes['EVIDENCE_NOT_EVALUATED'])
+    assert len(notes['EVIDENCE_NOT_EVALUATED']) == 6 and all('판단 서비스가 이 증거를 평가하지 않습니다' in n['message'] for n in notes['EVIDENCE_NOT_EVALUATED'])
     assert [n['sop'] for n in notes['NEW_ITEM_SAME_NAME']] == ['comp:apu-motor'] and '구동 모터' in notes['NEW_ITEM_SAME_NAME'][0]['message']
     assert {n['sop'] for n in notes['CANDIDATE_OUTSIDE_PLANT']} == {p['id'] for p in preview['procedures'] if p['link'].get('kind') != 'reference'}
     assert all('HYD-01 · HYD-02 · HYD-03' in n['message'] for n in notes['CANDIDATE_OUTSIDE_PLANT'])

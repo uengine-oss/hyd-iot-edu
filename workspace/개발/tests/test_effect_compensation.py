@@ -35,7 +35,7 @@ def test_효과_목록은_업무_시스템이_실은_되돌리기_계약대로_�
 
 def test_되돌리기_계약이_없는_거래_응답은_되돌릴_수_있다고_짐작하지_않고_실패한다():
     """P4-09 · G2-05: 전에는 process 가 되돌리기 표 사본(업무 시스템 · 업무 DB 와 세 벌)을 들고 거래 종류로 판정했다."""
-    with pytest.raises(ValueError, match='되돌리기 계약\(inverse · irreversible_reason\)이 없습니다'):
+    with pytest.raises(ValueError, match='되돌릴 수 있는 거래인지\\(inverse · irreversible_reason\\)가 없습니다'):
         ec.inventory(_evidence([{k: v for k, v in WO_TX.items() if k != 'inverse'}]))
 
 
@@ -116,7 +116,7 @@ def test_명령을_낸_사건은_설비_명령_효과를_사람_확인으로만_
     world.forward(cmd['cmdId'])
     view = world.rt.effects_view(pid)
     plc = next(e for e in view['effects'] if e['kind'] == 'plc')
-    with pytest.raises(ValueError, match='보상할 수 있는 미해결 효과가 없습니다|보상할 수 없는 효과'):
+    with pytest.raises(ValueError, match='되돌릴 조치가 없습니다|되돌릴 수 없습니다'):
         world.rt.compensate_effects(pid, str(uuid.uuid4()), OPERATOR['by'], OPERATOR['role'], '되돌리기', [plc['id']])
     receipt = world.rt.review_effects(pid, str(uuid.uuid4()), OPERATOR['by'], OPERATOR['role'], '현장 확인함', [plc['id']])
     assert receipt['status'] == 'RECORDED' and plc['id'] in world.rt.effects_view(pid)['resolution']['acknowledged']
@@ -131,7 +131,7 @@ def test_같은_요청_id로_다시_보낸_확인은_처음_영수증을_그대�
     rid = str(uuid.uuid4())
     first = world.rt.review_effects(pid, rid, OPERATOR['by'], OPERATOR['role'], '현장 확인함', [plc['id']])
     assert world.rt.review_effects(pid, rid, OPERATOR['by'], OPERATOR['role'], '현장 확인함', [plc['id']]) == first
-    with pytest.raises(ValueError, match='다른 확인 내용'):
+    with pytest.raises(ValueError, match='확인 요청과 내용이 다릅니다'):
         world.rt.review_effects(pid, rid, OPERATOR['by'], OPERATOR['role'], '다른 사유', [plc['id']])
 
 

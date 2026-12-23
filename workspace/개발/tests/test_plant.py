@@ -103,7 +103,7 @@ APPROVED = {'instance': 'c3_cooling.1', 'step': 'T_fix-1', 'approved_by': 'user:
     (lambda p: p.inject('HYD-01', 'restore', component='cooler', operating_point=True), True),
     (lambda p: p.command('HYD-01', {'cmdId': 'LOCAL-1', 'writes': [{'res': 'LoadSP', 'v': 70}]}, source='LOCAL'), True),
     (lambda p: p.command('HYD-01', {'cmdId': 'FUXA-1', 'writes': [{'res': 'FanSpeedSP', 'v': 80}]}, source='FUXA'), True),
-    (lambda p: p.set_mode('HYD-01', 'LOCAL', requester='LOCAL'), True),
+    (lambda p: p.set_mode('HYD-01', 'LOCAL', requester='LOCAL'), False),                                                  # 누가 명령하는지만 바뀐다 — 설비 값은 그대로다
     (lambda p: p.command('HYD-01', {'cmdId': 'CMD-1', 'writes': [{'res': 'FanSpeedSP', 'v': 100}], 'expiresAt': '2999-01-01T00:00:00Z'},
                          source='HITL'), False),
     (lambda p: p.inject('HYD-01', 'restore', targets=['sv:fouling'], approved=APPROVED), False),
@@ -131,7 +131,7 @@ def test_바깥_변화_기록은_무엇을_누가_했는지_말하고_다시_켜
     out = plant.status('HYD-02')['outside']
     assert (out['kind'], out['by']) == ('reset', '담당자') and out['what'].startswith('[설비 초기화] — 설비 3기를 정상 운전점으로'), out
     plant.command('HYD-01', {'cmdId': 'LOCAL-1', 'writes': [{'res': 'LoadSP', 'v': 70}]}, source='LOCAL')
-    assert plant.status('HYD-01')['outside']['what'] == '현장 패널 수동 조작 — LoadSP 70'
+    assert plant.status('HYD-01')['outside']['what'] == '현장 패널 수동 조작 — 펌프 부하 70 %'
     assert Plant(time_scale=20).status('HYD-01')['outside']['boot'] != out['boot'], '다시 켜진 설비의 번호는 0부터라 기동 번호로 가른다'
 
 

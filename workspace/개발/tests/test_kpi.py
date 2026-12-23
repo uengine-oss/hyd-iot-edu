@@ -83,7 +83,7 @@ def test_부품_구매비는_발주마다_수량_곱하기_견적단가를_더�
     calc = _calc(pg_dsn, kpi.calc_part_cost, box['w'])
     assert calc.status is None, calc.reason
     assert calc.value == expected
-    assert [d['금액 만원'] for d in calc.detail] == [qty * _quote(db, p, s) for s, p, qty in orders]
+    assert [d['금액 (만 원)'] for d in calc.detail] == [qty * _quote(db, p, s) for s, p, qty in orders]
 
 
 @pytest.mark.parametrize('orders', [v for v in ORDERS.values() if v], ids=[k for k, v in ORDERS.items() if v])
@@ -125,7 +125,7 @@ def test_수량_금액_없이_들어온_구매요청은_금액을_지어내지_�
     calc = _calc(pg_dsn, kpi.calc_part_cost, box['w'])
     assert calc.status == 'partial'
     assert calc.value == 2 * _quote(db, 'P-PMP-SEAL', 'sup:b')
-    assert calc.reason.startswith('발주 2건 중 1건은 수량 · 금액 없이 기록된 구매요청이라 금액을 셀 수 없습니다: 쿨러 코어(')
+    assert calc.reason.startswith('발주 2건 중 1건은 수량 · 금액 없이 기록된 구매 요청이라 금액을 셀 수 없습니다: 쿨러 코어(')
     assert 'ent.' not in calc.reason          # 학생에게 표 이름을 보이지 않는다
 
 
@@ -138,8 +138,8 @@ def test_비승인_공급사_발주는_업무_DB가_거절해_지표에_들어�
 
 # ------------------------------------------------------------------ 보전비 (작업지시 → SOP → 정비 표준 작업비, 조건별 손익과 같은 원천)
 def _work_order(db, asset, sop, name):
-    """process 가 남기는 작업지시 글('<SOP> <조치 이름> → 작업지시 <값>' — main.exec_skill)로 CMMS 작업지시를 만든다."""
-    return _exec(db, 'skill:schedule-maintenance', asset, {'task': f'{sop} {name} → 작업지시 {sop}', 'window': '즉시'})
+    """process 가 남기는 정비 요청(할 일 '<이름> (<SOP>)' + 절차 칸 sop — main._work_task)을 만든다."""
+    return _exec(db, 'skill:schedule-maintenance', asset, {'task': f'{name} ({sop})', 'sop': sop, 'window': '즉시'})
 
 
 def _clean_cost(db, asset):
@@ -163,7 +163,7 @@ def test_표준_작업표의_작업비로_세고_원문에_작업비가_없는_�
         _work_order(db, 'HYD-02', 'SOP-COOL-15', '캐비닛 환기 보강')
         _work_order(db, 'HYD-03', 'SOP-FAN-11', '쿨러 팬 점검 절차')
     calc = _calc(pg_dsn, kpi.calc_maint_cost, box['w'])
-    assert calc.status == 'partial' and calc.reason.endswith(': SOP-FAN-11'), calc.reason
+    assert calc.status == 'partial' and calc.reason.endswith(': 쿨러 팬 점검 절차 (SOP-FAN-11)'), calc.reason
     assert calc.value == _labor(db, 'SOP-COOL-15') and calc.per_asset == {'HYD-02': _labor(db, 'SOP-COOL-15')}
 
 
@@ -174,21 +174,21 @@ def test_표준_작업표에_없는_SOP는_비용을_지어내지_않고_그_SOP
     calc = _calc(pg_dsn, kpi.calc_maint_cost, box['w'])
     assert calc.status == 'partial'
     assert calc.value == _clean_cost(db, 'HYD-01')
-    assert calc.reason == '정비 요청 2건 중 1건은 업무 DB 정비 표준 작업에 그 작업의 작업비가 없어 셀 수 없습니다: SOP-COOL-11'
+    assert calc.reason.startswith('정비 요청 2건 중 1건은 작업비를 셀 수 없습니다') and calc.reason.endswith(': 팬 최대 운전 (SOP-COOL-11)'), calc.reason
 
 
 def test_정기_정비_범위_오더는_실제_정비_패키지의_SOP로_찾는다(db, pg_dsn):
-    """흐름 B 의 범위 정비 오더는 task 글 머리가 판단 SOP(SOP-PM-11)이고 실제 패키지 SOP 는 package.package_sop 에 있다 — 패키지를 본다.
+    """정기 정비 요청의 절차 칸(sop)은 승인한 시행 방식(SOP-PM-11)이 아니라 이번 차례 정비 패키지의 SOP 다(업무 DB exec_skill 이 적는다).
     패키지는 흐름 B 가 실제로 싣는 것(강사 서명 정책의 2,000 h 정기 점검 SOP-PM-21 — maintenance_policy.service)이다. 그 작업비는 표준 작업표에
     없어(069 §9: 정기 정비 패키지는 그 표에 두지 않는다) 흐름 B 의 보전비는 지어내지 않고 「셀 수 없음」으로 남는다."""
     wo = 'WO-TEST-' + uuid.uuid4().hex[:12].upper()
     with _window(db) as box:
-        db.execute("""INSERT INTO ent.work_orders (id, asset, task, window_label, decision_id, option_id, requested_by, package)
-                      VALUES (%s, 'HYD-02', 'SOP-PM-11 이번 예정된 정비 시간에 단독 시행 → 작업지시 SOP-PM-11', '즉시', 'test', 'test', 'kpi-test', %s::jsonb)""",
+        db.execute("""INSERT INTO ent.work_orders (id, asset, task, window_label, decision_id, option_id, requested_by, package, sop)
+                      VALUES (%s, 'HYD-02', '2,000 h 정기 점검 (SOP-PM-21)', '즉시', 'test', 'test', 'kpi-test', %s::jsonb, 'SOP-PM-21')""",
                    [wo, json.dumps({'package_sop': 'SOP-PM-21', 'package_name': '2,000 h 정기 점검'})])
     calc = _calc(pg_dsn, kpi.calc_maint_cost, box['w'])
-    assert calc.detail[0]['작업 SOP'] == 'SOP-PM-21'                       # 판단 SOP(SOP-PM-11)가 아니라 패키지 SOP 로 찾았다
-    assert (calc.status, calc.value) == ('partial', 0) and calc.reason.endswith(': SOP-PM-21'), calc.reason    # 그 패키지 작업비는 표준 작업표에 없다(069 §9)
+    assert calc.detail[0]['절차(SOP)'] == 'SOP-PM-21'                       # 할 일 글이 아니라 절차 칸으로 찾았다
+    assert (calc.status, calc.value) == ('partial', 0) and calc.reason.endswith(': 2,000 h 정기 점검 (SOP-PM-21)'), calc.reason    # 그 패키지 작업비는 표준 작업표에 없다(069 §9)
 
 
 def test_작업지시가_없으면_보전비는_0이다(db, pg_dsn):
@@ -210,11 +210,11 @@ def _evaluate(pg_dsn, measure, others=()):
 
 
 @pytest.mark.parametrize('mid', ['msr:maint-cost', 'msr:part-cost'], ids=['보전비', '부품 구매비'])
-def test_기간_합계_실적은_월_목표와_견주지_않고_까닭을_적는다(pg_dsn, mid):
+def test_기간_합계_실적은_월_목표와_비교하지_않고_까닭을_적는다(pg_dsn, mid):
     """W2-24: 전에는 1시간 · 30일 합계를 같은 월 목표와 비교해 기간을 바꾸면 판정이 뒤집혔다."""
     out = _evaluate(pg_dsn, {'id': mid, 'name': '비용', 'unit': '만원/월', 'target': 100.0, 'direction': 'DOWN'})
     assert out['status'] == 'incomparable' and out['met'] is None and out['rate'] is None
-    assert out['reason'].startswith('실적은 만원 (기간 합계)이고 목표는 만원/월이라 견주지 않습니다')
+    assert out['reason'] == '실적의 단위는 만원 (기간 합계), 목표의 단위는 만원/월입니다. 단위가 달라 달성 여부를 판정하지 않습니다'
 
 
 def test_같은_단위의_목표면_달성과_미달을_판정한다(pg_dsn):
@@ -321,5 +321,139 @@ def test_인터록_여유의_최고값_글은_센서_태그가_아니라_관측_
 
     window = kpi.Window('24h', '최근 24시간', at - timedelta(hours=24), at + timedelta(minutes=5))
     got = kpi.calc_safety_margin(fetch, window, {'measure': {'id': 'msr:interlock-margin'}})
-    assert [e['label'] for e in got.events] == ['HYD-01 최고 유온 62.5 ℃ (12-11 16:50)']
+    assert [e['label'] for e in got.events] == ['HYD-01 최고 유온 62.5 ℃ (2026-12-11T07:50:00+00:00)']      # 시각은 화면이 한국 시각 「12. 11. 16:50」으로 읽는다(ui.js timeText)
     assert [list(d) for d in got.detail] == [['설비', '최고 유온', '한계', '여유']]
+
+
+# ---------------------------------------------------------------- 미달 원인 찾기: 무엇을 원인과 나간 조치로 세는가
+class Site:
+    """원천 대역: 인터록 여유(유온 65 ℃까지의 여유, 목표 10 ℃)와 전력 사용량. 계산 · 역추적은 실제 코드(kpi.trace)이고 표의 행만 이 시험이 준다."""
+
+    MEASURES = [dict(id='msr:safety-margin', name='인터록 여유', unit='℃', direction='UP', target=10), dict(id='msr:energy-use', name='전력 사용량', unit='kWh/일', direction='DOWN', target=100)]
+    COOLER, WASH = {'kind': 'command', 'code': 'FAN_SET'}, {'kind': 'transaction', 'code': 'WO_CREATE'}
+
+    def __init__(self, peaks=None):
+        self.peaks, self.cases, self.approved, self.acted = peaks or {'HYD-01': 64.0, 'HYD-02': 48.0}, [], [], []
+
+    def case(self, pid, asset, pattern, start, end, **values):
+        """처리 건 하나. start · end 는 12시부터 잰 분."""
+        keys = dict(asset=asset, pattern=pattern, alert_id='ALT-' + pid, **values)
+        self.cases.append(dict(proc_inst_id=pid, proc_def_id='c3', status='COMPLETED', start_date=self.at(start), end_date=self.at(end), end_event='E_end',
+                               variables_data=[{'key': k, 'value': v} for k, v in keys.items()]))
+
+    def approve(self, pid, minute, decision, name, *actions, skill='skill:x'):
+        self.approved.append(dict(proc_inst_id=pid, decision_id=decision, skill=skill, name=name, actions=list(actions), at=self.at(minute)))
+
+    def act(self, pid, minute, tool, command=None):
+        self.acted.append(dict(proc_inst_id=pid, tool=tool, at=self.at(minute), command=command))
+
+    @staticmethod
+    def at(minute):
+        from datetime import datetime
+        return datetime(2026, 12, 22, 12) + timedelta(minutes=minute)
+
+    def ts(self, name, sql, params):
+        if name.startswith('tag_avg'):
+            return [{'asset': a, 'mean': 4.0, 'n': 60} for a in self.peaks]
+        return [{'asset': a, 'peak': v, 'at': self.at(30), 'n': 60} for a, v in self.peaks.items()]      # 최고 유온은 12:30
+
+    def biz(self, name, sql, params):
+        return {'instances': self.cases, 'approved': self.approved, 'acted': self.acted}[name]
+
+    def graph(self, name, cypher, params):
+        state = lambda i, n: {'id': i, 'name': n, 'kind': 'state'}      # noqa: E731
+        if name == 'measures':
+            return [dict(m, formula=None, objective='obj:x', objectiveName='무재해 운전') for m in self.MEASURES]
+        if name == 'limit':
+            return [{'id': 'sv:ts1', 'name': '유온', 'limit': 65, 'unit': '℃', 'tag': 'TS1'}]
+        if name.startswith('paths:'):
+            end = dict(id=params['id'], name='인터록 여유' if params['id'] == 'msr:safety-margin' else '전력 사용량', kind='measure')
+            chain = [state('sv:fouling', '쿨러 핀 오염도'), state('sv:ce', '냉각 효율'), state('sv:ts1', '유온'), end]
+            return [{'nodes': chain[k:], 'rels': [{'sign': -1}] * (len(chain) - 1 - k)} for k in (2, 1, 0)]
+        return {'patterns': [{'id': 'pattern:c', 'code': 'COOLER_DEGRADATION', 'name': '쿨러 성능 저하', 'via': ['sv:ce', 'sv:ts1']}],
+                'pattern_names': [{'code': 'COOLER_DEGRADATION', 'name': '쿨러 성능 저하', 'mode': 'held'}, {'code': 'OVERHEAT_TRIP', 'name': '과열 인터록 트립', 'mode': 'plc-trip'},
+                                  {'code': 'PM_DUE', 'name': '정기 정비 도래', 'mode': None}],
+                'causes': [{'id': 'cause:f', 'name': '쿨러 핀 오염', 'via': ['sv:fouling']}], 'objectives': [],
+                'skills': [{'id': 'skill:fan', 'name': '팬 최대 운전', 'sopId': 'SOP-COOL-11', 'target': 'sv:ts1', 'sign': -1}]}[name.split(':')[0]]
+
+    def trace(self, measure='msr:safety-margin'):
+        return kpi.trace(self, measure, start='2026-12-22T11:00:00Z', end='2026-12-22T14:00:00Z')
+
+
+def test_미달의_원인은_미달인_설비의_건만이고_같은_때_열려_있던_정기_정비는_원인이_아니다():
+    """2026-12-23 화면 검토 1-11: 인터록 여유(HYD-01 0.01 ℃ 미달 · HYD-02 17 ℃ 달성)의 「원인 처리 건」 셋째가 달성한 HYD-02 의 정기 정비였다 — 그 설비의 최고 유온 48 ℃를
+    「지표가 낮아진 때」로 보았다."""
+    site = Site()
+    site.case('hot', 'HYD-01', 'COOLER_DEGRADATION', 20, 50, cause='cause:f')
+    site.case('trip', 'HYD-01', 'OVERHEAT_TRIP', 29, 40)            # 그때 보호 정지로 열린 건은 원인이다
+    site.case('pm-1', 'HYD-01', 'PM_DUE', 10, 60)                   # 미달인 설비지만 운전시간이 차서 연 정비 건 — 유온을 움직인 일이 아니다
+    site.case('pm-2', 'HYD-02', 'PM_DUE', 10, 60)
+    site.case('cool-2', 'HYD-02', 'COOLER_DEGRADATION', 70, 80, cause='cause:f')      # 달성한 설비의 쿨러 건
+    got = site.trace()
+    assert [i['id'] for i in got['instances']] == ['hot', 'trip'] and got['instanceTotal'] == 2
+    assert got['missedAssets'] == ['HYD-01'] and got['instancesRead'] == 3      # 그 설비의 처리 건 셋 가운데 둘
+    assert {a['asset']: (a['met'], a['instances']) for a in got['assets']} == {'HYD-01': (False, 2), 'HYD-02': (True, 0)}
+    # 까닭: 어느 값이 어떤 길로 지표에 닿는지. 그때 진행 중이던 사실은 따로
+    assert got['instances'][0]['reasons'] == ['경보를 낸 값(냉각 효율 · 유온)의 영향 경로: 냉각 효율 → 유온 → 인터록 여유', '판정 원인 「쿨러 핀 오염」의 영향 경로: 쿨러 핀 오염도 → 냉각 효율 → 유온 → 인터록 여유']
+    assert '최고 유온 64.0 ℃' in got['instances'][0]['event'] and got['instances'][1]['reasons'] == [] and '최고 유온 64.0 ℃' in got['instances'][1]['event']
+
+
+def test_나간_조치는_승인한_안이_아니라_실제로_나간_안으로_세고_다시_판단한_건은_두_번_다_센다():
+    """1-11: 명령 단계에서 멈춰 사람이 닫은 「쿨러 핀 세척」이 고른 조치로 세이고(「쿨러 핀 세척 2회 (지표가 좋아짐)」), 다시 판단하다 반려로 끝난 건은 앞서 나간 팬 명령이 있는데도
+    「고른 조치 없음」이었다 — 처리 건 값 chosen_skill 하나만 보았다. 진짜 처리 기록 22건에 붙여 보니 나간 팬 명령 13번이 8번으로 세였다."""
+    site = Site()
+    COMMAND, ORDER, REPAIR = 'incident:command', 'enterprise:WO_CREATE', 'plant:restore'
+    for n, pid in enumerate(['fan', 'closed', 'again', 'refused', 'repair', 'two', 'rejected']):
+        site.case(pid, 'HYD-01', 'COOLER_DEGRADATION', 40 + n, 60 + n, cause='cause:f', approval='반려' if pid in ('again', 'rejected') else '승인', chosen_skill=None if pid == 'again' else 'skill:fan')
+    site.approve('fan', 41, 'D1', '팬 최대 운전', Site.COOLER, skill='skill:fan'); site.act('fan', 41, COMMAND, 'DONE'); site.act('fan', 43, ORDER)
+    site.approve('closed', 42, 'D2', '쿨러 핀 세척', Site.WASH)                                                     # 설비 명령이 없는 안이라 명령 단계에서 멈춤 → 닫음
+    site.approve('again', 43, 'D3', '팬 속도 설정 70 %로 바꾼 팬 최대 운전', Site.COOLER, skill='skill:fan'); site.act('again', 43, COMMAND, 'DONE')
+    site.approve('again', 46, 'D4', '팬 최대 운전', Site.COOLER, skill='skill:fan'); site.act('again', 46, COMMAND)      # 결과 칸이 없는 옛 기록
+    site.approve('refused', 44, 'D5', '팬 최대 운전', Site.COOLER, skill='skill:fan'); site.act('refused', 44, COMMAND, 'REJECTED'); site.act('refused', 45, ORDER)      # 설비가 거절, 뒤따르는 점검 요청만
+    site.approve('repair', 45, 'D6', '쿨러 핀 세척', Site.WASH); site.act('repair', 45, REPAIR)                         # 정비 요청 단계 없이 정비 수행만 그린 흐름
+    site.approve('two', 46, 'D7', '쿨러 핀 세척', Site.WASH); site.approve('two', 47, 'D7', '쿨러 핀 세척', Site.WASH); site.act('two', 47, ORDER)      # 같은 판단을 두 사람이 차례로 승인
+    got = site.trace()
+    assert {i['id']: [(a['name'], a['out']) for a in i['actions']] for i in got['instances']} == {
+        'fan': [('팬 최대 운전', True)], 'closed': [('쿨러 핀 세척', False)], 'again': [('팬 속도 설정 70 %로 바꾼 팬 최대 운전', True), ('팬 최대 운전', True)],
+        'refused': [('팬 최대 운전', False)], 'repair': [('쿨러 핀 세척', True)], 'two': [('쿨러 핀 세척', True)], 'rejected': []}
+    assert [(a['name'], a['out'], a['count'], a['effect']) for a in got['actions']] == [
+        ('쿨러 핀 세척', True, 2, None), ('팬 최대 운전', True, 2, 1), ('팬 속도 설정 70 %로 바꾼 팬 최대 운전', True, 1, 1), ('쿨러 핀 세척', False, 1, None), ('팬 최대 운전', False, 1, 1)]
+
+
+def test_설비_값의_합인_지표는_설비_한_대를_공장_목표로_판정하지_않고_모든_설비의_건을_본다():
+    """전력 사용량은 세 설비의 합이다. 설비마다의 몫(96)을 공장 목표(100)와 비교하면 모두 「달성」이라, 미달인데 미달인 설비가 없다고 말하게 된다."""
+    site = Site()
+    site.case('a', 'HYD-01', 'COOLER_DEGRADATION', 20, 50, cause='cause:f')
+    site.case('b', 'HYD-02', 'COOLER_DEGRADATION', 20, 50, cause='cause:f')
+    got = site.trace('msr:energy-use')
+    assert got['measure']['status'] == 'missed' and 'perAssetMet' not in got['measure'] and got['missedAssets'] == []
+    assert sorted(i['id'] for i in got['instances']) == ['a', 'b'] and [a['met'] for a in got['assets']] == [None, None]
+
+
+def test_승인과_실행_단계의_질의는_실제_업무_DB에서_읽기_확인을_빼고_승인_단계가_끝난_때를_낸다(db, pg_dsn):
+    """대역만으로는 질의문이 틀려도 통과한다. 처리 건 하나(승인 → 읽기 확인 → 승인 뒤 MCP 호출 → 설비 명령 거절)를 실제 표에 넣고 읽는다."""
+    tenant, pid, step = 'kpi-' + uuid.uuid4().hex[:8], 'flow.' + uuid.uuid4().hex, str(uuid.uuid4())
+    db.execute('INSERT INTO public.tenants (id) VALUES (%s)', [tenant])
+    acts = [{'id': 'look', 'service': {'effect': False}}, {'id': 'write', 'service': {'server': 'mine'}}]
+    db.execute('INSERT INTO public.proc_def_version (arcv_id, proc_def_id, version, definition, tenant_id) VALUES (%s, %s, %s, %s::jsonb, %s)',
+               ['flow_1', 'flow', '1', json.dumps({'activities': acts}), tenant])
+    db.execute("INSERT INTO public.bpm_proc_inst (proc_def_id, proc_inst_id, proc_def_version, tenant_id, status, start_date, variables_data) VALUES ('flow', %s, '1', %s, 'RUNNING', now() AT TIME ZONE 'utc', '[]')", [pid, tenant])
+    row = "INSERT INTO public.todolist (id, proc_inst_id, tenant_id, activity_id, tool, status, start_date, end_date, output) VALUES (%s, %s, %s, %s, %s, 'DONE', now() AT TIME ZONE 'utc' + %s * interval '1 second', now() AT TIME ZONE 'utc' + %s * interval '1 second', %s::jsonb)"
+    for sid, activity, tool, a, b, output in [(step, 'ok', 'formHandler:select_card', 0, 5, {}), (str(uuid.uuid4()), 'look', 'mcp:call', 5, 6, {}), (str(uuid.uuid4()), 'write', 'mcp:call', 6, 7, {}),
+                                              (str(uuid.uuid4()), 'cmd', 'incident:command', 7, 8, {'command': {'cmdId': 'C', 'result': 'REJECTED'}})]:
+        db.execute(row, [sid, pid, tenant, activity, tool, a, b, json.dumps(output)])
+    payload = {'option': 'skill:fan', 'plan': {'option': {'name': '팬 최대 운전', 'actions': [Site.COOLER]}}}
+    db.execute("INSERT INTO public.process_approval_outbox (todo_id, proc_inst_id, tenant_id, decision_id, payload, status) VALUES (%s, %s, %s, 'D1', %s::jsonb, 'DELIVERED')", [step, pid, tenant, json.dumps(payload)])
+    src = kpi.PgSources(pg_dsn, pg_dsn, driver_factory=None)
+    try:
+        f, w = kpi.Fetch(src), kpi.window('24h', now=_now(db) + timedelta(minutes=1))
+        insts = kpi.instances(f, w, tenant)
+        got = kpi._actions(f, w, tenant, insts)
+        scope = {**w.naive, 'tenant': tenant}
+        steps = src.biz('acted', kpi.SQL_ACTED, {**scope, 'tools': ['mcp:call', 'incident:command']})
+        approved = src.biz('approved', kpi.SQL_APPROVED, scope)
+    finally:
+        src.close()
+    assert [(s['tool'], s['command']) for s in steps] == [('mcp:call', None), ('incident:command', 'REJECTED')]      # 읽기 확인은 나간 것이 아니다
+    assert approved[0]['at'] < steps[0]['at'] and approved[0]['actions'] == [Site.COOLER]
+    assert got == {pid: [{'skill': 'skill:fan', 'name': '팬 최대 운전', 'out': True}]}      # 명령은 거절됐지만 승인 뒤 내 시스템에는 썼다

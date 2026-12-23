@@ -16,7 +16,7 @@ SERVER = {'name': 'tool-wear', 'transport': 'streamable_http', 'url': 'http://ho
 
 @pytest.mark.parametrize('tools, said', [
     ({'status': 'failed', 'error': '이름을 찾을 수 없음', 'error_kind': 'unreachable', 'tools': []},
-     '지난 연결 검사는 통과했지만 지금은 연결되지 않습니다(주소 없음)'),
+     '연결되지 않습니다'),
     ({'status': 'ok', 'tools': [{'name': 'read_tool_wear', 'read': True}]}, '에이전트 도구로 고를 수 있음'),
 ], ids=['지금 연결 안 됨', '지금도 연결됨'])
 def test_고를_수_있는_학생_서버가_지금_연결되지_않으면_카드가_그렇다고_말한다(tools, said):
@@ -46,7 +46,7 @@ def test_고를_수_있는_학생_서버가_지금_연결되지_않으면_카드
             page.wait_for_function("!document.querySelector(\"#mcpServers [data-name='tool-wear']\").textContent.includes('연결 확인 중')",
                                    timeout=15000)
             text = card.inner_text()
-            card.click()                                                  # 상세 화면도 같은 문장(카드 · 상세가 한 함수 stampGap)
+            card.click()
             page.wait_for_function("document.querySelector('#mcpDetail') && document.querySelector('#mcpDetail').textContent.includes('tool-wear')",
                                    timeout=15000)
             detail = page.locator('#mcpDetail').inner_text()
@@ -57,6 +57,7 @@ def test_고를_수_있는_학생_서버가_지금_연결되지_않으면_카드
         assert '도구 1개' in text and said not in text and said in detail, (text, detail)
     else:
         assert said in text and said in detail, (text, detail)
+        assert detail.count(tools['error']) == 1 and '는 통과했습니다' in detail, detail      # 같은 까닭을 한 판에 두 번 적지 않는다. 지난 검사는 통과했다는 사실만 덧붙인다
     assert tools['status'] == 'ok' or ('에이전트 도구로 고를 수 있음' not in text and '에이전트 도구로 고를 수 있음' not in detail), (text, detail)
 
 
@@ -196,7 +197,7 @@ def test_등록이_막혀_있으면_까닭_줄을_늘_두지_않고_서버_등�
         if route.request.method != 'GET':
             writes.append((route.request.method, url))
         if url.endswith('/api/course-access'):
-            return route.fulfill(json={'phase': 'course', 'actions': {'tool_servers.register': {'allowed': False, 'reason': why}}, 'reasons': {k: '-' for k in ('assign', 'start', 'import_flow', 'document')}})
+            return route.fulfill(json={'phase': 'course', 'actions': {'tool_servers.register': {'allowed': False, 'reason': why}}, 'reasons': {k: '-' for k in ('assign', 'start', 'document')}, 'closed': {'assign': [], 'start': []}})
         if url.endswith('/api/mcp/servers/tool-wear/tools'):
             return route.fulfill(json={'status': 'ok', 'tools': [tool]})
         if url.endswith('/api/mcp/servers'):

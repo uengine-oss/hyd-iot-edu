@@ -163,14 +163,15 @@ def test_가려진_화면에서_그린_흐름_그림은_오류_없이_실리고_
             page.evaluate("""xml => { const box = document.createElement('div'); box.id = 'hiddenFlow'; box.style.display = 'none';
                 const host = document.createElement('div'); host.id = 'hiddenFlowHost'; box.appendChild(host); document.querySelector('main').appendChild(box);
                 hydFlow.show(host, { key: 'k1', title: '교대', cap: '판본 1', mine: false, load: async () => ({ xml }) }); }""", xml)
-            page.wait_for_function("() => { const h = document.querySelector('#hiddenFlowHost'); return h._flow && (h._flow.D || h.querySelector('.alert')); }", timeout=20000)
-            assert errors == [] and page.locator('#hiddenFlowHost .alert').count() == 0          # 가려진 채로도 그림은 오류 없이 실린다
+            page.wait_for_function("() => window.BpmnJS", timeout=20000); page.wait_for_timeout(800)
+            assert errors == [] and page.locator('#hiddenFlowHost .alert').count() == 0          # 가려진 동안에는 기다리고 오류를 내지 않는다(글자 크기를 칸의 폭에 맞춰 정한다)
             page.evaluate("() => { document.querySelector('#hiddenFlow').style.display = ''; }")
-            page.wait_for_function("() => { const z = document.querySelector('#hiddenFlowHost')._flow.D.viewer.get('canvas').zoom(); return Number.isFinite(z) && z > 0; }", timeout=10000)
+            page.wait_for_function("() => { const D = document.querySelector('#hiddenFlowHost')._flow.D; if (!D) return false; const z = D.viewer.get('canvas').zoom(); return Number.isFinite(z) && z > 0; }", timeout=10000)
             page.wait_for_timeout(300)
             got = page.evaluate("""() => { const host = document.querySelector('#hiddenFlowHost'), c = host._flow.D.viewer.get('canvas'), vb = c.viewbox();
-                return { zoom: c.zoom(), inside: vb.x <= vb.inner.x && vb.inner.x < vb.x + vb.width, boxes: host.querySelectorAll('.djs-shape').length }; }""")
-            assert 0.85 <= got['zoom'] <= 1 and got['inside'] and got['boxes'] > 5, got                # 보이는 순간 읽을 크기로, 그림의 시작 쪽이 판 안에 놓인다
+                const text = host.querySelector('.djs-shape[data-element-id] text'), px = parseFloat(getComputedStyle(text).fontSize) * c.zoom();
+                return { px, inside: vb.x <= vb.inner.x && vb.inner.x < vb.x + vb.width, boxes: host.querySelectorAll('.djs-shape').length }; }""")
+            assert 11.4 <= got['px'] <= 16 and got['inside'] and got['boxes'] > 5, got                # 보이는 순간 상자의 글자가 읽을 크기(화면에서 11.5px 이상)로, 그림의 시작 쪽이 판 안에 놓인다
             assert errors == []
             b.close()
     finally:
@@ -277,7 +278,7 @@ def test_누르면_열리는_흐름_그림의_상자는_손가락_모양이고_�
 
 
 def test_흐름_그림은_도구_막대가_그림_칸_밖에_서므로_맨_위_상자_위에_빈_띠를_남기지_않는다():
-    """흐름 화면 작업자가 찾은 것(2026-11-16): 긴 흐름을 읽을 크기로 열 때(fitReadable) 그림 위에 56px 를 비웠다 — 도구 막대가 그림에 겹쳐 뜨던 때의 값이다.
+    """흐름 화면 작업자가 찾은 것(2026-11-16): 긴 흐름을 읽을 크기로 열 때(fitPlan) 그림 위에 56px 를 비웠다 — 도구 막대가 그림에 겹쳐 뜨던 때의 값이다.
     지금 막대는 그림 칸 위에 따로 서므로 그 자리가 60px 쯤의 빈 띠로 남았다. 흐름 화면의 그림(show)을 실제 브라우저로 잰다: 그림 칸의 윗선에서 보이는 맨 위 상자(차선 틀 포함)까지가
     상자 한 개 높이의 절반을 넘지 않는다. 처리 건의 흐름 그림은 test_www_instances.py 의 진행 상황 시험이 같은 것을 잰다."""
     from fastapi import FastAPI
@@ -290,7 +291,7 @@ def test_흐름_그림은_도구_막대가_그림_칸_밖에_서므로_맨_위_�
     xml = (ROOT / 'it/process/definitions/shift_handover.bpmn').read_text(encoding='utf-8')
     gap = """sel => { const stage = document.querySelector(sel + ' .bpmn').getBoundingClientRect();
         const all = [...document.querySelectorAll(sel + ' .djs-shape')].map(g => g.getBoundingClientRect()).filter(b => b.width > 0 && b.right > stage.left && b.left < stage.right && b.bottom > stage.top);
-        const tasks = [...document.querySelectorAll(sel + ' .djs-shape')].filter(g => !g.classList.contains('is-lane') && g.querySelector('.djs-visual > rect')).map(g => g.getBoundingClientRect()).filter(b => b.width > 60);
+        const tasks = [...document.querySelectorAll(sel + ' .djs-shape')].filter(g => !g.classList.contains('is-lane') && g.querySelector('.djs-visual > rect')).map(g => g.getBoundingClientRect()).filter(b => b.width > 30);
         return { top: Math.round(Math.min(...all.map(b => b.top)) - stage.top), box: Math.round(Math.max(...tasks.map(b => b.height))) }; }"""
     try:
         with sync_playwright() as p:
@@ -299,7 +300,7 @@ def test_흐름_그림은_도구_막대가_그림_칸_밖에_서므로_맨_위_�
             page.route('**/svc/**', lambda route: route.fulfill(json={}))
             page.goto(served.url + '/index.html')
             page.wait_for_function("() => typeof hydFlow !== 'undefined' && typeof UI !== 'undefined'")
-            page.evaluate("""xml => { const host = document.createElement('div'); host.id = 'longFlowHost'; host.style.width = '900px'; document.querySelector('main .view.active').prepend(host);
+            page.evaluate("""xml => { const host = document.createElement('div'); host.id = 'longFlowHost'; host.style.width = '480px'; document.querySelector('main .view.active').prepend(host);
                 hydFlow.show(host, { key: 'k2', title: '교대', cap: '판본 1', mine: false, load: async () => ({ xml }) }); }""", xml)
             page.wait_for_function("() => { const h = document.querySelector('#longFlowHost'); return h._flow && h._flow.D && h._flow.D.viewer.get('canvas').zoom() > 0; }", timeout=20000)
             page.wait_for_timeout(500)

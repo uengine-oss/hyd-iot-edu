@@ -58,11 +58,11 @@ def seed_servers(dsn):
 
 # ---------------------------------------------------------------- 등록 본문
 @pytest.mark.parametrize('body, status, says', [
-    ({'name': 'x', 'command': 'npx', 'args': ['-y', 'some-server']}, 422, '명령형(stdio) 서버는 포털에 등록하지 않습니다'),
+    ({'name': 'x', 'command': 'npx', 'args': ['-y', 'some-server']}, 422, '명령으로 띄우는(stdio) 서버는 포털에 등록하지 않습니다'),
     ({'name': 'x', 'url': 'http://169.254.169.254/'}, 422, '링크로컬'),
-    ({'name': 'x', 'url': 'http://h/mcp', 'description': '가' * 201}, 422, '설명은 200자 이하'),
-    ({'name': 'x', 'url': 'http://h/mcp', 'headers': {'X-New': mcp_check.MASK}}, 422, '이전 설정에 같은 이름의 값이 없습니다'),
-    ({'name': 'x', 'url': 'https://h/${SECRET:TOKEN}'}, 422, '접속 헤더 값에만'),
+    ({'name': 'x', 'url': 'http://h/mcp', 'description': '가' * 201}, 422, '설명은 200자까지'),
+    ({'name': 'x', 'url': 'http://h/mcp', 'headers': {'X-New': mcp_check.MASK}}, 422, '값이 가려진 채(********) 왔습니다'),
+    ({'name': 'x', 'url': 'https://h/${SECRET:TOKEN}'}, 422, '접속 헤더의 값에만'),
 ], ids=['명령형', '링크로컬', '설명 201자', '가린 값을 새 이름 칸에', '주소에 비밀 참조'])
 def test_받을_수_없는_등록_본문은_까닭과_함께_거절된다(body, status, says):
     with pytest.raises(RegistryError) as refused:
@@ -89,7 +89,7 @@ def test_등록은_실제_연결_검사를_통과해야_하고_읽기_도구만_
 def test_연결_검사에_실패한_서버는_저장하지_않는다(store):
     with pytest.raises(RegistryError) as refused:
         mcp_registry.register(store, TENANT, {'name': 'my-down', 'url': f'http://{STUDENT_HOST}:9/mcp', 'timeout': 8}, by='user:me')
-    assert refused.value.status == 422 and refused.value.check['error_kind'] == 'refused'
+    assert refused.value.status == 422 and refused.value.check['error_kind'] == 'down'
     assert 'my-down' not in store.servers(TENANT)
 
 
@@ -113,7 +113,7 @@ def test_도구_지도와_저장_검사는_같은_붙일_수_있음_판정을_�
     assert all(view[n]['selectable'] for n in mcp_registry.BASE_SERVERS)            # 기준 서버는 검사 없이 붙인다
     assert view['my-rows']['selectable'] is False and '설정이 바뀌었습니다' in view['my-rows']['reason']
     assert mcp_registry.refuse_reasons(store, TENANT, ['neo4j', 'my-rows', 'nope']) == [
-        f"my-rows: {view['my-rows']['reason']}", 'nope: 등록되지 않은 도구 서버입니다']
+        f"my-rows: {view['my-rows']['reason']}", 'nope: 등록하지 않은 도구 서버입니다']
 
 
 def test_읽기_표시가_없는_도구는_담당자가_읽기로_확인해야_도장에_든다(store, student_url):
@@ -236,7 +236,7 @@ def test_연결되지_않는_서버의_등록은_멈춘_단계에_사유가_남�
         work()
     state, steps = _steps(rid)
     assert state == 'failed' and [(k, s) for k, s, _ in steps] == [('initialize', 'fail'), ('tools', 'wait'), ('save', 'wait')]
-    assert '연결 거부' in steps[0][2]
+    assert '답하는 서버가 없습니다' in steps[0][2]
 
 
 def test_등록된_서버_검사는_검사_기록을_저장한_것까지_적는다(store, student_url):

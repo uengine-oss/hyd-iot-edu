@@ -32,7 +32,7 @@ def test_승인_의도는_그_처리_건의_단계에만_하나_넣고_그대로
                          ids=['다른 테넌트', '다른 처리 건'])
 def test_소유가_다른_승인_의도는_넣지_않고_실패한다(world, change, why):
     pid, wi = _case(world)
-    with pytest.raises(ValueError, match='ownership mismatch'):
+    with pytest.raises(ValueError, match='이 처리 건의 단계가 아닙니다'):
         world.rt.repo.insert_approval(_row(pid, wi['id'], **change))
     assert world.rt.repo.get_approval(wi['id'], 'hyd') is None, why
 
@@ -40,8 +40,17 @@ def test_소유가_다른_승인_의도는_넣지_않고_실패한다(world, cha
 def test_같은_단계에_두_번째_승인_의도는_넣지_않는다(world):
     pid, wi = _case(world)
     world.rt.repo.insert_approval(_row(pid, wi['id']))
-    with pytest.raises(ValueError, match='already has an approval intent'):
+    with pytest.raises(ValueError, match='이 승인 단계에는 이미 승인 기록이 있거나'):
         world.rt.repo.insert_approval(_row(pid, wi['id']))
+
+
+def test_두_사람이_차례로_승인하는_흐름은_한_판단에_승인_단계마다_기록이_하나씩_남는다(world):
+    """판단마다 기록이 하나라는 제약이 있어, 구매 담당이 승인한 안을 구매팀장이 한 번 더 승인하면 「이미 승인됐습니다」로 막혔다."""
+    pid, first = _case(world)
+    second = next(w for w in world.rows(pid) if w['id'] != first['id'])
+    for wi, who in ((first, 'role:purchasing'), (second, 'role:purchasing-mgr')):
+        world.rt.repo.insert_approval(_row(pid, wi['id'], decision_id='dec-two', payload={'option': 'x', 'by': 'user:me', 'role': who}))
+    assert {a['todo_id']: a['payload']['role'] for a in world.rt.repo.list_approvals(pid, 'hyd')} == {first['id']: 'role:purchasing', second['id']: 'role:purchasing-mgr'}
 
 
 def test_전달_상태_갱신은_있는_행만_바꾸고_없으면_실패한다(world):

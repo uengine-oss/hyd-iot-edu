@@ -19,17 +19,17 @@ def js(script, data=None):
 @pytest.mark.parametrize('text, want', [
     ('{"processDefinitionId": "x"}', {'ok': {'processDefinitionId': 'x'}}),
     ('  {}  \n', {'ok': {}}),
-    ('', {'error': '정의 칸이 비어 있습니다 — { } 로 묶은 JSON 객체를 적으세요'}),
-    ('   ', {'error': '정의 칸이 비어 있습니다 — { } 로 묶은 JSON 객체를 적으세요'}),
-    ('[1, 2]', {'error': '정의는 { } 로 묶은 JSON 객체여야 합니다'}),
-    ('null', {'error': '정의는 { } 로 묶은 JSON 객체여야 합니다'}),
-    ('"글"', {'error': '정의는 { } 로 묶은 JSON 객체여야 합니다'}),
+    ('', {'error': '정의 칸이 비어 있습니다. { }로 묶은 JSON을 적으세요'}),
+    ('   ', {'error': '정의 칸이 비어 있습니다. { }로 묶은 JSON을 적으세요'}),
+    ('[1, 2]', {'error': '정의: { }로 묶은 JSON이어야 합니다'}),
+    ('null', {'error': '정의: { }로 묶은 JSON이어야 합니다'}),
+    ('"글"', {'error': '정의: { }로 묶은 JSON이어야 합니다'}),
     # 틀린 자리는 줄 · 글자로(3번째 줄 첫 글자의 } 앞에 쉼표가 남음)
-    ('{\n  "a": 1,\n}', {'error': '정의 JSON을 읽지 못했습니다 (3번째 줄 1번째 글자) — 쉼표 · 따옴표 · 괄호가 짝이 맞는지 확인하세요'}),
-    ('{"a": 1 "b": 2}', {'error': '정의 JSON을 읽지 못했습니다 (1번째 줄 9번째 글자) — 쉼표 · 따옴표 · 괄호가 짝이 맞는지 확인하세요'}),
+    ('{\n  "a": 1,\n}', {'error': '정의: JSON을 읽지 못했습니다 (3번째 줄 1번째 글자). 쉼표, 따옴표, 괄호의 짝을 확인하세요'}),
+    ('{"a": 1 "b": 2}', {'error': '정의: JSON을 읽지 못했습니다 (1번째 줄 9번째 글자). 쉼표, 따옴표, 괄호의 짝을 확인하세요'}),
     # 크롬이 자리 없이 틀린 글자만 말하는 꼴(값 자리에 } 가 옴)
-    ('{"a": }', {'error': '정의 JSON을 읽지 못했습니다 (「}」 글자가 올 자리가 아닙니다) — 쉼표 · 따옴표 · 괄호가 짝이 맞는지 확인하세요'}),
-    ('{"a": ', {'error': '정의 JSON을 읽지 못했습니다 (닫지 않은 괄호나 따옴표가 있습니다) — 쉼표 · 따옴표 · 괄호가 짝이 맞는지 확인하세요'}),
+    ('{"a": }', {'error': '정의: JSON을 읽지 못했습니다 (「}」 글자가 올 자리가 아닙니다). 쉼표, 따옴표, 괄호의 짝을 확인하세요'}),
+    ('{"a": ', {'error': '정의: JSON을 읽지 못했습니다 (닫지 않은 괄호나 따옴표가 있습니다). 쉼표, 따옴표, 괄호의 짝을 확인하세요'}),
 ])
 def test_JSON_칸은_객체만_받고_틀리면_자리를_한국어로_말한다(text, want):
     got = js("try { out({ ok: hydDefinitions.readObject(DATA.t, '정의') }); } catch (e) { out({ error: e.message }); }", {'t': text})
@@ -41,7 +41,7 @@ def test_JSON_칸은_객체만_받고_틀리면_자리를_한국어로_말한다
     # 이름이 없거나 id 를 그대로 이름으로 쓴 정의는 화면 이름표로 — 내부 id 를 보이지 않는다
     ({'id': 'c3_pm', 'name': None, 'version': '1'}, '정기 정비 · 판본 1'),
     ({'id': 'c3_pm', 'name': 'c3_pm', 'version': '1'}, '정기 정비 · 판본 1'),
-    ({'id': 'student_x', 'name': '', 'version': '1'}, '흐름 표시 이름 미등록 · 판본 1'),
+    ({'id': 'student_x', 'name': '', 'version': '1'}, '흐름 이름 없음 · 판본 1'),
     # 서버가 지운 폼 출처 칸(form_source)이 와도 목록 글에 옛 표시가 붙지 않는다
     ({'id': 'c3_pm', 'name': '정기 정비', 'version': '1', 'form_source': 'legacy-live'}, '정기 정비 · 판본 1'),
 ])
@@ -90,16 +90,16 @@ out({ text: msg.textContent, tone: msg.dataset.tone, disabled: $('definitionEdit
 
 
 @pytest.mark.parametrize('click, values, option, text', [
-    ('definitionPublish', {'definitionJson': ''}, None, '정의 칸이 비어 있습니다 — { } 로 묶은 JSON 객체를 적으세요'),
+    ('definitionPublish', {'definitionJson': ''}, None, '정의 칸이 비어 있습니다. { }로 묶은 JSON을 적으세요'),
     ('definitionPublish', {'definitionJson': '{"processDefinitionId": "x",}'}, None,
-     '정의 JSON을 읽지 못했습니다 (1번째 줄 29번째 글자) — 쉼표 · 따옴표 · 괄호가 짝이 맞는지 확인하세요'),
+     '정의: JSON을 읽지 못했습니다 (1번째 줄 29번째 글자). 쉼표, 따옴표, 괄호의 짝을 확인하세요'),
     ('definitionStart', {}, None, '등록된 정의 판본을 고르세요'),
     ('definitionCopy', {}, None, '등록된 정의 판본을 고르세요'),
     ('definitionStart', {'definitionEvent': '  '}, ['c3_pm', '1'],
-     '시작 요청 번호를 적으세요 — 같은 번호로 다시 실행하면 서버가 중복으로 보고 시작하지 않습니다'),
+     '시작 요청 번호를 적으세요. 같은 번호로는 두 번 시작되지 않습니다'),
     ('definitionStart', {'definitionEvent': 'run-1', 'definitionValues': '{"asset": }'}, ['c3_pm', '1'],
-     '시작 변수 JSON을 읽지 못했습니다 (「}」 글자가 올 자리가 아닙니다) — 쉼표 · 따옴표 · 괄호가 짝이 맞는지 확인하세요'),
-    ('definitionStart', {'definitionEvent': 'run-1', 'definitionAlert': '[]'}, ['c3_pm', '1'], '경보는 { } 로 묶은 JSON 객체여야 합니다'),
+     '시작 변수: JSON을 읽지 못했습니다 (「}」 글자가 올 자리가 아닙니다). 쉼표, 따옴표, 괄호의 짝을 확인하세요'),
+    ('definitionStart', {'definitionEvent': 'run-1', 'definitionAlert': '[]'}, ['c3_pm', '1'], '경보: { }로 묶은 JSON이어야 합니다'),
 ])
 def test_등록_실행_단추는_서버를_부르기_전에_틀린_입력을_학생_말로_멈추고_단추를_되살린다(click, values, option, text):
     got = js(PANEL, {'click': click, 'values': values, 'option': option})

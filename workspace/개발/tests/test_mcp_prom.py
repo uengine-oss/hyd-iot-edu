@@ -81,7 +81,8 @@ STALE = '초 전 것입니다(허용 60초) — 설비 시뮬레이터와 수집
 AHEAD = '앞서 있습니다(허용 2초) — PC 시계를 확인하세요'
 MISSING = ('이 설비의 유온(TS1) 값이 시계열 DB에 없습니다 — 판단 서비스는 이 시스템이 수집하는 설비의 값으로만 진단합니다. '
            '이 시스템이 수집하지 않는 설비는 그 설비 시스템을 도구 서버로 연결한 에이전트가 그 값을 읽어 판단합니다')      # 범위와 길까지 말한다(전수검사 02-8)
-INGEST = '설비 데이터 수집기(connect-ingest)가 정상이 아니라 최신 설비 값을 믿을 수 없습니다'
+INGEST = '설비 데이터 수집기(connect-ingest)가 정상이 아니라고 답해 최신 설비 값을 믿을 수 없습니다'
+AWAY = '설비 데이터 수집기(connect-ingest)에 닿지 못했습니다 — 시작 파일을 다시 실행한 뒤 다시 하세요'
 
 
 @pytest.mark.parametrize('rows, low, high, ok, reason', [
@@ -132,13 +133,14 @@ def test_수집기에_닿지_못하면_그_까닭의_종류를_남기고_믿지_
         port = s.getsockname()[1]
     put(timescale, asset, [('TS1', 45.0, 0)])
     out = load(f'http://127.0.0.1:{port}/healthz').freshness(tsdb, asset)
-    assert (out['ok'], out['ingest'], out['reason']) == (False, {'ok': False, 'error': 'URLError'}, INGEST)
+    assert (out['ok'], out['ingest'], out['reason']) == (False, {'ok': False, 'error': 'URLError', 'unreached': True}, AWAY)
 
 
-def test_수집기가_답하지_않아도_신선도_검사는_3초_한도_안에_끝난다(prom, ingest, tsdb, timescale, asset):
+def test_수집기가_답하지_않으면_정한_횟수만_더_묻고_늦다고_말한다(prom, ingest, tsdb, timescale, asset, monkeypatch):
+    monkeypatch.setattr(prom, 'INGEST_TIMEOUT_S', 0.5)
     ingest.reply = (200, b'', None)
     put(timescale, asset, [('TS1', 45.0, 0)])
     started = time.monotonic()
     out = prom.freshness(tsdb, asset)
     assert time.monotonic() - started < 6
-    assert (out['ok'], out['ingest']['error'], out['reason']) == (False, 'TimeoutError', INGEST)
+    assert (out['ok'], out['ingest']['error']) == (False, 'TimeoutError') and '3번 물어도 제때 답하지 않았습니다' in out['reason'] and '정상이 아니' not in out['reason']

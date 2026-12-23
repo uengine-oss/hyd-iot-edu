@@ -5,12 +5,14 @@
 여기서 보는 것은 데이터가 아니라 메뉴 · 주소 · 화면 제목 · 화면 찾기다. 떠 있는 스택과 업무 DB 가 필요 없다."""
 import re
 from html.parser import HTMLParser
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from conftest import WWW, Served, open_screen
+from 목록대역 import page as list_page
 
 # 메뉴 여덟과 메뉴마다 딸린 화면(차례대로) — 이야기 차례(UIUX_PLAN.md 0절: 지식을 넣는다 → 사건이 생긴다 → AI가 판단하고 사람이 승인하고 결과가 남는다 → 내 것으로 바꾼다 → 시험한다 → 바탕).
 # 화면 이름은 index.html 의 view-<이름> 이자 주소 #/<이름>
@@ -420,7 +422,7 @@ def test_실시간_연결_상태는_점_하나이고_올리면_글이_뜨고_누
 
 
 def _home(page, *, instances=None, todo=None):
-    """홈을 열고, 처리 건 목록(GET /api/instances — 처리 건 화면이 읽는 그 목록) · 내 할 일 목록을 준 값으로 읽게 한 뒤 단계 카드가 그 값으로 그려질 때까지 기다린다. 돌려주는 것은 카드 넷이 화면에 보이는 꼴이다."""
+    """홈을 열고, 처리 건 수(GET /api/instances?page=true 의 counts — 처리 건 화면이 읽는 그 수) · 내 할 일 목록을 준 값으로 읽게 한 뒤 단계 카드가 그 값으로 그려질 때까지 기다린다. 돌려주는 것은 카드 넷이 화면에 보이는 꼴이다."""
     routes = []
     if instances is not None:
         routes.append(('**/svc/process/api/instances**', instances))
@@ -428,8 +430,8 @@ def _home(page, *, instances=None, todo=None):
         routes.append(('**/svc/process/api/todolist**', todo))
     def answer(rows):
         def send(route):
-            status = '/api/instances' in route.request.url and re.search(r'[?&]status=(\w+)', route.request.url)      # 처리 건 목록은 서버처럼 상태로 거른다(진행 중인 건만 따로 읽는다)
-            route.fulfill(json=[r for r in rows if not status or r.get('status') == status.group(1)])
+            u = urlparse(route.request.url)
+            route.fulfill(json=list_page(rows, parse_qs(u.query)) if u.path.endswith('/api/instances') else rows)
         return send
     for url, rows in routes:
         page.route(url, answer(rows))
@@ -439,7 +441,7 @@ def _home(page, *, instances=None, todo=None):
         page.wait_for_function("() => document.querySelectorAll('#mainStages > .stat').length === 4")
         page.wait_for_timeout(1200)                                      # 홈은 1초마다 값이 바뀌었는지 보고 다시 그린다
         return page.evaluate("""() => [...document.querySelectorAll('#mainStages > .stat')].map(c => { const r = c.getBoundingClientRect(), pill = c.querySelector('.stat-pill .tag');
-          return { label: c.querySelector('.stat-label').textContent.replace(/\\s+/g, ' ').trim(), value: c.querySelector('.stat-value').textContent.trim(), tab: c.dataset.goTab, go: c.querySelector('.go').textContent.trim(),
+          return { label: c.querySelector('.stat-label').textContent.replace(/\\s+/g, ' ').trim(), value: c.querySelector('.stat-value').textContent.trim(), tab: c.dataset.goTab, go: c.querySelector('.go').textContent.trim(), note: c.querySelector('.stat-note').textContent.trim(),
                    top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), width: Math.round(r.width), pill: pill ? pill.textContent.trim() : '', pillTone: pill ? pill.dataset.tone : '',
                    foot: Math.round(c.querySelector('.stat-foot').getBoundingClientRect().top) }; })""")
     finally:
@@ -472,15 +474,37 @@ def test_홈의_단계_카드_넷은_이야기_차례로_한_줄에_서고_카�
         page.set_viewport_size({'width': 1280, 'height': 720})
 
 
-def test_홈의_판단과_승인_카드는_내가_할_일이_있을_때만_주황_알약을_단다(portal):
+def test_홈의_판단과_승인_카드는_내가_할_일이_있으면_그_수를_없으면_진행_중인_수를_보인다(portal):
+    """2026-12-23 화면 검토: 나를 기다리는 건이 하나 있는데 카드의 큰 글씨가 「0건 진행 중」이었다(내가 할 일은 진행 중에 세지 않는다 — 처리 건 목록의 묶음과 같다). 할 일이 있으면 그 수가 큰 글씨다."""
     page = portal
-    todo = [{'id': 'w1', 'proc_inst_id': 'inst-a', 'agent_orch': None, 'agent_mode': None}, {'id': 'w2', 'proc_inst_id': 'inst-b', 'agent_orch': None, 'agent_mode': None}]
+    waiting = [{'id': 'w1', 'proc_inst_id': 'inst-a', 'agent_orch': None, 'agent_mode': None}, {'id': 'w2', 'proc_inst_id': 'inst-b', 'agent_orch': None, 'agent_mode': None}]
     running = [{'proc_inst_id': 'inst-a', 'status': 'RUNNING'}, {'proc_inst_id': 'inst-b', 'status': 'RUNNING'}, {'proc_inst_id': 'inst-c', 'status': 'RUNNING'}]
-    cards = _home(page, instances=running, todo=todo)
-    assert [(c['pill'], c['pillTone']) for c in cards] == [('', ''), ('', ''), ('내가 할 일 2', 'mine'), ('', '')], cards
-    assert cards[2]['value'].startswith('1'), cards      # 내가 할 일이 있는 두 건은 「진행 중」에 또 세지 않는다(처리 건 목록의 묶음과 같다)
-    cards = _home(page, instances=running[:1], todo=[])
-    assert [c['pill'] for c in cards] == ['', '', '', ''], '내가 할 일이 없어지면 알약도 없어진다'
+    card = _home(page, instances=running[:1], todo=waiting[:1])[2]
+    assert card['value'] == '1건 내가 할 일' and '진행 중' not in card['note'], card      # 하나뿐인 건이 나를 기다린다 — 「0건」이 어디에도 없다
+    card = _home(page, instances=running, todo=waiting)[2]
+    assert card['value'] == '2건 내가 할 일' and '그 밖에 1건이 진행 중입니다' in card['note'], card
+    card = _home(page, instances=running[:1], todo=[])[2]
+    assert card['value'] == '1건 진행 중', card
+
+
+def test_폭이_좁아_홈_그림이_잘리면_그_사실과_볼_곳_단추가_보이고_누르면_그_자리가_보인다(portal):
+    """폭 1024에서 그림의 오른쪽 절반(지식 지도와 AI 에이전트)이 아무 안내 없이 잘렸다. 글자가 읽히는 크기 아래로는 줄이지 않으므로, 넓다는 것을 말하고 그 자리로 가는 단추를 둔다."""
+    page = portal
+    agent = """() => { const a = document.querySelector('#mainHero .m-agent circle:not(.m-halo)').getBoundingClientRect(), h = document.querySelector('#mainHero').getBoundingClientRect(); return a.left >= h.left && a.right <= h.right; }"""
+    try:
+        page.set_viewport_size({'width': 1024, 'height': 768})
+        page.evaluate("() => { selectTab('main'); scrollTo(0, 0); }")
+        page.wait_for_selector('#heroPan')
+        assert '그림이 화면보다 넓습니다' in page.inner_text('#heroPan') and page.evaluate(agent) is False
+        page.click("#heroPan button[data-band='it']")
+        page.wait_for_function(agent, timeout=5000)
+        page.wait_for_function("() => document.querySelector(\"#heroPan button[data-band='it']\").getAttribute('aria-pressed') === 'true'", timeout=5000)
+        page.click("#heroPan button[data-band='ot']")
+        page.wait_for_function("() => document.querySelector('#mainHero').scrollLeft === 0", timeout=5000)
+        page.set_viewport_size({'width': 1366, 'height': 768})
+        page.wait_for_function("() => !document.querySelector('#heroPan').checkVisibility()", timeout=5000)      # 다 보이는 폭에는 이 줄이 없다
+    finally:
+        page.set_viewport_size({'width': 1366, 'height': 768})
 
 
 def test_홈의_카드는_읽지_못한_값을_0이나_없음으로_보이지_않는다(portal):

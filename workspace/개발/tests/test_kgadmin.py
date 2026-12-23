@@ -54,13 +54,13 @@ def test_조치_방법_고치기는_고장_유형을_다시_이을_수_있고_�
     out = kgadmin.validate_skill({'name': '이름', 'failureMode': 'fm:x', 'relation': 'MITIGATED_BY'})
     assert (out['failureMode'], out['relation']) == ('fm:x', 'MITIGATED_BY')
     assert 'failureMode' not in kgadmin.validate_skill({'name': '이름'})          # 고장 유형을 건드리지 않는 고치기(이름 · 설명 · 승인 역할)는 관계를 묻지 않는다
-    with pytest.raises(ValueError, match='매뉴얼'):
+    with pytest.raises(ValueError, match='문서 등록'):
         kgadmin.validate_skill({'name': '이름', 'scope': 'purchase', 'executable': True, 'parts': ['part:x'],
                                 'actions': [{'action': 'action:purchase-request', 'value': None}], 'supplier_policy': 'oem'})
 
 
 def test_원문_정책은_원문_검토_생성_길에서만_붙인다():
-    with pytest.raises(ValueError, match='매뉴얼 검토 생성'):
+    with pytest.raises(ValueError, match='문서에서 온 정비 절차에만'):
         kgadmin.validate_skill(new_skill(maintenance_policy={'version': 1}), create=True, source_backed=False)
 
 
@@ -79,7 +79,7 @@ def test_영향_연결은_대상_종류와_방향을_정해_돌려준다(value, 
 @pytest.mark.parametrize('value, says', [
     ('sv:ts1', '목록'),
     ([{'target': f'sv:a{i}', 'sign': '+'} for i in range(kgadmin.AFFECTS_MAX + 1)], f'최대 {kgadmin.AFFECTS_MAX}개'),
-    (['sv:ts1'], '객체'),
+    (['sv:ts1'], '「대상:+」'),
     ([{'target': 'sv:TS1', 'sign': '+'}], '소문자'),
     ([{'target': 'part:seal', 'sign': '+'}], '상태 변수'),
     ([{'target': 'sv:ts1', 'sign': '?'}], '방향'),

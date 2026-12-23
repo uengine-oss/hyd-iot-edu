@@ -86,7 +86,7 @@ def _timer_to_gateway(default):
 
 def test_시한_뒤_분기에_그_밖의_경우가_없으면_등록하지_않는다():
     """P1-36: 경계 타이머 → 분기의 조건이 모두 거짓이면 아무도 닫을 수 없는 이벤트 행이 「진행 멈춤」으로 남았다."""
-    with pytest.raises(ValueError, match='시한 뒤.*단계가 아닌 곳.*그 밖의 경우'):
+    with pytest.raises(ValueError, match='시한 뒤.*「그 밖의 경우」인 화살표가 없어'):
         validate_definition(_timer_to_gateway(default=False))
     assert validate_definition(_timer_to_gateway(default=True)).id == 'probe'
 
@@ -110,7 +110,7 @@ def _split_join(timer_to):
 
 def test_한_단계와_그_단계를_끊는_시한이_같은_병렬_합류의_다른_입구로_들어가면_등록하지_않는다():
     """P1-07: 둘 중 하나만 일어나 합류가 열리지 않는데 등록됐고, 실행하면 아무도 닫지 않았는데 「사람이 닫음」으로 끝났다."""
-    with pytest.raises(ValueError, match='병렬 합류 모임.*시한'):
+    with pytest.raises(ValueError, match='「모임」에 .*시계 「시한」의 길이 함께 들어갑니다'):
         validate_definition(_split_join('j'))
 
 
@@ -134,7 +134,7 @@ def test_분기_조건이_선언한_자료형과_맞지_않으면_등록하지_�
     if ok:
         assert validate_definition(raw).id == 'probe'
     else:
-        with pytest.raises(ValueError, match='분기 s?hot.*자료형'):
+        with pytest.raises(ValueError, match='갈림 「g」의 조건 .* 값의 종류와 맞지 않습니다'):
             validate_definition(raw)
 
 

@@ -73,7 +73,60 @@ def test_빈_대화의_질문_예를_보내면_입력창_위에_부르는_도구
             page.wait_for_function("document.querySelector('[data-ask-now]').hidden")
             assert 'SOP-COOL-11' in page.locator('.ask-answer').inner_text()
             assert page.locator('.ask-a a.go').get_attribute('href') == '#/instances/ask_agent.q1/task/w1' and page.locator('.ask-a a.go').inner_text() == '처리 건에서 보기'
-            assert not page.locator('.ask-evidence').evaluate('d => d.open') and '실행 기록과 맞은 근거 1건' in page.locator('.ask-evidence summary').inner_text()
+            assert not page.locator('.ask-evidence').evaluate('d => d.open') and '확인된 근거 1건' in page.locator('.ask-evidence summary').inner_text()
+            b.close()
+    finally:
+        served.close()
+
+
+def test_답이_저장돼_있지_않은_질문을_보내면_그_자리에서_답할_수_있는_질문을_다시_고른다():
+    """2026-12-23 화면 검토 1-14: 첫 질문 뒤 질문 단추가 사라졌는데 안내는 「질문 칸 아래의 질문 단추를 눌러 넣고 보내 주세요」였고, 아래 상자는 「같은 질문을 다시 진행할 수
+    없습니다」라고 거듭 막았다. 답을 받은 뒤에도 다음에 물을 수 있는 질문이 보이고, 물음표만 다른 같은 질문에는 답을 받지 못한다고 하지 않는다."""
+    from playwright.sync_api import sync_playwright
+    app = FastAPI()
+    app.mount('/', StaticFiles(directory=WWW, html=True))
+    served = Served(app)
+    other, posted = '지금 HYD-01 유온이 몇 도야?', []
+
+    def answer(route):
+        url, method = route.request.url.split('?')[0], route.request.method
+        if url.endswith('/api/ask/status'):
+            return route.fulfill(json=STATUS)
+        if url.endswith('/api/ask') and method == 'POST':
+            posted.append(json.loads(route.request.post_data)['question'])
+        q = posted[-1] if posted else ''
+        view = _view('failed', id=f'ask_agent.q{len(posted)}', question=q, message='서버가 준 까닭') if q == other else \
+            _view('done', id=f'ask_agent.q{len(posted)}', question=q, result={'kind': 'answered', 'answer': '답', 'evidence': [], 'verified': 1, 'queried': 1})
+        if '/api/ask/ask_agent.q' in url or method == 'POST' and url.endswith('/api/ask'):
+            return route.fulfill(json=view)
+        if url.endswith('/api/ask'):
+            return route.fulfill(json=[])
+        if url.endswith('/api/inbox/users'):
+            return route.fulfill(json=[{'id': 'user:me', 'name': '담당자', 'roles': []}])
+        return route.fulfill(json={})
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            page = b.new_page(viewport={'width': 1366, 'height': 768})
+            page.route('**/svc/**', answer)
+            page.goto(served.url + '/index.html')
+            open_screen(page, 'ask')
+            above, inside, why = page.locator('[data-ask-picks] [data-ask-pick]'), page.locator('.ask-a [data-ask-pick]'), page.locator('[data-ask-why]')
+            above.first.wait_for(timeout=15000)
+            page.fill('#askText', '  ' + QUESTIONS[1].replace(' ', '  ') + '?')
+            assert why.is_hidden(), why.inner_text()                                         # 띄어쓰기 · 물음표만 다른 같은 질문
+            page.fill('#askText', other)
+            assert '위의 질문에서 고르세요' in why.inner_text() and above.count() == 2
+            page.locator('#askSend').click()
+            inside.first.wait_for(timeout=8000)
+            said = page.locator('.ask-a').inner_text()
+            assert inside.all_inner_texts() == QUESTIONS and above.count() == 0              # 같은 단추가 두 곳에 서지 않는다
+            assert '이 질문에는 저장된 답이 없습니다' in said and '다시 진행할 수 없습니다' not in said and '도구 호출 0건' not in said and '아래의 질문 단추' not in said, said
+            inside.nth(1).click()
+            assert page.locator('#askText').input_value() == QUESTIONS[1] and page.locator('#askSend').is_enabled()
+            page.locator('#askSend').click()
+            page.locator('.ask-answer').wait_for(timeout=8000)
+            assert above.all_inner_texts() == [QUESTIONS[0]] and inside.count() == 0         # 답한 뒤에는 아직 묻지 않은 질문이 입력창 위에 남는다
             b.close()
     finally:
         served.close()
@@ -168,7 +221,7 @@ def test_목록은_읽기_전에_없다고_하지_않고_AI_답과_쿼리는_원
             text = page.locator('.ask-answer').inner_text()
             assert '작업지시 WO-12' in text and '재관측' in text and 'cause:apu-air-leak' in text, text          # ② 원문대로
             code = page.evaluate("UI.patterns.COOLER_DEGRADATION || 'COOLER_DEGRADATION'")              # 표에 있는 경보 코드만 이름으로(이름표가 없으면 코드 그대로)
-            assert '정비 요청' not in text and '표시 이름 미등록' not in text and code in text, text
+            assert '정비 요청' not in text and '이름 없음' not in text and code in text, text
             page.locator('.ask-evidence summary').first.click()
             ev = page.locator('.ask-evidence').inner_text()
             assert '[object Object]' not in ev and '"asset": "APU-01"' in page.locator('.ask-evidence').evaluate('d => d.textContent'), ev   # ③

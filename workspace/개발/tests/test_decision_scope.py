@@ -30,13 +30,13 @@ def test_그_작업_세대의_유효한_실행이_낸_판단만_받는다(genera
 
 
 @pytest.mark.parametrize('change, words', [
-    (lambda inst, wi, scope: scope.update(generation=1), '작업/세대/정의 판본'),
-    (lambda inst, wi, scope: scope.update(workitem='w-other'), '작업/세대/정의 판본'),
-    (lambda inst, wi, scope: scope.update(consumer='late-worker'), 'worker claim'),
-    (lambda inst, wi, scope: wi.update(draft_status='COMPLETED'), 'worker claim'),
-    (lambda inst, wi, scope: inst.update(status='COMPLETED'), '종료된 인스턴스'),
-    (lambda inst, wi, scope: wi.update(activity_id='T_note'), '판단 ID를 출력하는'),
-    (lambda inst, wi, scope: wi.update(version='2'), '소유권/판본'),
+    (lambda inst, wi, scope: scope.update(generation=1), '차수 · 흐름 판본이 지금 처리 건과 다릅니다'),
+    (lambda inst, wi, scope: scope.update(workitem='w-other'), '차수 · 흐름 판본이 지금 처리 건과 다릅니다'),
+    (lambda inst, wi, scope: scope.update(consumer='late-worker'), '지금 맡고 있는 AI 에이전트의 판단이 아니라'),
+    (lambda inst, wi, scope: wi.update(draft_status='COMPLETED'), '지금 맡고 있는 AI 에이전트의 판단이 아니라'),
+    (lambda inst, wi, scope: inst.update(status='COMPLETED'), '이미 끝난 처리 건'),
+    (lambda inst, wi, scope: wi.update(activity_id='T_note'), '판단 번호를 내는 AI 에이전트 단계만'),
+    (lambda inst, wi, scope: wi.update(version='2'), '흐름 판본이 다릅니다'),
 ])
 def test_다른_작업_세대_늦은_실행_끝난_처리_건의_판단은_받지_않는다(change, words):
     inst, wi, scope = _case()

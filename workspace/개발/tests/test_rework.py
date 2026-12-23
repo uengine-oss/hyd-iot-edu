@@ -16,7 +16,8 @@ CODE_RE = r'[a-z]+(?:_[a-z]+){2,}'          # 막힘 코드 꼴(incident_command
 @pytest.mark.parametrize('code', sorted(rework.BLOCKER_TEXT))
 def test_막힘_코드마다_무엇이_왜_다음에_무엇을_말하는_한국어_문장이_있다(code):
     text = rework.blocker(code)['text']
-    assert ' — ' in text and not __import__('re').search(CODE_RE, text), text
+    # 무엇이 왜 막혔나 한 문장, 다음에 무엇을 하나 한 문장(할 일이 없는 막힘은 그 사실)
+    assert text.count('. ') >= 1 and text.endswith('.') and ' — ' not in text and not __import__('re').search(CODE_RE, text), text
 
 
 def test_문장이_없는_막힘_코드는_만든_자리에서_실패한다():
@@ -45,7 +46,7 @@ def test_명령_응답을_기다리는_사건을_다시_수행하려_하면_응�
     world.commanded(pid)
     plan = world.rt.preview_rework(pid, world.row(pid, 'T_agent')['id'])
     blockers = {b['code']: b['text'] for b in plan['blockers']}
-    assert blockers.get('incident_command_in_flight') == '설비 명령의 응답(ACK)을 기다리는 중입니다 — 응답이 온 뒤 영향 확인을 다시 누르세요.', blockers
+    assert blockers.get('incident_command_in_flight') == '설비의 답을 기다리는 중입니다. 답이 온 뒤 [영향 보기]를 다시 누르세요.', blockers
     assert all(b['text'] == rework.BLOCKER_TEXT[b['code']] for b in plan['blockers'])
     assert plan['execution_available'] is False
 
@@ -59,7 +60,7 @@ def test_막힌_다시_수행을_요청하면_코드가_아니라_학생_문장�
     with pytest.raises(ValueError) as caught:
         world.rt.request_rework(pid, agent['id'], str(uuid.uuid4()), plan['snapshot_token'], OPERATOR['by'], OPERATOR['role'], '다시 판단')
     message = str(caught.value)
-    assert message.startswith('다시 수행할 수 없습니다: ') and '설비 명령의 응답(ACK)을 기다리는 중' in message
+    assert message.startswith('다시 수행할 수 없습니다: ') and '설비의 답을 기다리는 중' in message
     assert not __import__('re').search(CODE_RE, message), message
 
 

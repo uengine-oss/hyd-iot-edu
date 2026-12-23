@@ -210,7 +210,7 @@ def test_내_현장_경보가_내_흐름을_열고_승인_반려와_해제까지
     status, opened = _alert(world, raise_)
     assert status == 200, opened
     route = opened['route']
-    assert (route['route'], route['definition']['definition']) == ('response', flow) and '「공기 누설 대응」이 이 경보를 열었습니다' in route['text'], route
+    assert (route['route'], route['definition']['definition']) == ('response', flow) and '「공기 누설 대응」 흐름으로 처리 건을 열었습니다' in route['text'], route
     pid = opened['proc_inst_id']
     inc = world.incident(pid)
     assert (inc.asset, inc.state, inc.recovery, inc.supported) == (apu.ASSET, 'AWAITING_APPROVAL', None, True)    # 시계열 기준 없음 — 회복은 원천의 해제
@@ -249,8 +249,8 @@ def test_내_현장_경보가_내_흐름을_열고_승인_반려와_해제까지
     assert status == 200 and cleared['incident'] == inc.id and cleared['state'] == 'CLEAR', cleared
     assert world.incident(pid).cleared and world.incident(pid).state == ('CLOSED' if decision == approval_part.APPROVE else 'REJECTED_BY_OPERATOR')
     if decision == approval_part.APPROVE:
-        assert cleared['text'].endswith('사건: 종결'), cleared['text']
-        assert world.incident(pid).history[-1]['note'] == '결과 보고 뒤 원천 경보가 풀려 종결'
+        assert cleared['text'].endswith('(지금 사건: 종결)'), cleared['text']
+        assert world.incident(pid).history[-1]['note'] == '결과 보고 뒤 경보가 풀려 종결'
     assert _alert(world, clear)[0] == 409, '같은 해제를 두 번 받지 않는다'
 
 
@@ -284,13 +284,13 @@ def test_승인한_뒤_정비_기록과_기다림_동안_사건은_승인_뒤_�
     assert _states(inc)[-2:] == ['AWAITING_APPROVAL', 'APPROVED_EXECUTING']
     listed = next(i for i in _ok(world.api('GET', '/api/incidents')) if i['id'] == inc.id)
     assert (listed['state'], listed['terminal'], listed['approvedBy']) == ('APPROVED_EXECUTING', False, ME)
-    with pytest.raises(ValueError, match=r'승인 대기가 아니라\(지금 사건: 승인 — 흐름이 실행 중\)'):                                    # 승인 전에만 여는 문: 원인 진단 바꾸기
+    with pytest.raises(ValueError, match=r'승인을 기다리는 사건이 아니라\(지금 사건: 승인 — 흐름이 실행 중\)'):                                    # 승인 전에만 여는 문: 원인 진단 바꾸기
         world.rt.hooks.update_incident_card(inc.id, {'causes': [{'id': 'x'}]})
     assert world.rt.hooks.flow_approved(inc.id, 'user:someone-else') is False and inc.approved_by == ME
 
     status, cleared = _alert(world, clear)                                                        # 기다리는 동안 내 시스템이 해제를 보낸다
     assert status == 200 and cleared['incident_state'] == 'APPROVED_EXECUTING', cleared
-    assert cleared['text'].endswith('사건: 승인 — 흐름이 실행 중'), cleared['text']
+    assert cleared['text'].endswith('(지금 사건: 승인 — 흐름이 실행 중)'), cleared['text']
     world.poll(2)
     assert inc.cleared and inc.state == 'APPROVED_EXECUTING' and world.inst(pid)['status'] == 'RUNNING', '승인 뒤의 해제는 자연 회복으로 닫지 않는다'
     assert world.row(pid, 'T_wait')['status'] == 'SUBMITTED'
@@ -335,7 +335,7 @@ def test_승인_뒤_회복하지_않아_흐름이_새_승인으로_되돌아가�
     assert inc.state == 'AWAITING_APPROVAL' and inc.approved_by is None, _states(inc)
     assert (inc.superseded[-1]['kind'], inc.superseded[-1]['state_before'], inc.superseded[-1]['approvedBy']) == ('recheck', 'APPROVED_EXECUTING', ME)
     reopened = [e['data']['reason'] for e in world.events(pid) if e['job_id'] == 'INCIDENT_REOPENED_RECHECK']
-    assert len(reopened) == 1 and reopened[0].endswith('(복구)') == (reopen != '바로'), reopened
+    assert len(reopened) == 1 and reopened[0].startswith('흐름이 ') == (reopen != '바로'), reopened        # 커밋 바로 뒤에 연 것은 「앞 단계 다음에 …」, 끊긴 것을 폴링이 다시 연 것은 「흐름이 … 돌아가」
     assert world.runner('live', ApuCli()).poll_once() == 1                                        # 되돌아간 조치 후보 단계를 내 에이전트가 다시 한다
     world.poll()
     _ok(_approve(world, pid, approval_part.REJECT, reason='두 번 조여도 그대로 — 부품 교체를 따로 잡는다'))
@@ -358,7 +358,7 @@ def test_승인_전에_내_시스템이_해제를_보내면_조치_전_해소로
     assert world.row(pid, 'T_ok')['status'] == 'IN_PROGRESS'                                        # 사람 승인을 기다린다
     status, cleared = _alert(world, clear)
     assert status == 200 and cleared['incident_state'] == 'RESOLVED_WITHOUT_ACTION', cleared
-    assert '사건: 조치 전 자연 회복' in cleared['text'], cleared
+    assert '지금 사건: 조치 전 자연 회복' in cleared['text'], cleared
     world.poll()                                                                                  # 사건 전이 뒤의 처리 건 갱신(유압 수업 흐름과 같은 길)
     inst = world.inst(pid)
     assert inst['status'] == 'COMPLETED' and '조치 전' in world.values(pid)['result_report']['outcome'], world.values(pid).get('result_report')
@@ -374,7 +374,7 @@ def test_발생을_보낸_적_없는_경보의_해제와_받는_흐름이_없는
     assert status == 404 and '발생(RAISE)을 받은 적이 없어' in refused['detail'], refused
     status, opened = _alert(world, dict(raise_, alertId=raise_['alertId'] + '-' + uuid.uuid4().hex[:6]))
     assert status == 200 and opened['route']['route'] == 'triage', opened
-    assert '받는 배포 흐름이 없어' in opened['route']['text'] and '「내 경보 종류」' in opened['route']['text'], opened['route']
+    assert '받는 배포된 흐름이 없어' in opened['route']['text'] and '이 경보를 받는 흐름을 배포하세요' in opened['route']['text'], opened['route']
 
 
 def test_정의_JSON으로_등록한_흐름도_스스로_정한_경보_종류로_열리고_시계열에_없는_회복_기준을_지어_넣지_않아도_된다(world, pbl):
@@ -386,7 +386,7 @@ def test_정의_JSON으로_등록한_흐름도_스스로_정한_경보_종류로
     raw = json.loads((DEFINITIONS / 'alert_triage_v1.json').read_text(encoding='utf-8'))       # 사람 단계 하나짜리 흐름(메시지 시작)
     raw.pop('ontologyRef', None)
     raw.update(processDefinitionId=did, processDefinitionName='컨베이어 걸림 사람 확인', version='1',
-               alertPolicy={'patterns': {pattern: {'name': '컨베이어 걸림'}}, 'unsupported': {'definition': 'alert_triage', 'version': '1.0'}})
+               alertPolicy={'patterns': {pattern: {'name': '컨베이어 걸림'}}, 'unsupported': {'definition': 'alert_triage', 'version': '1.1'}})
     status, refused = world.api('POST', '/api/process/definitions', {'definition': raw})
     assert status == 400 and f'경보 {pattern}의 회복 계약에는 requireClear=true(원천의 해제)가 필요합니다' in str(refused), refused
     raw['alertPolicy']['patterns'][pattern]['requireClear'] = True
@@ -398,7 +398,7 @@ def test_정의_JSON으로_등록한_흐름도_스스로_정한_경보_종류로
         status, opened = _alert(world, alert)
         assert status == 200, opened
         route = opened['route']
-        assert (route['route'], route['definition']['definition']) == ('response', did) and '「컨베이어 걸림 사람 확인」이 이 경보를 열었습니다' in route['text'], route
+        assert (route['route'], route['definition']['definition']) == ('response', did) and '「컨베이어 걸림 사람 확인」 흐름으로 처리 건을 열었습니다' in route['text'], route
         pid = opened['proc_inst_id']
         inc = world.incident(pid)
         assert (inc.asset, inc.state, inc.recovery, inc.supported) == ('CONV-07', 'AWAITING_APPROVAL', None, True)
@@ -423,14 +423,13 @@ def test_승인_뒤_내_시스템_쓰기_단계가_멈추면_원인을_고친_�
     world.poll()
     _ok(world.api('DELETE', f'/api/mcp/servers/{SERVER}?by={ME}&force=true'))                   # 승인 직전에 내 서버 등록이 사라졌다(닿지 않는 서버)
     _ok(_approve(world, pid, approval_part.APPROVE, option='A'))
-    world.poll(5)
-    stopped = world.row(pid, 'T_record')
-    assert stopped['status'] == 'PENDING' and int(stopped['retry']) == 3 and site.called('record_maintenance') == []
+    stopped = world.until_stopped(pid, 'T_record')
+    assert int(stopped['retry']) == 1 and site.called('record_maintenance') == []
     said = world._failure(stopped)['friendly']
     assert '[같은 내용 다시 전달]' in said and '[다시 수행]' not in said and '다시 수행하세요' not in said, said
     view = _ok(world.api('GET', f'/api/instances/{pid}'))
     step = next(s for s in view['attention']['steps'] if s['workitem'] == stopped['id'])
-    assert step['actions'] == ['effect_retry', 'rework', 'close'], step
+    assert step['actions'] == ['effect_retry', 'close'], step                                   # 되지 않는 [다시 수행]은 내보이지 않는다
     inc = world.incident(pid)
     assert (inc.state, inc.cleared, inc.recovery) == ('APPROVED_EXECUTING', False, None)
 
@@ -443,7 +442,7 @@ def test_승인_뒤_내_시스템_쓰기_단계가_멈추면_원인을_고친_�
     assert 'incident_not_active_for_rework' not in codes and 'rework_requires_new_decision' in codes, codes
 
     status, refused = world.api('POST', f"/api/todolist/{stopped['id']}/effect-retry", {'by': ME, 'role': 'role:operator'})
-    assert status == 403 and '승인했던 역할로만' in str(refused), refused                       # 승인한 역할이 아니면 다시 보내지 않는다
+    assert status == 403 and '이 처리 건을 승인한 역할만' in str(refused), refused                       # 승인한 역할이 아니면 다시 보내지 않는다
     _ok(world.api('POST', '/api/mcp/servers', {'name': SERVER, 'url': site.url, 'description': '지하철 APU 운영 데이터', 'by': ME}), 201)   # 원인을 고침
     _ok(world.api('POST', f"/api/todolist/{stopped['id']}/effect-retry", {'by': ME, 'role': ROLE_ID}))
     world.poll(5)
@@ -452,10 +451,11 @@ def test_승인_뒤_내_시스템_쓰기_단계가_멈추면_원인을_고친_�
     assert site.log() == [(pid, 'SOP-APU-03', '공기 배관 누설 점검 · 체결부 조임', ME)]           # 승인한 안 그대로, 정확히 한 번
     assert world.values(pid)['result_report']['outcome'] == '정상' and world.incident(pid).state == 'AWAITING_CLEAR', '해제가 오기 전에는 닫지 않는다'
     status, refused = world.api('POST', f"/api/todolist/{stopped['id']}/effect-retry", {'by': ME, 'role': ROLE_ID})
-    assert status == 409 and '다시 보낼 수 있는 단계가 아닙니다' in str(refused), refused         # 끝난 단계는 다시 보내지 않는다
+    assert status == 409 and '다시 할 수 있는 상태가 아닙니다' in str(refused), refused         # 끝난 단계는 다시 보내지 않는다
 
     status, again = _alert(world, raise_)                                                      # 끝난 뒤에 같은 경보를 다시 보냄
-    assert status == 409 and '이미 받았습니다' in again['detail'] and f'처리 건 {pid}(끝 「' in again['detail']         and '새 경보 id(alertId)로 보내세요' in again['detail'] and '이미 열린 처리 건' not in again['detail'], again
+    assert status == 409 and '이미 받았습니다' in again['detail'] and f'처리 건 {pid}에서 처리했습니다(끝난 곳: ' in again['detail'] \
+        and '새 경보 번호(alertId)로 보내세요' in again['detail'] and '이미 열린 처리 건' not in again['detail'], again
 
 
 @pytest.mark.parametrize('flow', ['late'], indirect=True)
@@ -493,7 +493,7 @@ def test_정상_보고_뒤_내_시스템이_해제를_끝내_보내지_않으면
     world.clock.advance(3)
     assert world.poll(2) == [], '폴링의 해제 기다림 일이 실패했다'
     assert (inc.state, inc.reason) == ('ESCALATED', f'{definition.CLEAR_TIMEOUT}: 30분') and inc.closed
-    assert '원천 경보가 30분 안에 해제되지 않았습니다' in definition.escalation_cause(inc.reason)[0]
+    assert '경보가 30분 안에 풀리지 않았습니다' in definition.escalation_cause(inc.reason)[0]
     status, cleared = _alert(world, clear)                                                        # 늦게 온 해제
-    assert status == 200 and cleared['text'].endswith('사건: 책임자 확인'), cleared
+    assert status == 200 and cleared['text'].endswith('(지금 사건: 책임자 확인)'), cleared
     assert inc.cleared and inc.state == 'ESCALATED', '책임자 확인으로 넘긴 사건을 늦은 해제가 다시 닫지 않는다'

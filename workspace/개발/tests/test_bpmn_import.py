@@ -34,8 +34,8 @@ def test_제공_그림_그대로는_검사를_통과하고_정의가_된다(worl
 
 
 @pytest.mark.parametrize('agent, says', [
-    (None, '맡길 에이전트를 고르세요 — 비어 있습니다'), ('', '맡길 에이전트를 고르세요 — 비어 있습니다'),
-    ('agent:no-such', '이 PC에 없는 에이전트입니다'), ('agent:handover', None),
+    (None, '어느 AI 에이전트가 맡을지 고르세요'), ('', '어느 AI 에이전트가 맡을지 고르세요'),
+    ('agent:no-such', '고른 AI 에이전트가 이제 없습니다'), ('agent:handover', None),
 ], ids=['칸 없음', '빈 칸', '없는 에이전트', '고른 에이전트'])
 def test_에이전트를_비운_단계는_첫_에이전트로_채우지_않고_비었다고_말한다(world, agent, says):
     """전수 대조(2026-11-14): 에이전트 칸을 비운 「에이전트 task」를 서버가 목록의 첫 에이전트로 채워 「검사 통과」가 됐다 — 사람이 고르지 않은
@@ -109,10 +109,10 @@ def _broken_condition(xml):
 
 
 @pytest.mark.parametrize('change, words', [
-    (_cut_receiver, '시작에서 닿지 않습니다'),             # 인수자 확인으로 가는 선을 끊음
+    (_cut_receiver, '들어오는 화살표가 없습니다'),             # 인수자 확인으로 가는 선을 끊음
     (_chained_gateway, '그 밖의 경우'),                    # #16: 분기 뒤 분기에 기본 선 없음
-    (_parallel_sender, '병렬 분기'),                        # P5-11: 병렬 분기에 조건 — 조건이 조용히 버려지지 않는다
-    (_broken_condition, "조건식 'sender_decision ==== 'reject''를 읽을 수 없습니다"),   # P5-19: 「조건이 없습니다」가 아니라
+    (_parallel_sender, '+ 마름모에서는 나가는 화살표로 모두 갑니다'),                        # P5-11: 병렬 분기에 조건 — 조건이 조용히 버려지지 않는다
+    (_broken_condition, "그림에 적은 조건 「sender_decision ==== 'reject'」를 읽을 수 없습니다"),   # P5-19: 「조건이 없습니다」가 아니라
 ])
 def test_구조를_바꾼_그림은_학생이_읽을_사유와_함께_검사에서_멈춘다(world, change, words):
     xml, mapping = change(HANDOVER['xml'])
@@ -126,7 +126,7 @@ def test_구조를_바꾼_그림은_학생이_읽을_사유와_함께_검사에�
 def test_병렬_분기로_바꾼_그림은_조건이_있던_선마다_사유가_나온다(world):
     xml, _ = _parallel_sender(HANDOVER['xml'])
     result = _check(world, xml)
-    parallel = [p['where']['id'] for p in result['problems'] if '병렬 분기' in p['reason']]
+    parallel = [p['where']['id'] for p in result['problems'] if '+ 마름모에서는 나가는 화살표로 모두' in p['reason']]
     assert sorted(parallel) == ['seq_3', 'seq_4', 'seq_5'], result['problems']
 
 
@@ -153,7 +153,7 @@ def test_글자_한도_안의_가장_긴_사슬도_재귀_한도_없이_빨리_�
     started = time.monotonic()
     result = _check(world, xml, {'start': {'kind': 'human', 'fields': []}, 'tasks': {}})
     took = time.monotonic() - started
-    assert sum(1 for p in result['problems'] if p['field'] == 'part') == n      # 끝까지 훑었다: task 마다 「부품을 고르세요」
+    assert sum(1 for p in result['problems'] if p['field'] == 'part') == n      # 끝까지 훑었다: 단계마다 「단계 종류를 고르세요」
     assert took < 10, took
 
 
@@ -161,7 +161,7 @@ def test_긴_되돌림_고리도_빠져나갈_분기가_없다는_사유_하나�
     result = _check(world, _chain(1200, loop=True), {'start': {'kind': 'human', 'fields': []}, 'tasks': {}})
     loops = [p for p in result['problems'] if p['field'] == 'loop']
     assert result['loops'] and len(result['loops'][0]) == 1200
-    assert [p['reason'] for p in loops] == ['되돌아가는 선에서 빠져나갈 배타 분기가 없습니다 (끝나지 않는 반복)']
+    assert [p['reason'] for p in loops] == ['되돌아가는 화살표에서 빠져나올 X 마름모가 없어 끝없이 되풀이합니다. 언제 그만둘지 X 마름모로 그리세요']
 
 
 @pytest.mark.parametrize('xml, pattern', [
@@ -171,7 +171,7 @@ def test_긴_되돌림_고리도_빠져나갈_분기가_없다는_사유_하나�
     ('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x/>', 'DOCTYPE · ENTITY'),
     (f'<?xml version="1.0"?><!--{"주석" * 2600}--><!DOCTYPE x SYSTEM "http://127.0.0.1:9/x.dtd"><bpmn:definitions {NS}/>',
      'DOCTYPE · ENTITY'),                                                              # P5-15: 앞 4,096자 뒤의 DOCTYPE 도
-    ('<definitions/>', r'BPMN 2\.0 흐름 그림 파일이 아닙니다 — bpmn\.io에서'),
+    ('<definitions/>', r'BPMN 2\.0 흐름 그림 파일이 아닙니다\. bpmn\.io에서'),
     ('x' * (TEXT_MAX + 1), f'{TEXT_MAX:,}자 이하'),                                    # 수업 경계 정본의 한도 하나(가져오기 · 내 구성 파일 · 수업 판정)
 ], ids=['잘린 파일', '닫히지 않은 태그', '빈 파일', 'DOCTYPE', '긴 주석 뒤 DOCTYPE', 'BPMN 아님', '글자 한도 넘음'])
 def test_깨진_XML은_위치와_할_일을_말하고_파서_영문을_보이지_않는다(xml, pattern):
@@ -207,7 +207,7 @@ def test_조치_카드_승인_거절_부품은_기준_흐름의_승인_단계_�
     assert part['outputs'] == select['outputData'] == ['chosen_skill', 'chosen_skill_kind', *approval_part.OUTPUTS]
     assert part['form'] == base['forms']['select_card'] and [f['key'] for f in part['form']['fields_json']] == part['outputs']
     assert part['contract']['outputData'] == part['outputs'] and part['contract']['instruction'] == select['instruction']
-    assert parts[bpmn_import.SELECT_PART]['outputs'] == part['outputs'], '거절 값 없는 조치 카드 승인 부품은 더는 없다'
+    assert bpmn_import.SELECT_PART not in parts, '같은 승인 단계가 두 이름으로 나오지 않는다'
 
 
 def test_기준_흐름이_쓰는_결과_보고는_설정을_고르는_일반_부품_하나로만_실린다():
@@ -242,8 +242,8 @@ def test_고르는_목록에_없는_경보는_조용히_받지_않고_고를_수
     mapping = copy.deepcopy(HANDOVER['mapping'])
     mapping['start'] = {'kind': 'alert', 'patterns': ['PRESSURE_DROP']}
     said = next(p['reason'] for p in _check(world, HANDOVER['xml'], mapping)['problems'] if p.get('field') == 'start.patterns')
-    assert '이 포털이 아는 경보가 아닙니다: PRESSURE_DROP' in said and '「내 경보 종류」에 코드와 이름을 적으세요' in said, said
-    for offered in ('COOLER_DEGRADATION', 'PUMP_LEAKAGE', 'FAN_VIBRATION', 'OIL_ANALYSIS', 'SPARE_BELOW_MIN', 'PM_DUE'):
+    assert '포털에 등록된 경보가 아닙니다: PRESSURE_DROP' in said and '「내 경보 종류」에 코드와 이름을 적으세요' in said, said
+    for offered in ('쿨러 성능 저하', '펌프 내부 누설', '팬 진동 상승', '오일 분석 기준 이탈', '예비품 재고 기준 이탈', '정기 정비 도래'):
         assert offered in said, (offered, said)
     mapping['start'] = {'kind': 'alert', 'patterns': ['PUMP_LEAKAGE']}
     assert not [p for p in _check(world, HANDOVER['xml'], mapping)['problems'] if p.get('field') == 'start.patterns']
@@ -251,10 +251,10 @@ def test_고르는_목록에_없는_경보는_조용히_받지_않고_고를_수
 
 @pytest.mark.parametrize('declared, words', [
     ([{'pattern': 'APU_AIR_LEAK', 'name': '공기 누설 의심'}], None),
-    ([{'pattern': 'apu-air-leak', 'name': '공기 누설 의심'}], "코드 'apu-air-leak'는 쓸 수 없습니다"),
-    ([{'pattern': 'COOLER_DEGRADATION', 'name': '냉각'}], '이 포털이 이미 아는 경보입니다'),
+    ([{'pattern': 'apu-air-leak', 'name': '공기 누설 의심'}], "코드 「apu-air-leak」는 쓸 수 없습니다"),
+    ([{'pattern': 'COOLER_DEGRADATION', 'name': '냉각'}], '포털에 등록된 경보입니다. 위 목록에서 고르세요'),
     ([{'pattern': 'APU_AIR_LEAK', 'name': ''}], '이름을 적으세요'),
-    ([{'pattern': 'APU_AIR_LEAK', 'name': '가'}, {'pattern': 'APU_AIR_LEAK', 'name': '나'}], '두 번 적혔습니다'),
+    ([{'pattern': 'APU_AIR_LEAK', 'name': '가'}, {'pattern': 'APU_AIR_LEAK', 'name': '나'}], '두 번 있습니다'),
 ], ids=['내 경보', '코드 꼴', '아는 경보', '이름 없음', '두 번'])
 def test_내_시스템이_보내는_경보_종류를_흐름이_선언하고_회복은_원천의_해제다(world, declared, words):
     """S-A: 흐름 가져오기는 기준 흐름 · 사람 입력 · 업무 경보(모두 유압 실습장)만 고르게 해, 학생 시스템이 보내는 경보는 현장 검토로만 갔다.
@@ -293,10 +293,10 @@ def test_시계열_회복_기준이_없는_경보로_여는_흐름에는_효과_
     끝났다(업무 경보는 값조차 없어 바로 미달). 가져오기 사전 검사가 그 칸에서 까닭과 함께 막는다."""
     xml, mapping = _course('c3_cooling')
     mapping['start'] = {'kind': 'alert', 'patterns': patterns}
-    said = [p['reason'] for p in _check(world, xml, mapping)['problems'] if '효과 확인은 가상 설비 시계열의' in p['reason']]
+    said = [p['reason'] for p in _check(world, xml, mapping)['problems'] if '효과 확인은 경보마다 정해 둔 회복 기준으로 판정하는데' in p['reason']]
     assert bool(said) is blocked, said
     if blocked:
-        assert len(said) == 2 and all('그 기준이 없어(회복은 원천이 보내는 해제뿐) 효과 확인이 늘 미달로 끝납니다' in r and '「승인 뒤 MCP 호출」' in r
+        assert len(said) == 2 and all('그 기준이 없어 늘 미달로 끝납니다' in r and '「승인 뒤 MCP 호출」' in r
                                       for r in said), said     # 흐름 A 의 효과 확인 둘
 
 
@@ -306,7 +306,7 @@ def test_메시지로_시작하는_그림의_시작_경보는_미리_채우지_�
     mapping, _ = bpmn_import.merge_mapping(bpmn_import.parse_bpmn(xml), None, _catalog(world))
     assert mapping['start'] == {'kind': 'alert', 'patterns': []}
     said = [p['reason'] for p in _check(world, xml, mapping)['problems'] if p.get('field') == 'start.patterns']
-    assert said == ['이 흐름을 시작할 경보를 하나 이상 고르거나 내 경보 종류를 적으세요'], said
+    assert len(said) == 1 and said[0].startswith('어떤 경보가 나면 시작할지 하나 이상 고르세요'), said
 
 
 @pytest.mark.parametrize('definition_id, name, refused', [
@@ -325,7 +325,7 @@ def test_기본_제공_흐름과_같은_이름의_흐름은_등록하지_못한�
     said = [p['reason'] for p in bpmn_import.check(bpmn_import.parse_bpmn(xml), mapping, ctx)['problems'] if p.get('field') == 'name']
     assert bool(said) is refused, said
     if refused:
-        assert said == ['흐름 이름 「냉각 긴급 대응」은 기본 제공 흐름의 이름입니다 — 처리 건 화면에서 어느 흐름이 돌았는지 가를 수 있게 다른 이름을 적으세요(예: 「내 냉각 긴급 대응」)']
+        assert said == ['「냉각 긴급 대응」은 기본 제공 흐름의 이름입니다. 처리 건 화면에서 어느 흐름이 돌았는지 구별할 수 있게 다른 이름을 적으세요(예: 내 냉각 긴급 대응)']
 
 
 #: 가상 설비 전용 단계를 막는 문장의 머리(engine.plant_only_words) — 단계 이름마다
@@ -365,19 +365,17 @@ def test_내_시스템_경보로_여는_흐름에는_가상_설비_전용_단계
     assert _plant_only(problems) == expected, problems
     said = [p['reason'] for p in problems if p['where']['id'] == 'T_fix' and p['reason'].startswith(tuple(PLANT_ONLY.values()))]
     if said:
-        assert '이 흐름을 여는 경보 공기 누설 의심은 가상 설비 밖(내 시스템)의 경보라 그 설비가 가상 설비에 없습니다' in said[0] \
+        assert '이 흐름을 시작하는 「공기 누설 의심」 경보는 내 시스템의 경보입니다' in said[0] \
             and '「승인 뒤 MCP 호출」' in said[0], said
 
 
-def test_부품_목록의_가상_설비_전용_부품은_설명_첫머리에서_가상_설비의_처리_건에서만_한다고_말한다(world):
-    """검토 가-2 · 의심: 흐름 가져오기 부품 목록(catalog)의 정비 수행 · 시운전 확인 설명은 가상 설비 전용이라는 말이 없었다 — 학생이 내 설비
-    흐름에 그려 놓고서야 검사에서 알았다. 설명은 가져오기 검사 · 실행의 거절과 같은 문장(engine.plant_only_words)으로 시작하고, 내 설비에서 같은
-    일을 하는 길(「승인 뒤 MCP 호출」)을 말한다."""
+def test_가상_설비_전용_단계는_고르는_자리의_설명에서_가상_설비에서만_된다고_말한다(world):
+    """검토 가-2 · 의심: 정비 수행 · 시운전 확인 설명에 가상 설비 전용이라는 말이 없어, 학생이 내 설비 흐름에 그려 놓고서야 검사에서 알았다."""
     from procsvc import engine
-    parts = {p['tool']: p for p in _catalog(world)['parts'] if p.get('group') == 'general' and p.get('tool') in engine.PLANT_ONLY_TOOLS}
-    assert sorted(parts) == ['plant:restore', 'plant:test-run'], sorted(parts)
-    for tool, part in parts.items():
-        assert part['help'].startswith(f'{engine.plant_only_words(tool)} — {engine.PLANT_ONLY_INSTEAD}. '), part['help']
+    parts = {p['tool']: p for p in _catalog(world)['parts'] if p.get('tool') in engine.PLANT_ONLY_TOOLS}
+    assert sorted(parts) == ['incident:reobserve', 'plant:restore', 'plant:test-run'], sorted(parts)
+    for part in parts.values():
+        assert '가상 설비(HYD-01 · HYD-02 · HYD-03)에서만 됩니다' in part['desc'], part['desc']
 
 
 MAINTAIN = f'''<?xml version="1.0" encoding="UTF-8"?>
@@ -423,7 +421,7 @@ def test_사람_입력으로_시작하는_흐름의_가상_설비_전용_단계�
     assert _plant_only(problems) == ({'정비 수행': ['T_fix'], '시운전 확인': ['T_run']} if blocked else {}), problems
     if blocked:
         said = next(p['reason'] for p in problems if p['where']['id'] == 'T_fix' and p['reason'].startswith(PLANT_ONLY['정비 수행']))
-        assert '시작 칸 asset을 HYD-01 · HYD-02 · HYD-03 중에서 고르는 칸(select)으로 두세요' in said and '「승인 뒤 MCP 호출」' in said, said
+        assert '시작 칸 asset의 종류를 「고르기」로 하고 고를 값을 HYD-01, HYD-02, HYD-03로 적으세요' in said and '「승인 뒤 MCP 호출」' in said, said
     else:
         assert not [p for p in problems if p['where']['id'] in ('T_fix', 'T_run')], problems
 
@@ -436,10 +434,11 @@ def test_정기_정비_도래_경보만_받는_흐름에는_정비_수행을_두
     (그 경보의 정비 요청은 완료된다 — 정기 정비 카드가 그 단계에 오면 업무 시스템이 같은 까닭으로 거절한다)."""
     xml, mapping = _course('c3_cooling')
     mapping['start'] = {'kind': 'alert', 'patterns': patterns}
-    said = [p for p in _check(world, xml, mapping)['problems'] if '정비 수행은 승인 뒤 늘 실패합니다' in p['reason']]
+    said = [p for p in _check(world, xml, mapping)['problems'] if '정기 정비 도래 경보의 정비 요청은 등록까지만 합니다' in p['reason']]
     assert bool(said) is blocked, said
     if blocked:
-        assert [p['where']['id'] for p in said] == ['T_fix'] and '예약한 부품을 출고하는 처리가 없습니다' in said[0]['reason']             and '정비 요청 등록과 결과 보고까지 그리세요' in said[0]['reason'], said
+        assert [p['where']['id'] for p in said] == ['T_fix'] and '정비 완료를 받지 않아, 승인한 뒤 이 단계에서 멈춥니다' in said[0]['reason'] \
+            and '「정비 요청 등록」 다음에 「결과 보고」로 끝내세요' in said[0]['reason'], said
 
 
 def test_사람_승인과_설비_명령_사이에_다른_실행_단계를_두면_그_칸에서_막는다(world):
@@ -448,10 +447,9 @@ def test_사람_승인과_설비_명령_사이에_다른_실행_단계를_두면
     정비 요청)은 그대로 통과하고, 두 단계의 차례를 바꾼 흐름(정비 요청 → 효과 확인 → 설비 명령)은 앞선 단계에서 막는다."""
     for did in ('c3_cooling', 'c3_pm', 'c3_spare'):
         xml, mapping = _course(did)
-        assert not [p for p in _check(world, xml, mapping)['problems'] if '사람 승인과 설비 명령 사이에서 실행됩니다' in p['reason']], did
+        assert not [p for p in _check(world, xml, mapping)['problems'] if '명령이 나가기 전에 경보가 풀리면' in p['reason']], did
     xml, mapping = _course('c3_cooling')
     mapping['tasks']['T_cmd'], mapping['tasks']['T_wo'] = mapping['tasks']['T_wo'], mapping['tasks']['T_cmd']
-    said = [p for p in _check(world, xml, mapping)['problems'] if '사람 승인과 설비 명령 사이에서 실행됩니다' in p['reason']]
+    said = [p for p in _check(world, xml, mapping)['problems'] if '명령이 나가기 전에 경보가 풀리면' in p['reason']]
     assert [p['where']['id'] for p in said] == ['T_cmd'], said
-    assert said[0]['reason'].startswith('정비 요청 부품이 사람 승인과 설비 명령 사이에서 실행됩니다') and '「조치 전 해소」로 끝납니다' in said[0]['reason']         and '설비 명령 부품을 사람 승인 바로 뒤에 두고 이 단계는 그 뒤로 옮기세요' in said[0]['reason'], said
-
+    assert '승인과 ' in said[0]['reason'] and '승인 바로 뒤로 옮기세요' in said[0]['reason'] and '「조치 전 해소」로 끝납니다' in said[0]['reason'], said

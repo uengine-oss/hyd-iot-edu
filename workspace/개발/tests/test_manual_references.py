@@ -16,9 +16,9 @@ def test_참고_절차는_실행_연결_없이_참고로만_남는다():
     ({'kind': 'reference', 'executable': True}, '사용 방식을 「원문만 보관」'),
     ({'kind': 'work_order', 'executable': False}, '종류를 「참고 절차」'),
     (dict(REF, failureMode='fm:x'), '고장 유형'),
-    (dict(REF, actions=[{'action': 'action:x'}]), '원자 조치'),
+    (dict(REF, actions=[{'action': 'action:x'}]), '세부 동작'),
     (dict(REF, scope='purchase'), '구매'),
-], ids=['원문만 보관이 아님', '종류가 참고 아님', '고장 유형', '원자 조치', '구매 범위'])
+], ids=['원문만 보관이 아님', '종류가 참고 아님', '고장 유형', '세부 동작', '구매 범위'])
 def test_참고_절차에_실행_연결을_붙이면_화면_말로_거절한다(link, says):
     with pytest.raises(ValueError, match=says):
         mr.reference_shape('SOP-HO-11', link)
@@ -37,9 +37,9 @@ def test_다시_가리키기는_대상과_대조한_지문을_함께_적는다(p
 
 
 @pytest.mark.parametrize('procedure, link, says', [
-    ({'id': 'S', 'existing_skill_id': 'skill:x', 'reference_contract_sha256': PIN}, {'kind': 'work_order'}, '조치 방법은 참고 절차로만'),
-    ({'id': 'S', 'existing_skill_id': 'SKILL X', 'reference_contract_sha256': PIN}, REF, '조치 방법\\(skill:…\\)을 고르세요'),
-    ({'id': 'S', 'existing_skill_id': 'skill:x'}, REF, '지문이 없습니다'),
+    ({'id': 'S', 'existing_skill_id': 'skill:x', 'reference_contract_sha256': PIN}, {'kind': 'work_order'}, '종류가 「참고 절차」일 때만'),
+    ({'id': 'S', 'existing_skill_id': 'SKILL X', 'reference_contract_sha256': PIN}, REF, '연결할 조치 방법을 고르세요'),
+    ({'id': 'S', 'existing_skill_id': 'skill:x'}, REF, '내용을 확인하지 못했습니다'),
 ], ids=['참고가 아닌 연결', '대상 id 꼴', '지문 없음'])
 def test_다시_가리키기의_빈틈은_거절한다(procedure, link, says):
     with pytest.raises(ValueError, match=says):
@@ -62,9 +62,9 @@ def test_번호_단계_계약이_그대로인_조치_방법만_다시_가리킨�
 
 @pytest.mark.parametrize('procedure, target, says', [
     (bound(), None, '지식에 없습니다'),
-    (bound(id='SOP-HO-12'), TARGET, 'SOP 번호와 다릅니다'),
-    (bound(steps=[{'order': 1, 'text': '인수 확인'}]), TARGET, '똑같지 않습니다'),
-    (bound(reference_contract_sha256='b' * 64), TARGET, '실행 계약이 바뀌었습니다'),
+    (bound(id='SOP-HO-12'), TARGET, '절차 번호가 다릅니다'),
+    (bound(steps=[{'order': 1, 'text': '인수 확인'}]), TARGET, '단계의 차례나 글이 다릅니다'),
+    (bound(reference_contract_sha256='b' * 64), TARGET, '검토한 뒤에 그 조치 방법이 바뀌었습니다'),
 ], ids=['대상 없음', '번호 다름', '단계 다름', '계약 바뀜'])
 def test_대상과_다르면_까닭을_말하며_다시_가리키지_않는다(procedure, target, says):
     with pytest.raises(ValueError, match=says):

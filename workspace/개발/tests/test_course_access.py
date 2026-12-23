@@ -56,10 +56,11 @@ def sql(dsn, statement, *args):
 
 @pytest.fixture
 def my_flow(course):
-    """학생이 따로 등록한 흐름(수업 AI 자리가 아닌 정의) — 수업 단계에서는 그 AI 단계가 수업 밖이다. 끝나면 지운다."""
+    """학생이 그린 교대 흐름, 인계안은 내 에이전트가 맡는다 — 수업 답이 없는 AI 단계다. 끝나면 지운다."""
     did = 'fgb_my_flow_' + uuid.uuid4().hex[:8]
     raw = json.loads((DEFINITIONS / 'shift_handover_v1.json').read_text(encoding='utf8'))
     raw.update(processDefinitionId=did, processDefinitionName='내가 만든 인계', version='1')
+    next(r for r in raw['roles'] if r['endpoint'] == course_policy.HANDOVER_AGENT)['endpoint'] = 'agent:u-mine'
     course.rt.register_definition(raw)
     yield did
     with psycopg.connect(course.dsn, autocommit=True) as db:
@@ -134,12 +135,14 @@ def test_질문_단계의_수업_판정은_질문_자리다(course):
     assert access(course).decide(row, TENANT)['slot'] == 'question'
 
 
-def test_수업_밖_흐름의_AI_단계는_process_가_쓴_학생_문장_그대로_수업_권한_확인_필요로_멈춘다(course, my_flow):
+def test_저장된_답이_없는_AI_단계는_process_가_쓴_학생_문장_그대로_수업_권한_확인_필요로_멈춘다(course, my_flow):
+    """학생이 그린 흐름은 열려 있다(2026-12-23). 막는 것은 수업 답이 없는 AI 단계 — 여기서는 내 그림의 인계안을 맡은 내 에이전트다."""
     row = claimed(course, definition=my_flow, version='1')
     for call in (access(course).decide, access(course).permit):
         with pytest.raises(CourseDenied) as e:
             call(row, TENANT)
-        assert (str(e.value), e.value.title) == (course_policy.Policy.REASONS['ai_slot'], 'AI 실행 범위 확인 필요')
+        said = str(e.value)
+        assert e.value.title == 'AI 실행 범위 확인 필요' and said.startswith('내가 그린 그림의 인계안은 ') and 'PBL 기간' in said and '[HYD:' not in said, said
         assert not isinstance(e.value, LedgerDenied)
     assert runs(course.dsn, row['id']) == []                  # 거절된 실행은 장부에 열리지 않았다
 

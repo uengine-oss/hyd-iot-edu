@@ -38,10 +38,10 @@ def test_열_주석_표_주석은_뜻으로_읽고_키_감사_열은_기본_선�
 
 
 @pytest.mark.parametrize('ddl, says', [
-    ('CREATE TABLE a (x int); CREATE TABLE a (y int);', '중복 테이블'),
-    ('CREATE TABLE a (x int, x text);', '중복 열'),
+    ('CREATE TABLE a (x int); CREATE TABLE public.a (y int);', '같은 표가 두 번'),
+    ('CREATE TABLE a (x int, x text);', 'x 열이 두 번'),
     ('CREATE TABLE db.s.a (x int);', '데이터베이스'),
-    ("CREATE TABLE a (x int); COMMENT ON COLUMN a.nope IS '없음';", '주석 대상 열'),
+    ("CREATE TABLE a (x int); COMMENT ON COLUMN a.nope IS '없음';", '가리키는 열이 없습니다'),
 ])
 def test_잘못된_DDL은_무엇이_잘못됐는지_말하며_거절한다(ddl, says):
     with pytest.raises(ValueError, match=says):
@@ -79,8 +79,8 @@ def test_시스템을_알_수_없는_표는_확인하라고_경고한다():
     # 사람이 그 표의 출처 시스템을 고르면(같은 값이어도) 확인한 것이다 — 적재 뒤까지 「확인할 것」이 남았다
     picked = ingest.plan(ingest.parse_ddl(LEGACY), filename='legacy-plant-db.sql', batch='b', selection={'T_EQP01': ['C_TMP_O']},
                          systems={'T_EQP01': 'sys:db-hyd-enterprise'})
-    assert picked['inputs'][0]['system'] == 'sys:db-hyd-enterprise' and not any('출처 시스템 표시' in w for w in picked['warnings'])
-    assert picked['warnings'] == [ingest.no_asset_key('public."T_EQP01"')]          # 설비 식별 열이 없다는 것은 시스템을 골라도 여전히 사실이다(C8)
+    assert picked['inputs'][0]['system'] == 'sys:db-hyd-enterprise' and not any('출처 시스템이 적혀' in w for w in picked['warnings'])
+    assert picked['unkeyed'] == ['public."T_EQP01"'] and len(picked['warnings']) == 1          # 설비 식별 열이 없다는 것은 시스템을 골라도 여전히 사실이다(C8)
 
 
 def test_설비별_값을_읽을_열은_설비_코드를_가리키는_외래_키이고_없으면_적재_전에_말한다():
@@ -91,29 +91,29 @@ CREATE TABLE ent.readings (id bigint PRIMARY KEY, reading numeric);'''
     plan = ingest.plan(ingest.parse_ddl(ddl), filename='mine.sql', batch='b', selection={'ent.wo': ['hours'], 'ent.readings': ['reading']}, systems={'ent.wo': 'sys:cmms', 'ent.readings': 'sys:cmms'})
     by_column = {i['column']: i for i in plan['inputs']}
     assert by_column['hours']['assetColumn'] == 'equipment_id' and by_column['reading']['assetColumn'] is None
-    assert plan['warnings'] == [ingest.no_asset_key('ent.readings')]
+    assert plan['unkeyed'] == ['ent.readings'] and len(plan['warnings']) == 1 and 'references assets(code)' in plan['warnings'][0]
     ingest.validate_plan(plan)
 
 
 def test_표_주석이_적은_시스템_이름은_알려진_여덟이_아니어도_그_시스템이_된다():
     """C18(2026-11-22): 표 주석 머리 「-- WMS: 창고」를 시스템으로 알아보지 못해 원천 연결 이름(sys:db-…)이 출처 시스템이 됐고, 화면에서 새 시스템 이름을 정할
-    길이 없었다. 주석 머리의 대문자 낱말이 그 시스템이다(알려진 MES 등은 이미 있는 id 그대로). 표 이름으로 짐작하는 것은 알려진 이름만이다."""
+    길이 없었다. 주석 머리의 대문자 낱말이 그 시스템이다(알려진 MES 등은 이미 있는 id 그대로). 표 이름의 글자로는 짐작하지 않는다 — order_items 의 mes 가 아닌 것도, mes_lots 도."""
     ddl = '''CREATE TABLE ent.stock (id bigint PRIMARY KEY, qty integer);
 COMMENT ON TABLE ent.stock IS 'WMS: 창고 재고';
 CREATE TABLE ent.mes_lots (id bigint PRIMARY KEY, qty integer);
 CREATE TABLE ent.notes (id bigint PRIMARY KEY, qty integer);
 COMMENT ON TABLE ent.notes IS '창고 메모';'''
     plan = ingest.plan(ingest.parse_ddl(ddl), filename='mine.sql', batch='b', selection={'ent.stock': ['qty'], 'ent.mes_lots': ['qty'], 'ent.notes': ['qty']})
-    assert {i['table']: i['system'] for i in plan['inputs']} == {'stock': 'sys:wms', 'mes_lots': 'sys:mes', 'notes': 'sys:db-hyd-enterprise'}
+    assert {i['table']: i['system'] for i in plan['inputs']} == {'stock': 'sys:wms', 'mes_lots': 'sys:db-hyd-enterprise', 'notes': 'sys:db-hyd-enterprise'}
     assert {s['id']: s['name'] for s in plan['systems']}['sys:wms'] == 'WMS'
-    assert any(w.startswith('ent.notes: 파일에 출처 시스템 표시가 없어') for w in plan['warnings'])
+    assert plan['unsure'] == ['ent.mes_lots', 'ent.notes'] and '출처 시스템이 적혀 있지 않은 표 2개' in plan['warnings'][0]
     ingest.validate_plan(plan)
 
 
 @pytest.mark.parametrize('kwargs, says', [
-    (dict(selection={'nope': ['x']}), 'DDL에 없는 테이블'),
-    (dict(selection={'mes.orders': ['qty', 'qty']}), '중복 선택'),
-    (dict(selection={'mes.orders': ['ghost']}), 'DDL에 없는 열'),
+    (dict(selection={'nope': ['x']}), '고른 표가 이 파일에 없습니다'),
+    (dict(selection={'mes.orders': ['qty', 'qty']}), '같은 열을 두 번'),
+    (dict(selection={'mes.orders': ['ghost']}), '고른 열이 이 파일에 없습니다'),
     (dict(datasource='bad name!'), '원천 연결'),
 ])
 def test_미리보기에_없는_표_열_원천은_거절한다(kwargs, says):
@@ -126,13 +126,13 @@ def _plan():
 
 
 @pytest.mark.parametrize('change, says', [
-    (lambda p: p['inputs'][0].update(variable='db_other'), '다시 미리보기'),
-    (lambda p: p['inputs'][0].update(system='sys:nope'), '다시 미리보기'),
+    (lambda p: p['inputs'][0].update(variable='db_other'), '파일을 다시 올리세요'),
+    (lambda p: p['inputs'][0].update(system='sys:nope'), '파일을 다시 올리세요'),
     (lambda p: p['inputs'][0].update(extra=1), '허용되지 않은 입력'),
     (lambda p: p['systems'][0].update(zone='MOON'), '영역'),
     (lambda p: p['inputs'].append(dict(p['inputs'][0])), '중복 입력'),
     (lambda p: p['inputs'][0].update(derive=ingest.DERIVE_HOURS), '시각 열만'),
-    (lambda p: p.update(batch=''), '배치'),
+    (lambda p: p.update(batch=''), '읽은 기록이 없습니다'),
 ])
 def test_적재_계약은_미리보기와_다른_식별자_칸을_받지_않는다(change, says):
     plan = _plan()

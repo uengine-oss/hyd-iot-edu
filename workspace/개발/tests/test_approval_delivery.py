@@ -18,14 +18,13 @@ def test_전달_뒤_흐름_진행이_실패해도_승인을_다시_전달하지_
     alert, pid, decision = world.start_cooling()
     with world.storage_fails('todolist', f"NEW.proc_inst_id = '{pid}' AND NEW.activity_id = 'T_cmd' AND NEW.status = 'SUBMITTED'"):
         world.approve(pid, decision, 'skill:sop-cool-11', OPERATOR)
-        world.poll(3)
-        approve = world.row(pid, 'T_approve')
+        approve = world.until_stopped(pid, 'T_approve')
         approval = world.rt.repo.get_approval(approve['id'], 'hyd')
         assert approval['status'] == 'DELIVERED' and approval['attempts'] == 1
         assert [h['status'] for h in approval['history']].count('DELIVERED') == 1, '전달은 한 번'
         errors = [e for e in world.events(todo=approve['id']) if e['job_id'] == 'TASK_ERROR']
         assert approve['status'] == 'PENDING' and len(errors) == 3, (approve['status'], len(errors))
-        assert '3번 실패해 멈췄습니다' in errors[-1]['data']['friendly'], 'A-06: 학생이 읽을 문장(무엇이 · 다음에 무엇을)'
+        assert '단계가 멈췄습니다' in errors[-1]['data']['friendly'] and all('다시 합니다' in e['data']['friendly'] for e in errors[:-1]), 'A-06: 학생이 읽을 문장(무엇이 · 다음에 무엇을)'
     assert world.kafka.of('action.cmd') == [], '진행이 막힌 동안 설비 명령은 나가지 않는다'
 
 
@@ -41,7 +40,7 @@ def test_전달_자체가_저장소에서_연달아_실패하면_세_번째에_�
             world.poll()
         approval = world.rt.repo.get_approval(approve['id'], 'hyd')
         assert approval['status'] == 'FAILED' and approval['history'][-1]['kind'] == 'transient', approval['history'][-1]
-        assert '연달아 처리되지 못해 멈췄습니다' in approval['error'] and '저장소가 이 쓰기를 거절함' in approval['error']
+        assert f'승인을 {approval_delivery.DELIVERY_STOP_AFTER}번 처리하지 못해 멈췄습니다' in approval['error'] and '저장소가 이 쓰기를 거절함' in approval['error']
         assert any(e['job_id'] == 'APPROVAL_DELIVERY' and e['event_type'] == 'error' for e in world.events(todo=approve['id']))
         attempts = approval['attempts']
         world.poll(2)
@@ -50,7 +49,7 @@ def test_전달_자체가_저장소에서_연달아_실패하면_세_번째에_�
     # 내세운 역할의 구성원이어야 한다(승인 · 거절과 같은 규칙)
     for call in (world.rt.retry_approval, world.rt.preview_approval_discard,
                  lambda wid, by, role: world.rt.discard_approval(wid, by, role, '시험 폐기', 'req-1')):
-        for by, role, words in (('강사', OPERATOR['role'], re.escape(NOT_A_PERSON)), ('user:nobody', OPERATOR['role'], '없는 사람 사용자'),
+        for by, role, words in (('강사', OPERATOR['role'], re.escape(NOT_A_PERSON)), ('user:nobody', OPERATOR['role'], '등록되지 않은 사용자'),
                                 (OPERATOR['by'], 'role:nobody', '역할이 아니어서')):
             with pytest.raises(PermissionError, match=words):
                 call(approve['id'], by, role)

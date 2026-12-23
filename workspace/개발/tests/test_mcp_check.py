@@ -86,8 +86,8 @@ def _huge_line(wfile):
 
 # ---------------------------------------------------------------- 설정 형식
 @pytest.mark.parametrize('spec, says', [
-    ({'command': 'python', 'args': ['-c', 'import os']}, '명령형(stdio) 서버는 포털에 등록하지 않습니다'),
-    ({'transport': 'stdio', 'url': 'http://x/mcp'}, '명령형(stdio) 서버는 포털에 등록하지 않습니다'),
+    ({'command': 'python', 'args': ['-c', 'import os']}, '명령으로 띄우는(stdio) 서버는 포털에 등록하지 않습니다'),
+    ({'transport': 'stdio', 'url': 'http://x/mcp'}, '명령으로 띄우는(stdio) 서버는 포털에 등록하지 않습니다'),
     ({'url': 'http://169.254.169.254/latest/meta-data'}, '링크로컬'),
     ({'url': 'http://[fe80::1]:8080/mcp'}, '링크로컬'),
     ({'url': 'http://0.0.0.0:8080/mcp'}, '링크로컬'),
@@ -96,8 +96,8 @@ def _huge_line(wfile):
     ({'url': 'http://0/mcp'}, '링크로컬'),                                 # 0.0.0.0
     ({'url': 'http://[::ffff:169.254.169.254]/mcp'}, '링크로컬'),          # IPv6 에 넣은 IPv4
     ({'url': 'ftp://host/mcp'}, 'http:// 또는 https://'),
-    ({'transport': 'websocket', 'url': 'ws://host/mcp'}, '지원하지 않습니다'),
-    ({}, 'HTTP 주소가 필요합니다'),
+    ({'transport': 'websocket', 'url': 'ws://host/mcp'}, 'streamable_http와 sse 가운데 고르세요'),
+    ({}, '도구 서버의 주소를 적으세요'),
 ], ids=['명령형', 'stdio 방식 이름', '클라우드 메타데이터', 'IPv6 링크로컬', '미지정 주소', '10진 숫자 IP', '8진 숫자 IP', '0 한 글자',
         'IPv4 넣은 IPv6', 'http 아닌 주소', '웹소켓', '빈 설정'])
 def test_명령형_서버와_링크로컬_주소는_어떤_표기로_적어도_학생이_읽을_까닭과_함께_거절된다(spec, says):
@@ -141,7 +141,7 @@ def test_정상_서버는_도구와_읽기_전용_판정을_돌려준다(student
     tools = {t['name']: t for t in out['tools']}
     assert out['status'] == 'ok'
     assert (tools['find_rows']['callable'], tools['save_row']['callable']) == (True, False)
-    assert tools['save_row']['refuse_reason'] == '서버가 이 도구를 쓰기 도구로 표시했습니다 — 포털 써 보기에서는 쓰기 도구를 부르지 않습니다'
+    assert tools['save_row']['refuse_reason'] == '서버가 이 도구를 쓰기 도구로 표시했습니다. 포털의 써 보기에서는 쓰기 도구를 부르지 않습니다'
 
 
 @pytest.mark.parametrize('arguments, status, says', [
@@ -198,7 +198,7 @@ def test_머리글_값에_줄바꿈이_섞여도_오류_문구에_그_값이_실
 
 def test_닿지_않는_주소는_연결_거부로_알린다():
     out = mcp_check.check({'transport': 'streamable_http', 'url': 'http://127.0.0.1:9/mcp', 'headers': {}}, 8)   # 윈도는 거부를 몇 번 다시 확인한다(약 2초)
-    assert (out['status'], out['error_kind']) == ('failed', 'refused')
+    assert (out['status'], out['error_kind']) == ('failed', 'down')
 
 
 def test_MCP_가_아닌_주소의_응답_본문은_오류에_싣지_않는다():
@@ -242,11 +242,11 @@ def test_포털_연결_자리가_다_차면_기다리다_까닭과_함께_거절
 @pytest.mark.parametrize('tool, ok, words', [
     ({'name': 'submit_decision', 'annotations': {'readOnlyHint': False}}, False, ['쓰기 도구로 표시했습니다']),
     ({'name': 'drop_rows', 'annotations': {'destructiveHint': True}}, False, ['되돌릴 수 없는 쓰기 도구로 표시했습니다']),
-    ({'name': 'set_speed', 'annotations': {'readOnlyHint': True}}, False, ["이름의 'set'가 쓰기·실행을 뜻합니다"]),
+    ({'name': 'set_speed', 'annotations': {'readOnlyHint': True}}, False, ['이름에 「set」 같은 말이 있으면']),
     ({'name': 'find_rows', 'annotations': {'readOnlyHint': True}}, True, []),
     ({'name': 'get_run_status', 'annotations': {'readOnlyHint': True}}, True, []),       # 읽기 동사로 시작 — run 은 무엇을 읽나(2026-11-25 감사)
     ({'name': 'readStopHistory', 'annotations': {'readOnlyHint': True}}, True, []),
-    ({'name': 'start_pump', 'annotations': {'readOnlyHint': True}}, False, ["이름의 'start'가 쓰기·실행을 뜻합니다"]),
+    ({'name': 'start_pump', 'annotations': {'readOnlyHint': True}}, False, ['이름에 「start」 같은 말이 있으면']),
 ], ids=['쓰기 표시', '되돌릴 수 없는 쓰기 표시', '읽기 표시지만 쓰기 이름', '읽기 도구', '읽기 동사_뒤_run', '읽기 동사_뒤_stop', '쓰기 동사로_시작'])
 def test_써_보기_거부_사유는_도구_연결_화면의_학생_문장이라_표시_이름을_쓰지_않는다(tool, ok, words):
     """한바퀴3 고침 3: 「쓰기 도구(readOnlyHint=false)」처럼 서버 표시 이름이 화면에 그대로 보였다(10 실습 · 통합 63행)."""

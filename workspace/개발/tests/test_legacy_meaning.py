@@ -108,10 +108,10 @@ def test_사람이_고친_뜻은_그_사람의_말로_반영된다(req):
 
 @pytest.mark.parametrize('decisions, body, says', [
     ([], {'by': 'user:me'}, '하나 이상'),
-    ([{'column': 'public.T_EQP01.C_TMP_O', 'verdict': 'APPROVE'}], {'by': ''}, '검토자'),
-    ([{'column': 'nope', 'verdict': 'APPROVE'}], {'by': 'user:me'}, '후보에 없는'),
+    ([{'column': 'public.T_EQP01.C_TMP_O', 'verdict': 'APPROVE'}], {'by': ''}, '담당자'),
+    ([{'column': 'nope', 'verdict': 'APPROVE'}], {'by': 'user:me'}, '뜻 후보에 없는'),
     ([{'column': 'public.T_EQP01.C_TMP_O', 'verdict': 'MAYBE'}], {'by': 'user:me'}, '결정은'),
-    ([{'column': 'public.T_EQP01.C_PRS_A', 'verdict': 'APPROVE'}], {'by': 'user:me'}, '근거 없음 후보'),
+    ([{'column': 'public.T_EQP01.C_PRS_A', 'verdict': 'APPROVE'}], {'by': 'user:me'}, '뜻을 찾지 못한 열은'),
     ([{'column': 'public.T_EQP01.C_TMP_O', 'verdict': 'APPROVE'}] * 2, {'by': 'user:me'}, '두 번'),
 ], ids=['결정 없음', '검토자 없음', '없는 열', '없는 결정', '근거 없음을 승인', '같은 열 두 번'])
 def test_사람_결정의_빈틈은_거절한다(req, decisions, body, says):
@@ -123,7 +123,7 @@ def test_사람_결정의_빈틈은_거절한다(req, decisions, body, says):
 
 def test_모든_열에_주석이_있으면_뜻_후보를_묻지_않는다():
     tables = ingest.parse_ddl("CREATE TABLE a (x int); COMMENT ON COLUMN a.x IS '수량';")
-    with pytest.raises(ValueError, match='뜻을 복원할 열이 없습니다'):
+    with pytest.raises(ValueError, match='뜻을 찾을 열이 없습니다'):
         lm.request(filename='a.sql', text="CREATE TABLE a (x int);", tables=tables, ontology=ONTOLOGY, datasource='d', catalog='c', by='')
 
 

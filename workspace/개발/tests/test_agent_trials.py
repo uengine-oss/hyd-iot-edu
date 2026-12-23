@@ -76,7 +76,7 @@ def test_도구를_적지_않은_에이전트는_시험에서도_실제_실행�
 def test_시나리오_경보가_열지_않는_흐름만_맡는_에이전트에는_시험이_그_일을_재지_못하는_까닭이_붙는다(world):
     agents = {a['id']: a for a in profiles(world)['agents']}
     for business in ('agent:pm-plan', 'agent:spare-buy'):                  # 정기 정비 · 예비품 구매 — 업무 경보가 여는 흐름
-        assert '재지 못합니다' in (agents[business]['trial_note'] or ''), business
+        assert '여기서 시험하지 못합니다' in (agents[business]['trial_note'] or ''), business
     assert agents['sys:agent']['trial_note'] is None                        # 설비 이상 흐름을 맡는다
 
 
@@ -114,7 +114,7 @@ def test_시험_시나리오는_지식_지도의_설비_이상_경보와_설비�
     for key in ('boiler', 'PM_DUE@HYD-02', 'COOLER_DEGRADATION@HYD-09'):
         with pytest.raises(ValueError) as refused:
             agent_trials.TrialService(world.rt).run({'scenario': key, 'a': {'agent': 'sys:agent'}})
-        assert '시나리오 목록에서 고르세요' in str(refused.value), key
+        assert '목록에서 다시 고르세요' in str(refused.value), key
 
 
 def test_시험_비교가_적은_진행_기록에_입력_고정_A_B_비교가_차례로_남는다(world):
@@ -128,8 +128,8 @@ def test_시험_비교가_적은_진행_기록에_입력_고정_A_B_비교가_�
     assert seen['state'] == 'done' and seen['kind'] == 'agent_trial'
     steps = {s['key']: s for s in seen['steps']}
     assert list(steps) == ['input', 'side:0', 'side:1', 'compare'] and all(s['state'] == 'ok' for s in steps.values())
-    assert steps['input']['note'].startswith('새 입력 스냅숏을 만듦')                 # 지난 입력을 다시 쓰라고 하지 않았다
-    fixed = [int(re.search(r'이번에 고정한 입력 값 (\d+)개$', steps[k]['note']).group(1)) for k in ('side:0', 'side:1')]
+    assert steps['input']['note'].startswith('새 입력으로 시작합니다')                 # 지난 입력을 다시 쓰라고 하지 않았다
+    fixed = [int(re.search(r'새로 읽은 값 (\d+)개$', steps[k]['note']).group(1)) for k in ('side:0', 'side:1')]
     assert sum(fixed) == out['snapshot']['entries'] and fixed[0] > 0                 # 입력은 A 가 원천을 읽을 때 고정되고 B 는 그것을 다시 쓴다
     assert steps['side:0']['note'].startswith(agent_trials.said(out['a'])) and f"도구 호출 {len(out['a']['result']['calls'])}회" in steps['side:0']['note']
     assert steps['compare']['note'] == ('두 결과가 같음' if out['diff']['same_result'] else '두 결과가 다름')

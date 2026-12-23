@@ -28,7 +28,7 @@
 
 ## 2. 확인 — `scripts/check_all.sh`(`scripts/check_stack.py all`)
 
-서비스 응답 → 쿨러 사건 한 바퀴(경보 → 처리 건 → AI 판단 · 제안 → 승인 → 냉각 명령 → 재관측 → 작업지시 → 결과 보고) → 점검이 연 처리 건 닫기 · 설비 되돌리기 → 강의 중계(키 있는 PC만). 약 2분(이 PC 실측, 키 없음).
+서비스 응답 → 쿨러 사건 한 바퀴(경보 → 처리 건 → AI 판단 · 제안 → 승인 → 냉각 명령 → 효과 확인 → 정비 요청 → 결과 보고. 진행 중인 처리 건이 있으면 설비를 되돌리지 않으려고 돌리지 않는다) → 점검이 연 처리 건 닫기 · 설비 되돌리기 → 강의 중계(키 있는 PC만). 약 2분(이 PC 실측, 키 없음).
 
 떠 있어야 하는 것: compose 서비스 26개 = 계속 떠 있는 23개(전부 healthy) + 한 번 돌고 끝나는 3개(`fuxa-init` · `topic-init` · `kg-seed`, Exited 0이 정상) + Supabase 컨테이너 3개(`supabase_db` · `supabase_inbucket` · `supabase_kong`, 이름 끝에 `_<프로젝트 이름>`). 선택 프로필 `monitor`(prometheus) · `tools`(redpanda-console)는 기본으로 뜨지 않는다.
 
@@ -90,7 +90,7 @@ cat .hyd-runtime/ports.json     # 기본 포트 → 이 PC의 바깥 포트(다�
 | 승인했는데 설비 응답이 없다 | 설비가 원격 수동이다 → 포털 결함 시뮬레이션 카드 **원격 자동** |
 | FUXA 값이 `##.##` | `docker compose up -d --force-recreate fuxa-init` |
 | 경보가 안 난다 | 감지기 상태 `curl -s 127.0.0.1:8088/svc/detector/api/detector/state`의 `assets.<설비>.patterns.<패턴>.phase` — 후보가 설비 시간 60초 유지돼야 경보(감지기 체크포인트는 경보 때와 5초마다) |
-| 보전비 지표가 「부분 실적」 | 조치 뒤 점검 작업지시는 승인한 조치의 SOP(예: 팬 최대 운전 SOP-COOL-11)를 달고 나간다(`work_orders.py`). 그 SOP가 업무 DB 정비 표준 작업표에 없으면 보전비 지표는 「부분 실적」이고 까닭에 그 SOP 이름이 적힌다(`kpi.py`). 작업비의 원문 출처가 없어 표준 작업표에 값을 넣지 않는다 |
+| 보전비 지표가 「부분 실적」 | 급한 조치 뒤에 남기는 점검 요청(「오일 쿨러 점검(팬 최대 운전 뒤)」)은 어느 절차로 할지 아직 정하지 않은 것이라 SOP 칸이 비어 있다(`work_orders.followup_task`). 절차가 없거나 업무 DB 정비 표준 작업표에 없는 SOP면 작업비를 셀 수 없어 「부분 실적」이고, 까닭에 그 할 일이 적힌다(`kpi.py`). 작업비의 원문 출처가 없으므로 표준 작업표에 값을 지어 넣지 않는다 |
 | 포털 도구 연결이 서버를 거절한다 | HTTP 주소 서버만 받는다(명령형 stdio는 「명령형(stdio) 서버는 포털에 등록하지 않습니다 …」로 거절 — 명령형 실습은 모두 VS Code에서 연결하고 포털에 등록하지 않는다). 학생 서버 주소는 host.docker.internal · 사설 · 공인 주소를 받고, 루프백(localhost · 127.0.0.1 · ::1 — process 컨테이너 자신)과 링크로컬 · 미지정 · 멀티캐스트는 어떤 표기(10진 · 8진 숫자 IP 포함)로 적어도 거절한다(`mcp_check.address_problem`) |
 | 포털 화면을 고치며 바로 보기 | 포털은 이미지로 굽는다(실행 중 손댄 파일이 옛 판 서비스 앞에 보이지 않게). 고치며 볼 때만 `compose.override.yaml`에 `services: { portal: { volumes: ["./it/portal/www:/usr/share/nginx/html:ro", "./it/portal/nginx.conf:/etc/nginx/templates/default.conf.template:ro"] } }` |
 | 포털 → 서비스 길 | 화면은 같은 출처 `/svc/<서비스>/`만 부른다(nginx `it/portal/nginx.conf` — 크기 · 시간 한도, 꺼진 서비스는 JSON 502). 서비스 포트는 PC에 열지 않으므로 이 PC의 도구도 이 길로 부른다(위 「화면 주소」 문단) |

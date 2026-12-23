@@ -50,7 +50,7 @@ def test_써_보기는_읽기_도구만_부른다(world, tool, status):
     got, body = world.api('POST', f'/api/mcp/servers/hyd-dmn/tools/{tool}/call', {'arguments': {}, 'by': ME})
     assert got == status, body
     if status == 403:
-        assert body['detail'] == '서버가 이 도구를 쓰기 도구로 표시했습니다 — 포털 써 보기에서는 쓰기 도구를 부르지 않습니다'
+        assert body['detail'] == '서버가 이 도구를 쓰기 도구로 표시했습니다. 포털의 써 보기에서는 쓰기 도구를 부르지 않습니다'
 
 
 @pytest.mark.parametrize('body', [None, {'arguments': {}}, {'arguments': {}, 'by': ' '}], ids=['본문 없음', '칸 없음', '빈 칸'])

@@ -24,7 +24,7 @@ def test_사건이_없는_처리_건과_사건을_못_읽으면_까닭과_함께
     try:
         rework_effects.collect(world.main.instance_context(), inst)
     except ValueError as e:
-        assert '사건 원문/설비를 확인할 수 없습니다' in str(e)
+        assert '이 처리 건의 사건 기록을 찾을 수 없습니다' in str(e)
     else:
         raise AssertionError('사건을 못 읽었는데 효과 조회가 성공했다')
 
@@ -48,7 +48,7 @@ def test_발주가_나간_예비품_구매_처리_건은_발주를_취소한_뒤
     import psycopg
     import pytest
     from test_instances import BUYER, ME, _button
-    world.main._entsim_post('/erp/spare/reset', {'part_no': 'P-PMP-SEAL'})
+    world.main._entsim_post('/erp/spare/reset', {'part_no': 'P-PMP-SEAL', 'by': '담당자'})
     alert, pid = _button(world, 'C', dict(by='담당자', user_id=ME, roles=['role:purchasing']))
     decision = world.agent(pid, 'T_agent')
     world.approve(pid, decision, world.main.book[decision]['recommended'], BUYER)

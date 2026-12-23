@@ -31,7 +31,7 @@ def test_제공_문서는_원문_그대로_보관되고_글이_원문과_같이_
 def test_깨진_PDF는_학생이_할_일을_말하는_ValueError로_거절한다(tmp_path, raw):
     """P2-10: pypdf 오류가 그대로 올라가 포털에 「Internal Server Error」만 보였다."""
     archive = ManualSources(tmp_path / 'manuals.sqlite3')
-    with pytest.raises(ValueError, match='PDF를 읽을 수 없습니다.*다시 받아'):
+    with pytest.raises(ValueError, match='PDF를 열 수 없습니다.*다시 받아'):
         archive.save('hyd', 'manual.pdf', raw)
     assert archive.list('hyd')['total'] == 0
 
@@ -63,7 +63,7 @@ def test_어떤_꼴로_깨진_PDF든_학생_문장의_거절이고_다른_예외
         try:
             extract(bytes(r), 'manual.pdf')
         except ValueError as exc:
-            if 'PDF를 읽을 수 없습니다' not in str(exc) and 'PDF는 1~500페이지' not in str(exc) and '암호화' not in str(exc):
+            if not any(told in str(exc) for told in ('PDF를 열 수 없습니다', '쪽이 없는 PDF', '500쪽', '암호')):
                 leaked.append((i, kind, str(exc)[:80]))
         except Exception as exc:  # noqa: BLE001 — 새어 나온 예외를 모은다(판정)
             leaked.append((i, kind, repr(exc)[:80]))

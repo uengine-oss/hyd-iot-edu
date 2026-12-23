@@ -43,7 +43,7 @@ def test_경보보다_먼저_온_해제는_실패로_세지_않고_연결을_기
     alert = {'alertId': 'ALT-' + uuid.uuid4().hex[:8], 'asset': 'HYD-02', 'pattern': COOLING[0], 'state': 'CLEAR', 't': world.now_iso()}
     receipt = world.receive(topics.K_ALERTS, alert)
     row = row_of(world, receipt['id'])
-    assert (row['status'], row['failures']) == ('WAITING', 0) and '연결할 원천 사건' in row['error']
+    assert (row['status'], row['failures']) == ('WAITING', 0) and '붙일 사건이 아직 없습니다' in row['error']
     assert row['history'][-1]['event'] == 'waiting'
 
 
@@ -52,7 +52,7 @@ def test_처리하다_틀린_접수는_실패_시도로_까닭과_함께_남는�
     wrong = dict(alert, state='CLEAR', asset='HYD-02', t=world.now_iso())       # 사건과 다른 설비의 해제
     receipt = world.receive(topics.K_ALERTS, wrong)
     row = row_of(world, receipt['id'])
-    assert (row['status'], row['failures']) == ('PENDING', 1) and row['error'].startswith('ValueError: ') and '설비' in row['error']
+    assert (row['status'], row['failures']) == ('PENDING', 1) and not row['error'].startswith('ValueError') and '설비나 경보 종류가 사건과 다릅니다' in row['error']
 
 
 def test_처리_엔진이_낸_적_없는_명령의_응답은_할_일_없음으로_끝난다(world):

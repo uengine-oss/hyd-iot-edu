@@ -124,7 +124,7 @@ def test_본문_크기_한도는_요청마다_정해져_있고_넘으면_서비�
     got, headers, body = _get(portal + path, data=b'x' * size, method='POST')
     assert got == status, body[:200]
     if status == 413:
-        assert '크기 한도' in json.loads(body)['detail']
+        assert '한도(' in json.loads(body)['detail']
     else:
         assert json.loads(body)['length'] == size
 

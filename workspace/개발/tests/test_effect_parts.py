@@ -25,6 +25,11 @@ def test_값을_읽지_못한_측정은_지어내지_않고_값_없음으로_보
     assert row['value'] == '값 없음' and 'unit' not in row and row['ok'] is False
 
 
+def test_바로_하라고_낸_정비의_시점은_보고를_읽는_지금이_아니라_요청한_때다():
+    rows = ep.report_values({'work_order': {'ref': 'WO-1', 'after': {'window_label': '즉시'}}})
+    assert rows[1] == {'name': '정비 시점', 'value': '요청한 때 바로'}
+
+
 @pytest.mark.parametrize('idempotent', [True, False, None], ids=['중복 방지 키 받음', '중복 방지 키 없음', '모름'])
 def test_정비_오더_공지_메일은_도구의_중복_방지_여부와_상관없이_보냄으로만_적는다(idempotent):
     """P4-20: 전에는 idempotent=False(도구가 중복 방지 키를 받지 않음)를 「재전송 아님」으로 거꾸로 읽어 적었다."""
@@ -99,9 +104,9 @@ CARD = {'id': 'skill:buy', 'actions': [{'code': 'PR_CREATE', 'value': 'sup:b'}]}
 @pytest.mark.parametrize('values, error', [
     ({'part_no': 'P-PMP-SEAL', 'need_qty': 6}, None),
     ({'alert': {'evidence': {'part_no': 'P-PMP-SEAL', 'need_qty': '6'}}}, None),
-    ({'part_no': 'P-PMP-SEAL'}, '발주할 수량이 없습니다'),
-    ({}, '발주할 부품 · 수량이 없습니다'),
-    ({'part_no': 'P-FAN-BRG', 'need_qty': 1}, 'P-FAN-BRG 의 sup:b 견적이 없어'),
+    ({'part_no': 'P-PMP-SEAL'}, '발주할 수량이 없어 발주 금액을 계산할 수 없습니다'),
+    ({}, '발주할 부품 · 수량이 없어'),
+    ({'part_no': 'P-FAN-BRG', 'need_qty': 1}, 'P-FAN-BRG의 sup:b 견적이 없어'),
 ], ids=['처리 건 값', '경보 근거', '수량 없음', '부품 · 수량 없음', '그 부품 견적 없음'])
 def test_발주_금액은_견적_단가_곱하기_수량이고_모르면_승인을_받지_않는다(values, error):
     quotes = QUOTES if 'FAN' not in str(values) else []
@@ -124,7 +129,7 @@ def test_발주_금액은_견적_단가_곱하기_수량이고_모르면_승인�
     ({'id': 'T', 'tool': ep.MCP_TOOL, 'service': {'server': 'hyd-effects', 'tool': 'send_mail'}, 'outputData': ['x']}, 'outputData는'),
     ({'id': 'T', 'tool': ep.GR_TOOL, 'service': {'immediate': True}, 'outputData': ['goods_receipt', 'received']}, '모르는 설정 칸 immediate'),
     # 새1 · D-2: 시운전 기준의 기본값(유압 운전점 셋)을 지웠다 — 쿨러 결함을 다루지 않는 조치를 승인해도 시운전이 통과했다
-    ({'id': 'T', 'tool': ep.TEST_RUN_TOOL, 'service': {}, 'outputData': ['test_run', 'passed']}, '시운전 기준을 적으세요 — 고친 결함이 드러나는 태그'),
+    ({'id': 'T', 'tool': ep.TEST_RUN_TOOL, 'service': {}, 'outputData': ['test_run', 'passed']}, '시운전 기준을 적으세요. 고친 결함이 드러나는 태그'),
     ({'id': 'T', 'tool': ep.TEST_RUN_TOOL, 'service': {'criteria': {'TS1': ['<', 55]}}, 'outputData': ['test_run', 'passed']}, None),
     # 새4: 정비 수행의 대상 부품 · 조치 방법 칸을 지웠다 — 승인한 카드와 무관하게 같은 것을 고쳤다(고칠 대상은 승인한 조치 방법이 정한다)
     ({'id': 'T', 'tool': ep.RESTORE_TOOL, 'service': {'component': 'cooler'}, 'outputData': ['maintenance']}, '모르는 설정 칸 component'),
@@ -145,7 +150,7 @@ def test_부품_설정은_오타나_빠진_칸을_조용히_넘기지_않는다(
 @pytest.mark.parametrize('condition, problems', [
     ('accepted == True', []),
     ('accepted > 3', ["accepted(Boolean)에는 '>' 비교를 쓸 수 없습니다"]),
-    ("count == '예'", ["count(Number)을 '예' 와 비교합니다 — 자료형이 다릅니다"]),
+    ("count == '예'", ["count(Number)을 '예' 와 비교합니다. 자료형이 다릅니다"]),
     ('status', ['status(Text)는 참/거짓 값이 아니라 그대로 조건으로 쓸 수 없습니다']),
 ], ids=['맞는 비교', '참거짓을 크기 비교', '수를 글과 비교', '글을 그대로 조건'])
 def test_분기_조건은_꺼낸_값의_자료형대로_써야_한다(condition, problems):
@@ -157,7 +162,7 @@ def test_분기_조건은_꺼낸_값의_자료형대로_써야_한다(condition,
     ({'text': 'not json'}, None, 'JSON이 아니라'),
     ({'text': '{"attendees": []}'}, None, "경로 'attendees.0.status'"),
     ({'text': '{"attendees": [{"status": 1}]}'}, None, 'Text 가 아닙니다'),
-    ({'text': '{"a": 1}', 'truncated': True, 'size_chars': 99999}, None, '잘렸습니다'),
+    ({'text': '{"a": 1}', 'truncated': True, 'size_chars': 99999}, None, '일부만 받았습니다'),
 ], ids=['꺼냄', 'JSON 아님', '경로 없음', '자료형 다름', '잘린 결과'])
 def test_MCP_결과에서_값을_꺼내지_못하면_빈_값이_아니라_까닭과_함께_실패한다(result, out, error):
     extract = {'s': {'path': 'attendees.0.status', 'type': 'Text'}}
@@ -168,7 +173,7 @@ def test_MCP_결과에서_값을_꺼내지_못하면_빈_값이_아니라_까닭
             ep.extract_values(extract, result)
 
 
-@pytest.mark.parametrize('shown, error', [(330, None), (330.004, None), (None, None), (440, '발주 금액을 440만 원으로 계산했는데, 이 처리 건이 발주할 수량 6개 × 단가 55만 원은 330만 원')],
+@pytest.mark.parametrize('shown, error', [(330, None), (330.004, None), (None, None), (440, '화면에 보인 발주 금액은 440만 원인데, 지금 발주하면 6개 × 55만 원으로 330만 원입니다')],
                          ids=['판단 금액과 같음', '반올림 차이', '판단이 금액을 싣지 않음', '판단 뒤 필요 수량이 바뀜'])
 def test_판단이_계산해_보인_발주_금액과_이_처리_건이_발주할_금액이_다르면_승인을_받지_않는다(shown, error):
     """승인 화면의 금액은 판단이 판단 때의 ERP 필요 수량으로 계산한 값(안의 facts.po_amount)이고, 발주는 처리 건의 수량(경보 근거 · 시작 입력)으로 나간다.
@@ -180,7 +185,24 @@ def test_판단이_계산해_보인_발주_금액과_이_처리_건이_발주할
     else:
         with pytest.raises(ValueError, match=error) as e:
             ep.purchase_quote(card, values, QUOTES)
-        assert '반려하고 지금 재고로 새 처리 건을 시작하세요' in str(e.value)
+        assert '반려하고 새 처리 건을 시작하세요' in str(e.value)
+
+
+def test_정비_수행의_기다릴_시각_칸은_없어졌고_적혀_있으면_어떻게_할지_말한다():
+    with pytest.raises(ValueError, match='승인한 조치 후보의 정비 시간까지 기다립니다'):
+        ep.validate({'id': 'T_fix', 'tool': ep.RESTORE_TOOL, 'service': {'until': 'work_order.after.window_starts_at'}, 'outputData': ['maintenance']})
+    ep.validate({'id': 'T_fix', 'tool': ep.RESTORE_TOOL, 'service': {}, 'outputData': ['maintenance']})
+
+
+@pytest.mark.parametrize('receipt, said', [
+    ({'ref': 'WO-1', 'after': {'asset': 'HYD-01', 'window_label': '즉시'}}, ('HYD-01', 'WO-1', 'HYD-01을 바로 세우고 정비하도록 요청했습니다')),
+    ({'ref': 'WO-1', 'after': {'asset': 'HYD-01', 'window_label': '일정 미정 — 정비 담당자가 정함'}}, ('HYD-01', 'WO-1', 'HYD-01 정비 시기: 일정 미정 — 정비 담당자가 정함')),
+    ({'ref': 'WO-1', 'after': {'orders': [{'asset': 'HYD-02', 'ref': 'WO-1', 'window_starts_at': '2026-12-22T17:00:00Z'}, {'asset': 'HYD-03', 'ref': 'WO-2'}]}},
+     ('HYD-02 · HYD-03', 'WO-1 · WO-2', 'HYD-02 · HYD-03을 12-23 02:00부터 세우고 정비하도록 요청했습니다')),
+], ids=['지금', '미정', '두 대 묶음'])
+def test_정비_요청의_말은_영수증의_설비_번호_때로만_짓는다(receipt, said):
+    got = ep.work_order_said(receipt, 'HYD-09')
+    assert (got['assets'], got['refs'], got['plan']) == said
 
 
 def test_견적에_공급사_이름이_없으면_발주_값을_확정하지_않고_그_까닭으로_멈춘다():

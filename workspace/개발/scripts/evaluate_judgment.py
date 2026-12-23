@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 from prepare_ports import service_url  # noqa: E402 — 포털의 같은 출처 길(서비스 포트는 PC 에 열지 않는다)
-CHECK_NAMES = {'cause': '원인 적중', 'top': '1위 허용', 'forbidden': '빠질 조치', 'evidence': '근거 포함'}
+CHECK_NAMES = {'cause': '원인 적중', 'top': '1순위 허용', 'forbidden': '빠져야 할 조치', 'evidence': '근거 포함'}
 
 
 def call(base: str, method: str, path: str, body=None, timeout: float = 600):

@@ -108,9 +108,9 @@ def test_녹화와_수량만_다른_지금_계산은_멈추지_않고_어느_값
     assert (now['quantity'], now['total_cost']) == (6, 360)                                 # 이 PC의 지금 계산(시작 상태)
     notices = [e['data'] for e in world.events(pid) if (e.get('data') or {}).get('type') == 'notice']
     said = [d['content'] for d in notices]
-    found = next((d for d in notices if '판단 때 값' in d['content']), None)
+    found = next((d for d in notices if '(AI가 판단할 때 → 지금)' in d['content']), None)
     line = found and found['content']
-    assert line and line.startswith('AI 설명 속 값 일부는 판단 때 값입니다 — 판단 때 → 지금 값: ') and '수량 7 → 6개' in line and '비교 총비용 420 → 360만 원' in line, said
+    assert line and '수량 7 → 6개' in line and '비교 총비용 420 → 360만 원' in line, said
     assert '재생' not in line and '준비' not in line, line
     assert '「순정(OEM) 공급사 표준 발주」' in line and not FORBIDDEN.search(line) and '강사' not in line and '녹화' not in line
     # 화면이 문장을 읽어 가르지 않게 종류를 싣는다: 묶음 종류와 문장마다의 종류, 문장을 이으면 content 다. 기본 제공 구성 그대로인 실행이라 스킬 안내는 없다
@@ -261,14 +261,14 @@ def test_질문_답이_읽은_지식_지도를_이_PC에서_다시_조회해_같
         return c.notice() or ''
 
     said = asked()
-    assert '조회 결과' not in said, said
+    assert 'AI가 글을 쓸 때' not in said, said
     hm8 = next(i for i in ck.reviewed() if i['doc'] == 'HM-8')
     status, rows = world.api('GET', '/api/kg/manuals')
     current = next(r for r in rows if r.get('current') and r['filename'] == hm8['filename'])
     status, out = world.api('POST', f"/api/kg/manuals/batches/{current['batch']}/rollback", {'by': 'user:me'})
     assert status == 200, out
     said = asked()
-    assert said.startswith('결과 글 안의 조회 결과는 판단 때 값입니다') and '지식 지도 조회(KnowledgeSource · ManualSection' in said, said
+    assert said.startswith('지식 지도 조회(KnowledgeSource · ManualSection') and 'AI가 글을 쓸 때 ' in said, said
     assert '지금 0건' in said and 'neo4j' not in said and 'MATCH' not in said and not FORBIDDEN.search(said), said
 
 
@@ -298,10 +298,10 @@ def test_지금_넣은_글이_저장된_실행의_입력과_다르면_멈추지_
     text = c.notice() or ''
     if said:
         assert '재생' not in text and '준비' not in text, text          # 막힌 행동이 아니다 — 재생 사정을 말하지 않고 사실만(2026-11-20)
-        assert f'AI 설명은 지금 넣은 입력과 다른 입력을 두고 쓴 글입니다: 글이 쓰인 때 「{recorded}」 · 지금 「{MEMO}」.' in text, text
+        assert f'작업 메모: AI가 글을 쓸 때 「{recorded}」, 지금 「{MEMO}」.' in text, text
         assert not FORBIDDEN.search(text) and not WORKER_TALK.search(text) and 'work_notes' not in text, text
     else:
-        assert '지금 넣은 입력' not in text, text
+        assert '작업 메모' not in text and '기준 시각' not in text, text
 
 
 # ---------------------------------------------------------------- 읽기 조회 견주기
@@ -373,12 +373,11 @@ def test_저장된_조회가_이_PC의_지금_값과_같으면_말이_없고_다
             db.execute('DELETE FROM ent.work_orders WHERE id = %s', (order,))
             db.execute('UPDATE ent.spare_stock SET on_hand = on_hand - 1 WHERE part_no = %s', (part,))
     n = len(orders['rows'])
-    assert said and said.startswith('결과 글 안의 조회 결과는 판단 때 값입니다') and '재생' not in said and '준비' not in said, said
-    assert '같은 조회 2개를 이 PC에서 다시 해 보니 2개가 지금 값과 다릅니다' in said, said
+    assert said and '재생' not in said and '준비' not in said, said
     # 조회를 가리키는 말: 데이터 원천의 이름(정본 hydcommon.data_sources.SOURCES — 데이터 원천 화면의 이름)이 앞, 표 이름은 괄호
-    assert f'업무 DB 조회(ent.work_orders) — 판단 때 {n}건 · 지금 {n + 1}건' in said, said
-    assert f"업무 DB 조회(ent.spare_stock) — {len(stock['rows'])}건으로 같고 값이 다름" in said and 'updated_at 조회' not in said, said
-    assert '견주지 못했습니다' not in said
+    assert f'업무 DB 조회(ent.work_orders): AI가 글을 쓸 때 {n}건, 지금 {n + 1}건.' in said, said
+    assert f"업무 DB 조회(ent.spare_stock): {len(stock['rows'])}건으로 같지만, 적힌 값이 AI가 글을 쓸 때와 다릅니다." in said and 'updated_at 조회' not in said, said
+    assert '확인하지 못했습니다' not in said
     assert not FORBIDDEN.search(said) and not WORKER_TALK.search(said) and 'mcp__' not in said and '{' not in said and 'query' not in said, said
 
 
@@ -419,7 +418,7 @@ def test_이_PC에서_다시_조회하지_못한_조회는_다르다고_지어�
     gone = 'SELECT part_no, on_hand FROM ent.spare_stock_of_another_pc'
     library, run = _recording_of_reads(tmp_path, [(STOCK_SQL, stock), (gone, {'columns': ['part_no', 'on_hand'], 'rows': [['P-X', 1]]})])
     said, _ = _said_after_replay(tmp_path, tool_servers, library, run)
-    assert said and said.startswith('결과 글 안의 조회 결과는 판단 때 값입니다') and '조회 1개는 이 PC에서 다시 조회하지 못해 지금 값과 견주지 못했습니다' in said, said
+    assert said and '조회 1개는 이 PC에서 다시 조회하지 못해, AI가 쓴 값이 지금과 같은지 확인하지 못했습니다.' in said, said
     assert '다릅니다' not in said and '지금 0건' not in said, said
     assert not FORBIDDEN.search(said) and not WORKER_TALK.search(said), said
 
@@ -436,16 +435,18 @@ def test_교대_인계안의_조회가_이_PC의_지금과_다르면_멈추지_�
     with psycopg.connect(course.dsn) as db:
         now = db.execute("SELECT count(*) FROM ent.work_orders WHERE asset = 'HYD-01'").fetchone()[0]
     said = [e['data']['content'] for e in events_of(course.rt, task['id']) if (e.get('data') or {}).get('type') == 'notice']
-    line = next((text for text in said if '조회 결과는 판단 때 값' in text), None)
+    line = next((text for text in said if 'AI가 글을 쓸 때' in text), None)
     assert line and '재생' not in line and '준비' not in line, said
-    assert ('업무 DB 조회(ent.work_orders) — ' + (f'판단 때 2건 · 지금 {now}건' if now != 2 else '2건으로 같고 값이 다름')) in line, line
-    assert '시계열 DB 조회(public.tag_1s) — ' in line, line
+    assert ('업무 DB 조회(ent.work_orders): ' + (f'AI가 글을 쓸 때 2건, 지금 {now}건' if now != 2 else '2건으로 같지만')) in line, line
+    assert '시계열 DB 조회(public.tag_1s): ' in line, line
     assert not FORBIDDEN.search(line) and not WORKER_TALK.search(line) and 'mcp__' not in line and '{' not in line, line
 
 
 def test_녹화_열쇠는_흐름_id_와_작업_이름이_아니라_수업_자리다():
-    """B-02: 학생이 가져온 교대 흐름(ShiftHandover)과 제공 흐름(shift_handover)의 첫 초안 자리는 같은 녹화를 쓴다."""
-    slots = {course_policy.AI_SLOTS[(d, a)] for d, a in (('ShiftHandover', 'task_draft'), ('shift_handover', 'task:draft'))}
+    """B-02: 학생이 가져온 교대 흐름(ShiftHandover) · 학생이 그린 교대 흐름과 제공 흐름(shift_handover)의 첫 초안 자리는 같은 녹화를 쓴다."""
+    course, draft = course_policy.Policy(course_policy.Phase('course')), course_policy.HANDOVER_TOOL
+    slots = {course_policy.AI_SLOTS[('shift_handover', 'task:draft')], course.ai_slot('ShiftHandover', 'task_draft', {}, tool=draft, agent='agent:u-1'),
+             course.ai_slot('Process_shift', 'Activity_0ab', {}, tool=draft, agent=course_policy.HANDOVER_AGENT)}
     assert slots == {'handover/draft-1'}
     assert COURSE_LIB.load(ai_replay.course_key('handover/draft-1', ''))['step'] == '인계안 작성'
 
@@ -457,7 +458,7 @@ def test_녹화_열쇠는_흐름_id_와_작업_이름이_아니라_수업_자리
     ('c3_cooling/T_agent', 'COOLER_DEGRADATION', (1, 1), '다시 평가'),
     ('c3_cooling/T_agent', 'PUMP_LEAK', (0, 0), '이 경보로 시작한 처리 건'),
     (None, '', (0, 0), '재생 모드에서 진행되는 AI 단계'),
-    ('question', ai_replay.question_case('다른 질문'), (0, 0), '준비된 질문에만'),
+    ('question', ai_replay.question_case('다른 질문'), (0, 0), '저장된 답이 있는 질문에만'),
 ], ids=['교대 보완 2', '보류 뒤 재평가', '다시 수행 뒤의 재평가', '저장된 응답이 없는 경보 종류', '저장된 응답이 없는 단계', '준비되지 않은 질문'])
 def test_녹화에_없는_행동은_무엇이_없고_무엇을_하면_되는지_말하고_멈춘다(tmp_path, slot, case, attempt, has):
     """#9 · #23: 「API 키를 넣으면」(키 없는 학생이 할 수 없는 안내) · 경보 코드 · 「시스템 오류」 없이. 작업자끼리 쓰는 말(강사 · 녹화 · 수업 ·
@@ -800,7 +801,7 @@ def test_같은_요청_저장은_규정_판정이나_지식이_달라진_판단�
     key = ai_replay.course_key('c3_cooling/T_agent', 'COOLER_DEGRADATION')
     ai_replay.check_decision(COURSE_LIB, key, step, gap_rules, None)                    # 수업 녹화는 멈추지 않고(새로 판단할 길이 없다) 알린다
     shown = ai_replay.notice({'library': COURSE, 'rules': gap_rules['rules'], 'differs': [], 'gone': [], 'reads': [], 'typed': []})
-    assert '시험 경고' in shown and '승인 카드의 규정 판정이 지금 계산' in shown, shown
+    assert shown == f"지금은 「{card['name']}」에 경고가 새로 붙습니다: 「시험 경고 — 지금 지식에만 있는 규칙」.", shown
     reused = ai_replay.notice({'library': REUSE, 'differs': ['「팬 최대 운전」 비교 총비용 30 → 45만 원'], 'rules': [], 'gone': [], 'reads': []})
     assert reused.startswith('같은 설정 · 같은 입력이라 앞선 실행 결과와 같습니다.') and '앞선 실행 때 값입니다 — 그때 → 지금 값: 「팬 최대 운전」 비교 총비용 30 → 45만 원' in reused, reused
 
@@ -894,13 +895,13 @@ def test_같은_요청_저장은_그_실행이_읽은_지식_지도가_지금과
         assert play(c, wd) and (wd / 'output' / 'result.json').is_file() and cache.file_of('k' * 32).exists()
         said = c.notice()
         assert said.startswith('같은 설정 · 같은 입력이라 앞선 실행 결과와 같습니다.') and '지식 지도 조회' not in said, said
-        assert '결과 글 안의 조회 결과는 앞선 실행 때 값입니다' in said and '시계열 DB 조회(public.tag_1s) — ' in said, said   # 설비 측정값은 달라도 버리지 않고 알린다
+        assert '시계열 DB 조회(public.tag_1s): ' in said and '앞선 실행 때' in said, said   # 설비 측정값은 달라도 버리지 않고 알린다
         return
     with pytest.raises(ai_replay.ReuseDropped) as e:
         play(c, wd)
     said = str(e.value)
     assert not cache.file_of('k' * 32).exists() and not (wd / 'output' / 'result.json').exists(), said
-    why = ('읽은 지식이 지금과 다릅니다: 지식 지도 조회(ManualSection) — 앞선 실행 때 0건 · 지금 1건.' if change == '바뀐 지식' else
+    why = ('읽은 지식이 지금과 다릅니다. 지식 지도 조회(ManualSection): 앞선 실행 때 0건, 지금 1건.' if change == '바뀐 지식' else
            '읽은 지식을 이 PC에서 다시 조회하지 못해 지금 지식과 같은지 견주지 못했습니다: 지식 지도 조회(ManualSection).')
     assert said.startswith(f'「{doc["step"]}」을 같은 설정 · 같은 입력으로 앞서 실행할 때 {why} 앞선 실행 결과는 버렸습니다'), said
     assert said.endswith('「다시 수행」으로 다시 실행하면 실제 AI로 새로 실행합니다.'), said
@@ -909,7 +910,7 @@ def test_같은_요청_저장은_그_실행이_읽은_지식_지도가_지금과
     c = claim('replay', slot=KG_SLOT, step=doc['step'], course=course)
     assert play(c, wd) and (wd / 'output' / 'result.json').is_file()
     told = c.notice() or ''
-    assert (('지식 지도 조회(ManualSection) — 판단 때 0건 · 지금 1건' in told) if change == '바뀐 지식' else ('다시 조회하지 못해 지금 값과 견주지 못했습니다' in told)), told
+    assert (('지식 지도 조회(ManualSection): AI가 글을 쓸 때 0건, 지금 1건' in told) if change == '바뀐 지식' else ('다시 조회하지 못해, AI가 쓴 값이 지금과 같은지 확인하지 못했습니다' in told)), told
 
 
 @pytest.mark.parametrize('broken', ['작업 기록 없음', '지시 꼴이 깨짐'])
@@ -1151,9 +1152,32 @@ def test_권장이_같아도_AI_설명이_든_규정_판정이_지금_계산에_
     gap = ai_replay.decision_gap(old, now, seen)
     assert gap['changed'] == [] and gap['rules'] and gap['gone'] and gap['gone'][0].startswith('규칙 「'), gap
     parts = ai_replay.notice_parts({'library': COURSE, 'rules': gap['rules'], 'gone': gap['gone']})
-    (kind, text), = parts
-    assert kind == 'values_differ' and '판단 때 걸린' in text and '지금 계산에는 없음' in text and '지금 지식에 없습니다' in text, text
-    assert 'rule:' not in text and not FORBIDDEN.search(text), text
+    # 규칙 하나가 빠진 것은 안이 넷이어도 한 줄이다(2026-12-23 화면 검토 1-23: 「다른 곳 1건」이라면서 안 넷과 규칙 다섯을 늘어놓은 열 줄 덩어리였다)
+    assert [kind for kind, _ in parts] == ['values_differ'] * 2 and parts[0][1].startswith('AI가 판단할 때 조치 후보 4개 모두에 붙었던 경고가 지금은 없습니다: 「씰 키트 가용 재고가 3개 미만이면'), parts
+    assert '지금 지식에 없습니다' in parts[1][1] and not any('rule:' in t or FORBIDDEN.search(t) for _, t in parts), parts
+
+
+def test_재고가_달라져_풀린_규칙은_값과_함께_규칙마다_한_줄로_말한다():
+    """2026-12-23 화면 검토 1-23: 정기 정비를 새로 시작한 기본 상태(씰 키트 7개)에서 저장된 답(1개일 때)을 내면 승인 카드 위에 읽을 수 없는 덩어리가 떴다."""
+    import copy
+    old, seen = _recorded('c3_pm/T_agent', 'submit_decision'), _recorded('c3_pm/T_agent', 'evaluate_cards')
+    now = copy.deepcopy(_now_view(seen, keep=[o['id'] for o in ai_replay._created(seen)['options']], drop_rules=('rule:pm-seal-kit-reorder-warning', 'rule:pm-bundled-seal-kit-shortage')))
+    now['document'].update(recommended=ai_replay._created(old)['recommended'], facts=dict(now['document']['facts'], spare_available=7, order_due_h=5.98))
+    late = next(o for o in now['document']['options'] if o['sopId'] == 'SOP-PM-12')
+    late['warnings'] = [{'rule': 'rule:new', 'annotation': '새 규칙'}]
+    gap = ai_replay.decision_gap(old, now, seen)
+    parts = [text for _, text in ai_replay.notice_parts({'library': COURSE, **{k: gap[k] for k in ('rules', 'facts')}, 'gone': []})]
+    assert parts == [
+        '씰 키트 가용 재고: AI가 판단할 때 1개, 지금 7개.',      # 납기도 달라졌지만 달라진 규칙이 납기를 말하지 않아 늘어놓지 않는다
+        'AI가 판단할 때 「같은 기종 두 대 묶어 시행」을 제외한 규칙이 지금은 걸리지 않습니다: 「두 대를 묶어 시행하려면 씰 키트가 2개 이상 있어야 한다」.',
+        'AI가 판단할 때 조치 후보 4개 모두에 붙었던 경고가 지금은 없습니다: 「씰 키트 가용 재고가 3개 미만이면 출고 뒤 재주문점(2개) 아래로 내려가므로 제안에 구매 경보 예정을 표시한다」.',
+        '지금은 「지금 바로 정지하고 시행」에 경고가 새로 붙습니다: 「새 규칙」.'], parts
+
+
+def test_알림에_옮기는_값의_이름은_화면_사전과_같다():
+    from www_node import run
+    names = run(['ui.js', 'plainWords.js'], 'out(DATA.map(k => [hydWords.fieldName(k), hydWords.unit(k)]))', [key for _, key, _, _ in ai_replay.RULE_FACTS])
+    assert names == [[label, unit] for _, _, label, unit in ai_replay.RULE_FACTS]
 
 
 def test_앞_조회가_돌려준_PC마다_다른_식별자를_조건에_적은_뒤_조회는_이_PC의_식별자로_다시_부른다():

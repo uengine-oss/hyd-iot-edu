@@ -18,9 +18,9 @@ def repo(pg_dsn):
 @pytest.mark.parametrize('value, says', [
     ('sk-live-ABCDEF\r\nX-Evil: 1', '보이지 않는 글자'),
     ('tok\tab', '보이지 않는 글자'),
-    ('   ', '비었습니다'),
-    ('Bearer ${SECRET:OTHER}', '다른 자리표시자'),
-    ('x' * (mcp_secrets.MAX_VALUE + 1), f'{mcp_secrets.MAX_VALUE}자 이하'),
+    ('   ', '비밀 값을 적으세요'),
+    ('Bearer ${SECRET:OTHER}', '${SECRET:이름}을 쓸 수 없습니다'),
+    ('x' * (mcp_secrets.MAX_VALUE + 1), f'{mcp_secrets.MAX_VALUE:,}자까지'),
 ], ids=['가운데 줄바꿈', '탭', '빈 값', '자리표시자', '너무 긺'])
 def test_넣을_수_없는_비밀_값은_까닭과_함께_거절되고_저장되지_않는다(repo, value, says):
     with pytest.raises(SecretError) as refused:
@@ -47,7 +47,7 @@ def test_값이_없는_참조로_부르면_도구_연결_화면에_넣으라고_
     with pytest.raises(SecretError) as refused:
         mcp_secrets.runtime_spec(repo, TENANT, 'my-drive', entry)
     assert refused.value.status == 422
-    assert refused.value.reason == "도구 서버 'my-drive'에 필요한 비밀 값 MISSING_TOKEN이 없습니다 — [도구 연결] 화면의 '비밀 값'에 넣은 뒤 다시 하세요"
+    assert refused.value.reason == '도구 서버 「my-drive」에 필요한 비밀 값 MISSING_TOKEN이 없습니다. [도구 연결]의 [비밀 값]에 넣은 뒤 다시 하세요'
 
 
 def test_부르기_직전에만_참조를_채우고_채운_값을_돌려준다(repo):
@@ -59,8 +59,8 @@ def test_부르기_직전에만_참조를_채우고_채운_값을_돌려준다(r
 
 
 @pytest.mark.parametrize('entry, problems', [
-    ({'url': 'https://x/${SECRET:TOKEN}/mcp'}, ['url: 비밀 자리표시자는 접속 헤더 값에만 쓸 수 있습니다']),
-    ({'url': 'https://x/mcp', 'headers': {'A': '${SECRET:lower}'}}, ['${SECRET:lower}: 비밀 이름은 대문자 · 숫자 · 밑줄(_) 64자 이내, 첫 글자는 대문자여야 합니다 (예: GOOGLE_TOKEN)']),
+    ({'url': 'https://x/${SECRET:TOKEN}/mcp'}, ['${SECRET:이름}은 접속 헤더의 값에만 씁니다. 주소에서는 빼세요']),
+    ({'url': 'https://x/mcp', 'headers': {'A': '${SECRET:lower}'}}, ['비밀 값의 이름 「lower」은 쓸 수 없습니다. 영문 대문자로 시작해 대문자 · 숫자 · 밑줄(_)로 64자까지 적으세요(예: GOOGLE_TOKEN)']),
     ({'url': 'https://x/mcp', 'headers': {'A': 'Bearer ${SECRET:GOOD_ONE}'}}, []),
 ], ids=['주소 안 참조', '소문자 이름', '바른 참조'])
 def test_자리표시자는_접속_헤더에만_바른_이름으로(entry, problems):

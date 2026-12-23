@@ -16,7 +16,7 @@ def test_사람_사용자의_작업함과_업무분장을_읽는다(world):
                          ids=['없는 사람', '역할 id', '시스템 id'])
 def test_사람_사용자가_아니면_404다(world, path):
     status, body = world.api('GET', path)
-    assert status == 404 and '사람 사용자' in body['detail']
+    assert status == 404 and '등록되지 않은 사용자입니다' in body['detail']
 
 
 def test_알림을_읽음으로_표시하면_안_읽은_수가_줄어든다(world):

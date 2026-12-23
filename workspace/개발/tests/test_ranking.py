@@ -52,9 +52,9 @@ def test_허용하지_않은_식은_컴파일에서_거절한다(text):
     ('1 if x else 2', {'x': 5}, 'boolean'),            # 참/거짓 자리에 숫자
     ('x and f', {'x': 1, 'f': True}, 'boolean'),
     ('not x', {'x': 0}, 'boolean'),
-    ('x + 1', {'x': None}, 'known numeric'),           # 모르는 값으로 계산하지 않는다
-    ('x > 1', {'x': None}, 'unknown'),
-    ('x + 1', {'x': True}, 'known numeric'),           # 참/거짓은 숫자가 아니다
+    ('x + 1', {'x': None}, '쓰는 값이 확인되지 않았습니다'),           # 모르는 값으로 계산하지 않는다
+    ('x > 1', {'x': None}, '쓰는 값이 확인되지 않았습니다'),
+    ('x + 1', {'x': True}, '참 · 거짓 값을 숫자로'),           # 참/거짓은 숫자가 아니다
     ('f == 1', {'f': True}, 'boolean types'),
     ('f < g', {'f': True, 'g': False}, 'boolean types'),
     ('x is 1', {'x': 1}, 'only supports None'),
@@ -142,7 +142,7 @@ def test_정책이_None_을_다루지_않은_사실이_없으면_점수를_내�
     """사실이 없으면 0 으로 치지 않는다 — 정책 식이 `is None` 으로 직접 다룬 것만 계산된다."""
     assert ranking.score(POLICY, {'bsc_gain': 0}, {})['scoreParts']['delivery'] == 0
     no_guard = _with(components={'delivery': 'clamp((24 - due) / 24, 0, 1)'})
-    with pytest.raises(ValueError, match='known numeric'):
+    with pytest.raises(ValueError, match='쓰는 값이 확인되지 않았습니다'):
         ranking.score(no_guard, {}, {})
 
 

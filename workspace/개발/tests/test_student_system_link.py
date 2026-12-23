@@ -357,7 +357,7 @@ def test_반려하면_쓰기_도구는_불리지_않고_반려로_끝난다(worl
     inst = world.inst(pid)
     assert (inst['status'], inst['end_event']) == ('COMPLETED', 'E_no')
     assert system.called(WRITE) == [] and world.values(pid).get('mcp_receipt') is None
-    assert world.values(pid)['approved_by'] is None                                   # 반려는 승인 값을 남기지 않는다
+    assert not [k for k in approval_part.SERVER_VALUES if k in world.values(pid)]     # 반려는 승인 값을 남기지 않는다
 
 
 # ---------------------------------------------------------------- AI 키 없는 PC(재생 모드)
@@ -431,9 +431,8 @@ def _stopped_without_server(world, system):
     gone = _ok(world.api('DELETE', f'/api/mcp/servers/{SERVER}?by={ME}&force=true'))
     assert [(s['version'], s['activity_id']) for s in gone['flow_steps_still_calling_it']] == [(version, 'T_order')]
     _ok(_approve(world, pid, approval_part.APPROVE, option='A'))
-    world.poll(5)
-    stopped = world.row(pid, 'T_order')
-    assert stopped['status'] == 'PENDING' and system.called(WRITE) == []
+    stopped = world.until_stopped(pid, 'T_order')
+    assert system.called(WRITE) == []
     return pid, stopped
 
 
@@ -444,7 +443,7 @@ def test_강제로_지운_서버를_부르는_단계는_아무것도_보내지_�
     said = world._failure(stopped)['friendly']
     assert f"도구 서버 '{SERVER}'가 등록되어 있지 않습니다" in said and '[도구 연결]' in said and '[같은 내용 다시 전달]' in said, said
     assert '외부 쓰기' not in said and '외부 결과' not in said, said
-    assert int(stopped['retry']) == 3                                            # 보내지 않은 실패는 정해진 횟수만큼 다시 해 본 뒤 멈춘다
+    assert int(stopped['retry']) == 1                                            # 등록에 없는 서버는 고치기 전에는 다시 해도 같다 — 되풀이하지 않고 바로 멈춘다
 
 
 def test_멈춘_호출_단계는_서버를_다시_등록한_뒤_그_단계부터_다시_수행하면_승인은_그대로_두고_끝까지_간다(world, linked, system):
@@ -488,7 +487,8 @@ def test_쓰기_요청을_받은_서버가_오류로_끝나면_다시_보내지_
     world.poll(5)
     stopped = world.row(pid, 'T_order')
     assert stopped['status'] == 'PENDING' and system.called(WRITE_FAILS) == [{'item': ITEM, 'qty': 2}]      # 한 번만 보냈다
-    assert '외부 결과를 확인' in world._failure(stopped)['friendly'], world._failure(stopped)
+    said = world._failure(stopped)['friendly']
+    assert '바깥 시스템에서 처리됐는지 알 수 없어 다시 보내지 않았습니다. 바깥 시스템에서 확인한 뒤' in said, world._failure(stopped)
 
 
 # ---------------------------------------------------------------- 학생 에이전트의 질문 · 꺼진 학생 서버(탐사 S — 고침 F3 S-C)

@@ -25,7 +25,8 @@ def test_입고_거래는_업무_시각의_입고_예정과_실제_입고의_차
 
 
 def _press_c(world):
-    world.main._entsim_post(*sb.SCENARIOS['C']['reset'])
+    path, body = sb.SCENARIOS['C']['reset']
+    world.main._entsim_post(path, dict(body, by='담당자'))
     prep = sb.prepare('C', world.instance_mode.enterprise_read, world.rt, world.main._scenario_route,
                       sb.who({'by': '담당자', 'user_id': OPERATOR['by'], 'roles': ['role:purchasing']}))
     receipt = world.receive(topics.K_ALERTS, prep['alert'])
@@ -117,4 +118,4 @@ def test_리드타임을_어디서도_못_얻은_입고는_0일로_바로_입고
     errors = [e['data'] for e in world.events(pid) if e['event_type'] == 'error']
     text = json.dumps(errors, ensure_ascii=False) + (row.get('log') or '')
     assert row['status'] != 'DONE' and world.values(pid).get('goods_receipt') is None, (row['status'], world.values(pid).get('goods_receipt'))
-    assert f'발주 {ref} 의 공급사 리드타임' in text and '입고 예정 시각을 정할 수 없습니다' in text, text
+    assert f'발주 {ref}의 공급사 리드타임이 없어 언제 입고되는지 알 수 없습니다' in text, text

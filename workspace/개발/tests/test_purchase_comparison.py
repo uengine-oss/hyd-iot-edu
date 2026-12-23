@@ -56,21 +56,21 @@ def _with(**change):
 
 
 @pytest.mark.parametrize('value, word', [
-    (None, '검토된 원문 정책이 없습니다'),
-    ([], '검토된 원문 정책이 없습니다'),
-    (_with(version=2), '검토된 원문 정책이 없습니다'),
-    (_with(version=True), '검토된 원문 정책이 없습니다'),
-    (_with(loss_per_failure=KeyError), '실제 수치가 필요합니다: loss_per_failure'),
-    (_with(loss_per_failure='250'), '실제 수치가 필요합니다: loss_per_failure'),
-    (_with(inspection_cost=-20), '실제 수치가 필요합니다: inspection_cost'),
-    (_with(inspection_cost=math.inf), '실제 수치가 필요합니다: inspection_cost'),
-    (_with(inspection_threshold=10), '0부터1 사이'),
-    (_with(anchor=None), '원문 판본과 인용'),
-    (_with(anchor={'source_id': 'provided-source', 'quote': ''}), '원문 판본과 인용'),
-    (_with(loss_per_failure=200), '원문 인용과 다릅니다: loss_per_failure'),
-    (_with(inspection_threshold=0.15), '원문 인용과 다릅니다: inspection_threshold'),
-    (_with(inspection_cost=25), '원문 인용과 다릅니다: inspection_cost'),
-    (_with(anchor=dict(POLICY['anchor'], quote='단가 × 수량으로만 비교한다.')), '원문 인용과 다릅니다: loss_per_failure'),
+    (None, '총비용을 비교하는 규정(불량 손실 · 전수 검사 기준과 비용)을 찾지 못했습니다'),
+    ([], '총비용을 비교하는 규정(불량 손실 · 전수 검사 기준과 비용)을 찾지 못했습니다'),
+    (_with(version=2), '총비용을 비교하는 규정(불량 손실 · 전수 검사 기준과 비용)을 찾지 못했습니다'),
+    (_with(version=True), '총비용을 비교하는 규정(불량 손실 · 전수 검사 기준과 비용)을 찾지 못했습니다'),
+    (_with(loss_per_failure=KeyError), '불량 1건 손실 값이 없거나'),
+    (_with(loss_per_failure='250'), '불량 1건 손실 값이 없거나'),
+    (_with(inspection_cost=-20), '전수 검사 비용 값이 없거나'),
+    (_with(inspection_cost=math.inf), '전수 검사 비용 값이 없거나'),
+    (_with(inspection_threshold=10), '0~100 % 사이'),
+    (_with(anchor=None), '문서 판본과 인용 문장'),
+    (_with(anchor={'source_id': 'provided-source', 'quote': ''}), '문서 판본과 인용 문장'),
+    (_with(loss_per_failure=200), '인용한 문서 문장과 다릅니다 — 불량 1건 손실'),
+    (_with(inspection_threshold=0.15), '인용한 문서 문장과 다릅니다 — 전수 검사 불량률 기준'),
+    (_with(inspection_cost=25), '인용한 문서 문장과 다릅니다 — 전수 검사 비용'),
+    (_with(anchor=dict(POLICY['anchor'], quote='단가 × 수량으로만 비교한다.')), '인용한 문서 문장과 다릅니다 — 불량 1건 손실'),
 ], ids=['없음', '목록', 'version 2', 'version 참거짓', '손실 없음', '손실 글', '검사 비용 음수', '검사 비용 무한', '기준 10(퍼센트 그대로)',
         '인용 없음', '빈 인용', '손실 다름', '기준 다름', '검사 비용 다름', '인용에 수치 없음'])
 def test_정책이_없거나_수치가_원문_인용과_다르면_거절한다(value, word):
@@ -125,24 +125,24 @@ def test_리드타임이_필요일보다_길면_여유가_음수로_나온다():
 
 
 @pytest.mark.parametrize('skill_change, facts_change, word', [
-    ({'source_id': 'other-source'}, {}, '원문 판본이 다릅니다'),
-    ({'purchase_comparison_policy': None}, {}, '검토된 원문 정책이 없습니다'),
-    ({}, {'purchase_part': None}, '검토된 원문 범위에 없습니다'),
-    ({}, {'purchase_part': 'part:fan-bearing'}, '검토된 원문 범위에 없습니다'),
-    ({'actions': []}, {}, '발주 Action 하나'),
-    ({'actions': [{'code': 'PR_CREATE', 'value': 'sup:a'}, {'code': 'PR_CREATE', 'value': 'sup:b'}]}, {}, '발주 Action 하나'),
-    ({'actions': [{'code': 'PR_CREATE', 'value': None}]}, {}, '발주 Action 하나'),
-    ({'actions': [{'code': 'PR_CREATE', 'value': 'sup:z'}]}, {}, '견적·AVL을 확인할 수 없습니다'),
-    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], avl=None)}}, '견적·AVL을 확인할 수 없습니다'),
-    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], avl='Y')}}, '견적·AVL을 확인할 수 없습니다'),
-    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], price=None)}}, '필수 수치를 확인할 수 없습니다: price'),
-    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], price=math.nan)}}, '필수 수치를 확인할 수 없습니다: price'),
-    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], lead_d=-1)}}, '필수 수치를 확인할 수 없습니다: lead_d'),
-    ({}, {'need_qty': None}, '필수 수치를 확인할 수 없습니다: quantity'),
-    ({}, {'need_qty': True}, '필수 수치를 확인할 수 없습니다: quantity'),
-    ({}, {'need_by_days': '4'}, '필수 수치를 확인할 수 없습니다: need_by_days'),
-    ({}, {'need_qty': 0}, '수량 또는 불량률'),
-    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], fail_rate=1.2)}}, '수량 또는 불량률'),
+    ({'source_id': 'other-source'}, {}, '이 구매 절차의 문서 판본과 다릅니다'),
+    ({'purchase_comparison_policy': None}, {}, '총비용을 비교하는 규정(불량 손실 · 전수 검사 기준과 비용)을 찾지 못했습니다'),
+    ({}, {'purchase_part': None}, '이 구매 절차가 다루는 부품이 아닙니다'),
+    ({}, {'purchase_part': 'part:fan-bearing'}, '이 구매 절차가 다루는 부품이 아닙니다'),
+    ({'actions': []}, {}, '발주 동작이 하나'),
+    ({'actions': [{'code': 'PR_CREATE', 'value': 'sup:a'}, {'code': 'PR_CREATE', 'value': 'sup:b'}]}, {}, '발주 동작이 하나'),
+    ({'actions': [{'code': 'PR_CREATE', 'value': None}]}, {}, '발주 동작이 하나'),
+    ({'actions': [{'code': 'PR_CREATE', 'value': 'sup:z'}]}, {}, '승인 공급사 목록(AVL) 등록 여부를 확인할 수 없습니다'),
+    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], avl=None)}}, '승인 공급사 목록(AVL) 등록 여부를 확인할 수 없습니다'),
+    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], avl='Y')}}, '승인 공급사 목록(AVL) 등록 여부를 확인할 수 없습니다'),
+    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], price=None)}}, '값을 확인할 수 없습니다: 단가'),
+    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], price=math.nan)}}, '값을 확인할 수 없습니다: 단가'),
+    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], lead_d=-1)}}, '값을 확인할 수 없습니다: 리드타임'),
+    ({}, {'need_qty': None}, '값을 확인할 수 없습니다: 발주 수량'),
+    ({}, {'need_qty': True}, '값을 확인할 수 없습니다: 발주 수량'),
+    ({}, {'need_by_days': '4'}, '값을 확인할 수 없습니다: 부품이 필요한 날까지'),
+    ({}, {'need_qty': 0}, '발주 수량은 0보다 커야'),
+    ({}, {'spare_quotes': {'sup:a': dict(QUOTES['sup:a'], fail_rate=1.2)}}, '발주 수량은 0보다 커야'),
 ], ids=['판본 다름', '정책 없음', '부품 없음', '범위 밖 부품', '발주 없음', '발주 둘', '공급사 미정', '견적 없는 공급사', 'AVL 없음', 'AVL 글',
         '단가 없음', '단가 NaN', '리드타임 음수', '수량 없음', '수량 참거짓', '필요일 글', '수량 0', '불량률 120 %'])
 def test_비교에_필요한_실제_사실이_없거나_어긋나면_거절한다(skill_change, facts_change, word):
@@ -176,7 +176,7 @@ def test_인용에_없는_수치는_어느_칸의_무엇이_없고_인용에는_
     quote = OTHER_WORDING[0][0]
     with pytest.raises(ValueError) as caught:
         policy(_with(loss_per_failure=250, inspection_threshold=0.15, inspection_cost=12, anchor=dict(POLICY['anchor'], quote=quote)))
-    assert str(caught.value) == ('구매 비교 수치가 원문 인용과 다릅니다: loss_per_failure — 불량 1건 손실 250만 원이 인용에 없습니다'
+    assert str(caught.value) == ('구매 비교 수치가 인용한 문서 문장과 다릅니다 — 불량 1건 손실 250만 원이 인용에 없습니다'
                                  '(인용에서 읽은 금액: 12만 원 · 60만 원)')
-    with pytest.raises(ValueError, match='inspection_threshold — 전수 검사 불량률 기준 10 %가 인용에 없습니다\\(인용에서 읽은 비율: 15 %\\)'):
+    with pytest.raises(ValueError, match='인용한 문서 문장과 다릅니다 — 전수 검사 불량률 기준 10 %가 인용에 없습니다\\(인용에서 읽은 비율: 15 %\\)'):
         policy(_with(loss_per_failure=60, inspection_threshold=0.1, inspection_cost=12, anchor=dict(POLICY['anchor'], quote=quote)))

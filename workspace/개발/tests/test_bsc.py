@@ -33,7 +33,7 @@ def test_조건_문장이_붙은_관계는_판정할_해석이_없어_미확인�
     assert result['status'] == status and result['edge'] == 'e1' and result['inputs'] == {}
     assert ('error' in result) == (status == 'UNKNOWN')
     if status == 'UNKNOWN':
-        assert result['description'] == condition and '해석이 없습니다' in result['error']
+        assert result['description'] == condition and '계산하지 못했습니다' in result['error']
 
 
 def test_부호는_경로를_따라_곱하고_강도는_INFLUENCES만_곱한다():

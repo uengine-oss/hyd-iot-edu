@@ -54,10 +54,10 @@ def test_사람이_승인한_뜻은_그_이름과_연결로_적재된다(store):
 
 
 @pytest.mark.parametrize('change, says', [
-    (lambda p, row: p['inputs'][0].update(represents='sv:ts1', meaningReview=None), '사람이 승인한 뜻 검토에서만'),
-    (lambda p, row: p['inputs'][0].update(meaningReview='review:none'), '뜻 검토 기록이 없습니다'),
-    (lambda p, row: next(i for i in p['inputs'] if i['column'] == 'C_TMP_O').update(name='다른 이름'), '승인한 뜻과 입력 이름'),
-    (lambda p, row: next(i for i in p['inputs'] if i['column'] == 'C_TMP_O').update(represents='sv:other'), '승인한 온톨로지 연결'),
+    (lambda p, row: p['inputs'][0].update(represents='sv:ts1', meaningReview=None), '승인한 뜻 검토에서만 들어갑니다'),
+    (lambda p, row: p['inputs'][0].update(meaningReview='review:none'), '저장한 뜻 검토가 없습니다'),
+    (lambda p, row: next(i for i in p['inputs'] if i['column'] == 'C_TMP_O').update(name='다른 이름'), '승인한 뜻과 적재할 이름이 다릅니다'),
+    (lambda p, row: next(i for i in p['inputs'] if i['column'] == 'C_TMP_O').update(represents='sv:other'), '승인한 연결과 적재할 연결이 다릅니다'),
     (lambda p, row: next(i for i in p['inputs'] if i['column'] == 'C_PRS_A').update(meaningReview=row['id']), '승인하지 않은 열'),
 ], ids=['검토 없는 연결', '없는 검토', '이름 바꿈', '연결 바꿈', '승인 안 한 열'])
 def test_승인하지_않은_뜻_연결은_적재에서_거절한다(store, change, says):
@@ -72,9 +72,9 @@ def test_미리보기는_같은_DDL_파일의_뜻_검토만_적용한다(store):
     row = approved(store)
     bridge = Bridge(lambda: store, 'hyd')
     assert bridge.review_for(row['id'], LEGACY)['id'] == row['id'] and bridge.review_for(None, LEGACY) is None
-    with pytest.raises(ValueError, match='다른 DDL 파일'):
+    with pytest.raises(ValueError, match='다른 표 정의 파일의 것입니다'):
         bridge.review_for(row['id'], LEGACY + '\n-- 고침\n')
-    with pytest.raises(ValueError, match='검토 기록이 없습니다'):
+    with pytest.raises(ValueError, match='저장한 뜻 검토가 없습니다'):
         bridge.review_for('review:none', LEGACY)
 
 
@@ -84,7 +84,7 @@ def test_없는_뜻_후보_작업은_404다(world):
 
 
 def test_DDL_미리보기는_수업_단계에서도_AI_없이_뜻_없는_열을_알린다(world):
-    status, plan = world.api('POST', '/api/kg/ddl/preview', {'filename': 'legacy-plant-db.sql', 'text': LEGACY,
+    status, plan = world.api('POST', '/api/kg/ddl/preview', {'filename': 'legacy-plant-db.sql', 'data': __import__('base64').b64encode(LEGACY.encode()).decode(),
                                                              'selection': {'T_EQP01': ['C_TMP_O']}, 'systems': {'T_EQP01': 'sys:cmms'}})
     assert status == 200, plan
     assert plan['legacy']['targets'] == 23 and [i['column'] for i in plan['inputs']] == ['C_TMP_O']

@@ -99,7 +99,7 @@ def test_규칙_판단은_설비_목록을_서버에서_읽고_결론을_응답�
         page.wait_for_selector('#decResult .panel-head h2', timeout=8000)
         assert [body for url, body in sent if url.endswith('/api/agent/decide')] == [{'asset': 'PRESS-08', 'pattern': 'SEAL_WEAR', 'facts': {}}]
         # 결론 문장은 응답의 칸(추천 없음 · 후보 3개 모두 제외)으로 짓는다 — 서버 설명문의 첫 문장을 잘라 쓰지 않는다
-        assert page.inner_text('#decResult .panel-head h2') == '추천할 조치가 없습니다 — 조치 후보 3개가 모두 규정에서 제외됐습니다.'
+        assert page.inner_text('#decResult .panel-head h2') == '추천할 조치가 없습니다. 조치 후보 3개가 모두 규정에서 제외됐습니다.'
         # 나머지 설명문은 버리지 않되 첫 화면에 줄글로 펼치지 않는다 — 결과 아래의 하나뿐인 접기(「자세히 보기」)의 「원문」 보기 안에 있고 접혀서 시작한다
         fold = page.locator('#decResult details', has=page.locator('.result-sub'))
         assert 'SOP-X-3 조치 3' in fold.locator('.result-sub').text_content() and fold.evaluate('d => d.open') is False
@@ -118,7 +118,7 @@ def test_규칙_판단의_보류는_실패가_아닌_판단_보류로_보이고_
     원인 지식이 없는 이상 패턴(404)도 다시 눌러 봐야 같은 답이다. 연결 · 서버 오류(500)만 실패이고 다시 시도가 붙는다."""
     held = {'detail': {'reason': '현재 관측 근거로 뒷받침되는 원인이 없어 조치를 보류합니다.', 'causes': [
         {'id': 'cause:x', 'name': '씰 마모', 'failureMode': '체적 효율 저하', 'score': 0.0,
-         'evidence': [{'id': 'evd:x', 'name': '토출 압력 평균 165 bar 미만', 'tag': 'PS1', 'passed': False, 'status': 'FAIL', 'value': 182.0}]}]}}
+         'evidence': [{'id': 'evd:x', 'name': '토출 압력 평균 165 bar 미만', 'tag': 'PS1', 'expect': 'lt', 'threshold': 165, 'passed': False, 'status': 'FAIL', 'value': 182.0}]}]}}
     answers = {'/plant-sim/api/state': PLANT, '/api/ontology/patterns': PATTERNS, '/api/agent/decide': (409, held)}
     page, close = _page(answers, [])
     try:
@@ -131,8 +131,8 @@ def test_규칙_판단의_보류는_실패가_아닌_판단_보류로_보이고_
         page.locator('#decRun').click()
         page.wait_for_selector('#decResult .panel-head h2', timeout=8000)
         said = page.inner_text('#decResult')
-        assert '판단 보류' in said and '실패가 아닙니다' in said and '판단 실패' not in said
-        assert '토출 압력 평균 165 bar 미만' in said and '조건 미충족' in said      # 무엇을 확인했고 왜 원인으로 삼지 않았는지
+        assert '판단 보류' in said and '조치 후보도 비교하지 않았습니다' in said and '판단 실패' not in said
+        assert '토출 압력 평균' in said and '165 bar 미만' in said and '맞지 않음' in said      # 무엇을 확인했고 왜 원인으로 삼지 않았는지
         assert page.locator("#decResult [role='alert']").count() == 0 and page.locator('#decResult [data-retry]').count() == 0
         # 보류의 까닭은 서버가 말한 문장 그대로다(화면이 제 글 「지금 관측 값으로 뒷받침되는 원인이 없습니다」로 바꿔 말하지 않는다). 원인 후보의 증거를 다 읽고도
         # 보류했고 그 설비 · 경보가 결함 단추로 일으킬 수 있는 범위라 「이상을 일으킨 뒤 다시」 안내가 붙는다
@@ -151,11 +151,11 @@ def test_규칙_판단의_보류는_실패가_아닌_판단_보류로_보이고_
         page.locator('#decRun').click()
         page.wait_for_function("document.querySelector('#decResult [data-dec-why]')?.textContent.includes('원인 지식이 지식 지도에 없어')", timeout=8000)
         empty = page.inner_text('#decResult')
-        assert '이 이상을 일으킨 뒤' not in empty and '견줄 원인 후보가 없습니다' in empty and page.locator('#decResult [data-retry]').count() == 0
+        assert '이 이상을 일으킨 뒤' not in empty and '비교할 원인 후보가 없습니다' in empty and page.locator('#decResult [data-retry]').count() == 0
         # 서버 글이 없을 때만 화면의 안내를 쓴다
         answers['/api/agent/decide'] = (409, {'detail': {'causes': held['detail']['causes']}})
         page.locator('#decRun').click()
-        page.wait_for_function("document.querySelector('#decResult .panel-head h2')?.textContent.includes('뒷받침되는 원인이 없습니다')", timeout=8000)
+        page.wait_for_function("document.querySelector('#decResult .panel-head h2')?.textContent.includes('뒷받침되는 원인이 없어 판단을 보류했습니다')", timeout=8000)
         assert page.locator('#decResult [data-dec-why]').count() == 0
 
         answers['/api/agent/decide'] = (404, {'detail': "'씰 마모'의 원인 지식이 아직 없습니다"})
@@ -196,14 +196,15 @@ def test_에이전트_시험_비교의_결론은_호출_기록의_지문이_아�
     """독립 검토 가-2: 결론이 서버의 same_result(호출 기록 전체의 지문)로 정해져, 원인 · 1순위가 같고 막힌 제출 호출 한 줄만 달라도 「다릅니다」,
     두 쪽 모두 판단을 보류해도 「같습니다」였다. 스킬 줄은 부르지 못한 호출 하나를 「도구 호출 1개를 순서대로 따름」이라고 했다."""
     diagnose = {'tool': 'diagnose', 'server': 'hyd-dmn', 'by': 'engine', 'status': 'DONE', 'args': {}, 'summary': '원인 후보 1개'}
+    evaluate = dict(diagnose, tool='evaluate_cards', summary='조치 후보 1개')
     blocked = {'tool': 'submit_decision', 'server': '-', 'by': '스킬 my-skill', 'status': 'BLOCKED', 'args': {}, 'reason': '시험 실행은 판단 결과를 제출하지 않습니다'}
 
     def run(body):
         if body['scenario'] == 'cooler':       # 원인 · 1순위는 같고, B 의 스킬 문서가 가리킨 제출 호출 한 줄만 다르다 → 지문은 다르다
-            a = _trial('a', 'EVALUATED', cause='cause:x', top='skill:x', calls=[diagnose])
-            b = _trial('b', 'EVALUATED', cause='cause:x', top='skill:x', calls=[diagnose, blocked], skills=[{'name': 'my-skill', 'applied': True, 'reason': None, 'steps': 1}])
+            a = _trial('a', 'EVALUATED', cause='cause:x', top='skill:x', calls=[diagnose, evaluate])
+            b = _trial('b', 'EVALUATED', cause='cause:x', top='skill:x', calls=[diagnose, blocked, evaluate], skills=[{'name': 'my-skill', 'applied': True, 'reason': None, 'steps': 1}])
             return {'snapshot': {'created_at': '2026-11-14T00:00:00Z'}, 'a': a, 'b': b,
-                    'diff': _diff(a, b, same_result=False, rows=[{'a': 0, 'b': 0, 'same': True}, {'a': None, 'b': 1, 'same': False}], order_same=False)}
+                    'diff': _diff(a, b, same_result=False, rows=[{'a': 0, 'b': 0, 'same': True}, {'a': None, 'b': 1, 'same': False}, {'a': 1, 'b': 2, 'same': True}], order_same=False)}
         if body['scenario'] == 'pump':         # 두 쪽 모두 보류 → 지문은 같다(원인 지식은 있고 근거를 다 읽었는데 뒷받침이 없다)
             failed = [{'id': 'cause:seal', 'evidence': [{'id': 'evd:ps1', 'status': 'FAIL'}]}]
             a, b = (_trial(s, 'WITHHELD', asset='HYD-02', pattern='PUMP_LEAKAGE', reason='현재 관측 근거로 뒷받침되는 원인이 없어 조치를 보류합니다.', calls=[diagnose],
@@ -245,25 +246,29 @@ def test_에이전트_시험_비교의_결론은_호출_기록의_지문이_아�
             page.wait_for_selector("#compareView [data-r='result'] .turn-facts", timeout=8000)
             return page.inner_text("#compareView [data-r='result'] .panel-head h2"), page.inner_text("#compareView [data-r='result']")
         title, body = trial('cooler')
-        assert title.startswith('두 구성이 같은 원인') and '다릅니다' not in title
-        assert '문서에서 알아본 도구 호출 1개 · 실제로 부른 것 0개 · 부르지 못한 것 1개(시험 실행은 판단 결과를 제출하지 않습니다)' in body
+        assert title == '두 구성의 원인과 1순위 조치가 같습니다.'
+        assert '문서에서 찾은 도구 호출 1개 · 실제로 부른 것 0개 · 부르지 못한 것 1개(시험 실행은 판단 결과를 제출하지 않습니다)' in body
         assert '내 스킬 설명' in body and '순서대로 따름' not in body
-        assert '부르지 못한 호출 1회 포함' in body and 'hyd-dmn' not in body
-        assert body.count('부르지 못한 호출 1회 포함') == 1 and '1순위는 같습니다' not in body      # 숫자 넷이 말한 것(원인 · 1순위 · 호출 순서)을 그 아래 줄에서 되풀이하지 않는다
+        # 부르지 못한 제출 호출에는 차례가 없다: 부른 순서는 두 구성이 같고, 그 호출은 번호 없이 부른 것 아래에 온다(2026-12-23 화면 검토 1-25 — 「판단 제출」이 「대안 평가」보다 앞의
+        # 2번이라, 맨 끝에 제출하는 실제 처리 건과 거꾸로 보였다)
+        assert '두 구성이 같은 순서로 불렀습니다' in body and 'hyd-dmn' not in body
+        cells = page.locator("#compareView [data-r='result'] .io-even tbody tr").evaluate_all("xs => xs.map(x => [...x.cells].map(c => c.innerText.split('\\n')[0].trim()))")
+        assert [c[1].replace(' 판단 서비스', '') for c in cells] == ['1 원인 진단', '2 대안 평가 (후보 · 규정 · 득실 · 순위)', '판단 제출 부르지 못함 B에만'] and cells[2][0] == '—', cells
+        assert body.count('B에만 있는 호출 1개는 부르지 못함') == 1 and '1순위는 같습니다' not in body      # 숫자 넷이 말한 것(원인 · 1순위 · 호출 순서)을 그 아래 줄에서 되풀이하지 않는다
         title, body = trial('pump')
-        assert title.startswith('두 구성 모두 판단을 보류했습니다 — 현재 관측 근거로 뒷받침되는 원인이 없어 조치를 보류합니다') and '같습니다' not in title
-        assert '실패가 아니라 판단하지 않은 것입니다' in body
+        assert title == '두 구성 모두 판단을 보류했습니다.' and '현재 관측 근거로 뒷받침되는 원인이 없어 조치를 보류합니다.' in body
+        assert '설비에 지금 이상이 없으면 어느 구성으로도 원인을 정할 수 없어 판단을 보류합니다.' in body
         assert '일으킨 뒤 시험하면' not in body      # 이 경보(HYD-02 펌프 누설)는 결함 단추로 일으킬 수 있는 범위(HYD-01 쿨러) 밖이다 — 그 안내는 범위 안에서만(2026-11-24 검토 나-2)
         title, body = trial('cooler-hold')
-        assert title.startswith('두 구성 모두 판단을 보류했습니다 — 현재 관측 근거로 뒷받침되는 원인이 없어') and '「결함 시뮬레이션」 화면에서 그 이상을 일으킨 뒤 시험하면 판단까지 갑니다.' in body, body
+        assert title == '두 구성 모두 판단을 보류했습니다.' and '「결함 시뮬레이션」에서 그 이상을 일으킨 뒤 시험하면 원인과 조치가 나옵니다.' in body, body
         title, body = trial('empty')
-        assert title.startswith('두 구성 모두 판단을 보류했습니다 — 이 경보의 원인 지식이 지식 지도에 없어') and '이상을 일으킨 뒤' not in body, (title, body)
+        assert title == '두 구성 모두 판단을 보류했습니다.' and '이 경보의 원인 지식이 지식 지도에 없어' in body and '이상을 일으킨 뒤' not in body, (title, body)
         title, body = trial('fan')
-        assert title.startswith('B만 판단에 이르지 못했습니다') and '판단 서비스 도구 서버가 없어' in title and 'hyd-dmn' not in body
+        assert title == 'B는 판단하지 못했습니다.' and '판단 서비스 도구 서버가 없어' in body and 'hyd-dmn' not in body
         # 이 시험이 무엇을 하지 않는지: 스킬 문서의 뜻을 읽지 않는다 · 지금 이상 값이 없으면 보류한다
         # 보류 조건은 시나리오 칸 아래에 늘 보이고, 스킬 문서를 어떻게 다루는지는 스킬을 고르는 접기(「B에서 빼 보기」)를 펼치면 그 목록 아래에 있다
         form = page.inner_text('#compareView form')
-        assert '지금 이상 값이 없으면 어느 구성이든 원인 진단을 보류합니다' in form
+        assert '설비에 지금 이상이 없으면 어느 구성이든 판단을 보류합니다' in form
         if not page.evaluate("document.querySelector('#compareView [data-cmp-drop]').open"):      # 뺀 것이 있으면 이미 펼쳐져 있다
             assert '스킬 문서는 뜻을 읽지 않습니다' not in form
             page.click('#compareView [data-cmp-drop] > summary')
@@ -372,8 +377,9 @@ def test_판단_보류의_까닭은_규칙_판단과_조건별_손익에서_같�
         open_screen(page, 'whatif')
         page.wait_for_function("document.querySelectorAll('#wiPattern option').length > 0 && !document.querySelector('#wiLoad').disabled", timeout=8000)
         page.locator('#wiLoad').click()
-        page.wait_for_selector("#whatifView [role='alert']", timeout=8000)
-        said = page.inner_text("#whatifView [role='alert']")
+        page.wait_for_selector('#whatifView [data-dec-why]', timeout=8000)      # 같은 판(withheldPanel)이라 까닭도 같은 자리에 있다 — 빨간 오류가 아니다
+        assert page.locator("#whatifView [role='alert']").count() == 0
+        said = page.inner_text('#whatifView .io-out')
         assert decided == reason.replace('SEAL_WEAR', '씰 마모'), decided
         assert decided in said and 'SEAL_WEAR' not in said, said
     finally:
@@ -418,7 +424,7 @@ def test_규칙_판단은_지난_판단이_조건과_결론과_함께_단추_아
         rows.nth(1).click()
         page.wait_for_function("(document.querySelector('#decResult .panel-head h2') || {textContent: ''}).textContent.includes('팬 최대 운전')", timeout=8000)
         said = page.inner_text('#decResult')
-        assert '가정한 조건 없음' in said and '앞 판단과 견주면' not in said and rows.nth(1).get_attribute('aria-current') == 'true'
+        assert '가정한 조건 없음' in said and '앞 판단과 비교하면' not in said and rows.nth(1).get_attribute('aria-current') == 'true'
         # 결과 칸: 구역(.panel-sec)의 첫 글이 그 구역의 윗선(앞 구역의 끝)에서 8px 넘게 떨어져 있다
         gaps = page.locator('#decResult .panel > .panel-sec').evaluate_all("""xs => xs.map(x => { const first = [...x.children].find(c => c.getClientRects().length);
           return Math.round(first.getBoundingClientRect().top - x.getBoundingClientRect().top); })""")
@@ -457,11 +463,11 @@ def test_조건별_손익의_결론은_두_순위가_같은_조치를_고르는�
         page.locator("#whatifView [data-wi-tab='values']").click()
         page.wait_for_selector('#whatifView [data-wi-bound]', timeout=8000)
         table = page.locator('#whatifView table', has=page.locator('[data-wi-bound]')).inner_text()
-        assert '5.95 시간' in table and '14.77 시간 이상' in table and ' h' not in table
+        assert '5.95시간' in table and '14.77시간 이상' in table and ' h' not in table
         assert '납기까지 남은 시간 (시간)' in page.inner_text('#whatifView .io-in')
         state['top'] = ('skill:a', 'skill:b')
         page.locator('#wiLoad').click()
         page.wait_for_function("(document.querySelector('#whatifView .io-out .panel-head h2') || {textContent: ''}).textContent.includes('손익 1순위는')", timeout=8000)
-        assert page.inner_text('#whatifView .io-out .panel-head h2') == '판단 1순위는 「팬 최대 운전」, 손익 1순위는 「쿨러 핀 세척」입니다 — 정책 점수와 예상 손익이 서로 다른 조치를 고릅니다.'
+        assert page.inner_text('#whatifView .io-out .panel-head h2') == '판단 1순위는 「팬 최대 운전」, 손익 1순위는 「쿨러 핀 세척」입니다.'
     finally:
         close()

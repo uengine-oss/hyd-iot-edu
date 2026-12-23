@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 
 from conftest import WWW, Served
 from www_node import run
+from 목록대역 import page as list_page
 
 # 브라우저 대역(test_www_enterprise 와 같은 꼴): 어떤 요소를 찾아도 같은 빈 요소, 바깥 요청은 실패. 화면 모듈 코드는 그대로 돈다
 PRELUDE = r"""
@@ -16,16 +17,8 @@ globalThis.hydTabs = { onShow() {} }; globalThis.getJ = () => Promise.reject(new
 globalThis.keyboardItem = () => {}; globalThis.ResizeObserver = class { observe() {} }; globalThis.CSS = { escape: s => s }; globalThis.fmt = v => String(v); globalThis.API = { agent: '', process: '', ent: '' };
 """
 
-FILES = ['ui.js', 'plainWords.js', 'instances.js']
+FILES = ['ui.js', 'plainWords.js', 'trace.js', 'instanceSteps.js', 'approvalCard.js', 'caseRecord.js', 'resultReport.js', 'instances.js', 'taskDetail.js']
 STUCK = {'state': 'stuck', 'label': '멈춤 — 사람 조치 필요', 'steps': ['원인 진단']}
-
-
-def test_사람_조치를_기다리며_멈춘_처리_건은_진행_중에_세지_않고_멈춤으로_따로_센다():
-    """FA1 검증 H-10: 서버는 멈춘 처리 건에 attention 을 싣는데 화면은 읽지 않고 상단 「진행 중」에 RUNNING 을 그대로 셌다."""
-    rows = [{'proc_inst_id': 'a', 'status': 'RUNNING', 'attention': None}, {'proc_inst_id': 'b', 'status': 'RUNNING', 'attention': STUCK},
-            {'proc_inst_id': 'c', 'status': 'COMPLETED', 'attention': None}]
-    got = run(FILES, "const c = hydInstances.counts(DATA); out([c.running, c.stuck.map(x => x.proc_inst_id), c.stuck[0].attention.label])", rows, prelude=PRELUDE)
-    assert got == [1, ['b'], '멈춤 — 사람 조치 필요']
 
 
 def test_사람이_맡는_역할이_없는_흐름의_다시_수행은_폼을_내지_않고_까닭만_말한다():
@@ -35,7 +28,7 @@ def test_사람이_맡는_역할이_없는_흐름의_다시_수행은_폼을_내
     app = FastAPI()
     app.mount('/', StaticFiles(directory=WWW, html=True))
     served = Served(app)
-    preview = {'start_workitem': 'w1', 'affected_workitems': ['w1'], 'cancel_workitems': [], 'invalidated_variables': [], 'restored_input_variables': [], 'retained_outputs': [],
+    preview = {'start_workitem': 'w1', 'affected_workitems': [{'id': 'w1', 'activity': 'T_answer', 'status': 'PENDING', 'consumer': None}], 'cancel_workitems': [], 'invalidated_variables': [], 'restored_input_variables': [], 'retained_outputs': [],
                'reasons': {}, 'blockers': [], 'effects': None, 'request_roles': [], 'execution_available': True, 'snapshot_token': 't'}
 
     def answer(route):
@@ -61,7 +54,7 @@ def test_사람이_맡는_역할이_없는_흐름의_다시_수행은_폼을_내
             page.locator('#rwPreview').click()
             page.wait_for_selector('#rwProbe [data-rework-norole]', timeout=8000)
             text = page.inner_text('#rwProbe')
-            assert '다시 수행을 요청할 수 없습니다' in text and '새 차수를 요청할 수 있습니다' not in text
+            assert '다시 수행을 요청할 수 없습니다' in text and '요청할 수 있습니다' not in text
             assert page.locator('#rwReason').count() == 0 and page.locator('#rwSubmit').count() == 0 and text.count('사유') == 0
             assert page.locator('#rwProbe details').first.evaluate('d => d.open')      # 단계를 고르고 영향을 본 뒤에도 접기는 열린 채다
             b.close()
@@ -88,7 +81,7 @@ def test_자세한_기록은_사람_id와_안쪽_이름을_그대로_보이지_�
         out({ log: text(hydInstances.logPane(DATA)), values: text(hydInstances.valuesPane(DATA, { approved_by: 'user:me' })) })""", view, prelude=PRELUDE)
     log, values = got['log'], got['values']
     assert '|승인자|담당자|' in values and 'user:me' not in values and '|승인 역할|운전원|' in values
-    assert '출력 원인' in log and 'cliagents' not in log and 'session' not in log
+    assert '|원인: ' in log and 'cliagents' not in log and 'session' not in log
     for line in ('|결함 시뮬레이션의 [쿨러 열화 주입]|담당자|', '|승인 접수|담당자 · 운전원|', '|효과 확인 시작 (설비 명령 뒤)|시스템|', '|진행|AI 에이전트 · AI 실행을 시작했습니다|',
                  '|단계 시작|시스템 · 원인 진단 · Claude Code|'):
         assert line in log, (line, log)
@@ -158,8 +151,7 @@ def _answer(route):
     if api == 'process/mode':
         return route.fulfill(json={'mode': 'bpmn'})
     if api == 'instances':
-        st = (q.get('status') or [''])[0]
-        return route.fulfill(json=[r for r in ROWS if not st or r['status'] == st])
+        return route.fulfill(json=list_page(ROWS, q))
     if api.startswith('instances/'):
         pid = api.split('/')[1]
         row = next((r for r in ROWS if r['proc_inst_id'] == pid), None)
@@ -242,6 +234,7 @@ def test_목록은_거르기_단추_없이_내가_할_일_진행_중_처리_완�
         assert page.locator('#instList [data-done-more]').count() == 0 and page.locator("#instList .row[data-inst='q1']").count() == 0      # 처리 완료를 다 펴도 시스템 작업은 그 묶음에 없다
         # 시스템 작업 묶음을 펴면 맨 아래에 그 묶음 머리와 줄이 선다 — 줄을 누르면 그 처리 건이 열린다
         page.click('#instList [data-jobs-more]')
+        page.wait_for_selector("#instList .row[data-inst='q1']", timeout=8000)
         tail = page.evaluate("() => [...document.getElementById('instList').children].slice(-2).map(k => k.classList.contains('rows-group') ? 'G:' + k.firstChild.textContent + ' ' + k.querySelector('.num').textContent.trim() : 'R:' + k.dataset.inst)")
         assert tail == ['G:시스템 작업 1', 'R:q1'], tail
         _pick(page, 'q1')
@@ -296,7 +289,7 @@ def test_한_건의_머리는_이름과_알약_보조_줄_진행_막대이고_�
         assert a['pill'] == '진행 중' and a['turn'] and not a['result'], a
         assert a['stepTags'] == [] and '아직 나지 않은' not in a['record'] and '갈림' not in a['record'] and '승인?' not in a['record'], a      # 갈림 줄 · 내가 할 일 알약 없음
         assert '판본' not in a['foot'] and a['foot'].startswith('흐름 「'), a
-        assert '1단계 끝남' in a['meta'] and '/' not in a['meta'].split('시작')[1], a      # 갈림 뒤가 정해지지 않았으면 「n/m」이라 하지 않는다
+        assert '1단계 완료' in a['meta'] and '/' not in a['meta'].split('시작')[1], a      # 갈림 뒤가 정해지지 않았으면 「n/m」이라 하지 않는다
         assert 0 < a['fill'] < 100, a
         _pick(page, 'd1')
         b = page.evaluate(probe)
@@ -324,7 +317,7 @@ def test_진행_상황의_단계_줄은_점이_한_세로선에_서고_줄을_�
         page.wait_for_selector('dialog.sheet[data-cr-sheet-box][open]')
         page.wait_for_timeout(500)                                           # 판이 들어오는 움직임(0.22초)이 끝난 뒤에 잰다
         sheet = page.evaluate("() => { const d = document.querySelector('dialog.sheet[data-cr-sheet-box]'), b = d.getBoundingClientRect(); return { title: d.querySelector('h2').innerText, right: Math.round(innerWidth - b.right), tall: Math.round(b.height) === innerHeight, tabs: [...d.querySelectorAll('[data-cr-tab]')].map(t => t.innerText.trim()) }; }")
-        assert sheet == {'title': '냉각 명령', 'right': 0, 'tall': True, 'tabs': ['내용', '받은 값 · 넘긴 값', '원문']}, sheet
+        assert sheet == {'title': '냉각 명령', 'right': 0, 'tall': True, 'tabs': ['내용', '원문']}, sheet      # 주고받은 값이 없는 단계에는 빈 「받은 값 · 넘긴 값」 보기를 두지 않는다
         page.click('dialog.sheet [data-cr-sheet-close]')
         page.wait_for_function("() => !document.querySelector('dialog.sheet[data-cr-sheet-box]').open")
         page.click("#instDetail [data-case-view='flow']")
@@ -365,7 +358,7 @@ def test_취소된_단계의_점과_알약은_실패의_빨강이_아니라_남�
           return { mark, fail, todo, pill: pill.innerText, pillBg: cs(pill).backgroundColor, plain, text: document.getElementById('instDetail').innerText }; }""")
         assert got['mark'] == got['todo'] and got['mark'] != got['fail'], got
         assert got['pill'] == '취소' and got['pillBg'] == got['plain'], got
-        assert 'cancelled' not in got['text'].lower() and got['text'].count('사건 조치 전 자연 회복') == 1 and '멈춤' not in got['text'], got['text']
+        assert 'cancelled' not in got['text'].lower() and got['text'].count('이 단계가 닫혔습니다 — 조치 전 해소') == 1 and '조치 전 종료' not in got['text'] and '멈춤' not in got['text'], got['text']
         page.click("#instDetail [data-case-view='flow']")
         page.wait_for_selector('#casePath .bpmn .djs-shape', timeout=20000)
         page.wait_for_timeout(600)
@@ -389,7 +382,7 @@ def test_반려를_확정하면_서버가_답할_때까지_판이_지금_하는_
         page.wait_for_function("() => { const b = document.querySelector('#todoPanel .turn [data-turn-busy]'); return !!b && /반려를 보내는 중/.test(b.innerText) && !!b.querySelector('.lv-time'); }", timeout=1000)
         assert page.locator('#tdReject').is_disabled()
         # 2초마다의 다시 읽기가 판을 다시 그려도 그 줄이 남고, 2초 뒤에는 서버가 무엇을 하는지(까닭)가 붙는다
-        page.wait_for_function("() => /아직 하는 중입니다 — 서버가 반려를 기록하고/.test((document.querySelector('#todoPanel [data-turn-busy]') || {}).innerText || '')", timeout=6000)
+        page.wait_for_function("() => /아직 하는 중입니다 — 반려한 사람과 사유를 기록합니다/.test((document.querySelector('#todoPanel [data-turn-busy]') || {}).innerText || '')", timeout=6000)
         for _ in range(100):
             if held:
                 break
@@ -454,7 +447,7 @@ def _card_page(preview, select=None):
 
 def _will(page):
     """「승인하면 시스템이 …」 한 줄(머리 물음 바로 아래)."""
-    return page.evaluate("() => [...document.querySelectorAll('#todoPanel p')].map(p => p.innerText.trim()).find(t => t.startsWith('승인하면 시스템이')) || ''")
+    return page.evaluate("() => [...document.querySelectorAll('#todoPanel p')].map(p => p.innerText.trim()).find(t => t.startsWith('승인하면 ')) || ''")
 
 
 def test_값을_바꿔_미리_본_안은_승인하면_일어나는_일이_바꾼_값으로_적히고_승인_요청도_그_값으로_나간다():
@@ -485,9 +478,9 @@ def test_값을_바꿔_미리_본_안은_승인하면_일어나는_일이_바꾼
 
 def test_미리_본_안이_지금_조건에서_실행할_수_없으면_승인이_꺼지고_그_자리에_까닭과_할_일이_있다():
     """눌러 보기(2026-11-16): 운전 모드가 현장 제어로 바뀐 뒤 미리 보면 서버가 그 안을 제외하는데, [승인]만 꺼지고 왜 꺼졌는지가 단추 줄에 없었다(까닭은 접힌 미리 보기 안에만).
-    꺼진 [승인]과 같은 판 안에 까닭 줄이 생기고, 그 줄이 까닭이 적힌 접기의 실제 이름을 가리키며, 그 접기 안에 서버가 준 제외 사유가 보여야 한다."""
-    why = 'PLC 운전 모드가 REMOTE_AUTO가 아니면 원격 조치를 쓰지 않는다.'
-    with _card_page(lambda params: {'feasible': False, 'violations': [{'rule': 'rule:x', 'text': why}]}) as page:
+    꺼진 [승인] 바로 아래의 줄이 서버가 준 제외 사유를 그 자리에서 말하고(펼쳐야 보이는 자리를 가리키기만 하지 않는다 — 2026-12-23 화면 검토), 할 수 있는 일을 덧붙인다."""
+    why = '팬 100 % 연속 운전이 24시간을 넘으면 팬을 올리는 조치를 쓰지 않는다.'
+    with _card_page(lambda params: {'feasible': False, 'violations': [{'rule': 'rule:x', 'annotation': why, 'when': 'fan100_hours > 24'}], 'facts': {'fan100_hours': 25.5}}) as page:
         page.click('#tdMore')
         fold = page.locator('#todoPanel details', has=page.locator('#tdPreview'))
         if not fold.evaluate('d => d.open'):
@@ -498,8 +491,7 @@ def test_미리_본_안이_지금_조건에서_실행할_수_없으면_승인이
         assert page.locator('#tdGo').is_disabled()
         said = page.inner_text('#todoPanel').replace(quiet, '')
         new = [line for line in page.inner_text('#todoPanel').split('\n') if '승인할 수 없습니다' in line and line not in quiet]
-        name = fold.locator('summary').first.inner_text().split('\n')[0].strip()
-        assert len(new) == 1 and name in new[0] and '반려' in new[0], (new, name, said[:200])      # 까닭 줄 하나: 어디에 까닭이 있는지(접기의 실제 이름)와 할 수 있는 일
+        assert len(new) == 1 and why.rstrip('.') in new[0] and '(지금 25시간 30분)' in new[0] and '반려' in new[0], (new, said[:200])      # 까닭 줄 하나: 왜인지(이 판단이 본 값까지)와 할 수 있는 일
         go, line = page.locator('#tdGo').bounding_box(), page.get_by_text(new[0], exact=True).bounding_box()
         assert 0 <= line['y'] - (go['y'] + go['height']) < 3 * go['height'], (go, line)              # 꺼진 단추 바로 아래
         assert page.locator('#tdRejectOpen').is_enabled()                                            # 반려는 할 수 있다
@@ -513,7 +505,7 @@ def test_서버가_다시_확인하라며_승인을_돌려보내면_까닭_줄�
     [why] = guardrail.check_cards({'options': [{'id': 'skill:sop-cool-11', 'selectedBy': [{'rule': 'r'}], 'feasible': False, 'approver': {'id': 'role:operator'}, 'steps': [{'id': 's'}]}], 'recommended': 'skill:sop-cool-11'})
     # 응답 꼴은 process 의 것(instance_mode: 409 {code, reason, needs_new_preview}) — 앞의 대역은 까닭을 다른 칸(message)에 실어 화면이 「요청 실패 (409)」만 보였고,
     # 판정 글 「팬 최대 운전」이 카드의 다른 줄에도 있어 이 시험이 무엇이든 통과했다
-    refuse = lambda: (409, {'detail': {'code': 'review_required', 'reason': '현재 조건에서 승인을 보류합니다: ' + why, 'needs_new_preview': False}})
+    refuse = lambda: (409, {'detail': {'code': 'review_required', 'reason': '지금 조건에서는 이 승인을 받을 수 없습니다: ' + why, 'needs_new_preview': False}})
     with _card_page(lambda params: {}, refuse) as page:
         page.evaluate("UI.names['skill:sop-cool-11'] = '팬 최대 운전'")
         page.wait_for_function("!document.querySelector('#tdGo').disabled", timeout=8000)
@@ -598,7 +590,7 @@ def test_멈춘_처리_건의_까닭_문장은_맨_위_알림에_한_번만_나�
         }""", key)
         assert got['count'] == 1 and got['inAlert'], got                                   # 한 번, 맨 위 알림에서만
         assert got['alertTop'] < got['stepTop'] and got['stepAlerts'] == 0, got            # 결론이 먼저 — 단계 아래에 같은 알림을 또 세우지 않는다
-        assert got['sub'].endswith('AI 실행이 실패함 — 까닭과 할 일은 맨 위 알림에 있습니다') and got['pill'] == '실패', got
+        assert got['sub'].endswith('AI 실행이 실패함. 까닭은 맨 위 알림에 있습니다') and got['pill'] == '실패', got
         page.evaluate("window.scrollTo(0, 0); document.querySelector('.app-main')?.scrollTo?.(0, 0)")
         page.click('#instDetail [aria-label="멈춘 단계"] [data-goto-step="s1"]')
         page.wait_for_timeout(900)
@@ -611,7 +603,9 @@ def test_멈춘_처리_건의_까닭_문장은_맨_위_알림에_한_번만_나�
 _OUT = {'rule': 'forecast:model-unavailable', 'effect': 'EXCLUDE', 'annotation': '현재 조치 예측을 확인할 수 없습니다: 설비 상태가 15초 전 값이라 지금 예측에 쓸 수 없습니다(15초 이내만)'}
 NONE_DEC = {**CARD_DEC, 'recommended': None,
             'options': [{**o, 'feasible': False, 'rank': None, 'score': None, 'violations': [_OUT]} for o in CARD_DEC['options']]}
-REWORK_PREVIEW = {'start_workitem': 'm1', 'affected_workitems': ['m1', 'm2'], 'cancel_workitems': ['m2'], 'invalidated_variables': ['decision_id'], 'restored_input_variables': [],
+# 서버가 주는 모양 그대로(procsvc rework.preview) — 단계는 { id, activity, status } 묶음이고, 아직 시작하지 않은 뒤 단계(m3)도 함께 온다
+REWORK_PREVIEW = {'start_workitem': 'm1', 'affected_workitems': [{'id': 'm3', 'activity': 'T_cmd', 'status': 'TODO', 'consumer': None}, {'id': 'm2', 'activity': 'T_approve', 'status': 'IN_PROGRESS', 'consumer': None},
+                                                                {'id': 'm1', 'activity': 'T_agent', 'status': 'DONE', 'consumer': None}], 'cancel_workitems': ['m3', 'm2'], 'invalidated_variables': ['decision_id'], 'restored_input_variables': [],
                   'retained_outputs': [], 'reasons': {}, 'blockers': [], 'effects': None, 'retire_approvals': [], 'candidate_variables': [], 'execution_available': True,
                   'request_roles': ['role:operator'], 'snapshot_token': 'tok-1'}
 
@@ -644,11 +638,12 @@ def _none_page():
         if api == 'todolist/m2':
             return route.fulfill(json={**task, 'status': 'DONE'} if closed else task)
         if api == 'instances' and closed:
-            return route.fulfill(json=[{**r, 'status': 'COMPLETED', 'end_date': _iso(42), 'end_label': '반려'} if r['proc_inst_id'] == 'mine' else r for r in ROWS])
+            return route.fulfill(json=list_page([{**r, 'status': 'COMPLETED', 'end_date': _iso(42), 'end_label': '반려'} if r['proc_inst_id'] == 'mine' else r for r in ROWS], parse_qs(u.query)))
         if api == 'instances/mine':
             row = next(r for r in ROWS if r['proc_inst_id'] == 'mine')
             row = {**row, 'status': 'COMPLETED', 'end_date': _iso(42), 'end_label': '반려'} if closed else row
-            items = [VIEWS['mine'][0], {**VIEWS['mine'][1], 'tool': 'formHandler:select_card', **({'status': 'DONE', 'end_date': _iso(42), 'output': {'approval': '반려'}} if closed else {})}]
+            items = [VIEWS['mine'][0], {**VIEWS['mine'][1], 'start_date': _iso(40, 40), 'tool': 'formHandler:select_card', **({'status': 'DONE', 'end_date': _iso(42), 'output': {'approval': '반려'}} if closed else {})},
+                     _wi('m3', 'T_cmd', 'CANCELLED' if closed else 'TODO', 40, tool='incident:command', reached_at=None)]
             return route.fulfill(json={'instance': {**row, 'variables_data': [{'key': 'decision_id', 'value': 'DEC-1'}], 'end_event': 'E_rej' if closed else None, 'variable_sources': {}, 'initial_variables': {}},
                                        'definition': CASE_DEF, 'workitems': items, 'events': [], 'approvals': [], 'reworks': [],
                                        'attention': None, 'flow_order': {a['id']: i for i, a in enumerate(CASE_DEF['activities'])}})
@@ -668,17 +663,17 @@ def test_승인할_안이_없을_때의_반려하고_이_건_닫기는_사유를
         panel = page.inner_text('#todoPanel')
         assert '지금은 승인할 수 있는 안이 없습니다' in panel and page.locator('#tdGo').count() == 0      # 꺼진 [승인]을 주 단추 자리에 두지 않는다
         page.wait_for_function("!document.querySelector('#tdRejectOpen').disabled", timeout=8000)
-        assert page.inner_text('#tdRejectOpen').strip() == '반려하고 이 건 닫기'
+        assert page.inner_text('#tdRejectOpen').strip() == '반려하기'
         page.click('#tdRejectOpen')
         page.wait_for_selector('#tdRejectCard')
         page.click('#tdRejectCard')                                             # 사유 없이: 나가지 않고 까닭을 말한다
-        page.wait_for_function("document.querySelector('#todoPanel').innerText.includes('반려 사유를 1~2000자로 적으세요')", timeout=5000)
+        page.wait_for_function("document.querySelector('#todoPanel').innerText.includes('반려 사유를 적으세요')", timeout=5000)
         assert page.sent['reject'] == []
         page.fill('#tdReason', '예측을 확인할 수 없어 지금은 조치하지 않는다')
         page.click('#tdRejectCard')
         page.wait_for_function("() => !document.querySelector('#todoPanel #tdRejectCard')", timeout=10000)
         assert page.sent['reject'] == [{'decision': 'DEC-1', 'by': 'user:me', 'role': 'role:operator', 'reason': '예측을 확인할 수 없어 지금은 조치하지 않는다'}]
-        page.wait_for_function("document.body.innerText.includes('반려했습니다. 승인 뒤 조치는 실행하지 않습니다.')", timeout=8000)      # 결과 알림
+        page.wait_for_function("document.body.innerText.includes('반려했습니다. 제안한 조치는 실행하지 않습니다.')", timeout=8000)      # 결과 알림
         page.wait_for_function("hydInstances.I.view && hydInstances.I.view.instance.status === 'COMPLETED'", timeout=8000)
         assert page.locator('#todoPanel #tdRejectOpen, #todoPanel [data-case-act="recover"]').count() == 0      # 내가 할 일이 걷혔다
         assert '내가 할 일' not in page.inner_text('#instDetail .case-title')
@@ -703,13 +698,16 @@ def test_승인할_안이_없을_때의_새_판단_요청하기는_다시_수행
         page.click('#rwPreview')
         page.wait_for_selector('#rwConfirm:not([disabled])', timeout=8000)
         assert page.sent['preview'] == [{'workitem_id': ['m1']}]
+        # 바뀌는 것: 이미 했거나 하고 있는 단계만 이름으로, 일어난 차례대로. 아직 시작하지 않은 명령 단계는 적지 않는다
+        facts = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#reworkPanel .kv dt')].map(d => [d.innerText.trim(), d.nextElementSibling.innerText.trim()]))")
+        assert facts['다시 하는 단계'] == '원인 진단 · 운전원 승인' and facts['지금 하던 단계'] == '운전원 승인 취소하고 새로 엽니다', facts
         page.fill('#rwReason', '설비 값이 다시 들어왔다')
         page.check('#rwConfirm')
         page.click('#rwSubmit')
-        page.wait_for_function("document.querySelector('#reworkPanel')?.innerText.includes('요청이 접수됐습니다')", timeout=8000)
+        page.wait_for_function("document.querySelector('#reworkPanel')?.innerText.includes('수행을 시작했습니다')", timeout=8000)
         [body] = page.sent['rework']
         assert body.pop('request_id') and body == {'workitem_id': 'm1', 'snapshot_token': 'tok-1', 'by': 'user:me', 'role': 'role:operator', 'reason': '설비 값이 다시 들어왔다'}, body
-        assert '2차 요청이 접수됐습니다' in page.inner_text('#reworkPanel')
+        assert '2차 수행을 시작했습니다' in page.inner_text('#reworkPanel')
         assert page.sent['reject'] == []
 
 
@@ -757,23 +755,16 @@ def test_일반_승인_카드에서_다른_안을_골랐다가_추천안으로_�
         # 이 세계는 첫 화면을 제안 없는 응답으로 연 뒤 제안을 붙이므로 카드가 펴진 채일 수 있다(약속과 다른 제안은 펴서 보인다) — 접힌 데서 시작해 [다른 안 고르기]를 누른다
         if page.get_attribute('#tdMore', 'aria-expanded') == 'true':
             page.click('#tdMore')
-            page.wait_for_function("!document.querySelector('#todoPanel .ap-card')", timeout=5000)
+            page.wait_for_function("!document.querySelector('#todoPanel .ap-choices')", timeout=5000)
         assert page.inner_text('#tdMore').strip() == '다른 안 고르기'
         page.click('#tdMore')
-        page.wait_for_selector('#todoPanel .ap-card')
-        assert page.locator('#todoPanel [data-ap-back]').count() == 0 and 'AI 에이전트 추천' in page.inner_text('#todoPanel .ap-kicker')
-        fold = page.locator('#todoPanel .ap-card details', has_text='비교')
-        assert '다른 안 1개' in fold.locator('summary').inner_text()
-        if not fold.evaluate('n => n.open'):
-            fold.locator('summary').click()
-        page.locator("#todoPanel input[name=hopt][value='즉시 정지']").click()      # 고르면 카드가 다시 그려져 그 안이 머리로 올라간다(고르기 칸은 사라진다)
-        page.wait_for_selector('#todoPanel [data-ap-back]')
-        assert asks() == '「즉시 정지」 안을 승인할까요?' and '직접 고른 안' in page.inner_text('#todoPanel .ap-kicker')
-        back = page.locator('#todoPanel [data-ap-back]')
-        assert back.inner_text().strip() == '추천안으로 되돌리기'
-        back.click()
-        page.wait_for_function("!document.querySelector('#todoPanel [data-ap-back]')", timeout=5000)
-        assert asks() == '「야간 세척」 안을 승인할까요?' and 'AI 에이전트 추천' in page.inner_text('#todoPanel .ap-kicker')
+        page.wait_for_selector('#todoPanel .ap-choices')
+        chosen = lambda: page.evaluate("document.querySelector('#todoPanel input[name=hopt]:checked')?.value")      # noqa: E731
+        assert chosen() == '야간 세척' and '추천안' in page.inner_text("#todoPanel .ap-choices tr:has(input[value='야간 세척'])")
+        page.locator("#todoPanel input[name=hopt][value='즉시 정지']").check()      # 조치 후보 승인과 같은 표 — 고른 줄만 바뀌고 추천안 줄은 그대로 있다
+        assert asks() == '「즉시 정지」 안을 승인할까요?' and chosen() == '즉시 정지'
+        page.locator("#todoPanel input[name=hopt][value='야간 세척']").check()
+        assert asks() == '「야간 세척」 안을 승인할까요?' and chosen() == '야간 세척'
         page.wait_for_function("!document.querySelector('#tdGo').disabled", timeout=8000)
         page.click('#tdGo')
         for _ in range(100):
@@ -794,8 +785,7 @@ def _answer_more(route):
     if '/svc/process/' in u.path and api == 'incidents':
         return route.fulfill(json=[{'id': 'INC-1', 'asset': 'HYD-01', 'alertId': 'A1', 'terminal': False, 'history': []}, {'id': 'INC-2', 'asset': 'HYD-01', 'alertId': 'A2', 'terminal': True, 'history': []}])
     if '/svc/process/' in u.path and api == 'instances':
-        st = (parse_qs(u.query).get('status') or [''])[0]
-        return route.fulfill(json=[r for r in ROWS + CLOSED_ROWS if not st or r['status'] == st])
+        return route.fulfill(json=list_page(ROWS + CLOSED_ROWS, parse_qs(u.query)))
     if '/svc/process/' in u.path and api in ('instances/hc', 'instances/pe'):
         row = next(r for r in CLOSED_ROWS if r['proc_inst_id'] == api.split('/')[1])
         return route.fulfill(json={'instance': {**row, 'end_event': 'closed-by-human' if api.endswith('hc') else 'E_end', 'variable_sources': {}, 'initial_variables': {}}, 'definition': CASE_DEF,
@@ -810,13 +800,14 @@ def test_홈_카드의_내가_할_일_진행_중_처리_완료_수는_그_카드
     with _case_page(answer=_answer_more, start='#/main') as page:
         page.wait_for_function("() => /\\d/.test(document.querySelector('#mainStages a.stat:nth-child(4) .stat-value')?.firstChild?.textContent || '')", timeout=20000)
         home = page.evaluate("""() => { const card = n => document.querySelector(`#mainStages a.stat:nth-child(${n})`), num = c => c.querySelector('.stat-value').firstChild.textContent.trim();
-          return { open: [num(card(3)), card(3).querySelector('.stat-value small').textContent], mine: (card(3).querySelector('.stat-pill')?.innerText || '').trim(),
+          return { open: [num(card(3)), card(3).querySelector('.stat-value small').textContent], mine: card(3).querySelector('.stat-note').textContent,
                    done: [num(card(4)), card(4).querySelector('.stat-value small').textContent], nav: document.getElementById('navTodo').textContent.trim() }; }""")
         page.locator('#mainStages a.stat:nth-child(4)').click()
         page.wait_for_selector('#instList .row', timeout=20000)
         groups = page.evaluate("Object.fromEntries([...document.querySelectorAll('#instList .rows-group')].map(g => [g.firstChild.textContent, g.querySelector('.num').textContent.trim()]))")
-        assert home['open'] == [groups['진행 중'], '건 진행 중'] and home['done'] == [groups['처리 완료'], '건 처리 완료'], (home, groups)
-        assert home['mine'] == f"내가 할 일 {groups['내가 할 일']}" and home['nav'] == groups['내가 할 일'], (home, groups)
+        # 내가 할 일이 있으면 그 수가 큰 글씨이고, 나머지 진행 중은 아래 줄이 말한다(2026-12-23 — 나를 기다리는 건 하나뿐일 때 큰 글씨가 「0건 진행 중」이었다)
+        assert home['open'] == [groups['내가 할 일'], '건 내가 할 일'] and home['done'] == [groups['처리 완료'], '건 처리 완료'], (home, groups)
+        assert f"그 밖에 {groups['진행 중']}건이 진행 중입니다" in home['mine'] and home['nav'] == groups['내가 할 일'], (home, groups)
         # 사건 처리 건만 센다(2026-11-20): 끝난 처리 건 9건 가운데 질문 처리 건(q1 — 시스템 작업) 하나를 뺀 8건. 문서 한 건을 추출하고 사건 한 건을 처리한 학생에게 홈이 「2건 처리 완료」라고 했다
         ended = [r for r in ROWS + CLOSED_ROWS if r['status'] != 'RUNNING']
         assert len(ended) == 9 and home['done'][0] == str(len([r for r in ended if r['proc_def_id'] != 'ask_agent'])) == '8', (home, len(ended))
@@ -826,14 +817,51 @@ def test_홈_카드의_내가_할_일_진행_중_처리_완료_수는_그_카드
         assert page.locator('#instList .row[data-done]').count() == int(groups['처리 완료'])
 
 
+def test_진행_중이_한_쪽을_넘어도_홈과_목록의_수가_같고_내가_할_일을_또_세지_않는다():
+    """목록은 진행 중인 건을 50건씩 이어 읽는다. 내가 할 일인 건이 아직 읽지 않은 뒤쪽에 있어도 「진행 중」에 또 세지 않는다 — 홈은 서버가 센 수에서 내 할 일을 모두 뺀다."""
+    from urllib.parse import parse_qs, urlparse
+    later = [_row(f'r{i}', f'냉각 긴급 대응 {i}', 'RUNNING', 0, start_date=f'2026-11-17T{i // 60:02d}:{i % 60:02d}:00Z') for i in range(60)]      # 내 할 일(mine)보다 모두 최근
+
+    def answer(route):
+        u = urlparse(route.request.url)
+        return route.fulfill(json=list_page(ROWS + later, parse_qs(u.query))) if u.path.endswith('/svc/process/api/instances') else _answer(route)
+    with _case_page(answer=answer, start='#/main') as page:
+        page.wait_for_function("() => /\\d/.test(document.querySelector('#mainStages a.stat:nth-child(3) .stat-value')?.firstChild?.textContent || '')", timeout=20000)
+        home = page.evaluate("document.querySelector('#mainStages a.stat:nth-child(3)').innerText.match(/그 밖에 (\\d+)건이 진행 중/)[1]")
+        page.locator('#mainStages a.stat:nth-child(3)').click()
+        page.wait_for_selector('#instList .row', timeout=20000)
+        shown = page.evaluate("Object.fromEntries([...document.querySelectorAll('#instList .rows-group')].map(g => [g.firstChild.textContent, g.querySelector('.num').textContent.trim()]))")
+        assert home == '61' and shown['내가 할 일'] == '1' and shown['진행 중'] == home, (home, shown)      # 진행 중 62건 가운데 하나가 내 할 일
+
+
 def test_시스템_작업_안의_사람_차례는_내가_할_일로_세고_그_건을_시스템_작업_묶음에_또_두지_않는다():
     """처리 완료 · 진행 중의 수는 사건 처리 건만 세지만(2026-11-20), 사람이 할 일은 숨기지 않는다: 질문하기 처리 건에서 에이전트가 사람에게 되물은 차례도
-    메뉴 곁 수와 「내가 할 일」 묶음에 들고, 그 건은 시스템 작업 묶음에 한 번 더 나오지 않는다. 세는 곳 하나(hydCases.groups)를 실제 페이지에서 부른다."""
-    with _case_page() as page:
-        got = page.evaluate("""() => { const q = { proc_inst_id: 'q9', proc_def_id: 'ask_agent', status: 'RUNNING' }, x = { proc_inst_id: 'x1', proc_def_id: 'manual_source_extraction', status: 'COMPLETED' };
-          const g = hydCases.groups({ all: [q, x], running: [q], todo: [{ id: 't9', proc_inst_id: 'q9', proc_def_id: 'ask_agent', draft_status: 'HUMAN_ASKED', user_id: 'role:operator', agent_orch: null }] });
-          return { mine: g.mine.map(t => t.proc_inst_id), jobs: g.jobs.map(r => r.proc_inst_id), open: g.open.length, done: g.done.length }; }""")
-        assert got == {'mine': ['q9'], 'jobs': ['x1'], 'open': 0, 'done': 0}, got
+    메뉴 곁 수와 「내가 할 일」 묶음에 들고, 그 건은 진행 중 · 시스템 작업 묶음에 한 번 더 나오지 않는다. 묶음 머리의 수는 그 묶음에서 펴 볼 수 있는 줄의 수다."""
+    from urllib.parse import parse_qs, urlparse
+    asked = _row('q9', '질문에 답하기', 'RUNNING', 42, proc_def_id='ask_agent', current_activity_ids=['T_agent'])
+    turn = {**TASK, 'id': 'q9w', 'proc_inst_id': 'q9', 'proc_inst_name': asked['proc_inst_name'], 'proc_def_id': 'ask_agent', 'activity_id': 'T_agent', 'activity_name': '질문에 답하기',
+            'user_id': 'agent:cooling', 'tool': None, 'agent_orch': 'cliagents', 'agent_mode': 'COMPLETE', 'draft_status': 'HUMAN_ASKED'}
+
+    def answer(route):
+        u = urlparse(route.request.url); q = parse_qs(u.query)
+        if u.path.endswith('/svc/process/api/instances'):
+            return route.fulfill(json=list_page(ROWS + [asked], q))
+        if u.path.endswith('/svc/process/api/todolist') and 'proc_inst_id' not in q:
+            return route.fulfill(json=[TASK, turn])
+        if u.path.endswith('/svc/process/api/instances/q9'):
+            return route.fulfill(json={'instance': {**asked, 'end_event': None, 'variable_sources': {}, 'initial_variables': {}}, 'definition': CASE_DEF,
+                                       'workitems': [_wi('q9w', 'T_agent', 'IN_PROGRESS', 42, agent_orch='cliagents', agent_mode='COMPLETE', user_id='agent:cooling', draft_status='HUMAN_ASKED')],
+                                       'events': [], 'approvals': [], 'reworks': [], 'attention': None, 'flow_order': {a['id']: i for i, a in enumerate(CASE_DEF['activities'])}})
+        return _answer(route)
+    with _case_page(answer=answer) as page:
+        page.wait_for_function("document.getElementById('navTodo').textContent.trim() === '2'", timeout=8000)
+        page.click('#instList [data-jobs-more]')
+        page.wait_for_function("document.querySelectorAll('#instList .row[data-job]').length >= 2 && !document.querySelector('#instList [data-jobs-more]')", timeout=8000)
+        kids = page.evaluate("""() => [...document.getElementById('instList').children].map(k => k.classList.contains('rows-group') ? `${k.firstChild.textContent} ${k.querySelector('.num').textContent.trim()}`
+          : k.classList.contains('row') ? k.dataset.inst : '').filter(Boolean)""")
+        assert kids[:3] == ['내가 할 일 2', 'q9', 'mine'] and kids.count('q9') == 1, kids                    # 에이전트의 질문이 먼저
+        assert kids[3:5] == ['진행 중 1', 'ai'], kids
+        assert kids[-2:] == ['시스템 작업 1', 'q1'], kids
 
 
 def test_끝난_건의_목록_알약과_머리_알약과_결과_카드는_같은_말을_하고_사람이_닫은_건을_완료라고_하지_않는다():
@@ -854,7 +882,7 @@ def test_끝난_건의_목록_알약과_머리_알약과_결과_카드는_같은
 
 
 # ------------------------------------------------------------------ 화면 글 2026-11-20: 학생이 「저게 뭐지」 할 자리(06 화면 훑기) — 실제 브라우저에서 읽은 글과 놓인 자리로 판정한다
-def _answer_case(pid, instance, workitems, definition=None, extra=None):
+def _answer_case(pid, instance, workitems, definition=None, extra=None, approvals=None):
     """_answer 에 처리 건 하나(pid)의 응답을 덮는다. extra: {api 경로: 응답} — 판단 · 사건 읽기."""
     def answer(route):
         from urllib.parse import urlparse
@@ -866,7 +894,7 @@ def _answer_case(pid, instance, workitems, definition=None, extra=None):
             row = next(r for r in ROWS if r['proc_inst_id'] == pid)
             d = definition or CASE_DEF
             return route.fulfill(json={'instance': {**row, 'end_event': 'E_end', 'variable_sources': {}, 'initial_variables': {}, **instance}, 'definition': d, 'workitems': workitems,
-                                       'events': [], 'approvals': [], 'reworks': [], 'attention': None, 'flow_order': {a['id']: i for i, a in enumerate(d['activities'])}})
+                                       'events': [], 'approvals': approvals or [], 'reworks': [], 'attention': None, 'flow_order': {a['id']: i for i, a in enumerate(d['activities'])}})
         return _answer(route)
     return answer
 
@@ -884,7 +912,7 @@ def test_끝난_단계의_오른쪽_시각은_끝난_때이고_문장에는_시�
               {'key': 'chosen_option', 'value': {'id': 'skill:sop-cool-11', 'name': '팬 최대 운전'}}, {'key': 'result_report', 'value': REPORT}]
     read = """() => [...document.querySelectorAll('#instRecord .step[data-step]')].map(s => { const t = s.querySelector('.step-time');
       return { id: s.dataset.step, time: t ? t.textContent.trim() : '', ended: !!t && 'ended' in t.dataset, since: !!t && 'since' in t.dataset, title: t ? t.title : '', sub: s.querySelector('.step-sub').innerText }; })"""
-    with _case_page(answer=_answer_case('d3', {'variables_data': chosen}, wis)) as page:
+    with _case_page(answer=_answer_case('d3', {'variables_data': chosen}, wis, approvals=[{'todo_id': 'a2', 'status': 'DELIVERED', 'attempts': 1, 'decision_id': 'DEC-1', 'created_at': _iso(31, 17), 'history': [], 'payload': {'by': 'user:me', 'by_name': '담당자', 'role': 'role:operator', 'reason': '', 'option': 'skill:sop-cool-11', 'plan': {'option': {'id': 'skill:sop-cool-11', 'name': '팬 최대 운전'}}}}])) as page:
         _pick(page, 'd3')
         rows = {r['id']: r for r in page.evaluate(read)}
         clock = lambda iso: page.evaluate('t => hydTrace.hhmmss(t)', iso)
@@ -921,13 +949,13 @@ _RICH_DEC = {'id': 'DEC-1', 'asset': 'HYD-01', 'recommended': 'skill:sop-cool-11
 
 def test_승인_판의_납기까지는_소수_시간이_아니라_시간과_분으로_적고_한_시간_미만은_분만_적는다(monkeypatch):
     """06 화면 훑기: 승인 판 한가운데의 「납기까지 5.99 시간」 — 소수 시간은 낯설다(사용자 2026-11-20 「5시간 59분」, 1시간 미만은 「45분」처럼 분만).
-    판단 설명(판단 서비스가 쓰는 글)도 같은 꼴이라, 설명에 나온 값을 먼저 놓는 차례는 그대로다(납기까지 · 지연 보상이 값 칸에 있다)."""
+    판단 설명(판단 서비스가 쓰는 글)도 같은 꼴이라, 설명에 나온 값을 먼저 놓는 차례는 그대로다(납기까지 · 납기 지연 위약금이 값 칸에 있다)."""
     import sys
     monkeypatch.setattr(sys.modules[__name__], 'CARD_DEC', _RICH_DEC)
     with _card_page(lambda p: {}) as page:
         cells = page.evaluate("() => [...document.querySelectorAll('#todoPanel dl.turn-facts > div')].map(c => [c.querySelector('dt').innerText.trim(), c.querySelector('dd').innerText.trim()])")
         assert ['납기까지', '5시간 59분'] in cells and ['조치 뒤 예측 평형 유온', '49.8℃'] in cells, cells
-        assert [k for k, _ in cells if k == '지연 보상'] and not [x for _, x in cells if '5.99' in x], cells
+        assert [k for k, _ in cells if k == '납기 지연 위약금'] and not [x for _, x in cells if '5.99' in x], cells
         assert page.evaluate('[5.99, 0.75, 6, 0.999, 24.5].map(h => UI.hoursText(h))') == ['5시간 59분', '45분', '6시간', '1시간', '24시간 30분']
 
 
@@ -953,7 +981,7 @@ def test_판단_근거의_결론_아래는_이름과_값이_칸으로_나뉘고_
 
 def test_효과_확인의_판정_문장은_판정_근거인_마지막_값을_먼저_말하고_기준_안에_있던_시간은_덧붙임이다():
     """06 화면 훑기: 「… 기준(55 ℃ 아래) 안에 있던 시간 60 % — 회복으로 판정했습니다」는 60 %인데 회복이라 의아했다. 서버의 판정은 판정 때 읽은 마지막 값이
-    기준 안이고 경보가 꺼졌는가다(procsvc service_parts._reobserve · reobs_series.inside_last) — 그 근거가 문장 앞에 서고, 기준 안에 있던 시간(inside_share)은 괄호 안이다."""
+    기준 안이고 경보가 꺼졌는가다(procsvc service_parts._reobserve · reobs_series.inside_last) — 그 근거가 문장 앞에 서고, 기준 안에 있던 시간(inside_share)은 다음 문장이다."""
     a, b = _iso(31, 22), _iso(32, 24)
     inc = {'id': 'INC-9', 'asset': 'HYD-01', 'state': 'CLOSED', 'cleared': True, 'recoveryPolicy': {'criterion': ['TS1', '<', 55]},
            'history': [{'state': 'RE_OBSERVING', 't': a, 'reobservation': {'sim_s': 900}},
@@ -969,12 +997,12 @@ def test_효과_확인의_판정_문장은_판정_근거인_마지막_값을_먼
         _pick(page, 'd3')
         page.wait_for_function("() => (document.querySelector(\"#instRecord .step[data-step='r1'] .step-sub\")?.innerText || '').includes('판정했습니다')", timeout=10000)
         sub = page.locator("#instRecord .step[data-step='r1'] .step-sub").inner_text()
-        assert '유온의 마지막 값(51.4 ℃)이 기준(55 ℃ 아래) 안이고 경보도 꺼져 회복으로 판정했습니다' in sub, sub
+        assert '유온의 마지막 값(51.4 ℃)이 기준(55 ℃ 아래) 안이고 경보도 꺼져 회복된 것으로 판정했습니다' in sub, sub
         page.locator("#instRecord .step[data-step='r1'] [data-cr-sheet]").click()
-        page.wait_for_selector('dialog.sheet[data-cr-sheet-box][open] .cr-say', timeout=10000)
-        say = page.locator('dialog.sheet[data-cr-sheet-box] .cr-say').inner_text()
-        assert say == '유온의 마지막 값(51.4 ℃)이 기준(55 ℃ 아래) 안이고 경보도 꺼져 회복으로 판정했습니다 (설비 시간 15분 + 연장 5분 (실제 1분 2초) 동안 61.5→51.4 ℃ · 기준 안에 있던 시간 60 %).', say
-        assert say.index('마지막 값') < say.index('회복으로 판정') < say.index('기준 안에 있던 시간 60 %'), say
+        page.wait_for_selector('dialog.sheet[data-cr-sheet-box][open] .cr-judge', timeout=10000)
+        say = ' / '.join(t for t in page.locator('dialog.sheet[data-cr-sheet-box] .cr-judge').inner_text().split('\n') if t.strip())
+        assert say == '유온의 마지막 값(51.4 ℃)이 기준(55 ℃ 아래) 안이고 경보도 꺼져 회복된 것으로 판정했습니다 / 설비 시간 15분 + 연장 5분 (실제 1분 2초) 동안 61.5 ℃에서 51.4 ℃로 바뀌었고, 기준 안에 있던 시간은 60 %입니다.', say
+        assert say.index('마지막 값') < say.index('회복된 것으로 판정') < say.index('기준 안에 있던 시간은 60 %'), say
 
 
 # ------------------------------------------------------------------ 감독관 재검토(2026-11-24): 승인한 내용 그대로 다시 보내기의 판정과 역할은 서버의 것

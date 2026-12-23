@@ -2,7 +2,7 @@
 
 대상 다섯: 수업 흐름 A · B · C(it/process/procsvc/course_flows.json 의 BPMN 원문), 기준 흐름 「설비 이상 조치」(definitions/anomaly_response.bpmn),
 「교대 인수인계」(definitions/shift_handover.bpmn — 학생이 수업에서 가져오는 그 파일이 제공 정의 shift_handover 의 그림이기도 하다).
-단계가 하나뿐인 흐름 셋(미지원 경보 현장 검토 · 에이전트에게 질문하기 · 문서 원천의 에이전트 추출 제안)은 그림 파일을 두지 않는다 — 화면이 정의에서 그린다.
+단계가 하나뿐인 흐름 셋(받는 흐름이 없는 경보 검토 · 에이전트에게 질문하기 · 문서 추출)은 그림 파일을 두지 않는다 — 화면이 정의에서 그린다.
 
 읽히는가는 실제 브라우저(Playwright Chromium)에서 화면이 쓰는 보기 부품(vendor/bpmn-js)으로 그린 뒤, 그려진 요소의 좌표로 잰다:
 상자 겹침 · 선이 상자를 지남 · 선 포갬 · 선 교차 · 이름이 상자 · 선 · 다른 이름과 겹침 · 상자 이름 세 줄 이상 · 차선 밖 — 모두 0.
@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from conftest import DEFINITIONS, ROOT, WWW, Served
-from procsvc import bpmn_import, bpmn_store, course_policy as cp
+from procsvc import bpmn_import, bpmn_store, course_policy as cp, effect_parts
 
 BPMN = '{http://www.omg.org/spec/BPMN/20100524/MODEL}'
 DI = '{http://www.omg.org/spec/BPMN/20100524/DI}'
@@ -80,11 +80,12 @@ def test_그림의_이름에_화면_용어가_쓰지_않는_말이_없다(name):
 
 @pytest.mark.parametrize('definition', sorted(cp.COURSE_FLOWS))
 def test_수업_흐름의_결과_요약_틀에_정본이_쓰지_않는_말과_겹친_마침표가_없다(definition):
-    """요약 틀의 사유({approval_reason})는 사람이 적은 문장이라 마침표로 끝날 수 있다 — 그 뒤에 마침표를 또 찍지 않는다."""
+    """요약 틀의 사유({approval_reason})는 사람이 적은 문장이라 마침표로 끝날 수 있다 — 그 글을 넣어 만든 보고에 마침표가 겹치지 않는다."""
     texts = [str(c.get(k)) for t in cp.COURSE_FLOWS[definition][2]['tasks'].values() if isinstance(t, dict)
              for c in [t.get('config') or {}] for k in ('summary', 'title', 'outcome') if c.get(k)]
     assert texts and not [t for t in texts if any(b in t for b in ('작업지시', '재관측', '거절'))]
-    assert not [t for t in texts if '{approval_reason}.' in t]
+    written = [effect_parts.render_report(t, {'approval_reason': '지금은 생산을 멈출 수 없습니다.'}) for t in texts if '{approval_reason}' in t]
+    assert written and not [t for t in written if '..' in t], written
 
 
 # ---------------------------------------------------------------- 정의와 그림이 어긋나지 않는가(기준 흐름 · 교대 인수인계)

@@ -28,7 +28,7 @@ def test_같은_원문이면_차이가_없고_판본_번호만_달라도_차이�
     (lambda d: d['activities'][0].update(instruction='새 지시'), '단계', '지시문'),
     (lambda d: d['activities'][0].update(duration=5), '단계', '예상 시간'),
     (lambda d: d['activities'][0].update(checkpoints=['확인']), '단계', '확인 항목'),
-    (lambda d: d.update(loopPolicy='guarded'), '정의', '반복 허용'),
+    (lambda d: d.update(loopPolicy='guarded'), '정의', '되돌아가는 길'),
     (lambda d: d.update(contractProvenance={'source': 'x'}), '정의', '계약 출처'),
     (lambda d: d.update(somethingNew=1), '정의', '기타 설정(somethingNew)'),
 ])
@@ -44,7 +44,7 @@ def test_폼_항목은_자료형도_한국어로_말한다():
     def edit(d):
         form = next(iter(d['forms'].values()))
         form['fields_json'].append({'key': 'extra', 'type': 'array', 'text': '추가 목록'})
-    change = next(c for c in _changed(edit)['changes'] if c['kind'] == '폼')
+    change = next(c for c in _changed(edit)['changes'] if c['kind'] == '입력 칸')
     assert '추가 목록(목록)' in change['fields'][0]['after'] and 'array' not in change['fields'][0]['after']
 
 

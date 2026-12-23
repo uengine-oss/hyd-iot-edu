@@ -107,7 +107,7 @@ panels = [
     timeseries("이상 점수 · 통계 기반", [sql_target(
         "SELECT time, score AS \"score\" FROM feat_1s WHERE asset='$asset' AND sensor='TS1' AND $__timeFilter(time) ORDER BY time")],
         16, 4, 8, 9, unit="percentunit", colors={"score": PURPLE}, thresholds=[(0.8, CRIT)], ymin=0, ymax=1,
-        desc="TS1·CE·VS1의 표준화 편차(z-score)를 합산한 실습용 점수입니다. 값이 클수록 정상 기준에서 멀어집니다. 학습된 오토인코더의 출력은 아닙니다."),
+        desc="유온(TS1) · 냉각 효율(CE) · 팬 진동(VS1)이 정상 값에서 벗어난 정도(z-score)를 더한 점수입니다. 값이 클수록 평소와 다릅니다."),
 
     timeseries("냉각 효율 CE · 시스템 효율 SE (%)", [sql_target(tag_sql("CE"), "A"), sql_target(tag_sql("SE"), "B")],
                0, 13, 8, 8, unit="percent", colors={"CE": GREEN, "SE": TEAL}, ymin=0, ymax=100),

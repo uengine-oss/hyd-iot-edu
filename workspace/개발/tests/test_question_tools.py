@@ -91,7 +91,7 @@ def test_정기_정비_에이전트의_질문도_수업이_고른_서버만으�
 
 @pytest.mark.parametrize('reads, text', [
     ({'enterprise': ['fgb_no_such_tool']}, '도구 서버 enterprise에 질문에 쓸 수 있는 조회 도구가 없습니다'),
-    ({'fgb-no-such-server': ['query']}, "질문에 쓸 도구 서버 fgb-no-such-server의 도구 목록을 받지 못했습니다 — MCP 서버 'fgb-no-such-server' 가 설정(tenants.mcp)에 없습니다"),
+    ({'fgb-no-such-server': ['query']}, "질문에 쓸 도구 서버 fgb-no-such-server의 도구 목록을 받지 못했습니다 — 「fgb-no-such-server」 서버가 없습니다. 목록을 새로 고치세요"),
     (['neo4j'], '질문 조회 서버 설정을 확인하세요'),
 ], ids=['열 도구 없음', '설정에 없는 서버', '목록이 아님'])
 def test_열_조회_도구가_없거나_서버가_설정에_없으면_까닭과_함께_멈춘다(world, tmp_path, reads, text):
@@ -131,7 +131,7 @@ def test_정해진_조회_도구는_process_를_거쳐_실제_결과를_받는�
 @pytest.mark.parametrize('arguments, text', [
     ({'query': 'RETURN'}, None),
     ({'query': "CREATE (n:FgbProbe) RETURN n"}, None),
-    ({}, '도구 입력이 서버가 정한 입력 형식과 맞지 않습니다'),
+    ({}, '보낼 값이 이 도구가 받는 형식과 다릅니다'),
 ], ids=['질의 문법 오류', '쓰기 질의', '입력 칸 빠짐'])
 def test_도구나_process_가_거절한_호출은_모델이_고칠_수_있게_실패_결과로_돌려준다(world, course_graph, arguments, text):
     """ProcessGPT deepagents tool_retry 처럼 실행을 멈추지 않고 오류 글을 모델에게 돌려준다."""

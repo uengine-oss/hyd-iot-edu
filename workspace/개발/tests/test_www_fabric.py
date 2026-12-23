@@ -31,7 +31,7 @@ SOURCES = [{'id': 'hyd-enterprise', 'label': '업무 DB', 'ok': True, 'read_only
            {'id': 'hyd-timeseries', 'label': '시계열 DB', 'ok': True, 'read_only': True, 'engine': 'TimescaleDB', 'user': 'reader', 'schema': 'public', 'tables': [{'name': 'readings'}]}]
 LINKS = {'graph': {'ok': True}, 'classes': [{'klass': 'Asset', 'label': '설비', 'key': 'code', 'source': 'hyd-enterprise', 'source_label': '업무 DB', 'table': 'assets', 'column': 'code',
                                              'state': 'OK', 'matched': [{'key': 'HYD-01'}], 'unmatched': []}],
-         'inputs': [{'name': '부품 단가', 'state': 'UNBOUND', 'source': 'sys:erp'}]}
+         'inputs': [{'id': 'in:plc-mode', 'name': 'PLC 운전 모드', 'state': 'UNBOUND', 'source': 'sys:erp', 'reason': '출처 시스템만 정해져 있습니다. 표와 열은 「지식 › 문서 등록」의 「업무 DB 표 정의」에서 정합니다.'}]}
 
 
 def test_처음_보이는_보기는_원천과_표이고_숫자_카드_없이_한_줄로_상태를_말하며_고른_줄은_다시_그려도_남는다():
@@ -81,7 +81,8 @@ def test_처음_보이는_보기는_원천과_표이고_숫자_카드_없이_한
             page.wait_for_function("document.querySelector('#fabricView .panel')?.textContent.includes('P-1')", timeout=15000)      # 열 · 최신 행이 온 뒤(그사이 두 번 다시 그린다)
             assert current() == ['parts'] and page.inner_text('#fabricView .pane-title h2') == 'parts'
             page.click("#fabricView [data-fab-tab='links']")
-            assert '판단 입력 1개는 표 · 열이 아직 정해지지 않았습니다' in page.inner_text('#fabricView .fab-line')
+            assert '입력 데이터 1개는 표와 열이 아직 정해지지 않았습니다' in page.inner_text('#fabricView .fab-line')
+            assert '설비 운전 모드' in page.inner_text('#fabricView') and 'PLC 운전 모드' not in page.inner_text('#fabricView')      # 판단에 쓴 값 표와 같은 이름(names.json) — 서버는 지식의 이름을 준다
             page.click("#fabricView [data-fab-tab='sources']")                     # 보기를 바꿨다 와도
             assert current() == ['parts'] and 'P-1' in page.inner_text('#fabricView .panel')
             open_screen(page, 'skills')
@@ -94,7 +95,7 @@ def test_처음_보이는_보기는_원천과_표이고_숫자_카드_없이_한
 
 
 def test_표와_열이_정해지지_않은_판단_입력의_문서_등록_열기는_업무_DB_표_정의_보기로_데려간다():
-    """눌러 보기(2026-11-16): 「표 · 열 미연결 — 표와 열은 문서 등록의 「업무 DB 표 정의」에서 정합니다 [문서 등록 열기]」를 누르면 문서 등록의 「매뉴얼」 보기가 열렸다 —
+    """눌러 보기(2026-11-16): 「표와 열이 정해지지 않음 — 표와 열은 문서 등록의 「업무 DB 표 정의」에서 정합니다 [문서 등록 열기]」를 누르면 문서 등록의 「매뉴얼」 보기가 열렸다 —
     말한 자리와 데려간 자리가 달랐다. 누른 뒤 보이는 보기가 그 줄이 꺽쇠로 말한 이름의 보기여야 한다."""
     from fastapi import FastAPI
     from fastapi.staticfiles import StaticFiles
@@ -127,14 +128,14 @@ def test_표와_열이_정해지지_않은_판단_입력의_문서_등록_열기
             page.locator('#fabricView [role=tab]').nth(2).click()
             go = page.locator('#fabricView button', has_text='문서 등록 열기').first
             go.wait_for(timeout=8000)
-            line = go.evaluate("b => b.parentElement.innerText")
+            line = go.evaluate("b => b.parentElement.nextElementSibling.innerText")      # 제목 밑의 까닭 한 줄
             named = __import__('re').findall(r'「([^」]+)」', line)
             assert named, line
             go.click()
             page.wait_for_selector('#view-knowledge.active', timeout=8000)
             picked = page.locator('#docKinds [role=tab][aria-selected=true]').inner_text().strip()
             panes = page.evaluate("[...document.querySelectorAll('#view-knowledge [data-doc-pane]')].filter(p => !p.hidden).map(p => p.dataset.docPane)")
-            assert picked == named[0] and panes == ['ddl'], (picked, named, panes)
+            assert picked == named[-1] and panes == ['ddl'], (picked, named, panes)
             b.close()
     finally:
         served.close()
@@ -161,7 +162,7 @@ def test_지식_지도와_표_보기는_다른_설비의_센서를_원천에_없
     cell = html.split('PS1 (토출 압력 센서)', 1)[1].split('</td>', 1)[0]
     if other:
         missing, shown = cell.split('<small data-fab-other>', 1)
-        assert 'Reservoirs' not in missing and OTHER_REASON in shown and '1개: Reservoirs (저장 탱크 압력)' in shown, cell
+        assert 'Reservoirs' not in missing and OTHER_REASON in shown and '1개(Reservoirs (저장 탱크 압력))' in shown, cell
     else:
         assert 'data-fab-other' not in html and 'Reservoirs' not in html, cell
 

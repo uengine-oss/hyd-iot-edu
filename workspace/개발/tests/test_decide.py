@@ -310,6 +310,7 @@ def test_승인_역할이_구매_담당이_아닌_구매_절차도_재고_보충
         "MATCH (k:Skill {scope:'purchase'})-[old:APPROVED_BY]->(:Role {id:'role:purchasing'}) WHERE k.executable = true "
         "MATCH (mgr:Role {id:'role:purchasing-mgr'}) CREATE (k)-[new:APPROVED_BY]->(mgr) SET new = properties(old) DELETE old RETURN k.id AS id")
     assert len(moved) == 3, moved
+    world.main._entsim_post('/erp/spare/reset', {'part_no': 'P-PMP-SEAL', 'by': '담당자'})      # 앞 시험이 발주했으면 「재고 보충 필요」가 꺼져 있다 — 수업 시작값에서
     status, out = world.api('POST', '/api/scenario/C/start', {'by': '담당자', 'user_id': 'user:me', 'roles': ['role:purchasing']}, source_loop=True)
     assert status == 200, out
     did = world.agent(out['instance'], 'T_agent')

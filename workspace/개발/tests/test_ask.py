@@ -1,5 +1,6 @@
 """에이전트에게 질문하기(procsvc/ask.py) — 학생 화면에 보이는 준비 · 실패 문장(내부어 없이 할 일), 고를 수 있는 에이전트가 질문에 쓰는 도구 서버,
 답의 수치 · ID 대조 표기."""
+import json
 import re
 import uuid
 from datetime import timedelta
@@ -152,7 +153,7 @@ def test_실행기_상태를_확인하는_동안_에이전트가_질문을_맡�
 
 def test_맡기_전_질문의_상태_문장에는_내부어가_없다(course):
     view = ask_question(course.rt, '설비 HYD-01 의 최근 경보는?')
-    assert (view['state'], view['message']) == ('waiting', '답할 AI 에이전트가 아직 질문을 맡지 않았습니다')
+    assert (view['state'], view['message']) == ('waiting', 'AI 에이전트가 질문을 받기를 기다리는 중입니다')
 
 
 def test_재생_모드에서_저장된_답이_없는_질문은_실패로_남고_끝난_기록_지우기가_그_처리_건을_닫아_지운다(course, worker):
@@ -187,3 +188,22 @@ def test_도구_결과의_실패는_MCP_오류_표시로_가르고_결과_봉투
     """2026-11-25 감사: 결과 봉투(error 칸 · result 가 ok 가 아닌 글)를 모든 서버에 대어, 학생 도구의 맞는 조회를 「조회 실패」로 세고 근거 없는 답이라며
     답을 숨겼다 — 「{"result":"OK"}」까지 「도구가 거절했습니다」였다."""
     assert (ask._failed(output, False, tool) is not None) is failed
+
+
+CAUSE_ROWS = [{'cause': n, 'prior': p, 'why': '원문 ' * 80} for n, p in (('쿨러 핀 오염', .6), ('주변 온도 상승', .2), ('팬 구동 불량', .2))]
+
+
+@pytest.mark.parametrize('wrapped', [
+    CAUSE_ROWS, json.dumps(CAUSE_ROWS, ensure_ascii=False), {'result': json.dumps(CAUSE_ROWS, ensure_ascii=False)}, json.dumps({'result': json.dumps(CAUSE_ROWS)}),
+    [{'type': 'text', 'text': json.dumps(CAUSE_ROWS)}],
+], ids=['값', '글', '껍데기', '두 겹', 'TextContent'])
+def test_실제_조회_결과는_껍데기만_벗기고_끝까지_보낸다(wrapped):
+    out = ask.result_text(wrapped)
+    assert json.loads(out) == CAUSE_ROWS and '팬 구동 불량' in out and '…' not in out
+
+
+def test_실제_조회_결과는_데이터를_껍데기로_잘못_벗기지_않고_한도를_넘으면_말한다():
+    assert json.loads(ask.result_text({'result': 'NG', 'code': 'E-104'})) == {'result': 'NG', 'code': 'E-104'}
+    assert ask.result_text('TS1 48.0 ℃\nCE 84 %') == 'TS1 48.0 ℃\nCE 84 %'                     # 글 결과의 줄바꿈이 남는다
+    long = ask.result_text('가' * (ask.RESULT_MAX + 7))
+    assert long.endswith('(뒤 7자는 싣지 않았습니다)')

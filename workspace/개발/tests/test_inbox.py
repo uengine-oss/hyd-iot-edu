@@ -50,7 +50,7 @@ def test_그_역할이_아닌_사람은_내_역할을_보여_주며_거절한다
 
 
 def test_없는_사람_사용자는_거절한다(repo):
-    with pytest.raises(PermissionError, match='없는 사람'):
+    with pytest.raises(PermissionError, match='등록되지 않은 사용자입니다'):
         inbox.check_actor(repo, 'hyd', 'user:nobody', 'role:operator')
 
 

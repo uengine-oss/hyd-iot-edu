@@ -51,14 +51,13 @@ def test_수업_단계의_막힌_까닭은_서버_문장_그대로다(page):
     served = portal(cp.Phase('course'))
     try:
         opened(page, served)
-        got = page.evaluate("""() => ({assign: hydCourseAccess.assignBlocked('c3_cooling'), start: hydCourseAccess.startBlocked('my_flow'),
-            importing: hydCourseAccess.importBlocked('my_flow'), document: hydCourseAccess.reason('document'),
-            golden: hydCourseAccess.blocked('documents.golden'), open: hydCourseAccess.assignBlocked('ShiftHandover'),
-            question: hydCourseAccess.questionMaxChars, editable: hydCourseAccess.handoverEditable})""")
+        # 막힌 것은 서버가 이름을 준 기본 제공 흐름(closed)뿐이다 — 학생 흐름은 담당도 시작도 열려 있다
+        got = page.evaluate("""() => ({assign: hydCourseAccess.assignBlocked('c3_cooling'), start: hydCourseAccess.startBlocked('anomaly_response'), document: hydCourseAccess.reason('document'),
+            golden: hydCourseAccess.blocked('documents.golden'), mine: [hydCourseAccess.assignBlocked('my_flow'), hydCourseAccess.startBlocked('my_flow'), hydCourseAccess.startBlocked('shift_handover')],
+            question: hydCourseAccess.questionMaxChars})""")
         reasons = cp.Policy.REASONS
-        assert got == {'assign': reasons['assign'], 'start': reasons['start'], 'importing': reasons['import_flow'], 'document': reasons['document'],
-                       'golden': cp.Policy.ACTIONS['documents.golden'], 'open': '', 'question': cp.question_max_chars(),
-                       'editable': {'flow_name': True, 'agent_tasks': list(cp.HANDOVER_AGENT_TASKS)}}
+        assert got == {'assign': reasons['assign'], 'start': reasons['start'], 'document': reasons['document'],
+                       'golden': cp.Policy.ACTIONS['documents.golden'], 'mine': ['', '', ''], 'question': cp.question_max_chars()}
         # PBL 선언이 없던 때에는 메뉴 줄 아래 줄이 없다 — 늘 같은 그 상태는 학생이 읽을 것이 없고, 막힌 까닭은 그 단추를 누를 때 나온다(아래 마지막 시험)
         assert page.inner_text('#courseStatus') == '' and not page.is_visible('#courseStatus')
         assert page.get_attribute('#courseStatus', 'title') is None

@@ -23,9 +23,9 @@ def judged(cause='cause:fouling', fm='fm:cooler-cooling-loss', rec='skill:sop-co
     ({'asset': ' '}, '설비 칸이 비어 있습니다'),
     ({'pattern': None}, '이상 패턴 칸이 비어 있습니다'),
     ({'facts': []}, '가정 사실은 이름 → 값 묶음'),
-    ({'expected': {'cause': 'fouling', 'failure_mode': 'fm:x'}}, '기대 원인(cause:…)과 고장 유형(fm:…)'),
-    ({'allowed_top': []}, '1순위로 허용되는 조치(skill:…)를 하나 이상'),
-    ({'forbidden': [{'skill': 'skill:a', 'expect': 'maybe'}]}, '빠져야 할 조치 1번째 줄은'),
+    ({'expected': {'cause': 'fouling', 'failure_mode': 'fm:x'}}, '기대 원인과 고장 유형을 모두 고르세요'),
+    ({'allowed_top': []}, '1순위로 허용되는 조치를 하나 이상 고르세요'),
+    ({'forbidden': [{'skill': 'skill:a', 'expect': 'maybe'}]}, '빠져야 할 조치 1번째 줄에 조치와 기대'),
     ({'forbidden': [{'skill': 'skill:sop-cool-11', 'expect': 'excluded'}]}, '1순위로 허용되는 조치에도 있습니다'),
     ({'required_evidence': []}, '근거에 있어야 할 지식을 하나 이상'),
 ], ids=['항목 이름', '제목', '설비', '패턴', '가정 사실', '기대 원인', '허용 1순위', '빠질 조치 기대', '허용과 겹침', '근거'])
@@ -182,7 +182,7 @@ def test_지난_처리_건은_정답표_항목의_가정_사실을_하나하나_
     with pytest.raises(ValueError) as e:
         je.match_item([item], candidate)
     said = str(e.value)
-    assert ('읽지 않아 대조할 수 없습니다' in said and 'line_priority' in said) if 'line_priority' not in judged else '정답표 항목이 없습니다' in said, said
+    assert ('읽지 않아 비교할 수 없습니다' in said and 'line_priority' in said) if 'line_priority' not in judged else '정답표 항목이 없습니다' in said, said
 
 
 def test_가정_사실_칸은_기본_제공_현장의_넷에_표_열에_이은_판단_입력을_그_형식의_칸으로_더한다():
@@ -206,3 +206,31 @@ def test_채점_후보는_AI_에이전트의_추천과_사람이_고른_안을_�
     rejected = je.instance_candidate(_case(decision_id='DEC-1'), {'DEC-1': DIAGNOSED}.get)
     assert (chose_other['recommended'], chose_other['chosen_skill']) == ('skill:sop-cool-11', 'skill:sop-cool-14')
     assert (rejected['recommended'], rejected['chosen_skill']) == ('skill:sop-cool-11', None)
+
+
+# ---------------------------------------------------------------- 화면에 내는 글: 상태 코드 · 내부 번호가 새지 않는가
+COOLER_ITEM = je.validate_item({'id': 'item-a', 'title': '쿨러 성능 저하', 'asset': 'HYD-01', 'pattern': 'COOLER_DEGRADATION', 'facts': {}, 'expected': {'cause': 'cause:a', 'failure_mode': 'fm:a'}, 'allowed_top': ['skill:fan'],
+                         'forbidden': [{'skill': 'skill:wash', 'expect': 'not_recommended'}, {'skill': 'skill:load', 'expect': 'excluded'}], 'required_evidence': ['evd:a']})
+COOLER_OPTIONS = [{'id': 'skill:fan', 'rank': 1, 'feasible': True, 'violations': []}, {'id': 'skill:wash', 'rank': 2, 'feasible': True, 'violations': []}, {'id': 'skill:load', 'rank': 3, 'feasible': True, 'violations': []}]
+
+
+def test_정답표의_빠져야_할_조치는_판단에서_어떻게_됐는지_화면_말로_적는다():
+    judged = {'status': 'EVALUATED', 'cause': 'cause:a', 'failure_mode': 'fm:a', 'recommended': 'skill:fan', 'options': COOLER_OPTIONS, 'cited': ['evd:a']}
+    assert [d['got'] for d in je.score_judgement(COOLER_ITEM, judged)['checks']['forbidden']['detail']] == ['2순위', '제외되지 않고 3순위']
+
+
+def test_판단이_나오지_않았으면_상태_코드가_아니라_판단_없음이라고_적는다():
+    held = je.score_judgement(COOLER_ITEM, je.withheld('판단 보류: 근거가 없습니다'))
+    assert held['score'] == 0 and [d['got'] for d in held['checks']['forbidden']['detail']] == ['판단 없음', '판단 없음'], held
+
+
+def test_정답표에서_고를_조치에_판단이_후보로_삼지_않는_참고_절차와_업무_거래를_표시한다():
+    """정답표의 「1순위로 허용되는 조치」 고르기에 90개가 나왔고 그 가운데 판단이 낼 수 있는 조치는 19개였다. 표시(reference)가 있는 것은 화면이 고르기에서 빼고 이름을 보일 때만 쓴다."""
+    rows = [{'id': 'skill:fan', 'props': {'name': '팬 최대 운전', 'kind': 'control'}}, {'id': 'skill:doc', 'props': {'name': '참고 절차', 'kind': 'reference'}},
+            {'id': 'skill:po', 'props': {'name': '발주', 'kind': 'transaction'}}, {'id': 'skill:off', 'props': {'name': '실행하지 않음', 'executable': False}}]
+    assert je.golden_choices(rows)['skill'] == [{'id': 'skill:fan', 'name': '팬 최대 운전'}, *({'id': i, 'name': n, 'reference': True} for i, n in (('skill:doc', '참고 절차'), ('skill:po', '발주'), ('skill:off', '실행하지 않음')))]
+
+
+def test_경로_안내에_개발자_말과_줄표로_이은_긴_문장이_없다():
+    for text in je.PATH_NOTES.values():
+        assert '조치 카드' not in text and '흔들리' not in text and ' — ' not in text, text

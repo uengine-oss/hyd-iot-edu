@@ -1,14 +1,13 @@
 """수업 경계 정본(procsvc/course_policy.py) — 수업 단계에서 허용 · 거절, 강사 서명으로 PBL을 푼 뒤, 기한이 지난 뒤, 학생이 스스로 풀려 할 때.
 
 강사 비밀 키는 저장소에 없다. 서명이 실제로 도는지는 테스트마다 그때 만든 임시 키 쌍으로 확인한다(load_phase 의 keys 인자).
-시계는 바깥이라 대체한다(Policy 의 clock — 기한 판정). 흐름 그림 비교는 실제 bpmn-js 17.11.1 로 저장한 제공 교대 그림 셋(data/bpmn)과
+시계는 바깥이라 대체한다(Policy 의 clock — 기한 판정). 제공 교대 그림을 그대로 가져왔는지는 실제 bpmn-js 17.11.1 로 저장한 그림 셋(data/bpmn)과
 그것을 Camunda Modeler 식(incoming/outgoing · exporter)으로 다시 쓴 그림 · 구조를 바꾼 그림으로 판정한다.
 문지기(쓰기 요청 판정)는 실제 미들웨어를 작은 FastAPI 앱에 붙여 확인한다 — 뒤 라우트는 통과했다는 표시만 돌려준다.
 """
 import base64
 import json
 import re
-from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -138,9 +137,6 @@ def test_기한이_지난_뒤에는_수업_밖_AI_단계를_다시_거절한다(
     ('c3_cooling', 'T_agent', 'c3_cooling/T_agent'),
     ('c3_pm', 'T_agent', 'c3_pm/T_agent'),
     ('c3_spare', 'T_agent', 'c3_spare/T_agent'),
-    ('ShiftHandover', 'task_draft', 'handover/draft-1'),
-    ('ShiftHandover', 'task_draft_r2', 'handover/draft-2'),
-    ('ShiftHandover', 'task_draft_r3', 'handover/draft-3'),
     ('shift_handover', 'task:draft', 'handover/draft-1'),
     ('shift_handover', 'task:draft-r2', 'handover/draft-2'),       # 결함 1: 보완 요청 뒤 초안이 막히던 자리
     ('shift_handover', 'task:draft-r3', 'handover/draft-3'),
@@ -204,13 +200,13 @@ def test_수업_모델은_관문이_실제로_부르는_모델과_같은_값이�
     assert cp.COURSE_MODEL == course_ledger.POLICY['model'] == COURSE.view()['model']
 
 
-@pytest.mark.parametrize('definition', ['ShiftHandover', 'shift_handover'])
-def test_수업_단계에서_교대_단계에는_내_에이전트를_배정한다(definition):
+@pytest.mark.parametrize('definition', ['ShiftHandover', 'shift_handover', 'my_cooling'])
+def test_수업_단계에서_교대_단계와_내_흐름의_단계에는_내_에이전트를_배정한다(definition):
     COURSE.assign(definition)
 
 
-@pytest.mark.parametrize('definition', ['c3_cooling', 'anomaly_response', 'my_cooling', None])
-def test_수업_단계에서_교대_밖_배정은_서버_까닭으로_거절된다(definition):
+@pytest.mark.parametrize('definition', ['c3_cooling', 'anomaly_response', 'manual_golden_check', None])
+def test_수업_단계에서_다른_기본_제공_흐름의_배정은_서버_까닭으로_거절된다(definition):
     with pytest.raises(cp.AccessDenied) as refused:
         COURSE.assign(definition)
     assert str(refused.value) == cp.Policy.REASONS['assign']
@@ -221,13 +217,13 @@ def test_PBL_단계에서는_어느_단계에나_내_에이전트를_배정한�
     PBL.assign(definition)
 
 
-@pytest.mark.parametrize('definition', sorted(cp.COURSE_DEFINITIONS))
-def test_수업_단계에서_준비된_흐름은_시작된다(definition):
+@pytest.mark.parametrize('definition', [*sorted(cp.COURSE_DEFINITIONS), 'ShiftHandover', 'my_cooling', 'Process_1abc'])
+def test_수업_단계에서_준비된_흐름과_내_흐름은_시작된다(definition):
     COURSE.start(definition)
 
 
-@pytest.mark.parametrize('definition', ['anomaly_response', 'my_cooling', 'alert_triage', ''])
-def test_수업_단계에서_준비되지_않은_흐름의_시작은_서버_까닭으로_거절된다(definition):
+@pytest.mark.parametrize('definition', ['anomaly_response', 'alert_triage', 'ask_agent', 'manual_source_extraction', ''])
+def test_수업_단계에서_다른_화면이나_경보가_여는_기본_제공_흐름의_시작은_서버_까닭으로_거절된다(definition):
     with pytest.raises(cp.AccessDenied) as refused:
         COURSE.start(definition)
     assert str(refused.value) == cp.Policy.REASONS['start']
@@ -238,7 +234,7 @@ def test_PBL_단계에서는_어느_흐름이나_시작된다(definition):
     PBL.start(definition)
 
 
-# ---------------------------------------------------------------- 흐름 그림: 이름 · 배치만 바꾼 것만 제공 교대와 같다(P5-12 · P2-25)
+# ---------------------------------------------------------------- 흐름 그림: 이름 · 배치만 바꾼 제공 교대 그림은 제공한 단계 설정으로 시작한다(P5-12 · P2-25)
 def bpmn(name):
     return (BPMN_DIR / f'ShiftHandover_bpmnjs17_{name}.bpmn').read_text(encoding='utf8')
 
@@ -262,8 +258,11 @@ def camunda_style(xml):
     ('Camunda Modeler 식 incoming/outgoing · exporter', lambda: camunda_style(bpmn('renamed'))),
     ('저장소의 제공 원본 그대로', lambda: HANDOVER_XML),
 ])
-def test_수업_단계에서_이름_배치만_바꿔_저장한_교대_그림은_가져온다(name, make):
-    COURSE.import_flow(make(), 'ShiftHandover')
+def test_이름_배치만_바꿔_저장한_교대_그림은_제공한_단계_설정을_채운다(name, make):
+    assert cp.provided_handover(make())
+    filled = cp.imported_mapping(make(), {'name': '내 교대 인수인계', 'tasks': {}}, had_draft=False)
+    assert filled == dict(HANDOVER_MAPPING, name='내 교대 인수인계')                    # 흐름 이름은 그림에 적은 것
+    assert cp.imported_mapping(make(), {'name': '2조 교대', 'tasks': {}}, had_draft=True) == {'name': '2조 교대', 'tasks': {}}   # 다시 가져온 그림은 앞 설정 그대로
 
 
 def test_Camunda_식으로_다시_쓴_그림은_실제로_incoming_outgoing을_담는다():
@@ -272,40 +271,32 @@ def test_Camunda_식으로_다시_쓴_그림은_실제로_incoming_outgoing을_�
 
 
 STRUCTURE_CHANGES = [
-    ('선이 가는 곳을 바꿈', lambda x: x.replace('sourceRef="gw_sender" targetRef="ev_rejected"', 'sourceRef="gw_sender" targetRef="ev_followup"'), '연결선'),
-    ('선을 지움', lambda x: re.sub(r'\s*<bpmn:sequenceFlow id="seq_8" [^>]*/>', '', x, count=1), '연결선'),
-    ('단계를 더함', lambda x: x.replace('</bpmn:process>', '<bpmn:userTask id="task_extra" name="추가 단계" /></bpmn:process>', 1), '단계'),
-    ('단계 종류를 바꿈', lambda x: x.replace('<bpmn:userTask id="task_draft" ', '<bpmn:serviceTask id="task_draft" ', 1), '단계'),
-    ('단계 id 를 바꿈', lambda x: x.replace('"task_sender"', '"task_sender_x"'), '단계'),
-    ('분기에 기본 선을 둠', lambda x: x.replace('<bpmn:exclusiveGateway id="gw_sender" ', '<bpmn:exclusiveGateway id="gw_sender" default="seq_5" ', 1), '분기'),
+    ('선이 가는 곳을 바꿈', lambda x: x.replace('sourceRef="gw_sender" targetRef="ev_rejected"', 'sourceRef="gw_sender" targetRef="ev_followup"')),
+    ('선을 지움', lambda x: re.sub(r'\s*<bpmn:sequenceFlow id="seq_8" [^>]*/>', '', x, count=1)),
+    ('단계를 더함', lambda x: x.replace('</bpmn:process>', '<bpmn:userTask id="task_extra" name="추가 단계" /></bpmn:process>', 1)),
+    ('단계 종류를 바꿈', lambda x: x.replace('<bpmn:userTask id="task_draft" ', '<bpmn:serviceTask id="task_draft" ', 1)),
+    ('단계 id 를 바꿈', lambda x: x.replace('"task_sender"', '"task_sender_x"')),
+    ('분기에 기본 선을 둠', lambda x: x.replace('<bpmn:exclusiveGateway id="gw_sender" ', '<bpmn:exclusiveGateway id="gw_sender" default="seq_5" ', 1)),
     ('선에 조건식을 붙임', lambda x: re.sub(r'(<bpmn:sequenceFlow id="seq_3" [^>]*?) />',
-                                         r'\1><bpmn:conditionExpression>${sender_decision == "approve"}</bpmn:conditionExpression></bpmn:sequenceFlow>', x, count=1), '연결선'),
+                                         r'\1><bpmn:conditionExpression>${sender_decision == "approve"}</bpmn:conditionExpression></bpmn:sequenceFlow>', x, count=1)),
     ('시한(경계 타이머)을 붙임', lambda x: x.replace('</bpmn:process>', '<bpmn:boundaryEvent id="b_late" attachedToRef="task_sender"><bpmn:timerEventDefinition>'
-                                                 '<bpmn:timeDuration>PT10M</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:boundaryEvent></bpmn:process>', 1), '시한'),
+                                                 '<bpmn:timeDuration>PT10M</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:boundaryEvent></bpmn:process>', 1)),
 ]
 
 
-@pytest.mark.parametrize('name, change, says', STRUCTURE_CHANGES, ids=[c[0] for c in STRUCTURE_CHANGES])
-def test_수업_단계에서_구조를_바꾼_교대_그림은_어디가_다른지_말하며_거절된다(name, change, says):
+@pytest.mark.parametrize('name, change', STRUCTURE_CHANGES, ids=[c[0] for c in STRUCTURE_CHANGES])
+def test_구조를_바꾼_교대_그림도_가져오되_단계_설정은_대신_채우지_않는다(name, change):
+    """학생 이름의 흐름은 모두 연다(사용자 2026-12-23) — 전에는 제공 그림에서 이름 · 배치만 바꾼 것만 받았다."""
     xml = change(bpmn('renamed'))
-    assert xml != bpmn('renamed')
-    with pytest.raises(cp.AccessDenied, match=says):
-        COURSE.import_flow(xml, 'ShiftHandover')
+    assert xml != bpmn('renamed') and not cp.provided_handover(xml)
+    for policy, did in ((COURSE, 'ShiftHandover'), (COURSE, 'my_flow'), (PBL, 'my_flow')):
+        policy.import_flow(xml, did)
+    assert cp.imported_mapping(xml, {'name': '가', 'tasks': {}}, had_draft=False) == {'name': '가', 'tasks': {}}
 
 
-@pytest.mark.parametrize('name, change, says', STRUCTURE_CHANGES, ids=[c[0] for c in STRUCTURE_CHANGES])
-def test_PBL_단계에서는_구조를_바꾼_그림도_가져온다(name, change, says):
-    PBL.import_flow(change(bpmn('renamed')), 'my_flow')
-
-
-@pytest.mark.parametrize('name, xml, says', [
-    ('깨진 XML', HANDOVER_XML[: len(HANDOVER_XML) // 2], '읽을 수 없는'),
-    ('DOCTYPE 이 든 그림', '<!DOCTYPE x>' + HANDOVER_XML, '읽을 수 없는'),
-    ('글이 아님', None, '글이 필요'),
-])
-def test_읽을_수_없는_그림은_수업_단계에서_까닭과_함께_거절된다(name, xml, says):
-    with pytest.raises(cp.AccessDenied, match=says):
-        COURSE.import_flow(xml, 'ShiftHandover')
+def test_글이_아닌_그림은_까닭과_함께_거절된다():
+    with pytest.raises(cp.AccessDenied, match='글이 필요'):
+        COURSE.import_flow(None, 'ShiftHandover')
 
 
 @pytest.mark.parametrize('policy', [COURSE, PBL], ids=['수업', 'PBL'])
@@ -321,71 +312,11 @@ def test_한도_글자_그대로의_그림은_크기로_거절되지_않는다()
     COURSE.import_flow(exactly, 'ShiftHandover')
 
 
-def test_수업_단계에서_교대_말고_다른_흐름_id로_가져오면_거절된다():
+@pytest.mark.parametrize('definition', ['c3_cooling', 'shift_handover', 'anomaly_response', 'legacy_column_meaning'])
+def test_기본_제공_흐름의_이름으로는_가져오지_못한다(definition):
     with pytest.raises(cp.AccessDenied) as refused:
-        COURSE.import_flow(HANDOVER_XML, 'my_cooling')
-    assert str(refused.value) == cp.Policy.REASONS['import_flow']
-
-
-# ---------------------------------------------------------------- 흐름 연결(매핑): 흐름 이름 · 세 초안 에이전트만 바꿀 수 있다
-def _mapping(**changes):
-    mapping = deepcopy(HANDOVER_MAPPING)
-    for key, value in changes.items():
-        if key == 'agent':
-            for task in cp.HANDOVER_AGENT_TASKS:
-                mapping['tasks'][task]['agent'] = value
-        else:
-            mapping[key] = value
-    return mapping
-
-
-def _sender_part_changed():
-    mapping = _mapping()
-    mapping['tasks']['task_sender']['part'] = 'part:other'
-    return mapping
-
-
-@pytest.mark.parametrize('name, mapping', [
-    ('제공 연결 그대로', _mapping()),
-    ('흐름 이름만 바꿈', _mapping(name='우리 반 교대 인수인계')),
-    ('흐름 이름 1자', _mapping(name='가')),
-    ('흐름 이름 160자', _mapping(name='가' * 160)),
-    ('세 초안 단계에 내 에이전트', _mapping(agent='agent:u-1a2b3c4d')),
-])
-def test_수업_단계의_교대_등록은_흐름_이름과_세_초안_에이전트만_바꾼_연결을_받는다(name, mapping):
-    COURSE.register_flow('ShiftHandover', bpmn('renamed'), mapping)
-
-
-@pytest.mark.parametrize('name, mapping, says', [
-    ('흐름 이름이 빔', _mapping(name=''), '흐름 이름'),
-    ('흐름 이름이 161자', _mapping(name='가' * 161), '흐름 이름'),
-    ('에이전트 칸이 에이전트 id 모양이 아님', _mapping(agent='user:me'), '에이전트'),
-    ('시작 조건을 바꿈', _mapping(start={'kind': 'alert', 'patterns': ['PUMP_LEAKAGE']}), '시작 입력 항목'),
-    ('분기 조건을 바꿈', _mapping(flows={}), '분기 조건'),
-    ('사람 단계의 부품을 바꿈', _sender_part_changed(), '인계자 검토'),
-    ('연결이 객체가 아님', None, '모양'),
-])
-def test_수업_단계의_교대_등록은_다른_칸을_바꾼_연결을_바뀐_곳과_함께_거절한다(name, mapping, says):
-    with pytest.raises(cp.AccessDenied, match=says):
-        COURSE.register_flow('ShiftHandover', bpmn('renamed'), mapping)
-
-
-@pytest.mark.parametrize('name, mapping', [('시작 조건을 바꿈', _mapping(start={'kind': 'alert'})), ('사람 단계의 부품을 바꿈', _sender_part_changed())])
-def test_PBL_단계의_교대_등록은_어느_칸을_바꿔도_받는다(name, mapping):
-    PBL.register_flow('ShiftHandover', bpmn('renamed'), mapping)
-
-
-@pytest.mark.parametrize('policy', [COURSE, PBL], ids=['수업', 'PBL'])
-def test_대용량_연결은_두_단계_모두_등록에서_거절된다(policy):
-    mapping = _mapping(name='가')
-    mapping['tasks']['task_draft']['note'] = '가' * cp.TEXT_MAX
-    with pytest.raises(cp.AccessDenied, match='흐름의 단계 설정은 '):
-        policy.register_flow('ShiftHandover', HANDOVER_XML, mapping)
-
-
-def test_수업_단계의_교대_등록은_구조를_바꾼_그림도_거절한다():
-    with pytest.raises(cp.AccessDenied, match='연결선'):
-        COURSE.register_flow('ShiftHandover', STRUCTURE_CHANGES[0][1](bpmn('renamed')), _mapping())
+        COURSE.import_flow(HANDOVER_XML, definition)
+    assert str(refused.value) == cp.Policy.REASONS['edit_flow']
 
 
 # ---------------------------------------------------------------- 문서
@@ -429,13 +360,17 @@ def test_PBL_단계에서는_그_행동이_열린다(key):
 def test_수업_단계의_표는_막힌_행동과_목록_판정마다_거절_응답과_같은_까닭을_준다():
     view = COURSE.view()
     assert all(not v['allowed'] and v['reason'] == cp.Policy.ACTIONS[k] for k, v in view['actions'].items())
-    for key, refuse in (('assign', lambda: COURSE.assign('c3_cooling')), ('start', lambda: COURSE.start('my_flow')),
-                        ('import_flow', lambda: COURSE.import_flow(HANDOVER_XML, 'my_flow')), ('document', lambda: COURSE.document('0' * 64))):
+    for key, refuse in (('assign', lambda: COURSE.assign('c3_cooling')), ('start', lambda: COURSE.start('alert_triage')), ('document', lambda: COURSE.document('0' * 64))):
         with pytest.raises(cp.AccessDenied) as refused:
             refuse()
         assert view['reasons'][key] == str(refused.value)
-    assert view['assignable_definitions'] == sorted(cp.HANDOVER_DEFINITIONS)
-    assert view['handover_editable'] == {'flow_name': True, 'agent_tasks': ['task_draft', 'task_draft_r2', 'task_draft_r3']}
+    for key, judge in (('assign', COURSE.assign), ('start', COURSE.start)):           # 막힌 id 목록은 실제 판정과 같다
+        for definition in cp.provided_ids() | {'ShiftHandover', 'my_flow'}:
+            if definition in view['closed'][key]:
+                with pytest.raises(cp.AccessDenied):
+                    judge(definition)
+            else:
+                judge(definition)
 
 
 def test_표의_제공_문서는_포털이_내주는_파일이고_그_파일만_수업_문서로_받는다():
@@ -450,8 +385,7 @@ def test_표의_제공_문서는_포털이_내주는_파일이고_그_파일만_
 def test_PBL_단계의_표는_막힌_것도_까닭도_없다():
     view = PBL.view()
     assert all(v['allowed'] and v['reason'] is None for v in view['actions'].values())
-    assert [view[k] for k in ('assignable_definitions', 'startable_definitions', 'importable_flow', 'documents', 'reasons',
-                              'handover_editable')] == [None] * 6
+    assert [view[k] for k in ('closed', 'documents', 'reasons')] == [None] * 3
 
 
 @pytest.mark.parametrize('policy', [COURSE, PBL], ids=['수업', 'PBL'])
@@ -502,9 +436,16 @@ GATE_CASES = [
     ('DELETE', '/api/flows/ShiftHandover', {}, True, True),
     ('POST', '/api/flows/reset', {}, True, True),
     ('PUT', '/api/flows/ShiftHandover/mapping', {'mapping': {}}, True, True),   # 매핑 초안 저장 — 등록 때 검사(D2-02)
-    ('PUT', '/api/flows/my_cooling/mapping', {'mapping': {}}, False, True),
-    ('POST', '/api/flows/my_cooling/register', {}, False, True),
-    ('POST', '/api/process/definitions/my_cooling/deploy', {'version': '1'}, False, True),
+    ('PUT', '/api/flows/my_cooling/mapping', {'mapping': {}}, True, True),              # 내 흐름은 넣기부터 시작까지 연다
+    ('POST', '/api/flows/my_cooling/register', {}, True, True),
+    ('POST', '/api/flows/my_cooling/withdraw', {}, True, True),
+    ('POST', '/api/process/definitions/my_cooling/deploy', {'version': '1'}, True, True),
+    ('POST', '/api/instances/start', {'definition_id': 'my_cooling', 'version': '1'}, True, True),
+    ('PUT', '/api/agent-assignments', {'definition_id': 'my_cooling', 'activity_id': 'A1'}, True, True),
+    ('PUT', '/api/flows/c3_cooling/mapping', {'mapping': {}}, False, True),             # 기본 제공 흐름은 읽기만(PBL 은 흐름 API 가 거절한다)
+    ('POST', '/api/flows/c3_cooling/register', {}, False, True),
+    ('POST', '/api/flows/c3_cooling/withdraw', {}, False, True),
+    ('POST', '/api/process/definitions/shift_handover/deploy', {'version': '1'}, False, True),
     ('POST', '/api/process/definitions/ShiftHandover/deploy', {'version': '1'}, True, True),
     ('POST', '/api/process/definitions', {'definition': {'processDefinitionId': 'my_cooling'}}, False, True),
     ('POST', '/api/instances/start', {'definition_id': 'c3_cooling', 'version': '1'}, True, True),
@@ -530,9 +471,9 @@ def test_문지기는_단계마다_행동별로_통과시키거나_까닭과_함
 
 
 @pytest.mark.parametrize('method, path, body, reason', [
-    ('PUT', '/api/flows/my_cooling/mapping', {'mapping': {}}, 'edit_flow'),
-    ('POST', '/api/process/definitions/my_cooling/deploy', {'version': '1'}, 'deploy_flow'),
-    ('POST', '/api/process/definitions/my_cooling/rollback', {}, 'deploy_flow'),
+    ('PUT', '/api/flows/c3_cooling/mapping', {'mapping': {}}, 'edit_flow'),
+    ('POST', '/api/process/definitions/c3_cooling/deploy', {'version': '1'}, 'edit_flow'),
+    ('POST', '/api/process/definitions/c3_cooling/rollback', {}, 'edit_flow'),
     ('POST', '/api/process/definitions', {'definition': {'processDefinitionId': 'my_cooling'}}, 'define_flow'),
 ])
 def test_수업_단계의_흐름_편집_거절은_그_행동에_맞는_까닭을_말한다(method, path, body, reason):
@@ -640,23 +581,6 @@ def test_수업_단계의_막힌_까닭은_학생이_읽는_말로_쓴다(action
     text = {**cp.Policy.REASONS, **cp.Policy.ACTIONS}[action]
     assert not any(w in text for w in ('흐름 id', ' id ', 'id)')), text
     assert not any(w in text for w in ('수업', '실습', '강사', '녹화')), text
-    assert cp.OPEN_PHASE == 'PBL 기간' and f'{cp.OPEN_PHASE}에 ' in text, text
+    # 기본 제공 흐름을 고치지 않는 것은 언제 열리는 일이 아니라 늘 그렇다 — 대신 할 길을 말한다
+    assert cp.OPEN_PHASE == 'PBL 기간' and (f'{cp.OPEN_PHASE}에 ' in text or action == 'edit_flow' and '[흐름 가져오기]로 넣으세요' in text), text
     assert text.endswith('.') and '. ' not in text and '지금' not in text, text
-
-
-def test_제공_그림과_다른_곳을_말하는_문장은_낱말에_맞는_조사를_쓴다():
-    """전에는 「단계이(가) 원본과 다릅니다 · 시작이(가) …」처럼 조사 자리표시가 학생 화면에 그대로 보였다."""
-    changed = cp.handover_structure_changes(HANDOVER_XML.replace('ShiftHandover', 'MyFlow').replace('<bpmn:userTask id="task_draft"', '<bpmn:task id="task_draft"'))
-    assert changed and all('이(가)' not in line for line in changed), changed
-    assert '흐름 식별 이름이 원본과 다릅니다' in changed and '단계가 원본과 다릅니다' in changed, changed
-
-
-def test_수업_단계에서_처음_가져온_교대_그림의_흐름_이름은_그림에_적은_이름이다():
-    """2026-12-11 전수 점검: 가져오기 안내대로 bpmn.io 에서 흐름 이름을 「내 교대 인수인계」로 바꿔 가져오면, 제공 연결의 이름(「교대 인수인계」)이
-    덮어 학생이 바꾼 이름이 사라졌다(PBL 가져오기는 그림의 이름을 쓴다). 다시 가져오면 앞 초안에서 학생이 정한 이름을 잇는다."""
-    first = COURSE.imported_mapping({}, None, '내 교대 인수인계')
-    assert first['name'] == '내 교대 인수인계'
-    assert {k: v for k, v in first.items() if k != 'name'} == {k: v for k, v in cp.HANDOVER['mapping'].items() if k != 'name'}
-    assert COURSE.imported_mapping({}, None, '   ')['name'] == cp.HANDOVER['mapping']['name'], '이름 없는 그림은 제공 이름'
-    assert COURSE.imported_mapping({}, {'name': '2조 교대'}, '내 교대 인수인계')['name'] == '2조 교대'
-    assert cp.handover_mapping_changes(first) == []

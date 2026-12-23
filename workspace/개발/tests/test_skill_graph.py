@@ -117,7 +117,8 @@ def test_화면에서_고장_유형에_연결한_작업지시_조치_방법은_�
     mine = cards.get('skill:sop-my-21')
     assert mine, f"화면에서 만든 조치 방법이 후보에 없다: {sorted(cards)}"
     assert {'skill:sop-cool-11', 'skill:sop-cool-14'} <= set(cards), '수업 문서의 후보는 그대로다'
-    assert mine['feasible'] and mine['window']['immediate'] is True and mine['approver']['id'] == 'role:maint-mgr'
+    assert mine['feasible'] and mine['approver']['id'] == 'role:maint-mgr'
+    assert mine['window'].get('undecided') is True and 'immediate' not in mine['window'], mine['window']      # 단계에 설비를 세우는지도 언제인지도 적지 않았다 — 「즉시」로 채우지 않는다
     assert [(a['code'], a['value']) for a in mine['actions']] == [('WO_CREATE', 'SOP-MY-21')]
     from procsvc.instances import action_kind
     from procsvc.work_orders import request_for_option

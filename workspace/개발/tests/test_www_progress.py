@@ -183,16 +183,16 @@ def test_기준으로_되돌리기_화면은_요청에_요청_번호를_싣고_�
             page.locator('#cfgReset').click()
             assert page.locator('#cfgResetScope').input_value() == 'all' and page.locator('#cfgResetScope option').count() == 5      # 전체가 기본, 종류 하나만 되돌리는 범위 넷
             what = page.inner_text('#cfgResetWhat')
-            assert '내가 적재한 문서의 지식' in what and '업무 DB 표 정의' in what and '화면에서 만든 조치 방법' in what
+            assert '내가 등록한 문서의 지식' in what and '업무 DB 표 정의' in what and '화면에서 만든 조치 방법' in what
             assert page.locator('#cfgResetWhat [data-reset-keeps]').count() == 1 and '처리 건과 처리 건 기록' in page.inner_text('#cfgResetWhat [data-reset-keeps]')
             # 범위를 바꾸면 그 범위가 지우는 것만 말한다(전체의 목록이 남아 있지 않다)
             page.select_option('#cfgResetScope', 'flows')
-            assert '내가 가져온 흐름과 판본' in page.inner_text('#cfgResetWhat') and '내가 적재한 문서의 지식' not in page.inner_text('#cfgResetWhat')
+            assert '내가 가져온 흐름과 판본' in page.inner_text('#cfgResetWhat') and '내가 등록한 문서의 지식' not in page.inner_text('#cfgResetWhat')
             page.select_option('#cfgResetScope', 'all')
             said = page.inner_text('dialog.confirm-dialog')
             # 확인 창은 지우는 것과 남는 것(그리고 그것을 되돌리는 자리)을 둘 다 말한다. 지식은 이제 지우는 쪽이다 — 「남는 것」에서 문서 등록 · 조치 방법을 가리키지 않는다
             lost, kept = said.split('남는 것', 1)
-            assert '내가 적재한 문서의 지식' in lost and '화면에서 만든 조치 방법' in lost and '업무 DB 표 정의' in lost
+            assert '내가 등록한 문서의 지식' in lost and '화면에서 만든 조치 방법' in lost and '업무 DB 표 정의' in lost
             assert '「지식 › 문서 등록」' not in said and '「지식 › 조치 방법」' not in said and '이 단추만으로 처음 상태가 되지는 않습니다' not in said
             assert '지운 흐름으로 끝난 처리 건만 목록에서 숨깁니다' in kept and '「유압 설비 › 결함 시뮬레이션」의 [설비 초기화] · [업무 데이터 초기화]' in kept and '기본 제공 문서의 지식' in kept
             assert '업무분장' not in said and 'A · B · C' not in said
@@ -204,8 +204,8 @@ def test_기준으로_되돌리기_화면은_요청에_요청_번호를_싣고_�
             [body] = job.bodies
             assert body['by'] == 'user:me' and progress.read(body['request_id'])['state'] == 'running'      # 화면이 실은 번호의 기록을 서버가 연다
             assert [k for k, _ in plan[:4]] == ['check', 'knowledge_reset', 'deploy_reset', 'flows_reset']      # 지식을 맨 먼저 되돌린다(서버 _reset_steps)
-            job.do(lambda p: (p.done('check', '막는 처리 건 없음'), p.start('knowledge_reset'), p.done('knowledge_reset', '적재한 문서 판본 1개'),
-                              p.start('deploy_reset'), p.done('deploy_reset', '이미 기준 흐름입니다'), p.start('flows_reset')))
+            job.do(lambda p: (p.done('check', '막는 처리 건 없음'), p.start('knowledge_reset'), p.done('knowledge_reset', '등록한 문서 판본 1개'),
+                              p.start('deploy_reset'), p.done('deploy_reset', '이미 처음 상태입니다.'), p.start('flows_reset')))
             _wait_steps(page, '#cfgResetResult', ['ok:' + names['check'], 'ok:' + names['knowledge_reset'], 'ok:' + names['deploy_reset'], 'run:' + names['flows_reset']]
                         + ['wait:' + label for key, label in plan[4:]])
             assert page.locator('#cfgReset').is_disabled() and page.inner_text('#cfgReset').startswith('되돌리는 중')
@@ -220,7 +220,7 @@ def test_기준으로_되돌리기_화면은_요청에_요청_번호를_싣고_�
             shown = page.inner_text('#cfgResetResult')
             for line in summary['removed'] + summary['kept']:
                 assert line in shown, line
-            assert '적재한 문서 판본 1개' in shown and '화면에서 만든 조치 방법 1개' in shown and '내 도구 서버 1개와 비밀 값 1개' in shown and '지금 단계에서는 도구 서버를 등록할 수 없습니다' in shown
+            assert '등록한 문서 판본 1개' in shown and '화면에서 만든 조치 방법 1개' in shown and '내 도구 서버 1개와 비밀 값 1개' in shown and '지금 단계에서는 도구 서버를 등록할 수 없습니다' in shown
             assert 'HM-8_cooler-fan-manual.md' in page.inner_text('#cfgResetResult [data-reset-missing]') and '「지식 › 문서 등록」의 제공 문서에서 골라 다시 넣으세요' in shown
             assert page.locator('#cfgResetResult details.fold').count() == 1 and not page.locator('#cfgResetResult details.fold .evid').is_visible()      # 단계별 결과는 접혀 있다
             assert page.locator('#cfgResetResult .lv-step').count() == 0 and not page.locator('#cfgReset').is_disabled()
@@ -259,7 +259,7 @@ def test_내_구성_파일_불러오기_화면은_파일과_요청_번호를_싣
             chooser.value.set_files(pick)
             page.wait_for_selector('dialog.confirm-dialog[open] form', timeout=8000)
             # 파일의 요약: 서버가 내 것(flows · deployments)과 기본 제공 흐름(provided_flows)을 갈라 센 수를 그대로 말한다 — 줄 아래와 확인 창에
-            what = '내구성.json — 역할 1개 · 함께 담긴 기본 제공 흐름 3개(지금 배포된 판본)'
+            what = '내구성.json: 역할 1개 · 함께 담긴 기본 제공 흐름 3개'
             assert page.inner_text('#cfgImportMsg') == what and what in page.inner_text('dialog.confirm-dialog')
             # 취소하면 아무것도 보내지 않고, 불러오지 않았다는 것이 줄 아래에 남는다
             page.locator("dialog.confirm-dialog button[value='cancel']").click()
@@ -376,7 +376,7 @@ def test_시험_비교_화면은_서버가_적는_단계를_채우고_화면이_
                'agents': [{'id': 'sys:agent', 'name': '판단 에이전트', 'goal': '설비 이상 판단', 'model': None, 'tools': [], 'skills': [], 'trial_note': None}]}
     job, wire = Job(), Wire('/api/agent-trials/run', {'/api/agent-trials/options': options})
     served = _serve(job, '/api/agent-trials/run')
-    plan = [('input', '입력 스냅숏 준비'), ('side:0', '에이전트 A 시험'), ('side:1', '에이전트 B 시험'), ('compare', '두 결과 비교')]
+    plan = [('input', '입력 준비'), ('side:0', '에이전트 A 시험'), ('side:1', '에이전트 B 시험'), ('compare', '두 결과 비교')]
     try:
         with sync_playwright() as p:
             b = p.chromium.launch()
@@ -389,14 +389,14 @@ def test_시험_비교_화면은_서버가_적는_단계를_채우고_화면이_
             page.select_option("#compareView [data-f='scenario']", key)
             page.locator("#compareView [data-act='run']").click()
             job.do(lambda p: (p.plan(plan), p.start('input')))
-            _wait_steps(page, "#compareView [data-r='result']", ['run:입력 스냅숏 준비', 'wait:에이전트 A 시험', 'wait:에이전트 B 시험', 'wait:두 결과 비교'])
+            _wait_steps(page, "#compareView [data-r='result']", ['run:입력 준비', 'wait:에이전트 A 시험', 'wait:에이전트 B 시험', 'wait:두 결과 비교'])
             [body] = job.bodies
             assert body['scenario'] == key and progress.read(body['request_id'])['state'] == 'running'
             page.select_option("#compareView [data-f='input']", 'latest')                # 화면이 통째로 다시 그려진다
-            job.do(lambda p: (p.done('input', '새 입력 스냅숏을 만듦'), p.start('side:0')))
-            _wait_steps(page, "#compareView [data-r='result']", ['ok:입력 스냅숏 준비', 'run:에이전트 A 시험', 'wait:에이전트 B 시험', 'wait:두 결과 비교'])
+            job.do(lambda p: (p.done('input', '새 입력으로 시작합니다. A가 읽은 값을 B도 그대로 씁니다'), p.start('side:0')))
+            _wait_steps(page, "#compareView [data-r='result']", ['ok:입력 준비', 'run:에이전트 A 시험', 'wait:에이전트 B 시험', 'wait:두 결과 비교'])
             assert page.locator("#compareView [data-r='result'] .lv-steps").count() == 1       # 목록은 하나다(다시 그릴 때마다 늘지 않는다)
-            job.crash('판단 서비스(agent)에 연결하지 못했습니다')
+            job.crash('판단 서비스에 연결하지 못했습니다. 잠시 뒤 다시 하세요')
             page.wait_for_function("document.querySelector('#compareView').textContent.includes('시험을 실행하지 못했습니다')", timeout=8000)
             assert page.locator('#compareView .lv-step').count() == 0 and not page.locator("#compareView [data-act='run']").is_disabled()
             seen = progress.read(body['request_id'])

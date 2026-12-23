@@ -255,7 +255,7 @@ def test_판단_등록은_지금_원인_진단의_1순위가_아닌_원인이나
     not_top = _submit(cooling, 'HYD-01', 'cause:fan-drive-fault')
     assert not_top['result'] == 'error' and '1순위가 아닙니다' in not_top['message'] and '「쿨러 핀 오염」' in not_top['message'], not_top
     top = _submit(cooling, 'HYD-01', 'cause:cooler-fin-fouling')
-    assert top['result'] == 'error' and top['message'].startswith('판단을 등록하지 못했습니다 — process가 판단 등록을 거절했습니다 (HTTP 409): '
+    assert top['result'] == 'error' and top['message'].startswith('판단을 등록하지 못했습니다 — 흐름 엔진(process)이 판단 등록을 거절했습니다 (HTTP 409): '
                                                                   '판단은 경보로 열린 처리 건의 에이전트 단계 안에서만 접수합니다'), top
     healthy = _submit(cooling, 'HYD-03', 'cause:cooler-fin-fouling')
     assert healthy['result'] == 'error' and '원인 진단이 보류라' in healthy['message'] and '진단 규칙' in healthy['message'], healthy
@@ -302,7 +302,7 @@ def ingest(dmn, monkeypatch):
     ('APU-01', None, True, 'INVALID', '이 시스템이 수집하지 않는 설비는'),     # 학생 현장의 설비 — 유온 값이 앞으로도 없다
     ('HYD-01', None, True, 'UNAVAILABLE', '유온(TS1) 값이 시계열 DB에 없습니다'),  # 수집하는 설비의 첫 값이 아직(켜진 직후)
     ('HYD-01', 999, True, 'UNAVAILABLE', '초 전 것입니다'),                       # 낡은 값 — 수집이 다시 돌면 풀린다
-    ('APU-01', None, False, 'UNAVAILABLE', '수집기(connect-ingest)가 정상이 아니라'),   # 수집기 이상 — 그 까닭으로 말한다
+    ('APU-01', None, False, 'UNAVAILABLE', '수집기(connect-ingest)가 정상이 아니라고'),   # 수집기 이상 — 그 까닭으로 말한다
 ], ids=['수집하지_않는_설비', '수집하는_설비_첫_값_전', '낡은_값', '수집기_이상'])
 def test_보류된_진단은_다시_불러도_같을_때만_INVALID이고_풀릴_수_있으면_UNAVAILABLE이다(dmn, ingest, asset, age, ingest_ok, kind, phrase):
     """판단 등록 도구는 원인 진단이 보류면 등록하지 않는다. 다시 부를 수 있다(UNAVAILABLE)고 하면 에이전트가 같은 호출을 되풀이한다 — 이 시스템이

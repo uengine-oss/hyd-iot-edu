@@ -36,7 +36,7 @@ def test_흐름_가져오기에_보탤_업무_경보_패턴은_경보_정책_계
     """S-A: 전에는 계약을 채우려고 시계열에 없는 이탈 표시 태그(ERP_SPARE_BELOW_MIN · CMMS_PM_DUE)를 회복 기준으로 넣었다 — 효과 확인이 늘 「값 없음」."""
     patterns = bm.policy_patterns()
     assert set(patterns) == {'SPARE_BELOW_MIN', 'PM_DUE'}
-    alert_policy.validate({'alertPolicy': {'patterns': patterns, 'unsupported': {'definition': 'alert_triage', 'version': '1.0'}}})
+    alert_policy.validate({'alertPolicy': {'patterns': patterns, 'unsupported': {'definition': 'alert_triage', 'version': '1.1'}}})
     assert all(p == {'requireClear': True} for p in patterns.values()), patterns
     patterns['PM_DUE']['tag'] = 'X'
     assert 'tag' not in bm.PATTERNS['PM_DUE']['policy'], '돌려준 것은 사본이다'

@@ -3,6 +3,7 @@
 판단 접수는 처리 건의 에이전트 단계 안에서만(사건 + 지금 점유된 생산 작업), 바깥 서비스의 거절 까닭은 버리지 않고, 감사 기록은 사건으로 거른다.
 """
 import asyncio
+import base64
 import json
 import time
 import urllib.error
@@ -118,8 +119,8 @@ def test_모양이_틀린_판단은_400_과_칸_이름으로_거절하고_장부
     ({'incident': '  '}, '처리 건의 에이전트 단계 안에서만'),
     ({'process_scope': ...}, '처리 건의 에이전트 단계 안에서만'),              # 0세대도 생산 작업 범위 필수(P1-20)
     ({'incident': 'INC-NONE'}, '맡은 처리 건이 없습니다'),
-    ({'process_scope': {'workitem': 'not-a-uuid'}}, '작업 id 꼴이 아닙니다'),
-    ({'process_scope': {'workitem': str(uuid.uuid4())}}, '소유권'),            # 다른 작업(없는 작업)
+    ({'process_scope': {'workitem': 'not-a-uuid'}}, '단계 번호 꼴이 아닙니다'),
+    ({'process_scope': {'workitem': str(uuid.uuid4())}}, '판단을 낸 단계가 이 처리 건의 단계가 아니거나'),            # 다른 작업(없는 작업)
 ])
 def test_처리_건_작업_범위가_맞지_않는_판단은_409_로_거절한다(world, producing, origin, words):
     body = _decision(*producing)
@@ -134,7 +135,7 @@ def test_그_작업을_점유한_워커가_아니면_판단을_쓸_수_없다(wo
     incident, scope, alert = producing
     body = _decision(incident, dict(scope, consumer='someone-else'), alert)
     status, out = world.api('POST', '/api/decisions', body)
-    assert status == 409 and 'worker claim' in out['detail']
+    assert status == 409 and '지금 맡고 있는 AI 에이전트의 판단이 아니라 접수하지 않았습니다' in out['detail']
 
 
 # ---------------------------------------------------------------- 감사 기록(W2-06)
@@ -178,12 +179,17 @@ def test_업무_시스템이_거래를_거절하면_그_까닭을_그대로_실�
     assert f'HTTP {direct.value.code}' in out['error'] and 'Bad Request' not in out['error']
 
 
-def test_정비_시점을_싣지_않은_작업지시는_카드_id_글자와_상관없이_즉시다(world):
-    """G2-09: 정비 시점이 없으면 카드 id 에 night 가 들어 있는지로 「야간」을 짐작했다."""
+def test_정비_시점을_싣지_않은_정비_요청은_때를_지어내지_않고_등록하지_않으며_정한_때는_그대로_실린다(world):
+    """G2-09: 정비 시점이 없으면 카드 id 에 night 가 들어 있는지로 「야간」을 짐작했고, 그 뒤로는 「즉시」로 채웠다 — 팬만 돌리고 남긴 쿨러 점검 요청까지
+    「즉시」가 됐다(2026-12-22). 아무도 정하지 않은 때는 적지 않는다."""
     d = {'id': 'DEC-WO-' + uuid.uuid4().hex[:8], 'asset': 'HYD-01', 'chosen': 'skill:sop-cool-night', 'approvedBy': 'user:me',
          'options': [{'id': 'skill:sop-cool-night', 'name': '쿨러 핀 세척', 'sopId': 'SOP-COOL-14', **CHECKED}], 'origin': {'pattern': 'COOLER_DEGRADATION'}, **CHECKED}
     item = {'skill': 'skill:sop-cool-night', 'code': 'WO_CREATE', 'system': 'sys:cmms', 'value': '핀 세척', 'sop': 'SOP-COOL-14'}
-    out = world.main.exec_skill(d, item)
+    refused = world.main.exec_skill(d, item)
+    assert refused['ok'] is False and '언제 할지가 정해져 있지 않아 정비 요청을 등록하지 않았습니다' in refused['error'], refused
+    with psycopg.connect(world.dsn) as db:
+        assert db.execute('SELECT count(*) FROM ent.work_orders WHERE decision_id=%s', (d['id'],)).fetchone()[0] == 0
+    out = world.main.exec_skill(d, dict(item, window={'label': '즉시'}))
     assert out['ok'] is True, out
     with psycopg.connect(world.dsn) as db:
         assert db.execute('SELECT window_label FROM ent.work_orders WHERE id=%s', (out['ref'],)).fetchone()[0] == '즉시'
@@ -193,7 +199,7 @@ def test_정비_시점을_싣지_않은_작업지시는_카드_id_글자와_상�
 def test_어느_사건에도_없는_명령_응답은_기다리지_않고_할_일_없음으로_끝난다(world):
     receipt = world.ack('HYD-01', 'FUXA-' + str(int(time.time() * 1000)))
     assert receipt['status'] == 'HANDLED', receipt
-    assert receipt['result']['disposition'] == 'process가 낸 명령의 응답이 아님 — 할 일 없음'
+    assert receipt['result']['disposition'] == '흐름 엔진이 낸 명령의 응답이 아님 — 할 일 없음'
 
 
 # ---------------------------------------------------------------- 시계열 읽기(P5-05)
@@ -213,10 +219,10 @@ def test_시계열_최신값은_행이_없으면_None_이고_읽지_못하면_�
 
 
 # ---------------------------------------------------------------- DDL 미리보기(P5-03 · P2-21)
-@pytest.mark.parametrize('body', [{'filename': 'schema.sql'}, {'filename': 'schema.sql', 'text': '   '},
-                                  {'filename': 'schema.sql', 'data': 'Q1JFQVRFIFRBQkxFIHQoYSBpbnQpOw=='}])
+@pytest.mark.parametrize('body', [{'filename': 'schema.sql'}, {'filename': 'schema.sql', 'data': base64.b64encode(b'   ').decode()},
+                                  {'filename': 'schema.sql', 'data': base64.b64encode(b'-- no table').decode()}])
 def test_DDL_미리보기는_글이_비면_쉬운_말로_거절한다(world, body):
-    """예전 base64(data) 갈래는 읽는 함수가 없어 부르면 내부 오류(이름 없음)가 학생 화면에 나왔다."""
+    """파일은 바이트(base64 data)로 받는다 — 브라우저가 글로 읽어 보내던 때는 윈도우 한글(CP949) 파일의 한글이 깨졌다."""
     status, out = world.api('POST', '/api/kg/ddl/preview', body)
     assert status == 400 and 'CREATE TABLE' in out['detail'] and 'not defined' not in out['detail']
 
@@ -229,14 +235,14 @@ def test_DDL_미리보기는_수업_글자_한도를_넘으면_해석하지_않�
     from procsvc.course_policy import TEXT_MAX
     text = _ddl(4000)
     assert len(text) > TEXT_MAX
-    status, out = world.api('POST', '/api/kg/ddl/preview', {'filename': 'big.sql', 'text': text})
+    status, out = world.api('POST', '/api/kg/ddl/preview', {'filename': 'big.sql', 'data': base64.b64encode(text.encode()).decode()})
     assert status == 400 and f'{TEXT_MAX:,}자 이하' in out['detail'] and f'{len(text):,}자' in out['detail']
 
 
 def test_제공_DDL은_미리보기에서_표와_열을_돌려준다(world):
     from procsvc.course_policy import DEFINITIONS
     text = (DEFINITIONS.parent.parent / 'portal' / 'www' / 'samples' / 'legacy-plant-db.sql').read_text(encoding='utf8')
-    status, plan = world.api('POST', '/api/kg/ddl/preview', {'filename': 'legacy-plant-db.sql', 'text': text})
+    status, plan = world.api('POST', '/api/kg/ddl/preview', {'filename': 'legacy-plant-db.sql', 'data': base64.b64encode(text.encode()).decode()})
     assert status == 200 and plan['chars'] == len(text) and plan['inputs'], plan
 
 
@@ -263,7 +269,7 @@ def test_큰_DDL을_해석하는_동안에도_process는_다른_요청에_답한
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=world.main.app), base_url='http://process', timeout=120) as client:
             tick = asyncio.create_task(ticker())
             started = time.monotonic()
-            response = await client.post('/api/kg/ddl/preview', json={'filename': 'big.sql', 'text': text})
+            response = await client.post('/api/kg/ddl/preview', json={'filename': 'big.sql', 'data': base64.b64encode(text.encode()).decode()})
             took = time.monotonic() - started
             done.set()
             await tick
@@ -285,7 +291,8 @@ def test_거절된_재고_보충_누름은_업무_시각을_옮기지_않고_감
     flow_deploy.deploy_reset(world.rt, 'user:me', '거절 확인', include_class=True)      # 재고 보충 흐름이 배포돼 있지 않은 상태
     try:
         # 재고 보충 표시가 있는 수업 시작 상태 — 앞 테스트가 흐름 C 를 끝내 표시를 지웠으면 「이미 처리됐습니다」로 다른 까닭의 거절이 된다(전체 테스트 1)
-        world.main._entsim_post(*sb.SCENARIOS['C']['reset'])
+        path, body = sb.SCENARIOS['C']['reset']
+        world.main._entsim_post(path, dict(body, by='담당자'))
         before = _night_anchor(world.dsn)
         status, out = world.api('POST', '/api/scenario/C/start', {'by': 'user:me'})
         assert status == 409 and '배포되어 있지 않습니다' in out['detail'], out

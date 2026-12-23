@@ -58,7 +58,7 @@ def test_같은_배치를_다시_보내면_한_번만_적용된다(seeded_graph)
 def test_같은_배치_id에_다른_내용은_받지_않는다(seeded_graph):
     commit(seeded_graph, plan())
     other = plan(selection={'T_EQP01': ['C_TMP_O']})
-    with pytest.raises(graph_ingest.Conflict, match='배치 ID'):
+    with pytest.raises(graph_ingest.Conflict, match='이미 적재했거나 되돌린'):
         commit(seeded_graph, other)
 
 
@@ -111,7 +111,7 @@ def test_적재_뒤_다른_작업이_입력을_쓰면_되돌리기를_멈춘다(
     commit(seeded_graph, p)
     iid = p['inputs'][0]['id']
     seeded_graph.query("MATCH (i:InputData {id:$id}) CREATE (:Rule {id:'rule:test-uses'})-[:TESTS]->(i)", id=iid)
-    with pytest.raises(graph_ingest.Conflict, match='사용 중'):
+    with pytest.raises(graph_ingest.Conflict, match='쓰고 있는 입력 데이터'):
         clear(seeded_graph, p['batch'])
 
 
@@ -119,7 +119,7 @@ def test_적재_뒤_다른_작업이_원천_속성을_바꾸면_되돌리기를_
     p = plan()
     commit(seeded_graph, p)
     seeded_graph.query("MATCH (i:InputData {id:$id}) SET i.name = '누가 고친 이름'", id=p['inputs'][0]['id'])
-    with pytest.raises(graph_ingest.Conflict, match='다른 작업'):
+    with pytest.raises(graph_ingest.Conflict, match='따로 바뀌어'):
         clear(seeded_graph, p['batch'])
 
 

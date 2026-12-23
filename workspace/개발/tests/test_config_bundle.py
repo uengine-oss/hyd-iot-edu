@@ -43,7 +43,7 @@ def test_칸에_넣을_값이_없으면_그_칸_이름으로_멈춘다():
 
 @pytest.mark.parametrize('a, b, paths', [
     ({'x': 1}, {'x': 1}, []),
-    ({'agents': [1]}, {'agents': []}, ['agents (개수 1 ≠ 0)']),
+    ({'agents': [1]}, {'agents': []}, ['agents (개수 1 → 0)']),
     ({'x': {'y': 1}}, {'x': {'y': 2}}, ['x.y']),
 ], ids=['같음', '개수 다름', '값 다름'])
 def test_적용_뒤_대조는_다른_자리를_경로로_알린다(a, b, paths):
@@ -105,8 +105,8 @@ def test_다른_PC의_구성_파일이_이_PC_비밀_값에_없는_이름을_참
 
 
 @pytest.mark.parametrize('change, says', [
-    ({'name': '가' * 61}, '이름 칸이 너무 깁니다'),
-    ({'goal': ''}, '목표 칸을 채워야 합니다'),
+    ({'name': '가' * 61}, '이름은 60자까지 적습니다'),
+    ({'goal': ''}, '목표를 적으세요'),
     ({'model': 'gpt-9-ultra'}, '연결된 모델(coding) 하나만'),
 ], ids=['이름 61자', '목표 없음', '수업 밖 모델'])
 def test_에이전트_칸_규칙은_불러오기_전_검증에서_저장과_같은_규칙으로_거절한다(world, change, says):
@@ -154,6 +154,17 @@ def test_같은_PC에서_같은_구성_파일을_두_번_불러와도_흐름_판
     assert {d['definition_id'] for d in again['deployments']['flows']} == deployed
 
 
+def test_새_판으로_올리기_전에_받아_둔_구성_파일도_읽고_대조하지_못한_것을_말한다(world):
+    """2026-12-23 새 눈 검토: 판수 3 파일은 내용과 상관없이 거절하며 「파일을 만든 PC를 올린 뒤 다시 받으세요」라 했다 — 올리기 전에 백업하고 구성을 지운 학생은 다시 받을 곳이 없다.
+    판수 3은 흐름의 해시를 계산하는 법만 다르다. 흐름은 어차피 그림과 단계 설정으로 다시 검사해 만든다."""
+    from procsvc.flows_api import default_base_loader
+    bundle = cb.export_bundle(world.rt, default_base_loader); bundle['format_version'] = 3
+    for f in bundle['content']['flows']:
+        for v in f['versions']: v['definition_sha256'] = '0' * 64
+    out = cb.import_bundle(world.rt, default_base_loader, {'bundle': bundle, 'by': ME})
+    assert out['verified'] is True and any('새 판으로 올리기 전에 받은 파일' in x['reason'] for x in out['skipped']), out['skipped']
+
+
 def _mine_kept(mine, world):
     return (mine.servers(TENANT)['my-rows']['headers'] == {'Authorization': 'Bearer ${SECRET:MY_TOKEN}'}
             and mcp_secrets.load(world.rt.repo, TENANT) == {'MY_TOKEN': 'sk-live-0001'})
@@ -186,7 +197,7 @@ def test_불러오기_본문은_구성_파일을_bundle_칸에_싣는다_본문�
     bundle = cb.export_bundle(world.rt, default_base_loader)
     with pytest.raises(cb.BundleError) as refused:
         cb.import_bundle(world.rt, default_base_loader, {**bundle, 'by': ME})
-    assert refused.value.status == 422 and '구성 파일이 JSON 객체가 아닙니다' in refused.value.reason
+    assert refused.value.status == 422 and '구성 파일을 읽을 수 없습니다' in refused.value.reason
     assert _mine_kept(mine, world)
 
 
@@ -208,7 +219,7 @@ def test_되돌리기_전_확인은_되돌리기가_지울_흐름의_처리_건�
         assert body['detail']['reason'].startswith('진행 중인 처리 건이 있어 되돌리지 않았습니다')
         [flows] = [b for b in body['detail']['blocking'] if b['step'] == 'flows_reset']
         assert [i['proc_inst_id'] for i in flows['items']] == [mine]                  # 수업 흐름의 처리 건은 세지 않는다
-        assert flows['reason'].startswith('내가 가져온 흐름으로 진행 중인 처리 건 1건') and isinstance(flows['items'][0]['start_date'], str)
+        assert flows['reason'].startswith('내가 가져온 흐름으로 진행 중인 처리 건이 1건 있습니다') and isinstance(flows['items'][0]['start_date'], str)
         # 구성 파일 불러오기는 수업 흐름도 지우고 다시 세우므로 둘 다 세고, 그렇다고 말한다
         [both] = [b for b in cb.blocking(world.rt, keep_class=False) if b['step'] == 'flows_reset']
         assert {i['proc_inst_id'] for i in both['items']} == {cooling, mine} and '기본 제공 흐름' in both['reason']
@@ -296,7 +307,7 @@ def test_학생이_만든_역할은_구성_파일에_담기고_불러오면_흐�
     from procsvc.flows_api import default_base_loader
     before = _made(world)
     bundle = cb.export_bundle(world.rt, default_base_loader)
-    assert bundle['format_version'] == 3 and 'role_members' not in bundle['content']
+    assert bundle['format_version'] == cb.FORMAT_VERSION == 4 and 'role_members' not in bundle['content']
     assert bundle['content']['roles'] == [{'id': ROLE_ID, 'name': ROLE_NAME, 'kind': 'manager'}] and bundle['summary']['roles'] == 1
     rid = str(uuid.uuid4())
     out = progress.tracked(rid, 'config_import', lambda p: cb.import_bundle(world.rt, default_base_loader, {'bundle': bundle, 'by': ME}, progress=p))()
@@ -352,9 +363,33 @@ def test_불러오기가_중간에_실패하면_학생이_만든_역할_에이�
     steps = {s['key']: s for s in seen['steps']}
     assert seen['state'] == 'failed' and '불러오기 전 상태로 되돌려 놓았습니다' in seen['error']
     assert [steps[k]['state'] for k in ('validate', 'check', 'backup', 'deploy_reset', 'flows_reset', 'agents_reset', 'mcp_reset')] == ['ok'] * 7
-    assert steps['mcp']['state'] == 'fail' and '연결 검사 실패' in steps['mcp']['note']
+    assert steps['mcp']['state'] == 'fail' and '연결 검사에 실패해' in steps['mcp']['note']
     assert [steps[k]['state'] for k in ('skills', 'agents', 'roles', 'flows', 'assignments', 'deployments', 'verify')] == ['wait'] * 7
     assert list(steps)[-1] == 'restore' and steps['restore']['state'] == 'ok'
+
+
+def test_앞_구성은_다시_검사하거나_다시_만들지_않고_보관한_행_그대로_되살린다(world, authored, monkeypatch):
+    """전에는 보관본도 구성 파일처럼 검사해 다시 등록했다 — 기준 흐름이 바뀌었거나 옛 판본의 에이전트가 없는 PC 에서는 그 검사가 떨어져, 불러오기 하나가
+    실패하면 학생이 만든 것이 모두 사라졌다. 불러오기의 등록이 시작된 뒤로는 어떤 그림도 검사에 떨어지게 해 두고 되살아나는지 본다."""
+    from procsvc.flows_api import default_base_loader
+    before = _made(world)
+    heads = {h['id']: (h['prod_version'], h['class_flow']) for h in world.rt.repo.deployed_heads(TENANT)}
+    versions = {(r['id'], r['prod_version']): r['definition'] for r in world.rt.repo.list_definitions(TENANT)}
+    bundle = cb.export_bundle(world.rt, default_base_loader)
+    validate = cb.validate
+
+    def then_nothing_passes(*args, **kwargs):
+        plan = validate(*args, **kwargs)
+        monkeypatch.setattr(cb.bpmn_import, 'check', lambda *a, **k: {'ok': False, 'problems': [{'reason': '이제 맞지 않는 그림'}], 'definition': None})
+        return plan
+    monkeypatch.setattr(cb, 'validate', then_nothing_passes)
+    with pytest.raises(cb.BundleError) as failed:
+        cb.import_bundle(world.rt, default_base_loader, {'bundle': bundle, 'by': ME})
+    detail = failed.value.detail()
+    assert (detail['failed_step'], detail['rolled_back'], detail['rollback_error']) == ('flows', True, None)
+    assert _made(world) == before
+    assert {h['id']: (h['prod_version'], h['class_flow']) for h in world.rt.repo.deployed_heads(TENANT)} == heads
+    assert {(r['id'], r['prod_version']): r['definition'] for r in world.rt.repo.list_definitions(TENANT)} == versions      # 판본 번호까지 그대로다
 
 
 def test_역할_없이_구성원_줄만_있는_옛_형식_구성_파일은_읽지_않고_다시_받으라고_거절한다():
@@ -366,9 +401,9 @@ def test_역할_없이_구성원_줄만_있는_옛_형식_구성_파일은_읽�
 
 
 @pytest.mark.parametrize('role, says', [
-    ({'id': 'role:operator', 'name': '내 운전원'}, '기본 역할과 겹칩니다'),
-    ({'id': 'u-x', 'name': '내 역할'}, '모양이 아닙니다'),
-    ({'id': 'role:u-x', 'name': ''}, '역할 이름 칸을 채워야 합니다'),
+    ({'id': 'role:operator', 'name': '내 운전원'}, '기본 제공 역할과 겹칩니다'),
+    ({'id': 'u-x', 'name': '내 역할'}, '형식이 맞지 않습니다'),
+    ({'id': 'role:u-x', 'name': ''}, '역할 이름을 적으세요'),
     ({'id': 'role:u-x', 'name': '내 역할', 'kind': 'boss'}, '역할 종류'),
 ], ids=['기본 역할 id', 'role: 없는 id', '이름 없음', '없는 종류'])
 def test_구성_파일의_역할_칸은_만들기와_같은_규칙으로_불러오기_전에_거절한다(world, role, says):
@@ -403,10 +438,10 @@ def test_기준으로_되돌리기는_내가_적재한_문서_판과_표_정의�
                                                          'approver': 'role:maint-mgr', 'by': ME, 'request_id': str(uuid.uuid4())})
     assert status == 200, made
     text = (SAMPLES / 'legacy-plant-db.sql').read_text(encoding='utf8')
-    status, plan = world.api('POST', '/api/kg/ddl/preview', {'filename': 'legacy-plant-db.sql', 'text': text,
+    status, plan = world.api('POST', '/api/kg/ddl/preview', {'filename': 'legacy-plant-db.sql', 'data': __import__('base64').b64encode(text.encode()).decode(),
                                                              'systems': {'T_EQP00': 'sys:cmms', 'T_EQP01': 'sys:cmms', 'T_MNT10': 'sys:cmms'}})
     assert status == 200, plan
-    status, ddl = world.api('POST', '/api/kg/ddl/commit', dict(plan, by=ME))
+    status, ddl = world.api('POST', '/api/kg/ddl/commit', {'batch': plan['batch'], 'by': ME})
     assert status == 200, ddl
     changed = _knowledge(world)
     assert changed[0][hm8['filename']] != start[0][hm8['filename']] and changed[1] == ['SOP-RESET-01'] and changed[2] == [ddl['batch']]
@@ -418,7 +453,7 @@ def test_기준으로_되돌리기는_내가_적재한_문서_판과_표_정의�
     assert _knowledge(world) == start
     assert world.stack.graph._run("MATCH (r:Rule) WHERE r.id STARTS WITH 'rule:cand-' RETURN count(r) AS n")[0]['n'] == 0   # 화면이 만든 후보 규칙도 없다
     # 응답은 실제로 한 일과 남긴 것을 말한다(화면이 「지우는 것 · 남는 것」을 이 목록으로 그린다)
-    assert '적재한 문서 판본 1개' in out['removed'] and '화면에서 만든 조치 방법 1개' in out['removed'] and '업무 DB 표 정의 묶음 1개' in out['removed']
+    assert '등록한 문서 판본 1개' in out['removed'] and '화면에서 만든 조치 방법 1개' in out['removed'] and '업무 DB 표 정의 묶음 1개' in out['removed']
     assert any('처리 건 기록' in line for line in out['kept']) and any('[업무 데이터 초기화]' in line for line in out['kept'])
     assert out['base_missing'] == []                                          # 기본 제공 문서의 지식은 모두 제자리다
 

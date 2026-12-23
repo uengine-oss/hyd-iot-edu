@@ -111,7 +111,7 @@ def test_옛_판본만_돌던_DB에서_새_파일로_켜면_새_판본이_운영
     rows = {w['activity_id']: w for w in rt.repo.list_workitems(proc_inst_id=still['proc_inst_id'], limit=None)}
     assert (rows['task:diagnose']['status'], rows['task:candidates']['status'], rows['task:candidates']['version']) == ('DONE', 'IN_PROGRESS', old)
     assert 'task:report-rejected' not in rows, '옛 판본의 처리 건에 새 판본의 단계가 끼지 않는다'
-    with pytest.raises(ValueError, match=f'반려 길이 없던 흐름 판본\\(anomaly_response {old}\\)'):
+    with pytest.raises(ValueError, match='반려하는 길이 없던 때의 흐름 판본으로 열려 반려할 수 없습니다'):
         rt.reject_card(_at_select(rt, still['proc_inst_id']), 'DEC-x', OPERATOR['by'], OPERATOR['role'], '사유')
 
 
@@ -214,7 +214,7 @@ def test_새_판본에는_그림이_붙고_그림_파일과_어긋나는_앞_판
         assert xml and 'BPMNDiagram' in xml and '<bpmn:lane ' in xml, did
         assert f'id="{bpmn_store.xid(raw["activities"][0]["id"])}"' in xml and ':draft' not in xml and 'task:' not in xml
         assert _picture(rt, did, _raw(DATA / PREVIOUS[name])['version']) is None
-    assert _picture(rt, 'alert_triage', '1.0') is None, '그림 파일을 두지 않은 흐름'
+    assert _picture(rt, 'alert_triage', '1.1') is None, '그림 파일을 두지 않은 흐름'
     # 다시 켜도 그대로(같은 그림을 다시 쓰지 않는다)
     from procsvc.bpmn_store import FlowStore
     raw = _raw(DEFINITIONS / 'anomaly_response_v22.json')

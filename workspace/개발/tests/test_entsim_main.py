@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import re
 import uuid
 
 import httpx
@@ -46,7 +47,7 @@ def work_order(decision=None, **params):
 @pytest.mark.parametrize('headers', [{}, {'X-HYD-Process-Caller': 'guess'}], ids=['머리글_없음', '틀린_값'])
 def test_쓰기_끝점은_process만_아는_값이_없으면_실행하지_않는다(stack, path, body, headers):
     r = httpx.post(stack.ent + path, json=body, headers=headers, timeout=20)
-    assert r.status_code == 403 and '사람 승인을 거친 process' in r.json()['detail']
+    assert r.status_code == 403 and '사람 승인을 거친 흐름 엔진' in r.json()['detail']
 
 
 def test_process의_승인된_작업지시는_업무_DB에_한_번_기록되고_같은_요청은_같은_거래를_돌려준다(stack):
@@ -62,7 +63,7 @@ def test_process의_승인된_작업지시는_업무_DB에_한_번_기록되고_
 @pytest.mark.parametrize('body, status, reason', [
     ({'decision': 'D-x', 'option': 'o', 'skill': 'skill:없는-스킬', 'asset': 'HYD-01', 'params': {}}, 400, '업무 시스템에 없는 거래'),
     (dict(work_order(), asset=None), 400, '거래 대상 설비(asset)가 없습니다'),
-    (dict(work_order(), params={'window': '즉시'}), 400, '작업 내용(task)이 없습니다'),
+    (dict(work_order(), params={'window': '즉시'}), 400, '할 일(task)이 없습니다'),
 ], ids=['없는_거래', '설비_없음', '작업_없음'])
 def test_업무_DB가_거절한_거래는_까닭_그대로_400이다(stack, body, status, reason):
     r = exec_(stack, body)
@@ -182,7 +183,7 @@ def test_승인한_원문_정비_범위_오더는_묶음_전체를_취소하고_
         before = dict(db.execute('SELECT part_no, reserved FROM ent.spare_stock WHERE part_no = ANY(%s)', (list(parts),)).fetchall())
     decision = 'DEC-' + uuid.uuid4().hex[:10]
     forward = exec_(stack, {'decision': decision, 'option': plans[0]['id'], 'skill': 'skill:schedule-maintenance-scoped', 'asset': 'HYD-02',
-                            'by': 'user:me', 'params': {'task': plans[0]['name'], 'plan': plan}})
+                            'by': 'user:me', 'params': {'plan': plan}})
     assert forward.status_code == 200, forward.text
     undo = exec_(stack, {'decision': decision, 'skill': 'skill:cancel-maintenance-scoped', 'asset': 'HYD-02', 'by': 'user:me',
                          'params': {'ref': forward.json()['ref']}, 'compensates': forward.json()['id']})
@@ -195,4 +196,7 @@ def test_승인한_원문_정비_범위_오더는_묶음_전체를_취소하고_
     # 거래 기록의 글은 처리 건의 결과 보고 줄과 업무 시스템 기록이 그대로 보인다 — 화면 용어 「정비 요청」으로 적는다(079, 「오더」가 아니다)
     with psycopg.connect(stack.dsn) as db:
         details = dict(db.execute('SELECT id, detail FROM ent.transactions WHERE id = ANY(%s)', ([forward.json()['id'], undo.json()['id']],)).fetchall())
-    assert details[forward.json()['id']] == '원문 정비 범위 HYD-02 정비 요청 등록' and details[undo.json()['id']] == '원문 정비 범위 HYD-02 정비 요청 전체 취소'
+    assert re.fullmatch(r'HYD-02 4,000 h 정기 점검 · 야간 정비 시간 \d\d-\d\d \d\d:\d\d', details[forward.json()['id']]), details      # 무엇을 언제 — 「원문 정비 범위」 같은 작업자 말이 아니다
+    assert details[undo.json()['id']] == 'HYD-02 정기 정비 요청 취소'
+    order = forward.json()['after']['orders'][0]
+    assert (order['task'], order['sop'], order['window_label'][:9]) == ('4,000 h 정기 점검 (SOP-PM-22)', 'SOP-PM-22', '야간 정비 시간 ')      # HYD-02의 다음 차례 12,000 h는 4,000 h 묶음이다(PM-02 문서의 표)

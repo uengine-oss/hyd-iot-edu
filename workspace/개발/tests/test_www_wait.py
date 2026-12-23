@@ -107,7 +107,7 @@ def test_오일_분석_입력을_보내면_서버가_답하기_전에_무엇을_
             page.wait_for_function("!document.querySelector('#oilSend').disabled", timeout=15000)      # 담당자를 읽은 뒤
             page.select_option('#oilAsset', 'HYD-02'); page.select_option('#oilItem', 'viscosity'); page.locator("input[name=oilOut][value='0']").check()
             page.locator('#oilSend').click()
-            page.wait_for_function("() => { const s = document.querySelector('[data-oil-sending]'); return !!s && /분석 결과를 보내는 중/.test(s.innerText) && /경보를 만들지 정하는 중/.test(s.innerText); }", timeout=1000)
+            page.wait_for_function("() => { const s = document.querySelector('[data-oil-sending]'); return !!s && /분석 결과를 보내는 중/.test(s.innerText) && /「기준 안」이라 경보를 만들지 않습니다/.test(s.innerText); }", timeout=1000)
             assert page.locator('[data-oil-sending] .lv-time').is_visible()
             hold.release(page)
             page.wait_for_function("() => !document.querySelector('[data-oil-sending]') && /기준 안이라 경보를 만들지 않았습니다/.test(document.querySelector('#oilView').innerText)", timeout=5000)
@@ -117,21 +117,24 @@ def test_오일_분석_입력을_보내면_서버가_답하기_전에_무엇을_
         served.close()
 
 
-def test_표_정의를_적재하는_동안_지식_지도에_쓰는_것을_말하고_끝나면_쓴_것이_단계로_남는다():
-    """전에는 단추가 「적재하는 중」으로만 바뀌었다. 적재는 요청 하나라서 진행률은 없다 — 실제로 보내는 수(시스템 · 입력 데이터)와 끝난 뒤 서버가 답한 수를 적는다."""
+def test_표_정의를_적재하는_동안_무엇을_하는지_말하고_끝나면_서버가_답한_수가_남는다():
+    """전에는 단추가 「적재하는 중」으로만 바뀌었다. 도는 동안에는 고른 열의 수와 서버가 센 진행(「40 / 100개」)을, 끝난 뒤에는 서버가 답한 수를 적는다."""
     from playwright.sync_api import sync_playwright
     served, hold = _serve(), Hold()
+    done = lambda rid, result: {'request_id': rid, 'state': 'done', 'steps': [], 'result': result}      # 맡긴 일이 끝난 기록(procsvc/progress.entrust)
     inp = lambda col: {'id': f'in:{col}', 'name': col, 'typeRef': 'number', 'schema': 'public', 'table': 'T_EQP00', 'column': col, 'system': 'sys:erp', 'variable': col.lower()}
-    preview = {'filename': 'mine.sql', 'chars': 23, 'catalog': 'postgres', 'datasource': 'ds', 'warnings': [], 'systems': [{'id': 'sys:erp', 'name': '전사 자원 관리'}], 'existingSystems': [],
+    preview = {'batch': 'b1', 'sha256': 'x', 'sourceWarnings': [], 'skipped': [], 'notes': [], 'filename': 'mine.sql', 'chars': 23, 'catalog': 'postgres', 'datasource': 'ds', 'warnings': [], 'systems': [{'id': 'sys:erp', 'name': '전사 자원 관리'}], 'existingSystems': [],
                'sourceOptions': [{'id': 'ds', 'label': '업무 DB', 'schema': 'public'}], 'inputs': [inp('EQP_CD'), inp('RUN_H')],
-               'tables': [{'table': 'T_EQP00', 'comment': '', 'system': 'sys:erp', 'columns': ['EQP_CD', 'RUN_H'], 'selected': ['EQP_CD', 'RUN_H']}]}
+               'tables': [{'table': 'T_EQP00', 'name': 'T_EQP00', 'comment': '', 'system': 'sys:erp', 'columns': [{'name': c, 'comment': '', 'type': 'text'} for c in ('EQP_CD', 'RUN_H')], 'selected': ['EQP_CD', 'RUN_H']}]}
 
     def answer(route):
         path, method = route.request.url.split('?')[0], route.request.method
         if path.endswith('/api/kg/ddl/preview') and method == 'POST':
+            return route.fulfill(json=done(route.request.post_data_json['request_id'], {'batch': 'b1'}))
+        if '/api/kg/ddl/plans/' in path:
             return route.fulfill(json=preview)
         if path.endswith('/api/kg/ddl/commit') and method == 'POST':
-            return hold.keep(route, {'batch': 'ddl-1', 'systems': 1, 'inputs': 2})
+            return hold.keep(route, done(route.request.post_data_json['request_id'], {'filename': 'mine.sql', 'batch': 'b1', 'systems': 1, 'inputs': 2}))
         if path.endswith('/api/kg/manuals/sources'):
             return route.fulfill(json={'items': [], 'offset': 0, 'limit': 50, 'total': 0, 'next_offset': None})
         if path.endswith('/api/kg/ingests') or path.endswith('/api/kg/manuals') or path.endswith('/api/kg/skills'):
@@ -154,13 +157,11 @@ def test_표_정의를_적재하는_동안_지식_지도에_쓰는_것을_말하
             page.locator('#ddlCommit').wait_for(timeout=15000)
             page.wait_for_function("!document.querySelector('#ddlCommit').disabled")
             page.locator('#ddlCommit').click()
-            page.wait_for_function(f"() => JSON.stringify(({steps})()) === JSON.stringify(['run:시스템 1개 · 입력 데이터 2개를 지식 지도에 쓰는 중'])", timeout=1000)
+            page.wait_for_function(f"() => JSON.stringify(({steps})()) === JSON.stringify(['run:고른 열 2개를 지식 지도에 적재하는 중'])", timeout=1000)
             hold.release(page)
-            page.wait_for_function(f"() => JSON.stringify(({steps})()) === JSON.stringify(['ok:지식 지도에 썼습니다'])", timeout=8000)
-            first = page.locator('#ddlDone .lv-step').first
-            assert '시스템 1개 · 입력 데이터 2개' in first.inner_text() and first.locator('.lv-time').inner_text().strip(), first.inner_text()
-            assert page.locator('#ddlDone .doc-next a.go').count() == 2      # 다음 할 일 링크는 단계 아래에 그대로 있다
-            assert hold.sent['by'] == '담당자' and len(hold.sent['inputs']) == 2
+            page.wait_for_function("document.querySelector('#ddlMsg')?.textContent === '적재했습니다. 시스템 1개 · 입력 데이터 2개'", timeout=8000)
+            assert page.locator('#ddlResult .doc-next a.go').count() == 2      # 다음 할 일 링크가 결과 아래에 있다
+            assert hold.sent['by'] == '담당자' and hold.sent['batch'] == 'b1' and 'inputs' not in hold.sent      # 계획은 번호로만 — 서버가 갖고 있다
             b.close()
     finally:
         served.close()

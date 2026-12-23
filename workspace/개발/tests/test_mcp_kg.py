@@ -200,7 +200,7 @@ def test_부품_번호가_같은_부품이_둘이면_하나를_고르지_않고_
     kg = made()
     assert kg.purchase_part('P-PMP-SEAL')['id'] == 'part:pump-seal'
     seeded_graph.query("CREATE (:Part {id:'part:pump-seal-copy', name:'사본', partNo:'P-PMP-SEAL'})")
-    with pytest.raises(ValueError, match='없거나 중복되었습니다'):
+    with pytest.raises(ValueError, match='지식 지도에 없거나 둘 이상입니다'):
         kg.purchase_part('P-PMP-SEAL')
 
 

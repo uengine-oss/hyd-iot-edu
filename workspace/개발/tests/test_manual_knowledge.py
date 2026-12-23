@@ -116,7 +116,7 @@ def test_인용에_없는_수치는_원문을_확인하라고_경고한다():
     rule = next(r for r in proposal['knowledge']['rules'] if r['id'] == 'rule:cooler-forecast-temperature-warning')
     assert mk.source_value_warnings(proposal) == [] or all(rule['id'] not in w for w in mk.source_value_warnings(proposal))
     rule['tests'][0]['value'] = 57
-    assert any(rule['id'] in w and '57' in w for w in mk.source_value_warnings(proposal))
+    assert any(f"규칙 「{rule['annotation']}」" in w and '57' in w for w in mk.source_value_warnings(proposal))
 
 
 # ---------------------------------------------------------------- 지금 그래프에 비춘 의미 검사(시작이 끝난 학생 PC 그래프)
@@ -218,7 +218,7 @@ def test_새_항목은_추출_제안에는_승인_없이만_있고_검토본에�
         for item in unchosen[kind]:
             item['approved'] = True
     del unchosen['sensors'][0]['approved']
-    with pytest.raises(ValueError, match='새 센서 「압축기 압력」은 사람이 검토 화면에서 「넣기」를 골라야 적재됩니다'):
+    with pytest.raises(ValueError, match='새 센서 「압축기 압력」은 검토 화면에서 「넣기」를 골라야 적재됩니다'):
         mk.validate(unchosen, sections=sections_of(p), sops=sops_of(p), anchor=lambda a: a, reviewed=True)
     unchosen['sensors'][0]['approved'] = True
     assert len(mk.validate(unchosen, sections=sections_of(p), sops=sops_of(p), anchor=lambda a: a, reviewed=True)['sensors']) == 15
@@ -239,7 +239,7 @@ def test_증거는_수집_태그면_판단_엔진이_평가할_SQL을_갖고_센
     with pytest.raises(ValueError, match='tag는 수집 계약의 태그'):
         check(bad, p)
     note = mk.unevaluated_note('TP2', '압축기 압력')
-    assert '「압축기 압력」(태그 TP2)는' in note and '판단 엔진이 이 증거를 평가하지 않습니다' in note and '도구 서버' in note
+    assert '「압축기 압력」(태그 TP2)는' in note and '판단 서비스가 이 증거를 평가하지 않습니다' in note and '도구 서버' in note
 
 
 @pytest.mark.parametrize('change, says', [

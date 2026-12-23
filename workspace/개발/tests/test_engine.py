@@ -167,7 +167,7 @@ def test_분기_조건은_값의_자료형이_맞으면_가지를_고르고_다�
     adv = engine.process_submitted(defn, inst, rows['read'], list(rows.values()), now=T0)
     assert [w['activity_id'] for w in adv.reached] == ([reached] if reached else [])
     if reached is None:
-        assert adv.pending and rows['read']['status'] == 'PENDING' and '판정할 값이 처리 건에 없어 판정하지 않았습니다(없는 값: reading)' in rows['read']['log'], rows['read']['log']
+        assert adv.pending and rows['read']['status'] == 'PENDING' and '쓰는 값(reading)을 앞 단계가 내지 않아 어느 길로 갈지 정하지 못했습니다' in rows['read']['log'], rows['read']['log']
 
 
 def _approve_then_risk(otherwise=True):
@@ -187,11 +187,11 @@ def _approve_then_risk(otherwise=True):
 
 
 @pytest.mark.parametrize('risk, approval, otherwise, reached, says', [
-    (None, '승인', True, None, '분기(위험?)를 판정할 값이 처리 건에 없어 판정하지 않았습니다(없는 값: risk)'),
+    (None, '승인', True, None, '갈림 「위험?」에 쓰는 값(risk)을 앞 단계가 내지 않아'),
     (None, '반려', True, 'rejected', None),            # 반려 길은 위험 분기를 지나지 않는다 — 그 값이 없어도 멈추지 않는다
     ('high', '승인', True, 'urgent', None),
     ('low', '승인', True, 'normal', None),
-    ('mid', '승인', False, None, '나가는 흐름의 조건이 모두 맞지 않아 다음 단계로 가지 못했습니다(분기: 위험?)'),
+    ('mid', '승인', False, None, '갈림 「위험?」에서 나가는 선의 조건이 하나도 맞지 않아 다음으로 가지 못했습니다'),
 ], ids=['승인 뒤 분기의 값이 없음', '반려 길', '위험 높음', '그 밖의 경우', '뒤 분기에 나갈 선이 없음'])
 def test_없는_값으로는_이어진_분기_어디에서도_판정하지_않고_나갈_선이_없는_뒤_분기에서도_멈춘다(risk, approval, otherwise, reached, says):
     """검토 가-3: 「없는 값으로 분기하지 않는다」가 단계 바로 뒤 분기 하나만 보았다 — 에이전트가 선택 칸 risk 를 비우고 사람이 승인하면, 승인 분기
@@ -255,14 +255,14 @@ def test_끝난_단계를_다시_제출하면_단계_이름으로_거절한다()
     defn = _defn([_human('a')], [dict(source='start', target='a'), dict(source='a', target='end')])
     inst, rows = _run(defn)
     _finish(defn, inst, rows, 'a')
-    with pytest.raises(ValueError, match="'a' 단계는 이미 끝났습니다"):
+    with pytest.raises(ValueError, match="「a」는 이미 끝났습니다"):
         engine.submit(defn, inst, rows['a'], {}, now=T0)
 
 
 def test_정의에_없는_값을_내면_낼_수_있는_값을_말하며_거절한다():
     defn = _defn([_human('a', outputData=['ok'])], [dict(source='start', target='a'), dict(source='a', target='end')])
     inst, rows = _run(defn)
-    with pytest.raises(ValueError, match='ok 뿐입니다.*extra'):
+    with pytest.raises(ValueError, match='ok뿐입니다.*extra'):
         engine.submit(defn, inst, rows['a'], {'extra': 1}, now=T0)
 
 

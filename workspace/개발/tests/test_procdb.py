@@ -22,9 +22,9 @@ def test_업무_DB_주소가_없으면_지운_호스트_길로_돌지_않고_그
     """process 의 업무 DB 주소(SUPABASE_DSN)는 compose 가 준다. 기본값(호스트에 연 업무 DB 포트 host.docker.internal:54322 — 지운 느린 길)이
     있으면 값이 빠진 실행이 그 길로 조용히 돌았다 — 저장소를 만들 때도, 모듈에서 그 값을 읽을 때도 어느 값이 없는지 말하며 실패한다."""
     monkeypatch.delenv('SUPABASE_DSN', raising=False)
-    with pytest.raises(RuntimeError, match='SUPABASE_DSN 이 설정되지 않았습니다'):
+    with pytest.raises(RuntimeError, match='SUPABASE_DSN이 설정되지 않았습니다'):
         procdb.PgRepo()
-    with pytest.raises(RuntimeError, match='SUPABASE_DSN 이 설정되지 않았습니다'):
+    with pytest.raises(RuntimeError, match='SUPABASE_DSN이 설정되지 않았습니다'):
         procdb.SUPABASE_DSN
     monkeypatch.setenv('SUPABASE_DSN', 'postgresql://u:p@db.supabase.internal:5432/postgres')
     assert procdb.PgRepo().dsn == procdb.SUPABASE_DSN == 'postgresql://u:p@db.supabase.internal:5432/postgres'
@@ -165,10 +165,12 @@ def test_엔진_이름으로_남은_제출_행만_놓고_시스템_단계_표식
 # ---------------------------------------------------------------- 멈춘 단계 · 워커 결과
 def test_멈춘_단계_후보는_보류와_실패_취소만_한_질의로_돌려준다(repo):
     pid = _instance(repo)
-    stuck = {_row(repo, pid, status='PENDING'), _row(repo, pid, status='IN_PROGRESS', draft_status='FAILED'),
-             _row(repo, pid, status='IN_PROGRESS', draft_status='CANCELLED')}
-    _row(repo, pid, status='IN_PROGRESS', draft_status='STARTED')
-    _row(repo, pid, status='DONE')
+    step = {'tool': 'formHandler:f'}                              # 단계의 행에는 늘 도구가 있다(없는 것은 기다림 행 — 멈춘 단계가 아니다)
+    stuck = {_row(repo, pid, status='PENDING', **step), _row(repo, pid, status='IN_PROGRESS', draft_status='FAILED', **step),
+             _row(repo, pid, status='IN_PROGRESS', draft_status='CANCELLED', **step)}
+    _row(repo, pid, status='IN_PROGRESS', draft_status='STARTED', **step)
+    _row(repo, pid, status='DONE', **step)
+    _row(repo, pid, status='PENDING')
     assert {w['id'] for w in repo.stuck_workitems(TENANT, [pid])} == stuck
     assert repo.stuck_workitems(TENANT, []) == []
 

@@ -40,3 +40,19 @@ def test_저장한_판단은_그대로_돌아온다(tmp_path):
     Store(str(path)).save({}, book, [{'event': 'X'}])
     _, restored, audit = Store(str(path)).restore()
     assert restored == book and audit == [{'event': 'X'}]
+
+
+def test_끝난_사건의_거래_한_건이_제자리에서_바뀐_것도_저장한다(tmp_path):
+    """2026-12-23 새 눈 검토: 끝난 사건은 다시 글로 만들지 않으려고 목록의 길이만 보아, 거래의 오류 글 · 상태만 바뀌면 저장되지 않았다. 바뀐 것이 없으면 여전히 다시 만들지 않는다."""
+    path = tmp_path / 'p.sqlite3'; s = Store(path)
+    book = {'D1': {'id': 'D1', 'state': 'PARTIAL', 'origin': {}, 'executions': [{'code': 'WO_CREATE', 'status': 'PENDING', 'error': None}]}}
+    s.save({}, book, []); made = []
+    import procsvc.store as store
+    real = store.canonical; store.canonical = lambda body: made.append(1) or real(body)
+    try:
+        s.save({}, book, []); assert made == []
+        book['D1']['executions'][0].update(status='FAILED', error='업무 시스템이 거절했습니다'); s.save({}, book, []); assert made == [1]
+    finally:
+        store.canonical = real
+    s.db.close()
+    assert Store(path).restore()[1]['D1']['executions'][0]['error'] == '업무 시스템이 거절했습니다'

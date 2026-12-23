@@ -8,14 +8,14 @@ START = {'asset': 'HYD-01', 'shift_label': '야간 → 주간', 'as_of': '2026-1
 
 @pytest.mark.parametrize('values, error', [
     (START, None),
-    (dict(START, asset='아무 설비'), '없는 설비입니다: 아무 설비'),
-    (dict(START, extra='x'), '설비·교대·기준시각·작업 메모만'),
-    ({k: v for k, v in START.items() if k != 'work_notes'}, '설비·교대·기준시각·작업 메모만'),
-    (dict(START, shift_label='  '), '비어 있거나 한도를 넘었습니다: shift_label'),
-    (dict(START, work_notes='가' * 4001), '한도를 넘었습니다: work_notes'),
-    (dict(START, as_of='2026-10-30T06:00:00'), '시간대가 포함된 ISO 시각'),
-    (dict(START, as_of='어제 밤'), '시간대가 포함된 ISO 시각'),
-], ids=['정상', '없는 설비', '모르는 칸', '빠진 칸', '빈 교대 이름', '메모 4001자', '시간대 없음', '시각 아님'])
+    (dict(START, asset='아무 설비'), '「아무 설비」는 없는 설비입니다'),
+    (dict(START, inspector='김 대리'), None),           # 학생이 시작 칸을 더 만든 흐름 — 그 칸은 흐름의 시작 폼이 본다
+    ({k: v for k, v in START.items() if k != 'work_notes'}, '작업 메모를 적으세요'),
+    (dict(START, shift_label='  '), '인계할 교대를 적으세요'),
+    (dict(START, work_notes='가' * 4001), '작업 메모는 4,000자까지 적습니다'),
+    (dict(START, as_of='2026-10-30T06:00:00'), '기준 시각을 읽을 수 없습니다'),
+    (dict(START, as_of='어제 밤'), '기준 시각을 읽을 수 없습니다'),
+], ids=['정상', '없는 설비', '더 만든 칸', '빠진 칸', '빈 교대 이름', '메모 4001자', '시간대 없음', '시각 아님'])
 def test_인수인계_시작은_있는_설비와_시간대가_있는_기준시각만_받는다(values, error):
     """P4-23: 전에는 설비 칸이 아무 글이나 받아 없는 설비로 인계안을 만들었다(AI 호출 낭비)."""
     if error is None:
@@ -61,10 +61,10 @@ def test_인계안은_네_영역을_한_번씩_근거_번호와_함께_낸다(ou
 
 @pytest.mark.parametrize('contract, output, error', [
     (h.SENDER, {'sender_decision': 'approve', 'sender_notes': '확인함'}, None),
-    (h.SENDER, {'sender_decision': 'confirm', 'sender_notes': '확인함'}, '선택이 올바르지 않습니다'),
+    (h.SENDER, {'sender_decision': 'confirm', 'sender_notes': '확인함'}, '검토 결과를 다시 고르세요'),
     (h.RECEIVER, {'receiver_decision': 'confirm', 'receiver_notes': '받음', 'communication_only': True}, None),
-    (h.RECEIVER, {'receiver_decision': 'confirm', 'receiver_notes': '받음'}, '설비 조치·발주·정비 완료가 아님'),
-    (h.RECEIVER, {'receiver_decision': 'revise', 'receiver_notes': ' '}, '사유를 적으세요'),
+    (h.RECEIVER, {'receiver_decision': 'confirm', 'receiver_notes': '받음'}, '설비 조치 · 발주 · 정비를 끝냈다는 뜻이 아님'),
+    (h.RECEIVER, {'receiver_decision': 'revise', 'receiver_notes': ' '}, '보완 · 반려하는 까닭을 적으세요'),
 ], ids=['인계자 승인', '인계자에게 없는 선택', '인수 확인', '전달만이라는 확인 없음', '빈 보완 사유'])
 def test_인계자와_인수자의_선택은_정해진_값과_사유만_받는다(contract, output, error):
     if error is None:

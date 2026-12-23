@@ -50,25 +50,13 @@ def test_원문_정책의_즉시_정비는_새_오더_계획으로_짜고_원문
 
 
 @pytest.mark.parametrize('skill, window, error', [
-    (_skill(source_id=''), {'immediate': True}, '원문 판본을 확인할 수 없습니다'),
-    (_skill(source_id='ks:other'), {'immediate': True}, '원문 판본과 다릅니다'),
-    (_skill(actions=[]), {'immediate': True}, '오더 발행 또는 일정 변경 Action이 없습니다'),
-    (_skill(actions=[{'code': 'WO_CREATE'}, {'code': 'WO_CREATE'}]), {'immediate': True}, '중복되거나 충돌합니다'),
-    (_skill(), {}, '실제 목표 정비 창을 확인할 수 없습니다'),
-    (_skill(actions=[{'code': 'WO_RESCHEDULE', 'kind': 'transaction', 'target': 'sys:cmms'}]), {'immediate': True}, '기존 부품 할당 보존'),
+    (_skill(source_id=''), {'immediate': True}, '어느 문서 판본에서 왔는지 확인할 수 없습니다'),
+    (_skill(source_id='ks:other'), {'immediate': True}, '문서 판본과 다릅니다'),
+    (_skill(actions=[]), {'immediate': True}, '정비 요청 등록이나 일정 변경 동작이 없습니다'),
+    (_skill(actions=[{'code': 'WO_CREATE'}, {'code': 'WO_CREATE'}]), {'immediate': True}, '정비 요청 동작이 둘 이상'),
+    (_skill(), {}, '시행할 정비 시간을 찾지 못했습니다'),
+    (_skill(actions=[{'code': 'WO_RESCHEDULE', 'kind': 'transaction', 'target': 'sys:cmms'}]), {'immediate': True}, '이미 잡아 둔 부품을 그대로 쓰고'),
 ], ids=['원문 판본 없음', '정책과 다른 판본', '오더 효과 없음', '오더 효과 둘', '정비 창 없음', '예약 정책에 일정 변경'])
 def test_원문_정책과_맞지_않는_정비_후보는_계획을_짜지_않고_그_까닭으로_멈춘다(skill, window, error):
     with pytest.raises(ValueError, match=error):
         mp.plan(skill, _facts(), window, [])
-
-
-@pytest.mark.parametrize('value, kept', [
-    ({'hours_at_window': 12.34, 'window': {'id': 'w1'}, 'assets': [{'asset': 'HYD-01', 'applicability': {'target_hours': 1.5, 'model': 'X'}}]},
-     {'window': {'id': 'w1'}, 'assets': [{'asset': 'HYD-01', 'applicability': {'model': 'X'}}]}),
-    ({'window': {'id': 'w1'}}, {'window': {'id': 'w1'}}),                       # 뺄 값이 없으면 그대로
-    (None, None),                                                               # 계획이 아닌 값은 그대로 돌려준다
-], ids=['시간 값 둘을 뺌', '뺄 값 없음', '계획 아님'])
-def test_승인_대조_꼴은_시간만_흘러_바뀌는_값만_빼고_원본은_건드리지_않는다(value, kept):
-    before = deepcopy(value)
-    assert mp.without_elapsed(value) == kept
-    assert value == before

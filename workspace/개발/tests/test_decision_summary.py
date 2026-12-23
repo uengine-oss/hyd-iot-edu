@@ -14,7 +14,7 @@ from conftest import DEFINITIONS, REPLAY_DIR
 from hydcommon import process_contracts
 from www_node import run
 
-UI_FILES = ['ui.js', 'plainWords.js', 'trace.js', 'approvalCard.js', 'resultReport.js', 'caseRecord.js']
+UI_FILES = ['ui.js', 'plainWords.js', 'trace.js', 'instanceSteps.js', 'approvalCard.js', 'resultReport.js', 'caseRecord.js', 'taskDetail.js']
 
 
 def _rank_form():

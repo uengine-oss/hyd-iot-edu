@@ -49,6 +49,7 @@ class World:
         self.broker, self.left_out, self.asked = {'plant-sim', 'connect-ingest', 'cmd-gateway'}, [], []      # 자기 브로커에 붙었다고 답하는 서비스(가상 설비 = 공장 브로커, 나머지 = DMZ 브로커) · 감지기가 뺀 패턴 · 화면이 부른 주소
         self.legs = {'broker': True, 'dmz': True}      # DMZ 의 두 서비스가 DMZ 브로커에서 들었다고 답하는 공장 쪽 브리지의 다리 상태
         self.scen = {'scenarios': {}, 'presses': {}, 'fault': FAULT}      # 결함 시뮬레이션의 사건 상태(GET /api/scenario/status — 설비 결함 범위 포함)
+        self.catalog = {'source': {'ready': True}, 'applied': {'names': {'COOLER_DEGRADATION': '쿨러 성능 저하'}, 'catalog': {'COOLER_DEGRADATION': {'condition': 'CE < 70.0 and TS1 > 55.0 and slope(TS1) > 0.0'}}}}
         self.conflict, self.oil, self.sent_oil = None, None, None      # 시작을 409 로 거절할 때의 응답 · 오일 분석 입력의 응답 · 화면이 보낸 입력
 
     def answer(self, route):
@@ -81,6 +82,8 @@ class World:
         if path == '/svc/detector/api/detector/state':
             pat = lambda a: {'COOLER_DEGRADATION': {'phase': self.phase if a == 'HYD-01' else 'IDLE', 'alert_id': self.alert if a == 'HYD-01' else None}}
             return send({'time_scale': 20.0, 'assets': {a: {'patterns': pat(a)} for a in self.units}})
+        if path == '/svc/detector/api/detector/patterns':
+            return send(self.catalog, 200 if self.catalog else 503)
         if path == '/svc/process/api/incidents':
             return send(self.incidents)
         if path == '/svc/process/api/scenario/status':
@@ -168,7 +171,7 @@ def test_구조_그림은_부품_표의_부품을_모두_놓고_응답_없는_�
     table = page.evaluate("LAYERS.flatMap((L, i) => L.comps.map(c => ({key: c.name.split(' ')[0], role: c.role, real: c.real || '', optional: !!c.optional, health: !!c.health, layer: `Layer ${LAYERS.length - i}`, nets: c.nets, netNames: c.nets.map(id => (NETS.find(n => n.id === id) || {}).name || id)})))")
     drawn = page.eval_on_selector_all('#stack .sys-nd', 'ns => Object.fromEntries(ns.map(n => [n.dataset.key, n.dataset.st]))')
     assert sorted(drawn) == sorted(c['key'] for c in table)              # 표의 부품이 빠짐없이, 표에 없는 부품 없이
-    assert drawn['detector'] == 'down' and page.inner_text('#sysSum') == '응답 없음 1 — detector'
+    assert drawn['detector'] == 'down' and page.inner_text('#sysSum') == '응답 없음 1개: 이상 탐지' and page.get_attribute('#sysSum', 'title') == '이상 탐지 (detector)'
     assert all(drawn[c['key']] == 'opt' for c in table if c['optional'])      # 선택 도구는 응답 없음으로 세지 않는다
     # 그림이 읽히는가: 부품 상자끼리 8px 넘게 떨어져 있고, 길의 이름표가 어느 상자와도 겹치지 않으며, 상자 안의 이름이 상자 밖으로 나가지 않는다
     geo = page.evaluate('''() => { const r = e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
@@ -236,7 +239,7 @@ def test_여는_화면이_없는_브로커_둘과_브리지의_상태는_거기_
         assert '여는 화면이 없습니다' in info and key in info and page.locator('#sysInfo [data-sys-open]').count() == 0
     w.legs = {'broker': True, 'dmz': False}                                               # 브리지의 DMZ 쪽 다리가 끊겼다 — 두 서비스는 503 으로 그 사실을 말한다
     reach({'ot-broker': 'ok', 'ot-bridge': 'down', 'dmz-broker': 'ok'})
-    assert page.inner_text('#sysSum') == '응답 없음 3 — ot-bridge, connect-ingest, cmd-gateway' and '13/16' in page.inner_text('#healthDots')
+    assert page.inner_text('#sysSum') == '응답 없음 3개: 공장 쪽 브리지, 수집 중계, 명령 관문' and '13/16' in page.inner_text('#healthDots')
     w.legs = {'broker': False, 'dmz': True}                                               # 브리지가 공장 브로커와 끊겼다 — 가상 설비는 공장 브로커에 붙어 있다
     reach({'ot-broker': 'ok', 'ot-bridge': 'down', 'dmz-broker': 'ok'})
     w.broker = {'connect-ingest', 'cmd-gateway'}                                          # 가상 설비도 공장 브로커에 붙지 못했다 → 공장 브로커가 응답 없음
@@ -258,7 +261,7 @@ def test_이벤트_저장의_상태는_포털이_넘기는_준비_상태_한_주
     assert not [u for u in w.asked if ':9644' in u], w.asked                                # 열지 않은 관리 포트를 부르지 않는다
     w.down.add('redpanda')
     reach('down')
-    assert 'Redpanda' in page.inner_text('#sysSum')
+    assert '이벤트 저장' in page.inner_text('#sysSum') and 'Redpanda' in page.get_attribute('#sysSum', 'title')
     w.down.discard('redpanda')
     reach('ok')
 
@@ -274,12 +277,12 @@ def test_감지기가_감지에서_뺀_이상_패턴은_서비스_점이_초록�
     page.wait_for_function("!document.getElementById('labLeftOut').hidden", timeout=15000)
     said = page.inner_text('#labLeftOut')
     assert '이상 패턴 2개가 감지에서 빠져 있습니다' in said and 'MY_PATTERN' in said
-    assert "조건식을 읽지 못했습니다 (원문: DefinitionError: unknown tag 'TS9')" in said      # 영문 까닭은 한국어 틀 + 원문 그대로
-    assert 'pattern:two — 지속 시간이 0초입니다' in said                                       # 한국어 까닭은 그대로
+    assert "조건식을 읽지 못했습니다(원문: DefinitionError: unknown tag 'TS9')" in said      # 영문 까닭은 한국어 틀 + 원문 그대로
+    assert 'pattern:two: 지속 시간이 0초입니다' in said                                       # 한국어 까닭은 그대로
     assert page.get_attribute('#healthDot', 'data-tone') == 'warn' and '감지에서 빠진 패턴 2' in page.inner_text('#healthDots')
     page.goto(w.base + '/index.html#/home')
     page.wait_for_function("!document.getElementById('sysSum').hidden", timeout=15000)
-    assert page.inner_text('#sysSum') == '감지에서 빠진 이상 패턴 2'
+    assert page.inner_text('#sysSum') == '감지에서 빠진 이상 패턴 2개'
     w.left_out = []
     page.wait_for_function("document.getElementById('sysSum').hidden", timeout=15000)
 
@@ -398,7 +401,7 @@ def test_설비_회로는_세_대를_같은_크기로_세로로_쌓아_캔버스
     assert seen['used'] >= 0.9, seen['used']
     # 회로의 글자(부품 이름 · 값 · 센서 이름)는 세 카드 모두 13px 이상이고 흰 카드 위에서 읽히며 서로 겹치지 않는다. 좁은 폭용 값 줄은 보이지 않는다(같은 값을 두 번 보이지 않는다)
     assert not seen['small'] and not seen['low'] and not seen['hit'], seen
-    assert seen['names'][1] == ['탱크 39 ℃', '부하 90 % · 2.9 kW', '냉각 효율 84 %', '팬 60 %', 'TS1', '유온 48.0 ℃', 'PS1', '압력 182 bar'], seen['names'][1]
+    assert seen['names'][1] == ['탱크 온도 39 ℃', '부하 90 % · 2.9 kW', '냉각 효율 84 %', '팬 60 %', 'PS1', '압력 182 bar', 'TS1', '쿨러 입구 유온 48.0 ℃'], seen['names'][1]
     assert seen['vals'] == [0, 0, 0], seen['vals']
     # 카드는 누르는 것이 아니다: 손가락 모양 · 단추 역할 · 고른 상태가 없고, 올려도 · 눌러도 모양과 크기가 그대로다
     assert all(c in ('auto', 'default') for c, *_ in seen['look']) and all(rest == [None, None, None] for _, *rest in seen['look']), seen['look']
@@ -409,7 +412,7 @@ def test_설비_회로는_세_대를_같은_크기로_세로로_쌓아_캔버스
     page.click("#scada [data-asset='HYD-03'] .hc-head h2"); page.wait_for_timeout(250)
     assert page.evaluate(shape) == before and page.evaluate('state.tab') == 'incidents'
     # 경보 조건을 넘은 유온은 그 설비에서만 빨강이고 센서 뒤에 빛이 켜진다
-    hot = page.evaluate("[...document.querySelectorAll('#scada .ucard')].map(c => [c.querySelector('svg .v-ts1').classList.contains('hot'), getComputedStyle(c.querySelector('.hc-glow')).display !== 'none'])")
+    hot = page.evaluate("[...document.querySelectorAll('#scada .ucard')].map(c => [c.querySelector('svg .v-ts1').classList.contains('hot'), getComputedStyle(c.querySelector('.hc-glow[data-part=ts1]')).display !== 'none'])")
     assert hot == [[True, True], [False, False], [False, False]], hot
     # 링크는 누를 수 있게 보이고(손가락 · 올리면 글 색이 바뀐다) 진행 중인 그 처리 건을 연다
     go = page.locator("#scada [data-asset='HYD-01'] .go")
@@ -447,11 +450,44 @@ def test_설비_회로는_세_대를_같은_크기로_세로로_쌓아_캔버스
         page.set_viewport_size({'width': 1440, 'height': 900})
 
 
+@pytest.mark.parametrize('width', [1366, 1024])
+def test_거래_기록의_칸은_잘리지_않고_정비_시점은_야간이_아니라_예정된_정비_시간과_화면의_시각_꼴로_읽힌다(world, width):
+    """2026-12-23 화면 검토 3절 · 1-20: 폭 1366에서 「설비별 정비 요청…」 · 「지금 바로 정지하고 …」 · 「WO-1222-61C15744C…」가 한 줄에 함께 잘렸고, 낮 2시 36분을 「야간 정비 시간
+    12-23 14:36」이라고 했다. 거래의 꼴은 그때 떠 있던 업무 시스템의 답이다(정기 정비는 거래 하나에 설비마다의 요청이 묶여 있다)."""
+    w, page = world, world.page
+    order = lambda ref, asset, window, task='4,000 h 정기 점검 (SOP-PM-22)': {'id': ref, 'ref': ref, 'sop': 'SOP-PM-22', 'task': task, 'asset': asset, 'status': '배정됨', 'window_label': window, 'window_starts_at': None}
+    night, now = order('WO-1222-25A931A45822', 'HYD-02', '야간 정비 시간 12-23 14:36'), order('WO-1222-61C15744CB3C', 'HYD-02', '즉시')
+    tx = lambda ref, skill, option, after: {'id': 'TX-' + ref, 't': '2026-12-22T19:58:50Z', 'system': 'sys:cmms', 'skill': skill, 'ref': ref, 'detail': '', 'asset': after.get('asset') or 'HYD-02', 'option': option,
+                                            'decision': 'DEC-1', 'by': 'user:me', 'compensates': None, 'before': None, 'after': after}
+    wash = order('WO-1222-22EF91826EE0', 'HYD-01', '즉시', '쿨러 핀 세척 (SOP-COOL-14)')
+    buy = {'id': 'PR-1222-918C7A1E644B', 'qty': 7, 'part': '펌프 축 씰 키트', 'asset': 'HYD-03', 'delay_d': 0, 'supplier_name': 'B-OEM (순정)'}
+    w.extra = {'/svc/enterprise-sim/api/state': {'mes': {'orders': []}, 'cmms': {'work_orders': [night, now]}, 'erp': {'purchase_requests': [], 'goods_receipts': []}},
+               '/svc/enterprise-sim/api/transactions': [tx(night['ref'], 'skill:schedule-maintenance-scoped', 'skill:sop-pm-11', {'orders': [night]}), tx(now['ref'], 'skill:schedule-maintenance-scoped', 'skill:sop-pm-12', {'orders': [now]}),
+                                                         tx('PM-SCOPE-1', 'skill:schedule-maintenance-scoped', 'skill:sop-pm-14', {'orders': [night, dict(night, asset='HYD-03')]}), tx(wash['ref'], 'skill:complete-maintenance', 'skill:sop-cool-14', wash),
+                                                         dict(tx('PR-1222-918C7A1E644B', 'skill:delay-delivery', None, dict(buy, delay_d=5)), before=buy, decision=None)],
+               '/svc/process/api/decisions': [{'id': 'DEC-1', 'origin': {'incident': 'INC-1', 'process_scope': {'instance': 'c3_pm.1'}}}]}
+    page.set_viewport_size({'width': width, 'height': 900})
+    try:
+        page.goto(w.base + '/index.html#/process'); page.wait_for_selector('#txList .event-record')
+        page.wait_for_function("document.querySelector('#txList').innerText.includes('지금 바로 정지하고 시행')", timeout=8000)
+        cells = page.eval_on_selector_all('#txList details.tx > summary', "ss => ss.map(s => Object.fromEntries([...s.querySelectorAll(':scope > span[data-col]')].map(n => [n.dataset.col, [n.textContent, n.scrollWidth > n.clientWidth + 1]])))")
+        assert not [(k, v) for row in cells for k, v in row.items() if v[1]], cells
+        assert [row['내용'][0] for row in cells] == ['4,000 h 정기 점검 · 예정된 정비 시간 12. 23. 14:36', '4,000 h 정기 점검 · 요청한 때 바로', '4,000 h 정기 점검 · 예정된 정비 시간 12. 23. 14:36 · HYD-02 · HYD-03', '쿨러 핀 세척 · 요청한 때 바로', '펌프 축 씰 키트 7개 · 납기 5일 늦어짐']
+        one_line = page.eval_on_selector_all('#txList .mono, #txList .nowrap', 'ns => ns.map(n => n.getClientRects().length)'); assert set(one_line) == {1}, one_line      # 번호와 시각은 줄 가운데에서 꺾이지 않는다
+        assert cells[1]['번호'][0] == 'WO-1222-61C15744CB3C' and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.click('#bzTabs [role=tab]:nth-child(2)')
+        assert [t.strip() for t in page.locator('#sysBoards tbody tr td:nth-child(4)').all_inner_texts()] == ['예정된 정비 시간 12. 23. 14:36', '요청한 때 바로']
+        page.click('#bzTabs [role=tab]:nth-child(1)'); page.locator('#txList details.tx > summary').nth(3).click()
+        assert '야간' not in page.inner_text('#view-process') and '즉시' not in page.inner_text('#txList .tx-body')
+    finally:
+        page.set_viewport_size({'width': 1440, 'height': 900})
+
+
 def test_거래_기록은_무엇을_어느_설비에_어느_조치_방법으로_언제를_칸으로_나눠_보이고_그_처리_건으로_가는_링크를_준다(world):
     """서버가 이어 붙인 문장(detail)과 영문 제품 이름이 줄의 머리에 나오지 않는다 — 원문은 접기 안에만 있다. 건수는 보기 탭의 이름 뒤 한 곳에만 있다(탭과 겹치던 숫자 카드 넷은 없다)."""
     w, page = world, world.page
-    detail = 'HYD-01 SOP-COOL-11 팬 최대 운전 → 작업지시 선택한 조치 이후 정비 점검: 팬 최대 운전 — 즉시'
-    order = {'id': 'WO-1', 'asset': 'HYD-01', 'task': 'SOP-COOL-11 팬 최대 운전 → 작업지시', 'status': '배정됨', 'option_id': 'skill:x', 'window_label': '야간 정비 시간 11-14 19:00'}
+    detail = 'HYD-01 오일 쿨러 점검(팬 최대 운전 뒤) · 일정 미정 — 정비 담당자가 정함'
+    order = {'id': 'WO-1', 'asset': 'HYD-01', 'task': '오일 쿨러 점검(팬 최대 운전 뒤)', 'status': '배정됨', 'option_id': 'skill:x', 'window_label': '일정 미정 — 정비 담당자가 정함'}
     pr = {'id': 'PR-1', 'qty': 6, 'part': '펌프 축 씰 키트', 'part_no': 'P-PMP-SEAL', 'asset': 'HYD-03', 'status': '승인됨 → 발주', 'supplier': 'sup:a', 'supplier_name': 'A정밀 (저가)', 'option_id': 'skill:y', 'requested_by': 'user:me'}
     gr = {'id': 'GR-1', 'qty': 5, 'ordered_qty': 6, 'rejected_qty': 1, 'fail_rate': 0.12, 'inspection': '1개 불합격 · 반품', 'pr_id': 'PR-1', 'part_no': 'P-PMP-SEAL'}
     tx = lambda n, skill, ref, asset, option, dec, before, after: {'id': f'TX-{n}', 't': f'2026-01-01T00:0{n}:00Z', 'system': 'sys:cmms' if ref.startswith('WO') else 'sys:erp', 'skill': skill, 'ref': ref,
@@ -463,12 +499,12 @@ def test_거래_기록은_무엇을_어느_설비에_어느_조치_방법으로_
     page.goto(w.base + '/index.html#/process')
     page.wait_for_selector('#txList .event-record')
     page.evaluate("UI.names['skill:x'] = '팬 최대 운전'; UI.names['skill:y'] = '대체 승인 공급사 발주'; UI.namesVersion += 1")
-    page.wait_for_function("document.querySelector('#txList').innerText.includes('팬 최대 운전')", timeout=8000)
+    page.wait_for_function("document.querySelector('#txList').innerText.includes('대체 승인 공급사 발주')", timeout=8000)      # 이름 사전이 온 뒤
     # 표의 머리 줄과 그 줄의 칸이 같은 차례 · 같은 세로선이다 — 칸 이름으로 값을 읽는다
-    assert page.eval_on_selector_all('#txList .tx-head span', 'ns => ns.map(n => n.textContent).filter(Boolean)') == ['시각', '종류', '설비', '조치 방법', '내용', '번호']
+    assert page.eval_on_selector_all('#txList .tx-head span', 'ns => ns.map(n => n.textContent).filter(Boolean)') == ['시각', '종류', '설비', '승인한 조치', '내용', '번호']
     rows = page.eval_on_selector_all('#txList details.tx > summary', "ss => ss.map(s => Object.fromEntries([...s.querySelectorAll(':scope > span[data-col]')].map(n => [n.dataset.col, n.textContent])))")
     assert len(rows) == 6      # 여섯 줄까지 보이고 나머지는 「n건 더 보기」
-    assert {k: rows[2][k] for k in ('종류', '설비', '조치 방법', '내용', '번호')} == {'종류': '정비 요청', '설비': 'HYD-01', '조치 방법': '팬 최대 운전', '내용': '야간 정비 시간 11-14 19:00', '번호': 'WO-1'}
+    assert {k: rows[2][k] for k in ('종류', '설비', '승인한 조치', '내용', '번호')} == {'종류': '정비 요청', '설비': 'HYD-01', '승인한 조치': '팬 최대 운전', '내용': '오일 쿨러 점검(팬 최대 운전 뒤) · 일정 미정', '번호': 'WO-1'}
     assert rows[1]['내용'] == '펌프 축 씰 키트 6개 · A정밀 (저가)' and rows[0]['내용'].startswith('5개 입고 (발주 6개) · 검수'), rows[:2]      # 고른 공급사와 그 결과(일부 불합격)가 줄에서 읽힌다
     lefts = page.evaluate("[...document.querySelectorAll('#txList .tx-head span')].map((h, i) => [...document.querySelectorAll('#txList details.tx > summary')].every(s => Math.abs(s.querySelectorAll(':scope > span[data-col]')[i].getBoundingClientRect().left - h.getBoundingClientRect().left) < 1))")
     assert all(lefts), lefts
@@ -497,7 +533,7 @@ def test_거래_기록은_무엇을_어느_설비에_어느_조치_방법으로_
     assert not [k for k in diff if k.isascii()], list(diff)      # 영문 칸 이름이 남지 않는다
     page.click('#bzTabs [data-bz-view="now"]')
     # 정비 관리 표도 같은 칸으로 — 정비 시점이 보인다
-    assert page.eval_on_selector_all('#sysBoards table tbody tr:first-child td', 'ns => ns.map(n => n.textContent)')[:5] == ['WO-1', 'HYD-01', '팬 최대 운전', '야간 정비 시간 11-14 19:00', '배정됨']
+    assert page.eval_on_selector_all('#sysBoards table tbody tr:first-child td', 'ns => ns.map(n => n.textContent)')[:5] == ['WO-1', 'HYD-01', '오일 쿨러 점검(팬 최대 운전 뒤)', '일정 미정 — 정비 담당자가 정함', '접수됨']      # 할 일 자리에 승인한 조치의 이름을 쓰지 않는다 · 업무 DB의 상태 글(배정됨)은 화면 이름으로
 
 
 SCEN_B = {'key': 'B', 'asset': 'HYD-02', 'pattern': 'PM_DUE', 'label': '정기 점검 도래', 'button': '정기 정비 시작', 'title': '정기 정비', 'alert': True,
@@ -553,7 +589,7 @@ def test_결함_시뮬레이션_카드_셋은_같은_종류의_단추가_같은_
         narrow = page.evaluate(LAB_ROWS)
         if len({c['top'] for c in narrow}) == 1:
             s2, u2, e2 = check(narrow, 3)
-            assert s2[0] < e2[0] < u2[0] and s2[1] == e2[1] == u2[1]
+            assert s2[0] < u2[0] < e2[0] and s2[1] == e2[1] == u2[1]
             assert page.evaluate('document.documentElement.scrollWidth - innerWidth') <= 0
     finally:
         page.set_viewport_size({'width': 1440, 'height': 900})
@@ -584,7 +620,7 @@ def test_결함_시뮬레이션의_단추_이름은_잘리지_않고_되돌리�
 
 
 def test_결함_시뮬레이션은_범위를_한_번만_말하고_단추의_도움말은_카드의_사건_이름과_값_줄을_덮지_않는다(world):
-    """화면은 읽는 곳이 아니라 보고 누르는 곳이다: 「명령 관문을 거치지 않는다」는 화면에 한 번만 보이고, 설명 문단 대신 단추마다 도움말(올리거나 초점을 주면 나온다)이 있다.
+    """화면은 읽는 곳이 아니라 보고 누르는 곳이다: 「승인과 명령 관문을 거치지 않는다」는 화면에 한 번만 보이고, 설명 문단 대신 단추마다 도움말(올리거나 초점을 주면 나온다)이 있다.
     도움말은 뜨는 조각이 아니라 단추 줄 아래의 제자리 줄에 나온다 — 위에 뜨면 카드의 사건 이름 · 값 줄을, 아래에 뜨면 「현장 패널」 줄을 덮는다. 설비의 큰 값(큰 유온 · 눈금 막대 · 값 세 칸)은 이 화면에 없다(실시간 모니터링 한 곳)."""
     w, page = world, world.page
     lab_world(w)
@@ -595,12 +631,12 @@ def test_결함_시뮬레이션은_범위를_한_번만_말하고_단추의_도�
         card.evaluate('d => { d.open = true; }')
     page.wait_for_function("() => [...document.querySelectorAll('#units .unit')].every(c => c.querySelector('.lab-hint').getBoundingClientRect().top >= c.querySelector('.lab-panel').getBoundingClientRect().bottom)", timeout=5000)      # 접기가 다 펴진 뒤에 잰다(펴지는 동안에는 아래 줄이 따라 내려오는 중이다)
     text = page.inner_text('#view-scenario')
-    assert text.count('명령 관문을 거치지 않습니다') == 1
+    assert text.count('승인과 명령 관문을 거치지 않고 가상 설비에 바로 적용됩니다') == 1 and text.count('명령 관문') == 1
     assert page.locator('#units .unit-big, #units .gauge, #units .unit-grid').count() == 0
     # 카드에 늘 보이는 글은 사건 이름 한 줄과 그 사건이 보는 값 한 줄 — 문단이 없다
-    assert page.eval_on_selector_all("#units .lab-what, #units .lab-fact", "ns => ns.length === 6 && ns.every(n => n.getBoundingClientRect().height <= 26)")
+    assert page.eval_on_selector_all("#units .lab-what, #units .lab-fact", "ns => ns.length === 6 && ns.every(n => n.getBoundingClientRect().height <= (n.matches('.lab-fact') ? 41 : 26) && n.scrollHeight <= n.clientHeight + 1)")      # 값 줄은 두 줄까지 — 말줄임으로 자르지 않는다
     assert page.inner_text("#units .unit[data-asset='HYD-01'] .lab-fact") == '유온 48.0 ℃ · 쿨러 성능 100 %'
-    assert page.inner_text("#units .unit[data-asset='HYD-02'] .lab-fact") == '운전 시간 1950 h / 정비 주기 2000 h — 기한까지 50 h'
+    assert page.inner_text("#units .unit[data-asset='HYD-02'] .lab-fact") == '운전 1,950시간 · 정비 주기 2,000시간 · 기한까지 50시간'
     assert page.inner_text("#units .unit[data-asset='HYD-01'] .repeat-guide") == ''      # 그 상황이 아니면 안내 줄이 없다
     # 아래 고정 줄(처리 건으로 가는 길)은 진행 중인 처리 건이 있는 카드에만 나타난다 — 「열린 처리 건 없음」으로 빈 자리를 지키지 않는다
     assert page.eval_on_selector_all('#units .unit > footer', 'fs => fs.length === 3 && fs.every(f => f.getBoundingClientRect().height === 0)') and '열린 처리 건 없음' not in text
@@ -744,12 +780,12 @@ def test_오일_분석_입력은_폼_한_칸이고_보낸_결과가_폼_아래�
     page.click('#oilSend')
     assert '설비를 고르세요' in page.inner_text('.oil-why')
     page.select_option('#oilAsset', 'HYD-02'); page.select_option('#oilItem', 'tan'); page.check("input[name=oilOut][value='1']")
-    w.oil = {'raised': True, 'reason': '산가 TAN 기준 이탈 — 센서 경보와 같은 경로로 경보를 보냈습니다', 'definition': {'name': '미지원 경보 현장 검토', 'version': '1.0'}, 'route': 'triage', 'route_text': '이 경보를 여는 배포 흐름이 없어 사람 검토로 갔습니다', 'instance': 'alert_triage.9'}
+    w.oil = {'raised': True, 'reason': '산가 TAN 기준 이탈 — 센서 경보와 같은 경로로 경보를 보냈습니다', 'definition': {'name': '받는 흐름이 없는 경보 검토', 'version': '1.1'}, 'route': 'triage', 'route_text': '이 경보를 여는 배포 흐름이 없어 사람 검토로 갔습니다', 'instance': 'alert_triage.9'}
     page.click('#oilSend')
     page.wait_for_selector('.oil-result footer .go')
     out = page.evaluate("""() => { const f = document.querySelector('.oil-form').getBoundingClientRect(), r = document.querySelector('.oil-result').getBoundingClientRect(); return { below: r.top >= f.bottom, left: Math.round(r.left - f.left), w: Math.round(r.width - f.width) }; }""")
     assert out == {'below': True, 'left': 0, 'w': 0}, out
-    assert '경보를 만들었습니다' in page.inner_text('.oil-result header') and '미지원 경보 현장 검토' in page.inner_text('.oil-result')
+    assert '경보를 만들었습니다' in page.inner_text('.oil-result header') and '받는 흐름이 없는 경보 검토' in page.inner_text('.oil-result')
     assert w.sent_oil['asset'] == 'HYD-02' and w.sent_oil['out_of_spec'] is True and w.sent_oil['by'] == 'user:me'
     assert not errors, errors      # 보낸 뒤의 알림이 모르는 색 이름으로 콘솔 오류를 내지 않는다
     go = page.locator('.oil-result footer .go')
@@ -802,7 +838,7 @@ def test_시스템_구성_그림_아래에_현업_공장과_다른_곳_여섯_�
     page.goto(w.base + '/index.html#/home')
     page.wait_for_selector('#sysDiffs .sys-diff', timeout=15000)
     page.evaluate('document.fonts.ready')
-    want = page.evaluate('SYS_DIFFS.map(d => [d.name, d.text])')
+    want = page.evaluate("SYS_DIFFS.map(d => [d.name, [...d.here, '현업 ' + d.real].join('\\n\\n')])")
     got = page.evaluate('''() => { const stack = document.querySelector('#stack').getBoundingClientRect();
       const rows = [...document.querySelectorAll('#sysDiffs .sys-diff')];
       const out = rows.map(n => { const b = n.getBoundingClientRect(), c = getComputedStyle(n);      // 자리는 스크롤하기 전 한 번에 잰다(같은 기준)
@@ -835,7 +871,7 @@ def test_결함_시뮬레이션의_재고_줄은_가용과_재주문점의_크�
     page.goto(w.base + '/index.html#/scenario')
     page.wait_for_selector("#units .unit[data-asset='HYD-03'] button[data-act='biz-start']")
     line = page.evaluate('''() => { const card = document.querySelector("#units .unit[data-asset='HYD-03']"); const start = card.querySelector("button[data-act='biz-start']").getBoundingClientRect();
-      const ps = [...card.querySelectorAll('.lab-exp *')].filter(n => !n.children.length && (n.textContent || '').includes('펌프 축 씰 키트') && n.getBoundingClientRect().bottom <= start.top + 1);
+      const ps = [...card.querySelectorAll('.lab-exp > p')].filter(n => (n.textContent || '').includes('펌프 축 씰 키트') && n.getBoundingClientRect().bottom <= start.top + 1);
       return ps.map(n => n.textContent.trim()); }''')
     assert len(line) == 1, line                                                              # 값 줄은 단추 위 한 줄
     assert all(x in line[0] for x in want) and not [x for x in never if x in line[0]], line
@@ -921,9 +957,9 @@ def test_메뉴_줄_아래_서비스_상태_글은_가장_긴_때에도_말줄�
     w.left_out = [{'code': f'P{i}', 'id': f'pattern:p{i}', 'reason': '지속 시간이 0초입니다'} for i in range(12)]
     page.wait_for_function("document.getElementById('railStatus').textContent.includes('감지에서 빠진 패턴 12')", timeout=15000)
     got = page.evaluate(RAIL_TEXT)
-    assert got['text'] == '서비스 16/16 · 감지에서 빠진 패턴 12 · 20배속', got
+    assert got['text'] == '서비스 16/16 · 감지에서 빠진 패턴 12개 · 20배속', got
     assert not got['cut'] and got['ellipsis'] != 'ellipsis' and got['inRail'], got                              # 한 글자도 잘리지 않는다
-    assert ''.join(got['lines']).replace('·', '') == '서비스16/16감지에서빠진패턴1220배속', got
+    assert ''.join(got['lines']).replace('·', '') == '서비스16/16감지에서빠진패턴12개20배속', got
     assert all(not ln.startswith('·') and not ln.endswith('·') for ln in got['lines']), got                     # 줄이 가름 점으로 시작하거나 끝나지 않는다
     w.left_out, w.down = [], {'detector'}
     page.wait_for_function("document.getElementById('railStatus').textContent.includes('응답 없음')", timeout=20000)
@@ -953,18 +989,28 @@ def test_지금_누를_수_없는_단추는_손가락_모양이_아니고_눌러
 def test_경보가_꺼지지_않아_새_처리_건이_열리지_않을_때의_안내는_그_화면의_상태_알약에_실제로_나오는_말로_언제_다시_넣을지_말한다(world):
     """[쿨러 복구]를 누르고 곧바로 다시 주입하면 경보가 아직 꺼지지 않아 새 처리 건이 열리지 않는다(실측: 복구 뒤 알약이 「운전 중」으로 돌아오기까지 약 50초).
     전에는 카드가 「[쿨러 복구]를 누른 뒤 주입하세요」라고만 했고, 과정 판은 이 화면에 없는 말(「감시 중」 — 설비 회로 화면의 말)을 기다리라고 했다.
-    안내가 꺽쇠로 가리키는 상태 이름이, 조용한 설비의 카드 머리 알약에 실제로 보이는 말과 같아야 한다."""
+    지금은 되돌리기 전 · 되돌리는 중 · 경보가 아직 꺼지지 않음을 따로 말하고 그동안 단추가 꺼져 있다. 안내가 꺽쇠로 가리키는 상태 이름은 조용한 설비의 카드 머리 알약에 실제로 보이는 말과 같아야 한다."""
     w, page = world, world.page
     lab_world(w)
     w.units['HYD-01'] = unit('HYD-01', ts1=57.0, health=0.55)
     w.phase, w.alert = 'RAISED', 'ALT-1'
     w.incidents = [{'id': 'INC-1', 'asset': 'HYD-01', 'alertId': 'ALT-1', 'pattern': 'COOLER_DEGRADATION', 'terminal': True, 'state': 'CLOSED'}]
     page.goto(w.base + '/index.html#/scenario')
-    page.wait_for_function("""() => document.querySelector("#units .unit[data-asset='HYD-01'] .repeat-guide")?.innerText.trim().length > 0""", timeout=15000)
+    says = lambda text: page.wait_for_function("""t => document.querySelector("#units .unit[data-asset='HYD-01'] .repeat-guide")?.innerText.includes(t)""", arg=text, timeout=15000)
+    off = lambda: page.get_attribute("#units .unit[data-asset='HYD-01'] button[data-act='degrade']", 'aria-disabled') == 'true'
+    says('[쿨러 복구]를 먼저 누르세요')
+    assert off()
+    w.units['HYD-01'] = unit('HYD-01', ts1=56.0, health=0.8, faults=['restore'])
+    says('쿨러 성능이 100 %가 되면')
+    assert off() and '되돌리는 중' in page.inner_text("#units .unit[data-asset='HYD-01'] .lab-fact")
+    w.units['HYD-01'] = unit('HYD-01', ts1=54.0, health=1.0)
+    says('앞의 경보가 아직 꺼지지 않았습니다')
     guide = page.inner_text("#units .unit[data-asset='HYD-01'] .repeat-guide")
     idle = page.evaluate("""() => { const head = document.querySelector("#units .unit[data-asset='HYD-02'] header"); return [...head.querySelectorAll('*')].filter(n => !n.children.length).map(n => n.innerText.trim()).filter(Boolean); }""")
     named = __import__('re').findall(r'「([^」]+)」', guide)
-    assert '쿨러 복구' in guide and named and all(n in idle for n in named), (guide, idle)      # 기다릴 상태 이름 = 조용한 설비의 알약 글
+    assert off() and named and all(n in idle for n in named), (guide, idle)      # 기다릴 상태 이름 = 조용한 설비의 알약 글
+    w.phase, w.alert, w.units['HYD-01'] = 'IDLE', None, unit('HYD-01', ts1=51.0, health=1.0)
+    page.wait_for_function("""() => { const c = document.querySelector("#units .unit[data-asset='HYD-01']"); return !c.querySelector('.repeat-guide').textContent && !c.querySelector("button[data-act='degrade']").hasAttribute('aria-disabled'); }""", timeout=9000)
 
 
 @pytest.mark.parametrize('leave', ['history.back()', "location.hash = '#/main'"], ids=['브라우저 뒤로', '주소 바꿈'])
@@ -984,3 +1030,17 @@ def test_화면을_옮기면_앞_화면이_연_옆_판이_닫혀_새_화면과_�
     hit = page.evaluate("""() => { const a = document.querySelector('#sidebar a[data-tab="instances"]'), r = a.getBoundingClientRect();
       return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }""")
     assert hit                                                                                     # 메뉴가 다시 눌린다
+
+
+def test_결함_카드와_과정_판의_경보_이름은_이름_사전이_늦게_와도_우리말로_바뀐다(world):
+    """이름 사전(지식 지도의 이상 패턴)의 답이 화면보다 늦으면 결함 카드 · 과정 판이 경보 코드(COOLER_DEGRADATION)를 그린 채 남았다(5회차 앞 점검)."""
+    w, page, held = world, world.page, []
+    w.units['HYD-01'], w.phase = unit('HYD-01', 53.0, .7, ['cooler_degradation']), 'CANDIDATE'
+    page.route('**/api/ontology/patterns', lambda r: held.append(r))
+    shown = "text => document.querySelector('#units').innerText.includes(text) && document.querySelector('#labFollowTitle').textContent.includes(text)"
+    page.goto(w.base + '/index.html#/scenario')
+    page.wait_for_function(shown, arg='COOLER_DEGRADATION', timeout=15000)      # 이름이 아직 오지 않았다
+    for r in held:
+        r.fulfill(json=[{'id': 'pattern:cool', 'code': 'COOLER_DEGRADATION', 'name': '쿨러 성능 저하', 'failureModes': []}])
+    page.wait_for_function(shown, arg='쿨러 성능 저하', timeout=15000)
+    assert 'COOLER_DEGRADATION' not in page.inner_text('#view-scenario')

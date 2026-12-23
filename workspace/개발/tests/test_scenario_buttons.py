@@ -19,7 +19,8 @@ START = {'asset': 'HYD-01', 'shift_label': '야간 → 주간', 'as_of': '2026-1
 
 def _press(world, key):
     """버튼 누름(초기화 → 검사 · 경보 → 원천 접수)과 같은 길. 돌려줌 = 처리 건 id."""
-    world.main._entsim_post(*sb.SCENARIOS[key]['reset'])
+    path, body = sb.SCENARIOS[key]['reset']
+    world.main._entsim_post(path, dict(body, by='담당자'))
     prep = sb.prepare(key, world.instance_mode.enterprise_read, world.rt, world.main._scenario_route, sb.who(PERSON))
     receipt = world.receive(topics.K_ALERTS, prep['alert'])
     assert receipt['status'] == 'HANDLED', receipt
@@ -187,9 +188,9 @@ def test_승인_대기_중_설비_초기화로_풀린_경보는_자연_회복이
     if press:
         assert inc.reason.startswith('OUTSIDE_CHANGE:') and '[설비 초기화]' in inc.reason and PERSON['by'] in inc.reason, inc.reason
         assert any(e['data'].get('button') == '설비 초기화' for e in world.events(pid, job='SCENARIO_BUTTON')), '누름이 처리 건에 남아야 한다'
-        assert '승인한 조치 밖에서 바뀌었습니다([설비 초기화]' in report['summary'] and 'OUTSIDE' not in report['summary'], report['summary']
+        assert '승인한 조치가 아닌 다른 조작으로 설비가 바뀌었습니다([설비 초기화]' in report['summary'] and 'OUTSIDE' not in report['summary'], report['summary']
     else:
-        assert '조치 전 자연 회복' in report['summary'], report['summary']
+        assert '승인하기 전에 경보가 풀렸습니다' in report['summary'], report['summary']
 
 
 @pytest.mark.parametrize('card, press, outcome, state', [
@@ -220,7 +221,7 @@ def test_효과_확인_중_바깥_조작으로_내려간_유온은_승인한_조
     if press:
         button = '쿨러 복구' if press == 'A/restore' else '설비 초기화'
         assert inc.reason.startswith('OUTSIDE_CHANGE:') and f'[{button}]' in inc.reason, inc.reason
-        assert f'승인한 조치 밖에서 바뀌었습니다([{button}]' in report['summary'], report['summary']
+        assert f'승인한 조치가 아닌 다른 조작으로 설비가 바뀌었습니다([{button}]' in report['summary'], report['summary']
 
 
 def test_설비_초기화는_누름을_처리_건에_기록하지_못해도_설비를_되돌리고_되돌린_것과_기록하지_못한_것을_따로_말한다(world):

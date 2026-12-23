@@ -17,12 +17,12 @@ def _act(**changes):
 @pytest.mark.parametrize('activity, error', [
     (ACTIVITY, None),
     (_act(approval={'options': 'proposal.options', 'recommended': 'proposal.recommended', 'losers': 'proposal.losers', 'docs': 'proposal.docs'}), None),
-    (_act(type='serviceTask'), '사람이 하는 userTask'),
-    (_act(approval=None), '사람 승인 설정\\(approval\\)이 없습니다'),
-    (_act(approval={}), '고를 안이 든 처리 건 값'),
+    (_act(type='serviceTask'), '사람이 하는 단계입니다'),
+    (_act(approval=None), '고를 안이 어느 값에 들어 있는지'),
+    (_act(approval={}), '고를 안이 어느 값에 들어 있는지'),
     (_act(approval={'options': 'proposal.options', 'extra': 'x'}), '모르는 칸'),
     (_act(approval={'options': 'proposal..options'}), 'options 는 처리 건 값 이름'),
-    (_act(approval={'options': 'proposal.options', 'key': 'a-b'}), 'key 는 안 안의 칸 이름'),
+    (_act(approval={'options': 'proposal.options', 'key': 'a-b'}), 'key'),
     (_act(inputData=[]), '받을 값\\(inputData\\)에 넣으세요'),
     (_act(outputData=['approval']), 'outputData'),
 ], ids=['정상', '선택 칸 모두', '사람 단계 아님', '설정 없음', '고를 안 없음', '모르는 칸', '경로 꼴 틀림', '구분 칸 이름 틀림', '입력 값 빠짐', '출력 틀림'])
@@ -40,10 +40,10 @@ OPTIONS = [{'slot': 'A', 'reason': '추천'}, {'slot': 'B', 'reason': '대안'}]
 
 @pytest.mark.parametrize('values, option, error', [
     ({'proposal': {'options': OPTIONS}}, 'B', None),
-    ({}, 'A', '처리 건에 없습니다'),
-    ({'proposal': {'options': []}}, 'A', '비어 있거나 목록이 아닙니다'),
-    ({'proposal': {'options': [{'reason': 'x'}]}}, 'A', "1번째 안에 구분 칸 'slot'"),
-    ({'proposal': {'options': [{'slot': 'A'}, {'slot': 'A'}]}}, 'A', '두 번 있습니다'),
+    ({}, 'A', '고를 안\\(proposal.options\\)을 내지 않아'),
+    ({'proposal': {'options': []}}, 'A', '고를 안이 하나도 없어 승인할 수 없습니다'),
+    ({'proposal': {'options': [{'reason': 'x'}]}}, 'A', "1번째 안에 안을 구분하는 값\\(slot\\)이 없습니다"),
+    ({'proposal': {'options': [{'slot': 'A'}, {'slot': 'A'}]}}, 'A', '안이 둘이라 어느 안인지'),
     ({'proposal': {'options': OPTIONS}}, '', '승인할 안을 고르세요'),
     ({'proposal': {'options': OPTIONS}}, 'C', "있는 안: A, B"),
 ], ids=['고름', '값 없음', '빈 목록', '구분 칸 없음', '구분 값 겹침', '고르지 않음', '없는 안'])
