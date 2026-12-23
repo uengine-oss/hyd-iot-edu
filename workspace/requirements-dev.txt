@@ -20,6 +20,8 @@ psutil==7.2.2              # 테스트가 하위 프로세스 서비스를 잠�
 playwright>=1.45           # 화면 순회 테스트 · 실습 영상 촬영
 openpyxl==3.1.5            # 실라버스 엑셀(지침 문서의 읽기 절차)
 python-pptx>=1.0           # 덱 빌더(.claude/skills/hyd-course-deck)
+python-docx==1.2.0         # 7회차 문서 스킬(실습시작/session7_skill) — 워드 · 한글 파일
+python-hwpx==7.4.0
 pymupdf>=1.24              # 덱 렌더 · 그림 확인
 Pillow>=10
 imageio-ffmpeg>=0.5        # 강의 영상 조립

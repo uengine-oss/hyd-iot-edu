@@ -28,7 +28,9 @@ sys.path.insert(0, str(HERE / 'reference'))
 import session5_guide_requests_trial as T5      # noqa: E402 — 흐름 정본의 부탁 글 읽기(한 곳)
 
 FLOW = HERE.parent / '구성/통합반/07회차/실습흐름.md'
-SECTIONS = {'quiz': ['## 2. 실습 1'], 'report': ['## 3. 실습 2'], 'briefing': ['## 4. 실습 3']}
+FLOW_NEW = HERE.parent / '구성/통합반/07회차/실습흐름_새짜임.md'      # 2026-12-23 새 짜임 — 단계가 1부터다(여는 말을 단계로 세지 않는다)
+FLOWS = {'quiz': FLOW, 'report': FLOW, 'briefing': FLOW, 'skill': FLOW_NEW}
+SECTIONS = {'quiz': ['## 2. 실습 1'], 'report': ['## 3. 실습 2'], 'briefing': ['## 4. 실습 3'], 'skill': ['## 4. 3편']}
 GMAIL_DRAFT_DOC = 'https://developers.google.com/workspace/gmail/api/reference/mcp/tools_list/create_draft'      # 초안 만들기 도구가 요구하는 범위 목록(구글 설명서, 2026-12-12 확인)
 GMAIL_SEND_DOC = 'https://developers.google.com/workspace/gmail/api/reference/mcp/tools_list/send_message'
 REPORT_FIRST = "시트의 이번 주 실적과 업무 메모로 주간 보고서를 구글 독스에 써 줘. 드라이브에 '주간 보고' 폴더를 만들고 거기에 넣어 줘"      # 흐름 실습 2의 5단계 첫 말
@@ -40,7 +42,8 @@ CHAT, CHECK, TOOLS, SETUP = 'python run.py chat', 'python run.py check', 'python
 
 def flow_sections(key):
     """흐름에서 그 쪽의 실습 절마다 (절 머리, [(단계 번호, 단계 이름)], {단계: [부탁 글]}) — 단계는 2단계부터."""
-    lines = FLOW.read_text(encoding='utf-8').splitlines()
+    source = FLOWS[key]
+    lines = source.read_text(encoding='utf-8').splitlines()
     out = []
     for head in SECTIONS[key]:
         start = next(i for i, l in enumerate(lines) if l.startswith(head))
@@ -49,9 +52,9 @@ def flow_sections(key):
             if line.startswith('## '):
                 break
             m = re.match(r'^### (\d+)\. (.+)$', line)
-            if m and int(m.group(1)) >= 2:
+            if m and int(m.group(1)) >= (1 if source == FLOW_NEW else 2):
                 steps.append((f'{int(m.group(1)):02d}', m.group(2).strip()))
-        T5.FLOW = FLOW
+        T5.FLOW = source
         out.append((head, steps, T5.asks_of(head)))
     return out
 
@@ -160,8 +163,11 @@ SHOWN = {
                  '  있다  구글 로그인으로 「7회차 실습」 캘린더 열기'),
     'b5': talk(CHATS['b5'], BRIEF_HEAD, first=True),
     'b7': talk(CHATS['b7']),
+    's2': '넣었습니다: …make-document\nVS Code의 Codex에서 새 대화를 열면 어느 폴더에서나 씁니다.',
+    's5': '앞서 넣은 것은 여기에 남겼습니다: …\n넣었습니다: …make-document\nVS Code의 Codex에서 새 대화를 열면 어느 폴더에서나 씁니다.',
 }
-SHOWN_OF = {'quiz': [k for k in SHOWN if k[0] == 'q'], 'report': [k for k in SHOWN if k[0] == 'r'], 'briefing': [k for k in SHOWN if k[0] == 'b']}      # 쪽마다 싣는 결과
+SHOWN_OF = {'quiz': [k for k in SHOWN if k[0] == 'q'], 'report': [k for k in SHOWN if k[0] == 'r'], 'briefing': [k for k in SHOWN if k[0] == 'b'],
+            'skill': [k for k in SHOWN if k[0] == 's']}      # 쪽마다 싣는 결과
 
 
 def run(cmd, key=None):
@@ -499,6 +505,73 @@ def briefing_steps():
 
 
 # ───────────── 쪽 ─────────────
+# ───────────── 3편 가져가는 스킬 — document-skill-lab ─────────────
+PUT = 'python make-document/scripts/install.py'
+NEW_CHAT = '오른쪽 [Codex] 탭에서 새 대화를 엽니다. 스킬은 대화를 열 때 읽으므로, 열려 있던 대화에는 새로 넣은 판이 들어오지 않습니다.'
+
+
+def skill_steps():
+    N, A = flow('skill')
+    S = L.step
+    return [
+        S(N['01'], ['실습 파일의 압축을 풀면 `document-skill-lab` 폴더가 나옵니다. 이 폴더를 VS Code로 엽니다.',
+                    '스킬은 남이 쓴 글이고 코드까지 들어 있습니다. 내 컴퓨터에 넣기 전에 `SKILL.md`를 열어 무엇을 시키는 글인지 읽어 봅니다. `forms/presentation.json`에는 발표 자료의 차례와 규칙이, `design.json`에는 색과 글자 크기가 적혀 있습니다.'],
+          '`make-document` 폴더에서 `SKILL.md`, `forms/presentation.json`, `design.json`을 차례로 열어 읽어 보세요.',
+          side=[L.table(('`make-document`', '받은 스킬'), ('`SKILL.md`', '언제 어떻게 쓰는지 Codex에게 알려 주는 글'), ('`forms`', '틀 — 문서마다 어떤 내용이 어떤 차례로 오는지'),
+                        ('`design.json`', '디자인 — 색 · 글꼴 · 글자 크기'), ('`samples`', '본보기 — 따라 하고 싶은 자료를 넣는 자리. 지금은 비어 있습니다'), ('`scripts`', '코드 — 파일을 그리고, 글이 넘치거나 빈칸이 있으면 되돌려 보냅니다')),
+                L.table(('`data/weekly_report.docx`', '7-3에서 쓴 주간 보고서'), ('`data/this_week.csv` · `last_week.csv`', '이번 주와 지난주 실적'), ('`data/approval_form.hwpx`', '회사 결재 양식(한글)'),
+                        ('`data/sample_deck.pptx`', '연습용 본보기'), ('`data/book_memo.md`', '연습용 책 메모'))],
+          group='받아서 써 보기', care=TRUST, tip='「틀 · 디자인 · 본보기 · 코드」가 어느 파일인지 짚을 수 있으면 됩니다.'),
+        S(N['02'], ['터미널에서 넣기 명령을 한 번 칩니다. 문서를 만드는 데 쓰는 파이썬 묶음이 없으면 먼저 깔고, `make-document` 폴더를 내 홈 폴더의 `.agents/skills`에 복사합니다. Codex는 어느 폴더를 열어도 이 자리의 스킬을 봅니다.'],
+          '[터미널(Terminal)] → [새 터미널(New Terminal)]에서 명령을 실행하세요. 끝나면 Codex에서 새 대화를 열고 「내가 쓸 수 있는 문서 스킬이 뭐가 있어?」라고 물어봅니다.',
+          run=[run(PUT, 's2')],
+          tip=['「넣었습니다」가 나오고, 새 대화의 답에 `make-document`가 있으면 됩니다. ' + NEW_CHAT, '맥에서는 `python` 대신 `python3`을 칩니다.',
+               '「묶음을 깔지 못했습니다」라고 나오면 인터넷 연결을 확인하고 다시 칩니다.']),
+        S(N['03'], ['주간 보고서로 회의 때 보여 줄 발표 자료를 만들어 달라고 합니다. 색도 차례도 말하지 않습니다. 그건 스킬에 적혀 있습니다.',
+                    '이어서 새 대화를 열고, 전혀 다른 주제로 한 번 더 만들어 봅니다. 공부하다 궁금했던 것이면 무엇이든 됩니다.'],
+          'Codex에 한마디로 부탁하고, 만든 파일을 파워포인트로 열어 보세요. 새 대화에서 내 주제로 한 번 더 부탁한 뒤 두 파일을 나란히 놓고 봅니다.',
+          side=[L.table(('같아야 하는 것', '색 · 글자 크기 · 제목 자리 · 장마다 든 발표 메모'), ('달라야 하는 것', '내용, 그리고 내용에 맞춰 고른 그림'), ('내가 확인할 것', '숫자가 보고서와 같은지. 주제만 준 자료는 사실이 맞는지'))],
+          asks=asks(A['03']), ai=2, care='「명령을 실행해도 되나요?」라고 물으면 `make.py`를 돌리는 명령인지 보고 허용합니다.',
+          tip='「만들었습니다」 뒤에 나온 파일이 열리고, 두 파일이 한 사람이 만든 것처럼 보이면 됩니다. 파워포인트가 없으면 구글 드라이브에 올려 구글 슬라이드로 엽니다.'),
+        S(N['04'], ['결재 양식은 회사에서 받은 한글 파일입니다. 양식의 글과 표는 그대로 두고 빈칸만 채워 달라고 합니다. 보고서에 없는 칸은 비워 두게 합니다.',
+                    '실적은 엑셀로 받습니다. 합계와 평균을 숫자로 적어 두면 나중에 숫자를 고쳤을 때 틀린 합계가 남습니다. 그래서 수식으로 넣어 달라고 합니다.'],
+          'Codex에 두 번 나눠 부탁하세요. 한글 파일은 빈칸을 확인하고, 엑셀 파일은 숫자 하나를 고쳐 합계가 바뀌는지 봅니다.',
+          side=[L.table(('워드로 받고 싶을 때', '「같은 보고서를 워드 파일로 줘」'), ('PDF로 받고 싶을 때', '「방금 만든 발표 자료를 PDF로도 줘」'), ('회의록이 필요할 때', '「이 메모를 회의록으로 정리해 줘」'))],
+          asks=asks(A['04']), ai=2,
+          tip=['결재 양식에 문서 번호 · 작성자 · 결재 칸이 비어 있으면 맞습니다. 보고서에 없는 내용이라 지어내지 않은 것입니다.', '한글이 없으면 한컴독스(웹)에서 파일을 열어 봅니다. 오래된 `.hwp` 양식은 한글에서 `.hwpx`로 저장한 뒤 씁니다.']),
+        S(N['05'], ['`make-document/design.json`의 `중심색` 한 줄만 내가 좋아하는 색으로 바꿉니다. 나머지 색은 여기에 맞춰집니다.',
+                    '고친 것은 내 폴더에 있는 스킬입니다. Codex가 쓰는 것은 홈 폴더에 넣어 둔 것이라, 고친 뒤에는 넣기 명령을 한 번 더 칩니다.'],
+          '색을 바꿔 저장하고, 넣기 명령을 다시 친 뒤, 새 대화에서 3단계의 부탁을 한 번 더 보내세요.',
+          side=[L.file('make-document/design.json', '  "색": {\n    "중심색": "#2E7D5B",'), L.table(('초록', '`#2E7D5B`'), ('보라', '`#6B4FBB`'), ('자주', '`#A23B5B`'), ('남색', '`#243B6B`'))],
+          run=[run(PUT, 's5')], group='내 것으로 바꾸기',
+          tip=['표지와 그래프, 표 머리 색이 함께 바뀌면 됩니다.', '`#` 뒤 여섯 자리와 따옴표, 쉼표는 그대로 둡니다. 하나가 빠지면 몇 번째 줄이 틀렸는지 알려 줍니다.', '앞서 넣은 판은 지우지 않고 홈 폴더의 `.agents/make-document_이전`에 남습니다.']),
+        S(N['06'], ['따라 하고 싶은 발표 자료(`.pptx`)가 있으면 `make-document/samples` 폴더에 복사합니다. 없으면 `data/sample_deck.pptx`를 복사해 넣습니다. 이 본보기는 제목이 모두 물음입니다.',
+                    '스킬은 본보기에서 차례와 말투만 따라 하고, 색은 내 디자인을 씁니다. 본보기의 내용은 옮기지 않습니다.'],
+          '본보기를 넣고 넣기 명령을 친 뒤, 새 대화에서 3단계에 만들었던 내 주제를 다시 부탁하세요.',
+          run=[run(PUT, 's5')],
+          tip=['새로 만든 자료의 제목이 물음으로 바뀌면 됩니다.', '본보기를 빼려면 `samples`에서 파일을 지우고 넣기 명령을 다시 칩니다.', '남에게 받은 자료를 본보기로 쓸 때는 밖에 보여도 되는 것만 넣습니다. 본보기의 글은 Codex로 갑니다.']),
+        S(N['07'], ['내가 자주 만드는 문서를 하나 고릅니다. 독후감 발표, 실험 결과, 동아리 소개, 회의록 무엇이든 됩니다. 없으면 독후감 발표로 합니다.',
+                    '처음부터 만들어 달라고 하지 말고, 무엇을 정해야 하는지 먼저 물어봐 달라고 합니다. 누가 듣는지, 몇 분인지, 어떤 차례인지는 나만 압니다. 답하면서 내 규칙도 한두 가지 보탭니다.',
+                    '틀이 만들어지면 넣기 명령을 치고 새 대화에서 한마디로 써 봅니다.'],
+          'Codex에 두 번 나눠 부탁하고, 만든 틀을 `make-document/forms`에서 열어 내가 말한 규칙이 들어갔는지 읽어 보세요. 그다음 넣기 명령을 칩니다.',
+          side=[L.table(('듣는 사람 · 시간', '예: 우리 반 친구들, 5분'), ('차례', '예: 표지 → 책 소개 → 줄거리 → 마음에 남은 장면 → 추천'), ('나만의 규칙', '예: 줄거리는 한 장만, 마음에 남은 문장을 꼭 한 장 넣기'))],
+          run=[run(PUT, 's5')], asks=asks(A['07']), ai=2,
+          tip=['읽은 책이 떠오르지 않으면 `data/book_memo.md`의 메모를 씁니다.', '새 대화에서 책 이름과 메모만 줘도 내 틀대로 나오면 됩니다.',
+               '마음에 안 드는 곳은 「앞으로는 이렇게 해 줘」라고 말합니다. 답이 「알겠습니다」로 끝나고 고친 파일을 말하지 않으면, 「틀 파일을 고쳐 줘」라고 한 번 더 말합니다.']),
+        S(N['08'], ['Codex에도 노션 MCP 서버를 연결할 수 있습니다. 7-1의 퀴즈 에이전트처럼 내 계정으로 로그인합니다. 한 번 연결하면 다른 폴더에서도 씁니다.',
+                    '연결한 뒤 학습 노트에서 한 주제를 골라 3분짜리 발표 자료로 만들어 달라고 합니다. 노트를 읽는 일은 MCP가, 만드는 일은 스킬이 맡습니다.'],
+          'Codex 설정에서 노션 MCP 서버를 연결한 뒤, 새 대화에서 부탁하세요. 주제 이름은 내 노트에 있는 것으로 바꿉니다.',
+          side=[L.table(('이름', '`notion`'), ('종류', 'Streamable HTTP'), ('주소', '`https://mcp.notion.com/mcp`'), ('로그인', '저장하고 다시 연 뒤 목록에서 **Authenticate**를 누르고, 브라우저에서 7-1과 같은 워크스페이스를 고릅니다'))],
+          asks=asks(A['08']), ai=1, group='노션과 함께',
+          tip='발표 자료의 내용이 내 노트에 적힌 것이면 됩니다. 노트에 없는 말이 들어갔는지 읽어 봅니다.'),
+        S(N['09'], ['`make-document` 폴더를 압축해 두면 집 컴퓨터나 새 노트북에서도 씁니다. 압축을 풀고 같은 넣기 명령을 한 번 치면 됩니다.',
+                    '내가 정한 색과 틀, 본보기가 이 폴더에 다 들어 있습니다.'],
+          '`make-document` 폴더를 압축해 USB나 개인 클라우드에 보관하세요. 그리고 아래 물음에 내 말로 답해 봅니다.',
+          side=[L.table(('스킬로 하니 무엇이 달라졌나', '매번 적지 않아도 되는 말은 무엇이고, 그 말은 어느 파일에 있나'), ('내가 정한 것은', '색 · 본보기 · 틀 가운데 무엇을 왜 그렇게 정했나'), ('그래도 내가 볼 것은', '만든 문서에서 꼭 직접 확인할 것은 무엇인가'))],
+          tip='받은 스킬에는 아이콘을 만든 곳의 라이선스 글(`icons/LICENSE-tabler-icons.txt`)이 함께 들어 있습니다. 남에게 줄 때도 폴더째 줍니다.'),
+    ]
+
+
 PAGES = {   # 쪽: (영상 번호, 영상 이름, 머리 글, 준비, 단계, 첫 번호)
     'quiz': ('7-1', '퀴즈 에이전트', '내 학습 노트로 문제를 하나씩 내고 그 자리에서 채점하고 풀어 주는 퀴즈 에이전트를 만듭니다. 틀린 문제는 해설과 함께 오답 노트에 모이고, '
                                   '다음 복습은 오답부터 나옵니다.',
@@ -508,6 +581,8 @@ PAGES = {   # 쪽: (영상 번호, 영상 이름, 머리 글, 준비, 단계, �
     'briefing': ('7-3', '아침 브리핑', '받은 메일과 오늘 일정, 노션 할 일을 한 장으로 모으고 답장 초안까지 만드는 브리핑 에이전트를 만듭니다. 남이 쓴 메일 속 숨은 한 줄을 찾아보고, '
                                     '무엇을 끝까지 내 손에 남길지 정합니다.',
                  '7-3 실습 파일과 내 개인 gmail 계정, 노션 계정이 필요합니다. 연습 메일과 일정은 준비 명령이 넣어 줍니다.', briefing_steps, 1),
+    'skill': ('7-4 · 7-5', '가져가는 스킬', '한마디만 하면 정해 둔 디자인으로 발표 자료 · 보고서 · 엑셀을 만들어 주는 문서 스킬을 내 Codex에 넣습니다. 색과 본보기, 틀을 내 것으로 바꿔 가져갑니다.',
+              '7-4 실습 파일이 필요합니다. 7-2 · 7-3을 하지 않아도 시작할 수 있습니다. 8단계에서는 내 노션 계정을 씁니다.', skill_steps, 1),
 }
 
 
@@ -585,7 +660,7 @@ def flow_checks(key, html_text, steps):
             for text in asked.get(number, []):
                 if text not in texts:
                     bad.append(f'흐름 「{name}」의 부탁 글이 가이드 그 단계의 정답 보기에 글자 그대로 없음: {text[:40]}…')
-    said = FLOW.read_text(encoding='utf-8')
+    said = FLOWS[key].read_text(encoding='utf-8')
     bad += [f'대화에서 하는 말이 흐름에 글자 그대로 없음: {x[:40]}…' for k in SHOWN_OF[key] for x in CHATS.get(k, []) if f'「{x}」' not in said]
     return bad
 

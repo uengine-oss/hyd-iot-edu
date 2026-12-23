@@ -167,6 +167,39 @@ def is_project(folder):
     return (folder / 'run.py').is_file() and (folder / 'app/features').is_dir()
 
 
+def layout(folder):
+    """랩 폴더의 짜임 — 'project'(실행 파일 run.py와 app/features/를 학생이 채운다) · 'skill'(받은 스킬 폴더를 학생이 자기 Codex에 넣는다 — 실행 파일이 없다) · None(옛 랩).
+    둘 다 ZIP 루트가 랩 폴더 하나다."""
+    if is_project(folder):
+        return 'project'
+    return 'skill' if skill_names({p.relative_to(folder).as_posix() for p in Path(folder).glob('*/SKILL.md')}) else None
+
+
+def skill_names(files):
+    """랩 폴더 맨 위에 놓인 스킬 폴더 이름들."""
+    return sorted(n.split('/')[0] for n in files if n.count('/') == 1 and n.endswith('/SKILL.md') and not n.startswith('.'))
+
+
+def skill_errors(files, root=None):
+    """스킬 랩(7회차 3편)의 파일 {상대 경로: 바이트} 검사. 스킬은 학생이 넣기 명령을 친 뒤에야 Codex가 쓴다 — 처음부터 .agents/에 들어 있으면 넣는 단계가 하는 일이 없다.
+    규칙 파일(AGENTS.md)도 두지 않는다: 스킬은 규칙 파일이 없는 폴더에서도 돌아야 학생이 집에 가져가 쓴다."""
+    out = root_errors(root) if root is not None else []
+    if not skill_names(files):
+        out.append('스킬 폴더 없음(<이름>/SKILL.md)')
+    for name in skill_names(files):
+        head = re.match(r'---\nname: (\S+)\ndescription: (.+)\n---\n', files[f'{name}/SKILL.md'].decode('utf-8').replace('\r\n', '\n'))
+        if not head or head[1] != name or len(head[2]) > 1024:
+            out.append(f'{name}/SKILL.md의 머리(name = 폴더 이름, description 1024자까지)가 틀림')
+    if not any(n.startswith('data/') for n in files):
+        out.append('역할별 파일 없음: data/')
+    for name in files:
+        if not name.isascii():
+            out.append(f'영문이 아닌 경로: {name}')
+        if name.startswith(('.agents/', '.claude/', '.codex/', '.github/', 'output/')) or name in ('AGENTS.md', 'CLAUDE.md', 'run.py'):
+            out.append(f'스킬 랩에 두지 않는 파일: {name}')
+    return out
+
+
 def readme(title, purpose, command='python run.py'):
     return (f'# {title}\n\n{purpose}\n\n'
             '```text\n'

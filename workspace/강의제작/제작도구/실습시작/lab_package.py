@@ -27,7 +27,7 @@ import html
 from urllib.parse import unquote
 import sys
 import zipfile
-from project_layout import is_project, root_errors
+from project_layout import layout, root_errors
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -62,7 +62,7 @@ def student_files(folder, exclude_names=PRIVATE):
 
 def zip_root(folder):
     """새 프로젝트는 영문 폴더 하나. 기존 랩은 NN회차/랩/<랩> 구조를 유지한다."""
-    if is_project(folder):
+    if layout(folder):
         errors = root_errors(Path(folder).name)
         if errors:
             raise ValueError('; '.join(errors))
@@ -102,7 +102,7 @@ def pack(folder, exclude_names=PRIVATE, archive=None, siblings=()):
     entries = [(f'{root}/{p.relative_to(folder).as_posix()}', p.read_bytes()) for p in student_files(folder, exclude_names)]
     for name in siblings:
         side = folder.parent/name
-        if not side.is_dir() or is_project(side):
+        if not side.is_dir() or layout(side):
             raise ValueError(f'{folder.name}: 함께 담을 옆 폴더 {name}/가 랩 폴더 옆에 없거나 랩 폴더입니다.')
         parent = root.rsplit('/', 1)[0] + '/' if '/' in root else ''
         entries += [(f'{parent}{name}/{p.relative_to(side).as_posix()}', p.read_bytes()) for p in student_files(side, exclude_names)]
@@ -270,8 +270,8 @@ def entry(id, course, session, title, version, folder, **extra):
     item = {'id': id, 'course': course, 'session': session, 'title': title, 'version': version,
             'folder': zip_root(folder), 'path': archive.resolve().relative_to(ROOT).as_posix(),
             'sha256': sha256(archive), **extra}
-    if is_project(folder):
-        item['layout'] = 'project'
+    if layout(folder):
+        item['layout'] = layout(folder)
     guide = outside_guide(folder)
     if guide:
         item['guide_file'] = {'path': guide.resolve().relative_to(ROOT).as_posix(), 'sha256': sha256(guide)}

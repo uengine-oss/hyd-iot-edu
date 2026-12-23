@@ -39,7 +39,7 @@ import data_session7 as D                  # noqa: E402
 import lab_frame as F                      # noqa: E402
 import session7_lab_guides as GD           # noqa: E402
 from lab_package import ROOT, entry, pack, register, student_files, write_zip    # noqa: E402
-from project_layout import AI_RULES, errors, same_zip, write_metadata      # noqa: E402
+from project_layout import AI_RULES, HIDDEN, errors, same_zip, skill_errors, write_metadata      # noqa: E402
 
 SESSION = '온라인 07회차'
 COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/07회차', prefix='integrated', version='v1-lab'),
@@ -176,6 +176,25 @@ def briefing_reference(course='통합반'):
     return features(REF_BRIEF)
 
 
+# ───────────── skill — 3편 「가져가는 스킬」 ─────────────
+REF_SKILL = HERE / 'session7_skill'
+
+
+def build_skill(folder):
+    """받은 문서 스킬 하나와 자료 — 실행 파일(run.py)도 규칙 파일도 없다(project_layout.skill_errors). 스킬 원본은 session7_skill/make-document/ 한 곳이고,
+    자료 가운데 워드 · 한글 · PPT는 session7_skill/make_data.py가 미리 만들어 둔 것, 실적 표는 2편과 같은 것이다. 학생이 여는 글 파일에는 BOM을 붙인다(PowerShell과 엑셀이 한글을 깨지 않게)."""
+    folder = Path(folder)
+    import session7_skill.make_data as M
+    M.check()
+    skip = shutil.ignore_patterns('__pycache__', '*.pyc')
+    shutil.copytree(REF_SKILL / 'make-document', folder / 'make-document', ignore=skip)
+    shutil.copytree(REF_SKILL / 'data', folder / 'data', ignore=skip)
+    for name, key in (('this_week.csv', 'this_week'), ('last_week.csv', 'last_week')):
+        write(folder / 'data' / name, b'\xef\xbb\xbf' + D.week_csv(D.WEEKS[key][2]).encode('utf-8'))
+    write(folder / '.vscode/settings.json', json.dumps({'files.exclude': HIDDEN}, ensure_ascii=False, indent=2) + '\n')
+    return folder
+
+
 LABS = {
     'quiz': dict(name='quiz-agent-lab', id='integrated-07-quiz-agent', source='session7_quiz', build=build_quiz, reference=quiz_reference,
                  title='내 학습 노트로 나를 시험하는 퀴즈 에이전트 만들기',
@@ -189,6 +208,8 @@ LABS = {
                      title='받은 메일 · 오늘 일정 · 노션 할 일로 아침 브리핑과 답장 초안을 만드는 에이전트',
                      rules=SKILL_RULE + '\n' + SPEC_RULE + '\n' + NET_RULE.format(more=''),
                      commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'tools', 'chat'}),
+    'skill': dict(name='document-skill-lab', id='integrated-07-document-skill', build=build_skill, reference=dict,
+                  title='가져가는 스킬: 한마디로 발표 자료 · 보고서 · 엑셀을 만드는 문서 스킬', commands=set()),
 }
 # 학생 폴더에 강사 판 그대로 있으면 안 되는 파일(학생이 짓는 답) — 강사 판에만 있는 파일은 있기만 해도 안 된다
 ANSWER_FILES = {'quiz': {f'{QUIZ_DIR}/instructions.md', f'{QUIZ_DIR}/agent.json'},
@@ -256,7 +277,7 @@ def distribution_zip(archive, target, name, client_text, values):
 
 # ───────────── 검사 · 가이드 · 묶기 ─────────────
 def validate(folder, key, course):
-    issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
+    issues = (skill_errors if key == 'skill' else errors)({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
     if issues:
         raise ValueError(issues)
     pack(folder)
@@ -269,7 +290,7 @@ def validate(folder, key, course):
                                                                                        or (folder / rel).read_text(encoding='utf-8') == text)]
     if leaked:
         raise ValueError(f'학생 폴더에 강사 답이 들어 있습니다: {leaked}')
-    if 'AGENTS.md' not in {p.name for p in folder.iterdir()} or AI_RULES not in (folder / 'AGENTS.md').read_text(encoding='utf-8'):
+    if key != 'skill' and ('AGENTS.md' not in {p.name for p in folder.iterdir()} or AI_RULES not in (folder / 'AGENTS.md').read_text(encoding='utf-8')):
         raise ValueError(f'{folder.name}/AGENTS.md가 공통 규칙으로 시작하지 않습니다.')
     return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder,
                  guide_steps=[s['name'] for s in GD.steps_of(key)])      # ZIP 안 가이드의 단계 — verify_packages가 견준다

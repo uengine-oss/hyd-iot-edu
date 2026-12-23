@@ -17,7 +17,7 @@ import hashlib,html,json,posixpath,re,sys,zipfile
 from build_labs import PICTURE_TYPES, student_photos
 from lab_package import PRIVATE, guide_name, outside_guide, page_bytes, student_files, zip_root
 from lab_frame import ENV_FIXED, ENV_KEY, MARK, SHOW_RESULT
-from project_layout import errors as project_errors
+from project_layout import errors as project_errors, skill_errors, skill_names
 from lab_guide import headings as lab_guide_headings
 ROOT=Path(__file__).resolve().parents[4]
 HERE=Path(__file__).resolve().parent
@@ -175,6 +175,8 @@ def check_zip(zpath,folder,need=(),exclude_names=PRIVATE,siblings=()):
     errors+=forbidden_hits((f'{zpath.name}:{name}',data) for name,data in packed.items())
     if 'run.py' in packed and any(n.startswith('app/features/') for n in packed):
         errors += [f'{zpath.name}: {e}' for e in project_errors(packed, root.rstrip('/'))]
+    elif skill_names(packed):
+        errors += [f'{zpath.name}: {e}' for e in skill_errors(packed, root.rstrip('/'))]
     errors+=[f'{zpath.name} 안: {e}' for e in link_errors(packed)]
     for name in need:
         if name not in packed:errors.append(f'{zpath.name}: 풀었을 때 {name} 없음')
@@ -194,10 +196,10 @@ def verify_outside_guide(item,z,names,base):
     for n in names:
         if n.startswith(base):
             assert PurePosixPath(n).name not in ('guide.html','안내.html') and not n.endswith('_guide.html'),(item['id'],'랩 폴더 안에 가이드',n)
-    project=item.get('layout')=='project'
+    project=item.get('layout') in ('project','skill')
     if project:
         files={n[len(base):]:z.read(n) for n in names if n.startswith(base) and not n.endswith('/')}
-        errors=project_errors(files, root)
+        errors=(project_errors if item['layout']=='project' else skill_errors)(files, root)
         assert not errors,(item['id'],errors)
     else:
         for file in ['START.md','결과/README.md','show_result.py','lab_steps.py']:
