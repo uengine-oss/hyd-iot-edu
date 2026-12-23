@@ -1,8 +1,8 @@
-# 통합반 4회차 포털 실습 03 「포털에서 보는 인제스천」의 큐 JSON을 대본에서 만든다. 손으로 고치지 않는다.
+# 통합반 4회차 포털 실습 03 「매뉴얼 한 편이 지식 그래프에 들어가는 과정 보기」의 큐 JSON을 대본에서 만든다. 손으로 고치지 않는다.
 #   <py> 통합_04_03_인제스천들여다보기_큐만들기.py [<대본.md>]  → 같은 폴더의 통합_04_03_인제스천들여다보기_큐.json
 #   <py> 통합_04_03_인제스천들여다보기_큐만들기.py --고르기 <처음 큐>-<끝 큐> <출력.json> [<대본.md>]  → 그 범위(대본 표의 차례 기준)의 큐만 담은 사본(git 밖에 둔다)
 #   <py> 통합_04_03_인제스천들여다보기_큐만들기.py --보기 [<대본.md>]  → 파일을 쓰지 않고, 큐마다 「말 구절 → 조작 · 대상」을 찍는다(대본이 바뀌면 짚는 것이 아직 그 말과 맞는지 사람이 읽는다)
-#   대본을 주지 않으면 정본 자리(workspace/강의제작/산출물/통합반/실습/04회차/대본/03_실습_포털에서들여다보기.md)를 읽는다.
+#   대본을 주지 않으면 정본 자리(workspace/강의제작/산출물/통합반/실습/04회차/대본/03_실습_매뉴얼이들어가는과정보기.md)를 읽는다.
 # 누가 무엇을 갖나: 말 · 언제(시점 구절) · 강조 모양은 대본이, 무엇을(화면 대상)과 구간 · 쉼은 이 파일이 갖는다.
 #   대본 표의 한 줄(| 큐 | 발화 | 조작 |)이 큐 하나이고 글은 발화 칸 그대로다. 조작 칸의 「구절」에서 하나가 시점 하나다 — OPS의 조작은 그 구절을 차례로 하나씩 받는다
 #   (W · LONG과 바로(…)는 받지 않고 앞 조작에 이어서 한다). 그래서 대본에서 말과 조작 칸의 구절이 함께 바뀌면 이 파일은 그대로 두고 다시 만들면 된다.
@@ -29,7 +29,7 @@ ARGS = sys.argv[1:]
 MODE = ARGS[0] if ARGS[:1] in (['--고르기'], ['--보기']) else ''
 PICK = ARGS[1:3] if MODE == '--고르기' else None
 REST = ARGS[3:] if PICK else ARGS[1:] if MODE else ARGS
-SCRIPT = Path(REST[0]) if REST else ROOT / 'workspace/강의제작/산출물/통합반/실습/04회차/대본/03_실습_포털에서들여다보기.md'
+SCRIPT = Path(REST[0]) if REST else ROOT / 'workspace/강의제작/산출물/통합반/실습/04회차/대본/03_실습_매뉴얼이들어가는과정보기.md'
 OUT = HERE / '통합_04_03_인제스천들여다보기_큐.json'
 VOICE, MODEL = '1PdAOcPlPTz12RwMyFVp', 'eleven_v4'      # 영상 「음성」 — 강사 본인 복제 음성 가운데 지금 사는 계정에 있는 것(강의 README 「이 강의」)
 READ_AS = {'DB': '디비'}                                  # 목소리가 「DB」를 끊어 읽는다(읽는소리.py 머리말) — 이 편은 「업무 DB · 시계열 DB · 두 DB 묶어 보기」를 거듭 말한다
@@ -158,7 +158,7 @@ OPS = {
            H(T(f'{TRAIL} .lv-note', phrase='원문의 그 자리에 있습니다', anchor='below'), 'underline')],
  'g0429': [H(T(f'{VALID} > .tag', exact='자동 검증 통과', anchor='center', dy=13), 'box'),
            H(T(f'{VALID} > span', contains='내용이 원문과 맞는지', phrase='내용이 원문과 맞는지는 아래에서 직접 검토하세요', anchor='below'), 'underline')],
- 'g0430': [H(T(f'{TRAIL} .lv-note', phrase='사람이 확인할 곳 0건'), 'underline')],
+ 'g0430': [바로(P(쉼자리))],
  'g0431': [SCROLL(BAR, top=70), H(KIND('know', anchor='center', dy=18), 'box'), C(KIND('know', anchor='center')), W(T(ITEM(FMODE)), 10),
            H(ROW(FMODE), 'box'), H(ROWS_OF(CAUSE1, DRIVE), 'box'), H(ROWS_OF(EVID1, EVID4), 'box'), H(ROW(RULE1), 'box')],
  # 규칙 줄은 화면 아래쪽 절반에 둔다 — 가운데로 들이면 누른 뒤 오른쪽 판의 제목이 화면 위로 잘린다(2026-12-09 화면). 이 줄의 이름은 「…」로 잘린다
