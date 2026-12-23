@@ -24,7 +24,8 @@ from app.utils import nights, team
 
 AGENT, CODE, RULES, CREW = 'lead', 'app/features/order.py', 'app/features/order_rules.csv', 'data/business/crew.csv'
 SETTINGS_KEYS = ('asks_per_incident',)             # lab_agent 확장 — agent.json에서 더 읽을 이름
-DECIDE, LINKED, LATER_WHY, UNSEEN = '정할 것', '이어지는 것', '미뤄도 되는 까닭', '확인하지 못한 것'
+DECIDE, LINKED, LATER, UNSEEN = '정할 것', '이어지는 것', '미룬 정비', '확인하지 못한 것'
+VERDICTS = ('미뤄도 된다', '미루면 안 된다', '알 수 없다')      # 미룬 정비마다 종합 에이전트가 고르는 말 — 글로만 받으면 맞았는지 셀 수 없다
 
 
 def read_json(name, first):
@@ -178,25 +179,40 @@ def lead_message(answers, plan):
             + '\n\n이미 오늘 잡혀 있는 정비\n' + ('\n'.join(f'- {w["설비"]} {w["정비"]}' for w in plan['이미 잡힘']) or '- 없음'))
 
 
-def report(args):
+def write(args, extra='', suffix='', keep=None):
+    """종합 에이전트에게 보고서의 글을 받는다 → report.json의 내용. extra = 앞 보고서와 짚인 곳(고쳐 쓸 때), keep = 앞에서 되물은 것."""
     global LIMIT
     answers, plan = read_json('answers.json', 'investigate')['answers'], read_json('order.json', 'order')
-    ASKED.clear()
+    ASKED[:] = keep or []
     A.choose_agent(AGENT)
     LIMIT = int(A.read_settings().get('asks_per_incident', 1))
-    j = team.job(0, lead_message(answers, plan), '회의에 낼 보고서', 'report')
-    j['run_name'] = f'{nights.name()}--report'
+    j = team.job(0, lead_message(answers, plan) + extra, '회의에 낼 보고서' + (' 고쳐 쓰기' if extra else ''), 'report')
+    j['run_name'] = f'{nights.name()}--report{suffix}'
     if A.run_jobs([j], args):
-        return 1
+        raise A.Stop('종합 에이전트가 끝까지 가지 못해 보고서를 쓰지 않았습니다.')
     result = (json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('result') or {}).get('values')
     if not isinstance(result, dict):
         raise A.Stop('종합 에이전트의 답을 읽지 못해 보고서를 쓰지 않았습니다 — output/result.html에서 답을 봅니다.')
     listed = lambda v: [v] if isinstance(v, str) and v.strip() not in ('', '없음') else [x for x in v or [] if x] if isinstance(v, list) else [f'{k}: {x}' for k, x in v.items()] if isinstance(v, dict) else []
-    whys = result.get(LATER_WHY) if isinstance(result.get(LATER_WHY), dict) else {}
-    out = {'밤': nights.name(), '경보': len(nights.alarms()), '사건': len(answers), '정할 것': listed(result.get(DECIDE)), '오늘 쓴 시간': plan['오늘 쓴 시간'], '오늘 쓸 수 있는 시간': plan['오늘 쓸 수 있는 시간'],
-           '오늘': plan['오늘'], '미룸': [w | {'까닭': whys.get(w['key']) or whys.get(w['정비']) or '까닭이 적혀 있지 않음'} for w in plan['미룸']], '이어지는 것': listed(result.get(LINKED)),
+    said = result.get(LATER) if isinstance(result.get(LATER), dict) else {}
+
+    def verdict(w):
+        got = said.get(w['key'])
+        got = got if isinstance(got, dict) else {}
+        word = got.get('판단')
+        return w | {'판단': word if word in VERDICTS else '판단이 적혀 있지 않음', '까닭': str(got.get('까닭') or '까닭이 적혀 있지 않음')}
+    return {'밤': nights.name(), '경보': len(nights.alarms()), '사건': len(answers), '정할 것': listed(result.get(DECIDE)), '오늘 쓴 시간': plan['오늘 쓴 시간'], '오늘 쓸 수 있는 시간': plan['오늘 쓸 수 있는 시간'],
+           '오늘': plan['오늘'], '미룸': [verdict(w) for w in plan['미룸']], '이어지는 것': listed(result.get(LINKED)),
            '확인하지 못한 것': listed(result.get(UNSEEN)), '물은 것': list(ASKED)}
-    nights.out('report.json').write_text(A.hide(json.dumps(out, ensure_ascii=False, indent=1)) + '\n', encoding='utf-8', newline='\n')
+
+
+def keep_report(out):
     from app.ui import night_page
-    A.say(f'되물은 것 {len(ASKED)}번 · 보고서: {night_page.report(out).relative_to(A.ROOT).as_posix()}')
+    nights.out('report.json').write_text(A.hide(json.dumps(out, ensure_ascii=False, indent=1)) + '\n', encoding='utf-8', newline='\n')
+    return night_page.report(out).relative_to(A.ROOT).as_posix()
+
+
+def report(args):
+    out = write(args)
+    A.say(f'되물은 것 {len(ASKED)}번 · 보고서: {keep_report(out)}')
     return 0

@@ -114,14 +114,17 @@ def answers(sets, incidents):
 def report(r):
     """회의에 낼 보고서 한 장 — r = output/nights/<밤>/report.json. 시간과 순서는 코드가 계산한 것이고, 글은 종합 에이전트가 썼다."""
     part = lambda title, rows: f'<h2>{e(title)}</h2>' + (rows or '<p class="note">없음</p>')
+    tag = lambda v: f'<span class="tag {dict(zip(("미뤄도 된다", "미루면 안 된다"), ("ok", "bad"))).get(v, "warn")}">{e(v)}</span> ' if v else ''
     items = lambda values: ''.join(f'<div class="card">{text_of(v)}</div>' for v in values)
     def table(rows, why):
         if not rows:
             return ''
         return ('<table><tr><th>차례</th><th>설비</th><th>정비</th><th>정비 시간</th><th>' + why + '</th></tr>'
-                + ''.join(f'<tr><td>{k}</td><td>{" · ".join(f"<span class=nb>{e(u)}</span>" for u in w["설비"].split(" · "))}</td><td><b>{e(w["정비"])}</b></td><td class="nb">{w["정비 시간"]:g}시간</td><td>{text_of(w.get("까닭", ""))}</td></tr>' for k, w in enumerate(rows, 1)) + '</table>')
+                + ''.join(f'<tr><td>{k}</td><td>{" · ".join(f"<span class=nb>{e(u)}</span>" for u in w["설비"].split(" · "))}</td><td><b>{e(w["정비"])}</b></td><td class="nb">{w["정비 시간"]:g}시간</td><td>{tag(w.get("판단"))}{text_of(w.get("까닭", ""))}</td></tr>' for k, w in enumerate(rows, 1)) + '</table>')
     body = (part('회의에서 정할 것', items(r['정할 것'])) + part(f'오늘 할 정비 — 쓸 수 있는 {r["오늘 쓸 수 있는 시간"]:g}시간 가운데 {r["오늘 쓴 시간"]:g}시간', table(r['오늘'], '이 순서인 까닭'))
-            + part('다음 근무일로 미룬 정비', table(r['미룸'], '미뤄도 되는 까닭')) + part('여러 사건을 함께 읽고 알게 된 것', items(r['이어지는 것'])) + part('확인하지 못한 것', items(r['확인하지 못한 것'])))
+            + part('다음 근무일로 미룬 정비', table(r['미룸'], '판단과 까닭')) + part('여러 사건을 함께 읽고 알게 된 것', items(r['이어지는 것'])) + part('확인하지 못한 것', items(r['확인하지 못한 것'])))
+    if r.get('검토'):
+        body += part('확인한 것', items(r['검토']))
     if r['물은 것']:
         body += part('조사 에이전트에게 다시 물은 것', ''.join(f'<div class="card"><b class="k">사건 {a["incident"]}에게 — {e(a["question"])}</b>{text_of(a["answer"])}</div>' for a in r['물은 것']))
     p = nights.out('report.html')

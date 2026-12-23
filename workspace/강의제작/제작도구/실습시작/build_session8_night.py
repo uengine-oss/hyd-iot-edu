@@ -25,8 +25,8 @@ from project_layout import model_rule, write_metadata  # noqa: E402
 
 NAME, TITLE = 'night-alarm-lab', '하룻밤에 쏟아진 경보를 에이전트 여럿과 함께 처리하기'
 SOURCE, REFERENCE = HERE / 'session8_night', HERE / 'reference/session8_night'
-UTILS = ('detect.py', 'nights.py', 'grouping.py', 'team.py', 'meeting.py')
-RULES = B5.DB_RULE + '\n' + model_rule('`python run.py each` · `group` · `alone` · `investigate` · `report`')
+UTILS = ('detect.py', 'nights.py', 'grouping.py', 'team.py', 'meeting.py', 'review.py')
+RULES = B5.DB_RULE + '\n' + model_rule('`python run.py each` · `group` · `alone` · `investigate` · `report` · `review`')
 BLANKS = {'investigator/brief.md': '<!-- 사건 하나를 조사 에이전트에게 맡기는 글 — {{사건}} {{경보}} {{설비}} {{시간}} 자리는 사건마다 코드가 채운다(app/utils/team.py 맨 위 설명) -->\n'}
 NIGHTS = {n['date']: n for n in (N.LAST_NIGHT, N.TONIGHT)}
 
@@ -40,7 +40,7 @@ def build(folder, nights=None, reference=False, values=True):
         if values:
             data |= {f'nights/{date}/{name}': text for name, text in N.night_files(NIGHTS[date]).items()}
     tools = (SOURCE / 'investigator_tools.py').read_text(encoding='utf-8')
-    given = {'detection_rules.csv': N.RULES, 'investigator/tools.py': tools, 'grouper/tools.py': tools, 'alarm_agent/tools.py': tools}
+    given = {'detection_rules.csv': N.RULES, 'investigator/tools.py': tools, 'grouper/tools.py': tools, 'reviewer/tools.py': tools, 'alarm_agent/tools.py': tools}
     given |= {f'alarm_agent/{p.name}': p.read_text(encoding='utf-8') for p in (SOURCE / 'alarm_agent').iterdir() if p.is_file()}
     if reference:
         given |= {p.relative_to(REFERENCE).as_posix(): p.read_text(encoding='utf-8') for p in REFERENCE.rglob('*') if p.is_file() and '__pycache__' not in p.parts and not p.name.startswith('incidents_')}

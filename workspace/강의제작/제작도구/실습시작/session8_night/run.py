@@ -9,6 +9,7 @@
     python run.py investigate [사건 번호 …]  사건마다 조사 에이전트를 하나씩 켜 동시에 맡긴다
     python run.py order                    정비 순서를 계산해 오늘 할 것과 미룰 것으로 나눈다(LLM은 부르지 않는다, app/features/order.py)
     python run.py report                   종합 에이전트가 답을 다 읽고 회의에 낼 보고서를 쓴다
+    python run.py review [--no-fix]        보고서를 검사 코드와 검토자 에이전트로 확인하고, 짚인 곳을 고쳐 쓰게 한다
     --night <밤>                           다른 밤으로 돌린다(data/nights/의 폴더 이름)
     --no-open                              결과 화면을 브라우저로 열지 않는다
 """
@@ -19,7 +20,7 @@ import os
 import webbrowser
 from pathlib import Path
 
-from app.utils import db, detect, graph, grouping, lab_agent, meeting, nights, team
+from app.utils import db, detect, graph, grouping, lab_agent, meeting, nights, review, team
 
 ROOT = Path(__file__).resolve().parent
 GRAPH_FILE = 'data/model/graph.json'
@@ -80,13 +81,13 @@ if __name__ == '__main__':
         at = argv.index('--night')
         os.environ['LAB_NIGHT'] = argv[at + 1] if at + 1 < len(argv) else ''
         del argv[at:at + 2]
-    sys.exit(lab_agent.main(argv, alarms=False, extensions=[meeting, sys.modules[__name__]],
+    sys.exit(lab_agent.main(argv, alarms=False, extensions=[meeting, review, sys.modules[__name__]],
                             agents={'alarm_agent': ('app/features/alarm_agent', '앞 회차까지의 에이전트'), 'grouper': ('app/features/grouper', '묶음 확인 에이전트'),
-                                    'investigator': ('app/features/investigator', '조사 에이전트'), 'lead': ('app/features/lead', '종합 에이전트')},
+                                    'investigator': ('app/features/investigator', '조사 에이전트'), 'lead': ('app/features/lead', '종합 에이전트'), 'reviewer': ('app/features/reviewer', '검토자 에이전트')},
                             more={'load': ('랩 DB를 켜고 지식 그래프를 올린다', load), 'detect': ('감지 프로그램으로 경보 목록을 낸다', guarded(detect_command)),
                                   'chart': ('밤새 잰 값을 그림으로 본다', guarded(chart), 'args'), 'each': ('경보를 한 건씩 맡긴다', guarded(team.each), 'args'),
                                   'group': ('경보를 사건으로 묶는다', guarded(grouping.group), 'args'), 'order': ('정비 순서를 계산한다', guarded(meeting.order), 'args'),
-                                  'report': ('회의에 낼 보고서를 쓴다', guarded(meeting.report), 'args'), 'again': ('다시 묻기(report가 켠다)', guarded(meeting.again), 'args'),
+                                  'report': ('회의에 낼 보고서를 쓴다', guarded(meeting.report), 'args'), 'review': ('보고서를 확인한다', guarded(review.review), 'args'), 'again': ('다시 묻기(report가 켠다)', guarded(meeting.again), 'args'),
                                   'alone': ('사건 모두를 한 에이전트에게 맡긴다', guarded(team.alone), 'args'),
                                   'investigate': ('사건마다 하나씩 동시에 맡긴다', guarded(team.investigate), 'args'),
                                   'one': ('사건 하나(investigate가 켠다)', guarded(team.one), 'args')}))
