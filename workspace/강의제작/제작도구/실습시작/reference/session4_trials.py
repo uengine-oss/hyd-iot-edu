@@ -173,6 +173,22 @@ print(json.dumps({'고친 구성 요소': moved, '처음 노드에 이은 SOP': 
 """
 
 
+def quoted_check():
+    """근거 문장이 원문에 있는지 보는 검사(session4_shared/docs.py quoted) — LLM이 문장 사이를 띄우지 않거나 표의 줄 둘을 한 줄로 이어 적어도 맞다고 하고(2026-12-23 녹화에서
+    맞는 줄 셋을 「원문에 없음」으로 띄웠다), 말 하나 · 값 하나를 바꾼 것은 잡는지 본다."""
+    spec = importlib.util.spec_from_file_location('session4_docs', HERE.parent / 'session4_shared' / 'docs.py')
+    text = spec.loader.get_source('session4_docs')
+    part, scope = text[text.index('def squash'):text.index('def read_json')], {}
+    exec('import re\n' + part, scope)
+    source = ('배관을 열기 전에 잠금을 확인한다. 확인하기 전에는 배관을 열지 않는다.\n압력계 PS1이 0 bar인지 확인한다.\n'
+              '| 2,000 h | 씰 교체 | 씰 키트 1 |\n| 4,000 h | 오일 분석 | 같음 |\n| 8,000 h | 펌프 분해 점검 | 작동유 |\n')
+    right = ('확인하기 전에는 배관을 열지 않는다.압력계 PS1이 0 bar인지 확인한다.', '2,000 h | 씰 교체 | 씰 키트 1 | 8,000 h | 펌프 분해 점검 | 작동유')
+    wrong = ('확인하기 전에는 배관을 연다.압력계 PS1이 0 bar인지 확인한다.', '압력계 PS1이 1 bar인지 확인한다.', '2,000 h | 씰 교체 | 씰 키트 3 | 8,000 h | 펌프 분해 점검 | 작동유')
+    missed = [s for s in right if not scope['quoted'](s, source)] + [s for s in wrong if scope['quoted'](s, source)]
+    if missed:
+        raise SystemExit('근거 문장 검사가 어긋남\n  ' + '\n  '.join(missed))
+
+
 def rows_check(place):
     """적재 랩(통합반 판)에 강사 판 추출 · 넣기를 넣고 정해 둔 답으로 돌린다 → 어긋나면 그 이름과 값을 대며 멈춘다."""
     import json
@@ -204,6 +220,7 @@ def rows_check(place):
     done = subprocess.run([sys.executable, '-X', 'utf8', '-c', REBUILD_CHILD], cwd=update, capture_output=True)
     if done.returncode or done.stdout.decode('utf-8').strip().splitlines()[-1] != '있음':
         raise SystemExit('갱신 랩: 랩 DB를 새로 채우자 다시 뽑은 줄이 개체 연결 결과(output/links.csv)에서 빠졌습니다\n' + done.stderr.decode('utf-8', errors='replace')[-900:])
+    quoted_check()
     print('근거 절 · 빈 내용 · 구성 요소 확인 —', ' · '.join(f'{k} {len(v)}' for k, v in want.items()), '· 갱신 랩의 개체 연결 결과 있음')
 
 

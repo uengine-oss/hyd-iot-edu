@@ -188,7 +188,8 @@ export async function 옛결과화면(ctx, labDir, open) {
 
 // ── Codex 답 안의 요소: f = {css, has, nth: 0부터 | 'last' | null, src?: 그 값을 적은 자리(멈출 때 「녹화한 답을 보고 그 자리를 고친다」로 댄다 — 예 FIND.a1T)} — 하나여야 한다(nth가 없으면 정확히 하나) ──
 export async function 답상자(c, ctx, f) {
- const l = await codexBoxes(c, ctx, f.css, f.has), what = '「' + f.has + '」이 든 ' + f.css, fix = f.src ? ' — 녹화한 답을 보고 ' + f.src + '를 고친다' : '';
+ let l = await codexBoxes(c, ctx, f.css, f.has); const what = '「' + f.has + '」이 든 ' + f.css, fix = f.src ? ' — 녹화한 답을 보고 ' + f.src + '를 고친다' : '';
+ if (f.same && l.length > 1) { const e = l.filter(x => x.text.trim() === f.has); if (e.length === 1) l = e; }   // 답 링크 「extract.py」와 바뀐 파일 줄 「app/features/extract.py」가 함께 있을 때
  if (f.nth === 'last') { if (!l.length) stop(ctx, 'Codex 답에 ' + what + '이 없음' + fix); return l.at(-1); }
  if (f.nth != null) { if (!l[f.nth]) stop(ctx, 'Codex 답에 ' + what + '이 ' + l.length + '개 — ' + (f.nth + 1) + '번째가 없음' + fix); return l[f.nth]; }
  if (l.length !== 1) stop(ctx, 'Codex 답에 ' + what + '이 ' + l.length + '개 — 하나여야 한다' + (fix || '(여럿이면 단계표에 N번째 · 마지막을 적는다)'));
@@ -202,7 +203,7 @@ export async function 답짚기(c, ctx, f, shape, o = {}) {
 // 답의 파일 링크(줄 링크 span.break-words — 촬영준비 길 6)를 눌러 그 파일을 편집기에 연다(영상_실습 V-15 — 코드의 가치 있는 자리를 Codex에 물어 답의 링크로 찾아간다).
 // 링크를 보이는 칸에 들인 뒤 첫 줄 앞쪽을 눌러, 앞 탭이 그 파일(tab)이 될 때까지(6초) 본다. 링크가 없거나 여럿이면, 눌러도 앞 탭이 바뀌지 않으면 멈춘다.
 export async function 답링크누르기(c, ctx, text, tab) {
- const b = await codexScrollInto(c, ctx, () => 답상자(c, ctx, {css: 'span.break-words', has: text}), 0.3);
+ const b = await codexScrollInto(c, ctx, () => 답상자(c, ctx, {css: 'span.break-words', has: text, same: true}), 0.3);
  await c.clickAt(b.x + Math.min(b.w / 2, 60), b.y + Math.min(b.h / 2, 10));
  for (let k = 0; k < 30; k++) {
   if (await c.serial(() => ctx.p.evaluate(() => document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null)) === tab) { await ctx.sleep(400); return; }

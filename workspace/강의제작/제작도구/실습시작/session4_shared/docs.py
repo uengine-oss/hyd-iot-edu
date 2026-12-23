@@ -106,10 +106,11 @@ def squash(text):
 
 
 def sentences(text):
-    """근거 칸의 글을 문장으로 나눈다 — 문장 끝 부호(. ! ? 。) 뒤 띄어쓰기와 줄바꿈에서 끊는다. 「1.」처럼 단계 앞에 붙은 번호는 뒤 문장에 붙여 둔다.
+    """근거 칸의 글을 문장으로 나눈다 — 문장 끝 부호(. ! ? 。) 뒤 띄어쓰기와 줄바꿈에서 끊는다. LLM이 문장 사이를 띄우지 않고 이어 적은 「…않는다.설비를 …」도
+    한글 뒤 마침표에서 끊는다(「1.2 mm/s」 · 「HM-8.6」의 점은 숫자 뒤라 그대로다). 「1.」처럼 단계 앞에 붙은 번호는 뒤 문장에 붙여 둔다.
     줄바꿈에서도 끊어야 「## 절 제목」 줄과 그 아래 문장을 한 칸에 이어 적은 근거가 원문의 두 자리에서 따로 찾아진다."""
     out = []
-    for s in re.split(r'(?<=[.!?。])\s+|\s*\n\s*', str(text).strip()):
+    for s in re.split(r'(?<=[.!?。])\s+|(?<=[가-힣)][.!?。])(?=[^\s.!?。)」』”’])|\s*\n\s*', str(text).strip()):
         if out and re.fullmatch(r'\d+\.', out[-1]):
             out[-1] += ' ' + s
         elif s.strip():
@@ -124,7 +125,18 @@ def quoted(sentence, text):
     if not str(sentence).strip():
         return None
     whole = squash(text)
-    return all(squash(s) in whole for s in sentences(sentence))
+    return all(squash(s) in whole or table_rows(s, whole) for s in sentences(sentence))
+
+
+def table_rows(sentence, whole):
+    """원문 표의 줄 여럿을 줄바꿈 없이 한 줄로 이어 적은 근거인가 — 칸(|)을 앞에서부터 원문에 이어져 있는 데까지 묶어, 묶음마다 칸이 둘 이상이면 그렇다."""
+    cells = [c for c in (squash(x) for x in str(sentence).split('|')) if c]
+    while cells:
+        n = next((n for n in range(len(cells), 1, -1) if ''.join(cells[:n]) in whole), 0)
+        if not n:
+            return False
+        cells = cells[n:]
+    return '|' in str(sentence)
 
 
 def read_json(path, default=None):
