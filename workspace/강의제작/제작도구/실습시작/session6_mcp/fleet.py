@@ -25,6 +25,8 @@ PLACE = re.compile(r'HYD-\d{2}_\d{4}-\d{2}-\d{2}(?:\.md)?\s*:\s*\d+(?:, \d+)*') 
 NOT_LEFT = ('뺀', '정할')          # 이 말이 든 이름의 목록은 남은 정비가 아니다
 UNREAD = '확인'                    # 이 말이 든 이름의 목록(확인하지 못한 것 …)은 기록의 자리를 가리키는 줄만 가져온다
 LIST = '목록'
+# 모은 표는 칸이 열 개를 넘어, 이 파일이 쓰는 두 화면만 창을 넓게 쓴다. 긴 칸 이름은 두 줄로 꺾고, 셋째 칸(할 일)은 좁아지지 않게 둔다.
+WIDE = 'main{max-width:1720px;padding:40px 24px 80px} .card{padding:16px} th{white-space:normal} th,td{padding:12px 10px} td:nth-child(3){min-width:8em}'
 
 
 def assets_of(root):
@@ -62,7 +64,7 @@ def table_html(name, rows):
 
 def document(title, sub, body):
     e = html.escape
-    return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD + f'<title>{e(title)}</title><style>{CSS}</style></head><body><main>'
+    return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD + f'<title>{e(title)}</title><style>{CSS}{WIDE}</style></head><body><main>'
             f'<h1>{e(title)}</h1><p class="sub">{e(sub)}</p>' + PLACE.sub(lambda m: f'<span class="nb">{m[0]}</span>', ''.join(body)) + '</main></body></html>')
 
 
