@@ -69,7 +69,7 @@ def draw_loop(p, c):
             top = y - k - 0.4 if math.sin(a) < 0 else y + k + 0.08
             p.text(x - 1.3, top, 2.6, 0.34, items[i]['이름'], 17, d.dark, bold=True, align='center', what='이름')
         else:
-            p.text(x - 1.0 + side * 0.34, y + k + 0.08, 2.0, 0.34, items[i]['이름'], 17 if n == 3 else 15, d.dark, bold=True, align='center', least=12, what='이름')
+            p.text(x - 1.0 + side * 0.46, y + k + 0.08, 2.0, 0.34, items[i]['이름'], 17 if n == 3 else 15, d.dark, bold=True, align='center', least=12, what='이름')
     half = 0.95 if n == 3 else 0.72
     p.text(cx - half, cy - 0.5 + (0.1 if n == 3 else 0), 2 * half, 1.0, c['가운데'], 21 if n == 3 else 19, d.text, bold=True, align='center', anchor='middle', least=14, what='가운데', even=True)
     x = MX + 5.95
@@ -141,8 +141,8 @@ def draw_time(p, c):
     n, gap = len(items), 0.22
     w = (CW - gap * (n - 1)) / n
     xs = [MX + (w + gap) * i + w / 2 for i in range(n)]
-    note = p.same([it.get('설명') or '' for it in items], w - 0.4, 2.0, d.size['본문'] + {1: 4, 2: 4, 3: 3, 4: 1}.get(n, 0), least=13)
-    size = p.same([it['이름'] for it in items], w - 0.3, 0.75, {1: 24, 2: 24, 3: 22, 4: 20}.get(n, 17), True, 14)
+    note = p.same([it.get('설명') or '' for it in items], w - 0.4, 2.0, d.size['본문'], least=13)
+    size = p.same([it['이름'] for it in items], w - 0.3, 0.75, d.size['소제목'] if n <= 4 else 17, True, 14)
     lines = max([len(wrap(it['설명'], note, w - 0.46)) for it in items if it.get('설명')] or [0])
     two = max(len(wrap(it['이름'], size, w - 0.36, True)) for it in items)
     need = two * size * LINE / 72 + lines * note * LINE / 72

@@ -107,7 +107,15 @@ def ask_quiz(feedback: str, question: str, number: int = 0, total: int = 0, seco
         A.say('  빈 줄입니다 — 답을 적고 Enter를 누릅니다(모르면 「모르겠다」라고 적습니다).')
 
 
+def talked(record):
+    """이 도구로 주고받은 말 [(나인가, 글), …] — 앞 문제의 채점, 문제, 내 답. 결과 화면의 「주고받은 말」이 대화에 이어 보인다."""
+    a, answer = record['arguments'], record['result'].rpartition(ANSWER)[2]
+    count = f'문제 {a["number"]}' + (f'/{a["total"]}' if a.get('total') else '') if a.get('number') else '문제'
+    return [(False, x) for x in (a.get('feedback', '').strip(), f'**[{count}]** {a["question"].strip()}') if x] + [(True, answer)]
+
+
 SHOW = {'ask_quiz': show_run}      # 확장 자리 — 이 도구의 걸음은 show_run이 보인다(app/utils/lab_agent.py show_step)
+TALK = {'ask_quiz': talked}        # 확장 자리 — 사람과 말을 주고받는 도구(app/ui/agent_page.py 「주고받은 말」)
 
 
 def tools():

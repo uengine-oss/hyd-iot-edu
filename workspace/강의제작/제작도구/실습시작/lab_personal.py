@@ -108,6 +108,112 @@ def instructions():
     return f'## 연락처 ({CONTACTS})\n' + '\n'.join(f'- {k}: {v}' for k, v in rows)
 
 
+# ───────────── 걸음을 읽을 말로 — 터미널의 걸음 줄과 결과 화면의 「걸음 줄」 ─────────────
+# 노션 · 구글 서버의 도구는 메일 · 페이지 · 파일을 번호(1a28b591085bc6a3)로 가리키고, 쓸 글을 JSON 안에 담아 보낸다. 그대로 늘어놓으면 지켜보는 사람이 무엇을 읽고 무엇을 썼는지
+# 알 수 없다. 그래서 번호는 서버가 돌려준 결과에 든 그 이름으로 바꾸고, 묶음은 풀어 보인다. 이름을 못 찾은 번호는 그대로 둔다(지어내지 않는다). 넣은 값 그대로는 실행 기록에 있다.
+SHOW = {}                    # 연결한 서버의 도구마다 show_call — start가 채운다(app/utils/lab_agent.py show_step)
+UUID = re.compile(r'[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}')
+CODE = re.compile(r'(?=\S*\d)[A-Za-z0-9_-]{15,}(?:@group\.calendar\.google\.com)?')
+NAMED = ('title', 'subject', 'summary', 'displayName')                                      # 이름이 든 칸
+CODED = ('id', 'threadId', 'messageId', 'documentId', 'spreadsheetId', 'url', 'email')     # 번호 · 주소가 든 칸
+INNER = re.compile(r'(<(page|database)\b[^>]*>)\s*([^<]+?)\s*</\2>')                        # 노션 페이지 글 속의 아래 페이지 · 데이터베이스
+TITLE_COLUMN = re.compile(r'"name":"([^"]+)","type":"title"')                              # 노션 데이터베이스에서 카드 이름이 든 칸
+SETTING = re.compile(r'[\d.]+|true|false|[A-Z]+(?:_[A-Z]+)*')                            # 개수 · 켜고 끔 · PLAIN_TEXT 같은 설정 값
+MANY = 10                    # 넣은 값이 이보다 많으면 앞의 넷만 보인다(표에 그래프를 넣는 요청 같은 것)
+_NAMES, _COLUMNS, _LEARNED = {}, set(), set()
+
+
+def start(args, agent):
+    SHOW.clear()
+    SHOW.update(dict.fromkeys(reads(), show_call))
+
+
+def reads():
+    """연결한 서버의 도구마다 읽기만 하는지 — 서버가 도구에 붙인 표시(readOnlyHint) 그대로, 표시가 없으면 None."""
+    from app.utils import mcp_client as M
+    return {t['name']: (t.get('annotations') or {}).get('readOnlyHint') for name, server in M._SERVERS.items() for t in M.kept_tools(name, server)}
+
+
+def code_of(text):
+    """그 글이 무엇을 가리키는 번호 · 주소면 한 꼴로, 아니면 빈 글. 노션은 한 페이지를 줄표 든 번호 · 줄표 없는 번호 · 주소로 섞어 쓴다."""
+    if not isinstance(text, str) or len(text) > 300 or ' ' in text:
+        return ''
+    found = UUID.search(text)
+    return found[0].replace('-', '') if found else text if CODE.fullmatch(text) else ''
+
+
+def _name(code, title):
+    if code_of(code) and isinstance(title, str) and title.strip():
+        _NAMES.setdefault(code_of(code), ' '.join(ESCAPED.sub(r'\1', title).split()))
+
+
+def _learn(value):
+    """도구가 돌려준 결과에서 번호와 이름의 짝을 모은다."""
+    for x in value if isinstance(value, list) else value.values() if isinstance(value, dict) else ():
+        _learn(x)
+    if not isinstance(value, dict):
+        return
+    title = next((value[k] for k in (*NAMED, *_COLUMNS) if isinstance(value.get(k), str) and value[k].strip()), '')
+    mails, text = value.get('messages'), value.get('text')
+    if not title and isinstance(mails, list) and mails and isinstance(mails[0], dict):      # 메일 묶음(thread)의 제목은 첫 메일에 있다
+        title = mails[0].get('subject') or ''
+    for k in CODED:
+        _name(value.get(k), title)
+    if isinstance(text, str):                                                              # 노션이 돌려준 페이지 · 데이터베이스 글
+        _COLUMNS.update(TITLE_COLUMN.findall(text))
+        for url in re.findall(r'<data-source url="([^"]+)"', text):
+            _name(url, title)
+        for tag, _, inner in INNER.findall(text):
+            for url in re.findall(r'url="([^"]+)"', tag):
+                _name(url, inner)
+
+
+def _flat(value, key=''):
+    """넣은 값 하나 → [(이름, 글)] — 묶음은 풀어 가장 안쪽 이름만 남긴다. 노션이 날짜 칸을 가르는 이름(date:기한:start)은 칸 이름으로."""
+    if isinstance(value, dict):
+        return [x for k, v in value.items() for x in _flat(v, k)]
+    if isinstance(value, list) and any(isinstance(x, (dict, list)) for x in value):
+        return [x for v in value for x in _flat(v, key)]
+    date_part = re.fullmatch(r'date:(.+):(start|end|is_datetime)', key)
+    if value is None or value == '' or value == [] or (date_part and date_part[2] == 'is_datetime'):
+        return []
+    key = date_part[1] + (' 끝' if date_part[2] == 'end' else '') if date_part else key
+    said = lambda x: f'「{_NAMES[code_of(x)]}」' if code_of(x) in _NAMES else x if isinstance(x, str) else json.dumps(x, ensure_ascii=False)
+    return [(key, ', '.join(map(said, value)) if isinstance(value, list) else said(value))]
+
+
+def in_words(record, trace):
+    """도구에 넣은 값 → [[(이름, 글), …], …]. 첫 줄은 바로 넣은 값, 그 아래는 목록에 든 것 하나에 한 줄(만든 페이지 하나 · 고친 곳 하나). 값이 하나뿐이면 이름은 뺀다."""
+    for s in trace['steps']:
+        for r in s.get('tool_runs', []):
+            if id(r) not in _LEARNED:
+                _LEARNED.add(id(r))
+                _learn(r['result'])
+    top, below = [], []
+    for k, v in record['arguments'].items():
+        if isinstance(v, list) and v and all(isinstance(x, dict) for x in v):
+            for x in filter(None, v):
+                (what, inside), *more = x.items()
+                below.append(([(what, '')] if not more and isinstance(inside, dict) and what != 'properties' else []) + _flat(x))      # {"insertText": {…}} — 무엇을 하는 요청인지
+        else:
+            top += _flat(v, k)
+    lines = [x if len(x) <= MANY else x[:4] + [('', f'외 {len(x) - 4}개')] for x in (top, *below) if x]
+    return [[('', lines[0][0][1])]] if len(lines) == 1 and len(lines[0]) == 1 else lines
+
+
+def show_call(record):
+    """서버 도구의 걸음 두 줄 — 무엇을 가지고 불렀는지(번호는 이름으로), 그 아래 읽었는지 썼는지. 뜻 모를 수 · 설정 값과 돌려받은 자세한 칸은 결과 화면과 실행 기록에서 본다."""
+    run, value = A.RUNNING, record['result']
+    said = ' / '.join(x for line in in_words(record, run) if (x := ' · '.join(text or name for name, text in line if not SETTING.fullmatch(text))))
+    if reads().get(record['tool']) is False:
+        got = '썼습니다'
+    else:                     # 여럿을 찾은 결과면 몇 개인지 — 하나를 연 결과(제 번호가 있다)에 딸린 목록은 세지 않는다
+        rows = next((v for v in value.values() if isinstance(v, list)), None) if isinstance(value, dict) and not any(code_of(value.get(k)) for k in CODED) else None
+        got = '받았습니다' if rows is None else f'{len(rows)}개를 받았습니다'
+    A.say(f'  걸음 {run["steps"][-1]["step"]} · {record["tool"]}' + (f' — {A.short(said, 90)}' if said else ''))
+    A.say('      → ' + ('영상 속 도구 결과 · ' if record.get('replayed') else '') + got)
+
+
 # ───────────── 연결 점검 ─────────────
 def line(found, what, note=''):
     A.say(f'  {"있다" if found else "없다"}  {what}' + (f' — {note}' if note else ''))

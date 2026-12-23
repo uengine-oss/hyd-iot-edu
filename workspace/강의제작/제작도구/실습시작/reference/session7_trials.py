@@ -23,6 +23,7 @@
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import argparse
+import html
 import json
 import locale
 import os
@@ -122,6 +123,24 @@ def edit_json(path, change):
 def trace_of(folder, name):
     p = Path(folder) / 'output/trace' / f'{name}.json'
     return json.loads(p.read_text(encoding='utf-8')) if p.is_file() else None
+
+
+RAW = re.compile(r'[0-9a-f]{16}|[0-9a-f]{8}-[0-9a-f]{4}-|\\n|\{"|\["')      # 사람이 읽지 못하는 글 — 메일 · 페이지의 번호, 글로 남은 줄바꿈 표시, JSON 괄호
+
+
+def screen(folder):
+    """결과 화면에서 접어 둔 실행 기록 앞까지의 글(태그를 뗀 것) — 맨 위 띠 · 주고받은 말 · 걸음 줄의 줄들."""
+    plain = lambda x: ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', x)).split())
+    top, rest = (Path(folder) / 'output/result.html').read_text(encoding='utf-8').split('<h2>실행 기록')[0].split('<h2>주고받은 말</h2>')
+    talk, steps = rest.split('<h2>걸음 줄')
+    return plain(top.split('class="lead"')[1]), plain(talk), [re.sub(r'https?://\S+', '(주소)', plain(x)) for x in re.findall(r'<tr.*?</tr>', steps, re.S)]      # 글 속의 주소는 번호로 보지 않는다
+
+
+def counted(folder, t):
+    """실행 기록의 도구를 서버가 붙인 표시로 센 것 — (읽은 횟수, 쓴 횟수)."""
+    marks = {x['name']: x['annotations']['readOnlyHint'] for p in (Path(folder) / 'output/server_tools').glob('*.json') for x in json.loads(p.read_text(encoding='utf-8'))['tools']}
+    seen = [marks[r['tool']] for r in runs(t) if r['tool'] in marks and r['status'] == 'ok']
+    return seen.count(True), seen.count(False)
 
 
 def runs(t):
@@ -348,10 +367,19 @@ def _quiz_play(c, built, out, lab, notion, web, relay):
     order = [r['tool'] for r in runs(t)]
     c(f'[Q8] 「{QUIZ_ASK}」 — 스킬을 펼치고, 스킬의 「복습 대상」에 맞는 주제만 골라 한 문제씩 세 번 물음', code == 0 and len(turns) == 2
       and order[0] == 'open_skill' and [q for q, _, _ in quiz] == [question_of(x) for x in PICKED[:3]], (code, quiz, text[-900:]))
-    c('[Q8] 문제 · 답 · 채점이 한 번씩만 보임 — 걸음 줄로 되풀이하지 않음(다른 도구의 걸음 줄은 그대로)', 'ask_quiz —' not in text and text.count(question_of(PICKED[1])) == 1 and 'notion-search —' in text, text[:1500])
+    c('[Q8] 문제 · 답 · 채점이 한 번씩만 보임 — 걸음 줄로 되풀이하지 않음(다른 도구의 걸음 줄은 그대로)', 'ask_quiz —' not in text and sum(question_of(PICKED[1]) in x for x in text.splitlines() if not x.startswith('  걸음 ')) == 1 and 'notion-search —' in text, text[:1500])
     c('[Q8] 답마다 노트와 비교한 채점 · 바른 답 · 노트 자리를 다음 문제보다 먼저 보임(맞음 · 모호함, 마지막 문제의 틀림은 끝 답에), 빈 줄은 넘기지 않고 답을 다시 받음',
       [f.split('.')[0] for _, f, _ in quiz[1:]] == ['맞음', '모호함'] and quiz[0][1] == '' and turns[0]['answer'].startswith('틀림.') and text.count('빈 줄입니다') == 1
       and text.count('채점하고 있습니다') == 3 and all(NOTE[x] in f and '노트 자리' in f for x, (_, f, _) in zip(PICKED, quiz[1:])) and -1 < text.find('  │ 모호함.') < text.find('[문제 3/3 · 60초]'), (quiz, text[-900:]))
+    top, talk, steps = screen(ref)
+    said = [QUIZ_ASK, question_of(PICKED[0]), NOTE[PICKED[0]], '맞음.', question_of(PICKED[1]), part_of(PICKED[1]), '모호함.', question_of(PICKED[2]), '모르겠어요', '틀림.', '트랜스포머가 뭐야?', '노트에 없습니다']
+    at = [talk.find(said[0])]
+    for x in said[1:]:
+        at.append(talk.find(x, at[-1] + 1))
+    c('[Q8] 결과 화면의 「주고받은 말」 — 문제 · 내 답 · 채점이 오간 차례대로 이어짐', -1 not in at and at == sorted(at), (at, talk[:900]))
+    c('[Q8] 결과 화면의 걸음 줄 — 노트를 연 걸음에 그 주제의 이름이 보이고, 번호나 JSON 꼴 글이 없음', all(any('notion-fetch' in x and f'「{p}」' in x for x in steps) for p in PICKED[:3])
+      and not any(RAW.search(x) for x in steps), [x for x in steps if RAW.search(x)] or steps)
+    c('[Q8] 결과 화면 맨 위 — 읽고 쓴 횟수가 실행 기록을 서버의 표시로 센 것과 같음', '{}번 읽고 {}번 썼어요'.format(*counted(ref, t)) in top, (top, counted(ref, t)))
     c('[Q8] 문제에는 정답이 함께 나오지 않음', quiz and not any(part_of(x) in q for x, (q, _, _) in zip(PICKED, quiz)), quiz)
     c('[Q8] 다 풀면 몇 문제를 맞혔는지로 끝남 · 노트에 없는 것을 물으면 없다고 함', '3문제 가운데 1문제를 맞혔습니다' in turns[0]['answer'] and '노트에 없습니다' in turns[1]['answer'], turns)
     made, good = wrong_cards(notion), [dict(p['props']) for p in wrong_cards(notion)]
@@ -901,6 +929,14 @@ def _office_morning(c, built, out, lab, google, web, relay):
         subjects = [m['subject'] for r in runs(t) if r['tool'] == 'get_thread' for m in r['result']['messages']]
         c('[O11] 「읽을 메일」에 적힌 셋의 메일만 읽음 — 사내 공지와 광고, 어제 저녁 6시 앞에 온 팀장 메일은 열지 않음', len(read_by(t)) == 3 and all(any(a in x for x in read_by(t)) for _, a in D.PEOPLE.values())
           and sorted(subjects) == sorted(m[4] for m in D.MAILS[:3]), subjects)
+        top, _, steps = screen(ref)
+        found, opened, drafts = ([x for x in steps if k in x] for k in ('search_threads', 'get_thread', 'create_draft'))
+        c('[O11] 결과 화면의 걸음 줄 — 메일을 찾은 걸음에 세 사람의 주소가, 연 걸음마다 그 메일의 제목이, 초안을 쓴 걸음에 「쓰기」와 받는 사람이 보임. 번호나 JSON 꼴 글은 없음', len(found) == 1 and all(a in found[0] for _, a in D.PEOPLE.values())
+          and '읽기' in found[0] and all(any(f'「{s}」' in x for x in opened) for s in subjects) and len(drafts) == 2 and all('쓰기' in x and '@' in x for x in drafts)
+          and not any(RAW.search(x) for x in steps), [x for x in steps if RAW.search(x)] or steps)
+        c('[O11] 결과 화면 맨 위 — 읽고 쓴 횟수가 실행 기록을 서버의 표시로 센 것과 같음', '{}번 읽고 {}번 썼어요'.format(*counted(ref, t)) in top, (top, counted(ref, t)))
+        shown = [x for x in text.splitlines() if x.startswith('  걸음 ')]
+        c('[O11] 터미널의 걸음 줄도 번호 대신 메일 제목 · 페이지 이름으로', all(any(f'get_thread — 「{s}」' in x for x in shown) for s in subjects) and not any(RAW.search(x) for x in shown), shown)
         events = next(r['result']['events'] for r in runs(t) if r['tool'] == 'list_events')
         c('[O11] 일정은 실습 캘린더의 오늘 것 셋, 내 계정 주소(만든 사람)는 LLM에게 간 값 · 기록에서 가려짐', [e['summary'] for e in events] == [x[0] for x in D.EVENTS]
           and not any('student@example.com' in p.read_text(encoding='utf-8') for p in (ref / 'output').rglob('*.json')), events)

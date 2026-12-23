@@ -30,6 +30,8 @@ def plain(shape):
 
 TIE = re.compile(r'(?<![가-힣])(못|안|더|잘|꼭|또|이|그|저|한|두|세|네|첫|새|각|몇|수) (?=\S)')      # 뒷말과 떨어지면 어색한 한 글자 낱말 — 「말을 못 / 해」로 줄이 바뀌지 않게 붙임 빈칸으로 묶는다
 
+QUOTE = re.compile('「[^」\n]{1,14}」')                 # 짧은 제목도 가운데서 줄이 바뀌지 않게 묶는다
+
 
 EVERY = re.compile('매일|매주|매달|날마다|모든 |모두|내내|전부|항상|계속')
 EXCEPT = re.compile('나머지|빼고|빼면|제외|[가-힣]만 ')      # 「목요일만 적고 나머지는 모두」처럼 예외를 밝힌 말은 맞는 말이다
@@ -88,6 +90,8 @@ class Page:
     def __init__(self, deck, number, name, back=None):
         from pptx.dml.color import RGBColor
         self.deck, self.no, self.name, self.d = deck, number, name, deck.d
+        s = self.d.size
+        self.steps = sorted({s['가장 작은 글자'] - 2, s['가장 작은 글자'], s['본문'], s['소제목'], s['소제목'] + 4})
         self.s = deck.prs.slides.add_slide(deck.prs.slide_layouts[6])
         if back:
             self.s.background.fill.solid()
@@ -98,10 +102,10 @@ class Page:
         from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
         from pptx.util import Inches, Pt
         rich, text = str(text), str(text).replace('**', '')
-        size, lines, fits = self.fit(text, w, h, size, bold, least)
+        size, lines, fits = self.fit(text, w, h, size, bold, least, even)
         if not fits:
             self.deck.errors.append(f'{self.no}번째 장({self.name}) — {what} 「{str(text)[:24]}」이 칸보다 깁니다. 말을 줄이거나 장을 나눕니다.')
-        tied = TIE.sub(lambda m: m[1] + '\u00a0', rich)
+        tied = QUOTE.sub(lambda m: m[0].replace(' ', '\u00a0'), TIE.sub(lambda m: m[1] + '\u00a0', rich))
         bound = wrap(tied.replace('**', ''), size, w - 0.06, bold)
         if len(bound) == len(lines) and max(width(x, size, bold) for x in bound) <= w:
             rich, text, lines = tied, tied.replace('**', ''), bound
@@ -129,18 +133,27 @@ class Page:
                     korean(r, self.d.font)
         return len(lines) * size * LINE / 72
 
-    def fit(self, text, w, h, size, bold=False, least=None):
+    def fit(self, text, w, h, size, bold=False, least=None, even=True):
         """칸에 들어가는 글자 크기를 찾는다. 돌려주는 것: 크기, 나뉜 줄, 들어갔는지."""
         least = min(size, least or max(self.d.size['가장 작은 글자'], size * 0.8))
+        size, steps = self.step(size), self.steps
+        least = max([s for s in steps if s <= least] or [steps[0]]) if least <= steps[-1] else least
         while True:
             lines = wrap(text, size, w - 0.06, bold)
             inside = len(lines) * size * LINE / 72 <= h + 0.01 and max(width(x, size, bold) for x in lines) <= w
-            tail = len(lines) > 1 and width(lines[-1], size, bold) < w * 0.16      # 끝 줄에 한 낱말만 남음
-            if inside and not (tail and size - 0.5 >= max(least, size - 2) and self._shorter(text, size, w, bold, len(lines))):
+            tail = not even and len(lines) > 1 and width(lines[-1], size, bold) < w * 0.25      # 끝 줄에 한 낱말만 남음(줄 길이를 고르게 나누는 글은 그럴 일이 없다)
+            free = size > steps[-1]                 # 장 제목보다 큰 글만 조금씩 줄여 맞춘다
+            below = max([s for s in steps if s < size] or [0])
+            lonely = tail and (size - 0.5 >= max(least, size - 2) and self._shorter(text, size, w, bold, len(lines)) if free else below >= least and len(wrap(text, below, w - 0.06, bold)) < len(lines))
+            if inside and not lonely:
                 return size, lines, True
-            if size - 0.5 < least:
+            if (size - 0.5 if free else below) < least:
                 return size, lines, inside
-            size -= 0.5
+            size = max(size - 0.5, steps[-1]) if free else below
+
+    def step(self, size):
+        """장 제목보다 작은 글은 정해 둔 몇 가지 크기만 쓴다 — 15 · 16 · 17처럼 비슷한 크기가 한 장에 섞이면 어지러워 보인다."""
+        return size if size > self.steps[-1] + 1.5 else min(self.steps, key=lambda s: (abs(s - size), s))
 
     def same(self, texts, w, h, size, bold=False, least=None):
         """한 장에 나란히 놓이는 글들이 함께 쓸 크기 — 가장 많이 줄여야 하는 글에 맞춘다."""
@@ -320,12 +333,12 @@ def draw_side(deck, no, c):
     y0, y1 = p.room(c)
     n, gap = len(items), 0.32
     w = (CW - gap * (n - 1)) / n
-    size = d.size['본문'] + {2: 4, 3: 2, 4: 0}[n]
+    size = d.size['본문']
     lines = max(len(wrap(it['설명'], size, w - 0.76)) for it in items)
     h = min(y1 - y0, 4.5, 2.5 + lines * size * LINE / 72 + 0.45)         # 글 양에 맞춘 칸 높이
     y = y0 + (y1 - y0 - h) * 0.42
     size = p.same([it['설명'] for it in items], w - 0.7, h - 2.6, size)
-    big = p.same([it['이름'] for it in items], w - 0.7, 0.48, d.size['소제목'] + 2, True, 16)
+    big = p.same([it['이름'] for it in items], w - 0.7, 0.48, d.size['소제목'], True, 16)
     for i, it in enumerate(items):
         x, strong = MX + i * (w + gap), c.get('강조') == i + 1
         p.shape('면', x, y, w, h, fill=d.pale if strong or not c.get('강조') else d.panel, round_=0.22)
@@ -366,14 +379,14 @@ def draw_steps(deck, no, c):
     y0, y1 = p.room(c)
     n = len(items)
     w = (CW - 0.5) / n
-    size = d.size['본문'] + (4 if n <= 3 else 2 if n == 4 else 0)
+    size = d.size['본문']
     lines = max(len(wrap(it['설명'], size, w - 0.36)) for it in items)
     h = min(y1 - y0, 3.05 + lines * size * LINE / 72 + 0.4)
     y = y0 + (y1 - y0 - h) * 0.42
     r, cy = 0.78, y + 1.25
     p.shape('면', MX, y, CW, h, fill=d.pale, round_=0.25)
     size = p.same([it['설명'] for it in items], w - 0.3, h - 3.05, size)
-    big = p.same([f'0  {it["이름"]}' for it in items], w - 0.2, 0.45, d.size['소제목'] + (3 if n <= 3 else 1 if n == 4 else 0), True, 14)
+    big = p.same([f'0  {it["이름"]}' for it in items], w - 0.2, 0.45, d.size['소제목'], True, 14)
     for i, it in enumerate(items):
         cx = MX + 0.25 + w * (i + 0.5)
         if i:
@@ -546,13 +559,13 @@ def draw_end(deck, no, c):
     n = len(items)
     rh, more = min({1: 2.2, 2: 1.95, 3: 1.6}.get(n, 1.45), (BOTTOM - TOP) / n), {1: 4, 2: 4, 3: 2}.get(n, 0)
     y = TOP + (BOTTOM - TOP - rh * n) / 2
-    size = p.same([it['설명'] for it in items if it.get('설명')] or [''], CW - 6.6, rh - 0.18, d.size['본문'] + 1 + more)
+    size = p.same([it['설명'] for it in items if it.get('설명')] or [''], CW - 6.6, rh - 0.18, d.size['본문'])
     for i, it in enumerate(items):
         yy = y + i * rh
         p.shape('면', MX, yy + 0.09, CW, rh - 0.18, fill=d.pale if i % 2 == 0 else d.panel, round_=0.2)
         p.ring(MX + 0.75, yy + rh / 2, min(0.42, rh * 0.33), text=str(i + 1), strong=True)
         if it.get('설명'):
-            p.text(MX + 1.5, yy + 0.09, 4.55, rh - 0.18, it['말'], d.size['소제목'] + 1 + more, d.dark, bold=True, anchor='middle', least=16, what='말')
+            p.text(MX + 1.5, yy + 0.09, 4.55, rh - 0.18, it['말'], d.size['소제목'], d.dark, bold=True, anchor='middle', least=16, what='말')
             p.text(MX + 6.3, yy + 0.09, CW - 6.6, rh - 0.18, it['설명'], size, INK, anchor='middle', least=size, what='설명')
         else:
             p.text(MX + 1.5, yy + 0.09, CW - 1.9, rh - 0.18, it['말'], d.size['소제목'] + 3 + more, d.dark, bold=True, anchor='middle', least=16, what='말')

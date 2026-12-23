@@ -1,9 +1,9 @@
 """에이전트 실행 결과 화면(output/result.html) — 미리 만들어 둔 코드, 고치지 않는다. app/utils/lab_agent.py가 경보를 다 돌린 뒤 page()를 부른다.
 
-순수 HTML · CSS · 작은 바닐라 JS만 쓴다(서버 · 설치 없음 — 글꼴만 웹 글꼴을 받고, 못 받으면 운영체제 글꼴로 그린다). 모양은 app/ui/theme.py(모든 랩이 함께 쓰는 한 벌,
-모든 랩이 함께 쓰는 한 벌)이고, 이 화면에만 있는 부품(걸음 상자 · 실행 기록 글 상자) 모양만 아래에 더한다. 맨 위 띠에 돌린 경보가 어떻게 끝났는지,
-그 아래 경보마다 결론과 답안지를 나란히, 경보마다 걸음 줄을 나란히 두고, 실행 기록 · 지시 · 도구 목록은 접어 둔다. 화면으로 나가는 글은 모두 lab_agent.hide를 지나
-키와 절대 경로가 가려진다.
+순수 HTML · CSS · 작은 바닐라 JS만 쓴다(서버 · 설치 없음 — 글꼴만 웹 글꼴을 받고, 못 받으면 운영체제 글꼴로 그린다). 모양은 app/ui/theme.py(모든 랩이 함께 쓰는
+한 벌)이고, 이 화면에만 있는 부품(걸음 상자 · 실행 기록 글 상자) 모양만 아래에 더한다. 맨 위 띠에 돌린 경보가 어떻게 끝났는지, 그 아래 경보마다 결론과 답안지를 나란히,
+경보마다 걸음 줄을 나란히 두고, 실행 기록 · 지시 · 도구 목록은 접어 둔다. 대화로 맡긴 실행은 주고받은 말을 오간 차례대로, 걸음 줄은 걸음 하나에 한 줄로 둔다(아래 「대화로 맡긴 실행」).
+화면으로 나가는 글은 모두 lab_agent.hide를 지나 키와 절대 경로가 가려진다.
 """
 from datetime import datetime
 import html
@@ -37,6 +37,12 @@ td.end{color:var(--ok);font-weight:650}
 pre{margin:4px 0 10px;padding:12px 14px;background:#f8f9fb;border:1px solid var(--line);border-radius:var(--radius-s);white-space:pre-wrap;overflow-wrap:anywhere;
   font:13px/1.55 var(--mono);color:var(--ink2);max-height:420px;overflow:auto}
 td.nw{white-space:nowrap}
+.talk{display:flex;flex-direction:column;gap:12px}.say{max-width:82%;border-radius:14px;padding:10px 16px}.say.me{align-self:flex-end;background:var(--accent-soft)}.say.bot{align-self:flex-start;background:#f4f5f8}
+.say .who{font-size:13.5px;color:var(--muted);margin-bottom:2px}.say .prose>:last-child{margin-bottom:0}
+.steps td.tool{white-space:nowrap;width:1%;padding-right:22px}.steps .tag{margin-left:8px;font-size:13px;padding:1px 9px}.tag.read{background:#f1f3f6;color:var(--ink2)}
+.steps .v{display:inline-block;max-width:100%;margin-right:16px;overflow-wrap:anywhere}.steps .k{color:var(--muted);font-size:14px;margin-right:6px}.steps .line+.line{margin-top:6px}.steps tr.turn>td{background:#f8f9fb;font-weight:700}
+.steps details.long{border:0;border-radius:var(--radius-s);background:#f8f9fb;margin:6px 0 0;padding:0 14px}.steps details.long[open]{padding-bottom:10px}
+.steps details.long summary{font-weight:500;font-size:15px;color:var(--ink);padding:7px 0}.steps .more{color:var(--accent);font-size:14px;font-weight:650;margin-left:12px}.steps details[open] .more{display:none}
 h2 button{font:inherit;font-size:13.5px;font-weight:650;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 14px;cursor:pointer;margin-left:10px;vertical-align:2px}
 '''
 JS = ('<script>document.querySelectorAll("button.all").forEach(function(b){b.addEventListener("click",function(){'
@@ -201,7 +207,8 @@ def lead(traces, notes):
     sheet = any(has_sheet(t) for t in traces)      # 답안지가 없는 일(그래프에서 부품 찾기 · 답안지를 안 만든 설비)만 돌렸으면 답안지 말을 하지 않는다
     where = '결론 옆에' if any(from_file(t) for t in traces) else '결과 아래에'      # 경보는 칸 표라 옆, 그 밖의 일은 표라 아래(job_block)
     return (f'<div class="lead" style="color:{ink};background:{bg}">{e(text)}'
-            + (f'<p>{where} 미리 적어 둔 답안지를 두었어요. 글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p>' if sheet else '') + '</div>')
+            + (f'<p>{where} 미리 적어 둔 답안지를 두었어요. 글자가 달라도 가리키는 것이 같으면 같은 답입니다.</p>' if sheet else '')
+            + (chat_facts(traces) if traces[0]['alarm'].get('kind') == 'chat' else '') + '</div>')
 
 
 def answer_object(text):
@@ -342,21 +349,106 @@ def job_block(trace):
             f'<h4>에이전트 결과</h4>{mine}{sheet}</div>')
 
 
+# ───────────── 대화로 맡긴 실행(chat) — 주고받은 말과 걸음 줄 ─────────────
+# 대화로 부리는 에이전트는 내 노션 · 내 메일 같은 데서 실제로 읽고 쓴다. 그래서 경보 화면과 달리 걸음 하나를 한 줄로 두어 한 일의 차례가 한눈에 보이고, 서버가 도구에 붙인 표시로
+# 읽기와 쓰기를 가른다. 넣은 값은 확장이 읽을 말로 풀어 주고(in_words — 번호는 이름으로), 써 넣은 긴 글은 접어 두되 펼치면 줄이 살아 있다. 넣은 값 그대로는 「실행 기록」에 있다.
+LONG = 80                    # 줄이 여럿이거나 이보다 긴 글은 접는다. 읽기만 하는 도구에 넣은 값(메일을 찾는 조건 같은)은 길어도 접지 않는다 — 무엇을 찾았는지가 볼 것이다
+
+
+def said_at(step):
+    """그 걸음에서 새로 보낸 사람의 말."""
+    return [m['content'] for m in step['sent']['new_messages'] if m['role'] == 'user']
+
+
+def server_tools():
+    """연결한 서버의 도구마다 읽기만 하는지(True · False · 표시 없음 None) — 확장의 reads."""
+    return {k: v for got in _agent.ext_call('reads') for k, v in got.items()}
+
+
 def chat_block(trace):
-    """대화(chat)의 끝: 사람의 말과 그 말에 에이전트가 낸 답을 차례대로. 결과의 형식이 있으면 마지막 답을 담은 결과와 알림을 그 아래에."""
-    result = trace.get('result')
-    head = ''.join(f'<p class="problem">{e(n)}</p>' for n in trace.get('notes', []))
-    turns = ''.join(f'<div class="meta">사람 · 걸음 {t["steps"][0]}</div><p><b>{e(t["said"])}</b></p>'
-                    f'<div class="meta">에이전트 · 걸음 {t["steps"][1]}</div>{prose(t["answer"]) if t["answer"] else "<p class=note>(빈 답)</p>"}'
-                    for t in trace.get('turns', []))
-    if trace['stopped']['reason'] != 'answered':
-        turns += f'<p class="note">{e(trace["stopped"]["text"])}</p>'
-    problems = ''.join(f'<p class="problem">{e(p)}</p>' for p in (result or {}).get('problems', []))
+    """사람의 말과 에이전트의 답을 오간 차례대로. 사람과 말을 주고받는 도구(확장의 TALK — 퀴즈 문제를 내는 도구)의 말도 그 자리에 잇는다."""
+    agent = trace['request'].get('agent_label') or '에이전트'
+    talk = {k: v for ext in _agent.EXTENSIONS for k, v in getattr(ext, 'TALK', {}).items()}
+    out, before = '', None
+
+    def say(me, text):
+        nonlocal out, before
+        who = '' if me == before else f'<div class="who">{"나" if me else e(agent)}</div>'      # 같은 쪽이 이어 말하면 이름을 되풀이하지 않는다
+        out, before = out + f'<div class="say {"me" if me else "bot"}">{who}{prose(text) if text else "<p class=note>(빈 답)</p>"}</div>', me
+
+    for s in trace['steps']:
+        for text in said_at(s):
+            say(True, text)
+        for r in s.get('tool_runs', []):
+            for me, text in talk[r['tool']](r) if r['tool'] in talk and r['status'] == 'ok' else ():
+                say(me, text)
+        if 'received' in s and 'tool_runs' not in s and s['received'].get('finish_reason') != 'length':      # 길이 한도에서 잘린 답은 쓰지 않는다
+            say(False, s['received']['text'])
+    stop = '' if trace['stopped']['reason'] == 'answered' else f'<p class="note">{e(trace["stopped"]["text"])}</p>'
+    result = trace.get('result') or {}
     shaped = ''
-    if result and isinstance(result.get('values'), dict):
+    if isinstance(result.get('values'), dict):
         fields = result['fields'] or list(result['values'])
         shaped = '<h4>마지막 답을 결과의 형식에 담은 것</h4>' + ''.join(f'<p><b>{e(f)}</b></p>{job_value_html(result["values"].get(f, ""))}' for f in fields)
-    return f'<div class="card"><h3>{e(run_title(trace))}{stop_badge(trace)}</h3>{head}<h4>주고받은 말</h4>{turns}{problems}{shaped}</div>'
+    problems = lambda texts: ''.join(f'<p class="problem">{e(x)}</p>' for x in texts)
+    return f'<div class="card">{problems(trace.get("notes", []))}<div class="talk">{out}</div>{stop}{problems(result.get("problems", []))}{shaped}</div>'
+
+
+def value_html_long(name, text):
+    """써 넣은 긴 글 — 첫 줄만 보이고 접어 둔다."""
+    rows = [x for x in text.splitlines() if x.strip()]
+    first = rows[0].strip().lstrip('#-*•').strip()
+    return (f'<details class="long"><summary><span class="k">{e(name)}</span>{e(first if len(first) <= 60 else first[:59] + "…")}'
+            f'<span class="more">{f"{len(rows)}줄 " if len(rows) > 1 else ""}펼치기</span></summary>{prose(text)}</details>')
+
+
+def call_values(record, trace, read_only):
+    """걸음 줄의 「넣은 값」 — 확장이 풀어 준 줄마다 짧은 값은 이름과 나란히, 긴 글은 그 아래 접어서. 풀어 줄 확장이 없거나 값의 꼴이 틀렸으면 넣은 값 그대로."""
+    args = record['arguments']
+    if not isinstance(args, dict):
+        return e(args)
+    told = _agent.ext_call('in_words', record, trace) or [[[(k, v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)) for k, v in args.items()]]]
+    out = ''
+    for line in told[0]:
+        long = [(k, v) for k, v in line if '\n' in v.strip() or (len(v) > LONG and not read_only)]
+        short = ''.join('<span class="v">' + (f'<span class="k">{e(k)}</span>' if k and v else '') + (e(v) or f'<b>{e(k)}</b>') + '</span>' for k, v in line if (k, v) not in long)
+        out += f'<div class="line">{short}{"".join(value_html_long(k, v) for k, v in long)}</div>'
+    return out
+
+
+def chat_steps(trace):
+    """걸음 하나에 한 줄: 걸음 · 도구(온 곳, 읽기 · 쓰기) · 넣은 값. 말이 여럿이면 말마다 그 말을 머리 줄로 둔다."""
+    reads, last = server_tools(), trace['steps'][-1]
+    several = sum(len(said_at(s)) for s in trace['steps']) > 1
+    body = ''
+    for s in trace['steps']:
+        body += ''.join(f'<tr class="turn"><td colspan="3">나 — {e(x)}</td></tr>' for x in said_at(s) if several)
+        runs = s.get('tool_runs', [])
+        number = f'<td class="n" rowspan="{max(1, len(runs))}">걸음 {s["step"]}</td>'
+        for i, r in enumerate(runs):
+            tag = STATUS_TAG.get(r['status'])
+            kind = {True: '<span class="tag read">읽기</span>', False: '<span class="tag warn">쓰기</span>'}.get(reads.get(r['tool']), '')
+            body += (f'<tr>{number if not i else ""}<td class="tool"><b>{e(r["tool"])}</b>' + (f'<span class="tag info">{e(r["origin"])}</span>' if r.get('origin') else '') + kind
+                     + (REPLAYED if r.get('replayed') else '') + (f'<span class="tag bad">{e(tag)}</span>' if tag else '') + f'</td><td>{call_values(r, trace, reads.get(r["tool"]))}</td></tr>')
+        if not runs:
+            answered = 'received' in s and s['received'].get('finish_reason') != 'length'
+            text = ('도구 요청 없이 답함 — ' + ('끝' if s is last else '내 다음 말을 기다림') if answered
+                    else '답이 길이 한도에서 잘려 멈춤' if 'received' in s else '보냈지만 답을 받지 못해 멈춤')
+            body += f'<tr>{number}<td class="{"end" if answered else "note"}" colspan="2">{text}</td></tr>'
+        elif s is last and trace['stopped']['reason'] == 'max_turns':
+            body += '<tr><td></td><td colspan="2"><span class="tag warn">여기서 걸음 한도에 닿아 멈춤</span></td></tr>'
+    return f'<div class="grid"><table class="steps"><thead><tr><th></th><th>도구</th><th>넣은 값</th></tr></thead><tbody>{body}</tbody></table></div>'
+
+
+def chat_facts(traces):
+    """맨 위 띠의 둘째 줄: 연결한 서버에서 몇 번 읽고 몇 번 썼는지. 실제 계정에서 일을 맡긴 뒤 가장 먼저 볼 것이다."""
+    reads = server_tools()
+    done = [reads[r['tool']] for t in traces for s in t['steps'] for r in s.get('tool_runs', []) if r['status'] == 'ok' and reads.get(r['tool']) is not None]
+    if not done:
+        return ''
+    read, wrote = done.count(True), done.count(False)
+    return (f'<p>연결한 서버에서 {f"{read}번 읽고 " if read else ""}{wrote}번 썼어요. 무엇을 썼는지는 아래 걸음 줄에서 「쓰기」가 붙은 줄을 보세요.</p>' if wrote
+            else f'<p>연결한 서버에서 {read}번 읽기만 했어요. 새로 쓰거나 바꾼 것은 없어요.</p>')
 
 
 REPLAYED = '<span class="tag info">영상 속 도구 결과</span>'      # 키 없이 다시 보일 때 돌리지 않고 기록에서 꺼낸 결과(lab_agent 「키가 없을 때」)
@@ -387,8 +479,6 @@ def steps_grid(traces):
             elif 'tool_runs' in s:
                 stop = '<span class="tag warn">여기서 걸음 한도에 닿아 멈춤</span>' if last and t['stopped']['reason'] == 'max_turns' else ''
                 cells += '<td>' + ''.join(call_line(r) for r in s['tool_runs']) + stop + '</td>'
-            elif 'received' in s and not last:      # 대화(chat) 가운데 — 그 말에 답하고 다음 말을 기다렸다
-                cells += '<td class="end">도구 요청 없이 답함 — 사람의 다음 말로</td>'
             elif 'received' in s:
                 cells += '<td class="end">도구 요청 없이 답함 — 끝</td>'
             else:
@@ -472,7 +562,8 @@ def page(traces, setup, conf, expected, notes):
     who = '키 없이 다시 보인 실행 — LLM의 답 기록' if conf['answers'] == 'kept' else 'LLM'
     sub = (f'{who} · 도구 {len(setup["all_specs"])}개' + (f'(이번에 뺀 도구 {e(", ".join(removed))})' if removed else '')
            + f' · 걸음 한도 {setup["max_turns"]} · {e(datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"))}')
-    finals = ''.join(chat_block(t) if t['alarm'].get('kind') == 'chat' else job_block(t) if t['alarm'].get('title')
+    chat = traces[0]['alarm'].get('kind') == 'chat'       # 대화는 한 번에 하나다(lab_agent.command_chat)
+    finals = ''.join(chat_block(t) if chat else job_block(t) if t['alarm'].get('title')
                      else conclusion_block(t, expected.get(t['alarm']['id']) if from_file(t) else None) for t in traces)
     origins = setup.get('origins') or {}
     tools = ''.join((f'<div class="meta">{e(s["function"]["name"])} — {e(origins.get(s["function"]["name"]) or "에이전트 안 도구(" + FILES["tools"] + ")")}</div>' if origins else '')
@@ -481,9 +572,10 @@ def page(traces, setup, conf, expected, notes):
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD
             + f'<title>에이전트 실행 결과</title><style>{CSS}</style></head><body><main><h1>에이전트 실행 결과</h1><p class="sub">{sub}</p>'
             + stops + lead(traces, notes)
-            + f'<h2>{"결론과 답안지" if any(has_sheet(t) for t in traces) else "결론"}</h2>{finals}'
+            + f'<h2>{"주고받은 말" if chat else "결론과 답안지" if any(has_sheet(t) for t in traces) else "결론"}</h2>{finals}'
             + '<h2>걸음 줄 — 걸음마다 요청한 도구 호출</h2><p class="note">에이전트 루프의 한 걸음은 LLM을 한 번 부르고, LLM이 요청한 도구를 실행한 것입니다. '
-              f'걸음마다 부른 도구와 그 도구에 넣은 값이 보입니다.</p>{steps_grid(traces)}'
+              '걸음마다 부른 도구와 그 도구에 넣은 값이 보입니다.'
+            + (' 메일 · 페이지 · 파일을 가리키는 번호는 「이름」으로 바꿔 보였고, 넣은 값 그대로는 아래 실행 기록에 있습니다.</p>' + chat_steps(traces[0]) if chat else '</p>' + steps_grid(traces))
             + '<h2>실행 기록<button class="all" type="button">모두 펼치기</button></h2><p class="note">걸음마다 LLM에게 보낸 것과 받은 것, 도구가 돌려준 결과입니다.</p>'
             + ''.join(trace_block(t) for t in traces)
             + f'<details><summary>지시 — 걸음마다 LLM이 함께 받은 글 <span class="note">{e(FILES["instructions"])}'

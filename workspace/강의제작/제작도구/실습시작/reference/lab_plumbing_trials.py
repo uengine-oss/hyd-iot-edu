@@ -7,7 +7,7 @@
   10   자기 도구 파일 없이 확장의 도구만 쓰는 에이전트의 빈 도구 목록 안내 · 경보 파일이 없는 대화 랩(main(alarms=False))의 명령 목록(lab_agent)
   11   input_from의 도구를 서로 다른 값으로 여러 번 불렀으면 고르지 않고 되묻고, input_match로 가린 부름의 결과를 넘긴다 — 둘을 적으면 적은 차례의 목록으로(lab_skills.run_skill_script)
   12   call의 @<파일>(이름 없이) — 넣을 값 전체를 파일에서, _ 메모 칸은 넘기지 않고 이름=값이 덮는다 · 목록 칸에 값 하나를 주면 그 하나만 든 목록으로 · 서버 없이 call만 치면 이 설정의 서버 이름을 알림(lab_mcp)
-  13   걸음 한도에 닿으면 고칠 자리(설정 파일의 max_turns)를 알림 · 답안지가 없는 대화의 결과 화면 제목은 「결론」(lab_agent · lab_agent_page)
+  13   걸음 한도에 닿으면 고칠 자리(설정 파일의 max_turns)를 알림 · 대화의 결과 화면 제목은 「주고받은 말」(lab_agent · lab_agent_page)
   14   로그인 서버가 범위 모자람(403 insufficient scopes)으로 받지 않으면 영어 그대로가 아니라 「로그인 범위에 이 서버의 범위가 없습니다 — 다시 로그인」(lab_mcp)
   16   2~4회차 랩에 따로 드는 lab_llm · lab_cypher를 직접 실행해도(UTF-8 모드 꺼짐 · 파이프) 출력이 UTF-8이라 「—」에서 멈추지 않는다
   15   학교 · 회사망 프록시(HTTP_PROXY, NO_PROXY 없음) — 이 PC 안(127.0.0.1 · localhost)으로 가는 요청(LLM 중계 · MCP 서버 · 랩 DB)은 프록시를 거치지 않고, 바깥 주소는
@@ -293,7 +293,7 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
     want = 'chat ' + json.dumps(SAY_1, ensure_ascii=False) + ' ' + json.dumps(SAY_2, ensure_ascii=False)
     check('답 기록마다 대화 전체를 다시 보일 명령이 적힌다', commands == {want}, commands)
     page = (keyed / 'output/result.html').read_text(encoding='utf-8')
-    check('결과 화면에 주고받은 말과 대화 가운데 걸음이 보인다', '주고받은 말' in page and '사람의 다음 말로' in page and SAY_2 in page)
+    check('결과 화면에 주고받은 말과 대화 가운데 걸음이 보인다', '주고받은 말' in page and '내 다음 말을 기다림' in page and SAY_2 in page)
     check('토큰이 기록 · 화면에 남지 않는다', not any(TOKENS['fresh'] in p.read_text(encoding='utf-8', errors='replace')
                                                  for p in (keyed / 'output').rglob('*') if p.is_file()))
 
@@ -438,9 +438,9 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
     check('11 input_match에 둘을 적으면 적은 차례의 목록으로 함께 넘김, 하나라도 부른 적이 없으면 되물음', json.loads(got[6].get('stdout') or 'null') == [{'rows': [{'qty': 100}]}, {'rows': [{'qty': 3}]}]
           and 'line9' in str(got[7].get('error')), got[6:])
 
-    # 13. 걸음 한도에 닿으면 고칠 자리를 알림 · 답안지 없는 대화의 결과 화면 제목
+    # 13. 걸음 한도에 닿으면 고칠 자리를 알림 · 대화의 결과 화면 제목
     page = (keyed / 'output/result.html').read_text(encoding='utf-8')
-    check('13 답안지가 없는 대화의 결과 화면 제목은 「결론」(「결론과 답안지」가 아님)', '<h2>결론</h2>' in page and '결론과 답안지' not in page, '')
+    check('13 대화의 결과 화면은 「결론」이 아니라 「주고받은 말」로 시작한다', '<h2>주고받은 말</h2>' in page and '결론' not in page.split('<h2>실행 기록')[0], '')
     limit = out / 'limit'
     make_lab(limit, sources, relay_url, mcp2_url)
     edit_settings(limit, lambda v: v.update({'max_turns': 1}))
