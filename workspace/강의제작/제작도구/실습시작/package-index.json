@@ -268,6 +268,79 @@
       }
     },
     {
+      "id": "practical-05-cause-agent",
+      "course": "실전반",
+      "session": "온라인 05회차",
+      "title": "지식 그래프와 지금 값을 읽어 원인 후보를 좁히는 에이전트 만들기",
+      "version": "v15-practical",
+      "folder": "cause-agent-lab",
+      "path": "workspace/강의제작/산출물/실전반/실습/05회차/랩/cause-agent-lab.zip",
+      "sha256": "2aa7230795c9d9f1ec8197cbc7110e8d108f23bb35861251a32664c4fca6846f",
+      "guide_steps": [
+        "폴더 열기",
+        "폴더 신뢰하고 Codex 열기",
+        "받은 폴더 둘러보기",
+        "키 넣기",
+        "Docker 켜고 지식 그래프 올리기",
+        "그래프에서 원인과 기준 보기",
+        "받은 자료에 무엇이 있는지 묻기",
+        "코드가 할 일과 에이전트가 판단할 일 나누기",
+        "답안지부터 적기",
+        "지식 도구 만들기",
+        "값 도구 만들기",
+        "지시 쓰기",
+        "지난 경보 세 건 돌리고 걸음 나란히 보기",
+        "코드에서 한 자리만 찾아가기",
+        "어긋나면 원인부터 묻고 고치기",
+        "걸음 한도를 줄여 멈추는 것 보기",
+        "그래프의 기준을 바꿔 값 도구가 따라오는지 보기",
+        "기준을 70으로 되돌리기",
+        "도구 하나를 빼고 다시 돌리기",
+        "준비해 두지 않은 시각 던져 보기",
+        "오늘 만든 것을 내 말로 묶기"
+      ],
+      "layout": "project",
+      "guide_file": {
+        "path": "workspace/강의제작/산출물/실전반/실습/05회차/랩/cause-agent-lab_guide.html",
+        "sha256": "e03e38cbc1e4b178358af1120ca6497cdd1cef05d20233b656c2a49f03e89aa8"
+      }
+    },
+    {
+      "id": "practical-05-handover-agent",
+      "course": "실전반",
+      "session": "온라인 05회차",
+      "title": "앞에서 만든 에이전트가 원인 다음에 할 일까지 추천해 사람에게 넘기게 키우기",
+      "version": "v15-practical",
+      "folder": "handover-agent-lab",
+      "path": "workspace/강의제작/산출물/실전반/실습/05회차/랩/handover-agent-lab.zip",
+      "sha256": "c0fed3ae28e0ba591d05cafb2feef7594f532a3b07a2d9803a4344246adabb38",
+      "guide_steps": [
+        "폴더 열기",
+        "폴더 신뢰하고 Codex 열기",
+        "받은 폴더 둘러보기",
+        "키 넣기",
+        "Docker 켜고 지식 그래프 올리기",
+        "새 경보 두 건을 그대로 맡겨 보기",
+        "물음마다 어디서 읽을지 정하기",
+        "이번에도 답안지부터 적기",
+        "판단 기능 도구 만들기",
+        "납기 도구 만들기",
+        "값 도구 고치기",
+        "추천안의 칸 정하기",
+        "두 칸은 코드가 채우게 하기",
+        "지시의 종료 조건 고치기",
+        "경보 다섯 건 모두 돌리기",
+        "어긋나면 원인부터 묻고 고치기",
+        "찾은 문제를 어디서 고칠지 정하고 다시 돌리기",
+        "두 실습에서 만든 에이전트를 내 말로 묶기"
+      ],
+      "layout": "project",
+      "guide_file": {
+        "path": "workspace/강의제작/산출물/실전반/실습/05회차/랩/handover-agent-lab_guide.html",
+        "sha256": "5fa633be6d3ae1370ce9345e7ead37753ed5c95f70765b4425a3feb6e867deeb"
+      }
+    },
+    {
       "id": "integrated-05-root-cause",
       "course": "통합반",
       "session": "05",
@@ -550,6 +623,79 @@
       "guide_file": {
         "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/knowledge-graph-lab_guide.html",
         "sha256": "f56c030e1f4d7f9ace2b9beeec7bb0e7d9f17533120533cb659b7a2500a68639"
+      }
+    },
+    {
+      "id": "integrated-05-cause-agent",
+      "course": "통합반",
+      "session": "온라인 05회차",
+      "title": "지식 그래프와 지금 값을 읽어 원인 후보를 좁히는 에이전트 만들기",
+      "version": "v16-lab",
+      "folder": "cause-agent-lab",
+      "path": "workspace/강의제작/산출물/통합반/실습/05회차/랩/cause-agent-lab.zip",
+      "sha256": "37396155f7636a61138d1bc96a87f89748a7e0f545a1f561fe1516f3dd532aad",
+      "guide_steps": [
+        "폴더 열기",
+        "폴더 신뢰하고 Codex 열기",
+        "받은 폴더 둘러보기",
+        "키 넣기",
+        "Docker 켜고 지식 그래프 올리기",
+        "그래프에서 원인과 기준 보기",
+        "받은 자료에 무엇이 있는지 묻기",
+        "코드가 할 일과 에이전트가 판단할 일 나누기",
+        "답안지부터 적기",
+        "지식 도구 만들기",
+        "값 도구 만들기",
+        "지시 쓰기",
+        "지난 경보 세 건 돌리고 걸음 나란히 보기",
+        "코드에서 한 자리만 찾아가기",
+        "어긋나면 원인부터 묻고 고치기",
+        "걸음 한도를 줄여 멈추는 것 보기",
+        "그래프의 기준을 바꿔 값 도구가 따라오는지 보기",
+        "기준을 70으로 되돌리기",
+        "도구 하나를 빼고 다시 돌리기",
+        "준비해 두지 않은 시각 던져 보기",
+        "오늘 만든 것을 내 말로 묶기"
+      ],
+      "layout": "project",
+      "guide_file": {
+        "path": "workspace/강의제작/산출물/통합반/실습/05회차/랩/cause-agent-lab_guide.html",
+        "sha256": "86fa1498b3d107422e6e2a22fabe578c61e2818ef315672da35ec5118c8782f3"
+      }
+    },
+    {
+      "id": "integrated-05-handover-agent",
+      "course": "통합반",
+      "session": "온라인 05회차",
+      "title": "앞에서 만든 에이전트가 원인 다음에 할 일까지 추천해 사람에게 넘기게 키우기",
+      "version": "v16-lab",
+      "folder": "handover-agent-lab",
+      "path": "workspace/강의제작/산출물/통합반/실습/05회차/랩/handover-agent-lab.zip",
+      "sha256": "ee0c78603d63db595b91a89830c96a7b6c66955abec5deed94c27cbc7a476ce2",
+      "guide_steps": [
+        "폴더 열기",
+        "폴더 신뢰하고 Codex 열기",
+        "받은 폴더 둘러보기",
+        "키 넣기",
+        "Docker 켜고 지식 그래프 올리기",
+        "새 경보 두 건을 그대로 맡겨 보기",
+        "물음마다 어디서 읽을지 정하기",
+        "이번에도 답안지부터 적기",
+        "판단 기능 도구 만들기",
+        "납기 도구 만들기",
+        "값 도구 고치기",
+        "추천안의 칸 정하기",
+        "두 칸은 코드가 채우게 하기",
+        "지시의 종료 조건 고치기",
+        "경보 다섯 건 모두 돌리기",
+        "어긋나면 원인부터 묻고 고치기",
+        "찾은 문제를 어디서 고칠지 정하고 다시 돌리기",
+        "두 실습에서 만든 에이전트를 내 말로 묶기"
+      ],
+      "layout": "project",
+      "guide_file": {
+        "path": "workspace/강의제작/산출물/통합반/실습/05회차/랩/handover-agent-lab_guide.html",
+        "sha256": "4f6175e13a7d5ebb582a30b0b1e5f1d027d6098b6a62b9d60864a8eb93362008"
       }
     }
   ]

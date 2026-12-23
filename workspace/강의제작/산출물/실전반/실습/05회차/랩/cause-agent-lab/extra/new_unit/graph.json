@@ -1,0 +1,1195 @@
+{
+ "nodes": [
+  {
+   "labels": [
+    "Asset"
+   ],
+   "props": {
+    "id": "HYD-08",
+    "name": "HYD-08 유압 파워팩",
+    "model": "HPP-45B",
+    "maker": "한일유압",
+    "serial": "HP45B-26-0094",
+    "functional_location": "CW1-L2-HPU-05",
+    "installed": "2026-11-16",
+    "status": "가동"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:CE",
+    "tag": "CE",
+    "unit": "%",
+    "kind": "derived",
+    "derived": true,
+    "normal": 88.0,
+    "collection": "계산값(매초)"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:CP",
+    "tag": "CP",
+    "unit": "kW",
+    "kind": "derived",
+    "derived": true,
+    "normal": 1.5,
+    "collection": "계산값(예외 보고 0.1)"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:EPS1",
+    "tag": "EPS1",
+    "unit": "kW",
+    "kind": "measured",
+    "derived": false,
+    "normal": 3.1,
+    "sample_hz": 100.0,
+    "collection": "예외 보고(데드밴드 0.05) · 10초 하트비트",
+    "source_unit": "W"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:FS1",
+    "tag": "FS1",
+    "unit": "L/min",
+    "kind": "measured",
+    "derived": false,
+    "normal": 11.0,
+    "sample_hz": 10.0,
+    "collection": "매초 전송"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:FS2",
+    "tag": "FS2",
+    "unit": "L/min",
+    "kind": "measured",
+    "derived": false,
+    "normal": 18.0,
+    "sample_hz": 10.0,
+    "collection": "30초 하트비트"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:LoadSP",
+    "tag": "LoadSP",
+    "unit": "%",
+    "kind": "setpoint",
+    "derived": false,
+    "normal": 90.0,
+    "collection": "설정값(매초)"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:PS1",
+    "tag": "PS1",
+    "unit": "bar",
+    "kind": "measured",
+    "derived": false,
+    "normal": 190.0,
+    "limit": 140.0,
+    "limit_direction": "lower",
+    "sample_hz": 100.0,
+    "collection": "매초 전송(1초 대표값)"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:PS2",
+    "tag": "PS2",
+    "unit": "bar",
+    "kind": "measured",
+    "derived": false,
+    "normal": 150.0,
+    "sample_hz": 100.0,
+    "collection": "30초 하트비트"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:PS3",
+    "tag": "PS3",
+    "unit": "bar",
+    "kind": "measured",
+    "derived": false,
+    "normal": 2.0,
+    "sample_hz": 100.0,
+    "collection": "30초 하트비트"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:PS4",
+    "tag": "PS4",
+    "unit": "bar",
+    "kind": "measured",
+    "derived": false,
+    "normal": 1.5,
+    "sample_hz": 100.0,
+    "collection": "30초 하트비트"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:PS5",
+    "tag": "PS5",
+    "unit": "bar",
+    "kind": "measured",
+    "derived": false,
+    "normal": 8.5,
+    "sample_hz": 100.0,
+    "collection": "30초 하트비트"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:PS6",
+    "tag": "PS6",
+    "unit": "bar",
+    "kind": "measured",
+    "derived": false,
+    "normal": 8.2,
+    "sample_hz": 100.0,
+    "collection": "30초 하트비트"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:SE",
+    "tag": "SE",
+    "unit": "%",
+    "kind": "derived",
+    "derived": true,
+    "normal": 60.0,
+    "collection": "계산값(예외 보고 0.5)"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:TS1",
+    "tag": "TS1",
+    "unit": "℃",
+    "kind": "measured",
+    "derived": false,
+    "normal": 46.0,
+    "limit": 65.0,
+    "limit_direction": "upper",
+    "sample_hz": 1.0,
+    "collection": "매초 전송"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:TS2",
+    "tag": "TS2",
+    "unit": "℃",
+    "kind": "measured",
+    "derived": false,
+    "normal": 44.0,
+    "sample_hz": 1.0,
+    "collection": "30초 하트비트"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:TS3",
+    "tag": "TS3",
+    "unit": "℃",
+    "kind": "measured",
+    "derived": false,
+    "normal": 40.0,
+    "sample_hz": 1.0,
+    "collection": "예외 보고(데드밴드 0.2) · 10초 하트비트"
+   }
+  },
+  {
+   "labels": [
+    "Sensor"
+   ],
+   "props": {
+    "id": "HYD-08:TS4",
+    "tag": "TS4",
+    "unit": "℃",
+    "kind": "measured",
+    "derived": false,
+    "normal": 42.0,
+    "sample_hz": 1.0,
+    "collection": "예외 보고(데드밴드 0.2) · 10초 하트비트"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:accumulator",
+    "name": "어큐뮬레이터",
+    "group": "제어"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:cabinet",
+    "name": "제어반",
+    "group": "제어"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:cooler",
+    "name": "수냉 열교환기",
+    "group": "냉각"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:coupling",
+    "name": "커플링",
+    "group": "동력"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:motor",
+    "name": "구동 모터",
+    "group": "동력"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:pump-a",
+    "name": "주 펌프 (A)",
+    "group": "동력"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:pump-b",
+    "name": "예비 펌프 (B)",
+    "group": "동력"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:rtn-filter",
+    "name": "리턴 필터",
+    "group": "저장·여과"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:strainer",
+    "name": "흡입 스트레이너",
+    "group": "저장·여과"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:tank",
+    "name": "작동유 탱크",
+    "group": "저장·여과"
+   }
+  },
+  {
+   "labels": [
+    "Component"
+   ],
+   "props": {
+    "id": "HYD-08:valve",
+    "name": "전환 밸브",
+    "group": "제어"
+   }
+  },
+  {
+   "labels": [
+    "FailureMode"
+   ],
+   "props": {
+    "id": "fm:hx-cooling-loss",
+    "name": "열교환기 냉각 성능 상실"
+   }
+  },
+  {
+   "labels": [
+    "Symptom"
+   ],
+   "props": {
+    "id": "sym:ts2-rise",
+    "name": "출구 유온 상승"
+   }
+  },
+  {
+   "labels": [
+    "Cause"
+   ],
+   "props": {
+    "id": "cause:hx-coolant-flow-low",
+    "name": "냉각수 유량 부족",
+    "prior": 0.5
+   }
+  },
+  {
+   "labels": [
+    "Cause"
+   ],
+   "props": {
+    "id": "cause:hx-plate-scale",
+    "name": "플레이트 스케일",
+    "prior": 0.5
+   }
+  },
+  {
+   "labels": [
+    "Evidence"
+   ],
+   "props": {
+    "id": "evd:hx-coolant-flow-low",
+    "name": "최근 2분 냉각수 유량 평균 저하",
+    "tag": "FS2",
+    "windowSeconds": 120,
+    "expect": "lt",
+    "threshold": 12,
+    "rule": "최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)"
+   }
+  },
+  {
+   "labels": [
+    "Evidence"
+   ],
+   "props": {
+    "id": "evd:hx-scale-fs2-normal",
+    "name": "최근 2분 냉각수 유량 평균 정상 범위",
+    "tag": "FS2",
+    "windowSeconds": 120,
+    "expect": "gte",
+    "threshold": 16,
+    "rule": "최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)"
+   }
+  },
+  {
+   "labels": [
+    "Evidence"
+   ],
+   "props": {
+    "id": "evd:hx-scale-ts2-high",
+    "name": "최근 2분 출구 유온 평균 상승",
+    "tag": "TS2",
+    "windowSeconds": 120,
+    "expect": "gt",
+    "threshold": 52,
+    "rule": "최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과"
+   }
+  },
+  {
+   "labels": [
+    "Skill"
+   ],
+   "props": {
+    "id": "SOP-HX-11",
+    "name": "냉각수 밸브 전개",
+    "actionType": "원격 조치",
+    "manualSection": "HX-45.4",
+    "manualText": "원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다. 펌프 부하는 60 % 아래로 내리지 않는다(최소 부하 인터록)."
+   }
+  },
+  {
+   "labels": [
+    "Skill"
+   ],
+   "props": {
+    "id": "SOP-HX-12",
+    "name": "냉각수 밸브 전개와 부하 80 %",
+    "actionType": "원격 조치",
+    "manualSection": "HX-45.4",
+    "manualText": "원격 조치는 PLC 운전 모드가 REMOTE_AUTO일 때만 한다. 펌프 부하는 60 % 아래로 내리지 않는다(최소 부하 인터록)."
+   }
+  },
+  {
+   "labels": [
+    "Skill"
+   ],
+   "props": {
+    "id": "SOP-HX-21",
+    "name": "냉각수 스트레이너 청소",
+    "actionType": "정비 요청",
+    "manualSection": "HX-45.6",
+    "manualText": "완화에 성공해도 원인은 남아 있다. 원인에 맞는 근본 조치를 CMMS 작업지시로 발행한다. 승인은 설비보전팀장이 한다."
+   }
+  },
+  {
+   "labels": [
+    "Skill"
+   ],
+   "props": {
+    "id": "SOP-HX-22",
+    "name": "플레이트 팩 세척",
+    "actionType": "정비 요청",
+    "manualSection": "HX-45.6",
+    "manualText": "완화에 성공해도 원인은 남아 있다. 원인에 맞는 근본 조치를 CMMS 작업지시로 발행한다. 승인은 설비보전팀장이 한다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-11:step1",
+    "order": 1,
+    "text": "PLC 운전 모드가 REMOTE_AUTO인지 확인한다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-11:step2",
+    "order": 2,
+    "text": "냉각수 공급 밸브를 100 %로 연다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-11:step3",
+    "order": 3,
+    "text": "15분 재관측으로 HX-45.5 회복 판정을 한다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-12:step1",
+    "order": 1,
+    "text": "PLC 운전 모드가 REMOTE_AUTO인지 확인한다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-12:step2",
+    "order": 2,
+    "text": "냉각수 공급 밸브를 100 %로 연다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-12:step3",
+    "order": 3,
+    "text": "펌프 부하를 80 %로 낮춘다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-12:step4",
+    "order": 4,
+    "text": "15분 재관측으로 HX-45.5 회복 판정을 한다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-21:step1",
+    "order": 1,
+    "text": "설비를 정지하고 현장 패널에서 LOCAL로 전환한 뒤 잠금(LOTO)을 건다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-21:step2",
+    "order": 2,
+    "text": "냉각수 공급 밸브와 회수 밸브를 닫는다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-21:step3",
+    "order": 3,
+    "text": "스트레이너 뚜껑을 열고 망을 꺼내 청소한다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-21:step4",
+    "order": 4,
+    "text": "밸브를 다시 열고 냉각수 유량 FS2가 16 L/min 이상인지 확인한다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-22:step1",
+    "order": 1,
+    "text": "설비를 정지하고 현장 패널에서 LOCAL로 전환한 뒤 잠금(LOTO)을 건다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-22:step2",
+    "order": 2,
+    "text": "냉각수 공급 밸브와 회수 밸브를 닫고, 열교환기 안의 냉각수와 작동유를 빼낸다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-22:step3",
+    "order": 3,
+    "text": "플레이트 팩을 풀어 냉각수 쪽 스케일을 약산성 세정제로 닦는다. 와이어 브러시는 쓰지 않는다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-22:step4",
+    "order": 4,
+    "text": "스케일이 닦이지 않거나 플레이트가 휘었으면 수냉 열교환기 플레이트 팩을 새것으로 바꾼다."
+   }
+  },
+  {
+   "labels": [
+    "Step"
+   ],
+   "props": {
+    "id": "SOP-HX-22:step5",
+    "order": 5,
+    "text": "재가동 뒤 부하 90 %에서 출구 유온 TS2가 48 ℃ 미만인지 확인한다."
+   }
+  }
+ ],
+ "rels": [
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:cooler",
+   "props": {}
+  },
+  {
+   "type": "USES_PART",
+   "a": "HYD-08:cooler",
+   "b": "P-CLR-PLT",
+   "props": {
+    "source_text": "수냉 플레이트 팩 (P-CLR-PLT)"
+   }
+  },
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:pump-a",
+   "props": {}
+  },
+  {
+   "type": "USES_PART",
+   "a": "HYD-08:pump-a",
+   "b": "P-PMP-SEAL-HT",
+   "props": {
+    "source_text": "고온형 축 씰 키트 (P-PMP-SEAL-HT)"
+   }
+  },
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:pump-b",
+   "props": {}
+  },
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:motor",
+   "props": {}
+  },
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:coupling",
+   "props": {}
+  },
+  {
+   "type": "USES_PART",
+   "a": "HYD-08:coupling",
+   "b": "P-CPL-ELM",
+   "props": {
+    "source_text": "P-CPL-ELM"
+   }
+  },
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:tank",
+   "props": {}
+  },
+  {
+   "type": "USES_PART",
+   "a": "HYD-08:tank",
+   "b": "P-HYD-OIL",
+   "props": {
+    "source_text": "P-HYD-OIL"
+   }
+  },
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:rtn-filter",
+   "props": {}
+  },
+  {
+   "type": "USES_PART",
+   "a": "HYD-08:rtn-filter",
+   "b": "P-RTN-FLT",
+   "props": {
+    "source_text": "P-RTN-FLT"
+   }
+  },
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:strainer",
+   "props": {}
+  },
+  {
+   "type": "USES_PART",
+   "a": "HYD-08:strainer",
+   "b": "P-SUC-STR",
+   "props": {
+    "source_text": "P-SUC-STR"
+   }
+  },
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:valve",
+   "props": {}
+  },
+  {
+   "type": "USES_PART",
+   "a": "HYD-08:valve",
+   "b": "P-VLV-COIL",
+   "props": {
+    "source_text": "P-VLV-COIL"
+   }
+  },
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:accumulator",
+   "props": {}
+  },
+  {
+   "type": "USES_PART",
+   "a": "HYD-08:accumulator",
+   "b": "P-ACC-BLD",
+   "props": {
+    "source_text": "P-ACC-BLD"
+   }
+  },
+  {
+   "type": "HAS_COMPONENT",
+   "a": "HYD-08",
+   "b": "HYD-08:cabinet",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:cooler",
+   "b": "HYD-08:TS1",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:TS1",
+   "b": "quantity:TS1",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:cooler",
+   "b": "HYD-08:TS2",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:TS2",
+   "b": "quantity:TS2",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:tank",
+   "b": "HYD-08:TS3",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:TS3",
+   "b": "quantity:TS3",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:cabinet",
+   "b": "HYD-08:TS4",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:TS4",
+   "b": "quantity:TS4",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:pump-a",
+   "b": "HYD-08:PS1",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:PS1",
+   "b": "quantity:PS1",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:valve",
+   "b": "HYD-08:PS2",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:PS2",
+   "b": "quantity:PS2",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:rtn-filter",
+   "b": "HYD-08:PS3",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:PS3",
+   "b": "quantity:PS3",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:rtn-filter",
+   "b": "HYD-08:PS4",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:PS4",
+   "b": "quantity:PS4",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:valve",
+   "b": "HYD-08:PS5",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:PS5",
+   "b": "quantity:PS5",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:valve",
+   "b": "HYD-08:PS6",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:PS6",
+   "b": "quantity:PS6",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:motor",
+   "b": "HYD-08:EPS1",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:EPS1",
+   "b": "quantity:EPS1",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:pump-a",
+   "b": "HYD-08:FS1",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:FS1",
+   "b": "quantity:FS1",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:cooler",
+   "b": "HYD-08:FS2",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:FS2",
+   "b": "quantity:CW-FLOW",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:cooler",
+   "b": "HYD-08:CE",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:CE",
+   "b": "quantity:CE",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:cooler",
+   "b": "HYD-08:CP",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:CP",
+   "b": "quantity:CP",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08",
+   "b": "HYD-08:SE",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:SE",
+   "b": "quantity:SE",
+   "props": {}
+  },
+  {
+   "type": "MONITORED_BY",
+   "a": "HYD-08:pump-a",
+   "b": "HYD-08:LoadSP",
+   "props": {}
+  },
+  {
+   "type": "OBSERVES",
+   "a": "HYD-08:LoadSP",
+   "b": "quantity:LoadSP",
+   "props": {}
+  },
+  {
+   "type": "INDICATES",
+   "a": "sym:ts1-rise",
+   "b": "fm:hx-cooling-loss",
+   "props": {}
+  },
+  {
+   "type": "INDICATES",
+   "a": "sym:ts2-rise",
+   "b": "fm:hx-cooling-loss",
+   "props": {}
+  },
+  {
+   "type": "CAUSES",
+   "a": "cause:hx-coolant-flow-low",
+   "b": "fm:hx-cooling-loss",
+   "props": {}
+  },
+  {
+   "type": "CAUSES",
+   "a": "cause:hx-plate-scale",
+   "b": "fm:hx-cooling-loss",
+   "props": {}
+  },
+  {
+   "type": "EVIDENCED_BY",
+   "a": "cause:hx-coolant-flow-low",
+   "b": "evd:hx-coolant-flow-low",
+   "props": {}
+  },
+  {
+   "type": "EVIDENCED_BY",
+   "a": "cause:hx-plate-scale",
+   "b": "evd:hx-scale-fs2-normal",
+   "props": {}
+  },
+  {
+   "type": "EVIDENCED_BY",
+   "a": "cause:hx-plate-scale",
+   "b": "evd:hx-scale-ts2-high",
+   "props": {}
+  },
+  {
+   "type": "MITIGATED_BY",
+   "a": "fm:hx-cooling-loss",
+   "b": "SOP-HX-11",
+   "props": {}
+  },
+  {
+   "type": "MITIGATED_BY",
+   "a": "fm:hx-cooling-loss",
+   "b": "SOP-HX-12",
+   "props": {}
+  },
+  {
+   "type": "REMEDIED_BY",
+   "a": "fm:hx-cooling-loss",
+   "b": "SOP-HX-21",
+   "props": {}
+  },
+  {
+   "type": "REMEDIED_BY",
+   "a": "fm:hx-cooling-loss",
+   "b": "SOP-HX-22",
+   "props": {}
+  },
+  {
+   "type": "ADDRESSES",
+   "a": "SOP-HX-21",
+   "b": "cause:hx-coolant-flow-low",
+   "props": {}
+  },
+  {
+   "type": "ADDRESSES",
+   "a": "SOP-HX-22",
+   "b": "cause:hx-plate-scale",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-11",
+   "b": "SOP-HX-11:step1",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-11",
+   "b": "SOP-HX-11:step2",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-11",
+   "b": "SOP-HX-11:step3",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-12",
+   "b": "SOP-HX-12:step1",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-12",
+   "b": "SOP-HX-12:step2",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-12",
+   "b": "SOP-HX-12:step3",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-12",
+   "b": "SOP-HX-12:step4",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-21",
+   "b": "SOP-HX-21:step1",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-21",
+   "b": "SOP-HX-21:step2",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-21",
+   "b": "SOP-HX-21:step3",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-21",
+   "b": "SOP-HX-21:step4",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-22",
+   "b": "SOP-HX-22:step1",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-22",
+   "b": "SOP-HX-22:step2",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-22",
+   "b": "SOP-HX-22:step3",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-22",
+   "b": "SOP-HX-22:step4",
+   "props": {}
+  },
+  {
+   "type": "HAS_STEP",
+   "a": "SOP-HX-22",
+   "b": "SOP-HX-22:step5",
+   "props": {}
+  },
+  {
+   "type": "OCCURS_IN",
+   "a": "fm:hx-cooling-loss",
+   "b": "HYD-04:cooler",
+   "props": {}
+  },
+  {
+   "type": "OCCURS_IN",
+   "a": "fm:hx-cooling-loss",
+   "b": "HYD-08:cooler",
+   "props": {}
+  }
+ ]
+}

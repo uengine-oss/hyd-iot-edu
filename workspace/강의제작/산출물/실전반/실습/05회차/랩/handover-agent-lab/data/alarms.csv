@@ -1,0 +1,6 @@
+alarm_id,asset,time,pattern,message
+1,HYD-01,2026-11-03T02:14:00+09:00,COOLER_DEGRADATION,유온 55 ℃ 초과 · 냉각 효율 70 % 미만 · 유온 상승 중
+2,HYD-01,2026-11-10T01:40:00+09:00,COOLER_DEGRADATION,유온 55 ℃ 초과 · 냉각 효율 70 % 미만 · 유온 상승 중
+3,HYD-01,2026-11-17T03:05:00+09:00,COOLER_DEGRADATION,유온 55 ℃ 초과 · 냉각 효율 70 % 미만 · 유온 상승 중
+4,HYD-01,2026-11-24T02:10:00+09:00,COOLER_DEGRADATION,유온 55 ℃ 초과 · 냉각 효율 70 % 미만 · 유온 상승 중
+5,HYD-01,2026-11-19T04:26:00+09:00,COOLER_DEGRADATION,유온 55 ℃ 초과 · 냉각 효율 70 % 미만 · 유온 상승 중

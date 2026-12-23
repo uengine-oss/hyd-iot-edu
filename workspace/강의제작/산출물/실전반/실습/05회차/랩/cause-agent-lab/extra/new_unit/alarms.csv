@@ -1,0 +1,2 @@
+alarm_id,asset,time,pattern,message
+6,HYD-08,2026-11-21T03:52:00+09:00,COOLER_DEGRADATION,유온 55 ℃ 초과 · 열교환기 출구 유온 52 ℃ 초과 · 유온 상승 중
