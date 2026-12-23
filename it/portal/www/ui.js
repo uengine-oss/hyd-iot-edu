@@ -173,6 +173,9 @@ const UI = {
   // 처리 건 목록(instances.js) · 진행 상황(caseRecord.js) · 결과 보고(resultReport.js)가 이 한 곳을 쓴다
   PLAIN_ENDS: new Set(['끝', '종료', '완료', '처리 완료', 'end', 'End', '']),
   plainEnd(name) { return this.PLAIN_ENDS.has(String(name ?? '').trim()); },
+  // 참 · 거짓 칸의 이름이 묻는 말이 아니라 확인하는 말(「… 인계 확인입니다」)인가. 입력 화면은 예 · 아니요를 고르게 하지 않고 표시하는 칸으로 내고(instances.js), 결과에는 표시한 것만 적는다
+  // (caseRecord.js · resultReport.js) — 「…인계 확인입니다: 아니요」는 뒤집어 읽어야 하는 말이 된다
+  asserts(f) { return f.type === 'boolean' && /다[.\s]*$/.test(String(f.text || '')); },
   /* definition names (process definition JSON) → display names; the definition itself is not changed */
   flowName(name) { return this.terms['flow.name.' + name] || name; },
   // 조건식 이름(교대 흐름의 sender_decision == 'approve')은 그림에 사람 말로 보인다 — 「인계자 승인」
@@ -372,8 +375,6 @@ const UI = {
     RECORDED: "기록됨", HANDLED: "처리 완료", QUEUED: "차례 기다림", CLAIMED: "처리 중", WAITING: "대기", SUPERSEDED: "대체됨", ACTIVE: "현재 판본", ROLLED_BACK: "되돌림",   // A6
     UNKNOWN: "판정 불가", UNSUPPORTED: "지원하지 않음", READY: "준비됨", OCR_REQUIRED: "글자 인식 필요", AWAITING_AGENT: "에이전트 대기", BLOCKED_FOR_REVIEW: "사람 확인 필요", CORRECTED: "교정됨",
     PROCESS_RESTART_REVIEW: "서비스가 다시 켜져 다시 확인", MITIGATION_FAILED: "완화 실패", ACK_TIMEOUT: "설비 응답 시간 초과", PASS: "통과", INTERLOCK: "안전 연동(인터록)",
-    // 업무 시스템이 글자로 적는 상태(DB 함수가 이 글자로 견주어 값은 두고 화면 이름만 바꾼다)
-    '승인됨 → 발주': "발주함 · 입고 대기", '배정됨': "접수됨",
   },
   tones: {
     neutral: ['EVALUATED', 'TODO', 'NEW', 'SKIPPED', 'IDLE', 'STOP', 'NOT_APPLICABLE', 'GUIDE_RECEIVED', 'LOCAL', 'DISCARDED', 'CLOSED_UNAPPROVED', 'CANCELLED'],
@@ -574,6 +575,9 @@ const UI = {
     }
     return cut > 0 ? [whole.slice(0, cut), whole.slice(cut).replace(/^(\s—\s|\.\s|\s)/, '')] : [whole, ''];
   },
+  /* 긴 글을 문장마다 가른다 — 받는 사람이 하나씩 확인해야 하는 글(인계안 요약)이 아홉 줄 한 덩어리면 읽다가 놓친다. 글은 빼지도 고치지도 않는다. 가르는 자리는 줄바꿈과 한글 뒤의 마침표 · 물음표뿐이다
+     (「12. 23. 23:19」 · 「182.42」의 점은 문장 끝이 아니다) */
+  sentences(text) { return String(text || '').split(/(?<=[가-힣)」’”][.?!])\s+|\s*\n\s*/).filter(Boolean); },
   // fold: 요약 한 줄 + 꺾쇠. 옛 크기 이름(small)은 받지 않는다 — 접기의 모양은 하나다
   fold(summary, body, { open = false, cls = '' } = {}) {
     const extra = cls.split(/\s+/).filter(c => c && c !== 'small').join(' ');
@@ -937,6 +941,9 @@ Object.assign(UI.terms, {
     const host = document.getElementById('toaster');
     if (host && typeof host.toast !== 'function') window.basecoat.init('toaster');      // 문서가 다 읽히기 전에 불렸다 — 키트가 스스로 준비하기 전이라 지금 준비시킨다
     if (!host || typeof host.toast !== 'function') throw new Error('알림 자리(#toaster)가 준비되지 않았습니다 — index.html이 vendor/basecoat/basecoat.min.js를 ui.js 보다 먼저 싣는지 확인');
+    // 모달 대화상자(showModal — 옆 판 · 확인 창)는 문서의 맨 위 층이라, 그 밖에 둔 알림은 밑에 깔려 보이지 않는다. 열려 있으면 그 안에 띄우고 닫히면 제자리로 돌린다
+    const top = [...document.querySelectorAll('dialog:modal')].pop() || document.body;
+    if (host.parentElement !== top) { top.append(host); if (top !== document.body) top.addEventListener('close', () => document.body.append(host), { once: true }); }
     const text = String(message ?? '');
     [...host.querySelectorAll('.toast')].filter(n => n.dataset.text === text).forEach(n => n.remove());
     const node = host.toast({ category: { ok: 'success', neg: 'error' }[tone] || 'info', title: text, duration: timeout > 0 ? timeout : -1 });

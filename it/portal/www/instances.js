@@ -305,7 +305,7 @@
       x.start_date ? `${shortTime(x.start_date)} 시작` : '', x.status === 'RUNNING' ? againText(x.repeats) : endText(x)].filter(Boolean);
     const chip = task ? task.stuck ? UI.chipText('멈춤', 'danger') : '' : stateChip(x), late = task ? lateOf(task) : null, parts = bits.map(b => `<span class="nowrap">${esc(b)}</span>`);
     if (late) parts.unshift(lateMark(late, task.tool, 'nowrap'));
-    return `<span class="row-title">${esc(title)}</span>${chip}<span class="row-meta">${parts.join(' · ')}</span>`;
+    return `<span class="row-title">${esc(title)}</span>${chip}<span class="row-meta">${parts.map((t, i) => (i < parts.length - 1 ? t.replace(/<\/span>$/, ' ·</span>') : t)).join(' ')}</span>`;      // 가운뎃점은 앞말에 붙는다 — 줄이 「· 00:03 시작」으로 시작하지 않게
   }
   const sums = () => I.counts ? hydCases.tally(I.counts, I.todoRows || []) : { open: 0, done: 0, jobs: 0 };      // 묶음 머리의 수(서버가 센 것) — 홈과 같은 함수
   function findBox() {
@@ -410,6 +410,8 @@
     // 달라진 것을 이미 찾은 알림이다 — 「다를 수 있습니다」라고 흐리지 않는다. 다시 조회하지 못해 견주지 못한 것(reads_unchecked)만 있을 때는 확인하지 못했다고 말한다.
     // live: 이 카드의 값과 규정 판정이 이 처리 건에서 다시 계산한 것인가(조치 후보 승인). 앞 AI 단계의 글 자체를 읽는 카드(인계 · 일반 승인)에서는 그렇게 말하지 않는다
     const notes = resultNotices(), differs = resultNotices(RESULT_NOTICE_KINDS.filter(k => k !== 'reads_unchecked')).length;
+    // 저장된 답이라 내 에이전트가 쓴 글이 아니라는 말(stored_answer)은 접지 않는다 — 모르고 읽으면 내 스킬이 통한 줄 안다
+    desc += resultNotices(['stored_answer']).map(t => `<div class="turn-notice">${UI.icon('info')}<span>${esc(t)}</span></div>`).join('');
     const told = notes.length ? `<div class="turn-notice">${UI.icon('info')}<span>${differs ? `AI가 쓴 글에 지금 값과 다른 곳이 있습니다.${live ? ' 이 카드는 지금 값으로 계산했습니다.' : ''}` : 'AI가 쓴 글의 값이 지금도 같은지 확인하지 못한 곳이 있습니다.'}</span></div>` +
       UI.fold(`${differs ? '다른' : '확인하지 못한'} 곳 ${notes.length}건 보기`, notes.map(t => `<p class="turn-notice-line">${esc(t)}</p>`).join('')) : '';
     if (told) desc += told;
@@ -524,11 +526,9 @@
     const fields = task.form && task.form.fields_json;
     if (!fields) { box.innerHTML = UI.errorBlock(UI.flowName(task.activity_name), UI.t('inst.noForm')); return; }
     if (I.fieldTask !== task.id) { I.fieldTask = task.id; I.fieldValues = {}; }
-    // 참 · 거짓 칸의 이름이 묻는 말이 아니라 확인하는 말(「… 인계 확인입니다」)이면 예 · 아니요를 고르게 하지 않고 표시하는 칸으로 낸다
-    const asserts = f => f.type === 'boolean' && /다[.\s]*$/.test(String(f.text || ''));
     const control = (f, index) => {
       const id = 'tdField' + index, val = I.fieldValues[f.key] ?? '';
-      if (asserts(f)) return `<div role="group" class="field wide"><label class="turn-check" for="${id}"><input type="checkbox" class="input" id="${id}" ${String(val) === 'true' ? 'checked' : ''}><span>${esc(f.text)}${f.required !== false ? ' <span aria-hidden="true">*</span>' : ''}</span></label></div>`;
+      if (UI.asserts(f)) return `<div role="group" class="field wide"><label class="turn-check" for="${id}"><input type="checkbox" class="input" id="${id}" ${String(val) === 'true' ? 'checked' : ''}><span>${esc(f.text)}${f.required !== false ? ' <span aria-hidden="true">*</span>' : ''}</span></label></div>`;
       let input;
       if (f.type === 'select' || f.type === 'boolean') {
         const options = f.type === 'boolean' ? [['true', UI.t('yes')], ['false', UI.t('no')]] : (f.items || []).flatMap(x => typeof x === 'object' ? Object.entries(x) : [[x, x]]);
@@ -553,7 +553,7 @@
       acts: `<button type="button" class="btn" id="tdDone" ${byMe && !I.busy ? '' : 'disabled'}>${UI.icon('check')}${esc(isEscalate ? UI.t('btn.confirm') : UI.t('btn.submit'))}</button>`,
       msg: I.msg });
     box.querySelectorAll('details').forEach(d => { const k = d.querySelector('summary')?.textContent; if (folds.has(k)) d.open = folds.get(k); });
-    const read = (f, i) => { const box = $('#tdField' + i); return asserts(f) ? String(box.checked) : box.value; };
+    const read = (f, i) => { const box = $('#tdField' + i); return UI.asserts(f) ? String(box.checked) : box.value; };
     fields.forEach((f, i) => $('#tdField' + i).addEventListener('input', () => { I.fieldValues[f.key] = read(f, i); }));
     updateApprovalClock();
     $('#tdDone').addEventListener('click', () => {
@@ -788,7 +788,7 @@
   function updateApprovalClock() {
     document.querySelectorAll('[data-approval-until]').forEach(el => {
       const left = Math.max(0, Math.ceil((Date.parse(el.dataset.approvalUntil) - Date.now()) / 1000));
-      const t = left < 60 ? left + '초' : Math.ceil(left / 60) + '분', next = el.dataset.approvalCut;
+      const t = left < 60 ? left + '초' : UI.hoursText(Math.ceil(left / 60) / 60), next = el.dataset.approvalCut;
       // 단계를 끝내는 타이머는 기한이 지나면 이 단계가 닫힌다 — 「지연 알림」이 아니다
       if (next !== undefined) el.textContent = left ? `기한까지 ${t} — 지나면 ${next ? `「${next}」 단계로 넘어갑니다` : '이 단계가 닫힙니다'}` : `기한 지남 — ${next ? `「${next}」 단계로 넘어가는 중` : '이 단계를 닫는 중'}`;
       else if (left) el.textContent = `지연 알림까지 ${t}`;
@@ -961,7 +961,10 @@
      길이 갈리는 곳(아직 나지 않은 결과가 정한다) 뒤는 가장 짧은 가지만큼만 분모에 넣고, 그때는 「n/m」이라 하지 않고 「n단계 완료」라고만 한다(open) */
   function progressOf(view) {
     const path = window.hydFlow ? hydFlow.pathModel(view.definition || {}, view.workitems, view.instance) : { nodes: [] };
-    const done = path.nodes.filter(n => n.state === 'done').length;
+    // 끝 이벤트까지 간 건은 지나온 단계가 모두 끝난 것이다 — 기한이 지나 시계가 끊은 단계(납기가 늦은 입고 확인)도 더 기다리지 않는다. 4/5에서 멈춘 막대는 할 일이 남은 것처럼 읽혔다.
+    // 끝까지 가지 못하고 닫힌 건(보고에 end_event 가 있다)은 멈춘 데까지만 찬다
+    const through = view.instance.status === 'COMPLETED' && !(vars(view.instance).result_report || {}).end_event;
+    const done = path.nodes.filter(n => n.state === 'done' || (through && n.state === 'cancel')).length;
     const tail = path.fork ? Math.min(...path.fork.branches.map(b => b.steps.length + (b.more ? 1 : 0))) : 0;
     return { done, total: path.nodes.length + tail, open: !!path.fork };
   }
@@ -1006,7 +1009,7 @@
     });
     return html;
   }
-  const setHtml = (node, html) => { if (node && node._html !== html) { node.innerHTML = html; node._html = html; return true; } return false; };
+  const setHtml = (node, html) => { if (node && node._html !== html) { UI.swap(node, html); node._html = html; return true; } return false; };      // swap: 2초마다 새로 읽어 다시 그려도 펼쳐 읽던 접기를 닫지 않는다
   // 진행 상황 카드의 보기: 목록(기본 — 단계 타임라인) / 흐름 그림. 그림은 고른 때에만 싣는다
   function applyView() {
     const box = $('#instDetail'); if (!box) return;

@@ -15,8 +15,9 @@ from .step_errors import CLOSE_STEP, StepNeedsPerson
 
 def followup_task(option):
     """조치 뒤에 남기는 점검 요청의 할 일: 「오일 쿨러 점검(팬 최대 운전 뒤)」. 구성 요소는 판단이 지식 지도에서 실어 온 것(cards 의 component)이고,
-    지식에 없으면 무엇이라고 짐작하지 않고 「고장 원인 점검」이라고 한다."""
-    return f"{option.get('component') or '고장 원인'} 점검({option.get('name') or option.get('sopId')} 뒤)"
+    지식에 없으면 무엇이라고 짐작하지 않고 「고장 원인 점검」이라고 한다. 값을 바꿔 승인한 안(「팬 최대 운전(팬 속도 설정 85 %로 바꿈)」)은 원래 절차 이름으로 부른다 — 바꾼 값은 승인 기록에 있다."""
+    done = (option.get('reviewed_choice') or {}).get('reference_name') or option.get('name') or option.get('sopId')
+    return f"{option.get('component') or '고장 원인'} 점검({done} 뒤)"
 
 
 def request_for_option(option):

@@ -468,11 +468,14 @@
   function inputStep(ctx, b, role) {
     const w = b.w, out = w.output || {}, forms = ctx.view.definition?.forms || {}, form = forms[String(w.tool || b.act.tool || '').split(':').pop()] || b.act.form || {};
     const fields = (form.fields_json || []).filter(f => out[f.key] !== undefined && out[f.key] !== null && out[f.key] !== ''), known = new Set(fields.map(f => f.key));
-    const label = (f, x) => { const it = (f.items || []).flatMap(y => typeof y === 'object' ? Object.entries(y) : [[y, y]]).find(([k]) => String(k) === String(x)); return it ? it[1] : typeof x === 'object' ? `${Object.keys(x).length}건` : UI.valueText(f.key, x); };
+    const label = (f, x) => { if (UI.asserts(f)) return x === true ? '표시함' : '표시하지 않음'; const it = (f.items || []).flatMap(y => typeof y === 'object' ? Object.entries(y) : [[y, y]]).find(([k]) => String(k) === String(x)); return it ? it[1] : typeof x === 'object' ? `${Object.keys(x).length}건` : UI.valueText(f.key, x); };
     const rows = fields.map(f => [f.text || W().fieldName(f.key), label(f, out[f.key])]).concat(Object.entries(out).filter(([k, x]) => !known.has(k) && x != null && x !== '' && typeof x !== 'object').map(([k, x]) => [W().fieldName(k), UI.valueText(k, x)]));
     const choice = fields.find(f => f.type === 'select'), note = fields.find(f => f.type === 'textarea' || f.type === 'text');
+    // 결과 칸(resultReport.js personHtml)이 쓰는 토막: 고른 것 · 적은 말(글 칸이 하나면 그 글만, 여럿이면 칸 이름과 함께) · 표시한 확인란
+    const notes = fields.filter(f => f.type === 'textarea' || f.type === 'text'), named = rows.map(([k, x], i) => [fields[i], k, x]).filter(([f]) => f !== choice && !(f && UI.asserts(f)));
+    const wrote = rows.length ? { picked: choice ? label(choice, out[choice.key]) : '', lines: named.map(([f, k, x]) => notes.length === 1 && f === note ? x : `${k}: ${x}`), ticks: fields.filter(f => UI.asserts(f) && out[f.key] === true).map(f => f.text) } : null;
     const did = w.status !== 'DONE' ? '' : `${role}${W().josa(role, '이/가')} ${choice ? `「${label(choice, out[choice.key])}」${W().josa(label(choice, out[choice.key]), '을/를')} 골랐습니다` : `‘${b.name}’${W().josa(b.name, '을/를')} 마쳤습니다`}${note ? ` — ${out[note.key]}` : '.'}`;
-    return Object.assign(b, { type: 'human', lane: 'person', title: b.name, actor: role, wrote: rows.length ? kvTable(rows, { text: true }) : '', sentence: did || (b.live ? '입력을 기다리는 중입니다.' : UI.logText(w.log)), now: b.live ? '위의 「내가 할 일」에서 내용을 보고 제출하면 다음 단계로 넘어갑니다.' : '', headline: b.live ? '아직 제출하지 않았습니다. 처리 건 맨 위의 「내가 할 일」에서 내용을 보고 제출합니다.' : '',
+    return Object.assign(b, { type: 'human', lane: 'person', title: b.name, actor: role, wrote, sentence: did || (b.live ? '입력을 기다리는 중입니다.' : UI.logText(w.log)), now: b.live ? '위의 「내가 할 일」에서 내용을 보고 제출하면 다음 단계로 넘어갑니다.' : '', headline: b.live ? '아직 제출하지 않았습니다. 처리 건 맨 위의 「내가 할 일」에서 내용을 보고 제출합니다.' : '',
       sections: [rows.length ? sec('입력한 내용', kvTable(rows, { text: true })) : '', sec('입력한 값 원문', rawBlock(out), { raw: true })] });
   }
 
@@ -799,14 +802,18 @@
   /* ---------------------------------------------------------------- 결과 보고 */
   function reportStep(ctx, b) {
     const w = b.w, rep = (w.output || {}).result_report || null;
-    const vv = rep && window.hydResultReport ? hydResultReport.fromValues({ ...ctx.v, result_report: rep }) : null;
+    // 도중에 나간 알림은 그때 적은 글 그대로다 — 처리 건의 값으로 읽으면 그 뒤에 나온 결과(「경보가 풀리고 …」)가 승인도 하기 전의 알림 줄에 선다
+    const vv = rep && !rep.notice && window.hydResultReport ? hydResultReport.fromValues({ ...ctx.v, result_report: rep }) : null;
     const sections = [], text = rep ? W().text(vv?.summary || rep.summary || '') : '', outcome = rep ? rep.outcome || (vv && vv.label) || '' : '';
+    const told = `담당자${(rep?.notified || []).length ? `(${W().text(rep.notified.join(' · '))})` : ''}`;      // 받는 사람은 담당자 한 명이고, 흐름에서 고른 역할로 받는다 — 승인 줄의 「담당자(운전원)」와 같은 꼴
     // 단계 이름(「결과 보고: 정상」)이나 요약의 첫머리가 이미 결과를 말하면 되풀이하지 않는다
-    const say = !rep ? notYet(b, '결과를 정리하는 중입니다.') : rep.notice ? `담당자에게 알렸습니다 — ${text || W().text(rep.title || outcome)}` : !text ? (b.name.includes(outcome) ? W().text(rep.title || '결과를 보고했습니다.') : outcome) : b.name.includes(outcome) || text.startsWith(outcome) || vv?.verdict === 'fail' ? text : `${outcome} — ${text}`;
+    const said = !rep ? notYet(b, '결과를 정리하는 중입니다.') : rep.notice || (rep.level === 'info' && (rep.notified || []).length) ? `${told}에게 알렸습니다 — ${text || W().text(rep.title || outcome)}` : !text ? (outcome ? `「${outcome}」${W().josa(outcome, '으로/로')} 보고했습니다` : '결과를 보고했습니다') : b.name.includes(outcome) || text.startsWith(outcome) || vv?.verdict === 'fail' ? text : `${outcome} — ${text}`;
+    // 결과를 더 알릴 역할(미달이면 설비보전팀장에게도)을 정했으면 그 사람에게도 갔다고 말한다 — 전에는 「「미달」로 보고했습니다」뿐이라 그림에서 정한 알림이 갔는지 알 수 없었다
+    const say = rep && !rep.notice && rep.level !== 'info' && (rep.notified || []).length ? `${said.replace(/\.$/, '')}. ${told}에게도 알렸습니다` : said;
     if (rep) {
       const REF = { work_order: '정비 요청', purchase_order: '발주 번호', goods_receipt: '입고 번호', mcp_receipt: '도구 호출 번호' }, values = (rep.values || []).map(x => [W().text(x.name), `${x.value === true ? '예' : x.value === false ? '아니요' : W().num(x.value)}${UI.unitText(x.unit)}${x.limit != null ? ` (기준 ${x.limit})` : ''}`]);
       sections.push(sec('보고 내용', kvTable([['결과', outcome || NONE], ...values, ...Object.entries(rep.refs || {}).filter(([k]) => !values.some(([n]) => n === REF[k])).map(([k, x]) => [REF[k] || W().fieldName(k), x]),
-        rep.notification_count == null ? null : ['알림', rep.notification_count > 0 ? `담당자 ${rep.notification_count}명에게 보냄` : '받을 사람 없음']].filter(Boolean), { text: true })));
+        rep.notification_count == null ? null : ['알림', rep.notification_count > 0 ? `${told} ${rep.notification_count}명에게 보냄` : '받을 사람 없음']].filter(Boolean), { text: true })));
       if (rep.template_outcome && rep.template_outcome !== rep.outcome) sections.push(sec('흐름이 적은 결과와 다른 까닭', `<p>흐름에는 「${e(rep.template_outcome)}」${W().josa(rep.template_outcome, '으로/로')} 보고하도록 적혀 있지만, 실제로는 「${e(rep.outcome)}」입니다.${rep.cause?.text ? ` ${e(W().text(rep.cause.text))}` : ''}</p>`));
       if (rep.incident_note || rep.incident_closed != null) sections.push(sec('사건은 어떻게 됐나', `<p>${e(rep.incident_note ? W().text(rep.incident_note) : hydResultReport.incidentMeaning(rep, ctx.inc, ctx.read.incident))}</p>`));
     }

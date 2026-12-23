@@ -1303,16 +1303,16 @@ const BIZ_ROWS = 50;      // 업무 시스템이 표마다 보내는 최근 행 
 // 정비 시점의 화면 말: 「즉시」는 언제를 말하는지 알 수 없어(이 표를 보는 지금으로도 읽힌다) 요청한 때를 기준으로 말한다. 예정된 정비 시간의 이름 · 시각의 꼴은 UI.words 가 맞춘다
 const whenText = t => (t === '즉시' ? '요청한 때 바로' : UI.words(t || ''));
 function systemBoards(s) {
-  const buys = s.erp.purchase_requests || [], got = s.erp.goods_receipts || [], due = h => Number(h) < 0 ? `${UI.hoursText(-h)} 지남` : UI.hoursText(h) || '–';
+  const buys = s.erp.purchase_requests || [], got = s.erp.goods_receipts || [], from = p => (p && (p.supplierName || p.supplier_name)) || '–', ordered = g => buys.find(p => p.id === g.pr_id), due = h => Number(h) < 0 ? `${UI.hoursText(-h)} 지남` : UI.hoursText(h) || '–';
   return [
     ['생산 관리', s.mes.orders.map(o => ({ ...o, where: o.moved_from ? `${o.moved_from} → ${o.asset}` : o.asset, due: due(o.due_in_h) })), ['order_id', 'where', 'due'], ['생산 오더', '설비', '납기까지'], false],
     // 정비 요청 한 줄: 어느 설비에 · 무슨 일을 · 언제 · 지금 상태. 할 일(task)과 시기(window_label)는 업무 시스템에 적힌 글이다(화면 말로만 바꾼다) — 승인한 조치의 이름을 할 일 자리에 쓰지 않는다
     // (팬만 돌린 뒤 남는 정비 요청의 할 일은 「오일 쿨러 점검(팬 최대 운전 뒤)」인데 「팬 최대 운전」으로 보여, 정비로 팬을 돌린다는 말이 됐다)
     ['정비 관리', s.cmms.work_orders.map(w => ({ id: w.id, asset: w.asset, todo: UI.words(w.task) || '–', when: whenText(w.window_label) || '–', status: UI.status(w.status) })),
       ['id', 'asset', 'todo', 'when', 'status'], ['정비 요청 번호', '설비', '할 일', '정비 시점', '상태'], s.cmms.work_orders.length >= BIZ_ROWS],
-    // 발주와 입고를 한 표에: 무엇을 몇 개 · 누구에게서 · 지금 상태(입고 줄의 상태는 검수 결과)
-    ['구매 · 재고 관리', [...buys.map(p => ({ id: p.id, what: '발주', part: p.part || p.part_no || '–', qty: p.qty, from: p.supplierName || p.supplier_name || '–', status: UI.status(p.status) })),
-      ...got.map(g => ({ id: g.id, what: '입고', part: g.part || g.part_no || '–', qty: g.qty, from: '–', status: `검수 ${UI.status(g.inspection)}` }))],
+    // 발주와 입고를 한 표에: 무엇을 몇 개 · 누구에게서 · 지금 상태(입고 줄의 상태는 검수 결과). 입고 기록에는 부품 번호와 발주 번호만 있다 — 품목 이름과 공급사는 그 발주의 것이다
+    ['구매 · 재고 관리', [...buys.map(p => ({ id: p.id, what: '발주', part: p.part || p.part_no || '–', qty: p.qty, from: from(p), status: UI.status(p.status) })),
+      ...got.map(g => ({ id: g.id, what: '입고', part: ordered(g)?.part || g.part_no || '–', qty: g.qty, from: from(ordered(g)), status: `검수 ${UI.status(g.inspection)}` }))],
       ['id', 'what', 'part', 'qty', 'from', 'status'], ['번호', '구분', '품목', '수량', '공급사', '상태'], buys.length >= BIZ_ROWS || got.length >= BIZ_ROWS],
   ];
 }
@@ -1382,7 +1382,7 @@ document.getElementById('view-process').addEventListener('click', e => {
 // 칸 이름은 화면 사전(hydWords.fieldName)의 말이고, 사전에 없는 업무 DB 칸(구매 요청 · 입고 · 정비 요청 표의 열)은 아래 표의 말이다. 값도 화면 말로(조치 방법 이름 · 사람 · 비율)
 const TX_FIELD = { id: '번호', qty: '수량', part: '품목', part_no: '품번', amount: '금액 (만 원)', unit_price: '단가 (만 원)', status: '상태', supplier: '공급사 ID', supplier_name: '공급사', option_id: '조치 방법',
   decision_id: '판단 번호', created_at: '등록 시각', expected_at: '입고 예정', received_at: '입고 시각', cancelled_at: '취소 시각', completed_at: '완료 시각', requested_by: '요청한 사람', receipt_basis: '입고 근거', basis: '근거',
-  lot: '로트', pr_id: '발주 번호', fail_rate: '불량률', inspection: '검수', ordered_qty: '발주 수량', rejected_qty: '불합격 수량', task: '할 일', sop: '절차 번호', counted_qty: '기준 시각의 남은 수량', counted_at: '남은 수량을 센 시각', pm_read_at: '운전시간을 읽은 시각', window_id: '정비 시간 ID', window_label: '정비 시점', window_starts_at: '정비 시작 시각',
+  lot: '로트', pr_id: '발주 번호', fail_rate: '견적 불량률', inspection: '검수', ordered_qty: '발주 수량', rejected_qty: '불합격 수량', task: '할 일', sop: '절차 번호', counted_qty: '기준 시각의 남은 수량', counted_at: '남은 수량을 센 시각', pm_read_at: '운전시간을 읽은 시각', window_id: '정비 시간 ID', window_label: '정비 시점', window_starts_at: '정비 시작 시각',
   scope_group: '함께 등록한 요청', package: '정비 내용', plan: '정비 계획', maintenance_plan: '정비 계획', orders: '등록한 정비 요청' };
 // 보이는 차례: 무엇을(번호 · 상태 · 설비 · 품목) → 얼마에 · 누구에게 → 언제 → 그 밖의 것. 업무 DB의 열 차례는 사람이 읽는 차례가 아니다
 const TX_ORDER = ['id', 'status', 'asset', 'option_id', 'task', 'sop', 'part', 'part_no', 'qty', 'ordered_qty', 'rejected_qty', 'fail_rate', 'inspection', 'lot', 'supplier_name', 'unit_price', 'amount', 'window_label', 'window_starts_at', 'expected_at', 'received_at', 'created_at', 'completed_at', 'cancelled_at', 'requested_by', 'pr_id', 'decision_id'];
@@ -1395,11 +1395,16 @@ function txDiff(x) {
   const named = [b, a].some(r => r && r.supplier_name), skip = k => named && (k === 'supplier' || k === 'supplierName');
   const list = v => Array.isArray(v) && v.length && v.every(x => x && typeof x === 'object' && x.asset && x.ref) ? v.map(x => `${x.asset} ${x.ref}`).join(', ') : '아래 원문에 있습니다';
   const show = (v, k) => v == null || v === '' ? '–' : k === 'option_id' ? UI.names[v] || String(v) : k === 'requested_by' ? UI.who(v) : k === 'fail_rate' && typeof v === 'number' ? `${Math.round(v * 100)} %`
-    : k === 'status' || k === 'inspection' ? UI.status(v) : k === 'window_label' ? whenText(v) : k === 'task' ? UI.words(v) : typeof v === 'boolean' ? UI.t(v ? 'yes' : 'no') : typeof v === 'number' ? v.toLocaleString('ko-KR') : typeof v === 'object' ? list(v) : /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(String(v)) ? UI.dateTime(v) : String(v);
+    : k === 'status' || k === 'inspection' ? UI.status(v) : k === 'window_label' ? whenText(v) : k === 'task' ? UI.words(v) : typeof v === 'boolean' ? UI.t(v ? 'yes' : 'no') : typeof v === 'number' ? v.toLocaleString('ko-KR') + (/\(/.test(txField(k)) ? '' : /(^|_)qty$/.test(k) ? '개' : UI.unitText(window.hydWords.unit(k))) : typeof v === 'object' ? list(v) : /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(String(v)) ? UI.dateTime(v) : String(v);
+  // 새로 만든 기록은 변경 전 값이 없다 — 「–」로 찬 칸을 세우지 않고 이름과 값만 보인다. 입고도 발주를 고친 것이 아니라 새로 생긴 기록이다(번호가 다르고, 서버는 받은 발주를 before 에 싣는다). 두 기록을
+  // 변경 전 · 후로 견주면 스물한 줄 가운데 열네 줄이 빈칸이고 공급사 · 금액이 지워진 것처럼 읽혔다(2026-12-24 11회차 실습). 무엇을 누구에게서 받았는지(품목 · 공급사)만 그 발주에서 가져온다
+  const from = b && a && b.id && a.id && b.id !== a.id ? b : null;
+  if (a && (!b || from)) {
+    const made = { ...(from ? { part: from.part, supplier_name: from.supplier_name } : {}), ...a }, keys = Object.keys(made).filter(k => made[k] != null && !skip(k)).sort((x, y) => txRank(x) - txRank(y));
+    return `<p class="muted">${from ? `발주 ${esc(from.id)}의 물건을 받아 새로 만든 기록입니다.` : '새로 만든 기록이라 변경 전 값이 없습니다.'}</p><div class="table-container"><table class="table tx-new"><thead><tr><th>${esc(UI.t('tx.col.field'))}</th><th>값</th></tr></thead><tbody>` +
+      keys.map(k => `<tr><td title="${esc(k)}">${esc(txField(k))}</td><td>${esc(show(made[k], k))}</td></tr>`).join('') + '</tbody></table></div>';
+  }
   const keys = [...new Set([...Object.keys(b || {}), ...Object.keys(a || {})])].filter(k => JSON.stringify((b || {})[k] ?? null) !== JSON.stringify((a || {})[k] ?? null) && !skip(k)).sort((x, y) => txRank(x) - txRank(y));
-  if (keys.length && !b)      // 새로 만든 기록은 변경 전 값이 없다 — 「–」로 찬 칸을 세우지 않고 이름과 값만 보인다
-    return `<p class="muted">새로 만든 기록이라 변경 전 값이 없습니다.</p><div class="table-container"><table class="table tx-new"><thead><tr><th>${esc(UI.t('tx.col.field'))}</th><th>값</th></tr></thead><tbody>` +
-      keys.map(k => `<tr><td title="${esc(k)}">${esc(txField(k))}</td><td>${esc(show(a[k], k))}</td></tr>`).join('') + '</tbody></table></div>';
   return !keys.length ? `<p class="muted">${esc(UI.t('tx.noDiff'))}</p>`
     : `<div class="table-container"><table class="table"><thead><tr><th>${esc(UI.t('tx.col.field'))}</th><th>${esc(UI.t('tx.col.before'))}</th><th>${esc(UI.t('tx.col.after'))}</th></tr></thead><tbody>` +
       keys.map(k => `<tr><td title="${esc(k)}">${esc(txField(k))}</td><td>${esc(show((b || {})[k], k))}</td><td>${esc(show((a || {})[k], k))}</td></tr>`).join('') + '</tbody></table></div>';

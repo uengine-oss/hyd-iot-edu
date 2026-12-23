@@ -476,7 +476,7 @@ def set_assignment(rt, definition_id: str, activity_id: str, agent_id: str, *, b
         names = {u["id"]: _name(u) for u in repo.list_users(None, tenant_id)}
         try:
             for pattern in alert_patterns(raw) or [None]:
-                course.student_slot(definition_id, tool, agent_id, pattern, names=names)
+                course.student_slot(tool, agent_id, pattern, names=names)
         except AccessDenied as e:
             raise AuthoringError(str(e), 409) from None
     repo.put_agent_map({"tenant_id": tenant_id, "proc_def_id": definition_id, "activity_id": activity_id, "agent_id": agent_id,

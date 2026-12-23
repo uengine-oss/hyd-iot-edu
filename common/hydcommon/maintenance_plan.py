@@ -43,7 +43,7 @@ def plan(skill, facts, window, rules):
     order = facts.get('existing_pm_order')
     if not isinstance(order,dict) or not isinstance(order.get('id'),str) or not order['id']:
         raise ValueError('일정을 바꿀 기존 정기 정비 요청이 없습니다')
-    if order.get('status') != '배정됨' or order.get('completed_at') is not None:
+    if order.get('status') != '접수됨' or order.get('completed_at') is not None:
         raise ValueError('기존 정기 정비 요청이 이미 끝났거나 취소돼 일정을 바꿀 수 없습니다')
     if order.get('id') != facts.get('pm_planned_wo'):
         raise ValueError('기존 정비 요청이 이번 정기 정비 차례의 요청이 아닙니다')

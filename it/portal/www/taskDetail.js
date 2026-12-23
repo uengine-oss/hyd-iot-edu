@@ -93,10 +93,12 @@
   const AREA = { equipment: '설비 상태', work_orders: '정비 요청', parts: '부품 · 재고', work_notes: '작업 메모' }, STATE = { observed: ['확인함', 'success'], needs_check: ['확인 필요', 'warning'], conflict: ['기록이 서로 다름', 'warning'] };
   const said = t => UI.saidText(UI.timeText(String(t ?? '')));
   function listHtml(k, xs) {
-    if (xs.every(x => x && (x.finding || x.next_action))) return `<ol class="rd-checks">${xs.map(x => `<li><h5>${esc(AREA[x.area] || x.area || varNameless(k))} ${x.state ? UI.chipText(...(STATE[x.state] || [String(x.state), 'neutral'])) : ''}</h5><p>${esc(said(x.finding))}</p>${x.next_action ? `<p><b>확인할 일</b> ${esc(said(x.next_action))}</p>` : ''}</li>`).join('')}</ol>`;
+    if (xs.every(x => x && (x.finding || x.next_action))) return `<ol class="rd-checks">${xs.map(x => `<li><h5>${esc(AREA[x.area] || x.area || varNameless(k))} ${x.state ? UI.chipText(...(STATE[x.state] || [String(x.state), 'neutral'])) : ''}</h5>${textHtml(said(x.finding))}${x.next_action ? `<p><b>확인할 일</b> ${esc(said(x.next_action))}</p>` : ''}</li>`).join('')}</ol>`;
     return `<ol class="cr-list">${xs.map(x => `<li>${esc(brief(k, x, null))}</li>`).join('')}</ol>`;
   }
   const varNameless = k => W().fieldName(k);
+  // 세 문장부터는 문장마다 한 줄(UI.sentences) — 넘겨받는 사람이 하나씩 짚으며 확인한다. 줄을 나눠 적은 글(작업 메모)은 두 줄이어도 적은 줄 그대로다
+  const textHtml = t => { const xs = UI.sentences(t); return xs.length > 2 || (xs.length > 1 && t.includes('\n')) ? `<ul class="rd-lines">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p class="rd-text">${esc(t)}</p>`; };
   /* 받는 사람이 판단하려면 봐야 하는 경보의 속: 무엇이 얼마였고 어떤 조건에 걸렸나. 카드에 「…경보」라는 이름만 두 번 있고 값은 아래 진행 상황에만 있었다.
      사람이 넣은 경보는 측정값을 기준과 견준 적이 없으므로(human_alert.py) 넣은 사람이 고른 것이라고 말한다 */
   function alertRows(a) {
@@ -123,7 +125,7 @@
       if (told && k === 'alert') { [['경보', W().pattern(x.pattern) || '이름 없는 경보'], ...alertRows(x)].forEach(([n, t]) => box.push(['row', n, esc(t)])); return; }
       if (Array.isArray(x) && x.every(y => y && typeof y === 'object' && y.tool)) proof.push([`AI 에이전트가 조회한 기록 ${x.length}건`, `<ol class="cr-list">${x.map(y => `<li><b>${esc(UI.toolName(y.tool))}</b> ${esc(said(typeof y.result === 'string' ? y.result : ''))}</li>`).join('')}</ol>`]);
       else if (Array.isArray(x) && x.some(y => y && typeof y === 'object')) box.push(['block', x.every(y => y && (y.finding || y.next_action)) ? '항목별 확인' : name, listHtml(k, x)]);
-      else if (typeof x === 'string' && x.length > 60) box.push(['block', name, `<p class="rd-text">${esc(said(x))}</p>`]);
+      else if (typeof x === 'string' && (x.length > 60 || x.trim().includes('\n'))) box.push(['block', name, textHtml(said(x.trim()))]);
       else box.push(['row', name, esc(typeof x === 'string' ? said(brief(k, x, null, v)) : brief(k, x, null, v))]);
     });
     const put = box => { const rows = box.filter(b => b[0] === 'row'); return box.filter(b => b[0] === 'block').map(([, n, h]) => `<section class="rd-sec"><h4>${esc(n)}</h4>${h}</section>`).join('') + (rows.length ? `<dl class="kv">${rows.map(([, n, h]) => `<dt>${esc(n)}</dt><dd>${h}</dd>`).join('')}</dl>` : ''); };

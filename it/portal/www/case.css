@@ -47,10 +47,10 @@
 .case-result .kv { margin-top: 14px; }
 .case-result .result-now { display: flex; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: var(--r-in); background: color-mix(in srgb, var(--st-warn) 10%, transparent); font-size: var(--fs-sm); line-height: 21px; }      /* 끝났는데 경보가 아직 켜져 있을 때 */
 .case-result .result-now > .ic { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--st-warn-ink); }
-.case-result .result-step { margin-top: 14px; }
-.case-result .result-step h4 { margin: 0; font-size: var(--fs-sm); line-height: 21px; font-weight: 600; }
-.case-result .result-step h4 .muted { font-weight: 400; }
-.case-result .result-step .kv { margin-top: 4px; }
+.case-result .result-tick { display: inline-flex; align-items: center; gap: 4px; }
+.case-result .result-tick > .ic { flex: none; width: 14px; height: 14px; }
+.case-result .kv + .fold { margin-top: 14px; }
+.case-result .fold .turn-read { padding: 4px 0 8px; border-bottom: 0; }
 .case-result .kv dd[data-bad] { color: var(--st-fail-ink); font-weight: 600; }
 /* 진행 상황 카드: 구역 머리(4-8) + 오른쪽 끝 세그먼트(목록 / 흐름 그림), 아래 고정 줄에 흐름 이름과 「흐름 보기 →」 */
 .case-progress > header > h3 { font-size: var(--fs-body); line-height: 22px; font-weight: 600; }
@@ -253,11 +253,14 @@ ol.cr-list { list-style: decimal; }
 .turn-read { display: grid; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); max-width: 76ch; }
 .rd-sec { display: grid; gap: 6px; min-width: 0; }
 .rd-text { margin: 0; line-height: 1.65; }
+.rd-lines { display: grid; gap: 4px; margin: 0; padding-left: 18px; list-style: disc; line-height: 1.6; }
+.rd-lines > li::marker { color: var(--muted-foreground); }
 .rd-checks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .rd-checks > li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--border); }
 .rd-checks > li:last-child { padding-bottom: 0; }
 .rd-checks h5 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-body); font-weight: 600; }
 .rd-checks p { margin: 0; line-height: 1.6; }
+.rd-checks .rd-lines + p { margin-top: 4px; }      /* 「확인할 일」은 받는 사람이 할 일이다 — 위의 확인한 사실과 한 덩어리로 붙지 않게 */
 .rd-checks p b { margin-right: 6px; font-weight: 600; }
 .ap-none { display: grid; gap: 4px; }
 /* 판이 좁으면 「이 안의 값」은 이름 아래에 값을 둔다(표의 한 칸 안이라 두 칸으로 나누면 값이 글자마다 꺾인다) */

@@ -221,9 +221,79 @@
     });
     return new XMLSerializer().serializeToString(doc);
   }
+  /* 상자 안의 이름은 상자를 넘지 않는다. 줄여 보이는 만큼 글자를 키워 그리므로(PLAN_FONT) 긴 이름(「정비 요청 등록 · 생산팀 알림」)은 네 줄이 되어 상자 밖으로 나가고, 왼쪽 위의 종류 표시(사람 · 톱니)를 덮었다.
+     상자마다 들어가는 가장 큰 글자로 다시 적되, 덜 꺾이는 크기가 조금만 작으면(FIT.near 배까지, 그림 글자의 FIT.even 배 아래로는 아니다) 그 크기를 쓴다 — 더 줄이면 그 상자만 작은 글자로 튄다. 세 줄이 넘고 첫 줄이 종류 표시에 닿으면 그 아래로 내려 적는다 */
+  const FIT = { min: 11, near: 0.84, even: 0.8, pad: 3, mark: { wide: 21, down: 13 } }, TAIL = /^(.{2,})(에게서|에게|에서|으로|까지|부터)$/;
+  let pen = null;      // 글자 폭을 재는 붓 — 처음 쓸 때 만든다(이 파일의 상태 판정은 화면 없이도 돈다)
+  // 이름을 폭에 맞춰 줄로 나눈다. bent: 0 낱말마다 통째 · 1 조사 앞에서 꺾임(「생산관리자 / 에게」) · 2 낱말 가운데서 꺾임
+  function wrapName(words, size, room) {
+    pen = pen || document.createElement('canvas').getContext('2d'); pen.font = `${size}px "Pretendard Variable", sans-serif`;
+    const wide = t => pen.measureText(t).width, lines = []; let line = '', bent = 0;
+    const put = w => {
+      if (line && wide(`${line} ${w}`) <= room) { line += ' ' + w; return; }
+      if (line) lines.push(line);
+      line = w; if (wide(w) <= room) return;
+      const tail = TAIL.exec(w); let cut = w.length - 1;
+      if (tail && wide(tail[1]) <= room) { bent = Math.max(bent, 1); cut = tail[1].length; } else { bent = 2; while (cut > 1 && wide(w.slice(0, cut)) > room) cut--; }
+      line = w.slice(0, cut); lines.push(line); line = ''; put(w.slice(cut));
+    };
+    words.forEach(put); lines.push(line);
+    return { lines, bent, first: wide(lines[0]) };
+  }
+  function fitLabels(viewer, font) {
+    const T = viewer.get('textRenderer'), reg = viewer.get('elementRegistry');
+    reg.filter(el => isBox(el) && !frame(el) && el.businessObject.name).forEach(el => {
+      const old = reg.getGraphics(el).querySelector('.djs-visual > .djs-label'); if (!old) return;
+      const words = String(el.businessObject.name).trim().split(/\s+/), best = [];      // best[k]: k 만큼까지 꺾어도 될 때 들어가는 가장 큰 글자
+      for (let size = font; size >= FIT.min && !best[0]; size--) {
+        const w = wrapName(words, size, el.width - 2 * FIT.pad), top = el.type !== 'bpmn:Task' && w.lines.length > 2 && (el.width - w.first) / 2 < FIT.mark.wide ? FIT.mark.down : 0;
+        if (w.lines.length * size * 1.2 > el.height - top - 4 && size > FIT.min) continue;
+        [0, 1, 2].forEach(k => { if (!best[k] && w.bent <= k) best[k] = { ...w, size, top }; });
+      }
+      const w = best.find(x => x && x.size >= Math.max(best[2].size * FIT.near, font * FIT.even)) || best[2], text = T.createText(w.lines.join('\n'), { box: { width: el.width, height: el.height - w.top }, align: 'center-middle', padding: 0, style: { fontSize: w.size, fill: cv('--cv-ink') } });
+      if (w.top) text.setAttribute('transform', `translate(0 ${w.top})`);
+      text.setAttribute('class', 'djs-label'); old.replaceWith(text);
+    });
+  }
+  /* 이름표가 다른 이름표 · 상자 · 차선 이름과 포개지면 비켜 놓는다. bpmn.io 가 제 글자 크기(11px)에 맞춰 둔 자리에 더 큰 글자를 놓아 생기는 겹침이다(교대 그림: 시계의 「30분」과 갈림의 「이어받나?」가 한 덩어리로
+     읽혔다). 그림 파일과 요소는 그대로이고 화면에 놓는 자리만 옮긴다. 겹친 것을 막 벗어나는 자리 → 붙은 요소의 아래 · 위 · 옆 차례로, 선도 지나지 않는 빈 자리를 고르고, 없으면 두 줄로 접어 다시 찾는다. 옆으로 나란한 두 이름표는 APART 만큼 떨어뜨린다 — 바짝 붙으면
+     「30분 이어받나?」 한마디로 읽힌다 */
+  const APART = 14, GAP = 4;       // 이름표끼리 · 이름표와 상자나 선 사이에 둘 틈(그림 단위)
+  function tidyLabels(viewer) {
+    const reg = viewer.get('elementRegistry'), all = reg.getAll(), hits = (a, b, m = 1) => a.x + m < b.x + b.width && b.x + m < a.x + a.width && a.y + m < b.y + b.height && b.y + m < a.y + a.height;
+    const lanes = all.filter(el => /^bpmn:(Lane|Participant)$/.test(el.type)).map(el => ({ x: el.x, y: el.y, width: 30, height: el.height }));      // 차선 이름이 서 있는 왼쪽 띠
+    const bodies = all.filter(el => !skip(el) && !frame(el) && !el.waypoints);
+    const lines = all.filter(el => el.waypoints).flatMap(el => el.waypoints.slice(1).map((p, i) => { const o = el.waypoints[i]; return { x: Math.min(o.x, p.x) - 1, y: Math.min(o.y, p.y) - 1, width: Math.abs(o.x - p.x) + 2, height: Math.abs(o.y - p.y) + 2 }; }));
+    const labels = all.filter(el => el.type === 'label' && el.businessObject.name).map(el => { const g = reg.getGraphics(el), t = g.querySelector('text'), b = t && t.getBBox(); return b && b.width ? { el, g, dx: b.x, dy: b.y, x: el.x + b.x, y: el.y + b.y, width: b.width, height: b.height } : null; }).filter(Boolean);
+    // 이름을 두 줄로 접는다(두 줄의 폭이 가장 비슷한 띄어쓰기에서). 한 낱말이면 접을 수 없다
+    const fold = L => {
+      const words = String(L.el.businessObject.name).trim().split(/\s+/), T = viewer.get('textRenderer'), style = T.getExternalStyle(), old = L.g.querySelector('text'); if (words.length < 2) return false;
+      pen = pen || document.createElement('canvas').getContext('2d'); pen.font = `${style.fontSize}px "Pretendard Variable", sans-serif`;
+      const halves = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]).map(two => ({ two, wide: Math.max(...two.map(t => pen.measureText(t).width)) })).sort((a, b) => a.wide - b.wide)[0];
+      const text = T.createText(halves.two.join('\n'), { box: { width: halves.wide + 2, height: L.height * 2 }, align: 'center-top', padding: 0, style: { ...style, fill: cv('--cv-ink') } });
+      text.setAttribute('class', 'djs-label'); old.replaceWith(text);
+      const b = text.getBBox(), cx = L.x + L.width / 2; Object.assign(L, { dx: b.x, dy: b.y, width: b.width, height: b.height, x: cx - b.width / 2 });
+      return true;
+    };
+    const place = (L, x, y) => { L.x = x; L.y = y; L.g.setAttribute('transform', `matrix(1 0 0 1 ${x - L.dx} ${y - L.dy})`); };
+    const settle = L => {
+      const host = L.el.labelTarget, own = host && !host.waypoints ? host : null, w = L.width, t = L.height, others = [...bodies.filter(b => b !== own), ...lanes];
+      const over = at => [...others.filter(o => hits(at, o, -GAP)), ...labels.filter(o => o !== L && hits({ ...at, x: at.x - APART, width: at.width + 2 * APART }, o))];
+      const crossed = at => lines.filter(l => hits(at, l)), at = over(L), on = crossed(L); if (!at.length && !on.length) return true;
+      const near = [...at, ...on].flatMap(o => { const gap = o.el ? APART + 1 : GAP + 1; return [[o.x + o.width + gap, L.y], [o.x - w - gap, L.y], [L.x, o.y + o.height + GAP + 1], [L.x, o.y - t - GAP - 1]]; }).sort((a, b) => Math.hypot(a[0] - L.x, a[1] - L.y) - Math.hypot(b[0] - L.x, b[1] - L.y)).filter(([x, y]) => Math.hypot(x - L.x, y - L.y) < 40);
+      const h = own || L, cx = h.x + h.width / 2, cy = h.y + h.height / 2, down = h.y + h.height + 3, up = h.y - t - 3;
+      const spots = [...near, [cx - w / 2, down], [cx - w / 2, up], [cx - w - 5, down - 2], [cx + 5, down - 2], [cx - w - 5, up + 2], [cx + 5, up + 2], [h.x - w - 5, cy - t / 2], [h.x + h.width + 5, cy - t / 2]].map(([x, y]) => ({ x, y, width: w, height: t }))
+        .filter(s => !over(s).length && !(own && hits(s, own)));
+      // 선만 지나가는 이름표는 선도 비켜나는 자리가 있을 때만 옮긴다 — 없으면 그린 자리 그대로다
+      const to = spots.find(s => !crossed(s).length) || (at.length ? spots[0] : null); if (to) place(L, to.x, to.y);
+      return !!to || !at.length;
+    };
+    labels.forEach(L => { if (!settle(L) && fold(L)) { place(L, L.x, L.y); settle(L); } });
+  }
   const MARKERS = ['is-done', 'is-now', 'is-todo', 'is-fail', 'is-hold'];
   const skip = el => !el || el.type === 'label' || el.type === 'bpmn:Lane' || el.type === 'bpmn:Participant' || el.type === 'bpmn:Process' || el.type === 'bpmn:Collaboration' || !el.parent;
   const isBox = el => /Task$|SubProcess$|CallActivity$/.test(el.type || '');
+  const frame = el => /SubProcess$|Transaction$|Group$/.test(el.type || '') && !el.collapsed;      // 안에 다른 것을 담은 틀(펼친 하위 프로세스 · 묶음) — 이름표가 그 안에 있는 것이 정상이다
   // 지금 단계의 꼬리표: 누가 하는지(내가 할 일 · AI 판단 중 · 시스템 처리 중) — 멈춤 · 보류는 그 말로
   function tipText(view, id, state, mine) {
     if (state === 'fail') return '멈춤';
@@ -256,20 +326,23 @@
     D.marks = m;
     return m;
   }
-  // 고른 요소(지금 단계, 끝난 건은 닿은 끝)가 캔버스의 왼쪽 40 % 자리에 오게. 그림이 캔버스보다 작으면 가운데에 둔다
-  // zmin: 이 배율 아래로는 줄이지 않는다 — 상자 글자(13px)가 읽히는 크기(약 12px)를 지킨다. 넘치는 쪽은 끌어서 본다
-  function focus(D, zmin = 0.92) {
+  // 지금 단계가 캔버스의 왼쪽 40 % 자리에 오게, 끝난 건은 닿은 끝이 오른쪽에 보이게. 그림이 캔버스보다 작으면 가운데에 둔다
+  // 0.92 배 아래로는 줄이지 않는다 — 상자 글자(13px)가 읽히는 크기(약 12px)를 지킨다. 넘치는 쪽은 끌어서 본다
+  function focus(D) {
     const canvas = D.viewer.get('canvas'), reg = D.viewer.get('elementRegistry');
     const vb = canvas.viewbox(), o = vb.outer, inner = vb.inner;
     if (!o.width || !o.height || !inner.width) return;
     const m = D.marks || { now: [] };
     const at = id => (id ? reg.get(xid(id)) : null);
-    const target = at(m.now[m.now.length - 1]) || (m.finished && (at(m.lastDone) || at(m.end))) || null;
+    // 끝난 건은 닿은 끝이 보여야 「끝까지 갔다」고 읽힌다(끝 원을 줄 오른쪽 끝에 놓은 그림은 마지막 단계 둘레만 보면 끝이 화면 밖이다). 마지막 단계와 함께 들어가면 둘 다, 멀면 끝 쪽을 보인다
+    const last = m.finished ? at(m.lastDone) : null, goal = m.finished ? at(m.end) : null, target = at(m.now[m.now.length - 1]) || goal || last;
     const bar = 0;                                                    // 도구 줄은 그림 칸 밖(위)에 따로 선다 — 그림 안에 그 자리를 비우지 않는다(겹치던 때는 44px를 비웠다)
-    const z = Math.min(1, Math.max(zmin, (o.height - bar - 16) / inner.height));
-    const w = o.width / z, h = o.height / z, pad = 24;
-    const cx = target ? target.x + target.width / 2 : inner.x, cy = target ? target.y + target.height / 2 : inner.y + inner.height / 2;
-    let x = inner.width + 2 * pad <= w ? inner.x - (w - inner.width) / 2 : Math.min(Math.max(inner.x - pad, cx - w * (m.finished ? 0.6 : 0.4)), inner.x + inner.width + pad - w);
+    const z = Math.min(1, Math.max(0.92, (o.height - bar - 16) / inner.height));
+    const w = o.width / z, h = o.height / z, pad = 24, side = 48;      // side: 끝 원 아래 이름의 반폭
+    const pair = (from, size, room) => goal && last && Math.max(goal[from] + goal[size], last[from] + last[size]) - Math.min(goal[from], last[from]) + 2 * side <= room;      // 끝과 마지막 단계가 함께 들어가나
+    const right = goal ? (pair('x', 'width', w) ? Math.max(goal.x + goal.width, last.x + last.width) : goal.x + goal.width) + side : 0;
+    const cx = target ? target.x + target.width / 2 : inner.x, mid = e => e.y + e.height / 2, cy = !target ? inner.y + inner.height / 2 : target === goal && pair('y', 'height', h) ? (mid(goal) + mid(last)) / 2 : mid(target);
+    let x = inner.width + 2 * pad <= w ? inner.x - (w - inner.width) / 2 : Math.min(Math.max(inner.x - pad, target && target === goal ? right - w : cx - w * (m.finished ? 0.6 : 0.4)), inner.x + inner.width + pad - w);
     let y = inner.height + bar / z + pad <= h ? inner.y - (h - inner.height) / 2 - bar / z / 2 : Math.min(Math.max(inner.y - pad - (bar + 22) / z, cy - h * 0.55), inner.y + inner.height + pad - h);      // 위 도구 줄과 지금 단계의 꼬리표 자리를 비운다
     canvas.viewbox({ x, y, width: w, height: h });
   }
@@ -298,8 +371,8 @@
     if (opts.plan) await shown(container);      // 흐름 화면의 그림은 글자 크기와 칸 높이를 폭에 맞춰 정한다 — 가려진 채로 그리면 작은 글자로 굳는다
     // opts.src: 그림 원문을 주는 함수(흐름 화면 — 가져온 그림 · 등록 전 초안). 없으면 처리 건의 흐름 판본에서 읽는다
     const src = opts.src ? await laidOutSrc(await opts.src()) : await xmlOf(view.definition);
-    // 흐름 화면의 그림과 그 [전체 흐름]: 줄어들 만큼 글자를 키워 그린다. 흐름 화면에서는 칸의 높이도 그림에 맞춘다(위아래에 빈 띠가 생기지 않게)
-    const size = opts.plain ? sizeOf(src.xml) : null, room = container.clientWidth;
+    // 전체를 맞춰 보이는 그림(흐름 화면 · [전체 흐름])은 줄어들 만큼 글자를 키워 그린다. 흐름 화면에서는 칸의 높이도 그림에 맞춘다(위아래에 빈 띠가 생기지 않게)
+    const size = opts.plain || opts.fit ? sizeOf(src.xml) : null, room = container.clientWidth;
     let font = 13;
     if (size && room) {
       const whole = Math.min(1, (room - 32) / size.width, opts.plan ? 1 : container.clientHeight / size.height), z = whole >= PLAN_ZOOM ? whole : opts.plan ? partZoom(size.height) : PLAN_ZOOM;
@@ -308,6 +381,7 @@
     }
     const viewer = new BpmnJS(viewerOptions(container, font));
     try { await viewer.importXML(/<(?:\w+:)?BPMNLabel[\s>]/.test(src.xml) ? roomyLabels(src.xml, font) : src.xml); } catch (err) { viewer.destroy(); throw new Error('BPMN 그림을 열지 못했습니다 — ' + (err.message || err)); }
+    fitLabels(viewer, font);
     const D = { viewer, src, marks: null, height: size && size.height };
     // 차선 · 참여자 틀은 옅은 선에 면 없이 그린다(상자와 선이 주인공이다) — 모양은 portal-kit.css .is-lane
     viewer.get('elementRegistry').forEach(el => { if (el.type === 'bpmn:Lane' || el.type === 'bpmn:Participant') viewer.get('canvas').addMarker(el.id, 'is-lane'); });
@@ -315,7 +389,7 @@
     // 그림을 놓는 일(맞춤 · 지금 단계로)은 캔버스에 크기가 있어야 한다. 가려진 화면에서 그리면 — 다른 화면에 있는 동안 처리 건이 다시 읽힐 때 —
     // 크기가 0 이라 bpmn-js 의 배율이 0 이 되고 다음 배율 계산이 0 으로 나눠 「흐름 그림을 그리지 못했습니다」로 끝났다.
     // 그림은 실어 두고, 캔버스가 보이는 순간 한 번 놓는다(opts.onPlace: 놓은 뒤에 정해지는 알림 — 긴 흐름이라 시작 쪽만 열었는지 — 을 화면이 다시 적는다)
-    const place = () => { if (opts.fit) openAt(D, opts.plain); else if (opts.plan) fitPlan(D, opts.at && opts.at()); else { focus(D); if (opts.crop) opts.crop(D); } if (opts.onPlace) opts.onPlace(D); };
+    const place = () => { tidyLabels(viewer); if (opts.fit) { fit(D); D.small = viewer.get('canvas').zoom() < 0.7; } else if (opts.plan) fitPlan(D, opts.at && opts.at()); else { focus(D); if (opts.crop) opts.crop(D); } if (opts.onPlace) opts.onPlace(D); };
     const sized = () => { const r = container.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
     if (sized()) place();
     else {
@@ -450,16 +524,8 @@
     wireHost(host);
   }
 
-  /* 전체 흐름: 큰 대화상자. 전체가 글자를 읽을 만한 크기로 들어가면 전체를 맞추고, 작아지면 읽을 만한 크기로 지금 단계 둘레(상태 표시가 없는 그림은 시작 쪽)를 연다 —
-     넘치는 쪽은 끌어서 보고, [화면에 맞춤]을 누르면 전체가 한 번에 보인다. 닫으면 그림을 치운다 */
-  const READABLE = 0.85;
-  // 상태 표시가 없는 그림(흐름 화면의 [전체 흐름 보기])은 이름대로 늘 전체를 맞춰 연다 — 글자가 작아지면 그림 위 알림이 키우는 길을 말한다(D.small)
-  function openAt(D, plain) {
-    fit(D);
-    D.small = !!plain && D.viewer.get('canvas').zoom() < 0.7;
-    if (plain || D.viewer.get('canvas').zoom() >= READABLE) return;
-    focus(D, READABLE);
-  }
+  /* 전체 흐름: 큰 대화상자. 이름대로 늘 전체를 맞춰 연다 — 글자는 줄어든 만큼 키워 그리고(draw), 그래도 작으면 그림 위 알림이 키우는 길을 말한다(D.small).
+     키워서 넘치는 쪽은 끌어서 보고, [화면에 맞춤]을 누르면 다시 전체가 보인다. 닫으면 그림을 치운다 */
   function openFull(view, opts = {}) {
     document.querySelector('dialog.flow-dialog')?.remove();
     const dlg = document.createElement('dialog');

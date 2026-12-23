@@ -643,13 +643,13 @@
     if (f.kind === 'json') return wrap(`<textarea rows="4" spellcheck="false" class="textarea mono" data-f="${h(at)}">${h(broken ? broken.text : v === undefined ? '' : JSON.stringify(v, null, 2))}</textarea>`);
     if (f.kind === 'value') { const list = `dl-${id}-${f.key}`.replace(/[^\w-]/g, '_'); return wrap(`<input data-f="${h(at)}" list="${list}" value="${h(v ?? '')}" placeholder="${h(f.placeholder || '값 이름')}" spellcheck="false">`, `<datalist id="${list}">${availAt(D, id).map(x => `<option value="${h(x.value)}">${h(x.label)}</option>`).join('')}</datalist>`); }
     if (f.kind === 'notify') return notifyField(D, f, v || [], at, id);
-    if (f.kind === 'mail') return mailField(f, v || {}, at);
+    if (f.kind === 'mail') return mailField(D, f, v || {}, at, id);
     if (f.kind === 'criteria') return criteriaField(f, v || {}, at);
     return wrap(`<input data-f="${h(at)}" value="${h(v ?? '')}"${ghost ? ` placeholder="${h(ghost)}"` : ''}>`);
   }
-  // 보고 내용에 앞 단계의 값을 넣는 길: 값 이름을 외워 적지 않게, 누르면 {값 이름}이 커서 자리에 들어간다
+  // 보고 · 메일의 내용에 앞 단계의 값을 넣는 길: 값 이름을 외워 적지 않게, 누르면 {값 이름}이 커서 자리에 들어간다. 그 단계의 글에 먼저 들어갈 것(texts — 승인한 부품 번호 · 수량, 정비 요청의 {work_order.said.plan})이 맨 앞이다
   function insertHelp(D, id, at) {
-    const vals = availAt(D, id).filter(v => v.pick_text); if (!vals.length) return '';      // 받는 사람이 읽는 글이라 시스템끼리 쓰는 ID(cause:…)는 권하지 않는다(서버 flow_words.ID_VALUES)
+    const first = (D.view.check.texts || {})[id] || [], vals = [...first, ...availAt(D, id).filter(v => v.pick_text && !first.some(x => x.value === v.value))]; if (!vals.length) return '';      // 받는 사람이 읽는 글이라 시스템끼리 쓰는 ID(cause:…)는 권하지 않는다(서버 flow_words.ID_VALUES)
     return `<div class="flow-insert"><span class="muted">넣을 값</span>${vals.slice(0, 8).map(v => `<button type="button" class="chip" data-insert="${h(v.value)}" data-into="${h(at)}">${h(v.label)}</button>`).join('')}</div>`;
   }
   function noticeWhen(D, id, at, when) {
@@ -664,10 +664,10 @@
       return `<div class="flow-item"><div class="flow-item-line"><select class="select" data-f="${h(at)}.${i}.role" aria-label="알릴 역할"><option value="">역할을 고르세요</option>${S.cat.notify_roles.map(x => option(x.id, x.name, x.id === r.role)).join('')}</select><select class="select" data-f="${h(at)}.${i}.mode" aria-label="언제 알리나">${option('always', '늘 알림', always)}${option('when', '조건이 맞으면', !always)}</select><button type="button" class="btn" data-variant="ghost" data-size="icon-sm" data-cfg-del="${h(f.key)}.${i}" aria-label="이 줄 빼기">${icon('x')}</button></div>${always ? '' : `<div class="flow-item-line" data-sub>${noticeWhen(D, id, `${at}.${i}`, r.when)}</div>`}</div>`; }).join('')}
       <button type="button" class="btn" data-variant="outline" data-size="sm" data-cfg-add="${h(f.key)}">${icon('plus')}역할 더하기</button></div>${f.hint ? `<p class="field-hint">${h(f.hint)}</p>` : ''}${errSlot(at)}</div>`;
   }
-  function mailField(f, v, at) {
+  function mailField(D, f, v, at, id) {
     if (v.arguments || v.server || v.tool) return field({ label: f.label, input: `<textarea rows="4" class="textarea mono" data-f="${h(at)}" spellcheck="false">${h(JSON.stringify(v, null, 2))}</textarea>`, hint: f.hint, err: at });
     const on = Object.keys(v).length > 0;
-    return UI.fold(`${h(f.label)}<span class="muted">${on ? h(v.to || '받는 사람을 적으세요') : '보내지 않음'}</span>`, `${f.hint ? `<p class="muted">${h(f.hint)}</p>` : ''}${[['to', '받는 사람', 'input'], ['cc', '참조', 'input'], ['subject', '제목', 'input'], ['body', '내용', 'textarea']].map(([k, label, el]) => field({ label, input: el === 'input' ? `<input data-f="${h(at)}.${k}" value="${h(v[k] ?? '')}">` : `<textarea rows="3" data-f="${h(at)}.${k}">${h(v[k] ?? '')}</textarea>` })).join('')}${errSlot(at)}`, { open: on, cls: 'flow-mail' });
+    return UI.fold(`${h(f.label)}<span class="muted">${on ? h(v.to || '받는 사람을 적으세요') : '보내지 않음'}</span>`, `${f.hint ? `<p class="muted">${h(f.hint)}</p>` : ''}${[['to', '받는 사람', 'input'], ['cc', '참조', 'input'], ['subject', '제목', 'input'], ['body', '내용', 'textarea']].map(([k, label, el]) => field({ label, input: el === 'input' ? `<input data-f="${h(at)}.${k}" value="${h(v[k] ?? '')}">` : `<textarea rows="3" data-f="${h(at)}.${k}">${h(v[k] ?? '')}</textarea>` })).join('')}${insertHelp(D, id, `${at}.body`)}${errSlot(at)}`, { open: on, cls: 'flow-mail' });
   }
   const CMP = [['<', '보다 작아야 함'], ['<=', '이하여야 함'], ['>', '보다 커야 함'], ['>=', '이상이어야 함']];
   function criteriaField(f, v, at) {
@@ -866,10 +866,12 @@
       await readList(); renderList(); drawDetail(); window.hydDefinitionDeploy.select(id); UI.revealDetail($('flowPanel'));
     } catch (e) {
       const c = e.detail && e.detail.confirm;
-      if (c) {      // 이름이 같은데 단계가 거의 다르다: 덮기 전에 묻는다
-        msg(`<div class="alert" role="alert">${icon('message-circle-question')}<h2>새 흐름인가요, 고친 그림인가요?</h2><section><p>이 그림의 흐름 구분 이름이 이미 있는 ${quote(h(c.name))}${josa(c.name, '과/와')} 같은데, ${c.kept ? `같은 단계는 ${c.kept}개뿐입니다` : '같은 단계가 하나도 없습니다'}.</p></section><footer>
+      if (c) {      // 흐름 구분 이름이 같은데 단계가 거의 다르거나 그림에 적은 이름이 다르다(drawn): 덮기 전에 묻는다
+        const why = c.drawn ? `이 그림에 적은 이름은 ${quote(h(c.drawn))}입니다. 그런데 파일 안의 흐름 구분 이름이 이미 있는 ${quote(h(c.name))}${josa(c.name, '과/와')} 같습니다. 앞 그림 파일을 고쳐 새로 그리면 이렇게 됩니다.`
+          : `이 그림의 흐름 구분 이름이 이미 있는 ${quote(h(c.name))}${josa(c.name, '과/와')} 같은데, ${c.kept ? `같은 단계는 ${c.kept}개뿐입니다` : '같은 단계가 하나도 없습니다'}.`;
+        msg(`<div class="alert" role="alert">${icon('message-circle-question')}<h2>새 흐름인가요, 고친 그림인가요?</h2><section><p>${why}</p></section><footer>
           <button type="button" class="btn" data-variant="outline" data-size="sm" id="flowAsNew">새 흐름으로 가져오기</button><button type="button" class="btn" data-variant="outline" data-size="sm" id="flowAsSame">${quote(h(c.name))}의 그림 바꾸기</button></footer></div>
-          <p class="muted">그림을 바꾸면 사라진 단계 ${c.dropped}개의 설정이 없어집니다.</p>`);
+          ${c.dropped ? `<p class="muted">그림을 바꾸면 사라진 단계 ${c.dropped}개의 설정이 없어집니다.</p>` : ''}`);
         $('flowAsNew').addEventListener('click', ev => once('import', ev.currentTarget, () => doImport({ definition_id: c.suggest })));
         $('flowAsSame').addEventListener('click', ev => once('import', ev.currentTarget, () => doImport({ definition_id: c.definition_id, same_flow: true })));
         return;
@@ -909,7 +911,7 @@
   const withZone = v => { const o = -new Date(v).getTimezoneOffset(), p = n => String(Math.floor(Math.abs(n))).padStart(2, '0'); return `${v}:00${o < 0 ? '-' : '+'}${p(o / 60)}:${p(o % 60)}`; };
   function openStart() {
     const item = itemOf(S.sel), dlg = $('flowsStart'); if (!item || !item.versions.length) return;
-    S.start = { id: item.id, version: item.deployed || item.versions[item.versions.length - 1], eventId: `flow-${item.id}-${UI.uuid()}`, def: null };
+    S.start = { id: item.id, version: item.deployed || item.versions[item.versions.length - 1], def: null };
     drawStart(); dlg.showModal();
   }
   function startInput(f, saved) {
@@ -960,14 +962,17 @@
   function startNow(go) {
     const T = S.start, item = T && itemOf(T.id); if (!item || !T.def) return;
     const body = $('flowsStartBody'), id = T.id, version = T.version, variables = startValues(body, T.fields); if (!variables) return;
+    // 시작 이벤트 id 는 적은 값마다 하나다 — 답을 잃고 그대로 다시 누르면 서버가 그때 연 처리 건을 돌려주고, 값을 고쳐 누르면 새 처리 건이 열린다
+    const asked = JSON.stringify([version, variables]); if (T.asked !== asked) Object.assign(T, { asked, eventId: `flow-${id}-${UI.uuid()}` });
     return once('start:' + id + '@' + version, go, async () => {
       try {
-        // 시작 이벤트 id 는 대화상자를 열 때 한 번 만든다 — 두 번 누르거나 응답을 잃고 다시 눌러도 서버의 중복 실행 방지가 같은 처리 건으로 묶는다
         const inst = await call('POST', '/api/instances/start', { definition_id: id, version, event_id: T.eventId, variables, name: T.def.processDefinitionName });
         delete S.starting[id]; $('flowsStart').close(); S.start = null;
         S.note = `<div data-flow-started="${h(inst.proc_inst_id)}">${okBox('처리 건을 시작했습니다', `<a class="go" href="#/instances/${encodeURIComponent(inst.proc_inst_id)}">처리 건에서 보기</a>`)}</div>`;
         if (S.sel === id) { drawNote(); $('flowNote').scrollIntoView({ block: 'nearest' }); }
-      } catch (e) { body.querySelector('[data-start-msg]').innerHTML = failBox('처리 건을 시작하지 못했습니다', e.message); }
+      } catch (e) {      // 답이 늦은 동안에도 서버는 처리 건을 연다 — 「시작하지 못했습니다」라고 하면 학생은 열린 줄 모르고 이 창에 갇힌다(2026-12-24 바쁜 PC)
+        body.querySelector('[data-start-msg]').innerHTML = e.timeout ? infoBox('답이 늦어 시작됐는지 아직 모릅니다', '<p>[시작]을 한 번 더 누르세요. 이미 열렸으면 그 처리 건으로 이어지고, 두 건이 열리지 않습니다.</p>') : failBox('처리 건을 시작하지 못했습니다', e.message);
+      }
     });
   }
 

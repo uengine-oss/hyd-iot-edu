@@ -815,7 +815,7 @@ def check(parsed: dict, mapping: dict, ctx: dict) -> dict:
     """정의 JSON 을 만들고 사전 검사한다. ctx = {catalog, definition_id, version, name, file_name, xml_sha256, taken_names?, other_names?, ai?}
       taken_names  기본 제공 흐름의 이름 → 그 흐름 id(다른 흐름은 그 이름을 쓰지 못한다) · other_names 내 다른 흐름의 이름(같으면 알리기만 한다)
       ai           저장된 답이 있는 AI 단계인가 — ai(tool, agent, pattern, names) 가 AccessDenied 를 내면 그 까닭을 그 단계에 적는다(수업 경계)
-    돌려줌: {ok, problems, notices(막지 않는 알림), definition, available:{상자 id: [값]}, steps:{단계 id: 실제 담당}, branches, loops}."""
+    돌려줌: {ok, problems, notices(막지 않는 알림), definition, available:{상자 id: [값]}, texts:{단계 id: 그 단계의 글에 먼저 권할 값}, steps:{단계 id: 실제 담당}, branches, loops}."""
     cat = ctx["catalog"]
     mapping = mapping if isinstance(mapping, dict) else {}
     problems, notices = list(parsed.get("problems") or []), list(parsed.get("notices") or [])
@@ -1152,6 +1152,13 @@ def check(parsed: dict, mapping: dict, ctx: dict) -> dict:
                     problems.append(problem(gw, "condition", "조건에 하나도 맞지 않을 때 갈 길이 없습니다. 화살표 하나를 「그 밖의 경우」로 두세요"))
                 elif gap:
                     notices.append(problem(gw, "condition", f"{gap} 갈 길이 없어 처리 건이 이 갈림 앞에서 멈춥니다. 화살표 하나를 「그 밖의 경우」로 두면 멈추지 않습니다"))
+            if decided and len(defaults) == 1:
+                # 사람이 고른 것 둘 이상이 「그 밖의 경우」 한 길로 가면 등록 전에 말한다: 교대 그림에서 「보완 요청」 길을 빠뜨려도 등록은 되고, 돌릴 때 「보완 요청」을 누르면 말없이 반려로 끝났다
+                left = _left_over([cond_of[f["id"]]["condition"] for f in outs if f["id"] != defaults[0]], have.get(gw["id"], {}))
+                src = left and left[0]["from"]
+                if left and len(left[1]) > 1 and (steps.get(src) or {}).get("role") and ((src, left[0]["value"]) in made or _form_items(acts.get(src), left[0]["value"])):
+                    notices.append(problem(named[defaults[0]], "condition", f"「{left[0]['from_name']}」에서 {' · '.join(f'「{x}」' for x in left[1])}{particle(left[1][-1], '을')} 고르면 모두 이 길로 갑니다. "
+                                                                            "따로 보내려면 화살표를 하나 더 그리고 언제 그 길로 갈지 고르세요"))
             item["conditionData"] = sorted({n for f in outs for n in engine.condition_names((cond_of.get(f["id"]) or {}).get("condition") or "True")
                                             if n not in ("True", "False", "None")})
         elif exclusive:
@@ -1184,9 +1191,16 @@ def check(parsed: dict, mapping: dict, ctx: dict) -> dict:
 
     # -- 값 연결: 다음 단계가 기다리는 값을 앞 단계(또는 시작)가 내는가
     from .handover import optional_inputs
-    arrived = g.reach([start_node["id"]]) if start_node else set()
+    arrived, texts = g.reach([start_node["id"]]) if start_node else set(), {}
     for a in activities:
         t, here = g.nodes[a["id"]], have.get(a["id"], {})
+        # 그 단계의 글(메일 · 보고)에 먼저 권할 값: 발주면 승인한 부품 · 수량 · 금액, 그다음 업무 시스템 기록의 칸. 단계 뒤에 보내는 메일은 그 단계가 막 낸 기록(own)까지
+        # 읽는다(instances · service_parts — dict(v, work_order=…))
+        own = [v for v in a.get("outputData") or [] if v in effect_parts.RECEIPT_TEXTS]
+        bought = [n for n in effect_parts.ORDER_TEXTS if a.get("tool") == effect_parts.PR_TOOL and n in here]
+        texts[a["id"]] = [{"value": n, "label": flow_words.value_label(n)} for n in bought] + [
+                          {"value": path, "label": label} for v in [*own, *(x for x in effect_parts.RECEIPT_TEXTS if x in here and x not in own)]
+                          for path, label in effect_parts.RECEIPT_TEXTS[v].items()]
         if a["id"] not in arrived or ancestors.get(a["id"], set()) & undecided:      # 이어지지 않은 단계는 화살표부터 이을 일이다
             continue
         optional = optional_inputs(forms.get(str(a.get('tool') or '').removeprefix('formHandler:')))
@@ -1205,11 +1219,14 @@ def check(parsed: dict, mapping: dict, ctx: dict) -> dict:
         if a.get("tool") == effect_parts.MCP_TOOL:
             # 「승인 뒤 MCP 호출」의 인자 틀이 쓰는 {값}: 앞 단계(또는 시작 · 승인 경로)가 내는 값이어야 한다. 틀린 이름(오타)은 실행 때에야
             # 「처리 건에 없습니다」로 멈췄다 — 등록 전에 그 칸에서 알린다. 처리 건 이름 등은 실행이 늘 넣는 값이다(service_parts._call_mcp)
-            given = set(here) | set(effect_parts.MCP_CONTEXT_VALUES)
-            unknown = sorted({n for n in effect_parts.placeholders(cfg.get("arguments") or {}) if n.split(".", 1)[0] not in given})
+            unknown = effect_parts.unknown_names(cfg.get("arguments") or {}, set(here) | set(effect_parts.MCP_CONTEXT_VALUES))
             if unknown:
                 problems.append(problem(t, "config", f"보낼 값에 적은 {' · '.join('{' + n + '}' for n in unknown)}{particle(unknown[-1], '을')} 내는 단계가 앞에 없습니다. "
                                                      f"이 단계에서 쓸 수 있는 값 이름: {', '.join(sorted(here)) or '없음'}", key="arguments"))
+        lost = effect_parts.unknown_names(cfg.get("mail") or {}, set(here) | set(own) | set(effect_parts.MCP_CONTEXT_VALUES))
+        if lost:
+            problems.append(problem(t, "config", f"메일에 적은 {' · '.join('{' + n + '}' for n in lost)}{particle(lost[-1], '은')} 여기서 쓸 수 없는 이름입니다. 그대로 두면 「{_label(t)}」{particle(_label(t), '을')} 한 뒤에 메일을 "
+                                                 "보내지 못해 멈춥니다. 「넣을 값」에서 눌러 넣거나 이름을 고치세요", key="mail"))
         if a.get("tool") == effect_parts.REPORT_TOOL:
             for i, notice in enumerate(cfg.get("notify") or []):
                 unknown = [n for n in engine.condition_names(notice["when"]) if n not in here and n not in ("True", "False", "None")]
@@ -1218,8 +1235,7 @@ def check(parsed: dict, mapping: dict, ctx: dict) -> dict:
                 elif unknown:
                     problems.append(problem(t, "config", f"알리는 조건의 {' · '.join(f'「{flow_words.value_label(n)}」' for n in unknown)} 값을 내는 단계가 앞에 없습니다", key="notify", row=i))
             for key in ("title", "summary"):
-                unknown = sorted({n for n in effect_parts.placeholders(cfg.get(key) or "")
-                                  if n.split(".", 1)[0] not in set(here) | {"proc_inst_id", "proc_inst_name", "outcome"}})
+                unknown = effect_parts.unknown_names(cfg.get(key) or "", set(here) | {"proc_inst_id", "proc_inst_name", "outcome"})
                 if unknown:
                     notices.append(problem(t, "config", f"보고에 적은 {' · '.join('{' + n + '}' for n in unknown)}{particle(unknown[-1], '을')} 내는 단계가 앞에 없어 "
                                                         "그 자리가 「(없음)」으로 나갑니다", key=key))
@@ -1307,7 +1323,7 @@ def check(parsed: dict, mapping: dict, ctx: dict) -> dict:
             at = getattr(e, "node", None)
             problems.append(problem(g.nodes.get(at) or whole, "registration", str(e)))
     return {"ok": not problems, "problems": problems, "notices": notices, "definition": raw, "available": available, "steps": steps,
-            "branches": branches, "loops": [sorted(c) for c in loops], "reports": reports}
+            "branches": branches, "loops": [sorted(c) for c in loops], "reports": reports, "texts": texts}
 
 
 def late_report(g: _Graph, activity: dict, acts: dict, rings: dict, here: dict) -> dict | None:
@@ -1390,20 +1406,23 @@ def _form_items(activity: dict | None, name: str) -> list[dict]:
     return [{"value": k, "label": v} for x in field.get("items") or [] for k, v in (x.items() if isinstance(x, dict) else [(x, x)])]
 
 
+def _left_over(conditions: list[str], values: dict) -> tuple[dict, list[str]] | None:
+    """한 값을 「같음」으로만 견주는 갈림에서 어느 조건에도 맞지 않는 고를 값 (값 정보, [화면 이름]). 그런 갈림이 아니면 None."""
+    pairs = [c for text in conditions for c in comparisons(text)]
+    if len(pairs) != len(conditions) or len({n for n, _, _ in pairs}) != 1 or any(op != "==" for _, op, _ in pairs):
+        return None
+    info, picked = values.get(pairs[0][0]) or {}, {v for _, _, v in pairs}
+    choices = {"select": [(x["value"], x["label"]) for x in info.get("items") or []], "boolean": [(True, "예"), (False, "아니요")]}.get(info.get("type"))
+    return None if choices is None else (info, [label for v, label in choices if v not in picked])
+
+
 def _uncovered(conditions: list[str], values: dict) -> str | None:
     """「그 밖의 경우」가 없는 갈림에서 어느 조건에도 맞지 않을 수 있는 경우를 말하는 글 — 모든 경우가 덮였으면 None."""
-    pairs = [c for text in conditions for c in comparisons(text)]
-    names = {n for n, _, _ in pairs}
-    if len(pairs) == len(conditions) and len(names) == 1 and all(op == "==" for _, op, _ in pairs):
-        info = values.get(next(iter(names))) or {}
-        picked = {v for _, _, v in pairs}
-        if info.get("type") == "select":
-            left = [x["label"] for x in info["items"] if x["value"] not in picked]
-            return f"「{info['label']}」{particle(info['label'], '이')} {' · '.join(f'「{x}」' for x in left)}일 때" if left else None
-        if info.get("type") == "boolean":
-            left = {True, False} - picked
-            return f"「{info['label']}」에서 「{'예' if True in left else '아니요'}」일 때" if left else None
-    return "조건에 하나도 맞지 않으면"
+    left = _left_over(conditions, values)
+    if left is None:
+        return "조건에 하나도 맞지 않으면"
+    info, words = left
+    return f"「{info['label']}」{particle(info['label'], '이')} {' · '.join(f'「{x}」' for x in words)}일 때" if words else None
 
 
 def _config_problems(part: dict, config: dict, cat: dict) -> list[tuple[str, str]]:
@@ -1443,11 +1462,17 @@ def _approval_problems(parsed: dict, g: _Graph, activities: list[dict], cond_of:
     level = {n: effect_parts.REPORT_OUTCOMES.get(o) for n, o in outcome.items()}
     rejected = {n for n, x in level.items() if x == "rejected"}
     free = g.reach([parsed["starts"][0]["id"]], stop=lambda n: n in approvals or n in undecided)
-    people = [a["id"] for a in activities if engine.is_human(a) and a["id"] in free]
+    people = [a["id"] for a in activities if engine.is_human(a) and a["id"] in free and a["id"] not in approvals]
+    guarded = set().union(*(g.reach(g.succ(a)) for a in approvals))      # 승인 뒤에 닿는 단계 — 여기 들면서 승인 없이도 닿으면 승인을 건너뛰는 옆길이 있다
     again = {n: g.reach(g.succ(n), stop=lambda x: x in approvals or x in undecided) for n in effect_of}
     for n in effect_of:
         if n in free:
-            said = f"{_label(g.nodes[n])} 앞에 사람 승인 단계가 없습니다. 승인 없이 설비나 업무 시스템을 움직이는 흐름은 등록할 수 없습니다. "
+            name, rule = _label(g.nodes[n]), "승인 없이 설비나 업무 시스템을 움직이는 흐름은 등록할 수 없습니다. "
+            if n in guarded:
+                skip = _label(g.nodes[next(p for p in g.pred[n] if p in free and p not in approvals)])
+                out.append(problem(g.nodes[n], "flow", f"사람 승인을 거치지 않고 여기로 오는 길이 있습니다. {rule}{skip}에서 바로 오는 화살표를 지우거나, 그 길도 승인 단계를 거치게 그리세요"))
+                continue
+            said = f"{name} 앞에 사람 승인 단계가 없습니다. {rule}"
             before = next((p for p in people if n in g.reach(g.succ(p), stop=lambda x: x in approvals or x in undecided)), None)
             out.append(problem(g.nodes[n], "part", said + f"{_label(g.nodes[before])}{particle(_label(g.nodes[before]), '이')} 승인하는 단계면 그 단계 종류를 승인으로 바꾸세요") if before else
                        problem(g.nodes[n], "flow", said + "이 단계 앞에 승인할 사람 단계와 X 마름모를 그리세요"))

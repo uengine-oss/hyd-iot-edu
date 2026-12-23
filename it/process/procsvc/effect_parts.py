@@ -420,6 +420,28 @@ def placeholders(value) -> list[str]:
     return out
 
 
+#: 업무 시스템 단계가 남기는 기록(정비 요청 · 발주 · 입고)의 칸. 글에는 {work_order.said.plan}처럼 적는다. 틀린 이름은 실행 때에야 드러나고, 메일은 요청을 등록한 뒤라
+#: 요청은 들어갔는데 단계만 멈춘다 — 그래서 등록하기 전에 이 표로 본다(unknown_names)
+RECEIPT_KEYS = {k: {"ok", "ref", "code", "detail", "after", "system", "skill", *more} for k, more in (
+    ("work_order", ("said", "notice")), ("purchase_order", ("notice",)), ("goods_receipt", ("said", "stock_after")))}
+#: 그 가운데 사람이 읽는 글(메일 · 보고)에 권할 것: 경로 → 화면 이름. 화면의 「넣을 값」 단추 맨 앞에 선다
+RECEIPT_TEXTS = {"work_order": {"work_order.said.plan": "언제 세우고 정비하는지", "work_order.said.task": "할 일", "work_order.said.refs": "정비 요청 번호", "work_order.said.assets": "정비할 설비"},
+                 "purchase_order": {"purchase_order.ref": "발주 번호"},
+                 "goods_receipt": {"goods_receipt.said": "몇 개가 들어왔는지", "goods_receipt.ref": "입고 번호"}}
+#: 발주하는 단계의 글(공급사에 보내는 메일)에 먼저 권할 값 — 무엇을 몇 개 · 얼마에 시키는지가 그 글의 본론이다
+ORDER_TEXTS = ("approved_part_no", "approved_qty", "approved_amount", "approved_supplier_name")
+
+
+def unknown_names(value, given) -> list[str]:
+    """글 · 인자 틀에 적은 {이름} 가운데 그 자리에 없을 것: 앞 단계가 내지 않는 값이거나(given 밖), 업무 시스템 기록에 없는 칸."""
+    def wrong(name):
+        head, *rest = name.split(".")
+        if head not in given or head not in RECEIPT_KEYS or not rest:
+            return head not in given
+        return rest[0] not in RECEIPT_KEYS[head] or (rest[0] == "said" and len(rest) > 1 and name not in RECEIPT_TEXTS[head])
+    return sorted({n for n in placeholders(value) if wrong(n)})
+
+
 # 글 틀의 값 자리와 바로 뒤의 마침표(문장 끝일 때만)
 _IN_TEXT = re.compile(PLACEHOLDER.pattern + r"(\.(?=\s|$))?")
 
@@ -485,7 +507,7 @@ def tag_name(tag: str | None) -> str:
     return f"{TAG_LABELS[tag][0]}({tag})" if tag in TAG_LABELS else str(tag or "회복 기준")
 
 
-_OP_TEXT = {"<": "<", "<=": "≤", ">": ">", ">=": "≥"}
+_SIDE_TEXT = {"<": "아래", "<=": "이하", ">": "위", ">=": "이상"}      # 진행 상황의 「기준(55 ℃ 아래)」과 같은 말(caseRecord.js SIDE)
 
 
 def _value_row(tag: str, value, op: str | None, limit, ok) -> dict:
@@ -494,7 +516,7 @@ def _value_row(tag: str, value, op: str | None, limit, ok) -> dict:
     if unit and value is not None:
         row["unit"] = " " + unit
     if op and limit is not None:
-        row["limit"] = f"{_OP_TEXT.get(op, op)} {_text(limit)}{(' ' + unit) if unit else ''}"
+        row["limit"] = f"{_text(limit)}{(' ' + unit) if unit else ''} {_SIDE_TEXT[op]}"
     if ok is not None:
         row["ok"] = bool(ok)
     return row

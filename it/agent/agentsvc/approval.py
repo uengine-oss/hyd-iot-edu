@@ -101,8 +101,9 @@ def _parameterized(skill, parameters):
         a['value'] = normalized[key]
     if moved:                                     # 값을 그대로 두고 예측만 다시 본 안은 바꾼 안이 아니다 — 이름도 설명도 그대로다
         # 바꾼 값은 그 조치의 이름(지식의 원자 조치 이름 — 「팬 속도 설정」)으로 부른다 — 수업 냉각 SOP 의 설정 이름 사전을 두지 않는다(탐사 N11)
-        # 이름은 승인 기록 · 정비 요청의 할 일에 그대로 들어가 문장 속에서 읽힌다: 「팬 속도 설정 70 %로 바꾼 팬 최대 운전」
-        effective['name'] = ', '.join(f'{names[k]} {v:g}' + (' %' if k.endswith('_pct') else '') for k,v in sorted(moved.items())) + f"로 바꾼 {skill['name']}"
+        # 이름은 승인 기록 · 결과에 그대로 들어가 문장 속에서 읽힌다: 「팬 최대 운전(팬 속도 설정 70 %로 바꿈)」. 바꾼 값을 앞에 세우면(「70 %로 바꾼 팬 최대 운전」) 최대 운전이라는 말과 부딪힌다
+        changed = ', '.join(f'{names[k]} {v:g}' + (' %' if k.endswith('_pct') else '') for k,v in sorted(moved.items()))
+        effective['name'] = f"{skill['name']}({changed}로 바꿈)"
         effective['description'] = '원문 절차의 기본값을 바꿔 검토하는 안입니다. 설비에 실제로 보낼 값은 이 안의 세부 동작에서 확인하세요.'      # 화면 말: Action = 「세부 동작」(UIUX_PLAN 4절 · enterprise.js)
     return effective, normalized
 

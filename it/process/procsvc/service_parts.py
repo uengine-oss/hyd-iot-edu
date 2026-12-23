@@ -490,6 +490,15 @@ class ServicePartsRuntime:
         self.submit(wi["id"], {"test_run": dict(verdict), "passed": verdict["passed"]}, by="process", now=now)
 
     # ---------------------------------------------------------------- 결과 보고
+    def _judged_reading(self, inst: dict) -> dict | None:
+        """이 처리 건의 마지막 효과 확인이 판정에 쓴 값(_reobserve 가 남긴 REOBSERVATION 기록의 reading). 효과 확인 단계가 없었으면 None."""
+        rows = [w for w in self.repo.list_workitems(proc_inst_id=inst["proc_inst_id"], limit=None)
+                if self._tool_of(w) == "incident:reobserve" and w["status"] == "DONE"]
+        if not rows:
+            return None
+        events = self.repo.list_events(todo_id=max(rows, key=engine.workitem_order)["id"], limit=None)
+        return next(e["data"]["reading"] for e in reversed(events) if e.get("job_id") == "REOBSERVATION")
+
     def _run_report(self, inst: dict, wi: dict, now) -> None:
         """흐름의 결과를 담당자(처리 건 참여자)에게 알리고 기록한다. 사람 task 가 아니다 — 보기만 한다. 정상 · 미달 · 반려는 사건을 닫는다(닫는 법은
         machine.closing 표). 결과(정상 · 미달 …)와 글은 흐름이 적은 대로 싣되, 사건이 책임자 확인이면 「정상」이라고 보고하지 않는다: 설비가 명령을 거절했거나,
@@ -522,26 +531,17 @@ class ServicePartsRuntime:
             summary = cause[0]                    # 흐름의 보고 글(「기준 미달」)이 아니라 실제 까닭
         keep = ("asset", "pattern", "approved_by", "approved_role", "approved_amount", "approved_qty", "approved_supplier", "recovered",
                 "passed", "received", "decision_id", "approval", "approval_reason", "approved_option")   # 끝 셋: 캡스톤 G1 사람 승인(안 고르기)
-        # C3: 재관측으로 판정한 흐름(A)은 사건의 회복 기준 태그 최신값을 결과 보고 시점에 읽어 측정값으로 싣는다. 재관측 task 의 출력 계약
-        # (recovered 하나)은 배포된 정의가 정하므로 바꾸지 않는다 — 결과 보고는 재관측 바로 뒤라 같은 값을 본다. 명령이 실행되지 않았으면 싣지 않는다.
-        measured, values_error = dict(v), None
-        if (v.get("recovered") is not None and inc_id and self.hooks.recovery_reading is not None and "reobservation" not in v
-                and (cause is None or cause[1])):
-            try:
-                reading = self.hooks.recovery_reading(inc_id)
-            except Exception as e:  # noqa: BLE001 — 측정값은 보조 정보라 결과 보고는 낸다. 못 읽은 사실은 보고에 싣는다
-                log.warning("report values for %s could not be read", inst["proc_inst_id"], exc_info=True)
-                reading, values_error = None, f"설비의 지금 값을 읽지 못했습니다({type(e).__name__})"
-            if reading and reading.get("tag"):
-                measured["reobservation"] = reading
+        # C3: 효과 확인을 한 흐름(A)은 그 단계가 판정에 쓴 값을 측정값으로 싣는다(재관측 task 의 출력 계약은 recovered 하나라 기록에서 읽는다). 전에는 여기서 설비를
+        # 다시 읽어, 진행 상황은 「51.2 ℃로 판정」인데 결과 칸은 그 몇 초 뒤의 50.7 ℃였다(2026-12-24 9회차 그림). 명령이 실행되지 않았으면 싣지 않는다.
+        measured = dict(v)
+        if v.get("recovered") is not None and "reobservation" not in v and (cause is None or cause[1]):
+            measured["reobservation"] = self._judged_reading(inst)
         # C3: values = 측정값 목록(포털 결과 보고 카드 계약), facts = 처리 건의 승인 · 판정 값(전의 values dict)
         report = {"outcome": outcome, "level": level, "verdict": level, "title": title, "by": "sys:process",
                   "at": engine.now_iso(self._now(now)), "values": effect_parts.report_values(measured),
                   "facts": {k: v.get(k) for k in keep if v.get(k) is not None},
                   "refs": {k: (v.get(k) or {}).get("ref") for k in ("work_order", "purchase_order", "goods_receipt", "mcp_receipt")
                            if isinstance(v.get(k), dict) and (v.get(k) or {}).get("ref")}}
-        if values_error:
-            report["values_error"] = values_error
         if level == "info" and self._others_live(inst, wi):
             report["notice"] = True             # 도중에 나간 알림(승인 지연 …)이다 — 이 처리 건의 결과가 아니다(effect_parts.final_report)
         if level in ("ok", "fail") and v.get("approved_by") and incident_def.command_result(reason) is None:
@@ -576,7 +576,7 @@ class ServicePartsRuntime:
                           incident_note=incident_def.close_note(snap.get("state"), snap.get("reason"), snap.get("closing")))
         else:
             report["incident_closed"] = False
-        recipients = list(inst.get("participants") or [])
+        recipients, told = list(inst.get("participants") or []), []
         for notice in cfg.get("notify", []):
             unknown = [n for n in engine.condition_names(notice["when"]) if n not in v]
             who = self._role_name(notice["role"])
@@ -584,8 +584,12 @@ class ServicePartsRuntime:
                 notes.append(f"{who}에게 알리는 조건의 값({', '.join(unknown)})이 이 처리 건에 없어 알리지 않았습니다")
             elif engine.eval_condition(notice["when"], v):
                 recipients.append(notice["role"])
-                if not inbox.members_of(self.repo, self.tenant_id, notice["role"]):
+                if inbox.members_of(self.repo, self.tenant_id, notice["role"]):
+                    told.append(who)
+                else:
                     notes.append(f"알림을 받을 사람이 없습니다: {who}")
+        if told:
+            report["notified"] = list(dict.fromkeys(told))      # 이 보고가 알리기로 정한 역할 가운데 받을 사람이 있던 것 — 화면이 누구에게 알렸는지 그 이름으로 말한다
         report["notes"] = notes
         report["summary"] = ". ".join(x.strip().rstrip(".") for x in (summary, *notes) if x and x.strip())
         # 포털 알림은 DB 쓰기다. 결과 보고에는 바깥 효과가 없어 알림을 보고 결과와 한 트랜잭션으로 저장한다(알림이 실패하면 함께 되돌아가 재시도).

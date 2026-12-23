@@ -320,7 +320,7 @@
           UI.field({ label: '역할', input: `<input data-f="role" maxlength="200" value="${esc(d.role)}" placeholder="예: 쿨러 열화를 먼저 본다">` }) +
           UI.field({ label: '목표', required: true, cls: 'ag-wide', input: `<textarea data-f="goal" maxlength="500" rows="2">${esc(d.goal)}</textarea>`, hint: '이 에이전트가 무엇을 해내야 하는지 한 문장' }) +
           UI.field({ label: '성격 · 말투', cls: 'ag-wide', input: `<textarea data-f="persona" maxlength="2000" rows="2">${esc(d.persona)}</textarea>` }) +
-          UI.readonly('모델', esc(modelText('')), '모델은 이 시스템이 정한 하나를 씁니다. 바꿀 수 없습니다.')) +
+          `<div class="wide">${UI.readonly('모델', esc(modelText('')), '모델은 이 시스템이 정한 하나를 씁니다. 바꿀 수 없습니다.')}</div>`) +
         `<fieldset class="fieldset"><legend>도구 서버(MCP)</legend><div class="ag-tools" role="radiogroup" aria-label="도구 서버">${radio('all', d.allTools, '모두 쓰기', '등록된 도구 서버를 모두 씁니다. 나중에 등록한 서버도 함께 씁니다.')}${radio('some', !d.allTools, '고른 것만 쓰기', '아래에서 고른 도구 서버만 씁니다.')}</div>` +
         `<div class="ag-checks" data-ag-servers${d.allTools ? ' hidden' : ''}>${lost}${tools}</div></fieldset>` +
         `<fieldset class="fieldset"><legend>스킬</legend><div class="ag-checks">${skills}</div></fieldset>` +

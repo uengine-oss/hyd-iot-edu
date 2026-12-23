@@ -1,7 +1,7 @@
 """워커가 process 와 말하는 곳 — 수업 경계 판정과 로컬 중계 관문의 실행 토큰. 워커에는 규칙 · 한도 사본이 없다(정본은 procsvc/course_policy.py ·
 course_ledger.py). 주소는 PROCESS_URL 하나, 인증은 실행기 인증 파일(HYD_WORKER_RUNTIME_KEY_FILE) 하나다(settings).
 
-  decide(row, tenant)   POST /internal/worker/course-decision → {'slot': 수업 AI 자리 | None, 'phase'}   (키 있음 · 키 없음 모두)
+  decide(row, tenant)   POST /internal/worker/course-decision → {'slot': 수업 AI 자리 | None, 'phase', 'agent': 그 자리를 원래 맡는 에이전트 | None}   (키 있음 · 키 없음 모두)
   permit(row, tenant)   POST /internal/worker/model-runtime  → CLI 환경(관문 주소 · 실행 토큰 · 모델)       (실제 AI 실행 때만)
   end(row, tenant)      POST /internal/worker/model-runtime/end → 그 점유의 장부 실행을 닫는다            (토큰을 받은 점유가 끝날 때)
 
@@ -120,7 +120,7 @@ class CourseAccess:
                            'AI 단계 실행 판정')
         if reply.get('allowed') is not True or reply.get('phase') not in ('course', 'pbl'):
             raise RuntimeConnectionError('AI 단계 실행 판정 응답 형식이 올바르지 않습니다')
-        return {'slot': reply.get('slot'), 'phase': reply['phase']}
+        return {'slot': reply.get('slot'), 'phase': reply['phase'], 'agent': reply.get('agent')}
 
     def permit(self, row, tenant_id) -> dict:
         """이 점유의 실행 토큰 → CLI 환경. secrets 는 가림 목록에 더할 값(토큰)."""

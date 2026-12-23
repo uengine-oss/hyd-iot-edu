@@ -250,7 +250,7 @@ def delay_target(rt, read: Callable[[str, dict], dict], key: str) -> dict:
     if not isinstance(po, dict) or not po.get("ref"):
         raise Refused(f"{spec['title']} 처리 건이 아직 발주 전입니다 — 처리 건에서 발주안을 승인하면 발주가 열립니다. 그 뒤 입고를 기다리는 동안 누르세요")
     facts = (read("purchase_order", {"ref": po["ref"]}) or {}).get("facts") or {}
-    if facts.get("status") != "승인됨 → 발주":
+    if facts.get("status") != "발주함 · 입고 대기":
         raise Refused(f"발주 {po['ref']}{particle(po['ref'], '은')} 이미 {facts.get('status') or '닫힌'} 상태라 납기를 늦출 수 없습니다")
     if float(facts.get("delay_d") or 0) > 0:
         raise Refused(f"발주 {po['ref']}에는 공급사가 이미 납기 지연 {float(facts['delay_d']):g}일을 알렸습니다 — 처리 건에서 납기 초과 결과를 기다리세요")

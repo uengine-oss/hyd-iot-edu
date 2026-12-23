@@ -31,7 +31,7 @@ async function requestJ(url, options = {}) {
     }
     return withHeaders ? { body: j, headers: r.headers } : j;
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error(init.method ? '응답 시간 초과. 처리 결과를 새로 확인한 뒤 다시 시도하세요.' : '응답 시간 초과. 연결 상태를 확인하세요.');
+    if (e.name === 'AbortError') throw Object.assign(new Error(init.method ? '응답 시간 초과. 처리 결과를 새로 확인한 뒤 다시 시도하세요.' : '응답 시간 초과. 연결 상태를 확인하세요.'), { timeout: true });      // timeout: 답이 늦은 것이지 못 한 것이 아니다 — 부르는 화면이 가려 말한다
     if (e instanceof TypeError && e.status == null) throw new Error(NETWORK_DOWN);   // 연결 거부 · 네트워크 끊김(영문 Failed to fetch)
     throw e;
   } finally { clearTimeout(timer); }

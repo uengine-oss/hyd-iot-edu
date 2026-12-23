@@ -1156,7 +1156,11 @@ def mount(app: FastAPI, *, admit_alert: Callable) -> None:
                     raise ValueError(f"흐름 {req.definition_id}에 배포한 판본이 없습니다. 시작할 판본(version)을 적거나 그 흐름을 배포하세요")
                 inst = await _in_executor(rt.start_definition, req.definition_id, version, req.event_id, req.variables, None, req.name)
                 if inst is None:
-                    raise HTTPException(409, f"같은 요청 번호({req.event_id})로 이미 시작한 처리 건이 있습니다")
+                    # 같은 요청 번호가 다시 왔다. 앞의 답을 받지 못해 그대로 다시 보낸 것이면 새로 열지 않고 그때 연 처리 건을 돌려준다(질문 · 문서 추출의 시작과
+                    # 같은 길). 같은 번호에 다른 값이면 옛 처리 건을 조용히 주지 않는다 — 부른 쪽은 새 값으로 시작한 줄 안다
+                    inst = await _in_executor(rt.repo.find_event_instance, rt.tenant_id, req.definition_id, req.event_id)
+                    if inst['initial_variables'] != req.variables or req.version not in (None, inst['proc_def_version']):
+                        raise HTTPException(409, f"요청 번호 {req.event_id}로 이미 시작한 처리 건이 있고, 그때 보낸 값이나 판본이 지금과 다릅니다. 새로 시작하려면 요청 번호(event_id)를 바꾸세요")
             else:
                 raise ValueError('시작할 흐름(definition_id · event_id)이나 경보(alert)를 보내세요')
         except LookupError as e:

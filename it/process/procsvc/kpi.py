@@ -866,7 +866,7 @@ def trace(sources, measure_id: str, period='24h', *, now=None, start=None, end=N
                        'instances': sum(1 for i in found if i['asset'] == a),
                        'events': [e['label'] for e in events if e['asset'] == a][:5]})
     assets.sort(key=lambda a: (a['met'] is not False, -a['instances'], a['asset']))
-    actions: dict[tuple, dict] = {}       # 이름마다 한 줄 — 팬 속도를 바꿔 승인한 안은 이름이 다르다(「팬 속도 설정 85 %로 바꾼 팬 최대 운전」)
+    actions: dict[tuple, dict] = {}       # 이름마다 한 줄 — 팬 속도를 바꿔 승인한 안은 이름이 다르다(「팬 최대 운전(팬 속도 설정 85 %로 바꿈)」)
     for i in found:
         for a in i['actions']:
             x = actions.setdefault((a['out'], a['name']), {'id': a['skill'], 'name': a['name'], 'out': a['out'], 'count': 0,

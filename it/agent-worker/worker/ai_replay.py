@@ -64,7 +64,7 @@ from procsvc.engine import query_parts
 from .bridge import MCP_CONFIG_FILENAME
 from .course_access import Stop
 from .diagnostics import REDACTED, hide
-from .events import SKILL_PATH, skill_files
+from .events import SKILL_PATH
 from .workspace import RESULT_FILE
 
 log = logging.getLogger("worker.ai_replay")
@@ -345,15 +345,16 @@ def capture(request, events: list[ExecEvent]) -> dict:
 _NUMBERED = re.compile(r"\A(\s*)(\d+)\t")
 
 
-def skill_file_now(workdir, tool: str | None, tool_input, recorded) -> str | None:
+def skill_file_now(workdir, tool: str | None, tool_input, recorded, own=()) -> str | None:
     """녹화된 실행이 스킬 파일 하나를 통째로 읽은 호출(Read)이고 이 실행의 작업 폴더에 그 스킬 파일이 있으면, 그 파일의 지금 본문을 녹화된
     결과와 같은 꼴(줄 번호 · 탭)로 돌려준다 — 아니면 None(저장된 결과를 그대로 보인다). Runner 는 실행 전에 이 에이전트의 스킬을 작업 폴더에
-    쓰므로, 화면에 보이는 「읽은 파일」이 이 PC의 그 파일과 같아진다(스킬 본문의 이름 · 설명을 고친 뒤 녹화 속 옛 본문이 보였다)."""
+    쓰므로, 화면에 보이는 「읽은 파일」이 이 PC의 그 파일과 같아진다(스킬 본문의 이름 · 설명을 고친 뒤 녹화 속 옛 본문이 보였다).
+    own: 학생이 만든 스킬의 이름 — 저장된 답은 그 스킬을 읽고 쓴 것이 아니므로, 이름이 우연히 같아도 학생의 본문을 읽은 것처럼 보이지 않는다."""
     if tool != "Read" or not isinstance(tool_input, dict) or not isinstance(recorded, str):
         return None
     m = SKILL_PATH.search(str(tool_input.get("file_path") or ""))
     numbered = _NUMBERED.match(recorded)
-    if not m or not numbered:
+    if not m or not numbered or m.group("name") in own:
         return None
     path = Path(workdir) / re.sub(r"[\\/]+", "/", m.group(0))
     try:
@@ -686,7 +687,7 @@ def changed_because(gone: list[str] | None, same_knowledge: bool | None = None) 
 
 # ---------------------------------------------------------------- 읽기 조회 견주기
 #: 저장된 실행이 한 조회의 결과는 그 실행을 뜬 PC의 그때 값이다. AI 설명 · 결과 글은 그 값을 사실로 적으므로(교대 인계안의 「작업지시 두 건
-#: 배정됨」), 이 PC의 지금 값이 다르면 글이 이 PC에 없는 것을 말한다. 그래서 같은 조회를 이 PC에서 다시 불러 견준다. 정한 것:
+#: 접수됨」), 이 PC의 지금 값이 다르면 글이 이 PC에 없는 것을 말한다. 그래서 같은 조회를 이 PC에서 다시 불러 견준다. 정한 것:
 #:   무엇을  HTTP 도구 서버의 읽기 도구 호출 가운데 저장된 결과가 표인 것: 열 이름 columns + 행 rows(HYD 도구 봉투의 document 또는 맨 위)와
 #:          지식 그래프 조회의 레코드 목록(_records — 레코드의 열쇠가 열 이름). 구조 설명(스키마 · 목록)은 사실을 적는 값이 아니라 견주지 않는다.
 #:          표 꼴이 아닌 결과(판단 도구의 진단처럼 사실 묶음)와 워커 자신의 조회 창구(명령형 — 실행 밖에서 다시 부르는 길이 없다)도 견주지 않는다
@@ -1000,10 +1001,11 @@ class _Tools:
                               "보여 주세요."), raw=raw)
 
 
-def play(library: Library, key: str, doc: dict, i: int, request, check_stop, last: dict, *, reclaimed: bool = False) -> Iterable[ExecEvent]:
+def play(library: Library, key: str, doc: dict, i: int, request, check_stop, last: dict, *, reclaimed: bool = False, own_skills=()) -> Iterable[ExecEvent]:
     """녹화의 i번째 실행을 이 처리 건의 값으로 바꿔 끼워 낸다. 결과 파일도 녹화 당시 것을 바꿔 둔다. last 에 알림 재료를 남긴다.
     reclaimed: 워커가 끊긴 뒤 다시 잡은 점유가 같은 실행을 처음부터 다시 내는 것 — 그 실행이 이미 부른 쓰기 도구(판단 등록)는 다시 부르지
-    않고 그때 받은 결과를 쓴다(process 는 한 작업 · 세대에 판단 하나만 받는다 — 다시 부르면 409 로 단계가 실패했다, 검진 G1-11)."""
+    않고 그때 받은 결과를 쓴다(process 는 한 작업 · 세대에 판단 하나만 받는다 — 다시 부르면 409 로 단계가 실패했다, 검진 G1-11).
+    own_skills: 이 실행에 붙은, 학생이 만든 스킬의 이름(skill_file_now)."""
     saved = doc["runs"][i]
     step = doc.get("step") or "이 단계"
     swaps = _Swaps()
@@ -1021,9 +1023,7 @@ def play(library: Library, key: str, doc: dict, i: int, request, check_stop, las
     session = library.session(key, i)
     seen = None                              # 그 실행이 읽은 마지막 카드 비교(decision_gap)
     last.update(step=step, recorded_at=doc.get("recorded_at"), rerun=[], kept_errors=0, differs=[], rules=[], facts=[], gone=[], reads=[], typed=swaps.typed,
-                attempt=_attempt_label(_attempt(saved)),
-                library=library.prefix, skills=sorted({name for d in saved["events"] if d["kind"] == ExecEventKind.TOOL_START.value
-                                                       for name, _ in skill_files(d.get("tool"), d.get("tool_input"))}))
+                attempt=_attempt_label(_attempt(saved)), library=library.prefix)
     events = [d for d in saved["events"] if not partial_chunk(d)]
     if not any(d["kind"] == ExecEventKind.RUN_START.value for d in events):    # 녹화에 실행 시작 줄이 있으면 그것 하나만(G1-08)
         yield ExecEvent(kind=ExecEventKind.RUN_START, session_id=session)
@@ -1093,7 +1093,7 @@ def play(library: Library, key: str, doc: dict, i: int, request, check_stop, las
         if d["kind"] == ExecEventKind.TOOL_END.value and d.get("tool_use_id") in live:
             d.update(text=live[d["tool_use_id"]]["text"], tool_output=live[d["tool_use_id"]]["text"], is_error=False)
         elif (d["kind"] == ExecEventKind.TOOL_END.value and d.get("tool_use_id") in skill_reads and not d.get("is_error")
-              and (now_text := skill_file_now(request.workdir, *skill_reads[d["tool_use_id"]], d.get("tool_output"))) is not None):
+              and (now_text := skill_file_now(request.workdir, *skill_reads[d["tool_use_id"]], d.get("tool_output"), own_skills)) is not None):
             d.update(text=now_text, tool_output=now_text)      # 스킬 파일 읽기: 이 실행의 작업 폴더에 있는 지금 본문
         else:
             d.update(tool_output=swaps.apply(d.get("tool_output")))
@@ -1151,20 +1151,20 @@ NOTICE_KINDS = {
     "values_differ": "AI 설명 속 판단 값이 판단 때 값이고 승인 카드가 지금 계산임",
     "reads_differ": "다시 해 본 읽기 조회가 지금 값과 다름",
     "reads_unchecked": "읽기 조회를 다시 하지 못해 견주지 못함",
-    "skills": "스킬을 바꿔도 같은 답을 낸다는 안내(학생이 스킬을 바꾼 실행에서만)",
+    "stored_answer": "저장된 답이라 이 단계를 맡은 에이전트 · 스킬이 쓴 글이 아님(그 자리를 원래 맡는 기본 제공 구성이 아닌 실행에서만)",
     "reused": "같은 설정 · 같은 입력이라 앞선 실행 결과와 같음",
     "reuse_dropped": "돌려보내진 같은 요청 저장을 버리고 새로 실행함",
 }
 
 
-def notice_parts(last: dict | None, skills: list[str] | None = None) -> list[tuple[str, str]]:
+def notice_parts(last: dict | None, doer: tuple[str, list[str]] | None = None) -> list[tuple[str, str]]:
     """처리 과정에 남길 한 줄을 (종류, 문장) 묶음으로. 재생 모드의 평소 실행에는 남기지 않는다 — 화면은 실제 AI 실행과 같고, 「재생 모드」라는
     말은 재생이 지원하지 않는 행동의 안내(REPLAY)에만 쓴다. AI 설명 속 값이 이 PC의 지금 값 · 지금 넣은 입력과 다를 때(differs · reads_said ·
     typed_said)는 재생 모드나 「준비된」 글이라는 사정을 말하지 않고 사실만 알린다: 그 값은 판단 때 값이고 지금 값은 무엇인가(학생이 글 속
-    숫자를 지금 값으로 믿지 않게 — 사용자 2026-11-20). skills: 학생이 스킬 구성을 바꿀 수 있었던 실행(포털에서 만든 에이전트 · 스킬 — Runner 가 가린다)에 붙인 스킬,
-    그 밖의 실행은 None. 저장된 실행이 연 스킬(last["skills"])과 다를 때만 같은 답임을 말한다(스킬을 붙이고 뗀 차이를 보려는 실습이 같은
-    답을 보고 「스킬이 아무 일도 하지 않는다」로 배우지 않게). 기본 제공 구성 그대로인 실행에는 말하지 않는다 — AI 단계마다 같은 안내가
-    붙으면 정작 스킬을 바꿨을 때의 안내가 묻힌다."""
+    숫자를 지금 값으로 믿지 않게 — 사용자 2026-11-20). doer: 저장된 답의 주인이 아닌 쪽이 맡은 실행이면 그 (에이전트 이름, 붙은 스킬) — 주인은 그 자리를 원래
+    맡는 기본 제공 에이전트와 기본 제공 스킬이고, Runner 가 가린다. 그때는 늘 이 글이 그 에이전트의 것이 아니라고 말한다: 스킬을 엉터리로 적어도 똑같이
+    좋은 답이 나오니, 말하지 않으면 학생은 「내 스킬이 잘 됐네」 하고 틀린 것을 배운다. 전에는 저장된 실행이 연 스킬과 이름이 같으면 말하지 않아, 이름만
+    같은 학생의 스킬이 그 답을 쓴 것처럼 보였다(2026-12-23). 주인이 맡은 실행에는 말하지 않는다 — AI 단계마다 같은 안내가 붙으면 정작 필요한 때 묻힌다."""
     if not last:
         return []
     if last.get("library") == REUSE:
@@ -1184,15 +1184,18 @@ def notice_parts(last: dict | None, skills: list[str] | None = None) -> list[tup
     if last.get("rules") and last.get("gone"):
         said.append(("values_differ", f"AI가 판단할 때 쓴 {josa(', '.join(last['gone']), '이')} 지금 지식에 없습니다. 「지식 › 문서 등록」에서 문서를 바꿔 적재했습니다."))
     said += reads_said(last, "AI가 글을 쓸 때")
-    if skills is not None and set(skills) != set(last.get("skills") or ()):
-        said.append(("skills", f"{REPLAY} 스킬을 붙이거나 떼어도 같은 답을 냅니다(이번 실행의 스킬: {', '.join(skills) or '없음'}). "
-                               "스킬을 붙이고 뗀 차이는 실제 AI로 실행할 때 확인할 수 있습니다."))
+    if doer is not None:
+        name, skills = doer
+        # 맨 앞에 — 그 아래의 「지금과 다른 곳」이 왜 있는지까지 이 한 문장이 말해 준다
+        said.insert(0, ("stored_answer", f"{REPLAY} 저장된 답이 나옵니다. 이 글과 실행 기록은 「{name}」({'스킬: ' + ', '.join(skills) if skills else '붙인 스킬 없음'})"
+                                         "에서 나온 것이 아니어서, 목표나 스킬을 고쳐도 같은 답을 냅니다. "
+                                         "적은 대로 일하는지는 실제 AI로 실행할 때 확인할 수 있습니다."))
     return said
 
 
-def notice(last: dict | None, skills: list[str] | None = None) -> str | None:
+def notice(last: dict | None, doer: tuple[str, list[str]] | None = None) -> str | None:
     """notice_parts 의 문장을 이은 한 줄(없으면 None)."""
-    return " ".join(text for _, text in notice_parts(last, skills)) or None
+    return " ".join(text for _, text in notice_parts(last, doer)) or None
 
 
 # ---------------------------------------------------------------- 점유 하나의 AI 응답
@@ -1207,19 +1210,19 @@ class Responses:
 
     def claim(self, *, cli, slot: str | None, case: str, attempt: tuple[int, int], request_key: str | None, step: str,
               provider: str, source: dict, accepted: Callable[[dict], bool], reclaimed: bool = False,
-              skills: list[str] | None = None, skills_changed: bool = False, phase: str = "course") -> Claim:
-        """skills: 이 실행에 붙인 스킬 이름. skills_changed: 학생이 그 구성을 바꿀 수 있었던 실행인가(Runner._skills_changed) — 그때만 스킬 안내를 낸다.
+              doer: tuple[str, list[str]] | None = None, own_skills=(), phase: str = "course") -> Claim:
+        """doer: 저장된 답의 주인이 아닌 쪽이 맡은 실행이면 그 (에이전트 이름, 붙은 스킬 — Runner._doer). own_skills: 붙은 스킬 가운데 학생이 만든 것의 이름.
         phase: 서버가 판정한 단계(course · pbl — 키 없는 PC가 PBL 단계의 AI 단계에서 멈출 때 그 까닭을 말한다)."""
         return Claim(self, cli=cli, slot=slot, case=case, attempt=attempt, request_key=request_key, step=step,
-                     provider=provider, source=source, accepted=accepted, reclaimed=reclaimed, skills=skills, skills_changed=skills_changed,
+                     provider=provider, source=source, accepted=accepted, reclaimed=reclaimed, doer=doer, own_skills=own_skills,
                      phase=phase)
 
 
 class Claim:
     def __init__(self, responses: Responses, *, cli, slot, case, attempt, request_key, step, provider, source, accepted,
-                 reclaimed=False, skills=None, skills_changed=False, phase="course"):
+                 reclaimed=False, doer=None, own_skills=(), phase="course"):
         self.r, self.cli, self.phase = responses, cli, phase
-        self.reclaimed, self.skills, self.skills_changed = reclaimed, list(skills or []), bool(skills_changed)
+        self.reclaimed, self.doer, self.own_skills = reclaimed, doer, frozenset(own_skills)
         if not slot or slot in UNCACHED_SLOTS:
             # 같은 요청 저장은 수업 녹화와 같은 곳에서만 — 수업 AI 자리가 아니면(PBL 단계 · 학생 흐름) 늘 실제 AI 로, 질문 자리는 G1-09
             request_key = None
@@ -1300,7 +1303,8 @@ class Claim:
             self.last = {}
             if not request.resume_session:
                 self.played = library.prefix
-            yield from play(library, key, doc, i, request, check_stop, self.last, reclaimed=self.reclaimed and not request.resume_session)
+            yield from play(library, key, doc, i, request, check_stop, self.last, reclaimed=self.reclaimed and not request.resume_session,
+                            own_skills=self.own_skills)
             return
         self.last = {}
         events: list[ExecEvent] = []
@@ -1343,7 +1347,7 @@ class Claim:
         if self.slot.startswith("handover/draft-"):
             drafts = sorted({d["slot"] for _, d in library.docs() if str(d.get("slot") or "").startswith("handover/draft-")})
             return (f"{REPLAY} {josa(f'「{step}」', '을')} 지원하지 않습니다 — 교대 인계안의 보완 요청은 {max(0, len(drafts) - 1)}번까지 지원합니다. "
-                    "그 뒤로는 보완 요청 대신 [확인]으로 넘겨 주세요.")
+                    "이 처리 건은 닫고 새로 시작한 뒤, 그다음부터는 보완 요청 대신 「인수자에게 전달」이나 「확인 완료」를 골라 주세요.")
         return (f"{REPLAY} 이 경보로 시작한 처리 건에서는 {josa(f'「{step}」', '을')} 지원하지 않습니다. 재생 모드에서 진행되는 AI 단계는 "
                 f"{steps or '(없음)'}입니다.")
 
@@ -1352,7 +1356,7 @@ class Claim:
         if self.dropped and not self.last:
             return "reuse", [("reuse_dropped", "앞서 다시 쓴 같은 요청의 결과를 처리 흐름이 돌려보내, 그 저장을 버리고 실제 AI로 새로 실행했습니다.")]
         course = self.last.get("library") == COURSE
-        parts = notice_parts(self.last, self.skills if course and self.skills_changed else None)
+        parts = notice_parts(self.last, self.doer if course else None)
         return ("replay" if course else "reuse", parts) if parts else None
 
     def notice(self) -> str | None:

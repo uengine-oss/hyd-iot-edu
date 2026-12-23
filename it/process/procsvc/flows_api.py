@@ -2,7 +2,8 @@
 
   GET  /api/flows/catalog                        단계 종류(기준 정의에서 읽은 것 + 일반 단계)와 먼저 보일 차례 · 역할 · 에이전트 · 경보와 지금 받는 흐름
   POST /api/flows/import {xml, file_name, definition_id?, same_flow?}
-                                                 .bpmn 읽기 → 같은 흐름 id 의 앞선 매핑 유지 → 초안 저장 → 사전 검사 결과. 앞 그림과 단계가 거의 다르면
+                                                 .bpmn 읽기 → 같은 흐름 id 의 앞선 매핑 유지 → 초안 저장 → 사전 검사 결과. 앞 그림과 단계가 거의 다르거나
+                                                 (그냥 가져왔는데) 그림에 적은 이름이 다르면
                                                  저장하지 않고 409 로 새 흐름인지 묻는다(detail.confirm) — same_flow=true 면 고친 그림으로 받는다
   GET  /api/flows                                내가 가져온 흐름(초안) · 등록한 판본 · 경보에 배포한 흐름 — 강사가 설치한 수업 흐름은 class_flow 표시
   GET  /api/flows/{id}                           초안 하나(그림 원문 · 읽은 그림 · 매핑 · 사전 검사 · 판본 · 등록 판본 · 배포 판본과 같은가)
@@ -43,7 +44,7 @@ class ImportReq(BaseModel):
     xml: str
     file_name: str | None = None
     definition_id: str | None = None
-    same_flow: bool = False           # 단계가 거의 다른 그림이 새 흐름이 아니라 고친 그림이라고 학생이 답했다
+    same_flow: bool = False           # 새 흐름이 아니라 고친 그림이라고 학생이 답했다
     # 수업 흐름 설치(course_bootstrap — 시작.bat, 프로세스 안 호출)만 true — 지금 수업 흐름으로 배포된 흐름 id 를 다시 가져온다.
     class_flow: bool = False
 
@@ -131,7 +132,7 @@ def register(app, *, runtime_factory, audit=lambda *a, **k: None, base_loader=de
         policy = app.state.course
         # 기본 제공 흐름의 AI 단계는 제 자리(course_policy.AI_SLOTS)가 있다 — 저장된 답 검사는 학생 흐름에만 한다
         ai = None if def_id in classes or not course_policy.student_flow(def_id) else (
-            lambda tool, agent, pattern, names: policy.student_slot(def_id, tool, agent, pattern, names=names))
+            lambda tool, agent, pattern, names: policy.student_slot(tool, agent, pattern, names=names))
         return {"catalog": cat, "definition_id": def_id, "version": store.next_version(def_id), "file_name": draft.get("file_name"),
                 "xml_sha256": bpmn_import.xml_sha256(draft["bpmn"]), "name": None, "taken_names": taken, "other_names": others - {''}, "ai": ai}
 
@@ -235,12 +236,16 @@ def register(app, *, runtime_factory, audit=lambda *a, **k: None, base_loader=de
             cat = catalog_of(rt)
             old = store.get_draft(def_id)
             mapping, report = bpmn_import.merge_mapping(parsed, (old or {}).get("mapping"), cat)
-            if old and not req.class_flow and not req.same_flow and bpmn_import.mostly_different(parsed, report):
-                # 앞 그림 파일을 고쳐 새 흐름을 만들면 흐름 구분 이름이 그대로라 앞 흐름의 설정이 덮였다 — 저장하기 전에 묻는다
-                name = (old.get("mapping") or {}).get("name") or def_id
-                raise HTTPException(409, {"reason": f"「{name}」{particle(name, '과')} 흐름 구분 이름이 같은데 단계가 거의 다릅니다. 새 흐름인가요, 고친 그림인가요?",
-                                          "confirm": {"definition_id": def_id, "name": name, "kept": len(report["kept"]), "dropped": len(report["dropped"]),
-                                                      "new": len(report["new"]), "suggest": free_id(rt, store, def_id)}})
+            if old and not req.class_flow and not req.same_flow:
+                # 앞 그림 파일을 고쳐 새 흐름을 만들면 흐름 구분 이름이 그대로라 앞 흐름이 말없이 덮였다 — 저장하기 전에 묻는다. 단계가 거의 다르거나, [고친 그림 가져오기]가
+                # 아니라 그냥 가져왔는데 그림에 적은 이름이 앞 그림과 다를 때다(정기 정비를 고친 예비품 구매 그림은 여섯 단계 가운데 넷이 같아 묻지 않았다 — 2026-12-24 10회차)
+                name, drawn, far = (old.get("mapping") or {}).get("name") or def_id, parsed["process"]["name"], bpmn_import.mostly_different(parsed, report)
+                other = not (req.definition_id or "").strip() and drawn and drawn != bpmn_import.parse_bpmn(old["bpmn"])["process"]["name"]
+                if far or other:
+                    why = "단계가 거의 다릅니다" if far else f"그림에 적은 이름은 「{drawn}」입니다"
+                    raise HTTPException(409, {"reason": f"「{name}」{particle(name, '과')} 흐름 구분 이름이 같은데 {why}. 새 흐름인가요, 고친 그림인가요?",
+                                              "confirm": {"definition_id": def_id, "name": name, "kept": len(report["kept"]), "dropped": len(report["dropped"]),
+                                                          "new": len(report["new"]), "suggest": free_id(rt, store, def_id), **({} if far else {"drawn": drawn})}})
             if not req.class_flow:
                 mapping = course_policy.imported_mapping(req.xml, mapping, old is not None)
             report["previous"] = old is not None

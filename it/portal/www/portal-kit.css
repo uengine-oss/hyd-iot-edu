@@ -806,6 +806,7 @@ dialog.flow-dialog .canvas { height: min(760px, calc(100dvh - 96px)); border: 0;
 .alert:has(> footer) { padding-inline-end: 14px; }
 /* 토스트(UI.toast) · 확인 대화상자(UI.confirm) */
 .toaster { z-index: 80; }
+dialog.sheet > .toaster { bottom: 64px; }      /* 옆 판 안에 뜰 때 아래 단추([다음] · [닫기])를 덮지 않는다 */
 .toaster .toast .toast-content { border-radius: var(--r-card); box-shadow: var(--shadow-pop); }
 .toaster .toast[data-category="success"] .toast-content > svg { color: var(--st-ok); }
 .toaster .toast[data-category="error"] .toast-content > svg { color: var(--st-fail); }

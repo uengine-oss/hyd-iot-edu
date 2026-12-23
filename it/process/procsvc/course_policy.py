@@ -12,8 +12,9 @@
 시각과 견준다(켜 둔 PC도 기한이 지나면 그때부터 수업 단계).
 
 흐름은 연다(사용자 2026-12-23): 학생 이름의 흐름(student_flow)은 넣기 · 단계 설정 · 등록 · 배포 · 시작이 모두 되고, 기본 제공 흐름은 읽기만 한다.
-학생 흐름의 AI 단계는 고른 에이전트에 저장된 답이 있을 때 그 답의 자리로 돈다(Policy.student_slot). 없으면 실행 때가 아니라 흐름 검사가 먼저
-말한다 — 검사(bpmn_import.check)와 실행(ai_slot)이 같은 함수를 부른다.
+학생 흐름의 AI 단계는 저장된 답이 있는 단계일 때 그 답의 자리로 돈다(Policy.student_slot). 없으면 실행 때가 아니라 흐름 검사가 먼저
+말한다 — 검사(bpmn_import.check)와 실행(ai_slot)이 같은 함수를 부른다. 인계안 작성은 누가 맡든, 누가 그린 그림이든 연다 — 키 있는 PC에서는 그
+에이전트와 스킬로 실제 AI가 돌고, 키 없는 PC에서는 저장된 답이 나온다. 그 답이 맡은 에이전트의 것이 아니라는 말은 워커가 한다(SLOT_AGENTS).
 
 허용 목록은 손으로 적지 않는다 — 수업 AI 자리는 제공 흐름(course_flows.json · definitions/shift_handover.bpmn · .mapping.json ·
 definitions/shift_handover_v1.json · ask_agent)에서, 제공 문서는 강사 서명 추출 묶음(course_extractions.json)에서 읽는다.
@@ -47,7 +48,6 @@ PHASE_CONTRACT = 'hyd-course-phase-v1'
 PHASES = {'course': '수업', 'pbl': 'PBL'}
 
 COURSE_MODEL = LEDGER_POLICY['model']   # 두 단계 모두 수업 모델 하나(다른 모델은 악용 지점) — 관문이 실제로 부르는 모델과 같은 값
-HANDOVER_IMPORT_ID = 'ShiftHandover'     # 학생이 bpmn.io 로 가져오는 제공 교대 흐름
 TEXT_MAX = 200_000                       # 흐름 그림 · 흐름 연결(매핑) · DDL 글 한도(글자, 두 단계 공통 — 대용량은 악용 지점)
 # 녹화 없이 키 없는 PC에서 학생 문장으로 멈추는 수업 AI 자리(확정 방향: 교대 보완 요청 2번째 뒤의 초안). 녹화 목록은 이 자리를 빠짐으로 세지 않는다
 UNRECORDED_SLOTS = frozenset({'handover/draft-3'})
@@ -188,7 +188,12 @@ HANDOVER_TOOL = next(a['tool'] for a in SHIPPED_HANDOVER['activities'] if a.get(
 DECIDE_ANSWERS = {item['agent']: {'slot': f'{did}/{task}', 'flow': mapping['name'], 'patterns': tuple(mapping['start'].get('patterns') or ())}
                   for did, (_, _, mapping) in COURSE_FLOWS.items() for task, item in mapping['tasks'].items()
                   if isinstance(item, dict) and item.get('agent')}
-HANDOVER_AGENT = next(item['agent'] for item in HANDOVER['mapping']['tasks'].values() if item.get('agent'))
+# 자리마다 그 자리를 원래 맡는 기본 제공 에이전트 — 다른 에이전트가 맡은 실행에 저장된 답이 나가면 워커가 그렇다고 말한다(ai_replay.notice_parts)
+_ROLE_AGENT = lambda definition: next(r['endpoint'] for r in definition['roles'] if not r['endpoint'].startswith('role:'))   # noqa: E731
+SLOT_AGENTS = ({x['slot']: agent for agent, x in DECIDE_ANSWERS.items()} | dict.fromkeys(HANDOVER_SLOTS, _ROLE_AGENT(SHIPPED_HANDOVER))
+               | {'question': _ROLE_AGENT(_json(DEFINITIONS / 'ask_agent_v1.json'))})
+if set(SLOT_AGENTS) != set(AI_SLOTS.values()):
+    raise RuntimeError(f'course_policy.SLOT_AGENTS와 수업 AI 자리가 다릅니다: {sorted(set(SLOT_AGENTS) ^ set(AI_SLOTS.values()))}')
 
 
 @lru_cache(maxsize=1)
@@ -264,15 +269,15 @@ class Policy:
         if self.phase.pbl:
             return None
         if slot is None and student_flow(definition_id):
-            return self.student_slot(definition_id, tool, agent, (inputs or {}).get('pattern'), drafts)
+            return self.student_slot(tool, agent, (inputs or {}).get('pattern'), drafts)
         if slot is None:
             raise AccessDenied(self.REASONS['ai_slot'])
         return slot
 
-    def student_slot(self, definition_id, tool, agent, pattern, drafts=0, names=None) -> str | None:
+    def student_slot(self, tool, agent, pattern, drafts=0, names=None) -> str | None:
         """학생 흐름의 AI 단계 하나 → 저장된 답의 자리. 저장된 답이 없으면 AccessDenied — 흐름 검사(등록 전)와 실행이 같은 문장으로 말한다.
           판단 · 제안       답을 낸 에이전트이고 그 에이전트가 맡는 경보여야 한다(냉각 에이전트의 답은 쿨러 경보의 것이다).
-          교대 · 인계안 작성 제공 교대 그림(ShiftHandover)은 어느 에이전트든 되고(내 에이전트를 붙여 보는 수업), 내가 그린 그림은 교대 에이전트여야 한다.
+          교대 · 인계안 작성 어느 에이전트든, 어느 그림이든 된다(학생이 만든 에이전트를 학생이 그린 그림에 붙여 본다 — 사용자 2026-12-23).
                             몇 번째 초안인지(drafts)로 자리를 고른다 — 되돌아가는 화살표로 다시 쓰는 그림도 보완 요청 뒤의 초안을 낸다.
           그 밖             저장된 답이 없다.
         names = {에이전트 id · 내 경보 코드: 이름}(문장에 쓴다). PBL 기간이면 None(늘 실제 AI)."""
@@ -291,9 +296,6 @@ class Policy:
             raise AccessDenied((f'{named(pattern)} 경보를 AI가 판단하는 단계는' if pattern else '경보 없이 시작한 흐름에서 AI가 판단하는 단계는')
                                + f' {OPEN_PHASE}에 실행합니다. 시작 조건을 {judged} 가운데서 고르세요.')
         if tool == HANDOVER_TOOL:
-            if definition_id != HANDOVER_IMPORT_ID and agent != HANDOVER_AGENT:
-                raise AccessDenied(f'내가 그린 그림의 인계안은 {named(HANDOVER_AGENT)}에게 맡기세요. 내 에이전트는 제공한 「{HANDOVER_NAME}」 그림에서 쓰고, 내 그림에서는 '
-                                   f'{OPEN_PHASE}에 씁니다.')
             return HANDOVER_SLOTS[min(int(drafts), len(HANDOVER_SLOTS) - 1)]
         raise AccessDenied(f"이 종류의 AI 단계는 {OPEN_PHASE}에 실행합니다. 「판단 · 제안」이나 「교대 · 인계안 작성」을 고르세요.")
 
@@ -544,7 +546,7 @@ def mount(app, *, runtime_factory, phase: Phase | None = None, clock=None):
             _, _, slot = judged_claim(policy, runtime_factory(), body, authorization)
         except AccessDenied as exc:
             raise HTTPException(403, str(exc)) from None
-        return {'allowed': True, 'slot': slot, 'phase': policy.phase.name}
+        return {'allowed': True, 'slot': slot, 'phase': policy.phase.name, 'agent': SLOT_AGENTS.get(slot)}
 
     @app.post('/internal/worker/course-decision')
     async def course_decision(request: Request):
