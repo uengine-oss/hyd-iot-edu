@@ -24,8 +24,7 @@ def read_margin(asset: str, tag: str) -> dict:
     found = graph.run('MATCH (s:Sensor {id: $id}) RETURN s.limit, s.limit_direction', {'id': f'{asset}:{tag}'}, read_only=True)['rows']
     if not found or found[0][0] is None:
         return out | {'stops_at': None, 'note': '이 센서에는 설비가 저절로 멈추는 값이 정해져 있지 않다.'}
-    from app.utils import detect
-    if detect.night_span(nights.folder())[1] - end > timedelta(minutes=5):
+    if nights.span()[1] - end > timedelta(minutes=5):
         return out | {'stops_at': float(found[0][0]), 'note': f'값이 {end.isoformat(timespec="minutes")}에 끊겨, 지금 얼마인지 알 수 없다.'}
     limit, up = float(found[0][0]), found[0][1] != 'lower'
     left = limit - now if up else now - limit

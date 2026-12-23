@@ -8,7 +8,7 @@
     python run.py reject <번호> --reason "<까닭>" --by <이름>   반려한다 → 등록하지 않는다
 
 app/features/lead/agent.json에서 정하는 것(자세한 꼴은 app/utils/mcp_client.py와 app/utils/approval.py 맨 위 설명)
-    mcp_servers      정비 요청 서버의 주소와, 에이전트에게 열어 줄 도구(enabled_tools). 서버의 도구: list_requests(읽기) · create_request(등록) · write_incident_record(사건 기록)
+    mcp_servers      정비 요청 서버(maintenance-requests)의 주소 http://127.0.0.1:8765/mcp와, 에이전트에게 열어 줄 도구(enabled_tools). 서버의 도구: list_requests(읽기) · create_request(등록) · write_incident_record(사건 기록)
     needs_approval   부르면 바로 실행하지 않고 사람 승인 대기에 올릴 도구
     approval_view    승인할 때 초안 옆에 붙여 보일 것. 서버의 읽는 도구 말고도 아래 셋을 "tool"에 쓸 수 있다 — 에이전트가 쓴 글이 아니라 기록에서 그대로 옮긴다
         night_values(source)      그 사건의 경보를 울린 센서가 잰 값 — 첫 경보 한 시간 앞 · 경보 때 · 밤의 끝      {"source": "{source}"}
@@ -56,7 +56,7 @@ def night_values(source):
     incident = next((i for i in team.load_incidents() if label(i) in str(source)), None)
     if incident is None:
         raise ValueError(f'근거 「{source}」에서 어느 경보인지 찾지 못했습니다')
-    _, end = detect.night_span(nights.folder())
+    _, end = nights.span()
     models = {a: u['model'] for a, u in nights.units().items()}
     from app.ui.night_page import NAMES, TOOLS
     said = lambda code: f'{TOOLS[code]}({code})' if code in TOOLS else code      # 기록의 코드에 부르는 말을 붙인다 — TRIP → 정지(TRIP)
@@ -106,7 +106,7 @@ def inspection_lines(asset):
 
 
 def production_orders(asset):
-    _, end = detect.night_span(nights.folder())
+    _, end = nights.span()
     return [{'설비': r['asset'], '만드는 것': r['item'], '고객': r['customer'], '납기': r['due_at'][:16].replace('T', ' ')} for a in each_asset(asset) for r in nights.rows(A.ROOT / 'data/business/orders.csv')
             if r['asset'] == a and datetime.fromisoformat(r['planned_start']) <= end < datetime.fromisoformat(r['due_at'])]
 
@@ -230,7 +230,7 @@ def request_message(report, todo, picked):
     lines = [f'- 설비 {w["설비"]} / 할 일 {w["정비"]} / ' + (f'오늘 할 정비 → 언제까지 {today.isoformat()}' if w['key'] in first else '미룬 정비 → 언제까지는 회의에서 정하므로 빈 글') for w in todo.values()]
     return (f'회의에 낼 보고서를 확인까지 마쳤습니다. {nights.workdays()}. 정비팀 시스템에 두 가지를 남겨 주세요.\n\n'
             f'1. 사건마다 사건 기록을 남깁니다. 밤은 {nights.name()}입니다. 사건 기록 도구가 없으면 건너뜁니다.\n' + '\n'.join(cards)
-            + '\n\n2. 아래 정비마다 정비 요청을 하나씩 올립니다. 설비와 할 일은 적힌 그대로 옮깁니다.\n' + '\n'.join(lines)
+            + '\n\n2. 아래 정비마다 정비 요청을 하나씩 올립니다. 설비와 할 일은 적힌 그대로 옮깁니다. 이미 등록된 요청과 겹쳐 보여도 빼지 않습니다 — 올린 것은 승인 대기에 멈추고, 할지 말지는 사람이 원래 기록을 보고 정합니다.\n' + '\n'.join(lines)
             + '\n\n모두 올린 뒤 무엇을 남겼는지 두세 문장으로 알려 주세요.')
 
 
@@ -238,7 +238,7 @@ def request(args):
     report, plan = meeting.read_json('report.json', 'report'), meeting.read_json('order.json', 'order')
     servers = opened()
     if not servers:
-        raise A.Stop(f'정비 요청 등록이 아직 막혀 있습니다 — app/features/{AGENT}/agent.json의 enabled_tools에 {CREATE}가 없습니다.')
+        raise A.Stop(f'정비 요청 등록이 아직 막혀 있습니다 — app/features/{AGENT}/agent.json에 정비 요청 서버를 잇지 않았거나, enabled_tools에 {CREATE}가 없습니다.')
     numbers = {a['incident'] for a in meeting.read_json('answers.json', 'investigate')['answers']}
     picked = {int(t) for t in args.targets if t.isdigit()} or numbers
     if picked - numbers or any(not t.isdigit() for t in args.targets):

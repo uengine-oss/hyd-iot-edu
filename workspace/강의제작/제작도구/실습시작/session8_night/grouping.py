@@ -114,6 +114,8 @@ def group(args):
     (nights.out('group_checks.json')).write_text(json.dumps(notes, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
     for i in out:
         A.say(f'  사건 {i["incident"]} — 경보 {" ".join(map(str, i["alarms"]))} · {" · ".join(dict.fromkeys(by_no[n]["asset"] for n in i["alarms"]))} ({i["by"]}가 묶음)')
+    for n in notes:
+        A.say(f'  에이전트가 확인 — {" · ".join(map(nights.called, n["설비"]))}: ' + ('따로 둠' if not n['together'] else '함께 묶음' if len(n['together'][0]) == len(n['groups']) else '일부만 묶음') + f' · {A.short(n["why"], 160)}')
     A.say(f'경보 {len(alarms)}건 → 사건 {len(out)}개 — {p.relative_to(A.ROOT).as_posix()}')
     match, first = compare(out), not nights.out('groups.html').is_file()
     from app.ui import night_page

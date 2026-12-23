@@ -26,9 +26,10 @@ import time
 from datetime import date, datetime, timedelta
 
 from app.utils import lab_agent as A
-from app.utils import detect, nights, team
+from app.utils import nights, team
 
 AGENT, CODE, RULES, CREW = 'lead', 'app/features/order.py', 'app/features/order_rules.csv', 'data/business/crew.csv'
+MEETING = '08:00'                                  # 아침 회의가 시작하는 때 — 정비팀은 회의가 끝나야 움직인다. 알려 주지 않으면 회의가 끝나기도 전에 멈출 설비를 두 시간 뒤에 고치자고 쓴다
 SETTINGS_KEYS = ('asks_per_incident',)             # lab_agent 확장 — agent.json에서 더 읽을 이름
 DECIDE, LINKED, LATER, UNSEEN = '정할 것', '이어지는 것', '미룬 정비', '확인하지 못한 것'
 JOSA = {'과': '와', '이': '가', '은': '는', '을': '를', '으로': '로'}
@@ -59,7 +60,7 @@ def works():
     answers, incidents = read_json('answers.json', 'investigate')['answers'], {i['incident']: i for i in team.load_incidents()}
     if any(a['incident'] not in incidents for a in answers):
         raise A.Stop('조사한 답과 지금 묶음의 사건 수가 다릅니다 — python run.py investigate 를 다시 실행해 지금 묶음대로 조사합니다.')
-    state, morning = nights.rows(nights.folder() / 'state.csv'), detect.night_span(nights.folder())[1]      # 납기까지 남은 시간은 모든 설비를 같은 때(그 밤의 끝)부터 센다
+    state, morning = nights.rows(nights.folder() / 'state.csv'), nights.span()[1]      # 납기까지 남은 시간은 모든 설비를 같은 때(그 밤의 끝)부터 센다
     _, taken = crew_hours()
     out, skipped = [], []
     for a in answers:
@@ -168,7 +169,7 @@ def again(args):
     p = nights.out(f'ask-{int(args.targets[0])}.json')
     asked = json.loads(p.read_text(encoding='utf-8'))
     first = json.loads((A.ROOT / 'output/trace' / f'{nights.tag()}--incident-{asked["incident"]}.json').read_text(encoding='utf-8'))
-    span = detect.night_span(nights.folder())
+    span = nights.span()
     messages = [m for s in first['steps'] for m in s['sent']['new_messages']] + [{'role': 'assistant', 'content': first['final_answer']}]
     message = (f'회의에 낼 보고서를 쓰던 종합 에이전트가 물었습니다. 앞에서 조사한 기록은 위에 그대로 있습니다. 모자란 것만 더 찾아보고, 본 값과 때를 넣어 두세 문장으로 답해 주세요. JSON으로 쓰지 않습니다. '
                f'{nights.workdays()}. 이 밤의 값 기록은 {span[0].isoformat()}부터 {span[1].isoformat()}까지 있습니다.\n\n{asked["question"]}')
@@ -208,7 +209,7 @@ def lead_message(answers, plan):
     line = lambda w: f'- {names(w)} · {w["정비"]} · {w["정비 시간"]:g}시간 — {w["까닭"]}'
     later = lambda w: f'{line(w)} (답에 쓸 번호 {w["key"]})'
     return ('밤사이 사건마다 조사한 답과, 정비 순서를 계산한 결과입니다. 다 읽고 회의에 낼 보고서의 글을 써 주세요. 시간과 순서는 코드가 옮기니 다시 계산하거나 바꾸지 않습니다. '
-            + f'{nights.workdays()}.\n\n'
+            + f'{nights.workdays()}. 회의는 오늘 {MEETING}에 시작하고, 정비팀은 회의가 끝나야 움직입니다.\n\n'
             + '\n\n'.join(cards) + f'\n\n오늘 할 정비({plan["오늘 쓴 시간"]:g}시간 / 쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간)\n' + '\n'.join(map(line, plan['오늘']))
             + '\n\n다음 근무일로 미룬 정비\n' + ('\n'.join(map(later, plan['미룸'])) or '- 없음')
             + (('\n\n회의에서 이미 정한 정비 — 다시 정해 달라고 하지 않습니다. 이 설비를 지금 어떻게 할지(답의 「지금 할 조치」)도 회의에서 함께 정했으니 「정할 것」에 넣지 않습니다\n' + '\n'.join(f'- {" · ".join(map(nights.called, a.split(" · ")))} {t}: {said}' for (a, t), said in done.items())) if (done := decided()) else '')

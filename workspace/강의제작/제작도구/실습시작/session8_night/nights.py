@@ -5,6 +5,7 @@
     clock()                          랩의 지금 — 가장 늦은 밤의 다음 날
     latest()                         가장 최근 밤 — 아직 받지 않았으면 랩 폴더 옆 plant-data/에서 받아 오고, 그 밤을 지금 보는 밤으로 둔다
     folder()                         그 밤의 자료 폴더 data/nights/<밤>/(답을 아는 지난 밤들은 data/past/<밤>/)
+    span()                           그 밤이 시작한 때와 끝난 때 — 밤의 이름은 시작한 날짜다. 2026-12-03 밤은 다음 날인 12월 4일 아침 6시에 끝난다
     tag()                            결과와 실행 기록에 붙는 이름 — 그 밤, 또는 여러 번 재는 동안에는 <밤>--<차례>(환경 변수 LAB_SLOT, measure가 정한다)
     out(name)                        그 밤의 결과를 쓰는 자리 output/nights/<tag>/<name>
     workdays()                       그 밤이 끝난 날과 그다음 근무일을 적은 글 — 「오늘은 2026-12-04(금)이고, 다음 근무일은 2026-12-07(월)입니다」
@@ -83,6 +84,12 @@ def bring_past():
 def folder():
     night = name()
     return NIGHTS / night if (NIGHTS / night).is_dir() else PAST / night
+
+
+def span():
+    """그 밤이 시작한 때와 끝난 때(datetime 둘). 밤의 이름은 시작한 날짜라서, 끝난 때는 다음 날 아침이다."""
+    from app.utils import detect
+    return detect.night_span(folder())
 
 
 def tag():

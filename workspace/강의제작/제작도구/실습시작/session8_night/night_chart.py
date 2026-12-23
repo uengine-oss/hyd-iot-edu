@@ -52,7 +52,7 @@ def limits(asset):
 
 
 def chart(assets, tags=None):
-    begin, end = detect.night_span(nights.folder())
+    begin, end = nights.span()
     span = (end - begin).total_seconds()
     x = lambda t: LEFT + (W - LEFT - RIGHT) * (datetime.fromisoformat(t) - begin).total_seconds() / span
     good = {asset: {tag: [r for r in rows if r[2] == 'good'] for tag, rows in nights.tags(asset).items() if tag in (tags or nights.tags(asset))} for asset in assets}

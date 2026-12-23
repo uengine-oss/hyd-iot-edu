@@ -117,7 +117,7 @@ def main():
         code, said = run('morning')
         print(f'  morning {time.perf_counter() - begin:.0f}초')
         made = pending()
-        check(code == 0 and '경보 7건 → 사건 4개' in said and '[7/7]' in said, 'morning — 어젯밤을 받아 감지부터 정비 요청까지 차례로 돈다' + ('' if code == 0 else '\n' + said[-1500:]))
+        check(code == 0 and '경보 7건 → 사건 4개' in said and '에이전트가 확인 — 11호기 · 13호기: 따로 둠' in said and '[7/7]' in said, 'morning — 어젯밤을 받아 감지부터 정비 요청까지 차례로 돈다' + ('' if code == 0 else '\n' + said[-1500:]))
         check(set(made) == {(a, t) for a in ('HYD-01', 'HYD-11', 'HYD-13', 'HYD-14') for t in WORK[a]}, f'정비 {len(made)}건이 모두 승인 대기에 멈췄다')
         check(table(system / 'requests.csv') == before, '승인하기 전에는 정비 요청 서버에 아무것도 등록되지 않는다')
         check(len(table(system / 'incident_records.csv')) == 4, '사건 기록 네 건은 묻지 않고 바로 남는다')
@@ -158,10 +158,10 @@ def main():
         print(f'  다시 morning {time.perf_counter() - begin:.0f}초')
         check(code == 0 and '경보 8건 → 사건 5개' in said and '경보가 그대로인 사건 4개는' in said and '사건 1개를 조사 에이전트 1개에게' in said, '기준 한 줄을 더해 다시 돌리면 20호기만 새로 조사한다' + ('' if code == 0 else '\n' + said[-1500:]))
         answers = json.loads((night / 'answers.json').read_text(encoding='utf-8'))['answers']
-        check([a['answer']['원인'][:6] for a in answers] == ['HYD-01', 'HYD-11', 'HYD-20', 'HYD-13', 'HYD-14'] and all(a['answer']['원인'][:6] in (lab / a['trace']).read_text(encoding='utf-8') for a in answers), '사건 번호가 밀려도 답과 실행 기록이 제 사건을 따라간다')
+        check([a['answer']['원인'][:6] for a in answers] == ['HYD-01', 'HYD-11', 'HYD-13', 'HYD-20', 'HYD-14'] and all(a['answer']['원인'][:6] in (lab / a['trace']).read_text(encoding='utf-8') for a in answers), '사건 번호가 밀려도 답과 실행 기록이 제 사건을 따라간다')
         check(state['asked'] == [[('HYD-20', '통신 점검'), ('HYD-14', '쿨러 팬 점검')]] or state['asked'] == [[('HYD-14', '쿨러 팬 점검'), ('HYD-20', '통신 점검')]], f'회의에서 정한 것과 기다리는 것은 다시 올리지 않는다 — 새로 올린 것 {state["asked"]}')
         silent = pending()['HYD-20', '통신 점검']
-        check(silent['arguments']['source'] == '20호기 01:17 경보' and pending()['HYD-13', '냉각수 스트레이너 청소']['arguments']['source'] == '13호기 02:01 경보', '정비 요청의 근거 — 사건 번호가 밀려도 어느 경보인지 그대로다')
+        check(silent['arguments']['source'] == '20호기 01:17 경보' and pending()['HYD-13', '냉각수 스트레이너 청소']['arguments']['source'] == '13호기 01:01 경보', '정비 요청의 근거 — 사건 번호가 밀려도 어느 경보인지 그대로다')
         page = json.loads((night / 'report.json').read_text(encoding='utf-8'))
         told = {(w['설비'], w['정비']): w['결정'] for w in page['오늘'] + page['미룸']}
         check(told['HYD-01', '쿨러 핀 세척'] == '승인 · MR-2612-007' and told['HYD-14', '쿨러 팬 벨트 교체'] == '반려 · 점검해 보고 정한다' and told['HYD-20', '통신 점검'] == '' and '회의에서 이미 정한 정비' in state['lead'] and '「지금 할 조치」)도 회의에서 함께 정했으니' in state['lead'], f'다시 돌린 보고서는 회의에서 정한 것을 안다 — {told["HYD-01", "쿨러 핀 세척"]}')

@@ -7,6 +7,7 @@
 app/features/check_report.py에는 check(report, facts)가 있어야 한다. 짚인 곳의 목록 [{"줄": "오늘 3-1", "무엇이": "…"}, …]을 돌려준다(없으면 []). 틀렸다고 잘라 말할 수 없어 따져 봐야 하는 것에는 "따져 볼 것": True를 함께 넣는다 — 그 줄을 맡은 검토자에게 넘기고, 검토자가 맞다고 하면 짚은 것에서 뺀다.
     report   report.json 그대로
     facts    {"경보": 그 밤 경보 목록, "사건": 사건 목록, "순서": order.json, "답": answers.json의 답 목록, "이미 등록된 요청": 그 밤이 오기 전에 정비팀에 등록되어 아직 끝나지 않은 요청 [{"설비", "정비", "상태", "번호"}], "줄": {줄 이름: 그 줄의 글}, "검토자가 본 자료": [글, …]}
+검토자의 도구는 조사 에이전트의 것(app/features/investigator/tools.py)을 그대로 함께 쓴다 — 복사하거나 다시 만들지 않는다. 검토자 폴더에 tools.py를 따로 두면 그 파일에 def로 적은 함수만 쓴다.
 검토자 에이전트는 자료를 읽기만 한다. 보고서의 줄마다 하나씩 동시에 켜서 그 줄만 맡긴다 — 하나에게 보고서를 통째로 맡기면 읽을 것이 쌓여 느리고, 답이 길이 한도에 닿아 잘리기도 한다.
     맡기는 줄은 에이전트가 쓴 「정할 것」 · 「미룸」 · 「이어지는 것」이다. 「확인하지 못한 것」은 맡기지 않는다. 결과에는 「판정」(맞다 · 다르다)과 「짚은 것」(다르면 무엇이 다른지) 칸이 있어야 하고, 「본 자료」 칸이 있으면 함께 남긴다.
 고치는 것은 종합 에이전트다. 짚인 줄과, 그 줄이 바뀌면 달라지는 「정할 것」만 다시 쓰고, 나머지 줄은 이 코드가 그대로 둔다.
@@ -20,9 +21,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 from app.utils import lab_agent as A
-from app.utils import detect, meeting, nights, team
+from app.utils import meeting, nights, team
 
-CODE, AGENT = 'app/features/check_report.py', 'reviewer'
+CODE, AGENT, SHARED_TOOLS = 'app/features/check_report.py', 'reviewer', 'app/features/investigator/tools.py'
 VERDICT, FOUND, SEEN = '판정', '짚은 것', '본 자료'
 SAME, DIFFERENT = '맞다', '다르다'
 SETTINGS_KEYS = ('rounds',)
@@ -103,7 +104,7 @@ def job_of(number, name, text, report, hints=()):
     """줄 하나를 검토자에게 맡기는 글."""
     cards = '\n'.join(f'- 사건 {i["incident"]}: ' + ', '.join(f'{r["time"]} {r["asset"]} {r["message"].split(" — ")[0]}' for r in i['rows']) for i in team.load_incidents())
     asked = '\n'.join(f'- 사건 {a["incident"]}에게 「{a["question"]}」 → {a["answer"]}' for a in report['물은 것']) or '- 없음'
-    span = detect.night_span(nights.folder())
+    span = nights.span()
     j = team.job(number, f'회의에 낼 보고서의 한 줄입니다. 이 줄이 원래 기록과 맞는지 확인해 주세요. 다른 줄은 다른 검토자가 봅니다.\n\n「{name}」 줄\n{text}\n\n' + ('검사 코드가 이 줄에서 찾은 것 — 값에서 계산해 낸 것이면 맞게 계산했는지, 아니면 어디서 나온 것인지 따져 주세요\n' + '\n'.join(f'- {h}' for h in hints) + '\n\n' if hints else '') + f'{nights.workdays()}. '
                  f'이 밤의 값 기록은 {span[0].isoformat()}부터 {span[1].isoformat()}까지 있습니다.\n\n사건과 경보\n{cards}\n\n종합 에이전트가 되물어서 받은 답\n{asked}', f'검토 — {name}', 'review')
     j['run_name'] = f'{nights.tag()}--review-{number}'
@@ -112,6 +113,8 @@ def job_of(number, name, text, report, hints=()):
 
 def look(args):
     """run.py가 줄마다 켜는 프로세스 하나 — 보고서의 줄 하나를 검토자에게 맡긴다(review가 부른다)."""
+    if not A.path('tools').is_file():                                 # 도구를 두 벌 두면 2편에서 만든 계산 도구를 한쪽에만 고치게 된다
+        A.FILES['tools'] = SHARED_TOOLS
     number, item = int(args.targets[0]), json.loads(nights.out('review_lines.json').read_text(encoding='utf-8'))
     name, text = item['줄'][number % 100 - 1]
     return A.run_jobs([job_of(number, name, text, item['보고서'], item['따져 볼 것'].get(name, []))], args)
@@ -128,6 +131,9 @@ def by_reviewer(report, turn, only=None, hints=None):
         A.say(f'{TURNS[turn]} 확인 — 보고서에서 확인할 줄 {len(rows)}개를 검토자 에이전트 {len(rows)}개에게 하나씩, 동시에 맡깁니다.')
     with ThreadPoolExecutor(max_workers=6) as pool:
         got = list(pool.map(lambda k: one_line(turn * 100 + k, rows[k - 1][0]), range(1, len(rows) + 1)))
+    off = [x for x in got if x and x.get('켜지 못함')]
+    if rows and len(off) == len(rows):                                # 줄마다 「끝내지 못했다」만 늘어놓으면 도구 파일이 잘못된 것을 알 수 없다
+        raise A.Stop(f'검토자 에이전트를 켜지 못했습니다 — {off[0]["켜지 못함"]}')
     return [x for x in got if x]
 
 
@@ -142,8 +148,11 @@ def one_line(number, name):
             pass
     got = json.loads(trace.read_text(encoding='utf-8')) if trace.is_file() else {}
     values = (got.get('result') or {}).get('values') or {}
-    if (got.get('stopped') or {}).get('reason') != 'answered' or values.get(VERDICT) not in (SAME, DIFFERENT):      # 확인하지 못한 줄을 이상 없음으로 넘기지 않는다
-        return {'줄': name, '무엇이': '검토자가 이 줄의 확인을 끝내지 못했다', '끝내지 못함': True}
+    stopped = got.get('stopped') or {}
+    if stopped.get('reason') != 'answered' or values.get(VERDICT) not in (SAME, DIFFERENT):      # 확인하지 못한 줄을 이상 없음으로 넘기지 않는다
+        last = ([x.strip() for x in log.read_text(encoding='utf-8').splitlines() if x.strip()] or ['까닭이 남지 않음'])[-1]
+        why = f'「{VERDICT}」 칸에 {SAME} · {DIFFERENT}가 없음' if stopped.get('reason') == 'answered' else stopped.get('text') or last
+        return {'줄': name, '무엇이': f'검토자가 이 줄의 확인을 끝내지 못했다 — {why}', '끝내지 못함': True} | ({} if got else {'켜지 못함': last})
     return None if values[VERDICT] == SAME else {'줄': name, '무엇이': plain(values.get(FOUND) or '무엇이 다른지 적지 않음'), SEEN: plain(values.get(SEEN) or '')}
 
 

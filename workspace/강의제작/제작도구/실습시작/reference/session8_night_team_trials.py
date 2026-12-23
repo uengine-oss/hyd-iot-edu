@@ -263,7 +263,7 @@ def main():
     made, log = (json.loads((night / n).read_text(encoding='utf-8')) for n in ('report.json', 'review.json'))
     check(code == 0 and len(log) == 2 and [x['줄'] for x in log[0]['검토자']] == ['미룸 5-1'] and log[1]['검토자'] == [] and log[0]['검사 코드'] == [] == log[1]['검사 코드'], 'review — 줄마다 켠 검토자가 하나를 짚고, 고쳐 쓴 뒤 두 번째 확인은 이상 없음')
     check(f'첫 번째 확인 — 보고서에서 확인할 줄 {len(made["미룸"]) + 2}개를' in said and '두 번째 확인 — 보고서에서 확인할 줄 2개를 검토자 에이전트 2개에게' in said and '미룸 5-1 3호기 쿨러 팬 점검: 냉각 효율이' in said, 'review — 정할 것 · 미룸 · 이어지는 것의 줄마다 하나씩, 두 번째는 고친 줄과 따라 바뀐 정할 것만 보고, 짚은 줄이 어느 설비의 무슨 정비인지 보인다')
-    check('앞에서 되물어서 받은 답' in state['fix'] and '74 %까지 내려왔습니다' in state['fix'] and '앞에서 되물어서 받은 답' not in state['lead'], 'review — 고쳐 쓰는 종합 에이전트도 되물어 받은 답을 읽는다(없으면 되물어 알아낸 것을 근거 없다며 지운다)')
+    check('앞에서 되물어서 받은 답' in state['fix'] and '74 %까지 내려왔습니다' in state['fix'] and '앞에서 되물어서 받은 답' not in state['lead'] and '회의는 오늘 08:00에 시작하고' in state['lead'], 'review — 고쳐 쓰는 종합 에이전트도 되물어 받은 답을 읽는다(없으면 되물어 알아낸 것을 근거 없다며 지운다)')
     check([w['정비'] for w in made['오늘']] == [w['정비'] for w in plan['오늘']] and made['이어지는 것'][0]['알게 된 것'] == '16호기도 팬 진동부터 시작했고 3호기가 뒤를 따른다' and made['정할 것'] == [DECIDE('3호기를 오늘 넣고 무엇을 뺄까요?')], 'review — 짚지 않은 줄과 코드가 옮긴 줄은 그대로, 정할 것만 함께 바뀐다')
     check(next(w for w in made['미룸'] if w['key'] == '5-1')['판단'] == '미루면 안 된다' and '앞서 쓴 보고서' in state['fix'] and '미룸 5-1: 냉각 효율이' in state['fix'] and '"왜 지금": ' in state['fix'] and 'data-now="6"' in page('report.html') and 'report.html#checked' in page('groups.html'), 'review — 종합 에이전트가 짚인 줄을 받아 고친다')
     broken = json.loads(json.dumps(made))
@@ -279,7 +279,13 @@ def main():
     check(code == 0 and '화면: output/nights/2026-12-03/report.html' in said, 'show — 가장 뒤 단계의 화면을 다시 연다')
     state['silent'] = True
     code, said = run('review', '--no-fix')
-    check('확인을 끝내지 못한 줄 1개' in said, 'review — 판정이 없는 답은 이상 없음으로 넘기지 않는다')
+    check('확인을 끝내지 못한 줄 1개' in said and '확인을 끝내지 못했다 — 「판정」 칸에' in said, 'review — 판정이 없는 답은 이상 없음으로 넘기지 않고, 왜 끝내지 못했는지 알린다')
+    p = lab / 'app/features/reviewer/tools.py'
+    check(not p.exists() and 'read_margin' in (lab / 'app/features/investigator/tools.py').read_text(encoding='utf-8'), '검토자는 조사 에이전트의 도구 파일을 함께 쓴다')
+    p.write_text('def look_again(asset: str) -> dict:\n    \"\"\"설비 하나를 다시 본다.\"\"\"\n    return {}\n', encoding='utf-8')
+    code, said = run('review', '--no-fix')
+    check(code != 0 and '검토자 에이전트를 켜지 못했습니다 — app/features/reviewer/tools.py:' in said and 'look_again' in said, 'review — 검토자의 도구 파일이 잘못되면 줄마다 끝내지 못했다고 하지 않고 어디가 틀렸는지 알리고 멈춘다')
+    p.unlink()
     code, said = run('each', '12')
     traces = [json.loads(x.read_text(encoding='utf-8')) for x in (lab / 'output/trace').glob('*--alarm-12.json')]
     check(len(traces) == 1 and '쿨러 경보가 없어 판단하지 않습니다' in json.dumps(traces[0], ensure_ascii=False), 'judge_actions — 팬 진동 경보에는 쿨러 판단을 내지 않는다')
