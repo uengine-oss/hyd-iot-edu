@@ -22,11 +22,12 @@ TABLE = 'output/fleet.json'
 PAGE, MEETING = 'output/fleet.html', 'output/meeting.html'
 RECORDS = 'maintenance-system/inspections'
 PLACE = re.compile(r'HYD-\d{2}_\d{4}-\d{2}-\d{2}(?:\.md)?\s*:\s*\d+(?:, \d+)*')      # 점검 기록의 자리 — 파일:줄
+WHOLE = re.compile(PLACE.pattern + r'|MR-\d{4}-\d{3}|\d{4}-\d{2}-\d{2}')            # 좁은 칸에서도 두 줄로 갈리면 안 되는 토막 — 기록의 자리 · 요청 번호 · 날짜
 NOT_LEFT = ('뺀', '정할')          # 이 말이 든 이름의 목록은 남은 정비가 아니다
 UNREAD = '확인'                    # 이 말이 든 이름의 목록(확인하지 못한 것 …)은 기록의 자리를 가리키는 줄만 가져온다
 LIST = '목록'
-# 모은 표는 칸이 열 개를 넘어, 이 파일이 쓰는 두 화면만 창을 넓게 쓴다. 긴 칸 이름은 두 줄로 꺾고, 셋째 칸(할 일)은 좁아지지 않게 둔다.
-WIDE = 'main{max-width:1720px;padding:40px 24px 80px} .card{padding:16px} th{white-space:normal} th,td{padding:12px 10px} td:nth-child(3){min-width:8em}'
+# 모은 표는 칸이 열 개를 넘어, 이 파일이 쓰는 두 화면만 창을 넓게 쓴다. 긴 칸 이름은 두 줄로 꺾고, 셋째 칸(할 일)과 끝의 두 칸(정비 요청)은 좁아지지 않게 둔다.
+WIDE = 'main{max-width:1720px;padding:40px 24px 80px} .card{padding:16px} th{white-space:normal} th,td{padding:12px 10px} td:nth-child(3){min-width:8em} td:nth-last-child(-n+2){min-width:6.4em}'
 
 
 def assets_of(root):
@@ -65,7 +66,7 @@ def table_html(name, rows):
 def document(title, sub, body):
     e = html.escape
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">' + HEAD + f'<title>{e(title)}</title><style>{CSS}{WIDE}</style></head><body><main>'
-            f'<h1>{e(title)}</h1><p class="sub">{e(sub)}</p>' + PLACE.sub(lambda m: f'<span class="nb">{m[0]}</span>', ''.join(body)) + '</main></body></html>')
+            f'<h1>{e(title)}</h1><p class="sub">{e(sub)}</p>' + WHOLE.sub(lambda m: f'<span class="nb">{m[0]}</span>', ''.join(body)) + '</main></body></html>')
 
 
 def gather(root, work, agent, runs, say):
@@ -94,7 +95,7 @@ def gather(root, work, agent, runs, say):
     body = [f'<div class="card stop"><p class="text">{html.escape(m)}</p></div>' for m in missing] + [table_html(*x) for x in lists]
     body += ([] if rows else ['<div class="card"><p>모은 일이 없습니다.</p></div>']) + ['<p class="note">설비마다의 결과와 실행 기록은 result.html에 있습니다.</p>']
     out = root / PAGE; again = out.exists()
-    out.write_text(document('설비마다 맡겨 모은 표', f'맡긴 일 「{work}」 · {agent}', body), encoding='utf-8', newline='\n')
+    out.write_text(document('설비마다 맡겨 모은 표', f'맡긴 일 「{work}」 · {agent} · 설비 {len(assets) - len(missing)}대에서 {len(rows)}건', body), encoding='utf-8', newline='\n')
     say(f'모은 표: {PAGE}' + again * ' — 열린 화면에서 F5로 새로 고침합니다.')
     return out
 
@@ -130,10 +131,11 @@ def write_meeting(root, trace_file, say):
     if not isinstance(values, dict):
         say('결과를 형식에 담지 못해 회의 자료를 쓰지 않았습니다 — 까닭은 output/result.html에 있습니다.')
         return None
-    lists = [table_html(*x) for x in kept_tables(root)]
-    found = [f'<h2>{html.escape(str(name))}</h2><div class="card">{job_value_html(value)}</div>' for name, value in values.items()
+    lists = [(f'{name} {len(rows)}건', table_html(name, rows)) for name, rows in kept_tables(root)]
+    found = [(str(name), f'<h2>{html.escape(str(name))}</h2><div class="card">{job_value_html(value)}</div>') for name, value in values.items()
              if not result.get('fields') or name in result['fields']]      # 형식에 없는 이름(표를 다시 옮겨 적은 것 같은)은 넣지 않는다
+    parts = lists[:1] + found + lists[1:]
     out = root / MEETING; again = out.exists()
-    out.write_text(document('정비 회의 자료', '설비마다 맡겨 모은 표와, 그 표를 보고 에이전트가 찾은 것', lists[:1] + found + lists[1:]), encoding='utf-8', newline='\n')
+    out.write_text(document('정비 회의 자료', ' · '.join(name for name, _ in parts), [part for _, part in parts]), encoding='utf-8', newline='\n')
     say(f'회의 자료: {MEETING}' + again * ' — 열린 화면에서 F5로 새로 고침합니다.')
     return out
