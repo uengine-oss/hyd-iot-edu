@@ -24,6 +24,10 @@ def handover_notice():
         ('업무 DB 조회(ent.purchase_requests · ent.goods_receipts)', (2, 3)), ('시계열 DB 조회(public.tag_1s)', (19, 19))]})
 
 
+def mine_notice():
+    return ai_replay.notice_parts({'library': COURSE, 'reads': [('업무 DB 조회(ent.work_orders)', (2, 5))]}, ('내 교대 에이전트', ['my-shift-check']))
+
+
 def noticed(view, step, parts):
     pid = view['instance']['proc_inst_id']
     at = next(e['timestamp'] for e in reversed(view['events']) if e['todo_id'] == f'{pid}#{step}')
@@ -50,4 +54,16 @@ def test_저장된_답과_지금_값이_다른_곳은_하나가_한_줄이고_�
     fold.locator('summary').click()
     c.p.wait_for_function("[...document.querySelectorAll('#todoPanel .turn-notice-line')].every(n => n.innerText.trim())")      # 접기는 바로 열리고 속 글은 다음 장면에 그려진다
     assert [x.strip() for x in fold.locator('.turn-notice-line').all_inner_texts()] == lines
+    assert not c.errors, c.errors
+
+
+def test_내_에이전트가_맡은_인계안을_읽고_고르는_자리에_저장된_답이라는_말이_접히지_않고_보인다(case):      # noqa: F811
+    """11회차: 키 없는 PC에서는 내 스킬을 어떻게 적어도 같은 인계안이 나온다. 그 말이 AI 단계의 옆 판에만 있으면, 인계안을 읽고 [전달]을 고르는 사람은 모르고 지나간다."""
+    c = case('인계검토')
+    noticed(c.w.view, 'A1', mine_notice())
+    c.open()
+    lines = [x.strip() for x in c.p.locator('#todoPanel .turn .turn-notice').all_inner_texts()]
+    assert lines == ['AI 키가 없을 때 쓰는 재생 모드에서는 저장된 답이 나옵니다. 이 글과 실행 기록은 「내 교대 에이전트」(스킬: my-shift-check)에서 나온 것이 아니어서, 목표나 스킬을 고쳐도 같은 답을 냅니다. '
+                     '적은 대로 일하는지는 실제 AI로 실행할 때 확인할 수 있습니다.', 'AI가 쓴 글에 지금 값과 다른 곳이 있습니다.'], lines
+    assert c.p.locator('#todoPanel .turn .turn-notice').first.is_visible() and c.p.locator('#todoPanel .turn details.fold', has_text='다른 곳 1건').count() == 1
     assert not c.errors, c.errors

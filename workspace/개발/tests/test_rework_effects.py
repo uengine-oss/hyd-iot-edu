@@ -65,13 +65,13 @@ def test_발주가_나간_예비품_구매_처리_건은_발주를_취소한_뒤
     po = next(e for e in world.rt.effects_view(pid)['effects'] if (e.get('ref') or '').startswith('PR-'))
     assert po['reversible'] is True, po
     with psycopg.connect(world.dsn, autocommit=True) as db:
-        assert db.execute('SELECT status FROM ent.purchase_requests WHERE id=%s', (po['ref'],)).fetchone() == ('승인됨 → 발주',)
+        assert db.execute('SELECT status FROM ent.purchase_requests WHERE id=%s', (po['ref'],)).fetchone() == ('발주함 · 입고 대기',)
 
     receipt = world.rt.compensate_effects(pid, str(uuid.uuid4()), BUYER['by'], BUYER['role'], '발주 취소 — 수량을 다시 판단', [po['id']])
     assert receipt['status'] == 'DELIVERED', receipt
     with psycopg.connect(world.dsn, autocommit=True) as db:
         status = db.execute('SELECT status FROM ent.purchase_requests WHERE id=%s', (po['ref'],)).fetchone()[0]
-    assert status != '승인됨 → 발주', status                                                       # 업무 DB 의 발주가 실제로 취소됐다
+    assert status != '발주함 · 입고 대기', status                                                       # 업무 DB 의 발주가 실제로 취소됐다
 
     plan = world.rt.preview_rework(pid, agent['id'])
     assert plan['blockers'] == [] and plan['effects_resolution']['pending'] == [], plan['blockers']

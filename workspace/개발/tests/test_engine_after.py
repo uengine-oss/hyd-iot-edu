@@ -250,7 +250,7 @@ def test_납기_지연_통보를_받은_발주는_아직_취소할_수_있고_�
     c.judge([buy(amount=140)])
     c.approve("구매 담당 승인", "skill:buy-oem", "role:purchasing")
     world.http.ledger.append({"id": "TX-9", "decision": c.values["decision_id"], "skill": "skill:delay-delivery", "ref": "PR-0001", "before": {"id": "PR-0001"},
-                              "after": {"id": "PR-0001", "status": "승인됨 → 발주"}, "compensates": None, "inverse": None, "irreversible_reason": "공급사가 알린 납기 변경"})
+                              "after": {"id": "PR-0001", "status": "발주함 · 입고 대기"}, "compensates": None, "inverse": None, "irreversible_reason": "공급사가 알린 납기 변경"})
     assert effects(world, c)[0]["procure-part"]["reversible"]
     got = world.rt.compensate_effects(c.pid, str(uuid.uuid4()), ME, "role:purchasing", "다른 곳에서 산다")
     assert got["status"] == "DELIVERED" and world.http.purchases["PR-0001"]["status"] == "취소"

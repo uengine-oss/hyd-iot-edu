@@ -17,8 +17,10 @@ LATIN = re.compile(r'[A-Za-z]{4,} [a-z]{3,} [a-z]{3,}')     # 영문 문장(내�
 @pytest.mark.parametrize('card, value, source', [
     (dict(CARD, component='오일 쿨러'), '오일 쿨러 점검(팬 최대 운전 뒤)', 'process-definition-followup'),
     (CARD, '고장 원인 점검(팬 최대 운전 뒤)', 'process-definition-followup'),
+    (dict(CARD, component='오일 쿨러', name='팬 최대 운전(팬 속도 설정 85 %로 바꿈)', reviewed_choice={'parameters': {'fan_pct': 85}, 'reference_name': '팬 최대 운전'}),
+     '오일 쿨러 점검(팬 최대 운전 뒤)', 'process-definition-followup'),
     (WO_CARD, '야간', 'approved-action'),
-], ids=['명령 카드 뒤 점검', '구성 요소를 모르는 점검', '작업지시 카드'])
+], ids=['명령 카드 뒤 점검', '구성 요소를 모르는 점검', '값을 바꿔 승인한 뒤 점검', '작업지시 카드'])
 def test_작업지시_요청은_승인한_카드의_조치_방법과_값으로_만든다(card, value, source):
     item = wo.request_for_option(card)
     assert (item['skill'], item['sop'], item['code'], item['value'], item['source'], item['system']) == \

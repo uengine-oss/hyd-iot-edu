@@ -13,7 +13,7 @@ from cliagents import ExecEvent, ExecEventKind, ExecRequest
 
 from conftest import rejected_first_replay, REPLAY_DIR
 from student_words import WORKER_TALK
-from procsvc import course_policy
+from procsvc import course_policy, scenario_buttons
 from worker import ai_replay, result_check
 from worker.ai_replay import COURSE, REUSE, Library, NotRecorded, Responses
 
@@ -77,6 +77,8 @@ def test_읽기_자리는_녹화를_이_처리_건의_값으로_다시_낸다(tm
 
 def _scenario(key):
     def start(world):
+        path, body = scenario_buttons.SCENARIOS[key]['reset']
+        world.main._entsim_post(path, dict(body, by='담당자'))                                # 앞 시험이 정비를 등록했거나 부품을 샀어도 수업의 시작 상태에서 시작한다
         status, out = world.api('POST', f'/api/scenario/{key}/start', {'by': 'user:me', 'role': 'role:operator'}, source_loop=True)
         assert status == 200, out
         return out['instance'], world.agent(out['instance'], 'T_agent')
@@ -115,7 +117,7 @@ def test_녹화와_수량만_다른_지금_계산은_멈추지_않고_어느_값
     assert '「순정(OEM) 공급사 표준 발주」' in line and not FORBIDDEN.search(line) and '강사' not in line and '녹화' not in line
     # 화면이 문장을 읽어 가르지 않게 종류를 싣는다: 묶음 종류와 문장마다의 종류, 문장을 이으면 content 다. 기본 제공 구성 그대로인 실행이라 스킬 안내는 없다
     kinds = [part['kind'] for part in found['parts']]
-    assert found['kind'] == 'replay' and kinds[0] == 'values_differ' and set(kinds) <= set(ai_replay.NOTICE_KINDS) - {'skills'}, found
+    assert found['kind'] == 'replay' and kinds[0] == 'values_differ' and set(kinds) <= set(ai_replay.NOTICE_KINDS) - {'stored_answer'}, found
     assert ' '.join(part['text'] for part in found['parts']) == line
     assert '수량 7 → 6개' in next(part['text'] for part in found['parts'] if part['kind'] == 'values_differ')
 
@@ -171,6 +173,8 @@ def test_재생이_보이는_스킬_파일_읽기_결과는_이_실행의_작업
     assert ai_replay.skill_file_now(tmp_path, 'Read', read, '     1\t---\n     2\tname: x\n     3\t옛').startswith('     1\t---\n     2\tname: x\n     3\tdescription: 지금 설명')
     assert ai_replay.skill_file_now(tmp_path, 'Read', read, '2\tdescription: 옛 설명') is None
     assert ai_replay.skill_file_now(tmp_path, 'Bash', read, recorded) is None
+    # 학생이 만든 스킬이면 이름이 같아도 그 본문을 읽은 것처럼 보이지 않는다 — 저장된 답은 그 스킬을 읽고 쓴 것이 아니다
+    assert ai_replay.skill_file_now(tmp_path, 'Read', read, recorded, {'my-skill'}) is None
 
 
 def _replay_recorded_edited(tmp_path, slot, edit):
@@ -217,32 +221,30 @@ def test_지금_계산의_권장_조치가_녹화와_다르면_그_설명을_이
     assert not FORBIDDEN.search(text) and '강사' not in text and '녹화' not in text
 
 
-@pytest.mark.parametrize('slot, skills, changed, said', [
-    ('question', ['cooler-check'], True, True), ('question', [], True, False),
-    ('handover/draft-1', ['my-shift-handover-review'], True, False), ('handover/draft-1', [], True, True),
-    ('question', ['cooler-check'], False, False), ('handover/draft-1', [], False, False),
-], ids=['스킬 붙임', '스킬 없음 그대로', '저장된 실행과 같은 스킬', '저장된 실행의 스킬을 뗌',
-        '기본 제공 구성 — 저장된 실행이 열지 않은 스킬이 붙어 있어도 말하지 않음', '기본 제공 구성 — 스킬 없는 단계'])
-def test_스킬_구성이_저장된_실행과_다를_때만_같은_답이라고_말한다(tmp_path, tool_servers, slot, skills, changed, said):
-    """실라버스 포털 실습 3번(스킬을 붙이고 같은 질문 → 떼고 같은 질문): 재생은 같은 답을 내므로 「스킬이 아무 일도 안 한다」로 배우지
-    않게, 스킬 구성이 저장된 실행(그 실행이 연 스킬)과 다를 때만 처리 과정 한 줄로 말한다. 수업 기본 구성 그대로인 평소 실행에는
-    재생 안내를 남기지 않는다(화면은 실제 AI 실행과 같다, CLAUDE.md 5절). 교대 초안은 조회 결과가 이 PC와 달라 다른 안내(읽기 조회 견주기)가
-    붙을 수 있다 — 여기서는 스킬 말만 본다. changed: 학생이 스킬 구성을 바꿀 수 있었던 실행인가(포털에서 만든 에이전트 · 스킬 —
-    runner._skills_changed). 기본 제공 구성의 실행은 붙은 스킬이 저장된 실행이 연 스킬과 달라도 말하지 않는다 — 한 바퀴 실측(2026-11-14)에서
-    AI 단계마다 같은 스킬 안내가 붙었다."""
+@pytest.mark.parametrize('slot, doer', [
+    ('question', ('내 질문 에이전트', ['cooler-check'])), ('question', ('내 질문 에이전트', [])),
+    ('handover/draft-1', ('내 교대 에이전트', ['my-shift-handover-review'])), ('handover/draft-1', ('냉각 긴급 대응 에이전트', ['cooling-emergency-response'])),
+    ('question', None), ('handover/draft-1', None),
+], ids=['내 에이전트에 스킬 붙임', '내 에이전트에 스킬 없음', '저장된 실행이 연 스킬과 이름만 같은 내 스킬', '다른 일을 맡는 기본 제공 에이전트', '원래 맡는 에이전트 — 질문', '원래 맡는 에이전트 — 교대'])
+def test_저장된_답이_맡은_에이전트의_것이_아니면_늘_그렇다고_말한다(tmp_path, tool_servers, slot, doer):
+    """키 없는 PC는 누가 맡든 저장된 답을 낸다. 스킬을 엉터리로 적어도 똑같이 좋은 인계안이 나오므로, 말하지 않으면 학생은 「내 스킬이 잘 됐네」 하고 틀린
+    것을 배운다(11회차 검토 2026-12-23). 전에는 붙인 스킬의 이름이 저장된 실행이 연 스킬과 같으면 말하지 않았다 — 이름만 같고 본문은 학생이 쓴 것이다.
+    그 자리를 원래 맡는 기본 제공 구성의 실행에는 말하지 않는다(화면은 실제 AI 실행과 같다, CLAUDE.md 5절 — 한 바퀴 실측 2026-11-14에서 AI 단계마다
+    같은 안내가 붙었다). 누가 원래 맡는지는 서버가 준다(course_policy.SLOT_AGENTS → runner._doer)."""
     doc = next(d for key, d in docs().items() if key.startswith(slot + '|'))
     wd, _ = workdir_for(tmp_path, doc['runs'][0], tool_servers)
     c = Responses('replay', course=COURSE_LIB).claim(cli=None, slot=slot, case=doc['case'], attempt=(0, 0), request_key=None,
-                                                    step=doc['step'], provider='claude-code', source={}, accepted=lambda s: True, skills=skills,
-                                                    skills_changed=changed)
+                                                    step=doc['step'], provider='claude-code', source={}, accepted=lambda s: True, doer=doer)
     play(c, wd)
-    text = c.notice()
-    if said:
-        assert '같은 답을 냅니다' in text and (', '.join(skills) or '없음') in text and '강사' not in text
-        assert ('skills', next(t for k, t in c.notices()[1] if k == 'skills')) in c.notices()[1] and c.notices()[0] == 'replay'
+    kind, parts = c.notices() or (None, [])
+    mine = [t for k, t in parts if k == 'stored_answer']
+    if doer:
+        assert kind == 'replay' and parts[0] == ('stored_answer', mine[0]) and len(mine) == 1      # 다른 곳을 말하기 전에 먼저
+        assert '저장된 답이 나옵니다' in mine[0] and f'「{doer[0]}」' in mine[0] and (', '.join(doer[1]) or '붙인 스킬 없음') in mine[0] and '같은 답을 냅니다' in mine[0]
+        assert not FORBIDDEN.search(mine[0]) and not WORKER_TALK.search(mine[0]), mine[0]
     else:
-        assert '같은 답을 냅니다' not in (text or '')
-    # 조회 말(읽기 조회 견주기)은 이 PC의 지식 · 업무 상태에 따라 붙는다 — 지식 지도 조회도 견준다(아래 시험). 여기서는 스킬 말만 본다
+        assert mine == []
+    # 조회 말(읽기 조회 견주기)은 이 PC의 지식 · 업무 상태에 따라 붙는다 — 지식 지도 조회도 견준다(아래 시험). 여기서는 저장된 답이라는 말만 본다
 
 
 def test_질문_답이_읽은_지식_지도를_이_PC에서_다시_조회해_같으면_말이_없고_비우면_무엇이_다른지_말한다(world, course_graph, tool_servers):
@@ -255,8 +257,7 @@ def test_질문_답이_읽은_지식_지도를_이_PC에서_다시_조회해_같
     def asked():
         wd, _ = workdir_for(world.tmp / ('q-' + uuid.uuid4().hex[:6]), doc['runs'][0], tool_servers)
         c = Responses('replay', course=COURSE_LIB).claim(cli=None, slot='question', case=doc['case'], attempt=(0, 0), request_key=None,
-                                                        step=doc['step'], provider='claude-code', source={}, accepted=lambda s: True, skills=[],
-                                                        skills_changed=False)
+                                                        step=doc['step'], provider='claude-code', source={}, accepted=lambda s: True)
         play(c, wd)
         return c.notice() or ''
 
@@ -292,8 +293,7 @@ def test_지금_넣은_글이_저장된_실행의_입력과_다르면_멈추지_
         change = {'work_notes': '  ' + recorded.replace(' ', '  ').rstrip('.') + ' '}
     wd, _ = workdir_for(tmp_path, run, tool_servers, inputs=dict(run['context']['inputs'], **change))
     c = Responses('replay', course=COURSE_LIB).claim(cli=None, slot='handover/draft-1', case='', attempt=(0, 0), request_key=None,
-                                                    step=doc['step'], provider='claude-code', source={}, accepted=lambda s: True,
-                                                    skills=['my-shift-handover-review'])
+                                                    step=doc['step'], provider='claude-code', source={}, accepted=lambda s: True)
     assert play(c, wd) and (wd / 'output' / 'result.json').is_file()           # 멈추지 않는다
     text = c.notice() or ''
     if said:
@@ -342,13 +342,13 @@ def _recording_of_reads(tmp_path, reads):
 def _said_after_replay(tmp_path, tool_servers, library, run):
     wd, _ = workdir_for(tmp_path, run, tool_servers)
     c = Responses('replay', course=library).claim(cli=None, slot=SLOT, case='', attempt=(0, 0), request_key=None, step='인계안 작성',
-                                                  provider='claude-code', source={}, accepted=lambda s: True, skills=[])
+                                                  provider='claude-code', source={}, accepted=lambda s: True)
     events = play(c, wd)
     return c.notice(), events
 
 
 def test_저장된_조회가_이_PC의_지금_값과_같으면_말이_없고_다르면_무엇이_다른지_말한다(tmp_path, tool_servers, pg_dsn):
-    """교대 인계안의 저장된 응답은 뜬 PC의 조회 결과(「작업지시 두 건 배정됨」 · 재고 수치)를 그대로 적는데, 읽기 조회는 다시 부르지 않아 이 PC에
+    """교대 인계안의 저장된 응답은 뜬 PC의 조회 결과(「작업지시 두 건 접수됨」 · 재고 수치)를 그대로 적는데, 읽기 조회는 다시 부르지 않아 이 PC에
     없는 것을 사실로 적어도 아무 말이 없었다. 같은 조회를 이 PC의 실제 업무 DB에 다시 해 견준다. 행의 순서와 시각만 다른 것은 같은 것이다."""
     import psycopg
     stock, orders = _asked(tool_servers['enterprise'], STOCK_SQL), _asked(tool_servers['enterprise'], ORDERS_SQL)
@@ -424,20 +424,24 @@ def test_이_PC에서_다시_조회하지_못한_조회는_다르다고_지어�
 
 
 def test_교대_인계안의_조회가_이_PC의_지금과_다르면_멈추지_않고_처리_과정에_알린다(course, worker):
-    """끝까지: 키 없는 PC의 교대 인수인계. 저장된 인계안은 정비 요청 두 건을 적는다. 이 PC의 정비 요청 수가 그와 달라도 인계안 작성은 제출까지 가고,
+    """끝까지: 키 없는 PC의 교대 인수인계. 저장된 인계안은 그때의 정비 요청을 적는다. 이 PC의 정비 요청 수가 그와 달라도 인계안 작성은 제출까지 가고,
     처리 과정에 조회 결과가 판단 때 값이라는 것과 지금 이 PC와 다른 조회가 남는다(재생 모드 · 준비된 글이라는 말 없이 — 2026-11-20)."""
     import psycopg
-    from conftest import events_of, start_handover, task_of
+    from conftest import events_of, handover_asset, recording, start_handover, task_of
+    run = recording('handover/draft-1')['runs'][0]                     # 저장된 실행이 그때 읽은 정비 요청의 수
+    asked = next(e['tool_use_id'] for e in run['events'] if e['kind'] == 'tool_start' and 'FROM ent.work_orders' in str((e.get('tool_input') or {}).get('sql')))
+    shown = run['tool_outputs_full'].get(asked) or next(e['tool_output'] for e in run['events'] if e['kind'] == 'tool_end' and e['tool_use_id'] == asked)
+    was = len(ai_replay._table(shown)[1])
     inst = start_handover(course.rt)
     assert worker('replay').poll_once() == 1
     task = task_of(course.rt, inst['proc_inst_id'], 'task:draft')
     assert task['status'] == 'SUBMITTED', events_of(course.rt, task['id'], 'error')
     with psycopg.connect(course.dsn) as db:
-        now = db.execute("SELECT count(*) FROM ent.work_orders WHERE asset = 'HYD-01'").fetchone()[0]
+        now = db.execute('SELECT count(*) FROM ent.work_orders WHERE asset = %s', (handover_asset(),)).fetchone()[0]
     said = [e['data']['content'] for e in events_of(course.rt, task['id']) if (e.get('data') or {}).get('type') == 'notice']
     line = next((text for text in said if 'AI가 글을 쓸 때' in text), None)
     assert line and '재생' not in line and '준비' not in line, said
-    assert ('업무 DB 조회(ent.work_orders): ' + (f'AI가 글을 쓸 때 2건, 지금 {now}건' if now != 2 else '2건으로 같지만')) in line, line
+    assert ('업무 DB 조회(ent.work_orders): ' + (f'AI가 글을 쓸 때 {was}건, 지금 {now}건' if now != was else f'{was}건으로 같지만')) in line, line
     assert '시계열 DB 조회(public.tag_1s): ' in line, line
     assert not FORBIDDEN.search(line) and not WORKER_TALK.search(line) and 'mcp__' not in line and '{' not in line, line
 
@@ -446,7 +450,7 @@ def test_녹화_열쇠는_흐름_id_와_작업_이름이_아니라_수업_자리
     """B-02: 학생이 가져온 교대 흐름(ShiftHandover) · 학생이 그린 교대 흐름과 제공 흐름(shift_handover)의 첫 초안 자리는 같은 녹화를 쓴다."""
     course, draft = course_policy.Policy(course_policy.Phase('course')), course_policy.HANDOVER_TOOL
     slots = {course_policy.AI_SLOTS[('shift_handover', 'task:draft')], course.ai_slot('ShiftHandover', 'task_draft', {}, tool=draft, agent='agent:u-1'),
-             course.ai_slot('Process_shift', 'Activity_0ab', {}, tool=draft, agent=course_policy.HANDOVER_AGENT)}
+             course.ai_slot('Process_shift', 'Activity_0ab', {}, tool=draft, agent='agent:u-1')}
     assert slots == {'handover/draft-1'}
     assert COURSE_LIB.load(ai_replay.course_key('handover/draft-1', ''))['step'] == '인계안 작성'
 

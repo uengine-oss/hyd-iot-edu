@@ -407,17 +407,17 @@ def test_나간_조치는_승인한_안이_아니라_실제로_나간_안으로_
         site.case(pid, 'HYD-01', 'COOLER_DEGRADATION', 40 + n, 60 + n, cause='cause:f', approval='반려' if pid in ('again', 'rejected') else '승인', chosen_skill=None if pid == 'again' else 'skill:fan')
     site.approve('fan', 41, 'D1', '팬 최대 운전', Site.COOLER, skill='skill:fan'); site.act('fan', 41, COMMAND, 'DONE'); site.act('fan', 43, ORDER)
     site.approve('closed', 42, 'D2', '쿨러 핀 세척', Site.WASH)                                                     # 설비 명령이 없는 안이라 명령 단계에서 멈춤 → 닫음
-    site.approve('again', 43, 'D3', '팬 속도 설정 70 %로 바꾼 팬 최대 운전', Site.COOLER, skill='skill:fan'); site.act('again', 43, COMMAND, 'DONE')
+    site.approve('again', 43, 'D3', '팬 최대 운전(팬 속도 설정 70 %로 바꿈)', Site.COOLER, skill='skill:fan'); site.act('again', 43, COMMAND, 'DONE')
     site.approve('again', 46, 'D4', '팬 최대 운전', Site.COOLER, skill='skill:fan'); site.act('again', 46, COMMAND)      # 결과 칸이 없는 옛 기록
     site.approve('refused', 44, 'D5', '팬 최대 운전', Site.COOLER, skill='skill:fan'); site.act('refused', 44, COMMAND, 'REJECTED'); site.act('refused', 45, ORDER)      # 설비가 거절, 뒤따르는 점검 요청만
     site.approve('repair', 45, 'D6', '쿨러 핀 세척', Site.WASH); site.act('repair', 45, REPAIR)                         # 정비 요청 단계 없이 정비 수행만 그린 흐름
     site.approve('two', 46, 'D7', '쿨러 핀 세척', Site.WASH); site.approve('two', 47, 'D7', '쿨러 핀 세척', Site.WASH); site.act('two', 47, ORDER)      # 같은 판단을 두 사람이 차례로 승인
     got = site.trace()
     assert {i['id']: [(a['name'], a['out']) for a in i['actions']] for i in got['instances']} == {
-        'fan': [('팬 최대 운전', True)], 'closed': [('쿨러 핀 세척', False)], 'again': [('팬 속도 설정 70 %로 바꾼 팬 최대 운전', True), ('팬 최대 운전', True)],
+        'fan': [('팬 최대 운전', True)], 'closed': [('쿨러 핀 세척', False)], 'again': [('팬 최대 운전(팬 속도 설정 70 %로 바꿈)', True), ('팬 최대 운전', True)],
         'refused': [('팬 최대 운전', False)], 'repair': [('쿨러 핀 세척', True)], 'two': [('쿨러 핀 세척', True)], 'rejected': []}
     assert [(a['name'], a['out'], a['count'], a['effect']) for a in got['actions']] == [
-        ('쿨러 핀 세척', True, 2, None), ('팬 최대 운전', True, 2, 1), ('팬 속도 설정 70 %로 바꾼 팬 최대 운전', True, 1, 1), ('쿨러 핀 세척', False, 1, None), ('팬 최대 운전', False, 1, 1)]
+        ('쿨러 핀 세척', True, 2, None), ('팬 최대 운전', True, 2, 1), ('팬 최대 운전(팬 속도 설정 70 %로 바꿈)', True, 1, 1), ('쿨러 핀 세척', False, 1, None), ('팬 최대 운전', False, 1, 1)]
 
 
 def test_설비_값의_합인_지표는_설비_한_대를_공장_목표로_판정하지_않고_모든_설비의_건을_본다():

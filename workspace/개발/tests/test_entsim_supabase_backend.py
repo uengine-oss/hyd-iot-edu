@@ -68,7 +68,7 @@ def test_승인된_작업지시는_한_번_기록되고_같은_요청은_같은_
     body = work_order()
     first, again = ent.execute(body), ent.execute(body)
     assert again['id'] == first['id'] and first['system'] == 'sys:cmms'
-    assert sql(ent_dsn, 'SELECT status, window_label FROM ent.work_orders WHERE id=%s', first['ref']) == [('배정됨', '즉시')]
+    assert sql(ent_dsn, 'SELECT status, window_label FROM ent.work_orders WHERE id=%s', first['ref']) == [('접수됨', '즉시')]
 
 
 def _refusals():
@@ -130,7 +130,7 @@ def test_정비_완료는_표준_부품을_실물에서_소모하고_실물이_�
         with pytest.raises(psycopg.Error) as err:
             ent.execute(complete)
         assert err.value.sqlstate == '22023' and '실물 0개' in str(err.value)
-        assert sql(ent_dsn, 'SELECT status FROM ent.work_orders WHERE id=%s', wo['ref']) == [('배정됨',)]
+        assert sql(ent_dsn, 'SELECT status FROM ent.work_orders WHERE id=%s', wo['ref']) == [('접수됨',)]
 
 
 def test_입고는_시간_근거를_입고_기록과_발주에_남기고_거래_설명에_붙인다(ent, ent_dsn):

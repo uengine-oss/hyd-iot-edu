@@ -119,7 +119,7 @@ def test_구매_카드는_AVL_부족_수량_원문_PR07_총비용_식으로_판�
     assert (not got) if problem is None else any(problem in g for g in got)
 
 
-def checks(notes='conflict', parts='needs_check', orders_finding='WO-1 과 WO-2 가 배정됨'):
+def checks(notes='conflict', parts='needs_check', orders_finding='WO-1 과 WO-2 가 접수됨'):
     return [{'area': 'equipment', 'state': 'observed', 'finding': '센서 값'}, {'area': 'work_orders', 'state': 'observed', 'finding': orders_finding},
             {'area': 'parts', 'state': parts, 'finding': '부품'}, {'area': 'work_notes', 'state': notes, 'finding': '메모'}]
 
@@ -128,8 +128,8 @@ def checks(notes='conflict', parts='needs_check', orders_finding='WO-1 과 WO-2 
     (checks(), None),
     (checks(notes='observed'), '정비 완료'),
     (checks(parts='observed'), '도착 예정'),
-    (checks(orders_finding='WO-1 만 배정됨'), '빠뜨림'),
-    (checks(orders_finding='WO-1 · WO-2 · WO-9 가 배정됨'), '없는 작업지시'),
+    (checks(orders_finding='WO-1 만 접수됨'), '빠뜨림'),
+    (checks(orders_finding='WO-1 · WO-2 · WO-9 가 접수됨'), '없는 작업지시'),
     (checks()[:3], '확인 영역'),
 ], ids=['맞음', '정비_완료_메모를_사실로', '도착_예정을_사실로', '열린_작업지시_누락', '없는_번호_지어냄', '영역_빠짐'])
 def test_교대_인계안은_업무_DB의_열린_작업지시와_도착_예정으로_판정한다(cs, problem):

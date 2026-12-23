@@ -43,7 +43,7 @@ def run(cat):
         for key, value in mapping.items():
             merged[key] = {**merged[key], **value} if isinstance(merged.get(key), dict) and key != 'start' else value
         return B.check(parsed, merged, {'catalog': cat, 'definition_id': did, 'version': '1', 'file_name': 'a.bpmn', 'xml_sha256': B.xml_sha256(xml),
-                                        'ai': lambda tool, agent, pattern, names: policy.student_slot(did, tool, agent, pattern, names=names), **ctx})
+                                        'ai': lambda tool, agent, pattern, names: policy.student_slot(tool, agent, pattern, names=names), **ctx})
     return run
 
 
@@ -166,6 +166,46 @@ def test_11회차_다시_써_오라고_되돌아가는_교대_그림이_통과�
     out = run(SHIFT, SHIFTING)
     assert ok(out)['loopPolicy'] == 'guarded'
     assert out['steps']['A2'] == {'role': '인계자', 'role_from': 'lane'} and out['steps']['A3'] == {'role': '인수자', 'role_from': 'lane'}
+    assert out['notices'] == [], '길마다 고른 것이 하나씩이면 알릴 것이 없다'
+
+
+def test_다시_써_오라는_길을_빠뜨린_교대_그림은_등록되지만_어느_길로_가는지_미리_알린다(run):
+    """등록은 되고, 돌릴 때 「보완 요청」을 누르면 말없이 취소로 끝났다(2026-12-23 11회차 실습 그림 점검)."""
+    from student_drawing import SHIFT_F, SHIFT_N
+    xml = make('Process_shift', '내 교대 인수인계', ['AI 에이전트', '인계자', '인수자'], SHIFT_N, [f for f in SHIFT_F if f[0] != 'F5'], (), {'G1': 'F6'})
+    out = run(xml, {**SHIFTING, 'flows': {k: v for k, v in SHIFTING['flows'].items() if k != 'F5'}})
+    ok(out)
+    assert [(n['where']['id'], n['reason']) for n in out['notices']] == [('F6', '「인계자 검토」에서 「보완 요청」 · 「인계 반려」를 고르면 모두 이 길로 갑니다. 따로 보내려면 화살표를 하나 더 그리고 언제 그 길로 갈지 고르세요')], out['notices']
+
+
+@pytest.mark.parametrize('body, lost', [
+    ('{work_order.said.plan}. 네 시간 세웁니다.', None), ('{work_order.ref} · {approval_reason}', None), ('{asset}를 세웁니다', None),
+    ('{work_order.sad.plan}', '{work_order.sad.plan}'), ('{work_order.said.when}', '{work_order.said.when}'), ('{workorder.said.plan}', '{workorder.said.plan}'), ('{goods_receipt.said}', '{goods_receipt.said}')])
+def test_메일에_틀린_값_이름을_적으면_등록하기_전에_짚고_넣을_값을_권한다(run, body, lost):
+    """2026-12-24 9~11회차: 이름이 틀려도 등록이 되고, 정비 요청을 등록한 뒤에 메일을 못 보내 그 단계가 멈췄다."""
+    n = [('startEvent', 'S1', '정비 알림', 0, 0, MSG), ('task', 'A1', '계획', 0, 1), ('userTask', 'A2', '승인', 1, 2), ('exclusiveGateway', 'G1', '승인?', 1, 3), ('serviceTask', 'A3', '정비 요청 등록', 2, 4), ('endEvent', 'E1', '정비팀에 넘김', 2, 5),
+         ('serviceTask', 'A5', '반려 보고', 1, 5), ('endEvent', 'E2', '반려', 1, 6)]
+    f = [('F1', 'S1', 'A1'), ('F2', 'A1', 'A2'), ('F3', 'A2', 'G1'), ('F4', 'G1', 'A3'), ('F5', 'G1', 'A5'), ('F6', 'A3', 'E1'), ('F7', 'A5', 'E2')]
+    m = {'start': alert('PM_DUE'), 'flows': {'F4': APPROVED}, 'tasks': {'A1': decide('agent:pm-plan'), 'A2': approve('설비보전팀장'), 'A5': report('반려'),
+                                                                        'A3': {'part': 'task:work-order', 'config': {'mail': {'to': 'production@hyd.local', 'subject': '안내', 'body': body}}}}}
+    out = run(make('Process_pm', '내 정기 정비', L, n, f, (), {'G1': 'F5'}), m)
+    assert {'value': 'work_order.said.plan', 'label': '언제 세우고 정비하는지'} in out['texts']['A3'], out['texts']
+    if lost is None:
+        return ok(out)
+    said = [p for p in out['problems'] if p.get('key') == 'mail']
+    assert not out['ok'] and len(said) == 1 and said[0]['where']['id'] == 'A3' and lost in said[0]['reason'] and '「넣을 값」에서 눌러 넣거나' in said[0]['reason'], out['problems']
+
+
+def test_발주_단계의_글에는_부품_번호_수량_금액을_맨_앞에_권한다(run):
+    """2026-12-24 10회차: 발주 메일에는 부품 번호와 개수가 꼭 들어가는데 「넣을 값」이 여덟 개에서 잘려 두 값이 보이지 않아, 학생이 {approved_part_no} · {approved_qty} 를 손으로 쳤다."""
+    n = [('startEvent', 'S1', '부족 알림', 0, 0, MSG), ('task', 'A1', '발주안', 0, 1), ('userTask', 'A2', '승인', 1, 2), ('exclusiveGateway', 'G1', '승인?', 1, 3), ('serviceTask', 'A3', '발주 넣기', 2, 4), ('endEvent', 'E1', '발주 끝', 2, 5),
+         ('serviceTask', 'A5', '반려 보고', 1, 5), ('endEvent', 'E2', '반려', 1, 6)]
+    f = [('F1', 'S1', 'A1'), ('F2', 'A1', 'A2'), ('F3', 'A2', 'G1'), ('F4', 'G1', 'A3'), ('F5', 'G1', 'A5'), ('F6', 'A3', 'E1'), ('F7', 'A5', 'E2')]
+    m = {'start': alert('SPARE_BELOW_MIN'), 'flows': {'F4': APPROVED}, 'tasks': {'A1': decide('agent:spare-buy'), 'A2': approve('구매 담당'), 'A5': report('반려'),
+                                                                         'A3': {'part': 'svc:erp-po', 'config': {'mail': {'to': 'supply@hyd.local', 'subject': '발주', 'body': '{approved_part_no} {approved_qty}개를 주문합니다'}}}}}
+    out = run(make('Process_spare', '내 예비품 구매', L, n, f, (), {'G1': 'F5'}), m)
+    assert [x['label'] for x in out['texts']['A3']] == ['승인한 부품 번호', '승인한 수량', '승인한 금액', '승인한 공급사', '발주 번호'], out['texts']['A3']
+    assert not [x for x in out['texts']['A5'] if x['value'].startswith('approved_')] and not [p for p in out['problems'] if p.get('key') == 'mail'], out
 
 
 def test_효과가_모자라면_다시_판단으로_되돌아가는_그림이_통과한다(run):
@@ -317,6 +357,21 @@ def test_승인을_빼먹은_그림은_승인_없이_움직인다고_말한다(r
     assert any('「냉각 명령」 앞에 사람 승인 단계가 없습니다. 승인 없이 설비나 업무 시스템을 움직이는 흐름은 등록할 수 없습니다' in r for r in said(out, 'Activity_2cm')), said(out)
 
 
+def test_승인을_건너뛰는_옆길이_있으면_그_화살표를_짚는다(run):
+    """2026-12-24 9회차 실습 그림: 승인 단계가 있는데 판단에서 명령으로 바로 가는 화살표를 하나 더 그리면, 이미 승인으로 정한 단계를 「승인으로 바꾸세요」라고 했다."""
+    out = run(make('P', '옆길', L, cool_n, [*cool_f, ('X9', 'Activity_0ai', 'Activity_2cm')], cool_t, {'Gateway_1a': 'Flow_7'}), COOL)
+    assert said(out, 'Activity_2cm') == ['사람 승인을 거치지 않고 여기로 오는 길이 있습니다. 승인 없이 설비나 업무 시스템을 움직이는 흐름은 등록할 수 없습니다. '
+                                         '「원인 진단 · 조치 제안」에서 바로 오는 화살표를 지우거나, 그 길도 승인 단계를 거치게 그리세요'], said(out)
+    late = [f if f[0] != 'Flow_10' else ('Flow_10', 'Activity_5nt', 'Activity_2cm') for f in cool_f]      # 승인이 늦어 알리러 나간 길이 명령으로 이어진 것도 승인을 거치지 않은 길이다
+    out = run(make('P', '늦으면 명령', L, [n for n in cool_n if n[1] != 'Event_3e'], late, cool_t, {'Gateway_1a': 'Flow_7'}), COOL)
+    assert any('「승인 지연 알림」에서 바로 오는 화살표를 지우거나' in x for x in said(out, 'Activity_2cm')), said(out)
+
+
+def test_승인_자리의_사람_단계를_다른_종류로_정하면_승인으로_바꾸라고_한다(run):
+    out = run(make('P', '종류', L, cool_n, cool_f, cool_t, {'Gateway_1a': 'Flow_7'}), changed(COOL, tasks={'Activity_1ok': human(text('a'), role='운전원')}))
+    assert any('「운전원 승인」이 승인하는 단계면 그 단계 종류를 승인으로 바꾸세요' in x for x in said(out, 'Activity_2cm')), said(out)
+
+
 def test_마름모를_빼먹은_그림은_반려해도_명령이_나간다고_말한다(run):
     n, f = without(cool_n, cool_f, {'Gateway_1a', 'Activity_4rj', 'Event_2e'}, [('X1', 'Activity_1ok', 'Activity_2cm')])
     out = run(make('P', '마름모 없음', L, n, f, cool_t), COOL)
@@ -367,15 +422,18 @@ def test_레인에_고른_역할이_승인을_맡고_단계에서_고른_역할�
     assert run(COOL1, lane)['steps']['Activity_1ok'] == {'role': '생산관리자', 'role_from': 'step'}
 
 
-def test_내가_만든_교대_에이전트는_제공_그림에서는_되고_내_그림에서는_검사가_먼저_말한다(run, cat, monkeypatch):
+def test_내가_만든_교대_에이전트는_내가_그린_그림에도_제공_그림에도_붙는다(run, cat, monkeypatch):
+    """11회차: 자기 스킬을 붙인 자기 에이전트를 자기가 그린 교대 그림에 붙여 한 건을 돌린다. 흐름 이름은 판정에 쓰지 않는다 — 전에는 그림이 달라도
+    「흐름 구분 이름」을 ShiftHandover 로 적으면 통과하고, 다른 이름이면 막혔다."""
     monkeypatch.setitem(cat, 'agents', cat['agents'] + [{'id': 'agent:u-1', 'name': '내 인계 에이전트', 'goal': '', 'tools': []}])
     mine = changed(SHIFTING, tasks={'A1': {'part': 'handover:task:draft', 'agent': 'agent:u-1'}})
-    assert ['내가 그린 그림의 인계안은 「교대 인수인계 에이전트」에게 맡기세요' in r for r in said(run(SHIFT, mine), 'A1')] == [True]
+    for did in ('Process_shift', 'ShiftHandover'):
+        ok(run(SHIFT, mine, did))
     given = copy.deepcopy(CP.HANDOVER['mapping'])
     for task in given['tasks'].values():
         if task.get('agent'):
             task['agent'] = 'agent:u-1'
-    ok(run(CP.HANDOVER['xml'], given, CP.HANDOVER_IMPORT_ID))
+    ok(run(CP.HANDOVER['xml'], given, 'ShiftHandover'))
 
 
 @pytest.mark.parametrize('fields, words', [

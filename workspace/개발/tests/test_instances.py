@@ -601,7 +601,7 @@ def test_예비품_구매_흐름C는_입고를_기다리는_동안_공급사가_
         assert world.values(pid).get('goods_receipt') is None and world.row(pid, 'T_gr')['status'] == 'CANCELLED'
         assert any('[지연]' in n['title'] for n in notes()), '납기 초과는 금액과 상관없이 구매팀장에게 보고한다'
     with psycopg.connect(world.dsn) as db:
-        assert db.execute('SELECT status, delay_d FROM ent.purchase_requests WHERE id = %s', (ref,)).fetchone() == ('승인됨 → 발주', 5), '입고 전이라 발주는 열려 있다'
+        assert db.execute('SELECT status, delay_d FROM ent.purchase_requests WHERE id = %s', (ref,)).fetchone() == ('발주함 · 입고 대기', 5), '입고 전이라 발주는 열려 있다'
     assert world.incident(pid).state == 'ESCALATED'
     assert world.api('GET', '/api/scenario/status')[1]['scenarios']['C']['events'][0]['enabled'] is False
 

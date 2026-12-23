@@ -124,6 +124,24 @@ def test_또_울린_경보를_보낸_쪽에도_어디에_적었는지_말한다(
     assert again["route"]["text"] == "같은 설비에서 같은 경보로 연 처리 건이 아직 진행 중이라 새로 열지 않고 그 처리 건에 적었습니다(또 울림 1번째). 새 처리 건은 그 처리 건이 끝난 뒤에 울린 경보부터 열립니다"
 
 
+def test_답을_잃고_같은_번호로_다시_시작하면_그때_연_처리_건을_돌려주고_값이_다르면_까닭을_말한다(portal):
+    """2026-12-24 바쁜 PC: 처리 건은 열렸는데 답이 30초를 넘겨 화면이 다시 물었고, 서버는 오류(409)만 주어 학생이 그 처리 건으로 갈 길이 없었다."""
+    from student_drawing import L, make, report
+    nodes = [("startEvent", "S", "시작", 1, 0), ("serviceTask", "R", "결과 보고", 2, 1), ("endEvent", "E", "끝", 2, 2)]
+    portal.deploy(make("Process_note", "내 메모", L, nodes, [("F1", "S", "R"), ("F2", "R", "E")]), {
+        "name": "내 메모", "start": {"kind": "human", "fields": [{"key": "note", "text": "메모", "type": "text"}]}, "lanes": {}, "timers": {}, "flows": {},
+        "tasks": {"R": report("알림", "{note}", "메모")}}, "Process_note")
+
+    def start(note="팬 소리가 큼", **kw):
+        return portal.client.post("/api/instances/start", json={"definition_id": "Process_note", "version": "1", "event_id": "flow-1", "variables": {"note": note}, **kw})
+    first, again = start(), start()
+    assert (first.status_code, again.status_code) == (200, 200), again.json()
+    assert again.json()["proc_inst_id"] == first.json()["proc_inst_id"] and len(portal.repo.instances) == 1
+    other = start("기름이 샘")
+    assert other.status_code == 409 and "그때 보낸 값이나 판본이 지금과 다릅니다" in other.json()["detail"], "다른 값으로 시작한 줄 알게 옛 처리 건을 조용히 주지 않는다"
+    assert start("기름이 샘", event_id="flow-2").json()["proc_inst_id"] != first.json()["proc_inst_id"] and len(portal.repo.instances) == 2
+
+
 def test_사람이_할_일만_달라고_하면_그_조회를_쓰고_잘렸으면_알린다(portal, monkeypatch):
     monkeypatch.setattr(portal.repo, "people_workitems", lambda tenant, status, limit: [{"id": str(i), "status": status} for i in range(limit)], raising=False)
     got = portal.client.get("/api/todolist?people=true&status=IN_PROGRESS&limit=3")

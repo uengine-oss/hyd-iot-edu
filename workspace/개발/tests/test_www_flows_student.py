@@ -153,6 +153,10 @@ def test_이름이_같은_다른_그림이면_덮기_전에_묻는다(W, view):
     p.set_input_files('#flowFile', {'name': 'spare.bpmn', 'mimeType': 'application/xml', 'buffer': other.encode()}); p.locator('#flowImport').click(); p.wait_for_selector('#flowAsNew'); assert mapping(W) == d.S6
     p.locator("#flowList [data-open='c3_pm']").click(); p.locator('#flowImportOpen').click(); assert p.evaluate("document.querySelector('#flowFile').files[0].name") == 'spare.bpmn'      # 다른 줄을 보고 와도 고른 파일이 남는다
     p.locator('#flowImport').click(); p.locator('#flowAsNew').click(); p.wait_for_selector('#flowPlan .row'); assert p.locator('#flowPlan .row').count() == 22 and mapping(W) == d.S6 and len(W.api('GET', '/api/flows')[1]['drafts']) == 5
+    # 이름만 다른 그림: 어느 이름이 부딪혔는지 말하고, 사라진 단계가 없으면 「0개의 설정이 없어집니다」라고 하지 않는다
+    renamed, asked = re.sub(r'(<bpmn:participant [^>]*name=")[^"]*', r'\1내 둘째 경보', d.COOL1), "() => document.querySelector('#flowAsNew').closest('.alert').parentElement.innerText"
+    p.locator('#flowImportOpen').click(); p.set_input_files('#flowFile', {'name': 'second.bpmn', 'mimeType': 'application/xml', 'buffer': renamed.encode()}); p.locator('#flowImport').click(); p.wait_for_selector('#flowAsNew')
+    said = p.evaluate(asked); assert '「내 둘째 경보」' in said and '설정이 없어집니다' not in said, said
 
 
 def test_그림은_늘_학생이_그린_배치_그대로이고_지우고_다시_만들면_새_그림이다(W, view):
@@ -242,6 +246,74 @@ def test_시작_창은_설비를_고르고_지금_시각이_채워지며_닫아�
     box.locator("[data-sv='work_notes']").fill('팬 소리가 큼'); box.locator('[data-go]').click(); expect(box.locator("[data-err='sv.shift_label']")).to_have_text('적으세요.'); assert not hasattr(W.repo, 'started')
     box.locator('[data-start-close]').click(); primary(p).click(); expect(box.locator("[data-sv='work_notes']")).to_have_value('팬 소리가 큼'); box.locator("[data-sv='shift_label']").fill('야간 → 주간'); box.locator('[data-go]').click(); expect(p.locator('#flowNote a.go')).to_have_text('처리 건에서 보기')
     v = W.repo.started['variables']; assert v['asset'] == 'HYD-01' and re.search(r'T\d\d:\d\d:00[+-]\d\d:\d\d$', v['as_of'])
+
+
+def test_시작의_답이_늦으면_못_했다고_하지_않고_다시_누르면_같은_요청으로_값을_고치면_새_요청으로_보낸다(W, view):
+    """2026-12-24 11회차 실습 그림: 처리 건은 열렸는데 창은 「처리 건을 시작하지 못했습니다」라고 하며 그대로 있었다."""
+    p = view(); p.locator("#flowList [data-open='shift_handover']").click(); primary(p).click(); box = p.locator('#flowsStart'); box.locator("[data-sv='asset']").select_option('HYD-01')
+    box.locator("[data-sv='work_notes']").fill('팬 소리가 큼'); box.locator("[data-sv='shift_label']").fill('야간 → 주간')
+    # 요청은 서버에 닿고 답만 늦는다(시간 한도에 걸린 것과 같은 오류) — 두 번 그런 뒤 세 번째에 답이 온다
+    p.evaluate("""() => { const real = window.fetch; let late = 2; window.fetch = async (u, o) => { const r = await real(u, o); if (String(u).includes('/instances/start') && late-- > 0) throw new DOMException('late', 'AbortError'); return r; }; }""")
+    said = box.locator('[data-start-msg]'); go = box.locator('[data-go]')
+    go.click(); expect(said).to_contain_text('답이 늦어 시작됐는지 아직 모릅니다'); expect(said).not_to_contain_text('시작하지 못했습니다'); first = W.repo.started['event_id']
+    go.click(); p.wait_for_timeout(300); assert W.repo.started['event_id'] == first, '그대로 다시 누르면 같은 요청이라 두 건이 열리지 않는다'
+    box.locator("[data-sv='work_notes']").fill('팬 소리가 큼. 기름도 뜨거움'); go.click(); expect(p.locator('#flowNote a.go')).to_have_text('처리 건에서 보기')
+    assert W.repo.started['event_id'] != first and W.repo.started['variables']['work_notes'].endswith('뜨거움'), '고쳐 적은 값이 앞 요청에 묻히지 않는다'
+
+
+def test_메일_내용에_정비_요청의_값을_단추로_넣고_틀린_이름은_등록하기_전에_짚는다(W, view):
+    """값 이름을 외워 적다 틀리면 등록은 되고, 정비 요청을 등록한 뒤에 멈췄다(2026-12-24 10회차 실습)."""
+    W.add('Process_1', d.COOL2, mapping=d.S9); p = view(); pick(p, 'Process_1'); step(p, 'Activity_7wo'); box = p.locator('#flowStep'); body = box.locator("[data-f='cfg.mail.body']")
+    box.locator('.flow-mail > summary').click(); box.locator("[data-f='cfg.mail.to']").fill('production@hyd.local'); box.locator("[data-f='cfg.mail.subject']").fill('정비 안내'); body.fill('안내드립니다. ')
+    box.get_by_role('button', name='언제 세우고 정비하는지').click(); expect(body).to_have_value('안내드립니다. {work_order.said.plan}')
+    p.wait_for_function("document.querySelector('#flowHead [data-flow-saved]')"); saved(p)
+    assert mapping(W)['tasks']['Activity_7wo']['config']['mail']['body'] == '안내드립니다. {work_order.said.plan}' and '여기서 쓸 수 없는 이름입니다' not in box.inner_text()
+    body.fill('{work_order.sad.plan}'); body.blur(); expect(box).to_contain_text('{work_order.sad.plan}은 여기서 쓸 수 없는 이름입니다', timeout=9000)
+
+
+SPILLS = """() => { const r = n => n.getBoundingClientRect(), said = n => [...n.querySelectorAll('tspan')].map(t => t.textContent.trim()).join('/'), all = [...document.querySelectorAll('#view-flows .flow-canvas .djs-shape')];
+  const boxes = all.filter(g => !g.classList.contains('is-lane') && g.querySelector(':scope > .djs-visual > rect') && g.querySelector('text')).map(g => ({ t: said(g), box: r(g.querySelector('.djs-visual > rect')), b: r(g.querySelector('text')) }));
+  const labels = all.filter(g => /_label$/.test(g.dataset.elementId) && g.querySelector('text')).map(g => ({ t: said(g), b: r(g.querySelector('text')) })), hit = (a, b) => a.left + 1 < b.right && b.left + 1 < a.right && a.top + 1 < b.bottom && b.top + 1 < a.bottom;
+  const out = boxes.filter(x => x.b.top < x.box.top || x.b.bottom > x.box.bottom || x.b.left < x.box.left || x.b.right > x.box.right).map(x => '넘침 ' + x.t);
+  labels.forEach((x, i) => { labels.slice(i + 1).forEach(y => { const near = { left: x.b.left - 5, right: x.b.right + 5, top: x.b.top, bottom: x.b.bottom }; if (hit(near, y.b)) out.push(`포갬 ${x.t} × ${y.t}`); }); boxes.forEach(y => { if (hit(x.b, y.box)) out.push(`포갬 ${x.t} × 상자 ${y.t}`); }); all.filter(g => g.classList.contains('is-lane') && g.querySelector('text')).forEach(g => { if (hit(x.b, r(g.querySelector('text')))) out.push(`포갬 ${x.t} × 차선 ${said(g)}`); }); });
+  // 이름표 위로 선이 지나가지 않는다: 선의 토막(waypoints)을 화면 좌표로 옮겨 견준다
+  const V = document.querySelector('#flowPicture')._flow.D.viewer, m = V.get('canvas')._viewport.getScreenCTM(), px = p => [m.a * p.x + m.e, m.d * p.y + m.f];
+  V.get('elementRegistry').filter(el => el.waypoints).forEach(el => el.waypoints.slice(1).forEach((p, i) => { const [ax, ay] = px(el.waypoints[i]), [bx, by] = px(p), line = { left: Math.min(ax, bx) - 1, right: Math.max(ax, bx) + 1, top: Math.min(ay, by) - 1, bottom: Math.max(ay, by) + 1 };
+    labels.forEach(x => { if (hit(x.b, line)) out.push(`선이 지나감 ${x.t} × ${el.id}`); }); }));
+  return { out, names: boxes.map(x => x.t), sizes: boxes.map(x => x.b.height / x.t.split('/').length) }; }"""
+
+
+def test_그림의_이름은_상자를_넘지_않고_이름표끼리_포개지지_않는다(W, view):
+    """2026-12-24 10 · 11회차 그림: 「정비 요청 등록 · 생산팀 알림」이 네 줄로 상자 밖에 나갔고, 시계의 「30분」과 갈림의 「이어받나?」가 한 덩어리로 읽혔으며, 시작의 긴 이름이 차선 이름을 덮었고,
+    시계의 「반나절」 위로 시계에서 나온 선이 지나갔다 — 줄여 보이는 만큼 글자만 키워 그린 탓이다."""
+    n = [('startEvent', 'S', '정비할 때가 됐다는 알림', 0, 0), ('task', 'A', '정비 계획 제안', 0, 1), ('userTask', 'B', '설비보전팀장 승인', 1, 2), ('exclusiveGateway', 'G', '승인했나?', 1, 3), ('serviceTask', 'W', '정비 요청 등록 · 생산팀 알림', 2, 4),
+         ('serviceTask', 'N', '생산관리자에게 지연 알림', 2, 3), ('serviceTask', 'R', '반려 보고', 1, 5), ('endEvent', 'E', '정비팀에 넘김', 2, 6), ('endEvent', 'E2', '반려 종결', 1, 6), ('endEvent', 'E3', '알림 보냄', 2, 2)]
+    f = [('F1', 'S', 'A'), ('F2', 'A', 'B'), ('F3', 'B', 'G'), ('F4', 'G', 'W', '승인'), ('F5', 'W', 'E'), ('F6', 'G', 'R', '반려'), ('F7', 'R', 'E2'), ('F8', 'T', 'N'), ('F9', 'N', 'E3')]
+    xml = d.make('Process_1', '내 정기 정비', d.L, n, f, [('T', 'B', '반나절')], {'G': 'F6'})
+    # bpmn.io 가 적어 두는 이름표 자리(11px 글자에 꼭 맞는 폭): 시계의 이름은 시계 오른쪽, 갈림의 이름은 갈림 아래 — 글자를 키우면 서로 닿는다
+    gx, gy, tx, ty = (float(re.search(rf'bpmnElement="{i}"><dc:Bounds x="([\d.]+)" y="([\d.]+)"', xml).group(k)) for i in 'GT' for k in (1, 2))
+    sx, sy = (float(re.search(rf'bpmnElement="S"><dc:Bounds x="([\d.]+)" y="([\d.]+)"', xml).group(k)) for k in (1, 2))
+    for i, x, y, w in (('T', tx + 40, ty + 22, 34), ('G', gx + 2, gy + 57, 46), ('S', sx + 18 - 63, sy + 43, 126)):
+        xml = re.sub(rf'(<bpmndi:BPMNShape id="{i}_di"[^>]*><dc:Bounds [^>]*/>)', rf'\1<bpmndi:BPMNLabel><dc:Bounds x="{x}" y="{y}" width="{w}" height="14" /></bpmndi:BPMNLabel>', xml)
+    W.add('Process_1', xml)
+    for w in (1280, 1440, 1920):
+        p = view(w); pick(p, 'Process_1'); p.wait_for_selector('#view-flows .flow-canvas .djs-label'); got = p.evaluate(SPILLS)
+        assert got['out'] == [] and max(got['sizes']) / min(got['sizes']) < 1.35, (w, got)
+        assert not [x for x in got['names'] if '생산관리자에/' in x or '설비보전팀/' in x], got['names']      # 꺾어야 하면 조사 앞에서
+
+
+def test_묶음_틀과_펼친_하위_프로세스_안의_이름표는_밀려나지_않는다(W, view):
+    """안에 다른 것을 담은 틀은 상자가 아니다 — 겹친 상자로 보면 그 안의 이름표를 밀어내거나 두 줄로 접고, 하위 프로세스의 이름을 가운데로 내려 안의 그림을 덮는다."""
+    n = [('startEvent', 'S', '경보', 0, 0), ('task', 'A', '진단 · 조치 제안', 0, 1), ('userTask', 'B', '운전원 승인', 1, 2), ('exclusiveGateway', 'G', '승인?', 1, 3), ('serviceTask', 'C', '냉각 명령', 1, 4), ('endEvent', 'E', '끝남', 1, 5), ('endEvent', 'E2', '반려 종결', 2, 5)]
+    xml = d.make('Process_1', '내 쿨러 경보', d.L, n, [('F1', 'S', 'A'), ('F2', 'A', 'B'), ('F3', 'B', 'G'), ('F4', 'G', 'C', '승인'), ('F5', 'C', 'E'), ('F6', 'G', 'E2', '반려')], default={'G': 'F6'})
+    box = lambda i, x, y, w, h, more='': f'<bpmndi:BPMNShape id="{i}_di" bpmnElement="{i}"{more}><dc:Bounds x="{x}" y="{y}" width="{w}" height="{h}" /></bpmndi:BPMNShape>'
+    xml = xml.replace('</bpmn:process>', '<bpmn:subProcess id="Sub" name="정비 준비"><bpmn:startEvent id="SubS" name="준비 시작" /></bpmn:subProcess><bpmn:group id="Grp" /></bpmn:process>', 1)
+    xml = xml.replace('</bpmndi:BPMNPlane>', box('Sub', 240, 415, 260, 130, ' isExpanded="true"') + box('SubS', 340, 455, 36, 36) + box('Grp', 780, 90, 330, 130) + '</bpmndi:BPMNPlane>', 1)
+    W.add('Process_1', xml); p = view(1440); pick(p, 'Process_1'); p.wait_for_selector('#view-flows .flow-canvas .djs-label')
+    got = p.evaluate("""() => { const reg = document.querySelector('#flowPicture')._flow.D.viewer.get('elementRegistry'), r = n => n.getBoundingClientRect(), out = {};
+        for (const i of ['SubS', 'G', 'E', 'E2']) { const own = r(reg.getGraphics(i).querySelector('.djs-visual > *')), t = r(reg.getGraphics(i + '_label').querySelector('text')); out[i] = [Math.round(t.x + t.width / 2 - own.x - own.width / 2), Math.round(t.y - own.bottom), reg.getGraphics(i + '_label').querySelectorAll('tspan').length]; }
+        const sub = r(reg.getGraphics('Sub').querySelector('.djs-visual > rect')), name = r(reg.getGraphics('Sub').querySelector('text')); out.Sub = Math.round(100 * (name.y - sub.y) / sub.height); return out; }""")
+    assert all(abs(got[i][0]) <= 4 and -3 <= got[i][1] <= 14 and got[i][2] == 1 for i in ('SubS', 'E', 'E2')) and got['Sub'] < 20, str(got)
 
 
 def test_좁은_창에서도_넘치지_않고_고른_글이_보인다(W, view):

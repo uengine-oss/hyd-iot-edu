@@ -57,7 +57,7 @@ def test_process의_승인된_작업지시는_업무_DB에_한_번_기록되고_
     assert again.status_code == 200 and again.json()['id'] == first.json()['id']
     with psycopg.connect(stack.dsn) as db:
         (status,) = db.execute('SELECT status FROM ent.work_orders WHERE id=%s', (first.json()['ref'],)).fetchone()
-    assert status == '배정됨'
+    assert status == '접수됨'
 
 
 @pytest.mark.parametrize('body, status, reason', [

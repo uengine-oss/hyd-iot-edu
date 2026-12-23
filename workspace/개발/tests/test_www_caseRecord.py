@@ -123,6 +123,15 @@ def test_결과_카드는_끝_이벤트_이름이_끝이면_끝난_곳을_따로
     assert 'data-tone="danger"' not in rejected and '<span class="tag">반려</span>' in rejected
 
 
+def test_넘겨받는_글은_문장마다_한_줄이고_적은_메모는_적은_줄_그대로다():
+    """2026-12-24 11회차: 인계안 요약이 아홉 줄 한 덩어리였고, 세 줄로 적은 작업 메모는 한 문단으로 이어 붙었다. 시각 · 소수의 점은 문장 끝이 아니다."""
+    memo = '2호기 정비 날 잡혔다고 들음\n상자는 치워 놨다고 들음'
+    text = '기준시각은 12. 23. 23:19이며 유온은 48.2 ℃입니다(최신 시각은 근거 참조). 작업지시 2건은 모두 접수됨입니다. 다음 교대는 완료 기록을 대조하세요.'
+    got = run(FILES, "out([DATA.memo, DATA.text].map(t => [...hydTaskDetail.reading({ handover_summary: t }, { instance: {} }).matchAll(/<li>(.*?)<\\/li>/g)].map(m => m[1])))", {'memo': memo, 'text': text})
+    assert got[0] == memo.split('\n'), got[0]
+    assert len(got[1]) == 3 and got[1][0].startswith('기준시각은') and got[1][0].endswith('참조).') and ' '.join(got[1]).replace(' ', '') == text.replace(' ', ''), got[1]
+
+
 def test_워커가_아직_가져가지_않은_AI_단계는_사람_단계로_그리지_않는다():
     """독립 검토 가-4: AI 에이전트가 맡은 작업 행은 워커가 가져가기 전 잠깐 agent_orch 가 비어 있다 — 그 순간 사람 단계(승인 대기)로 보였다."""
     wis = [{'id': 'w1', 'activity_id': 'T_agent', 'activity_name': '원인 진단', 'start_date': T, 'status': 'IN_PROGRESS', 'agent_orch': None, 'agent_mode': None, 'user_id': 'agent:cooling'}]
@@ -158,7 +167,7 @@ def test_바로_하라고_낸_정비_요청의_시기는_어디서나_요청한_
         wis = [{'id': 'w1', 'activity_id': 'T_wo', 'activity_name': '정비 요청 등록', 'tool': 'enterprise:WO_CREATE', 'start_date': T, 'end_date': T, 'output': {'work_order': {'ref': 'WO-1', 'ok': True, 'after': after}}}]
         return run(FILES, "const s = hydRecord.build(DATA, { agents: [], people: [] }, []).steps.find(s => s.title === '정비 요청 등록'); out(s.sections.find(x => x && x.title === '등록한 정비 요청').body.replace(/<[^>]+>/g, '|').replace(/[|]+/g, '|'))", view(wis, ['T_wo']))
     one = said({'id': 'WO-1', 'asset': 'HYD-01', 'task': '쿨러 핀 세척', 'window_label': '즉시'})
-    many = said({'orders': [{'ref': f'WO-{i}', 'asset': f'HYD-0{i}', 'window_label': '즉시', 'status': '배정됨'} for i in (1, 2)]})
+    many = said({'orders': [{'ref': f'WO-{i}', 'asset': f'HYD-0{i}', 'window_label': '즉시', 'status': '접수됨'} for i in (1, 2)]})
     assert '|시기|요청한 때 바로|' in one and many.count('|요청한 때 바로|') == 2 and '즉시' not in one + many, (one, many)
 
 
@@ -487,6 +496,38 @@ def test_정상_보고가_해제를_기다리게_한_사건은_보고가_닫았�
     said = run(FILES, "out(hydResultReport.incidentMeaning(DATA.report, DATA.incident, {state: 'ok'}))", {'report': report, 'incident': incident})
     assert said == expected, said
     assert '이 보고로 사건을 종결했습니다' not in said
+
+
+def test_도중에_나간_알림은_흐름에서_고른_역할의_이름으로_누구에게_알렸는지_말한다():
+    """2026-12-24 9회차 실습 그림: 「생산관리자에게 알림」을 그리고 생산관리자를 골랐는데 줄은 「담당자에게 알렸습니다」였다. 고른 역할이 보이지 않으면 고른 것이 먹혔는지 알 수 없다."""
+    rep = {'outcome': '승인 지연', 'level': 'info', 'verdict': 'info', 'notice': True, 'title': 'HYD-01 운전원 승인', 'summary': '운전원 승인을 1분째 기다리고 있습니다', 'notification_count': 1}
+    def line(variables=(), **more):
+        v = view([{'id': 'w1', 'activity_id': 'N', 'activity_name': '생산관리자에게 알림', 'tool': 'process:report', 'start_date': T, 'end_date': T,
+                   'output': {'result_report': {**rep, **more}}}], ['N'], variables=variables)
+        return run(FILES, "const s = hydRecord.build(DATA, { agents: [], people: [] }, []).steps.find(s => s.title === '생산관리자에게 알림'); out([s.sentence, JSON.stringify(s.sections)])", v)
+    said, detail = line(notified=['생산관리자'])
+    assert said == '담당자(생산관리자)에게 알렸습니다 — 운전원 승인을 1분째 기다리고 있습니다' and '담당자(생산관리자) 1명에게 보냄' in detail, (said, detail)
+    assert line()[0].startswith('담당자에게 알렸습니다 — '), '고른 역할이 없는 보고는 처리 건의 담당자에게 간다'
+    # 그 뒤에 나온 결과가 앞의 알림 줄을 바꾸지 않는다: 회복한 건의 늦은 알림 줄이 승인하기도 전에 「경보가 풀리고 기준 안으로 돌아왔습니다」라고 했다
+    assert line(variables=[('recovered', True)], notified=['생산관리자'])[0] == said
+    # 반려한 까닭을 알리는 마지막 갈래의 알림(다른 길이 남지 않아 notice 표시가 없다)도 누구에게 알렸는지 말한다
+    assert line(notice=False, outcome='알림', summary='이번에는 세우지 않습니다', notified=['생산관리자'])[0] == '담당자(생산관리자)에게 알렸습니다 — 이번에는 세우지 않습니다'
+    # 결과 보고를 더 알릴 역할(그림에서 정한 설비보전팀장)이 있으면 그 사람에게도 갔다고 말한다
+    assert line(notice=False, outcome='미달', level='fail', summary='', notified=['설비보전팀장'])[0] == '「미달」로 보고했습니다. 담당자(설비보전팀장)에게도 알렸습니다'
+
+
+def test_글을_비운_보고는_무엇으로_보고했는지_말하고_결과_상자가_같은_낱말을_되풀이하지_않는다():
+    """2026-12-24 10회차 실습 그림: 보고 글을 비운 반려가 진행 상황에는 「HYD-02 처리 결과」, 결과 상자에는 「반려」 알약 아래 굵은 「반려」, 승인 줄에 또 「반려」로 나왔다."""
+    rep = {'outcome': '반려', 'level': 'rejected', 'verdict': 'rejected', 'title': 'HYD-02 처리 결과', 'summary': '', 'notes': []}
+    rows = [{'id': 'w0', 'activity_id': 'A', 'activity_name': '팀장 승인', 'tool': 'task:select-or-reject', 'start_date': T, 'end_date': T, 'output': {'approval': '반려', 'approval_reason': '생산이 밀렸습니다', 'approved_by': 'user:me'}},
+            {'id': 'w1', 'activity_id': 'R', 'activity_name': '반려 보고', 'tool': 'process:report', 'start_date': T, 'end_date': T, 'output': {'result_report': rep}}]
+    v = view(rows, ['A', 'R'], variables=[('result_report', rep)])
+    v['approvals'] = [{'workitem': 'w0', 'activity_id': 'A', 'by': 'user:me', 'decision': '반려', 'reason': '생산이 밀렸습니다', 'at': T}]
+    assert run(FILES, "out(hydRecord.build(DATA, { agents: [], people: [] }, []).steps.find(s => s.title === '반려 보고').sentence)", v) == '「반려」로 보고했습니다'
+    alone = run(FILES, "out(hydResultReport.html(DATA))", view(rows[1:], ['R'], variables=[('result_report', rep)]))
+    assert '<div class="result-main">반려</div>' in alone, '상자에 다른 줄이 없으면 결론을 그대로 둔다'
+    beside = run(FILES, "window.hydApprove = { records: () => [{ step: { activity_id: 'A', activity_name: '팀장 승인' }, no: true, by: 'user:me', role: 'role:maint-mgr', t: DATA.instance.end_date, reason: '생산이 밀렸습니다' }] }; out(hydResultReport.html(DATA))", v)
+    assert 'result-main' not in beside and '생산이 밀렸습니다' in beside and beside.count('반려') == 2, beside
 
 
 def test_진행_상황의_줄은_줄_옆에_보이는_시각_차례로_서서_시각이_거꾸로_읽히지_않는다():

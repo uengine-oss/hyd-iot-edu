@@ -183,6 +183,15 @@ def _late(minutes):
     return w
 
 
+def test_한_시간이_넘게_남은_기한은_시간으로_말한다(panel):
+    """2026-12-24 10회차 실습 그림: 기한을 반나절 · 하루로 정한 승인 화면이 「지연 알림까지 720분」 · 「1440분」이라고 했다."""
+    w = Panel('승인')
+    for x in w.view['workitems']:
+        if x['activity_id'] == 'B_overdue': x['due_date'] = S.T(-12 * 3600 - (datetime.now(timezone.utc) - S.NOW).total_seconds())
+    shown = text(panel(w), '#todoPanel .turn-eyebrow')
+    assert re.search(r'지연 알림까지 1[12]시간( 5\d분)?$', shown.strip()), shown
+
+
 def test_기한이_지나면_남은_시간이_있던_자리와_목록에_얼마나_늦었는지가_온다(panel):
     before = panel('승인')
     assert '지연 알림까지' in text(before, '#todoPanel .turn-eyebrow') and '늦음' not in text(before, '#instList')

@@ -4,7 +4,7 @@
 """
 import pytest
 
-from conftest import MIGRATIONS
+from conftest import MIGRATIONS, SEED
 
 AUDIT_CLEANUP = '20261030000068'
 HEALTH_FIXES = '20261030000069'
@@ -515,3 +515,49 @@ def test_진행_중이던_교대_처리_건의_역할_묶음에_남은_지운_�
                                 {'name': '에이전트', 'endpoint': 'agent:handover'}]
         assert now['P-DONE'] == old and now['P-NULL'] is None and now['P-OTHER'] == [{'name': '운전원', 'endpoint': 'role:operator'}]
 
+
+STATUS_NAMES = '20261224000301'
+OLD_NAMES = ('배정됨', '승인됨 → 발주')
+
+
+def test_이미_쓰던_DB의_정비_요청과_발주는_화면과_같은_상태_이름이_되고_그_뒤에도_취소되며_AI가_쓴_글은_그때_그대로다(scratch_db):
+    """2026-12-24 11회차: 같은 상태를 사람은 화면에서 「접수됨」으로, AI 에이전트는 업무 DB 에서 「배정됨」으로 읽었다. 옛 이름으로 등록한 요청 · 발주를 실제 업무 함수로 만들어 두고
+    새 마이그레이션을 넣은 뒤, 되돌리기가 지금 줄을 그대로 받아들이는지까지 본다."""
+    import uuid
+    from datetime import datetime, timezone
+    import psycopg
+    from psycopg.types.json import Jsonb
+    from entsim.supabase_backend import SupabaseEnterprise
+    ent = SupabaseEnterprise(lambda: psycopg.connect(scratch_db, connect_timeout=5))
+    act = lambda skill, asset, **more: {'decision': 'DEC-' + uuid.uuid4().hex[:12], 'option': 'opt-1', 'skill': skill, 'asset': asset, 'by': 'user:me', **more}      # noqa: E731
+    said, when = '정비 요청 1건은 ‘배정됨’ 상태입니다', datetime(2026, 12, 1, tzinfo=timezone.utc)
+    with _db_before(scratch_db, STATUS_NAMES) as conn:
+        conn.execute(SEED.read_text(encoding='utf8'))
+        order = ent.execute(act('skill:schedule-maintenance', 'HYD-01', params={'task': '쿨러 핀 세척', 'window': '즉시'}))
+        buy = ent.execute(act('skill:procure-part', 'HYD-03', params={'supplier': 'sup:b', 'part_no': 'P-PMP-SEAL', 'qty': 6}))
+        assert (order['after']['status'], buy['after']['status']) == OLD_NAMES, '고치기 전 상태'
+        conn.execute("INSERT INTO bpm_proc_inst(proc_inst_id, proc_def_id, tenant_id, status, start_date, variables_data, current_activity_ids, updated_at) "
+                     "VALUES ('P-1', 'c3_cooling', 'hyd', 'COMPLETED', now(), %s, %s, %s)", (Jsonb([{'key': 'work_order', 'value': {'after': order['after']}}, {'key': 'handover_summary', 'value': said}]), [], when))
+        conn.execute("INSERT INTO todolist(id, proc_inst_id, activity_id, status, tenant_id, output) VALUES (gen_random_uuid(), 'P-1', 'T_wo', 'DONE', 'hyd', %s)",
+                     (Jsonb({'work_order': {'after': order['after']}, 'text': said}),))
+        conn.execute("ALTER TABLE bpm_proc_inst DISABLE TRIGGER USER"); conn.execute("UPDATE bpm_proc_inst SET updated_at=%s", (when,)); conn.execute("ALTER TABLE bpm_proc_inst ENABLE TRIGGER USER")
+        path = next(MIGRATIONS.glob(STATUS_NAMES + '_*.sql'))
+        for _ in range(2):                                                     # 다시 적용해도 같다
+            conn.execute(path.read_text(encoding='utf8'))
+        assert conn.execute('SELECT status FROM ent.work_orders WHERE id=%s', (order['ref'],)).fetchone() == ('접수됨',)
+        assert conn.execute('SELECT status FROM ent.purchase_requests WHERE id=%s', (buy['ref'],)).fetchone() == ('발주함 · 입고 대기',)
+        same = [conn.execute(f'SELECT to_jsonb(w) = t.after FROM {table} w JOIN ent.transactions t ON t.id = %s WHERE w.id = %s', (tx['id'], tx['ref'])).fetchone()[0]
+                for table, tx in (('ent.work_orders', order), ('ent.purchase_requests', buy))]
+        assert same == [True, True], '함께 취소하기 · 일정 변경은 지금 줄을 거래 때의 사진과 통째로 견준다'
+        values, touched = conn.execute("SELECT variables_data, updated_at FROM bpm_proc_inst WHERE proc_inst_id='P-1'").fetchone()
+        output = conn.execute("SELECT output FROM todolist WHERE proc_inst_id='P-1'").fetchone()[0]
+        assert values[0]['value']['after']['status'] == output['work_order']['after']['status'] == '접수됨' and values[1]['value'] == output['text'] == said, (values, output)
+        assert touched == when, '이름만 바뀐 처리 건이 방금 고친 것처럼 되지 않는다'
+        on = conn.execute("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgenabled = 'D' AND tgrelid IN ('todolist'::regclass, 'bpm_proc_inst'::regclass)").fetchone()
+        assert on == (0,), '잠깐 끈 트리거가 꺼진 채 남지 않는다'
+        left = conn.execute("SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'ent' AND p.prosrc ~ %s UNION ALL "
+                            "SELECT table_name || '.' || column_name FROM information_schema.columns WHERE table_schema = 'ent' AND column_default ~ %s", ('|'.join(OLD_NAMES),) * 2).fetchall()
+        assert left == [], left
+        for tx, back in ((order, 'skill:cancel-work-order'), (buy, 'skill:cancel-purchase-request')):
+            assert ent.execute({'decision': tx['decision'], 'skill': back, 'by': 'user:me', 'params': {'ref': tx['ref']}, 'compensates': tx['id']})['compensates'] == tx['id']
+        assert ent.execute(act('skill:schedule-maintenance', 'HYD-01', params={'task': '쿨러 핀 세척', 'window': '즉시'}))['after']['status'] == '접수됨'

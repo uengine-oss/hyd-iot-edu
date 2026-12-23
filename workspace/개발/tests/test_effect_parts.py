@@ -10,9 +10,9 @@ NOW = datetime(2026, 10, 30, 6, 0, tzinfo=timezone.utc)
 
 # ---------------------------------------------------------------- 결과 보고 측정값
 @pytest.mark.parametrize('reading, name, unit, limit', [
-    ({'tag': 'EPS1', 'value': 2.81, 'op': '<', 'limit': 3.5, 'ok': True}, '모터 전력 (EPS1)', ' kW', '< 3.5 kW'),
-    ({'tag': 'PS1', 'value': 181.96, 'op': '>=', 'limit': 165.0, 'ok': True}, '토출 압력 (PS1)', ' bar', '≥ 165 bar'),
-    ({'tag': 'VS1', 'value': 0.61, 'op': '<', 'limit': 1.2, 'ok': True}, '팬 진동 (VS1)', ' mm/s', '< 1.2 mm/s'),
+    ({'tag': 'EPS1', 'value': 2.81, 'op': '<', 'limit': 3.5, 'ok': True}, '모터 전력 (EPS1)', ' kW', '3.5 kW 아래'),
+    ({'tag': 'PS1', 'value': 181.96, 'op': '>=', 'limit': 165.0, 'ok': True}, '토출 압력 (PS1)', ' bar', '165 bar 이상'),
+    ({'tag': 'VS1', 'value': 0.61, 'op': '<', 'limit': 1.2, 'ok': True}, '팬 진동 (VS1)', ' mm/s', '1.2 mm/s 아래'),
 ], ids=['모터 전력은 kW', '토출 압력', '팬 진동'])
 def test_시운전_측정값은_온톨로지_센서_이름과_설비_모형의_단위로_보인다(reading, name, unit, limit):
     """P4-06: 전에는 모터 전력이 W 로 나왔다(설비 모형 · 성과 지표는 kW)."""

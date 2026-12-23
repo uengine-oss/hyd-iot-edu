@@ -10,10 +10,11 @@ import pytest
 
 import case_world as S
 import memory_world as M
-from memory_world import ME, buy, fan, wash
-from procsvc import inbox, instances, main
+from memory_world import COURSE, ME, buy, fan, wash
+from procsvc import approval_part, inbox, instances, main
 from test_engine_after import JUDGE, APPROVE, COMMAND, OBSERVE, late_then_stuck
-from student_drawing import line
+from student_drawing import L, MSG, OK, line, make, report
+from test_engine_scenes import OPEN_CHOICE, PROPOSE, propose, say
 
 
 @pytest.fixture(scope='module')
@@ -277,6 +278,88 @@ def test_사람이_적어_끝낸_건은_무엇을_적었는지를_결과로_보�
     card = re.sub(r'\s+', ' ', p.inner_text('#caseTop .case-result'))
     assert '인수 확인 기록 완료' in card and '인수자에게 전달' in card and '필터 교체까지 확인했습니다' in card and '남지 않은' not in card, card
     p.close()
+
+
+def test_되돌려_보낸_교대는_무엇을_되물었고_어떻게_끝났는지가_한_사람에_한_줄로_이어진다(browser):
+    """2026-12-24 11회차 그림의 끝 화면: 제목과 칸 이름이 네 번 되풀이되고 「설비 조치·발주·정비 완료가 아닌 인계 확인입니다: 아니요」가 있었으며, 정작 넘긴 글은 보이지 않았다."""
+    w = S.World('인계검토')
+    v, forms = w.view, w.view['definition']['forms']
+    tick = '설비 조치·발주·정비 완료가 아닌 인계 확인입니다'
+    form = next(f for f in forms.values() if any(x['key'] == 'sender_decision' for x in f['fields_json']))
+    form['fields_json'].append({'key': 'communication_only', 'type': 'boolean', 'text': tick})
+    row = next(a for a in v['workitems'] if a['activity_id'] == 'A2')
+    first = {**row, 'id': 'A2-first', 'status': 'DONE', 'start_date': S.T(200), 'end_date': S.T(180), 'output': {'sender_decision': 'revise', 'sender_notes': '입고 예정과 실제 재고를 구분해 주세요', 'communication_only': False}}
+    row.update(status='DONE', start_date=S.T(120), end_date=S.T(100), output={'sender_decision': 'approve', 'sender_notes': '고친 글을 넘깁니다', 'communication_only': True})
+    v['workitems'].append(first)
+    v['instance'].update(status='COMPLETED', end_date=S.T(90), end_event='E', end_label='이어받음', current_activity_ids=[])
+    p = browser.new_page(viewport={'width': 1366, 'height': 1000})
+    p.add_init_script(S.ES)
+    p.route('**/*', w.answer)
+    p.goto('http://127.0.0.1:18/index.html')
+    p.wait_for_function('() => window.hydMenu && window.hydInbox && hydInbox.me()', timeout=20000)
+    S.opened(p, w)
+    said = p.evaluate("() => [...document.querySelectorAll('#caseTop .case-result > section > .kv > dd')].map(d => d.innerText.split('\\n').map(x => x.trim()).filter(Boolean))")
+    assert len(said) == 2 and said[0][0].startswith('보완 요청 · ') and said[0][1:] == ['입고 예정과 실제 재고를 구분해 주세요'], said
+    assert said[1][0].startswith('인수자에게 전달 · ') and said[1][1:] == ['고친 글을 넘깁니다', tick], said
+    card = p.locator('#caseTop .case-result')
+    assert card.locator('.result-main').inner_text() == '이어받음' and '아니요' not in card.inner_text(), card.inner_text()
+    summary = v['instance']['variables_data'] and next(x['value'] for x in v['instance']['variables_data'] if x['key'] == 'handover_summary')
+    fold = card.locator('details.fold')
+    assert fold.count() >= 1 and not fold.first.evaluate('d => d.open')
+    fold.first.locator('summary').first.click()
+    fold.first.locator('.rd-lines > li').first.wait_for()      # 접기는 바로 열리고 속 글은 다음 장면에 그려진다
+    text = re.sub(r'\s+', '', fold.first.inner_text())
+    assert re.sub(r'\s+', '', summary)[-24:] in text and '입고예정과실제재고를구분해주세요' not in text, text[:400]
+    assert fold.first.locator('.rd-lines > li').count() >= 3, '받는 사람이 하나씩 짚을 수 있게 문장마다 한 줄이다'
+    p.close()
+
+
+def test_결과_보고_없이_끝난_건은_마지막에_무엇이_됐는지를_결론으로_말한다(world, screen):
+    """2026-12-24 10회차 정기 정비 그림: 끝 이름은 「정비팀에 넘김」인데 결과 칸은 「처리 완료 · 모든 단계를 마쳤습니다」라 그래서 무엇이 됐는지 알 수 없었다."""
+    c = no_report(world, '정비팀에 넘김')
+    c.approve('승인', 'skill:fin-wash', 'role:operator', '핀을 씻습니다')
+    world.settle()
+    lead, whole = ending(world, screen, c, '정비팀에 넘김')
+    assert '정비 요청' in lead and '등록했습니다' in lead and '모든 단계를 마쳤습니다' not in whole and '핀을 씻습니다' in whole, whole
+
+
+def test_결과_보고_없이_반려로_끝난_건은_아무것도_실행하지_않았다고_말한다(world, screen):
+    """사람이 직접 시작한 흐름은 반려 뒤에 결과 보고가 없어도 등록된다(경보 흐름은 등록 검사가 막는다)."""
+    n = [("startEvent", "S", "시작", 0, 0), ("task", "A1", "제안", 0, 1), ("userTask", "A2", "운전원 승인", 1, 2), ("exclusiveGateway", "G", "승인?", 1, 3),
+         ("serviceTask", "R", "결과 보고", 2, 4), ("endEvent", "E", "끝", 2, 5), ("endEvent", "E2", "이번에는 안 함", 1, 5)]
+    f = [("F1", "S", "A1"), ("F2", "A1", "A2"), ("F3", "A2", "G"), ("F4", "G", "R", "승인"), ("F5", "R", "E"), ("F6", "G", "E2", "반려")]
+    m = {"name": "내 제안", "start": {"kind": "human", "fields": []}, "lanes": {}, "timers": {}, "flows": {"F4": OK, "F6": {"default": True}},
+         "tasks": {"A1": PROPOSE, "A2": OPEN_CHOICE("운전원"), "R": report("알림", "승인했습니다", "결과")}}
+    world.deploy(make("Process_p", "내 제안", L, n, f, (), {"G": "F6"}), m, "Process_p")
+    inst = world.rt.start_definition("Process_p", "1", "req-1", {})
+    world.tick()
+    c = M.Case(world, inst["proc_inst_id"], None, None)
+    propose(world, c, "1", "2")
+    say(world, c, "운전원 승인", approval_part.REJECT)
+    world.settle()
+    lead, whole = ending(world, screen, c, '이번에는 안 함')
+    assert lead == '「운전원 승인」에서 반려해 아무것도 실행하지 않고 끝났습니다' and '모든 단계를 마쳤습니다' not in whole, whole
+
+
+def no_report(world, end):
+    """결과 보고 단계가 없는 흐름: 판단 → 승인 → 정비 요청 등록 → end(반려하면 보고하고 끝난다)."""
+    n = [("startEvent", "S", "경보", 0, 0, MSG), ("task", "A1", "판단", 0, 1), ("userTask", "A2", "승인", 1, 2), ("exclusiveGateway", "G", "승인?", 1, 3),
+         ("serviceTask", "W", "정비 요청 등록", 2, 4), ("endEvent", "E", end, 2, 5), ("serviceTask", "X", "반려 보고", 1, 5), ("endEvent", "E2", "반려 종결", 1, 6)]
+    f = [("F1", "S", "A1"), ("F2", "A1", "A2"), ("F3", "A2", "G"), ("F4", "G", "W", "승인"), ("F5", "W", "E"), ("F6", "G", "X", "반려"), ("F7", "X", "E2")]
+    m = {"name": "내 정비", "start": {"kind": "alert", "patterns": ["COOLER_DEGRADATION"]}, "lanes": {}, "timers": {}, "flows": {"F4": OK, "F6": {"default": True}},
+         "tasks": {"A1": JUDGE, "A2": APPROVE, "W": COURSE["c3_cooling"][2]["tasks"]["T_wo"], "X": report("반려", "반려했습니다. {approval_reason}")}}
+    world.deploy(make("Process_w", "내 정비", L, n, f, (), {"G": "F6"}), m, "Process_w")
+    c = world.alert()
+    c.judge([wash()])
+    return c
+
+
+def ending(world, screen, c, end):
+    """(결론 문장, 결과 칸 전체). 목록 · 머리 · 결과 칸이 같은 말로 끝을 부르는지도 본다."""
+    s = screen(world, c)
+    card = s.p.locator('#caseTop .case-result')
+    assert card.locator('.tag').inner_text() == s.p.locator('#instDetail .case-title .tag').inner_text() == end, card.inner_text()
+    return card.locator('.result-main').inner_text(), card.inner_text()
 
 
 # ---------------------------------------------------------------- 되돌리기

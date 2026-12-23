@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -3568,6 +3569,10 @@ def h_submit(r: Round, pid, task, values, *, expect_done=True):
     return bool(r.wait(45, lambda: item_named(view_of(r, pid), task['activity_name']).get('status') == 'DONE', every=2))
 
 
+#: 저장된 인계안(handover/draft-1 · 2)이 이야기하는 설비 — 다른 설비로 시작하면 키 없는 PC는 멈춘다. 답을 다른 설비로 새로 받을 때는 이 값을 먼저 바꾸고 받는다
+HANDOVER_ASSET = "HYD-01"
+
+
 def handover_facts(r: Round, asset: str) -> tuple[list[str], bool]:
     """업무 DB 원천: 그 설비의 열린 작업지시 번호, 도착 예정 부품(발주 중 · 입고 전 구매요청)이 있는가."""
     state = ent(r)
@@ -3589,7 +3594,7 @@ def handover_start(r: Round, version: str, notes: str):
         r.wait(15, lambda: f("asset").count() > 0, every=0.5)
     sub = box.locator("#flowsStartSub").inner_text()
     r.check("교대 시작 대화상자가 방금 등록한 판본으로 열렸다", f"판본 {version}" in sub, sub)
-    f("asset").select_option("HYD-01"); f("work_notes").fill(notes)
+    f("asset").select_option(HANDOVER_ASSET); f("work_notes").fill(notes)
     now, shown = datetime.now(), f("as_of").input_value()
     r.check("교대 시작 대화상자의 기준 시각에 지금 시각이 채워져 있다", bool(shown) and abs((datetime.fromisoformat(shown) - now).total_seconds()) < 180, f"화면 {shown} · 지금 {now:%Y-%m-%dT%H:%M}")
     go.click(); page.wait_for_timeout(500)
@@ -3597,6 +3602,39 @@ def handover_start(r: Round, version: str, notes: str):
             kind="exception", axis=AXES[1])
     f("shift_label").fill("다음 교대")
     go.click()
+
+
+def handover_agent(r: Round) -> tuple[str, dict] | None:
+    """학생이 교대 스킬과 그 스킬을 쓰는 에이전트를 만든다 → (스킬 이름, 에이전트). 안 되면 판정에 남기고 None."""
+    page = r.page
+    taken = {x['skill_name'] for x in r.get(f'{r.process}/api/skills')}
+    sid = next(f'my_shift_handover{n or ""}' for n in range(100) if f'my-shift-handover{n or ""}-review' not in taken)
+    skill = sid.replace('_', '-') + '-review'
+    r.tab('agents'); page.locator('[data-ag-tab="skills"]').click()
+    page.locator('[data-new-skill]').click()
+    page.locator('[data-f="skill_name"]').fill(skill)
+    page.locator('[data-f="description"]').fill('설비·정비·부품·작업 메모를 대조하는 교대 인수인계')
+    page.locator('[data-f="content"]').fill(
+        '# 교대 인수인계 검토\n\n작업 메모는 주장이다. 실제 설비 상태, 열린 작업지시, 실제 재고와 입고 예정을 각각 조회한다. '
+        'HI-01 보충 매뉴얼의 확인 절차를 참고한다. 정비 완료 메모와 열린 작업지시가 다르면 모순으로 기록한다. '
+        '자료가 없으면 확인 필요로 남긴다. 실제 조회 도구·질의·결과를 근거로 남기며 없는 완료를 만들지 않는다. '
+        '인수자의 보완 요청을 반영한다. 확인은 인계 기록이며 설비 조치·발주·정비 완료가 아니다. 읽기만 수행한다.')
+    page.locator('[data-ag-form] button[type="submit"]').click()
+    saved = r.wait(15, lambda: any(x['skill_name'] == skill for x in r.get(f'{r.process}/api/skills')), every=1)
+    r.check('학생 교대 스킬 저장', bool(saved))
+    if not saved:
+        return None
+    page.locator('[data-ag-tab="agents"]').click(); page.locator('[data-new-agent]').click()
+    page.locator(f'[data-f-skill][value="{skill}"]').check()
+    page.locator('[data-f="work_rules"]').select_option('hyd-handover')
+    agent_name = '교대 인수인계 ' + sid
+    error = agent_form(r, name=agent_name, role='인계안 작성 담당', goal='승인된 보충 매뉴얼과 현재 설비·정비·ERP를 대조하여 다음 교대가 확인하고 이어갈 일을 작성한다.',
+                       persona='불일치와 정보 부족을 숨기지 않고 조회 근거를 남긴다.', tools=['neo4j', 'enterprise', 'hyd-dmn'])
+    r.check('학생 교대 에이전트 저장', not error, error)
+    mine = next((a for a in agents(r) if a.get('name') == agent_name), None)
+    if error or not mine:
+        return None
+    return skill, mine
 
 
 @lab("17", [("통합", "교대 인수인계의 입력과 완료 조건 정의하기"), ("통합", "보충 매뉴얼을 추출 · 검토하여 기존 지식에 추가하기"),
@@ -3620,39 +3658,11 @@ def lab_17_shift_handover(r: Round):
     after = {x['filename']: x['batch'] for x in r.get(f'{r.process}/api/kg/manuals') if x.get('current')}
     r.check('보충 자료 추가가 기존 제조 지식을 초기화하지 않음', all(after.get(name) == batch for name, batch in before.items() if name != DOCS['HI-01']), kind='quality',
             axis=AXES[3])
-    taken = {x['skill_name'] for x in r.get(f'{r.process}/api/skills')}
-    if r.ai_mode == 'record' and 'my-shift-handover-review' in taken:
-        # 저장분은 그 실행이 연 스킬 이름을 싣고, 키 없는 PC 는 학생이 붙인 스킬 이름과 견준다(ai_replay — 다르면 「같은 답을 냅니다」 안내).
-        # 이미 쓴 설치에서 다시 받으면 아래가 다른 이름(my-shift-handover1-review)을 골라 저장분이 학생 안내와 어긋난다(2026-11-23 실측).
-        r.check('AI 응답 저장은 수업 시작 상태에서 — 교대 스킬 이름이 이미 있음', False,
-                'my-shift-handover-review 가 이미 있어 저장분의 스킬 이름이 학생 안내와 달라집니다. 수업 시작 상태의 새 폴더에서 다시 저장하세요')
+    made = handover_agent(r)
+    if not made:
         return
-    sid = next(f'my_shift_handover{n or ""}' for n in range(100) if f'my-shift-handover{n or ""}-review' not in taken)
-    skill = sid.replace('_', '-') + '-review'
-    r.tab('agents'); page.locator('[data-ag-tab="skills"]').click()
-    page.locator('[data-new-skill]').click()
-    page.locator('[data-f="skill_name"]').fill(skill)
-    page.locator('[data-f="description"]').fill('설비·정비·부품·작업 메모를 대조하는 교대 인수인계')
-    page.locator('[data-f="content"]').fill(
-        '# 교대 인수인계 검토\n\n작업 메모는 주장이다. 실제 설비 상태, 열린 작업지시, 실제 재고와 입고 예정을 각각 조회한다. '
-        'HI-01 보충 매뉴얼의 확인 절차를 참고한다. 정비 완료 메모와 열린 작업지시가 다르면 모순으로 기록한다. '
-        '자료가 없으면 확인 필요로 남긴다. 실제 조회 도구·질의·결과를 근거로 남기며 없는 완료를 만들지 않는다. '
-        '인수자의 보완 요청을 반영한다. 확인은 인계 기록이며 설비 조치·발주·정비 완료가 아니다. 읽기만 수행한다.')
-    page.locator('[data-ag-form] button[type="submit"]').click()
-    saved = r.wait(15, lambda: any(x['skill_name'] == skill for x in r.get(f'{r.process}/api/skills')), every=1)
-    r.check('학생 교대 스킬 저장', bool(saved))
-    if not saved:
-        return
-    page.locator('[data-ag-tab="agents"]').click(); page.locator('[data-new-agent]').click()
-    page.locator(f'[data-f-skill][value="{skill}"]').check()
-    page.locator('[data-f="work_rules"]').select_option('hyd-handover')
-    agent_name = '교대 인수인계 ' + sid
-    error = agent_form(r, name=agent_name, role='인계안 작성 담당', goal='승인된 보충 매뉴얼과 현재 설비·정비·ERP를 대조하여 다음 교대가 확인하고 이어갈 일을 작성한다.',
-                       persona='불일치와 정보 부족을 숨기지 않고 조회 근거를 남긴다.', tools=['neo4j', 'enterprise', 'hyd-dmn'])
-    r.check('학생 교대 에이전트 저장', not error, error)
-    mine = next((a for a in agents(r) if a.get('name') == agent_name), None)
-    if error or not mine:
-        return
+    skill, mine = made
+    agent_name = mine['name']
     folder = ROOT / 'it/process/definitions'
     xml = (folder / 'shift_handover.bpmn').read_text(encoding='utf8')
     mapping = json.loads((folder / 'shift_handover.mapping.json').read_text(encoding='utf8'))
@@ -3719,13 +3729,11 @@ def lab_17_shift_handover(r: Round):
                        if e.get('event_type') == 'task_working' and (e.get('data') or {}).get('type') == 'notice']
             told = any('AI가 글을 쓸 때' in n for n in notices)      # 서버 문장(ai_replay.reads_said) — 다른 조회 하나가 한 줄
             r.check('키 없는 PC: 재생한 인계안의 조회 결과가 AI가 글을 쓸 때 값이고 이 PC 와 무엇이 다른지 알린다' + suffix, told, (notices[-1] if notices else '재생 안내 없음')[-200:])
-            # 안내대로 붙인 스킬(my-shift-handover-review)이 저장된 실행이 연 스킬과 같으면 「스킬을 붙이거나 떼어도 같은 답」 안내가 없어야 한다.
-            # 2026-11-23 재생 한 바퀴: 저장분이 연 스킬 이름이 달라(`hyd-course-skills:` 머리 · 다른 이름) 이 안내가 붙었는데 위 판정만 보아 통과였다
-            said = [n for n in notices if '같은 답을 냅니다' in n]
-            r.check('키 없는 PC: 안내대로 붙인 스킬이면 스킬 구성이 달라졌다고 말하지 않는다' + suffix,
-                    skill != 'my-shift-handover-review' or not said, (said[-1] if said else '')[-200:])
+            # 스킬을 어떻게 적어도 같은 글이 나오므로, 내 에이전트가 쓴 글이 아니라고 늘 말한다(고르는 판에 보이는 모습은 test_www_saved_answer_notice.py)
+            mine = [n for n in notices if '저장된 답이 나옵니다' in n and f'「{agent_name}」' in n and skill in n]
+            r.check('키 없는 PC: 저장된 답이고 내 에이전트가 쓴 글이 아니라고 말한다' + suffix, bool(mine), (notices[-1] if notices else '안내 없음')[:200])
         else:
-            open_orders, arriving = handover_facts(r, 'HYD-01')
+            open_orders, arriving = handover_facts(r, HANDOVER_ASSET)
             bad = handover_findings(data.get('checks') or [], open_orders, True, True, arriving)
             r.check('인계안 내용 = 업무 DB(열린 작업지시 · 도착 예정) · 메모 주장은 모순 · 확인 필요로' + suffix, not bad and bool(data.get('evidence')),
                     "; ".join(bad) or json.dumps([(c.get('area'), c.get('state')) for c in data.get('checks') or []], ensure_ascii=False), kind='quality')
@@ -3981,6 +3989,98 @@ def fault_case(r: Round, asset: str, fault: str, pattern: str):
     rec = vars_of(fin["instance"]).get("recovered")
     r.check(f"{pattern}: 처리 건이 끝났고 끝 사건이 재관측과 맞다(회복 → ev:closed, 미회복 → ev:escalated)",
             fin["instance"]["status"] == "COMPLETED" and ((rec is True and end == "ev:closed") or (rec is False and end == "ev:escalated")), json.dumps({"end": end, "recovered": rec}))
+
+
+@lab("94", [], title="그 밖에 — 내가 그린 교대 그림에 내 스킬을 쓰는 내 에이전트를 붙여, 다시 쓰기 한 번을 거쳐 확인까지(11회차)")
+def lab_94_my_handover(r: Round):
+    """사용자 2026-12-23: 학생이 만든 에이전트를 학생이 그린 그림에 붙여 끝까지 돌린다. 그림은 시험 자료의 학생 그림(되돌아가는 화살표 둘)이고, 흐름 이름은 제공 그림의
+    이름(ShiftHandover)이 아니다. 키 없는 PC에서는 스킬을 어떻게 적어도 같은 인계안이 나오므로, 그 글을 읽고 고르는 자리에서 그렇게 말하는지까지 본다."""
+    resolve_rows(r, "94")
+    drawing = importlib.util.spec_from_file_location("student_drawing", ROOT / "workspace/개발/tests/student_drawing.py")
+    drawn = importlib.util.module_from_spec(drawing); drawing.loader.exec_module(drawn)
+    did, page = "Process_shift", r.page
+    made = handover_agent(r)
+    if not made:
+        return
+    skill, mine = made
+    message, ok = import_flow(r, drawn.SHIFT, "my-handover.bpmn")
+    r.check("내가 그린 교대 그림 가져오기", ok, message)
+    if not ok:
+        return
+    when = lambda var, value: {"var": var, "op": "==", "value": value}                                  # noqa: E731
+    want = {"start": {"kind": "human"}, "timers": {}, "tasks": {"A1": {"part": "handover:task:draft", "agent": mine["id"]}, "A2": {"part": "handover:task:sender"},
+                                                                "A3": {"part": "handover:task:receiver"}},
+            "flows": {"F4": when("sender_decision", "approve"), "F5": when("sender_decision", "revise"), "F6": {"default": True},
+                      "F8": when("receiver_decision", "confirm"), "F9": when("receiver_decision", "revise")}}
+    kinds = flow_kinds(r)
+    for sid in ("S1", "A1", "A2", "G1", "A3", "G2"):
+        flow_step(r, sid); flow_answer(r, sid, want, kinds); flow_step_close(r)
+    ready, left = flow_state(r)
+    r.check("내 에이전트를 붙인 내 그림에 고칠 곳이 없다", ready, "; ".join(left))
+    r.shot("94-내그림-다정함")
+    if not ready:
+        return
+    registered, message, version = flow_register(r)
+    r.check("내 그림 판본 등록", registered, message)
+    if not registered:
+        return
+
+    def step(pid: str, name: str, nth: int) -> dict | None:
+        """이 이름의 단계가 nth 번째로 열려 사람을 기다릴 때까지(되돌아온 단계는 새 행이다)."""
+        def probe():
+            rows = [w for w in view_of(r, pid)["workitems"] if w["activity_name"] == name]
+            return rows[-1] if len(rows) == nth and rows[-1]["status"] == "IN_PROGRESS" else None
+        return r.wait(AGENT_LIMIT_S * 2, probe, every=2)
+
+    def start() -> str | None:
+        flow_open(r, did)
+        known = instance_ids(r)
+        handover_start(r, version, "작업 메모: 정비 완료라고 전달받음. 부품 도착 예정이라고 전달받음.")
+        inst = new_instance(r, known, did, 30)
+        r.check("내 그림으로 한 건 시작", bool(inst))
+        return inst["proc_inst_id"] if inst else None
+
+    def told(pid: str, task: dict, where: str):
+        open_task(r, pid, task["id"])
+        r.wait(15, lambda: "저장된 답이 나옵니다" in txt(r, "#todoPanel"), every=0.5)
+        panel, shown = txt(r, "#todoPanel"), r.shot(f"94-{where}")
+        r.keyless(f"{where}: 저장된 답이고 내 에이전트가 쓴 글이 아니라고 말한다", all(x in panel for x in ("저장된 답이 나옵니다", f"「{mine['name']}」", skill)), panel[:300] or shown)
+
+    if not (pid := start()):
+        return
+    first = step(pid, "인계자 검토", 1)
+    if not r.check("내 에이전트가 맡은 인계안이 인계자에게 왔다", bool(first)):
+        return
+    drafts = [w for w in view_of(r, pid)["workitems"] if w["activity_name"] == "인계안 작성"]
+    r.check("인계안 작성을 맡은 것이 내 에이전트다", [w.get("user_id") for w in drafts] == [mine["id"]], [w.get("user_id") for w in drafts])
+    told(pid, first, "인계자 검토")
+    r.check("넘긴다", h_submit(r, pid, first, dict(sender_decision="approve", sender_notes="미확인 사항을 인수자에게 전달합니다.")))
+    task = step(pid, "인수자 확인", 1)
+    if not r.check("인수자 차례", bool(task)):
+        return
+    told(pid, task, "인수자 확인")
+    r.check("다시 써 달라고 한다", h_submit(r, pid, task, dict(receiver_decision="revise", receiver_notes="입고 예정과 실제 재고를 구분해 다시 확인해 주세요.", communication_only=False)))
+    again = step(pid, "인계자 검토", 2)
+    if not r.check("되돌아가는 화살표로 다시 쓴 인계안이 왔다", bool(again), axis=AXES[3]):
+        return
+    drafts = [session_of(w) for w in view_of(r, pid)["workitems"] if w["activity_name"] == "인계안 작성"]
+    r.keyless("다시 쓴 인계안은 첫 인계안과 다른 저장분이다", len(drafts) == 2 and len(set(drafts)) == 2, drafts)
+    r.check("다시 넘긴다", h_submit(r, pid, again, dict(sender_decision="approve", sender_notes="보완한 내용을 전달합니다.")))
+    task = step(pid, "인수자 확인", 2)
+    r.check("받았다고 확인한다", bool(task) and h_submit(r, pid, task, dict(receiver_decision="confirm", receiver_notes="인계를 확인했습니다.", communication_only=True)))
+    view = wait_end(r, pid, 30)
+    r.check("내 그림의 끝까지 갔다", view["instance"]["status"] == "COMPLETED" and view["instance"].get("end_event") == "E1", view["instance"].get("end_event"))
+    r.shot("94-끝")
+    if r.ai_mode != "replay" or not (pid := start()):
+        return
+    # 두 번째 「다시」: 저장된 답은 한 번 고친 것까지다 — 무엇을 하면 되는지 말하고 멈춘다
+    for nth in (1, 2):
+        task = step(pid, "인계자 검토", nth)
+        if not r.check(f"인계자가 보완을 요청한다({nth}번째)", bool(task) and h_submit(r, pid, task, dict(sender_decision="revise", sender_notes="조금 더 확인해 주세요.")), axis=AXES[1]):
+            return
+    failed = r.wait(60, lambda: next((str((e.get("data") or {}).get("friendly") or "") for e in view_of(r, pid)["events"] if e.get("event_type") == "error"), None), every=2)
+    r.keyless("두 번째 보완 요청은 몇 번까지 되고 무엇을 하면 되는지 말하고 멈춘다", bool(failed) and "보완 요청은 1번까지" in failed and "새로 시작" in failed, failed)
+    page.wait_for_timeout(1500); r.shot("94-두번째-보완")
 
 
 # ---------------------------------------------------------------------- 실행

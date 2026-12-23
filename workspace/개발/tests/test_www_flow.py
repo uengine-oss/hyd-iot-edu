@@ -311,3 +311,57 @@ def test_흐름_그림은_도구_막대가_그림_칸_밖에_서므로_맨_위_�
             b.close()
     finally:
         served.close()
+
+
+def test_끝난_건의_그림은_닿은_끝이_보이고_전체_흐름은_이름대로_전체가_보이며_대화상자_안의_알림은_가려지지_않는다():
+    """2026-12-24 9~11회차: ① 끝 원을 줄 오른쪽 끝에 놓은 그림은 마지막 단계 둘레만 보여 끝이 화면 밖이었다 — 끝까지 갔는지 눈으로 볼 수 없다. ② [전체 흐름]을 눌러도 긴 그림은 한쪽만 나와
+    [화면에 맞춤]을 한 번 더 눌러야 했다. ③ 옆 판(모달 대화상자)이 열려 있을 때 뜬 알림은 그 밑에 깔려 보이지 않았다. 실제 index.html · flow.js · bpmn-js 를 실제 브라우저로 잰다."""
+    import student_drawing as d
+    from fastapi import FastAPI
+    from fastapi.staticfiles import StaticFiles
+    from playwright.sync_api import sync_playwright
+    from conftest import WWW, Served
+    n = [('startEvent', 'S', '정비 알림', 0, 0), ('task', 'A', '정비 계획 제안', 0, 1), ('userTask', 'B', '설비보전팀장 승인', 1, 2), ('exclusiveGateway', 'G', '승인?', 1, 3), ('serviceTask', 'W', '정비 요청 등록', 2, 4), ('serviceTask', 'R', '반려 보고', 1, 4),
+         ('endEvent', 'E', '정비팀에 넘김', 2, 11), ('endEvent', 'E2', '반려 종결', 1, 5)]
+    f = [('F1', 'S', 'A'), ('F2', 'A', 'B'), ('F3', 'B', 'G'), ('F4', 'G', 'W', '승인'), ('F5', 'G', 'R', '반려'), ('F6', 'W', 'E'), ('F7', 'R', 'E2')]
+    xml, act = d.make('Process_pm', '내 정기 정비', d.L, n, f, (), {'G': 'F5'}), [x for x in n if 'ask' in x[0]]
+    view = {'definition': {'processDefinitionId': 'Process_pm', 'version': '1', 'processDefinitionName': '내 정기 정비', 'roles': [], 'activities': [{'id': x[1], 'name': x[2], 'type': x[0]} for x in act],
+                           'events': [{'id': x[1], 'name': x[2], 'type': x[0]} for x in n if 'Event' in x[0]], 'gateways': [{'id': 'G', 'name': '승인?', 'type': 'exclusiveGateway'}], 'sequences': [{'id': x[0], 'source': x[1], 'target': x[2]} for x in f]},
+            'instance': {'proc_inst_id': 'p1', 'proc_inst_name': '내 정기 정비 HYD-02', 'status': 'COMPLETED', 'end_event': 'E'},
+            'workitems': [wi(i, 'DONE', f'2026-12-24T00:0{k}:00Z', end_date=f'2026-12-24T00:0{k + 1}:00Z') for k, i in enumerate('ABW')]}
+    app = FastAPI()
+    app.mount('/', StaticFiles(directory=WWW, html=True))
+    served = Served(app)
+    inside = """([sel, ids]) => { const box = document.querySelector(sel).getBoundingClientRect(), of = id => { const g = [...document.querySelectorAll(`${sel} [data-element-id="${id}"]`)].pop(); return g && g.getBoundingClientRect(); };
+        return Object.fromEntries(ids.map(id => { const r = of(id); return [id, !!r && r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1]; })); }"""
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            for width in (1280, 1440):
+                page = b.new_page(viewport={'width': width, 'height': 900})
+                page.route('**/svc/**', lambda route: route.fulfill(body=xml, content_type='application/xml') if route.request.url.endswith('/bpmn') else route.fulfill(json={}))
+                page.goto(served.url + '/index.html')
+                page.wait_for_function("() => typeof hydFlow !== 'undefined' && typeof UI !== 'undefined'")
+                page.evaluate("""view => { const host = document.createElement('div'); host.id = 'doneFlow'; host.style.width = innerWidth === 1280 ? '620px' : '780px'; document.querySelector('main .view.active').prepend(host); hydFlow.mount(host, view, { autoHeight: true }); }""", view)
+                page.wait_for_function("() => { const h = document.querySelector('#doneFlow'); return h._flow && h._flow.D && h._flow.D.viewer.get('canvas').zoom() > 0; }", timeout=20000)
+                page.wait_for_timeout(300)
+                assert page.evaluate(inside, ['#doneFlow .bpmn', ['E', 'E_label']]) == {'E': True, 'E_label': True}, width
+                page.locator('#doneFlow [data-flow-all]').click()
+                page.wait_for_function("() => { const w = document.querySelector('dialog.flow-dialog [data-flow-wait]'); return !w && document.querySelector('dialog.flow-dialog .djs-shape'); }", timeout=20000)
+                page.wait_for_timeout(300)
+                whole = page.evaluate(inside, ['dialog.flow-dialog .bpmn', [x[1] for x in n]])
+                assert all(whole.values()), (width, whole)
+                px = page.evaluate("() => Math.min(...[...document.querySelectorAll('dialog.flow-dialog .djs-shape:not(.is-lane) .djs-visual > rect ~ .djs-label')].map(t => t.getBoundingClientRect().height / t.querySelectorAll('tspan').length))")
+                assert px >= 9, (width, px)                                    # 전체를 맞춰도 상자의 글자는 줄어든 만큼 키워 그린다
+                page.evaluate("() => UI.toast('판 안에서 난 일', { tone: 'ok', timeout: 0 })")
+                page.wait_for_timeout(500)
+                seen = "() => { const t = document.querySelector('.toast'), r = t.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t.contains(at); }"
+                assert page.evaluate(seen), '알림이 열린 대화상자 밑에 깔렸다'
+                page.locator('dialog.flow-dialog [data-fd-close]').click()
+                page.wait_for_function("() => !document.querySelector('dialog.flow-dialog')")
+                page.wait_for_timeout(500)
+                assert page.evaluate("() => document.querySelector('#toaster').parentElement === document.body") and page.evaluate(seen)      # 닫힌 뒤에도 남은 시간만큼 보이고, 다음 알림은 제자리에 뜬다
+                page.close()
+            b.close()
+    finally:
+        served.close()

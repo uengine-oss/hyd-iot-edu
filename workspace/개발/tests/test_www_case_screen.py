@@ -242,7 +242,7 @@ def test_닿지_못해_쉬는_단계는_언제_다시_하는지_말하고_승인
 # ---------------------------------------------------------------- 읽고 판단하기
 def test_사람이_입력하는_단계는_읽을_글이_편_채로_입력_칸보다_먼저_있다(case):
     c = case('인계검토').open()
-    got = c.p.evaluate("""() => { const read = document.querySelector('#todoPanel .turn-read'), field = document.querySelector('#tdField0'), text = read.querySelector('.rd-text');
+    got = c.p.evaluate("""() => { const read = document.querySelector('#todoPanel .turn-read'), field = document.querySelector('#tdField0'), text = read.querySelector('.rd-text, .rd-lines');
       return { shown: text.getBoundingClientRect().height > 20 && !text.closest('details'), before: read.getBoundingClientRect().bottom <= field.getBoundingClientRect().top, checks: read.querySelectorAll('.rd-checks > li').length }; }""")
     assert got == {'shown': True, 'before': True, 'checks': 4}, got
 

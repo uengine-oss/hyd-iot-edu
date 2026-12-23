@@ -455,7 +455,7 @@ def test_거래_기록의_칸은_잘리지_않고_정비_시점은_야간이_아
     """2026-12-23 화면 검토 3절 · 1-20: 폭 1366에서 「설비별 정비 요청…」 · 「지금 바로 정지하고 …」 · 「WO-1222-61C15744C…」가 한 줄에 함께 잘렸고, 낮 2시 36분을 「야간 정비 시간
     12-23 14:36」이라고 했다. 거래의 꼴은 그때 떠 있던 업무 시스템의 답이다(정기 정비는 거래 하나에 설비마다의 요청이 묶여 있다)."""
     w, page = world, world.page
-    order = lambda ref, asset, window, task='4,000 h 정기 점검 (SOP-PM-22)': {'id': ref, 'ref': ref, 'sop': 'SOP-PM-22', 'task': task, 'asset': asset, 'status': '배정됨', 'window_label': window, 'window_starts_at': None}
+    order = lambda ref, asset, window, task='4,000 h 정기 점검 (SOP-PM-22)': {'id': ref, 'ref': ref, 'sop': 'SOP-PM-22', 'task': task, 'asset': asset, 'status': '접수됨', 'window_label': window, 'window_starts_at': None}
     night, now = order('WO-1222-25A931A45822', 'HYD-02', '야간 정비 시간 12-23 14:36'), order('WO-1222-61C15744CB3C', 'HYD-02', '즉시')
     tx = lambda ref, skill, option, after: {'id': 'TX-' + ref, 't': '2026-12-22T19:58:50Z', 'system': 'sys:cmms', 'skill': skill, 'ref': ref, 'detail': '', 'asset': after.get('asset') or 'HYD-02', 'option': option,
                                             'decision': 'DEC-1', 'by': 'user:me', 'compensates': None, 'before': None, 'after': after}
@@ -487,8 +487,8 @@ def test_거래_기록은_무엇을_어느_설비에_어느_조치_방법으로_
     """서버가 이어 붙인 문장(detail)과 영문 제품 이름이 줄의 머리에 나오지 않는다 — 원문은 접기 안에만 있다. 건수는 보기 탭의 이름 뒤 한 곳에만 있다(탭과 겹치던 숫자 카드 넷은 없다)."""
     w, page = world, world.page
     detail = 'HYD-01 오일 쿨러 점검(팬 최대 운전 뒤) · 일정 미정 — 정비 담당자가 정함'
-    order = {'id': 'WO-1', 'asset': 'HYD-01', 'task': '오일 쿨러 점검(팬 최대 운전 뒤)', 'status': '배정됨', 'option_id': 'skill:x', 'window_label': '일정 미정 — 정비 담당자가 정함'}
-    pr = {'id': 'PR-1', 'qty': 6, 'part': '펌프 축 씰 키트', 'part_no': 'P-PMP-SEAL', 'asset': 'HYD-03', 'status': '승인됨 → 발주', 'supplier': 'sup:a', 'supplier_name': 'A정밀 (저가)', 'option_id': 'skill:y', 'requested_by': 'user:me'}
+    order = {'id': 'WO-1', 'asset': 'HYD-01', 'task': '오일 쿨러 점검(팬 최대 운전 뒤)', 'status': '접수됨', 'option_id': 'skill:x', 'window_label': '일정 미정 — 정비 담당자가 정함'}
+    pr = {'id': 'PR-1', 'qty': 6, 'lead_d': 2, 'part': '펌프 축 씰 키트', 'part_no': 'P-PMP-SEAL', 'asset': 'HYD-03', 'status': '발주함 · 입고 대기', 'supplier': 'sup:a', 'supplier_name': 'A정밀 (저가)', 'option_id': 'skill:y', 'requested_by': 'user:me'}
     gr = {'id': 'GR-1', 'qty': 5, 'ordered_qty': 6, 'rejected_qty': 1, 'fail_rate': 0.12, 'inspection': '1개 불합격 · 반품', 'pr_id': 'PR-1', 'part_no': 'P-PMP-SEAL'}
     tx = lambda n, skill, ref, asset, option, dec, before, after: {'id': f'TX-{n}', 't': f'2026-01-01T00:0{n}:00Z', 'system': 'sys:cmms' if ref.startswith('WO') else 'sys:erp', 'skill': skill, 'ref': ref,
                                                                  'detail': detail, 'asset': asset, 'option': option, 'decision': dec, 'by': 'user:me', 'compensates': None, 'before': before, 'after': after}
@@ -506,6 +506,10 @@ def test_거래_기록은_무엇을_어느_설비에_어느_조치_방법으로_
     assert len(rows) == 6      # 여섯 줄까지 보이고 나머지는 「n건 더 보기」
     assert {k: rows[2][k] for k in ('종류', '설비', '승인한 조치', '내용', '번호')} == {'종류': '정비 요청', '설비': 'HYD-01', '승인한 조치': '팬 최대 운전', '내용': '오일 쿨러 점검(팬 최대 운전 뒤) · 일정 미정', '번호': 'WO-1'}
     assert rows[1]['내용'] == '펌프 축 씰 키트 6개 · A정밀 (저가)' and rows[0]['내용'].startswith('5개 입고 (발주 6개) · 검수'), rows[:2]      # 고른 공급사와 그 결과(일부 불합격)가 줄에서 읽힌다
+    # 입고 기록에는 부품 번호와 발주 번호만 있다 — 지금 기록의 입고 줄도 발주 줄과 같은 품목 이름과 공급사로 읽힌다(2026-12-24 10회차 실습: 발주 줄은 「펌프 축 씰 키트」, 입고 줄은 「P-PMP-SEAL」 · 공급사 「–」였다)
+    stock = page.evaluate("s => hydEnt.systemBoards(s)[2][1].map(x => [x.what, x.part, x.from])", w.extra['/svc/enterprise-sim/api/state'])
+    assert stock == [['발주', '펌프 축 씰 키트', 'A정밀 (저가)'], ['입고', '펌프 축 씰 키트', 'A정밀 (저가)']], stock
+    assert '리드타임2일' in page.evaluate("document.querySelectorAll('#txList details.tx')[1].textContent"), '수에는 단위가 붙는다(「리드타임 2」로는 무엇이 둘인지 모른다)'
     lefts = page.evaluate("[...document.querySelectorAll('#txList .tx-head span')].map((h, i) => [...document.querySelectorAll('#txList details.tx > summary')].every(s => Math.abs(s.querySelectorAll(':scope > span[data-col]')[i].getBoundingClientRect().left - h.getBoundingClientRect().left) < 1))")
     assert all(lefts), lefts
     shown = page.inner_text('#txList')
@@ -524,16 +528,18 @@ def test_거래_기록은_무엇을_어느_설비에_어느_조치_방법으로_
     assert page.eval_on_selector_all('#bzTabs [role=tab]', 'ns => ns.map(n => n.innerText.replace(/\\s+/g, " ").trim())') == ['거래 기록 8', '지금 기록 3']
     page.click('#txList [data-tx-more]')
     assert page.locator('#txList details.tx').count() == 8 and page.locator('#txList [data-tx-more]').count() == 0
-    # 줄을 누르면 그 줄 아래에 업무 시스템 · 누가, 변경 전 · 후(칸 이름과 값이 화면 말)와 원문(접힌 채)이 열린다
+    # 줄을 누르면 그 줄 아래에 업무 시스템 · 누가, 남긴 기록(칸 이름과 값이 화면 말)과 원문(접힌 채)이 열린다. 입고는 발주를 고친 것이 아니라 새로 생긴 기록이다 — 발주와 견주는 표로 두면
+    # 스물한 줄 가운데 열네 줄이 「–」이고 공급사 · 금액이 지워진 것처럼 읽혔다(2026-12-24 11회차 실습). 무엇을 누구에게서 받았는지만 발주에서 가져온다
     page.locator('#txList details.tx > summary').nth(0).click()
     opened = page.evaluate("(() => { const d = document.querySelector('#txList details.tx'); return [d.open, d.querySelector('.tx-body details.raw').open, d.querySelector('.tx-body > p').textContent, [...d.querySelectorAll('.tx-body tbody tr')].map(r => [...r.children].map(c => c.textContent))]; })()")
     assert opened[0] and not opened[1] and '담당자' in opened[2] and 'user:me' not in opened[2], opened[:3]
     diff = {r[0]: r[1:] for r in opened[3]}
-    assert diff['수량'] == ['6', '5'] and diff['조치 방법'] == ['대체 승인 공급사 발주', '–'] and diff['불량률'] == ['–', '12 %'] and diff['요청한 사람'][0] not in ('user:me', '–'), diff
+    assert diff['수량'] == ['5개'] and diff['견적 불량률'] == ['12 %'] and '불량률' not in diff and diff['공급사'] and '조치 방법' not in diff and ['–'] not in diff.values(), diff
+    page.wait_for_function("document.querySelector('#txList details.tx[open] .tx-body').innerText.includes('발주 PR-1의 물건을 받아 새로 만든 기록입니다')", timeout=5000)
     assert not [k for k in diff if k.isascii()], list(diff)      # 영문 칸 이름이 남지 않는다
     page.click('#bzTabs [data-bz-view="now"]')
     # 정비 관리 표도 같은 칸으로 — 정비 시점이 보인다
-    assert page.eval_on_selector_all('#sysBoards table tbody tr:first-child td', 'ns => ns.map(n => n.textContent)')[:5] == ['WO-1', 'HYD-01', '오일 쿨러 점검(팬 최대 운전 뒤)', '일정 미정 — 정비 담당자가 정함', '접수됨']      # 할 일 자리에 승인한 조치의 이름을 쓰지 않는다 · 업무 DB의 상태 글(배정됨)은 화면 이름으로
+    assert page.eval_on_selector_all('#sysBoards table tbody tr:first-child td', 'ns => ns.map(n => n.textContent)')[:5] == ['WO-1', 'HYD-01', '오일 쿨러 점검(팬 최대 운전 뒤)', '일정 미정 — 정비 담당자가 정함', '접수됨']      # 할 일 자리에 승인한 조치의 이름을 쓰지 않는다 · 업무 DB의 상태 글(접수됨)은 화면 이름으로
 
 
 SCEN_B = {'key': 'B', 'asset': 'HYD-02', 'pattern': 'PM_DUE', 'label': '정기 점검 도래', 'button': '정기 정비 시작', 'title': '정기 정비', 'alert': True,

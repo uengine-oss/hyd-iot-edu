@@ -407,7 +407,7 @@ class Http:
 
     def _compensate(self, body, ref):
         row = self.purchases.get(ref) or self.orders[ref]
-        if row["status"] not in ("승인됨 → 발주", "배정됨"):
+        if row["status"] not in ("발주함 · 입고 대기", "접수됨"):
             return self._refused(f"{ref}는 지금 상태({row['status']})에서 취소할 수 없습니다")
         row["status"] = "취소"
         self.ledger.append({"id": f"TX-{len(self.ledger) + 1}", "decision": body["decision"], "skill": body["skill"], "ref": ref, "detail": f"{ref} 취소", "asset": body["asset"],
@@ -432,7 +432,7 @@ class Http:
             ref = f"WO-{n:04d}"
             label = p.get("window") or p.get("window_id")
             after = {"id": ref, "asset": asset, "task": p["task"], "window_label": label, "window_starts_at": self.world.windows.get(p.get("window_id")), "sop": p.get("sop")}
-            after["status"] = "배정됨"
+            after["status"] = "접수됨"
             self.orders[ref] = dict(after)
             detail = f"{asset} {p['task']} · {label}"
         elif skill == "schedule-maintenance-scoped":
@@ -447,7 +447,7 @@ class Http:
             detail, after = f"{asset} 정비 요청 {ref} 완료 · {self.orders[ref]['task']}", dict(self.orders[ref])
         elif skill == "procure-part":
             ref, quote = f"PR-{n:04d}", next(x for x in self.quotes if x["supplier"] == p["supplier"])
-            after = {"id": ref, "part_no": p["part_no"], "part": self.stock[p["part_no"]]["name"], "qty": p["qty"], "lead_d": quote["lead_d"], "delay_d": 0, "supplier": p["supplier"], "status": "승인됨 → 발주"}
+            after = {"id": ref, "part_no": p["part_no"], "part": self.stock[p["part_no"]]["name"], "qty": p["qty"], "lead_d": quote["lead_d"], "delay_d": 0, "supplier": p["supplier"], "status": "발주함 · 입고 대기"}
             self.purchases[ref] = after
             self.stock[p["part_no"]]["on_order"] += p["qty"]
             detail = f"{p['qty']}개 발주 · {quote['name']}"

@@ -132,6 +132,19 @@ def test_앞_그림을_고쳐_새_흐름을_만들면_저장하기_전에_묻는
     assert status == 200 and view['reimport']['dropped'] and p.repo.drafts['Process_1']['bpmn'] == other
 
 
+def test_같은_파일을_고쳐_이름까지_바꾼_그림은_단계가_많이_같아도_덮기_전에_묻는다(p):
+    """2026-12-24 10회차: 정기 정비 파일을 고쳐 만든 예비품 구매 그림은 여섯 단계 가운데 넷이 같아, 묻지 않고 「내 정기 정비」를 덮었다."""
+    bring(p)
+    other, before = COOL1.replace('쿨러 경보 처리', '내 예비품 구매'), copy.deepcopy(p.repo.drafts['Process_1'])
+    assert other != COOL1
+    status, out = p.api('POST', '/api/flows/import', {'xml': other, 'file_name': 'buy.bpmn'})
+    assert status == 409 and out['detail']['reason'] == '「쿨러 경보 처리」와 흐름 구분 이름이 같은데 그림에 적은 이름은 「내 예비품 구매」입니다. 새 흐름인가요, 고친 그림인가요?'
+    assert (out['detail']['confirm']['drawn'], out['detail']['confirm']['dropped']) == ('내 예비품 구매', 0) and p.repo.drafts['Process_1'] == before
+    assert p.api('POST', '/api/flows/import', {'xml': other, 'file_name': 'buy.bpmn', 'definition_id': 'my_spare'})[0] == 200 and p.repo.drafts['Process_1'] == before      # 구분 이름을 적으면 새 흐름이다
+    assert p.api('POST', '/api/flows/import', {'xml': COOL1, 'file_name': 'a.bpmn'})[0] == 200                                                                                   # 이름이 같은 고친 그림은 묻지 않는다
+    assert p.api('POST', '/api/flows/import', {'xml': other, 'file_name': 'buy.bpmn', 'definition_id': 'Process_1'})[0] == 200                                                   # [고친 그림 가져오기]는 어느 흐름인지 이미 골랐다
+
+
 def test_이름이_같은_내_흐름이_둘이면_알리고_막지는_않는다(p):
     bring(p)
     view = bring(p, COOL1, COOL, definition_id='my_second')

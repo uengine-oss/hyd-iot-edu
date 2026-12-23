@@ -65,12 +65,17 @@ def test_실행기_인증_파일이_다르면_토큰을_주지_않는다(course)
 
 @pytest.fixture
 def my_handover(course, request):
-    """학생이 따로 등록한 교대 흐름(인계안은 request.param 에이전트가 맡는다) — 이 테스트가 등록하고 끝나면 지운다(다음 테스트의 정의 목록에 남지 않게)."""
+    """학생이 따로 등록한 교대 흐름(인계안은 내 에이전트가 맡는다. request.param 이 참이면 AI 단계가 저장된 답이 없는 종류다) — 이 테스트가 등록하고 끝나면 지운다(다음 테스트의 정의 목록에 남지 않게)."""
     from conftest import DEFINITIONS
     did = 'my_handover_' + uuid.uuid4().hex[:8]
     raw = json.loads((DEFINITIONS / 'shift_handover_v1.json').read_text(encoding='utf8'))
     raw.update(processDefinitionId=did, processDefinitionName='내가 만든 인계', version='1')
-    next(r for r in raw['roles'] if r['endpoint'] == course_policy.HANDOVER_AGENT)['endpoint'] = request.param
+    next(r for r in raw['roles'] if r['endpoint'] == 'agent:handover')['endpoint'] = 'agent:u-mine'
+    if request.param:
+        raw['forms']['u_memo'] = raw['forms']['handover_draft']
+        for a in raw['activities']:
+            if a.get('agentMode'):
+                a['tool'] = 'formHandler:u_memo'
     course.rt.register_definition(raw)
     yield did
     with psycopg.connect(course.dsn, autocommit=True) as db:
@@ -79,9 +84,9 @@ def my_handover(course, request):
         db.execute('DELETE FROM proc_def WHERE id=%s', (did,))
 
 
-@pytest.mark.parametrize('my_handover, refused', [('agent:u-mine', '내가 그린 그림의 인계안은 '), (course_policy.HANDOVER_AGENT, None)],
-                         indirect=['my_handover'], ids=['내 에이전트', '교대 에이전트'])
-def test_학생_흐름의_AI_단계는_저장된_답이_있는_에이전트만_토큰을_받고_아니면_까닭을_말한다(course, my_handover, refused):
+@pytest.mark.parametrize('my_handover, refused', [(True, '이 종류의 AI 단계는 '), (False, None)],
+                         indirect=['my_handover'], ids=['저장된 답이 없는 종류', '내 에이전트의 인계안'])
+def test_학생_흐름의_AI_단계는_저장된_답이_있는_단계만_토큰을_받고_아니면_까닭을_말한다(course, my_handover, refused):
     """학생이 그린 흐름은 열려 있지만(2026-12-23), 수업 답이 없는 AI 단계는 비용이 드는 실행이라 관문이 막는다."""
     row = claimed(course, definition=my_handover, version='1')
     response = permit(gateway(course), row)

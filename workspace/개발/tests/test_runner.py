@@ -208,7 +208,7 @@ def test_키_없는_PC의_교대_초안은_녹화를_재생해_제출하고_이_
     """재생 화면은 실제 AI 실행과 같다 — 처리 과정의 재생 안내는 재생이 지원하지 않는 행동에서만(CLAUDE.md 5절). 여기서는 한 줄이 남는다:
     저장된 인계안의 조회 결과가 이 PC의 지금 값과 다르다는 것(읽기 조회 견주기 — 무엇이 다른지는 test_ai_replay.py 가 잰다). 기본 교대
     에이전트의 스킬(shift-handover-review)은 저장된 실행이 연 스킬(my-shift-handover-review)과 다르지만, 학생이 바꾼 구성이 아니므로
-    스킬 안내는 붙지 않는다(스킬을 바꾼 실행의 안내는 test_재생의_스킬_안내는_학생이_스킬을_바꾼_실행에서만_나온다)."""
+    저장된 답이라는 안내는 붙지 않는다(그 안내는 test_저장된_답이라는_안내는_내_에이전트가_맡은_실행에서만_나온다)."""
     inst = start_handover(course.rt)
     worker('replay').poll_once()
     task = task_of(course.rt, inst['proc_inst_id'], DRAFT)
@@ -259,14 +259,16 @@ def test_작업_이름을_바꾼_교대_흐름도_같은_녹화를_재생한다(
 
 
 def test_녹화와_다른_설비로_시작한_교대는_바꿔_끼우지_않고_쉬운_말로_멈춘다(course, worker):
-    """B-04: 녹화는 HYD-01 의 실측이다 — HYD-02 로 바꿔 끼워 그 설비의 사실처럼 보이지 않는다."""
-    inst = start_handover(course.rt, asset='HYD-02')
+    """B-04: 녹화는 한 설비의 실측이다 — 다른 설비로 바꿔 끼워 그 설비의 사실처럼 보이지 않는다."""
+    from conftest import handover_asset
+    assert handover_asset() != 'HYD-03'
+    inst = start_handover(course.rt, asset='HYD-03')
     worker('replay').poll_once()
     task = task_of(course.rt, inst['proc_inst_id'], DRAFT)
     error = friendly(course.rt, task['id'])
     assert task['draft_status'] == 'FAILED' and task.get('output') is None
     assert error['name'] == '재생 모드에서 지원하지 않는 AI 단계'
-    assert 'HYD-01' in error['friendly'] and 'HYD-02' in error['friendly']
+    assert handover_asset() in error['friendly'] and 'HYD-03' in error['friendly']
 
 
 @pytest.mark.parametrize('question, answered', [
@@ -286,11 +288,21 @@ def test_키_없는_PC의_질문은_강의에서_다룬_질문에만_답한다(c
         assert '저장된 답이 있는 질문에만 답합니다' in after['message'] and 'RuntimeError' not in after['message']
 
 
+@pytest.mark.parametrize('owner, own_skills, doer', [
+    ('agent:handover', [], None), ('agent:handover', ['my-check'], ('교대 인수인계 에이전트', ['shift-handover-review', 'my-check'])), ('agent:cooling', [], ('교대 인수인계 에이전트', ['shift-handover-review'])),
+], ids=['원래 맡는 에이전트', '내 스킬을 붙임', '다른 자리의 에이전트'])
+def test_저장된_답의_주인이_아닌_쪽이_맡았는지_가린다(owner, own_skills, doer):
+    from procsvc.agents_store import AgentSettings
+    from worker import runner
+    skills = [{'skill_name': 'shift-handover-review', 'origin': 'seed'}] + [{'skill_name': n, 'origin': 'user'} for n in own_skills]
+    agent = AgentSettings(agent_id='agent:handover', profile={'id': 'agent:handover', 'username': '교대 인수인계 에이전트'}, skills=skills)
+    assert runner._doer(agent, owner) == doer and runner._own_skills(agent) == own_skills
+
+
 @pytest.mark.parametrize('own', [False, True], ids=['기본 제공 에이전트', '스킬을 붙인 내 에이전트'])
-def test_재생의_스킬_안내는_학생이_스킬을_바꾼_실행에서만_나온다(course, worker, own):
+def test_저장된_답이라는_안내는_내_에이전트가_맡은_실행에서만_나온다(course, worker, own):
     """한 바퀴 실측(2026-11-14): 기본 제공 에이전트의 AI 단계마다 「스킬을 붙이거나 떼어도 같은 답을 냅니다」가 붙었다 — 붙어 있는 기본 스킬을
-    준비된 실행이 열지 않았다는 것만으로 낸 안내였다. 기본 제공 에이전트는 스킬을 붙이고 뗄 수 없으므로(agent_authoring) 그 실행에는 내지
-    않고, 포털에서 만든 에이전트에 스킬을 붙여 물었을 때만 낸다. 알림은 종류(parts[].kind)를 싣는다."""
+    준비된 실행이 열지 않았다는 것만으로 낸 안내였다. 그 자리를 원래 맡는 기본 제공 에이전트에는 내지 않고, 다른 에이전트가 맡았을 때만 낸다. 알림은 종류(parts[].kind)를 싣는다."""
     from procsvc import agent_authoring, ask
     _, question = recorded_question()
     agent = None
@@ -305,7 +317,7 @@ def test_재생의_스킬_안내는_학생이_스킬을_바꾼_실행에서만_�
     assert ask.view(course.rt, view['id'])['state'] in ('submitted', 'done')
     notices = [e['data'] for e in events_of(course.rt, task_of(course.rt, view['id'])['id'], 'task_working') if e['data'].get('type') == 'notice']
     assert all(d.get('kind') for d in notices), notices                       # 알림마다 종류가 있다
-    skill_parts = [part for d in notices for part in d.get('parts') or [] if part['kind'] == 'skills']
+    skill_parts = [part for d in notices for part in d.get('parts') or [] if part['kind'] == 'stored_answer']
     if own:
         assert len(skill_parts) == 1 and 'my-fan-check' in skill_parts[0]['text'] and '같은 답을 냅니다' in skill_parts[0]['text']
     else:

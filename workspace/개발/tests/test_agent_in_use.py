@@ -65,14 +65,15 @@ def test_배포한_판본이_있으면_새로_등록한_판본이_아니라_그_
 
 
 def test_단계별_담당도_저장된_답이_없는_에이전트면_실행_전에_말한다(p):
-    bring(p, SHIFT, SHIFTING); register(p, 'Process_shift')
+    """판단 단계는 그 경보의 답을 낸 에이전트만, 인계안 단계는 내 에이전트도 된다(내가 그린 그림에서도 — 11회차)."""
     policy = CP.Policy(CP.Phase('course'))
-    with pytest.raises(A.AuthoringError, match='내가 그린 그림의 인계안은 「교대 인수인계 에이전트」에게 맡기세요') as refused:
-        A.set_assignment(p.rt, 'Process_shift', 'A1', MINE['id'], by=ME, course=policy)
+    bring(p); deploy(p, 'Process_1', register(p, 'Process_1'))
+    decide = next(s for s in A.agent_activities(p.rt) if s['definition_id'] == 'Process_1')['activity_id']
+    with pytest.raises(A.AuthoringError, match='경보의 판단은 「.+」에게 맡기세요') as refused:
+        A.set_assignment(p.rt, 'Process_1', decide, MINE['id'], by=ME, course=policy)
     assert refused.value.status == 409 and not p.repo.agent_map
-    handover(p); register(p, 'ShiftHandover')
-    policy_pbl = CP.Policy(CP.Phase('pbl', expires='2099-01-01T00:00:00+09:00'))
-    assert A.set_assignment(p.rt, 'Process_shift', 'A1', MINE['id'], by=ME, course=policy_pbl)['agent_id'] == MINE['id']
+    bring(p, SHIFT, SHIFTING); register(p, 'Process_shift')
+    assert A.set_assignment(p.rt, 'Process_shift', 'A1', MINE['id'], by=ME, course=policy)['agent_id'] == MINE['id']
 
 
 @pytest.mark.parametrize('user_id, gone', [('agent:u-dead', True), ('agent:cooling', False), ('sys:agent', False), (None, False)])

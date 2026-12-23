@@ -26,12 +26,12 @@ SKILL = {'sopId': 'SOP-COOL-12', 'name': '팬 증속', 'actions': [{'kind': 'com
 
 def test_조치값_변경안은_명시_범위_안의_팬_부하만이고_원문과_구분된_이름을_단다():
     effective, normalized = approval._parameterized(SKILL, {'fan_pct': 100})
-    assert normalized == {'fan_pct': 100} and effective['actions'][0]['value'] == 100 and effective['name'] == f"팬 속도 설정 100 %로 바꾼 {SKILL['name']}"
+    assert normalized == {'fan_pct': 100} and effective['actions'][0]['value'] == 100 and effective['name'] == f"{SKILL['name']}(팬 속도 설정 100 %로 바꿈)"
     assert SKILL['actions'][0]['value'] == 80                       # 원문 스킬은 그대로
 
 
 def test_값을_그대로_두고_예측만_다시_본_안은_바꾼_안이라고_하지_않는다():
-    """2026-12-23 진짜 서버: [예측 다시 보기]만 눌러 승인한 추천안이 「팬 속도 설정 100 %로 바꾼 팬 최대 운전」으로 기록됐다."""
+    """2026-12-23 진짜 서버: [예측 다시 보기]만 눌러 승인한 추천안이 바꾼 안(「… 100 %로 바꿈」)으로 기록됐다."""
     effective, normalized = approval._parameterized(SKILL, {'fan_pct': 80})
     assert (effective['name'], normalized, effective.get('description')) == (SKILL['name'], {'fan_pct': 80}, SKILL.get('description'))
 
@@ -54,7 +54,7 @@ def test_팬_부하가_아닌_설정도_SOP_가_범위와_함께_밝혔으면_�
              'actions': [{'kind': 'command', 'name': '밸브 개도 설정', 'param': 'valve_pct', 'value': 40, 'min': 20, 'max': 60}]}
     effective, normalized = approval._parameterized(skill, {'valve_pct': 55})
     # 바꾼 값은 지식의 조치 이름으로 부른다 — 설정 이름(valve_pct)이나 수업 냉각 SOP 의 이름 사전(팬 · 부하)이 아니다(탐사 N11)
-    assert normalized == {'valve_pct': 55} and effective['actions'][0]['value'] == 55 and effective['name'] == f"밸브 개도 설정 55 %로 바꾼 {skill['name']}"
+    assert normalized == {'valve_pct': 55} and effective['actions'][0]['value'] == 55 and effective['name'] == f"{skill['name']}(밸브 개도 설정 55 %로 바꿈)"
     with pytest.raises(ValueError) as e:
         approval._parameterized(skill, {'valve_pct': 61})
     assert 'valve_pct' in str(e.value)

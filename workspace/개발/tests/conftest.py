@@ -416,7 +416,7 @@ def _docker(*args, timeout=120, check=True):
     except FileNotFoundError:
         pytest.fail('docker 명령이 없어 실제 그래프 · 시계열 테스트를 돌리지 못했다 — Docker Desktop을 설치 · 실행한 PC에서 다시 돌린다', pytrace=False)
     except subprocess.TimeoutExpired:
-        raise RuntimeError(f'docker {" ".join(args[:2])} 가 {timeout}초 안에 답하지 않았다 — Docker 엔진이 멈췄거나 너무 바쁘다(docker info 로 확인)') from None
+        raise RuntimeError(f'docker {" ".join(args[:2])} 가 {timeout}초 안에 답하지 않았다 — Docker 엔진이 멈췄거나 너무 바쁘다(docker version 으로 확인)') from None
     out = done.stdout.decode('utf8', 'replace')
     if check and done.returncode:
         raise RuntimeError(f'docker {" ".join(args[:2])} 가 {done.returncode}로 끝났다: '
@@ -671,7 +671,7 @@ class ComposeContainer:
         compose 명령의 `${HYD_PORT_<n>:-…}`(그 서비스가 호스트에 여는 포트)는 이 컨테이너가 이 PC 에 연 포트로 바꾼다."""
         import hashlib
         try:
-            _docker('info', '--format', '{{.ServerVersion}}', timeout=30)
+            _docker('version', '--format', '{{.Server.Version}}', timeout=30)      # info 는 딸린 프로그램을 모두 켜 본 뒤에야 답해 바쁜 PC 에서 30초를 넘긴다
         except RuntimeError as exc:
             pytest.fail(f'Docker 엔진에 닿지 않아 {service} 테스트 컨테이너를 띄우지 못했다 — Docker Desktop을 켠다({exc})', pytrace=False)
         spec = _compose_service(service)
@@ -2193,8 +2193,14 @@ def definition_version(file_name):
     return json.loads((DEFINITIONS / file_name).read_text(encoding='utf8'))['version']
 
 
-def start_handover(rt, *, asset='HYD-01', definition='shift_handover', version=None):
-    """교대 인수인계 처리 건 하나(첫 AI 단계 = 인계안 작성). 판본을 주지 않으면 제공 정의 파일의 판본."""
+def handover_asset():
+    """저장된 인계안이 이야기하는 설비 — 답을 다른 설비로 새로 받아도 시험이 그 설비를 따라간다."""
+    return recording('handover/draft-1')['runs'][0]['context']['inputs']['asset']
+
+
+def start_handover(rt, *, asset=None, definition='shift_handover', version=None):
+    """교대 인수인계 처리 건 하나(첫 AI 단계 = 인계안 작성). 판본을 주지 않으면 제공 정의 파일의 판본, 설비를 주지 않으면 저장된 인계안의 설비."""
+    asset = asset or handover_asset()
     version = version or definition_version('shift_handover_v1.json')
     return rt.start_definition(definition, version, 'handover:' + uuid.uuid4().hex,
                                values={'asset': asset, 'shift_label': '다음 교대', 'as_of': datetime.now(timezone.utc).isoformat(),

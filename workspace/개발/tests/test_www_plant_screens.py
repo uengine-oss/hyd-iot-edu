@@ -88,11 +88,11 @@ def test_설비가_거절한_명령을_반려라고_부르지_않는다(world): 
     assert '거절' in said and '반려' not in said and '보호 정지 상태입니다' in said, said
 
 
-def test_업무_시스템_기록은_상태를_화면_이름으로_보이고_여섯_줄_뒤도_펼쳐_볼_수_있다(world):  # noqa: F811
-    """「승인됨 → 발주」 · 「배정됨」은 업무 DB의 글이라 누가 승인했고 무엇이 배정됐다는 것인지 알 수 없었고, 「지금 기록」은 여섯 줄 뒤를 볼 길이 없었다. DB 값은 바꾸지 않는다."""
+def test_업무_시스템_기록은_상태를_업무_DB가_적은_이름_그대로_보이고_여섯_줄_뒤도_펼쳐_볼_수_있다(world):  # noqa: F811
+    """상태 이름은 업무 DB 한 곳이 갖는다 — 화면이 다른 이름을 덧씌우면 같은 상태를 사람과 AI 가 다르게 부른다(2026-12-24 11회차). 「지금 기록」은 여섯 줄 뒤를 볼 길이 없었다."""
     w, page = world, world.page
-    orders = [{'id': f'WO-{i}', 'asset': 'HYD-01', 'task': '쿨러 점검', 'status': '배정됨', 'window_label': '일정 미정'} for i in range(9)]
-    pr = {'id': 'PR-1', 'qty': 6, 'part': '펌프 축 씰 키트', 'status': '승인됨 → 발주', 'supplier': 'sup:a', 'supplier_name': 'A정밀', 'expected_at': '2026-01-05T00:00:00Z', 'created_at': '2026-01-01T00:00:00Z'}
+    orders = [{'id': f'WO-{i}', 'asset': 'HYD-01', 'task': '쿨러 점검', 'status': '접수됨', 'window_label': '일정 미정'} for i in range(9)]
+    pr = {'id': 'PR-1', 'qty': 6, 'part': '펌프 축 씰 키트', 'status': '발주함 · 입고 대기', 'supplier': 'sup:a', 'supplier_name': 'A정밀', 'expected_at': '2026-01-05T00:00:00Z', 'created_at': '2026-01-01T00:00:00Z'}
     w.extra = {'/svc/enterprise-sim/api/state': {'mes': {'orders': []}, 'cmms': {'work_orders': orders}, 'erp': {'purchase_requests': [pr], 'goods_receipts': []}},
                '/svc/enterprise-sim/api/transactions': [{'id': 'TX-1', 't': '2026-01-01T00:01:00Z', 'system': 'sys:erp', 'skill': 'skill:procure-part', 'ref': 'PR-1', 'detail': 'x', 'asset': 'HYD-03', 'option': None, 'decision': None, 'by': 'user:me', 'compensates': None, 'before': None, 'after': pr}],
                '/svc/process/api/decisions': []}
@@ -104,7 +104,7 @@ def test_업무_시스템_기록은_상태를_화면_이름으로_보이고_여�
     assert len(head) == 2 and rows['상태'] == '발주함 · 입고 대기' and rows['공급사'] == 'A정밀' and 'sup:a' not in rows.values(), (head, rows)      # 새로 만든 기록에 「–」로 찬 「변경 전」 칸이 없다
     page.click('#bzTabs [data-bz-view="now"]')
     text = page.inner_text('#sysBoards')
-    assert '접수됨' in text and '배정됨' not in text and '승인됨' not in text and '아직 기록이 없습니다' in text
+    assert '접수됨' in text and '발주함 · 입고 대기' in text and '아직 기록이 없습니다' in text
     assert page.locator('#sysBoards tr', has_text='WO-').count() == 6
     page.locator('#sysBoards [data-bz-more="정비 관리"]').click()
     assert page.locator('#sysBoards tr', has_text='WO-').count() == 9 and page.locator('#sysBoards [data-bz-more]').count() == 0

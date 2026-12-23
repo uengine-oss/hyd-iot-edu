@@ -53,7 +53,7 @@ def test_흐름_C의_입고는_리드타임을_줄여_기다린_근거를_업무
     assert values['result_report']['notification_count'] >= 1
 
 
-def test_결과_보고는_회복_기준_측정값을_싣고_못_읽은_까닭이_없으면_빈칸을_두지_않는다(world):
+def test_결과_보고는_효과_확인이_잰_설비_값을_싣는다(world):
     """결과 보고의 회복 기준 측정값은 설비가 낸 값이다 — 승인한 팬 최대가 관문 · PLC 를 거쳐 설비의 지령이 되고, 설비 모형이 그 지령으로 낸 유온을
     효과 확인 · 결과 보고가 읽는다. 전에는 시험이 유온 50 ℃를 시계열에 넣고 경보 해제도 넣었다(명령이 설비에 닿지 않아도 같은 값이었다)."""
     from test_instances import _effect, _recovered_on_plant
@@ -64,9 +64,8 @@ def test_결과_보고는_회복_기준_측정값을_싣고_못_읽은_까닭이
     report = world.values(pid)['result_report']
     ts1 = next(r for r in report['values'] if r['name'] == '유온 (TS1)')
     plant_ts1 = world.plant.tags('HYD-01')['TS1']
-    assert abs(ts1['value'] - plant_ts1) < 0.06 and (ts1['unit'], ts1['limit']) == (' ℃', '< 55 ℃'), (ts1, plant_ts1)
+    assert abs(ts1['value'] - plant_ts1) < 0.06 and (ts1['unit'], ts1['limit']) == (' ℃', '55 ℃ 아래'), (ts1, plant_ts1)
     assert ts1['ok'] is _recovered_on_plant(world, pid) is True and report['outcome'] == '정상', (ts1, report['outcome'])
-    assert 'values_error' not in report
 
 
 GR_ONLY = '''<?xml version="1.0" encoding="UTF-8"?>

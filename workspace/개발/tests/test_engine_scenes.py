@@ -302,6 +302,23 @@ def test_정비_수행_다음에_둔_효과_확인이_회복을_잰다(world):
     assert c.values["recovered"] is True and c.report["outcome"] == "정상" and c.report["values"][0]["value"] == 48.0
 
 
+def test_결과에_싣는_값은_효과_확인이_판정에_쓴_그_값이다(world, monkeypatch):
+    """2026-12-24 9회차 그림: 진행 상황은 「51.2 ℃로 판정」인데 결과 칸은 50.7 ℃였다 — 보고가 몇 초 뒤의 설비를 다시 읽었다."""
+    world.heals["HYD-01"] = {"TS1": 48.0}
+    c = cool(world, [("정비 수행", FIX), ("효과 확인", OBSERVE)], [wash()])
+    verdict = world.rt.hooks.reobservation_verdict
+
+    def judged(*args):
+        done = verdict(*args)
+        world.values["HYD-01"]["TS1"] = 44.0            # 판정한 뒤에도 설비는 계속 식는다
+        return done
+    monkeypatch.setattr(world.rt.hooks, "reobservation_verdict", judged)
+    world.clear(c.alert)
+    world.settle()
+    row = c.report["values"][0]
+    assert (row["value"], row["limit"], row["ok"]) == (48.0, "55 ℃ 아래", True) and world.values["HYD-01"]["TS1"] == 44.0
+
+
 @pytest.mark.parametrize("healed, outcome", [(True, "정상"), (False, "미달")], ids=["정비가 들음", "정비가 듣지 않음"])
 def test_설비가_명령을_거절해도_그_뒤에_한_정비의_효과는_잰다(world, healed, outcome):
     """2026-12-23 찾음: 「부하를 낮추고 핀을 세척한다」를 승인했는데 설비가 부하 명령을 거절하면, 세척으로 고친 뒤의 효과 확인도 재지 않고 「회복 아님」을 냈다."""
@@ -632,6 +649,18 @@ def test_받을_사람이_없는_역할과_값이_없는_조건은_알렸다고_
     world.settle()
     assert c.report["notes"] == ["알림을 받을 사람이 없습니다: 생산관리자"] and "알림을 받을 사람이 없습니다: 생산관리자" in c.report["summary"]
     assert c.report["notification_count"] == 1
+
+
+def test_보고가_알린_역할의_이름을_남긴다(world):
+    """2026-12-24 9회차 실습 그림: 「생산관리자에게 알림」을 그리고 역할을 골랐는데 화면은 「담당자에게 알렸습니다」라고만 했다 — 누구를 골랐는지가 기록에 없었다."""
+    world.deploy(*line("Process_1", "내 쿨러 흐름", "COOLER_DEGRADATION", AGENT, APPROVE, [("냉각 명령", COMMAND)],
+                       end=("결과 보고", report("정상", "마쳤습니다", notify=[{"role": "role:prod-mgr", "when": "True"}, {"role": "role:maint-mgr", "when": "approval == '반려'"}]))))
+    c = world.alert()
+    c.judge([fan()])
+    c.approve("승인", "skill:fan-max", "role:operator")
+    world.ack()
+    world.settle()
+    assert c.report["notified"] == ["생산관리자"] and c.report["notes"] == [], c.report      # 조건이 맞지 않은 역할은 알렸다고 하지 않는다
 
 
 # ---------------------------------------------------------------- 일반 사람 승인(에이전트가 낸 안) 두 번
