@@ -176,6 +176,7 @@ def guide_mcp(c, built, out, port):
         run('08b', 'server-tools', GD.REQUESTS_URL)
         B.write(lab / settings, ref[settings])
         run('08c', 'tools')
+        run('10a', 'call', GD.REQUESTS_URL, 'list_requests', 'asset=HYD-01')
         for rel, text in ref.items():
             B.write(lab / rel, text)
         run('09', 'ask', GD.TASK_1, '--no-open')

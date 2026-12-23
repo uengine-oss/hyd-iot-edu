@@ -396,7 +396,7 @@ LABS = {
 }
 # 완성본에서 돌릴 실행(흐름의 실행 단계대로) — VS Code 1 ④ 경보 다섯 · ⑦ 1호기 · ⑨ 3호기 · ⑩ 정비팀 에이전트 3호기,
 # VS Code 2 ⑩ 1호기(두 서버) · ⑦ 점검 기록 서버를 띄우지 않고 · ⑧ 정비팀 에이전트 3호기 · 방진 고무 · 1년 치 1호기 · 여섯 대 · 회의 자료
-COMPLETED_RUNS = {'skill': [['agent', 'all'], ['inspect', 'HYD-01'], ['inspect', 'HYD-03'], ['inspect', 'HYD-03', '--agent', 'maintenance_team']],
+COMPLETED_RUNS = {'skill': [['agent', 'all'], ['inspect', 'HYD-01'], ['inspect', 'HYD-03'], ['inspect', 'HYD-02'], ['inspect', 'HYD-02', '--agent', 'maintenance_team']],
                   'mcp': [['ask', TASK_1], ['ask', TASK_1, '--without-server', 'inspection-records'], ['ask', TASK_TEAM, *TEAM], ['ask', GD.TASK_RUBBER], ['ask', GD.TASK_YEAR],
                           ['fleet', GD.TASK_FLEET, *TEAM], ['ask', GD.TASK_MEETING, *TEAM, '--with-table']]}
 PRACTICAL_RUNS = {'skill': [], 'mcp': [['agent', '1'], ['ask', TASK_GRAPH, '--agent', 'maintenance_team']]}       # 실전반 추가 단계의 실행(VS Code 1은 1호기 점검을 다시 — 위 inspect HYD-01이 그 실행이다)
