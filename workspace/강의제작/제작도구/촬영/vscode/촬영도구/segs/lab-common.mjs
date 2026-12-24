@@ -89,7 +89,7 @@ export const LABS = {
  // sv는 5회차 ag와 같은 꼴이다 — 촬영 폴더는 통합반 ZIP(extra: false)이고, 실전반 ZIP(plus)에만 있는 몫(extra/followup_memo_overdue.md · 규칙 파일 끝 줄)은 sd-reset.mjs가 얹는다.
  // mv는 실전반에만 주는 자료가 없어 두 반 ZIP이 바이트까지 같다(plus 없음) — md는 되돌리기 없이 그 끝 화면에서 그대로 잇는다.
  // app/features 안에 폴더(skills/ · maintenance_team/)가 있어 features는 맨 위 항목 수다. mv ZIP은 랩 폴더 옆에 정비 시스템(maintenance-system/)을 함께 담아, 같은 자리에 함께 푼다.
- // ZIP은 정본 생성기(2026-12-24 — 가이드를 웹으로만 내어 ZIP에서 뺀 판)로 지은 것(build_session6_projects --dest)을 녹화ZIP_6회차/에 옮긴 것이다(이름 끝은 통합반 ZIP sha256 앞 8자리). 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
+ // ZIP은 정본 생성기(2026-12-24 — 가이드를 웹으로만 내어 ZIP에서 뺀 판)로 지은 것(build_session6_projects --dest)을 녹화ZIP_6회차/에 옮긴 것이다(이름 끝은 통합반 ZIP sha256 앞 8자리). 2026-12-24 녹화는 이 폴더의 app/ui/agent_page.py만 새 판(에이전트가 쉼표로 이어 쓴 글도 표로 보인다)으로 바꿔 넣고 했고, 산출물의 ZIP과 다른 파일은 그것 하나다. 한 구간만 다시 찍을 때는 터미널에 보이는 폴더 이름이 앞뒤와 이어지게 이 폴더를 그대로 쓰고, 편 전체를 새로 찍을 때만 산출물 ZIP으로 바꾼다.
  sv: {dir: 'D:/HYD-Practice/svp-ef6c36a1/skill-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/통합반-skill-agent-lab-ef6c36a1.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/실전반-skill-agent-lab-ef6c36a1.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false, extra: false},
  mv: {dir: 'D:/HYD-Practice/mvp-3d69b482/mcp-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/mcp-agent-lab-3d69b482.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에연결하기_큐.json', readme: false, extra: false},
  // qz · br · sk = 7회차 VS Code 다섯 편의 실습 폴더 셋 — 퀴즈(7-1) · 업무(7-2와 7-3) · 문서 스킬(7-4와 7-5), 편 폴더 합성/통합_07_01 ~ 05. 뒤 편(7-3 · 7-5)은 앞 편이 끝난 파일을 그대로 쓰며 화면만 되돌리고(resetLab keep)

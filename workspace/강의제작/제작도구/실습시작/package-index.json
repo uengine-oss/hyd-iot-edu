@@ -120,6 +120,33 @@
       "layout": "project"
     },
     {
+      "id": "practical-06-mcp-agent",
+      "course": "실전반",
+      "session": "온라인 06회차",
+      "title": "점검 기록을 찾는 도구를 MCP 서버로 짓고, 정비팀의 서버와 함께 여러 에이전트에 연결하기",
+      "version": "v3-practical",
+      "folder": "mcp-agent-lab",
+      "path": "workspace/강의제작/산출물/실전반/실습/06회차/랩/mcp-agent-lab.zip",
+      "sha256": "415f03a629daa2ae18e34bcb2b2177bcdaa1aeaace5267abd2961aec8d03e65a",
+      "guide_web": "6-6-plus",
+      "siblings": [
+        "maintenance-system"
+      ],
+      "layout": "project"
+    },
+    {
+      "id": "practical-06-skill-agent",
+      "course": "실전반",
+      "session": "온라인 06회차",
+      "title": "앞에서 만든 에이전트의 일하는 방법을 스킬로 나누고 점검 스킬 더하기",
+      "version": "v3-practical",
+      "folder": "skill-agent-lab",
+      "path": "workspace/강의제작/산출물/실전반/실습/06회차/랩/skill-agent-lab.zip",
+      "sha256": "eba7c11ba67685896c5d53474c1b24b379f452d4c52d85a4c65689797c737de4",
+      "guide_web": "6-3-plus",
+      "layout": "project"
+    },
+    {
       "id": "integrated-02-relations",
       "course": "통합반",
       "session": "온라인 02회차",
@@ -236,6 +263,33 @@
       "path": "workspace/강의제작/산출물/통합반/실습/05회차/랩/handover-agent-lab.zip",
       "sha256": "4a019296adebb5083081608929872a69c5695d4da8cec37c200e3deb988bead7",
       "guide_web": "5-6",
+      "layout": "project"
+    },
+    {
+      "id": "integrated-06-mcp-agent",
+      "course": "통합반",
+      "session": "온라인 06회차",
+      "title": "점검 기록을 찾는 도구를 MCP 서버로 짓고, 정비팀의 서버와 함께 여러 에이전트에 연결하기",
+      "version": "v4-lab",
+      "folder": "mcp-agent-lab",
+      "path": "workspace/강의제작/산출물/통합반/실습/06회차/랩/mcp-agent-lab.zip",
+      "sha256": "415f03a629daa2ae18e34bcb2b2177bcdaa1aeaace5267abd2961aec8d03e65a",
+      "guide_web": "6-6",
+      "siblings": [
+        "maintenance-system"
+      ],
+      "layout": "project"
+    },
+    {
+      "id": "integrated-06-skill-agent",
+      "course": "통합반",
+      "session": "온라인 06회차",
+      "title": "앞에서 만든 에이전트의 일하는 방법을 스킬로 나누고 점검 스킬 더하기",
+      "version": "v4-lab",
+      "folder": "skill-agent-lab",
+      "path": "workspace/강의제작/산출물/통합반/실습/06회차/랩/skill-agent-lab.zip",
+      "sha256": "35ca2c37ad795c28f7435a37dec8d2d3f5a3a29d1218124c2a2e225f9fb06d98",
+      "guide_web": "6-3",
       "layout": "project"
     }
   ]
