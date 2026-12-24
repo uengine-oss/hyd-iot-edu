@@ -19,13 +19,15 @@
   남는다 — 사기 전에 그 줄을 읽어 가른다(공통 C-7). 쉼 자리 목록은 `<출력>/쉼목록.json`(채우는 법은 쉼옮기기.py 머리말).
 - 사기(유료): `음성사기.py <출력>/음성기록.json … --동시 3 --상한 <값>`. 상한은 기록의 누계에 대한 값이다(영상.md 함정).
 - 굽기: 편마다 굽기(`강의영상.py --breath`, 쉼 값은 그 도구 기본값 = 영상 V-14) → 말머리_잘림 · 장넘김_싱크 · 자막대조 → 강조(`강조표시.py --확인`) → `입고.py --시험`.
-  편은 --동시 개까지 함께 돈다(ffmpeg 하나 약 0.7 GB — 영상 함정, 기본 3). 강조의 --일꾼은 편마다의 프로세스 수다(기본: 모든 편을 합쳐 4개 — 코어 수 ÷ 동시 편 수가 그보다 적으면 그 값. 장 조각 ffmpeg 하나가 1 GB 가까이 써서, 15.7 GB PC에서 함께 6~12개를 띄우니 「Cannot allocate memory」로 멈췄다 — 2026-12-15 통합2).
+  편은 --동시 개까지 함께 돈다(기본 3). --일꾼은 편마다 장 조각을 함께 만드는 수다(굽기 · 강조 모두, 기본: 모든 편을 합쳐 4개 — 코어 수 ÷ 동시 편 수가 그보다 적으면 그 값).
+  장 조각 ffmpeg 하나는 스레드 하나로 돌고 장 영상에 약 0.18 GB를 쓴다(2026-12-24 파트 복습 실측). 그 전에는 스레드를 열댓 개씩 띄워 하나가 1 GB 가까이 써서, 15.7 GB PC에서 함께 6~12개를 띄우니 「Cannot allocate memory」로 멈췄다(2026-12-15 통합2).
+  다른 세션의 굽기 · 녹화 · 시험이 함께 도는 PC에서는 낮은 순위로 돌리면 CPU를 거의 얻지 못한다 — 겹쳐 돌리지 말고 차례를 정해 하나씩 돌린다.
   출력: `<출력>/<대본 이름>/영상/` · `_작업/영상_자막_기록/` · `강조/<영상 이름>.mp4` · `강조확인/` · `로그/`. 굽기 · 강조는 장 조각 보관함을 써서 바뀐 장만 다시 만든다.
   걸린 초는 단계마다 `<출력>/단계시간.json`에 남는다(다음 회차를 어림이 아니라 실측으로 말하려고). 올리기(`입고.py` 시험 없이)는 출력을 보고 사람이 한다(영상 길 19).
 """
 import argparse, json, os, re, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
-EMPH_TOTAL = 4   # 모든 편이 함께 띄우는 강조 장 조각 ffmpeg 수의 기본 상한(머리말 「굽기」 줄)
+EMPH_TOTAL = 4   # 모든 편이 함께 띄우는 장 조각 ffmpeg 수의 기본 상한(머리말 「굽기」 줄)
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -106,7 +108,7 @@ def bake_one(a, s, cfg, out):
     emph, ledger = cfg / f"강조_{name}.json", out / "음성기록.json"
     if not ledger.exists(): stop(f"{ledger}: 음성 기록이 없다 — 「사기」를 먼저 한다")
     steps = [
-        ("굽기", [PY, HERE / "강의영상.py", d / "영상", s, "--breath", "--voice", a.voice, "--audio-ledger", ledger], None),
+        ("굽기", [PY, HERE / "강의영상.py", d / "영상", s, "--breath", "--voice", a.voice, "--audio-ledger", ledger, "--일꾼", a.workers], None),
         ("말머리", [PY, HERE / "검사/말머리_잘림.py", video], r"앞이 말소리인 자리 (\d+)"),
         ("장넘김", [PY, HERE / "검사/장넘김_싱크.py", video, side / f"{name}_시간표.md"], r"못 맞춘 기대 (\d+)"),
         ("자막대조", [PY, K / "자막대조.py", side, s], None),

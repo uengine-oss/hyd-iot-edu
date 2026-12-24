@@ -12,7 +12,8 @@
   (HAS_COMPONENT → Has Component, 같은 voice.py 머리말). 바꾼 글은 글자 수가 같아야 하고(다르면 멈춘다), 받은 글자 정렬을 원래 글자로 되돌려 저장하므로
   대본 · 자막 · 강조 · 쉼_저장은 화면 글자(DB)를 그대로 쓴다. 캐시 이름은 보낸 글로 낸다 — 그래서 이 바꿈이 든 구획은 2026-11-26 앞에 산 음성을 쓰지 않고 새로 산다
   (그 앞에 낸 다른 편을 다시 구우면 「DB」 · 밑줄 이름이 든 구획이 새로 살 몫으로 잡힌다, 음성견적.py가 보인다)
-- 장 조각: 장마다 만든 영상 조각을 `조각_저장/합성/`에 보관하고(이름 = 쉼을 넣은 소리 · 장 그림 · 넘김 시각 · 인코딩 설정의 해시), 다시 돌리면 바뀐 장만 인코딩해 잇는다
+- 장 조각: 장마다 만든 영상 조각을 `조각_저장/합성/`에 보관하고(이름 = 쉼을 넣은 소리 · 장 그림 · 넘김 시각 · 인코딩 설정의 해시), 다시 돌리면 바뀐 장만 인코딩해 잇는다.
+  장 조각은 `--일꾼` 수만큼 함께 만든다(기본 4). ffmpeg 하나는 스레드 하나만 쓴다 — 그냥 두면 저마다 열댓 개를 띄워 CPU를 두 배 쓰고, 다른 일이 도는 PC에서는 한 장에 몇 분씩 밀렸다(2026-12-24)
 - 시간: 장의 음성 길이만큼 그 장의 그림을 보여 준다. `SLIDE NN~MM`(실습 간지와 설명 장 두 장)은 첫 문장과 그 뒤 쉼까지 간지를, 둘째 문장부터 설명 장을 보여 준다.
   목표 초(--target)를 주지 않으면 쉼의 길이를 늘이거나 줄이지 않는다(영상.md 길 8)
 - 호흡(--breath): 어디서 얼마나 쉴지는 쉼_저장/ 에 장마다 적어 둔 단계를 읽는다. 적히지 않은 장이 있으면 빈 자리를 만들어 두고 멈춘다. 이 도구는 OpenAI를 부르지 않는다
@@ -20,6 +21,7 @@
 - 키: ELEVENLABS_API_KEY 환경변수, 없으면 --env 파일에서 읽는다. 키는 출력하지 않는다
 """
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from 음성주문 import 주문   # ElevenLabs 주문은 실습 voice.py와 같은 한 곳(보내기 전 끊김만 다시 보냄 · 깎인 크레딧이 없으면 멈춤)
 
@@ -31,6 +33,7 @@ ap.add_argument("--voice", default=None); ap.add_argument("--model", default="el
 ap.add_argument("--speed", type=float, default=0.80); ap.add_argument("--env", default="")
 ap.add_argument("--audio-ledger", help="이 제작에서 음성을 먼저 생성한 경우 실제 구획별 음성 지출 기록")
 ap.add_argument("--gap", type=float, default=2.0); ap.add_argument("--dry", action="store_true")
+ap.add_argument("--일꾼", dest="workers", type=int, default=4, help="장 조각을 함께 만드는 수")
 ap.add_argument("--breath", action="store_true", help="쉴 자리를 쉼_저장/ 에서 읽는다")
 ap.add_argument("--natural", action="store_true", help="장 안에는 쉼을 넣지 않고 음성 모델이 읽은 그대로 둔다(장 넘김에만 쉼)")
 # 쉼 · 장 넘김 기본값은 영상.md V-14의 이론 굽기 값이다(그 값이 바뀌면 여기를 함께 고친다). 옛 값으로 구운 영상은 시간표 머리에 그 값이 적혀 있다
@@ -325,7 +328,7 @@ def prepare(S, name, study_waits=None):
 def build(r, path, scale, name):
     """구획 하나의 소리에 쉼을 넣어 path(wav)에 쓴다. 돌려준다: 길이(초), 넣은 자리 [(원래 초, 그때까지 민 초)]."""
     import wave, array
-    wav = OUT / "tmp.wav"
+    wav = path.with_name(f"말_{path.name}")   # 구획마다 따로 — 여러 구획을 함께 만든다
     run("ffmpeg", "-v", "error", "-y", "-i", str(r["mp3"]), "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", str(wav))
     with wave.open(str(wav)) as w: fr = w.getframerate(); data = array.array("h", w.readframes(w.getnframes()))
     def quiet(win):
@@ -357,17 +360,17 @@ def build(r, path, scale, name):
 def ts(x): return f"{int(x//3600):02d}:{int(x%3600//60):02d}:{int(x%60):02d},{int(x*1000%1000):03d}"
 
 
-def encode_row(r, imgs, clock, scale, name):
-    """구획 하나를 장 조각으로 만든다(보관함에 같은 조각이 있으면 그대로 쓴다). clock은 그 조각이 영상에서 시작하는 초.
-    돌려준다: 조각 경로, 새로 만들었으면 1, 자막 [(시작 초, 끝 초, 글)]."""
+def make_piece(r, imgs, scale, name):
+    """구획 하나를 장 조각으로 만들어(보관함에 같은 조각이 있으면 그대로 쓴다) 그 자리 · 길이 · 쉼 자리를 구획에 적는다. 구획끼리 기대지 않아 여럿을 함께 부를 수 있다.
+    돌려준다: 새로 만들었으면 1."""
     wavp = OUT / f"seg_{r['first']:03d}.wav"
-    d, marks = build(r, wavp, scale, name); r["d2"] = d
+    d, marks = build(r, wavp, scale, name); r["d2"], r["marks"] = d, marks
     shown = imgs[r["first"] - 1:r["last"]]
     if len(shown) == 1: spans = [d]
     else:   # SLIDE NN~MM은 실습 간지 + 설명 장. 간지는 첫 문장과 그 뒤 쉼까지, 설명 장은 둘째 문장부터
         if len(shown) != 2 or not marks:
             sys.exit(f"{name} SLIDE {r['first']}~{r['last']}: 묶음 구획은 간지와 설명 두 장이고 문장이 둘 이상이어야 한다")
-        sw = marks[0][0] + marks[0][1]; spans = [sw, d - sw]; r["sw"] = clock + sw
+        sw = marks[0][0] + marks[0][1]; spans = [sw, d - sw]; r["turn"] = sw
     fit = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,format=yuv420p"
     def graph(turn): return ";".join(f"[{n}:v]{fit},{turn(t)}fps=10[v{n}]" for n, t in enumerate(spans)) + ";" + "".join(f"[v{n}]" for n in range(len(shown))) + f"concat=n={len(shown)}:v=1:a=0[v]"
     # 장 그림은 한 번 풀고 줄인 것을 되풀이한다. 그림을 `-loop 1 -t`로 넣던 판은 같은 그림을 1초에 25번 다시 풀고 줄여, 84초 장 하나에 이 PC 전체를 23초 썼다.
@@ -382,9 +385,16 @@ def encode_row(r, imgs, clock, scale, name):
         PIECES.mkdir(parents=True, exist_ok=True)
         tmpseg = OUT / f"seg_{r['first']:03d}.mp4"
         run("ffmpeg", "-v", "error", "-y", *(x for img in shown for x in ("-i", str(img))), "-i", str(wavp), "-filter_complex", loop, "-map", "[v]", "-map", f"{len(shown)}:a", "-t", f"{d:.3f}",
-            *enc, str(tmpseg))
+            *enc, "-threads", "1", str(tmpseg))   # 스레드 수는 조각 이름에 넣지 않는다 — 프레임 수 · 크기 · 화질이 같다
         shutil.move(str(tmpseg), seg); made = 1
-    wavp.unlink()
+    wavp.unlink(); r["seg"] = seg; return made
+
+
+def encode_row(r, imgs, clock, scale, name):
+    """구획 하나의 장 조각(아직 없으면 만든다)과 그 자막. clock은 그 조각이 영상에서 시작하는 초. 돌려준다: 조각 경로, 새로 만들었으면 1, 자막 [(시작 초, 끝 초, 글)]."""
+    made = 0 if "seg" in r else make_piece(r, imgs, scale, name)
+    marks = r["marks"]
+    if "turn" in r: r["sw"] = clock + r["turn"]
     def sh(t): return t + max([m[1] for m in marks if m[0] <= t] or [0.0])
     ch, st, en = r["al"].get("characters") or [], r["al"].get("character_start_times_seconds") or [], r["al"].get("character_end_times_seconds") or []
     subs, buf, b0 = [], "", None
@@ -397,7 +407,7 @@ def encode_row(r, imgs, clock, scale, name):
                 if start < wait_start < end:
                     end = wait_start
             subs.append((clock + start, clock + end, buf.strip())); buf, b0 = "", None
-    return seg, made, subs
+    return r["seg"], made, subs
 
 
 def report_head(name, S, rows, spent, speech, scale, length):
@@ -413,10 +423,13 @@ def report_head(name, S, rows, spent, speech, scale, length):
 def make(S, pptx, name, study_waits=None):
     imgs = slide_images(pptx)
     rows, spent, speech, scale, fixed_wait = prepare(S, name, study_waits)
-    segs, srt, clock, made = [], [], 0.0, 0
+    ex = ThreadPoolExecutor(a.workers)   # 일은 ffmpeg가 하고 여기서는 기다리기만 하니 스레드로 넉넉하다
+    try: made = sum(ex.map(lambda r: make_piece(r, imgs, scale, name), rows))
+    finally: ex.shutdown(cancel_futures=True)   # 한 장이 멈추면 남은 장을 만들지 않고 끝낸다
+    segs, srt, clock = [], [], 0.0
     for r in rows:
-        seg, new, subs = encode_row(r, imgs, clock, scale, name)
-        made += new; segs.append(seg); srt += subs
+        seg, _, subs = encode_row(r, imgs, clock, scale, name)
+        segs.append(seg); srt += subs
         r["start"] = clock; clock += dur(seg)   # 인코딩된 구획은 계산한 길이 d보다 조금 길다. 그 차이가 쌓여 자막과 시간표가 영상보다 앞서지 않게 실제 길이로 센다
     (OUT / "list.txt").write_text("".join(f"file '{s.as_posix()}'\n" for s in segs))
     run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(OUT / "list.txt"), "-c", "copy", str(OUT / f"{name}.mp4"))
