@@ -90,9 +90,18 @@ def main():
     shutil.move(features / 'grouping_settings.json', settings)
     with Changed(features / 'grouper/instructions.md', None):
         stops('group — 확인 에이전트의 지시가 아직 없음', ('app/features/grouper/에 instructions.md가 아직 없습니다',), 'group')
+    state['pairs'] = True
+    code, said, _ = run('group')
+    state['pairs'] = False
+    asked = [u for _, _, u, _ in state['seen'] if u.startswith('같은 사건일') and 'HYD-09' in u][-1]
+    check(code == 0 and '답안지의 사건 5개 가운데 똑같이 묶은 것 5개' in said and '일부만' not in said and all(x in page('groups.html') for x in ('9호기와 10호기: 함께 묶음', '11호기 · 12호기: 함께 묶음', '16호기와 18호기는 달라진 값이')) and "['" not in page('groups.html'),
+          'group — 까닭을 짝마다 목록으로 적거나 저 혼자인 번호를 적어도, 글로 풀어 호기 이름으로 보이고 묶지 않은 것으로 읽는다')
+    check('이 설비들에서 밤새 잰 값: 유온 TS1' in asked and '캐비닛 온도 TS4' in asked, 'group — 묻는 글에 그 설비들에서 재는 값의 이름이 모두 든다')
     run('group')
 
     # ── 2편 — 맡기기와 만든 도구 ──
+    said = (features / 'investigator/instructions.md').read_text(encoding='utf-8')
+    check('judge_actions' in said and '맡긴 글에 없으면 마지막 경보가 울린 때로' in said, '조사 에이전트의 지시에 앞 회차와 같은 차례(지금 할 조치는 판단 기능에서)가 있다 — 없으면 「지금 할 조치」가 그때그때 달라진다')
     stops('investigate 3호기 — 사건 번호와 설비를 나란히 보인다', ('사건 번호로 고릅니다', '3번 16호기', '5번 3호기', '2번 9호기 · 10호기 · 11호기 · 12호기'), 'investigate', '3호기')
     fields = features / 'investigator/result_fields.json'
     with Changed(fields, lambda t: t.replace('"정비":', '"정비팀이 할 일":')):
@@ -109,6 +118,18 @@ def main():
               f'investigate — 도구가 멈추면 답함이어도 어느 파일 몇째 줄인지 터미널과 화면에 보인다 — {got.get("tool_errors", [""])[0][:140]}')
     check(read('answers.json')['wall_seconds'] >= whole, f'investigate 4번 — 하나만 다시 맡겨도 다섯을 다 받은 시간은 그대로다({whole}초)')
     run('investigate', '4')
+    for text, want, what in (('쿨러 팬 점검, 쿨러 팬 벨트 교체 (점검으로 벨트 처짐을 확인한 뒤 정한다)', [('쿨러 팬 점검', '1'), ('쿨러 팬 벨트 교체', '1')], '이름 둘을 한 줄에 이어 적고 설명을 붙여도 표에서 시간을 찾는다'),
+                             ('쿨러 팬 점검으로 확인한 뒤 정한다', [('쿨러 팬 점검으로 확인한 뒤 정한다', None)], '이름이 아닌 글이면 짐작하지 않고 표에 없다고 알린다')):
+        state['work'] = text
+        run('investigate', '3')
+        state['work'] = None
+        got = next(a for a in read('answers.json')['answers'] if a['incident'] == 3)
+        check([(w['정비'], w.get('정비 시간')) for w in got['work']] == want and ('표준 작업 표에 없음' in page('answers.html')) == (want[0][1] is None or '표에 없는 일' in page('answers.html')), f'investigate — 「정비」 칸: {what}')
+    run('investigate', '3')
+    words = {'정지 한계는 2.0 mm/s다': '멈추는 값은 2.0 mm/s다', 'OVERHEAT_TRIP이 기록됐다': '과열 정지가 기록됐다', 'REMOTE_AUTO라 허용된다': '원격 자동이라 허용된다', 'TRIP(사유 OVERTEMP)으로 바뀌었다': '정지(사유 과열)로 바뀌었다', 'CE는 80.6이다': '냉각 효율(CE)은 80.6이다'}
+    r = subprocess.run([sys.executable, '-X', 'utf8', '-c', f'import json; from app.ui import night_page as p; print(json.dumps([p.easy(x) for x in {list(words)!r}], ensure_ascii=False))'], cwd=lab, capture_output=True, env=env | {'LAB_NIGHT': '2026-12-03'})
+    made = json.loads(r.stdout.decode('utf-8') or '[]')
+    check(made == list(words.values()), f'화면 — 낱말을 바꾼 자리의 조사가 바꾼 낱말에 맞는다 {[x for x in made if x not in words.values()] or ""}{r.stderr.decode("utf-8")[-200:]}')
     code, said, _ = run('tools')
     check(code == 0 and 'read_values' in said and '도구 7개' in said, 'tools — 에이전트를 적지 않아도 조사 에이전트의 도구 목록이 나온다')
     code, said, _ = run('chart', '16호기', '--tags', 'TS1')

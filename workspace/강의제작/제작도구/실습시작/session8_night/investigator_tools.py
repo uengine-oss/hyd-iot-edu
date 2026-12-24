@@ -10,6 +10,7 @@ ROW_LIMIT, LEAST = 40, 3          # 쿼리 결과를 돌려줄 줄 수 · 평균
 def run_graph_query(query: str) -> dict:
     """지식 그래프(설비 · 구성 요소 · 센서 · 이상 패턴 · 증상 · 고장 유형 · 원인 · 증거 · 조치 방법과 그 단계)에 읽기 전용 Cypher 쿼리를 보내 결과 줄을 돌려준다.
     경보 이름에서 증상과 고장 유형을, 고장 유형에서 원인 후보와 그 증거, 조치 방법을 찾을 때 쓴다. 결과가 비었거나 쿼리가 틀리면 그래프에 있는 종류와 관계의 이름을 함께 돌려준다.
+    이어진 꼴: (AnomalyPattern {code})-[:DETECTS]->(Symptom)-[:INDICATES]->(FailureMode)<-[:CAUSES]-(Cause {id, name})-[:EVIDENCED_BY]->(Evidence {name, tag, rule}), (FailureMode)-[:OCCURS_IN]->(Component)<-[:HAS_COMPONENT]-(Asset {id}), (FailureMode)-[:MITIGATED_BY|REMEDIED_BY]->(Skill {id, name}). 경보 이름(예: PUMP_LEAKAGE)은 AnomalyPattern의 code, 설비 코드(예: HYD-07)는 Asset의 id다.
 
     Args:
         query: 보낼 Cypher 읽기 쿼리 한 문장. 노드 종류 · 관계 이름은 그래프에 있는 이름 그대로 쓴다.

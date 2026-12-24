@@ -9,7 +9,7 @@ app/features/group.py에는 make_groups(alarms, settings)가 있어야 한다.
         groups — 모든 경보가 꼭 한 번씩 들어간다.  maybe — groups의 차례 번호(0부터)로, 에이전트가 확인할 묶음을 가리킨다(없으면 [])
 겹치는 maybe는 이 코드가 하나로 모은 뒤(네 대를 두 대씩 짝지어 표시했어도 넷을 같이 읽어 본다), 하나마다 묶음 확인 에이전트를 한 번 켠다. 묻는 글에서는 확인할 묶음을 1번부터 세어 보이고, 에이전트의 결과 칸(app/features/grouper/result_fields.json)은 이 코드가 읽으므로 이름을 그대로 쓴다.
     함께 묶을 것   그 번호의 목록 — [[1, 2, 3]]이면 셋을 한 사건으로, 빈 목록 []이면 모두 떼어 둔다
-    까닭          왜 묶었는지, 왜 떼어 뒀는지
+    까닭          왜 묶었는지, 왜 떼어 뒀는지 — 확인한 것 하나에 글 하나로, 한두 문장. 묶음이 여럿이어도 짝마다 나눠 적지 않는다
 답안지 app/features/incident_expected.csv — 한 줄이 사건 하나, 「경보」 열에 경보 번호를 띄어 적는다(예: 2 5).
 """
 import importlib.util
@@ -82,32 +82,42 @@ def tried():
                   + [f'같은 사건일 수도 있음: {" · ".join(map(said, m["groups"]))} — {m["why"]}' for m in joined(maybe)])
 
 
+def measured(assets):
+    """그 설비들에서 밤새 잰 값의 이름 — 무엇을 재는지 알려 주지 않으면 경보 이름에 든 값만 읽고 답하기도 한다."""
+    from app.ui.night_page import NAMES
+    return ' · '.join(f'{NAMES[t][0]} {t}' if t in NAMES else t for t in dict.fromkeys(t for a in assets for t in nights.tags(a)))
+
+
 def question(maybe, groups, by_no):
     lines = []
     for k, g in enumerate(sorted(set(maybe['groups'])), 1):          # 묻는 글마다 1번부터 — 전체 목록의 번호를 그대로 보이면 모델이 앞에서부터 다시 세어 적는다
         rows = [by_no[n] for n in groups[g]['alarms']]
         lines.append(f'묶음 {k}: ' + ', '.join(f'{r["time"].isoformat()} {r["asset"]} {r["name"]}({r["pattern"]})' for r in rows))
-    times = [by_no[n]['time'] for g in maybe['groups'] for n in groups[g]['alarms']]
+    rows = [by_no[n] for g in maybe['groups'] for n in groups[g]['alarms']]
+    times = [r['time'] for r in rows]
     return ('같은 사건일 수도 있는 경보 묶음입니다. 서로 같은 원인으로 울렸는지 확인해 주세요.\n' + '\n'.join(lines)
-            + f'\n코드가 함께 표시한 까닭: {maybe.get("why", "")}\n첫 경보 {min(times).isoformat()}, 마지막 경보 {max(times).isoformat()}')
+            + f'\n코드가 함께 표시한 까닭: {maybe.get("why", "")}\n첫 경보 {min(times).isoformat()}, 마지막 경보 {max(times).isoformat()}'
+            + f'\n이 설비들에서 밤새 잰 값: {measured(dict.fromkeys(r["asset"] for r in rows))}')
 
 
 def checked(k, maybe, groups, by_no, args):
     """표시된 묶음 하나를 에이전트에게 확인시킨다 → ([[함께 묶을 묶음 번호]], 까닭, 실행 기록)."""
-    from app.utils import team
+    from app.utils import review, team
     A.choose_agent(AGENT)
     j = team.job(k + 1, question(maybe, groups, by_no), f'묶음 확인 {k + 1} — ' + ' · '.join(dict.fromkeys(nights.called(by_no[n]['asset']) for g in sorted(set(maybe['groups'])) for n in groups[g]['alarms'])), 'group')
     j['run_name'] = f'{nights.tag()}--group-{k + 1}'
     if A.run_jobs([j], args):
         raise A.Stop(f'묶음 확인 {k + 1}을 끝내지 못했습니다 — 사건 목록을 쓰지 않았습니다.')
     result = (json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('result') or {}).get('values') or {}
+    why = result.get(WHY, '')
+    why = '\n'.join(map(review.plain, why)) if isinstance(why, list) else review.plain(why)
     sets, shown = result.get(TOGETHER), dict(enumerate(sorted(set(maybe['groups'])), 1))
     sets = [] if sets in ('없음', None) and TOGETHER in result else sets
     if isinstance(sets, list) and sets and all(isinstance(x, int) for x in sets):
         sets = [sets]
     if not isinstance(sets, list) or any(not isinstance(x, list) or not set(x) <= set(shown) for x in sets):
         raise A.Stop(f'묶음 확인 {k + 1}의 「{TOGETHER}」를 읽지 못했습니다: {json.dumps(sets, ensure_ascii=False)} — [[1, 2]]처럼 묻는 글에 보인 묶음 번호(1 ~ {len(shown)})의 목록이어야 합니다.')
-    return [[shown[n] for n in x] for x in sets], str(result.get(WHY, '')), f'output/trace/{j["run_name"]}.json'
+    return [[shown[n] for n in x] for x in sets if len(set(x)) > 1], why, f'output/trace/{j["run_name"]}.json'
 
 
 def group(args):

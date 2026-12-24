@@ -48,7 +48,7 @@ def run(query, params=None, read_only=False):
         return {'columns': [], 'rows': sorted([N[r['b']]['id'], N[r['b']]['name'], N[r['b']]['actionType']] for r in G['rels'] if r['type'] == 'MITIGATED_BY' and f'SOP-{water}-' in r['b'])}
     return {'columns': ['x'], 'rows': [['가짜']]}
 '''
-bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': '', 'fix': '', 'silent': False, 'more': False, 'cut': '', 'keep': False, 'decide': None}
+bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': '', 'fix': '', 'silent': False, 'more': False, 'cut': '', 'keep': False, 'decide': None, 'pairs': False, 'work': None}
 lock = threading.Lock()
 
 
@@ -89,7 +89,7 @@ class Relay(BaseHTTPRequestHandler):
                       call(92, 'read_deadlines', {'asset': 'HYD-16', 'alarm_time': '2026-12-04T02:21:35+09:00'})]
             message, why = {'role': 'assistant', 'content': None, 'tool_calls': calls}, 'tool_calls'
         else:
-            value = ANSWER(numbers[0]) if len(numbers) == 1 else {str(n): ANSWER(n) for n in numbers if n != state['fail']}
+            value = ANSWER(numbers[0]) | ({'정비': state['work']} if state['work'] else {}) if len(numbers) == 1 else {str(n): ANSWER(n) for n in numbers if n != state['fail']}
             message, why = {'role': 'assistant', 'content': json.dumps(value, ensure_ascii=False)}, 'stop'
         self.reply(message, why)
 
@@ -109,6 +109,8 @@ class Relay(BaseHTTPRequestHandler):
             groups = [int(n) for n in re.findall(r'(?m)^묶음 (\d+):', user)]
             if turn == 0:
                 return ask(call(1, 'read_values', {'asset': re.search(r'HYD-\d\d', user)[0], 'tag': 'TS4', 'start': '2026-12-04T00:40:00+09:00', 'end': '2026-12-04T01:50:00+09:00'}))
+            if state['pairs']:          # 짝마다 한 줄씩 목록으로 적고, 묶지 않을 때 저 혼자인 번호를 적는 답
+                return say({'함께 묶을 것': [groups], '까닭': ['묶음 1과 2: 함께 묶음 — 캐비닛 온도가 01:19부터 올랐다', '묶음 3 · 4: 함께 묶음 — 같은 때 올랐다']} if 'HYD-09' in user else {'함께 묶을 것': [1], '까닭': ['묶음 1과 2는 달라진 값이 서로 다르다']})
             return say({'함께 묶을 것': [groups] if 'HYD-09' in user else '없음', '까닭': '캐비닛 온도가 함께 뛰었다' if 'HYD-09' in user else '달라진 값이 서로 다르다'})
         if kind == '검토':
             if turn == 0:

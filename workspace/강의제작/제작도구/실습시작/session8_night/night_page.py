@@ -132,12 +132,26 @@ def added_tools():
     return dict.fromkeys((n for n in re.findall(r'(?m)^def ([A-Za-z]\w*)\(', p.read_text(encoding='utf-8-sig')) if n not in TOOLS), '새로 만든 도구') if p.is_file() else {}
 
 
+PARTICLE = r'(?:(?P<note>\([^()]*\))?(?P<tail>으로|로|이라|라|[과와이가은는을를])(?=서?(?![가-힣])))?'
+
+
+def swap(text, pattern, name):
+    """낱말을 바꾸고, 옛 낱말에 맞춰 쓴 조사도 바꾼 낱말에 맞춘다 — 「TRIP으로」 → 「정지로」, 「정지 한계는」 → 「멈추는 값은」."""
+    from app.utils import meeting
+    from app.utils.lab_agent import josa
+    end = (ord(name[-1]) - 0xAC00) % 28 if '가' <= name[-1] <= '힣' else 0          # 받침의 번호 — 0은 없음, 8은 ㄹ
+
+    def fit(tail):
+        return ('로' if end in (0, 8) else '으로') if tail in ('으로', '로') else ('이라' if end else '라') if tail in ('이라', '라') else josa(name, meeting.PAIRS[tail])
+    return re.sub(f'(?:{pattern}){PARTICLE}', lambda m: name + ((m['note'] or '') + fit(m['tail']) if m['tail'] else ''), text)
+
+
 def easy(text):
     from app.utils import detect, meeting
     from app.utils.lab_agent import josa
     night, s = date.fromisoformat(nights.name()), str(text)
     for r in detect.load_rules():
-        s = s.replace(r['pattern'], r['name'])
+        s = swap(s, re.escape(r['pattern']), r['name'])
 
     def when(m):
         d = date.fromisoformat(m[1])
@@ -151,10 +165,10 @@ def easy(text):
             s = re.sub(rf'{name}\({tag}\)[{pair}](?![가-힣])', f'{name}({tag}){josa(name, pair)}', s)
         head, at, rest = s.partition(f'{name}({tag})')        # 한 줄에서 코드는 처음 나올 때만 붙인다
         s = head + at + rest.replace(at, name) if at else s
-    for code, name in (TOOLS | added_tools()).items():      # 코드에 맞춰 쓴 조사도 바꾼 이름에 맞춘다
-        s = re.sub(rf'(?<![A-Za-z0-9_])`?{code}`?(?:([과와이가은는을를])(?![가-힣]))?(?![A-Za-z0-9_])', lambda m: name + (josa(name, meeting.PAIRS[m[1]]) if m[1] else ''), s)
+    for code, name in (TOOLS | added_tools()).items():
+        s = swap(s, rf'(?<![A-Za-z0-9_])`?{code}`?(?![A-Za-z0-9_])', name)
     for pattern, name in SAME:
-        s = re.sub(pattern, name, s)
+        s = re.sub(pattern, name, s) if name in ('', r'\1') else swap(s, pattern, name)
     return meeting.spoken(re.sub(r'묶음 \d+\s*\(([^()]*호기|HYD-\d+)\)', r'\1', s))      # 묶음 1(7호기) → 7호기
 
 
@@ -260,13 +274,15 @@ def each(got):
 
 # ───────────── 경보 → 사건 ─────────────
 def which(check):
-    """묶음마다 설비가 한 대면, 에이전트가 쓴 「묶음 2」를 그 설비의 이름으로 바꾼다 — 화면의 「묶음 확인 2」와 헷갈린다."""
+    """묶음마다 설비가 한 대면, 에이전트가 쓴 「묶음 2」 「묶음 1과 2」를 그 설비의 이름으로 바꾼다 — 화면의 「묶음 확인 2」와 헷갈린다."""
     from app.utils.lab_agent import josa
     units, text = check['설비'], check['까닭']
     if len(units) != len(check.get('groups') or units) or not isinstance(text, str):
         return text
-    name = lambda m: nights.called(units[int(m[1]) - 1]) if 0 < int(m[1]) <= len(units) else m[0]
-    text = re.sub(r'묶음 ?(\d+)번?(?:\s*\([^()]*(?:호기|HYD-\d+)\))?', name, text)
+    unit = lambda n: nights.called(units[int(n) - 1]) if 0 < int(n) <= len(units) else n
+    own = r'(?:\s*\([^()]*(?:호기|HYD-\d+)\))?'
+    more = rf'((?:\s*(?:과|와|,|·|~|및)\s*(?:묶음 ?)?\d+번?(?!\d|[.:]\d|\s?[℃%]){own})*)'      # 「묶음 1과 2」 「묶음 1 · 2 · 3」 — 뒤에 이어 적은 번호도 함께
+    text = re.sub(rf'묶음 ?(\d+)번?{own}{more}', lambda m: unit(m[1]) + re.sub(rf'(?:묶음 ?)?(\d+)번?{own}', lambda n: unit(n[1]), m[2]), text)
     return re.sub(r'(\d호기)(은|이|을|과)(?=[\s,.)]|$)', lambda m: m[1] + josa(m[1], {'은': '은는', '이': '이가', '을': '을를', '과': '과와'}[m[2]]), text)
 
 

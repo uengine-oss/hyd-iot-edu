@@ -129,11 +129,21 @@ def standard_work():
     return {r['정비']: r for r in nights.rows(A.ROOT / 'data/business/standard_work.csv')}
 
 
+def picked(text, table):
+    """한 줄에 이어 적은 이름들 — 「리턴 필터 교체, 오일 보충(점검한 뒤 정한다)」이면 두 이름. 표의 이름이 아닌 글로 이어지면 [](짐작해서 고르지 않는다). table의 이름은 띄어쓰기를 뺀 것이다."""
+    rest, out = re.sub(r'\s+', '', text), []
+    while hit := max((n for n in table if rest.startswith(n)), key=len, default=None):
+        out.append(hit)
+        rest = re.sub(r'^(?:[,·/;]|및|와|과)', '', rest[len(hit):])
+    return out if out and (not rest or rest[0] in '(（—-:') else []
+
+
 def work_of(answer, units=1):
     """답의 「정비」 칸에 적힌 이름마다 표준 작업 표의 시간과 부품 — 시간은 에이전트가 아니라 이 코드가 옮긴다. units = 그 사건의 설비 수."""
     squeeze = lambda name: re.sub(r'\s+', '', name)                       # 「주 펌프 (A)」와 「주 펌프(A)」는 띄어쓰기만 다른 같은 이름이다
     table, names = {squeeze(n): r for n, r in standard_work().items()}, answer.get(WORK_FIELD) if isinstance(answer, dict) else None
     names = [names] if isinstance(names, str) else [n for n in names or [] if isinstance(n, str)]
+    names = list(dict.fromkeys(squeeze(x) if squeeze(x) in table else x for n in names for x in ([n] if squeeze(n) in table else picked(n, table) or [n])))
 
     def one_work(r):
         got = {k: r[k] for k in ('정비', '설비 정지 시간', '정비 시간', '부품')}
