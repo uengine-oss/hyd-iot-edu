@@ -1,5 +1,5 @@
 """자리를 잡는 동안 쓰는 가벼운 미리보기 — 그림(SVG)에 글을 얹어 헤드리스 크롬으로 한 번에 찍는다(파워포인트는 마지막에 본다).
-쓰는 법: <py> 미리보기.py <벌> <나갈 폴더> [--장=3,5]   장마다 pNN.png(1467 × 825)"""
+쓰는 법: <py> 미리보기.py <벌> <나갈 폴더> [--장=3,5]   그림 장마다 pNN.png(1467 × 825). 표지 · 간지처럼 공용 빌더가 그리는 장은 찍지 않고 번호를 알린다"""
 import re
 import sys
 import html
@@ -23,9 +23,12 @@ def 글(s):
     return re.sub(r'\*\*(.+?)\*\*', r'<b class="b">\1</b>', s)
 
 
-쪽 = []
+쪽, 건너 = [], []
 for 번, 장 in enumerate(원고.장들, 1):
-    if (볼장 and 번 not in 볼장) or 장.get('꼴'):
+    if 볼장 and 번 not in 볼장:
+        continue
+    if not 장.get('그림'):          # 표지 · 목차 · 간지 · 설명 장 · 퀴즈는 공용 빌더가 그린다
+        건너.append(번)
         continue
     f = getattr(그림, 장['그림'])(장)
     f.write(나갈 / 'figures')
@@ -47,7 +50,7 @@ for 번, 장 in enumerate(원고.장들, 1):
             조각 += f'<div style="font-size:{pt(t):.1f}px;font-weight:700;color:{tc or 새꼴.NAVY}">' + 글(제.strip()).replace(' // ', '<br>') + '</div>'
         if 설.strip():
             조각 += f'<div style="font-size:{pt(d):.1f}px;color:{dc or (새꼴.MUTED if 제.strip() else 새꼴.NAVY)}">' + 글(설.strip()).replace(' / ', '<br>') + '</div>'
-        mono = ';font-family:Consolas,&quot;Malgun Gothic&quot;' if re.match(r"^(MATCH \(|CREATE \(|MERGE \(|\(a:Asset\)|\(c:Component\)|c\.name$|s\.tag$|s\.limit$)", 제.strip().replace('**', '')) else ''
+        mono = ';font-family:Consolas,&quot;Malgun Gothic&quot;' if 틀.코드꼴.match(제.strip().replace('**', '')) else ''
         o.append(f'<div class="l" style="left:{x * S:.1f}px;top:{y * S:.1f}px;width:{w * S:.1f}px;text-align:{dict(c="center", l="left", r="right")[a]}{mono}">{조각}</div>')
     쪽.append((번, '\n'.join(o) + '</div>'))
 page = f'''<meta charset="utf-8"><style>body{{margin:0;font-family:"Malgun Gothic";color:{새꼴.NAVY}}} .s{{position:relative;width:1467px;height:825px;background:#fff;overflow:hidden;margin-bottom:10px}}
@@ -65,3 +68,5 @@ with sync_playwright() as pw_:
         el.screenshot(path=str(나갈 / f'p{번:02d}.png'))
     br.close()
 print('장', len(쪽), '넘침', 틀.넘침)
+if 건너:
+    print('찍지 않은 장(그림 장이 아니다):', 건너, '— 이 장들은 짓기.py로 지어 파워포인트에서 본다')

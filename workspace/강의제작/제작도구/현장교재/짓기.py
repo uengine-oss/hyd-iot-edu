@@ -55,7 +55,6 @@ for 번, 장 in enumerate(원고.장들, 1):
                          + [f'- 노트: {노트}', '### 화면 구성', re.sub(r'\s+', ' ', 함.__doc__.strip()), '### 제작 기준', '현장 교재', '']))
 md = 작업 / f'덱_{벌}.md'
 md.write_bytes((f'# {원고.이름}\n\n' + '\n'.join(out)).encode('utf-8'))
-코드꼴 = re.compile(r"^(MATCH \(|CREATE \(|MERGE \(|\(a:Asset\)|\(c:Component\)|c\.name$|s\.tag$|s\.limit$)")
 
 
 def 뒤(prs):
@@ -71,7 +70,7 @@ def 뒤(prs):
                     q.line_spacing = 1.25
                     for r in q.runs:
                         r.font.color.rgb = b.RGBColor.from_string('8FCFF8' if r.font.bold else 'FFFFFF')
-            if 코드꼴.match(글):
+            if 틀.코드꼴.match(글):
                 for q in sh.text_frame.paragraphs:
                     for r in q.runs:
                         r.font.name = 'Consolas'

@@ -47,6 +47,10 @@ for 벌 in sys.argv[1:] or 원고틀.벌들():
     for n, 장 in enumerate(원.장들, 1):
         if 장.get('꼴'):
             continue
+        if not 장.get('그림'):
+            나쁨 += 1
+            print(f'{벌} {n}장 「{장["제목"]}」: 아직 지은 것이 없다(꼴도 그림도 안 적힘)')
+            continue
         찍힌.clear()
         f = getattr(그, 장['그림'])(장)
         노 = [int(x) for x in re.findall(r'\[(\d)\]', ' '.join(장['노트']))]
