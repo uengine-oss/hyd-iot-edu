@@ -23,6 +23,7 @@ jobs:
             /workspace/강의제작/제작도구/구성/
             /workspace/강의제작/제작도구/notion-design/표지만들기.py
             /workspace/강의제작/제작도구/촬영/neo4j/통합반_관계조회_칸.json
+            /workspace/강의제작/제작도구/촬영/vscode/합성/*/단계표.md
             /workspace/강의제작/제작도구/촬영/arrows/build_ontology.py
             /workspace/강의제작/제작도구/촬영/arrows/대본원고.md
       - uses: actions/setup-python@v5
