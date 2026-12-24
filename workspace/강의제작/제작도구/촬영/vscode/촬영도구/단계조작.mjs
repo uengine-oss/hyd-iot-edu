@@ -64,7 +64,9 @@ export async function 줄세우기(c, ctx, file, text) {
  await c.move(v.x, v.y); await c.gate();
  for (let k = 0; k < 15; k++) {
   if (v.first !== undefined) dir = n > v.first ? 1 : -1;      // 세 줄 폭의 가운데(28px)를 겨눈다. 줄 번호가 하나도 보이지 않으면(긴 줄 안) 가던 쪽으로 잇는다
-  const d = Number.isNaN(v.off) ? dir * v.h * 0.8 : v.off - 28, times = per ? Math.min(40, Math.max(1, Math.round(Math.abs(d) / per))) : 1, dy = Math.round(Math.sign(d) * Math.min(Math.abs(d), per ?? Infinity)), from = v.px;
+  // 그 줄이 첫 줄 번호 바로 위(셋 안)에 있으면 맨 위에 붙는 제목 줄(sticky)에 막 가려진 것이다 — 화면만큼 되돌아가면 처음 자리로 가 같은 왕복을 되풀이하니 휠 한 번만 되올린다(2026-12-24 6회차 sv-06b)
+  const 가려짐 = v.first !== undefined && v.first > n && v.first - n <= 3;
+  const d = Number.isNaN(v.off) ? dir * (가려짐 ? per ?? 50 : v.h * 0.8) : v.off - 28, times = per ? Math.min(40, Math.max(1, Math.round(Math.abs(d) / per))) : 1, dy = Math.round(Math.sign(d) * Math.min(Math.abs(d), per ?? Infinity)), from = v.px;
   for (let i = 0; i < times; i++) { if (i) await ctx.sleep(40); await c.serial(() => ctx.p.mouse.wheel(0, dy)); }
   for (let t = 0, prev = from, same = 0; t < 40 && same < 3; t++) { await ctx.sleep(50); v = await see(); if (!v) stop(ctx, what + '굴리는 동안 편집기가 사라짐'); if (v.px !== prev) { prev = v.px; same = 0; } else if (v.px !== from) same++; }
   if (there()) return;
