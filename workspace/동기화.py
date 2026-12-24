@@ -6,7 +6,8 @@
     commit "메시지" [main 경로 …] [--만 workspace 경로 … | --만 --파일 <목록>]
                                       workspace = 지금 모습 그대로(--만이면 준 경로만), main = 준 경로만. origin이 앞서면 멈춘다.
                                       규칙 문서(지침 · 의뢰 틀 · .claude · CLAUDE.md · AGENTS.md · README · 남은일)가 바뀌면 가리킴검사 오류 0일 때만 붙는다
-    push                              origin에 없는 두 브랜치 커밋마다 키 검사 0일 때만 push, 끝에 이력 크기(7 GB 넘으면 경고)
+    push [main]                       작업 자료(workspace)를 올린다 — commit한 뒤 묻지 않고 바로. main은 학생 PC가 받는 판이라 사용자에게 물은 뒤
+                                      `push main`으로만 함께 올린다. origin에 없는 커밋마다 키 검사 0일 때만 올리고, 끝에 이력 크기(7 GB 넘으면 경고)
     pull                              origin/workspace를 받아 제자리에 푼다. 이 PC가 손대지 않은 파일만 원격 판으로 바꾸고, 이 PC 판(미커밋 ·
                                       올리지 않은 커밋)은 디스크에 둔다 — 갈라졌으면 로컬 끝을 origin으로 옮기고 그 커밋 파일은 다음 commit에 들어간다.
                                       둘 다 바꾼 글 파일은 서로 다른 줄만 고쳤으면 세 판으로 합쳐 디스크에 두고(이 PC의 고침은 미커밋으로 남는다),
@@ -587,7 +588,7 @@ def commit(msg, args):
         if not scan(f"{t}..{c}"):
             sys.exit(f"키 검사에 걸렸다 — {c[:8]}를 workspace에 붙이지 않았다(위 목록을 고친 뒤 다시)")
         git("update-ref", f"refs/heads/{BRANCH}", c, t)
-        print(f"workspace {t[:8]} → {c[:8]}")
+        print(f"workspace {t[:8]} → {c[:8]} — 이어서 push로 올린다")
     if main_paths:
         commit_main(msg.rstrip("\n") + "\n", main_paths)
 
@@ -621,16 +622,29 @@ def commit_main(body, paths):
     print(git("show", "--stat", "--format=main %h %s", "HEAD"))
 
 
-def push():
-    for ref in ("main", BRANCH):
+def push(with_main=False):
+    """작업 자료(workspace)만 올린다. main은 학생 PC가 받는 판이라 사용자에게 물은 뒤 `push main`으로만 올린다(CLAUDE.md 2절) —
+    늘 함께 올리면 작업 자료를 올릴 때 묻지 않은 main 커밋까지 학생에게 나간다."""
+    refs = ["main", BRANCH] if with_main else [BRANCH]
+    for ref in refs:
         if not scan(ref, "--올릴것"):
             sys.exit(f"{ref}: 올릴 커밋에서 키 검사에 걸렸다 — push하지 않았다. 그 커밋은 이력으로 공개되므로 키를 지우는 커밋을 더해서는 풀리지 않는다 — "
                      f"올리지 않은 커밋을 다시 만들거나(강제 push 없음), 이미 퍼졌으면 그 키를 바꾼다")
-    print(git("push", "origin", "main", BRANCH))
+    before = fetch_origin()
+    try:
+        git("push", "origin", *refs)
+    except SystemExit:                          # 여러 세션이 저마다 올린다 — 원격 끝이 그 사이 움직였을 때만 한 번 더, 그 밖의 실패는 그대로 낸다
+        if fetch_origin() == before:
+            raise
+        print("올리는 사이 다른 세션이 먼저 올렸다 — 이어서 한 번 더 올린다")
+        git("push", "origin", *refs)
     # 이 저장소의 fetch 설정은 main만 받는다 — 두 브랜치를 이름으로 받아 와야 origin/workspace가 새 값이 된다
     git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main", f"+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}")
     for ref in ("main", BRANCH):
         print(ref, git("rev-list", "--left-right", "--count", f"{ref}...origin/{ref}").strip())
+    left = git("log", "--format=%h %s", "origin/main..main").splitlines()
+    if left:
+        print("main은 올리지 않았다 — 학생이 받는 판이라 사용자에게 물은 뒤 `push main`으로 올린다:\n" + "\n".join("  " + line[:100] for line in left))
     print(repo_size_note())
 
 
@@ -835,7 +849,7 @@ if __name__ == "__main__":
     if cmd == ["시작"] and args: start(" ".join(args))
     elif cmd and cmd[0] == "status" and args in ([], ["--자세히"]): status(args == ["--자세히"])
     elif cmd == ["commit"] and args: commit(args[0], args[1:])
-    elif cmd == ["push"]: push()
+    elif cmd == ["push"] and args in ([], ["main"]): push(args == ["main"])
     elif cmd == ["정리"]: clean("--실행" in args)
     elif cmd == ["자가시험"]: selftest()
     elif cmd == ["pull"]: pull()

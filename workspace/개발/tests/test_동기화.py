@@ -3,6 +3,8 @@
 규칙(정답의 출처 — 동기화.py 머리말):
   · main 에는 준 경로만, 작업 트리 모습 그대로, 실행 권한은 색인의 값대로 커밋한다(Windows core.filemode=false 에서 새 실행 파일도 100755).
   · 키 검사: 커밋은 그 커밋이 넣은 판을, push 는 origin 에 없는 커밋 하나하나를 본다 — 키를 넣고 지운 두 커밋도 push 하지 않는다.
+  · push 는 작업 자료(workspace)만 올린다. main 은 학생 PC가 받는 판이라 `push main` 이라고 할 때만 올린다. 올리는 사이 다른 세션이 먼저 올려
+    원격 끝이 움직였으면 한 번 더 올리고, 그 밖의 실패는 그대로 실패로 끝난다.
   · GitHub 한도(100 MiB)를 넘는 파일이 든 커밋은 만들지 않는다. 커밋 메시지는 준 그대로다.
   · pull: 로컬 끝이 원격의 조상일 때만 앞으로. 원격이 고치거나 지운 파일은 로컬이 로컬 끝 판 그대로일 때만 바꾸거나 지우고,
     로컬에서 고친 파일과 겹치면 아무것도 쓰지 않고 멈춘다. 원격이 안 바꾼 파일은 로컬에서 고치거나 지웠어도 그대로 둔다.
@@ -20,8 +22,8 @@ import time
 import pytest
 
 from conftest import git, ROOT
-TOOLS = {'workspace/동기화.py': ROOT / 'workspace' / '동기화.py', 'workspace/secret_scan.py': ROOT / 'workspace' / 'secret_scan.py',
-         'scripts/hyd_env.py': ROOT / 'scripts' / 'hyd_env.py'}
+# commit 이 부르는 것까지 모두 복사한다 — 규칙 문서 검사(가리킴검사)가 빠져 있던 동안 이 묶음은 첫 준비에서 통째로 멈춰 있었다
+TOOLS = {n: ROOT / n for n in ('workspace/동기화.py', 'workspace/secret_scan.py', 'workspace/강의제작/제작도구/검사/가리킴검사.py', 'scripts/hyd_env.py')}
 ENV = {k: v for k, v in os.environ.items() if k not in ('HYD_ELEVENLABS_KEY_FILE', 'HYD_VSCODE_TOKEN_FILE')} | {'PYTHONUTF8': '1'}
 RELAY = 'hyd' + 'relay' + '9Zq4' * 4         # 꼴 없는 키(이 파일이 걸리지 않게 조각으로)
 
@@ -94,7 +96,7 @@ def second_pc(tmp_path, remote):
     return b
 
 
-def branch_put(repo, path, text, msg):
+def branch_put(repo, path, text, msg, push=True):
     """동기화.py가 올리지 않는 자리의 파일을 git으로 직접 workspace 브랜치에 넣어 올린다(빼는 목록이 다른 PC · 옛 판이 올린 브랜치와 같은 모양)."""
     env = os.environ | {'GIT_INDEX_FILE': str(repo / '.git' / 'test-index')}
     run = lambda *a, inp=None: subprocess.run(['git', *a], cwd=repo, env=env, check=True, capture_output=True, text=True,
@@ -103,7 +105,8 @@ def branch_put(repo, path, text, msg):
     run('read-tree', tip)
     run('update-index', '--add', '--cacheinfo', f"100644,{run('hash-object', '-w', '--stdin', inp=text)},{path}")
     run('update-ref', 'refs/heads/workspace', run('commit-tree', run('write-tree'), '-p', tip, '-m', msg), tip)
-    run('push', '-q', 'origin', 'workspace')
+    if push:
+        run('push', '-q', 'origin', 'workspace')
 
 
 def modes(repo, ref='HEAD'):
@@ -274,17 +277,64 @@ def test_키를_넣고_지운_main_커밋이_있으면_push하지_않는다(orig
     (a / 'settings.yaml').write_text('LLM_API_KEY:\n', encoding='utf-8')
     git(a, 'add', 'settings.yaml'); git(a, 'commit', '-q', '-m', '키를 지움')
     assert git(a, 'show', 'main:settings.yaml') == 'LLM_API_KEY:'           # 끝 트리는 깨끗하다
-    out = sync(a, 'push')
+    out = sync(a, 'push', 'main')
     assert out.returncode == 1 and 'settings.yaml:1' in out.stdout and remote_tip(a, 'main') == before
 
 
-def test_깨끗한_커밋은_push해서_두_브랜치가_원격과_같아진다(origin):
+def test_키를_넣고_지운_workspace_커밋이_있으면_push하지_않는다(origin):
     _, a = origin
+    before = remote_tip(a, 'workspace')
+    branch_put(a, 'workspace/keys.md', f'LLM_API_KEY={RELAY}\n', '도구 밖에서 만든 커밋', push=False)
+    branch_put(a, 'workspace/keys.md', 'LLM_API_KEY=\n', '키를 지움', push=False)
+    out = sync(a, 'push')
+    assert out.returncode == 1 and 'workspace/keys.md:1' in out.stdout and remote_tip(a, 'workspace') == before
+
+
+def test_push는_작업_자료만_올리고_학생이_받는_main은_push_main이라고_할_때만_올린다(origin):
+    _, a = origin
+    before = remote_tip(a, 'main')
     (a / 'workspace' / 'doc.txt').write_text('올림\n', encoding='utf-8')
     (a / 'kept.txt').write_text('올림\n', encoding='utf-8')
-    assert sync(a, 'commit', '올림', 'kept.txt').returncode == 0
-    assert sync(a, 'push').returncode == 0
-    assert (remote_tip(a, 'main'), remote_tip(a, 'workspace')) == tuple(git(a, 'rev-parse', 'main', 'workspace').split())
+    assert sync(a, 'commit', '포털 고침', 'kept.txt').returncode == 0
+    out = sync(a, 'push')
+    assert out.returncode == 0, out.stderr
+    assert remote_tip(a, 'workspace') == git(a, 'rev-parse', 'workspace') and remote_tip(a, 'main') == before != git(a, 'rev-parse', 'main')
+    assert '포털 고침' in out.stdout and 'push main' in out.stdout             # 남은 main 커밋과 올리는 법을 말한다
+    out = sync(a, 'push', 'main')
+    assert out.returncode == 0 and remote_tip(a, 'main') == git(a, 'rev-parse', 'main') and '포털 고침' not in out.stdout
+
+
+def remote_hook(remote, body):
+    """원격이 새 끝을 받아들이기 바로 앞에 돌리는 update 훅."""
+    hook = remote / 'hooks' / 'update'
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text('#!/bin/sh\n' + body, encoding='utf-8', newline='\n')
+    hook.chmod(0o755)
+
+
+def test_올리는_사이_다른_세션이_먼저_올려_원격_끝이_움직였으면_이어서_한_번_더_올린다(origin):
+    remote, a = origin
+    (a / 'workspace' / 'doc.txt').write_text('앞 세션\n', encoding='utf-8')
+    assert sync(a, 'commit', '앞 세션').returncode == 0
+    first = git(a, 'rev-parse', 'workspace')
+    git(a, 'push', '-q', 'origin', f'{first}:refs/heads/앞세션')                   # 원격이 앞 세션의 커밋을 이미 받아 둔 모양
+    (a / 'workspace' / 'note.txt').write_text('뒤 세션\n', encoding='utf-8')
+    assert sync(a, 'commit', '뒤 세션').returncode == 0
+    remote_hook(remote, f'[ -e moved ] || {{ touch moved; git update-ref refs/heads/workspace {first}; }}\n')    # 처음 한 번, 받는 도중에 끝이 움직인다
+    out = sync(a, 'push')
+    assert out.returncode == 0, out.stderr
+    assert (remote / 'moved').exists() and '한 번 더' in out.stdout and remote_tip(a, 'workspace') == git(a, 'rev-parse', 'workspace')
+
+
+def test_원격이_거절하면_다시_올리지_않고_까닭과_함께_실패로_끝난다(origin):
+    remote, a = origin
+    before = remote_tip(a, 'workspace')
+    (a / 'workspace' / 'doc.txt').write_text('거절될 것\n', encoding='utf-8')
+    assert sync(a, 'commit', '거절될 것').returncode == 0
+    remote_hook(remote, 'echo x >> tried; echo 받지않음 >&2; exit 1\n')
+    out = sync(a, 'push')
+    assert out.returncode == 1 and '받지않음' in out.stderr and remote_tip(a, 'workspace') == before
+    assert (remote / 'tried').read_text().split() == ['x']                          # 한 번만 물었다
 
 
 # ---------------------------------------------------------------- pull

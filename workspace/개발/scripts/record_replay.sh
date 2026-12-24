@@ -48,7 +48,7 @@ git status --short -- it/agent-worker/replay/
 [ "$listed" = 0 ] || die "녹화가 없는 수업 AI 자리가 있습니다(위 목록의 [녹화 없음]). 그 단계를 실제 AI로 한 번 진행한 뒤 다시 확인하세요."
 cat <<'MSG'
 
-AI 응답 저장 완료. 저장분만 두 브랜치 동기화 도구로 커밋 · 푸시합니다(키 검사를 거친다 — CLAUDE.md 2절):
+AI 응답 저장 완료. 저장분만 두 브랜치 동기화 도구로 커밋하고, 학생이 받는 판(main)이므로 사용자에게 물은 뒤 올립니다(키 검사를 거친다 — CLAUDE.md 2절):
   PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/동기화.py commit "replay: 강사 AI 응답 저장(실라버스 포털 실습)" it/agent-worker/replay/
-  PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/동기화.py push
+  PYTHONUTF8=1 .venv314/Scripts/python.exe workspace/동기화.py push main
 MSG

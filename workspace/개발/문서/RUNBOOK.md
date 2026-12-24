@@ -60,7 +60,7 @@ cat .hyd-runtime/ports.json     # 기본 포트 → 이 PC의 바깥 포트(다�
 .venv314/Scripts/python.exe workspace/개발/scripts/course_phase_sign.py course <비밀 키 파일>    # 다시 수업 단계로
 ```
 
-도구는 서명한 선언을 학생 PC와 같은 함수(`course_policy.load_phase`)로 먼저 읽어 보고, 공개 키가 `PHASE_KEYS`에 없거나(끝 `=` 유무와 상관없이 바이트로 비교) 기한이 이미 지났으면 선언 파일을 바꾸지 않고 멈춘다. 바뀐 `course_phase.json`을 커밋 · push하면 학생이 `git pull` 뒤 시작할 때 적용된다. 키 쌍 만들기(`keygen`)와 비밀 키 형식은 그 파일 머리에 있다.
+도구는 서명한 선언을 학생 PC와 같은 함수(`course_policy.load_phase`)로 먼저 읽어 보고, 공개 키가 `PHASE_KEYS`에 없거나(끝 `=` 유무와 상관없이 바이트로 비교) 기한이 이미 지났으면 선언 파일을 바꾸지 않고 멈춘다. 바뀐 `course_phase.json`을 커밋하고 `동기화.py push main`으로 올리면 학생이 `git pull` 뒤 시작할 때 적용된다. 키 쌍 만들기(`keygen`)와 비밀 키 형식은 그 파일 머리에 있다.
 
 ## 5. 개발 · 강사 도구 (`workspace/개발/scripts/`, 사용법은 각 파일 머리)
 
