@@ -167,7 +167,7 @@ def test_도구를_써_보면_받은_결과가_모양대로_첫_화면에_보이
             assert '값이 없는 열 1개는 뺐습니다' in shape.inner_text()
             # 값은 이름–값 줄, 값의 배열은 목록, 셋째 깊이를 넘는 것은 한 줄 글
             assert shape.locator('dl.kv dd').first.inner_text() == 'ok' and shape.locator('ul li').all_inner_texts() == ['읽기', '조회']
-            assert '{"b":1}' in shape.inner_text()
+            assert '{ "b": 1 }' in shape.inner_text()
             # 보이는 결과는 접힌 원문 밖에 있고(창에서 실제로 보인다), 원문 둘은 접혀 있다
             assert shape.locator('table tbody tr').first.is_visible()
             folds = page.locator('#mcpResult details')

@@ -232,3 +232,62 @@ def test_목록은_읽기_전에_없다고_하지_않고_AI_답과_쿼리는_원
             b.close()
     finally:
         served.close()
+
+def test_칸이_많은_조회_결과도_첫_화면에_글이_보이고_찾는_이름이_같은_값만_되풀이하는_칸에_밀리지_않는다():
+    """2026-12-24 5회차 녹화에서 찾음: 에이전트가 열다섯 칸짜리 조회를 하자 「실제 조회 결과」가 머리 줄만 있는 빈 상자로 보였다. 한 글자 폭까지 눌린 칸이 줄 하나를 1,367px 로 키우고,
+    세로 가운데에 놓인 글이 상자 밖으로 나갔다. 학생은 여기서 에이전트 요약에 나온 이름이 실제 결과에도 있는지 찾는다. 칸이 하나둘인데 값이 아주 긴 결과에서도 옆 칸이 같은 까닭으로 숨었다.
+    칸을 넓히기만 하면 줄마다 되풀이되는 앞쪽 칸(찾아간 길의 앞쪽 이름)이 찾는 이름을 화면 밖으로 민다."""
+    from playwright.sync_api import sync_playwright
+    causes = (('nozzle-clogging', '노즐 막힘', 0.5, 'NOZZLE_PRESSURE'), ('paint-viscosity-high', '도료 점도 상승', 0.3, 'PAINT_VISCOSITY'), ('booth-temperature-low', '부스 온도 저하', 0.2, 'BOOTH_TEMP'))
+    wide = [{'station': 'station:paint-line-07', 'station_nm': '도장 7호 라인', 'fault': 'fault:film-thickness-low', 'fault_nm': '도막 두께 미달', 'cause_id': f'cause:{c}', 'cause_nm': n, 'weight': w,
+             'check_id': f'check:{c}-measurement', 'check_nm': f'{n} 확인 측정값 {k}조', 'expr': f'avg({t}) over 300s < 12.5',
+             'sql': f"SELECT avg(value) AS value FROM line_measurements WHERE station = 'paint-line-07' AND name = '{t}' AND time > now() - interval '300 seconds'", 'lim': 12.5, 'memo_x': None}
+            for k in range(1, 5) for c, n, w, t in causes]
+    few = [{'lot_no': 'LOT-1', 'bay': '7호', 'remark': '첫 검사'}, {'lot_no': 'LOT-2', 'bay': '7호', 'remark': '다시 검사'}]
+    long = [{'doc_no': 'doc:weld-std-3', 'props': {f'section_{i}': '용접 뒤 비드 폭과 언더컷 깊이를 잰다 ' * 3 for i in range(40)}}]
+    evidence = [{'tool': 'mcp__neo4j__read_neo4j_cypher', 'query': 'MATCH (a)-[:X]->(b) RETURN a, b', 'result': '노즐 막힘 · 도료 점도 상승 · 부스 온도 저하', 'verified': True, 'actual_result': json.dumps(r, ensure_ascii=False)} for r in (wide, few, long)]
+    view = _view('done', result={'kind': 'answered', 'answer': '원인 후보는 셋입니다.', 'evidence': evidence, 'verified': 3, 'queried': 3})
+    app = FastAPI()
+    app.mount('/', StaticFiles(directory=WWW, html=True))
+    served = Served(app)
+
+    def answer(route):
+        url = route.request.url.split('?')[0]
+        body = STATUS if url.endswith('/api/ask/status') else [view] if url.endswith('/api/ask') else view if '/api/ask/' in url else [{'id': 'user:me', 'name': '담당자', 'roles': []}] if url.endswith('/api/inbox/users') else {}
+        return route.fulfill(json=body)
+    look = """el => { const box = el.getBoundingClientRect(), t = el.querySelector('table'), rows = [...t.tBodies[0].rows], cells = rows.flatMap(r => [...r.cells]);
+        const lines = c => { const r = document.createRange(); r.selectNodeContents(c); return [...r.getClientRects()]; };
+        const seen = c => { const q = lines(c)[0]; return q && q.top >= box.top && q.bottom <= box.bottom && q.left >= box.left && q.right <= box.right; };
+        return { heads: [...t.tHead.rows[0].cells].map(c => c.textContent), seen: cells.filter(seen).map(c => c.textContent), tallest: Math.max(...rows.map(r => r.getBoundingClientRect().height)), box: box.height,
+          broken: cells.filter(c => c.textContent.length < 12 && lines(c).length > 1).map(c => c.textContent), across: el.scrollWidth - el.clientWidth }; }"""
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            page = b.new_page(viewport={'width': 1440, 'height': 900})
+            page.route('**/svc/**', answer)
+            page.goto(served.url + '/index.html')
+            open_screen(page, 'ask')
+            page.locator('[data-ask-open]').first.click()
+            page.locator('.ask-evidence > summary').click()
+            shapes = []
+            for i in range(3):
+                fold = page.locator('.ask-ev-result').nth(i)
+                fold.locator('summary').first.click()
+                shapes.append(fold.locator('[data-ask-shape]'))
+            one, two, three = (s.evaluate(look) for s in shapes)
+            # 칸이 많은 표: 찾는 이름 셋이 굴리지 않은 첫 화면에 있고, 짧은 글이 꺾이지 않으며, 줄 하나가 상자를 다 차지하지 않는다
+            assert {'노즐 막힘', '도료 점도 상승', '부스 온도 저하'} <= set(one['seen']) and not one['broken'] and one['tallest'] < one['box'] / 3, one
+            assert one['heads'][-5:] == ['station', 'station_nm', 'fault', 'fault_nm', 'lim'] and one['heads'][:2] == ['cause_id', 'cause_nm'] and one['across'] > 0, one
+            said = shapes[0].inner_text()
+            assert '값이 없는 열 1개는 뺐습니다' in said and '모든 줄의 값이 같은 열 5개는 맨 뒤에 있습니다' in said and '원문' not in said, said      # 이 자리에는 원문 접기가 없다
+            # 아래로 굴려도 칸 이름이 상자 맨 위에 남는다(그 위로 줄이 비치지 않는다)
+            shapes[0].evaluate("el => { el.scrollTo({ top: 150, behavior: 'instant' }); el.scrollIntoView({ block: 'center', behavior: 'instant' }); }")
+            top = shapes[0].evaluate("el => { const b = el.getBoundingClientRect(); return [4, 30].map(y => !!document.elementFromPoint(b.left + 40, b.top + y).closest('th')); }")
+            assert top == [True, True], top
+            # 칸이 적은 표는 서버가 준 차례 그대로이고 옆으로 밀 것이 없다
+            assert two['heads'] == ['lot_no', 'bay', 'remark'] and two['across'] == 0 and '맨 뒤' not in shapes[1].inner_text(), two
+            # 값 하나가 아주 길어도 옆 칸의 글이 첫 화면에 있다
+            assert 'doc:weld-std-3' in three['seen'] and three['tallest'] > three['box'], three
+            b.close()
+    finally:
+        served.close()
