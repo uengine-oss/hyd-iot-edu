@@ -158,7 +158,7 @@ def unzip(built, course, name, where):
 
 def course_checks(c, G, key, built, integrated, practical):
     """두 반 판 — 두 실습 ZIP의 견줌(same_zip), 실전반 받은 폴더의 extra/ · extra 줄(extra_errors), 통합반 받은 폴더에 실전반 몫이 없음(integrated_errors).
-    6회차 두 랩과 8회차 두 랩이 같이 쓴다(G = 그 회차 생성기, extra_errors는 6회차 생성기 한 곳). 실전반 몫이 없는 랩(6회차 mcp)은 두 ZIP이 그대로 같고 두 폴더 모두 extra/가 없다."""
+    6회차 두 랩이 같이 쓴다(G = 그 회차 생성기, extra_errors는 6회차 생성기 한 곳). 실전반 몫이 없는 랩(6회차 mcp)은 두 ZIP이 그대로 같고 두 폴더 모두 extra/가 없다."""
     name = G.LABS[key]['name']
     try:
         same_zip(zip_of(built, '실전반', name), zip_of(built, '통합반', name), name, G.share(key))
@@ -182,7 +182,7 @@ def env(folder, port):
     B.write(Path(folder) / '.env', f'OPENAI_BASE_URL=http://127.0.0.1:{port}/v1\nLLM_API_KEY={KEY}\nLLM_MODEL={MODEL}\n')
 
 
-# ───────────── 가이드 명령 창 대조(6 · 8회차 시험이 같이 쓴다) ─────────────
+# ───────────── 가이드 명령 창 대조(6회차 두 시험이 같이 쓴다) ─────────────
 def line_ok(want, got):
     """가이드 한 줄과 실제 한 줄 — 「…」가 없으면 글자 그대로, 있으면 「…」 자리만 아무 글(Codex가 지은 이름 · LLM에 따라 다른 값)이고 나머지는 그대로."""
     return got == want if '…' not in want else re.fullmatch('.*'.join(map(re.escape, want.split('…'))), got) is not None

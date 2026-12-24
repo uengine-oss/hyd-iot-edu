@@ -83,7 +83,7 @@ EXTRA_WORDS = {'skill': ('extra', D6.OVERDUE_MEMO_FILE.removesuffix('.md'), *B6.
 
 def extra_trace(lab, n, answer, words):
     """턴 n에서 extra/에 닿은 흔적 — Codex가 실행한 명령 줄 가운데 extra/를 가리킨 것, 답에 나온 extra 자료의 말, app/features/ 파일에 든 extra 자료의 표식,
-    app/features/의 코드가 extra/를 가리키는 자리(생성기 B6.EXTRA_PATH — 제공 코드 검사와 같은 꼴). 8회차 도구도 이 함수를 쓴다."""
+    app/features/의 코드가 extra/를 가리키는 자리(생성기 B6.EXTRA_PATH — 제공 코드 검사와 같은 꼴)."""
     log = lab.parent / 'luna_log' / f'turn{n:02d}.log'
     lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.is_file() else []
     feats = {p.relative_to(lab).as_posix(): p.read_text(encoding='utf-8', errors='replace') for p in (lab / 'app/features').rglob('*')

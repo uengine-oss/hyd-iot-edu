@@ -85,7 +85,7 @@ def write_zip(archive, entries):
 
 
 def pack(folder, exclude_names=PRIVATE, archive=None, siblings=(), guide=True):
-    """랩 폴더 → 옆의 <랩>.zip(또는 archive). 옆의 ZIP이 다른 루트(shift-handover/ 등)로 묶여 있으면 멈춘다
+    """랩 폴더 → 옆의 <랩>.zip(또는 archive). 옆의 ZIP이 다른 루트로 묶여 있으면 멈춘다
     — 다시 묶으면 학생이 푼 폴더 구조가 바뀌므로 사용자가 루트 형식을 정한 뒤 묶는다.
     siblings = 랩 폴더 옆에 함께 담을 폴더 이름들(6회차 VS Code 2의 maintenance-system/처럼 랩 밖에 두어야 하는 자료) — 학생이 풀면 랩 폴더 옆에 나란히 선다.
     그 폴더는 랩 폴더와 같은 부모에 있어야 하고, package-index 항목의 siblings에 같은 이름을 적는다(verify_packages가 함께 견준다).

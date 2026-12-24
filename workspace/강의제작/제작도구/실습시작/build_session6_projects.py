@@ -156,11 +156,9 @@ def from_5():
             for name, pairs in START_FROM_5.items()}
 
 
-def run_source(name, source):
-    """랩의 run.py — 출력 글자표 줄(lab_frame.UTF8_OUT)을 넣는다. 8회차 run.py는 아직 키 없는 학생에게 완성본을 파일 이름으로 대어(@COMPLETED_ZIP@) 그 이름도 넣는다 —
-    그 회차가 5 · 6회차처럼 「클래스룸의 완성본」으로 고치면(지침 「코딩랩」 「완성본」) 둘째 짝과 name을 지운다."""
-    text = (HERE / source / 'run.py').read_text(encoding='utf-8')
-    return B5.renamed(text, [('# @UTF8_OUT@\n', F.UTF8_OUT, 1), *([('@COMPLETED_ZIP@', f'{name}-completed.zip', 1)] if '@COMPLETED_ZIP@' in text else [])], f'{source}/run.py')
+def run_source(source):
+    """랩의 run.py — 출력 글자표 줄(lab_frame.UTF8_OUT)을 넣는다."""
+    return B5.renamed((HERE / source / 'run.py').read_text(encoding='utf-8'), [('# @UTF8_OUT@\n', F.UTF8_OUT, 1)], f'{source}/run.py')
 
 
 def check_records():
@@ -174,7 +172,7 @@ def check_records():
 
 def build_skill(folder, base_graph=D5.BASE_GRAPH):
     """VS Code 1 실전반 판 학생 랩 폴더 하나를 folder에 쓴다(규칙 파일 끝에 extra 줄) → 폴더. 추가 단계의 자료(extra/)는 여기서 쓰지 않는다 — 이 함수를 받아 짓는
-    VS Code 2 · 8회차 랩에 들지 않게, 그 랩의 extra는 build_course가 쓴다(write_extra). 통합반 판은 build_course가 이 폴더에서 share('skill')를 뺀다."""
+    VS Code 2 랩에 들지 않게, 그 랩의 extra는 build_course가 쓴다(write_extra). 통합반 판은 build_course가 이 폴더에서 share('skill')를 뺀다."""
     folder = Path(folder)
     check_records()
     B5.build_handover(folder, base_graph)                 # 5회차 VS Code 2 랩(자료 · 배관) — 아래에서 app/features · run.py · 규칙 파일을 바꾼다
@@ -192,7 +190,7 @@ def build_skill(folder, base_graph=D5.BASE_GRAPH):
         write(folder / 'data/inspections' / name, text)
     write(folder / 'data' / D.FOLLOWUP_MEMO_FILE, D.FOLLOWUP_MEMO)
     write(folder / 'app/utils/skills.py', (HERE / 'lab_skills.py').read_text(encoding='utf-8'))
-    write(folder / 'run.py', run_source(LABS['skill']['name'], 'session6_skill'))
+    write(folder / 'run.py', run_source('session6_skill'))
     write_metadata(folder, LABS['skill']['title'], '', extra_rules=rules_for('skill', '실전반'), readme_file=False)
     inspection_answer()                                   # 강사 답안지의 원문 줄을 기록에서 찾을 수 있는지(못 찾으면 여기서 멈춘다)
     return folder
@@ -291,7 +289,7 @@ GRAPH_SERVER = {'knowledge-graph': {'command': 'python', 'args': ['app/features/
 
 
 def build_mcp(folder, base_graph=D5.BASE_GRAPH):
-    """VS Code 2 학생 랩 폴더 하나와 그 옆 정비 시스템 폴더를 짓는다 → 폴더. VS Code 1 강사 마지막 판에서 시작하고,
+    """VS Code 2 학생 랩 폴더 하나를 짓는다 → 폴더(옆의 정비 시스템 폴더는 build_mcp_lab이 쓴다). VS Code 1 강사 마지막 판에서 시작하고,
     점검 기록은 랩 폴더 밖(정비 시스템)으로 옮긴다 — 에이전트가 거기 닿는 문은 서버 하나다(설계 4절). 추가 단계는 받을 자료가 없어 extra/가 없고,
     규칙 파일에도 extra 줄이 없다 — 실전반 몫이 없어 두 반 판이 같다(share('mcp')가 빈다)."""
     folder = Path(folder)
@@ -304,21 +302,20 @@ def build_mcp(folder, base_graph=D5.BASE_GRAPH):
     write(folder / SERVER_FILE, (HERE / 'session6_mcp/inspection_server_blank.py').read_text(encoding='utf-8'))
     write(folder / 'app/utils/mcp_client.py', (HERE / 'lab_mcp.py').read_text(encoding='utf-8'))
     write(folder / 'app/utils/mcp_server.py', (HERE / 'lab_mcp_server.py').read_text(encoding='utf-8'))
-    write(folder / 'run.py', run_source(LABS['mcp']['name'], 'session6_mcp'))
+    write(folder / 'run.py', run_source('session6_mcp'))
     write_metadata(folder, LABS['mcp']['title'], '', extra_rules=MCP_RULES, readme_file=False)
-    write_system(folder.parent / SYSTEM)
     return folder
 
 
 def build_mcp_lab(folder, base_graph=D5.BASE_GRAPH):
-    """VS Code 2 랩 — build_mcp(8회차 랩도 여기서 시작한다)에 공장 전체를 맡기는 몫을 더한다: 정비 시스템에 설비 여섯 대의 1년 치 기록,
+    """VS Code 2 랩 — build_mcp에 공장 전체를 맡기는 몫을 더한다: 정비 시스템에 설비 여섯 대의 1년 치 기록,
     설비보전팀장의 메모. 여섯 대의 강사 답(data_session6.FLEET_ANSWER)은 시험에만 쓰고 학생 폴더에도 완성본에도 넣지 않는다."""
     folder = build_mcp(folder, base_graph)
     write(folder / 'app/utils/fleet.py', (HERE / 'session6_mcp/fleet.py').read_text(encoding='utf-8'))
     D.fleet_expected_csv()                                # 강사 답안지의 원문 줄이 기록에 있는지(없으면 여기서 멈춘다)
     write(folder / 'data' / D.TEAM_MEMO_FILE, D.TEAM_MEMO)
     short_dropped(folder / SKILLS / 'inspection-followup/result_fields.json')
-    write_system(folder.parent / SYSTEM, whole=True)
+    write_system(folder.parent / SYSTEM)
     return folder
 
 
@@ -334,13 +331,13 @@ def short_dropped(path):
     write(path, text.replace(DROPPED_OLD, DROPPED_NEW))
 
 
-def write_system(system, whole=False):
-    """정비 시스템 폴더 — 점검 기록, 정비 요청 표, 정비팀이 운영하는 정비 요청 서버. whole이면 설비 여섯 대의 1년 치(72장), 아니면 설비 셋의 넉 달 치(8회차 랩)."""
+def write_system(system):
+    """정비 시스템 폴더 — 점검 기록(설비 여섯 대의 1년 치 72장), 정비 요청 표, 정비팀이 운영하는 정비 요청 서버."""
     if system.exists():
         shutil.rmtree(system)
-    for name, text in (D.system_inspections() if whole else D.inspections()).items():
+    for name, text in D.system_inspections().items():
         write(system / 'inspections' / name, text)
-    write(system / 'requests.csv', D.requests_csv(D.SYSTEM_REQUESTS if whole else None))
+    write(system / 'requests.csv', D.requests_csv())
     write(system / 'request_server.py', (HERE / 'session6_mcp/request_server.py').read_text(encoding='utf-8'))
 
 
@@ -370,7 +367,7 @@ def mcp_reference(course):
 
 
 def mcp_final(course):
-    """VS Code 2 랩을 끝까지 마친 강사 판 — mcp_reference(정비 요청까지 확인하는 판, 8회차 랩이 시작하는 판) 위에, 그 설비의 기록을 처음부터 이어 보는 점검 스킬,
+    """VS Code 2 랩을 끝까지 마친 강사 판 — mcp_reference(정비 요청까지 확인하는 판) 위에, 그 설비의 기록을 처음부터 이어 보는 점검 스킬,
     월요일 회의 자료 스킬, 정비 요청을 두 칸으로 나눈 답안지, 정비팀 에이전트의 정비 요청 서버 연결을 얹는다."""
     out = mcp_reference(course)
     [answer] = [rel for rel in out if rel.endswith('/inspection_expected.csv')]
@@ -441,7 +438,7 @@ def rules_for(key, course):
 
 def extra_share(rules):
     """추가 단계 자료가 extra/에 있는 랩의 실전반 몫(project_layout.Share) — extra/ 밖에서는 규칙 파일 끝의 extra 줄과 가이드 첫 단계 폴더 표의 extra 줄
-    (session6_lab_guides.EXTRA_LINE). 6 · 8회차 랩은 추가 단계도 공통 과정의 명령을 써서, 추가 단계에서만 치는 명령 · 코드가 없다. 8회차 생성기도 이 함수를 쓴다."""
+    (session6_lab_guides.EXTRA_LINE). 6회차 랩은 추가 단계도 공통 과정의 명령을 써서, 추가 단계에서만 치는 명령 · 코드가 없다."""
     return Share(pieces={'AGENTS.md': (rules_piece(rules, EXTRA_RULE),), GUIDE: (L.row(*GD.EXTRA_LINE),)})
 
 
@@ -458,7 +455,7 @@ def write_extra(folder, files):
 def extra_errors(folder, files, marks, siblings=()):
     """지은 랩 폴더의 extra/가 files(생성기가 정한 그대로)인가, marks가 extra/ 밖(받은 원자료 · 앱 · 규칙 · 랩 폴더 옆 가이드 · 옆 폴더)에 새어 있지 않은가,
     제공 코드(extra/ 밖 .py — 랩 폴더와 옆 폴더)가 extra/를 가리키지 않는가 → 걸린 것 목록. 2 · 3회차(build_session3_projects.extra_errors)와 같은 검사를
-    6 · 8회차 랩의 자료로 한다(build_session8_projects가 이 함수를 그 랩의 자료로 부른다)."""
+    6회차 랩의 자료로 한다."""
     folder, root = Path(folder), EXTRA_FOLDER + '/'
     want = {path: text.encode('utf-8') for path, text in files.items()}
     if any(not path.startswith(root) for path in want):
@@ -694,7 +691,7 @@ def completed(starter, destination, key, course, source=None, key_file=None):
         (folder / '.env').unlink(missing_ok=True)
         log['지운 랩 DB'] = B5.remove_lab_db(folder)
         if lab['siblings']:
-            write_system(folder.parent / SYSTEM, whole=True)          # 정비 요청 서버가 표를 바꿨더라도 완성본에는 처음 판을 담는다(등록 도구는 허용 목록 밖이라 바뀌지 않아야 한다)
+            write_system(folder.parent / SYSTEM)          # 정비 요청 서버가 표를 바꿨더라도 완성본에는 처음 판을 담는다(등록 도구는 허용 목록 밖이라 바뀌지 않아야 한다)
     used = {s['key'] for r in log['runs'].values() for s in r['fingerprint']['steps']}
     for p in sorted((folder / 'output/model_responses').glob('*.json')):
         if p.stem not in used:

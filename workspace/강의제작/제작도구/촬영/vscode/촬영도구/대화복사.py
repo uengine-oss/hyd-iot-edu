@@ -254,7 +254,7 @@ def plan(args):
     sd, ssegs = parts_of(src_cwd)
     test = root / ssegs[-1]
     td, tsegs = parts_of(test)
-    # 막는 것은 시험이 새로 들이는 마디뿐이다 — 원래 대화의 폴더에도 같은 마디가 있으면(옮겨 오는 랩 폴더 이름 review-eval-lab · report-agent-lab 같은) 그 꼴은
+    # 막는 것은 시험이 새로 들이는 마디뿐이다 — 원래 대화의 폴더에도 같은 마디가 있으면(옮겨 오는 랩 폴더 이름에 그 말이 든 것) 그 꼴은
     # 녹화 폴더와 시험 폴더가 똑같이 겪으니, 시험이 녹화에 없던 막힘을 만들지 않는다
     bad = [s for s in tsegs if s[0] in ESCAPE_START and s.lower() not in {x.lower() for x in ssegs}]
     if bad:

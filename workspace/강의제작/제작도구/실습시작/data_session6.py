@@ -312,19 +312,18 @@ REQUESTS = [
 ]
 
 
-def requests_csv(rows=None):
+def requests_csv():
     import csv
     import io
     out = io.StringIO()
     w = csv.writer(out, lineterminator='\n')
     w.writerow(REQUEST_COLUMNS)
-    w.writerows(rows or REQUESTS)
+    w.writerows(SYSTEM_REQUESTS)
     return out.getvalue()
 
 
 # ───────────── 공장 전체 맡기기 — 설비 여섯 대의 1년 치(VS Code 2 끝) ─────────────
 # 정비 시스템에는 설비 여섯 대 × 열두 달 = 72장이 있다. 위 RECORDS 열두 장(1~3호기 8~11월)과, session6_mcp/inspections/의 60장을 합친 것이다.
-# 8회차 랩은 RECORDS만 받는다(data_session8) — 그래서 60장은 여기 섞지 않는다.
 def system_inspections():
     from pathlib import Path
     more = {p.name: p.read_text(encoding='utf-8') for p in sorted((Path(__file__).resolve().parent / 'session6_mcp/inspections').glob('*.md'))}
