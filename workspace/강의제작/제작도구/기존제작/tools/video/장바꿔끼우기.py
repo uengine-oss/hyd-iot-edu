@@ -335,7 +335,8 @@ def main():
         with open(raw, "wb") as w, open(old, "rb") as r:
             for i in range(n):
                 if swap[i]:
-                    # 강의영상.py가 장 조각을 이으면 조각마다 AAC 앞머리(1024표본)가 잘리지 않고 남는다. 같은 자리에 오도록 새 조각도 그대로 푼다
+                    # 2026-12-25 앞에 구운 영상에는 장 조각마다 AAC 앞머리(1024표본)가 잘리지 않고 남아 있다. 같은 자리에 오도록 새 조각도 그대로 푼다.
+                    # 그 뒤에 구운 영상(강의영상.py whole_sound)에서는 새 장의 소리만 0.02초 늦는데, 들리지 않는 차이다
                     w.write(pcm(segs[i], A[i + 1] + D[i + 1] - A[i] - D[i], opts=("-ignore_editlist", 1)))
                 else:
                     r.seek(2 * A[i]); w.write(r.read(2 * (A[i + 1] - A[i])))

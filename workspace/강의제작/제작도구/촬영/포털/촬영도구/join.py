@@ -42,8 +42,11 @@ for v, _, _ in parts:
     e = subprocess.run([ff, '-nostats', '-i', v, '-map', '0:a', '-af', f'aresample=48000,{LOUDNORM}:print_format=json', '-f', 'null', '-'], capture_output=True, text=True).stderr
     m = json.loads(e[e.rindex('{'):e.rindex('}') + 1]); meas.append(m); durs.append(dur(v))
     print(f'{Path(v).name}: {durs[-1]:.2f}s · {m["input_i"]} LUFS · 최고점 {m["input_tp"]}')
+# 소리를 적힌 시각에 맞춰 이어진 한 줄로 푼다(async) — 압축한 소리 조각을 그대로 이은 영상(2026-12-25 앞의 이론 굽기)은 조각마다 약 0.04초가 겹쳐,
+# 소리를 이어서 트는 재생기(Edge · Chrome)에서 뒤로 갈수록 말이 화면보다 늦었다. 겹침이 없는 소리에는 아무 일도 하지 않는다
+SYNC = 'aresample=48000:async=1:min_hard_comp=0.01:first_pts=0'
 def norm(i, m):   # 1차에서 잰 값으로 맞추는 2차 loudnorm — 조각 i의 소리 → [a{i}]. loudnorm은 0.1초 덩이로 일해 끝을 빈 소리로 채우니, 조각 길이에서 자른다
-    return (f"[{i}:a]aresample=48000,{LOUDNORM}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:"
+    return (f"[{i}:a]{SYNC},{LOUDNORM}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:"
             f"measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,aresample=48000,aformat=channel_layouts=mono,atrim=end={durs[i]:.6f}[a{i}]")
 
 

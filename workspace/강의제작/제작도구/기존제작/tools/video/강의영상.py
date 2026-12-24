@@ -12,7 +12,7 @@
   (HAS_COMPONENT → Has Component, 같은 voice.py 머리말). 바꾼 글은 글자 수가 같아야 하고(다르면 멈춘다), 받은 글자 정렬을 원래 글자로 되돌려 저장하므로
   대본 · 자막 · 강조 · 쉼_저장은 화면 글자(DB)를 그대로 쓴다. 캐시 이름은 보낸 글로 낸다 — 그래서 이 바꿈이 든 구획은 2026-11-26 앞에 산 음성을 쓰지 않고 새로 산다
   (그 앞에 낸 다른 편을 다시 구우면 「DB」 · 밑줄 이름이 든 구획이 새로 살 몫으로 잡힌다, 음성견적.py가 보인다)
-- 장 조각: 장마다 만든 영상 조각을 `조각_저장/합성/`에 보관하고(이름 = 쉼을 넣은 소리 · 장 그림 · 넘김 시각 · 인코딩 설정의 해시), 다시 돌리면 바뀐 장만 인코딩해 잇는다.
+- 장 조각: 장마다 만든 영상 조각을 `조각_저장/합성/`에 보관하고(이름 = 쉼을 넣은 소리 · 장 그림 · 넘김 시각 · 인코딩 설정의 해시), 다시 돌리면 바뀐 장만 인코딩해 잇는다. 화면은 조각을 그대로 잇고, 소리는 장마다의 wav를 제자리에 놓아 한 번에 압축한다(whole_sound).
   장 조각은 `--일꾼` 수만큼 함께 만든다(기본 4). ffmpeg 하나는 스레드 하나만 쓴다 — 그냥 두면 저마다 열댓 개를 띄워 CPU를 두 배 쓰고, 다른 일이 도는 PC에서는 한 장에 몇 분씩 밀렸다(2026-12-24)
 - 시간: 장의 음성 길이만큼 그 장의 그림을 보여 준다. `SLIDE NN~MM`(실습 간지와 설명 장 두 장)은 첫 문장과 그 뒤 쉼까지 간지를, 둘째 문장부터 설명 장을 보여 준다.
   목표 초(--target)를 주지 않으면 쉼의 길이를 늘이거나 줄이지 않는다(영상.md 길 8)
@@ -387,7 +387,7 @@ def make_piece(r, imgs, scale, name):
         run("ffmpeg", "-v", "error", "-y", *(x for img in shown for x in ("-i", str(img))), "-i", str(wavp), "-filter_complex", loop, "-map", "[v]", "-map", f"{len(shown)}:a", "-t", f"{d:.3f}",
             *enc, "-threads", "1", str(tmpseg))   # 스레드 수는 조각 이름에 넣지 않는다 — 프레임 수 · 크기 · 화질이 같다
         shutil.move(str(tmpseg), seg); made = 1
-    wavp.unlink(); r["seg"] = seg; return made
+    r["wav"], r["seg"] = wavp, seg; return made
 
 
 def encode_row(r, imgs, clock, scale, name):
@@ -408,6 +408,24 @@ def encode_row(r, imgs, clock, scale, name):
                     end = wait_start
             subs.append((clock + start, clock + end, buf.strip())); buf, b0 = "", None
     return r["seg"], made, subs
+
+
+def whole_sound(rows, total, path):
+    """장마다의 소리를 그 장이 영상에서 시작하는 자리에 놓아 한 줄(wav)로 잇고, 장마다의 wav는 지운다. 영상의 소리는 이것을 한 번만 압축한다.
+    장 조각의 압축한 소리를 그대로 이으면 조각마다 여분(약 0.04초)이 남아, 소리를 적힌 시각이 아니라 이어서 트는 재생기(Edge · Chrome)에서 뒤로 갈수록 말이 화면보다 늦는다 —
+    1초짜리 조각 60개를 이은 시험 영상을 Edge로 틀어 재니 끝이 2.7초, 45장 편이면 1.7초다(2026-12-25). 여분을 잘라 내면 말의 첫소리(이른 것은 0.005초부터 난다)가 깎인다."""
+    import wave
+    with wave.open(str(path), "w") as out:
+        at = 0
+        for r in rows:
+            with wave.open(str(r["wav"])) as w:
+                fr = w.getframerate()
+                if not at: out.setnchannels(1); out.setsampwidth(2); out.setframerate(fr)
+                gap = round(r["start"] * fr) - at
+                if gap < 0: sys.exit(f"SLIDE {r['first']}: 앞 장의 소리가 이 장이 시작하는 때를 {-gap / fr:.3f}초 넘는다")
+                out.writeframes(bytes(2 * gap) + w.readframes(w.getnframes())); at += gap + w.getnframes()
+            r["wav"].unlink()
+        out.writeframes(bytes(2 * max(0, round(total * fr) - at)))
 
 
 def report_head(name, S, rows, spent, speech, scale, length):
@@ -432,7 +450,9 @@ def make(S, pptx, name, study_waits=None):
         segs.append(seg); srt += subs
         r["start"] = clock; clock += dur(seg)   # 인코딩된 구획은 계산한 길이 d보다 조금 길다. 그 차이가 쌓여 자막과 시간표가 영상보다 앞서지 않게 실제 길이로 센다
     (OUT / "list.txt").write_text("".join(f"file '{s.as_posix()}'\n" for s in segs))
-    run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(OUT / "list.txt"), "-c", "copy", str(OUT / f"{name}.mp4"))
+    sound = OUT / "소리.wav"; whole_sound(rows, clock, sound)
+    run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(OUT / "list.txt"), "-i", str(sound), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", str(OUT / f"{name}.mp4"))
+    sound.unlink()
     print(f"장 조각 {len(segs)}개(새로 만든 것 {made}, 보관함 재사용 {len(segs) - made})")
     (OUT / "list.txt").unlink()
     SIDE = OUT.parent / "_작업" / "영상_자막_기록"; SIDE.mkdir(parents=True, exist_ok=True)   # 영상 폴더에는 영상만 둔다. 자막과 길이 기록은 옆의 _작업 폴더로
