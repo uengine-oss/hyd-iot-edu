@@ -4,7 +4,7 @@
 「사진 자리」(가이드틀 later)가 남았으면 그 자리를 다 대고 종료 1 — 못 찍은 화면이 남은 가이드는 학생에게 내지 않는다. 견본을 볼 때는 --견본을 붙인다."""
 import argparse, html, json, re, subprocess, tempfile
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops
 CH = next(p for p in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe') if Path(p).exists())
 T = r'''<script>(async()=>{const w=ms=>new Promise(z=>setTimeout(z,ms)),r={};let got='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async x=>{got=x}}});const N=e=>+e.closest('.step').id.slice(1);
 r.높이=document.documentElement.scrollHeight;r.긴단계=[...document.querySelectorAll('.step')].filter(x=>x.offsetHeight>innerHeight).map(x=>+x.id.slice(1));
@@ -22,8 +22,9 @@ if 'font-family:GuideSans;' in page:
     if lost: print('글꼴에 없는 글자', ' '.join(lost)); bad += 1
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     q = Path(d) / 't.html'; q.write_text(o.html.read_text(encoding='utf-8').replace('</body>', T), encoding='utf-8'); H = {}
+    frame = 1440 - int(re.search(r'<title>(\d+)', chrome(d + '/p', 1440, 900, 'data:text/html,<title>-</title><script>document.title=innerWidth</script>', '--dump-dom').decode('utf-8', 'replace'))[1])      # 잴 때는 창틀만큼 좁고 찍을 때는 그대로라, 더하지 않으면 높이를 짧게 재서 쪽 끝이 잘린다
     for w in (1440, 900, 500):
-        m = re.search(r'<title>R(.*?)</title>', chrome(d + '/p', w, 900, q.as_uri(), '--dump-dom').decode('utf-8', 'replace'))
+        m = re.search(r'<title>R(.*?)</title>', chrome(d + '/p', w + frame, 900, q.as_uri(), '--dump-dom').decode('utf-8', 'replace'))
         if not m: raise SystemExit(f'{o.html.name}: 폭 {w}에서 쪽이 끝까지 열리지 않았다')
         r = json.loads(m[1]); H[w] = r.pop('높이'); wrong = [k for k in ('복사', '확대', '넘침', '빈오른쪽') if r[k]] + (['칸'] if len(r['칸']) > 1 else []); bad += len(wrong)
         print(w, '걸림 ' + ' · '.join(f'{k} {r[k]}' for k in wrong) if wrong else '이상 없음', '· 한 화면보다 긴 단계', r['긴단계'] or '없음')
@@ -32,8 +33,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         for w in (1440, 500):
             n = 0; p = Path(d) / 's.png'; part = Path(d) / 'part.html'
             for top in range(0, H[w], 12000):      # 크롬은 16,384화소보다 긴 그림의 뒤쪽을 하얗게 비운다 — 쪽을 위로 밀어 올리며 나눠 찍는다
-                tall = min(12000, H[w] - top); part.write_text(page.replace('</head>', f'<style>body{{margin-top:-{top}px}}</style></head>', 1), encoding='utf-8')
+                last = top + 12000 >= H[w]; tall = H[w] - top + 600 if last else 12000; part.write_text(page.replace('</head>', f'<style>body{{margin-top:-{top}px}}</style></head>', 1), encoding='utf-8')
                 chrome(d + '/p', w, tall + 40, part.as_uri(), f'--screenshot={p}'); im = Image.open(p).convert('RGB')
+                if last: tall = ImageChops.difference(im, Image.new('RGB', im.size, im.getpixel((w - 1, im.height - 1)))).getbbox()[3]; im = im.crop((0, 0, w, min(im.height, tall + 40)))
                 for y in range(0, tall, 1500): n += 1; im.crop((0, y, w, min(y + 1540, im.height))).save(o.그림 / f'{o.html.stem}_{w}_{n:02d}.jpg', quality=88)
             print(f'그림 폭 {w}: {n}장')
 raise SystemExit(1 if bad else 0)
