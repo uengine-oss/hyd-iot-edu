@@ -1,0 +1,6 @@
+[
+ {"cue": "my0403", "phrase": "누가 듣는지", "text": "누가 듣나요?", "where": "codex", "tag": "strong", "shape": "band"},
+ {"cue": "my0403", "phrase": "몇 분 동안", "text": "발표는 몇 분 정도인가요?", "where": "codex", "tag": "strong", "shape": "band", "keep": true},
+ {"cue": "my0403", "phrase": "어떤 순서로", "text": "어떤 순서로 발표하고 싶나요?", "where": "codex", "tag": "strong", "shape": "band", "keep": true},
+ {"cue": "my0403", "phrase": "꼭 지켜야", "text": "꼭 지킬 규칙이 있나요?", "where": "codex", "tag": "strong", "shape": "band", "keep": true}
+]

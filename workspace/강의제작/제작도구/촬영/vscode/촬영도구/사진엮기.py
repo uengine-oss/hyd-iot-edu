@@ -18,11 +18,14 @@
     {"note": {"title": 머리 줄, "lines": [줄 …], "at": [x, y]}, "n": 처음 보일 줄 수}   글상자를 띄운다(200ms 나타남)
     {"note_n": n}                                  글상자의 줄을 n줄까지 보인다(새 줄 200ms 나타남)
     {"note_off": true}                             글상자를 걷는다(200ms)
+    {"band": [[x, y, w, h], …]}                    짚을 글에 노란 띠를 긋는다(왼쪽부터 220ms — 웹 VS Code 녹화의 강조와 같은 색 · 빠르기). 앞 띠는 걷는다. "keep": true면 앞 띠를 둔 채 더한다
+    {"band_off": true}                             띠를 걷는다(200ms). 화면이 바뀌는 step(show · click · dbl)에서는 저절로 걷힌다
   아무 step에나 "anchor": {"cue": 큐 id, "at": "발화 속 구절"}을 달면 그 step이 시작하는 녹화 시각을 닻으로 적는다(click · dbl은 누르는 시각).
 }
 - 화살표는 웹 VS Code 녹화의 표시 포인터와 같다(촬영도구 ui.mjs — 같은 SVG 꼴 · 크기, 이동 시간 200 + 0.4 × 거리를 260 ~ 620ms로, smoothstep).
   다만 한 프레임 사이에 75px 넘게 뛰지 않게 이동 시간을 늘린다(영상 V-14 「순간이동 없음」). 화면이 바뀌어도 화살표 자리는 이어진다.
 - 글상자는 웹 VS Code 녹화의 글상자와 같은 모양이다(촬영도구 draw.mjs STYLE — 판 rgba(17,24,39,.93) · 흰 글 · 맑은 고딕 27px · 줄 간격 1.55 · 머리 줄 흐림 .82).
+- 띠의 상자는 사진 px다. 글보다 위아래로 3 ~ 5px 넉넉하게 준다.
 - 멈추는 때: 사진이 없거나 크기가 1920 × 1080이 아님, 모르는 step, 화살표가 화면 밖, 닻이 둘 이상 같은 시각, 큐 파일이 없음.
 - 남기는 것: <out>(30fps · 1920 × 1080 · x264 crf 8), <엮기>(rec · take · cues · crop [0, 0, 1920, 1080] · anchors), <out>.steps.json(step마다 녹화 시각 · 화살표 · 화면 — 다시 만들 때 견줘 보는 근거).
 """
@@ -83,6 +86,23 @@ def note_image(title, lines):   # 웹 VS Code 글상자(draw.mjs STYLE)와 같�
     return im, (m, m)
 
 
+YELLOW, BAND_A, BAND_R = (255, 214, 0), 0.42, 4          # 강조 띠 — draw.mjs STYLE yellow · bandAlpha · radius
+
+
+def lay_band(a, rect, wide, alpha):
+    """프레임 a(uint8 RGB) 위에 띠 하나 — 왼쪽부터 wide(0~1)만큼, 진하기 alpha(0~1). 종이만 물들고 글자는 제 색으로 남는다(셈은 얹기.py 띠몫과 같다)."""
+    x, y, w, h = (int(round(v)) for v in rect); x1, y1 = min(W, x + w), min(H, y + h); x, y = max(0, x), max(0, y)
+    if x1 <= x or y1 <= y or wide <= 0 or alpha <= 0:
+        return
+    m = Image.new('L', (x1 - x, y1 - y), 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, x1 - x - 1, y1 - y - 1], BAND_R, fill=255)
+    m = np.asarray(m).astype(np.float32) / 255; m[:, int(round((x1 - x) * wide)):] = 0
+    u = a[y:y1, x:x1]; low = (u.min(axis=2).astype(np.float32) / 255) ** 2
+    near = np.asarray(Image.fromarray((low * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(14)))
+    al = (m * BAND_A * alpha * np.where(near >= 100, low, 1))[..., None]
+    a[y:y1, x:x1] = np.clip(np.rint(np.array(YELLOW, np.float32) * al + u.astype(np.float32) * (1 - al)), 0, 255).astype(np.uint8)
+
+
 def load(folder, name, src_h):
     p = folder / f'{name}.png'
     if not p.exists():
@@ -117,13 +137,17 @@ def build(spec_path):
         return cache[n]
     # 1) step → 시간표(프레임 단위 사건). 화면 = (지금 사진, 겹쳐 녹이는 앞 사진, 녹임 끝 시각), 화살표 경로, 글상자 상태
     t, screen, prev, fade_end, fade_ms = 0.0, None, None, 0.0, 0
-    moves, shows, notes, anchors, log = [], [], [], [], []
+    moves, shows, notes, anchors, log, bands = [], [], [], [], [], []   # bands = (그은 때, 걷기 시작한 때, 걷는 ms, 상자)
+    def lift(at, ms):                                       # 지금 그어진 띠를 모두 걷는다
+        for j, b in enumerate(bands):
+            if b[1] is None:
+                bands[j] = (b[0], at, ms, b[3])
     note = None
     for k, st in enumerate(spec['steps']):
         at = t
         if 'show' in st:
             fade_ms = st.get('fade', 0)
-            shows.append((t, st['show'], fade_ms)); img(st['show'])
+            shows.append((t, st['show'], fade_ms)); img(st['show']); lift(t, 0)
             t += fade_ms
         elif 'wait' in st:
             t += st['wait']
@@ -137,8 +161,14 @@ def build(spec_path):
             n = st.get('click') or st.get('dbl')
             img(n)
             t += 180 if 'dbl' in st else 0
-            shows.append((at + 120 + (180 if 'dbl' in st else 0), n, 0))
+            shows.append((at + 120 + (180 if 'dbl' in st else 0), n, 0)); lift(shows[-1][0], 0)
             t += 120
+        elif 'band' in st:
+            if not st.get('keep'):
+                lift(t, 0)
+            bands += [(t, None, 0, r) for r in st['band']]; t += 220
+        elif 'band_off' in st:
+            lift(t, 200); t += 200
         elif 'note' in st:
             note = {'title': st['note'].get('title'), 'lines': st['note']['lines'], 'at': st['note']['at']}
             notes.append((t, dict(note), st.get('n', 0)))
@@ -168,7 +198,7 @@ def build(spec_path):
         if not cur or cur[2] is None:
             if cur and cur[2] is None and ms - cur[1] < 200 and cur[0] > 0:   # 걷는 중
                 pt0, pnd, pn = notes[cur[0] - 1]
-                return draw_note(pnd, pn, 1 - (ms - cur[1]) / 200)
+                return draw_note(pnd, max(pn, 1) if pn else len(pnd['lines']), 1 - (ms - cur[1]) / 200)      # 줄 수를 적지 않은 글상자(0)는 모든 줄이다 — 걷을 때도
             return None
         i, t0, nd, n = cur
         a = 1.0
@@ -203,6 +233,14 @@ def build(spec_path):
             a = (ms - t0) / f
             return (img(before[1]).astype(np.float32) * (1 - a) + img(n).astype(np.float32) * a).astype(np.uint8)
         return img(n)
+    def with_bands(a, ms):
+        now = [b for b in bands if b[0] <= ms and (b[1] is None or ms < b[1] + b[2])]
+        if not now:
+            return a
+        a = a.copy()
+        for t0, t1, dur, r in now:
+            u = min(1.0, (ms - t0) / 220); lay_band(a, r, 1 - (1 - u) ** 2, 1.0 if t1 is None or ms < t1 else 1 - (ms - t1) / dur)
+        return a
     nframes = int(np.ceil(total / DT))
     out.parent.mkdir(parents=True, exist_ok=True)
     p = subprocess.Popen([ffmpeg(), '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
@@ -210,7 +248,7 @@ def build(spec_path):
     last, jumps = None, 0
     for fi in range(nframes):
         ms = fi * DT
-        frame = Image.fromarray(screen_at(ms)).convert('RGBA')
+        frame = Image.fromarray(with_bands(screen_at(ms), ms)).convert('RGBA')
         nt = note_at(ms)
         if nt:
             im, (x, y), a = nt

@@ -6,7 +6,7 @@
   나눠 준다(자식의 환경변수 HYD_CORES — 그 안의 덧그림 칸 · 그리는 브라우저 · 얹는 프로세스 수가 그 몫으로 정해진다, 얹기.py 나란히).
   --어림: 음성을 사기 전 미리보기(영상 길 13). 말 없이 찍은 take를 음성 대신 글자 수로 어림한 말 길이로 맞추고(맞춤.py 어림 — 맞춘 take 이름은 <take>-어림@<편 꼬리>),
     짚기 · 그림도 그 어림 시각에 얹어, 소리 없는 mp4(큐 글은 어림 시각에 자막 칸으로 — 재생기에서 켠다)와 화면 대조판을 낸다. 판정자는 이 대조판으로 화면 대조를 한다.
-    음성이 이미 있는 큐(말이 구워진 take · 엮은 장면)도 소리는 넣지 않는다. 음성을 산 뒤에는 같은 명령을 --어림 없이 새 출력 이름으로 돌린다.
+    음성이 이미 있는 큐(말이 구워진 take · 엮은 장면)도 소리는 넣지 않는다. 사진으로 엮은 장면은 그 큐의 음성이 하나라도 없으면 글자 수로 어림해 엮는다(<take>-어림 — 데스크톱엮기.py). 음성을 산 뒤에는 같은 명령을 --어림 없이 새 출력 이름으로 돌린다.
   --부분: `?` 줄(아직 찍지 않은 자리)을 빼고 굽는다(길이 재기 · 이음새 보기 · 앞부분 시험). 목록이 말하는 큐가 큐 파일에서 끊김 없이 이어져야 한다.
   --빼기검사: 굽지 않고 빼기 자리의 문제와 합본 길이만 찍는다(encode.py CUTS_CHECK=1 — 앞뒤 그림은 <work>/<출력>/빼기이음/).
   --대조판새로: 화면 대조판을 보관함에서 가져오지 않고 새 씨앗으로 미끼 자리를 새로 뽑는다 — 같은 판을 이미 본 판정자가 아닌 새 판정자에게 줄 때(판정자는 미끼 자리를 몰라야 한다).
@@ -87,10 +87,14 @@ def said_dicts(o):
 def marks_needed(ep, rows, qf, est):
     """굽기 전에 말시각이 있어야 하는 큐(머리말 하는 일 1) — [큐 id] 차례대로, 겹침 없이."""
     from 맞춤 import segment_cues, 맞춤오류
+    from 데스크톱엮기 import 어림할까
     ids, mute = [], set()                                # mute = 말 없이 찍은 take의 큐 — 어림이면 음성 없이 글자 수로 셈하므로 말시각이 필요 없다
     for n, kind, v in rows:
         if kind == '엮기' and v.is_file():
-            ids += [a['cue'] for a in load(v).get('anchors', [])]
+            q = [a['cue'] for a in load(v).get('anchors', [])]
+            if 어림할까(load(v), est):                   # 음성 없이 글자 수로 엮는다 — 말시각이 필요 없다
+                mute |= set(q)
+            ids += q
         p = WORK / v.partition(':')[0] / 'timing.json' if kind == 'take' else None
         if p and p.is_file():                            # 덧그림 · 굽기전이 만들 take는 아직 없다 — 말 없이 찍은 take는 녹화가 만든 것이라 이미 있다
             t = load(p)
@@ -214,8 +218,9 @@ def one(ep, out, part, check, est, fresh=False):
         if kind == '엮기':                               # 데스크톱 · 사진 장면 → take
             if not v.is_file():
                 fail(f'takes.txt:{n}: 엮기 json이 없다: {v}')
-            run([sys.executable, str(HERE / '데스크톱엮기.py'), str(v)], env, cwd=None, what=f'데스크톱엮기 {v.name}')
-            v = load(v)['take']
+            run([sys.executable, str(HERE / '데스크톱엮기.py'), str(v)] + (['--어림'] if est else []), env, cwd=None, what=f'데스크톱엮기 {v.name}')
+            from 데스크톱엮기 import 엮은이름
+            v = 엮은이름(load(v), est)
         rows.append((n, v))
     mark('덧그림 · 엮기')
     # 2. 맞추기
@@ -289,6 +294,14 @@ def one(ep, out, part, check, est, fresh=False):
         pres = sorted({c['segment'].split('-')[0] for c in load(qf)['cues']})
         if len(pres) != 1:
             fail(f'큐 파일 {qf.name}의 구간 접두가 하나가 아니다: {pres}')
+        # 그림검사는 segs/<접두>-common.mjs에 둔 정의를 잰다. 글상자를 단계표에만 적은 편(3회차부터 새 편)은 그 모듈이 없다 — 펜 그림이 없으면 건너뛰고(글상자는 글에 맞춰 저절로 커진다) 화면 대조로 본다
+        if not (HERE / 'segs' / f'{pres[0]}-common.mjs').is_file():
+            pens = [s for s in figs if any(d.get('hidden') and d.get('pen') is not None for d in load(WORK / s / 'timing.json').get('drawings', []))]
+            if pens:
+                fail(f'펜 그림이 있는 take {pens}의 정의를 잴 수 없다 — segs/{pres[0]}-common.mjs에 정의를 둔다(그림검사.mjs 머리말)')
+            print(f'그림검사 없음: 이 편의 그림은 단계표에 적은 글상자뿐이다({len(figs)}개 take) — 화면 대조로 본다', flush=True)
+            figs = []
+    if figs:
         r = subprocess.run(['node', str(HERE / '그림검사.mjs'), pres[0], '--쓰인구간', f'{pres[0]}={ep / "takes.txt"}', '--출력', str(WORK / out / '그림검사'), '--이름', out]
                            + (['--부분'] if part else [])   # 부분 합본은 편이 다 있어야 판정되는 죽은 정의 · 안 쓰는 구간을 보지 않는다
                            + (['--단계표', f'{pres[0]}={ep / "단계표.md"}'] if (ep / '단계표.md').is_file() else []),   # 표로만 찍은 구간의 그림 쓰임
@@ -339,7 +352,12 @@ def one(ep, out, part, check, est, fresh=False):
     else:
         if decoys < DECOYS:
             print(f'화면 대조판 미끼 {decoys}개 — 이 합본의 큐가 {units}개라 둘 수 있는 만큼(전체 편은 {DECOYS}개)', flush=True)
-        bd = board(out, mp4, qf, decoys, fresh, env)
+        cues = qf
+        if part:                                          # 화면대조.py는 받은 큐를 모두 자막에 맞춘다 — 아직 찍지 않은 자리의 큐는 합본에 없으니 이 합본의 큐만 준다
+            inside, whole = {r['id'] for r in ver['cue_timeline']}, load(qf)
+            cues = WORK / out / '_입력' / '큐.json'
+            dump(cues, {**whole, 'cues': [c for c in whole['cues'] if c['id'] in inside]})
+        bd = board(out, mp4, cues, decoys, fresh, env)
     mark('대조판')
     dump(WORK / out / '합성.json', {'편': str(ep), '출력': out, '어림': est, '말시각 큐': len(ids), '단계 초(누적)': steps, 'take': specs, '자동검사 어긋남': len(found),
                                      '대조판 미끼': max(decoys, 0), '대조판': bd if decoys >= 1 else '뽑지 않음'})

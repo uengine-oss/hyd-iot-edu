@@ -2,6 +2,8 @@
 만든 것, 또는 ffmpeg gdigrab 녹화)를 그 큐들의 음성에 맞춰 엮어, encode.py가 그대로 읽는 take 폴더(1920×1080 프레임 · timing.json · end-state.json)를 만든다
 (영상 V-13 · V-14, 촬영준비 「데스크톱 장면」). 합성.py가 take 목록의 `=<엮기 json>` 줄마다 부른다.
 사용(Git Bash, 이 폴더에서 — 경로는 저장소 루트 기준):
+  FFMPEG=<ffmpeg> PYTHONUTF8=1 <py> 데스크톱엮기.py <엮기.json> --어림                 — 음성을 사기 전 미리보기(합성.py --어림이 부른다). 닻 큐의 음성이 하나라도 없으면
+    말 길이를 글자 수 × 133ms로 어림해 엮고 take 이름에 「-어림」을 붙인다(말 기록에 어림: true — 소리 없는 미리보기로만 굽힌다). 음성이 다 있으면 어림하지 않는다
   FFMPEG=<ffmpeg> PYTHONUTF8=1 <py> 데스크톱엮기.py <엮기.json>                       — take를 만든다. 입력(이 도구 · 엮기.json · 녹화 · 닻 큐의 음성 기록과 말시각 ·
     큐 파일의 큐 차례 · ffmpeg 판 · numpy/Pillow 판 — 얹기.py 손질지문)이 같고 엮기.json에 적은 쓴 파일이 그대로면 다시 엮지 않고, 아니면 같은 이름 폴더를 지우고
     같은 입력에서 같은 바이트로 다시 만든다(합성.py가 합칠 때마다 부른다)
@@ -25,7 +27,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.stdout.reconfigure(encoding='utf-8')
 from common import ROOT, WORK, AUDIO, ffmpeg as find_ffmpeg
-from 닻셈 import 말시각_파일
+from 닻셈 import 말시각_파일, REC
 from 얹기 import 손질지문, 손질그대로                   # 입력이 같으면 다시 엮지 않는다 — 지문 셈은 얹기.py 한 곳(굽기전 손질과 같다)
 FPS, W, H, SW, SH = 30, 1920, 1080, 480, 270            # 프레임 · 바뀜을 재는 작은 크기(1/4)
 DT = 1000 / FPS
@@ -94,7 +96,19 @@ def skim(rec, crop, folder):   # --훑기: 바뀐 묶음(0.5초 넘게 쉬면 �
         print(f'  {round(a * DT):7d} ~ {round(b * DT):7d}  {n:6d}점')
 
 
-def phrase_ms(cue, at):   # 큐 머리부터 그 구절을 말하는 때(ms) — 말시각.py 기록의 글자 자리 사이를 잇는다(segs/lab-common.mjs msAt과 같은 셈)
+def 어림할까(spec, 어림):   # 어림으로 엮을 것인가 — 음성 전 미리보기이고 닻 큐의 음성이 하나라도 없을 때. 합성.py도 이 셈으로 take 이름을 안다
+    return 어림 and not all((AUDIO / f"{a['cue']}.json").is_file() for a in spec['anchors'])
+
+
+def 엮은이름(spec, 어림=False):
+    return spec['take'] + ('-어림' if 어림할까(spec, 어림) else '')
+
+
+def phrase_ms(cue, at, 어림글=None):   # 큐 머리부터 그 구절을 말하는 때(ms) — 말시각.py 기록의 글자 자리 사이를 잇는다(segs/lab-common.mjs msAt과 같은 셈). 어림글이 있으면 글자 비율로
+    if 어림글 is not None:
+        if 어림글.count(at) != 1:
+            fail(f'{cue}: 구절 「{at}」이 발화에 한 번 있지 않다')
+        return 어림글.find(at) * REC['say_ms']
     a = json.loads((AUDIO / f'{cue}.json').read_text(encoding='utf-8'))
     f = 말시각_파일(AUDIO, WORK / '말시각', cue)
     if not f.exists():
@@ -110,9 +124,9 @@ def phrase_ms(cue, at):   # 큐 머리부터 그 구절을 말하는 때(ms) —
     return t1 if i1 == i0 else t0 + (t1 - t0) * (i - i0) / (i1 - i0)
 
 
-def build(spec_path):
+def build(spec_path, 어림=False):
     spec = json.loads(Path(spec_path).read_text(encoding='utf-8'))
-    rec, take, crop = ROOT / spec['rec'], spec['take'], spec['crop']
+    rec, take, crop, est = ROOT / spec['rec'], 엮은이름(spec, 어림), spec['crop'], 어림할까(spec, 어림)
     lead, tail, gap, keep = spec.get('lead_ms', 1900), spec.get('tail_ms', 600), spec.get('gap_ms', 1300), spec.get('keep_ms', 400)
     if abs(crop[2] / crop[3] - 16 / 9) > 0.002:
         fail(f'crop {crop}이 16:9가 아니다 — 1920×1080으로 늘리면 화면이 찌그러진다')
@@ -121,22 +135,24 @@ def build(spec_path):
     cues_file = ROOT / spec.get('cues', '')
     if not spec.get('cues') or not cues_file.is_file():
         fail(f'{spec_path}: 「cues」(그 편의 큐 파일, 저장소 루트 기준)가 없거나 그 파일이 없다: {spec.get("cues")}')
-    order = [c['id'] for c in json.loads(cues_file.read_text(encoding='utf-8'))['cues']]
+    큐글 = {c['id']: c['text'] for c in json.loads(cues_file.read_text(encoding='utf-8'))['cues']}
+    order = list(큐글)
     A = spec['anchors']
     cues = list(dict.fromkeys(a['cue'] for a in A))
     if [a['cue'] for a in A] != sorted([a['cue'] for a in A], key=order.index) or cues != order[order.index(cues[0]):order.index(cues[0]) + len(cues)]:
         fail(f'닻의 큐가 큐 파일 차례대로 이어지지 않는다: {cues}')
     if any(b['ms'] <= a['ms'] for a, b in zip(A, A[1:])):
         fail('닻의 녹화 시각이 앞에서 뒤로가 아니다')
-    meta = {c: json.loads((AUDIO / f'{c}.json').read_text(encoding='utf-8')) for c in cues}
+    meta = {c: {'text': 큐글[c], 'duration_ms': len(큐글[c]) * REC['say_ms']} if est else json.loads((AUDIO / f'{c}.json').read_text(encoding='utf-8')) for c in cues}
     for a in A:
-        a['q'] = phrase_ms(a['cue'], a['at'])
+        a['q'] = phrase_ms(a['cue'], a['at'], 큐글[a['cue']] if est else None)
     for a, b in zip(A, A[1:]):
         if a['cue'] == b['cue'] and b['q'] <= a['q']:
             fail(f"{a['cue']}: 같은 큐의 두 구절 차례가 발화와 다르다 — 「{a['at']}」 · 「{b['at']}」")
     # 입력(이 도구 · 엮기 json · 녹화 · 닻 큐의 음성 기록과 말시각 · 큐 파일의 큐 차례 · ffmpeg 판)이 같고 엮기.json에 적은 쓴 파일이 그대로면 다시 엮지 않는다
     ffv = subprocess.run([ffmpeg(), '-version'], capture_output=True, text=True, check=True).stdout.splitlines()[0]
-    fp = 손질지문(__file__, files=[spec_path, rec, *[AUDIO / f'{c}.json' for c in cues], *[(f'{c}.json', 말시각_파일(AUDIO, WORK / '말시각', c)) for c in cues]], extra=[' '.join(order), ffv])
+    소리 = [] if est else [*[AUDIO / f'{c}.json' for c in cues], *[(f'{c}.json', 말시각_파일(AUDIO, WORK / '말시각', c)) for c in cues]]
+    fp = 손질지문(__file__, files=[spec_path, rec, *소리], extra=[' '.join(order), ffv, *(['어림', *[큐글[c] for c in cues]] if est else [])])
     if 손질그대로(take, '엮기.json', fp):
         print(f'데스크톱 엮기 그대로: {take} — 입력(엮기 json · 녹화 · 닻 큐의 음성 기록과 말시각 · 큐 차례 · ffmpeg 판)이 같고 쓴 파일이 그대로다(지문 {fp[:12]})')
         return
@@ -225,7 +241,7 @@ def build(spec_path):
         if acts and s < acts[-1]['time'] + acts[-1]['duration'] + 300:
             fail(f'{c}: 앞 큐 말과 0.3초 안으로 붙거나 겹친다')
         first = next(a for a in A if a['cue'] == c)
-        acts.append({'id': c, 'text': meta[c]['text'], 'time': round(s), 'duration': d, 'actionStart': round(T(first['ms'])), 'actionEnd': round(T(first['ms'])), 'commit': None})
+        acts.append({'id': c, 'text': meta[c]['text'], 'time': round(s), 'duration': d, 'actionStart': round(T(first['ms'])), 'actionEnd': round(T(first['ms'])), 'commit': None, **({'어림': True} if est else {})})
     # 프레임 쓰기 — 덜어 낸 자리 안은 버리고, 화면이 바뀐 때만 남긴다
     out = WORK / take
     if out.exists():
@@ -270,7 +286,7 @@ def build(spec_path):
     written = {f: sha(out / f) for f in ['timing.json', 'end-state.json', *[x['file'] for x in fl]]} | {f'../사용자녹화/첫프레임_{take}.png': sha(pics / f'첫프레임_{take}.png')}
     gaps = [round(b['time'] - (a['time'] + a['duration'])) for a, b in zip(acts, acts[1:])]
     (out / '엮기.json').write_bytes(json.dumps({   # 기록은 쓴 파일을 다 쓴 뒤 맨 끝에 — 중간에 멈추면 기록이 없어 다음에 다시 엮는다
-        'fingerprint': fp, 'written': written,
+        'fingerprint': fp, 'written': written, **({'어림': True} if est else {}),
         'rec': spec['rec'], 'rec_sha256': hashlib.sha256(rec.read_bytes()).hexdigest(), 'cues': spec['cues'], 'crop': crop, 'lead_ms': lead, 'tail_ms': tail, 'gap_ms': gap, 'keep_ms': keep,
         'anchors': [{k: a[k] for k in ('cue', 'at', 'ms')} | {'phrase_ms': round(a['q']), 'take_ms': round(T(a['ms']))} for a in A],
         'cuts': [[round(c0), round(c1)] for c0, c1 in cuts], 'holds': [[round(at), round(d)] for at, d in holds],
@@ -296,7 +312,7 @@ if __name__ == '__main__':
         if len(a) not in (3, 4):
             sys.exit(__doc__)
         skim(Path(a[1]), [int(v) for v in a[2].split(',')] if len(a) == 4 else [0, 0, W, H], Path(a[-1]))
-    elif len(a) == 1:
-        build(a[0])
+    elif len([x for x in a if x != '--어림']) == 1:
+        build(next(x for x in a if x != '--어림'), '--어림' in a)
     else:
         sys.exit(__doc__)

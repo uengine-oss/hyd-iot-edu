@@ -14,6 +14,7 @@ const {prep} = await import('../prep.mjs');
 export const HOME = LABS.sk.dir.replace(/[^/]+$/, 'haneul'), SKILL = HOME + '/.agents/skills/make-document';
 const ENV = 'terminal.integrated.env.windows', TAR = 'C:/Windows/System32/tar.exe', login = n => HOME + '/.hyd-course/login/' + n, stop = m => { throw Error(m + ' (segs/personal7.mjs)'); };
 const 이음 = () => process.env.CODEX_HOME ? path.join(process.env.CODEX_HOME, 'skills', 'make-document') : stop('CODEX_HOME이 없음 — 학생 역 계정 폴더를 주어 부른다(CODEX_HOME=<값> ./run.sh reset …)');
+const 잇기 = l => { fs.mkdirSync(path.dirname(l), {recursive: true}); fs.symlinkSync(SKILL.replaceAll('/', '\\'), l, 'junction'); };
 const 이음인가 = l => { const s = fs.lstatSync(l, {throwIfNoEntry: false}); if (s && !s.isSymbolicLink()) stop(l + '이 이음(junction)이 아니라 진짜 폴더 — 손대지 않는다'); return !!s; };
 // 로그인: 있어야 = 앞 편이 해 둔 것, 없어야 = 이 편이 로그인 장면을 찍을 것. 지우지 않고 그 이름을 대며 멈춘다(사람이 랩에서 python run.py logout으로 거둔다)
 function 로그인보기(key, 있어야, 없어야) {
@@ -22,7 +23,7 @@ function 로그인보기(key, 있어야, 없어야) {
  if (left.length) stop(key + ': 앞 로그인이 남아 있어 로그인 장면을 찍을 수 없음 — ' + left.map(login).join(' · ') + '. 랩에서 python run.py logout으로 거둔다');
 }
 async function 화면(key, dir, o) {
- fs.mkdirSync(HOME, {recursive: true});
+ for (const d of ['AppData/Local', 'AppData/Roaming']) fs.mkdirSync(HOME + '/' + d, {recursive: true});   // 이 둘이 없으면 PowerShell이 제 기록(Microsoft/…/ModuleAnalysisCache)을 지금 폴더 — 실습 폴더 — 에 만들어 탐색기에 학생에게 없는 폴더가 선다(2026-12-25 연습)
  const r = await prep(dir, {[ENV]: {...CFG.settings[ENV], USERPROFILE: HOME.replaceAll('/', '\\')}});
  console.log(key + ': 녹화 터미널의 홈 ' + HOME + (r.settings.length ? ' — 바꾼 설정 ' + r.settings.join(' · ') : ' (그대로)'));
  await resetLab(key, {reload: true, ...o});
@@ -40,7 +41,7 @@ export async function reset7(key, {있어야 = [], 없어야 = [], top = []}) {
   for (const f of fs.readdirSync(dir)) fs.rmSync(dir + '/' + f, {recursive: true, force: true});
   execFileSync(TAR, ['-xf', zip, '-C', dir.slice(0, -root.length)]);
   for (const d of [SKILL, HOME + '/.agents/make-document_이전']) fs.rmSync(d, {recursive: true, force: true});   // 앞 녹화 · 리허설이 녹화용 홈에 넣은 것
-  const l = 이음(); if (!이음인가(l)) { fs.mkdirSync(path.dirname(l), {recursive: true}); fs.symlinkSync(SKILL.replaceAll('/', '\\'), l, 'junction'); }
+  const l = 이음(); if (!이음인가(l)) 잇기(l);
  } else {
   restore = [...execFileSync(TAR, ['-tf', zip], {encoding: 'utf8'}).split(/\r?\n/).filter(f => f.startsWith(root + 'app/features/') && !f.endsWith('/')).map(f => f.slice(root.length)), 'AGENTS.md'];
   dropStrayFeatures(key); top = ['.env.example', ...top];
@@ -50,7 +51,8 @@ export async function reset7(key, {있어야 = [], 없어야 = [], top = []}) {
 // 앞 편의 폴더를 이어 쓰는 편의 처음(7-3 · 7-5): 파일은 그대로, 화면만
 export async function next7(key, {있어야 = [], 넣은스킬 = false, top = []}) {
  로그인보기(key, 있어야, []);
- if (넣은스킬 && (!fs.existsSync(SKILL + '/SKILL.md') || !이음인가(이음()))) stop(key + ': 7-4에서 넣은 스킬이나 그 이음이 없음 — ' + SKILL + '. 7-4부터 찍는다');
+ if (넣은스킬 && !fs.existsSync(SKILL + '/SKILL.md')) stop(key + ': 7-4에서 넣은 스킬이 없음 — ' + SKILL + '. 7-4부터 찍는다');
+ if (넣은스킬 && !이음인가(이음())) 잇기(이음());      // s7-end가 이음만 거뒀다(다른 회차가 그 계정을 쓰는 동안) — 넣은 스킬은 홈에 그대로 있다
  await 화면(key, LABS[key].dir, {keep: true, top});
 }
 // 다 찍은 뒤: 녹화 터미널의 홈 설정을 기본으로 돌리고 이음을 거둔다(이음만 지우고 HOME의 스킬은 둔다)

@@ -413,7 +413,7 @@ for i, a in enumerate(cues):
 gaps = [m['max_gap_ms'] for m in motions]
 report = {'output': mp4.name, 'duration_s': round(total, 3), 'source': '1920x1080 JPEG85 screencast, UI 150%', 'output_fps': 30,
           'segments': segs, 'speech_cues': len(cues), 'cue_timeline': rows, 'clicks': clicks,
-          'motion_summary': {'count': len(motions), 'max_gap_ms_max': max(gaps), 'over_100ms': [m for m in motions if m['max_gap_ms'] >= 100]},
+          'motion_summary': {'count': len(motions), 'max_gap_ms_max': max(gaps, default=0), 'over_100ms': [m for m in motions if m['max_gap_ms'] >= 100]},
           'motions': motions, 'decode': 'passed', 'voice': '어림 — 소리 없음(말 길이는 글자 수로 어림, 자막 칸에 큐 글)' if EST else '안치윤 (기존 캐시 재사용, 신규 생성 0)',
           'not_verified': ['직접 청취(도구 없음)', '스크롤 조작(이 구간에 없음)', '사용자 재생 확인']}
 if turns:
