@@ -7,6 +7,7 @@
                                                               (차이가 8을 넘거나 빨강이 남으면 그 장면은 눈으로 보고 `시각`으로 다시 뽑는다. 잘라 낸 사진은 찾지 못한다. 41분 영상 · 사진 125장에 8분 걸린다)
 <py> 장면뽑기.py 시각 <영상.mp4> <나갈 폴더> <초> … | <이름>=<초> …   그 초의 프레임을 뽑고(이름을 주지 않으면 초가 이름), 늘어놓은 그림 <나갈 폴더>_늘어놓음_<첫 이름>.jpg를 만든다
 <py> 장면뽑기.py 눈금 <나갈.png> <배율> <사진>:x1,y1,x2,y2 …   그 구역을 원본 화소 눈금과 함께 늘어놓는다 — 상자와 자르는 자리의 좌표를 읽는다
+<py> 장면뽑기.py 가림 <사진> <나갈 사진> x1,y1,x2,y2 …         이메일 · 주소 같은 강사 정보를 둘레 색에 맞춘 막대로 덮은 사진을 따로 만든다(본보기 장면/2-5/1072가림.webp)
 <py> 장면뽑기.py 훑기 <영상.mp4> <나갈.jpg> <시작초> <끝초> <간격초>   그 구간을 바둑판 한 장으로 본다(칸마다 초를 적는다)
 ffmpeg는 WinGet 설치 자리에서 찾는다."""
 import glob, os, re, subprocess, sys
@@ -78,6 +79,15 @@ def ruler(out, k, items):
     for i in ims: s.paste(i, (0, y)); y += i.height + 8
     s.save(out); print(out, s.size)
 
+def hide(src, out, boxes):
+    im = Image.open(src).convert('RGB'); d = ImageDraw.Draw(im)
+    for b in boxes:
+        x1, y1, x2, y2 = map(int, b.split(','))
+        if not (0 <= x1 < x2 <= im.width and 0 <= y1 < y2 <= im.height): raise SystemExit(f'{b}: 사진 {im.size} 밖이다')
+        ring = np.asarray(im.crop((max(0, x1 - 6), max(0, y1 - 6), min(im.width, x2 + 6), min(im.height, y2 + 6)))).reshape(-1, 3); dark = np.median(ring, 0).mean() < 128
+        d.rounded_rectangle((x1, y1, x2 - 1, y2 - 1), 4, fill='#4a4d5c' if dark else '#c9ced6')
+    im.save(out, quality=88, method=4); print(out, len(boxes), '곳')
+
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     c = sys.argv[1:]
@@ -92,5 +102,6 @@ if __name__ == '__main__':
         o = Path(f'{Path(c[2])}_늘어놓음_{got[0][0]}.jpg'); s.save(o, quality=85); print(o, s.size)
     elif c[:1] == ['말'] and len(c) > 1: said(Path(c[1]), c[2:])
     elif c[:1] == ['눈금'] and len(c) > 3: ruler(c[1], float(c[2]), c[3:])
+    elif c[:1] == ['가림'] and len(c) > 3 and Path(c[1]).resolve() != Path(c[2]).resolve(): hide(c[1], c[2], c[3:])
     elif c[:1] == ['훑기'] and len(c) == 6: sheet(Path(c[1]), Path(c[2]), *map(float, c[3:]))
     else: raise SystemExit(__doc__)
