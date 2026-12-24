@@ -33,6 +33,13 @@
    "완성본 · 5-3 실습 · 원인을 좁히는 에이전트.zip": "통합반/실습/05회차/완성본/cause-agent-lab-completed.zip",
    "실습자료 · 5-6 실습 · 할 일까지 추천하기.zip": "통합반/실습/05회차/랩/handover-agent-lab.zip",
    "완성본 · 5-6 실습 · 할 일까지 추천하기.zip": "통합반/실습/05회차/완성본/handover-agent-lab-completed.zip"
+  },
+  "06": {
+   "06회차 이론 교재.pptx": "통합반/이론/06회차/통합반_06일차.pptx",
+   "실습자료 · 6-3 실습 · 스킬로 나누고 더하기.zip": "통합반/실습/06회차/랩/skill-agent-lab.zip",
+   "완성본 · 6-3 실습 · 스킬로 나누고 더하기.zip": "통합반/실습/06회차/완성본/skill-agent-lab-completed.zip",
+   "실습자료 · 6-6 실습 · MCP 서버 만들기.zip": "통합반/실습/06회차/랩/mcp-agent-lab.zip",
+   "완성본 · 6-6 실습 · MCP 서버 만들기.zip": "통합반/실습/06회차/완성본/mcp-agent-lab-completed.zip"
   }
  },
  "실전반": {
@@ -61,6 +68,11 @@
    "완성본 · 5-3 실습 · 원인을 좁히는 에이전트 (실전반).zip": "실전반/실습/05회차/완성본/cause-agent-lab-completed.zip",
    "실습자료 · 5-6 실습 · 할 일까지 추천하기 (실전반).zip": "실전반/실습/05회차/랩/handover-agent-lab.zip",
    "완성본 · 5-6 실습 · 할 일까지 추천하기 (실전반).zip": "실전반/실습/05회차/완성본/handover-agent-lab-completed.zip"
+  },
+  "06": {
+   "실습자료 · 6-3 실습 · 스킬로 나누고 더하기 (실전반).zip": "실전반/실습/06회차/랩/skill-agent-lab.zip",
+   "완성본 · 6-3 실습 · 스킬로 나누고 더하기 (실전반).zip": "실전반/실습/06회차/완성본/skill-agent-lab-completed.zip",
+   "완성본 · 6-6 실습 · MCP 서버 만들기 (실전반).zip": "실전반/실습/06회차/완성본/mcp-agent-lab-completed.zip"
   }
  }
 }
