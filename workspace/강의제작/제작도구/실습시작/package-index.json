@@ -16,50 +16,24 @@
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "스키마대로 원자료를 그래프 DB에 넣는 기능 만들기",
-      "version": "v107-practical",
+      "version": "v108-practical",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "da6b133c39c64fc7ce5f3d108d769313409659cd629f72f0892afaf12a296327",
-      "guide_steps": [
-        "폴더 열고 받은 것 보기",
-        "그래프 DB 켜기",
-        "매핑 표 채우기",
-        "식별자 한 줄 바꿔 넣어 보기",
-        "넣고 들어간 것 보기",
-        "그래프 보고 MATCH · WHERE 쳐 보기",
-        "질문을 쿼리로 묻기",
-        "다시 넣어 보기"
-      ],
+      "sha256": "0f423504f13122df94fc75e851d417bce41affe2a2edfd379c2e1d076a5b91a9",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "bdb5796326b9f5ca8eb068ab60fd81d0f1d754b99c6988da3fcfef424cca4a61"
-      }
+      "guide_web": "2-8-plus"
     },
     {
       "id": "practical-02-ontology",
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "역량 질문으로 온톨로지 스키마 초안을 내는 기능 만들기",
-      "version": "v107-practical",
+      "version": "v108-practical",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "55f6a6dd5ac88eb0aaecfadc8be43a748b7c01fa0222a90a2e7adcd98471f16f",
-      "guide_steps": [
-        "폴더 열고 자료 확인하기",
-        "Codex에게 물어 자료 파악하기",
-        "물어볼 질문을 보고 답안지부터 만들기",
-        "스키마 초안을 내는 기능 만들기",
-        "LLM 키 넣기",
-        "스키마 초안 받기",
-        "구성 요소의 식별자 보기",
-        "새 질문으로 스키마 넓히기"
-      ],
+      "sha256": "6e10b1948bf4c264745b429fe9135b63849ae63c0e5ccbe2fcda939456683c54",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "120dda15fe86bf3037c58a0473d345b7f549f5c42de6d73dfabcf6d6b455a521"
-      }
+      "guide_web": "2-4"
     },
     {
       "id": "practical-03-manual",
@@ -76,26 +50,12 @@
       "course": "실전반",
       "session": "온라인 03회차",
       "title": "작업 절차와 판단 조건을 연결해 조치 기준 만들기",
-      "version": "v37-practical",
+      "version": "v38-practical",
       "folder": "action-criteria-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-criteria-lab.zip",
-      "sha256": "9aed07006a6cddfcd40abe2d59c256c7febf5a8cbb62cc4a3a15c2ef7219350c",
-      "guide_steps": [
-        "폴더 열고 자료 확인하기",
-        "답안지부터 적기",
-        "첫 SOP 하나는 직접 정하기",
-        "이 SOP를 어느 설비에 쓰는지 보기",
-        "나머지 SOP 네 개는 Codex에게 맡기기",
-        "Codex가 옮긴 것은 애매한 줄부터 확인하기",
-        "결정표 「지금 해도 되나」 만들기",
-        "만든 결정표를 답안지로 채점하기",
-        "손해를 따질 결정 「불리한 점은 없나」 더하기"
-      ],
+      "sha256": "81f0a41c8526ea16b61cfb71ba3a48bdc2a416d952d8c225c625bd46a33c8a47",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/action-criteria-lab_guide.html",
-        "sha256": "afaa42d1153fa6c610d18d5dcda0e097938647462c940fa125262d0911df0d57"
-      }
+      "guide_web": "3-4-plus"
     },
     {
       "id": "practical-03-extract",
@@ -129,27 +89,12 @@
       "course": "실전반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v37-practical",
+      "version": "v38-practical",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "e115a76eb0e9c1a9d8c052bc3d7578e6ce1a53d84657286563f13f7ea7438bef",
-      "guide_steps": [
-        "폴더 열고 자료 확인하기",
-        "판단 기능 만들기",
-        "맞게 만들었는지 답안지로 채점하기",
-        "표 한 줄을 바꿔 답이 따라 바뀌는지 보기",
-        "실제 경보 한 건에 써 보기",
-        "빠진 규칙을 더하기 전에 답안지부터 더하기",
-        "인터록에 닿는 조치를 규칙으로 걸러 내기",
-        "견줄 성과 고르기",
-        "한 후보만 손으로 따라가기",
-        "What-if 분석 — 1순위가 어느 값에 기대는지 보기"
-      ],
+      "sha256": "4733e0efc3bae54c435268fdfbe032e51d8c53440f598d65d2eeb2992085b0fd",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "06619e2c3796faa608f4818084880c956ae8ba6155935f98e7ecc482f93c5565"
-      }
+      "guide_web": "3-7-plus"
     },
     {
       "id": "practical-03-card",
@@ -327,103 +272,48 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "스키마대로 원자료를 그래프 DB에 넣는 기능 만들기",
-      "version": "v107-lab",
+      "version": "v108-lab",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "ba6ad0069c8254eb2171a3604fb452007d1f24e0e646e21537ffa6e49f8394e4",
-      "guide_steps": [
-        "폴더 열고 받은 것 보기",
-        "그래프 DB 켜기",
-        "매핑 표 채우기",
-        "식별자 한 줄 바꿔 넣어 보기",
-        "넣고 들어간 것 보기",
-        "그래프 보고 MATCH · WHERE 쳐 보기",
-        "질문을 쿼리로 묻기",
-        "다시 넣어 보기"
-      ],
+      "sha256": "14981f7834e66ddfd586dd1e7791f2b4696ff46a23bb718edf04dd280ca46335",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab_guide.html",
-        "sha256": "120680fce5cead80e781afce7c990d71174f1fd3ccf4e55067aad5f8e647fa22"
-      }
+      "guide_web": "2-8"
     },
     {
       "id": "integrated-02-ontology",
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "역량 질문으로 온톨로지 스키마 초안을 내는 기능 만들기",
-      "version": "v107-lab",
+      "version": "v108-lab",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "f07e91dcd68895c1e780d21fe5b3844375b213f448b65244cc0bfc1b193bfb6b",
-      "guide_steps": [
-        "폴더 열고 자료 확인하기",
-        "Codex에게 물어 자료 파악하기",
-        "물어볼 질문을 보고 답안지부터 만들기",
-        "스키마 초안을 내는 기능 만들기",
-        "LLM 키 넣기",
-        "스키마 초안 받기",
-        "구성 요소의 식별자 보기",
-        "새 질문으로 스키마 넓히기"
-      ],
+      "sha256": "b0bb1498860d3080a39df5735ed8891ce29cda6ee5f2e2a84a6466b40a5fa080",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab_guide.html",
-        "sha256": "5e84e6c67bad2cb933ace6ff5c5ee847eb94fe62b4a880f50fed9206a8702b36"
-      }
+      "guide_web": "2-4"
     },
     {
       "id": "integrated-03-action-criteria",
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "작업 절차와 판단 조건을 연결해 조치 기준 만들기",
-      "version": "v37-lab",
+      "version": "v38-lab",
       "folder": "action-criteria-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/action-criteria-lab.zip",
-      "sha256": "e9b407aa790e12a8f92c83d6311c6c848577691c384a632b4a55b0ea6f5bccc6",
-      "guide_steps": [
-        "폴더 열고 자료 확인하기",
-        "답안지부터 적기",
-        "첫 SOP 하나는 직접 정하기",
-        "이 SOP를 어느 설비에 쓰는지 보기",
-        "나머지 SOP 네 개는 Codex에게 맡기기",
-        "Codex가 옮긴 것은 애매한 줄부터 확인하기",
-        "결정표 「지금 해도 되나」 만들기",
-        "만든 결정표를 답안지로 채점하기",
-        "손해를 따질 결정 「불리한 점은 없나」 더하기"
-      ],
+      "sha256": "fc50e36d04027886e87061da66ee6614cf431c84ba8aa49c6758d5d82956af86",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/action-criteria-lab_guide.html",
-        "sha256": "62f7f83c1c39918fdc770a874f195d826eaf325c06f505f06d2e721996602616"
-      }
+      "guide_web": "3-4"
     },
     {
       "id": "integrated-03-judgement",
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v37-lab",
+      "version": "v38-lab",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "4d3dc5a93b4f9d97f9280feddd3b501563828e28c4d7b8e81000542901e8c422",
-      "guide_steps": [
-        "폴더 열고 자료 확인하기",
-        "판단 기능 만들기",
-        "맞게 만들었는지 답안지로 채점하기",
-        "표 한 줄을 바꿔 답이 따라 바뀌는지 보기",
-        "실제 경보 한 건에 써 보기",
-        "빠진 규칙을 더하기 전에 답안지부터 더하기",
-        "인터록에 닿는 조치를 규칙으로 걸러 내기",
-        "견줄 성과 고르기",
-        "한 후보만 손으로 따라가기",
-        "What-if 분석 — 1순위가 어느 값에 기대는지 보기"
-      ],
+      "sha256": "33aa0689f937269d472eb2cacd51a3e1f69d3d56c2eeb844985d1ec6f843f523",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab_guide.html",
-        "sha256": "0e9a0db3531d9c231dbe691aecbe8ed0fe39c6bb7247fdf2b26c403dde78b96d"
-      }
+      "guide_web": "3-7"
     },
     {
       "id": "integrated-04-ingest-extract",

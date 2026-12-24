@@ -22,6 +22,7 @@ LLM에 보내는 것을 부르는 화면 글만 「부탁」에서 「글 · 요
 v106(통합반만) — v105에서 실전반 몫을 뺀 판(2026-12-16 반마다 나눔 — workspace 269e041d). 공통 과정의 파일은 v105와 바이트까지 같다.
 v107 — 2026-12-17 사용자가 확정한 판(두 반 모두). 부탁 글을 대본과 함께 다듬고, 초안을 받는 기능이 질문 목록도 돌릴 때마다 새로 읽게 부탁(04-2)하고, 식별자를 바꿔 보는 부탁(04-1 · 04-2)에
 설치위치 열과 되돌릴 줄을 밝혔다(v105 녹화에서 Codex가 MONITORED_BY 한 줄을 빠뜨리고 한 줄만 되돌려, 보강 부탁이 둘 붙었다). 빈 틀의 안내는 600자 한 줄이 편집기 밖으로 나가 여러 줄로 나눴다. 두 랩 가이드의 Codex를 처음 쓰는 단계에는 사용 한도에 닿았을 때 할 일을 적었다.
+v108 — 2026-12-24 ZIP에서 가이드를 뺐다. 가이드는 웹 하나다(랩 폴더는 v107과 같다).
 설계 랩은 원자료와 질문을 주면 수업 모델이 스키마 초안을 내는 기능(draft_schema.py · criteria.md)을 학생이 짓고 `python run.py draft`로 돌린다. 그래프 랩은 06-2 강사
 완성본과 그 스키마를 받아 매핑 표를 짓고, 틀이 그 표로 유일 제약 · MERGE 쿼리를 지어 넣으며(`load`), 질문 쿼리를 물을 값마다 보낸다(`ask`).
 옛 판(v102까지)의 손 설계 · 손 적재 흐름과 그 실행기는 git 이력에 있다.
@@ -37,8 +38,8 @@ import data_session2_design as DD
 import session2_design_lab as DL
 import session2_graph_lab as GL
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v107-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v107-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v108-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v108-practical')}
 LABS = {'ontology': DL, 'graph': GL}
 WEB = {'ontology': {'통합반': '2-4', '실전반': '2-4'}, 'graph': {'통합반': '2-8', '실전반': '2-8-plus'}}      # 랩마다 학생이 여는 웹 가이드의 번호(가이드/웹에낼것.txt) — ZIP에는 가이드를 넣지 않는다. 옆에 짓는 옛 꼴 가이드는 녹화 도구와 시험이 읽는다
 ADDON = '_실전반덧붙임'      # 실전반에만 내는 가이드의 이름 꼬리 — <랩>_실전반덧붙임_guide.html

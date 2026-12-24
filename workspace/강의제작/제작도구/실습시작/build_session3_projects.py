@@ -49,6 +49,7 @@ v35 — 2026-12-17 실전반만. 규칙 파일의 extra 줄이 「추가 단계�
 v36 — 2026-12-17 판단 기능 랩만. 06 가이드 10단계에 `--set 못_만든_개수=500`의 500이 개수가 아니라 한 개 값(원)이라는 한 문장(감독 이름 검토).
 v37 — 2026-12-17 두 랩 가이드 글만(랩 폴더는 v36과 같다): 사용자 「가이드문서에는 진짜 필요한 정보만」으로 단계마다 겹친 풀이를 덜고, 결과 화면 글과 다른 이름(1 · 2 · 3호기 → HYD-01, HYD-02, HYD-03 · 「매뉴얼에 없음」 줄의 「—」 · 1,667원의 가정)을 맞추고,
   첫 단계 폴더 표의 AGENTS.md 줄에 되묻는 줄이 랩 연습용이라는 한 마디, 05 5단계에 「넣을 수 없는 줄」 알림이 뜨면 그 자리와 까닭을 Codex에 알려 고친다는 조심 한 줄(05덧 녹화에서 실제로 떴다).
+v38 — 2026-12-24 두 랩 모두 ZIP에서 가이드를 뺐다. 가이드는 웹 하나다(랩 폴더는 v37과 같다).
 """
 from pathlib import Path
 import argparse
@@ -64,8 +65,8 @@ import session3_judge_lab as JL
 # 옛 구조 생성기가 같은 랩에 쓰던 package-index id(build_session3_lab.ID) — 이 생성기가 등록할 때 지운다
 OLD_IDS = {('통합반', 'criteria'): ('integrated-03-criteria',), ('통합반', 'judge'): ('integrated-03-judge',), ('실전반', 'judge'): ('practical-03-judge',)}
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v37-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v37-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v38-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v38-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 FOLDERS = {module.FOLDER for module in LABS.values()}
 # extra/에만 둘 자료의 표식 — extra/ 밖 학생 파일(랩 폴더 옆 가이드까지)에 한 번이라도 나오면 새어 든 것이다(extra_errors).
