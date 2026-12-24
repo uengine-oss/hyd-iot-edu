@@ -111,9 +111,9 @@
 
 /* ---- 요청 · 응답 원문(줄을 누르면 펼침) ---- */
 .tr-tool > summary { display: flex; align-items: baseline; gap: 4px; list-style: none; cursor: pointer; margin: -2px -6px; padding: 2px 6px; border-radius: 6px; }
-/* 한 줄: 도구 이름 · 부른 내용 · 걸린 시간 │ 받은 결과. 결과 앞에 가운뎃점을 둔다(「0.3초8건」으로 붙어 읽혔다). 둘 다 길면 함께 줄어 말줄임표로 끝난다 */
-.tr-tool > summary > :is(.tr-line, .tr-res) { flex: 0 1 auto; }
-.tr-tool > summary > .tr-res { min-width: 6em; }
+/* 한 줄: 도구 이름 · 부른 내용 · 걸린 시간 │ 받은 결과. 결과 앞에 가운뎃점을 둔다(「0.3초8건」으로 붙어 읽혔다). 자리가 모자라면 결과가 먼저 줄고, 그래도 모자라면 부른 내용이 줄어 말줄임표로 끝난다 */
+.tr-tool > summary > .tr-line { flex: 0 1 auto; }
+.tr-tool > summary > .tr-res { flex: 0 1000 auto; min-width: 6em; }
 .tr-tool > summary > .tr-res::before { content: "· "; }
 .tr-tool > summary::-webkit-details-marker { display: none; }
 .tr-tool > summary:hover, .tr-tool[open] > summary { background: var(--muted); }
