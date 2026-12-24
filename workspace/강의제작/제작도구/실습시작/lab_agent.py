@@ -148,6 +148,7 @@ TIMEOUT_S = 180              # 모델 한 번을 기다리는 시간 상한
 RETRY_WAIT_S = 2             # 연결 실패 뒤 다시 보내기 전에 기다리는 초
 WAIT_SAY_S = 60              # 답이 이만큼 늦을 때마다 기다리는 중이라고 한 줄 알린다
 MAX_TURNS_LIMIT = 50         # agent.json의 max_turns가 넘을 수 없는 수 — 키 예산을 지킨다
+MAX_RESULT = 100_000         # 도구 한 번이 LLM에게 돌려줄 수 있는 글자 수 — 한 번 보낸 글은 그 뒤 걸음마다 다시 읽으므로, 넘으면 보내지 않고 알린다
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,63}')
 SECTION_ARGS = ('Args:', '인자:')
 SECTION_HEADS = SECTION_ARGS + ('Returns:', 'Raises:', 'Yields:', 'Examples:', 'Example:', 'Note:', '돌려줌:', '예:')   # 설명은 이 절 제목 앞까지
@@ -898,6 +899,11 @@ def run_tool(call, functions, specs_by_name):
         record['status'] = 'error'
         record['result'] = f'[도구 오류] {name} 도구가 돌려준 값을 글로 바꾸지 못했습니다 — {exc}. 도구는 글이나 dict · list · 숫자(날짜 · 시각 포함)를 돌려줘야 합니다.'
         return record, record['result']
+    if len(content) > MAX_RESULT:
+        record['status'] = 'error'
+        record['result'] = (f'[도구 오류] {name} 도구가 돌려준 글이 {len(content):,}자라 LLM에게 보내지 않았습니다(한 번에 {MAX_RESULT:,}자까지). '
+                            '볼 대상이나 구간을 줄여 부르고, 그래도 길면 평균처럼 줄인 값을 돌려주게 도구를 고칩니다.')
+        return record, record['result']
     record['status'], record['result'] = 'ok', value
     return record, hide(content) if content != '' else f'[빈 결과] {name} 도구가 빈 글을 돌려줬습니다.'
 
@@ -1090,7 +1096,7 @@ def show_end(trace):
 
 # ───────────── 결과의 형식(app/features/result.py · result_fields.json이 있을 때만) ─────────────
 FENCE = re.compile(r'\A\s*```[A-Za-z]*[ \t]*\n(.*?)\n[ \t]*```\s*\Z', re.S)
-BOX = re.compile(r'^[ \t]*```[A-Za-z]*[ \t]*\n(.*?)\n[ \t]*```[ \t]*$', re.S | re.M)      # 답 글 사이의 울타리 상자 하나(fill_result)
+BOX = re.compile(r'^[ \t]*```[A-Za-z]*[ \t]*\n(.*?)\n[ \t]*```[ \t]*$', re.S | re.M)      # 답 글 사이의 울타리 상자 하나(object_in)
 
 
 def unfence(text):
@@ -1098,6 +1104,21 @@ def unfence(text):
     다른 SDK의 출력 해석기도 같은 일을 한다. 울타리가 답 일부만 감싸거나 여럿이면 손대지 않는다(무엇이 결과인지 이 코드가 정하지 않는다)."""
     m = FENCE.match(text)
     return m.group(1) if m and '```' not in m.group(1) else text
+
+
+def object_in(answer):
+    """답에서 결과로 읽을 JSON → (값, 어디서 — '' 답 전체 · 'box' ```json 상자 · 'tail' 설명 뒤에 그대로 붙은 객체). 상자가 여럿이거나 읽을 것이 없으면 (None, '') — 무엇이 결과인지 이 코드가 정하지 않는다."""
+    text = unfence(answer or '')
+    boxes = [b for b in BOX.findall(text) if b.strip().startswith('{')]
+    parts = [(text, '')] + ([(boxes[0], 'box')] if len(boxes) == 1 else [(text[m.start():], 'tail') for m in re.finditer(r'(?m)^\{', text)] if not boxes else [])
+    for part, where_from in parts:
+        try:
+            value = json.loads(part)
+        except json.JSONDecodeError:
+            continue
+        if not where_from or isinstance(value, dict):
+            return value, where_from
+    return None, ''
 
 
 def fill_result(trace):
@@ -1125,22 +1146,11 @@ def fill_result(trace):
         except Exception as exc:
             problems.append(f'make_result가 멈췄습니다 — {type(exc).__name__}: {hide(exc)} ({where(exc)})')
     else:
-        try:
-            result = json.loads(answer)
-        except json.JSONDecodeError:
-            # 답 글 사이에 ```json 상자가 꼭 하나 있으면 그 상자를 결과로 읽고, 상자 밖 글이 있었다고 알린다(그 글은 「모델의 마지막 답 그대로」에 남는다)
-            boxes = [b for b in BOX.findall(answer) if b.strip().startswith('{')]
-            parsed = None
-            if len(boxes) == 1:
-                try:
-                    parsed = json.loads(boxes[0])
-                except json.JSONDecodeError:
-                    parsed = None
-            if isinstance(parsed, dict):
-                result = parsed
-                problems.append('마지막 답에 JSON 밖의 글이 함께 있어 JSON 상자만 결과로 읽었습니다 — 형식에 없는 것을 따로 적으려면 그 칸을 형식에 더합니다.')
-            else:
-                problems.append('마지막 답이 정해 둔 형식(JSON 객체)이 아닙니다.')
+        result, where_from = object_in(answer)
+        if result is None:
+            problems.append('마지막 답이 정해 둔 형식(JSON 객체)이 아닙니다.')
+        elif where_from:      # 둘레의 글은 「모델의 마지막 답 그대로」에 남는다
+            problems.append(f'마지막 답에 JSON 밖의 글이 함께 있어 JSON{" 상자" if where_from == "box" else ""}만 결과로 읽었습니다 — 형식에 없는 것을 따로 적으려면 그 칸을 형식에 더합니다.')
     if given and not code_file and (ROOT / FILES['result_code']).is_file():
         problems.append(f'{FILES["result_code"]}{josa(FILES["result_code"], "이가")} 있지만, 이 실행의 결과의 형식은 펼친 스킬의 것({form_file})이라 쓰지 않았습니다 — '
                         '결과를 그 형식에 담는 코드(result.py)를 쓰려면 그 스킬 폴더로 옮깁니다.')

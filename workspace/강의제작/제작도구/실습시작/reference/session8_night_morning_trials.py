@@ -48,7 +48,7 @@ class Relay(BaseHTTPRequestHandler):
         elif user.startswith('밤사이 사건마다'):
             state['lead'] = user
             keys = re.findall(r'답에 쓸 번호 (\d+-\d+)', user)
-            answer = {'정할 것': ['11호기 축 씰을 언제 바꿀지'], '미룬 정비': {k: {'판단': '미뤄도 된다', '까닭': '밤새 더 나빠지지 않았다'} for k in keys}, '이어지는 것': [], '확인하지 못한 것': []}
+            answer = {'정할 것': ['11호기 축 씰을 언제 바꿀지'], '미룬 정비': {k: {'판단': '미뤄도 된다', '까닭': '밤새 더 나빠지지 않았다'} for k in keys}, '함께 읽고 알게 된 것': [], '확인하지 못한 것': []}
         elif user.startswith('회의에 낼 보고서의 한 줄'):
             state['review'] = user
             answer = {'판정': '맞다', '짚은 것': '없음', '본 자료': 'PS1'}

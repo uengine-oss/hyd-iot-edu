@@ -109,7 +109,7 @@ def once(args):
     after, log = meeting.read_json('report.json', 'report'), meeting.read_json('review.json', 'review')
     was, fixed = review.lines(before), log[0].get('고친 글', {})
     found = [{'줄': x['줄'], '누가': who, '무엇이': x['무엇이'], '처음 글': was.get(x['줄'], ''), '고친 글': fixed.get(x['줄'], was.get(x['줄'], ''))} for who in ('검사 코드', '검토자') for x in log[0][who] or [] if not x.get('끝내지 못함')]
-    pick = lambda r: {k: r[k] for k in ('오늘', '미룸', '이어지는 것', '정할 것')}
+    pick = lambda r: {k: r[k] for k in ('오늘', '미룸', '함께 읽고 알게 된 것', '정할 것')}
     nights.out('measured.json').write_text(A.hide(json.dumps({'전': pick(before), '뒤': pick(after), '쓰는 데': round(reported - begin), '확인하는 데': round(time.perf_counter() - reported),
                                                               '짚은 것': found}, ensure_ascii=False, indent=1)) + '\n', encoding='utf-8', newline='\n')
     return 0

@@ -439,10 +439,16 @@ def trials(out, relay):
     _call = {'function': {'name': 'when', 'arguments': '{}'}}
     rec_ok, msg_ok = mod.run_tool(_call, {'when': lambda: {'measured_at': _dt(2026, 11, 3, 2, 14, tzinfo=_tz.utc)}}, {'when': _spec})
     rec_bad, msg_bad = mod.run_tool(_call, {'when': lambda: {'seen': {1, 2}}}, {'when': _spec})
+    rec_long, msg_long = mod.run_tool(_call, {'when': lambda: '가' * (mod.MAX_RESULT + 1)}, {'when': _spec})
+    c('도구가 너무 긴 글을 돌려주면 보내지 않고 [도구 오류]로 알리고, 한도까지는 그대로 보냄', rec_long['status'] == 'error' and len(msg_long) < 300 and f'{mod.MAX_RESULT + 1:,}자라' in msg_long
+      and mod.run_tool(_call, {'when': lambda: '가' * mod.MAX_RESULT}, {'when': _spec})[0]['status'] == 'ok', (rec_long['status'], msg_long[:300]))
     fenced, partial = '```json\n{"원인": "핀 오염"}\n```', '먼저 답합니다.\n```json\n{"원인": "핀 오염"}\n```'
     c('결과의 형식: 답 전체를 감싼 ```json 울타리 하나는 벗겨 넘기고, 울타리가 답 일부만 감싸면 그대로 둠',
       mod.unfence(fenced) == '{"원인": "핀 오염"}' and mod.unfence(partial) == partial and mod.unfence('{"a": 1}') == '{"a": 1}',
       (mod.unfence(fenced), mod.unfence(partial)))
+    c('결과 읽기: 답 전체가 JSON · 상자 하나 · 설명 뒤에 붙은 객체는 읽고, 상자가 여럿이거나 JSON이 없으면 읽지 않음',
+      mod.object_in(fenced) == ({'원인': '핀 오염'}, '') and mod.object_in(partial) == ({'원인': '핀 오염'}, 'box') and mod.object_in('**결론**: 따로 둔다.\n\n{"묶음": [], "까닭": "{다름}"}') == ({'묶음': [], '까닭': '{다름}'}, 'tail')
+      and mod.object_in(partial + '\n' + partial) == (None, '') and mod.object_in('{여기}는 값이 아니다') == (None, '') and mod.object_in(None) == (None, ''), [mod.object_in(x) for x in (fenced, partial, '글\n{"가": 1}', partial + '\n' + partial)])
     c('도구가 돌려준 날짜 · 시각은 ISO 글로 바꿔 보내고(실행 기록에도 글로), 바꿀 수 없는 값(set)은 [도구 오류]로 알림',
       rec_ok['status'] == 'ok' and rec_ok['result'] == {'measured_at': '2026-11-03T02:14:00+00:00'} and '2026-11-03T02:14:00+00:00' in msg_ok
       and rec_bad['status'] == 'error' and msg_bad.startswith('[도구 오류] when 도구가 돌려준 값을 글로 바꾸지 못했습니다'), (rec_ok, msg_ok, rec_bad, msg_bad))

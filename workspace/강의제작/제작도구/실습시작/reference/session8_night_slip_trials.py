@@ -5,6 +5,7 @@
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -96,6 +97,9 @@ def main():
     asked = [u for _, _, u, _ in state['seen'] if u.startswith('같은 사건일') and 'HYD-09' in u][-1]
     check(code == 0 and '답안지의 사건 5개 가운데 똑같이 묶은 것 5개' in said and '일부만' not in said and all(x in page('groups.html') for x in ('9호기와 10호기: 함께 묶음', '11호기 · 12호기: 함께 묶음', '16호기와 18호기는 달라진 값이')) and "['" not in page('groups.html'),
           'group — 까닭을 짝마다 목록으로 적거나 저 혼자인 번호를 적어도, 글로 풀어 호기 이름으로 보이고 묶지 않은 것으로 읽는다')
+    with Changed(features / 'grouper/tools.py', lambda t: t.replace("        got, have = nights.summary(asset, tag, start, end), nights.tags(asset)\n", "        return {'값': 'ㄱ' * 50_000}\n", 1)):
+        code, said, _ = run('group')
+        check(code == 0 and 'read_values 도구가 돌려준 글이 50,0' in said and '도구 오류 1번' in page('groups.html') and '40,000자까지' in page('groups.html'), 'group — 도구가 너무 긴 글을 돌려주면 LLM에게 보내지 않고, 터미널과 화면에 까닭을 알린다')
     check('이 설비들에서 밤새 잰 값: 유온 TS1' in asked and '캐비닛 온도 TS4' in asked, 'group — 묻는 글에 그 설비들에서 재는 값의 이름이 모두 든다')
     run('group')
 
@@ -162,7 +166,15 @@ def main():
     state['decide'] = ['3호기를 오늘 볼지 정한다', '환기 점검을 언제 할지 정한다']
     code, said, _ = run('report')
     check(code == 0 and '줄을 나눈 글로 와서' not in said, 'report — 한 줄짜리 글로 온 것은 그대로 둔다')
-    state['decide'] = None
+    state['decide'] = ['3호기(HYD-03, 사건 5) 쿨러 팬 점검을 오늘 할지 정한다']
+    state['named'] = lambda key, user: ' '.join(re.search(rf'(?m)^- (.+?) · ([^·\n]+) · [\d.]+시간 .*답에 쓸 번호 {key}\)', user).groups())      # 번호 대신 「3호기 쿨러 팬 점검」으로 적는 답
+    code, said, _ = run('report')
+    check(code == 0 and all(w['판단'] in ('미뤄도 된다', '미루면 안 된다') for w in read('report.json')['미룸']) and '판단을 찾지 못했습니다' not in said, 'report — 미룬 정비를 번호 대신 설비와 정비 이름으로 적은 답도 그 정비의 판단으로 읽는다')
+    check('3호기(사건 5) 쿨러 팬 점검을' in page('report.html'), 'report — 괄호 안의 설비 코드만 지우고 괄호는 살린다')
+    state['named'] = lambda key, user: f'정비 {key[0]}번째'
+    code, said, _ = run('report')
+    check(code == 0 and '판단을 찾지 못했습니다 — 답에 적힌 이름: 정비 ' in said and '「답에 쓸 번호」' in said and '판단이 적혀 있지 않음' in page('report.html'), 'report — 어느 정비의 판단인지 알 수 없는 이름이면, 무슨 이름으로 왔고 무엇을 고칠지 알린다')
+    state['decide'] = state['named'] = None
     run('report')
 
     # ── 4편 — 손으로 고친 보고서, 재기 ──

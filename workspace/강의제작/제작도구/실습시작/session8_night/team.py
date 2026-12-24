@@ -334,10 +334,7 @@ def alone(args):
         A.load_settings, A.MAX_TOKENS, A.TIMEOUT_S = load, length, wait
     trace = json.loads((A.ROOT / 'output/trace' / f'{nights.tag()}--alone.json').read_text(encoding='utf-8'))
     seconds = round(time.perf_counter() - begin, 1)
-    try:
-        got = json.loads(A.unfence(trace.get('final_answer') or ''))
-    except json.JSONDecodeError:
-        got = {}
+    got, _ = A.object_in(trace.get('final_answer'))
     got = got if isinstance(got, dict) else {}
     answers = []
     for n in numbers:

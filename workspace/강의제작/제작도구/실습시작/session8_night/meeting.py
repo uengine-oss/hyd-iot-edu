@@ -7,13 +7,14 @@
     works  [{"key": "2-1", "사건": 2, "설비": "HYD-07", "정비": "리턴 필터 엘리먼트 교체", "정비 시간": 1.5, "설비 정지 시간": 1.0, "부품": "P-RTN-FLT",
              "멈춰 있나": False, "납기까지 시간": 20.5, "울린 경보 수": 2, "경보가 남아 있나": True}, …]
     hours  오늘 정비팀이 새로 쓸 수 있는 시간(하루 시간에서 이미 잡힌 정비를 뺀 것 — data/business/crew.csv)
-    돌려주는 값 {"today": [{"key": "2-1", "why": "…"}, …], "later": [{"key": …, "why": …}, …]} — 정비마다 꼭 한 번, today의 시간 합은 hours를 넘지 않는다
+    돌려주는 값 {"today": [{"key": "2-1", "why": "납기까지 20.5시간 · 경보 2건"}, …], "later": [{"key": …, "why": "… · 남은 시간이 1시간이라 들어가지 않는다"}, …]} — 정비마다 꼭 한 번, today의 시간 합은 hours를 넘지 않는다
+    why는 순서표의 「이 순서인 까닭」 칸에 그대로 보인다 — 그 정비의 값만 「 · 」로 짧게 잇는다. 기준과 먼저 할 것은 순서표 맨 위에 한 번 보이니, 기준 표에 적힌 까닭을 줄마다 옮겨 적지 않는다
 종합 에이전트(app/features/lead/)는 자료를 직접 뒤지지 않는다. 도구는 이 파일이 주는 ask_investigator 하나다 — 그 사건을 조사한 에이전트를 그때의 기록과 함께 다시 켜서 묻는다.
 한 사건에 몇 번까지 묻는지는 app/features/lead/agent.json의 asks_per_incident가 정한다.
 종합 에이전트의 결과 칸(app/features/lead/result_fields.json) — 이 코드가 읽는 칸이라 이름은 그대로 두고, 무엇을 어떻게 적을지는 칸의 설명으로 정한다.
     정할 것           회의에서 사람이 정할 것의 목록 [하나, 하나, …]. 하나를 글로 적으면 화면에도 글 한 덩이로 보인다. 화면에서 칸을 나누려면 하나하나를 {묻는 말, 까닭, 고를 수 있는 것의 목록}처럼 칸을 나눈 묶음(JSON 객체)으로 받는다 — 글 안에서 줄을 바꾸거나 제목을 달아서는 칸이 나뉘지 않는다. 화면은 묶음의 첫 칸을 제목으로, 목록인 칸을 나란히 놓인 고를 수 있는 것으로 보인다(칸 이름은 무엇이든 된다)
     미룬 정비         {"2-1": {"판단": "미뤄도 된다 · 미루면 안 된다 · 알 수 없다 가운데 하나", "까닭": "…"}, …} — 이름은 미룬 정비마다 적어 보내는 「답에 쓸 번호」다
-    이어지는 것       [{"사건": [1, 4], "알게 된 것": "…"}, …]
+    함께 읽고 알게 된 것  [{"사건": [1, 4], "알게 된 것": "…"}, …] — 답을 한 장씩 볼 때는 안 보이고 여러 장을 같이 읽어야 보이는 것. 원인이 같은 사건만이 아니다
     확인하지 못한 것   글의 목록
 """
 import importlib.util
@@ -31,7 +32,7 @@ from app.utils import nights, team
 AGENT, CODE, RULES, CREW = 'lead', 'app/features/order.py', 'app/features/order_rules.csv', 'data/business/crew.csv'
 MEETING = '08:00'                                  # 아침 회의가 시작하는 때 — 정비팀은 회의가 끝나야 움직인다. 알려 주지 않으면 회의가 끝나기도 전에 멈출 설비를 두 시간 뒤에 고치자고 쓴다
 SETTINGS_KEYS = ('asks_per_incident',)             # lab_agent 확장 — agent.json에서 더 읽을 이름
-DECIDE, LINKED, LATER, UNSEEN = '정할 것', '이어지는 것', '미룬 정비', '확인하지 못한 것'
+DECIDE, LINKED, LATER, UNSEEN = '정할 것', '함께 읽고 알게 된 것', '미룬 정비', '확인하지 못한 것'
 JOSA = {'과': '와', '이': '가', '은': '는', '을': '를', '으로': '로'}
 PAIRS = {x: pair for pair in ('과와', '이가', '은는', '을를') for x in pair}
 PARTS = ((6, '새벽'), (12, '오전'), (13, '낮'), (18, '오후'), (24, '밤'))
@@ -128,7 +129,8 @@ def planned():
         spec.loader.exec_module(module)
         if not callable(getattr(module, 'plan', None)):
             raise A.Stop(f'{CODE}에 plan(works, hours, rules)이 아직 없습니다 — 꼴은 app/utils/meeting.py 맨 위 설명에 있습니다.')
-        got = module.plan([dict(w) for w in todo], hours, [r for _, r in A.rows_of(RULES)[1]])
+        rules = [r for _, r in A.rows_of(RULES)[1]]
+        got = module.plan([dict(w) for w in todo], hours, [dict(r) for r in rules])
     except A.Stop:
         raise
     except Exception as e:
@@ -145,7 +147,7 @@ def planned():
     used = sum(w['정비 시간'] for w in today)
     if used > hours + 1e-9:
         raise A.Stop(f'{CODE}: 오늘 할 정비가 {used:g}시간이라 쓸 수 있는 {hours:g}시간을 넘습니다.')
-    return {'오늘 쓸 수 있는 시간': hours, '오늘 쓴 시간': used, '할 일을 모두 더하면': sum(w['정비 시간'] for w in todo), '오늘': today, '미룸': later, '이미 잡힘': skipped, '답이 없는 사건': lost}
+    return {'기준': rules, '오늘 쓸 수 있는 시간': hours, '오늘 쓴 시간': used, '할 일을 모두 더하면': sum(w['정비 시간'] for w in todo), '오늘': today, '미룸': later, '이미 잡힘': skipped, '답이 없는 사건': lost}
 
 
 def plan_lines(plan):
@@ -289,13 +291,26 @@ def ask_lead(extra, suffix, title, keep, args):
     j['run_name'] = f'{nights.tag()}--report{suffix}'
     if A.run_jobs([j], args):
         raise A.Stop('종합 에이전트가 끝까지 가지 못해 보고서를 고치지 않았습니다.')
-    try:
-        got = json.loads(A.unfence(json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('final_answer') or ''))
-    except json.JSONDecodeError:
-        got = None
+    got, _ = A.object_in(json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('final_answer'))
     if not isinstance(got, dict):
         raise A.Stop('종합 에이전트가 고친 줄을 읽지 못해 보고서를 고치지 않았습니다 — output/result.html에서 답을 봅니다.')
     return got
+
+
+def judged(v):
+    """미룬 정비의 판단 {이름: {판단, 까닭}} — [{"번호": "2-1", "판단": …}, …]처럼 목록으로 적은 답도 같은 꼴로 읽는다."""
+    if isinstance(v, list):
+        v = {' '.join(str(x) for k, x in one.items() if k not in ('판단', '까닭')): one for one in v if isinstance(one, dict)}
+    return {k: x for k, x in v.items() if isinstance(x, dict)} if isinstance(v, dict) else {}
+
+
+def judgement(said, w):
+    """그 정비의 판단 — 보낸 번호로 찾고, 번호 대신 「7호기 리턴 필터 교체」처럼 이름으로 적었으면 설비와 정비가 다 든 이름 하나를 찾는다. 없으면 {}."""
+    squeeze = lambda x: re.sub(r'[\s·:,()\-]', '', str(x))
+    units = {squeeze(x) for x in (w['설비'], together(w['설비']), ' · '.join(map(nights.called, w['설비'].split(' · '))))}
+    hits = ([v for k, v in said.items() if re.search(rf'(?<![\d-]){w["key"]}(?![\d-])', k)]
+            or [v for k, v in said.items() if squeeze(w['정비']) in squeeze(k) and any(re.search(rf'(?<!\d){re.escape(u)}', squeeze(k)) for u in units)])
+    return hits[0] if len(hits) == 1 else {}
 
 
 def write(args):
@@ -318,17 +333,20 @@ def write(args):
         raise A.Stop('종합 에이전트의 답을 읽지 못해 보고서를 쓰지 않았습니다 — output/result.html에서 답을 봅니다.')
     named = lambda v: isinstance(v, dict) and all(isinstance(x, str) for x in v.values())                      # {"3 · 5": "…"}처럼 이름마다 글 하나
     listed = lambda v: [v] if isinstance(v, str) and v.strip() not in ('', '없음') else [x for x in v if x] if isinstance(v, list) else [f'{k}: {x}' for k, x in v.items()] if named(v) else [v] if isinstance(v, dict) and v else []
-    said = result.get(LATER) if isinstance(result.get(LATER), dict) else {}
+    said = judged(result.get(LATER))
     if any(isinstance(x, str) and '\n' in x.strip() for x in listed(result.get(DECIDE))):
         A.say(f'「{DECIDE}」이 줄을 나눈 글로 와서 화면에서는 칸이 나뉘지 않습니다 — 고를 수 있는 것을 나란히 보려면 app/features/{AGENT}/result_fields.json의 「{DECIDE}」 설명에, 하나하나를 칸을 나눈 묶음(JSON 객체)으로 적으라고 합니다.')
 
+    lost = [w for w in plan['미룸'] if not judgement(said, w)]
+    if lost:
+        A.say(f'「{LATER}」 {len(lost)}가지의 판단을 찾지 못했습니다 — 답에 적힌 이름: {" · ".join(said) or "없음"}. app/features/{AGENT}/result_fields.json의 「{LATER}」 설명에, 이름은 적어 보내는 「답에 쓸 번호」(예: {lost[0]["key"]}) 그대로 쓰라고 합니다.')
+
     def verdict(w):
-        got = said.get(w['key'])
-        got = got if isinstance(got, dict) else {}
+        got = judgement(said, w)
         word = got.get('판단')
         return {k: v for k, v in w.items() if k != '까닭'} | {'판단': word if word in VERDICTS else '판단이 적혀 있지 않음', '까닭': str(got.get('까닭') or '까닭이 적혀 있지 않음')}      # 읽는 차례대로 — 판단, 그 까닭
     return {'밤': nights.name(), '경보': len(nights.alarms()), '사건': len(team.load_incidents()), '답이 없는 사건': unanswered(answers), '정할 것': [result[DECIDE]] if isinstance(result.get(DECIDE), dict) and result[DECIDE] else listed(result.get(DECIDE)), '오늘 쓴 시간': plan['오늘 쓴 시간'], '오늘 쓸 수 있는 시간': plan['오늘 쓸 수 있는 시간'],
-           '오늘': plan['오늘'], '미룸': [verdict(w) for w in plan['미룸']], '이어지는 것': listed(result.get(LINKED)),
+           '오늘': plan['오늘'], '미룸': [verdict(w) for w in plan['미룸']], '함께 읽고 알게 된 것': listed(result.get(LINKED)),
            '확인하지 못한 것': listed(result.get(UNSEEN)), '물은 것': list(ASKED)}
 
 
@@ -364,7 +382,8 @@ def spoken(v, names=None):
         return [spoken(x, names) for x in v] if isinstance(v, list) else {k: spoken(x, names) for k, x in v.items()}
     if not isinstance(v, str):
         return v
-    v = re.sub(r'(\d+)호기\s*\(?HYD-0?\1(?!\d)\)?', r'\1호기', v)
+    v = re.sub(r'(?<!\d)(\d+)호기\s*(?:\(\s*HYD-0?\1(?!\d)\s*\)|HYD-0?\1(?!\d))', r'\1호기', v)
+    v = re.sub(r'(?<!\d)(\d+)호기\s*\(\s*HYD-0?\1(?!\d)\s*[,·]\s*', r'\1호기(', v)      # 7호기(HYD-07, 3번 라인) → 7호기(3번 라인)
     v = re.sub(r'HYD-(\d+)', lambda m: f'{int(m[1])}호기', v)
     v = re.sub(r'(\d호기)(과|이|은|을|으로)(?=[\s,.)」]|$)', lambda m: m[1] + JOSA[m[2]], v)      # HYD-07과 → 7호기와
     if names is None:

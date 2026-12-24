@@ -300,7 +300,7 @@ def groups(incidents, checks, start, match):
     if checks:
         body += f'<h2>에이전트가 확인한 것</h2><p class="note">코드가 경보를 묶음 {start}개로 묶고, 설비가 서로 달라 같은 사건인지 알 수 없는 {len(checks)}곳을 에이전트에게 넘겼습니다.</p>' + ''.join(
             f'<div class="card"><div class="who"><span class="no">묶음 확인 {k}</span><b>{e(named(c["설비"]))}</b><span class="tag {"info" if c["함께"] else "warn"}">{"한 사건으로 묶음" if c["함께"] else "따로 둠"}</span></div>'
-            f'{listed(which(c))}{walked(c.get("실행 기록"))}</div>' for k, c in enumerate(checks, 1))
+            f'{listed(which(c))}{stopped_tools(c.get("tool_errors"))}{walked(c.get("실행 기록"))}</div>' for k, c in enumerate(checks, 1))
     return keep('groups.html', '경보를 사건으로 묶은 결과', day_said(nights.name()), body, 2)
 
 
@@ -396,8 +396,9 @@ def left_out(lost):
 
 def order(plan):
     everything = plan['할 일을 모두 더하면']
+    rules = ' · '.join(f'{k}. {e(r.get("기준", ""))} — {e(r.get("먼저 할 것", ""))}' for k, r in enumerate(plan['기준'], 1))
     body = (headline(f'새로 할 정비는 {everything:g}시간인데, 오늘 쓸 수 있는 시간은 {plan["오늘 쓸 수 있는 시간"]:g}시간입니다' if everything > plan['오늘 쓸 수 있는 시간'] else f'새로 할 정비 {everything:g}시간이 오늘 쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간 안에 다 들어갑니다')
-            + left_out(plan.get('답이 없는 사건')) + f'<div class="card">{hours_bar(plan)}</div><h2>오늘 할 정비</h2>' + work_table(plan['오늘'], '이 순서인 까닭', lambda w: why_chips(w['까닭']))
+            + f'<p class="note">순서를 정한 기준: {rules}</p>' + left_out(plan.get('답이 없는 사건')) + f'<div class="card">{hours_bar(plan)}</div><h2>오늘 할 정비</h2>' + work_table(plan['오늘'], '이 순서인 까닭', lambda w: why_chips(w['까닭']))
             + '<h2>다음 근무일로 미룬 정비</h2>' + work_table(plan['미룸'], '이 순서인 까닭', lambda w: why_chips(w['까닭'])))
     if plan['이미 잡힘']:
         body += '<h2>이미 오늘 잡혀 있는 정비</h2><p class="note">' + ' / '.join(e(f'{named(w["설비"])} {w["정비"]}') for w in plan['이미 잡힘']) + '</p>'
@@ -436,7 +437,7 @@ def report(r):
     body = (left_out(r.get('답이 없는 사건')) + part('회의에서 정할 것', ''.join(decision(k, v) for k, v in enumerate(r['정할 것'], 1)))
             + part('오늘 할 정비', f'<div class="card">{hours_bar(r)}</div>' + work_table(r['오늘'], '이 순서인 까닭', lambda w: why_chips(w['까닭'])))
             + part('다음 근무일로 미룬 정비', work_table(r['미룸'], '판단과 까닭', lambda w: f'{tag(w.get("판단"))}<div>{text_of(w.get("까닭", ""))}</div>'))
-            + part('여러 사건을 함께 읽고 알게 된 것', ''.join(map(linked, r['이어지는 것'])))
+            + part('여러 사건을 함께 읽고 알게 된 것', ''.join(map(linked, r['함께 읽고 알게 된 것'])))
             + part('확인하지 못한 것', '<div class="card"><ul class="facts">' + ''.join(f'<li>{text_of(v)}</li>' for v in r['확인하지 못한 것']) + '</ul></div>' if r['확인하지 못한 것'] else ''))
     if r.get('검토'):
         body += '<h2 id="checked">확인한 것</h2><div class="card"><ul class="facts">' + ''.join(f'<li>{text_of(v)}</li>' for v in r['검토']) + '</ul></div>'

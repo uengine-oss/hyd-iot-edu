@@ -50,8 +50,9 @@ TRY_RULE = ('- 코드를 만들거나 고친 뒤에는 `python run.py try`를 �
 RULES = B5.DB_RULE + '\n' + NOTES_RULE + '\n' + JSON_RULE + '\n' + TRY_RULE + '\n' + model_rule('`python run.py each` · `group` · `alone` · `investigate` · `report` · `review` · `measure` · `request` · `morning`')
 BLANKS = {'investigator/brief.md': '<!-- 사건 하나를 조사 에이전트에게 맡기는 글 — {{사건}} {{경보}} {{설비}} {{시간}} 자리는 사건마다 코드가 채운다(app/utils/team.py 맨 위 설명) -->\n',
           'incident_expected.csv': '# 답안지 — 한 사건에 한 줄. 「밤」은 2026-12-03처럼 적고, 「경보」에는 그 사건에 든 경보 번호를 띄어 적는다(예: 2 5)\n밤,사건,경보,원인,정비팀이 한 일,근거\n',      # 꼴을 주지 않으면 Codex가 제 이름의 md로 만들어, 묶은 결과와 맞대지 못한다(2026-12-24 부탁 시험)
-          'order_rules.csv': '# 정비 순서를 정할 기준 — 위에서부터 차례로 본다. 「기준」은 멈춰 있나 · 납기까지 시간 · 울린 경보 수 · 경보가 남아 있나 · 정비 시간 가운데서 고르고, 「먼저 할 것」에는 그 값이 어떤 것부터 할지 적는다\n차례,기준,먼저 할 것,까닭\n',
-          'reviewer/agent.json': json.dumps({'max_turns': 10, 'rounds': 2}, indent=1) + '\n',
+          'order_rules.csv': '# 정비 순서를 정할 기준 — 위에서부터 차례로 본다. 「기준」과 「먼저 할 것」은 이 가운데서 고른다: 멈춰 있나 · 경보가 남아 있나(예부터 · 아니오부터), 납기까지 시간 · 정비 시간(짧은 것부터 · 긴 것부터), 울린 경보 수(많은 것부터 · 적은 것부터)\n차례,기준,먼저 할 것,까닭\n',      # 고를 말을 정해 두지 않으면 Codex가 판마다 다른 말을 지어, 표를 손으로 고칠 때 무슨 말을 적어야 하는지 모른다(2026-12-25)
+          'grouper/agent.json': json.dumps({'max_turns': 10}, indent=1) + '\n',
+          'reviewer/agent.json': json.dumps({'max_turns': 14, 'rounds': 2}, indent=1) + '\n',
           # 정비 요청 서버의 연결은 넣어 주지 않는다 — 5편에서 등록을 맡길 때 잇는다. 미리 넣어 두면 3편의 「자료를 직접 찾아보지 않게」에 Codex가 그 연결을 지운다(2026-12-24 부탁 시험)
           'lead/agent.json': json.dumps({'max_turns': 8, 'asks_per_incident': 1}, indent=1) + '\n'}
 NIGHTS = {n['date']: n for n in (N.LAST_NIGHT, N.TONIGHT)}
