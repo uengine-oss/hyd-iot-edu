@@ -5,11 +5,19 @@ R = next(p for p in Path(__file__).resolve().parents if (p / '.claude/skills/hyd
 sys.path.insert(0, str(R / 'workspace/강의제작/제작도구/온라인/tools/deck'))
 from 새꼴 import *   # noqa: E402,F401,F403
 import 새꼴  # noqa: E402
-NIGHT2 = '#2A4470'      # 밤 바탕 위의 한 단계 밝은 남색
+설명눈금 = {14: 13, 15: 13.5, 16: 14, 17: 15, 18: 16}
+def 모음(pt):
+    """한 장에 글자 크기가 여러 가지면 어지럽다(사용자 2026-12-24 「글자크기 막 뒤죽박죽에 좀 뭔가 어지러운데」). 4회차 교재가 쓰는 다섯 단계 가운데 가장 가까운 것으로 모은다. 큰 숫자(26pt 넘음)는 그대로."""
+    return pt if pt > 26 else min((14, 13, 16, 19, 24), key=lambda v: abs(v - pt))
 
 
 class Fig(새꼴.Fig):
-    """그림 조각을 여러 겹 목록으로 넘겨도 펴서 담는다."""
+    """그림 조각을 여러 겹 목록으로 넘겨도 펴서 담는다.
+    글자는 4 · 5회차 교재와 같은 눈금으로 앉힌다(사용자 2026-12-24 「1~5회차 교재 스타이릉ㄹ 따라라」). 그림을 처음 그릴 때 이름과 설명을 한 단계씩 크게 잡아
+    (설명이 앞 회차 14pt, 여기 16pt) 8회차만 묵직해 보였다. 아래 s05 …에 적힌 크기는 그때 값이고, 여기서 한 번에 옮긴다."""
+    def lab(self, title, desc, x, y, w, t=16, d=13, **k):
+        return super().lab(title, desc, x, y, w, t=모음(t if t < 15 else t * .9), d=모음(설명눈금.get(d, d)), **k)
+
     def add(self, *xs):
         for x in xs:
             if isinstance(x, (list, tuple)): self.add(*x)
@@ -79,11 +87,11 @@ def 알약(x, y, w, h, fill=BLUE, stroke='none', sw=0): return rect(x, y, w, h, 
 
 def 아파트(x, y, w, h, 칸=4, 층=7, 켬=()):
     """불 꺼진 아파트. (x, y)는 왼쪽 위."""
-    o = [rect(x, y, w, h, 10, fill=NIGHT2, stroke='none', sw=0)]
+    o = [rect(x, y, w, h, 10, fill=WHITE, stroke=NAVY, sw=3.5)]
     cw, ch = w / (칸 * 1.55 + .55), h / (층 * 1.6 + .9)
     for i in range(칸):
         for j in range(층):
-            o.append(rect(x + cw * .55 + i * cw * 1.55, y + ch * .7 + j * ch * 1.6, cw, ch, 3, fill=SKY if (i, j) in 켬 else NAVY, stroke='none', sw=0))
+            o.append(rect(x + cw * .55 + i * cw * 1.55, y + ch * .7 + j * ch * 1.6, cw, ch, 3, fill=SKY if (i, j) in 켬 else MUTED, stroke='none', sw=0))
     return o
 
 

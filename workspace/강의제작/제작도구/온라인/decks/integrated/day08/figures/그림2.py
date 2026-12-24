@@ -11,7 +11,7 @@ def s21():
     for x, t in zip(xs, ('점검 기록', '조사 에이전트', '종합 에이전트', '보고서')): f.lab(t, '', x, 134, 240, t=19)
     for i, (x, t) in enumerate(zip(xs, ('팬 벨트 // 교체 **예정**', '팬 벨트를 // 교체했다', '급하지 않으니 // 뒤로 미룬다', '벨트를 교체했으니 // 팬 점검은 다음 주'))):
         f.add(rect(x - 118, 196, 236, 120, 16, fill=WHITE if i != 1 else BLUE, stroke=GREY if i != 1 else 'none', sw=3 if i != 1 else 0))
-        f.lab(t.replace('**', ''), '', x, 256, 230, t=20 if i < 3 else 18, tc=WHITE if i == 1 else None, mid=True)
+        f.lab(t.replace('**', ''), '', x, 256, 230, t=18, tc=WHITE if i == 1 else None, mid=True)
         if i < 3: f.add(화살([(x + 128, 256), (x + 190, 256)], BLUE if i else NAVY, 5))
     f.add([z for x in (430, 742) for z in (line(x, 330, x, 366, stroke=BLUE if x == 430 else MUTED, sw=4), 점(x, 330, 7, BLUE if x == 430 else MUTED))])
     f.lab('두 글자를 놓쳤다', '‘예정’을 빼고 읽었다', 430, 380, 292, t=20, d=16, tc=BLUE)
@@ -130,10 +130,10 @@ def s28():
         f.add(rect(x, y, 264, 146, 16, fill=WHITE, stroke=GREY if i < 4 else NAVY, sw=3), 알약(x + 20, y + 92, 104, 36, GREY if i < 4 else BLUE), 알약(x + 140, y + 92, 104, 36, LIGHT))
     f.lab('해도 될까요?', '', 28 + 4 * 66 + 132, 108, 250, t=19).lab('승인', '', 28 + 4 * 66 + 72, 200, 100, t=15, tc=WHITE, mid=True).lab('', '반려', 28 + 4 * 66 + 192, 200, 100, d=15, dc=MUTED, mid=True)
     f.lab('93 %', '묻는 창이 뜨면 승인한 비율', 660, 24, 520, t=54, d=18, al='l', tc=BLUE).lab('자꾸 뜨면 읽지 않고 누른다', '', 660, 176, 520, t=21, al='l')
-    f.add(판(0, 274, 730, 237, LIGHT), 판(766, 274, 434, 237, BLUE))
-    f.lab('묻지 않고 바로 한다', '틀려도 고치면 된다', 28, 290, 420, t=21, d=16, al='l').lab('멈추고 묻는다', '한 번 하면 되돌릴 수 없다', 794, 290, 380, t=21, d=16, al='l', tc=WHITE, dc=WHITE)
+    f.add(판(0, 274, 730, 237, LIGHT), 판(766, 274, 434, 237))
+    f.lab('묻지 않고 바로 한다', '틀려도 고치면 된다', 28, 290, 420, t=21, d=16, al='l').lab('멈추고 묻는다', '한 번 하면 되돌릴 수 없다', 794, 290, 380, t=21, d=16, al='l', tc=BLUE)
     for x, k, t in ((130, 'file-search', '기록 찾기'), (364, 'zoom-question', '사건 조사하기'), (598, 'pencil', '보고서 쓰기')): f.add(동(k, x, 410, 38, WHITE)).lab(t, '', x, 454, 220, t=18)
-    f.add(동('send', 906, 410, 38, WHITE, BLUE)).lab('정비 요청 등록', '', 906, 454, 220, t=18, tc=WHITE)
+    f.add(동('send', 906, 410, 38, WHITE, BLUE)).lab('정비 요청 등록', '', 906, 454, 220, t=18)
     f.add(점(1096, 424, 52, WHITE), 사람(1096, 416, 1.0))
     return f
 
@@ -180,7 +180,7 @@ def s31():
     f.lab('설명만 보이면', '', 28, 16, 400, t=22, al='l').lab('원래 기록도 같이 보이면', '', 544, 16, 600, t=22, al='l', tc=BLUE)
     for x in (40, 546):
         f.add(rect(x, 76, 400 if x == 40 else 306, 226, 18, fill=WHITE, stroke=GREY, sw=3)).lab('요청: 팬 점검을 다음 주에', '', x + 22, 92, 280, t=16, al='l', tc=MUTED)
-        f.lab('“벨트를 교체했으니 // 다음 주에 해도 됩니다.”', '', x + (200 if x == 40 else 153), 206, 390 if x == 40 else 300, t=20 if x == 40 else 17, mid=True)
+        f.lab('“벨트를 교체했으니 // 다음 주에 해도 됩니다.”', '', x + (200 if x == 40 else 153), 206, 390 if x == 40 else 300, t=18, mid=True)
     f.add(rect(868, 76, 306, 226, 18, fill=WHITE, stroke=BLUE, sw=4)).lab('점검 기록', '', 890, 92, 260, t=16, al='l', tc=BLUE).lab('팬 벨트 // 교체 예정', '', 1021, 206, 290, t=26, tc=BLUE, mid=True)
     f.add(사람(94, 408, 1.5), 사람(608, 408, 1.5))
     f.add(풍선(170, 362, 270, 76, (142, 402), '왼', fill=WHITE, edge='none')).lab('“그렇구나.” 승인', '', 305, 400, 262, t=20, mid=True)
@@ -192,11 +192,11 @@ def s31():
 def s32():
     """왼쪽 아래부터 한 계단씩 맡기는 범위가 넓어진다. 파란 셋째 계단이 이번 실습에서 해 보는 데까지다."""
     f = Fig('32_조금씩맡긴다.svg')
-    for i, (k, t, d, c) in enumerate((('history', '지나간 일로 // 시험한다', '답을 아는 일이라 / 틀려도 괜찮다', LIGHT), ('users', '옆에서 // 같이 돌려 본다', '답은 쓰지 않고 / 사람과 비교만 한다', PALE), ('hand-stop', '승인을 붙여 // 맡긴다', '되돌릴 수 없는 일만 / 사람이 승인한다', BLUE), ('stairs-up', '맡기는 범위를 // 넓힌다', '고쳐서 승인하고 반려한 / 기록을 보고 정한다', PALE))):
+    for i, (k, t, d, c) in enumerate((('history', '지나간 일로 // 시험한다', '답을 아는 일이라 / 틀려도 괜찮다', LIGHT), ('users', '옆에서 // 같이 돌려 본다', '답은 쓰지 않고 / 사람과 비교만 한다', LIGHT), ('hand-stop', '승인을 붙여 // 맡긴다', '되돌릴 수 없는 일만 / 사람이 승인한다', PALE), ('stairs-up', '맡기는 범위를 // 넓힌다', '고쳐서 승인하고 반려한 / 기록을 보고 정한다', LIGHT))):
         x, top = i * 302, 296 - i * 66
         w = 294
-        f.add(판(x, top, w, 511 - top, c, 20), 동(k, x + 50, top - 51, 40, WHITE if c != BLUE else BLUE))
-        f.lab(t, d, x + 22, top + 18, w - 14, t=21, d=16, al='l', tc=WHITE if c == BLUE else None, dc=WHITE if c == BLUE else None)
+        f.add(판(x, top, w, 511 - top, c, 20), 동(k, x + 50, top - 51, 40, WHITE if c != PALE else BLUE))
+        f.lab(t, d, x + 22, top + 18, w - 14, t=21, d=16, al='l', tc=BLUE if c == PALE else None)
     f.lab('그림자 운영', '', 410, 174, 200, t=18, al='l', tc=BLUE, mid=True).lab('이번 실습은 // 여기까지', '', 712, 108, 194, t=18, al='l', tc=BLUE, mid=True)
     return f
 
@@ -213,9 +213,9 @@ def s33():
     f.lab('정한다', '승인 · 고쳐서 승인 · 반려', 1050, 184, 280, t=21, d=16, tc=BLUE)
     for i, (t, d) in enumerate((('코드', '계산하고 맞춰 본다'), ('에이전트', '읽고 따져 본다'), ('사람', '책임지고 정한다'))):
         x = i * 408
-        f.add(판(x, 308, 384, 203, PALE if i < 2 else BLUE))
+        f.add(판(x, 308, 384, 203, LIGHT if i < 2 else PALE))
         f.add(동('code', x + 76, 410, 52, WHITE) if i == 0 else 로봇원(x + 76, 410, 48) if i == 1 else 사람원(x + 76, 410, 48))
-        f.lab(t, d, x + 142, 410, 242, t=26, d=17, al='l', tc=WHITE if i == 2 else None, dc=WHITE if i == 2 else NAVY, mid=True)
+        f.lab(t, d, x + 142, 410, 242, t=26, d=17, al='l', tc=BLUE if i == 2 else None, dc=NAVY, mid=True)
     return f
 
 
