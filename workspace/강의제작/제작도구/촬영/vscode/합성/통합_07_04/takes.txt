@@ -9,16 +9,16 @@ b7_04-sk-02b
 # 3장
 b7_04-sk-03a
 =엮기_sk-03p.json
-b7_04-sk-03b
+b7_04-sk-03b-줄임
 b7_04-sk-03c
 =엮기_sk-03q.json
-b7_04-sk-03d
+b7_04-sk-03d-줄임
 =엮기_sk-03r.json
 # 4장
 =엮기_sk-04p.json
-b7_04-sk-04a
+b7_04-sk-04a-줄임
 b7_04-sk-04b
 =엮기_sk-04q.json
-b7_04-sk-04c
+b7_04-sk-04c-줄임
 =엮기_sk-04r.json
 b7_04-sk-04d

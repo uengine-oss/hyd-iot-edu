@@ -10,17 +10,17 @@ b7_05-my-05d
 b7_05-my-06a
 =엮기_my-06p.json
 b7_05-my-06b
-b7_05-my-06c
+b7_05-my-06c-줄임
 =엮기_my-06q.json
 b7_05-my-06d
 # 7장
 b7_05-my-07a
 b7_05-my-07b
-b7_05-my-07c
+b7_05-my-07c-줄임
 b7_05-my-07d
 =엮기_my-07p.json
 b7_05-my-07e
-b7_05-my-07f
+b7_05-my-07f-줄임
 =엮기_my-07q.json
 b7_05-my-07g
 # 8장

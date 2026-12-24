@@ -33,6 +33,8 @@ FPS, W, H, SW, SH = 30, 1920, 1080, 480, 270            # 프레임 · 바뀜을
 DT = 1000 / FPS
 STILL = 12                                              # 작은 크기에서 바뀐 점이 이 수 이하면 화면이 그대로다(입력 커서 깜박임 6점 · 작은 표시 9점 — 시험2 실측)
 NOISE = 6                                               # 「그대로」는 그 동안의 첫 프레임과 점마다 이 값 이하로 견준다 — 한 동안 안의 어느 두 프레임도 12를 넘게 다르지 않다(덜어 낸 자리 앞뒤 검사의 문턱)
+SEEN = 3                                                # 프레임을 새로 쓸지는 색(RGB)마다 이 값 넘게 다른 점으로 본다. 회색 12로 보던 동안 옅은 띠와 겹쳐 녹임의 끝이 「그대로」로 빠져, 앞 그림의 옅은 자국이 말하는 내내 남았다(7회차)
+                                                        # — 사진으로 만든 녹화의 멈춘 화면은 어느 색도 3을 넘게 다르지 않다(실측)
 
 FONT = ImageFont.truetype('C:/Windows/Fonts/malgun.ttf', 15)              # 확인 그림의 글씨(이 PC 전용 도구)
 
@@ -203,7 +205,7 @@ def build(spec_path, 어림=False):
         if not cand:
             fail(f'{why}: 녹화가 말보다 {d / 1000:.1f}초 짧은데 그 사이에 화면이 그대로인 때가 없어 멈춰 늘릴 수 없다')
         e, s = max(cand)
-        holds.append(((s + e) / 2, d))
+        holds.append((max(s, e - DT / 2), d))           # 그대로인 동안의 맨 끝 프레임을 붙든다 — 앞쪽에는 겹쳐 녹임이나 띠의 끝자락이 남아 있다
         return 0.0
 
     rest = []                                           # 큐 사이에 덜어 내지 못하고 남은 말 없는 시간
@@ -259,8 +261,8 @@ def build(spec_path, 어림=False):
         t = T(r)
         if t >= end_T:
             break
-        small = np.asarray(Image.fromarray(im).convert('L').resize((SW, SH), Image.BILINEAR)).astype(np.int16)
-        if last_small is not None and (np.abs(small - last_small) > 12).sum() <= STILL:
+        small = np.asarray(Image.fromarray(im).resize((SW, SH), Image.BILINEAR)).astype(np.int16)
+        if last_small is not None and (np.abs(small - last_small).max(axis=2) > SEEN).sum() <= STILL:
             continue
         name = f'frames/{k:06d}.jpg'
         Image.fromarray(im).save(out / name, quality=90)

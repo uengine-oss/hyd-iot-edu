@@ -1,3 +1,8 @@
 [
- {"cue": "sk0312", "phrase": "‘make-document’가", "text": "make-document", "where": "codex", "tag": "strong", "shape": "band"}
+ {"cue": "sk0312", "phrase": "‘make-document’가", "text": "make-document", "where": "codex", "tag": "strong", "shape": "band"},
+ {"cue": "sk0504", "phrase": "이번 주하고", "text": "this_week.csv", "where": "explorer", "to": {"cue": "sk0504", "phrase": "새 대화를"}},
+ {"cue": "sk0504", "phrase": "지난주 실적도", "text": "last_week.csv", "where": "explorer", "keep": true, "to": {"cue": "sk0504", "phrase": "새 대화를"}},
+ {"cue": "sk0506", "phrase": "발표 자료도", "text": "주간 보고.pptx", "where": "explorer", "대신": true, "to": {"cue": "sk0506", "phrase": "그런데 아직"}},
+ {"cue": "sk0506", "phrase": "결재 양식도", "text": "주간 보고 결재.hwpx", "where": "explorer", "keep": true, "to": {"cue": "sk0506", "phrase": "그런데 아직"}},
+ {"cue": "sk0506", "phrase": "엑셀도", "text": "이번 주 지난주 실적.xlsx", "where": "explorer", "keep": true, "to": {"cue": "sk0506", "phrase": "그런데 아직"}}
 ]

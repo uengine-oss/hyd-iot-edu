@@ -196,14 +196,39 @@
    "wait": 300
   },
   {
-   "show": "f5_500",
+   "note": {
+    "title": null,
+    "lines": [
+     "500 → Enter"
+    ],
+    "at": [
+     720,
+     468
+    ]
+   },
    "anchor": {
     "cue": "sk0505",
     "at": "500으로"
    }
   },
   {
-   "wait": 500
+   "wait": 600
+  },
+  {
+   "show": "f5_500",
+   "anchor": {
+    "cue": "sk0505",
+    "at": "엔터를"
+   }
+  },
+  {
+   "wait": 700
+  },
+  {
+   "note_off": true
+  },
+  {
+   "wait": 200
   },
   {
    "move": [

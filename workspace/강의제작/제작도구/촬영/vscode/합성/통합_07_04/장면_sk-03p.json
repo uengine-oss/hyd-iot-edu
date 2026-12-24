@@ -49,18 +49,15 @@
    "wait": 1200
   },
   {
-   "note_off": true
-  },
-  {
-   "wait": 70
-  },
-  {
-   "show": "a1_탐색기",
-   "fade": 250,
+   "note_off": true,
    "anchor": {
     "cue": "sk0411",
     "at": "누른 다음"
    }
+  },
+  {
+   "show": "a1_탐색기",
+   "fade": 250
   },
   {
    "wait": 300

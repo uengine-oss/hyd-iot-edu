@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 VOICE_NOW, MODEL = '1PdAOcPlPTz12RwMyFVp', 'eleven_v4'      # 지금 계정의 강사 목소리(강의 README 「이 강의」 영상 줄)
-READ_AS = {'DB': '디비', 'db': '디비', 'Neo4j': '네오포제이'}  # Neo4j: 사용자 2026-11-30 「네오포제이로」(목소리가 「네오포지」로 읽음)
+READ_AS = {'DB': '디비', 'db': '디비', 'Neo4j': '네오포제이', 'make-document': '메이크 다큐먼트'}  # make-document: 목소리가 줄표를 「대시」로 읽거나 「메이크 디스 문서」로 뭉갬(7회차, 큐듣기) · Neo4j: 사용자 2026-11-30 「네오포제이로」(목소리가 「네오포지」로 읽음)
 CHAPTER = re.compile(r'^## (\d+)\. ')
 ROW = re.compile(r'^\|\s*([a-z]+)(\d{2})(\d{2})\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*$')
 

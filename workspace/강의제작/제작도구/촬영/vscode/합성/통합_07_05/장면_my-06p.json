@@ -141,7 +141,7 @@
    }
   },
   {
-   "wait": 700
+   "wait": 2000
   },
   {
    "note_off": true
