@@ -18,7 +18,7 @@
   장 조각은 `--일꾼` 수만큼 함께 만든다. 표시 그림은 표시마다 그 둘레 칸만 2배로 그려 줄여 붙인다(`layer_at` — 화면 전체를 그리던 때보다 상태당 약 8배 빠름).
 - --구간: 그 시각을 덮는 장 조각만 이어 시험본을 만든다. --확인: 표시가 다 그려진 시점의 프레임을 표시마다 저장한다(가림 · 위치를 눈으로 본다).
 """
-import argparse, hashlib, json, math, os, random, re, shutil, subprocess, sys, tempfile
+import argparse, hashlib, json, math, multiprocessing, os, random, re, shutil, subprocess, sys, tempfile, threading
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw
@@ -403,6 +403,11 @@ def overlay(ffmpeg, src, f0, f1, marks, font, tmp, k, lead=0):
     return piece, 1
 
 
+def end_with_parent():
+    """일꾼을 띄운 프로그램이 끝나면 일꾼도 끝낸다. 굽기를 도중에 끄면 일꾼은 그것을 모르고 만들던 조각을 마저 만든 뒤 계속 떠 있었다(2026-12-24 — 다른 세션이 찾아 알려 줌)."""
+    threading.Thread(target=lambda: (multiprocessing.parent_process().join(), os._exit(1)), daemon=True).start()
+
+
 def make_part(job):
     """장 조각 하나: 강조 전 영상에서 그 장을 무손실로 잘라 표시를 얹는다(일꾼 프로세스가 돈다). 돌려준다: (조각, 새로 만들었으면 1)."""
     ffmpeg, video, b0, b1, k, marks, font, tmp = job
@@ -465,7 +470,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         jobs = [(a.ffmpeg, str(video), b0, b1, k, marks, font, str(tmp)) for k, (first, b0, b1) in enumerate(parts)]
-        with ProcessPoolExecutor(a.workers) as ex:   # 장 조각은 서로 기대지 않는다 — 차례는 이어 붙일 때만 지킨다
+        with ProcessPoolExecutor(a.workers, initializer=end_with_parent) as ex:   # 장 조각은 서로 기대지 않는다 — 차례는 이어 붙일 때만 지킨다
             done = list(ex.map(make_part, jobs))
         files, made = [p for p, _ in done], sum(n for _, n in done)
         joined = tmp / "joined.mp4"; lst = tmp / "parts.txt"
