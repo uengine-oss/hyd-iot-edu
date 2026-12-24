@@ -2,7 +2,7 @@
 언제: 영상을 강조까지 굽고 검사 · 검토를 끝낸 뒤, 커밋 전. 이전 판은 git 이력에 있다.
 명령: <py> workspace/강의제작/제작도구/기존제작/tools/video/입고.py <영상 출력 폴더 …> [--시험] [--날짜 YYYY-MM-DD] [--상태 "글"]
 
-- 영상 출력 폴더 하나 = 영상 하나: <폴더>/강조/<과정>_<NN>회차_<대본 이름>.mp4, <폴더>/_작업/영상_자막_기록/(강의영상.py가 쓴 자막 · 시간표).
+- 영상 출력 폴더 하나 = 영상 하나: <폴더>/강조/<과정>_<NN회차 또는 파트복습>_<대본 이름>.mp4, <폴더>/_작업/영상_자막_기록/(강의영상.py가 쓴 자막 · 시간표).
 - 영상 → `영상올리기.py`(Release 「영상」, 내려받아 대조, 산출물/영상/<과정>/의 옛 판은 지움), 자막 · 시간표 → 산출물/영상/_작업/영상_자막_기록/(복사 뒤 해시 대조).
 - 장 범위는 대본 파일의 `## [SLIDE` 첫 · 끝 번호, 길이는 ffprobe, 강조 수는 구성/<과정>/<NN>회차/강조_<이름>.json.
 - --시험: 판정과 README 행만 찍고 올리거나 바꾸지 않는다.
@@ -33,16 +33,16 @@ def one(folder, a):
     if len(found) != 1:
         sys.exit(f"{folder / '강조'}: 영상이 하나가 아니다({[x.name for x in found]})")
     vid = found[0]; name = vid.stem
-    m = re.fullmatch(r"(통합반|실전반)_(\d\d)회차_(.+)", name)
+    m = re.fullmatch(r"(통합반|실전반)_(\d\d회차|파트복습)_(.+)", name)
     if not m:
-        sys.exit(f"{vid}: 이름이 <과정>_<NN>회차_<대본 이름> 꼴이 아니다")
-    course, nn, stem = m.groups()
+        sys.exit(f"{vid}: 이름이 <과정>_<NN회차 또는 파트복습>_<대본 이름> 꼴이 아니다")
+    course, spot, stem = m.groups()
     d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(vid)], capture_output=True, text=True, check=True).stdout)
-    script = S / course / "이론" / f"{nn}회차" / "대본" / f"{stem}.md"
+    script = S / course / "이론" / spot / "대본" / f"{stem}.md"
     if not script.exists():
         sys.exit(f"{script}: 대본이 없다")
     nums = [int(x) for t in re.findall(r"^## \[SLIDE (\d+)(?:~(\d+))?\]", script.read_text(encoding="utf-8"), re.M) for x in t if x]
-    cfg = G / "제작도구" / "구성" / course / f"{nn}회차" / f"강조_{name}.json"
+    cfg = G / "제작도구" / "구성" / course / spot / f"강조_{name}.json"
     if not cfg.exists():
         sys.exit(f"{cfg}: 강조 설정이 없다")
     marks = len(json.loads(cfg.read_text(encoding="utf-8"))["표시"])

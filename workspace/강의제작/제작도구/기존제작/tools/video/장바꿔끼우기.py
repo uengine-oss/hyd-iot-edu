@@ -163,8 +163,8 @@ def main():
     S, pptx, name, probs = tool.check(o.script, study_waits)
     if probs: stop(f"대본 점검: {probs}")
     if name != video.stem: stop(f"대본이 만드는 영상 이름 {name}이 기존 영상 {video.stem}과 다르다")
-    course, nn = re.fullmatch(r"(통합반|실전반)_(\d\d)회차_.+", name).groups()
-    config = Path(o.config) if o.config else G / "제작도구" / "구성" / course / f"{nn}회차" / f"강조_{name}.json"
+    course, spot = re.fullmatch(r"(통합반|실전반)_(\d\d회차|파트복습)_.+", name).groups()
+    config = Path(o.config) if o.config else G / "제작도구" / "구성" / course / spot / f"강조_{name}.json"
     if not config.exists(): stop(f"{config}: 없음")
     firsts = [f for f, _, _ in S]
     if set(o.slides) - set(firsts): stop(f"대본 구획의 첫 장이 아닌 번호: {sorted(set(o.slides) - set(firsts))}")

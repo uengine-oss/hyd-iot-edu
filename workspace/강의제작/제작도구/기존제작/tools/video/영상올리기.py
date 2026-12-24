@@ -5,6 +5,7 @@
 - 파일 이름은 V-7의 `<과정>_<NN>회차_<번호>_<이론|실습>_<이름>.mp4`여야 한다. 번호는 대본 파일 번호 그대로 두 자리이거나, 한 편을 나눈 대본이면 `06_1`처럼 꼬리 하나가 붙고,
   한 반만 더 보는 덧붙임 편이면 덧붙이는 편 번호 뒤에 「덧」이 붙는다(`06_2덧` — 대본 `06_2덧_실습_….md`).
   GitHub는 한글 첨부 이름을 「default.mp4」로 바꾸므로 첨부 이름은 `<int|pro>-<NN>-<번호>-<theory|lab>.mp4`로 바꿔 올린다(번호의 밑줄은 줄표로, 「덧」은 `-plus`로 — `int-02-06-2-lab.mp4` · `pro-02-06-2-plus-lab.mp4`, 과정 · 회차 · 번호 · 종류로 영상 하나가 정해진다).
+  파트 복습은 「NN회차」 자리가 「파트복습」이고 첨부 이름은 `int-review-01-theory.mp4` 꼴이다.
 - 같은 영상의 옛 판이 `산출물/영상/<과정>/`(git)에 있으면 지운다. 그 판은 git 이력에 남고, 최신 판은 Release 한 곳에만 있다.
 - 자격은 이 PC의 git 자격 증명(`git credential fill`)을 쓰고 값은 찍지 않는다. --시험: 이름 · 크기만 보고 올리지 않는다.
 """
@@ -16,14 +17,14 @@ TAG = "영상"
 API = f"https://api.github.com/repos/{REPO}"
 LIMIT = 2 * 1024 ** 3                     # Release 첨부 한도 2 GiB
 G = Path(__file__).resolve().parents[4]   # workspace/강의제작
-NAME = re.compile(r"(통합반|실전반)_(\d\d)회차_(\d\d(?:_\d)?(?:덧)?)_(이론|실습)_.+\.mp4")
+NAME = re.compile(r"(통합반|실전반)_(\d\d회차|파트복습)_(\d\d(?:_\d)?(?:덧)?)_(이론|실습)_.+\.mp4")
 
 
 def asset_name(p):
     m = NAME.fullmatch(p.name)
     if not m:
-        sys.exit(f"{p}: 이름이 <과정>_<NN>회차_<번호>_<이론|실습>_<이름>.mp4 꼴이 아니다(영상 V-7)")
-    course, nn, no, kind = m.groups()
+        sys.exit(f"{p}: 이름이 <과정>_<NN회차 또는 파트복습>_<번호>_<이론|실습>_<이름>.mp4 꼴이 아니다(영상 V-7)")
+    course, spot, no, kind = m.groups(); nn = "review" if spot == "파트복습" else spot[:2]
     return f"{'int' if course == '통합반' else 'pro'}-{nn}-{no.replace('_', '-').replace('덧', '-plus')}-{'theory' if kind == '이론' else 'lab'}.mp4", course
 
 

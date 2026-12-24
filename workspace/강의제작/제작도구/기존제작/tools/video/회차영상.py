@@ -12,6 +12,7 @@
   음성을 사기 전에 그 목록을 찍고 멈춘다. 채운 뒤 같은 명령을 다시 돌리면 이미 한 것은 건너뛴다. 낸 영상 옆 기록(`_작업/영상_자막_기록/`의 자막 · 시간표)이
   없거나 읽을 수 없으면 좌표를 대며 멈춘다. 목소리는 낸 영상의 시간표 머리와 같아야 한다.
 - 덱키: `통합N`. 대본은 `산출물/통합반/이론/NN회차/대본/*.md`, 강조 설정은 `구성/통합반/NN회차/강조_통합반_NN회차_<대본 이름>.json`.
+  파트가 끝날 때 보는 복습 세 편은 덱키 `파트복습`이고, 자리와 이름의 「NN회차」가 「파트복습」이다(편마다 덱이 따로, 회차 번호가 없어 판본검사 · 말 후보는 돌지 않는다).
   --편: 대본 이름 앞 번호(01 · 02 …). 없으면 그 회차 대본 전부.
 - 준비(비용 없음): 판본검사 → `강의영상.py --dry`(장 번호 · 첫 문장) → 쉼 자리 조회(사람이 정할 자리 수) → 말 후보(`앞회차.py --검사`) →
   강조 설정 대조(`강조좌표.py --검사`) → 음성 견적. 하나라도 걸리면 끝에 걸린 것을 모아 찍고 종료 1. 말 후보는 멈추지 않고 `<출력>/로그/준비_말 후보.txt`에
@@ -39,14 +40,13 @@ def stop(msg): sys.exit(f"회차영상: {msg}")
 
 def paths(deck, only):
     m = re.fullmatch(r"통합(\d+)", deck)
-    if not m: stop(f"덱키는 「통합N」 꼴이다: {deck}")
-    nn = f"{int(m[1]):02d}"
-    sdir = ROOT / f"workspace/강의제작/산출물/통합반/이론/{nn}회차/대본"
+    if not m and deck != "파트복습": stop(f"덱키는 「통합N」이나 「파트복습」이다: {deck}")
+    spot = f"{int(m[1]):02d}회차" if m else deck
+    sdir = ROOT / f"workspace/강의제작/산출물/통합반/이론/{spot}/대본"
     scripts = sorted(sdir.glob("*.md"))
     if only: scripts = [s for s in scripts if s.name[:2] in only]
     if not scripts: stop(f"{sdir}: 대본이 없다(--편 {sorted(only) if only else '전부'})")
-    cfg = ROOT / f"workspace/강의제작/제작도구/구성/통합반/{nn}회차"
-    return nn, scripts, cfg
+    return scripts, ROOT / f"workspace/강의제작/제작도구/구성/통합반/{spot}"
 
 
 def run(log, *cmd):
@@ -75,6 +75,9 @@ def prepare(a, deck, scripts, cfg, out):
              ("음성 견적", [PY, HERE / "음성견적.py", *scripts, "--voice", a.voice], None)]
     for s in scripts:
         steps.insert(3, (f"강조 대조 {s.stem}", [PY, HERE / "강조좌표.py", "--검사", s, cfg / f"강조_통합반_{cfg.name}_{s.stem}.json"], None))
+    if deck == "파트복습":
+        steps = [x for x in steps if x[0] not in ("판본검사", "말 후보")]
+        print("[판본검사 · 말 후보] 파트복습은 회차 번호가 없어 돌지 않는다 — 말 후보는 사기 전에 편마다 앞회차.py 통합반 <그 편의 마지막 회차> --검사 <대본>으로 본다", flush=True)
     for name, cmd, must_zero in steps:
         code, text, sec = run(out / "로그" / f"준비_{name}.txt", *cmd); record(out, f"준비 · {name}", sec)
         tail = "\n    ".join(text.strip().splitlines()[-4:])
@@ -97,10 +100,10 @@ def buy(a, scripts, out):
     if r.returncode: stop(f"음성 사기가 멈췄다(종료 {r.returncode}) — 기록 {out / '음성기록.json'}의 failed와 잔액을 보고, 원인을 모르면 다시 돌리지 않는다(hyd-task 0-6)")
 
 
-def bake_one(a, nn, s, cfg, out):
-    name = f"통합반_{nn}회차_{s.stem}"; d = out / s.stem; logs = out / "로그"
+def bake_one(a, s, cfg, out):
+    name = f"통합반_{cfg.name}_{s.stem}"; d = out / s.stem; logs = out / "로그"
     video, side = d / "영상" / f"{name}.mp4", d / "_작업" / "영상_자막_기록"
-    emph, ledger = cfg / f"강조_통합반_{nn}회차_{s.stem}.json", out / "음성기록.json"
+    emph, ledger = cfg / f"강조_{name}.json", out / "음성기록.json"
     if not ledger.exists(): stop(f"{ledger}: 음성 기록이 없다 — 「사기」를 먼저 한다")
     steps = [
         ("굽기", [PY, HERE / "강의영상.py", d / "영상", s, "--breath", "--voice", a.voice, "--audio-ledger", ledger], None),
@@ -135,11 +138,11 @@ def changed_of(old, s):
     return tool.a.voice, changed, [c for c in changed if not swap.cached(c[2])]
 
 
-def fix(a, nn, scripts, cfg, out):
+def fix(a, scripts, cfg, out):
     """낸 영상 한 편에서 바뀐 장만 다시 만든다 — 낭독이 낸 영상과 다른 구획(changed_of)과 --장으로 준 장(화면 · 강조만 바뀐 장).
     사람이 정할 것(쉼 자리 · 옮기지 못한 강조)은 대본 글만 보고 정하므로 음성을 사기 전에 묻는다(영상_이론 길 7 · 12)."""
     if len(scripts) != 1: stop("고침은 편 하나씩 한다 — --편으로 하나를 준다")
-    s = scripts[0]; name = f"통합반_{nn}회차_{s.stem}"; logs = out / "로그"
+    s = scripts[0]; name = f"통합반_{cfg.name}_{s.stem}"; logs = out / "로그"
     old = Path(a.old).resolve() if a.old else None
     if not old or not old.exists() or old.stem != name: stop(f"--기존에 그 편의 강조까지 입힌 영상({name}.mp4, 옆에 _작업/영상_자막_기록)을 준다")
     voice, changed, new = changed_of(old, s)   # 바뀐 구획은 낸 영상과 같은 목소리로 산다(영상 V-4)
@@ -210,17 +213,17 @@ def main():
     out = Path(a.out)
     if not out.is_absolute(): stop("--출력은 절대 경로로 준다(영상 함정 — 상대 경로면 ffmpeg가 조각을 찾지 못한다)")
     (out / "로그").mkdir(parents=True, exist_ok=True)
-    nn, scripts, cfg = paths(a.deck, {x.strip() for x in a.only.split(",") if x.strip()})
+    scripts, cfg = paths(a.deck, {x.strip() for x in a.only.split(",") if x.strip()})
     if a.stage == "준비": return prepare(a, a.deck, scripts, cfg, out)
     if a.stage == "사기": return buy(a, scripts, out)
-    if a.stage == "고침": return fix(a, nn, scripts, cfg, out)
+    if a.stage == "고침": return fix(a, scripts, cfg, out)
     a.parallel = max(1, min(a.parallel, 3))
     a.workers = a.workers or max(1, min(os.cpu_count() or 3, EMPH_TOTAL) // min(a.parallel, len(scripts)))
     tool, _ = video_tools()
-    tool.slide_images(tool.deck_of(scripts[0]))   # 장 그림 폴더는 회차에 하나라 굽기 전에 여기서 한 번만 다시 그린다 — 편마다 함께 지우고 그리면 서로 지운 그림을 찾다 멈춘다(2026-12-15 통합2)
+    for deck in {tool.deck_of(s) for s in scripts}: tool.slide_images(deck)   # 장 그림 폴더는 회차에 하나라(파트복습만 편마다 하나) 굽기 전에 여기서 한 번만 다시 그린다 — 편마다 함께 지우고 그리면 서로 지운 그림을 찾다 멈춘다(2026-12-15 통합2)
     t0 = time.time()
     with ThreadPoolExecutor(a.parallel) as ex:
-        bad = [x for x in ex.map(lambda s: bake_one(a, nn, s, cfg, out), scripts) if x]
+        bad = [x for x in ex.map(lambda s: bake_one(a, s, cfg, out), scripts) if x]
     record(out, "굽기 전체", round(time.time() - t0, 1))
     if bad: stop("걸린 편 — " + " · ".join(bad))
     print(f"굽기 통과 {len(scripts)}편 · {time.time() - t0:.0f}초 — 강조확인 프레임과 이음새를 본 뒤 입고.py로 올린다(영상 길 19)", flush=True)

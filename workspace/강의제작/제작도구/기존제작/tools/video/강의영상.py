@@ -4,7 +4,7 @@
 
 - 대본: workspace/강의제작/산출물/<과정>/이론/NN회차/대본/*.md. `## [SLIDE NN]` 또는 `## [SLIDE NN~MM]` 구획만 읽고, 다른 `#`·`##` 제목에서 그 구획을 끝낸다.
   `>`로 시작하는 줄(제작 표시), `---`, 표 줄, `**`는 낭독하지 않는다
-- 슬라이드: 대본 폴더 위의 <과정>_NN일차.pptx를 LibreOffice로 PDF, pdftoppm으로 그림으로 바꾼다. 장 번호가 PPTX 장 수를 넘으면 멈춘다
+- 슬라이드: 대본 폴더 위의 <과정>_NN일차.pptx(파트복습은 편마다 덱이 따로라 `NN_이론_온톨로지.md` → `온톨로지_파트복습.pptx`)를 LibreOffice로 PDF, pdftoppm으로 그림으로 바꾼다. 장 번호가 PPTX 장 수를 넘으면 멈춘다
 - 음성: `음성_저장/`에 산 것만 쓴다(사는 길은 `음성사기.py` 하나 — 글자별 시간 포함, 기록에 크레딧을 남긴다). 없는 구획이 있으면 목록을 찍고 멈춘다.
   `tts`는 `음성사기.py`가 불러 쓰는 사기 함수다. --voice는 기본값이 없어 --dry 밖에서는 꼭 준다(영상.md V-4)
 - 읽는 소리(said): 음성에는 대본 글을 그대로 보내지 않고 READ_AS의 낱말(앞뒤가 영문자가 아닌 자리)을 그 소리로, 밑줄로 이은 이름은 낱말마다 띄어 보낸다 —
@@ -60,8 +60,9 @@ def key():
 
 
 def deck_of(script):
-    """대본 폴더 위의 덱 PPTX. 없거나 둘 이상이면 멈춘다."""
-    d = list(Path(script).resolve().parent.parent.glob("*_*일차.pptx"))
+    """대본 폴더 위의 덱 PPTX(회차는 하나, 파트복습은 대본 이름 끝말과 짝). 없거나 둘 이상이면 멈춘다."""
+    s = Path(script).resolve(); up = s.parent.parent
+    d = list(up.glob("*_*일차.pptx" if up.name != "파트복습" else f"{s.stem.split('_')[-1]}_파트복습.pptx"))
     if len(d) != 1: sys.exit(f"{script}: 덱 PPTX를 하나로 정하지 못했다({[x.name for x in d]})")
     return d[0]
 

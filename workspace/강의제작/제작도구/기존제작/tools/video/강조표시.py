@@ -209,11 +209,11 @@ def draw_mark(img, m, e, alpha):
         img.alpha_composite(layer)
     elif m["모양"] in ("동그라미", "밑줄", "네모", "화살표"):
         p = m["_path"]; d = ImageDraw.Draw(img)
-        d.line(p[:max(2, int(e * len(p)))], fill=RED + (alpha,), width=5 * SS, joint="curve")
+        d.line(p[:max(2, int(e * len(p)))], fill=RED + (alpha,), width=round(5 * SS), joint="curve")
         if m["모양"] == "화살표" and e > 0.8:   # 촉: 선이 다 닿을 무렵 나타난다
             (sx, sy), (ex, ey) = m["시작"], m["끝"]; a = math.atan2(ey - sy, ex - sx); L = 26 * min(1, (e - 0.8) / 0.2)
             for da in (2.6, -2.6):
-                d.line([(ex * SS, ey * SS), ((ex + L * math.cos(a + da)) * SS, (ey + L * math.sin(a + da)) * SS)], fill=RED + (alpha,), width=5 * SS)
+                d.line([(ex * SS, ey * SS), ((ex + L * math.cos(a + da)) * SS, (ey + L * math.sin(a + da)) * SS)], fill=RED + (alpha,), width=round(5 * SS))
 
 
 PAD = 40   # 표시 둘레 여유(1배 px) — 선 굵기 · 손 떨림 · 화살촉 · 동그라미가 지나쳐 닫히는 끝이 칸 밖으로 나가지 않게
