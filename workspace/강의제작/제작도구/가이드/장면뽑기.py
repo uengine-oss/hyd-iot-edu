@@ -9,7 +9,7 @@
 <py> 장면뽑기.py 눈금 <나갈.png> <배율> <사진>:x1,y1,x2,y2 …   그 구역을 원본 화소 눈금과 함께 늘어놓는다 — 상자와 자르는 자리의 좌표를 읽는다
 <py> 장면뽑기.py 가림 <사진> <나갈 사진> x1,y1,x2,y2 …         이메일 · 주소 같은 강사 정보를 둘레 색에 맞춘 막대로 덮은 사진을 따로 만든다(본보기 장면/2-5/1072가림.webp)
 <py> 장면뽑기.py 훑기 <영상.mp4> <나갈.jpg> <시작초> <끝초> <간격초>   그 구간을 바둑판 한 장으로 본다(칸마다 초를 적는다)
-<py> 장면뽑기.py 낱장 <원고.py> [<이름> …]                       웹 VS Code 실습 — 본 촬영의 원본 낱장에는 강조 선이 없다. 원고의 SHOTS = {'이름': '04-sv-01@3174'}(편-구간@녹화 ms)대로 작업/촬영/vscode/t<회차>_<편>-<구간>에서
+<py> 장면뽑기.py 낱장 <원고.py> [<이름> …]                       웹 VS Code 실습 — 본 촬영의 원본 낱장에는 강조 선이 없다. 원고의 SHOTS = {'이름': '04-sv-01@3174'}(편-구간@녹화 ms)대로 작업/촬영/vscode/t<회차>_<편>-<구간>(또는 r<회차>_…)에서
                                                               그때 떠 있던 화면을 장면/<N-M>/<이름>.webp로 뽑는다. 원고의 COVER = {'이름': [(x1, y1, x2, y2)]}에 든 것은 그 자리를 둘레 색으로 지운 <이름>가림.webp만 남긴다
 <py> 장면뽑기.py 글자리 <원고.py> <이름> <글> …                   그 낱장에서 그 글이 든 자리를 녹화의 글 지도에서 찾아 찍는다 — 상자 좌표를 눈으로 재지 않는다
 ffmpeg는 WinGet 설치 자리에서 찾는다."""
@@ -96,7 +96,9 @@ def script(f):      # 원고의 SHOTS · COVER를 읽는다
     sp = importlib.util.spec_from_file_location('원고', f); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m, re.match(r'\d+-\d+', Path(f).stem)[0], here
 
 def take(no, at):
-    where, ms = at.split('@'); e, seg = where.split('-', 1); d = Path(__file__).resolve().parents[4] / f"작업/촬영/vscode/t{no.split('-')[0]}_{e}-{seg}"; return d, json.loads((d / 'timing.json').read_text(encoding='utf-8')), float(ms)
+    where, ms = at.split('@'); e, seg = where.split('-', 1); 둘 = [Path(__file__).resolve().parents[4] / f"작업/촬영/vscode/{앞}{no.split('-')[0]}_{e}-{seg}" for 앞 in 'tr']; d = next((x for x in 둘 if x.is_dir()), None)      # 본 촬영의 이름 머리는 회차마다 t나 r이다
+    if d is None: raise SystemExit(f'녹화 원본이 없다: {둘[0]} · {둘[1].name}')
+    return d, json.loads((d / 'timing.json').read_text(encoding='utf-8')), float(ms)
 
 def stills(f, names):
     m, no, here = script(f); out = here / '장면' / no; out.mkdir(parents=True, exist_ok=True); cover = getattr(m, 'COVER', {})
