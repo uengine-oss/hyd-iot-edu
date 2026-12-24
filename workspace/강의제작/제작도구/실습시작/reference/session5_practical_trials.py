@@ -163,7 +163,7 @@ def trials(labs_dir, out):
         got = sorted(n for n in ta if n.startswith(EXTRA_FOLDER + '/'))
         c(f'{key} — 실전반 실습 ZIP 안 {EXTRA_FOLDER}/는 정해 둔 추가 단계 자료(DP.FILES {len(want)}개)뿐', got == sorted(want), got)
         for course in ('통합반', '실전반'):
-            c(f'{key} — {course} 실습 가이드가 ZIP 맨 위(풀면 랩 폴더 옆)에 듦', (out / 'student' / course / (name + '_guide.html')).is_file(), '')
+            c(f'{key} — {course} 실습 ZIP에 가이드가 들지 않음(학생이 보는 가이드는 웹 하나)', not list((out / 'student' / course).rglob('*_guide.html')), '')
         errs = B.extra_errors(a, key, extra_of(a, key))
         c(f'{key} — 지은 {EXTRA_FOLDER}/가 생성기가 낸 그대로이고, {EXTRA_FOLDER}/ 밖(실습 가이드까지)에 추가 단계 자료의 표식 {DP.MARKS[key]}이 없음(extra_errors)', not errs, errs)
         i = student['통합반', key]
@@ -251,7 +251,7 @@ def trials(labs_dir, out):
         errs = B.extra_errors(broken, key, extra)
         c(f'검사가 잡는지 — {key} {EXTRA_FOLDER}/ 파일 하나가 바뀌고 정하지 않은 파일이 더 생기면 extra_errors가 둘 다 댐',
           any('생성기가 정한 것과 다름' in e for e in errs) and any('정하지 않은 파일' in e for e in errs), errs)
-        guide = out / 'student' / '실전반' / (name + '_guide.html')
+        guide = labs_dir / '실전반' / (name + '_guide.html')
         if guide.is_file():
             g2 = broken.with_name(name + '_guide.html')
             g2.write_text(guide.read_text(encoding='utf-8').replace('</body>', f'{mark}</body>'), encoding='utf-8')      # 실습 가이드에 표식이 새어 든 꼴

@@ -193,7 +193,7 @@ def trials(out):
             check_page(c, course, key, page_html, G.page(key, where)[1], 1)
             with zipfile.ZipFile(where.parent / (where.name + '.zip')) as z:
                 names = z.namelist()
-                c(f'{course} {key} 실습 ZIP 맨 위에 실습 가이드가 같은 바이트로 듦', z.read(where.name + '_guide.html') == (where.parent / (where.name + '_guide.html')).read_bytes())
+                c(f'{course} {key} 실습 ZIP에 가이드가 들지 않음(학생이 보는 가이드는 웹 하나)', not (inside_guide := [n for n in names if n.endswith('_guide.html')]), inside_guide)
                 inside = {n.removeprefix(where.name + '/'): z.read(n).decode('utf-8') for n in names if n.startswith(f'{where.name}/{EXTRA_FOLDER}/')}
             if course == '실전반':
                 c(f'{course} {key} 실습 ZIP의 {EXTRA_FOLDER}/는 생성기가 정한 추가 단계 자료 그대로({len(extra)}개)', inside == extra, sorted(set(inside) ^ set(extra)))

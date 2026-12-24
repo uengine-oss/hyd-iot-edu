@@ -10,7 +10,7 @@
   agent.json(걸음 한도) · expected.csv(답안지). 미리 주는 것은 배관뿐이다(코딩랩 K-3, 설계 1 · 5절): app/utils/lab_agent.py(에이전트 루프 · 실행 기록 · 답 기록
   — 이 폴더의 lab_agent.py 그대로), app/ui/agent_page.py(결과 화면 — lab_agent_page.py 그대로)와 app/ui/theme.py(모든 랩이 함께 쓰는 화면 모양 — lab_theme.py 그대로),
   app/utils/graph.py(랩 DB에 읽기 쿼리를 보내는 통로 — session5_agent/graph.py), app/utils/db.py(랩 DB 준비 — 공용 lab_db.py를 이 랩 자리로 옮긴 것),
-  run.py(session5_agent/run.py에 lab_frame.UTF8_OUT과 완성본 ZIP 이름을 넣은 것).
+  run.py(session5_agent/run.py에 lab_frame.UTF8_OUT을 넣은 것 — 완성본은 파일 이름이 아니라 「클래스룸의 완성본」으로 부른다, 지침 「코딩랩」 「완성본」).
 - handover는 cause의 강사 마지막 판(reference/session5_agent/ — 도구 둘 · 지시 · 설정 · 답안지 세 줄)과 같은 배관 위에서 시작한다(설계 3 · 5절). 새 빈 자리는
   app/features/result_fields.json(결과의 형식) · value_limits.json(값을 쓸 기준) 둘이고, 학생은 tools.py에 판단 기능 도구 · 납기 도구를 더하고 값 도구에 거르는 기준을 넣으며
   지시 · 설정 · 답안지를 고치고, 근거를 도구 결과에서 옮기는 result.py를 새로 짓는다(배관 머리 설명의 자리). data/judge/에는 3회차 판단 기능을 생성할 때마다 3회차의 지금 판에서 그대로 옮겨 온다
@@ -32,8 +32,8 @@
   강사 답안지가 가리키는 줄이 그 글을 담는지를 지을 때마다 본다(check_extra).
   그 단계의 가이드(<랩>_실전반덧붙임_guide.html — 실습 가이드의 마지막 단계 다음 번호부터)는 실전반에만 따로 낸다. 앞 판(v14까지)의 실전반 덧붙임 ZIP
   (<랩>_실전반덧붙임.zip — 실습 ZIP을 풀었던 자리에 풀던 것)은 없앴다 — --apply가 그 자리에 남은 옛 ZIP을 지운다.
-- 학생 가이드(session5_lab_guides — 새 틀, 단계는 실습 흐름의 VS Code 절 단계와 같은 번호): 실습 가이드 <랩>_guide.html은 랩 폴더 옆에 쓰여 실습 ZIP에도 들고
-  (lab_package.pack), 목록 항목에 단계 이름(guide_steps)을 적는다(verify_packages가 가이드 절과 견준다). 6회차가 부르는 build_handover는 extra/ · extra 규칙 줄 ·
+- 학생이 보는 가이드는 웹 하나다(원고 제작도구/가이드/5-3 · 5-6_*.py, 지침 「가이드」) — 실습 ZIP에는 들지 않고, 목록 항목에 그 웹 번호(WEB)를 적는다.
+  session5_lab_guides가 랩 폴더 옆에 쓰는 <랩>_guide.html은 녹화 단계표가 부탁 글을 찾는 옛 꼴이라 학생에게 내지 않는다(단계는 실습 흐름의 VS Code 절 단계와 같은 번호). 6회차가 부르는 build_handover는 extra/ · extra 규칙 줄 ·
   가이드를 쓰지 않는다(그 폴더는 통합반 판 handover와 같은 자료 · 배관 · 규칙 파일이다).
 - 자리: --dest는 <dest>/<과정>/<랩>/ · <랩>.zip · <랩>_guide.html, 실전반 추가 단계 가이드는 <dest>/실전반/덧붙임/, 완성본은 <dest>/완성본/<과정>/.
   --apply는 과정마다 산출물/<과정>/실습/05회차/랩/에 그 과정 판을 바꿔 끼우고 두 과정 항목으로 등록하며, 실전반 추가 단계 가이드는 실전반 산출물의 덧붙임/ 자리
@@ -89,8 +89,12 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE / 'session5_agent'
 WORK = ROOT / '작업/검사/session5-projects'
 SESSION = '온라인 05회차'
-COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v16-lab'),
-           '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v15-practical')}
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/05회차', prefix='integrated', version='v17-lab'),
+           '실전반': dict(home=F.OUT / '실전반/실습/05회차', prefix='practical', version='v16-practical')}
+WEB = {'cause': {'통합반': '5-3', '실전반': '5-3-plus'}, 'handover': {'통합반': '5-6', '실전반': '5-6-plus'}}      # 랩마다 학생이 여는 웹 가이드의 번호(실전반은 추가 단계까지 이은 판)
+# v17 · v16-practical(2026-12-24): 실습 ZIP에서 가이드를 뺌(웹 하나로 — 사용자 「zip안에있더나 뭐는 안에잇거나 일관성이없음」), 키 없는 학생에게 클래스룸에 없는 파일 이름
+# (<랩>-completed.zip)을 대던 run.py 안내 한 줄을 「클래스룸의 완성본」으로. 여럿이 쓰는 결과 화면(agent_page.py)에
+# 줄 목록 표의 칸 고침(6회차)이 함께 들어왔으나 5회차 결과에는 그 표가 없다. 그 밖의 파일은 v16 · v15와 바이트까지 같다 — 시험 · 녹화가 그대로 유효하다.
 # v16(2026-12-16, 통합반만): v15에서 실전반 몫(share)을 뺀 판 — 반마다 나눔(사용자 「반으로 나누셈」, workspace 269e041d). 공통 과정의 파일은 v15와
 # 바이트까지 같고, 실전반 판은 v15 그대로다.
 # v15(2026-12-15): 실전반 추가 단계 자료를 덧붙임 ZIP에서 실습 ZIP 안 랩 맨 위 extra/로(사용자 「옮김 (2회차처럼)」 — 4~8회차, 작업/2026-12-15_통합3-미리세팅).
@@ -194,10 +198,10 @@ def db_source():
     return text.replace('랩_연결.json', '.lab_connection.json')
 
 
-def run_source(name, title_pairs=()):
-    """랩의 run.py — 출력 글자표 줄(lab_frame.UTF8_OUT)과, 키도 답 기록도 없을 때 알릴 완성본 ZIP 이름(<랩>-completed.zip)을 넣는다."""
+def run_source(title_pairs=()):
+    """랩의 run.py — 출력 글자표 줄(lab_frame.UTF8_OUT)을 넣는다."""
     return renamed((SRC / 'run.py').read_text(encoding='utf-8'),
-                   [('# @UTF8_OUT@\n', F.UTF8_OUT, 1), ('@COMPLETED_ZIP@', f'{name}-completed.zip', 1), *title_pairs], 'session5_agent/run.py')
+                   [('# @UTF8_OUT@\n', F.UTF8_OUT, 1), *title_pairs], 'session5_agent/run.py')
 
 
 def check_lines(name, text, table, owner):
@@ -299,7 +303,7 @@ def build_cause(folder, base_graph):
     check_reference(data)
     extra = DP.cause_extra(data)
     check_extra('cause', data, extra)
-    common(folder, data, BLANKS, run_source(LABS['cause']['name'], ADD_UNIT_RUN))
+    common(folder, data, BLANKS, run_source(ADD_UNIT_RUN))
     write(folder / 'app/utils/new_unit.py', (SRC / 'new_unit.py').read_text(encoding='utf-8'))      # add-unit은 실전반 몫(share — extra/new_unit/을 읽는다)
     write_extra(folder, extra)
     write_metadata(folder, LABS['cause']['title'], '', extra_rules=PRACTICAL_RULES, readme_file=False)
@@ -435,7 +439,7 @@ def handover_folder(folder, base_graph, rules):
     check_handover_reference(data)
     extra = DP.handover_extra(data)
     check_extra('handover', data, extra)
-    common(folder, data, handover_blanks(), run_source(LABS['handover']['name'], HANDOVER_RUN))
+    common(folder, data, handover_blanks(), run_source(HANDOVER_RUN))
     write_metadata(folder, LABS['handover']['title'], '', extra_rules=rules, readme_file=False)
     return folder, data, extra
 
@@ -488,8 +492,7 @@ def add_unit_pieces():
         if not piece or old[:i] + piece + old[i:] != new:
             raise ValueError(f'ADD_UNIT_RUN의 바꿈이 한 자리에 글을 끼운 꼴이 아닙니다 — 실전반 몫 조각으로 뺄 수 없습니다: {old[:80]!r}')
         pieces.append(piece)
-    name = LABS['cause']['name']
-    if strip_share(run_source(name, ADD_UNIT_RUN), pieces, 'cause run.py') != run_source(name):
+    if strip_share(run_source(ADD_UNIT_RUN), pieces, 'cause run.py') != run_source():
         raise ValueError('cause run.py에서 add-unit 조각을 다 뺀 글이 add-unit을 넣기 전 run.py와 다릅니다 — ADD_UNIT_RUN을 확인합니다.')
     return tuple(pieces)
 
@@ -545,13 +548,13 @@ def validate(folder, key, course, extra):
     issues += extra_errors(folder, key, extra) if course == '실전반' else integrated_errors(folder, share(key), INTEGRATED_MARKS[key])
     if issues:
         raise ValueError(issues)
-    pack(folder)
+    pack(folder, guide=False)
     from verify_packages import check_zip
-    problems = check_zip(folder.parent / (folder.name + '.zip'), folder)[0]
+    problems = check_zip(folder.parent / (folder.name + '.zip'), folder, guide=False)[0]
     if problems:
         raise ValueError(problems)
     return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder,
-                 guide_steps=[s['name'] for s in G.page(key, folder)[1]])
+                 guide_web=WEB[key][course])
 
 
 def write_extra_guide(key, folder, where):
@@ -572,7 +575,7 @@ def write_extra_guide(key, folder, where):
 
 
 def write_guide(key, folder):
-    """실습 가이드를 랩 폴더 옆에 쓴다(실습 ZIP에도 든다 — validate가 묶는다)."""
+    """녹화 단계표가 부탁 글을 찾는 옛 꼴 가이드를 랩 폴더 옆에 쓴다(학생이 받는 ZIP에는 들지 않는다 — 머리 설명 「학생이 보는 가이드」)."""
     text, steps = G.page(key, folder)
     return F.write_guide(folder, text, ai_turns=sum(s['ai'] for s in steps))
 
