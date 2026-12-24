@@ -34,7 +34,7 @@
     {
       "kind": "이론",
       "title": "AI 에이전트의 원리 이해하기",
-      "minutes": 30,
+      "minutes": 35,
       "slides": [
         4,
         25
@@ -61,7 +61,7 @@
     {
       "kind": "이론",
       "title": "에이전트를 믿고 맡기는 방법 이해하기",
-      "minutes": 30,
+      "minutes": 25,
       "slides": [
         30,
         38
