@@ -232,7 +232,7 @@ def fixed(report, found, turn):
     for kind in ('정할 것', '이어지는 것', '확인하지 못한 것'):
         out[kind] = [x for x in out[kind] if x]
     out['물은 것'] = asked
-    return out, {k for k, v in lines(out).items() if v not in now.values()}, left      # 줄을 지우면 번호가 당겨지므로 글로 견준다
+    return out, {k for k, v in lines(out).items() if v not in now.values()}, left      # 줄을 지우면 번호가 당겨지므로 글로 비교한다
 
 
 def said(got):

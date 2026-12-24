@@ -194,6 +194,10 @@ def main():
     run('group')
     p = lab / 'app/features/group.py'
     keep = p.read_text(encoding='utf-8')
+    p.write_text(keep + '\n\nwhole = make_groups\n\n\ndef make_groups(alarms, settings):\n    got = whole(alarms, settings)\n    return got | {"maybe": [{"groups": [a, b], "why": m["why"]} for m in got["maybe"] for a, b in zip(m["groups"], m["groups"][1:])]}\n', encoding='utf-8')
+    code, said = run('group')
+    check(code == 0 and '표시한 것은 2곳' in said and [i['alarms'] for i in json.loads((night / 'incidents.json').read_text(encoding='utf-8'))] == [i['alarms'] for i in want], 'group — 두 대씩 짝지어 표시해도 이어지는 네 대를 한 번에 같이 읽어 본다')
+    p.write_text(keep, encoding='utf-8')
     for text, word in (("def make_groups(a, s):\n    return {'groups': [{'alarms': [1, 2]}], 'maybe': []}\n", '빠진 경보'), ("def make_groups(a, s):\n    return 1 / 0\n", 'group.py:2'), ("def other():\n    pass\n", 'make_groups(alarms, settings)가 아직 없습니다')):
         p.write_text(text, encoding='utf-8')
         code, said = run('group')

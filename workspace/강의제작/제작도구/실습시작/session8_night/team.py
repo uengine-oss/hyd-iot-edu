@@ -90,7 +90,7 @@ def brief(incident):
 
 
 def given():
-    """맡기는 글과 결과 칸의 지문 — 같은 글로 맡긴 답끼리만 나란히 견준다."""
+    """맡기는 글과 결과 칸의 지문 — 같은 글로 맡긴 답끼리만 나란히 비교한다."""
     return hashlib.sha256(b''.join(p.read_bytes() for p in (A.ROOT / BRIEF, A.ROOT / FOLDER / 'result_fields.json') if p.is_file())).hexdigest()[:12]
 
 
@@ -168,7 +168,7 @@ def save(name, value):
 
 
 def sign(incident):
-    """사건을 알아보는 표 — 경보 번호는 새 경보가 끼면 밀리므로 설비 · 시각 · 이름으로 견준다."""
+    """사건을 알아보는 표 — 경보 번호는 새 경보가 끼면 밀리므로 설비 · 시각 · 이름으로 비교한다."""
     return [f'{r["asset"]} {r["time"]} {r["pattern"]}' for r in incident['rows']]
 
 
@@ -262,7 +262,7 @@ def alone(args):
                + '마지막 답은 사건 번호를 이름으로 둔 JSON 객체 하나로 냅니다(' + ' · '.join(f'"{n}"' for n in numbers) + '). 사건마다 아래 칸을 모두 채웁니다. JSON 앞뒤에 다른 글을 쓰지 않습니다.\n'
                + '\n'.join(f'- {k}: {v}' for k, v in form[0]))
     load, length = A.load_settings, A.MAX_TOKENS
-    A.load_settings = lambda: min(A.MAX_TURNS_LIMIT, load() * len(incidents))      # 걸음과 답 길이의 한도는 사건 수만큼 넉넉히 준다 — 한도가 아니라 맡기는 방법을 견준다
+    A.load_settings = lambda: min(A.MAX_TURNS_LIMIT, load() * len(incidents))      # 걸음과 답 길이의 한도는 사건 수만큼 넉넉히 준다 — 한도가 아니라 맡기는 방법을 비교한다
     A.MAX_TOKENS = min(64000, length * len(incidents))
     begin = time.perf_counter()
     try:

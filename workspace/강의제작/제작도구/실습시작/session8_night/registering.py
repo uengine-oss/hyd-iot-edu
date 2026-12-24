@@ -14,7 +14,8 @@ app/features/lead/agent.json에서 정하는 것(자세한 꼴은 app/utils/mcp_
         night_values(source)      그 사건의 경보를 울린 센서가 잰 값 — 첫 경보 한 시간 앞 · 경보 때 · 밤의 끝      {"source": "{source}"}
         inspection_lines(asset)   그 설비의 마지막 정기 점검 기록 줄(maintenance-system/inspections/)            {"asset": "{asset}"}
         production_orders(asset)  그 설비가 지금 만들고 있는 것과 납기                                            {"asset": "{asset}"}
-    approval_roles   (있으면) 초안마다 누가 정하는지를 돌려주는 코드 파일 — who_approves(tool, arguments). arguments의 stop_hours가 그 정비로 설비를 세우는 시간이다
+    approval_roles   (있으면) 초안마다 누가 정하는지를 돌려주는 코드 파일의 자리. 랩 폴더부터 센 자리로 적는다 — 예: "app/features/lead/approval_roles.py"
+                     그 파일에는 who_approves(tool, arguments)가 있어야 한다. arguments의 stop_hours가 그 정비로 설비를 세우는 시간이다
 
 정비 시간 · 설비 정지 시간 · 부품 · 근거(그 사건의 첫 경보)는 에이전트가 적지 않고 이 코드가 채운다. 보고서에 없는 정비는 올리지 못한다.
 같은 밤 · 같은 설비 · 같은 정비를 이미 올렸거나 정했으면 다시 올리지 않는다 — 처음부터 다시 돌려도 회의에서 정한 것을 또 묻지 않는다.
@@ -177,7 +178,7 @@ class Gate(approval.Gate):
 
 
 def said_by_agent(source):
-    """그 사건을 조사한 에이전트가 든 원인 — 승인 화면에서 원래 기록과 나란히 두고 견준다."""
+    """그 사건을 조사한 에이전트가 든 원인 — 승인 화면에서 원래 기록과 나란히 두고 비교한다."""
     from app.utils import review
     number = next((i['incident'] for i in team.load_incidents() if label(i) in str(source)), None)
     answers = {a['incident']: a['answer'] for a in meeting.read_json('answers.json', 'investigate')['answers']}

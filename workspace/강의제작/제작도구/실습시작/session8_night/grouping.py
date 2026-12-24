@@ -7,7 +7,7 @@ app/features/group.py에는 make_groups(alarms, settings)가 있어야 한다.
     settings  app/features/group_settings.json에 적은 것 그대로(숫자를 코드에 박지 않고 여기에 둔다)
     돌려주는 값 {"groups": [{"alarms": [1, 2], "why": "바로 묶은 까닭"}, …], "maybe": [{"groups": [0, 1], "why": "같은 사건일 수도 있는 까닭"}, …]}
         groups — 모든 경보가 꼭 한 번씩 들어간다.  maybe — groups의 차례 번호(0부터)로, 에이전트가 확인할 묶음을 가리킨다(없으면 [])
-maybe 하나마다 묶음 확인 에이전트를 한 번 켠다. 묻는 글에서는 확인할 묶음을 1번부터 세어 보이고, 에이전트의 결과 칸(app/features/grouper/result_fields.json)은 이 코드가 읽으므로 이름을 그대로 쓴다.
+겹치는 maybe는 이 코드가 하나로 모은 뒤(네 대를 두 대씩 짝지어 표시했어도 넷을 같이 읽어 본다), 하나마다 묶음 확인 에이전트를 한 번 켠다. 묻는 글에서는 확인할 묶음을 1번부터 세어 보이고, 에이전트의 결과 칸(app/features/grouper/result_fields.json)은 이 코드가 읽으므로 이름을 그대로 쓴다.
     함께 묶을 것   그 번호의 목록 — [[1, 2, 3]]이면 셋을 한 사건으로, 빈 목록 []이면 모두 떼어 둔다
     까닭          왜 묶었는지, 왜 떼어 뒀는지
 답안지 app/features/incident_expected.csv — 한 줄이 사건 하나, 「경보」 열에 경보 번호를 띄어 적는다(예: 1 2 11).
@@ -54,6 +54,18 @@ def call_student(alarms):
     return groups, maybe
 
 
+def joined(maybe):
+    """같은 묶음이 든 표시끼리 하나로 모은다 — 짝지어 표시했든 한데 표시했든 에이전트가 같은 것을 같이 읽어 보게."""
+    out = []
+    for m in maybe:
+        mine, why = set(m['groups']), [m.get('why', '')]
+        for o in [o for o in out if o['groups'] & mine]:
+            out.remove(o)
+            mine, why = mine | o['groups'], o['why'] + why
+        out.append({'groups': mine, 'why': why})
+    return [{'groups': sorted(m['groups']), 'why': ' / '.join(dict.fromkeys(w for w in m['why'] if w))} for m in sorted(out, key=lambda m: min(m['groups']))]
+
+
 def question(maybe, groups, by_no):
     lines = []
     for k, g in enumerate(sorted(set(maybe['groups'])), 1):          # 묻는 글마다 1번부터 — 전체 목록의 번호를 그대로 보이면 모델이 앞에서부터 다시 세어 적는다
@@ -85,6 +97,7 @@ def checked(k, maybe, groups, by_no, args):
 def group(args):
     alarms = alarms_in()
     groups, maybe = call_student(alarms)
+    maybe = joined(maybe)
     by_no = {a['no']: a for a in alarms}
     A.say(f'코드가 경보 {len(alarms)}건을 묶음 {len(groups)}개로 묶었습니다. 같은 사건일 수도 있다고 표시한 것은 {len(maybe)}곳입니다.')
     home, notes = {g: g for g in range(len(groups))}, []

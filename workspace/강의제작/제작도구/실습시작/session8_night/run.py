@@ -46,7 +46,7 @@ def load():
 
 def detect_command():
     night = nights.folder()
-    print(f'{nights.name()} 밤 — 값 {detect.count_values(night):,}줄을 감지 기준 표와 견줍니다.')
+    print(f'{nights.name()} 밤 — 값 {detect.count_values(night):,}줄을 감지 기준 표와 비교합니다.')
     alarms = detect.detect(night)
     detect.write_alarms(alarms, nights.out('alarms.csv'))
     for a in alarms:
@@ -94,7 +94,8 @@ if __name__ == '__main__':
         at = argv.index('--night')
         os.environ['LAB_NIGHT'] = argv[at + 1] if at + 1 < len(argv) else ''
         del argv[at:at + 2]
-    sys.exit(lab_agent.main(argv, alarms=False, extensions=[registering.GATE, meeting, review, morning, measure, sys.modules[__name__]],
+    sys.exit(lab_agent.main(argv, alarms=False, no_key='키가 없으면 클래스룸의 완성본을 다른 자리에 풀고, 그 폴더에서 python run.py load부터 실행해 결과를 봅니다.',
+                            extensions=[registering.GATE, meeting, review, morning, measure, sys.modules[__name__]],
                             agents={'alarm_agent': ('app/features/alarm_agent', '앞 회차까지의 에이전트'), 'grouper': ('app/features/grouper', '묶음 확인 에이전트'),
                                     'investigator': ('app/features/investigator', '조사 에이전트'), 'lead': ('app/features/lead', '종합 에이전트'), 'reviewer': ('app/features/reviewer', '검토자 에이전트')},
                             more={'load': ('랩 DB를 켜고 지식 그래프를 올린다', load), 'detect': ('감지 프로그램으로 경보 목록을 낸다', guarded(detect_command)),

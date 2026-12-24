@@ -59,7 +59,7 @@ ul.facts{margin:0;padding-left:18px} .card ul.facts{margin:0;padding-left:18px} 
 del{background:#fde4e9;color:#9f1239;text-decoration:none;border-radius:4px;padding:0 2px} ins{background:#dff5ea;color:#065f46;text-decoration:none;border-radius:4px;padding:0 2px}
 .draft{display:grid;grid-template-columns:340px minmax(0,1fr);gap:26px;margin-top:12px} .draft h4{margin:0 0 8px;font-size:15.5px} .draft .side{background:#f8f9fb;border-radius:12px;padding:16px 18px;align-self:start} .draft .side h4.said{margin:18px 0 4px;padding-top:14px;border-top:1px solid var(--line)} .draft .side p{margin:0}
 .pair{display:grid;grid-template-columns:100px minmax(0,1fr);gap:9px 12px;margin:0} .pair dt{color:var(--ink2);font-size:14.5px;padding-top:1px} .pair dd{margin:0;font-weight:650} .pair .empty,td.empty{background:var(--warn-soft);color:#8a4b06;font-weight:650} .pair .empty{border-radius:8px;padding:0 10px}
-.draft table{font-size:14.5px;margin:0 0 18px} .draft table+table{margin-top:-8px} .draft th,.draft td{padding:7px 12px} .card ul.old{margin:0 0 18px;padding:0;list-style:none} .card .old li{margin:0;padding:4px 0;border-bottom:1px solid var(--line);font-size:15px} .card .old li:last-child{border:0} .old .at{color:var(--ink2);font-size:14px;margin-right:8px} .old .left{font-weight:650}
+.draft table{font-size:14.5px;margin:0 0 18px} .draft table+table{margin-top:-8px} .draft th,.draft td{padding:7px 12px} .card ul.old{margin:0 0 18px;padding:0;list-style:none} .card .old .unit{font-weight:700;padding-top:12px} .card .old li{margin:0;padding:4px 0;border-bottom:1px solid var(--line);font-size:15px} .card .old li:last-child{border:0} .old .at{color:var(--ink2);font-size:14px;margin-right:8px} .old .left{font-weight:650}
 .cmd{font:14px/1.8 var(--mono);color:var(--ink2);background:#f1f3f6;border-radius:var(--radius-s);padding:8px 14px;margin:16px 0 0} td a,.who a{color:#3730a3}
 @media(max-width:820px){.two,.draft,.vs,.rows{grid-template-columns:minmax(0,1fr)}.two>div+div{border:0;padding:0}.rows{gap:4px}.rows dd{margin-bottom:8px}}
 '''
@@ -459,8 +459,12 @@ def record(v):
     if not rows:
         body = '<ul class="old"><li>없음</li></ul>'
     elif tool == 'inspection_lines':
-        part, body = None, ''
+        whose = lambda r: (r.get('자리') or '').split('_')[0]
+        part, unit, body, many = None, None, '', len({whose(r) for r in rows}) > 1
         for r in rows:
+            if many and whose(r) != unit:                                    # 여러 대를 한 번에 정할 때는 어느 설비의 기록인지 앞에 적는다
+                part, unit = None, whose(r)
+                body += f'<li class="unit">{e(nights.called(unit))}</li>'
             where = r.get('적은 곳') or ''
             body += f'<li{" class=left" if where == "남은 일" else ""}>' + (f'<span class="at">{e(where)}</span>' if where and where != part else '') + e(r.get('적힌 글', '')) + '</li>'
             part = where
@@ -468,7 +472,7 @@ def record(v):
     else:
         body = ''
         for have, part in groupby(rows, key=lambda r: [c for c in cols if c in r]):      # 칸이 다른 줄(값을 잰 센서와 설비의 상태)은 표를 나눈다
-            body += '<table><tr>' + ''.join(f'<th>{e(REQUEST.get(c, c))}</th>' for c in have) + '</tr>' + ''.join('<tr>' + ''.join(f'<td>{e(r[c])}</td>' for c in have) + '</tr>' for r in part) + '</table>'
+            body += '<table><tr>' + ''.join(f'<th>{e(REQUEST.get(c, c))}</th>' for c in have) + '</tr>' + ''.join('<tr>' + ''.join(f'<td>{e(nights.called(r[c]) if c == "설비" else r[c])}</td>' for c in have) + '</tr>' for r in part) + '</table>'
     return f'<h4>{e(v["name"])}</h4>{body}'
 
 

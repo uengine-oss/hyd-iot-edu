@@ -1,4 +1,4 @@
-"""감지 프로그램 — 하룻밤 동안 잰 값을 감지 기준 표와 견주어 경보를 낸다. 제공 파일 — 고치지 않는다(기준은 표에서 바꾼다).
+"""감지 프로그램 — 하룻밤 동안 잰 값을 감지 기준 표와 비교해 경보를 낸다. 제공 파일 — 고치지 않는다(기준은 표에서 바꾼다).
 
 사람도 LLM도 보지 않는다. 같은 값에 같은 기준이면 늘 같은 경보가 나온다.
 
@@ -77,7 +77,7 @@ class Condition(ast.NodeTransformer):
         name = n.left.id
         if name in WORDS:
             if right not in WORDS[name] or not isinstance(n.ops[0], (ast.Eq, ast.NotEq)):
-                raise RuleError(f'{self.where}: {name}는 {" · ".join(WORDS[name])} 가운데 하나와 == 나 != 로 견줍니다(「{self.text}」).')
+                raise RuleError(f'{self.where}: {name}는 {" · ".join(WORDS[name])} 가운데 하나와 == 나 != 로 비교합니다(「{self.text}」).')
         elif isinstance(right, bool) or not isinstance(right, (int, float)):
             raise RuleError(f'{self.where}: {name}와 견줄 숫자가 아닙니다(「{self.text}」).')
         n.comparators = [ast.Constant(right)]
