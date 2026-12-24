@@ -5,6 +5,7 @@
 경보마다 걸음 줄을 나란히 두고, 실행 기록 · 지시 · 도구 목록은 접어 둔다. 대화로 맡긴 실행은 주고받은 말을 오간 차례대로, 걸음 줄은 걸음 하나에 한 줄로 둔다(아래 「대화로 맡긴 실행」).
 화면으로 나가는 글은 모두 lab_agent.hide를 지나 키와 절대 경로가 가려진다.
 """
+import csv
 from datetime import datetime
 import html
 import json
@@ -296,11 +297,31 @@ def rows_table(rows, columns=None):
     return f'<div class="grid"><table class="md"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
 
+def csv_rows(text):
+    """첫 줄이 열 이름인 쉼표 글(CSV)이면 {이름: 값} 줄 목록, 아니면 None. 답안지(csv)를 보고 결과의 형식을 쉼표 글로 정한 스킬도 있다 — 그대로 두면 바로 아래 답안지 표와 맞대 읽을 수 없는 글 더미가 된다.
+    LLM은 글 속 쉼표를 따옴표로 감싸지 않을 때가 있어, 빈칸으로 시작하는 칸은 앞 칸의 글로 잇는다(「기한 지남, 완료 기록 없음」). 그래도 칸 수가 열 이름과 다른 줄이 있으면 표로 보지 않는다."""
+    lines = [r for r in csv.reader(text.strip().splitlines()) if r]
+    head = [c.strip() for c in lines[0]] if lines else []
+    if len(head) < 3 or len(lines) < 2 or not all(head) or len(set(head)) < len(head):
+        return None
+    rows = []
+    for line in lines[1:]:
+        cells = []
+        for c in line:
+            if cells and c.startswith(' '):
+                cells[-1] += ',' + c
+            else:
+                cells.append(c)
+        if len(cells) != len(head):
+            return None
+        rows.append(dict(zip(head, (c.strip() for c in cells))))
+    return rows
+
+
 def job_value_html(v):
-    """경보가 아닌 일의 결과 한 칸: {이름: 값} 줄 목록이면 표로, 아니면 경보와 같은 꼴로."""
-    if isinstance(v, list) and v and all(isinstance(x, dict) for x in v):
-        return rows_table(v)
-    return value_html(v)
+    """경보가 아닌 일의 결과 한 칸: {이름: 값} 줄 목록이나 쉼표 글이면 표로, 아니면 경보와 같은 꼴로."""
+    rows = v if isinstance(v, list) and v and all(isinstance(x, dict) for x in v) else csv_rows(v) if isinstance(v, str) else None
+    return rows_table(rows) if rows else value_html(v)
 
 
 def opened_skills(trace):

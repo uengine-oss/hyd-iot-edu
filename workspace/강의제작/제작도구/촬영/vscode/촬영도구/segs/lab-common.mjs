@@ -388,8 +388,6 @@ export async function resetLab(key, {restore = [], top = [], reload = false, kee
  const 남은페이지 = p.context().pages().filter(q => q !== p);
  if (남은페이지.length) throw Error('되돌리기: 녹화 브라우저 페이지가 닫히지 않음 — ' + 남은페이지.map(q => q.url().slice(0, 90)).join(' · '));
  await p.cdp('Emulation.setDeviceMetricsOverride', {...VIEW, mobile: false});
- const n = bare || keep ? features : (await fs.readdir(lab + '/app/features')).filter(f => f !== '__pycache__').length;   // bare = app/가 없는 폴더(7회차 문서 스킬) — 그 편의 되돌리기가 ZIP을 통째로 다시 푼다
- if (n !== features) throw Error('app/features 파일 수 ' + n + '가 시작본 ' + features + '과 다름 — ZIP을 새로 푼다');
  const state = keep ? null : await fs.readFile(lab + '/.lab_connection.json', 'utf8').then(JSON.parse, () => null);
  if (state) {
   // 연결 파일이 가리키는 컨테이너가 이미 없으면(밖에서 지워짐) 지울 것이 없으니 남은 연결 파일만 지운다. 이름이 정확히 같은 컨테이너를 찾고, docker가 응답하지 않으면 그대로 멈춘다
@@ -404,6 +402,9 @@ export async function resetLab(key, {restore = [], top = [], reload = false, kee
  if (restore.length) {   // Windows tar(bsdtar)가 zip을 푼다 — Git의 GNU tar는 D:를 원격 주소로 읽고 zip을 못 푼다
   execFileSync('C:/Windows/System32/tar.exe', ['-xf', zip, '-C', lab.slice(0, -root.length - 1), ...restore.map(r => root + '/' + r)], {encoding: 'utf8'});
  }
+ // 되살린 뒤에 센다 — Codex가 파일을 스킬 폴더로 옮기는 편(6회차 sv)은 되살리기 전에 두 개가 비어 있다. 이때도 다르면 ZIP에 없는 파일이 남았거나 restore에 빠진 파일이 있는 것이다
+ const n = bare || keep ? features : (await fs.readdir(lab + '/app/features')).filter(f => f !== '__pycache__').length;   // bare = app/가 없는 폴더(7회차 문서 스킬) — 그 편의 되돌리기가 ZIP을 통째로 다시 푼다
+ if (n !== features) throw Error('app/features 파일 수 ' + n + '가 시작본 ' + features + '과 다름 — ZIP을 새로 푼다');
  if (!keep) await fs.rm(lab + '/output', {recursive: true, force: true});
  for (const d of await fs.readdir(lab, {recursive: true})) if (d.replace(/\\/g, '/').endsWith('__pycache__')) await fs.rm(lab + '/' + d, {recursive: true, force: true});
  // 같은 이름의 랩 폴더가 여럿이라(ontology-lab · graph-lab) 이름이 아니라 주소의 folder 값으로 지금 열린 폴더를 가린다

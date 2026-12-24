@@ -517,9 +517,11 @@ const 첫페이지읽기 = () => {
   scroll = -parseFloat(lc.style.top); scrollX = -parseFloat(lc.style.left || '0') || 0;
  }
  const path = [], open = []; let selected = null;
- for (const e of document.querySelectorAll('.explorer-folders-view .monaco-list-row')) { const l = Number(e.getAttribute('aria-level')); path.length = l - 1; path[l - 1] = e.querySelector('.label-name')?.textContent.trim(); if (e.getAttribute('aria-expanded') === 'true') open.push(path.slice(0, l).join('/')); if (e.classList.contains('selected')) selected = path.slice(0, l).join('/'); }
+ for (const e of [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].sort((a, b) => a.dataset.index - b.dataset.index)) { const l = Number(e.getAttribute('aria-level')); path.length = l - 1; path[l - 1] = e.querySelector('.label-name')?.textContent.trim(); if (e.getAttribute('aria-expanded') === 'true') open.push(path.slice(0, l).join('/')); if (e.classList.contains('selected')) selected = path.slice(0, l).join('/'); }
  const wrap = [...document.querySelectorAll('.terminal-wrapper')].find(w => w.getBoundingClientRect().height > 0);
+ const 탭 = [...document.querySelectorAll('.tabs-container .tab')], 뿌리 = (new URL(location.href).searchParams.get('folder') ?? '').replace(/^\//, '') + '/';   // 이름이 같은 파일(스킬마다 있는 SKILL.md)이 여럿 열려 있어도 되살리게 탭마다 랩 폴더 안의 자리까지 적는다
  return {url: location.href.replace(/tkn=[^&]+/, 'tkn=REDACTED'), tabs: [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent), active: document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null,
+  tabPaths: 탭.map(t => { const a = (t.querySelector('.monaco-icon-label')?.getAttribute('aria-label') ?? '').replace(/\\/g, '/'); return a.toLowerCase().startsWith(뿌리.toLowerCase()) ? a.slice(뿌리.length) : null; }), activeAt: 탭.findIndex(t => t.classList.contains('active')),
   top, scroll, scrollX, tabsX: document.querySelector('.part.editor .tabs-container')?.scrollLeft ?? null, selected, open, term: !!wrap?.checkVisibility(),
   termRows: [...(wrap?.querySelectorAll('.xterm-rows:not(.terminal-sticky-scroll *) > div') ?? [])].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()),
   aux: (e => e ? (e.querySelector('.action-label')?.getAttribute('aria-label') || e.textContent || '').trim() : null)(document.querySelector('.part.auxiliarybar .composite-bar .action-item.checked'))};
@@ -558,6 +560,7 @@ export function 화면다름(want, got) {
  if (want.url && got.url && folder(got.url) !== folder(want.url)) bad.push('열린 폴더 ' + folder(got.url));
  if (got.aux != null && !String(got.aux).startsWith('Codex')) bad.push('오른쪽 칸 앞 탭 ' + got.aux + '(Codex여야 한다)');
  if (!same(got.tabs, want.tabs) || got.active !== want.active) bad.push('탭 ' + (got.tabs ?? []).join(', ') + ' · 앞 ' + got.active);
+ else if (want.tabPaths && got.tabPaths && (!same(got.tabPaths, want.tabPaths) || got.activeAt !== want.activeAt)) bad.push('탭의 파일 ' + got.tabPaths.join(', ') + ' · 앞 ' + got.tabPaths[got.activeAt]);
  if (want.active && Math.abs((got.scroll ?? 0) - want.scroll) >= 0.5) bad.push('앞 탭 굴린 자리 ' + got.scroll + 'px(끝 화면 ' + want.scroll + 'px)');
  if (Number.isFinite(want.tabsX) && Math.abs((got.tabsX ?? 0) - want.tabsX) >= 1) bad.push('탭 줄 옆 굴림 ' + Math.round(got.tabsX ?? 0) + 'px(끝 화면 ' + Math.round(want.tabsX) + 'px)');
  if (!same(got.open, want.open)) bad.push('펼친 폴더 ' + (got.open ?? []).join(' · ') + '(끝 화면 ' + (want.open ?? []).join(' · ') + ')');
@@ -613,7 +616,7 @@ const 파일넣기 = async (labDir, 사본, only = null) => {
 async function 고른폴더맞추기(p, st) {
  const want = st.selected ?? null;
  const row = () => p.evaluate(want => { const path = []; let hit = null, now = null;
-  for (const e of document.querySelectorAll('.explorer-folders-view .monaco-list-row')) { const l = Number(e.getAttribute('aria-level')); path.length = l - 1; path[l - 1] = e.querySelector('.label-name')?.textContent.trim(); const k = path.slice(0, l).join('/');
+  for (const e of [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].sort((a, b) => a.dataset.index - b.dataset.index)) { const l = Number(e.getAttribute('aria-level')); path.length = l - 1; path[l - 1] = e.querySelector('.label-name')?.textContent.trim(); const k = path.slice(0, l).join('/');
    if (e.classList.contains('selected')) now = k;
    if (k === want) { const b = e.querySelector('.label-name').getBoundingClientRect(); hit = {x: b.x + b.width / 2, y: b.y + b.height / 2, folder: e.hasAttribute('aria-expanded'), open: e.getAttribute('aria-expanded') === 'true'}; } }
   return {hit, now}; }, want);
@@ -640,9 +643,9 @@ export async function 되살리기(ctx, plan, o) {
  if (new URL(p.url()).searchParams.get('folder') !== new URL(st.url).searchParams.get('folder')) { await p.goto(await folderUrl(o.labDir), NAV); await p.waitForSelector('.monaco-workbench', {timeout: 60000}); await wait(6000); }
  await trustFolder(p); await showCodex(p);
  const all = (await fs.readdir(o.labDir, {recursive: true})).map(f => f.replace(/\\/g, '/')).filter(f => !f.includes('__pycache__'));
- const rel = name => { const h = all.filter(f => f.split('/').pop() === name); if (h.length !== 1) throw Error('되살리기: 탭 「' + name + '」의 파일이 ' + h.length + '개 (촬영도구/단계조작.mjs)'); return h[0]; };
- for (const name of await p.evaluate(() => [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent))) {   // 닫기 전에 옆으로 굴린 탭은 왼쪽 끝으로(VS Code는 닫은 파일의 굴린 자리를 기억한다)
-  const t = await p.evaluate(n => { const e = [...document.querySelectorAll('.tabs-container .tab')].find(x => x.querySelector('.label-name')?.textContent === n); e?.scrollIntoView({inline: 'center', block: 'nearest'}); const b = e?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height / 2}; }, name);
+ const rel = (name, i) => { if (st.tabPaths?.[i]) return st.tabPaths[i]; const h = all.filter(f => f.split('/').pop() === name); if (h.length !== 1) throw Error('되살리기: 탭 「' + name + '」의 파일이 ' + h.length + '개 (촬영도구/단계조작.mjs)'); return h[0]; };
+ for (const [i, name] of (await p.evaluate(() => [...document.querySelectorAll('.tabs-container .tab .label-name')].map(e => e.textContent))).entries()) {   // 닫기 전에 옆으로 굴린 탭은 왼쪽 끝으로(VS Code는 닫은 파일의 굴린 자리를 기억한다)
+  const t = await p.evaluate(n => { const e = document.querySelectorAll('.tabs-container .tab')[n]; e?.scrollIntoView({inline: 'center', block: 'nearest'}); const b = e?.getBoundingClientRect(); return b && {x: b.x + b.width / 2, y: b.y + b.height / 2}; }, i);
   if (!t) continue; await p.mouse.click(t.x, t.y); await wait(400);
   if (await p.evaluate(edScrollX) <= 0.5) continue;
   const e = await p.evaluate(() => { const b = [...document.querySelectorAll('.part.editor .editor-instance')].map(x => x.querySelector('.editor-scrollable').getBoundingClientRect()).find(r => r.width > 0); return {x: b.x + 200, y: b.y + 40}; });
@@ -650,13 +653,20 @@ export async function 되살리기(ctx, plan, o) {
   if (await p.evaluate(edScrollX) > 0.5) throw Error('되살리기: 탭 ' + name + '을 왼쪽 끝으로 되돌리지 못함 (촬영도구/단계조작.mjs)');
  }
  await palette(p, 'File: Collapse Folders in Explorer');   // 펼친 폴더를 먼저 — 탭을 연 뒤에 접으면 앞 탭 행이 골라진 표시가 사라진다
- for (const f of st.open ?? []) {
-  const parts = f.split('/'), r = await p.evaluate(({name, level}) => { const e = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].find(x => x.getAttribute('aria-level') === String(level) && x.querySelector('.label-name')?.textContent.trim() === name); if (!e) return null; const b = e.getBoundingClientRect(); return {x: b.x + 30, y: b.y + b.height / 2, open: e.getAttribute('aria-expanded') === 'true'}; }, {name: parts.at(-1), level: parts.length});
-  if (!r) throw Error('되살리기: 탐색기에 폴더 ' + f + '가 없음 (촬영도구/단계조작.mjs)');
-  if (!r.open) { await p.mouse.click(r.x, r.y); await wait(500); }
- }
+ const 폴더펴기 = async () => {
+  for (const f of st.open ?? []) {
+   const parts = f.split('/'), r = await p.evaluate(({name, level}) => { const e = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].find(x => x.getAttribute('aria-level') === String(level) && x.querySelector('.label-name')?.textContent.trim() === name); if (!e) return null; const b = e.getBoundingClientRect(); return {x: b.x + 30, y: b.y + b.height / 2, open: e.getAttribute('aria-expanded') === 'true'}; }, {name: parts.at(-1), level: parts.length});
+   if (!r) throw Error('되살리기: 탐색기에 폴더 ' + f + '가 없음 (촬영도구/단계조작.mjs)');
+   if (!r.open) { await p.mouse.click(r.x, r.y); await wait(500); }
+  }
+ };
+ await 폴더펴기();
  await palette(p, 'View: Close All Editors');
- for (const name of [...st.tabs, ...(st.active ? [st.active] : [])]) await palette(p, rel(name), true);   // 앞 탭을 한 번 더 불러 앞에 둔다(마지막에 새로 열면 탭 차례가 바뀐다)
+ for (const [i, name] of st.tabs.entries()) await palette(p, rel(name, i), true);
+ if (st.active) await palette(p, rel(st.active, st.activeAt), true);   // 앞 탭을 한 번 더 불러 앞에 둔다(마지막에 새로 열면 탭 차례가 바뀐다)
+ if ((await p.evaluate(첫페이지읽기)).open.some(f => !(st.open ?? []).includes(f))) {   // 파일을 열면 탐색기가 그 파일의 폴더를 저절로 편다 — 끝 화면에서 접혀 있던 폴더를 도로 접고, 앞 탭 파일을 다시 고른다(6회차 sd-03a, 2026-12-24)
+  await palette(p, 'File: Collapse Folders in Explorer'); await 폴더펴기(); await palette(p, 'File: Reveal Active File in Explorer View');
+ }
  if (o.retype && st.term) {   // 터미널을 닫고 새로 열어 끝 화면에 보이던 명령을 차례대로 다시 친다. 첫 실행 꼴(「결과: output/result.html」만)이면 output/을 지우고 친 뒤 파일을 사본으로 되돌린다
   const rows = () => p.evaluate(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows:not(.terminal-sticky-scroll *) > div')].map(d => d.textContent.replace(/\u00a0/g, ' ').trimEnd()).filter(Boolean));
   const idle = r => r.length > 0 && r.at(-1).endsWith(o.prompt);
