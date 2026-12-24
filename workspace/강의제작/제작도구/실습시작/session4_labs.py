@@ -41,14 +41,14 @@ spec.loader.exec_module(A)
 
 
 # 근거: 4회차 추출 랩 가이드 부탁 그대로 시험(2026-12-09) — Codex가 3회차 SOP 표를 csv.DictReader로 읽어 맨 윗줄 설명을 칸 이름으로 잡고
-# KeyError: 'SOP'로 멈췄다(작업/2026-12-08_통합4-실습-새로짜기/판정/가이드부탁_v1_extract의 08단계). 미리 준 표 읽기(docs.table)는 그 줄을 건너뛴다.
+# KeyError: 'SOP'로 멈췄다. 미리 준 표 읽기(docs.table)는 그 줄을 건너뛴다.
 # 랩 DB에 닿지 못하는 AI가 그래프의 이름을 짐작으로 써서 0줄을 찾던 것 — 시험 t6d · t6f · t6i(질문) · v7a(바뀐 지식 찾기), 2026-12-17.
 # 「그래프를 바꾸는 명령」으로 쓴다 — 명령 이름을 늘어놓으면 실전반 추가 단계에만 있는 add가 통합반 규칙 파일에 남았다(랩 검토 2026-12-17).
 SHAPE_RULE = ('- 그래프를 묻거나 찾는 쿼리를 쓰기 전에 `output/graph_shape.txt`를 읽고 거기 적힌 이름으로 쓴다 — 지금 랩 DB에 든 노드의 레이블과 속성, 관계가 무엇과 무엇을 잇는지를 '
               '`python run.py db` · `load`처럼 그래프를 바꾸는 명령이 돌 때마다 새로 적어 둔 파일이다.')
 TABLE_RULE = ('- 표(csv)는 맨 윗줄(「#」으로 시작)이 그 표에 무엇을 적는지 알리는 설명 줄이다. 표를 읽는 코드는 그 줄을 건너뛴다 — '
               '`app/utils/docs.py`의 `table()`이 그렇게 읽는다.')
-# 뒤 문장은 판정 표(207줄)를 채우는 VS Code 2 · 3에만 싣는다. 근거(2026-12-17 시험, 작업/2026-12-16_통합4-정독윤문 화면찍기/새시험): 공통 줄 「파일 편집 도구로 쓰고
+# 뒤 문장은 판정 표(207줄)를 채우는 VS Code 2 · 3에만 싣는다. 근거(2026-12-17 시험): 공통 줄 「파일 편집 도구로 쓰고
 # 파이프로 넘겨 쓰지 않는다」만 있으면 Codex가 긴 표를 손으로 옮겨 적어, 판정 표가 「2,000 h」의 쉼표에서 깨졌고(네 번 중 두 번) 나머지 207줄은 「일괄 기록할 수 없다」며
 # 적지 않았다(두 번 중 한 번). 이 문장을 더한 사본에서는 두 번 다 제대로 적었다. VS Code 1의 표는 다섯 줄짜리 넣을 문서 표 하나라 이 줄의 시험 근거가 없다(랩 검토 2026-12-17).
 TABLE_WRITE = (' 표에 줄을 더하거나 고칠 때는 값을 손으로 옮겨 적지 말고, `table()`로 읽어 `write_table()`로 쓰는 '
@@ -65,9 +65,9 @@ RULE_ARGS = {'extract': ('python run.py extract', False), 'load': ('python run.p
 
 
 def lab_rules(lab):
-    """두 반 공통 랩별 줄. 공용 model_rule은 아직 「수업 모델」이라 부른다(코딩랩 함정 — 공용 글을 바꿀지는 사용자에게 묻는다). 4회차 랩은 과정 장부의 이름 LLM으로 싣는다."""
+    """두 반 공통 랩별 줄."""
     commands, db = RULE_ARGS[lab]
-    return model_rule(commands).replace('수업 모델', 'LLM') + '\n' + TABLE_RULE + (TABLE_WRITE + '\n' + DB_RULE + '\n' + SHAPE_RULE if db else '')
+    return model_rule(commands) + '\n' + TABLE_RULE + (TABLE_WRITE + '\n' + DB_RULE + '\n' + SHAPE_RULE if db else '')
 
 
 # .env.example 맨 윗줄 — 공용 lab_frame.ENV_EXAMPLE의 윗줄은 「강의에서 받은 키를 붙여 넣」으라 해 모든 학생이 키를 받는 것처럼 읽힌다(코딩랩 함정).
@@ -111,8 +111,8 @@ LLM_SWAPS = (
 )
 
 # 받을 형식(JSON 스키마)을 요청에 함께 넘기기 — 이론의 구조화 출력을 랩이 실제로 쓴다(2026-12-19). 앞 판은 지시 글로만 JSON을 부탁해 한글 칸 이름이 가끔 한 글자씩
-# 한자로 바뀌어 왔고, 그것을 피하려고 키를 영어로 받게 했다 — 형식을 함께 넘기면 생기지 않는 고장이라 그 말을 뺐다(작업 2026-12-16_통합4-정독윤문
-# 검토/실제장면_포털실습1.md 1-2). 공용 lab_llm.py는 다른 회차도 쓰니 이 회차 사본에만 넣는다. 형식을 다듬고 온 답을 보는 일은 session4_shared/answer_form.py다.
+# 한자로 바뀌어 왔고, 그것을 피하려고 키를 영어로 받게 했다 — 형식을 함께 넘기면 생기지 않는 고장이라 그 말을 뺐다.
+# 공용 lab_llm.py는 다른 회차도 쓰니 이 회차 사본에만 넣는다. 형식을 다듬고 온 답을 보는 일은 session4_shared/answer_form.py다.
 FORM_SWAPS = (
     ('HERE = Path(__file__).resolve().parent\n', 'from app.utils import answer_form\n\nHERE = Path(__file__).resolve().parent\n'),
     ("def body_of(messages, model):\n    return {'model': model, 'messages': messages, 'max_completion_tokens': MAX_TOKENS}\n",
