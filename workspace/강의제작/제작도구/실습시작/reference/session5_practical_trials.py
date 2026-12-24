@@ -53,7 +53,7 @@ HX_FLOW, HX_SCALE = HX
 HX_EVIDENCE = [e for found in HX.values() for e in found]      # 냉각수 유량 낮음 · 유량 정상 · 출구 유온 52 ℃ 초과
 OIL_COOLERS = ['HYD-01:cooler', 'HYD-02:cooler', 'HYD-03:cooler', 'HYD-05:cooler', 'HYD-06:cooler']     # 바탕 그래프에서 이름이 「오일 쿨러」인 구성 요소
 DATA = ['data/alarms.csv', 'data/timeseries/values.csv', 'data/model/graph.json']
-# 측정 기록(작업/2026-12-08_통합5-실습-새로짜기/측정/결과/1회/trace/alarm-1.json)에서 수업 모델이 맨 처음 보낸 쿼리 그대로 — 설비로 좁히지 않는다
+# 2026-12-08 첫 측정에서 수업 모델이 맨 처음 보낸 쿼리 그대로 — 설비로 좁히지 않는다
 MEASURED_FIRST = ("MATCH (s:Symptom)-[:INDICATES]->(f:FailureMode) OPTIONAL MATCH (c:Cause)-[:CAUSES]->(f) OPTIONAL MATCH (f)-[:OCCURS_IN]->(comp:Component) "
                   "RETURN s.id, s.name, f.id, f.name, comp.id, collect(DISTINCT c.id + ' ' + c.name) AS causes")
 SCOPED = ("MATCH (a:Asset {{id: '{asset}'}})-[:HAS_COMPONENT]->(:Component)<-[:OCCURS_IN]-(f:FailureMode)<-[:CAUSES]-(c:Cause) "
