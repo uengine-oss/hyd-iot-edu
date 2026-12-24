@@ -70,6 +70,10 @@ SKILL_RULE = ('- 스킬은 `app/features/skills/` 아래 폴더 하나에 하나
 # 에이전트는 명세를 열지 못한다 — 스킬이 「spec.md를 읽고」로 시작하자 에이전트가 「없는 파일」을 받고 명세를 모른 채 일했다(2026-12-19 학생 역 리허설, 같은 날 ③과 부탁 시험 셋의 스킬에도 같은 줄). 연락처에 읽을 사람 셋만 있어 결과는 우연히 맞았다.
 SPEC_RULE = ('- 맡길 일의 명세는 부탁받았을 때 그 에이전트 폴더에 일마다 파일 하나로 적는다(이름은 영문으로 `<일>_spec.md`). 스킬 · `instructions.md`와 따로 두는 문서고, 다른 일의 명세에 섞거나 덮어쓰지 않는다. '
              '에이전트는 일할 때 스킬 폴더 안의 파일만 열 수 있고 명세 파일은 열지 못한다. 그래서 스킬에는 명세를 보라고 적지 않고, 일할 때 알아야 할 것을 스킬에 그대로 옮겨 적는다.')
+# 값이 넘어오는 모양 — 이 줄이 없을 때, 새 대화를 연 Codex가 {"current": …, "previous": …}로 감싼 모양을 지어 그 모양으로만 시험했다. 에이전트가 시트 둘을 넘기자(목록) 코드가 읽지 못했고,
+# LLM이 합계와 평균을 손으로 셈했다(2026-12-24 실제 계정, 판정/실제2_1224_보고서). 이 모양은 skills.py와 run.py 맨 위 설명에도 있지만, 앞 스킬이 있는 폴더에서는 Codex가 그 설명을 열지 않는다.
+INPUT_RULE = ('- 스킬의 파이썬 코드가 앞서 부른 도구의 결과로 계산하면, `run_skill_script`가 그 결과를 고치지 않고 표준 입력으로 넘긴다. 결과가 하나면 그 JSON 그대로, '
+              '둘 이상이면 넘긴 차례의 JSON 목록 `[결과, 결과]`다. 코드는 이 모양으로 읽고, 확인할 때도 이 모양으로 넣어 돌려 본다.')
 NET_RULE = ('- 노션 · 구글에 닿는 명령(`python run.py check` · `login` · `setup` · `server-tools` · `call` · `tools`{more})과 LLM을 부르는 대화(`python run.py chat`)는 '
             '사용자가 자기 터미널에서 실행하고, AI는 사용자가 붙여 준 출력과 `output/`의 결과로 확인한다(`server-tools`가 받은 서버의 도구 목록은 '
             '`output/server_tools/<서버 이름>.json`에, `chat`에서 에이전트와 나눈 대화는 `output/trace/`에 남는다). AI의 실행 환경에서는 그 서버들과 LLM에 닿지 못하고, '
@@ -180,7 +184,7 @@ LABS = {
                  commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'tools', 'chat'}),
     'office': dict(name='office-agent-lab', id='integrated-07-office-agent', source='session7_office', build=build_office, reference=office_reference,
                    title='회사 다니는 사람의 금요일: 아침 브리핑과 주간 보고서를 맡는 업무 에이전트',
-                   rules=SKILL_RULE + '\n' + SPEC_RULE + '\n' + NET_RULE.format(more=' · `upload`'),
+                   rules=SKILL_RULE + '\n' + INPUT_RULE + '\n' + SPEC_RULE + '\n' + NET_RULE.format(more=' · `upload`'),
                    commands={'check', 'login', 'logout', 'setup', 'server-tools', 'call', 'upload', 'tools', 'chat'}),
     'skill': dict(name='document-skill-lab', id='integrated-07-document-skill', build=build_skill, reference=dict,
                   title='가져가는 스킬: 한마디로 발표 자료 · 보고서 · 엑셀을 만드는 문서 스킬', commands=set()),

@@ -9,17 +9,19 @@
 
 쓰는 법(저장소 루트에서, PYTHONUTF8=1, $T = 이 파일):
   <py> $T 로그인 --built <지은 폴더> --at <자리>
-       사람이 동의 화면에서 두 번 누른다: ① 준비 명령(연습 메일 · 일정 넣기 — 끝나면 이 앱의 허가를 모두 거둔다) ② 업무 에이전트의 범위 넷으로 로그인.
-       브라우저를 띄우지 않고 누를 주소를 <자리>/로그인주소.txt에 쓴다(줄마다 「번호 주소」). 노션은 받아 둔 로그인(--notion-login)에 접속점으로 잇는다 —
-       노션은 리프레시 토큰을 돌려 써서 사본을 쓰면 원래 폴더의 로그인이 끊긴다. 연습 메일은 넣은 그날의 것이라, 같은 날 안에 office까지 돈다.
-  <py> $T <quiz|office> --built <지은 폴더> --at <자리> --out 작업/<작업 폴더>/판정/<새 이름> [--이어]
-       --이어는 멈춘 차례부터 잇는다(<out>/state.json).
+       사람이 동의 화면에서 세 번 누른다: ① 노션 ② 준비 명령(연습 메일 · 일정 넣기 — 끝나면 이 앱의 허가를 모두 거둔다) ③ 업무 에이전트의 범위 넷으로 구글 로그인.
+       브라우저를 띄우지 않고 누를 주소를 <자리>/로그인주소.txt에 쓴다(줄마다 「번호 주소」). 연습 메일은 넣은 그날의 것이라, 같은 날 안에 office까지 돈다.
+       그 계정에 지난 시험이 남긴 라벨의 메일 · 드라이브 「7회차 실습」 폴더 · 노션 페이지가 있으면 먼저 치운다(제목이 같아 새 자료가 올라가지 않는다).
+  <py> $T <quiz|office> --built <지은 폴더> --at <자리> --out 작업/<작업 폴더>/판정/<새 이름> [--이어] [--보여줄것 <노션 맨 위 페이지 제목> …] [--메일은원본]
+       --이어는 멈춘 차례부터 잇는다(<out>/state.json). 실제 계정에서는 늘 칸막이(session7_guard)를 끼운다 — 에이전트에게 연습 메일 · 일정 · 실습 페이지만 보이고,
+       무엇을 막았는지는 <out>/칸막이.log에 남는다. 다른 페이지를 찾는 장면(q6)에 보일 연습용 페이지는 --보여줄것으로 더한다.
+       회사 계정처럼 구글이 메일 내용을 가리고 주는 계정이면 --메일은원본 — 메일 읽기만 랩의 연습 메일 원본이 답하고, 초안과 나머지는 실제 계정이다.
   <py> $T <quiz|office> --built <지은 폴더> --at <새 자리> --out <새 폴더> --가짜계정
        계정만 가짜다 — Codex와 LLM은 진짜고, 노션 · 구글로 가는 요청은 이 프로세스가 띄운 가짜 서버(session7_fakes)로 간다. 로그인할 것도 치울 것도 없다.
        부탁 글 · 스킬 · LLM이 하는 일을 볼 때 쓴다(로그인 화면, 노션 · 구글 독스에 그려진 모양은 실제 계정으로만 본다). 끝나면 가짜 계정에 남은 것을 <out>/가짜계정.json에
        적는다. 서버가 이 프로세스 안에 있어 --이어는 되지 않는다.
   <py> $T 치우기 --at <자리>
-       노션에 이 시험이 만든 페이지를 휴지통으로 보내고(전부터 있던 「내 학습 노트」는 건드리지 않는다), 구글 쪽에 남은 것은 목록으로 알린다 — 이 앱은 지우지 못한다.
+       노션에 이 시험이 만든 페이지를 휴지통으로 보내고(전부터 있던 「내 학습 노트」는 건드리지 않는다) 두 로그인의 허가를 거둔다. 구글 쪽에 남은 것은 목록으로 알린다 — 이 앱은 지우지 못한다.
   <py> $T <quiz|office> --plan        — 차례만 찍는다(아무것도 부르지 않는다)
 필요한 환경 변수: CODEX_BIN · CODEX_HOME · CODEX_MODEL · CODEX_REASONING(rehearsal_turn.sh), KEY_FILE(LLM_API_KEY= 줄이 든 저장소 밖 파일 — 값은 읽지 않는다).
 기록: <out>/record.json(부탁마다 보낸 글 · Codex 답 · 바뀐 파일, 명령마다 출력, 대화마다 말 하나의 걸음 수 · 멈춘 까닭), <out>/summary.json(제자리 · 걸음 수).
@@ -44,10 +46,10 @@ from session5_guide_requests_trial import GO, NEW      # noqa: E402
 from rehearsal_order import STUDENT_PYTHON, student_env      # noqa: E402
 import build_session7_projects as B      # noqa: E402
 import data_session7 as D      # noqa: E402
+import session7_guard as G      # noqa: E402
 import session7_lab_guides as L      # noqa: E402
 from session7_trials import FAKE_CLIENT      # noqa: E402
 
-NOTION_LOGIN = Path('D:/HYD-Practice/2026-12-11_통합78-새로짓기/notion-login')
 NOTE = {name: body for name, _, _, body, _ in D.SPARE_CARDS}
 SCOPES = ['gmail.readonly', 'calendar.events.readonly', 'drive.file', 'gmail.drafts.create']
 CHAT = L.CHATS
@@ -77,7 +79,7 @@ def plan(key):
 
 
 # ───────────── 학생의 PC ─────────────
-WORLD = {}      # --가짜계정일 때 학생 명령과 Codex가 돌리는 명령에 얹는 환경 — 노션 · 구글로 가는 요청만 가짜 서버로 돌린다(session7_fakes SITE)
+WORLD = {}      # 학생 명령과 Codex가 돌리는 명령에 얹는 환경 — 실제 계정이면 칸막이(session7_guard), --가짜계정이면 노션 · 구글로 가는 요청을 가짜 서버로 돌리는 것(session7_fakes SITE)
 
 
 def fake_accounts(at):
@@ -122,13 +124,13 @@ def scopes_into(lab):
 
 
 def human(lab, home, at, number, *args):
-    """사람이 동의 화면에서 누르는 명령 — 누를 주소를 <자리>/로그인주소.txt에 더하고 끝날 때까지 기다린다."""
+    """사람이 동의 화면에서 누르는 명령 — 누를 주소를 <자리>/로그인주소.txt에 더하고 끝날 때까지 기다린다. 명령이 찍은 줄들을 준다."""
     run = subprocess.Popen([STUDENT_PYTHON, 'run.py', *args, '--no-open'], cwd=lab, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env_for(home))
     text = []
     for raw in run.stdout:
         line = raw.decode('utf-8', 'replace').rstrip()
         text.append(line)
-        found = re.search(r'https://accounts\.google\.com/\S+', line)
+        found = re.search(r'https://(?:accounts\.google\.com|mcp\.notion\.com/authorize)\S+', line)
         if found:
             with (at / '로그인주소.txt').open('a', encoding='utf-8', newline='\n') as f:
                 f.write(f'{number} {found.group(0)}\n')
@@ -139,12 +141,15 @@ def human(lab, home, at, number, *args):
     return text
 
 
-def login(built, at, notion_login):
+def note_made(at, lines):
+    """준비 명령이 「만듦」이라고 알린 이름 — 치우기가 이 시험이 만든 것만 치우게 적어 둔다."""
+    with (at / '만든것.txt').open('a', encoding='utf-8', newline='\n') as f:
+        f.writelines(m.group(1) + '\n' for m in (re.match(r'  만듦    「(.+?)」', x) for x in lines) if m)
+
+
+def login(built, at):
     home, kept = at / 'home', at / 'google'
     course = home / '.hyd-course'
-    if not (course / 'login' / 'notion').exists():
-        (course / 'login').mkdir(parents=True, exist_ok=True)
-        subprocess.run(['cmd', '/c', 'mklink', '/J', str(course / 'login' / 'notion'), str(notion_login / 'notion')], check=True, capture_output=True)
     lab = at / 'login-lab' / B.LABS['office']['name']
     if not lab.exists():
         unpack(built, 'office', at / 'login-lab')
@@ -153,12 +158,14 @@ def login(built, at, notion_login):
         assert s.count('WAIT_S = 300') == 1
         p.write_text(s.replace('WAIT_S = 300', 'WAIT_S = 7200'), encoding='utf-8', newline='\n')
     (at / '로그인주소.txt').unlink(missing_ok=True)
-    human(lab, home, at, 1, 'setup')
+    if not (course / 'login' / 'notion' / 'token.json').is_file():
+        human(lab, home, at, 1, 'login', 'notion')
+    note_made(at, human(lab, home, at, 2, 'setup'))
     scopes_into(lab)
-    human(lab, home, at, 2, 'login', 'google')
+    human(lab, home, at, 3, 'login', 'google')
     shutil.rmtree(kept, ignore_errors=True)
     shutil.copytree(course / 'login' / 'google', kept)
-    print('로그인 둘을 마쳤습니다.')
+    print('로그인을 마쳤습니다.')
 
 
 # ───────────── 대화 ─────────────
@@ -245,7 +252,7 @@ def go(key, items, lab, home, at, out, record, state):
                 record.append({'단계': step, '멈춤': f'Codex가 적은 범위가 흐름과 다릅니다 — {written}'})
                 save(out, record, state)
                 raise SystemExit(f'{step}: 로그인 설정의 범위 {written} ≠ {want}')
-            if WORLD:
+            if 'TRIAL_HOSTS' in WORLD:
                 code, text = command(lab, home, 'login', 'google')
                 record.append({'단계': step, '명령': 'python run.py login google', '끝 코드': code, '출력': text.splitlines()[:40]})
                 if code:
@@ -290,17 +297,17 @@ def tidy(at):
     known = json.loads(memory.read_text(encoding='utf-8')) if memory.is_file() else {}
     made = (at / '만든것.txt').read_text(encoding='utf-8').splitlines() if (at / '만든것.txt').is_file() else []
     ids = [known[name]['id'] for name in (D.SETUP_PAGE, D.NOTES_PAGE) if name in made and isinstance(known.get(name), dict)]
-    lab = next((p for p in (at / 'quiz', at / 'login-lab') if p.is_dir()))
-    lab = next(p for p in lab.iterdir() if (p / 'run.py').is_file())
+    lab = at / 'login-lab' / B.LABS['office']['name']      # 구글 앱 신분증이 든 사본 — 없는 폴더에서 로그아웃하면 이 PC의 토큰만 지워지고 구글 쪽 허가가 남는다
+    if not (course := home / '.hyd-course/login/google').is_dir() or not any(course.iterdir()):
+        shutil.copytree(at / 'google', course, dirs_exist_ok=True)
     if ids:
         values = at / '지울것.json'
         values.write_text(json.dumps({'page_ids': ids, 'user_confirmed': True}), encoding='utf-8')
         shutil.copy(values, lab / 'data' / 'trash.json')
         print(command(lab, home, 'call', 'notion', 'notion-delete-pages', '@data/trash.json')[1][-600:])
     print(f'노션 휴지통으로 {len(ids)}쪽. 구글 쪽에 남은 것(사람이 지운다 — 가이드 7-2 · 7-3의 11단계): 「{D.SETUP_PAGE}」 라벨의 메일 · 캘린더, 드라이브 「{D.SETUP_PAGE}」 폴더 · 「주간 보고」 문서, 지메일 초안')
-    link = home / '.hyd-course' / 'login' / 'notion'
-    if link.exists():
-        os.rmdir(link)                                # 접속점만 끊는다 — 받아 둔 노션 로그인 폴더는 그대로
+    for service in ('google', 'notion'):
+        print(command(lab, home, 'logout', service)[1].strip()[-300:])
 
 
 def main():
@@ -310,7 +317,8 @@ def main():
     p.add_argument('--built', type=Path)
     p.add_argument('--at', type=Path)
     p.add_argument('--out', type=Path)
-    p.add_argument('--notion-login', type=Path, default=NOTION_LOGIN)
+    p.add_argument('--보여줄것', dest='shown', nargs='*', default=[])
+    p.add_argument('--메일은원본', dest='own_mail', action='store_true')
     p.add_argument('--이어', dest='resume', action='store_true')
     p.add_argument('--가짜계정', dest='fake', action='store_true')
     a = p.parse_args()
@@ -320,8 +328,11 @@ def main():
         return 0
     at = a.at.resolve()
     at.mkdir(parents=True, exist_ok=True)
+    if not a.fake:
+        WORLD.update(G.env(at, at / 'home', roots=a.shown))
+        os.environ.update(WORLD)
     if a.what == '로그인':
-        login(a.built, at, a.notion_login)
+        login(a.built, at)
         return 0
     if a.what == '치우기':
         tidy(at)
@@ -339,6 +350,8 @@ def main():
             raise SystemExit(f'{out} · {at / a.what}는 새 폴더여야 합니다.')
         out.mkdir(parents=True)
         lab = unpack(a.built, a.what, at / a.what)
+        if not a.fake:
+            G.lock(lab)
         record, state = [], {'다음': 0}
         if a.fake:
             web = fake_accounts(at)
@@ -347,6 +360,9 @@ def main():
             code, text = command(lab, home, 'login', 'notion')
             if code:
                 raise SystemExit(f'가짜 노션 로그인이 끝 코드 {code}로 멈췄습니다.\n{text[-800:]}')
+    if a.own_mail and not a.fake:
+        box, address = G.mailbox(lab)      # 이 프로세스가 도는 동안만 답한다
+        G.env(at, home, roots=a.shown, mailbox=address)
     try:
         go(a.what, items, lab, home, at, out, record, state)
     finally:
@@ -354,12 +370,10 @@ def main():
         (lab / '.env').unlink(missing_ok=True)
         if web:
             (out / '가짜계정.json').write_text(json.dumps(left_in(web), ensure_ascii=False, indent=1, default=str) + '\n', encoding='utf-8', newline='')
-        with (at / '만든것.txt').open('a', encoding='utf-8', newline='\n') as f:
-            for r in record:
-                for line in r.get('출력', []) if r.get('명령', '').endswith('setup') else []:
-                    found = re.match(r'  만듦    「(.+?)」', line)
-                    if found:
-                        f.write(found.group(1) + '\n')
+        else:
+            note_made(at, [x for r in record if r.get('명령', '').endswith('setup') for x in r.get('출력', [])])
+            if (at / '칸막이.log').is_file():
+                shutil.copy(at / '칸막이.log', out / '칸막이.log')
     print(json.dumps(summary(out, record), ensure_ascii=False, indent=1)[:6000])
     return 0
 

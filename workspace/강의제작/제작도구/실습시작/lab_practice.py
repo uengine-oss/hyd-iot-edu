@@ -240,29 +240,49 @@ def check():
 
 
 def check_account():
-    """구글에 로그인한 뒤의 연결 점검 — 오늘 쓸 자료를 넣었으면, 그 로그인으로 실습 캘린더가 열리는지 본다."""
+    """구글에 로그인한 뒤의 연결 점검 — 오늘 쓸 자료를 넣었으면, 그 로그인으로 실습 캘린더가 열리고 연습 메일이 읽히는지 본다. 둘 다 로그인과 도구 목록은 멀쩡해 보여, 여기서 알리지 않으면
+    에이전트가 「일정이 없다 · 온 메일이 없다」고 답한 뒤에야 안다."""
     want, state = spec(), memory()
     known = calendars().get(want['이름'])
     if known and not any(left(want, state)):
         same_account(want['이름'], known)
+        mail_shown(want['이름'])
+
+
+def asked(word, tool, values):
+    """에이전트 설정에서 이름에 word가 든 서버의 도구를 한 번 부른다 → (결과, 문제의 글). 그런 서버가 설정에 없으면 None."""
+    from app.utils import mcp_client as M
+    servers = M.configured()
+    found = next((n for n in servers if word in n), None)
+    if not found:
+        return None
+    server = M.Server(found, servers[found])
+    try:
+        server.connect()
+        got = server.call(tool, values)
+        return got, str(got['error']) if isinstance(got, dict) and 'error' in got else ''
+    except M.McpError as exc:
+        return None, str(exc)
+    finally:
+        server.close()
 
 
 def same_account(name, calendar_id):
-    """에이전트의 구글 로그인으로 그 캘린더가 열리는지 — 준비 명령과 다른 계정으로 로그인했으면 열리지 않는다(로그인과 도구 목록은 멀쩡해 보여 까닭을 알기 어렵다)."""
-    from app.utils import mcp_client as M
-    servers = M.configured()
-    found = next((n for n in servers if 'calendar' in n), None)
-    if not found:
-        return
-    server, problem = M.Server(found, servers[found]), ''
+    """에이전트의 구글 로그인으로 그 캘린더가 열리는지 — 준비 명령과 다른 계정으로 로그인했으면 열리지 않는다."""
     day = now().date()
-    try:
-        server.connect()
-        got = server.call('list_events', {'calendarId': calendar_id, 'startTime': f'{day}T00:00:00+09:00', 'endTime': f'{day}T23:59:59+09:00'})
-        problem = str(got['error']) if isinstance(got, dict) and 'error' in got else ''
-    except M.McpError as exc:
-        problem = str(exc)
-    finally:
-        server.close()
-    personal.line(not problem, f'구글 로그인으로 「{name}」 캘린더 열기',
-                  f'열리지 않았습니다({personal.google_reason(problem)[:160]}). 준비 명령에서 고른 계정과 다른 계정으로 로그인했으면 python run.py login google로 다시 로그인합니다' if problem else '')
+    answer = asked('calendar', 'list_events', {'calendarId': calendar_id, 'startTime': f'{day}T00:00:00+09:00', 'endTime': f'{day}T23:59:59+09:00'})
+    if answer:
+        problem = answer[1]
+        personal.line(not problem, f'구글 로그인으로 「{name}」 캘린더 열기',
+                      f'열리지 않았습니다({personal.google_reason(problem)[:160]}). 준비 명령에서 고른 계정과 다른 계정으로 로그인했으면 python run.py login google로 다시 로그인합니다' if problem else '')
+
+
+def mail_shown(name):
+    """에이전트의 구글 로그인으로 연습 메일이 읽히는지 — 회사나 학교가 준 계정은 관리자 정책으로 구글이 메일 내용을 빼고 줄 수 있다(찾은 수와 omittedContent만 온다 — 2026-12-24 회사 계정에서 봄)."""
+    answer = asked('gmail', 'search_threads', {'query': f'label:{name.replace(" ", "-")} newer_than:2d', 'pageSize': 5})
+    if answer:
+        got, problem = answer
+        hidden = isinstance(got, dict) and got.get('omittedContent')
+        personal.line(not problem and not hidden, '구글 로그인으로 연습 메일 읽기',
+                      '구글이 메일 내용을 가리고 줍니다. 회사나 학교에서 받은 계정은 관리자 정책으로 이럴 수 있습니다. python run.py setup again을 치고 개인 gmail 계정을 고른 다음, '
+                      'python run.py login google도 그 계정으로 다시 합니다' if hidden else f'읽지 못했습니다({personal.google_reason(problem)[:160]})' if problem else '')

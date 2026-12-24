@@ -10,7 +10,7 @@
         {"찾을 것": ["내가 이미 만든 페이지 · 데이터베이스 이름", …],
          "만들 것": {"페이지": "<내 노션 맨 위에 둘 페이지 이름>", "설명": "<그 페이지 첫 줄>",
                     "데이터베이스": [{"제목": "…", "칸": "CREATE TABLE (\"칸 이름\" TITLE, …)", "카드": […]}, …],      칸은 노션 데이터베이스 만들기 도구의 꼴(SQL DDL),
-                                  카드(없어도 됨)는 아래 「없으면 만들 것」의 카드와 같은 꼴이고, 칸 값의 {오늘} · {금요일} · {다음 주 월요일}은 준비 명령을 친 날에서 센 날짜로 바뀐다
+                                  표에는 적은 차례로 보인다. 카드(없어도 됨)는 아래 「없으면 만들 것」의 카드와 같은 꼴이고, 칸 값의 {오늘} · {금요일} · {다음 주 월요일}은 준비 명령을 친 날에서 센 날짜로 바뀐다
                     "페이지들": [{"제목": "…", "본문": "…(노션 마크다운)"}, …]},
          "없으면 만들 것": [{"페이지": "<내가 앞 회차에 만든 페이지 이름>", "설명": "<그 페이지 첫 줄>",      (있으면) 그 이름의 페이지가 내 노션에 없을 때만
                           "데이터베이스": {"제목": "…", "칸": "CREATE TABLE (…)"},                  그 페이지 · 그 안의 데이터베이스 하나 · 카드들을 만든다.
@@ -43,7 +43,7 @@
     python run.py setup notes          (「없으면 만들 것」에 「연습용」 이름이 있는 랩) 내 노트에 1회차에 만든 카드 세 장뿐일 때 — 연습용 노트를 다른 이름으로 하나 더 만든다.
                                        내 노트는 그대로 둔다.
     python run.py upload <파일> [제목]  내 파일을 드라이브 서버의 파일 만들기 도구(create_file)로 내 드라이브에 올린다 — .csv · .xlsx는 구글 시트로,
-                                       .md · .txt는 구글 문서로 바뀐다. 이 앱으로 올린 파일이라 「이 앱이 만든 파일만」 범위(drive.file)로도 읽힌다.
+                                       .md · .txt는 구글 문서로 바뀐다(.md의 제목 · 목록 기호는 문서의 제목과 목록이 된다). 이 앱으로 올린 파일이라 「이 앱이 만든 파일만」 범위(drive.file)로도 읽힌다.
                                        제목을 쓰지 않으면 파일 이름을 제목으로 쓴다. 에이전트 설정의 드라이브 서버(UPLOAD_SERVER)를 쓰고, 허용 목록은 거치지 않는다
                                        (사람이 직접 부르는 도구 — call과 같다).
 
@@ -69,7 +69,7 @@ MEMORY = Path.home() / '.hyd-course' / 'notion_pages.json'     # 준비 명령�
 CONTACTS = None
 RECORDED = set()
 KINDS = {'.csv': ('text', 'text/csv', '구글 시트'), '.xlsx': ('base64', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '구글 시트'),
-         '.md': ('text', 'text/plain', '구글 문서'), '.txt': ('text', 'text/plain', '구글 문서')}
+         '.md': ('text', 'text/markdown', '구글 문서'), '.txt': ('text', 'text/plain', '구글 문서')}      # 드라이브가 .md의 「# 」 「## 」 「- 」를 문서의 제목과 목록으로 바꾼다
 SHOWN = ('id', 'title', 'name', 'mimeType', 'parentId', 'webViewLink')      # 올린 결과에서 보이는 칸 — 주인 이메일 같은 칸은 화면에 찍지 않는다
 
 
@@ -592,6 +592,7 @@ def make_database(server, page_id, db, cards):
     source = _memory().get(key)
     if not source:
         answer = _call(server, 'notion-create-database', {'parent': {'page_id': page_id}, 'title': db['제목'], 'schema': db['칸']})
+        order_columns(server, answer, db)
         if not cards:
             return
         found = DATA_SOURCE.search(answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False))
@@ -604,6 +605,21 @@ def make_database(server, page_id, db, cards):
     _keep(key, None)
     if any(day_words(v) != v for c in cards for v in c['칸'].values()):
         _keep(_dated(page_id, db['제목']), date.today().isoformat())
+
+
+def order_columns(server, answer, db):
+    """갓 만든 표의 칸을 준비 파일에 적은 차례로 — 그냥 두면 노션이 이름의 가나다 차례로 늘어놓아, 오답 노트는 「바른 답」 · 「해설」이 맨 오른쪽 화면 밖으로 밀린다(2026-12-24 실측).
+    만든 답에는 보기의 주소가 없어 표를 한 번 가져와 찾는다. 보기 좋으라고 맞추는 것이라, 노션이 받지 않으면 알리고 이어 간다."""
+    words = lambda value: value if isinstance(value, str) else '\n'.join(str(v) for v in value.values()) if isinstance(value, dict) else ''
+    want = re.findall(r'"([^"]+)"', db['칸'])
+    try:
+        made = re.search(r'<database url="([^"]+)"', words(answer))
+        shown = words(_call(server, 'notion-fetch', {'id': made.group(1)})) if made else ''
+        view, now = re.search(r'view://[0-9a-f-]{32,36}', shown), re.search(r'"displayProperties":\s*(\[[^\]]*\])', shown)
+        if view and not (now and json.loads(now.group(1)) == want):
+            _call(server, 'notion-update-view', {'view_id': view.group(0), 'configure': 'SHOW ' + ', '.join(f'"{x}"' for x in want)})
+    except A.Stop:
+        A.say(f'          「{db["제목"]}」의 칸 차례는 맞추지 못했습니다 — 노션이 이름 차례로 보여 줍니다. 쓰는 데는 지장이 없습니다')
 
 
 def half_made(title, page):

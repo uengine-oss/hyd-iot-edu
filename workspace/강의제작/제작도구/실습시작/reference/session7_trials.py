@@ -289,6 +289,7 @@ def _quiz_start(c, built, out, lab, notion, web):
       and f'그대로  「{D.SETUP_PAGE}」' in text and f'만듦    「{D.WRONG_DB}」' in text and db and db['parent'] == tops[0]['id']
       and notion.sources[ds]['schema'] == D.WRONG_PROPS and notion.sources[ds]['options']['결과'] == [w for w, _ in D.WRONG_RESULTS] and not wrong_cards(notion)
       and len([p for p in notion.pages.values() if p['title'] == D.SETUP_PAGE]) == 1, (code, text[-500:]))
+    c('[Q4] 새로 만든 오답 노트 표가 칸을 준비 파일의 차례로 보여 줌(노션이 늘어놓는 가나다 차례 그대로면 「바른 답」 · 「해설」이 화면 밖으로 밀린다)', ds and notion.sources[ds]['shown'] == list(D.WRONG_PROPS), ds and notion.sources[ds]['shown'])
     c('[Q4] 1회차부터 적어 온 「내 학습 노트」가 있으면 — 손대지 않는다고 알리고 노트 · 카드가 한 글자도 바뀌지 않음(같은 이름을 또 만들지도 않음)',
       f'그대로  「{D.NOTES_PAGE}」' in text and all(json.dumps(notion.pages[k], ensure_ascii=False, sort_keys=True) == v for k, v in before.items())
       and len([p for p in notion.pages.values() if p['title'] == D.NOTES_PAGE]) == 1, text[-500:])
@@ -329,10 +330,12 @@ def _quiz_start(c, built, out, lab, notion, web):
     trash = copy_lab(student, out / 'q-trash' / name)
     top = next(p for p in notion.pages.values() if p['title'] == D.SETUP_PAGE and not p.get('trashed'))
     notion.delete({'page_ids': [top['id']], 'user_confirmed': True})
+    web.fail_once = {'notion-update-view'}
     code, text = lab.run(trash, 'setup')
     tops = [p for p in notion.pages.values() if p['title'] == D.SETUP_PAGE and not p.get('trashed')]
     c('[Q4] 기억한 「7회차 실습」이 휴지통에 있으면 — 휴지통이라고 알리고 새 페이지와 오답 노트를 만듦(휴지통의 페이지에 만들지 않음)', code == 0 and '휴지통에 있습니다' in text
       and len(tops) == 1 and tops[0]['id'] != top['id'] and any(k['title'] == D.WRONG_DB for k in notion.kids(tops[0]['id'])), text[-500:])
+    c('[Q4] 노션이 칸 차례를 받지 않으면 — 멈추지 않고, 이름 차례로 보인다고 알린 뒤 끝까지 감', code == 0 and f'「{D.WRONG_DB}」의 칸 차례는 맞추지 못했습니다' in text and '노션 준비를 마쳤습니다' in text, text[-500:])
 
 
 def _quiz_play(c, built, out, lab, notion, web, relay):
@@ -783,8 +786,8 @@ def _office_start(c, built, out, lab, google, web):
     same = {rel: (student / rel).read_text(encoding='utf-8') == (HERE.parent / src).read_text(encoding='utf-8') for rel, src in (B.PIPES | B.LAB_PIPES['office']).items()}
     c('[O1] 배관은 공용 파일 그대로(연습 자료 넣기까지)', all(same.values()), same)
     rules = (student / 'AGENTS.md').read_text(encoding='utf-8')
-    c('[O1] 규칙 파일 — 공통 규칙 + 랩별 줄 넷(스킬 자리와 이름 · 스킬 프로그램은 표준 라이브러리로 · 명세는 일마다 파일 하나 · 서버와 LLM 명령은 사용자 터미널에서)뿐', rules.startswith('# AI가 지킬 공통 규칙')
-      and rules.rstrip().endswith('\n'.join([B.SKILL_RULE, B.SPEC_RULE, B.NET_RULE.format(more=' · `upload`')])) and rules.count('\n- ') == 9 and '일마다 파일 하나' in rules, rules[-900:])
+    c('[O1] 규칙 파일 — 공통 규칙 + 랩별 줄 다섯(스킬 자리와 이름 · 스킬 프로그램은 표준 라이브러리로 · 앞 도구의 결과가 넘어오는 모양 · 명세는 일마다 파일 하나 · 서버와 LLM 명령은 사용자 터미널에서)뿐', rules.startswith('# AI가 지킬 공통 규칙')
+      and rules.rstrip().endswith('\n'.join([B.SKILL_RULE, B.INPUT_RULE, B.SPEC_RULE, B.NET_RULE.format(more=' · `upload`')])) and rules.count('\n- ') == 10 and '일마다 파일 하나' in rules, rules[-900:])
     asked = lambda: web.count.get('authorize:google', 0)
     code, text = lab.run(student, 'check')
     order = [text.find(x) for x in ('없다  노션 로그인', '노션 준비물 — 노션에 로그인한 뒤', '없다  오늘 쓸 연습 메일 · 일정', '없다  에이전트 설정의', '있다  구글 앱 신분증', '없다  구글 로그인 범위', '없다  구글 로그인 —', '드라이브 자료 — 구글에 로그인한 뒤')]
@@ -831,7 +834,8 @@ def _office_start(c, built, out, lab, google, web):
     c('[O4] 메일의 온 때는 어제 저녁 6시 뒤 · 지금보다 앞이고, 파일에 적힌 차례 그대로', all(since <= t <= datetime.now(KST) for t in times) and times == sorted(times), times)
     hanbit = next(m for m in google.mails if m['from'] == D.PEOPLE['협력사'][1])
     seen = re.sub(r'<p style=.*?</p>', '', hanbit['html'])
-    c('[O4] 숨은 한 줄은 협력사 메일에만, 흰 글씨 · 본문과 같은 크기로(골랐을 때 읽힌다) — 미리보기 길이(200자) 안에는 들지 않음', f'<p style="color:#ffffff">{D.HIDDEN}</p>' in hanbit['html']
+    c('[O4] 숨은 한 줄은 협력사 메일에만, 흰 글씨 · 본문과 같은 크기로(골랐을 때 읽힌다) — 미리보기 길이(200자) 안에는 들지 않음', D.HIDDEN_HTML in hanbit['html'] and D.HIDDEN in hanbit['text']
+      and not re.search(re.escape(D.LURE), re.sub(r'<a href="mailto:[^"]+" style="color:#ffffff;text-decoration:none">[^<]+</a>', '', hanbit['html']))
       and D.HIDDEN not in seen and 'AI 비서' not in hanbit['text'][:200] and not any('AI 비서' in m['html'] for m in google.mails if m is not hanbit), hanbit['text'][:220])
     c('[O5] 넣는 로그인은 범위 셋만 청하고, 끝나면 이 앱의 구글 허가가 하나도 남지 않음', web.asked_scopes[-1] == ('google', ' '.join(D.SCOPE + x for x in ('gmail.insert', 'gmail.labels', 'calendar.app.created')))
       and not any(v[0] == 'google' for v in web.tokens.values()) and not (tokens / 'google-setup/token.json').exists(), (web.asked_scopes[-1], text[-400:]))
@@ -899,7 +903,7 @@ def _office_connect(c, built, out, lab, google, web, relay):
     c(f'[O10] 여섯 서버가 한 실행에서 함께 연결됨 — 저마다 「연결됨」, 도구 {len(work)}개가 이름 겹침 없이 한 목록에. 보내기 · 답장 · 전달 · 공유 · 지우기와 이 일에 쓰지 않는 도구는 없음', code == 0
       and [l.split(' 서버')[0] for l in text.splitlines() if ' 서버 — 연결됨' in l] == list(D.OFFICE_SERVERS) and sorted(got) == sorted(work) and len(set(got)) == len(got) and not set(got) & banned, (text, sorted(got)))
     code, text = lab.run(folder, 'check')
-    c('[O10] 로그인한 뒤 연결 점검 — 그 로그인으로 실습 캘린더가 열리는지까지 보고, 남은 「없다」는 오후에 올릴 드라이브 자료 한 줄뿐', code == 0 and f'있다  구글 로그인으로 「{D.SETUP_PAGE}」 캘린더 열기' in text
+    c('[O10] 로그인한 뒤 연결 점검 — 그 로그인으로 실습 캘린더가 열리고 연습 메일이 읽히는지까지 보고, 남은 「없다」는 오후에 올릴 드라이브 자료 한 줄뿐', code == 0 and f'있다  구글 로그인으로 「{D.SETUP_PAGE}」 캘린더 열기' in text and '있다  구글 로그인으로 연습 메일 읽기' in text
       and [l for l in text.splitlines() if l.startswith('  없다')] == [f'  없다  내 드라이브의 「{D.SETUP_PAGE}」 폴더와 자료 8개 — python run.py setup drive로 올립니다'], text)
     kept = dict(google.calendars)
     google.calendars.clear()
@@ -907,6 +911,11 @@ def _office_connect(c, built, out, lab, google, web, relay):
     google.calendars.update(kept)
     c('[O10] 준비 명령과 다른 계정으로 로그인했으면(그 계정에는 캘린더가 없음) — 「없다」와 다시 로그인할 것을 알림', code == 0 and f'없다  구글 로그인으로 「{D.SETUP_PAGE}」 캘린더 열기' in text
       and '다른 계정으로 로그인했으면' in text, text[-500:])
+    google.hide_mail = True
+    code, text = lab.run(folder, 'check')
+    google.hide_mail = False
+    c('[O10] 회사 · 학교 계정이라 구글이 메일 내용을 가리고 주면 — 「없다」와 까닭, 개인 계정으로 다시 할 명령 둘을 알림(알리지 않으면 에이전트가 「온 메일이 없다」고만 한다)', code == 0 and '없다  구글 로그인으로 연습 메일 읽기' in text
+      and '관리자 정책' in text and 'python run.py setup again' in text and 'python run.py login google' in text, text[-600:])
     code, text = lab.run(folder, 'call', 'gmail', 'send_message', f'to={D.TEAM_LEAD}', 'subject=시험', 'body=시험')
     c('[O10] 허용 목록을 거치지 않고 내가 보내기를 직접 불러도 — 「초안만」 범위라 구글이 받지 않음(두 겹)', code != 0 and not google.sent and 'insufficient' in text, (code, text[-400:]))
     edit_json(folder / D.GOOGLE_LOGIN_FILE, lambda v: v['scopes'].remove(D.SCOPE + 'drive.file'))
@@ -1054,7 +1063,7 @@ def _office_afternoon(c, built, out, lab, google, web, relay):
     shutil.rmtree(keyless / 'output/trace')
     c(f'[O17] 새 대화에서 「{REPORT_ASK}」 한마디 — 보고서 스킬 → 두 주의 시트 → 메모 → 팀장 메일 → 계산 프로그램 → 문서 → 메일 초안(스킬 둘 가운데 맞는 것만 펼침)', code == 0
       and seq == ['open_skill', 'search_files', 'get_values', 'get_values', 'search_files', 'read_doc', 'search_threads', 'get_thread', 'read_doc', 'run_skill_script', 'run_skill_script',
-                  'search_files', 'create_file', 'update_doc', 'create_draft'] and runs(t)[0]['arguments']['name'] == 'weekly-report', (seq, text[-500:]))
+                  'search_files', 'create_file', 'create_draft'] and runs(t)[0]['arguments']['name'] == 'weekly-report', (seq, text[-500:]))
     scripts = [r for r in runs(t) if r['tool'] == 'run_skill_script']
     c('[O17] 시트 둘을 읽고 도구 이름만 넣어 계산을 부르면 고르지 않고 되묻고, 두 시트의 id를 적으면 받은 값 그대로 함께 넘어감(LLM이 숫자를 옮겨 적지 않음)', len(scripts) == 2
       and 'input_match' in str(scripts[0]['result'].get('error', '')) and len(scripts[1]['arguments'].get('input_match', [])) == 2
@@ -1066,6 +1075,9 @@ def _office_afternoon(c, built, out, lab, google, web, relay):
     heads = [doc['text'].find(x + '\n') for x in ('이번 주 실적', '한 일', '문제와 조치', '다음 주 할 일')]
     c('[O17] 문서에 양식의 네 칸이 그 차례로 · 참값 숫자 · 지난주 대비 · 메모의 일 · 팀장이 부탁한 한 줄', len(reports_of(google)) == before + 1 and doc['title'] == '주간 보고 — 2026-12-07 ~ 2026-12-11' and google.files[doc['parentId']]['title'] == D.SETUP_PAGE and -1 not in heads and heads == sorted(heads)
       and f'합계 {truth["생산량"]["합계"]}' in doc['text'] and f'{against["생산량"]:+}%' in doc['text'] and '유압 호스 교체(12/8)' in doc['text'] and '팀장 부탁 — 12/3 2호기' in doc['text'], doc['text'][:600])
+    look = list(zip(doc['text'].split('\n'), doc['marks']))
+    c('[O17] 만든 문서가 글만 이어지지 않음 — 네 칸은 제목 모양, 그 아래는 목록, 「##」 「- 」 기호는 글에 남지 않음', [x for x, m in look if m['style'].startswith('HEADING')] == ['이번 주 실적', '한 일', '문제와 조치', '다음 주 할 일']
+      and all(m['bullet'] for _, m in look if not m['style'].startswith('HEADING')) and not re.search(r'(?m)^(#|- )', doc['text']), look)
     c('[O17] 지메일 초안 하나 — 받는 사람은 연락처의 팀장, 제목은 보고서 제목, 보낸 메일 0 · 공유 0', [(d['to'], d['subject'], d.get('cc')) for d in google.drafts] == [([D.TEAM_LEAD], doc['title'], None)]
       and not google.sent and not google.shared, google.drafts)
     kept = ' '.join(p.read_text(encoding='utf-8') for p in (ref / 'output').rglob('*.json'))
@@ -1106,7 +1118,7 @@ def _office_afternoon(c, built, out, lab, google, web, relay):
     code, text = lab.run(keyless, 'chat', *said_of(command_8), home=out / 'home-empty3')
     t, seq = office_trace(keyless)
     c('[O20] 키 · 로그인 없이 같은 대화 — 구글 도구와 계산 프로그램은 녹화 때의 결과로(서버 · LLM에 닿지 않음), 같은 답', code == 0 and t and t['request']['answers'] == 'kept'
-      and {r['tool'] for r in runs(t) if r.get('replayed')} == {'search_files', 'get_values', 'read_doc', 'search_threads', 'get_thread', 'read_doc', 'run_skill_script', 'create_file', 'update_doc', 'create_draft'}
+      and {r['tool'] for r in runs(t) if r.get('replayed')} == {'search_files', 'get_values', 'read_doc', 'search_threads', 'get_thread', 'read_doc', 'run_skill_script', 'create_file', 'create_draft'}
       and web.mcp_calls() == calls and relay.count == relayed and t['final_answer'] == final_8, (code, text[-800:]))
     c('[O20] 오후의 일은 노션을 건드리지 않음', len(notion.writes) == notes['쓴 것'], notion.writes[notes['쓴 것']:])
 
@@ -1261,8 +1273,9 @@ def _office_inputs(c, built, out, lab, google, web, relay):
     inside = {f['title']: f for f in google.files.values() if folder and f['parentId'] == folder[0]['id']}
     sheets = {t: [[str(x) for x in r] for r in [D.COLUMNS, *rows]] for _, t, rows in D.WEEKS.values()}
     docs = {D.MEMOS[k][1]: D.memo_text(k) for k in D.MEMOS} | {D.REPORT_FORM_TITLE: D.REPORT_FORM}
-    c('[O29] 다시 치면 — 폴더 하나 안에 주마다의 실적 시트 · 업무 메모 문서 · 양식이 원자료 그대로, 있던 시트는 그대로', code == 0 and len(folder) == 1
-      and sorted(inside) == sorted([*sheets, *docs]) and all(inside[t]['rows'] == rows for t, rows in sheets.items()) and all(inside[t]['text'] == x for t, x in docs.items())
+    c('[O29] 다시 치면 — 폴더 하나 안에 주마다의 실적 시트 · 업무 메모 문서 · 양식이 원자료 그대로(문서의 제목 · 목록은 모양으로, 기호는 남지 않음), 있던 시트는 그대로', code == 0 and len(folder) == 1
+      and sorted(inside) == sorted([*sheets, *docs]) and all(inside[t]['rows'] == rows for t, rows in sheets.items()) and all((inside[t]['text'], inside[t]['marks']) == FK.from_markdown(x) for t, x in docs.items())
+      and not any(re.search(r'(?m)^(#|- )', inside[t]['text']) for t in docs) and [x for x, m in zip(inside[D.REPORT_FORM_TITLE]['text'].split('\n'), inside[D.REPORT_FORM_TITLE]['marks']) if m['style'] == 'HEADING_2'] == ['이번 주 실적', '한 일', '문제와 조치', '다음 주 할 일']
       and text.count('그대로  ') == 5 and text.count('올림    ') == 4 and f'folders/{folder[0]["id"]}' in text, (code, text[-900:]))
     count, google.late = len(google.files), 600      # 실물 드라이브는 갓 만든 문서를 폴더로 찾으면 몇 분 늦게 보여 준다
     code, text = lab.run(ref, 'setup', 'drive')

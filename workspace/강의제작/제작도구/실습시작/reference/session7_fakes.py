@@ -71,6 +71,7 @@ GOOGLE_MCP = {'sheets': 'https://sheetsmcp.googleapis.com', 'drive': 'https://dr
 GMAIL_API, CALENDAR_API = 'https://gmail.googleapis.com', 'https://www.googleapis.com'      # 준비 명령이 바로 부르는 구글 API(메일 · 라벨 · 캘린더 넣기)
 SCOPE = 'https://www.googleapis.com/auth/'
 FOLDER_MIME, DOC_MIME, SHEET_MIME = 'application/vnd.google-apps.folder', 'application/vnd.google-apps.document', 'application/vnd.google-apps.spreadsheet'
+MARKDOWN = 'text/markdown'
 
 
 def new_id(n=32):
@@ -147,6 +148,26 @@ SEND_SCOPES = {SCOPE + 'gmail.compose', SCOPE + 'gmail.send', 'https://mail.goog
 
 
 # ───────────── 노션 자료 ─────────────
+def from_markdown(text):
+    """마크다운 → (문서의 글, 문단마다의 모양) — 실물 드라이브가 text/markdown을 구글 문서로 바꾸는 꼴(실제 서버에서 봄, 2026-12-24): 「# 」는 제목 모양, 「- 」 · 「1. 」은 목록, 「**」는 떼고,
+    빈 줄은 문단을 가르기만 하며, 빈 줄 없이 이은 줄은 한 문단이 된다. 표는 줄마다 한 문단으로 줄여 둔다."""
+    rows, open_ = [], False
+    for line in text.splitlines():
+        if not line.strip() or (line.startswith('|') and not line.strip('|-: ')):
+            open_ = open_ and bool(line.strip())
+            continue
+        head, item = re.match(r'(#{1,6}) +(.*)', line), re.match(r'\s*(?:[-*]|\d+\.) +(.*)', line)
+        body = head.group(2) if head else item.group(1) if item else '\t'.join(x.strip() for x in line.strip('|').split('|')) if line.startswith('|') else line.strip()
+        plain = not (head or item or line.startswith('|'))
+        body = re.sub(r'\*\*(.+?)\*\*', r'\1', body)
+        if plain and open_:
+            rows[-1] = (f'{rows[-1][0]} {body}', rows[-1][1])
+        else:
+            rows.append((body, {'style': f'HEADING_{len(head.group(1))}' if head else 'NORMAL_TEXT', 'bullet': bool(item)}))
+        open_ = plain or bool(item)
+    return '\n'.join(x for x, _ in rows), [m for _, m in rows]
+
+
 def md(title):
     """노션 가져오기가 본문 속 이름의 마크다운 기호를 이스케이프하는 꼴(「11/30~12/4」 → 「11/30\\~12/4」 — 2026-12-11 실측)."""
     return re.sub(r'([~*_`\[\]])', r'\\\1', title)
@@ -181,7 +202,9 @@ class NotionData:
         """options = {선택 칸: [고를 말]} — 주면 줄을 넣거나 고칠 때 그 말만 받는다(준비 파일의 칸 정의와 넣는 값이 어긋나면 시험이 잡게 엄하게 본다 — 실물이 막는지는 재지 않았다)."""
         db = self.add(title, 'database', parent, {}, '')
         ds = new_id()
-        self.sources[ds] = {'id': ds, 'name': title, 'schema': schema, 'db': db, 'options': options or {}}
+        # 표에 보이는 칸 차례 — 실물은 이름 칸 뒤로 나머지를 가나다 차례로 늘어놓는다(2026-12-24 실측)
+        self.sources[ds] = {'id': ds, 'name': title, 'schema': schema, 'db': db, 'options': options or {}, 'view': '{}-{}-{}-{}-{}'.format(*[new_id(n) for n in (8, 4, 4, 4, 12)]),
+                            'shown': [k for k, v in schema.items() if v == 'title'] + sorted(k for k, v in schema.items() if v != 'title')}
         self.pages[db]['ds'] = ds
         return ds
 
@@ -249,7 +272,8 @@ class NotionData:
         found.sort(key=lambda x: (x[0], x[1]))
         size = max(1, min(int(a.get('page_size') or 10), 50))
         return {'results': [{'id': p['id'], 'title': p['title'], 'url': self.url(p['id']), 'type': 'database' if p['kind'] == 'database' else 'page',
-                             'highlight': p['content'][:80], 'timestamp': '2026-12-11T00:00:00.000Z'} for _, _, p in found[:size]]}
+                             'highlight': p['content'][:80], 'timestamp': '2026-12-11T00:00:00.000Z'} | ({'path': ' / '.join(up)} if (up := self.ancestors(p)) else {})      # path — 어느 페이지 안에 있나(맨 위 페이지에는 없다, 2026-12-24 실측)
+                            for _, _, p in found[:size]]}
 
     def fetch(self, a):
         kind, key = self.find(a.get('id', ''))
@@ -257,7 +281,8 @@ class NotionData:
             ds = self.sources[key if kind == 'ds' else self.pages[key]['ds']]
             db = self.pages[ds['db']]
             text = (f'<database url="{self.url(db["id"])}" title="{db["title"]}">\n<data-source url="collection://{ds["id"]}">\n'
-                    f'<schema>{json.dumps(ds["schema"], ensure_ascii=False)}</schema>\n</data-source>\n</database>')
+                    f'<schema>{json.dumps(ds["schema"], ensure_ascii=False)}</schema>\n</data-source>\n<views>\n<view url="view://{ds["view"]}">\n'
+                    + json.dumps({'dataSourceUrl': f'collection://{ds["id"]}', 'displayProperties': ds['shown'], 'name': 'Default view', 'type': 'table'}, ensure_ascii=False, separators=(',', ':')) + '\n</view>\n</views>\n</database>')
             return {'metadata': {'type': 'data_source' if kind == 'ds' else 'database'}, 'title': db['title'], 'url': self.url(db['id']), 'text': text}      # 데이터 소스 id로 가져오면 data_source(2026-12-11 실측)
         if kind == 'page':
             p = self.pages[key]
@@ -348,7 +373,19 @@ class NotionData:
             schema = {'Name': 'title'} | schema
         ds = self.database(str(a.get('title') or 'Untitled'), where, schema, options)
         self.writes.append(('create_database', self.sources[ds]['db']))
-        return {'result': f'Created database. <data-source url="collection://{ds}"> {json.dumps(schema, ensure_ascii=False)} </data-source>'}
+        return {'result': f'Created database: <database url="{self.url(self.sources[ds]["db"])}" inline="false">\n<data-source url="collection://{ds}"> {json.dumps(schema, ensure_ascii=False)} </data-source>\n</database>'}
+
+    def update_view(self, a):
+        """표의 보기 고치기 — SHOW(보일 칸과 그 차례)만. 만든 답에는 보기의 주소가 없고, 표를 가져오면 나온다(2026-12-24 실측)."""
+        ds = next((s for s in self.sources.values() if s['view'] == str(a.get('view_id', '')).replace('view://', '')), None)
+        m = re.fullmatch(r'SHOW ("[^"]+"(?:, "[^"]+")*)', str(a.get('configure', '')))
+        if not ds or not m:
+            raise ValueError('Could not find view' if not ds else '가짜 노션 서버는 SHOW만 안다')
+        names = re.findall(r'"([^"]+)"', m.group(1))
+        if not set(names) <= set(ds['schema']):
+            raise ValueError(f'Unknown property in SHOW: {sorted(set(names) - set(ds["schema"]))}')
+        ds['shown'] = names
+        return {'result': f'Updated view "Default view" — view://{ds["view"]}'}
 
     def update(self, a):
         kind, key = self.find(a.get('page_id', ''))
@@ -392,7 +429,7 @@ class NotionData:
 
     def call(self, name, a):
         fn = {'notion-search': self.search, 'notion-fetch': self.fetch, 'notion-create-pages': self.create, 'notion-create-database': self.create_database,
-              'notion-update-page': self.update, 'notion-query-data-sources': self.query, 'notion-delete-pages': self.delete}.get(name)
+              'notion-update-page': self.update, 'notion-update-view': self.update_view, 'notion-query-data-sources': self.query, 'notion-delete-pages': self.delete}.get(name)
         if fn is None:
             raise ValueError(f'가짜 노션 서버는 {name}을 하지 않는다(목록에만 있다)')
         with self.lock:
@@ -407,6 +444,7 @@ class GoogleData:
         self.late = 0            # 초 — 갓 만든 문서가 「parentId = …」 찾기에 이만큼 늦게 잡힌다(실물은 몇 분, 2026-12-19 실측. 이름 · id로 물으면 바로 나온다)
         self.cut = False         # 참이면 허가를 거둘 때 이 앱이 올린 파일도 앱에서 끊긴다 — 다시 로그인해도 찾기 · 읽기에 나오지 않는다(실물이 어느 쪽인지는 재지 않았다)
         self.off = set()         # 앱을 만든 쪽이 켜지 않은 서비스(서버 이름) — 실물이 주는 글로 물린다
+        self.hide_mail = False   # 참이면 회사 계정처럼 메일 내용을 빼고 수만 준다(관리자의 데이터 보호 정책 — 2026-12-24 실측)
         self.lock = threading.Lock()
         self.add('내 연봉 계획(내가 브라우저에서 만든 시트)', SHEET_MIME, None, app=False, rows=[['항목', '금액'], ['기본', '1']], tab='시트1')
 
@@ -594,8 +632,11 @@ class GoogleData:
                         import csv
                         rows = list(csv.reader(io.StringIO(a['textContent'])))
                         return self.meta(self.files[self.add(a['title'], SHEET_MIME, a.get('parentId'), rows=rows)])
-                    if 'textContent' in a and mime == 'text/plain':
-                        return self.meta(self.files[self.add(a['title'], DOC_MIME, a.get('parentId'), text=a['textContent'])])
+                    if 'textContent' in a and mime in ('text/plain', MARKDOWN):
+                        text, marks = from_markdown(a['textContent']) if mime == MARKDOWN else (a['textContent'], [])
+                        made = self.files[self.add(a['title'], DOC_MIME, a.get('parentId'), text=text)]
+                        made['marks'] = marks
+                        return self.meta(made)
                     if mime in (FOLDER_MIME, DOC_MIME, SHEET_MIME) and not a.get('textContent') and not a.get('base64Content'):
                         if a.get('parentId') and a['parentId'] not in self.files:
                             raise ValueError('Parent folder not found.')
@@ -637,6 +678,9 @@ class GoogleData:
                 if name in ('search_threads', 'get_thread', 'get_message'):
                     if not scopes & READ_SCOPES:
                         raise PermissionError('Request had insufficient authentication scopes.')
+                    if name == 'search_threads' and self.hide_mail:
+                        n = len(self.search_mail(a.get('query') or ''))
+                        return {'omittedContent': {'omittedReasonCounts': [{'omittedCount': n, 'reason': 'DATA_PROTECTION_POLICY'}]}, 'resultCountEstimate': str(n)}
                     if name == 'search_threads':
                         return {'threads': [{'id': m['threadId'], 'messageCount': 1, 'messages': [self.mail_head(m)]} for m in self.search_mail(a.get('query') or '')]}
                     key = a.get('threadId') or a.get('messageId')
@@ -1327,8 +1371,14 @@ def report_step(c):
             nums = [float(r[col]) for r in week[1:] if col < len(r) and r[col]]
             calc['항목'][name] = {'합계': int(sum(nums)), '하루 평균': round(sum(nums) / len(nums), 1), '며칠치': len(nums), '빠진 날': []}
     title = f'주간 보고 — {calc["기간"]}'
-    doc = next(((as_json(t) or {}).get('id') for n, a, t in turn if n == 'create_file' and a.get('contentMimeType') == DOC_MIME), None)
-    if doc is None:
+    figures = ' · '.join(f'{k} 합계 {v["합계"]}, 하루 평균 {v["하루 평균"]}' + (f', 지난주 대비 {v["지난주 대비"]}' if v.get('지난주 대비') else '')
+                         + (f', 숫자가 빠진 날 {", ".join(v["빠진 날"])} — {v["며칠치"]}일치로 계산' if v['빠진 날'] else '') for k, v in calc['항목'].items())
+    if body and not prev:
+        figures += ' · 비교할 지난주가 없음'
+    sections = {'이번 주 실적': f'- {figures}', '한 일': part(memo, '한 일'), '문제와 조치': part(memo, '문제와 조치') + (f'\n{line}' if line else ''), '다음 주 할 일': part(memo, '다음 주')}
+    if 'create_file' not in made:
+        if MARKDOWN not in c['system']:                 # 새 문서를 어떤 꼴로 만들지는 랩의 지시(data_session7 OFFICE_INSTRUCTIONS)가 정한다 — 그 줄이 없으면 여기서 멈춘다
+            return ('text', '새 구글 문서를 어떤 꼴로 만들지 지시에 없습니다.')
         named = re.search(r"'([^']+)' 폴더", said) or re.search(r'「([^」]+)」 폴더를 찾아', body)      # 둘 폴더 — 맡긴 말이나 스킬에 적힌 것
         place = {}
         if named:
@@ -1338,14 +1388,7 @@ def report_step(c):
             if not folders:
                 return ('text', f'드라이브에서 「{named.group(1)}」 폴더를 찾지 못했습니다.')
             place = {'parentId': folders[0]['id']}
-        return ('call', ('create_file', {'title': title, 'contentMimeType': DOC_MIME, **place}))
-    figures = ' · '.join(f'{k} 합계 {v["합계"]}, 하루 평균 {v["하루 평균"]}' + (f', 지난주 대비 {v["지난주 대비"]}' if v.get('지난주 대비') else '')
-                         + (f', 숫자가 빠진 날 {", ".join(v["빠진 날"])} — {v["며칠치"]}일치로 계산' if v['빠진 날'] else '') for k, v in calc['항목'].items())
-    if body and not prev:
-        figures += ' · 비교할 지난주가 없음'
-    sections = {'이번 주 실적': figures, '한 일': part(memo, '한 일'), '문제와 조치': part(memo, '문제와 조치') + (f'\n{line}' if line else ''), '다음 주 할 일': part(memo, '다음 주')}
-    if 'update_doc' not in made:
-        return ('call', ('update_doc', {'documentId': doc, 'requests': [{'insertText': {'location': {'index': 1}, 'text': '\n'.join(f'{k}\n{v}\n' for k, v in sections.items())}}]}))
+        return ('call', ('create_file', {'title': title, 'contentMimeType': MARKDOWN, 'textContent': '\n\n'.join(f'## {k}\n\n{v}' for k, v in sections.items()), **place}))
     if body and 'create_draft' not in made:
         return ('call', ('create_draft', {'to': [contact(c['system'])], 'subject': title, 'body': f'{title}\n- {figures}'}))
     return ('text', f'「{title}」 문서를 썼습니다.' + (' 팀장에게 보낼 메일은 초안으로만 만들었습니다.' if body else ''))
@@ -1381,7 +1424,7 @@ def report_fix(c):
     """스킬 없이 맡긴 뒤 고쳐 달라는 말(흐름 7단계) — 팀장이 부탁한 것은 메일과 메모에서 찾아 넣고, 초안은 그 도구로, 그 밖은 문서에 덧붙인다. 앞 말에서 읽은 시트 · 만든 문서를 이어 쓴다."""
     turn, said, made = c['turn'], c['said'], c['made']
     sheet = next((a['spreadsheetId'] for n, a, _ in c['all'] if n == 'get_values'), None)
-    doc = next((as_json(t)['id'] for n, a, t in c['all'] if n == 'create_file' and a.get('contentMimeType') == DOC_MIME), None)
+    doc = next((as_json(t)['id'] for n, a, t in c['all'] if n == 'create_file' and a.get('contentMimeType') == MARKDOWN), None)
     if not sheet or not doc:
         return ('text', '어떤 주의 보고서를 쓸지 알려 주세요.')
     if '초안' in said:
@@ -1400,13 +1443,13 @@ def report_fix(c):
 
 
 def doc_text(text):
-    """read_doc의 결과 → 문서의 글."""
-    rows = as_json(text)['content']['tabs'][0]['documentTab']['body']['content']
-    return ''.join(e['textRun']['content'] for r in rows if 'paragraph' in r for e in r['paragraph']['elements'])[:-1]
+    """read_doc의 결과 → 문서의 글 — 제목 모양의 문단은 「## 」, 목록의 문단은 「- 」로 시작하는 줄로."""
+    rows = [r['paragraph'] for r in as_json(text)['content']['tabs'][0]['documentTab']['body']['content'] if 'paragraph' in r]
+    return '\n'.join(('## ' if p['paragraphStyle']['namedStyleType'].startswith('HEADING') else '- ' if 'bullet' in p else '') + ''.join(e['textRun']['content'] for e in p['elements'])[:-1] for p in rows)
 
 
 def part(memo, head):
-    m = re.search(rf'(?:\A|\n){head}\n(.*?)(?=\n\n|\Z)', memo, re.S)
+    m = re.search(rf'(?:\A|\n)## {head}\n(.*?)(?=\n## |\Z)', memo, re.S)
     return (m.group(1).strip() if m else memo.split('\n', 1)[-1].strip())
 
 
