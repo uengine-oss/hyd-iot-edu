@@ -7,7 +7,7 @@
                                       workspace = 지금 모습 그대로(--만이면 준 경로만), main = 준 경로만. origin이 앞서면 멈춘다.
                                       규칙 문서(지침 · 의뢰 틀 · .claude · CLAUDE.md · AGENTS.md · README · 남은일)가 바뀌면 가리킴검사 오류 0일 때만 붙는다
     push [main]                       작업 자료(workspace)를 올린다 — commit한 뒤 묻지 않고 바로. main은 학생 PC가 받는 판이라 사용자에게 물은 뒤
-                                      `push main`으로만 함께 올린다. origin에 없는 커밋마다 키 검사 0일 때만 올리고, 끝에 이력 크기(7 GB 넘으면 경고)
+                                      `push main`으로만 함께 올린다. origin에 없는 커밋마다 키 검사 0일 때만 올리고, 끝에 이번에 올린 크기를 말한다
     pull                              origin/workspace를 받아 제자리에 푼다. 이 PC가 손대지 않은 파일만 원격 판으로 바꾸고, 이 PC 판(미커밋 ·
                                       올리지 않은 커밋)은 디스크에 둔다 — 갈라졌으면 로컬 끝을 origin으로 옮기고 그 커밋 파일은 다음 commit에 들어간다.
                                       둘 다 바꾼 글 파일은 서로 다른 줄만 고쳤으면 세 판으로 합쳐 디스크에 두고(이 PC의 고침은 미커밋으로 남는다),
@@ -50,7 +50,6 @@ ROOT = _toplevel()
 BRANCH = "workspace"
 SCAN = ROOT / "workspace" / "secret_scan.py"
 RULES_CHECK = ROOT / "workspace" / "강의제작" / "제작도구" / "검사" / "가리킴검사.py"   # 커밋에 든 경로를 받아, 규칙 문서가 들었으면 끊긴 가리킴을 잰다(어느 문서를 재는지는 그 도구가 정한다)
-SIZE_LIMIT = 7_000_000_000
 VIDEO_DIR = "workspace/강의제작/산출물/영상/"
 WORK = ROOT / "작업"
 CLOUD_WORK = ROOT / "workspace" / "강의제작" / "제작도구" / "근거"   # 클라우드 작업 폴더의 부모 — VM이 회수돼도 커밋으로 남는다(CLAUDE.md 7절)
@@ -516,15 +515,6 @@ def check_rules(old, new):
         sys.exit(f"{r.stdout}{r.stderr}\n가리킴검사에 걸렸다 — 커밋하지 않았다(위 목록을 고친 뒤 다시)")
 
 
-def repo_size_note():
-    """push 뒤 저장소 이력 크기. 이력은 줄지 않으므로 커지는 것을 세션마다 보이게 한다(CLAUDE.md 2절의 7GB 기준)."""
-    size = int(git("rev-list", "--disk-usage", "--objects", f"origin/{BRANCH}").strip())
-    note = f"workspace 이력 {size / 1e9:.2f} GB"
-    if size > SIZE_LIMIT:
-        note += f" — {SIZE_LIMIT / 1e9:.0f} GB를 넘었다. 새 영상은 Release 「영상」에 두고, 이력을 키우는 다른 큰 파일이 있으면 사용자에게 알린다"
-    return note
-
-
 def edited_by(session_id):
     """guide_gate.py가 적은, 이 세션(main 에이전트)이 고친 작업 폴더 경로(저장소 기준). 상태 파일이 없으면 빈 목록."""
     f = HOOK_STATE / f"{session_id}__main.json"
@@ -631,6 +621,7 @@ def push(with_main=False):
             sys.exit(f"{ref}: 올릴 커밋에서 키 검사에 걸렸다 — push하지 않았다. 그 커밋은 이력으로 공개되므로 키를 지우는 커밋을 더해서는 풀리지 않는다 — "
                      f"올리지 않은 커밋을 다시 만들거나(강제 push 없음), 이미 퍼졌으면 그 키를 바꾼다")
     before = fetch_origin()
+    added = int(git("rev-list", "--disk-usage", "--objects", f"{before}..{tip()}").strip())       # 이력 전체를 세면 한 번에 1분이 걸린다(12 GB)
     try:
         git("push", "origin", *refs)
     except SystemExit:                          # 여러 세션이 저마다 올린다 — 원격 끝이 그 사이 움직였을 때만 한 번 더, 그 밖의 실패는 그대로 낸다
@@ -645,7 +636,7 @@ def push(with_main=False):
     left = git("log", "--format=%h %s", "origin/main..main").splitlines()
     if left:
         print("main은 올리지 않았다 — 학생이 받는 판이라 사용자에게 물은 뒤 `push main`으로 올린다:\n" + "\n".join("  " + line[:100] for line in left))
-    print(repo_size_note())
+    print(f"작업 자료 {added / 1e6:.1f} MB를 올렸다 — 이력은 다시 줄지 않는다(CLAUDE.md 2절)")
 
 
 def live_text(task):
