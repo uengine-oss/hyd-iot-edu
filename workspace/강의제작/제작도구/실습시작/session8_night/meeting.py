@@ -171,7 +171,7 @@ def again(args):
     first = json.loads((A.ROOT / 'output/trace' / f'{nights.tag()}--incident-{asked["incident"]}.json').read_text(encoding='utf-8'))
     span = nights.span()
     messages = [m for s in first['steps'] for m in s['sent']['new_messages']] + [{'role': 'assistant', 'content': first['final_answer']}]
-    message = (f'회의에 낼 보고서를 쓰던 종합 에이전트가 물었습니다. 앞에서 조사한 기록은 위에 그대로 있습니다. 모자란 것만 더 찾아보고, 본 값과 때를 넣어 두세 문장으로 답해 주세요. JSON으로 쓰지 않습니다. '
+    message = (f'회의에 낼 보고서를 쓰던 종합 에이전트가 물었습니다. 앞에서 조사한 기록은 위에 그대로 있습니다. 모자란 것만 더 찾아보고, 본 값과 때를 넣어 두세 문장으로 답해 주세요. 빠르기와 닿을 시각은 도구가 셈한 값만 적고, 직접 셈하지 않습니다. JSON으로 쓰지 않습니다. '
                f'{nights.workdays()}. 이 밤의 값 기록은 {span[0].isoformat()}부터 {span[1].isoformat()}까지 있습니다.\n\n{asked["question"]}')
     j = team.job(asked['incident'], message, f'사건 {asked["incident"]}에게 다시 물음', 'report')
     j['run_name'] = f'{nights.tag()}--ask-{int(args.targets[0])}'
@@ -201,10 +201,25 @@ def decided():
     return out
 
 
+def decided_lines(done):
+    return [f'- {" · ".join(map(nights.called, a.split(" · ")))} {t}: {said}' for (a, t), said in done.items()]
+
+
+def settled(plan, done):
+    """정비를 모두 회의에서 정한 사건의 번호 — 지금 어떻게 할지도 그때 함께 정했다. 다시 묻지 말라고 글로만 부탁하면 세 번에 두 번은 또 물어서, 맡기는 글에서 그 칸을 바꿔 넘긴다."""
+    works = {}
+    for w in plan['오늘'] + plan['미룸']:
+        works.setdefault(w['사건'], []).append((w['설비'], w['정비']) in done)
+    return {n for n, got in works.items() if all(got)}
+
+
 def lead_message(answers, plan):
     rows = {i['incident']: i['rows'] for i in team.load_incidents()}
     head = lambda n: ' · '.join(dict.fromkeys(f'{nights.called(r["asset"])}({r["asset"]}, {r["line"]})' for r in rows[n])) + '\n- 울린 경보: ' + ', '.join(f'{r["time"][11:16]} {r["asset"]} {r["message"].split(" — ")[0]}' for r in rows[n])
-    cards = [f'사건 {a["incident"]} ({a["status"]}) — {head(a["incident"])}\n' + ('\n'.join(f'- {k}: {json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v}' for k, v in a['answer'].items()) or f'- {a.get("why", "")}') for a in answers]
+    done = decided()
+    over = settled(plan, done)
+    told = lambda a: {k: '회의에서 이미 정했다' if k == '지금 할 조치' and a['incident'] in over else v for k, v in a['answer'].items()}
+    cards = [f'사건 {a["incident"]} ({a["status"]}) — {head(a["incident"])}\n' + ('\n'.join(f'- {k}: {json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v}' for k, v in told(a).items()) or f'- {a.get("why", "")}') for a in answers]
     names = lambda w: ' · '.join(map(nights.called, w["설비"].split(' · ')))
     line = lambda w: f'- {names(w)} · {w["정비"]} · {w["정비 시간"]:g}시간 — {w["까닭"]}'
     later = lambda w: f'{line(w)} (답에 쓸 번호 {w["key"]})'
@@ -212,7 +227,7 @@ def lead_message(answers, plan):
             + f'{nights.workdays()}. 회의는 오늘 {MEETING}에 시작하고, 정비팀은 회의가 끝나야 움직입니다.\n\n'
             + '\n\n'.join(cards) + f'\n\n오늘 할 정비({plan["오늘 쓴 시간"]:g}시간 / 쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간)\n' + '\n'.join(map(line, plan['오늘']))
             + '\n\n다음 근무일로 미룬 정비\n' + ('\n'.join(map(later, plan['미룸'])) or '- 없음')
-            + (('\n\n회의에서 이미 정한 정비 — 다시 정해 달라고 하지 않습니다. 이 설비를 지금 어떻게 할지(답의 「지금 할 조치」)도 회의에서 함께 정했으니 「정할 것」에 넣지 않습니다\n' + '\n'.join(f'- {" · ".join(map(nights.called, a.split(" · ")))} {t}: {said}' for (a, t), said in done.items())) if (done := decided()) else '')
+            + (('\n\n회의에서 이미 정한 정비 — 다시 정해 달라고 하지 않습니다. 이 설비를 지금 어떻게 할지(답의 「지금 할 조치」)도 회의에서 함께 정했으니 「정할 것」에 넣지 않습니다\n' + '\n'.join(decided_lines(done))) if done else '')
             + '\n\n이미 오늘 잡혀 있는 정비\n' + ('\n'.join(f'- {names(w)} {w["정비"]}' for w in plan['이미 잡힘']) or '- 없음')
             + ('\n\n앞에서 되물어서 받은 답\n' + '\n'.join(f'- 사건 {a["incident"]}에게 「{a["question"]}」 → {a["answer"]}' for a in ASKED) if ASKED else ''))      # 고쳐 쓸 때도 이 답을 읽어야 되물어 알아낸 것을 지우지 않는다
 
@@ -315,6 +330,7 @@ def spoken(v, names=None):
             return m[0]
         return on(day) if -3 <= (day - night).days <= 31 else m[0]
     v = re.sub(r'(20\d\d-\d\d-\d\d)[T ](\d\d):(\d\d)(?::\d\d)?(?:\+09:00)?', lambda m: clock(date.fromisoformat(m[1]), m[2], m[3]), v)
+    v = re.sub(r'(?<![\d.~:-])(\d\d-\d\d)~(\d\d-\d\d)(?![\d~:-])', lambda m: '~'.join(re.sub(r'(\d\d)-(\d\d)', short, x) for x in m.groups()), v)      # 12-08~12-09
     return re.sub(r'(?<![\d.~:-])(?:20\d\d-)?(\d\d)-(\d\d)(?![\d~:-])(?!\s*(?:mm|cm|%|℃|bar|kW|L/|시간|분|초|번))(?:\([월화수목금토일]\))?', short, v)      # 10-15 mm처럼 단위가 붙은 것은 날짜가 아니다
 
 

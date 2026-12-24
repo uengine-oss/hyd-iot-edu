@@ -261,6 +261,9 @@ def request(args):
     code = A.run_jobs([j], args)
     trace = json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8'))
     called = [(r.get('arguments') or {}) for s in trace['steps'] for r in s.get('tool_runs', []) if r.get('tool') == CREATE and r.get('status') == 'ok']
+    records = sum(r.get('tool') == 'write_incident_record' and r.get('status') == 'ok' for s in trace['steps'] for r in s.get('tool_runs', []))
+    if records:                                                         # 승인 없이 한 일도 보이게 한다 — 무엇이 멈추고 무엇이 바로 됐는지
+        A.say(f'사건 기록 {records}건은 사람에게 묻지 않고 바로 남겼습니다.')
     waiting = {k: e for k, e in already().items() if k in todo}
     left = [k for k in todo if k not in waiting and k not in {(c.get('asset'), c.get('task')) for c in called}]
     if len(waiting) < len(todo) - len(left):

@@ -120,7 +120,7 @@ def judge_actions(asset: str, alarm_time: str) -> dict:
         asset: 설비 코드(예: HYD-02).
         alarm_time: 판단할 때의 시각 — 경보 시각이나 그 뒤의 시각(예: 2026-12-04T01:04:55+09:00).
     """
-    from data.judge import decide
+    from data.judge import decide, forecast
     try:
         now = nights.iso(alarm_time)
         if not any(a['asset'] == asset and a['pattern'] == 'COOLER_DEGRADATION' and a['time'] <= now for a in nights.alarms()):
@@ -134,6 +134,9 @@ def judge_actions(asset: str, alarm_time: str) -> dict:
     running = read_deadlines(asset, now).get('orders')
     if not (found and status and ambient and running):
         return {'error': '판단에 넣을 자료(조치 후보 · 설비 상태 · 캐비닛 온도 · 돌고 있는 생산 오더)를 다 모으지 못했습니다.'}
+    if not {i for i, _, _ in found} & set(forecast.settings()):       # 물로 식히는 설비의 조치는 판단 기능의 설정표에 없다 — 팬의 식으로 셈한 예상을 내주지 않는다
+        return {'error': f'{asset}의 조치({" · ".join(name for _, name, _ in found)})는 판단 기능의 설정표에 없어 판단하지 않았습니다. 이 기능은 팬으로 식히는 설비의 유온만 셈합니다. '
+                         '이 설비의 조치는 그래프의 조치 방법에서 고르고, 해도 되는지는 판정받지 못했다고 적으세요.'}
     s, order = status[-1], next(r for r in nights.rows(nights.ROOT / 'data/business/orders.csv') if r['order_id'] == running[0]['order_id'])
     facts = {'설비코드': asset, '후보': [{'조치': i, '조치_종류': kind} for i, _, kind in found], '운전_모드': s['operating_mode'], '팬100_연속_시간': float(s['fan_full_speed_hours']),
              '지금_설정': {'팬_속도': float(s['fan_speed_pct']), '펌프_부하': float(s['pump_load_pct'])}, '쿨러_상태': float(s['cooler_health']), '주변_온도': ambient[-1][1],
@@ -144,4 +147,6 @@ def judge_actions(asset: str, alarm_time: str) -> dict:
         return {'error': f'판단 기능이 판단하지 않았습니다 — {why}'}
     answer = json.loads(json.dumps(answer, ensure_ascii=False).replace('안전(인터록 여유)', '이 조치를 했을 때 저절로 멈추는 온도까지 남을 여유')
                         .replace('지금_설정_그대로면', '지금_설정을_그대로_두면_예상_유온_℃'))      # 무엇의 값인지, 지금인지 예상인지 헷갈리지 않게 이름에 적는다
-    return {'조치_이름': {i: name for i, name, _ in found}, '판단에_쓴_때': now, '판단_기능이_낸_것': answer, '넣은_입력_데이터': facts, '알림': f'{now[11:16]}의 상태로 셈한 예상이다. 그 뒤에 값이나 설정이 달라졌으면 지금의 예상이 아니다. 지금 유온과 지금 여유는 값 기록에서 읽어 적는다.'}
+    return {'조치_이름': {i: name for i, name, _ in found}, '판단에_쓴_때': now, '판단_기능이_낸_것': answer, '넣은_입력_데이터': facts, '알림': f'{now[11:16]}의 상태로 셈한 예상이다. 그 뒤에 값이나 설정이 달라졌으면 지금의 예상이 아니다. 지금 유온과 지금 여유는 값 기록에서 읽어 적는다. '
+            '예상 유온은 그 설정으로 계속 돌리면 끝에 가서 닿는 온도를 식으로 셈한 것이다 — 몇 시간 뒤인지는 셈하지 않고, 잰 유온과는 몇 도 다를 수 있다. 조치끼리 견주는 데 쓰고, 해도 되는지는 판정을 따른다.'
+            + ('' if s['operating_mode'] != '정지' else ' 이때 설비는 멈춰 있다 — 예상 유온은 고치지 않고 이 상태 그대로 다시 돌렸을 때의 값이다. 멈춰서 식은 지금 유온과 견주지 않고, 쿨러를 고친 뒤의 예상으로도 쓰지 않는다(고친 뒤에는 돌려 보고 다시 잰다).')}

@@ -48,7 +48,7 @@ def run(query, params=None, read_only=False):
         return {'columns': [], 'rows': sorted([N[r['b']]['id'], N[r['b']]['name'], N[r['b']]['actionType']] for r in G['rels'] if r['type'] == 'MITIGATED_BY' and f'SOP-{water}-' in r['b'])}
     return {'columns': ['x'], 'rows': [['가짜']]}
 '''
-bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': '', 'fix': '', 'silent': False}
+bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': '', 'fix': '', 'silent': False, 'more': False, 'cut': '', 'keep': False}
 lock = threading.Lock()
 
 
@@ -115,13 +115,19 @@ class Relay(BaseHTTPRequestHandler):
                 return ask(call(1, 'read_values', {'asset': 'HYD-03', 'tag': 'CE', 'start': '2026-12-04T04:00:00+09:00', 'end': '2026-12-04T06:00:00+09:00'}))
             if '「이어지는 것 1」 줄' in user and state['silent']:
                 return say({'짚은 것': '판정 칸을 빠뜨렸다'})
-            wrong = re.search(r'「미룸 5-1」 줄\n.*미뤄도 된다', user) or ('조사한 답에 없는 숫자다 — 9.99' in user)
+            wrong = re.search(r'「미룸 5-1」 줄\n.*미뤄도 된다', user) or ('조사한 답에 없는 숫자다 — 9.99' in user) or (state['more'] and '「이어지는 것 1」 줄' in user and ('바로잡은' not in user or state['more'] == '끝까지'))
             return say({'판정': '다르다' if wrong else '맞다', '짚은 것': '냉각 효율이 떨어지는 중이다' if wrong else '없음', '본 자료': 'HYD-03 CE 74.44 %'})
         keys = re.findall(r'답에 쓸 번호 (\d+-\d+)', user)
         final = lambda bad: say({'정할 것': [DECIDE('3호기를 오늘 볼까요?')], '미룬 정비': {k: {'판단': '미뤄도 된다' if bad or k != '5-1' else '미루면 안 된다', '까닭': f'{k}의 까닭'} for k in keys},
                                  '이어지는 것': [{'사건': [3, 5], '알게 된 것': '16호기 HYD-16도 팬 진동부터 시작했고 HYD-03이 뒤를 따른다'}], '확인하지 못한 것': ['18호기 펌프 케이스 온도']})
         if '확인하다 짚인 곳' in user:
             state['fix'] = user
+            if state['cut'] and f'「{state["cut"]}」 줄만 고쳐 주세요' in user:
+                return {'role': 'assistant', 'content': '{"미룸'}, 'length'
+            if state['keep']:
+                return say({})
+            if '「이어지는 것 1」 줄만 고쳐 주세요' in user:
+                return say({'이어지는 것 1': {'사건': [3, 5], '알게 된 것': '바로잡은 이야기'}})
             return say({'미룸 5-1': {'판단': '미루면 안 된다', '까닭': '냉각 효율이 74.44 %까지 떨어졌다'}, '오늘 3-1': '코드가 옮긴 줄을 바꾸려 한다', '이어지는 것 1': '짚지 않은 줄을 바꾸려 한다', '정할 것 1': DECIDE('3호기를 오늘 넣고 무엇을 뺄까요?')})
         if turn == 0:
             state['lead'] = user
@@ -259,6 +265,26 @@ def main():
     check({w['key']: w['판단'] for w in made['미룸']} == {w['key']: '미뤄도 된다' for w in plan['미룸']}, 'report — 미룬 정비마다 정해진 말로 판단을 받는다')
     late = next(w for w in made['미룸'] if w['key'] == '5-1')
     check(late['까닭'] == '3호기 쿨러 팬 점검의 까닭' and list(late).index('까닭') == list(late).index('판단') + 1, f'report — 정비 앞에 붙은 번호를 부르는 이름으로 바꾸고, 판단 바로 아래에 까닭을 둔다 — {late["까닭"]}')
+    first = (night / 'report.json').read_text(encoding='utf-8')
+    state['more'], state['cut'] = True, '미룸 5-1'
+    code, said = run('review')
+    made, log = (json.loads((night / n).read_text(encoding='utf-8')) for n in ('report.json', 'review.json'))
+    check(code == 0 and '고쳐 씁니다 — 2줄을 하나씩, 동시에 맡깁니다.' in said and '미룸 5-1 3호기 쿨러 팬 점검: 종합 에이전트가 고쳐 쓰지 못했다 — LLM의 답이 한 번의 답 길이 한도' in said and made['이어지는 것'][0]['알게 된 것'] == '바로잡은 이야기'
+          and next(w for w in made['미룸'] if w['key'] == '5-1')['판단'] == '미뤄도 된다' and len(made['검토']) == 1 and '짚였지만 고쳐지지 않은 것 — 미룸 5-1 3호기 쿨러 팬 점검: 냉각 효율이' in made['검토'][0] and '고쳐지지 않은 것' in page('report.html'),
+          'review — 짚인 줄마다 나눠 고쳐 쓰고, 한 줄이 답 길이 한도에 닿아도 멈추지 않는다. 고치지 못한 줄은 보고서에 그렇다고 남는다')
+    (night / 'report.json').write_text(first, encoding='utf-8')
+    state['more'], state['cut'] = '끝까지', ''
+    code, said = run('review')
+    made, log = (json.loads((night / n).read_text(encoding='utf-8')) for n in ('report.json', 'review.json'))
+    check(code == 0 and len(log) == 2 and made['이어지는 것'] == [] and '끝까지 기록과 달라 보고서에서 뺐다' in said and len(made['검토']) == 1 and made['검토'][0].startswith('기록과 달라 뺀 것 — 「') and '바로잡은 이야기' in made['검토'][0],
+          'review — 고쳐 써도 기록과 다른 「이어지는 것」은 보고서에서 빼고 까닭을 남긴다')
+    (night / 'report.json').write_text(first, encoding='utf-8')
+    state['more'], state['cut'], state['keep'] = False, '', True
+    code, said = run('review')
+    made, log = (json.loads((night / n).read_text(encoding='utf-8')) for n in ('report.json', 'review.json'))
+    check(code == 0 and len(log) == 1 and '그대로 두었다' in said and '두 번째 확인' not in said and '그대로 두었다' in made['검토'][0], 'review — 종합 에이전트가 짚은 것이 틀렸다고 보면 그대로 두고, 둘의 말이 다르다고 보고서에 남긴다')
+    (night / 'report.json').write_text(first, encoding='utf-8')
+    state['keep'] = False
     code, said = run('review')
     made, log = (json.loads((night / n).read_text(encoding='utf-8')) for n in ('report.json', 'review.json'))
     check(code == 0 and len(log) == 2 and [x['줄'] for x in log[0]['검토자']] == ['미룸 5-1'] and log[1]['검토자'] == [] and log[0]['검사 코드'] == [] == log[1]['검사 코드'], 'review — 줄마다 켠 검토자가 하나를 짚고, 고쳐 쓴 뒤 두 번째 확인은 이상 없음')

@@ -49,6 +49,7 @@ class Relay(BaseHTTPRequestHandler):
             keys = re.findall(r'답에 쓸 번호 (\d+-\d+)', user)
             answer = {'정할 것': ['11호기 축 씰을 언제 바꿀지'], '미룬 정비': {k: {'판단': '미뤄도 된다', '까닭': '밤새 더 나빠지지 않았다'} for k in keys}, '이어지는 것': [], '확인하지 못한 것': []}
         elif user.startswith('회의에 낼 보고서의 한 줄'):
+            state['review'] = user
             answer = {'판정': '맞다', '짚은 것': '없음', '본 자료': 'PS1'}
         elif user.startswith('회의에 낼 보고서를 확인까지'):
             if turn == 0:
@@ -120,7 +121,12 @@ def main():
         check(code == 0 and '경보 7건 → 사건 4개' in said and '에이전트가 확인 — 11호기 · 13호기: 따로 둠' in said and '[7/7]' in said, 'morning — 어젯밤을 받아 감지부터 정비 요청까지 차례로 돈다' + ('' if code == 0 else '\n' + said[-1500:]))
         check(set(made) == {(a, t) for a in ('HYD-01', 'HYD-11', 'HYD-13', 'HYD-14') for t in WORK[a]}, f'정비 {len(made)}건이 모두 승인 대기에 멈췄다')
         check(table(system / 'requests.csv') == before, '승인하기 전에는 정비 요청 서버에 아무것도 등록되지 않는다')
-        check(len(table(system / 'incident_records.csv')) == 4, '사건 기록 네 건은 묻지 않고 바로 남는다')
+        check(len(table(system / 'incident_records.csv')) == 4 and '사건 기록 4건은 사람에게 묻지 않고 바로 남겼습니다.' in said, '사건 기록 네 건은 묻지 않고 바로 남고, 그렇게 했다고 화면에 나온다')
+        judge = lambda asset: subprocess.run([sys.executable, '-X', 'utf8', '-c', f"import json; from app.features.investigator.tools import judge_actions as j; print(json.dumps(j('{asset}', '2026-12-10T06:00:00+09:00'), ensure_ascii=False))"],
+                                             cwd=lab, capture_output=True, env=env | {'LAB_NIGHT': '2026-12-09'}).stdout.decode('utf-8')
+        water, air = judge('HYD-13'), judge('HYD-14')
+        check('설정표에 없어 판단하지 않았습니다' in water and '예상_유온' not in water and '"예상_유온": 53.1' in air and '끝에 가서 닿는 온도' in air,
+              'judge_actions — 물로 식히는 설비에는 팬의 식으로 셈한 예상을 내주지 않고, 팬으로 식히는 설비에는 무엇을 셈한 예상인지 함께 알린다')
         props = {t['function']['name']: t['function']['parameters']['properties'] for t in state['specs']}
         check(set(props) == {'list_requests', 'create_request', 'write_incident_record'} and set(props['create_request']) == {'asset', 'task', 'due'}, '정비를 올릴 때 에이전트에게는 서버의 도구만, 시간 · 부품 · 근거 · 요청한 사람 칸은 보이지 않는다')
         check(sum('이미 올렸습니다' in x for x in state['back']) == 1 and sum('올릴 정비에 「HYD-05' in x for x in state['back']) == 1, '같은 정비 두 번과 보고서에 없는 정비는 받지 않는다')
@@ -165,6 +171,9 @@ def main():
         page = json.loads((night / 'report.json').read_text(encoding='utf-8'))
         told = {(w['설비'], w['정비']): w['결정'] for w in page['오늘'] + page['미룸']}
         check(told['HYD-01', '쿨러 핀 세척'] == '승인 · MR-2612-007' and told['HYD-14', '쿨러 팬 벨트 교체'] == '반려 · 점검해 보고 정한다' and told['HYD-20', '통신 점검'] == '' and '회의에서 이미 정한 정비' in state['lead'] and '「지금 할 조치」)도 회의에서 함께 정했으니' in state['lead'], f'다시 돌린 보고서는 회의에서 정한 것을 안다 — {told["HYD-01", "쿨러 핀 세척"]}')
+        card = lambda asset: next(c for c in state['lead'].split('\n\n') if c.startswith('사건 ') and f'({asset}, ' in c)
+        check('- 지금 할 조치: 회의에서 이미 정했다' in card('HYD-01') and '회의에서 이미 정했다' not in card('HYD-20') + card('HYD-14') and '- 1호기 쿨러 핀 세척: 승인 · MR-2612-007' in state['review'],
+              '정비를 모두 정한 사건은 「지금 할 조치」도 정했다고 넘기고, 검토자도 회의에서 정한 것을 안다(남은 것이 있는 사건은 그대로)')
         check(silent['received_at'].startswith('2026-12-10T'), f'승인 대기에 찍히는 날짜는 이야기 속 오늘이다 — {silent["received_at"]}')
         code, said = run('registered')
         check(code == 0 and 'MR-2612-007  1호기 쿨러 핀 세척' in said, 'registered — 정비팀에 등록된 요청을 우리말로 보인다')
