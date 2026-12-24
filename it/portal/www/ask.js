@@ -239,7 +239,9 @@
     if (A.histErr) return `<div class="pane-list-note">${UI.errorBlock('지난 질문을 읽지 못했습니다', A.histErr, { retry: true })}</div>`;
     if (A.history == null) return `<div class="pane-list-note"><p class="muted">${esc(UI.t('loading'))}</p></div>`;      // 읽기 전에는 「없음」이라 하지 않는다
     if (!A.history.length) return `<div class="pane-list-note">${UI.empty('아직 지난 질문이 없습니다', '질문을 보내면 여기에 쌓이고, 누르면 그 답을 다시 봅니다.')}</div>`;
-    const kind = h => h.verdict === 'answered' ? tag('답함', 'ok') : h.verdict === 'unanswerable' ? tag('답할 수 없음', 'warn') : tag((STATE[h.state] || [h.state])[0], (STATE[h.state] || [0, ''])[1]);
+    // 열어 둔 질문의 상태는 1.5초마다 읽은 지금 것으로 — 목록은 보낼 때와 끝날 때만 읽어, 오른쪽이 「조회 중」 · 「정리 중」인 내내 「대기 중」으로 남았다
+    const kind = h => { const state = A.cur && A.cur.id === h.id ? A.cur.state : h.state, [label, tone] = STATE[state] || [state, ''];
+      return h.verdict === 'answered' ? tag('답함', 'ok') : h.verdict === 'unanswerable' ? tag('답할 수 없음', 'warn') : tag(label, tone); };
     return A.history.map(h => `<button type="button" class="row" data-ask-open="${esc(h.id)}"${A.cur && A.cur.id === h.id ? ' aria-current="true"' : ''}><span class="row-title">${esc(h.question)}</span>${kind(h)}
       <span class="row-meta">${esc(h.agent ? h.agent.name : '')} · ${esc(UI.dateTime(h.started))}</span></button>`).join('');
   }
@@ -326,7 +328,7 @@
     const picks = q('[data-ask-picks]'), pHtml = picksHtml();
     if (picks._html !== pHtml) { picks._html = pHtml; picks.innerHTML = pHtml; }
     const hist = q('[data-ask-history]');
-    const hSig = JSON.stringify([A.history, A.histErr, A.cur && A.cur.id]);
+    const hSig = JSON.stringify([A.history, A.histErr, A.cur && [A.cur.id, A.cur.state]]);
     if (hist._sig !== hSig) { hist._sig = hSig; hist.innerHTML = historyHtml(); }
     q('#askReset').hidden = !(A.history || []).length;
     q('[data-ask-kept]').innerHTML = A.keptNote && (A.history || []).length ? alertBox('info', '지워지지 않은 질문이 있습니다', esc(A.keptNote)) : '';

@@ -84,12 +84,13 @@
 .tr-state.idle { background: transparent; color: var(--ring); }
 
 /* ---- 줄 (도구 · 말 · 질문 · 시스템) ---- */
-.tr-row { display: grid; grid-template-columns: 52px 22px minmax(0, 1fr); align-items: start; column-gap: 0; padding: 4px 0; font-size: var(--fs-sm); line-height: 20px; }
+.tr-row { display: grid; grid-template-columns: 8ch 22px minmax(0, 1fr); align-items: start; column-gap: 0; padding: 4px 0; font-size: var(--fs-sm); line-height: 20px; }
+/* 시각 칸은 「16:32:15」 여덟 글자가 다 들어가는 폭(8ch) — 52px 에서는 끝자리가 옆의 상태 표시에 가렸다 */
 .tr-row time { padding-top: 0; white-space: nowrap; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .tr-mark { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 22px; padding-top: 3px; background: var(--card); }
 .tr-mark .tr-ic { width: 14px; height: 14px; color: var(--muted-foreground); }
 .tr-mark .tr-state { width: 14px; height: 14px; }
-.tr-mark .tr-state .tr-ic { width: 10px; height: 10px; }
+.tr-mark .tr-state .tr-ic { width: 10px; height: 10px; color: inherit; }      /* 동그라미 안의 체크 · 가위표는 동그라미가 정한 색(윗줄의 회색이면 초록 위에서 보이지 않는다) */
 .tr-main { min-width: 0; padding-left: 6px; }
 .tr-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .tr-line b { font-weight: 600; color: var(--foreground); white-space: nowrap; }
@@ -109,7 +110,11 @@
 .tr-shimmer { color: var(--muted-foreground); animation: tr-blink 1.8s ease-in-out infinite; }
 
 /* ---- 요청 · 응답 원문(줄을 누르면 펼침) ---- */
-.tr-tool > summary { list-style: none; cursor: pointer; margin: -2px -6px; padding: 2px 6px; border-radius: 6px; }
+.tr-tool > summary { display: flex; align-items: baseline; gap: 4px; list-style: none; cursor: pointer; margin: -2px -6px; padding: 2px 6px; border-radius: 6px; }
+/* 한 줄: 도구 이름 · 부른 내용 · 걸린 시간 │ 받은 결과. 결과 앞에 가운뎃점을 둔다(「0.3초8건」으로 붙어 읽혔다). 둘 다 길면 함께 줄어 말줄임표로 끝난다 */
+.tr-tool > summary > :is(.tr-line, .tr-res) { flex: 0 1 auto; }
+.tr-tool > summary > .tr-res { min-width: 6em; }
+.tr-tool > summary > .tr-res::before { content: "· "; }
 .tr-tool > summary::-webkit-details-marker { display: none; }
 .tr-tool > summary:hover, .tr-tool[open] > summary { background: var(--muted); }
 .tr-io { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 4px; }
@@ -132,7 +137,7 @@
 @media (max-width: 640px) {
   .tr-row { grid-template-columns: 22px minmax(0, 1fr); }
   .tr-row time { display: none; }
-  .tr-line { flex-wrap: wrap; row-gap: 0; }
+  .tr-line, .tr-tool > summary { flex-wrap: wrap; row-gap: 0; }
   .tr-txt { flex-basis: 100%; }
   .tr-row .tr-txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
 }

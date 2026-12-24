@@ -287,7 +287,7 @@
       const fullIn = r.inputEvent ? UI.fullToolIOHtml(r.inputEvent,'input') : '', fullOut = r.ioEvent ? UI.fullToolIOHtml(r.ioEvent) : '';
       const io = UI.toolIdentityFold(r.tool) + (fullIn || sec(UI.t('trace.request'), original(r.input))) + (fullOut || sec(UI.t('trace.response'), original(r.output)));
       const mark = r.status === 'running' && live ? spinner('sm') : stateMark(r.status === 'running' ? 'idle' : r.status);
-      const line = `<b>${esc(r.title)}</b>${r.text ? `<span class="tr-txt">${esc(r.text)}</span>` : ''}${r.badge ? `<span class="tag" data-tone="${r.status === 'fail' ? 'danger' : 'warn'}">${esc(r.badge)}</span>` : ''}${r.t1 ? durHtml(r.t0, r.t1) : r.status === 'running' && live ? durHtml(r.t0, null, true) : ''}`;
+      const line = `<b>${esc(r.title)}</b>${r.text ? `<span class="tr-txt">${esc(r.text)}</span>` : ''}${r.badge ? `<span class="tag" data-tone="${r.status === 'fail' ? 'danger' : r.status === 'ok' ? '' : 'warn'}">${esc(r.badge)}</span>` : ''}${r.t1 ? durHtml(r.t0, r.t1) : r.status === 'running' && live ? durHtml(r.t0, null, true) : ''}`;
       return `<div class="tr-row tr-k-tool ${esc(r.status)}">${time}<span class="tr-mark">${mark}</span><div class="tr-main">
         ${io ? `<details class="tr-tool" data-k="${esc(r.key)}"><summary class="tr-sum"><div class="tr-line">${line}</div>${r.result && r.status !== 'running' ? `<div class="tr-res">${esc(r.result)}</div>` : ''}</summary><div class="tr-io">${io}</div></details>`
           : `<div class="tr-line">${line}</div>${r.result && r.status !== 'running' ? `<div class="tr-res">${esc(r.result)}</div>` : ''}`}${UI.toolIdentityFold(r.tool)}</div></div>`;
