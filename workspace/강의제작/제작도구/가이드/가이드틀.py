@@ -114,7 +114,7 @@ def tidy(body):
     학생이 복사하는 글(pre · code)에는 보이지 않는 글자를 넣지 않는다 — 찾기에 붙여 넣으면 걸리지 않는다."""
     out, last = [], ''
     for x in re.split(r'(<pre.*?</pre>|<h2.*?</h2>|<code.*?</code>|<[^>]+>)', body, flags=re.S):
-        if x.startswith('<code>'): x = '<code>' + re.sub(r'(?<=[/_])(?=.)', '<wbr>', x[6:-7]) + '</code>'
+        if x.startswith('<code>'): x = '<code>' + re.sub(r'(<[^>]+>)|(?<=[/_])(?=.)', lambda m: m[1] or '<wbr>', x[6:-7]) + '</code>'      # 안에 든 꼬리표(</span>)의 / 뒤에 끼우면 꼬리표가 깨진다
         elif x and x[0] != '<':
             x = re.sub(r'(?<=[)」])(?=[가-힣])', '\u2060', x); x = re.sub(r'(?<=\d) (?=(?:bar|%|h|mm|°C|℃|L/min)(?![A-Za-z]))', '\u00a0', x).replace(' · ', '\u00a0· ')
             if re.match('[가-힣]', x) and re.search('</(?:u|code|b|span)>$', last): x = '\u2060' + x

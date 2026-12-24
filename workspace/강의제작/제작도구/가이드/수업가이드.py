@@ -165,7 +165,7 @@ class Guide:
                          f'<div class="row out"><div class="lab">결과</div><div class="body">{paras(out)}</div></div></section>')
 
     def close(self, title, *xs):
-        k = f'o{len(self.body)}'; self.nav.append(f'<b>마치며</b><a href="#{k}"><i></i><span>{inl(title)}</span></a>')
+        k = f'o{len(self.body)}'; self.nav.append(('' if any('마치며' in x for x in self.nav) else '<b>마치며</b>') + f'<a href="#{k}"><i></i><span>{inl(title)}</span></a>')      # 정리 뒤에 추가 단계 장이 이어지면 그 장도 제 정리로 끝난다
         self.body.append(f'<div class="part" id="{k}" data-nav><h2>{inl(title)}</h2>{paras(xs)}</div>')
 
     def html(self):
@@ -183,16 +183,22 @@ class Guide:
         print(f.name, f.stat().st_size // 1024, 'KB', self.n, '단계', '사진', len(self.images), '장', '· 글꼴에 없는 글자 ' + ' '.join(lost) if lost else '')
 
 
-copy = T.copy
+ARROW = re.compile(r'((?:&lt;)?-\[[^\]]*\]-(?:&gt;)?|--&gt;|&lt;--)')      # 쿼리에서 관계를 적는 화살표
+
+
+def copy(text):
+    """복사할 글. 쿼리의 줄이 바뀌어도 화살표는 한 덩어리로 둔다 — -와 >로 갈라지면 방향을 읽을 수 없다(복사되는 글은 그대로다)."""
+    return ARROW.sub(r'<wbr><span class="nb">\1</span><wbr>', T.copy(text))
 
 
 def term(text):
-    return f'<div class="term">{T.copy(text)}</div>'
+    wide = ' style="max-width:none"' if max(map(len, text.split('\n'))) > 76 else ''      # 긴 쿼리는 칸을 넓혀 되도록 한 줄에 둔다
+    return f'<div class="term"{wide}>{copy(text)}</div>'
 
 
 def ask(*texts, label='정답 보기'):
     """강사가 영상에서 보낸 부탁 글 — 먼저 제 말로 써 보게 접어 둔다."""
-    return f'<details class="answer"><summary>{label}</summary><div>' + ''.join(map(T.copy, texts)) + '</div></details>'
+    return f'<details class="answer"><summary>{label}</summary><div>' + ''.join(map(copy, texts)) + '</div></details>'
 
 
 def table(*rows):
