@@ -74,6 +74,14 @@ def 코드줄(x, y, ws, gap=17, h=6, 색=NIGHT2, 강조=()):
     return [rect(x + (18 if i % 3 else 0), y + i * gap, w, h, h / 2, fill=SKY if i in 강조 else 색, stroke='none', sw=0) for i, w in enumerate(ws)]
 
 
+def 창(x, y, w, h, r=18, 머리=34, edge=NAVY):
+    """밝은 코드 창: 흰 바탕에 가는 테, 머리 줄만 옅은 회색."""
+    e = 1.5
+    return [rect(x, y, w, h, r, fill=WHITE, stroke=edge, sw=3),
+            채움(f'M {x + e},{y + 머리} L {x + e},{y + r} A {r - e} {r - e} 0 0 1 {x + r},{y + e} L {x + w - r},{y + e} A {r - e} {r - e} 0 0 1 {x + w - e},{y + r} L {x + w - e},{y + 머리} Z', '#E9EEF4'),
+            *[점(x + 22 + i * 16, y + 머리 / 2 + 1, 4.5, c) for i, c in enumerate((BLUE, SKY, '#B4C0CF'))]]
+
+
 def 온도계(cx, y0, h, 비, col=BLUE, w=26):
     """세로 온도계. y0 = 위끝, h = 구슬까지 높이, 비 = 0~1 찬 높이."""
     b = w * .92; t = y0 + (h - b) * (1 - 비); e = 3.2

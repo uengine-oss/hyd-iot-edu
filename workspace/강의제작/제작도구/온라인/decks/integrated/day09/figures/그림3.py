@@ -9,15 +9,15 @@ def s45():
     """왼쪽 그림을 넣으면 가운데 엔진이 읽고, 맡기고, 옮긴다. 오른쪽은 일을 맡는 쪽이다. 아래쪽 흐린 그림으로 바꿔 넣으면 같은 엔진이 휴학 신청을 처리한다."""
     f = Fig('45_프로세스엔진.svg')
     f.add(작은그림(10, 14, 224, 158, BLUE), 작은그림(10, 282, 224, 158, MUTED, 꼴='곧게')).lab('쿨러 경보 그림', '', 122, 180, 236, t=17, tc=BLUE).lab('휴학 신청 그림', '', 122, 448, 236, t=17, tc=MUTED)
-    f.add(곧은(248, 94, 342, 151, BLUE, 6.5, 21), line(250, 362, 314, 322, stroke=GREY, sw=6, stroke_dasharray='11 11'), 화살([(318, 320), (344, 303)], GREY, 6, 20))
-    f.add(rect(356, 14, 480, 430, 34, fill=BLUE, stroke='none', sw=0), 아이콘('settings', 596, 98, 116, WHITE, 1.3)).lab('프로세스 엔진', '', 596, 164, 440, t=28, tc=WHITE)
+    f.add(곧은(248, 94, 342, 151, BLUE, 6, 20), line(250, 362, 314, 322, stroke=GREY, sw=6, stroke_dasharray='11 11'), 화살([(318, 320), (344, 303)], GREY, 6, 20))
+    f.add(rect(358, 16, 476, 426, 30, fill=PALE, stroke=BLUE, sw=3.5), 강조원(596, 98, 48), 아이콘('settings', 596, 98, 62, WHITE, 1.6)).lab('프로세스 엔진', '', 596, 172, 440, t=24, tc=BLUE)
     for i, (k, t) in enumerate((('eye', '읽는다'), ('send', '맡긴다'), ('arrow-right', '옮긴다'))):
         x = 442 + i * 154
-        f.add(점(x, 306, 50, WHITE), 아이콘(k, x, 306, 54, BLUE, 1.8)).lab(t, '', x, 366, 150, t=20, tc=WHITE)
-        if i < 2: f.add(화살([(x + 56, 306), (x + 96, 306)], WHITE, 5, 16))
+        f.add(테동(k, x, 306, 42, 1.12, False)).lab(t, '', x, 360, 150, t=18)
+        if i < 2: f.add(곧은(x + 54, 306, x + 98, 306, BLUE, 5, 16))
     for y, g, a, b in ((82, 로봇(958, 87, .96), '진단', '에이전트에게'), (230, 운전원(958, 226, .95), '승인', '운전원에게'), (378, 아이콘('server', 958, 378, 56, BLUE, 1.7), '냉각 명령', '시스템에')):
-        f.add(곧은(842, y, 896, y, NAVY), 테두리원(958, y, 48), g).lab(a, b, 1036, y, 164, t=21, d=16, al='l', mid=True)
-    f.lab('엔진 코드에는 쿨러 얘기가 하나도 없다', '', 596, 462, 700, t=20)
+        f.add(곧은(842, y, 896, y, NAVY), 테두리원(958, y, 48), g).lab(a, b, 1036, y, 164, t=19, d=15, al='l', mid=True)
+    f.lab('엔진 코드에는 쿨러 얘기가 하나도 없다', '', 596, 462, 700, t=19)
     return f
 
 
@@ -37,16 +37,16 @@ def s46():
 
 
 def s47():
-    """왼쪽은 정해 둔 순서 한 장(프로세스 정의), 오른쪽 밤하늘에서는 경보가 울릴 때마다 건(프로세스 인스턴스)이 하나씩 열린다. 아래는 설비 클래스와 1호기 · 2호기로 본 같은 짝이다."""
+    """왼쪽은 정해 둔 순서 한 장(프로세스 정의), 오른쪽에서는 경보가 울릴 때마다 건(프로세스 인스턴스)이 하나씩 열린다. 아래는 설비 클래스와 1호기 · 2호기로 본 같은 짝이다."""
     f = Fig('47_경보마다한건.svg')
-    f.add(면(0, 0, 340, 336), 작은그림(48, 34, 244, 172, BLUE)).lab('프로세스 정의', '정해 둔 순서 한 장', 170, 226, 320, t=22, d=16, tc=BLUE)
-    f.add(밤(368, 0, 832, 336, 26, [(.05, .1, 2.6), (.3, .06, 2), (.5, .52, 2.2), (.62, .08, 2.6), (.86, .5, 2.2), (.4, .94, 2)], (700, 34, 14)))
+    f.add(면(0, 0, 340, 336, FLAT), 작은그림(48, 34, 244, 172, BLUE)).lab('프로세스 정의', '정해 둔 순서 한 장', 170, 228, 320, t=20, d=15, tc=BLUE)
+    f.add(면(368, 0, 832, 336))
     for i, (t, e) in enumerate((('02:00', '1호기'), ('02:04', '2호기'))):
         y = 92 + i * 152
-        f.add(점(450, y, 42, NIGHT2), 아이콘('bell-ringing', 450, y, 46, SKY, 1.9)).lab(t, e, 512, y, 130, t=23, d=17, al='l', tc=WHITE, dc=SKY, mid=True)
-        f.add(흐름선([(640, y), (736, y)], sw=6, size=20, color=SKY, 옅음=NIGHT2), rect(752, y - 58, 412, 116, 22, fill=WHITE, stroke='none', sw=0), 아이콘('folder-open', 816, y, 78, BLUE, 1.5)).lab(f'{e} 건', '프로세스 인스턴스', 872, y, 280, t=22, d=17, al='l', mid=True)
+        f.add(테동('bell-ringing', 450, y, 38, 1.1)).lab(t, e, 512, y, 130, t=21, d=16, al='l', mid=True)
+        f.add(곧은(630, y, 734, y, BLUE, 6, 20), rect(752, y - 56, 412, 112, 20, fill=WHITE, stroke='none', sw=0), 아이콘('folder-open', 816, y, 72, BLUE, 1.5)).lab(f'{e} 건', '프로세스 인스턴스', 872, y, 280, t=20, d=16, al='l', mid=True)
     f.add(면(0, 364, 1200, 147, FLAT))
-    f.add(rect(70, 398, 200, 80, 16, fill=WHITE, stroke=NAVY, sw=4), 곧은(286, 438, 738, 438, NAVY), rect(752, 388, 412, 100, 20, fill=WHITE, stroke='none', sw=0)).lab('설비 클래스', '', 170, 438, 190, t=19, mid=True).lab('1호기 · 2호기', '설비 하나하나가 인스턴스', 784, 438, 370, t=21, d=16, al='l', mid=True).lab('앞에서 배운 짝과 같다', '', 512, 388, 400, t=17)
+    f.add(rect(70, 398, 200, 80, 16, fill=WHITE, stroke=NAVY, sw=3.5), 곧은(286, 438, 738, 438, NAVY), rect(752, 390, 412, 96, 20, fill=WHITE, stroke='none', sw=0)).lab('설비 클래스', '', 170, 438, 190, t=18, mid=True).lab('1호기 · 2호기', '설비 하나하나가 인스턴스', 784, 438, 370, t=19, d=15, al='l', mid=True).lab('앞에서 배운 짝과 같다', '', 512, 390, 400, t=16)
     return f
 
 
@@ -83,26 +83,26 @@ def s49():
 def s50():
     """운전원 승인 작업에는 운전원이라는 역할이 이어져 있다. 엔진은 오늘 밤 그 역할을 맡은 사람을 찾아 보낸다. 근무조가 바뀌면 오른쪽 사람만 바뀐다."""
     f = Fig('50_역할로보낸다.svg')
-    f.add(면(0, 70, 420, 330, FLAT)); 상자(f, 40, 128, 340, 130, '운전원 승인', 'user', NAVY, 26)
-    f.add(rect(86, 290, 248, 66, 33, fill=BLUE, stroke='none', sw=0), line(210, 260, 210, 288, stroke=BLUE, sw=5), 아이콘('id-badge-2', 126, 323, 38, WHITE, 1.9)).lab('역할: 운전원', '', 156, 323, 172, t=18, al='l', tc=WHITE, mid=True)
-    f.add(곧은(428, 236, 502, 236, NAVY, 6.5, 21), 강조원(586, 236, 62), 아이콘('settings', 586, 236, 76, WHITE, 1.5)).lab('엔진이 찾아 보낸다', '', 586, 318, 250, t=18, tc=BLUE)
-    f.add(곧은(668, 206, 770, 147, BLUE, 6.5, 22), 곡선점선((664, 262), (700, 290), (730, 330), (764, 340), GREY, 5))
-    f.add(밤(784, 32, 416, 204, 26, [(.08, .16, 2.6), (.5, .12, 2.2), (.72, .78, 2.4), (.92, .62, 2.2)], (1148, 74, 22)), 운전원(872, 140, 1.7)).lab('운전원 가', '오늘 밤 근무', 960, 138, 230, t=23, d=17, al='l', tc=WHITE, dc=SKY, mid=True)
-    f.add(면(784, 262, 416, 178, FLAT), 점(1146, 306, 15, SKY), [line(1146 + 22 * math.cos(k * math.pi / 4), 306 + 22 * math.sin(k * math.pi / 4), 1146 + 30 * math.cos(k * math.pi / 4), 306 + 30 * math.sin(k * math.pi / 4), stroke=SKY, sw=4) for k in range(8)], 운전원(872, 358, 1.4)).lab('운전원 나', '내일 낮 근무', 960, 352, 180, t=21, d=16, al='l', tc=MUTED, mid=True)
-    f.lab('근무조가 바뀌어도 그림은 그대로다', '', 600, 460, 800, t=21)
+    f.add(면(0, 70, 420, 330, FLAT)); 상자(f, 40, 128, 340, 130, '운전원 승인', 'user', NAVY, 24)
+    f.add(rect(86, 290, 248, 62, 31, fill=BLUE, stroke='none', sw=0), line(210, 260, 210, 288, stroke=BLUE, sw=5), 아이콘('id-badge-2', 126, 321, 36, WHITE, 1.9)).lab('역할: 운전원', '', 156, 321, 172, t=17, al='l', tc=WHITE, mid=True)
+    f.add(곧은(428, 236, 502, 236, NAVY, 6, 20), 강조원(586, 236, 58), 아이콘('settings', 586, 236, 72, WHITE, 1.5)).lab('엔진이 찾아 보낸다', '', 586, 316, 250, t=17, tc=BLUE)
+    f.add(곧은(668, 206, 768, 149, BLUE, 6, 21), 곡선점선((664, 262), (700, 290), (730, 330), (764, 340), GREY, 5))
+    f.add(rect(786, 34, 412, 200, 24, fill=PALE, stroke=BLUE, sw=3.5), 달(1144, 78, 20, PALE), 운전원(872, 140, 1.55)).lab('운전원 가', '오늘 밤 근무', 958, 138, 180, t=21, d=16, al='l', tc=BLUE, mid=True)
+    f.add(면(784, 262, 416, 178, FLAT), 점(1144, 306, 14, SKY), [line(1144 + 21 * math.cos(k * math.pi / 4), 306 + 21 * math.sin(k * math.pi / 4), 1144 + 28 * math.cos(k * math.pi / 4), 306 + 28 * math.sin(k * math.pi / 4), stroke=SKY, sw=4) for k in range(8)], 운전원(872, 356, 1.35)).lab('운전원 나', '내일 낮 근무', 958, 352, 180, t=19, d=15, al='l', tc=MUTED, mid=True)
+    f.lab('근무조가 바뀌어도 그림은 그대로다', '', 600, 462, 800, t=19)
     return f
 
 
 def s51():
     """가운데 엔진이 두 건을 함께 챙긴다. 왼쪽 1호기 건은 운전원 승인에서 기다린다고 저장해 두고, 그동안 오른쪽 2호기 건의 진단을 에이전트에게 맡긴다."""
-    f = Fig('51_기다림은엔진이.svg'); f.add(면(0, 0, 440, 511), 면(760, 0, 440, 511, FLAT), rect(488, 86, 224, 338, 34, fill=BLUE, stroke='none', sw=0), 아이콘('settings', 600, 190, 112, WHITE, 1.4)).lab('프로세스 엔진', '두 건을 / 함께 챙긴다', 600, 262, 216, t=21, d=17, tc=WHITE, dc=WHITE)
-    f.add(아이콘('folder-open', 56, 50, 56, BLUE, 1.7), 아이콘('folder-open', 816, 50, 56, NAVY, 1.7)).lab('1호기 건', '', 94, 50, 240, t=23, al='l', mid=True).lab('2호기 건', '', 854, 50, 240, t=23, al='l', mid=True)
+    f = Fig('51_기다림은엔진이.svg'); f.add(면(0, 0, 440, 511), 면(760, 0, 440, 511, FLAT), rect(490, 88, 220, 334, 28, fill=WHITE, stroke=BLUE, sw=3.5), 강조원(600, 184, 50), 아이콘('settings', 600, 184, 64, WHITE, 1.6)).lab('프로세스 엔진', '두 건을 / 함께 챙긴다', 600, 268, 210, t=19, d=16, tc=BLUE)
+    f.add(아이콘('folder-open', 56, 50, 52, BLUE, 1.7), 아이콘('folder-open', 816, 50, 52, NAVY, 1.7)).lab('1호기 건', '', 94, 50, 240, t=21, al='l', mid=True).lab('2호기 건', '', 854, 50, 240, t=21, al='l', mid=True)
     xs = [64, 168, 272, 376]; y = 296
     f.add(line(xs[0], y, xs[3], y, stroke=GREY, sw=8), line(xs[0], y, xs[1], y, stroke=SKY, sw=8), 점(xs[0], y, 14, SKY), 점(xs[1], y, 32, SKY), 점(xs[1], y, 23, BLUE), [circle(x, y, 13, fill=WHITE, stroke=GREY, sw=4) for x in xs[2:]])
-    for x, t in zip(xs, ('진단', '승인', '명령', '보고')): f.lab(t, '', x, 336, 100, t=17, tc=BLUE if t == '승인' else None)
-    f.add(운전원(168, 162, 1.15), 공장(238, 208, 116, NAVY, SKY)).lab('', '다른 설비를 보러 갔다', 220, 220, 330, d=16, dc=NAVY)
-    f.add(rect(30, 404, 380, 72, 18, fill=WHITE, stroke='none', sw=0), 아이콘('device-floppy', 72, 440, 40, BLUE, 1.8)).lab('여기까지 저장해 둔다', '', 104, 440, 304, t=19, al='l', mid=True)
-    f.add(line(446, 255, 482, 255, stroke=BLUE, sw=6, stroke_dasharray='8 8'), 곧은(722, 255, 848, 255, NAVY, 7, 23), 로봇(980, 262, 2.3)).lab('그동안 진단을 맡긴다', '', 980, 404, 400, t=20)
+    for x, t in zip(xs, ('진단', '승인', '명령', '보고')): f.lab(t, '', x, 336, 100, t=16, tc=BLUE if t == '승인' else None)
+    f.add(운전원(168, 162, 1.15), 공장(238, 208, 116, NAVY, SKY)).lab('', '다른 설비를 보러 갔다', 220, 220, 330, d=15, dc=NAVY)
+    f.add(rect(30, 404, 380, 72, 18, fill=WHITE, stroke='none', sw=0), 아이콘('device-floppy', 72, 440, 38, BLUE, 1.8)).lab('여기까지 저장해 둔다', '', 104, 440, 304, t=18, al='l', mid=True)
+    f.add(line(446, 255, 484, 255, stroke=BLUE, sw=5, stroke_dasharray='8 8'), 곧은(720, 255, 846, 255, NAVY, 6, 21), 로봇(980, 258, 2.1)).lab('그동안 진단을 맡긴다', '', 980, 404, 400, t=18)
     return f
 
 
@@ -123,12 +123,12 @@ def s52():
 def s53():
     """파란 길이 이번에 지나간 길이다. 운전원의 답 「승인」을 마름모가 읽어 냉각 명령으로 보내고, 처리 완료에 닿으면 남은 토큰이 없다. 흐린 길은 반려했을 때 갔을 길이다."""
     f = Fig('53_승인하고끝까지.svg'); y = 118
-    f.add(면(0, 0, 1200, 268)); 상자(f, 26, y - 60, 236, 120, '운전원 승인', 'user', BLUE, 21)
-    f.add(rect(74, 190, 140, 54, 27, fill=BLUE, stroke='none', sw=0)).lab('승인', '', 144, 217, 130, t=20, tc=WHITE, mid=True)
-    f.add(화살([(270, y), (340, y)], BLUE, 7, 24), 마름모(400, y, 52, BLUE), 화살([(460, y), (530, y)], BLUE, 7, 24)); 상자(f, 542, y - 60, 216, 120, '냉각 명령', 'service', BLUE, 21); f.add(화살([(766, y), (826, y)], BLUE, 7, 24)); 상자(f, 838, y - 60, 196, 120, '결과 보고', 'service', BLUE, 20)
-    f.add(화살([(1040, y), (1090, y)], BLUE, 7, 22), 끝원(1142, y, 40, BLUE)).lab('처리 완료', '', 1132, 172, 136, t=18, tc=BLUE)
-    f.add(화살([(400, 178), (400, 332), (530, 332)], GREY, 5, 18), 빗금(400, 192, True, GREY), rect(542, 290, 216, 84, 18, fill=WHITE, stroke=GREY, sw=4), 화살([(766, 332), (846, 332)], GREY, 5, 18), 끝원(888, 332, 32, GREY)).lab('결과 보고', '', 650, 332, 200, t=18, tc=MUTED, mid=True).lab('반려 종결', '반려했으면 이 길로 갔다', 936, 332, 264, t=20, d=16, al='l', tc=MUTED, mid=True)
-    f.add(밤(0, 402, 1200, 109, 24, [(.03, .3, 2.4), (.12, .7, 2), (.8, .24, 2.4), (.97, .74, 2)], (1090, 456, 20))).lab('아침 6시에야 끝나던 일이 새벽 2시 반 전에 끝났다', '', 600, 456, 900, t=22, tc=WHITE, mid=True)
+    f.add(면(0, 0, 1200, 268)); 상자(f, 26, y - 60, 236, 120, '운전원 승인', 'user', BLUE, 20)
+    f.add(rect(74, 190, 140, 52, 26, fill=BLUE, stroke='none', sw=0)).lab('승인', '', 144, 216, 130, t=18, tc=WHITE, mid=True)
+    f.add(화살([(270, y), (340, y)], BLUE, 6.5, 22), 마름모(400, y, 52, BLUE), 화살([(460, y), (530, y)], BLUE, 6.5, 22)); 상자(f, 542, y - 60, 216, 120, '냉각 명령', 'service', BLUE, 20); f.add(화살([(766, y), (826, y)], BLUE, 6.5, 22)); 상자(f, 838, y - 60, 196, 120, '결과 보고', 'service', BLUE, 20)
+    f.add(화살([(1040, y), (1090, y)], BLUE, 6.5, 21), 끝원(1142, y, 40, BLUE)).lab('처리 완료', '', 1132, 172, 136, t=17, tc=BLUE)
+    f.add(화살([(400, 178), (400, 332), (530, 332)], GREY, 5, 18), 빗금(400, 192, True, GREY), rect(542, 290, 216, 84, 18, fill=WHITE, stroke=GREY, sw=4), 화살([(766, 332), (846, 332)], GREY, 5, 18), 끝원(888, 332, 32, GREY)).lab('결과 보고', '', 650, 332, 200, t=17, tc=MUTED, mid=True).lab('반려 종결', '반려했으면 이 길로 갔다', 936, 332, 264, t=18, d=15, al='l', tc=MUTED, mid=True)
+    f.add(면(0, 410, 1200, 101, FLAT, 22), 아이콘('sunrise', 176, 459, 46, MUTED, 1.8), 곧은(584, 461, 664, 461, BLUE, 5.5, 18), 달(716, 462, 19, FLAT)).lab('아침 6시에야 끝나던 일이', '', 210, 461, 360, t=19, al='l', tc=MUTED, mid=True).lab('새벽 2시 반 전에 끝났다', '', 750, 461, 360, t=19, al='l', tc=BLUE, mid=True)
     return f
 
 
@@ -175,13 +175,13 @@ def s56():
     칸 = (('끝났나?', '남은 토큰이 없다'), ('조치했나?', '끝 이벤트의 이름을 본다'), ('통했나?', '온도를 다시 재 본다'), ('남은 일은?', '정비 요청을 남긴다'))
     for i, (a, b) in enumerate(칸):
         x = i * 306; 빔 = i > 1
-        f.add(rect(x + 2, 2, 278, 360, 26, fill=WHITE, stroke=BLUE, sw=4, stroke_dasharray='12 11') if 빔 else 면(x, 0, 282, 364, FLAT)).lab(a, b, x + 141, 262, 276, t=25, d=16, tc=BLUE if 빔 else None)
+        f.add(rect(x + 2, 2, 278, 360, 26, fill=WHITE, stroke=BLUE, sw=4, stroke_dasharray='12 11') if 빔 else 면(x, 0, 282, 364, FLAT)).lab(a, b, x + 141, 264, 276, t=22, d=15, tc=BLUE if 빔 else None)
     f.add([z for i in range(3) for z in (점(i * 306 + 294, 150, 21, NAVY), 아이콘('chevron-right', i * 306 + 294, 150, 32, WHITE, 3))])
     f.add(끝원(141, 134, 62, NAVY), circle(141, 134, 22, fill=WHITE, stroke=BLUE, sw=4, stroke_dasharray='8 7'))
     f.add(끝원(386, 86, 34, NAVY), 끝원(386, 184, 34, NAVY)).lab('처리 완료', '', 430, 86, 150, t=17, al='l', mid=True).lab('반려 종결', '', 430, 184, 150, t=17, al='l', mid=True)
     f.add(온도계(738, 40, 178, .42, BLUE, 40), 곧은(812, 72, 812, 190, BLUE, 6.5, 22))
     f.add(점(1059, 136, 76, PALE), 아이콘('tool', 1059, 136, 88, BLUE, 1.6))
-    f.add(rect(0, 392, 588, 119, 24, fill=FLAT, stroke='none', sw=0), rect(612, 392, 588, 119, 24, fill=BLUE, stroke='none', sw=0)).lab('우리 그림에 있다', '', 294, 451, 560, t=22, mid=True).lab('우리 그림에서는 일부러 빼 뒀다', '', 906, 451, 570, t=22, tc=WHITE, mid=True)
+    f.add(rect(0, 392, 588, 119, 24, fill=FLAT, stroke='none', sw=0), rect(614, 394, 584, 115, 24, fill=WHITE, stroke=BLUE, sw=4, stroke_dasharray='12 11')).lab('우리 그림에 있다', '', 294, 451, 560, t=20, mid=True).lab('우리 그림에서는 일부러 빼 뒀다', '', 906, 451, 560, t=20, tc=BLUE, mid=True)
     return f
 
 
@@ -190,8 +190,8 @@ def s57():
     f = Fig('57_정리.svg')
     for i, (k, a, q, b, c) in enumerate((('arrows-shuffle', '순서가 바뀌면 코드를 고쳤다', 'versions', '그림을 고친다', '새 판본을 배포한다'), ('hourglass', '기다리는 코드를 매번 짰다', 'settings', '엔진이 기다린다', '찾아 보내고, 저장하고, 늦으면 알린다'), ('zoom-question', '세 군데를 열어 봤다', 'map-pin', '한곳에서 본다', '토큰 자리와 기록이 같이 있다'))):
         y = i * 118
-        f.add(면(0, y, 500, 102, FLAT, 20), 아이콘(k, 56, y + 51, 50, MUTED, 1.8), 곧은(512, y + 51, 600, y + 51, BLUE, 6.5, 21), 면(612, y, 588, 102, PALE, 20), 테동(q, 672, y + 51, 32, 1.2)).lab(a, '', 104, y + 51, 390, t=19, al='l', tc=MUTED, mid=True).lab(b, c, 726, y + 51, 466, t=22, d=16, al='l', mid=True)
-    f.add(rect(0, 372, 1200, 139, 28, fill=BLUE, stroke='none', sw=0), 작은그림(40, 392, 140, 98, WHITE) if False else [], 아이콘('sitemap', 110, 441, 84, WHITE, 1.5), 아이콘('settings', 700, 441, 84, WHITE, 1.5)).lab('순서는', '그림에 있다', 176, 441, 380, t=26, d=20, al='l', tc=WHITE, dc=WHITE, mid=True).lab('챙기는 일은', '프로세스 엔진이 한다', 768, 441, 420, t=26, d=20, al='l', tc=WHITE, dc=WHITE, mid=True)
+        f.add(면(0, y, 500, 102, FLAT, 20), 아이콘(k, 56, y + 51, 50, MUTED, 1.8), 곧은(512, y + 51, 600, y + 51, BLUE, 6.5, 21), 면(612, y, 588, 102, PALE, 20), 테동(q, 672, y + 51, 32, 1.2)).lab(a, '', 104, y + 51, 390, t=18, al='l', tc=MUTED, mid=True).lab(b, c, 726, y + 51, 466, t=20, d=15, al='l', mid=True)
+    f.add(rect(2, 376, 1196, 133, 26, fill=WHITE, stroke=BLUE, sw=3.5), 아이콘('sitemap', 110, 442, 70, BLUE, 1.6), line(600, 404, 600, 480, stroke=GREY, sw=2.5), 아이콘('settings', 700, 442, 70, BLUE, 1.6)).lab('순서는', '그림에 있다', 170, 442, 380, t=22, d=18, al='l', tc=BLUE, dc=NAVY, mid=True).lab('챙기는 일은', '프로세스 엔진이 한다', 762, 442, 420, t=22, d=18, al='l', tc=BLUE, dc=NAVY, mid=True)
     return f
 
 
@@ -200,12 +200,12 @@ def s57():
 
 
 def s58():
-    """한 줄이 헷갈리는 한 쌍이다. 왼쪽 두 칸이 서로 헷갈리는 말과 그 뜻이고, 맨 오른쪽 파란 칸이 둘을 가르는 물음이다."""
+    """한 줄이 헷갈리는 한 쌍이다. 왼쪽 두 칸이 서로 헷갈리는 말과 그 뜻이고, 맨 오른쪽 하늘색 칸이 둘을 가르는 물음이다."""
     f = Fig('58_헷갈리는짝.svg')
     for i, (a, b, c, d, q) in enumerate(짝):
         y = i * 104
-        f.add(면(0, y, 1200, 95, FLAT, 20), rect(12, y + 9, 376, 77, 14, fill=WHITE, stroke='none', sw=0), rect(424, y + 9, 376, 77, 14, fill=WHITE, stroke='none', sw=0), 점(406, y + 47, 21, NAVY), 아이콘('arrows-horizontal', 406, y + 47, 30, WHITE, 2.4), 곧은(808, y + 47, 856, y + 47, BLUE, 5, 15), rect(864, y + 9, 324, 77, 14, fill=BLUE, stroke='none', sw=0))
-        f.lab(a, b, 200, y + 48, 372, t=19, d=15, tc=BLUE, mid=True).lab(c, d, 612, y + 48, 372, t=19, d=15, tc=BLUE, mid=True).lab(q, '', 1026, y + 48, 320, t=17, tc=WHITE, mid=True)
+        f.add(면(0, y, 1200, 95, FLAT, 20), rect(12, y + 9, 376, 77, 14, fill=WHITE, stroke='none', sw=0), rect(424, y + 9, 376, 77, 14, fill=WHITE, stroke='none', sw=0), 점(406, y + 47, 21, NAVY), 아이콘('arrows-horizontal', 406, y + 47, 30, WHITE, 2.4), 곧은(808, y + 47, 856, y + 47, BLUE, 5, 15), rect(864, y + 9, 324, 77, 14, fill='#D3E7F9', stroke='none', sw=0))
+        f.lab(a, b, 200, y + 48, 372, t=19, d=15, tc=BLUE, mid=True).lab(c, d, 612, y + 48, 372, t=19, d=15, tc=BLUE, mid=True).lab(q, '', 1026, y + 48, 320, t=16, mid=True)
     return f
 
 
