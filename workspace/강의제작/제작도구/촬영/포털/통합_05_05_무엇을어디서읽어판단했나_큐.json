@@ -1,6 +1,9 @@
 {
  "voice_id": "1PdAOcPlPTz12RwMyFVp",
  "model_id": "eleven_v4",
+ "read_as": {
+  "Neo4j": "네오포제이"
+ },
  "note": "통합반 5회차 실습 포털에서 에이전트 추천안의 근거 따라가기. 05_실습_무엇을어디서읽어판단했나.md에서 통합_05_03_05_포털두편_큐만들기.py로 만든다 — 손으로 고치지 않는다. 모듈 segs/agent05p.mjs → segs/map.mjs. gap은 앞 말이 끝나고 이 말을 시작할 때까지의 초(생성기의 AFTER 표).",
  "cues": [
   {
@@ -104,7 +107,7 @@
       "css": "#units .unit[data-asset=\"HYD-01\"] button[data-act=\"degrade\"]"
      },
      {
-      "at": "이 원인을 찾아내는지도"
+      "at": "같이 볼게요. 눌러"
      }
     ]
    ]
@@ -163,11 +166,21 @@
      "point",
      {
       "css": "#labFollow",
+      "phrase": "냉각 효율"
+     },
+     {
+      "at": "냉각 효율도 따로"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#labFollow",
       "phrase": "냉각 효율",
       "hl": "underline"
      },
      {
-      "at": "냉각 효율도 따로"
+      "at": "냉각 효율은 1호기에서"
      }
     ],
     [
@@ -218,12 +231,21 @@
      60
     ],
     [
-     "click",
+     "point",
      {
       "css": "#units .unit[data-asset=\"HYD-01\"] > footer .go"
      },
      {
       "at": "‘처리 건에서 보기’가"
+     }
+    ],
+    [
+     "click",
+     {
+      "css": "#units .unit[data-asset=\"HYD-01\"] > footer .go"
+     },
+     {
+      "at": "생겼죠. 눌러"
      }
     ],
     [
@@ -344,7 +366,7 @@
    "id": "pb0302",
    "segment": 2,
    "section": "3. 누가 무슨 일을 했나",
-   "text": "카드가 떴네요. 카드를 보기 전에 에이전트가 무슨 일을 했는지부터 볼까요? ‘원인 진단 · 냉각 조치 제안’ 줄을 누르면 오른쪽에 창이 열려요. 위쪽에 있는 ‘실행 기록’을 눌러 주세요. 에이전트가 한 일이 한 줄씩 남아 있죠. 맨 윗줄에 나오는 스킬은 6회차에 배울 테니까 그 아래부터 볼게요. ‘원인 진단’은 우리가 만든 값 도구처럼 원인 후보마다 잰 값을 기준과 비교해 줘요. 여기서는 이 도구가 원인 후보를 찾는 일까지 해요. ‘대안 평가’는 우리가 만든 판단 기능처럼 조치에 순위를 매기는 도구고요.",
+   "text": "카드가 떴네요. 카드를 보기 전에 에이전트가 무슨 일을 했는지부터 볼까요? 카드 아래로 내려가서 ‘원인 진단 · 냉각 조치 제안’ 줄을 누르면 오른쪽에 창이 열려요. 위쪽에 있는 ‘실행 기록’을 눌러 주세요. 에이전트가 한 일이 한 줄씩 남아 있죠. 맨 윗줄에 나오는 스킬은 6회차에 배울 테니까 그 아래부터 볼게요. ‘원인 진단’은 우리가 만든 값 도구처럼 원인 후보마다 잰 값을 기준과 비교해 줘요. 여기서는 이 도구가 원인 후보를 찾는 일까지 해요. ‘대안 평가’는 우리가 만든 판단 기능처럼 조치에 순위를 매기는 도구고요.",
    "gap": 1.3,
    "ops": [
     [
@@ -582,7 +604,7 @@
   },
   {
    "id": "pb0401",
-   "segment": 3,
+   "segment": 2,
    "section": "4. 값을 어디서 읽어 왔나",
    "text": "‘진행 상황’에서 ‘원인 진단 · 냉각 조치 제안’ 줄을 다시 눌러 주세요. 이번에는 ‘판단’이 열려 있네요. 원인을 쿨러 핀 오염으로 봤다고 돼 있죠. 우리가 일부러 만든 상황을 제대로 찾아냈네요. 추천한 조치도 방금 카드에서 본 팬 최대 운전이고요. 그럼 원인을 진단하고 조치를 정할 때 어떤 값을 썼을까요? 그 값은 어디서 읽어 왔을까요? 위쪽에 있는 ‘데이터 · 지식’을 눌러 보세요.",
    "gap": 2.3,
@@ -647,7 +669,7 @@
   },
   {
    "id": "pb0402",
-   "segment": 3,
+   "segment": 2,
    "section": "4. 값을 어디서 읽어 왔나",
    "text": "맨 위에 ‘가져온 데이터’가 있죠. 조치를 정할 때 쓴 값들이에요. 맨 왼쪽에 값 이름이 있고, 오른쪽으로 따라가면 값이 얼마였는지, 어느 시스템에서 읽어 왔는지 나와요. ‘긴급 오더 남은 시간’은 ‘생산 관리’에서 읽어 왔네요. 이 생산 관리가 MES예요. ‘PLC 운전 모드’는 ‘설비 제어’에서 읽어 왔어요. 값이 ‘원격 자동’이죠. 그래서 팬을 원격으로 돌리자고 추천할 수 있었던 거예요. 값이 이상해 보이면 여기 적힌 시스템에 가서 직접 확인해 보면 되겠죠.",
    "gap": 2.0,
@@ -728,7 +750,7 @@
   },
   {
    "id": "pb0501",
-   "segment": 4,
+   "segment": 2,
    "section": "5. 기준과 잰 값 비교하기",
    "text": "조금 아래로 내려가면 원인을 진단할 때 쓴 값이 나와요. ‘원인 후보와 증거’ 표에서 ‘쿨러 핀 오염’ 옆에 있는 냉각 효율 줄을 왼쪽부터 따라가 보세요. ‘잰 값’ 칸에 숫자가 있고 바로 옆 ‘기준’ 칸에는 70퍼센트 미만이라고 돼 있죠. 표 제목에도 나와 있듯이 잰 값은 센서 기록에서 읽어 왔어요. 기준인 70은 지난 실습 때 우리도 Neo4j Browser에서 봤던 숫자죠. 포털도 이 기준을 지식 그래프에서 읽어 옵니다.",
    "gap": 2.3,
@@ -759,7 +781,7 @@
      {
       "css": "td:nth-last-child(1)",
       "within": {
-       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
        "at": "td",
        "all": [
         "최근 30초 냉각 효율 평균"
@@ -773,7 +795,7 @@
      {
       "css": "td:nth-last-child(1)",
       "within": {
-       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
        "at": "td",
        "all": [
         "최근 2분 팬 진동 평균",
@@ -788,7 +810,7 @@
      {
       "css": "td:nth-last-child(4)",
       "within": {
-       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
        "at": "td",
        "all": [
         "최근 30초 냉각 효율 평균"
@@ -805,7 +827,7 @@
      {
       "css": "td:nth-last-child(3)",
       "within": {
-       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
        "at": "td",
        "all": [
         "최근 30초 냉각 효율 평균"
@@ -823,7 +845,7 @@
      {
       "css": "td:nth-last-child(2)",
       "within": {
-       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
        "at": "td",
        "all": [
         "최근 30초 냉각 효율 평균"
@@ -853,7 +875,7 @@
   },
   {
    "id": "pb0502",
-   "segment": 4,
+   "segment": 2,
    "section": "5. 기준과 잰 값 비교하기",
    "text": "맨 오른쪽 ‘판정’ 칸을 보세요. ‘맞음’이라고 돼 있죠. 잰 냉각 효율이 70퍼센트보다 낮아서 기준에 맞았다는 뜻이에요. 바로 아래 팬 진동도 ‘맞음’이네요. 팬은 정상 범위에서 잘 돌고 있었던 거예요. 두 가지가 다 맞으니까 쿨러 핀 오염의 흔적이 있는 겁니다. 그럼 나머지 두 후보는 왜 빠졌을까요? 팬이 정상이니까 팬 구동 불량은 아니죠. 주변 온도는 기준보다 낮아서 빠졌고요. 그리고 이 표에 있는 숫자는 LLM이 옮겨 쓴 게 아니에요. 판단 서비스가 비교할 때 쓴 값이 그대로 나오니까 기준과 잰 값이 뒤섞였을까 봐 걱정하지 않아도 됩니다.",
    "gap": 0.6,
@@ -864,7 +886,7 @@
       "css": "td:last-child .tag",
       "exact": "맞음",
       "within": {
-       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
        "at": "td",
        "all": [
         "최근 30초 냉각 효율 평균"
@@ -881,7 +903,7 @@
      {
       "css": "td:nth-last-child(4)",
       "within": {
-       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
        "at": "td",
        "all": [
         "최근 2분 팬 진동 평균",
@@ -899,7 +921,7 @@
       "css": "td:last-child .tag",
       "exact": "맞음",
       "within": {
-       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
        "at": "td",
        "all": [
         "최근 2분 팬 진동 평균",
@@ -918,7 +940,7 @@
       "css": "td:last-child .tag",
       "exact": "맞음",
       "within": {
-       "css": "dialog[open]:has([data-cr-sheet-close]) h4.cr-h + .table-container table.cr-table tbody tr",
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
        "at": "td",
        "all": [
         "최근 30초 냉각 효율 평균"
@@ -930,12 +952,48 @@
      {
       "at": "두 가지가 다 맞으니까"
      }
+    ],
+    [
+     "point",
+     {
+      "css": "td:last-child .tag",
+      "exact": "맞지 않음",
+      "within": {
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
+       "at": "td",
+       "all": [
+        "팬 구동 불량"
+       ]
+      },
+      "hl": "box"
+     },
+     {
+      "at": "팬이 정상이니까"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "td:last-child .tag",
+      "exact": "맞지 않음",
+      "within": {
+       "css": "dialog[open]:has([data-cr-sheet-close]) table.cr-table[data-causes] tbody tr",
+       "at": "td",
+       "all": [
+        "주변 온도 상승"
+       ]
+      },
+      "hl": "box"
+     },
+     {
+      "at": "주변 온도는 기준보다"
+     }
     ]
    ]
   },
   {
    "id": "pb0601",
-   "segment": 5,
+   "segment": 2,
    "section": "6. 지금도 값이 들어오고 있나",
    "text": "근거가 맞으니까 이제 승인해도 될까요? 한 가지만 더 볼게요. 에이전트가 판단할 때 쓴 값이 너무 오래되지는 않았는지 코드가 확인했어요. 그런데 우리가 승인하는 건 지금이잖아요. 추천안을 한참 뒤에 열어 봤는데 그사이에 통신이 끊겼다면 1호기가 지금 어떤 상태인지도 모르고 승인하게 되겠죠. 그래서 지금도 값이 들어오는지 확인해 볼게요. 어느 화면에서 봐야 할지 몰라도 에이전트한테 물어보면 찾아 줘요. 오른쪽 창을 닫고 왼쪽 메뉴에서 ‘AI 에이전트’를 펼쳐서 ‘질문하기’를 눌러 주세요. 질문 칸에 이렇게 적어 볼게요. ‘1호기 냉각 효율의 마지막 값은 언제 잰 거야?’",
    "gap": 2.3,
@@ -1012,9 +1070,9 @@
   },
   {
    "id": "pb0602",
-   "segment": 5,
+   "segment": 2,
    "section": "6. 지금도 값이 들어오고 있나",
-   "text": "답이 왔네요. 첫 번째 줄에 나온 시각이 냉각 효율을 마지막으로 잰 시각, 그러니까 출처 시각이에요. 뒤에 UTC라고 붙어 있으면 아홉 시간을 더해야 우리나라 시각이 돼요. 위에 제가 질문을 보낸 시각과 거의 같죠. 그럼 지금도 값이 들어오고 있다는 건 확인했습니다. 10분 전 시각이 나왔다면 통신부터 확인해야 했겠죠. 이 시각도 LLM이 쓴 거니까 정말 맞는지 보려면 지난번처럼 아래에 있는 ‘근거’를 열어 보세요.",
+   "text": "답이 왔네요. 첫 번째 줄에 나온 시각이 냉각 효율을 마지막으로 잰 시각, 그러니까 출처 시각이에요. 뒤에 UTC라고 붙어 있으면 아홉 시간을 더해야 우리나라 시각이 돼요. 제 화면에서는 위에 질문을 보낸 시각과 거의 같죠. 그럼 지금도 값이 들어오고 있다는 건 확인했습니다. 10분 전 시각이 나왔다면 통신부터 확인해야 했겠죠. 여러분 화면에 미리 받아 둔 답이 나왔다면, 그 답을 받은 날의 시각이 적혀 있을 거예요. 그럴 때는 두 시각을 이렇게 비교한다는 것만 보고 넘어가시면 돼요. 이 시각도 LLM이 쓴 거니까 정말 맞는지 보려면 지난번처럼 아래에 있는 ‘근거’를 열어 보세요.",
    "gap": 2.0,
    "ops": [
     [
@@ -1031,6 +1089,7 @@
      "point",
      {
       "css": "[data-ask-thread] .ask-answer > :first-child",
+      "re": "20\\d\\d-\\d\\d-\\d\\d[T ][\\d:.]+( ?UTC)?(\\([^)]*\\))?",
       "hl": "band"
      },
      {
@@ -1045,7 +1104,7 @@
       "keep": true
      },
      {
-      "at": "위에 제가 질문을 보낸"
+      "at": "위에 질문을 보낸"
      }
     ],
     [
@@ -1063,7 +1122,7 @@
   },
   {
    "id": "pb0701",
-   "segment": 6,
+   "segment": 2,
    "section": "7. 사람이 정할 일",
    "text": "이제 왼쪽 메뉴에서 ‘처리 건’을 눌러서 ‘냉각 긴급 대응’으로 돌아가 주세요. 마지막으로 이 조치를 해도 괜찮을지 생각해 볼게요. 원인은 핀인데 왜 팬을 돌리자고 할까요? 핀을 닦으려면 설비를 세워야 하니까 그때까지 유온을 낮춰 두려는 거예요. 카드를 보세요. 팬을 최대로 돌리면 제 화면에선 유온이 49.8도까지 내려갈 걸로 나오네요. 경보가 뜨는 55도보다 낮죠. 이 온도도 LLM이 짐작한 게 아니라 코드가 계산한 값이에요. 팬만 더 세게 돌리니까 만드는 제품 수도 줄지 않고요. 이론 시간에 봤던 그날은 팬이 이미 최대로 돌고 있어서 펌프 부하를 낮춰야 했죠. 지금 1호기는 팬을 더 세게 돌릴 수 있어요.",
    "gap": 2.3,
@@ -1123,7 +1182,7 @@
   },
   {
    "id": "pb0703",
-   "segment": 6,
+   "segment": 2,
    "section": "7. 사람이 정할 일",
    "text": "제품 수도 안 줄어드는데 그냥 에이전트가 팬을 돌리면 안 될까요? 지금 팬은 잘 돌고 있지만 누가 점검하러 막 1호기 옆에 가 있을 수도 있잖아요. 점검할 때는 운전 모드를 현장 제어로 바꾸는데, 바꾸기 전까지는 아까 본 ‘원격 자동’ 그대로예요. 그러니 값만 봐서는 옆에 사람이 있는지 알 수가 없어요. 그때 팬이 갑자기 더 세게 돌면 위험하겠죠. 그래서 현장에 확인할 수 있고 그 결과를 책임질 사람이 정해야 해요. 1회차에는 승인까지 눌러 봤는데, 이번에는 근거만 확인하고 누르지 않을게요. 실제로는 확인해 보고 괜찮으면 승인을 누르면 되고, 그러면 시스템도 실행하기 직전에 설비 상태를 한 번 더 읽어 보고 달라진 게 없을 때 팬을 돌려요.",
    "gap": 1.3,
@@ -1144,7 +1203,7 @@
   },
   {
    "id": "pb0801",
-   "segment": 7,
+   "segment": 3,
    "section": "8. 마무리",
    "text": "마치기 전에 1호기 쿨러를 원래대로 돌려놓을게요. 왼쪽 메뉴에서 ‘유압 설비’를 펼치고 ‘결함 시뮬레이션’으로 들어가세요. 1호기에 있는 ‘쿨러 복구’를 눌러 주세요. 아까 열린 처리 건에 쿨러를 복구한 것도 기록됐다고 나오네요. 쿨러는 따로 고쳤으니까 그 처리 건은 승인하지 말고 그대로 두세요. 그러면 저절로 닫힙니다.",
    "gap": 2.3,
@@ -1194,8 +1253,8 @@
     [
      "wait",
      {
-      "css": "#units .unit[data-asset=\"HYD-01\"] .lab-note.fault",
-      "contains": "복구"
+      "css": "#labGuide-HYD-01",
+      "re": "되돌리는 중|아직 꺼지지"
      },
      15
     ],
@@ -1203,7 +1262,7 @@
      "point",
      {
       "css": "#scenarioMsg",
-      "contains": "처리 건에 기록했습니다",
+      "contains": "처리 건에도 기록했습니다",
       "hl": "underline"
      },
      {
@@ -1214,7 +1273,7 @@
   },
   {
    "id": "pb0802",
-   "segment": 7,
+   "segment": 3,
    "section": "8. 마무리",
    "text": "이번 시간에 본 걸 정리해 볼까요? 잰 값을 기준과 비교하고 조치에 순위를 매긴 건 코드였죠. LLM은 어떤 도구를 부를지 정하고 결과를 보고 추천안을 올렸어요. 우리는 값과 기준을 어디서 읽어 왔는지 따라가서 확인했죠. 마지막으로 현장에 확인하고 승인할지 정하는 건 사람 몫이었고요.",
    "gap": 2.3,
@@ -1222,7 +1281,7 @@
   },
   {
    "id": "pb0803",
-   "segment": 7,
+   "segment": 3,
    "section": "8. 마무리",
    "text": "다음 시간에는 VS Code에서 우리 에이전트도 이렇게 지금 어떤 조치를 하면 좋을지 추천할 수 있게 키워 보겠습니다.",
    "gap": 1.3,

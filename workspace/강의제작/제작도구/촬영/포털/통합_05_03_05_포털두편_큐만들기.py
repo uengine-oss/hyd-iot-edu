@@ -3,8 +3,11 @@
 #   <py> 통합_05_03_05_포털두편_큐만들기.py --고르기 <처음 큐>-<끝 큐> <출력.json> [<대본 폴더>]  → 그 범위(대본 표의 차례 기준)의 큐만 담은 사본(git 밖에 둔다)
 #   대본 폴더를 주지 않으면 정본 자리(workspace/강의제작/산출물/통합반/실습/05회차/대본)를 읽는다. 03의 큐 id는 pa, 05는 pb로 시작한다.
 # 본뜬 판은 3회차 통합_03_04_포털두편_큐만들기.py다. 대본 표의 한 줄(| 큐 | 발화 | 조작 |)이 큐 하나이고 차례는 표의 차례, 글은 발화 칸 그대로다.
-# 구간: 대본 「## 절」 하나가 구간 하나다. 다만 05는 2절과 3절을 한 구간으로 묶는다(JOIN) — AI 판단이 2절 끝(처리 건 열기)부터 3절 끝(승인 카드)까지 도는데,
-#   그 사이에서 take를 끊으면 다음 take를 시작할 때 판단이 이미 끝나 있다(「영상_길」 구간 — 경계는 결과가 다 떠서 보는 쉼 자리).
+# 구간: 대본 「## 절」 하나가 구간 하나다. 둘을 다르게 한다.
+#   05는 2절부터 7절까지 한 구간으로 묶는다(PARTS의 join) — AI 판단이 2절 끝(처리 건 열기)부터 3절(승인 카드)까지 돌고, 카드의 승인 기한이 벽시계 10분(정의 PT10M)인데 카드가 뜬 뒤 7절까지
+#   말이 8분 남짓이라, 구간마다 끊어 재고 이으면 7절에서 카드가 닫혀 있다.
+#   03은 답이 온 뒤를 새 구간으로 끊는다(CUT) — 같은 질문에도 답의 꼴(목록인지 · 원인 차례 · 어느 근거에 이름이 다 있는지)이 물을 때마다 다르다(12-24에 지난 답 다섯을 견줌).
+#   답이 뜬 화면을 두고 말을 그 답에 맞춘 뒤 음성을 사서 이어 찍는다.
 # 쉼(gap)과 강조(hl)는 이 생성기 표 한 곳이 갖는다 — 5회차 대본은 정본이고 다른 세션이 말을 고치므로 대본에 녹화 값을 더 얹지 않았다.
 #   쉼: AFTER[큐] = 그 큐의 말이 끝나고 다음 큐를 시작할 때까지(큐 1.3 · 구간 2.3 · 결과 뒤 2.0 · 잇기 0.6 — 3회차와 같은 값, 「영상」 「말 사이 쉼」).
 #     map.mjs의 gap은 「이 큐 앞 쉼」이라 큐의 gap에는 바로 앞 큐의 AFTER를 넣는다. 첫 큐는 2.3. 편의 마지막 큐만 AFTER가 없다.
@@ -49,8 +52,10 @@ REST = ARGS[3:] if PICK else ARGS
 SRC = Path(REST[0]) if REST else ROOT / 'workspace/강의제작/산출물/통합반/실습/05회차/대본'
 # (대본 파일 이름, 큐 id 머리, 출력, 묶는 절 {절: 함께 찍을 앞 절})
 PARTS = [('03_실습_답을찾아가는과정살펴보기', 'pa', '통합_05_03_답을찾아가는과정_큐.json', {}),
-         ('05_실습_무엇을어디서읽어판단했나', 'pb', '통합_05_05_무엇을어디서읽어판단했나_큐.json', {3: 2})]
+         ('05_실습_무엇을어디서읽어판단했나', 'pb', '통합_05_05_무엇을어디서읽어판단했나_큐.json', {3: 2, 4: 2, 5: 2, 6: 2, 7: 2})]
+CUT = {'pa0205', 'pa0403'}      # 이 큐부터 새 구간 — 답이 온 뒤(위 머리말 「구간」)
 VOICE, MODEL = '1PdAOcPlPTz12RwMyFVp', 'eleven_v4'      # 영상 「음성」 — 강사 본인 복제 음성 가운데 지금 사는 계정에 있는 것(강의 README 「이 강의」)
+READ_AS = {'Neo4j': '네오포제이'}      # 웹 VS Code의 큐만들기.py와 같은 소리(사용자 2026-11-30 「네오포제이로」) — 그대로 보내면 「제이」가 빠졌다(12-24 pb0501)
 GAP_FIRST = 2.3
 PAUSE = {'큐': 1.3, '구간': 2.3, '결과 뒤': 2.0, '잇기': 0.6}
 SHAPE = {'밑줄': 'underline', '띠': 'band', '테두리': 'box'}
@@ -90,8 +95,8 @@ PROC_SUM = T(f'{PROC} > summary', phrase='처리 과정', anchor='after')
 EVHEAD = lambda tool, **k: T(f'{TH} .ask-evid > li > div > p:first-child', contains=tool, nth=0, **k)      # 「<도구> — 실행 기록에서 확인됨」
 EVHEAD0 = lambda **k: T(f'{TH} .ask-evid > li > div > p:first-child', nth=0, **k)                          # 맨 위 근거의 머리(어느 도구든)
 EVSUM = lambda s: T(f'{TH} .ask-evid > li > div > p.muted', contains=s, nth=0)                     # 「에이전트 요약: …」 · 대조 줄
-# 원인 후보 세 이름이 요약에 다 든 지식 그래프 조회 근거 하나(몇째인지는 답마다 다르다 — 12-22 답 셋에서 첫 근거는 셋 다 경보 조건이었다). 그런 근거가 없는 답이면 멈춘다
-CAUSES3 = dict(css=f'{TH} .ask-evid > li', has='pre[data-lang="cypher"]', at='p.muted', all=['쿨러 핀 오염', '주변 온도 상승', '팬 구동 불량'])
+# 원인 후보 세 이름이 실제 조회 결과에 다 든 지식 그래프 조회 근거 하나(몇째인지는 답마다 다르다). 요약에까지 셋이 다 든 근거는 답 다섯 가운데 둘뿐이고, 결과에 다 든 근거는 다섯 모두에 있었다(12-24)
+CAUSES3 = dict(css=f'{TH} .ask-evid > li', has='pre[data-lang="cypher"]', at='[data-ask-shape]', all=['쿨러 핀 오염', '주변 온도 상승', '팬 구동 불량'])
 IN3 = lambda css, **k: T(css, within=CAUSES3, **k)
 INSTR = f'{PROC} .lv-log .tr-k-start'                           # 「담당 배정」 줄과 그 안의 「에이전트에게 준 지시」 원문 접기(trace.js rowsOf task_started fold)
 INSTR_TEXT = lambda **k: T(f'{INSTR} details.raw[open] pre', **k)
@@ -126,10 +131,11 @@ LOGLINE = lambda s: T(f'dialog[open]:has([data-cr-sheet-close]) .line', contains
 CR = 'dialog[open]:has([data-cr-sheet-close])'                  # 단계 옆 판(3회차와 같다). 보기 탭 [data-cr-tab] judge · log · task · data · io · raw
 PROVC = lambda k, s, **o: T(f'{CR} table.cr-table tbody tr td:nth-child({k})', contains=s, nth=0, **o)      # 가져온 데이터 표의 k째 칸(1 값 · 2 읽은 값 · 3 어느 시스템 · 4 어떻게 — 4는 옆 판 폭을 넘어 오른쪽이 잘려 줄 전체에는 긋지 않는다)
 EVH = T(f'{CR} h4.cr-h', contains='원인 후보와 증거')
-EV = f'{CR} h4.cr-h + .table-container table.cr-table'          # 원인 후보와 증거 표(knowledgeHtml — 원인 · 점수 · 증거 · 잰 값 · 기준 · 판정)
+EV = f'{CR} table.cr-table[data-causes]'          # 원인 후보와 증거 표(knowledgeHtml — 원인 · 점수 · 증거 · 잰 값 · 기준 · 판정. 원인 · 점수 칸은 그 원인의 첫 줄에만 있어 칸은 줄 끝에서 센다)
 CE, VS = ['최근 30초 냉각 효율 평균'], ['최근 2분 팬 진동 평균', '미만']      # 쿨러 핀 오염의 증거 두 줄(글은 포털 고침 12-23 — 팬 구동 불량의 줄도 「최근 2분 팬 진동 평균」이라 기준 「미만」으로 가른다) — 줄 차례는 포털 쿼리가 정하지 않아 그래프를 다시 넣으면 바뀐다(12-19는 CE가 위, 12-22는 팬 진동이 위). 그래서 줄의 글로 고른다
 EVC = lambda s, k: T(f'td:nth-last-child({k})', within=dict(css=f'{EV} tbody tr', at='td', all=s))      # 그 줄의 끝에서 k째 칸: 4 증거 · 3 잰 값 · 2 기준 · 1 판정
 OK = lambda s: T('td:last-child .tag', exact='맞음', within=dict(css=f'{EV} tbody tr', at='td', all=s))
+NO = lambda s: T('td:last-child .tag', exact='맞지 않음', within=dict(css=f'{EV} tbody tr', at='td', all=[s]))      # 빠진 후보의 판정(12-24 녹화본은 시간고침.py로 더했다)
 
 OPS = {
  # ── 03. 1절 이번 시간에 할 일 — 포털 홈(학생 첫 화면)
@@ -143,24 +149,29 @@ OPS = {
             P(T(f'{LOG} .tr-k-wait .tr-shimmer'), '‘다음 행동을 정하는 중’이라고')],
  # 화면을 먼저 올려 상자가 입력창에 가리지 않게 한다
  'pa0203': [LONG(TOOL('지식 그래프 구조 보기'), 60), SCROLL(WHO, '제 화면에서는', top=70),
-            H(TOOL('지식 그래프 구조 보기'), 'underline', '‘지식 그래프 구조 보기’부터'),
+            H(TOOL('지식 그래프 구조 보기'), 'underline', '‘지식 그래프 구조 보기’를'),
             LONG(TOOL('지식 그래프 조회'), 60), SCROLL(TOOL('지식 그래프 조회'), '조금 내려가면', top=360), H(TOOL('지식 그래프 조회'), 'underline', '‘지식 그래프 조회’가'),
             LONG(TOOL('센서 기록 조회'), 60), SCROLL(TOOL('센서 기록 조회'), '그 아래 ‘센서 기록 조회’는', top=420), H(TOOL('센서 기록 조회'), 'underline')],
- # 판단 줄의 글은 답마다 달라 줄 머리만 짚는다
- 'pa0204': [H(T(f'{LOG} .tr-k-note .tr-line > b', nth=0), 'underline', '‘AI 에이전트 판단’이라고 적힌'), LONG(WHO_TAG('답변 완료'), 240)],
+ # 센서 기록을 부르기 바로 앞에 한 말을 짚는다(글은 답마다 달라 줄 머리만). 답이 73초 만에 오기도 해(12-24) 큐가 시작되자마자 긋고, 답이 말보다 먼저 뜨면 촬영도구/시간고침.py로 답이 뜬 화면을 말 뒤로 미룬다
+ 'pa0204': [H(T(f'{LOG} .tr-k-note .tr-line > b', exact='AI 에이전트의 말', before={'css': f'{LOG} .tr-k-tool .tr-line', 'contains': '센서 기록 조회'}), 'underline', '그런데 어떤 센서를'), LONG(WHO_TAG('답변 완료'), 240)],
  'pa0205': [P(WHO_TAG('답변 완료'), '‘답변 완료’라고 떴네요'), SCROLL(ANS_LI('쿨러 핀 오염'), '원인 후보가 세 가지', top=150),
             H(ANS_LI('쿨러 핀 오염'), 'box', '첫 번째인 쿨러 핀 오염만'),
+            H(T(f'{ANS} li', re='지금 냉각 효율.*?(?=입니다)'), 'band', '바로 뒤에 1호기에서', keep=True),      # 12-24 16:56 답 — 값이 그 항목 안에 이어 적혀 있다(따로 아래에 모아 적는 답도 있다)
             H(T(f'{ANS} p, {ANS} li', re='[^.:]*경보 조건[^.]*(않|아니)[^.]*'), 'band', '아래에도 경보가 뜰 상황이')      # 답마다 표현이 다르다(「경보 조건에 해당하지 않습니다」 · 「경보 조건 전체가 성립하지 않습니다」 · 「경보 조건이 아니며」) — 맨 뒤 하나
            ],
  # 3절 정말 찾아보고 답했는지 — 근거(ask.js resultHtml) · 처리 과정(답이 끝난 뒤라 상자가 다시 그려지지 않는다)
  'pa0301': [SCROLL(EVID_SUM, '답 맨 아래까지 내려가면', top=330), P(EVID_SUM, '‘근거’와'), P(PROC_SUM, '‘처리 과정’이 있어요'),
             C(EVID_SUM, '‘근거’부터 펼쳐')],
  # 근거는 에이전트가 답에 적는 것이라 무엇을 어떤 차례로 들지가 실행마다 다르다(12-19 리허설: 구조 보기가 근거에 없었다) — 어느 답에도 있는 대상만 짚는다
- 'pa0302': [P(EVHEAD0(), '맨 위에 있는 근거를'),
+ 'pa0302': [SCROLL(EVHEAD0(), '맨 위에 있는 근거를', top=150), P(EVHEAD0()),      # 목록 앞에 에이전트의 긴 메모가 붙는 답이 있다 — 굴리지 않으면 첫 근거가 질문 칸 뒤로 숨는다(12-24 16:56 답)
             H(EVHEAD0(phrase='실행 기록에서 확인됨'), 'underline', '‘실행 기록에서 확인됨’이라고'),
             SCROLL(IN3('p:first-child', nth=0), '조금 내려가서', top=150), P(IN3('p:first-child', nth=0), '‘지식 그래프 조회’를'),
-            H(IN3('p.muted', contains='팬 구동 불량', nth=0), 'band', '‘에이전트 요약’에'),
-            C(IN3('details.raw > summary', contains='실제 조회 결과', phrase='실제 조회 결과', anchor='after'), '‘실제 조회 결과’를 펼쳐서'), H(IN3('details.raw[open] [data-ask-shape]', nth=0), 'box', '지식 그래프가 돌려준 결과에도')],
+            H(IN3('p.muted', nth=0), 'band', '‘에이전트 요약’은'),
+            C(IN3('details.raw > summary', contains='실제 조회 결과', phrase='실제 조회 결과', anchor='after'), '‘실제 조회 결과’를 펼쳐'),
+            SCROLL(IN3('details.raw[open] [data-ask-shape]', nth=0), top=170),      # 표는 상자 안에서 위아래 · 옆으로 굴러간다. 옆으로 미는 것은 짚을 때 저절로 한다(map.mjs 화면 밖 대상)
+            SCROLL(IN3('td', exact='주변 온도 상승', nth=0), '오른쪽으로 밀어', top=228), P(IN3('td', exact='주변 온도 상승', nth=0)),
+            H(IN3('td', exact='주변 온도 상승', nth=0), 'underline', '주변 온도 상승이 있고'), H(IN3('td', exact='쿨러 핀 오염', nth=0), 'underline', '쿨러 핀 오염도 있네요', keep=True),
+            H(IN3('td', exact='팬 구동 불량', nth=0), 'underline', '팬 구동 불량도 있죠')],
  # 이 줄은 답에 조회 결과에 없는 숫자가 있을 때만 뜬다 — 말을 따로 사 두고, 안 뜬 날은 이 큐를 빼고 찍는다(대본 ※)
  'pa0306': [SCROLL(EVSUM('조회 결과에서 찾지 못한'), '어떤 근거 아래에는', top=200),
             H(EVSUM('조회 결과에서 찾지 못한'), 'underline', '‘조회 결과에서 찾지 못한 수치·ID’라는')],
@@ -172,9 +183,9 @@ OPS = {
             C(T(f'{INSTR} details.raw > summary', contains='에이전트에게 준 지시', phrase='에이전트에게 준 지시', anchor='after'), '‘에이전트에게 준 지시’를 펼쳐'),
             H(INSTR_TEXT(phrase='노드 이름을 추측하지 말고 메타데이터를 먼저 읽으세요'), 'underline', '노드 이름을 추측하지 말고')],
  # 4절 답이 없는 질문 — 보내고 답이 끝날 때까지 이 구간에 든다
- 'pa0401': [C(T('#askText'), '질문을 적는 칸에 이렇게'), TYPE(ASKED, '‘1호기 쿨러 팬 모터를'), C(T('#askSend'), '이 에이전트가 볼 수 있는')],
- 'pa0402': [LONG(T(LOG), 60), SCROLL(WHO, '답을 기다리면서', top=70),
-            LONG(TOOL('지식 그래프 구조 보기'), 90), H(TOOL('지식 그래프 구조 보기'), 'underline', '‘지식 그래프 구조 보기’로'),
+ 'pa0401': [C(T('#askText'), '질문을 적는 칸에 이렇게'), TYPE(ASKED, '‘1호기 쿨러 팬 모터를'), C(T('#askSend'), '이 에이전트가 볼 수 있는'),
+            LONG(T(LOG), 60), LONG(TOOL('지식 그래프 구조 보기'), 90)],      # 첫 도구 줄이 뜬 다음에 pa0402의 말이 시작된다
+ 'pa0402': [SCROLL(WHO, '답을 기다리면서', top=70, ifLong=True), H(TOOL('지식 그래프 구조 보기'), 'underline', '‘지식 그래프 구조 보기’로'),
             LONG(TOOL('업무 자료 목록 보기'), 60), H(TOOL('업무 자료 목록 보기'), 'underline', '‘업무 자료 목록 보기’도'),
             LONG(WHO_TAG('답변 완료'), 240)],
  # 왼쪽 꼬리표는 「답변 완료」보다 몇 초 늦게 바뀐다
@@ -206,13 +217,13 @@ OPS = {
  # 2 · 3절(한 구간) 쿨러 열화 주입 → 경보 → 처리 건 → AI 판단이 끝나 승인 카드가 뜰 때까지
  'pb0201': [C(MENU('plant'), '‘유압 설비’를 펼치고'), C(TAB('scenario'), '‘결함 시뮬레이션’을 눌러'), W(T(U), 15),
             H(T(U), 'box', '맨 왼쪽이 1호기예요'), H(T(FACT), 'underline', '지금은 쿨러 성능이'),
-            P(T(f'{U} button[data-act="degrade"]', anchor='center', dx=80), '검은색 ‘쿨러 열화 주입’을'), C(T(f'{U} button[data-act="degrade"]'), '이 원인을 찾아내는지도')],
+            P(T(f'{U} button[data-act="degrade"]', anchor='center', dx=80), '검은색 ‘쿨러 열화 주입’을'), C(T(f'{U} button[data-act="degrade"]'), '같이 볼게요. 눌러')],
  # 따라가기 줄은 1초마다 다시 그려진다(liveStream.js steps draw) — 강조는 다시 그려지지 않는 #labFollow에 구절로 잰다
  'pb0202': [H(T(FACT), 'band', '쿨러 성능은 떨어지고'), W(T('#labFollowPanel'), 15), SCROLL(T('#labFollowPanel'), '그 아래 작은 글씨를', top=420), W(RISE_B, 15),
             W(T('#labFollow', contains='냉각 효율'), 15),      # 「유온이 오르는 중」보다 조금 늦게 붙는다(12-19 리허설 — 말 없이 돌면 그 틈에 멈췄다)
-            H(T('#labFollow', phrase='냉각 효율'), 'underline', '냉각 효율도 따로'),
+            P(T('#labFollow', phrase='냉각 효율'), '냉각 효율도 따로'), H(T('#labFollow', phrase='냉각 효율'), 'underline', '냉각 효율은 1호기에서'),      # 말이 나오고 3초쯤 뒤 1호기 카드에 안내 두 줄이 붙으며 이 줄이 밀려 내려간다 — 밀린 뒤에 긋는다
             H(T(STATE), 'box', '1호기 이름 옆에 있는'), LONG(T(STATE, exact='경보 발생'), 180)],
- 'pb0203': [H(T(STATE, exact='경보 발생'), 'box', '‘경보 발생’으로 바뀌었네요'), LONG(T(GO_CASE), 60), C(T(GO_CASE), '‘처리 건에서 보기’가'),
+ 'pb0203': [H(T(STATE, exact='경보 발생'), 'box', '‘경보 발생’으로 바뀌었네요'), LONG(T(GO_CASE), 60), P(T(GO_CASE), '‘처리 건에서 보기’가'), C(T(GO_CASE), '생겼죠. 눌러'),
             LONG(CASE_NAME, 30), P(CASE_NAME, '‘냉각 긴급 대응’이라는'),
             LONG(T(CASE_TAG, exact='AI 판단 중'), 20), H(T(CASE_TAG, exact='AI 판단 중'), 'box', '제목 옆을 보세요')],
  'pb0301': [P(T(f'{CASE} > header h3', exact='진행 상황'), '오른쪽 ‘진행 상황’을'), P(STEP('센서 경보로 시작'), '‘센서 경보로 시작’ 아래에'),
@@ -249,13 +260,14 @@ OPS = {
             H(EVC(CE, 3), 'underline', '‘잰 값’ 칸에 숫자가', keep=1), H(EVC(CE, 2), 'underline', '바로 옆 ‘기준’ 칸에는', keep=1),
             H({**EVH, 'phrase': '센서 기록에서 잰 값'}, 'underline', '표 제목에도', keep=1)],
  'pb0502': [H(OK(CE), 'box', '‘맞음’이라고 돼'), P(EVC(VS, 4), '바로 아래 팬 진동도'), H(OK(VS), 'box', '‘맞음’이네요'),
-            H(OK(CE), 'box', '두 가지가 다 맞으니까', keep=True)],
+            H(OK(CE), 'box', '두 가지가 다 맞으니까', keep=True),
+            H(NO('팬 구동 불량'), 'box', '팬이 정상이니까'), H(NO('주변 온도 상승'), 'box', '주변 온도는 기준보다')],
  # 6절 질문 3 — 보내고 답이 끝날 때까지 기다린 뒤 pb0602가 읽는다
  'pb0601': [C(T(f'{CR} [data-cr-sheet-close]'), '오른쪽 창을 닫고'), C(MENU('agents'), '‘AI 에이전트’를 펼쳐서'), C(TAB('ask'), '‘질문하기’를 눌러'),
             W(T('#askText'), 15), C(T('#askText'), '질문 칸에 이렇게'), TYPE(ASKED, '‘1호기 냉각 효율의'), C(T('#askSend'), '언제 잰 거야'),
             LONG(WHO_TAG('답변 완료'), 240)],
- 'pb0602': [P(WHO_TAG('답변 완료'), '답이 왔네요'), H(T(f'{ANS} > :first-child'), 'band', '첫 번째 줄에 나온'),
-            H(T(f'{TH} .ask-q > .muted'), 'underline', '위에 제가 질문을 보낸', keep=True), P(EVID_SUM, '아래에 있는 ‘근거’를')],      # 답의 시각 표기 · 덧붙인 말은 답마다 다르다(12-19) — 첫 줄과 보낸 시각만 짚는다
+ 'pb0602': [P(WHO_TAG('답변 완료'), '답이 왔네요'), H(T(f'{ANS} > :first-child', re=r'20\d\d-\d\d-\d\d[T ][\d:.]+( ?UTC)?(\([^)]*\))?'), 'band', '첫 번째 줄에 나온'),
+            H(T(f'{TH} .ask-q > .muted'), 'underline', '위에 질문을 보낸', keep=True), P(EVID_SUM, '아래에 있는 ‘근거’를')],      # 답의 시각 표기 · 덧붙인 말은 답마다 다르다(12-19) — 첫 줄과 보낸 시각만 짚는다
  # 7절 사람이 정할 일 — 승인 카드 다시 보기
  'pb0701': [C(TAB('instances'), '‘처리 건’을 눌러서'), C(T('#instList .row', contains='냉각 긴급 대응', nth=0, phrase='냉각 긴급 대응', anchor='after'), '‘냉각 긴급 대응’으로'),
             W(T('#todoPanel .turn h3', contains='승인할까요?'), 15), P(T('#todoPanel .turn h3'), '카드를 보세요'), H(FACTCELL('예측'), 'box', '제 화면에선 유온이')],
@@ -263,8 +275,8 @@ OPS = {
  # 8절 되돌리고 묶기 — 쿨러 복구(누르면 열화로 열린 처리 건이 스스로 닫힌다)
  'pb0801': [C(MENU('plant'), '‘유압 설비’를 펼치고'), C(TAB('scenario'), '‘결함 시뮬레이션’으로 들어가세요'), W(T(U), 15),
             C(T(RESTORE), '‘쿨러 복구’를 눌러'), W(T('#scenarioMsg', contains='쿨러 복구'), 15),
-            W(T(f'{U} .lab-note.fault', contains='복구'), 15),      # 복구를 누르고 몇 초 뒤 붙고 복구가 끝나면(약 50초) 사라진다 — 말 없이 돌면 붙기 전에 멈췄다(12-19 리허설)
-            H(T('#scenarioMsg', contains='처리 건에 기록했습니다'), 'underline', '아까 열린 처리 건에')],
+            W(T('#labGuide-HYD-01', re='되돌리는 중|아직 꺼지지'), 15),      # 단추 밑 안내 두 줄이 붙으며 카드가 길어져 아래 글이 밀린다 — 붙은 다음에 긋는다. 1호기가 「운전 중」으로 돌아오면 사라진다
+            H(T('#scenarioMsg', contains='처리 건에도 기록했습니다'), 'underline', '아까 열린 처리 건에')],
  'pb0802': [],
  'pb0803': [],
 }
@@ -339,8 +351,9 @@ def build(md, script, head, join):
         else:
             n += 1
             seg_of[s] = n
-    gap = GAP_FIRST
+    gap, cut = GAP_FIRST, 0
     for k, (sec, name, cid, text, note) in enumerate(rs):
+        cut += cid in CUT
         if re.search(r'쉼\s*:', note):
             sys.exit(f'{cid}: 대본 조작 칸에 「쉼:」이 있다 — 쉼은 이 생성기의 AFTER 표 한 곳이 갖는다')
         ops, last = [list(o) for o in OPS[cid]], -1.0
@@ -365,7 +378,7 @@ def build(md, script, head, join):
         got = Counter(o[1]['hl'] for o in ops if o[0] == 'point' and o[1].get('hl'))
         if want and want != got:
             sys.exit(f'{cid}: 조작 칸의 모양 표시 {dict(want)} ≠ 조작 표의 hl {dict(got)}')
-        cues.append({'id': cid, 'segment': seg_of[sec], 'section': name, 'text': text, 'gap': gap, 'ops': ops})
+        cues.append({'id': cid, 'segment': seg_of[sec] + cut, 'section': name, 'text': text, 'gap': gap, 'ops': ops})
         gap = PAUSE[AFTER[cid]] if cid in AFTER else None
     return title.group(1), cues
 
@@ -392,13 +405,13 @@ def main():
             order = [c['id'] for c in cues]
             if a in order and z in order and order.index(a) <= order.index(z):
                 part = cues[order.index(a):order.index(z) + 1]
-                dump({'voice_id': VOICE, 'model_id': MODEL, 'note': f'{out}의 {PICK[0]} 사본(--고르기)', 'cues': part}, PICK[1])
+                dump({'voice_id': VOICE, 'model_id': MODEL, 'read_as': READ_AS, 'note': f'{out}의 {PICK[0]} 사본(--고르기)', 'cues': part}, PICK[1])
                 print(f'{PICK[0]}: 큐 {len(part)} · 구간 {sorted({c["segment"] for c in part})} · 글자 {sum(len(c["text"]) for c in part)} → {PICK[1]}')
                 return
         sys.exit(f'--고르기 범위가 한 편의 큐 차례에 없다: {PICK[0]}')
     hl = lambda cs: sum(1 for c in cs for o in c['ops'] if o[0] == 'point' and o[1].get('hl'))
     for script, out, title, cues in made:
-        dump({'voice_id': VOICE, 'model_id': MODEL,
+        dump({'voice_id': VOICE, 'model_id': MODEL, 'read_as': READ_AS,
               'note': f'통합반 5회차 실습 {title}. {script}.md에서 {Path(__file__).name}로 만든다 — 손으로 고치지 않는다. '
                       '모듈 segs/agent05p.mjs → segs/map.mjs. gap은 앞 말이 끝나고 이 말을 시작할 때까지의 초(생성기의 AFTER 표).',
               'cues': cues}, HERE / out)

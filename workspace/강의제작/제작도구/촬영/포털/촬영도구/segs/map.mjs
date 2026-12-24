@@ -2,10 +2,10 @@
 // 화살표는 take.mjs의 가상 포인터로 바꿨다(페이지에 그리지 않고 이동만 기록 → encode.py가 그림). take.sh에 이 모듈 이름(map.mjs)을 그대로 준다.
 // 큐: {id, segment, text, gap(이 큐 앞 쉼 초, 없으면 1.3), ops:[[조작, 대상, 시점], …]}. 시점은 0~1 비율이거나 {at:'대사 속 구절'}(그 구절이 시작하는 글자 비율).
 //   큐 시작 + 길이 × 비율 − 300ms에 조작을 시작한다. 시점이 없는 조작은 앞 조작이 끝나면 한다. wait의 셋째 값은 기다릴 초.
-// 조작: point · click · chip(칸 단추 체크 끄기, 대상은 칸 제목 글) · select(대상, 값) · type(글) · clear(입력칸 전체 고르기) · key(키) · scroll(대상 위끝을 창 위 top px 자리로, 대상에 bottom을 주면 대상 아래끝을 창 아래에서 bottom px 자리로)
+// 조작: point · click · chip(칸 단추 체크 끄기, 대상은 칸 제목 글) · select(대상, 값) · type(글) · clear(입력칸 전체 고르기) · key(키) · scroll(대상 위끝을 창 위 top px 자리로, 대상에 bottom을 주면 대상 아래끝을 창 아래에서 bottom px 자리로. ifLong을 주면 화면이 짧아 굴릴 곳이 없을 때 지나간다 — 도는 동안 길어지는 화면)
 //   · wait(대상이 하나 이상 나타날 때까지) · settle(문서 높이 · 굴린 자리가 1.2초 그대로일 때까지, 셋째 값은 최대 초 — 처리 건이 끝나며 위에 결과 칸이 끼어드는 화면).
 // 대상: {css, contains, exact, nth, anchor, dx, dy} — 보이는 요소가 정확히 하나여야 한다(아니면 멈춘다). 가리키는 자리는 글을 가리지 않게 aim()이 고른다. after는 글 마지막 줄의 끝 바로 뒤다.
-//   phrase: 그 요소 안 구절 하나(한 번만 나와야 한다)를 기준으로 anchor를 잡는다. within: {css, has, at, all} — css 칸 가운데 has 요소가 있고 at 글에 all이 모두 든 첫 칸 안에서만 찾는다. re: 정규식 — 답마다 표현이 다른 글에(맞는 글이 든 요소 가운데 맨 뒤 하나, 맞은 글이 phrase가 된다) — after(구절 끝 바로 뒤) · below(구절 밑) · center.
+//   phrase: 그 요소 안 구절 하나(한 번만 나와야 한다)를 기준으로 anchor를 잡는다. within: {css, has, at, all} — css 칸 가운데 has 요소가 있고 at 글에 all이 모두 든 첫 칸 안에서만 찾는다. before: {css, contains} — 그 글이 든 첫 요소보다 앞에 있는 것 가운데 맨 뒤 하나(기록에서 「그 도구를 부르기 바로 앞에 한 말」). re: 정규식 — 답마다 표현이 다른 글에(맞는 글이 든 요소 가운데 맨 뒤 하나, 맞은 글이 phrase가 된다) — after(구절 끝 바로 뒤) · below(구절 밑) · center.
 //   pathAt: SVG 선(path) 위의 길이 비율 자리. cy: 지식 지도 캔버스(Cytoscape, window.hydEnt.kg.cy)의 항목 id — 이름표가 보이면 이름표 끝, 아니면 점 오른쪽.
 //     '@node' · '@edge'는 캔버스 가운데에 가장 가까운 항목 · 선이다. '출발 id>도착 id'는 그 두 항목을 잇는 선 하나다(화살표는 도착 쪽 끝을 짚는다). long: wait에서 6초 넘는 기다림을 실패로 치지 않는다(주입 뒤 경보 · 효과 확인처럼 일부러 기다리는 자리).
 //   hl: point 대상에 강조 모양('underline' | 'band' | 'box')을 주면 화살표가 닿은 때 그 대상(구절이 있으면 그 구절)의 화면 상자와 시각을 기록하고 encode.py가 그린다(../hl.mjs).
@@ -88,6 +88,11 @@ function locateInPage(t) {
   let es = [...root.querySelectorAll(t.css)].filter(vis);
   if (t.contains) es = es.filter((el) => el.textContent.includes(t.contains));
   if (t.exact) es = es.filter((el) => norm(el) === t.exact);
+  if (t.before) {
+   const r = [...document.querySelectorAll(t.before.css)].filter(vis).find((el) => el.textContent.includes(t.before.contains));
+   if (!r) return {error: `앞뒤를 가를 글 「${t.before.contains}」이 든 요소 없음: ${t.before.css}`};
+   es = es.filter((el) => el.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING).slice(-1);
+  }
   if (t.re) {   // 답마다 표현이 다른 글: 정규식에 맞는 글이 든 것 가운데 맨 뒤 하나를 고르고, 맞은 글을 구절로 삼는다
    const R = new RegExp(t.re), hit = (el) => { for (let w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n; (n = w.nextNode());) { const m = R.exec(n.data); if (m) return m[0]; } return null; };
    es = es.filter((el) => hit(el)).slice(-1); if (es.length) t = {...t, phrase: hit(es[0])};
@@ -279,7 +284,7 @@ function layer(ctx, report) {
   if (t.hl && !ctx.hl) throw Error('강조(hl)는 take.mjs로 찍을 때만 기록한다: ' + JSON.stringify(t));
   // 강조: 화살표가 출발하기 전에 대상 상자를 재고(바로 앞의 find가 대상을 잡아 둔다), 닿은 뒤 같은 상자인지 다시 재어 그때를 시작으로 남긴다
   const arrive = async (r, at) => {
-   const o = t.hl ? {shape: t.hl, phrase: t.phrase, keep: t.keep ?? false} : null;
+   const o = t.hl ? {shape: t.hl, phrase: t.phrase ?? at.phrase, keep: t.keep ?? false} : null;      // re로 고른 구절은 find가 at에 적는다 — t에는 없어 문단이 통째로 칠해졌다(5회차 pa0205 · pb0602)
    // 찾은 뒤 재기 전에 화면이 그 칸을 새로 그리면(처리 건 카드는 유온을 주기로 갱신한다 — 5회차 pb0701) 잡아 둔 요소가 사라진다 — 다시 찾아 잰다
    const 재기 = async (f) => { for (let k = 0; ; k++) { await find(at); try { return await f(); } catch (e) { if (k >= 4 || !/화면에서 사라짐/.test(e.message)) throw e; await sleep(200); } } };
    const before = o ? await 재기(() => ctx.hl.read(run, o)) : null;
@@ -318,6 +323,7 @@ function layer(ctx, report) {
  };
  L.scrollTop = async (t, top = 96) => {
   const r = await find(t); const s = r.sc.find((s) => s.yv);
+  if (!s && t.ifLong && r.top >= 0 && r.bt <= r.h) return;
   if (!s) throw Error('세로 스크롤 영역 없음: ' + JSON.stringify(t));
   const dy = Math.round(t.bottom != null ? r.bt - (r.h - t.bottom) : r.top - top); if (Math.abs(dy) <= 4) return;
   await over(s); await glide(s.sel, 0, dy);
