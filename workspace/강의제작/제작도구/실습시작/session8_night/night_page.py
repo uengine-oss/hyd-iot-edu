@@ -16,6 +16,7 @@ import html
 import json
 import re
 from datetime import date, timedelta
+from functools import lru_cache
 from itertools import groupby
 
 from app.ui.theme import CSS, HEAD, TONE
@@ -24,7 +25,7 @@ from app.utils import nights
 NAMES = {'TS1': ('유온', '℃'), 'CE': ('냉각 효율', '%'), 'VS1': ('팬 진동', 'mm/s'), 'TS4': ('캐비닛 온도', '℃'), 'PS1': ('토출 압력', 'bar'), 'FS1': ('유량', 'L/min'),
          'EPS1': ('모터 출력', 'kW'), 'TS2': ('쿨러 출구 유온', '℃'), 'FS2': ('냉각수 유량', 'L/min')}
 WRITTEN = {'TS1': '유온', 'TS2': '(?:쿨러 )?출구 ?유온', 'TS4': '(?:캐비닛|주변) ?온도', 'FS1': '(?:토출 )?유량'}      # 에이전트가 센서 코드 옆에 붙여 쓰는 이름
-TOOLS = {'judge_actions': '판단 기능', 'compare_evidence': '흔적을 비교하는 도구', 'read_values': '값 기록', 'read_settings_log': '설정 기록', 'read_deadlines': '납기 기록', 'read_margin': '멈출 때를 계산하는 도구', 'run_graph_query': '지식 그래프',
+TOOLS = {'judge_actions': '판단 기능', 'compare_evidence': '흔적을 비교하는 도구', 'read_values': '값 기록', 'read_settings_log': '설정 기록', 'read_deadlines': '납기 기록', 'run_graph_query': '지식 그래프',
          'ask_investigator': '되묻는 도구', 'REMOTE_AUTO': '원격 자동', 'OVERTEMP': '과열', 'TRIP': '정지', 'RUN': '가동', 'FanSpeedSP': '팬 속도 설정'}      # 에이전트가 답에 그대로 옮겨 적는 도구와 상태의 이름
 SAME = ((r'(?:(?:펌프 )?케이스 온도\s*\(?\s*T_CASE\s*\)?|T_CASE\s*\(\s*(?:펌프 )?케이스 온도\s*\)|T_CASE)', '펌프 케이스 온도'), (r'(?:유온\s*\(?T_OIL\)?|T_OIL\s*\(유온\)|T_OIL)', '매뉴얼의 유온'), (r'정지\s*\(\s*과열\s*\)', '과열 정지'), (r'\s*\((?:lower|upper)\)', ''),
         (r'(?:설비가 )?(?:자동 ?정지|저절로 멈추는|멈춤|정지) ?값', '멈추는 값'), (r'(?:자동 ?정지|정지) (?:한계|기준)(?! 표)', '멈추는 값'), (r'멈추는 값 값', '멈추는 값'), (r'과열 과열', '과열'), (r'([가-힣][가-힣 ]{1,18}[가-힣])\s*\(\1\)', r'\1'))      # 같은 것을 부르는 여러 말을 화면의 이름 하나로
@@ -124,6 +125,13 @@ def last_page():
 
 
 # ───────────── 에이전트가 쓴 글을 읽기 좋게 ─────────────
+@lru_cache(maxsize=1)
+def added_tools():
+    """조사 에이전트의 도구 파일에 새로 더한 도구 — 이름을 무엇으로 지었든 화면에서는 「새로 만든 도구」로 부른다."""
+    p = nights.ROOT / 'app/features/investigator/tools.py'
+    return dict.fromkeys((n for n in re.findall(r'(?m)^def ([A-Za-z]\w*)\(', p.read_text(encoding='utf-8-sig')) if n not in TOOLS), '새로 만든 도구') if p.is_file() else {}
+
+
 def easy(text):
     from app.utils import detect, meeting
     from app.utils.lab_agent import josa
@@ -143,11 +151,11 @@ def easy(text):
             s = re.sub(rf'{name}\({tag}\)[{pair}](?![가-힣])', f'{name}({tag}){josa(name, pair)}', s)
         head, at, rest = s.partition(f'{name}({tag})')        # 한 줄에서 코드는 처음 나올 때만 붙인다
         s = head + at + rest.replace(at, name) if at else s
-    for code, name in TOOLS.items():
-        s = re.sub(rf'(?<![A-Za-z0-9_])`?{code}`?(?![A-Za-z0-9_])', name, s)
+    for code, name in (TOOLS | added_tools()).items():      # 코드에 맞춰 쓴 조사도 바꾼 이름에 맞춘다
+        s = re.sub(rf'(?<![A-Za-z0-9_])`?{code}`?(?:([과와이가은는을를])(?![가-힣]))?(?![A-Za-z0-9_])', lambda m: name + (josa(name, meeting.PAIRS[m[1]]) if m[1] else ''), s)
     for pattern, name in SAME:
         s = re.sub(pattern, name, s)
-    return meeting.spoken(re.sub(r'묶음 \d+\s*\(([^()]*호기|HYD-\d+)\)', r'\1', s))      # 묶음 1(16호기) → 16호기
+    return meeting.spoken(re.sub(r'묶음 \d+\s*\(([^()]*호기|HYD-\d+)\)', r'\1', s))      # 묶음 1(7호기) → 7호기
 
 
 def facts(value):
@@ -173,6 +181,12 @@ def first(text):
     return (m[1], m[2]) if m else (str(text).strip(), '')
 
 
+def choice(text):
+    """고를 수 있는 것 하나를 글로 적었을 때 → (무엇을 하나, 그러면) — 「…한다 — …이 밀린다」처럼 줄표로 이었으면 거기서, 아니면 첫 문장에서 나눈다."""
+    does, dash, then = str(text).partition(' — ')
+    return (does, then) if dash else first(text)
+
+
 def text_of(value):
     if isinstance(value, dict):
         return '<br>'.join(f'<b>{e(k)}</b> {text_of(v)}' for k, v in value.items())
@@ -183,7 +197,7 @@ def text_of(value):
 
 # ───────────── 설비 · 경보 · 사건을 보이는 꼴 ─────────────
 def named(assets):
-    """[HYD-09, HYD-10] → 9 · 10호기."""
+    """[HYD-05, HYD-06] → 5 · 6호기."""
     assets = assets.split(' · ') if isinstance(assets, str) else assets
     return ' · '.join(nights.called(a).removesuffix('호기') for a in assets) + '호기' if all(re.fullmatch(r'HYD-\d+', a) for a in assets) else ' · '.join(assets)
 
@@ -211,15 +225,20 @@ def alarm_chips(rows):
     return '<div class="flow">' + ('' if many else '<i>→</i>').join(alarm_chip(r, many) for r in rows) + '</div>'
 
 
+def stopped_tools(errors):
+    """멈춘 도구와 까닭 — 에이전트는 도구가 멈춰도 남은 것만으로 답을 쓰니, 답 옆에 함께 보인다."""
+    return f'<p class="soft"><span class="tag bad">도구 오류 {len(errors)}번</span> 에이전트가 이 도구의 값을 받지 못한 채 답했습니다.<br>' + '<br>'.join(e(x) for x in dict.fromkeys(errors)) + '</p>' if errors else ''
+
+
 def walked(trace):
     """걸음 줄 — 에이전트가 도구를 불러 무엇을 찾아봤나."""
     p = nights.ROOT / str(trace)
     if not trace or not p.is_file():
         return ''
-    rows = [(k, r['tool'], r.get('arguments') or {}) for k, s in enumerate(json.loads(p.read_text(encoding='utf-8'))['steps'], 1) for r in s.get('tool_runs', [])]
+    rows = [(k, r['tool'], r.get('arguments') or {}, r['result'] if r.get('status') == 'error' else '') for k, s in enumerate(json.loads(p.read_text(encoding='utf-8'))['steps'], 1) for r in s.get('tool_runs', [])]
     seen = lambda a: f'<span class="mono">{e(" ".join(str(a["query"]).split()))}</span>' if 'query' in a else e(easy(' · '.join(str(v) for v in a.values())))      # 쿼리는 고치지 않고 그대로
     return (f'<details><summary>걸음 줄 — 에이전트가 도구로 찾아본 것 {len(rows)}번</summary><table><tr><th>걸음</th><th>부른 도구</th><th>넣은 값</th></tr>'
-            + ''.join(f'<tr><td>{k}</td><td class="nb mono">{e(t)}</td><td>{seen(a)}</td></tr>' for k, t, a in rows) + '</table></details>') if rows else ''
+            + ''.join(f'<tr><td>{k}</td><td class="nb mono">{e(t)}</td><td>{seen(a)}' + (f'<span class="sub-line">{e(why)}</span>' if why else '') + '</td></tr>' for k, t, a, why in rows) + '</table></details>') if rows else ''
 
 
 # ───────────── 경보마다 받은 추천안 ─────────────
@@ -303,7 +322,7 @@ def compared(sets):
 def answers(sets, incidents):
     """sets = [answers.json | alone.json 의 내용]. 둘이면 사건마다 나란히 둔다."""
     lost = lambda a: f'<p><span class="tag bad">끝내지 못함</span> {e(a.get("why", ""))}</p>' if a['status'] != '답함' else ''
-    cause = lambda a: lost(a) + (f'<div class="big">{listed(a["answer"].get("원인", ""))}</div>' if a['answer'] else '')
+    cause = lambda a: lost(a) + (f'<div class="big">{listed(a["answer"].get("원인", ""))}</div>' if a['answer'] else '') + (stopped_tools(a.get('tool_errors')) if a.get('경보') else '')
     if len(sets) > 1:
         body = compared(sets)
     else:
@@ -354,10 +373,15 @@ def work_table(rows, why, draw):
             + ''.join(f'<tr><td>{k}</td><td class="nb"><b>{e(named(w["설비"]))}</b></td><td>{e(w["정비"])}{done(w)}</td><td class="nb">{w["정비 시간"]:g}시간</td><td>{draw(w)}</td></tr>' for k, w in enumerate(rows, 1)) + '</table>') if rows else '<p class="note">없음</p>'
 
 
+def left_out(lost):
+    """답을 받지 못한 사건 — 아래 어디에도 그 설비의 정비가 없으니 맨 위에 적는다."""
+    return ''.join(f'<div class="card stop"><b>{e(named(x["설비"]))}의 정비는 빠져 있습니다</b><br>사건 {x["사건"]}의 답을 받지 못했습니다. {e(x["까닭"])}</div>' for x in lost or [])
+
+
 def order(plan):
     everything = plan['할 일을 모두 더하면']
     body = (headline(f'새로 할 정비는 {everything:g}시간인데, 오늘 쓸 수 있는 시간은 {plan["오늘 쓸 수 있는 시간"]:g}시간입니다' if everything > plan['오늘 쓸 수 있는 시간'] else f'새로 할 정비 {everything:g}시간이 오늘 쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간 안에 다 들어갑니다')
-            + f'<div class="card">{hours_bar(plan)}</div><h2>오늘 할 정비</h2>' + work_table(plan['오늘'], '이 순서인 까닭', lambda w: why_chips(w['까닭']))
+            + left_out(plan.get('답이 없는 사건')) + f'<div class="card">{hours_bar(plan)}</div><h2>오늘 할 정비</h2>' + work_table(plan['오늘'], '이 순서인 까닭', lambda w: why_chips(w['까닭']))
             + '<h2>다음 근무일로 미룬 정비</h2>' + work_table(plan['미룸'], '이 순서인 까닭', lambda w: why_chips(w['까닭'])))
     if plan['이미 잡힘']:
         body += '<h2>이미 오늘 잡혀 있는 정비</h2><p class="note">' + ' / '.join(e(f'{named(w["설비"])} {w["정비"]}') for w in plan['이미 잡힘']) + '</p>'
@@ -370,7 +394,7 @@ def decision(k, v):
     if isinstance(v, dict) and v:
         (_, head), *rest = v.items()
         many = [x for _, x in rest if isinstance(x, (list, dict)) and x]
-        ways = [w for x in many for w in (x.items() if isinstance(x, dict) else [tuple(o.values()) if isinstance(o, dict) else first(o) for o in x])]
+        ways = [w for x in many for w in (x.items() if isinstance(x, dict) else [tuple(o.values()) if isinstance(o, dict) else choice(o) for o in x])]
         body = '<br>'.join(text_of(x) for _, x in rest if x and x not in many)
         body += '<div class="ways">' + ''.join(f'<div class="way"><b>{text_of(w[0])}</b>{"<br>".join(text_of(x) for x in w[1:] if x)}</div>' for w in ways) + '</div>' if ways else ''
     else:
@@ -393,7 +417,7 @@ def report(r):
         numbers = [n for x in v.values() if isinstance(x, list) for n in x if isinstance(n, int)]
         said = '<br>'.join(text_of(x) for x in v.values() if not isinstance(x, list))
         return '<div class="card">' + (f'<div class="who"><b>{e(" · ".join(map(name, numbers)))}</b></div>' if numbers else '') + f'{said}</div>'
-    body = (part('회의에서 정할 것', ''.join(decision(k, v) for k, v in enumerate(r['정할 것'], 1)))
+    body = (left_out(r.get('답이 없는 사건')) + part('회의에서 정할 것', ''.join(decision(k, v) for k, v in enumerate(r['정할 것'], 1)))
             + part('오늘 할 정비', f'<div class="card">{hours_bar(r)}</div>' + work_table(r['오늘'], '이 순서인 까닭', lambda w: why_chips(w['까닭'])))
             + part('다음 근무일로 미룬 정비', work_table(r['미룸'], '판단과 까닭', lambda w: f'{tag(w.get("판단"))}<div>{text_of(w.get("까닭", ""))}</div>'))
             + part('여러 사건을 함께 읽고 알게 된 것', ''.join(map(linked, r['이어지는 것'])))
@@ -401,7 +425,7 @@ def report(r):
     if r.get('검토'):
         body += '<h2 id="checked">확인한 것</h2><div class="card"><ul class="facts">' + ''.join(f'<li>{text_of(v)}</li>' for v in r['검토']) + '</ul></div>'
     if r['물은 것']:
-        body += part('조사 에이전트에게 다시 물은 것', ''.join(f'<div class="card"><div class="who"><b>{e(name(a["incident"]))}</b><small>조사한 에이전트에게</small></div><dl class="rows"><dt>물은 것</dt><dd>{e(easy(a["question"]))}</dd><dt>돌아온 답</dt><dd>{listed(a["answer"])}</dd></dl></div>' for a in r['물은 것']))
+        body += part('조사 에이전트에게 다시 물은 것', ''.join(f'<div class="card"><div class="who"><b>{e(name(a["incident"]))}</b><small>조사한 에이전트에게</small></div><dl class="rows"><dt>물은 것</dt><dd>{e(easy(a["question"]))}</dd><dt>돌아온 답</dt><dd>{listed(a["answer"])}{stopped_tools(a.get("tool_errors"))}</dd></dl></div>' for a in r['물은 것']))
     return keep('report.html', '밤사이 경보 보고서', f'{day_said(nights.name())} · 경보 {r["경보"]}건 · 사건 {r["사건"]}개', body, 6 if r.get('검토') else 5)
 
 
@@ -436,7 +460,7 @@ def measured(p, table, done, got):
                                                                f'<dt>고친 글</dt><dd>{new if x["고친 글"] != x["처음 글"] else "그대로 두었습니다"}</dd></dl></div>')
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(page('검토를 붙이기 전과 붙인 뒤', '밤마다 조사한 답은 그대로 두고, 보고서를 쓰는 데부터 여러 번 다시 했습니다.',
-                      headline(f'미뤄도 되는지 판단 — 붙이기 전 {times}번 가운데 {right["전"]}번, 붙인 뒤 {right["뒤"]}번 맞음',
+                      headline(('미뤄도 되는지 판단' if all(t['정비'] != '정할 것' for t in table) else '답안지와 맞춰 본 것') + f' — 붙이기 전 {times}번 가운데 {right["전"]}번, 붙인 뒤 {right["뒤"]}번 맞음',
                                f'보고서 {len(done)}장에서 검토가 짚은 줄은 {sum(len(g["짚은 것"]) for g in done)}줄입니다. 한 장 쓰는 데 {mean("쓰는 데")}초가 걸렸고, 확인하고 고치는 데 {mean("확인하는 데")}초가 더 걸렸습니다.')
                       + f'<table><tr><th>밤</th><th>미룬 정비</th><th>붙이기 전</th><th>붙인 뒤</th><th>답안지</th></tr>{rows}</table><h2>검토가 짚은 줄</h2>'
                       + (f'<p class="note">짚은 줄이 없는 보고서: {e(", ".join(clean))}</p>' if clean else '') + cards), encoding='utf-8', newline='\n')

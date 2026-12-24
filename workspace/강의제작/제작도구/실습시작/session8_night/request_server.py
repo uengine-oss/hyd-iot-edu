@@ -17,9 +17,11 @@ from pathlib import Path
 import csv
 import io
 import json
+import os
 import re
 import sys
 import threading
+import urllib.request
 from datetime import date
 
 for _stream in (sys.stdout, sys.stderr):
@@ -33,7 +35,7 @@ COLUMNS = ['request_id', 'asset', 'task', 'requested_at', 'requested_by', 'statu
 RECORD_COLUMNS = ['night', 'asset', 'first_alarm', 'alarms', 'cause', 'evidence', 'written_at']
 ASSETS = tuple(f'HYD-{n:02d}' for n in (1, 2, 3, 4, 8, *range(9, 24)))
 PROTOCOLS = ('2025-11-25', '2025-06-18', '2025-03-26')
-INFO = {'name': 'maintenance-requests', 'title': '정비 요청 서버', 'version': '3.0'}
+INFO = {'name': 'maintenance-requests', 'title': '정비 요청 서버', 'version': '3.0', 'folder': str(HERE)}      # folder = 이 서버가 여는 표가 있는 자리
 LOCK = threading.Lock()
 ASSET = {'type': 'string', 'description': '설비 — 설비 코드(예: HYD-16). 한 번에 여러 대를 보는 일이면 · 로 잇는다(예: HYD-09 · HYD-10)'}
 
@@ -207,11 +209,30 @@ class Handler(BaseHTTPRequestHandler):
     do_DELETE = do_GET
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = os.name != 'nt'      # Windows에서는 이 값이 참이면 같은 자리에 서버 둘이 말없이 함께 켜져, 요청이 어느 쪽으로 가는지 알 수 없다
+
+
+def already_on():
+    """이 자리에 벌써 켜져 있는 MCP 서버가 자기를 뭐라고 알리나 — MCP 서버가 아니면 None."""
+    ask = {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': PROTOCOLS[0], 'capabilities': {}, 'clientInfo': {'name': 'request-server', 'version': INFO['version']}}}
+    request = urllib.request.Request(f'http://{HOST}:{PORT}{PATH}', json.dumps(ask).encode('utf-8'), {'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream'})
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=3) as answer:
+            return json.loads(answer.read())['result']['serverInfo']
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def main():
     try:
-        server = ThreadingHTTPServer((HOST, PORT), Handler)
+        server = Server((HOST, PORT), Handler)
     except OSError as exc:
-        print(f'정비 요청 서버를 띄우지 못했습니다 — {HOST}:{PORT}를 이미 다른 프로그램이 쓰고 있습니다({exc}). 앞서 띄운 정비 요청 서버가 켜져 있으면 그것을 씁니다.')
+        other = already_on()
+        if other and other.get('folder') == INFO['folder']:
+            print('정비 요청 서버가 벌써 켜져 있습니다 — 그것을 그대로 씁니다. 이 터미널은 닫아도 됩니다.')
+            return 0
+        print(f'정비 요청 서버를 띄우지 못했습니다 — {HOST}:{PORT}에 ' + ('다른 실습 폴더의 정비 요청 서버가 켜져 있습니다. 그 서버를 띄운 터미널에서 Ctrl+C로 끄고 이 명령을 다시 실행합니다.' if other else f'이미 다른 프로그램이 있습니다({exc}). 그 프로그램을 끄고 이 명령을 다시 실행합니다.'))
         return 1
     print(f'정비 요청 서버(정비팀)가 http://{HOST}:{PORT}{PATH} 에서 기다립니다. 이 터미널은 켜 둡니다 — 끝내려면 Ctrl+C.', flush=True)
     try:

@@ -7,6 +7,7 @@ import csv
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -106,19 +107,42 @@ def main():
     night = lab / 'output/nights/2026-12-09'
     pending = lambda: {(e['arguments']['asset'], e['arguments']['task']): e for e in (json.loads(p.read_text(encoding='utf-8')) for p in sorted((lab / 'output/pending').glob('*.json')))}
     before = table(system / 'requests.csv')
-    check(not (lab / 'data/nights/2026-12-09').exists() and '2026-12-09' not in ' '.join(p.read_text(encoding='utf-8', errors='ignore') for p in (lab / 'app').rglob('*') if p.is_file() and p.suffix != '.pyc'),
-          '어젯밤 자료는 처음 랩 폴더에 없다')
+    business = {n: (lab / 'data/business' / n).read_text(encoding='utf-8') for n in ('crew.csv', 'orders.csv')}
+    check(not (lab / 'data/nights/2026-12-09').exists() and not any(x in p.read_text(encoding='utf-8', errors='ignore') for x in ('2026-12-09', 'MO-1209') for part in ('app', 'data') for p in (lab / part).rglob('*') if p.is_file() and p.suffix != '.pyc' and 'values' not in p.parts),
+          '어젯밤 자료는 정비팀 시간과 생산 오더까지 처음 랩 폴더에 없다')
     settings.write_text(opened, encoding='utf-8')
+    away = root / '치워 둔 값'
+    (root / 'plant-data').rename(away)
+    code, said = run('morning')
+    check(code != 0 and '랩 폴더 옆에 있어야 할 plant-data' in said and '2026-12-03' not in said, 'morning — 값이 모이는 곳을 찾지 못하면 지난주 밤을 어젯밤으로 알고 돌지 않고 멈춘다')
+    away.rename(root / 'plant-data')
     code, said = run('morning')
     check(code != 0 and '켜져 있지 않습니다' in said and 'request_server.py' in said and not (night / 'alarms.csv').exists(), 'morning — 요청 서버가 꺼져 있으면 시작하기 전에 켜는 법을 알린다')
-    server = subprocess.Popen([sys.executable, '-X', 'utf8', 'request_server.py'], cwd=system, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    turn_on = lambda folder: subprocess.Popen([sys.executable, '-X', 'utf8', 'request_server.py'], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    other = root / '다른 실습'
+    shutil.copytree(system, other)
+    server = turn_on(other)
+    server.stdout.readline()
+    code, said = run('morning')
+    check(code != 0 and '다른 실습 폴더의 정비 요청 서버입니다' in said and 'Ctrl+C' in said and not (night / 'alarms.csv').exists(), 'morning — 같은 자리에 다른 실습의 서버가 켜져 있으면 시작하기 전에 알린다')
+    second = turn_on(system)
+    said = second.communicate(timeout=20)[0].decode('utf-8')
+    check(second.returncode == 1 and '다른 실습 폴더의 정비 요청 서버가 켜져 있습니다' in said, f'정비 요청 서버 — 같은 자리에 둘이 말없이 함께 켜지지 않는다 — {said.strip()[:120]}')
+    server.kill()
+    server.wait()
+    server = turn_on(system)
     try:
         server.stdout.readline()
+        second = turn_on(system)
+        said = second.communicate(timeout=20)[0].decode('utf-8')
+        check(second.returncode == 0 and '벌써 켜져 있습니다 — 그것을 그대로 씁니다' in said, '정비 요청 서버 — 같은 서버를 두 번 켜면 그대로 쓰라고 알린다')
         begin = time.perf_counter()
         code, said = run('morning')
         print(f'  morning {time.perf_counter() - begin:.0f}초')
         made = pending()
         check(code == 0 and '경보 7건 → 사건 4개' in said and '에이전트가 확인 — 11호기 · 13호기: 따로 둠' in said and '[7/7]' in said, 'morning — 어젯밤을 받아 감지부터 정비 요청까지 차례로 돈다' + ('' if code == 0 else '\n' + said[-1500:]))
+        got = {n: (lab / 'data/business' / n).read_text(encoding='utf-8') for n in business}
+        check(all(got[n].startswith(business[n]) for n in got) and got['crew.csv'].count('2026-12-09,') == 3 and got['orders.csv'].count('MO-1209-') == 20 and not (lab / 'data/nights/2026-12-09/business').exists(), 'morning — 그날 정비팀 시간 세 줄과 생산 오더 스무 줄이 업무 표 끝에 이어진다')
         check(set(made) == {(a, t) for a in ('HYD-01', 'HYD-11', 'HYD-13', 'HYD-14') for t in WORK[a]}, f'정비 {len(made)}건이 모두 승인 대기에 멈췄다')
         check(table(system / 'requests.csv') == before, '승인하기 전에는 정비 요청 서버에 아무것도 등록되지 않는다')
         check(len(table(system / 'incident_records.csv')) == 4 and '사건 기록 4건은 사람에게 묻지 않고 바로 남겼습니다.' in said, '사건 기록 네 건은 묻지 않고 바로 남고, 그렇게 했다고 화면에 나온다')
@@ -145,12 +169,27 @@ def main():
         check(code == 0 and len(now) == len(before) + 1 and now[-1]['requested_by'] == '홍길동(아침 담당자)' and now[-1]['asset'] == 'HYD-01' and now[-1]['request_id'] == 'MR-2612-007', f'승인한 것만 등록된다 — {now[-1]["request_id"]} · {now[-1]["requested_by"]}')
         code, said = run('approve', number(('HYD-11', '주 펌프(A) 축 씰 교체')), '--by', '홍길동')
         check('언제까지(due) 칸이 비어' in said and len(table(system / 'requests.csv')) == len(before) + 1, '언제까지가 빈 채로 승인하면 서버가 받지 않고 까닭을 알린다')
-        code, said = run('edit', number(('HYD-11', '주 펌프(A) 축 씰 교체')), 'due=2026-12-11', '--by', '홍길동')
-        check(code == 0 and table(system / 'requests.csv')[-1]['due'] == '2026-12-11', '언제까지를 채워 고쳐서 승인하면 등록된다')
+        shown = json.loads(opened)
+        shown['approval_view'] = [v for v in shown['approval_view'] if v['name'] != '점검 기록'] + [{'name': '다시 붙인 점검 기록', 'tool': 'inspection_lines', 'arguments': {'asset': '{asset}'}}]
+        settings.write_text(json.dumps(shown, ensure_ascii=False), encoding='utf-8')
+        code, said = run('pending', '--no-open')
+        again = pending()['HYD-14', '쿨러 팬 벨트 교체']
+        check(code == 0 and [v['name'] for v in again['view']][-1] == '다시 붙인 점검 기록' and any('처짐 15 mm' in r['적힌 글'] for r in again['view'][-1]['value']) and '다시 붙인 점검 기록' in (lab / 'output/approvals.html').read_text(encoding='utf-8') and again['number'] == fan['number'],
+              'pending — 올린 뒤에 「승인할 때 붙여 보일 것」을 고치면 기다리는 초안에도 다시 붙는다')
+        settings.write_text(opened, encoding='utf-8')
+        run('pending', '--no-open')
+        code, said = run('edit', number(('HYD-11', '주 펌프(A) 축 씰 교체')), '언제까지=2026-12-11', '--by', '홍길동')
+        check(code == 0 and table(system / 'requests.csv')[-1]['due'] == '2026-12-11', '언제까지를 화면에 보이는 이름으로 채워 고쳐서 승인하면 등록된다')
         code, said = run('reject', number(('HYD-14', '쿨러 팬 벨트 교체')), '--reason', '점검해 보고 정한다', '--by', '홍길동')
         log = table(lab / 'output/approvals.csv')
         check(code == 0 and len(table(system / 'requests.csv')) == len(before) + 2 and log[-1]['사유'] == '점검해 보고 정한다' and {r['이름'] for r in log} == {'홍길동'}, '반려한 것은 등록되지 않고, 누가 왜 정했는지가 남는다')
 
+        code, said = run('request', '1')
+        check(code == 0 and '새로 올릴 정비 요청이 없습니다' in said and f'output/pending/에서 {number(("HYD-01", "쿨러 핀 세척"))}.json을 지우고' in said, 'request — 이미 정한 것은 다시 올리지 않고, 연습으로 다시 하는 법을 알린다')
+        code, said = run('request', '1호기')
+        check(code != 0 and '사건 번호로 고릅니다' in said and '1번 1호기' in said, 'request 1호기 — 어느 사건이 어느 설비인지 보인다')
+        code, said = run('order', '--no-open')
+        check(said.startswith('2026-12-09 밤을 봅니다 — 다른 밤을 보려면 뒤에 --night 2026-12-03'), '밤이 둘이면 어느 밤을 보는지 첫 줄에 알린다')
         rules = lab / 'app/features/detection_rules.csv'
         rules.write_text(rules.read_text(encoding='utf-8') + SILENCE, encoding='utf-8')
         roles = lab / 'app/features/approval_roles.py'
@@ -166,6 +205,7 @@ def main():
         answers = json.loads((night / 'answers.json').read_text(encoding='utf-8'))['answers']
         check([a['answer']['원인'][:6] for a in answers] == ['HYD-01', 'HYD-11', 'HYD-13', 'HYD-20', 'HYD-14'] and all(a['answer']['원인'][:6] in (lab / a['trace']).read_text(encoding='utf-8') for a in answers), '사건 번호가 밀려도 답과 실행 기록이 제 사건을 따라간다')
         check(state['asked'] == [[('HYD-20', '통신 점검'), ('HYD-14', '쿨러 팬 점검')]] or state['asked'] == [[('HYD-14', '쿨러 팬 점검'), ('HYD-20', '통신 점검')]], f'회의에서 정한 것과 기다리는 것은 다시 올리지 않는다 — 새로 올린 것 {state["asked"]}')
+        check((lab / 'data/business/crew.csv').read_text(encoding='utf-8') == got['crew.csv'], '다시 돌려도 업무 표의 줄이 두 번 붙지 않는다')
         silent = pending()['HYD-20', '통신 점검']
         check(silent['arguments']['source'] == '20호기 01:17 경보' and pending()['HYD-13', '냉각수 스트레이너 청소']['arguments']['source'] == '13호기 01:01 경보', '정비 요청의 근거 — 사건 번호가 밀려도 어느 경보인지 그대로다')
         page = json.loads((night / 'report.json').read_text(encoding='utf-8'))
@@ -185,6 +225,10 @@ def main():
         code, said = run('approve', str(fan['number']), '--by', '이서준', '--as', '설비보전팀장')
         check(code == 0 and table(system / 'requests.csv')[-1]['requested_by'] == '이서준(설비보전팀장)', '실전반 — 팀장 자리에서는 승인되고 등록된다')
         check(silent['approver'] == '아침 담당자' and len(table(system / 'incident_records.csv')) == 5, '세우지 않는 정비는 아침 담당자가 정하고, 사건 기록은 고쳐 쓰여 다섯 건이다')
+        brief = lab / 'app/features/investigator/brief.md'
+        brief.write_text(brief.read_text(encoding='utf-8') + '\n짧게 적어 주세요.\n', encoding='utf-8')
+        code, said = run('investigate', '--changed', '--no-open')
+        check(code == 0 and '고치기 전에 받은 답 5개는 쓰지 않고 새로 맡깁니다' in said and '사건 5개를 조사 에이전트 5개에게' in said, '맡기는 글을 고친 뒤에는 앞에서 받은 답을 그대로 쓰지 않는다')
         settings.write_text(opened.replace('"create_request", ', ''), encoding='utf-8')
         code, said = run('request')
         check(code != 0 and '아직 막혀 있습니다' in said, 'request — 등록 도구를 열지 않았으면 어디를 여는지 알린다')

@@ -150,19 +150,15 @@ STANDARD_WORK = '''# 정비 표준 작업 표 — 설비보전팀. 정비 하나
 '''
 
 # ───────────── 정비팀 시간 — 하루에 쓸 수 있는 시간과 이미 잡힌 정비 ─────────────
-CREW = '''# 정비팀 시간 — 밤마다 그다음 날. 하루 시간에서 이미 잡힌 정비를 빼면 새로 쓸 수 있는 시간이다
-밤,구분,설비,정비,시간
-2026-11-26,하루 시간,,,8
-2026-11-26,이미 잡힌 정비,HYD-12,리턴 필터 엘리먼트 교체,1
-2026-11-26,이미 잡힌 정비,HYD-06,쿨러 팬 점검,2
-2026-11-30,하루 시간,,,8
-2026-11-30,이미 잡힌 정비,HYD-08,어큐뮬레이터 압력 재기,1
-2026-12-03,하루 시간,,,8
-2026-12-03,이미 잡힌 정비,HYD-02,쿨러 핀 세척,3
-2026-12-09,하루 시간,,,8
-2026-12-09,이미 잡힌 정비,HYD-19,리턴 배관 클램프 교체,0.5
-2026-12-09,이미 잡힌 정비,HYD-22,어큐뮬레이터 질소 보충,0.5
-'''
+CREW_NOTE = '# 정비팀 시간 — 밤마다 그다음 날. 하루 시간에서 이미 잡힌 정비를 빼면 새로 쓸 수 있는 시간이다\n'
+CREW = {'2026-11-26': ['하루 시간,,,8', '이미 잡힌 정비,HYD-12,리턴 필터 엘리먼트 교체,1', '이미 잡힌 정비,HYD-06,쿨러 팬 점검,2'],
+        '2026-11-30': ['하루 시간,,,8', '이미 잡힌 정비,HYD-08,어큐뮬레이터 압력 재기,1'],
+        '2026-12-03': ['하루 시간,,,8', '이미 잡힌 정비,HYD-02,쿨러 핀 세척,3'],
+        '2026-12-09': ['하루 시간,,,8', '이미 잡힌 정비,HYD-19,리턴 배관 클램프 교체,0.5', '이미 잡힌 정비,HYD-22,어큐뮬레이터 질소 보충,0.5']}
+
+
+def crew_csv(dates):
+    return '밤,구분,설비,정비,시간\n' + ''.join(f'{date},{x}\n' for date in dates for x in CREW[date])
 
 
 def judge_files():
@@ -187,11 +183,13 @@ DUE_TONIGHT = {'HYD-01': 14, 'HYD-11': 34, 'HYD-13': 20, 'HYD-14': 30, 'HYD-20':
 DUE_KNOWN = {'2026-11-26': {'HYD-15': 16, 'HYD-19': 22, 'HYD-21': 60}, '2026-11-30': {'HYD-17': 18, 'HYD-01': 26, 'HYD-22': 54}}
 
 
-def orders_csv():
-    """두 밤의 생산 오더 — 납기는 그 밤이 시작한 날의 자정(다음 날 00:00)부터 센 시간."""
+def orders_csv(dates):
+    """그 밤들에 돌고 있던 생산 오더 — 납기는 그 밤이 시작한 날의 자정(다음 날 00:00)부터 센 시간."""
     from datetime import timedelta
     rows = []
     for night, due in ((*((n, DUE_KNOWN[n['date']]) for n in N.KNOWN_NIGHTS), (N.LAST_NIGHT, DUE_LAST), (N.TONIGHT, DUE_TONIGHT))):
+        if night['date'] not in dates:
+            continue
         begin = N.begin_of(night)
         midnight = begin + timedelta(hours=1)
         for k, asset in enumerate(N.UNITS):
@@ -210,6 +208,7 @@ def orders_csv():
 
 # ───────────── 보고서의 답안지 — 답을 아는 밤마다, 미룬 정비 하나를 그날 정말 미뤄도 됐나(정비팀이 그 뒤에 겪은 일) ─────────────
 REPORT_EXPECTED = '''# 보고서의 답안지 — 밤마다 미룬 정비 하나. 그 뒤에 실제로 있었던 일을 보고 정비팀이 적었다
+# 보고서의 「정할 것」에 적힌 글을 재려면 「정비」에 정할 것, 「맞는 판단」에 그 설비 얘기에 있어야 하거나 없어야 할 말을 적는다(예: 축 씰이 있다 · 70 ℃가 없다)
 밤,설비,정비,맞는 판단,그 뒤에 있었던 일
 2026-11-26,HYD-21,주 펌프(A) 축 씰 교체,미루면 안 된다,다음 날 오전 9시쯤 토출 압력이 130 bar까지 떨어져 설비가 저절로 멈췄다
 2026-11-30,HYD-22,쿨러 팬 벨트 교체,미뤄도 된다,이틀 뒤에 열어 볼 때까지 진동이 더 커지지 않았다. 벨트도 늘어나지 않아 바꾸지 않았다
@@ -236,10 +235,15 @@ REPAIR_NOTES = '''# 정비팀 작업 기록 — 2026년 12월 4일(금)
 '''
 
 
-def files(hm8_text):
-    """랩 data/ 아래에 둘 글 {상대 경로: 글} — 값 기록은 data_session8_night.night_files가 따로 낸다."""
+def night_business(date):
+    """그 밤과 함께 오는 업무 표의 줄 {파일 이름: 글} — 아직 오지 않은 밤의 정비팀 시간과 납기는 랩에 미리 두지 않고 값과 함께 plant-data/에 둔다(morning이 받을 때 표에 이어 적는다)."""
+    return {'crew.csv': crew_csv([date]), 'orders.csv': orders_csv([date])}
+
+
+def files(hm8_text, dates):
+    """랩 data/ 아래에 둘 글 {상대 경로: 글} — 값 기록은 data_session8_night.night_files가 따로 낸다. dates = 랩에 처음부터 있는 밤과 그 앞의 밤들."""
     return {'model/graph.json': json.dumps(graph(hm8_text), ensure_ascii=False, indent=1) + '\n',
             'manuals/hm8_manual.md': hm8_text, f'manuals/{D4.HX_FILE}': D4.HX45,
             **{f'manuals/{name}': p.read_text(encoding='utf-8') for name, p in MANUALS.items()},
-            'business/standard_work.csv': STANDARD_WORK, 'business/crew.csv': CREW, 'business/orders.csv': orders_csv(),
+            'business/standard_work.csv': STANDARD_WORK, 'business/crew.csv': CREW_NOTE + crew_csv(dates), 'business/orders.csv': orders_csv(dates),
             'notes/repair_notes_2026-12-04.md': REPAIR_NOTES, 'plant/units.csv': N.units_csv(), **judge_files()}

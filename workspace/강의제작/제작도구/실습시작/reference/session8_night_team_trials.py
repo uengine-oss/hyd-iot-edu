@@ -48,7 +48,7 @@ def run(query, params=None, read_only=False):
         return {'columns': [], 'rows': sorted([N[r['b']]['id'], N[r['b']]['name'], N[r['b']]['actionType']] for r in G['rels'] if r['type'] == 'MITIGATED_BY' and f'SOP-{water}-' in r['b'])}
     return {'columns': ['x'], 'rows': [['가짜']]}
 '''
-bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': '', 'fix': '', 'silent': False, 'more': False, 'cut': '', 'keep': False}
+bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': '', 'fix': '', 'silent': False, 'more': False, 'cut': '', 'keep': False, 'decide': None}
 lock = threading.Lock()
 
 
@@ -118,7 +118,7 @@ class Relay(BaseHTTPRequestHandler):
             wrong = re.search(r'「미룸 5-1」 줄\n.*미뤄도 된다', user) or ('조사한 답에 없는 숫자다 — 9.99' in user) or (state['more'] and '「이어지는 것 1」 줄' in user and ('바로잡은' not in user or state['more'] == '끝까지'))
             return say({'판정': '다르다' if wrong else '맞다', '짚은 것': '냉각 효율이 떨어지는 중이다' if wrong else '없음', '본 자료': 'HYD-03 CE 74.44 %'})
         keys = re.findall(r'답에 쓸 번호 (\d+-\d+)', user)
-        final = lambda bad: say({'정할 것': [DECIDE('3호기를 오늘 볼까요?')], '미룬 정비': {k: {'판단': '미뤄도 된다' if bad or k != '5-1' else '미루면 안 된다', '까닭': f'{k}의 까닭'} for k in keys},
+        final = lambda bad: say({'정할 것': state['decide'] or [DECIDE('3호기를 오늘 볼까요?')], '미룬 정비': {k: {'판단': '미뤄도 된다' if bad or k != '5-1' else '미루면 안 된다', '까닭': f'{k}의 까닭'} for k in keys},
                                  '이어지는 것': [{'사건': [3, 5], '알게 된 것': '16호기 HYD-16도 팬 진동부터 시작했고 HYD-03이 뒤를 따른다'}], '확인하지 못한 것': ['18호기 펌프 케이스 온도']})
         if '확인하다 짚인 곳' in user:
             state['fix'] = user

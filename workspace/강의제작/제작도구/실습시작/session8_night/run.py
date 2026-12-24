@@ -16,20 +16,23 @@
     python run.py registered               정비팀에 등록된 정비 요청을 본다
     python run.py show                     앞에서 만든 화면을 브라우저로 다시 연다(맨 위 줄에서 다른 단계의 화면으로 건너간다)
     python run.py morning                  어젯밤 값을 받아 detect부터 request까지 차례로 돌린다
-    --night <밤>                           다른 밤으로 돌린다(data/nights/의 폴더 이름)
+    python run.py try                      app/features/에 만든 코드(묶기 · 순서 · 검사)만 지금 밤의 자료로 한 번 돌려 나온 값을 본다. LLM도 랩 DB도 부르지 않고, 결과 파일과 화면은 만들지 않는다
+    python run.py tools                    조사 에이전트가 받는 도구 목록을 그대로 본다(--agent로 다른 에이전트)
+    --night <밤>                           다른 밤으로 돌린다(data/nights/의 폴더 이름). 적지 않으면 지금 보는 밤이고, 받아 둔 밤이 여럿이면 어느 밤인지 첫 줄에 알린다
     --no-open                              결과 화면을 브라우저로 열지 않는다
 """
 import sys
 # @UTF8_OUT@
 import json
 import os
+import re
 from pathlib import Path
 
 from app.utils import db, detect, graph, grouping, lab_agent, measure, meeting, morning, nights, registering, review, team
 
 ROOT = Path(__file__).resolve().parent
 GRAPH_FILE = 'data/model/graph.json'
-lab_agent.MAX_TOKENS = 32_000      # 답 다섯 장을 읽고 따져 보는 종합 에이전트는 생각이 길어, 기본 한도(16,000)에서 답이 잘린 적이 있다
+lab_agent.MAX_TOKENS = 32_000      # 답 여러 장을 읽고 따져 보는 종합 에이전트는 생각이 길어, 기본 한도(16,000)로는 모자랄 수 있다
 
 
 def load():
@@ -57,10 +60,10 @@ def detect_command():
 
 def chart(args):
     from app.ui import night_chart
-    assets = [f'HYD-{int(t):02d}' if t.isdigit() else t for t in args.targets]
+    assets = [f'HYD-{int(m[1]):02d}' if (m := re.fullmatch(r'(\d+)(?:호기)?', t)) else t for t in args.targets]
     if not assets:
         raise lab_agent.Stop('어느 설비를 볼지 번호로 적습니다(예: python run.py chart 16).')
-    team.open_page('그림', True, night_chart.chart(assets, args.tags), args)
+    team.open_page('그림', night_chart.chart(assets, args.tags), args, always=True)
     return 0
 
 
@@ -70,20 +73,40 @@ def show(args):
     page = night_page.last_page()
     if page is None:
         raise lab_agent.Stop('이 밤에 만든 화면이 아직 없습니다.')
-    team.open_page('화면', True, page, args)
+    team.open_page('화면', page, args, always=True)
     return 0
+
+
+def try_code():
+    """만든 코드를 하나씩 돌려 나온 값을 보인다 — 학생이 명령을 치기 전에, 코드를 고친 쪽이 멈추는 데가 없는지 본다."""
+    stopped = False
+    for part in (grouping, team, meeting, review, registering):
+        try:
+            name, lines = part.tried() or ('', [])
+        except lab_agent.Stop as stop:
+            name, lines, stopped = '멈췄습니다', [stop.message], True
+        except nights.NightError as e:
+            name, lines = '아직 넣어 볼 자료가 없습니다', [str(e)]
+        for line in [name] * bool(lines) + [f'  {x}' for x in lines]:
+            lab_agent.say(line)
+    return int(stopped)
 
 
 def add_arguments(parser):
     parser.add_argument('--tags', nargs='+', help='chart: 볼 센서 이름(적지 않으면 그 설비의 센서 모두)')
 
 
-def guarded(fn):
-    """앞 단계의 결과나 그 밤의 자료가 없으면 까닭 한 줄로 멈춘다."""
+def guarded(fn, reads_graph=False, one_night=True):
+    """앞 단계의 결과나 그 밤의 자료가 없으면 까닭 한 줄로 멈춘다. 밤 하나를 보는 명령(one_night)이면, 받아 둔 밤이 여럿인데 고르지 않았을 때 어느 밤을 보는지 먼저 알린다.
+    reads_graph — 에이전트의 도구가 지식 그래프를 읽는 명령은 LLM을 켜기 전에 랩 DB에 한 번 물어본다. 닿지 못한 채 돌면 에이전트가 근거 없이 답하고도 「답함」으로 끝난다."""
     def run(*args):
         try:
+            if one_night and 'LAB_NIGHT' not in os.environ and (more := nights.others()):
+                lab_agent.say(f'{nights.name()} 밤을 봅니다 — 다른 밤을 보려면 뒤에 --night {more[0]} 처럼 붙입니다.')
+            if reads_graph and not graph.run('MATCH (n) RETURN count(n)', read_only=True)['rows'][0][0]:
+                raise lab_agent.Stop('랩 DB에 지식 그래프가 없습니다 — 터미널에서 python run.py load 로 올린 뒤 같은 명령을 다시 실행합니다.')
             return fn(*args)
-        except (nights.NightError, detect.RuleError) as e:
+        except (nights.NightError, detect.RuleError, graph.LabDbOff) as e:
             raise lab_agent.Stop(str(e)) from None
     return run
 
@@ -94,15 +117,17 @@ if __name__ == '__main__':
         at = argv.index('--night')
         os.environ['LAB_NIGHT'] = argv[at + 1] if at + 1 < len(argv) else ''
         del argv[at:at + 2]
+    if argv[:1] == ['tools'] and '--agent' not in argv:
+        argv += ['--agent', 'investigator']
     sys.exit(lab_agent.main(argv, alarms=False, no_key='키가 없으면 클래스룸의 완성본을 다른 자리에 풀고, 그 폴더에서 python run.py load부터 실행해 결과를 봅니다.',
                             extensions=[registering.GATE, meeting, review, morning, measure, sys.modules[__name__]],
                             agents={'alarm_agent': ('app/features/alarm_agent', '앞 회차까지의 에이전트'), 'grouper': ('app/features/grouper', '묶음 확인 에이전트'),
                                     'investigator': ('app/features/investigator', '조사 에이전트'), 'lead': ('app/features/lead', '종합 에이전트'), 'reviewer': ('app/features/reviewer', '검토자 에이전트')},
-                            more={'load': ('랩 DB를 켜고 지식 그래프를 올린다', load), 'detect': ('감지 프로그램으로 경보 목록을 낸다', guarded(detect_command)),
-                                  'chart': ('밤새 잰 값을 그림으로 본다', guarded(chart), 'args'), 'show': ('만든 화면을 다시 연다', guarded(show), 'args'), 'registered': ('등록된 정비 요청을 본다', guarded(registering.registered), 'args'), 'each': ('경보를 한 건씩 맡긴다', guarded(team.each), 'args'),
-                                  'group': ('경보를 사건으로 묶는다', guarded(grouping.group), 'args'), 'order': ('정비 순서를 계산한다', guarded(meeting.order), 'args'),
-                                  'report': ('회의에 낼 보고서를 쓴다', guarded(meeting.report), 'args'), 'review': ('보고서를 확인한다', guarded(review.review), 'args'), 'request': ('보고서의 정비마다 정비 요청을 올린다', guarded(registering.request), 'args'),
-                                  'morning': ('어젯밤을 처음부터 끝까지 돌린다', guarded(morning.morning), 'args'), 'measure': ('검토를 붙이기 전과 뒤를 잰다', guarded(measure.measure), 'args'), 'measure-one': ('보고서 한 장 재기(measure가 켠다)', guarded(measure.once), 'args'), 'look': ('보고서의 줄 하나 검토(review가 켠다)', guarded(review.look), 'args'), 'rewrite': ('짚인 줄 하나 고쳐 쓰기(review가 켠다)', guarded(review.rewrite), 'args'), 'again': ('다시 묻기(report가 켠다)', guarded(meeting.again), 'args'),
-                                  'alone': ('사건 모두를 한 에이전트에게 맡긴다', guarded(team.alone), 'args'),
-                                  'investigate': ('사건마다 하나씩 동시에 맡긴다', guarded(team.investigate), 'args'),
+                            more={'load': ('랩 DB를 켜고 지식 그래프를 올린다', load), 'try': ('만든 코드만 한 번 돌려 본다', guarded(try_code)), 'detect': ('감지 프로그램으로 경보 목록을 낸다', guarded(detect_command)),
+                                  'chart': ('밤새 잰 값을 그림으로 본다', guarded(chart), 'args'), 'show': ('만든 화면을 다시 연다', guarded(show), 'args'), 'registered': ('등록된 정비 요청을 본다', guarded(registering.registered, one_night=False), 'args'), 'each': ('경보를 한 건씩 맡긴다', guarded(team.each, True), 'args'),
+                                  'group': ('경보를 사건으로 묶는다', guarded(grouping.group, True), 'args'), 'order': ('정비 순서를 계산한다', guarded(meeting.order), 'args'),
+                                  'report': ('회의에 낼 보고서를 쓴다', guarded(meeting.report, True), 'args'), 'review': ('보고서를 확인한다', guarded(review.review, True), 'args'), 'request': ('보고서의 정비마다 정비 요청을 올린다', guarded(registering.request), 'args'),
+                                  'morning': ('어젯밤을 처음부터 끝까지 돌린다', guarded(morning.morning, True, one_night=False), 'args'), 'measure': ('검토를 붙이기 전과 뒤를 잰다', guarded(measure.measure, True, one_night=False), 'args'), 'measure-one': ('보고서 한 장 재기(measure가 켠다)', guarded(measure.once), 'args'), 'look': ('보고서의 줄 하나 검토(review가 켠다)', guarded(review.look), 'args'), 'rewrite': ('짚인 줄 하나 고쳐 쓰기(review가 켠다)', guarded(review.rewrite), 'args'), 'again': ('다시 묻기(report가 켠다)', guarded(meeting.again), 'args'),
+                                  'alone': ('사건 모두를 한 에이전트에게 맡긴다', guarded(team.alone, True), 'args'),
+                                  'investigate': ('사건마다 하나씩 동시에 맡긴다', guarded(team.investigate, True), 'args'),
                                   'one': ('사건 하나(investigate가 켠다)', guarded(team.one), 'args')}))

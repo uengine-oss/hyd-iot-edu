@@ -39,6 +39,7 @@ SENSOR_NOISE = {'TS1': 0.03, 'TS2': 0.03, 'CE': 0.12, 'VS1': 0.004}      # 5초 
 
 # ───────────── 밤마다 설비에 일어난 일 — 이름 → [(23:00부터 지난 분, 값) …] 사이는 직선으로 잇는다 ─────────────
 # health = 쿨러 상태(0~1), wear = 팬 벨트 · 베어링의 떨림, leak = 주 펌프 내부 누설, amb = 주변 온도(캐비닛 온도 TS4 = amb + 3), fan · load = 설정(%) — 설정은 그 분에 바로 바뀐다
+# silent_from = 이 분부터 값이 하나도 들어오지 않는다(통신이 끊김), gaps = 잠깐 끊겼다가 다시 이어진 곳 [(23:00부터 지난 초, 끊긴 초) …]
 QUIET = {'health': 0.97, 'wear': 0.0, 'leak': 0.0, 'amb': 25.0, 'fan': 60.0, 'load': 90.0}
 
 
@@ -64,7 +65,7 @@ LAST_NIGHT = {
         'HYD-11': {'health': 0.82, 'load': 84, 'amb': hot(35.8, at(1, 24), 50)},
         'HYD-12': {'health': 0.80, 'load': 83, 'amb': hot(35.4, at(1, 24), 58)},
         'HYD-13': {'amb': hot(35.8, at(1, 24), 46)},
-        'HYD-16': {'load': 90, 'health': [(0, 0.96), (at(2, 20), 0.96), (at(2, 45), 0.44), (at(3, 12), 0.33), (420, 0.33)],
+        'HYD-16': {'load': 90, 'health': [(0, 0.96), (at(2, 20), 0.96), (at(2, 45), 0.44), (at(2, 52.9), 0.44), (at(2, 58), 0.33), (420, 0.33)],      # 02:58:15에 멈춘다. 멈춘 뒤에는 쿨러 상태가 더 바뀌지 않는다. 멈춘 때(02:45의 0.44)와 아침(0.33)의 예상 유온이 58.3 · 65.9 ℃로 갈리는 것이 4편의 장면이다
                    'wear': [(0, 0.04), (at(1, 30), 0.10), (at(2, 22), 0.68), (at(3, 12), 1.16), (420, 1.16)]},
         'HYD-18': {'load': 90, 'leak': [(0, 0.03), (at(1, 30), 0.06), (at(2, 7), 0.112), (at(2, 17), 0.133), (at(2, 41), 0.150), (420, 0.158)]},
     },
@@ -77,7 +78,8 @@ LAST_NIGHT = {
 #      코드가 「같은 사건일 수도 있음」으로 표시하고, 1편에서 만든 확인 에이전트가 두 설비의 값을 읽어 따로 둔다(지난밤 4번 라인은 묶었다)
 #   ④ 5번 라인 14호기 팬 벨트 — 진동이 오르고 유온이 따라 오른다. 팬을 올렸다가 되돌린 운전이 없다. 06:00에 62.6도이고 그대로 가면 09:23에 멈추는 값(65도)에 닿는다
 #      (여덟 시 회의에서 먼저 꺼내 바로 세우면 늦지 않고, 지난밤 3호기의 08:29와 겹쳐 들리지 않는다 — 2026-12-24)
-#   6번 라인 20호기 — 01:12부터 값이 하나도 들어오지 않는다. 지금 감지 기준 표로는 경보가 울리지 않는다
+#   6번 라인 20호기 — 01:12부터 값이 하나도 들어오지 않는다. 지금 감지 기준 표로는 경보가 울리지 않는다. 그 앞에 네 번 잠깐(40 ~ 150초) 끊겼다가 다시 이어졌다 — 마지막 편에서 몇 분 끊기면 알릴지
+#      정할 때, 짧게 정할수록 금방 이어진 것까지 울린다(30초 12건 · 60초 10건 · 120초 9건 · 300초 8건). 점검 기록의 「표시등이 가끔 꺼졌다 켜짐」이 이것이다
 TONIGHT = {
     'date': '2026-12-09',
     'units': {
@@ -86,7 +88,7 @@ TONIGHT = {
         'HYD-11': {'load': 90, 'leak': [(0, 0.05), (at(0, 20), 0.09), (at(0, 47), 0.133), (at(1, 20), 0.146), (420, 0.152)]},
         'HYD-13': {'coolant': [(0, 17.8), (at(0, 10), 17.5), (at(0, 55), 10.6), (420, 9.9)]},
         'HYD-14': {'load': 90, 'health': [(0, 0.95), (at(3, 5), 0.95), (at(4, 20), 0.575), (420, 0.553)], 'wear': [(0, 0.06), (at(2, 10), 0.14), (at(3, 2), 0.67), (420, 0.82)]},
-        'HYD-20': {'silent_from': at(1, 12)},
+        'HYD-20': {'silent_from': at(1, 12), 'gaps': [(41 * 60 + 10, 45), (67 * 60 + 30, 100), (93 * 60, 40), (112 * 60 + 20, 150)]},      # 23:41:10 · 00:07:30 · 00:33:00 · 00:52:20
     },
 }
 
@@ -154,7 +156,7 @@ def simulate(night, asset):
     s = thermal.UnitState(rng=rnd)
     s.t_amb, s.fan_pct, s.load_pct, s.cooler_health = get('amb', 0), get('fan', 0), get('load', 0), get('health', 0)
     s.ts1 = spec.get('ts1') or m.steady_ts1(s.load_pct, 0, s.fan_pct, s.cooler_health, True, s.t_amb)
-    dead = spec.get('silent_from')                                   # 이 분부터 값이 하나도 들어오지 않는다(통신 끊김)
+    lost = lambda s: s >= spec.get('silent_from', NIGHT_H * 60 + 1) * 60 or any(a <= s < a + long for a, long in spec.get('gaps', ()))      # 통신이 끊겨 값도 상태도 들어오지 않는 때
     running, reason, rows, state, status, full = True, '', [], [], [], float(spec.get('full_before', 0))
     state.append((begin, 'RUN', '', s.fan_pct, s.load_pct))
     tags = WATER_TAGS if water else AIR_TAGS
@@ -167,7 +169,7 @@ def simulate(night, asset):
             s.fan_pct, s.load_pct = fan, load
             state.append((when, 'RUN', '', fan, load))
         s.t_amb, s.cooler_health, s.leak, s.bearing_wear = get('amb', minute), get('health', minute), get('leak', minute), get('wear', minute)
-        if sec % 900 == 0:
+        if sec % 900 == 0 and not lost(sec):
             status.append((when, 'RUN' if running else 'TRIP', s.fan_pct, s.load_pct, round(full, 2), round(s.cooler_health, 3)))
         full = full + 1 / 3600 if running and s.fan_pct >= 100 else 0.0
         thermal.step(s, 1.0, running)
@@ -181,7 +183,7 @@ def simulate(night, asset):
             total[t] += now[t]
         if sec % STEP_S == STEP_S - 1:
             stamp = begin + timedelta(seconds=sec - STEP_S + 1)
-            if dead is None or minute < dead:
+            if not lost(sec):
                 rows += [(stamp, t, round(total[t] / STEP_S + rnd.gauss(0, SENSOR_NOISE.get(t, 0)), DIGITS[t])) for t in tags]
             total = {t: 0.0 for t in tags}
     return rows, state, status

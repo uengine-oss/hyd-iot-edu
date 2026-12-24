@@ -4,18 +4,18 @@
     python run.py each              경보를 한 건씩 차례로 앞 회차까지의 에이전트에게 맡긴다 → output/nights/<밤>/each.html(추천안이 경보마다 한 장)
     python run.py alone             사건 모두를 조사 에이전트 하나에게 한꺼번에 맡긴다 → output/nights/<밤>/alone.json
     python run.py investigate       사건마다 조사 에이전트를 하나씩 켜 동시에 맡긴다 → output/nights/<밤>/answers.json
-    python run.py investigate --changed   경보가 그대로인 사건은 앞에서 조사한 답을 쓰고, 달라진 사건만 맡긴다(morning이 쓴다)
+    python run.py investigate --changed   경보도 맡기는 글도 그대로인 사건은 앞에서 조사한 답을 쓰고, 달라진 사건만 맡긴다(morning이 쓴다)
     python run.py investigate 2     사건 2만 맡긴다(다시 맡길 때도 같다 — 그 사건의 답만 바뀐다)
 
 읽는 것
-    output/nights/<밤>/incidents.json            사건 목록 — [{"incident": 1, "alarms": [3, 4, 5, 6], "why": "묶은 까닭"}, …]. 경보 번호는 그 밤 경보 목록의 번호다
+    output/nights/<밤>/incidents.json            사건 목록 — [{"incident": 1, "alarms": [2, 5], "why": "묶은 까닭"}, …]. 경보 번호는 그 밤 경보 목록의 번호다
     app/features/investigator/brief.md          맡기는 글 — 사건마다 달라지는 것은 {{…}} 자리에 이 코드가 넣는다:
         {{사건}} 사건 번호   {{경보}} 그 사건의 경보(시각 · 설비 · 이름 한 줄씩)   {{설비}} 설비 코드   {{시간}} 첫 경보 한 시간 앞부터 마지막 경보 한 시간 뒤까지
         경보 · 설비 · 시간의 자리가 빠지면 에이전트가 무엇을 맡았는지 알 수 없으므로 켜지 않고 멈춘다
     app/features/investigator/result_fields.json  답을 적을 칸 — 「원인」 · 「근거」 · 「지금 할 조치」 · 「정비」 · 「확인하지 못한 것」은 이 코드와 화면이 읽으므로 이름을 그대로 쓰고, 무엇을 어떻게 적을지는 칸의 설명으로 정한다
     data/business/standard_work.csv             정비 표준 작업 표 — 답의 「정비」 이름을 이 표에서 찾아 시간과 부품을 코드가 붙인다. 한 대마다 하는 정비는 그 사건의 설비 수만큼 정비 시간을 곱한다
-답 하나의 꼴: {"incident", "status": "답함 | 끝내지 못함", "answer": {칸: 값}, "work": [{정비, 정비 시간, 설비 정지 시간, 부품, 한 대에(여러 대일 때)} | {정비, 표에 없음}], "seconds", "tokens", "trace"}
-한 사건이 끝까지 가지 못해도 목록에서 빼지 않는다 — status와 까닭이 남는다.
+답 하나의 꼴: {"incident", "status": "답함 | 끝내지 못함", "answer": {칸: 값}, "work": [{정비, 정비 시간, 설비 정지 시간, 부품, 한 대에(여러 대일 때)} | {정비, 표에 없음}], "tool_errors": [멈춘 도구와 까닭], "seconds", "tokens", "trace"}
+한 사건이 끝까지 가지 못해도 목록에서 빼지 않는다 — status와 까닭이 남는다. 도구가 멈춰도 에이전트는 남은 것만으로 답을 쓰므로, 멈춘 도구를 답 옆에 함께 보인다.
 """
 import hashlib
 import json
@@ -34,6 +34,8 @@ from app.utils import nights
 AGENT = 'investigator'
 FOLDER = f'app/features/{AGENT}'
 BRIEF, WORK_FIELD, UNSEEN = f'{FOLDER}/brief.md', '정비', '확인하지 못한 것'
+FIELDS = ('원인', '근거', '지금 할 조치', WORK_FIELD, UNSEEN)      # 이 코드와 화면이 이름으로 찾는 결과 칸
+OPENED = 'output/opened.txt'                         # 브라우저로 연 적이 있는 화면
 SLOTS, NEEDED = ('사건', '경보', '설비', '시간'), ('경보', '설비', '시간')
 MARGIN = timedelta(hours=1)
 TIMEOUT_S = 600
@@ -53,7 +55,7 @@ def load_incidents():
     p = nights.out('incidents.json')
     if not p.is_file():
         raise nights.NightError('사건 목록이 아직 없습니다 — 먼저 경보를 묶습니다(python run.py group).')
-    known, got, used = {int(a['alarm_id']): a for a in nights.alarms()}, json.loads(p.read_text(encoding='utf-8')), []
+    known, got, used = {int(a['alarm_id']): a for a in nights.alarms()}, nights.read_json(p, 'python run.py group 으로 다시 만듭니다.'), []
     for i in got:
         lost = [n for n in i['alarms'] if n not in known]
         if lost or not i['alarms']:
@@ -62,6 +64,35 @@ def load_incidents():
     if sorted(used) != sorted(known):
         raise nights.NightError(f'경보가 사건에 한 번씩 들어 있지 않습니다 — 빠진 경보 {sorted(set(known) - set(used))}, 두 번 든 경보 {sorted({n for n in used if used.count(n) > 1})}')
     return [i | {'rows': [known[n] for n in i['alarms']]} for i in got]
+
+
+def pick(args, incidents):
+    """명령 뒤에 적은 사건 번호 — 번호가 아니거나 없는 번호면, 어느 사건이 어느 설비인지 보이며 멈춘다."""
+    units = {i['incident']: ' · '.join(dict.fromkeys(nights.called(r['asset']) for r in i['rows'])) for i in incidents}
+    asked = [t.removesuffix('번') for t in args.targets]
+    if any(not t.isdigit() or int(t) not in units for t in asked):
+        raise A.Stop(f'사건 번호로 고릅니다(예: python run.py {args.command} {min(units)}). 있는 사건: ' + ' / '.join(f'{n}번 {u}' for n, u in units.items()))
+    return [int(t) for t in asked]
+
+
+def need_agent(agent, fields):
+    """LLM을 켜기 전에 그 에이전트의 파일이 제자리에 있고, 코드가 이름으로 찾는 결과 칸이 그대로인지 본다 — 없는 채로 돌면 결과만 비고 까닭이 보이지 않는다."""
+    folder = f'app/features/{agent}'
+    lost = [n for n in ('instructions.md', 'agent.json', 'result_fields.json') if not (A.ROOT / folder / n).is_file()]
+    if lost:
+        near = ' · '.join(sorted(p.name for p in (A.ROOT / folder).glob('*') if p.is_file())) or '없음'
+        raise A.Stop(f'{folder}/에 {" · ".join(lost)}{A.josa(lost[-1], "이가")} 아직 없습니다(지금 있는 파일: {near}). 만들었는데 이 글이 나오면 다른 이름이나 다른 폴더에 두지 않았는지 봅니다.')
+    have = [k for k, _ in (A.load_format(f'{folder}/result_fields.json') or ([],))[0]]
+    gone = [f'「{n}」' for n in fields if n not in have]
+    if gone:
+        raise A.Stop(f'{folder}/result_fields.json에 {" · ".join(gone)} 칸이 없습니다(지금 있는 칸: {" · ".join(have) or "없음"}). 화면과 다음 단계가 이 이름으로 찾으니 이름은 그대로 두고, 무엇을 어떻게 적을지는 칸의 설명으로 정합니다.')
+
+
+def tried():
+    """조사 에이전트의 도구 파일을 LLM에게 보낼 때처럼 읽어 본 것(도구를 부르지는 않는다). run.py try가 부른다."""
+    A.choose_agent(AGENT)
+    names = list(A.load_tools()[0])
+    return f'{FOLDER}/tools.py', [f'도구 {len(names)}개를 읽었습니다: {" · ".join(names)} — 부를 때 랩 DB가 드는 도구는 여기서 돌려 보지 못합니다']
 
 
 def slots(incident):
@@ -114,6 +145,16 @@ def units_of(number):
     return len({r['asset'] for i in load_incidents() if i['incident'] == number for r in i['rows']}) or 1
 
 
+def tool_errors(trace):
+    """실행 기록에서 멈춘 도구와 까닭 — 이 글은 LLM에게만 돌아가서, 꺼내 보이지 않으면 빠진 값의 까닭을 알 수 없다."""
+    return [r['result'].removeprefix('[도구 오류] ') for s in trace.get('steps', []) for r in s.get('tool_runs', []) if r.get('status') == 'error']
+
+
+def errors_said(errors):
+    """도구 오류 3번: 처음 것 — 터미널에 보일 한 줄."""
+    return f'도구 오류 {len(errors)}번: {A.short(errors[0], 260)}' if errors else ''
+
+
 def outcome(number, trace, seconds, answer=None):
     """실행 기록 하나 → 답 하나."""
     stopped, result = trace.get('stopped') or {}, trace.get('result') or {}
@@ -122,7 +163,8 @@ def outcome(number, trace, seconds, answer=None):
     totals = trace.get('totals') or {}
     out = {'incident': number, 'status': '답함' if done else '끝내지 못함', '맡긴 글': given(), 'answer': answer or {}, 'work': work_of(answer or {}, units_of(number)), 'seconds': seconds,
            'tokens': {'input': totals.get('input_tokens'), 'output': totals.get('output_tokens')}, 'model_calls': totals.get('model_calls'), 'trace': f'output/trace/{trace["run"]}.json'}
-    problems = result.get('problems') or []
+    problems, errors = result.get('problems') or [], tool_errors(trace)
+    out |= {'tool_errors': errors} if errors else {}
     return out | ({'why': stopped.get('text') or '답을 읽지 못함'} if not done else {}) | ({'problems': problems} if problems else {})
 
 
@@ -158,6 +200,8 @@ def start_one(number, no_open=True):
         last = [x for x in log.read_text(encoding='utf-8').splitlines() if x.strip()][-1:] or [f'종료 {code}']
         got = {'incident': number, 'status': '끝내지 못함', '맡긴 글': given(), 'answer': {}, 'work': [], 'seconds': seconds, 'why': last[0], 'tokens': {'input': None, 'output': None}, 'trace': None}
     A.say(f'  사건 {number} — {got["status"]} · {seconds}초' + (f' · {got["why"]}' if got['status'] != '답함' else ''))
+    if got.get('tool_errors'):
+        A.say(f'      {errors_said(got["tool_errors"])}')
     return got
 
 
@@ -188,15 +232,17 @@ def carried(incidents, answers):
 def investigate(args):
     """사건마다 조사 에이전트를 하나씩 켜 동시에 맡기고, 나온 답을 모은다."""
     incidents = load_incidents()
+    picked = pick(args, incidents) or [i['incident'] for i in incidents]
+    need_agent(AGENT, FIELDS)
     for i in incidents:
         brief(i)                                                     # 글을 채울 수 없으면 켜기 전에 멈춘다
-    picked = [int(t) for t in args.targets] or [i['incident'] for i in incidents]
-    lost = sorted(set(picked) - {i['incident'] for i in incidents})
-    if lost:
-        raise A.Stop(f'사건 목록에 없는 번호입니다: {lost}')
     p, kept = nights.out('answers.json'), []
-    if getattr(args, 'changed', False) and p.is_file():
-        kept = carried(incidents, json.loads(p.read_text(encoding='utf-8'))['answers'])
+    old = json.loads(p.read_text(encoding='utf-8')) if p.is_file() else {'answers': [], 'wall_seconds': 0}
+    if getattr(args, 'changed', False) and old['answers']:
+        same = [a for a in old['answers'] if a.get('맡긴 글') == given()]
+        if len(same) < len(old['answers']):
+            A.say(f'맡기는 글이나 결과 칸을 고친 뒤라, 고치기 전에 받은 답 {len(old["answers"]) - len(same)}개는 쓰지 않고 새로 맡깁니다.')
+        kept = carried(incidents, same)
         picked = [n for n in picked if n not in {a['incident'] for a in kept}]
         A.say(f'경보가 그대로인 사건 {len(kept)}개는 앞에서 조사한 답을 그대로 씁니다.')
     A.say(f'사건 {len(picked)}개를 조사 에이전트 {len(picked)}개에게 동시에 맡깁니다.' if picked else '새로 조사할 사건이 없습니다.')
@@ -205,31 +251,38 @@ def investigate(args):
         got = list(pool.map(start_one, picked))
     signs = {i['incident']: sign(i) for i in incidents}
     got = [a | {'경보': signs[a['incident']]} for a in got]
-    before = kept or (json.loads(p.read_text(encoding='utf-8'))['answers'] if p.is_file() and args.targets else [])
-    answers = sorted([a for a in before if a['incident'] not in picked] + got, key=lambda a: a['incident'])
-    A.say(f'모두 {round(time.perf_counter() - begin, 1)}초(하나씩 차례로 했으면 {round(sum(a["seconds"] for a in got), 1)}초)')
-    save('answers.json', {'night': nights.name(), 'how': '사건마다 하나씩', 'wall_seconds': round(time.perf_counter() - begin, 1), 'answers': answers})
+    before = kept or (old['answers'] if args.targets else [])
+    answers, wall = sorted([a for a in before if a['incident'] not in picked] + got, key=lambda a: a['incident']), round(time.perf_counter() - begin, 1)
+    A.say(f'모두 {wall}초(하나씩 차례로 했으면 {round(sum(a["seconds"] for a in got), 1)}초)')
+    wall = max(wall, old['wall_seconds']) if args.targets else wall      # 몇 개만 다시 맡긴 시간을 모두 맡긴 시간으로 적지 않는다 — 동시에 돌면 가장 오래 걸린 만큼이다
+    save('answers.json', {'night': nights.name(), 'how': '사건마다 하나씩', 'wall_seconds': wall, 'answers': answers})
     show(args)
     return 0 if all(a['status'] == '답함' for a in answers if a['incident'] in {*picked, *(k['incident'] for k in kept)}) else 1
 
 
-def open_page(title, first, page, args):
-    """단계마다 볼 화면 — 처음 만들었으면 브라우저로 열고, 다음부터는 열린 화면에서 새로 고친다. first = 만들기 전에 그 화면이 없었나."""
-    A.say(f'{title}: {page.relative_to(A.ROOT).as_posix()}' + ('' if first or args.no_open else ' — 열린 화면에서 F5로 새로 고칩니다.'))
-    if first and not args.no_open:
-        webbrowser.open(page.as_uri())
+def open_page(title, page, args, always=False):
+    """단계마다 볼 화면 — 브라우저로 연 적이 없으면 열고, 다음부터는 열린 화면에서 새로 고친다(always면 늘 새로 연다).
+    화면 파일이 있는지로는 재지 않는다 — Codex가 시험 삼아 돌렸거나(--no-open) morning이 만들어 둔 화면은 사람이 아직 보지 못했다."""
+    name, log = page.relative_to(A.ROOT).as_posix(), A.ROOT / OPENED
+    seen = log.read_text(encoding='utf-8').split('\n') if log.is_file() else []
+    again = name in seen and not always
+    A.say(f'{title}: {name}' + (' — 열린 화면에서 F5로 새로 고칩니다.' if again and not args.no_open else ''))
+    if args.no_open or again:
+        return
+    log.write_text('\n'.join(dict.fromkeys([*filter(None, seen), name])) + '\n', encoding='utf-8', newline='\n')
+    webbrowser.open(page.as_uri())
 
 
 def show(args):
     """나온 답을 화면으로 — 사건 모두를 같은 글로 두 가지 방법에 맡겼으면 나란히 둔다. 맡기는 글을 고친 뒤에는 새로 받은 답만 보인다."""
     from app.ui import night_page
-    first, incidents = not nights.out('answers.html').is_file(), load_incidents()
+    incidents = load_incidents()
     alone, one_by_one = (json.loads(p.read_text(encoding='utf-8')) if (p := nights.out(n)).is_file() else None for n in ('alone.json', 'answers.json'))
     now, other = (alone, one_by_one) if args.command == 'alone' else (one_by_one, alone)
     whole = lambda s: {a['incident'] for a in s['answers']} == {i['incident'] for i in incidents}
     same = lambda a, b: {x.get('맡긴 글') for x in a['answers']} == {x.get('맡긴 글') for x in b['answers']}
     sets = [alone, one_by_one] if other and whole(alone) and whole(one_by_one) and same(alone, one_by_one) else [now]
-    open_page('받은 답 화면', first, night_page.answers(sets, incidents), args)
+    open_page('받은 답 화면', night_page.answers(sets, incidents), args)
 
 
 def each(args):
@@ -241,20 +294,19 @@ def each(args):
     A.choose_agent('alarm_agent')
     jobs = [{'id': r['alarm_id'], 'kind': 'alarm', 'title': f'경보 {r["alarm_id"]} — {r["time"][11:16]} {r["asset"]}', 'source': '경보 목록', 'fields': {'alarm': r['alarm_id']}, 'command': 'each',
              'message': '경보 한 건입니다.\n' + '\n'.join(f'- {k}: {r[k]}' for k in ('asset', 'time', 'pattern', 'message')), 'run_name': f'{nights.tag()}--alarm-{r["alarm_id"]}'} for r in picked]
-    code, first = A.run_jobs(jobs, args), not nights.out('each.html').is_file()
+    code = A.run_jobs(jobs, args)
     read = lambda r: p if (p := A.ROOT / 'output/trace' / f'{nights.tag()}--alarm-{r["alarm_id"]}.json').is_file() else None
     from app.ui import night_page
     got = [(r, json.loads(p.read_text(encoding='utf-8')) if (p := read(r)) else None) for r in rows]
-    open_page('받은 추천안 화면', first, night_page.each([(r, t) for r, t in got if t or r in picked]), args)
+    open_page('받은 추천안 화면', night_page.each([(r, t) for r, t in got if t or r in picked]), args)
     return code
 
 
 def alone(args):
     """사건 모두를 조사 에이전트 하나에게 한꺼번에 맡긴다 — 같은 맡기는 글을 사건마다 이어 붙이고, 답은 사건 번호마다 하나씩 받는다."""
     incidents = load_incidents()
+    need_agent(AGENT, FIELDS)
     form = A.load_format(f'{FOLDER}/result_fields.json')
-    if not form:
-        raise A.Stop(f'{FOLDER}/result_fields.json에 답을 적을 칸이 아직 없습니다.')
     A.choose_agent(AGENT)
     A.FILES['result_fields'] = f'{FOLDER}/alone에는-쓰지-않음.json'      # 칸은 사건마다 하나씩 받으므로 아래 글로 알린다
     numbers = [str(i['incident']) for i in incidents]
