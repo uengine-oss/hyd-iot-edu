@@ -851,7 +851,7 @@ def command_tools(args):
 
 def command_server_tools(args):
     """그 서버가 내놓는 도구 목록 — 이름과 설명의 첫 문장만 띄우고, 설명 전체와 넣을 값은 파일에 쓴다. 공용 명령(mcp_client.command_server_tools)은 다 화면에 찍는데,
-    노션 · 지메일은 그 글이 1,400줄을 넘어 VS Code 터미널이 남기는 1,000줄에서 맨 위 도구부터 사라진다 — 지메일은 첫째인 초안 만들기를 볼 수 없었다(2026-12-19 녹화 리허설)."""
+    노션 · 지메일은 그 글이 1,400줄을 넘어 VS Code 터미널이 남기는 1,000줄에서 맨 위 도구부터 사라진다 — 지메일은 첫째인 초안 만들기를 볼 수 없었다."""
     from app.utils import mcp_client as M
     if not args.targets:
         raise A.Stop('server-tools에는 서버 이름을 줍니다(예: python run.py server-tools notion). 여럿이면 띄어 씁니다.')

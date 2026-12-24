@@ -24,7 +24,7 @@ MCP(Model Context Protocol)는 에이전트가 회사 시스템의 도구를 한
 도구 목록만 보는 tools는 LLM을 부르지 않으니 키가 없어도 그 서버에 실제로 이어 목록을 받는다(로그인은 키와 상관없다).
 로그인해 쓰는 서버가 돌려준 값에서는 로그인한 계정을 가리키는 것 — 주인 · 마지막으로 고친 사람 같은 칸(ACCOUNT_KEYS)의 값, 주소에 붙은 사용자 번호(ACCOUNT_PARAMS) —
 을 「(로그인한 계정)」으로 가린다. 그 칸에서 본 계정 값이 결과의 다른 자리에 또 나오면 거기서도 가린다. 모델에게 넘기는 값 · 기록하는 값 · call이 화면에 찍는 값이
-모두 이 하나를 지나 같으므로, 기록으로 다시 보여도 요청 열쇠가 어긋나지 않고, 녹화한 사람의 계정이 기록 · 완성본에 남지 않는다. 자료 속 주소(메일 받는 사람 ·
+모두 이 하나를 지나 같으므로, 기록으로 다시 보여도 요청 열쇠가 어긋나지 않고, 기록을 남긴 사람의 계정이 기록 · 완성본에 남지 않는다. 자료 속 주소(메일 받는 사람 ·
 표 · 메모의 글)는 계정을 가리키는 칸이 아니라 그대로 둔다.
 
 돌릴 때(tools · agent · ask …): 설정에 적힌 서버에 차례로 연결해 도구 목록을 받는다. 닿지 못한 서버(띄우지 못함 · 주소에 닿지 못함 · 약속대로 답하지 않음)는
@@ -86,7 +86,7 @@ class Server:
         self.name, self.spec, self.next_id = name, spec, 0
         self.proc, self.lines, self.err = None, None, []
         self.session, self.version, self.info, self.tools = None, None, {}, []
-        self.token, self.recorded = None, False      # 로그인 토큰(auth 서버) · 녹화 때의 도구 목록으로만 세운 서버인가(recorded_server)
+        self.token, self.recorded = None, False      # 로그인 토큰(auth 서버) · 기록해 둔 도구 목록으로만 세운 서버인가(recorded_server)
 
     # ── 연결하기 ──
     def connect(self):
@@ -242,8 +242,8 @@ class Server:
             raise McpError(f'서버가 JSON이 아닌 답을 보냈습니다: 「{body[:200].decode("utf-8", "replace")}」')
 
     def call(self, tool, arguments):
-        if self.recorded:                            # 녹화 때의 도구 목록으로만 세운 서버 — 그 도구의 결과는 lab_agent가 도구 결과 기록에서 꺼낸다
-            raise McpError(f'{self.name} 서버는 녹화 때의 기록으로만 다시 보이는 중이라 부르지 않습니다')
+        if self.recorded:                            # 기록해 둔 도구 목록으로만 세운 서버 — 그 도구의 결과는 lab_agent가 도구 결과 기록에서 꺼낸다
+            raise McpError(f'{self.name} 서버는 기록해 둔 것으로만 다시 보이는 중이라 부르지 않습니다')
         result = self.request('tools/call', {'name': tool, 'arguments': arguments}, CALL_TIMEOUT_S)
         value = plain(result)
         return account_hidden(value) if self.spec.get('auth') else value
@@ -292,7 +292,7 @@ def service_title(service):
 
 
 def recorded_server(name, spec):
-    """키 없이 다시 보일 때의 로그인 서버 — 그 서버에 닿지 않고 녹화 때의 도구 목록(output/server_tools/<서버>.json)으로 세운다. 기록이 없으면 None."""
+    """키 없이 다시 보일 때의 로그인 서버 — 그 서버에 닿지 않고 기록해 둔 도구 목록(output/server_tools/<서버>.json)으로 세운다. 기록이 없으면 None."""
     p = A.ROOT / OUT / f'{A.safe(name)}.json'
     if not p.is_file():
         return None
@@ -423,14 +423,14 @@ def start(args, agent):
             if name in off:
                 _STATE.append((name, f'{name} 서버 — 이번 실행에서 띄우지 않음(--without-server). 이 서버의 도구는 이번 목록에 없다.', False))
                 continue
-            if spec.get('auth') and keyless:         # 키 없이 다시 보일 때의 로그인 서버 — 닿지 않고 녹화 때의 도구 목록으로(머리 설명)
+            if spec.get('auth') and keyless:         # 키 없이 다시 보일 때의 로그인 서버 — 닿지 않고 기록해 둔 도구 목록으로(머리 설명)
                 server = recorded_server(name, spec)
                 if server is None:
-                    _STATE.append((name, f'{name} 서버 — 키 없이 다시 보이는데 녹화 때 이 서버의 도구 목록 기록({OUT}/{name}.json)이 없다. 이 서버의 도구는 이번 목록에 없다.', False))
+                    _STATE.append((name, f'{name} 서버 — 키 없이 다시 보이는데 이 서버의 도구 목록 기록({OUT}/{name}.json)이 없다. 이 서버의 도구는 이번 목록에 없다.', False))
                     continue
                 check_lists(name, server)
                 _SERVERS[name] = server
-                _STATE.append((name, f'{label(name, server)} — 녹화 때의 도구 목록으로 다시 보임, 도구 {len(kept_tools(name, server))}개(이 서버에는 닿지 않고, 도구 결과도 녹화 때의 것)', True))
+                _STATE.append((name, f'{label(name, server)} — 기록해 둔 도구 목록으로 다시 보임, 도구 {len(kept_tools(name, server))}개(이 서버에는 닿지 않고, 도구 결과도 기록해 둔 것)', True))
                 continue
             server = Server(name, spec)
             try:

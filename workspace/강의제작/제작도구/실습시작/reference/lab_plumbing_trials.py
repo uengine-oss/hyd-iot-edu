@@ -369,7 +369,7 @@ def _scenario(out, sources, check, relay, mcp, mcp2, relay_url, mcp_url, mcp2_ur
     listed = sum(1 for m, _ in mcp2.seen if m == 'tools/list')
     code, text = run(nokey, 'tools')
     check('9 키 없이 tools — 로그인 서버에 실제로 이어 도구 목록(read_sheet)을 받음, 녹화 목록을 찾지 않음', code == 0 and '"read_sheet"' in text
-          and sum(1 for m, _ in mcp2.seen if m == 'tools/list') == listed + 1 and '녹화 때' not in text, text[-500:])
+          and sum(1 for m, _ in mcp2.seen if m == 'tools/list') == listed + 1 and '기록해 둔 도구 목록' not in text, text[-500:])
 
     # 14. 로그인은 했지만 이 서버의 범위가 없을 때(403 insufficient scopes)
     narrow = out / 'narrow'

@@ -202,7 +202,7 @@ def run_skill_script(name: str, script: str, args: list[str] | None = None, inpu
         return {'error': f'스킬 {name} 폴더에 돌릴 수 있는 프로그램 「{script}」가 없습니다. 있는 프로그램: {", ".join(scripts(s)) or "없음"}.'}
     stdin = ''
     if input_from:
-        # 그 도구가 결과를 돌려준 부름만 — 오류로 답한 부름(범위를 못 읽음 같은)은 넘길 결과가 없어 고를 거리에서 뺀다(③ 2026-12-11: 실패한 부름이 끼어 되물음이 이어졌다)
+        # 그 도구가 결과를 돌려준 부름만 — 오류로 답한 부름(범위를 못 읽음 같은)은 넘길 결과가 없어 고를 거리에서 뺀다(2026-12-11: 실패한 부름이 끼어 되물음이 이어졌다)
         runs = [r for st in (A.RUNNING or {}).get('steps', []) for r in st.get('tool_runs', [])
                 if r['tool'] == input_from and r['status'] == 'ok' and not (isinstance(r.get('result'), dict) and 'error' in r['result'])]
         if not runs:

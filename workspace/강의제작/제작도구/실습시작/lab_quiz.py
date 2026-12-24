@@ -9,7 +9,7 @@
     - 정한 초(기본 60초)가 지나면 학생 답을 「시간 초과」로 돌려준다. 그 뒤에 친 줄은 답으로 받지 않는다 — Enter를 누르면 다음으로 간다.
     - 아무것도 치지 않고 Enter만 누르면 넘기지 않고 답을 다시 받는다(시간은 문제가 나온 때부터 그대로 흐른다). 채점을 기다리는 동안 친 글쇠는 다음 문제 앞에서 버린다.
     - 입력이 끝났거나(Ctrl+Z) Ctrl+C를 누르면 「학생이 퀴즈를 그만둠」을 돌려준다.
-키 없이 다시 보일 때는 녹화 때 학생이 친 답을 그대로 쓴다(run.py가 personal.RECORDED에 ask_quiz를 넣는다 — app/utils/lab_agent.py 맨 위 「키가 없을 때」).
+키 없이 다시 보일 때는 기록해 둔 학생의 답을 그대로 쓴다(run.py가 personal.RECORDED에 ask_quiz를 넣는다 — app/utils/lab_agent.py 맨 위 「키가 없을 때」).
 시험에서는 답을 파이프로 준다: python run.py chat "세 문제 복습하자" < 답.txt (대화의 할 말은 명령 뒤에 적고, 문제의 답만 한 줄씩 파일에 둔다)
 """
 import threading
@@ -70,7 +70,7 @@ def _show_question(question, number=0, total=0, seconds=SECONDS):
 
 
 def show_run(record):
-    """문제 하나를 마친 뒤의 걸음 줄 자리 — 방금 주고받은 문제와 답은 이미 화면에 있으니 되풀이하지 않는다. 키 없이 다시 보일 때는 묻지 않으므로 문제와 녹화 때의 답을 보인다."""
+    """문제 하나를 마친 뒤의 걸음 줄 자리 — 방금 주고받은 문제와 답은 이미 화면에 있으니 되풀이하지 않는다. 키 없이 다시 보일 때는 묻지 않으므로 문제와 기록해 둔 답을 보인다."""
     if record.get('replayed'):
         shown = dict(record['arguments'])
         if feedback := shown.pop('feedback', '').strip():

@@ -91,6 +91,11 @@
     SHOW                        {"도구 이름": 함수(record)} — 그 도구의 걸음을 터미널에 보이는 함수(사람에게 바로 묻는 도구처럼 이미 화면에 나온 글을 되풀이하지 않게). 없으면 두 줄 꼴
     COMMANDS                    {"명령": ("설명", 함수(args))} — 그 확장의 명령. 그 명령은 확장들의 start · finish를 거치지 않는다(필요한 것은 그 명령이 잇고 끈다 —
                                 로그인 명령이 「먼저 로그인」으로 서버 연결에 막히지 않게)
+    아래 넷은 결과 화면(app/ui/agent_page.py)이 쓴다. 없으면 넣은 값과 말을 받은 그대로 보인다.
+    in_words(record, trace)     도구에 넣은 값을 사람이 읽을 줄로 푼 것 [[(이름, 글), …], …]
+    reads()                     {"도구 이름": 읽기만 하는지(True · False · 표시 없음 None)} — 걸음 줄에서 읽기와 쓰기를 가른다
+    made(trace)                 그 실행이 새로 만든 것 [(어느 서버, 이름, 여는 주소), …] — 화면 맨 위에서 바로 연다
+    TALK                        {"도구 이름": 함수(record)} — 사람과 말을 주고받는 도구의 말 [(나인가, 글), …]을 「주고받은 말」에 잇는다
 에이전트가 여럿인 랩은 main(agents={"이름": "폴더"})로 준다(값을 ("폴더", "화면에 보일 이름")으로 주면 결과 화면이 그 이름으로 부른다). 그러면 --agent <이름>으로 그 폴더의 instructions.md · agent.json · tools.py(없으면 자기 도구 없음)로 돈다.
 
 멈추는 때(조용히 넘기지 않는다)
@@ -1045,6 +1050,11 @@ def tokens_text(t):
     return f'토큰 입력 {t["input_tokens"]:,} · 출력 {t["output_tokens"]:,}' + (f'(그 가운데 생각 {thought:,})' if thought is not None else '')
 
 
+def plain(line):
+    """답 한 줄을 터미널에 찍을 글로 — 터미널은 마크다운을 그리지 않으니 제목 #과 굵게 **를 뗀다."""
+    return re.sub(r'\*\*(.+?)\*\*', r'\1', re.sub(r'^(\s*)#+\s*', r'\1', line))
+
+
 def answer_lines(text):
     """마지막 답의 앞줄 미리보기: JSON 객체면 「이름: 값」 줄로, 글이면 제목 #과 굵게 **를 떼고 그대로."""
     try:
@@ -1053,7 +1063,7 @@ def answer_lines(text):
         value = None
     if isinstance(value, dict):
         return [f'{k}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}' for k, v in value.items()]
-    return [re.sub(r'\*\*(.+?)\*\*', r'\1', x.strip().lstrip('#').strip()) for x in text.splitlines() if x.strip().strip('#').strip()]
+    return [plain(x.strip()).strip() for x in text.splitlines() if x.strip().strip('#').strip()]
 
 
 def show_end(trace):
@@ -1450,7 +1460,7 @@ def command_chat(args):
         trace['turns'].append({'said': line, 'answer': text, 'steps': [first, len(trace['steps'])]})
         write_json(ROOT / 'output/trace' / f'{run_name}.json', trace)
         for x in (text or '(빈 답)').splitlines():
-            say('  │ ' + x)
+            say('  │ ' + plain(x))
     if trace is None:
         say('할 말이 없어 대화를 시작하지 않았습니다.')
         return 0

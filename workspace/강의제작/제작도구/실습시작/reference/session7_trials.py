@@ -1242,7 +1242,7 @@ def _office_take(c, built, out, lab, google, web, relay):
     (hand / '.env').unlink(missing_ok=True)
     code, text = lab.run(hand, 'tools')
     c('[O28] 키 없이 tools — 녹화 목록이 아니라 여섯 서버에서 실제로 받은 목록, 지메일은 찾기 · 읽기 · 초안뿐', code == 0 and text.count(' 서버 — 연결됨') == 6 and 'create_draft' in tools_of(hand)
-      and 'send_message' not in tools_of(hand) and '녹화 때' not in text, (code, text[-400:]))
+      and 'send_message' not in tools_of(hand) and '기록해 둔 도구 목록' not in text, (code, text[-400:]))
     code, text = lab.run(hand, 'upload', D.KEYLESS_REPORT, '주간 보고 — 연습')
     c('[O28] 키 없이 — 내가 쓴 보고서 글(app/features/keyless/report.md)을 올리면 내 드라이브에 구글 문서로', code == 0 and '구글 문서로' in text and files_of(google, FK.DOC_MIME, '주간 보고 — 연습'), text[-300:])
     drafts = len(google.drafts)

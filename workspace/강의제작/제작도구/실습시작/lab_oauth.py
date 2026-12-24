@@ -97,7 +97,7 @@ SERVICES = {
     'google': {'title': '구글', 'url': 'https://sheetsmcp.googleapis.com/mcp/v1', 'client_file': 'app/utils/google_client.json',
                'scopes_file': 'app/features/google_login.json', 'authorize_params': {'access_type': 'offline', 'prompt': 'consent'},
                'open_tools': True,         # 로그인하지 않아도 서버가 도구 목록을 내준다(2026-12-19 실측 — 시트 · 드라이브 · 독스 · 지메일 · 캘린더). 노션은 401이라 로그인한 뒤에 본다
-               'button': '계속'},          # 구글 동의 화면의 단추(2026-12-11 실측 — 조사 F 「실측」). 노션 단추 글자는 재지 않아 두지 않는다
+               'button': '계속'},          # 구글 동의 화면의 단추(2026-12-11 실측). 노션 단추 글자는 재지 않아 두지 않는다
 }
 
 _SECRETS = set()             # 이번 실행에서 본 토큰 · 코드 · 비밀 — 내보내는 글에서 가린다(_clean)
