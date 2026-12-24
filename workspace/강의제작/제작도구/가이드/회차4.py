@@ -54,6 +54,13 @@ def open_step(g, folder, shot, extra=''):
             f'왼쪽 탐색기에 `app`, `data`, `run.py`가 보이면 제대로 연 거예요. `{folder}` 폴더 하나만 보이면 바깥 폴더를 연 거예요. 폴더 열기를 다시 눌러서 안쪽 폴더를 고르세요.', *([extra] if extra else [])])
 
 
+def near_env(g, 앞):
+    """키 단계 결과에서 볼 두 곳 — 탐색기의 .env 둘레와 키 줄 — 을 나란히 크게."""
+    f, k = KEY_BOXES[앞][2:]; name = f'{앞}_env가림'
+    two = g.pair(g.zoom(name, (54, f[1] - 60, 430, f[1] + 84), '왼쪽 탐색기', [(*f, 1)]), g.zoom(name, (440, 90, 816, 234), '가운데에 연 `.env`', [(*k, 2)]))
+    return f'<div style="margin-bottom:18px">{two}</div>'      # 바로 아래에 글이 이어져 사진 설명과 붙지 않게
+
+
 def key_step(g, 앞, 없으면, *왜):
     g.step('LLM 키 넣기',
            [*왜, '우리가 만든 코드가 LLM에게 물어볼 때 쓰는 키를 넣습니다. 키는 `.env`라는 파일에 적어요. 받은 폴더에는 키 자리만 비워 둔 `.env.example`이 들어 있으니까, 복사해서 이름만 바꿔 씁니다.',
@@ -65,7 +72,7 @@ def key_step(g, 앞, 없으면, *왜):
             (LEFT, '복사본을 마우스 오른쪽 단추로 누르고 [이름 바꾸기(Rename)]를 누르세요. 이름 칸에서 Ctrl+A로 글자를 모두 고른 다음, `.env`만 적고 Enter를 누르세요.', '뒤에 `.example`이 남아 있으면 이미 있는 이름이라고 나옵니다.',
              g.full(f'{앞}_이름바꾸기가림', '복사본을 오른쪽 단추로 눌렀을 때', KEY_BOXES[앞][:2])),
             (EDIT, '`.env`를 열어서 `LLM_API_KEY=` 바로 뒤에 키를 붙여 넣고, Ctrl+S를 눌러 저장하세요.', '')],
-           [g.full(f'{앞}_env가림', '`.env` 파일이 생긴 화면. 접속 주소는 가렸고, 키는 넣기 전입니다.', KEY_BOXES[앞][2:]),
+           [g.full(f'{앞}_env가림', '`.env` 파일이 생긴 화면. 접속 주소는 가렸고, 키는 넣기 전입니다.', KEY_BOXES[앞][2:], number=False), near_env(g, 앞),
             '{1} 왼쪽 탐색기에 `.env`와 `.env.example`이 둘 다 보여야 해요. {2} 내 화면에는 `LLM_API_KEY=` 뒤에 넣은 키가 이어져 있어야 합니다.',
             note('`.env`는 GitHub나 채팅에 올리지 마세요. 넣은 키가 글자 그대로 들어 있습니다.')])
 
