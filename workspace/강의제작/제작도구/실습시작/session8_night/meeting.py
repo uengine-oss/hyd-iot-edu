@@ -26,6 +26,7 @@ import sys
 import time
 from datetime import date, datetime, timedelta
 
+from app.ui.night_page import NAMES
 from app.utils import lab_agent as A
 from app.utils import nights, team
 
@@ -271,9 +272,10 @@ def lead_message(answers, plan):
     names = lambda w: ' · '.join(map(nights.called, w["설비"].split(' · ')))
     line = lambda w: f'- {names(w)} · {w["정비"]} · {w["정비 시간"]:g}시간 — {w["까닭"]}'
     later = lambda w: f'{line(w)} (답에 쓸 번호 {w["key"]})'
-    return ('밤사이 사건마다 조사한 답과, 정비 순서를 계산한 결과입니다. 다 읽고 회의에 낼 보고서의 글을 써 주세요. 시간과 순서는 코드가 옮기니 다시 계산하거나 바꾸지 않습니다. 정비 요청과 사건 기록은 이 보고서를 확인한 뒤에 따로 맡기니 지금은 올리지 않습니다. '
+    return ('밤사이 사건마다 조사한 답과, 정비 순서를 계산한 결과입니다. 다 읽고 회의에 낼 보고서의 글을 써 주세요. 시간과 순서는 코드가 옮기니 다시 계산하거나 바꾸지 않습니다. 사건 번호는 묶은 차례이지 설비 번호가 아니니, 글에는 사건 번호 대신 설비 이름(○호기)을 씁니다. 정비 요청과 사건 기록은 이 보고서를 확인한 뒤에 따로 맡기니 지금은 올리지 않습니다. '
             + f'{nights.workdays()}. 회의는 오늘 {MEETING}에 시작하고, 정비팀은 회의가 끝나야 움직입니다.\n\n'
-            + '\n\n'.join(cards) + f'\n\n오늘 할 정비({plan["오늘 쓴 시간"]:g}시간 / 쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간)\n' + '\n'.join(map(line, plan['오늘']))
+            + '\n\n'.join(cards) + '\n\n답에 나오는 센서가 재는 것 — ' + ' · '.join(f'{tag} {name}({unit})' for tag, (name, unit) in NAMES.items()) + '. 유온은 기름의 온도입니다'
+            + f'\n\n오늘 할 정비({plan["오늘 쓴 시간"]:g}시간 / 쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간)\n' + '\n'.join(map(line, plan['오늘']))
             + '\n\n다음 근무일로 미룬 정비\n' + ('\n'.join(map(later, plan['미룸'])) or '- 없음')
             + (('\n\n회의에서 이미 정한 정비 — 다시 정해 달라고 하지 않습니다. 이 설비를 지금 어떻게 할지(답의 「지금 할 조치」)도 회의에서 함께 정했으니 「정할 것」에 넣지 않습니다\n' + '\n'.join(decided_lines(done))) if done else '')
             + '\n\n이미 오늘 잡혀 있는 정비\n' + ('\n'.join(f'- {names(w)} {w["정비"]}' for w in plan['이미 잡힘']) or '- 없음')
@@ -392,6 +394,7 @@ def spoken(v, names=None):
         return v
     v = re.sub(r'(?<!\d)(\d+)호기\s*(?:\(\s*HYD-0?\1(?!\d)\s*\)|HYD-0?\1(?!\d))', r'\1호기', v)
     v = re.sub(r'(?<!\d)(\d+)호기\s*\(\s*HYD-0?\1(?!\d)\s*[,·]\s*', r'\1호기(', v)      # 7호기(HYD-07, 3번 라인) → 7호기(3번 라인)
+    v = re.sub(r'HYD-(\d\d(?:·\d\d)+)(?!\d)', lambda m: '·'.join(str(int(x)) for x in m[1].split('·')) + '호기', v)      # HYD-05·06·07 → 5·6·7호기
     v = re.sub(r'HYD-(\d+)', lambda m: f'{int(m[1])}호기', v)
     v = re.sub(r'(\d호기)(과|이|은|을|으로)(?=[\s,.)」]|$)', lambda m: m[1] + JOSA[m[2]], v)      # HYD-07과 → 7호기와
     if names is None:

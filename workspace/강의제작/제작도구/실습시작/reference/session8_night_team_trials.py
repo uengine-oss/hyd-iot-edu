@@ -116,12 +116,12 @@ class Relay(BaseHTTPRequestHandler):
             if turn == 0:
                 return ask(call(1, 'read_values', {'asset': 'HYD-03', 'tag': 'CE', 'start': '2026-12-04T04:00:00+09:00', 'end': '2026-12-04T06:00:00+09:00'}))
             if '「함께 읽고 알게 된 것 1」 줄' in user and state['silent']:
-                return say({'짚은 것': '판정 칸을 빠뜨렸다'})
-            wrong = re.search(r'「미룸 5-1」 줄\n.*미뤄도 된다', user) or ('조사한 답에 없는 숫자다 — 9.99' in user) or (state['more'] and '「함께 읽고 알게 된 것 1」 줄' in user and ('바로잡은' not in user or state['more'] == '끝까지'))
+                return ({'role': 'assistant', 'content': '판정: 다르다\n\n짚은 것: 글로 적은 답이다'}, 'stop') if state['silent'] == '글' else say({'짚은 것': '판정 칸을 빠뜨렸다'})
+            wrong = re.search(r'「미룸 5-1」 줄[^\n]*\n.*미뤄도 된다', user) or ('조사한 답에 없는 숫자다 — 9.99' in user) or (state['more'] and '「함께 읽고 알게 된 것 1」 줄' in user and ('바로잡은' not in user or state['more'] == '끝까지'))
             return say({'판정': '다르다' if wrong else '맞다', '짚은 것': '냉각 효율이 떨어지는 중이다' if wrong else '없음', '본 자료': 'HYD-03 CE 74.44 %'})
         keys = re.findall(r'답에 쓸 번호 (\d+-\d+)', user)
         final = lambda bad: say({'정할 것': state['decide'] or [DECIDE('3호기를 오늘 볼까요?')], '미룬 정비': {state['named'](k, user) if state['named'] else k: {'판단': '미뤄도 된다' if bad or k != '5-1' else '미루면 안 된다', '까닭': f'{k}의 까닭'} for k in keys},
-                                 '함께 읽고 알게 된 것': [{'사건': state['linked'], '알게 된 것': '16호기 HYD-16도 팬 진동부터 시작했고 HYD-03이 뒤를 따른다'}], '확인하지 못한 것': ['18호기 펌프 케이스 온도']})
+                                 '함께 읽고 알게 된 것': [{'사건': state['linked'], '알게 된 것': '16호기 HYD-16도 팬 진동부터 시작했고 HYD-03이 뒤를 따른다. HYD-09·10·11·12는 아니다'}], '확인하지 못한 것': ['18호기 펌프 케이스 온도']})
         if '확인하다 짚인 곳' in user:
             state['fix'] = user
             if state['cut'] and f'「{state["cut"]}」 줄만 고쳐 주세요' in user:
@@ -296,10 +296,13 @@ def main():
     check(code == 0 and len(log) == 2 and [x['줄'] for x in log[0]['검토자']] == ['미룸 5-1'] and log[1]['검토자'] == [] and log[0]['검사 코드'] == [] == log[1]['검사 코드'], 'review — 줄마다 켠 검토자가 하나를 짚고, 고쳐 쓴 뒤 두 번째 확인은 이상 없음')
     seen = [u for _, _, u, _ in state['seen'] if u.startswith('회의에 낼 보고서의 한 줄입니다')]
     check(seen and all('정비 순서표 — 시간과 순서는 코드가' in u and '오늘 할 정비(쓸 수 있는 5시간 가운데' in u for u in seen), 'review — 검토자도 순서표를 함께 받아, 정비 시간이 어디서 나왔는지 되묻지 않는다')
+    check('사건 번호는 묶은 차례이지 설비 번호가 아니니' in state['lead'] and '유온은 기름의 온도입니다' in state['lead'], 'report — 종합 에이전트에게 사건 번호와 설비 번호가 다르다는 것, 센서가 재는 것을 알린다')
+    check(seen and all('정비팀에 미리 잡혀 있던 오늘 일: ' in u for u in seen), 'review — 종합 에이전트가 받은 「이미 잡힌 정비」를 검토자도 받는다')
+    check(all('순서표와 다르다는 것만으로는 틀린 것이 아닙니다' in u for u in seen if '「미룸 ' in u.split('사건과 경보')[0] or '「정할 것 ' in u.split('사건과 경보')[0]), 'review — 「미루면 안 된다」는 판단과 순서를 바꾸는 안은 순서표와 달라도 틀린 것이 아니라고 맡기는 글이 알린다')
     check(f'첫 번째 확인 — 보고서에서 확인할 줄 {len(made["미룸"]) + 2}개를' in said and '두 번째 확인 — 보고서에서 확인할 줄 2개를 검토자 에이전트 2개에게' in said and '미룸 5-1 3호기 쿨러 팬 점검: 냉각 효율이' in said, 'review — 정할 것 · 미룸 · 함께 읽고 알게 된 것의 줄마다 하나씩, 두 번째는 고친 줄과 따라 바뀐 정할 것만 보고, 짚은 줄이 어느 설비의 무슨 정비인지 보인다')
     check('조치가 안 되는 것으로 드러나도 지우지 않습니다' in state['fix'] and '읽는 사람이 아는 말로 바꿔 씁니다' in state['fix'], 'review — 고쳐 쓰는 글에 사람이 정할 칸은 지우지 말고 읽는 사람에 맞춰 쓰라고 적는다')
     check('앞에서 되물어서 받은 답' in state['fix'] and '74 %까지 내려왔습니다' in state['fix'] and '앞에서 되물어서 받은 답' not in state['lead'] and '회의는 오늘 08:00에 시작하고' in state['lead'], 'review — 고쳐 쓰는 종합 에이전트도 되물어 받은 답을 읽는다(없으면 되물어 알아낸 것을 근거 없다며 지운다)')
-    check([w['정비'] for w in made['오늘']] == [w['정비'] for w in plan['오늘']] and made['함께 읽고 알게 된 것'][0]['알게 된 것'] == '16호기도 팬 진동부터 시작했고 3호기가 뒤를 따른다' and made['정할 것'] == [DECIDE('3호기를 오늘 넣고 무엇을 뺄까요?')], 'review — 짚지 않은 줄과 코드가 옮긴 줄은 그대로, 정할 것만 함께 바뀐다')
+    check([w['정비'] for w in made['오늘']] == [w['정비'] for w in plan['오늘']] and made['함께 읽고 알게 된 것'][0]['알게 된 것'] == '16호기도 팬 진동부터 시작했고 3호기가 뒤를 따른다. 9·10·11·12호기는 아니다' and made['정할 것'] == [DECIDE('3호기를 오늘 넣고 무엇을 뺄까요?')], 'review — 짚지 않은 줄과 코드가 옮긴 줄은 그대로, 정할 것만 함께 바뀐다')
     check(next(w for w in made['미룸'] if w['key'] == '5-1')['판단'] == '미루면 안 된다' and '앞서 쓴 보고서' in state['fix'] and '미룸 5-1: 냉각 효율이' in state['fix'] and '"왜 지금": ' in state['fix'] and 'data-now="6"' in page('report.html') and 'report.html#checked' in page('groups.html'), 'review — 종합 에이전트가 짚인 줄을 받아 고친다')
     broken = json.loads(json.dumps(made))
     broken['오늘'][0]['정비 시간'] = 3.0
@@ -315,6 +318,9 @@ def main():
     state['silent'] = True
     code, said = run('review', '--no-fix')
     check('확인을 끝내지 못한 줄 1개' in said and '확인을 끝내지 못했다 — 「판정」 칸에' in said, 'review — 판정이 없는 답은 이상 없음으로 넘기지 않고, 왜 끝내지 못했는지 알린다')
+    state['silent'] = '글'
+    code, said = run('review', '--no-fix')
+    check('확인을 끝내지 못한 줄' not in said and '글로 적은 답이다' in said, 'review — JSON 대신 「판정: 다르다 …」처럼 글로 적은 답도 읽는다')
     p = lab / 'app/features/reviewer/tools.py'
     check(not p.exists() and 'read_margin' in (lab / 'app/features/investigator/tools.py').read_text(encoding='utf-8'), '검토자는 조사 에이전트의 도구 파일을 함께 쓴다')
     p.write_text('def look_again(asset: str) -> dict:\n    \"\"\"설비 하나를 다시 본다.\"\"\"\n    return {}\n', encoding='utf-8')

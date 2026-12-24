@@ -18,6 +18,7 @@ app/features/check_report.py에는 check(report, facts)가 있어야 한다. 짚
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -32,6 +33,9 @@ SETTINGS_KEYS = ('rounds',)
 ROUNDS_LIMIT = 3
 TURNS = ('', '첫 번째', '두 번째', '세 번째')
 READ, DOUBT = ('정할 것', '미룸', '함께 읽고 알게 된 것'), '따져 볼 것'      # 검토자가 읽는 줄 · 코드가 검토자에게 넘기는 표시
+KINDS = {'정할 것': '회의에서 사람이 고를 일을 적은 줄입니다. 고를 수 있는 것에는 순서표와 다르게 하자는 길도 들어가니, 순서표와 다르다는 것만으로는 틀린 것이 아닙니다.',
+         '미룸': '순서표가 다음 근무일로 미룬 정비를 정말 미뤄도 되는지 종합 에이전트가 판단한 줄입니다. 「미루면 안 된다」는 순서를 바꾸자고 회의에 알리는 말이라, 순서표와 다르다는 것만으로는 틀린 것이 아닙니다.',
+         '함께 읽고 알게 된 것': '여러 사건의 답을 함께 읽고 알게 된 것을 적은 줄입니다.'}      # 줄마다 무엇을 적은 것인지 — 모르면 순서표와 다른 판단을 모순으로 짚는다
 
 
 def add_arguments(parser):
@@ -115,9 +119,10 @@ def job_of(number, name, text, report, hints=()):
     asked = '\n'.join(f'- 사건 {a["incident"]}에게 「{a["question"]}」 → {a["answer"]}' for a in report['물은 것']) or '- 없음'
     span, plan = nights.span(), meeting.read_json('order.json', 'order')
     works = lambda rows: ' / '.join(f'{meeting.together(w["설비"])} {w["정비"]} {w["정비 시간"]:g}시간' for w in rows) or '없음'
-    j = team.job(number, f'회의에 낼 보고서의 한 줄입니다. 이 줄이 원래 기록과 맞는지 확인해 주세요. 다른 줄은 다른 검토자가 봅니다.\n\n「{name}」 줄\n{text}\n\n' + ('검사 코드가 이 줄에서 찾은 것 — 값에서 계산해 낸 것이면 맞게 계산했는지, 아니면 어디서 나온 것인지 따져 주세요\n' + '\n'.join(f'- {h}' for h in hints) + '\n\n' if hints else '') + f'{nights.workdays()}. '
+    taken = ' / '.join(f'{meeting.together(w["설비"])} {w["정비"]}' for w in plan['이미 잡힘']) or '없음'
+    j = team.job(number, f'회의에 낼 보고서의 한 줄입니다. 이 줄이 원래 기록과 맞는지 확인해 주세요. 다른 줄은 다른 검토자가 봅니다.\n\n「{name}」 줄 — {next(v for k, v in KINDS.items() if name.startswith(k))}\n{text}\n\n' + ('검사 코드가 이 줄에서 찾은 것 — 값에서 계산해 낸 것이면 맞게 계산했는지, 아니면 어디서 나온 것인지 따져 주세요\n' + '\n'.join(f'- {h}' for h in hints) + '\n\n' if hints else '') + f'{nights.workdays()}. '
                  f'이 밤의 값 기록은 {span[0].isoformat()}부터 {span[1].isoformat()}까지 있습니다.\n\n사건과 경보\n{cards}\n\n종합 에이전트가 되물어서 받은 답\n{asked}\n\n'
-                 f'정비 순서표 — 시간과 순서는 코드가 정비 표준 작업 표와 기준 표로 계산한 것이라 어디서 나온 값인지 따지지 않아도 됩니다\n- 오늘 할 정비(쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간 가운데 {plan["오늘 쓴 시간"]:g}시간): {works(plan["오늘"])}\n- 다음 근무일로 미룬 정비: {works(plan["미룸"])}'
+                 f'정비 순서표 — 시간과 순서는 코드가 정비 표준 작업 표와 기준 표로 계산한 것이라 어디서 나온 값인지 따지지 않아도 됩니다\n- 오늘 할 정비(쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간 가운데 {plan["오늘 쓴 시간"]:g}시간): {works(plan["오늘"])}\n- 다음 근무일로 미룬 정비: {works(plan["미룸"])}\n- 정비팀에 미리 잡혀 있던 오늘 일: {taken}'
                  + ('\n\n회의에서 이미 정한 정비\n' + '\n'.join(done) if (done := meeting.decided_lines(meeting.decided())) else ''), f'검토 — {name}', 'review')
     j['run_name'] = f'{nights.tag()}--review-{number}'
     return j
@@ -163,6 +168,8 @@ def one_line(number, name):
     if errors := team.tool_errors(got):                               # 기록을 읽지 못한 채 「맞다」고 한 것일 수 있다
         A.say(f'  {name} 줄을 본 검토자 — {team.errors_said(errors)}')
     values = (got.get('result') or {}).get('values') or {}
+    if not values.get(VERDICT) and (m := re.match(rf'\W*{VERDICT}\W*({SAME}|{DIFFERENT})\b(.*)', got.get('final_answer') or '', re.S)):      # JSON 대신 「판정: 맞다 …」처럼 글로 적은 답 — 확인은 끝났고 꼴만 다르다
+        values = {VERDICT: m[1], FOUND: m[2].strip()}
     stopped = got.get('stopped') or {}
     if stopped.get('reason') != 'answered' or values.get(VERDICT) not in (SAME, DIFFERENT):      # 확인하지 못한 줄을 이상 없음으로 넘기지 않는다
         last = ([x.strip() for x in log.read_text(encoding='utf-8').splitlines() if x.strip()] or ['까닭이 남지 않음'])[-1]

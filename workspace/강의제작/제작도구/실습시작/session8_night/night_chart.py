@@ -4,7 +4,7 @@
     세로 점선 · 동그란 번호   그 설비의 경보가 울린 때
     가로 점선 「경보 기준」     감지 기준 표(app/features/detection_rules.csv)에 적힌 값
     가로 실선 「멈추는 값」     설비가 저절로 멈추는 값(data/model/graph.json의 센서에 적힌 limit)
-    선의 양 끝에 적힌 숫자     밤이 시작할 때와 끝날 때의 값
+    선의 양 끝에 적힌 숫자     그 밤에 처음 잰 값과 마지막으로 잰 값
 """
 import json
 import re
@@ -78,7 +78,7 @@ def chart(assets, tags=None):
         body += f'<div class="card">{who([{"asset": asset, "line": nights.units()[asset]["line"]}])}{alarm_chips(mine) if mine else "<p class=note>이 밤에 울린 경보가 없습니다.</p>"}{plots}</div>'
     p = nights.ROOT / 'output/chart.html'
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(page('밤새 잰 값', f'{day_said(nights.name())} · 동그란 번호가 경보가 울린 때이고, 선의 왼쪽과 오른쪽 끝에 적힌 숫자가 밤이 시작할 때와 끝날 때의 값입니다. 선에 마우스를 올리면 그때 값이 보입니다.', body + HOVER, more=STYLE), encoding='utf-8', newline='\n')
+    p.write_text(page('밤새 잰 값', f'{day_said(nights.name())} · 동그란 번호가 경보가 울린 때이고, 선의 왼쪽과 오른쪽 끝에 적힌 숫자가 그 밤에 처음 잰 값과 마지막으로 잰 값입니다. 선에 마우스를 올리면 그때 값이 보입니다.', body + HOVER, more=STYLE), encoding='utf-8', newline='\n')
     return p
 
 
