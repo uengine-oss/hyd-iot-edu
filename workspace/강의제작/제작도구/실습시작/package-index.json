@@ -182,90 +182,36 @@
       "course": "실전반",
       "session": "온라인 04회차",
       "title": "매뉴얼을 골라 청크로 나누고 SOP 지식 후보 뽑기",
-      "version": "v3-practical",
+      "version": "v4-practical",
       "folder": "ingest-extract-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/04회차/랩/ingest-extract-lab.zip",
-      "sha256": "6e8553e013aad552ad8b7971be371419a66f3a72c0afb3d2eecf1e2751e083f9",
-      "guide_steps": [
-        "실습 폴더 열기",
-        "받은 자료 보기",
-        "매뉴얼마다 무엇인지 먼저 묻기",
-        "고른 문서만 남기는 기능 만들기",
-        "절마다 자르는 기능 만들기",
-        "청크마다 SOP를 뽑게 하는 기능 만들기",
-        "LLM을 부르는 자리 찾아가기",
-        "LLM 키 넣기",
-        "쿨러 매뉴얼만 먼저 채점하기",
-        "같이 읽을 절을 붙이게 고치기",
-        "지시를 고쳐 남은 곳 맞추기",
-        "두 편을 다 뽑아 보기",
-        "예방을 더해 정기 점검표만 다시 뽑기",
-        "두 편을 다시 뽑아 마무리하기"
-      ],
+      "sha256": "571f24b195018da089f90a3d3519548dc214307eeac408b744e85ff0c95b4641",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/04회차/랩/ingest-extract-lab_guide.html",
-        "sha256": "1dd153a144383bac04208e4fd8a2c6f57f3b1e7215942f420212d29352edb667"
-      }
+      "guide_web": "4-4-plus"
     },
     {
       "id": "practical-04-ingest-load",
       "course": "실전반",
       "session": "온라인 04회차",
       "title": "지식 후보를 노드에 잇고 검토해 넣은 뒤 역량 질문으로 확인하기",
-      "version": "v3-practical",
+      "version": "v4-practical",
       "folder": "ingest-load-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/04회차/랩/ingest-load-lab.zip",
-      "sha256": "667bf2d3c5b231a5bbaa9cd170a27b437e8ae791accb8b2bec5a57562fce5bcf",
-      "guide_steps": [
-        "실습 폴더 열기",
-        "받은 자료 보기",
-        "그래프 DB 켜기",
-        "개체 연결 — 그래프의 구성 요소 · 부품에 잇기",
-        "사람이 볼 줄만 고르기",
-        "그래프 DB와 고른 줄 다시 불러오기",
-        "금지 사항을 읽고 판정하기",
-        "안전 조건을 읽고 판정하기",
-        "나머지를 판정하고 빠진 줄 확인하기",
-        "넣기 전에 답안지 만들기",
-        "그래프에 넣을 모양 정하기",
-        "뺄 것만 빼고 넣기",
-        "보전팀 질문으로 확인하기"
-      ],
+      "sha256": "7df748a27bbc4a4e2d4812b4d0271ad0fb6727513a0bef488a46ce3d1b40196d",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/04회차/랩/ingest-load-lab_guide.html",
-        "sha256": "80309aca92cf2cdd13b6ffc6fdee23c565c8f052ca030728c66139c621288299"
-      }
+      "guide_web": "4-5"
     },
     {
       "id": "practical-04-ingest-update",
       "course": "실전반",
       "session": "온라인 04회차",
       "title": "고친 매뉴얼의 바뀐 절만 출처로 찾아 다시 넣기",
-      "version": "v3-practical",
+      "version": "v4-practical",
       "folder": "ingest-update-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/04회차/랩/ingest-update-lab.zip",
-      "sha256": "de0645d67a094d96317d37dea786d08384d1b3799243c37b7085a1c41a02fef7",
-      "guide_steps": [
-        "실습 폴더 열기",
-        "새 판이 왔는지 보기",
-        "그래프 DB 켜고 Neo4j Browser 열기",
-        "넣어 둔 지식이 어디서 왔는지 따라가기",
-        "두 판을 비교해 바뀐 절 보기",
-        "바뀐 절에서 온 지식 찾기",
-        "LLM 키 넣기",
-        "찾은 것만 새 판에서 다시 뽑기",
-        "새로 뽑은 줄만 판정하기",
-        "지난 기준은 남기고 넣기",
-        "답안지를 새 판으로 고치기",
-        "같은 질문 다시 묻기"
-      ],
+      "sha256": "a330ee5a45b5bfce755531f12061a6fc443736aa4ccafe7c631cfef38cbc036a",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/04회차/랩/ingest-update-lab_guide.html",
-        "sha256": "33ad81174ffe3b36a9297173ef1469bad315bc3041fdb2a931763fa0b62bdeb6"
-      }
+      "guide_web": "4-7-plus"
     },
     {
       "id": "practical-05-cause-agent",
@@ -484,90 +430,36 @@
       "course": "통합반",
       "session": "온라인 04회차",
       "title": "매뉴얼을 골라 청크로 나누고 SOP 지식 후보 뽑기",
-      "version": "v4-lab",
+      "version": "v5-lab",
       "folder": "ingest-extract-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/ingest-extract-lab.zip",
-      "sha256": "9911e651e9165d4e4dd90a0ab381f7b8c9915d2c02e75791ceeb79e660e8f45e",
-      "guide_steps": [
-        "실습 폴더 열기",
-        "받은 자료 보기",
-        "매뉴얼마다 무엇인지 먼저 묻기",
-        "고른 문서만 남기는 기능 만들기",
-        "절마다 자르는 기능 만들기",
-        "청크마다 SOP를 뽑게 하는 기능 만들기",
-        "LLM을 부르는 자리 찾아가기",
-        "LLM 키 넣기",
-        "쿨러 매뉴얼만 먼저 채점하기",
-        "같이 읽을 절을 붙이게 고치기",
-        "지시를 고쳐 남은 곳 맞추기",
-        "두 편을 다 뽑아 보기",
-        "예방을 더해 정기 점검표만 다시 뽑기",
-        "두 편을 다시 뽑아 마무리하기"
-      ],
+      "sha256": "5791aa63c698bc23ebeea3bb2a500062c7452f3a35177e8ce2677ddbd261858c",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/ingest-extract-lab_guide.html",
-        "sha256": "c83bd1790239a55b790ae0b592edc9f29421c06d7ab7e40384bfa4a04c4329f0"
-      }
+      "guide_web": "4-4"
     },
     {
       "id": "integrated-04-ingest-load",
       "course": "통합반",
       "session": "온라인 04회차",
       "title": "지식 후보를 노드에 잇고 검토해 넣은 뒤 역량 질문으로 확인하기",
-      "version": "v4-lab",
+      "version": "v5-lab",
       "folder": "ingest-load-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/ingest-load-lab.zip",
-      "sha256": "0f0a23bfd3635d5090efb2e2b874aea21ce1422ffde35d4256a34daa468a04f7",
-      "guide_steps": [
-        "실습 폴더 열기",
-        "받은 자료 보기",
-        "그래프 DB 켜기",
-        "개체 연결 — 그래프의 구성 요소 · 부품에 잇기",
-        "사람이 볼 줄만 고르기",
-        "그래프 DB와 고른 줄 다시 불러오기",
-        "금지 사항을 읽고 판정하기",
-        "안전 조건을 읽고 판정하기",
-        "나머지를 판정하고 빠진 줄 확인하기",
-        "넣기 전에 답안지 만들기",
-        "그래프에 넣을 모양 정하기",
-        "뺄 것만 빼고 넣기",
-        "보전팀 질문으로 확인하기"
-      ],
+      "sha256": "48aaafe737c329544c6e82dc092f2306bc6e11a77f909074782f10abee0180a5",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/ingest-load-lab_guide.html",
-        "sha256": "f508dd2f96586e9f45fff066a291e5ed1a05e66541306b3f3d8e00fd946b3b82"
-      }
+      "guide_web": "4-5"
     },
     {
       "id": "integrated-04-ingest-update",
       "course": "통합반",
       "session": "온라인 04회차",
       "title": "고친 매뉴얼의 바뀐 절만 출처로 찾아 다시 넣기",
-      "version": "v4-lab",
+      "version": "v5-lab",
       "folder": "ingest-update-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/ingest-update-lab.zip",
-      "sha256": "734fa46e3c42b0e32531e04785cb0f5b101652e2817e69894824d23c88a5be87",
-      "guide_steps": [
-        "실습 폴더 열기",
-        "새 판이 왔는지 보기",
-        "그래프 DB 켜고 Neo4j Browser 열기",
-        "넣어 둔 지식이 어디서 왔는지 따라가기",
-        "두 판을 비교해 바뀐 절 보기",
-        "바뀐 절에서 온 지식 찾기",
-        "LLM 키 넣기",
-        "찾은 것만 새 판에서 다시 뽑기",
-        "새로 뽑은 줄만 판정하기",
-        "지난 기준은 남기고 넣기",
-        "답안지를 새 판으로 고치기",
-        "같은 질문 다시 묻기"
-      ],
+      "sha256": "648adfa1cf76c0eb56ac9180457fbf60bfb5abfb08f763c6cb7164f481ab5fb9",
       "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/ingest-update-lab_guide.html",
-        "sha256": "edf483ccef69a609e6b8eff43d38faa442738535e7326337cd57908c5a4deeee"
-      }
+      "guide_web": "4-7"
     },
     {
       "id": "integrated-04-extract",

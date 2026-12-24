@@ -18,7 +18,9 @@ python build_session4_labs.py load --apply [--course 실전반]
   (옛 4회차 랩 두 폴더 knowledge-extract-lab · knowledge-graph-lab은 새 판이 들어가는 커밋에서 지운다). 실전반 --apply는 통합반을 먼저 --apply한 뒤 한다.
 - 학생용 완성본(코딩랩 K-4)은 session4_completed.py가 만든다.
 
-판: v4 — 2026-12-16 반마다 나눔: 통합반 판은 v3에서 실전반 몫을 뺀 판(실전반 판은 v3 그대로 — workspace 269e041d).
+판: v5(실전반 v4) — 2026-12-24 실습 ZIP에서 가이드를 뺌: 학생 가이드는 웹 하나다(제작도구/가이드의 4-4 ~ 4-7, 지침 「가이드」). 랩 폴더 옆과 덧붙임/에 짓는 `_guide.html`은
+녹화 단계표가 부탁 글을 찾는 옛 꼴이라 학생에게 내지 않는다. 다른 파일은 앞 판과 바이트까지 같다.
+v4 — 2026-12-16 반마다 나눔: 통합반 판은 v3에서 실전반 몫을 뺀 판(실전반 판은 v3 그대로 — workspace 269e041d).
 v3 — 2026-12-15 추가 단계 자료를 덧붙임 ZIP에서 실습 ZIP 안 랩 맨 위 extra/로(위 둘째 줄), 규칙 파일 끝에 extra 줄(session4_labs.EXTRA_RULE4),
 추가 단계 부탁 글 셋(HX_ADD · HX_PLACE(새로) · RETIRE)에 「extra 폴더에 와 있어」와 지금 쓰는 자리에 넣는 말.
 v2 — 2026-12-10 실전반 실습 ZIP = 통합반 실습 ZIP, 덧붙임 ZIP 따로(사용자 「실전반 실습 ZIP = 통합반 실습 ZIP, 덧붙임 자료는 따로 된 덧붙임 ZIP」).
@@ -32,8 +34,10 @@ from lab_package import ROOT, pack, entry, register, student_files
 from project_layout import EXTRA_FOLDER, errors, integrated_errors, same_zip, to_integrated
 import session4_labs as L4
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/04회차/랩', prefix='integrated', version='v4-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/04회차/랩', prefix='practical', version='v3-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/04회차/랩', prefix='integrated', version='v5-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/04회차/랩', prefix='practical', version='v4-practical')}
+# 랩마다 학생이 여는 웹 가이드의 번호(가이드/<N-M>_*.py). load 랩은 4-5에서 받아 4-6까지 이어 쓰므로 받는 편의 번호를 적는다 — 추가 단계는 4-6 끝(4-6-plus)에 있어 4-5는 두 반이 같은 쪽이다
+WEB = {'extract': {'통합반': '4-4', '실전반': '4-4-plus'}, 'load': {'통합반': '4-5', '실전반': '4-5'}, 'update': {'통합반': '4-7', '실전반': '4-7-plus'}}
 ADDON = '_실전반덧붙임'      # 실전반에만 내는 가이드의 이름 꼬리 — <랩>_실전반덧붙임_guide.html
 ADDON_DIR = '덧붙임'          # 실전반 산출물에서 그 가이드를 두는 자리 — 랩/ 옆(<과정>/실습/04회차/덧붙임/)
 WORK = ROOT / '작업/검사/session4-labs'      # --apply가 사본을 짓는 자리(끝나면 지운다)
@@ -113,11 +117,11 @@ def validate(folder, L, steps, course):
         issues += add_errors(folder)
     if issues:
         raise ValueError(issues)
-    pack(folder)
+    pack(folder, guide=False)
     item = entry(COURSES[course]['prefix'] + '-04-' + folder.name.removesuffix('-lab'), course, '온라인 04회차', L['title'], COURSES[course]['version'], folder,
-                 guide_steps=[s['name'] for s in steps])
+                 guide_web=WEB[lab][course])
     from verify_packages import check_zip, verify_lab
-    problem = check_zip(folder.with_suffix('.zip'), folder)[0]
+    problem = check_zip(folder.with_suffix('.zip'), folder, guide=False)[0]
     if problem:
         raise ValueError(f'{folder.with_suffix(".zip")}: ZIP이 랩 폴더와 다릅니다 — {problem}')
     verify_lab(item)
