@@ -327,43 +327,50 @@
       readable(r.text, res.arguments);
   }
   /* 받은 결과를 그 모양대로 읽히게 그린다(도구마다 따로 만들지 않는다 — 학생 도구 서버의 결과에도 같은 규칙이다). 원문은 늘 접어 둔다.
-       객체의 배열   → 표(줄 = 항목, 열 = 이름. 모든 줄에서 값이 없는 열은 빼고 그 수를 한 줄로 말한다. 100줄까지)
+       객체의 배열   → 표(줄 = 항목, 열 = 이름. 모든 줄에서 값이 없는 열은 빼고 그 수를 한 줄로 말한다. 100줄까지).
+                       열이 여덟부터는 한 화면에 다 들어오지 않아 옆으로 민다 — 모든 줄의 값이 같은 열을 맨 뒤로 보내 줄마다 다른 값부터 보인다
+                       (그래프 조회는 찾아간 길의 앞쪽 이름을 줄마다 되풀이해, 찾던 이름이 첫 화면 밖으로 밀렸다)
        값의 배열     → 목록
        객체          → 값인 항목은 이름–값 줄, 배열 · 객체인 항목은 그 이름을 작은 머리로 달고 같은 규칙으로(셋째 깊이까지, 더 깊은 것은 한 줄 글)
        값 하나 · 글  → 그 글(길면 긴 글 접기)
      도구 결과는 {"result": "<JSON 글>"}처럼 한 번 더 감싸여 오기도 한다 — 풀어서 그린다. JSON 이 아닌 글은 글 그대로 보인다 */
   const colName = c => { const known = hydWords.fieldName(c); return /[가-힣]/.test(known) ? known : c; };      // 사전에 있는 이름만 한국어로, 모르는 이름은 원문 그대로
   const blank = x => x == null || x === '' || (Array.isArray(x) && !x.length);
-  const oneLine = x => (x == null ? '' : typeof x === 'object' ? JSON.stringify(x) : typeof x === 'boolean' ? (x ? '예' : '아니요') : String(x));
+  const oneLine = x => (x == null ? '' : typeof x === 'object' ? JSON.stringify(x, null, 1).replace(/\n */g, ' ') : typeof x === 'boolean' ? (x ? '예' : '아니요') : String(x));
   const isRow = x => x && typeof x === 'object' && !Array.isArray(x);
-  function shapeHtml(v, depth = 0) {
+  function shapeHtml(v, depth = 0, raw = false) {      // raw: 이 결과 아래에 원문 접기가 있는 화면인가(없는 화면에서 「원문에 있습니다」라고 하지 않는다)
+    const rest = raw ? '. 나머지는 원문에 있습니다' : '';
     if (Array.isArray(v)) {
       if (!v.length) return '<p class="muted">빈 목록입니다.</p>';
       if (v.every(isRow)) {
         const all = [...new Set(v.flatMap(r => Object.keys(r)))], cols = all.filter(c => v.some(r => !blank(r[c])));
-        return `<div class="table-container mcp-rows"><table class="table"><thead><tr>${cols.map(c => `<th>${esc(colName(c))}</th>`).join('')}</tr></thead>`
-          + `<tbody>${v.slice(0, 100).map(r => `<tr>${cols.map(c => `<td>${esc(oneLine(r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
-          + (v.length > 100 || all.length > cols.length ? `<p class="muted mcp-shape-note">${[v.length > 100 ? `${v.length.toLocaleString('ko-KR')}줄 가운데 100줄만 표로 보입니다` : '', all.length > cols.length ? `값이 없는 열 ${all.length - cols.length}개는 뺐습니다` : ''].filter(Boolean).join(' · ')}. 전부는 원문에 있습니다.</p>` : '');
+        const wide = cols.length > 7, same = wide && v.length > 1 ? cols.filter(c => v.every(r => oneLine(r[c]) === oneLine(v[0][c]))) : [];
+        const order = [...cols.filter(c => !same.includes(c)), ...same], long = new Set(cols.filter(c => v.some(r => oneLine(r[c]).length > 40)));
+        const notes = [v.length > 100 ? `${v.length.toLocaleString('ko-KR')}줄 가운데 100줄만 표로 보입니다${rest}` : '', all.length > cols.length ? `값이 없는 열 ${all.length - cols.length}개는 뺐습니다` : '',
+          same.length ? `모든 줄의 값이 같은 열 ${same.length}개는 맨 뒤에 있습니다` : ''].filter(Boolean);
+        return `<div class="table-container mcp-rows"><table class="table"${wide ? ' data-wide' : ''}><thead><tr>${order.map(c => `<th>${esc(colName(c))}</th>`).join('')}</tr></thead>`
+          + `<tbody>${v.slice(0, 100).map(r => `<tr>${order.map(c => `<td${long.has(c) ? ' data-long' : ''}>${esc(oneLine(r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+          + (notes.length ? `<p class="muted mcp-shape-note">${notes.join('. ')}.</p>` : '');
       }
-      return `<ul class="mcp-shape-list">${v.slice(0, 100).map(x => `<li>${esc(oneLine(x))}</li>`).join('')}</ul>` + (v.length > 100 ? `<p class="muted mcp-shape-note">${v.length}개 중 100개만 보입니다. 나머지는 원문에 있습니다.</p>` : '');
+      return `<ul class="mcp-shape-list">${v.slice(0, 100).map(x => `<li>${esc(oneLine(x))}</li>`).join('')}</ul>` + (v.length > 100 ? `<p class="muted mcp-shape-note">${v.length.toLocaleString('ko-KR')}개 가운데 100개만 보입니다${rest}.</p>` : '');
     }
     if (isRow(v)) {
       const keys = Object.keys(v), plain = keys.filter(k => !blank(v[k]) && (typeof v[k] !== 'object' || depth >= 2)), deep = keys.filter(k => !blank(v[k]) && typeof v[k] === 'object' && depth < 2);
       if (!plain.length && !deep.length) return '<p class="muted">빈 결과입니다.</p>';
       return (plain.length ? `<dl class="kv">${plain.map(k => `<dt>${esc(colName(k))}</dt><dd>${esc(oneLine(v[k]))}</dd>`).join('')}</dl>` : '')
-        + deep.map(k => `<h4 class="mcp-h">${esc(colName(k))}${Array.isArray(v[k]) ? `<span class="count"> ${v[k].length}</span>` : ''}</h4>${shapeHtml(v[k], depth + 1)}`).join('');
+        + deep.map(k => `<h4 class="mcp-h">${esc(colName(k))}${Array.isArray(v[k]) ? `<span class="count"> ${v[k].length}</span>` : ''}</h4>${shapeHtml(v[k], depth + 1, raw)}`).join('');
     }
     const text = oneLine(v);
     return text.length > 400 ? UI.longText(`<p class="mcp-shape-text">${esc(text)}</p>`) : `<p class="mcp-shape-text">${esc(text)}</p>`;
   }
   // 받은 글을 그 모양대로(표 · 목록 · 이름–값 줄). 질문하기의 「실제 조회 결과」도 이것으로 그린다(window.hydMcp.shape)
-  function shape(text) {
+  function shape(text, raw) {
     let v = text;
     try { v = JSON.parse(text); if (v && typeof v.result === 'string' && /^\s*[\[{]/.test(v.result)) v = JSON.parse(v.result); } catch (_) { v = text; }
-    return shapeHtml(v);
+    return shapeHtml(v, 0, raw);
   }
   function readable(text, sent) {
-    return `<div class="mcp-shape" data-mcp-shape>${shape(text)}</div>` + UI.raw(sent ?? {}, { title: '보낸 입력 원문' }) + UI.raw(text, { title: '받은 결과 원문' });
+    return `<div class="mcp-shape" data-mcp-shape>${shape(text, true)}</div>` + UI.raw(sent ?? {}, { title: '보낸 입력 원문' }) + UI.raw(text, { title: '받은 결과 원문' });
   }
 
   function wireTry(s, t) {
