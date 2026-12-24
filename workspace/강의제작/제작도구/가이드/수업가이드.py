@@ -16,6 +16,7 @@
 - 사진: g.full(이름, 설명, 상자들) = 전체 화면, g.zoom(이름, (x1, y1, x2, y2), 설명, 상자들) = 글자를 읽어야 하는 곳만 크게, g.pair(사진, 사진) = 작은 창 둘을 나란히.
   이름은 `장면/<N-M>/<이름>.webp`(영상에서 뽑은 것은 그 초), 다른 편의 사진은 '1-4/31-engine'처럼 적는다. 상자 (왼쪽, 위, 오른쪽, 아래[, 번호, 자리])는 원본 화소 좌표이고,
   번호 0은 번호 없는 상자, 자리는 번호를 두는 곳(r 오른쪽 · l 왼쪽 · c 모서리, 'r u' 'r d'는 가까운 두 줄을 위아래로 벌림)이다. 적지 않으면 글자를 덮지 않는 쪽을 고른다. number=False면 상자만 둔다.
+- 그림: art(너비, 높이, 그림을 말로 옮긴 글, 조각 …)에 box(상자) · arrow(화살표) · words(글)를 놓는다. 원리가 말로만 서 있어 그림 한 장이면 바로 이해될 자리에 쓰고, 값은 원자료의 실제 값으로 적는다.
 - 조각: term(명령) · copy(복사할 글) · ask(부탁 글 — 「정답 보기」로 접힌다) · table((이름, 풀이) …) · note(막혔을 때 안내) · flow((이름, 풀이) …) · plan(차례 …).
 - 할 일이 여러 가이드에서 같은 것(압축 풀기 · 폴더 열기 · 폴더 고르기 · 제한 모드 · 새 터미널)은 맨 아래 함수를 쓴다.
 - 사진 뽑기 · 좌표 읽기 · 자막에서 시각 찾기는 `장면뽑기.py`, 다 지은 뒤 재기는 `가이드검사.py`. 줄인 사진은 이 PC의 임시 폴더에 남겨 다시 지을 때 쓴다(1초쯤).
@@ -216,6 +217,40 @@ def flow(*xs):
 
 def plan(*xs):
     return '<ol class="plan">' + ''.join(f'<li>{inl(x)}</li>' for x in xs) + '</ol>'
+
+
+# ───────────── 이해를 돕는 그림(SVG) ─────────────
+def art(w, h, say, *xs):
+    return (f'<svg class="map" viewBox="0 0 {w} {h}" role="img" aria-label="{html.escape(say)}" font-family="GuideSans,sans-serif">' + ''.join(xs) + '</svg>')
+
+
+def words(x, y, text, size=14, bold=False, color='#333c48', at='middle'):
+    return f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" text-anchor="{at}"' + (' font-weight="700"' if bold else '') + f'>{html.escape(text)}</text>'
+
+
+def box(x, y, w, h, *lines, fill='#edf3fd', edge='#7f9fd6'):
+    """상자 하나. 첫 줄은 굵은 이름, 그 아래는 작은 글이다."""
+    step, top = 19, y + h / 2 - (len(lines) - 1) * 9.5 + 5
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="9" fill="{fill}" stroke="{edge}" stroke-width="1.5"/>'
+            + ''.join(words(x + w / 2, top + i * step, t, 16.5 if not i else 13.5, not i, '#141b26' if not i else '#56616f') for i, t in enumerate(lines)))
+
+
+def arrow(x1, y1, x2, y2, up='', down='', color='#56616f', dash=False, head=True):
+    """곧은 화살표. up · down은 선 위아래에 놓는 글이다(head=False면 머리 없는 선)."""
+    d = ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** .5; ux, uy = (x2 - x1) / d, (y2 - y1) / d; mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+    tip = f'<path d="M{x2} {y2}L{x2 - 11 * ux - 5.5 * uy:.1f} {y2 - 11 * uy + 5.5 * ux:.1f}L{x2 - 11 * ux + 5.5 * uy:.1f} {y2 - 11 * uy - 5.5 * ux:.1f}z" fill="{color}"/>' if head else ''
+    return (f'<path d="M{x1} {y1}L{x2 - (9 * ux if head else 0):.1f} {y2 - (9 * uy if head else 0):.1f}" stroke="{color}" stroke-width="1.8" fill="none"' + (' stroke-dasharray="5 5"' if dash else '') + f'/>{tip}'
+            + (words(mx, my - 10, up, 14, True) if up else '') + (words(mx, my + 20, down, 12.5, False, '#5d6876') if down else ''))
+
+
+def merged(name, units, id_name):
+    """이름만 식별자로 쓰면 설비마다 따로 있는 것이 노드 하나로 합쳐진다 — 2-5(오일 쿨러)와 2-8(구동 모터)이 같이 쓴다."""
+    h = 58 * len(units); mid = 44 + h / 2
+    left = ''.join(box(10, 44 + 58 * i, 96, 46, u) + arrow(106, 67 + 58 * i, 268, mid) for i, u in enumerate(units))
+    right = ''.join(box(490, 44 + 58 * i, 96, 46, u) + arrow(586, 67 + 58 * i, 660, 67 + 58 * i) + box(660, 44 + 58 * i, 230, 46, f'{u} {name}') for i, u in enumerate(units))
+    return art(900, h + 54, f'이름만 식별자로 쓰면 {name} {len(units)}개가 하나로 합쳐지고, 설비 코드와 이름을 같이 쓰면 따로 남는 그림',
+               words(10, 24, '이름만 식별자로 쓰면', 16.5, True, '#c62828', 'start'), left, box(268, mid - 34, 150, 68, name, f'{"두세네"[len(units) - 2]} 대가 하나로 합쳐짐', fill='#fdecec', edge='#e28a8a'),
+               f'<path d="M454 12V{h + 40}" stroke="#d5dde8" stroke-width="1.5"/>', words(490, 24, f'{id_name} 이름을 같이 쓰면', 16.5, True, '#1b7f4d', 'start'), right)
 
 
 # ───────────── 여러 가이드가 같이 쓰는 창 이름과 할 일 ─────────────
