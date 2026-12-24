@@ -183,30 +183,6 @@
       "layout": "project"
     },
     {
-      "id": "integrated-05-root-cause",
-      "course": "통합반",
-      "session": "05",
-      "title": "원인 후보와 다음 점검 계획",
-      "version": "2026-11-23-agent-envkey",
-      "folder": "root-cause-lab",
-      "path": "workspace/강의제작/산출물/통합반/실습/05회차/랩/root-cause-lab.zip",
-      "sha256": "00dffb8cd1321ae16bf9481606365153ab73dde5be85292e993353e7063275dd",
-      "guide_steps": [
-        "자료와 질문 파악",
-        "요구와 기대 답 정하기",
-        "조회와 판단 계획 검토",
-        "작게 구현하고 실행",
-        "실제 결과를 원문과 견주기",
-        "다른 입력으로 고치기",
-        "저장하고 다시 열기"
-      ],
-      "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/통합반/실습/05회차/랩/root-cause-lab_guide.html",
-        "sha256": "ad67a066dc870dbbf5af76f4c446c6694f40fb08492d75a5b92ce5779749c781"
-      }
-    },
-    {
       "id": "integrated-02-relations",
       "course": "통합반",
       "session": "온라인 02회차",
