@@ -225,6 +225,10 @@ def main():
         code, said = run('approve', str(fan['number']), '--by', '이서준', '--as', '설비보전팀장')
         check(code == 0 and table(system / 'requests.csv')[-1]['requested_by'] == '이서준(설비보전팀장)', '실전반 — 팀장 자리에서는 승인되고 등록된다')
         check(silent['approver'] == '아침 담당자' and len(table(system / 'incident_records.csv')) == 5, '세우지 않는 정비는 아침 담당자가 정하고, 사건 기록은 고쳐 쓰여 다섯 건이다')
+        roles.write_text("def who_approves(tool, arguments):\n    return '설비보전팀장' if (arguments.get('stop_hours') or 0) > 0 else None\n", encoding='utf-8')
+        run('pending', '--no-open')
+        shown = (lab / 'output/approvals.html').read_text(encoding='utf-8')
+        check('<td>0시간</td><td>아침 담당자</td>' in shown and '<td>0시간</td><td></td>' not in shown, '실전반 — 자리 이름을 돌려주지 않은 초안은 승인 화면에 아침 담당자가 정한다고 나온다')
         brief = lab / 'app/features/investigator/brief.md'
         brief.write_text(brief.read_text(encoding='utf-8') + '\n짧게 적어 주세요.\n', encoding='utf-8')
         code, said = run('investigate', '--changed', '--no-open')

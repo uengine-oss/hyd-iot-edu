@@ -541,20 +541,21 @@ def outcome(entry):
 
 def approvals():
     """승인 화면 — 터미널의 pending · approve · edit · reject가 부른다(app/utils/registering.py)."""
-    from app.utils import approval
+    from app.utils import approval, registering
     found = approval.entries()
     waiting, done = ([x for x in found if x['status'] in s] for s in (approval.WAITING, approval.DECIDED))
     given = lambda x, k: x['arguments'].get(k)
     title = lambda x: f'{named(str(given(x, "asset")))} {given(x, "task")}' if given(x, 'task') else str(x.get('title') or x['tool'])
     roles = any(x.get('approver') for x in waiting)
-    index = ''.join(f'<tr><td><a href="#n{x["number"]}"><b>{x["number"]}번</b></a></td><td><a href="#n{x["number"]}">{e(title(x))}</a></td>'
+    who = lambda x: x.get('approver') or (registering.ROLE if roles else '')      # 자리를 가르는 코드가 이름을 돌려주지 않은 초안은 아침 담당자가 정한다
+    index =''.join(f'<tr><td><a href="#n{x["number"]}"><b>{x["number"]}번</b></a></td><td><a href="#n{x["number"]}">{e(title(x))}</a></td>'
                     + ('<td class="empty">(빈 칸)</td>' if approval.blank(given(x, 'due')) else f'<td>{e(given(x, "due"))}</td>') + f'<td>{e(given(x, "stop_hours") if given(x, "stop_hours") is not None else 0)}시간</td>'
-                    + (f'<td>{e(x.get("approver") or "")}</td>' if roles else '') + '</tr>' for x in waiting)
+                    + (f'<td>{e(who(x))}</td>' if roles else '') + '</tr>' for x in waiting)
     cards = ''
     for x in waiting:
         n, role = x['number'], approval.as_role(x['approver']) if x.get('approver') else ''
         rows = ''.join(f'<dt>{e(name)}</dt><dd{" class=empty" if empty else ""}>{e(value)}</dd>' for name, value, empty in draft(x))
-        cards += (f'<div class="card" id="n{n}"><div class="who"><span class="no">{n}번</span><b>{e(title(x))}</b>' + (f'<span class="tag warn">정할 사람 {e(x["approver"])}</span>' if x.get('approver') else '') + '</div>'
+        cards += (f'<div class="card" id="n{n}"><div class="who"><span class="no">{n}번</span><b>{e(title(x))}</b>' + (f'<span class="tag warn">정할 사람 {e(who(x))}</span>' if roles else '') + '</div>'
                   + (f'<p><span class="tag bad">실행 실패</span> {e(x["decisions"][-1]["failed"])}</p>' if x['status'] == '실행 실패' and x.get('decisions') else '')
                   + f'<div class="draft"><div class="side"><h4>에이전트가 올린 초안</h4><dl class="pair">{rows}</dl>{f"<h4 class=said>에이전트의 설명</h4><p>{e(easy(why))}</p>" if (why := (x.get("context") or {}).get("why")) else ""}</div><div>{"".join(map(record, x.get("view", []))) or "<p class=note>함께 보일 기록을 아직 정하지 않았습니다.</p>"}</div></div>'
                   + f'<p class="cmd">python run.py approve {n} --by 이름{e(role)}<br>python run.py edit {n} 칸=값 --by 이름{e(role)}<br>python run.py reject {n} --reason "까닭" --by 이름{e(role)}</p></div>')
