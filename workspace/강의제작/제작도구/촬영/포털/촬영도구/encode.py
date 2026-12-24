@@ -24,8 +24,8 @@
   배율(CSS px → 프레임 px) · 화살표 크기: pointer-start.json에 scale과 viewport([CSS 폭, 높이] — 녹화기가 잰 값)가 있으면 그 값을 먼저 쓰고(viewport × scale이 프레임 크기와
   1px 넘게 다르면 멈춘다), 없으면 config viewport · deviceScaleFactor를 쓴다. arrow([폭, 높이] CSS px)가 있으면 화살표를 그 크기로, 없으면 20×27로 그린다.
 강조(영상 V-14 · V-11): timing.json의 highlights(녹화기가 hl.mjs로 남긴 {cue, shape, rects(CSS px), start, end})를 화살표와 같은 자리에서 그 시각 동안 그린다(화살표가 위). 「구간 끝」(endBy)으로 끝난 강조는 그 큐의 말이 끝날 때까지 그린다.
-  start ≤ 프레임 시각 < end인 프레임에만 그리므로, 강조는 시작 프레임에 나타나고 다음 강조의 시작 프레임에 지워진다. 모양은 underline(글자 상자 아래 선) · band(반투명 노랑 띠) ·
-  box(둘레 선) · circle(상자에 내접하는 둥근 둘레 선 — 그림판의 원, 상자마다 하나)이고 색 · 굵기는 이론 영상 강조표시.py와 같다(빨강 229,57,53 굵기 5px, 노랑 255,214,0 투명도 0.42 — 프레임 px). 강조가 걸친 조각만 키에 강조가 들어가 다시 만들어지고,
+  start ≤ 프레임 시각 < end인 프레임에만 그리므로, 강조는 시작 프레임에 나타나고 다음 강조의 시작 프레임에 지워진다. 모양은 underline(글자 상자 아래 선) · band(노란 형광펜 띠 — 바탕만 물들고 글자는 제 색으로 남는다) ·
+  box(둘레 선) · circle(상자에 내접하는 둥근 둘레 선 — 그림판의 원, 상자마다 하나)이고 색 · 굵기는 이론 영상 강조표시.py와 같다(빨강 229,57,53 굵기 5px, 노랑 255,214,0 투명도 0.42 — 프레임 px, 띠가 글자를 비키는 셈도 그 도구의 paper와 같다). 강조가 걸친 조각만 키에 강조가 들어가 다시 만들어지고,
   강조가 없는 조각의 키와 프레임은 그대로다. 쓰는 범위에 걸친 강조가 모르는 모양이거나, 끝이 없거나 시작보다 이르거나 같거나, 상자 크기가 0이거나, 그릴 자리(모양 여백 포함)가 프레임 밖이거나,
   overlay가 아닌 구간에 있으면 인코딩 전에 take · 큐 id · 강조 번호 · 값을 대며 멈춘다(빼거나 잘라 그리지 않는다).
 고친 음성: 캐시의 글 · 길이가 녹화 때와 다르면(녹화 뒤 대사만 고쳐 다시 만든 음성) 원래 말이 끝나던 자리에 끝나도록 오른쪽에 맞춘다(조작이 말 직후 그대로).
@@ -59,7 +59,7 @@ ARROW_PTS = [(1, 1), (1, 25), (7, 20), (12, 31), (17, 29), (12, 18), (22, 18)]  
 ARROW_CSS = (20, 27)    # 화살표 크기(CSS px). pointer-start.json arrow가 있으면 그 값
 PATH_SETTLE_MS = 200    # 끌기 경로가 끝난 뒤 이만큼 지나도록 새 원본 프레임이 없으면 화살표를 도착 자리에 둔다
 # 강조 모양(프레임 px). 색 · 굵기는 이론 영상 강조표시.py(RED · YELLOW · 선 굵기 5 · 띠 투명도 0.42 · 모서리 4)와 같다.
-HL = {'red': (229, 57, 53), 'yellow': (255, 214, 0), 'band_alpha': 107, 'line': 5, 'under': 2, 'under_side': (4, 6), 'box_pad': 6, 'radius': 4}
+HL = {'red': (229, 57, 53), 'yellow': (255, 214, 0), 'band_alpha': 107, 'band_ink': '글자는 그대로', 'line': 5, 'under': 2, 'under_side': (4, 6), 'box_pad': 6, 'radius': 4}
 HL_SHAPES = ('underline', 'band', 'box', 'circle')
 _FF = None
 
@@ -318,6 +318,16 @@ def mark_patch(shape, rects, s):
     return im.resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0)
 
 
+def on_paper(patch, under):
+    """띠 그림(RGBA)을 붙일 몫(L) — 밝은 바탕은 띠의 투명도 그대로, 글자는 거의 0(형광펜은 종이만 물들인다. 고르게 덮으면 가는 회색 글씨가 바래어, 강사가 읽는 그 줄이 가장 읽기 어려웠다).
+    under = 띠 자리의 원본 화면. 셈은 이론 강조표시.py의 paper · on_paper와 같고, 흰 글씨가 든 어두운 칸은 물들일 바탕이 없어 고르게 덮는다."""
+    from PIL import ImageChops
+    r, g, b = under.split()
+    low = ImageChops.darker(ImageChops.darker(r, g), b).point([round(v * v / 255) for v in range(256)])
+    h, a = low.histogram(), patch.getchannel('A')
+    return ImageChops.multiply(a, low) if sum(h[100:]) * 2 > sum(h) else a
+
+
 def check_highlights(take, hs, lo, hi, mode, scale, W, H):
     """쓰는 범위 lo~hi(take ms)에 걸친 강조를 검사해 돌려준다. 어긋나면 take · 큐 id · 강조 번호(녹화 차례, 1부터) · 값을 대며 멈춘다."""
     use = []
@@ -441,19 +451,21 @@ def encode_chunk(c, crf, cache, log):
     if c.mode == 'overlay':
         from PIL import Image
         ARROW = arrow(c.scale, c.arrow_css or ARROW_CSS)
-        marks = [(h['start'], h['end'], *mark_patch(h['shape'], h['rects'], c.scale)) for h in c.highlights]
+        marks = [(h['start'], h['end'], h['shape'], *mark_patch(h['shape'], h['rects'], c.scale)) for h in c.highlights]
         p = subprocess.Popen([str(x) for x in [ff(), '-y', '-v', 'warning', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{c.W}x{c.H}', '-r', FPS, '-i', '-',
                                                '-vf', 'setsar=1'] + enc], stdin=subprocess.PIPE)
-        cur, im0 = None, None
+        cur, im0, ink = None, None, {}   # ink: 지금 원본 화면에서 띠마다 붙일 몫
         for k, j in enumerate(c.idx):
             f = c.fr[j]['file']
             if f != cur:
-                cur, im0 = f, Image.open(c.dir / f).convert('RGB')
+                cur, im0, ink = f, Image.open(c.dir / f).convert('RGB'), {}
             im = im0.copy()
             ms = c.from_ms + k * 1000 / FPS
-            for s, e, patch, at in marks:
+            for i, (s, e, shape, patch, at) in enumerate(marks):
                 if s <= ms < e:
-                    im.paste(patch, at, patch)
+                    if shape == 'band' and i not in ink:
+                        ink[i] = on_paper(patch, im0.crop((*at, at[0] + patch.size[0], at[1] + patch.size[1])))
+                    im.paste(patch, at, ink.get(i, patch))
             x, y = pointer_at(ms, c.all_motions, c.pstart, c.times[j])
             im.paste(ARROW, (round(x * c.scale), round(y * c.scale)), ARROW)
             p.stdin.write(im.tobytes())

@@ -57,7 +57,7 @@
 import ast, hashlib, io, json, math, os, shutil, subprocess, sys, time
 from pathlib import Path
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 import PIL
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -774,6 +774,19 @@ def 화살표자리(spec, near, P, img_of, who):
     return (x, y, x + w, y + h)
 
 
+def 띠몫(u, ov):
+    """그림 ov(RGBA)에서 노란 띠(draw.mjs STYLE yellow · bandAlpha)인 점의 불투명도에 곱할 몫. 형광펜은 종이만 물들인다 — 밝은 바탕은 그대로, 글자는 거의 0이라 제 색으로 남는다
+    (고르게 덮으면 강사가 읽는 그 줄이 가장 바랬다. 셈은 이론 강조표시.py paper · 포털 encode.py on_paper와 같다). 흰 글씨가 든 어두운 칸은 물들일 바탕이 없어 전처럼 고르게 덮는다.
+    u = 그 자리의 원래 프레임(RGB). 띠가 없으면 None."""
+    y = (ov[..., 3] > 0) & (ov[..., 3] <= 180) & (np.abs(ov[..., 0] - 255) <= 4) & (np.abs(ov[..., 1] - 214) <= 8) & (ov[..., 2] <= 12)
+    if not y.any():
+        return None
+    low = u.min(axis=2).astype(np.float32) / 255
+    low *= low
+    near = np.asarray(Image.fromarray((low * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(14)))   # 둘레의 밝기 — 어두운 칸인지
+    return np.where(y & (near >= 100), low, 1)[..., None]
+
+
 def 얹은그림(a, reg, box, b, P):
     """원래 프레임 a(uint8 RGB)의 그림 둘레 box 안에 그림 reg(uint8 RGBA — box 크기)를 얹고, 화살표 자리 b(없으면 None)의 화살표 점을 원래 프레임에서 다시 얹는다
     (화살표는 그림보다 위다 — ui.mjs z-index가 draw.mjs보다 하나 크다). 섞는 셈은 float32이고 둘레 밖은 원래 프레임 그대로다."""
@@ -781,6 +794,9 @@ def 얹은그림(a, reg, box, b, P):
     o = a.copy()
     ov = reg.astype(np.float32)
     al = ov[..., 3:4] / 255
+    k = 띠몫(a[y0:y1, x0:x1], ov)
+    if k is not None:
+        al = al * k
     o[y0:y1, x0:x1] = np.clip(np.rint(ov[..., :3] * al + a[y0:y1, x0:x1].astype(np.float32) * (1 - al)), 0, 255).astype(np.uint8)
     if b is not None:
         bx1, by1 = min(b[2], 1920), min(b[3], 1080)
@@ -789,7 +805,7 @@ def 얹은그림(a, reg, box, b, P):
     return o
 
 
-OVER_CODE = ('그림판', '화살표자리', '얹은그림', '_얹기일', 'edge_match', 'grow', 'match', 'CANVAS', 'S', 'VW', 'PTR_ERR', 'PTR_AT')   # 얹은 그림 한 장을 정하는 코드(얹은 그림 지문)
+OVER_CODE = ('그림판', '화살표자리', '얹은그림', '띠몫', '_얹기일', 'edge_match', 'grow', 'match', 'CANVAS', 'S', 'VW', 'PTR_ERR', 'PTR_AT')   # 얹은 그림 한 장을 정하는 코드(얹은 그림 지문)
 
 
 def 보관자리(ck):
