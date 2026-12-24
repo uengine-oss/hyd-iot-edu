@@ -30,7 +30,7 @@ sys.path.insert(0, str(HERE / 'reference'))
 import session5_guide_requests_trial as T5      # noqa: E402 — 흐름 정본의 부탁 글 읽기(한 곳)
 
 FLOW = HERE.parent / '구성/통합반/05회차/실습흐름.md'
-SECTIONS = {'cause': '## 3. VS Code 1', 'handover': '## 5. VS Code 2'}
+SECTIONS = {'cause': '## 3. VS Code 1', 'handover': '## 5. VS Code 2', '5-2': '## 2. 포털 A', '5-5': '## 4. 포털 B'}      # 포털 두 절의 글은 질문하기에 보내는 질문이다
 ADD = '실전반 덧붙임'          # 흐름에서 추가 단계 절의 머리 이름(학생 글에는 쓰지 않는다)
 NAMES = {'cause': ('5-3', '원인을 좁히는 에이전트', 'cause-agent-lab'), 'handover': ('5-6', '할 일까지 추천하기', 'handover-agent-lab')}
 # 12단계에서 그래프의 냉각 효율 기준을 바꾸는 쿼리 — 시험 도구(reference/session5_guide_requests_trial.LOWER)와 한 글
