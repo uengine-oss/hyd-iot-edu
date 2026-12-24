@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / 'workspace/강의제작/제작도구/촬영'))
 from 시간계산 import load_coef, script_seconds  # noqa: E402
 
-COURSES = ('통합반',)   # 이론 교재는 두 반 · 온라인 · 현장 수업이 같이 쓰는 한 벌이라 구성은 통합반 자리에만 있다(공통 C-4)
+COURSES = ('통합반',)   # 이론 교재는 두 반이 같이 쓰는 한 벌이라 구성은 통합반 자리에만 있다(공통 C-4)
 
 
 def heading(cfg_path: Path) -> str:

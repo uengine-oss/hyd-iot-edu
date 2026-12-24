@@ -1,5 +1,5 @@
 """교재 일 하나 = 두 기둥(`일하는방식.md` · `교재기준.md`) 전체 + 그 일 문서 전체를 끝까지 읽어야 그 일의 산출물 · 도구를 고친다. Claude Code 훅이 부른다.
-일 문서는 경로로 고른다(어느 일에 무엇을 읽는지의 지도는 `일하는방식.md` 「어디에 무엇이 있나」): 이론 · 실습 대본은 `강사말`(실습 대본은 + `영상`), 덱 · PPTX · 구성 · 실라버스는
+일 문서는 경로로 고른다(어느 일에 무엇을 읽는지의 지도는 `일하는방식.md` 「어디에 무엇이 있나」): 이론 · 실습 대본은 `강사말`(실습 대본은 + `영상`), 덱 · PPTX · 구성 · 현장 교재 · 실라버스는
 `덱과실라버스`(PPTX 노트와 구성은 `강사말`로도), 영상 도구는 `영상` + `영상_길`, 웹 VS Code 촬영은 거기에 `촬영_웹VSCode`, 그 밖의 촬영은 `촬영_도구실습`을 더한다,
 랩은 `코딩랩`, 학생 ZIP · 사진 · 가이드 도구는 `가이드`, 배포 도구는 `배포`.
 언제: settings.json 훅 — SessionStart(compact) `compact`, PostToolUse(Read · Edit · Write) `read`, PreToolUse(Edit · Write · NotebookEdit · Bash · PowerShell · Agent) `gate`.
@@ -52,6 +52,7 @@ def work_guides(rel, root):
     m = re.match(r"workspace/강의제작/산출물/(통합반|실전반)/([^/]+)/", rel)
     if m:
         if m[2] == "이론": return [LINES if "/대본/" in rel else DECK_OR_LINES]
+        if m[2] == "현장교재": return [DECK]
         if m[2] == "실습":
             if "/대본/" in rel: return [LINES, VIDEO]
             if rel.endswith((".zip", ".html", ".png", ".jpg", ".jpeg")): return [GUIDES]
@@ -64,7 +65,7 @@ def work_guides(rel, root):
                 return [(GUIDES, LAB)]
     if re.match(r"workspace/강의제작/제작도구/구성/.*/강조_[^/]*\.json$", rel): return [VIDEO, VWAY]
     if re.match(r"workspace/강의제작/제작도구/(구성|온라인/decks)/", rel): return [DECK_OR_LINES]
-    if rel.startswith(".claude/skills/hyd-course-deck/"): return [DECK]
+    if rel.startswith((".claude/skills/hyd-course-deck/", "workspace/강의제작/제작도구/현장교재/")): return [DECK]
     if rel.startswith(("workspace/강의제작/제작도구/실습시작/", "workspace/강의제작/제작도구/온라인/labs/")): return [LAB]
     if rel.startswith("workspace/강의제작/제작도구/배포/"): return [DELIVER]
     return []
@@ -288,6 +289,8 @@ def selftest():
             call("read", rd(doc, agent="a1"), 0, f"a1 {doc}")
         call("gate", ed(pptx, "a1"), 0, "PPTX 노트는 강사말 + 두 기둥으로도 통과")
         call("gate", ed(".claude/skills/hyd-course-deck/scripts/x.py", "a1"), 2, "덱 스킬은 덱과실라버스")
+        for rel in ("workspace/강의제작/산출물/실전반/현장교재/실전반_현장2회.pptx", "workspace/강의제작/제작도구/현장교재/실전반_현장2회/원고.json"):
+            says(call("gate", ed(rel, "a1"), 2, "현장 교재"), [DECK], [LINES], "현장 교재는 덱과실라버스")
         says(call("gate", ed("workspace/강의제작/제작도구/배포/클래스룸.js", "a1"), 2, "배포 도구"), ["배포.md"], [], "배포 도구는 배포 문서")
         call("read", rd(DELIVER, agent="a1"), 0, "a1 배포 읽기")
         call("gate", ed("workspace/강의제작/제작도구/배포/클래스룸.js", "a1"), 0, "배포 + 두 기둥이면 배포 도구 통과")
