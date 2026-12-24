@@ -1,0 +1,71 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>매뉴얼 열아홉 편 — 빠진 문장 찾기</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><style>
+:root{
+  --ink:#141821;--ink2:#3e4453;--muted:#6b7280;--line:#e7e9ef;--bg:#f4f5f8;--card:#fff;
+  --accent:#4f46e5;--accent-soft:#eef0ff;--ok:#047857;--ok-soft:#eaf8f1;--bad:#be123c;--bad-soft:#fdeef1;--warn:#b45309;--warn-soft:#fff5e6;
+  --radius:16px;--radius-s:10px;--shadow:0 1px 2px rgba(17,24,39,.04),0 6px 22px rgba(17,24,39,.05);
+  --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --mono:"JetBrains Mono","D2Coding",Consolas,"SFMono-Regular","Malgun Gothic","Apple SD Gothic Neo",monospace;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.65;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+main{max-width:1280px;margin:0 auto;padding:40px 32px 80px}
+h1{font-size:28px;line-height:1.3;font-weight:800;letter-spacing:-.03em;margin:0 0 6px}
+.sub{color:var(--ink2);font-size:15px;margin:0 0 24px}
+h2{font-size:19px;line-height:1.4;font-weight:750;letter-spacing:-.02em;margin:36px 0 12px}
+.lead{border-radius:var(--radius);padding:18px 22px;font-size:19px;font-weight:750;letter-spacing:-.02em;margin:10px 0 8px;border:1px solid rgba(17,24,39,.05)}
+.lead p{font-size:16px;font-weight:500;margin:6px 0 0;line-height:1.7}
+.lead .facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:2px 32px} .fact{font-weight:650} .fact .k{font-weight:500;opacity:.8}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 22px;margin:12px 0}
+.card.stop{border-left:4px solid var(--bad)} .card.info{border-left:4px solid var(--accent)} .card.note{border-left:4px solid #9ca3af}
+.card h3{font-size:17.5px;font-weight:700;margin:0 0 4px} .card .meta{color:var(--ink2);font-size:15px;margin:0 0 10px}
+.card b.k{display:block;font-size:16.5px;margin-bottom:4px}
+.card ul{margin:6px 0 0;padding-left:20px} .card li{margin:4px 0}
+table{border-collapse:separate;border-spacing:0;width:100%;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-s);overflow:hidden;margin:8px 0 14px;font-size:15px}
+th,td{padding:12px 14px;text-align:left;vertical-align:top;border:0;border-bottom:1px solid var(--line)}
+th{background:#f8f9fb;color:var(--ink2);font-size:14px;font-weight:700;white-space:nowrap;letter-spacing:0}
+tr:last-child>td{border-bottom:0} tbody tr:hover>td{background:#fafbff}
+td.src{color:var(--ink2);font-size:15px;background:#fafbfc;width:42%} td.slot{white-space:nowrap;font-weight:700;width:12%}
+.note{color:var(--ink2);font-size:15px;margin:8px 0 0;line-height:1.7}
+.nb{white-space:nowrap}
+.sub-line{display:block;color:var(--ink2);font-size:14.5px;margin-top:2px}
+.where{display:block;font-family:var(--mono);font-size:14px;color:var(--ink2);margin-bottom:1px}
+.rule+.rule{margin-top:8px}
+details{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-s);padding:4px 18px;margin:14px 0}
+details[open]{padding-bottom:12px}
+summary{cursor:pointer;font-weight:650;font-size:15.5px;padding:10px 0;color:var(--ink2)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;font-weight:650;white-space:nowrap;line-height:1.6}
+.tag.ok{background:var(--ok-soft);color:var(--ok)} .tag.bad{background:var(--bad-soft);color:var(--bad)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)} .tag.info{background:var(--accent-soft);color:var(--accent)}
+.match{color:var(--ok);font-weight:750;white-space:nowrap} .miss{color:var(--bad);font-weight:750;white-space:nowrap}
+.eyebrow{margin:0 0 4px;color:var(--accent);font-size:14.5px;font-weight:700}
+.sub code{font-size:.92em;background:#e9ebf3;color:var(--ink);border-radius:6px;padding:2px 8px}
+table.fit{width:auto;min-width:min(100%,560px)}
+.kvs{display:flex;flex-wrap:wrap;gap:4px 28px;margin:4px 0 12px;color:var(--ink2);font-size:15px}
+.kv .k{color:var(--muted);margin-right:8px}
+li.more{color:var(--ink2)}
+details h3{font-size:16px;margin:18px 0 6px}
+.q h3{display:flex;align-items:baseline;gap:12px;font-size:17.5px;line-height:1.5;margin:0 0 14px}
+.q h3 .no{flex:none;background:var(--accent);color:#fff;border-radius:999px;padding:0 12px;font-size:14px;font-weight:700;line-height:1.8}
+.q .card{box-shadow:none;margin:10px 0} .q table{margin-bottom:2px}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px}
+.chain .cls{background:var(--accent-soft);border:1px solid #d9dcfd;border-radius:10px;padding:7px 14px;font-weight:700;color:#312e81}
+.chain .cls small{display:block;font-weight:500;font-size:14px;color:var(--ink2);margin-top:1px}
+.chain .rel{color:var(--ink2);font-size:14.5px;font-weight:600;white-space:nowrap}
+.pairs th{width:28%;white-space:normal;font-size:14.5px} .pairs th .sub-line{font-weight:500;font-size:14px;color:var(--muted)}
+.pairs td{font-size:15.5px} .pairs td.none{background:#fafbfc;color:var(--muted)}
+.figure{margin:12px 0 8px;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow-x:auto}
+.figure svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.sg-box{fill:#fff} .sg-head{fill:var(--accent-soft)} .sg-rule{stroke:#dfe2fb} .sg-frame{fill:none;stroke:#c3c8f2;stroke-width:1.5}
+.sg-name{fill:#312e81} .sg-id{fill:var(--ink2)} .sg-attr{fill:var(--ink)} .sg-kind{fill:var(--muted)} .sg-req{fill:var(--ink2);font-weight:650} .sg-none{fill:var(--muted)}
+.sg-edge{fill:none;stroke:#64748b;stroke-width:1.6;stroke-linejoin:round} .sg-arrow{fill:#64748b}
+.sg-pill{fill:#fff;stroke:#d5d9e4} .sg-rel{fill:var(--ink)} .sg-card{fill:var(--muted)}
+.bar{margin:12px 0 16px} .bar .name{font-weight:700} .bar .sum{float:right;font-weight:750}
+.track{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#eceef3;margin:6px 0}
+.seg{height:100%} .legend{font-size:15px;color:var(--ink2)} .legend span{display:inline-block;margin-right:14px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:0}
+.flag{display:inline-block;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:0 10px;font-size:14px;font-weight:650;margin-left:6px}
+svg text{font-family:var(--font)}
+@media (max-width:760px){main{padding:24px 16px 60px}h1{font-size:23px}th,td{padding:9px 10px}.lead .facts{grid-template-columns:repeat(2,auto)}}
+</style></head><body><main><h1>매뉴얼 열아홉 편 — 빠진 문장 찾기</h1><p class="sub">방금 실행한 명령: python run.py missing</p><div class="lead" style="color:#065f46;background:#eaf8f1">「않는다」처럼 하지 말라는 말이 든 문장 101개 가운데 뽑은 줄의 근거로 쓰이지 않은 문장 16개<p>LLM은 부르지 않고 매뉴얼과 뽑은 줄의 글자만 견줬어요</p></div><div class="card"><table><tr><th>문서</th><th>절</th><th>문장</th></tr><tr><td style="white-space:nowrap">HM-8</td><td style="white-space:nowrap">HM-8.5 즉시 완화 조치</td><td><div style="min-width:11em">펌프 부하는 60 % 아래로 내리지 않는다(최소 부하 인터록).</div></td></tr><tr><td style="white-space:nowrap">PM-02</td><td>PM-2.4 정기 정비 도래 알림과 예정된 정비 시간</td><td>낮에 생산 중인 설비는 세우지 않는 것이 원칙이다.</td></tr><tr><td style="white-space:nowrap">PM-02</td><td><div style="min-width:11em">PM-2.5 시행 시점과 범위 정하기 (회사 시행 기준)</div></td><td><div style="min-width:11em">기한: 이번 예정된 정비 시간에 닿을 때의 운전시간이 2,200 h를 넘으면 그 시간까지 기다리지 않는다.</div></td></tr><tr><td style="white-space:nowrap">PM-02</td><td><div style="min-width:11em">PM-2.5 시행 시점과 범위 정하기 (회사 시행 기준)</div></td><td><div style="min-width:11em">부품: 씰 키트 가용 재고가 없으면 정기 정비를 시행하지 않는다.</div></td></tr><tr><td style="white-space:nowrap">PM-02</td><td style="white-space:nowrap">PM-2.9 시운전 확인</td><td><div style="min-width:11em">기준에 못 미치면 결과 보고에 미달로 적고 정비 오더를 닫지 않는다.</div></td></tr><tr><td style="white-space:nowrap">PU-11</td><td>PU-11.6 시운전과 완료 확인</td><td>기준에 못 미치면 작업지시를 닫지 않는다.</td></tr><tr><td style="white-space:nowrap">PU-11</td><td style="white-space:nowrap">PU-11.7 금지와 제한</td><td><div style="min-width:11em">운전 중에 씰 하우징 볼트를 더 조여 누유를 잡지 않는다.</div></td></tr><tr><td style="white-space:nowrap">MT-22</td><td style="white-space:nowrap">MT-22.5 근본 조치</td><td><div style="min-width:11em">절연 저항이 1 MΩ 미만이면 원인 조치를 마칠 때까지 모터를 기동하지 않는다.</div></td></tr><tr><td style="white-space:nowrap">RF-61</td><td style="white-space:nowrap">RF-61.2 차압 판정 기준</td><td><div style="min-width:11em">유온이 40 ℃ 아래이면 작동유 점도가 높아 차압이 실제보다 높게 나오므로 판정하지 않는다.</div></td></tr><tr><td style="white-space:nowrap">RF-61</td><td style="white-space:nowrap">RF-61.6 시운전 확인</td><td><div style="min-width:11em">기준에 못 미치면 결과 보고에 미달로 적고 작업지시를 닫지 않는다.</div></td></tr><tr><td style="white-space:nowrap">RF-62</td><td style="white-space:nowrap">RF-62.2 정기 교체 주기</td><td><div style="min-width:11em">차압 지시기는 막힘을 알리는 장치라, 지시기가 고장 나 있으면 막혀도 경보가 뜨지 않는다.</div></td></tr><tr><td style="white-space:nowrap">SS-71</td><td style="white-space:nowrap">SS-71.2 캐비테이션 판정</td><td><div style="min-width:11em">유온 TS1이 30 ℃ 아래인 기동 직후에는 작동유 점도 때문에 같은 소리가 날 수 있으므로 판정하지 않는다.</div></td></tr><tr><td style="white-space:nowrap">SS-71</td><td style="white-space:nowrap">SS-71.2 캐비테이션 판정</td><td><div style="min-width:11em">캐비테이션을 그대로 두면 펌프 기어 이와 축 씰이 상해 토출 압력이 되돌아오지 않는다.</div></td></tr><tr><td style="white-space:nowrap">VL-82</td><td style="white-space:nowrap">VL-82.5 동작 확인</td><td><div style="min-width:11em">기준에 못 미치면 결과 보고에 미달로 적고 작업지시를 닫지 않는다.</div></td></tr><tr><td style="white-space:nowrap">FN-91</td><td style="white-space:nowrap">FN-91.7 금지와 제한</td><td>밀봉 베어링(ZZ)에 그리스를 더 넣지 않는다.</td></tr><tr><td style="white-space:nowrap">FN-91</td><td style="white-space:nowrap">FN-91.7 금지와 제한</td><td>한 번 뺀 베어링을 다시 쓰지 않는다.</td></tr></table></div></main></body></html>
