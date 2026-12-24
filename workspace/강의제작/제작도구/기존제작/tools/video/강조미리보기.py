@@ -27,7 +27,7 @@ except OSError: font = None
 for s, ms in sorted(by.items()):
     if only and s not in only: continue
     base = Image.open(src / f"s-{s:02d}.png").convert("RGBA").resize((E.W, E.H), Image.LANCZOS)
-    layer = Image.new("RGBA", (E.W * E.SS, E.H * E.SS), (0, 0, 0, 0))
+    layer = Image.new("RGBA", (E.W * E.SS, E.H * E.SS), (0, 0, 0, 0)); E.on_paper(ms, E.paper(base).resize(layer.size, Image.BICUBIC))
     for m in ms:
         m["_path"] = E.path(m)
         E.draw_mark(layer, m, 1.0, 255)

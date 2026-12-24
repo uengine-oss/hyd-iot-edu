@@ -6,7 +6,7 @@
 - 강조.json: {"표시": [표시, …]}. 표시 하나:
     {"장": 18, "문장": "자막 문장 그대로", "낱말": "문장 안에서 그리기 시작할 말", "끝문장": "지울 때 시작되는 문장(생략하면 그 장의 말이 끝날 때)",
      "모양": "동그라미", "중심": [x, y], "반지름": [rx, ry]}
-    {"장": …, …, "모양": "띠" | "밑줄" | "네모", "상자": [x1, y1, x2, y2]}   # 띠 = 반투명 노란 형광펜(글 위에 덮어도 읽힌다), 밑줄 = 상자 아래 변 바로 밑, 네모 = 상자 둘레
+    {"장": …, …, "모양": "띠" | "밑줄" | "네모", "상자": [x1, y1, x2, y2]}   # 띠 = 노란 형광펜(바탕만 물들고 글자는 제 색으로 남는다), 밑줄 = 상자 아래 변 바로 밑, 네모 = 상자 둘레
     {"장": …, …, "모양": "화살표", "시작": [x, y], "끝": [x, y]}            # 끝이 가리키는 곳(촉)
   끝문장이 없는 표시에 "장끝까지": true를 주면 그 장의 말이 끝난 뒤에도 다음 장으로 넘어가기 직전까지 남는다(마지막 문장에서 뜨는 짧은 표시에 쓴다).
   어느 모양을 쓰는지: 둘레가 비어 있는 대상 하나 → 동그라미, 줄 간격이 촘촘한 글 한 줄 · 표의 한 행 → 띠나 밑줄,
@@ -21,14 +21,14 @@
 import argparse, hashlib, json, math, os, random, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 CACHE = HERE / "음성_저장"
 FPS, DRAW, FADE, SS, RED = 30, 0.45, 0.25, 2, (229, 57, 53)
 W, H = 1920, 1080
 PIECES = HERE / "조각_저장" / "강조"   # 장 조각 보관함 — 저장소에 올리지 않는다(동기화.py SKIP_DIRS). 지워도 다시 만들어진다
-VERSION = "장조각-3"   # 조각을 만드는 방법이 바뀌면 올린다(옛 조각을 쓰지 않게) — 3: 표시 둘레 칸만 그림(layer_at)
+VERSION = "장조각-4"   # 조각을 만드는 방법이 바뀌면 올린다(옛 조각을 쓰지 않게) — 3: 표시 둘레 칸만 그림(layer_at), 4: 띠가 글자를 덮지 않음(paper)
 
 
 def stop(msg): sys.exit(f"강조표시: {msg}")
@@ -201,11 +201,27 @@ def stroke(m, n=120):
     return pts
 
 
+def paper(base):
+    """장 그림 → 띠가 물들일 몫(L, 밝은 바탕 255 · 진한 글자 0). 형광펜은 종이만 물들인다 — 글자까지 고르게 덮던 판은 가는 회색 글씨(새 디자인의 설명 줄)의
+    밝기 대비를 5.6에서 2.6으로 떨어뜨려, 강사가 읽으라고 그은 줄이 그 장에서 가장 읽기 어려웠다(통합6 23 · 28장)."""
+    r, g, b = base.convert("RGB").split()
+    return ImageChops.darker(ImageChops.darker(r, g), b).point([round(v * v / 255) for v in range(256)])
+
+
+def on_paper(marks, low):
+    """띠마다 그 몫을 단다(low는 그릴 그림과 같은 크기). 흰 글씨가 든 어두운 칸 위의 띠는 물들일 바탕이 없어 전처럼 고르게 덮는다."""
+    k = low.size[0] / W
+    for m in marks:
+        if m["모양"] != "띠": continue
+        h = low.crop([round(v * k) for v in m["상자"]]).histogram(); m["_종이"] = low if sum(h[100:]) * 2 > sum(h) else None
+
+
 def draw_mark(img, m, e, alpha):
-    if m["모양"] == "띠":   # 형광펜: 왼쪽에서 오른쪽으로 긋는 반투명 노란 띠(글 위에 덮어도 글이 읽힌다)
+    if m["모양"] == "띠":   # 형광펜: 왼쪽에서 오른쪽으로 긋는 노란 띠. 바탕만 물들고 글자는 제 색으로 남는다(paper)
         x1, y1, x2, y2 = m["상자"]; xe = x1 + (x2 - x1) * e
         layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
         ImageDraw.Draw(layer).rounded_rectangle([x1 * SS, y1 * SS, xe * SS, y2 * SS], radius=4 * SS, fill=YELLOW + (int(alpha * 0.42),))
+        if m.get("_종이"): layer.putalpha(ImageChops.multiply(layer.getchannel("A"), m["_종이"]))
         img.alpha_composite(layer)
     elif m["모양"] in ("동그라미", "밑줄", "네모", "화살표"):
         p = m["_path"]; d = ImageDraw.Draw(img)
@@ -259,7 +275,10 @@ def layer_at(marks, st):
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     for (x0, y0, x1, y1), items in groups:
         tile = Image.new("RGBA", ((x1 - x0) * SS, (y1 - y0) * SS), (0, 0, 0, 0))
-        for i, e, al in items: draw_mark(tile, moved(marks[i], x0, y0), e, al)
+        for i, e, al in items:
+            s = moved(marks[i], x0, y0)
+            if s.get("_종이"): s["_종이"] = s["_종이"].crop((x0, y0, x1, y1)).resize(tile.size, Image.BICUBIC)
+            draw_mark(tile, s, e, al)
         layer.alpha_composite(tile.resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
     return layer
 
@@ -325,7 +344,23 @@ def sha(path):
 # 키프레임 간격은 강조 전 영상과 같은 25초다(10fps × x264 기본 250) — 30fps 기본 간격(8초)이면 영상 부분이 두 배가 넘어 54분 편이 100 MiB를 넘었다
 # preset은 veryfast다 — 2장 128.7초 조각 실측 medium 43.5초 → 24.0초, 두 판의 SSIM 0.99944 · PSNR 53.1 dB(눈으로 같음), 크기 0.95 → 0.81 MB(2026-12-07).
 # ENC가 조각 이름(해시)에 들어가므로 바꾸면 옛 조각과 섞이지 않고 모두 새로 만들어진다
-ENC = ["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-tune", "stillimage", "-g", str(25 * FPS)]
+# ffmpeg 하나는 스레드 하나로 돈다. 그냥 두면 코어 12개 PC에서 저마다 열댓 개를 띄워 서로 기다리는 데 CPU를 쓴다 — 같은 8초 조각에 CPU 9.0초 → 4.4초, 크기는 같다(2026-12-24).
+# 빠르기는 조각을 여럿 함께 만드는 것(--일꾼)으로 낸다
+ONE = ["-threads", "1"]
+ENC = ["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-tune", "stillimage", "-g", str(25 * FPS), *ONE]
+
+
+def lay_paper(ffmpeg, src, marks, at):
+    """띠마다 그 띠가 뜨는 때의 장 그림에서 물들일 몫을 단다. at: 표시 번호 → 조각 안의 초. 묶음 구획(간지 → 설명 장)만 장 그림이 바뀌므로 첫 띠와 끝 띠의 그림이 같으면 한 장을 함께 쓴다."""
+    def shot(t):
+        raw = subprocess.run([ffmpeg, "-v", "error", "-ss", f"{t:.3f}", "-i", str(src), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        if len(raw) != W * H * 3: stop(f"{src}: {t:.2f}초의 장 그림을 읽지 못함")
+        return Image.frombytes("RGB", (W, H), raw)
+    order = sorted(at, key=at.get)
+    first, last = shot(at[order[0]]), shot(at[order[-1]])
+    same = ImageChops.difference(first, last).convert("L").resize((W // 8, H // 8), Image.BOX).getextrema()[1] < 8   # 압축이 만든 잔 차이는 같은 그림으로 본다
+    low = paper(first)
+    for i in order: on_paper([marks[i]], low if same else paper(shot(at[i])))
 
 
 def overlay(ffmpeg, src, f0, f1, marks, font, tmp, k, lead=0):
@@ -346,6 +381,8 @@ def overlay(ffmpeg, src, f0, f1, marks, font, tmp, k, lead=0):
     if not blank.exists(): Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(blank)
     base = f"fps={FPS}," + (f"tpad=start={lead}:start_mode=clone:" if lead else "tpad=") + "stop=-1:stop_mode=clone"
     if any(st for st, _ in runs):
+        bands = {i for st, _ in runs for i, _, _ in st if marks[i]["모양"] == "띠"}
+        if bands: lay_paper(ffmpeg, src, marks, {i: min(max(0.0, marks[i]["start"] - (f0 + lead) / FPS), max(0.0, (n - lead) / FPS - 0.2)) for i in bands})
         body = ""
         for j, (st, c) in enumerate(runs):
             png = blank
@@ -355,10 +392,10 @@ def overlay(ffmpeg, src, f0, f1, marks, font, tmp, k, lead=0):
             lastpng = png
         lst = tmp / f"list{k:03d}.txt"; lst.write_text(body + f"file '{lastpng.as_posix()}'\n", encoding="utf-8")
         # 색 형식은 fps보다 먼저 바꾼다 — 뒤에 두면 한 그림을 되풀이한 프레임마다 따로 바꿔, 오래 머무는 표시에서 메모리를 12GB까지 잡는다(앞에 두면 354MB, 나온 프레임은 같다)
-        cmd = [ffmpeg, "-v", "error", "-y", "-i", str(src), "-f", "concat", "-safe", "0", "-i", str(lst), "-filter_complex",
+        cmd = [ffmpeg, "-v", "error", "-y", *ONE, "-i", str(src), "-f", "concat", "-safe", "0", *ONE, "-i", str(lst), "-filter_complex_threads", "1", "-filter_complex",
                f"[0:v]{base}[b];[1:v]format=yuva420p,fps={FPS}[o];[b][o]overlay=eof_action=pass,format=yuv420p[v]", "-map", "[v]"]
     else:
-        cmd = [ffmpeg, "-v", "error", "-y", "-i", str(src), "-vf", f"{base},format=yuv420p"]
+        cmd = [ffmpeg, "-v", "error", "-y", *ONE, "-i", str(src), "-filter_threads", "1", "-vf", f"{base},format=yuv420p"]
     part = tmp / f"p{k:03d}.mp4"
     PIECES.mkdir(parents=True, exist_ok=True)
     subprocess.run([*cmd, "-frames:v", str(n), *ENC, str(part)], check=True)
@@ -375,6 +412,26 @@ def make_part(job):
     return overlay(ffmpeg, src, round(b0 * FPS), round(b1 * FPS), marks, font, Path(tmp), k)
 
 
+def shot_of(piece, f):
+    """장 조각의 프레임 f를 뽑아 두는 자리(조각 옆)."""
+    return piece.with_name(f"{piece.stem}_f{f:06d}.png")
+
+
+def take_shots(ffmpeg, piece, frames):
+    """장 조각에서 프레임 여럿을 조각을 한 번 풀면서 함께 뽑는다(이미 뽑아 둔 것은 건너뛴다). 표시마다 따로 뽑으면 그때마다 조각을 처음부터 다시 풀어,
+    표시 173개인 편에서 한 장에 3.8초씩 11분이 들었다(2026-12-24 통합5). 돌려준다: 새로 뽑은 수."""
+    new = sorted(f for f in frames if not shot_of(piece, f).exists())
+    if not new: return 0
+    with tempfile.TemporaryDirectory(dir=piece.parent) as d:
+        # setpts: 고른 프레임의 시각을 1/FPS 간격으로 다시 매긴다 — 그대로 두면 ffmpeg가 사이를 같은 그림으로 채워 번호가 밀린다
+        pick = "+".join(f"eq(n\\,{f})" for f in new)
+        subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(piece), "-vf", f"select={pick},setpts=N/{FPS}/TB", str(Path(d) / "%05d.png")], check=True)
+        got = sorted(Path(d).glob("*.png"))
+        if len(got) != len(new): stop(f"{piece.name}: 확인 그림 {len(new)}장을 뽑으려 했는데 {len(got)}장이 나왔다(프레임 {new[0]}~{new[-1]})")
+        for f, p in zip(new, got): shutil.move(str(p), shot_of(piece, f))
+    return len(new)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("video"); ap.add_argument("config"); ap.add_argument("out")
@@ -387,10 +444,11 @@ def main():
     srt, table = rec / f"{video.stem}.srt", rec / f"{video.stem}_시간표.md"
     for p in (video, srt, table, Path(a.config)):
         if not p.exists(): stop(f"{p}: 파일 없음")
-    global ALIGN
-    ALIGN = list(alignments())
     subs, slides = read_srt(srt), read_slides(table)
     cfg = json.loads(Path(a.config).read_text(encoding="utf-8"))
+    global ALIGN
+    spoken = {m["문장"] for m in cfg["표시"] if m.get("문장")}
+    ALIGN = [x for x in alignments() if any(s in x[1] for s in spoken)]   # 이 편의 문장이 든 글자 정렬만 든다 — 과정 전체(3,362개)를 들면 굽는 내내 300MB다
     marks = plan(cfg, subs, slides)
     for m in marks:
         m["_path"] = path(m)
@@ -420,17 +478,15 @@ def main():
     shots = 0
     if a.check:   # 확인 그림은 그 장 조각에서 뽑아 조각 옆에 보관한다 — 조각이 같으면 그림도 같으므로 다시 뽑지 않는다
         c = Path(a.check); c.mkdir(parents=True, exist_ok=True)
+        want = {}   # 장 조각 번호 → [(그 조각 안의 프레임 번호, 표시 번호) …]
         for m in marks:
             t = min(m["start"] + DRAW + 0.1, m["end"])
             if not t0 <= t < t1: continue
             k = next(i for i, (_, b0, b1) in enumerate(parts) if b0 <= t < b1)
-            f = round(t * FPS) - round(parts[k][1] * FPS)   # 그 조각 안의 프레임 번호(조각은 영상 전체 프레임 round(b0·FPS)부터)
-            shot = files[k].with_name(f"{files[k].stem}_f{f:06d}.png")
-            if not shot.exists():
-                subprocess.run([a.ffmpeg, "-v", "error", "-y", "-i", str(files[k]), "-vf", f"select=eq(n\\,{f})", "-frames:v", "1", str(shot)], check=True)
-                if not shot.exists(): stop(f"표시 {m['seed']}: 확인 그림을 뽑지 못했다({files[k].name} 프레임 {f})")
-                shots += 1
-            shutil.copyfile(shot, c / f"표시{m['seed']:02d}.png")
+            want.setdefault(k, []).append((round(t * FPS) - round(parts[k][1] * FPS), m["seed"]))   # 조각은 영상 전체 프레임 round(b0·FPS)부터
+        for k, items in want.items():
+            shots += take_shots(a.ffmpeg, files[k], {f for f, _ in items})
+            for f, seed in items: shutil.copyfile(shot_of(files[k], f), c / f"표시{seed:02d}.png")
     print(f"출력 {a.out} · 표시 {len(marks)}개 · 장 조각 {len(files)}개(새로 만든 것 {made}, 보관함 재사용 {len(files) - made})"
           + (f" · 확인 그림 새로 뽑음 {shots}" if a.check else ""))
 

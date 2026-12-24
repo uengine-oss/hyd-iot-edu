@@ -368,9 +368,11 @@ def encode_row(r, imgs, clock, scale, name):
         if len(shown) != 2 or not marks:
             sys.exit(f"{name} SLIDE {r['first']}~{r['last']}: 묶음 구획은 간지와 설명 두 장이고 문장이 둘 이상이어야 한다")
         sw = marks[0][0] + marks[0][1]; spans = [sw, d - sw]; r["sw"] = clock + sw
-    ins = [x for img, t in zip(shown, spans) for x in ("-loop", "1", "-t", f"{t:.3f}", "-i", str(img))]
-    fit = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,format=yuv420p,fps=10"
-    vf = ";".join(f"[{n}:v]{fit}[v{n}]" for n in range(len(shown))) + ";" + "".join(f"[v{n}]" for n in range(len(shown))) + f"concat=n={len(shown)}:v=1:a=0[v]"
+    fit = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,format=yuv420p"
+    def graph(turn): return ";".join(f"[{n}:v]{fit},{turn(t)}fps=10[v{n}]" for n, t in enumerate(spans)) + ";" + "".join(f"[v{n}]" for n in range(len(shown))) + f"concat=n={len(shown)}:v=1:a=0[v]"
+    # 장 그림은 한 번 풀고 줄인 것을 되풀이한다. 그림을 `-loop 1 -t`로 넣던 판은 같은 그림을 1초에 25번 다시 풀고 줄여, 84초 장 하나에 이 PC 전체를 23초 썼다.
+    # 25와 trim은 그 판이 프레임을 세던 셈 그대로다 — 길이 60가지에서 프레임의 시각 · 내용 · 수가 같고 조각 파일도 바이트까지 같다(2026-12-24). 그래서 조각 이름에는 그 판의 글(vf)을 그대로 써, 전에 만든 조각을 버리지 않는다
+    vf, loop = graph(lambda t: ""), graph(lambda t: f"loop=loop=-1:size=1:start=0,setpts=N/25/TB,trim=duration={t:.3f},")
     enc = ["-r", "10", "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-c:a", "aac", "-b:a", "160k"]
     # 장 조각 보관함: 쉼을 넣은 소리 · 보이는 장 그림 · 넘김 시각 · 인코딩 설정이 같으면 전에 만든 조각을 그대로 쓴다(바뀐 장만 인코딩)
     key = hashlib.sha1(json.dumps([PIECE_VER, hashlib.sha256(wavp.read_bytes()).hexdigest(), [hashlib.sha256(x.read_bytes()).hexdigest() for x in shown],
@@ -379,7 +381,7 @@ def encode_row(r, imgs, clock, scale, name):
     if not seg.exists():
         PIECES.mkdir(parents=True, exist_ok=True)
         tmpseg = OUT / f"seg_{r['first']:03d}.mp4"
-        run("ffmpeg", "-v", "error", "-y", *ins, "-i", str(wavp), "-filter_complex", vf, "-map", "[v]", "-map", f"{len(shown)}:a", "-t", f"{d:.3f}",
+        run("ffmpeg", "-v", "error", "-y", *(x for img in shown for x in ("-i", str(img))), "-i", str(wavp), "-filter_complex", loop, "-map", "[v]", "-map", f"{len(shown)}:a", "-t", f"{d:.3f}",
             *enc, str(tmpseg))
         shutil.move(str(tmpseg), seg); made = 1
     wavp.unlink()

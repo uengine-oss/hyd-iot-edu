@@ -101,7 +101,7 @@ def main():
             if any(m["t0"] < t and m["t1"] > t + 1 for m in ms) and not any(t - 0.35 < x < t + 1 for x in 뜸):
                 묶음.append([{"남음": t + 0.5, "t0": t, "i": max(i for i, s in enumerate(시작) if s <= t + 0.05)}])
         묶음.sort(key=lambda b: b[0]["t0"])
-        base = Image.open(a.slides / f"s-{n:02d}.png").convert("RGBA").resize((E.W // 2, E.H // 2), Image.LANCZOS); 칸들 = []
+        base = Image.open(a.slides / f"s-{n:02d}.png").convert("RGBA").resize((E.W // 2, E.H // 2), Image.LANCZOS); E.on_paper(ms, E.paper(base)); 칸들 = []
         for g in range(len(묶음)):
             칸, 보임, t = 칸그림(base, ms, 묶음, g, ss, 시작); 칸들.append(칸)
             if len(보임) > 4: print(f"{n}장 {t:.0f}초: {len(보임)}개가 함께 떠 있음 — " + " · ".join(m.get("대상", m["낱말"]) for m in 보임))
