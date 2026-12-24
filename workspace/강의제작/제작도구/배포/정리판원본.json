@@ -26,6 +26,13 @@
    "완성본 · 4-6 실습 · 검토해서 그래프에 넣기.zip": "통합반/실습/04회차/완성본/ingest-load-lab-completed.zip",
    "실습자료 · 4-7 실습 · 바뀐 곳만 다시 넣기.zip": "통합반/실습/04회차/랩/ingest-update-lab.zip",
    "완성본 · 4-7 실습 · 바뀐 곳만 다시 넣기.zip": "통합반/실습/04회차/완성본/ingest-update-lab-completed.zip"
+  },
+  "05": {
+   "05회차 이론 교재.pptx": "통합반/이론/05회차/통합반_05일차.pptx",
+   "실습자료 · 5-3 실습 · 원인을 좁히는 에이전트.zip": "통합반/실습/05회차/랩/cause-agent-lab.zip",
+   "완성본 · 5-3 실습 · 원인을 좁히는 에이전트.zip": "통합반/실습/05회차/완성본/cause-agent-lab-completed.zip",
+   "실습자료 · 5-6 실습 · 할 일까지 추천하기.zip": "통합반/실습/05회차/랩/handover-agent-lab.zip",
+   "완성본 · 5-6 실습 · 할 일까지 추천하기.zip": "통합반/실습/05회차/완성본/handover-agent-lab-completed.zip"
   }
  },
  "실전반": {
@@ -48,6 +55,12 @@
    "완성본 · 4-6 실습 · 검토해서 그래프에 넣기 (실전반).zip": "실전반/실습/04회차/완성본/ingest-load-lab-completed.zip",
    "실습자료 · 4-7 실습 · 바뀐 곳만 다시 넣기 (실전반).zip": "실전반/실습/04회차/랩/ingest-update-lab.zip",
    "완성본 · 4-7 실습 · 바뀐 곳만 다시 넣기 (실전반).zip": "실전반/실습/04회차/완성본/ingest-update-lab-completed.zip"
+  },
+  "05": {
+   "실습자료 · 5-3 실습 · 원인을 좁히는 에이전트 (실전반).zip": "실전반/실습/05회차/랩/cause-agent-lab.zip",
+   "완성본 · 5-3 실습 · 원인을 좁히는 에이전트 (실전반).zip": "실전반/실습/05회차/완성본/cause-agent-lab-completed.zip",
+   "실습자료 · 5-6 실습 · 할 일까지 추천하기 (실전반).zip": "실전반/실습/05회차/랩/handover-agent-lab.zip",
+   "완성본 · 5-6 실습 · 할 일까지 추천하기 (실전반).zip": "실전반/실습/05회차/완성본/handover-agent-lab-completed.zip"
   }
  }
 }
