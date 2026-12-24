@@ -201,14 +201,14 @@ class Gate(approval.Gate):
         args.targets = [f'{shown.get(k.strip(), k)}={v}' if eq else k for k, eq, v in (t.partition('=') for t in args.targets)]
         return super().command_edit(args)
 
-    def save(self, draft, extra=None):
+    def save(self, draft):
         draft['context'] = (draft.get('context') or {}) | {'night': nights.name(), 'task': f'{nights.name()} 밤 {draft["arguments"].get("source", "")}의 정비'}
         if draft['tool'] == CREATE:
             draft['title'] = f'{draft["arguments"]["asset"]} {draft["arguments"]["task"]}'
             draft['context'] |= {'why': said_by_agent(draft['arguments'].get('source', ''))}
             # 승인하는 사람에게는 코드가 채운 칸도 보이고, 고칠 수도 있다
             draft['parameters'] = draft['parameters'] | {'properties': draft['parameters']['properties'] | self.filled}
-        return super().save(draft, extra)
+        return super().save(draft)
 
 
 def said_by_agent(source):

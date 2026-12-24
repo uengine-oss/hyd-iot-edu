@@ -500,6 +500,12 @@ def trials(out, relay):
     got = ((trace_of(wlab, 'alarm-A3') or {}).get('result') or {}).get('problems') or []
     c('이름을 다른 이름 아래에 한 겹 더 싸서 돌려주면(학생 역 Codex가 실제로 그랬다, 2026-12-23) 고칠 곳 하나만 알림', len(got) == 1 and '「values」 아래에 한 겹 더' in got[0]
       and 'app/features/result.py의 make_result' in got[0] and good(code, text), (got, text))
+    elab = make_lab(out / 'lab-result-empty', port, extra={
+        'app/features/result_fields.json': json.dumps({'원인': '원인 한 줄', '근거': '도구 결과의 목록', '이어지는 것': '이어지는 일의 목록 — 없으면 빈 목록'}, ensure_ascii=False),
+        'app/features/result.py': "def make_result(answer, tool_runs):\n    return {'원인': '가', '근거': [], '이어지는 것': []}\n"})
+    code, text = run(elab, 'agent', 'A3')
+    got = ((trace_of(elab, 'alarm-A3') or {}).get('result') or {}).get('problems') or []
+    c('빈 목록 — 설명에 「없으면 빈 목록」이라 적은 칸은 알리지 않고, 그렇게 적지 않은 칸은 비어 있다고 알림', got == ['「근거」가 비어 있습니다.'] and good(code, text), (got, text))
 
     print('10. 중계 오류 가르기')
     cases = [('401', '키(LLM_API_KEY)가 받은 키와 다르거나', 1), ('model', 'LLM 이름(LLM_MODEL)을 이 키로는 쓸 수 없습니다', 1),

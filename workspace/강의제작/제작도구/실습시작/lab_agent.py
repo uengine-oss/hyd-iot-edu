@@ -503,7 +503,7 @@ def format_text(form, relative):
     return (f'## 결과의 형식 ({relative})\n'
             + (memo + '\n' if memo else '')
             + '마지막 답은 아래 이름을 모두 맨 위에 둔 JSON 객체 하나로 낸다 — 다른 이름으로 한 번 더 감싸지 않는다. JSON 앞뒤에 다른 글은 적지 않는다. 이름은 큰따옴표까지 글자 그대로 쓰고, 이름마다 옆에 적힌 것을 적는다.\n'
-            + ''.join(f'- {json.dumps(k, ensure_ascii=False)}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n' for k, v in fields)).rstrip('\n')      # 이름은 JSON 꼴로 보인다 — 「원인」으로 적어 보내자 모델이 낫표를 흉내 내 JSON이 깨졌다(104번 중 1번, 2026-12-23)
+            + ''.join(f'- {json.dumps(k, ensure_ascii=False)}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n' for k, v in fields)).rstrip('\n')      # 이름은 JSON 꼴로 보인다 — 「원인」으로 적어 보내면 모델이 낫표를 흉내 내 JSON이 깨질 때가 있다
 
 
 def load_instructions():
@@ -784,7 +784,7 @@ def replay_tool(call, step):
 
 # ───────────── 도구 한 번 실행 ─────────────
 def _broken_json(value):
-    """목록 · 객체를 글로 감싸 보냈는데 그 글이 JSON으로 풀리지 않으면, 어디서 깨졌는지 — 자리를 모르면 LLM이 같은 글을 되풀이해 보낸다(구글 시트의 긴 requests, 2026-12-19 실측)."""
+    """목록 · 객체를 글로 감싸 보냈는데 그 글이 JSON으로 풀리지 않으면, 어디서 깨졌는지 — 자리를 모르면 LLM이 같은 글을 되풀이해 보낸다."""
     if isinstance(value, str) and value.lstrip()[:1] in ('[', '{'):
         try:
             json.loads(value)
@@ -816,8 +816,8 @@ def _type_error(value, schema, name):
 
 
 def unwrapped(args, parameters):
-    """목록 · 객체를 받는 칸에 그 값을 JSON 글로 감싸 넣었으면 풀어서 돌려준다 — 큰 값을 넣을 때 LLM이 자주 하는 꼴이다(구글 시트 도구의 requests — 2026-12-19 실제 대화에서
-    세 번 모두). 풀어서 그 칸의 꼴과 맞는 것만 바꾸고, 나머지는 받은 그대로 두어 argument_problem이 짚는다."""
+    """목록 · 객체를 받는 칸에 그 값을 JSON 글로 감싸 넣었으면 풀어서 돌려준다 — 큰 값을 넣을 때 LLM이 자주 하는 꼴이다.
+    풀어서 그 칸의 꼴과 맞는 것만 바꾸고, 나머지는 받은 그대로 두어 argument_problem이 짚는다."""
     out = dict(args)
     for key, value in args.items():
         kind = parameters['properties'].get(key, {}).get('type')
@@ -1096,6 +1096,7 @@ def fill_result(trace):
     form_file, code_file = given if given else (FILES['result_fields'], FILES['result_code'])
     form = load_format(form_file)
     fields = [k for k, _ in form[0]] if form else None
+    may_be_empty = {k for k, told in form[0] if '빈 목록' in str(told)} if form else set()      # 「없으면 빈 목록」이라 적은 칸 — 빈 목록이 「없다」는 답이다
     has_code = bool(code_file) and (ROOT / code_file).is_file()
     if fields is None and not has_code:
         return
@@ -1144,7 +1145,7 @@ def fill_result(trace):
                         f'이름이 맨 바깥에 바로 오게 고칩니다(이 줄을 Codex에 붙여 고쳐 달라고 하면 됩니다).')
     elif result is not None and fields:
         problems += [f'「{f}」{josa(f, "이가")} 없습니다.' for f in fields if f not in result]
-        problems += [f'「{f}」{josa(f, "이가")} 비어 있습니다.' for f in fields if f in result and result[f] in (None, '', [], {})]
+        problems += [f'「{f}」{josa(f, "이가")} 비어 있습니다.' for f in fields if f in result and result[f] in (None, '', [], {}) and not (result[f] == [] and f in may_be_empty)]
         problems += [f'「{f}」{josa(f, "은는")} {form_file}의 형식에 없는 이름입니다.' for f in result if f not in fields]
     trace['result'] = {'fields': fields, 'values': result, 'problems': problems}
     if given:

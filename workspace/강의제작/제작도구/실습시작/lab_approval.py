@@ -44,7 +44,7 @@ run.py가 MCP 서버 잇기(app/utils/mcp_client.py)를 이 코드로 감싸 lab
 
 대화(python run.py chat)에서는 승인 대기에 올리지 않고 그 자리에서 묻는다: 부를 값과 함께 보일 것을 띄우고 「실행할까요? (y/N)」 — y면 곧바로 실행해
     그 결과를 모델에게 돌려주고, 아니면(N · 빈 줄 · 입력 없음) 실행하지 않고 「[사람이 반려함]」과 까닭을 돌려준다. 어느 쪽이든 결정 기록(승인 · 반려)에 남는다.
-    (키 없이 다시 보이는 대화에서 그 도구가 기록해 두는 도구 — 로그인해 쓰는 서버의 도구 — 이면 lab_agent가 녹화 때의 결과를 꺼내 쓰므로 묻지 않는다.)
+    (키 없이 다시 보이는 대화에서 그 도구가 기록해 두는 도구 — 로그인해 쓰는 서버의 도구 — 이면 lab_agent가 기록해 둔 결과를 꺼내 쓰므로 묻지 않는다.)
 
 쓰는 파일
     output/pending/<번호>.json   승인 대기 하나 — 도구 · 어디서 온 도구 · 초안(부를 값) · 넣을 값의 꼴 · 그때의 맥락(맡긴 일 · 실행 이름 · 걸음) · 함께 보일 것 ·
@@ -52,12 +52,8 @@ run.py가 MCP 서버 잇기(app/utils/mcp_client.py)를 이 코드로 감싸 lab
     output/approvals.csv         결정 기록 — 결정 하나에 한 줄(번호 · 때 · 이름 · 역할 · 결정 · 도구 · 초안 · 고친 칸 · 사유 · 실행 결과)
     output/approvals.html        승인 대기와 결정 기록 화면
 
-다른 코드가 쓰는 자리
-    Gate.hold()      초안을 승인 대기에 올리지 않고 모아 두는 동안(잇기 · 채점이 쓴다) — with gate.hold() as held: …; held = [초안, …]
-    Gate.submit()    모아 둔 초안을 승인 대기에 올린다(잇기가 짚은 자리 · 고친 곳을 함께 싣는다)
-    그때의 맥락은 lab_agent.RUNNING(지금 도는 실행 기록)에서 읽는다.
+그때의 맥락은 lab_agent.RUNNING(지금 도는 실행 기록)에서 읽는다.
 """
-from contextlib import contextmanager
 from datetime import datetime
 import csv
 import html
@@ -74,7 +70,7 @@ PAGE = 'output/approvals.html'
 WAIT_TAG = '[사람 승인을 기다림]'
 NOTE = (' — 이 에이전트에서는 이 도구를 부르면 바로 실행되지 않고 사람 승인 대기에 오른다. 사람이 승인하거나 고쳐서 승인하면 시스템이 그 값으로 실행하고, '
         '반려하면 실행하지 않는다. 결정과 실행 결과는 이 대화로 돌아오지 않는다. 아직 정해지지 않은 칸은 지어내지 말고 빈 채로 올린다 — '
-        '도구가 실행할 때 빈 칸을 받지 않더라도, 사람이 고쳐서 승인할 때 채운다.')      # 8회차 리허설: 「담당 · 기한이 없으면 받지 않는다」를 초안 단계에도 지켜 초안을 건너뛰었다
+        '도구가 실행할 때 빈 칸을 받지 않더라도, 사람이 고쳐서 승인할 때 채운다.')      # 이 말이 없으면 도구 설명의 「담당 · 기한이 없으면 받지 않는다」를 초안에도 지켜, 빈 칸이 있는 초안은 올리지 않고 건너뛴다
 NOTE_HERE = (' — 이 에이전트에서는 이 도구를 부르면 사람이 그 자리에서 보고 정한다. 승인하면 실행되어 그 결과가 돌아오고, '
              '반려하면 실행하지 않고 반려와 그 까닭이 돌아온다.')        # 그 자리에서 정하는 실행(대화)의 설명 끝 — 실제로 일어나는 일과 같아야 모델이 헷갈리지 않는다
 WAITING = ('대기', '실행 실패')                       # 아직 결정할 수 있는 상태
@@ -115,14 +111,6 @@ def short(v, size=120):
     text = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
     text = ' '.join(str(text).split())
     return text if len(text) <= size else text[:size - 1] + '…'
-
-
-def finding_text(f):
-    """짚은 자리 하나를 사람이 읽는 한 줄로 — 어디서 짚었는지(by) · 초안 번호는 빼고 「이름: 값」을 잇는다(「짚은 것」 하나뿐이면 그 글만)."""
-    rest = {k: v for k, v in f.items() if k not in ('by', '초안') and not blank(v)}
-    if list(rest) == ['짚은 것']:
-        return str(rest['짚은 것'])
-    return ' · '.join(f'{k}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}' for k, v in rest.items())
 
 
 def as_role(role):
@@ -207,7 +195,7 @@ class Gate:
                           'reject': ('승인 대기의 초안 하나를 사유와 함께 반려한다', self.command_reject, 'args')}
         self.own = ('pending', 'approve', 'edit', 'reject')
         self.fns, self.specs, self.origins, self.sources = {}, {}, {}, {}
-        self.held, self.made, self.settings = None, [], {}
+        self.made, self.settings = [], {}
 
     # ── 확장 자리 ──
     def add_arguments(self, parser):
@@ -318,9 +306,6 @@ class Gate:
         draft = {'tool': name, 'arguments': dict(arguments), 'origin': self.origins[name], 'parameters': self.specs[name]['function']['parameters'],
                  'description': self.specs[name]['function'].get('description') or '', 'servers': self.servers_for(name),
                  'context': context, 'originals': originals, 'received_at': now()}
-        if self.held is not None:                    # 잇기 · 채점 — 올리지 않고 모아 둔다
-            self.held.append(draft)
-            return f'{WAIT_TAG} 초안 {len(self.held)} — 사람이 승인하거나 고쳐서 승인하면 시스템이 그 값으로 실행하고, 반려하면 실행하지 않습니다.'
         if context.get('chat'):                      # 대화 — 그 자리에서 묻는다
             return self.ask_here(draft)
         number = self.save(draft)
@@ -333,27 +318,8 @@ class Gate:
             return {}
         return dict(ext.configured())
 
-    @contextmanager
-    def hold(self):
-        before, self.held = self.held, []
-        try:
-            yield self.held
-        finally:
-            self.held = before
-
-    def submit(self, drafts, extra=None):
-        """모아 둔 초안을 승인 대기에 올린다. extra = 초안마다 덧붙일 것(잇기의 짚은 자리 · 고친 곳 — 초안과 같은 차례의 목록) → 번호 목록."""
-        self.refresh()
-        numbers = []
-        for i, draft in enumerate(drafts):
-            numbers.append(self.save(draft, (extra or [None] * len(drafts))[i]))
-        return numbers
-
-    def refresh(self):
-        """지금 고른 에이전트의 이은 서버 도구로 다시 받는다(잇기가 검토자로 바꿨다 돌아온 뒤 — 함께 보일 것을 지금 이은 서버로 만든다)."""
-        self.tools()
-
-    def save(self, draft, extra=None):
+    def save(self, draft):
+        """초안 하나를 승인 대기에 저장한다 → 번호."""
         roles = self.settings.get('approval_roles')
         approver = who_approves(roles, draft['tool'], draft['arguments']) if roles else None
         entry = {k: v for k, v in draft.items() if k != 'originals'}
@@ -362,8 +328,6 @@ class Gate:
         same = [e['number'] for e in entries() if e['status'] in WAITING and e['tool'] == draft['tool'] and alike(e['arguments'], draft['arguments'])]
         if same:
             entry['same_waiting'] = same                 # 같은 일로 보이는 대기 건(칸이 하나까지만 다른 초안) — 둘 다 승인하면 같은 요청이 두 번 걸린다
-        if extra:
-            entry['chain'] = extra
         A.write_json(A.ROOT / PENDING / f'{number}.json', entry)
         self.made.append(number)
         return number
@@ -497,11 +461,6 @@ def alike(a, b):
     """두 초안이 같은 일로 보이나 — 어느 한쪽에 값이 있는 칸 가운데 다른 칸이 하나까지면(근거만 다른 같은 일 같은)."""
     keys = [k for k in dict.fromkeys(list(a) + list(b)) if not (blank(a.get(k)) and blank(b.get(k)))]
     return bool(keys) and sum(a.get(k) != b.get(k) for k in keys) <= 1
-
-
-def gate_of(extensions=None):
-    """lab_agent에 넘긴 확장 가운데 승인 코드(잇기 · 채점이 찾는다). 없으면 None."""
-    return next((e for e in (extensions if extensions is not None else A.EXTENSIONS) if isinstance(e, Gate)), None)
 
 
 # ───────────── 설정 ─────────────
@@ -750,17 +709,6 @@ def show_pending():
             A.say(f'  {v["name"]}: ' + lines[0])
             for line in lines[1:]:
                 A.say('      ' + line)
-        chain = e.get('chain')
-        if chain:                                    # 잇기를 거친 초안은 짚은 자리 · 고친 곳이 없어도 없다고 보인다(줄이 빠지면 잇기를 거쳤는지 알 수 없다)
-            A.say(f'  잇기: {chain.get("stopped", "")}')
-            for f in chain.get('remaining', []):
-                A.say(f'  남은 짚은 자리({f.get("by", "")}): ' + short(finding_text(f), 200))
-            if not chain.get('remaining'):
-                A.say('  남은 짚은 자리: 없음')
-            for c in chain.get('changes', []):
-                A.say(f'  고친 곳: {c["칸"]} {short(c["고치기 전"], 40) if not blank(c["고치기 전"]) else "(빈 칸)"} → {short(c["고친 뒤"], 40) if not blank(c["고친 뒤"]) else "(빈 칸)"}')
-            if not chain.get('changes'):
-                A.say('  고친 곳: 없음')
         if e.get('same_waiting'):
             A.say(f'  같은 일로 보이는 초안이 이미 대기 중: {", ".join(f"{n}번" for n in e["same_waiting"])} — 둘 다 승인하면 같은 요청이 두 번 걸린다')
         if e.get('decisions'):
@@ -821,28 +769,6 @@ def draft_html(e):
     return f'<div class="grid"><table><thead><tr><th>칸</th><th>초안의 값</th><th>칸의 뜻</th></tr></thead><tbody>{rows}</tbody></table></div>'
 
 
-def chain_html(chain):
-    if not chain:
-        return ''
-    out = f'<p class="label">잇기 — {e_(chain.get("stopped", ""))}</p>'
-    remaining = chain.get('remaining', [])
-    if remaining:
-        out += '<p class="label">남은 짚은 자리</p>' + ''.join(
-            f'<p class="problem">{e_(f.get("by", ""))} — {e_(finding_text(f))}</p>' for f in remaining)
-    else:
-        out += '<p class="note">남은 짚은 자리 없음</p>'
-    changes = chain.get('changes', [])
-    if changes:
-        out += '<p class="label">고친 곳</p><ul class="vals">' + ''.join(
-            f'<li><b>{e_(c["칸"])}</b> {"(빈 칸)" if blank(c["고치기 전"]) else e_(c["고치기 전"])} → {"(빈 칸)" if blank(c["고친 뒤"]) else e_(c["고친 뒤"])}'
-            + (f' <span class="note">({e_(c.get("round", ""))}번째 고침)</span>' if c.get('round') else '') + '</li>' for c in changes) + '</ul>'
-    else:
-        out += '<p class="note">고친 곳 없음</p>'
-    if chain.get('record'):
-        out += f'<p class="note">잇기 기록 {e_(chain["record"])}</p>'
-    return out
-
-
 def entry_html(e):
     tone = {'대기': 'info', '실행 실패': 'bad', '승인': 'ok', '고쳐서 승인': 'ok', '반려': 'warn'}[e['status']]
     ctx = e.get('context') or {}
@@ -851,7 +777,7 @@ def entry_html(e):
     meta = (f'<p class="meta">맡긴 일: {e_(short(ctx.get("task", ""), 160))}'
             + (f' · 실행 기록 output/trace/{e_(ctx["run"])}.json 걸음 {e_(ctx.get("step"))}' if ctx.get('run') else '')
             + f' · 올라온 때 {e_(e["received_at"][:16].replace("T", " "))}</p>')
-    body = draft_html(e) + ''.join(view_html(v) for v in e.get('view', [])) + chain_html(e.get('chain'))
+    body = draft_html(e) + ''.join(view_html(v) for v in e.get('view', []))
     if e.get('same_waiting'):
         body += f'<p class="problem">같은 일로 보이는 초안이 이미 대기 중이에요 — {", ".join(f"{n}번" for n in e["same_waiting"])}. 둘 다 승인하면 같은 요청이 두 번 걸려요</p>'
     for d in e.get('decisions', []):
