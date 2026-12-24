@@ -1,11 +1,14 @@
-"""8회차 VS Code 실습(하룻밤에 쏟아진 경보를 에이전트 여럿과 함께 처리하기 — 영상 다섯 편이 한 폴더를 이어 쓴다)의 랩을 짓는다. 다섯 편의 제공 코드와 학생이 받을 빈 틀이 섰고, 가짜 AI 시험 넷(reference/session8_night_trials.py · _team_trials.py · _morning_trials.py · _slip_trials.py)이 이것을 본다.
-아직 없는 것 — 학생 ZIP과 두 반 가르기, 녹화용 가이드, 완성본. 옛 8회차 랩과 바꿔 끼울 때 짓는다. 실전반 몫은 session8_night/registering.py 맨 위 설명의 approval_roles 두 줄이다(실전반 단계에서만 쓴다).
+"""8회차 VS Code 실습(하룻밤에 쏟아진 경보를 에이전트 여럿과 함께 처리하기 — 영상 다섯 편이 한 폴더를 이어 쓴다)의 랩을 짓고 학생이 받을 ZIP으로 묶는다. 제공 코드와 학생이 받을 빈 틀은 가짜 AI 시험 넷(reference/session8_night_trials.py · _team_trials.py · _morning_trials.py · _slip_trials.py)이 본다. 완성본은 녹화 답으로 짓는다(아직 없다).
 
     python build_session8_night.py --dest <새 폴더> [--reference] [--nights 2026-12-03,2026-12-09]
+    python build_session8_night.py --apply
 
-- --dest는 검사용 사본만 짓는다(산출물과 목록은 건드리지 않는다). --reference는 학생이 채울 자리에 강사 판(reference/session8_night/)을 얹는다 — 시험용.
+- --dest는 검사용 사본만 짓는다(산출물과 목록은 건드리지 않는다). 학생 판이면 학생이 받을 ZIP까지 그 옆에 묶어 검사한다. --reference는 학생이 채울 자리에 강사 판(reference/session8_night/)을 얹는다 — 시험용이라 묶지 않는다.
+- --apply는 두 과정의 정본 자리(산출물/<과정>/실습/08회차/랩)에 바꿔 끼우고 목록에 등록한다. 목록의 가이드 번호(WEB)에 원고가 있어야 verify_packages가 지나가니, 녹화 뒤 가이드 원고를 쓰고 돌린다.
+- 두 반이 바이트까지 같은 ZIP을 받는다. 실전반이 끝에 더 하는 단계(설비를 세우는 정비는 팀장 자리에서만 승인하기)는 받을 자료도, 그 단계에서만 치는 명령도 없이 승인 코드의 설정 하나(approval_roles)에 학생이 짠 코드를 잇는 일이라 실전반 몫이 없다(6회차 VS Code 2와 같다). 그 설정의 설명이 제공 코드에 적혀 있어도 공통 과정에서 AI가 앞질러 쓴 일은 없었다(2026-12-24 부탁 글 시험 두 바퀴).
+- 학생이 보는 가이드는 웹에 있고 ZIP에 들지 않는다. 녹화 단계표는 대본의 「### 부탁 글」을 읽어, 녹화용 가이드(lab_guide)는 짓지 않는다.
 - 자료: 값과 감지 기준 data_session8_night.py, 그래프 · 매뉴얼 · 업무 자료 data_session8_graph.py. 배관(에이전트 루프 · 결과 화면 · 랩 DB · .env.example)은 5회차 생성기의 common 그대로.
-- 옛 8회차 랩(build_session8_projects.py — 승인 · 검토 랩 둘)은 새 랩이 다 서면 바꿔 끼운다. 그때까지 두 생성기는 서로 읽지 않는다.
+- 옛 8회차 랩(build_session8_projects.py — 승인 · 검토 랩 둘)은 사용자 답을 받고 지운다. 그때까지 두 생성기는 서로 읽지 않는다.
 - 랩 폴더 옆에 셋을 함께 쓴다. maintenance-system/은 6회차 학생이 쓰던 정비 시스템의 12월 10일 판(점검 기록 · 정비 요청 표 · 요청 서버), plant-data/는 설비의 값이 모이는 곳, past-nights/는 답을 아는 지난 밤 둘과 보고서의 답안지다.
 - 어젯밤 자료(2026-12-09 — 값과 상태, 그날 정비팀 시간과 생산 오더)는 마지막 편에서 처음 본다. 학생의 AI는 랩 폴더 전체를 읽으므로(코딩랩 물음 5) 랩 폴더 밖 plant-data/에 두고, morning 명령이 그때 받아 온다. 보고서의 답안지도 같은 까닭으로 past-nights/에 두고, measure 명령이 가져온다.
 """
@@ -13,6 +16,7 @@ import argparse
 import json
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -23,10 +27,16 @@ import data_session8_graph as G  # noqa: E402
 import data_session8_night as N  # noqa: E402
 import data_session8_system as M  # noqa: E402
 import lab_frame as F  # noqa: E402
-from lab_package import system_root  # noqa: E402
-from project_layout import model_rule, write_metadata  # noqa: E402
+from lab_package import ROOT, entry, pack, register, sha256, student_files, system_root  # noqa: E402
+from project_layout import errors, model_rule, same_zip, write_metadata  # noqa: E402
 
 NAME, TITLE = 'night-alarm-lab', '하룻밤에 쏟아진 경보를 에이전트 여럿과 함께 처리하기'
+SYSTEM, PLANT, PAST = 'maintenance-system', 'plant-data', 'past-nights'
+SESSION = '온라인 08회차'
+SIBLINGS = (SYSTEM, PAST, PLANT)      # 랩 폴더 옆에 함께 담는 폴더 셋
+WEB = '8-2'                           # 이 랩을 처음 여는 활동의 웹 가이드 번호 — 8-2 · 8-3 · 8-4 · 8-6 · 8-7이 같은 실습 폴더를 이어 쓴다
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/08회차', prefix='integrated', version='v1-lab'),
+           '실전반': dict(home=F.OUT / '실전반/실습/08회차', prefix='practical', version='v1-practical')}
 SOURCE, REFERENCE = HERE / 'session8_night', HERE / 'reference/session8_night'
 UTILS = ('detect.py', 'nights.py', 'grouping.py', 'team.py', 'meeting.py', 'review.py', 'registering.py', 'morning.py', 'measure.py')
 SHARED = {'mcp_client.py': 'lab_mcp.py', 'approval.py': 'lab_approval.py'}
@@ -81,13 +91,13 @@ def build(folder, nights=None, reference=False, values=True):
     for name in ('night_page.py', 'night_chart.py'):
         B5.write(folder / 'app/ui' / name, (SOURCE / name).read_text(encoding='utf-8'))
     write_metadata(folder, TITLE, '', extra_rules=RULES, readme_file=False)
-    system = folder.parent / 'maintenance-system'
+    system = folder.parent / SYSTEM
     for name, text in (M.files() | {'request_server.py': (SOURCE / 'request_server.py').read_text(encoding='utf-8')}).items():
         B5.write(system / name, text)
     if values:
         for name, text in (N.night_files(N.TONIGHT) | {f'business/{n}': t for n, t in G.night_business(N.TONIGHT['date']).items()}).items():
-            B5.write(folder.parent / 'plant-data' / N.TONIGHT['date'] / name, text)
-    past = folder.parent / 'past-nights'                             # 답을 아는 지난 밤 — 값과, 그날 조사한 답(session8_night/past/)과, 보고서의 답안지
+            B5.write(folder.parent / PLANT / N.TONIGHT['date'] / name, text)
+    past = folder.parent / PAST                                      # 답을 아는 지난 밤 — 값과, 그날 조사한 답(session8_night/past/)과, 보고서의 답안지
     B5.write(past / 'report_expected.csv', G.REPORT_EXPECTED)
     for night in N.KNOWN_NIGHTS:
         for name, text in (N.night_files(night) if values else {}).items():
@@ -97,11 +107,78 @@ def build(folder, nights=None, reference=False, values=True):
     return folder
 
 
+def answers_inside(folder):
+    """학생 랩 폴더에 답이 될 것이 들었나 → 걸린 것 목록. 강사 판의 줄이 어느 파일에든 그대로 있거나(짧아서 누가 써도 같은 줄은 빼고, 코드는 흔한 한두 줄이 겹치기도 해 한 파일에 셋부터),
+    아직 보지 않은 밤의 자료가 들었으면 걸린다."""
+    tools = (SOURCE / 'investigator_tools.py').read_text(encoding='utf-8')
+    given = set(tools.splitlines()) | {x for n in ('instructions.md', 'agent.json') for x in (REFERENCE / 'investigator' / n).read_text(encoding='utf-8').splitlines()}      # 학생에게도 주는 것
+    given |= {x for text in BLANKS.values() for x in text.splitlines()}
+    mine = {}
+    for rel, text in reference_files(tools).items():
+        for n, line in enumerate(text.splitlines(), 1):
+            if len(line.strip()) >= 24 and line not in given:
+                mine.setdefault(line.strip(), f'{rel}:{n}')
+    out = []
+    for p in student_files(folder):
+        rel = p.relative_to(folder).as_posix()
+        if rel.startswith('data/nights/'):
+            if not rel.startswith(f'data/nights/{N.LAST_NIGHT["date"]}/'):
+                out.append(f'{rel}: 아직 보지 않은 밤의 자료')
+            continue
+        same = [(n, mine[line.strip()]) for n, line in enumerate(p.read_text(encoding='utf-8').splitlines(), 1) if line.strip() in mine]
+        code = [x for x in same if '.py:' in x[1]]
+        out += [f'{rel}:{n}: 강사 판 {at}의 줄' for n, at in same if (n, at) not in code or len(code) > 2]
+    return out
+
+
+def pack_lab(folder):
+    """학생 판을 옆 폴더 셋과 함께 묶고, 묶은 것이 폴더와 같은지 본다 → ZIP 경로."""
+    issues = errors({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name) + answers_inside(folder)
+    if issues:
+        raise ValueError(issues)
+    archive = pack(folder, siblings=SIBLINGS, guide=False)
+    from verify_packages import check_zip
+    problems = check_zip(archive, folder, siblings=SIBLINGS, guide=False)[0]
+    if problems:
+        raise ValueError(problems)
+    return archive
+
+
+def apply():
+    """두 과정의 정본 자리에 바꿔 끼우고 목록에 등록한다."""
+    work = ROOT / '작업/검사/session8-night'
+    work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=work, prefix='publish-') as temp:
+        made, items, zips = build(Path(temp) / NAME), [], []
+        for course, info in COURSES.items():
+            home = info['home'] / '랩'
+            home.mkdir(parents=True, exist_ok=True)
+            for name in (NAME, *SIBLINGS):
+                if (home / name).exists():
+                    shutil.rmtree(home / name)
+                shutil.copytree(made.parent / name, home / name)
+            zips.append(pack_lab(home / NAME))
+            items.append(entry(f'{info["prefix"]}-08-night', course, SESSION, TITLE, info['version'], home / NAME, guide_web=WEB, siblings=list(SIBLINGS)))
+        same_zip(zips[1], zips[0], NAME)
+        register(items)
+    return zips
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--dest', required=True)
+    where = p.add_mutually_exclusive_group(required=True)
+    where.add_argument('--dest')
+    where.add_argument('--apply', action='store_true')
     p.add_argument('--reference', action='store_true')
     p.add_argument('--nights', default=N.LAST_NIGHT['date'])
     a = p.parse_args()
-    made = build(Path(a.dest) / NAME, a.nights.split(','), a.reference)
-    print(made, sum(1 for x in made.rglob('*') if x.is_file()), '파일')
+    if a.apply:
+        if a.reference or a.nights != N.LAST_NIGHT['date']:
+            p.error('--apply는 학생 판만 끼웁니다.')
+        zips = apply()
+    else:
+        made = build(Path(a.dest) / NAME, a.nights.split(','), a.reference)
+        print(made, sum(1 for x in made.rglob('*') if x.is_file()), '파일')
+        zips = [] if a.reference or a.nights != N.LAST_NIGHT['date'] else [pack_lab(made)]
+    for z in zips:
+        print(f'{z} · {z.stat().st_size / 1e6:.1f}MB · sha256 {sha256(z)[:12]}')
