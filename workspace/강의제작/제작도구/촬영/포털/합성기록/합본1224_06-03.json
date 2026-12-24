@@ -1,0 +1,2829 @@
+{
+ "output": "합본1224_06-03_1080p.mp4",
+ "duration_s": 674.433,
+ "source": "1920x1080 JPEG screencast",
+ "output_fps": 30,
+ "pointer": [
+  "overlay"
+ ],
+ "segments": [
+  {
+   "segment": "p0603-1",
+   "tool": "포털",
+   "part": 1,
+   "from_ms": 0.0,
+   "used_ms": 57359.0,
+   "start_s": 0.0,
+   "frames": 1721,
+   "mode": "overlay",
+   "recorded_ms": 57359,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/main",
+   "end_tab": null
+  },
+  {
+   "segment": "p0603-2c",
+   "tool": "포털",
+   "part": 2,
+   "from_ms": 0.0,
+   "used_ms": 45687.0,
+   "start_s": 57.367,
+   "frames": 1371,
+   "mode": "overlay",
+   "recorded_ms": 45687,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/agents",
+   "end_tab": null
+  },
+  {
+   "segment": "p0603-3c",
+   "tool": "포털",
+   "part": 3,
+   "from_ms": 0.0,
+   "used_ms": 107337.0,
+   "start_s": 103.067,
+   "frames": 3220,
+   "mode": "overlay",
+   "recorded_ms": 107337,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/agents",
+   "end_tab": null
+  },
+  {
+   "segment": "p0603-4c",
+   "tool": "포털",
+   "part": 4,
+   "from_ms": 0.0,
+   "used_ms": 73631.0,
+   "start_s": 210.4,
+   "frames": 2209,
+   "mode": "overlay",
+   "recorded_ms": 73631,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/agents",
+   "end_tab": null
+  },
+  {
+   "segment": "p0603-5c",
+   "tool": "포털",
+   "part": 5,
+   "from_ms": 0.0,
+   "used_ms": 112188.0,
+   "start_s": 284.033,
+   "frames": 3366,
+   "mode": "overlay",
+   "recorded_ms": 112188,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/agents",
+   "end_tab": null
+  },
+  {
+   "segment": "p0603-6c",
+   "tool": "포털",
+   "part": 6,
+   "from_ms": 0.0,
+   "used_ms": 141960.0,
+   "start_s": 396.233,
+   "frames": 4259,
+   "mode": "overlay",
+   "recorded_ms": 141960,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/instances/c3_cooling.47d6b75e-5227-480c-bed1-3af5ab11c533/task/945e2ec7-6b7e-42b9-9ddd-228912034d04",
+   "end_tab": null
+  },
+  {
+   "segment": "p0603-7d",
+   "tool": "포털",
+   "part": null,
+   "from_ms": 0.0,
+   "used_ms": 89447.0,
+   "start_s": 538.2,
+   "frames": 2683,
+   "mode": "overlay",
+   "recorded_ms": 89447,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/instances/c3_cooling.47d6b75e-5227-480c-bed1-3af5ab11c533/task/945e2ec7-6b7e-42b9-9ddd-228912034d04",
+   "end_tab": null
+  },
+  {
+   "segment": "p0603-8c",
+   "tool": "포털",
+   "part": 8,
+   "from_ms": 0.0,
+   "used_ms": 46791.0,
+   "start_s": 627.633,
+   "frames": 1404,
+   "mode": "overlay",
+   "recorded_ms": 46791,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/scenario",
+   "end_tab": null
+  }
+ ],
+ "speech_cues": 28,
+ "cue_timeline": [
+  {
+   "id": "sk0101",
+   "speech": [
+    "00:00.004",
+    "00:05.444"
+   ],
+   "action": [
+    "00:00.006",
+    "00:00.072"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 6672
+  },
+  {
+   "id": "sk0102",
+   "speech": [
+    "00:06.744",
+    "00:38.928"
+   ]
+  },
+  {
+   "id": "sk0103",
+   "speech": [
+    "00:40.228",
+    "00:56.948"
+   ]
+  },
+  {
+   "id": "sk0201",
+   "speech": [
+    "00:59.259",
+    "01:10.699"
+   ],
+   "action": [
+    "00:59.262",
+    "01:07.765"
+   ],
+   "commit": "01:00.823",
+   "commit_before_speech_end_ms": 9876,
+   "next_speech_after_action_ms": 4237
+  },
+  {
+   "id": "sk0202",
+   "speech": [
+    "01:12.002",
+    "01:21.522"
+   ],
+   "action": [
+    "01:12.004",
+    "01:14.606"
+   ],
+   "commit": "01:14.076",
+   "commit_before_speech_end_ms": 7446,
+   "next_speech_after_action_ms": 8915
+  },
+  {
+   "id": "sk0203",
+   "speech": [
+    "01:23.521",
+    "01:42.641"
+   ],
+   "action": [
+    "01:23.523",
+    "01:33.096"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 11877
+  },
+  {
+   "id": "sk0301",
+   "speech": [
+    "01:44.973",
+    "01:58.573"
+   ],
+   "action": [
+    "01:44.975",
+    "01:48.458"
+   ],
+   "commit": "01:48.076",
+   "commit_before_speech_end_ms": 10497,
+   "next_speech_after_action_ms": 12117
+  },
+  {
+   "id": "sk0302",
+   "speech": [
+    "02:00.575",
+    "02:14.095"
+   ],
+   "action": [
+    "02:00.576",
+    "02:10.365"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5031
+  },
+  {
+   "id": "sk0303",
+   "speech": [
+    "02:15.396",
+    "02:38.202"
+   ],
+   "action": [
+    "02:15.405",
+    "02:35.692"
+   ],
+   "commit": "02:24.999",
+   "commit_before_speech_end_ms": 13203,
+   "next_speech_after_action_ms": 3812
+  },
+  {
+   "id": "sk0304",
+   "speech": [
+    "02:39.504",
+    "03:06.544"
+   ],
+   "action": [
+    "02:39.505",
+    "02:45.765"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 21416
+  },
+  {
+   "id": "sk0305",
+   "speech": [
+    "03:07.181",
+    "03:29.987"
+   ],
+   "action": [
+    "03:07.237",
+    "03:11.369"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 20918
+  },
+  {
+   "id": "sk0401",
+   "speech": [
+    "03:32.287",
+    "03:52.350"
+   ],
+   "action": [
+    "03:32.288",
+    "03:46.941"
+   ],
+   "commit": "03:43.286",
+   "commit_before_speech_end_ms": 9064,
+   "next_speech_after_action_ms": 6709
+  },
+  {
+   "id": "sk0402",
+   "speech": [
+    "03:53.650",
+    "04:25.259"
+   ],
+   "action": [
+    "03:53.651",
+    "04:22.121"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4438
+  },
+  {
+   "id": "sk0403",
+   "speech": [
+    "04:26.559",
+    "04:43.618"
+   ]
+  },
+  {
+   "id": "sk0501",
+   "speech": [
+    "04:45.925",
+    "05:09.306"
+   ],
+   "action": [
+    "04:45.929",
+    "05:05.593"
+   ],
+   "commit": "04:52.350",
+   "commit_before_speech_end_ms": 16956,
+   "next_speech_after_action_ms": 5714
+  },
+  {
+   "id": "sk0502",
+   "speech": [
+    "05:11.307",
+    "05:36.347"
+   ],
+   "action": [
+    "05:11.307",
+    "05:31.908"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5739
+  },
+  {
+   "id": "sk0503",
+   "speech": [
+    "05:37.647",
+    "06:15.317"
+   ],
+   "action": [
+    "05:37.648",
+    "06:11.386"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5231
+  },
+  {
+   "id": "sk0504",
+   "speech": [
+    "06:16.617",
+    "06:35.817"
+   ]
+  },
+  {
+   "id": "sk0601",
+   "speech": [
+    "06:38.146",
+    "06:58.466"
+   ],
+   "action": [
+    "06:38.148",
+    "06:51.320"
+   ],
+   "commit": "06:43.711",
+   "commit_before_speech_end_ms": 14755,
+   "next_speech_after_action_ms": 8453
+  },
+  {
+   "id": "sk0602",
+   "speech": [
+    "06:59.773",
+    "07:29.213"
+   ],
+   "action": [
+    "06:59.774",
+    "07:34.648"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1999
+  },
+  {
+   "id": "sk0603",
+   "speech": [
+    "07:36.647",
+    "08:07.760"
+   ],
+   "action": [
+    "07:36.648",
+    "07:59.163"
+   ],
+   "commit": "07:38.584",
+   "commit_before_speech_end_ms": 29176,
+   "next_speech_after_action_ms": 10602
+  },
+  {
+   "id": "sk0604",
+   "speech": [
+    "08:09.765",
+    "08:30.403"
+   ],
+   "action": [
+    "08:09.765",
+    "08:26.402"
+   ],
+   "commit": "08:19.392",
+   "commit_before_speech_end_ms": 11011,
+   "next_speech_after_action_ms": 6007
+  },
+  {
+   "id": "sk0605",
+   "speech": [
+    "08:32.409",
+    "08:57.775"
+   ],
+   "action": [
+    "08:32.410",
+    "08:33.524"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 26574
+  },
+  {
+   "id": "sk0701",
+   "speech": [
+    "09:00.098",
+    "09:41.790"
+   ],
+   "action": [
+    "09:00.100",
+    "09:07.602"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 35487
+  },
+  {
+   "id": "sk0702",
+   "speech": [
+    "09:43.089",
+    "10:27.237"
+   ],
+   "action": [
+    "09:43.090",
+    "10:07.532"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 21242
+  },
+  {
+   "id": "sk0801",
+   "speech": [
+    "10:28.774",
+    "10:49.094"
+   ],
+   "revoiced": "cache",
+   "action": [
+    "10:29.558",
+    "10:41.266"
+   ],
+   "commit": "10:30.405",
+   "commit_before_speech_end_ms": 18689,
+   "next_speech_after_action_ms": 10298
+  },
+  {
+   "id": "sk0802",
+   "speech": [
+    "10:51.564",
+    "11:06.559"
+   ],
+   "revoiced": "cache"
+  },
+  {
+   "id": "sk0803",
+   "speech": [
+    "11:07.862",
+    "11:14.022"
+   ]
+  }
+ ],
+ "clicks": [
+  {
+   "segment": "p0603-2c",
+   "x": 228,
+   "y": 240,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-2c",
+   "x": 205.0000114440918,
+   "y": 272,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-2c",
+   "x": 410.57293701171875,
+   "y": 403.6666717529297,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-3c",
+   "x": 443.4583435058594,
+   "y": 287.6666717529297,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-3c",
+   "x": 674.4166870117188,
+   "y": 589.7291870117188,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-3c",
+   "x": 716.6146240234375,
+   "y": 453.4895935058594,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-4c",
+   "x": 417.0833435058594,
+   "y": 180,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-5c",
+   "x": 388.19793701171875,
+   "y": 230.6666717529297,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-5c",
+   "x": 930.3333740234375,
+   "y": 511.72918701171875,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-6c",
+   "x": 228,
+   "y": 144,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-6c",
+   "x": 205.0000114440918,
+   "y": 176,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-6c",
+   "x": 417.33335876464844,
+   "y": 310.66668701171875,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-6c",
+   "x": 228,
+   "y": 336,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-6c",
+   "x": 388.19793701171875,
+   "y": 260.6666717529297,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-6c",
+   "x": 831.7916870117188,
+   "y": 496.31251525878906,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-6c",
+   "x": 676.8229179382324,
+   "y": 104.39583587646484,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-8c",
+   "x": 1248,
+   "y": 36,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-8c",
+   "x": 228,
+   "y": 144,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-8c",
+   "x": 205.0000114440918,
+   "y": 176,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0603-8c",
+   "x": 417.33335876464844,
+   "y": 346.66668701171875,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  }
+ ],
+ "motion_summary": {
+  "count": 52,
+  "page_count": 0,
+  "max_gap_ms_max": null,
+  "start_delay_max_ms": null,
+  "over_100ms": []
+ },
+ "motions": [
+  {
+   "segment": "p0603-2c",
+   "mode": "overlay",
+   "start_ms": 60316,
+   "duration_ms": 310,
+   "planned_ms": 310,
+   "frames": 13,
+   "start_delay_ms": 10,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-2c",
+   "mode": "overlay",
+   "start_ms": 64424,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 8,
+   "start_delay_ms": 19,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-2c",
+   "mode": "overlay",
+   "start_ms": 67392,
+   "duration_ms": 316,
+   "planned_ms": 316,
+   "frames": 13,
+   "start_delay_ms": 1,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-2c",
+   "mode": "overlay",
+   "start_ms": 73622,
+   "duration_ms": 270,
+   "planned_ms": 270,
+   "frames": 13,
+   "start_delay_ms": 4,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-2c",
+   "mode": "overlay",
+   "start_ms": 83799,
+   "duration_ms": 411,
+   "planned_ms": 411,
+   "frames": 16,
+   "start_delay_ms": 10,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-2c",
+   "mode": "overlay",
+   "start_ms": 86822,
+   "duration_ms": 270,
+   "planned_ms": 270,
+   "frames": 10,
+   "start_delay_ms": 20,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-2c",
+   "mode": "overlay",
+   "start_ms": 92788,
+   "duration_ms": 271,
+   "planned_ms": 271,
+   "frames": 9,
+   "start_delay_ms": 4,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-3c",
+   "mode": "overlay",
+   "start_ms": 107527,
+   "duration_ms": 372,
+   "planned_ms": 372,
+   "frames": 15,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-3c",
+   "mode": "overlay",
+   "start_ms": 123220,
+   "duration_ms": 384,
+   "planned_ms": 384,
+   "frames": 10,
+   "start_delay_ms": 18,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "p0603-3c",
+   "mode": "overlay",
+   "start_ms": 144428,
+   "duration_ms": 323,
+   "planned_ms": 323,
+   "frames": 5,
+   "start_delay_ms": 9,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "p0603-3c",
+   "mode": "overlay",
+   "start_ms": 146486,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 7,
+   "start_delay_ms": 17,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-3c",
+   "mode": "overlay",
+   "start_ms": 152379,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 7,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-3c",
+   "mode": "overlay",
+   "start_ms": 155406,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 5,
+   "start_delay_ms": 14,
+   "max_gap_ms": 130
+  },
+  {
+   "segment": "p0603-3c",
+   "mode": "overlay",
+   "start_ms": 165286,
+   "duration_ms": 401,
+   "planned_ms": 401,
+   "frames": 15,
+   "start_delay_ms": 17,
+   "max_gap_ms": 34
+  },
+  {
+   "segment": "p0603-3c",
+   "mode": "overlay",
+   "start_ms": 190901,
+   "duration_ms": 307,
+   "planned_ms": 307,
+   "frames": 8,
+   "start_delay_ms": 1,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "p0603-4c",
+   "mode": "overlay",
+   "start_ms": 222697,
+   "duration_ms": 410,
+   "planned_ms": 410,
+   "frames": 24,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-4c",
+   "mode": "overlay",
+   "start_ms": 223825,
+   "duration_ms": 323,
+   "planned_ms": 323,
+   "frames": 12,
+   "start_delay_ms": 30,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-4c",
+   "mode": "overlay",
+   "start_ms": 226609,
+   "duration_ms": 307,
+   "planned_ms": 307,
+   "frames": 17,
+   "start_delay_ms": 12,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-4c",
+   "mode": "overlay",
+   "start_ms": 240810,
+   "duration_ms": 266,
+   "planned_ms": 266,
+   "frames": 13,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-4c",
+   "mode": "overlay",
+   "start_ms": 254715,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 5,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-4c",
+   "mode": "overlay",
+   "start_ms": 261629,
+   "duration_ms": 265,
+   "planned_ms": 265,
+   "frames": 10,
+   "start_delay_ms": 7,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 291850,
+   "duration_ms": 309,
+   "planned_ms": 309,
+   "frames": 12,
+   "start_delay_ms": 5,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 294780,
+   "duration_ms": 435,
+   "planned_ms": 435,
+   "frames": 18,
+   "start_delay_ms": 9,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 304952,
+   "duration_ms": 279,
+   "planned_ms": 279,
+   "frames": 15,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 311514,
+   "duration_ms": 274,
+   "planned_ms": 274,
+   "frames": 12,
+   "start_delay_ms": 7,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 326932,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 5,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 331608,
+   "duration_ms": 276,
+   "planned_ms": 276,
+   "frames": 10,
+   "start_delay_ms": 12,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 351759,
+   "duration_ms": 410,
+   "planned_ms": 410,
+   "frames": 13,
+   "start_delay_ms": 11,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 355399,
+   "duration_ms": 427,
+   "planned_ms": 427,
+   "frames": 17,
+   "start_delay_ms": 4,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 359588,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 65,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 365309,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 10,
+   "start_delay_ms": 10,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-5c",
+   "mode": "overlay",
+   "start_ms": 370947,
+   "duration_ms": 372,
+   "planned_ms": 372,
+   "frames": 12,
+   "start_delay_ms": 22,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 402946,
+   "duration_ms": 575,
+   "planned_ms": 575,
+   "frames": 24,
+   "start_delay_ms": 6,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 404875,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 8,
+   "start_delay_ms": 10,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 410634,
+   "duration_ms": 301,
+   "planned_ms": 301,
+   "frames": 14,
+   "start_delay_ms": 1,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 458136,
+   "duration_ms": 276,
+   "planned_ms": 276,
+   "frames": 9,
+   "start_delay_ms": 47,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 464075,
+   "duration_ms": 261,
+   "planned_ms": 261,
+   "frames": 10,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 470888,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 11,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 475805,
+   "duration_ms": 342,
+   "planned_ms": 342,
+   "frames": 11,
+   "start_delay_ms": 28,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 478676,
+   "duration_ms": 448,
+   "planned_ms": 448,
+   "frames": 20,
+   "start_delay_ms": 6,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 498842,
+   "duration_ms": 383,
+   "planned_ms": 383,
+   "frames": 17,
+   "start_delay_ms": 23,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 505583,
+   "duration_ms": 369,
+   "planned_ms": 369,
+   "frames": 12,
+   "start_delay_ms": 32,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-6c",
+   "mode": "overlay",
+   "start_ms": 513033,
+   "duration_ms": 434,
+   "planned_ms": 434,
+   "frames": 20,
+   "start_delay_ms": 15,
+   "max_gap_ms": 36
+  },
+  {
+   "segment": "p0603-7d",
+   "mode": "overlay",
+   "start_ms": 544855,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 15,
+   "start_delay_ms": 16,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "p0603-7d",
+   "mode": "overlay",
+   "start_ms": 546076,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 12,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-7d",
+   "mode": "overlay",
+   "start_ms": 547314,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-7d",
+   "mode": "overlay",
+   "start_ms": 604739,
+   "duration_ms": 433,
+   "planned_ms": 433,
+   "frames": 20,
+   "start_delay_ms": 13,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-7d",
+   "mode": "overlay",
+   "start_ms": 607229,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 15,
+   "start_delay_ms": 23,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "p0603-8c",
+   "mode": "overlay",
+   "start_ms": 629772,
+   "duration_ms": 445,
+   "planned_ms": 445,
+   "frames": 20,
+   "start_delay_ms": 5,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-8c",
+   "mode": "overlay",
+   "start_ms": 634450,
+   "duration_ms": 610,
+   "planned_ms": 610,
+   "frames": 32,
+   "start_delay_ms": 10,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0603-8c",
+   "mode": "overlay",
+   "start_ms": 636236,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0603-8c",
+   "mode": "overlay",
+   "start_ms": 640562,
+   "duration_ms": 309,
+   "planned_ms": 309,
+   "frames": 13,
+   "start_delay_ms": 31,
+   "max_gap_ms": 33
+  }
+ ],
+ "decode": "passed",
+ "stream_end_s": {
+  "v": 674.433,
+  "a": 674.433
+ },
+ "seams": [
+  {
+   "번호": 1,
+   "시각": "00:57.367",
+   "앞": "p0603-1@57359",
+   "뒤": "p0603-2c@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    91,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.42,
+   "바뀐영역": [
+    20,
+    288,
+    1724,
+    1044
+   ],
+   "화면_ok": true,
+   "그림": "이음새_01.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 2,
+   "시각": "01:43.067",
+   "앞": "p0603-2c@45687",
+   "뒤": "p0603-3c@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    92,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.015,
+   "바뀐영역": [
+    1484,
+    36,
+    1860,
+    280
+   ],
+   "화면_ok": true,
+   "그림": "이음새_02.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 3,
+   "시각": "03:30.400",
+   "앞": "p0603-3c@107337",
+   "뒤": "p0603-4c@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    66,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.009,
+   "바뀐영역": [
+    20,
+    1020,
+    44,
+    1044
+   ],
+   "화면_ok": true,
+   "그림": "이음새_03.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 4,
+   "시각": "04:44.033",
+   "앞": "p0603-4c@73631",
+   "뒤": "p0603-5c@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    48,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.001,
+   "바뀐영역": [
+    1064,
+    924,
+    1068,
+    928
+   ],
+   "화면_ok": true,
+   "그림": "이음새_04.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 5,
+   "시각": "06:36.233",
+   "앞": "p0603-5c@112188",
+   "뒤": "p0603-6c@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    32,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.002,
+   "바뀐영역": [
+    1260,
+    524,
+    1680,
+    596
+   ],
+   "화면_ok": true,
+   "그림": "이음새_05.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 6,
+   "시각": "08:58.200",
+   "앞": "p0603-6c@141960",
+   "뒤": "p0603-7d@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    86,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.0,
+   "바뀐영역": null,
+   "화면_ok": true,
+   "그림": "이음새_06.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 7,
+   "시각": "10:27.633",
+   "앞": "p0603-7d@89447",
+   "뒤": "p0603-8c@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    16,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.005,
+   "바뀐영역": [
+    20,
+    1020,
+    44,
+    1044
+   ],
+   "화면_ok": true,
+   "그림": "이음새_07.jpg",
+   "허용": false,
+   "판정": "통과"
+  }
+ ],
+ "voice": "config audio 캐시",
+ "revoiced": [
+  "sk0801",
+  "sk0802"
+ ],
+ "not_verified": [
+  "직접 청취",
+  "사용자 재생 확인"
+ ],
+ "이름": "합본1224_06-03",
+ "도구": "포털",
+ "crf": 18,
+ "fps": 30,
+ "size": [
+  1920,
+  1080
+ ],
+ "origin": {
+  "명세": [
+   "p0603-1",
+   "p0603-2c",
+   "p0603-3c",
+   "p0603-4c",
+   "p0603-5c",
+   "p0603-6c",
+   "p0603-7d",
+   "p0603-8c"
+  ]
+ },
+ "음성교체": [],
+ "조각": [
+  {
+   "키": "59cda73f921fa4aa38da68c1",
+   "도구": "포털",
+   "take": "p0603-1",
+   "from_ms": 0.0,
+   "to_ms": 57359.0,
+   "frames": 1721,
+   "mode": "overlay",
+   "part": 1,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 57359,
+   "end_url": "http://127.0.0.1:8088/#/main",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    91
+   ],
+   "cues": [
+    {
+     "id": "sk0101",
+     "text": "이번 시간에는 포털에서 에이전트가 스킬을 어떻게 쓰는지 직접 살펴볼게요.",
+     "time": 4,
+     "duration": 5440,
+     "actionStart": 6,
+     "actionEnd": 72,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "sk0102",
+     "text": "전에 포털에서 쿨러 경보를 내 봤을 때, 에이전트가 원인을 찾고 어떤 조치를 하면 좋을지 추천해 줬죠. 그때 그 에이전트에 스킬이 하나 붙어 있었어요. 쿨러 경보가 오면 어떻게 처리해야 하는지 적어 둔 스킬이에요. 이론 시간에 에이전트가 스킬 본문을 언제 읽는다고 했죠? 평소에는 이름과 설명만 보다가 그 스킬이 필요한 일을 맡으면 그때 본문을 읽는다고 했어요. 정말 그런지 한번 확인해 볼게요.",
+     "time": 6744,
+     "duration": 32184,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "sk0103",
+     "text": "먼저 스킬이 없는 에이전트와 스킬이 있는 에이전트를 하나씩 열어서 비교해 볼게요. 그다음엔 스킬에 뭐라고 적혀 있는지 읽어 보고, 마지막으로 경보를 한 건 내서 에이전트가 거기 적힌 대로 일하는지 보겠습니다.",
+     "time": 40228,
+     "duration": 16720,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": 1
+    }
+   ],
+   "motions": [],
+   "clicks": []
+  },
+  {
+   "키": "9fc436accd6eaf586b63b904",
+   "도구": "포털",
+   "take": "p0603-2c",
+   "from_ms": 0.0,
+   "to_ms": 45687.0,
+   "frames": 1371,
+   "mode": "overlay",
+   "part": 2,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 45687,
+   "end_url": "http://127.0.0.1:8088/#/agents",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    92
+   ],
+   "cues": [
+    {
+     "id": "sk0201",
+     "text": "왼쪽 메뉴에서 ‘AI 에이전트’를 눌러서 펼치고, 그 아래에 있는 ‘에이전트 · 스킬’을 눌러 주세요. 가운데 목록에 에이전트가 다섯 개 나오죠.",
+     "time": 1892,
+     "duration": 11440,
+     "actionStart": 1895,
+     "actionEnd": 10398,
+     "commit": 3456,
+     "segment": 2
+    },
+    {
+     "id": "sk0202",
+     "text": "먼저 네 번째에 있는 ‘인공지능 에이전트’를 눌러 보세요. 우리가 ‘질문하기’에서 질문을 하면 답해 주던 에이전트예요.",
+     "time": 14635,
+     "duration": 9520,
+     "actionStart": 14637,
+     "actionEnd": 17239,
+     "commit": 16709,
+     "segment": 2
+    },
+    {
+     "id": "sk0203",
+     "text": "오른쪽에 ‘스킬’이라고 적힌 곳을 볼까요? ‘붙은 스킬이 없습니다’라고 나오죠. 이 에이전트는 스킬 없이 지시에 적힌 목표와 작업 규칙만 보고 일해요. 우리가 VS Code에서 만든 에이전트도 그렇죠. 일하는 방법을 전부 지시에 적어 뒀잖아요.",
+     "time": 26154,
+     "duration": 19120,
+     "actionStart": 26156,
+     "actionEnd": 35729,
+     "commit": null,
+     "segment": 2
+    }
+   ],
+   "motions": [
+    {
+     "start": 2949,
+     "end": 3259,
+     "glide": 2949,
+     "planned_ms": 310,
+     "start_delay_ms": 10,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 7057,
+     "end": 7317,
+     "glide": 7057,
+     "planned_ms": 260,
+     "start_delay_ms": 19,
+     "max_gap_ms": 33,
+     "frames": 8
+    },
+    {
+     "start": 10025,
+     "end": 10341,
+     "glide": 10025,
+     "planned_ms": 316,
+     "start_delay_ms": 1,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 16255,
+     "end": 16525,
+     "glide": 16255,
+     "planned_ms": 270,
+     "start_delay_ms": 4,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 26432,
+     "end": 26843,
+     "glide": 26432,
+     "planned_ms": 411,
+     "start_delay_ms": 10,
+     "max_gap_ms": 50,
+     "frames": 16
+    },
+    {
+     "start": 29455,
+     "end": 29725,
+     "glide": 29455,
+     "planned_ms": 270,
+     "start_delay_ms": 20,
+     "max_gap_ms": 33,
+     "frames": 10
+    },
+    {
+     "start": 35421,
+     "end": 35692,
+     "glide": 35421,
+     "planned_ms": 271,
+     "start_delay_ms": 4,
+     "max_gap_ms": 50,
+     "frames": 9
+    }
+   ],
+   "clicks": [
+    {
+     "x": 228,
+     "y": 240,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 205.0000114440918,
+     "y": 272,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 410.57293701171875,
+     "y": 403.6666717529297,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "sk0201",
+     "shape": "box",
+     "rects": [
+      [
+       288,
+       212,
+       280,
+       288
+      ]
+     ],
+     "start": 10398,
+     "end": 16070
+    },
+    {
+     "cue": "sk0203",
+     "shape": "band",
+     "rects": [
+      [
+       620.67,
+       314.67,
+       293.67,
+       44.79
+      ]
+     ],
+     "start": 29779,
+     "end": 35421
+    }
+   ]
+  },
+  {
+   "키": "7487b28cced853bc72dc1c9c",
+   "도구": "포털",
+   "take": "p0603-3c",
+   "from_ms": 0.0,
+   "to_ms": 107337.0,
+   "frames": 3220,
+   "mode": "overlay",
+   "part": 3,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 107337,
+   "end_url": "http://127.0.0.1:8088/#/agents",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    66
+   ],
+   "cues": [
+    {
+     "id": "sk0301",
+     "text": "이번에는 목록에서 두 번째에 있는 ‘냉각 긴급 대응 에이전트’를 눌러 보세요. 쿨러 경보가 왔을 때 원인을 찾고 어떤 조치를 하면 좋을지 추천해 준 게 바로 이 에이전트예요.",
+     "time": 1906,
+     "duration": 13600,
+     "actionStart": 1908,
+     "actionEnd": 5391,
+     "commit": 5009,
+     "segment": 3
+    },
+    {
+     "id": "sk0302",
+     "text": "아까 봤던 자리를 다시 보세요. 이번에는 스킬이 하나 있죠. 포털에서는 우리말로 ‘냉각 긴급 대응’이라고 보여 주는데, 바로 밑에 영어로 적힌 게 이 스킬의 이름이에요.",
+     "time": 17508,
+     "duration": 13520,
+     "actionStart": 17509,
+     "actionEnd": 27298,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "sk0303",
+     "text": "그럼 이 에이전트는 처음부터 스킬에 뭐라고 적혀 있는지 다 알고 있을까요? 화면을 아래로 내려서 ‘원문’을 펼치고, 그 안에 있는 ‘실행 지시문’을 눌러 보세요. 에이전트가 일을 맡을 때마다 읽는 지시가 여기 나와요. 위쪽에 이 에이전트의 목표가 적혀 있고, 그 아래에 ‘배정된 스킬’이 있네요.",
+     "time": 32329,
+     "duration": 22806,
+     "actionStart": 32338,
+     "actionEnd": 52625,
+     "commit": 41932,
+     "segment": 3
+    },
+    {
+     "id": "sk0304",
+     "text": "‘배정된 스킬’ 아래를 보시면 아까 영어로 적혀 있던 이름이 있죠. 그 옆에 ‘쿨러 성능 저하 경보, 원인 진단, 냉각 조치 제안’이라고 돼 있어요. 이게 다예요. 이걸 보면 어떤 일이 있을 때 쓰는 스킬인지는 알겠죠. 그런데 원인을 어떻게 찾으라는 얘기는 한마디도 없어요. 이론 시간에 배운 대로 처음에는 스킬의 이름과 설명만 알려 주는 겁니다.",
+     "time": 56437,
+     "duration": 27040,
+     "actionStart": 56438,
+     "actionEnd": 62698,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "sk0305",
+     "text": "바로 위에 뭐라고 적혀 있는지도 볼까요? ‘업무에 해당하는 스킬을 먼저 읽고 그 절차를 따르세요’라고 돼 있죠. 그럼 쿨러 경보가 오면 에이전트가 설명을 보고 어떤 스킬이 필요한지 스스로 판단해서 그 스킬을 찾아 읽겠죠. 정말 그렇게 하는지는 조금 뒤에 경보를 내서 확인해 볼게요.",
+     "time": 84114,
+     "duration": 22806,
+     "actionStart": 84170,
+     "actionEnd": 88302,
+     "commit": null,
+     "segment": 3
+    }
+   ],
+   "motions": [
+    {
+     "start": 4460,
+     "end": 4832,
+     "glide": 4460,
+     "planned_ms": 372,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 20153,
+     "end": 20537,
+     "glide": 20153,
+     "planned_ms": 384,
+     "start_delay_ms": 18,
+     "max_gap_ms": 83,
+     "frames": 10
+    },
+    {
+     "start": 41361,
+     "end": 41684,
+     "glide": 41361,
+     "planned_ms": 323,
+     "start_delay_ms": 9,
+     "max_gap_ms": 83,
+     "frames": 5
+    },
+    {
+     "start": 43419,
+     "end": 43679,
+     "glide": 43419,
+     "planned_ms": 260,
+     "start_delay_ms": 17,
+     "max_gap_ms": 50,
+     "frames": 7
+    },
+    {
+     "start": 49312,
+     "end": 49572,
+     "glide": 49312,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 52339,
+     "end": 52599,
+     "glide": 52339,
+     "planned_ms": 260,
+     "start_delay_ms": 14,
+     "max_gap_ms": 130,
+     "frames": 5
+    },
+    {
+     "start": 62219,
+     "end": 62620,
+     "glide": 62219,
+     "planned_ms": 401,
+     "start_delay_ms": 17,
+     "max_gap_ms": 34,
+     "frames": 15
+    },
+    {
+     "start": 87834,
+     "end": 88141,
+     "glide": 87834,
+     "planned_ms": 307,
+     "start_delay_ms": 1,
+     "max_gap_ms": 67,
+     "frames": 8
+    }
+   ],
+   "clicks": [
+    {
+     "x": 443.4583435058594,
+     "y": 287.6666717529297,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 674.4166870117188,
+     "y": 589.7291870117188,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 716.6146240234375,
+     "y": 453.4895935058594,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "sk0302",
+     "shape": "box",
+     "rects": [
+      [
+       620.67,
+       334.67,
+       293.67,
+       58
+      ]
+     ],
+     "start": 20702,
+     "end": 39505
+    },
+    {
+     "cue": "sk0303",
+     "shape": "underline",
+     "rects": [
+      [
+       634.67,
+       588.82,
+       44.11,
+       16.67
+      ]
+     ],
+     "start": 49649,
+     "end": 52339
+    },
+    {
+     "cue": "sk0304",
+     "shape": "band",
+     "rects": [
+      [
+       649.67,
+       408.82,
+       509.46,
+       16.67
+      ]
+     ],
+     "start": 62698,
+     "end": 88301
+    },
+    {
+     "cue": "sk0305",
+     "shape": "underline",
+     "rects": [
+      [
+       1153.14,
+       368.82,
+       39.92,
+       16.67
+      ],
+      [
+       634.67,
+       388.82,
+       257.77,
+       16.67
+      ]
+     ],
+     "start": 88302,
+     "end": 106920
+    }
+   ]
+  },
+  {
+   "키": "21bde7870e77c6c7ad3b854a",
+   "도구": "포털",
+   "take": "p0603-4c",
+   "from_ms": 0.0,
+   "to_ms": 73631.0,
+   "frames": 2209,
+   "mode": "overlay",
+   "part": 4,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 73631,
+   "end_url": "http://127.0.0.1:8088/#/agents",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    48
+   ],
+   "cues": [
+    {
+     "id": "sk0401",
+     "text": "그전에 우리도 에이전트처럼 설명만 보고 스킬을 한번 골라 볼까요? 다시 화면 맨 위로 올라가서 ‘에이전트’ 옆에 있는 ‘스킬’을 눌러 주세요. 가운데 목록에 스킬이 네 개 있죠. 이름 바로 밑에는 각각 어떤 일을 할 때 쓰는지 한 줄씩 적혀 있어요.",
+     "time": 1887,
+     "duration": 20063,
+     "actionStart": 1888,
+     "actionEnd": 16541,
+     "commit": 12886,
+     "segment": 4
+    },
+    {
+     "id": "sk0402",
+     "text": "정기 정비를 언제 하면 좋을지 추천을 받고 싶다고 해 보죠. 그럼 어떤 스킬을 쓰면 될까요? 두 번째 스킬의 설명을 보니 ‘정비 시점 제안’이라고 돼 있네요. 그럼 ‘정기 정비 계획’을 쓰면 되겠죠. 근무를 교대할 때 다음 근무자에게 넘겨줄 메모가 맞는지 확인하고 싶으면 세 번째에 있는 ‘교대 인수인계 대조’를 쓰면 되겠네요. 예비 부품을 주문해야 할 때는 맨 아래에 있는 ‘예비품 구매’를 쓰면 되고요.",
+     "time": 23250,
+     "duration": 31609,
+     "actionStart": 23251,
+     "actionEnd": 51721,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "sk0403",
+     "text": "이렇게 설명만 읽어 봐도 어떤 스킬을 쓰면 될지 알 수 있죠. 에이전트도 이렇게 스킬을 골라요. 그런데 아까 냉각 긴급 대응 에이전트에는 이 가운데 스킬이 하나만 붙어 있었죠. 쿨러 경보만 처리하면 되니까요.",
+     "time": 56159,
+     "duration": 17059,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": 4
+    }
+   ],
+   "motions": [
+    {
+     "start": 12297,
+     "end": 12707,
+     "glide": 12297,
+     "planned_ms": 410,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 24
+    },
+    {
+     "start": 13425,
+     "end": 13748,
+     "glide": 13425,
+     "planned_ms": 323,
+     "start_delay_ms": 30,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 16209,
+     "end": 16516,
+     "glide": 16209,
+     "planned_ms": 307,
+     "start_delay_ms": 12,
+     "max_gap_ms": 33,
+     "frames": 17
+    },
+    {
+     "start": 30410,
+     "end": 30676,
+     "glide": 30410,
+     "planned_ms": 266,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 44315,
+     "end": 44575,
+     "glide": 44315,
+     "planned_ms": 260,
+     "start_delay_ms": 5,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 51229,
+     "end": 51494,
+     "glide": 51229,
+     "planned_ms": 265,
+     "start_delay_ms": 7,
+     "max_gap_ms": 50,
+     "frames": 10
+    }
+   ],
+   "clicks": [
+    {
+     "x": 417.0833435058594,
+     "y": 180,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "sk0401",
+     "shape": "box",
+     "rects": [
+      [
+       288,
+       212,
+       280,
+       278
+      ]
+     ],
+     "start": 13816,
+     "end": 16209
+    },
+    {
+     "cue": "sk0402",
+     "shape": "band",
+     "rects": [
+      [
+       288,
+       292,
+       280,
+       58
+      ]
+     ],
+     "start": 30716,
+     "end": 44613
+    },
+    {
+     "cue": "sk0402",
+     "shape": "band",
+     "rects": [
+      [
+       288,
+       352,
+       280,
+       78
+      ]
+     ],
+     "start": 44614,
+     "end": 51721
+    },
+    {
+     "cue": "sk0402",
+     "shape": "band",
+     "rects": [
+      [
+       288,
+       432,
+       280,
+       58
+      ]
+     ],
+     "start": 51721,
+     "end": 56963
+    }
+   ]
+  },
+  {
+   "키": "72530f65d104d393101c9750",
+   "도구": "포털",
+   "take": "p0603-5c",
+   "from_ms": 0.0,
+   "to_ms": 112188.0,
+   "frames": 3366,
+   "mode": "overlay",
+   "part": 5,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 112188,
+   "end_url": "http://127.0.0.1:8088/#/agents",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    32
+   ],
+   "cues": [
+    {
+     "id": "sk0501",
+     "text": "이제 스킬에 뭐라고 적혀 있는지 읽어 볼게요. 가운데 목록 맨 위에 있는 ‘냉각 긴급 대응’을 눌러 주세요. 오른쪽 ‘스킬 문서’에 나오는 게 이론 시간에 본 SKILL.md의 본문이에요. 지금은 앞부분만 보이죠. 회색 상자 맨 아래 가운데에 있는 화살표를 눌러서 나머지도 펼쳐 주세요.",
+     "time": 1892,
+     "duration": 23381,
+     "actionStart": 1896,
+     "actionEnd": 21560,
+     "commit": 8317,
+     "segment": 5
+    },
+    {
+     "id": "sk0502",
+     "text": "맨 위에 무슨 일을 하라는 건지부터 볼까요? 쿨러 경보가 오면 원인을 찾고, 여러 가지 조치를 비교해서 그중 하나를 추천하라고 돼 있어요. 추천하지 않은 다른 방법들도 같이 보여 주라고 하고요. 그 아래 ‘절차’에는 어떤 순서로 일해야 하는지, 맨 아래 ‘결과’에는 마지막에 뭘 내놓아야 하는지가 적혀 있습니다.",
+     "time": 27274,
+     "duration": 25040,
+     "actionStart": 27274,
+     "actionEnd": 47875,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "sk0503",
+     "text": "그럼 가운데 있는 ‘절차’를 하나씩 볼게요. 여기에는 도구 이름이 영어로 적혀 있는데요. 조금 뒤에 볼 실행 기록에는 우리말로 나오니까 저도 그 이름으로 읽어 드릴게요. 첫 번째, 어떤 경보가 왔는지 읽습니다. 두 번째, ‘원인 진단’ 도구로 원인을 찾습니다. 세 번째, 필요하면 생산 오더를 찾아서 납기가 언제인지 확인합니다. 네 번째, ‘대안 평가’ 도구로 어떤 조치가 좋을지 순위를 매깁니다. 다섯 번째, ‘판단 제출’ 도구로 추천안을 올립니다.",
+     "time": 53614,
+     "duration": 37670,
+     "actionStart": 53615,
+     "actionEnd": 87353,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "sk0504",
+     "text": "여기서 잠깐 멈추고 이 다섯 가지를 메모장이나 종이에 순서대로 적어 두세요. ‘경보 읽기’, ‘원인 진단’, ‘필요하면 납기 확인’. 이런 식으로 짧게 적으시면 돼요. 조금 뒤에 에이전트가 실제로 한 일과 여러분이 적어 두신 걸 맞춰 볼 거예요.",
+     "time": 92584,
+     "duration": 19200,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": 5
+    }
+   ],
+   "motions": [
+    {
+     "start": 7817,
+     "end": 8126,
+     "glide": 7817,
+     "planned_ms": 309,
+     "start_delay_ms": 5,
+     "max_gap_ms": 50,
+     "frames": 12
+    },
+    {
+     "start": 10747,
+     "end": 11182,
+     "glide": 10747,
+     "planned_ms": 435,
+     "start_delay_ms": 9,
+     "max_gap_ms": 50,
+     "frames": 18
+    },
+    {
+     "start": 20919,
+     "end": 21198,
+     "glide": 20919,
+     "planned_ms": 279,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 27481,
+     "end": 27755,
+     "glide": 27481,
+     "planned_ms": 274,
+     "start_delay_ms": 7,
+     "max_gap_ms": 50,
+     "frames": 12
+    },
+    {
+     "start": 42899,
+     "end": 43159,
+     "glide": 42899,
+     "planned_ms": 260,
+     "start_delay_ms": 5,
+     "max_gap_ms": 50,
+     "frames": 12
+    },
+    {
+     "start": 47575,
+     "end": 47851,
+     "glide": 47575,
+     "planned_ms": 276,
+     "start_delay_ms": 12,
+     "max_gap_ms": 50,
+     "frames": 10
+    },
+    {
+     "start": 67726,
+     "end": 68136,
+     "glide": 67726,
+     "planned_ms": 410,
+     "start_delay_ms": 11,
+     "max_gap_ms": 67,
+     "frames": 13
+    },
+    {
+     "start": 71366,
+     "end": 71793,
+     "glide": 71366,
+     "planned_ms": 427,
+     "start_delay_ms": 4,
+     "max_gap_ms": 50,
+     "frames": 17
+    },
+    {
+     "start": 75555,
+     "end": 75815,
+     "glide": 75555,
+     "planned_ms": 260,
+     "start_delay_ms": 65,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 81276,
+     "end": 81536,
+     "glide": 81276,
+     "planned_ms": 260,
+     "start_delay_ms": 10,
+     "max_gap_ms": 50,
+     "frames": 10
+    },
+    {
+     "start": 86914,
+     "end": 87286,
+     "glide": 86914,
+     "planned_ms": 372,
+     "start_delay_ms": 22,
+     "max_gap_ms": 33,
+     "frames": 12
+    }
+   ],
+   "clicks": [
+    {
+     "x": 388.19793701171875,
+     "y": 230.6666717529297,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 930.3333740234375,
+     "y": 511.72918701171875,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "sk0502",
+     "shape": "band",
+     "rects": [
+      [
+       640.67,
+       394.32,
+       579.33,
+       76.5
+      ]
+     ],
+     "start": 27791,
+     "end": 42899
+    },
+    {
+     "cue": "sk0503",
+     "shape": "band",
+     "rects": [
+      [
+       660.67,
+       334.32,
+       559.33,
+       25.5
+      ]
+     ],
+     "start": 68189,
+     "end": 71873
+    },
+    {
+     "cue": "sk0503",
+     "shape": "band",
+     "rects": [
+      [
+       660.67,
+       361.82,
+       559.33,
+       76.5
+      ]
+     ],
+     "start": 71873,
+     "end": 75874
+    },
+    {
+     "cue": "sk0503",
+     "shape": "band",
+     "rects": [
+      [
+       660.67,
+       440.32,
+       559.33,
+       25.5
+      ]
+     ],
+     "start": 75874,
+     "end": 81595
+    },
+    {
+     "cue": "sk0503",
+     "shape": "band",
+     "rects": [
+      [
+       660.67,
+       467.82,
+       559.33,
+       76.5
+      ]
+     ],
+     "start": 81595,
+     "end": 87353
+    },
+    {
+     "cue": "sk0503",
+     "shape": "band",
+     "rects": [
+      [
+       660.67,
+       546.32,
+       559.33,
+       51
+      ]
+     ],
+     "start": 87353,
+     "end": 93398
+    }
+   ]
+  },
+  {
+   "키": "8060b9c4675cca521029acaf",
+   "도구": "포털",
+   "take": "p0603-6c",
+   "from_ms": 0.0,
+   "to_ms": 141960.0,
+   "frames": 4259,
+   "mode": "overlay",
+   "part": 6,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 141960,
+   "end_url": "http://127.0.0.1:8088/#/instances/c3_cooling.47d6b75e-5227-480c-bed1-3af5ab11c533/task/945e2ec7-6b7e-42b9-9ddd-228912034d04",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    86
+   ],
+   "cues": [
+    {
+     "id": "sk0601",
+     "text": "다 적으셨으면 이제 쿨러 경보를 내 볼까요? 왼쪽 메뉴에서 ‘유압 설비’를 펼치고 ‘결함 시뮬레이션’을 눌러 주세요. 맨 왼쪽에 1호기가 있죠. 거기서 ‘쿨러 열화 주입’을 눌러 보세요. 지난번처럼 1호기 쿨러의 성능을 일부러 떨어뜨리는 거예요.",
+     "time": 1913,
+     "duration": 20320,
+     "actionStart": 1915,
+     "actionEnd": 15087,
+     "commit": 7478,
+     "segment": 6
+    },
+    {
+     "id": "sk0602",
+     "text": "경보가 뜨고 처리 건이 생기기까지 1분 정도 걸려요. 기다리는 동안 하나만 생각해 볼까요? 방금 적어 두신 다섯 가지가 어디에 있었죠? 스킬 본문에만 있었어요. 그런데 에이전트가 지금 아는 건 스킬의 이름과 설명뿐이잖아요. 그럼 경보를 받으면 뭘 제일 먼저 해야 할까요? 스킬 본문부터 읽어야겠죠. 실행 기록이 나오면 정말 스킬을 먼저 읽었는지부터 확인해 볼게요.",
+     "time": 23540,
+     "duration": 29440,
+     "actionStart": 23541,
+     "actionEnd": 58415,
+     "commit": null,
+     "segment": 6
+    },
+    {
+     "id": "sk0603",
+     "text": "이제 왼쪽 메뉴에서 ‘처리 건’을 눌러 보세요. 맨 위에 ‘냉각 긴급 대응’이라고 적혀 있고 그 아래에 HYD-01이라고 돼 있죠. 이게 방금 새로 생긴 1호기 처리 건이에요. 눌러서 열어 주세요. 여기서 에이전트가 맡은 일은 ‘원인 진단 · 냉각 조치 제안’이에요. 위에 ‘내가 할 일’ 카드가 떴으면 에이전트는 맡은 일을 다 끝낸 겁니다. 아직 안 떴으면 조금만 더 기다려 주세요.",
+     "time": 60414,
+     "duration": 31113,
+     "actionStart": 60415,
+     "actionEnd": 82930,
+     "commit": 62351,
+     "segment": 6
+    },
+    {
+     "id": "sk0604",
+     "text": "이번에는 에이전트가 어떻게 일했는지만 볼 거니까 여기서 승인하지 마시고 카드는 그대로 두세요. 아래 ‘진행 상황’에서 ‘원인 진단 · 냉각 조치 제안’을 눌러 보세요. 창이 하나 열리죠. 창 위쪽에 있는 ‘실행 기록’을 누르면 에이전트가 한 일이 순서대로 나옵니다.",
+     "time": 93532,
+     "duration": 20638,
+     "actionStart": 93532,
+     "actionEnd": 110169,
+     "commit": 103159,
+     "segment": 6
+    },
+    {
+     "id": "sk0605",
+     "text": "맨 위에 ‘스킬 문서를 읽었습니다’라고 나오고, 그 밑에 ‘냉각 긴급 대응’이라고 적혀 있죠. 우리가 한 일은 1호기 쿨러에 일부러 고장을 낸 게 다예요. 지시에도 맡은 일에 맞는 스킬을 먼저 읽으라고만 돼 있었지, 이 스킬을 읽으라는 말은 없었죠. 에이전트가 쿨러 경보를 받고 상황에 맞는 스킬을 스스로 찾아서 읽은 거예요.",
+     "time": 116176,
+     "duration": 25366,
+     "actionStart": 116177,
+     "actionEnd": 117291,
+     "commit": null,
+     "segment": 6
+    }
+   ],
+   "motions": [
+    {
+     "start": 6713,
+     "end": 7288,
+     "glide": 6713,
+     "planned_ms": 575,
+     "start_delay_ms": 6,
+     "max_gap_ms": 50,
+     "frames": 24
+    },
+    {
+     "start": 8642,
+     "end": 8902,
+     "glide": 8642,
+     "planned_ms": 260,
+     "start_delay_ms": 10,
+     "max_gap_ms": 50,
+     "frames": 8
+    },
+    {
+     "start": 14401,
+     "end": 14702,
+     "glide": 14401,
+     "planned_ms": 301,
+     "start_delay_ms": 1,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 61903,
+     "end": 62179,
+     "glide": 61903,
+     "planned_ms": 276,
+     "start_delay_ms": 47,
+     "max_gap_ms": 33,
+     "frames": 9
+    },
+    {
+     "start": 67842,
+     "end": 68103,
+     "glide": 67842,
+     "planned_ms": 261,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 10
+    },
+    {
+     "start": 74655,
+     "end": 74915,
+     "glide": 74655,
+     "planned_ms": 260,
+     "start_delay_ms": 11,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 79572,
+     "end": 79914,
+     "glide": 79572,
+     "planned_ms": 342,
+     "start_delay_ms": 28,
+     "max_gap_ms": 50,
+     "frames": 11
+    },
+    {
+     "start": 82443,
+     "end": 82891,
+     "glide": 82443,
+     "planned_ms": 448,
+     "start_delay_ms": 6,
+     "max_gap_ms": 50,
+     "frames": 20
+    },
+    {
+     "start": 102609,
+     "end": 102992,
+     "glide": 102609,
+     "planned_ms": 383,
+     "start_delay_ms": 23,
+     "max_gap_ms": 50,
+     "frames": 17
+    },
+    {
+     "start": 109350,
+     "end": 109719,
+     "glide": 109350,
+     "planned_ms": 369,
+     "start_delay_ms": 32,
+     "max_gap_ms": 50,
+     "frames": 12
+    },
+    {
+     "start": 116800,
+     "end": 117234,
+     "glide": 116800,
+     "planned_ms": 434,
+     "start_delay_ms": 15,
+     "max_gap_ms": 36,
+     "frames": 20
+    }
+   ],
+   "clicks": [
+    {
+     "x": 228,
+     "y": 144,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 205.0000114440918,
+     "y": 176,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 417.33335876464844,
+     "y": 310.66668701171875,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 228,
+     "y": 336,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 388.19793701171875,
+     "y": 260.6666717529297,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 831.7916870117188,
+     "y": 496.31251525878906,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 676.8229179382324,
+     "y": 104.39583587646484,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "sk0605",
+     "shape": "band",
+     "rects": [
+      [
+       584,
+       140.06,
+       672,
+       52
+      ]
+     ],
+     "start": 117291,
+     "end": 141542
+    }
+   ]
+  },
+  {
+   "키": "01254185065a8283d878f227",
+   "도구": "포털",
+   "take": "p0603-7d",
+   "from_ms": 0.0,
+   "to_ms": 89447.0,
+   "frames": 2683,
+   "mode": "overlay",
+   "part": null,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 89447,
+   "end_url": "http://127.0.0.1:8088/#/instances/c3_cooling.47d6b75e-5227-480c-bed1-3af5ab11c533/task/945e2ec7-6b7e-42b9-9ddd-228912034d04",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    16
+   ],
+   "cues": [
+    {
+     "id": "sk0701",
+     "text": "그 아래에 나온 기록을 아까 적어 두신 것과 한번 맞춰 보세요. ‘원인 진단’, ‘대안 평가’, ‘판단 제출’이 적어 두신 순서대로 나와 있죠. 그런데 다섯 가지 가운데 두 가지가 안 보이네요. 먼저 ‘경보 읽기’는 에이전트가 하기는 했어요. 건네받은 파일을 읽는 일이라서 여기에 따로 나오지 않을 뿐이에요. 그럼 납기는 왜 안 보일까요? 아까 스킬에 ‘필요하면’ 확인하라고 돼 있었죠. 이번에는 에이전트가 따로 찾아보지 않았어요. 그래도 납기까지 시간이 얼마나 남았는지는 ‘대안 평가’ 도구가 알아서 읽어 오니까 조치를 추천하는 데는 문제가 없습니다.",
+     "time": 1898,
+     "duration": 41692,
+     "actionStart": 1900,
+     "actionEnd": 9402,
+     "commit": null,
+     "segment": null
+    },
+    {
+     "id": "sk0702",
+     "text": "이렇게 스킬을 읽어 보면 에이전트가 어떤 순서로 일할지 웬만큼 알 수 있죠. 그래도 매번 똑같이 일하는 건 아니에요. 제가 다른 날 해 봤을 때는 납기를 따로 확인했거든요. 그래서 실제로 무슨 일을 했는지는 이렇게 실행 기록을 보고 확인해야 합니다. 여기서 한 군데만 더 볼까요? ‘원인 진단’하고 ‘대안 평가’ 밑에 작은 글씨로 ‘판단 서비스’라고 적혀 있죠. 스킬에는 어떤 순서로 일할지만 적혀 있었어요. 실제로 원인을 찾고 여러 가지 조치를 비교한 건 판단 서비스에 있는 이 두 도구예요. 에이전트가 이런 도구를 어떻게 가져다 쓰는지는 MCP를 배울 때 알아볼게요.",
+     "time": 44889,
+     "duration": 44148,
+     "actionStart": 44890,
+     "actionEnd": 69332,
+     "commit": null,
+     "segment": null
+    }
+   ],
+   "motions": [
+    {
+     "start": 6655,
+     "end": 6915,
+     "glide": 6655,
+     "planned_ms": 260,
+     "start_delay_ms": 16,
+     "max_gap_ms": 17,
+     "frames": 15
+    },
+    {
+     "start": 7876,
+     "end": 8136,
+     "glide": 7876,
+     "planned_ms": 260,
+     "start_delay_ms": 12,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 9114,
+     "end": 9374,
+     "glide": 9114,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 66539,
+     "end": 66972,
+     "glide": 66539,
+     "planned_ms": 433,
+     "start_delay_ms": 13,
+     "max_gap_ms": 33,
+     "frames": 20
+    },
+    {
+     "start": 69029,
+     "end": 69289,
+     "glide": 69029,
+     "planned_ms": 260,
+     "start_delay_ms": 23,
+     "max_gap_ms": 17,
+     "frames": 15
+    }
+   ],
+   "clicks": [],
+   "highlights": [
+    {
+     "cue": "sk0701",
+     "shape": "band",
+     "rects": [
+      [
+       584,
+       192.06,
+       672,
+       52
+      ]
+     ],
+     "start": 6943,
+     "end": 8174
+    },
+    {
+     "cue": "sk0701",
+     "shape": "band",
+     "rects": [
+      [
+       584,
+       244.06,
+       672,
+       52
+      ]
+     ],
+     "start": 8174,
+     "end": 9402
+    },
+    {
+     "cue": "sk0701",
+     "shape": "band",
+     "rects": [
+      [
+       584,
+       296.06,
+       672,
+       52
+      ]
+     ],
+     "start": 9402,
+     "end": 14658.0
+    },
+    {
+     "cue": "sk0701",
+     "shape": "band",
+     "rects": [
+      [
+       584,
+       244.06,
+       672,
+       52
+      ]
+     ],
+     "start": 38198.0,
+     "end": 43590
+    },
+    {
+     "cue": "sk0702",
+     "shape": "underline",
+     "rects": [
+      [
+       622,
+       220.06,
+       58.91,
+       16
+      ]
+     ],
+     "start": 67014,
+     "end": 89037
+    },
+    {
+     "cue": "sk0702",
+     "shape": "underline",
+     "rects": [
+      [
+       622,
+       272.06,
+       58.91,
+       16
+      ]
+     ],
+     "start": 69331,
+     "end": 89037
+    }
+   ]
+  },
+  {
+   "키": "90c85f75fe4208dba646b0da",
+   "도구": "포털",
+   "take": "p0603-8c",
+   "from_ms": 0.0,
+   "to_ms": 46791.0,
+   "frames": 1404,
+   "mode": "overlay",
+   "part": 8,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 46791,
+   "end_url": "http://127.0.0.1:8088/#/scenario",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    91
+   ],
+   "cues": [
+    {
+     "id": "sk0801",
+     "text": "마치기 전에 1호기 쿨러를 원래대로 돌려놓을게요. 왼쪽 메뉴에서 ‘유압 설비’를 펼치고 ‘결함 시뮬레이션’으로 다시 들어가세요. 1호기에 있는 ‘쿨러 복구’를 눌러 주세요. 아까 열어 본 처리 건은 승인하지 않으셔도 돼요. 그대로 두면 저절로 닫힙니다.",
+     "time": 1920,
+     "duration": 19541,
+     "actionStart": 1925,
+     "actionEnd": 13633,
+     "commit": 2772,
+     "segment": 8
+    },
+    {
+     "id": "sk0802",
+     "text": "이번 시간에 본 걸 정리해 볼까요? 처음에 에이전트가 알고 있던 건 스킬의 이름과 설명뿐이었죠. 그러다 쿨러 경보가 오니까 상황에 맞는 스킬을 스스로 찾아 읽고 거기 적힌 대로 경보를 처리했어요.",
+     "time": 22766,
+     "duration": 16160,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": 8
+    },
+    {
+     "id": "sk0803",
+     "text": "다음 시간에는 VS Code에서 우리가 만든 에이전트가 쓸 스킬을 직접 만들어 보겠습니다.",
+     "time": 40229,
+     "duration": 6160,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": 8
+    }
+   ],
+   "motions": [
+    {
+     "start": 2139,
+     "end": 2584,
+     "glide": 2139,
+     "planned_ms": 445,
+     "start_delay_ms": 5,
+     "max_gap_ms": 33,
+     "frames": 20
+    },
+    {
+     "start": 6817,
+     "end": 7427,
+     "glide": 6817,
+     "planned_ms": 610,
+     "start_delay_ms": 10,
+     "max_gap_ms": 50,
+     "frames": 32
+    },
+    {
+     "start": 8603,
+     "end": 8863,
+     "glide": 8603,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 12929,
+     "end": 13238,
+     "glide": 12929,
+     "planned_ms": 309,
+     "start_delay_ms": 31,
+     "max_gap_ms": 33,
+     "frames": 13
+    }
+   ],
+   "clicks": [
+    {
+     "x": 1248,
+     "y": 36,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 228,
+     "y": 144,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 205.0000114440918,
+     "y": 176,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 417.33335876464844,
+     "y": 346.66668701171875,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ]
+  }
+ ],
+ "mp4": {
+  "sha256": "5c0e4de8400483cca2292e3694deaf3948e1863dcb567f855f7dfc2aa510b57e",
+  "video_packets": 20233,
+  "bytes": 38167093
+ }
+}

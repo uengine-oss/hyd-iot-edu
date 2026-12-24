@@ -1,0 +1,2864 @@
+{
+ "output": "합본1224_06-05_1080p.mp4",
+ "duration_s": 671.8,
+ "source": "1920x1080 JPEG screencast",
+ "output_fps": 30,
+ "pointer": [
+  "overlay"
+ ],
+ "segments": [
+  {
+   "segment": "p0605-1",
+   "tool": "포털",
+   "part": 1,
+   "from_ms": 0.0,
+   "used_ms": 60769.0,
+   "start_s": 0.0,
+   "frames": 1823,
+   "mode": "overlay",
+   "recorded_ms": 60769,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/agents",
+   "end_tab": null
+  },
+  {
+   "segment": "p0605-2",
+   "tool": "포털",
+   "part": 2,
+   "from_ms": 0.0,
+   "used_ms": 41023.0,
+   "start_s": 60.767,
+   "frames": 1231,
+   "mode": "overlay",
+   "recorded_ms": 41023,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/mcp",
+   "end_tab": null
+  },
+  {
+   "segment": "p0605-3",
+   "tool": "포털",
+   "part": 3,
+   "from_ms": 0.0,
+   "used_ms": 129899.0,
+   "start_s": 101.8,
+   "frames": 3897,
+   "mode": "overlay",
+   "recorded_ms": 129899,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/mcp",
+   "end_tab": null
+  },
+  {
+   "segment": "p0605-4c",
+   "tool": "포털",
+   "part": null,
+   "from_ms": 0.0,
+   "used_ms": 94285.0,
+   "start_s": 231.7,
+   "frames": 2829,
+   "mode": "overlay",
+   "recorded_ms": 94285,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/mcp",
+   "end_tab": null
+  },
+  {
+   "segment": "p0605-5c",
+   "tool": "포털",
+   "part": null,
+   "from_ms": 0.0,
+   "used_ms": 80478.0,
+   "start_s": 326.0,
+   "frames": 2414,
+   "mode": "overlay",
+   "recorded_ms": 80478,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/mcp",
+   "end_tab": null
+  },
+  {
+   "segment": "p0605-6b",
+   "tool": "포털",
+   "part": 6,
+   "from_ms": 0.0,
+   "used_ms": 96965.0,
+   "start_s": 406.467,
+   "frames": 2909,
+   "mode": "overlay",
+   "recorded_ms": 96965,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/mcp",
+   "end_tab": null
+  },
+  {
+   "segment": "p0605-7b",
+   "tool": "포털",
+   "part": 7,
+   "from_ms": 0.0,
+   "used_ms": 130820.0,
+   "start_s": 503.433,
+   "frames": 3925,
+   "mode": "overlay",
+   "recorded_ms": 130820,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/instances/c3_cooling.47d6b75e-5227-480c-bed1-3af5ab11c533/task/945e2ec7-6b7e-42b9-9ddd-228912034d04",
+   "end_tab": null
+  },
+  {
+   "segment": "p0605-8c",
+   "tool": "포털",
+   "part": null,
+   "from_ms": 0.0,
+   "used_ms": 37547.0,
+   "start_s": 634.267,
+   "frames": 1126,
+   "mode": "overlay",
+   "recorded_ms": 37547,
+   "error": null,
+   "end_url": "http://127.0.0.1:8088/#/instances/c3_cooling.47d6b75e-5227-480c-bed1-3af5ab11c533/task/945e2ec7-6b7e-42b9-9ddd-228912034d04",
+   "end_tab": null
+  }
+ ],
+ "speech_cues": 24,
+ "cue_timeline": [
+  {
+   "id": "mp0101",
+   "speech": [
+    "00:00.025",
+    "00:06.505"
+   ],
+   "action": [
+    "00:00.026",
+    "00:00.041"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7764
+  },
+  {
+   "id": "mp0102",
+   "speech": [
+    "00:07.805",
+    "00:39.493"
+   ],
+   "action": [
+    "00:07.806",
+    "00:30.903"
+   ],
+   "commit": "00:14.031",
+   "commit_before_speech_end_ms": 25462,
+   "next_speech_after_action_ms": 9890
+  },
+  {
+   "id": "mp0103",
+   "speech": [
+    "00:40.793",
+    "01:00.360"
+   ]
+  },
+  {
+   "id": "mp0201",
+   "speech": [
+    "01:02.661",
+    "01:09.061"
+   ],
+   "action": [
+    "01:02.662",
+    "01:08.682"
+   ],
+   "commit": "01:07.451",
+   "commit_before_speech_end_ms": 1610,
+   "next_speech_after_action_ms": 2385
+  },
+  {
+   "id": "mp0202",
+   "speech": [
+    "01:11.067",
+    "01:41.387"
+   ],
+   "action": [
+    "01:11.068",
+    "01:24.061"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 19636
+  },
+  {
+   "id": "mp0301",
+   "speech": [
+    "01:43.697",
+    "02:20.557"
+   ],
+   "action": [
+    "01:43.699",
+    "02:18.975"
+   ],
+   "commit": "01:45.771",
+   "commit_before_speech_end_ms": 34786,
+   "next_speech_after_action_ms": 2885
+  },
+  {
+   "id": "mp0302",
+   "speech": [
+    "02:21.860",
+    "02:49.860"
+   ],
+   "action": [
+    "02:21.861",
+    "02:48.148"
+   ],
+   "commit": "02:41.886",
+   "commit_before_speech_end_ms": 7974,
+   "next_speech_after_action_ms": 3712
+  },
+  {
+   "id": "mp0303",
+   "speech": [
+    "02:51.860",
+    "03:51.290"
+   ],
+   "action": [
+    "02:51.862",
+    "03:14.800"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 38313
+  },
+  {
+   "id": "mp0401",
+   "speech": [
+    "03:53.113",
+    "04:13.516"
+   ],
+   "revoiced": "cache",
+   "action": [
+    "03:54.641",
+    "04:05.905"
+   ],
+   "commit": "04:00.714",
+   "commit_before_speech_end_ms": 12802,
+   "next_speech_after_action_ms": 9612
+  },
+  {
+   "id": "mp0402",
+   "speech": [
+    "04:15.517",
+    "04:34.013"
+   ],
+   "action": [
+    "04:15.521",
+    "04:32.294"
+   ],
+   "commit": "04:29.483",
+   "commit_before_speech_end_ms": 4530,
+   "next_speech_after_action_ms": 3024
+  },
+  {
+   "id": "mp0403",
+   "speech": [
+    "04:35.318",
+    "05:01.546"
+   ],
+   "action": [
+    "04:35.319",
+    "04:46.000"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 16852
+  },
+  {
+   "id": "mp0404",
+   "speech": [
+    "05:02.852",
+    "05:25.572"
+   ],
+   "action": [
+    "05:02.853",
+    "05:17.398"
+   ],
+   "commit": "05:09.199",
+   "commit_before_speech_end_ms": 16373,
+   "next_speech_after_action_ms": 10002
+  },
+  {
+   "id": "mp0501",
+   "speech": [
+    "05:27.400",
+    "05:43.480"
+   ],
+   "revoiced": "cache",
+   "action": [
+    "05:28.602",
+    "05:41.681"
+   ],
+   "commit": "05:39.234",
+   "commit_before_speech_end_ms": 4246,
+   "next_speech_after_action_ms": 3803
+  },
+  {
+   "id": "mp0502",
+   "speech": [
+    "05:45.484",
+    "06:16.205"
+   ],
+   "action": [
+    "05:45.485",
+    "05:52.564"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 24944
+  },
+  {
+   "id": "mp0503",
+   "speech": [
+    "06:17.508",
+    "06:46.061"
+   ]
+  },
+  {
+   "id": "mp0601",
+   "speech": [
+    "06:48.354",
+    "07:17.273"
+   ],
+   "action": [
+    "06:48.358",
+    "07:10.677"
+   ],
+   "commit": "06:56.402",
+   "commit_before_speech_end_ms": 20871,
+   "next_speech_after_action_ms": 7904
+  },
+  {
+   "id": "mp0602",
+   "speech": [
+    "07:18.581",
+    "07:49.720"
+   ],
+   "action": [
+    "07:18.581",
+    "07:20.973"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 30047
+  },
+  {
+   "id": "mp0603",
+   "speech": [
+    "07:51.020",
+    "08:23.021"
+   ]
+  },
+  {
+   "id": "mp0701",
+   "speech": [
+    "08:25.333",
+    "08:49.732"
+   ],
+   "action": [
+    "08:25.334",
+    "08:47.124"
+   ],
+   "commit": "08:37.440",
+   "commit_before_speech_end_ms": 12292,
+   "next_speech_after_action_ms": 3908
+  },
+  {
+   "id": "mp0702",
+   "speech": [
+    "08:51.032",
+    "09:34.945"
+   ],
+   "action": [
+    "08:51.035",
+    "09:30.280"
+   ],
+   "commit": "09:02.853",
+   "commit_before_speech_end_ms": 32092,
+   "next_speech_after_action_ms": 5973
+  },
+  {
+   "id": "mp0703",
+   "speech": [
+    "09:36.253",
+    "10:01.279"
+   ],
+   "action": [
+    "09:36.257",
+    "09:46.743"
+   ],
+   "commit": "09:40.970",
+   "commit_before_speech_end_ms": 20309,
+   "next_speech_after_action_ms": 15838
+  },
+  {
+   "id": "mp0704",
+   "speech": [
+    "10:02.581",
+    "10:33.851"
+   ],
+   "action": [
+    "10:02.582",
+    "10:06.550"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 29628
+  },
+  {
+   "id": "mp0801",
+   "speech": [
+    "10:36.179",
+    "11:03.609"
+   ]
+  },
+  {
+   "id": "mp0802",
+   "speech": [
+    "11:04.920",
+    "11:11.400"
+   ]
+  }
+ ],
+ "clicks": [
+  {
+   "segment": "p0605-1",
+   "x": 228,
+   "y": 240,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-1",
+   "x": 205.0000114440918,
+   "y": 272,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-1",
+   "x": 443.4583435058594,
+   "y": 287.6666717529297,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-2",
+   "x": 205.0000114440918,
+   "y": 304,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-3",
+   "x": 371.94793701171875,
+   "y": 242.6666717529297,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-3",
+   "x": 1220.0000457763672,
+   "y": 279.3333435058594,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-3",
+   "x": 679.3333740234375,
+   "y": 313.3958435058594,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-4c",
+   "x": 388.3958435058594,
+   "y": 313.3333435058594,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-4c",
+   "x": 1220.0000610351562,
+   "y": 351.0000228881836,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-4c",
+   "x": 1203.3333740234375,
+   "y": 446.3333435058594,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-4c",
+   "x": 1203.3333740234375,
+   "y": 554.7291870117188,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-4c",
+   "x": 1203.3333740234375,
+   "y": 316.3333435058594,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-4c",
+   "x": 1203.3333740234375,
+   "y": 424.72918701171875,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-5c",
+   "x": 1203.3333740234375,
+   "y": 316.3333435058594,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-5c",
+   "x": 1203.3333740234375,
+   "y": 424.72918701171875,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-6b",
+   "x": 371.94793701171875,
+   "y": 63.33333396911621,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-7b",
+   "x": 729.0833740234375,
+   "y": 216.6666717529297,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-7b",
+   "x": 880.6666870117188,
+   "y": 288.3333435058594,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-7b",
+   "x": 875.0521240234375,
+   "y": 488.1666669845581,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "p0605-7b",
+   "x": 676.8229179382324,
+   "y": 104.39583587646484,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  }
+ ],
+ "motion_summary": {
+  "count": 61,
+  "page_count": 0,
+  "max_gap_ms_max": null,
+  "start_delay_max_ms": null,
+  "over_100ms": []
+ },
+ "motions": [
+  {
+   "segment": "p0605-1",
+   "mode": "overlay",
+   "start_ms": 13546,
+   "duration_ms": 310,
+   "planned_ms": 310,
+   "frames": 11,
+   "start_delay_ms": 14,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-1",
+   "mode": "overlay",
+   "start_ms": 15705,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 5,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-1",
+   "mode": "overlay",
+   "start_ms": 19966,
+   "duration_ms": 296,
+   "planned_ms": 296,
+   "frames": 16,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-1",
+   "mode": "overlay",
+   "start_ms": 24939,
+   "duration_ms": 449,
+   "planned_ms": 449,
+   "frames": 23,
+   "start_delay_ms": 4,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-1",
+   "mode": "overlay",
+   "start_ms": 29631,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 12,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-1",
+   "mode": "overlay",
+   "start_ms": 30618,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-2",
+   "mode": "overlay",
+   "start_ms": 66736,
+   "duration_ms": 548,
+   "planned_ms": 548,
+   "frames": 24,
+   "start_delay_ms": 21,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-2",
+   "mode": "overlay",
+   "start_ms": 71261,
+   "duration_ms": 283,
+   "planned_ms": 283,
+   "frames": 15,
+   "start_delay_ms": 13,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-2",
+   "mode": "overlay",
+   "start_ms": 74469,
+   "duration_ms": 296,
+   "planned_ms": 296,
+   "frames": 13,
+   "start_delay_ms": 5,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-2",
+   "mode": "overlay",
+   "start_ms": 78274,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 33,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-2",
+   "mode": "overlay",
+   "start_ms": 79983,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-2",
+   "mode": "overlay",
+   "start_ms": 81064,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 16,
+   "start_delay_ms": 9,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "p0605-2",
+   "mode": "overlay",
+   "start_ms": 82411,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 12,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-2",
+   "mode": "overlay",
+   "start_ms": 83739,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 1,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 105324,
+   "duration_ms": 272,
+   "planned_ms": 272,
+   "frames": 14,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 112222,
+   "duration_ms": 352,
+   "planned_ms": 352,
+   "frames": 20,
+   "start_delay_ms": 13,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 124895,
+   "duration_ms": 275,
+   "planned_ms": 275,
+   "frames": 17,
+   "start_delay_ms": 6,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 129100,
+   "duration_ms": 297,
+   "planned_ms": 297,
+   "frames": 16,
+   "start_delay_ms": 1,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 131983,
+   "duration_ms": 296,
+   "planned_ms": 296,
+   "frames": 14,
+   "start_delay_ms": 1,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 161106,
+   "duration_ms": 450,
+   "planned_ms": 450,
+   "frames": 12,
+   "start_delay_ms": 44,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 164376,
+   "duration_ms": 347,
+   "planned_ms": 347,
+   "frames": 13,
+   "start_delay_ms": 7,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 167536,
+   "duration_ms": 270,
+   "planned_ms": 270,
+   "frames": 10,
+   "start_delay_ms": 14,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 173423,
+   "duration_ms": 292,
+   "planned_ms": 292,
+   "frames": 8,
+   "start_delay_ms": 10,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 190025,
+   "duration_ms": 278,
+   "planned_ms": 278,
+   "frames": 14,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 191861,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 4,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-3",
+   "mode": "overlay",
+   "start_ms": 194428,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 4,
+   "max_gap_ms": 39
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 240030,
+   "duration_ms": 484,
+   "planned_ms": 484,
+   "frames": 18,
+   "start_delay_ms": 11,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 244855,
+   "duration_ms": 533,
+   "planned_ms": 533,
+   "frames": 17,
+   "start_delay_ms": 3,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 255889,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 5,
+   "start_delay_ms": 18,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 258656,
+   "duration_ms": 344,
+   "planned_ms": 344,
+   "frames": 9,
+   "start_delay_ms": 1,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 268989,
+   "duration_ms": 331,
+   "planned_ms": 331,
+   "frames": 13,
+   "start_delay_ms": 1,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 271590,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 8,
+   "start_delay_ms": 33,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 275576,
+   "duration_ms": 384,
+   "planned_ms": 384,
+   "frames": 12,
+   "start_delay_ms": 30,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 280686,
+   "duration_ms": 364,
+   "planned_ms": 364,
+   "frames": 11,
+   "start_delay_ms": 20,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 285451,
+   "duration_ms": 321,
+   "planned_ms": 321,
+   "frames": 9,
+   "start_delay_ms": 5,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 308690,
+   "duration_ms": 332,
+   "planned_ms": 332,
+   "frames": 17,
+   "start_delay_ms": 15,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 311538,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 0,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-4c",
+   "mode": "overlay",
+   "start_ms": 316989,
+   "duration_ms": 327,
+   "planned_ms": 327,
+   "frames": 10,
+   "start_delay_ms": 16,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-5c",
+   "mode": "overlay",
+   "start_ms": 338730,
+   "duration_ms": 320,
+   "planned_ms": 320,
+   "frames": 13,
+   "start_delay_ms": 27,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-5c",
+   "mode": "overlay",
+   "start_ms": 341009,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 5,
+   "start_delay_ms": 15,
+   "max_gap_ms": 129
+  },
+  {
+   "segment": "p0605-5c",
+   "mode": "overlay",
+   "start_ms": 345847,
+   "duration_ms": 362,
+   "planned_ms": 362,
+   "frames": 11,
+   "start_delay_ms": 27,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "p0605-5c",
+   "mode": "overlay",
+   "start_ms": 350157,
+   "duration_ms": 303,
+   "planned_ms": 303,
+   "frames": 11,
+   "start_delay_ms": 33,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-5c",
+   "mode": "overlay",
+   "start_ms": 352270,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-6b",
+   "mode": "overlay",
+   "start_ms": 415676,
+   "duration_ms": 539,
+   "planned_ms": 539,
+   "frames": 18,
+   "start_delay_ms": 13,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "p0605-6b",
+   "mode": "overlay",
+   "start_ms": 417942,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 30,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-6b",
+   "mode": "overlay",
+   "start_ms": 423839,
+   "duration_ms": 367,
+   "planned_ms": 367,
+   "frames": 17,
+   "start_delay_ms": 16,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-6b",
+   "mode": "overlay",
+   "start_ms": 427175,
+   "duration_ms": 366,
+   "planned_ms": 366,
+   "frames": 18,
+   "start_delay_ms": 30,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-6b",
+   "mode": "overlay",
+   "start_ms": 430364,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-6b",
+   "mode": "overlay",
+   "start_ms": 440530,
+   "duration_ms": 420,
+   "planned_ms": 420,
+   "frames": 21,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 516954,
+   "duration_ms": 269,
+   "planned_ms": 269,
+   "frames": 9,
+   "start_delay_ms": 11,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 526815,
+   "duration_ms": 273,
+   "planned_ms": 273,
+   "frames": 10,
+   "start_delay_ms": 33,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 538425,
+   "duration_ms": 328,
+   "planned_ms": 328,
+   "frames": 11,
+   "start_delay_ms": 22,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 542410,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 4,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 545247,
+   "duration_ms": 317,
+   "planned_ms": 317,
+   "frames": 12,
+   "start_delay_ms": 17,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 551585,
+   "duration_ms": 324,
+   "planned_ms": 324,
+   "frames": 10,
+   "start_delay_ms": 28,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 556185,
+   "duration_ms": 303,
+   "planned_ms": 303,
+   "frames": 6,
+   "start_delay_ms": 11,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 569992,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 10,
+   "start_delay_ms": 4,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 580375,
+   "duration_ms": 309,
+   "planned_ms": 309,
+   "frames": 6,
+   "start_delay_ms": 4,
+   "max_gap_ms": 122
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 583734,
+   "duration_ms": 373,
+   "planned_ms": 373,
+   "frames": 11,
+   "start_delay_ms": 28,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 586284,
+   "duration_ms": 437,
+   "planned_ms": 437,
+   "frames": 16,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "p0605-7b",
+   "mode": "overlay",
+   "start_ms": 606259,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 19,
+   "max_gap_ms": 33
+  }
+ ],
+ "decode": "passed",
+ "stream_end_s": {
+  "v": 671.8,
+  "a": 671.8
+ },
+ "seams": [
+  {
+   "번호": 1,
+   "시각": "01:00.767",
+   "앞": "p0605-1@60769",
+   "뒤": "p0605-2@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    42,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.003,
+   "바뀐영역": [
+    1856,
+    264,
+    1860,
+    280
+   ],
+   "화면_ok": true,
+   "그림": "이음새_01.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 2,
+   "시각": "01:41.800",
+   "앞": "p0605-2@41023",
+   "뒤": "p0605-3@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    28,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.025,
+   "바뀐영역": [
+    16,
+    36,
+    1508,
+    1044
+   ],
+   "화면_ok": true,
+   "그림": "이음새_02.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 3,
+   "시각": "03:51.700",
+   "앞": "p0605-3@129899",
+   "뒤": "p0605-4c@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    103,
+    -958
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.011,
+   "바뀐영역": [
+    16,
+    36,
+    1508,
+    1044
+   ],
+   "화면_ok": true,
+   "그림": "이음새_03.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 4,
+   "시각": "05:26.000",
+   "앞": "p0605-4c@94285",
+   "뒤": "p0605-5c@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    46,
+    -624
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.021,
+   "바뀐영역": [
+    20,
+    36,
+    1504,
+    1044
+   ],
+   "화면_ok": true,
+   "그림": "이음새_04.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 5,
+   "시각": "06:46.467",
+   "앞": "p0605-5c@80478",
+   "뒤": "p0605-6b@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    96,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.022,
+   "바뀐영역": [
+    20,
+    36,
+    1508,
+    1044
+   ],
+   "화면_ok": true,
+   "그림": "이음새_05.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 6,
+   "시각": "08:23.433",
+   "앞": "p0605-6b@96965",
+   "뒤": "p0605-7b@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    99,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.025,
+   "바뀐영역": [
+    16,
+    36,
+    1508,
+    1056
+   ],
+   "화면_ok": true,
+   "그림": "이음새_06.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 7,
+   "시각": "10:34.267",
+   "앞": "p0605-7b@130820",
+   "뒤": "p0605-8c@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    40,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.0,
+   "바뀐영역": null,
+   "화면_ok": true,
+   "그림": "이음새_07.jpg",
+   "허용": false,
+   "판정": "통과"
+  }
+ ],
+ "voice": "config audio 캐시",
+ "revoiced": [
+  "mp0401",
+  "mp0501"
+ ],
+ "not_verified": [
+  "직접 청취",
+  "사용자 재생 확인"
+ ],
+ "이름": "합본1224_06-05",
+ "도구": "포털",
+ "crf": 18,
+ "fps": 30,
+ "size": [
+  1920,
+  1080
+ ],
+ "origin": {
+  "명세": [
+   "p0605-1",
+   "p0605-2",
+   "p0605-3",
+   "p0605-4c",
+   "p0605-5c",
+   "p0605-6b",
+   "p0605-7b",
+   "p0605-8c"
+  ]
+ },
+ "음성교체": [],
+ "조각": [
+  {
+   "키": "d7028998e3e087483231c3df",
+   "도구": "포털",
+   "take": "p0605-1",
+   "from_ms": 0.0,
+   "to_ms": 60769.0,
+   "frames": 1823,
+   "mode": "overlay",
+   "part": 1,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 60769,
+   "end_url": "http://127.0.0.1:8088/#/agents",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    42
+   ],
+   "cues": [
+    {
+     "id": "mp0101",
+     "text": "이번 시간에는 MCP 서버에 어떤 도구들이 있는지 살펴보고, 그중 하나를 직접 불러 볼게요.",
+     "time": 25,
+     "duration": 6480,
+     "actionStart": 26,
+     "actionEnd": 41,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "mp0102",
+     "text": "먼저 쿨러 경보를 처리했던 에이전트를 다시 한번 볼까요? 왼쪽 메뉴에서 ‘AI 에이전트’를 펼치고 ‘에이전트 · 스킬’을 누른 다음, 가운데 목록에서 ‘냉각 긴급 대응 에이전트’를 눌러 주세요. 오른쪽을 보시면 ‘연결됨’이라고 적힌 데가 세 군데 있죠. 지식 그래프와 업무 자료, 판단 서비스예요. 이 세 개가 모두 MCP 서버입니다. 포털에서는 MCP 서버를 ‘도구 서버’라고도 불러요.",
+     "time": 7805,
+     "duration": 31688,
+     "actionStart": 7806,
+     "actionEnd": 30903,
+     "commit": 14031,
+     "segment": 1
+    },
+    {
+     "id": "mp0103",
+     "text": "이 에이전트가 쿨러 경보를 처리할 때도 여기 있는 도구들을 불러서 썼어요. 그럼 MCP 서버마다 어떤 도구가 있고, 그 도구를 부르면 어떤 답이 올까요? 먼저 우리가 직접 불러 보고, 그다음엔 에이전트가 실제로 어떻게 썼는지도 살펴보겠습니다.",
+     "time": 40793,
+     "duration": 19567,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": 1
+    }
+   ],
+   "motions": [
+    {
+     "start": 13546,
+     "end": 13856,
+     "glide": 13546,
+     "planned_ms": 310,
+     "start_delay_ms": 14,
+     "max_gap_ms": 50,
+     "frames": 11
+    },
+    {
+     "start": 15705,
+     "end": 15965,
+     "glide": 15705,
+     "planned_ms": 260,
+     "start_delay_ms": 5,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 19966,
+     "end": 20262,
+     "glide": 19966,
+     "planned_ms": 296,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 24939,
+     "end": 25388,
+     "glide": 24939,
+     "planned_ms": 449,
+     "start_delay_ms": 4,
+     "max_gap_ms": 33,
+     "frames": 23
+    },
+    {
+     "start": 29631,
+     "end": 29891,
+     "glide": 29631,
+     "planned_ms": 260,
+     "start_delay_ms": 12,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 30618,
+     "end": 30878,
+     "glide": 30618,
+     "planned_ms": 260,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 14
+    }
+   ],
+   "clicks": [
+    {
+     "x": 228,
+     "y": 240,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 205.0000114440918,
+     "y": 272,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 443.4583435058594,
+     "y": 287.6666717529297,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ]
+  },
+  {
+   "키": "96b76179c02929bde729418d",
+   "도구": "포털",
+   "take": "p0605-2",
+   "from_ms": 0.0,
+   "to_ms": 41023.0,
+   "frames": 1231,
+   "mode": "overlay",
+   "part": 2,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 41023,
+   "end_url": "http://127.0.0.1:8088/#/mcp",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    28
+   ],
+   "cues": [
+    {
+     "id": "mp0201",
+     "text": "왼쪽 메뉴에서 ‘에이전트 · 스킬’ 바로 아래에 있는 ‘도구 연결’을 눌러 주세요.",
+     "time": 1894,
+     "duration": 6400,
+     "actionStart": 1895,
+     "actionEnd": 7915,
+     "commit": 6684,
+     "segment": 2
+    },
+    {
+     "id": "mp0202",
+     "text": "가운데 목록에 MCP 서버가 다섯 개 보이죠. 이름 밑에는 도구가 몇 개씩 있는지 적혀 있어요. 아까 본 지식 그래프와 판단 서비스, 업무 자료 말고도 정비 업무 자료와 구매 업무 자료가 더 있네요. 업무 자료에 있는 도구 가운데 정비에 쓰는 것만 따로 모아 둔 게 정비 업무 자료고, 구매에 쓰는 것만 모아 둔 게 구매 업무 자료예요. 정비를 맡은 에이전트한테 구매에 쓰는 도구까지 줄 필요는 없겠죠.",
+     "time": 10300,
+     "duration": 30320,
+     "actionStart": 10301,
+     "actionEnd": 23294,
+     "commit": null,
+     "segment": 2
+    }
+   ],
+   "motions": [
+    {
+     "start": 5969,
+     "end": 6517,
+     "glide": 5969,
+     "planned_ms": 548,
+     "start_delay_ms": 21,
+     "max_gap_ms": 33,
+     "frames": 24
+    },
+    {
+     "start": 10494,
+     "end": 10777,
+     "glide": 10494,
+     "planned_ms": 283,
+     "start_delay_ms": 13,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 13702,
+     "end": 13998,
+     "glide": 13702,
+     "planned_ms": 296,
+     "start_delay_ms": 5,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 17507,
+     "end": 17767,
+     "glide": 17507,
+     "planned_ms": 260,
+     "start_delay_ms": 33,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 19216,
+     "end": 19476,
+     "glide": 19216,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 20297,
+     "end": 20557,
+     "glide": 20297,
+     "planned_ms": 260,
+     "start_delay_ms": 9,
+     "max_gap_ms": 17,
+     "frames": 16
+    },
+    {
+     "start": 21644,
+     "end": 21904,
+     "glide": 21644,
+     "planned_ms": 260,
+     "start_delay_ms": 12,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 22972,
+     "end": 23232,
+     "glide": 22972,
+     "planned_ms": 260,
+     "start_delay_ms": 1,
+     "max_gap_ms": 33,
+     "frames": 14
+    }
+   ],
+   "clicks": [
+    {
+     "x": 205.0000114440918,
+     "y": 304,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "mp0202",
+     "shape": "box",
+     "rects": [
+      [
+       288,
+       164,
+       280,
+       298
+      ]
+     ],
+     "start": 10830,
+     "end": 13702
+    }
+   ]
+  },
+  {
+   "키": "f0e49d1bcbac301543f049f0",
+   "도구": "포털",
+   "take": "p0605-3",
+   "from_ms": 0.0,
+   "to_ms": 129899.0,
+   "frames": 3897,
+   "mode": "overlay",
+   "part": 3,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 129899,
+   "end_url": "http://127.0.0.1:8088/#/mcp",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    103
+   ],
+   "cues": [
+    {
+     "id": "mp0301",
+     "text": "그럼 가운데 목록에서 ‘판단 서비스’를 눌러 보세요. 오른쪽에도 ‘판단 서비스’라고 나오죠. 그 바로 밑에 ‘HTTP 연결’이라고 돼 있어요. 이미 켜져 있는 MCP 서버에 주소로 찾아가는 방법이었죠. 그 아래에는 판단 서비스에 있는 도구 열일곱 개가 나옵니다. 맨 위에 ‘원인 진단’이 있고, 아래로 쭉 내려 보시면 ‘대안 평가’와 ‘판단 제출’도 있어요. 쿨러 경보를 처리할 때 에이전트가 쓴 도구 세 개가 다 여기 있네요. 그럼 다시 맨 위로 올라갈게요.",
+     "time": 1897,
+     "duration": 36860,
+     "actionStart": 1899,
+     "actionEnd": 37175,
+     "commit": 3971,
+     "segment": 3
+    },
+    {
+     "id": "mp0302",
+     "text": "스킬에는 ‘원인 진단’ 도구로 원인을 찾으라는 말하고 넣을 값의 이름만 적혀 있었죠. 그럼 그 값에 뭘 넣어야 하는지는 어디서 알까요? 도구마다 설명이 붙어 있어요. 그걸 읽고 아는 거예요. 우리도 한번 읽어 볼까요? ‘원인 진단’ 오른쪽에 있는 ‘써 보기’를 누르고, 그 아래 ‘에이전트가 읽는 설명 · 입력 형식’ 앞에 있는 화살표를 눌러서 펼쳐 주세요.",
+     "time": 40060,
+     "duration": 28000,
+     "actionStart": 40061,
+     "actionEnd": 66348,
+     "commit": 60086,
+     "segment": 3
+    },
+    {
+     "id": "mp0303",
+     "text": "이게 판단 서비스가 보내 준 도구 설명이에요. 좀 어렵게 적혀 있죠. 쉽게 말하면 원인 후보를 찾은 다음에 어떤 후보가 증거에 가장 잘 들어맞는지 따져서 순위를 매긴다는 얘기예요. 근거가 없으면 원인을 마음대로 정하지 말라고도 돼 있고요. 그 아래 표를 볼까요? asset에는 설비 코드를 넣고, pattern에는 어떤 경보가 울렸는지 코드로 넣으라고 돼 있죠. 우리가 도구를 만들 때도 뭘 적어 줬죠? 도구 이름을 적고, 무슨 일을 하는지, 어떤 값을 넣어야 하는지도 적어 줬잖아요. 여기서는 그 세 가지를 판단 서비스가 알려 줍니다. 그런데 에이전트는 이 설명을 읽고 거기 적힌 대로 하니까, 남이 만든 MCP 서버에 연결할 때는 우리가 먼저 설명을 끝까지 읽어 봐야 해요. 이론 시간에 봤듯이 비밀번호 파일을 읽어서 그 내용을 넣으라는 말이 중간에 숨어 있을 수도 있거든요.",
+     "time": 70060,
+     "duration": 59430,
+     "actionStart": 70062,
+     "actionEnd": 93000,
+     "commit": null,
+     "segment": 3
+    }
+   ],
+   "motions": [
+    {
+     "start": 3524,
+     "end": 3796,
+     "glide": 3524,
+     "planned_ms": 272,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 10422,
+     "end": 10774,
+     "glide": 10422,
+     "planned_ms": 352,
+     "start_delay_ms": 13,
+     "max_gap_ms": 33,
+     "frames": 20
+    },
+    {
+     "start": 23095,
+     "end": 23370,
+     "glide": 23095,
+     "planned_ms": 275,
+     "start_delay_ms": 6,
+     "max_gap_ms": 17,
+     "frames": 17
+    },
+    {
+     "start": 27300,
+     "end": 27597,
+     "glide": 27300,
+     "planned_ms": 297,
+     "start_delay_ms": 1,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 30183,
+     "end": 30479,
+     "glide": 30183,
+     "planned_ms": 296,
+     "start_delay_ms": 1,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 59306,
+     "end": 59756,
+     "glide": 59306,
+     "planned_ms": 450,
+     "start_delay_ms": 44,
+     "max_gap_ms": 83,
+     "frames": 12
+    },
+    {
+     "start": 62576,
+     "end": 62923,
+     "glide": 62576,
+     "planned_ms": 347,
+     "start_delay_ms": 7,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 65736,
+     "end": 66006,
+     "glide": 65736,
+     "planned_ms": 270,
+     "start_delay_ms": 14,
+     "max_gap_ms": 50,
+     "frames": 10
+    },
+    {
+     "start": 71623,
+     "end": 71915,
+     "glide": 71623,
+     "planned_ms": 292,
+     "start_delay_ms": 10,
+     "max_gap_ms": 67,
+     "frames": 8
+    },
+    {
+     "start": 88225,
+     "end": 88503,
+     "glide": 88225,
+     "planned_ms": 278,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 90061,
+     "end": 90321,
+     "glide": 90061,
+     "planned_ms": 260,
+     "start_delay_ms": 4,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 92628,
+     "end": 92888,
+     "glide": 92628,
+     "planned_ms": 260,
+     "start_delay_ms": 4,
+     "max_gap_ms": 39,
+     "frames": 9
+    }
+   ],
+   "clicks": [
+    {
+     "x": 371.94793701171875,
+     "y": 242.6666717529297,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1220.0000457763672,
+     "y": 279.3333435058594,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 679.3333740234375,
+     "y": 313.3958435058594,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "mp0301",
+     "shape": "underline",
+     "rects": [
+      [
+       682.44,
+       197.33,
+       62.55,
+       16.67
+      ]
+     ],
+     "start": 10808,
+     "end": 23095
+    },
+    {
+     "cue": "mp0303",
+     "shape": "box",
+     "rects": [
+      [
+       637.33,
+       190.06,
+       586,
+       111.98
+      ]
+     ],
+     "start": 72041,
+     "end": 88225
+    },
+    {
+     "cue": "mp0303",
+     "shape": "band",
+     "rects": [
+      [
+       803.41,
+       391.32,
+       254.39,
+       17.33
+      ]
+     ],
+     "start": 90389,
+     "end": 93000
+    },
+    {
+     "cue": "mp0303",
+     "shape": "band",
+     "rects": [
+      [
+       803.41,
+       435.32,
+       279.72,
+       17.33
+      ]
+     ],
+     "start": 93000,
+     "end": 129490
+    }
+   ]
+  },
+  {
+   "키": "5b0f2cdca6be27fe11516eda",
+   "도구": "포털",
+   "take": "p0605-4c",
+   "from_ms": 0.0,
+   "to_ms": 94285.0,
+   "frames": 2829,
+   "mode": "overlay",
+   "part": null,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 94285,
+   "end_url": "http://127.0.0.1:8088/#/mcp",
+   "end_tab": null,
+   "edge_age": [
+    -958,
+    46
+   ],
+   "cues": [
+    {
+     "id": "mp0401",
+     "text": "이제 우리가 직접 도구를 하나 불러 볼게요. 가운데 목록에서 ‘정비 업무 자료’를 누르고, 오른쪽에서 ‘정비 이력 조회’ 옆에 있는 ‘써 보기’를 눌러 주세요. 어느 설비인지 알려 주면 그동안 그 설비에 어떤 정비를 했는지 찾아 주는 도구예요.",
+     "time": 2928,
+     "duration": 18888,
+     "actionStart": 2941,
+     "actionEnd": 14205,
+     "commit": 9014,
+     "segment": null
+    },
+    {
+     "id": "mp0402",
+     "text": "설비 코드를 넣는 칸이 나왔죠. 그 위에 괄호 안을 보시면 1호기부터 3호기까지 설비 코드가 적혀 있어요. 먼저 1호기부터 볼까요? 1호기 코드인 HYD-01을 입력하고 ‘실행해 보기’를 눌러 주세요.",
+     "time": 23817,
+     "duration": 18496,
+     "actionStart": 23821,
+     "actionEnd": 40594,
+     "commit": 37783,
+     "segment": null
+    },
+    {
+     "id": "mp0403",
+     "text": "‘결과를 받았습니다’라고 나오네요. 영어로 적힌 부분은 일단 지나가고, records라고 적힌 표가 나올 때까지 아래로 내려 보세요. 여기 보이는 게 1호기 정비 이력이에요. 쿨러 핀을 며칠 전에 세척했는지도 나와 있죠. 에이전트도 이 도구를 불러서 1호기 정비 이력을 조회하면 우리랑 똑같은 답을 받아요. 그걸 읽고 다음에 뭘 할지 정하는 겁니다.",
+     "time": 43618,
+     "duration": 26228,
+     "actionStart": 43619,
+     "actionEnd": 54300,
+     "commit": null,
+     "segment": null
+    },
+    {
+     "id": "mp0404",
+     "text": "이번엔 3호기 정비 이력도 볼까요? 다시 설비 코드를 넣는 칸으로 올라가서 맨 끝 숫자를 3으로 바꿔 주세요. ‘실행해 보기’를 다시 누르고 records 표까지 내려가 보세요. 3호기 정비 이력이 나왔네요. 같은 도구를 썼는데 설비 코드만 바꿔 넣으니까 다른 설비의 기록을 찾아 주죠.",
+     "time": 71152,
+     "duration": 22720,
+     "actionStart": 71153,
+     "actionEnd": 85698,
+     "commit": 77499,
+     "segment": null
+    }
+   ],
+   "motions": [
+    {
+     "start": 8330,
+     "end": 8814,
+     "glide": 8330,
+     "planned_ms": 484,
+     "start_delay_ms": 11,
+     "max_gap_ms": 50,
+     "frames": 18
+    },
+    {
+     "start": 13155,
+     "end": 13688,
+     "glide": 13155,
+     "planned_ms": 533,
+     "start_delay_ms": 3,
+     "max_gap_ms": 50,
+     "frames": 17
+    },
+    {
+     "start": 24189,
+     "end": 24449,
+     "glide": 24189,
+     "planned_ms": 260,
+     "start_delay_ms": 18,
+     "max_gap_ms": 83,
+     "frames": 5
+    },
+    {
+     "start": 26956,
+     "end": 27300,
+     "glide": 26956,
+     "planned_ms": 344,
+     "start_delay_ms": 1,
+     "max_gap_ms": 83,
+     "frames": 9
+    },
+    {
+     "start": 37289,
+     "end": 37620,
+     "glide": 37289,
+     "planned_ms": 331,
+     "start_delay_ms": 1,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 39890,
+     "end": 40150,
+     "glide": 39890,
+     "planned_ms": 260,
+     "start_delay_ms": 33,
+     "max_gap_ms": 50,
+     "frames": 8
+    },
+    {
+     "start": 43876,
+     "end": 44260,
+     "glide": 43876,
+     "planned_ms": 384,
+     "start_delay_ms": 30,
+     "max_gap_ms": 67,
+     "frames": 12
+    },
+    {
+     "start": 48986,
+     "end": 49350,
+     "glide": 48986,
+     "planned_ms": 364,
+     "start_delay_ms": 20,
+     "max_gap_ms": 50,
+     "frames": 11
+    },
+    {
+     "start": 53751,
+     "end": 54072,
+     "glide": 53751,
+     "planned_ms": 321,
+     "start_delay_ms": 5,
+     "max_gap_ms": 83,
+     "frames": 9
+    },
+    {
+     "start": 76990,
+     "end": 77322,
+     "glide": 76990,
+     "planned_ms": 332,
+     "start_delay_ms": 15,
+     "max_gap_ms": 33,
+     "frames": 17
+    },
+    {
+     "start": 79838,
+     "end": 80098,
+     "glide": 79838,
+     "planned_ms": 260,
+     "start_delay_ms": 0,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 85289,
+     "end": 85616,
+     "glide": 85289,
+     "planned_ms": 327,
+     "start_delay_ms": 16,
+     "max_gap_ms": 50,
+     "frames": 10
+    }
+   ],
+   "clicks": [
+    {
+     "x": 388.3958435058594,
+     "y": 313.3333435058594,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1220.0000610351562,
+     "y": 351.0000228881836,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1203.3333740234375,
+     "y": 446.3333435058594,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1203.3333740234375,
+     "y": 554.7291870117188,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1203.3333740234375,
+     "y": 316.3333435058594,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1203.3333740234375,
+     "y": 424.72918701171875,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "mp0402",
+     "shape": "underline",
+     "rects": [
+      [
+       696.94,
+       403.67,
+       175.73,
+       16.67
+      ]
+     ],
+     "start": 27568,
+     "end": 37067
+    },
+    {
+     "cue": "mp0403",
+     "shape": "underline",
+     "rects": [
+      [
+       637.33,
+       610.19,
+       106.47,
+       17.33
+      ]
+     ],
+     "start": 44327,
+     "end": 46033
+    },
+    {
+     "cue": "mp0403",
+     "shape": "box",
+     "rects": [
+      [
+       654,
+       231.58,
+       552.67,
+       216
+      ]
+     ],
+     "start": 54300,
+     "end": 71167
+    },
+    {
+     "cue": "mp0403",
+     "shape": "band",
+     "rects": [
+      [
+       1036.0,
+       238.66666666666666,
+       67.33333333333333,
+       200.66666666666666
+      ]
+     ],
+     "start": 57678.0,
+     "end": 60138.0
+    },
+    {
+     "cue": "mp0404",
+     "shape": "box",
+     "rects": [
+      [
+       654,
+       231.58,
+       552.67,
+       84
+      ]
+     ],
+     "start": 85698,
+     "end": 93872
+    }
+   ]
+  },
+  {
+   "키": "1b2666e58a5a2f8bb41397b4",
+   "도구": "포털",
+   "take": "p0605-5c",
+   "from_ms": 0.0,
+   "to_ms": 80478.0,
+   "frames": 2414,
+   "mode": "overlay",
+   "part": null,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 80478,
+   "end_url": "http://127.0.0.1:8088/#/mcp",
+   "end_tab": null,
+   "edge_age": [
+    -624,
+    96
+   ],
+   "cues": [
+    {
+     "id": "mp0501",
+     "text": "그럼 여기에 없는 설비 코드를 넣으면 어떻게 될까요? 에이전트도 가끔 값을 잘못 넣을 때가 있으니까 우리도 한번 해 볼게요. 맨 끝 숫자를 9로 바꾸고 ‘실행해 보기’를 눌러 보세요.",
+     "time": 2600,
+     "duration": 14880,
+     "actionStart": 2602,
+     "actionEnd": 15681,
+     "commit": 13234,
+     "segment": null
+    },
+    {
+     "id": "mp0502",
+     "text": "‘도구가 오류를 돌려줬습니다’라고 뜨네요. 그 아래를 보시면 9호기 자료가 없다고 하면서 어떤 설비 코드를 쓸 수 있는지도 알려 줘요. 1호기, 2호기, 3호기죠. 그런데 아무 설명 없이 표만 텅 비어 있었다면 어땠을까요? 에이전트는 9호기가 있긴 한데 그동안 정비를 한 번도 안 했다고 생각할 수도 있겠죠. 이렇게 왜 오류가 났는지 알려 주면 에이전트가 설비 코드를 고쳐서 도구를 다시 부를 수 있어요.",
+     "time": 19484,
+     "duration": 30721,
+     "actionStart": 19485,
+     "actionEnd": 26564,
+     "commit": null,
+     "segment": null
+    },
+    {
+     "id": "mp0503",
+     "text": "지금은 정비 업무 자료에서 9호기 자료가 없다고 답을 해 줬어요. 그런데 MCP 서버가 아예 꺼져 있으면 답을 받을 수가 없죠. 이럴 때는 뭐라고 해야 한다고 했죠? 자료가 없다고 하면 안 돼요. 자료가 있는지 확인하지 못했다고 해야 합니다. 에이전트가 정말 그렇게 답하는지는 다음 VS Code 실습에서 MCP 서버를 켜지 않고 한번 확인해 볼게요.",
+     "time": 51508,
+     "duration": 28553,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": null
+    }
+   ],
+   "motions": [
+    {
+     "start": 12730,
+     "end": 13050,
+     "glide": 12730,
+     "planned_ms": 320,
+     "start_delay_ms": 27,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 15009,
+     "end": 15269,
+     "glide": 15009,
+     "planned_ms": 260,
+     "start_delay_ms": 15,
+     "max_gap_ms": 129,
+     "frames": 5
+    },
+    {
+     "start": 19847,
+     "end": 20209,
+     "glide": 19847,
+     "planned_ms": 362,
+     "start_delay_ms": 27,
+     "max_gap_ms": 83,
+     "frames": 11
+    },
+    {
+     "start": 24157,
+     "end": 24460,
+     "glide": 24157,
+     "planned_ms": 303,
+     "start_delay_ms": 33,
+     "max_gap_ms": 50,
+     "frames": 11
+    },
+    {
+     "start": 26270,
+     "end": 26530,
+     "glide": 26270,
+     "planned_ms": 260,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 12
+    }
+   ],
+   "clicks": [
+    {
+     "x": 1203.3333740234375,
+     "y": 316.3333435058594,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1203.3333740234375,
+     "y": 424.72918701171875,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "mp0502",
+     "shape": "underline",
+     "rects": [
+      [
+       637.33,
+       480.19,
+       161.45,
+       17.33
+      ]
+     ],
+     "start": 20270,
+     "end": 24513
+    },
+    {
+     "cue": "mp0502",
+     "shape": "band",
+     "rects": [
+      [
+       866.5,
+       614.92,
+       152.65,
+       17.33
+      ]
+     ],
+     "start": 24513,
+     "end": 52314
+    },
+    {
+     "cue": "mp0502",
+     "shape": "band",
+     "rects": [
+      [
+       798.76,
+       638.92,
+       183.95,
+       17.33
+      ]
+     ],
+     "start": 26564,
+     "end": 52314
+    }
+   ]
+  },
+  {
+   "키": "11a3dbf85984f2b994239e1f",
+   "도구": "포털",
+   "take": "p0605-6b",
+   "from_ms": 0.0,
+   "to_ms": 96965.0,
+   "frames": 2909,
+   "mode": "overlay",
+   "part": 6,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 96965,
+   "end_url": "http://127.0.0.1:8088/#/mcp",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    99
+   ],
+   "cues": [
+    {
+     "id": "mp0601",
+     "text": "이번엔 에이전트가 추천안을 올릴 때 썼던 ‘판단 제출’도 한번 불러 볼까요? 가운데 목록에서 ‘판단 서비스’를 다시 누르고, 오른쪽에 있는 도구 목록을 아래로 쭉 내려 보세요. ‘판단 제출’ 옆에 ‘써 보기 불가’라고 적혀 있고, 오른쪽에 ‘써 보기’ 단추도 흐리게 보이죠. 그 바로 아래에 이유가 나와 있어요. 쓰기 도구라서 여기서는 불러 볼 수 없다고 돼 있네요.",
+     "time": 1887,
+     "duration": 28919,
+     "actionStart": 1891,
+     "actionEnd": 24210,
+     "commit": 9935,
+     "segment": 6
+    },
+    {
+     "id": "mp0602",
+     "text": "조금 더 내려 보세요. ‘구매 판단 등록’도 ‘써 보기’ 단추가 흐리게 돼 있죠. 이 두 도구는 한 번 부를 때마다 판단이 한 건씩 새로 저장돼요. 우리가 연습 삼아 눌러 본 것까지 실제 판단으로 저장되면 곤란하겠죠. 그래서 여기서는 두 도구를 불러 볼 수 없게 해 둔 거예요. 그런데 쿨러 경보를 처리할 때 에이전트는 분명히 ‘판단 제출’을 썼잖아요. 에이전트는 어떻게 쓸 수 있었을까요?",
+     "time": 32114,
+     "duration": 31139,
+     "actionStart": 32114,
+     "actionEnd": 34506,
+     "commit": null,
+     "segment": 6
+    },
+    {
+     "id": "mp0603",
+     "text": "에이전트가 추천안을 올렸다고 해서 설비가 바로 움직이지는 않죠. 사람이 추천안을 보고 승인해야 설비가 움직입니다. 그래서 에이전트한테는 ‘판단 제출’을 쓸 수 있게 해 둔 거예요. 이렇게 같은 도구라도 누구에게 쓰게 할지는 MCP 서버에 연결하는 쪽에서 고를 수 있어요. 여기서는 포털이 ‘써 보기’를 막아 뒀죠. 다음 실습에서 우리 에이전트를 MCP 서버에 연결할 때는 허용 목록에 넣어 둔 도구만 쓸 수 있게 할 거예요.",
+     "time": 64553,
+     "duration": 32001,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": 6
+    }
+   ],
+   "motions": [
+    {
+     "start": 9209,
+     "end": 9748,
+     "glide": 9209,
+     "planned_ms": 539,
+     "start_delay_ms": 13,
+     "max_gap_ms": 83,
+     "frames": 18
+    },
+    {
+     "start": 11475,
+     "end": 11735,
+     "glide": 11475,
+     "planned_ms": 260,
+     "start_delay_ms": 30,
+     "max_gap_ms": 33,
+     "frames": 9
+    },
+    {
+     "start": 17372,
+     "end": 17739,
+     "glide": 17372,
+     "planned_ms": 367,
+     "start_delay_ms": 16,
+     "max_gap_ms": 33,
+     "frames": 17
+    },
+    {
+     "start": 20708,
+     "end": 21074,
+     "glide": 20708,
+     "planned_ms": 366,
+     "start_delay_ms": 30,
+     "max_gap_ms": 33,
+     "frames": 18
+    },
+    {
+     "start": 23897,
+     "end": 24157,
+     "glide": 23897,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 34063,
+     "end": 34483,
+     "glide": 34063,
+     "planned_ms": 420,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 21
+    }
+   ],
+   "clicks": [
+    {
+     "x": 371.94793701171875,
+     "y": 63.33333396911621,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "mp0601",
+     "shape": "box",
+     "rects": [
+      [
+       679.42,
+       259.17,
+       77.9,
+       22
+      ]
+     ],
+     "start": 17805,
+     "end": 20708
+    },
+    {
+     "cue": "mp0601",
+     "shape": "band",
+     "rects": [
+      [
+       620.67,
+       305.17,
+       512.91,
+       20
+      ]
+     ],
+     "start": 24209,
+     "end": 32142
+    }
+   ]
+  },
+  {
+   "키": "d01aa0332a3610f829983ea0",
+   "도구": "포털",
+   "take": "p0605-7b",
+   "from_ms": 0.0,
+   "to_ms": 130820.0,
+   "frames": 3925,
+   "mode": "overlay",
+   "part": 7,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 130820,
+   "end_url": "http://127.0.0.1:8088/#/instances/c3_cooling.47d6b75e-5227-480c-bed1-3af5ab11c533/task/945e2ec7-6b7e-42b9-9ddd-228912034d04",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    40
+   ],
+   "cues": [
+    {
+     "id": "mp0701",
+     "text": "그럼 에이전트가 실제로 ‘판단 서비스’에 있는 도구를 어떻게 썼는지 볼까요? 화면을 다시 맨 위로 올리고, 오른쪽에서 ‘판단 서비스’ 아래에 있는 ‘호출 기록’을 눌러 주세요. 에이전트가 도구를 부를 때마다 어떤 값을 넣고 어떤 답을 받았는지 여기에 기록이 남아요. 맨 위에 있는 게 가장 최근 기록입니다.",
+     "time": 1900,
+     "duration": 24399,
+     "actionStart": 1901,
+     "actionEnd": 23691,
+     "commit": 14007,
+     "segment": 7
+    },
+    {
+     "id": "mp0702",
+     "text": "여러 도구를 부른 기록이 섞여 있네요. 이 중에서 ‘원인 진단’을 부른 기록만 한번 볼게요. 위쪽에 ‘도구’ 바로 밑에 있는 ‘전체’를 누르고 ‘원인 진단’을 골라 주세요. ‘냉각 긴급 대응’이라고 적힌 1호기 기록이 보이죠. 그 밑에 ‘입력’을 보세요. asset에는 1호기 코드인 HYD-01이 들어 있고, pattern에는 쿨러 성능 저하 경보라는 뜻의 영어가 들어 있어요. 아까 우리가 설비 코드를 넣고 도구를 불렀죠. 에이전트도 이렇게 필요한 값을 넣어서 도구를 부른 겁니다. 그 아래 ‘결과’에 판단 서비스가 보내 준 답이 나와 있고요.",
+     "time": 27599,
+     "duration": 43913,
+     "actionStart": 27602,
+     "actionEnd": 66847,
+     "commit": 39420,
+     "segment": 7
+    },
+    {
+     "id": "mp0703",
+     "text": "그럼 이 답이 처리 건에는 어떻게 나오는지 볼까요? ‘처리 건에서 보기’를 누르고 위쪽에 있는 ‘실행 기록’을 눌러 주세요. ‘원인 진단을 마쳤습니다’라고 적힌 줄이 보이죠. 그 바로 밑에 뭐가 가장 유력한 원인이라고 돼 있나요? 쿨러 핀 오염이죠. 방금 본 판단 서비스의 답을 여기서는 이렇게 보여 주는 거예요.",
+     "time": 72820,
+     "duration": 25026,
+     "actionStart": 72824,
+     "actionEnd": 83310,
+     "commit": 77537,
+     "segment": 7
+    },
+    {
+     "id": "mp0704",
+     "text": "그럼 원인을 진단하기 전에 에이전트가 뭘 했는지 바로 윗줄을 보세요. 스킬 문서를 읽었다고 돼 있죠. 에이전트는 이 경보에 맞는 스킬을 읽고 ‘원인 진단’부터 해야 한다는 걸 알았어요. 그래서 도구 설명에 나온 대로 설비 코드와 어떤 경보인지를 넣어서 불렀죠. 그러자 판단 서비스가 원인을 찾아서 알려 준 겁니다. 이렇게 일하는 방법은 스킬에 적혀 있고, 그 일을 할 때 쓰는 도구는 MCP 서버에 있어요.",
+     "time": 99148,
+     "duration": 31270,
+     "actionStart": 99149,
+     "actionEnd": 103117,
+     "commit": null,
+     "segment": 7
+    }
+   ],
+   "motions": [
+    {
+     "start": 13521,
+     "end": 13790,
+     "glide": 13521,
+     "planned_ms": 269,
+     "start_delay_ms": 11,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 23382,
+     "end": 23655,
+     "glide": 23382,
+     "planned_ms": 273,
+     "start_delay_ms": 33,
+     "max_gap_ms": 33,
+     "frames": 10
+    },
+    {
+     "start": 34992,
+     "end": 35320,
+     "glide": 34992,
+     "planned_ms": 328,
+     "start_delay_ms": 22,
+     "max_gap_ms": 50,
+     "frames": 11
+    },
+    {
+     "start": 38977,
+     "end": 39237,
+     "glide": 38977,
+     "planned_ms": 260,
+     "start_delay_ms": 4,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 41814,
+     "end": 42131,
+     "glide": 41814,
+     "planned_ms": 317,
+     "start_delay_ms": 17,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 48152,
+     "end": 48476,
+     "glide": 48152,
+     "planned_ms": 324,
+     "start_delay_ms": 28,
+     "max_gap_ms": 83,
+     "frames": 10
+    },
+    {
+     "start": 52752,
+     "end": 53055,
+     "glide": 52752,
+     "planned_ms": 303,
+     "start_delay_ms": 11,
+     "max_gap_ms": 100,
+     "frames": 6
+    },
+    {
+     "start": 66559,
+     "end": 66819,
+     "glide": 66559,
+     "planned_ms": 260,
+     "start_delay_ms": 4,
+     "max_gap_ms": 50,
+     "frames": 10
+    },
+    {
+     "start": 76942,
+     "end": 77251,
+     "glide": 76942,
+     "planned_ms": 309,
+     "start_delay_ms": 4,
+     "max_gap_ms": 122,
+     "frames": 6
+    },
+    {
+     "start": 80301,
+     "end": 80674,
+     "glide": 80301,
+     "planned_ms": 373,
+     "start_delay_ms": 28,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 82851,
+     "end": 83288,
+     "glide": 82851,
+     "planned_ms": 437,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 102826,
+     "end": 103086,
+     "glide": 102826,
+     "planned_ms": 260,
+     "start_delay_ms": 19,
+     "max_gap_ms": 33,
+     "frames": 13
+    }
+   ],
+   "clicks": [
+    {
+     "x": 729.0833740234375,
+     "y": 216.6666717529297,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 880.6666870117188,
+     "y": 288.3333435058594,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 875.0521240234375,
+     "y": 488.1666669845581,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 676.8229179382324,
+     "y": 104.39583587646484,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "mp0702",
+     "shape": "underline",
+     "rects": [
+      [
+       650.67,
+       354.33,
+       262.52,
+       16
+      ]
+     ],
+     "start": 42188,
+     "end": 48549
+    },
+    {
+     "cue": "mp0702",
+     "shape": "band",
+     "rects": [
+      [
+       855.46,
+       380.67,
+       46.81,
+       17.33
+      ]
+     ],
+     "start": 48549,
+     "end": 53334
+    },
+    {
+     "cue": "mp0702",
+     "shape": "band",
+     "rects": [
+      [
+       1019.26,
+       380.67,
+       140.41,
+       17.33
+      ]
+     ],
+     "start": 53334,
+     "end": 66559
+    },
+    {
+     "cue": "mp0703",
+     "shape": "band",
+     "rects": [
+      [
+       584,
+       192.06,
+       672,
+       52
+      ]
+     ],
+     "start": 83310,
+     "end": 103117
+    },
+    {
+     "cue": "mp0704",
+     "shape": "box",
+     "rects": [
+      [
+       584,
+       140.06,
+       672,
+       52
+      ]
+     ],
+     "start": 103117,
+     "end": 130418
+    }
+   ]
+  },
+  {
+   "키": "12bf053edcc062808077b8ee",
+   "도구": "포털",
+   "take": "p0605-8c",
+   "from_ms": 0.0,
+   "to_ms": 37547.0,
+   "frames": 1126,
+   "mode": "overlay",
+   "part": null,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 37547,
+   "end_url": "http://127.0.0.1:8088/#/instances/c3_cooling.47d6b75e-5227-480c-bed1-3af5ab11c533/task/945e2ec7-6b7e-42b9-9ddd-228912034d04",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    37500
+   ],
+   "cues": [
+    {
+     "id": "mp0801",
+     "text": "이번 시간에 본 걸 정리해 볼게요. 우리는 정비 업무 자료에 있는 도구로 정비 이력을 찾아봤고, 에이전트는 판단 서비스에 있는 도구로 쿨러 경보가 울린 원인을 찾았죠. 하는 일은 서로 달라도 도구를 쓰는 방법은 똑같았어요. 목록에서 도구를 고르고, 필요한 값을 넣어서 부른 다음, 답을 받았습니다. 둘 다 MCP라는 같은 약속을 따르기 때문이에요.",
+     "time": 1912,
+     "duration": 27430,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": null
+    },
+    {
+     "id": "mp0802",
+     "text": "다음 시간에는 VS Code에서 점검 기록을 찾아 주는 MCP 서버를 직접 만들어 보겠습니다.",
+     "time": 30653,
+     "duration": 6480,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": null
+    }
+   ],
+   "motions": [],
+   "clicks": []
+  }
+ ],
+ "mp4": {
+  "sha256": "33636d55b45c6838852fc16797af86696380b9bdb852ab02ed9a6313a3fb23cc",
+  "video_packets": 20154,
+  "bytes": 31974163
+ }
+}

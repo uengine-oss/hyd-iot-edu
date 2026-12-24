@@ -108,7 +108,7 @@ G.OPS = {
             P(T(f'{RES} h4.mcp-h', contains='records', nth=0), 'records라고 적힌'), H(T(f'{RES} .mcp-rows', nth=0, anchor='below', dx=220), 'box', '여기 보이는 게 1호기')],
  'mp0404': [SCROLL(IN, '이번엔 3호기', top=300), C(IN, '맨 끝 숫자를 3으로'), ['clear', IN], TYPE('HYD-03'), C(RUN, '‘실행해 보기’를 다시'), LONG(T(RES, contains='HYD-03'), 30), SCROLL(T(f'{RES} h4.mcp-h', contains='records', nth=0), 'records 표까지', top=200), H(T(f'{RES} .mcp-rows', nth=0, anchor='below', dx=220), 'box', '3호기 정비 이력이 나왔네요')],
  # 5절 없는 설비
- 'mp0501': [SCROLL(IN, '그럼 여기에 없는', top=300), C(IN, '맨 끝 숫자를 9로'), ['clear', IN], TYPE('HYD-09'), C(RUN, '‘실행해 보기’를 눌러 보세요'), LONG(T(RES, contains='도구가 오류를 돌려줬습니다'), 30)],
+ 'mp0501': [SCROLL(IN, '다시 위로', top=300), C(IN, '맨 끝 숫자를 9로'), ['clear', IN], TYPE('HYD-09'), C(RUN, '‘실행해 보기’를 눌러 보세요'), LONG(T(RES, contains='도구가 오류를 돌려줬습니다'), 30)],
  'mp0502': [H(T(RES, phrase='도구가 오류를 돌려줬습니다'), 'underline', '‘도구가 오류를 돌려줬습니다’라고'), H(T(f'{RES} .mcp-shape', phrase='그 대상의 자료가 없습니다'), 'band', '9호기 자료가 없다고'),
             H(T(f'{RES} .mcp-shape', phrase='HYD-01 · HYD-02 · HYD-03'), 'band', '어떤 설비 코드를 쓸 수', keep=True)],
  'mp0503': [],
