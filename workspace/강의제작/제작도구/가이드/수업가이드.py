@@ -60,7 +60,7 @@ h3{display:flex;gap:12px;font-size:23px;line-height:1.4;letter-spacing:-.015em;c
 .do>.lab{color:var(--c);padding-top:21px}.do>.body{background:#edf3fd;border-radius:10px;padding:22px 26px 24px}.out>.lab{color:#1a212c}
 .do ol{list-style:none;margin:0;padding:0;counter-reset:n}.do ol>li{counter-increment:n;position:relative;padding-left:44px}.do ol>li+li{margin-top:24px}.do ol>li::before{content:counter(n);position:absolute;left:0;top:2px;width:28px;height:28px;border-radius:50%;background:var(--c);color:#fff;font-weight:700;font-size:15px;display:grid;place-items:center}
 .at{display:block;font-size:15px;line-height:1.5;font-weight:700;color:var(--c)}.t{display:block;font-size:18px;font-weight:600;color:#141b26}.s{display:block;color:#4d5866;font-size:16.5px}.do u{text-decoration:none;background:#fff;border:1px solid #c6d2e6;border-radius:5px;padding:0 7px 1px;margin:0 1px;white-space:nowrap}.do code{background:#dce7fa}
-.do .copy,.do .term,.do details,.do figure,.do .pair{margin:14px 0 0}
+.do .copy,.do .term,.do details,.do figure,.do .pair{margin:14px 0 0}.out .body>.term,.out .body>.copy,.note>.term,.note>.copy{margin:4px 0 16px}
 .copy{display:flex;align-items:stretch;border:1px solid #d5dae1;border-radius:8px;overflow:hidden;background:#fff}.copy pre{flex:1;min-width:0;margin:0;padding:11px 16px;font:inherit;font-variant-ligatures:none;color:#1a212c;white-space:pre-wrap;overflow-wrap:anywhere}.cp{flex:none;width:72px;border:0;background:var(--c);color:#fff;font:600 15px/1.4 GuideSans,sans-serif;cursor:pointer}.cp:hover{background:var(--d)}
 .term{border-radius:8px;overflow:hidden;background:#1d2531;max-width:46em}.term .copy{border:0;border-radius:0;background:none}.term .copy pre{font:16.5px/1.6 Consolas,GuideSans,monospace;font-variant-ligatures:none;color:#fff}.term .cp{background:#323d4f}.term .cp:hover{background:#43516a}
 details{background:#fff;border:1px solid #cbd6ea;border-radius:8px;max-width:52em}summary{cursor:pointer;padding:10px 16px;color:var(--c);font-weight:700}details.answer .copy{border:0;border-top:1px solid #dfe6f1;border-radius:0}details.answer .copy pre{font-size:16.5px;line-height:1.75}
@@ -126,9 +126,11 @@ class Guide:
             a, t, c, d = b[:4]; mark = b[4] if len(b) > 4 else i
             if not (x1 <= a < c <= x2 and y1 <= t < d <= y2):
                 raise SystemExit(f'{name}: 상자 {b}가 자른 곳 {(x1, y1, x2, y2)} 밖이다 — {alt}')
+            if len(b) > 5 and b[5][:1] not in ('r', 'l', 'c'):
+                raise SystemExit(f'{name}: 번호 자리 {b[5]!r}는 r · l · c로 시작해야 한다 — {alt}')
             side = b[5] if len(b) > 5 else 'r' if x2 - c > (x2 - x1) * .05 else 'l' if a - x1 > (x2 - x1) * .05 else 'c'
             out += f'<i class="{side}" style="--a:{a};--b:{t};--c1:{c - a};--d1:{d - t}">' + (f'<b>{mark}</b>' if number and mark else '') + '</i>'
-        return (f'<button type="button" class="shot" style="--W:{W};--H:{H};--x:{x1};--y:{y1};--w:{x2 - x1};--h:{y2 - y1}" aria-label="{html.escape(alt)}. 누르면 크게 보입니다">'
+        return (f'<button type="button" class="shot" style="--W:{W};--H:{H};--x:{x1};--y:{y1};--w:{x2 - x1};--h:{y2 - y1}" aria-label="{html.escape(re.sub(r"[{][0-9][}] ?|[*`]", "", alt))}. 누르면 크게 보입니다">'
                 f'<span class="im {k}"></span>{out}</button>')
 
     def full(self, name, cap, boxes=(), number=True):
@@ -264,7 +266,7 @@ def unzip(g, inner, photos=('창1', '창2'), inner_box=(226, 211, 332, 243), zip
 
 
 def open_folder(g):
-    return (CODE, '[파일(File)] 메뉴에서 [폴더 열기(Open Folder)]를 누르세요.', '', g.full('1-4/23-open-folder', 'VS Code를 켜고 파일 메뉴를 연 화면', [(46, 4, 114, 42), (70, 204, 424, 240)]))
+    return (CODE, '[파일(File)] 메뉴에서 [폴더 열기(Open Folder)]를 누르세요.', '', g.full('1-4/23-open-folder', 'VS Code를 켜고 파일 메뉴를 연 화면', [(46, 4, 114, 42, 1, 'c'), (70, 204, 424, 240)]))
 
 
 def pick_folder(g, inner, more=''):
