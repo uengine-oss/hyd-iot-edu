@@ -37,7 +37,6 @@ CSS = (
     "small{color:#607269}details{border-top:1px solid #dce5df;margin-top:18px;padding-top:12px}"
     "summary{cursor:pointer}"
 )
-KEEP_ALL = frozenset()  # .env 틀도 넣는다(실전반 04-2 코드/.env — verify_packages.TEMPLATES)
 
 
 class BuildError(Exception):
@@ -166,7 +165,7 @@ def render(md: str) -> tuple[str, str, list[tuple[str, str]]]:
 
 
 def student_files(lab: Path) -> list[Path]:
-    return lab_package.student_files(lab, KEEP_ALL)
+    return lab_package.student_files(lab)
 
 
 def tree(lab: Path) -> str:
@@ -223,11 +222,11 @@ def main(argv: list[str]) -> int:
         zpath = lab.parent / f"{lab.name}.zip"
         if not check_only:
             try:
-                zpath = lab_package.pack(lab, KEEP_ALL)
+                zpath = lab_package.pack(lab)
             except ValueError as exc:
                 errors.append(str(exc))
         if zpath.exists():
-            zip_errors, notes = check_zip(zpath, lab, need=("START.md", "안내.html"), exclude_names=KEEP_ALL)
+            zip_errors, notes = check_zip(zpath, lab, need=("START.md", "안내.html"))
             errors += zip_errors
             for note in notes:
                 print("참고:", note)

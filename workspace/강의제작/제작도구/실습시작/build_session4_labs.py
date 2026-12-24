@@ -14,8 +14,7 @@ python build_session4_labs.py load --apply [--course 실전반]
   그 단계의 가이드(<랩>_실전반덧붙임_guide.html — session4_labs.extra_guide)는 실전반에만 따로 내고, 실전반 산출물의 덧붙임/ 자리(verify_packages가 보는 랩/ 밖)에 둔다.
   앞 판(v2)의 실전반 덧붙임 ZIP(<랩>_실전반덧붙임.zip — 학생이 받아 실습 ZIP을 풀었던 자리에 겹쳐 풀던 것)은 없앴다 — --apply가 그 자리에 남은 옛 ZIP을 지운다.
 - --dest는 검사용 사본을 저장소 작업/ 아래에 만들고(랩 폴더 · 가이드 · ZIP, 실전반이면 덧붙임/에 실전반 가이드까지) 목록(package-index.json)은 건드리지 않는다
-  — 녹화 전 시험(코딩랩 길 5)은 이 ZIP을 그대로 푼 폴더로 한다. --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다
-  (옛 4회차 랩 두 폴더 knowledge-extract-lab · knowledge-graph-lab은 새 판이 들어가는 커밋에서 지운다). 실전반 --apply는 통합반을 먼저 --apply한 뒤 한다.
+  — 녹화 전 시험(코딩랩 길 5)은 이 ZIP을 그대로 푼 폴더로 한다. --apply는 사본을 검사한 뒤 산출물의 그 랩 하나만 바꿔 끼우고 목록에 등록한다. 실전반 --apply는 통합반을 먼저 --apply한 뒤 한다.
 - 학생용 완성본(코딩랩 K-4)은 session4_completed.py가 만든다.
 
 판: v5(실전반 v4) — 2026-12-24 실습 ZIP에서 가이드를 뺌: 학생 가이드는 웹 하나다(제작도구/가이드의 4-4 ~ 4-7, 지침 「가이드」). 랩 폴더 옆과 덧붙임/에 짓는 `_guide.html`은

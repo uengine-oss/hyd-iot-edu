@@ -1,4 +1,4 @@
-"""단계 랩 공용 틀 — 2회차(build_labs) · 조치 판단(build_judgement_labs) · 문서 지식(build_document_labs) 세 생성기가 함께 쓴다.
+"""단계 랩 공용 틀 — 2회차(build_labs) · 조치 판단(build_judgement_labs) 두 생성기가 함께 쓴다.
 
 담는 것(공용틀_계약.md 1~6):
 - STEP_RULES: 옛 구조(START.md · 입력/ · 결과/) 랩의 작업 규칙 열 줄. 세 파일(AGENTS.md · .github/copilot-instructions.md · CLAUDE.md)에 같은 바이트.
@@ -26,7 +26,7 @@ SHOW_RESULT = (HERE/'show_result.py').read_text(encoding='utf-8')
 MARK = '제공 빈 틀'
 # LLM을 부르는 랩의 .env.example — 접속 주소와 모델 이름은 채워 주고 키만 비운다(코딩랩.md K-7). 주소는 강의 중계(main compose.yaml의
 # LLM_RELAY_URL)에 OpenAI 방식의 /v1을 붙인 것이고, 학생 폴더 llm_client.py(lab_llm.py)가 그 뒤에 /chat/completions를 붙여 부른다.
-# 생성기 둘(build_document_labs · build_session4_projects)과 verify_packages.py가 이 값을 함께 쓴다.
+# LLM을 부르는 랩의 생성기들과 verify_packages.py가 이 값을 함께 쓴다.
 ENV_KEY = 'LLM_API_KEY'
 ENV_FIXED = {'OPENAI_BASE_URL': 'https://hyd-relay-tfoskn47sa-du.a.run.app/v1', 'LLM_MODEL': 'coding'}
 ENV_EXAMPLE = (f'# 이 파일을 복사해 이름을 .env로 바꾸고, {ENV_KEY}= 뒤에 강의에서 받은 키를 붙여 넣은 뒤 저장합니다. 주소와 모델 이름은 그대로 둡니다.\n'

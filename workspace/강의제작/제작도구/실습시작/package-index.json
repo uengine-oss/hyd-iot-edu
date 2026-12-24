@@ -8,7 +8,7 @@
       "version": "2026-11-20-relations-05",
       "folder": "02회차/랩/02일차_실습1_관계조회",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/02일차_실습1_관계조회.zip",
-      "sha256": "777512ac5af2994764e26b7278b84dc00f2aaf170ff7761cc93d2c320615ec1f",
+      "sha256": "b089c329617c28c0e23b9b17a4bd317413bf4c0a308b5365bd102986d1570cf1",
       "entry": "neo4j"
     },
     {
@@ -36,16 +36,6 @@
       "guide_web": "2-4"
     },
     {
-      "id": "practical-03-manual",
-      "course": "실전반",
-      "session": "온라인 03회차",
-      "title": "포털 지식과 매뉴얼 원문 대조하기",
-      "version": "2026-10-28-s3-v4-rh3-vscode-screens",
-      "folder": "03회차/랩/03일차_실습3_매뉴얼검토",
-      "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/03일차_실습3_매뉴얼검토.zip",
-      "sha256": "6741afeeca125e57b3274cc965b1f22e85c9183ed08136e3c54dc02c66c511ff"
-    },
-    {
       "id": "practical-03-action-criteria",
       "course": "실전반",
       "session": "온라인 03회차",
@@ -58,33 +48,6 @@
       "guide_web": "3-4-plus"
     },
     {
-      "id": "practical-03-extract",
-      "course": "실전반",
-      "session": "온라인 03회차",
-      "title": "문서에서 작업 조건과 근거를 추출하는 기능 만들기",
-      "version": "2026-11-23-envkey",
-      "folder": "condition-extract-lab",
-      "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/condition-extract-lab.zip",
-      "sha256": "57ba6114431e33b740afbc8c363772ee7f3fba1bc8d305c60b303a748e1f8c9c",
-      "guide_steps": [
-        "폴더 열고 사건과 문서 확인하기",
-        "Codex와 핀 세척 원문 찾기",
-        "수업 모델 연결 확인하기",
-        "기대 항목 먼저 적기",
-        "나누는 단위와 요청 글을 한 조각으로 시험하기",
-        "문서 묶음에 실행하고 기대 · 다른 문서와 견주기",
-        "지식 후보 검토하기 — 사내 문서와 제조사 지침",
-        "이 작업에 걸린 조건의 근거 견주기",
-        "준비 · 금지 · 완료 모으기",
-        "고치고 저장해 다시 열기"
-      ],
-      "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/condition-extract-lab_guide.html",
-        "sha256": "9d6865b14cd134223f12665f378407738702dfe67e7dccc10c1710893ea54611"
-      }
-    },
-    {
       "id": "practical-03-judgement",
       "course": "실전반",
       "session": "온라인 03회차",
@@ -95,32 +58,6 @@
       "sha256": "4733e0efc3bae54c435268fdfbe032e51d8c53440f598d65d2eeb2992085b0fd",
       "layout": "project",
       "guide_web": "3-7-plus"
-    },
-    {
-      "id": "practical-03-card",
-      "course": "실전반",
-      "session": "온라인 03회차",
-      "title": "검토 지식으로 작업 확인 카드 만들기",
-      "version": "2026-11-23-envkey",
-      "folder": "work-card-lab",
-      "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/work-card-lab.zip",
-      "sha256": "6f2b4f4c57692c05b915e0549ca138ed7b2e6a49dc2ac14bd5a313c438fd479b",
-      "guide_steps": [
-        "폴더 열고 랩 DB 준비하기",
-        "Codex와 핀 세척 근거와 기존 ID 찾기",
-        "기대 카드 먼저 적기",
-        "그래프 모양과 ID 정하기",
-        "승인 지식을 기존 ID에 잇고 적재하기",
-        "다른 문서의 조건 정하고 다시 적재하기",
-        "작업 확인 카드 만들기",
-        "다른 작업과 답할 수 있는 범위 확인하기",
-        "내보내고 저장해 다시 열기"
-      ],
-      "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/work-card-lab_guide.html",
-        "sha256": "453d0d9ba1f7fa173f166eaba2ff53f83063f35d786d7b00069522fc2d610670"
-      }
     },
     {
       "id": "practical-04-ingest-extract",
@@ -187,12 +124,11 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "Cypher로 그래프를 생성·조회·수정·삭제하고 설비 관계 탐색하기",
-      "version": "2026-12-14-relations-07",
+      "version": "2026-11-20-relations-05",
       "folder": "02회차/랩/02일차_실습1_관계조회",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/02일차_실습1_관계조회.zip",
-      "sha256": "0b3bc2f7a0d65ea909e2789abc7f7497a18dd006f345033ca8ab2feefb661537",
-      "entry": "neo4j",
-      "guide_web": "2-7"
+      "sha256": "058b068c4548a96f9ed6a692cfab8468bd361686fe02c0b58cea95057aaf5e4c",
+      "entry": "neo4j"
     },
     {
       "id": "integrated-02-graph",
@@ -277,62 +213,6 @@
       "sha256": "648adfa1cf76c0eb56ac9180457fbf60bfb5abfb08f763c6cb7164f481ab5fb9",
       "layout": "project",
       "guide_web": "4-7"
-    },
-    {
-      "id": "integrated-04-extract",
-      "course": "통합반",
-      "session": "온라인 04회차",
-      "title": "문서에서 근거 있는 지식을 추출하는 기능 만들기",
-      "version": "2026-11-23-envkey",
-      "folder": "knowledge-extract-lab",
-      "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/knowledge-extract-lab.zip",
-      "sha256": "59e2deb42e81b889028a4a44341261f3d3b2308799a1375df7f067a80b362ac2",
-      "guide_steps": [
-        "폴더 열고 사건과 문서 확인하기",
-        "Codex와 핀 세척 원문 찾기",
-        "수업 모델 연결 확인하기",
-        "기대 항목 먼저 적기",
-        "문서를 나누는 단위 정하기",
-        "요청 글 쓰고 한 조각으로 시험하기",
-        "주 대상 문서에 실행하고 기대와 견주기",
-        "지식 후보 검토하기 — 사내 문서와 제조사 지침",
-        "조건표 조건의 근거 견주기",
-        "다른 문서에 다시 적용하기",
-        "고치고 저장해 다시 열기"
-      ],
-      "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/knowledge-extract-lab_guide.html",
-        "sha256": "9b04b1a22a648ee9202d7a3a248c0e9bfcc08403fa7fa505d5792f14afc63d85"
-      }
-    },
-    {
-      "id": "integrated-04-graph",
-      "course": "통합반",
-      "session": "온라인 04회차",
-      "title": "검토한 문서 지식을 그래프 DB에 반영하고 관계 확인하기",
-      "version": "2026-11-23-envkey",
-      "folder": "knowledge-graph-lab",
-      "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/knowledge-graph-lab.zip",
-      "sha256": "dae15e4784a87515bfc72f6971367f2c42fc99c15483cb27c21e1ef66564bb0a",
-      "guide_steps": [
-        "폴더 열고 검토 결과 확인하기",
-        "Codex와 기존 ID 찾기",
-        "질문과 기대 답 먼저 적기",
-        "랩 DB 준비하고 설비 모델 적재하기",
-        "그래프 모양과 ID 정하기",
-        "승인 지식을 기존 ID에 잇고 적재하기",
-        "다른 문서의 조건 정하고 다시 적재하기",
-        "질문 1~3 조회와 보류 확인하기",
-        "다른 문서 추가 반영하기",
-        "답할 수 있는 범위 나누기",
-        "내보내고 저장해 다시 열기"
-      ],
-      "layout": "project",
-      "guide_file": {
-        "path": "workspace/강의제작/산출물/통합반/실습/04회차/랩/knowledge-graph-lab_guide.html",
-        "sha256": "f56c030e1f4d7f9ace2b9beeec7bb0e7d9f17533120533cb659b7a2500a68639"
-      }
     },
     {
       "id": "integrated-05-cause-agent",

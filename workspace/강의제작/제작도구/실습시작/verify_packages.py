@@ -5,7 +5,7 @@
 1. package-index.json의 ZIP마다 해시 · 시작 파일 · 가이드 링크 · 과제 정답 경계(verify_lab).
 2. 도구 실습의 한 파일 가이드(랩/<랩>.html)마다 랩 폴더로 다시 만든 바이트와 같은가(lab_package.page_bytes, 가이드 P-13).
 3. 학생 ZIP(산출물/*/실습/*/랩/*.zip 전부, 인수를 주면 그것만)마다 check_zip — 랩 폴더와 경로 집합 · 바이트(텍스트는 줄끝을 맞춰)가
-   같은가, 강사 대본(/대본/) · 제작 지시 문구 · __pycache__ · .env(TEMPLATES 밖)가 없는가, 학생에게 주는 틀(.env.example · TEMPLATES의 .env)은 키만 비고
+   같은가, 강사 대본(/대본/) · 제작 지시 문구 · __pycache__ · .env가 없는가, 학생에게 주는 틀(.env.example)은 키만 비고
    접속 주소 · 모델 이름이 lab_frame.ENV_FIXED와 같은가, ZIP 안 HTML · START.md 링크가 ZIP 안 파일로 풀리는가. ZIP마다 한 줄(통과 · 실패)을 찍고, 실패가 있으면 종료 코드 1. 결과는 작업/검사/package-verification.json.
 start_guides/build.py와 lab_package.py도 check_zip · forbidden_hits · link_errors를 부른다.
 """
@@ -25,8 +25,6 @@ ROOT=Path(__file__).resolve().parents[4]
 HERE=Path(__file__).resolve().parent
 OUT=ROOT/'workspace/강의제작/산출물'
 FORBIDDEN=('제작 참고용','낭독하지 않음','강사 대본','비낭독')   # 제작 지시 문구 — 학생 파일에 있으면 안 된다
-# 학생에게 주는 .env 틀(접속 주소 · 모델 이름은 채워 있고 키만 학생이 적는다 — START.md 「코드/.env: 모델 접속」). 동기화가 .env를 빼므로 다른 PC 체크아웃 폴더에는 없다.
-TEMPLATES={'실전반/실습/04회차/랩/04일차_실습2_원인추론과점검계획/코드/.env'}
 MD_LINK=re.compile(r'\]\(([^)\s]+)\)')
 HREF=re.compile(r'href="([^"]+)"')
 
@@ -91,7 +89,7 @@ def same_content(a,b):
 ENV_NAMES=(*ENV_FIXED,ENV_KEY)   # 코딩랩.md K-7 — .env.example에 있어야 하는 이름. 접속 주소 · 모델 이름은 ENV_FIXED 값, 키는 빈 채
 
 def env_template_errors(name,data,need=(),fixed=None):
-    """학생이 채우는 틀(.env.example · TEMPLATES의 .env)에서 값이 잘못 든 줄과, need의 이름 가운데 빠진 것. fixed({이름: 값})에 든 이름은 그 값이어야 하고
+    """학생이 채우는 틀(.env.example)에서 값이 잘못 든 줄과, need의 이름 가운데 빠진 것. fixed({이름: 값})에 든 이름은 그 값이어야 하고
     (코딩랩.md K-7 — 접속 주소 · 모델 이름), 그 밖의 이름은 등호 뒤가 비어야 한다(키가 섞이면 안 된다). 값은 학생 코드(llm_client)가 읽는 대로
     앞뒤 공백 · 따옴표를 걷어 본다. 값 자체는 찍지 않는다(키일 수 있다)."""
     fixed=fixed or {}
@@ -155,21 +153,16 @@ def check_zip(zpath,folder,need=(),exclude_names=PRIVATE,siblings=(),guide=True)
         for info in z.infolist():
             if not info.filename.isascii() and not info.flag_bits & 0x800:
                 errors.append(f'{zpath.name}: 한글 이름 항목에 UTF-8 표시(0x800)가 없음 {info.filename}')
-    try:key=folder.resolve().relative_to(OUT.resolve()).as_posix()
-    except ValueError:key=None
-    templates={t[len(key)+1:] for t in TEMPLATES if key and t.startswith(key+'/')}
     present={p.relative_to(folder).as_posix():p.read_bytes() for p in student_files(folder,exclude_names)}
     for name,data in packed.items():
         parts=PurePosixPath(name).parts
         if '대본' in parts[:-1]:errors.append(f'{zpath.name}: 강사 대본이 들어 있음 {name}')
         if '__pycache__' in parts or name.endswith('.pyc'):errors.append(f'{zpath.name}: 실행 찌꺼기 {name}')
         if parts[-1]=='.env':
-            errors+=[f'{zpath.name}: {e}' for e in env_template_errors(name,data,ENV_NAMES,ENV_FIXED)] if name in templates else [f'{zpath.name}: .env가 들어 있음 {name}']
+            errors.append(f'{zpath.name}: .env가 들어 있음 {name}')
         elif parts[-1]=='.env.example':
             errors+=[f'{zpath.name}: {e}' for e in env_template_errors(name,data,ENV_NAMES,ENV_FIXED)]
-    for name in sorted(templates-set(packed)):
-        errors.append(f'{zpath.name}: 학생에게 줄 틀이 빠짐 {name}(이 PC 체크아웃에는 .env가 없다 — 틀이 있는 PC에서 묶는다)')
-    only_zip=sorted(n for n in set(packed)-set(present)-templates if PurePosixPath(n).name!='.env')   # .env는 위에서 따로 찍었다
+    only_zip=sorted(n for n in set(packed)-set(present) if PurePosixPath(n).name!='.env')   # .env는 위에서 따로 찍었다
     only_dir=sorted(set(present)-set(packed))
     differ=sorted(n for n in set(packed)&set(present) if not same_content(packed[n],present[n]))
     for label,items in (('ZIP에만 있음',only_zip),('폴더에만 있음',only_dir),('내용 다름(다시 묶기 필요)',differ)):
