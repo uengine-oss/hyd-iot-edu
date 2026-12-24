@@ -26,12 +26,19 @@ def wide(g, name, y1, y2, cap, boxes=(), number=True):
     return f'<figure>{g.shot(name, cap, boxes, (0, y1, 1920, y2), number)}<figcaption>{inl(cap)}</figcaption></figure>'
 
 
+# 탐색기 사진의 상자가 끝나는 자리(왼쪽은 틀이 정한 그대로) — (압축 파일 이름, 실전반 압축 파일 이름, 안쪽 폴더 이름). 4-5는 두 반의 파일 이름이 같다
+WINDOWS = {'ingest-extract-lab': (552, 612, 384), 'ingest-load-lab': (592, None, 370), 'ingest-update-lab': (542, 602, 386)}
+
+
 def open_step(g, folder, shot):
+    both, plus, inner = WINDOWS[folder]
+    own = bool(g.pro and plus)
+    received = unzip(g, folder, photos=('창1실전' if own else '창1', '창2'), zip_box=(226, 248, plus if own else both, 279), inner_box=(226, 211, inner, 243))
     g.step('실습 폴더 열기',
            [f'실습에 쓸 자료와 코드는 `{folder}` 폴더에 다 들어 있어요. 이 폴더를 VS Code로 열면 왼쪽에서 파일을 고르고, 아래 터미널에 명령을 치고, 오른쪽 Codex에게 부탁하는 일을 한 화면에서 할 수 있습니다.',
             f'압축을 풀면 폴더가 두 겹으로 나와요. 안쪽에 있는 `{folder}`을 열어야 합니다. 바깥 폴더를 열면 뒤에서 치는 명령이 실행되지 않아요.',
             '처음 여는 폴더는 VS Code가 제한 모드로 엽니다. 안에 든 코드가 함부로 실행되지 않게 막아 두는 거예요. 이 상태에서는 Codex도 쓸 수 없어서, 클래스룸에서 받은 폴더가 맞으면 풀어 줍니다.'],
-           [unzip(g, folder), open_folder(g), pick_folder(g, folder, ' 사진은 2-4에서 찍은 화면이라 폴더 이름이 `ontology-lab`으로 보여요.'),
+           [received, open_folder(g), pick_folder(g, folder, ' 사진은 2-4에서 찍은 화면이라 폴더 이름이 `ontology-lab`으로 보여요.'),
             trust(g, '맨 위 줄의 Manage를 누르면 가운데에 Trust가 나옵니다. 이것도 2-4에서 찍은 화면이에요.')],
            [g.full(shot, f'{folder} 폴더를 연 VS Code. 왼쪽이 탐색기, 오른쪽이 Codex예요.', [(54, 98, 220, 222)], number=False),
             f'왼쪽 탐색기에 `app`, `data`, `run.py`가 보이면 제대로 연 거예요. `{folder}` 폴더 하나만 보이면 바깥 폴더를 연 거예요. 폴더 열기를 다시 눌러서 안쪽 폴더를 고르세요.'])
