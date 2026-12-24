@@ -261,8 +261,8 @@ PC, CODE, LEFT, EDIT, TERM, CODEX, DOCKER, NEO, PAGE = ('Windows 파일 탐색�
 PASTE = '명령을 복사해서 터미널에 붙여 넣고 Enter를 누르세요.'
 
 
-def unzip(g, inner, photos=('창1', '창2'), inner_box=(226, 211, 332, 243), zip_box=(226, 248, 526, 279)):
-    return (PC, '다운로드 폴더에서 받은 실습자료를 마우스 오른쪽 단추로 누르고 [압축 풀기]를 누르세요. 창이 하나 뜨면 [압축 풀기]를 한 번 더 누르세요.', f'같은 이름의 폴더가 생기고, 그 안에 `{inner}` 폴더가 있습니다.',
+def unzip(g, inner, photos=('창1', '창2'), inner_box=(226, 211, 332, 243), zip_box=(226, 248, 526, 279), 더=''):
+    return (PC, '다운로드 폴더에서 받은 실습자료를 마우스 오른쪽 단추로 누르고 [압축 풀기]를 누르세요. 창이 하나 뜨면 [압축 풀기]를 한 번 더 누르세요.', f'같은 이름의 폴더가 생기고, 그 안에 `{inner}` 폴더가 있습니다.' + 더,
             g.pair(g.full(photos[0], '받은 압축 파일과, 압축을 풀어서 생긴 폴더', [zip_box], number=False), g.full(photos[1], f'그 폴더 안에 있는 {inner}', [inner_box], number=False)))
 
 

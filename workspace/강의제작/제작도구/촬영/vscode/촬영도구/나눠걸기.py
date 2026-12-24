@@ -14,7 +14,9 @@
                                        내려갔다가 다시 올라온 자리에 쓴다(2회차 07 · 07덧 — 말이 나올 때 엉뚱한 질문의 결과가 보였다). 그 사이에 있던 구절 · 실행 · 화면 섬 닻은 없애고, 그 사이에 시작하던 큐는 이은 자리에서 시작한다.
     "기다림": [[녹화 ms, 녹화 ms], …]      말 없이 Codex 답이나 명령을 기다리는 동안의 가운데를 덜어 낸다(「영상」 「기다림」). 두 때의 화면은 달라도 된다 — 진행 줄이 앞으로 건너뛴 것처럼 보인다.
                                        보냄 · 엔터 · 기다림 시작 뒤, 답 끝 · 화면 섬 앞이어야 하고 그 사이에 다른 닻 · 화살표 이동 · 강조가 없어야 한다. 때는 기다림줄이기.py가 정한다.
-                                       위 네 칸의 때는 줄이기 전 녹화 시각으로 적는다.
+    "붙들기": [[녹화 ms, 더 멈출 ms], …]      그 때의 화면을 그만큼 더 멈춰 둔다. 명령이 도는 동안 읽을 줄이 말보다 먼저 위로 밀려 올라가는 자리에 쓴다(6회차 sv-04b — 「제일 먼저 부른 도구가」라고 할 때
+                                       그 줄이 이미 없었다. 맞추기는 답이 끝나기 전 기다림에 구절을 걸지 못한다). 화살표가 움직이는 때는 안 된다. 뒤에 남는 말 없는 기다림은 기다림줄이기.py가 덜어 낸다.
+                                       위 칸들의 때는 모두 줄이거나 붙들기 전 녹화 시각으로 적는다.
   }}
 하는 일: 구절마다 phrase 닻(ctrl.mjs 머리말 「말 없는 take의 꼴」)을 그 녹화 때에 더한다. 맞추기가 멈춰 늘리려면 그 앞 화면이 서 있어야 하므로, 그 앞 STILL 안의 프레임은 시각을 조금(0.1초 안) 당긴다.
   프레임 그림은 원래 take를 가리킨다. 한 일은 timing.json 「나눠걸기」에 남는다. 다시 묶을 때는 원래 take를 묶은 뒤 이 도구를 다시 돌린다.
@@ -47,8 +49,11 @@ def 그린때(t, f, 새=None):      # 프레임이 화면에 그려진 녹화 �
        'drawings': ['time'], 'anchors': ['rec', 'rec_end', 'since', 'seen'], 'textmap': ['rec']}
 
 
-def 줄이기(t, spans, new):      # [처음, 끝, 배] — 배가 무한대면 건너뛴다
+def 줄이기(t, spans, new, 붙들=()):      # [처음, 끝, 배] — 배가 무한대면 건너뛴다. 붙들 = [때, 더 멈출 ms]
     spans = sorted(spans)
+    for at, n in 붙들:
+        w = [m for m in t['motions'] if m['start'] < at < m['end']]
+        if w or not (0 < at < t['duration'] and n > 0): fail(f'{new}: 붙들기 [{at}, {n}] — 녹화 밖이거나 화살표가 움직이는 때({w[0]["start"] if w else ""})다')
     for (a, b, k), n in zip(spans, spans[1:] + [(1e12, 0, 0)]):
         if not (0 < a < b <= n[0] and k > 1): fail(f'{new}: 빠르게 [{a}, {b}, {k}]이 겹치거나 꼴이 틀림')
         w = [x for x in t['anchors'] if a < x['rec'] < b and x['kind'] in ('wait_start', 'answer_done', 'submit')]
@@ -74,7 +79,7 @@ def 줄이기(t, spans, new):      # [처음, 끝, 배] — 배가 무한대면 
         t['frames'] = [f for f in t['frames'] if not a + .5 < 그린때(t, f) < b - .5]; t['textmap'] = [m for m in t['textmap'] if not a < m['rec'] < b]
         w = [x for x in t['anchors'] if a < x['rec'] < b]
         if w: fail(f'{new}: 건너뛰기 {a} ~ {b} 안에 {w[0]["kind"]}({w[0].get("cue")}, {w[0]["rec"]})가 있다')
-    def 새때(ms): return round(ms - sum((min(ms, b) - a) * (1 - 1 / k) for a, b, k in spans if ms > a), 3)
+    def 새때(ms): return round(ms - sum((min(ms, b) - a) * (1 - 1 / k) for a, b, k in spans if ms > a) + sum(n for at, n in 붙들 if ms >= at), 3)
     for f in t['frames']: 그린때(t, f, 새때(그린때(t, f)))
     for key, cols in 시각칸.items():
         for x in t.get(key) or []:
@@ -124,7 +129,7 @@ def 만들기(new, job, 글):
     for f in fr:
         if not f['file'].startswith('..'): f['file'] = f'../{src.name}/{f["file"]}'
     spans = [tuple(x) for x in job.get('빠르게', [])] + [(a, b, 1e12) for a, b in job.get('건너뛰기', [])] + [(a, b, 2e12) for a, b in job.get('기다림', [])]
-    if spans: 줄이기(t, spans, new)
+    if spans or job.get('붙들기'): 줄이기(t, spans, new, job.get('붙들기', []))
     last = {}
     for a in t['anchors']:
         if a['kind'] == 'phrase' and a.get('phrase'):

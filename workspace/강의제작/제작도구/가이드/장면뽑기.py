@@ -9,8 +9,11 @@
 <py> 장면뽑기.py 눈금 <나갈.png> <배율> <사진>:x1,y1,x2,y2 …   그 구역을 원본 화소 눈금과 함께 늘어놓는다 — 상자와 자르는 자리의 좌표를 읽는다
 <py> 장면뽑기.py 가림 <사진> <나갈 사진> x1,y1,x2,y2 …         이메일 · 주소 같은 강사 정보를 둘레 색에 맞춘 막대로 덮은 사진을 따로 만든다(본보기 장면/2-5/1072가림.webp)
 <py> 장면뽑기.py 훑기 <영상.mp4> <나갈.jpg> <시작초> <끝초> <간격초>   그 구간을 바둑판 한 장으로 본다(칸마다 초를 적는다)
+<py> 장면뽑기.py 낱장 <원고.py> [<이름> …]                       웹 VS Code 실습 — 본 촬영의 원본 낱장에는 강조 선이 없다. 원고의 SHOTS = {'이름': '04-sv-01@3174'}(편-구간@녹화 ms)대로 작업/촬영/vscode/t<회차>_<편>-<구간>에서
+                                                              그때 떠 있던 화면을 장면/<N-M>/<이름>.webp로 뽑는다. 원고의 COVER = {'이름': [(x1, y1, x2, y2)]}에 든 것은 그 자리를 둘레 색으로 지운 <이름>가림.webp만 남긴다
+<py> 장면뽑기.py 글자리 <원고.py> <이름> <글> …                   그 낱장에서 그 글이 든 자리를 녹화의 글 지도에서 찾아 찍는다 — 상자 좌표를 눈으로 재지 않는다
 ffmpeg는 WinGet 설치 자리에서 찾는다."""
-import glob, os, re, subprocess, sys
+import glob, importlib.util, json, os, re, subprocess, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
@@ -88,6 +91,26 @@ def hide(src, out, boxes):
         d.rounded_rectangle((x1, y1, x2 - 1, y2 - 1), 4, fill='#4a4d5c' if dark else '#c9ced6')
     im.save(out, quality=88, method=4); print(out, len(boxes), '곳')
 
+def script(f):      # 원고의 SHOTS · COVER를 읽는다
+    here = Path(__file__).resolve().parent; sys.path[:0] = [str(here), str(here.parent / '실습시작')]; sys.dont_write_bytecode = True
+    sp = importlib.util.spec_from_file_location('원고', f); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m, re.match(r'\d+-\d+', Path(f).stem)[0], here
+
+def take(no, at):
+    where, ms = at.split('@'); e, seg = where.split('-', 1); d = Path(__file__).resolve().parents[4] / f"작업/촬영/vscode/t{no.split('-')[0]}_{e}-{seg}"; return d, json.loads((d / 'timing.json').read_text(encoding='utf-8')), float(ms)
+
+def stills(f, names):
+    m, no, here = script(f); out = here / '장면' / no; out.mkdir(parents=True, exist_ok=True); cover = getattr(m, 'COVER', {})
+    for n in names or m.SHOTS:
+        d, t, ms = take(no, m.SHOTS[n]); p = [x for x in t['frames'] if x['time'] <= ms][-1]; im = Image.open((d / p['file']).resolve()).convert('RGB'); dr = ImageDraw.Draw(im)
+        for x1, y1, x2, y2 in cover.get(n, []): dr.rectangle((x1, y1, x2, y2), fill=im.getpixel((x2 + 4, (y1 + y2) // 2)))
+        g = out / f"{n}{'가림' if n in cover else ''}.webp"; im.save(g, quality=90, method=5); print(g.name, im.size, Path(p['file']).name)
+
+def spots(f, name, words):
+    m, no, _ = script(f); d, t, ms = take(no, m.SHOTS[name]); L = [x for x in t['textmap'] if x['rec'] <= ms + 1] or t['textmap'][:1]; items = json.loads((d / L[-1]['file']).read_text(encoding='utf-8'))['items']; print('글 지도', L[-1]['rec'], '· 낱장', ms)
+    for w in words:
+        for i in items:
+            if w in i['text']: x, y, a, b = i['box']; print(f"「{w}」 ({x:.0f}, {y:.0f}, {x + a:.0f}, {y + b:.0f}) {i.get('where')} | {i['text'][:90]}")
+
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     c = sys.argv[1:]
@@ -104,4 +127,6 @@ if __name__ == '__main__':
     elif c[:1] == ['눈금'] and len(c) > 3: ruler(c[1], float(c[2]), c[3:])
     elif c[:1] == ['가림'] and len(c) > 3 and Path(c[1]).resolve() != Path(c[2]).resolve(): hide(c[1], c[2], c[3:])
     elif c[:1] == ['훑기'] and len(c) == 6: sheet(Path(c[1]), Path(c[2]), *map(float, c[3:]))
+    elif c[:1] == ['낱장'] and len(c) > 1: stills(c[1], c[2:])
+    elif c[:1] == ['글자리'] and len(c) > 3: spots(c[1], c[2], c[3:])
     else: raise SystemExit(__doc__)

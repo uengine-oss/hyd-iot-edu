@@ -41,9 +41,9 @@ MORE = '시간이 되면 아래 추가 단계도 이어서 해 보세요. 여기
 
 
 def open_step(g, folder, shot, extra=''):
-    both, plus, inner, *row = WINDOWS[folder]; y = 211 + 37 * sum(row)      # row = 안쪽 폴더가 목록의 몇째 줄인가(적지 않으면 맨 위) — 6-6은 옆 폴더가 위에 하나 더 있다
+    both, plus, inner, *옆 = WINDOWS[folder]; y = 211 + 37 * bool(옆)      # 옆 = 압축을 풀면 안쪽 폴더 위에 나란히 있는 (폴더 이름, 그 폴더를 두고 할 말) — 6-6만 있다
     own = bool(g.pro and plus)
-    received = unzip(g, folder, photos=('창1실전' if own else '창1', '창2'), zip_box=(226, 248, plus if own else both, 279), inner_box=(226, y, inner, y + 32))
+    received = unzip(g, folder, photos=('창1실전' if own else '창1', '창2'), zip_box=(226, 248, plus if own else both, 279), inner_box=(226, y, inner, y + 32), 더=' ' + 옆[0][1] if 옆 else '')
     g.step('실습 폴더 열기',
            [f'실습에 쓸 자료와 코드는 `{folder}` 폴더에 다 들어 있어요. 이 폴더를 VS Code로 열면 왼쪽에서 파일을 고르고, 아래 터미널에 명령을 치고, 오른쪽 Codex에게 부탁하는 일을 한 화면에서 할 수 있습니다.',
             f'압축을 풀면 폴더가 두 겹으로 나와요. 안쪽에 있는 `{folder}`을 열어야 합니다. 바깥 폴더를 열면 뒤에서 치는 명령이 실행되지 않아요.',
@@ -51,7 +51,8 @@ def open_step(g, folder, shot, extra=''):
            [received, open_folder(g), pick_folder(g, folder, ' 사진은 2-4에서 찍은 화면이라 폴더 이름이 `ontology-lab`으로 보여요.'),
             trust(g, '맨 위 줄의 Manage를 누르면 가운데에 Trust가 나옵니다. 이것도 2-4에서 찍은 화면이에요.')],
            [g.full(shot, f'{folder} 폴더를 연 VS Code. 왼쪽이 탐색기, 오른쪽이 Codex예요.', [(54, 98, 220, 222)], number=False),
-            f'왼쪽 탐색기에 `app`, `data`, `run.py`가 보이면 제대로 연 거예요. `{folder}` 폴더 하나만 보이면 바깥 폴더를 연 거예요. 폴더 열기를 다시 눌러서 안쪽 폴더를 고르세요.', *([extra] if extra else [])])
+            '왼쪽 탐색기에 `app`, `data`, `run.py`가 보이면 제대로 연 거예요. ' + (f'`{옆[0][0]}`과 `{folder}`, 폴더 두 개가 보이면 바깥 폴더를 연 거예요. 폴더 열기를 다시 눌러서 `{folder}`을 고르세요.' if 옆
+             else f'`{folder}` 폴더 하나만 보이면 바깥 폴더를 연 거예요. 폴더 열기를 다시 눌러서 안쪽 폴더를 고르세요.'), *([extra] if extra else [])])
 
 
 def near_env(g, 앞):

@@ -1,0 +1,3 @@
+[
+ {"cue": "mv1102", "phrase": "python이라고 적힌", "text": "터미널 목록 python", "where": "terminal", "shape": "band", "to": {"cue": "mv1102", "phrase": "지금까지는 에이전트가"}}
+]
