@@ -5,6 +5,7 @@
   2. 모두 기준 크기(common.LOUD_* — −16 LUFS · 최고점 −1.5 dB)로 맞춰 48 kHz 한 채널로 잇고, 영상은 1920×1080 30 fps libx264 crf 18로 다시 만든다(시간 기준이 조각마다 달라 그냥 붙이지 않는다).
   3. 자막은 앞 조각들의 길이만큼 시간을 밀어 하나로 합친다(<출력>.srt).
   4. 장(chapter): 조각에 장이 있으면 앞 조각 길이만큼 밀어 옮기고, 없으면 <장 이름>을 준 조각에 장 하나를 단다.
+     따로 번호를 매긴 덧붙임(「1. …」부터 다시 시작)은 앞 조각의 마지막 번호에 이어 매긴다 — 학생이 보는 장 목록에 같은 번호가 두 번 나온다(5회차 실전반).
      ffmpeg 기본값은 첫 장 있는 조각의 장을 시간 그대로 옮긴다 — 2026-10-23 합본이 그래서 README 구간에 「Python」 장이 붙었다.
   5. 이음매마다 앞 0.7초 · 뒤 0.4초 장면을 <출력>_이음매.jpg로 남긴다 — 눈으로 이어짐을 확인한다.
   --흐림 <조각 번호>:<시작초>-<끝초>:<x>,<y>,<w>,<h>(여러 번) — 그 조각 안 시각(조각 처음이 0)에 그 칸만 흐리게 가린다(영상 V-6 — 화면에 찍힌
@@ -41,9 +42,9 @@ for v, _, _ in parts:
     e = subprocess.run([ff, '-nostats', '-i', v, '-map', '0:a', '-af', f'aresample=48000,{LOUDNORM}:print_format=json', '-f', 'null', '-'], capture_output=True, text=True).stderr
     m = json.loads(e[e.rindex('{'):e.rindex('}') + 1]); meas.append(m); durs.append(dur(v))
     print(f'{Path(v).name}: {durs[-1]:.2f}s · {m["input_i"]} LUFS · 최고점 {m["input_tp"]}')
-def norm(i, m):   # 1차에서 잰 값으로 맞추는 2차 loudnorm — 조각 i의 소리 → [a{i}]
+def norm(i, m):   # 1차에서 잰 값으로 맞추는 2차 loudnorm — 조각 i의 소리 → [a{i}]. loudnorm은 0.1초 덩이로 일해 끝을 빈 소리로 채우니, 조각 길이에서 자른다
     return (f"[{i}:a]aresample=48000,{LOUDNORM}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:"
-            f"measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,aresample=48000,aformat=channel_layouts=mono[a{i}]")
+            f"measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,aresample=48000,aformat=channel_layouts=mono,atrim=end={durs[i]:.6f}[a{i}]")
 
 
 if len(parts) == 1:   # 한 편 — 소리만 맞춘다. 영상 줄기는 복사하고 장 · 꼬리표는 입력 그대로
@@ -67,11 +68,19 @@ for i, m in enumerate(meas):
                   f"[b{i}_{k}a][b{i}_{k}c]overlay={x}:{y}:enable='between(t,{t0},{t1})'[{last}]")
     if bl: print(f'조각 {i + 1}: 흐림 {len(bl)}곳 {bl}')
 fc.append(''.join(f'[v{i}][a{i}]' for i in range(len(parts))) + f'concat=n={len(parts)}:v=1:a=1[v][a]')
-chs, off = [], 0.0
+def nums(chs):   # 「3. 답안지 만들기」의 3. 번호 없는 장은 None
+    return [int(m[1]) if (m := re.match(r'(\d+)\. ', t)) else None for _, _, t in chs]
+
+
+chs, off, last = [], 0.0, 0   # last: 앞 조각까지의 마지막 장 번호
 for (v, _, title), d in zip(parts, durs):
-    own = chapters(v)
-    chs += [(off + a, off + min(z, d), t) for a, z, t in own] if own else ([(off, off + d, title)] if title else [])
-    off += d
+    own = [(a, min(z, d), t) for a, z, t in chapters(v)] or ([(0.0, d, title)] if title else [])
+    n = nums(own)
+    if last and n and n[0] == 1 and None not in n:
+        own = [(a, z, re.sub(r'^\d+', str(k + last), t)) for (a, z, t), k in zip(own, n)]
+        print(f'{Path(v).name}: 장 번호 {n[0]}~{n[-1]} → {n[0] + last}~{n[-1] + last}(앞 조각에 이어 매김)')
+    chs += [(off + a, off + z, t) for a, z, t in own]
+    last = max([k for k in nums(own) if k] or [last]); off += d
 meta = out.with_name(out.stem + '_장.txt'); write_chapters(meta, chs)
 cmd = [ff, '-y', '-nostats']
 for v, _, _ in parts: cmd += ['-i', v]
