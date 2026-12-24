@@ -303,7 +303,7 @@ def trials(built, out, guide_only=False):
         names = [s['function']['name'] for s in json.loads((student / 'output/tools.json').read_text(encoding='utf-8'))]
         c('정비팀 에이전트 도구 목록 = 스킬 펼치기 하나', code == 0 and names == ['open_skill'], (code, names))
         code, text = B5.run_lab(student, 'inspect', 'HYD-01', '--no-open')
-        c('키 없이 inspect — 부르지 않고 키 넣는 법 · 완성본 ZIP 이름을 알림', code == 2 and 'skill-agent-lab-completed.zip' in text, text[-400:])
+        c('키 없이 inspect — 부르지 않고 키 넣는 법 · 클래스룸의 완성본을 알림', code == 2 and '클래스룸의 완성본' in text, text[-400:])
         code, text = B5.run_lab(student, 'inspect', 'HYD-04', '--no-open')
         c('기록이 없는 설비 — 있는 설비를 대며 멈춤', code != 0 and 'HYD-01' in text and 'HYD-03' in text, text[-400:])
         env(student, port)

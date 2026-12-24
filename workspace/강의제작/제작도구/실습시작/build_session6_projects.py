@@ -1,7 +1,7 @@
 """6회차 VS Code 랩 둘을 짓는다 — 5회차에 만든 에이전트(5회차 VS Code 2 강사 마지막 판)를 받아, 일하는 방법은 스킬로(VS Code 1), 회사 시스템에 닿는 도구는
 MCP 서버로(VS Code 2) 꺼내 쓰게 키운다. 실습 흐름은 구성/통합반/06회차/실습흐름.md(사용자 확정 12-10 — 부탁 글의 정본), 짜임은 작업 폴더 설계.md 4절.
-가이드는 session6_lab_guides가 학생 가이드 새 틀(lab_guide)로 짓는다 — 랩 폴더 옆 <랩>_guide.html(실습 ZIP 안에도, 6-3 · 6-6), 추가 단계 가이드
-<랩>_실전반덧붙임_guide.html(실전반에만 따로 낸다 — 실전반 산출물의 덧붙임/ 자리). 목록 항목에는 가이드의 단계 이름(guide_steps)을 실어 verify_packages가 가이드와 견준다.
+학생이 보는 가이드는 웹 하나다(원고 제작도구/가이드/6-3 · 6-6_*.py, 지침 「가이드」) — 실습 ZIP에는 들지 않고, 목록 항목에 그 웹 번호(WEB)를 적는다.
+session6_lab_guides가 랩 폴더 옆에 쓰는 <랩>_guide.html과 실전반 덧붙임/의 <랩>_실전반덧붙임_guide.html은 녹화 단계표가 부탁 글을 찾는 옛 꼴이라 학생에게 내지 않는다.
 
     python build_session6_projects.py <skill|mcp> --dest 작업/<작업 폴더>/<새 폴더> [--completed [--course <과정> --from <랩 폴더>] [--key-file <파일>]]
     python build_session6_projects.py <skill|mcp> --apply [--completed …]     (정본 교체 — 메인이 판을 읽고 정한 뒤 한다)
@@ -63,8 +63,9 @@ from project_layout import (DB_RULE, EXTRA_FOLDER, EXTRA_RULE, GUIDE, Share, err
 from rehearsal_order import git_bash      # noqa: E402
 
 SESSION = '온라인 06회차'
-COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/06회차', prefix='integrated', version='v3-lab'),
-           '실전반': dict(home=F.OUT / '실전반/실습/06회차', prefix='practical', version='v2-practical')}
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/06회차', prefix='integrated', version='v4-lab'),
+           '실전반': dict(home=F.OUT / '실전반/실습/06회차', prefix='practical', version='v3-practical')}
+WEB = {'skill': {'통합반': '6-3', '실전반': '6-3-plus'}, 'mcp': {'통합반': '6-6', '실전반': '6-6-plus'}}      # 랩마다 학생이 여는 웹 가이드의 번호(실전반은 추가 단계까지 이은 판)
 ADDON = '_실전반덧붙임'      # 실전반에만 내는 추가 단계 가이드의 이름 꼬리 — <랩>_실전반덧붙임_guide.html(작업자 쪽 파일 이름 — 학생 글에는 쓰지 않는다)
 ADDON_DIR = '덧붙임'          # 실전반 산출물에서 그 가이드를 두는 자리 — 랩/ 옆(실전반/실습/06회차/덧붙임/)
 COMPLETED_DIR = B5.COMPLETED_DIR
@@ -156,8 +157,10 @@ def from_5():
 
 
 def run_source(name, source):
-    return B5.renamed((HERE / source / 'run.py').read_text(encoding='utf-8'),
-                      [('# @UTF8_OUT@\n', F.UTF8_OUT, 1), ('@COMPLETED_ZIP@', f'{name}-completed.zip', 1)], f'{source}/run.py')
+    """랩의 run.py — 출력 글자표 줄(lab_frame.UTF8_OUT)을 넣는다. 8회차 run.py는 아직 키 없는 학생에게 완성본을 파일 이름으로 대어(@COMPLETED_ZIP@) 그 이름도 넣는다 —
+    그 회차가 5 · 6회차처럼 「클래스룸의 완성본」으로 고치면(지침 「코딩랩」 「완성본」) 둘째 짝과 name을 지운다."""
+    text = (HERE / source / 'run.py').read_text(encoding='utf-8')
+    return B5.renamed(text, [('# @UTF8_OUT@\n', F.UTF8_OUT, 1), *([('@COMPLETED_ZIP@', f'{name}-completed.zip', 1)] if '@COMPLETED_ZIP@' in text else [])], f'{source}/run.py')
 
 
 def check_records():
@@ -491,13 +494,13 @@ def validate(folder, key, course):
     if issues:
         raise ValueError(issues)
     siblings = LABS[key]['siblings']
-    pack(folder, siblings=siblings)
+    pack(folder, siblings=siblings, guide=False)
     from verify_packages import check_zip
-    problems = check_zip(folder.parent / (folder.name + '.zip'), folder, siblings=siblings)[0]
+    problems = check_zip(folder.parent / (folder.name + '.zip'), folder, siblings=siblings, guide=False)[0]
     if problems:
         raise ValueError(problems)
     return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder,
-                 guide_steps=[s['name'] for s in GD.guide(key, folder)[0]], **({'siblings': list(siblings)} if siblings else {}))
+                 guide_web=WEB[key][course], **({'siblings': list(siblings)} if siblings else {}))
 
 
 REQUESTS_PORT = 8765        # 정비 요청 서버가 기다리는 자리(maintenance-system/request_server.py — 학생 ZIP과 같은 값)
@@ -755,7 +758,7 @@ def fresh_check(archive, work, name, runs, request_server=False):
 
 
 def write_guide(key, folder):
-    """랩 가이드를 랩 폴더 옆에 쓰고(실습 ZIP에도 든다) 단계 · 명령 · 정답 보기를 본다. 추가 단계 가이드 글을 돌려준다(write_extra_guide가 쓴다)."""
+    """녹화 단계표가 부탁 글을 찾는 옛 꼴 가이드를 랩 폴더 옆에 쓰고(학생이 받는 ZIP에는 들지 않는다) 단계 · 명령 · 정답 보기를 본다. 추가 단계 가이드 글을 돌려준다(write_extra_guide가 쓴다)."""
     lab = LABS[key]
     steps, text = GD.guide(key, folder)
     bad = GD.checks(text, steps, lab['commands'])
@@ -824,9 +827,6 @@ def generate(key, dest=None, apply=False, with_completed=False, source=None, key
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix='publish-') as temp:
         folders, extra_guide, _ = build_all(key, Path(temp) / 'out')
-        left = [x for text in [*(F.guide_path(f).read_text(encoding='utf-8') for f in folders.values()), extra_guide] for x in re.findall(r'<div class="later">(.*?)</div>', text)]
-        if left:      # 말로만 시킨 자리에서 학생이 따라오지 못한다(「가이드」 「못 따라온 자리」) — 화면을 다 찍어 넣은 뒤에 낸다
-            raise SystemExit(f'가이드에 아직 못 찍은 화면이 {len(left)}곳 있어 정본 자리에 넣지 않습니다:\n- ' + '\n- '.join(dict.fromkeys(left)))
         done = {c: completed(folders[c], Path(temp) / 'done', key, c, source, key_file)[0] for c in courses} if with_completed else {}
         items = []
         for c, info in COURSES.items():
