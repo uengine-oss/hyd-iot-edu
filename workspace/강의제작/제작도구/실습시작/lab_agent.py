@@ -124,6 +124,7 @@ import os
 import re
 import ssl
 import sys
+import threading
 import time
 import traceback
 import types
@@ -145,6 +146,7 @@ ENV_NAMES = ('OPENAI_BASE_URL', 'LLM_API_KEY', 'LLM_MODEL')
 MAX_TOKENS = 16000           # 모델 한 번의 답 길이 상한 — 중계는 모델이 생각하는 몫까지 이 한도에 센다(한 번에 생각하는 몫만 3,000토큰을 넘기도 해 4,000이면 긴 답이 잘린다). 돈은 실제로 쓴 토큰만큼만 든다
 TIMEOUT_S = 180              # 모델 한 번을 기다리는 시간 상한
 RETRY_WAIT_S = 2             # 연결 실패 뒤 다시 보내기 전에 기다리는 초
+WAIT_SAY_S = 60              # 답이 이만큼 늦을 때마다 기다리는 중이라고 한 줄 알린다
 MAX_TURNS_LIMIT = 50         # agent.json의 max_turns가 넘을 수 없는 수 — 키 예산을 지킨다
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,63}')
 SECTION_ARGS = ('Args:', '인자:')
@@ -642,6 +644,12 @@ def _chain(exc):
         exc = exc.reason if isinstance(exc, urllib.error.URLError) and isinstance(exc.reason, BaseException) else (exc.__cause__ or exc.__context__)
 
 
+def say_waiting(done, started):
+    """답이 늦는 동안 WAIT_SAY_S초마다 한 줄 — 긴 답을 쓰는 몇 분 동안 화면이 그대로면 멈춘 줄 안다."""
+    while not done.wait(WAIT_SAY_S):
+        say(f'      … 아직 답을 기다리고 있습니다({round(time.monotonic() - started)}초째 — 답이 길면 몇 분 걸립니다)')
+
+
 def call_model(conf, messages, specs):
     """모델 한 번 → (받은 메시지, 응답 전체, 걸린 초). 연결 실패(닿지 못함 · 끊김)만 한 번 다시 보낸다."""
     body = {'model': conf['LLM_MODEL'], 'messages': messages, 'max_completion_tokens': MAX_TOKENS}
@@ -652,7 +660,8 @@ def call_model(conf, messages, specs):
     for attempt in (1, 2):
         request = urllib.request.Request(url, data=data, headers={'Authorization': 'Bearer ' + conf['LLM_API_KEY'],
                                                                   'Content-Type': 'application/json'})
-        started = time.monotonic()
+        started, done = time.monotonic(), threading.Event()
+        threading.Thread(target=say_waiting, args=(done, started), daemon=True).start()
         try:
             with open_url(request, timeout=TIMEOUT_S) as response:
                 raw = response.read()
@@ -672,6 +681,8 @@ def call_model(conf, messages, specs):
                 time.sleep(RETRY_WAIT_S)
                 continue
             raise Stop(f'두 번 보냈지만 중계에 닿지 못했습니다({type(why).__name__}: {why}). 인터넷 연결과 .env의 접속 주소(OPENAI_BASE_URL)를 봅니다.')
+        finally:
+            done.set()
     seconds = round(time.monotonic() - started, 2)
     bad = f'중계가 알아볼 수 없는 답을 보냈습니다 — 「{hide(raw[:300].decode("utf-8", "replace"))}」. 강사에게 알립니다.'
     try:

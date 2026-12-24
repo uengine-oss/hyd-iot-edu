@@ -323,14 +323,15 @@ def alone(args):
     message = (f'사건 {len(incidents)}개를 한꺼번에 맡깁니다. 사건마다 아래 글대로 조사해 주세요.\n\n' + '\n\n---\n\n'.join(brief(i) for i in incidents) + '\n\n---\n\n'
                + '마지막 답은 사건 번호를 이름으로 둔 JSON 객체 하나로 냅니다(' + ' · '.join(f'"{n}"' for n in numbers) + '). 사건마다 아래 칸을 모두 채웁니다. JSON 앞뒤에 다른 글을 쓰지 않습니다.\n'
                + '\n'.join(f'- {k}: {v}' for k, v in form[0]))
-    load, length = A.load_settings, A.MAX_TOKENS
+    load, length, wait = A.load_settings, A.MAX_TOKENS, A.TIMEOUT_S
     A.load_settings = lambda: min(A.MAX_TURNS_LIMIT, load() * len(incidents))      # 걸음과 답 길이의 한도는 사건 수만큼 넉넉히 준다 — 한도가 아니라 맡기는 방법을 비교한다
     A.MAX_TOKENS = min(64000, length * len(incidents))
+    A.TIMEOUT_S = wait * 2                                                         # 다섯 사건의 답을 한 번에 쓰는 마지막 걸음은 2분을 넘긴다
     begin = time.perf_counter()
     try:
         code = A.run_jobs([job(0, message, f'사건 {len(incidents)}개 한꺼번에', 'alone')], args)
     finally:
-        A.load_settings, A.MAX_TOKENS = load, length
+        A.load_settings, A.MAX_TOKENS, A.TIMEOUT_S = load, length, wait
     trace = json.loads((A.ROOT / 'output/trace' / f'{nights.tag()}--alone.json').read_text(encoding='utf-8'))
     seconds = round(time.perf_counter() - begin, 1)
     try:

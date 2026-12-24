@@ -13,7 +13,9 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import argparse
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -552,19 +554,22 @@ def trials(out, relay):
         code, text = run(elab, 'agent', 'A1')
         c(f'{label} → 보내지 않고 멈춤(종료 코드 {want})', code == want and needle in text and not relay.log, (code, text, len(relay.log)))
 
-    print('12. 시간 초과(이 프로세스 안에서 TIMEOUT_S를 1초로 줄여 부름)')
+    print('12. 시간 초과 · 긴 기다림(이 프로세스 안에서 TIMEOUT_S를 1초, WAIT_SAY_S를 0.4초로 줄여 부름)')
     spec = importlib.util.spec_from_file_location('lab_agent_under_test', lab / 'app/utils/lab_agent.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.configure(lab)
-    module.TIMEOUT_S = 1
-    relay.mode, relay.log[:] = 'slow', []
+    module.TIMEOUT_S, module.WAIT_SAY_S = 1, 0.4
+    relay.mode, relay.log[:], said = 'slow', [], io.StringIO()
     try:
-        module.call_model({'OPENAI_BASE_URL': f'http://127.0.0.1:{port}/v1', 'LLM_API_KEY': KEY, 'LLM_MODEL': MODEL},
-                          [{'role': 'system', 'content': 's'}, {'role': 'user', 'content': '- alarm_id: A3'}], [])
+        with contextlib.redirect_stdout(said):
+            module.call_model({'OPENAI_BASE_URL': f'http://127.0.0.1:{port}/v1', 'LLM_API_KEY': KEY, 'LLM_MODEL': MODEL},
+                              [{'role': 'system', 'content': 's'}, {'role': 'user', 'content': '- alarm_id: A3'}], [])
         c('답이 늦으면 시간 초과로 멈추고 다시 보내지 않음', False, '멈추지 않았다')
     except module.Stop as stop:
         c('답이 늦으면 시간 초과로 멈추고 다시 보내지 않음', '1초 안에 오지 않았습니다' in stop.message and len(relay.log) == 1, (stop.message, len(relay.log)))
+    time.sleep(1)
+    c('기다리는 동안 한 줄씩 알리고, 멈춘 뒤에는 더 알리지 않음', said.getvalue().count('아직 답을 기다리고 있습니다') == 2, said.getvalue())
     relay.mode = 'normal'
 
     print('13. 답 기록 · 키 없이 다시 보이기(완성본의 길 — 코딩랩 K-4)')

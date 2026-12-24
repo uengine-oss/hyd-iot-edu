@@ -33,6 +33,7 @@ from app.utils import db, detect, graph, grouping, lab_agent, measure, meeting, 
 ROOT = Path(__file__).resolve().parent
 GRAPH_FILE = 'data/model/graph.json'
 lab_agent.MAX_TOKENS = 32_000      # 답 여러 장을 읽고 따져 보는 종합 에이전트는 생각이 길어, 기본 한도(16,000)로는 모자랄 수 있다
+lab_agent.TIMEOUT_S = 300          # 그만큼 긴 답을 다 받을 시간 — 기본값(180초)이면 답이 거의 다 왔을 때 끊길 수 있다
 
 
 def load():
