@@ -47,7 +47,7 @@
     {
       "kind": "이론",
       "title": "뽑은 지식을 검토해 넣고 고쳐지면 갱신하는 방법 이해하기",
-      "minutes": 35,
+      "minutes": 30,
       "slides": [
         18,
         29
@@ -65,7 +65,7 @@
     {
       "kind": "실습",
       "title": "포털에서 매뉴얼 한 편이 지식 그래프에 들어가는 과정 보기",
-      "minutes": 25,
+      "minutes": 20,
       "slides": [
         37,
         38
@@ -74,7 +74,7 @@
     {
       "kind": "실습",
       "title": "VS Code에서 매뉴얼을 읽고 SOP를 뽑는 기능 만들기",
-      "minutes": 70,
+      "minutes": 65,
       "slides": [
         39,
         40
@@ -83,7 +83,7 @@
     {
       "kind": "실습",
       "title": "VS Code에서 검토해 넣고 갱신하는 기능 만들기",
-      "minutes": 80,
+      "minutes": 95,
       "slides": [
         41,
         42
