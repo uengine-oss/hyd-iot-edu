@@ -11,7 +11,7 @@ r.높이=document.documentElement.scrollHeight;r.긴단계=[...document.querySel
 r.복사=[];for(const b of document.querySelectorAll('.cp')){b.click();await w(12);if(got!==b.previousElementSibling.textContent||!got.trim())r.복사.push(N(b));got=''}
 r.확대=[];const D=document.querySelector('dialog');for(const f of document.querySelectorAll('main .shot')){f.click();await w(8);if(!D.open)r.확대.push(N(f));D.click()}
 r.칸=[...new Set([...document.querySelectorAll('.side>*')].map(e=>Math.round(e.getBoundingClientRect().width)))];r.빈오른쪽=[...document.querySelectorAll('.side')].filter(e=>!e.children.length).map(N);
-r.넘침=[...document.querySelectorAll('.step *')].filter(e=>!e.closest('.shot')&&e.getBoundingClientRect().right>e.closest('.step').getBoundingClientRect().right+1).map(N).filter((x,i,a)=>a.indexOf(x)===i);
+r.넘침=[...document.querySelectorAll('.step *')].filter(e=>!e.closest('.shot,.fig')&&e.getBoundingClientRect().right>e.closest('.step').getBoundingClientRect().right+1).map(N).filter((x,i,a)=>a.indexOf(x)===i);
 document.title='R'+JSON.stringify(r)})()</script></body>'''
 def chrome(prof, w, h, url, *a): return subprocess.run([CH, '--headless=new', '--disable-gpu', f'--user-data-dir={prof}', '--hide-scrollbars', f'--window-size={w},{h}', '--virtual-time-budget=20000', *a, url], capture_output=True, timeout=180).stdout
 a = argparse.ArgumentParser(); a.add_argument('html', type=Path); a.add_argument('--그림', type=Path); a.add_argument('--견본', action='store_true'); o = a.parse_args(); bad = 0
@@ -30,7 +30,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     if o.그림:
         o.그림.mkdir(parents=True, exist_ok=True)
         for w in (1440, 500):
-            p = Path(d) / 's.png'; chrome(d + '/p', w, H[w] + 40, o.html.resolve().as_uri(), f'--screenshot={p}'); im = Image.open(p).convert('RGB'); n = 0
-            for y in range(0, H[w], 1500): n += 1; im.crop((0, y, w, min(y + 1540, im.height))).save(o.그림 / f'{o.html.stem}_{w}_{n:02d}.jpg', quality=88)
+            n = 0; p = Path(d) / 's.png'; part = Path(d) / 'part.html'
+            for top in range(0, H[w], 12000):      # 크롬은 16,384화소보다 긴 그림의 뒤쪽을 하얗게 비운다 — 쪽을 위로 밀어 올리며 나눠 찍는다
+                tall = min(12000, H[w] - top); part.write_text(page.replace('</head>', f'<style>body{{margin-top:-{top}px}}</style></head>', 1), encoding='utf-8')
+                chrome(d + '/p', w, tall + 40, part.as_uri(), f'--screenshot={p}'); im = Image.open(p).convert('RGB')
+                for y in range(0, tall, 1500): n += 1; im.crop((0, y, w, min(y + 1540, im.height))).save(o.그림 / f'{o.html.stem}_{w}_{n:02d}.jpg', quality=88)
             print(f'그림 폭 {w}: {n}장')
 raise SystemExit(1 if bad else 0)

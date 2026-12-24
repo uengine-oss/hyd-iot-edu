@@ -37,6 +37,7 @@ sys.dont_write_bytecode = True
 import 가이드틀 as T  # noqa: E402 — 색 · 글꼴 · 머리 그림 · 글 안 표시 · 복사 칸
 
 SCENES = HERE / '장면'
+FIG = re.compile(r'(<svg class="map".*?</svg>)', re.S)      # 휴대폰에서는 그림을 줄이지 않고 옆으로 밀어 본다 — 줄이면 글자가 7px쯤 된다
 CACHE = Path(tempfile.gettempdir()) / 'hyd-guide-photos'
 
 CSS = '''
@@ -47,7 +48,7 @@ header em{display:inline-block;font:700 17px/1 GuideSans,sans-serif;background:v
 .page{max-width:1560px;margin:0 auto;padding:0 40px 110px;display:grid;grid-template-columns:216px minmax(0,1fr);gap:52px}
 nav{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:36px 0;font-size:15px;line-height:1.45}nav b{display:block;margin:22px 0 5px;color:#1a212c;font-size:14.5px}nav b:first-child{margin-top:0}
 nav a{display:grid;grid-template-columns:22px 1fr;gap:6px;padding:5px 8px;margin-left:-8px;border-radius:6px;color:#5a6474;text-decoration:none}nav a i{font-style:normal;text-align:right;color:#98a2b0}nav a:hover{color:var(--c)}nav a.now{background:var(--s);color:var(--c);font-weight:700}nav a.now i{color:var(--c)}
-p{margin:0 0 14px;text-wrap:pretty}b{color:#1a212c}.nb{white-space:nowrap}main a{color:var(--c);font-weight:600;text-underline-offset:3px}
+p{margin:0 0 14px;text-wrap:pretty}b{color:#1a212c}u{text-decoration:none;font-weight:700;color:#1a212c}.nb{white-space:nowrap}main a{color:var(--c);font-weight:600;text-underline-offset:3px}
 code{font:500 .95em GuideSans,"Malgun Gothic",sans-serif;font-variant-ligatures:none;background:#eef1f5;color:#1a212c;border-radius:4px;padding:1px 5px}
 .open{padding:38px 0 8px}h2{font-size:27px;line-height:1.4;letter-spacing:-.02em;color:#141b26;margin:0 0 14px}.open section{margin:0 0 46px}.open p,.part p,.say p,.out>.body>p{max-width:47em}
 .flow{display:flex;gap:0;margin:22px 0 24px;padding:0;list-style:none}.flow li{flex:1 1 0;min-width:0;position:relative;padding:14px 30px 14px 16px;border:1px solid #cbd6ea;border-right:0;background:#f6f9fe;font-size:15.5px;line-height:1.55;color:#56616f}.flow li:first-child{border-radius:8px 0 0 8px}.flow li:last-child{border-right:1px solid #cbd6ea;border-radius:0 8px 8px 0;padding-right:16px}
@@ -70,11 +71,11 @@ figure{margin:20px 0}figcaption{font-size:15.5px;line-height:1.6;color:#5d6876;m
 .shot i{position:absolute;border:3px solid #e02020;border-radius:7px;left:calc((var(--a) - var(--x))/var(--w)*100%);top:calc((var(--b) - var(--y))/var(--h)*100%);width:calc(var(--c1)/var(--w)*100%);height:calc(var(--d1)/var(--h)*100%)}
 .shot i b,.n{display:inline-grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#e02020;color:#fff;font:700 14.5px/1 GuideSans,sans-serif;font-style:normal}.shot i b{position:absolute;top:50%;margin-top:-12.5px;box-shadow:0 0 0 2px #fff}.shot i.r b{left:calc(100% + 8px)}.shot i.l b{right:calc(100% + 8px)}.shot i.c b{right:-9px;top:-3px}.shot i.u b{margin-top:-25px}.shot i.d b{margin-top:0}.n{width:23px;height:23px;font-size:13.5px;margin-right:7px;vertical-align:2px}
 table{border-collapse:collapse;margin:16px 0;font-size:16.5px;line-height:1.65;max-width:56em;width:100%}th,td{text-align:left;vertical-align:top;padding:10px 14px;border:1px solid #d9e0ea}th{width:30%;background:#f5f8fd;color:#1a212c;font-weight:600}
-.map{display:block;width:100%;max-width:880px;height:auto;margin:18px 0 6px}
+.fig{overflow-x:auto;margin:18px 0 6px}.map{display:block;width:100%;max-width:880px;height:auto}
 dialog{border:0;padding:0;background:none;max-width:none;max-height:none;width:100vw;height:100vh}dialog[open]{display:grid;place-items:center}dialog::backdrop{background:#0d1219e6}dialog .shot{--x:0!important;--y:0!important;--w:var(--W)!important;--h:var(--H)!important;width:min(98vw,calc(96vh*var(--W)/var(--H)));cursor:zoom-out}
 :focus-visible{outline:3px solid #7fb2f5;outline-offset:2px}
 @media(max-width:1120px){.page{display:block;padding:0 26px 80px}nav{display:none}header>div{padding:28px 26px}}
-@media(max-width:700px){body{font-size:16.5px}header svg{display:none}h1{font-size:27px}.page{padding:0 16px 60px}.row{display:block}.lab,.do>.lab{padding:0 0 6px}.do>.body{padding:18px 16px}.do ol>li{padding-left:38px}.flow{display:block}.flow li,.flow li:first-child,.flow li:last-child{border:1px solid #cbd6ea;border-radius:8px;margin-bottom:16px;padding:12px 16px}.flow li:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-10px;transform:rotate(135deg)}.shot i{border-width:2px;border-radius:4px}.shot i b{width:18px;height:18px;font-size:11px;margin-top:-9px}.shot i.u b{margin-top:-18px}.shot i.r b{left:calc(100% + 4px)}.shot i.l b{right:calc(100% + 4px)}}
+@media(max-width:700px){body{font-size:16.5px}.fig .map{width:700px;max-width:none}header svg{display:none}h1{font-size:27px}.page{padding:0 16px 60px}.row{display:block}.lab,.do>.lab{padding:0 0 6px}.do>.body{padding:18px 16px}.do ol>li{padding-left:38px}.flow{display:block}.flow li,.flow li:first-child,.flow li:last-child{border:1px solid #cbd6ea;border-radius:8px;margin-bottom:16px;padding:12px 16px}.flow li:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-10px;transform:rotate(135deg)}.shot i{border-width:2px;border-radius:4px}.shot i b{width:18px;height:18px;font-size:11px;margin-top:-9px}.shot i.u b{margin-top:-18px}.shot i.r b{left:calc(100% + 4px)}.shot i.l b{right:calc(100% + 4px)}}
 @media print{nav,.cp{display:none!important}.page{display:block}.shot,.do>.body{break-inside:avoid}}
 '''      # 글꼴이 -->를 화살표 한 글자로 붙여, 쿼리를 보고 치는 학생이 틀린다(font-variant-ligatures:none — font 줄임 속성 뒤에 와야 산다)
 JS = r'''
@@ -87,7 +88,7 @@ const D=document.querySelector('dialog');document.querySelectorAll('main .shot')
 
 def inl(t):
     """글 안 표시(`코드` · **굵게** · [단추])와 사진 번호 {1}. 「2-5」 같은 번호가 줄 끝에서 갈라지지 않게 한다."""
-    s = ''.join(x if x.startswith('<') else re.sub(r'(?<![\w/.-])(\d{1,2}-\d)(?![\w-])', r'<span class="nb">\1</span>', x) for x in re.split(r'(<code.*?</code>|<[^>]+>)', T.inl(t)))
+    s = ''.join(x if x.startswith('<') else re.sub(r'(?<![\w/.-])(\d{1,2}-\d)(?![0-9A-Za-z_-])', r'<span class="nb">\1</span>', x) for x in re.split(r'(<code.*?</code>|<[^>]+>)', T.inl(t)))
     return re.sub(r'\{(\d)\}\s*', r'<b class="n">\1</b>', s)
 
 
@@ -178,7 +179,7 @@ class Guide:
         return (f'<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>가이드 · {self.no} 실습 · {html.escape(self.title)}{' (실전반)' if self.pro else ''}</title>'
                 f'<style>:root{{{"".join(f"--{k}:{v};" for k, v in T.COLOR.items())}}}{T.face()}{CSS}{pics}</style></head>'
                 f'<body><header><div><div class="h"><em>{self.no}</em><h1>{inl(self.title)}</h1><p>{inl(self.lead)}</p></div><svg viewBox="770 150 680 300" aria-hidden="true">{art}</svg></div></header>'
-                f'<div class="page"><nav aria-label="목차">{"".join(self.nav)}</nav><main>{T.tidy(body)}</main></div><dialog></dialog><script>{JS}</script></body></html>')
+                f'<div class="page"><nav aria-label="목차">{"".join(self.nav)}</nav><main>{FIG.sub(r'<div class="fig">\1</div>', T.tidy(body))}</main></div><dialog></dialog><script>{JS}</script></body></html>')
 
     def write(self, path):
         f = Path(path); f.write_text(self.html(), encoding='utf-8', newline=''); said = re.sub(r'<style.*?</style>|<script.*?</script>|<[^>]+>', '', self.html(), flags=re.S)
@@ -186,7 +187,7 @@ class Guide:
         print(f.name, f.stat().st_size // 1024, 'KB', self.n, '단계', '사진', len(self.images), '장', '· 글꼴에 없는 글자 ' + ' '.join(lost) if lost else '')
 
 
-ARROW = re.compile(r'((?:&lt;)?-\[[^\]]*\]-(?:&gt;)?|--&gt;|&lt;--)')      # 쿼리에서 관계를 적는 화살표
+ARROW = re.compile(r'((?:&lt;)?-\[[^\]]*\]-(?:&gt;)?|--&gt;|&lt;--|\'[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+\')')      # 쿼리에서 관계를 적는 화살표와, 붙임표가 든 이름
 
 
 def copy(text):
@@ -266,7 +267,7 @@ def unzip(g, inner, photos=('창1', '창2'), inner_box=(226, 211, 332, 243), zip
 
 
 def open_folder(g):
-    return (CODE, '[파일(File)] 메뉴에서 [폴더 열기(Open Folder)]를 누르세요.', '', g.full('1-4/23-open-folder', 'VS Code를 켜고 파일 메뉴를 연 화면', [(46, 4, 114, 42, 1, 'c'), (70, 204, 424, 240)]))
+    return (CODE, '[파일(File)] 메뉴에서 [폴더 열기(Open Folder)]를 누르세요.', '', g.full('1-4/23-open-folder', 'VS Code를 켜고 파일 메뉴를 연 화면', [(46, 4, 114, 42), (70, 204, 424, 240)], number=False))
 
 
 def pick_folder(g, inner, more=''):
