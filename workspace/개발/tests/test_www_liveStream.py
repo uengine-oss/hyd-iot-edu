@@ -255,6 +255,40 @@ def test_작업_행을_처음_읽어_오는_동안_지나간_도구_호출도_�
         served.close()
 
 
+def test_기록_줄은_시각이_다_보이고_걸린_시간과_결과가_붙어_읽히지_않으며_상태_그림이_동그라미_위에서_보인다():
+    """2026-12-24 5회차 녹화에서 찾음: 「16:32:15」의 끝자리가 초록 동그라미에 가렸고(시각 칸 52px, 글 54px), 「0.3초8건」 · 「0.9초결과를 받았습니다」로 붙어 읽혔다.
+    동그라미 안의 체크는 회색이라 초록 위에서 보이지 않았고, 잘 받은 글의 「받음」이 주의 색이었다. 질문하기 · 처리 건 · 문서 추출이 같은 줄(hydTrace.rowHtml)을 쓴다."""
+    from playwright.sync_api import sync_playwright
+    served = _serve()
+    world = Extraction()
+    long = '용접 라인 3호기 토치 끝 온도와 와이어 이송 속도를 지난 두 시간 동안 1분 간격으로 읽어 달라는 요청 ' * 3
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            page = b.new_page(viewport={'width': 1280, 'height': 720})
+            page.add_init_script(FAKE_ES)
+            page.route('**/svc/**', world.answer)
+            page.goto(served.url + '/index.html')
+            page.wait_for_function("() => window.hydTrace && window.hydStream && hydStream.connected()", timeout=15000)
+            page.evaluate("""long => { const host = document.createElement('div'); host.className = 'lv-log'; host.id = 'rowProbe'; host.style.width = '600px'; document.querySelector('main .view.active').prepend(host);
+              const at = s => `2026-12-24T07:28:${s}Z`, row = (key, more) => hydTrace.rowHtml(Object.assign({ kind: 'tool', key, t0: at('08'), t1: at('08.300'), title: '토치 온도 조회', text: '3호기', status: 'ok', input: { q: 1 }, output: '[]', result: '8건' }, more), true);
+              host.innerHTML = row('a', {}) + row('b', { status: 'fail', result: '도구가 오류를 반환했습니다' }) + row('c', { text: long, result: long }) + row('d', { badge: '받음' }) + row('e', { status: 'warn', badge: '원문 확인 필요' }); }""", long)
+            got = page.evaluate("""() => { const text = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); }, log = document.getElementById('rowProbe');
+              return { wide: log.scrollWidth - log.clientWidth, rows: [...log.querySelectorAll('.tr-row')].map(r => { const time = text(r.querySelector('time')), mark = r.querySelector('.tr-mark').getBoundingClientRect(), dur = r.querySelector('.tr-dur'), res = r.querySelector('.tr-res'),
+                  dot = r.querySelector('.tr-state'), pic = dot.querySelector('.tr-ic'), tag = r.querySelector('.tag');
+                return { digits: r.querySelector('time').textContent.length, covered: time.right > mark.left, apart: text(res).left - text(dur).right, sep: getComputedStyle(res, '::before').content, dur: dur.getBoundingClientRect().right <= log.getBoundingClientRect().right,
+                  ink: getComputedStyle(pic).color, ring: getComputedStyle(dot).color, fill: getComputedStyle(dot).backgroundColor, tag: tag && (tag.dataset.tone || '') }; }) }; }""")
+            for r in got['rows']:
+                assert r['digits'] == 8 and not r['covered'], r                                                # 시각 여덟 글자가 상태 그림에 가리지 않는다
+                assert r['apart'] >= 8 and '·' in r['sep'] and r['dur'], r                                     # 걸린 시간 · 결과 — 사이에 가운뎃점
+            assert got['wide'] <= 0, got                                                                       # 긴 글도 줄 안에서 줄어든다
+            assert all(r['ink'] == r['ring'] != r['fill'] for r in got['rows'][:2]), got['rows'][:2]           # 체크 · 가위표가 동그라미 위에서 보인다
+            assert [r['tag'] for r in got['rows'][3:]] == ['', 'warn'], got['rows'][3:]                         # 잘 받은 글은 주의 색이 아니다
+            b.close()
+    finally:
+        served.close()
+
+
 class CachedExtraction(Extraction):
     """저장된 추출 결과를 쓰는 문서(제공 문서 — procsvc manual_approved_cache.start · manual_cache.result 의 꼴). AI 실행 이벤트가 없다.
     추출 시작(POST)과 결과 읽기(GET)의 응답을 시험이 붙들었다가 풀어, 그 사이 화면이 무엇을 보이는지 잰다."""

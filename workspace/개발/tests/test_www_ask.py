@@ -291,3 +291,38 @@ def test_칸이_많은_조회_결과도_첫_화면에_글이_보이고_찾는_�
             b.close()
     finally:
         served.close()
+
+
+def test_도는_질문은_지난_질문_줄에서도_오른쪽과_같은_상태로_불리고_함께_바뀐다():
+    """2026-12-24 5회차 녹화에서 찾음: 에이전트가 도는 내내 왼쪽 「지난 질문」의 그 줄은 「대기 중」인데 오른쪽은 「조회 중」 · 「정리 중」이었다 — 목록은 보낼 때와 끝날 때만 읽는다."""
+    from playwright.sync_api import sync_playwright
+    app = FastAPI()
+    app.mount('/', StaticFiles(directory=WWW, html=True))
+    served = Served(app)
+    world = {'state': 'waiting'}
+
+    def answer(route):
+        url = route.request.url.split('?')[0]
+        if url.endswith('/api/ask/status'):
+            return route.fulfill(json=STATUS)
+        if url.endswith('/api/ask'):
+            return route.fulfill(json=[_view('waiting'), dict(_view('waiting'), id='ask_agent.q2', question='다른 질문')])      # 보낸 때 읽은 목록 그대로
+        if url.endswith('/api/ask/ask_agent.q1'):
+            return route.fulfill(json=_view(world['state']))
+        return route.fulfill(json=[{'id': 'user:me', 'name': '담당자', 'roles': []}] if url.endswith('/api/inbox/users') else {})
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            page = b.new_page(viewport={'width': 1280, 'height': 720})
+            page.route('**/svc/**', answer)
+            page.goto(served.url + '/index.html')
+            open_screen(page, 'ask')
+            page.locator('[data-ask-open="ask_agent.q1"]').click()
+            for state, name in (('waiting', '대기 중'), ('running', '조회 중'), ('submitted', '정리 중')):
+                world['state'] = state
+                page.wait_for_function("name => document.querySelector('.ask-who .tag')?.textContent === name", arg=name, timeout=8000)
+                assert page.locator('[data-ask-open="ask_agent.q1"] .tag').inner_text() == name
+                assert page.locator('[data-ask-open="ask_agent.q2"] .tag').inner_text() == '대기 중'                      # 열어 두지 않은 질문은 그 질문의 상태 그대로
+            b.close()
+    finally:
+        served.close()
