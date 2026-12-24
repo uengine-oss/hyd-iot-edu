@@ -4,7 +4,7 @@
     python run.py review --no-fix   확인만 하고 고치지 않는다 — 일부러 틀리게 쓴 보고서를 넣어 볼 때 쓴다
 
 읽는 것은 output/nights/<밤>/report.json이다. 보고서의 줄은 「미룸 2-1」 · 「오늘 1-1」 · 「정할 것 1」 · 「함께 읽고 알게 된 것 1」 · 「확인하지 못한 것 1」처럼 부른다(lines()).
-app/features/check_report.py에는 check(report, facts)가 있어야 한다. 짚인 곳의 목록 [{"줄": "오늘 1-1", "무엇이": "…"}, …]을 돌려준다(없으면 []). 틀렸다고 잘라 말할 수 없어 따져 봐야 하는 것에는 "따져 볼 것": True를 함께 넣는다 — 그 줄을 맡은 검토자에게 넘기고, 검토자가 맞다고 하면 짚은 것에서 뺀다. 검토자가 읽지 않는 「오늘」과 「확인하지 못한 것」에는 달지 않아도 된다.
+app/features/check_report.py에는 check(report, facts)가 있어야 한다. 짚인 곳의 목록 [{"줄": "오늘 1-1", "무엇이": "…"}, …]을 돌려준다(없으면 []). 값과 목록이 맞는지를 본다 — 에이전트가 쓴 글의 꼴(「정할 것」의 칸 이름 · 고를 수 있는 것을 나눈 모양)은 쓸 때마다 다르니 재지 않는다. 틀렸다고 잘라 말할 수 없어 따져 봐야 하는 것에는 "따져 볼 것": True를 함께 넣는다 — 그 줄을 맡은 검토자에게 넘기고, 검토자가 맞다고 하면 짚은 것에서 뺀다. 검토자가 읽지 않는 「오늘」과 「확인하지 못한 것」에는 달지 않아도 된다.
     report   report.json 그대로
     facts    {"경보": 그 밤 경보 목록, "사건": 사건 목록, "순서": order.json, "답": answers.json의 답 목록, "이미 등록된 요청": 그 밤이 오기 전에 정비팀에 등록되어 아직 끝나지 않은 요청 [{"설비", "정비", "상태", "번호"}], "줄": {줄 이름: 그 줄의 글}, "검토자가 본 자료": [글, …]}
 검토자의 도구는 조사 에이전트의 것(app/features/investigator/tools.py)을 그대로 함께 쓴다 — 복사하거나 다시 만들지 않는다. 검토자 폴더에 tools.py를 따로 두면 그 파일에 def로 적은 함수만 쓴다.
@@ -232,14 +232,14 @@ def fixed(report, found, turn):
     with ThreadPoolExecutor(max_workers=6) as pool:
         got = list(pool.map(lambda k: one_fix(turn * 100 + k), range(1, len(names) + 1)))
     for name, answer in zip(names, got):
-        put = {} if isinstance(answer, str) else answer[0]
+        put = {} if isinstance(answer, str) else {k: v for k, v in answer[0].items() if v or v is None}      # {"정할 것 1": {}}처럼 빈 것은 고칠 것이 없다는 답이다 — 지우는 것은 null뿐
         asked += [a for a in ([] if isinstance(answer, str) else answer[1]) if a not in asked]
         for line, value in put.items():
             kind, _, key = line.rpartition(' ')
             if line not in now or line in done or kind == '오늘' or (line != name and (kind != '정할 것' or line in hits)):
                 continue                                                 # 짚지 않은 줄과 다른 에이전트가 맡은 줄은 바꾸지 않는다
             if kind != '미룸':
-                out[kind][int(key) - 1] = value or None
+                out[kind][int(key) - 1] = value
             elif isinstance(value, dict) and value.get('판단') in meeting.VERDICTS and value.get('까닭'):
                 next(w for w in out['미룸'] if w['key'] == key).update({'판단': value['판단'], '까닭': str(value['까닭'])})
             else:

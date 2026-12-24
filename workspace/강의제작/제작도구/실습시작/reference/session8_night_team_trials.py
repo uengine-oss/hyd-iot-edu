@@ -127,7 +127,7 @@ class Relay(BaseHTTPRequestHandler):
             if state['cut'] and f'「{state["cut"]}」 줄만 고쳐 주세요' in user:
                 return {'role': 'assistant', 'content': '{"미룸'}, 'length'
             if state['keep']:
-                return say({})
+                return say({re.search(r'「([^」]+)」 줄만 고쳐 주세요', user)[1]: {}} if state['keep'] == '빈 줄' else {})
             if '「함께 읽고 알게 된 것 1」 줄만 고쳐 주세요' in user:
                 return say({'함께 읽고 알게 된 것 1': {'사건': [3, 5], '알게 된 것': '바로잡은 이야기'}})
             return say({'미룸 5-1': {'판단': '미루면 안 된다', '까닭': '냉각 효율이 74.44 %까지 떨어졌다'}, '오늘 3-1': '코드가 옮긴 줄을 바꾸려 한다', '함께 읽고 알게 된 것 1': '짚지 않은 줄을 바꾸려 한다', '정할 것 1': DECIDE('3호기를 오늘 넣고 무엇을 뺄까요?')})
@@ -289,6 +289,11 @@ def main():
     code, said = run('review')
     made, log = (json.loads((night / n).read_text(encoding='utf-8')) for n in ('report.json', 'review.json'))
     check(code == 0 and len(log) == 1 and '그대로 두었다' in said and '두 번째 확인' not in said and '그대로 두었다' in made['검토'][0], 'review — 종합 에이전트가 짚은 것이 틀렸다고 보면 그대로 두고, 둘의 말이 다르다고 보고서에 남긴다')
+    (night / 'report.json').write_text(first, encoding='utf-8')
+    state['keep'] = '빈 줄'
+    code, said = run('review')
+    made, was = json.loads((night / 'report.json').read_text(encoding='utf-8')), json.loads(first)
+    check(code == 0 and '그대로 두었다' in said and '지웠다' not in said and all(len(made[k]) == len(was[k]) for k in ('정할 것', '미룸', '함께 읽고 알게 된 것')), 'review — {"정할 것 1": {}}처럼 빈 것으로 답하면 고칠 것이 없다는 뜻이다. 그 줄을 지우지 않는다')
     (night / 'report.json').write_text(first, encoding='utf-8')
     state['keep'] = False
     code, said = run('review')

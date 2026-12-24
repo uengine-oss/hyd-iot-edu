@@ -50,6 +50,8 @@ def load():
 
 
 def detect_command():
+    for folder in (lab_agent.RESPONSES, 'output/trace'):              # 에이전트를 돌리는 동안 생기는 폴더 — 미리 두지 않으면 output을 펴 보는 사이에 줄이 밀려 다른 폴더가 열린다
+        (ROOT / folder).mkdir(parents=True, exist_ok=True)
     night = nights.folder()
     print(f'{nights.name()} 밤 — 값 {detect.count_values(night):,}줄을 감지 기준 표와 비교합니다.')
     alarms = detect.detect(night)
