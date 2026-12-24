@@ -36,7 +36,7 @@ td.end{color:var(--ok);font-weight:650}
 .label{font-size:13.5px;color:var(--muted);margin:10px 0 2px}
 pre{margin:4px 0 10px;padding:12px 14px;background:#f8f9fb;border:1px solid var(--line);border-radius:var(--radius-s);white-space:pre-wrap;overflow-wrap:anywhere;
   font:13px/1.55 var(--mono);color:var(--ink2);max-height:420px;overflow:auto}
-td.nw{white-space:nowrap}
+.nw{white-space:nowrap}
 .lead a,.say a{color:inherit;text-underline-offset:3px}.talk{display:flex;flex-direction:column;gap:12px}.say{max-width:82%;border-radius:14px;padding:10px 16px}.say.me{align-self:flex-end;background:var(--accent-soft)}.say.bot{align-self:flex-start;background:#f4f5f8}
 .say .who{font-size:13.5px;color:var(--muted);margin-bottom:2px}.say .prose>:last-child{margin-bottom:0}
 .steps td.tool{white-space:nowrap;width:1%;padding-right:22px}.steps .tag{margin-left:8px;font-size:13px;padding:1px 9px}.tag.read{background:#f1f3f6;color:var(--ink2)}
@@ -289,7 +289,9 @@ def rows_table(rows, columns=None):
     whole = lambda v: ' class="nw"' if isinstance(v, str) and v and ' ' not in v and len(v) <= 32 else ''
     # 칸에 다시 {이름: 값} 목록이 들면(묶음 하나에 든 일들) 하나에 한 줄씩, 값만 잇는다
     lines = lambda v: '<br>'.join(' · '.join(inline_html(x) for x in d.values() if x not in ('', None)) for d in v)
-    cell = lambda v: lines(v) if isinstance(v, list) and v and all(isinstance(d, dict) for d in v) else inline_html(v)
+    # 한 칸에 파일:줄이 여럿이면 토막마다 한 줄에 둔다 — 그냥 두면 「HYD-」와 「01_2026-11-10.md:20」으로 갈려 어느 기록인지 읽지 못한다
+    places = lambda text: re.sub(r'[\w.-]+\.(?:md|csv|json|txt|py):\d+', r'<span class="nw">\g<0></span>', text)
+    cell = lambda v: places(lines(v) if isinstance(v, list) and v and all(isinstance(d, dict) for d in v) else inline_html(v))
     body = ''.join('<tr>' + ''.join(f'<td{whole(r.get(c, ""))}>{cell(r.get(c, ""))}</td>' for c in columns) + '</tr>' for r in rows)
     return f'<div class="grid"><table class="md"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
