@@ -14,11 +14,13 @@ from html.parser import HTMLParser
 from collections import Counter
 from urllib.parse import unquote,urlsplit
 import hashlib,html,json,posixpath,re,sys,zipfile
+sys.path.append(str(Path(__file__).resolve().parents[1]/'가이드'))
 from build_labs import PICTURE_TYPES, student_photos
 from lab_package import PRIVATE, guide_name, outside_guide, page_bytes, student_files, zip_root
 from lab_frame import ENV_FIXED, ENV_KEY, MARK, SHOW_RESULT
 from project_layout import errors as project_errors, skill_errors, skill_names
 from lab_guide import headings as lab_guide_headings
+from 웹쪽만들기 import listed as web_listed, script as web_script
 ROOT=Path(__file__).resolve().parents[4]
 HERE=Path(__file__).resolve().parent
 OUT=ROOT/'workspace/강의제작/산출물'
@@ -189,12 +191,12 @@ def verify_layout(item,z,names,base):
     assert not errors,(item['id'],errors)
 
 def verify_web_guide(item,names):
-    """가이드를 웹 주소로 여는 실습(제작도구/가이드) — ZIP에는 실행 파일만 둔다. 안에도 있으면 다음에 고칠 때 한쪽이 옛 판으로 남는다."""
-    web=item['guide_web']
-    listed={x.split()[0] for x in (HERE.parent/'가이드/웹에낼것.txt').read_text(encoding='utf-8').splitlines() if x.strip() and not x.startswith('#')}
-    assert web in listed,(item['id'],'웹에낼것.txt에 없는 가이드',web)
+    """가이드를 웹 주소로 여는 실습(제작도구/가이드) — ZIP에는 실행 파일만 둔다. 안에도 있으면 다음에 고칠 때 한쪽이 옛 판으로 남는다.
+    원고는 있어야 하고, 아직 웹에 내지 않은 번호는 참고 글로 돌려준다 — 녹화하기 전에 묶어 시험하는 랩이 그렇다. 학생에게 낼 때는 배포/드라이브정리.py가 막는다."""
+    web=item['guide_web'];web_script(web)
     inside=[n for n in names if n.endswith('.html') and (not item.get('layout') or n.endswith('_guide.html') or PurePosixPath(n).name in ('guide.html','안내.html','가이드.html'))]
     assert not inside,(item['id'],'웹 가이드인데 ZIP 안에도 가이드가 있음',inside)
+    return [] if web in web_listed() else [f"{item['id']}: 가이드 {web}를 아직 웹에 내지 않았다(가이드/웹에낼것.txt)"]
 
 START_STEP=re.compile(r'^\d+\. \*\*(.+?)\*\* — ',re.M)
 
@@ -243,7 +245,7 @@ def verify_lab(item):
     with zipfile.ZipFile(archive) as z:
         names=z.namelist();base=item['folder']+'/'
         web=item.get('guide_web')
-        if web:verify_web_guide(item,names)
+        notes=verify_web_guide(item,names) if web else []
         if item.get('guide_file') or web and item.get('layout'):
             if web:verify_layout(item,z,names,base)
             else:verify_outside_guide(item,z,names,base)
@@ -255,7 +257,7 @@ def verify_lab(item):
                 assert not any(Path(x).name in ('기대답.json','session2_검증.json') or '/갈래B/' in x for x in names),(item['id'],'강사 기대 답 포함')
             if item['id'].endswith('-02-graph'):   # 받은 모델 — 설계 랩과 같은 꼴의 스키마 표 셋(v90부터, session2_graph_lab.MODEL)
                 for file in ('classes.csv','properties.csv','relations.csv'):assert base+input_dir+file in names,(item['id'],input_dir+file)
-            return {'id':item['id'],'sha256':item['sha256'],'files':len(names),'guide':'web' if web else 'outside','solution_boundary':'pass'}
+            return {'id':item['id'],'sha256':item['sha256'],'files':len(names),'guide':'web' if web else 'outside','solution_boundary':'pass','notes':notes}
         required = [] if web else ['guide.html']
         if item.get('entry') == 'neo4j':
             required.extend(['prepare_example.py','lab_db.py','예제_적재.cypher'])
@@ -294,7 +296,7 @@ def verify_lab(item):
             path=urlsplit(link)
             if path.scheme or not path.path:continue
             assert base+unquote(path.path) in names,(item['id'],link)
-    return {'id':item['id'],'sha256':item['sha256'],'files':len(names),'links':'pass','solution_boundary':'pass'}
+    return {'id':item['id'],'sha256':item['sha256'],'files':len(names),'links':'pass','solution_boundary':'pass','notes':notes}
 
 def student_pages():
     """도구 실습의 한 파일 가이드(랩/<랩>.html, 옆에 가이드.html이 든 <랩>/ 폴더가 있는 것). 코딩 랩 가이드(<랩>_guide.html)는 ZIP 안에서 본다."""
@@ -319,6 +321,7 @@ def main(argv):
         items=[item for item in items if (ROOT/item['path']).resolve() in selected]
     records = [verify_lab(item) for item in items]
     print(f'package-index {len(records)}개 ZIP: 해시·시작 파일·가이드 링크·과제 정답 경계 통과.')
+    for note in (n for r in records for n in r['notes']):print('참고:',note)
     pages=[];bad_pages=0
     for page in ([] if argv else student_pages()):
         folder=page.parent/page.stem

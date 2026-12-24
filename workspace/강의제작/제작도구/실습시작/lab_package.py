@@ -266,7 +266,7 @@ def outside_guide(folder):
 
 
 def entry(id, course, session, title, version, folder, **extra):
-    """package-index 항목 하나. folder 옆에 묶은 ZIP이 있어야 한다. 가이드를 웹으로 내는 랩은 guide_web(웹에낼것.txt의 번호)을 받고,
+    """package-index 항목 하나. folder 옆에 묶은 ZIP이 있어야 한다. 가이드를 웹으로 내는 랩은 guide_web(웹 가이드 번호)을 받고,
     그 밖의 랩은 폴더 옆 가이드가 있으면 guide_file(경로 · sha256)을 붙인다."""
     folder = Path(folder)
     archive = folder.parent/(folder.name + '.zip')
@@ -295,7 +295,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='폴더만 고친 랩 하나를 다시 묶는다.')
     parser.add_argument('folder', type=Path, help='산출물/<과정>/실습/NN회차/랩/<랩>')
     parser.add_argument('--version', help='package-index의 새 판 이름(바이트가 바뀌면 필수)')
-    parser.add_argument('--web', metavar='N-M', help='가이드를 웹으로 내는 랩으로 바꾼다 — ZIP에서 가이드를 빼고 목록에 그 번호(가이드/웹에낼것.txt에 있는 것)를 적는다')
+    parser.add_argument('--web', metavar='N-M', help='가이드를 웹으로 내는 랩으로 바꾼다 — ZIP에서 가이드를 빼고 목록에 그 번호를 적는다')
     parser.add_argument('--page', action='store_true', help='도구 실습: ZIP 대신 가이드 한 파일 <랩>.html을 쓴다')
     args = parser.parse_args(argv)
     folder = args.folder.resolve()

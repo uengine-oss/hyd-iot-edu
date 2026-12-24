@@ -43,14 +43,13 @@ def main():
             assert not any('.lab_connection.json' in n for n in names)
         records.append('영문 루트·바깥 가이드·DB 연결 제외·파일 바이트 통과')
         assert check_zip(archive, folder, guide=False)[0]      # 웹 가이드 랩인데 ZIP에 옛 가이드가 남으면 걸린다
-        for number, old_zip, word in (('2-7', False, ''), ('9-99', False, '웹에낼것.txt에 없는'), ('2-7', True, 'ZIP 안에도 가이드')):
+        for number, old_zip, word in (('2-7', False, ''), ('9-99', False, '원고가 0개'), ('2-7', True, 'ZIP 안에도 가이드')):
             pack(folder, guide=old_zip)
             web = entry('layout-web', '통합반', 2, '구조 확인', 'trial', folder, guide_web=number)
             assert 'guide_file' not in web
             try:
-                verify_lab(web)
-                said = ''
-            except AssertionError as exc:
+                said = ''.join(verify_lab(web)['notes'])
+            except (AssertionError, ValueError) as exc:
                 said = str(exc)
             assert (word in said) if word else (not said and not check_zip(archive, folder, guide=False)[0]), (number, old_zip, said)
         pack(folder)

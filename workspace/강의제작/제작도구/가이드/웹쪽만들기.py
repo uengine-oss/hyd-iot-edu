@@ -4,10 +4,24 @@ GitHub에서 `.github/workflows/guide-web.yml`이 부르고, 이 PC에서는 내
 import argparse, shutil, subprocess, sys, tempfile
 from pathlib import Path
 H = Path(__file__).resolve().parent
-a = argparse.ArgumentParser(); a.add_argument('--나갈곳', type=Path, required=True); out = a.parse_args().나갈곳.resolve(); out.mkdir(parents=True, exist_ok=True)
-with tempfile.TemporaryDirectory() as d:
-    for no in [x.split()[0] for x in (H / '웹에낼것.txt').read_text(encoding='utf-8').splitlines() if x.strip() and not x.startswith('#')]:
-        base = no.removesuffix('-plus'); f = list(H.glob(f'{base}_*.py'))
-        if len(f) != 1: raise SystemExit(f'웹에낼것.txt의 {no}: 원고가 {len(f)}개다 — {[x.name for x in f]}')
-        subprocess.run([sys.executable, '-X', 'utf8', str(f[0]), '--나갈곳', d, *(['--실전반'] if no != base else [])], check=True); shutil.copyfile(Path(d) / f'{f[0].stem}{no[len(base):]}.html', out / f'{no}.html')
-print(sorted(x.name for x in out.iterdir()))
+
+
+def listed():
+    """웹에 낸 번호들. 랩 ZIP 검사(실습시작/verify_packages)와 드라이브에 올릴 파일 모으기(배포/드라이브정리)도 이것으로 가이드가 나갔는지 본다."""
+    return [x.split()[0] for x in (H / '웹에낼것.txt').read_text(encoding='utf-8').splitlines() if x.strip() and not x.startswith('#')]
+
+
+def script(no):
+    """그 번호의 원고(`2-8-plus`는 2-8의 원고)."""
+    f = list(H.glob(f'{no.removesuffix("-plus")}_*.py'))
+    if len(f) != 1: raise ValueError(f'가이드 {no}: 원고가 {len(f)}개다 — {[x.name for x in f]}')
+    return f[0]
+
+
+if __name__ == '__main__':
+    a = argparse.ArgumentParser(); a.add_argument('--나갈곳', type=Path, required=True); out = a.parse_args().나갈곳.resolve(); out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as d:
+        for no in listed():
+            f = script(no); plus = '-plus' if no.endswith('-plus') else ''
+            subprocess.run([sys.executable, '-X', 'utf8', str(f), '--나갈곳', d, *(['--실전반'] if plus else [])], check=True); shutil.copyfile(Path(d) / f'{f.stem}{plus}.html', out / f'{no}.html')
+    print(sorted(x.name for x in out.iterdir()))

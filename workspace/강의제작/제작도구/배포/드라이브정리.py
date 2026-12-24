@@ -3,7 +3,8 @@
 명령: <py> workspace/강의제작/제작도구/배포/드라이브정리.py <출력 폴더> [<반> [<NN>]]
   → <출력>/<반>/<NN>회차/{1 이론 교재, 2 실습 자료}/<이름>. 파일마다 이름 · 크기 · sha256을 찍는다(올린 뒤 받은 것과 견줄 값).
 계획: 이 폴더의 정리판원본.json {"<반>": {"<NN>": {"<드라이브 이름>": "<산출물 폴더 기준 원본>", …}}} — 적은 이름이 그대로 드라이브와 클래스룸 카드에 보이고, 적은 차례가 붙이는 차례다.
-멈추는 때(아무것도 만들지 않는다): 이름이 아래 두 꼴이 아님, 원본이 없음, 실습자료 · 완성본 ZIP 안에 가이드가 들어 있음(가이드는 웹 하나다 — 지침 「가이드」).
+멈추는 때(아무것도 만들지 않는다): 이름이 아래 두 꼴이 아님, 원본이 없음, 실습자료 · 완성본 ZIP 안에 가이드가 들어 있음(가이드는 웹 하나다 — 지침 「가이드」),
+  실습자료의 가이드가 아직 웹에 없음(학생이 ZIP만 받고 가이드를 열지 못한다).
 """
 import hashlib
 import json
@@ -15,6 +16,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[1] / '산출물'
+sys.path.append(str(HERE.parent / '가이드'))
+from 웹쪽만들기 import listed  # noqa: E402
 KINDS = ((re.compile(r'(\d\d)회차 이론 교재\.pptx'), '1 이론 교재'),
          (re.compile(r'(?:실습자료|완성본) · (\d{1,2})-\d 실습 · [^\[\]]+\.\w+'), '2 실습 자료'))      # 대괄호가 든 이름은 푼 폴더에서 PowerShell이 길을 잃는다
 
@@ -31,6 +34,10 @@ def place(name, nn, src):
             guides = [n for n in z.namelist() if n.endswith('_guide.html') or n.rsplit('/', 1)[-1] in ('guide.html', '안내.html', '가이드.html')]
         if guides:
             return None, f'ZIP 안에 가이드가 있다: {guides} — 실습시작/lab_package.py <랩 폴더> --web <N-M> --version <새 판>'
+    if name.startswith('실습자료'):
+        web = name.split(' · ')[1].split()[0] + ('-plus' if src.suffix and name.removesuffix(src.suffix).endswith('(실전반)') else '')
+        if web not in listed():
+            return None, f'가이드 {web}가 아직 웹에 없다 — 가이드/웹에낼것.txt에 먼저 낸다'
     return hit[1], ''
 
 
