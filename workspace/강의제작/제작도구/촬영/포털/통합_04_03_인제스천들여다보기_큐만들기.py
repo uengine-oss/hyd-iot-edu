@@ -10,8 +10,8 @@
 # 쉼(gap = 이 큐 앞 쉼, map.mjs): 첫 큐와 절이 바뀌는 자리 2.3, 앞 큐가 누르기 · 고르기 · 긴 기다림으로 끝나 결과가 막 떴으면 2.0, 화제가 바뀌는 자리 2.0 · 한 문맥으로 잇는 자리 0.6은 AFTER, 나머지 1.3.
 # 멈춘다(큐 id를 대며): 대본의 큐와 OPS의 큐가 다를 때, 조작 칸의 구절이 발화에 한 번이 아닐 때(따옴표 ‘ ’만 다른 것은 같게 본다)나 차례가 거꾸로일 때,
 #   조작 칸의 구절마다 적힌 일(밑줄 · 띠 · 테두리와 「함께 둔다」, 누르기 · 고르기 · 굴리기)이 OPS와 수 · 차례 · 모양에서 다를 때, SPLIT · AFTER에 대본에 없는 큐가 있을 때.
-# 대상은 main 08812b4d0의 포털 코드(fabric.js · hitl.js · liveStream.js · ui.js · app.js · main.js · index.html · knowledge.css)에서 찾고,
-#   2026-12-23에 그 코드로 띄운 포털에서 확정 대본(2026-12-21)의 39큐를 처음부터 끝까지 리허설로 맞는지 봤다.
+# 대상은 main 3b02ef877의 포털 코드(fabric.js · hitl.js · liveStream.js · ui.js · app.js · main.js · index.html · knowledge.css)에서 찾고,
+#   2026-12-24에 그 코드로 띄운 포털에서 39큐를 처음부터 끝까지 리허설한 뒤 녹화했다.
 #   녹화 모듈은 촬영도구/segs/ingest04p.mjs(→ map.mjs). 길뚫기는 take.sh rehearse로 한다(dry.mjs는 옛 모듈용이라 map.mjs 큐를 읽지 못한다).
 # 짚는 자리를 따로 준 까닭: 문장 가운데 구절은 글 끝 뒤에 화살표를 두면 이어지는 글을 덮어 구절 바로 밑(anchor below)을, 고르기 칸과 단계 글 칸은 칸 오른쪽 끝이 화면 가장자리라 칸 가운데(글 뒤 빈자리)를,
 #   목록 줄(ROW)은 줄 오른쪽 바깥을 짚고, 바로 밑에 글이 붙은 제목은 글 끝보다 조금 위(dy 음수)를 짚는다.
@@ -112,7 +112,7 @@ TITLE = lambda key: TEXT(f'{PANE(key)} header h2', anchor='after', dy=-10)
 INTITLE = lambda key, s: T(f'{PANE(key)} header h2', phrase=s, anchor='center', dy=-34)      # 밑에는 부제 글이 붙어 있다 — 화살표는 제목 위 빈자리
 SUB = lambda key, s: T(f'{PANE(key)} header p', phrase=s, anchor='below')
 QUOTE = lambda key: T(f'{PANE(key)} .doc-quote')
-INQUOTE = lambda key, s: T(f'{PANE(key)} blockquote', phrase=s, anchor='below')
+INQUOTE = lambda key, s, **o: T(f'{PANE(key)} blockquote', phrase=s, **{'anchor': 'below', **o})      # 인용 바로 밑에 출처 줄(절 번호 · 이름)이 있다 — 그 글 위에 놓이는 구절은 출처 글이 끝난 오른쪽으로 옮긴다
 COMMIT = T('#manualCommitSteps li[data-step="commit"] b')
 DONE = '지식 지도에 적재했습니다'
 
@@ -122,13 +122,14 @@ OPS = {
  'g0402': [],
  'g0403': [C(MENU('knowledge')), C(TAB('fabric')), W(T(f'{FAB} p.fab-line', contains='모두 연결돼 있고'))],
  'g0404': [H(T('#view-fabric .page-head h1'), 'underline')],
- 'g0405': [H(ENT_HEAD, 'underline'), H(T(ASSETS), 'band'), C(T(ASSETS)), W(T(f'{ROWS} tbody tr:nth-child(1)'), 10), 바로(SCROLL(T(PICKED(3)), bottom=60))],
+ 'g0405': [H(ENT_HEAD, 'underline'), H(T(ASSETS), 'band'), C(T(ASSETS)), W(T(f'{ROWS} tbody tr:nth-child(1)'), 10),
+           바로(P(T(f'{FAB} section.panel[aria-label="고른 표"] h2', anchor='after', dx=24))), 바로(SCROLL(T(PICKED(3)), bottom=60))],      # 누른 자리에 화살표를 두고 굴리면 다른 표 줄(정비 이력) 위에 놓여 두 줄이 함께 회색이 된다
  'g0406': [H(T(ROWS), 'box'), H(T(f'{ROWS} tbody tr:nth-child(1)'), 'band'), H(T(COLS), 'box')],
  'g0407': [H(JOIN, 'box'), C(JOIN), W(T('#fabRun'), 10), H(T('#fabAsset'), 'box'), H(T('#fabQuery'), 'box', keep=True),
            C(T('#fabRun')), W(T(RESULT_H2, contains='두 원천에서 읽었습니다'), 10)],
  'g0408': [H(T(f'{ANS} > h3', contains='업무 DB'), 'underline'), H(BOTH(f'{ENT} tr:nth-child(1) td:nth-child(3)', f'{ENT} tr:nth-child(3) td:nth-child(3)'), 'box'),
            H(WHERE_HEAD, 'box'), H(ASSET_HEAD, 'box')],
- 'g0409': [SCROLL(T(f'{ANS} > h3', contains='시계열 DB'), top=110), H(TS5, 'box'),
+ 'g0409': [SCROLL(T(f'{ANS} > h3', contains='시계열 DB'), top=110), H(T(f'{ANS} > h3', contains='시계열 DB', phrase='시계열 DB', anchor='center', dx=190), 'underline'), H(TS5, 'box'),
            H(BOTH(f'{TS} tr:nth-child(4) td:nth-child(2) code', f'{TS} tr:nth-child(4)', exact='TS1'), 'band'), H(T(f'{TS} tr:nth-child(4) td:nth-child(3)'), 'underline', keep=True),
            H(T(f'{TS} tr:nth-child(4) td:nth-child(4) small', contains='초 전'), 'underline', keep=True)],
  'g0410': [H(T(f'{TS} tr:nth-child(4) td:nth-child(3)'), 'underline'), H(T(f'{TS} tr:nth-child(4) td:nth-child(2) code', exact='TS1'), 'underline')],
@@ -145,7 +146,7 @@ OPS = {
  'g0420': [H(PHASE('AI 추출'), 'underline'), H(PHASE('검토'), 'underline', keep=True), H(TEXT(f'{RV} .result-main'), 'band')],
  'g0421': [SCROLL(BAR, top=70), H(ROWS_OF(FAN11, VENT), 'box'), H(ROW(MAX), 'band'), C(PRESS(MAX)), W(T(PANE(MAX)), 5)],
  'g0422': [SCROLL(T(LINKS), top=84), H(FIELD('fm'), 'box'), H(FIELD('rel'), 'box', keep=True), H(FIELD('rel'), 'box')],
- 'g0423': [H(BOTH(f'{LINKS} > legend', LINKS), 'box')],
+ 'g0423': [H(BOTH(f'{LINKS} > legend', f'{PANE(MAX)} input[data-affects="SOP-COOL-11"]'), 'box')],      # 묶음 전체는 영향 지표의 도움말까지라 화면 아래로 넘친다 — 제목부터 마지막 칸까지
  'g0424': [H(T(f'{PANE(MAX)} .field > label', exact='대상 고장 유형'), 'underline')],
  'g0425': [H(FIELD('fm'), 'box'), H(T(f'{PANE(MAX)} .field > label', exact='영향 지표'), 'underline'),
            H(T(f'{PANE(MAX)} input[data-affects="SOP-COOL-11"]', anchor='center'), 'box', keep=True)],      # 칸의 글은 sv:fan-speed:+ 하나다(추출 묶음의 SOP-COOL-11 affects)
@@ -164,7 +165,7 @@ OPS = {
  # 규칙 줄은 화면 아래쪽 절반에 둔다 — 가운데로 들이면 누른 뒤 오른쪽 판의 제목이 화면 위로 잘린다(2026-12-09 화면). 이 줄의 이름은 「…」로 잘린다
  'g0432': [바로(P(쉼자리)), SCROLL(T(ITEM(RULE)), top=480), H(ROW(RULE), 'band'), C(T(ITEM(RULE))),
            W(T(f'{PANE(RULE)} blockquote', contains='REMOTE_AUTO가 아닐 때 쓰지 않는다'), 5)],
- 'g0433': [H(TITLE(RULE), 'band'), H(QUOTE(RULE), 'box'), H(INQUOTE(RULE, 'SOP-COOL-11~13'), 'underline', keep=True), H(INQUOTE(RULE, 'REMOTE_AUTO'), 'underline', keep=True)],
+ 'g0433': [H(TITLE(RULE), 'band'), H(QUOTE(RULE), 'box'), H(INQUOTE(RULE, 'SOP-COOL-11~13', anchor='center', dx=14, dy=11), 'underline', keep=True), H(INQUOTE(RULE, 'REMOTE_AUTO'), 'underline', keep=True)],
  'g0434': [H(INQUOTE(RULE, '아닐 때'), 'underline'),
            H(INTITLE(RULE, '아니면'), 'underline', keep=True),
            H(T(f'{PANE(RULE)} header h2', phrase='쓰지 않는다', anchor='after', dx=6), 'underline', keep=True)],

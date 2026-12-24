@@ -131,6 +131,14 @@
      10
     ],
     [
+     "point",
+     {
+      "css": "#fabricView section.panel[aria-label=\"고른 표\"] h2",
+      "anchor": "after",
+      "dx": 24
+     }
+    ],
+    [
      "scroll",
      {
       "css": "#fabricView section.panel[aria-label=\"고른 표\"] > .panel-sec:nth-child(3)",
@@ -201,7 +209,7 @@
       "css": "#fabricView button[data-fab-tab=\"join\"]"
      },
      {
-      "at": "두 DB 묶어 보기’를 눌러"
+      "at": "눌러 주세요. 왼쪽"
      }
     ],
     [
@@ -238,7 +246,7 @@
       "css": "#fabRun"
      },
      {
-      "at": "아래에 있는 ‘묶어 보기’를"
+      "at": "있는 ‘묶어 보기’를"
      }
     ],
     [
@@ -333,6 +341,20 @@
      },
      {
       "at": "아래로 내려가서"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "#fabResult .fab-answer > h3",
+      "contains": "시계열 DB",
+      "phrase": "시계열 DB",
+      "anchor": "center",
+      "dx": 190,
+      "hl": "underline"
+     },
+     {
+      "at": "시계열 DB’라고 적힌"
      }
     ],
     [
@@ -699,7 +721,7 @@
    "id": "g0420",
    "segment": 4,
    "section": "3. 매뉴얼을 올려서 조치 뽑기",
-   "text": "‘AI 추출’이 끝나고 ‘검토’로 넘어왔어요. 결과 맨 위를 보세요. ‘조치 방법’과 ‘지식 후보’를 따로 세어 놨죠. 이론 시간에는 아직 검토하지 않은 걸 모두 지식 후보라고 했잖아요. 이 화면에서는 조치를 따로 세고, 고장이나 원인 같은 나머지만 ‘지식 후보’라고 불러요.",
+   "text": "‘AI 추출’이 끝나고 ‘검토’로 넘어왔어요. 결과 맨 위를 보세요. ‘조치 방법’과 ‘지식 후보’ 개수를 따로 적어 놨죠. 이론 시간에는 아직 검토하지 않은 걸 모두 지식 후보라고 했잖아요. 이 화면에서는 조치를 따로 세고, 고장이나 원인 같은 나머지만 ‘지식 후보’라고 불러요.",
    "gap": 2.0,
    "ops": [
     [
@@ -872,7 +894,7 @@
       "css": "#manualPanes [data-pane=\"proc:SOP-COOL-11\"] fieldset.fieldset > legend",
       "also": [
        {
-        "css": "#manualPanes [data-pane=\"proc:SOP-COOL-11\"] fieldset.fieldset"
+        "css": "#manualPanes [data-pane=\"proc:SOP-COOL-11\"] input[data-affects=\"SOP-COOL-11\"]"
        }
       ],
       "hl": "box"
@@ -1342,7 +1364,9 @@
      {
       "css": "#manualPanes [data-pane=\"know:rules:rule:hm-8-8-remote-auto-only\"] blockquote",
       "phrase": "SOP-COOL-11~13",
-      "anchor": "below",
+      "anchor": "center",
+      "dx": 14,
+      "dy": 11,
       "hl": "underline",
       "keep": true
      },
@@ -1484,7 +1508,7 @@
       "hl": "band"
      },
      {
-      "at": "주변 온도 상승’을"
+      "at": "원인 가운데"
      }
     ],
     [
