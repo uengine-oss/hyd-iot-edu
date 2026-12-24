@@ -123,8 +123,8 @@ def check_siblings(z,names,parent,folder,siblings,zname,exclude_names):
         errors+=forbidden_hits((f'{zname}:{name}/{n}',d) for n,d in packed.items())
     return errors
 
-def check_zip(zpath,folder,need=(),exclude_names=PRIVATE,siblings=()):
-    """학생 ZIP 하나를 랩 폴더와 대조한다. (오류, 참고) 목록을 돌려준다. siblings = 랩 폴더 옆에 함께 담은 폴더 이름들(lab_package.pack과 같은 뜻)."""
+def check_zip(zpath,folder,need=(),exclude_names=PRIVATE,siblings=(),guide=True):
+    """학생 ZIP 하나를 랩 폴더와 대조한다. (오류, 참고) 목록을 돌려준다. siblings = 랩 폴더 옆에 함께 담은 폴더 이름들, guide=False = 가이드를 웹으로 내는 랩(둘 다 lab_package.pack과 같은 뜻)."""
     zpath=Path(zpath);folder=Path(folder);errors=[];notes=[]
     with zipfile.ZipFile(zpath) as z:
         names=[n for n in z.namelist() if not n.endswith('/')]
@@ -138,15 +138,15 @@ def check_zip(zpath,folder,need=(),exclude_names=PRIVATE,siblings=()):
             if len(tops)!=1:return [f'{zpath.name}: ZIP 루트를 정할 수 없음 {sorted(tops)[:3]}'],notes
             root=tops.pop()+'/';inside=names
             notes.append(f'{zpath.name}: 루트 형식이 다름({root} — 다른 ZIP은 NN회차/랩/<랩>/)')
-        guide=outside_guide(folder);gname=guide_name(folder) if guide else None
-        if guide and gname not in names:errors.append(f'{zpath.name}: 랩 폴더 옆 가이드가 빠짐 {gname}')
+        page=outside_guide(folder) if guide else None;gname=guide_name(folder) if page else None
+        if page and gname not in names:errors.append(f'{zpath.name}: 랩 폴더 옆 가이드가 빠짐 {gname}')
         parent=root[:-1].rsplit('/',1)[0]+'/' if '/' in root[:-1] else ''
         beside=tuple(f'{parent}{s}/' for s in siblings)
         errors+=check_siblings(z,names,parent,folder,siblings,zpath.name,exclude_names)
         for n in names:
             if n in inside or n.startswith(beside):continue
             if n==gname:
-                if not same_content(z.read(n),guide.read_bytes()):errors.append(f'{zpath.name}: 가이드가 {guide.name}과 다름(다시 묶기 필요)')
+                if not same_content(z.read(n),page.read_bytes()):errors.append(f'{zpath.name}: 가이드가 {page.name}과 다름(다시 묶기 필요)')
                 continue
             errors.append(f'{zpath.name}: 강사 대본이 들어 있음 {n}' if '/대본/' in '/'+n else f'{zpath.name}: 랩 폴더 밖 항목 {n}')
         packed={n[len(root):]:z.read(n) for n in inside}
@@ -182,6 +182,20 @@ def check_zip(zpath,folder,need=(),exclude_names=PRIVATE,siblings=()):
         if name not in packed:errors.append(f'{zpath.name}: 풀었을 때 {name} 없음')
     return errors,notes
 
+def verify_layout(item,z,names,base):
+    """새 짜임(project · skill) 랩 폴더의 파일 구조."""
+    files={n[len(base):]:z.read(n) for n in names if n.startswith(base) and not n.endswith('/')}
+    errors=(project_errors if item['layout']=='project' else skill_errors)(files, base.rstrip('/'))
+    assert not errors,(item['id'],errors)
+
+def verify_web_guide(item,names):
+    """가이드를 웹 주소로 여는 실습(제작도구/가이드) — ZIP에는 실행 파일만 둔다. 안에도 있으면 다음에 고칠 때 한쪽이 옛 판으로 남는다."""
+    web=item['guide_web']
+    listed={x.split()[0] for x in (HERE.parent/'가이드/웹에낼것.txt').read_text(encoding='utf-8').splitlines() if x.strip() and not x.startswith('#')}
+    assert web in listed,(item['id'],'웹에낼것.txt에 없는 가이드',web)
+    inside=[n for n in names if n.endswith('.html') and (not item.get('layout') or n.endswith('_guide.html') or PurePosixPath(n).name in ('guide.html','안내.html','가이드.html'))]
+    assert not inside,(item['id'],'웹 가이드인데 ZIP 안에도 가이드가 있음',inside)
+
 START_STEP=re.compile(r'^\d+\. \*\*(.+?)\*\* — ',re.M)
 
 def verify_outside_guide(item,z,names,base):
@@ -198,9 +212,7 @@ def verify_outside_guide(item,z,names,base):
             assert PurePosixPath(n).name not in ('guide.html','안내.html') and not n.endswith('_guide.html'),(item['id'],'랩 폴더 안에 가이드',n)
     project=item.get('layout') in ('project','skill')
     if project:
-        files={n[len(base):]:z.read(n) for n in names if n.startswith(base) and not n.endswith('/')}
-        errors=(project_errors if item['layout']=='project' else skill_errors)(files, root)
-        assert not errors,(item['id'],errors)
+        verify_layout(item,z,names,base)
     else:
         for file in ['START.md','결과/README.md','show_result.py','lab_steps.py']:
             assert base+file in names,(item['id'],file)
@@ -230,8 +242,11 @@ def verify_lab(item):
     assert hashlib.sha256(archive.read_bytes()).hexdigest()==item['sha256']
     with zipfile.ZipFile(archive) as z:
         names=z.namelist();base=item['folder']+'/'
-        if item.get('guide_file'):
-            verify_outside_guide(item,z,names,base)
+        web=item.get('guide_web')
+        if web:verify_web_guide(item,names)
+        if item.get('guide_file') or web and item.get('layout'):
+            if web:verify_layout(item,z,names,base)
+            else:verify_outside_guide(item,z,names,base)
             assert not any(Path(x).name=='.env' or '__pycache__' in x for x in names)
             project=item.get('layout')=='project'
             input_dir='data/model/' if project else '입력/'
@@ -240,12 +255,7 @@ def verify_lab(item):
                 assert not any(Path(x).name in ('기대답.json','session2_검증.json') or '/갈래B/' in x for x in names),(item['id'],'강사 기대 답 포함')
             if item['id'].endswith('-02-graph'):   # 받은 모델 — 설계 랩과 같은 꼴의 스키마 표 셋(v90부터, session2_graph_lab.MODEL)
                 for file in ('classes.csv','properties.csv','relations.csv'):assert base+input_dir+file in names,(item['id'],input_dir+file)
-            return {'id':item['id'],'sha256':item['sha256'],'files':len(names),'guide':'outside','solution_boundary':'pass'}
-        web=item.get('guide_web')   # 가이드를 웹 주소로 여는 실습(제작도구/가이드) — ZIP에는 실행 파일만 둔다. 안에도 있으면 다음에 고칠 때 한쪽이 옛 판으로 남는다
-        if web:
-            listed={x.split()[0] for x in (HERE.parent/'가이드/웹에낼것.txt').read_text(encoding='utf-8').splitlines() if x.strip() and not x.startswith('#')}
-            assert web in listed,(item['id'],'웹에낼것.txt에 없는 가이드',web)
-            assert not any(Path(x).suffix=='.html' for x in names),(item['id'],'웹 가이드인데 ZIP 안에도 가이드가 있음')
+            return {'id':item['id'],'sha256':item['sha256'],'files':len(names),'guide':'web' if web else 'outside','solution_boundary':'pass'}
         required = [] if web else ['guide.html']
         if item.get('entry') == 'neo4j':
             required.extend(['prepare_example.py','lab_db.py','예제_적재.cypher'])
@@ -331,7 +341,7 @@ def main(argv):
             listed=next((i for i in json.loads((HERE/'package-index.json').read_text(encoding='utf-8'))['labs'] if (ROOT/i['path']).resolve()==zpath.resolve()),{})
             # 목록에 없는 ZIP(작업 폴더의 시험 빌드)은 ZIP 맨 위의 다른 폴더 가운데 ZIP 옆에도 있는 폴더를 옆 폴더로 본다 — 그 폴더와 바이트로 견주므로 느슨해지지 않는다
             siblings=tuple(listed['siblings']) if 'siblings' in listed else (() if listed else beside_folders(zpath,folder))
-            errors,notes=check_zip(zpath,folder,siblings=siblings)
+            errors,notes=check_zip(zpath,folder,siblings=siblings,guide=not listed.get('guide_web'))
         failed+=bool(errors)
         print(f'{"실패" if errors else "통과"}({len(errors)})  {label}'+(f'  [{"; ".join(notes)}]' if notes else ''))
         for e in errors:print('    오류:',e)

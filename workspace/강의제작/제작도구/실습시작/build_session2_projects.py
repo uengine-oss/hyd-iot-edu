@@ -40,6 +40,7 @@ import session2_graph_lab as GL
 COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/02회차/랩', prefix='integrated', version='v107-lab'),
            '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/02회차/랩', prefix='practical', version='v107-practical')}
 LABS = {'ontology': DL, 'graph': GL}
+WEB = {'ontology': {'통합반': '2-4', '실전반': '2-4'}, 'graph': {'통합반': '2-8', '실전반': '2-8-plus'}}      # 랩마다 학생이 여는 웹 가이드의 번호(가이드/웹에낼것.txt) — ZIP에는 가이드를 넣지 않는다. 옆에 짓는 옛 꼴 가이드는 녹화 도구와 시험이 읽는다
 ADDON = '_실전반덧붙임'      # 실전반에만 내는 가이드의 이름 꼬리 — <랩>_실전반덧붙임_guide.html
 ADDON_DIR = '덧붙임'          # 실전반 산출물에서 그 가이드를 두는 자리 — 랩/ 옆(<과정>/실습/02회차/덧붙임/)
 WORK = ROOT / '작업/검사/session2-projects'      # --apply가 사본을 짓는 자리(끝나면 지운다)
@@ -93,11 +94,11 @@ def validate(folder, L, steps, course, module):
     issues += extra_errors(folder, module) if course == '실전반' else integrated_errors(folder, module.share(), MARKS)
     if issues:
         raise ValueError(issues)
-    pack(folder)
+    pack(folder, guide=False)
     item = entry(COURSES[course]['prefix'] + '-02-' + folder.name.removesuffix('-lab'), course, '온라인 02회차', L['title'], COURSES[course]['version'], folder,
-                 guide_steps=[s['name'] for s in steps])
+                 guide_web=WEB[folder.name.removesuffix('-lab')][course])
     from verify_packages import check_zip, verify_lab
-    problem = check_zip(folder.with_suffix('.zip'), folder)[0]
+    problem = check_zip(folder.with_suffix('.zip'), folder, guide=False)[0]
     if problem:
         raise ValueError(f'{folder.with_suffix(".zip")}: ZIP이 랩 폴더와 다릅니다 — {problem}')
     verify_lab(item)

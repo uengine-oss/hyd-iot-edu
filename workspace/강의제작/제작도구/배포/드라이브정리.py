@@ -1,78 +1,62 @@
-"""학생 배포용 드라이브 정리판을 만든다: 반/회차마다 1 이론 교재 · 2 실습 자료(배포 B-4).
-언제: 회차의 교재 PPTX와 실습 ZIP을 클래스룸에 처음 올리거나 바꿀 때(배포 B-4). 만든 파일은 작업자가 드라이브 자리에 올리고(배포 B-4), 이미 있는 파일의 새 판은 폴더째 다시 올리지 않고 그 파일에 새 버전으로 올린다(배포 길 11 — 같은 폴더를 다시 올리면 드라이브가 사본을 만든다).
-명령: <py> workspace/강의제작/제작도구/배포/드라이브정리.py <원본 폴더> <출력 폴더> [--회차 01 02 …]
-  원본 폴더 꼴: <원본>/<실전반|통합반>/<NN회차>/<파일> (파일 이름은 아래 분류표를 따른다)
-분류: 「이론 교재 · NN회차.pptx」 → 1 이론 교재(두 반 · 온라인 · 현장 수업이 같이 쓰는 한 벌이라 반 이름과 수업 방식을 붙이지 않는다 — 공통 C-4)
-      「완성본」이 든 ZIP → 2 실습 자료의 「완성본 · …」
-      「실습」으로 시작하는 ZIP(코딩 랩) · HTML(도구 실습의 한 파일 가이드) → 2 실습 자료
-      앞에 붙은 「NN 」 번호는 뗀다(그 번호가 정리판의 차례다). 분류되지 않는 파일이 하나라도 있으면 아무것도 만들지 않고 멈춘다.
+"""드라이브에 올릴 파일을 산출물에서 모아 학생이 볼 이름으로 놓는다(이름과 자리는 배포 「무엇을 어디에」).
+언제: 회차의 이론 교재 · 실습자료 · 완성본을 드라이브에 처음 올리거나 새 판으로 바꿀 때. 만든 파일은 작업자가 드라이브 자리에 올리고, 이미 있는 파일의 새 판은 그 파일에 새 버전으로 올린다.
+명령: <py> workspace/강의제작/제작도구/배포/드라이브정리.py <출력 폴더> [<반> [<NN>]]
+  → <출력>/<반>/<NN>회차/{1 이론 교재, 2 실습 자료}/<이름>. 파일마다 이름 · 크기 · sha256을 찍는다(올린 뒤 받은 것과 견줄 값).
+계획: 이 폴더의 정리판원본.json {"<반>": {"<NN>": {"<드라이브 이름>": "<산출물 폴더 기준 원본>", …}}} — 적은 이름이 그대로 드라이브와 클래스룸 카드에 보이고, 적은 차례가 붙이는 차례다.
+멈추는 때(아무것도 만들지 않는다): 이름이 아래 두 꼴이 아님, 원본이 없음, 실습자료 · 완성본 ZIP 안에 가이드가 들어 있음(가이드는 웹 하나다 — 지침 「가이드」).
 """
+import hashlib
+import json
 import re
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
-GROUPS = ("1 이론 교재", "2 실습 자료")
-THEORY = re.compile(r"이론 교재 · \d\d회차\.pptx")
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parents[1] / '산출물'
+KINDS = ((re.compile(r'(\d\d)회차 이론 교재\.pptx'), '1 이론 교재'),
+         (re.compile(r'(?:실습자료|완성본) · (\d{1,2})-\d 실습 · [^\[\]]+\.\w+'), '2 실습 자료'))      # 대괄호가 든 이름은 푼 폴더에서 PowerShell이 길을 잃는다
 
 
-def classify(name):
-    n = re.sub(r"^\d\d ", "", name)
-    if THEORY.fullmatch(n):
-        return GROUPS[0], n
-    if "완성본" in n and n.endswith(".zip"):
-        return GROUPS[1], "완성본 · " + n.replace(" 완성본", "")
-    if n.startswith("실습") and n.endswith((".zip", ".html")):
-        return GROUPS[1], n
-    return None
+def place(name, nn, src):
+    """그 파일이 놓일 드라이브 폴더. 이름이나 원본이 틀렸으면 까닭 글을 돌려준다."""
+    hit = next(((m, where) for rule, where in KINDS if (m := rule.fullmatch(name))), None)
+    if not hit or int(hit[0][1]) != int(nn):
+        return None, f'이름이 「NN회차 이론 교재.pptx」 · 「실습자료 · N-M 실습 · ….zip」 꼴이 아니거나 {nn}회차가 아니다'
+    if not src.is_file():
+        return None, f'원본이 없다: {src}'
+    if src.suffix == '.zip':
+        with zipfile.ZipFile(src) as z:
+            guides = [n for n in z.namelist() if n.endswith('_guide.html') or n.rsplit('/', 1)[-1] in ('guide.html', '안내.html', '가이드.html')]
+        if guides:
+            return None, f'ZIP 안에 가이드가 있다: {guides} — 실습시작/lab_package.py <랩 폴더> --web <N-M> --version <새 판>'
+    return hit[1], ''
 
 
-def plan(src, sessions):
-    out, bad = [], []
-    for d in sorted(src.glob("*/*회차")):
-        if sessions and d.name[:2] not in sessions:
-            continue
-        items = {g: [] for g in GROUPS}
-        for p in sorted(x for x in d.iterdir() if x.is_file()):
-            c = classify(p.name)
-            if c is None:
-                bad.append(p)
-            else:
-                items[c[0]].append((p, c[1]))
-        out.append((d.parent.name, d.name, items))
-    return out, bad
-
-
-def build(src, dst, sessions):
-    todo, bad = plan(src, sessions)
-    if bad:
-        sys.exit("분류 못 한 파일(이름을 고치거나 분류표를 늘린다 — 이론 교재는 「NN 이론 교재 · NN회차.pptx」 한 이름이다, 배포 B-4):\n" + "\n".join(f"  {p}" for p in bad))
-    if not todo:
-        sys.exit(f"{src}에 <반>/<NN회차>/ 폴더가 없다")
-    for course, sess, items in todo:
-        names = [n for files in items.values() for _, n in files]
-        dup = sorted({n for n in names if names.count(n) > 1})
-        if dup:
-            sys.exit(f"{course} {sess}: 정리판에서 이름이 겹친다(원본 이름을 고친다) — {dup}")
-    for course, sess, items in todo:
-        base = dst / course / sess
-        if base.exists():
-            shutil.rmtree(base)
-        for g, files in items.items():
-            if files:
-                (base / g).mkdir(parents=True)
-                for p, n in files:
-                    shutil.copy2(p, base / g / n)
-        print(f"== {course} {sess}  파일 {sum(len(f) for f in items.values())}개")
-        for g, files in items.items():
-            for p, n in files:
-                print(f"   {g} | {n} · {p.stat().st_size / 1e6:.1f}MB")
-
-
-if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    a = sys.argv[1:]
-    if len(a) < 2:
+def main(argv):
+    if not 1 <= len(argv) <= 3:
         sys.exit(__doc__)
-    sess = a[a.index("--회차") + 1:] if "--회차" in a else []
-    build(Path(a[0]), Path(a[1]), sess)
+    dst, only = Path(argv[0]), argv[1:]
+    plan = json.loads((HERE / '정리판원본.json').read_text(encoding='utf-8'))
+    todo = [(course, nn, name, OUT / src) for course, sessions in plan.items() for nn, files in sessions.items() for name, src in files.items() if [course, nn][:len(only)] == only]
+    if not todo:
+        sys.exit(f'정리판원본.json에 {" ".join(only)}가 없다 — 그 회차 줄을 더한다')
+    placed = [(*t, *place(t[2], t[1], t[3])) for t in todo]
+    bad = [f'  {course} {nn} | {name}: {why}' for course, nn, name, _, _, why in placed if why]
+    if bad:
+        sys.exit('멈춤 — 아무것도 만들지 않았다\n' + '\n'.join(bad))
+    for course, nn in dict.fromkeys(t[:2] for t in todo):
+        shutil.rmtree(dst / course / f'{nn}회차', ignore_errors=True)
+        print(f'== {course} {nn}회차')
+        for c, n, name, src, where, _ in placed:
+            if (c, n) == (course, nn):
+                f = dst / course / f'{nn}회차' / where / name
+                f.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, f)
+                print(f'   {where} | {name} · {f.stat().st_size / 1e6:.2f}MB · sha256 {hashlib.sha256(f.read_bytes()).hexdigest()[:12]}')
+
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
+    main(sys.argv[1:])

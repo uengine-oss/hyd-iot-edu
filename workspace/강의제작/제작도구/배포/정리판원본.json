@@ -1,144 +1,36 @@
 {
  "통합반": {
+  "01": {
+   "01회차 이론 교재.pptx": "통합반/이론/01회차/통합반_01일차.pptx"
+  },
   "02": {
-   "바탕": "workspace/강의제작/산출물/통합반/실습/02회차",
-   "파일": [
-    [
-     "02 실습2 온톨로지 설계.zip",
-     "랩/ontology-lab.zip",
-     null
-    ],
-    [
-     "03 실습2 온톨로지 설계 · 가이드.html",
-     "랩/ontology-lab_guide.html",
-     [
-      "랩/ontology-lab.zip",
-      "ontology-lab_guide.html"
-     ]
-    ],
-    [
-     "04 2-7 관계 조회 · 실습 파일.zip",
-     "랩/02일차_실습1_관계조회.zip",
-     null
-    ],
-    [
-     "06 실습4 그래프 구현과 검증.zip",
-     "랩/graph-lab.zip",
-     null
-    ],
-    [
-     "07 실습4 그래프 구현과 검증 · 가이드.html",
-     "랩/graph-lab_guide.html",
-     [
-      "랩/graph-lab.zip",
-      "graph-lab_guide.html"
-     ]
-    ],
-    [
-     "08 실습2 온톨로지 설계 완성본.zip",
-     "완성본/ontology-lab-completed.zip",
-     null
-    ],
-    [
-     "09 실습4 그래프 구현과 검증 완성본.zip",
-     "완성본/graph-lab-completed.zip",
-     null
-    ]
-   ]
+   "02회차 이론 교재.pptx": "통합반/이론/02회차/통합반_02일차.pptx",
+   "실습자료 · 2-4 실습 · VS Code 랩 시작하기.zip": "통합반/실습/02회차/랩/ontology-lab.zip",
+   "완성본 · 2-5 실습 · 온톨로지 설계.zip": "통합반/실습/02회차/완성본/ontology-lab-completed.zip",
+   "실습자료 · 2-7 실습 · 관계 조회.zip": "통합반/실습/02회차/랩/02일차_실습1_관계조회.zip",
+   "실습자료 · 2-8 실습 · 그래프 DB에 넣기.zip": "통합반/실습/02회차/랩/graph-lab.zip",
+   "완성본 · 2-8 실습 · 그래프 DB에 넣기.zip": "통합반/실습/02회차/완성본/graph-lab-completed.zip"
   },
   "03": {
-   "바탕": "workspace/강의제작/산출물/통합반/실습/03회차",
-   "파일": [
-    [
-     "02 실습2 SOP와 결정표로 옮기기.zip",
-     "랩/action-criteria-lab.zip",
-     null
-    ],
-    [
-     "03 실습2 SOP와 결정표로 옮기기 · 가이드.html",
-     "랩/action-criteria-lab_guide.html",
-     [
-      "랩/action-criteria-lab.zip",
-      "action-criteria-lab_guide.html"
-     ]
-    ],
-    [
-     "04 실습4 조치 판정하고 비교하기.zip",
-     "랩/judgement-lab.zip",
-     null
-    ],
-    [
-     "05 실습4 조치 판정하고 비교하기 · 가이드.html",
-     "랩/judgement-lab_guide.html",
-     [
-      "랩/judgement-lab.zip",
-      "judgement-lab_guide.html"
-     ]
-    ],
-    [
-     "06 실습2 SOP와 결정표로 옮기기 완성본.zip",
-     "완성본/action-criteria-lab-completed.zip",
-     null
-    ],
-    [
-     "07 실습4 조치 판정하고 비교하기 완성본.zip",
-     "완성본/judgement-lab-completed.zip",
-     null
-    ]
-   ]
+   "03회차 이론 교재.pptx": "통합반/이론/03회차/통합반_03일차.pptx",
+   "실습자료 · 3-4 실습 · SOP와 결정표로 옮기기.zip": "통합반/실습/03회차/랩/action-criteria-lab.zip",
+   "완성본 · 3-4 실습 · SOP와 결정표로 옮기기.zip": "통합반/실습/03회차/완성본/action-criteria-lab-completed.zip",
+   "실습자료 · 3-7 실습 · 조치 판정하고 비교하기.zip": "통합반/실습/03회차/랩/judgement-lab.zip",
+   "완성본 · 3-7 실습 · 조치 판정하고 비교하기.zip": "통합반/실습/03회차/완성본/judgement-lab-completed.zip"
   }
  },
  "실전반": {
+  "02": {
+   "실습자료 · 2-4 실습 · VS Code 랩 시작하기.zip": "실전반/실습/02회차/랩/ontology-lab.zip",
+   "완성본 · 2-5 실습 · 온톨로지 설계 (실전반).zip": "실전반/실습/02회차/완성본/ontology-lab-completed.zip",
+   "실습자료 · 2-8 실습 · 그래프 DB에 넣기 (실전반).zip": "실전반/실습/02회차/랩/graph-lab.zip",
+   "완성본 · 2-8 실습 · 그래프 DB에 넣기 (실전반).zip": "실전반/실습/02회차/완성본/graph-lab-completed.zip"
+  },
   "03": {
-   "바탕": "workspace/강의제작/산출물/실전반/실습/03회차",
-   "파일": [
-    [
-     "02 실습2 SOP와 결정표로 옮기기.zip",
-     "랩/action-criteria-lab.zip",
-     null
-    ],
-    [
-     "03 실습2 SOP와 결정표로 옮기기 · 가이드.html",
-     "랩/action-criteria-lab_guide.html",
-     [
-      "랩/action-criteria-lab.zip",
-      "action-criteria-lab_guide.html"
-     ]
-    ],
-    [
-     "04 실습2 SOP와 결정표로 옮기기 · 실전반 덧붙임 · 가이드.html",
-     "덧붙임/action-criteria-lab_실전반덧붙임_guide.html",
-     null
-    ],
-    [
-     "05 실습4 조치 판정하고 비교하기.zip",
-     "랩/judgement-lab.zip",
-     null
-    ],
-    [
-     "06 실습4 조치 판정하고 비교하기 · 가이드.html",
-     "랩/judgement-lab_guide.html",
-     [
-      "랩/judgement-lab.zip",
-      "judgement-lab_guide.html"
-     ]
-    ],
-    [
-     "07 실습4 조치 판정하고 비교하기 · 실전반 덧붙임 · 가이드.html",
-     "덧붙임/judgement-lab_실전반덧붙임_guide.html",
-     null
-    ],
-    [
-     "08 실습2 SOP와 결정표로 옮기기 완성본.zip",
-     "완성본/action-criteria-lab-completed.zip",
-     null
-    ],
-    [
-     "09 실습4 조치 판정하고 비교하기 완성본.zip",
-     "완성본/judgement-lab-completed.zip",
-     null
-    ]
-   ]
+   "실습자료 · 3-4 실습 · SOP와 결정표로 옮기기 (실전반).zip": "실전반/실습/03회차/랩/action-criteria-lab.zip",
+   "완성본 · 3-4 실습 · SOP와 결정표로 옮기기 (실전반).zip": "실전반/실습/03회차/완성본/action-criteria-lab-completed.zip",
+   "실습자료 · 3-7 실습 · 조치 판정하고 비교하기 (실전반).zip": "실전반/실습/03회차/랩/judgement-lab.zip",
+   "완성본 · 3-7 실습 · 조치 판정하고 비교하기 (실전반).zip": "실전반/실습/03회차/완성본/judgement-lab-completed.zip"
   }
  }
 }

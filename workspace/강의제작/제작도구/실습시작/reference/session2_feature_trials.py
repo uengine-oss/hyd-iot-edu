@@ -380,7 +380,7 @@ def design(archive, integrated, out, book):
     integrated_kept(book, archive, integrated, 'ontology', out / 'zip-integrated')
     folder = out / 'lab'
     shutil.copytree(base, folder)
-    page = base.with_name(base.name + '_guide.html').read_text(encoding='utf-8')      # ZIP 안 랩 폴더 옆의 가이드 — 가이드 명령 창이 이 시험의 실제 출력인지 함께 본다
+    page = Path(archive).with_name(base.name + '_guide.html').read_text(encoding='utf-8')      # ZIP 옆의 옛 꼴 가이드(녹화용) — 가이드 명령 창이 이 시험의 실제 출력인지 함께 본다
     extra_page = B.LABS['ontology'].extra_guide()[0]
 
     look = run(folder, 'run.py', '--no-open')
@@ -592,7 +592,7 @@ def graph(archive, integrated, out, book):
 
 def graph_steps(folder, book, archive, integrated):
     practical = False      # 공통 단계의 강사 답은 통합반 판(질문 넷) — 실전반 몫은 끝의 extra/ 단계에서야 쓴다
-    page = folder.with_name(folder.name + '_guide.html').read_text(encoding='utf-8')      # ZIP 안 랩 폴더 옆의 가이드
+    page = Path(archive).with_name('graph-lab_guide.html').read_text(encoding='utf-8')      # ZIP 옆의 옛 꼴 가이드(녹화용)
     extra_page = B.LABS['graph'].extra_guide()[0]
     look = run(folder, 'run.py', '--no-open')
     book.check('1 받은 스키마를 밝히고 보임', look.splitlines()[0].startswith('[넣는 스키마] data/model/'), look.splitlines()[:1])

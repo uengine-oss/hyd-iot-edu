@@ -42,6 +42,19 @@ def main():
             assert 'sample-lab/README.md' in names and 'sample-lab_guide.html' in names
             assert not any('.lab_connection.json' in n for n in names)
         records.append('영문 루트·바깥 가이드·DB 연결 제외·파일 바이트 통과')
+        assert check_zip(archive, folder, guide=False)[0]      # 웹 가이드 랩인데 ZIP에 옛 가이드가 남으면 걸린다
+        for number, old_zip, word in (('2-7', False, ''), ('9-99', False, '웹에낼것.txt에 없는'), ('2-7', True, 'ZIP 안에도 가이드')):
+            pack(folder, guide=old_zip)
+            web = entry('layout-web', '통합반', 2, '구조 확인', 'trial', folder, guide_web=number)
+            assert 'guide_file' not in web
+            try:
+                verify_lab(web)
+                said = ''
+            except AssertionError as exc:
+                said = str(exc)
+            assert (word in said) if word else (not said and not check_zip(archive, folder, guide=False)[0]), (number, old_zip, said)
+        pack(folder)
+        records.append('웹 가이드 랩: ZIP에서 가이드 빠짐 · 목록에 없는 번호와 남은 옛 가이드 검출')
         settings = json.loads((folder / '.vscode/settings.json').read_text(encoding='utf-8'))
         assert not settings['files.exclude'].get('AGENTS.md')
         assert settings['files.exclude']['**/__pycache__']
@@ -93,7 +106,7 @@ def main():
         if item['id'] in ('integrated-02-ontology', 'integrated-02-graph'):
             verify_lab(item)
             folder = (ROOT / item['path']).with_suffix('')
-            assert not check_zip(ROOT / item['path'], folder)[0]
+            assert not check_zip(ROOT / item['path'], folder, guide=not item.get('guide_web'))[0]
             records.append(item['id'] + ' 기존 ZIP 호환 통과')
     target = work / 'result.json'
     target.write_text(json.dumps({'passed': len(records), 'records': records}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

@@ -71,6 +71,7 @@ FOLDERS = {module.FOLDER for module in LABS.values()}
 # extra/에만 둘 자료의 표식 — extra/ 밖 학생 파일(랩 폴더 옆 가이드까지)에 한 번이라도 나오면 새어 든 것이다(extra_errors).
 # 05: 운전팀 다음 요청의 첫 상황 줄(매뉴얼 8.1 · 8.2의 SOP 이름은 data/ 매뉴얼에 원래 있어 표식이 되지 못한다), 06: 2호기 생산 오더 번호(설비 코드 HYD-02는 data/plant/에 원래 있다).
 EXTRA_MARKS = {CL.FOLDER: ('원격 자동일 때 쿨러 팬 점검을 정비 요청으로 내기',), JL.FOLDER: ('MO-0930-0415',)}
+WEB = {CL.FOLDER: {'통합반': '3-4', '실전반': '3-4-plus'}, JL.FOLDER: {'통합반': '3-7', '실전반': '3-7-plus'}}      # 랩마다 학생이 여는 웹 가이드의 번호(가이드/웹에낼것.txt) — ZIP에는 가이드를 넣지 않는다. 옆에 짓는 옛 꼴 가이드는 녹화 도구와 시험이 읽는다
 ADDON = '_실전반덧붙임'      # 실전반에만 내는 가이드의 이름 꼬리 — <랩>_실전반덧붙임_guide.html
 ADDON_DIR = '덧붙임'          # 실전반 산출물에서 그 가이드를 두는 자리 — 랩/ 옆(<과정>/실습/03회차/덧붙임/)
 WORK = ROOT / '작업/검사/session3-projects'      # --apply가 사본을 짓는 자리(끝나면 지운다)
@@ -111,11 +112,11 @@ def validate(folder, L, steps, course):
     issues += extra_errors(folder, module) if course == '실전반' else integrated_errors(folder, module.share(), EXTRA_MARKS[folder.name])
     if issues:
         raise ValueError(issues)
-    pack(folder)
+    pack(folder, guide=False)
     item = entry(COURSES[course]['prefix'] + '-03-' + folder.name.removesuffix('-lab'), course, '온라인 03회차', L['title'], COURSES[course]['version'], folder,
-                 guide_steps=[s['name'] for s in steps])
+                 guide_web=WEB[folder.name][course])
     from verify_packages import check_zip, verify_lab
-    problem = check_zip(folder.with_suffix('.zip'), folder)[0]
+    problem = check_zip(folder.with_suffix('.zip'), folder, guide=False)[0]
     if problem:
         raise ValueError(f'{folder.with_suffix(".zip")}: ZIP이 랩 폴더와 다릅니다 — {problem}')
     verify_lab(item)

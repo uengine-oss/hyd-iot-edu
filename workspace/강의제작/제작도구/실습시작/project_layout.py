@@ -143,7 +143,8 @@ def same_zip(practical, integrated, root, share=Share()):
     with zipfile.ZipFile(practical) as a, zipfile.ZipFile(integrated) as b:
         mine = {i.filename: a.read(i) for i in a.infolist() if not i.is_dir()}
         theirs = {i.filename: b.read(i) for i in b.infolist() if not i.is_dir()}
-    keys = {(root + '_guide.html' if key == GUIDE else f'{root}/{key}'): key for key in share.pieces}
+    guide = root + '_guide.html'      # 가이드를 웹으로 내는 랩은 ZIP에 가이드가 없다 — 그때는 가이드의 실전반 몫을 견주지 않는다
+    keys = {(guide if key == GUIDE else f'{root}/{key}'): key for key in share.pieces if key != GUIDE or guide in mine}
     absent = sorted({f'{root}/{rel}' for rel in share.files} - set(mine)) + sorted(set(keys) - set(mine))
     if absent:
         raise ValueError(f'{practical}: 실전반 몫이 든 파일이 실전반 실습 ZIP에 없습니다 — {absent}(생성기의 Share를 확인합니다).')

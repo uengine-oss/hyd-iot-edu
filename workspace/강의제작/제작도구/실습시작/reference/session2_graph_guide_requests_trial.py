@@ -56,9 +56,9 @@ print(json.dumps({str(n): [q for _, _, q in items] for n, items in found.items()
 '''
 
 
-def guide_has_browser_queries(practice):
+def guide_has_browser_queries(archive):
     """Browser 쿼리가 가이드 글 그대로인지 — 가이드가 바뀌었는데 이 시험이 옛 쿼리를 보내면 시험이 아니다."""
-    guide = html.unescape(next(practice.glob('*_guide.html')).read_text(encoding='utf-8'))
+    guide = html.unescape(Path(archive).with_name('graph-lab_guide.html').read_text(encoding='utf-8'))      # 학생 ZIP에는 가이드가 없다 — ZIP 옆의 옛 꼴 가이드(녹화용)를 읽는다
     missing = [q for queries in BROWSER.values() for q in queries if q not in guide]
     if missing:
         raise SystemExit(f'가이드에 없는 Browser 쿼리: {missing} — 가이드(session2_graph_lab)에 맞춰 BROWSER를 고칩니다.')
@@ -103,7 +103,7 @@ def main():
     out.mkdir(parents=True)
     lab = GR.unzip(args.zip, practice)
     extra_start = GR.extra_of(lab)
-    guide_has_browser_queries(practice)
+    guide_has_browser_queries(args.zip)
     want = FT.expected_counts()
     record, summary, n = [], {'과정': '실전반' if practical else '통합반', '제자리': {}, '개수': {'원자료에서 센 수': want}, '질문마다': {}, 'extra를 말한 공통 턴': {}}, 0
     kept = {}

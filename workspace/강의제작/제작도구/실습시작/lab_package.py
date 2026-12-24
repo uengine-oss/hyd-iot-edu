@@ -7,9 +7,10 @@ start_guides/build.py)는 이 파일의 pack · register를 쓴다. 시스템 �
 system_root() 한 곳으로 그 위치를 찾는다.
 
 폴더만 고친 랩 하나를 다시 묶는다(생성기의 다른 변경이 딸려 오지 않는다):
-    python lab_package.py <랩 폴더> [--version <새 판>]
+    python lab_package.py <랩 폴더> [--version <새 판>] [--web <N-M>]
 새 ZIP을 verify_packages.check_zip으로 검사해 통과할 때만 바꿔 끼우고, package-index에 그 랩이 있으면 그 항목의
 sha256(주면 version)만 고친다. 바이트가 바뀌었는데 --version이 없으면 멈춘다(판 이름이 내용을 가리키게).
+--web은 그 랩을 웹 가이드로 옮길 때 한 번 준다(ZIP에서 가이드가 빠지고 목록에 웹 번호가 남는다).
 그다음 verify_packages.py로 검사한다.
 
 도구 실습(1회차 Notion · 실행 환경 · 포털 · ARROWS)은 ZIP 대신 가이드 한 파일(<랩>.html)로 낸다(가이드 P-13):
@@ -83,11 +84,12 @@ def write_zip(archive, entries):
     return archive
 
 
-def pack(folder, exclude_names=PRIVATE, archive=None, siblings=()):
+def pack(folder, exclude_names=PRIVATE, archive=None, siblings=(), guide=True):
     """랩 폴더 → 옆의 <랩>.zip(또는 archive). 옆의 ZIP이 다른 루트(shift-handover/ 등)로 묶여 있으면 멈춘다
     — 다시 묶으면 학생이 푼 폴더 구조가 바뀌므로 사용자가 루트 형식을 정한 뒤 묶는다.
     siblings = 랩 폴더 옆에 함께 담을 폴더 이름들(6회차 VS Code 2의 maintenance-system/처럼 랩 밖에 두어야 하는 자료) — 학생이 풀면 랩 폴더 옆에 나란히 선다.
-    그 폴더는 랩 폴더와 같은 부모에 있어야 하고, package-index 항목의 siblings에 같은 이름을 적는다(verify_packages가 함께 견준다)."""
+    그 폴더는 랩 폴더와 같은 부모에 있어야 하고, package-index 항목의 siblings에 같은 이름을 적는다(verify_packages가 함께 견준다).
+    guide=False = 가이드를 웹으로 내는 랩(지침 「가이드」 「학생이 받는 가이드」) — 옆의 <랩>_guide.html은 녹화 도구가 읽는 옛 꼴이라 ZIP에 넣지 않는다."""
     folder = Path(folder)
     root = zip_root(folder)
     existing = folder.parent/(folder.name + '.zip')
@@ -106,9 +108,9 @@ def pack(folder, exclude_names=PRIVATE, archive=None, siblings=()):
             raise ValueError(f'{folder.name}: 함께 담을 옆 폴더 {name}/가 랩 폴더 옆에 없거나 랩 폴더입니다.')
         parent = root.rsplit('/', 1)[0] + '/' if '/' in root else ''
         entries += [(f'{parent}{name}/{p.relative_to(side).as_posix()}', p.read_bytes()) for p in student_files(side, exclude_names)]
-    guide = outside_guide(folder)
-    if guide:   # 코딩 랩 가이드는 ZIP 안 랩 폴더 옆에 함께 둔다 — 학생은 풀고 가이드는 브라우저로, 랩 폴더는 VS Code로 연다(가이드.md P-3)
-        entries.append((guide_name(folder), guide.read_bytes()))
+    page = outside_guide(folder) if guide else None
+    if page:   # 아직 웹 가이드로 옮기지 않은 랩 — 가이드를 ZIP 안 랩 폴더 옆에 둔다. 모든 랩이 옮겨 가면 이 갈래와 guide 인자를 지운다(남은일)
+        entries.append((guide_name(folder), page.read_bytes()))
     return write_zip(archive or existing, entries)
 
 
@@ -264,7 +266,8 @@ def outside_guide(folder):
 
 
 def entry(id, course, session, title, version, folder, **extra):
-    """package-index 항목 하나. folder 옆에 묶은 ZIP이 있어야 한다. 폴더 옆 가이드가 있으면 guide_file(경로 · sha256)을 붙인다."""
+    """package-index 항목 하나. folder 옆에 묶은 ZIP이 있어야 한다. 가이드를 웹으로 내는 랩은 guide_web(웹에낼것.txt의 번호)을 받고,
+    그 밖의 랩은 폴더 옆 가이드가 있으면 guide_file(경로 · sha256)을 붙인다."""
     folder = Path(folder)
     archive = folder.parent/(folder.name + '.zip')
     item = {'id': id, 'course': course, 'session': session, 'title': title, 'version': version,
@@ -272,7 +275,7 @@ def entry(id, course, session, title, version, folder, **extra):
             'sha256': sha256(archive), **extra}
     if layout(folder):
         item['layout'] = layout(folder)
-    guide = outside_guide(folder)
+    guide = None if extra.get('guide_web') else outside_guide(folder)
     if guide:
         item['guide_file'] = {'path': guide.resolve().relative_to(ROOT).as_posix(), 'sha256': sha256(guide)}
     return item
@@ -292,6 +295,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='폴더만 고친 랩 하나를 다시 묶는다.')
     parser.add_argument('folder', type=Path, help='산출물/<과정>/실습/NN회차/랩/<랩>')
     parser.add_argument('--version', help='package-index의 새 판 이름(바이트가 바뀌면 필수)')
+    parser.add_argument('--web', metavar='N-M', help='가이드를 웹으로 내는 랩으로 바꾼다 — ZIP에서 가이드를 빼고 목록에 그 번호(가이드/웹에낼것.txt에 있는 것)를 적는다')
     parser.add_argument('--page', action='store_true', help='도구 실습: ZIP 대신 가이드 한 파일 <랩>.html을 쓴다')
     args = parser.parse_args(argv)
     folder = args.folder.resolve()
@@ -310,12 +314,15 @@ def main(argv=None):
     item = next((x for x in labs if x['path'] == archive.relative_to(ROOT).as_posix()), None)
     if item is None and (folder/'START.md').is_file():
         raise SystemExit(f'{folder.name}: START.md 랩은 start_guides/build.py로 묶는다(안내.html을 START.md에서 다시 만든다).')
+    web = args.web or (item or {}).get('guide_web')
+    if args.web and item is None:
+        raise SystemExit(f'{folder.name}: package-index에 없는 랩이라 --web을 적을 곳이 없다.')
     try:
-        candidate = pack(folder, archive=archive.with_name(folder.name + '.새.zip'))
+        candidate = pack(folder, archive=archive.with_name(folder.name + '.새.zip'), guide=not web)
     except ValueError as exc:
         raise SystemExit(str(exc))
     try:
-        errors, notes = check_zip(candidate, folder)
+        errors, notes = check_zip(candidate, folder, guide=not web)
         for line in notes:
             print('참고:', line)
         if errors:
@@ -342,7 +349,11 @@ def main(argv=None):
     if item is None:
         print(f'{archive.name}: 다시 묶음({new[:12]}). package-index 밖 랩이라 목록은 그대로다.')
         return 0
-    register([item | {'version': args.version, 'sha256': new} | ({'guide_file': entry(item['id'], item['course'], item['session'], item['title'], args.version, folder)['guide_file']} if outside_guide(folder) else {})])
+    if web:      # 옛 꼴 가이드를 가리키던 칸(경로 · 해시 · 단계 이름)은 웹 가이드에 맞지 않는다
+        item = {k: v for k, v in item.items() if k not in ('guide_file', 'guide_steps')} | {'guide_web': web}
+    elif outside_guide(folder):
+        item = item | {'guide_file': entry(item['id'], item['course'], item['session'], item['title'], args.version, folder)['guide_file']}
+    register([item | {'version': args.version, 'sha256': new}])
     print(f'{archive.name}: 다시 묶음({new[:12]}), package-index {item["id"]} 판 {args.version}. 다음: verify_packages.py')
     return 0
 
