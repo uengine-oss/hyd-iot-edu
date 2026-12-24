@@ -13,13 +13,8 @@ def read_margin(asset: str, tag: str) -> dict:
     if not got:
         return {'error': f'{asset}의 값 기록에 {tag}가 없습니다.'}
     end = got[-1][0]
-    near = lambda minutes: [(t, v) for t, v in got if end - t <= timedelta(minutes=minutes)]
-    mean = lambda rows: sum(v for _, v in rows) / len(rows)
-    now, half = mean(near(5)), near(30)
-    hours = [(t - end).total_seconds() / 3600 for t, _ in half]
-    mid, level = sum(hours) / len(hours), mean(half)
-    spread = sum((h - mid) ** 2 for h in hours)
-    speed = sum((h - mid) * (v - level) for h, (_, v) in zip(hours, half)) / spread if spread else 0.0
+    near = [v for t, v in got if end - t <= timedelta(minutes=5)]
+    now, speed = sum(near) / len(near), nights.trend(asset, tag) or 0.0
     out = {'asset': asset, 'tag': tag, 'last_measured_at': end.isoformat(), 'now': round(now, 2), 'now_is': '마지막 5분에 실제로 잰 값의 평균', 'change_per_hour': round(speed, 2)}
     found = graph.run('MATCH (s:Sensor {id: $id}) RETURN s.limit, s.limit_direction', {'id': f'{asset}:{tag}'}, read_only=True)['rows']
     if not found or found[0][0] is None:

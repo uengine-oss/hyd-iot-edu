@@ -9,7 +9,7 @@
 - 경보 이름에서 고장 유형으로: (AnomalyPattern {code})-[:DETECTS]->(Symptom)-[:INDICATES]->(FailureMode)-[:OCCURS_IN]->(Component), (Asset {id})-[:HAS_COMPONENT]->(Component)
 - 원인과 증거: (Cause {id, name, prior})-[:CAUSES]->(FailureMode), (Cause)-[:EVIDENCED_BY]->(Evidence {name, tag, rule})
 - 조치 방법: (FailureMode)-[:MITIGATED_BY]->(Skill {id, name, actionType}), (FailureMode)-[:REMEDIED_BY]->(Skill), (Skill)-[:ADDRESSES]->(Cause)
-- 설비가 스스로 멈추는 값: (Component)-[:MONITORED_BY]->(Sensor {id, tag, unit, normal, limit, limit_direction}) — 값이 limit을 넘거나(upper) 밑돌면(lower) 설비가 저절로 멈춘다. 얼마나 여유가 있는지는 이 값과 비교한다
+- 설비가 스스로 멈추는 값: (Component)-[:MONITORED_BY]->(Sensor {id, tag, unit, normal, limit, limit_direction}) — 값이 limit을 넘거나(upper) 밑돌면(lower) 설비가 저절로 멈춘다. 얼마나 여유가 있는지는 이 값과 비교한다. 설비를 멈추는 값이 정해져 있지 않은 센서도 있고, 그런 센서는 limit이 비어 있다(null)
 
 ## 차례
 1. 경보 이름에서 나온 고장 유형 가운데 그 설비에 달린 부품(HAS_COMPONENT)에서 생기는 것만 고르고, 그 원인 후보를 모두 그래프에서 읽는다. 같은 경보라도 설비가 기름을 식히는 방법에 따라 달린 부품과 원인이 다르다.

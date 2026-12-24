@@ -16,6 +16,8 @@
     alarms()                         그 밤의 경보 목록(python run.py detect가 낸 것)
     values(asset, tag, start, end)   그 설비의 센서 하나가 그 구간에 잰 값 [(시각, 값, 품질)]
     summary(asset, tag, start, end, parts)   구간을 parts개로 나눠 평균 · 가장 낮은 값 · 가장 높은 값
+    trend(asset, tag, minutes=30)    밤의 마지막 minutes분 동안 그 값이 한 시간에 얼마씩 오르내렸나 — 그 사이의 값 모두에 맞춘 곧은 선의 기울기.
+                                     5초마다 잰 값은 조금씩 흔들려서, 첫 값과 끝 값만 비교하면 같은 30분에서도 답이 크게 달라진다. 값이 모자라면 None
 """
 import csv
 import json
@@ -203,6 +205,14 @@ def iso(text):
 def values(asset, tag, start=None, end=None):
     got, lo, hi = tags(asset).get(tag, []), iso(start) if start else '', iso(end) if end else '9'
     return [r for r in got if lo <= r[0] <= hi]
+
+
+def trend(asset, tag, minutes=30):
+    from app.utils import detect
+    end = span()[1]
+    good = [(datetime.fromisoformat(t), v) for t, v, q in values(asset, tag, (end - timedelta(minutes=minutes)).isoformat(), end.isoformat()) if q == 'good']
+    speed = detect.slope_of([((t - end).total_seconds(), v) for t, v in good])      # 1초에 얼마
+    return None if speed is None else speed * 3600
 
 
 def summary(asset, tag, start, end, parts=8):
