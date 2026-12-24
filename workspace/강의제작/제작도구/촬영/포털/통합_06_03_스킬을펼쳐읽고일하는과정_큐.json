@@ -70,7 +70,13 @@
     [
      "point",
      {
-      "css": "#view-agents .pane-side .rows",
+      "css": "#view-agents .pane-side .rows > .row",
+      "nth": 0,
+      "also": [
+       {
+        "css": "#view-agents .pane-side .rows > .row:nth-child(5)"
+       }
+      ],
       "hl": "box"
      },
      {
@@ -854,6 +860,20 @@
       "nth": 0,
       "phrase": "판단 서비스",
       "hl": "underline"
+     },
+     {
+      "at": "‘원인 진단’하고 ‘대안"
+     }
+    ],
+    [
+     "point",
+     {
+      "css": "dialog[open]:has([data-cr-sheet-close]) .line",
+      "contains": "대안 평가",
+      "nth": 0,
+      "phrase": "판단 서비스",
+      "hl": "underline",
+      "keep": true
      },
      {
       "at": "밑에 작은 글씨로 ‘판단"

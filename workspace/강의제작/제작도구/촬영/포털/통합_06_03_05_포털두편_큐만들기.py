@@ -49,7 +49,7 @@ G.OPS = {
  # ── 03. 1절 — 포털 홈(학생 첫 화면)
  'sk0101': [W(HOME, 20)], 'sk0102': [], 'sk0103': [],
  # 2절 스킬이 없는 에이전트
- 'sk0201': [C(MENU('agents'), '‘AI 에이전트’를 눌러서 펼치고'), C(TAB('agents'), '‘에이전트 · 스킬’을 눌러 주세요'), W(T(f'{AGL} > .row'), 15), H(T(AGL), 'box', '가운데 목록에 에이전트가')],
+ 'sk0201': [C(MENU('agents'), '‘AI 에이전트’를 눌러서 펼치고'), C(TAB('agents'), '‘에이전트 · 스킬’을 눌러 주세요'), W(T(f'{AGL} > .row'), 15), H(T(f'{AGL} > .row', nth=0, also=[{'css': f'{AGL} > .row:nth-child(5)'}]), 'box', '가운데 목록에 에이전트가')],
  'sk0202': [C(AGROW('인공지능 에이전트'), '‘인공지능 에이전트’를 눌러'), W(AGH2('인공지능 에이전트'), 15)],
  'sk0203': [P(T(f'{AGD} .pane-grid .panel-sec:first-child h3'), '오른쪽에 ‘스킬’이라고'),
             H(T(f'{AGD} .pane-grid .panel-sec:first-child p.muted', contains='붙은 스킬이 없습니다'), 'band', '‘붙은 스킬이 없습니다’라고'),
@@ -83,7 +83,8 @@ G.OPS = {
  'sk0605': [LONG(LOGLINE('스킬 문서를 읽었습니다'), 30), H(LOGLINE('스킬 문서를 읽었습니다'), 'band', '‘스킬 문서를 읽었습니다’라고')],
  # 7절 맞춰 보기
  'sk0701': [H(LOGLINE('원인 진단을 마쳤습니다'), 'band', '‘원인 진단’,'), H(LOGLINE('대안 평가'), 'band', '‘대안 평가’, ‘판단'), H(LOGLINE('판단 제출을 마쳤습니다'), 'band', '‘판단 제출’이 적어')],
- 'sk0702': [H({**LOGLINE('원인 진단을 마쳤습니다'), 'phrase': '판단 서비스'}, 'underline', '밑에 작은 글씨로 ‘판단')],
+ 'sk0702': [H({**LOGLINE('원인 진단을 마쳤습니다'), 'phrase': '판단 서비스'}, 'underline', '‘원인 진단’하고 ‘대안'),
+            H({**LOGLINE('대안 평가'), 'phrase': '판단 서비스'}, 'underline', '밑에 작은 글씨로 ‘판단', keep=True)],
  # 8절 되돌리기
  'sk0801': [C(T(f'{CR} [data-cr-sheet-close]'), '마치기 전에'), C(MENU('plant'), '‘유압 설비’를 펼치고'), C(TAB('scenario'), '‘결함 시뮬레이션’으로 다시'), W(T(U), 15), C(T(RESTORE), '‘쿨러 복구’를 눌러'), W(T('#scenarioMsg', contains='쿨러 복구'), 15)],
  'sk0802': [], 'sk0803': [],
@@ -102,13 +103,14 @@ G.OPS = {
             H({**ARG('diagnose', 'pattern'), 'phrase': '이상 패턴 코드 (예: COOLER_DEGRADATION'}, 'band', 'pattern에는 어떤 경보가')],
  # 4절 직접 불러 보기
  'mp0401': [C(SV('정비 업무 자료'), '‘정비 업무 자료’를 누르고'), W(SVD('정비 업무 자료'), 15), C(T('#mcpPane .mcp-tool', contains='정비 이력 조회', nth=0, phrase='써 보기'), '‘써 보기’를 눌러 주세요'), W(IN, 15)],
- 'mp0402': [P(IN, '설비 코드를 넣는 칸이'), P(T('#mcpPane .mcp-try label', contains='설비', nth=0), '그 위에 괄호'), C(IN, 'HYD-01을 입력하고'), TYPE('HYD-01'), C(RUN, '‘실행해 보기’를 눌러')],
+ 'mp0402': [P(IN, '설비 코드를 넣는 칸이'), H(T('#mcpPane .mcp-try label', contains='설비', nth=0, phrase='HYD-01 | HYD-02 | HYD-03'), 'underline', '그 위에 괄호'), C(IN, 'HYD-01을 입력하고'), TYPE('HYD-01'), C(RUN, '‘실행해 보기’를 눌러')],
  'mp0403': [LONG(T(RES, contains='결과를 받았습니다'), 30), H(T(RES, phrase='결과를 받았습니다'), 'underline', '‘결과를 받았습니다’라고'), SCROLL(T(f'{RES} h4.mcp-h', contains='records', nth=0), '영어로 적힌 부분은', top=200),
             P(T(f'{RES} h4.mcp-h', contains='records', nth=0), 'records라고 적힌'), H(T(f'{RES} .mcp-rows', nth=0, anchor='below', dx=220), 'box', '여기 보이는 게 1호기')],
- 'mp0404': [SCROLL(IN, '이번엔 3호기', top=300), C(IN, '맨 끝에 있는 1을'), ['clear', IN], TYPE('HYD-03'), C(RUN, '‘실행해 보기’를 다시'), LONG(T(RES, contains='HYD-03'), 30), SCROLL(T(f'{RES} h4.mcp-h', contains='records', nth=0), 'records 표까지', top=200), H(T(f'{RES} .mcp-rows', nth=0, anchor='below', dx=220), 'box', '3호기 정비 이력이 나왔네요')],
+ 'mp0404': [SCROLL(IN, '이번엔 3호기', top=300), C(IN, '맨 끝 숫자를 3으로'), ['clear', IN], TYPE('HYD-03'), C(RUN, '‘실행해 보기’를 다시'), LONG(T(RES, contains='HYD-03'), 30), SCROLL(T(f'{RES} h4.mcp-h', contains='records', nth=0), 'records 표까지', top=200), H(T(f'{RES} .mcp-rows', nth=0, anchor='below', dx=220), 'box', '3호기 정비 이력이 나왔네요')],
  # 5절 없는 설비
  'mp0501': [SCROLL(IN, '그럼 여기에 없는', top=300), C(IN, '맨 끝 숫자를 9로'), ['clear', IN], TYPE('HYD-09'), C(RUN, '‘실행해 보기’를 눌러 보세요'), LONG(T(RES, contains='도구가 오류를 돌려줬습니다'), 30)],
- 'mp0502': [H(T(RES, phrase='도구가 오류를 돌려줬습니다'), 'underline', '‘도구가 오류를 돌려줬습니다’라고'), H(T(f'{RES} .mcp-shape', phrase='그 대상의 자료가 없습니다'), 'band', '9호기 자료가 없다고')],
+ 'mp0502': [H(T(RES, phrase='도구가 오류를 돌려줬습니다'), 'underline', '‘도구가 오류를 돌려줬습니다’라고'), H(T(f'{RES} .mcp-shape', phrase='그 대상의 자료가 없습니다'), 'band', '9호기 자료가 없다고'),
+            H(T(f'{RES} .mcp-shape', phrase='HYD-01 · HYD-02 · HYD-03'), 'band', '어떤 설비 코드를 쓸 수', keep=True)],
  'mp0503': [],
  # 6절 써 볼 수 없는 도구
  'mp0601': [C(SV('판단 서비스'), '‘판단 서비스’를 다시 누르고'), W(SVD('판단 서비스'), 15), SCROLL(NAME('submit_decision'), '오른쪽에 있는 도구 목록을', top=260), H(T(f'{TL("submit_decision")} .mcp-tool-head .tag'), 'box', '‘써 보기 불가’라고 적혀'),
@@ -120,7 +122,7 @@ G.OPS = {
  'mp0702': [P(T(f'{CALL} .line-text > b'), '여러 도구를 부른'), P(T('#mcpCallTool'), '위쪽에 ‘도구’ 바로'), ['select', T('#mcpCallTool'), 'diagnose', {'at': '‘원인 진단’을 골라'}], W(T(CALL, contains='원인 진단'), 15),
             H(T(f'{CALL} .line-sub'), 'underline', '‘냉각 긴급 대응’이라고 적힌'), H(T(f'{CALL} dd code', nth=0, phrase='HYD-01'), 'band', 'asset에는 1호기'), H(T(f'{CALL} dd code', nth=0, phrase='COOLER_DEGRADATION'), 'band', 'pattern에는 쿨러'), P(T(f'{CALL} dd code', nth=1), '그 아래 ‘결과’에')],
  'mp0703': [C(T(f'{CALL} .mcp-call-acts a'), '‘처리 건에서 보기’를'), LONG(T(f'{CR} [data-cr-tab="log"]'), 30), C(T(f'{CR} [data-cr-tab="log"]'), '‘실행 기록’을 눌러'), W(LOGLINE('원인 진단을 마쳤습니다'), 15), H(LOGLINE('원인 진단을 마쳤습니다'), 'band', '‘원인 진단을 마쳤습니다’라고')],
- 'mp0704': [P(LOGLINE('스킬 문서를 읽었습니다'), '바로 윗줄을')],
+ 'mp0704': [H(LOGLINE('스킬 문서를 읽었습니다'), 'box', '바로 윗줄을')],
  # 8절 묶기
  'mp0801': [C(T(f'{CR} [data-cr-sheet-close]'), '이번 시간에 본')], 'mp0802': [],
 }

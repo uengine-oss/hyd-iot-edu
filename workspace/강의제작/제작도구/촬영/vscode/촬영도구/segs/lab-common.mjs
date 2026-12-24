@@ -95,7 +95,7 @@ export const LABS = {
  // mv는 실전반에만 주는 자료가 없어 두 반 ZIP이 바이트까지 같다(plus 없음) — md는 되돌리기 없이 그 끝 화면에서 그대로 잇는다.
  // app/features 안에 폴더(skills/ · maintenance_team/)가 있어 features는 맨 위 항목 수다. mv ZIP은 랩 폴더 옆에 정비 시스템(maintenance-system/)을 함께 담아, 같은 자리에 함께 푼다.
  // ZIP은 정본 생성기(2026-12-23 — 5회차 강사 마지막 판과 VS Code 2 새 대목이 든 판)로 지은 것(build_session6_projects --dest)을 녹화ZIP_6회차/에 옮긴 것이다(이름 끝은 통합반 ZIP sha256 앞 8자리). 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
- sv: {dir: 'D:/HYD-Practice/svp-b4d582df/skill-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/통합반-skill-agent-lab-b4d582df.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/실전반-skill-agent-lab-b4d582df.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false, extra: false},
+ sv: {dir: 'D:/HYD-Practice/svp-3ba21b42/skill-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/통합반-skill-agent-lab-3ba21b42.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/실전반-skill-agent-lab-3ba21b42.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false, extra: false},
  mv: {dir: 'D:/HYD-Practice/mvp-87541069/mcp-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/mcp-agent-lab-87541069.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에연결하기_큐.json', readme: false, extra: false},
  // qz · rp · br = 7회차 VS Code 세 편(퀴즈 · 보고서 · 아침 브리핑, 편 폴더 합성/통합_07_01~03). 두 반이 같은 ZIP을 받는다(덧붙임 없음). rp · br ZIP에는 저장소에 올리지 않는 구글 앱 신분증(app/utils/google_client.json)이 들어 있어
  // 생성기의 배포/ 판을 녹화 원본 자리에 복사해 둔 것이다 — 이 폴더의 ZIP은 남에게 주거나 올리지 않는다. 로그인은 랩 폴더 밖(~/.hyd-course)에 남으므로 되돌리기(personal7.mjs)가 앞 로그인이 있으면 멈춘다.
