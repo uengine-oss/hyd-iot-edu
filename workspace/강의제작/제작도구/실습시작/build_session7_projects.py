@@ -17,14 +17,14 @@
   따로 쓴다: --dest는 <dest>/배포/, --apply는 작업/_로컬/배포/07회차/(저장소 밖). 두 ZIP이 그 한 항목만 다른지, 저장소 쪽 파일 · ZIP에 두 값이 한 글자도
   없는지 지을 때마다 본다. 값은 화면 · 기록에 찍지 않는다.
 - 실전반: 7회차는 통합반과 같다(코딩랩 「실전반 덧붙임」 — 7회차 셋은 얹지 않는다). --apply는 두 과정 자리에 같은 바이트를 둔다.
-- 가이드는 session7_lab_guides가 학생 가이드 새 틀로 짓는다 — 랩마다 한 쪽(랩 폴더 옆 <랩>_guide.html, 실습 ZIP 안에도): quiz 7-1 · office 7-2와 7-3 · skill 7-4와 7-5. 강사 참조는
-  reference/session7_quiz/ · session7_office/이고 학생 폴더에는 들어가지 않는다(코딩랩 물음 5).
+- 학생이 보는 가이드는 웹 하나다(지침 「가이드」 — quiz 7-1 · office 7-2와 7-3 · skill 7-4와 7-5). 실습 ZIP에는 들지 않고, 목록 항목에 그 실습의 첫 웹 번호(WEB)를 적는다.
+  session7_lab_guides가 랩 폴더 옆에 쓰는 <랩>_guide.html은 녹화 단계표가 부탁 글을 찾는 옛 꼴이라 학생에게 내지 않는다.
+- 강사 참조는 reference/session7_quiz/ · session7_office/이고 학생 폴더에는 들어가지 않는다(코딩랩 물음 5).
 - 완성본(키 없이 도는 판 — 노션 · 구글 도구 결과까지 output/tool_results/ · output/server_tools/의 녹화 기록으로 다시 보인다)은 녹화 뒤에 짓는다(코딩랩 「완성본」).
 """
 from pathlib import Path
 import argparse
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -50,6 +50,7 @@ LOCAL_OUT = ROOT / '작업/_로컬/배포/07회차'
 QUIZ_DIR = 'app/features/' + D.QUIZ_AGENT
 OFFICE_DIR = 'app/features/' + D.OFFICE_AGENT
 SKILLS = 'app/features/skills'
+WEB = {'quiz': '7-1', 'office': '7-2', 'skill': '7-4'}      # 랩마다 학생이 여는 첫 웹 가이드의 번호(7-3은 7-2의, 7-5는 7-4의 실습 폴더를 이어 쓴다). 두 반이 같다
 
 # 규칙 파일의 랩별 줄 — 근거: Codex의 실행 환경(Windows 샌드박스)은 밖의 서버에 닿지 못한다(2026-12-08 수업 중계 /v1/models 연결 거부 — project_layout.model_rule).
 # 노션 · 구글 서버도 같은 밖의 서버이고, 로그인은 브라우저 동의 화면에서 사람이 동의해야 하며, 대화는 사람이 터미널에서 친다.
@@ -94,16 +95,15 @@ def write(path, text):
         path.write_text(text, encoding='utf-8', newline='\n')
 
 
-def run_source(name, source):
-    return B5.renamed((HERE / source / 'run.py').read_text(encoding='utf-8'),
-                      [('# @UTF8_OUT@\n', F.UTF8_OUT, 1), ('@COMPLETED_ZIP@', f'{name}-completed.zip', 1)], f'{source}/run.py')
+def run_source(source):
+    return B5.renamed((HERE / source / 'run.py').read_text(encoding='utf-8'), [('# @UTF8_OUT@\n', F.UTF8_OUT, 1)], f'{source}/run.py')
 
 
 def common(folder, key):
     lab = LABS[key]
     for place, source in (PIPES | LAB_PIPES[key]).items():
         write(folder / place, (HERE / source).read_text(encoding='utf-8'))
-    write(folder / 'run.py', run_source(lab['name'], lab['source']))
+    write(folder / 'run.py', run_source(lab['source']))
     write(folder / '.env.example', B5.env_example())
     write_metadata(folder, lab['title'], '', extra_rules=lab['rules'], readme_file=False)
 
@@ -256,9 +256,9 @@ def validate(folder, key, course):
     issues = (skill_errors if key == 'skill' else errors)({p.relative_to(folder).as_posix(): p.read_bytes() for p in student_files(folder)}, folder.name)
     if issues:
         raise ValueError(issues)
-    pack(folder)
+    pack(folder, guide=False)
     from verify_packages import check_zip
-    problems = check_zip(folder.parent / (folder.name + '.zip'), folder)[0]
+    problems = check_zip(folder.parent / (folder.name + '.zip'), folder, guide=False)[0]
     if problems:
         raise ValueError(problems)
     reference = LABS[key]['reference']()
@@ -268,12 +268,11 @@ def validate(folder, key, course):
         raise ValueError(f'학생 폴더에 강사 답이 들어 있습니다: {leaked}')
     if key != 'skill' and ('AGENTS.md' not in {p.name for p in folder.iterdir()} or AI_RULES not in (folder / 'AGENTS.md').read_text(encoding='utf-8')):
         raise ValueError(f'{folder.name}/AGENTS.md가 공통 규칙으로 시작하지 않습니다.')
-    return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder,
-                 guide_steps=[s['name'] for s in GD.steps_of(key)])      # ZIP 안 가이드의 단계 — verify_packages가 견준다
+    return entry(lab_id(key, course), course, SESSION, LABS[key]['title'], COURSES[course]['version'], folder, guide_web=WEB[key])
 
 
 def write_guide(key, folder):
-    """그 랩의 가이드를 랩 폴더 옆에 쓴다(ZIP 안에도 든다). 쓰기 전에 검사한다."""
+    """녹화 단계표가 부탁 글을 찾는 옛 꼴 가이드를 랩 폴더 옆에 쓴다(ZIP에는 들지 않는다). 쓰기 전에 검사한다."""
     lab = LABS[key]
     files = GD.guide_files(key, folder)
     bad = []
@@ -319,9 +318,6 @@ def generate(key, dest=None, apply=False, google_env=GOOGLE_ENV):
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix='publish-') as temp:
         built = build_all(key, Path(temp) / 'out', google_env)
-        left = [x for g in built['guides'] for x in re.findall(r'<div class="later">(.*?)</div>', g.read_text(encoding='utf-8'))]
-        if left:      # 말로만 시킨 자리에서 학생이 따라오지 못한다(「가이드」 「못 따라온 자리」) — 화면을 다 찍어 넣은 뒤에 낸다
-            raise SystemExit(f'가이드에 아직 못 찍은 화면이 {len(left)}곳 있어 정본 자리에 넣지 않습니다:\n- ' + '\n- '.join(left))
         folder, items = built['folder'], []
         for course, info in COURSES.items():
             home = info['home'] / '랩'

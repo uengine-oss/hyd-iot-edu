@@ -100,9 +100,9 @@ export const LABS = {
  // qz · br · sk = 7회차 VS Code 다섯 편의 실습 폴더 셋 — 퀴즈(7-1) · 업무(7-2와 7-3) · 문서 스킬(7-4와 7-5), 편 폴더 합성/통합_07_01 ~ 05. 뒤 편(7-3 · 7-5)은 앞 편이 끝난 파일을 그대로 쓰며 화면만 되돌리고(resetLab keep)
  // 단계표 머리 「- 큐 파일:」로 제 큐 파일을 준다. 두 반이 같은 ZIP을 받는다(덧붙임 없음). br ZIP은 생성기의 배포/ 판을
  // 녹화 원본 자리에 복사해 둔 것이라 남에게 주거나 올리지 않는다. sk는 data/ · make-document/만 있는 폴더라 bare: true(app/ · run.py를 찾지 않는다). 로그인과 넣은 스킬은 녹화용 홈에 남는다(personal7.mjs).
- qz: {dir: 'D:/HYD-Practice/qzp-08c2ba7a/quiz-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/quiz-agent-lab-08c2ba7a.zip', features: 2, cues: '통합_07_01_퀴즈에이전트_큐.json', readme: false, extra: false},
- br: {dir: 'D:/HYD-Practice/brp-e63852e2/office-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/office-agent-lab-e63852e2.zip', features: 4, cues: '통합_07_02_회사원의금요일_오전_큐.json', readme: false, extra: false},
- sk: {dir: 'D:/HYD-Practice/skp-5bf5662f/document-skill-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/document-skill-lab-5bf5662f.zip', features: 0, bare: true, cues: '통합_07_04_가져가는스킬_써보기_큐.json', readme: false, extra: false},
+ qz: {dir: 'D:/HYD-Practice/qzp-0c4b4a6e/quiz-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/quiz-agent-lab-0c4b4a6e.zip', features: 2, cues: '통합_07_01_퀴즈에이전트_큐.json', readme: false, extra: false},
+ br: {dir: 'D:/HYD-Practice/brp-e6051b45/office-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/office-agent-lab-e6051b45.zip', features: 4, cues: '통합_07_02_회사원의금요일_오전_큐.json', readme: false, extra: false},
+ sk: {dir: 'D:/HYD-Practice/skp-3756c37a/document-skill-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/document-skill-lab-3756c37a.zip', features: 0, bare: true, cues: '통합_07_04_가져가는스킬_써보기_큐.json', readme: false, extra: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
