@@ -530,14 +530,18 @@ export async function 화면읽기(c, ctx, page, prompt) {
  return s;
 }
 const 기록자리 = ctx => path.dirname(ctx.out.replace(/\\/g, '/')) + '/_단계/끝화면';
-const 랩쪽 = ['app/features', 'output'];   // 랩이 쓰는 자리(코딩랩 K-7 구현 파일 · run.py 결과) — data · AGENTS.md · run.py는 학생 ZIP 그대로라 되살리지 않는다
+const 있음 = f => fs.stat(f).then(() => true, () => false);
+// 랩이 쓰는 자리(구현 파일 · run.py 결과) — data · AGENTS.md · run.py는 학생 ZIP 그대로라 되살리지 않는다. run.py가 없는 폴더(7회차 문서 스킬 — 학생이 스킬을 고치고 Codex가 폴더 맨 위에 문서를 만든다)는
+// 폴더 안 전부다. 사본을 주면 그 사본에 든 것(지울 때는 지금 폴더의 것, 넣을 때는 사본의 것)을 센다
+const 랩쪽 = async (labDir, 사본 = null) => await 있음(labDir + '/run.py') ? ['app/features', 'output'] : fs.readdir(사본 ?? labDir);
 export async function 끝화면적기(c, ctx, o) {
  if (o.page === 0) {
   if ((await c.serial(() => codexScrollX(ctx.p))).length) stop(ctx, '구간 끝에 Codex 답의 표가 옆으로 굴려진 채 남음 — 그 구간 안에서 옆 되돌리기로 돌려놓는다');
   if (await c.serial(() => ctx.p.evaluate(edScrollX)) > 0.5) stop(ctx, '구간 끝에 편집기가 옆으로 굴려진 채 남음 — 그 구간 안에서 왼쪽 끝으로 돌려놓는다');
  }
  const 화면 = await 화면읽기(c, ctx, o.page, o.prompt), take = path.basename(ctx.out), 사본 = ctx.out.replace(/\\/g, '/') + '/랩사본';
- for (const d of 랩쪽) { await fs.rm(사본 + '/' + d, {recursive: true, force: true}); if (await fs.stat(o.labDir + '/' + d).then(() => true, () => false)) await fs.cp(o.labDir + '/' + d, 사본 + '/' + d, {recursive: true}); }
+ await fs.rm(사본, {recursive: true, force: true});
+ for (const d of await 랩쪽(o.labDir)) if (await 있음(o.labDir + '/' + d)) await fs.cp(o.labDir + '/' + d, 사본 + '/' + d, {recursive: true});
  const rec = {표: o.표, 구간: o.구간, 장: o.장, page: o.page, take, rehearsal: !!ctx.rehearsal, at: new Date().toISOString(), 사본, 화면, ...(o.랩DB !== undefined ? {랩DB: o.랩DB} : {})};
  await fs.writeFile(ctx.out + '/끝화면.json', JSON.stringify(rec, null, 1));
  if (!ctx.rehearsal) { await fs.mkdir(기록자리(ctx), {recursive: true}); await fs.writeFile(기록자리(ctx) + '/' + o.구간 + '.json', JSON.stringify(rec, null, 1)); }
@@ -592,7 +596,8 @@ async function 랩DB맞추기(labDir, db, rebuild) {
 const 파일넣기 = async (labDir, 사본, only = null) => {
  // only = 결과 파일만 사본과 같게 — 사본에 없는 파일(결과 화면이 없는 그래프 랩)은 다시 만든 명령이 새로 썼으면 지워 사본과 같게 둔다
  if (only) { for (const f of only) { const s = 사본 + '/output/' + f, d = labDir + '/output/' + f; if (await fs.stat(s).then(() => true, () => false)) await fs.copyFile(s, d); else await fs.rm(d, {force: true}); } return; }
- for (const d of 랩쪽) { await fs.rm(labDir + '/' + d, {recursive: true, force: true}); if (await fs.stat(사본 + '/' + d).then(() => true, () => false)) await fs.cp(사본 + '/' + d, labDir + '/' + d, {recursive: true}); }
+ for (const d of await 랩쪽(labDir)) await fs.rm(labDir + '/' + d, {recursive: true, force: true});
+ for (const d of await 랩쪽(labDir, 사본)) if (await 있음(사본 + '/' + d)) await fs.cp(사본 + '/' + d, labDir + '/' + d, {recursive: true});
 };
 // 되살리기(녹화 밖 — 녹화 시작 앞에 부른다). 계획 = 단계실행.mjs 되살림계획: {파일: {사본}, 화면: {화면} | null, 옛결과: {사본} | null}. 녹화 브라우저의 지금 페이지(ctx.p)에서 직접 하고 조작 기록에 남기지 않는다.
 // 첫 페이지: 06-2 wo-reset.mjs의 차례 그대로 — 탭마다 왼쪽 끝으로 → 폴더 접고 끝 화면의 펼친 폴더를 얕은 것부터 → 편집기 모두 닫고 끝 화면 차례로 열고 앞 탭을 한 번 더 →

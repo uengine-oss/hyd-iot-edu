@@ -9,7 +9,7 @@
 import {openPage, folderUrl, CFG, WORK, VIEW, NAV} from './page.mjs';
 import {palette, focusedIn, trustFolder, showCodex} from './segs/lab-common.mjs';
 
-const want = Object.fromEntries(Object.entries(CFG.settings).map(([k, v]) => [k, typeof v === 'string' ? v.replace('{work}', WORK) : v]));
+const 기본 = Object.fromEntries(Object.entries(CFG.settings).map(([k, v]) => [k, typeof v === 'string' ? v.replace('{work}', WORK) : v]));
 // 사용자 설정 편집기(웹 VS Code 1.143은 탭이 아니라 화면 위에 겹친 창으로 연다 — 그 문서 주소로 찾는다)와 그 글. 짧은 파일이라 모든 줄이 그려져 있고, 줄 번호와 그려진 줄 수가 다르면 멈춘다.
 const SETTINGS = '[data-uri="vscode-userdata:/User/settings.json"]';
 const editorBox = p => p.evaluate(sel => { const ed = [...document.querySelectorAll('.editor-instance')].find(e => e.querySelector(sel) && e.getBoundingClientRect().width > 0); const b = ed?.getBoundingClientRect(); return b ? {x: b.x + b.width / 2, y: b.y + b.height / 2} : null; }, SETTINGS);
@@ -40,7 +40,9 @@ async function setLayout(p) {
  return widths(p);
 }
 
-export async function prep(dir = '') {
+// 더 = config.json settings 위에 그 회차 동안만 얹는 설정(7회차 녹화용 홈 — segs/personal7.mjs). 다 찍은 뒤 이 값 없이 다시 부르면 기본으로 돌아온다
+export async function prep(dir = '', 더 = {}) {
+ const want = {...기본, ...더};
  const {p, close} = await openPage(0);
  await p.cdp('Emulation.setDeviceMetricsOverride', {...VIEW, mobile: false});
  if (dir) await p.goto(await folderUrl(dir.replaceAll(String.fromCharCode(92), '/')), NAV);

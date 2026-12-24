@@ -33,6 +33,8 @@
 //     「- 녹화 전 그림: <그림> <칸 …>[ · 고리 <칸>][ · 덧긋기 <획>]」 · 「- 녹화 전 글상자: <이름>」(앞 구간 끝에 떠 있던 것을 긋는 움직임 없이 다시 띄운다 — 조작 기록 밖) ·
 //     「- 앞 부탁: <큐>」(앞 구간에서 그 큐가 보낸 부탁의 답을 이 구간의 답 기다림이 잇는다 — 기다리는 동안 명령 · 결과 화면을 다녀온 뒤) ·
 //     「- 쓰는 빠르기: 1.3」(부탁 글이 말보다 길어 다 들어가지 않는 구간을 다시 찍지 않고 묶을 때 — 글을 쓰는 동안만 그 배로 빨리 돌린 take를 나눔.json 「빠르게」로 먼저 만들고 그 take를 묶는다) ·
+//     「- 대화: 열어 둠 | 이어서 | 이어서 · 열어 둠」(에이전트와의 대화 하나 사이사이에 사진 장면을 끼우는 편 — 7회차 보고서. 열어 둠 = 이 구간이 「나 >」로 선 대화를 둔 채 끝난다, 이어서 = 앞 첫 페이지 구간이 열어 둔 그 대화에서 시작한다.
+//       열린 대화는 되살릴 수 없으니 이어서 구간을 다시 찍을 때는 대화를 연 구간부터 다시 찍는다) ·
 //     「- 랩 DB 끝: <할 일> | 없음」(그 구간이 끝난 때의 랩 DB 단계를 표의 명령 줄로 셀 수 없을 때만 — Codex가 친 명령 등), 그리고 표 하나.
 //   표 머리는 「| # | 가이드 | 큐 | 구절 | 단계 | 대상 | 모양 |」이고 한 줄이 한 단계(조작 하나)다. 칸 글 속 「|」는 「\|」로 적는다.
 //     # = 1부터 차례 · 가이드 = 맞대어 볼 가이드 자리(<절>-<할 일 번호> 등 — 사람이 보는 칸) · 큐 = 큐 id(앞 줄과 같은 큐면 〃) ·
@@ -45,7 +47,7 @@
 //     찾기를 나눠 말하는 장면은 그 앞에 찾기 칸 열기 · 찾기 칸에 넣기 「조각」(여러 줄)을 저마다의 구절에 둔다 — 편집기 찾기가 남은 글을 마저 넣고 칸을 닫는다. 「0개」는 그 파일에 없는 것을 보이는 장면 — 「No results」를 확인하고 닫는다) ·
 //     명령 「칠 글」(터미널 프롬프트 줄을 누르고 친다) · 엔터 · 실행 기다림 「끝나면 터미널에 뜨는 글」(세 분까지 — 메모리가 모자라면 랩 DB를 새로 띄우는 데 60초를 넘는다. 그 글이 있고 맨 끝 줄이 빈 프롬프트로 돌아올 때까지 — 같은 명령을 다시 쳐도 새 실행을 기다린다) ·
 //     대화 「칠 글」(랩의 python run.py chat이 띄운 빈 「나 >」 줄을 누르고 친다) · 대화 답 「칠 글」 | <답 표.json> <꼴>(에이전트가 물어 선 「답 >」 줄에 — 7회차 퀴즈. 문제가 녹화할 때마다 달라 편 폴더의 답 표에서 문제에 든 주제 낱말의 그 꼴 답을 고른다. 표의 답이 「(시간 초과)」면 치지 않고 문제 시계가 다 갈 때까지 기다린다 — 단계조작.mjs 문제답). 둘 다 다음 줄에 엔터를 둔다. 빈 줄로 대화를 끝낼 때는 엔터만 두고
-//     실행 기다림 「대화를 끝냈습니다」로 셸 프롬프트를 기다린다. 대화는 연 구간에서 끝낸다(열린 대화는 되살릴 수 없다 — 검사가 멈춘다) ·
+//     실행 기다림 「대화를 끝냈습니다」로 셸 프롬프트를 기다린다. 대화는 연 구간에서 끝낸다(열린 대화는 되살릴 수 없다 — 검사가 멈춘다. 대화 사이에 사진 장면이 드는 편만 구간 머리 「- 대화:」로 나눈다) ·
 //     터미널 굴리기 「보일 줄의 글」(출력이 터미널 칸보다 길어 짚을 줄이 화면 밖일 때 그 줄이 칸 위쪽에 설 때까지 휠로 — 이미 위로 굴려 두었으면 아래로 먼저 찾는다. 다음 결과로 내려갈 때 「맨 아래로」를 거치지 않는다 — lab-common termScrollTo) · 터미널 맨 아래로(빈 프롬프트가 맨 끝 줄로 보일 때까지 아래로.
 //     위로 굴린 뒤 명령 · 엔터 · 새 터미널 · 구간 끝 앞에 꼭 둔다 — 검사가 멈춘다. 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다) ·
 //     F5 「결과 화면 제목 앞머리」 · 결과 누르기 <결과 화면 대상>(짚을 대상의 결과 머리 · 칸 | 카드 · 글 · 요소 꼴 — 접힌 실행 기록 상자를 펼치거나 단추를 누른다, 둘째 페이지) · 새 대화 · Codex 입력칸 누르기 · Codex 답 링크 누르기 「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>[:줄](답의 줄 링크를 눌러 그 파일을 편집기에 연다 — 앞 탭이
@@ -58,7 +60,7 @@
 //     Browser 되부르기(빈 입력칸에서 위 화살표 — 이 판 Browser는 실행하면 입력칸을 비우므로 물을 값을 바꿔 다시 물을 때 고치기 앞에 둔다) · Browser 고치기 「옛 글」 「새 글」(끌어 골라 바꿔 친다) ·
 //     Browser 실행(실행 단추 — 맨 위에 새 결과 카드가 설 때까지) ·
 //     쉼 <ms> · 말(조작 없이 말만 하는 큐). 큐 밖에서 도는 단계(큐 · 구절 칸을 비운다): 답 기다림 [기다림 말 큐 …](보낸 부탁의 답이 다 설 때까지) ·
-//     터미널 기다림 「뜰 글」 [기다림 말 큐 …] [N초](앞 엔터로 친 명령이 오래 걸릴 때 — 기다린 시간은 합칠 때도 그대로 둔다, 기본 420초) · 대화 기다림 나 | 답 [기다림 말 큐 …] [N초](맨 끝 줄이 빈 「나 >」 · 「답 >」로 설 때까지 — 대화를 연 엔터 · 말을 보낸 엔터 뒤) · 구간 끝(마지막 줄 — 말 끝과 구간 끝을 적고 남은 강조 · 그림 · 글상자를 걷는다.
+//     터미널 기다림 「뜰 글」 [기다림 말 큐 …] [N초](앞 엔터로 친 명령이 오래 걸릴 때 — 기다린 시간은 합칠 때도 그대로 둔다, 기본 420초) · 대화 기다림 나 | 답 | 읽음 [기다림 말 큐 …] [N초](맨 끝 줄이 빈 「나 >」 · 「답 >」로 설 때까지 — 대화를 연 엔터 · 말을 보낸 엔터 뒤. 읽음 = 7회차 퀴즈가 채점을 보인 뒤 「다 읽었으면 Enter…」로 서는 때, 다음 줄은 엔터) · 구간 끝(마지막 줄 — 말 끝과 구간 끝을 적고 남은 강조 · 그림 · 글상자를 걷는다.
 //     없으면 녹화 제어가 끝을 적고, 그림 · 글상자가 떠 있으면 멈춘다).
 //   기다리는 동안 하는 말: 부탁 줄 뒤 · 답 기다림 줄 앞의 큐는 답이 먼저 와도 끝까지 하는 말(늘)이고 조작을 붙일 수 있다(그 말이 끝나면 걷을 강조는 「(말 끝) 짚기 지움」).
 //     답이 늦을 때만 하는 말은 답 기다림 · 터미널 기다림의 대상에 적는다(녹화는 하지 않고 닻에 남긴다 — 조작을 붙일 수 없다).
@@ -75,7 +77,7 @@
 //   (옆 굴리기)이나 답이 선 뒤에 따로 찍는 답 보기 구간은 답을 읽고 표에 적는다.
 // ── 구간 끝 화면(06-2 · 07이 편마다 따로 하던 끝 기록과 되돌리기를 실행기 하나로) ──
 //   적기: 구간이 끝날 때마다 <take>/끝화면.json(열린 폴더 · 탭 · 앞 탭 줄과 굴림 · 탭 줄 굴림 · 탐색기 · 터미널 줄 · Codex 대화 칸 · 초점, 둘째 페이지는 결과 화면 제목 · 굴림)과
-//     <take>/랩사본/(app/features · output)을 남기고, 녹화 take면 <work>/_단계/끝화면/<구간>.json에도 적는다(되살리기는 이것만 읽는다). 구간 끝에 옆 굴림이 남으면 멈춘다(단계조작.mjs).
+//     <take>/랩사본/(app/features · output — run.py가 없는 폴더면 폴더 전부)을 남기고, 녹화 take면 <work>/_단계/끝화면/<구간>.json에도 적는다(되살리기는 이것만 읽는다). 구간 끝에 옆 굴림이 남으면 멈춘다(단계조작.mjs).
 //   되살리기(STEPS_RESTORE=1): 랩 파일은 늘 표에서 바로 앞 구간 take의 사본으로. 첫 페이지 구간은 앞 구간과 장(<접두>-<NN>의 NN)이 같을 때만 표에서 앞 첫 페이지 구간의 끝 화면을 되살리고
 //     견준다 — 장이 바뀌면 영상 V-5의 편집점이라 화면은 되살리지 않고 그 장의 시작(랩 파일 · 열린 결과 화면 · 「- 시작:」 확인)만 맞춘다. 다만 장 첫 구간을 다시 찍을 때는
 //     버린 take가 남긴 탭 · 선택이 첫 화면에 남으므로 STEPS_RESTORE_SCREEN=1을 함께 주어 앞 첫 페이지 구간의 끝 화면까지 되살린다. 둘째 페이지 F5 구간은 앞 둘째 페이지 구간이 끝난
@@ -111,6 +113,7 @@ const WORK = path.resolve(HERE, CFG.work).replace(/\\/g, '/');
 const COLS = ['#', '가이드', '큐', '구절', '단계', '대상', '모양'];
 const SAME = '〃', END = '(말 끝)', BEFORE = '(말 앞)', SPECIAL = [SAME, END, BEFORE];
 const SHAPES = {'띠': 'band', '밑줄': 'underline', '테두리': 'box', '동그라미': 'circle'};
+const 채점읽음 = '다 읽었으면 Enter를 누르세요 — 다음 문제가 나오고, 그때부터 시간을 잽니다.';   // 랩의 app/utils/quiz_clock.py가 문제 사이에 띄우는 줄(실습시작/lab_quiz.py)
 const OUT = ['답 기다림', '터미널 기다림', '대화 기다림', '구간 끝'];   // 큐 밖에서 도는 단계(큐 · 구절 칸을 비운다)
 
 // ── 표 읽기 ──
@@ -258,7 +261,7 @@ export const 단계 = {
  '부탁': s => { const m = /^(\S+) (?:「([^」]+)」|\(끝\))$/.exec(s); if (!m) throw '「<부탁 번호> 「조각 끝 글」」 또는 「<부탁 번호> (끝)」'; return {ask: m[1], upto: m[2] ?? null}; },
  '답 기다림': s => ({lines: s ? s.split(/\s+/) : []}),
  '터미널 기다림': s => { const text = quoted(s); if (text.length !== 1 || !s.trim().startsWith('「')) throw '「뜰 글」 [기다림 말 큐 …] [N초]'; const w = bare(s).split(/\s+/).filter(Boolean), sec = w.filter(x => /^\d+초$/.test(x)); if (sec.length > 1) throw '최대 시간(N초)이 둘'; return {text: text[0], lines: w.filter(x => !/^\d+초$/.test(x)), timeout: sec.length ? Number(sec[0].slice(0, -1)) * 1000 : 420000}; },
- '대화 기다림': s => { const [who, ...w] = s.trim().split(/\s+/), sec = w.filter(x => /^\d+초$/.test(x)); if (!['나', '답'].includes(who)) throw '나 | 답 [기다림 말 큐 …] [N초]'; if (sec.length > 1) throw '최대 시간(N초)이 둘'; return {text: who + ' >', chat: who + ' >', lines: w.filter(x => !/^\d+초$/.test(x)), timeout: sec.length ? Number(sec[0].slice(0, -1)) * 1000 : 420000}; },
+ '대화 기다림': s => { const [who, ...w] = s.trim().split(/\s+/), sec = w.filter(x => /^\d+초$/.test(x)); if (!['나', '답', '읽음'].includes(who)) throw '나 | 답 | 읽음 [기다림 말 큐 …] [N초]'; if (sec.length > 1) throw '최대 시간(N초)이 둘'; const chat = who === '읽음' ? 채점읽음 : who + ' >'; return {text: chat, chat, lines: w.filter(x => !/^\d+초$/.test(x)), timeout: sec.length ? Number(sec[0].slice(0, -1)) * 1000 : 420000}; },
  '새 대화': none,
  'Codex 입력칸 누르기': none,
  'Codex 답 링크 누르기': s => { const q = quoted(s), w = bare(s).trim(); if (q.length !== 1 || !s.trim().startsWith('「')) throw '「링크에 든 글」 <열릴 파일의 랩 폴더 기준 경로>'; const m = /^(.*?)(?::(\d+))?$/.exec(w); return {text: q[0], ...pathArg(m[1]), line: m[2] ? Number(m[2]) : null}; },   // :줄 = 시험 답의 링크가 가리킨 줄 — 리허설이 그 줄로 연다
@@ -373,8 +376,17 @@ export function 계획(t, name) {
   else if (r.kind === '터미널 맨 아래로') { if (!up) bad(r, '터미널 맨 아래로 앞에 터미널 굴리기가 없음'); up = null; }
   else if (up && ['명령', '대화', '대화 답', '엔터', '새 터미널', '구간 끝'].includes(r.kind)) { bad(r, r.kind + ' 앞에 「터미널 맨 아래로」가 없음 — ' + up.n + '번 줄에서 터미널을 위로 굴렸다'); up = null; }
  }
- // 대화(나 > · 답 >)는 대화 기다림으로 빈 줄이 선 것을 본 뒤 치고, 연 구간에서 끝낸다(실행 기다림이 셸 프롬프트를 본다) — 열린 대화는 되살리기가 다시 열 수 없다
- let chat = null, typed = null;
+ // 대화(나 > · 답 >)는 대화 기다림으로 빈 줄이 선 것을 본 뒤 치고, 연 구간에서 끝낸다(실행 기다림이 셸 프롬프트를 본다) — 열린 대화는 되살리기가 다시 열 수 없다.
+ // 구간 머리 「- 대화:」가 있으면 그 대화를 열어 둔 채 나눈다 — 앞뒤 첫 페이지 구간의 머리가 서로 맞아야 한다
+ const 대화머리 = 나눔(s.meta['대화']?.v ?? ''), 이음 = 대화머리.includes('이어서'), 열어둠 = 대화머리.includes('열어 둠');
+ if (s.meta['대화']) {
+  const no = s.meta['대화'].no, 첫 = [...t.segs.values()].filter(x => Number(x.meta['페이지']?.v ?? 0) === 0), i = 첫.indexOf(s), 옆 = (k, w) => 나눔(첫[k]?.meta['대화']?.v ?? '').includes(w);
+  if (!대화머리.length || 대화머리.some(x => !['이어서', '열어 둠'].includes(x))) bad(no, '대화 꼴 — 열어 둠 | 이어서 | 이어서 · 열어 둠');
+  if (i < 0) bad(no, '「- 대화:」는 첫 페이지(웹 VS Code) 구간에만 적는다');
+  if (이음 && !옆(i - 1, '열어 둠')) bad(no, '「- 대화: 이어서」인데 앞 첫 페이지 구간 ' + (첫[i - 1]?.name ?? '없음') + '이 「열어 둠」이 아님');
+  if (열어둠 && !옆(i + 1, '이어서')) bad(no, '「- 대화: 열어 둠」인데 다음 첫 페이지 구간 ' + (첫[i + 1]?.name ?? '없음') + '이 「이어서」가 아님');
+ }
+ let chat = 이음 ? {arg: {chat: '나 >'}} : null, typed = null;
  for (const r of s.rows) {
   if (r.kind === '대화 기다림') { chat = r; typed = null; }
   else if (r.kind === '대화' || r.kind === '대화 답') { if (!chat || chat.arg.chat !== r.arg.chat || typed) bad(r, r.kind + ' 앞에 「대화 기다림 ' + r.arg.chat[0] + '」이 없음'); typed = r;
@@ -382,7 +394,8 @@ export function 계획(t, name) {
   }
   else if (r.kind === '실행 기다림') chat = null;
   else if (r.kind === '명령' && chat) bad(r, '대화가 열린 채 명령을 침 — 빈 엔터와 실행 기다림으로 대화를 끝낸 뒤 친다');
-  else if (r.kind === '구간 끝' && chat) bad(r, '대화가 열린 채 구간이 끝남 — 빈 엔터와 실행 기다림으로 끝낸다');
+  else if (r.kind === '구간 끝' && 열어둠 && (chat?.arg.chat !== '나 >' || typed)) bad(r, '「- 대화: 열어 둠」인데 맨 끝이 「대화 기다림 나」로 선 자리가 아님');
+  else if (r.kind === '구간 끝' && chat && !열어둠) bad(r, '대화가 열린 채 구간이 끝남 — 빈 엔터와 실행 기다림으로 끝낸다');
  }
  // 찾기 칸은 열었으면 편집기 찾기로 닫는다 — 열고 닫는 사이에는 글 조각만 넣고, 이은 조각은 찾을 값의 앞머리다
  let find = null;
@@ -539,7 +552,7 @@ export function 계획(t, name) {
  stop();
  const 자리 = new Map();
  for (const g of groups.filter(g => g.kind === 'say')) for (const r of [...g.before, ...g.rows]) 자리.set(r, g.placeholder ? g.cue : null);
- return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, old, file, image, browser, again, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk,
+ return {t, s, name, mode, groups, Q, TEXT, labDir: Q.l.dir, db, page, ptr, first, old, file, image, browser, again, start: s.meta['시작'] ?? null, next: s.meta['다음']?.v ?? '', aiRequests, prePen, preNote, prevAsk, 이음,
   rows: s.rows.map(r => ({...표줄(r), 자리: 자리.get(r) ?? null}))};
 }
 // 표 한 줄을 take에 적는 꼴(result.단계.줄 — 자리 칸은 계획이 붙인다). 점검은 계획이 서지 않는 표에서도 이 꼴로 찍은 줄과 견준다.
@@ -737,11 +750,12 @@ export function 구간(file, name) {
    ctx.cueText = async id => ph.has(id) ? {text: ph.get(id)} : real(id);
    console.log(name + ': 대본 전 녹화 — 큐 · 구절이 빈 표라 줄마다 자리 큐로 찍는다. 대본을 쓴 뒤 표를 채우고 `node 단계실행.mjs 묶기`로 묶는다');
   }
-  const c = await labUi(ctx), st = {nosend, sent: null, ran: 0, cut: null, shown: new Set()};
+  const c = await labUi(ctx), st = {nosend, sent: null, ran: 0, cut: null, shown: new Set(), chat: P.이음 ? '나 >' : null};
   const url0 = await c.serial(() => ctx.p.url()), web = url0.startsWith('http') && !Browser페이지(url0);   // 둘째 페이지는 결과 화면(file://) · 그림 · Neo4j Browser(http://127.0.0.1:<랩 DB 포트>/browser/)
   if (P.page === 1 ? web : !web) throw Error(name + ': ' + (P.page ? '둘째 페이지(결과 화면) 구간 — PAGE=1 ./run.sh …로 돌린다' : '첫 페이지(웹 VS Code) 구간 — PAGE 없이 돌린다') + ' (촬영도구/단계실행.mjs)');
   const prompt = P.labDir.split('/').pop() + '>';
   if (process.env.STEPS_RESTORE === '1') {   // 앞 구간 끝 화면 되살리기(녹화 밖 — begin 앞)
+   if (P.이음) throw Error(name + ': 「- 대화: 이어서」 구간은 되살릴 수 없다(열린 대화는 다시 열 수 없다) — 그 대화를 연 구간부터 다시 찍는다 (촬영도구/단계실행.mjs)');
    const dir = 끝기록폴더(ctx), recs = Object.fromEntries(await Promise.all([...P.t.segs.keys()].map(async n => [n, await 끝기록읽기(dir, n)])));
    const plan = 되살림계획(P, n => recs[n], P.page === 0 ? await 화면읽기(c, ctx, 0, prompt) : null, process.env.STEPS_RESTORE_SCREEN === '1');
    if (plan.첫구간) throw Error(name + ': STEPS_RESTORE — ' + plan.까닭 + ' (촬영도구/단계실행.mjs)');

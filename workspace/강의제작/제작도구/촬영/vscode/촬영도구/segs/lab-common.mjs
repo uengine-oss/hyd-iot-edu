@@ -97,11 +97,12 @@ export const LABS = {
  // ZIP은 정본 생성기(2026-12-24 — 가이드를 웹으로만 내어 ZIP에서 뺀 판)로 지은 것(build_session6_projects --dest)을 녹화ZIP_6회차/에 옮긴 것이다(이름 끝은 통합반 ZIP sha256 앞 8자리). 산출물에 --apply한 뒤 바이트가 같으면 zip · plus만 그 자리로 고치고, 바뀌면 새 폴더에 풀어 dir도 고친다.
  sv: {dir: 'D:/HYD-Practice/svp-ef6c36a1/skill-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/통합반-skill-agent-lab-ef6c36a1.zip', plus: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/실전반-skill-agent-lab-ef6c36a1.zip', features: 10, cues: '통합_06_04_경보방법을스킬로나누고점검스킬더하기_큐.json', readme: false, extra: false},
  mv: {dir: 'D:/HYD-Practice/mvp-3d69b482/mcp-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_6회차/mcp-agent-lab-3d69b482.zip', features: 9, cues: '통합_06_06_점검기록도구를MCP서버로짓고여러에이전트에연결하기_큐.json', readme: false, extra: false},
- // qz · rp · br = 7회차 VS Code 세 편(퀴즈 · 보고서 · 아침 브리핑, 편 폴더 합성/통합_07_01~03). 두 반이 같은 ZIP을 받는다(덧붙임 없음). rp · br ZIP에는 저장소에 올리지 않는 구글 앱 신분증(app/utils/google_client.json)이 들어 있어
- // 생성기의 배포/ 판을 녹화 원본 자리에 복사해 둔 것이다 — 이 폴더의 ZIP은 남에게 주거나 올리지 않는다. 로그인은 랩 폴더 밖(~/.hyd-course)에 남으므로 되돌리기(personal7.mjs)가 앞 로그인이 있으면 멈춘다.
- qz: {dir: 'D:/HYD-Practice/qzp-580a7bf0/quiz-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/quiz-agent-lab-580a7bf0.zip', features: 2, cues: '통합_07_01_퀴즈에이전트_큐.json', readme: false, extra: false},
- rp: {dir: 'D:/HYD-Practice/rpp-80907145/report-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/report-agent-lab-80907145.zip', features: 4, cues: '통합_07_02_보고서에이전트_큐.json', readme: false, extra: false},
- br: {dir: 'D:/HYD-Practice/brp-66976cbc/briefing-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/briefing-agent-lab-66976cbc.zip', features: 3, cues: '통합_07_03_아침브리핑에이전트_큐.json', readme: false, extra: false},
+ // qz · br · sk = 7회차 VS Code 다섯 편의 실습 폴더 셋 — 퀴즈(7-1) · 업무(7-2와 7-3) · 문서 스킬(7-4와 7-5), 편 폴더 합성/통합_07_01 ~ 05. 뒤 편(7-3 · 7-5)은 앞 편이 끝난 파일을 그대로 쓰며 화면만 되돌리고(resetLab keep)
+ // 단계표 머리 「- 큐 파일:」로 제 큐 파일을 준다. 두 반이 같은 ZIP을 받는다(덧붙임 없음). br ZIP은 생성기의 배포/ 판을
+ // 녹화 원본 자리에 복사해 둔 것이라 남에게 주거나 올리지 않는다. sk는 data/ · make-document/만 있는 폴더라 bare: true(app/ · run.py를 찾지 않는다). 로그인과 넣은 스킬은 녹화용 홈에 남는다(personal7.mjs).
+ qz: {dir: 'D:/HYD-Practice/qzp-08c2ba7a/quiz-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/quiz-agent-lab-08c2ba7a.zip', features: 2, cues: '통합_07_01_퀴즈에이전트_큐.json', readme: false, extra: false},
+ br: {dir: 'D:/HYD-Practice/brp-e63852e2/office-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/office-agent-lab-e63852e2.zip', features: 4, cues: '통합_07_02_회사원의금요일_오전_큐.json', readme: false, extra: false},
+ sk: {dir: 'D:/HYD-Practice/skp-5bf5662f/document-skill-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/document-skill-lab-5bf5662f.zip', features: 0, bare: true, cues: '통합_07_04_가져가는스킬_써보기_큐.json', readme: false, extra: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
@@ -371,13 +372,15 @@ export function plusOverlay(key) {
 // restore = 녹화 구간이 고치는 학생 파일(랩 폴더 기준 경로) — 같은 ZIP에서 그 파일만 다시 꺼내 원본으로 돌린다.
 // top = 녹화 구간이 열어 아래로 굴리는 파일(랩 폴더 기준 경로). VS Code는 닫은 파일의 스크롤 자리를 기억해 다음 take에서 그 자리로 다시 연다(회귀 dry p209-02, 2026-11-11) — 열어서 맨 위로 올린 뒤 닫는다.
 // reload = 같은 폴더가 열려 있어도 창을 새로 고친다(Codex 패널이 지난 대화 대신 새 대화 화면으로 돌아온다).
-export async function resetLab(key, {restore = [], top = [], reload = false} = {}) {
- const {dir: lab, zip, features, readme = true} = labOf(key), root = lab.split('/').pop();
+// keep = 학생 파일 · output/ · 랩 DB를 앞 편이 끝난 그대로 두고 화면만 첫 화면으로 돌린다 — 같은 폴더를 이어 쓰는 뒤 편의 처음(7회차 7-3 · 7-5).
+export async function resetLab(key, {restore = [], top = [], reload = false, keep = false} = {}) {
+ if (keep && restore.length) throw Error(key + ': 되돌리기 — keep(파일을 그대로 둠)과 restore(ZIP에서 다시 꺼냄)를 함께 주지 않는다 (segs/lab-common.mjs resetLab)');
+ const {dir: lab, zip, features, readme = true, bare = false} = labOf(key), root = lab.split('/').pop();
  const {execFileSync} = await import('node:child_process');
  const {createHash} = await import('node:crypto');
  const sha = createHash('sha256').update(await fs.readFile(zip)).digest('hex').slice(0, 8);
  if (!lab.includes('p-' + sha + '/')) throw Error(key + ': 촬영 폴더 ' + lab + '가 지금 ZIP(sha256 ' + sha + ')을 푼 폴더가 아님 — D:/HYD-Practice/' + key + 'p-' + sha + '/에 새로 풀고 segs/lab-common.mjs LABS를 고친다');
- await fs.stat(lab + (readme ? '/README.md' : '/run.py')).catch(() => { throw Error(key + ': 촬영 폴더가 없음 — ' + zip + '을 ' + lab.slice(0, -root.length - 1) + '에 푼다'); });
+ await fs.stat(lab + (bare ? '/' : readme ? '/README.md' : '/run.py')).catch(() => { throw Error(key + ': 촬영 폴더가 없음 — ' + zip + '을 ' + lab.slice(0, -root.length - 1) + '에 푼다'); });
  const {p, close} = await openPage(0);
  // 웹 VS Code 말고는 이 편이 아직 쓰지 않는 페이지라 닫는다(둘째 페이지는 그 편의 둘째 페이지 구간이 새로 연다). 시험 때 연 Browser · 결과 화면 페이지가 닫히지 않고
  // 녹화 내내 돌아 이동 중 프레임이 끊겼다(07 녹화 때 여덟 페이지). 닫은 뒤에도 남으면 그 주소를 대며 멈춘다.
@@ -385,9 +388,9 @@ export async function resetLab(key, {restore = [], top = [], reload = false} = {
  const 남은페이지 = p.context().pages().filter(q => q !== p);
  if (남은페이지.length) throw Error('되돌리기: 녹화 브라우저 페이지가 닫히지 않음 — ' + 남은페이지.map(q => q.url().slice(0, 90)).join(' · '));
  await p.cdp('Emulation.setDeviceMetricsOverride', {...VIEW, mobile: false});
- const n = (await fs.readdir(lab + '/app/features')).filter(f => f !== '__pycache__').length;
+ const n = bare || keep ? features : (await fs.readdir(lab + '/app/features')).filter(f => f !== '__pycache__').length;   // bare = app/가 없는 폴더(7회차 문서 스킬) — 그 편의 되돌리기가 ZIP을 통째로 다시 푼다
  if (n !== features) throw Error('app/features 파일 수 ' + n + '가 시작본 ' + features + '과 다름 — ZIP을 새로 푼다');
- const state = await fs.readFile(lab + '/.lab_connection.json', 'utf8').then(JSON.parse, () => null);
+ const state = keep ? null : await fs.readFile(lab + '/.lab_connection.json', 'utf8').then(JSON.parse, () => null);
  if (state) {
   // 연결 파일이 가리키는 컨테이너가 이미 없으면(밖에서 지워짐) 지울 것이 없으니 남은 연결 파일만 지운다. 이름이 정확히 같은 컨테이너를 찾고, docker가 응답하지 않으면 그대로 멈춘다
   const there = execFileSync('docker', ['ps', '-a', '--filter', 'name=^/' + state.container + '$', '--format', '{{.Names}}'], {encoding: 'utf8'}).trim();
@@ -401,7 +404,7 @@ export async function resetLab(key, {restore = [], top = [], reload = false} = {
  if (restore.length) {   // Windows tar(bsdtar)가 zip을 푼다 — Git의 GNU tar는 D:를 원격 주소로 읽고 zip을 못 푼다
   execFileSync('C:/Windows/System32/tar.exe', ['-xf', zip, '-C', lab.slice(0, -root.length - 1), ...restore.map(r => root + '/' + r)], {encoding: 'utf8'});
  }
- await fs.rm(lab + '/output', {recursive: true, force: true});
+ if (!keep) await fs.rm(lab + '/output', {recursive: true, force: true});
  for (const d of await fs.readdir(lab, {recursive: true})) if (d.replace(/\\/g, '/').endsWith('__pycache__')) await fs.rm(lab + '/' + d, {recursive: true, force: true});
  // 같은 이름의 랩 폴더가 여럿이라(ontology-lab · graph-lab) 이름이 아니라 주소의 folder 값으로 지금 열린 폴더를 가린다
  const open = URL.canParse(p.url()) ? new URL(p.url()).searchParams.get('folder') : null;   // 막 띄운 녹화 브라우저는 about:blank다
@@ -480,7 +483,7 @@ export async function resetLab(key, {restore = [], top = [], reload = false} = {
  }
  console.log(JSON.stringify(out));
  await close();
- if (out.root?.toLowerCase() !== root || out.tabs.join() !== (readme ? 'README.md' : '') || out.terminal || out.restricted || out.screenReader || out.rows.includes('output') || !out.codex) throw Error('시작 상태 확인 실패');
+ if (out.root?.toLowerCase() !== root || out.tabs.join() !== (readme ? 'README.md' : '') || out.terminal || out.restricted || out.screenReader || (!keep && out.rows.includes('output')) || !out.codex) throw Error('시작 상태 확인 실패');
  return out;
 }
 
