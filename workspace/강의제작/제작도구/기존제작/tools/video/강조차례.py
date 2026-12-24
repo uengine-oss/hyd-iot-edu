@@ -1,8 +1,9 @@
-"""강조가 말에 맞춰 뜨고 지는 차례를 영상 없이 본다 — 새 표시가 뜨는 순간마다 그때 화면에 떠 있는 표시를 그려, 그 말과 함께 장마다 그림 한 장으로 모은다.
+"""강조가 말에 맞춰 뜨고 지는 차례를 영상 없이 본다 — 새 표시가 뜨는 순간과 앞 표시만 남는 순간마다 화면에 떠 있는 표시를 그려, 그 말과 함께 장마다 그림 한 장으로 모은다.
 언제: 강조 설정을 정하거나 고친 뒤, 영상을 굽기 전(비용 0). 강조미리보기.py는 한 장의 표시를 한꺼번에 그려 자리만 보인다 — 때가 맞는지, 앞 표시가 남아 있는지, 표시 없이 지나가는 말이 있는지는 여기서 본다.
 명령: <py> workspace/강의제작/제작도구/기존제작/tools/video/강조차례.py <대본.md> <강조.json> <장그림 폴더(s-NN.png)> <출력 폴더> --voice <음성 ID> [--장 5,8-12]
 
 - 출력 c-NN.png(아홉 칸이 넘으면 c-NN_1.png, c-NN_2.png …): 칸은 말하는 차례다. 파란 낱말을 말하는 순간 새 표시가 그려지고, 회색 「(표시 없음)」은 그다음 표시까지 표시 없이 지나가는 말이다.
+  「남은 표시」 칸은 몇 개가 지워지고 앞의 것만 1초 넘게 남은 때다 — 남은 것이 그때 하는 말과 다른 것을 가리키지 않는지 본다(복습 온톨로지 편 7장은 「거꾸로 따라갔죠」를 말하는 3초 동안 바로 가는 화살표만 남아 있었다).
 - 때는 산 음성의 글자 시각에 쉼_저장의 쉼을 더해 낸다. 음성이 없는 장은 글자 수로 어림하고(1초에 5.3자), 쉼이 적히지 않은 장은 문장 사이를 짧게(1)로 두며, 어느 장이 그런지 찍는다.
 - 글로도 찍는다: 떠 있는 때가 1초가 안 되는 표시, 다섯 이상 함께 떠 있는 때. 고칠지는 그림을 보고 정한다.
 """
@@ -55,20 +56,20 @@ def 줄들(d, 조각, w, f):
 
 
 def 칸그림(base, ms, 묶음, g, ss, 시작):
-    """묶음(같은 순간에 뜨는 표시들) 하나의 칸."""
-    f1, f2 = 글꼴(19, True), 글꼴(16); b = 묶음[g]; t = b[-1]["t0"] + E.DRAW + 0.01; 보임 = [m for m in ms if m["t0"] < t < m["t1"]]
+    """묶음(같은 순간에 뜨는 표시들, 또는 앞 표시만 남은 때의 {"남음": 시각}) 하나의 칸."""
+    f1, f2 = 글꼴(19, True), 글꼴(16); b = 묶음[g]; 남음 = b[0].get("남음"); t = 남음 or b[-1]["t0"] + E.DRAW + 0.01; 보임 = [m for m in ms if m["t0"] < t < m["t1"]]
     im = base.copy()
     for m in 보임: E.draw_mark(im, m, 1.0, 255)
     칸 = Image.new("RGB", (W, H + 글높이), "white"); 칸.paste(im.convert("RGB").resize((W, H), Image.LANCZOS), (0, 0)); d = ImageDraw.Draw(칸)
-    d.rectangle([0, 0, W - 1, H - 1], outline=(190, 198, 208)); s, 조각, at, y = b[0]["문장"], [], 0, H + 4
-    for k, w in sorted((s.index(m["낱말"]), m["낱말"]) for m in b if m["문장"] == s):
+    d.rectangle([0, 0, W - 1, H - 1], outline=(190, 198, 208)); s, 조각, at, y = ss[b[0]["i"]], [("(남은 표시) ", 0)] if 남음 else [], 0, H + 4
+    for k, w in sorted((s.index(m["낱말"]), m["낱말"]) for m in b if not 남음 and m["문장"] == s):
         if k >= at: 조각 += [(c, 0) for c in s[at:k]] + [(c, 1) for c in w]; at = k + len(w)
     d.text((4, y), f"{t:.0f}초", font=f2, fill=(120, 130, 145))
     for 줄 in 줄들(d, 조각 + [(c, 0) for c in s[at:]], W - 60, f1)[:3]:
         x = 52
         for c, k in 줄: d.text((x, y), c, font=f1, fill=(20, 95, 200) if k else (30, 40, 55)); x += d.textlength(c, font=f1)
         y += 25
-    다음 = 묶음[g + 1][0]["i"] if g + 1 < len(묶음) else len(ss)
+    다음 = next((x[0]["i"] for x in 묶음[g + 1:] if "남음" not in x[0]), len(ss))
     빈말 = [ss[j] for j in range(b[0]["i"] + 1, 다음) if not any(m["t0"] <= 시작[j] + 0.2 < m["t1"] for m in ms)]
     for j, 줄 in enumerate(줄들(d, [(c, 0) for c in "(표시 없음) " + " ".join(빈말)], W - 8, f2)[:2] if 빈말 else []):
         d.text((4, max(y, H + 82) + 21 * j), "".join(c for c, _ in 줄), font=f2, fill=(150, 158, 170))
@@ -95,6 +96,11 @@ def main():
         for m in ms:
             if 묶음 and m["t0"] - 묶음[-1][0]["t0"] < 0.35: 묶음[-1].append(m)
             else: 묶음.append([m])
+        뜸 = [b[0]["t0"] for b in 묶음]
+        for t in sorted({m["t1"] for m in ms}):   # 몇 개가 지워지고 앞의 것만 남아, 1초 안에 새 표시도 없는 때
+            if any(m["t0"] < t and m["t1"] > t + 1 for m in ms) and not any(t - 0.35 < x < t + 1 for x in 뜸):
+                묶음.append([{"남음": t + 0.5, "t0": t, "i": max(i for i, s in enumerate(시작) if s <= t + 0.05)}])
+        묶음.sort(key=lambda b: b[0]["t0"])
         base = Image.open(a.slides / f"s-{n:02d}.png").convert("RGBA").resize((E.W // 2, E.H // 2), Image.LANCZOS); 칸들 = []
         for g in range(len(묶음)):
             칸, 보임, t = 칸그림(base, ms, 묶음, g, ss, 시작); 칸들.append(칸)
