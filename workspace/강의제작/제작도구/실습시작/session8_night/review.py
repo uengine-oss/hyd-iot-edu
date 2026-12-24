@@ -12,7 +12,7 @@ app/features/check_report.py에는 check(report, facts)가 있어야 한다. 짚
     맡기는 줄은 에이전트가 쓴 「정할 것」 · 「미룸」 · 「함께 읽고 알게 된 것」이다. 「확인하지 못한 것」은 맡기지 않는다. 결과에는 「판정」(맞다 · 다르다)과 「짚은 것」(다르면 무엇이 다른지) 칸이 있어야 하고, 「본 자료」 칸이 있으면 함께 남긴다.
 고치는 것은 종합 에이전트다. 짚인 줄과, 그 줄이 바뀌면 달라지는 「정할 것」만 다시 쓰고, 나머지 줄은 이 코드가 그대로 둔다. 고칠 때도 짚인 줄마다 하나씩 동시에 켠다 —
     한꺼번에 맡기면 줄이 늘수록 생각이 길어져 답이 길이 한도에 닿기 쉽다. 고쳐 쓰지 못한 줄이 있어도 멈추지 않고, 그 줄에 짚인 것을 보고서에 남긴다.
-    마지막 확인에서도 기록과 다른 「함께 읽고 알게 된 것」은 보고서에서 빼고 까닭만 남긴다 — 정할 것과 미룬 정비는 사람이 봐야 하니 그대로 두고 짚인 것을 함께 남긴다.
+    마지막 확인에서도 짚인 줄은 빼지 않고 그대로 둔 채, 무엇이 짚였는지를 보고서 맨 아래에 남긴다 — 어느 쪽이 맞는지는 회의에서 사람이 읽어 보고 정한다.
 쓰는 것  output/nights/<밤>/review.json — 확인할 때마다 코드가 짚은 것과 검토자가 짚은 것, 그리고 고쳐 쓴 글
 """
 import importlib.util
@@ -31,8 +31,7 @@ SAME, DIFFERENT = '맞다', '다르다'
 SETTINGS_KEYS = ('rounds',)
 ROUNDS_LIMIT = 3
 TURNS = ('', '첫 번째', '두 번째', '세 번째')
-EXTRA = '함께 읽고 알게 된 것'
-READ, DOUBT = ('정할 것', '미룸', EXTRA), '따져 볼 것'      # 검토자가 읽는 줄 · 코드가 검토자에게 넘기는 표시
+READ, DOUBT = ('정할 것', '미룸', '함께 읽고 알게 된 것'), '따져 볼 것'      # 검토자가 읽는 줄 · 코드가 검토자에게 넘기는 표시
 
 
 def add_arguments(parser):
@@ -114,9 +113,11 @@ def job_of(number, name, text, report, hints=()):
     """줄 하나를 검토자에게 맡기는 글."""
     cards = '\n'.join(f'- 사건 {i["incident"]}: ' + ', '.join(f'{r["time"]} {r["asset"]} {r["message"].split(" — ")[0]}' for r in i['rows']) for i in team.load_incidents())
     asked = '\n'.join(f'- 사건 {a["incident"]}에게 「{a["question"]}」 → {a["answer"]}' for a in report['물은 것']) or '- 없음'
-    span = nights.span()
+    span, plan = nights.span(), meeting.read_json('order.json', 'order')
+    works = lambda rows: ' / '.join(f'{meeting.together(w["설비"])} {w["정비"]} {w["정비 시간"]:g}시간' for w in rows) or '없음'
     j = team.job(number, f'회의에 낼 보고서의 한 줄입니다. 이 줄이 원래 기록과 맞는지 확인해 주세요. 다른 줄은 다른 검토자가 봅니다.\n\n「{name}」 줄\n{text}\n\n' + ('검사 코드가 이 줄에서 찾은 것 — 값에서 계산해 낸 것이면 맞게 계산했는지, 아니면 어디서 나온 것인지 따져 주세요\n' + '\n'.join(f'- {h}' for h in hints) + '\n\n' if hints else '') + f'{nights.workdays()}. '
-                 f'이 밤의 값 기록은 {span[0].isoformat()}부터 {span[1].isoformat()}까지 있습니다.\n\n사건과 경보\n{cards}\n\n종합 에이전트가 되물어서 받은 답\n{asked}'
+                 f'이 밤의 값 기록은 {span[0].isoformat()}부터 {span[1].isoformat()}까지 있습니다.\n\n사건과 경보\n{cards}\n\n종합 에이전트가 되물어서 받은 답\n{asked}\n\n'
+                 f'정비 순서표 — 시간과 순서는 코드가 정비 표준 작업 표와 기준 표로 계산한 것이라 어디서 나온 값인지 따지지 않아도 됩니다\n- 오늘 할 정비(쓸 수 있는 {plan["오늘 쓸 수 있는 시간"]:g}시간 가운데 {plan["오늘 쓴 시간"]:g}시간): {works(plan["오늘"])}\n- 다음 근무일로 미룬 정비: {works(plan["미룸"])}'
                  + ('\n\n회의에서 이미 정한 정비\n' + '\n'.join(done) if (done := meeting.decided_lines(meeting.decided())) else ''), f'검토 — {name}', 'review')
     j['run_name'] = f'{nights.tag()}--review-{number}'
     return j
@@ -177,7 +178,8 @@ def fix_message(report, name, hits):
             + '\n'.join(f'- {name}: {x["무엇이"]}' + (f' (본 자료: {x[SEEN]})' if x.get(SEEN) else '') for x in hits)
             + f'\n\n「{name}」 줄만 고쳐 주세요. 「본 자료」는 검토자가 그 설비의 기록에서 직접 읽은 값이라 조사한 답에 없더라도 그대로 쓸 수 있습니다. 짚은 것이 맞는지 답과 비교해 보고, 맞으면 다른 곳만 그 값으로 바로잡아 그 줄을 다시 쓰고(맞는 이야기까지 지우지 않습니다), 짚은 것이 틀렸으면 빈 객체 {{}}를 냅니다. 회의에 온 사람은 고치기 전 글을 보지 못하니, 앞에 무엇이라고 적었었는지나 무엇을 고쳤는지는 적지 않습니다. 고친 것 때문에 「정할 것」의 줄이 달라져야 하면 그 줄도 함께 냅니다. 마지막 답은 줄 이름을 이름으로 둔 JSON 객체 하나로 냅니다. '
             '「미룸」 줄은 {"판단": "' + ' · '.join(meeting.VERDICTS) + ' 가운데 하나", "까닭": "한두 문장"}, 「함께 읽고 알게 된 것」 줄은 {"사건": [번호], "알게 된 것": "한두 문장"}, 「정할 것」 줄은 앞서 쓴 것과 같은 칸으로 나눠 적습니다. 다른 줄은 글로 적습니다. '
-            '지워야 할 줄은 null로 적습니다. JSON 앞뒤에 다른 글을 쓰지 않습니다.')
+            '읽는 사람은 그대로 회의에 온 사람들이라, 검토자가 쓴 센서 이름 · 조치 번호 · 상태 코드는 지시에 적힌 대로 읽는 사람이 아는 말로 바꿔 씁니다. '
+            '「정할 것」은 하자던 조치가 안 되는 것으로 드러나도 지우지 않습니다 — 그 설비를 어떻게 할지는 여전히 회의에서 정해야 하니, 무엇이 왜 안 되는지와 남은 길을 적습니다. 줄 전체가 사실이 아니라서 남길 말이 없을 때만 null로 적습니다. JSON 앞뒤에 다른 글을 쓰지 않습니다.')
 
 
 def rewrite(args):
@@ -281,14 +283,8 @@ def review(args):
             break
     report[SEEN] = list(dict.fromkeys(seen))
     last = [x for x in (log[-1]['검사 코드'] or []) + (log[-1]['검토자'] or []) if x['줄'] not in {k['줄'] for k in kept}]
-    now, gone = lines(report), {}
-    if not args.no_fix:                                               # 정할 것도 미룬 정비도 아닌 덤이라, 기록과 다른 채로 회의에 내지 않는다
-        gone = {x['줄']: now[x['줄']] for x in last if x['줄'].startswith(EXTRA) and x['줄'] in now and not x.get('끝내지 못함')}
-        for name in gone:
-            A.say(f'  {name}: 끝까지 기록과 달라 보고서에서 뺐다 — 까닭은 맨 아래 「확인한 것」에 남긴다')
     notes = [f'짚였지만 고쳐지지 않은 것 — {x["이름"]}: {x["무엇이"]}' for x in kept]
-    notes += [f'기록과 달라 뺀 것 — 「{gone[x["줄"]]}」: {x["무엇이"]}' if x['줄'] in gone else f'짚였지만 고쳐지지 않은 것 — {called(report, x["줄"])}: {x["무엇이"]}' for x in last]
-    report[EXTRA] = [v for k, v in enumerate(report[EXTRA], 1) if f'{EXTRA} {k}' not in gone]
+    notes += [f'짚였지만 고쳐지지 않은 것 — {called(report, x["줄"])}: {x["무엇이"]}' for x in last]
     report['검토'] = notes or [f'「{" · ".join(READ)}」을 {len(log)}번 확인했고 이상이 없습니다. 「확인하지 못한 것」은 확인하지 않았습니다']
     nights.out('review.json').write_text(A.hide(json.dumps(log, ensure_ascii=False, indent=1)) + '\n', encoding='utf-8', newline='\n')
     if args.no_fix:

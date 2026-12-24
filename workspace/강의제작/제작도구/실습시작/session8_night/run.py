@@ -91,6 +91,9 @@ def try_code():
             name, lines = '아직 넣어 볼 자료가 없습니다', [str(e)]
         for line in [name] * bool(lines) + [f'  {x}' for x in lines]:
             lab_agent.say(line)
+    later = [f'{part.CODE}(꼴은 app/utils/{Path(part.__file__).name} 맨 위 설명)' for part in (grouping, meeting, review) if not (ROOT / part.CODE).is_file()]
+    if later:
+        lab_agent.say(f'아직 없는 코드 — {" · ".join(later)}. 뒤 명령이 이 자리의 이 이름으로 찾습니다.')
     return int(stopped)
 
 

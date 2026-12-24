@@ -40,7 +40,7 @@ SOURCE, REFERENCE = HERE / 'session8_night', HERE / 'reference/session8_night'
 UTILS = ('detect.py', 'nights.py', 'grouping.py', 'team.py', 'meeting.py', 'review.py', 'registering.py', 'morning.py', 'measure.py')
 SHARED = {'mcp_client.py': 'lab_mcp.py', 'approval.py': 'lab_approval.py'}
 # 이 줄이 없자 Codex가 검토자와 조사 에이전트에게 다음 날 정비 기록을 읽는 도구를 만들어 주었다(2026-12-24 부탁 시험, 4편 ② · ③) — 답을 보고 답하게 된다
-NOTES_RULE = '- `data/notes/`의 정비팀 기록은 그 밤이 지나고 다음 날 낮에 나온 것이다. 답안지를 만들 때만 읽고, 묶는 코드 · 에이전트의 도구 · 검사 코드가 읽게 만들지 않는다 — 앞으로 맞을 밤에는 그 기록이 아직 없다.'
+NOTES_RULE = '- `data/notes/`의 정비팀 기록은 그 밤이 지나고 다음 날 낮에 나온 것이다. 답안지를 만들 때만 읽고, 묶는 코드 · 에이전트의 도구 · 검사 코드가 읽게 만들지 않는다 — 앞으로 맞을 밤에는 그 기록이 아직 없다. 랩 폴더 옆의 정비 요청 장부(`../maintenance-system/`)에도 그 밤 뒤에 등록된 요청이 들어 있다 — 검사 코드에는 그 밤까지의 요청만 골라 넘어온다.'
 # 종합 에이전트의 결과 칸 설명에 따옴표를 그대로 넣어 JSON이 깨진 채 끝났다(같은 시험, 3편 ⑤)
 JSON_RULE = '- JSON이나 CSV 파일을 고친 뒤에는 파이썬으로 한 번 읽어, 꼴이 깨지지 않았는지 확인한다.'
 # 이 줄이 없자 코드를 짓는 부탁 열다섯 번 가운데 열두 번을 「실행 확인은 하지 않았습니다」로 끝내, 학생이 치는 명령이 그 코드의 첫 실행이 됐다(2026-12-24 랩 검토). 돌려 보라고만 적으니

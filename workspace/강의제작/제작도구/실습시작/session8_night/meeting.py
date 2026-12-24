@@ -313,6 +313,14 @@ def judgement(said, w):
     return hits[0] if len(hits) == 1 else {}
 
 
+def numbered(item, incidents):
+    """함께 읽은 것 하나의 「사건」 — 사건 번호가 아닌 수가 섞였고 모두 그 밤에 경보가 울린 설비의 번호면([3, 16]처럼 호기로 적은 것) 그 설비가 든 사건 번호로 바꾼다."""
+    unit = {int(r['asset'][4:]): i['incident'] for i in incidents for r in i['rows'] if re.fullmatch(r'HYD-\d+', r['asset'])}
+    known = {i['incident'] for i in incidents}
+    fix = lambda v: list(dict.fromkeys(unit[n] for n in v)) if isinstance(v, list) and v and all(isinstance(n, int) for n in v) and not set(v) <= known and set(v) <= set(unit) else v
+    return {k: fix(v) for k, v in item.items()} if isinstance(item, dict) else item
+
+
 def write(args):
     """종합 에이전트에게 보고서의 글을 받는다 → report.json의 내용."""
     global LIMIT
@@ -346,7 +354,7 @@ def write(args):
         word = got.get('판단')
         return {k: v for k, v in w.items() if k != '까닭'} | {'판단': word if word in VERDICTS else '판단이 적혀 있지 않음', '까닭': str(got.get('까닭') or '까닭이 적혀 있지 않음')}      # 읽는 차례대로 — 판단, 그 까닭
     return {'밤': nights.name(), '경보': len(nights.alarms()), '사건': len(team.load_incidents()), '답이 없는 사건': unanswered(answers), '정할 것': [result[DECIDE]] if isinstance(result.get(DECIDE), dict) and result[DECIDE] else listed(result.get(DECIDE)), '오늘 쓴 시간': plan['오늘 쓴 시간'], '오늘 쓸 수 있는 시간': plan['오늘 쓸 수 있는 시간'],
-           '오늘': plan['오늘'], '미룸': [verdict(w) for w in plan['미룸']], '함께 읽고 알게 된 것': listed(result.get(LINKED)),
+           '오늘': plan['오늘'], '미룸': [verdict(w) for w in plan['미룸']], '함께 읽고 알게 된 것': [numbered(x, team.load_incidents()) for x in listed(result.get(LINKED))],
            '확인하지 못한 것': listed(result.get(UNSEEN)), '물은 것': list(ASKED)}
 
 

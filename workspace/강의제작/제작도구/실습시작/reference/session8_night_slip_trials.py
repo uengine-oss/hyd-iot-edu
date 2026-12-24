@@ -171,10 +171,12 @@ def main():
     code, said, _ = run('report')
     check(code == 0 and all(w['판단'] in ('미뤄도 된다', '미루면 안 된다') for w in read('report.json')['미룸']) and '판단을 찾지 못했습니다' not in said, 'report — 미룬 정비를 번호 대신 설비와 정비 이름으로 적은 답도 그 정비의 판단으로 읽는다')
     check('3호기(사건 5) 쿨러 팬 점검을' in page('report.html'), 'report — 괄호 안의 설비 코드만 지우고 괄호는 살린다')
-    state['named'] = lambda key, user: f'정비 {key[0]}번째'
+    state['named'], state['linked'] = (lambda key, user: f'정비 {key[0]}번째'), [3, 16]
     code, said, _ = run('report')
+    check(read('report.json')['함께 읽고 알게 된 것'][0]['사건'] == [5, 3] and '3호기 · 16호기' in page('report.html'), 'report — 사건 번호 자리에 설비 번호를 적은 답도 그 설비의 사건으로 읽는다')
     check(code == 0 and '판단을 찾지 못했습니다 — 답에 적힌 이름: 정비 ' in said and '「답에 쓸 번호」' in said and '판단이 적혀 있지 않음' in page('report.html'), 'report — 어느 정비의 판단인지 알 수 없는 이름이면, 무슨 이름으로 왔고 무엇을 고칠지 알린다')
     state['decide'] = state['named'] = None
+    state['linked'] = [3, 5]
     run('report')
 
     # ── 4편 — 손으로 고친 보고서, 재기 ──
@@ -193,6 +195,9 @@ def main():
     with Changed(features / 'order.py', 'def plan(works, hours, rules):\n    return works[0]["정비시간"]\n'):
         code, said, asked = run('try')
         check(code == 1 and not asked and 'order.py:2' in said and 'KeyError' in said and 'app/features/check_report.py' in said and 'Traceback' not in said, 'try — 멈추는 코드가 있으면 파일:줄을 대고, 나머지 코드는 마저 돌려 본다')
+    with Changed(features / 'check_report.py', None):
+        code, said, asked = run('try')
+        check(code == 0 and not asked and '아직 없는 코드 — app/features/check_report.py(꼴은 app/utils/review.py 맨 위 설명)' in said, 'try — 뒤 명령이 찾을 코드가 그 자리에 없으면 자리와 꼴을 알린다(다른 이름으로 지어 두면 여기서 드러난다)')
     moved_system = root / '정비시스템'
     shutil.move(root / 'maintenance-system', moved_system)
     stops('review — 옆 폴더가 없음', ('maintenance-system/requests.csv', '받은 폴더의 자리를 바꾸지 않았는지'), 'review', '--no-fix')
