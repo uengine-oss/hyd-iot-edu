@@ -17,6 +17,15 @@
    "완성본 · 3-4 실습 · SOP와 결정표로 옮기기.zip": "통합반/실습/03회차/완성본/action-criteria-lab-completed.zip",
    "실습자료 · 3-7 실습 · 조치 판정하고 비교하기.zip": "통합반/실습/03회차/랩/judgement-lab.zip",
    "완성본 · 3-7 실습 · 조치 판정하고 비교하기.zip": "통합반/실습/03회차/완성본/judgement-lab-completed.zip"
+  },
+  "04": {
+   "04회차 이론 교재.pptx": "통합반/이론/04회차/통합반_04일차.pptx",
+   "실습자료 · 4-4 실습 · 매뉴얼에서 지식 뽑기.zip": "통합반/실습/04회차/랩/ingest-extract-lab.zip",
+   "완성본 · 4-4 실습 · 매뉴얼에서 지식 뽑기.zip": "통합반/실습/04회차/완성본/ingest-extract-lab-completed.zip",
+   "실습자료 · 4-5 실습 · 이을 자리와 검토할 줄 찾기.zip": "통합반/실습/04회차/랩/ingest-load-lab.zip",
+   "완성본 · 4-6 실습 · 검토해서 그래프에 넣기.zip": "통합반/실습/04회차/완성본/ingest-load-lab-completed.zip",
+   "실습자료 · 4-7 실습 · 바뀐 곳만 다시 넣기.zip": "통합반/실습/04회차/랩/ingest-update-lab.zip",
+   "완성본 · 4-7 실습 · 바뀐 곳만 다시 넣기.zip": "통합반/실습/04회차/완성본/ingest-update-lab-completed.zip"
   }
  },
  "실전반": {
@@ -31,6 +40,14 @@
    "완성본 · 3-4 실습 · SOP와 결정표로 옮기기 (실전반).zip": "실전반/실습/03회차/완성본/action-criteria-lab-completed.zip",
    "실습자료 · 3-7 실습 · 조치 판정하고 비교하기 (실전반).zip": "실전반/실습/03회차/랩/judgement-lab.zip",
    "완성본 · 3-7 실습 · 조치 판정하고 비교하기 (실전반).zip": "실전반/실습/03회차/완성본/judgement-lab-completed.zip"
+  },
+  "04": {
+   "실습자료 · 4-4 실습 · 매뉴얼에서 지식 뽑기 (실전반).zip": "실전반/실습/04회차/랩/ingest-extract-lab.zip",
+   "완성본 · 4-4 실습 · 매뉴얼에서 지식 뽑기 (실전반).zip": "실전반/실습/04회차/완성본/ingest-extract-lab-completed.zip",
+   "실습자료 · 4-5 실습 · 이을 자리와 검토할 줄 찾기.zip": "실전반/실습/04회차/랩/ingest-load-lab.zip",
+   "완성본 · 4-6 실습 · 검토해서 그래프에 넣기 (실전반).zip": "실전반/실습/04회차/완성본/ingest-load-lab-completed.zip",
+   "실습자료 · 4-7 실습 · 바뀐 곳만 다시 넣기 (실전반).zip": "실전반/실습/04회차/랩/ingest-update-lab.zip",
+   "완성본 · 4-7 실습 · 바뀐 곳만 다시 넣기 (실전반).zip": "실전반/실습/04회차/완성본/ingest-update-lab-completed.zip"
   }
  }
 }
