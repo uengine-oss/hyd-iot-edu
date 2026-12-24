@@ -173,7 +173,7 @@ class Guide:
         self.body.append(f'<div class="part" id="{k}" data-nav><h2>{inl(title)}</h2>{paras(xs)}</div>')
 
     def html(self):
-        art = T.MOTIF['art'](int(self.no.split('-')[0]), T.COLOR['c'], '#ffffff'); cut = next(i for i, x in enumerate(self.body) if 'class="part"' in x)
+        art = T.MOTIF['art'](int(re.match(r'\d+', self.no)[0]), T.COLOR['c'], '#ffffff'); cut = next(i for i, x in enumerate(self.body) if 'class="part"' in x)
         body = '<div class="open">' + ''.join(self.body[:cut]).replace(' class="opening"', '') + '</div>' + ''.join(self.body[cut:])
         pics = ''.join(f'.{k}{{background-image:url(data:image/webp;base64,{d})}}' for k, _, _, d in self.images.values())
         return (f'<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>가이드 · {self.no} 실습 · {html.escape(self.title)}{' (실전반)' if self.pro else ''}</title>'
