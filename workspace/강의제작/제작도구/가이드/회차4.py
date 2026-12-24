@@ -41,9 +41,9 @@ MORE = '시간이 되면 아래 추가 단계도 이어서 해 보세요. 여기
 
 
 def open_step(g, folder, shot, extra=''):
-    both, plus, inner = WINDOWS[folder]
+    both, plus, inner, *row = WINDOWS[folder]; y = 211 + 37 * sum(row)      # row = 안쪽 폴더가 목록의 몇째 줄인가(적지 않으면 맨 위) — 6-6은 옆 폴더가 위에 하나 더 있다
     own = bool(g.pro and plus)
-    received = unzip(g, folder, photos=('창1실전' if own else '창1', '창2'), zip_box=(226, 248, plus if own else both, 279), inner_box=(226, 211, inner, 243))
+    received = unzip(g, folder, photos=('창1실전' if own else '창1', '창2'), zip_box=(226, 248, plus if own else both, 279), inner_box=(226, y, inner, y + 32))
     g.step('실습 폴더 열기',
            [f'실습에 쓸 자료와 코드는 `{folder}` 폴더에 다 들어 있어요. 이 폴더를 VS Code로 열면 왼쪽에서 파일을 고르고, 아래 터미널에 명령을 치고, 오른쪽 Codex에게 부탁하는 일을 한 화면에서 할 수 있습니다.',
             f'압축을 풀면 폴더가 두 겹으로 나와요. 안쪽에 있는 `{folder}`을 열어야 합니다. 바깥 폴더를 열면 뒤에서 치는 명령이 실행되지 않아요.',
