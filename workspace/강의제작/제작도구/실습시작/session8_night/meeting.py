@@ -413,7 +413,7 @@ def spoken(v, names=None):
         return on(day) if -3 <= (day - night).days <= 31 else m[0]
     v = re.sub(r'(20\d\d-\d\d-\d\d)[T ](\d\d):(\d\d)(?::\d\d)?(?:\+09:00)?', lambda m: clock(date.fromisoformat(m[1]), m[2], m[3]), v)
     v = re.sub(r'(?<![\d.~:-])(\d\d-\d\d)~(\d\d-\d\d)(?![\d~:-])', lambda m: '~'.join(re.sub(r'(\d\d)-(\d\d)', short, x) for x in m.groups()), v)      # 12-08~12-09
-    return re.sub(r'(?<![\d.~:-])(?:20\d\d-)?(\d\d)-(\d\d)(?![\d~:-])(?!\s*(?:mm|cm|%|℃|bar|kW|L/|시간|분|초|번))(?:\([월화수목금토일]\))?', short, v)      # 10-15 mm처럼 단위가 붙은 것은 날짜가 아니다
+    return re.sub(r'(?<![\d.~:/-])(?:20\d\d[-/])?(\d\d)[-/](\d\d)(?![\d~:/-])(?!\s*(?:mm|cm|%|℃|bar|kW|L/|시간|분|초|번))(?:\([월화수목금토일]\))?', short, v)      # 12-09 · 12/09. 10-15 mm처럼 단위가 붙은 것은 날짜가 아니다
 
 
 def keep_report(out):

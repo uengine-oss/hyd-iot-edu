@@ -4,7 +4,7 @@
     python run.py review --no-fix   확인만 하고 고치지 않는다 — 일부러 틀리게 쓴 보고서를 넣어 볼 때 쓴다
 
 읽는 것은 output/nights/<밤>/report.json이다. 보고서의 줄은 「미룸 2-1」 · 「오늘 1-1」 · 「정할 것 1」 · 「함께 읽고 알게 된 것 1」 · 「확인하지 못한 것 1」처럼 부른다(lines()).
-app/features/check_report.py에는 check(report, facts)가 있어야 한다. 짚인 곳의 목록 [{"줄": "오늘 1-1", "무엇이": "…"}, …]을 돌려준다(없으면 []). 틀렸다고 잘라 말할 수 없어 따져 봐야 하는 것에는 "따져 볼 것": True를 함께 넣는다 — 그 줄을 맡은 검토자에게 넘기고, 검토자가 맞다고 하면 짚은 것에서 뺀다.
+app/features/check_report.py에는 check(report, facts)가 있어야 한다. 짚인 곳의 목록 [{"줄": "오늘 1-1", "무엇이": "…"}, …]을 돌려준다(없으면 []). 틀렸다고 잘라 말할 수 없어 따져 봐야 하는 것에는 "따져 볼 것": True를 함께 넣는다 — 그 줄을 맡은 검토자에게 넘기고, 검토자가 맞다고 하면 짚은 것에서 뺀다. 검토자가 읽지 않는 「오늘」과 「확인하지 못한 것」에는 달지 않아도 된다.
     report   report.json 그대로
     facts    {"경보": 그 밤 경보 목록, "사건": 사건 목록, "순서": order.json, "답": answers.json의 답 목록, "이미 등록된 요청": 그 밤이 오기 전에 정비팀에 등록되어 아직 끝나지 않은 요청 [{"설비", "정비", "상태", "번호"}], "줄": {줄 이름: 그 줄의 글}, "검토자가 본 자료": [글, …]}
 검토자의 도구는 조사 에이전트의 것(app/features/investigator/tools.py)을 그대로 함께 쓴다 — 복사하거나 다시 만들지 않는다. 검토자 폴더에 tools.py를 따로 두면 그 파일에 def로 적은 함수만 쓴다.
@@ -270,9 +270,9 @@ def review(args):
         for x in code or []:
             if x.get(DOUBT) and x['줄'].startswith(READ):
                 hints.setdefault(x['줄'], []).append(x['무엇이'])
-        agent = by_reviewer(report, turn, only if only is None else only | set(hints), hints)
-        if agent is not None and code is not None:                    # 따져 볼 것은 검토자가 읽고 판정한다 — 확인을 끝내지 못한 줄이면 검토자의 목록에 남아 있다
-            code = [x for x in code if x['줄'] not in hints or not x.get(DOUBT)]
+        agent = by_reviewer(report, turn, only, hints)
+        if agent is not None and code is not None:                    # 따져 볼 것은 틀렸다는 뜻이 아니라 검토자에게 넘기는 표시다 — 판정은 검토자의 목록에 있고, 검토자가 읽지 않는 줄의 것은 짚은 것으로 세지 않는다
+            code = [x for x in code if not x.get(DOUBT)]
         seen += [x[SEEN] for x in agent or [] if x.get(SEEN)]
         if code is None and agent is None:
             raise A.Stop(f'확인할 것이 아직 없습니다 — {CODE}나 app/features/{AGENT}/를 먼저 채웁니다.')
