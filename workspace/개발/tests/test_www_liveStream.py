@@ -272,16 +272,16 @@ def test_기록_줄은_시각이_다_보이고_걸린_시간과_결과가_붙어
             page.wait_for_function("() => window.hydTrace && window.hydStream && hydStream.connected()", timeout=15000)
             page.evaluate("""long => { const host = document.createElement('div'); host.className = 'lv-log'; host.id = 'rowProbe'; host.style.width = '600px'; document.querySelector('main .view.active').prepend(host);
               const at = s => `2026-12-24T07:28:${s}Z`, row = (key, more) => hydTrace.rowHtml(Object.assign({ kind: 'tool', key, t0: at('08'), t1: at('08.300'), title: '토치 온도 조회', text: '3호기', status: 'ok', input: { q: 1 }, output: '[]', result: '8건' }, more), true);
-              host.innerHTML = row('a', {}) + row('b', { status: 'fail', result: '도구가 오류를 반환했습니다' }) + row('c', { text: long, result: long }) + row('d', { badge: '받음' }) + row('e', { status: 'warn', badge: '원문 확인 필요' }); }""", long)
+              host.innerHTML = row('a', {}) + row('b', { status: 'fail', result: '도구가 오류를 반환했습니다' }) + row('c', { text: long, result: long }) + row('d', { badge: '받음', text: 'torch_limits.md', result: long }) + row('e', { status: 'warn', badge: '원문 확인 필요' }); }""", long)
             got = page.evaluate("""() => { const text = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); }, log = document.getElementById('rowProbe');
-              return { wide: log.scrollWidth - log.clientWidth, rows: [...log.querySelectorAll('.tr-row')].map(r => { const time = text(r.querySelector('time')), mark = r.querySelector('.tr-mark').getBoundingClientRect(), dur = r.querySelector('.tr-dur'), res = r.querySelector('.tr-res'),
+              return { wide: log.scrollWidth - log.clientWidth, asked: (x => x.scrollWidth <= x.clientWidth)(log.querySelectorAll('.tr-row')[3].querySelector('.tr-txt')), rows: [...log.querySelectorAll('.tr-row')].map(r => { const time = text(r.querySelector('time')), mark = r.querySelector('.tr-mark').getBoundingClientRect(), dur = r.querySelector('.tr-dur'), res = r.querySelector('.tr-res'),
                   dot = r.querySelector('.tr-state'), pic = dot.querySelector('.tr-ic'), tag = r.querySelector('.tag');
                 return { digits: r.querySelector('time').textContent.length, covered: time.right > mark.left, apart: text(res).left - text(dur).right, sep: getComputedStyle(res, '::before').content, dur: dur.getBoundingClientRect().right <= log.getBoundingClientRect().right,
                   ink: getComputedStyle(pic).color, ring: getComputedStyle(dot).color, fill: getComputedStyle(dot).backgroundColor, tag: tag && (tag.dataset.tone || '') }; }) }; }""")
             for r in got['rows']:
                 assert r['digits'] == 8 and not r['covered'], r                                                # 시각 여덟 글자가 상태 그림에 가리지 않는다
                 assert r['apart'] >= 8 and '·' in r['sep'] and r['dur'], r                                     # 걸린 시간 · 결과 — 사이에 가운뎃점
-            assert got['wide'] <= 0, got                                                                       # 긴 글도 줄 안에서 줄어든다
+            assert got['wide'] <= 0 and got['asked'], got                                                      # 긴 글도 줄 안에서 줄어든다 — 결과가 먼저 줄고 부른 내용(파일 이름)은 남는다
             assert all(r['ink'] == r['ring'] != r['fill'] for r in got['rows'][:2]), got['rows'][:2]           # 체크 · 가위표가 동그라미 위에서 보인다
             assert [r['tag'] for r in got['rows'][3:]] == ['', 'warn'], got['rows'][3:]                         # 잘 받은 글은 주의 색이 아니다
             b.close()
