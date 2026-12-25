@@ -6,6 +6,8 @@
 나눔.json: {"<새 take>": {"원래": "<묶은 take — 묶지 않아도 되면 찍은 take>",
     "나눔": [[큐, 녹화 ms, 구절], …]     그 녹화 때부터를 그 구절에서 시작한다. 때는 화면이 바뀌기 바로 앞이다.
     "걷기": [[큐, 그 큐의 몇 번째 강조(1부터), 구절], …]     그 강조를 그 구절에서 걷는다(원래 끝나던 때보다 앞이어야 한다).
+    "당기기": [녹화 ms, …]     그 때 바로 앞 0.1초 안에 바뀐 프레임을 조금 앞으로 당긴다. 맞추기가 「멈출 자리가 서 있지 않다」로 멈춘 닻(구간 끝, 명령이 도는 동안의 구절)의 때를 적는다 —
+                                       터미널 출력이나 탭 이름이 마침 그 앞에서 바뀌었을 뿐이면 다시 찍지 않는다. 「나눔」의 때는 저절로 당긴다.
     "칸": [[큐, 그 큐의 몇 번째 강조(1부터), [x, y, 폭, 높이]], …]     그 강조의 자리를 바꾼다(take timing.json highlights의 rects와 같은 화면 px, 자리가 여럿인 강조에는 쓰지 않는다). 녹화 때
                                        짚은 글이 낱말 중간에서 끊겼을 때 쓴다 — 5회차는 「"average": 65.」로 찍어 노란 표시가 65.6의 6을 빠뜨렸다.
     "빠르게": [[녹화 ms, 녹화 ms, 배], …]     그 사이(터미널 · 편집기를 굴리는 동안)를 그 배로 빨리 지나가게 한다. 굴리기가 말보다 길어 「여기 HYD-01」이라고 할 때 화면이 아직
@@ -97,6 +99,13 @@ def 같은화면(f, g):
     return (np.abs(a - b).max(2) > 60)[100:1050].sum() < 200      # 커서 · 굴림 막대 끝 몇 점은 봐준다
 
 
+def 당김(t, fr, rec, 바닥):      # rec 앞 STILL 안에서 바뀐 프레임을 그 앞으로 — 멈춰 늘릴 화면이 서 있게. 바닥 = 바로 앞 나눔 · 구절의 때(그 뒤에 그려진 프레임이 그 앞으로 넘어가지 않게)
+    lim = rec - STILL
+    if lim <= 바닥: 바닥 = -1e12      # 두 때가 STILL보다 가까우면 바닥을 둘 수 없다(맞추기가 그 앞 닻에서 멈추면 둘 가운데 하나를 옮긴다)
+    n = sum(바닥 < 그린때(t, f) < rec for f in fr); step = min(12, (lim - 바닥) / (n + 1)); k = max(i for i, f in enumerate(fr) if 그린때(t, f) < rec)
+    while k >= 0 and 그린때(t, fr[k]) > max(lim, 바닥): 그린때(t, fr[k], lim); lim -= step; k -= 1
+
+
 def 만들기(new, job, 글):
     src, dst = WORK / job['원래'], WORK / new
     if dst.exists(): fail(f'{dst} 이미 있음')
@@ -111,8 +120,8 @@ def 만들기(new, job, 글):
         lo, hi = 큐범위(cue)
         if not lo < rec < hi: fail(f'{new}: {cue} {rec}ms가 그 큐({lo} ~ {hi}) 밖')
         add.append({'kind': 'phrase', 'cue': cue, 'rec': rec, 'phrase': phrase, **글자(글[cue], cue, phrase)})
-        k, lim = max(i for i, f in enumerate(fr) if 그린때(t, f) < rec), rec - STILL
-        while k >= 0 and 그린때(t, fr[k]) > lim: 그린때(t, fr[k], lim); lim -= 12; k -= 1
+        당김(t, fr, rec, max((a['rec'] for a in A + add[:-1] if a['kind'] in ('phrase', 'first_op') and a['rec'] < rec), default=-1e12))
+    for rec in job.get('당기기', []): 당김(t, fr, rec, max((a['rec'] for a in A + add if a['kind'] in ('phrase', 'first_op') and a['rec'] < rec), default=-1e12))
     for cue, n, rect in job.get('칸', []):
         H = sorted((h for h in t['highlights'] if h.get('cue') == cue), key=lambda h: h['start'])
         if not 1 <= n <= len(H) or len(H[n - 1].get('rects') or []) != 1 or len(rect) != 4 or not H[n - 1].get('hidden'): fail(f'{new}: 칸 [{cue}, {n}] — 그 큐의 숨긴 강조 {len(H)}개 가운데 자리가 하나인 {n}번째가 없음')

@@ -82,7 +82,7 @@ def 큐목록(src, old=None, name=''):
             last, now = part.get(ch, (None, None))      # (차례대로 센 마지막 글자, 지금 구간 글자)
             if named.get(cid):
                 now = named[cid]
-            elif last is None or cid in splits:
+            elif now is None or cid in splits:
                 last = now = chr(ord(last) + 1) if last else 'a'
             part[ch] = last, now
             seg = f'{pre}-{ch}{now}.mjs'

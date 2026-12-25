@@ -1,0 +1,4 @@
+[
+ {"cue": "ne0802", "phrase": "1분 정도로 해 보자고", "text": "기준은 1분 정도 기다리는 안을 권합니다.", "where": "codex", "tag": "strong", "shape": "band"},
+ {"cue": "ne0802", "phrase": "평소에는 5초마다", "text": "평소 간격의 12배를 허용", "where": "codex", "tag": "p", "shape": "box"}
+]

@@ -1105,6 +1105,10 @@ export function 묶기(timing, P, take) {
   if (a.kind === 'wait_start') { putTalks('wait' + nWait, a.rec); out.push({...a, cue: map(a.cue), lines: [...(waits[nWait++]?.lines ?? [])]}); continue; }
   if ((a.kind === 'seg_end' || a === 끝말) && talksAt.has('end')) putTalks('end', a.rec);   // 끝말 = 구간의 마지막 말 끝 닻 — 「(말 끝)」 줄이 구간 가운데에 남긴 말 끝에 끼우면 끝에 하는 말이 앞으로 온다(4회차 ie-05a)
   if (!pl) { out.push({...a, cue: map(a.cue)}); continue; }
+  if (a.kind === 'speech_end' && !rec.줄.some(w => w.자리 === a.cue && w.구절 === '(말 끝)')) {   // 답을 기다리며 하는 말(늘 말)은 녹화가 자리 큐마다 말 끝을 적는다 — 다음 자리 큐가 같은 큐로 묶이면 말은 아직 끝나지 않았다(남기면 다음 조작이 그 큐의 말이 다 끝날 때까지 밀린다)
+   const nx = timing.anchors.slice(timing.anchors.indexOf(a) + 1).find(b => b.kind === 'cue_start');
+   if (nx?.after_speech != null && nx.rec - a.rec < 100 && place.get(nx.cue)?.cue === pl.cue) continue;
+  }
   if (a.kind === 'first_op') {
    const ph = phOf.get(a.at) ?? no('첫 조작 닻의 자리 구절 ' + a.at + '을 표에서 찾지 못함');
    // 큐의 둘째 덩이부터는 첫 조작 닻을 구절 닻으로 옮기는데, 그 줄이 부탁 줄이면 녹화가 같은 줄(⟦번호⟧)의 구절 닻도 남겼다 — 한 줄은 구절 닻 하나다(둘이면 닻셈이 둘째를 첫째 뒤에서 찾다 멈췄다)
