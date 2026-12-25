@@ -147,7 +147,7 @@ def sample_pptx(target):
         png.save(data, 'PNG')
         data.seek(0)
         s.shapes.add_picture(data, Inches(9.3), Inches(2.35), Inches(2.8), Inches(2.8))
-    p.core_properties.author, p.core_properties.title = '', QUESTIONS[0][0]
+    p.core_properties.author, p.core_properties.last_modified_by, p.core_properties.title = '', '', QUESTIONS[0][0]
     p.save(target)
 
 
@@ -159,7 +159,7 @@ BOOK_MEMOS = {
 - 산골 마을 얘기. "나"는 소작인 아들이고 점순이는 마름 딸
 - 감자를 안 먹는다고 했더니 점순이가 토라짐. 그 뒤로 닭싸움을 붙이며 괴롭힘
 - 나도 관심 있는 사람한테 괜히 장난친 적이 있음. 솔직하게 말하는 게 낫겠다
-- "나"가 화나서 점순이네 닭을 때려 죽임. 울음을 터뜨리자 점순이가 달래 줌. 둘이 동백꽃 속으로 넘어짐
+- "나"가 화나서 점순이네 닭을 때려 죽이고 울음을 터뜨림. 점순이가 달래 줌. 둘이 동백꽃 속으로 넘어짐
 ''',
     'book_memo_2.md': '''현진건 「운수 좋은 날」 (1924) — 읽으면서 적은 메모
 

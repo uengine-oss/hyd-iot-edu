@@ -28,7 +28,7 @@ AGENT = 'quiz_agent'
 AGENTS = {AGENT: ('app/features/quiz_agent', '퀴즈 에이전트')}
 
 personal.COMMANDS = personal.commands('check', 'setup', 'server-tools', 'tools')
-personal.RECORDED = {'run_skill_script', 'ask_quiz'}      # 오늘 날짜로 셈하는 프로그램과 학생이 친 답은 키 없이 다시 보일 때 녹화 때의 것을 쓴다
+personal.RECORDED = {'run_skill_script', 'ask_quiz'}      # 오늘 날짜로 셈하는 프로그램과 학생이 친 답은 키 없이 다시 보일 때 저장된 것을 쓴다
 
 
 def with_agent(argv):

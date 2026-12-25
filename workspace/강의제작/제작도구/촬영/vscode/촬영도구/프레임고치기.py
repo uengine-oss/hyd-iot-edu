@@ -55,8 +55,8 @@ def main(argv):
     for ep in 편:
         글 = (EPS / ep / '단계표.md').read_text(encoding='utf-8'); f = EPS / ep / '프레임고침.json'; 표 = json.loads(f.read_text(encoding='utf-8')) if f.is_file() else {}; 모두 = 0
         결과 = {m[1] for m in re.finditer(r'(?ms)^### 구간 (\S+)\n(.*?)(?=^### |^## |\Z)', 글) if '- 페이지: 1' in m[2] and 'Browser' not in m[2]}
-        for t in [l.strip() for l in (EPS / ep / 'takes.txt').read_text(encoding='utf-8').splitlines() if l.strip() and l[0] != '#']:
-            구간 = re.search(r'-([a-z]{2}-\d\d[a-z]?)(-줄임)?$', t)[1]; j = WORK / t / 'timing.json'; d = json.loads(j.read_text(encoding='utf-8')); 고침 = 고치기(d, 구간 in 결과, 표, WORK / t)
+        for t in [l.strip() for l in (EPS / ep / 'takes.txt').read_text(encoding='utf-8').splitlines() if l.strip() and l[0] not in '#=?']:
+            구간 = re.search(r'-([a-z]{2}-\d\d[a-z]?)(?:-[가-힣]+)*$', t)[1]; j = WORK / t / 'timing.json'; d = json.loads(j.read_text(encoding='utf-8')); 고침 = 고치기(d, 구간 in 결과, 표, WORK / t)
             if not 고침: continue
             모두 += len(고침); print(t, '바꾼 장', [n for n, *_ in 고침], flush=True)
             if not 셈만: d['프레임고침'] = d.get('프레임고침', []) + 고침; j.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')

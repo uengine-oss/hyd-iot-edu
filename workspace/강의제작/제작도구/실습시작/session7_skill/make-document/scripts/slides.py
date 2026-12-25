@@ -655,7 +655,8 @@ class Deck:
             DRAW[page['모양']](self, i, page)
             if page.get('말할 것'):
                 self.prs.slides[i - 1].notes_slide.notes_text_frame.text = page['말할 것']
-        self.prs.core_properties.title = content['장'][0]['제목']
+        about = self.prs.core_properties
+        about.title, about.author, about.last_modified_by = content['장'][0]['제목'], '', ''
 
 
 def build(content, target):

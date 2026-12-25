@@ -37,6 +37,7 @@ python workspace/강의제작/제작도구/실습시작/verify_packages.py [<ZIP
 | 02회차 랩의 완성본(설계 랩 · 그래프 랩, 반마다 하나) | 녹화 뒤 `session2_completed.py <ontology\|graph> --from <녹화를 마친 랩 폴더> [--course 실전반] --apply`(검사 사본은 `--dest …`). 통합반 것은 덧붙임을 찍기 전에 떠 둔 사본에서 짓는다. 시험은 `reference/session2_completed_trials.py` | 랩 ZIP과 따로 받는다(package-index 밖). `완성본/<랩>-completed.zip` — 통합반 자리의 `graph-lab-completed.zip`은 손으로 넣던 옛 랩의 것이라 이 명령으로 바꿔 끼운다 |
 | 03회차 랩의 완성본(조치 기준 · 판단 기능, 반마다 하나) | 녹화 뒤 `session3_completed.py <criteria\|judge> --from <그 편 마지막 take의 랩 사본> [--course 실전반] --apply`(검사 사본은 `--dest …`, 쓰는 take는 머리말). 통합반 것은 공통 편, 실전반 것은 덧붙임 편 마지막 take에서 짓는다 | 랩 ZIP과 따로 받는다(package-index 밖). `완성본/<랩>-completed.zip` — 두 반 네 개를 v37 판 위에 2026-12-17 녹화로 지었다(LLM을 부르지 않는 랩이라 받아 둔 답 · 키가 없다) |
 | 04회차 랩의 완성본(뽑기 · 넣기 · 갱신, 반마다 셋) | 녹화 뒤 `session4_completed.py <extract\|load\|update> --from <녹화를 마친 랩 폴더> [--course 실전반] --apply`(검사 사본은 `--dest …`) | 랩 ZIP과 따로 받는다(package-index 밖). 뽑기와 갱신에는 녹화에서 받은 LLM 답이 들어 있어 키 없이 같은 결과가 나온다. 실전반 뽑기는 기록에 없던 요청 열넷을 `--fill`로 채웠다 |
+| 07회차 랩의 완성본(퀴즈 에이전트 — 업무 에이전트는 7-2 · 7-3을 찍은 뒤 `RUNS`에 줄을 더한다) | 녹화 뒤 `session7_completed.py quiz --from <녹화를 마친 랩 폴더> --apply`(검사 사본은 `--starter <실습 랩 폴더> --dest …`) | 랩 ZIP과 따로 받는다(package-index 밖). LLM의 답 · 노션 도구가 돌려준 결과 · 서버의 도구 목록이 들어 있어 키도 노션 로그인도 없이 영상의 대화가 그대로 나온다. 아직 `--apply` 전 |
 
 ## 새 프로젝트 구조의 공용 API
 

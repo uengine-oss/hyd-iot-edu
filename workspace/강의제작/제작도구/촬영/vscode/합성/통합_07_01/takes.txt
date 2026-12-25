@@ -10,22 +10,22 @@ b7_01-qz-01d
 =엮기_qz-01r.json
 # 2장
 b7_01-qz-02a-손
-b7_01-qz-02b
+b7_01-qz-02b-줄임
 b7_01-qz-02c
 # 3장
 b7_01-qz-03a
-b7_01-qz-03b
+b7_01-qz-03b-줄임
 # 4장
 =엮기_qz-04p.json
 b7_01-qz-04a
 b7_01-qz-04b
-b7_01-qz-04c
+b7_01-qz-04c-줄임
 b7_01-qz-04d
 # 5장
-b7_01-qz-05a-손
+b7_01-qz-05a-손-줄임
 =엮기_qz-05p.json
 =엮기_qz-05q.json
-b7_01-qz-05b-손
+b7_01-qz-05b-손-줄임
 =엮기_qz-05r.json
 # 6장
 =엮기_qz-06p.json
