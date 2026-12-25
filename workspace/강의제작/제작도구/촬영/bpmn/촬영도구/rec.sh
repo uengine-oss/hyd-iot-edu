@@ -27,7 +27,7 @@ case "$cmd" in
     printf "const {take}=await import('%s%s/take.mjs?%s');\nawait take({mode:'%s',name:'%s',cueFile:'%s',module:'%s',segments:[%s],silent:%s%s});\nprocess.exit(0);\n" "$pre" "$portal" "$(date +%s)" "$cmd" "$name" "$bp/${ep}_큐.json" "$here/구간.mjs" "$segs" "$silent" "$extra" > "$runner"
     timeout "${TMO:-3600}" node "$runner" < /dev/null > "$work/$name-$cmd.log" 2>&1; rc=$?
     [ $rc -eq 124 ] && echo "TIMEOUT: 녹화만 끊음(브라우저 유지)"
-    grep -v "^    at" "$work/$name-$cmd.log" | tail -4 | cut -c1-900
+    grep -v "^    at\|^늦" "$work/$name-$cmd.log" | tail -4 | cut -c1-900
     [ $rc -eq 0 ] && ! grep -q '"error":null' "$work/$name-$cmd.log" && { echo "FAILED: $name $cmd"; exit 1; }
     [ $rc -eq 0 ] && [ "$cmd" = record ] && (cd "$portal" && "$PY" measure.py --도구 bpmn "$name")
     exit $rc;;

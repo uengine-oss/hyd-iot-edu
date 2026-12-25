@@ -12,12 +12,10 @@ def 폴더창(파일들, 폭=1100, 줄여백=0, 목록폭=None):
     try:
         for 이름, 원본, 때 in 파일들:
             f = d / 이름; shutil.copy(원본, f); t = datetime.datetime.strptime(때, '%Y-%m-%d %H:%M').timestamp(); os.utime(f, (t, t))
-        with 탐색기(d, 1700, 620) as w:
-            for _ in range(8):      # 창이 막 떴을 때는 제목 줄이 아직 안 그려져 까맣게 찍힌다 — 밝아질 때까지 다시 찍는다
-                im = w.찍기()
-                if sum(im.getpixel((900, 12))) > 450: break
-                w.쉼(.8)
-            else: raise SystemExit('탐색기 제목 줄이 까맣다')
+        for 번 in range(6):      # 창에 따라 제목 줄이 까맣게만 찍힐 때가 있다(그 창은 다시 찍어도 그대로다) — 닫고 새 창으로 다시 찍는다
+            with 탐색기(d, 1700, 620, 기다림=2 + 번) as w: im = w.찍기()
+            if sum(im.getpixel((900, 12))) > 450: break
+        else: raise SystemExit('탐색기 제목 줄이 여섯 번 다 까맣게 찍혔다')
     finally: time.sleep(.5); shutil.rmtree(d.parent, ignore_errors=True)
     높 = 200 + 40 * max(3, len(파일들)) + 60; W, 왼 = 폭, 201; 나 = im.crop((0, 0, W, 높)); g = ImageDraw.Draw(나)
     나.paste(im.crop((im.width - 180, 0, im.width, 50)), (W - 180, 0))                                   # 창 단추 셋

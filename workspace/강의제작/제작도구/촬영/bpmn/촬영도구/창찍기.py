@@ -82,11 +82,21 @@ def 크롬(주소, 폭=1920, 높이=1080, 막기=False, 기다림=3.0, 포트=No
         subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True); time.sleep(.5); shutil.rmtree(d, ignore_errors=True)
 
 
+def 연폴더(h):
+    """그 탐색기 창이 열고 있는 폴더의 길(아직 다 안 떴으면 None)."""
+    import win32com.client
+    for w in win32com.client.Dispatch('Shell.Application').Windows():
+        try:
+            if w.HWND == h: return str(Path(w.Document.Folder.Self.Path).resolve())
+        except Exception: continue      # 막 뜨거나 닫히는 창은 다음 번에 다시 본다
+    return None
+
+
 @contextlib.contextmanager
 def 탐색기(폴더, 폭=1000, 높이=640, 기다림=2.0):
     폴더 = str(Path(폴더).resolve()); 전 = set(창들(종류='CabinetWClass')); os.startfile(폴더, 'explore') if False else subprocess.Popen(['explorer.exe', '/n,', 폴더]); h = None
     for _ in range(60):
-        time.sleep(.25); L = [x for x in 창들(종류='CabinetWClass') if x not in 전]
+        time.sleep(.25); L = [x for x in 창들(종류='CabinetWClass') if x not in 전 and 연폴더(x) == 폴더]      # 같은 때에 다른 작업자가 띄운 탐색기 창을 집지 않게 열린 폴더까지 본다
         if L: h = L[0]; break
     if not h: raise SystemExit('탐색기 창이 뜨지 않았다')
     try:

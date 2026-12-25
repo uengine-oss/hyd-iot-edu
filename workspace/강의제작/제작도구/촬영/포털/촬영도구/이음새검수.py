@@ -1,12 +1,14 @@
-"""이어 찍은 자리의 화면이 같은지 잰다. 사용: python 이음새검수.py <이어 찍은 take 이름>(RESUME으로 이어 찍었거나 AFTER로 다음 구간을 찍은 take)
+"""이어 찍은 자리의 화면이 같은지 잰다. 사용: python 이음새검수.py [--도구 <이름>] <이어 찍은 take 이름>(RESUME으로 이어 찍었거나 AFTER로 다음 구간을 찍은 take)
 앞 take의 잘린 지점 마지막 프레임과 이어 찍은 take의 첫 프레임을 화소로 비교한다(녹화 프레임에는 커서가 없다). 나란히 그림을 남긴다.
 통과 = 두 프레임이 같은 화면이다(값이 12 넘게 바뀐 화소 0.5 % 이하). 실패면 그 큐보다 앞에서 다시 잇거나 그 구간을 다시 찍는다.
 행동이 잘렸는지는 앞 take가 말이 없는 큐 경계에서 끝나는 것으로 막고(take.mjs), 이 도구는 화면 상태만 판정한다."""
 import json, sys
 from PIL import Image, ImageChops
 sys.stdout.reconfigure(encoding='utf-8')
-from common import WORK
+from common import WORK, tool
 
+if sys.argv[1] == '--도구':
+    WORK = tool(sys.argv[2]).work; del sys.argv[1:3]
 name = sys.argv[1]
 s = json.loads((WORK / name / '이음.json').read_text(encoding='utf-8'))
 prev = json.loads((WORK / s['prev'] / 'timing.json').read_text(encoding='utf-8'))

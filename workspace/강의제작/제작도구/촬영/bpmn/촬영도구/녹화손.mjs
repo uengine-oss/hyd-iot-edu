@@ -27,19 +27,21 @@ export function 손(ctx) {
     const t1 = Math.max(Date.now(), 점.at(-1)[0]); 점[점.length - 1] = [점.at(-1)[0], x, y];
     ctx.recordMotion({ start: t0, end: t1, x, y, from: a, planned_ms: t1 - t0, glide: t0, path: 점 }); 담기(x, y);
   }
+  // 화면 밖을 누르면 아무 일도 안 일어나는데 리허설은 통과로 나온다(오른쪽 끝 기호의 휴지통이 화면 밖에 걸려 지우기가 빗나갔다) — 멈춘다
+  let 크기 = null; const 화면안인가 = async (x, y) => { 크기 ??= await p.evaluate(() => [innerWidth, innerHeight]); if (x < 0 || y < 0 || x > 크기[0] || y > 크기[1]) throw Error(`누를 자리가 화면 밖이다 (${Math.round(x)}, ${Math.round(y)}) — 화면은 ${크기.join('×')}`); };
   const 눌림적기 = () => ctx.recordClick({ x: 자리.x, y: 자리.y, target: '좌표' });
   const mouse = {
     async move(x, y) {
       if (!누름) return 가기(x, y);
       길.push({ x, y });        // 끄는 동안: 부르는 쪽이 잘게 나눈 자리를 모아 두었다가 놓을 때 한 번에 매끄럽게 따라간다
     },
-    async down() { 걷기('누르기'); await 쉼(140); await p.mouse.down(); 눌림적기(); 누름 = true; 길 = []; await 쉼(120); },
+    async down() { await 화면안인가(자리.x, 자리.y); 걷기('누르기'); await 쉼(140); await p.mouse.down(); 눌림적기(); 누름 = true; 길 = []; await 쉼(120); },
     async up() {
       if (길.length) { const 끝 = 길.at(-1), a = 자리, d = Math.hypot(끝.x - a.x, 끝.y - a.y); await 따라가기(끝.x, 끝.y, Math.max(700, Math.min(1500, 500 + d * 1.6)), Date.now(), a); }
       await 쉼(160); await p.mouse.up(); 누름 = false; 길 = null; 들고 = false;
     },
-    async click(x, y) { await 가기(x, y); 걷기('누르기'); await 쉼(150); await p.mouse.click(x, y); 눌림적기(); 들고 = false; await 쉼(120); },
-    async dblclick(x, y) { await 가기(x, y); 걷기('누르기'); await 쉼(150); await p.mouse.dblclick(x, y); 눌림적기(); 들고 = false; await 쉼(120); },
+    async click(x, y) { await 화면안인가(x, y); await 가기(x, y); 걷기('누르기'); await 쉼(150); await p.mouse.click(x, y); 눌림적기(); 들고 = false; await 쉼(120); },
+    async dblclick(x, y) { await 화면안인가(x, y); await 가기(x, y); 걷기('누르기'); await 쉼(150); await p.mouse.dblclick(x, y); 눌림적기(); 들고 = false; await 쉼(120); },
     async wheel(dx, dy) { 걷기('굴리기'); const n = ctx.rehearsal ? 1 : 8; for (let k = 0; k < n; k++) { await p.mouse.wheel(dx / n, dy / n); await 쉼(45); } },
   };
   const keyboard = {

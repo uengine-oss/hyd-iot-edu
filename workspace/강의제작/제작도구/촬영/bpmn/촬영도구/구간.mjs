@@ -35,6 +35,8 @@ export function 묶음(ctx, 편, 이름) {
       await 재기(); const 앞 = await ctx.hl.read(달리기, { shape: 모양 }); if (!짚지않음) { const l = bs.at(-1), q = 짚을곳({ x: l[0], y: l[1], w: l[2], h: l[3] }); await 손.가기(q.x + dx, q.y + dy, { 강조: true }); }
       await 재기(); await ctx.hl.mark(달리기, ctx.sleep, { shape: 모양, keep: 함께 }, 앞); },
     강조끄기: () => ctx.hl.end('말이 넘어감'), 멈춘화면: () => 층.멈추기(),
+    // 토큰이 끝에 닿아 「Finished」가 뜨면 그 자리를 재고 화면을 멈춰 둔다. 표시는 몇 초 뒤 저절로 사라져, 말하는 때에 찾으면 없을 수 있다. 돌려준 상자를 그대로 g.강조에 준다
+    끝본: async id => { await 토큰.끝남(id); const b = await 상자로({ css: `.djs-overlays[data-container-id="${id}"] .bts-element-notification` }); await 층.멈추기(); return b; },
     오른쪽강조: async (글, 모양 = 'band', 옵 = {}) => { const L = await 층.오른쪽줄(글); if (L.some(z => z.y < 8 || z.y + z.h > 1072)) throw Error('오른쪽 답의 「' + 글 + '」이 화면 밖이다 — 먼저 굴린다'); await g.강조({ 줄들: L.map(z => ({ 프레임: z })) }, 모양, 옵); },
     // ChatGPT(촬영도구/챗찍기.mjs가 찍은 그림들). k = 몇 번째 부탁. 글을 써 가는 모습 · 보내기 · 답이 오는 모습을 찍은 그대로 오른쪽 반에 틀고, 다 온 뒤에는 긴 그림으로 바꿔 굴리고 짚는다
     챗: {

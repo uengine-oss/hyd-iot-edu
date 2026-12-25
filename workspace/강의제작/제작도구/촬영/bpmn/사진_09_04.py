@@ -7,7 +7,7 @@ from 창찍기 import 크롬, 바탕, 붙이기, 저장
 from 폴더사진 import 폴더창
 뿌리 = 여기.parents[4]; 둘 = 뿌리 / '작업/촬영/bpmn/사진/통합_09_04'; 받은 = 뿌리 / '작업/촬영/bpmn/받은파일/휴학신청.bpmn'
 그림 = 받은 if 받은.exists() else 뿌리 / '작업/2026-12-15_9-11회차-재구성준비/실습대본/길뚫기/화면/09/휴학신청.bpmn'
-토큰 = 'bpmn-io.github.io/bpmn-js-token-simulation/modeler.html'; 때 = '2026-12-28 10:14'; 고른 = set(sys.argv[1:]); 할 = lambda *n: not 고른 or 고른 & set(n)
+토큰 = 'bpmn-io.github.io/bpmn-js-token-simulation/modeler.html'; 때 = '2026-12-26 10:14'; 고른 = set(sys.argv[1:]); 할 = lambda *n: not 고른 or 고른 & set(n)
 
 
 def 주소만(새탭, 온):      # 새 탭 화면의 주소창에 그 주소가 적힌 모습(엔터를 치기 바로 앞)

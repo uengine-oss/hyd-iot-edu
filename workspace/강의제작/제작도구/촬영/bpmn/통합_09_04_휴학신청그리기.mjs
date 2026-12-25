@@ -6,13 +6,13 @@ const 주소칸 = { x: 700, y: 79 }, 파일 = '휴학신청.bpmn';      // 크�
 const 프 = (x, y, w, h) => ({ 프레임: { x, y, w, h } });
 const 아이콘 = 이름 => ({ css: `.djs-palette .entry[data-action="${이름}"]` }), 옆 = 이름 => ({ css: `.djs-context-pad .entry[data-action="${이름}"]` });
 const 아래 = { 폴더: '[title="open BPMN diagram from local file system"]', 새로: '[title="create new BPMN diagram"]', 받기: '[title="Download as BPMN 2.0 file"]', 이미지: '[title="Download as SVG image"]' };
-const 토큰단추 = (id, 제목) => ({ css: `.djs-overlays[data-container-id="${id}"] .bts-context-pad[title="${제목}"]` }), 끝표시 = id => ({ css: `.djs-overlays[data-container-id="${id}"] .bts-element-notification` });
+const 토큰단추 = (id, 제목) => ({ css: `.djs-overlays[data-container-id="${id}"] .bts-context-pad[title="${제목}"]` });
 
 // 페이지를 바꾸는 구간은 녹화 밖에서 열고, 앞 구간의 끝 화면을 사진으로 덮어 이어 보이게 한다
 export const 준비 = {
   1: async g => { await g.판.처음열기(); await g.층.사진('크롬_새탭'); },
   5: async g => { await g.토큰.열기(); await g.층.끝화면(4); },
-  7: async g => { await g.판.열기(); await g.판.새그림(); await g.판.파일열기(g.파일(파일)); await g.판.종이옮기기(60, 40); await g.층.끝화면(6); },
+  7: async g => { await g.판.열기(); await g.판.쿠키걷기(); await g.판.새그림(); await g.판.파일열기(g.파일(파일)); await g.판.종이옮기기(60, 40); await g.층.끝화면(6); },
 };
 
 export const 큐 = {
@@ -84,8 +84,8 @@ export const 큐 = {
   na0401: null,
   na0402: async (g, 때) => { await 때('작은 그림이 네 개'); await g.강조({ 묶음: Object.values(아래).map(css => ({ css })) }, 'box', { 둘레: 8 }); await 때('왼쪽부터 폴더는'); await g.강조({ css: 아래.폴더 }, 'box', { 둘레: 7 }); await 때('더하기는 새로'); await g.강조({ css: 아래.새로 }, 'box', { 둘레: 7 }); await 때('화살표가 아래를'); await g.강조({ css: 아래.받기 }, 'box', { 둘레: 7 }); await 때('눌러 주세요'); await g.판.내려받기(g.파일(파일)); },
   na0403: async (g, 때) => { await 때('사진 모양도 하나'); await g.강조({ css: 아래.이미지 }, 'box', { 둘레: 7 }); await 때('방금 누른 내려받기'); await g.강조({ css: 아래.받기 }, 'box', { 둘레: 7 }); },
-  na0404: async (g, 때) => { await 때('다운로드 폴더를'); await g.층.사진('폴더_diagram', { 녹임: 200 }); await 때('diagram이라는 파일이'); await g.강조(프(...폴더줄), 'box'); await 때('‘휴학신청’이라고'); await g.층.사진('폴더_휴학신청'); await g.강조(프(...폴더줄), 'box'); },
-  na0405: async (g, 때) => { await 때('diagram.bpmn으로 보이는'); await g.층.사진('폴더_diagram'); await g.강조(프(...폴더이름), 'box'); await 때('앞에 있는 diagram만'); await g.강조(프(...폴더앞이름), 'box'); await 때('뒤에 붙은 점하고'); await g.강조(프(...폴더끝), 'box'); },
+  na0404: async (g, 때) => { await 때('다운로드 폴더를'); await g.층.사진('폴더_diagram', { 녹임: 200 }); await 때('diagram.bpmn이라는 파일이'); await g.강조(프(...폴더줄), 'box'); },
+  na0405: async (g, 때) => { await 때('앞에 있는 diagram만'); await g.강조(프(...폴더앞이름), 'box'); await 때('뒤에 붙은 점하고'); await g.강조(프(...폴더끝), 'box'); await 때('‘휴학신청’이라고'); await g.층.사진('폴더_휴학신청'); await g.강조(프(...폴더줄), 'box'); },
   na0406: async (g, 때) => { await g.층.사진('폴더_휴학신청'); await 때('bpmn.io로 돌아가서'); await g.층.사진끄기(); await 때('폴더 모양을 누르세요'); await g.강조({ css: 아래.폴더 }, 'box', { 둘레: 7 }); await 때('골라서 엽니다'); await g.판.파일열기(g.파일(파일)); },
   na0407: async (g, 때, 둠) => { await 때('어떤 작업이 있고'); await g.강조({ 줄들: [둠.a, 둠.h, 둠.j] }); await 때('어디로 화살표가'); await g.강조({ 줄들: [await g.판.선상자(await g.판.선찾기(둠.a, 둠.g)), await g.판.선상자(await g.판.선찾기(둠.g, 둠.h))] }, 'box', { 둘레: 12 }); await 때('bpmn.io가 그걸'); g.강조끄기(); },
 
@@ -103,16 +103,16 @@ export const 큐 = {
   na0508: async (g, 때, 둠) => { await 때('단추가 하나 붙어'); await g.강조(토큰단추(둠.g, 'Set Sequence Flow')); await 때('한 번씩 눌러 보시면'); await g.토큰.단추(둠.g, 'Set Sequence Flow'); await g.쉼(900); await g.토큰.단추(둠.g, 'Set Sequence Flow'); await 때('위쪽 화살표가 진해지게'); await g.토큰.길(둠.g, 둠.h); await g.강조(await g.판.선상자((await g.토큰.선(둠.g, 둠.h)).id), 'box', { 둘레: 12 }); },
   na0509: async (g, 때, 둠) => { await 때('재생 단추를 누를게요'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.a); await 때('학생이 신청서를 냈고'); await g.강조(둠.a); },
   na0510: async (g, 때, 둠) => { await 때('재생 단추를 누르세요'); await g.토큰.단추(둠.a, 'Trigger Event'); },
-  na0511: async (g, 때, 둠) => { await g.토큰.끝남(둠.e); await g.멈춘화면(); await 때('Finished라고 떴고'); await g.강조(끝표시(둠.e)); await 때('토큰은 사라졌습니다'); await g.층.사진끄기(); },
+  na0511: async (g, 때, 둠) => { const 끝 = await g.끝본(둠.e); await 때('Finished라고 떴고'); await g.강조(끝); await 때('토큰은 사라졌습니다'); await g.층.사진끄기(); },
   na0512: async (g, 때, 둠) => { await 때('단추를 한 번 눌러서'); await g.토큰.길(둠.g, 둠.j); await 때('재생 단추를 다시'); await g.토큰.단추(둠.s, 'Trigger Event'); },
-  na0513: async (g, 때, 둠) => { await g.토큰.멈춤(둠.a); await 때('여기서 재생을 눌러'); await g.토큰.단추(둠.a, 'Trigger Event'); await g.토큰.끝남(둠.x); await g.멈춘화면(); await 때('반려 종결에 Finished가'); await g.강조(끝표시(둠.x)); },
+  na0513: async (g, 때, 둠) => { await g.토큰.멈춤(둠.a); await 때('여기서 재생을 눌러'); await g.토큰.단추(둠.a, 'Trigger Event'); const 끝 = await g.끝본(둠.x); await 때('반려 종결에 Finished가'); await g.강조(끝); },
   na0514: async (g, 때, 둠) => { await g.층.사진끄기(); await 때('첫 번째 신청서는'); await g.강조({ 묶음: [둠.h, 둠.e] }); await 때('두 번째 신청서는'); await g.강조({ 묶음: [둠.j, 둠.x] }); await 때('그림 한 장에'); g.강조끄기(); },
 
   // ── 6. 일부러 화살표를 하나 빼 본다
   na0601: null,
   na0602: async (g, 때, 둠) => { await 때('한 번 더 눌러 주세요'); await g.토큰.켜고끄기(); const 선 = await g.토큰.선(둠.h, 둠.e); await 때('휴학 처리에서 휴학 완료로 가는'); await g.손.p.mouse.click(선.가운데.x, 선.가운데.y); await 때('휴지통을 누릅니다'); await g.판.옆누르기('지우기'); },
-  na0603: async (g, 때, 둠) => { await 때('Token Simulation을 다시'); await g.토큰.켜고끄기(); await 때('승인한 길이 진하게'); await g.토큰.길(둠.g, 둠.h); await 때('재생을 누르고'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.a); await 때('거기서도 재생을'); await g.토큰.단추(둠.a, 'Trigger Event'); await g.토큰.끝남(둠.h); await g.멈춘화면(); },
-  na0604: async (g, 때, 둠) => { await 때('Finished라고 떴네요'); await g.강조(끝표시(둠.h)); await 때('휴학 완료까지 못 가고'); await g.강조({ 이름까지: 둠.e }); await 때('휴학 처리에서 끝났어요'); await g.강조({ 묶음: [둠.h, 끝표시(둠.h)] }); },
+  na0603: async (g, 때, 둠) => { await 때('Token Simulation을 다시'); await g.토큰.켜고끄기(); await 때('승인한 길이 진하게'); await g.토큰.길(둠.g, 둠.h); await 때('재생을 누르고'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.a); await 때('거기서도 재생을'); await g.토큰.단추(둠.a, 'Trigger Event'); 둠.끝자리 = await g.끝본(둠.h); },
+  na0604: async (g, 때, 둠) => { await 때('Finished라고 떴네요'); await g.강조(둠.끝자리); await 때('휴학 완료까지 못 가고'); await g.강조({ 이름까지: 둠.e }); await 때('휴학 처리에서 끝났어요'); await g.강조({ 묶음: [둠.h, 둠.끝자리] }); },
   na0605: async (g, 때, 둠) => { await 때('동그라미가 혼자'); await g.강조({ 이름까지: 둠.e }); },
   na0606: async (g, 때) => { await 때('다운로드 폴더에 받아 둔'); await g.층.사진('폴더_휴학신청', { 녹임: 200 }); await g.강조(프(...폴더줄), 'box'); },
 
@@ -122,4 +122,4 @@ export const 큐 = {
   na0703: null,
 };
 // 사진 속 자리(프레임 px) — 사진_09_04.py가 놓은 자리다
-const 폴더줄 = [452, 408, 752, 36], 폴더이름 = [476, 410, 112, 32], 폴더앞이름 = [476, 410, 62, 32], 폴더끝 = [537, 410, 50, 32], 별 = [1694, 62, 36, 34], 나란히줄 = [1108, 408, 750, 36];
+const 폴더줄 = [452, 408, 752, 36], 폴더앞이름 = [476, 410, 62, 32], 폴더끝 = [537, 410, 50, 32], 별 = [1694, 62, 36, 34], 나란히줄 = [1108, 408, 750, 36];

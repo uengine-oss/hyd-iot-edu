@@ -738,7 +738,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => { await g.토큰.끝남(둠.e); await g.멈춘화면(); await 때('휴학 처리를 지나고'); await g.강조(둠.h); await 때('승인 안내도'); await g.강조(둠.k); await 때('휴학 완료에 닿으니까'); await g.강조({ 묶음: [{ 이름까지: 둠.e }, 끝표시(둠.e)] }); await 때('이제 기다리고'); g.강조끄기(); await g.층.사진끄기(); }"
+     "async (g, 때, 둠) => { const 끝 = await g.끝본(둠.e); await 때('휴학 처리를 지나고'); await g.강조(둠.h); await 때('승인 안내도'); await g.강조(둠.k); await 때('휴학 완료에 닿으니까'); await g.강조({ 묶음: [{ 이름까지: 둠.e }, 끝] }); await 때('이제 기다리고'); g.강조끄기(); await g.층.사진끄기(); }"
     ]
    ]
   },

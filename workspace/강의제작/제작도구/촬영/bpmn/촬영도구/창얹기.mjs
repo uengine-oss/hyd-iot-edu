@@ -4,7 +4,7 @@
 // 얹은 창 안의 자리를 두를 때는 { 프레임: { x: 창 x + 안쪽 x, … } }로 준다.
 import fs from 'node:fs/promises';
 export async function 창얹기(g, 길, { x, y }) {
-  await g.층.글상자끄기();      // 층의 바탕(#hyd-layer)이 없으면 이것이 만든다
+  g.손.걷기('창'); await g.층.글상자끄기();      // 층의 바탕(#hyd-layer)이 없으면 이것이 만든다
   const src = 'data:image/png;base64,' + (await fs.readFile(g.파일('../사진/' + 길))).toString('base64');
   await g.손.진짜.evaluate(async ([src, x, y]) => {
     const k = innerWidth / 1920, r = document.getElementById('hyd-layer'); r.querySelector('#hyd-win')?.remove(); const i = new Image(); i.src = src; await i.decode();

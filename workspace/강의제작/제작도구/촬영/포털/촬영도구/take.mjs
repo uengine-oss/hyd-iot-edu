@@ -116,6 +116,7 @@ export async function take(opts){
   recordClick:c=>clicks.push({...c,cue:current,time:Date.now()-start}),
   amendMotion:(x,y)=>{const m=motions.at(-1);if(m)Object.assign(m,{x,y,amended:true});},
   retarget:t=>retargets.push({cue:current,...t}),
+  늦음:(id,구절,ms)=>{if(!rehearsal&&ms>500)console.log(`늦은 구절 ${id} 「${구절}」 ${(ms/1000).toFixed(1)}초`);},   // 편 파일의 구절보다 조작이 늦게 닿은 때(bpmn 구간.mjs가 부른다)
   recordWait:w=>waits.push({...w,cue:current,start:w.start-start,end:w.end-start}),
   waitFor:async(fn,arg,timeout=15000)=>{const a=Date.now();while(!(await serial(()=>arg===undefined?p.evaluate(fn):p.evaluate(fn,arg)))){if(Date.now()-a>timeout)throw Error('Expected page state did not appear');await sleep(120);}},
   installPointer:async(q=pos0)=>{await serial(()=>p.mouse.move(q.x,q.y,{steps:1}));await fs.writeFile(out+'/pointer-start.json',JSON.stringify({x:q.x,y:q.y,mode:'overlay',scale:view.deviceScaleFactor,viewport:[view.width,view.height]}));},
