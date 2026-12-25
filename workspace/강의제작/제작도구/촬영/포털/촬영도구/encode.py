@@ -60,7 +60,7 @@ ARROW_CSS = (20, 27)    # 화살표 크기(CSS px). pointer-start.json arrow가 
 PATH_SETTLE_MS = 200    # 끌기 경로가 끝난 뒤 이만큼 지나도록 새 원본 프레임이 없으면 화살표를 도착 자리에 둔다
 # 강조 모양(프레임 px). 색 · 굵기는 이론 영상 강조표시.py(RED · YELLOW · 선 굵기 5 · 띠 투명도 0.42 · 모서리 4)와 같다.
 HL = {'red': (229, 57, 53), 'yellow': (255, 214, 0), 'band_alpha': 107, 'band_ink': '글자는 그대로', 'line': 5, 'under': 2, 'under_side': (4, 6), 'box_pad': 6, 'radius': 4}
-HL_SHAPES = ('underline', 'band', 'box', 'circle')
+HL_SHAPES = ('underline', 'band', 'box', 'boxes', 'circle')   # box = 상자가 여럿이면(꺾인 글줄) 모두를 두르는 하나, boxes = 떨어진 대상마다 하나(가까우면 여백을 줄이고, 거의 붙은 것끼리만 하나로)
 _FF = None
 
 
@@ -293,6 +293,15 @@ def mark_extent(shape, rects, s):
     p = HL['box_pad'] + HL['line'] / 2   # 줄이 여럿이면 모두를 두르는 상자 하나
     if shape == 'circle':   # 상자마다 그 상자에서 box와 같은 만큼 띄운 둥근 선 하나
         return [(x1 - p, y1 - p, x2 + p, y2 + p) for x1, y1, x2, y2 in px]
+    if shape == 'boxes':
+        def far(a, b): return max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3])      # 두 상자 사이의 틈
+        out = []
+        for a in px:
+            while (b := next((b for b in out if far(a, b) < HL['line'] + 6), None)):
+                out.remove(b); a = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+            out.append(a)
+        p = min([HL['box_pad']] + [(far(a, b) - HL['line'] - 4) / 2 for i, a in enumerate(out) for b in out[:i]]) + HL['line'] / 2      # 선과 선 사이가 4px은 되게
+        return [(x1 - p, y1 - p, x2 + p, y2 + p) for x1, y1, x2, y2 in out]
     return [(min(r[0] for r in px) - p, min(r[1] for r in px) - p, max(r[2] for r in px) + p, max(r[3] for r in px) + p)]
 
 
@@ -1141,6 +1150,22 @@ def self_test():
             check(False, '프레임 밖 둥근 강조가 멈추지 않았다')
         except RuntimeError as e:
             check('큐 A1 강조 1번(circle)' in str(e) and '프레임' in str(e), f'프레임 밖 둥근 강조 오류 글 {e}')
+
+        # 11-2. 떨어진 네모(boxes): 두 대상을 저마다 두른다 — 두 상자 사이는 그대로이고, 같은 상자 둘을 box로 주면 그 사이를 큰 네모 하나가 가로지른다.
+        two = [[300, 300, 80, 60], [700, 300, 80, 60]]
+        check(len(mark_extent('boxes', [[100, 100, 50, 30], [100, 135, 50, 30], [300, 100, 50, 30]], 1.25)) == 2, '맞붙은 상자 둘과 떨어진 하나가 네모 둘이 아니다')
+        near = mark_extent('boxes', [[100, 100, 50, 30], [164, 100, 50, 30]], 1.25)
+        check(len(near) == 2 and near[1][0] - near[0][2] >= 4 - 1e-6, f'가까운 두 상자의 선이 붙었다 {near}')
+        for nm, shp in (('hb2', 'boxes'), ('hb1', 'box')):
+            take(P, nm, 3, hcues, True, seed=6, pstart=(1000, 600), highlights=[{'cue': 'A1', 'shape': shp, 'rects': two, 'start': 400, 'end': 1200}])
+            encode('시험' + nm.upper(), [nm], root=root, silent=True, log=lambda m: None)
+        B2, B1 = (Path(P.work) / n / f'{n}_1080p.mp4' for n in ('시험HB2', '시험HB1'))
+        between = (round(400 * 1.5), round(280 * 1.5), round(680 * 1.5), round(380 * 1.5))
+        check(diff_box(H0, B2, F(800), between) is None, '떨어진 네모가 두 대상 사이에도 그려졌다')
+        check(diff_box(H0, B1, F(800), between) is not None, '네모 하나(box)가 두 대상을 함께 두르지 않는다')
+        for x in (340, 740):
+            px = decode_frames(B2, F(800), 1, 1920, 1080)[0].getpixel((round(x * 1.5), round(300 * 1.5 - HL['box_pad'] - HL['line'] / 2)))
+            check(px[0] > 170 and px[1] < 110 and px[2] < 110, f'떨어진 네모의 선이 빨갛지 않다 {px}')
 
         # 12. 배율 · 화살표 크기: config에 viewport가 없는 도구(arrows)에서 pointer-start.json의 scale · viewport · arrow를 쓴다. 값이 없으면 지금처럼 config(없으면 1.0) · 20×27이다.
         Aw = tool_of('arrows', root)

@@ -147,6 +147,11 @@ def clock(x, y, r=18):
     return ring(r, '#ffffff') + ring(r - 3.6, 'none') + f'<circle cx="{x}" cy="{y}" r="{r - 7.6}" fill="none" stroke="{INK}" stroke-width="1.7"/><path d="M{x} {y - r + 11}V{y}L{x + r - 12.5} {y + 2}" fill="none" stroke="{INK}" stroke-width="1.7"/>'
 
 
+def solid(x, y, r=18):
+    """테두리가 이어진 경계 타이머 — 시간이 지나면 하던 일을 그만둔다."""
+    return re.sub(r' stroke-dasharray="[^"]*"', '', clock(x, y, r))
+
+
 def signs2():
     """9회차 이론 24 · 29 · 30 · 31장에서 배운 기호 — signs() 밑에 이어서 둔다."""
     cols = (('풀과 레인', '누가 하는 일인지', '줄로 나눈 자리'), ('봉투가 든 시작', '밖에서 소식이 오면', '시작하는 일'), ('사용자 작업', '사람이 직접 답해야', '끝나는 일'), ('서비스 작업', '시스템이 알아서', '하는 일'), ('경계 타이머(점선)', '늦으면 알리고', '계속 기다린다'))

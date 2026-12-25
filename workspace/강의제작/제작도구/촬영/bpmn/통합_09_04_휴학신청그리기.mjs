@@ -6,7 +6,7 @@ const 주소칸 = { x: 700, y: 79 }, 파일 = '휴학신청.bpmn';      // 크�
 const 프 = (x, y, w, h) => ({ 프레임: { x, y, w, h } });
 const 아이콘 = 이름 => ({ css: `.djs-palette .entry[data-action="${이름}"]` }), 옆 = 이름 => ({ css: `.djs-context-pad .entry[data-action="${이름}"]` });
 const 아래 = { 폴더: '[title="open BPMN diagram from local file system"]', 새로: '[title="create new BPMN diagram"]', 받기: '[title="Download as BPMN 2.0 file"]', 이미지: '[title="Download as SVG image"]' };
-const 토큰단추 = (id, 제목) => ({ css: `.djs-overlays[data-container-id="${id}"] .bts-context-pad[title="${제목}"]` });
+const 토큰단추 = (id, 제목) => ({ css: `.djs-overlays[data-container-id="${id}"] .bts-context-pad[title="${제목}"]` }), 토큰수 = id => ({ css: `.djs-overlays[data-container-id="${id}"] .bts-token-count` });
 
 // 페이지를 바꾸는 구간은 녹화 밖에서 열고, 앞 구간의 끝 화면을 사진으로 덮어 이어 보이게 한다
 export const 준비 = {
@@ -30,7 +30,7 @@ export const 큐 = {
   na0104: async (g, 때) => { const 글 = 이름 => ({ css: `text="${이름}"` }); await 때('초록색으로 Open'); await g.강조(글('Open'), 'box'); await 때('create가 보이시죠'); await g.강조(글('create'), 'box', { 함께: true }); await 때('그려 둔 파일을'); await g.강조(글('Open'), 'box'); await 때('새로 그릴 때는'); await g.강조(글('create'), 'box'); await 때('우리는 create를'); await g.판.새그림(); },
   na0105: async (g, 때, 둠) => { 둠.s = (await g.판.도형들())[0]; await 때('왼쪽 위에 벌써'); await g.강조({ 이름까지: 둠.s }); },
   na0106: async (g, 때) => { const 줄 = { css: '.djs-palette' }; await 때('작은 그림들이'); await g.강조(줄, 'box', { 짚지않음: true }); const b = await g.상자(줄); await g.손.가기(b.x + b.w + 14, b.y + 40, { 강조: true }); await g.손.가기(b.x + b.w + 14, b.y + b.h - 20, { 강조: true, ms: 1500 }); await 때('동그라미도 있고'); await g.강조(아이콘('create.start-event')); await 때('마름모도 있고'); await g.강조(아이콘('create.exclusive-gateway')); await 때('모서리가 둥근 네모도'); await g.강조(아이콘('create.task')); await 때('나머지는 뭔지'); g.강조끄기(); },
-  na0107: async (g, 때, 둠) => { await 때('종이 위에 있는'); await g.짚기(둠.s); await 때('두 번 눌러 보세요'); await g.판.두번(둠.s); await g.판.이름칸(); await 때('‘휴학 신청서 들어옴’이라고'); await g.판.쓰기('휴학 신청서 들어옴'); await 때('엔터를 쳐 주세요'); await g.판.엔터(); },
+  na0107: async (g, 때, 둠) => { await 때('종이 위에 있는'); await g.짚기(둠.s); await 때('두 번 눌러 보세요'); await g.판.두번(둠.s); await g.판.이름칸(); await 때('‘휴학 신청서 들어옴’이라고'); await g.판.쓰기('휴학 신청서 들어옴'); await 때('엔터를 쳐 주세요'); await g.판.엔터(); await 때('위쪽에 띠가'); await g.강조({ x: 474, y: 10, w: 330, h: 42 }, 'box', { 둘레: 0 }); await 때('그냥 두시면'); g.강조끄기(); },
   na0108: async (g, 때, 둠) => { await 때('한 번만 눌러'); await g.판.누르고(둠.s); await 때('작은 그림들이 몇 개'); await g.강조({ 모두: '.djs-context-pad .entry' }, 'box', { 둘레: 7 }); },
   na0109: async (g, 때, 둠) => { await 때('둥근 네모를'); await g.강조(옆('append.append-task')); await 때('눌러 보세요'); 둠.a = await g.판.붙여(둠.s, '작업'); await 때('바로 ‘학과 승인’이라고'); await g.판.쓰기('학과 승인'); await 때('엔터를 치세요'); await g.판.엔터(); },
   na0110: async (g, 때, 둠) => { await 때('‘휴학 신청서 들어옴’은'); await g.강조({ 이름까지: 둠.s }); await 때('왜 네모로 그렸을까요'); await g.강조(둠.a); await 때('그래서 네모로'); g.강조끄기(); },
@@ -44,7 +44,7 @@ export const 큐 = {
 
   // ── 2. 옮기고, 지우고, 되돌린다
   na0201: async (g, 때, 둠) => { await 때('‘휴학 처리’ 네모를'); await g.짚기(둠.h); await 때('아래로 쭉 끌어'); await g.판.끌기(둠.h, 0, 150); },
-  na0202: async (g, 때, 둠) => { const 앞 = await g.판.선찾기(둠.a, 둠.h), 뒤 = await g.판.선찾기(둠.h, 둠.e); await 때('화살표가 같이'); await g.강조({ 줄들: [await g.판.선상자(앞), await g.판.선상자(뒤)] }); },
+  na0202: async (g, 때, 둠) => { const 앞 = await g.판.선찾기(둠.a, 둠.h), 뒤 = await g.판.선찾기(둠.h, 둠.e); await g.판.빈곳(); await 때('화살표가 같이'); await g.강조({ 줄들: [await g.판.선상자(앞), await g.판.선상자(뒤)] }); },
   na0203: async (g, 때, 둠) => { await 때('‘휴학 완료’ 동그라미를'); await g.판.누르고(둠.e); await 때('휴지통이 보이시죠'); await g.강조(옆('delete')); await 때('눌러 보시면'); await g.판.옆누르기('지우기'); },
   na0204: async (g, 때, 둠) => {
     await 때('먼저 종이의 빈 데를'); await g.판.빈곳(900, 600); await 때('제트를 눌러 보세요'); await g.층.글상자(null, ['Ctrl + Z'], { x: 860, y: 900, 크기: 34 }); await g.판.되돌리기();
@@ -52,7 +52,7 @@ export const 큐 = {
   },
   na0205: async (g, 때) => {
     await 때('빈 데를 잡고'); await g.판.종이옮기기(120, 60, { x: 900, y: 600 }); await 때('마우스 휠을'); await g.손.가기(820, 420); await g.손.p.keyboard.down('Control'); await g.손.p.mouse.wheel(0, -240); await g.쉼(500); await g.손.p.mouse.wheel(0, 420); await g.손.p.keyboard.up('Control');
-    await 때('더하기하고 빼기를'); await g.판.크기단추('키움'); await g.쉼(300); await g.판.크기단추('줄임'); await 때('과녁 모양을'); await g.판.크기단추('과녁');
+    await 때('더하기하고 빼기를'); await g.강조({ 줄들: [{ css: '[title*="oom in" i]' }, { css: '[title*="oom out" i]' }] }); await g.판.크기단추('키움'); await g.쉼(300); await g.판.크기단추('줄임'); await 때('과녁 모양을'); await g.강조({ css: '[title*="reset zoom" i]' }); await g.판.크기단추('과녁');
   },
 
   // ── 3. 반려되면 가는 길을 낸다
@@ -60,11 +60,11 @@ export const 큐 = {
   na0302: async (g, 때, 둠) => { await 때('길이 둘로 갈라져야겠죠'); await g.강조(await g.판.선상자(await g.판.선찾기(둠.a, 둠.h)), 'box', { 둘레: 12 }); await 때('이렇게 두 길 가운데'); await g.강조(아이콘('create.exclusive-gateway')); },
   na0303: async (g, 때, 둠) => { await 때('자리가 좀 좁네요'); await g.강조(await g.판.선상자(await g.판.선찾기(둠.a, 둠.h)), 'box', { 둘레: 12 }); await 때('한꺼번에 오른쪽으로'); await g.강조({ 묶음: [둠.h, 둠.e] }); await 때('화살표 두 개가 양쪽으로'); await g.강조(아이콘('space-tool')); await 때('찾아서 누르세요'); await g.판.도구('벌리기'); },
   na0304: async (g, 때, 둠) => { const r = await g.판.자리(둠.h), x = r.x - 20, y = r.y + 160; await 때('사이로 가져가 보세요'); await g.손.가기(x, y); await 때('오른쪽으로 쭉 끌어'); await g.판.잡아끌기({ x, y }, 110, 0); await 때('가운데 자리가'); await g.강조(await g.판.선상자(await g.판.선찾기(둠.a, 둠.h)), 'box', { 둘레: 12 }); },
-  na0305: async (g, 때) => { await 때('이 단추를 쓸 거예요'); await g.강조(아이콘('space-tool')); },
-  na0306: async (g, 때, 둠) => { await 때('마름모를 누르세요'); await g.판.도구('마름모'); const c = await g.판.선가운데(await g.판.선찾기(둠.a, 둠.h)); await 때('화살표 한가운데로'); await g.손.가기(c.x, c.y); await 때('한 번 더 누릅니다'); 둠.g = await g.판.놓기('마름모', c.x, c.y, true); },
-  na0307: async (g, 때, 둠) => { await 때('마름모 앞에도'); await g.강조(await g.판.선상자(await g.판.선찾기(둠.a, 둠.g)), 'box', { 둘레: 12 }); await 때('뒤에도 화살표가'); await g.강조(await g.판.선상자(await g.판.선찾기(둠.g, 둠.h)), 'box', { 함께: true, 둘레: 12 }); },
+  na0305: async (g, 때) => { await 때('이 단추를 쓸 거예요'); await g.강조(아이콘('space-tool')); await 때('점선이 아직'); await g.손.가기(560, 330, { ms: 900 }); await g.손.가기(400, 260, { ms: 700 }); },
+  na0306: async (g, 때, 둠) => { await 때('마름모를 누르세요'); await g.판.도구('마름모'); const c = await g.판.선가운데(await g.판.선찾기(둠.a, 둠.h)); await 때('마우스를 움직이면'); await g.손.가기(c.x, c.y); await 때('한 번 더 누릅니다'); 둠.g = await g.판.놓기('마름모', c.x, c.y, true); },
+  na0307: async (g, 때, 둠) => { await 때('한 번 누르고'); await g.판.빈곳(); await 때('앞에도 화살표가'); await g.강조(await g.판.선상자(await g.판.선찾기(둠.a, 둠.g)), 'box', { 둘레: 12 }); await 때('뒤에도 화살표가'); await g.강조(await g.판.선상자(await g.판.선찾기(둠.g, 둠.h)), 'box', { 함께: true, 둘레: 12 }); },
   na0308: async (g, 때, 둠) => { await 때('마름모를 두 번 누르고'); await g.판.두번(둠.g); await g.판.이름칸(); await 때('‘승인’이라고 적은'); await g.판.쓰기('승인'); await 때('물음표를'); await g.판.쓰기('?'); await g.쉼(400); await g.판.엔터(); },
-  na0309: async (g, 때, 둠) => { await 때('‘학과에서 승인했나요'); await g.강조(둠.g, 'box', { 둘레: 8 }); await 때('앞에 있는 학과 승인에서'); await g.강조(둠.a); await 때('마름모에 와서는'); await g.강조(둠.g, 'box', { 둘레: 8 }); },
+  na0309: async (g, 때, 둠) => { await 때('‘학과에서 승인했나요'); await g.강조({ 이름까지: 둠.g }, 'box', { 둘레: 7 }); await 때('앞에 있는 학과 승인에서'); await g.강조(둠.a); await 때('마름모에 와서는'); await g.강조({ 이름까지: 둠.g }, 'box', { 둘레: 7 }); },
   na0310: async (g, 때, 둠) => { await 때('마름모 옆에 나온'); if (!await g.판.떠있나(둠.g)) await g.판.누르고(둠.g); await g.강조(옆('append.append-task')); await 때('네모를 누르세요'); 둠.j = await g.판.붙여(둠.g, '작업'); },
   na0311: async (g, 때, 둠) => { await 때('‘반려 안내’라고'); await g.판.쓰기('반려 안내'); await 때('엔터를 칠게요'); await g.판.엔터(); await 때('학생에게 왜'); await g.강조(둠.j); },
   na0312: async (g, 때, 둠) => { await 때('굵은 동그라미를 누르고'); 둠.x = await g.판.붙여(둠.j, '끝'); await 때('‘반려 종결’이라고'); await g.판.쓰기('반려 종결'); await g.판.엔터(); },
@@ -85,9 +85,9 @@ export const 큐 = {
   na0402: async (g, 때) => { await 때('작은 그림이 네 개'); await g.강조({ 묶음: Object.values(아래).map(css => ({ css })) }, 'box', { 둘레: 8 }); await 때('왼쪽부터 폴더는'); await g.강조({ css: 아래.폴더 }, 'box', { 둘레: 7 }); await 때('더하기는 새로'); await g.강조({ css: 아래.새로 }, 'box', { 둘레: 7 }); await 때('화살표가 아래를'); await g.강조({ css: 아래.받기 }, 'box', { 둘레: 7 }); await 때('눌러 주세요'); await g.판.내려받기(g.파일(파일)); },
   na0403: async (g, 때) => { await 때('사진 모양도 하나'); await g.강조({ css: 아래.이미지 }, 'box', { 둘레: 7 }); await 때('방금 누른 내려받기'); await g.강조({ css: 아래.받기 }, 'box', { 둘레: 7 }); },
   na0404: async (g, 때) => { await 때('다운로드 폴더를'); await g.층.사진('폴더_diagram', { 녹임: 200 }); await 때('diagram.bpmn이라는 파일이'); await g.강조(프(...폴더줄), 'box'); },
-  na0405: async (g, 때) => { await 때('앞에 있는 diagram만'); await g.강조(프(...폴더앞이름), 'box'); await 때('뒤에 붙은 점하고'); await g.강조(프(...폴더끝), 'box'); await 때('‘휴학신청’이라고'); await g.층.사진('폴더_휴학신청'); await g.강조(프(...폴더줄), 'box'); },
-  na0406: async (g, 때) => { await g.층.사진('폴더_휴학신청'); await 때('bpmn.io로 돌아가서'); await g.층.사진끄기(); await 때('폴더 모양을 누르세요'); await g.강조({ css: 아래.폴더 }, 'box', { 둘레: 7 }); await 때('골라서 엽니다'); await g.판.파일열기(g.파일(파일)); },
-  na0407: async (g, 때, 둠) => { await 때('어떤 작업이 있고'); await g.강조({ 줄들: [둠.a, 둠.h, 둠.j] }); await 때('어디로 화살표가'); await g.강조({ 줄들: [await g.판.선상자(await g.판.선찾기(둠.a, 둠.g)), await g.판.선상자(await g.판.선찾기(둠.g, 둠.h))] }, 'box', { 둘레: 12 }); await 때('bpmn.io가 그걸'); g.강조끄기(); },
+  na0405: async (g, 때) => { await 때('마우스 오른쪽 단추로'); await g.강조(프(...폴더줄), 'box'); await g.층.글상자(null, ['파일을 마우스 오른쪽 단추로 누르기 → 이름 바꾸기'], { x: 620, y: 560 }); await 때('앞에 있는 diagram만'); await g.층.글상자끄기(); await g.강조(프(...폴더앞이름), 'underline', { 둘레: 0 }); await 때('뒤에 붙은 점하고'); await g.강조(프(...폴더끝), 'underline', { 둘레: 0 }); await 때('‘휴학신청’이라고'); await g.층.사진('폴더_휴학신청'); await g.강조(프(...폴더줄), 'box'); },
+  na0406: async (g, 때) => { await g.층.사진('폴더_휴학신청'); await 때('bpmn.io로 돌아가서'); await g.층.사진끄기(); await 때('폴더 모양을 누르세요'); await g.강조({ css: 아래.폴더 }, 'box', { 둘레: 7 }); await 때('방금 이름을 바꾼'); await g.층.사진('열기'); await g.강조({ 프레임: { x: 611, y: 405, w: 128, h: 28 } }); await 때('골라서 엽니다'); await g.쉼(700); await g.판.파일열기(g.파일(파일)); await g.층.사진끄기(); },      // 학생에게 뜨는 파일 열기 창은 사진으로 보인다(<py> 사진_09_04.py 열기)
+  na0407: async (g, 때, 둠) => { await 때('어떤 작업이 있고'); await g.강조({ 줄들: [둠.a, 둠.h, 둠.j] }); await 때('어디로 화살표가'); await g.강조({ 줄들: [await g.판.선상자(await g.판.선찾기(둠.a, 둠.g)), { 묶음: [await g.판.선상자(await g.판.선찾기(둠.g, 둠.h)), await g.판.글자('승인')] }] }, 'box', { 둘레: 9 }); await 때('bpmn.io가 그걸'); g.강조끄기(); },
 
   // ── 5. 그림 위에서 토큰을 움직여 본다
   na0501: null,
@@ -99,9 +99,9 @@ export const 큐 = {
   },
   na0505: async (g, 때, 둠) => { await g.층.사진끄기(); for (const [k, 글] of [['s', '휴학 신청서 들어옴'], ['a', '학과 승인'], ['h', '휴학 처리'], ['e', '휴학 완료'], ['g', '승인?'], ['j', '반려 안내'], ['x', '반려 종결']]) 둠[k] = await g.토큰.찾기(글); await 때('Token Simulation이라고'); await g.강조({ css: '.bts-toggle-mode' }); await 때('눌러 보세요'); await g.토큰.켜고끄기(); },
   na0506: async (g, 때, 둠) => { await 때('옆으로 누운 세모'); await g.강조(토큰단추(둠.s, 'Trigger Event')); await 때('토큰이 학과 승인을'); await g.강조(둠.a); },
-  na0507: async (g, 때, 둠) => { await 때('마우스를 올려 보세요'); await g.토큰.올리기(둠.a); await 때('일시정지 단추가'); await g.강조(토큰단추(둠.a, 'Add pause point'), 'box', { 짚지않음: true }); await 때('한 번 눌러 두면'); await g.토큰.단추(둠.a, 'Add pause point', { 올림: false }); },
-  na0508: async (g, 때, 둠) => { await 때('단추가 하나 붙어'); await g.강조(토큰단추(둠.g, 'Set Sequence Flow')); await 때('한 번씩 눌러 보시면'); await g.토큰.단추(둠.g, 'Set Sequence Flow'); await g.쉼(900); await g.토큰.단추(둠.g, 'Set Sequence Flow'); await 때('위쪽 화살표가 진해지게'); await g.토큰.길(둠.g, 둠.h); await g.강조(await g.판.선상자((await g.토큰.선(둠.g, 둠.h)).id), 'box', { 둘레: 12 }); },
-  na0509: async (g, 때, 둠) => { await 때('재생 단추를 누를게요'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.a); await 때('학생이 신청서를 냈고'); await g.강조(둠.a); },
+  na0507: async (g, 때, 둠) => { await 때('마우스를 올려 보세요'); await g.토큰.올리기(둠.a); await 때('일시정지 단추가'); await g.강조(토큰단추(둠.a, 'Add pause point'), 'box', { 짚지않음: true }); await 때('한 번 눌러 두면'); await g.토큰.단추(둠.a, 'Add pause point', { 올림: false }); g.강조끄기(); await 때('단추에 빗금이'); await g.강조(토큰단추(둠.a, 'Remove pause point'), 'box', { 짚지않음: true }); },
+  na0508: async (g, 때, 둠) => { await 때('단추가 하나 붙어'); await g.강조(토큰단추(둠.g, 'Set Sequence Flow')); await 때('한 번씩 눌러 보시면'); await g.토큰.단추(둠.g, 'Set Sequence Flow'); await g.쉼(900); await g.토큰.단추(둠.g, 'Set Sequence Flow'); await 때('위쪽 화살표가 진해지게'); await g.토큰.길(둠.g, 둠.h); await g.강조({ 묶음: [await g.판.선상자((await g.토큰.선(둠.g, 둠.h)).id), await g.판.글자('승인')] }, 'box', { 둘레: 9 }); },
+  na0509: async (g, 때, 둠) => { await 때('재생 단추를 누를게요'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.a); await 때('학과 승인에서 멈췄죠'); await g.강조(토큰수(둠.a), 'circle', { 둘레: 6 }); await 때('왼쪽 아래에 잠깐'); g.강조끄기(); await g.손.가기(330, 610); await 때('그림 위에 있는 토큰만'); await g.강조(토큰수(둠.a), 'circle', { 둘레: 6 }); },
   na0510: async (g, 때, 둠) => { await 때('재생 단추를 누르세요'); await g.토큰.단추(둠.a, 'Trigger Event'); },
   na0511: async (g, 때, 둠) => { const 끝 = await g.끝본(둠.e); await 때('Finished라고 떴고'); await g.강조(끝); await 때('토큰은 사라졌습니다'); await g.층.사진끄기(); },
   na0512: async (g, 때, 둠) => { await 때('단추를 한 번 눌러서'); await g.토큰.길(둠.g, 둠.j); await 때('재생 단추를 다시'); await g.토큰.단추(둠.s, 'Trigger Event'); },
@@ -122,4 +122,4 @@ export const 큐 = {
   na0703: null,
 };
 // 사진 속 자리(프레임 px) — 사진_09_04.py가 놓은 자리다
-const 폴더줄 = [452, 408, 752, 36], 폴더앞이름 = [476, 410, 62, 32], 폴더끝 = [537, 410, 50, 32], 별 = [1694, 62, 36, 34], 나란히줄 = [1108, 408, 750, 36];
+const 폴더줄 = [452, 408, 752, 36], 폴더앞이름 = [482, 412, 54, 28], 폴더끝 = [540, 412, 41, 28], 별 = [1694, 62, 36, 34], 나란히줄 = [1108, 408, 750, 36];

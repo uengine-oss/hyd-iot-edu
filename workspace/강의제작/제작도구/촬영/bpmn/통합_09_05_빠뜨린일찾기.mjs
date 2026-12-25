@@ -6,9 +6,9 @@ const 처음파일 = '휴학신청.bpmn', 고친파일 = '휴학신청_고침.bp
 const 프 = (x, y, w, h) => ({ 프레임: { x, y, w, h } }), 빈 = { x: 430, y: 740 };      // 왼쪽 반에서 종이의 빈 데(CSS px)
 const 아이콘 = 이름 => ({ css: `.djs-palette .entry[data-action="${이름}"]` }), 옆 = 이름 => ({ css: `.djs-context-pad .entry[data-action="${이름}"]` });
 const 아래 = { 폴더: '[title="open BPMN diagram from local file system"]', 받기: '[title="Download as BPMN 2.0 file"]' };
-const 토큰단추 = (id, 제목 = 'Trigger Event') => ({ css: `.djs-overlays[data-container-id="${id}"] .bts-context-pad[title="${제목}"]` });
+const 토큰단추 = (id, 제목 = 'Trigger Event') => ({ css: `.djs-overlays[data-container-id="${id}"] .bts-context-pad[title="${제목}"]` }), 토큰수 = id => ({ css: `.djs-overlays[data-container-id="${id}"] .bts-token-count` });
 // 받은 답의 줄(찍은 글 그대로 — 답을 다시 받으면 여기와 대본을 함께 맞춘다)
-const 답 = { 제출: '휴학 신청서를 작성하여 학과 사무실에 제출한다.', 접수: '제출된 휴학 신청서를 접수한다.', 확인: '신청서의 필수 항목, 기재 내용 및 제출 서류를 확인한다.', 판단: '신청 내용에 문제가 있는지 판단한다.', 분기: '(조건 분기: 적합 / 부적합)', 반려: '학생에게 반려 사유를 안내한다.', 수정: '반려 사유를 확인하고 신청서를 수정하거나', 통보: '학생에게 휴학 승인 결과를 통보한다.', 끝: '승인 또는 반려 결과를 확인하고 절차를 종료한다.' };
+const 답 = { 제출: '휴학 신청서를 작성하여 학과 사무실에 제출한다.', 접수: '제출된 휴학 신청서를 접수한다.', 확인: '신청서의 필수 항목, 기재 내용 및 제출 서류를 확인한다.', 판단: '신청 내용에 문제가 있는지 판단한다.', 분기: '(조건 분기: 적합 / 부적합)', 반려: '학생에게 반려 사유를 안내한다.', 수정: '반려 사유를 확인하고 신청서를 수정하거나', 승인: '휴학 신청을 승인한다.', 등록: '승인 결과를 학사행정시스템에 등록한다.', 통보: '학생에게 휴학 승인 결과를 통보한다.', 끝: '승인 또는 반려 결과를 확인하고 절차를 종료한다.' };
 const 답2 = { 이레: '신청 접수 후 7일이 지났는지 확인한다.', 알림: '7일 이내에 담당자의 답변이 없으면 학과 담당자에게 알림을 보낸다.', 대기: '학과 담당자가 승인 또는 반려 여부를 결정할 때까지 대기한다.', 결정: '신청 내용을 검토한 후 승인 또는 반려 여부를 결정한다.' };
 const 이름들 = [['s', '휴학 신청서 들어옴'], ['a', '학과 승인'], ['h', '휴학 처리'], ['e', '휴학 완료'], ['g', '승인?'], ['j', '반려 안내'], ['x', '반려 종결']];
 // 종이를 옮겨 그 기호의 왼쪽 위가 (x, y)에 오게 한다(녹화에 남기지 않는다)
@@ -50,16 +50,16 @@ export const 큐 = {
   // ── 2. 한 줄씩 맞춰 보고, 넣을 것을 가린다
   nb0201: async (g, 때, 둠) => { await 때('학생이 휴학 신청서를'); await g.오른쪽강조(답.제출); await 때('왼쪽 그림을'); await g.강조({ 줄들: [둠.a, 둠.h, 둠.j] }); },
   nb0202: async (g, 때, 둠) => { await 때('우리 그림 맨 왼쪽에'); await g.강조({ 이름까지: 둠.s }); await 때('학생이 쓰고 내는'); await g.오른쪽강조(답.제출); },
-  nb0203: async (g, 때, 둠) => { await 때('신청서를 접수한다'); await g.오른쪽강조(답.접수); await 때('내용을 확인한다'); await g.오른쪽강조(답.확인, 'band', { 함께: true }); await 때('승인할지 판단한다'); await g.오른쪽강조(답.판단, 'band', { 함께: true }); await 때('‘학과 승인’이라는'); await g.강조(둠.a); },
-  nb0204: async (g, 때, 둠) => { await 때('세 개로'); await g.강조(await 줄묶음(g, [답.접수, 답.확인, 답.판단]), 'box', { 둘레: 2 }); await 때('승인할지 정할 때까지'); await g.강조(둠.a); await 때('한 사람이 앉은자리에서'); await g.강조(await 줄묶음(g, [답.접수, 답.확인, 답.판단]), 'box', { 둘레: 2 }); await 때('학과 승인 하나로'); await g.강조(둠.a); },
+  nb0203: async (g, 때, 둠) => { await 때('신청서를 접수한다'); await g.오른쪽강조(답.접수); await 때('내용을 확인한다'); await g.오른쪽강조(답.확인, 'band', { 함께: true }); await 때('문제가 있는지 판단한다'); await g.오른쪽강조(답.판단, 'band', { 함께: true }); await 때('‘학과 승인’이라는'); await g.강조(둠.a); },
+  nb0204: async (g, 때, 둠) => { const 세줄 = async () => ({ 줄들: (await Promise.all([답.접수, 답.확인, 답.판단].map(t => g.층.오른쪽줄(t)))).flat().map(z => ({ 프레임: z })) }); await 때('세 개로'); await g.강조(await 세줄(), 'band'); await 때('길은 승인할지'); await g.강조({ 이름까지: 둠.g }); await 때('한 사람이 앉은자리에서'); await g.강조(await 세줄(), 'band'); await 때('학과 승인 하나로'); await g.강조(둠.a); },
   nb0206: async (g, 때, 둠) => { await 때('학생에게 반려된'); await g.오른쪽강조(답.반려); await 때('우리 그림 아래쪽에'); await g.강조(둠.j); },
   nb0205: async (g, 때, 둠) => { await 때('학생이 반려된 이유를'); await g.오른쪽강조(답.수정); await 때('무엇을 고쳐야'); await g.강조(둠.j); await 때('그때 새로 한 건이'); await g.강조({ 이름까지: 둠.s }); },
-  nb0207: async (g, 때, 둠) => { await 때('여기에는 승인됐을 때도'); await g.오른쪽강조(답.통보); await 때('학과에서 승인하고'); await g.강조(둠.a); await 때('학교 시스템에'); await g.강조(둠.h); await 때('거기서 바로'); await g.강조({ 이름까지: 둠.e }); },
+  nb0207: async (g, 때, 둠) => { await 때('여기에는 승인됐을 때도'); await g.오른쪽강조(답.통보); await 때('학과에서 승인하고'); await g.강조(둠.a); await g.오른쪽강조(답.승인, 'band', { 함께: true, 짚지않음: true }); await 때('학교 시스템에'); await g.강조(둠.h); await g.오른쪽강조(답.등록, 'band', { 함께: true, 짚지않음: true }); await 때('거기서 바로'); await g.강조({ 이름까지: 둠.e }); },
   nb0208: async (g, 때, 둠) => { await 때('반려된 학생한테는'); await g.강조(둠.j); await 때('승인된 학생은'); await g.강조({ 묶음: [둠.h, { 이름까지: 둠.e }] }); await 때('빠진 일을 하나'); await g.강조(await 빈자리(g, 둠.h, 둠.e)); },
   nb0209: async (g, 때) => { await 때('이론에서 휴학 신청을'); await g.층.사진('교재15', { 녹임: 200 }); await 때('마지막 물음이'); await g.강조(프(204, 884, 440, 104), 'box'); await 때('학생이 결과를 받았을'); await g.강조(프(1296, 908, 426, 56), 'band'); },
   nb0210: async (g, 때, 둠) => { await g.층.사진끄기(); await 때('반려 안내를'); await g.강조(둠.j); await 때('승인한 길하고'); await g.강조({ 묶음: [둠.h, { 이름까지: 둠.e }] }); await 때('반려한 길을'); await g.강조({ 묶음: [둠.j, { 이름까지: 둠.x }] }); },
   nb0211: async (g, 때, 둠) => {
-    await 때('왼쪽 그림에서'); await g.판.종이옮기기(-140, 0, { x: 560, y: 740 }); await 때('도구 줄에서'); await g.강조(아이콘('space-tool')); await 때('누르세요'); await g.판.도구('벌리기');
+    await 때('종이의 빈 데를'); await g.판.종이옮기기(-140, 0, { x: 560, y: 740 }); await 때('이제 도구 줄에서'); await g.강조(아이콘('space-tool')); await 때('누르세요'); await g.판.도구('벌리기');
     const r = await g.판.자리(둠.h), x = r.x + r.w + 14, y = r.y + 180; await 때('마우스를 놓고'); await g.손.가기(x, y); await 때('오른쪽으로 끌어'); await g.판.잡아끌기({ x, y }, 150, 0);
   },
   nb0212: async (g, 때, 둠) => { await 때('둥근 네모를 누르고'); await g.판.도구('작업'); const c = await g.판.선가운데(await g.판.선찾기(둠.h, 둠.e)); await 때('방금 길어진'); await g.손.가기(c.x, c.y); await 때('위에 놓으세요'); 둠.k = await g.판.놓기('작업', c.x, c.y, true); await 때('‘승인 안내’라고'); await g.판.쓰기('승인 안내'); await 때('엔터를 칩니다'); await g.판.엔터(); },
@@ -106,9 +106,9 @@ export const 큐 = {
   nb0509: async (g, 때, 둠) => { await 때('화살표에 걸쳤네요'); await g.강조(둠.n); await 때('아래로 좀 더'); await g.판.끌기(둠.n, 0, 120); await 때('마름모에서 내려오는'); await g.강조(await 내려오는길(g, 둠.g, 둠.j)); await 때('시계에서 내려오는'); await g.강조(await 내려오는길(g, 둠.t, 둠.n), 'box', { 함께: true }); },
   nb0510: async (g, 때, 둠) => { await 때('굵은 동그라미를'); if (!await g.판.떠있나(둠.n)) await g.판.누르고(둠.n); 둠.y = await g.판.붙여(둠.n, '끝'); await 때('‘알림 보냄’이라고'); await g.판.쓰기('알림 보냄'); await g.판.엔터(); },
   nb0511: async (g, 때, 둠) => {
-    await 때('학과 승인 네모를'); await g.판.누르고(둠.a); await 때('스패너를 눌러서'); await g.판.스패너열기(둠.a); await 때('User task를'); await g.판.고르기('User task'); await 때('작은 사람 모양이'); const r = await g.판.자리(둠.a); await g.층.확대({ x: r.x - 8, y: r.y - 8, w: 116, h: 76 }, { 배: 3.2, x: 380, y: 620 });
+    await 때('학과 승인 네모를'); await g.판.누르고(둠.a); await 때('스패너를 눌러서'); await g.판.스패너열기(둠.a); await 때('User task를'); { const b = await (await g.판.목록줄('User task')).boundingBox(); await g.강조({ x: b.x, y: b.y, w: b.width, h: b.height }, 'box', { 둘레: 2 }); } await 때('고르세요'); await g.판.고르기('User task'); g.강조끄기(); await 때('작은 사람 모양이'); const r = await g.판.자리(둠.a); await g.층.확대({ x: r.x - 8, y: r.y - 8, w: 116, h: 76 }, { 배: 3.2, x: 380, y: 620 });
   },
-  nb0512: async (g, 때, 둠) => { await 때('나중에 처음 보는'); await g.층.확대끄기(); await g.판.빈곳(빈.x, 빈.y); await g.강조({ 묶음: [둠.a, 둠.t] }); },
+  nb0512: async (g, 때, 둠) => { await 때('나중에 처음 보는'); await g.층.확대끄기(); await g.판.빈곳(빈.x, 빈.y); await g.강조({ 묶음: [둠.a, { 이름까지: 둠.t }] }); },
 
   // ── 6. 늦었을 때를 움직여 본다
   nb0601: async (g, 때, 둠) => {
@@ -125,8 +125,8 @@ export const 큐 = {
     await 때('시계 쪽을 누르세요'); await g.토큰.단추(둠.w, 'Trigger Event', { 올림: false });
   },
   nb0604: async (g, 때, 둠) => { await 때('‘학과 담당자에게 알림’을'); await g.강조(둠.n); await 때('‘알림 보냄’에'); await g.강조({ 이름까지: 둠.y }); },
-  nb0605: async (g, 때, 둠) => { await 때('학과 승인 네모를'); await g.강조(둠.a); },
-  nb0606: async (g, 때, 둠) => { await 때('위쪽 승인한'); await g.토큰.길(둠.g, 둠.h); await g.강조(await g.판.선상자((await g.토큰.선(둠.g, 둠.h)).id), 'box', { 둘레: 12 }); await 때('재생 단추를'); await g.토큰.단추(둠.a, 'Trigger Event'); },
+  nb0605: async (g, 때, 둠) => { await 때('Finished가 안'); await g.강조({ 이름까지: 둠.y }); await 때('학과 승인 네모를'); await g.강조(둠.a, 'box', { 둘레: 10 }); await 때('처음에 와 있던'); await g.강조(토큰수(둠.a), 'circle', { 둘레: 6 }); },
+  nb0606: async (g, 때, 둠) => { await 때('위쪽 승인한'); await g.토큰.길(둠.g, 둠.h); await g.강조({ 묶음: [await g.판.선상자((await g.토큰.선(둠.g, 둠.h)).id), await g.판.글자('승인')] }, 'box', { 둘레: 9 }); await 때('재생 단추를'); await g.토큰.단추(둠.a, 'Trigger Event'); },
   nb0607: async (g, 때, 둠) => { const 끝 = await g.끝본(둠.e); await 때('휴학 처리를 지나고'); await g.강조(둠.h); await 때('승인 안내도'); await g.강조(둠.k); await 때('휴학 완료에 닿으니까'); await g.강조({ 묶음: [{ 이름까지: 둠.e }, 끝] }); await 때('이제 기다리고'); g.강조끄기(); await g.층.사진끄기(); },
 
   // ── 7. 찾는 건 같이, 정하는 건 내가

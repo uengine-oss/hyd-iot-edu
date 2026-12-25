@@ -78,7 +78,7 @@ export const 큐 = {
     const L = await g.판.줄들(); await 때('네모를 하나 더'); 둠.u = await g.판.붙여(둠.t, '작업'); await 때('‘넘기는 사람 검토’라고'); await g.판.쓰기('넘기는 사람 검토'); await 때('엔터를 치세요'); await g.판.엔터(); await 때('이 네모를 잡아서'); await g.판.옮겨놓기(둠.u, 둠.x0 + 370, L[1].y + L[1].h / 2);
     await 때('사람이 직접'); await g.강조(둠.u); await 때('스패너에서'); await g.강조(옆('replace')); await g.판.스패너열기(둠.u); await 때('골라서 사람'); await 골라(g, 'User task');
   },
-  ua0208: async (g, 때, 둠) => { await 때('메모를 적어 준 사람도'); await g.강조({ 이름까지: 둠.s }); await 때('이 글을 다시'); await g.강조(둠.u, 'box', { 함께: true }); await 때('에이전트가 그 얘기를'); await g.강조(둠.t); await 때('인계안을 읽어 보다가'); await g.강조(둠.u); },
+  ua0208: async (g, 때, 둠) => { await 때('메모를 적어 준 사람도'); await g.강조({ 이름까지: 둠.s }); await 때('이 인계안을 읽어'); await g.강조(둠.u, 'box', { 함께: true }); await 때('에이전트가 그 얘기를'); await g.강조(둠.t); await 때('인계안을 읽어 보다가'); await g.강조(둠.u); },
 
   // ── 3. 넘기는 사람의 답에 따라 세 갈래로 나눈다
   ua0301: async (g, 때, 둠) => {
@@ -159,7 +159,7 @@ export const 큐 = {
     await 때('옆에 나온 스패너를'); await g.강조(옆('replace')); await g.판.스패너열기(둠.b); await 때('timer라고'); await g.판.찾기칸('timer'); await 때('뒤에 non-interrupting이'); await 골라(g, 'Timer boundary event (non-interrupting)');
   },
   ua0506: async (g, 때, 둠) => {
-    await 때('큰 상자 왼쪽 끝에'); { const r = await g.판.자리(둠.P); await g.강조({ x: r.x, y: r.y, w: 30, h: r.h }, 'box', { 둘레: -3 }); } await 때('띠를 한 번 누르세요'); await g.판.누르고(둠.P); await 때('작은 그림들이'); await g.강조({ 모두: '.djs-context-pad .entry' }, 'box', { 둘레: 7 }); await 때('아래로 줄을 하나'); await g.강조(옆('lane-insert-below')); await 때('붙이는 걸 누릅니다'); await g.판.옆누르기('아래줄');
+    await 때('큰 상자 왼쪽 끝에'); { const r = await g.판.자리(둠.P); await g.강조({ x: r.x, y: r.y, w: 30, h: r.h }, 'box', { 둘레: -3 }); } await 때('띠를 한 번 누르세요'); await g.판.누르고(둠.P); await 때('작은 그림들이'); await g.강조({ 모두: '.djs-context-pad .entry' }, 'box', { 둘레: 7 }); await 때('아래로 줄을 하나'); await g.강조(옆('lane-insert-below')); await 때('이걸 누릅니다'); await g.판.옆누르기('아래줄');
     const L = await g.판.줄들(); await 때('‘시스템’이라고'); await g.판.띠이름(L[3], '시스템'); await 때('시계 밑으로 화살표가'); { const c = 중(await g.판.자리(둠.b)); await g.강조({ x: c.x - 24, y: c.y + 20, w: 48, h: 44 }, 'box', { 둘레: 0 }); } await 때('오른쪽으로 조금 옮겨'); await g.판.글자옮기기('30분', 40, -10);
   },
   ua0507: async (g, 때, 둠) => {
@@ -184,7 +184,7 @@ export const 큐 = {
   },
   ua0702: async (g, 때, 둠) => {
     await 때('첫 번째 마름모에'); await g.강조(토큰단추(둠.g, 'Set Sequence Flow')); await 때('‘넘긴다’라고 적힌'); await g.토큰.길(둠.g, 둠.v); await 토큰길칠(g, 둠.g, 둠.v); await 때('두 번째 마름모에서는'); await g.강조(토큰단추(둠.k, 'Set Sequence Flow')); await 때('‘이어받는다’라고 적힌'); await g.토큰.길(둠.k, 둠.e1); await 토큰길칠(g, 둠.k, 둠.e1);
-    await 때('시작 이벤트에서 재생을'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await 때('넘기는 사람 검토에 와서'); await g.강조(둠.u); await 때('여기서 재생을'); await g.토큰.단추(둠.u, 'Trigger Event'); await g.토큰.멈춤(둠.v); await 때('이 네모에서도'); await g.토큰.단추(둠.v, 'Trigger Event'); const 끝 = await 끝본(g, 둠.e1); await 때('Finished가 떴네요'); await g.강조(끝);
+    await 때('시작 이벤트에서 재생을'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await 때('넘기는 사람 검토에 와서'); await g.강조(둠.u); await 때('여기서 재생을'); await g.토큰.단추(둠.u, 'Trigger Event'); await g.토큰.멈춤(둠.v); await 때('이 네모에서도'); await g.강조(토큰단추(둠.v, 'Trigger Event')); await 때('왼쪽 위에 있는'); await g.토큰.단추(둠.v, 'Trigger Event'); g.강조끄기(); const 끝 = await 끝본(g, 둠.e1); await 때('Finished가 떴네요'); await g.강조(끝);
   },
   ua0703: async (g, 때, 둠) => {
     await g.층.사진끄기(); await 때('시작 이벤트에서 다시'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await 때('재생을 누르세요'); await g.토큰.단추(둠.u, 'Trigger Event'); await g.토큰.멈춤(둠.v); await 때('두 번째 마름모의 단추를'); await g.강조(토큰단추(둠.k, 'Set Sequence Flow')); await g.토큰.길(둠.k, 둠.t); await 때('빗금이 있는 위쪽'); await 토큰길칠(g, 둠.k, 둠.t);

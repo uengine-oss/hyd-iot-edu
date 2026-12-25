@@ -1,18 +1,18 @@
 // 사람 손처럼 움직이는 마우스 · 자판. bpmn.io를 말대로 눌러 보던 조작(그림판.mjs · 토큰판.mjs)을 고치지 않고 그대로 녹화하려고, Playwright 페이지와 같은 모양의 껍데기를 만든다.
 // - 누르지 않은 이동은 부드러운 이동 하나로 기록하고(합성 때 화살표를 그린다) 실제 마우스는 도착한 때 한 번 보낸다. 도구를 들고 있을 때(놓을 기호가 화살표를 따라올 때)와 끌 때는
 //   실제 마우스도 같은 길을 잘게 따라가고, 그 자리와 시각을 path로 남긴다 — 끌리는 네모와 화살표가 같은 순간의 것이 된다(encode.py 「끌기」).
-// - 리허설에서는 기다리지 않는다. 강조는 누르기 · 끌기 · 글쓰기 · 다른 곳으로 떠나기가 시작할 때 걷는다(portal map.mjs와 같은 규칙).
+// - 리허설에서는 기다리지 않는다. 강조는 누르기 · 끌기 · 글쓰기 · 다른 곳으로 떠나기가 시작할 때 걷는다(portal map.mjs와 같은 규칙). 짚은 것을 누르러 그 안에서 조금 움직이는 것은 떠나기가 아니다.
 const 부드럽게 = t => t * t * (3 - 2 * t);
 export function 손(ctx) {
   const p = ctx.p, 쉼 = ms => (ctx.rehearsal ? Promise.resolve() : ctx.sleep(ms));
   let 자리 = ctx.virtualPointer, 누름 = false, 들고 = false, 길 = null;
-  const 걷기 = 왜 => ctx.hl?.end(왜);
+  const 걷기 = 왜 => ctx.hl?.end(왜), 짚은안 = (x, y) => !!ctx.hl?.list.some(h => h.end === null && h.rects.some(([a, b, w, v]) => x >= a - 14 && x <= a + w + 14 && y >= b - 14 && y <= b + v + 14));
   const 담기 = (x, y) => { 자리 = ctx.virtualPointer = { x, y }; };
   const 이동시간 = d => Math.round(Math.max(260, Math.min(620, 200 + d * 0.4)));
   // 화살표만 옮긴다(누르지 않음). 도구를 들고 있으면 실제 마우스가 길을 따라간다
   async function 가기(x, y, { 강조 = false, ms = null } = {}) {
     const a = 자리, d = Math.hypot(x - a.x, y - a.y); if (d < 1) return;
-    if (!강조) 걷기('커서 이동');
+    if (!강조 && !짚은안(x, y)) 걷기('커서 이동');
     const 걸림 = ms ?? 이동시간(d) * (들고 ? 1.4 : 1), t0 = Date.now();
     if (들고) { await 따라가기(x, y, 걸림, t0, a); return; }
     ctx.recordMotion({ start: t0, end: t0 + 걸림, x, y, from: a, planned_ms: 걸림, glide: t0 });

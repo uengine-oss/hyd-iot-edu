@@ -11,6 +11,7 @@ const 설정 = JSON.parse(await fs.readFile(process.env.HYD_BROWSER_CONFIG || pa
 export function 묶음(ctx, 편, 이름) {
   const 손 = 손만들기(ctx), 층 = 층만들기(손, ctx, path.join(일터, '사진', 편.사진 || 이름), n => 끝화면(이름, n), 화면), 판 = new 그림판(손), 토큰 = new 토큰판(손), 포털 = new 포털판(손, ctx), 배 = 층.배;
   const 페이지에서 = (f, a) => 손.진짜.evaluate(f, a);
+  for (const k of ['멈춤', '끝남']) { const 기다리기 = 토큰[k].bind(토큰); 토큰[k] = async (...a) => { const start = Date.now(); await 기다리기(...a); ctx.recordWait?.({ label: '토큰', start, end: Date.now() }); }; }      // 토큰이 가는 동안 — 끊김.py가 이 동안의 프레임을 잰다
   const 상자로 = async 대상 => {      // CSS px 상자
     if (typeof 대상 === 'string') return 판.자리(대상);
     if (대상.프레임) { const b = 대상.프레임; return { x: b.x / 배, y: b.y / 배, w: b.w / 배, h: b.h / 배 }; }
@@ -28,12 +29,12 @@ export function 묶음(ctx, 편, 이름) {
   const g = { 손, 층, 판, 토큰, 포털, ctx, 쉼: 손.쉼, 파일: n => path.join(일터, '받은파일', n),
     상자: 상자로,
     짚기: async (대상, { dx = 0, dy = 0 } = {}) => { const q = 짚을곳(await 상자로(대상)); await 손.가기(q.x + dx, q.y + dy); },
-    // 강조: 대상을 두르거나(box · circle) 줄에 긋는다(band · underline). 함께 = 앞 강조를 둔다. 짚지않음 = 화살표는 그대로 둔다
+    // 강조: 대상을 두르거나(box · circle) 줄에 긋는다(band · underline). 대상이 { 줄들: [...] }이면 저마다 따로 두른다(boxes). 함께 = 앞 강조를 둔다. 짚지않음 = 화살표는 그대로 둔다
     강조: async (대상, 모양 = 'box', { 함께 = false, 둘레 = 모양 === 'box' ? 5 : 2, 짚지않음 = false, dx = 0, dy = 0 } = {}) => {
       let L = 대상.줄들 || [대상]; if (대상.구절) { const q = await 포털.자리(대상); L = q.줄; } const bs = []; for (const x of L) { const b = await 상자로(x); bs.push(화면안([b.x - 둘레, b.y - 둘레, b.w + 둘레 * 2, b.h + 둘레 * 2])); }
-      const 재기 = () => 페이지에서(v => { window.__hlTarget = v; }, bs.length > 1 ? { rects: bs } : { box: bs[0] }), 달리기 = (f, a) => 페이지에서(f, a);
-      await 재기(); const 앞 = await ctx.hl.read(달리기, { shape: 모양 }); if (!짚지않음) { const l = bs.at(-1), q = 짚을곳({ x: l[0], y: l[1], w: l[2], h: l[3] }); await 손.가기(q.x + dx, q.y + dy, { 강조: true }); }
-      await 재기(); await ctx.hl.mark(달리기, ctx.sleep, { shape: 모양, keep: 함께 }, 앞); },
+      const 꼴 = 모양 === 'box' && bs.length > 1 ? 'boxes' : 모양, 재기 = () => 페이지에서(v => { window.__hlTarget = v; }, bs.length > 1 ? { rects: bs } : { box: bs[0] }), 달리기 = (f, a) => 페이지에서(f, a);
+      await 재기(); const 앞 = await ctx.hl.read(달리기, { shape: 꼴 }); if (!짚지않음) { const l = bs.at(-1), q = 짚을곳({ x: l[0], y: l[1], w: l[2], h: l[3] }); await 손.가기(q.x + dx, q.y + dy, { 강조: true }); }
+      await 재기(); await ctx.hl.mark(달리기, ctx.sleep, { shape: 꼴, keep: 함께 }, 앞); },
     강조끄기: () => ctx.hl.end('말이 넘어감'), 멈춘화면: () => 층.멈추기(),
     // 토큰이 끝에 닿아 「Finished」가 뜨면 그 자리를 재고 화면을 멈춰 둔다. 표시는 몇 초 뒤 저절로 사라져, 말하는 때에 찾으면 없을 수 있다. 돌려준 상자를 그대로 g.강조에 준다
     끝본: async id => { await 토큰.끝남(id); const b = await 상자로({ css: `.djs-overlays[data-container-id="${id}"] .bts-element-notification` }); await 층.멈추기(); return b; },
@@ -56,6 +57,7 @@ export function 묶음(ctx, 편, 이름) {
 
 export async function seg(ctx, n) {
   const 큐글 = JSON.parse(await fs.readFile(ctx.cueFile, 'utf8')), 이름 = 큐글.편, 편 = await import(pathToFileURL(path.join(여기, '..', 큐글.편 + '.mjs')).href + '?' + Date.now());
+  ctx.hl?.end('다음 구간');      // 마지막 말의 강조는 말이 끝날 때까지 둔다 — 조작이 끝나자마자 걷었더니 0.7초만 번쩍이고 말은 몇 초 더 이어졌다(2026-12-26)
   const 큐들 = 큐글.cues.filter(q => q.segment === n); if (!큐들.length) throw Error(`${ctx.cueFile}: 구간 ${n} 큐 없음`);
   const 둠파일 = path.join(일터, '둠', 이름 + '.json'); await fs.mkdir(path.dirname(둠파일), { recursive: true }); await fs.mkdir(path.join(일터, '받은파일'), { recursive: true });
   const 둠 = n === 큐글.cues[0].segment && !ctx.resuming ? {} : JSON.parse(await fs.readFile(둠파일, 'utf8').catch(() => '{}')), g = 묶음(ctx, 편, 이름);
@@ -80,5 +82,5 @@ export async function seg(ctx, n) {
     await fs.writeFile(둠파일, JSON.stringify(둠, null, 1));
   }
   if (!ctx.rehearsal) await ctx.sleep(700);
-  ctx.hl?.end('구간 끝'); await fs.mkdir(path.join(일터, '끝화면'), { recursive: true }); await ctx.p.screenshot({ path: 끝화면(이름, n) }); return { 구간: n };
+  await fs.mkdir(path.join(일터, '끝화면'), { recursive: true }); await ctx.p.screenshot({ path: 끝화면(이름, n) }); return { 구간: n };
 }

@@ -73,7 +73,7 @@ export const 큐 = {
   },
   ta0403: async (g, 때, 둠) => {
     둠.gj = await g.판.선찾기(둠.g, 둠.j); await 때('화살표가 하나뿐이죠'); await 길칠(g, 둠.gj); await 때('반려 보고로 내려가는'); await g.판.선누르고(둠.gj, .6); await 때('스패너에서'); await g.판.스패너열기(둠.gj); await 때('Default flow를'); await g.판.고르기('Default flow'); await g.층.확대(await 빗금(g, 둠.g), 크게); await g.판.빈곳(...빈);
-    await 때('팀장이 승인했다는'); await g.강조({ ...await 빈길(g, 둠) }, 'box', { 둘레: 0 }); await 때('반려 보고 쪽으로'); await 길칠(g, 둠.gj); await 때('빗금이 이쪽으로'); const r = await g.판.자리(둠.g); await g.강조({ x: r.x + r.w / 2 - 12, y: r.y + r.h, w: 24, h: 18 });
+    await 때('팀장이 승인했다는'); await g.강조({ 이름까지: 둠.g }); await 때('반려 보고 쪽으로'); await 길칠(g, 둠.gj); await 때('빗금이 이쪽으로'); const r = await g.판.자리(둠.g); await g.강조({ x: r.x + r.w / 2 - 12, y: r.y + r.h, w: 24, h: 18 });
   },
   ta0404: async (g, 때, 둠) => {
     await g.층.확대끄기(); await 때('마름모를 누르고'); await g.판.누르고(둠.g); await 때('네모를 하나 더'); 둠.w = await g.판.붙여(둠.g, '작업'); await 때('‘정비 요청 등록’이라고'); await g.판.쓰기('정비 요청 등록'); await 때('가운데 점을'); await g.판.쓰기(' · '); await 때('‘생산팀 알림’까지'); await g.판.쓰기('생산팀 알림'); await 때('엔터를 치고'); await g.판.엔터(); await 때('시스템 줄로 내려서'); await g.판.옮겨놓기(둠.w, (await g.판.자리(둠.g)).x + 210, 둠.위);
@@ -120,9 +120,9 @@ export const 큐 = {
   ta0701: async (g, 때, 둠) => {
     const b = 둠.받기; await 때('내려받기 화살표를'); await g.강조(b, 'box', { 둘레: 7 }); await g.쉼(400); await g.손.p.mouse.click(b.x + b.w / 2, b.y + b.h / 2); await 때('다운로드 폴더에서'); await g.층.사진('폴더_diagram', { 녹임: 200 }); await g.강조(프(...폴더줄)); await 때('‘정기정비’로'); await g.층.사진('폴더_정기정비'); await g.강조(프(...폴더이름));
     await 때('토큰을 움직이는 페이지를'); await g.층.사진('토큰_즐겨찾기'); await g.강조(프(...즐겨찾기)); await 때('즐겨찾기에서 열고'); await g.층.사진('토큰_화면'); await 때('정기정비 파일을'); await g.층.사진('나란히_앞', { 녹임: 200 }); await g.손.가기((나란히줄[0] + 90) / g.층.배, (나란히줄[1] + 20) / g.층.배); await g.손.가기(480 / g.층.배, 560 / g.층.배, { ms: 1100 }); await g.토큰.놓기(g.파일(파일)); await g.층.사진('나란히_뒤');
-    await 때('저처럼 시작 이벤트가'); await g.층.사진끄기(); for (const [k, 글] of Object.entries(이름표)) 둠[k] = await g.토큰.찾기(글); 둠.b = await g.토큰.시계('설비보전팀장 승인'); await g.강조({ 이름까지: 둠.s }); await 때('종이의 빈 데를'); await g.토큰.내리기(110, 700, 730); await 때('Token Simulation을'); await g.토큰.켜고끄기();
+    for (const [k, 글] of Object.entries(이름표)) 둠[k] = await g.토큰.찾기(글); 둠.b = await g.토큰.시계('설비보전팀장 승인'); await 때('저처럼 시작 이벤트가'); await g.강조(프(50, 170, 186, 64), 'box', { 둘레: 0 }); await 때('종이의 빈 데를'); g.강조끄기(); await g.층.사진끄기(); await g.토큰.내리기(110, 700, 730); await 때('Token Simulation을'); await g.토큰.켜고끄기();
   },
-  ta0702: async (g, 때, 둠) => { await 때('마우스를 올리고'); await g.토큰.올리기(둠.u); await 때('일시정지 단추를'); await g.토큰.단추(둠.u, 'Add pause point', { 올림: false }); await 때('마름모에 붙은 단추를'); await g.토큰.길(둠.g, 둠.w); await 때('‘승인’이라고 적힌'); await 토큰길칠(g, 둠.g, 둠.w); await 때('재생을 누릅니다'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await 때('팀장 승인에 와서'); await g.강조(둠.u); await 때('재생 단추를 누르세요'); await g.토큰.단추(둠.u, 'Trigger Event'); const 끝 = await g.끝본(둠.e1); await 때('Finished가 떴네요'); await g.강조(끝); },
+  ta0702: async (g, 때, 둠) => { await 때('마우스를 올리고'); await g.토큰.올리기(둠.u); await 때('일시정지 단추를'); await g.토큰.단추(둠.u, 'Add pause point', { 올림: false }); await 때('마름모에 붙은 단추를'); await g.토큰.길(둠.g, 둠.w); await 때('‘승인’이라고 적힌'); await 토큰길칠(g, 둠.g, 둠.w); await 때('재생을 누릅니다'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await 때('팀장 승인에 와서'); await g.강조(둠.u); await 때('네모에 붙은'); await g.강조(토큰단추(둠.u, 'Trigger Event')); await 때('재생 단추를 누르세요'); await g.토큰.단추(둠.u, 'Trigger Event'); g.강조끄기(); const 끝 = await g.끝본(둠.e1); await 때('Finished가 떴네요'); await g.강조(끝); },
   ta0703: async (g, 때, 둠) => { await g.층.사진끄기(); await 때('마름모의 단추를'); await g.토큰.길(둠.g, 둠.v); await 때('시작 이벤트에서 다시'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await 때('거기서도 재생을'); await g.토큰.단추(둠.u, 'Trigger Event'); await 때('생산관리자에게 알림을 먼저'); await g.강조(둠.v); const 끝 = await g.끝본(둠.e2); await 때('‘반려 종결’에 닿았습니다'); await g.강조(끝); },
   ta0704: async (g, 때, 둠) => {
     await g.층.사진끄기(); await 때('마름모는 다시'); await g.토큰.길(둠.g, 둠.w); await 때('시작 이벤트에서 출발할게요'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await 때('재생 단추가 두 개'); await g.강조({ 줄들: [토큰단추(둠.u, 'Trigger Event'), 토큰단추(둠.b, 'Trigger Event')] }); await 때('네모 왼쪽 위에'); await g.강조(토큰단추(둠.u, 'Trigger Event')); await 때('시계 바로 왼쪽 위에'); await g.강조(토큰단추(둠.b, 'Trigger Event')); await 때('시계 쪽을 누르세요'); await g.토큰.단추(둠.b, 'Trigger Event', { 올림: false });
@@ -139,7 +139,6 @@ const 합친 = ['생산 계획표 보기', '정비할 사람이 있는지 알아
 const 두알림 = ['시계 밑: 생산관리자에게 지연 알림 — 팀장이 아직 답을 안 주셨다', '새로 그린 것: 생산관리자에게 알림 — 이번에는 안 세우기로 하셨다'];
 const 띠누르기 = async (g, L) => { await g.손.p.mouse.dblclick(L.x + 14, L.y + L.h / 2); await g.쉼(300); await g.판.이름칸(); };
 const 목록칸 = async (g, 글) => { const b = await (await g.판.목록줄(글)).boundingBox(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
-const 빈길 = async (g, 둠) => { const r = await g.판.자리(둠.g); return { x: r.x + r.w + 14, y: r.y - 14, w: 200, h: r.h + 28 }; };      // 마름모 오른쪽, 승인한 길이 들어갈 빈자리
 const 이름줄 = async (g, id) => { const r = await g.판.자리(id); return { x: r.x + 20, y: r.y + r.h / 2, w: r.w - 40, h: 16 }; };      // 네모 이름의 둘째 줄
 // 사진 속 자리(프레임 px) — 사진_10_04.py가 놓은 자리다
 const 메모 = { 물1: [910, 103, 291, 46], 물2: [910, 195, 337, 46], 물3: [910, 287, 337, 46], 물4: [910, 379, 497, 46], 물5: [910, 471, 371, 46], 답1: [946, 149, 844, 46], 답2: [946, 287, 633, 46], 에이전트: [946, 425, 429, 46], 팀장: [946, 471, 624, 46], 시스템: [946, 517, 900, 46], 늦으면: [946, 563, 583, 46], 답4: [946, 701, 592, 46], 답5: [946, 839, 641, 46], 넘김: [956, 885, 216, 46], 반려종결: [1200, 885, 152, 46], 셋: [910, 379, 943, 230], 알림에적을것: [909, 882, 455, 41] };

@@ -1,0 +1,9328 @@
+{
+ "output": "통합_09_06_R1_1080p.mp4",
+ "duration_s": 1355.467,
+ "source": "1920x1080 JPEG screencast",
+ "output_fps": 30,
+ "pointer": [
+  "overlay"
+ ],
+ "segments": [
+  {
+   "segment": "e0906-R1-1",
+   "tool": "bpmn",
+   "part": 1,
+   "from_ms": 0.0,
+   "used_ms": 156904.0,
+   "start_s": 0.0,
+   "frames": 4707,
+   "mode": "overlay",
+   "recorded_ms": 156904,
+   "error": null,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null
+  },
+  {
+   "segment": "e0906-R1-2",
+   "tool": "bpmn",
+   "part": 2,
+   "from_ms": 0.0,
+   "used_ms": 198958.0,
+   "start_s": 156.9,
+   "frames": 5969,
+   "mode": "overlay",
+   "recorded_ms": 198958,
+   "error": null,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "tool": "bpmn",
+   "part": 3,
+   "from_ms": 0.0,
+   "used_ms": 144037.0,
+   "start_s": 355.867,
+   "frames": 4321,
+   "mode": "overlay",
+   "recorded_ms": 144037,
+   "error": null,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null
+  },
+  {
+   "segment": "e0906-R1-4",
+   "tool": "bpmn",
+   "part": 4,
+   "from_ms": 0.0,
+   "used_ms": 129396.0,
+   "start_s": 499.9,
+   "frames": 3882,
+   "mode": "overlay",
+   "recorded_ms": 129396,
+   "error": null,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "tool": "bpmn",
+   "part": 5,
+   "from_ms": 0.0,
+   "used_ms": 333244.0,
+   "start_s": 629.3,
+   "frames": 9997,
+   "mode": "overlay",
+   "recorded_ms": 333244,
+   "error": null,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "tool": "bpmn",
+   "part": 6,
+   "from_ms": 0.0,
+   "used_ms": 72952.0,
+   "start_s": 962.533,
+   "frames": 2189,
+   "mode": "overlay",
+   "recorded_ms": 72952,
+   "error": null,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null
+  },
+  {
+   "segment": "e0906-R1-7",
+   "tool": "bpmn",
+   "part": 7,
+   "from_ms": 0.0,
+   "used_ms": 139065.0,
+   "start_s": 1035.5,
+   "frames": 4172,
+   "mode": "overlay",
+   "recorded_ms": 139065,
+   "error": null,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "tool": "bpmn",
+   "part": 8,
+   "from_ms": 0.0,
+   "used_ms": 149336.0,
+   "start_s": 1174.567,
+   "frames": 4480,
+   "mode": "overlay",
+   "recorded_ms": 149336,
+   "error": null,
+   "end_url": "https://bpmn-io.github.io/bpmn-js-token-simulation/modeler.html?e=1",
+   "end_tab": null
+  },
+  {
+   "segment": "e0906-R1-9",
+   "tool": "bpmn",
+   "part": 9,
+   "from_ms": 0.0,
+   "used_ms": 31571.0,
+   "start_s": 1323.9,
+   "frames": 947,
+   "mode": "overlay",
+   "recorded_ms": 31571,
+   "error": null,
+   "end_url": "https://bpmn-io.github.io/bpmn-js-token-simulation/modeler.html?e=1",
+   "end_tab": null
+  }
+ ],
+ "speech_cues": 68,
+ "cue_timeline": [
+  {
+   "id": "nc0101",
+   "speech": [
+    "00:00.015",
+    "00:18.255"
+   ],
+   "action": [
+    "00:00.016",
+    "00:16.519"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3040
+  },
+  {
+   "id": "nc0102",
+   "speech": [
+    "00:19.559",
+    "00:42.519"
+   ],
+   "action": [
+    "00:19.560",
+    "00:31.765"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 12053
+  },
+  {
+   "id": "nc0103",
+   "speech": [
+    "00:43.818",
+    "01:05.338"
+   ],
+   "action": [
+    "00:43.819",
+    "00:53.558"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 13080
+  },
+  {
+   "id": "nc0104",
+   "speech": [
+    "01:06.638",
+    "01:35.678"
+   ],
+   "action": [
+    "01:06.638",
+    "01:29.046"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7943
+  },
+  {
+   "id": "nc0105",
+   "speech": [
+    "01:36.989",
+    "01:53.789"
+   ],
+   "action": [
+    "01:36.989",
+    "01:47.830"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7260
+  },
+  {
+   "id": "nc0106",
+   "speech": [
+    "01:55.090",
+    "02:17.269"
+   ],
+   "action": [
+    "01:55.091",
+    "02:08.879"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 9693
+  },
+  {
+   "id": "nc0107",
+   "speech": [
+    "02:18.572",
+    "02:36.492"
+   ],
+   "action": [
+    "02:18.573",
+    "02:25.884"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 12920
+  },
+  {
+   "id": "nc0201",
+   "speech": [
+    "02:38.804",
+    "02:52.572"
+   ],
+   "action": [
+    "02:38.805",
+    "02:48.067"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5818
+  },
+  {
+   "id": "nc0202",
+   "speech": [
+    "02:53.885",
+    "03:15.202"
+   ],
+   "action": [
+    "02:53.886",
+    "03:09.110"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7401
+  },
+  {
+   "id": "nc0203",
+   "speech": [
+    "03:16.511",
+    "03:37.175"
+   ],
+   "action": [
+    "03:16.512",
+    "03:23.084"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 15396
+  },
+  {
+   "id": "nc0204",
+   "speech": [
+    "03:38.480",
+    "03:56.480"
+   ],
+   "action": [
+    "03:38.481",
+    "03:51.153"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 6641
+  },
+  {
+   "id": "nc0205",
+   "speech": [
+    "03:57.794",
+    "04:32.068"
+   ],
+   "action": [
+    "03:57.794",
+    "04:12.806"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 20569
+  },
+  {
+   "id": "nc0206",
+   "speech": [
+    "04:33.375",
+    "04:47.874"
+   ],
+   "action": [
+    "04:33.376",
+    "04:45.455"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3719
+  },
+  {
+   "id": "nc0207",
+   "speech": [
+    "04:49.174",
+    "05:08.845"
+   ],
+   "action": [
+    "04:49.175",
+    "05:06.836"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4019
+  },
+  {
+   "id": "nc0208",
+   "speech": [
+    "05:10.855",
+    "05:26.503"
+   ],
+   "action": [
+    "05:10.856",
+    "05:25.437"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2377
+  },
+  {
+   "id": "nc0209",
+   "speech": [
+    "05:27.814",
+    "05:37.014"
+   ],
+   "action": [
+    "05:27.815",
+    "05:34.827"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3500
+  },
+  {
+   "id": "nc0210",
+   "speech": [
+    "05:38.327",
+    "05:55.447"
+   ],
+   "action": [
+    "05:38.329",
+    "05:47.433"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 10340
+  },
+  {
+   "id": "nc0301",
+   "speech": [
+    "05:57.773",
+    "06:20.396"
+   ],
+   "action": [
+    "05:57.774",
+    "06:19.528"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2179
+  },
+  {
+   "id": "nc0302",
+   "speech": [
+    "06:21.707",
+    "06:28.667"
+   ],
+   "action": [
+    "06:21.708",
+    "06:27.188"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2782
+  },
+  {
+   "id": "nc0303",
+   "speech": [
+    "06:29.970",
+    "06:43.529"
+   ],
+   "action": [
+    "06:29.971",
+    "06:43.393"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1441
+  },
+  {
+   "id": "nc0304",
+   "speech": [
+    "06:44.834",
+    "06:59.634"
+   ],
+   "action": [
+    "06:44.834",
+    "06:49.938"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 11701
+  },
+  {
+   "id": "nc0305",
+   "speech": [
+    "07:01.639",
+    "07:21.075"
+   ],
+   "action": [
+    "07:01.640",
+    "07:19.027"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3353
+  },
+  {
+   "id": "nc0306",
+   "speech": [
+    "07:22.380",
+    "07:34.460"
+   ],
+   "action": [
+    "07:22.381",
+    "07:33.086"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2686
+  },
+  {
+   "id": "nc0307",
+   "speech": [
+    "07:35.772",
+    "07:54.947"
+   ],
+   "action": [
+    "07:35.773",
+    "07:49.169"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7085
+  },
+  {
+   "id": "nc0308",
+   "speech": [
+    "07:56.254",
+    "08:19.478"
+   ],
+   "action": [
+    "07:56.255",
+    "08:13.847"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7931
+  },
+  {
+   "id": "nc0401",
+   "speech": [
+    "08:21.778",
+    "08:39.934"
+   ],
+   "action": [
+    "08:21.793",
+    "08:37.028"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4213
+  },
+  {
+   "id": "nc0402",
+   "speech": [
+    "08:41.241",
+    "08:51.321"
+   ],
+   "action": [
+    "08:41.241",
+    "08:49.364"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3270
+  },
+  {
+   "id": "nc0403",
+   "speech": [
+    "08:52.634",
+    "09:03.034"
+   ],
+   "action": [
+    "08:52.635",
+    "09:00.669"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3665
+  },
+  {
+   "id": "nc0404",
+   "speech": [
+    "09:04.334",
+    "09:16.974"
+   ],
+   "action": [
+    "09:04.335",
+    "09:07.079"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 11198
+  },
+  {
+   "id": "nc0405",
+   "speech": [
+    "09:18.277",
+    "10:00.283"
+   ],
+   "action": [
+    "09:18.278",
+    "09:50.625"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 10970
+  },
+  {
+   "id": "nc0406",
+   "speech": [
+    "10:01.595",
+    "10:18.395"
+   ],
+   "action": [
+    "10:01.596",
+    "10:28.476"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 840
+  },
+  {
+   "id": "nc0501",
+   "speech": [
+    "10:29.316",
+    "10:55.675"
+   ],
+   "action": [
+    "10:29.318",
+    "10:54.144"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2833
+  },
+  {
+   "id": "nc0502",
+   "speech": [
+    "10:56.977",
+    "11:08.576"
+   ],
+   "action": [
+    "10:56.978",
+    "11:05.531"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3653
+  },
+  {
+   "id": "nc0503",
+   "speech": [
+    "11:09.184",
+    "11:26.844"
+   ],
+   "action": [
+    "11:09.185",
+    "11:09.489"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 18669
+  },
+  {
+   "id": "nc0504",
+   "speech": [
+    "11:28.158",
+    "11:53.916"
+   ],
+   "action": [
+    "11:28.159",
+    "11:48.180"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7041
+  },
+  {
+   "id": "nc0505",
+   "speech": [
+    "11:55.221",
+    "12:12.981"
+   ],
+   "action": [
+    "11:55.222",
+    "12:09.251"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5038
+  },
+  {
+   "id": "nc0506",
+   "speech": [
+    "12:14.289",
+    "12:37.409"
+   ],
+   "action": [
+    "12:14.290",
+    "12:33.179"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5543
+  },
+  {
+   "id": "nc0507",
+   "speech": [
+    "12:38.722",
+    "12:54.802"
+   ],
+   "action": [
+    "12:38.722",
+    "12:52.148"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3967
+  },
+  {
+   "id": "nc0508",
+   "speech": [
+    "12:56.115",
+    "13:09.961"
+   ],
+   "action": [
+    "12:56.116",
+    "13:08.156"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2416
+  },
+  {
+   "id": "nc0509",
+   "speech": [
+    "13:10.572",
+    "13:27.605"
+   ],
+   "action": [
+    "13:10.573",
+    "13:24.477"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4443
+  },
+  {
+   "id": "nc0510",
+   "speech": [
+    "13:28.920",
+    "13:46.684"
+   ],
+   "action": [
+    "13:28.920",
+    "13:44.595"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3403
+  },
+  {
+   "id": "nc0511",
+   "speech": [
+    "13:47.998",
+    "14:21.932"
+   ],
+   "action": [
+    "13:47.999",
+    "14:19.784"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4154
+  },
+  {
+   "id": "nc0512",
+   "speech": [
+    "14:23.938",
+    "14:30.258"
+   ],
+   "action": [
+    "14:23.939",
+    "14:28.458"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3102
+  },
+  {
+   "id": "nc0513",
+   "speech": [
+    "14:31.560",
+    "14:49.720"
+   ],
+   "action": [
+    "14:31.560",
+    "14:47.869"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3154
+  },
+  {
+   "id": "nc0514",
+   "speech": [
+    "14:51.023",
+    "15:06.463"
+   ],
+   "action": [
+    "14:51.024",
+    "15:04.648"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3118
+  },
+  {
+   "id": "nc0515",
+   "speech": [
+    "15:07.766",
+    "15:29.686"
+   ],
+   "action": [
+    "15:07.767",
+    "15:28.880"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2116
+  },
+  {
+   "id": "nc0516",
+   "speech": [
+    "15:30.996",
+    "15:46.827"
+   ],
+   "action": [
+    "15:30.997",
+    "15:44.616"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3517
+  },
+  {
+   "id": "nc0517",
+   "speech": [
+    "15:48.133",
+    "16:02.136"
+   ],
+   "action": [
+    "15:48.135",
+    "15:59.166"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5303
+  },
+  {
+   "id": "nc0601",
+   "speech": [
+    "16:04.469",
+    "16:22.129"
+   ],
+   "action": [
+    "16:04.470",
+    "16:15.643"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 8499
+  },
+  {
+   "id": "nc0602",
+   "speech": [
+    "16:24.142",
+    "16:36.473"
+   ],
+   "action": [
+    "16:24.143",
+    "16:29.785"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7993
+  },
+  {
+   "id": "nc0603",
+   "speech": [
+    "16:37.778",
+    "16:56.326"
+   ],
+   "action": [
+    "16:37.779",
+    "16:54.240"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3386
+  },
+  {
+   "id": "nc0604",
+   "speech": [
+    "16:57.626",
+    "17:15.066"
+   ],
+   "action": [
+    "16:57.626",
+    "17:10.766"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 6643
+  },
+  {
+   "id": "nc0701",
+   "speech": [
+    "17:17.409",
+    "17:28.929"
+   ],
+   "action": [
+    "17:17.424",
+    "17:25.533"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4703
+  },
+  {
+   "id": "nc0702",
+   "speech": [
+    "17:30.236",
+    "17:58.711"
+   ],
+   "action": [
+    "17:30.237",
+    "17:56.433"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3586
+  },
+  {
+   "id": "nc0703",
+   "speech": [
+    "18:00.019",
+    "18:20.187"
+   ],
+   "action": [
+    "18:00.020",
+    "18:17.925"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3569
+  },
+  {
+   "id": "nc0704",
+   "speech": [
+    "18:21.494",
+    "18:37.978"
+   ],
+   "action": [
+    "18:21.495",
+    "18:36.096"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3189
+  },
+  {
+   "id": "nc0705",
+   "speech": [
+    "18:39.285",
+    "19:07.289"
+   ],
+   "action": [
+    "18:39.286",
+    "18:59.811"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 8787
+  },
+  {
+   "id": "nc0706",
+   "speech": [
+    "19:08.598",
+    "19:21.398"
+   ],
+   "action": [
+    "19:08.598",
+    "19:17.420"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5286
+  },
+  {
+   "id": "nc0707",
+   "speech": [
+    "19:22.706",
+    "19:34.146"
+   ]
+  },
+  {
+   "id": "nc0801",
+   "speech": [
+    "19:36.459",
+    "19:51.979"
+   ],
+   "action": [
+    "19:36.460",
+    "19:45.554"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7739
+  },
+  {
+   "id": "nc0802",
+   "speech": [
+    "19:53.293",
+    "20:16.973"
+   ],
+   "action": [
+    "19:53.294",
+    "20:15.316"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2963
+  },
+  {
+   "id": "nc0803",
+   "speech": [
+    "20:18.279",
+    "20:37.719"
+   ],
+   "action": [
+    "20:18.280",
+    "20:35.247"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3772
+  },
+  {
+   "id": "nc0804",
+   "speech": [
+    "20:39.019",
+    "20:55.659"
+   ],
+   "action": [
+    "20:39.020",
+    "20:53.189"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4478
+  },
+  {
+   "id": "nc0805",
+   "speech": [
+    "20:57.667",
+    "21:17.907"
+   ],
+   "action": [
+    "20:57.668",
+    "21:16.084"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3829
+  },
+  {
+   "id": "nc0806",
+   "speech": [
+    "21:19.913",
+    "21:43.738"
+   ],
+   "action": [
+    "21:19.914",
+    "21:41.755"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2594
+  },
+  {
+   "id": "nc0807",
+   "speech": [
+    "21:44.349",
+    "22:01.617"
+   ],
+   "action": [
+    "21:44.350",
+    "22:03.109"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 822
+  },
+  {
+   "id": "nc0901",
+   "speech": [
+    "22:03.931",
+    "22:19.109"
+   ],
+   "action": [
+    "22:03.933",
+    "22:14.201"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 6213
+  },
+  {
+   "id": "nc0902",
+   "speech": [
+    "22:20.414",
+    "22:35.054"
+   ],
+   "action": [
+    "22:20.415",
+    "22:31.427"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null
+  }
+ ],
+ "clicks": [
+  {
+   "segment": "e0906-R1-2",
+   "x": 76.2249984741211,
+   "y": 835.2000122070312,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-2",
+   "x": 33.799999713897705,
+   "y": 596.6000366210938,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-2",
+   "x": 500,
+   "y": 250,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-2",
+   "x": 712,
+   "y": 318,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-2",
+   "x": 1478,
+   "y": 92,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-2",
+   "x": 768,
+   "y": 536,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-2",
+   "x": 150,
+   "y": 140,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-2",
+   "x": 150,
+   "y": 296,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-2",
+   "x": 150,
+   "y": 517,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "x": 174,
+   "y": 100,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "x": 220,
+   "y": 140,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "x": 262,
+   "y": 176,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "x": 384.8000183105469,
+   "y": 378.86875915527344,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "x": 33.799999713897705,
+   "y": 320.6000061035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "x": 1360,
+   "y": 444,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "x": 33.799999713897705,
+   "y": 320.6000061035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "x": 1360,
+   "y": 590,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "x": 220,
+   "y": 140,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-3",
+   "x": 310,
+   "y": 128,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-4",
+   "x": 340,
+   "y": 140,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-4",
+   "x": 414,
+   "y": 178,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-4",
+   "x": 1360,
+   "y": 440,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-4",
+   "x": 1400,
+   "y": 760,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 340,
+   "y": 140,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 462,
+   "y": 106,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 500,
+   "y": 140,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 578,
+   "y": 266,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 600,
+   "y": 300,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 600,
+   "y": 300,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 849.5250244140625,
+   "y": 278.4624938964844,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 1020,
+   "y": 300,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 1014,
+   "y": 628,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 1360,
+   "y": 590,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 750.0000111758709,
+   "y": 566.6466759241621,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 909,
+   "y": 601,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 1031.7999877929688,
+   "y": 700.09375,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 1400,
+   "y": 760,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 750,
+   "y": 300,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 849.5250244140625,
+   "y": 278.4624938964844,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 940,
+   "y": 300,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 866,
+   "y": 440,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 750,
+   "y": 382.5,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 853.8233769807721,
+   "y": 300.00000447034836,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 940,
+   "y": 440,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 1062,
+   "y": 406,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 1234,
+   "y": 478,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 1360,
+   "y": 440,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 33.799999713897705,
+   "y": 274.6000061035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 470,
+   "y": 340,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 512,
+   "y": 376,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 651,
+   "y": 473.1000061035156,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 634.7999877929688,
+   "y": 575.6812744140625,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 470.6400022506714,
+   "y": 371.3000183105469,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 470,
+   "y": 340,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 560,
+   "y": 328,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 590,
+   "y": 420,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-5",
+   "x": 554,
+   "y": 406,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 480,
+   "y": 300,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 554,
+   "y": 314,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 676.7999877929688,
+   "y": 452.3562469482422,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 940,
+   "y": 440,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 1014,
+   "y": 454,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 1136.7999877929688,
+   "y": 624.9437561035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 1160,
+   "y": 440,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 1234,
+   "y": 454,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 1356.800048828125,
+   "y": 624.9437561035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 940,
+   "y": 590,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 1014,
+   "y": 604,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 1136.7999877929688,
+   "y": 407.0687561035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 480,
+   "y": 440,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 554,
+   "y": 454,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 676.7999877929688,
+   "y": 624.9437561035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-6",
+   "x": 1400,
+   "y": 760,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 125.13750076293945,
+   "y": 834.2000122070312,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 700,
+   "y": 740,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 97.92500305175781,
+   "y": 35.20000076293945,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 480,
+   "y": 320,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 775,
+   "y": 335,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 252,
+   "y": 182,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 480,
+   "y": 320,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 775,
+   "y": 335,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 252,
+   "y": 182,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 480,
+   "y": 320,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 252,
+   "y": 182,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 502,
+   "y": 382,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 775,
+   "y": 335,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "e0906-R1-8",
+   "x": 480,
+   "y": 320,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  }
+ ],
+ "motion_summary": {
+  "count": 210,
+  "page_count": 0,
+  "max_gap_ms_max": null,
+  "start_delay_max_ms": null,
+  "over_100ms": []
+ },
+ "motions": [
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 31244,
+   "duration_ms": 510,
+   "planned_ms": 510,
+   "frames": 5,
+   "start_delay_ms": 59,
+   "max_gap_ms": 117
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 43825,
+   "duration_ms": 437,
+   "planned_ms": 437,
+   "frames": 4,
+   "start_delay_ms": 77,
+   "max_gap_ms": 117
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 53289,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 3,
+   "start_delay_ms": 13,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 66649,
+   "duration_ms": 287,
+   "planned_ms": 287,
+   "frames": 3,
+   "start_delay_ms": 52,
+   "max_gap_ms": 117
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 69787,
+   "duration_ms": 272,
+   "planned_ms": 272,
+   "frames": 3,
+   "start_delay_ms": 31,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 74665,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 3,
+   "start_delay_ms": 36,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 78920,
+   "duration_ms": 297,
+   "planned_ms": 297,
+   "frames": 2,
+   "start_delay_ms": 81,
+   "max_gap_ms": 116
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 88746,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 3,
+   "start_delay_ms": 54,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 96997,
+   "duration_ms": 355,
+   "planned_ms": 355,
+   "frames": 4,
+   "start_delay_ms": 3,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 115096,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 3,
+   "start_delay_ms": 3,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 122968,
+   "duration_ms": 274,
+   "planned_ms": 274,
+   "frames": 3,
+   "start_delay_ms": 31,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 125448,
+   "duration_ms": 262,
+   "planned_ms": 262,
+   "frames": 3,
+   "start_delay_ms": 51,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 139804,
+   "duration_ms": 343,
+   "planned_ms": 343,
+   "frames": 3,
+   "start_delay_ms": 94,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 141812,
+   "duration_ms": 272,
+   "planned_ms": 272,
+   "frames": 2,
+   "start_delay_ms": 86,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 143331,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 2,
+   "start_delay_ms": 67,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-1",
+   "mode": "overlay",
+   "start_ms": 145571,
+   "duration_ms": 297,
+   "planned_ms": 297,
+   "frames": 3,
+   "start_delay_ms": 27,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 164569,
+   "duration_ms": 620,
+   "planned_ms": 620,
+   "frames": 6,
+   "start_delay_ms": 40,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 167563,
+   "duration_ms": 493,
+   "planned_ms": 493,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 493
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 175691,
+   "duration_ms": 407,
+   "planned_ms": 407,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 407
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 181684,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 182788,
+   "duration_ms": 655,
+   "planned_ms": 655,
+   "frames": 23,
+   "start_delay_ms": 154,
+   "max_gap_ms": 135
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 230844,
+   "duration_ms": 291,
+   "planned_ms": 291,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 291
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 239275,
+   "duration_ms": 565,
+   "planned_ms": 565,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 565
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 246069,
+   "duration_ms": 565,
+   "planned_ms": 565,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 565
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 249020,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 249571,
+   "duration_ms": 2713,
+   "planned_ms": 2713,
+   "frames": 93,
+   "start_delay_ms": 35,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 274732,
+   "duration_ms": 348,
+   "planned_ms": 348,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 348
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 278095,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 279738,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 285015,
+   "duration_ms": 422,
+   "planned_ms": 422,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 422
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 300019,
+   "duration_ms": 332,
+   "planned_ms": 332,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 332
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 302083,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 302648,
+   "duration_ms": 1377,
+   "planned_ms": 1377,
+   "frames": 42,
+   "start_delay_ms": 39,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 306492,
+   "duration_ms": 334,
+   "planned_ms": 334,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 334
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 314565,
+   "duration_ms": 620,
+   "planned_ms": 620,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 620
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 328721,
+   "duration_ms": 262,
+   "planned_ms": 262,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 262
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 332238,
+   "duration_ms": 288,
+   "planned_ms": 288,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 288
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 341959,
+   "duration_ms": 275,
+   "planned_ms": 275,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 275
+  },
+  {
+   "segment": "e0906-R1-2",
+   "mode": "overlay",
+   "start_ms": 346837,
+   "duration_ms": 576,
+   "planned_ms": 576,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 576
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 368536,
+   "duration_ms": 582,
+   "planned_ms": 582,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 582
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 371401,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 377651,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 378195,
+   "duration_ms": 800,
+   "planned_ms": 800,
+   "frames": 12,
+   "start_delay_ms": 213,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 382212,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 400991,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 402482,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 405627,
+   "duration_ms": 341,
+   "planned_ms": 341,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 341
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 407123,
+   "duration_ms": 266,
+   "planned_ms": 266,
+   "frames": 1,
+   "start_delay_ms": 67,
+   "max_gap_ms": 199
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 409620,
+   "duration_ms": 311,
+   "planned_ms": 311,
+   "frames": 15,
+   "start_delay_ms": 20,
+   "max_gap_ms": 57
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 429206,
+   "duration_ms": 304,
+   "planned_ms": 304,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 304
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 430401,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 435030,
+   "duration_ms": 1084,
+   "planned_ms": 1084,
+   "frames": 46,
+   "start_delay_ms": 126,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 443054,
+   "duration_ms": 620,
+   "planned_ms": 620,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 620
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 447137,
+   "duration_ms": 911,
+   "planned_ms": 911,
+   "frames": 42,
+   "start_delay_ms": 118,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 456222,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 463247,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 465895,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 482048,
+   "duration_ms": 620,
+   "planned_ms": 620,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 620
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 484612,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-3",
+   "mode": "overlay",
+   "start_ms": 493567,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-4",
+   "mode": "overlay",
+   "start_ms": 528732,
+   "duration_ms": 617,
+   "planned_ms": 617,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 617
+  },
+  {
+   "segment": "e0906-R1-4",
+   "mode": "overlay",
+   "start_ms": 540391,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-4",
+   "mode": "overlay",
+   "start_ms": 566055,
+   "duration_ms": 620,
+   "planned_ms": 620,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 620
+  },
+  {
+   "segment": "e0906-R1-4",
+   "mode": "overlay",
+   "start_ms": 571636,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-4",
+   "mode": "overlay",
+   "start_ms": 572430,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-4",
+   "mode": "overlay",
+   "start_ms": 573669,
+   "duration_ms": 921,
+   "planned_ms": 921,
+   "frames": 48,
+   "start_delay_ms": 93,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-4",
+   "mode": "overlay",
+   "start_ms": 581106,
+   "duration_ms": 329,
+   "planned_ms": 329,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 329
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 646749,
+   "duration_ms": 620,
+   "planned_ms": 620,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 620
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 649609,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 662045,
+   "duration_ms": 352,
+   "planned_ms": 352,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 352
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 663568,
+   "duration_ms": 357,
+   "planned_ms": 357,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 357
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 664195,
+   "duration_ms": 806,
+   "planned_ms": 806,
+   "frames": 24,
+   "start_delay_ms": 118,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 669219,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 689718,
+   "duration_ms": 265,
+   "planned_ms": 265,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 265
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 691382,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 699354,
+   "duration_ms": 891,
+   "planned_ms": 891,
+   "frames": 41,
+   "start_delay_ms": 141,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 707865,
+   "duration_ms": 293,
+   "planned_ms": 293,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 293
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 720626,
+   "duration_ms": 327,
+   "planned_ms": 327,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 327
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 727088,
+   "duration_ms": 269,
+   "planned_ms": 269,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 269
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 727644,
+   "duration_ms": 1070,
+   "planned_ms": 1070,
+   "frames": 40,
+   "start_delay_ms": 116,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 734295,
+   "duration_ms": 401,
+   "planned_ms": 401,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 401
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 736799,
+   "duration_ms": 418,
+   "planned_ms": 418,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 418
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 746603,
+   "duration_ms": 525,
+   "planned_ms": 525,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 525
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 752641,
+   "duration_ms": 525,
+   "planned_ms": 525,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 525
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 764602,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 768988,
+   "duration_ms": 528,
+   "planned_ms": 528,
+   "frames": 26,
+   "start_delay_ms": 87,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 771879,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 779831,
+   "duration_ms": 441,
+   "planned_ms": 441,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 441
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 782548,
+   "duration_ms": 267,
+   "planned_ms": 267,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 267
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 783147,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 784056,
+   "duration_ms": 263,
+   "planned_ms": 263,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 263
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 787763,
+   "duration_ms": 387,
+   "planned_ms": 387,
+   "frames": 14,
+   "start_delay_ms": 28,
+   "max_gap_ms": 109
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 790576,
+   "duration_ms": 515,
+   "planned_ms": 515,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 515
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 791596,
+   "duration_ms": 508,
+   "planned_ms": 508,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 508
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 804132,
+   "duration_ms": 340,
+   "planned_ms": 340,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 340
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 812385,
+   "duration_ms": 354,
+   "planned_ms": 354,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 354
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 813830,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 822479,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 823023,
+   "duration_ms": 1048,
+   "planned_ms": 1048,
+   "frames": 40,
+   "start_delay_ms": 134,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 831234,
+   "duration_ms": 274,
+   "planned_ms": 274,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 274
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 840427,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 842434,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 849307,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 849856,
+   "duration_ms": 1033,
+   "planned_ms": 1033,
+   "frames": 45,
+   "start_delay_ms": 83,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 855399,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 857393,
+   "duration_ms": 295,
+   "planned_ms": 295,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 295
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 859465,
+   "duration_ms": 309,
+   "planned_ms": 309,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 309
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 865727,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 875838,
+   "duration_ms": 266,
+   "planned_ms": 266,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 266
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 877598,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 883831,
+   "duration_ms": 275,
+   "planned_ms": 275,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 275
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 886635,
+   "duration_ms": 422,
+   "planned_ms": 422,
+   "frames": 20,
+   "start_delay_ms": 86,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 896195,
+   "duration_ms": 620,
+   "planned_ms": 620,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 620
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 897629,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 900969,
+   "duration_ms": 569,
+   "planned_ms": 569,
+   "frames": 26,
+   "start_delay_ms": 118,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 908998,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 911484,
+   "duration_ms": 268,
+   "planned_ms": 268,
+   "frames": 1,
+   "start_delay_ms": 102,
+   "max_gap_ms": 166
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 913581,
+   "duration_ms": 271,
+   "planned_ms": 271,
+   "frames": 1,
+   "start_delay_ms": 55,
+   "max_gap_ms": 216
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 921091,
+   "duration_ms": 264,
+   "planned_ms": 264,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 264
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 923164,
+   "duration_ms": 303,
+   "planned_ms": 303,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 303
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 927003,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 927551,
+   "duration_ms": 810,
+   "planned_ms": 810,
+   "frames": 32,
+   "start_delay_ms": 201,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 931893,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 933988,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 942626,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 943172,
+   "duration_ms": 912,
+   "planned_ms": 912,
+   "frames": 35,
+   "start_delay_ms": 113,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 953773,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-5",
+   "mode": "overlay",
+   "start_ms": 958890,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 970097,
+   "duration_ms": 283,
+   "planned_ms": 283,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 283
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 972250,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 973262,
+   "duration_ms": 274,
+   "planned_ms": 274,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 274
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 975327,
+   "duration_ms": 285,
+   "planned_ms": 285,
+   "frames": 15,
+   "start_delay_ms": 20,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 985276,
+   "duration_ms": 379,
+   "planned_ms": 379,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 379
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 986592,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 987495,
+   "duration_ms": 284,
+   "planned_ms": 284,
+   "frames": 1,
+   "start_delay_ms": 85,
+   "max_gap_ms": 199
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 989461,
+   "duration_ms": 293,
+   "planned_ms": 293,
+   "frames": 15,
+   "start_delay_ms": 18,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 998333,
+   "duration_ms": 278,
+   "planned_ms": 278,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 278
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 999532,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1000445,
+   "duration_ms": 284,
+   "planned_ms": 284,
+   "frames": 1,
+   "start_delay_ms": 67,
+   "max_gap_ms": 217
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1002755,
+   "duration_ms": 367,
+   "planned_ms": 367,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 367
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1004057,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1004958,
+   "duration_ms": 293,
+   "planned_ms": 293,
+   "frames": 1,
+   "start_delay_ms": 87,
+   "max_gap_ms": 206
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1006483,
+   "duration_ms": 463,
+   "planned_ms": 463,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 463
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1007887,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1008788,
+   "duration_ms": 284,
+   "planned_ms": 284,
+   "frames": 1,
+   "start_delay_ms": 74,
+   "max_gap_ms": 210
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1013898,
+   "duration_ms": 332,
+   "planned_ms": 332,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 332
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1017628,
+   "duration_ms": 409,
+   "planned_ms": 409,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 409
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1018572,
+   "duration_ms": 620,
+   "planned_ms": 620,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 620
+  },
+  {
+   "segment": "e0906-R1-6",
+   "mode": "overlay",
+   "start_ms": 1030464,
+   "duration_ms": 284,
+   "planned_ms": 284,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 284
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1065244,
+   "duration_ms": 511,
+   "planned_ms": 511,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 511
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1084375,
+   "duration_ms": 402,
+   "planned_ms": 402,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 402
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1088372,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1092056,
+   "duration_ms": 387,
+   "planned_ms": 387,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 387
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1094287,
+   "duration_ms": 383,
+   "planned_ms": 383,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 383
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1105129,
+   "duration_ms": 431,
+   "planned_ms": 431,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 431
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1107770,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1113449,
+   "duration_ms": 408,
+   "planned_ms": 408,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 408
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1127798,
+   "duration_ms": 460,
+   "planned_ms": 460,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 460
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1131809,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1134683,
+   "duration_ms": 274,
+   "planned_ms": 274,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 274
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1136033,
+   "duration_ms": 303,
+   "planned_ms": 303,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 303
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1139403,
+   "duration_ms": 392,
+   "planned_ms": 392,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 392
+  },
+  {
+   "segment": "e0906-R1-7",
+   "mode": "overlay",
+   "start_ms": 1148627,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1179847,
+   "duration_ms": 612,
+   "planned_ms": 612,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 612
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1180982,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1182621,
+   "duration_ms": 593,
+   "planned_ms": 593,
+   "frames": 1,
+   "start_delay_ms": 2,
+   "max_gap_ms": 591
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1193323,
+   "duration_ms": 538,
+   "planned_ms": 538,
+   "frames": 1,
+   "start_delay_ms": 16,
+   "max_gap_ms": 522
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1196918,
+   "duration_ms": 532,
+   "planned_ms": 532,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 532
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1197466,
+   "duration_ms": 1100,
+   "planned_ms": 1100,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 1100
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1200177,
+   "duration_ms": 388,
+   "planned_ms": 388,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 388
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1204279,
+   "duration_ms": 557,
+   "planned_ms": 557,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 557
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1205140,
+   "duration_ms": 836,
+   "planned_ms": 836,
+   "frames": 27,
+   "start_delay_ms": 299,
+   "max_gap_ms": 37
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1208936,
+   "duration_ms": 589,
+   "planned_ms": 589,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 589
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1213005,
+   "duration_ms": 416,
+   "planned_ms": 416,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 416
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1214448,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1222159,
+   "duration_ms": 329,
+   "planned_ms": 329,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 329
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1222723,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1223608,
+   "duration_ms": 295,
+   "planned_ms": 295,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 295
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1227362,
+   "duration_ms": 509,
+   "planned_ms": 509,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 509
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1228789,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1229267,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1234870,
+   "duration_ms": 347,
+   "planned_ms": 347,
+   "frames": 19,
+   "start_delay_ms": 1,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1243077,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 15,
+   "start_delay_ms": 10,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1244889,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 15,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1245412,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1252573,
+   "duration_ms": 603,
+   "planned_ms": 603,
+   "frames": 1,
+   "start_delay_ms": 497,
+   "max_gap_ms": 106
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1260586,
+   "duration_ms": 474,
+   "planned_ms": 474,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 474
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1261281,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1264662,
+   "duration_ms": 409,
+   "planned_ms": 409,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 409
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1265288,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1269379,
+   "duration_ms": 332,
+   "planned_ms": 332,
+   "frames": 19,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1269949,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 4,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1275453,
+   "duration_ms": 617,
+   "planned_ms": 617,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 617
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1284907,
+   "duration_ms": 620,
+   "planned_ms": 620,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 620
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1285746,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1288829,
+   "duration_ms": 347,
+   "planned_ms": 347,
+   "frames": 20,
+   "start_delay_ms": 6,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1293100,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 15,
+   "start_delay_ms": 2,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1295669,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 33,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1301467,
+   "duration_ms": 279,
+   "planned_ms": 279,
+   "frames": 16,
+   "start_delay_ms": 1,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1307699,
+   "duration_ms": 279,
+   "planned_ms": 279,
+   "frames": 15,
+   "start_delay_ms": 19,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1313430,
+   "duration_ms": 329,
+   "planned_ms": 329,
+   "frames": 20,
+   "start_delay_ms": 4,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1314007,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1315982,
+   "duration_ms": 299,
+   "planned_ms": 299,
+   "frames": 13,
+   "start_delay_ms": 2,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1316541,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 10,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "e0906-R1-8",
+   "mode": "overlay",
+   "start_ms": 1322491,
+   "duration_ms": 603,
+   "planned_ms": 603,
+   "frames": 2,
+   "start_delay_ms": 10,
+   "max_gap_ms": 450
+  },
+  {
+   "segment": "e0906-R1-9",
+   "mode": "overlay",
+   "start_ms": 1323952,
+   "duration_ms": 267,
+   "planned_ms": 267,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 267
+  },
+  {
+   "segment": "e0906-R1-9",
+   "mode": "overlay",
+   "start_ms": 1326612,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "e0906-R1-9",
+   "mode": "overlay",
+   "start_ms": 1329485,
+   "duration_ms": 479,
+   "planned_ms": 479,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 479
+  },
+  {
+   "segment": "e0906-R1-9",
+   "mode": "overlay",
+   "start_ms": 1331813,
+   "duration_ms": 262,
+   "planned_ms": 262,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 262
+  },
+  {
+   "segment": "e0906-R1-9",
+   "mode": "overlay",
+   "start_ms": 1351048,
+   "duration_ms": 369,
+   "planned_ms": 369,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 369
+  }
+ ],
+ "decode": "passed",
+ "stream_end_s": {
+  "v": 1355.467,
+  "a": 1355.467
+ },
+ "seams": [
+  {
+   "번호": 1,
+   "시각": "02:36.900",
+   "앞": "e0906-R1-1@156904",
+   "뒤": "e0906-R1-2@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    69,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.006,
+   "바뀐영역": [
+    1076,
+    220,
+    1340,
+    752
+   ],
+   "화면_ok": true,
+   "그림": "이음새_01.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 2,
+   "시각": "05:55.867",
+   "앞": "e0906-R1-2@198958",
+   "뒤": "e0906-R1-3@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    7648,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.0,
+   "바뀐영역": null,
+   "화면_ok": true,
+   "그림": "이음새_02.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 3,
+   "시각": "08:19.900",
+   "앞": "e0906-R1-3@144037",
+   "뒤": "e0906-R1-4@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    5263,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.299,
+   "바뀐영역": [
+    352,
+    116,
+    592,
+    236
+   ],
+   "화면_ok": true,
+   "그림": "이음새_03.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 4,
+   "시각": "10:29.300",
+   "앞": "e0906-R1-4@129396",
+   "뒤": "e0906-R1-5@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    26656,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0622,
+   "소리시작_어긋남_ms": [
+    -0.0
+   ],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.008,
+   "바뀐영역": [
+    864,
+    252,
+    1544,
+    372
+   ],
+   "화면_ok": true,
+   "그림": "이음새_04.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 5,
+   "시각": "16:02.533",
+   "앞": "e0906-R1-5@333244",
+   "뒤": "e0906-R1-6@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    2599,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.0,
+   "바뀐영역": null,
+   "화면_ok": true,
+   "그림": "이음새_05.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 6,
+   "시각": "17:15.500",
+   "앞": "e0906-R1-6@72952",
+   "뒤": "e0906-R1-7@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    3955,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.0,
+   "바뀐영역": null,
+   "화면_ok": true,
+   "그림": "이음새_06.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 7,
+   "시각": "19:34.567",
+   "앞": "e0906-R1-7@139065",
+   "뒤": "e0906-R1-8@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    11066,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.0,
+   "바뀐영역": null,
+   "화면_ok": true,
+   "그림": "이음새_07.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 8,
+   "시각": "22:03.900",
+   "앞": "e0906-R1-8@149336",
+   "뒤": "e0906-R1-9@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    650,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0153,
+   "소리시작_어긋남_ms": [
+    6.1
+   ],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.001,
+   "바뀐영역": [
+    252,
+    240,
+    256,
+    244
+   ],
+   "화면_ok": true,
+   "그림": "이음새_08.jpg",
+   "허용": false,
+   "판정": "통과"
+  }
+ ],
+ "voice": "config audio 캐시",
+ "revoiced": [],
+ "not_verified": [
+  "직접 청취",
+  "사용자 재생 확인"
+ ],
+ "이름": "통합_09_06_R1",
+ "도구": "bpmn",
+ "crf": 18,
+ "fps": 30,
+ "size": [
+  1920,
+  1080
+ ],
+ "origin": {
+  "명세": [
+   "e0906-R1-1",
+   "e0906-R1-2",
+   "e0906-R1-3",
+   "e0906-R1-4",
+   "e0906-R1-5",
+   "e0906-R1-6",
+   "e0906-R1-7",
+   "e0906-R1-8",
+   "e0906-R1-9"
+  ]
+ },
+ "음성교체": [],
+ "조각": [
+  {
+   "키": "bb5777df1ee57582ee819c71",
+   "도구": "bpmn",
+   "take": "e0906-R1-1",
+   "from_ms": 0.0,
+   "to_ms": 156904.0,
+   "frames": 4707,
+   "mode": "overlay",
+   "part": 1,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 156904,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    69
+   ],
+   "cues": [
+    {
+     "id": "nc0101",
+     "text": "이번 시간에는 쿨러 성능 저하 경보가 울렸을 때 누가 무슨 일을 하는지 BPMN으로 그려 볼게요. 이번에 그린 그림은 나중에 포털에 넣어서 1호기에서 울리는 경보를 처리하는 데 쓸 거예요. 그러니 다 그리셨으면 저하고 같이 파일로 꼭 받아 두세요.",
+     "time": 15,
+     "duration": 18240,
+     "actionStart": 16,
+     "actionEnd": 16519,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "nc0102",
+     "text": "이론에서 다 그린 그림을 한번 봤죠. 그 그림은 잠깐 덮어 두고, 우리가 그때 다섯 가지를 물어보고 정해 둔 답만 가지고 그려 보겠습니다. 저는 이렇게 메모장에 다섯 줄로 적어 놨어요. 여러분도 같이 적어 보세요. 그림 그리는 창은 크게 쓰는 게 좋으니까, 종이에 적어서 옆에 놓으셔도 됩니다.",
+     "time": 19559,
+     "duration": 22960,
+     "actionStart": 19560,
+     "actionEnd": 31765,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "nc0103",
+     "text": "첫 번째, 무슨 일이 생기면 시작하나요? 쿨러 성능 저하 경보가 울리면 시작합니다. 이게 시작 조건이에요. 두 번째, 그때 무엇을 받나요? 어느 설비에서 무슨 경보가 울렸는지, 그때 잰 값이 얼마였는지를 받습니다. 이게 입력이고요.",
+     "time": 43818,
+     "duration": 21520,
+     "actionStart": 43819,
+     "actionEnd": 53558,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "nc0104",
+     "text": "세 번째, 누가 무엇을 맡나요? AI 에이전트가 원인을 진단해서 조치를 제안합니다. 그러면 운전원이 그걸 보고 승인할지 반려할지 정해요. 승인이 나면 시스템이 냉각 명령을 보내고 결과를 보고합니다. 반려하면 반려했다고 보고하고요. 여기 하나 더 적어 주세요. 10분이 지나도 운전원이 답을 안 하면 생산관리자에게 알리고, 운전원의 답은 계속 기다립니다.",
+     "time": 66638,
+     "duration": 29040,
+     "actionStart": 66638,
+     "actionEnd": 89046,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "nc0105",
+     "text": "네 번째, 일을 하고 나면 무엇이 남나요? 에이전트의 판단 기록과 시스템이 보낸 결과 보고가 남습니다. 이게 출력이에요. 입력과 출력은 이렇게 적어 두고, 그림에는 따로 그리지 않아도 된다고 했죠.",
+     "time": 96989,
+     "duration": 16800,
+     "actionStart": 96989,
+     "actionEnd": 107830,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "nc0106",
+     "text": "다섯 번째, 언제 끝났다고 보나요? 결과를 보고했을 때예요. 이게 완료 조건입니다. 조치까지 했으면 ‘처리 완료’, 반려했으면 ‘반려 종결’로 끝나요. 온도를 다시 재는 일하고 정비 요청을 등록하는 일은 9회차 마지막 실습에서 넣을 거라서 이번에는 빼 뒀습니다.",
+     "time": 115090,
+     "duration": 22179,
+     "actionStart": 115091,
+     "actionEnd": 128879,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "nc0107",
+     "text": "자, 메모해 둔 세 번째 줄을 보세요. 에이전트가 제안하면 운전원이 보고, 그다음에는 시스템이 할 일이 있죠. 이렇게 맡는 쪽이 세 군데나 되니까, 이번에는 그림을 보자마자 누구 차례인지 알 수 있게 줄부터 나눠 보겠습니다.",
+     "time": 138572,
+     "duration": 17920,
+     "actionStart": 138573,
+     "actionEnd": 145884,
+     "commit": null,
+     "segment": 1
+    }
+   ],
+   "motions": [
+    {
+     "start": 31244,
+     "end": 31754,
+     "glide": 31244,
+     "planned_ms": 510,
+     "start_delay_ms": 59,
+     "max_gap_ms": 117,
+     "frames": 5
+    },
+    {
+     "start": 43825,
+     "end": 44262,
+     "glide": 43825,
+     "planned_ms": 437,
+     "start_delay_ms": 77,
+     "max_gap_ms": 117,
+     "frames": 4
+    },
+    {
+     "start": 53289,
+     "end": 53549,
+     "glide": 53289,
+     "planned_ms": 260,
+     "start_delay_ms": 13,
+     "max_gap_ms": 100,
+     "frames": 3
+    },
+    {
+     "start": 66649,
+     "end": 66936,
+     "glide": 66649,
+     "planned_ms": 287,
+     "start_delay_ms": 52,
+     "max_gap_ms": 117,
+     "frames": 3
+    },
+    {
+     "start": 69787,
+     "end": 70059,
+     "glide": 69787,
+     "planned_ms": 272,
+     "start_delay_ms": 31,
+     "max_gap_ms": 100,
+     "frames": 3
+    },
+    {
+     "start": 74665,
+     "end": 74925,
+     "glide": 74665,
+     "planned_ms": 260,
+     "start_delay_ms": 36,
+     "max_gap_ms": 100,
+     "frames": 3
+    },
+    {
+     "start": 78920,
+     "end": 79217,
+     "glide": 78920,
+     "planned_ms": 297,
+     "start_delay_ms": 81,
+     "max_gap_ms": 116,
+     "frames": 2
+    },
+    {
+     "start": 88746,
+     "end": 89006,
+     "glide": 88746,
+     "planned_ms": 260,
+     "start_delay_ms": 54,
+     "max_gap_ms": 100,
+     "frames": 3
+    },
+    {
+     "start": 96997,
+     "end": 97352,
+     "glide": 96997,
+     "planned_ms": 355,
+     "start_delay_ms": 3,
+     "max_gap_ms": 100,
+     "frames": 4
+    },
+    {
+     "start": 115096,
+     "end": 115356,
+     "glide": 115096,
+     "planned_ms": 260,
+     "start_delay_ms": 3,
+     "max_gap_ms": 100,
+     "frames": 3
+    },
+    {
+     "start": 122968,
+     "end": 123242,
+     "glide": 122968,
+     "planned_ms": 274,
+     "start_delay_ms": 31,
+     "max_gap_ms": 100,
+     "frames": 3
+    },
+    {
+     "start": 125448,
+     "end": 125710,
+     "glide": 125448,
+     "planned_ms": 262,
+     "start_delay_ms": 51,
+     "max_gap_ms": 100,
+     "frames": 3
+    },
+    {
+     "start": 139804,
+     "end": 140147,
+     "glide": 139804,
+     "planned_ms": 343,
+     "start_delay_ms": 94,
+     "max_gap_ms": 100,
+     "frames": 3
+    },
+    {
+     "start": 141812,
+     "end": 142084,
+     "glide": 141812,
+     "planned_ms": 272,
+     "start_delay_ms": 86,
+     "max_gap_ms": 100,
+     "frames": 2
+    },
+    {
+     "start": 143331,
+     "end": 143591,
+     "glide": 143331,
+     "planned_ms": 260,
+     "start_delay_ms": 67,
+     "max_gap_ms": 100,
+     "frames": 2
+    },
+    {
+     "start": 145571,
+     "end": 145868,
+     "glide": 145571,
+     "planned_ms": 297,
+     "start_delay_ms": 27,
+     "max_gap_ms": 100,
+     "frames": 3
+    }
+   ],
+   "clicks": [],
+   "highlights": [
+    {
+     "cue": "nc0103",
+     "shape": "band",
+     "rects": [
+      [
+       726.8,
+       80.4,
+       568,
+       42.4
+      ]
+     ],
+     "start": 44280,
+     "end": 53558
+    },
+    {
+     "cue": "nc0103",
+     "shape": "band",
+     "rects": [
+      [
+       726.8,
+       157.2,
+       533.6,
+       42.4
+      ]
+     ],
+     "start": 53558,
+     "end": 66949
+    },
+    {
+     "cue": "nc0104",
+     "shape": "box",
+     "rects": [
+      [
+       723.8,
+       231,
+       779.6,
+       202
+      ]
+     ],
+     "start": 66949,
+     "end": 70072
+    },
+    {
+     "cue": "nc0104",
+     "shape": "band",
+     "rects": [
+      [
+       758,
+       272.4,
+       385.6,
+       42.4
+      ]
+     ],
+     "start": 70072,
+     "end": 74940
+    },
+    {
+     "cue": "nc0104",
+     "shape": "band",
+     "rects": [
+      [
+       758,
+       310.8,
+       446.4,
+       42.4
+      ]
+     ],
+     "start": 74940,
+     "end": 79237
+    },
+    {
+     "cue": "nc0104",
+     "shape": "band",
+     "rects": [
+      [
+       758,
+       349.2,
+       686.4,
+       42.4
+      ]
+     ],
+     "start": 79237,
+     "end": 89046
+    },
+    {
+     "cue": "nc0104",
+     "shape": "band",
+     "rects": [
+      [
+       758,
+       387.6,
+       742.4,
+       42.4
+      ]
+     ],
+     "start": 89046,
+     "end": 97372
+    },
+    {
+     "cue": "nc0105",
+     "shape": "band",
+     "rects": [
+      [
+       726.8,
+       464.4,
+       391.2,
+       42.4
+      ]
+     ],
+     "start": 97372,
+     "end": 107830
+    },
+    {
+     "cue": "nc0105",
+     "shape": "band",
+     "rects": [
+      [
+       726.8,
+       157.2,
+       533.6,
+       42.4
+      ],
+      [
+       726.8,
+       464.4,
+       391.2,
+       42.4
+      ]
+     ],
+     "start": 107830,
+     "end": 115362
+    },
+    {
+     "cue": "nc0106",
+     "shape": "box",
+     "rects": [
+      [
+       723.8,
+       538.2,
+       438,
+       86.8
+      ]
+     ],
+     "start": 115362,
+     "end": 123250
+    },
+    {
+     "cue": "nc0106",
+     "shape": "band",
+     "rects": [
+      [
+       766,
+       579.6,
+       132,
+       42.4
+      ]
+     ],
+     "start": 123250,
+     "end": 125715
+    },
+    {
+     "cue": "nc0106",
+     "shape": "band",
+     "rects": [
+      [
+       918,
+       579.6,
+       136,
+       42.4
+      ]
+     ],
+     "start": 125715,
+     "end": 128879
+    },
+    {
+     "cue": "nc0107",
+     "shape": "box",
+     "rects": [
+      [
+       723.8,
+       231,
+       779.6,
+       202
+      ]
+     ],
+     "start": 140158,
+     "end": 142090
+    },
+    {
+     "cue": "nc0107",
+     "shape": "band",
+     "rects": [
+      [
+       758,
+       272.4,
+       385.6,
+       42.4
+      ]
+     ],
+     "start": 142090,
+     "end": 156492
+    },
+    {
+     "cue": "nc0107",
+     "shape": "band",
+     "rects": [
+      [
+       758,
+       310.8,
+       446.4,
+       42.4
+      ]
+     ],
+     "start": 143599,
+     "end": 156492
+    },
+    {
+     "cue": "nc0107",
+     "shape": "band",
+     "rects": [
+      [
+       758,
+       349.2,
+       686.4,
+       42.4
+      ]
+     ],
+     "start": 145884,
+     "end": 156492
+    }
+   ]
+  },
+  {
+   "키": "084ee2f27f65e4d821c06a66",
+   "도구": "bpmn",
+   "take": "e0906-R1-2",
+   "from_ms": 0.0,
+   "to_ms": 198958.0,
+   "frames": 5969,
+   "mode": "overlay",
+   "part": 2,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 198958,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    7648
+   ],
+   "cues": [
+    {
+     "id": "nc0201",
+     "text": "demo.bpmn.io를 열고 왼쪽 아래에 있는 더하기를 눌러 주세요. 새 그림에 시작 이벤트가 하나 나와 있죠. 여기다 세 줄을 그려 볼게요.",
+     "time": 1904,
+     "duration": 13768,
+     "actionStart": 1905,
+     "actionEnd": 11167,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "nc0202",
+     "text": "왼쪽 도구 줄 아래쪽에 가로로 긴 네모가 있어요. 왼쪽 끝에 세로줄이 하나 그어진 네모예요. 이걸 누르고 종이 위로 가져오세요. 시작 이벤트가 상자 안에 들어오게 자리를 잡고 한 번 누릅니다. 이게 레인을 전부 감싸고 있는 큰 상자, 풀이에요.",
+     "time": 16985,
+     "duration": 21317,
+     "actionStart": 16986,
+     "actionEnd": 32210,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "nc0203",
+     "text": "상자 왼쪽 끝에 이름을 적는 칸이 열렸네요. ‘내 쿨러 경보’라고 적고 엔터를 쳐 주세요. 나중에 포털에 넣으면 여기 적은 이름이 그대로 나옵니다. 포털에는 쿨러 경보를 처리하던 그림이 이미 하나 있어서, 우리가 그린 걸 쉽게 찾으려고 앞에 ‘내’를 붙였어요.",
+     "time": 39611,
+     "duration": 20664,
+     "actionStart": 39612,
+     "actionEnd": 46184,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "nc0204",
+     "text": "이제 이 상자를 세 줄로 나눌 건데, 지금 나누면 한 줄에 작업 하나 그려 넣기도 빠듯하겠죠. 상자부터 좀 키울게요. 상자 모서리하고 선 한가운데에 파란 점들이 보이시죠? 안 보이면 상자를 한 번 누르면 나옵니다.",
+     "time": 61580,
+     "duration": 18000,
+     "actionStart": 61581,
+     "actionEnd": 74253,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "nc0205",
+     "text": "창이 작은 분은 화면 오른쪽 아래에 있는 빼기를 한두 번 눌러서 먼저 조금 줄여 놓으세요. 이제 상자 오른쪽 아래 모서리에 있는 파란 점을 잡고 끌어 주세요. 오른쪽으로는 화면 끝에 가깝게 끌되, 상자 옆에 작은 그림들이 나올 자리는 조금 남겨 두시고요. 아래로는 화면의 절반을 조금 넘게까지요. 혹시 상자 크기는 그대로인데 상자가 통째로 따라오면, 안쪽을 잡으신 거예요. 그럴 때는 모서리의 파란 점을 다시 잡아 보세요.",
+     "time": 80894,
+     "duration": 34274,
+     "actionStart": 80894,
+     "actionEnd": 95906,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "nc0206",
+     "text": "상자 오른쪽 위에 작은 그림들이 몇 개 있죠. 그 가운데 가로로 세 칸이 나 있는 그림을 누르세요. 상자 안이 같은 크기로 세 줄로 나뉘었네요. 이 한 줄 한 줄이 레인입니다.",
+     "time": 116475,
+     "duration": 14499,
+     "actionStart": 116476,
+     "actionEnd": 128555,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "nc0207",
+     "text": "맨 아랫줄은 좀 더 넓게 쓸 거예요. 여기에 승인했을 때 할 일하고 반려했을 때 할 일을 위아래로 그려 넣을 거거든요. 상자 맨 아래 선 한가운데에 있는 파란 점을 잡고 아래로 끌어 주세요. 위에 있는 두 줄은 그대로고 맨 아랫줄만 넓어졌죠.",
+     "time": 132274,
+     "duration": 19671,
+     "actionStart": 132275,
+     "actionEnd": 149936,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "nc0208",
+     "text": "이제 줄마다 누가 하는 일인지 적어 볼게요. 맨 윗줄 왼쪽 끝을 두 번 누르세요. 큰 상자에 적은 ‘내 쿨러 경보’ 바로 오른쪽이에요. ‘AI 에이전트’라고 적고 엔터를 칩니다.",
+     "time": 153955,
+     "duration": 15648,
+     "actionStart": 153956,
+     "actionEnd": 168537,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "nc0209",
+     "text": "같은 방법으로 가운데 줄 왼쪽 끝에는 ‘담당자’, 맨 아랫줄 왼쪽 끝에는 ‘시스템’이라고 적어 주세요.",
+     "time": 170914,
+     "duration": 9200,
+     "actionStart": 170915,
+     "actionEnd": 177927,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "nc0210",
+     "text": "지금 사람이 맡는 일은 운전원 승인 하나인데, 줄 이름은 좀 넓게 ‘담당자’라고 적었어요. 이 그림에서 사람이 하는 일은 다 여기에 놓기로 했죠. 나중에 생산팀 승인도 받아야 한다면 그 작업도 여기 놓으면 됩니다.",
+     "time": 181427,
+     "duration": 17120,
+     "actionStart": 181429,
+     "actionEnd": 190533,
+     "commit": null,
+     "segment": 2
+    }
+   ],
+   "motions": [
+    {
+     "start": 7669,
+     "end": 8289,
+     "glide": 7669,
+     "planned_ms": 620,
+     "start_delay_ms": 40,
+     "max_gap_ms": 100,
+     "frames": 6
+    },
+    {
+     "start": 10663,
+     "end": 11156,
+     "glide": 10663,
+     "planned_ms": 493,
+     "start_delay_ms": null,
+     "max_gap_ms": 493,
+     "frames": 0
+    },
+    {
+     "start": 18791,
+     "end": 19198,
+     "glide": 18791,
+     "planned_ms": 407,
+     "start_delay_ms": null,
+     "max_gap_ms": 407,
+     "frames": 0
+    },
+    {
+     "start": 24784,
+     "end": 25044,
+     "glide": 24784,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 25888,
+     "end": 26543,
+     "glide": 25888,
+     "planned_ms": 655,
+     "start_delay_ms": 154,
+     "max_gap_ms": 135,
+     "frames": 23
+    },
+    {
+     "start": 73944,
+     "end": 74235,
+     "glide": 73944,
+     "planned_ms": 291,
+     "start_delay_ms": null,
+     "max_gap_ms": 291,
+     "frames": 0
+    },
+    {
+     "start": 82375,
+     "end": 82940,
+     "glide": 82375,
+     "planned_ms": 565,
+     "start_delay_ms": null,
+     "max_gap_ms": 565,
+     "frames": 0
+    },
+    {
+     "start": 89169,
+     "end": 89734,
+     "glide": 89169,
+     "planned_ms": 565,
+     "start_delay_ms": null,
+     "max_gap_ms": 565,
+     "frames": 0
+    },
+    {
+     "start": 92120,
+     "end": 92380,
+     "glide": 92120,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 92671,
+     "end": 95384,
+     "glide": 92671,
+     "planned_ms": 2713,
+     "start_delay_ms": 35,
+     "max_gap_ms": 67,
+     "frames": 93
+    },
+    {
+     "start": 117832,
+     "end": 118180,
+     "glide": 117832,
+     "planned_ms": 348,
+     "start_delay_ms": null,
+     "max_gap_ms": 348,
+     "frames": 0
+    },
+    {
+     "start": 121195,
+     "end": 121455,
+     "glide": 121195,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 122838,
+     "end": 123098,
+     "glide": 122838,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 128115,
+     "end": 128537,
+     "glide": 128115,
+     "planned_ms": 422,
+     "start_delay_ms": null,
+     "max_gap_ms": 422,
+     "frames": 0
+    },
+    {
+     "start": 143119,
+     "end": 143451,
+     "glide": 143119,
+     "planned_ms": 332,
+     "start_delay_ms": null,
+     "max_gap_ms": 332,
+     "frames": 0
+    },
+    {
+     "start": 145183,
+     "end": 145443,
+     "glide": 145183,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 145748,
+     "end": 147125,
+     "glide": 145748,
+     "planned_ms": 1377,
+     "start_delay_ms": 39,
+     "max_gap_ms": 50,
+     "frames": 42
+    },
+    {
+     "start": 149592,
+     "end": 149926,
+     "glide": 149592,
+     "planned_ms": 334,
+     "start_delay_ms": null,
+     "max_gap_ms": 334,
+     "frames": 0
+    },
+    {
+     "start": 157665,
+     "end": 158285,
+     "glide": 157665,
+     "planned_ms": 620,
+     "start_delay_ms": null,
+     "max_gap_ms": 620,
+     "frames": 0
+    },
+    {
+     "start": 171821,
+     "end": 172083,
+     "glide": 171821,
+     "planned_ms": 262,
+     "start_delay_ms": null,
+     "max_gap_ms": 262,
+     "frames": 0
+    },
+    {
+     "start": 175338,
+     "end": 175626,
+     "glide": 175338,
+     "planned_ms": 288,
+     "start_delay_ms": null,
+     "max_gap_ms": 288,
+     "frames": 0
+    },
+    {
+     "start": 185059,
+     "end": 185334,
+     "glide": 185059,
+     "planned_ms": 275,
+     "start_delay_ms": null,
+     "max_gap_ms": 275,
+     "frames": 0
+    },
+    {
+     "start": 189937,
+     "end": 190513,
+     "glide": 189937,
+     "planned_ms": 576,
+     "start_delay_ms": null,
+     "max_gap_ms": 576,
+     "frames": 0
+    }
+   ],
+   "clicks": [
+    {
+     "x": 76.2249984741211,
+     "y": 835.2000122070312,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 33.799999713897705,
+     "y": 596.6000366210938,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 500,
+     "y": 250,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 712,
+     "y": 318,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1478,
+     "y": 92,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 768,
+     "y": 536,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 150,
+     "y": 140,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 150,
+     "y": 296,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 150,
+     "y": 517,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "nc0201",
+     "shape": "box",
+     "rects": [
+      [
+       151,
+       77,
+       46,
+       46
+      ]
+     ],
+     "start": 11167,
+     "end": 19209
+    },
+    {
+     "cue": "nc0202",
+     "shape": "box",
+     "rects": [
+      [
+       9,
+       568.6,
+       52.8,
+       56
+      ]
+     ],
+     "start": 19209,
+     "end": 24784
+    },
+    {
+     "cue": "nc0203",
+     "shape": "box",
+     "rects": [
+      [
+       101,
+       57,
+       40,
+       260
+      ]
+     ],
+     "start": 40776,
+     "end": 43283
+    },
+    {
+     "cue": "nc0204",
+     "shape": "circle",
+     "rects": [
+      [
+       88.5,
+       44.5,
+       23,
+       23
+      ],
+      [
+       394.5,
+       44.5,
+       23,
+       23
+      ],
+      [
+       700.5,
+       44.5,
+       23,
+       23
+      ],
+      [
+       88.5,
+       175.5,
+       23,
+       23
+      ],
+      [
+       700.5,
+       175.5,
+       23,
+       23
+      ],
+      [
+       88.5,
+       306.5,
+       23,
+       23
+      ],
+      [
+       394.5,
+       306.5,
+       23,
+       23
+      ],
+      [
+       700.5,
+       306.5,
+       23,
+       23
+      ]
+     ],
+     "start": 74253,
+     "end": 82950
+    },
+    {
+     "cue": "nc0205",
+     "shape": "box",
+     "rects": [
+      [
+       1493.2,
+       737.2,
+       32,
+       36
+      ]
+     ],
+     "start": 82950,
+     "end": 89739
+    },
+    {
+     "cue": "nc0205",
+     "shape": "circle",
+     "rects": [
+      [
+       700.5,
+       306.5,
+       23,
+       23
+      ]
+     ],
+     "start": 89739,
+     "end": 92120
+    },
+    {
+     "cue": "nc0206",
+     "shape": "box",
+     "rects": [
+      [
+       1436,
+       50,
+       84,
+       156
+      ]
+     ],
+     "start": 118188,
+     "end": 121468
+    },
+    {
+     "cue": "nc0206",
+     "shape": "box",
+     "rects": [
+      [
+       1462,
+       76,
+       32,
+       32
+      ]
+     ],
+     "start": 121468,
+     "end": 122838
+    },
+    {
+     "cue": "nc0206",
+     "shape": "box",
+     "rects": [
+      [
+       170,
+       70,
+       1252,
+       140
+      ],
+      [
+       170,
+       226,
+       1252,
+       140
+      ],
+      [
+       170,
+       382,
+       1252,
+       140
+      ]
+     ],
+     "start": 128555,
+     "end": 132287
+    },
+    {
+     "cue": "nc0207",
+     "shape": "box",
+     "rects": [
+      [
+       170,
+       382,
+       1252,
+       140
+      ]
+     ],
+     "start": 132287,
+     "end": 143472
+    },
+    {
+     "cue": "nc0207",
+     "shape": "circle",
+     "rects": [
+      [
+       756.5,
+       524.5,
+       23,
+       23
+      ]
+     ],
+     "start": 143472,
+     "end": 145183
+    },
+    {
+     "cue": "nc0207",
+     "shape": "box",
+     "rects": [
+      [
+       170,
+       382,
+       1252,
+       270
+      ]
+     ],
+     "start": 149936,
+     "end": 157665
+    },
+    {
+     "cue": "nc0210",
+     "shape": "box",
+     "rects": [
+      [
+       136,
+       218,
+       32,
+       156
+      ]
+     ],
+     "start": 185346,
+     "end": 190533
+    },
+    {
+     "cue": "nc0210",
+     "shape": "box",
+     "rects": [
+      [
+       170,
+       226,
+       1252,
+       140
+      ]
+     ],
+     "start": 190533,
+     "end": 198547
+    }
+   ]
+  },
+  {
+   "키": "0250bd829e700599d07fafaa",
+   "도구": "bpmn",
+   "take": "e0906-R1-3",
+   "from_ms": 0.0,
+   "to_ms": 144037.0,
+   "frames": 4321,
+   "mode": "overlay",
+   "part": 3,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 144037,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    5263
+   ],
+   "cues": [
+    {
+     "id": "nc0301",
+     "text": "이제 메모해 둔 첫 번째 줄, 시작 조건을 볼게요. 쿨러 성능 저하 경보가 울리면 시작하죠. 그 소식을 받아서 제일 먼저 일하는 게 AI 에이전트예요. 그러니까 시작 이벤트를 맨 윗줄에 놓겠습니다. 왼쪽에 적어 둔 줄 이름하고 겹치지 않게 오른쪽으로 조금 옮겨 주세요.",
+     "time": 1906,
+     "duration": 22623,
+     "actionStart": 1907,
+     "actionEnd": 23661,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "nc0302",
+     "text": "동그라미를 두 번 누르고 ‘쿨러 성능 저하 경보’라고 적은 다음에 엔터를 칩니다.",
+     "time": 25840,
+     "duration": 6960,
+     "actionStart": 25841,
+     "actionEnd": 31321,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "nc0303",
+     "text": "휴학 신청을 그릴 때는 시작 이벤트 안을 비워 뒀죠. 이번에는 밖에서 경보가 들어오면 시작한다는 표시까지 넣어 줄게요. 방금 이름을 적은 동그라미 옆에서 스패너를 누르세요.",
+     "time": 34103,
+     "duration": 13559,
+     "actionStart": 34104,
+     "actionEnd": 47526,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "nc0304",
+     "text": "목록에서 Message start event를 고르세요. 동그라미 안에 봉투가 하나 생겼죠. 나중에 포털에서 이 그림을 읽을 때 이 봉투를 보고 경보가 오면 시작하는 일이라는 걸 알아봅니다.",
+     "time": 48967,
+     "duration": 14800,
+     "actionStart": 48967,
+     "actionEnd": 54071,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "nc0305",
+     "text": "그다음에는 메모의 맨 마지막 줄을 볼게요. 끝나는 모습이 두 가지였죠. 왼쪽 도구 줄에서 테두리가 굵은 동그라미를 누르세요. 맨 아래에 있는 시스템 줄로 가서, 오른쪽 끝 위쪽에 하나 놓습니다. ‘처리 완료’라고 적어 주세요.",
+     "time": 65772,
+     "duration": 19436,
+     "actionStart": 65773,
+     "actionEnd": 83160,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "nc0306",
+     "text": "왼쪽에서 굵은 동그라미를 한 번 더 누르고, 이번에는 처리 완료 바로 아래에 놓을게요. 같은 시스템 줄 안에 있어야 해요. 이름은 ‘반려 종결’입니다.",
+     "time": 86513,
+     "duration": 12080,
+     "actionStart": 86514,
+     "actionEnd": 97219,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "nc0307",
+     "text": "이렇게 끝부터 놓고 나니까 어디까지 그려야 하는지 눈에 들어오죠. 처음부터 순서대로 그리다 보면 승인한 길은 끝까지 다 그리고도 반려한 길은 그리다 마는 경우가 있어요. 끝 이벤트를 두 개 놓아 두면 아직 화살표가 안 들어온 쪽이 금방 보입니다.",
+     "time": 99905,
+     "duration": 19175,
+     "actionStart": 99906,
+     "actionEnd": 113302,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "nc0308",
+     "text": "이제 시작 이벤트로 돌아가서 첫 번째 작업까지 같이 그려 볼게요. 봉투가 든 동그라미를 누르고 옆에 나온 네모를 누르세요. ‘진단 · 조치 제안’이라고 적습니다. 가운데 점은 안 찍으셔도 돼요. 에이전트가 경보가 울린 원인을 진단하고 어떤 조치를 하면 좋을지 제안하는 일이에요.",
+     "time": 120387,
+     "duration": 23224,
+     "actionStart": 120388,
+     "actionEnd": 137980,
+     "commit": null,
+     "segment": 3
+    }
+   ],
+   "motions": [
+    {
+     "start": 12669,
+     "end": 13251,
+     "glide": 12669,
+     "planned_ms": 582,
+     "start_delay_ms": null,
+     "max_gap_ms": 582,
+     "frames": 0
+    },
+    {
+     "start": 15534,
+     "end": 15794,
+     "glide": 15534,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 21784,
+     "end": 22044,
+     "glide": 21784,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 22328,
+     "end": 23128,
+     "glide": 22328,
+     "planned_ms": 800,
+     "start_delay_ms": 213,
+     "max_gap_ms": 83,
+     "frames": 12
+    },
+    {
+     "start": 26345,
+     "end": 26605,
+     "glide": 26345,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 45124,
+     "end": 45384,
+     "glide": 45124,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 46615,
+     "end": 46875,
+     "glide": 46615,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 49760,
+     "end": 50101,
+     "glide": 49760,
+     "planned_ms": 341,
+     "start_delay_ms": null,
+     "max_gap_ms": 341,
+     "frames": 0
+    },
+    {
+     "start": 51256,
+     "end": 51522,
+     "glide": 51256,
+     "planned_ms": 266,
+     "start_delay_ms": 67,
+     "max_gap_ms": 199,
+     "frames": 1
+    },
+    {
+     "start": 53753,
+     "end": 54064,
+     "glide": 53753,
+     "planned_ms": 311,
+     "start_delay_ms": 20,
+     "max_gap_ms": 57,
+     "frames": 15
+    },
+    {
+     "start": 73339,
+     "end": 73643,
+     "glide": 73339,
+     "planned_ms": 304,
+     "start_delay_ms": null,
+     "max_gap_ms": 304,
+     "frames": 0
+    },
+    {
+     "start": 74534,
+     "end": 74794,
+     "glide": 74534,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 79163,
+     "end": 80247,
+     "glide": 79163,
+     "planned_ms": 1084,
+     "start_delay_ms": 126,
+     "max_gap_ms": 50,
+     "frames": 46
+    },
+    {
+     "start": 87187,
+     "end": 87807,
+     "glide": 87187,
+     "planned_ms": 620,
+     "start_delay_ms": null,
+     "max_gap_ms": 620,
+     "frames": 0
+    },
+    {
+     "start": 91270,
+     "end": 92181,
+     "glide": 91270,
+     "planned_ms": 911,
+     "start_delay_ms": 118,
+     "max_gap_ms": 33,
+     "frames": 42
+    },
+    {
+     "start": 100355,
+     "end": 100615,
+     "glide": 100355,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 107380,
+     "end": 107640,
+     "glide": 107380,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 110028,
+     "end": 110288,
+     "glide": 110028,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 126181,
+     "end": 126801,
+     "glide": 126181,
+     "planned_ms": 620,
+     "start_delay_ms": null,
+     "max_gap_ms": 620,
+     "frames": 0
+    },
+    {
+     "start": 128745,
+     "end": 129005,
+     "glide": 128745,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 137700,
+     "end": 137960,
+     "glide": 137700,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    }
+   ],
+   "clicks": [
+    {
+     "x": 174,
+     "y": 100,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 220,
+     "y": 140,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 262,
+     "y": 176,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 384.8000183105469,
+     "y": 378.86875915527344,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 33.799999713897705,
+     "y": 320.6000061035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1360,
+     "y": 444,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 33.799999713897705,
+     "y": 320.6000061035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1360,
+     "y": 590,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 220,
+     "y": 140,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 310,
+     "y": 128,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "nc0301",
+     "shape": "box",
+     "rects": [
+      [
+       136,
+       62,
+       32,
+       156
+      ]
+     ],
+     "start": 13268,
+     "end": 15534
+    },
+    {
+     "cue": "nc0303",
+     "shape": "box",
+     "rects": [
+      [
+       246,
+       160,
+       32,
+       32
+      ]
+     ],
+     "start": 45404,
+     "end": 46615
+    },
+    {
+     "cue": "nc0304",
+     "shape": "box",
+     "rects": [
+      [
+       259.8,
+       358.58,
+       282.4,
+       40.59
+      ]
+     ],
+     "start": 50116,
+     "end": 51256
+    },
+    {
+     "cue": "nc0304",
+     "shape": "box",
+     "rects": [
+      [
+       197,
+       117,
+       46,
+       46
+      ]
+     ],
+     "start": 54071,
+     "end": 73660
+    },
+    {
+     "cue": "nc0305",
+     "shape": "box",
+     "rects": [
+      [
+       9,
+       292.6,
+       52.8,
+       56
+      ]
+     ],
+     "start": 73660,
+     "end": 74534
+    },
+    {
+     "cue": "nc0307",
+     "shape": "box",
+     "rects": [
+      [
+       1333.23,
+       417,
+       53.82,
+       65.3
+      ],
+      [
+       1333.23,
+       567,
+       53.54,
+       65.3
+      ]
+     ],
+     "start": 100630,
+     "end": 107660
+    },
+    {
+     "cue": "nc0307",
+     "shape": "box",
+     "rects": [
+      [
+       1333.23,
+       417,
+       53.82,
+       65.3
+      ]
+     ],
+     "start": 107660,
+     "end": 110306
+    },
+    {
+     "cue": "nc0307",
+     "shape": "box",
+     "rects": [
+      [
+       1333.23,
+       567,
+       53.54,
+       65.3
+      ]
+     ],
+     "start": 110306,
+     "end": 113302
+    },
+    {
+     "cue": "nc0307",
+     "shape": "box",
+     "rects": [
+      [
+       1333.23,
+       417,
+       53.82,
+       65.3
+      ],
+      [
+       1333.23,
+       567,
+       53.54,
+       65.3
+      ]
+     ],
+     "start": 113302,
+     "end": 126181
+    },
+    {
+     "cue": "nc0308",
+     "shape": "box",
+     "rects": [
+      [
+       285,
+       95,
+       110,
+       90
+      ]
+     ],
+     "start": 137980,
+     "end": 143611
+    }
+   ]
+  },
+  {
+   "키": "993fb674e58d49c5897f51b5",
+   "도구": "bpmn",
+   "take": "e0906-R1-4",
+   "from_ms": 0.0,
+   "to_ms": 129396.0,
+   "frames": 3882,
+   "mode": "overlay",
+   "part": 4,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 129396,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    26656
+   ],
+   "cues": [
+    {
+     "id": "nc0401",
+     "text": "여기서부터는 여러분이 먼저 한번 그려 보시면 좋겠어요. 네모를 붙이고, 길을 나누고, 시계를 붙이는 건 휴학 신청을 그리면서 다 해 봤죠. 그럼 운전원이 제안을 받아 보고 나서 어떻게 되는지 세 가지 경우를 다시 짚어 드릴게요.",
+     "time": 1878,
+     "duration": 18156,
+     "actionStart": 1893,
+     "actionEnd": 17128,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "nc0402",
+     "text": "첫 번째, 운전원이 승인했어요. 그러면 시스템이 냉각 명령을 보내고 결과를 보고한 다음에 ‘처리 완료’로 끝납니다.",
+     "time": 21341,
+     "duration": 10080,
+     "actionStart": 21341,
+     "actionEnd": 29464,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "nc0403",
+     "text": "두 번째, 운전원이 반려했어요. 그러면 냉각 명령은 보내지 않고, 반려했다고 보고한 다음에 ‘반려 종결’로 끝나요.",
+     "time": 32734,
+     "duration": 10400,
+     "actionStart": 32735,
+     "actionEnd": 40769,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "nc0404",
+     "text": "세 번째, 운전원에게 물어봤는데 10분이 지나도 답이 없어요. 그러면 생산관리자에게 알림을 보냅니다. 알림을 보냈어도 운전원의 답은 계속 기다리고요.",
+     "time": 44434,
+     "duration": 12640,
+     "actionStart": 44435,
+     "actionEnd": 47179,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "nc0405",
+     "text": "그리기 전에, 벌써 놓아 둔 기호끼리는 어떻게 잇는지 보여 드릴게요. 지금은 보기만 하세요. 화살표가 출발할 기호를 누르면 옆에 작은 그림들이 나오죠. 그 가운데 비스듬한 화살표를 누르고, 화살표가 닿을 기호를 누르면 이렇게 이어집니다. 이건 연습으로 이은 거라 되돌려 놓을게요. 종이의 빈 데를 한 번 누르고 컨트롤 제트를 누르면 됩니다. 따라 하신 분도 꼭 되돌려 주세요. 한 가지만 더 말씀드리면, 네모를 다른 줄로 옮길 때는 이름부터 적고 꼭 엔터를 쳐 주세요. 이름을 적는 칸이 열려 있으면 네모가 안 움직여요.",
+     "time": 58377,
+     "duration": 42006,
+     "actionStart": 58378,
+     "actionEnd": 90725,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "nc0406",
+     "text": "그럼 여기서 잠깐 멈추고 그려 보세요. 메모해 둔 세 번째 줄을 보면서, 누가 하는 일인지에 맞춰서 네모를 놓으시면 됩니다. 하다가 막히는 데는 일단 비워 두세요. 잠시 뒤에 제가 그릴 때 같이 채워 보겠습니다.",
+     "time": 101695,
+     "duration": 16800,
+     "actionStart": 101696,
+     "actionEnd": 128576,
+     "commit": null,
+     "segment": 4
+    }
+   ],
+   "motions": [
+    {
+     "start": 28832,
+     "end": 29449,
+     "glide": 28832,
+     "planned_ms": 617,
+     "start_delay_ms": null,
+     "max_gap_ms": 617,
+     "frames": 0
+    },
+    {
+     "start": 40491,
+     "end": 40751,
+     "glide": 40491,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 66155,
+     "end": 66775,
+     "glide": 66155,
+     "planned_ms": 620,
+     "start_delay_ms": null,
+     "max_gap_ms": 620,
+     "frames": 0
+    },
+    {
+     "start": 71736,
+     "end": 71996,
+     "glide": 71736,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 72530,
+     "end": 72790,
+     "glide": 72530,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 73769,
+     "end": 74690,
+     "glide": 73769,
+     "planned_ms": 921,
+     "start_delay_ms": 93,
+     "max_gap_ms": 33,
+     "frames": 48
+    },
+    {
+     "start": 81206,
+     "end": 81535,
+     "glide": 81206,
+     "planned_ms": 329,
+     "start_delay_ms": null,
+     "max_gap_ms": 329,
+     "frames": 0
+    }
+   ],
+   "clicks": [
+    {
+     "x": 340,
+     "y": 140,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 414,
+     "y": 178,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1360,
+     "y": 440,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1400,
+     "y": 760,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "nc0402",
+     "shape": "box",
+     "rects": [
+      [
+       1333.23,
+       417,
+       53.82,
+       65.3
+      ]
+     ],
+     "start": 29464,
+     "end": 40769
+    },
+    {
+     "cue": "nc0403",
+     "shape": "box",
+     "rects": [
+      [
+       1333.23,
+       567,
+       53.54,
+       65.3
+      ]
+     ],
+     "start": 40769,
+     "end": 45422
+    },
+    {
+     "cue": "nc0405",
+     "shape": "box",
+     "rects": [
+      [
+       398,
+       162,
+       32,
+       32
+      ]
+     ],
+     "start": 72008,
+     "end": 72530
+    }
+   ]
+  },
+  {
+   "키": "b7b2f8e6bb81ce255e5ae345",
+   "도구": "bpmn",
+   "take": "e0906-R1-5",
+   "from_ms": 0.0,
+   "to_ms": 333244.0,
+   "frames": 9997,
+   "mode": "overlay",
+   "part": 5,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 333244,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    2599
+   ],
+   "cues": [
+    {
+     "id": "nc0501",
+     "text": "그럼 저도 그려 볼게요. 벌써 다 그리신 분은 보시면서 다른 데만 고치시고, 비워 둔 데가 있는 분은 저하고 같이 채우시면 됩니다. 먼저 AI 에이전트가 조치를 제안했으니까 운전원이 그걸 볼 차례죠. ‘진단 · 조치 제안’을 누르고 옆에 네모를 하나 붙입니다. ‘운전원 승인’이라고 적고 엔터를 쳐 주세요.",
+     "time": 16,
+     "duration": 26359,
+     "actionStart": 18,
+     "actionEnd": 24844,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0502",
+     "text": "새로 붙인 네모가 아직 AI 에이전트 줄에 있죠. 운전원 승인은 사람이 하는 일이니까 이 네모를 잡아서 바로 밑에 있는 담당자 줄로 내립니다.",
+     "time": 27677,
+     "duration": 11599,
+     "actionStart": 27678,
+     "actionEnd": 36231,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0503",
+     "text": "화살표가 윗줄에서 가운데 줄로 건너왔네요. 일이 에이전트에서 사람에게로 넘어가는 자리예요. 이론에서 새벽 2시에 경보가 울렸는데 아침 6시가 돼서야 승인을 받았죠. 그때 네 시간 가까이 걸린 데가 바로 여기였습니다.",
+     "time": 39884,
+     "duration": 17660,
+     "actionStart": 39885,
+     "actionEnd": 40189,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0504",
+     "text": "운전원 승인 옆에 마름모를 붙일게요. 마름모를 두 번 누르고 ‘승인’이라고 쓴 다음 물음표를 붙입니다. 그다음에 마름모를 잡고 오른쪽으로 좀 더 옮겨 주세요. 네모 하나 반이 들어갈 만큼이면 됩니다. 조금 뒤에 운전원 승인 아래로 알림을 보내는 길을 그릴 건데, 그 길이 들어갈 만큼 자리를 비워 두는 거예요.",
+     "time": 58858,
+     "duration": 25758,
+     "actionStart": 58859,
+     "actionEnd": 78880,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0505",
+     "text": "두 길 가운데 반려했을 때 갈 길부터 그려 놓을게요. 마름모 옆에 나온 네모를 누르세요. ‘반려 보고’라고 적고 엔터를 칩니다. 이제 네모를 잡고 시스템 줄로 내려서, 오른쪽에 있는 반려 종결과 나란히 놓아 주세요.",
+     "time": 85921,
+     "duration": 17760,
+     "actionStart": 85922,
+     "actionEnd": 99951,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0506",
+     "text": "반려할지 정한 건 운전원인데, 반려 보고는 왜 시스템 줄에 놓았을까요? 운전원이 반려했다고 답을 남겨 놓으면, 그 답을 받아서 다른 사람들에게 알려 주는 일은 시스템이 하거든요. 나중에 포털에서 승인한 쪽의 결과 보고와 구별하기 쉽게, 이쪽 네모에는 ‘반려 보고’라고 이름을 붙였습니다.",
+     "time": 104989,
+     "duration": 23120,
+     "actionStart": 104990,
+     "actionEnd": 123879,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0507",
+     "text": "그럼 아까 미리 놓아 둔 끝 이벤트까지 이어 볼게요. 반려 보고 옆에 나온 비스듬한 화살표를 누르세요. 그다음에 오른쪽 끝에 있는 반려 종결 동그라미를 누릅니다. 두 기호 사이에 화살표가 생겼죠.",
+     "time": 129422,
+     "duration": 16080,
+     "actionStart": 129422,
+     "actionEnd": 142848,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0508",
+     "text": "다시 마름모 밑을 보세요. 여기서 반려 보고로 내려가는 화살표를 한 번 누르고, 스패너를 눌러서 Default flow를 고릅니다. 마름모 바로 밑에 짧은 빗금이 하나 생겼네요.",
+     "time": 146815,
+     "duration": 13846,
+     "actionStart": 146816,
+     "actionEnd": 158856,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0509",
+     "text": "이 빗금을 어느 쪽에 그었는지 꼭 확인해 주세요. 혹시라도 처음 보는 답이 오면 빗금이 있는 쪽으로 가게 되죠. 그때 설비에 명령이 나가면 곤란하니까, 냉각 명령을 보내지 않는 반려 보고 쪽을 기본 흐름으로 정해 둔 겁니다.",
+     "time": 161272,
+     "duration": 17033,
+     "actionStart": 161273,
+     "actionEnd": 175177,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0510",
+     "text": "이제 승인했을 때 갈 길을 그릴게요. 다시 마름모를 누르고 네모를 하나 더 붙입니다. ‘냉각 명령’이라고 적고 엔터를 치세요. 설비에 명령을 보내는 건 시스템이 하니까, 시스템 줄로 내려서 반려 보고 바로 위에 놓겠습니다.",
+     "time": 179620,
+     "duration": 17764,
+     "actionStart": 179620,
+     "actionEnd": 195295,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0511",
+     "text": "그런데 마름모 밑을 보시면 화살표 두 개가 한 줄로 겹쳤죠. 이렇게 되면 아까 그은 빗금이 어느 길에 붙어 있는지 알아보기 어려워요. 먼저 냉각 명령 네모의 바로 왼쪽에 있는 가로선을 한 번 누르세요. 그래야 냉각 명령으로 가는 화살표가 골라집니다. 이제 마름모 밑에 겹쳐 있는 세로선을 잡고, 냉각 명령 네모 위까지 오른쪽으로 끌어 주세요. 한쪽은 오른쪽으로 나가고 한쪽은 아래로 내려가죠. 이제 빗금도 잘 보이네요.",
+     "time": 198698,
+     "duration": 33934,
+     "actionStart": 198699,
+     "actionEnd": 230484,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0512",
+     "text": "마름모에서 오른쪽으로 나가는 화살표를 두 번 누르고 ‘승인’이라고 적어 주세요.",
+     "time": 234638,
+     "duration": 6320,
+     "actionStart": 234639,
+     "actionEnd": 239158,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0513",
+     "text": "냉각 명령을 보냈으면 결과를 보고할 차례예요. 냉각 명령을 누르고 옆에 네모를 하나 붙여서 ‘결과 보고’라고 적습니다. 그다음에는 결과 보고 옆에 나온 화살표를 누르고, 오른쪽 끝에 있는 처리 완료를 눌러서 이어 주세요.",
+     "time": 242260,
+     "duration": 18160,
+     "actionStart": 242260,
+     "actionEnd": 258569,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0514",
+     "text": "이제 운전원이 답을 늦게 줬을 때만 남았어요. 왼쪽 도구 줄에서 테두리가 두 줄인 동그라미를 누르세요. 운전원 승인 네모의 아래쪽 테두리에 걸쳐 놓고, 이름은 ‘10분’이라고 적습니다.",
+     "time": 261723,
+     "duration": 15440,
+     "actionStart": 261724,
+     "actionEnd": 275348,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0515",
+     "text": "동그라미 옆에 나온 스패너를 누르고, 위쪽 찾기 칸에 timer라고 적으세요. 두 가지가 나오죠. 10분이 지나도 운전원의 답은 계속 기다릴 거니까, 뒤에 non-interrupting이 붙은 점선 시계를 고릅니다. ‘10분’이라는 글자는 아래로 나갈 화살표에 가리지 않게 오른쪽으로 조금 옮겨 주세요.",
+     "time": 278466,
+     "duration": 21920,
+     "actionStart": 278467,
+     "actionEnd": 299580,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0516",
+     "text": "이제 시계를 한 번 누르고 옆에 나온 네모를 누릅니다. ‘생산관리자에게 알림’이라고 적고 엔터를 쳐 주세요. 이 알림도 시스템이 보내니까 네모를 시스템 줄로 내려서 시계 바로 밑에 놓을게요.",
+     "time": 301696,
+     "duration": 15831,
+     "actionStart": 301697,
+     "actionEnd": 315316,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "nc0517",
+     "text": "알림을 보냈으면 이쪽 길도 끝이죠. ‘생산관리자에게 알림’ 옆에 굵은 동그라미를 붙이고 ‘알림 보냄’이라고 적어 주세요. 이제 세 가지 경우에 갈 길이 다 그려졌습니다.",
+     "time": 318833,
+     "duration": 14003,
+     "actionStart": 318835,
+     "actionEnd": 329866,
+     "commit": null,
+     "segment": 5
+    }
+   ],
+   "motions": [
+    {
+     "start": 17449,
+     "end": 18069,
+     "glide": 17449,
+     "planned_ms": 620,
+     "start_delay_ms": null,
+     "max_gap_ms": 620,
+     "frames": 0
+    },
+    {
+     "start": 20309,
+     "end": 20569,
+     "glide": 20309,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 32745,
+     "end": 33097,
+     "glide": 32745,
+     "planned_ms": 352,
+     "start_delay_ms": null,
+     "max_gap_ms": 352,
+     "frames": 0
+    },
+    {
+     "start": 34268,
+     "end": 34625,
+     "glide": 34268,
+     "planned_ms": 357,
+     "start_delay_ms": null,
+     "max_gap_ms": 357,
+     "frames": 0
+    },
+    {
+     "start": 34895,
+     "end": 35701,
+     "glide": 34895,
+     "planned_ms": 806,
+     "start_delay_ms": 118,
+     "max_gap_ms": 83,
+     "frames": 24
+    },
+    {
+     "start": 39919,
+     "end": 40179,
+     "glide": 39919,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 60418,
+     "end": 60683,
+     "glide": 60418,
+     "planned_ms": 265,
+     "start_delay_ms": null,
+     "max_gap_ms": 265,
+     "frames": 0
+    },
+    {
+     "start": 62082,
+     "end": 62342,
+     "glide": 62082,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 70054,
+     "end": 70945,
+     "glide": 70054,
+     "planned_ms": 891,
+     "start_delay_ms": 141,
+     "max_gap_ms": 50,
+     "frames": 41
+    },
+    {
+     "start": 78565,
+     "end": 78858,
+     "glide": 78565,
+     "planned_ms": 293,
+     "start_delay_ms": null,
+     "max_gap_ms": 293,
+     "frames": 0
+    },
+    {
+     "start": 91326,
+     "end": 91653,
+     "glide": 91326,
+     "planned_ms": 327,
+     "start_delay_ms": null,
+     "max_gap_ms": 327,
+     "frames": 0
+    },
+    {
+     "start": 97788,
+     "end": 98057,
+     "glide": 97788,
+     "planned_ms": 269,
+     "start_delay_ms": null,
+     "max_gap_ms": 269,
+     "frames": 0
+    },
+    {
+     "start": 98344,
+     "end": 99414,
+     "glide": 98344,
+     "planned_ms": 1070,
+     "start_delay_ms": 116,
+     "max_gap_ms": 50,
+     "frames": 40
+    },
+    {
+     "start": 104995,
+     "end": 105396,
+     "glide": 104995,
+     "planned_ms": 401,
+     "start_delay_ms": null,
+     "max_gap_ms": 401,
+     "frames": 0
+    },
+    {
+     "start": 107499,
+     "end": 107917,
+     "glide": 107499,
+     "planned_ms": 418,
+     "start_delay_ms": null,
+     "max_gap_ms": 418,
+     "frames": 0
+    },
+    {
+     "start": 117303,
+     "end": 117828,
+     "glide": 117303,
+     "planned_ms": 525,
+     "start_delay_ms": null,
+     "max_gap_ms": 525,
+     "frames": 0
+    },
+    {
+     "start": 123341,
+     "end": 123866,
+     "glide": 123341,
+     "planned_ms": 525,
+     "start_delay_ms": null,
+     "max_gap_ms": 525,
+     "frames": 0
+    },
+    {
+     "start": 135302,
+     "end": 135562,
+     "glide": 135302,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 139688,
+     "end": 140216,
+     "glide": 139688,
+     "planned_ms": 528,
+     "start_delay_ms": 87,
+     "max_gap_ms": 33,
+     "frames": 26
+    },
+    {
+     "start": 142579,
+     "end": 142839,
+     "glide": 142579,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 150531,
+     "end": 150972,
+     "glide": 150531,
+     "planned_ms": 441,
+     "start_delay_ms": null,
+     "max_gap_ms": 441,
+     "frames": 0
+    },
+    {
+     "start": 153248,
+     "end": 153515,
+     "glide": 153248,
+     "planned_ms": 267,
+     "start_delay_ms": null,
+     "max_gap_ms": 267,
+     "frames": 0
+    },
+    {
+     "start": 153847,
+     "end": 154107,
+     "glide": 153847,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 154756,
+     "end": 155019,
+     "glide": 154756,
+     "planned_ms": 263,
+     "start_delay_ms": null,
+     "max_gap_ms": 263,
+     "frames": 0
+    },
+    {
+     "start": 158463,
+     "end": 158850,
+     "glide": 158463,
+     "planned_ms": 387,
+     "start_delay_ms": 28,
+     "max_gap_ms": 109,
+     "frames": 14
+    },
+    {
+     "start": 161276,
+     "end": 161791,
+     "glide": 161276,
+     "planned_ms": 515,
+     "start_delay_ms": null,
+     "max_gap_ms": 515,
+     "frames": 0
+    },
+    {
+     "start": 162296,
+     "end": 162804,
+     "glide": 162296,
+     "planned_ms": 508,
+     "start_delay_ms": null,
+     "max_gap_ms": 508,
+     "frames": 0
+    },
+    {
+     "start": 174832,
+     "end": 175172,
+     "glide": 174832,
+     "planned_ms": 340,
+     "start_delay_ms": null,
+     "max_gap_ms": 340,
+     "frames": 0
+    },
+    {
+     "start": 183085,
+     "end": 183439,
+     "glide": 183085,
+     "planned_ms": 354,
+     "start_delay_ms": null,
+     "max_gap_ms": 354,
+     "frames": 0
+    },
+    {
+     "start": 184530,
+     "end": 184790,
+     "glide": 184530,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 193179,
+     "end": 193439,
+     "glide": 193179,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 193723,
+     "end": 194771,
+     "glide": 193723,
+     "planned_ms": 1048,
+     "start_delay_ms": 134,
+     "max_gap_ms": 50,
+     "frames": 40
+    },
+    {
+     "start": 201934,
+     "end": 202208,
+     "glide": 201934,
+     "planned_ms": 274,
+     "start_delay_ms": null,
+     "max_gap_ms": 274,
+     "frames": 0
+    },
+    {
+     "start": 211127,
+     "end": 211387,
+     "glide": 211127,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 213134,
+     "end": 213394,
+     "glide": 213134,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 220007,
+     "end": 220267,
+     "glide": 220007,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 220556,
+     "end": 221589,
+     "glide": 220556,
+     "planned_ms": 1033,
+     "start_delay_ms": 83,
+     "max_gap_ms": 67,
+     "frames": 45
+    },
+    {
+     "start": 226099,
+     "end": 226359,
+     "glide": 226099,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 228093,
+     "end": 228388,
+     "glide": 228093,
+     "planned_ms": 295,
+     "start_delay_ms": null,
+     "max_gap_ms": 295,
+     "frames": 0
+    },
+    {
+     "start": 230165,
+     "end": 230474,
+     "glide": 230165,
+     "planned_ms": 309,
+     "start_delay_ms": null,
+     "max_gap_ms": 309,
+     "frames": 0
+    },
+    {
+     "start": 236427,
+     "end": 236687,
+     "glide": 236427,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 246538,
+     "end": 246804,
+     "glide": 246538,
+     "planned_ms": 266,
+     "start_delay_ms": null,
+     "max_gap_ms": 266,
+     "frames": 0
+    },
+    {
+     "start": 248298,
+     "end": 248558,
+     "glide": 248298,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 254531,
+     "end": 254806,
+     "glide": 254531,
+     "planned_ms": 275,
+     "start_delay_ms": null,
+     "max_gap_ms": 275,
+     "frames": 0
+    },
+    {
+     "start": 257335,
+     "end": 257757,
+     "glide": 257335,
+     "planned_ms": 422,
+     "start_delay_ms": 86,
+     "max_gap_ms": 33,
+     "frames": 20
+    },
+    {
+     "start": 266895,
+     "end": 267515,
+     "glide": 266895,
+     "planned_ms": 620,
+     "start_delay_ms": null,
+     "max_gap_ms": 620,
+     "frames": 0
+    },
+    {
+     "start": 268329,
+     "end": 268589,
+     "glide": 268329,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 271669,
+     "end": 272238,
+     "glide": 271669,
+     "planned_ms": 569,
+     "start_delay_ms": 118,
+     "max_gap_ms": 33,
+     "frames": 26
+    },
+    {
+     "start": 279698,
+     "end": 279958,
+     "glide": 279698,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 282184,
+     "end": 282452,
+     "glide": 282184,
+     "planned_ms": 268,
+     "start_delay_ms": 102,
+     "max_gap_ms": 166,
+     "frames": 1
+    },
+    {
+     "start": 284281,
+     "end": 284552,
+     "glide": 284281,
+     "planned_ms": 271,
+     "start_delay_ms": 55,
+     "max_gap_ms": 216,
+     "frames": 1
+    },
+    {
+     "start": 291791,
+     "end": 292055,
+     "glide": 291791,
+     "planned_ms": 264,
+     "start_delay_ms": null,
+     "max_gap_ms": 264,
+     "frames": 0
+    },
+    {
+     "start": 293864,
+     "end": 294167,
+     "glide": 293864,
+     "planned_ms": 303,
+     "start_delay_ms": null,
+     "max_gap_ms": 303,
+     "frames": 0
+    },
+    {
+     "start": 297703,
+     "end": 297963,
+     "glide": 297703,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 298251,
+     "end": 299061,
+     "glide": 298251,
+     "planned_ms": 810,
+     "start_delay_ms": 201,
+     "max_gap_ms": 33,
+     "frames": 32
+    },
+    {
+     "start": 302593,
+     "end": 302853,
+     "glide": 302593,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 304688,
+     "end": 304948,
+     "glide": 304688,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 313326,
+     "end": 313586,
+     "glide": 313326,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 313872,
+     "end": 314784,
+     "glide": 313872,
+     "planned_ms": 912,
+     "start_delay_ms": 113,
+     "max_gap_ms": 83,
+     "frames": 35
+    },
+    {
+     "start": 324473,
+     "end": 324733,
+     "glide": 324473,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 329590,
+     "end": 329850,
+     "glide": 329590,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    }
+   ],
+   "clicks": [
+    {
+     "x": 340,
+     "y": 140,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 462,
+     "y": 106,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 500,
+     "y": 140,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 578,
+     "y": 266,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 600,
+     "y": 300,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 600,
+     "y": 300,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 849.5250244140625,
+     "y": 278.4624938964844,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1020,
+     "y": 300,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1014,
+     "y": 628,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1360,
+     "y": 590,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 750.0000111758709,
+     "y": 566.6466759241621,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 909,
+     "y": 601,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1031.7999877929688,
+     "y": 700.09375,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1400,
+     "y": 760,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 750,
+     "y": 300,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 849.5250244140625,
+     "y": 278.4624938964844,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 940,
+     "y": 300,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 866,
+     "y": 440,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 750,
+     "y": 382.5,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 853.8233769807721,
+     "y": 300.00000447034836,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 940,
+     "y": 440,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1062,
+     "y": 406,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1234,
+     "y": 478,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1360,
+     "y": 440,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 33.799999713897705,
+     "y": 274.6000061035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 470,
+     "y": 340,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 512,
+     "y": 376,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 651,
+     "y": 473.1000061035156,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 634.7999877929688,
+     "y": 575.6812744140625,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 470.6400022506714,
+     "y": 371.3000183105469,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 470,
+     "y": 340,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 560,
+     "y": 328,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 590,
+     "y": 420,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 554,
+     "y": 406,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "nc0502",
+     "shape": "box",
+     "rects": [
+      [
+       136,
+       218,
+       32,
+       156
+      ]
+     ],
+     "start": 33107,
+     "end": 34268
+    },
+    {
+     "cue": "nc0503",
+     "shape": "band",
+     "rects": [
+      [
+       388,
+       133.01,
+       31.86,
+       16
+      ],
+      [
+       402.35,
+       144.03,
+       16,
+       152.67
+      ],
+      [
+       400.84,
+       291.35,
+       30.67,
+       16
+      ]
+     ],
+     "start": 40189,
+     "end": 60418
+    },
+    {
+     "cue": "nc0504",
+     "shape": "box",
+     "rects": [
+      [
+       424,
+       388,
+       240,
+       112
+      ]
+     ],
+     "start": 78880,
+     "end": 91326
+    },
+    {
+     "cue": "nc0506",
+     "shape": "box",
+     "rects": [
+      [
+       425,
+       255,
+       110,
+       90
+      ]
+     ],
+     "start": 105404,
+     "end": 107923
+    },
+    {
+     "cue": "nc0506",
+     "shape": "box",
+     "rects": [
+      [
+       885,
+       545,
+       110,
+       90
+      ]
+     ],
+     "start": 107923,
+     "end": 117839
+    },
+    {
+     "cue": "nc0506",
+     "shape": "box",
+     "rects": [
+      [
+       136,
+       374,
+       32,
+       286
+      ]
+     ],
+     "start": 117839,
+     "end": 123879
+    },
+    {
+     "cue": "nc0506",
+     "shape": "box",
+     "rects": [
+      [
+       885,
+       545,
+       110,
+       90
+      ]
+     ],
+     "start": 123879,
+     "end": 135302
+    },
+    {
+     "cue": "nc0507",
+     "shape": "band",
+     "rects": [
+      [
+       988,
+       582,
+       355,
+       16
+      ]
+     ],
+     "start": 142848,
+     "end": 150531
+    },
+    {
+     "cue": "nc0508",
+     "shape": "box",
+     "rects": [
+      [
+       893,
+       585,
+       32,
+       32
+      ]
+     ],
+     "start": 153526,
+     "end": 153847
+    },
+    {
+     "cue": "nc0509",
+     "shape": "box",
+     "rects": [
+      [
+       733,
+       320,
+       34,
+       28
+      ]
+     ],
+     "start": 162814,
+     "end": 175177
+    },
+    {
+     "cue": "nc0509",
+     "shape": "box",
+     "rects": [
+      [
+       885,
+       545,
+       110,
+       90
+      ]
+     ],
+     "start": 175177,
+     "end": 183085
+    },
+    {
+     "cue": "nc0511",
+     "shape": "box",
+     "rects": [
+      [
+       736,
+       324,
+       28,
+       121
+      ]
+     ],
+     "start": 202222,
+     "end": 211396
+    },
+    {
+     "cue": "nc0511",
+     "shape": "box",
+     "rects": [
+      [
+       751,
+       427,
+       140,
+       26
+      ]
+     ],
+     "start": 211396,
+     "end": 213134
+    },
+    {
+     "cue": "nc0511",
+     "shape": "band",
+     "rects": [
+      [
+       773,
+       292.65,
+       176.17,
+       16
+      ],
+      [
+       931.08,
+       303.31,
+       16,
+       98.45
+      ]
+     ],
+     "start": 226381,
+     "end": 228400
+    },
+    {
+     "cue": "nc0511",
+     "shape": "band",
+     "rects": [
+      [
+       742.83,
+       323,
+       16,
+       263.53
+      ],
+      [
+       740.65,
+       581.26,
+       150.6,
+       16
+      ]
+     ],
+     "start": 228400,
+     "end": 230484
+    },
+    {
+     "cue": "nc0511",
+     "shape": "box",
+     "rects": [
+      [
+       733,
+       320,
+       34,
+       28
+      ]
+     ],
+     "start": 230484,
+     "end": 236427
+    },
+    {
+     "cue": "nc0514",
+     "shape": "box",
+     "rects": [
+      [
+       9,
+       246.6,
+       52.8,
+       56
+      ]
+     ],
+     "start": 267523,
+     "end": 268329
+    },
+    {
+     "cue": "nc0515",
+     "shape": "box",
+     "rects": [
+      [
+       514.8,
+       518,
+       272.4,
+       30.59
+      ],
+      [
+       514.8,
+       550.59,
+       272.4,
+       50.19
+      ]
+     ],
+     "start": 284572,
+     "end": 289708
+    },
+    {
+     "cue": "nc0515",
+     "shape": "box",
+     "rects": [
+      [
+       514.8,
+       550.59,
+       272.4,
+       50.19
+      ]
+     ],
+     "start": 289708,
+     "end": 291791
+    },
+    {
+     "cue": "nc0517",
+     "shape": "box",
+     "rects": [
+      [
+       1333.23,
+       417,
+       53.82,
+       65.3
+      ],
+      [
+       1333.23,
+       567,
+       53.54,
+       65.3
+      ],
+      [
+       573.23,
+       417,
+       53.54,
+       65.3
+      ]
+     ],
+     "start": 329866,
+     "end": 332836
+    }
+   ]
+  },
+  {
+   "키": "b511f90d8d278e0c6d917d4d",
+   "도구": "bpmn",
+   "take": "e0906-R1-6",
+   "from_ms": 0.0,
+   "to_ms": 72952.0,
+   "frames": 2189,
+   "mode": "overlay",
+   "part": 6,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 72952,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    3955
+   ],
+   "cues": [
+    {
+     "id": "nc0601",
+     "text": "여기에 누가 하는 일인지 네모 안에도 표시를 해 둘게요. 먼저 운전원 승인을 누르세요. 스패너를 누르고 User task를 고릅니다. 왼쪽 위에 사람 모양이 생겼죠. 운전원이 직접 답해 줘야 끝나는 사용자 작업이에요.",
+     "time": 1936,
+     "duration": 17660,
+     "actionStart": 1937,
+     "actionEnd": 13110,
+     "commit": null,
+     "segment": 6
+    },
+    {
+     "id": "nc0602",
+     "text": "이번에는 냉각 명령을 누르고 스패너에서 Service task를 고르세요. 작은 톱니바퀴가 붙었죠. 이렇게 시스템이 맡아서 하는 일은 서비스 작업으로 표시합니다.",
+     "time": 21609,
+     "duration": 12331,
+     "actionStart": 21610,
+     "actionEnd": 27252,
+     "commit": null,
+     "segment": 6
+    },
+    {
+     "id": "nc0603",
+     "text": "시스템 줄에 네모가 세 개 더 남았네요. 결과 보고, 반려 보고, 그리고 왼쪽에 있는 생산관리자에게 알림도 하나씩 눌러서 Service task로 바꿔 주세요. 그러면 맨 아랫줄에는 톱니바퀴가 붙은 네모가 모두 네 개 있어야 합니다.",
+     "time": 35245,
+     "duration": 18548,
+     "actionStart": 35246,
+     "actionEnd": 51707,
+     "commit": null,
+     "segment": 6
+    },
+    {
+     "id": "nc0604",
+     "text": "맨 위에 있는 ‘진단 · 조치 제안’은 그대로 둘게요. 이론에서 BPMN에는 아직 AI 에이전트를 나타내는 표시가 따로 없다고 했죠. 이 작업은 왼쪽에 적힌 레인 이름을 보시면 누가 하는지 알 수 있어요.",
+     "time": 55093,
+     "duration": 17440,
+     "actionStart": 55093,
+     "actionEnd": 68233,
+     "commit": null,
+     "segment": 6
+    }
+   ],
+   "motions": [
+    {
+     "start": 7564,
+     "end": 7847,
+     "glide": 7564,
+     "planned_ms": 283,
+     "start_delay_ms": null,
+     "max_gap_ms": 283,
+     "frames": 0
+    },
+    {
+     "start": 9717,
+     "end": 9977,
+     "glide": 9717,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 10729,
+     "end": 11003,
+     "glide": 10729,
+     "planned_ms": 274,
+     "start_delay_ms": null,
+     "max_gap_ms": 274,
+     "frames": 0
+    },
+    {
+     "start": 12794,
+     "end": 13079,
+     "glide": 12794,
+     "planned_ms": 285,
+     "start_delay_ms": 20,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 22743,
+     "end": 23122,
+     "glide": 22743,
+     "planned_ms": 379,
+     "start_delay_ms": null,
+     "max_gap_ms": 379,
+     "frames": 0
+    },
+    {
+     "start": 24059,
+     "end": 24319,
+     "glide": 24059,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 24962,
+     "end": 25246,
+     "glide": 24962,
+     "planned_ms": 284,
+     "start_delay_ms": 85,
+     "max_gap_ms": 199,
+     "frames": 1
+    },
+    {
+     "start": 26928,
+     "end": 27221,
+     "glide": 26928,
+     "planned_ms": 293,
+     "start_delay_ms": 18,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 35800,
+     "end": 36078,
+     "glide": 35800,
+     "planned_ms": 278,
+     "start_delay_ms": null,
+     "max_gap_ms": 278,
+     "frames": 0
+    },
+    {
+     "start": 36999,
+     "end": 37259,
+     "glide": 36999,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 37912,
+     "end": 38196,
+     "glide": 37912,
+     "planned_ms": 284,
+     "start_delay_ms": 67,
+     "max_gap_ms": 217,
+     "frames": 1
+    },
+    {
+     "start": 40222,
+     "end": 40589,
+     "glide": 40222,
+     "planned_ms": 367,
+     "start_delay_ms": null,
+     "max_gap_ms": 367,
+     "frames": 0
+    },
+    {
+     "start": 41524,
+     "end": 41784,
+     "glide": 41524,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 42425,
+     "end": 42718,
+     "glide": 42425,
+     "planned_ms": 293,
+     "start_delay_ms": 87,
+     "max_gap_ms": 206,
+     "frames": 1
+    },
+    {
+     "start": 43950,
+     "end": 44413,
+     "glide": 43950,
+     "planned_ms": 463,
+     "start_delay_ms": null,
+     "max_gap_ms": 463,
+     "frames": 0
+    },
+    {
+     "start": 45354,
+     "end": 45614,
+     "glide": 45354,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 46255,
+     "end": 46539,
+     "glide": 46255,
+     "planned_ms": 284,
+     "start_delay_ms": 74,
+     "max_gap_ms": 210,
+     "frames": 1
+    },
+    {
+     "start": 51365,
+     "end": 51697,
+     "glide": 51365,
+     "planned_ms": 332,
+     "start_delay_ms": null,
+     "max_gap_ms": 332,
+     "frames": 0
+    },
+    {
+     "start": 55095,
+     "end": 55504,
+     "glide": 55095,
+     "planned_ms": 409,
+     "start_delay_ms": null,
+     "max_gap_ms": 409,
+     "frames": 0
+    },
+    {
+     "start": 56039,
+     "end": 56659,
+     "glide": 56039,
+     "planned_ms": 620,
+     "start_delay_ms": null,
+     "max_gap_ms": 620,
+     "frames": 0
+    },
+    {
+     "start": 67931,
+     "end": 68215,
+     "glide": 67931,
+     "planned_ms": 284,
+     "start_delay_ms": null,
+     "max_gap_ms": 284,
+     "frames": 0
+    }
+   ],
+   "clicks": [
+    {
+     "x": 480,
+     "y": 300,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 554,
+     "y": 314,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 676.7999877929688,
+     "y": 452.3562469482422,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 940,
+     "y": 440,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1014,
+     "y": 454,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1136.7999877929688,
+     "y": 624.9437561035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1160,
+     "y": 440,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1234,
+     "y": 454,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1356.800048828125,
+     "y": 624.9437561035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 940,
+     "y": 590,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1014,
+     "y": 604,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1136.7999877929688,
+     "y": 407.0687561035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 480,
+     "y": 440,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 554,
+     "y": 454,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 676.7999877929688,
+     "y": 624.9437561035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1400,
+     "y": 760,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "nc0601",
+     "shape": "box",
+     "rects": [
+      [
+       425,
+       255,
+       110,
+       90
+      ]
+     ],
+     "start": 13110,
+     "end": 22743
+    },
+    {
+     "cue": "nc0602",
+     "shape": "box",
+     "rects": [
+      [
+       885,
+       395,
+       110,
+       90
+      ]
+     ],
+     "start": 27252,
+     "end": 35800
+    },
+    {
+     "cue": "nc0603",
+     "shape": "box",
+     "rects": [
+      [
+       425,
+       395,
+       110,
+       90
+      ],
+      [
+       1105,
+       395,
+       110,
+       90
+      ],
+      [
+       885,
+       545,
+       110,
+       90
+      ],
+      [
+       885,
+       395,
+       110,
+       90
+      ]
+     ],
+     "start": 51707,
+     "end": 55095
+    },
+    {
+     "cue": "nc0604",
+     "shape": "box",
+     "rects": [
+      [
+       285,
+       95,
+       110,
+       90
+      ]
+     ],
+     "start": 56670,
+     "end": 68233
+    },
+    {
+     "cue": "nc0604",
+     "shape": "box",
+     "rects": [
+      [
+       136,
+       62,
+       32,
+       156
+      ]
+     ],
+     "start": 68233,
+     "end": 72533
+    }
+   ]
+  },
+  {
+   "키": "3c7bdb05e7e41bf5630167ed",
+   "도구": "bpmn",
+   "take": "e0906-R1-7",
+   "from_ms": 0.0,
+   "to_ms": 139065.0,
+   "frames": 4172,
+   "mode": "overlay",
+   "part": 7,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 139065,
+   "end_url": "https://demo.bpmn.io/",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    11066
+   ],
+   "cues": [
+    {
+     "id": "nc0701",
+     "text": "그럼 처음에 덮어 뒀던 그림을 한번 펴 볼까요? 교재 33장에 있는 쿨러 경보 그림이에요. 지금 그리신 그림 옆에 나란히 놓아 보세요.",
+     "time": 1909,
+     "duration": 11520,
+     "actionStart": 1924,
+     "actionEnd": 10033,
+     "commit": null,
+     "segment": 7
+    },
+    {
+     "id": "nc0702",
+     "text": "얼른 보기에 제 그림하고 좀 다르게 생겼을 수도 있어요. 같은 레인 안에서 네모를 조금 더 왼쪽에 놓으셔도 되고, 화살표가 다른 자리에서 꺾여도 괜찮습니다. 작업 이름도 뜻이 같으면 돼요. 교재에는 반려한 쪽 네모에도 ‘결과 보고’라고 적혀 있는데, 우리는 헷갈리지 않게 ‘반려 보고’라고 적었죠. 그럼 어디가 같아야 하는지 세 가지만 같이 볼게요.",
+     "time": 14736,
+     "duration": 28475,
+     "actionStart": 14737,
+     "actionEnd": 40933,
+     "commit": null,
+     "segment": 7
+    },
+    {
+     "id": "nc0703",
+     "text": "첫 번째, 빠진 작업이 있나 볼게요. 맨 윗줄에 진단과 조치를 제안하는 네모 하나, 가운데 줄에 운전원 승인 하나가 있죠. 맨 아랫줄에는 냉각 명령, 결과 보고, 반려 보고, 생산관리자에게 알림이 있어요. 모두 네모 여섯 개입니다.",
+     "time": 44519,
+     "duration": 20168,
+     "actionStart": 44520,
+     "actionEnd": 62425,
+     "commit": null,
+     "segment": 7
+    },
+    {
+     "id": "nc0704",
+     "text": "두 번째, 길마다 끝 이벤트가 있나요? 승인한 길 끝에는 처리 완료, 반려한 길 끝에는 반려 종결이 있어야 해요. 시계에서 출발한 길 끝에 알림 보냄까지, 굵은 동그라미가 모두 세 개입니다.",
+     "time": 65994,
+     "duration": 16484,
+     "actionStart": 65995,
+     "actionEnd": 80596,
+     "commit": null,
+     "segment": 7
+    },
+    {
+     "id": "nc0705",
+     "text": "세 번째가 가장 중요해요. 운전원이 승인하지 않았는데 냉각 명령까지 갈 수 있는 길이 있을까요? 이번에는 냉각 명령에서 화살표를 거꾸로 따라가 보세요. ‘승인’이라고 적힌 화살표가 나오고, 마름모가 나오고, 그 앞에 운전원 승인이 있죠. 그럼 냉각 명령으로 들어오는 화살표가 이거 말고 또 있나 보세요. 다른 데서 바로 들어오는 길이 없어야 합니다.",
+     "time": 83785,
+     "duration": 28004,
+     "actionStart": 83786,
+     "actionEnd": 104311,
+     "commit": null,
+     "segment": 7
+    },
+    {
+     "id": "nc0706",
+     "text": "온도를 다시 재는 일하고 정비 요청을 등록하는 일은 교재 그림에도, 지금 우리가 그린 그림에도 없어요. 이 두 가지는 나중에 넣을 거니까 지금은 그대로 두겠습니다.",
+     "time": 113098,
+     "duration": 12800,
+     "actionStart": 113098,
+     "actionEnd": 121920,
+     "commit": null,
+     "segment": 7
+    },
+    {
+     "id": "nc0707",
+     "text": "혹시 빠진 네모가 있거나 화살표가 다른 데로 이어져 있으면 여기서 잠깐 멈추고 고쳐 주세요. 이제 이 그림 위에서 토큰을 움직여 볼게요.",
+     "time": 127206,
+     "duration": 11440,
+     "actionStart": null,
+     "actionEnd": null,
+     "commit": null,
+     "segment": 7
+    }
+   ],
+   "motions": [
+    {
+     "start": 29744,
+     "end": 30255,
+     "glide": 29744,
+     "planned_ms": 511,
+     "start_delay_ms": null,
+     "max_gap_ms": 511,
+     "frames": 0
+    },
+    {
+     "start": 48875,
+     "end": 49277,
+     "glide": 48875,
+     "planned_ms": 402,
+     "start_delay_ms": null,
+     "max_gap_ms": 402,
+     "frames": 0
+    },
+    {
+     "start": 52872,
+     "end": 53132,
+     "glide": 52872,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 56556,
+     "end": 56943,
+     "glide": 56556,
+     "planned_ms": 387,
+     "start_delay_ms": null,
+     "max_gap_ms": 387,
+     "frames": 0
+    },
+    {
+     "start": 58787,
+     "end": 59170,
+     "glide": 58787,
+     "planned_ms": 383,
+     "start_delay_ms": null,
+     "max_gap_ms": 383,
+     "frames": 0
+    },
+    {
+     "start": 69629,
+     "end": 70060,
+     "glide": 69629,
+     "planned_ms": 431,
+     "start_delay_ms": null,
+     "max_gap_ms": 431,
+     "frames": 0
+    },
+    {
+     "start": 72270,
+     "end": 72530,
+     "glide": 72270,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 77949,
+     "end": 78357,
+     "glide": 77949,
+     "planned_ms": 408,
+     "start_delay_ms": null,
+     "max_gap_ms": 408,
+     "frames": 0
+    },
+    {
+     "start": 92298,
+     "end": 92758,
+     "glide": 92298,
+     "planned_ms": 460,
+     "start_delay_ms": null,
+     "max_gap_ms": 460,
+     "frames": 0
+    },
+    {
+     "start": 96309,
+     "end": 96569,
+     "glide": 96309,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 99183,
+     "end": 99457,
+     "glide": 99183,
+     "planned_ms": 274,
+     "start_delay_ms": null,
+     "max_gap_ms": 274,
+     "frames": 0
+    },
+    {
+     "start": 100533,
+     "end": 100836,
+     "glide": 100533,
+     "planned_ms": 303,
+     "start_delay_ms": null,
+     "max_gap_ms": 303,
+     "frames": 0
+    },
+    {
+     "start": 103903,
+     "end": 104295,
+     "glide": 103903,
+     "planned_ms": 392,
+     "start_delay_ms": null,
+     "max_gap_ms": 392,
+     "frames": 0
+    },
+    {
+     "start": 113127,
+     "end": 113387,
+     "glide": 113127,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    }
+   ],
+   "clicks": [],
+   "highlights": [
+    {
+     "cue": "nc0702",
+     "shape": "box",
+     "rects": [
+      [
+       512.89,
+       304.35,
+       155.98,
+       64.04
+      ],
+      [
+       550.26,
+       760.23,
+       73.26,
+       59.81
+      ]
+     ],
+     "start": 30278,
+     "end": 40930
+    },
+    {
+     "cue": "nc0703",
+     "shape": "box",
+     "rects": [
+      [
+       246.82,
+       34.18,
+       161.63,
+       64.55
+      ],
+      [
+       146.69,
+       457.55,
+       73.26,
+       59.81
+      ]
+     ],
+     "start": 49296,
+     "end": 53138
+    },
+    {
+     "cue": "nc0703",
+     "shape": "box",
+     "rects": [
+      [
+       246.82,
+       127.15,
+       161.63,
+       64.55
+      ],
+      [
+       240.85,
+       565.17,
+       73.26,
+       59.81
+      ]
+     ],
+     "start": 53138,
+     "end": 56966
+    },
+    {
+     "cue": "nc0703",
+     "shape": "box",
+     "rects": [
+      [
+       512.89,
+       218.06,
+       155.98,
+       64.55
+      ],
+      [
+       550.26,
+       659.33,
+       73.26,
+       59.81
+      ],
+      [
+       683.41,
+       218.06,
+       142.63,
+       64.55
+      ],
+      [
+       698.24,
+       659.33,
+       73.26,
+       59.81
+      ]
+     ],
+     "start": 56966,
+     "end": 59181
+    },
+    {
+     "cue": "nc0703",
+     "shape": "box",
+     "rects": [
+      [
+       512.89,
+       304.35,
+       155.98,
+       64.04
+      ],
+      [
+       550.26,
+       760.23,
+       73.26,
+       59.81
+      ],
+      [
+       160.02,
+       239.12,
+       200.67,
+       64.55
+      ],
+      [
+       240.85,
+       659.33,
+       73.26,
+       59.81
+      ]
+     ],
+     "start": 59181,
+     "end": 62425
+    },
+    {
+     "cue": "nc0703",
+     "shape": "box",
+     "rects": [
+      [
+       246.82,
+       34.18,
+       161.63,
+       64.55
+      ],
+      [
+       146.69,
+       457.55,
+       73.26,
+       59.81
+      ],
+      [
+       246.82,
+       127.15,
+       161.63,
+       64.55
+      ],
+      [
+       240.85,
+       565.17,
+       73.26,
+       59.81
+      ],
+      [
+       512.89,
+       218.06,
+       155.98,
+       64.55
+      ],
+      [
+       550.26,
+       659.33,
+       73.26,
+       59.81
+      ],
+      [
+       683.41,
+       218.06,
+       142.63,
+       64.55
+      ],
+      [
+       698.24,
+       659.33,
+       73.26,
+       59.81
+      ],
+      [
+       512.89,
+       304.35,
+       155.98,
+       64.04
+      ],
+      [
+       550.26,
+       760.23,
+       73.26,
+       59.81
+      ],
+      [
+       160.02,
+       239.12,
+       200.67,
+       64.55
+      ],
+      [
+       240.85,
+       659.33,
+       73.26,
+       59.81
+      ]
+     ],
+     "start": 62425,
+     "end": 70066
+    },
+    {
+     "cue": "nc0704",
+     "shape": "box",
+     "rects": [
+      [
+       823.64,
+       228.85,
+       78.94,
+       88.18
+      ],
+      [
+       851.75,
+       674.13,
+       35.47,
+       43.2
+      ]
+     ],
+     "start": 70066,
+     "end": 72549
+    },
+    {
+     "cue": "nc0704",
+     "shape": "box",
+     "rects": [
+      [
+       823.64,
+       315.14,
+       78.94,
+       84.07
+      ],
+      [
+       851.75,
+       775.02,
+       35.28,
+       43.2
+      ]
+     ],
+     "start": 72549,
+     "end": 78369
+    },
+    {
+     "cue": "nc0704",
+     "shape": "box",
+     "rects": [
+      [
+       238.09,
+       310,
+       125.16,
+       46.06
+      ],
+      [
+       340.56,
+       674.13,
+       35.28,
+       43.2
+      ]
+     ],
+     "start": 78369,
+     "end": 80596
+    },
+    {
+     "cue": "nc0704",
+     "shape": "box",
+     "rects": [
+      [
+       823.64,
+       228.85,
+       78.94,
+       88.18
+      ],
+      [
+       851.75,
+       674.13,
+       35.47,
+       43.2
+      ],
+      [
+       823.64,
+       315.14,
+       78.94,
+       84.07
+      ],
+      [
+       851.75,
+       775.02,
+       35.28,
+       43.2
+      ],
+      [
+       238.09,
+       310,
+       125.16,
+       46.06
+      ],
+      [
+       340.56,
+       674.13,
+       35.28,
+       43.2
+      ]
+     ],
+     "start": 80596,
+     "end": 83786
+    },
+    {
+     "cue": "nc0705",
+     "shape": "box",
+     "rects": [
+      [
+       885,
+       395,
+       110,
+       90
+      ]
+     ],
+     "start": 92769,
+     "end": 96591
+    },
+    {
+     "cue": "nc0705",
+     "shape": "band",
+     "rects": [
+      [
+       773,
+       292.65,
+       176.17,
+       16
+      ],
+      [
+       931.08,
+       303.31,
+       16,
+       98.45
+      ]
+     ],
+     "start": 96591,
+     "end": 99467
+    },
+    {
+     "cue": "nc0705",
+     "shape": "box",
+     "rects": [
+      [
+       720,
+       270,
+       60,
+       60
+      ]
+     ],
+     "start": 99467,
+     "end": 100846
+    },
+    {
+     "cue": "nc0705",
+     "shape": "box",
+     "rects": [
+      [
+       425,
+       255,
+       110,
+       90
+      ]
+     ],
+     "start": 100846,
+     "end": 104311
+    },
+    {
+     "cue": "nc0705",
+     "shape": "box",
+     "rects": [
+      [
+       885,
+       395,
+       110,
+       90
+      ]
+     ],
+     "start": 104311,
+     "end": 113403
+    },
+    {
+     "cue": "nc0706",
+     "shape": "band",
+     "rects": [
+      [
+       988,
+       432,
+       124,
+       16
+      ]
+     ],
+     "start": 113403,
+     "end": 121920
+    }
+   ]
+  },
+  {
+   "키": "d7f20df00eb68a089c8468f0",
+   "도구": "bpmn",
+   "take": "e0906-R1-8",
+   "from_ms": 0.0,
+   "to_ms": 149336.0,
+   "frames": 4480,
+   "mode": "overlay",
+   "part": 8,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 149336,
+   "end_url": "https://bpmn-io.github.io/bpmn-js-token-simulation/modeler.html?e=1",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    650
+   ],
+   "cues": [
+    {
+     "id": "nc0801",
+     "text": "파일부터 받아 두겠습니다. 왼쪽 아래에 있는 내려받기 화살표를 누르세요. 다운로드 폴더에서 방금 받은 파일 이름을 ‘쿨러경보’로 바꿔 주세요. 나중에 포털에서 이 파일을 찾아서 열 거예요.",
+     "time": 1892,
+     "duration": 15520,
+     "actionStart": 1893,
+     "actionEnd": 10987,
+     "commit": null,
+     "segment": 8
+    },
+    {
+     "id": "nc0802",
+     "text": "토큰을 움직이는 페이지를 즐겨찾기에서 열고, 쿨러경보 파일을 끌어다 놓으세요. 그림이 크면 시작 이벤트가 왼쪽 위 단추에 가려지기도 해요. 종이의 빈 데를 잡고 아래로 조금 끌어 내려 주세요. 그다음에 Token Simulation을 켜고, 이번에는 운전원 승인 네모 위에 마우스를 올려서 일시정지 단추를 눌러 둡니다.",
+     "time": 18726,
+     "duration": 23680,
+     "actionStart": 18727,
+     "actionEnd": 40749,
+     "commit": null,
+     "segment": 8
+    },
+    {
+     "id": "nc0803",
+     "text": "첫 번째는 운전원이 승인했을 때예요. 마름모에서 ‘승인’이라고 적힌 화살표가 진하게 보이도록 맞춰 주세요. 이제 시작 이벤트에 붙은 재생을 누릅니다. 토큰이 진단과 조치 제안을 지나서 아래로 내려오죠. 운전원 승인까지 와서 멈췄습니다.",
+     "time": 43712,
+     "duration": 19440,
+     "actionStart": 43713,
+     "actionEnd": 60680,
+     "commit": null,
+     "segment": 8
+    },
+    {
+     "id": "nc0804",
+     "text": "운전원이 제안을 읽고 승인했어요. 운전원 승인 네모 왼쪽 위에 붙은 재생 단추를 누르세요. 마름모에서 오른쪽으로 가더니 냉각 명령, 결과 보고를 지나서 처리 완료에 Finished가 떴네요.",
+     "time": 64452,
+     "duration": 16640,
+     "actionStart": 64453,
+     "actionEnd": 78622,
+     "commit": null,
+     "segment": 8
+    },
+    {
+     "id": "nc0805",
+     "text": "두 번째는 반려했을 때예요. 마름모의 단추를 한 번 눌러서 빗금이 있는 아래쪽 길로 바꾸고, 시작 이벤트에서 다시 출발합니다. 운전원 승인에서 멈추면 재생을 눌러 보세요. 이번에는 냉각 명령을 거치지 않고 반려 보고로 가서 반려 종결까지 갔죠.",
+     "time": 83100,
+     "duration": 20240,
+     "actionStart": 83101,
+     "actionEnd": 101517,
+     "commit": null,
+     "segment": 8
+    },
+    {
+     "id": "nc0806",
+     "text": "세 번째는 운전원이 답을 늦게 줬을 때입니다. 시작 이벤트에서 한 번 더 출발할게요. 토큰이 운전원 승인에 와서 기다리고 있죠. 여기서 10분이 지났다고 하고, 시계 바로 왼쪽 위에 있는 재생 단추를 누르세요. 토큰이 하나 더 나와서 생산관리자에게 알림을 보내고, 알림 보냄에서 사라집니다.",
+     "time": 105346,
+     "duration": 23825,
+     "actionStart": 105347,
+     "actionEnd": 127188,
+     "commit": null,
+     "segment": 8
+    },
+    {
+     "id": "nc0807",
+     "text": "그럼 원래 있던 토큰은요? 운전원 승인에 하나 그대로 남아 있죠. 이제 운전원이 돌아와서 승인했다고 할게요. 마름모를 승인한 길로 맞춰 놓고 운전원 승인에서 재생을 누르면, 남아 있던 토큰도 처리 완료까지 갑니다.",
+     "time": 129782,
+     "duration": 17268,
+     "actionStart": 129783,
+     "actionEnd": 148542,
+     "commit": null,
+     "segment": 8
+    }
+   ],
+   "motions": [
+    {
+     "start": 5280,
+     "end": 5892,
+     "glide": 5280,
+     "planned_ms": 612,
+     "start_delay_ms": null,
+     "max_gap_ms": 612,
+     "frames": 0
+    },
+    {
+     "start": 6415,
+     "end": 6675,
+     "glide": 6415,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 8054,
+     "end": 8647,
+     "glide": 8054,
+     "planned_ms": 593,
+     "start_delay_ms": 2,
+     "max_gap_ms": 591,
+     "frames": 1
+    },
+    {
+     "start": 18756,
+     "end": 19294,
+     "glide": 18756,
+     "planned_ms": 538,
+     "start_delay_ms": 16,
+     "max_gap_ms": 522,
+     "frames": 1
+    },
+    {
+     "start": 22351,
+     "end": 22883,
+     "glide": 22351,
+     "planned_ms": 532,
+     "start_delay_ms": null,
+     "max_gap_ms": 532,
+     "frames": 0
+    },
+    {
+     "start": 22899,
+     "end": 23999,
+     "glide": 22899,
+     "planned_ms": 1100,
+     "start_delay_ms": null,
+     "max_gap_ms": 1100,
+     "frames": 0
+    },
+    {
+     "start": 25610,
+     "end": 25998,
+     "glide": 25610,
+     "planned_ms": 388,
+     "start_delay_ms": null,
+     "max_gap_ms": 388,
+     "frames": 0
+    },
+    {
+     "start": 29712,
+     "end": 30269,
+     "glide": 29712,
+     "planned_ms": 557,
+     "start_delay_ms": null,
+     "max_gap_ms": 557,
+     "frames": 0
+    },
+    {
+     "start": 30573,
+     "end": 31409,
+     "glide": 30573,
+     "planned_ms": 836,
+     "start_delay_ms": 299,
+     "max_gap_ms": 37,
+     "frames": 27
+    },
+    {
+     "start": 34369,
+     "end": 34958,
+     "glide": 34369,
+     "planned_ms": 589,
+     "start_delay_ms": null,
+     "max_gap_ms": 589,
+     "frames": 0
+    },
+    {
+     "start": 38438,
+     "end": 38854,
+     "glide": 38438,
+     "planned_ms": 416,
+     "start_delay_ms": null,
+     "max_gap_ms": 416,
+     "frames": 0
+    },
+    {
+     "start": 39881,
+     "end": 40141,
+     "glide": 39881,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 47592,
+     "end": 47921,
+     "glide": 47592,
+     "planned_ms": 329,
+     "start_delay_ms": null,
+     "max_gap_ms": 329,
+     "frames": 0
+    },
+    {
+     "start": 48156,
+     "end": 48416,
+     "glide": 48156,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 49041,
+     "end": 49336,
+     "glide": 49041,
+     "planned_ms": 295,
+     "start_delay_ms": null,
+     "max_gap_ms": 295,
+     "frames": 0
+    },
+    {
+     "start": 52795,
+     "end": 53304,
+     "glide": 52795,
+     "planned_ms": 509,
+     "start_delay_ms": null,
+     "max_gap_ms": 509,
+     "frames": 0
+    },
+    {
+     "start": 54222,
+     "end": 54482,
+     "glide": 54222,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 54700,
+     "end": 54960,
+     "glide": 54700,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 60303,
+     "end": 60650,
+     "glide": 60303,
+     "planned_ms": 347,
+     "start_delay_ms": 1,
+     "max_gap_ms": 50,
+     "frames": 19
+    },
+    {
+     "start": 68510,
+     "end": 68770,
+     "glide": 68510,
+     "planned_ms": 260,
+     "start_delay_ms": 10,
+     "max_gap_ms": 17,
+     "frames": 15
+    },
+    {
+     "start": 70322,
+     "end": 70582,
+     "glide": 70322,
+     "planned_ms": 260,
+     "start_delay_ms": 15,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 70845,
+     "end": 71105,
+     "glide": 70845,
+     "planned_ms": 260,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 78006,
+     "end": 78609,
+     "glide": 78006,
+     "planned_ms": 603,
+     "start_delay_ms": 497,
+     "max_gap_ms": 106,
+     "frames": 1
+    },
+    {
+     "start": 86019,
+     "end": 86493,
+     "glide": 86019,
+     "planned_ms": 474,
+     "start_delay_ms": null,
+     "max_gap_ms": 474,
+     "frames": 0
+    },
+    {
+     "start": 86714,
+     "end": 86974,
+     "glide": 86714,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 90095,
+     "end": 90504,
+     "glide": 90095,
+     "planned_ms": 409,
+     "start_delay_ms": null,
+     "max_gap_ms": 409,
+     "frames": 0
+    },
+    {
+     "start": 90721,
+     "end": 90981,
+     "glide": 90721,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 94812,
+     "end": 95144,
+     "glide": 94812,
+     "planned_ms": 332,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 19
+    },
+    {
+     "start": 95382,
+     "end": 95642,
+     "glide": 95382,
+     "planned_ms": 260,
+     "start_delay_ms": 4,
+     "max_gap_ms": 50,
+     "frames": 12
+    },
+    {
+     "start": 100886,
+     "end": 101503,
+     "glide": 100886,
+     "planned_ms": 617,
+     "start_delay_ms": null,
+     "max_gap_ms": 617,
+     "frames": 0
+    },
+    {
+     "start": 110340,
+     "end": 110960,
+     "glide": 110340,
+     "planned_ms": 620,
+     "start_delay_ms": null,
+     "max_gap_ms": 620,
+     "frames": 0
+    },
+    {
+     "start": 111179,
+     "end": 111439,
+     "glide": 111179,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 114262,
+     "end": 114609,
+     "glide": 114262,
+     "planned_ms": 347,
+     "start_delay_ms": 6,
+     "max_gap_ms": 33,
+     "frames": 20
+    },
+    {
+     "start": 118533,
+     "end": 118793,
+     "glide": 118533,
+     "planned_ms": 260,
+     "start_delay_ms": 2,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 121102,
+     "end": 121362,
+     "glide": 121102,
+     "planned_ms": 260,
+     "start_delay_ms": 33,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 126900,
+     "end": 127179,
+     "glide": 126900,
+     "planned_ms": 279,
+     "start_delay_ms": 1,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 133132,
+     "end": 133411,
+     "glide": 133132,
+     "planned_ms": 279,
+     "start_delay_ms": 19,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 138863,
+     "end": 139192,
+     "glide": 138863,
+     "planned_ms": 329,
+     "start_delay_ms": 4,
+     "max_gap_ms": 17,
+     "frames": 20
+    },
+    {
+     "start": 139440,
+     "end": 139700,
+     "glide": 139440,
+     "planned_ms": 260,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 141415,
+     "end": 141714,
+     "glide": 141415,
+     "planned_ms": 299,
+     "start_delay_ms": 2,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 141974,
+     "end": 142234,
+     "glide": 141974,
+     "planned_ms": 260,
+     "start_delay_ms": 10,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 147924,
+     "end": 148527,
+     "glide": 147924,
+     "planned_ms": 603,
+     "start_delay_ms": 10,
+     "max_gap_ms": 450,
+     "frames": 2
+    }
+   ],
+   "clicks": [
+    {
+     "x": 125.13750076293945,
+     "y": 834.2000122070312,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 700,
+     "y": 740,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 97.92500305175781,
+     "y": 35.20000076293945,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 480,
+     "y": 320,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 775,
+     "y": 335,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 252,
+     "y": 182,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 480,
+     "y": 320,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 775,
+     "y": 335,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 252,
+     "y": 182,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 480,
+     "y": 320,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 252,
+     "y": 182,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 502,
+     "y": 382,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 775,
+     "y": 335,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 480,
+     "y": 320,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "nc0801",
+     "shape": "box",
+     "rects": [
+      [
+       105.14,
+       810.8,
+       40,
+       44.2
+      ]
+     ],
+     "start": 5906,
+     "end": 6415
+    },
+    {
+     "cue": "nc0801",
+     "shape": "box",
+     "rects": [
+      [
+       356.6,
+       321.4,
+       611.6,
+       38.8
+      ]
+     ],
+     "start": 8669,
+     "end": 10956
+    },
+    {
+     "cue": "nc0801",
+     "shape": "box",
+     "rects": [
+      [
+       356.6,
+       321.4,
+       611.6,
+       38.8
+      ]
+     ],
+     "start": 10987,
+     "end": 18727
+    },
+    {
+     "cue": "nc0802",
+     "shape": "box",
+     "rects": [
+      [
+       51,
+       83,
+       150.8,
+       34
+      ]
+     ],
+     "start": 19307,
+     "end": 20348
+    },
+    {
+     "cue": "nc0802",
+     "shape": "box",
+     "rects": [
+      [
+       15,
+       15,
+       165.85,
+       40.4
+      ]
+     ],
+     "start": 26011,
+     "end": 29712
+    },
+    {
+     "cue": "nc0803",
+     "shape": "band",
+     "rects": [
+      [
+       823,
+       352.65,
+       176.17,
+       16
+      ],
+      [
+       981.08,
+       363.31,
+       16,
+       98.45
+      ]
+     ],
+     "start": 49371,
+     "end": 53319
+    },
+    {
+     "cue": "nc0803",
+     "shape": "box",
+     "rects": [
+      [
+       232,
+       162,
+       40,
+       40
+      ]
+     ],
+     "start": 53319,
+     "end": 54222
+    },
+    {
+     "cue": "nc0803",
+     "shape": "box",
+     "rects": [
+      [
+       475,
+       315,
+       110,
+       90
+      ]
+     ],
+     "start": 60680,
+     "end": 68800
+    },
+    {
+     "cue": "nc0804",
+     "shape": "box",
+     "rects": [
+      [
+       460,
+       300,
+       40,
+       40
+      ]
+     ],
+     "start": 68800,
+     "end": 70322
+    },
+    {
+     "cue": "nc0804",
+     "shape": "box",
+     "rects": [
+      [
+       1408,
+       462,
+       85.36,
+       40
+      ]
+     ],
+     "start": 78622,
+     "end": 83101
+    },
+    {
+     "cue": "nc0805",
+     "shape": "box",
+     "rects": [
+      [
+       1408,
+       612,
+       85.36,
+       40
+      ]
+     ],
+     "start": 101517,
+     "end": 105347
+    },
+    {
+     "cue": "nc0806",
+     "shape": "box",
+     "rects": [
+      [
+       475,
+       315,
+       110,
+       90
+      ]
+     ],
+     "start": 114627,
+     "end": 118812
+    },
+    {
+     "cue": "nc0806",
+     "shape": "box",
+     "rects": [
+      [
+       482,
+       362,
+       40,
+       40
+      ]
+     ],
+     "start": 118812,
+     "end": 121102
+    },
+    {
+     "cue": "nc0807",
+     "shape": "circle",
+     "rects": [
+      [
+       459,
+       386.86,
+       37,
+       37
+      ]
+     ],
+     "start": 133437,
+     "end": 138863
+    },
+    {
+     "cue": "nc0807",
+     "shape": "box",
+     "rects": [
+      [
+       1408,
+       462,
+       85.36,
+       40
+      ]
+     ],
+     "start": 148542,
+     "end": 149242
+    }
+   ]
+  },
+  {
+   "키": "65e286032081fb6976364c13",
+   "도구": "bpmn",
+   "take": "e0906-R1-9",
+   "from_ms": 0.0,
+   "to_ms": 31571.0,
+   "frames": 947,
+   "mode": "overlay",
+   "part": 9,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 31571,
+   "end_url": "https://bpmn-io.github.io/bpmn-js-token-simulation/modeler.html?e=1",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    3251
+   ],
+   "cues": [
+    {
+     "id": "nc0901",
+     "text": "운전원이 승인하면 명령이 나가고, 반려하면 명령이 안 나갔죠. 답이 늦어지면 알림을 보내고도 승인을 계속 기다렸어요. 처음에 메모장에 적어 둔 대로 세 가지 경우가 다 그려졌습니다.",
+     "time": 31,
+     "duration": 15178,
+     "actionStart": 33,
+     "actionEnd": 10301,
+     "commit": null,
+     "segment": 9
+    },
+    {
+     "id": "nc0902",
+     "text": "그럼 이 그림으로 1호기에서 울리는 진짜 경보를 처리하려면 무엇이 더 있어야 할까요? 다음 시간에는 그걸 배워 보고, 그다음 실습에서 이번에 받아 둔 쿨러경보 파일을 포털에 넣어 보겠습니다.",
+     "time": 16514,
+     "duration": 14640,
+     "actionStart": 16515,
+     "actionEnd": 27527,
+     "commit": null,
+     "segment": 9
+    }
+   ],
+   "motions": [
+    {
+     "start": 52,
+     "end": 319,
+     "glide": 52,
+     "planned_ms": 267,
+     "start_delay_ms": null,
+     "max_gap_ms": 267,
+     "frames": 0
+    },
+    {
+     "start": 2712,
+     "end": 2972,
+     "glide": 2712,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 5585,
+     "end": 6064,
+     "glide": 5585,
+     "planned_ms": 479,
+     "start_delay_ms": null,
+     "max_gap_ms": 479,
+     "frames": 0
+    },
+    {
+     "start": 7913,
+     "end": 8175,
+     "glide": 7913,
+     "planned_ms": 262,
+     "start_delay_ms": null,
+     "max_gap_ms": 262,
+     "frames": 0
+    },
+    {
+     "start": 27148,
+     "end": 27517,
+     "glide": 27148,
+     "planned_ms": 369,
+     "start_delay_ms": null,
+     "max_gap_ms": 369,
+     "frames": 0
+    }
+   ],
+   "clicks": [],
+   "highlights": [
+    {
+     "cue": "nc0901",
+     "shape": "box",
+     "rects": [
+      [
+       935,
+       455,
+       502.05,
+       90
+      ]
+     ],
+     "start": 336,
+     "end": 2978
+    },
+    {
+     "cue": "nc0901",
+     "shape": "box",
+     "rects": [
+      [
+       935,
+       605,
+       501.77,
+       90
+      ]
+     ],
+     "start": 2978,
+     "end": 6074
+    },
+    {
+     "cue": "nc0901",
+     "shape": "box",
+     "rects": [
+      [
+       475,
+       455,
+       201.77,
+       90
+      ]
+     ],
+     "start": 6074,
+     "end": 8196
+    },
+    {
+     "cue": "nc0901",
+     "shape": "box",
+     "rects": [
+      [
+       475,
+       315,
+       110,
+       90
+      ]
+     ],
+     "start": 8196,
+     "end": 10301
+    },
+    {
+     "cue": "nc0902",
+     "shape": "box",
+     "rects": [
+      [
+       356.6,
+       321.4,
+       611.6,
+       38.8
+      ]
+     ],
+     "start": 27527,
+     "end": 31154
+    }
+   ]
+  }
+ ],
+ "mp4": {
+  "sha256": "4201222f7559dfc1f5695cf54743cfa0b38cf3dcbb69e6f6fff29fa3a12e85f6",
+  "video_packets": 40664,
+  "bytes": 49143315
+ }
+}
