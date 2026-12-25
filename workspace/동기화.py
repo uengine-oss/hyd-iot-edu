@@ -14,8 +14,9 @@
                                       같은 줄을 고쳤거나 글 파일이 아니면 아무것도 쓰지 않고 멈춘다
     세션 [--훅]                         세션 시작 훅(--훅이면 훅이 stdin으로 준 JSON을 읽는다): 다시 연 세션은 그 세션이 고친 작업 폴더만,
                                       새 세션은 STALE_DAYS일 안에 바뀐 작업 폴더 이름만 보이고 나머지는 개수 한 줄 · origin보다 뒤처졌는지
-    자가시험                            기록 고쳐 쓰기 검사를 일부러 깨뜨린 기록으로, 스펙 · 기록 틀이 없는 문서 · 규칙 번호를 가리키지 않는지 시험한다
-    정리 [--실행]                       스펙.md 「상태: 끝」 작업 폴더를 지운다(--실행 없으면 목록만). 같은 이름의 연습 폴더와 그 안 랩 DB 연결 파일이
+    자가시험                            기록 고쳐 쓰기 검사를 일부러 깨뜨린 기록으로, 스펙 · 기록 틀이 없는 문서 · 규칙 번호를 가리키지 않는지, 정리가 이름을 댄 폴더만 지우는지 시험한다
+    정리 [--실행 <작업 폴더 이름 …>]    스펙.md 「상태: 끝」 작업 폴더의 목록을 보이고, --실행이면 이름을 댄 것만 지운다(다른 세션의 「끝」 폴더는
+                                      아직 사용자 답을 기다릴 수 있어 이름 없이 모두 지우지 않는다). 같은 이름의 연습 폴더와 그 안 랩 DB 연결 파일이
                                       가리키는 컨테이너(라벨 hyd.practice.id)도 익명 볼륨째 함께 지운다. 폴더 밖의 문서가 그 작업 폴더나 연습 폴더를
                                       가리키면 지우지 않는다. 상태 줄 꼴이 틀린 폴더가 하나라도 있으면 아무것도 지우지 않고 그 목록으로 실패한다
 - 작업 폴더: 작업/<날짜>_<제목>/와 근거/<날짜>_<제목>/(클라우드) 모두. 스펙.md에 `상태: 진행|중단|끝` 줄이 있어야 한다(STATES).
@@ -32,7 +33,7 @@
 - 이력은 다시 쓰지 않는다(노션 링크가 커밋을 가리킨다) · 강제 push 없음 · 100 MiB 넘는 파일이 든 커밋, 학생 영상(산출물/영상/의 mp4)을 새로 넣는 커밋은
   만들지 않는다(영상은 Release 「영상」 — CLAUDE.md 2절, 도구 기존제작/tools/video/영상올리기.py).
 """
-import contextlib, datetime, json, os, re, shutil, stat, subprocess, sys, tempfile, time
+import contextlib, datetime, io, json, os, re, shutil, stat, subprocess, sys, tempfile, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -71,7 +72,7 @@ HOOK_STATE = ROOT / "작업" / "_훅"   # guide_gate.py가 세션마다 고친 �
 SPEC = """# {title}
 
 - 시작: {day} · 상태: 진행
-- 상태는 `진행` · `중단` · `끝` 셋 가운데 하나다. 일이 끝나면 「끝」으로 바꾸고 `<py> workspace/동기화.py 정리 --실행`으로 이 폴더를 지운다(클라우드는 지운 것을 커밋한다).
+- 상태는 `진행` · `중단` · `끝` 셋 가운데 하나다. 일이 끝나면 「끝」으로 바꾸고 `<py> workspace/동기화.py 정리 --실행 <이 폴더 이름>`으로 지운다(클라우드는 지운 것을 커밋한다).
 
 ## 의도
 (무엇을 왜 — 누가 무엇을 보고 무엇이 좋아지나)
@@ -668,16 +669,18 @@ def referrers(task):
     return out + [o.relative_to(ROOT).as_posix() for o in still_used(task, tasks())]
 
 
-def clean(run):
+def clean(names, run):
     bad = [t for t in tasks() if state(t) not in STATES]
     if bad:
         sys.exit("상태 줄 꼴이 틀린 작업 폴더가 있어 아무것도 지우지 않았다 — 스펙.md에 `상태: 진행|중단|끝`을 바로 쓴 뒤 다시:\n  "
                  + "\n  ".join(f"{t.relative_to(ROOT).as_posix()}: {state(t)}" for t in bad))
     done = [t for t in tasks() if state(t) == "끝"]
+    if run and (not names or set(names) - {t.name for t in done}):
+        sys.exit("--실행 뒤에 지울 작업 폴더 이름을 댄다(상태가 「끝」인 것만 — 제 것이 아니면 그 세션이 지운다). 아무것도 지우지 않았다. 지금 「끝」인 것:\n  " + "\n  ".join(t.name for t in done))
     for t in tasks():
         if t not in done:
             print(f"남김 {t.name}(상태 {state(t)})")
-    for t in done:
+    for t in (t for t in done if not names or t.name in names):
         refs = referrers(t)
         if refs:
             print(f"못 지움 {t.name} — 폴더 밖에서 가리킨다(정본에 쓸 것은 정본 자리로 옮기고 링크를 지운 뒤 다시): " + " · ".join(refs[:10]))
@@ -694,7 +697,7 @@ def clean(run):
             remove_tree(t)
             print(f"지움 {t.name} · {what}")
         else:
-            print(f"지울 것 {t.name} · {what} — `정리 --실행`으로 지운다")
+            print(f"지울 것 {t.name} · {what} — `정리 --실행 {t.name}`으로 지운다")
     if not done:
         print("「상태: 끝」인 작업 폴더가 없다")
     names = {t.name for t in tasks()}
@@ -830,7 +833,24 @@ def selftest():
             fails.append(f"{name} 틀이 지운 문서 · 규칙 번호 · 옛 절 이름을 가리킨다: {stale.search(text)[0]}")
     if "\n## 지난 길\n" not in LOG or "\n## 지금\n" not in LOG:
         fails.append("기록 틀에 `## 지금` · `## 지난 길` 절이 없다(훅 · commit 경고가 이 두 줄을 읽는다)")
-    print(f"자가시험 3건 · 실패 {len(fails)}" + "".join("\n  " + f for f in fails))
+    global ROOT, WORK, CLOUD_WORK, PRACTICE
+    kept = ROOT, WORK, CLOUD_WORK, PRACTICE
+    with tempfile.TemporaryDirectory() as tmp:   # 정리는 이름을 댄 「끝」 폴더와 그 연습 폴더만 지운다
+        ROOT = Path(tmp); WORK, CLOUD_WORK, PRACTICE = ROOT / "작업", ROOT / "근거", ROOT / "연습"
+        for name, how in (("2026-01-01_내것", "끝"), ("2026-01-02_남의것", "끝"), ("2026-01-03_하는중", "진행")):
+            for base in (WORK, PRACTICE):
+                (base / name).mkdir(parents=True)
+            (WORK / name / "스펙.md").write_text(f"- 상태: {how}\n", encoding="utf-8")
+        def left(*names):
+            with contextlib.suppress(SystemExit), contextlib.redirect_stdout(io.StringIO()):
+                clean(list(names), True)
+            return sorted(p.name[11:] for p in WORK.iterdir()), sorted(p.name[11:] for p in PRACTICE.iterdir())
+        every = ["남의것", "내것", "하는중"]
+        for names, want in (((), every), (("2026-01-03_하는중",), every), (("2026-01-01_내것", "없는이름"), every), (("2026-01-01_내것",), ["남의것", "하는중"])):
+            if left(*names) != (want, want):
+                fails.append(f"정리 --실행 {names}: 남은 것이 {want}이 아니다")
+    ROOT, WORK, CLOUD_WORK, PRACTICE = kept
+    print(f"자가시험 4건 · 실패 {len(fails)}" + "".join("\n  " + f for f in fails))
     sys.exit(1 if fails else 0)
 
 if __name__ == "__main__":
@@ -841,7 +861,7 @@ if __name__ == "__main__":
     elif cmd and cmd[0] == "status" and args in ([], ["--자세히"]): status(args == ["--자세히"])
     elif cmd == ["commit"] and args: commit(args[0], args[1:])
     elif cmd == ["push"] and args in ([], ["main"]): push(args == ["main"])
-    elif cmd == ["정리"]: clean("--실행" in args)
+    elif cmd == ["정리"]: clean([a for a in args if a != "--실행"], "--실행" in args)
     elif cmd == ["자가시험"]: selftest()
     elif cmd == ["pull"]: pull()
     elif cmd == ["세션"] and args in ([], ["--훅"]): session_note(args == ["--훅"])
