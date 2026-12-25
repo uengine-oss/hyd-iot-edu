@@ -133,6 +133,7 @@ def main():
     server = turn_on(system)
     try:
         server.stdout.readline()
+        threading.Thread(target=server.stdout.read, daemon=True).start()      # 아무도 읽지 않으면 파이프가 가득 차 서버가 글을 찍다 멈춘다
         second = turn_on(system)
         said = second.communicate(timeout=20)[0].decode('utf-8')
         check(second.returncode == 0 and '벌써 켜져 있습니다 — 그것을 그대로 씁니다' in said, '정비 요청 서버 — 같은 서버를 두 번 켜면 그대로 쓰라고 알린다')

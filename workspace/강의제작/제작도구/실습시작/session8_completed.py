@@ -14,6 +14,7 @@
 """
 import argparse
 import contextlib
+import difflib
 import json
 import re
 import shutil
@@ -51,17 +52,17 @@ MEETING = [['approve', '5', '--reason', '오늘 제일 먼저 간다', *BOSS], [
 LAST = [['request', '3'], ['pending'], ['reject', '2', '--reason', '12월 4일에 이미 마친 일', '--by', '강사'], ['reject', '1', '--reason', '12월 8일 점검에서 이상 없음', '--by', '강사'],
         ['morning'], ('check', 'r8_07-ne-06j', [f'{LATEST}/answers.json', f'{LATEST}/report.json']), *MEETING, ['registered'], ('codex', 1), ['morning'], ['approve', '9', '--by', '강사']]
 # start = 그 편에서 LLM을 처음 부를 때의 학생 코드(녹화 구간) · before = 그 편을 시작할 때의 결과(사본) · codex = Codex에게 부탁한 뒤의 학생 코드(녹화 구간) · same = 끝난 뒤 녹화와 같아야 하는 결과(사본, 파일)
-# page = 그 편을 시작할 때 show가 다시 여는 화면(앞 편의 결과)
+# parts = 그 편을 찍은 녹화 구간의 앞 이름(r8_03-na-01의 03) · aside = 답 기록을 따로 두는 명령(session8_night/run.py) — (폴더, 그 명령을 돌린 구간, 고른 것이 없을 때 쓸 답을 받은 구간) · page = 그 편을 시작할 때 show가 다시 여는 화면(앞 편의 결과)
 # steps의 ('check', 녹화 구간, 파일) = 거기까지 한 결과가 그 구간의 것과 같아야 한다 · measured = 재는 명령을 마친 녹화 구간(첫 번째, 두 번째)
 STAGES = {
-    '8-2': dict(start='r8_03-na-08b', before=None, codex=[], steps=[['detect'], ['each'], ['group']], same=('녹화_1편끝', [f'{NIGHT}/incidents.json'])),
-    '8-3': dict(start='r8_04-nb-02b', before='녹화_1편끝', page='groups.html', codex=['r8_04-nb-06d'], steps=[['investigate', '3'], ['alone'], ['investigate'], ('check', 'r8_04-nb-05a', [f'{NIGHT}/alone.json', f'{NIGHT}/answers.json']), ('codex', 1), ['investigate']], same=('녹화_2편끝', [f'{NIGHT}/answers.json'])),
-    '8-4': dict(start='r8_05-nc-05b', before='녹화_2편끝', page='answers.html', codex=['r8_05-nc-07b'], steps=[['order'], ('wrong', RULES, OTHER_RULE), ['order'], ('undo',), ['order'], ('check', 'r8_05-nc-05b', [f'{NIGHT}/order.json']), ['report'], ('check', 'r8_05-nc-06b', [REPORT]), ('codex', 1), ['report']], same=('녹화_3편끝', [REPORT])),
-    '8-6': dict(start='r8_06-nd-03b', before='녹화_3편끝', page='report.html', codex=['r8_06-nd-06c', 'r8_06-nd-07c'], measured=['r8_06-nd-06b', 'r8_06-nd-06d'],
+    '8-2': dict(parts=['03'], start='r8_03-na-08b', before=None, codex=[], steps=[['detect'], ['each'], ['group']], same=('녹화_1편끝', [f'{NIGHT}/incidents.json'])),
+    '8-3': dict(parts=['04'], start='r8_04-nb-02b', before='녹화_1편끝', page='groups.html', codex=['r8_04-nb-06d'], aside=('picked', 'r8_04-nb-03b', 'r8_04-nb-05a'), steps=[['investigate', '3'], ('check', 'r8_04-nb-03b', [f'{NIGHT}/answers.json']), ['alone'], ['investigate'], ('check', 'r8_04-nb-05a', [f'{NIGHT}/alone.json', f'{NIGHT}/answers.json']), ('codex', 1), ['investigate']], same=('녹화_2편끝', [f'{NIGHT}/answers.json'])),
+    '8-4': dict(parts=['05'], start='r8_05-nc-05b', before='녹화_2편끝', page='answers.html', codex=['r8_05-nc-07b'], steps=[['order'], ('wrong', RULES, OTHER_RULE), ['order'], ('undo',), ['order'], ('check', 'r8_05-nc-05b', [f'{NIGHT}/order.json']), ['report'], ('check', 'r8_05-nc-06b', [REPORT]), ('codex', 1), ['report']], same=('녹화_3편끝', [REPORT])),
+    '8-6': dict(parts=['06'], start='r8_06-nd-03b', before='녹화_3편끝', page='report.html', codex=['r8_06-nd-06c', 'r8_06-nd-07c'], measured=['r8_06-nd-06b', 'r8_06-nd-06d'], aside=('checked', 'r8_06-nd-04b', None),
                 steps=[('wrong', REPORT, WRONG), ['review', '--no-fix'], ('check', 'r8_06-nd-04b', [f'{NIGHT}/review.json']), ('undo',), ['review'], ('check', 'r8_06-nd-05b', [f'{NIGHT}/review.json', REPORT]),
                        ['measure'], ('check', 'r8_06-nd-06b', MEASURED), ('codex', 1), ['measure'], ('check', 'r8_06-nd-06d', MEASURED), ('codex', 2), ['investigate']], same=('녹화_4편끝', [f'{NIGHT}/answers.json'])),
-    '8-7': dict(start='r8_07-ne-03', before='녹화_4편끝', page='report.html', codex=['r8_07-ne-08b'], steps=LAST, same=('녹화_5편끝', [f'{LATEST}/answers.json', f'{LATEST}/report.json'])),
-    '8-7-plus': dict(start='r8_07-ne-03', before='녹화_4편끝', page='report.html', codex=['r8_07-ne-08b', 'r8_덧-nf-01b'], course='실전반',
+    '8-7': dict(parts=['07'], start='r8_07-ne-03', before='녹화_4편끝', page='report.html', codex=['r8_07-ne-08b'], steps=LAST, same=('녹화_5편끝', [f'{LATEST}/answers.json', f'{LATEST}/report.json'])),
+    '8-7-plus': dict(parts=['07', '덧'], start='r8_07-ne-03', before='녹화_4편끝', page='report.html', codex=['r8_07-ne-08b', 'r8_덧-nf-01b'], course='실전반',
                      steps=[*LAST, ('codex', 2), ['--night', '2026-12-03', 'request', '2', '5'], ['approve', '12', '--by', '강사', '!'], ['reject', '10', '--reason', '12월 4일에 이미 마친 일', '--by', '강사'],
                             ['reject', '12', '--reason', '어제 벨트를 새것으로 바꿈', *BOSS], ['reject', '11', '--reason', '어제 벨트를 새것으로 바꿈', *BOSS]], same=('녹화_실전반끝', [])),
 }
@@ -79,26 +80,63 @@ def features_of(take):
     return files
 
 
+def replies(t, command):
+    """실행 기록 하나에서 LLM이 보낸 답을 답 기록의 꼴로 되살린다 → [(요청 열쇠, 답 기록)]."""
+    at, out = datetime.fromisoformat(t['started_at']), []
+    for s in t['steps']:
+        got, tokens, at = s['received'], s['tokens'], at + timedelta(seconds=s['model_seconds'])
+        calls = [{'id': c['id'], 'type': 'function', 'function': {'name': c['tool'], 'arguments': c['arguments']}} for c in got['tool_calls']]
+        out.append((s['request_key'], {'request_key': s['request_key'], 'command': command, 'model': t['request']['model'], 'response_model': got['response_model'], 'received_at': at.isoformat(timespec='seconds'), 'seconds': s['model_seconds'],
+                    'response': {'model': got['response_model'], 'choices': [{'index': 0, 'finish_reason': got['finish_reason'], 'message': {'role': 'assistant', 'content': got['text']} | ({'tool_calls': calls} if calls else {})}],
+                                 'usage': {'prompt_tokens': tokens['input'], 'completion_tokens': tokens['output'], 'completion_tokens_details': {'reasoning_tokens': tokens['reasoning']}}}}))
+        at += timedelta(seconds=sum(r['seconds'] for r in s.get('tool_runs', [])))
+    return out
+
+
+def said(kept):
+    """답 기록 하나에서 LLM이 한 말과 부른 도구 — 두 답이 같은지는 이것으로 본다(토큰 수는 같은 답에도 다르다)."""
+    m = kept['response']['choices'][0]['message']
+    return m.get('content') or '', [(c['function']['name'], c['function']['arguments']) for c in m.get('tool_calls') or []]
+
+
+def gather(found, home=''):
+    """[(이름, 실행 기록)] → {답 기록 경로: 바이트}. 같은 글에 다른 답을 받은 곳이 있으면 멈춘다 — 답 기록은 글마다 하나라, 그대로 두면 어느 하나가 영상과 달라진다."""
+    out = {}
+    for name, t in found:
+        for key, kept in replies(t, name.removesuffix('.json').split('--')[-1].split('-')[0]):
+            rel = f'{B5_RESPONSES}/{home}{key}.json'
+            if rel in out and said(json.loads(out[rel])) != said(kept):
+                raise SystemExit(f'{name}: 같은 글에 다른 답을 받았습니다(열쇠 {key}). 답 기록을 더 나눠야 합니다.')
+            out[rel] = (json.dumps(kept, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+    return out
+
+
+def filmed(no, only=None):
+    """그 편을 찍는 동안 돈 실행 {(파일 이름, 시작한 때): 실행 기록} — 구간이 끝날 때마다 뜬 사본에서 모은다(only면 그 구간의 사본만). 앞 편에서 돈 것과, 재느라 차례마다 따로 돈 것은 뺀다."""
+    s, found = STAGES[no], {}
+    earlier = {(p.name, json.loads(p.read_bytes())['started_at']) for p in (KEPT / s['before'] / B8.NAME / TRACE).glob('*.json')} if s['before'] else set()
+    for part in s['parts']:
+        for d in sorted(TAKES.glob(f'r8_{part}-*')):
+            if re.search('줄임|맞춤', d.name) or only and d.name != only:
+                continue
+            for p in (d / '랩사본' / TRACE).glob('*.json'):
+                if SLOT.search(p.stem):
+                    continue
+                t = json.loads(p.read_bytes())
+                if (p.name, t['started_at']) not in earlier:
+                    found[p.name, t['started_at']] = t
+    if not found:
+        raise SystemExit(f'{no}: 찍는 동안 돈 실행 기록이 없습니다 — parts를 봅니다.')
+    return found
+
+
 def answers_in(take, earlier=None):
     """재는 명령이 받은 답을 녹화 구간의 실행 기록에서 되살린다 → {답 기록 경로: 바이트}. earlier = 앞서 잰 구간 — 그때 것이 그대로 남은 기록은 뺀다."""
     logs = lambda name: {p.name: p.read_bytes() for p in (TAKES / name / '랩사본/output/trace').glob('*--m[0-9]--*.json') if '--incident-' not in p.name}      # incident는 그 밤에 조사한 기록을 옮겨 온 것이다
-    old, out = logs(earlier) if earlier else {}, {}
-    for name, data in logs(take).items():
-        if old.get(name) == data:
-            continue
-        t, slot = json.loads(data), SLOT.search(name)[1]
-        at = datetime.fromisoformat(t['started_at'])
-        for s in t['steps']:
-            got, tokens, at = s['received'], s['tokens'], at + timedelta(seconds=s['model_seconds'])
-            calls = [{'id': c['id'], 'type': 'function', 'function': {'name': c['tool'], 'arguments': c['arguments']}} for c in got['tool_calls']]
-            kept = {'request_key': s['request_key'], 'command': 'measure', 'model': t['request']['model'], 'response_model': got['response_model'], 'received_at': at.isoformat(timespec='seconds'), 'seconds': s['model_seconds'],
-                    'response': {'model': got['response_model'], 'choices': [{'index': 0, 'finish_reason': got['finish_reason'], 'message': {'role': 'assistant', 'content': got['text']} | ({'tool_calls': calls} if calls else {})}],
-                                 'usage': {'prompt_tokens': tokens['input'], 'completion_tokens': tokens['output'], 'completion_tokens_details': {'reasoning_tokens': tokens['reasoning']}}}}
-            rel, value = f'{B5_RESPONSES}/{slot}/{s["request_key"]}.json', (json.dumps(kept, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
-            if rel in out and json.loads(out[rel])['response'] != kept['response']:
-                raise SystemExit(f'{take}: {name}의 걸음 {s["step"]} — 한 차례 안에서 같은 글에 다른 답을 받았습니다. 답 기록을 더 나눠야 합니다.')
-            out[rel] = value
-            at += timedelta(seconds=sum(r['seconds'] for r in s.get('tool_runs', [])))
+    old = logs(earlier) if earlier else {}
+    new, out = {name: json.loads(data) for name, data in logs(take).items() if old.get(name) != data}, {}
+    for turn in sorted({SLOT.search(name)[1] for name in new}):
+        out |= gather(((name, t) for name, t in new.items() if SLOT.search(name)[1] == turn), f'{turn}/')
     if not out:
         raise SystemExit(f'{take}: 재는 동안의 실행 기록이 없습니다.')
     return out
@@ -140,6 +178,10 @@ def start_folder(no, starter, where):
         first, second = s['measured']
         put(folder, answers_in(first))
         put(folder.parent / 'codex-1', answers_in(second, first))
+    if s.get('aside'):
+        home, own, rest = s['aside']
+        for take in filter(None, (rest, own)):
+            put(folder, gather(((name, t) for (name, _), t in filmed(no, take).items() if take == own or name.split('--')[-1].startswith('incident-')), f'{home}/'))
     write_metadata(folder, B8.TITLE + ' · 완성본', '', extra_rules=B8.RULES, readme_file=False)
     return folder
 
@@ -177,8 +219,7 @@ def walk(no, folder, say=print):
                     say(f'  codex-{step[1]}')
                     continue
                 if step[0] == 'check':
-                    base, differ = TAKES / step[1] / '랩사본', [f for f in step[2] if settled(folder / f) != settled(TAKES / step[1] / '랩사본' / f)]
-                    say(f'  {step[1]}과 같은 결과' if not differ else f'  {step[1]}과 다른 결과 {differ} — 눈으로 견준다')
+                    say(compared(f'  {step[1]}', [(folder / f, TAKES / step[1] / '랩사본' / f) for f in step[2]]))
                     continue
                 if step[0] in ('wrong', 'undo'):
                     if step[0] == 'wrong':
@@ -192,7 +233,8 @@ def walk(no, folder, say=print):
                 code, text = B5.run_lab(folder, *args, '--no-open')
                 name = next(a for a in args if not a.startswith('--') and a != '2026-12-03')
                 traces = [t for t in (json.loads(data) for p, data in logs().items() if before.get(p) != data) if t['request']['answers'] == 'kept']      # 이 명령이 새로 남긴 실행 기록
-                used |= {x['request_key'] for t in traces if not SLOT.search(t['run']) for x in t['steps'] if x.get('request_key')}
+                if '--no-fix' not in args and not (name == 'investigate' and len(args) > 1):      # 답 기록을 따로 두는 명령(aside)
+                    used |= {x['request_key'] for t in traces if not SLOT.search(t['run']) for x in t['steps'] if x.get('request_key')}
                 bad = [f'{t["run"]}: {t["stopped"]["reason"]}' for t in traces if t['stopped']['reason'] != 'answered']
                 if bool(code) != blocked or bad or (name in ASKS and not traces):
                     raise RuntimeError(f'{no} {" ".join(args)} — 끝 코드 {code}, 멈춘 것 {bad}, 실행 기록 {len(traces)}\n{text[-2500:]}')
@@ -203,6 +245,17 @@ def walk(no, folder, say=print):
         gone = B5.remove_lab_db(folder)
         say(f'  지운 랩 DB {gone}')
     return used
+
+
+def compared(name, pairs):
+    """[(지금 파일, 녹화의 파일)]을 견준 한 줄 — 다르면 다른 줄도 몇 개 보인다."""
+    out = []
+    for now, then in pairs:
+        a, b = settled(now), settled(then)
+        if a != b:
+            lines = [x for x in difflib.unified_diff(b.splitlines(), a.splitlines(), n=0, lineterm='') if x[:1] in '+-' and x[:3] not in ('+++', '---')]
+            out += [f'      {now.name} 다른 줄 {len(lines)}개(- 녹화 · + 지금)'] + [f'        {x[:260]}' for x in lines[:8]]
+    return f'{name}과 같은 결과' if not out else '\n'.join([f'{name}과 다른 결과 — 눈으로 견준다', *out])
 
 
 def settled(path):
@@ -218,11 +271,16 @@ def build(no, dest, starter):
         raise SystemExit(f'{where}가 이미 있습니다 — 다른 --dest를 줍니다.')
     print(f'══ {no} — 녹화 때의 답으로 한 바퀴')
     trial = start_folder(no, starter, where / '시험')
-    shutil.copytree(KEPT / ANSWERS / B8.NAME / B5_RESPONSES, trial / B5_RESPONSES)
+    shutil.copytree(KEPT / ANSWERS / B8.NAME / B5_RESPONSES, trial / B5_RESPONSES, dirs_exist_ok=True)      # 8-6은 차례마다 나눈 답(m1 · m2)이 벌써 들어 있다
+    then = filmed(no)      # 그 편을 찍을 때 받은 답을 위에 얹는다 — 뒤에 같은 글을 또 보내면(8-6에서 같은 밤의 보고서를 다시 쓴다) 쌓아 둔 답 기록에는 나중 답만 남는다
+    apart = filmed(no, s['aside'][1]) if s.get('aside') else {}
+    put(trial, gather((name, t) for (name, at), t in then.items() if (name, at) not in apart))
     used = walk(no, trial)
+    ends = {(name, t['final_answer']) for (name, _), t in then.items()}
+    other = [p.name for p in (trial / TRACE).glob('*.json') if not SLOT.search(p.stem) and (t := json.loads(p.read_bytes()))['request']['answers'] == 'kept' and (p.name, t['final_answer']) not in ends]
+    print('  에이전트의 마지막 답이 모두 녹화와 같다' if not other else f'  녹화와 다르게 답한 실행 {other}')
     base, files = s['same']
-    differ = [f for f in files if settled(trial / f) != settled(KEPT / base / B8.NAME / f)]
-    print('  녹화와 같은 결과' if not differ else f'  녹화와 다른 결과 {differ} — 눈으로 견준다')
+    print(compared(f'  {base}', [(trial / f, KEPT / base / B8.NAME / f) for f in files]))
     folder = start_folder(no, starter, where / '완성본')
     for key in sorted(used):
         put(folder, {f'{B5_RESPONSES}/{key}.json': (trial / B5_RESPONSES / f'{key}.json').read_bytes()})

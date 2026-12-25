@@ -524,12 +524,14 @@ class RequestServer:
         import time
         if port_open():          # 다른 프로세스(다른 세션의 시험 서버 같은)가 이미 쥐고 있으면, 우리 서버는 뜨지 못하는데 아래 확인은 그쪽에 닿아 뜬 줄 안다
             raise RuntimeError(f'127.0.0.1:{REQUESTS_PORT}를 다른 프로세스가 이미 쓰고 있어 정비 요청 서버를 띄우지 않습니다 — 그 프로세스를 끄고 다시 돌립니다.')
-        self.proc = subprocess.Popen([sys.executable, '-X', 'utf8', 'request_server.py'], cwd=self.system, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.log = tempfile.TemporaryFile()      # 파이프로 받으면 읽는 이가 없어 가득 차고, 서버가 글을 찍다 멈춰 부름마다 60초씩 답이 없다(12-26, 8회차 8-7 — 긴 사건 기록 셋째부터)
+        self.proc = subprocess.Popen([sys.executable, '-X', 'utf8', 'request_server.py'], cwd=self.system, stdout=self.log, stderr=subprocess.STDOUT)
         for _ in range(100):
             if port_open():
                 return self
             if self.proc.poll() is not None:
-                raise RuntimeError(f'정비 요청 서버가 뜨지 않았습니다: {self.proc.stdout.read().decode("utf-8", "replace")[-500:]}')
+                self.log.seek(0)
+                raise RuntimeError(f'정비 요청 서버가 뜨지 않았습니다: {self.log.read().decode("utf-8", "replace")[-500:]}')
             time.sleep(0.1)
         raise RuntimeError(f'정비 요청 서버가 {REQUESTS_PORT}에서 기다리지 않습니다.')
 
@@ -543,6 +545,7 @@ class RequestServer:
             else:
                 self.proc.terminate()
             self.proc.wait(timeout=10)
+        self.log.close()
         for _ in range(100):
             if not port_open():
                 return

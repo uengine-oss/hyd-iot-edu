@@ -35,8 +35,12 @@ GRAPH_FILE = 'data/model/graph.json'
 lab_agent.MAX_TOKENS = 32_000      # 답 여러 장을 읽고 따져 보는 종합 에이전트는 생각이 길어, 기본 한도(16,000)로는 모자랄 수 있다
 lab_agent.TIMEOUT_S = 300          # 그만큼 긴 답을 다 받을 시간 — 기본값(180초)이면 답이 거의 다 왔을 때 끊길 수 있다
 lab_agent.MAX_RESULT = 40_000      # 밤새 잰 값은 한 설비에 만 줄이 넘는다 — 통째로 돌려주는 도구를 만들면 한 번 돌리는 값이 스무 배가 된다
-if os.environ.get('LAB_SLOT'):     # 같은 보고서를 여러 번 쓰게 해서 재는 동안(measure) — 처음 보내는 글이 똑같으니, 답 기록을 한 자리에 두면 뒤에 받은 답이 앞의 답을 덮는다
-    lab_agent.RESPONSES += f'/{os.environ["LAB_SLOT"]}'
+# 답 기록은 보낸 글마다 하나라, 같은 글을 또 보내면 뒤에 받은 답이 앞의 답을 덮는다. 그런 명령은 답 기록을 따로 둔다 — 재는 동안(measure)은 차례마다, 사건을 골라 맡길 때(investigate 3)와 고치지 않고 확인만 할 때(review --no-fix)
+picked = sys.argv[1:2] == ['investigate'] and any(x.isdigit() for x in sys.argv[2:])
+apart = os.environ.get('LAB_SLOT') or os.environ.get('LAB_ANSWERS') or ('picked' if picked else 'checked' if '--no-fix' in sys.argv else '')
+if apart:
+    os.environ['LAB_ANSWERS'] = apart      # 이 명령이 켜는 에이전트 프로세스도 같은 자리에서 찾는다
+    lab_agent.RESPONSES += f'/{apart}'
 
 
 def load():
