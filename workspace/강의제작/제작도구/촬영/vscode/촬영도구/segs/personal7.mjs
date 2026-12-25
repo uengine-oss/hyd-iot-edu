@@ -4,6 +4,8 @@
 //   이 회차 동안만 녹화 브라우저에 얹는다(prep의 「더」). 자리는 문서 스킬 촬영 폴더 옆(D:/HYD-Practice/skp-<해시>/haneul)이고, 넣기 명령이 그 자리를 터미널에 찍어 폴더 이름을 대본 my0407의 이름(김하늘)으로 둔다.
 //   Codex는 홈을 환경 값이 아니라 윈도우 계정에서 찾아 HOME의 스킬을 보지 못한다(2026-12-24 시험) → 7-4 · 7-5는 학생 역 계정 폴더(CODEX_HOME)의 skills/make-document를 HOME의 그 자리에 잇는다(junction).
 //   그래서 sk-reset · my-reset · s7-end는 CODEX_HOME을 주어 부른다. 다 찍으면 s7-end가 설정과 이음을 거둔다 — 남으면 그 계정으로 도는 다른 시험이 이 스킬을 본다. HOME은 지우지 않는다(로그인이 들어 있다 — 촬영 폴더를 지울 때 함께 지운다).
+// 칸막이: 7-2 · 7-3은 회사 구글 계정으로 찍는다(사용자 2026-12-25). 녹화 터미널의 에이전트에게 연습 메일 · 일정만 보이게, HOME의 칸막이(실습시작/reference/session7_guard.py)를 터미널 환경에 얹는다.
+//   두고 켜는 일은 작업 폴더의 녹화준비/칸막이켜기.py가 하고(메일 원본이 답하는 까닭도 그 머리말), 칸막이가 없으면 되돌리기가 멈춘다 — 끼지 않은 채 돌면 진짜 회사 일정이 화면과 LLM으로 간다.
 // 노션 「7회차 실습」 · 드라이브 폴더 · 연습 메일처럼 계정 쪽에 있는 것은 여기서 보지 못한다 — 단계표 머리의 알림대로 녹화 전에 사람이 본다.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,10 +14,11 @@ const {resetLab, LABS, dropStrayFeatures} = await import('./lab-common.mjs');
 const {openPage, CFG} = await import('../page.mjs');
 const {prep} = await import('../prep.mjs');
 export const HOME = LABS.sk.dir.replace(/[^/]+$/, 'haneul'), SKILL = HOME + '/.agents/skills/make-document';
-const ENV = 'terminal.integrated.env.windows', TAR = 'C:/Windows/System32/tar.exe', login = n => HOME + '/.hyd-course/login/' + n, stop = m => { throw Error(m + ' (segs/personal7.mjs)'); };
+const GUARD = HOME + '/칸막이', ENV = 'terminal.integrated.env.windows', TAR = 'C:/Windows/System32/tar.exe', login = n => HOME + '/.hyd-course/login/' + n, stop = m => { throw Error(m + ' (segs/personal7.mjs)'); };
 const 이음 = () => process.env.CODEX_HOME ? path.join(process.env.CODEX_HOME, 'skills', 'make-document') : stop('CODEX_HOME이 없음 — 학생 역 계정 폴더를 주어 부른다(CODEX_HOME=<값> ./run.sh reset …)');
 const 잇기 = l => { fs.mkdirSync(path.dirname(l), {recursive: true}); fs.symlinkSync(SKILL.replaceAll('/', '\\'), l, 'junction'); };
 const 이음인가 = l => { const s = fs.lstatSync(l, {throwIfNoEntry: false}); if (s && !s.isSymbolicLink()) stop(l + '이 이음(junction)이 아니라 진짜 폴더 — 손대지 않는다'); return !!s; };
+const 칸막이 = key => { if (key !== 'br') return {}; if (!fs.existsSync(GUARD + '/guard.json')) stop('br: 칸막이가 없음 — 회사 계정으로 찍으니 녹화준비/칸막이켜기.py 켜기를 먼저 돌린다'); return {PYTHONPATH: (GUARD + '/site').replaceAll('/', '\\'), TRIAL_GUARD: (GUARD + '/guard.json').replaceAll('/', '\\')}; };
 // 로그인: 있어야 = 앞 편이 해 둔 것, 없어야 = 이 편이 로그인 장면을 찍을 것. 지우지 않고 그 이름을 대며 멈춘다(사람이 랩에서 python run.py logout으로 거둔다)
 function 로그인보기(key, 있어야, 없어야) {
  const miss = 있어야.filter(n => !fs.existsSync(login(n))), left = 없어야.filter(n => fs.existsSync(login(n)));
@@ -24,7 +27,7 @@ function 로그인보기(key, 있어야, 없어야) {
 }
 async function 화면(key, dir, o) {
  for (const d of ['AppData/Local', 'AppData/Roaming']) fs.mkdirSync(HOME + '/' + d, {recursive: true});   // 이 둘이 없으면 PowerShell이 제 기록(Microsoft/…/ModuleAnalysisCache)을 지금 폴더 — 실습 폴더 — 에 만들어 탐색기에 학생에게 없는 폴더가 선다(2026-12-25 연습)
- const r = await prep(dir, {[ENV]: {...CFG.settings[ENV], USERPROFILE: HOME.replaceAll('/', '\\')}});
+ const r = await prep(dir, {[ENV]: {...CFG.settings[ENV], USERPROFILE: HOME.replaceAll('/', '\\'), ...칸막이(key)}});
  console.log(key + ': 녹화 터미널의 홈 ' + HOME + (r.settings.length ? ' — 바꾼 설정 ' + r.settings.join(' · ') : ' (그대로)'));
  await resetLab(key, {reload: true, ...o});
  const {p, close} = await openPage(0), text = await p.text();
