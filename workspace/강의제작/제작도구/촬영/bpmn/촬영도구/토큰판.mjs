@@ -4,16 +4,16 @@ export const 토큰주소 = 'https://bpmn-io.github.io/bpmn-js-token-simulation/
 export class 토큰판 {
   constructor(손) { this.손 = 손; this.p = 손.p; }
   쉼(ms = 300) { return this.p.waitForTimeout(ms); }
-  // 토큰 색은 페이지가 뜰 때 아무렇게나 골라진다 — 빨강이 나오면 강조 선과 섞이고 잘못된 것처럼 보여, 이 페이지에서만 늘 파랑 · 하늘색이 먼저 나오게 고른다
+  // 토큰 색은 페이지가 뜰 때 아무렇게나 골라진다 — 빨강이 나오면 강조 선과 섞이고 잘못된 것처럼 보여, 이 페이지에서만 늘 남보라 · 하늘 · 남색 · 보라 · 분홍 · 청록이 차례로 나오게 고른다(씨앗 a가 정한다)
   async 열기() {
-    await this.손.진짜.addInitScript(() => { if (!location.href.includes('token-simulation')) return; let a = 6; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
+    await this.손.진짜.addInitScript(() => { if (!location.href.includes('token-simulation')) return; let a = 52; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
     await this.손.진짜.goto(토큰주소, { waitUntil: 'load', timeout: 60000 }); await this.손.진짜.waitForSelector('.djs-shape'); await this.쉼(1200); }
   // 파일을 화면 위에 끌어다 놓는다(탐색기 창은 사진으로 보이고, 놓는 일은 페이지에 파일을 건넨다)
   async 놓기(f) {
     const h = await this.손.진짜.evaluateHandle(([t, n]) => { const d = new DataTransfer(); d.items.add(new File([t], n, { type: 'application/xml' })); return d; }, [fs.readFileSync(f, 'utf8'), path.basename(f)]);
     for (const e of ['dragenter', 'dragover', 'drop']) { await this.손.진짜.dispatchEvent('body', e, { dataTransfer: h }); await this.손.진짜.waitForTimeout(80); } await this.쉼(1200);
   }
-  async 내리기(dy = 140, x = 700, y = 660) { await this.p.mouse.move(x, y); await this.p.mouse.down(); await this.p.mouse.move(x, y + dy); await this.p.mouse.up(); await this.쉼(350); }
+  async 내리기(dy = 140, x = 700, y = 660, dx = 0) { await this.p.mouse.move(x, y); await this.p.mouse.down(); await this.p.mouse.move(x + dx, y + dy); await this.p.mouse.up(); await this.쉼(350); }
   async 켜고끄기() { await this.p.locator('.bts-toggle-mode').first().click(); await this.쉼(500); }
   async 찾기(글, 앞 = '') { const r = await this.p.evaluate(([g, a]) => { const 같게 = t => t.replace(/\s/g, ''); for (const e of document.querySelectorAll('.djs-shape[data-element-id]')) { const v = e.querySelector(':scope > .djs-visual'); if (e.dataset.elementId.startsWith(a) && v && 같게(v.textContent) === 같게(g)) return e.dataset.elementId.replace(/_label$/, ''); } return null; }, [글, 앞]); if (!r) throw Error('이름이 없다 ' + 글); return r; }
   자리(id) { return this.p.evaluate(i => { const b = document.querySelector(`.djs-element[data-element-id="${i}"] > .djs-visual`).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; }, id); }

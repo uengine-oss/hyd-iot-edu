@@ -47,7 +47,8 @@ class 메모창(창):
 @contextlib.contextmanager
 def 메모장(폭=960, 높이=900, 크기=5):
     d = Path(tempfile.mkdtemp(prefix='hyd메모_')); shutil.copy(윈 / 'notepad.exe', d); (d / 'ko-KR').mkdir(); shutil.copy(윈 / 'ko-KR/notepad.exe.mui', d / 'ko-KR')
-    p = subprocess.Popen([str(d / 'notepad.exe')]); h = None
+    뒤로 = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=win32con.SW_SHOWNOACTIVATE)      # 앞으로 나와 사용자가 치던 글자를 가져가지 않게
+    p = subprocess.Popen([str(d / 'notepad.exe')], startupinfo=뒤로); h = None
     try:
         for _ in range(60):
             time.sleep(.2); L = 창들({p.pid}, 'Notepad')
