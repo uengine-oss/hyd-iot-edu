@@ -47,7 +47,7 @@ for (const [i, 부탁] of 틀.부탁.entries()) {
       const 누 = m.closest('li').dataset.messageRole, w = document.createTreeWalker(m, NodeFilter.SHOW_TEXT), 조각 = []; for (let n; (n = w.nextNode());) { const g = document.createRange(); let 앞 = null; for (let i = 0; i < n.data.length; i++) { g.setStart(n, i); g.setEnd(n, i + 1); const r = g.getClientRects()[0]; if (!r || (!r.width && n.data[i] !== ' ')) continue; if (앞 && Math.abs(r.top - 앞.t) < 4) { 앞.글 += n.data[i]; 앞.자.push([r.left, r.right]); 앞.r = Math.max(앞.r, r.right); } else { 앞 = { 글: n.data[i], 자: [[r.left, r.right]], l: r.left, t: r.top, r: r.right, b: r.bottom }; 조각.push(앞); } } }
       for (const z of 조각) { const q = 합.at(-1); if (q && q.m === m && Math.abs(q.t - z.t) < 7) { q.글 += z.글; q.자.push(...z.자); q.l = Math.min(q.l, z.l); q.r = Math.max(q.r, z.r); q.b = Math.max(q.b, z.b); } else 합.push({ ...z, 누, m }); } }
     return 합.filter(z => z.글.trim()).map(z => ({ 누: z.누, 글: z.글, x: Math.round(z.l * D), y: Math.round(z.t * D), w: Math.round((z.r - z.l) * D), h: Math.round((z.b - z.t) * D), 자: z.자.map(v => v.map(x => Math.round(x * D))) })); }, 배);
-  await p.screenshot({ path: 길(`${k}_온.png`), clip: { x: 0, y: 0, width: 폭, height: Math.ceil(Math.max(...줄.map(z => z.y + z.h)) / 배 + 70) } });
+  await p.screenshot({ path: 길(`${k}_온.png`), clip: { x: 0, y: 0, width: 폭, height: Math.ceil(Math.max(...줄.map(z => z.y + z.h)) / 배 + 48) } });      // 답 아래 단추 줄까지만 — 더 아래에는 ChatGPT가 덧붙이는 글이 올 때가 있다
   적(`${k}_온.json`, { 줄, 꼬리: Math.round((높 - 칸위) * 배), 처음 }); await p.setViewportSize({ width: 폭, height: 높 }); await 쉼(500); await 맨아래(); await 쉼(300);
 }
 await 끝내기('끝', 0);
