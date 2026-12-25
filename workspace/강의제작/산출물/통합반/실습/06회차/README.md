@@ -7,7 +7,7 @@
 - [대본: 05_실습_MCP서버에서도구직접불러보기](대본/05_실습_MCP서버에서도구직접불러보기.md)(포털)
 - [대본: 06_실습_점검기록도구를MCP서버로짓고여러에이전트에연결하기](대본/06_실습_점검기록도구를MCP서버로짓고여러에이전트에연결하기.md)(웹 VS Code, 랩 mcp-agent-lab)
 
-- 학생 가이드: 원고는 `workspace/강의제작/제작도구/가이드/`의 `6-2_…` · `6-3_…` · `6-5_…` · `6-6_…` 넷(함께 쓰는 단계는 `회차6.py` · `회차5.py` · `회차4.py`)이고, 사진은 본 촬영 화면이다. 웹으로만 낸다. 아래 랩 줄의 HTML 가이드는 녹화 단계표가 부탁 글을 찾는 옛 꼴이라 학생에게 내지 않는다
+- 학생 가이드: 원고는 `workspace/강의제작/제작도구/가이드/`의 `6-2_…` · `6-3_…` · `6-5_…` · `6-6_…` 넷(함께 쓰는 단계는 `회차6.py` · `회차5.py` · `회차4.py`)이고, 사진은 본 촬영 화면이다. 웹으로만 냈다(2026-12-25, 번호는 `웹에낼것.txt`). 아래 랩 줄의 HTML 가이드는 녹화 단계표가 부탁 글을 찾는 옛 꼴이라 학생에게 내지 않는다
 - [skill-agent-lab](랩/skill-agent-lab/) · [ZIP](랩/skill-agent-lab.zip) · [HTML 가이드](랩/skill-agent-lab_guide.html). [완성본 ZIP](완성본/skill-agent-lab-completed.zip)(04 녹화에서 만든 스킬 둘과 LLM 답 — 키 없이 `python run.py agent …` · `inspect …`로 결과를 본다)
 - [mcp-agent-lab](랩/mcp-agent-lab/) · [ZIP](랩/mcp-agent-lab.zip) · [HTML 가이드](랩/mcp-agent-lab_guide.html), 옆 폴더 [maintenance-system](랩/maintenance-system/)(ZIP 안에서도 나란히 있어야 한다). [완성본 ZIP](완성본/mcp-agent-lab-completed.zip)(06 녹화에서 만든 서버 · 스킬과 LLM 답 — 정비 요청 서버를 먼저 켜야 답 기록과 맞는다)
 
