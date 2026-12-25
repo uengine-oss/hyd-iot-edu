@@ -98,6 +98,9 @@ export const LABS = {
  qz: {dir: 'D:/HYD-Practice/qzp-8e8a9d3d/quiz-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/quiz-agent-lab-8e8a9d3d.zip', features: 2, cues: '통합_07_01_퀴즈에이전트_큐.json', readme: false, extra: false},
  br: {dir: 'D:/HYD-Practice/brp-619297af/office-agent-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/office-agent-lab-619297af.zip', features: 4, cues: '통합_07_02_회사원의금요일_오전_큐.json', readme: false, extra: false},
  sk: {dir: 'D:/HYD-Practice/skp-3756c37a/document-skill-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_7회차/document-skill-lab-3756c37a.zip', features: 0, bare: true, cues: '통합_07_04_가져가는스킬_써보기_큐.json', readme: false, extra: false},
+ // na = 8회차 VS Code 다섯 편과 실전반 추가 단계가 차례로 이어 쓰는 실습 폴더 하나(편 폴더 합성/통합_08_03 ~ 07 · 실전_08_07덧, 큐 머리 na ~ ne · nf). 편마다 단계표 머리 「- 큐 파일:」로 제 큐 파일을 준다.
+ // 두 반이 같은 ZIP을 받는다(덧붙임 자료 없음). ZIP은 랩 폴더 옆에 정비 시스템 · 지난 밤 · 어젯밤 자료를 함께 담아 같은 자리에 함께 푼다. 되돌리기는 night8.mjs 머리말. app/features 안에 폴더가 있어 features는 맨 위 항목 수다.
+ na: {dir: 'D:/HYD-Practice/nap-0dda044b/night-alarm-lab', zip: 'D:/work/피지컬_AI_사관학교/작업/촬영/vscode/녹화ZIP_8회차/night-alarm-lab-0dda044b.zip', features: 8, cues: '통합_08_03_경보묶기_큐.json', readme: false, extra: false},
 };
 // 쉼(영상 V-14). 큐 사이 쉼 cue는 ../ctrl.mjs의 기본 gap과 같은 값이고, labUi의 ctx.say가 큐마다 이 값을 gap으로 준다.
 // 구간 경계: 구간 끝 말 뒤 tail(400ms)을 두고 끝나고, 다음 구간의 첫 큐는 앞 말이 없어 gap이 먹지 않는다 — 그래서 01이 아닌 구간의 첫 큐 앞에 segment − tail을 쉬어 경계 쉼을 segment로 맞춘다.
@@ -144,8 +147,9 @@ const termWheel = async (c, ctx, text, v, down) => {
 };
 // 그 줄이 보이게 굴린다. 맨 아래에 있으면 위로 찾고, 이미 위로 굴려 둔 터미널이면 먼저 아래로 찾는다 — 전에는 늘 위로만 찾아, 다음 결과로 내려가려면 「터미널 맨 아래로」를 거쳐야 했고
 //   볼 자리를 지나 맨 아래까지 내려갔다가 다시 올라오는 것이 영상에 찍혔다(2회차 07 · 07덧, 화면 대조 12-17 — 말이 나올 때 엉뚱한 질문의 결과가 보였다).
-export async function termScrollTo(c, ctx, text, prompt) {
- let v = await termView(c, ctx, text); if (v.at >= 0) return;
+//   top이면 그 줄이 이미 보여도 칸 위쪽에 설 때까지 내린다 — 이어지는 여러 줄을 한 화면에서 함께 짚을 때(8회차 5편 morning의 「사건 1 ~ 4」는 열다섯 줄짜리 칸에서 둘만 보였다)
+export async function termScrollTo(c, ctx, text, prompt, top = false) {
+ let v = await termView(c, ctx, text); if (v.at >= 0 && !(top && v.at > 2)) return;
  await c.move(v.x, v.y); await c.gate();
  const atEnd = () => v.last.endsWith(prompt);
  for (let n = 0; n < 80 && v.at < 0 && !atEnd() && v.moved !== false; n++) v = await termWheel(c, ctx, text, v, true);
@@ -157,12 +161,12 @@ export async function termScrollTo(c, ctx, text, prompt) {
  v.moved = true; for (let n = 0; n < 80 && v.at < 0 && v.moved; n++) v = await termWheel(c, ctx, text, v, false);   // 넣기 출력(90줄, 2회차 07 load)의 맨 위 절은 20번으로 닿지 않았다(2026-12-16)
  if (v.at < 0) throw Error('터미널을 굴려도 줄이 보이지 않음: ' + text);
 }
-// 위로 굴린 터미널을 맨 아래(보이는 마지막 줄이 빈 프롬프트)까지 휠로 내린다 — 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다(단계실행 「터미널 맨 아래로」)
+// 위로 굴린 터미널을 맨 아래(보이는 마지막 줄이 빈 프롬프트, prompt가 null이면 명령이 도는 중이라 더 내려가지 않을 때)까지 휠로 내린다 — 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다(단계실행 「터미널 맨 아래로」)
 export async function termScrollDown(c, ctx, prompt) {
- let v = await termView(c, ctx, null); if (v.last.endsWith(prompt)) return;
+ let v = await termView(c, ctx, null); const atEnd = () => prompt != null && v.last.endsWith(prompt); if (atEnd()) return;
  await c.move(v.x, v.y); await c.gate();
- for (let n = 0; n < 80 && !v.last.endsWith(prompt); n++) { v = await termWheel(c, ctx, null, v, true); if (!v.moved) break; }
- if (!v.last.endsWith(prompt)) throw Error('터미널을 굴려도 맨 아래(빈 프롬프트 「' + prompt + '」)로 가지 않음');
+ for (let n = 0; n < 80 && !atEnd(); n++) { v = await termWheel(c, ctx, null, v, true); if (!v.moved) break; }
+ if (prompt != null && !atEnd()) throw Error('터미널을 굴려도 맨 아래(빈 프롬프트 「' + prompt + '」)로 가지 않음');
 }
 // 보이는 터미널에 text가 담긴 줄이 뜰 때까지 기다린다(뒤에 가려진 터미널의 줄은 세지 않는다 — 둘째 터미널을 열 때 첫 터미널의 프롬프트를 보고 지나갔다, 6회차 VS Code 2)
 export const termWait = (ctx, text, timeout = 15000) => ctx.waitFor('[...([...document.querySelectorAll(".terminal-wrapper")].find(w => w.getBoundingClientRect().height > 0)?.querySelectorAll(".xterm-rows:not(.terminal-sticky-scroll *) > div") ?? [])].some(d => d.textContent.includes(' + JSON.stringify(text) + '))', timeout);
@@ -901,6 +905,17 @@ export async function renameRow(c, ctx, from, to, level) {
  if ((await rowNames(c, ctx, level)).includes(from)) throw Error(ctx.cueId + ': 이름을 ' + to + '로 바꾼 뒤에도 ' + from + ' 행이 남아 있음 (segs/lab-common.mjs renameRow)');
 }
 // 앞에 있는 편집기 탭을 닫는다(탭의 닫기 단추)
+// 열려 있는 탭을 눌러 앞으로 가져온다. 이미 연 파일로 돌아가는 자리에 쓴다 — 탐색기에서 다시 누르면, 그사이 생긴 파일에 밀려 그 줄이 화면 밖일 수 있다(8회차 4편 report.json)
+export async function pressTab(c, ctx, name) {
+ const q = await c.serial(() => ctx.p.evaluate(name => {
+  const w = document.querySelector('.part.editor .tabs-container').getBoundingClientRect(), t = [...document.querySelectorAll('.part.editor .tabs-container .tab')].filter(e => e.querySelector('.label-name')?.textContent === name), b = t[0]?.getBoundingClientRect();
+  return {n: t.length, seen: !!b && b.left >= w.left - 1 && b.right <= w.right + 1, x: b ? b.x + Math.min(b.width / 2, 60) : 0, y: b ? b.y + b.height / 2 : 0};
+ }, name));
+ if (q.n !== 1 || !q.seen) throw Error(ctx.cueId + ': 누를 탭 ' + name + (q.n === 1 ? '이 탭 줄 밖에 있음' : '이 ' + q.n + '개') + ' (segs/lab-common.mjs pressTab)');
+ await c.clickAt(q.x, q.y);
+ await ctx.waitFor('document.querySelector(".tabs-container .tab.active .label-name")?.textContent === ' + JSON.stringify(name) + ' && !!document.activeElement?.closest(".part.editor")', 8000);
+ await ctx.sleep(300);
+}
 export async function closeTab(c, ctx, name) {
  const on = await c.serial(() => ctx.p.evaluate(() => document.querySelector('.tabs-container .tab.active .label-name')?.textContent ?? null));
  if (on !== name) throw Error(ctx.cueId + ': 앞에 있는 탭이 ' + name + '이 아니라 ' + on + ' (segs/lab-common.mjs closeTab)');
@@ -932,6 +947,12 @@ export const lineNo = n => ({sel: '.editor-instance .margin-view-overlays .line-
 // 줄 꺾기(Alt+Z)로 꺾인 파일 줄은 이어진 화면 줄까지 한 줄이다 — 꺾여 이어진 화면 줄에는 줄 번호가 붙지 않으므로(줄 번호 칸이 그 높이에 없다) 그것으로 가른다.
 //   꺾지 않은 편집기에는 그런 화면 줄이 없어 그전과 같다(2026-12-18 — 5회차 답안지 CSV 한 줄이 1,900자라 꺾어 보인다).
 // trim = true면 한 줄 짚기(em.line — draw.mjs)처럼 앞 빈칸을 걷고 견준다(꺾인 한 줄을 이 셈으로 잡을 때 — 단계실행 「편집기 줄」).
+// 그 글로 시작하는 줄이 편집기 칸 오른쪽을 넘는가 — 넘는 줄 하나를 짚으면 띠가 Codex 칸까지 그려졌다(8회차 1편 감지 기준 표). 넘으면 lines로 재어 칸 안에서 끝낸다
+export const overflows = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => {
+ const e = [...document.querySelectorAll('.editor-instance .view-lines .view-line')].filter(e => e.getBoundingClientRect().height > 0).find(e => e.textContent.replace(/\u00a0/g, ' ').trimStart().startsWith(text.trimStart())); if (!e) return false;
+ const g = document.createRange(); g.selectNodeContents(e);
+ return Math.max(...[...g.getClientRects()].map(q => q.right)) > (e.closest('.editor-scrollable') || e.closest('.monaco-editor')).getBoundingClientRect().right - 24;
+}, text));
 export const lines = (c, ctx, from, to = from, more = false, same = false, trim = false) => c.serial(() => ctx.p.evaluate(({from, to, more, same, trim}) => {
  const norm = s => { s = s.replace(/\u00a0/g, ' '); return trim ? s.trimStart() : s; };
  if (trim) { from = from.trimStart(); to = to.trimStart(); }

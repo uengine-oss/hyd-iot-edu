@@ -7,7 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {em, PAUSE, rest, segEnd, codexBoxes, codexScrollInto, codexScrollX, codexView, codexTop, noteSent, zoneInPage, edScrollX, palette, trustFolder, showCodex, focusedIn, faint} from './segs/lab-common.mjs';
+import {em, PAUSE, rest, segEnd, termLine, codexBoxes, codexScrollInto, codexScrollX, codexView, codexTop, noteSent, zoneInPage, edScrollX, palette, trustFolder, showCodex, focusedIn, faint} from './segs/lab-common.mjs';
 import {folderUrl, NAV} from './page.mjs';
 
 const stop = (ctx, why) => { throw Error((ctx.cueId ?? '(큐 밖)') + ': ' + why + ' (촬영도구/단계조작.mjs)'); };
@@ -188,6 +188,75 @@ export async function 편집기고치기(c, ctx, line, old, neu) {
  const now = await c.serial(() => ctx.p.evaluate(want => [...document.querySelectorAll('.part.editor .view-line')].some(l => l.textContent.replace(/\u00a0/g, ' ').includes(want)), line.slice(0, line.lastIndexOf(old)) + neu));
  if (!now) stop(ctx, '편집기 고치기: 친 뒤 「' + line.slice(0, line.lastIndexOf(old)) + neu + '」이 편집기에 없음 — 두 번 누름이 낱말 ' + old + '을 고르지 못함');
  return after(ctx);
+}
+
+// ── 편집기 글 바꾸기 「줄의 글」 「옛 글」 「새 글」: 옛 글의 처음에서 누르고 끝에서 Shift를 누른 채 눌러 고른 뒤 새로 친다(8회차 — 기준 표의 두 칸, 보고서의 까닭 한 줄).
+//    꺾여서(줄 꺾기) 여러 화면 줄에 걸친 글도 고르고, 보이는 칸에 없으면 편집기 글처럼 굴려 들인다. 빈칸은 빼고 견준다 ──
+export async function 편집기글바꾸기(c, ctx, line, old, neu) {
+ const at = () => c.serial(() => ctx.p.evaluate(([line, old]) => {
+  const norm = t => t.replace(/[\s\u00a0]+/g, ''), ed = [...document.querySelectorAll('.part.editor .editor-instance .editor-scrollable')].find(e => e.getBoundingClientRect().height > 0);
+  if (!ed) return {why: '열린 편집기가 없음'};
+  const A = ed.getBoundingClientRect(), map = [], hits = []; let flat = '';
+  const rows = [...ed.querySelectorAll('.view-line')].map(e => ({e, b: e.getBoundingClientRect()})).filter(r => r.b.height > 0 && r.b.top >= A.top - 1 && r.b.bottom <= A.bottom + 1).sort((p, q) => p.b.top - q.b.top);
+  for (const r of rows) for (let w = document.createTreeWalker(r.e, NodeFilter.SHOW_TEXT), n; (n = w.nextNode());) for (let i = 0; i < n.data.length; i++) if (!/[\s\u00a0]/.test(n.data[i])) { flat += n.data[i]; map.push([n, i]); }
+  const a = norm(line), o = norm(old), from = a.lastIndexOf(o), box = i => { const g = document.createRange(); g.setStart(...map[i]); g.setEnd(map[i][0], map[i][1] + 1); return g.getBoundingClientRect(); };
+  for (let k = flat.indexOf(a); k >= 0; k = flat.indexOf(a, k + 1)) {
+   const p = box(k + from), z = box(k + from + o.length - 1);
+   if (p.left >= A.left && z.right <= A.right) hits.push({x: p.left + 0.5, y: p.top + p.height / 2, x2: z.right - 0.5, y2: z.top + z.height / 2});
+  }
+  // 같은 글이 여럿 보이면 커서가 선 줄(앞의 「편집기 찾기」가 세운 자리)부터 아래로 첫째 — 「그 아래 정비 시간을 보시면」
+  // (찾은 글이 골라져 있는 동안에는 커서 줄 바탕이 그려지지 않아, 줄 번호 칸의 켜진 번호로 본다)
+  const cur = [...(ed.closest('.overflow-guard') ?? ed.parentElement).querySelectorAll('.margin .active-line-number')].map(e => e.getBoundingClientRect().top).filter(y => y >= A.top - 1)[0], pick = hits.length > 1 && cur != null ? hits.sort((p, q) => p.y - q.y).find(h => h.y >= cur) : hits.length === 1 ? hits[0] : null;
+  return pick ?? {none: !hits.length, why: '「' + line + '」이 보이는 칸에 ' + hits.length + '번(줄이 칸보다 길면 먼저 줄 꺾기, 여럿이면 앞에 편집기 찾기)'};
+ }, [line, old]));
+ let r = await at(); if (r.none) { await 편집기글(c, ctx, line); r = await at(); } if (r.why) stop(ctx, '편집기 글 바꾸기: ' + r.why);
+ await c.move(r.x, r.y); await c.gate(); await c.clickAt(r.x, r.y); await ctx.sleep(200);
+ await c.move(r.x2, r.y2); await c.serial(async () => { await ctx.p.keyboard.down('Shift'); await ctx.p.mouse.click(r.x2, r.y2); await ctx.p.keyboard.up('Shift'); }); await ctx.sleep(500);
+ await c.type(neu);
+ const want = line.slice(0, line.lastIndexOf(old)) + neu, now = await c.serial(() => ctx.p.evaluate(w => { const n = t => t.replace(/\u00a0/g, ' ').replace(/\s/g, ''); return n([...document.querySelectorAll('.part.editor .view-line')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(l => l.textContent).join('')).includes(n(w)); }, want));
+ if (!now) stop(ctx, '편집기 글 바꾸기: 친 뒤 「' + want + '」이 편집기에 없음 — 옛 글이 다 골라지지 않음');
+ return after(ctx);
+}
+// 앞 편집기에서 Ctrl+Z를 n번, n이 null이면 더 되돌릴 것이 없을 때까지(글자를 뭉치로 되돌려 몇 번이면 되는지 그때마다 다르다 — 보이는 줄과 커서 자리가 두 번 이어 그대로면 끝). 한 번씩 되돌아가는 것이 보이게 사이를 둔다. 초점이 편집기에 있어야 한다 — 부르기 앞에 그 파일을 연다
+export async function 편집기되돌리기(c, ctx, n) {
+ if (await c.serial(() => ctx.p.evaluate(() => !document.activeElement?.closest('.part.editor')))) stop(ctx, '편집기 되돌리기: 초점이 편집기에 없음 — 앞에 그 파일을 연다');
+ const see = () => c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.part.editor .view-line')].map(l => [l.getBoundingClientRect().top, l.textContent]).sort((a, b) => a[0] - b[0]).map(l => l[1]).join('\n') + (document.querySelector('#status\\.editor\\.selection')?.textContent ?? '')));
+ for (let i = 0, same = 0, was = await see(); n == null ? same < 2 : i < n; i++) {
+  if (i >= 200) stop(ctx, '편집기 되돌리기: 200번을 눌러도 끝나지 않음');
+  await c.gate(); await c.serial(() => ctx.p.keyboard.press('Control+z')); await ctx.sleep(260);
+  const now = await see(); same = now === was ? same + 1 : 0; was = now;
+ }
+ return after(ctx);
+}
+// 터미널이 둘 이상이면 칸 오른쪽에 목록이 선다. n째(1부터) 줄을 눌러 앞으로 가져온다
+const 터미널줄 = (c, ctx) => c.serial(() => ctx.p.evaluate(() => [...document.querySelectorAll('.terminal-tabs-entry')].map(e => { const b = e.getBoundingClientRect(); return {w: b.width, x: b.x + Math.min(60, b.width / 2), y: b.y + b.height / 2, on: !!e.closest('.monaco-list-row')?.classList.contains('selected')}; }).filter(r => r.w > 0).sort((a, b) => a.y - b.y)));
+export async function 터미널고르기(c, ctx, n) {
+ const rows = await 터미널줄(c, ctx); if (rows.length < n) stop(ctx, '터미널 고르기: 목록에 터미널이 ' + rows.length + '개');
+ await c.move(rows[n - 1].x, rows[n - 1].y); await c.gate(); await c.clickAt(rows[n - 1].x, rows[n - 1].y); await ctx.sleep(500);
+}
+// 지금 앞에 있는 터미널만 닫는다 — 목록에서 그 줄에 올렸을 때 뜨는 휴지통(Kill)을 누른다. 다른 터미널은 그대로다
+export async function 터미널닫기(c, ctx) {
+ const before = await 터미널줄(c, ctx), me = before.find(r => r.on); if (!me) stop(ctx, '터미널 닫기: 목록에서 고른 터미널이 없음(터미널이 하나뿐이면 목록이 없다)');
+ await c.move(me.x, me.y); await ctx.sleep(400);
+ const bin = await c.serial(() => ctx.p.evaluate(() => { const e = [...document.querySelectorAll('.monaco-list-row.selected .terminal-tabs-entry .action-label.codicon-trashcan')].find(x => x.getBoundingClientRect().width > 0); if (!e) return null; const b = e.getBoundingClientRect(); return {x: b.x + b.width / 2, y: b.y + b.height / 2}; }));
+ if (!bin) stop(ctx, '터미널 닫기: 고른 줄에 휴지통이 보이지 않음');
+ await c.move(bin.x, bin.y); await c.gate(); await c.clickAt(bin.x, bin.y); await ctx.sleep(900);
+ const left = await 터미널줄(c, ctx); if (left.length >= before.length) stop(ctx, '터미널 닫기: 누른 뒤에도 터미널이 ' + left.length + '개');
+}
+// 위 화살표로 앞 명령을 불러와 글자만 바꾼다. 바꿀 글의 뒤로 화살표를 옮겨 지우고 새로 친다 → 엔터는 다음 줄이 누른다
+//   was = 불러온 명령(단계실행 계획이 표의 바로 앞 명령에서 셈한다) — 화면의 줄이 그 명령인지 본 뒤 고친다
+export async function 명령되부르기(c, ctx, prompt, was, pairs) {
+ const q = await termLine(c, ctx, prompt); await c.clickAt(q.x + 300, q.y); await c.gate();
+ await c.serial(() => ctx.p.keyboard.press('ArrowUp')); await ctx.sleep(600);
+ await 친글확인(c, ctx, prompt, was); let cmd = was;
+ for (const [old, neu] of pairs) {
+  const end = old === '(끝)', at = end ? cmd.length : cmd.indexOf(old);
+  await c.serial(() => ctx.p.keyboard.press('End'));
+  for (let k = cmd.length - at - (end ? 0 : old.length); k > 0; k--) await c.serial(() => ctx.p.keyboard.press('ArrowLeft'));
+  if (!end) for (let k = 0; k < old.length; k++) await c.serial(() => ctx.p.keyboard.press('Backspace'));
+  await c.typeKeys(neu); cmd = end ? cmd + neu : cmd.slice(0, at) + neu + cmd.slice(at + old.length);
+ }
+ await c.serial(() => ctx.p.keyboard.press('End')); await 친글확인(c, ctx, prompt, cmd);
 }
 
 // ── 둘째 페이지 하나를 결과 화면과 Neo4j Browser가 번갈아 쓰는 편(5회차 VS Code 1의 12장) ── 학생은 탭 둘을 오가지만 녹화 브라우저의 둘째 페이지는 하나다.
@@ -388,9 +457,19 @@ export async function 결과짚기(c, ctx, s, shape, o = {}) {
 //   누른 뒤 대상이 하나가 아니게 되면(눌러도 그대로인 요소가 아니라 사라지거나 늘어나면) 그것은 학생 화면의 일이라 막지 않는다.
 export async function 결과누르기(c, ctx, s) {
  const r = await 결과보이기(c, ctx, s, {box: true});
- await c.clearEmph();
- await c.clickAt(r.box[0] + Math.min(r.box[2] / 2, 160), r.box[1] + Math.min(r.box[3] / 2, 14));
+ const x = r.box[0] + Math.min(r.box[2] / 2, 160), y = r.box[1] + Math.min(r.box[3] / 2, 14);
+ await c.clearEmph(); await c.move(x, y);
+ const at = await c.serial(() => ctx.p.evaluate(() => { const b = document.getElementById('recording-pointer').getBoundingClientRect(); return {x: b.x, y: b.y}; }));
+ await c.clickAt(x, y);
  await ctx.sleep(400);
+ // 누른 것이 다른 화면으로 가는 링크면(8회차 화면 맨 위의 단계 줄) 새 화면에는 녹화 화살표가 없다 — 다 읽힌 뒤 누른 자리에 다시 놓는다(F5와 같다)
+ for (let n = 0; ; n++) {
+  const now = await c.serial(() => ctx.p.evaluate(() => ({read: document.readyState === 'complete', pointer: !!document.getElementById('recording-pointer')}))).catch(e => { if (/destroyed|navigat|detached/i.test(String(e?.message ?? e))) return null; throw e; });
+  if (now?.pointer) break;
+  if (now?.read) { await c.installPointer(at); await ctx.sleep(500); break; }
+  if (n > 80) stop(ctx, '결과 누르기: 누른 뒤 새 화면이 읽히지 않음');
+  await ctx.sleep(100);
+ }
  rep(ctx, {op: 'click', target: '결과 화면 ' + JSON.stringify(s)});
 }
 
