@@ -9,7 +9,6 @@
  {"cue": "qz0613", "phrase": "‘맞음’이라고", "text": "판정: 맞음", "where": "terminal", "to": {"cue": "qz0613", "phrase": "엔터를 쳐서"}},
  {"cue": "qz0614", "phrase": "‘틀림’이라고", "text": "3번 · 「에이전트 루프」 · 틀림", "where": "terminal"},
  {"cue": "qz0614", "phrase": "LLM이 어떤", "text": "- 바른 답: LLM이 부를", "where": "terminal"},
- {"cue": "qz0614", "phrase": "실행하는 부분이", "text": "이것을 일을 마칠 때까지", "where": "terminal", "keep": true},
  {"cue": "qz0646", "phrase": "‘맞음’이라고", "text": "판정: 맞음", "where": "terminal", "to": {"cue": "qz0646", "phrase": "빈 줄에서"}},
  {"cue": "qz0703", "phrase": "‘주간 할 일", "text": "1. 주간 할 일 목록", "where": "terminal", "to": {"cue": "qz0703", "phrase": "실습용 워크스페이스를 새로"}},
  {"cue": "qz0703", "phrase": "‘Notion에 오신", "text": "2. Notion에 오신", "where": "terminal", "keep": true, "to": {"cue": "qz0703", "phrase": "실습용 워크스페이스를 새로"}}

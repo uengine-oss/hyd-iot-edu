@@ -41,6 +41,23 @@ def 넣기(s):                                            # my0302 — 복사할
         (본보기 / 'sample_deck.pptx').unlink()
 
 
+def 가는길(s):                                          # my0302 — 복사한 뒤 한 칸 위로(data가 골라진 채) → make-document → samples. 이 장면보다 뒤에 생긴 파일은 찍는 동안만 옆 폴더로 옮긴다
+    뒤 = [f for f in L.iterdir() if f.is_file() and f.stat().st_mtime > 주간2.stat().st_mtime]; 옆 = L.parent / '_사진동안'
+    assert not (본보기 / 'sample_deck.pptx').exists() and not 옆.exists()
+    옆.mkdir()
+    try:
+        for f in 뒤:
+            f.rename(옆 / f.name)
+        with 탐색기(L, 'data') as e:
+            s.찍기('c4_실습폴더', e)
+    finally:
+        for f in list(옆.iterdir()):
+            f.rename(L / f.name)
+        옆.rmdir()
+    with 탐색기(L / 'make-document') as e:
+        s.찍기('c5_스킬폴더', e)
+
+
 def 제목(s):                                            # my0303
     짝(s, 'd', 벼락, 벼락2, ((2, 2), (3, 3), (4, 4), (7, 7)))
 
@@ -82,7 +99,7 @@ def 편집기(s):                                          # 사진 장면이 �
     s.빈바탕화면('v6_노트자료', 'r7_05-my-08a')
 
 
-장면 = {'색': 색, '커피': 커피, '넣기': 넣기, '제목': 제목, '독후감': 독후감, '두책': 두책, '노션': 노션, '압축': 압축, '편집기': 편집기}
+장면 = {'색': 색, '커피': 커피, '넣기': 넣기, '가는길': 가는길, '제목': 제목, '독후감': 독후감, '두책': 두책, '노션': 노션, '압축': 압축, '편집기': 편집기}
 
 if __name__ == '__main__':
     with 사진(Path(__file__).resolve().parents[7] / '작업/촬영/vscode/사진/통합_07_05') as s:

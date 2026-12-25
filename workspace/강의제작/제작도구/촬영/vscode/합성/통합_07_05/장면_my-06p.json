@@ -141,7 +141,7 @@
    }
   },
   {
-   "wait": 2000
+   "wait": 1200
   },
   {
    "note_off": true
@@ -150,15 +150,69 @@
    "wait": 70
   },
   {
-   "show": "c2_samples",
-   "fade": 250,
+   "move": [
+    153,
+    74
+   ],
    "anchor": {
     "cue": "my0302",
-    "at": "그 안에 있는"
+    "at": "한 칸 위에"
+   }
+  },
+  {
+   "wait": 70
+  },
+  {
+   "click": "c4_실습폴더",
+   "anchor": {
+    "cue": "my0302",
+    "at": "실습 폴더로"
    }
   },
   {
    "wait": 300
+  },
+  {
+   "move": [
+    300,
+    292
+   ],
+   "anchor": {
+    "cue": "my0302",
+    "at": "‘make-document’를"
+   }
+  },
+  {
+   "wait": 70
+  },
+  {
+   "dbl": "c5_스킬폴더",
+   "anchor": {
+    "cue": "my0302",
+    "at": "열고, 그"
+   }
+  },
+  {
+   "wait": 200
+  },
+  {
+   "move": [
+    276,
+    292
+   ]
+  },
+  {
+   "wait": 70
+  },
+  {
+   "dbl": "c2_samples",
+   "anchor": {
+    "cue": "my0302",
+    "at": "‘samples’에"
+   }
+  },
+  {
+   "wait": 200
   },
   {
    "note": {
