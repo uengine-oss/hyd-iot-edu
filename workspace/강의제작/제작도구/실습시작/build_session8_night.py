@@ -4,8 +4,8 @@
     python build_session8_night.py --apply
 
 - --dest는 검사용 사본만 짓는다(산출물과 목록은 건드리지 않는다). 학생 판이면 학생이 받을 ZIP까지 그 옆에 묶어 검사한다. --reference는 학생이 채울 자리에 강사 판(reference/session8_night/)을 얹는다 — 시험용이라 묶지 않는다.
-- --apply는 두 과정의 정본 자리(산출물/<과정>/실습/08회차/랩)에 바꿔 끼우고 목록에 등록한다. 목록의 가이드 번호(WEB)에 원고가 있어야 verify_packages가 지나가니, 녹화 뒤 가이드 원고를 쓰고 돌린다.
-- 두 반이 바이트까지 같은 ZIP을 받는다. 실전반이 끝에 더 하는 단계(설비를 세우는 정비는 팀장 자리에서만 승인하기)는 받을 자료도, 그 단계에서만 치는 명령도 없이 승인 코드의 설정 하나(approval_roles)에 학생이 짠 코드를 잇는 일이라 실전반 몫이 없다(6회차 VS Code 2와 같다). 그 설정의 설명이 제공 코드에 적혀 있어도 공통 과정에서 AI가 앞질러 쓴 일은 없었다(2026-12-24 부탁 글 시험 두 바퀴).
+- --apply는 정본 자리(산출물/통합반/실습/08회차/랩)에 바꿔 끼우고 목록에 등록한다. 목록의 가이드 번호(WEB)에 원고가 있어야 verify_packages가 지나가니, 녹화 뒤 가이드 원고를 쓰고 돌린다.
+- 두 반이 이 한 벌을 쓴다(실전반 클래스룸도 이 ZIP을 붙인다 — 「배포」 「무엇을 어디에」). 실전반이 끝에 더 하는 단계(설비를 세우는 정비는 팀장 자리에서만 승인하기)는 받을 자료도, 그 단계에서만 치는 명령도 없이 승인 코드의 설정 하나(approval_roles)에 학생이 짠 코드를 잇는 일이라 실전반 몫이 없다(6회차 VS Code 2와 같다). 그 설정의 설명이 제공 코드에 적혀 있어도 공통 과정에서 AI가 앞질러 쓴 일은 없었다(2026-12-24 부탁 글 시험 두 바퀴).
 - 학생이 보는 가이드는 웹에 있고 ZIP에 들지 않는다. 녹화 단계표는 대본의 「### 부탁 글」을 읽어, 녹화용 가이드(lab_guide)는 짓지 않는다.
 - 자료: 값과 감지 기준 data_session8_night.py, 그래프 · 매뉴얼 · 업무 자료 data_session8_graph.py. 배관(에이전트 루프 · 결과 화면 · 랩 DB · .env.example)은 5회차 생성기의 common 그대로.
 - 랩 폴더 옆에 셋을 함께 쓴다. maintenance-system/은 6회차 학생이 쓰던 정비 시스템의 12월 10일 판(점검 기록 · 정비 요청 표 · 요청 서버), plant-data/는 설비의 값이 모이는 곳, past-nights/는 답을 아는 지난 밤 둘과 보고서의 답안지다.
@@ -27,15 +27,14 @@ import data_session8_night as N  # noqa: E402
 import data_session8_system as M  # noqa: E402
 import lab_frame as F  # noqa: E402
 from lab_package import ROOT, entry, pack, register, sha256, student_files, system_root  # noqa: E402
-from project_layout import errors, model_rule, same_zip, write_metadata  # noqa: E402
+from project_layout import errors, model_rule, write_metadata  # noqa: E402
 
 NAME, TITLE = 'night-alarm-lab', '하룻밤에 쏟아진 경보를 에이전트 여럿과 함께 처리하기'
 SYSTEM, PLANT, PAST = 'maintenance-system', 'plant-data', 'past-nights'
 SESSION = '온라인 08회차'
 SIBLINGS = (SYSTEM, PAST, PLANT)      # 랩 폴더 옆에 함께 담는 폴더 셋
 WEB = '8-2'                           # 이 랩을 처음 여는 활동의 웹 가이드 번호 — 8-2 · 8-3 · 8-4 · 8-6 · 8-7이 같은 실습 폴더를 이어 쓴다
-COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/08회차', prefix='integrated', version='v1-lab'),
-           '실전반': dict(home=F.OUT / '실전반/실습/08회차', prefix='practical', version='v1-practical')}
+HOME = F.OUT / '통합반/실습/08회차'      # 두 반이 함께 쓰는 한 벌(머리 설명)
 SOURCE, REFERENCE = HERE / 'session8_night', HERE / 'reference/session8_night'
 UTILS = ('detect.py', 'nights.py', 'grouping.py', 'team.py', 'meeting.py', 'review.py', 'registering.py', 'morning.py', 'measure.py')
 SHARED = {'mcp_client.py': 'lab_mcp.py', 'approval.py': 'lab_approval.py'}
@@ -145,23 +144,19 @@ def pack_lab(folder):
 
 
 def apply():
-    """두 과정의 정본 자리에 바꿔 끼우고 목록에 등록한다."""
+    """정본 자리에 바꿔 끼우고 목록에 등록한다."""
     work = ROOT / '작업/검사/session8-night'
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix='publish-') as temp:
-        made, items, zips = build(Path(temp) / NAME), [], []
-        for course, info in COURSES.items():
-            home = info['home'] / '랩'
-            home.mkdir(parents=True, exist_ok=True)
-            for name in (NAME, *SIBLINGS):
-                if (home / name).exists():
-                    shutil.rmtree(home / name)
-                shutil.copytree(made.parent / name, home / name)
-            zips.append(pack_lab(home / NAME))
-            items.append(entry(f'{info["prefix"]}-08-night', course, SESSION, TITLE, info['version'], home / NAME, guide_web=WEB, siblings=list(SIBLINGS)))
-        same_zip(zips[1], zips[0], NAME)
-        register(items)
-    return zips
+        made, home = build(Path(temp) / NAME), HOME / '랩'
+        home.mkdir(parents=True, exist_ok=True)
+        for name in (NAME, *SIBLINGS):
+            if (home / name).exists():
+                shutil.rmtree(home / name)
+            shutil.copytree(made.parent / name, home / name)
+        packed = pack_lab(home / NAME)
+        register([entry('integrated-08-night', '통합반', SESSION, TITLE, 'v1-lab', home / NAME, guide_web=WEB, siblings=list(SIBLINGS))])
+    return [packed]
 
 
 if __name__ == '__main__':

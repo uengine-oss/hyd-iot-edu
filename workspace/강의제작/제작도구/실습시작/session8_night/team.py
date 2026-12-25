@@ -203,7 +203,7 @@ def start_one(number, no_open=True):
                                   timeout=TIMEOUT_S, env=os.environ | {'LAB_NIGHT': nights.name()}).returncode
         except subprocess.TimeoutExpired:
             code = f'{TIMEOUT_S}초 안에 끝나지 않음'
-    seconds = round(time.perf_counter() - begin, 1)
+    seconds = took(begin, f'incident-{number}')
     if trace_file.is_file():
         got = outcome(number, json.loads(trace_file.read_text(encoding='utf-8')), seconds)
     else:
@@ -262,7 +262,7 @@ def investigate(args):
     signs = {i['incident']: sign(i) for i in incidents}
     got = [a | {'경보': signs[a['incident']]} for a in got]
     before = kept or (old['answers'] if args.targets else [])
-    answers, wall = sorted([a for a in before if a['incident'] not in picked] + got, key=lambda a: a['incident']), round(time.perf_counter() - begin, 1)
+    answers, wall = sorted([a for a in before if a['incident'] not in picked] + got, key=lambda a: a['incident']), took(begin, *(f'incident-{n}' for n in picked))
     A.say(f'모두 {wall}초(하나씩 차례로 했으면 {round(sum(a["seconds"] for a in got), 1)}초)')
     wall = max(wall, old['wall_seconds']) if args.targets else wall      # 몇 개만 다시 맡긴 시간을 모두 맡긴 시간으로 적지 않는다 — 동시에 돌면 가장 오래 걸린 만큼이다
     save('answers.json', {'night': nights.name(), 'how': '사건마다 하나씩', 'wall_seconds': wall, 'answers': answers})
@@ -333,7 +333,7 @@ def alone(args):
     finally:
         A.load_settings, A.MAX_TOKENS, A.TIMEOUT_S = load, length, wait
     trace = json.loads((A.ROOT / 'output/trace' / f'{nights.tag()}--alone.json').read_text(encoding='utf-8'))
-    seconds = round(time.perf_counter() - begin, 1)
+    seconds = took(begin, 'alone')
     got, _ = A.object_in(trace.get('final_answer'))
     got = got if isinstance(got, dict) else {}
     answers = []
@@ -345,3 +345,14 @@ def alone(args):
     show(args)
     A.say(f'{seconds}초 · 사건 {sum(a["status"] == "답함" for a in answers)}개에 답함')
     return code
+
+
+def took(begin, *names):
+    """begin(perf_counter)부터 지금까지 걸린 초. 키 없이 답 기록을 다시 볼 때는 답을 기다리지 않아 바로 끝나므로, 그동안 돈 실행(output/trace/<밤>--<names>.json)이 답을 처음 받을 때
+    걸린 시간을 적는다 — 첫 글을 보낸 때부터 마지막 답을 받은 때까지다. 방법마다 걸린 시간을 비교하는 화면이 그때 그대로 나온다."""
+    passed = time.perf_counter() - begin
+    files = [p for n in names for p in (A.ROOT / 'output/trace').glob(f'{nights.tag()}--{n}.json') if p.stat().st_mtime > time.time() - passed - 1]      # 앞에서 돌린 것은 세지 않는다
+    runs = [t for t in (json.loads(p.read_text(encoding='utf-8')) for p in files) if t['request']['answers'] == 'kept']
+    kept = [json.loads((A.ROOT / A.RESPONSES / f'{s["request_key"]}.json').read_text(encoding='utf-8')) for t in runs for s in t['steps'] if 'received' in s]
+    ends = [(datetime.fromisoformat(k['received_at']).timestamp(), k['seconds']) for k in kept]
+    return round(max(e for e, _ in ends) - min(e - s for e, s in ends) if ends else passed, 1)

@@ -104,13 +104,13 @@ def once(args):
     """measure가 켜는 프로세스 하나 — 보고서를 쓰고, 확인해 고치고, 앞뒤를 남긴다."""
     begin = time.perf_counter()
     meeting.report(args)
-    before, reported = meeting.read_json('report.json', 'report'), time.perf_counter()
+    before, wrote, reported = meeting.read_json('report.json', 'report'), team.took(begin, 'report', 'ask-*'), time.perf_counter()
     review.review(args)
     after, log = meeting.read_json('report.json', 'report'), meeting.read_json('review.json', 'review')
     was, fixed = review.lines(before), log[0].get('고친 글', {})
     found = [{'줄': x['줄'], '누가': who, '무엇이': x['무엇이'], '처음 글': was.get(x['줄'], ''), '고친 글': fixed.get(x['줄'], was.get(x['줄'], ''))} for who in ('검사 코드', '검토자') for x in log[0][who] or [] if not x.get('끝내지 못함')]
     pick = lambda r: {k: r[k] for k in ('오늘', '미룸', '함께 읽고 알게 된 것', '정할 것')}
-    nights.out('measured.json').write_text(A.hide(json.dumps({'전': pick(before), '뒤': pick(after), '쓰는 데': round(reported - begin), '확인하는 데': round(time.perf_counter() - reported),
+    nights.out('measured.json').write_text(A.hide(json.dumps({'전': pick(before), '뒤': pick(after), '쓰는 데': round(wrote), '확인하는 데': round(team.took(reported, 'review-*', 'report-fix-*')),
                                                               '짚은 것': found}, ensure_ascii=False, indent=1)) + '\n', encoding='utf-8', newline='\n')
     return 0
 
