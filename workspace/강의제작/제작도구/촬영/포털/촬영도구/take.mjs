@@ -10,8 +10,10 @@
 const fs=await import('node:fs/promises');
 const {createHash}=await import('node:crypto');
 const HERE=decodeURIComponent(new URL('.',import.meta.url).pathname).replace(/^\/([A-Za-z]:)/,'$1');
-const CFG=JSON.parse(await fs.readFile(HERE+'config.json','utf8'));
-const abs=r=>decodeURIComponent(new URL(r,'file:///'+HERE).pathname).replace(/^\/([A-Za-z]:)/,'$1').replace(/\/$/,'');
+// 다른 도구(bpmn)도 이 녹화기를 쓴다: HYD_BROWSER_CONFIG=<그 도구 촬영도구/config.json>(browser.mjs와 같은 변수). work · audio는 그 파일의 폴더 기준이고, 구간 모듈은 절대 경로로 준다.
+const CONF=(process.env.HYD_BROWSER_CONFIG||HERE+'config.json').replace(/\\/g,'/');
+const CFG=JSON.parse(await fs.readFile(CONF,'utf8'));
+const abs=r=>decodeURIComponent(new URL(r,'file:///'+CONF).pathname).replace(/^\/([A-Za-z]:)/,'$1').replace(/\/$/,'');
 const WORK=abs(CFG.work);
 const SPEECH_RATE=422/60000; // 음성 없는 시험의 문장 길이(글자/ms). ctrl.mjs ctx.silent와 같은 실측값.
 const {highlighter}=await import(new URL('./hl.mjs',import.meta.url).href);
@@ -110,13 +112,13 @@ export async function take(opts){
  if(after)await fs.writeFile(out+'/이음.json',JSON.stringify({prev:opts.after,fromCue:null,cut_ms:(await loadTiming(opts.after)).duration+1,pointer:after}));   // 이음새검수.py가 앞 take 끝 프레임과 이 take 첫 프레임을 견준다
  let waitingFor=opts.resume?.fromCue||null;
  const ctx={p,serial,sleep,fs,out,audio,cueFile:opts.cueFile,rehearsal,virtualPointer:pos0,resuming:!!seam,hl:{...hl,mark:async(...a)=>{await hl.mark(...a);await snap('강조');}},
-  recordMotion:m=>motions.push({...m,cue:current,start:m.start-start,end:m.end-start,glide:m.glide-start}),
+  recordMotion:m=>motions.push({...m,cue:current,start:m.start-start,end:m.end-start,glide:m.glide-start,...(m.path?{path:m.path.map(([t,x,y])=>[t-start,x,y])}:{})}),   // path = 끄는 동안 실제로 보낸 자리(encode.py 「끌기」)
   recordClick:c=>clicks.push({...c,cue:current,time:Date.now()-start}),
   amendMotion:(x,y)=>{const m=motions.at(-1);if(m)Object.assign(m,{x,y,amended:true});},
   retarget:t=>retargets.push({cue:current,...t}),
   recordWait:w=>waits.push({...w,cue:current,start:w.start-start,end:w.end-start}),
   waitFor:async(fn,arg,timeout=15000)=>{const a=Date.now();while(!(await serial(()=>arg===undefined?p.evaluate(fn):p.evaluate(fn,arg)))){if(Date.now()-a>timeout)throw Error('Expected page state did not appear');await sleep(120);}},
-  installPointer:async(q=pos0)=>{await serial(()=>p.mouse.move(q.x,q.y,{steps:1}));await fs.writeFile(out+'/pointer-start.json',JSON.stringify({x:q.x,y:q.y,mode:'overlay'}));},
+  installPointer:async(q=pos0)=>{await serial(()=>p.mouse.move(q.x,q.y,{steps:1}));await fs.writeFile(out+'/pointer-start.json',JSON.stringify({x:q.x,y:q.y,mode:'overlay',scale:view.deviceScaleFactor,viewport:[view.width,view.height]}));},
   // 녹화는 전체에서 한 번만 시작한다. 구간 모듈이 begin을 몇 번 불러도 다시 시작하지 않는다.
   begin:async()=>{if(start!==null)return;
    await fs.writeFile(out+'/recording-start.json','{}');
@@ -143,7 +145,7 @@ export async function take(opts){
  };
  try{
   await ctx.installPointer(pos0);
-  const mod=await import('file:///'+HERE+'segs/'+opts.module+'?'+Date.now());
+  const mod=await import('file:///'+(/^[A-Za-z]:|^\//.test(opts.module)?opts.module:HERE+'segs/'+opts.module)+'?'+Date.now());
   for(const n of opts.segments){current='구간'+n+' 시작';await mod.seg(ctx,n);}
   const tail=speechFree-Date.now();if(tail>0)await sleep(tail+400);
  }catch(e){error=`${current}: ${e?.stack||e}`;}

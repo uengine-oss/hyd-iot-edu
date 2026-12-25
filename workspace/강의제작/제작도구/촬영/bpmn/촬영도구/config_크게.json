@@ -1,0 +1,13 @@
+{
+ "note": "작은 그림(휴학 신청)을 크게 찍는 값 — CSS 1280x720 x 1.5. 나머지는 config.json과 같다(그 파일의 note). 편 파일이 export const 화면 = '크게'면 rec.sh가 이것을 쓴다.",
+ "work": "../../../../../../작업/촬영/bpmn",
+ "audio": "../음성",
+ "cdp": 9338,
+ "viewport": {
+  "width": 1280,
+  "height": 720,
+  "deviceScaleFactor": 1.5
+ },
+ "bypassCSP": true,
+ "pointer": "overlay"
+}

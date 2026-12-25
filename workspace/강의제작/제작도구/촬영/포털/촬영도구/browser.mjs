@@ -28,7 +28,7 @@ if(MALGUN){const {execFileSync}=await import('node:child_process');
 const PROFILE=CFG.profile?path.resolve(path.dirname(process.env.HYD_BROWSER_CONFIG||HERE+'config.json'),CFG.profile):'';
 if(PROFILE)fs.mkdirSync(PROFILE,{recursive:true});
 const ctx=await chromium.launchPersistentContext(PROFILE,{headless:true,...(MALGUN?{env:{...process.env,FONTCONFIG_FILE:HERE+'fonts.conf'}}:{}),args:[`--remote-debugging-port=${CFG.cdp}`,`--force-device-scale-factor=${CFG.viewport.deviceScaleFactor}`,'--hide-scrollbars','--font-render-hinting=none'],
- viewport:{width:CFG.viewport.width,height:CFG.viewport.height},deviceScaleFactor:CFG.viewport.deviceScaleFactor,locale:CFG.locale||'ko-KR',timezoneId:'Asia/Seoul'});
+ viewport:{width:CFG.viewport.width,height:CFG.viewport.height},...(CFG.bypassCSP?{bypassCSP:true}:{}),deviceScaleFactor:CFG.viewport.deviceScaleFactor,locale:CFG.locale||'ko-KR',timezoneId:'Asia/Seoul'});
 const page=ctx.pages()[0]||await ctx.newPage();
 // 빈 페이지로 시작한다. 각 구간이 자기 화면(GitHub · 포털)을 연다 — 포털이 꺼진 채 README만 찍을 때 여기서 죽었다(2026-10-23).
 await page.goto('about:blank');

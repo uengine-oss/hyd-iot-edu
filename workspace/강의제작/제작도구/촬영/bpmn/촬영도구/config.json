@@ -1,0 +1,9 @@
+{
+ "note": "bpmn.io 녹화(이 PC Playwright) 값. 녹화기 take.mjs · 브라우저 browser.mjs · 합성 encode.py · 음성 voice.py는 포털 촬영도구 것을 쓰고, 이 파일을 HYD_BROWSER_CONFIG로 준다. 경로는 이 폴더 기준. work = 녹화 원본(루트 작업/촬영/bpmn, 커밋하지 않음), audio = 음성 캐시(<큐id>.mp3 · .json). viewport = CSS 1536x864 x 1.25 → 프레임 1920x1080(1600x900 x 1.2는 소수 오차로 1920x1079가 나온다 — Neo4j와 같은 값). cdp = 상주 브라우저 포트. bypassCSP = 화면 사진 · 글상자를 페이지 위에 얹으려고 켠다. pointer = overlay(화살표는 합성 때 그린다).",
+ "work": "../../../../../../작업/촬영/bpmn",
+ "audio": "../음성",
+ "cdp": 9337,
+ "viewport": {"width": 1536, "height": 864, "deviceScaleFactor": 1.25},
+ "bypassCSP": true,
+ "pointer": "overlay"
+}
