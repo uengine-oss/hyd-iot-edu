@@ -166,7 +166,7 @@ def main(argv=None):
     parser.add_argument('--starter', type=Path, help='바탕이 될 실습 랩 폴더(--dest일 때)')
     where = parser.add_mutually_exclusive_group(required=True)
     where.add_argument('--dest', type=Path, help='작업/ 아래 새 폴더')
-    where.add_argument('--apply', action='store_true', help='두 과정의 정본 자리(산출물/<과정>/실습/07회차/완성본)에 바꿔 끼운다')
+    where.add_argument('--apply', action='store_true', help='정본 자리(산출물/통합반/실습/07회차/완성본)에 바꿔 끼운다')
     args = parser.parse_args(argv)
     name = B7.LABS[args.lab]['name']
     build = completed_skill if args.lab == 'skill' else lambda *rest: completed(args.lab, *rest)

@@ -16,7 +16,7 @@
   없이 짓고(저장소에 들어가는 판), 학생에게 낼 ZIP(배포 ZIP)만 --google-env 파일(GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET)의 값으로 신분증 파일 한 항목을 더해
   따로 쓴다: --dest는 <dest>/배포/, --apply는 작업/_로컬/배포/07회차/(저장소 밖). 두 ZIP이 그 한 항목만 다른지, 저장소 쪽 파일 · ZIP에 두 값이 한 글자도
   없는지 지을 때마다 본다. 값은 화면 · 기록에 찍지 않는다.
-- 실전반: 7회차는 통합반과 같다(코딩랩 「실전반 덧붙임」 — 7회차 셋은 얹지 않는다). --apply는 두 과정 자리에 같은 바이트를 둔다.
+- 실전반: 7회차는 통합반과 같다(코딩랩 「실전반 덧붙임」 — 7회차 셋은 얹지 않는다). 그래서 정본은 통합반 자리의 한 벌이고, 실전반 클래스룸도 이 ZIP을 붙인다(「배포」 「무엇을 어디에」 — 사본을 두면 한쪽만 바뀐다).
 - 학생이 보는 가이드는 웹 하나다(지침 「가이드」 — quiz 7-1 · office 7-2와 7-3 · skill 7-4와 7-5). 실습 ZIP에는 들지 않고, 목록 항목에 그 실습의 첫 웹 번호(WEB)를 적는다.
   session7_lab_guides가 랩 폴더 옆에 쓰는 <랩>_guide.html은 녹화 단계표가 부탁 글을 찾는 옛 꼴이라 학생에게 내지 않는다.
 - 강사 참조는 reference/session7_quiz/ · session7_office/이고 학생 폴더에는 들어가지 않는다(코딩랩 물음 5).
@@ -37,11 +37,10 @@ import data_session7 as D                  # noqa: E402
 import lab_frame as F                      # noqa: E402
 import session7_lab_guides as GD           # noqa: E402
 from lab_package import ROOT, entry, pack, register, student_files, write_zip    # noqa: E402
-from project_layout import AI_RULES, HIDDEN, errors, same_zip, skill_errors, write_metadata      # noqa: E402
+from project_layout import AI_RULES, HIDDEN, errors, skill_errors, write_metadata      # noqa: E402
 
 SESSION = '온라인 07회차'
-COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/07회차', prefix='integrated', version='v1-lab'),
-           '실전반': dict(home=F.OUT / '실전반/실습/07회차', prefix='practical', version='v1-practical')}
+COURSES = {'통합반': dict(home=F.OUT / '통합반/실습/07회차', prefix='integrated', version='v1-lab')}      # 두 반이 함께 쓰는 한 벌(머리 설명 「실전반」)
 REF_QUIZ = HERE / 'reference/session7_quiz'
 REF_OFFICE = HERE / 'reference/session7_office'
 GOOGLE_ENV = ROOT / '작업/_로컬/google.env'
@@ -330,8 +329,6 @@ def generate(key, dest=None, apply=False, google_env=GOOGLE_ENV):
             for guide in built['guides']:
                 shutil.copyfile(guide, home / guide.name)
             items.append(validate(target, key, course))
-        # 7회차는 실전반 덧붙임이 없어(강의 README 「이 강의」) 실전반 몫이 비었다 — 두 반 실습 ZIP이 그대로 같아야 한다
-        same_zip(COURSES['실전반']['home'] / '랩' / built['zip'].name, COURSES['통합반']['home'] / '랩' / built['zip'].name, built['zip'].stem)
         register(items)
         if 'client' in built:
             print(distribution_zip(built['zip'], LOCAL_OUT / built['zip'].name, lab['name'], *built['client']),
@@ -345,7 +342,7 @@ def main(argv=None):
     parser.add_argument('lab', choices=list(LABS))
     where = parser.add_mutually_exclusive_group(required=True)
     where.add_argument('--dest', help='작업/ 아래 새 폴더 — 학생 랩 폴더 · 실습 ZIP(저장소 쪽) · 배포/(신분증을 더한 ZIP)을 그 안에 만든다')
-    where.add_argument('--apply', action='store_true', help='두 과정의 정본 자리(산출물/<과정>/실습/07회차/랩)에 바꿔 끼우고 package-index에 등록한다')
+    where.add_argument('--apply', action='store_true', help='정본 자리(산출물/통합반/실습/07회차/랩)에 바꿔 끼우고 package-index에 등록한다')
     parser.add_argument('--google-env', default=str(GOOGLE_ENV), help='구글 앱 신분증 값 파일(GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET — 저장소 밖)')
     args = parser.parse_args(argv)
     return generate(args.lab, args.dest, args.apply, args.google_env)

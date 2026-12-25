@@ -1,0 +1,18 @@
+{
+  "_": "키 없이 오답 노트에 카드 하나를 넣을 값 — python run.py call notion notion-create-pages @app/features/keyless/card.json. database_id에는 python run.py call notion notion-search \"query=오답 노트\"가 보여 준 「오답 노트」 줄의 id를, 다시 볼 날에는 날짜를 알려 주는 내 파이썬 코드가 알려 준 날을 넣는다",
+  "parent": {
+    "database_id": "「오답 노트」 줄의 id를 붙여 넣는다"
+  },
+  "pages": [
+    {
+      "properties": {
+        "문제": "내가 틀린 문제",
+        "결과": "틀림",
+        "내 답": "내가 한 답",
+        "바른 답": "노트에 적힌 답",
+        "해설": "노트를 근거로 한 풀이",
+        "date:다시 볼 날:start": "YYYY-MM-DD"
+      }
+    }
+  ]
+}

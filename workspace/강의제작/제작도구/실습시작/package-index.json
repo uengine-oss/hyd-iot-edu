@@ -291,6 +291,30 @@
       "sha256": "35ca2c37ad795c28f7435a37dec8d2d3f5a3a29d1218124c2a2e225f9fb06d98",
       "guide_web": "6-3",
       "layout": "project"
+    },
+    {
+      "id": "integrated-07-document-skill",
+      "course": "통합반",
+      "session": "온라인 07회차",
+      "title": "가져가는 스킬: 한마디로 발표 자료 · 보고서 · 엑셀을 만드는 문서 스킬",
+      "version": "v1-lab",
+      "folder": "document-skill-lab",
+      "path": "workspace/강의제작/산출물/통합반/실습/07회차/랩/document-skill-lab.zip",
+      "sha256": "8602247492d5d0ce6f96a8908bb78583c60ece9090974d438d2c3f91c5eb713b",
+      "guide_web": "7-4",
+      "layout": "skill"
+    },
+    {
+      "id": "integrated-07-quiz-agent",
+      "course": "통합반",
+      "session": "온라인 07회차",
+      "title": "학습 노트로 나를 시험하는 퀴즈 에이전트",
+      "version": "v1-lab",
+      "folder": "quiz-agent-lab",
+      "path": "workspace/강의제작/산출물/통합반/실습/07회차/랩/quiz-agent-lab.zip",
+      "sha256": "aeab697e3e59cbcf2746be05380d0566814769e3852fd33b8d708e211ddbfe99",
+      "guide_web": "7-1",
+      "layout": "project"
     }
   ]
 }
