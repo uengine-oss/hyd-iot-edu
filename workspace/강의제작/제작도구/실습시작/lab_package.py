@@ -2,8 +2,8 @@
 
 같은 폴더 내용이면 언제 다시 묶어도 ZIP 바이트가 같다: 항목 시각을 STAMP로 고정하고, 경로는 소문자 조각 순서
 (Windows 탐색 순서와 같다)로 넣는다. 압축은 zlib가 하므로 zlib 판이 다른 PC에서는 바이트가 다를 수 있다 —
-내용 대조는 verify_packages.py가 한다. 생성기(build_labs · build_common · build_judgement_labs · build_session3_* ·
-start_guides/build.py)는 이 파일의 pack · register를 쓴다. 시스템 코드(main 브랜치의 ot/ · common/ · it/)를 읽는 생성기는
+내용 대조는 verify_packages.py가 한다. 생성기(build_labs · build_common · build_judgement_labs · build_session3_*)는
+이 파일의 pack · register를 쓴다. 시스템 코드(main 브랜치의 ot/ · common/ · it/)를 읽는 생성기는
 system_root() 한 곳으로 그 위치를 찾는다.
 
 폴더만 고친 랩 하나를 다시 묶는다(생성기의 다른 변경이 딸려 오지 않는다):
@@ -312,8 +312,6 @@ def main(argv=None):
     from verify_packages import check_zip
     labs = json.loads(INDEX.read_text(encoding='utf-8'))['labs']
     item = next((x for x in labs if x['path'] == archive.relative_to(ROOT).as_posix()), None)
-    if item is None and (folder/'START.md').is_file():
-        raise SystemExit(f'{folder.name}: START.md 랩은 start_guides/build.py로 묶는다(안내.html을 START.md에서 다시 만든다).')
     web = args.web or (item or {}).get('guide_web')
     if args.web and item is None:
         raise SystemExit(f'{folder.name}: package-index에 없는 랩이라 --web을 적을 곳이 없다.')

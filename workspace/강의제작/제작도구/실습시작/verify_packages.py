@@ -7,7 +7,7 @@
 3. 학생 ZIP(산출물/*/실습/*/랩/*.zip 전부, 인수를 주면 그것만)마다 check_zip — 랩 폴더와 경로 집합 · 바이트(텍스트는 줄끝을 맞춰)가
    같은가, 강사 대본(/대본/) · 제작 지시 문구 · __pycache__ · .env가 없는가, 학생에게 주는 틀(.env.example)은 키만 비고
    접속 주소 · 모델 이름이 lab_frame.ENV_FIXED와 같은가, ZIP 안 HTML · START.md 링크가 ZIP 안 파일로 풀리는가. ZIP마다 한 줄(통과 · 실패)을 찍고, 실패가 있으면 종료 코드 1. 결과는 작업/검사/package-verification.json.
-start_guides/build.py와 lab_package.py도 check_zip · forbidden_hits · link_errors를 부른다.
+lab_package.py도 check_zip을 부른다.
 """
 from pathlib import Path, PurePosixPath
 from html.parser import HTMLParser
