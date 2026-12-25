@@ -43,7 +43,7 @@
     {
       "kind": "실습(VS Code)",
       "title": "VS Code에서 하룻밤 경보로 보고서 한 장 만들기",
-      "minutes": 110,
+      "minutes": 95,
       "slides": [
         18,
         19
@@ -70,7 +70,7 @@
     {
       "kind": "실습(VS Code)",
       "title": "VS Code에서 보고서를 확인하고, 승인한 것만 등록하기",
-      "minutes": 75,
+      "minutes": 90,
       "slides": [
         41,
         42
