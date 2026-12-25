@@ -7,6 +7,7 @@
     works  [{"key": "2-1", "사건": 2, "설비": "HYD-07", "정비": "리턴 필터 엘리먼트 교체", "정비 시간": 1.5, "설비 정지 시간": 1.0, "부품": "P-RTN-FLT",
              "멈춰 있나": False, "납기까지 시간": 20.5, "울린 경보 수": 2, "경보가 남아 있나": True}, …]
     hours  오늘 정비팀이 새로 쓸 수 있는 시간(하루 시간에서 이미 잡힌 정비를 뺀 것 — data/business/crew.csv)
+           처음부터 다시 돌릴 때 회의에서 이미 정한 정비가 있으면, 이 코드가 오늘 하기로 한 것끼리 먼저 차례를 받고 남은 정비와 남은 시간을 넘긴다. 다른 날 하기로 했거나 반려한 것은 넘기지 않는다
     돌려주는 값 {"today": [{"key": "2-1", "why": "납기까지 20.5시간 · 경보 2건"}, …], "later": [{"key": …, "why": "… · 남은 시간이 1시간이라 들어가지 않는다"}, …]} — 정비마다 꼭 한 번, today의 시간 합은 hours를 넘지 않는다
     why는 순서표의 「이 순서인 까닭」 칸에 그대로 보인다 — 그 정비의 값만 「 · 」로 짧게 잇는다. 기준과 먼저 할 것은 순서표 맨 위에 한 번 보이니, 기준 표에 적힌 까닭을 줄마다 옮겨 적지 않는다
 종합 에이전트(app/features/lead/)는 자료를 직접 뒤지지 않는다. 도구는 이 파일이 주는 ask_investigator 하나다 — 그 사건을 조사한 에이전트를 그때의 기록과 함께 다시 켜서 묻는다.
@@ -116,11 +117,35 @@ def unanswered_lines(lost):
     return [f'  답이 없는 사건 {x["사건"]} — {together(x["설비"])}의 정비는 빠져 있습니다({x["까닭"]}) · 다시 맡기기: python run.py investigate {x["사건"]}' for x in lost]
 
 
+def day_of(text):
+    """승인할 때 적은 「언제까지」 — 정비 요청 서버가 등록하며 읽은 것과 같은 꼴이다."""
+    return date.fromisoformat(str(text).strip())
+
+
+def by_meeting(todo):
+    """순서를 정할 정비를 회의에서 정한 대로 가른다 → (오늘 하기로 한 것, 오늘 하지 않기로 한 것, 아직 정하지 않은 것). 오늘 하지 않기로 한 것은 오늘 시간을 쓰지 않는다 — 다른 날로 고쳐 승인한 것과 반려한 것이다."""
+    done, today = decisions(), date.fromisoformat(nights.name()) + timedelta(days=1)
+    kept, moved, left = [], [], []
+    for w in todo:
+        d = done.get((w['설비'], w['정비']))
+        due = day_of(d['values']['due']) if d and d['values'] else None      # 반려한 것에는 등록한 값이 없다
+        if not d:
+            left.append(w)
+        elif due and due <= today:
+            kept.append(w)
+        else:
+            moved.append(w | {'까닭': f'회의에서 {on(due)}까지 하기로 함' if due else '회의에서 반려함'})
+    return kept, moved, left
+
+
 def planned():
     """순서 코드가 지금 답으로 정한 순서 — order.json에 적히는 것."""
     todo, skipped = works()
     hours, _ = crew_hours()
     lost = unanswered(answered())
+    kept, moved, left = by_meeting(todo)
+    kept_hours = sum(w['정비 시간'] for w in kept)
+    free = max(0.0, hours - kept_hours) if kept else hours
     p = A.ROOT / CODE
     if not p.is_file():
         raise A.Stop(f'{CODE}가 아직 없습니다.')
@@ -131,24 +156,25 @@ def planned():
         if not callable(getattr(module, 'plan', None)):
             raise A.Stop(f'{CODE}에 plan(works, hours, rules)이 아직 없습니다 — 꼴은 app/utils/meeting.py 맨 위 설명에 있습니다.')
         rules = [r for _, r in A.rows_of(RULES)[1]]
-        got = module.plan([dict(w) for w in todo], hours, [dict(r) for r in rules])
+        ask = lambda rows, time_left: module.plan([dict(w) for w in rows], time_left, [dict(r) for r in rules])
+        first, got = ask(kept, max(hours, kept_hours)) if kept else {'today': [], 'later': []}, ask(left, free)
     except A.Stop:
         raise
     except Exception as e:
         raise A.Stop(f'{CODE}가 멈췄습니다 — {type(e).__name__}: {e} ({A.where(e)})') from None
-    by = {w['key']: w for w in todo}
+    by = {w['key']: w for w in kept + left}
     try:
-        today, later = ([by[x['key']] | {'까닭': x.get('why', '')} for x in got[name]] for name in ('today', 'later'))
-        today, later = list(today), list(later)
+        named = lambda rows: [by[x['key']] | {'까닭': x.get('why', '')} for x in rows]
+        settled_today, today, later = named([*first['today'], *first['later']]), named(got['today']), named(got['later'])
     except (KeyError, TypeError):
         raise A.Stop(f'{CODE}의 plan이 돌려준 것이 {{"today": [{{"key", "why"}}], "later": […]}} 꼴이 아니거나, 없는 key가 있습니다.') from None
-    keys = sorted(w['key'] for w in today + later)
+    keys = sorted(w['key'] for w in settled_today + today + later)
     if keys != sorted(by):
         raise A.Stop(f'{CODE}: 정비마다 꼭 한 번씩 들어가야 합니다 — 빠진 것 {sorted(set(by) - set(keys))}, 두 번 든 것 {sorted({k for k in keys if keys.count(k) > 1})}')
     used = sum(w['정비 시간'] for w in today)
-    if used > hours + 1e-9:
-        raise A.Stop(f'{CODE}: 오늘 할 정비가 {used:g}시간이라 쓸 수 있는 {hours:g}시간을 넘습니다.')
-    return {'기준': rules, '오늘 쓸 수 있는 시간': hours, '오늘 쓴 시간': used, '할 일을 모두 더하면': sum(w['정비 시간'] for w in todo), '오늘': today, '미룸': later, '이미 잡힘': skipped, '답이 없는 사건': lost}
+    if used > free + 1e-9:
+        raise A.Stop(f'{CODE}: 오늘 할 정비가 {used:g}시간이라 쓸 수 있는 {free:g}시간을 넘습니다.')
+    return {'기준': rules, '오늘 쓸 수 있는 시간': hours, '오늘 쓴 시간': kept_hours + used, '할 일을 모두 더하면': sum(w['정비 시간'] for w in todo), '오늘': settled_today + today, '미룸': moved + later, '이미 잡힘': skipped, '답이 없는 사건': lost}
 
 
 def plan_lines(plan):
@@ -235,17 +261,21 @@ def again(args):
     return 0
 
 
-def decided():
-    """이 밤의 정비 가운데 회의에서 이미 정한 것 {(설비, 정비): 결정한 글} — 처음부터 다시 돌려도 정한 것을 또 묻지 않게 한다. 재는 동안에는 회의 전의 보고서를 다시 쓰는 것이라 알려 주지 않는다."""
+def decisions():
+    """이 밤의 정비 가운데 회의에서 이미 정한 것 {(설비, 정비): 결정} — 처음부터 다시 돌려도 정한 것을 또 묻지 않고, 순서도 정한 대로 둔다. 재는 동안에는 회의 전의 보고서를 다시 쓰는 것이라 알려 주지 않는다."""
     from app.utils import approval, registering
     if os.environ.get('LAB_SLOT'):
         return {}
+    return {key: e['decisions'][-1] for key, e in registering.already().items() if e['status'] in approval.DECIDED and e.get('decisions')}
+
+
+def decided():
+    """회의에서 정한 것을 보고서에 보일 글로 {(설비, 정비): 결정한 글}."""
     out = {}
-    for key, e in registering.already().items():
-        d = (e.get('decisions') or [{}])[-1]
-        if e['status'] in approval.DECIDED and d:
-            number = re.search(r'MR-\d+-\d+', json.dumps(d.get('result'), ensure_ascii=False) or '')
-            out[key] = f'{d.get("decision", e["status"])}' + (f' · {number[0]}' if number else '') + (f' · {d["reason"]}' if d.get('reason') else '')
+    for key, d in decisions().items():
+        number = re.search(r'MR-\d+-\d+', json.dumps(d.get('result'), ensure_ascii=False) or '')
+        due = next((day_of(c['고친 뒤']) for c in d['changes'] if c['칸'] == 'due'), None)
+        out[key] = d['decision'] + (f' · {on(due)}까지' if due else '') + (f' · {number[0]}' if number else '') + (f' · {d["reason"]}' if d.get('reason') else '')
     return out
 
 
@@ -331,16 +361,20 @@ def write(args):
     if same(works()[0]) != same(plan['오늘'] + plan['미룸']):
         raise A.Stop('정비 순서를 계산한 뒤에 조사한 답이 바뀌었습니다 — python run.py order 로 순서를 다시 계산하고 보고서를 씁니다.')
     team.need_agent(AGENT, (DECIDE, LATER, LINKED, UNSEEN))
-    ASKED.clear()
     A.choose_agent(AGENT)
     LIMIT = int(A.read_settings().get('asks_per_incident', 1))
     j = team.job(0, lead_message(answers, plan), '회의에 낼 보고서', 'report')
     j['run_name'] = f'{nights.tag()}--report'
-    if A.run_jobs([j], args):
-        raise A.Stop('종합 에이전트가 끝까지 가지 못해 보고서를 쓰지 않았습니다.')
-    result = (json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('result') or {}).get('values')
-    if not isinstance(result, dict):
-        raise A.Stop('종합 에이전트의 답을 읽지 못해 보고서를 쓰지 않았습니다 — output/result.html에서 답을 봅니다.')
+    for last in (False, True):                                        # LLM이 긴 JSON에서 따옴표 하나만 빠뜨려도 답을 통째로 읽지 못한다 — 한 번은 다시 맡긴다
+        ASKED.clear()
+        if A.run_jobs([j], args):
+            raise A.Stop('종합 에이전트가 끝까지 가지 못해 보고서를 쓰지 않았습니다.')
+        result = (json.loads((A.ROOT / 'output/trace' / f'{j["run_name"]}.json').read_text(encoding='utf-8')).get('result') or {}).get('values')
+        if isinstance(result, dict):
+            break
+        if last:
+            raise A.Stop('종합 에이전트의 답을 두 번 다 읽지 못해 보고서를 쓰지 않았습니다 — output/result.html에서 답을 봅니다.')
+        A.say('종합 에이전트의 답이 JSON 꼴에서 어긋나 읽지 못했습니다 — 한 번 더 맡깁니다.')
     named = lambda v: isinstance(v, dict) and all(isinstance(x, str) for x in v.values())                      # {"3 · 5": "…"}처럼 이름마다 글 하나
     listed = lambda v: [v] if isinstance(v, str) and v.strip() not in ('', '없음') else [x for x in v if x] if isinstance(v, list) else [f'{k}: {x}' for k, x in v.items()] if named(v) else [v] if isinstance(v, dict) and v else []
     said = judged(result.get(LATER))

@@ -211,6 +211,12 @@ def main():
         page = json.loads((night / 'report.json').read_text(encoding='utf-8'))
         told = {(w['설비'], w['정비']): w['결정'] for w in page['오늘'] + page['미룸']}
         check(told['HYD-01', '쿨러 핀 세척'] == '승인 · MR-2612-007' and told['HYD-14', '쿨러 팬 벨트 교체'] == '반려 · 점검해 보고 정한다' and told['HYD-20', '통신 점검'] == '' and '회의에서 이미 정한 정비' in state['lead'] and '「지금 할 조치」)도 회의에서 함께 정했으니' in state['lead'], f'다시 돌린 보고서는 회의에서 정한 것을 안다 — {told["HYD-01", "쿨러 핀 세척"]}')
+        plan = json.loads((night / 'order.json').read_text(encoding='utf-8'))
+        why = {(w['설비'], w['정비']): w['까닭'] for w in plan['미룸']}
+        check(why.get(('HYD-11', '주 펌프(A) 축 씰 교체')) == '회의에서 12월 11일(금)까지 하기로 함' and why.get(('HYD-14', '쿨러 팬 벨트 교체')) == '회의에서 반려함' and plan['오늘'][0]['정비'] == '쿨러 핀 세척'
+              and plan['오늘 쓴 시간'] == sum(w['정비 시간'] for w in plan['오늘']) == 6.5 and silent['arguments']['due'] == '2026-12-10',
+              f'순서도 회의에서 정한 대로 둔다 — 다른 날로 미뤘거나 반려한 정비는 오늘 시간을 쓰지 않아 20호기가 오늘에 든다(오늘 {plan["오늘 쓴 시간"]:g}시간, 20호기 언제까지 「{silent["arguments"]["due"]}」)')
+        check(told['HYD-11', '주 펌프(A) 축 씰 교체'].startswith('고쳐서 승인 · 12월 11일(금)까지 · MR-2612-'), f'언제까지를 고쳐서 승인했으면 보고서에 그 날짜가 함께 보인다 — {told["HYD-11", "주 펌프(A) 축 씰 교체"]}')
         card = lambda asset: next(c for c in state['lead'].split('\n\n') if c.startswith('사건 ') and f'({asset}, ' in c)
         check('- 지금 할 조치: 회의에서 이미 정했다' in card('HYD-01') and '회의에서 이미 정했다' not in card('HYD-20') + card('HYD-14') and '- 1호기 쿨러 핀 세척: 승인 · MR-2612-007' in state['review'],
               '정비를 모두 정한 사건은 「지금 할 조치」도 정했다고 넘기고, 검토자도 회의에서 정한 것을 안다(남은 것이 있는 사건은 그대로)')

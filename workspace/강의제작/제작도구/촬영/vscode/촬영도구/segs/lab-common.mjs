@@ -707,8 +707,9 @@ export async function codexDone(since) {
    const t = Date.parse(o.timestamp);
    if (t < since - 2000) continue;
    const p = o.payload ?? {};
-   // 우리가 보낸 부탁이 든 대화만 읽는다(위 SENT). 다른 시험이 같은 부탁 글을 보낼 수 있으므로, 보낸 뒤 15초 안에 기록된 부탁 줄만 우리 것으로 본다.
-   if (!mine) { if (t <= since + 15000 && o.type === 'response_item' && p.type === 'message' && p.role === 'user' && sentHead((p.content ?? []).map(x => x?.text ?? '').join(' ')).includes(head)) { mine = true; seen = events; } continue; }
+   // 우리가 보낸 부탁이 든 대화만 읽는다(위 SENT). 다른 시험이 같은 부탁 글을 보낼 수 있으므로, 보낸 뒤 3분 안에 기록된 부탁 줄만 우리 것으로 본다.
+   // 한 대화가 길어지면 Codex가 앞 대화를 먼저 줄이고(compacted) 나서야 부탁을 적는다 — 8회차 4편 nd-03a는 37초 뒤에 적혀, 한도가 15초이던 때 답이 끝난 것을 모른 채 섰다(2026-12-25).
+   if (!mine) { if (t <= since + 180000 && o.type === 'response_item' && p.type === 'message' && p.role === 'user' && sentHead((p.content ?? []).map(x => x?.text ?? '').join(' ')).includes(head)) { mine = true; seen = events; } continue; }
    events.push(p.type ?? o.type); if (!head) seen = events;
    if (p.rate_limits?.primary) used = p.rate_limits.primary.used_percent;
    if (o.type === 'event_msg' && /error/.test(p.type ?? '')) throw Error('Codex 오류 사건 ' + p.type + ': ' + String(p.message ?? JSON.stringify(p)).slice(0, 400) + ' (' + file + ')');
@@ -853,7 +854,8 @@ export const twistie = (c, ctx, name, level) => c.serial(() => ctx.p.evaluate(({
 export const expanded = (c, ctx, name, level) => c.serial(() => ctx.p.evaluate(({name, level, js}) => (0, eval)(js)(name, level)[0]?.getAttribute('aria-expanded') ?? null, {name, level, js: ROWS_IN_PAGE}));
 // 폴더를 눌러 펴거나(open = true) 접는다 — 접기 화살표 칸을 누른다(twistie). 이미 그 상태면 앞 구간의 끝 상태가 어긋난 것이므로 큐 id를 대며 멈춘다(누르면 거꾸로 된다).
 export async function fold(c, ctx, name, level, open) {
- const now = await expanded(c, ctx, name, level);
+ let now = await expanded(c, ctx, name, level);
+ for (let k = 0; now === null && k < 20; k++) { await ctx.sleep(250); now = await expanded(c, ctx, name, level); }   // 방금 친 명령이 만든 폴더는 탐색기에 1 ~ 2초 뒤에 뜬다(8회차 4편 measure의 data/past) — 5초까지 기다린다
  if (now === null) throw Error(ctx.cueId + ': 탐색기에 폴더 ' + name + '(깊이 ' + level + ')가 없음 (segs/lab-common.mjs fold)');
  if ((now === 'true') === open) throw Error(ctx.cueId + ': 탐색기 폴더 ' + name + '가 이미 ' + (open ? '펴져' : '접혀') + ' 있음 — 앞 구간의 끝 상태가 아니다 (segs/lab-common.mjs fold)');
  const q = await twistie(c, ctx, name, level); await c.clickAt(q.x, q.y);

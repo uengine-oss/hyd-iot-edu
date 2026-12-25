@@ -48,7 +48,7 @@ def run(query, params=None, read_only=False):
         return {'columns': [], 'rows': sorted([N[r['b']]['id'], N[r['b']]['name'], N[r['b']]['actionType']] for r in G['rels'] if r['type'] == 'MITIGATED_BY' and f'SOP-{water}-' in r['b'])}
     return {'columns': ['x'], 'rows': [['가짜']]}
 '''
-bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': '', 'fix': '', 'silent': False, 'more': False, 'cut': '', 'keep': False, 'decide': None, 'pairs': False, 'work': None, 'named': None, 'linked': [3, 5]}
+bad, state = [], {'fail': None, 'busy': 0, 'most': 0, 'seen': [], 'again': [], 'lead': '', 'refused': '', 'fix': '', 'silent': False, 'more': False, 'cut': '', 'keep': False, 'decide': None, 'pairs': False, 'work': None, 'named': None, 'linked': [3, 5], 'torn': 0}
 lock = threading.Lock()
 
 
@@ -137,6 +137,10 @@ class Relay(BaseHTTPRequestHandler):
         if turn == 1:
             return ask(call(2, 'ask_investigator', {'incident': 5, 'question': '한 번 더 묻는다'}))
         state['refused'] = messages[-1]['content']
+        if state['torn']:                                                # 이름 뒤의 따옴표를 빠뜨린 JSON — 2026-12-25 녹화에서 실제로 받은 꼴
+            state['torn'] -= 1
+            message, why = final(True)
+            return message | {'content': message['content'].replace('"정할 것": ', '"정할 것: ', 1)}, why
         return final(True)
 
     def reply(self, message, why):
@@ -272,6 +276,15 @@ def main():
     late = next(w for w in made['미룸'] if w['key'] == '5-1')
     check(late['까닭'] == '3호기 쿨러 팬 점검의 까닭' and list(late).index('까닭') == list(late).index('판단') + 1, f'report — 정비 앞에 붙은 번호를 부르는 이름으로 바꾸고, 판단 바로 아래에 까닭을 둔다 — {late["까닭"]}')
     first = (night / 'report.json').read_text(encoding='utf-8')
+    state['torn'] = 1
+    code, said = run('report')
+    made = json.loads((night / 'report.json').read_text(encoding='utf-8'))
+    check(code == 0 and '한 번 더 맡깁니다' in said and len(made['미룸']) == len(plan['미룸']) and len(made['물은 것']) == 1, 'report — 답의 JSON이 깨져 읽지 못하면 한 번 더 맡긴다')
+    state['torn'] = 2
+    code, said = run('report')
+    check(code != 0 and '두 번 다 읽지 못해' in said and 'Traceback' not in said, 'report — 두 번 다 깨졌으면 멈추고 알린다')
+    state['torn'] = 0
+    (night / 'report.json').write_text(first, encoding='utf-8')
     state['more'], state['cut'] = True, '미룸 5-1'
     code, said = run('review')
     made, log = (json.loads((night / n).read_text(encoding='utf-8')) for n in ('report.json', 'review.json'))

@@ -70,7 +70,9 @@ export function drawInPage(a){
     if(!ls.length)return {error:`대상에 글자가 없음 — ${JSON.stringify(s)}`};t={rects:ls.map(l=>[l[0],l[1],l[2]-l[0],l[3]-l[1]])};}
    const area=e0.closest('.editor-scrollable, .terminal-wrapper, .explorer-folders-view');
    if(area){const A=area.getBoundingClientRect(),b=e0.getBoundingClientRect();
-    if(b.top<A.top-1||b.bottom>A.bottom+1)return {error:`대상이 그 칸(편집기 · 터미널 · 탐색기) 밖으로 굴러가 있음 — 먼저 화면 안으로 들인다 ${JSON.stringify(s)}`};}
+    if(b.top<A.top-1||b.bottom>A.bottom+1)return {error:`대상이 그 칸(편집기 · 터미널 · 탐색기) 밖으로 굴러가 있음 — 먼저 화면 안으로 들인다 ${JSON.stringify(s)}`};
+    // 터미널 맨 위에는 지금 결과를 낸 명령 줄이 붙어 남아 그 밑의 줄을 덮는다 — 덮인 줄을 짚으면 명령 줄에 강조가 그려진다(2026-12-25 8회차 nd-05e)
+    if([...area.querySelectorAll('.terminal-sticky-scroll')].map(e=>e.getBoundingClientRect()).some(r=>r.height>0&&b.top<r.bottom-2&&b.bottom>r.top+2))return {error:`대상이 터미널 맨 위에 붙어 남는 명령 줄에 덮여 있음 — 「터미널 굴리기」로 먼저 드러낸다 ${JSON.stringify(s)}`};}
   }else return {error:'모르는 대상 꼴 — '+JSON.stringify(s)+' ({sel, text | starts | has | cell, pick, child, tight} | {codex} | {pen} | {note} | {box} | {rects})'};
   let phrase=a.phrase??null;
   if(phrase!=null){if(!t.nodeType)return {error:'구절은 글자를 잴 수 있는 대상(sel · pen의 글 · note)에만 준다'};
