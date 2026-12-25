@@ -4,5 +4,7 @@
  {"cue": "my0403", "phrase": "어떤 순서로", "text": "어떤 순서로 발표하고 싶나요?", "where": "codex", "tag": "strong", "shape": "band", "keep": true},
  {"cue": "my0403", "phrase": "꼭 지켜야", "text": "꼭 지킬 규칙이 있나요?", "where": "codex", "tag": "strong", "shape": "band", "keep": true},
  {"cue": "my0404", "phrase": "‘book_memo.md’가", "text": "book_memo.md", "where": "explorer", "to": {"cue": "my0404", "phrase": "틀을 다 만들면"}},
- {"cue": "my0416", "phrase": "메모가 하나", "text": "book_memo_2.md", "where": "explorer", "to": {"cue": "my0416", "phrase": "이번에는 이렇게만"}}
+ {"cue": "my0416", "phrase": "메모가 하나", "text": "book_memo_2.md", "where": "explorer", "to": {"cue": "my0416", "phrase": "이번에는 이렇게만"}},
+ {"cue": "my0504", "phrase": "노션에서 페이지를", "text": "Notion search", "where": "codex"},
+ {"cue": "my0504", "phrase": "문서 스킬을 읽은", "text": "Get-Content", "where": "codex", "keep": true}
 ]

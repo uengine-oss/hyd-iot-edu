@@ -1,0 +1,16 @@
+[
+ {"cue": "qz0303", "phrase": "열어 읽고", "text": "notion-fetch", "where": "terminal", "keep": true, "to": {"cue": "qz0303", "phrase": "맨 아래에 있는"}},
+ {"cue": "qz0303", "phrase": "새로 만들고", "text": "notion-create-pages", "where": "terminal", "keep": true, "to": {"cue": "qz0303", "phrase": "맨 아래에 있는"}},
+ {"cue": "qz0303", "phrase": "고치고, 카드", "text": "notion-update-page", "where": "terminal", "keep": true, "to": {"cue": "qz0303", "phrase": "맨 아래에 있는"}},
+ {"cue": "qz0403", "phrase": "그런데 이렇게", "text": "- 에이전트가 어떤 일을 할 때 따를", "where": "terminal", "to": {"cue": "qz0403", "phrase": "그럼 잠깐"}},
+ {"cue": "qz0403", "phrase": "읽어 보니", "text": "- 이름과 설명 한 줄은 늘 보내고", "where": "terminal", "keep": true, "to": {"cue": "qz0403", "phrase": "그럼 잠깐"}},
+ {"cue": "qz0612", "phrase": "‘모호함’이라고", "text": "판정: 모호함", "where": "terminal", "to": {"cue": "qz0612", "phrase": "아까 정리해"}},
+ {"cue": "qz0612", "phrase": "어느 페이지를", "text": "근거: 「스킬」", "where": "terminal", "to": {"cue": "qz0612", "phrase": "다 읽었으면"}},
+ {"cue": "qz0613", "phrase": "‘맞음’이라고", "text": "판정: 맞음", "where": "terminal", "to": {"cue": "qz0613", "phrase": "엔터를 쳐서"}},
+ {"cue": "qz0614", "phrase": "‘틀림’이라고", "text": "3번 · 「에이전트 루프」 · 틀림", "where": "terminal"},
+ {"cue": "qz0614", "phrase": "LLM이 어떤", "text": "- 바른 답: LLM이 부를", "where": "terminal"},
+ {"cue": "qz0614", "phrase": "실행하는 부분이", "text": "이것을 일을 마칠 때까지", "where": "terminal", "keep": true},
+ {"cue": "qz0646", "phrase": "‘맞음’이라고", "text": "판정: 맞음", "where": "terminal", "to": {"cue": "qz0646", "phrase": "빈 줄에서"}},
+ {"cue": "qz0703", "phrase": "‘주간 할 일", "text": "1. 주간 할 일 목록", "where": "terminal", "to": {"cue": "qz0703", "phrase": "실습용 워크스페이스를 새로"}},
+ {"cue": "qz0703", "phrase": "‘Notion에 오신", "text": "2. Notion에 오신", "where": "terminal", "keep": true, "to": {"cue": "qz0703", "phrase": "실습용 워크스페이스를 새로"}}
+]

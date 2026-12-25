@@ -115,7 +115,16 @@ class 사진:
             밖 = np.abs(g - 끝).max(axis=2) > 40; 밖[r[0]:r[1], r[2]:r[3]] = False; 밖[int(max(0, y0 - 12)):int(y0 + 50), int(max(0, x0 - 12)):int(x0 + 44)] = False
             g[r[0]:r[1], r[2]:r[3]] = 끝[r[0]:r[1], r[2]:r[3]]
             Image.fromarray(g.astype(np.uint8)).save(s.dir / f'{이름}.png'); print('녹화 화면', f'{이름}.png', '—', 앞, '끝, 바탕', 뒤, f['file'], '· 그 밖에 다른 점', int(밖.sum()), '· 화살표가 서 있던 자리', (round(x0), round(y0))); return
-        멈춤(f'{뒤}의 첫 이동에서 화살표가 멀리 간 프레임을 찾지 못함')
+        멈춤(f'{뒤}의 첫 이동에서 화살표가 멀리 간 프레임을 찾지 못함 — 화살표 밑이 빈 바탕이면 빈바탕화면을 쓴다')
+
+    def 빈바탕화면(s, 이름, take):
+        """다음 구간에서도 화살표가 같은 자리에 서 있어 녹화화면이 지우지 못하는 끝 화면 — 화살표 밑이 빈 바탕일 때만, 바로 오른쪽 칸으로 메운다."""
+        import json
+        from common import WORK as W_
+        t = json.loads((W_ / take / 'timing.json').read_text(encoding='utf-8')); f = t['frames'][-1]['file']; g = np.asarray(Image.open(W_ / take / f).convert('RGB')).copy()
+        x, y = (round(t['pointerEnd'][c] * W / 1843) for c in 'xy'); 줄 = slice(y - 8, min(H, y + 36)); 옆 = g[줄, x + 44:x + 84]
+        if np.ptp(옆.astype(int), axis=1).max() >= 14: 멈춤(f'{take}: 화살표 옆이 빈 바탕이 아니다')
+        g[줄, x - 6:x + 34] = 옆; Image.fromarray(g).save(s.dir / f'{이름}.png'); print('녹화 화면', f'{이름}.png', '—', take, '끝', f, '· 화살표', (x, y), '를 옆 칸으로 메움')
 
     def 굴리기(s, 창, 눈금, 자리=(960, 640)):
         """마우스 바퀴를 「눈금」만큼 굴린다(아래로 = 음수). 누르지 않으니 고른 칸 · 커서 자리가 그대로다."""

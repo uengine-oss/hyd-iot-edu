@@ -16,6 +16,8 @@
                                        내려갔다가 다시 올라온 자리에 쓴다(2회차 07 · 07덧 — 말이 나올 때 엉뚱한 질문의 결과가 보였다). 그 사이에 있던 구절 · 실행 · 화면 섬 닻은 없애고, 그 사이에 시작하던 큐는 이은 자리에서 시작한다.
     "기다림": [[녹화 ms, 녹화 ms], …]      말 없이 Codex 답이나 명령을 기다리는 동안의 가운데를 덜어 낸다(「영상」 「기다림」). 두 때의 화면은 달라도 된다 — 진행 줄이 앞으로 건너뛴 것처럼 보인다.
                                        보냄 · 엔터 · 기다림 시작 뒤, 답 끝 · 화면 섬 앞이어야 하고 그 사이에 다른 닻 · 화살표 이동 · 강조가 없어야 한다. 때는 기다림줄이기.py가 정한다.
+    "글 지도": [[녹화 ms, 칸(codex · terminal …), "글", [x, y, 폭, 높이]], …]      녹화기가 글 지도를 남기지 않은 때 — 답을 기다리는 동안 지나간 줄 — 의 글을 손으로 잰 자리(프레임 px)로 더한다. 짚기.json이 그 글을 짚을 수 있게 된다
+                                       (7회차 my-08a — 노션을 찾아 읽은 줄과 스킬을 읽은 줄이 1.5초 뒤에 접혔다. 붙들기로 그 화면을 멈춰 두고 짚었다). 같은 칸의 앞 글은 낡았으니 그때부터는 걷는다.
     "붙들기": [[녹화 ms, 더 멈출 ms], …]      그 때의 화면을 그만큼 더 멈춰 둔다. 명령이 도는 동안 읽을 줄이 말보다 먼저 위로 밀려 올라가는 자리에 쓴다(6회차 sv-04b — 「제일 먼저 부른 도구가」라고 할 때
                                        그 줄이 이미 없었다. 맞추기는 답이 끝나기 전 기다림에 구절을 걸지 못한다). 화살표가 움직이는 때는 안 된다. 뒤에 남는 말 없는 기다림은 기다림줄이기.py가 덜어 낸다.
                                        위 칸들의 때는 모두 줄이거나 붙들기 전 녹화 시각으로 적는다.
@@ -111,6 +113,13 @@ def 만들기(new, job, 글):
     if dst.exists(): fail(f'{dst} 이미 있음')
     t = json.loads((src / 'timing.json').read_text(encoding='utf-8')); A, fr = t['anchors'], sorted(t['frames'], key=lambda f: f['sourceTimestamp'])
     t['frames'] = fr
+    손글 = []      # (파일 이름, 글 지도) — 나눔.json 「글 지도」
+    for rec in sorted({x[0] for x in job.get('글 지도', [])}):
+        앞 = [m for m in t['textmap'] if m['rec'] <= rec]; 새 = [{'text': 글자들, 'box': box, 'where': where} for r, where, 글자들, box in job['글 지도'] if r == rec]
+        if not 앞 or not 0 < rec < t['duration'] or any(len(x['box']) != 4 for x in 새): fail(f'{new}: 글 지도 {rec} — 녹화 밖이거나 앞 글 지도가 없거나 자리 꼴이 틀림')
+        옛 = json.loads((src / max(앞, key=lambda m: m['rec'])['file']).resolve().read_text(encoding='utf-8'))['items']
+        손글.append((f'글지도/손{round(rec)}.json', {'rec': rec, 'items': [x for x in 옛 if x.get('where') not in {y['where'] for y in 새}] + 새})); t['textmap'].append({'rec': rec, 'file': 손글[-1][0]})
+    t['textmap'] = sorted(t['textmap'], key=lambda m: m['rec'])
     def 큐범위(cue):
         k = [i for i, a in enumerate(A) if a.get('cue') == cue and a['kind'] in ('cue_start', 'first_op')]
         if not k: fail(f'{new}: {cue}가 이 take에 없음')
@@ -148,6 +157,7 @@ def 만들기(new, job, 글):
     for q in src.iterdir():
         if q.name in ('timing.json', 'frames'): continue
         shutil.copytree(q, dst / q.name) if q.is_dir() else shutil.copy2(q, dst / q.name)
+    for 이름, 지도 in 손글: (dst / 이름).parent.mkdir(exist_ok=True); (dst / 이름).write_text(json.dumps(지도, ensure_ascii=False), encoding='utf-8', newline='\n')
     t['나눠걸기'] = job
     (dst / 'timing.json').write_text(json.dumps(t, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
     print(f'만듦 {new} ← {src.name} — 닻 {len(A)} → {len(t["anchors"])}')
