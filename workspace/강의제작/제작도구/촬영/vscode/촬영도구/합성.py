@@ -292,7 +292,7 @@ def one(ep, out, part, check, est, fresh=False):
     if figs:                                             # 얹을 그림(펜 그림 · 글상자)이 있는 편만 — 그 그림의 정의를 녹화 전 검사와 같은 잣대로 잰다. 짚기(강조)만 얹는 편은 잴 정의가 없다
                                                          # (06-2덧 · 07처럼 표로만 찍고 그림이 없는 편에 돌리면 그림검사가 모르는 접두로 멈췄다)
         pres = sorted({c['segment'].split('-')[0] for c in load(qf)['cues']})
-        if len(pres) != 1:
+        if len(pres) != 1 and any((HERE / 'segs' / f'{p}-common.mjs').is_file() for p in pres):      # 두 접두가 섞인 편(실전반 8-7 — 정리는 통합반과 같은 큐)도 잴 정의가 없으면 아래에서 건너뛴다
             fail(f'큐 파일 {qf.name}의 구간 접두가 하나가 아니다: {pres}')
         # 그림검사는 segs/<접두>-common.mjs에 둔 정의를 잰다. 글상자를 단계표에만 적은 편(3회차부터 새 편)은 그 모듈이 없다 — 펜 그림이 없으면 건너뛰고(글상자는 글에 맞춰 저절로 커진다) 화면 대조로 본다
         if not (HERE / 'segs' / f'{pres[0]}-common.mjs').is_file():
