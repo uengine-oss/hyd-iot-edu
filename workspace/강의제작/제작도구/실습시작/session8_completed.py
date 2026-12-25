@@ -41,6 +41,8 @@ MEASURED = [f'output/nights/{n}--m{k}/measured.json' for n in ('2026-11-26', '20
 LATEST = 'output/nights/2026-12-09'
 OLD_WHY = '팬 진동은 06:00 1.548 mm/s로 자동 정지 한계 2.0 mm/s까지 0.452 mm/s 남았고, 선형 예상으로 오늘 08:29경 한계에 닿습니다. 다음 근무일 전에 한계에 닿을 가능성이 있어 오늘 정지·점검을 정해야 합니다.'
 NEW_WHY = '팬 진동이 새벽 5시부터 스스로 가라앉아 정상으로 돌아왔으므로 월요일에 점검해도 된다.'
+RULES = 'app/features/order_rules.csv'
+OTHER_RULE = [('멈춰 있나,예부터', '납기까지 시간', '정비 시간')]      # 3편에서 잠깐 바꿔 보는 기준
 # 4편에서 일부러 틀리게 고치는 세 곳 — (이 글 뒤에서, 처음 나오는 이 글을, 이 글로)
 WRONG = [('"key": "3-2"', '"정비 시간": 1.0', '"정비 시간": 3.0'), ('"key": "5-1"', '"판단": "미루면 안 된다"', '"판단": "미뤄도 된다"'), ('"key": "5-1"', OLD_WHY, NEW_WHY)]
 BOSS = ['--by', '이서준', '--as', '설비보전팀장']
@@ -49,16 +51,17 @@ MEETING = [['approve', '5', '--reason', '오늘 제일 먼저 간다', *BOSS], [
 LAST = [['request', '3'], ['pending'], ['reject', '2', '--reason', '12월 4일에 이미 마친 일', '--by', '강사'], ['reject', '1', '--reason', '12월 8일 점검에서 이상 없음', '--by', '강사'],
         ['morning'], ('check', 'r8_07-ne-06j', [f'{LATEST}/answers.json', f'{LATEST}/report.json']), *MEETING, ['registered'], ('codex', 1), ['morning'], ['approve', '9', '--by', '강사']]
 # start = 그 편에서 LLM을 처음 부를 때의 학생 코드(녹화 구간) · before = 그 편을 시작할 때의 결과(사본) · codex = Codex에게 부탁한 뒤의 학생 코드(녹화 구간) · same = 끝난 뒤 녹화와 같아야 하는 결과(사본, 파일)
+# page = 그 편을 시작할 때 show가 다시 여는 화면(앞 편의 결과)
 # steps의 ('check', 녹화 구간, 파일) = 거기까지 한 결과가 그 구간의 것과 같아야 한다 · measured = 재는 명령을 마친 녹화 구간(첫 번째, 두 번째)
 STAGES = {
     '8-2': dict(start='r8_03-na-08b', before=None, codex=[], steps=[['detect'], ['each'], ['group']], same=('녹화_1편끝', [f'{NIGHT}/incidents.json'])),
-    '8-3': dict(start='r8_04-nb-02b', before='녹화_1편끝', codex=['r8_04-nb-06d'], steps=[['investigate', '3'], ['alone'], ['investigate'], ('check', 'r8_04-nb-05a', [f'{NIGHT}/alone.json', f'{NIGHT}/answers.json']), ('codex', 1), ['investigate']], same=('녹화_2편끝', [f'{NIGHT}/answers.json'])),
-    '8-4': dict(start='r8_05-nc-05b', before='녹화_2편끝', codex=['r8_05-nc-07b'], steps=[['order'], ('check', 'r8_05-nc-05b', [f'{NIGHT}/order.json']), ['report'], ('check', 'r8_05-nc-06b', [REPORT]), ('codex', 1), ['report']], same=('녹화_3편끝', [REPORT])),
-    '8-6': dict(start='r8_06-nd-03b', before='녹화_3편끝', codex=['r8_06-nd-06c', 'r8_06-nd-07c'], measured=['r8_06-nd-06b', 'r8_06-nd-06d'],
-                steps=[('wrong',), ['review', '--no-fix'], ('check', 'r8_06-nd-04b', [f'{NIGHT}/review.json']), ('undo',), ['review'], ('check', 'r8_06-nd-05b', [f'{NIGHT}/review.json', REPORT]),
+    '8-3': dict(start='r8_04-nb-02b', before='녹화_1편끝', page='groups.html', codex=['r8_04-nb-06d'], steps=[['investigate', '3'], ['alone'], ['investigate'], ('check', 'r8_04-nb-05a', [f'{NIGHT}/alone.json', f'{NIGHT}/answers.json']), ('codex', 1), ['investigate']], same=('녹화_2편끝', [f'{NIGHT}/answers.json'])),
+    '8-4': dict(start='r8_05-nc-05b', before='녹화_2편끝', page='answers.html', codex=['r8_05-nc-07b'], steps=[['order'], ('wrong', RULES, OTHER_RULE), ['order'], ('undo',), ['order'], ('check', 'r8_05-nc-05b', [f'{NIGHT}/order.json']), ['report'], ('check', 'r8_05-nc-06b', [REPORT]), ('codex', 1), ['report']], same=('녹화_3편끝', [REPORT])),
+    '8-6': dict(start='r8_06-nd-03b', before='녹화_3편끝', page='report.html', codex=['r8_06-nd-06c', 'r8_06-nd-07c'], measured=['r8_06-nd-06b', 'r8_06-nd-06d'],
+                steps=[('wrong', REPORT, WRONG), ['review', '--no-fix'], ('check', 'r8_06-nd-04b', [f'{NIGHT}/review.json']), ('undo',), ['review'], ('check', 'r8_06-nd-05b', [f'{NIGHT}/review.json', REPORT]),
                        ['measure'], ('check', 'r8_06-nd-06b', MEASURED), ('codex', 1), ['measure'], ('check', 'r8_06-nd-06d', MEASURED), ('codex', 2), ['investigate']], same=('녹화_4편끝', [f'{NIGHT}/answers.json'])),
-    '8-7': dict(start='r8_07-ne-03', before='녹화_4편끝', codex=['r8_07-ne-08b'], steps=LAST, same=('녹화_5편끝', [f'{LATEST}/answers.json', f'{LATEST}/report.json'])),
-    '8-7-plus': dict(start='r8_07-ne-03', before='녹화_4편끝', codex=['r8_07-ne-08b', 'r8_덧-nf-01b'], course='실전반',
+    '8-7': dict(start='r8_07-ne-03', before='녹화_4편끝', page='report.html', codex=['r8_07-ne-08b'], steps=LAST, same=('녹화_5편끝', [f'{LATEST}/answers.json', f'{LATEST}/report.json'])),
+    '8-7-plus': dict(start='r8_07-ne-03', before='녹화_4편끝', page='report.html', codex=['r8_07-ne-08b', 'r8_덧-nf-01b'], course='실전반',
                      steps=[*LAST, ('codex', 2), ['--night', '2026-12-03', 'request', '2', '5'], ['approve', '12', '--by', '강사', '!'], ['reject', '10', '--reason', '12월 4일에 이미 마친 일', '--by', '강사'],
                             ['reject', '12', '--reason', '어제 벨트를 새것으로 바꿈', *BOSS], ['reject', '11', '--reason', '어제 벨트를 새것으로 바꿈', *BOSS]], same=('녹화_실전반끝', [])),
 }
@@ -141,19 +144,15 @@ def start_folder(no, starter, where):
     return folder
 
 
-def edit(folder, back=None):
-    """4편의 일부러 틀리게 고치기(back이 없을 때)와 되돌리기 → 고치기 전 글."""
-    p = folder / REPORT
-    text = p.read_text(encoding='utf-8')
-    if back is None:
-        new = text
-        for after, old, put_in in WRONG:
-            at = new.index(old, new.index(after))
-            new = new[:at] + put_in + new[at + len(old):]
-        p.write_text(new, encoding='utf-8', newline='\n')
-    else:
-        p.write_text(back, encoding='utf-8', newline='\n')
-    return text
+def edit(path, changes):
+    """파일의 글을 잠깐 바꿔 둔다 → 바꾸기 전의 바이트(되돌릴 때 그대로 쓴다)."""
+    before = path.read_bytes()
+    new = before.decode('utf-8')
+    for after, old, put_in in changes:
+        at = new.index(old, new.index(after))
+        new = new[:at] + put_in + new[at + len(old):]
+    path.write_bytes(new.encode('utf-8'))
+    return before
 
 
 def walk(no, folder, say=print):
@@ -167,6 +166,11 @@ def walk(no, folder, say=print):
             code, text = B5.run_lab(folder, 'load')
             if code:
                 raise RuntimeError(f'{no} load 실패\n{text[-1500:]}')
+            if page := STAGES[no].get('page'):
+                code, text = B5.run_lab(folder, 'show', '--no-open')
+                if code or not any(x.startswith('화면: ') and x.endswith(f'/{page}') for x in text.splitlines()):
+                    raise RuntimeError(f'{no} show — 앞 편의 화면 {page}이 열리지 않습니다\n{text[-1500:]}')
+                say(f'  show · {page}')
             for step in STAGES[no]['steps']:
                 if step[0] == 'codex':
                     shutil.copytree(folder.parent / f'codex-{step[1]}', folder, dirs_exist_ok=True)
@@ -177,8 +181,11 @@ def walk(no, folder, say=print):
                     say(f'  {step[1]}과 같은 결과' if not differ else f'  {step[1]}과 다른 결과 {differ} — 눈으로 견준다')
                     continue
                 if step[0] in ('wrong', 'undo'):
-                    back = edit(folder, back if step[0] == 'undo' else None)
-                    say(f'  {step[0]}')
+                    if step[0] == 'wrong':
+                        back = folder / step[1], edit(folder / step[1], step[2])
+                    else:
+                        back[0].write_bytes(back[1])
+                    say(f'  {step[0]} {back[0].name}')
                     continue
                 blocked, args = step[-1] == '!', [a for a in step if a != '!']      # 「!」 = 막혀야 맞는 명령(실전반 — 제 이름만 대고 승인하기)
                 before = logs()

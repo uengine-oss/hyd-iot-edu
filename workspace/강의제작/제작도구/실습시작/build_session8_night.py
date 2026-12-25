@@ -55,6 +55,9 @@ BLANKS = {'investigator/brief.md': '<!-- 사건 하나를 조사 에이전트에
           # 정비 요청 서버의 연결은 넣어 주지 않는다 — 5편에서 등록을 맡길 때 잇는다. 미리 넣어 두면 3편의 「자료를 직접 찾아보지 않게」에 Codex가 그 연결을 지운다(2026-12-24 부탁 시험)
           'lead/agent.json': json.dumps({'max_turns': 8, 'asks_per_incident': 1}, indent=1) + '\n'}
 NIGHTS = {n['date']: n for n in (N.LAST_NIGHT, N.TONIGHT)}
+# 학생의 VS Code가 영상과 같은 화면이 되게(녹화한 브라우저의 설정과 같다 — 촬영/vscode/촬영도구/config.json). 앞의 것이 없으면 nights 안에 밤이 하나뿐일 때 「nights\\2026-12-03」 한 줄로 붙어 보이고,
+# 뒤의 것이 없으면 .csv를 열 때 확장을 추천하는 알림이 오른쪽 아래의 Codex 입력칸을 가린다
+SCREEN = {'explorer.compactFolders': False, 'extensions.ignoreRecommendations': True}
 
 
 def reference_files(tools):
@@ -89,7 +92,8 @@ def build(folder, nights=None, reference=False, values=True):
         B5.write(folder / 'app/utils' / name, (HERE / source).read_text(encoding='utf-8'))
     for name in ('night_page.py', 'night_chart.py'):
         B5.write(folder / 'app/ui' / name, (SOURCE / name).read_text(encoding='utf-8'))
-    write_metadata(folder, TITLE, '', extra_rules=RULES, readme_file=False)
+    B5.write(folder / '.vscode/settings.json', json.dumps(SCREEN) + '\n')
+    write_metadata(folder, TITLE, '', extra_rules=RULES, readme_file=False)      # 위의 설정에 파일 숨김을 합친다
     system = folder.parent / SYSTEM
     for name, text in (M.files() | {'request_server.py': (SOURCE / 'request_server.py').read_text(encoding='utf-8')}).items():
         B5.write(system / name, text)
