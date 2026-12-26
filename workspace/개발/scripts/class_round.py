@@ -3570,7 +3570,7 @@ def h_submit(r: Round, pid, task, values, *, expect_done=True):
 
 
 #: 저장된 인계안(handover/draft-1 · 2)이 이야기하는 설비 — 다른 설비로 시작하면 키 없는 PC는 멈춘다. 답을 다른 설비로 새로 받을 때는 이 값을 먼저 바꾸고 받는다
-HANDOVER_ASSET = "HYD-01"
+HANDOVER_ASSET = "HYD-02"
 
 
 def handover_facts(r: Round, asset: str) -> tuple[list[str], bool]:
