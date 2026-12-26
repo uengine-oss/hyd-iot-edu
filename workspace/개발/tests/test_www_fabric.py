@@ -55,7 +55,7 @@ def test_처음_보이는_보기는_원천과_표이고_숫자_카드_없이_한
         if path.endswith('/api/fabric/queries'):
             return route.fulfill(json=[])
         if path.endswith('/tables'):
-            return route.fulfill(json={'tables': [{'name': n, 'comment': '', 'columns': [{'name': 'code', 'type': 'text', 'pk': True, 'fk': '', 'comment': '식별 번호'}]} for n in ('assets', 'parts', 'suppliers')]})
+            return route.fulfill(json={'tables': [{'name': n, 'comment': '', 'columns': [{'name': 'code', 'type': 'text', 'pk': True, 'fk': '', 'comment': '식별 번호 — 부품마다 하나이고 바뀌지 않는다'}]} for n in ('assets', 'parts', 'suppliers')]})
         if path.endswith('/sample'):
             return route.fulfill(json={'columns': ['code'], 'rows': [['P-1']], 'row_count': 1, 'statement': 'select code from parts limit 5'})
         return route.fulfill(json={})
@@ -80,6 +80,8 @@ def test_처음_보이는_보기는_원천과_표이고_숫자_카드_없이_한
             page.click("#fabricView [data-fab-table='hyd-enterprise|parts']")
             page.wait_for_function("document.querySelector('#fabricView .panel')?.textContent.includes('P-1')", timeout=15000)      # 열 · 최신 행이 온 뒤(그사이 두 번 다시 그린다)
             assert current() == ['parts'] and page.inner_text('#fabricView .pane-title h2') == 'parts'
+            # 열 목록은 설명까지, 최신 행의 머리글은 줄표 앞의 이름만 — 설명 전체를 적으면 긴 설명이 붙은 칸의 머리글이 여러 줄로 불어난다
+            assert '식별 번호 — 부품마다 하나이고 바뀌지 않는다' in page.inner_text('#fabricView .panel tbody') and page.locator('#fabricView .panel th small').all_inner_texts() == ['식별 번호']
             page.click("#fabricView [data-fab-tab='links']")
             assert '입력 데이터 1개는 표와 열이 아직 정해지지 않았습니다' in page.inner_text('#fabricView .fab-line')
             assert '설비 운전 모드' in page.inner_text('#fabricView') and 'PLC 운전 모드' not in page.inner_text('#fabricView')      # 판단에 쓴 값 표와 같은 이름(names.json) — 서버는 지식의 이름을 준다

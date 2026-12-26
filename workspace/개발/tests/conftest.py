@@ -1602,7 +1602,7 @@ def rejected_first_replay(tmp_path):
             doc = json.load(f)
         if (doc['slot'], doc['case']) != ('handover/draft-1', ''):
             continue
-        good = doc['runs'][-1]
+        good = dict(doc['runs'][-1], result_file=plainly(doc['runs'][-1]['result_file']))      # 다시 쓰게 하는 길(handover.raw_words)이 둘째 실행을 먼저 쓰지 않게
         bad = copy.deepcopy(good)
         result = json.loads(bad['result_file'])
         result['checks'][0]['evidence_indices'] = [len(result['evidence'])]       # 근거 목록 밖 번호
@@ -1619,6 +1619,23 @@ def recording(slot, case=''):
     """저장소 녹화 하나(수업 AI 자리 · 처리 건 종류로 찾는다 — 워커와 같은 열쇠 함수)."""
     from worker import ai_replay
     return ai_replay.Library(REPLAY_DIR).load(ai_replay.course_key(slot, case))
+
+
+def plainly(result_file):
+    """녹화의 결과 파일에서 사람이 읽는 칸의 표 · 열 이름을 지운 것 — 지시대로 쓴 AI 의 인계안. 워커는 그런 글자가 남은 인계안의 글을 한 번 다시 받으므로(runner._reword), 그 길을
+    재는 시험만 남은 글을 낸다. 인계안이 아닌 결과는 그대로다."""
+    from procsvc import handover
+    result = json.loads(result_file) if result_file else None
+    if not isinstance(result, dict) or not isinstance(result.get('checks'), list):
+        return result_file
+
+    def clean(text):
+        for word in handover.raw_words({'handover_summary': text}).get(('', 'handover_summary'), ()):
+            text = text.replace(word, '(…)')
+        return text
+    result['handover_summary'] = clean(result['handover_summary'])
+    result['checks'] = [dict(c, finding=clean(c['finding']), next_action=clean(c['next_action'])) for c in result['checks']]
+    return json.dumps(result, ensure_ascii=False)
 
 
 def model_turns(run):
@@ -2227,11 +2244,12 @@ class RecordedCli:
     after(n, cli): n번째 이벤트를 낸 뒤 부르는 끼어들기(재점유 · 취소 흉내)."""
     accepts_check_stop = True
 
-    def __init__(self, run, *, result_file=..., after=None, calls=None):
-        """result_file: 녹화의 결과 파일(기본) · 글 · request → 글 함수 · None(쓰지 않음)."""
+    def __init__(self, run, *, result_file=..., after=None, calls=None, final=None):
+        """result_file: 녹화의 결과 파일(기본 — 인계안은 지시대로 쓴 글로, plainly) · 글 · request → 글 함수 · None(쓰지 않음)."""
         self.run, self.after = run, after
-        self.result_file = run.get('result_file') if result_file is ... else result_file
+        self.result_file = plainly(run.get('result_file')) if result_file is ... else result_file
         self.calls = model_turns(run) if calls is None else calls
+        self.final = final or (lambda request: None)      # request → 마지막 메시지(없으면 녹화의 것)
         self.requests = []
 
     def __call__(self, provider, request, env, *, check_stop=None):
@@ -2258,6 +2276,7 @@ class RecordedCli:
         for n, d in enumerate(self.run['events'], 1):
             if check_stop:
                 check_stop()
-            yield ExecEvent(**dict(d, kind=ExecEventKind(d['kind']), session_id=session if d.get('session_id') else None))
+            said = self.final(request) if d['kind'] == 'result' else None
+            yield ExecEvent(**dict(d, kind=ExecEventKind(d['kind']), session_id=session if d.get('session_id') else None, **({} if said is None else {'text': said})))
             if self.after:
                 self.after(n, self)

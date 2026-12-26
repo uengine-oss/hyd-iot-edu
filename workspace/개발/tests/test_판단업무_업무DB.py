@@ -99,8 +99,8 @@ def test_정비한_세척은_정비_이력의_세척_횟수에_들어간다(ent)
 
 
 # ---------------------------------------------------------------- 정비 인원
-def _plan(ent_dsn, required, crew):
-    """함께 정비할 두 대(HYD-02 · HYD-03)의 승인한 계획 — maintenance_policy.scope 가 내는 꼴을 지금 업무 DB 값으로."""
+def _plan(ent_dsn, required, crew, scope='bundle'):
+    """승인한 정비 계획 — maintenance_policy.scope 가 내는 꼴을 지금 업무 DB 값으로. bundle = 함께 정비할 두 대(HYD-02 · HYD-03), single = HYD-02 한 대. 부품은 예약한다."""
     from hydcommon import maintenance_policy as mp
     signed = json.loads((MIGRATIONS.parents[1] / 'process' / 'procsvc' / 'course_extractions.json').read_text(encoding='utf8'))
     found = []
@@ -108,7 +108,7 @@ def _plan(ent_dsn, required, crew):
     def walk(x):
         if isinstance(x, dict):
             p = x.get('maintenance_policy')
-            if isinstance(p, dict) and p.get('scope') == 'bundle':
+            if isinstance(p, dict) and (p.get('scope'), p.get('stock_effect')) == (scope, 'reserve'):
                 found.append(p)
             for v in x.values():
                 walk(v)

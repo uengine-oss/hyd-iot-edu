@@ -3,12 +3,13 @@
 키 있는 PC(live): CLI 자리는 저장소 녹화 실행을 내며 녹화의 모델 호출 수만큼 관문을 실제로 부른다(RecordedCli). 키 없는 PC(replay): 녹화 재생.
 """
 import json
+import uuid
 
 import psycopg
 import pytest
 from psycopg.rows import dict_row
 
-from conftest import OPERATOR, rejected_first_replay, RELAY_KEY, SERVER_SECRET, RecordedCli, ask_question, events_of, model_turns, recording, start_handover, task_of
+from conftest import OPERATOR, rejected_first_replay, RELAY_KEY, SERVER_SECRET, RecordedCli, ask_question, definition_version, events_of, model_turns, plainly, recording, start_handover, task_of
 from procsvc import inbox
 
 
@@ -54,6 +55,150 @@ def test_업무_규칙은_CLI_시스템_프롬프트로_간다(course, worker):
     assert status == 200 and shown['work_rules'] == 'hyd-handover', shown
     assert args[args.index('--append-system-prompt') + 1] == shown['work_rules_detail']['content']
     assert not (__import__('pathlib').Path(cli.requests[0].request.workdir) / 'CLAUDE.md').exists()
+
+
+def test_인계안_단계의_AI에게는_이_단계가_열지_않은_조회_도구가_보이지_않는다(course, worker):
+    """정비 이력 · 정비 시간 도구가 보이기만 하고 허용되지 않아, AI 가 불렀다가 거절되고 인계안에 「권한 미승인」이라고 적었다(2026-12-26 11회차)."""
+    from hydcommon.handover_tools import HANDOVER_READS
+    cli = RecordedCli(recording('handover/draft-1')['runs'][0])
+    start_handover(course.rt)
+    worker('live', cli).poll_once()
+    args = cli.requests[0].request.extra_args
+    allowed, denied = (set(args[args.index(option) + 1].split(',')) for option in ('--allowedTools', '--disallowedTools'))
+    assert {f'mcp__{server}__{tool}' for server, tools in HANDOVER_READS.items() for tool in tools} <= allowed
+    assert {'mcp__enterprise__pm_status', 'mcp__enterprise__cmms_history', 'mcp__enterprise__maintenance_windows', 'mcp__enterprise__mes_orders'} <= denied
+    assert not allowed & denied
+
+
+def test_이름표를_한국어로_적은_인계안도_돌려보내지_않고_이름표로_바꿔_받는다(course, worker):
+    """학생이 스킬에 「영어를 쓰지 마」라고만 적어도 AI 는 이름표까지 한국어로 적고, 같은 까닭으로 세 번 돌려보내져 멈췄다(2026-12-26 11회차)."""
+    from procsvc.handover import AREAS, STATES
+    run = recording('handover/draft-1')['runs'][0]
+    wrote = json.loads(run['result_file'])
+    kept = [(c['area'], c['state']) for c in wrote['checks']]
+    wrote['checks'] = [dict(c, area=AREAS[c['area']][0], state=STATES[c['state']][0]) for c in wrote['checks']]
+    inst = start_handover(course.rt)
+    worker('live', RecordedCli(run, result_file=json.dumps(wrote, ensure_ascii=False))).poll_once()
+    course.rt.poll_once()
+    task = task_of(course.rt, inst['proc_inst_id'], DRAFT)
+    assert task['status'] == 'DONE', task.get('feedback')
+    assert [(c['area'], c['state']) for c in task['output']['checks']] == kept
+
+
+# ---------------------------------------------------------------- 사람이 읽는 글: 열 이름이 남으면 그 글만 한 번 다시 받는다
+RAW = '야간 정비 시간에 잡혀 있습니다(window_starts_at 2026-03-03T17:10:07Z).'
+
+
+def _raw_run():
+    """요약에 열 이름이 남은 인계안을 낸 실행(2026-12-26 11회차에 실제 AI 가 쓴 꼴)."""
+    run = recording('handover/draft-1')['runs'][0]
+    return dict(run, result_file=json.dumps(dict(json.loads(plainly(run['result_file'])), handover_summary=RAW), ensure_ascii=False))
+
+
+def _raw_cli(run, **k):
+    """그 글을 다듬지 않고 그대로 내는 AI 자리(RecordedCli 는 기본으로 지시대로 쓴 글을 낸다 — plainly)."""
+    return RecordedCli(run, **({'result_file': run['result_file']} | k))
+
+
+def _again(run, summary='정비는 야간 정비 시간에 잡혀 있습니다.'):
+    """이어 한 실행의 마지막 메시지: 새 요약과, 부탁하지 않은 것(다른 글 · 근거 · 상태)까지 바꾼 네 항목."""
+    checks = [dict(c, state='needs_check', finding='바꾼 글', evidence_indices=[]) for c in json.loads(run['result_file'])['checks']]
+    return lambda request: json.dumps({'handover_summary': summary, 'checks': checks, 'evidence': []}, ensure_ascii=False) if request.resume_session else None
+
+
+def _notices(rt, task):
+    return [e['data'] for e in events_of(rt, task['id'], 'task_working') if e['data'].get('kind') in ('reword', 'reword_failed')]
+
+
+def test_열_이름이_남은_인계안은_같은_대화에서_그_글만_한_번_다시_받아_끼운다(course, worker):
+    """지시와 스킬에 「영어 이름은 근거에만 적는다」가 있어도 실제 AI 는 두 번 다 요약과 네 칸에 옮겨 적었다(2026-12-26 11회차)."""
+    run = _raw_run()
+    first = json.loads(run['result_file'])
+    cli = _raw_cli(run, final=_again(run))
+    inst = start_handover(course.rt)
+    worker('live', cli).poll_once()
+    task = task_of(course.rt, inst['proc_inst_id'], DRAFT)
+    one, two = (r.request for r in cli.requests)
+    assert not one.resume_session and two.resume_session and 'window_starts_at' in two.prompt, '새로 시작하지 않고 이어서, 무엇이 남았는지 짚어 묻는다'
+    assert task['status'] == 'SUBMITTED' and task['output']['handover_summary'] == '정비는 야간 정비 시간에 잡혀 있습니다.'
+    assert (task['output']['evidence'], task['output']['checks']) == (first['evidence'], first['checks']), '부탁한 요약만 바뀐다'
+    assert [n['kind'] for n in _notices(course.rt, task)] == ['reword'] and '_' not in _notices(course.rt, task)[0]['content'], '처리 과정에 보이는 말에는 열 이름을 쓰지 않는다'
+    working = [e['data'] for e in events_of(course.rt, task['id'], 'task_working')]
+    after = working[next(i for i, d in enumerate(working) if d.get('kind') == 'reword') + 1:]
+    assert not [d for d in after if d.get('type') in ('text', 'public_text')], '다시 받는 답은 JSON 이라 AI 가 적는 동안 화면에 흘리지 않는다'
+
+
+def test_다시_써도_남으면_그것으로_멈추지_않고_낸_그대로_받는다(course, worker):
+    run = _raw_run()
+    cli = _raw_cli(run, final=_again(run, '정비는 window_label에 있습니다.'))
+    inst = start_handover(course.rt)
+    worker('live', cli).poll_once()
+    course.rt.poll_once()
+    task = task_of(course.rt, inst['proc_inst_id'], DRAFT)
+    assert len(cli.requests) == 2 and task['status'] == 'DONE' and task['output']['handover_summary'] == '정비는 window_label에 있습니다.'
+
+
+@pytest.mark.parametrize('trouble', ['중계 오류', '깨진 JSON', '부탁한 글이 빠짐'])
+def test_글을_다시_받지_못하면_그렇다고_남기고_다_된_인계안을_그대로_낸다(course, worker, relay, trouble):
+    """글을 다듬다가 근거까지 갖춘 결과를 잃으면, 학생은 몇 분을 다시 기다린다."""
+    run = _raw_run()
+    broken = '{"handover_summary": ' if trouble == '깨진 JSON' else json.dumps({'checks': []}, ensure_ascii=False)
+    ends = len(run['events'])
+    cli = RecordedCli(run, after=lambda n, _: relay.answer(503, {'error': {'message': 'overloaded'}}) if trouble == '중계 오류' and n == ends else None,
+                      result_file=lambda request: broken if request.resume_session and trouble == '깨진 JSON' else run['result_file'],
+                      final=lambda request: broken if request.resume_session else None)
+    inst = start_handover(course.rt)
+    worker('live', cli).poll_once()
+    relay.reset()
+    course.rt.poll_once()
+    task = task_of(course.rt, inst['proc_inst_id'], DRAFT)
+    assert task['status'] == 'DONE', friendly(course.rt, task['id'])
+    assert task['output']['handover_summary'] == '야간 정비 시간에 잡혀 있습니다(window_starts_at 03-04 02:10).', '원문 시각은 그래도 한국 시각으로 바뀐다'
+    assert [n['kind'] for n in _notices(course.rt, task)] == ['reword', 'reword_failed']
+
+
+def test_다시_받은_글은_녹화와_같은_요청_저장에서도_그대로_나오고_이어지는_답이_없는_녹화는_낸_글이_나온다(course, worker, relay, tmp_path):
+    from worker import ai_replay
+    run = _raw_run()
+    replay_dir, key = _replay_copy(tmp_path)
+
+    def summary(mode, cli=None):
+        inst = course.rt.start_definition('shift_handover', definition_version('shift_handover_v1.json'), 'handover:' + uuid.uuid4().hex, values=SAME)
+        worker(mode, cli, replay_dir=replay_dir).poll_once()
+        course.rt.poll_once()
+        task = task_of(course.rt, inst['proc_inst_id'], DRAFT)
+        assert task['status'] == 'DONE', friendly(course.rt, task['id'])
+        return task['output']['handover_summary']
+    new = '정비는 야간 정비 시간에 잡혀 있습니다.'
+    assert summary('live', _raw_cli(run, final=_again(run))) == new
+    calls = len(relay.requests)
+    assert summary('live', _raw_cli(run, final=_again(run))) == new and len(relay.requests) == calls, '같은 요청: 실제 AI 를 다시 부르지 않는다'
+    assert summary('record', _raw_cli(run, final=_again(run))) == new
+    library = ai_replay.Library(replay_dir)
+    doc = library.load(key)
+    assert len(doc['runs']) == 2 and summary('replay') == new
+    library.write(key, dict(doc, runs=doc['runs'][:1]), set())      # 이 고침 전에 받은 녹화: 이어지는 답이 없다
+    assert 'window_starts_at' in summary('replay')
+
+
+SAME = dict(asset=recording('handover/draft-1')['runs'][0]['context']['inputs']['asset'], shift_label='다음 교대', as_of='2026-12-26T16:00:00+09:00', work_notes='정비 날이 잡혔다고 들음')
+
+
+def test_인계안을_쓰는_법이_바뀐_새_판은_앞선_판의_글을_다시_내지_않는다(course, worker, relay, monkeypatch):
+    """같은 요청이면 앞선 결과를 다시 낸다 — 쓰는 법을 고친 뒤에도 같은 요청으로 보면, 고치기 전의 글이 그대로 다시 나온다."""
+    from worker import prompt
+    run = recording('handover/draft-1')['runs'][0]
+
+    def calls():
+        inst = course.rt.start_definition('shift_handover', definition_version('shift_handover_v1.json'), 'handover:' + uuid.uuid4().hex, values=SAME)
+        worker('live', RecordedCli(run)).poll_once()
+        course.rt.poll_once()
+        assert task_of(course.rt, inst['proc_inst_id'], DRAFT)['status'] == 'DONE'
+        return len(relay.requests)
+    first = calls()
+    assert calls() == first, '같은 요청'
+    monkeypatch.setattr(prompt, 'instructions', lambda contract: '새로 고친 쓰는 법')
+    assert calls() == first + model_turns(run)
 
 
 @pytest.mark.parametrize('status, body, code', [
@@ -437,7 +582,6 @@ def test_입력이나_설정이_하나라도_다르면_앞선_결과를_쓰지_�
 
 
 def test_앞선_실행이_실패였으면_남긴_것이_없어_다시_실행하면_실제_AI를_부른다(course, worker, relay, tmp_path):
-    import uuid
     from procsvc import ask
     doc, question = recorded_question()
     relay.answer(503, {'error': {'message': 'overloaded'}})

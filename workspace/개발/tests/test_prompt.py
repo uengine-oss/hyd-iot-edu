@@ -28,6 +28,14 @@ def test_재작업_지시문에는_앞서_낸_결과와_피드백이_있다():
     assert '## 이 작업이 앞서 낸 결과\n{\n  "cause": "이전"\n}' in text and '근거가 약함' in text
 
 
+def test_글만_다시_받는_지시는_남은_글자를_짚고_그_글이_있던_칸만_달라고_한다():
+    text = prompt.reword({('', 'handover_summary'): ['window_starts_at'], ('parts', 'finding'): ['on_hand', 'window_starts_at'], ('parts', 'next_action'): ['05:06 UTC']}, 'shift-handover-draft-v1')
+    shape = json.loads(next(line for line in text.splitlines() if line.startswith('{')))
+    assert 'window_starts_at, on_hand, 05:06 UTC' in text and '### 사람이 읽는 글' in text and '## 언어' in text
+    assert shape == {'handover_summary': '…', 'checks': [{'area': 'parts', 'finding': '…', 'next_action': '…'}]}
+    assert 'checks' not in json.loads(next(line for line in prompt.reword({('', 'handover_summary'): ['on_hand']}, None).splitlines() if line.startswith('{')))
+
+
 def test_결과_형식은_칸_허용값_골격을_싣고_파일과_메시지_두_길을_말한다():
     contract = prompt.output_contract(FORM)
     assert '`approve`: 승인' in contract and '`yes`(예)' in contract and 'output/result.json' in contract

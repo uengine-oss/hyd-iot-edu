@@ -9,7 +9,7 @@ from cliagents import Permission
 from hydcommon.handover_tools import HANDOVER_READS, QUESTION_READS
 from procsvc.agents_store import HANDOVER_CONTRACT, QUESTION_CONTRACT, run_servers
 from worker.course_access import Stop
-from worker.settings import BLOCKED_SHELL_TOOLS, DEFAULT_ALLOWED_TOOLS, allowed_for_run, permission_of, run_allowed_tools, run_disallowed_tools
+from worker.settings import BLOCKED_SHELL_TOOLS, DEFAULT_ALLOWED_TOOLS, allowed_for_run, hidden_tools, permission_of, run_allowed_tools, run_disallowed_tools
 
 DEFAULT = DEFAULT_ALLOWED_TOOLS.split(',')
 SERVERS = ['enterprise', 'hyd-dmn', 'neo4j', 'enterprise-purchase']
@@ -39,6 +39,17 @@ def test_정해진_조회_단계에_붙은_학생_서버는_그_검사_도장의
     allowed = allowed_for_run(DEFAULT, sorted(plan), {k: v for k, v in plan.items() if v is not None}, {'my-stock': ['find_stock']})
     mcp = {a for a in allowed if a.startswith('mcp__')}
     assert mcp == {f'mcp__neo4j__{t}' for t in QUESTION_READS['neo4j']} | {'mcp__my-stock__find_stock'}, mcp
+
+
+def test_정해진_조회_단계에서는_서버가_내도_열지_않은_도구가_보이지_않는다():
+    """정비 이력 · 정비 시간 도구가 보이기만 하고 허용되지 않아, AI 가 불렀다가 거절되고 인계안에 「권한 미승인」이라고 적었다(2026-12-26 11회차)."""
+    plan = run_servers(None, SERVERS, HANDOVER_CONTRACT)
+    listed = {'enterprise': ['query', 'describe_catalog', 'describe_schema', 'pm_status', 'cmms_history'], 'hyd-dmn': ['timeseries_query', 'submit_decision'], 'my-stock': ['find_stock']}
+    hidden = hidden_tools(plan, listed)
+    assert hidden == {'enterprise': ['pm_status', 'cmms_history'], 'hyd-dmn': ['submit_decision']}
+    denied, allowed = run_disallowed_tools(hidden), allowed_for_run(DEFAULT, sorted(plan), plan, {})
+    assert 'mcp__enterprise__pm_status' in denied and not set(denied) & set(allowed)
+    assert hidden_tools(None, listed) == {}, '정해진 목록이 없는 단계의 도구는 숨기지 않는다'
 
 
 def test_정해진_목록이_없는_단계는_기본_허용에_학생_서버의_검사된_읽기_도구만_더하고_셸은_늘_뺀다():
