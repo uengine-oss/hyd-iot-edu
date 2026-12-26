@@ -271,6 +271,91 @@ def test_메일_내용에_정비_요청의_값을_단추로_넣고_틀린_이름
     body.fill('{work_order.sad.plan}'); body.blur(); expect(box).to_contain_text('{work_order.sad.plan}은 여기서 쓸 수 없는 이름입니다', timeout=9000)
 
 
+# ---------------------------------------------------------------- 단계 창은 서버의 답을 놓치지 않고, 학생이 고른 것 · 편 것 · 누른 것을 잃지 않는다(2026-12-26 10회차 녹화 준비에서 찾음)
+BUY1 = d.make('Process_buy', '내 예비품 구매', d.L, [n for n in d.BUY_N if n[1] not in ('G2', 'A3', 'G3')], [f for f in d.BUY_F if not {f[1], f[2]} & {'G2', 'A3', 'G3'}] + [('F4', 'G1', 'A4', '승인')], (), {'G1': 'F5'})
+BUYING = {'name': '내 예비품 구매', 'start': {'kind': 'alert', 'patterns': ['SPARE_BELOW_MIN']}, 'lanes': {}, 'timers': {}, 'tasks': {'A1': {'part': 'task:decide', 'agent': 'agent:spare-buy'}, 'A2': {'part': 'task:select-or-reject', 'role': '구매 담당'}},
+          'flows': {'F4': {'var': 'approval', 'op': '==', 'value': '승인'}, 'F5': {'default': True}}}
+# 바쁜 PC: 저장의 답을 붙들고 있다가 시험이 answerNow() 를 부를 때 준다
+HOLD = "() => { const real = window.fetch; let go; const wait = new Promise(r => { go = r; }); window.answerNow = () => { window.fetch = real; go(); }; window.fetch = async (u, o) => { const r = await real(u, o); if (o && o.method === 'PUT') await wait; return r; }; }"
+# 창에 보이는 것 전부: 글 · 칸의 지금 값 · 잠긴 칸. 까닭(data-err)은 나갔다 온 단계에만 붙으므로 뺀다
+SEEN = """() => { const out = []; (function walk(n) { for (const c of n.childNodes) { if (c.nodeType === 3) { if (c.textContent.trim()) out.push(c.textContent.trim()); continue; } if (c.nodeType !== 1 || c.matches('[data-err], [data-step-alert], svg')) continue;
+  if (c.matches('input, select, textarea')) out.push([c.dataset.f, ['radio', 'checkbox'].includes(c.type) ? c.checked : c.value, c.placeholder || '', c.disabled].join('|')); if (!c.matches('textarea')) walk(c); } })(document.querySelector('#flowStepBody')); return out; }"""
+
+
+def kind(p, key):
+    card = p.locator(f"#flowStep [data-f='part.{key}']")
+    if not card.is_visible(): p.locator('#flowStep .flow-more > summary').click()
+    card.click()
+def following(p): return p.locator('#flowStepFoot [data-step-go]').last
+def hold_down(p, el): b = el.bounding_box(); p.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2); p.mouse.down()
+
+
+def test_받는_값이_같은_두_단계를_이어_정해도_고른_종류에_넣을_값이_나온다(W, view):
+    """「반려 보고」를 정하고 [다음]으로 와 ERP 발주를 고르면 메일의 「넣을 값」에 「승인한 수량」이 없었다 — 새 답을 앞 단계를 그린 답과 견주어 달라진 것이 없다고 보았다."""
+    W.add('Process_buy', BUY1, mapping=BUYING); p = view(); pick(p, 'Process_buy'); step(p, 'A7'); kind(p, 'svc:report'); p.locator("[data-f='cfg.outcome']").select_option('반려'); saved(p)
+    step_name = p.locator('#flowStepTitle')
+    while step_name.inner_text() != '발주 등록': following(p).click()
+    kind(p, 'svc:erp-po'); saved(p); p.locator('.flow-mail > summary').click(); chip = p.locator('.flow-mail [data-insert]'); expect(chip.first).to_be_visible(); chips = chip.all_text_contents()
+    assert chips[:5] == ['승인한 부품 번호', '승인한 수량', '승인한 금액', '승인한 공급사', '발주 번호'], chips
+
+
+def test_답이_늦게_와도_편_접기와_커서가_그대로이고_넣을_값이_나온다(W, view):
+    """종류를 고른 답이 오기 전에 메일을 펴고 내용 칸을 누르면 넣을 값이 끝내 나오지 않았고, 펴 두기만 하면 답이 올 때 저절로 닫혔다."""
+    W.add('Process_buy', BUY1, mapping=BUYING); p = view(); pick(p, 'Process_buy'); step(p, 'A4'); p.evaluate(HOLD); kind(p, 'svc:erp-po'); mail = p.locator('.flow-mail'); mail.locator('summary').click()
+    body = p.locator("[data-f='cfg.mail.body']"); body.click(); p.evaluate('answerNow()'); saved(p); assert mail.evaluate('m => m.open') and p.evaluate('document.activeElement.dataset.f') == 'cfg.mail.body'
+    mail.get_by_role('button', name='승인한 수량').click(); expect(body).to_have_value('{approved_qty}')
+    said = mail.locator('summary > .muted'); expect(said).to_have_text('받는 사람을 적으세요'); p.locator("[data-f='cfg.mail.to']").fill('supplier@hyd.local'); expect(said).to_have_text('supplier@hyd.local')      # 메일을 적는데 접은 줄은 「보내지 않음」이었다
+    close(p); saved(p); assert mapping(W, 'Process_buy')['tasks']['A4']['config'] == {'mail': {'body': '{approved_qty}', 'to': 'supplier@hyd.local'}}
+    # 답에 달라진 것(맡은 에이전트)이 있어 창을 다시 그려도 편 접기는 그대로다
+    p = view(); pick(p, 'Process_buy'); step(p, 'A1'); order = p.locator('#flowStep details', has_text='지시문 고치기'); order.locator('summary').click(); p.locator("[data-f='agent']").select_option('agent:cooling'); saved(p); assert order.evaluate('o => o.open')
+    p.locator("[data-f='instruction']").fill('싼 곳부터 봅니다'); expect(order.locator('summary > .muted')).to_have_text('고침')
+
+
+def test_앞_단계의_답이_넘어온_뒤에_와도_달라진_것이_없으면_창을_그대로_둔다(W, view):
+    """[다음]으로 넘어와 역할 목록을 펼쳤는데 앞 단계의 답이 오면 창을 다시 그려 목록이 닫혔다 — 지금 판이 아니라 앞 단계를 그린 답과 견주어 달라졌다고 보았다."""
+    W.add('Process_buy', BUY1, mapping=BUYING); p = view(); pick(p, 'Process_buy'); step(p, 'A1'); p.evaluate(HOLD); p.locator("[data-f='agent']").select_option('agent:cooling'); following(p).click(); expect(p.locator('#flowStepTitle')).to_have_text('구매 담당 승인')
+    role = p.locator("[data-f='role']").element_handle(); role.focus(); p.evaluate('answerNow()'); saved(p); assert role.evaluate('r => r.isConnected && r === document.activeElement')
+
+
+def test_단위를_먼저_골라도_그_단위로_저장된다(W, view):
+    """수가 없는 동안 고른 단위를 아무도 들고 있지 않아 답이 오면 「분」으로 돌아갔다 — 「일」을 고르고 1을 적은 것이 1분으로 저장됐다."""
+    W.add('Process_1', d.COOL1, mapping=dict(d.S6, timers={})); p = view(); pick(p, 'Process_1'); step(p, 'Event_4b'); unit = p.locator("[data-f='timer.u']"); unit.select_option('d'); saved(p); expect(unit).to_have_value('d')
+    close(p); step(p, 'Event_4b'); expect(unit).to_have_value('d'); p.fill("[data-f='timer.n']", '1'); close(p); saved(p); assert mapping(W)['timers'] == {'Event_4b': 'P1D'}
+    step(p, 'Activity_4rj'); p.locator('[data-kinds-open]').click(); p.evaluate(HOLD); kind(p, 'svc:wait'); unit = p.locator("[data-f='cfg.duration.u']"); unit.select_option('h'); p.evaluate('answerNow()'); saved(p); expect(unit).to_have_value('h')
+    p.fill("[data-f='cfg.duration.n']", '2'); close(p); saved(p); assert mapping(W)['tasks']['Activity_4rj'] == {'part': 'svc:wait', 'config': {'duration': 'PT2H'}}
+
+
+def test_흐름_이름의_까닭은_고치면_사라지고_다시_틀리면_다시_붙는다(W, view):
+    W.add('Process_1', d.COOL1, mapping=d.S6); p = view(); base = p.locator("#flowList [data-open='c3_cooling'] .row-title").inner_text(); pick(p, 'Process_1'); p.locator("#flowHead [data-step='@name']").click(); name, why = p.locator("[data-f='name']"), p.locator('#flowStepBody .field-error')
+    for _ in range(2):
+        name.fill(base); expect(why).to_contain_text('기본 제공 흐름의 이름입니다', timeout=9000); name.fill('내 쿨러 경보'); expect(why).to_be_hidden(timeout=9000)
+
+
+def test_칸에_적고_바로_누른_단추가_먹는다(W, view):
+    """글을 적고 바로 누르면, 누르고 있는 사이에 온 답이 창을 다시 그리거나 까닭 줄을 지워 단추가 바뀌고 밀려나 그 누름이 먹지 않았다."""
+    m = copy.deepcopy(BUYING); m['tasks']['A7'] = {'part': 'svc:report', 'config': {'outcome': '반려'}}; W.add('Process_buy', BUY1, mapping=m); p = view(); pick(p, 'Process_buy'); title = p.locator('#flowStepTitle')
+    step(p, 'A7'); p.locator("[data-f='cfg.title']").click(); p.keyboard.type('반려됨'); hold_down(p, following(p)); saved(p); p.mouse.up(); expect(title).not_to_have_text('결과 보고: 반려'); close(p)      # 누르고 있는 사이에 답이 온다
+    m['tasks']['A2'] = {'part': 'human', 'role': '구매 담당'}; W.api('PUT', '/api/flows/Process_buy/mapping', {'mapping': m}); p = view(); pick(p, 'Process_buy'); title = p.locator('#flowStepTitle'); step(p, 'A2'); add = p.locator("[data-list-add='fields']"); add.click()
+    p.locator("[data-f='fields.0.text']").click(); p.keyboard.type('점검 결과'); hold_down(p, add); saved(p); p.mouse.up(); expect(p.locator('#flowStep .flow-item')).to_have_count(2); assert p.locator("[data-f='fields.0.key']").input_value() == 'answer_1'
+    p.locator("[data-f='fields.1.text']").click(); p.keyboard.type('사진'); hold_down(p, following(p)); saved(p); p.mouse.up(); expect(title).to_have_text('승인?'); close(p); saved(p)
+    assert [f['text'] for f in mapping(W, 'Process_buy')['tasks']['A2']['fields']] == ['점검 결과', '사진']
+    # 답에 달라진 것이 있어 창을 다시 그릴 때도 누르고 있던 아래 단추는 그대로다
+    p = view(); pick(p, 'Process_buy'); step(p, 'A1'); p.evaluate(HOLD); p.locator("[data-f='agent']").select_option('agent:cooling'); hold_down(p, following(p)); p.evaluate('answerNow()'); saved(p); p.mouse.up(); expect(p.locator('#flowStepTitle')).to_have_text('구매 담당 승인')
+
+
+@pytest.mark.parametrize('sid, who', [('A4', 'service'), ('A2', 'human'), ('A1', 'agent')])
+def test_종류를_고른_창은_닫았다_새로_연_창과_같다(W, view, sid, who):
+    """서버의 답에서 읽는 것이 하나 늘 때마다 창이 그것을 놓칠 수 있다 — 종류마다 답이 온 창을 새로 연 창과 통째로 견준다(「주고받는 값」에 발주 기록이 purchase order 로 남아 있던 것도 이것이 잡는다)."""
+    W.add('Process_buy', BUY1, mapping=BUYING); parts = [x['key'] for x in W.api('GET', '/api/flows/catalog')[1]['parts'] if x['kind'] == who]; p = view(); pick(p, 'Process_buy'); step(p, sid); seen = []
+    for key in parts:
+        again = p.locator('#flowStep [data-kinds-open]')
+        if again.count(): again.click()
+        card = p.locator(f"#flowStep [data-f='part.{key}']")
+        if not card.count() or card.is_disabled() or card.is_checked(): continue
+        kind(p, key); saved(p); after = p.evaluate(SEEN); close(p); step(p, sid); assert after == p.evaluate(SEEN), key; seen.append(key)
+    assert len(seen) >= 2, seen
+
+
 SPILLS = """() => { const r = n => n.getBoundingClientRect(), said = n => [...n.querySelectorAll('tspan')].map(t => t.textContent.trim()).join('/'), all = [...document.querySelectorAll('#view-flows .flow-canvas .djs-shape')];
   const boxes = all.filter(g => !g.classList.contains('is-lane') && g.querySelector(':scope > .djs-visual > rect') && g.querySelector('text')).map(g => ({ t: said(g), box: r(g.querySelector('.djs-visual > rect')), b: r(g.querySelector('text')) }));
   const labels = all.filter(g => /_label$/.test(g.dataset.elementId) && g.querySelector('text')).map(g => ({ t: said(g), b: r(g.querySelector('text')) })), hit = (a, b) => a.left + 1 < b.right && b.left + 1 < a.right && a.top + 1 < b.bottom && b.top + 1 < a.bottom;
