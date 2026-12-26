@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from conftest import WWW, Served
+from conftest import WWW, Served, open_screen
 
 
 @pytest.fixture(scope='module')
@@ -745,6 +745,24 @@ def test_진행_중인_처리_건이_있는_업무_사건의_시작_단추는_�
     assert page.get_attribute('#scenarioMsg a.go', 'href') == '#/instances/c3_pm.1' and page.inner_text('#scenarioMsg a.go').strip().endswith('처리 건에서 보기')
     page.click('#scenarioMsg a.go')
     page.wait_for_function("location.hash === '#/instances/c3_pm.1'")
+
+
+def test_누르자마자_다른_화면으로_옮겨도_돌아오면_보내는_중이_아니라_결과가_적혀_있다(world):
+    """11회차 녹화(2026-12-26): [예비품 구매 시작]을 누르고 바로 처리 건 화면으로 옮겼더니, 서버의 답이 그 뒤에 와서 그 건이 다 끝난 뒤 돌아와도 「HYD-03 요청을 보내는 중」이 남아 있었다."""
+    w, page = world, world.page
+    lab_world(w)
+    held = []
+    page.route('**/svc/process/api/scenario/C/start', lambda route: held.append(route))      # 서버의 답을 붙잡아 둔다
+    page.goto(w.base + '/index.html#/scenario')
+    page.click("#units .unit[data-asset='HYD-03'] button[data-act='biz-start']")
+    page.wait_for_function("document.querySelector('#scenarioMsg').textContent === 'HYD-03 요청을 보내는 중'")
+    page.click("#sidebar a[data-tab='instances']")
+    page.wait_for_selector('#view-instances.active')
+    held[0].fulfill(status=200, content_type='application/json', body=json.dumps(
+        {'scenario': 'C', 'alertId': 'SPARE-1', 'definition': 'c3_spare', 'instance': 'c3_spare.1', 'incident': 'INC-1', 'evidence': {'available': 1}}))
+    page.wait_for_function("!document.querySelector('#scenarioMsg').textContent.includes('보내는 중')", timeout=8000)
+    open_screen(page, 'scenario')
+    assert page.inner_text('#scenarioMsg').strip() == 'HYD-03 예비품 구매 처리 건 시작 · 가용 1개'
 
 
 def test_실시간_모니터링의_설비_카드는_열린_처리_건이_있을_때만_아래_줄을_갖는다(world):

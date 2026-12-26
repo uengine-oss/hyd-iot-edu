@@ -82,11 +82,23 @@ ROWS_SPACE = '{"rows": [["2026-12-09 10:33:50.412345+00:00", 0.5583333333]]}'
     ('00:00 에 기록됨', '{"day": "2026-12-09"}', ['00:00']),                                  # 날짜만 있는 원문은 시각을 맞히지 않는다
     ('rule:hm-8-4-fouling-diagnosis: 경보 패턴이 맞으면', '{"rule": "rule:hm-8-4-fouling-diagnosis"}', []),   # ID 뒤 쌍점은 ID 가 아니다(실제 스택에서 찾음)
     ('rule:hm-8-4-fouling-check: 경보 패턴이 맞으면', '{"rule": "rule:hm-8-4-fouling-diagnosis"}', ['rule:hm-8-4-fouling-check']),
+    ('19:33: 캐비닛 28.0 °C', ROWS, []), ('19:35: 캐비닛 28.0 °C', ROWS, ['19:35']),            # 시각 바로 뒤의 쌍점은 글의 것이다 — 19 · 35 두 수로 쪼개지 않는다
 ], ids=['반올림', '한국 시각', '한국 시각(빈칸 꼴 원문)', 'UTC 그대로', '분까지 · 날짜', '시간대 없는 원문',
-        '반올림해도 다름', '정수', '다른 시각', '시간대를 틀리게', '센 개수', '날짜만 있는 원문', 'ID 뒤 쌍점', '다른 ID'])
+        '반올림해도 다름', '정수', '다른 시각', '시간대를 틀리게', '센 개수', '날짜만 있는 원문', 'ID 뒤 쌍점', '다른 ID', '시각 뒤 쌍점', '다른 시각 뒤 쌍점'])
 def test_원문을_학생이_읽는_꼴로_옮긴_같은_값은_짚지_않고_다른_값과_계산한_값은_짚는다(claimed, output, missing):
     out = ask.result_comparison(claimed, [{'_output': output, 'output_complete': True}])
     assert (out['missing'], out['status']) == (missing, 'review' if missing else 'literal_match')
+
+
+@pytest.mark.parametrize('claimed, tool', [
+    ('enterprise.query', 'enterprise/query'), ('hyd_dmn/timeseries_query', 'hyd-dmn/timeseries_query'), ('mcp__enterprise__query', 'enterprise/query'), ('enterprise/describe_catalog', 'enterprise/describe_catalog'),
+], ids=['점으로 적음', '밑줄로 적음', '원래 이름', '부른 적 없음'])
+def test_근거의_도구_이름은_실제로_부른_이름으로_보인다(claimed, tool):
+    """화면은 「서버/도구」로 이름표를 찾는다. 적은 글자를 그대로 돌려주면 맞는 근거인데도 「도구 이름 없음」으로 보인다(2026-12-26 검토)."""
+    calls = [{'id': str(i), 'tool': t, 'data': True, 'ok': True, '_input': {'sql': 'select 1'}, '_output': '{"rows": []}', 'output_complete': True}
+             for i, t in enumerate(('enterprise/query', 'hyd-dmn/timeseries_query'))]
+    out = ask.verdict({'answer': '답', 'evidence': [{'tool': claimed, 'query': {'sql': 'select 1'}, 'result': '0행'}, {'tool': 'enterprise/query', 'query': {'sql': 'select 1'}, 'result': '0행'}]}, calls)
+    assert out['evidence'][0]['tool'] == tool and out['evidence'][0]['verified'] is (claimed != 'enterprise/describe_catalog')
 
 
 def test_조회_원문이_없으면_대조하지_못했다고_말한다():

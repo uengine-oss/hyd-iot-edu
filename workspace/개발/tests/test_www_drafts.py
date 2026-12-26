@@ -46,6 +46,16 @@ def test_쓰던_에이전트_폼은_다른_줄_다른_화면_새로_고침_뒤�
     p.locator('[data-ag-form] button[type=submit]').click(); expect(p.locator("[data-resume]")).to_have_count(0); assert sent(W, 'POST', '/api/agents')[0][2]['name'] == '야간 점검'
 
 
+def test_쓰던_것의_줄은_이름을_치는_대로_그_이름이다(W, view):
+    """11회차 녹화(2026-12-26): 이름을 다 쳐도 왼쪽 「쓰던 것」 줄에는 첫 글자만 남았다 — 목록을 처음 고칠 때 한 번만 그렸다. 한 번에 채워 넣는 시험은 이것을 보지 못한다."""
+    p = agents(view); p.locator('[data-new-agent]').click(); p.locator("[data-f='name']").press_sequentially('야간 점검'); line = p.locator("[data-resume='agent:new'] .row-title"); expect(line).to_have_text('야간 점검')
+    p.locator("[data-f='name']").fill(''); expect(line).to_have_text('새 에이전트'); assert p.evaluate("document.activeElement.dataset.f") == 'name'
+    p.locator("[data-f='goal']").press_sequentially('밤에 본다'); expect(line).to_have_text('새 에이전트')
+    p.locator("[data-ag-tab='skills']").click(); p.locator('[data-new-skill]').click(); p.locator("[data-f='skill_name']").press_sequentially('night-check'); expect(p.locator("[data-resume='skill:new'] .row-title")).to_have_text('night-check')
+    open_screen(p, 'mcp'); p.wait_for_selector('.mcp-tool'); p.evaluate("hydCourseAccess.access.actions['tool_servers.register'].allowed = true; hydCourseAccess.apply()"); p.locator('#mcpAdd').click()
+    p.locator("#mcpForm [data-f='name']").press_sequentially('my-stock'); expect(p.locator("#mcpServers [data-resume='new'] .row-title")).to_have_text('my-stock')
+
+
 def test_고치던_에이전트는_저장된_내용_위에_알리고_이어_쓰거나_버린다(W, view):
     p = agents(view); agent(p, 'agent:u-1'); p.locator('[data-edit-agent]').click(); p.locator("[data-f='goal']").fill('고치던 목표'); agent(p, 'agent:cooling'); expect(p.locator("[data-pick-agent='agent:u-1'] .tag")).to_have_text('저장 안 함')
     agent(p, 'agent:u-1'); expect(p.locator('.ag-left')).to_contain_text('고치던 것이 저장되지 않았습니다'); expect(p.locator('[data-ag-detail] .pane-title')).to_contain_text('점검 기록을 읽고'); p.locator('.ag-left [data-resume]').click(); expect(p.locator("[data-f='goal']")).to_have_value('고치던 목표')

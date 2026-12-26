@@ -141,7 +141,7 @@ def test_질문_단계의_수업_판정은_질문_자리다(course):
 
 
 def test_내가_그린_교대_흐름의_인계안도_내_에이전트가_맡고_원래_맡는_에이전트를_함께_받는다(course, my_flow):
-    """11회차. agent 는 저장된 답이 나갈 때 그 답이 내 에이전트의 것이 아니라고 말하는 재료다(runner._doer)."""
+    """11회차. agent 는 저장된 답이 나갈 때 내 에이전트를 고쳐도 답이 바뀌지 않는다고 말하는 재료다(runner._doer)."""
     row = claimed(course, definition=my_flow, version='1')
     assert row['user_id'] == 'agent:u-mine'
     assert access(course).decide(row, TENANT) == {'slot': 'handover/draft-1', 'phase': 'course', 'agent': 'agent:handover'}

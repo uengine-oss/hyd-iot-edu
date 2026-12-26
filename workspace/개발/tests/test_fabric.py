@@ -206,6 +206,21 @@ def test_한_원천이_꺼지면_부분_답이고_둘_다_꺼지면_답이_없�
     assert '업무 DB:' in str(caught.value) and '시계열 DB:' in str(caught.value)
 
 
+@pytest.mark.parametrize('asset', ['HYD-01', 'HYD-02', 'HYD-03'])
+def test_에이전트가_부르는_묶어_보기는_표의_줄마다_열_이름을_달고도_응답_한도_안이다(fab, tags, monkeypatch, asset):
+    """화면은 포털 API 로 같은 조회를 읽고(값 목록), 에이전트는 도구 fabric_query 로 읽는다. 설비에 걸린 표의 모든 열이 오므로 이름과 값이 따로면 몇 번째 칸인지 세어 읽어야 한다."""
+    from copy import deepcopy
+    from types import SimpleNamespace
+    monkeypatch.setenv('DAQ_PROFILE', 'lite')            # compose 가 dmn-mcp 에 넘기는 값(가져올 때 읽는다)
+    from dmn_mcp.tools import DmnTools
+    out = fab.query(asset)
+    told = DmnTools.fabric_query(SimpleNamespace(fabric=SimpleNamespace(query=lambda *a: deepcopy(out))), asset)['parts']      # 두 번 조회하면 「잰 뒤 지난 시간」이 그 사이에 바뀐다
+    seen = out['parts']
+    assert len(told) == len(seen) >= 3 and max(len(p['columns']) for p in seen) >= 8
+    assert [[list(r.values()) for r in p['rows']] for p in told] == [p['rows'] for p in seen]
+    assert all(list(r) == p['columns'] for p in told for r in p['rows'])
+
+
 def test_직접_쓴_SQL_은_원천마다_가드하고_읽는다(fab, tags):
     out = fab.query('HYD-01', 'sql', 5, {ENT: "select part_no from ent.parts where part_no = 'P-PMP-SEAL'",
                                          TS: "select name, value from tag_1s where name = 'TS1'"})

@@ -45,7 +45,7 @@ def test_업무_DB에_대상이_없으면_0건_성공이_아니라_INVALID다(to
 def test_에이전트_SQL은_가드와_읽기_전용_연결을_지나고_결과는_봉투다(tools, sql, kind):
     out = guarded(tools.query)(sql=sql)
     if kind == 'ok':
-        assert out['result'] == 'ok' and out['document']['rows'] == [['P-PMP-SEAL', 3]]
+        assert out['result'] == 'ok' and out['document']['rows'] == [{'part_no': 'P-PMP-SEAL', 'on_hand': 3}]
     else:
         assert out['result'] == 'error' and out['error_kind'] == kind and out['statement'] == sql
 

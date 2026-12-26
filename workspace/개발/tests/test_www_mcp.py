@@ -178,6 +178,41 @@ def test_도구를_써_보면_받은_결과가_모양대로_첫_화면에_보이
         served.close()
 
 
+def test_조회_결과는_열_이름을_단_표_하나로_먼저_오고_이름을_따로_늘어놓지_않는다():
+    """2026-12-26: 업무 자료 · 센서 기록을 조회한 결과가 열 이름 목록과 값 목록으로 따로 그려져, 학생이 몇 번째 칸인지 세어야 했다(5회차 끝은 근거를 열어 시각을 맞춰 보라고 한다).
+    줄이 {열: 값}인 새 꼴과 값 목록인 꼴(큰 결과 · 앞서 저장한 답)이 같은 그림이다. 한 줄뿐인데 열이 많으면 옆으로 미는 표가 아니라 이름–값 줄이다."""
+    import json
+    from playwright.sync_api import sync_playwright
+    columns, rows = ['lot_no', 'read_at', 'due_at'], [['LOT-1', '2026-12-26T05:50:08Z', None], ['LOT-2', '2026-12-26T06:10:00Z', '2026-12-27T00:00:00Z']]
+    select = lambda columns, rows: json.dumps({'result': 'ok', 'document': {'statement': 'SELECT lot_no FROM lots', 'columns': columns, 'rows': rows, 'row_count': len(rows)}}, ensure_ascii=False)
+    app = FastAPI()
+    app.mount('/', StaticFiles(directory=WWW, html=True))
+    served = Served(app)
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            page = b.new_page()
+            page.route('**/svc/**', lambda route: route.fulfill(json={}))
+            page.goto(served.url + '/index.html')
+            page.wait_for_function('() => window.hydMcp && window.hydWords')
+            draw = lambda text: page.evaluate("""t => { const d = document.createElement('div'); d.innerHTML = hydMcp.shape(t); const x = q => [...d.querySelectorAll(q)].map(n => n.textContent);
+                return { heads: x('thead th'), cells: [...d.querySelectorAll('tbody tr')].map(r => [...r.cells].map(c => c.textContent)), lists: x('ul li'), pairs: [...d.querySelectorAll('dl')].map(l => [...l.querySelectorAll('dt')].map((n, i) => [n.textContent, l.querySelectorAll('dd')[i].textContent])),
+                  order: [...d.querySelectorAll('table, dl')].map(n => n.tagName), text: d.textContent }; }""", text)
+            named, bare = draw(select(columns, [dict(zip(columns, r)) for r in rows])), draw(select(columns, rows))
+            mixed = draw(select(columns, [dict(reversed(list(zip(columns, r)))) for r in rows]))      # DB 에 묶음으로 저장된 기록은 칸의 차례가 섞여 온다
+            assert named == bare == mixed and named['cells'] == [['LOT-1', rows[0][1], ''], rows[1]] and len(named['heads']) == 3 and named['lists'] == [], named
+            assert named['order'][-2:] == ['TABLE', 'DL'] and 'SELECT lot_no FROM lots' in named['text']      # 받은 줄이 먼저, 조회문과 줄 수는 그 아래
+            wide = [f'c{i}' for i in range(9)]
+            one = draw(select(wide, [[f'v{i}' if i != 4 else None for i in range(9)]]))
+            assert one['cells'] == [] and [f'v{i}' for i in range(9) if i != 4] == [v for _, v in one['pairs'][1]] and '값이 없는 열 1개는 뺐습니다' in one['text'], one
+            same = draw(select(['id', 'id'], [['주문-1', '견적-7']]))
+            assert same['cells'] == [['주문-1', '견적-7']] and len(set(same['heads'])) == 2, same                # 이름이 같은 열도 둘 다 보인다
+            assert '빈 목록입니다' in draw(select(columns, []))['text']
+            b.close()
+    finally:
+        served.close()
+
+
 def test_등록이_막혀_있으면_까닭_줄을_늘_두지_않고_서버_등록과_읽기로_확인을_누를_때만_요청_없이_그_뒤에_서버_문장이_나온다():
     """사용자 2026-11-20 「굳이 저런게 있으면안되는데」 — 전에는 화면 아래 설정 줄 「내 도구 서버」가 잠긴 까닭을 늘 적어 두고 머리의 [서버 등록]은 그리지 않았다
     (학생이 하려던 일이 아닌데 제한이 떠 있고, 하려는 학생에게는 누를 단추가 없었다). 이제 막힌 단추는 초점이 가는 채로 보이고(aria-disabled), 누르면 등록 폼 ·

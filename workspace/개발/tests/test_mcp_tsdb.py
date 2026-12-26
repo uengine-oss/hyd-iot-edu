@@ -106,6 +106,11 @@ def test_스키마_설명은_세_표의_실제_칸과_최근_5분에_관측된_�
     mine = [(s['asset'], s['name']) for s in out['recent_series'] if s['asset'] == asset]
     assert mine == [(asset, 'TS1')]                                   # 6분 넘은 CE 는 「최근 계열」이 아니다
     assert (out['series_window_seconds'], out['query_tool']) == (300, 'timeseries_query')
+    # 센서마다 원래 적는 간격 — 없으면 AI 가 드물게 적는 센서를 이상으로 읽는다(2026-12-26 인계안 넷 가운데 셋)
+    from hydcommon.daq_contract import TAGS, reporting_interval
+    from agentsvc.tools.mcp_tsdb import DAQ_PROFILE
+    said = {tag: float(every) for every, tags in out['reporting_interval_s'].items() for tag in tags}
+    assert said == {tag: reporting_interval(tag, DAQ_PROFILE) for tag in TAGS} and 'by design' in out['note']
 
 
 def test_최근_계열이_200개를_넘으면_200개만_내고_잘렸다고_밝힌다(tsdb, timescale, asset):
@@ -120,14 +125,14 @@ def test_질의는_행_한도를_붙여_읽고_칸_이름과_행을_낸다(tsdb,
     out = tsdb.query(f"SELECT value FROM tag_1s WHERE asset = '{asset}' ORDER BY time")
     assert out['statement'].endswith('LIMIT 200')
     assert (out['columns'], out['row_count'], out['at_row_limit']) == (['value'], 200, True)
-    assert out['rows'][:2] == [[40.0], [41.0]]
+    assert out['rows'][:2] == [{'value': 40.0}, {'value': 41.0}]
 
 
 def test_질의는_시계열_묶음_함수_time_bucket_을_쓸_수_있다(tsdb, timescale, asset):
     put(timescale, asset, [('TS1', 10.0, 25), ('TS1', 20.0, 24), ('TS1', 30.0, 5)])
     out = tsdb.query(f"SELECT time_bucket('1 hour', time) AS hour, avg(value) AS v FROM tag_1s WHERE asset = '{asset}' GROUP BY hour")
-    assert sum(r[1] for r in out['rows']) / len(out['rows']) > 0 and out['at_row_limit'] is False
-    assert sorted(r[1] for r in out['rows']) in ([20.0], [15.0, 30.0], [10.0, 25.0])   # 한 시간 칸 하나, 또는 정시를 걸친 두 칸
+    assert sum(r['v'] for r in out['rows']) / len(out['rows']) > 0 and out['at_row_limit'] is False
+    assert sorted(r['v'] for r in out['rows']) in ([20.0], [15.0, 30.0], [10.0, 25.0])   # 한 시간 칸 하나, 또는 정시를 걸친 두 칸
 
 
 @pytest.mark.parametrize('sql, phrase', [

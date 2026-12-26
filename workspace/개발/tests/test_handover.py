@@ -193,6 +193,11 @@ def test_돌려보내는_글은_맞지_않는_근거와_그_도구를_실제로_
     right = [{'tool': 'enterprise/query', 'query': {'sql': 'select 1'}, 'result': '1행'},
              {'tool': catalog, 'query': {'table': 'ent.purchase_requests', 'limit': 20}, 'result': '열 목록'}]
     h.validate_trace(course.rt.repo, row, form, _draft(evidence=right))          # 인자가 실제 호출과 같으면(열쇠 순서는 무관) 통과
+    dotted = [dict(e, tool=name) for e, name in zip(right, ('enterprise.query', 'enterprise.describe_catalog'))]
+    h.validate_trace(course.rt.repo, row, form, _draft(evidence=dotted))         # 서버.도구로 적어도 같은 도구다 — 근거 15개가 모두 이 꼴이라 한 번 돌려보내졌다(2026-12-26)
+    kept, changes = h.reconcile_trace(course.rt.repo, row, form, _draft(evidence=dotted))
+    assert [e['tool'] for e in kept['evidence']] == ['enterprise/query', 'enterprise/describe_catalog'] and changes == []      # 저장하는 것은 실제로 부른 이름 — 적은 글자 그대로면 화면이 「도구 이름 없음」이라고 한다
+    assert [e['tool'] for e in dotted] == ['enterprise.query', 'enterprise.describe_catalog']                                   # AI 가 낸 원래 결과는 고치지 않는다
     wrong = [right[0], dict(right[1], query={'table': 'ent.purchase_requests', 'offset': 0, 'limit': 20}),
              {'tool': 'mcp__hyd-dmn__timeseries_query', 'query': {'sql': 'select 2'}, 'result': '없음'}]
     with pytest.raises(ValueError) as caught:
@@ -202,4 +207,5 @@ def test_돌려보내는_글은_맞지_않는_근거와_그_도구를_실제로_
     # 틀린 근거의 번호 · 적은 인자와, 그 도구를 이 작업에서 실제로 부른 인자(옮겨 적으면 통과하는 값)
     assert 'evidence[1] enterprise/describe_catalog 에 적은 query {"limit": 20, "offset": 0, "table": "ent.purchase_requests"}' in text
     assert '성공적으로 부른 인자: {"limit": 20, "table": "ent.work_orders"} · {"limit": 20, "table": "ent.purchase_requests"})' in text
-    assert 'evidence[2] hyd-dmn/timeseries_query' in text and '이 도구를 성공적으로 부른 기록이 없습니다' in text
+    # 그 이름의 도구를 부른 적이 없으면 인자가 아니라 이름을 고치게, 실제로 부른 도구를 보인다
+    assert 'evidence[2] hyd-dmn/timeseries_query' in text and '성공한 도구: enterprise/describe_catalog · enterprise/query · hyd-dmn/inputs)' in text

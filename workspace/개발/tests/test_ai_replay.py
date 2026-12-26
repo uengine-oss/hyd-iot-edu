@@ -222,13 +222,11 @@ def test_지금_계산의_권장_조치가_녹화와_다르면_그_설명을_이
 
 
 @pytest.mark.parametrize('slot, doer', [
-    ('question', ('내 질문 에이전트', ['cooler-check'])), ('question', ('내 질문 에이전트', [])),
-    ('handover/draft-1', ('내 교대 에이전트', ['my-shift-handover-review'])), ('handover/draft-1', ('냉각 긴급 대응 에이전트', ['cooling-emergency-response'])),
-    ('question', None), ('handover/draft-1', None),
-], ids=['내 에이전트에 스킬 붙임', '내 에이전트에 스킬 없음', '저장된 실행이 연 스킬과 이름만 같은 내 스킬', '다른 일을 맡는 기본 제공 에이전트', '원래 맡는 에이전트 — 질문', '원래 맡는 에이전트 — 교대'])
-def test_저장된_답이_맡은_에이전트의_것이_아니면_늘_그렇다고_말한다(tmp_path, tool_servers, slot, doer):
+    ('question', '내 질문 에이전트'), ('handover/draft-1', '내 교대 에이전트'), ('handover/draft-1', '냉각 긴급 대응 에이전트'), ('question', None), ('handover/draft-1', None),
+], ids=['내 질문 에이전트', '내 교대 에이전트', '다른 일을 맡는 기본 제공 에이전트', '원래 맡는 에이전트 — 질문', '원래 맡는 에이전트 — 교대'])
+def test_저장된_답을_다른_에이전트가_맡으면_고쳐도_답이_바뀌지_않는다고_늘_말한다(tmp_path, tool_servers, slot, doer):
     """키 없는 PC는 누가 맡든 저장된 답을 낸다. 스킬을 엉터리로 적어도 똑같이 좋은 인계안이 나오므로, 말하지 않으면 학생은 「내 스킬이 잘 됐네」 하고 틀린
-    것을 배운다(11회차 검토 2026-12-23). 전에는 붙인 스킬의 이름이 저장된 실행이 연 스킬과 같으면 말하지 않았다 — 이름만 같고 본문은 학생이 쓴 것이다.
+    것을 배운다(11회차 검토 2026-12-23). 「그 에이전트에서 나온 글이 아니다」라고 하지는 않는다 — 11회차의 저장된 인계안은 학생이 적는 스킬 글로 받은 답이라 틀린 말이 된다(2026-12-26).
     그 자리를 원래 맡는 기본 제공 구성의 실행에는 말하지 않는다(화면은 실제 AI 실행과 같다, CLAUDE.md 5절 — 한 바퀴 실측 2026-11-14에서 AI 단계마다
     같은 안내가 붙었다). 누가 원래 맡는지는 서버가 준다(course_policy.SLOT_AGENTS → runner._doer)."""
     doc = next(d for key, d in docs().items() if key.startswith(slot + '|'))
@@ -240,7 +238,7 @@ def test_저장된_답이_맡은_에이전트의_것이_아니면_늘_그렇다�
     mine = [t for k, t in parts if k == 'stored_answer']
     if doer:
         assert kind == 'replay' and parts[0] == ('stored_answer', mine[0]) and len(mine) == 1      # 다른 곳을 말하기 전에 먼저
-        assert '저장된 답이 나옵니다' in mine[0] and f'「{doer[0]}」' in mine[0] and (', '.join(doer[1]) or '붙인 스킬 없음') in mine[0] and '같은 답을 냅니다' in mine[0]
+        assert '저장된 답이 나옵니다' in mine[0] and f'「{doer}」의 목표나 스킬을 고쳐도 이 글과 실행 기록은 바뀌지 않습니다' in mine[0] and '나온 것이 아니' not in mine[0], mine[0]
         assert not FORBIDDEN.search(mine[0]) and not WORKER_TALK.search(mine[0]), mine[0]
     else:
         assert mine == []
@@ -353,16 +351,15 @@ def test_저장된_조회가_이_PC의_지금_값과_같으면_말이_없고_다
     import psycopg
     stock, orders = _asked(tool_servers['enterprise'], STOCK_SQL), _asked(tool_servers['enterprise'], ORDERS_SQL)
     assert len(stock['rows']) >= 2
-    at = stock['columns'].index('updated_at')
-    # 뜬 PC가 지금 이 PC와 같은 상태였던 저장분: 값은 같고 행의 순서와 고친 시각만 다르다
-    moved = [row[:at] + ['2026-11-01T05:02:42.691270Z'] + row[at + 1:] for row in reversed(stock['rows'])]
+    # 뜬 PC가 지금 이 PC와 같은 상태였던 저장분: 값은 같고 행의 순서와 고친 시각만 다르다. 줄이 값 목록인 옛 꼴로 저장됐어도(2026-12-26 앞의 녹화) 같은 결과다
+    moved = [[dict(row, updated_at='2026-11-01T05:02:42.691270Z')[c] for c in stock['columns']] for row in reversed(stock['rows'])]
     library, run = _recording_of_reads(tmp_path, [(STOCK_SQL, dict(stock, rows=moved)), (ORDERS_SQL, orders)])
     said, events = _said_after_replay(tmp_path, tool_servers, library, run)
     assert said is None, said
     shown = [json.loads(ev.tool_output)['document']['rows'] for ev in events if ev.kind is ExecEventKind.TOOL_END]
     assert shown == [moved, orders['rows']]                    # 처리 과정에는 저장된 조회 결과 그대로(AI 글이 그 결과로 쓰였다)
 
-    part, order = stock['rows'][0][0], 'WO-TEST-' + uuid.uuid4().hex[:8].upper()
+    part, order = stock['rows'][0]['part_no'], 'WO-TEST-' + uuid.uuid4().hex[:8].upper()
     with psycopg.connect(pg_dsn, autocommit=True) as db:        # 이 PC의 업무 상태가 달라졌다: 정비 요청 한 건이 생기고 재고 한 줄이 바뀜
         db.execute("INSERT INTO ent.work_orders (id, asset, task, window_label) VALUES (%s, 'HYD-03', '시험 정비', '즉시')", (order,))
         db.execute('UPDATE ent.spare_stock SET on_hand = on_hand + 1 WHERE part_no = %s', (part,))

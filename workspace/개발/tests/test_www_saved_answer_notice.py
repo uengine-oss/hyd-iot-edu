@@ -25,7 +25,7 @@ def handover_notice():
 
 
 def mine_notice():
-    return ai_replay.notice_parts({'library': COURSE, 'reads': [('업무 DB 조회(ent.work_orders)', (2, 5))]}, ('내 교대 에이전트', ['my-shift-check']))
+    return ai_replay.notice_parts({'library': COURSE, 'reads': [('업무 DB 조회(ent.work_orders)', (2, 5))]}, '내 교대 에이전트')
 
 
 def noticed(view, step, parts):
@@ -63,7 +63,7 @@ def test_내_에이전트가_맡은_인계안을_읽고_고르는_자리에_저�
     noticed(c.w.view, 'A1', mine_notice())
     c.open()
     lines = [x.strip() for x in c.p.locator('#todoPanel .turn .turn-notice').all_inner_texts()]
-    assert lines == ['AI 키가 없을 때 쓰는 재생 모드에서는 저장된 답이 나옵니다. 이 글과 실행 기록은 「내 교대 에이전트」(스킬: my-shift-check)에서 나온 것이 아니어서, 목표나 스킬을 고쳐도 같은 답을 냅니다. '
+    assert lines == ['AI 키가 없을 때 쓰는 재생 모드에서는 저장된 답이 나옵니다. 「내 교대 에이전트」의 목표나 스킬을 고쳐도 이 글과 실행 기록은 바뀌지 않습니다. '
                      '적은 대로 일하는지는 실제 AI로 실행할 때 확인할 수 있습니다.', 'AI가 쓴 글에 지금 값과 다른 곳이 있습니다.'], lines
     assert c.p.locator('#todoPanel .turn .turn-notice').first.is_visible() and c.p.locator('#todoPanel .turn details.fold', has_text='다른 곳 1건').count() == 1
     assert not c.errors, c.errors

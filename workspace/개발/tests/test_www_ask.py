@@ -245,8 +245,9 @@ def test_칸이_많은_조회_결과도_첫_화면에_글이_보이고_찾는_�
             for k in range(1, 5) for c, n, w, t in causes]
     few = [{'lot_no': 'LOT-1', 'bay': '7호', 'remark': '첫 검사'}, {'lot_no': 'LOT-2', 'bay': '7호', 'remark': '다시 검사'}]
     long = [{'doc_no': 'doc:weld-std-3', 'props': {f'section_{i}': '용접 뒤 비드 폭과 언더컷 깊이를 잰다 ' * 3 for i in range(40)}}]
-    evidence = [{'tool': 'mcp__neo4j__read_neo4j_cypher', 'query': 'MATCH (a)-[:X]->(b) RETURN a, b', 'result': '노즐 막힘 · 도료 점도 상승 · 부스 온도 저하', 'verified': True, 'actual_result': json.dumps(r, ensure_ascii=False)} for r in (wide, few, long)]
-    view = _view('done', result={'kind': 'answered', 'answer': '원인 후보는 셋입니다.', 'evidence': evidence, 'verified': 3, 'queried': 3})
+    sql = {'result': 'ok', 'document': {'statement': 'SELECT lot_no FROM lots', 'columns': ['lot_no'], 'rows': [{'lot_no': 'LOT-1'}, {'lot_no': 'LOT-2'}], 'row_count': 2}}
+    evidence = [{'tool': 'mcp__neo4j__read_neo4j_cypher', 'query': 'MATCH (a)-[:X]->(b) RETURN a, b', 'result': '노즐 막힘 · 도료 점도 상승 · 부스 온도 저하', 'verified': True, 'actual_result': json.dumps(r, ensure_ascii=False)} for r in (wide, few, long, sql)]
+    view = _view('done', result={'kind': 'answered', 'answer': '원인 후보는 셋입니다.', 'evidence': evidence, 'verified': 4, 'queried': 4})
     app = FastAPI()
     app.mount('/', StaticFiles(directory=WWW, html=True))
     served = Served(app)
@@ -288,6 +289,8 @@ def test_칸이_많은_조회_결과도_첫_화면에_글이_보이고_찾는_�
             assert two['heads'] == ['lot_no', 'bay', 'remark'] and two['across'] == 0 and '맨 뒤' not in shapes[1].inner_text(), two
             # 값 하나가 아주 길어도 옆 칸의 글이 첫 화면에 있다
             assert 'doc:weld-std-3' in three['seen'] and three['tallest'] > three['box'], three
+            # 접힌 머리의 줄 수: 봉투에 담겨 온 조회 결과도 글자 수가 아니라 줄 수로 말한다
+            assert [page.locator('.ask-ev-result > summary').nth(i).inner_text().split()[-1] for i in range(4)] == ['12줄', '2줄', '1줄', '2줄']
             b.close()
     finally:
         served.close()

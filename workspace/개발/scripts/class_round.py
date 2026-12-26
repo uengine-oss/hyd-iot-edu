@@ -3604,8 +3604,8 @@ def handover_start(r: Round, version: str, notes: str):
     go.click()
 
 
-def handover_agent(r: Round) -> tuple[str, dict] | None:
-    """학생이 교대 스킬과 그 스킬을 쓰는 에이전트를 만든다 → (스킬 이름, 에이전트). 안 되면 판정에 남기고 None."""
+def handover_agent(r: Round) -> dict | None:
+    """학생이 교대 스킬과 그 스킬을 쓰는 에이전트를 만든다 → 에이전트. 안 되면 판정에 남기고 None."""
     page = r.page
     taken = {x['skill_name'] for x in r.get(f'{r.process}/api/skills')}
     sid = next(f'my_shift_handover{n or ""}' for n in range(100) if f'my-shift-handover{n or ""}-review' not in taken)
@@ -3632,9 +3632,7 @@ def handover_agent(r: Round) -> tuple[str, dict] | None:
                        persona='불일치와 정보 부족을 숨기지 않고 조회 근거를 남긴다.', tools=['neo4j', 'enterprise', 'hyd-dmn'])
     r.check('학생 교대 에이전트 저장', not error, error)
     mine = next((a for a in agents(r) if a.get('name') == agent_name), None)
-    if error or not mine:
-        return None
-    return skill, mine
+    return None if error else mine
 
 
 @lab("17", [("통합", "교대 인수인계의 입력과 완료 조건 정의하기"), ("통합", "보충 매뉴얼을 추출 · 검토하여 기존 지식에 추가하기"),
@@ -3658,10 +3656,9 @@ def lab_17_shift_handover(r: Round):
     after = {x['filename']: x['batch'] for x in r.get(f'{r.process}/api/kg/manuals') if x.get('current')}
     r.check('보충 자료 추가가 기존 제조 지식을 초기화하지 않음', all(after.get(name) == batch for name, batch in before.items() if name != DOCS['HI-01']), kind='quality',
             axis=AXES[3])
-    made = handover_agent(r)
-    if not made:
+    mine = handover_agent(r)
+    if not mine:
         return
-    skill, mine = made
     agent_name = mine['name']
     folder = ROOT / 'it/process/definitions'
     xml = (folder / 'shift_handover.bpmn').read_text(encoding='utf8')
@@ -3729,9 +3726,9 @@ def lab_17_shift_handover(r: Round):
                        if e.get('event_type') == 'task_working' and (e.get('data') or {}).get('type') == 'notice']
             told = any('AI가 글을 쓸 때' in n for n in notices)      # 서버 문장(ai_replay.reads_said) — 다른 조회 하나가 한 줄
             r.check('키 없는 PC: 재생한 인계안의 조회 결과가 AI가 글을 쓸 때 값이고 이 PC 와 무엇이 다른지 알린다' + suffix, told, (notices[-1] if notices else '재생 안내 없음')[-200:])
-            # 스킬을 어떻게 적어도 같은 글이 나오므로, 내 에이전트가 쓴 글이 아니라고 늘 말한다(고르는 판에 보이는 모습은 test_www_saved_answer_notice.py)
-            mine = [n for n in notices if '저장된 답이 나옵니다' in n and f'「{agent_name}」' in n and skill in n]
-            r.check('키 없는 PC: 저장된 답이고 내 에이전트가 쓴 글이 아니라고 말한다' + suffix, bool(mine), (notices[-1] if notices else '안내 없음')[:200])
+            # 스킬을 어떻게 적어도 같은 글이 나오므로, 내 에이전트를 고쳐도 바뀌지 않는다고 늘 말한다(고르는 판에 보이는 모습은 test_www_saved_answer_notice.py)
+            mine = [n for n in notices if '저장된 답이 나옵니다' in n and f'「{agent_name}」의 목표나 스킬을 고쳐도' in n]
+            r.check('키 없는 PC: 저장된 답이고 내 에이전트를 고쳐도 바뀌지 않는다고 말한다' + suffix, bool(mine), (notices[-1] if notices else '안내 없음')[:200])
         else:
             open_orders, arriving = handover_facts(r, HANDOVER_ASSET)
             bad = handover_findings(data.get('checks') or [], open_orders, True, True, arriving)
@@ -3999,10 +3996,9 @@ def lab_94_my_handover(r: Round):
     drawing = importlib.util.spec_from_file_location("student_drawing", ROOT / "workspace/개발/tests/student_drawing.py")
     drawn = importlib.util.module_from_spec(drawing); drawing.loader.exec_module(drawn)
     did, page = "Process_shift", r.page
-    made = handover_agent(r)
-    if not made:
+    mine = handover_agent(r)
+    if not mine:
         return
-    skill, mine = made
     message, ok = import_flow(r, drawn.SHIFT, "my-handover.bpmn")
     r.check("내가 그린 교대 그림 가져오기", ok, message)
     if not ok:
@@ -4044,7 +4040,7 @@ def lab_94_my_handover(r: Round):
         open_task(r, pid, task["id"])
         r.wait(15, lambda: "저장된 답이 나옵니다" in txt(r, "#todoPanel"), every=0.5)
         panel, shown = txt(r, "#todoPanel"), r.shot(f"94-{where}")
-        r.keyless(f"{where}: 저장된 답이고 내 에이전트가 쓴 글이 아니라고 말한다", all(x in panel for x in ("저장된 답이 나옵니다", f"「{mine['name']}」", skill)), panel[:300] or shown)
+        r.keyless(f"{where}: 저장된 답이고 내 에이전트를 고쳐도 바뀌지 않는다고 말한다", all(x in panel for x in ("저장된 답이 나옵니다", f"「{mine['name']}」의 목표나 스킬을 고쳐도")), panel[:300] or shown)
 
     if not (pid := start()):
         return

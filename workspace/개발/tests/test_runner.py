@@ -362,7 +362,7 @@ def test_키_없는_PC의_교대_초안은_녹화를_재생해_제출하고_이_
     # 그 한 줄도 재생 모드 · 준비된 글이라는 사정을 말하지 않는다 — 사실만(무엇이 AI가 글을 쓸 때 어땠고 지금 어떤지, 2026-11-20)
     assert not [n for n in notes if '재생' in n or '강사' in n or '녹화' in n or '준비된' in n], notes
     said = [n for n in notes if 'AI가 글을 쓸 때' in n]
-    assert len(said) == 1 and '같은 답을 냅니다' not in said[0], notes
+    assert len(said) == 1 and '바뀌지 않습니다' not in said[0], notes
     assert relay.requests == [] and ledger_runs(course.dsn) == []        # 재생은 관문 · 중계를 부르지 않는다
 
 
@@ -434,7 +434,7 @@ def test_키_없는_PC의_질문은_강의에서_다룬_질문에만_답한다(c
 
 
 @pytest.mark.parametrize('owner, own_skills, doer', [
-    ('agent:handover', [], None), ('agent:handover', ['my-check'], ('교대 인수인계 에이전트', ['shift-handover-review', 'my-check'])), ('agent:cooling', [], ('교대 인수인계 에이전트', ['shift-handover-review'])),
+    ('agent:handover', [], None), ('agent:handover', ['my-check'], '교대 인수인계 에이전트'), ('agent:cooling', [], '교대 인수인계 에이전트'),
 ], ids=['원래 맡는 에이전트', '내 스킬을 붙임', '다른 자리의 에이전트'])
 def test_저장된_답의_주인이_아닌_쪽이_맡았는지_가린다(owner, own_skills, doer):
     from procsvc.agents_store import AgentSettings
@@ -464,9 +464,10 @@ def test_저장된_답이라는_안내는_내_에이전트가_맡은_실행에�
     assert all(d.get('kind') for d in notices), notices                       # 알림마다 종류가 있다
     skill_parts = [part for d in notices for part in d.get('parts') or [] if part['kind'] == 'stored_answer']
     if own:
-        assert len(skill_parts) == 1 and 'my-fan-check' in skill_parts[0]['text'] and '같은 답을 냅니다' in skill_parts[0]['text']
+        name = agent_authoring.get_agent(course.rt.repo, course.rt.tenant_id, agent)['username']
+        assert len(skill_parts) == 1 and f'「{name}」의 목표나 스킬을 고쳐도 이 글과 실행 기록은 바뀌지 않습니다' in skill_parts[0]['text'], skill_parts
     else:
-        assert skill_parts == [] and not any('같은 답을 냅니다' in d['content'] for d in notices), notices
+        assert skill_parts == [] and not any('바뀌지 않습니다' in d['content'] for d in notices), notices
 
 
 def test_워커가_다시_켜지면_끊긴_재생_실행을_처음부터_다시_낸다(course, worker):

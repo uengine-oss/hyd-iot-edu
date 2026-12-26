@@ -173,6 +173,19 @@ def test_MCP_결과에서_값을_꺼내지_못하면_빈_값이_아니라_까닭
             ep.extract_values(extract, result)
 
 
+@pytest.mark.parametrize('path', ['document.rows.1.on_hand', 'document.rows.1.1'], ids=['열 이름으로', '차례로'])
+@pytest.mark.parametrize('named', [True, False], ids=['줄이 {열: 값}', '줄이 값 목록'])
+def test_조회_결과의_칸은_열_이름으로_적든_차례로_적든_줄의_꼴과_상관없이_같은_값이다(path, named):
+    """업무 자료 조회는 작은 결과의 줄을 {열: 값}으로, 큰 결과의 줄을 값 목록으로 준다(hydcommon.tool_result.with_names). 한쪽만 읽으면 줄 수가 늘어난 날 잘 되던 단계가 멈춘다."""
+    import json
+    columns, rows = ['part_no', 'on_hand'], [['P-1', 3], ['P-2', 5]]
+    text = json.dumps({'result': 'ok', 'document': {'columns': columns, 'rows': [dict(zip(columns, r)) for r in rows] if named else rows}})
+    assert ep.extract_values({'n': {'path': path, 'type': 'Number'}}, {'text': text}) == {'n': 5}
+    for wrong in ('document.rows.1.2', 'document.rows.1.no_such', 'document.rows.2.on_hand'):
+        with pytest.raises(ValueError, match='경로'):
+            ep.extract_values({'n': {'path': wrong, 'type': 'Number'}}, {'text': text})
+
+
 @pytest.mark.parametrize('shown, error', [(330, None), (330.004, None), (None, None), (440, '화면에 보인 발주 금액은 440만 원인데, 지금 발주하면 6개 × 55만 원으로 330만 원입니다')],
                          ids=['판단 금액과 같음', '반올림 차이', '판단이 금액을 싣지 않음', '판단 뒤 필요 수량이 바뀜'])
 def test_판단이_계산해_보인_발주_금액과_이_처리_건이_발주할_금액이_다르면_승인을_받지_않는다(shown, error):

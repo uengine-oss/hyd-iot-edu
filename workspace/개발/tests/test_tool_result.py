@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from hydcommon.tool_result import MAX_CHARS, checked
+from hydcommon.tool_result import MAX_CHARS, NAMED_CELLS, checked, size_of, with_names
 
 
 def _text(n, ch='a'):
@@ -38,6 +38,29 @@ def test_한도를_넘는_응답은_크기와_줄일_방법을_말하며_거절�
         checked(value)
     message = str(caught.value)
     assert f'{actual}자' in message and f'{MAX_CHARS}자' in message and '좁히거나' in message
+
+
+def _select(columns, rows):
+    return {'statement': 'SELECT …', 'columns': columns, 'rows': rows, 'row_count': len(rows)}
+
+
+def test_조회_결과의_줄은_값마다_제_열_이름을_달고_온다():
+    """11회차 인계안(2026-12-26, 실제 AI): 열 26개의 한 줄이 이름 목록과 값 목록으로 따로 와서, AI 가 due_since 의 시각을 「운전시간을 읽은 시각」으로 옮겨 적었다."""
+    row = ['HYD-02', None, '2026-12-26T04:59:23Z', '2026-12-26T05:50:08Z']
+    out = with_names(_select(['asset', 'last_done_at', 'due_since', 'pm_read_at'], [row]))
+    assert out['rows'] == [{'asset': 'HYD-02', 'last_done_at': None, 'due_since': row[2], 'pm_read_at': row[3]}]
+    assert (out['columns'], out['row_count'], out['statement']) == (['asset', 'last_done_at', 'due_since', 'pm_read_at'], 1, 'SELECT …')
+    assert with_names(_select(['asset'], []))['rows'] == []                      # 0행도 열 이름은 남는다
+
+
+@pytest.mark.parametrize('columns, rows', [
+    (['a', 'b'], [[i, i] for i in range(NAMED_CELLS // 2 + 1)]),                # 칸이 많다
+    (['id', 'id'], [[1, 2]]),                                                   # 이름이 같은 열 — 묶으면 앞의 값이 사라진다
+    (['c' * 60 + str(i) for i in range(200)], [['v' * 20] * 200]),               # 이름을 붙이면 응답 한도를 넘는다
+], ids=['큰 결과', '이름이 같은 열', '이름을 붙이면 한도를 넘음'])
+def test_이름을_붙일_수_없는_결과는_값_목록_그대로이고_되던_조회가_거절되지_않는다(columns, rows):
+    result = _select(columns, rows)
+    assert size_of(result) <= MAX_CHARS and with_names(result) is result and checked(with_names(result)) is result
 
 
 def test_JSON_이_아닌_값은_글로_바꿔_센다():
