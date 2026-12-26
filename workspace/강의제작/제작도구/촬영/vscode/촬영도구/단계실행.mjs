@@ -90,7 +90,7 @@
 //   대본 전(큐 · 구절이 다 비었다 — 초안으로 바로 찍을 때): 줄(과 〃 · (말 끝)으로 붙은 줄, 같은 부탁의 조각 줄)마다 자리 큐 <구간>-s<번호>(글 「⟦번호⟧」)로 찍는다.
 //     대본을 쓴 뒤 표에 큐 · 구절을 채우면 묶기가 자리 큐를 대본의 큐 · 구절로 바꾼다 — 같은 큐의 둘째 덩이부터는 큐 시작 닻을 빼고 첫 조작 → 구절 닻, 말만 하는 큐는 그 줄 자리에 큐 시작 닻을 끼운다.
 //     그래서 대본 뒤 길로 찍은 take와 같은 꼴이 된다. 대본 뒤 길로 찍은 take(대본을 쓴 뒤 다시 찍은 구간)와 한 번 묶은 take도 묶기가 먼저 대본 전 꼴로 푼 뒤 같은 셈으로 묶으므로,
-//     어느 take든 대본에서 조작이 걸린 구절을 바꾸거나 큐를 나누고 합쳐도 다시 찍지 않고 표를 고쳐 다시 묶는다(조작 · 자리 나눔이 바뀌면 묶기가 「다시 찍는다」로 멈춘다).
+//     어느 take든 대본에서 조작이 걸린 구절을 바꾸거나 큐를 나누고 합쳐도 다시 찍지 않고 표를 고쳐 다시 묶는다(조작 · 자리 나눔이 바뀌면 묶기가 「다시 찍는다」로 멈춘다). 글상자의 글 · 제목 · 자리도 그렇다.
 // 멈추는 때(표 파일:줄을 댄다): 모르는 단계 · 대상 꼴이 틀림 · 빈 칸 · 큐 파일에 없는 큐 · 표의 큐 차례가 큐 파일의 그 구간과 다름 · 구절이 큐 글에 차례대로 없음 · 모양이 짚기 밖에 있음 ·
 //   글상자 · 그림 정의가 없거나 칸 이름이 정의에 없음 · 부탁 글을 찾지 못함 · 조각을 이은 글이 부탁 글과 다름 · 큐 밖 단계에 큐 · 구절이 있음 · 구간 끝이 마지막 줄이 아님.
 //   화면에서 대상이 없거나 여럿이면 lab-common · 단계조작.mjs · draw.mjs가 큐 id를 대며 멈춘다.
@@ -1070,6 +1070,13 @@ function 대본뒤풀기(timing, P, no) {
  return {...timing, anchors: out, actions: acts, highlights: (timing.highlights ?? []).map(x => recue(x, x.start)), drawings: (timing.drawings ?? []).map(x => recue(x, x.t ?? x.start ?? 0)),
   result: {...timing.result, 단계: {...rec, 모드: '대본 전', 줄: P0.rows}}};
 }
+// 글상자는 녹화에서 숨기고 합칠 때 그린다. 그래서 찍은 뒤 표에서 고친 글 · 제목 · 자리를 묶을 때 옮긴다(옮기지 않으면 표를 고쳐도 영상에는 녹화 때 글이 나온다 — 7회차 rp-09d). 정의가 모듈에 있는 글상자(「- 정의:」)는 녹화 때 것 그대로 둔다.
+function 글상자지금(drawings, P, no) {
+ const rows = P.s.rows.filter(r => r.kind === '글상자'), log = drawings.filter(d => d.note).slice(P.preNote ? 1 : 0), now = new Map();
+ if (log.length !== rows.length) no('글상자를 띄운 기록 ' + log.length + '개가 표의 글상자 줄 ' + rows.length + '개와 다름');
+ rows.forEach((r, i) => { const n = P.t.notes[r.arg.note]; if (!n.ref) now.set(log[i], {...log[i], note: r.arg.n ?? n.lines.length, lines: n.lines.slice(0, r.arg.n ?? n.lines.length), title: n.title ?? undefined, at: n.at ?? undefined}); });
+ return drawings.map(d => now.get(d) ?? d);
+}
 export function 묶기(timing, P, take) {
  const no = why => { throw new 표오류(take + ' → ' + P.name + ': ' + why); };
  if (!timing.silent) no('말 없는 녹화 take가 아님(silent 없음)');
@@ -1149,7 +1156,7 @@ export function 묶기(timing, P, take) {
  const recue = x => x.cue != null && place.has(x.cue) ? {...x, cue: place.get(x.cue).cue} : x;
  return 화면값맞춤({...timing, anchors: out.map((a, i) => [a, i]).sort((x, y) => x[0].rec - y[0].rec || x[1] - y[1]).map(x => x[0]),
   actions: [...acts.values()].sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id)),
-  highlights: (timing.highlights ?? []).map(recue), drawings: (timing.drawings ?? []).map(recue),
+  highlights: (timing.highlights ?? []).map(recue), drawings: 글상자지금(timing.drawings ?? [], P, no).map(recue),
   result: {...timing.result, 단계: {...rec, 모드: '묶음', 표: path.relative(HERE, P.t.file).replace(/\\/g, '/'), 줄: P.rows}, 묶음: {from: take}}}, take);
 }
 // 다른 화면 값(VP — Neo4j Browser 1536 × 864)으로 찍은 구간의 CSS px 칸(숨긴 강조 · 화살표 이동 · 끝 자리)을 config.json viewport의 CSS px로 옮긴다 — 맞추기 · 얹기 · encode.py는
