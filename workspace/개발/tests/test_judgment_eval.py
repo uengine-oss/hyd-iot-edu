@@ -208,6 +208,20 @@ def test_채점_후보는_AI_에이전트의_추천과_사람이_고른_안을_�
     assert (rejected['recommended'], rejected['chosen_skill']) == ('skill:sop-cool-11', None)
 
 
+def test_사람이_값을_바꿔_승인한_처리_건도_AI가_낸_그대로의_판단으로_채점한다():
+    """값을 바꿔 승인하면 판단 기록은 그 값으로 다시 계산한 판이 된다 — 안은 바꾼 하나만 남고 1등은 다른 안이 된다. 채점이 그 판을 읽어, 「팬 최대 운전」을 추천한 AI 가 다른 안을 추천한 것으로
+    나오고 틀렸다고 채점됐다(2026-12-26 9회차의 진짜 처리 건: 팬 100 %를 70 %로 바꿔 승인). 사람이 무엇을 승인했든 AI 의 점수는 같다."""
+    fan = dict(DIAGNOSED['options'][0], score=1.2, reviewed_choice={'parameters': {'fan_pct': 70.0}, 'reference_name': '팬 최대 운전', 'reference_actions': []})
+    tuned = dict(DIAGNOSED, options=[fan], recommended='skill:sop-cool-13', facts={'plc_mode': 'REMOTE_AUTO', 'fan100_hours': 2}, original_decision=DIAGNOSED)
+
+    def graded(record):
+        cand = je.instance_candidate(_case(decision_id='DEC-1', chosen_skill='skill:sop-cool-11'), {'DEC-1': record}.get)
+        judged = je.worker_judgement(cand, record)
+        return cand, judged, je.score_judgement(ITEM, judged)
+    assert graded(tuned) == graded(DIAGNOSED)
+    assert graded(tuned)[0]['recommended'] == 'skill:sop-cool-11' and graded(tuned)[2]['checks']['top']['ok']
+
+
 # ---------------------------------------------------------------- 화면에 내는 글: 상태 코드 · 내부 번호가 새지 않는가
 COOLER_ITEM = je.validate_item({'id': 'item-a', 'title': '쿨러 성능 저하', 'asset': 'HYD-01', 'pattern': 'COOLER_DEGRADATION', 'facts': {}, 'expected': {'cause': 'cause:a', 'failure_mode': 'fm:a'}, 'allowed_top': ['skill:fan'],
                          'forbidden': [{'skill': 'skill:wash', 'expect': 'not_recommended'}, {'skill': 'skill:load', 'expect': 'excluded'}], 'required_evidence': ['evd:a']})

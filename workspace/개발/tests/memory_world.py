@@ -3,7 +3,7 @@
 엔진 코드는 실제 것이다: procsvc.main 의 문맥(사건 전이 · 승인 확인 · 명령 송신 · 업무 거래), instance_mode._hooks, InstanceRuntime, 흐름 가져오기 검사
 (bpmn_import.check), 정의 검사 · 배포. 대신하는 것은 넷이다:
   * 업무 DB        → MemoryRepo: PgRepo 의 메서드를 파이썬 목록으로(처리 건 거래가 실패하면 되돌린다)
-  * HTTP 서비스    → Http: urllib.request.urlopen 을 받아 업무 시스템 · 설비 시뮬레이터 · 판단 서비스(승인 현재 조건)로 답한다. 닿지 않음 · 거절을 낼 수 있다
+  * HTTP 서비스    → Http: urllib.request.urlopen 을 받아 업무 시스템 · 설비 시뮬레이터 · 판단 서비스(승인 현재 조건 · 바꾼 값으로 다시 보기)로 답한다. 닿지 않음 · 거절을 낼 수 있다
   * 설비 · 시계열  → World.values(태그 값) · 경보 해제 · 명령 응답을 시험이 정한다
   * AI 에이전트    → World.judge: 판단 단계를 맡아 시험이 준 조치 후보로 판단을 내고 결과를 저장한다
   시계는 엔진의 주입 시계 하나다(World.clock) — 기다리지 않고 앞으로 옮긴다."""
@@ -27,7 +27,7 @@ os.environ.setdefault("CMD_FINGERPRINT_KEY", "test-fingerprint-key-0123456789abc
 
 import procsvc                                                                       # noqa: E402
 from conftest import PORTS                                                            # noqa: E402
-from procsvc import bpmn_import, decisions, engine, instance_mode, main, mcp_check    # noqa: E402
+from procsvc import bpmn_import, current_approval, decision_reviews, decisions, engine, instance_mode, main, mcp_check    # noqa: E402
 
 PROCSVC = Path(procsvc.__path__[0])
 COURSE = json.loads((PROCSVC / "course_flows.json").read_text(encoding="utf8"))
@@ -366,9 +366,19 @@ class Http:
         return urllib.error.HTTPError("http://x", status, "refused", {}, io.BytesIO(json.dumps({"detail": text}, ensure_ascii=False).encode()))
 
     def _agent(self, path, body):
+        if path.endswith("choice-preview"):
+            return self._reviewed(**body)
         if self.world.refuse_approval:
             return {"allowed": False, "decision": body["decision"]["id"], "option": body["option"], "reasons": [self.world.refuse_approval]}
         return {"allowed": True, "decision": body["decision"]["id"], "option": body["option"]}
+
+    def _reviewed(self, decision, option, parameters):
+        """[예측 다시 보기]의 답(agentsvc.approval.preview 의 꼴): 고른 안 하나를 바꾼 값으로 다시 계산한 판단. 그 값으로 다시 매긴 순위의 1등은 시험이 정한다(World.ranked_now)."""
+        from agentsvc.approval import _parameterized
+        card = next(o for o in decision["options"] if o["id"] == option)
+        now, values = _parameterized(card, parameters)
+        now["reviewed_choice"] = {"parameters": values, "reference_name": card["name"], "reference_actions": card["actions"]}
+        return dict(decision, options=[now], recommended=self.world.ranked_now or decision["recommended"])
 
     def _plant(self, path, body):
         self.restored.append(body)
@@ -510,6 +520,16 @@ class Loop:
             self.queue.pop(0)()
 
 
+class Reviews(dict):
+    """미리 본 판단의 저장소(store.put_review · get_review) 대역."""
+
+    def put_review(self, review):
+        self[review["id"]] = deepcopy(review)
+
+    def get_review(self, review_id):
+        return deepcopy(self[review_id])
+
+
 # ---------------------------------------------------------------- 학생 PC 한 대
 class World:
     def __init__(self, monkeypatch, time_scale=20.0):
@@ -518,13 +538,14 @@ class World:
         self.values = {a: {"TS1": 63.0} for a in ("HYD-01", "HYD-02", "HYD-03")}
         self.commands, self.mails, self.refuse_approval, self.unreadable = [], [], None, set()
         self.windows = {"MW-NEXT": iso(self.time + timedelta(hours=9))}
-        self.outside, self.heals = {}, {}
+        self.outside, self.heals, self.reviews, self.ranked_now = {}, {}, Reviews(), None
         self.affects = {"SOP-COOL-14": [{"id": "sv:fin-fouling", "name": "쿨러 핀 오염도", "kind": "disturbance", "sign": -1}], "SOP-FAN-11": []}
         for name in ("incidents", "book"):
             getattr(main, name).clear()
         del main.audit_log[:]
         put = monkeypatch.setattr
         put(main, "store", None)
+        put(main, "_review_service", lambda: decision_reviews.DecisionReviews(self.reviews, main.book, main.incidents, current_approval.preview))
         put(main, "loop", self.loop)
         put(main, "TIME_SCALE", time_scale)
         put(main, "_send_and_wait", self._send)
@@ -693,8 +714,11 @@ class Case:
         self.w.tick()
         return did
 
-    def approve(self, name, option, role, reason="", **kwargs):
+    def approve(self, name, option, role, reason="", values=None, **kwargs):
+        """values = 승인 판에서 정한 조치 값({설정 이름: 값}). 그 값으로 [예측 다시 보기]를 한 판단으로 승인한다."""
         wi = self.row(name)
+        if values is not None:
+            kwargs["review_id"] = self.w.rt.preview_choice(wi["id"], self.values["decision_id"], option, values)["id"]
         out = self.w.rt.select(wi["id"], self.values["decision_id"], option, ME, role, reason, **kwargs)
         self.w.tick()
         return out

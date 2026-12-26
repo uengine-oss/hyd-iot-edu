@@ -371,6 +371,7 @@ def test_agent_응답을_기다리는_동안_같은_처리_건의_다른_일은_
         if call == 'approve':
             thread, result = _in_thread(lambda: world.approve(pid, decision, 'skill:sop-cool-11', OPERATOR))
         else:
+            world.report()                         # 승인과 같이 설비의 최신 보고를 먼저 넣는다 — 판단을 받은 때의 보고만으로는 바쁜 PC 에서 15초를 넘겨 「너무 오래된 값」으로 멈췄다(2026-12-27 밤)
             thread, result = _in_thread(lambda: world.rt.preview_choice(approve['id'], decision, 'skill:sop-cool-11', {'fan_pct': 90}))
         slow.wait_client()
         writer, wrote = _in_thread(lambda: _same_case_write(world, pid))

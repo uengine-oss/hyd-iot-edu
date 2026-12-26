@@ -68,8 +68,8 @@ def test_두_사람이_차례로_승인하면_승인마다_역할과_사유가_�
     c.approve("구매팀장 승인", "skill:buy-oem", "role:purchasing-mgr", "예산 확인했다")
     world.settle()
     closed(c, "settled")
-    rows = [(a["todo_id"], a["payload"]["role_name"], a["payload"]["reason"]) for a in c.view["approvals"]]
-    assert rows == [(c.row("구매 담당 승인")["id"], "구매 담당", "납기가 빠르다"), (c.row("구매팀장 승인")["id"], "구매팀장", "예산 확인했다")]
+    rows = [(a["todo_id"], a["payload"]["role_name"], a["payload"]["reason"], a["choice"]) for a in c.view["approvals"]]
+    assert rows == [(c.row("구매 담당 승인")["id"], "구매 담당", "납기가 빠르다", "as_proposed"), (c.row("구매팀장 승인")["id"], "구매팀장", "예산 확인했다", None)]
     assert [(a["role"], a["step"]) for a in main.book[c.did]["approvals"]] == [("role:purchasing", "구매 담당 승인"), ("role:purchasing-mgr", "구매팀장 승인")]
     assert len(world.http.ledger) == 2 and c.report["outcome"] == "입고 완료" and main.book[c.did]["state"] == "EXECUTED"
 

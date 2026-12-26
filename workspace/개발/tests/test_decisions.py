@@ -148,6 +148,34 @@ def test_값을_바꿔_승인한_판단으로_돌아오면_바꾼_안_하나가_
     assert 'original_decision' not in again and 'review_id' not in again
 
 
+@pytest.mark.parametrize('option, fan_pct, first_now, said', [
+    ('a', None, None, 'as_proposed'), ('b', None, None, 'other'),
+    ('a', 70, 'b', 'tuned'), ('a', 95, 'a', 'tuned'), ('a', 80, 'a', 'tuned'),      # 바꾼 값으로 다시 매긴 순위에서 밀리든 그대로 1등이든, 사람은 추천안을 골라 값을 바꿨다
+    ('a', 100, 'b', 'as_proposed'),                            # 값은 그대로 두고 예측만 다시 보는 사이 순위가 바뀌었다
+    ('b', 70, 'b', 'other'),                                   # 다른 안의 값을 바꿨더니 다시 매긴 순위에서 1등이 됐다
+])
+def test_추천을_따랐는지는_사람이_보고_고른_처음_추천과_견준다(option, fan_pct, first_now, said):
+    """2026-12-26 9회차: 추천받은 팬 100 %를 70 %로 바꿔 승인했더니, 다시 매긴 순위에서 1등이 된 다른 안이 「추천」으로 기록돼 화면이 「추천안 그대로」라고 했다가 몇 초 뒤 「추천안 대신 골라」라고 했다.
+    둘 다 사실이 아니다. 바꾼 값으로 다시 매긴 순위는 사람이 승인할 때 본 적이 없다. 값도 AI 가 낸 안의 값과 견준다 — 승인을 기다리는 동안 문서의 값이 바뀔 수 있다(여기서는 80)."""
+    d = _decision()
+    if fan_pct is not None:                                    # 값을 바꿔 다시 본 판단에는 그 안 하나만 남고, 처음 판단은 original_decision 에 있다(decision_reviews)
+        card = next(o for o in d['options'] if o['id'] == option)
+        at = lambda v: [dict(a, value=v) if a.get('param') == 'fan_pct' else a for a in card['actions']]      # noqa: E731
+        d = dict(copy.deepcopy(d), recommended=first_now, original_decision=copy.deepcopy(d),
+                 options=[dict(card, actions=at(float(fan_pct)), reviewed_choice={'parameters': {'fan_pct': float(fan_pct)}, 'reference_name': card['name'], 'reference_actions': at(80)})])
+    plan = decisions.approve(d, option, 'user:x', 'role:maint-mgr')
+    assert decisions.choice(d, plan['option']) == said and d['override'] is (said != 'as_proposed')
+
+
+def test_추천이_없던_판단과_앞사람이_고른_안을_이어_승인한_사람에게는_추천을_따랐는지를_말하지_않는다():
+    d = _decision(recommended=None)
+    assert decisions.choice(d, decisions.approve(d, 'a', 'user:x', 'role:operator')['option']) is None
+    d = _two_people()
+    assert decisions.choice(d, decisions.approve(d, 'b', 'user:x', 'role:buyer')['option']) == 'other'       # 안을 고른 사람
+    decisions.await_next(d, BOSS)
+    assert decisions.choice(d, decisions.approve(d, 'b', 'user:y', 'role:boss', step=BOSS)['option']) is None and d['override'] is True
+
+
 def test_없는_카드를_고르면_판단과_카드_id_를_말한다():
     with pytest.raises(ValueError, match='D-1.*zz'):
         decisions.approve(_decision(), 'zz', 'user:x', 'role:operator')

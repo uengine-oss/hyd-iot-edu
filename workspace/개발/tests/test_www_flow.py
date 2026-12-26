@@ -5,7 +5,9 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi.encoders import jsonable_encoder
 
+from memory_world import COURSE, fan
 from procsvc import engine
+from student_drawing import COOL1, L, MSG, OK, S6, make, report
 from test_engine_scenes import two_approvals, world      # noqa: F401 — world 는 pytest 가 이름으로 찾는 준비물이다
 from www_node import run
 
@@ -32,7 +34,7 @@ def wi(activity, status, start, **more):
 
 
 def marks(workitems, status='RUNNING', end_event=None):
-    view = {'definition': DEF, 'instance': {'proc_inst_id': 'p', 'status': status, 'end_event': end_event}, 'workitems': workitems}
+    view = {'definition': DEF, 'instance': {'proc_inst_id': 'p', 'status': status, 'end_event': end_event, 'flow_state': {'end_arrivals': [{'event': end_event}] if end_event else []}}, 'workitems': workitems}
     return run(FILES, "const m = hydFlow.marksOf(DATA); out({ st: m.st, now: m.now, lastDone: m.lastDone })", view)
 
 
@@ -55,10 +57,20 @@ def test_끝난_건은_실제로_지나간_가지만_끝남으로_표시한다()
 
 
 # ---- 지나온 길은 엔진이 단계 행에 적은 판정(gateway_decisions)대로 칠한다. 아래 시험은 진짜 엔진이 낸 행을 그대로 그림에 넣는다 — 엔진이 적는 꼴이 바뀌면 여기서 드러난다
-def road(view):
-    """그림이 지나온 것으로 칠한 선과 갈림."""
+def passed(view, *kinds):
+    """그림이 지나온 것으로 칠한 요소(kinds: 정의의 sequences · gateways · events)."""
     st = run(FILES, 'out(hydFlow.marksOf(DATA).st)', jsonable_encoder(view))
-    return {x['id'] for k in ('sequences', 'gateways') for x in view['definition'][k] if st.get(x['id']) == 'done'}
+    return [x for k in kinds for x in view['definition'][k] if st.get(x['id']) == 'done']
+
+
+def road(view):
+    """지나온 선과 갈림의 id."""
+    return {x['id'] for x in passed(view, 'sequences', 'gateways')}
+
+
+def ends(view):
+    """닿은 끝 동그라미의 이름."""
+    return {x['name'] for x in passed(view, 'events') if x['type'] == 'endEvent'}
 
 
 def test_갈림이_바로_이어져도_지나온_갈림과_선을_칠하고_같은_단계로_가는_가지_않은_선은_칠하지_않는다(world):      # noqa: F811
@@ -78,6 +90,51 @@ def test_작은_금액은_이어진_두_갈림을_지나_발주로_간_길이_�
     c.approve('구매 담당 승인', 'skill:buy-cheap', 'role:purchasing')
     world.settle()
     assert road(c.view) == {'F1', 'F2', 'F3', 'G1', 'F4', 'G2', 'F7', 'F11', 'F12', 'F13'}
+
+
+def test_승인을_기다리는_동안_갈라져_나간_알림의_길은_그_끝까지_칠한다(world):      # noqa: F811
+    """2026-12-26 9회차: 운전원 승인에 붙인 시계가 울려 알림이 나갔는데, 그 뒤 「알림 보냄」 동그라미와 화살표가 처리 건이 끝난 뒤에도 회색(남음)이었다. 그림이 처리 건의 마지막 끝 하나만 칠해,
+    이미 간 알림이 아직 안 간 것으로 읽혔다. 닿지 않은 끝(반려 종결)과, 시계가 울리기 전에 승인한 건의 알림 길은 그대로 남음이다."""
+    world.deploy(COOL1, S6, 'Process_1')
+    late, soon = world.alert(), world.alert(asset='HYD-02')
+    for c in (late, soon):
+        c.judge([fan()])
+    notice = {'Flow_9', 'Flow_10'}                                                               # 시계 → 승인 지연 알림 → 알림 보냄
+    soon.approve('운전원 승인', 'skill:fan-max', 'role:operator')
+    world.ack()
+    world.settle()
+    assert soon.inst['status'] == 'COMPLETED' and ends(soon.view) == {'처리 완료'} and not notice & road(soon.view)
+    assert ends(late.view) == set() and not notice & road(late.view)
+    world.advance(10 * 60 + 1)
+    assert late.status('운전원 승인') == 'IN_PROGRESS' and ends(late.view) == {'알림 보냄'} and notice <= road(late.view)      # 알림은 갔고, 승인은 아직 기다린다
+    late.approve('운전원 승인', 'skill:fan-max', 'role:operator')
+    world.ack()
+    world.settle()
+    assert late.inst['status'] == 'COMPLETED' and ends(late.view) == {'알림 보냄', '처리 완료'} and notice <= road(late.view)
+
+
+def test_알림의_길이_본_흐름과_한_끝으로_모이면_본_흐름이_닿을_때까지_그_끝은_남음이다(world):      # noqa: F811
+    """학생이 그릴 수 있는 그림: 알림을 따로 끝내지 않고 「처리 완료」로 잇고, 본 흐름은 나란히 간 두 일이 모여 바로 그 끝으로 간다. 알림이 먼저 닿았다고 끝을 칠하면 승인을 기다리는데 「처리 완료」가
+    초록이고, 냉각 명령이 아직 답을 기다리는데 모이는 갈림과 그 뒤 화살표까지 지나온 것이 된다."""
+    n = [('startEvent', 'S', '경보', 0, 0, MSG), ('task', 'A1', '판단', 0, 1), ('userTask', 'A2', '승인', 1, 2), ('exclusiveGateway', 'G', '승인?', 1, 3), ('parallelGateway', 'P', '나란히', 2, 4), ('serviceTask', 'C', '냉각 명령', 2, 5),
+         ('serviceTask', 'W', '정비 요청', 1, 5), ('parallelGateway', 'J', '모임', 2, 6), ('endEvent', 'E', '처리 완료', 2, 8), ('serviceTask', 'X', '반려 보고', 0, 5), ('serviceTask', 'N', '승인 지연 알림', 0, 4)]
+    f = [('F1', 'S', 'A1'), ('F2', 'A1', 'A2'), ('F3', 'A2', 'G'), ('F4', 'G', 'P', '승인'), ('FX', 'G', 'X', '반려'), ('P1', 'P', 'C'), ('P2', 'P', 'W'), ('J1', 'C', 'J'), ('J2', 'W', 'J'), ('JE', 'J', 'E'), ('FY', 'X', 'E'), ('FT', 'B', 'N'), ('FN', 'N', 'E')]
+    part = COURSE['c3_cooling'][2]['tasks']
+    m = {'name': '모이는 끝', 'start': {'kind': 'alert', 'patterns': ['COOLER_DEGRADATION']}, 'lanes': {}, 'timers': {'B': 'PT10M'}, 'flows': {'F4': OK, 'FX': {'default': True}},
+         'tasks': {'A1': part['T_agent'], 'A2': part['T_approve'], 'C': part['T_cmd'], 'W': part['T_wo'], 'X': report('반려', '반려'), 'N': report('승인 지연', '늦음')}}
+    world.deploy(make('Process_5', '모이는 끝', L, n, f, [('B', 'A2', '10분')], {'G': 'FX'}), m, 'Process_5')
+    c = world.alert()
+    c.judge([fan()])
+    world.advance(10 * 60 + 1)
+    waiting = {'F1', 'F2', 'FT', 'FN'}
+    assert (ends(c.view), road(c.view)) == (set(), waiting)                                      # 알림은 갔고(화살표), 승인은 아직이다(동그라미)
+    c.approve('승인', 'skill:fan-max', 'role:operator')
+    assert (c.status('정비 요청'), c.status('냉각 명령')) == ('DONE', 'SUBMITTED')                # 정비 요청은 끝났고 냉각 명령은 설비의 답을 기다린다
+    parted = waiting | {'F3', 'G', 'F4', 'P', 'P1', 'P2'}
+    assert (ends(c.view), road(c.view)) == (set(), parted)
+    world.ack()
+    world.settle()
+    assert c.inst['status'] == 'COMPLETED' and (ends(c.view), road(c.view)) == ({'처리 완료'}, parted | {'J1', 'J2', 'J', 'JE'})
 
 
 def drive(steps, activities, sequences, gateways, values=None):

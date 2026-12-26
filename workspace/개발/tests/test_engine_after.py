@@ -337,6 +337,40 @@ def test_꼴찌_안이_좋게_끝나도_치른_값을_함께_싣는다(world):
     assert price["추천안과 견주면"] == "점수 2.18점 · 추천안 「팬 최대 운전」 3.38점" and "가상 설비는 정비하는 동안 서지 않아" in price["생산"]
 
 
+def test_다른_안을_골라_값까지_바꿔_승인해도_AI가_처음_낸_추천안과_견준다(world):
+    """값을 바꿔 승인하면 판단 기록에는 바꾼 안 하나만 남는다 — 견줄 추천안을 찾지 못해 결과 보고의 「추천안과 견주면」이 말없이 빠졌다."""
+    world.deploy_course("c3_cooling")
+    c = world.alert()
+    slow = fan(score=2.18)
+    slow["actions"][0].update(param="fan_pct", min=30)
+    c.judge([wash(score=3.38), slow])
+    world.ranked_now = "skill:fin-wash"
+    world.values["HYD-01"]["TS1"] = 50.0
+    c.approve("운전원 승인", "skill:fan-max", "role:operator", values={"fan_pct": 70})
+    world.ack()
+    world.clear(c.alert)
+    world.settle()
+    assert c.values["chosen_option"]["name"] == "팬 최대 운전(팬 속도 70 %로 바꿈)" and world.commands[-1]["actions"] == [{"code": "FAN_SET", "fan_pct": 70.0}]
+    assert {x["name"]: x["value"] for x in c.report["price"]} == {"추천안과 견주면": "점수 2.18점 · 추천안 「쿨러 핀 세척」 3.38점"}
+
+
+@pytest.mark.parametrize("sop, task", [("SOP-COOL-14", "쿨러 핀 세척 (SOP-COOL-14)"), ("SOP-COOL-13", "부하 70 %와 야간 핀 세척 (SOP-COOL-13)")], ids=["다른 절차", "자기 절차"])
+@pytest.mark.parametrize("load", [None, 75], ids=["그대로", "부하를 바꿈"])
+def test_정비_요청의_할_일은_승인한_안이_거는_그_작업의_이름이다(world, load, sop, task):
+    """「부하 70 %와 야간 핀 세척」이 거는 정비는 「쿨러 핀 세척」이다. 부하를 바꿔 승인하면 판단 기록에 그 안 하나만 남아, 정비팀이 받는 할 일이 「부하 70 %와 야간 핀 세척(부하 75 %로 바꿈)」이 됐다."""
+    world.deploy_course("c3_cooling")
+    c = world.alert()
+    night = wash({"id": "MW-NEXT", "label": "다음 야간 정비"}, id="skill:load-night", sopId="SOP-COOL-13", name="부하 70 %와 야간 핀 세척")
+    night["actions"] = [{"kind": "command", "code": "LOAD_SET", "name": "부하", "param": "load_pct", "value": 70, "min": 60, "max": 100}, dict(night["actions"][0], value=sop)]
+    c.judge([night, wash()])
+    world.values["HYD-01"]["TS1"] = 50.0
+    c.approve("운전원 승인", "skill:load-night", "role:operator", values=load and {"load_pct": load})
+    world.ack()
+    world.clear(c.alert)
+    world.settle()
+    assert [(t["after"]["task"], t["after"]["sop"]) for t in world.http.ledger if t["skill"] == "skill:schedule-maintenance"] == [(task, sop)]
+
+
 def test_추천안을_그대로_승인해_생산을_멈추지_않았으면_치른_값을_지어내지_않는다(world):
     world.deploy_course("c3_cooling")
     c = world.alert()

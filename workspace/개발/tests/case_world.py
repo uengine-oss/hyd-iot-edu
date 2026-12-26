@@ -97,7 +97,7 @@ def view(did, name, rows, *, status='RUNNING', t0=300, t1=None, values=None, eve
     cur = [w['activity_id'] for w in items if w['status'] in ('IN_PROGRESS', 'SUBMITTED', 'PENDING')]
     vals = {'asset': asset, **(values or {})}; named = {x['name']: x.get('description') or x['name'] for x in d.get('data') or [] if isinstance(x, dict) and x.get('name')}
     inst = {'proc_inst_id': pid, 'proc_inst_name': f"{d['processDefinitionName']} {asset}", 'proc_def_id': did, 'proc_def_version': d['version'], 'status': status, 'start_date': T(t0), 'end_date': None if t1 is None else T(t1), 'current_activity_ids': cur, 'attention': attention, 'end_event': end, 'end_label': end_label,
-            'variables_data': [{'key': k, 'name': named.get(k, k), 'value': v} for k, v in vals.items()], 'variable_sources': {k: ({'kind': 'workitem', 'id': f'{pid}#{s}', 'activity': s} if s else {'kind': 'input'}) for k, s in (sources or {}).items()}, 'initial_variables': {'asset': asset}, 'rework_generation': gen}
+            'variables_data': [{'key': k, 'name': named.get(k, k), 'value': v} for k, v in vals.items()], 'variable_sources': {k: ({'kind': 'workitem', 'id': f'{pid}#{s}', 'activity': s} if s else {'kind': 'input'}) for k, s in (sources or {}).items()}, 'initial_variables': {'asset': asset}, 'rework_generation': gen, 'flow_state': {'end_arrivals': [{'event': end}] if end else []}}
     ev = [{'id': f'{pid}-e{i}', 'proc_inst_id': pid, 'todo_id': None if e[1] is None else f'{pid}#{e[1]}', 'event_type': e[2], 'job_id': e[3], 'crew_type': e[4], 'timestamp': T(e[0]), 'data': e[5]} for i, e in enumerate(events)]
     ap = [{'todo_id': f"{pid}#{a['step']}", 'proc_inst_id': pid, 'decision_id': vals.get('decision_id'), 'status': a.get('status', 'DELIVERED'), 'attempts': 1, 'error': a.get('error'), 'results': [], 'created_at': T(a['t']), 'history': [{'status': 'PENDING', 't': T(a['t']), 'by': 'user:me', 'role': a['role']}, *([{'status': a.get('status', 'DELIVERED'), 't': T(a['t'] - 1)}])],
            'payload': {'by': 'user:me', 'by_name': '담당자', 'role': a['role'], 'reason': a.get('reason', ''), 'option': a['option']['id'], 'plan': {'option': a['option'], '_snapshot': {'roles': ROLES}}, 'current_check': {'allowed': True, 'reasons': [], 'facts': {'plc_mode': 'REMOTE_AUTO', 'plc_state': 'RUN', 'fan100_hours': 0}, 'unknown': [], 'checked_at': T(a['t'])}}} for a in approvals]
@@ -279,7 +279,11 @@ NOTES = [{'id': 'n1', 'type': 'task_assigned', 'title': '운전원 승인', 'des
          {'id': 'n5', 'type': 'workitem_bpm', 'title': '냉각 긴급 대응 HYD-01 — AI가 묻습니다', 'description': 'x', 'is_read': True, 'created_at': T(18), 'link': '#/instances/c3_cooling.ask'}]
 class World:
     """브라우저 한 장이 말하는 서버: view = 고른 처리 건(V 의 장면), others = 목록에 함께 있을 장면, rows = 목록에만 있는 줄, extra = {길: 답}, down = 흐름 엔진이 답하지 않음, sent = 화면이 보낸 요청."""
-    def __init__(s, key): s.key = key; s.view = copy.deepcopy(V[key]) if key in V else None; s.down = False; s.sent = []; s.extra = {}; s.others = []; s.rows = []
+    def __init__(s, key):
+        s.key = key; s.view = copy.deepcopy(V[key]) if key in V else None; s.down = False; s.sent = []; s.extra = {}; s.others = []; s.rows = []
+        # 시각은 이 파일을 읽은 때(NOW)를 기준으로 센다. 시험 묶음이 길면 앞날로 둔 기한이 그 시험 차례에는 지나 있으므로, 남은 기한은 화면을 여는 지금부터 다시 센다(17분짜리 묶음에서 「2분 늦음」이 나왔다)
+        for w in (s.view or {}).get('workitems') or []:
+            if w.get('due_date') and w['due_date'] > T(0): w['due_date'] = (datetime.fromisoformat(w['due_date']) + (datetime.now(timezone.utc) - NOW)).isoformat().replace('+00:00', 'Z')
     def views(s): return [s.view] + [V[k] for k in s.others if V[k]['instance']['proc_inst_id'] != s.view['instance']['proc_inst_id']] if s.view else []
     def todo(s): return [w for v in s.views() for w in v['workitems'] if w['status'] == 'IN_PROGRESS' and v['instance']['status'] == 'RUNNING']
     def answer(s, route):

@@ -33,6 +33,33 @@ def test_진_안의_이유는_승인_카드와_처리_기록이_같은_함수로
     assert got == '납기에서 뒤짐 · 예측 유온 여유에서 앞섬'
 
 
+def test_값을_바꿔_승인한_뒤에도_그_안이_거는_정비의_이름은_AI가_낸_안들에서_찾는다():
+    """학생이 넣은 조치 방법은 화면의 이름 사전에 없다. 값을 바꿔 승인해 판단에 그 안 하나만 남으면, 정비의 이름이 승인한 안의 이름으로 바뀌었다."""
+    wash = {'id': 'skill:mine-wash', 'sopId': 'SOP-MINE-2', 'name': '필터 세척', 'actions': []}
+    night = {'id': 'skill:mine-night', 'sopId': 'SOP-MINE-1', 'name': '부하를 낮추고 야간 세척',
+             'actions': [{'kind': 'command', 'code': 'LOAD_SET', 'param': 'load_pct', 'value': 75}, {'kind': 'transaction', 'code': 'WO_CREATE', 'value': 'SOP-MINE-2'}]}
+    say = lambda d: run(FILES, "out(hydApprove.outlook({}, 'A', DATA.options[0], DATA, {}).lines.join(' '))", d)      # noqa: E731
+    first = {'options': [night, wash]}
+    assert '필터 세척 정비 요청을 등록합니다' in say(first) and say({'options': [night], 'original_decision': first}) == say(first)
+    # 자기 절차의 정비를 함께 거는 안: 할 일은 그 절차의 이름이다 — 바꾼 부하는 정비팀이 할 일이 아니다(업무 시스템에 등록되는 이름도 그렇다)
+    for value in ('SOP-MINE-1', None):
+        own = dict(night, actions=[night['actions'][0], dict(night['actions'][1], value=value)])
+        tuned = dict(own, name=own['name'] + '(부하 75 %로 바꿈)')
+        assert '부하를 낮추고 야간 세척 정비 요청을 등록합니다' in say({'options': [tuned], 'original_decision': {'options': [own, wash]}})
+
+
+@pytest.mark.parametrize('picked, tuned, chip, gap', [
+    ('fan', '', True, False), ('fan', '(팬 속도 70 %로 바꿈)', False, False), ('wash', '', False, True),
+], ids=['추천안 그대로', '추천안의 값을 바꿈', '다른 안'])
+def test_둘째_승인자의_표는_앞사람이_고른_안을_AI의_추천안이라고_하지_않는다(picked, tuned, chip, gap):
+    """앞사람이 예측을 다시 보고 승인하면 판단에는 그 안 하나만 남고 추천은 다시 매긴 1등이 된다. 표가 거기서 추천을 찾다 못 찾으면 첫 안을 추천으로 봐, AI 가 추천하지 않은 「쿨러 핀 세척」에 「추천안」이 붙었다."""
+    cards = {'fan': {'id': 'fan', 'name': '팬 최대 운전', 'feasible': True, 'score': 3.38, 'actions': []}, 'wash': {'id': 'wash', 'name': '쿨러 핀 세척', 'feasible': True, 'score': 2.18, 'actions': []}}
+    first = {'id': 'D-1', 'recommended': 'fan', 'options': list(cards.values()), 'explanation': 'AI 가 판단할 때의 설명'}
+    again = {**first, 'recommended': 'wash' if picked == 'fan' else 'fan', 'options': [dict(cards[picked], name=cards[picked]['name'] + tuned)], 'explanation': '다시 계산한 설명', 'original_decision': first}
+    text = run(FILES, r"out(hydApprove.choicesHtml(DATA.d, DATA.id, { pending: true, only: DATA.id }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))", {'d': again, 'id': picked})
+    assert ('추천안 ' in text.replace('추천안보다', '')) is chip and ('추천안보다 점수가 1.2 낮습니다' in text) is gap and 'AI 가 판단할 때의 설명' in text, text
+
+
 def test_판단_서비스가_고른_1순위는_AI_추천이_아니라_추천안_1순위와_규칙_문장으로_말한다():
     """J4 D1(2026-11-01): 순위는 판단 서비스(DMN 결정표 + 순위 식)가 결정론으로 계산하는데 화면이 「AI 에이전트 추천」 · 「에이전트 설명 전문」이라
     불렀다. 선례는 지금 지식에 있는 것만 세므로(승인해도 늘지 않게 고정) 실제 승인 이력처럼 읽히지 않게 그 사실을 적는다(독립 검증 2026-11-02).

@@ -1,7 +1,14 @@
 """처리 기록(it/portal/www/caseRecord.js hydRecord.build) — 처리 건 view 한 건으로 만든 단계 이야기의 차례 · 문장.
 node 에서 실제 화면 모듈을 차례대로 실어 build 를 부른다(DOM 없이 도는 부분)."""
-import pytest
+from copy import deepcopy
 
+import pytest
+from fastapi.encoders import jsonable_encoder
+
+from memory_world import COURSE, ME, fan, wash
+from procsvc import main
+from student_drawing import line
+from test_engine_scenes import order_and_ask_again, two_approvals, world      # noqa: F401 — world 는 pytest 가 이름으로 찾는 준비물이다
 from www_node import run
 
 FILES = ['ui.js', 'plainWords.js', 'trace.js', 'instanceSteps.js', 'approvalCard.js', 'resultReport.js', 'caseRecord.js', 'taskDetail.js']
@@ -441,6 +448,68 @@ def test_정비_요청_결과는_같은_말을_두_번_적지_않고_업무_시�
     assert link == 'process' and '업무 시스템 기록에서 보기' in text
     text, link = card({'outcome': '반려', 'verdict': 'rejected', 'title': 'HYD-01 냉각 조치 결과', 'summary': '담당자가 반려했습니다'})
     assert link is None and '업무 시스템 기록' not in text, text
+
+
+@pytest.mark.parametrize('option, values, ranked_now, said, picked', [
+    ('skill:fan-max', None, None, '‘팬 최대 운전’을 추천안 그대로 승인했습니다', '팬 최대 운전 (추천안)'),
+    ('skill:fin-wash', None, None, '‘쿨러 핀 세척’을 추천안 대신 골라 승인했습니다', '쿨러 핀 세척 (추천안과 다름)'),
+    ('skill:fan-max', {'fan_pct': 70}, 'skill:fin-wash', '추천안의 값을 바꿔 ‘팬 최대 운전(팬 속도 70 %로 바꿈)’을 승인했습니다', '팬 최대 운전(팬 속도 70 %로 바꿈)'),
+    ('skill:fan-max', {'fan_pct': 100}, 'skill:fin-wash', '‘팬 최대 운전’을 추천안 그대로 승인했습니다', '팬 최대 운전 (추천안)'),
+], ids=['추천안 그대로', '다른 안', '값을 바꿈', '값은 그대로 예측만 다시 봄'])
+def test_승인_줄은_추천안을_어떻게_했는지를_승인한_순간부터_끝까지_같은_말로_한다(world, option, values, ranked_now, said, picked):      # noqa: F811
+    """2026-12-26 9회차: 팬 속도를 100 %에서 70 %로 바꿔 승인하면 승인 줄이 4초쯤 「추천안 그대로 승인했습니다」라고 했다가 「추천안 대신 골라 승인했습니다」로 바뀌었다. 화면이 견주던 판단 기록은
+    승인이 처리되면 다시 계산한 판으로 바뀌고, 그 판의 추천은 바꾼 값으로 다시 매긴 순위라 다른 안이 된다. 승인한 순간 · 처리된 뒤 · 화면이 판단을 다시 읽은 뒤를 진짜 엔진으로 차례로 본다."""
+    steps = COURSE['c3_cooling'][2]['tasks']
+    world.deploy(*line('Process_1', '내 쿨러 흐름', 'COOLER_DEGRADATION', steps['T_agent'], steps['T_approve'], []))
+    c = world.alert()
+    fan_card = fan()
+    fan_card['actions'][0].update(param='fan_pct', min=30)
+    c.judge([fan_card, wash()])
+    world.ranked_now, wi, did = ranked_now, c.row('승인'), c.values['decision_id']
+    review = world.rt.preview_choice(wi['id'], did, option, values)['id'] if values else None
+
+    def row(decision):
+        """진행 상황의 승인 줄 문장과, 그 줄을 눌러 여는 판의 「고른 안」 칸."""
+        return run(FILES, """const s = hydRecord.build(DATA.v, { agents: [], people: [{ id: 'user:me', name: '담당자' }], decision: DATA.d }, []).steps.find(x => x.type === 'approve');
+          out({ said: s.sentence, picked: (/고른 안<\\/dt><dd[^>]*>(.*?)<\\/dd>/.exec(s.sections[0].body) || [])[1] })""", jsonable_encoder({'v': c.view, 'd': decision}))
+    seen = deepcopy(main.book[did])                                                              # 승인하기 전에 화면이 읽어 둔 판단
+    world.rt.select(wi['id'], did, option, ME, 'role:operator', '', review_id=review, deliver=False)
+    waiting = row(seen)
+    world.tick()
+    assert c.view['approvals'][0]['status'] == 'DELIVERED' and main.book[did]['chosen'] == option
+    told = [waiting, row(seen), row(main.book[did])]
+    assert all(said in x['said'] for x in told) and {x['picked'] for x in told} == {picked}, told
+
+
+def test_AI_단계의_추천과_후보_비교는_그_뒤에_사람이_무엇을_하든_AI가_낸_그대로_남는다(world):      # noqa: F811
+    """승인할 때마다 판단 기록은 미리 본 판으로 바뀐다 — 두 사람이 차례로 값을 다시 보면 AI 가 낸 판은 두 겹 안에 있고, 정비 요청을 낸 뒤 되돌아온 승인은 새 번호(…-2)의 판단으로 묻는다. 화면이 한 겹만
+    열어 보고 번호만 견줘, 후보 비교가 「판단 기록과 맞지 않아 … 표시하지 않습니다」로 사라지거나, 한 적 없는 「단계를 다시 수행해 판단이 바뀌었습니다」를 말했다."""
+    c = order_and_ask_again(world)
+    main.book[c.did]['options'][0]['actions'][0].update(param='fan_pct', min=30)
+    world.ranked_now = 'skill:fan-80'
+
+    def said():
+        return run(FILES, """const s = hydRecord.build(DATA.v, { agents: [], people: [], decision: DATA.d }, []).steps.find(x => x.type === 'agent');
+          out([s.sections.filter(x => x && /^후보 비교/.test(x.title)).map(x => x.title + (/cr-gapline/.test(x.body) ? ' — ' + x.body : '')).join(), s.sentence.replace('당시', '').trim()])""",
+                   jsonable_encoder({'v': c.view, 'd': main.book[c.values['decision_id']]}))
+    told = [said()]
+    for step, role in (('승인', 'role:operator'), ('팀장 승인', 'role:maint-mgr')):
+        c.approve(step, 'skill:fan-max', role, values={'fan_pct': 70})
+        told.append(said())
+    world.ack()
+    world.settle()
+    assert c.values['decision_id'] == c.did + '-2' and c.status('승인') == 'IN_PROGRESS'          # 정비 요청을 이미 냈으므로 새 번호로 다시 묻는다
+    told.append(said())
+    assert told == [['후보 비교 2', '조치 후보 2개를 비교해 ‘팬 최대 운전’을 추천했습니다.']] * 4, told
+
+
+def test_둘째_승인자의_줄은_안을_고른_사람처럼_말하지_않는다(world):      # noqa: F811
+    """뒤의 승인자는 앞사람이 고른 그 안을 승인하거나 반려할 뿐인데, 그 줄에도 「추천안 대신 골라 승인했습니다」가 붙었다."""
+    c = two_approvals(world, over=100)
+    c.approve('구매 담당 승인', 'skill:buy-cheap', 'role:purchasing')
+    c.approve('구매팀장 승인', 'skill:buy-cheap', 'role:purchasing-mgr')
+    said = run(FILES, """out(hydRecord.build(DATA, { agents: [], people: [{ id: 'user:me', name: '담당자' }] }, []).steps.filter(x => x.type === 'approve').map(x => x.sentence))""", jsonable_encoder(c.view))
+    assert [s.split('가 ', 1)[1] for s in said] == ['‘씰 키트 구매’를 추천안 대신 골라 승인했습니다.', '‘씰 키트 구매’를 승인했습니다.'], said
 
 
 def test_승인_전에_닫혀_취소된_단계는_멈춤이_아니라_보통_색의_취소이고_까닭은_한국어로_한_번만_말한다():
