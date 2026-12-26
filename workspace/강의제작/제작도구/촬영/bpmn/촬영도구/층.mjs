@@ -13,9 +13,9 @@ export function 층(손, ctx, 사진폴더, 끝화면길, 화면) {
     // 포털의 옆 판 · 창(dialog.showModal)은 브라우저의 맨 위 층에 그려져 z-index로는 이기지 못한다. 그런 창이 떠 있을 때만 이 층도 맨 위 층(popover)으로 올린다
     if (document.querySelector('dialog:modal')) { r.popover = 'manual'; Object.assign(r.style, { width: 'auto', height: 'auto', margin: '0', border: '0', padding: '0', background: 'transparent' }); if (r.matches(':popover-open')) r.hidePopover(); r.showPopover(); } else if (r.popover) r.removeAttribute('popover');
     const 칸 = (id, css, 앞) => { let e = r.querySelector('#hyd-' + id); if (!e) { e = document.createElement('div'); e.id = 'hyd-' + id; e.style.cssText = css; 앞 ? r.prepend(e) : r.append(e); } return e; };
-    if (일 === '사진') {
-      const e = 칸('photo', 'position:absolute;inset:0;background:#fff;z-index:3'); const i = new Image(); i.src = 값.src; i.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
-      return i.decode().then(() => { if (값.녹임) { i.style.opacity = 0; e.append(i); i.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 값.녹임, fill: 'forwards' }); setTimeout(() => { [...e.children].forEach(c => c !== i && c.remove()); i.style.opacity = 1; }, 값.녹임 + 40); } else { e.replaceChildren(i); } return true; });
+    if (일 === '사진') {      // 사진이 다 풀린 뒤에 칸을 붙이고, 칸에는 바탕을 칠하지 않는다 — 흰 칸을 먼저 깔았더니 풀리는 0.01 ~ 0.06초가 온통 하얗게 찍히고, 첫 사진의 녹임이 앞 화면이 아니라 흰색에서 떠올랐다(2026-12-26, 열두 편에 45곳)
+      const i = new Image(); i.src = 값.src; i.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+      return i.decode().then(() => { const e = 칸('photo', 'position:absolute;inset:0;z-index:3'); if (값.녹임) { i.style.opacity = 0; e.append(i); i.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 값.녹임, fill: 'forwards' }); setTimeout(() => { [...e.children].forEach(c => c !== i && c.remove()); i.style.opacity = 1; }, 값.녹임 + 40); } else { e.replaceChildren(i); } return true; });
     }
     if (일 === '사진끄기') { r.querySelector('#hyd-photo')?.remove(); return true; }
     if (일 === '오른쪽') {      // 그림 밑의 빈 칸은 바탕색을 직접 칠한다(굴린 자리의 바탕을 크롬이 다시 칠하지 않아 밑의 페이지가 비쳤다)

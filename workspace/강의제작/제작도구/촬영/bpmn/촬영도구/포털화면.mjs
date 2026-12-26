@@ -158,7 +158,8 @@ export class 흐름그림 {
       let L = await Promise.all(물음들.map(q => this.재기(q))); if (!L[0].뿌리.startsWith('dialog')) { await this.포.보이기({ css: L[0].뿌리 + ' .flow-canvas' }, .5); L = await Promise.all(물음들.map(q => this.재기(q))); }
       const 칸 = L[0].칸, u = 감싸(L.flatMap(r => [r.상자, r.닿은, r.이름표].filter(Boolean))); if (안에(u, 칸)) return L; if (u.w > 칸.w - 12 || u.h > 칸.h - 12) throw Error('한 번에 보이기에는 그림 칸보다 넓다: ' + 물음들.map(q => q.이름).join(' · '));
       const 갈 = (a, w, c, W) => (a < c ? c - a + 14 : a + w > c + W ? c + W - a - w - 14 : 0), dx = 갈(u.x, u.w, 칸.x, 칸.w), dy = 갈(u.y, u.h, 칸.y, 칸.h), x = 칸.x + (dx < 0 ? 칸.w - 30 : 30), y = 칸.y + (dy < 0 ? 칸.h - 46 : 30);
-      await this.포.p.mouse.move(x, y); await this.포.p.mouse.down(); await this.포.p.mouse.move(Math.max(칸.x + 6, Math.min(칸.x + 칸.w - 6, x + dx)), Math.max(칸.y + 6, Math.min(칸.y + 칸.h - 6, y + dy))); await this.포.p.mouse.up(); await this.포.쉼(250);
+      const 고름막기 = 끔 => this.포.손.진짜.evaluate(([뿌리, 끔]) => { const e = document.querySelector(뿌리 + ' .flow-canvas'); if (e) e.style.userSelect = 끔 ? 'none' : ''; }, [L[0].뿌리, 끔]);      // 그림을 끄는 동안 이름들이 파랗게 선택되지 않게
+      await 고름막기(true); await this.포.p.mouse.move(x, y); await this.포.p.mouse.down(); await this.포.p.mouse.move(Math.max(칸.x + 6, Math.min(칸.x + 칸.w - 6, x + dx)), Math.max(칸.y + 6, Math.min(칸.y + 칸.h - 6, y + dy))); await this.포.p.mouse.up(); await 고름막기(false); await this.포.쉼(250);
     }
     throw Error('그림을 끌어도 칸 안에 들어오지 않는다: ' + 물음들.map(q => q.이름).join(' · '));
   }
@@ -181,7 +182,15 @@ export class 흐름그림 {
     if (!await this.포.손.진짜.evaluate(([뿌리, dx, dy]) => { const h = [...document.querySelectorAll(뿌리 + ',' + 뿌리 + ' *')].find(e => e._flow?.D?.viewer); h?._flow.D.viewer.get('canvas').scroll({ dx, dy }); return !!h; }, [L[0].뿌리, 갈(u.x, u.w, 칸.x, 칸.w), 갈(u.y, u.h, 칸.y, 칸.h)])) throw Error('뒤에서 옮길 흐름 그림을 찾지 못했다');
   }
   // [−]를 눌러 처음부터 끝까지 한눈에 들어오게 줄인다(왼쪽 끝 기호, 오른쪽 끝 기호)
-  async 줄여보기(처음, 끝) { for (let k = 0; k < 6; k++) { const [a, b] = await Promise.all([처음, 끝].map(이름 => this.재기({ 이름 }))), u = 감싸([a.상자, b.상자, a.이름표, b.이름표].filter(Boolean)); if (u.w < a.칸.w - 40) break; await this.포.누르기({ css: a.뿌리 + ' [data-flow-zoom="-1"]' }); } return this.둘레(처음, 끝); }
+  async 줄여보기(처음, 끝) { for (let k = 0; k < 6; k++) { const [a, b] = await Promise.all([처음, 끝].map(이름 => this.재기({ 이름 }))), u = 감싸([a.상자, b.상자, a.이름표, b.이름표].filter(Boolean)); if (u.w < a.칸.w - 40) break; await this.포.누르기({ css: a.뿌리 + ' [data-flow-zoom="-1"]' }); } await this.#가운데로(); return this.둘레(처음, 끝); }
+  // 줄인 그림을 칸 가운데에 놓는다(끌지 않는다). 레인까지 다 들어가면 레인째, 아니면 기호들만. 처리 건의 그림 칸은 앞에 뜬 카드에 따라 낮아져, 그냥 두면 맨 위 기호가 칸 밖으로 나간다
+  async #가운데로() {
+    const { 뿌리 } = await this.재기(); const 됨 = await this.포.손.진짜.evaluate(뿌리 => {
+      const h = [...document.querySelectorAll(뿌리 + ',' + 뿌리 + ' *')].find(e => e._flow?.D?.viewer); if (!h) return false; const v = h._flow.D.viewer, c = v.get('canvas'), b = c.viewbox(), 레인 = e => /Participant|Lane/.test(e.type), 다 = v.get('elementRegistry').filter(e => !e.waypoints && e.parent && Number.isFinite(e.x) && !e.hidden);
+      const 둘 = L => { const x = Math.min(...L.map(e => e.x)), y = Math.min(...L.map(e => e.y)); return { x, y, w: Math.max(...L.map(e => e.x + e.width)) - x, h: Math.max(...L.map(e => e.y + e.height)) - y }; }, 기호 = 둘(다.filter(e => !레인(e))), 판 = 다.some(레인) ? 둘(다.filter(레인)) : 기호, 틈 = 12 / b.scale;
+      const X = 판.w + 틈 <= b.width ? 판 : 기호, Y = 판.h + 틈 <= b.height ? 판 : 기호; c.viewbox({ x: X.x + X.w / 2 - b.width / 2, y: Y.y + Y.h / 2 - b.height / 2, width: b.width, height: b.height }); getSelection().removeAllRanges(); return true; }, 뿌리);      // 앞에서 끌다 선택된 이름이 있으면 줄인 그림에 파랗게 남는다
+    if (!됨) throw Error('가운데로 옮길 흐름 그림을 찾지 못했다'); await this.포.쉼(150);
+  }
   // [전체 흐름]을 눌러 큰 창으로 편다 · 닫는다
   async 전체() { const { 뿌리 } = await this.재기(); await this.포.누르기({ css: 뿌리 + ' [data-flow-all]' }); await this.포.될때까지(() => document.querySelectorAll('dialog.flow-dialog[open] .djs-shape').length > 1 && !document.querySelector('dialog.flow-dialog .flow-wait'), null, 15, '전체 흐름이 그려지기'); await this.포.쉼(500); }
   async 전체닫기() { await this.포.누르기({ css: 'dialog.flow-dialog [data-fd-close]' }); await this.포.될때까지(() => !document.querySelector('dialog.flow-dialog'), null, 5, '전체 흐름이 닫히기'); }

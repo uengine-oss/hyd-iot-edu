@@ -67,6 +67,7 @@ export const 화면들 = g => { const 포 = g.포털, 됨 = (f, a, 초, 말) => 
     칸: async 이름 => { const n = await g.손.진짜.evaluate(t => [...document.querySelectorAll('#todoPanel .rd-checks > li')].findIndex(e => e.querySelector('h5').textContent.replace(/\s/g, '').startsWith(t.replace(/\s/g, ''))), 이름); if (n < 0) throw Error(`인계안에 「${이름}」 칸이 없다`); return { css: `#todoPanel .rd-checks > li:nth-child(${n + 1})` }; },
     글: async function (이름, 구절) { return { css: (await this.칸(이름)).css + ' :is(.rd-lines > li, .rd-text, p)', 구절, 째: 0 }; },
     줄: async function (이름, 글) { return { css: (await this.칸(이름)).css + ' :is(.rd-lines > li, .rd-text, p)', 글, 째: 0 }; },
+    요약: (글, 꼴) => ({ css: ':is(.rd-lines > li, .rd-text)', 안: '#todoPanel .rd-sec', 안제목: ['h4', '인계안 요약'], 째: 0, ...(꼴 === '줄' ? { 글 } : { 구절: 글 }) }),      // 맨 위 「인계안 요약」에서 구절이 든 줄 · 구절
     제출: async () => { const 앞 = await g.손.진짜.evaluate(() => document.querySelector('#todoPanel section.turn h3')?.textContent || ''); await 누름(g, { css: '#tdDone' }); await 됨(앞 => { const m = document.querySelector('#todoPanel .turn-msg[data-tone="danger"]'); if (m) throw Error('제출하지 못했다 — ' + m.textContent.trim()); const h = document.querySelector('#todoPanel section.turn h3'); return !document.querySelector('#todoPanel [data-turn-busy]') && (!h || h.textContent !== 앞) && scrollY < 2; }, 앞, 45, '제출이 넘어가기'); await 포.쉼(400); },
   },
   // ── 진행 상황의 한 줄을 누르면 열리는 옆 판
