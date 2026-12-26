@@ -296,7 +296,9 @@ def test_지금_넣은_글이_저장된_실행의_입력과_다르면_멈추지_
     text = c.notice() or ''
     if said:
         assert '재생' not in text and '준비' not in text, text          # 막힌 행동이 아니다 — 재생 사정을 말하지 않고 사실만(2026-11-20)
-        assert f'작업 메모: AI가 글을 쓸 때 「{recorded}」, 지금 「{MEMO}」.' in text, text
+        line = ' '.join(recorded.split())                      # 여러 줄 메모는 한 줄로, 긴 메모는 앞부분만 옮겨 적는다
+        shown = line if len(line) <= ai_replay.TYPED_SHOWN else line[:ai_replay.TYPED_SHOWN] + '…'
+        assert f'작업 메모: AI가 글을 쓸 때 「{shown}」, 지금 「{MEMO}」.' in text, text
         assert not FORBIDDEN.search(text) and not WORKER_TALK.search(text) and 'work_notes' not in text, text
     else:
         assert '작업 메모' not in text and '기준 시각' not in text, text
@@ -491,13 +493,15 @@ def test_다시_수행한_단계는_저장된_첫_실행을_이_처리_건의_�
 
 
 def test_녹화와_다른_설비의_처리_건은_바꿔_끼우지_않고_멈춘다(tmp_path, tool_servers):
-    """B-04: 녹화의 HYD-01 실측을 HYD-02 의 사실처럼 보이지 않는다."""
+    """B-04: 녹화한 설비의 실측을 다른 설비의 사실처럼 보이지 않는다."""
     doc = COURSE_LIB.load(ai_replay.course_key('handover/draft-1', ''))
-    inputs = dict(doc['runs'][0]['context']['inputs'], asset='HYD-02')
+    recorded = doc['runs'][0]['context']['inputs']['asset']
+    other = 'HYD-02' if recorded == 'HYD-01' else 'HYD-01'
+    inputs = dict(doc['runs'][0]['context']['inputs'], asset=other)
     wd, _ = workdir_for(tmp_path, doc['runs'][0], tool_servers, inputs=inputs)
     with pytest.raises(NotRecorded) as caught:
         play(claim(slot='handover/draft-1', step=doc['step']), wd)
-    assert '설비 HYD-01' in str(caught.value) and 'HYD-02' in str(caught.value)
+    assert f'설비 {recorded}' in str(caught.value) and other in str(caught.value)
 
 
 @pytest.mark.parametrize('change', [
@@ -866,7 +870,8 @@ def test_같은_요청_저장은_판단을_계산한_지식이_바뀌면_권장�
     assert COURSE_LIB.file_of(key).exists()
 
 
-KG_SLOT = 'handover/draft-2'      # 저장분이 지식 지도 조회(매뉴얼 절에서 설비 이력 번호 hi-01 찾기 — 그때 0건)를 한 교대 인계안
+KG_SLOT = 'handover/draft-2'
+KG_READ = "MATCH (s:ManualSection) WHERE s.ref STARTS WITH 'HI-01' RETURN s.id AS id, s.title AS title"      # 매뉴얼 절에서 설비 이력 번호 찾기 — 시작이 끝난 그래프에는 없다
 
 
 @pytest.mark.parametrize('change', ['같은 지식', '바뀐 지식', '다시 조회하지 못함'])
@@ -877,9 +882,18 @@ def test_같은_요청_저장은_그_실행이_읽은_지식_지도가_지금과
     늘 다르다)의 차이는 버리지 않고 알린다. 실제 저장분을 이 PC 의 실제 도구 서버와 시작이 끝난 그래프로: 같은 지식 → 다시 쓴다, 그 번호가 든 매뉴얼
     절이 생긴 지식 → 버린다, 그 조회가 이 PC 에서 오류(없는 함수)라 견주지 못함 → 버린다. 수업 녹화(키 없는 PC)는 같은 상황에서 멈추지 않고 알린다."""
     import copy
+    from conftest import without_graph
+    from procsvc import mcp_check
     doc = copy.deepcopy(COURSE_LIB.load(ai_replay.course_key(KG_SLOT, '')))
-    run = doc['runs'][0]
-    read = next(e for e in run['events'] if e['kind'] == 'tool_start' and e.get('tool') == 'mcp__neo4j__read_neo4j_cypher')
+    run = without_graph(doc['runs'][0])                    # 저장분의 지식 지도 조회는 뜬 PC의 지식이라, 이 시험이 정한 조회 하나로 바꾼다(앞선 실행 때 0건)
+    asked = mcp_check.call(mcp_check.normalize({'url': tool_servers['neo4j']}), 'read_neo4j_cypher', {'query': KG_READ}, max_chars=1_000_000)['result']['text']
+    assert ai_replay._table(asked) == ([], []), asked
+    start = next(e for e in run['events'] if e['kind'] == 'tool_start' and e.get('tool') == 'mcp__enterprise__query')
+    end = next(e for e in run['events'] if e['kind'] == 'tool_end' and e['tool_use_id'] == start['tool_use_id'])
+    read = dict(start, tool='mcp__neo4j__read_neo4j_cypher', tool_input={'query': KG_READ}, tool_use_id='call_kg')
+    at = run['events'].index(start)
+    run['events'][at:at] = [read, dict(end, tool=end.get('tool') and read['tool'], text=asked, tool_output=asked, tool_use_id='call_kg')]
+    doc['runs'] = [run]
     if change == '바뀐 지식':
         course_graph.query("CREATE (:ManualSection {id: 'ms:test-hi-01', ref: 'HI-01.1', title: '설비 이력 HI-01', excerpt: '시험으로 넣은 절'})")
     elif change == '다시 조회하지 못함':            # 뜬 PC 에서는 된 조회가 이 PC 에서는 오류 — 저장된 결과(0건)는 그대로

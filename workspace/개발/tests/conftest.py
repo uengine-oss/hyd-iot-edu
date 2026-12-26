@@ -1602,7 +1602,8 @@ def rejected_first_replay(tmp_path):
             doc = json.load(f)
         if (doc['slot'], doc['case']) != ('handover/draft-1', ''):
             continue
-        good = dict(doc['runs'][-1], result_file=plainly(doc['runs'][-1]['result_file']))      # 다시 쓰게 하는 길(handover.raw_words)이 둘째 실행을 먼저 쓰지 않게
+        full = doc['runs'][0]      # 조회를 모두 담은 첫 실행 — 돌려보내져 이어 낸 실행에는 고친 글만 있고 조회가 없다
+        good = dict(full, result_file=plainly(full['result_file']))      # 다시 쓰게 하는 길(handover.raw_words)이 둘째 실행을 먼저 쓰지 않게
         bad = copy.deepcopy(good)
         result = json.loads(bad['result_file'])
         result['checks'][0]['evidence_indices'] = [len(result['evidence'])]       # 근거 목록 밖 번호
@@ -1636,6 +1637,18 @@ def plainly(result_file):
     result['handover_summary'] = clean(result['handover_summary'])
     result['checks'] = [dict(c, finding=clean(c['finding']), next_action=clean(c['next_action'])) for c in result['checks']]
     return json.dumps(result, ensure_ascii=False)
+
+
+def without_graph(run):
+    """녹화 실행에서 지식 지도 조회와 그것을 든 근거를 뺀 것. 「같은 요청 저장」은 그 실행이 읽은 지식 지도가 지금과 다르면 버리므로(ai_replay.check_read), 녹화한 PC의 지식을 읽은
+    답을 그대로 쓰면 다른 것을 재는 시험이 저장된 답의 내용에 걸린다."""
+    graph = lambda name: str(name or '').removeprefix('mcp__').startswith('neo4j')
+    calls = {e['tool_use_id'] for e in run['events'] if e['kind'] == 'tool_start' and graph(e.get('tool'))}
+    result = json.loads(run['result_file'])
+    kept = [i for i, e in enumerate(result['evidence']) if not graph(e['tool'])]
+    result['evidence'] = [result['evidence'][i] for i in kept]
+    result['checks'] = [dict(c, evidence_indices=[kept.index(i) for i in c['evidence_indices'] if i in kept] or [0]) for c in result['checks']]
+    return dict(run, events=[e for e in run['events'] if e.get('tool_use_id') not in calls], result_file=json.dumps(result, ensure_ascii=False))
 
 
 def model_turns(run):

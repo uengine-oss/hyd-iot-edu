@@ -89,7 +89,7 @@ def handover(r, monkeypatch):
 def test_17_제공_교대_그림을_가져와_내_에이전트를_고르고_등록하고_시작한다(R, monkeypatch):
     monkeypatch.setattr(cr, 'agents', lambda r: [{'id': MINE, 'name': '교대 인수인계 my_shift_handover'}])
     handover(R, monkeypatch); assert not failed(R, '한 처리 건 시작'), failed(R)
-    sent = R.repo.started; assert sent['definition_id'] == 'ShiftHandover' and sent['variables']['asset'] == 'HYD-01' and sent['variables']['shift_label'] == '다음 교대' and sent['variables']['as_of'][-6] in '+-'
+    sent = R.repo.started; assert sent['definition_id'] == 'ShiftHandover' and sent['variables']['asset'] == cr.HANDOVER_ASSET and sent['variables']['shift_label'] == '다음 교대' and sent['variables']['as_of'][-6] in '+-'
     saved = R.repo.drafts['ShiftHandover']['mapping']['tasks']; assert [saved[k]['agent'] for k in ('task_draft', 'task_draft_r2', 'task_draft_r3')] == [MINE] * 3
 
 

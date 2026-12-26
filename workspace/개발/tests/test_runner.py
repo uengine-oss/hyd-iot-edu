@@ -9,7 +9,7 @@ import psycopg
 import pytest
 from psycopg.rows import dict_row
 
-from conftest import OPERATOR, rejected_first_replay, RELAY_KEY, SERVER_SECRET, RecordedCli, ask_question, definition_version, events_of, model_turns, plainly, recording, start_handover, task_of
+from conftest import OPERATOR, rejected_first_replay, RELAY_KEY, SERVER_SECRET, RecordedCli, ask_question, definition_version, events_of, model_turns, plainly, recording, start_handover, task_of, without_graph
 from procsvc import inbox
 
 
@@ -91,7 +91,7 @@ RAW = '야간 정비 시간에 잡혀 있습니다(window_starts_at 2026-03-03T1
 
 def _raw_run():
     """요약에 열 이름이 남은 인계안을 낸 실행(2026-12-26 11회차에 실제 AI 가 쓴 꼴)."""
-    run = recording('handover/draft-1')['runs'][0]
+    run = without_graph(recording('handover/draft-1')['runs'][0])
     return dict(run, result_file=json.dumps(dict(json.loads(plainly(run['result_file'])), handover_summary=RAW), ensure_ascii=False))
 
 
@@ -187,7 +187,7 @@ SAME = dict(asset=recording('handover/draft-1')['runs'][0]['context']['inputs'][
 def test_인계안을_쓰는_법이_바뀐_새_판은_앞선_판의_글을_다시_내지_않는다(course, worker, relay, monkeypatch):
     """같은 요청이면 앞선 결과를 다시 낸다 — 쓰는 법을 고친 뒤에도 같은 요청으로 보면, 고치기 전의 글이 그대로 다시 나온다."""
     from worker import prompt
-    run = recording('handover/draft-1')['runs'][0]
+    run = without_graph(recording('handover/draft-1')['runs'][0])
 
     def calls():
         inst = course.rt.start_definition('shift_handover', definition_version('shift_handover_v1.json'), 'handover:' + uuid.uuid4().hex, values=SAME)
