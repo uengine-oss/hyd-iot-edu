@@ -305,6 +305,18 @@
       "layout": "skill"
     },
     {
+      "id": "integrated-07-office-agent",
+      "course": "통합반",
+      "session": "온라인 07회차",
+      "title": "회사 다니는 사람의 금요일: 아침 브리핑과 주간 보고서를 맡는 업무 에이전트",
+      "version": "v1-lab",
+      "folder": "office-agent-lab",
+      "path": "workspace/강의제작/산출물/통합반/실습/07회차/랩/office-agent-lab.zip",
+      "sha256": "693bb7f3f6566ecc0c4347516512244c9d085a3af4deba6d5aaf73e086e7668c",
+      "guide_web": "7-2",
+      "layout": "project"
+    },
+    {
       "id": "integrated-07-quiz-agent",
       "course": "통합반",
       "session": "온라인 07회차",

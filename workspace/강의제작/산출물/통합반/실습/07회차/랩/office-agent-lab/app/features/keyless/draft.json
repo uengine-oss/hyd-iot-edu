@@ -1,0 +1,8 @@
+{
+  "_": "키 없이 지메일 초안 하나를 만들 값 — 「초안만」 범위로 로그인한 뒤 python run.py call gmail create_draft @app/features/keyless/draft.json. 보내지는 않는다",
+  "to": [
+    "teamlead@example.com"
+  ],
+  "subject": "주간 보고 — 12/7~12/11",
+  "body": "팀장님, 이번 주 주간 보고입니다. 드라이브의 「주간 보고 — 연습」 문서를 공유드립니다."
+}

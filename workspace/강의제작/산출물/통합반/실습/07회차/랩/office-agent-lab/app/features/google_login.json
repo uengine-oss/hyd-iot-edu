@@ -1,0 +1,4 @@
+{
+  "_": "구글 로그인 설정 — scopes = 로그인할 때 청할 범위의 주소 목록(https://www.googleapis.com/auth/… 꼴). 사용자가 말한 범위 이름을 그대로 적는다 — 새로 생긴 범위는 AI가 모를 수도 있다. 바꾸면 python run.py login google로 다시 로그인한다",
+  "scopes": []
+}
