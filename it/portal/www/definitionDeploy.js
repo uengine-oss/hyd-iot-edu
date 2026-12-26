@@ -2,7 +2,7 @@
    자리: 흐름 화면에서 고른 흐름의 「판본 · 배포」 접기(index.html view-flows 의 #definitionDeployPanel — 안은 이 파일이 그린다), 배포 창(#flowDeploy — 어느 흐름이 받던 경보를
         가져오는지 말하고 사유를 묻는다), 화면 머리의 더 보기 메뉴가 여는 옆 판의 「경보별 운영 흐름」 표(#deployRoutes).
    어느 흐름을 보일지는 흐름 화면(flows.js)이 목록에서 고른 것이다 — select(정의). 이 파일에는 흐름을 고르는 칸이 없다.
-   끝나면 hyd:deployed({ id, title, body })를 알린다 — 흐름 화면이 그 말을 머리 아래에 남기고 목록 · 다음 할 일을 새로 읽는다.
+   끝나면 흐름 화면(hydFlows.deployed)이 목록 · 다음 할 일을 새로 읽고, 다 읽은 뒤에 창을 닫으며 그 말을 머리 아래에 남긴다.
    API: GET /api/process/definitions/{id}/versions · GET …/{id}/compare?from_version&to_version · POST …/{id}/deploy · POST …/{id}/rollback ·
         POST /api/flows/{id}/withdraw · GET /api/flows/deployments · GET /api/flows/deploy-compare
    화면 기준: process-gpt-vue3 ProcessDefinitionVersionManager(판본 목록 · 반영 버전 표시 · 반영 요청) · VersionComparison(바뀐 요소 목록). */
@@ -148,10 +148,11 @@
     try {
       const out = A.mode === 'withdraw' ? await postJ(`${API.process}/api/flows/${encodeURIComponent(A.id)}/withdraw`, { by, reason })
         : await postJ(base(A.id) + '/' + A.mode, A.mode === 'deploy' ? { by, reason, version: A.version } : { by, reason });
-      delete D.reason[A.key]; D.ask = null; D.diff = null; $d('flowDeploy').close();
+      delete D.reason[A.key]; D.diff = null;
       const body = A.mode === 'withdraw' ? out.message : `다음 ${names(A.patterns)} 경보부터 이 판본으로 처리 건이 열립니다. 이미 열린 처리 건은 열릴 때의 흐름과 판본으로 끝납니다.`;
-      window.dispatchEvent(new CustomEvent('hyd:deployed', { detail: { id: A.id, title: T.done(A.version), body } }));
-      await refresh();
+      // 새 상태를 다 읽을 때까지 창은 「배포 중 · n초」인 채로 둔다 — 먼저 닫고 알리면 「배포했습니다」 아래에 「아직 배포하지 않았습니다」와 [배포]가 읽는 동안 함께 보여, 한 번 더 누르게 된다(2026-12-26)
+      await window.hydFlows.deployed(A.id, T.done(A.version), body, refresh);
+      if (D.ask === A) { D.ask = null; $d('flowDeploy').close(); }
     } catch (e) { err.innerHTML = UI.errorBlock(T.fail, e.message); }
     finally { end(false); }
   }

@@ -838,16 +838,14 @@
       const r = await call('POST', `/api/flows/${encodeURIComponent(D.id)}/register`, { mapping: D.mapping, by: meId() });
       const direct = startKind(itemOf(D.id)) === 'direct';
       forgetVersion(D.id);
+      await reread(D.id);      // 새 화면을 읽은 뒤에 알린다 — 먼저 알리면 「[판본 배포]를 눌러야」라고 하는데 그 단추가 아직 없다
       say(okBox(`판본 ${r.version}${josa(String(r.version), '을/를')} 등록했습니다`, h(direct ? '사람이 직접 시작하는 흐름이라 배포 없이 바로 쓸 수 있습니다. [처리 건 시작]을 누르세요.' : `아직 경보를 받지 않습니다. [판본 ${r.version} 배포]를 눌러야 다음 경보부터 이 판본으로 처리 건이 열립니다.`)));
-      await reread(D.id); await window.hydDefinitionDeploy.reload(D.id);
+      await window.hydDefinitionDeploy.reload(D.id);
     } catch (e) { say(failBox('판본을 등록하지 못했습니다', e.message)); if (D && !D.error) await open(D.id); }
   }
   const forgetVersion = id => { [...S.defCache.keys()].forEach(k => { if (k.startsWith(id + '@')) S.defCache.delete(k); }); };
-  window.addEventListener('hyd:deployed', async e => {      // 배포 창(definitionDeploy.js)이 배포 · 되돌리기 · 내리기를 끝냈다
-    if (!S.el || !S.list) return;
-    if (e.detail && e.detail.id === S.sel) say(okBox(e.detail.title, h(e.detail.body || '')));
-    if (e.detail) await reread(e.detail.id);
-  });
+  // 배포 창(definitionDeploy.js)이 배포 · 되돌리기 · 내리기를 끝냈다: 목록 · 머리 · 판본 접기(refresh)를 새로 읽고, 그 말은 새 화면과 함께 보인다
+  async function deployed(id, title, body, refresh) { await Promise.all([reread(id), refresh()]); if (id === S.sel) say(okBox(title, h(body || ''))); }
   window.addEventListener('hyd:deploy-status', () => { if (!S.el || S.importing || !S.list) return; const st = window.hydDefinitionDeploy.status(); if (st) S.starts[st.id] = st.alert_entry ? 'alert' : 'direct'; renderList(); drawHead(); drawSteps(); });
 
   // ---------------------------------------------------------------- 가져오기
@@ -1039,6 +1037,6 @@
     if (e.detail.scope !== 'deploy') { forget(); S.sel = null; S.importing = false; S.imp = null; S.note = ''; }
     await loadCatalog(); await loadList(); window.hydDefinitionDeploy.reload();
   });
-  // pick(흐름 id): 다른 화면이 이 화면을 그 흐름을 고른 채 열 때 부른다(화면을 여는 것은 셸 — 열릴 때 목록을 읽고 고른다). itemName: 배포 창이 쓰는 흐름 이름
-  window.hydFlows = { mount, show, pick: id => { S.wanted = id; }, itemName: id => (itemOf(id) || {}).name || '' };
+  // deployed: 배포 창이 끝난 것을 알릴 때 부른다. pick(흐름 id): 다른 화면이 이 화면을 그 흐름을 고른 채 열 때 부른다(화면을 여는 것은 셸 — 열릴 때 목록을 읽고 고른다). itemName: 배포 창이 쓰는 흐름 이름
+  window.hydFlows = { mount, show, deployed, pick: id => { S.wanted = id; }, itemName: id => (itemOf(id) || {}).name || '' };
 })();
