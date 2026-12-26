@@ -233,6 +233,7 @@
 .flow-item-line:has(> :nth-child(4)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr) 28px; }
 .flow-unit { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--muted-foreground); white-space: nowrap; }
 .flow-insert { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -8px; font-size: var(--fs-xs); }
+.flow-insert:empty, .flow-values[hidden] { display: none; }
 .flow-insert .chip { min-height: 26px; padding-block: 2px; font-size: var(--fs-xs); }
 .flow-mail > .fold-body { display: grid; gap: 12px; }
 .flow-values dd { line-height: 26px; }

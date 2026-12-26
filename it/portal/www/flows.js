@@ -13,7 +13,7 @@
   // D(고른 흐름의 초안) = { id, view(GET /api/flows/{id}), mapping(지금 단계 설정), raw(쓰다 만 묶음 글), aside(다른 종류로 바꾸기 전 설정), rev · sent(고친 횟수 · 서버에 저장된 횟수), saving, timer, error, savedAt }
   // 초안은 흐름마다 하나씩 S.drafts 에 남는다 — 다른 줄을 눌러도, 다른 화면에 다녀와도 쓰던 것이 그대로 있다
   const S = { el: null, cat: null, catError: '', list: null, defs: [], listError: '', sel: null, kind: 'all', importing: false, drafts: new Map(), viewError: '',
-    starts: {}, drawn: null, defCache: new Map(), deleting: false, step: null, tried: new Set(), whoOpen: false, moreOpen: false, kindsOpen: false, byPointer: false, note: '', starting: {} };
+    starts: {}, drawn: null, defCache: new Map(), deleting: false, step: null, tried: new Set(), whoOpen: false, moreOpen: false, kindsOpen: false, byPointer: false, press: 0, note: '', starting: {} };
   const cur = () => S.drafts.get(S.sel) || null;
   const $ = id => document.getElementById(id);
   const api = p => API.process + p;
@@ -438,7 +438,7 @@
       <div class="sheet-body" id="flowStepBody"></div><footer class="sheet-foot" id="flowStepFoot"></footer>`;
     $('view-flows').append(dlg);
     let down = false;
-    dlg.addEventListener('pointerdown', e => { down = e.target === dlg; S.byPointer = true; }, true); dlg.addEventListener('keydown', () => { S.byPointer = false; }, true);      // 글을 끌어 고르다 판 밖에서 손을 떼도 닫히지 않게, 누르기 시작한 자리까지 본다
+    dlg.addEventListener('pointerdown', e => { down = e.target === dlg; S.byPointer = true; S.press = Date.now(); }, true); ['pointerup', 'pointercancel'].forEach(k => window.addEventListener(k, () => { S.press = 0; }, true)); dlg.addEventListener('keydown', () => { S.byPointer = false; }, true);      // 글을 끌어 고르다 판 밖에서 손을 떼도 닫히지 않게, 누르기 시작한 자리까지 본다
     dlg.addEventListener('click', e => { if ((e.target === dlg && down) || e.target.closest('[data-step-close]')) dlg.close(); });
     dlg.addEventListener('close', () => { const D = cur(), id = S.step; S.step = null; if (D) { if (id) S.tried.add(id); if (D.rev !== D.sent) save(D); drawPlan(); drawPicture(); } if (id) ($('flowPlan')?.querySelector(`[data-step="${CSS.escape(id)}"]`) || $('flowHead')?.querySelector(`[data-step="${CSS.escape(id)}"]`))?.focus(); });
     dlg.addEventListener('input', onInput); dlg.addEventListener('change', onChange); dlg.addEventListener('click', onStepClick);
@@ -448,21 +448,22 @@
     const D = cur(); if (!D) return;
     const dlg = sheet();
     if (S.step && S.step !== id) S.tried.add(S.step);
-    S.step = id; S.whoOpen = false; S.moreOpen = false; S.kindsOpen = false; S.whoKind = null;
+    S.step = id; S.whoOpen = false; S.moreOpen = false; S.kindsOpen = false; S.whoKind = null; dlg._form = '';
     drawStep(); drawPicture();
     if (!dlg.open) dlg.showModal();
     $('flowStepBody').scrollTop = 0; $('flowStepTitle').focus({ preventScroll: true });
     if (keepOpen) drawPlan();
   }
-  // 옆 판을 통째로 다시 그린다(고른 것에 따라 물을 것이 달라질 때). 초점 · 쓰던 자리 · 굴린 자리는 그대로
+  // 옆 판을 통째로 다시 그린다(고른 것에 따라 물을 것이 달라질 때). 초점 · 쓰던 자리 · 굴린 자리 · 펴고 접은 것은 그대로
+  const foldsIn = body => [...body.querySelectorAll('details.fold:not(.flow-more)')].map(d => [d.querySelector('summary').firstChild.textContent, d]);      // 「다른 종류 보기」는 S.moreOpen 이 정한다
   function drawStep() {
     const D = cur(), dlg = $('flowStep'), id = S.step; if (!D || !id || !dlg) return;
     const body = $('flowStepBody'), base = D.view.class_flow, at = document.activeElement && dlg.contains(document.activeElement) ? document.activeElement : null;
     const key = at && at.dataset.f, pos = at && 'selectionStart' in at ? (() => { try { return [at.selectionStart, at.selectionEnd]; } catch (e) { return null; } })() : null, top = body.scrollTop;
-    const rows = rowsOf(D), i = rows.findIndex(r => r.id === id), r = rows[i];
+    const rows = rowsOf(D), i = rows.findIndex(r => r.id === id), r = rows[i], form = `${id}|${taskMap(D, id).part || ''}`, folds = new Map(dlg._form === form ? foldsIn(body).map(([name, d]) => [name, d.open]) : []);
     if (id === '@name') {
       $('flowStepTitle').textContent = '흐름 이름'; $('flowStepSub').textContent = '처리 건과 목록에 이 이름으로 보입니다';
-      body.innerHTML = field({ label: '이름', input: `<input data-f="name" maxlength="60" value="${h(D.mapping.name || D.view.name || '')}">`, error: (floating(D).find(isNameProblem) || {}).reason });
+      body.innerHTML = field({ label: '이름', input: `<input data-f="name" maxlength="60" value="${h(D.mapping.name || D.view.name || '')}">`, err: 'name' });
     } else {
       const n = nodeOf(D, id), lane = (D.view.parsed.lanes.find(l => l.id === n.lane) || {}).name;
       $('flowStepTitle').textContent = r.title;
@@ -473,20 +474,31 @@
     const next = rows[i + 1];
     $('flowStepFoot').innerHTML = id === '@name' ? `<span class="flow-saved" data-flow-saved role="status"></span><button type="button" class="btn" data-step-close>닫기</button>`
       : `<button type="button" class="btn" data-variant="outline" data-step-go="${i > 0 ? h(rows[i - 1].id) : ''}"${i > 0 ? '' : ' disabled'}>이전</button>${base ? '' : '<span class="flow-saved" data-flow-saved role="status"></span>'}${next ? `<button type="button" class="btn" data-step-go="${h(next.id)}"><span>다음: ${h(next.short)}</span></button>` : '<button type="button" class="btn" data-step-close>닫기</button>'}`;
+    foldsIn(body).forEach(([name, d]) => { if (folds.has(name)) d.open = folds.get(name); });
+    dlg._form = form; dlg._sig = answerFor(D, id); paintAnswer(D);
     if (key) { const to = body.querySelector(`[data-f="${CSS.escape(key)}"]`); if (to) { to.focus({ preventScroll: true }); if (pos && pos[0] != null) try { to.setSelectionRange(pos[0], pos[1]); } catch (e) { /* 자리가 없는 칸(고르기 · 수) */ } } }
     body.scrollTop = top; paintSaved(D); paintErrors(D);
   }
-  // 서버의 답이 왔다: 고를 수 있는 종류 · 값이 달라졌으면 다시 그리고, 아니면 까닭만 고친다. 글을 치는 중(한글 조합 포함)이면 다시 그리지 않고 다음 답에 미룬다
+  // 서버의 답이 왔다: 고를 수 있는 종류 · 값이 달라졌으면 다시 그리고, 아니면 까닭 · 넣을 값 · 주고받는 값만 그 자리에서 고친다. 글을 치는 중(한글 조합 포함)이면 다시 그리지 않고 다음 답에 미룬다.
+  // 견주는 상대는 지금 보이는 판을 그린 답(dlg._sig — drawStep 이 적는다)이다. 앞 단계를 그린 답과 견주면, 받는 값이 같은 두 단계를 이어 정할 때 새로 온 것을 놓치고
+  // 달라진 것이 없는데도 처음 한 번은 다시 그린다(2026-12-26 10회차: 발주의 「넣을 값」에 「승인한 수량」이 없었다)
+  const answerFor = (D, id) => { const c = D.view.check; return JSON.stringify([c.available, c.steps, c.reports].map(x => (x || {})[id])); };
   function refreshStep() {
     const D = cur(), dlg = $('flowStep'); if (!D || !S.step || !dlg || !dlg.open) return;
-    const sig = JSON.stringify([D.view.check.available[S.step], D.view.check.steps[S.step], (D.view.check.dependencies || {}).items, (D.view.check.reports || {})[S.step]]), at = document.activeElement;
-    const typing = at && dlg.contains(at) && at.matches('input:not([type="radio"]):not([type="checkbox"]), textarea');
-    if (dlg._sig !== sig && !typing) { dlg._sig = sig; drawStep(); } else paintErrors(D);
+    const at = document.activeElement, typing = at && dlg.contains(at) && at.matches('input:not([type="radio"]):not([type="checkbox"]), textarea');
+    clearTimeout(dlg._later); if (Date.now() - S.press < 2000) { dlg._later = setTimeout(refreshStep, 50); return; }      // 누르고 있는 동안에는 건드리지 않는다 — 단추가 바뀌거나 까닭 줄이 사라지며 밀려나면 그 누름이 먹지 않는다. 고르기 목록은 손을 뗀 것을 알려 주지 않을 수 있어 2초까지만 기다린다
+    if (dlg._sig !== answerFor(D, S.step) && !typing) drawStep(); else { paintErrors(D); paintAnswer(D); }
+  }
+  // 까닭처럼 답이 올 때마다 그 자리만 채우는 것: 메일 · 보고에 넣을 값, 주고받는 값의 이름. 판을 다시 그리지 않으니 답이 늦게 와도 쓰던 칸과 편 접기가 그대로다
+  function paintAnswer(D) {
+    const body = $('flowStepBody'), id = S.step, fill = (n, html) => { if (n._html !== html) { n._html = html; n.innerHTML = html; } };
+    body.querySelectorAll('[data-inserts]').forEach(n => fill(n, insertChips(D, id, n.dataset.inserts)));
+    const values = body.querySelector('.flow-values'); if (values) { const html = valuesHtml(D, id); values.hidden = !html; fill(values.lastElementChild, html); }
   }
   // 까닭은 그 칸 바로 아래에. 처음 여는 단계에서는 아직 손대지 않은 칸을 붉게 하지 않는다 — 한 번 나갔다 온 단계(S.tried)와 채웠는데 틀린 것만
   function paintErrors(D) {
-    const body = $('flowStepBody'), id = S.step; if (!body || !id || id === '@name' || D.view.class_flow) return;
-    const r = rowOf(D, id), show = S.tried.has(id) || r.state === 'fix', left = [];
+    const body = $('flowStepBody'), id = S.step; if (!body || !id || D.view.class_flow) return;
+    const r = id === '@name' ? { state: 'fix', problems: floating(D).filter(isNameProblem), notices: [] } : rowOf(D, id), show = S.tried.has(id) || r.state === 'fix', left = [];
     body.querySelectorAll('[data-err]').forEach(n => { n.textContent = ''; n.hidden = true; n.closest('.field, .flow-ask')?.removeAttribute('data-invalid'); });
     const put = (slot, text) => { const n = body.querySelector(`[data-err="${CSS.escape(slot)}"]`); if (!n) return false; n.textContent = n.textContent ? n.textContent + ' ' + text : text; n.hidden = false; n.closest('.field, .flow-ask')?.setAttribute('data-invalid', ''); return true; };
     Object.entries(D.raw).forEach(([k, x]) => { if (k.startsWith(id + '|')) put('cfg.' + k.split('|')[1], x.why); });
@@ -504,7 +516,10 @@
   const ask = (title, body, { err = '', hint = '' } = {}) => `<section class="flow-ask"><h3>${h(title)}</h3>${hint ? `<p class="muted flow-ask-hint">${h(hint)}</p>` : ''}${body}${err ? errSlot(err) : ''}</section>`;
   const option = (value, label, on) => `<option value="${h(value)}"${on ? ' selected' : ''}>${h(label)}</option>`;
   const card = ({ name, value, f, title, desc, on, off = '' }) => `<label class="flow-opt"${on ? ' data-on' : ''}${off ? ' data-off' : ''}><input type="radio" name="${name}" value="${h(value)}" data-f="${h(f)}"${on ? ' checked' : ''}${off ? ' disabled' : ''}><span><b>${h(title)}</b>${desc || off ? `<span>${h(off || desc)}</span>` : ''}</span></label>`;
-  const span = (f, iso) => { const x = spanOf(iso); return `<div class="flow-span"><input class="input num" type="number" min="0" step="any" inputmode="decimal" data-f="${h(f)}.n" value="${h(x.n)}" aria-label="시간"><select class="select" data-f="${h(f)}.u" aria-label="단위">${UNITS.map(([k, l]) => option(k, l, k === x.unit)).join('')}</select></div>`; };
+  // 얼마나: 수와 단위. 수가 아직 없으면 저장할 시간이 없으니 고른 단위만 이 창이 들고 있는다(D.aside) — 전에는 단위부터 고르면 「분」으로 돌아가, 「일」을 고르고 1을 적은 것이 1분으로 저장됐다
+  const unitAt = f => `unit|${S.step}|${f}`;
+  const readSpan = (D, f, el) => { const g = q => el.closest('.flow-span').querySelector(q).value; D.aside[unitAt(f)] = g('select'); return isoOf(g('input'), g('select')); };
+  const span = (D, f, iso) => { const x = spanOf(iso), unit = (x.n === '' && D.aside[unitAt(f)]) || x.unit; return `<div class="flow-span"><input class="input num" type="number" min="0" step="any" inputmode="decimal" data-f="${h(f)}.n" value="${h(x.n)}" aria-label="시간"><select class="select" data-f="${h(f)}.u" aria-label="단위">${UNITS.map(([k, l]) => option(k, l, k === unit)).join('')}</select></div>`; };
 
   function startForm(D) {
     const st = D.mapping.start || {}, info = S.cat.patterns_info || [];
@@ -517,7 +532,7 @@
   }
   function timerForm(D, r) {
     const n = nodeOf(D, r.id), host = nameOf(D, n.attached_to), to = outsOf(D, r.id)[0], target = to ? nameOf(D, to.target) : '';
-    return ask('얼마나 기다릴까요?', span('timer', D.mapping.timers[r.id] || n.timer), { err: 'timer', hint: `${quote(host)}${josa(host, '이/가')} 열린 때부터 잽니다.` }) +
+    return ask('얼마나 기다릴까요?', span(D, 'timer', D.mapping.timers[r.id] || n.timer), { err: 'timer', hint: `${quote(host)}${josa(host, '이/가')} 열린 때부터 잽니다.` }) +
       (to ? ask('시간이 지나면', `<ul class="flow-then"><li>${icon('arrow-right', 'ic-sm')}<span>${quote(h(target))}${josa(target, '으로/로')} 갑니다</span></li><li>${icon(n.interrupting ? 'x' : 'clock', 'ic-sm')}<span>${n.interrupting ? `${quote(h(host))}${josa(host, '은/는')} 거기서 끝냅니다` : `${quote(h(host))}${josa(host, '은/는')} 계속 기다립니다`}</span></li></ul><p class="muted">${n.interrupting ? '그림의 시계 테두리가 실선이면 기다리던 단계를 끝냅니다. 계속 기다리게 하려면 bpmn.io에서 점선 시계(non-interrupting)로 바꿉니다.' : '그림의 시계 테두리가 점선이라 기다리던 단계는 그대로 둡니다.'}</p>`) : '');
   }
   // 갈림: 값 하나를 고르고, 길마다 「이 값이 이러면」을 고른다. 길마다 다른 값으로 나뉜 흐름은 길마다 값을 고른다
@@ -585,8 +600,8 @@
       ask('무엇을 내나요?', listRows(D, 'outputs', id) + errSlot('outputs'), { hint: '여기 적은 이름으로 뒤의 단계와 갈림이 결과를 읽습니다.' }) + seesAsk(D, id, t, '무엇을 받아서 하나요?');
     if ((p.config_fields || []).length) out += `<section class="flow-ask flow-config">${p.config_fields.map(f => configField(D, id, t, f)).join('')}</section>`;
     if (p.key === 'task:decide') { const own = t.instruction, basic = (p.contract || {}).instruction || '';
-      out += UI.fold('지시문 고치기' + (own ? '<span class="muted">고침</span>' : ''), field({ label: '지시문', input: `<textarea rows="5" data-f="instruction">${h(own ?? basic)}</textarea>`, hint: '비우면 처음 지시문으로 돌아갑니다.', err: 'instruction' }), { open: !!own }); }
-    return out + valuesFold(D, id, p);
+      out += UI.fold(`지시문 고치기<span class="muted">${own ? '고침' : ''}</span>`, field({ label: '지시문', input: `<textarea rows="5" data-f="instruction">${h(own ?? basic)}</textarea>`, hint: '비우면 처음 지시문으로 돌아갑니다.', err: 'instruction' }), { open: !!own }); }
+    return out + valuesFold();
   }
   const agentGoal = id => { const a = S.cat.agents.find(x => x.id === id); return a && a.goal ? `<p class="muted">${h(UI.words(a.goal))}</p>` : ''; };
   function roleAsk(D, id, t, p) {
@@ -603,12 +618,14 @@
     return ask(title, `<div class="flow-checks">${vals.map(v => `<label class="pane-opt"><input type="checkbox" class="input" data-f="see.${h(v.value)}"${picked.includes(v.value) ? ' checked' : ''}><span>${h(v.label)}<small>${h(v.from_name || '시작')}에서</small></span></label>`).join('')}${lost.map(x => `<label class="pane-opt"><input type="checkbox" class="input" data-f="see.${h(x)}" checked><span>${h(x)}<small>앞 단계가 내지 않는 값입니다. 빼세요</small></span></label>`).join('')}</div>`, { err: 'inputs' });
   }
   const outText = outs => outs.map(v => `${h(v.label)} <code class="inline">${h(v.value)}</code>`).join('<br>');
-  function valuesFold(D, id, p) {
+  const valuesFold = () => UI.fold('주고받는 값', '', { cls: 'flow-values' });      // 속은 paintAnswer 가 채운다 — 막 고른 종류가 내는 값의 이름은 답이 와야 안다
+  function valuesHtml(D, id) {
+    const p = partOf(taskMap(D, id).part); if (!p) return '';
     const label = v => { for (const list of Object.values(D.view.check.available || {})) { const x = list.find(y => y.value === v && y.label); if (x) return x.label; } return hydWords.fieldName(v) || v; };
     const own = p.key === 'human' ? (taskMap(D, id).fields || []) : p.key === 'agent' ? (taskMap(D, id).outputs || []) : null;
     const outs = (own ? own.filter(f => f.key).map(f => ({ value: f.key, label: f.text || f.key })) : (p.outputs || []).map(v => ({ value: v, label: label(v) })));
     const ins = (own ? taskMap(D, id).inputs || [] : p.inputs || []).map(v => ({ value: v, label: label(v) }));
-    return ins.length || outs.length ? UI.fold('주고받는 값', `<dl class="kv"><dt>받는 값</dt><dd>${ins.length ? outText(ins) : '없음'}</dd><dt>내는 값</dt><dd>${outs.length ? outText(outs) : '없음'}</dd></dl>`, { cls: 'flow-values' }) : '';
+    return ins.length || outs.length ? `<dl class="kv"><dt>받는 값</dt><dd>${ins.length ? outText(ins) : '없음'}</dd><dt>내는 값</dt><dd>${outs.length ? outText(outs) : '없음'}</dd></dl>` : '';
   }
 
   // ---- 칸 목록(시작할 때 적을 칸 · 담당자가 적을 칸 · AI가 낼 값 · 내 시스템의 경보)
@@ -630,7 +647,7 @@
 
   // ---- 시스템 단계의 설정 칸(서버 catalog 의 config_fields)
   function configField(D, id, t, f) {
-    const cfg = t.config || {}, v = cfg[f.key], at = 'cfg.' + f.key, broken = D.raw[`${id}|${f.key}`], usable = availAt(D, id).find(x => !['object', 'array'].includes(x.type));
+    const cfg = t.config || {}, v = cfg[f.key], at = 'cfg.' + f.key, broken = D.raw[`${id}|${f.key}`], usable = insertChips(D, id, at) && availAt(D, id).find(x => !['object', 'array'].includes(x.type));
     // 비워 두면 무엇이 가는가: 시계가 울려 가는 보고는 서버가 누가 무엇을 얼마나 기다리는지로 만든 글(check.reports)을, 그 밖에는 그 칸의 설명(f.empty)을 보인다
     const auto = ((D.view.check.reports || {})[id] || {})[f.key], sent = auto ? auto.replace('{asset}', 'HYD-01') : '';
     const empty = sent ? `비워 두면 「${sent}」${josa(sent, '으로/로')} 보냅니다.` : f.empty, ghost = sent ? '' : f.placeholder;
@@ -638,8 +655,8 @@
     const wrap = (input, more = '') => field({ label: f.label, input, hint: [more && usable ? (f.hint || '').replace(/\{\w+\}/, `{${usable.value}}`) : f.hint, empty].filter(Boolean).join(' '), err: at, required: f.required }) + more;
     if (f.kind === 'outcome') { const o = (S.cat.outcomes || []).find(x => x.value === v); return field({ label: f.label, input: `<select data-f="${h(at)}"><option value="">고르세요</option>${(S.cat.outcomes || []).map(x => option(x.value, x.value, x.value === v)).join('')}</select>`, hint: o ? o.desc : f.hint, err: at, required: true }); }
     if (f.kind === 'yesno') return wrap(`<select data-f="${h(at)}"><option value="">고르세요</option>${(f.choices || [{ value: true, label: '예' }, { value: false, label: '아니요' }]).map(x => option(String(x.value), x.label, v === x.value)).join('')}</select>`);
-    if (f.kind === 'duration') return `<div role="group" class="field"><label>${h(f.label)}${f.required ? ' <span aria-hidden="true">*</span>' : ''}</label>${span(at, v)}${f.hint ? `<p class="field-hint">${h(f.hint)}</p>` : ''}${errSlot(at)}</div>`;
-    if (f.kind === 'long') return wrap(`<textarea rows="3" data-f="${h(at)}"${ghost ? ` placeholder="${h(ghost)}"` : ''}>${h(v ?? '')}</textarea>`, f.key === 'summary' ? insertHelp(D, id, at) : '');
+    if (f.kind === 'duration') return `<div role="group" class="field"><label>${h(f.label)}${f.required ? ' <span aria-hidden="true">*</span>' : ''}</label>${span(D, at, v)}${f.hint ? `<p class="field-hint">${h(f.hint)}</p>` : ''}${errSlot(at)}</div>`;
+    if (f.kind === 'long') return wrap(`<textarea rows="3" data-f="${h(at)}"${ghost ? ` placeholder="${h(ghost)}"` : ''}>${h(v ?? '')}</textarea>`, f.key === 'summary' ? insertHelp(at) : '');
     if (f.kind === 'json') return wrap(`<textarea rows="4" spellcheck="false" class="textarea mono" data-f="${h(at)}">${h(broken ? broken.text : v === undefined ? '' : JSON.stringify(v, null, 2))}</textarea>`);
     if (f.kind === 'value') { const list = `dl-${id}-${f.key}`.replace(/[^\w-]/g, '_'); return wrap(`<input data-f="${h(at)}" list="${list}" value="${h(v ?? '')}" placeholder="${h(f.placeholder || '값 이름')}" spellcheck="false">`, `<datalist id="${list}">${availAt(D, id).map(x => `<option value="${h(x.value)}">${h(x.label)}</option>`).join('')}</datalist>`); }
     if (f.kind === 'notify') return notifyField(D, f, v || [], at, id);
@@ -648,9 +665,10 @@
     return wrap(`<input data-f="${h(at)}" value="${h(v ?? '')}"${ghost ? ` placeholder="${h(ghost)}"` : ''}>`);
   }
   // 보고 · 메일의 내용에 앞 단계의 값을 넣는 길: 값 이름을 외워 적지 않게, 누르면 {값 이름}이 커서 자리에 들어간다. 그 단계의 글에 먼저 들어갈 것(texts — 승인한 부품 번호 · 수량, 정비 요청의 {work_order.said.plan})이 맨 앞이다
-  function insertHelp(D, id, at) {
+  const insertHelp = at => `<div class="flow-insert" data-inserts="${h(at)}"></div>`;
+  function insertChips(D, id, at) {
     const first = (D.view.check.texts || {})[id] || [], vals = [...first, ...availAt(D, id).filter(v => v.pick_text && !first.some(x => x.value === v.value))]; if (!vals.length) return '';      // 받는 사람이 읽는 글이라 시스템끼리 쓰는 ID(cause:…)는 권하지 않는다(서버 flow_words.ID_VALUES)
-    return `<div class="flow-insert"><span class="muted">넣을 값</span>${vals.slice(0, 8).map(v => `<button type="button" class="chip" data-insert="${h(v.value)}" data-into="${h(at)}">${h(v.label)}</button>`).join('')}</div>`;
+    return `<span class="muted">넣을 값</span>${vals.slice(0, 8).map(v => `<button type="button" class="chip" data-insert="${h(v.value)}" data-into="${h(at)}">${h(v.label)}</button>`).join('')}`;
   }
   function noticeWhen(D, id, at, when) {
     const c = readWhen(when); if (!c) return `<input class="input mono" data-f="${h(at)}.when" value="${h(when.trim())}" aria-label="조건" spellcheck="false">`;
@@ -664,10 +682,11 @@
       return `<div class="flow-item"><div class="flow-item-line"><select class="select" data-f="${h(at)}.${i}.role" aria-label="알릴 역할"><option value="">역할을 고르세요</option>${S.cat.notify_roles.map(x => option(x.id, x.name, x.id === r.role)).join('')}</select><select class="select" data-f="${h(at)}.${i}.mode" aria-label="언제 알리나">${option('always', '늘 알림', always)}${option('when', '조건이 맞으면', !always)}</select><button type="button" class="btn" data-variant="ghost" data-size="icon-sm" data-cfg-del="${h(f.key)}.${i}" aria-label="이 줄 빼기">${icon('x')}</button></div>${always ? '' : `<div class="flow-item-line" data-sub>${noticeWhen(D, id, `${at}.${i}`, r.when)}</div>`}</div>`; }).join('')}
       <button type="button" class="btn" data-variant="outline" data-size="sm" data-cfg-add="${h(f.key)}">${icon('plus')}역할 더하기</button></div>${f.hint ? `<p class="field-hint">${h(f.hint)}</p>` : ''}${errSlot(at)}</div>`;
   }
+  const mailSaid = v => (Object.keys(v).length ? v.to || '받는 사람을 적으세요' : '보내지 않음');      // 접은 줄의 말 — 칸에 적는 대로 바뀐다(setConfig)
   function mailField(D, f, v, at, id) {
     if (v.arguments || v.server || v.tool) return field({ label: f.label, input: `<textarea rows="4" class="textarea mono" data-f="${h(at)}" spellcheck="false">${h(JSON.stringify(v, null, 2))}</textarea>`, hint: f.hint, err: at });
     const on = Object.keys(v).length > 0;
-    return UI.fold(`${h(f.label)}<span class="muted">${on ? h(v.to || '받는 사람을 적으세요') : '보내지 않음'}</span>`, `${f.hint ? `<p class="muted">${h(f.hint)}</p>` : ''}${[['to', '받는 사람', 'input'], ['cc', '참조', 'input'], ['subject', '제목', 'input'], ['body', '내용', 'textarea']].map(([k, label, el]) => field({ label, input: el === 'input' ? `<input data-f="${h(at)}.${k}" value="${h(v[k] ?? '')}">` : `<textarea rows="3" data-f="${h(at)}.${k}">${h(v[k] ?? '')}</textarea>` })).join('')}${insertHelp(D, id, `${at}.body`)}${errSlot(at)}`, { open: on, cls: 'flow-mail' });
+    return UI.fold(`${h(f.label)}<span class="muted">${h(mailSaid(v))}</span>`, `${f.hint ? `<p class="muted">${h(f.hint)}</p>` : ''}${[['to', '받는 사람', 'input'], ['cc', '참조', 'input'], ['subject', '제목', 'input'], ['body', '내용', 'textarea']].map(([k, label, el]) => field({ label, input: el === 'input' ? `<input data-f="${h(at)}.${k}" value="${h(v[k] ?? '')}">` : `<textarea rows="3" data-f="${h(at)}.${k}">${h(v[k] ?? '')}</textarea>` })).join('')}${insertHelp(`${at}.body`)}${errSlot(at)}`, { open: on, cls: 'flow-mail' });
   }
   const CMP = [['<', '보다 작아야 함'], ['<=', '이하여야 함'], ['>', '보다 커야 함'], ['>=', '이상이어야 함']];
   function criteriaField(f, v, at) {
@@ -690,7 +709,7 @@
       if (f.kind === 'mail') return [v.to && `받는 사람 ${h(v.to)}`, v.subject && `제목 ${h(v.subject)}`, v.body && `내용 ${h(v.body)}`].filter(Boolean).join('<br>'); return typeof v === 'object' ? `<code class="inline">${h(JSON.stringify(v))}</code>` : h(v); };
     if (!p) return UI.empty('이 단계의 종류를 읽지 못했습니다', '', 'compact');
     return kv([['맡는 쪽', h(whoText(D, r.id))], ['하는 일', `${h(p.title)}<p class="muted">${h(p.desc)}</p>`], ...(p.config_fields || []).map(f => [f.label, show(f)])]) +
-      (p.kind === 'agent' ? UI.fold('지시문', `<p>${h(t.instruction || (p.contract || {}).instruction || '')}</p>`) : '') + valuesFold(D, r.id, p);
+      (p.kind === 'agent' ? UI.fold('지시문', `<p>${h(t.instruction || (p.contract || {}).instruction || '')}</p>`) : '') + valuesFold();
   }
 
   // ---------------------------------------------------------------- 고친 것을 단계 설정에 담는다
@@ -735,8 +754,8 @@
       if (k === 'op') c.op = el.value; else if (k === 'pick') c.value = el.value === '' ? undefined : JSON.parse(el.value); else c.value = el.value.trim() === '' ? undefined : v && v.type === 'number' ? Number(el.value) : el.value.trim();
       row.when = writeWhen(c); return false; }
     if (f.kind === 'criteria') { const at = rest.lastIndexOf('.'), key = rest.slice(0, at), k = rest.slice(at + 1), now = cfg[f.key] = cfg[f.key] || {}, c = now[key] || ['<', null]; if (k === 'tag') { cfg[f.key] = Object.fromEntries(Object.entries(now).map(([a, b]) => [a === key ? el.value : a, b])); return true; } if (k === 'op') c[0] = el.value; else c[1] = el.value.trim() === '' ? null : Number(el.value); now[key] = c; return false; }
-    if (f.kind === 'mail' && rest) { const m = cfg[f.key] = cfg[f.key] || {}; if (el.value.trim()) m[rest] = el.value; else delete m[rest]; if (!Object.keys(m).length) put(undefined); return false; }
-    if (f.kind === 'duration') { const g = q => el.closest('.flow-span').querySelector(q).value; put(isoOf(g('input'), g('select'))); return false; }
+    if (f.kind === 'mail' && rest) { const m = cfg[f.key] = cfg[f.key] || {}; if (el.value.trim()) m[rest] = el.value; else delete m[rest]; if (!Object.keys(m).length) put(undefined); el.closest('.flow-mail').querySelector('summary > .muted').textContent = mailSaid(m); return false; }
+    if (f.kind === 'duration') { put(readSpan(D, 'cfg.' + f.key, el)); return false; }
     if (f.kind === 'yesno') { put(el.value === '' ? undefined : el.value === 'true'); return false; }
     if (f.kind === 'json' || (f.kind === 'mail' && !rest)) {      // 쓰다 만 묶음은 그 글을 이 창에 두고 까닭을 그 칸에서 말한다 — 다른 단계의 설정은 그대로 저장된다
       delete D.raw[rawKey]; if (el.value.trim() === '') { put(undefined); return false; }
@@ -755,18 +774,18 @@
       const row = listOf(D, x[1], id)[+x[2]], k = x[3]; if (!row) return false;
       if (k === 'items') row.items = el.value.split(',').map(s => s.trim()).filter(Boolean);
       else if (k === 'type') { row.type = el.value; if (el.value !== 'select') delete row.items; if (row.text && !row.key) row.key = newKey(D, x[1]); return true; }
-      else if (k === 'text' && x[1] !== 'declared') { row.text = el.value.trim(); if (done && row.text && !row.key) { row.key = newKey(D, x[1]); return true; } }
+      else if (k === 'text' && x[1] !== 'declared') { row.text = el.value.trim(); if (done && row.text && !row.key) el.closest('.flow-item').querySelector('[data-f$=".key"]').value = row.key = newKey(D, x[1]); }      // 판을 다시 그리지 않는다 — 이름을 적고 바로 누른 단추([칸 더하기] · [다음])가 바뀌면 그 누름이 먹지 않는다
       else row[k] = el.value.trim();
       return false;
     }
-    if (f === 'timer.n' || f === 'timer.u') { const g = q => el.closest('.flow-span').querySelector(q).value, iso = isoOf(g('input'), g('select')); if (iso) m.timers[id] = iso; else delete m.timers[id]; return false; }
+    if (f === 'timer.n' || f === 'timer.u') { const iso = readSpan(D, 'timer', el); if (iso) m.timers[id] = iso; else delete m.timers[id]; return false; }
     if (f === 'fork.var') { outsOf(D, id).forEach(o => { const c = m.flows[o.id] || {}; if (c.default) return; if (el.value) m.flows[o.id] = { var: el.value, op: '==' }; else delete m.flows[o.id]; }); return true; }
     if (f.startsWith('flow.')) return setRoad(D, id, el.closest('[data-road]').dataset.road, f.slice(f.lastIndexOf('.') + 1), el);
     if (f.startsWith('part.')) { S.kindsOpen = !S.byPointer; return setPart(D, id, f.slice(5)); }      // 누르면 고른 것만 남고, 화살표 키로 고르는 중이면 목록을 둔다
     const t = m.tasks[id]; if (!t) return false;
     if (f === 'role') { if (el.value) t.role = el.value; else delete t.role; return true; }
     if (f === 'agent') { if (el.value) t.agent = el.value; else delete t.agent; return true; }
-    if (f === 'instruction') { const basic = ((partOf(t.part) || {}).contract || {}).instruction || ''; if (!el.value.trim() || (t.part === 'task:decide' && el.value.trim() === basic.trim())) delete t.instruction; else t.instruction = el.value; return false; }
+    if (f === 'instruction') { const basic = ((partOf(t.part) || {}).contract || {}).instruction || ''; if (!el.value.trim() || (t.part === 'task:decide' && el.value.trim() === basic.trim())) delete t.instruction; else t.instruction = el.value; const said = el.closest('.fold')?.querySelector('summary > .muted'); if (said) said.textContent = t.instruction ? '고침' : ''; return false; }
     if (f.startsWith('see.')) { const v = f.slice(4); t.inputs = (t.inputs || []).filter(y => y !== v); if (el.checked) t.inputs.push(v); return false; }
     if (f.startsWith('cfg.')) return setConfig(D, id, f.slice(4), el);
     return false;
@@ -778,6 +797,7 @@
   }
   function onChange(e) {      // 고르거나 칸을 떠났을 때: 바로 저장한다
     const el = e.target, D = cur(); if (!D || !el.dataset.f) return;
+    if (!typed(el)) S.press = 0;      // 고르기는 고른 순간 누름이 끝났다
     const redraw = apply(D, el, true);
     if (el.dataset.f === 'name') { drawHead(); renderList(); }
     edited(D, 0);
