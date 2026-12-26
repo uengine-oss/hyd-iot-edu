@@ -37,12 +37,14 @@ def 얹기(f, 언제, 짙기):
     global n
     im = np.asarray(Image.open(W / k / f['file']).convert('RGB'), dtype=np.float32).copy()
     if 지움: gx, gy, gw, gh = 지움; im[gy:gy + gh, gx:gx + gw] = 온바탕[gy:gy + gh, gx:gx + gw]
-    p = im[Y0:Y1, X0:X1] if 바탕 is None else 바탕; im[Y0:Y1, X0:X1] = p * (1 - α * 짙기) + 색 * 짙기; n += 1; 이름 = f'frames/글상자_{n:03d}.jpg'
+    p = im[Y0:Y1, X0:X1] if 바탕 is None else 바탕; im[Y0:Y1, X0:X1] = p * (1 - α * 짙기) + 색 * 짙기; n += 1; 이름 = f'frames/글상자_{새}_{n:03d}.jpg'      # 겹쳐 얹을 때 앞 그림을 덮지 않게 사본 이름을 넣는다
+    if (dst / 이름).exists(): raise SystemExit(f'{이름}: 앞서 얹은 장과 이름이 겹친다')      # 이어진 원본의 장까지 바뀐다
     Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(dst / 이름, quality=93); return {**f, 'file': 이름, 'time': 언제, 'sourceTimestamp': f['sourceTimestamp'] + (언제 - f['time']) / 1000}
 
 
 def 그대로(f, 언제=None):
     if not (dst / f['file']).exists(): os.link(W / k / f['file'], dst / f['file'])
+    elif not os.path.samefile(W / k / f['file'], dst / f['file']): raise SystemExit(f"{f['file']}: 새로 그린 장과 이름이 겹쳤다")
     return dict(f) if 언제 is None else {**f, 'time': 언제, 'sourceTimestamp': f['sourceTimestamp'] + (언제 - f['time']) / 1000}
 
 

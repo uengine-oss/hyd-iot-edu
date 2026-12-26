@@ -141,7 +141,7 @@ export const 큐 = {
   uc0802: async (g, 때, 둠) => {
     const { 건 } = g.포털, 말 = 구절 => ({ css: '#caseTop .case-result dl.kv dd', 구절 }); await 때('다시 ‘처리 건’으로'); await 답지(g, 둠).닫기(); await g.포털.메뉴(null, 'instances'); await 때('‘내 교대 인수인계’를'); await g.포털.기다림(건.목록줄(이름), 15); await 건.고르기(이름); await g.포털.맨위로(); await 때('맨 위 결과를'); await 봄(g, { css: '#caseTop .case-result' }); await 때('상자를 직접 못'); await 봄(g, 말(넘김글)); await 때('몇 시간 세우는지 되물은'); await 봄(g, 말(물음글)); await 때('나중에 이 건을'); g.강조끄기();
   },
-  uc0803: async (g, 때) => { await 때('‘잡아 둔 정비가'); await g.층.글상자('스킬에 한 줄 더 적으면', ['10. 잡아 둔 정비가 있으면, 몇 시간 세우는지도 찾아서 적는다.'], { x: 720, y: 925 }); },
+  uc0803: async (g, 때) => { await 때('‘잡아 둔 정비가'); await g.층.글상자('스킬에 한 줄 더 적으면', ['잡아 둔 정비가 있으면, 몇 시간 세우는지도 찾아서 적는다.'], { x: 720, y: 925 }); },
   uc0804: async (g, 때) => { const { 건, 그림 } = g.포털; await g.층.글상자끄기(); await 때('저녁에 온 사람이'); await 건.진행으로(); await 건.보기('흐름 그림'); await 그림.전체(); await 때('조금 있다가 정비팀이'); await g.강조(await 그림.기호(확인)); await 때('이번에는 그 사람이'); await g.강조(await 그림.둘레(확인, '이어받음')); await 때('그럼 급한 물건이'); g.강조끄기(); },
 
   // ── 9. 과정을 마치며

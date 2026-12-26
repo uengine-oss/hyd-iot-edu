@@ -82,7 +82,7 @@ export const 큐 = {
     await 때('시작 이벤트가 잘'); await g.층.사진끄기(); const T = 둠.T = {}; for (const [k, 글] of Object.entries({ s: '쿨러 성능 저하 경보', g: '승인?', c: '냉각 명령', o: '효과 확인', k: '식었나?', w: '정비 요청 등록', r: '결과 보고', x: '미달 보고', e1: '처리 완료', e3: '회복 안 됨' })) T[k] = await g.토큰.찾기(글); await g.강조({ 이름까지: T.s }); await 때('종이의 빈 데를'); await g.토큰.내리기(60, 700, 740, -18);      // 왼쪽으로도 조금 — 「처리 완료」에 뜨는 Finished가 오른쪽 끝에서 잘리지 않게
     await 때('Token Simulation을'); await g.강조({ css: '.bts-toggle-mode' }); await g.토큰.켜고끄기(); await 때('첫 번째 마름모는'); await g.토큰.길(T.g, T.c); await 길칠(g, (await g.토큰.선(T.g, T.c)).id); await 때('이번에는 길만'); g.강조끄기();
   },
-  ne0311: async (g, 때, 둠) => { const T = 둠.T; await 때('두 번째 마름모에서'); await g.토큰.길(T.k, T.w); await 길칠(g, (await g.토큰.선(T.k, T.w)).id); await 때('시작 이벤트에서 출발'); await g.토큰.단추(T.s, 'Trigger Event'); await 때('처리 완료까지'); await g.강조(await g.끝본(T.e1)); },
+  ne0311: async (g, 때, 둠) => { const T = 둠.T; await 때('두 번째 마름모는'); await g.토큰.길(T.k, T.w); await 길칠(g, (await g.토큰.선(T.k, T.w)).id); await 때('시작 이벤트에서 출발'); await g.토큰.단추(T.s, 'Trigger Event'); await 때('처리 완료까지'); await g.강조(await g.끝본(T.e1)); },
   ne0312: async (g, 때, 둠) => {
     const T = 둠.T; await 때('두 번째 마름모만'); await g.층.사진끄기(); await g.토큰.길(T.k, T.x); await 길칠(g, (await g.토큰.선(T.k, T.x)).id); await 때('다시 출발해'); await g.토큰.단추(T.s, 'Trigger Event'); await 때('‘회복 안 됨’까지'); await g.강조(await g.끝본(T.e3));
     await 때('두 길 다'); await g.층.사진끄기(); await g.강조({ 줄들: [{ 이름까지: T.e1 }, { 이름까지: T.e3 }] });
